@@ -16,6 +16,7 @@ def _system_command(command, options):
     from subprocess import call
 
     command_str = command + " " + options
+    print(command_str)
     call(command_str, shell=True)
 
 
@@ -62,7 +63,7 @@ class BigDFTool(object):
 
         # Executables
         bigdftroot = environ['BIGDFT_ROOT']
-        environ['OMP_NUM_THREADS'] = str(omp)
+        #environ['OMP_NUM_THREADS'] = str(omp)
         if not mpi_run:
             mpi_run = environ["BIGDFT_MPIRUN"]
 
