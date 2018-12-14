@@ -26,9 +26,11 @@ def nzion(sym):
     return _nzion[sym]
 
 
-_nzion = {"H":  1.0, "He": 2.0, \
+_nzion = {"H":  1.0, "He": 2.0,
           "Li": 1.0, "Be": 2.0, "B":  3.0, "C":  4.0,
-          "N":  5.0, "O":  6.0, "F":  7.0, "Ne": 8.0}
+          "N" : 5.0, "O" : 6.0, "F":  7.0, "Ne": 8.0,
+          "Na": 1.0, "Mg": 2.0, "Al": 3.0, "Si": 4.0,
+          "P":  5.0, "S":  6.0, "Cl": 7.0, "Ar": 8.0}
 
 
 class Atom(MutableMapping):
@@ -199,14 +201,20 @@ class Atom(MutableMapping):
         from numpy.linalg import norm
         from numpy import array
 
-        sym1 = self.sym
-        pos1 = array(self.get_position())
-
+        # Upcast to an Atom
         othercomp = Atom(other)
-        pos2 = array(othercomp.get_position())
-        sym2 = othercomp.sym
 
-        return norm(pos1 - pos2) < 1e-3 and sym1 == sym2
+        # Compare Symbols
+        sym1 = self.sym
+        sym2 = othercomp.sym
+        if sym1 != sym2:
+            return False
+
+        # Compare position
+        pos1 = array(self.get_position())
+        pos2 = array(othercomp.get_position())
+
+        return norm(pos1 - pos2) < 1e-3
 
 
 def _GetSymbol(atom):
