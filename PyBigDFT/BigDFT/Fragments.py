@@ -404,7 +404,7 @@ class System(MutableMapping):
         return [{at.sym: at.get_position(units)}
                 for frag in self.values() for at in frag]
 
-    def plot_purity(self, ax):
+    def plot_purity(self, ax, minval=0):
         """
         Plot the purity values of the fragments in this system.
         This assumes they have already been set.
@@ -423,7 +423,8 @@ class System(MutableMapping):
         pvals = [abs(frag.purity_indicator) for frag in self.values()]
         ax.plot([v for _, v in sorted(zip(self.keys(), pvals),
                                       key=lambda x:
-                                      int(GetFragTuple(x[0])[1]))], 'x--')
+                                      int(GetFragTuple(x[0])[1]))
+                                      if v > minval], 'x--')
 
     @property
     def q0(self):
