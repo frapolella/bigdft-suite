@@ -42,6 +42,23 @@ def distance(i, j, cell=None):
             vec -= cell[i] * int(round(vec[i] / cell[i]))
     return numpy.sqrt(numpy.dot(vec, vec.T))
 
+def pairwise_distance(i, j, cell=None):
+    """
+    Distance between fragments, as defined by the distance between their two
+    nearest atoms.
+
+    Args:
+      i (Fragment): first fragment.
+      j (Fragment): second fragment.
+      cell (array): an array describing the unit cell.
+    """
+    dist = distance(Fragment(i[0]), Fragment(j[0]), cell)
+    for at_i in i:
+        for at_j in j:
+            new_d = distance(Fragment(at_i), Fragment(at_j), cell)
+            if new_d < dist:
+                dist = new_d
+    return dist
 
 class Lattice():
     """
@@ -417,14 +434,17 @@ class System(MutableMapping):
         ax.set_xticks(range(len(self.keys())))
         ax.set_yscale("log")
 
-        ax.set_xticklabels(sorted(self.keys(),
-                                  key=lambda x: int(GetFragTuple(x)[1])),
-                           rotation=90)
         pvals = [abs(frag.purity_indicator) for frag in self.values()]
         ax.plot([v for _, v in sorted(zip(self.keys(), pvals),
                                       key=lambda x:
                                       int(GetFragTuple(x[0])[1]))
-                                      if v > minval], 'x--')
+                                      if v > minval], 'x', markersize=12,
+                                      color="black")
+
+        ax.set_xticklabels([x for x, v in sorted(zip(self.keys(), pvals),
+                                      key=lambda x:
+                                      int(GetFragTuple(x[0])[1]))
+                                      if v > minval], rotation=90)
 
     @property
     def q0(self):
@@ -523,7 +543,7 @@ if __name__ == "__main__":
     frag3 = deepcopy(frag1)
     frag3 += frag2
     for at in frag3:
-        print(at.sym, at.get_position())
+        safe_print(at.sym, at.get_position())
     safe_print("Length of frag3", len(frag3))
     safe_print()
 
@@ -535,35 +555,35 @@ if __name__ == "__main__":
     safe_print()
 
     safe_print("We can also extract using the indices")
-    print(dict(frag3[0]))
+    safe_print(dict(frag3[0]))
     sub_frag = frag3[1:3]
     for at in sub_frag:
-        print(dict(at))
+        safe_print(dict(at))
     safe_print()
 
     safe_print("Now we move on to testing the system class.")
     safe_print("We might first begin in the easiest way.")
     sys = System(frag1=frag1, frag2=frag2)
     for at in sys["frag1"]:
-        print(dict(at))
+        safe_print(dict(at))
     for at in sys["frag2"]:
-        print(dict(at))
+        safe_print(dict(at))
     safe_print()
 
     safe_print("What if we want to combine two fragments together?")
     sys["frag1"] += sys.pop("frag2")
     for at in sys["frag1"]:
-        print(dict(at))
-    print("frag2" in sys)
+        safe_print(dict(at))
+    safe_print("frag2" in sys)
     safe_print()
 
     safe_print("What if I want to split a fragment by atom indices?")
     temp_frag = sys.pop("frag1")
     sys["frag1"], sys["frag2"] = temp_frag[0:3], temp_frag[3:]
     for at in sys["frag1"]:
-        print(dict(at))
+        safe_print(dict(at))
     for at in sys["frag2"]:
-        print(dict(at))
+        safe_print(dict(at))
     safe_print()
 
     safe_print("Construct a system from an XYZ file.")
