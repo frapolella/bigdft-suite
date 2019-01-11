@@ -9,8 +9,9 @@ except:
 from futile.Utils import write as safe_print
 
 AU_to_A = 0.52917721092
-MULTIPOLE_ANALYSIS_KEYS = ['q0', 'q1', 'q2', 'sigma', 'multipole character']
-PROTECTED_KEYS = MULTIPOLE_ANALYSIS_KEYS + ["frag"] + ["r", "units"]
+MULTIPOLE_ANALYSIS_KEYS = ['q0', 'q1', 'q2',
+                           'sigma', 'multipole character']
+PROTECTED_KEYS = MULTIPOLE_ANALYSIS_KEYS + ["frag"] + ["r", "units", 'force']
 
 
 def nzion(sym):
@@ -28,7 +29,7 @@ def nzion(sym):
 
 _nzion = {"H":  1.0, "He": 2.0,
           "Li": 1.0, "Be": 2.0, "B":  3.0, "C":  4.0,
-          "N" : 5.0, "O" : 6.0, "F":  7.0, "Ne": 8.0,
+          "N": 5.0, "O": 6.0, "F":  7.0, "Ne": 8.0,
           "Na": 1.0, "Mg": 2.0, "Al": 3.0, "Si": 4.0,
           "P":  5.0, "S":  6.0, "Cl": 7.0, "Ar": 8.0}
 
@@ -110,6 +111,24 @@ class Atom(MutableMapping):
         """
         for key in MULTIPOLE_ANALYSIS_KEYS:
             self[key] = mp[key]
+
+    def get_force(self):
+        """
+        Returns the force on the atom in the desired units.
+
+        Returns:
+          An array of position values.
+        """
+        return self.get("force")
+
+    def set_force(self, force):
+        """
+        Given an atom or a dictionary, this sets the force.
+
+        Args:
+          force (list): a list of force values.
+        """
+        self.store["force"] = force
 
     @property
     def sym(self):
