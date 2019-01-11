@@ -300,8 +300,24 @@ class Fragment(MutableSequence):
         """
         Transform the fragment information into a dictionary ready to be
         put as an external potential.
+
+        Returns:
+          (dict)
         """
         return [at.get_external_potential(units) for at in self]
+
+    def get_net_force(self):
+        """
+        Returns the net force on a fragment in Ha/Bohr.
+
+        Returns:
+          (list) Three values which describe the net force.
+        """
+        from numpy import array
+        ret_val = array([0.0, 0.0, 0.0])
+        for at in self:
+            ret_val += array(at.get_force())
+        return [float(x) for x in ret_val]
 
     def line_up(self):
         """
@@ -417,6 +433,19 @@ class System(MutableMapping):
             ret_dict["values"].extend(frag.get_external_potential(units))
         return ret_dict
 
+    def get_net_force(self):
+        """
+        Returns the net force on a system in Ha/Bohr.
+
+        Returns:
+          (list) Three values which describe the net force.
+        """
+        from numpy import array
+        ret_val = array([0.0, 0.0, 0.0])
+        for frag in self.values():
+            ret_val += array(at.get_net_force())
+        return [float(x) for x in ret_val]
+
     def get_posinp(self, units):
         return [{at.sym: at.get_position(units)}
                 for frag in self.values() for at in frag]
@@ -477,6 +506,24 @@ class System(MutableMapping):
                 idx = [i for i, v in enumerate(mp["values"]) if v == at][0]
                 # Set those values
                 at.set_multipole(mp["values"][idx])
+
+    def set_atom_forces(self, logfile):
+        """
+        After a run is completed, we have the forces on each atom in the
+        logfile. This routine will set those values to each atom in this sytem.
+
+        logfile (Logfiles.Logfile): logfile with the forces.
+        """
+        forces = logfile.forces
+        # we will use the multipoles to help figure out which force value
+        # is assocaited with which atom
+        mp = logfile.electrostatic_multipoles
+        for frag in self.values():
+            for at in frag:
+                # Find the multipole associated with that frag
+                idx = [i for i, v in enumerate(mp["values"]) if v == at][0]
+                # Set those values
+                at.set_force(forces[idx].values()[0])
 
     def write_fragfile(self, filename, logfile):
         """
