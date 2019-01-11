@@ -239,7 +239,7 @@ class BigDFTool(object):
 
         return spillage_array
 
-    def plot_spillage(self, axs, spillvals, colors=None):
+    def plot_spillage(self, axs, spillvals, colors=None, minval=0.0):
         """
         Plot the spillage values.
 
@@ -261,8 +261,9 @@ class BigDFTool(object):
         svals = []
         labels = []
         for id, val in spillvals.items():
-            svals.append(val)
-            labels.append(id)
+            if abs(val) > minval:
+                svals.append(val)
+                labels.append(id)
 
         axs.set_xticks(range(len(labels)))
         sorted_labels = sorted(labels, key=lambda x: int(GetFragTuple(x)[1]))
