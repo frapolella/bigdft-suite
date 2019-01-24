@@ -1,6 +1,7 @@
 """
 This module is related to the usage of BigDFT with Fragment-related Quantities.
-Input as well as Logfiles might be processed with the classes and methods provided by it.
+Input as well as Logfiles might be processed with the classes and methods
+provided by it.
 
 """
 
@@ -296,6 +297,20 @@ class Fragment(MutableSequence):
             I[2, 1] += rxyz[2] * rxyz[1]
         return I
 
+    def fragment_transformation(self, frag2):
+        """
+        Returns the transformation among fragments if it exists.
+
+        frag2 (Fragment): the fragment to transform between.
+
+        Returns:
+          (numpy.matrix) : the 3x3 transformation matrix.
+        """
+        from numpy import mat
+        pos1 = mat(self.centroid)
+        pos2 = mat(frag2.centroid)
+        return RotoTranslation(pos1, pos2)
+
     def get_external_potential(self, units="bohr"):
         """
         Transform the fragment information into a dictionary ready to be
@@ -347,22 +362,17 @@ class Fragment(MutableSequence):
             netcharge += zcharge
         return netcharge
 
-    def transform(self, Rt):  # R=None,t=None):
+    def transform(self, Rt):
         """
-        Apply a rototranslation of the fragment positions
+        Apply a rototranslation of the fragment positionsself.
+
+        Rt (RotoTranslation): the transformation to apply.
         """
-        from numpy import outer, array
+        from numpy import mat, array
         for at in self:
-            at.set_position(Rt.dot(array(at.get_position()).T))
-        # import wahba as w,numpy as np
-        # if t is None:
-        #    self.positions=w.apply_R(R,self.positions)
-        # elif R is None:
-        #    self.positions=w.apply_t(t,self.positions)
-        # else:
-        #    self.positions=w.apply_Rt(R,t,self.positions)
-        # further treatments have to be added for the atomic multipoles
-        # they should be transfomed accordingly, up the the dipoles at least
+            pos = mat(at.get_position())
+            pos2 = Rt.dot(pos)
+            at.set_position(pos2.A1)
 
 
 class System(MutableMapping):
