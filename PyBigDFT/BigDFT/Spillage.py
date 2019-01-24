@@ -65,8 +65,6 @@ class MatrixMetadata:
 
         from numpy import array
         from numpy.linalg import norm
-        # Distance threshold to consider two atoms equal
-        thresh = 1e-5
 
         # Now we associate this information with fragments.
         frag_indices = {}
@@ -124,7 +122,7 @@ def compute_spillage_values(sinvxh, sinvxh2, frag_indices, target):
 
         right_mat = (TFHTG.dot(TGHTF))
         right_t = trace(right_mat.todense())
-        spillage_values[id_g] = right_t / denom_t
+        spillage_values[id_g] = abs(right_t / denom_t)
 
     return spillage_values
 
