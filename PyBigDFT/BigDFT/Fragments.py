@@ -43,6 +43,7 @@ def distance(i, j, cell=None):
             vec -= cell[i] * int(round(vec[i] / cell[i]))
     return numpy.sqrt(numpy.dot(vec, vec.T))
 
+
 def pairwise_distance(i, j, cell=None):
     """
     Distance between fragments, as defined by the distance between their two
@@ -60,6 +61,7 @@ def pairwise_distance(i, j, cell=None):
             if new_d < dist:
                 dist = new_d
     return dist
+
 
 class Lattice():
     """
@@ -315,15 +317,28 @@ class Fragment(MutableSequence):
         pos2 = mat(frag2.centroid)
         return RotoTranslation(pos1, pos2)
 
-    def get_external_potential(self, units="bohr"):
+    def get_external_potential(self, units="bohr", charge_offset=False):
         """
         Transform the fragment information into a dictionary ready to be
         put as an external potential.
 
+        units (str): the units of the external potential.
+        charge_offset (bool): by default the external potential ignores the
+          counter charge from the protons. Setting this to true adds the
+          positive charge to the potential.
+
+        todo:
+          The charge offset should be aware of the pseudopotentials.
+
         Returns:
-          (dict)
+          (dict): a dictionary describing the external potential for use in
+            an input file.
         """
-        return [at.get_external_potential(units) for at in self]
+        pot = [at.get_external_potential(units) for at in self]
+
+        if charge_offset:
+            pot = _correct_charge(pot)
+        return pot
 
     def get_net_force(self):
         """
@@ -366,6 +381,77 @@ class Fragment(MutableSequence):
             netcharge += zcharge
         return netcharge
 
+    def rotate(self, x=None, y=None, z=None, units="radians"):
+        """
+        Rotate the fragment.
+
+        x (float): angle to rotate on the x axis.
+        y (float): angle to rotate on the y axis.
+        z (float): angle to rotate on the z axis.
+        units (str): either radians or degrees.
+        """
+        from math import cos, sin, pi
+        from numpy import mat, identity
+
+        # Deal with the units.
+        if units == "degrees":
+            if x:
+                xval = x * pi / 180
+            if y:
+                yval = y * pi / 180
+            if z:
+                zval = z * pi / 180
+        elif units == "radians":
+            xval = x
+            yval = y
+            zval = z
+        else:
+            raise ValueError("Units must be degrees or radians")
+
+        # Translate back to the origin.
+        centroid = self.centroid
+        self.translate(-1.0 * centroid)
+
+        # Build the rotation
+        rot = identity(3)
+        if x:
+            rx = mat([
+                [1.0, 0.0, 0.0],
+                [0.0, cos(xval), -sin(xval)],
+                [0.0, sin(xval), cos(xval)]
+            ])
+            rot = rx.dot(rot)
+        if y:
+            ry = mat([
+                [cos(yval), 0.0, sin(yval)],
+                [0.0, 1.0, 0.0],
+                [-sin(yval), 0.0, cos(yval)]
+            ])
+            rot = ry.dot(rot)
+        if z:
+            rz = mat([
+                [cos(zval), -sin(val), 0.0],
+                [sin(zval), cos(zval), 0.0],
+                [0.0, 0.0, 1.0]
+            ])
+            rot = rz.dot(rot)
+
+        # Rotate
+        self.transform(Rotation(rot))
+
+        # Translate back
+        self.translate(centroid)
+
+    def translate(self, vec):
+        """
+        Translate the fragment along the vector provided.
+
+        vec (list): a list of x, y, z values describing the translation (AU).
+        """
+        from numpy import mat
+        trans = RotoTranslation(mat([0, 0, 0]), mat(vec))
+        self.transform(trans)
+
     def transform(self, Rt):
         """
         Apply a rototranslation of the fragment positions.
@@ -374,7 +460,7 @@ class Fragment(MutableSequence):
         """
         from numpy import mat, array
         for at in self:
-            pos = mat(at.get_position())
+            pos = mat(at.get_position("bohr"))
             pos2 = Rt.dot(pos)
             at.set_position(pos2.A1)
 
@@ -436,15 +522,22 @@ class System(MutableMapping):
         idx = np.argmin([np.dot(dd, dd.T) for dd in (CMs - self.centroid)])
         return self.keys()[idx], self.values()[idx]
 
-    def get_external_potential(self, units="bohr"):
+    def get_external_potential(self, units="bohr", charge_offset=False):
         """
         Transform the system information into a dictionary ready to be
         put as an external potential.
+
+
+        units (str): the units of the external potential.
+        charge_offset (bool): by default the external potential ignores the
+          counter charge from the protons. Setting this to true adds the
+          positive charge to the potential.
         """
         ret_dict = {"units": units, "global monopole": self.q0[0]}
         ret_dict["values"] = []
         for frag in self.values():
-            ret_dict["values"].extend(frag.get_external_potential(units))
+            ret_dict["values"].extend(
+                frag.get_external_potential(units, charge_offset))
         return ret_dict
 
     def get_net_force(self):
@@ -481,13 +574,13 @@ class System(MutableMapping):
         ax.plot([v for _, v in sorted(zip(self.keys(), pvals),
                                       key=lambda x:
                                       int(GetFragTuple(x[0])[1]))
-                                      if v > minval], 'x', markersize=12,
-                                      color="black")
+                 if v > minval], 'x', markersize=12,
+                color="black")
 
         ax.set_xticklabels([x for x, v in sorted(zip(self.keys(), pvals),
-                                      key=lambda x:
-                                      int(GetFragTuple(x[0])[1]))
-                                      if v > minval], rotation=90)
+                                                 key=lambda x:
+                                                 int(GetFragTuple(x[0])[1]))
+                            if v > minval], rotation=90)
 
     @property
     def q0(self):
@@ -574,6 +667,26 @@ class System(MutableMapping):
         # Write
         with open(filename, "w") as ofile:
             dump(outlist, ofile)
+
+
+def _correct_charge(potential):
+    """
+    Correct the charge by adding the positive charge of the protons.
+    """
+    from copy import deepcopy
+    pot = deepcopy(potential)
+    for val in pot:
+        if val['sym'] == "H":
+            val['q0'][0] += 1.0
+        elif val['sym'] == 'C':
+            val['q0'][0] += 4.0
+        elif val['sym'] == 'N':
+            val['q0'][0] += 5.0
+        elif val['sym'] == 'O':
+            val['q0'][0] += 6.0
+        else:
+            print("WARNING UNCORRECTED SYMBOL", val['sym'])
+    return pot
 
 
 if __name__ == "__main__":
