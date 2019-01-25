@@ -16,7 +16,6 @@ def _system_command(command, options):
     from subprocess import call
 
     command_str = command + " " + options
-    print(command_str)
     call(command_str, shell=True)
 
 

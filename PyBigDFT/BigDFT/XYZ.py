@@ -19,7 +19,8 @@ class XYZReader():
       cell (list): a list of floats describing the cell.
 
     Args:
-      filename (str): the file to read from.
+      filename (str): the file to read from. You can also specify a molecule
+        that might be in the database.
     """
 
     def __init__(self, filename):
@@ -31,14 +32,20 @@ class XYZReader():
         self.__enter__()
 
     def __enter__(self):
-        self._handle = open(self.filename, "r")
+        from os.path import join, abspath, dirname
+        try:
+            self._handle = open(self.filename, "r")
+        except IOError:  # see if the file is in the database
+            dirXYZ = join(dirname(__file__), "Database", "XYZs")
+            filename = abspath(join(dirXYZ, self.filename + ".xyz"))
+            self._handle = open(filename, "r")
         line = next(self._handle)
         self.natoms = int(line.split()[0])
         self.units = line.split()[1]
         line = next(self._handle).split()
         if len(line) == 0:
             self.cell = None
-        elif line[0] == "#": # Comment line
+        elif line[0] == "#":  # Comment line
             self.cell = None
         elif line[0] == "free":
             self.cell = None
