@@ -53,10 +53,10 @@ def pairwise_distance(i, j, cell=None):
       j (Fragment): second fragment.
       cell (array): an array describing the unit cell.
     """
-    dist = distance(Fragment(i[0]), Fragment(j[0]), cell)
+    dist = distance(Fragment([i[0]]), Fragment([j[0]]), cell)
     for at_i in i:
         for at_j in j:
-            new_d = distance(Fragment(at_i), Fragment(at_j), cell)
+            new_d = distance(Fragment([at_i]), Fragment([at_j]), cell)
             if new_d < dist:
                 dist = new_d
     return dist
@@ -102,7 +102,7 @@ class RotoTranslation():
         try:
             import wahba
             self.R, self.t, self.J = wahba.rigid_transform_3D(pos1, pos2)
-        except Exception(e):
+        except Exception as e:
             safe_print('Error', e)
             self.R, self.t, self.J = (None, None, 1.0e10)
 
@@ -171,6 +171,10 @@ class Fragment(MutableSequence):
             for line in xyzfile:
                 self.append(Atom(line))
             xyzfile.close()
+        elif xyzfile is not None:
+            raise TypeError("xyzfile must be an XYZReader instance.")
+        elif atomlist is not None:
+            raise TypeError("atomlist must be a list.")
 
         # Values
         self.purity_indicator = None
@@ -364,7 +368,7 @@ class Fragment(MutableSequence):
 
     def transform(self, Rt):
         """
-        Apply a rototranslation of the fragment positionsself.
+        Apply a rototranslation of the fragment positions.
 
         Rt (RotoTranslation): the transformation to apply.
         """
