@@ -105,10 +105,10 @@ define F_REGTEST_INSTRUCTIONS
    - ./yaml_argparse -n 100 -d [89,90,90]
    reference: $(srcdir)/yaml_argparse.ref.yaml
    output: yaml_argparse.out.yaml
-- f_allocations:
-   runs:
-   - ./f_allocations
-   - $(DESTDIR)$(bindir)/f_memcheck ./f_allocations 2>f_allocations.err
+#- f_allocations:
+#   runs:
+#   - ./f_allocations
+#   - $(DESTDIR)$(bindir)/f_memcheck ./f_allocations 2>f_allocations.err
 - hooks:
    runs:
    - ./hooks

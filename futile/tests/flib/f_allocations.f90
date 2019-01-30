@@ -166,7 +166,7 @@ program f_buffer_allocations
 
   call yaml_new_document()
 
-  !pich a typical size for allocation
+  !pick a typical size for allocation
   n1=5  
   n2=5
   n3=5
