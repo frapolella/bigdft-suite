@@ -17,3 +17,4 @@ mpi_check:
  Keys to ignore: 
   - All measurements
   - Min/Max/Median
+  - Local number of elements
