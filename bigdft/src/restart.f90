@@ -2327,7 +2327,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb
   use rototranslations
   use reformatting
   use locregs, only: lr_box,reset_lr
-  use at_domain, only: domain_geocode
+  use at_domain, only: domain,change_domain_BC,domain_geocode
   implicit none
   integer, intent(in) :: iproc, nproc
   integer, intent(in) :: iformat
@@ -2372,6 +2372,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb
   integer :: itmb, jtmb, jat, ierr
   integer :: stat(mpi_status_size)
   integer, dimension(2,3) :: nbox
+  type(domain) :: dom
   !!$ integer :: ierr
 
   ! DEBUG
@@ -2492,7 +2493,10 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb
                    
               !call lr_box(Lzd_old%Llr(ilr),tmb%lzd%glr,lzd_old%hgrids)!,nbox,.false.)
 !!$              call reset_lr(Lzd_old%Llr(ilr),'F',lzd_old%hgrids,nbox,tmb%lzd%glr%geocode)
-              call reset_lr(Lzd_old%Llr(ilr),'F',lzd_old%hgrids,nbox,domain_geocode(tmb%lzd%glr%mesh%dom))
+              
+              dom=change_domain_BC(tmb%lzd%glr%mesh%dom,geocode='F')
+              !call reset_lr(Lzd_old%Llr(ilr),'F',lzd_old%hgrids,nbox,domain_geocode(tmb%lzd%glr%mesh%dom))
+              call reset_lr(Lzd_old%Llr(ilr),dom,lzd_old%hgrids,nbox,domain_geocode(tmb%lzd%glr%mesh%dom))
 
               ! DEBUG: print*,iproc,iorb,iorb+orbs%isorb,iorb_old,iorb_out
 
