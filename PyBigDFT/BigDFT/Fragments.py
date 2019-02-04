@@ -329,6 +329,7 @@ class Fragment(MutableSequence):
 
         todo:
           The charge offset should be aware of the pseudopotentials.
+          But maybe this should be changed in the log file instead of here...
 
         Returns:
           (dict): a dictionary describing the external potential for use in
@@ -416,23 +417,23 @@ class Fragment(MutableSequence):
         rot = identity(3)
         if x:
             rx = mat([
-                [1.0, 0.0, 0.0],
-                [0.0, cos(xval), -sin(xval)],
-                [0.0, sin(xval), cos(xval)]
+                [1.0,        0.0,       0.0       ],
+                [0.0,        cos(xval), -sin(xval)],
+                [0.0,        sin(xval),  cos(xval)]
             ])
             rot = rx.dot(rot)
         if y:
             ry = mat([
-                [cos(yval), 0.0, sin(yval)],
-                [0.0, 1.0, 0.0],
-                [-sin(yval), 0.0, cos(yval)]
+                [cos(yval) , 0.0,        sin(yval)],
+                [0.0,        1.0,        0.0      ],
+                [-sin(yval), 0.0,        cos(yval)]
             ])
             rot = ry.dot(rot)
         if z:
             rz = mat([
-                [cos(zval), -sin(val), 0.0],
-                [sin(zval), cos(zval), 0.0],
-                [0.0, 0.0, 1.0]
+                [cos(zval), -sin(zval), 0.0       ],
+                [sin(zval),  cos(zval), 0.0       ],
+                [0.0,        0.0,       1.0       ]
             ])
             rot = rz.dot(rot)
 
@@ -610,7 +611,12 @@ class System(MutableMapping):
         for frag in self.values():
             for at in frag:
                 # Find the multipole associated with that frag
-                idx = [i for i, v in enumerate(mp["values"]) if v == at][0]
+                try:
+                    idx = [i for i, v in enumerate(mp["values"]) if v == at][0]
+                except IndexError:
+                    safe_print("Atom not found in the multipole list")
+                    safe_print(dict(at))
+                    raise IndexError
                 # Set those values
                 at.set_multipole(mp["values"][idx])
 
@@ -628,8 +634,12 @@ class System(MutableMapping):
         for frag in self.values():
             for at in frag:
                 # Find the multipole associated with that frag
-                idx = [i for i, v in enumerate(mp["values"]) if v == at][0]
-                # Set those values
+                try:
+                    idx = [i for i, v in enumerate(mp["values"]) if v == at][0]
+                except IndexError:
+                    safe_print("Atom not found in the multipole list")
+                    safe_print(dict(at))
+                    raise IndexError
                 at.set_force(forces[idx].values()[0])
 
     def write_fragfile(self, filename, logfile):
@@ -661,7 +671,12 @@ class System(MutableMapping):
         for frag in self.values():
             outlist.append([])
             for at in frag:
-                idx = [i for i, v in enumerate(log_frag) if v == at][0] + 1
+                try:
+                    idx = [i for i, v in enumerate(log_frag) if v == at][0] + 1
+                except IndexError:
+                    safe_print("Atom not found in the log file")
+                    safe_print(dict(at))
+                    raise IndexError
                 outlist[-1].append(idx)
 
         # Write
@@ -683,6 +698,12 @@ def _correct_charge(potential):
         elif val['sym'] == 'N':
             val['q0'][0] += 5.0
         elif val['sym'] == 'O':
+            val['q0'][0] += 6.0
+        elif val['sym'] == 'Si':
+            val['q0'][0] += 4.0
+        elif val['sym'] == 'P':
+            val['q0'][0] += 5.0
+        elif val['sym'] == 'S':
             val['q0'][0] += 6.0
         else:
             print("WARNING UNCORRECTED SYMBOL", val['sym'])
