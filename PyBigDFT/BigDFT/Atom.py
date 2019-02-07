@@ -101,16 +101,25 @@ class Atom(MutableMapping):
             dipole = np.array([dipole[2], dipole[0], dipole[1]])
         return dipole
 
-    def set_multipole(self, mp):
+    def set_multipole(self, mp, correct_charge=True):
         """
         Given another atom or a dictionary, this sets the multipole related
         values of this with those values.
 
+        Todo: arrive at a standard that avoids having to do the charge
+          correction here.
+
         Args:
           mp (dict/Atom): an atom which contains information about multipoles.
+          correct_charge (bool): currently there is an inconsistency in
+            terms of gross charge, and this corrects it.
         """
         for key in MULTIPOLE_ANALYSIS_KEYS:
-            self[key] = mp[key]
+            if key in mp:
+                self[key] = mp[key]
+        # Correct the charge
+        if correct_charge and "q0" in self and "nzion" in mp:
+            self["q0"][0] += mp["nzion"]
 
     def get_force(self):
         """

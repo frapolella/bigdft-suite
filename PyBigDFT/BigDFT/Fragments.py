@@ -256,9 +256,9 @@ class Fragment(MutableSequence):
         d0 = zeros(3)
         found = False
         for at in self:
-            if self.q0 is not None:
+            if at.q0 is not None:
                 found = True
-                d0 += at.q0[0] * (array(atom.get_position()) - cxyz)
+                d0 += at.q0 * (array(at.get_position()) - array(cxyz))
 
         if found:
             return d0
@@ -323,13 +323,6 @@ class Fragment(MutableSequence):
         put as an external potential.
 
         units (str): the units of the external potential.
-        charge_offset (bool): by default the external potential ignores the
-          counter charge from the protons. Setting this to true adds the
-          positive charge to the potential.
-
-        todo:
-          The charge offset should be aware of the pseudopotentials.
-          But maybe this should be changed in the log file instead of here...
 
         Returns:
           (dict): a dictionary describing the external potential for use in
@@ -337,8 +330,6 @@ class Fragment(MutableSequence):
         """
         pot = [at.get_external_potential(units) for at in self]
 
-        if charge_offset:
-            pot = _correct_charge(pot)
         return pot
 
     def get_net_force(self):
@@ -417,23 +408,23 @@ class Fragment(MutableSequence):
         rot = identity(3)
         if x:
             rx = mat([
-                [1.0,        0.0,       0.0       ],
+                [1.0,        0.0,       0.0],
                 [0.0,        cos(xval), -sin(xval)],
                 [0.0,        sin(xval),  cos(xval)]
             ])
             rot = rx.dot(rot)
         if y:
             ry = mat([
-                [cos(yval) , 0.0,        sin(yval)],
-                [0.0,        1.0,        0.0      ],
+                [cos(yval), 0.0,        sin(yval)],
+                [0.0,        1.0,        0.0],
                 [-sin(yval), 0.0,        cos(yval)]
             ])
             rot = ry.dot(rot)
         if z:
             rz = mat([
-                [cos(zval), -sin(zval), 0.0       ],
-                [sin(zval),  cos(zval), 0.0       ],
-                [0.0,        0.0,       1.0       ]
+                [cos(zval), -sin(zval), 0.0],
+                [sin(zval),  cos(zval), 0.0],
+                [0.0,        0.0,       1.0]
             ])
             rot = rz.dot(rot)
 
@@ -534,11 +525,13 @@ class System(MutableMapping):
           counter charge from the protons. Setting this to true adds the
           positive charge to the potential.
         """
-        ret_dict = {"units": units, "global monopole": self.q0[0]}
+        ret_dict = {"units": units}
         ret_dict["values"] = []
         for frag in self.values():
             ret_dict["values"].extend(
                 frag.get_external_potential(units, charge_offset))
+        ret_dict["global monopole"] = sum(
+            x["q0"][0] for x in ret_dict["values"])
         return ret_dict
 
     def get_net_force(self):
@@ -597,28 +590,27 @@ class System(MutableMapping):
     def qcharge(self):
         return sum([frag.qcharge for frag in self.values()])
 
-    def set_atom_multipoles(self, logfile):
+    def set_atom_multipoles(self, logfile, correct_charge=True):
         """
         After a run is completed, we have a set of multipoles defined on
         each atom. This routine will set those values on to each atom
         in the system.
 
         logfile (Logfiles.Logfile): logfile with the multipole values.
+        correct_charge (bool): currently there is an inconsistency in
+          terms of gross charge, and this corrects it.
         """
         mp = logfile.electrostatic_multipoles
         for pole in mp["values"]:
             pole["units"] = mp["units"]
-        for frag in self.values():
-            for at in frag:
-                # Find the multipole associated with that frag
-                try:
-                    idx = [i for i, v in enumerate(mp["values"]) if v == at][0]
-                except IndexError:
-                    safe_print("Atom not found in the multipole list")
-                    safe_print(dict(at))
-                    raise IndexError
-                # Set those values
-                at.set_multipole(mp["values"][idx])
+        lookup = self._compute_matching(mp["values"])
+
+        # Assign
+        for fragid, frag in self.items():
+            for i, at in enumerate(frag):
+                idx = lookup[fragid][i]
+                if idx >= 0:
+                    at.set_multipole(mp["values"][idx], correct_charge)
 
     def set_atom_forces(self, logfile):
         """
@@ -627,20 +619,18 @@ class System(MutableMapping):
 
         logfile (Logfiles.Logfile): logfile with the forces.
         """
-        forces = logfile.forces
-        # we will use the multipoles to help figure out which force value
-        # is assocaited with which atom
+        # We will use the multipoles to help figure out which force value
+        # is associated with which atom
         mp = logfile.electrostatic_multipoles
-        for frag in self.values():
-            for at in frag:
-                # Find the multipole associated with that frag
-                try:
-                    idx = [i for i, v in enumerate(mp["values"]) if v == at][0]
-                except IndexError:
-                    safe_print("Atom not found in the multipole list")
-                    safe_print(dict(at))
-                    raise IndexError
-                at.set_force(forces[idx].values()[0])
+        lookup = self._compute_matching(mp["values"])
+
+        # Assign forces
+        forces = logfile.forces
+        for fragid, frag in self.items():
+            for i, at in enumerate(frag):
+                idx = lookup[fragid][i]
+                if idx >= 0:
+                    at.set_force(forces[idx].values()[0])
 
     def write_fragfile(self, filename, logfile):
         """
@@ -658,56 +648,66 @@ class System(MutableMapping):
         # Set the units
         for at in log_frag:
             at["units"] = logfile.astruct["units"]
-
-        # Apply the rigid shift.
-        # this should be done with the rototranslation
+        # Handle the rigid shift
         shiftval = logfile.astruct["Rigid Shift Applied (AU)"]
         shiftval = array([float(x) for x in shiftval])
-        for at in log_frag:
-            at.set_position(array(at.get_position()) - shiftval)
 
-        # Get the indices of the atoms in each fragment
+        # Extract the indices
+        lookup = self._compute_matching(log_frag, shiftval)
         outlist = []
-        for frag in self.values():
+        for fragid, frag in self.items():
             outlist.append([])
-            for at in frag:
-                try:
-                    idx = [i for i, v in enumerate(log_frag) if v == at][0] + 1
-                except IndexError:
-                    safe_print("Atom not found in the log file")
-                    safe_print(dict(at))
-                    raise IndexError
-                outlist[-1].append(idx)
+            for i, at in enumerate(frag):
+                idx = lookup[fragid][i]
+                outlist[-1].append(idx+1)
 
         # Write
         with open(filename, "w") as ofile:
             dump(outlist, ofile)
 
+    def _compute_matching(self, atlist, shift=None):
+        """
+        Frequently we are passed a list of atom like objects from which we
+        need to extract data and assign it to a system. However, a system
+        can potentially store those atoms in any order, and may not have
+        the same set of atoms. This helper routine creates a mapping between
+        this list view, to the dictionary view of the system class.
 
-def _correct_charge(potential):
-    """
-    Correct the charge by adding the positive charge of the protons.
-    """
-    from copy import deepcopy
-    pot = deepcopy(potential)
-    for val in pot:
-        if val['sym'] == "H":
-            val['q0'][0] += 1.0
-        elif val['sym'] == 'C':
-            val['q0'][0] += 4.0
-        elif val['sym'] == 'N':
-            val['q0'][0] += 5.0
-        elif val['sym'] == 'O':
-            val['q0'][0] += 6.0
-        elif val['sym'] == 'Si':
-            val['q0'][0] += 4.0
-        elif val['sym'] == 'P':
-            val['q0'][0] += 5.0
-        elif val['sym'] == 'S':
-            val['q0'][0] += 6.0
-        else:
-            print("WARNING UNCORRECTED SYMBOL", val['sym'])
-    return pot
+        Args:
+          atlist (list): a list of atom like objects.
+          shift (list): if the positions in atlist are shifted by some constant
+            vector you can specify that here.
+
+        Returns:
+          (dict): a mapping from a system to indices in the atom list. If
+            an atom is not in the list, an index value of -1 is assigned.
+        """
+        from Atom import Atom
+        from numpy import array
+        from numpy.linalg import norm
+
+        # Convert everything to pure positions to avoid overhead.
+        poslist = [array(Atom(x).get_position("bohr")) for x in atlist]
+        if shift is not None:
+            poslist = [x - array(shift) for x in poslist]
+        # poslist can be a tuple of positions, idx pairs.
+        poslist = [(x,y) for x,y in enumerate(poslist)]
+
+        # Seach for the mapping values
+        mapping = {}
+        for fragid, frag in self.items():
+            mapping[fragid] = []
+            for at in frag:
+                atpos = array(at.get_position("bohr"))
+                idx = -1
+                for i, pos in enumerate(poslist):
+                    if norm(pos[1] - atpos) < 1e-3:
+                        idx = pos[0]
+                        del poslist[i]
+                        break
+                mapping[fragid].append(idx)
+
+        return mapping
 
 
 if __name__ == "__main__":
