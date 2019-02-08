@@ -72,11 +72,12 @@ class Atom(MutableMapping):
         return_dict["sym"] = self.sym
         return_dict["r"] = self.get_position(units)
         for k in MULTIPOLE_ANALYSIS_KEYS:
-            val = self[k]
-            if isinstance(val, ndarray):
-                return_dict[k] = list(val)
-            else:
-                return_dict[k] = val
+            if k in self:
+                val = self[k]
+                if isinstance(val, ndarray):
+                    return_dict[k] = list(val)
+                else:
+                    return_dict[k] = val
 
         return return_dict
 
