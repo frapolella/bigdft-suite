@@ -82,6 +82,13 @@ class Atom(MutableMapping):
         return return_dict
 
     @property
+    def nel(self):
+        """
+        The number of electrons in this atom.
+        """
+        return nzion(self.sym)
+
+    @property
     def q0(self):
         """
         Provides the charge of the atom
