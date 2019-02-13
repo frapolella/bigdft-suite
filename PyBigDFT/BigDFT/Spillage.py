@@ -65,8 +65,6 @@ class MatrixMetadata:
 
         from numpy import array
         from numpy.linalg import norm
-        # Distance threshold to consider two atoms equal
-        thresh = 1e-5
 
         # Now we associate this information with fragments.
         frag_indices = {}
@@ -92,11 +90,11 @@ def compute_spillage_values(sinvxh, sinvxh2, frag_indices, target):
     Args:
       sinvxh (scipy.sparse.csc): S^-1 * H
       sinvxh2 (scipy.sparse.csc): (S^-1 * H)^2
-      frag_indices (list): list of indices associated with each fragment.
+      frag_indices (dict): list of indices associated with each fragment.
       target (int): which fragment is the target fragment.
 
     Returns:
-      list: interaction spillage between the target and each fragment.
+      (dict): interaction spillage between the target and each fragment.
     """
     from numpy import trace
     indices_f = frag_indices[target]
@@ -124,7 +122,7 @@ def compute_spillage_values(sinvxh, sinvxh2, frag_indices, target):
 
         right_mat = (TFHTG.dot(TGHTF))
         right_t = trace(right_mat.todense())
-        spillage_values[id_g] = right_t / denom_t
+        spillage_values[id_g] = abs(right_t / denom_t)
 
     return spillage_values
 
@@ -137,9 +135,7 @@ def serial_compute_spillbase(sfile, hfile):
 
     Args:
       sfile (str): the file name of the overlap matrix. Must be in ccs format
-        if ``bigpoly=False``, bigdft format otherwise.
       hfile (str): the file name of the hamiltonian. Must be in ccs format
-        if ``bigpoly=False``, bigdft format otherwise.
 
      Returns:
        (scipy.sparse.csc, scipy.sparse.csc): (S^-1 * H), (S^-1 * H)^2
@@ -159,6 +155,27 @@ def serial_compute_spillbase(sfile, hfile):
 
     return sinvxh, sinvxh2
 
+def serial_compute_puritybase(sfile, dfile):
+    """
+    This routine computes the matrix K*S using python.
+
+    You will need this for computing the purity values.
+
+    Args:
+     sfile (str): the file name of the overlap matrix. Must be in ccs format
+     dfile (str): the file name of the density kernel. Must be in ccs format
+
+    Returns:
+      (scipy.sparse.csc, scipy.sparse.csc): K*S
+    """
+    from scipy.sparse import csc_matrix
+    from scipy.io import mmread
+
+    # Read from file
+    smat = _read_ccs(sfile)
+    dmat = _read_ccs(dfile)
+
+    return dmat.dot(smat)
 
 def _read_ccs(fname):
     """
