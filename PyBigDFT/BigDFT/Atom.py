@@ -122,9 +122,12 @@ class Atom(MutableMapping):
           correct_charge (bool): currently there is an inconsistency in
             terms of gross charge, and this corrects it.
         """
+        from copy import deepcopy
+
         for key in MULTIPOLE_ANALYSIS_KEYS:
             if key in mp:
-                self[key] = mp[key]
+                self[key] = deepcopy(mp[key])
+                
         # Correct the charge
         if correct_charge and "q0" in self and "nzion" in mp:
             self["q0"][0] += mp["nzion"]
