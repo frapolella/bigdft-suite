@@ -41,7 +41,10 @@ class XYZReader():
             self._handle = open(filename, "r")
         line = next(self._handle)
         self.natoms = int(line.split()[0])
-        self.units = line.split()[1]
+        try:
+            self.units = line.split()[1]
+        except IndexError:
+            self.units = "angstroem"
         line = next(self._handle).split()
         if len(line) == 0:
             self.cell = None

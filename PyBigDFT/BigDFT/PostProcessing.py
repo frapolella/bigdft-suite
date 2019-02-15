@@ -225,6 +225,10 @@ class BigDFTool(object):
             charges[fragid] = sum(x.nel for x in frag)
         purity_array = _compute_purity_values(sinvxd, charges, frag_indices)
 
+        # Set the purity values of the system
+        for fragid in system:
+            system[fragid].purity_indicator = purity_array[fragid]
+
         return purity_array
 
     def run_compute_spillage(self, system, log, targetid):
