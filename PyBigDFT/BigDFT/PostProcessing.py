@@ -346,6 +346,48 @@ class BigDFTool(object):
                          color=col, marker='o', markersize=12, linestyle='--',
                          markeredgewidth='1.5', markeredgecolor='black')
 
+    def auto_fragment(self, system, log, cutoff, criteria="distance"):
+        """
+        Refragments a system based on the results of a previous calculation.
+        The system is combined into larger and larger chunks until the largest
+        purity value is better than the cutoff provided.
+
+        Args:
+          system (System): instance of a System class, which defines the
+            fragments we will use.
+          log (Logfile): instance of a Logfile class
+          cutoff (float): the termination criteria. When the worst fragment is
+            more pure than this cutoff, the calculation stops.
+          criteria (str): how we should select the next two elements to merge.
+
+        Returns:
+          (System): a refragmented system where each fragment has a purity
+            value better than the cutoff.
+        """
+        from Fragments import pairwise_distance
+        from copy import deepcopy
+        msys = deepcopy(system)
+
+        for i in range(0, len(system) - 1):
+            # Find the least pure fragment to modify
+            pv = self.run_compute_purity(msys, log)
+            target = min(pv, key=pv.get)
+            target_purity = pv[target]
+            if abs(target_purity) < cutoff:
+                break
+
+            # Find the value to add
+            distdict = {key: pairwise_distance(
+                msys[key], msys[target]) for key in msys}
+            del distdict[target]
+            addition = min(distdict, key=distdict.get)
+
+            # Combine
+            msys[target] = msys[target] + deepcopy(msys[addition])
+            del msys[addition]
+
+        return msys
+
 
 def _compute_purity_values(sinvxd, charges, frag_indices):
     """
