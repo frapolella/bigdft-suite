@@ -77,7 +77,7 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
   integer, dimension(2), intent(in) :: ifrag_charged
   integer, dimension(2), intent(in) :: cdft_orb
   !local variables
-  integer :: ifrag,iorb,ifrag_ref,isforb,ierr,cdft_iorb1,cdft_iorb2,jorb
+  integer :: ifrag,iorb,ifrag_ref,isforb,ierr,cdft_iorb1,cdft_iorb2,jorb,ispin
   integer,dimension(1) :: power
   real(kind=gp), allocatable, dimension(:,:) :: proj_mat, proj_ovrlp_half, weight_matrixp
   character(len=*),parameter :: subname='calculate_weight_matrix_lowdin'
@@ -154,14 +154,16 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
      call get_cdft_iorb(ifrag_charged(1),cdft_orb(1),cdft_iorb1,input_frag,ref_frags)
      if (nfrag_charged==2) call get_cdft_iorb(ifrag_charged(2),cdft_orb(2),cdft_iorb2,input_frag,ref_frags)
 
+     ! need to add loop over spin
+     ispin=1
      isforb=0
      do ifrag=1,input_frag%nfrag
         ifrag_ref=input_frag%frag_index(ifrag)
         if (ifrag==ifrag_charged(1)) then
            do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
               do jorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-                 proj_mat(iorb+isforb,jorb+isforb) = ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb1) &
-                      * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb1)
+                 proj_mat(iorb+isforb,jorb+isforb) = ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb1,ispin) &
+                      * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb1,ispin)
               end do
            end do
         end if
@@ -169,8 +171,8 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
            if (ifrag==ifrag_charged(2)) then
               do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
                  do jorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-                    proj_mat(iorb+isforb,jorb+isforb) = ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb2) &
-                         * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb2)
+                    proj_mat(iorb+isforb,jorb+isforb) = ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb2,ispin) &
+                         * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb2,ispin)
                  end do
               end do
            end if

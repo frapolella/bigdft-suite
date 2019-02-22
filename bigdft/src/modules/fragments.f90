@@ -65,7 +65,7 @@ module module_fragments
      type(fragment_basis) :: fbasis !< fragment basis, associated only if coherent with positions, pointer - do we really want this to be a pointer?
      ! add coeffs and or kernel
      integer :: nelec
-     real(gp), dimension(:,:), pointer :: coeff
+     real(gp), dimension(:,:,:), pointer :: coeff
      real(gp), dimension(:,:,:), pointer :: kernel
      real(gp), dimension(:,:,:), pointer :: kernel_env
      real(gp), dimension(:), pointer :: eval
@@ -501,8 +501,9 @@ contains
     type(DFT_local_fields), intent(in) :: denspot ! just for plotting
 
     ! local variables
-    integer :: iiorb, ilr, ind, indg, indr, ipt, jjorb, iorb, itmb
-    real(kind=gp),dimension(:,:), allocatable :: kernel, fcoeff
+    integer :: iiorb, ilr, ind, indg, indr, ipt, jjorb, iorb, itmb, ispin
+    real(kind=gp),dimension(:,:,:), allocatable :: kernel
+    real(kind=gp),dimension(:,:), allocatable :: fcoeff
     real(kind=wp),dimension(:), allocatable :: gpsi
     real(kind=wp),dimension(:), allocatable :: psir
     real(kind=gp) :: total_charge, tt, tt1, factor, hxh, hyh, hzh
@@ -512,28 +513,30 @@ contains
     ! allocate to cover whole simulation cell or just the fragment region?
     call f_routine(id='calculate_fragment_density')
     frag%fbasis%density=f_malloc_ptr(ndimrho,id='frag%fbasis%density')
-    kernel=f_malloc((/frag%fbasis%forbs%norb,frag%fbasis%forbs%norb/),id='kernel')
-    fcoeff=f_malloc((/frag%fbasis%forbs%norb,frag%fbasis%forbs%norb/),id='fcoeff')
+    kernel=f_malloc((/frag%fbasis%forbs%norbu,frag%fbasis%forbs%norbu,frag%fbasis%forbs%nspin/),id='kernel')
+    fcoeff=f_malloc((/frag%fbasis%forbs%norbu,frag%fbasis%forbs%norbu/),id='fcoeff')
 
     ! calculate density kernel for this fragment (ideally would use routine but don't have access to correct orbs and doing monoproc)
     ! add occup
-    do iorb=1,frag%fbasis%forbs%norb
-       do itmb=1,frag%fbasis%forbs%norb
-          if (iorb<=floor((frag%nelec-charge)/2.0_gp)) then
-             fcoeff(itmb,iorb) = 2.0_gp*frag%coeff(itmb,iorb)
-          else if (iorb<=ceiling((frag%nelec-charge)/2.0_gp)) then
-             fcoeff(itmb,iorb) = 1.0_gp*frag%coeff(itmb,iorb)
-          else
-             fcoeff(itmb,iorb) = 0.0_gp
-          end if
+    do ispin=1,frag%fbasis%forbs%nspin
+       do iorb=1,frag%fbasis%forbs%norbu
+          do itmb=1,frag%fbasis%forbs%norbu
+             if (iorb<=floor((frag%nelec-charge)/2.0_gp)) then
+                fcoeff(itmb,iorb) = 2.0_gp*frag%coeff(itmb,iorb,ispin)
+             else if (iorb<=ceiling((frag%nelec-charge)/2.0_gp)) then
+                fcoeff(itmb,iorb) = 1.0_gp*frag%coeff(itmb,iorb,ispin)
+             else
+                fcoeff(itmb,iorb) = 0.0_gp
+             end if
+          end do
        end do
-    end do
 
-    call dgemm('n', 't', frag%fbasis%forbs%norb, frag%fbasis%forbs%norb, &
-         nint((frag%nelec-charge)/2.0_gp), 1.d0, &
-         frag%coeff(1,1), frag%fbasis%forbs%norb, &
-         fcoeff(1,1), frag%fbasis%forbs%norb, 0.d0, &
-         kernel(1,1), frag%fbasis%forbs%norb)
+       call dgemm('n', 't', frag%fbasis%forbs%norbu, frag%fbasis%forbs%norbu, &
+            nint((frag%nelec-charge)/2.0_gp), 1.d0, &
+            frag%coeff(1,1,ispin), frag%fbasis%forbs%norbu, &
+            fcoeff(1,1), frag%fbasis%forbs%norbu, 0.d0, &
+            kernel(1,1,ispin), frag%fbasis%forbs%norbu)
+    end do
 
     call f_free(fcoeff)
 
@@ -579,13 +582,15 @@ contains
     factor=1.d0/(hxh*hyh*hzh)
     total_charge=0.d0
     !call to_zero(ndimrho,frag%fbasis%density)
+    ! need to add loop over spin here
+    ispin=1
     do ipt=1,ndimrho
        tt=1.e-20_dp
        do iiorb=1,frag%fbasis%forbs%norb
           tt1=psir(ipt+(iiorb-1)*ndimrho)
-          tt=tt+kernel(iiorb,iiorb)*tt1**2
+          tt=tt+kernel(iiorb,iiorb,ispin)*tt1**2
           do jjorb=iiorb+1,frag%fbasis%forbs%norb
-             tt=tt+2.0_dp*kernel(jjorb,iiorb)*tt1*psir(ipt+(jjorb-1)*ndimrho)
+             tt=tt+2.0_dp*kernel(jjorb,iiorb,ispin)*tt1*psir(ipt+(jjorb-1)*ndimrho)
           end do
        end do  
         tt=factor*tt
@@ -767,7 +772,7 @@ contains
     call f_routine(id='fragment_allocate')
 
     !frag%rxyz_env=f_malloc_ptr((/3,min(1,frag%nat_env)/),id='frag%rxyz_env')
-    frag%coeff=f_malloc_ptr((/frag%fbasis%forbs%norb,frag%fbasis%forbs%norb/),id='frag%coeff')
+    frag%coeff=f_malloc_ptr((/frag%fbasis%forbs%norbu,frag%fbasis%forbs%norbu,frag%fbasis%forbs%nspin/),id='frag%coeff')
     frag%kernel=f_malloc_ptr((/frag%fbasis%forbs%norbu,frag%fbasis%forbs%norbu, &
          frag%fbasis%forbs%nspin/),id='frag%kernel')
     frag%kernel_env=f_malloc_ptr((/frag%nbasis_env,frag%nbasis_env,1/),id='frag%kernel_env') !NEED SPIN HERE

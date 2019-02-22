@@ -1154,7 +1154,7 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
 
           ! Copy the coefficients
   if (input%lin%scf_mode/=LINEAR_FOE) then
-      call vcopy(tmb%orbs%norbu*tmb%orbs%norb, tmb_old%coeff(1,1), 1, tmb%coeff(1,1), 1)
+      call vcopy(tmb%orbs%norbu*KSwfn%orbs%norbu*input%nspin, tmb_old%coeff(1,1,1), 1, tmb%coeff(1,1,1), 1)
   else if (FOE_restart==RESTART_REFORMAT) then
       ! Extract to a dense format, since this is independent of the sparsity pattern
       kernelp = sparsematrix_malloc(tmb%linmat%smat(3), iaction=DENSE_PARALLEL, id='kernelp')
@@ -3155,7 +3155,11 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
                 inmat=tmb%linmat%kernel_%matrix,outmat=tmb%linmat%kernel_%matrix_compr)
            call f_free_ptr(tmb%linmat%kernel_%matrix)
         else
-           call vcopy(tmb%orbs%norb*tmb%linmat%smat(3)%nfvctr,ref_frags(1)%coeff(1,1),1,tmb%coeff(1,1),1)
+           ! frag coeffs are bigger than tmb%coeff...
+           do ispin=1,tmb%linmat%smat(3)%nspin
+              call vcopy(KSwfn%orbs%norbu*tmb%linmat%smat(3)%nfvctr,&
+                   ref_frags(1)%coeff(1,1,ispin),1,tmb%coeff(1,1,ispin),1)
+           end do
            call vcopy(tmb%orbs%norb,ref_frags(1)%eval(1),1,tmb%orbs%eval(1),1)
         end if
         !if (kernel_restart) call vcopy(tmb%orbs%norb,ref_frags(1)%kernel(1,1),1,tmb%linmat%(1),1)
@@ -3388,7 +3392,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
              in%cp%pexsi%pexsi_npoles,in%cp%pexsi%pexsi_nproc_per_pole,in%cp%pexsi%pexsi_mumin,&
              in%cp%pexsi%pexsi_mumax,in%cp%pexsi%pexsi_mu,in%cp%pexsi%pexsi_DeltaE,&
              in%cp%pexsi%pexsi_temperature,in%cp%pexsi%pexsi_tol_charge,in%cp%pexsi%pexsi_np_sym_fact, &
-             in%cp%pexsi%pexsi_do_inertia_count, in%cp%pexsi%pexsi_max_iter, in%cp%pexsi%pexsi_verbosity) !in%lin%extra_states) - assume no extra states as haven't set occs for this yet
+             in%cp%pexsi%pexsi_do_inertia_count, in%cp%pexsi%pexsi_max_iter, in%cp%pexsi%pexsi_verbosity, .false.) !in%lin%extra_states) - assume no extra states as haven't set occs for this yet
 
         call deallocate_work_mpiaccumulate(energs_work)
 

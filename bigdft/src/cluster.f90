@@ -340,7 +340,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
         !!end do
         tmb_old%linmat = linear_matrices_null()
         tmb_old%collcom = comms_linear_null()
-        call copy_tmbs(iproc, tmb, tmb_old, subname)
+        call copy_tmbs(iproc, KSwfn%orbs, tmb, tmb_old, subname)
         call destroy_DFT_wavefunction(tmb)
         call f_free_ptr(KSwfn%psi)
         call deallocate_locreg_descriptors(KSwfn%Lzd%Glr)
@@ -581,7 +581,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      if (in%lin%scf_mode/=LINEAR_FOE .or. &
          (mod(in%lin%plotBasisFunctions,10) /= WF_FORMAT_NONE) .or. in%lin%diag_end .or. in%output_wf /= ENUM_EMPTY &
           .or. f_int(inputpsi) == INPUT_PSI_DISK_LINEAR .or. mod(in%lin%output_coeff_format,10) /= WF_FORMAT_NONE) then
-        tmb%coeff = f_malloc_ptr((/ tmb%linmat%smat(2)%nfvctr , tmb%orbs%norb /),id='tmb%coeff')
+        tmb%coeff = f_malloc_ptr((/ tmb%linmat%smat(2)%nfvctr, KSwfn%orbs%norbu, in%nspin /),id='tmb%coeff')
      else
         nullify(tmb%coeff)
      end if

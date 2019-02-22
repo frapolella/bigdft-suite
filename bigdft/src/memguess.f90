@@ -1095,7 +1095,8 @@ program memguess
        rxyz = f_malloc((/3,nat/),id='rxyz')
        on_which_atom = f_malloc(ntmb,id='on_which_atom')
        call f_open_file(iunit01, file=trim(coeff_file), binary=.false.)
-       call read_coeff_minbasis(iunit01, .true., iproc, norbks, norb_dummy, ntmb, coeff, eval, nat, rxyz)
+       ! will not work because if spin==2
+       call read_coeff_minbasis(iunit01, .true., iproc, norbks, norb_dummy, ntmb, nspin, coeff, eval, nat, rxyz)
        call f_close(iunit01)
        call f_open_file(iunit01, file=trim(kernel_file), binary=.false.)
        call read_linear_matrix_dense(iunit01, ntmb, nat, denskernel, on_which_atom=on_which_atom)
@@ -1186,7 +1187,8 @@ program memguess
        coeff_cat = f_malloc(ncategories,id='coeff_cat')
        eval = f_malloc(ntmb,id='eval')
        call f_open_file(iunit01, file=trim(coeff_file), binary=.false.)
-       call read_coeff_minbasis(iunit01, .true., iproc, norbks, norb_dummy, ntmb, coeff, eval, nat)
+       ! will not work because if spin==2
+       call read_coeff_minbasis(iunit01, .true., iproc, norbks, norb_dummy, ntmb, nspin, coeff, eval, nat)
        call f_close(iunit01)
        do iorb=1,norbks
            do icat=1,ncategories

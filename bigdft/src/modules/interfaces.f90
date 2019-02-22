@@ -1225,11 +1225,11 @@ module module_interfaces
   end interface
 
   interface
-     subroutine copy_old_coefficients(norb_tmb, nfvctr, coeff, coeff_old)
+     subroutine copy_old_coefficients(norbu_tmb, nfvctr, nspin, coeff, coeff_old)
        use module_defs, only: gp,dp,wp
        implicit none
-       integer,intent(in):: norb_tmb, nfvctr
-       real(8),dimension(:,:),pointer:: coeff, coeff_old
+       integer,intent(in):: norbu_tmb, nfvctr, nspin
+       real(8),dimension(:,:,:),pointer:: coeff, coeff_old
      END SUBROUTINE copy_old_coefficients
   end interface
 
