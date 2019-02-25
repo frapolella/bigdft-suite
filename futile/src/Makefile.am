@@ -24,8 +24,6 @@ pylib = libpyimp.a
 endif
 endif
 
-EXTRA_DIST= f_memcheck.in
-
 # Static or dynamic library
 futile_dynamic_library = libfutile-1.so.@FUTILE_MINOR_VERSION@.0.@FUTILE_MICRO_VERSION@
 futile_library_soname  = libfutile-1.so.@FUTILE_MINOR_VERSION@
@@ -98,7 +96,7 @@ install-data-hook:
 	  chmod a+x $(pymodule) ; \
 	fi
 
-CLEANFILES = libfutile-1.so* *.@MODULE_EXT@
+CLEANFILES = libfutile-1.so* *.@MODULE_EXT@ futile.so
 clean-local:
 	rm -rf tmp-libfutile
 
