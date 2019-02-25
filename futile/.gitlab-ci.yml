@@ -1,0 +1,69 @@
+image: luigigenovese/v_sim-dev
+
+stages:
+  - build
+  - package
+  - deploy
+
+parallel:
+  stage: build
+  before_script:
+    - apt update && apt -y install python-yaml libopenmpi-dev openmpi-bin
+  script: 
+    - autoreconf -fi
+    - mkdir tmp
+    - cd tmp/
+    - ../configure FC=mpif90 FCFLAGS="-g -O2 -fbounds-check -fopenmp"
+    - make -j$(nproc)
+    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root" make check
+
+serial:
+  stage: build
+  before_script:
+    - apt update && apt -y install python-yaml
+  script: 
+    - autoreconf -fi
+    - mkdir tmp
+    - cd tmp/
+    - ../configure FCFLAGS="-g -O2 -fbounds-check -fopenmp"
+    - make -j$(nproc)
+    - make dist-bzip2
+    - OMP_NUM_THREADS=2 make check
+  artifacts:
+    when: always
+    paths:
+      - "tmp/futile*.tar.bz2"
+
+sphinx:
+  stage: build
+  before_script:
+    - apt update && apt -y install python-sphinx python-sphinx-bootstrap-theme
+  script:
+    - make -f Makefile-sphinx html
+  artifacts:
+    paths:
+      - "build/html"
+
+debian:
+  stage: package
+  before_script:
+    - apt update && apt -y install debhelper libopenmpi-dev python-yaml fakeroot
+  script:
+    - tar -xf tmp/futile*.tar.bz2
+    - cp tmp/futile-*.tar.bz2 $(echo $(ls tmp/futile-*.tar.bz2) | sed "s;tmp/futile-\(.*\).tar.bz2;futile_\1.orig.tar.bz2;")
+    - cp -rp debian/ futile-*
+    - cd futile-*
+    - dpkg-buildpackage -rfakeroot
+  artifacts:
+    paths:
+      - "libfutile*.deb"
+
+pages:
+  stage: deploy
+  script:
+    - mv build/html/ ${CI_PROJECT_DIR}/public/
+    - mv tmp/futile*.tar.bz2 ${CI_PROJECT_DIR}/public/
+    - mv libfutile*.deb ${CI_PROJECT_DIR}/public/
+  artifacts:
+    paths:
+      - public
