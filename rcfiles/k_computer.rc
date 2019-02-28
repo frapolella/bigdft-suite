@@ -61,5 +61,7 @@ module_autogenargs.update({
 'bigdft': env_configuration(),
    
 'spred': env_configuration(),
+
+'atlab': env_configuration(),
    
 })
