@@ -21,7 +21,7 @@ module get_kernel
         calculate_KS_residue,calculate_gap,energs_work,remove_coupling_terms,factor,tel,occopt,&
         pexsi_npoles,pexsi_nproc_per_pole,pexsi_mumin,pexsi_mumax,pexsi_mu,&
         pexsi_DeltaE,pexsi_temperature, pexsi_tol_charge, pexsi_np_sym_fact, &
-        pexsi_do_inertia_count, pexsi_max_iter, pexsi_verbosity, &
+        pexsi_do_inertia_count, pexsi_max_iter, pexsi_verbosity, full_coeffs, &
         convcrit_dmin,nitdmin,curvefit_dmin,ldiis_coeff,reorder,cdft,updatekernel,hphi_pspandkin,eproj,ekin)
       use module_base
       use module_types
@@ -78,6 +78,7 @@ module get_kernel
       integer,intent(in) :: pexsi_npoles, pexsi_nproc_per_pole, pexsi_np_sym_fact, pexsi_max_iter, pexsi_verbosity
       logical,intent(in) :: pexsi_do_inertia_count
       real(kind=8),intent(in) :: pexsi_mumin,pexsi_mumax,pexsi_mu,pexsi_DeltaE,pexsi_temperature, pexsi_tol_charge
+      logical, intent(in) :: full_coeffs ! for diag - whether or not to store the full (tmb%orbs%norb) coefficients
       type(DIIS_obj),intent(inout),optional :: ldiis_coeff ! for dmin only
       integer, intent(in), optional :: nitdmin ! for dmin only
       real(kind=gp), intent(in), optional :: convcrit_dmin ! for dmin only
@@ -378,10 +379,17 @@ module get_kernel
       !!end if
     
       if(scf_mode==LINEAR_MIXPOT_SIMPLE .or. scf_mode==LINEAR_MIXDENS_SIMPLE) then
-          call get_coeffs_diagonalization(iproc, nproc, bigdft_mpi%mpi_comm, &
+          if (full_coeffs) then
+            call get_coeffs_diagonalization(iproc, nproc, bigdft_mpi%mpi_comm, &
+               tmb%linmat%smat(2)%nfvctr, tmb%orbs%norbu, tmb%orbs%norbd, tmb%orbs%norb, tmb%orthpar%blocksize_pdsyev, &
+               tmb%linmat%smat(1), tmb%linmat%smat(2), tmb%linmat%ovrlp_, tmb%linmat%ham_, tmb%coeff, &
+               tmb%orbs%eval, infoCoeff)
+          else
+            call get_coeffs_diagonalization(iproc, nproc, bigdft_mpi%mpi_comm, &
                tmb%linmat%smat(2)%nfvctr, orbs%norbu, orbs%norbd, orbs%norb, tmb%orthpar%blocksize_pdsyev, &
                tmb%linmat%smat(1), tmb%linmat%smat(2), tmb%linmat%ovrlp_, tmb%linmat%ham_, tmb%coeff, &
-               tmb%orbs%eval, orbs%eval, infoCoeff)
+               orbs%eval, infoCoeff)
+          end if
       else if (scf_mode==LINEAR_DIRECT_MINIMIZATION) then
          if(.not.present(ldiis_coeff)) &
               call f_err_throw('ldiis_coeff must be present for scf_mode==LINEAR_DIRECT_MINIMIZATION',&
@@ -418,16 +426,51 @@ module get_kernel
       end if
     
       if (scf_mode/=LINEAR_FOE .and. scf_mode/=LINEAR_PEXSI) then
-          call evaltoocc(iproc,nproc,.false.,tel,orbs,occopt)
-          if (scf_mode/=LINEAR_DIRECT_MINIMIZATION) then
-             call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
-                  tmb%linmat%kernel_, tmb%linmat%ham_, energs%ebs,&
-                  tmb%coeff, orbs%norbp, orbs%isorb, orbs%norbu, orbs%norb, orbs%occup, update_kernel)
-          else if (present(cdft)) then
-             ! for directmin we have the kernel already, but only the CDFT function not actual energy for CDFT
-             call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
-                  tmb%linmat%kernel_, tmb%linmat%ham_, energs%ebs,&
-                  tmb%coeff,orbs%norbp, orbs%isorb, orbs%norbu, orbs%norb, orbs%occup, .false.)
+          if (full_coeffs) then
+             ! can't directly do evaltoocc for tmb%orbs due to unititialized variables, so have to copy stuff
+             do ispin=1,tmb%linmat%smat(2)%nspin
+                if (ispin==1) then
+                   call vcopy(orbs%norbu, tmb%orbs%eval(1), 1, &
+                        orbs%eval(1), 1)
+                else
+                   call vcopy(orbs%norbd, tmb%orbs%eval(tmb%orbs%norbu+1), 1, &
+                        orbs%eval(orbs%norbu+1), 1)
+                end if
+             end do
+             if (tel > 0.0_gp) then
+                call evaltoocc(iproc,nproc,.false.,tel,orbs,occopt)
+             end if
+             call f_zero(tmb%orbs%occup)
+             do ispin=1,tmb%linmat%smat(2)%nspin
+                if (ispin==1) then
+                   call vcopy(orbs%norbu, orbs%occup(1), 1,&
+                        tmb%orbs%occup(1), 1)
+                else
+                   call vcopy(orbs%norbd, orbs%occup(orbs%norbu+1), 1,&
+                        tmb%orbs%occup(tmb%orbs%norbu+1), 1)
+                end if
+             end do
+             if (scf_mode/=LINEAR_DIRECT_MINIMIZATION) then
+                call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
+                     tmb%linmat%kernel_, tmb%linmat%ham_, energs%ebs,&
+                     tmb%coeff, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%norbu, tmb%orbs%norb, tmb%orbs%occup, update_kernel)
+             else
+                stop 'Error: should not be trying to calculate full coefficients except for diagonalization'
+             end if
+          else
+             if (tel > 0.0_gp) then
+                call evaltoocc(iproc,nproc,.false.,tel,orbs,occopt)
+             end if
+             if (scf_mode/=LINEAR_DIRECT_MINIMIZATION) then
+                call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
+                     tmb%linmat%kernel_, tmb%linmat%ham_, energs%ebs,&
+                     tmb%coeff, orbs%norbp, orbs%isorb, orbs%norbu, orbs%norb, orbs%occup, update_kernel)
+             else if (present(cdft)) then
+                ! for directmin we have the kernel already, but only the CDFT function not actual energy for CDFT
+                call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
+                     tmb%linmat%kernel_, tmb%linmat%ham_, energs%ebs,&
+                     tmb%coeff,orbs%norbp, orbs%isorb, orbs%norbu, orbs%norb, orbs%occup, .false.)
+             end if
           end if
     
       else ! foe or pexsi
@@ -668,10 +711,10 @@ module get_kernel
       type(sparse_matrix),intent(in) :: basis_overlap
       type(sparse_matrix),dimension(basis_overlap%nspin),intent(in) :: KS_overlap
       type(matrices),intent(inout) :: basis_overlap_mat
-      real(kind=8),dimension(basis_overlap%nfvctr,norb),intent(inout) :: coeff
       type(orbitals_data), intent(in) :: orbs   !Kohn-Sham orbitals that will be orthonormalized and their parallel distribution
+      real(kind=8),dimension(basis_overlap%nfvctr,orbs%norbu,basis_overlap%nspin),intent(inout) :: coeff
       ! Local variables
-      integer :: ierr, ind, iorb, korb, llorb, jorb, ist
+      integer :: ierr, ind, iorb, korb, llorb, jorb
       integer :: npts_per_proc, ind_start, ind_end, indc, ispin, norbx, iseg, i
       real(kind=8), dimension(:,:), allocatable :: coeff_tmp, coefftrans
       real(kind=8), dimension(:,:), allocatable :: ovrlp_coeff
@@ -684,9 +727,9 @@ module get_kernel
       !integer :: iorb, jorb !DEBUG
       real(kind=8) :: tt, max_error, mean_error!, tt2, tt3, ddot   !DEBUG
       !logical :: dense
-      integer,parameter :: ALLGATHERV=1, ALLREDUCE=2
-      integer, parameter :: communication_strategy=ALLGATHERV
-      logical,parameter :: dense=.true.
+      !!integer,parameter :: ALLGATHERV=1, ALLREDUCE=2
+      !!integer, parameter :: communication_strategy=ALLGATHERV !WARNING: ALLREDUCE is not working in the case of nspin=2
+      !!!logical,parameter :: dense=.true. !WARNING: sparse is not working in the case of nspin=2
       logical,parameter :: check_accuracy=.false.
     
       call mpi_barrier(bigdft_mpi%mpi_comm, ierr) ! to check timings
@@ -711,14 +754,11 @@ module get_kernel
           ! should not be used with norb not conform with orbs%norb...
           if (orbs%norb/=norb) then
               norbx=norb
-              ist=1
           else
               if (ispin==1) then
                   norbx=orbs%norbu
-                  ist=1
               else
                   norbx=orbs%norbd
-                  ist=orbs%norbu+1
               end if
           end if
     
@@ -735,7 +775,7 @@ module get_kernel
           !call allocate_matrices(KS_overlap, allocate_full=.true., matname='KS_ovrlp_', mat=KS_ovrlp_)
           KS_ovrlp_%matrix = f_malloc_ptr((/norbx,norbx,1/))
     
-          if (dense) then
+          !!!if (dense) then
              coeff_tmp=f_malloc((/basis_overlap%nfvctrp,max(norbx,1)/), id='coeff_tmp')
     
              ! Calculate the overlap matrix among the coefficients with respect to basis_overlap.
@@ -755,7 +795,7 @@ module get_kernel
                  !!     basis_orbs%norb, coeff(1,1), basis_orbs%norb, 0.d0, coeff_tmp, basis_orbs%norbp)
                  call dgemm('n', 'n', basis_overlap%nfvctrp, norbx, basis_overlap%nfvctr, &
                       1.d0, basis_overlap_mat%matrix(basis_overlap%isfvctr+1,1,ispin), &
-                      basis_overlap%nfvctr, coeff(1,ist), basis_overlap%nfvctr, 0.d0, coeff_tmp, basis_overlap%nfvctrp)
+                      basis_overlap%nfvctr, coeff(1,1,ispin), basis_overlap%nfvctr, 0.d0, coeff_tmp, basis_overlap%nfvctrp)
                  !!do iorb=1,norbx
                  !!    do jorb=1,basis_overlap%nfvctrp
                  !!        write(2100+iproc,'(a,2i9,es13.5)') 'iorb, jorb, coeff_tmp(jorb,iorb)', iorb, jorb, coeff_tmp(jorb,iorb)
@@ -763,7 +803,7 @@ module get_kernel
                  !!end do
                  !!call dgemm('t', 'n', norb, norb, basis_orbs%norbp, 1.d0, coeff(basis_orbs%isorb+1,1), &
                  !!     basis_orbs%norb, coeff_tmp, basis_orbs%norbp, 0.d0, ovrlp_coeff, norb)
-                 call dgemm('t', 'n', norbx, norbx, basis_overlap%nfvctrp, 1.d0, coeff(basis_overlap%isfvctr+1,ist), &
+                 call dgemm('t', 'n', norbx, norbx, basis_overlap%nfvctrp, 1.d0, coeff(basis_overlap%isfvctr+1,1,ispin), &
                       basis_overlap%nfvctr, coeff_tmp, basis_overlap%nfvctrp, 0.d0, ovrlp_coeff, norbx)
                  !!do iorb=1,norbx
                  !!    do jorb=1,norbx
@@ -776,59 +816,59 @@ module get_kernel
               end if
     
               call f_free(coeff_tmp)
-          else ! sparse - still less efficient than dense, also needs moving to a subroutine
+          !!!else ! sparse - still less efficient than dense, also needs moving to a subroutine
     
-             stop 'reorthonormalize_coeff: sparse version needs reworking'
-             !also a problem with sparse at the moment - result not stored in correct arrays/allreduce etc
+          !!!   stop 'reorthonormalize_coeff: sparse version needs reworking'
+          !!!   !also a problem with sparse at the moment - result not stored in correct arrays/allreduce etc
     
-             !SM: need to fix the spin here
-             call f_zero(KS_ovrlp_%matrix)
-             npts_per_proc = nint(real(basis_overlap%nvctr + basis_overlap%nfvctr,dp) / real(nproc*2,dp))
-             ind_start = 1+iproc*npts_per_proc
-             ind_end = (iproc+1)*npts_per_proc
-             if (iproc==nproc-1) ind_end = basis_overlap%nvctr!ceiling(0.5d0*real(basis_overlap%nvctr + basis_overlap%nfvctr,dp))
+          !!!   !SM: need to fix the spin here
+          !!!   call f_zero(KS_ovrlp_%matrix)
+          !!!   npts_per_proc = nint(real(basis_overlap%nvctr + basis_overlap%nfvctr,dp) / real(nproc*2,dp))
+          !!!   ind_start = 1+iproc*npts_per_proc
+          !!!   ind_end = (iproc+1)*npts_per_proc
+          !!!   if (iproc==nproc-1) ind_end = basis_overlap%nvctr!ceiling(0.5d0*real(basis_overlap%nvctr + basis_overlap%nfvctr,dp))
     
-             indc=0
-             do iseg=1,basis_overlap%nseg
-                 ind=basis_overlap%keyv(iseg)
-                 ! A segment is always on one line, therefore no double loop
-                 do i = basis_overlap%keyg(1,1,iseg),basis_overlap%keyg(2,1,iseg)
-                    !korb = basis_overlap%orb_from_index(1,ind)
-                    !llorb = basis_overlap%orb_from_index(2,ind)
-                    if (i<basis_overlap%keyg(1,2,iseg)) cycle ! so still only doing half
-                    indc = indc + 1
-                    if (indc < ind_start .or. indc > ind_end) cycle
+          !!!   indc=0
+          !!!   do iseg=1,basis_overlap%nseg
+          !!!       ind=basis_overlap%keyv(iseg)
+          !!!       ! A segment is always on one line, therefore no double loop
+          !!!       do i = basis_overlap%keyg(1,1,iseg),basis_overlap%keyg(2,1,iseg)
+          !!!          !korb = basis_overlap%orb_from_index(1,ind)
+          !!!          !llorb = basis_overlap%orb_from_index(2,ind)
+          !!!          if (i<basis_overlap%keyg(1,2,iseg)) cycle ! so still only doing half
+          !!!          indc = indc + 1
+          !!!          if (indc < ind_start .or. indc > ind_end) cycle
     
-                    do iorb=1,norb
-                         if (basis_overlap%keyg(1,2,iseg)==i) then
-                            tt=basis_overlap_mat%matrix_compr(ind)*coeff(i,iorb)
-                            do jorb=iorb,norb
-                                !SM: need to fix the spin here
-                                KS_ovrlp_%matrix(jorb,iorb,1)=KS_ovrlp_%matrix(jorb,iorb,1) &
-                                     +coeff(basis_overlap%keyg(1,2,iseg),jorb)*tt
-                            end do
-                         else
-                            do jorb=iorb,norb
-                                !SM: need to fix the spin here
-                                KS_ovrlp_%matrix(jorb,iorb,1)=KS_ovrlp_%matrix(jorb,iorb,1) &
-                                     +(coeff(basis_overlap%keyg(1,2,iseg),iorb)*coeff(i,jorb) &
-                                     + coeff(basis_overlap%keyg(1,2,iseg),jorb)*coeff(i,iorb))&
-                                     *basis_overlap_mat%matrix_compr(ind)
-                            end do
-                         end if
-                     end do
-                     ind=ind+1
-                 end do
-             end do
+          !!!          do iorb=1,norb
+          !!!               if (basis_overlap%keyg(1,2,iseg)==i) then
+          !!!                  tt=basis_overlap_mat%matrix_compr(ind)*coeff(i,iorb,1)
+          !!!                  do jorb=iorb,norb
+          !!!                      !SM: need to fix the spin here
+          !!!                      KS_ovrlp_%matrix(jorb,iorb,1)=KS_ovrlp_%matrix(jorb,iorb,1) &
+          !!!                           +coeff(basis_overlap%keyg(1,2,iseg),jorb,1)*tt
+          !!!                  end do
+          !!!               else
+          !!!                  do jorb=iorb,norb
+          !!!                      !SM: need to fix the spin here
+          !!!                      KS_ovrlp_%matrix(jorb,iorb,1)=KS_ovrlp_%matrix(jorb,iorb,1) &
+          !!!                           +(coeff(basis_overlap%keyg(1,2,iseg),iorb,1)*coeff(i,jorb,1) &
+          !!!                           + coeff(basis_overlap%keyg(1,2,iseg),jorb,1)*coeff(i,iorb,1))&
+          !!!                           *basis_overlap_mat%matrix_compr(ind)
+          !!!                  end do
+          !!!               end if
+          !!!           end do
+          !!!           ind=ind+1
+          !!!       end do
+          !!!   end do
     
-             ! use symmetry to calculate other half
-             do iorb=1,norb
-                do jorb=iorb+1,norb
-                   KS_ovrlp_%matrix(iorb,jorb,1) = KS_ovrlp_%matrix(jorb,iorb,1)
-                end do
-             end do
+          !!!   ! use symmetry to calculate other half
+          !!!   do iorb=1,norb
+          !!!      do jorb=iorb+1,norb
+          !!!         KS_ovrlp_%matrix(iorb,jorb,1) = KS_ovrlp_%matrix(jorb,iorb,1)
+          !!!      end do
+          !!!   end do
     
-          end if !sparse/dense
+          !!!end if !sparse/dense
     
     
           if (nproc > 1) then
@@ -907,11 +947,11 @@ module get_kernel
              ! can not use the wrapper since it cannot distinguish between up and down spin
              !call allocate_matrices(KS_overlap, allocate_full=.true., matname='inv_ovrlp_', mat=inv_ovrlp_)
              inv_ovrlp_(1)%matrix = f_malloc_ptr((/norbx,norbx,1/),id='inv_ovrlp_%matrix')
+
              
-    
              if (norb==orbs%norb) then
-                 !SM: need to fix the spin here
-                 if (dense) call vcopy(norbx**2, ovrlp_coeff(1,1), 1, KS_ovrlp_%matrix(1,1,1), 1)
+                 !if (dense) 
+                 call vcopy(norbx**2, ovrlp_coeff(1,1), 1, KS_ovrlp_%matrix(1,1,1), 1)
                  !!do iorb=1,norbx
                  !!    do jorb=1,norbx
                  !!        write(2000+iproc,'(a,2i9,es13.5)') 'iorb, jorb, KS_ovrlp_%matrix(jorb,iorb,1)', iorb, jorb, KS_ovrlp_%matrix(jorb,iorb,1)
@@ -949,33 +989,34 @@ module get_kernel
              call f_free(ovrlp_coeff)
     
              ! Build the new linear combinations
-             if (communication_strategy==ALLREDUCE) then
-                if (basis_overlap%nspin/=1) then
-                    stop 'reorthonormalize_coeff: for nspin/=1, the ALLREDUCE option is not implemented!'
-                end if
-                coeff_tmp=f_malloc0((/basis_overlap%nfvctr,norbx/), id='coeff_tmp')
+             !!if (communication_strategy==ALLREDUCE) then
+             !!   if (basis_overlap%nspin/=1) then
+             !!       stop 'reorthonormalize_coeff: for nspin/=1, the ALLREDUCE option is not implemented!'
+             !!   end if
+             !!   coeff_tmp=f_malloc0((/basis_overlap%nfvctr,norbx/), id='coeff_tmp')
     
-                if (orbs%norbp>0) then
-                    if (norb==orbs%norb) then
-                        !SM: need to fix the spin here
-                        call dgemm('n', 't', basis_orbs%norb, orbs%norb, orbs%norbp, 1.d0, coeff(1,orbs%isorb+1), basis_orbs%norb, &
-                             inv_ovrlp_(1)%matrix(1,orbs%isorb+1,1), orbs%norb, 0.d0, coeff_tmp(1,1), basis_orbs%norb)
-                        !@WARNING: THE FOLLOWING CALL IS NOT TESTED AND MIGHT BE WRONG!!
-                        !!call dgemm('n', 't', basis_overlap%nfvctrp, norbx, norbx, 1.d0, coeff(basis_overlap%isfvctr,1), basis_overlap%nfvctr, &
-                        !!     inv_ovrlp_%matrix(1,1,1), norbx, 0.d0, coeff_tmp(basis_overlap%isfvctr,1), basis_overlap%nfvctr)
-                    else !surely this isn't correct??
-                        call dgemm('n', 't', basis_orbs%norb, orbs%norb, orbs%norbp, 1.d0, coeff(1,orbs%isorb+1), basis_orbs%norb, &
-                             inv_ovrlp_matrix(1,orbs%isorb+1), orbs%norb, 0.d0, coeff_tmp(1,1), basis_orbs%norb)
-                    end if
-                else
-                   call f_zero(coeff_tmp)
-                end if
+             !!   if (orbs%norbp>0) then
+             !!       if (norb==orbs%norb) then
+             !!           !SM: need to fix the spin here
+             !!           call dgemm('n', 't', basis_orbs%norb, orbs%norb, orbs%norbp, 1.d0, coeff(1,orbs%isorb+1,1), basis_orbs%norb, &
+             !!                inv_ovrlp_(1)%matrix(1,orbs%isorb+1,1), orbs%norb, 0.d0, coeff_tmp(1,1), basis_orbs%norb)
+             !!           !@WARNING: THE FOLLOWING CALL IS NOT TESTED AND MIGHT BE WRONG!!
+             !!           !!call dgemm('n', 't', basis_overlap%nfvctrp, norbx, norbx, 1.d0, coeff(basis_overlap%isfvctr,1), basis_overlap%nfvctr, &
+             !!           !!     inv_ovrlp_%matrix(1,1,1), norbx, 0.d0, coeff_tmp(basis_overlap%isfvctr,1), basis_overlap%nfvctr)
+             !!       else !surely this isn't correct??
+             !!           call dgemm('n', 't', basis_orbs%norb, orbs%norb, orbs%norbp, 1.d0, coeff(1,orbs%isorb+1,1), basis_orbs%norb, &
+             !!                inv_ovrlp_matrix(1,orbs%isorb+1), orbs%norb, 0.d0, coeff_tmp(1,1), basis_orbs%norb)
+             !!       end if
+             !!   else
+             !!      call f_zero(coeff_tmp)
+             !!   end if
     
-                if (nproc > 1) then
-                   call fmpi_allreduce(coeff_tmp, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-                end if
-                call vcopy(basis_overlap%nfvctr*norbx,coeff_tmp(1,1),1,coeff(1,1),1)
-             else
+             !!   if (nproc > 1) then
+             !!      call fmpi_allreduce(coeff_tmp, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+             !!   end if
+             !!   call vcopy(basis_overlap%nfvctr*norbx,coeff_tmp(1,1),1,coeff(1,1,1),1)
+             !!else
+             ! allgatherv
                 coeff_tmp=f_malloc((/norbx,max(1,basis_overlap%nfvctrp)/), id='coeff_tmp')
                 ! need to transpose so we can allgather - NOT VERY ELEGANT
                 if (basis_orbs%norbp>0) then
@@ -984,10 +1025,10 @@ module get_kernel
                         !!call dgemm('n', 't', norb, basis_orbs%norbp, norb, 1.d0, inv_ovrlp_%matrix(1,1,1), norb, &
                         !!    coeff(1+basis_orbs%isorb,1), basis_orbs%norb, 0.d0, coeff_tmp(1,1), norb)
                         call dgemm('n', 't', norbx, basis_overlap%nfvctrp, norbx, 1.d0, inv_ovrlp_(1)%matrix(1,1,1), norbx, &
-                            coeff(1+basis_overlap%isfvctr,ist), basis_overlap%nfvctr, 0.d0, coeff_tmp(1,1), norbx)
+                            coeff(1+basis_overlap%isfvctr,1,ispin), basis_overlap%nfvctr, 0.d0, coeff_tmp(1,1), norbx)
                     else
                         call dgemm('n', 't', norb, basis_orbs%norbp, norb, 1.d0, inv_ovrlp_matrix(1,1), norb, &
-                            coeff(1+basis_orbs%isorb,1), basis_orbs%norb, 0.d0, coeff_tmp(1,1), norb)
+                            coeff(1+basis_orbs%isorb,1,ispin), basis_orbs%norb, 0.d0, coeff_tmp(1,1), norb)
                     end if
                 end if
                  !!do iorb=1,basis_overlap%nfvctrp
@@ -1014,22 +1055,16 @@ module get_kernel
                  !!end do
     
                 ! untranspose coeff
-                !$omp parallel do default(private) shared(coeff,coefftrans,norbx,basis_overlap,ist)
+                !$omp parallel do default(private) shared(coeff,coefftrans,norbx,basis_overlap,ispin)
                 do iorb=1,norbx
                    do jorb=1,basis_overlap%nfvctr
-                      coeff(jorb,ist+iorb-1) = coefftrans(iorb,jorb)
+                      coeff(jorb,iorb,ispin) = coefftrans(iorb,jorb)
                    end do
                 end do
                 !$omp end parallel do
-    
-                 !!do iorb=1,norbx
-                 !!    do jorb=1,basis_overlap%nfvctr
-                 !!        write(8400+10*iproc+ispin,'(a,3i8,es16.6)') 'iorb, jorb, ist, coeff(jorb,ist+iorb-1)',iorb, jorb, ist, coeff(jorb,ist+iorb-1)
-                 !!    end do
-                 !!end do
-    
+   
                 call f_free(coefftrans)
-             end if
+             !!end if
     
              call timing(iproc,'renormCoefCom2','OF')
     
@@ -1051,10 +1086,10 @@ module get_kernel
                 !!     basis_orbs%norb, coeff(1,1), basis_orbs%norb, 0.d0, coeff_tmp, basis_orbs%norbp)
                 call dgemm('n', 'n', basis_overlap%nfvctrp, norbx, basis_overlap%nfvctr, &
                      1.d0, basis_overlap_mat%matrix(basis_overlap%isfvctr+1,1,1), &
-                     basis_overlap%nfvctr, coeff(1,1), basis_overlap%nfvctr, 0.d0, coeff_tmp, basis_overlap%nfvctrp)
+                     basis_overlap%nfvctr, coeff(1,1,ispin), basis_overlap%nfvctr, 0.d0, coeff_tmp, basis_overlap%nfvctrp)
                 !!call dgemm('t', 'n', norb, norb, basis_orbs%norbp, 1.d0, coeff(basis_orbs%isorb+1,1), &
                 !!     basis_orbs%norb, coeff_tmp, basis_orbs%norbp, 0.d0, ovrlp_coeff, norb)
-                call dgemm('t', 'n', norbx, norbx, basis_overlap%nfvctrp, 1.d0, coeff(basis_overlap%isfvctr+1,1), &
+                call dgemm('t', 'n', norbx, norbx, basis_overlap%nfvctrp, 1.d0, coeff(basis_overlap%isfvctr+1,1,ispin), &
                      basis_overlap%nfvctr, coeff_tmp, basis_overlap%nfvctrp, 0.d0, ovrlp_coeff, norbx)
              else
                 call f_zero(ovrlp_coeff)
@@ -1106,7 +1141,7 @@ module get_kernel
     
       !!do iorb=1,norb
       !!    do jorb=1,basis_overlap%nfvctr
-      !!        write(8500+10*iproc,'(a,2i8,es16.6)') 'iorb, jorb, coeff(jorb,iorb)',iorb, jorb, coeff(jorb,iorb)
+      !!        write(8500+10*iproc,'(a,2i8,es16.6)') 'iorb, jorb, coeff(jorb,iorb,ispin)',iorb, jorb, coeff(jorb,iorb,ispin)
       !!    end do
       !!end do
     
@@ -1686,7 +1721,7 @@ module get_kernel
       logical, optional, intent(in) :: reorder
     
       ! Local variables
-      integer:: iorb, jorb, iiorb, ierr, it, itlast, ispin
+      integer:: iorb, jorb, iiorb, ierr, it, itlast, ispin, iorbs
       integer, dimension(1) :: iproc_arr, ncomp
       real(kind=gp),dimension(:,:),allocatable:: grad, grad_cov_or_coeffp !coeffp, grad_cov
       real(kind=gp),dimension(:),allocatable:: mat_coeff_diag, occup_tmp
@@ -1706,9 +1741,9 @@ module get_kernel
             ! make a copy of 'correct' occup
             call vcopy(orbs%norb, orbs%occup(1), 1, occup_tmp(1), 1)
          end if
-      end if
+      end if    
     
-    
+
       if (ldiis_coeff%idsx == 0 .and. sd_fit_curve) then
          ! calculate initial energy for SD line fitting and printing (maybe don't need to (re)calculate kernel here?)
          !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
@@ -1722,7 +1757,7 @@ module get_kernel
       else
          energy0=energy
       end if
-    
+
       grad=f_malloc((/tmb%linmat%smat(2)%nfvctr,orbs%norbp/), id='grad')
       grad_cov_or_coeffp=f_malloc((/tmb%linmat%smat(2)%nfvctr,orbs%norbp/), id='grad_cov_or_coeffp')
     
@@ -1743,19 +1778,7 @@ module get_kernel
               call yaml_mapping_open(flow=.true.)
               call yaml_comment('it coeff:'//yaml_toa(it,fmt='(i6)'),hfill='-')
           end if
-    
-         !!do iorb=1,orbs%norbp
-         !!    iiorb=orbs%isorb+iorb
-         !!    if (orbs%spinsgn(iiorb)>0.d0) then
-         !!        ispin=1
-         !!    else
-         !!        ispin=2
-         !!    end if
-         !!    do jorb=1,tmb%linmat%smat(2)%nfvctr
-         !!        write(5300+10*iproc+ispin,'(a,2i8,es18.7)') 'iiorb, jorb, coeff(jorb,iiorb)', iiorb, jorb, tmb%coeff(jorb,iiorb)
-         !!    end do
-         !!end do
-    
+        
          if (present(num_extra)) then
             if (num_extra > 0) then
                if (tmb%linmat%smat(2)%nspin==1) then
@@ -1783,18 +1806,7 @@ module get_kernel
          if (tmb%linmat%smat(3)%nspin==2) then
              call dscal(orbs%norbp*tmb%linmat%smat(2)%nfvctr, 2.d0, grad, 1)
          end if
-    
-         !!do iorb=1,orbs%norbp
-         !!    iiorb=orbs%isorb+iorb
-         !!    if (orbs%spinsgn(iiorb)>0.d0) then
-         !!        ispin=1
-         !!    else
-         !!        ispin=2
-         !!    end if
-         !!    do jorb=1,tmb%linmat%smat(2)%nfvctr
-         !!        write(5400+10*iproc+ispin,'(a,2i8,2es18.7)') 'iiorb, jorb, coeff(jorb,iiorb),grad(jorb,iorb)', iiorb, jorb, tmb%coeff(jorb,iiorb), grad(jorb,iorb)
-         !!    end do
-         !!end do
+
     
          ! Precondition the gradient (only making things worse...)
          !call precondition_gradient_coeff(tmb%orbs%norb, orbs%norbp, tmb%linmat%ham%matrix, tmb%linmat%ovrlp%matrix, grad)
@@ -1821,8 +1833,19 @@ module get_kernel
             ldiis_coeff%mids=mod(ldiis_coeff%ids,ldiis_coeff%idsx)+1
             ldiis_coeff%ids=ldiis_coeff%ids+1
     
-            if (orbs%norbp>0) call vcopy(tmb%linmat%smat(2)%nfvctr*orbs%norbp,tmb%coeff(1,orbs%isorb+1), &
-                1,grad_cov_or_coeffp(1,1),1)
+            if (orbs%norbp>0) then
+              do iorb=1,orbs%norbp
+                iiorb=orbs%isorb+iorb
+                if (iiorb<=orbs%norbu) then
+                  ispin=1
+                else
+                  ispin=2
+                end if
+                do jorb=1,tmb%linmat%smat(2)%nfvctr
+                    grad_cov_or_coeffp(jorb,iorb)=tmb%coeff(jorb,iiorb-(ispin-1)*orbs%norbu,ispin)
+                end do
+              end do
+            end if
     
             iproc_arr(1)=iproc
             ncomp(1)=tmb%linmat%smat(2)%nfvctr*orbs%norbp
@@ -1835,34 +1858,28 @@ module get_kernel
             call timing(iproc,'dirmin_sddiis','ON')
             do iorb=1,orbs%norbp
                iiorb = orbs%isorb + iorb
+               if (iiorb<=orbs%norbu) then
+                   ispin=1
+               else
+                   ispin=2
+               end if
                do jorb=1,tmb%linmat%smat(2)%nfvctr
-                  grad_cov_or_coeffp(jorb,iorb)=tmb%coeff(jorb,iiorb)-ldiis_coeff%alpha_coeff*grad(jorb,iorb)
-               end do
+                    grad_cov_or_coeffp(jorb,iorb)=tmb%coeff(jorb,iiorb-(ispin-1)*orbs%norbu,ispin)&
+                          -ldiis_coeff%alpha_coeff*grad(jorb,iorb)
+                end do
             end do
          end if
-    
-         !!do iorb=1,orbs%norbp
-         !!    iiorb=orbs%isorb+iorb
-         !!    if (orbs%spinsgn(iiorb)>0.d0) then
-         !!        ispin=1
-         !!    else
-         !!        ispin=2
-         !!    end if
-         !!    do jorb=1,tmb%linmat%smat(2)%nfvctr
-         !!        write(4500+10*iproc+ispin,'(a,2i8,es18.7)') 'iiorb, jorb, grad_cov_or_coeffp(jorb,iorb)', iiorb, jorb, grad_cov_or_coeffp(jorb,iorb)
-         !!    end do
-         !!end do
-    
+
          call timing(iproc,'dirmin_sddiis','OF')
          
-    
          call timing(iproc,'dirmin_allgat','ON')
          if(nproc > 1) then 
-            call mpi_allgatherv(grad_cov_or_coeffp, tmb%linmat%smat(2)%nfvctr*orbs%norbp, mpi_double_precision, tmb%coeff, &
+            call mpi_allgatherv(grad_cov_or_coeffp, tmb%linmat%smat(2)%nfvctr*orbs%norbp,&
+               mpi_double_precision, tmb%coeff, &
                tmb%linmat%smat(2)%nfvctr*orbs%norb_par(:,0), tmb%linmat%smat(2)%nfvctr*orbs%isorb_par, mpi_double_precision, &
                bigdft_mpi%mpi_comm, ierr)
          else
-            call vcopy(tmb%linmat%smat(2)%nfvctr*orbs%norb,grad_cov_or_coeffp(1,1),1,tmb%coeff(1,1),1)
+            call vcopy(tmb%linmat%smat(2)%nfvctr*orbs%norbu*tmb%linmat%smat(3)%nspin,grad_cov_or_coeffp(1,1),1,tmb%coeff(1,1,1),1)
          end if
     
          call timing(iproc,'dirmin_allgat','OF')
@@ -1872,20 +1889,8 @@ module get_kernel
          ! no spin polarization (since with polarization norb is doubled).
          if (tmb%linmat%smat(3)%nspin==2) then
              fnrm=fnrm*sqrt(2.d0)
-         end if
-    
-    
-         !!do iorb=1,orbs%norbp
-         !!    iiorb=orbs%isorb+iorb
-         !!    if (orbs%spinsgn(iiorb)>0.d0) then
-         !!        ispin=1
-         !!    else
-         !!        ispin=2
-         !!    end if
-         !!    do jorb=1,tmb%linmat%smat(2)%nfvctr
-         !!        write(4600+10*iproc+ispin,'(a,2i8,es18.7)') 'iiorb, jorb, coeff(jorb,iiorb)', iiorb, jorb, tmb%coeff(jorb,iiorb)
-         !!    end do
-         !!end do
+         end if   
+
     
          !! experimenting with calculating cHc and diagonalizing
          !if (present(num_extra).and.present(reorder)) then
@@ -1926,10 +1931,9 @@ module get_kernel
          !do iorb=1,orbs%norb
          !   call dscal(tmb%orbs%norb,1.0d0/sqrt(mat_coeff_diag(iorb)),tmb%coeff(1,iorb),1)
          !end do
-         !call f_free(mat_coeff_diag)
-    
+         !call f_free(mat_coeff_diag)   
          call reorthonormalize_coeff(iproc, nproc, orbs%norb, -8, -8, order_taylor, &
-              tmb%orbs, tmb%linmat%smat(1), tmb%linmat%ks, tmb%linmat%ovrlp_, tmb%coeff, orbs)
+              tmb%orbs, tmb%linmat%smat(1), tmb%linmat%ks, tmb%linmat%ovrlp_, tmb%coeff, orbs) 
          !call reorthonormalize_coeff(iproc, nproc, orbs%norb, -8, -8, 1, tmb%orbs, tmb%linmat%ovrlp, tmb%coeff, orbs)
          !!!!!!!!!!!!!!!!!!!!!!!!
          !can't put coeffs directly in ksorbs%eval as intent in, so change after - problem with orthonormality of coeffs so adding extra
@@ -2645,18 +2649,23 @@ module get_kernel
       real(kind=gp), dimension(tmb%orbs%norb,orbs%norbp), intent(in) :: grad
       real(kind=gp), intent(in) :: energy0, fnrm
       real(kind=gp), intent(out) :: pred_e
-      integer :: iorb, iiorb, jorb, ierr
+      integer :: iorb, iiorb, jorb, ierr, ispin
       real(kind=gp) :: energy1, a, b, c, alpha_old
       real(kind=gp),dimension(:,:),allocatable :: coeff_tmp
     
       call timing(iproc,'dirmin_sdfit','ON')
     
       ! take an initial step to get 2nd point
-      coeff_tmp=f_malloc((/tmb%orbs%norb,tmb%orbs%norb/),id='coeff_tmp')
+      coeff_tmp=f_malloc((/tmb%orbs%norb,orbs%norb/),id='coeff_tmp')
       do iorb=1,orbs%norbp
          iiorb = orbs%isorb + iorb
          do jorb=1,tmb%linmat%smat(2)%nfvctr
-            coeffp(jorb,iorb)=tmb%coeff(jorb,iiorb)-alpha*grad(jorb,iorb)
+            if (iiorb<=orbs%norbu) then
+               ispin=1
+            else
+               ispin=2
+            end if
+            coeffp(jorb,iorb)=tmb%coeff(jorb,iiorb-(ispin-1)*orbs%norbu,ispin)-alpha*grad(jorb,iorb)
          end do
       end do
     
@@ -2880,7 +2889,8 @@ module get_kernel
                  ispin=2
              end if
              call dgemm('t', 'n', tmb%linmat%smat(2)%nfvctr, 1, tmb%linmat%smat(2)%nfvctr, 1.d0, skh(1,1,ispin), &
-                  tmb%linmat%smat(2)%nfvctr, tmb%coeff(1,KSorbs%isorb+iorb), tmb%linmat%smat(2)%nfvctr, &
+                  tmb%linmat%smat(2)%nfvctr, tmb%coeff(1,KSorbs%isorb+iorb-(ispin-1)*KSorbs%norbu,ispin),&
+                  tmb%linmat%smat(2)%nfvctr, &
                   0.d0, grad_cov(1,iorb), tmb%linmat%smat(2)%nfvctr)
          end do
       end if
