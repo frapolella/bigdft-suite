@@ -64,7 +64,7 @@
     <branch repo="ntpoly" module="v2.0.tar.gz" version="2.0" checkoutdir="ntpoly"/>
   </cmake>
   <cmake id="bigpoly">
-    <branch repo="bigpoly" module="bigpoly-0.3.0.tar.gz" version="0.3.0" checkoutdir="bigpoly"/>
+    <branch repo="bigpoly" module="bigpoly-0.4.0.tar.gz" version="0.4.0" checkoutdir="bigpoly"/>
   </cmake>
 
   <autotools id="libyaml" autogen-sh="autoreconf" skip-autogen="true">
