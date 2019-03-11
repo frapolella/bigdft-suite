@@ -62,7 +62,7 @@ class BigDFTool(object):
 
         # Executables
         bigdftroot = environ['BIGDFT_ROOT']
-        environ['OMP_NUM_THREADS'] = str(omp)
+        #environ['OMP_NUM_THREADS'] = str(omp)
         if not mpi_run:
             mpi_run = environ["BIGDFT_MPIRUN"]
 
@@ -168,6 +168,72 @@ class BigDFTool(object):
             frag.q1 = [float(x) for x in fdata["q1"]]
             frag.q2 = [float(x) for x in fdata["q2"]]
 
+    def run_compute_purity(self, system, log):
+        """
+        Compute the purity values of the different system fragments.
+
+        Note that this can also be computed using the fragment multipoles,
+        but this provides an implementation for whne you don't need those
+        values.
+
+        Args:
+          system (System): instance of a Systme class, which defines the
+            fragmentation.
+          log (Logfile): logfile from the run computed on this system.
+
+        Result:
+          (dict): for each fragment id, what is the purity value.
+        """
+        from os.path import join, isfile
+        from os import environ
+        from Spillage import MatrixMetadata
+        from Spillage import serial_compute_puritybase
+        from scipy.sparse import csc_matrix
+        from scipy.io import mmread
+
+        # Define the input files.
+        spillage_array = []
+        data_dir = _get_datadir(log)
+        sfile = join(data_dir, "overlap_sparse.txt")
+        dfile = join(data_dir, "density_kernel_sparse.txt")
+
+        # Convert to text format if necessary
+        if log.log["lin_general"]["output_mat"] == 4:
+            for fname in ["overlap_sparse.txt", "density_kernel_sparse.txt"]:
+                infile = join(data_dir, fname.replace(".txt", ".mpi"))
+                outfile = join(data_dir, fname)
+                if not isfile(outfile):
+                    self.convert_matrix_format(conversion="binary_to_bigdft",
+                                               infile=infile, outfile=outfile)
+        # Get the metadata
+        metadatafile = join(data_dir, "sparsematrix_metadata.dat")
+        metadata = MatrixMetadata(metadatafile)
+        frag_indices = metadata.get_frag_indices(system)
+
+        # First convert to ccs matrix format
+        soutfile = join(data_dir, "overlap_sparse.ccs")
+        if not isfile(soutfile):
+            self.convert_matrix_format(conversion="bigdft_to_ccs", infile=sfile,
+                                       outfile=soutfile)
+        doutfile = join(data_dir, "density_kernel_sparse.ccs")
+        if not isfile(doutfile):
+            self.convert_matrix_format(conversion="bigdft_to_ccs", infile=dfile,
+                                       outfile=doutfile)
+        # Then compute with python
+        sinvxd = serial_compute_puritybase(soutfile, doutfile)
+
+        # Compute the purity array
+        charges = {}
+        for fragid, frag in system.items():
+            charges[fragid] = sum(x.nel for x in frag)
+        purity_array = _compute_purity_values(sinvxd, charges, frag_indices)
+
+        # Set the purity values of the system
+        for fragid in system:
+            system[fragid].purity_indicator = purity_array[fragid]
+
+        return purity_array
+
     def run_compute_spillage(self, system, log, targetid):
         """
         Compute a measure of the spillage interaction between fragments.
@@ -199,8 +265,9 @@ class BigDFTool(object):
             for fname in ["overlap_sparse.txt", "hamiltonian_sparse.txt"]:
                 infile = join(data_dir, fname.replace(".txt", ".mpi"))
                 outfile = join(data_dir, fname)
-                self.convert_matrix_format(conversion="binary_to_bigdft",
-                                           infile=infile, outfile=outfile)
+                if not isfile(outfile):
+                    self.convert_matrix_format(conversion="binary_to_bigdft",
+                                               infile=infile, outfile=outfile)
         # Get the metadata
         metadatafile = join(data_dir, "sparsematrix_metadata.dat")
         metadata = MatrixMetadata(metadatafile)
@@ -224,11 +291,13 @@ class BigDFTool(object):
         else:
             # First convert to ccs matrix format
             soutfile = join(data_dir, "overlap_sparse.ccs")
+            if not isfile(soutfile):
+                self.convert_matrix_format(conversion="bigdft_to_ccs",
+                                           infile=sfile, outfile=soutfile)
             houtfile = join(data_dir, "hamiltonian_sparse.ccs")
-            self.convert_matrix_format(conversion="bigdft_to_ccs", infile=sfile,
-                                       outfile=soutfile)
-            self.convert_matrix_format(conversion="bigdft_to_ccs", infile=hfile,
-                                       outfile=houtfile)
+            if not isfile(houtfile):
+                self.convert_matrix_format(conversion="bigdft_to_ccs",
+                                           infile=hfile, outfile=houtfile)
             # Then compute with python
             sinvxh, sinvxh2 = serial_compute_spillbase(soutfile, houtfile)
 
@@ -238,7 +307,7 @@ class BigDFTool(object):
 
         return spillage_array
 
-    def plot_spillage(self, axs, spillvals, colors=None):
+    def plot_spillage(self, axs, spillvals, colors=None, minval=0.0):
         """
         Plot the spillage values.
 
@@ -260,8 +329,9 @@ class BigDFTool(object):
         svals = []
         labels = []
         for id, val in spillvals.items():
-            svals.append(val)
-            labels.append(id)
+            if abs(val) > minval:
+                svals.append(val)
+                labels.append(id)
 
         axs.set_xticks(range(len(labels)))
         sorted_labels = sorted(labels, key=lambda x: int(GetFragTuple(x)[1]))
@@ -275,3 +345,72 @@ class BigDFTool(object):
                 axs.plot(masked_less(sorted_values, thresh),
                          color=col, marker='o', markersize=12, linestyle='--',
                          markeredgewidth='1.5', markeredgecolor='black')
+
+    def auto_fragment(self, system, log, cutoff, criteria="distance"):
+        """
+        Refragments a system based on the results of a previous calculation.
+        The system is combined into larger and larger chunks until the largest
+        purity value is better than the cutoff provided.
+
+        Args:
+          system (System): instance of a System class, which defines the
+            fragments we will use.
+          log (Logfile): instance of a Logfile class
+          cutoff (float): the termination criteria. When the worst fragment is
+            more pure than this cutoff, the calculation stops.
+          criteria (str): how we should select the next two elements to merge.
+
+        Returns:
+          (System): a refragmented system where each fragment has a purity
+            value better than the cutoff.
+        """
+        from Fragments import pairwise_distance
+        from copy import deepcopy
+        msys = deepcopy(system)
+
+        for i in range(0, len(system) - 1):
+            # Find the least pure fragment to modify
+            pv = self.run_compute_purity(msys, log)
+            target = min(pv, key=pv.get)
+            target_purity = pv[target]
+            if abs(target_purity) < cutoff:
+                break
+
+            # Find the value to add
+            distdict = {key: pairwise_distance(
+                msys[key], msys[target]) for key in msys}
+            del distdict[target]
+            addition = min(distdict, key=distdict.get)
+
+            # Combine
+            msys[target] = msys[target] + deepcopy(msys[addition])
+            del msys[addition]
+
+        return msys
+
+
+def _compute_purity_values(sinvxd, charges, frag_indices):
+    """
+    Computes the actual purity values.
+
+    Args:
+      sinvxd (scipy.sparse.csc): S^-1 * D
+      charges (dict): the charge to divide by for each framgent.
+      frag_indices (dict): indices associated with each fragment.
+
+    Returns:
+      (dict): purity of each fragment.
+    """
+    from numpy import trace
+    purity_values = {}
+
+    kmat = sinvxd * 0.5
+
+    for id in frag_indices:
+        indices = frag_indices[id]
+        smat = kmat[:, indices]
+        smat = smat[indices, :]
+        purity_values[id] = 2.0 * trace(
+            (smat.dot(smat) - smat).todense()) / charges[id]
+
+    return purity_values
