@@ -27,6 +27,7 @@ class XYZReader():
         self.filename = filename
         self.natoms = None
         self.cell = None
+        self.atoms_positions=[]
 
     def open(self):
         self.__enter__()
@@ -62,16 +63,21 @@ class XYZReader():
 
     def __next__(self):
         line = next(self._handle)
+        if self.natoms == len(self.atoms_positions):
+            raise StopIteration
         split = line.split()
         sym = split[0]
-        position = split[1:]
-
-        return {'sym': sym, 'r': position, "units": self.units}
+        position = split[1:4]
+        this_pos={'sym': sym, 'r': position, "units": self.units}
+        self.atoms_positions.append(this_pos)
+        return this_pos
 
     def __iter__(self):
         return self
 
     def close(self):
+        if self.natoms != len(self.atoms_positions):
+            raise IOError('The number of atoms is not consistent with the number of lines')
         self.__exit__()
 
     def __exit__(self, exc_type=None, exc_value=None, traceback=None):

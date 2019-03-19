@@ -385,7 +385,7 @@ class BigDFTool(object):
             # Combine
             msys[target] = msys[target] + deepcopy(msys[addition])
             del msys[addition]
-
+        self.run_compute_purity(msys,log)
         return msys
 
 

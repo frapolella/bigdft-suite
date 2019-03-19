@@ -233,7 +233,7 @@ class Fragment(MutableSequence):
             netcharge = at.q0
             zcharge = zion[at.sym]
             elcharge = zcharge - netcharge
-            cc += elcharge * array(at.get_position())
+            cc += elcharge * array(at.nption())
             qtot += elcharge
         return cc / qtot
 
@@ -551,9 +551,16 @@ class System(MutableMapping):
             ret_val += array(at.get_net_force())
         return [float(x) for x in ret_val]
 
-    def get_posinp(self, units):
-        return [{at.sym: at.get_position(units)}
-                for frag in self.values() for at in frag]
+    def get_posinp(self, units='angstroem'):
+        """
+        Provide the dictionary which has to be passed to the ``posinp`` value
+        of the :meth:`run` method of  the :class:`~BigDFT.Calculators.SystemCalculator` class instance.
+
+        Args:
+           units (str): The units of the file. May be "angstroem" or "bohr".
+        """
+        return {'units': units, 'positions': [{at.sym: at.get_position(units), 'frag': list(GetFragTuple(frag))}
+                for frag in self for at in self[frag]]}
 
     def plot_purity(self, ax, minval=0):
         """
