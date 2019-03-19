@@ -53,10 +53,10 @@
       <dep package="openbabel"/>
       <dep package="intltool"/>
       <dep package="libglu1-mesa-dev"/>
-      <!-- <if condition-set="python">
+      <if condition-set="python">
         <dep package="pygobject"/>
         <dep package="gobject-introspection"/>
-      </if> -->
+      </if>
     </dependencies>
   </autotools>
 
