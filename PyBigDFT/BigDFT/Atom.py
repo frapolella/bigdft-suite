@@ -11,7 +11,7 @@ from futile.Utils import write as safe_print
 AU_to_A = 0.52917721092
 MULTIPOLE_ANALYSIS_KEYS = ['q0', 'q1', 'q2',
                            'sigma', 'multipole character']
-PROTECTED_KEYS = MULTIPOLE_ANALYSIS_KEYS + ["frag"] + ["r", "units", 'force']
+PROTECTED_KEYS = MULTIPOLE_ANALYSIS_KEYS + ["frag"] + ["r", "units", 'force','velocity']
 
 
 def nzion(sym):
@@ -127,7 +127,7 @@ class Atom(MutableMapping):
         for key in MULTIPOLE_ANALYSIS_KEYS:
             if key in mp:
                 self[key] = deepcopy(mp[key])
-                
+
         # Correct the charge
         if correct_charge and "q0" in self and "nzion" in mp:
             self["q0"][0] += mp["nzion"]
