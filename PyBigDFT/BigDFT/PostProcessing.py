@@ -245,7 +245,7 @@ class BigDFTool(object):
           targetid (str): which fragment to compute the spillage of all other
             fragments with. You can either set this or target.
         Result:
-          (dict): for each fragment id, what the spillage value is.
+          (tuple): target spillage value and for each fragment id, what the spillage value is.
         """
         from os.path import join, isfile
         from os import environ
@@ -302,10 +302,10 @@ class BigDFTool(object):
             sinvxh, sinvxh2 = serial_compute_spillbase(soutfile, houtfile)
 
         # Compute the spillage array
-        spillage_array = compute_spillage_values(
+        spillage_tuple = compute_spillage_values(
             sinvxh, sinvxh2, frag_indices, targetid)
 
-        return spillage_array
+        return spillage_tuple
 
     def plot_spillage(self, axs, spillvals, colors=None, minval=0.0):
         """
@@ -330,7 +330,7 @@ class BigDFTool(object):
         labels = []
         for id, val in spillvals.items():
             if abs(val) > minval:
-                svals.append(val)
+                svals.append(abs(val))
                 labels.append(id)
 
         axs.set_xticks(range(len(labels)))

@@ -178,3 +178,4 @@ chess/missing
 .ipynb_checkpoints*/
 PyBigDFT.egg-info
 sphinxdocbuild
+*~

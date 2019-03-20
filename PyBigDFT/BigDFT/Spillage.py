@@ -94,7 +94,8 @@ def compute_spillage_values(sinvxh, sinvxh2, frag_indices, target):
       target (int): which fragment is the target fragment.
 
     Returns:
-      (dict): interaction spillage between the target and each fragment.
+      (tuple): ``H2F``,``HGHF``, where the first contribution is the target value that the sum of the other contribution should reach.
+            Such second term is the interaction spillage between the target and each fragment.
     """
     from numpy import trace
     indices_f = frag_indices[target]
@@ -122,9 +123,9 @@ def compute_spillage_values(sinvxh, sinvxh2, frag_indices, target):
 
         right_mat = (TFHTG.dot(TGHTF))
         right_t = trace(right_mat.todense())
-        spillage_values[id_g] = abs(right_t / denom_t)
+        spillage_values[id_g] = right_t / denom_t
 
-    return spillage_values
+    return left_t/denom_t,spillage_values
 
 
 def serial_compute_spillbase(sfile, hfile):
