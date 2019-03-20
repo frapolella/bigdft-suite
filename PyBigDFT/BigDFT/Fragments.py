@@ -220,7 +220,6 @@ class Fragment(MutableSequence):
         pos = [at.get_position() for at in self]
         return ravel(mean(pos, axis=0))
 
-    @property
     def center_of_charge(self, zion):
         """
         The charge center which depends both on the position and net charge
@@ -233,7 +232,7 @@ class Fragment(MutableSequence):
             netcharge = at.q0
             zcharge = zion[at.sym]
             elcharge = zcharge - netcharge
-            cc += elcharge * array(at.nption())
+            cc += elcharge * array(at.get_position())
             qtot += elcharge
         return cc / qtot
 
@@ -655,16 +654,18 @@ class System(MutableMapping):
         from yaml import dump
         from numpy import array
 
-        log_frag = Fragment(logfile.astruct["positions"])
-        # Set the units
-        for at in log_frag:
-            at["units"] = logfile.astruct["units"]
-        # Handle the rigid shift
-        shiftval = logfile.astruct["Rigid Shift Applied (AU)"]
-        shiftval = array([float(x) for x in shiftval])
+        #log_frag = Fragment(logfile.astruct["positions"])
+        ## Set the units
+        #for at in log_frag:
+        #    at["units"] = logfile.astruct["units"]
+        ## Handle the rigid shift
+        #shiftval = logfile.astruct["Rigid Shift Applied (AU)"]
+        #shiftval = array([float(x) for x in shiftval])
 
-        # Extract the indices
-        lookup = self._compute_matching(log_frag, shiftval)
+        ## Extract the indices
+        #lookup = self._compute_matching(log_frag, shiftval)
+        mp = logfile.electrostatic_multipoles
+        lookup = self._compute_matching(mp["values"])
         outlist = []
         for fragid, frag in self.items():
             outlist.append([])
