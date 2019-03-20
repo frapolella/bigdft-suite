@@ -4,17 +4,17 @@
 !!   Copyright (C) 2016 CheSS developers
 !!
 !!   This file is part of CheSS.
-!!   
+!!
 !!   CheSS is free software: you can redistribute it and/or modify
 !!   it under the terms of the GNU Lesser General Public License as published by
 !!   the Free Software Foundation, either version 3 of the License, or
 !!   (at your option) any later version.
-!!   
+!!
 !!   CheSS is distributed in the hope that it will be useful,
 !!   but WITHOUT ANY WARRANTY; without even the implied warranty of
 !!   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 !!   GNU Lesser General Public License for more details.
-!!   
+!!
 !!   You should have received a copy of the GNU Lesser General Public License
 !!   along with CheSS.  If not, see <http://www.gnu.org/licenses/>.
 
@@ -36,7 +36,7 @@ module coeffs
   public :: get_coeffs_diagonalization
   public :: calculate_kernel_and_energy
   ! SM: Should try to make the following routine private
-  public :: calculate_density_kernel 
+  public :: calculate_density_kernel
 
   contains
 
@@ -47,7 +47,7 @@ module coeffs
       use wrapper_linalg, only: vcopy
       use sparsematrix, only: uncompress_matrix2, diagonalizehamiltonian2
       implicit none
-    
+
       ! Calling arguments
       integer,intent(in) :: iproc, nproc, comm, nfvctr, norbu, norbd, norb, blocksize_pdsyev
       type(sparse_matrix),intent(in) :: smats, smatm
@@ -55,22 +55,22 @@ module coeffs
       real(mp),dimension(nfvctr,norbu,smats%nspin),intent(out) :: coeff
       real(mp),dimension(norb),intent(out) :: eval_all
       integer,intent(out) :: info_coeff
-    
+
       ! Local variables
       integer :: ispin, iorb, iiorb, jorb
       real(mp) :: maxdiff
       real(mp),dimension(:),allocatable :: eval
       real(mp),dimension(:,:,:),allocatable :: ovrlp_full, ham_full
-    
+
       ovrlp_full = f_malloc((/nfvctr,nfvctr,smats%nspin/),id='ovrlp_full')
       ham_full = f_malloc((/nfvctr,nfvctr,smatm%nspin/),id='ham_full')
-    
+
       call uncompress_matrix2(iproc, nproc, comm, smats, ovrlp%matrix_compr, ovrlp_full)
       call uncompress_matrix2(iproc, nproc, comm, smatm, ham%matrix_compr, ham_full)
-    
+
       ! Keep the Hamiltonian and the overlap since they will be overwritten by the diagonalization.
       eval = f_malloc(nfvctr,id='eval')
-    
+
       do ispin=1,smats%nspin
           if (iproc==0) call yaml_map('method','diagonalization')
           call diagonalizeHamiltonian2(iproc, nproc, comm, 1, &
@@ -84,7 +84,7 @@ module coeffs
                   call dscal(nfvctr, -1.d0, ham_full(1,iorb,1), 1)
               end if
           end do
-    
+
           ! Broadcast the results (eigenvectors and eigenvalues) from task 0 to
           ! all other tasks (in this way avoiding that different MPI tasks have different values)
           if (nproc>1) then
@@ -95,7 +95,7 @@ module coeffs
               if (iproc==0) call yaml_map('max diff of eigenvalues',maxdiff,fmt='(es8.2)')
               if (iproc==0) call yaml_mapping_close()
           end if
-    
+
           ! copy the eigenvalues of the occupied states
           if (ispin==1) then
               call vcopy(norbu, eval(1), 1, eval_all(1), 1)
@@ -117,11 +117,11 @@ module coeffs
           end if
           info_coeff = 0
       end do
-    
+
       call f_free(eval)
       call f_free(ovrlp_full)
       call f_free(ham_full)
-    
+
     end subroutine get_coeffs_diagonalization
 
 
@@ -140,7 +140,7 @@ module coeffs
       real(kind=mp), intent(out) :: energy
       real(kind=mp), dimension(denskern%nfvctr,norbu,denskern%nspin), intent(in) :: coeff
       logical,intent(in),optional :: keep_uncompressed
-    
+
       integer :: ispin
       logical :: keep_uncompressed_
 
@@ -153,15 +153,15 @@ module coeffs
               call f_err_throw('ERROR: denskern_mat%matrix must be associated if keep_uncompressed is true')
           end if
       end if
-    
-      if (calculate_kernel) then 
+
+      if (calculate_kernel) then
          !!call extract_taskgroup_inplace(denskern, denskern_mat)
          call calculate_density_kernel(iproc, nproc, comm, .true., norbp, isorb, norbu, norb, occup, &
               coeff, denskern, denskern_mat, keep_uncompressed_)
          !call gather_matrix_from_taskgroups_inplace(iproc, nproc, denskern, denskern_mat)
          !denskern%matrix_compr = denskern_mat%matrix_compr
       end if
-    
+
       !call timing(iproc,'calc_energy','ON')
       call f_timing(TCAT_SMAT_MULTIPLICATION,'ON')
       energy=0.0_mp
@@ -171,7 +171,7 @@ module coeffs
       if (iproc==0) then
           call yaml_map('trace(KH)',energy)
       end if
-    
+
       !!do iorbp=1,tmb_orbs%norbp
       !!   iorb=iorbp+tmb_orbs%isorb
       !!   if (tmb_orbs%spinsgn(iorb)>0.d0) then
@@ -206,7 +206,7 @@ module coeffs
       !call timing(iproc,'calc_energy','OF')
       call f_timing(TCAT_SMAT_MULTIPLICATION,'OF')
       call f_release_routine()
-    
+
     end subroutine calculate_kernel_and_energy
 
 
@@ -214,7 +214,7 @@ module coeffs
                coeff, denskern, denskern_, keep_uncompressed_)
       use sparsematrix, only: compress_matrix, extract_taskgroup
       implicit none
-    
+
       ! Calling arguments
       integer,intent(in):: iproc, nproc, comm, norbp, isorb, norbu, norb
       real(kind=8),dimension(norb),intent(in) :: occup
@@ -223,7 +223,7 @@ module coeffs
       real(kind=8),dimension(denskern%nfvctr,norbu,denskern%nspin),intent(in):: coeff   !only use the first (occupied) orbitals
       type(matrices), intent(out) :: denskern_
       logical,intent(in),optional :: keep_uncompressed_ !< keep the uncompressed kernel in denskern_%matrix (requires that this array is already allocated outside of the routine)
-    
+
       ! Local variables
       integer :: iorb, itmb, iiorb, ispin
       real(kind=8),dimension(:,:),allocatable :: fcoeff
@@ -234,26 +234,26 @@ module coeffs
       integer,parameter :: ALLGATHERV=1, ALLREDUCE=2
       integer,parameter :: communication_strategy=ALLREDUCE
       logical :: keep_uncompressed
-    
+
       call f_routine(id='calculate_density_kernel')
-    
+
       if (present(keep_uncompressed_)) then
           keep_uncompressed = keep_uncompressed_
       else
           keep_uncompressed = .false.
       end if
-    
+
       if (keep_uncompressed) then
           if (.not.associated(denskern_%matrix)) then
               call f_err_throw('ERROR: denskern_%matrix must be associated if keep_uncompressed is true')
           end if
       end if
-    
+
       !!write(*,*) 'iproc, orbs_tmb%norbp, orbs_tmb%isorb, orbs_tmb%norb', &
       !!            iproc, orbs_tmb%norbp, orbs_tmb%isorb, orbs_tmb%norb
       !!write(*,*) 'iproc, denskern%nfvctrp, denskern%isfvctr, denskern%nfvctr', &
       !!            iproc, denskern%nfvctrp, denskern%isfvctr, denskern%nfvctr
-    
+
       if (communication_strategy==ALLGATHERV) then
           if (iproc==0) call yaml_map('communication strategy kernel','ALLGATHERV')
           stop 'calculate_density_kernel: ALLGATHERV option needs reworking due to the spin'
@@ -277,23 +277,23 @@ module coeffs
           !!          end do
           !!       end do
           !!    end if
-    
+
           !!    call dgemm('n', 't', denskern%nfvctr, denskern%nfvctrp, norb, 1.d0, coeff(1,1), denskern%nfvctr, &
           !!         fcoeff(1,1), denskern%nfvctrp, 0.d0, density_kernel_partial(1,1), denskern%nfvctr)
           !!end if
           !!call f_free(fcoeff)
           !!call timing(iproc,'calc_kernel','OF')
-    
+
           !!call timing(iproc,'waitAllgatKern','ON')
           !!call mpibarrier(comm)
           !!call timing(iproc,'waitAllgatKern','OF')
-    
+
           !!!denskern_%matrix=f_malloc_ptr((/denskern%nfvctr,denskern%nfvctr/), id='denskern_%matrix')
-    
+
           !!if (.not.keep_uncompressed) then
           !!    denskern_%matrix=sparsematrix_malloc_ptr(denskern,iaction=DENSE_FULL,id='denskern_%matrix')
           !!end if
-    
+
           !!if (nproc > 1) then
           !!   call timing(iproc,'commun_kernel','ON')
           !!   recvcounts=f_malloc((/0.to.nproc-1/),id='recvcounts')
@@ -312,9 +312,9 @@ module coeffs
           !!else
           !!   call vcopy(denskern%nfvctr*denskern%nfvctrp,density_kernel_partial(1,1),1,denskern_%matrix(1,1,1),1)
           !!end if
-    
+
           !!call f_free(density_kernel_partial)
-    
+
           !!call compress_matrix(iproc,nproc,denskern,inmat=denskern_%matrix,outmat=denskern_%matrix_compr)
           !!if (.not.keep_uncompressed) then
           !!    call f_free_ptr(denskern_%matrix)
@@ -368,7 +368,7 @@ module coeffs
               !     fcoeff(1,1), denskern%nfvctr, 0.d0, denskern_%matrix(1,1,1), denskern%nfvctr)
               call f_zero(denskern%nspin*denskern%nfvctr**2, denskern_%matrix(1,1,1))
               !!write(*,*) 'iproc, orbs%spinsgn',iproc, orbs%spinsgn
-              !!write(*,*) 'iproc, orbs%norbu, orbs%norbd', iproc, orbs%norbu, orbs%norbd 
+              !!write(*,*) 'iproc, orbs%norbu, orbs%norbd', iproc, orbs%norbu, orbs%norbd
               do iorb=1,norbp
                   iiorb=isorb+iorb
                   !if (orbs%spinsgn(iiorb)>0.d0) then
@@ -377,8 +377,10 @@ module coeffs
                   else
                       ispin=2
                   end if
-                  call dgemm('n', 't', denskern%nfvctr, denskern%nfvctr, 1, 1.d0, coeff(1,isorb+iorb-(ispin-1)*norbu,ispin), denskern%nfvctr, &
-                       fcoeff(1,iorb), denskern%nfvctr, 1.d0, denskern_%matrix(1,1,ispin), denskern%nfvctr)
+                  call dgemm('n', 't', denskern%nfvctr, denskern%nfvctr, 1, &
+                       & 1.d0, coeff(1,isorb+iorb-(ispin-1)*norbu,ispin), &
+                       & denskern%nfvctr, fcoeff(1,iorb), denskern%nfvctr, &
+                       & 1.d0, denskern_%matrix(1,1,ispin), denskern%nfvctr)
               end do
               call f_free(fcoeff)
           else
@@ -386,7 +388,7 @@ module coeffs
           end if
           !call timing(iproc,'calc_kernel','OF')
           call f_timing(TCAT_HL_DGEMM,'OF')
-    
+
           !!if (iproc==0) then
           !!    do ispin=1,denskern%nspin
           !!        do iorb=1,denskern%nfvctr
@@ -396,12 +398,12 @@ module coeffs
           !!        end do
           !!    end do
           !!end if
-    
+
           !!call timing(iproc,'waitAllgatKern','ON')
           !!call mpi_barrier(comm,ierr)
           !!call timing(iproc,'waitAllgatKern','OF')
           call f_timing(TCAT_SMAT_COMPRESSION,'ON')
-    
+
           tmparr = sparsematrix_malloc(denskern,iaction=SPARSE_FULL,id='tmparr')
           call compress_matrix(iproc,nproc,denskern,inmat=denskern_%matrix,outmat=tmparr)
           call f_timing(TCAT_SMAT_COMPRESSION,'OF')
@@ -427,30 +429,30 @@ module coeffs
           end if
           call extract_taskgroup(denskern, tmparr, denskern_%matrix_compr)
           call f_free(tmparr)
-    
+
           !call compress_matrix(iproc,denskern)
           !call f_free_ptr(denskern%matrix)
       end if
       call f_release_routine()
-    
+
      ! Purify Kernel
      !call dgemm('n', 't', orbs_tmb%norb, orbs_tmb%norb, orbs_tmb%norbp, 1.d0, kernel(1,orbs_tmb%isorb+1), orbs_tmb%norb, &
-     !           overlap(1,orbs_tmb%isorb+1), orbs_tmb%norb, 0.d0, ks(1,1), orbs_tmb%norb) 
+     !           overlap(1,orbs_tmb%isorb+1), orbs_tmb%norb, 0.d0, ks(1,1), orbs_tmb%norb)
      !call dgemm('n', 't', orbs_tmb%norb, orbs_tmb%norb, orbs_tmb%norbp, 1.d0, ks(1,orbs_tmb%isorb+1), orbs_tmb%norb, &
      !           kernel(1,orbs_tmb%isorb+1), orbs_tmb%norb, 0.d0, ksk(1,1), orbs_tmb%norb)
      !call dgemm('n', 't', orbs_tmb%norb, orbs_tmb%norb, orbs_tmb%norbp, 1.d0, ks(1,orbs_tmb%isorb+1), orbs_tmb%norb, &
      !           ksk(1,orbs_tmb%isorb+1), orbs_tmb%norb, 0.d0, ksksk(1,1), orbs_tmb%norb)
-    
+
      !!if(present(overlap)) then
        !!allocate(ks(orbs_tmb%norb,orbs_tmb%norb),stat=istat)
-       !!call memocc(istat, ks, 'ks', subname) 
+       !!call memocc(istat, ks, 'ks', subname)
        !!allocate(ksk(orbs_tmb%norb,orbs_tmb%norb),stat=istat)
-       !!call memocc(istat, ksk, 'ksk', subname) 
+       !!call memocc(istat, ksk, 'ksk', subname)
        !!allocate(ksksk(orbs_tmb%norb,orbs_tmb%norb),stat=istat)
-       !!call memocc(istat, ksksk, 'ksksk', subname) 
-    
+       !!call memocc(istat, ksksk, 'ksksk', subname)
+
        !!call dgemm('n', 't', orbs_tmb%norb, orbs_tmb%norb, orbs_tmb%norb, 1.d0, kernel(1,1), orbs_tmb%norb, &
-       !!           overlap(1,1), orbs_tmb%norb, 0.d0, ks(1,1), orbs_tmb%norb) 
+       !!           overlap(1,1), orbs_tmb%norb, 0.d0, ks(1,1), orbs_tmb%norb)
        !!call dgemm('n', 't', orbs_tmb%norb, orbs_tmb%norb, orbs_tmb%norb, 1.d0, ks(1,1), orbs_tmb%norb, &
        !!           kernel(1,1), orbs_tmb%norb, 0.d0, ksk(1,1), orbs_tmb%norb)
        !!call dgemm('n', 't', orbs_tmb%norb, orbs_tmb%norb, orbs_tmb%norb, 1.d0, ks(1,1), orbs_tmb%norb, &
@@ -468,8 +470,8 @@ module coeffs
        !!deallocate(ksksk,stat=istat)
        !!call memocc(istat, iall, 'ksksk', subname)
      !!end if
-    
-    
+
+
     end subroutine calculate_density_kernel
 
 end module coeffs
