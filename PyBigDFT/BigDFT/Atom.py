@@ -131,6 +131,7 @@ class Atom(MutableMapping):
         # Correct the charge
         if correct_charge and "q0" in self and "nzion" in mp:
             self["q0"][0] += mp["nzion"]
+            self['multipole character']='net'
 
     def get_force(self):
         """
