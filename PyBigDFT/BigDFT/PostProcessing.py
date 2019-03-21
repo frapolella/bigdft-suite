@@ -168,7 +168,7 @@ class BigDFTool(object):
             frag.q1 = [float(x) for x in fdata["q1"]]
             frag.q2 = [float(x) for x in fdata["q2"]]
 
-    def run_compute_purity(self, system, log):
+    def run_compute_purity(self, system, log, kxs=None):
         """
         Compute the purity values of the different system fragments.
 
@@ -180,19 +180,52 @@ class BigDFTool(object):
           system (System): instance of a Systme class, which defines the
             fragmentation.
           log (Logfile): logfile from the run computed on this system.
+          kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
+            computed to reduce I/O time.
 
         Result:
           (dict): for each fragment id, what is the purity value.
         """
+        from os.path import join
+        from Spillage import MatrixMetadata
+
+        # Get the metadata
+        data_dir = _get_datadir(log)
+        metadatafile = join(data_dir, "sparsematrix_metadata.dat")
+        metadata = MatrixMetadata(metadatafile)
+        frag_indices = metadata.get_frag_indices(system)
+
+        if kxs is None:
+            kxs = self.get_matrix_kxs(log)
+
+        # Compute the purity array
+        charges = {}
+        for fragid, frag in system.items():
+            charges[fragid] = sum(x.nel for x in frag)
+        purity_array = _compute_purity_values(kxs, charges, frag_indices)
+
+        # Set the purity values of the system
+        for fragid in system:
+            system[fragid].purity_indicator = purity_array[fragid]
+
+        return purity_array
+
+    def get_matrix_kxs(self, log):
+        """
+        Computes the matrix K*S, the mulliken version of the density matrix,
+          and loads it into memory.
+
+        log (Logfile): instance of a Logfile class
+
+        Result:
+          (scipy.sparse.csc_matrix): the matrix K*S
+        """
         from os.path import join, isfile
         from os import environ
-        from Spillage import MatrixMetadata
         from Spillage import serial_compute_puritybase
         from scipy.sparse import csc_matrix
         from scipy.io import mmread
-
         # Define the input files.
-        spillage_array = []
         data_dir = _get_datadir(log)
         sfile = join(data_dir, "overlap_sparse.txt")
         dfile = join(data_dir, "density_kernel_sparse.txt")
@@ -205,10 +238,6 @@ class BigDFTool(object):
                 if not isfile(outfile):
                     self.convert_matrix_format(conversion="binary_to_bigdft",
                                                infile=infile, outfile=outfile)
-        # Get the metadata
-        metadatafile = join(data_dir, "sparsematrix_metadata.dat")
-        metadata = MatrixMetadata(metadatafile)
-        frag_indices = metadata.get_frag_indices(system)
 
         # Check whether to use python or bigpoly version
         # And then perform the computation of the inverse etc
@@ -237,17 +266,7 @@ class BigDFTool(object):
             # Then compute with python
             kxs = serial_compute_puritybase(soutfile, doutfile)
 
-        # Compute the purity array
-        charges = {}
-        for fragid, frag in system.items():
-            charges[fragid] = sum(x.nel for x in frag)
-        purity_array = _compute_purity_values(kxs, charges, frag_indices)
-
-        # Set the purity values of the system
-        for fragid in system:
-            system[fragid].purity_indicator = purity_array[fragid]
-
-        return purity_array
+        return kxs
 
     def run_compute_spillage(self, system, log, targetid):
         """
@@ -260,7 +279,8 @@ class BigDFTool(object):
           targetid (str): which fragment to compute the spillage of all other
             fragments with. You can either set this or target.
         Result:
-          (tuple): target spillage value and for each fragment id, what the spillage value is.
+          (tuple): target spillage value and for each fragment id, what the
+            spillage value is.
         """
         from os.path import join, isfile
         from os import environ
@@ -270,7 +290,6 @@ class BigDFTool(object):
         from scipy.io import mmread
 
         # Define the input files.
-        spillage_array = []
         data_dir = _get_datadir(log)
         sfile = join(data_dir, "overlap_sparse.txt")
         hfile = join(data_dir, "hamiltonian_sparse.txt")
@@ -382,10 +401,11 @@ class BigDFTool(object):
         from Fragments import pairwise_distance
         from copy import deepcopy
         msys = deepcopy(system)
+        kxs = self.get_matrix_kxs(log)
 
         for i in range(0, len(system) - 1):
             # Find the least pure fragment to modify
-            pv = self.run_compute_purity(msys, log)
+            pv = self.run_compute_purity(msys, log, kxs)
             target = min(pv, key=pv.get)
             target_purity = pv[target]
             if abs(target_purity) < cutoff:
@@ -400,7 +420,8 @@ class BigDFTool(object):
             # Combine
             msys[target] = msys[target] + deepcopy(msys[addition])
             del msys[addition]
-        self.run_compute_purity(msys,log)
+
+        self.run_compute_purity(msys,log, kxs)
         return msys
 
 
