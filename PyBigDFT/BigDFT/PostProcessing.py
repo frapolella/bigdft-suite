@@ -210,23 +210,38 @@ class BigDFTool(object):
         metadata = MatrixMetadata(metadatafile)
         frag_indices = metadata.get_frag_indices(system)
 
-        # First convert to ccs matrix format
-        soutfile = join(data_dir, "overlap_sparse.ccs")
-        if not isfile(soutfile):
-            self.convert_matrix_format(conversion="bigdft_to_ccs", infile=sfile,
-                                       outfile=soutfile)
-        doutfile = join(data_dir, "density_kernel_sparse.ccs")
-        if not isfile(doutfile):
-            self.convert_matrix_format(conversion="bigdft_to_ccs", infile=dfile,
-                                       outfile=doutfile)
-        # Then compute with python
-        sinvxd = serial_compute_puritybase(soutfile, doutfile)
+        # Check whether to use python or bigpoly version
+        # And then perform the computation of the inverse etc
+        if isfile(join(environ['BIGDFT_ROOT'], "BigPoly")):
+            options = {}
+            options["action"] = "multiply_matrices"
+            options["infile"] = sfile
+            options["infile2"] = dfile
+            options["outfile"] = join(data_dir, "kxs.mtx")
+
+            if not isfile(options["outfile"]):
+                self.compute_spillage(**options)
+
+            # Read from file
+            kxs = csc_matrix(mmread(options["outfile"]))
+        else: # Compute serially with python
+            # First convert to ccs matrix format
+            soutfile = join(data_dir, "overlap_sparse.ccs")
+            if not isfile(soutfile):
+                self.convert_matrix_format(conversion="bigdft_to_ccs",
+                                           infile=sfile, outfile=soutfile)
+            doutfile = join(data_dir, "density_kernel_sparse.ccs")
+            if not isfile(doutfile):
+                self.convert_matrix_format(conversion="bigdft_to_ccs",
+                                           infile=dfile, outfile=doutfile)
+            # Then compute with python
+            kxs = serial_compute_puritybase(soutfile, doutfile)
 
         # Compute the purity array
         charges = {}
         for fragid, frag in system.items():
             charges[fragid] = sum(x.nel for x in frag)
-        purity_array = _compute_purity_values(sinvxd, charges, frag_indices)
+        purity_array = _compute_purity_values(kxs, charges, frag_indices)
 
         # Set the purity values of the system
         for fragid in system:
@@ -389,12 +404,12 @@ class BigDFTool(object):
         return msys
 
 
-def _compute_purity_values(sinvxd, charges, frag_indices):
+def _compute_purity_values(kxs, charges, frag_indices):
     """
     Computes the actual purity values.
 
     Args:
-      sinvxd (scipy.sparse.csc): S^-1 * D
+      kxs (scipy.sparse.csc): K*S
       charges (dict): the charge to divide by for each framgent.
       frag_indices (dict): indices associated with each fragment.
 
@@ -404,7 +419,7 @@ def _compute_purity_values(sinvxd, charges, frag_indices):
     from numpy import trace
     purity_values = {}
 
-    kmat = sinvxd * 0.5
+    kmat = kxs * 0.5
 
     for id in frag_indices:
         indices = frag_indices[id]
