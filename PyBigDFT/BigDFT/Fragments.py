@@ -153,30 +153,30 @@ class Fragment(MutableSequence):
 
     atomlist (list): list of atomic dictionaries defining the fragment
     xyzfile (XYZReader): an XYZ file to read from.
+    posinp (dict): the posinp style dictionary from a logfile/input file.
 
     .. todo::
        Define and describe if this API is also suitable for solid-state fragments
 
     """
 
-    def __init__(self, atomlist=None, xyzfile=None):
+    def __init__(self, atomlist=None, xyzfile=None, posinp=None):
         from Atom import Atom
         from XYZ import XYZReader
         self.atoms = []
 
         # insert atoms.
-        if atomlist and isinstance(atomlist, list):
+        if atomlist:
             for atom in atomlist:
                 self.append(Atom(atom))
-        elif xyzfile and isinstance(xyzfile, XYZReader):
-            xyzfile.open()
-            for line in xyzfile:
-                self.append(Atom(line))
-            xyzfile.close()
-        elif xyzfile is not None:
-            raise TypeError("xyzfile must be an XYZReader instance.")
-        elif atomlist is not None:
-            raise TypeError("atomlist must be a list.")
+        elif xyzfile:
+            with xyzfile:
+                for line in xyzfile:
+                    self.append(Atom(line))
+        elif posinp:
+            units = posinp.get('units', 'angstroem')
+            for atom in posinp['positions']:
+                self.append(Atom(atom, units=units))
 
         # Values
         self.purity_indicator = None
@@ -186,6 +186,7 @@ class Fragment(MutableSequence):
 
     def __len__(self):
         return len(self.atoms)
+
     def __delitem__(self, index):
         self.atoms.__delitem__(index)
 
@@ -460,6 +461,57 @@ class Fragment(MutableSequence):
             at.set_position(pos2.A1)
 
 
+def system_from_log(log, fragmentation=None):
+    """
+    This function returns a :class:`~BigDFT.Fragment.System` class out of a
+    logfile. If the logfile contains information about fragmentation and atomic
+    multipoles, then the system is created accordingly.
+    Otherwise, the fragmentation scheme is determined by the fragmentation
+    variable.
+
+    Args:
+       log (Logfile): the logfile of the QM run. In general must have been done
+           with Linear Scaling formalism.
+       fragmentation (str): the scheme to be used for the fragmentation in the
+           case if not provided internally by the logfile.
+           The possible values are ``atomic`` and ``full``, in which case the
+           system as as many fragments as the number of atoms, or only one
+           fragment, respectively.
+    Returns:
+        (System) The instance of the class containing fragments.
+    """
+    name = log.log.get('run_name', 'FULL') + ':0'
+    posinp = log.log['posinp']
+    full_system = System()
+    full_system[name] = Fragment(posinp=posinp)
+
+    # provide the atomic information on the system
+    full_system.set_atom_multipoles(log)
+    full_system.set_atom_forces(log)
+
+    # now we may defragment the system according to the provided scheme
+    if fragmentation == 'full':
+        return full_system
+    elif fragmentation == 'atomic':
+        atomic_system = System()
+        for iat, at in enumerate(full_system[name]):
+            atomic_system['ATOM:' + str(iat)] = Fragment([at])
+        return atomic_system
+    else:
+        frag_dict = {}
+        for iat, tupl in enumerate(zip(posinp['positions'], full_system[name])):
+            at, obj = tupl
+            fragid = at.get('frag', 'ATOM:' + str(iat))
+            if fragid not in frag_dict:
+                frag_dict[fragid] = [obj]
+            else:
+                frag_dict[fragid].append(obj)
+        frag_system = System()
+        for fragid in frag_dict:
+            frag_system[fragid] = Fragment(frag_dict[fragid])
+        return frag_system
+
+
 class System(MutableMapping):
     """
     A system is defined by a collection of Fragments.
@@ -559,7 +611,7 @@ class System(MutableMapping):
            units (str): The units of the file. May be "angstroem" or "bohr".
         """
         return {'units': units, 'positions': [{at.sym: at.get_position(units), 'frag': list(GetFragTuple(frag))}
-                for frag in self for at in self[frag]]}
+                                              for frag in self for at in self[frag]]}
 
     def plot_purity(self, ax, minval=0):
         """
@@ -655,14 +707,14 @@ class System(MutableMapping):
         from numpy import array
 
         #log_frag = Fragment(logfile.astruct["positions"])
-        ## Set the units
-        #for at in log_frag:
+        # Set the units
+        # for at in log_frag:
         #    at["units"] = logfile.astruct["units"]
-        ## Handle the rigid shift
+        # Handle the rigid shift
         #shiftval = logfile.astruct["Rigid Shift Applied (AU)"]
         #shiftval = array([float(x) for x in shiftval])
 
-        ## Extract the indices
+        # Extract the indices
         #lookup = self._compute_matching(log_frag, shiftval)
         mp = logfile.electrostatic_multipoles
         lookup = self._compute_matching(mp["values"])
@@ -671,7 +723,7 @@ class System(MutableMapping):
             outlist.append([])
             for i, at in enumerate(frag):
                 idx = lookup[fragid][i]
-                outlist[-1].append(idx+1)
+                outlist[-1].append(idx + 1)
 
         # Write
         with open(filename, "w") as ofile:
@@ -703,7 +755,7 @@ class System(MutableMapping):
         if shift is not None:
             poslist = [x - array(shift) for x in poslist]
         # poslist can be a tuple of positions, idx pairs.
-        poslist = [(x,y) for x,y in enumerate(poslist)]
+        poslist = [(x, y) for x, y in enumerate(poslist)]
 
         # Seach for the mapping values
         mapping = {}
