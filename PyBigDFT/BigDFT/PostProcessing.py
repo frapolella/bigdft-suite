@@ -168,7 +168,7 @@ class BigDFTool(object):
             frag.q1 = [float(x) for x in fdata["q1"]]
             frag.q2 = [float(x) for x in fdata["q2"]]
 
-    def run_compute_purity(self, system, log, kxs=None):
+    def run_compute_purity(self, system, log, kxs=None, frag_list=None):
         """
         Compute the purity values of the different system fragments.
 
@@ -182,6 +182,8 @@ class BigDFTool(object):
           log (Logfile): logfile from the run computed on this system.
           kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
             computed to reduce I/O time.
+        frag_list (list): we can also only compute the purity values of some
+          select fragments.
 
         Result:
           (dict): for each fragment id, what is the purity value.
@@ -189,23 +191,28 @@ class BigDFTool(object):
         from os.path import join
         from Spillage import MatrixMetadata
 
+        # Handle the optional parameters
+        if frag_list is None:
+            working_sys = system
+        else:
+            working_sys = {k: system[k] for k in frag_list}
+        if kxs is None:
+            kxs = self.get_matrix_kxs(log)
+
         # Get the metadata
         data_dir = _get_datadir(log)
         metadatafile = join(data_dir, "sparsematrix_metadata.dat")
         metadata = MatrixMetadata(metadatafile)
-        frag_indices = metadata.get_frag_indices(system)
-
-        if kxs is None:
-            kxs = self.get_matrix_kxs(log)
+        frag_indices = metadata.get_frag_indices(working_sys)
 
         # Compute the purity array
         charges = {}
-        for fragid, frag in system.items():
+        for fragid, frag in working_sys.items():
             charges[fragid] = sum(x.nel for x in frag)
         purity_array = _compute_purity_values(kxs, charges, frag_indices)
 
         # Set the purity values of the system
-        for fragid in system:
+        for fragid in working_sys:
             system[fragid].purity_indicator = purity_array[fragid]
 
         return purity_array
@@ -403,9 +410,12 @@ class BigDFTool(object):
         msys = deepcopy(system)
         kxs = self.get_matrix_kxs(log)
 
+
+        self.run_compute_purity(msys, log, kxs=kxs)
+        pv = {k: v.purity_indicator for k, v in msys.items()}
+
         for i in range(0, len(system) - 1):
             # Find the least pure fragment to modify
-            pv = self.run_compute_purity(msys, log, kxs)
             target = min(pv, key=pv.get)
             target_purity = pv[target]
             if abs(target_purity) < cutoff:
@@ -420,8 +430,11 @@ class BigDFTool(object):
             # Combine
             msys[target] = msys[target] + deepcopy(msys[addition])
             del msys[addition]
+            del pv[addition]
 
-        self.run_compute_purity(msys,log, kxs)
+            self.run_compute_purity(msys, log, kxs=kxs, frag_list=[target])
+            pv[target] = msys[target].purity_indicator
+
         return msys
 
 
