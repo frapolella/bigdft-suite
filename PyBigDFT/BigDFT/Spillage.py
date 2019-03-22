@@ -59,8 +59,10 @@ class MatrixMetadata:
         of a system.
 
         Args:
-          system (Fragments.System): the set of fragments to get the indices
-            of.
+          system (Fragments.System): the set of fragments to get the indices of.
+
+        Return:
+          (dict): a mapping from fragment to indices.
         """
 
         from numpy import array
