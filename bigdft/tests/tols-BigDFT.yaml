@@ -399,6 +399,11 @@ SiH4-collocation:
  EKS: 5e-8
  Q matrix: 5e-8
 
+H2O-slab:
+ Keys to ignore:
+   - NonLocal PSP Parameters
+ 
+
 H2O-bader:
  Epsilon: 3.0e-11
  EKS: 6.0e-11
@@ -570,7 +575,8 @@ base:
   history length: 1.001
 
 Davidson-SiH4:
-  e_virtual: 1.7e-11
+  e_vrt: 5.0e-10
+  e_virtual: 5.0e-11
   Eigenvalues and eigenstate residue: 1.8e-10
 
 SIC_PZ:
@@ -870,6 +876,7 @@ hybrid-directmin:
 cdft_ohohfoe:
  Epsilon: 7.1e-10
  Tr(K): 1.1e-08
+ Tr(KW): 5.1e-05 # Missing digits.
  guess for new ef: 1.1e-09
  eF: 1.1e-07
  eBS: 1.1e-9
@@ -1884,7 +1891,7 @@ FF_LENOSKY-sdcg:
   - WARNINGS
 
 FF_LENOSKY-sqnm:
-  Force Norm (Hartree/Bohr): 1.6e-11
+  Force Norm (Hartree/Bohr): 1.9e-11
   FORCES norm(Ha/Bohr): 1.6e-11
   Keys to ignore:
   - WARNINGS
@@ -1904,7 +1911,7 @@ FF_LENOSKY-lbfgs:
 FF_LJ-bfgs:
   etot: 9.3e-5
   Energy (Hartree): 1.57e-05
-  Force Norm (Hartree/Bohr): 1.09e-06
+  Force Norm (Hartree/Bohr): 1.2e-06
   Keys to ignore:
   - WARNINGS
   - disablesym
@@ -1919,24 +1926,25 @@ FF_LENOSKY-bfgs:
   maxval: 1.0e-10
   fnrm2: 1.01e-10
   Energy: 2.29e-10
-  Energy (Hartree): 2.2e-11
-  Force Norm (Hartree/Bohr): 8.1e-11
+  Energy (Hartree): 9e-11
+  Force Norm (Hartree/Bohr): 5e-10
   Keys to ignore:
   - WARNINGS
 
-
 FF_LENOSKY-diis:
-  Energy (Hartree): 7.2e-8
-  Force Norm (Hartree/Bohr): 7.7e-07
+  Energy (Hartree): 9e-8
+  Force Norm (Hartree/Bohr): 1e-06
   FORCES norm(Ha/Bohr): 1.11e-6
   etot: 1.39e-7
   Keys to ignore:
   - WARNINGS
 
 FF_LJ-diis:
+  Force Norm (Hartree/Bohr): 2.0e-11
   Keys to ignore:
   - WARNINGS
   - disablesym
+
 
 FF_LJ-fire:
   Force Norm (Hartree/Bohr): 3.e-11
@@ -2140,7 +2148,7 @@ multipoles_OH-:
  Raw forces norm (Ha/Bohr): 6.1e-11
  Average noise forces: 1.01e-9
  decay length of error function: 1.1e-5
- number of corrected points: 92
+ number of corrected points: 92.
  total charge correction: 5.2e-8
  Unitary check of the multipole calculations: 6.1e-2
  Force Norm (Hartree/Bohr): 1.1e-10
@@ -2256,6 +2264,7 @@ multipoles_periodic:
   HOMO-LUMO gap (Ha): 4.1e-11
   HOMO-LUMO gap (eV): 1.2e-9
   Pseudo Fermi level for occupations: 1.3e-10
+  Tr(H): 1.0e-10
   Tr(K): 1.1e-07
   D Tr(K): 2.8e-9
   eF: 6.0e-07
