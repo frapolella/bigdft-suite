@@ -435,6 +435,8 @@ class BigDFTool(object):
             self.run_compute_purity(msys, log, kxs=kxs, frag_list=[target])
             pv[target] = msys[target].purity_indicator
 
+            if (i/10)*10 == i or i < 10: print i,len(system)
+
         return msys
 
 
