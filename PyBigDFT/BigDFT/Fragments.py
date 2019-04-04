@@ -481,7 +481,10 @@ def system_from_log(log, fragmentation=None):
         (System) The instance of the class containing fragments.
     """
     name = log.log.get('run_name', 'FULL') + ':0'
-    posinp = log.log['posinp']
+    #posinp = log.log['posinp']
+    from copy import deepcopy
+    posinp = deepcopy(log.electrostatic_multipoles)
+    posinp['positions']=posinp.pop('values')
     full_system = System()
     full_system[name] = Fragment(posinp=posinp)
 
