@@ -7,413 +7,6 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS 
 
-!> Localize the projectors for pseudopotential calculations
-subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
-     logrid,at,orbs,nl)
-  use module_base
-  use module_types, only: atoms_data,orbitals_data
-  use yaml_output
-  use box
-  use psp_projectors_base, only: DFT_PSP_projectors, atomic_projector_iter, &
-       & atomic_projector_iter_new, atomic_projector_iter_next
-  use psp_projectors, only: bounds_to_plr_limits, pregion_size
-  use public_enums, only: PSPCODE_GTH, PSPCODE_HGH, PSPCODE_HGH_K, PSPCODE_HGH_K_NLCC
-  use sparsematrix_init, only: distribute_on_tasks
-  use locregs, only: init_lr
-  use at_domain, only: domain_geocode,domain,change_domain_BC
-  implicit none
-  integer, intent(in) :: iproc,nproc
-  real(gp), intent(in) :: cpmult,fpmult
-  type(cell), intent(in) :: mesh
-  type(atoms_data), intent(in) :: at
-  type(orbitals_data), intent(in) :: orbs
-  type(DFT_PSP_projectors), intent(inout) :: nl
-  real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-  !real(gp), dimension(at%astruct%ntypes,3), intent(in) :: radii_cf
-  logical, dimension(0:mesh%ndims(1)-1,0:mesh%ndims(2)-1,0:mesh%ndims(3)-1), intent(inout) :: logrid
-  !Local variables
-  !n(c) logical :: cmplxprojs
-  type(atomic_projector_iter) :: iter
-  integer :: istart,ityp,iat,mproj,nl1,nu1,nl2,nu2,nl3,nu3,mvctr,mseg,nprojelat,i,l
-  integer :: ikpt,nkptsproj,ikptp,izero,natp,isat
-  integer :: ns1t,ns2t,ns3t,n1t,n2t,n3t
-  real(gp) :: maxfullvol,totfullvol,totzerovol,fullvol,maxrad,maxzerovol,rad
-  integer,dimension(:,:),allocatable :: reducearr
-  type(domain) :: dom
-
-  call f_routine(id='localize_projectors')
-  
-  istart=0
-  nl%nproj=0
-  nl%nprojel=0
-
-  ! Parallelize over the atoms
-  call distribute_on_tasks(at%astruct%nat, iproc, nproc, natp, isat)
-
-  reducearr = f_malloc0((/18,at%astruct%nat/),id='reducearr')
-
-  !do iat=1,at%astruct%nat
-  do iat=isat+1,isat+natp
-
-     call atomic_projector_iter_new(iter, nl%pbasis(iat))
-     mproj = iter%nproj
-     
-     !assign the number of projector to the localization region
-     nl%projs(iat)%mproj=mproj
-
-     if (mproj /= 0) then 
-
-        !if some projectors are there at least one locreg interacts with the psp
-        nl%projs(iat)%region%nlr=1
-
-        !if (iproc.eq.0) write(*,'(1x,a,2(1x,i0))')&
-        !     'projector descriptors for atom with mproj ',iat,mproj
-        nl%nproj=nl%nproj+mproj
-
-        ! coarse grid quantities
-        call pregion_size(mesh,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),3),&
-             cpmult,nl1,nu1,nl2,nu2,nl3,nu3)
-
-        ns1t=nl1; ns2t=nl2; ns3t=nl3
-        n1t=nu1; n2t=nu2; n3t=nu3
-
-        !these routines are associated to the handling of a locreg
-        call fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,0,1,&
-             at%astruct%ntypes,at%astruct%iatype(iat),rxyz(1,iat),at%radii_cf(1,3),&
-             cpmult,logrid)
-        call num_segkeys(mesh%ndims(1)-1,mesh%ndims(2)-1,mesh%ndims(3)-1,nl1,nu1,nl2,nu2,nl3,nu3,logrid,mseg,mvctr)
-
-        nl%projs(iat)%region%plr%wfd%nseg_c=mseg
-        nl%projs(iat)%region%plr%wfd%nvctr_c=mvctr
-
-        istart=istart+mvctr*mproj
-
-        nprojelat=mvctr*mproj
-
-        !print *,'iat,mvctr',iat,mvctr,mseg,mproj
-
-        ! fine grid quantities
-        call pregion_size(mesh,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),2),fpmult,&
-             nl1,nu1,nl2,nu2,nl3,nu3)
-
-        call fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,0,1,  &
-             at%astruct%ntypes,at%astruct%iatype(iat),rxyz(1,iat),&
-             at%radii_cf(1,2),fpmult,logrid)
-        call num_segkeys(mesh%ndims(1)-1,mesh%ndims(2)-1,mesh%ndims(3)-1,nl1,nu1,nl2,nu2,nl3,nu3,logrid,mseg,mvctr)
-        !if (iproc.eq.0) write(*,'(1x,a,2(1x,i0))') 'mseg,mvctr, fine  projectors ',mseg,mvctr
-
-        !to be tested, particularly with respect to the
-        !shift of the locreg for the origin of the
-        !coordinate system
-        dom=change_domain_BC(mesh%dom,geocode='F')
-        !call init_lr(nl%projs(iat)%region%plr, 'F', 0.5_gp * mesh%hgrids, &
-        call init_lr(nl%projs(iat)%region%plr, dom, 0.5_gp * mesh%hgrids, &
-             n1t, n2t, n3t, nl1, nl2, nl3, nu1, nu2, nu3, &
-             .false., ns1t, ns2t, ns3t, domain_geocode(at%astruct%dom))
-
-        nl%projs(iat)%region%plr%wfd%nseg_f=mseg
-        nl%projs(iat)%region%plr%wfd%nvctr_f=mvctr
-
-        istart=istart+7*mvctr*mproj
-        nprojelat=nprojelat+7*mvctr*mproj
-        nl%nprojel=max(nl%nprojel,nprojelat)
-
-        !print *,'iat,nprojelat',iat,nprojelat,mvctr,mseg
-
-     else  !(atom has no nonlocal PSP, e.g. H)
-        !Pb of inout
-        izero=0
-
-        !this is not really needed, see below
-        call bounds_to_plr_limits(.true.,1,nl%projs(iat)%region%plr,&
-             izero,izero,izero,izero,izero,izero)
-
-        nl%projs(iat)%region%plr%wfd%nseg_c=0
-        nl%projs(iat)%region%plr%wfd%nvctr_c=0
-        nl%projs(iat)%region%plr%wfd%nseg_f=0
-        nl%projs(iat)%region%plr%wfd%nvctr_f=0
-
-        !! the following is necessary to the creation of preconditioning projectors
-        !! coarse grid quantities ( when used preconditioners are applied to all atoms
-        !! even H if present )
-        call pregion_size(mesh,rxyz(1,iat),&
-             at%radii_cf(at%astruct%iatype(iat),3),cpmult, &
-             nl1,nu1,nl2,nu2,nl3,nu3)
-
-        call bounds_to_plr_limits(.true.,1,nl%projs(iat)%region%plr,&
-             nl1,nl2,nl3,nu1,nu2,nu3)
-
-        ! fine grid quantities
-        call pregion_size(mesh,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),2),fpmult,&
-             nl1,nu1,nl2,nu2,nl3,nu3)
-
-        call bounds_to_plr_limits(.true.,2,nl%projs(iat)%region%plr,&
-             nl1,nl2,nl3,nu1,nu2,nu3)
-     endif
-
-     ! Copy the data for the communication
-     reducearr( 1,iat) = nl%projs(iat)%mproj
-     reducearr( 2,iat) = nl%projs(iat)%region%nlr
-     reducearr( 3,iat) = nl%projs(iat)%region%plr%wfd%nseg_c
-     reducearr( 4,iat) = nl%projs(iat)%region%plr%wfd%nvctr_c
-     reducearr( 5,iat) = nl%projs(iat)%region%plr%wfd%nseg_f
-     reducearr( 6,iat) = nl%projs(iat)%region%plr%wfd%nvctr_f
-     reducearr( 7,iat) = nl%projs(iat)%region%plr%ns1
-     reducearr( 8,iat) = nl%projs(iat)%region%plr%ns2
-     reducearr( 9,iat) = nl%projs(iat)%region%plr%ns3
-     reducearr(10,iat) = nl%projs(iat)%region%plr%d%n1
-     reducearr(11,iat) = nl%projs(iat)%region%plr%d%n2
-     reducearr(12,iat) = nl%projs(iat)%region%plr%d%n3
-     reducearr(13,iat) = nl%projs(iat)%region%plr%d%nfl1
-     reducearr(14,iat) = nl%projs(iat)%region%plr%d%nfl2
-     reducearr(15,iat) = nl%projs(iat)%region%plr%d%nfl3
-     reducearr(16,iat) = nl%projs(iat)%region%plr%d%nfu1
-     reducearr(17,iat) = nl%projs(iat)%region%plr%d%nfu2
-     reducearr(18,iat) = nl%projs(iat)%region%plr%d%nfu3
-  enddo
-
-  ! Distribute the data to all process, using an allreduce
-  if (nproc > 1) call fmpi_allreduce(reducearr, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-  !$omp parallel default(none) shared(at, nl, reducearr) private(iat)
-  !$omp do schedule(static)
-  do iat=1,at%astruct%nat
-      nl%projs(iat)%mproj           = reducearr( 1,iat)
-      nl%projs(iat)%region%nlr             = reducearr( 2,iat)
-      nl%projs(iat)%region%plr%wfd%nseg_c  = reducearr( 3,iat)
-      nl%projs(iat)%region%plr%wfd%nvctr_c = reducearr( 4,iat)
-      nl%projs(iat)%region%plr%wfd%nseg_f  = reducearr( 5,iat)
-      nl%projs(iat)%region%plr%wfd%nvctr_f = reducearr( 6,iat)
-      nl%projs(iat)%region%plr%ns1         = reducearr( 7,iat)
-      nl%projs(iat)%region%plr%ns2         = reducearr( 8,iat)
-      nl%projs(iat)%region%plr%ns3         = reducearr( 9,iat)
-      nl%projs(iat)%region%plr%d%n1        = reducearr(10,iat)
-      nl%projs(iat)%region%plr%d%n2        = reducearr(11,iat)
-      nl%projs(iat)%region%plr%d%n3        = reducearr(12,iat)
-      nl%projs(iat)%region%plr%d%nfl1      = reducearr(13,iat)
-      nl%projs(iat)%region%plr%d%nfl2      = reducearr(14,iat)
-      nl%projs(iat)%region%plr%d%nfl3      = reducearr(15,iat)
-      nl%projs(iat)%region%plr%d%nfu1      = reducearr(16,iat)
-      nl%projs(iat)%region%plr%d%nfu2      = reducearr(17,iat)
-      nl%projs(iat)%region%plr%d%nfu3      = reducearr(18,iat)
-  end do
-  !$omp end do
-  !$omp end parallel
-  call f_free(reducearr)
-  call fmpi_allreduce(nl%nproj, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-  call fmpi_allreduce(nl%nprojel, 1, FMPI_MAX, comm=bigdft_mpi%mpi_comm)
-  call fmpi_allreduce(istart, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-  istart = istart + 1
-
-
-  !control the strategy to be applied following the memory limit
-  !if the projectors takes too much memory allocate only one atom at the same time
-  !control the memory of the projectors expressed in GB
-  if (memorylimit /= 0.e0 .and. .not. DistProjApply .and. &
-       real(istart-1,kind=4) > memorylimit*134217728.0e0) then
-     DistProjApply =.true.
-  end if
-
-  !assign the distprojapply value to the structure
-  nl%on_the_fly=DistProjApply
-
-  !calculate the fraction of the projector array used for allocate zero values
-  !control the hardest and the softest gaussian
-  totzerovol=0.0_gp
-  maxfullvol=0.0_gp
-  totfullvol=0.0_gp
-  maxzerovol=0.0_gp
-  do iat=1,at%astruct%nat
-     ityp=at%astruct%iatype(iat)
-     if (at%npspcode(ityp) == PSPCODE_GTH .or. &
-          & at%npspcode(ityp) == PSPCODE_HGH .or. &
-          & at%npspcode(ityp) == PSPCODE_HGH_K .or. &
-          & at%npspcode(ityp) == PSPCODE_HGH_K_NLCC) then
-        maxrad=min(maxval(at%psppar(1:4,0,ityp)),cpmult/15.0_gp*at%radii_cf(ityp,3))
-        nl%zerovol=0.0_gp
-        fullvol=0.0_gp
-        do l=1,4
-           do i=1,3
-              if (at%psppar(l,i,ityp) /= 0.0_gp) then
-                 rad=min(at%psppar(l,0,ityp),cpmult/15.0_gp*at%radii_cf(ityp,3))
-                 nl%zerovol=nl%zerovol+(maxrad**3-rad**3)
-                 fullvol=fullvol+maxrad**3
-              end if
-           end do
-        end do
-        if (fullvol >= maxfullvol .and. fullvol > 0.0_gp) then
-           maxzerovol=nl%zerovol/fullvol
-           maxfullvol=fullvol
-        end if
-        totzerovol=totzerovol+nl%zerovol
-        totfullvol=totfullvol+fullvol
-     end if
-  end do
-
-  !assign the total quantity per atom
-  nl%zerovol=0.d0
-  if (totfullvol /= 0.0_gp) then
-     if (nl%on_the_fly) then
-        nl%zerovol=maxzerovol
-     else
-        nl%zerovol=totzerovol/totfullvol
-     end if
-  end if
-
-  !here is the point in which the projector strategy should be decided
-  !DistProjApply shoud never change after this point
-
-  !number of elements of the projectors
-  if (.not. nl%on_the_fly) nl%nprojel=istart-1
-
-  !Compute the multiplying coefficient for nprojel in case of imaginary k points.
-  !activate the complex projector if there are kpoints
-  !TO BE COMMENTED OUT
-  !n(c) cmplxprojs= (orbs%kpts(1,1)**2+orbs%kpts(2,1)**2+orbs%kpts(3,1)**2 >0) .or. orbs%nkpts>1
-  nkptsproj=1
-  if ((.not. nl%on_the_fly) .and. orbs%norbp > 0) then
-     nkptsproj = 0
-     do ikptp=1,orbs%nkptsp
-        ikpt=orbs%iskpts+ikptp
-        if (any(orbs%kpts(:,ikpt) /= 0.0_gp) .and. &
-             &  orbs%nspinor > 1) then
-           nkptsproj = nkptsproj + 2
-        else
-           nkptsproj = nkptsproj + 1
-        end if
-     end do
-  else if (nl%on_the_fly) then
-     do ikptp=1,orbs%nkptsp
-        ikpt=orbs%iskpts+ikptp
-        if (any(orbs%kpts(:,ikpt) /= 0.0_gp) .and. &
-             &  orbs%nspinor > 1) then
-           nkptsproj = max(nkptsproj, 2)
-        end if
-     end do
-  !else if (orbs%norbp == 0) then
-  !   nkptsproj=0 !no projectors to fill without on-the-fly
-  end if
-  nl%nprojel=nkptsproj*nl%nprojel
-
-  !print *,'iproc,nkptsproj',bigdft_mpi%iproc,nkptsproj,nl%nprojel,orbs%iskpts,orbs%iskpts+orbs%nkptsp
-
-  call f_release_routine()
-
-END SUBROUTINE localize_projectors
-
-!!$!> Localize the projectors for pseudopotential calculations
-!!$subroutine localize_projectors_new(n1,n2,n3,hx,hy,hz,cpmult,fpmult,rxyz,&
-!!$     logrid,at,nl)
-!!$  use module_base
-!!$  use module_types, only: atoms_data,orbitals_data
-!!$  use psp_projectors_base, only: DFT_PSP_projectors, atomic_projector_iter, &
-!!$       & atomic_projector_iter_new, atomic_projector_iter_next
-!!$  use psp_projectors_base, only: DFT_PSP_projectors
-!!$  use psp_projectors, only: bounds_to_plr_limits, pregion_size
-!!$  implicit none
-!!$  integer, intent(in) :: n1,n2,n3
-!!$  real(gp), intent(in) :: cpmult,fpmult,hx,hy,hz
-!!$  type(atoms_data), intent(in) :: at
-!!$  type(DFT_PSP_projectors), intent(inout) :: nl
-!!$  real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-!!$  !real(gp), dimension(at%astruct%ntypes,3), intent(in) :: radii_cf
-!!$  logical, dimension(0:n1,0:n2,0:n3), intent(inout) :: logrid
-!!$  !Local variables
-!!$  !n(c) logical :: cmplxprojs
-!!$  integer :: iat,mproj,nl1,nu1,nl2,nu2,nl3,nu3,mvctr,mseg
-!!$  integer :: izero
-!!$  type(atomic_projector_iter) :: iter
-!!$
-!!$  call f_routine(id='localize_projectors')
-!!$
-!!$  nl%nproj=0
-!!$
-!!$  do iat=1,at%astruct%nat
-!!$
-!!$     call atomic_projector_iter_new(iter, nl%pbasis(iat))
-!!$     mproj = iter%nproj
-!!$
-!!$     !assign the number of projector to the localization region
-!!$     nl%projs(iat)%mproj=mproj
-!!$
-!!$     if (mproj /= 0) then 
-!!$
-!!$        !if some projectors are there at least one locreg interacts with the psp
-!!$        nl%projs(iat)%region%nlr=1
-!!$
-!!$        !if (iproc.eq.0) write(*,'(1x,a,2(1x,i0))')&
-!!$        !     'projector descriptors for atom with mproj ',iat,mproj
-!!$        nl%nproj=nl%nproj+mproj
-!!$
-!!$        ! coarse grid quantities
-!!$        call pregion_size(at%astruct%geocode,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),3),&
-!!$             cpmult,hx,hy,hz,n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3)
-!!$
-!!$        call bounds_to_plr_limits(.true.,1,nl%projs(iat)%region%plr,&
-!!$             nl1,nl2,nl3,nu1,nu2,nu3)
-!!$
-!!$        !these routines are associated to the handling of a locreg
-!!$        call fill_logrid(at%astruct%geocode,n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3,0,1,&
-!!$             at%astruct%ntypes,at%astruct%iatype(iat),rxyz(1,iat),at%radii_cf(1,3),&
-!!$             cpmult,hx,hy,hz,logrid)
-!!$        call num_segkeys(n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3,logrid,mseg,mvctr)
-!!$
-!!$        nl%projs(iat)%region%plr%wfd%nseg_c=mseg
-!!$        nl%projs(iat)%region%plr%wfd%nvctr_c=mvctr
-!!$
-!!$        !print *,'iat,mvctr',iat,mvctr,mseg,mproj
-!!$
-!!$        ! fine grid quantities
-!!$        call pregion_size(at%astruct%geocode,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),2),fpmult,&
-!!$             hx,hy,hz,n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3)
-!!$
-!!$        call bounds_to_plr_limits(.true.,2,nl%projs(iat)%region%plr,&
-!!$             nl1,nl2,nl3,nu1,nu2,nu3)
-!!$
-!!$        call fill_logrid(at%astruct%geocode,n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3,0,1,  &
-!!$             at%astruct%ntypes,at%astruct%iatype(iat),rxyz(1,iat),&
-!!$             at%radii_cf(1,2),fpmult,hx,hy,hz,logrid)
-!!$        call num_segkeys(n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3,logrid,mseg,mvctr)
-!!$        !if (iproc.eq.0) write(*,'(1x,a,2(1x,i0))') 'mseg,mvctr, fine  projectors ',mseg,mvctr
-!!$
-!!$        nl%projs(iat)%region%plr%wfd%nseg_f=mseg
-!!$        nl%projs(iat)%region%plr%wfd%nvctr_f=mvctr
-!!$
-!!$     else  !(atom has no nonlocal PSP, e.g. H)
-!!$        !Pb of inout
-!!$        izero=0
-!!$
-!!$        !this is not really needed, see below
-!!$        call bounds_to_plr_limits(.true.,1,nl%projs(iat)%region%plr,&
-!!$             izero,izero,izero,izero,izero,izero)
-!!$
-!!$        nl%projs(iat)%region%plr%wfd%nseg_c=0
-!!$        nl%projs(iat)%region%plr%wfd%nvctr_c=0
-!!$        nl%projs(iat)%region%plr%wfd%nseg_f=0
-!!$        nl%projs(iat)%region%plr%wfd%nvctr_f=0
-!!$
-!!$        !! the following is necessary to the creation of preconditioning projectors
-!!$        !! coarse grid quantities ( when used preconditioners are applied to all atoms
-!!$        !! even H if present )
-!!$        call pregion_size(at%astruct%geocode,rxyz(1,iat),&
-!!$             at%radii_cf(at%astruct%iatype(iat),3),cpmult, &
-!!$             hx,hy,hz,n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3)
-!!$
-!!$        call bounds_to_plr_limits(.true.,1,nl%projs(iat)%region%plr,&
-!!$             nl1,nl2,nl3,nu1,nu2,nu3)
-!!$
-!!$        ! fine grid quantities
-!!$        call pregion_size(at%astruct%geocode,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),2),fpmult,&
-!!$             hx,hy,hz,n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3)
-!!$
-!!$        call bounds_to_plr_limits(.true.,2,nl%projs(iat)%region%plr,&
-!!$             nl1,nl2,nl3,nu1,nu2,nu3)
-!!$     endif
-!!$  enddo
-!!$
-!!$  call f_release_routine()
-!!$
-!!$END SUBROUTINE localize_projectors_new
-
 subroutine get_projector_coeffs(ncplx_g,l,i,idir,nterm_max,factor,expo,&
      nterms,lxyz,sigma_and_expo,factors)
   use module_defs, only: gp
@@ -1675,6 +1268,2342 @@ subroutine calc_coeff_proj(l,i,m,nterm_max,nterm,lx,ly,lz,fac_arr)
   endif
   
 END SUBROUTINE calc_coeff_proj
+
+!> Calculates the coefficient of derivative of projectors
+subroutine calc_coeff_derproj(l,i,m,nterm_max,rhol,nterm_arr,lxyz_arr,fac_arr)
+  implicit none
+  integer, intent(in) :: l,i,m,nterm_max
+  integer, dimension(3), intent(out) :: nterm_arr
+  real(kind=8), intent(in) :: rhol
+  integer, dimension(3,nterm_max,3), intent(out) :: lxyz_arr
+  real(kind=8), dimension(nterm_max,3), intent(out) :: fac_arr
+
+  if (l.eq.1 .and. i.eq.1 .and. m.eq.1) then
+     nterm_arr(1)=1
+     nterm_arr(2)=1
+     nterm_arr(3)=1
+     lxyz_arr(1,1,1)=1 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=0
+     fac_arr(1,1)=-0.7071067811865475244008444d0/rhol**2d0
+     lxyz_arr(1,1,2)=0 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=0
+     fac_arr(1,2)=-0.7071067811865475244008444d0/rhol**2d0
+     lxyz_arr(1,1,3)=0 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=1
+     fac_arr(1,3)=-0.7071067811865475244008444d0/rhol**2d0
+  else if (l.eq.1 .and. i.eq.2 .and. m.eq.1) then
+     nterm_arr(1)=4
+     nterm_arr(2)=4
+     nterm_arr(3)=4
+     lxyz_arr(1,1,1)=1 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=3 ; lxyz_arr(2,2,1)=0 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=2 ; lxyz_arr(3,3,1)=0
+     lxyz_arr(1,4,1)=1 ; lxyz_arr(2,4,1)=0 ; lxyz_arr(3,4,1)=2
+     fac_arr(1,1)=0.730296743340221484609293d0
+     fac_arr(2,1)=-0.3651483716701107423046465d0/rhol**2d0
+     fac_arr(3,1)=-0.3651483716701107423046465d0/rhol**2d0
+     fac_arr(4,1)=-0.3651483716701107423046465d0/rhol**2d0
+     lxyz_arr(1,1,2)=0 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=2 ; lxyz_arr(2,2,2)=1 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=3 ; lxyz_arr(3,3,2)=0
+     lxyz_arr(1,4,2)=0 ; lxyz_arr(2,4,2)=1 ; lxyz_arr(3,4,2)=2
+     fac_arr(1,2)=0.730296743340221484609293d0
+     fac_arr(2,2)=-0.3651483716701107423046465d0/rhol**2d0
+     fac_arr(3,2)=-0.3651483716701107423046465d0/rhol**2d0
+     fac_arr(4,2)=-0.3651483716701107423046465d0/rhol**2d0
+     lxyz_arr(1,1,3)=0 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=2 ; lxyz_arr(2,2,3)=0 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=0 ; lxyz_arr(2,3,3)=2 ; lxyz_arr(3,3,3)=1
+     lxyz_arr(1,4,3)=0 ; lxyz_arr(2,4,3)=0 ; lxyz_arr(3,4,3)=3
+     fac_arr(1,3)=0.730296743340221484609293d0
+     fac_arr(2,3)=-0.3651483716701107423046465d0/rhol**2d0
+     fac_arr(3,3)=-0.3651483716701107423046465d0/rhol**2d0
+     fac_arr(4,3)=-0.3651483716701107423046465d0/rhol**2d0
+  else if (l.eq.1 .and. i.eq.3 .and. m.eq.1) then
+     nterm_arr(1)=9
+     nterm_arr(2)=9
+     nterm_arr(3)=9
+     lxyz_arr(1,1,1)=3 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=1 ; lxyz_arr(2,2,1)=2 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=0 ; lxyz_arr(3,3,1)=2
+     lxyz_arr(1,4,1)=5 ; lxyz_arr(2,4,1)=0 ; lxyz_arr(3,4,1)=0
+     lxyz_arr(1,5,1)=3 ; lxyz_arr(2,5,1)=2 ; lxyz_arr(3,5,1)=0
+     lxyz_arr(1,6,1)=1 ; lxyz_arr(2,6,1)=4 ; lxyz_arr(3,6,1)=0
+     lxyz_arr(1,7,1)=3 ; lxyz_arr(2,7,1)=0 ; lxyz_arr(3,7,1)=2
+     lxyz_arr(1,8,1)=1 ; lxyz_arr(2,8,1)=2 ; lxyz_arr(3,8,1)=2
+     lxyz_arr(1,9,1)=1 ; lxyz_arr(2,9,1)=0 ; lxyz_arr(3,9,1)=4
+     fac_arr(1,1)=0.3680349649825889161579343d0
+     fac_arr(2,1)=0.3680349649825889161579343d0
+     fac_arr(3,1)=0.3680349649825889161579343d0
+     fac_arr(4,1)=-0.09200874124564722903948358d0/rhol**2d0
+     fac_arr(5,1)=-0.1840174824912944580789672d0/rhol**2d0
+     fac_arr(6,1)=-0.09200874124564722903948358d0/rhol**2d0
+     fac_arr(7,1)=-0.1840174824912944580789672d0/rhol**2d0
+     fac_arr(8,1)=-0.1840174824912944580789672d0/rhol**2d0
+     fac_arr(9,1)=-0.09200874124564722903948358d0/rhol**2d0
+     lxyz_arr(1,1,2)=2 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=0 ; lxyz_arr(2,2,2)=3 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=1 ; lxyz_arr(3,3,2)=2
+     lxyz_arr(1,4,2)=4 ; lxyz_arr(2,4,2)=1 ; lxyz_arr(3,4,2)=0
+     lxyz_arr(1,5,2)=2 ; lxyz_arr(2,5,2)=3 ; lxyz_arr(3,5,2)=0
+     lxyz_arr(1,6,2)=0 ; lxyz_arr(2,6,2)=5 ; lxyz_arr(3,6,2)=0
+     lxyz_arr(1,7,2)=2 ; lxyz_arr(2,7,2)=1 ; lxyz_arr(3,7,2)=2
+     lxyz_arr(1,8,2)=0 ; lxyz_arr(2,8,2)=3 ; lxyz_arr(3,8,2)=2
+     lxyz_arr(1,9,2)=0 ; lxyz_arr(2,9,2)=1 ; lxyz_arr(3,9,2)=4
+     fac_arr(1,2)=0.3680349649825889161579343d0
+     fac_arr(2,2)=0.3680349649825889161579343d0
+     fac_arr(3,2)=0.3680349649825889161579343d0
+     fac_arr(4,2)=-0.09200874124564722903948358d0/rhol**2d0
+     fac_arr(5,2)=-0.1840174824912944580789672d0/rhol**2d0
+     fac_arr(6,2)=-0.09200874124564722903948358d0/rhol**2d0
+     fac_arr(7,2)=-0.1840174824912944580789672d0/rhol**2d0
+     fac_arr(8,2)=-0.1840174824912944580789672d0/rhol**2d0
+     fac_arr(9,2)=-0.09200874124564722903948358d0/rhol**2d0
+     lxyz_arr(1,1,3)=2 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=0 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=0 ; lxyz_arr(2,3,3)=0 ; lxyz_arr(3,3,3)=3
+     lxyz_arr(1,4,3)=4 ; lxyz_arr(2,4,3)=0 ; lxyz_arr(3,4,3)=1
+     lxyz_arr(1,5,3)=2 ; lxyz_arr(2,5,3)=2 ; lxyz_arr(3,5,3)=1
+     lxyz_arr(1,6,3)=0 ; lxyz_arr(2,6,3)=4 ; lxyz_arr(3,6,3)=1
+     lxyz_arr(1,7,3)=2 ; lxyz_arr(2,7,3)=0 ; lxyz_arr(3,7,3)=3
+     lxyz_arr(1,8,3)=0 ; lxyz_arr(2,8,3)=2 ; lxyz_arr(3,8,3)=3
+     lxyz_arr(1,9,3)=0 ; lxyz_arr(2,9,3)=0 ; lxyz_arr(3,9,3)=5
+     fac_arr(1,3)=0.3680349649825889161579343d0
+     fac_arr(2,3)=0.3680349649825889161579343d0
+     fac_arr(3,3)=0.3680349649825889161579343d0
+     fac_arr(4,3)=-0.09200874124564722903948358d0/rhol**2d0
+     fac_arr(5,3)=-0.1840174824912944580789672d0/rhol**2d0
+     fac_arr(6,3)=-0.09200874124564722903948358d0/rhol**2d0
+     fac_arr(7,3)=-0.1840174824912944580789672d0/rhol**2d0
+     fac_arr(8,3)=-0.1840174824912944580789672d0/rhol**2d0
+     fac_arr(9,3)=-0.09200874124564722903948358d0/rhol**2d0
+  else if (l.eq.2 .and. i.eq.1 .and. m.eq.1) then
+     nterm_arr(1)=2
+     nterm_arr(2)=1
+     nterm_arr(3)=1
+     lxyz_arr(1,1,1)=0 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=2 ; lxyz_arr(2,2,1)=0 ; lxyz_arr(3,2,1)=0
+     fac_arr(1,1)=1.d0
+     fac_arr(2,1)=-1.d0/rhol**2d0
+     lxyz_arr(1,1,2)=1 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=0
+     fac_arr(1,2)=-1.d0/rhol**2d0
+     lxyz_arr(1,1,3)=1 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=1
+     fac_arr(1,3)=-1.d0/rhol**2d0
+  else if (l.eq.2 .and. i.eq.1 .and. m.eq.2) then
+     nterm_arr(1)=1
+     nterm_arr(2)=2
+     nterm_arr(3)=1
+     lxyz_arr(1,1,1)=1 ; lxyz_arr(2,1,1)=1 ; lxyz_arr(3,1,1)=0
+     fac_arr(1,1)=-1.d0/rhol**2d0
+     lxyz_arr(1,1,2)=0 ; lxyz_arr(2,1,2)=0 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=0 ; lxyz_arr(2,2,2)=2 ; lxyz_arr(3,2,2)=0
+     fac_arr(1,2)=1.d0
+     fac_arr(2,2)=-1.d0/rhol**2d0
+     lxyz_arr(1,1,3)=0 ; lxyz_arr(2,1,3)=1 ; lxyz_arr(3,1,3)=1
+     fac_arr(1,3)=-1.d0/rhol**2d0
+  else if (l.eq.2 .and. i.eq.1 .and. m.eq.3) then
+     nterm_arr(1)=1
+     nterm_arr(2)=1
+     nterm_arr(3)=2
+     lxyz_arr(1,1,1)=1 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=1
+     fac_arr(1,1)=-1.d0/rhol**2d0
+     lxyz_arr(1,1,2)=0 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=1
+     fac_arr(1,2)=-1.d0/rhol**2d0
+     lxyz_arr(1,1,3)=0 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=0
+     lxyz_arr(1,2,3)=0 ; lxyz_arr(2,2,3)=0 ; lxyz_arr(3,2,3)=2
+     fac_arr(1,3)=1.d0
+     fac_arr(2,3)=-1.d0/rhol**2d0
+  else if (l.eq.2 .and. i.eq.2 .and. m.eq.1) then
+     nterm_arr(1)=6
+     nterm_arr(2)=4
+     nterm_arr(3)=4
+     lxyz_arr(1,1,1)=2 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=0 ; lxyz_arr(2,2,1)=2 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=0 ; lxyz_arr(2,3,1)=0 ; lxyz_arr(3,3,1)=2
+     lxyz_arr(1,4,1)=4 ; lxyz_arr(2,4,1)=0 ; lxyz_arr(3,4,1)=0
+     lxyz_arr(1,5,1)=2 ; lxyz_arr(2,5,1)=2 ; lxyz_arr(3,5,1)=0
+     lxyz_arr(1,6,1)=2 ; lxyz_arr(2,6,1)=0 ; lxyz_arr(3,6,1)=2
+     fac_arr(1,1)=1.014185105674219893011542d0
+     fac_arr(2,1)=0.3380617018914066310038473d0
+     fac_arr(3,1)=0.3380617018914066310038473d0
+     fac_arr(4,1)=-0.3380617018914066310038473d0/rhol**2d0
+     fac_arr(5,1)=-0.3380617018914066310038473d0/rhol**2d0
+     fac_arr(6,1)=-0.3380617018914066310038473d0/rhol**2d0
+     lxyz_arr(1,1,2)=1 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=3 ; lxyz_arr(2,2,2)=1 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=1 ; lxyz_arr(2,3,2)=3 ; lxyz_arr(3,3,2)=0
+     lxyz_arr(1,4,2)=1 ; lxyz_arr(2,4,2)=1 ; lxyz_arr(3,4,2)=2
+     fac_arr(1,2)=0.6761234037828132620076947d0
+     fac_arr(2,2)=-0.3380617018914066310038473d0/rhol**2d0
+     fac_arr(3,2)=-0.3380617018914066310038473d0/rhol**2d0
+     fac_arr(4,2)=-0.3380617018914066310038473d0/rhol**2d0
+     lxyz_arr(1,1,3)=1 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=3 ; lxyz_arr(2,2,3)=0 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=1 ; lxyz_arr(2,3,3)=2 ; lxyz_arr(3,3,3)=1
+     lxyz_arr(1,4,3)=1 ; lxyz_arr(2,4,3)=0 ; lxyz_arr(3,4,3)=3
+     fac_arr(1,3)=0.6761234037828132620076947d0
+     fac_arr(2,3)=-0.3380617018914066310038473d0/rhol**2d0
+     fac_arr(3,3)=-0.3380617018914066310038473d0/rhol**2d0
+     fac_arr(4,3)=-0.3380617018914066310038473d0/rhol**2d0
+  else if (l.eq.2 .and. i.eq.2 .and. m.eq.2) then
+     nterm_arr(1)=4
+     nterm_arr(2)=6
+     nterm_arr(3)=4
+     lxyz_arr(1,1,1)=1 ; lxyz_arr(2,1,1)=1 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=3 ; lxyz_arr(2,2,1)=1 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=3 ; lxyz_arr(3,3,1)=0
+     lxyz_arr(1,4,1)=1 ; lxyz_arr(2,4,1)=1 ; lxyz_arr(3,4,1)=2
+     fac_arr(1,1)=0.6761234037828132620076947d0
+     fac_arr(2,1)=-0.3380617018914066310038473d0/rhol**2d0
+     fac_arr(3,1)=-0.3380617018914066310038473d0/rhol**2d0
+     fac_arr(4,1)=-0.3380617018914066310038473d0/rhol**2d0
+     lxyz_arr(1,1,2)=2 ; lxyz_arr(2,1,2)=0 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=0 ; lxyz_arr(2,2,2)=2 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=0 ; lxyz_arr(3,3,2)=2
+     lxyz_arr(1,4,2)=2 ; lxyz_arr(2,4,2)=2 ; lxyz_arr(3,4,2)=0
+     lxyz_arr(1,5,2)=0 ; lxyz_arr(2,5,2)=4 ; lxyz_arr(3,5,2)=0
+     lxyz_arr(1,6,2)=0 ; lxyz_arr(2,6,2)=2 ; lxyz_arr(3,6,2)=2
+     fac_arr(1,2)=0.3380617018914066310038473d0
+     fac_arr(2,2)=1.014185105674219893011542d0
+     fac_arr(3,2)=0.3380617018914066310038473d0
+     fac_arr(4,2)=-0.3380617018914066310038473d0/rhol**2d0
+     fac_arr(5,2)=-0.3380617018914066310038473d0/rhol**2d0
+     fac_arr(6,2)=-0.3380617018914066310038473d0/rhol**2d0
+     lxyz_arr(1,1,3)=0 ; lxyz_arr(2,1,3)=1 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=2 ; lxyz_arr(2,2,3)=1 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=0 ; lxyz_arr(2,3,3)=3 ; lxyz_arr(3,3,3)=1
+     lxyz_arr(1,4,3)=0 ; lxyz_arr(2,4,3)=1 ; lxyz_arr(3,4,3)=3
+     fac_arr(1,3)=0.6761234037828132620076947d0
+     fac_arr(2,3)=-0.3380617018914066310038473d0/rhol**2d0
+     fac_arr(3,3)=-0.3380617018914066310038473d0/rhol**2d0
+     fac_arr(4,3)=-0.3380617018914066310038473d0/rhol**2d0
+  else if (l.eq.2 .and. i.eq.2 .and. m.eq.3) then
+     nterm_arr(1)=4
+     nterm_arr(2)=4
+     nterm_arr(3)=6
+     lxyz_arr(1,1,1)=1 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=1
+     lxyz_arr(1,2,1)=3 ; lxyz_arr(2,2,1)=0 ; lxyz_arr(3,2,1)=1
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=2 ; lxyz_arr(3,3,1)=1
+     lxyz_arr(1,4,1)=1 ; lxyz_arr(2,4,1)=0 ; lxyz_arr(3,4,1)=3
+     fac_arr(1,1)=0.6761234037828132620076947d0
+     fac_arr(2,1)=-0.3380617018914066310038473d0/rhol**2d0
+     fac_arr(3,1)=-0.3380617018914066310038473d0/rhol**2d0
+     fac_arr(4,1)=-0.3380617018914066310038473d0/rhol**2d0
+     lxyz_arr(1,1,2)=0 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=1
+     lxyz_arr(1,2,2)=2 ; lxyz_arr(2,2,2)=1 ; lxyz_arr(3,2,2)=1
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=3 ; lxyz_arr(3,3,2)=1
+     lxyz_arr(1,4,2)=0 ; lxyz_arr(2,4,2)=1 ; lxyz_arr(3,4,2)=3
+     fac_arr(1,2)=0.6761234037828132620076947d0
+     fac_arr(2,2)=-0.3380617018914066310038473d0/rhol**2d0
+     fac_arr(3,2)=-0.3380617018914066310038473d0/rhol**2d0
+     fac_arr(4,2)=-0.3380617018914066310038473d0/rhol**2d0
+     lxyz_arr(1,1,3)=2 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=0
+     lxyz_arr(1,2,3)=0 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=0
+     lxyz_arr(1,3,3)=0 ; lxyz_arr(2,3,3)=0 ; lxyz_arr(3,3,3)=2
+     lxyz_arr(1,4,3)=2 ; lxyz_arr(2,4,3)=0 ; lxyz_arr(3,4,3)=2
+     lxyz_arr(1,5,3)=0 ; lxyz_arr(2,5,3)=2 ; lxyz_arr(3,5,3)=2
+     lxyz_arr(1,6,3)=0 ; lxyz_arr(2,6,3)=0 ; lxyz_arr(3,6,3)=4
+     fac_arr(1,3)=0.3380617018914066310038473d0
+     fac_arr(2,3)=0.3380617018914066310038473d0
+     fac_arr(3,3)=1.014185105674219893011542d0
+     fac_arr(4,3)=-0.3380617018914066310038473d0/rhol**2d0
+     fac_arr(5,3)=-0.3380617018914066310038473d0/rhol**2d0
+     fac_arr(6,3)=-0.3380617018914066310038473d0/rhol**2d0
+  else if (l.eq.2 .and. i.eq.3 .and. m.eq.1) then
+     nterm_arr(1)=12
+     nterm_arr(2)=9
+     nterm_arr(3)=9
+     lxyz_arr(1,1,1)=4 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=2 ; lxyz_arr(2,2,1)=2 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=0 ; lxyz_arr(2,3,1)=4 ; lxyz_arr(3,3,1)=0
+     lxyz_arr(1,4,1)=2 ; lxyz_arr(2,4,1)=0 ; lxyz_arr(3,4,1)=2
+     lxyz_arr(1,5,1)=0 ; lxyz_arr(2,5,1)=2 ; lxyz_arr(3,5,1)=2
+     lxyz_arr(1,6,1)=0 ; lxyz_arr(2,6,1)=0 ; lxyz_arr(3,6,1)=4
+     lxyz_arr(1,7,1)=6 ; lxyz_arr(2,7,1)=0 ; lxyz_arr(3,7,1)=0
+     lxyz_arr(1,8,1)=4 ; lxyz_arr(2,8,1)=2 ; lxyz_arr(3,8,1)=0
+     lxyz_arr(1,9,1)=2 ; lxyz_arr(2,9,1)=4 ; lxyz_arr(3,9,1)=0
+     lxyz_arr(1,10,1)=4 ; lxyz_arr(2,10,1)=0 ; lxyz_arr(3,10,1)=2
+     lxyz_arr(1,11,1)=2 ; lxyz_arr(2,11,1)=2 ; lxyz_arr(3,11,1)=2
+     lxyz_arr(1,12,1)=2 ; lxyz_arr(2,12,1)=0 ; lxyz_arr(3,12,1)=4
+     fac_arr(1,1)=0.3397647942917503630913594d0
+     fac_arr(2,1)=0.4077177531501004357096312d0
+     fac_arr(3,1)=0.06795295885835007261827187d0
+     fac_arr(4,1)=0.4077177531501004357096312d0
+     fac_arr(5,1)=0.1359059177167001452365437d0
+     fac_arr(6,1)=0.06795295885835007261827187d0
+     fac_arr(7,1)=-0.06795295885835007261827187d0/rhol**2d0
+     fac_arr(8,1)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(9,1)=-0.06795295885835007261827187d0/rhol**2d0
+     fac_arr(10,1)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(11,1)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(12,1)=-0.06795295885835007261827187d0/rhol**2d0
+     lxyz_arr(1,1,2)=3 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=1 ; lxyz_arr(2,2,2)=3 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=1 ; lxyz_arr(2,3,2)=1 ; lxyz_arr(3,3,2)=2
+     lxyz_arr(1,4,2)=5 ; lxyz_arr(2,4,2)=1 ; lxyz_arr(3,4,2)=0
+     lxyz_arr(1,5,2)=3 ; lxyz_arr(2,5,2)=3 ; lxyz_arr(3,5,2)=0
+     lxyz_arr(1,6,2)=1 ; lxyz_arr(2,6,2)=5 ; lxyz_arr(3,6,2)=0
+     lxyz_arr(1,7,2)=3 ; lxyz_arr(2,7,2)=1 ; lxyz_arr(3,7,2)=2
+     lxyz_arr(1,8,2)=1 ; lxyz_arr(2,8,2)=3 ; lxyz_arr(3,8,2)=2
+     lxyz_arr(1,9,2)=1 ; lxyz_arr(2,9,2)=1 ; lxyz_arr(3,9,2)=4
+     fac_arr(1,2)=0.2718118354334002904730875d0
+     fac_arr(2,2)=0.2718118354334002904730875d0
+     fac_arr(3,2)=0.2718118354334002904730875d0
+     fac_arr(4,2)=-0.06795295885835007261827187d0/rhol**2d0
+     fac_arr(5,2)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(6,2)=-0.06795295885835007261827187d0/rhol**2d0
+     fac_arr(7,2)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(8,2)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(9,2)=-0.06795295885835007261827187d0/rhol**2d0
+     lxyz_arr(1,1,3)=3 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=1 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=1 ; lxyz_arr(2,3,3)=0 ; lxyz_arr(3,3,3)=3
+     lxyz_arr(1,4,3)=5 ; lxyz_arr(2,4,3)=0 ; lxyz_arr(3,4,3)=1
+     lxyz_arr(1,5,3)=3 ; lxyz_arr(2,5,3)=2 ; lxyz_arr(3,5,3)=1
+     lxyz_arr(1,6,3)=1 ; lxyz_arr(2,6,3)=4 ; lxyz_arr(3,6,3)=1
+     lxyz_arr(1,7,3)=3 ; lxyz_arr(2,7,3)=0 ; lxyz_arr(3,7,3)=3
+     lxyz_arr(1,8,3)=1 ; lxyz_arr(2,8,3)=2 ; lxyz_arr(3,8,3)=3
+     lxyz_arr(1,9,3)=1 ; lxyz_arr(2,9,3)=0 ; lxyz_arr(3,9,3)=5
+     fac_arr(1,3)=0.2718118354334002904730875d0
+     fac_arr(2,3)=0.2718118354334002904730875d0
+     fac_arr(3,3)=0.2718118354334002904730875d0
+     fac_arr(4,3)=-0.06795295885835007261827187d0/rhol**2d0
+     fac_arr(5,3)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(6,3)=-0.06795295885835007261827187d0/rhol**2d0
+     fac_arr(7,3)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(8,3)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(9,3)=-0.06795295885835007261827187d0/rhol**2d0
+  else if (l.eq.2 .and. i.eq.3 .and. m.eq.2) then
+     nterm_arr(1)=9
+     nterm_arr(2)=12
+     nterm_arr(3)=9
+     lxyz_arr(1,1,1)=3 ; lxyz_arr(2,1,1)=1 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=1 ; lxyz_arr(2,2,1)=3 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=1 ; lxyz_arr(3,3,1)=2
+     lxyz_arr(1,4,1)=5 ; lxyz_arr(2,4,1)=1 ; lxyz_arr(3,4,1)=0
+     lxyz_arr(1,5,1)=3 ; lxyz_arr(2,5,1)=3 ; lxyz_arr(3,5,1)=0
+     lxyz_arr(1,6,1)=1 ; lxyz_arr(2,6,1)=5 ; lxyz_arr(3,6,1)=0
+     lxyz_arr(1,7,1)=3 ; lxyz_arr(2,7,1)=1 ; lxyz_arr(3,7,1)=2
+     lxyz_arr(1,8,1)=1 ; lxyz_arr(2,8,1)=3 ; lxyz_arr(3,8,1)=2
+     lxyz_arr(1,9,1)=1 ; lxyz_arr(2,9,1)=1 ; lxyz_arr(3,9,1)=4
+     fac_arr(1,1)=0.2718118354334002904730875d0
+     fac_arr(2,1)=0.2718118354334002904730875d0
+     fac_arr(3,1)=0.2718118354334002904730875d0
+     fac_arr(4,1)=-0.06795295885835007261827187d0/rhol**2d0
+     fac_arr(5,1)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(6,1)=-0.06795295885835007261827187d0/rhol**2d0
+     fac_arr(7,1)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(8,1)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(9,1)=-0.06795295885835007261827187d0/rhol**2d0
+     lxyz_arr(1,1,2)=4 ; lxyz_arr(2,1,2)=0 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=2 ; lxyz_arr(2,2,2)=2 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=4 ; lxyz_arr(3,3,2)=0
+     lxyz_arr(1,4,2)=2 ; lxyz_arr(2,4,2)=0 ; lxyz_arr(3,4,2)=2
+     lxyz_arr(1,5,2)=0 ; lxyz_arr(2,5,2)=2 ; lxyz_arr(3,5,2)=2
+     lxyz_arr(1,6,2)=0 ; lxyz_arr(2,6,2)=0 ; lxyz_arr(3,6,2)=4
+     lxyz_arr(1,7,2)=4 ; lxyz_arr(2,7,2)=2 ; lxyz_arr(3,7,2)=0
+     lxyz_arr(1,8,2)=2 ; lxyz_arr(2,8,2)=4 ; lxyz_arr(3,8,2)=0
+     lxyz_arr(1,9,2)=0 ; lxyz_arr(2,9,2)=6 ; lxyz_arr(3,9,2)=0
+     lxyz_arr(1,10,2)=2 ; lxyz_arr(2,10,2)=2 ; lxyz_arr(3,10,2)=2
+     lxyz_arr(1,11,2)=0 ; lxyz_arr(2,11,2)=4 ; lxyz_arr(3,11,2)=2
+     lxyz_arr(1,12,2)=0 ; lxyz_arr(2,12,2)=2 ; lxyz_arr(3,12,2)=4
+     fac_arr(1,2)=0.06795295885835007261827187d0
+     fac_arr(2,2)=0.4077177531501004357096312d0
+     fac_arr(3,2)=0.3397647942917503630913594d0
+     fac_arr(4,2)=0.1359059177167001452365437d0
+     fac_arr(5,2)=0.4077177531501004357096312d0
+     fac_arr(6,2)=0.06795295885835007261827187d0
+     fac_arr(7,2)=-0.06795295885835007261827187d0/rhol**2d0
+     fac_arr(8,2)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(9,2)=-0.06795295885835007261827187d0/rhol**2d0
+     fac_arr(10,2)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(11,2)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(12,2)=-0.06795295885835007261827187d0/rhol**2d0
+     lxyz_arr(1,1,3)=2 ; lxyz_arr(2,1,3)=1 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=0 ; lxyz_arr(2,2,3)=3 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=0 ; lxyz_arr(2,3,3)=1 ; lxyz_arr(3,3,3)=3
+     lxyz_arr(1,4,3)=4 ; lxyz_arr(2,4,3)=1 ; lxyz_arr(3,4,3)=1
+     lxyz_arr(1,5,3)=2 ; lxyz_arr(2,5,3)=3 ; lxyz_arr(3,5,3)=1
+     lxyz_arr(1,6,3)=0 ; lxyz_arr(2,6,3)=5 ; lxyz_arr(3,6,3)=1
+     lxyz_arr(1,7,3)=2 ; lxyz_arr(2,7,3)=1 ; lxyz_arr(3,7,3)=3
+     lxyz_arr(1,8,3)=0 ; lxyz_arr(2,8,3)=3 ; lxyz_arr(3,8,3)=3
+     lxyz_arr(1,9,3)=0 ; lxyz_arr(2,9,3)=1 ; lxyz_arr(3,9,3)=5
+     fac_arr(1,3)=0.2718118354334002904730875d0
+     fac_arr(2,3)=0.2718118354334002904730875d0
+     fac_arr(3,3)=0.2718118354334002904730875d0
+     fac_arr(4,3)=-0.06795295885835007261827187d0/rhol**2d0
+     fac_arr(5,3)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(6,3)=-0.06795295885835007261827187d0/rhol**2d0
+     fac_arr(7,3)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(8,3)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(9,3)=-0.06795295885835007261827187d0/rhol**2d0
+  else if (l.eq.2 .and. i.eq.3 .and. m.eq.3) then
+     nterm_arr(1)=9
+     nterm_arr(2)=9
+     nterm_arr(3)=12
+     lxyz_arr(1,1,1)=3 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=1
+     lxyz_arr(1,2,1)=1 ; lxyz_arr(2,2,1)=2 ; lxyz_arr(3,2,1)=1
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=0 ; lxyz_arr(3,3,1)=3
+     lxyz_arr(1,4,1)=5 ; lxyz_arr(2,4,1)=0 ; lxyz_arr(3,4,1)=1
+     lxyz_arr(1,5,1)=3 ; lxyz_arr(2,5,1)=2 ; lxyz_arr(3,5,1)=1
+     lxyz_arr(1,6,1)=1 ; lxyz_arr(2,6,1)=4 ; lxyz_arr(3,6,1)=1
+     lxyz_arr(1,7,1)=3 ; lxyz_arr(2,7,1)=0 ; lxyz_arr(3,7,1)=3
+     lxyz_arr(1,8,1)=1 ; lxyz_arr(2,8,1)=2 ; lxyz_arr(3,8,1)=3
+     lxyz_arr(1,9,1)=1 ; lxyz_arr(2,9,1)=0 ; lxyz_arr(3,9,1)=5
+     fac_arr(1,1)=0.2718118354334002904730875d0
+     fac_arr(2,1)=0.2718118354334002904730875d0
+     fac_arr(3,1)=0.2718118354334002904730875d0
+     fac_arr(4,1)=-0.06795295885835007261827187d0/rhol**2d0
+     fac_arr(5,1)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(6,1)=-0.06795295885835007261827187d0/rhol**2d0
+     fac_arr(7,1)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(8,1)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(9,1)=-0.06795295885835007261827187d0/rhol**2d0
+     lxyz_arr(1,1,2)=2 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=1
+     lxyz_arr(1,2,2)=0 ; lxyz_arr(2,2,2)=3 ; lxyz_arr(3,2,2)=1
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=1 ; lxyz_arr(3,3,2)=3
+     lxyz_arr(1,4,2)=4 ; lxyz_arr(2,4,2)=1 ; lxyz_arr(3,4,2)=1
+     lxyz_arr(1,5,2)=2 ; lxyz_arr(2,5,2)=3 ; lxyz_arr(3,5,2)=1
+     lxyz_arr(1,6,2)=0 ; lxyz_arr(2,6,2)=5 ; lxyz_arr(3,6,2)=1
+     lxyz_arr(1,7,2)=2 ; lxyz_arr(2,7,2)=1 ; lxyz_arr(3,7,2)=3
+     lxyz_arr(1,8,2)=0 ; lxyz_arr(2,8,2)=3 ; lxyz_arr(3,8,2)=3
+     lxyz_arr(1,9,2)=0 ; lxyz_arr(2,9,2)=1 ; lxyz_arr(3,9,2)=5
+     fac_arr(1,2)=0.2718118354334002904730875d0
+     fac_arr(2,2)=0.2718118354334002904730875d0
+     fac_arr(3,2)=0.2718118354334002904730875d0
+     fac_arr(4,2)=-0.06795295885835007261827187d0/rhol**2d0
+     fac_arr(5,2)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(6,2)=-0.06795295885835007261827187d0/rhol**2d0
+     fac_arr(7,2)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(8,2)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(9,2)=-0.06795295885835007261827187d0/rhol**2d0
+     lxyz_arr(1,1,3)=4 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=0
+     lxyz_arr(1,2,3)=2 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=0
+     lxyz_arr(1,3,3)=0 ; lxyz_arr(2,3,3)=4 ; lxyz_arr(3,3,3)=0
+     lxyz_arr(1,4,3)=2 ; lxyz_arr(2,4,3)=0 ; lxyz_arr(3,4,3)=2
+     lxyz_arr(1,5,3)=0 ; lxyz_arr(2,5,3)=2 ; lxyz_arr(3,5,3)=2
+     lxyz_arr(1,6,3)=0 ; lxyz_arr(2,6,3)=0 ; lxyz_arr(3,6,3)=4
+     lxyz_arr(1,7,3)=4 ; lxyz_arr(2,7,3)=0 ; lxyz_arr(3,7,3)=2
+     lxyz_arr(1,8,3)=2 ; lxyz_arr(2,8,3)=2 ; lxyz_arr(3,8,3)=2
+     lxyz_arr(1,9,3)=0 ; lxyz_arr(2,9,3)=4 ; lxyz_arr(3,9,3)=2
+     lxyz_arr(1,10,3)=2 ; lxyz_arr(2,10,3)=0 ; lxyz_arr(3,10,3)=4
+     lxyz_arr(1,11,3)=0 ; lxyz_arr(2,11,3)=2 ; lxyz_arr(3,11,3)=4
+     lxyz_arr(1,12,3)=0 ; lxyz_arr(2,12,3)=0 ; lxyz_arr(3,12,3)=6
+     fac_arr(1,3)=0.06795295885835007261827187d0
+     fac_arr(2,3)=0.1359059177167001452365437d0
+     fac_arr(3,3)=0.06795295885835007261827187d0
+     fac_arr(4,3)=0.4077177531501004357096312d0
+     fac_arr(5,3)=0.4077177531501004357096312d0
+     fac_arr(6,3)=0.3397647942917503630913594d0
+     fac_arr(7,3)=-0.06795295885835007261827187d0/rhol**2d0
+     fac_arr(8,3)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(9,3)=-0.06795295885835007261827187d0/rhol**2d0
+     fac_arr(10,3)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(11,3)=-0.1359059177167001452365437d0/rhol**2d0
+     fac_arr(12,3)=-0.06795295885835007261827187d0/rhol**2d0
+  else if (l.eq.3 .and. i.eq.1 .and. m.eq.1) then
+     nterm_arr(1)=1
+     nterm_arr(2)=2
+     nterm_arr(3)=2
+     lxyz_arr(1,1,1)=1 ; lxyz_arr(2,1,1)=1 ; lxyz_arr(3,1,1)=1
+     fac_arr(1,1)=-1.414213562373095048801689d0/rhol**2d0
+     lxyz_arr(1,1,2)=0 ; lxyz_arr(2,1,2)=0 ; lxyz_arr(3,1,2)=1
+     lxyz_arr(1,2,2)=0 ; lxyz_arr(2,2,2)=2 ; lxyz_arr(3,2,2)=1
+     fac_arr(1,2)=1.414213562373095048801689d0
+     fac_arr(2,2)=-1.414213562373095048801689d0/rhol**2d0
+     lxyz_arr(1,1,3)=0 ; lxyz_arr(2,1,3)=1 ; lxyz_arr(3,1,3)=0
+     lxyz_arr(1,2,3)=0 ; lxyz_arr(2,2,3)=1 ; lxyz_arr(3,2,3)=2
+     fac_arr(1,3)=1.414213562373095048801689d0
+     fac_arr(2,3)=-1.414213562373095048801689d0/rhol**2d0
+  else if (l.eq.3 .and. i.eq.1 .and. m.eq.2) then
+     nterm_arr(1)=2
+     nterm_arr(2)=1
+     nterm_arr(3)=2
+     lxyz_arr(1,1,1)=0 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=1
+     lxyz_arr(1,2,1)=2 ; lxyz_arr(2,2,1)=0 ; lxyz_arr(3,2,1)=1
+     fac_arr(1,1)=1.414213562373095048801689d0
+     fac_arr(2,1)=-1.414213562373095048801689d0/rhol**2d0
+     lxyz_arr(1,1,2)=1 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=1
+     fac_arr(1,2)=-1.414213562373095048801689d0/rhol**2d0
+     lxyz_arr(1,1,3)=1 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=0
+     lxyz_arr(1,2,3)=1 ; lxyz_arr(2,2,3)=0 ; lxyz_arr(3,2,3)=2
+     fac_arr(1,3)=1.414213562373095048801689d0
+     fac_arr(2,3)=-1.414213562373095048801689d0/rhol**2d0
+  else if (l.eq.3 .and. i.eq.1 .and. m.eq.3) then
+     nterm_arr(1)=2
+     nterm_arr(2)=2
+     nterm_arr(3)=1
+     lxyz_arr(1,1,1)=0 ; lxyz_arr(2,1,1)=1 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=2 ; lxyz_arr(2,2,1)=1 ; lxyz_arr(3,2,1)=0
+     fac_arr(1,1)=1.414213562373095048801689d0
+     fac_arr(2,1)=-1.414213562373095048801689d0/rhol**2d0
+     lxyz_arr(1,1,2)=1 ; lxyz_arr(2,1,2)=0 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=1 ; lxyz_arr(2,2,2)=2 ; lxyz_arr(3,2,2)=0
+     fac_arr(1,2)=1.414213562373095048801689d0
+     fac_arr(2,2)=-1.414213562373095048801689d0/rhol**2d0
+     lxyz_arr(1,1,3)=1 ; lxyz_arr(2,1,3)=1 ; lxyz_arr(3,1,3)=1
+     fac_arr(1,3)=-1.414213562373095048801689d0/rhol**2d0
+  else if (l.eq.3 .and. i.eq.1 .and. m.eq.4) then
+     nterm_arr(1)=3
+     nterm_arr(2)=3
+     nterm_arr(3)=2
+     lxyz_arr(1,1,1)=1 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=3 ; lxyz_arr(2,2,1)=0 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=2 ; lxyz_arr(3,3,1)=0
+     fac_arr(1,1)=1.414213562373095048801689d0
+     fac_arr(2,1)=-0.7071067811865475244008444d0/rhol**2d0
+     fac_arr(3,1)=0.7071067811865475244008444d0/rhol**2d0
+     lxyz_arr(1,1,2)=0 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=2 ; lxyz_arr(2,2,2)=1 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=3 ; lxyz_arr(3,3,2)=0
+     fac_arr(1,2)=-1.414213562373095048801689d0
+     fac_arr(2,2)=-0.7071067811865475244008444d0/rhol**2d0
+     fac_arr(3,2)=0.7071067811865475244008444d0/rhol**2d0
+     lxyz_arr(1,1,3)=2 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=0 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=1
+     fac_arr(1,3)=-0.7071067811865475244008444d0/rhol**2d0
+     fac_arr(2,3)=0.7071067811865475244008444d0/rhol**2d0
+  else if (l.eq.3 .and. i.eq.1 .and. m.eq.5) then
+     nterm_arr(1)=4
+     nterm_arr(2)=4
+     nterm_arr(3)=4
+     lxyz_arr(1,1,1)=1 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=3 ; lxyz_arr(2,2,1)=0 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=2 ; lxyz_arr(3,3,1)=0
+     lxyz_arr(1,4,1)=1 ; lxyz_arr(2,4,1)=0 ; lxyz_arr(3,4,1)=2
+     fac_arr(1,1)=-0.816496580927726032732428d0
+     fac_arr(2,1)=0.408248290463863016366214d0/rhol**2d0
+     fac_arr(3,1)=0.408248290463863016366214d0/rhol**2d0
+     fac_arr(4,1)=-0.816496580927726032732428d0/rhol**2d0
+     lxyz_arr(1,1,2)=0 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=2 ; lxyz_arr(2,2,2)=1 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=3 ; lxyz_arr(3,3,2)=0
+     lxyz_arr(1,4,2)=0 ; lxyz_arr(2,4,2)=1 ; lxyz_arr(3,4,2)=2
+     fac_arr(1,2)=-0.816496580927726032732428d0
+     fac_arr(2,2)=0.408248290463863016366214d0/rhol**2d0
+     fac_arr(3,2)=0.408248290463863016366214d0/rhol**2d0
+     fac_arr(4,2)=-0.816496580927726032732428d0/rhol**2d0
+     lxyz_arr(1,1,3)=0 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=2 ; lxyz_arr(2,2,3)=0 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=0 ; lxyz_arr(2,3,3)=2 ; lxyz_arr(3,3,3)=1
+     lxyz_arr(1,4,3)=0 ; lxyz_arr(2,4,3)=0 ; lxyz_arr(3,4,3)=3
+     fac_arr(1,3)=1.632993161855452065464856d0
+     fac_arr(2,3)=0.408248290463863016366214d0/rhol**2d0
+     fac_arr(3,3)=0.408248290463863016366214d0/rhol**2d0
+     fac_arr(4,3)=-0.816496580927726032732428d0/rhol**2d0
+  else if (l.eq.3 .and. i.eq.2 .and. m.eq.1) then
+     nterm_arr(1)=4
+     nterm_arr(2)=6
+     nterm_arr(3)=6
+     lxyz_arr(1,1,1)=1 ; lxyz_arr(2,1,1)=1 ; lxyz_arr(3,1,1)=1
+     lxyz_arr(1,2,1)=3 ; lxyz_arr(2,2,1)=1 ; lxyz_arr(3,2,1)=1
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=3 ; lxyz_arr(3,3,1)=1
+     lxyz_arr(1,4,1)=1 ; lxyz_arr(2,4,1)=1 ; lxyz_arr(3,4,1)=3
+     fac_arr(1,1)=0.7126966450997983591588093d0
+     fac_arr(2,1)=-0.3563483225498991795794046d0/rhol**2d0
+     fac_arr(3,1)=-0.3563483225498991795794046d0/rhol**2d0
+     fac_arr(4,1)=-0.3563483225498991795794046d0/rhol**2d0
+     lxyz_arr(1,1,2)=2 ; lxyz_arr(2,1,2)=0 ; lxyz_arr(3,1,2)=1
+     lxyz_arr(1,2,2)=0 ; lxyz_arr(2,2,2)=2 ; lxyz_arr(3,2,2)=1
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=0 ; lxyz_arr(3,3,2)=3
+     lxyz_arr(1,4,2)=2 ; lxyz_arr(2,4,2)=2 ; lxyz_arr(3,4,2)=1
+     lxyz_arr(1,5,2)=0 ; lxyz_arr(2,5,2)=4 ; lxyz_arr(3,5,2)=1
+     lxyz_arr(1,6,2)=0 ; lxyz_arr(2,6,2)=2 ; lxyz_arr(3,6,2)=3
+     fac_arr(1,2)=0.3563483225498991795794046d0
+     fac_arr(2,2)=1.069044967649697538738214d0
+     fac_arr(3,2)=0.3563483225498991795794046d0
+     fac_arr(4,2)=-0.3563483225498991795794046d0/rhol**2d0
+     fac_arr(5,2)=-0.3563483225498991795794046d0/rhol**2d0
+     fac_arr(6,2)=-0.3563483225498991795794046d0/rhol**2d0
+     lxyz_arr(1,1,3)=2 ; lxyz_arr(2,1,3)=1 ; lxyz_arr(3,1,3)=0
+     lxyz_arr(1,2,3)=0 ; lxyz_arr(2,2,3)=3 ; lxyz_arr(3,2,3)=0
+     lxyz_arr(1,3,3)=0 ; lxyz_arr(2,3,3)=1 ; lxyz_arr(3,3,3)=2
+     lxyz_arr(1,4,3)=2 ; lxyz_arr(2,4,3)=1 ; lxyz_arr(3,4,3)=2
+     lxyz_arr(1,5,3)=0 ; lxyz_arr(2,5,3)=3 ; lxyz_arr(3,5,3)=2
+     lxyz_arr(1,6,3)=0 ; lxyz_arr(2,6,3)=1 ; lxyz_arr(3,6,3)=4
+     fac_arr(1,3)=0.3563483225498991795794046d0
+     fac_arr(2,3)=0.3563483225498991795794046d0
+     fac_arr(3,3)=1.069044967649697538738214d0
+     fac_arr(4,3)=-0.3563483225498991795794046d0/rhol**2d0
+     fac_arr(5,3)=-0.3563483225498991795794046d0/rhol**2d0
+     fac_arr(6,3)=-0.3563483225498991795794046d0/rhol**2d0
+  else if (l.eq.3 .and. i.eq.2 .and. m.eq.2) then
+     nterm_arr(1)=6
+     nterm_arr(2)=4
+     nterm_arr(3)=6
+     lxyz_arr(1,1,1)=2 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=1
+     lxyz_arr(1,2,1)=0 ; lxyz_arr(2,2,1)=2 ; lxyz_arr(3,2,1)=1
+     lxyz_arr(1,3,1)=0 ; lxyz_arr(2,3,1)=0 ; lxyz_arr(3,3,1)=3
+     lxyz_arr(1,4,1)=4 ; lxyz_arr(2,4,1)=0 ; lxyz_arr(3,4,1)=1
+     lxyz_arr(1,5,1)=2 ; lxyz_arr(2,5,1)=2 ; lxyz_arr(3,5,1)=1
+     lxyz_arr(1,6,1)=2 ; lxyz_arr(2,6,1)=0 ; lxyz_arr(3,6,1)=3
+     fac_arr(1,1)=1.069044967649697538738214d0
+     fac_arr(2,1)=0.3563483225498991795794046d0
+     fac_arr(3,1)=0.3563483225498991795794046d0
+     fac_arr(4,1)=-0.3563483225498991795794046d0/rhol**2d0
+     fac_arr(5,1)=-0.3563483225498991795794046d0/rhol**2d0
+     fac_arr(6,1)=-0.3563483225498991795794046d0/rhol**2d0
+     lxyz_arr(1,1,2)=1 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=1
+     lxyz_arr(1,2,2)=3 ; lxyz_arr(2,2,2)=1 ; lxyz_arr(3,2,2)=1
+     lxyz_arr(1,3,2)=1 ; lxyz_arr(2,3,2)=3 ; lxyz_arr(3,3,2)=1
+     lxyz_arr(1,4,2)=1 ; lxyz_arr(2,4,2)=1 ; lxyz_arr(3,4,2)=3
+     fac_arr(1,2)=0.7126966450997983591588093d0
+     fac_arr(2,2)=-0.3563483225498991795794046d0/rhol**2d0
+     fac_arr(3,2)=-0.3563483225498991795794046d0/rhol**2d0
+     fac_arr(4,2)=-0.3563483225498991795794046d0/rhol**2d0
+     lxyz_arr(1,1,3)=3 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=0
+     lxyz_arr(1,2,3)=1 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=0
+     lxyz_arr(1,3,3)=1 ; lxyz_arr(2,3,3)=0 ; lxyz_arr(3,3,3)=2
+     lxyz_arr(1,4,3)=3 ; lxyz_arr(2,4,3)=0 ; lxyz_arr(3,4,3)=2
+     lxyz_arr(1,5,3)=1 ; lxyz_arr(2,5,3)=2 ; lxyz_arr(3,5,3)=2
+     lxyz_arr(1,6,3)=1 ; lxyz_arr(2,6,3)=0 ; lxyz_arr(3,6,3)=4
+     fac_arr(1,3)=0.3563483225498991795794046d0
+     fac_arr(2,3)=0.3563483225498991795794046d0
+     fac_arr(3,3)=1.069044967649697538738214d0
+     fac_arr(4,3)=-0.3563483225498991795794046d0/rhol**2d0
+     fac_arr(5,3)=-0.3563483225498991795794046d0/rhol**2d0
+     fac_arr(6,3)=-0.3563483225498991795794046d0/rhol**2d0
+  else if (l.eq.3 .and. i.eq.2 .and. m.eq.3) then
+     nterm_arr(1)=6
+     nterm_arr(2)=6
+     nterm_arr(3)=4
+     lxyz_arr(1,1,1)=2 ; lxyz_arr(2,1,1)=1 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=0 ; lxyz_arr(2,2,1)=3 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=0 ; lxyz_arr(2,3,1)=1 ; lxyz_arr(3,3,1)=2
+     lxyz_arr(1,4,1)=4 ; lxyz_arr(2,4,1)=1 ; lxyz_arr(3,4,1)=0
+     lxyz_arr(1,5,1)=2 ; lxyz_arr(2,5,1)=3 ; lxyz_arr(3,5,1)=0
+     lxyz_arr(1,6,1)=2 ; lxyz_arr(2,6,1)=1 ; lxyz_arr(3,6,1)=2
+     fac_arr(1,1)=1.069044967649697538738214d0
+     fac_arr(2,1)=0.3563483225498991795794046d0
+     fac_arr(3,1)=0.3563483225498991795794046d0
+     fac_arr(4,1)=-0.3563483225498991795794046d0/rhol**2d0
+     fac_arr(5,1)=-0.3563483225498991795794046d0/rhol**2d0
+     fac_arr(6,1)=-0.3563483225498991795794046d0/rhol**2d0
+     lxyz_arr(1,1,2)=3 ; lxyz_arr(2,1,2)=0 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=1 ; lxyz_arr(2,2,2)=2 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=1 ; lxyz_arr(2,3,2)=0 ; lxyz_arr(3,3,2)=2
+     lxyz_arr(1,4,2)=3 ; lxyz_arr(2,4,2)=2 ; lxyz_arr(3,4,2)=0
+     lxyz_arr(1,5,2)=1 ; lxyz_arr(2,5,2)=4 ; lxyz_arr(3,5,2)=0
+     lxyz_arr(1,6,2)=1 ; lxyz_arr(2,6,2)=2 ; lxyz_arr(3,6,2)=2
+     fac_arr(1,2)=0.3563483225498991795794046d0
+     fac_arr(2,2)=1.069044967649697538738214d0
+     fac_arr(3,2)=0.3563483225498991795794046d0
+     fac_arr(4,2)=-0.3563483225498991795794046d0/rhol**2d0
+     fac_arr(5,2)=-0.3563483225498991795794046d0/rhol**2d0
+     fac_arr(6,2)=-0.3563483225498991795794046d0/rhol**2d0
+     lxyz_arr(1,1,3)=1 ; lxyz_arr(2,1,3)=1 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=3 ; lxyz_arr(2,2,3)=1 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=1 ; lxyz_arr(2,3,3)=3 ; lxyz_arr(3,3,3)=1
+     lxyz_arr(1,4,3)=1 ; lxyz_arr(2,4,3)=1 ; lxyz_arr(3,4,3)=3
+     fac_arr(1,3)=0.7126966450997983591588093d0
+     fac_arr(2,3)=-0.3563483225498991795794046d0/rhol**2d0
+     fac_arr(3,3)=-0.3563483225498991795794046d0/rhol**2d0
+     fac_arr(4,3)=-0.3563483225498991795794046d0/rhol**2d0
+  else if (l.eq.3 .and. i.eq.2 .and. m.eq.4) then
+     nterm_arr(1)=6
+     nterm_arr(2)=6
+     nterm_arr(3)=6
+     lxyz_arr(1,1,1)=3 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=1 ; lxyz_arr(2,2,1)=0 ; lxyz_arr(3,2,1)=2
+     lxyz_arr(1,3,1)=5 ; lxyz_arr(2,3,1)=0 ; lxyz_arr(3,3,1)=0
+     lxyz_arr(1,4,1)=1 ; lxyz_arr(2,4,1)=4 ; lxyz_arr(3,4,1)=0
+     lxyz_arr(1,5,1)=3 ; lxyz_arr(2,5,1)=0 ; lxyz_arr(3,5,1)=2
+     lxyz_arr(1,6,1)=1 ; lxyz_arr(2,6,1)=2 ; lxyz_arr(3,6,1)=2
+     fac_arr(1,1)=0.7126966450997983591588093d0
+     fac_arr(2,1)=0.3563483225498991795794046d0
+     fac_arr(3,1)=-0.1781741612749495897897023d0/rhol**2d0
+     fac_arr(4,1)=0.1781741612749495897897023d0/rhol**2d0
+     fac_arr(5,1)=-0.1781741612749495897897023d0/rhol**2d0
+     fac_arr(6,1)=0.1781741612749495897897023d0/rhol**2d0
+     lxyz_arr(1,1,2)=0 ; lxyz_arr(2,1,2)=3 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=0 ; lxyz_arr(2,2,2)=1 ; lxyz_arr(3,2,2)=2
+     lxyz_arr(1,3,2)=4 ; lxyz_arr(2,3,2)=1 ; lxyz_arr(3,3,2)=0
+     lxyz_arr(1,4,2)=0 ; lxyz_arr(2,4,2)=5 ; lxyz_arr(3,4,2)=0
+     lxyz_arr(1,5,2)=2 ; lxyz_arr(2,5,2)=1 ; lxyz_arr(3,5,2)=2
+     lxyz_arr(1,6,2)=0 ; lxyz_arr(2,6,2)=3 ; lxyz_arr(3,6,2)=2
+     fac_arr(1,2)=-0.7126966450997983591588093d0
+     fac_arr(2,2)=-0.3563483225498991795794046d0
+     fac_arr(3,2)=-0.1781741612749495897897023d0/rhol**2d0
+     fac_arr(4,2)=0.1781741612749495897897023d0/rhol**2d0
+     fac_arr(5,2)=-0.1781741612749495897897023d0/rhol**2d0
+     fac_arr(6,2)=0.1781741612749495897897023d0/rhol**2d0
+     lxyz_arr(1,1,3)=2 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=0 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=4 ; lxyz_arr(2,3,3)=0 ; lxyz_arr(3,3,3)=1
+     lxyz_arr(1,4,3)=0 ; lxyz_arr(2,4,3)=4 ; lxyz_arr(3,4,3)=1
+     lxyz_arr(1,5,3)=2 ; lxyz_arr(2,5,3)=0 ; lxyz_arr(3,5,3)=3
+     lxyz_arr(1,6,3)=0 ; lxyz_arr(2,6,3)=2 ; lxyz_arr(3,6,3)=3
+     fac_arr(1,3)=0.3563483225498991795794046d0
+     fac_arr(2,3)=-0.3563483225498991795794046d0
+     fac_arr(3,3)=-0.1781741612749495897897023d0/rhol**2d0
+     fac_arr(4,3)=0.1781741612749495897897023d0/rhol**2d0
+     fac_arr(5,3)=-0.1781741612749495897897023d0/rhol**2d0
+     fac_arr(6,3)=0.1781741612749495897897023d0/rhol**2d0
+  else if (l.eq.3 .and. i.eq.2 .and. m.eq.5) then
+     nterm_arr(1)=9
+     nterm_arr(2)=9
+     nterm_arr(3)=9
+     lxyz_arr(1,1,1)=3 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=1 ; lxyz_arr(2,2,1)=2 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=0 ; lxyz_arr(3,3,1)=2
+     lxyz_arr(1,4,1)=5 ; lxyz_arr(2,4,1)=0 ; lxyz_arr(3,4,1)=0
+     lxyz_arr(1,5,1)=3 ; lxyz_arr(2,5,1)=2 ; lxyz_arr(3,5,1)=0
+     lxyz_arr(1,6,1)=1 ; lxyz_arr(2,6,1)=4 ; lxyz_arr(3,6,1)=0
+     lxyz_arr(1,7,1)=3 ; lxyz_arr(2,7,1)=0 ; lxyz_arr(3,7,1)=2
+     lxyz_arr(1,8,1)=1 ; lxyz_arr(2,8,1)=2 ; lxyz_arr(3,8,1)=2
+     lxyz_arr(1,9,1)=1 ; lxyz_arr(2,9,1)=0 ; lxyz_arr(3,9,1)=4
+     fac_arr(1,1)=-0.4114755998989117606962519d0
+     fac_arr(2,1)=-0.4114755998989117606962519d0
+     fac_arr(3,1)=0.205737799949455880348126d0
+     fac_arr(4,1)=0.102868899974727940174063d0/rhol**2d0
+     fac_arr(5,1)=0.205737799949455880348126d0/rhol**2d0
+     fac_arr(6,1)=0.102868899974727940174063d0/rhol**2d0
+     fac_arr(7,1)=-0.102868899974727940174063d0/rhol**2d0
+     fac_arr(8,1)=-0.102868899974727940174063d0/rhol**2d0
+     fac_arr(9,1)=-0.205737799949455880348126d0/rhol**2d0
+     lxyz_arr(1,1,2)=2 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=0 ; lxyz_arr(2,2,2)=3 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=1 ; lxyz_arr(3,3,2)=2
+     lxyz_arr(1,4,2)=4 ; lxyz_arr(2,4,2)=1 ; lxyz_arr(3,4,2)=0
+     lxyz_arr(1,5,2)=2 ; lxyz_arr(2,5,2)=3 ; lxyz_arr(3,5,2)=0
+     lxyz_arr(1,6,2)=0 ; lxyz_arr(2,6,2)=5 ; lxyz_arr(3,6,2)=0
+     lxyz_arr(1,7,2)=2 ; lxyz_arr(2,7,2)=1 ; lxyz_arr(3,7,2)=2
+     lxyz_arr(1,8,2)=0 ; lxyz_arr(2,8,2)=3 ; lxyz_arr(3,8,2)=2
+     lxyz_arr(1,9,2)=0 ; lxyz_arr(2,9,2)=1 ; lxyz_arr(3,9,2)=4
+     fac_arr(1,2)=-0.4114755998989117606962519d0
+     fac_arr(2,2)=-0.4114755998989117606962519d0
+     fac_arr(3,2)=0.205737799949455880348126d0
+     fac_arr(4,2)=0.102868899974727940174063d0/rhol**2d0
+     fac_arr(5,2)=0.205737799949455880348126d0/rhol**2d0
+     fac_arr(6,2)=0.102868899974727940174063d0/rhol**2d0
+     fac_arr(7,2)=-0.102868899974727940174063d0/rhol**2d0
+     fac_arr(8,2)=-0.102868899974727940174063d0/rhol**2d0
+     fac_arr(9,2)=-0.205737799949455880348126d0/rhol**2d0
+     lxyz_arr(1,1,3)=2 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=0 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=0 ; lxyz_arr(2,3,3)=0 ; lxyz_arr(3,3,3)=3
+     lxyz_arr(1,4,3)=4 ; lxyz_arr(2,4,3)=0 ; lxyz_arr(3,4,3)=1
+     lxyz_arr(1,5,3)=2 ; lxyz_arr(2,5,3)=2 ; lxyz_arr(3,5,3)=1
+     lxyz_arr(1,6,3)=0 ; lxyz_arr(2,6,3)=4 ; lxyz_arr(3,6,3)=1
+     lxyz_arr(1,7,3)=2 ; lxyz_arr(2,7,3)=0 ; lxyz_arr(3,7,3)=3
+     lxyz_arr(1,8,3)=0 ; lxyz_arr(2,8,3)=2 ; lxyz_arr(3,8,3)=3
+     lxyz_arr(1,9,3)=0 ; lxyz_arr(2,9,3)=0 ; lxyz_arr(3,9,3)=5
+     fac_arr(1,3)=0.205737799949455880348126d0
+     fac_arr(2,3)=0.205737799949455880348126d0
+     fac_arr(3,3)=0.8229511997978235213925038d0
+     fac_arr(4,3)=0.102868899974727940174063d0/rhol**2d0
+     fac_arr(5,3)=0.205737799949455880348126d0/rhol**2d0
+     fac_arr(6,3)=0.102868899974727940174063d0/rhol**2d0
+     fac_arr(7,3)=-0.102868899974727940174063d0/rhol**2d0
+     fac_arr(8,3)=-0.102868899974727940174063d0/rhol**2d0
+     fac_arr(9,3)=-0.205737799949455880348126d0/rhol**2d0
+  else if (l.eq.3 .and. i.eq.3 .and. m.eq.1) then
+     nterm_arr(1)=9
+     nterm_arr(2)=12
+     nterm_arr(3)=12
+     lxyz_arr(1,1,1)=3 ; lxyz_arr(2,1,1)=1 ; lxyz_arr(3,1,1)=1
+     lxyz_arr(1,2,1)=1 ; lxyz_arr(2,2,1)=3 ; lxyz_arr(3,2,1)=1
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=1 ; lxyz_arr(3,3,1)=3
+     lxyz_arr(1,4,1)=5 ; lxyz_arr(2,4,1)=1 ; lxyz_arr(3,4,1)=1
+     lxyz_arr(1,5,1)=3 ; lxyz_arr(2,5,1)=3 ; lxyz_arr(3,5,1)=1
+     lxyz_arr(1,6,1)=1 ; lxyz_arr(2,6,1)=5 ; lxyz_arr(3,6,1)=1
+     lxyz_arr(1,7,1)=3 ; lxyz_arr(2,7,1)=1 ; lxyz_arr(3,7,1)=3
+     lxyz_arr(1,8,1)=1 ; lxyz_arr(2,8,1)=3 ; lxyz_arr(3,8,1)=3
+     lxyz_arr(1,9,1)=1 ; lxyz_arr(2,9,1)=1 ; lxyz_arr(3,9,1)=5
+     fac_arr(1,1)=0.2383947500094262395810797d0
+     fac_arr(2,1)=0.2383947500094262395810797d0
+     fac_arr(3,1)=0.2383947500094262395810797d0
+     fac_arr(4,1)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(5,1)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(6,1)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(7,1)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(8,1)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(9,1)=-0.05959868750235655989526993d0/rhol**2d0
+     lxyz_arr(1,1,2)=4 ; lxyz_arr(2,1,2)=0 ; lxyz_arr(3,1,2)=1
+     lxyz_arr(1,2,2)=2 ; lxyz_arr(2,2,2)=2 ; lxyz_arr(3,2,2)=1
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=4 ; lxyz_arr(3,3,2)=1
+     lxyz_arr(1,4,2)=2 ; lxyz_arr(2,4,2)=0 ; lxyz_arr(3,4,2)=3
+     lxyz_arr(1,5,2)=0 ; lxyz_arr(2,5,2)=2 ; lxyz_arr(3,5,2)=3
+     lxyz_arr(1,6,2)=0 ; lxyz_arr(2,6,2)=0 ; lxyz_arr(3,6,2)=5
+     lxyz_arr(1,7,2)=4 ; lxyz_arr(2,7,2)=2 ; lxyz_arr(3,7,2)=1
+     lxyz_arr(1,8,2)=2 ; lxyz_arr(2,8,2)=4 ; lxyz_arr(3,8,2)=1
+     lxyz_arr(1,9,2)=0 ; lxyz_arr(2,9,2)=6 ; lxyz_arr(3,9,2)=1
+     lxyz_arr(1,10,2)=2 ; lxyz_arr(2,10,2)=2 ; lxyz_arr(3,10,2)=3
+     lxyz_arr(1,11,2)=0 ; lxyz_arr(2,11,2)=4 ; lxyz_arr(3,11,2)=3
+     lxyz_arr(1,12,2)=0 ; lxyz_arr(2,12,2)=2 ; lxyz_arr(3,12,2)=5
+     fac_arr(1,2)=0.05959868750235655989526993d0
+     fac_arr(2,2)=0.3575921250141393593716196d0
+     fac_arr(3,2)=0.2979934375117827994763496d0
+     fac_arr(4,2)=0.1191973750047131197905399d0
+     fac_arr(5,2)=0.3575921250141393593716196d0
+     fac_arr(6,2)=0.05959868750235655989526993d0
+     fac_arr(7,2)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(8,2)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(9,2)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(10,2)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(11,2)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(12,2)=-0.05959868750235655989526993d0/rhol**2d0
+     lxyz_arr(1,1,3)=4 ; lxyz_arr(2,1,3)=1 ; lxyz_arr(3,1,3)=0
+     lxyz_arr(1,2,3)=2 ; lxyz_arr(2,2,3)=3 ; lxyz_arr(3,2,3)=0
+     lxyz_arr(1,3,3)=0 ; lxyz_arr(2,3,3)=5 ; lxyz_arr(3,3,3)=0
+     lxyz_arr(1,4,3)=2 ; lxyz_arr(2,4,3)=1 ; lxyz_arr(3,4,3)=2
+     lxyz_arr(1,5,3)=0 ; lxyz_arr(2,5,3)=3 ; lxyz_arr(3,5,3)=2
+     lxyz_arr(1,6,3)=0 ; lxyz_arr(2,6,3)=1 ; lxyz_arr(3,6,3)=4
+     lxyz_arr(1,7,3)=4 ; lxyz_arr(2,7,3)=1 ; lxyz_arr(3,7,3)=2
+     lxyz_arr(1,8,3)=2 ; lxyz_arr(2,8,3)=3 ; lxyz_arr(3,8,3)=2
+     lxyz_arr(1,9,3)=0 ; lxyz_arr(2,9,3)=5 ; lxyz_arr(3,9,3)=2
+     lxyz_arr(1,10,3)=2 ; lxyz_arr(2,10,3)=1 ; lxyz_arr(3,10,3)=4
+     lxyz_arr(1,11,3)=0 ; lxyz_arr(2,11,3)=3 ; lxyz_arr(3,11,3)=4
+     lxyz_arr(1,12,3)=0 ; lxyz_arr(2,12,3)=1 ; lxyz_arr(3,12,3)=6
+     fac_arr(1,3)=0.05959868750235655989526993d0
+     fac_arr(2,3)=0.1191973750047131197905399d0
+     fac_arr(3,3)=0.05959868750235655989526993d0
+     fac_arr(4,3)=0.3575921250141393593716196d0
+     fac_arr(5,3)=0.3575921250141393593716196d0
+     fac_arr(6,3)=0.2979934375117827994763496d0
+     fac_arr(7,3)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(8,3)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(9,3)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(10,3)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(11,3)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(12,3)=-0.05959868750235655989526993d0/rhol**2d0
+  else if (l.eq.3 .and. i.eq.3 .and. m.eq.2) then
+     nterm_arr(1)=12
+     nterm_arr(2)=9
+     nterm_arr(3)=12
+     lxyz_arr(1,1,1)=4 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=1
+     lxyz_arr(1,2,1)=2 ; lxyz_arr(2,2,1)=2 ; lxyz_arr(3,2,1)=1
+     lxyz_arr(1,3,1)=0 ; lxyz_arr(2,3,1)=4 ; lxyz_arr(3,3,1)=1
+     lxyz_arr(1,4,1)=2 ; lxyz_arr(2,4,1)=0 ; lxyz_arr(3,4,1)=3
+     lxyz_arr(1,5,1)=0 ; lxyz_arr(2,5,1)=2 ; lxyz_arr(3,5,1)=3
+     lxyz_arr(1,6,1)=0 ; lxyz_arr(2,6,1)=0 ; lxyz_arr(3,6,1)=5
+     lxyz_arr(1,7,1)=6 ; lxyz_arr(2,7,1)=0 ; lxyz_arr(3,7,1)=1
+     lxyz_arr(1,8,1)=4 ; lxyz_arr(2,8,1)=2 ; lxyz_arr(3,8,1)=1
+     lxyz_arr(1,9,1)=2 ; lxyz_arr(2,9,1)=4 ; lxyz_arr(3,9,1)=1
+     lxyz_arr(1,10,1)=4 ; lxyz_arr(2,10,1)=0 ; lxyz_arr(3,10,1)=3
+     lxyz_arr(1,11,1)=2 ; lxyz_arr(2,11,1)=2 ; lxyz_arr(3,11,1)=3
+     lxyz_arr(1,12,1)=2 ; lxyz_arr(2,12,1)=0 ; lxyz_arr(3,12,1)=5
+     fac_arr(1,1)=0.2979934375117827994763496d0
+     fac_arr(2,1)=0.3575921250141393593716196d0
+     fac_arr(3,1)=0.05959868750235655989526993d0
+     fac_arr(4,1)=0.3575921250141393593716196d0
+     fac_arr(5,1)=0.1191973750047131197905399d0
+     fac_arr(6,1)=0.05959868750235655989526993d0
+     fac_arr(7,1)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(8,1)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(9,1)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(10,1)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(11,1)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(12,1)=-0.05959868750235655989526993d0/rhol**2d0
+     lxyz_arr(1,1,2)=3 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=1
+     lxyz_arr(1,2,2)=1 ; lxyz_arr(2,2,2)=3 ; lxyz_arr(3,2,2)=1
+     lxyz_arr(1,3,2)=1 ; lxyz_arr(2,3,2)=1 ; lxyz_arr(3,3,2)=3
+     lxyz_arr(1,4,2)=5 ; lxyz_arr(2,4,2)=1 ; lxyz_arr(3,4,2)=1
+     lxyz_arr(1,5,2)=3 ; lxyz_arr(2,5,2)=3 ; lxyz_arr(3,5,2)=1
+     lxyz_arr(1,6,2)=1 ; lxyz_arr(2,6,2)=5 ; lxyz_arr(3,6,2)=1
+     lxyz_arr(1,7,2)=3 ; lxyz_arr(2,7,2)=1 ; lxyz_arr(3,7,2)=3
+     lxyz_arr(1,8,2)=1 ; lxyz_arr(2,8,2)=3 ; lxyz_arr(3,8,2)=3
+     lxyz_arr(1,9,2)=1 ; lxyz_arr(2,9,2)=1 ; lxyz_arr(3,9,2)=5
+     fac_arr(1,2)=0.2383947500094262395810797d0
+     fac_arr(2,2)=0.2383947500094262395810797d0
+     fac_arr(3,2)=0.2383947500094262395810797d0
+     fac_arr(4,2)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(5,2)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(6,2)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(7,2)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(8,2)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(9,2)=-0.05959868750235655989526993d0/rhol**2d0
+     lxyz_arr(1,1,3)=5 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=0
+     lxyz_arr(1,2,3)=3 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=0
+     lxyz_arr(1,3,3)=1 ; lxyz_arr(2,3,3)=4 ; lxyz_arr(3,3,3)=0
+     lxyz_arr(1,4,3)=3 ; lxyz_arr(2,4,3)=0 ; lxyz_arr(3,4,3)=2
+     lxyz_arr(1,5,3)=1 ; lxyz_arr(2,5,3)=2 ; lxyz_arr(3,5,3)=2
+     lxyz_arr(1,6,3)=1 ; lxyz_arr(2,6,3)=0 ; lxyz_arr(3,6,3)=4
+     lxyz_arr(1,7,3)=5 ; lxyz_arr(2,7,3)=0 ; lxyz_arr(3,7,3)=2
+     lxyz_arr(1,8,3)=3 ; lxyz_arr(2,8,3)=2 ; lxyz_arr(3,8,3)=2
+     lxyz_arr(1,9,3)=1 ; lxyz_arr(2,9,3)=4 ; lxyz_arr(3,9,3)=2
+     lxyz_arr(1,10,3)=3 ; lxyz_arr(2,10,3)=0 ; lxyz_arr(3,10,3)=4
+     lxyz_arr(1,11,3)=1 ; lxyz_arr(2,11,3)=2 ; lxyz_arr(3,11,3)=4
+     lxyz_arr(1,12,3)=1 ; lxyz_arr(2,12,3)=0 ; lxyz_arr(3,12,3)=6
+     fac_arr(1,3)=0.05959868750235655989526993d0
+     fac_arr(2,3)=0.1191973750047131197905399d0
+     fac_arr(3,3)=0.05959868750235655989526993d0
+     fac_arr(4,3)=0.3575921250141393593716196d0
+     fac_arr(5,3)=0.3575921250141393593716196d0
+     fac_arr(6,3)=0.2979934375117827994763496d0
+     fac_arr(7,3)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(8,3)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(9,3)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(10,3)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(11,3)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(12,3)=-0.05959868750235655989526993d0/rhol**2d0
+  else if (l.eq.3 .and. i.eq.3 .and. m.eq.3) then
+     nterm_arr(1)=12
+     nterm_arr(2)=12
+     nterm_arr(3)=9
+     lxyz_arr(1,1,1)=4 ; lxyz_arr(2,1,1)=1 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=2 ; lxyz_arr(2,2,1)=3 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=0 ; lxyz_arr(2,3,1)=5 ; lxyz_arr(3,3,1)=0
+     lxyz_arr(1,4,1)=2 ; lxyz_arr(2,4,1)=1 ; lxyz_arr(3,4,1)=2
+     lxyz_arr(1,5,1)=0 ; lxyz_arr(2,5,1)=3 ; lxyz_arr(3,5,1)=2
+     lxyz_arr(1,6,1)=0 ; lxyz_arr(2,6,1)=1 ; lxyz_arr(3,6,1)=4
+     lxyz_arr(1,7,1)=6 ; lxyz_arr(2,7,1)=1 ; lxyz_arr(3,7,1)=0
+     lxyz_arr(1,8,1)=4 ; lxyz_arr(2,8,1)=3 ; lxyz_arr(3,8,1)=0
+     lxyz_arr(1,9,1)=2 ; lxyz_arr(2,9,1)=5 ; lxyz_arr(3,9,1)=0
+     lxyz_arr(1,10,1)=4 ; lxyz_arr(2,10,1)=1 ; lxyz_arr(3,10,1)=2
+     lxyz_arr(1,11,1)=2 ; lxyz_arr(2,11,1)=3 ; lxyz_arr(3,11,1)=2
+     lxyz_arr(1,12,1)=2 ; lxyz_arr(2,12,1)=1 ; lxyz_arr(3,12,1)=4
+     fac_arr(1,1)=0.2979934375117827994763496d0
+     fac_arr(2,1)=0.3575921250141393593716196d0
+     fac_arr(3,1)=0.05959868750235655989526993d0
+     fac_arr(4,1)=0.3575921250141393593716196d0
+     fac_arr(5,1)=0.1191973750047131197905399d0
+     fac_arr(6,1)=0.05959868750235655989526993d0
+     fac_arr(7,1)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(8,1)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(9,1)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(10,1)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(11,1)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(12,1)=-0.05959868750235655989526993d0/rhol**2d0
+     lxyz_arr(1,1,2)=5 ; lxyz_arr(2,1,2)=0 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=3 ; lxyz_arr(2,2,2)=2 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=1 ; lxyz_arr(2,3,2)=4 ; lxyz_arr(3,3,2)=0
+     lxyz_arr(1,4,2)=3 ; lxyz_arr(2,4,2)=0 ; lxyz_arr(3,4,2)=2
+     lxyz_arr(1,5,2)=1 ; lxyz_arr(2,5,2)=2 ; lxyz_arr(3,5,2)=2
+     lxyz_arr(1,6,2)=1 ; lxyz_arr(2,6,2)=0 ; lxyz_arr(3,6,2)=4
+     lxyz_arr(1,7,2)=5 ; lxyz_arr(2,7,2)=2 ; lxyz_arr(3,7,2)=0
+     lxyz_arr(1,8,2)=3 ; lxyz_arr(2,8,2)=4 ; lxyz_arr(3,8,2)=0
+     lxyz_arr(1,9,2)=1 ; lxyz_arr(2,9,2)=6 ; lxyz_arr(3,9,2)=0
+     lxyz_arr(1,10,2)=3 ; lxyz_arr(2,10,2)=2 ; lxyz_arr(3,10,2)=2
+     lxyz_arr(1,11,2)=1 ; lxyz_arr(2,11,2)=4 ; lxyz_arr(3,11,2)=2
+     lxyz_arr(1,12,2)=1 ; lxyz_arr(2,12,2)=2 ; lxyz_arr(3,12,2)=4
+     fac_arr(1,2)=0.05959868750235655989526993d0
+     fac_arr(2,2)=0.3575921250141393593716196d0
+     fac_arr(3,2)=0.2979934375117827994763496d0
+     fac_arr(4,2)=0.1191973750047131197905399d0
+     fac_arr(5,2)=0.3575921250141393593716196d0
+     fac_arr(6,2)=0.05959868750235655989526993d0
+     fac_arr(7,2)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(8,2)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(9,2)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(10,2)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(11,2)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(12,2)=-0.05959868750235655989526993d0/rhol**2d0
+     lxyz_arr(1,1,3)=3 ; lxyz_arr(2,1,3)=1 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=1 ; lxyz_arr(2,2,3)=3 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=1 ; lxyz_arr(2,3,3)=1 ; lxyz_arr(3,3,3)=3
+     lxyz_arr(1,4,3)=5 ; lxyz_arr(2,4,3)=1 ; lxyz_arr(3,4,3)=1
+     lxyz_arr(1,5,3)=3 ; lxyz_arr(2,5,3)=3 ; lxyz_arr(3,5,3)=1
+     lxyz_arr(1,6,3)=1 ; lxyz_arr(2,6,3)=5 ; lxyz_arr(3,6,3)=1
+     lxyz_arr(1,7,3)=3 ; lxyz_arr(2,7,3)=1 ; lxyz_arr(3,7,3)=3
+     lxyz_arr(1,8,3)=1 ; lxyz_arr(2,8,3)=3 ; lxyz_arr(3,8,3)=3
+     lxyz_arr(1,9,3)=1 ; lxyz_arr(2,9,3)=1 ; lxyz_arr(3,9,3)=5
+     fac_arr(1,3)=0.2383947500094262395810797d0
+     fac_arr(2,3)=0.2383947500094262395810797d0
+     fac_arr(3,3)=0.2383947500094262395810797d0
+     fac_arr(4,3)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(5,3)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(6,3)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(7,3)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(8,3)=-0.1191973750047131197905399d0/rhol**2d0
+     fac_arr(9,3)=-0.05959868750235655989526993d0/rhol**2d0
+  else if (l.eq.3 .and. i.eq.3 .and. m.eq.4) then
+     nterm_arr(1)=13
+     nterm_arr(2)=13
+     nterm_arr(3)=12
+     lxyz_arr(1,1,1)=5 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=3 ; lxyz_arr(2,2,1)=2 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=4 ; lxyz_arr(3,3,1)=0
+     lxyz_arr(1,4,1)=3 ; lxyz_arr(2,4,1)=0 ; lxyz_arr(3,4,1)=2
+     lxyz_arr(1,5,1)=1 ; lxyz_arr(2,5,1)=0 ; lxyz_arr(3,5,1)=4
+     lxyz_arr(1,6,1)=7 ; lxyz_arr(2,6,1)=0 ; lxyz_arr(3,6,1)=0
+     lxyz_arr(1,7,1)=5 ; lxyz_arr(2,7,1)=2 ; lxyz_arr(3,7,1)=0
+     lxyz_arr(1,8,1)=3 ; lxyz_arr(2,8,1)=4 ; lxyz_arr(3,8,1)=0
+     lxyz_arr(1,9,1)=1 ; lxyz_arr(2,9,1)=6 ; lxyz_arr(3,9,1)=0
+     lxyz_arr(1,10,1)=5 ; lxyz_arr(2,10,1)=0 ; lxyz_arr(3,10,1)=2
+     lxyz_arr(1,11,1)=1 ; lxyz_arr(2,11,1)=4 ; lxyz_arr(3,11,1)=2
+     lxyz_arr(1,12,1)=3 ; lxyz_arr(2,12,1)=0 ; lxyz_arr(3,12,1)=4
+     lxyz_arr(1,13,1)=1 ; lxyz_arr(2,13,1)=2 ; lxyz_arr(3,13,1)=4
+     fac_arr(1,1)=0.1787960625070696796858098d0
+     fac_arr(2,1)=0.1191973750047131197905399d0
+     fac_arr(3,1)=-0.05959868750235655989526993d0
+     fac_arr(4,1)=0.2383947500094262395810797d0
+     fac_arr(5,1)=0.05959868750235655989526993d0
+     fac_arr(6,1)=-0.02979934375117827994763496d0/rhol**2d0
+     fac_arr(7,1)=-0.02979934375117827994763496d0/rhol**2d0
+     fac_arr(8,1)=0.02979934375117827994763496d0/rhol**2d0
+     fac_arr(9,1)=0.02979934375117827994763496d0/rhol**2d0
+     fac_arr(10,1)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(11,1)=0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(12,1)=-0.02979934375117827994763496d0/rhol**2d0
+     fac_arr(13,1)=0.02979934375117827994763496d0/rhol**2d0
+     lxyz_arr(1,1,2)=4 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=2 ; lxyz_arr(2,2,2)=3 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=5 ; lxyz_arr(3,3,2)=0
+     lxyz_arr(1,4,2)=0 ; lxyz_arr(2,4,2)=3 ; lxyz_arr(3,4,2)=2
+     lxyz_arr(1,5,2)=0 ; lxyz_arr(2,5,2)=1 ; lxyz_arr(3,5,2)=4
+     lxyz_arr(1,6,2)=6 ; lxyz_arr(2,6,2)=1 ; lxyz_arr(3,6,2)=0
+     lxyz_arr(1,7,2)=4 ; lxyz_arr(2,7,2)=3 ; lxyz_arr(3,7,2)=0
+     lxyz_arr(1,8,2)=2 ; lxyz_arr(2,8,2)=5 ; lxyz_arr(3,8,2)=0
+     lxyz_arr(1,9,2)=0 ; lxyz_arr(2,9,2)=7 ; lxyz_arr(3,9,2)=0
+     lxyz_arr(1,10,2)=4 ; lxyz_arr(2,10,2)=1 ; lxyz_arr(3,10,2)=2
+     lxyz_arr(1,11,2)=0 ; lxyz_arr(2,11,2)=5 ; lxyz_arr(3,11,2)=2
+     lxyz_arr(1,12,2)=2 ; lxyz_arr(2,12,2)=1 ; lxyz_arr(3,12,2)=4
+     lxyz_arr(1,13,2)=0 ; lxyz_arr(2,13,2)=3 ; lxyz_arr(3,13,2)=4
+     fac_arr(1,2)=0.05959868750235655989526993d0
+     fac_arr(2,2)=-0.1191973750047131197905399d0
+     fac_arr(3,2)=-0.1787960625070696796858098d0
+     fac_arr(4,2)=-0.2383947500094262395810797d0
+     fac_arr(5,2)=-0.05959868750235655989526993d0
+     fac_arr(6,2)=-0.02979934375117827994763496d0/rhol**2d0
+     fac_arr(7,2)=-0.02979934375117827994763496d0/rhol**2d0
+     fac_arr(8,2)=0.02979934375117827994763496d0/rhol**2d0
+     fac_arr(9,2)=0.02979934375117827994763496d0/rhol**2d0
+     fac_arr(10,2)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(11,2)=0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(12,2)=-0.02979934375117827994763496d0/rhol**2d0
+     fac_arr(13,2)=0.02979934375117827994763496d0/rhol**2d0
+     lxyz_arr(1,1,3)=4 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=0 ; lxyz_arr(2,2,3)=4 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=2 ; lxyz_arr(2,3,3)=0 ; lxyz_arr(3,3,3)=3
+     lxyz_arr(1,4,3)=0 ; lxyz_arr(2,4,3)=2 ; lxyz_arr(3,4,3)=3
+     lxyz_arr(1,5,3)=6 ; lxyz_arr(2,5,3)=0 ; lxyz_arr(3,5,3)=1
+     lxyz_arr(1,6,3)=4 ; lxyz_arr(2,6,3)=2 ; lxyz_arr(3,6,3)=1
+     lxyz_arr(1,7,3)=2 ; lxyz_arr(2,7,3)=4 ; lxyz_arr(3,7,3)=1
+     lxyz_arr(1,8,3)=0 ; lxyz_arr(2,8,3)=6 ; lxyz_arr(3,8,3)=1
+     lxyz_arr(1,9,3)=4 ; lxyz_arr(2,9,3)=0 ; lxyz_arr(3,9,3)=3
+     lxyz_arr(1,10,3)=0 ; lxyz_arr(2,10,3)=4 ; lxyz_arr(3,10,3)=3
+     lxyz_arr(1,11,3)=2 ; lxyz_arr(2,11,3)=0 ; lxyz_arr(3,11,3)=5
+     lxyz_arr(1,12,3)=0 ; lxyz_arr(2,12,3)=2 ; lxyz_arr(3,12,3)=5
+     fac_arr(1,3)=0.1191973750047131197905399d0
+     fac_arr(2,3)=-0.1191973750047131197905399d0
+     fac_arr(3,3)=0.1191973750047131197905399d0
+     fac_arr(4,3)=-0.1191973750047131197905399d0
+     fac_arr(5,3)=-0.02979934375117827994763496d0/rhol**2d0
+     fac_arr(6,3)=-0.02979934375117827994763496d0/rhol**2d0
+     fac_arr(7,3)=0.02979934375117827994763496d0/rhol**2d0
+     fac_arr(8,3)=0.02979934375117827994763496d0/rhol**2d0
+     fac_arr(9,3)=-0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(10,3)=0.05959868750235655989526993d0/rhol**2d0
+     fac_arr(11,3)=-0.02979934375117827994763496d0/rhol**2d0
+     fac_arr(12,3)=0.02979934375117827994763496d0/rhol**2d0
+  else if (l.eq.3 .and. i.eq.3 .and. m.eq.5) then
+     nterm_arr(1)=11
+     nterm_arr(2)=11
+     nterm_arr(3)=10
+     lxyz_arr(1,1,1)=5 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=3 ; lxyz_arr(2,2,1)=2 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=4 ; lxyz_arr(3,3,1)=0
+     lxyz_arr(1,4,1)=1 ; lxyz_arr(2,4,1)=0 ; lxyz_arr(3,4,1)=4
+     lxyz_arr(1,5,1)=7 ; lxyz_arr(2,5,1)=0 ; lxyz_arr(3,5,1)=0
+     lxyz_arr(1,6,1)=5 ; lxyz_arr(2,6,1)=2 ; lxyz_arr(3,6,1)=0
+     lxyz_arr(1,7,1)=3 ; lxyz_arr(2,7,1)=4 ; lxyz_arr(3,7,1)=0
+     lxyz_arr(1,8,1)=1 ; lxyz_arr(2,8,1)=6 ; lxyz_arr(3,8,1)=0
+     lxyz_arr(1,9,1)=3 ; lxyz_arr(2,9,1)=0 ; lxyz_arr(3,9,1)=4
+     lxyz_arr(1,10,1)=1 ; lxyz_arr(2,10,1)=2 ; lxyz_arr(3,10,1)=4
+     lxyz_arr(1,11,1)=1 ; lxyz_arr(2,11,1)=0 ; lxyz_arr(3,11,1)=6
+     fac_arr(1,1)=-0.1032279548185018340124748d0
+     fac_arr(2,1)=-0.2064559096370036680249495d0
+     fac_arr(3,1)=-0.1032279548185018340124748d0
+     fac_arr(4,1)=0.1032279548185018340124748d0
+     fac_arr(5,1)=0.01720465913641697233541246d0/rhol**2d0
+     fac_arr(6,1)=0.05161397740925091700623738d0/rhol**2d0
+     fac_arr(7,1)=0.05161397740925091700623738d0/rhol**2d0
+     fac_arr(8,1)=0.01720465913641697233541246d0/rhol**2d0
+     fac_arr(9,1)=-0.05161397740925091700623738d0/rhol**2d0
+     fac_arr(10,1)=-0.05161397740925091700623738d0/rhol**2d0
+     fac_arr(11,1)=-0.03440931827283394467082492d0/rhol**2d0
+     lxyz_arr(1,1,2)=4 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=2 ; lxyz_arr(2,2,2)=3 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=5 ; lxyz_arr(3,3,2)=0
+     lxyz_arr(1,4,2)=0 ; lxyz_arr(2,4,2)=1 ; lxyz_arr(3,4,2)=4
+     lxyz_arr(1,5,2)=6 ; lxyz_arr(2,5,2)=1 ; lxyz_arr(3,5,2)=0
+     lxyz_arr(1,6,2)=4 ; lxyz_arr(2,6,2)=3 ; lxyz_arr(3,6,2)=0
+     lxyz_arr(1,7,2)=2 ; lxyz_arr(2,7,2)=5 ; lxyz_arr(3,7,2)=0
+     lxyz_arr(1,8,2)=0 ; lxyz_arr(2,8,2)=7 ; lxyz_arr(3,8,2)=0
+     lxyz_arr(1,9,2)=2 ; lxyz_arr(2,9,2)=1 ; lxyz_arr(3,9,2)=4
+     lxyz_arr(1,10,2)=0 ; lxyz_arr(2,10,2)=3 ; lxyz_arr(3,10,2)=4
+     lxyz_arr(1,11,2)=0 ; lxyz_arr(2,11,2)=1 ; lxyz_arr(3,11,2)=6
+     fac_arr(1,2)=-0.1032279548185018340124748d0
+     fac_arr(2,2)=-0.2064559096370036680249495d0
+     fac_arr(3,2)=-0.1032279548185018340124748d0
+     fac_arr(4,2)=0.1032279548185018340124748d0
+     fac_arr(5,2)=0.01720465913641697233541246d0/rhol**2d0
+     fac_arr(6,2)=0.05161397740925091700623738d0/rhol**2d0
+     fac_arr(7,2)=0.05161397740925091700623738d0/rhol**2d0
+     fac_arr(8,2)=0.01720465913641697233541246d0/rhol**2d0
+     fac_arr(9,2)=-0.05161397740925091700623738d0/rhol**2d0
+     fac_arr(10,2)=-0.05161397740925091700623738d0/rhol**2d0
+     fac_arr(11,2)=-0.03440931827283394467082492d0/rhol**2d0
+     lxyz_arr(1,1,3)=2 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=3
+     lxyz_arr(1,2,3)=0 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=3
+     lxyz_arr(1,3,3)=0 ; lxyz_arr(2,3,3)=0 ; lxyz_arr(3,3,3)=5
+     lxyz_arr(1,4,3)=6 ; lxyz_arr(2,4,3)=0 ; lxyz_arr(3,4,3)=1
+     lxyz_arr(1,5,3)=4 ; lxyz_arr(2,5,3)=2 ; lxyz_arr(3,5,3)=1
+     lxyz_arr(1,6,3)=2 ; lxyz_arr(2,6,3)=4 ; lxyz_arr(3,6,3)=1
+     lxyz_arr(1,7,3)=0 ; lxyz_arr(2,7,3)=6 ; lxyz_arr(3,7,3)=1
+     lxyz_arr(1,8,3)=2 ; lxyz_arr(2,8,3)=0 ; lxyz_arr(3,8,3)=5
+     lxyz_arr(1,9,3)=0 ; lxyz_arr(2,9,3)=2 ; lxyz_arr(3,9,3)=5
+     lxyz_arr(1,10,3)=0 ; lxyz_arr(2,10,3)=0 ; lxyz_arr(3,10,3)=7
+     fac_arr(1,3)=0.2064559096370036680249495d0
+     fac_arr(2,3)=0.2064559096370036680249495d0
+     fac_arr(3,3)=0.2064559096370036680249495d0
+     fac_arr(4,3)=0.01720465913641697233541246d0/rhol**2d0
+     fac_arr(5,3)=0.05161397740925091700623738d0/rhol**2d0
+     fac_arr(6,3)=0.05161397740925091700623738d0/rhol**2d0
+     fac_arr(7,3)=0.01720465913641697233541246d0/rhol**2d0
+     fac_arr(8,3)=-0.05161397740925091700623738d0/rhol**2d0
+     fac_arr(9,3)=-0.05161397740925091700623738d0/rhol**2d0
+     fac_arr(10,3)=-0.03440931827283394467082492d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.1 .and. m.eq.1) then
+     nterm_arr(1)=6
+     nterm_arr(2)=4
+     nterm_arr(3)=4
+     lxyz_arr(1,1,1)=2 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=0 ; lxyz_arr(2,2,1)=2 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=0 ; lxyz_arr(2,3,1)=0 ; lxyz_arr(3,3,1)=2
+     lxyz_arr(1,4,1)=4 ; lxyz_arr(2,4,1)=0 ; lxyz_arr(3,4,1)=0
+     lxyz_arr(1,5,1)=2 ; lxyz_arr(2,5,1)=2 ; lxyz_arr(3,5,1)=0
+     lxyz_arr(1,6,1)=2 ; lxyz_arr(2,6,1)=0 ; lxyz_arr(3,6,1)=2
+     fac_arr(1,1)=0.9486832980505137995996681d0
+     fac_arr(2,1)=0.3162277660168379331998894d0
+     fac_arr(3,1)=-1.264911064067351732799557d0
+     fac_arr(4,1)=-0.3162277660168379331998894d0/rhol**2d0
+     fac_arr(5,1)=-0.3162277660168379331998894d0/rhol**2d0
+     fac_arr(6,1)=1.264911064067351732799557d0/rhol**2d0
+     lxyz_arr(1,1,2)=1 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=3 ; lxyz_arr(2,2,2)=1 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=1 ; lxyz_arr(2,3,2)=3 ; lxyz_arr(3,3,2)=0
+     lxyz_arr(1,4,2)=1 ; lxyz_arr(2,4,2)=1 ; lxyz_arr(3,4,2)=2
+     fac_arr(1,2)=0.6324555320336758663997787d0
+     fac_arr(2,2)=-0.3162277660168379331998894d0/rhol**2d0
+     fac_arr(3,2)=-0.3162277660168379331998894d0/rhol**2d0
+     fac_arr(4,2)=1.264911064067351732799557d0/rhol**2d0
+     lxyz_arr(1,1,3)=1 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=3 ; lxyz_arr(2,2,3)=0 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=1 ; lxyz_arr(2,3,3)=2 ; lxyz_arr(3,3,3)=1
+     lxyz_arr(1,4,3)=1 ; lxyz_arr(2,4,3)=0 ; lxyz_arr(3,4,3)=3
+     fac_arr(1,3)=-2.529822128134703465599115d0
+     fac_arr(2,3)=-0.3162277660168379331998894d0/rhol**2d0
+     fac_arr(3,3)=-0.3162277660168379331998894d0/rhol**2d0
+     fac_arr(4,3)=1.264911064067351732799557d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.1 .and. m.eq.2) then
+     nterm_arr(1)=4
+     nterm_arr(2)=6
+     nterm_arr(3)=4
+     lxyz_arr(1,1,1)=1 ; lxyz_arr(2,1,1)=1 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=3 ; lxyz_arr(2,2,1)=1 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=3 ; lxyz_arr(3,3,1)=0
+     lxyz_arr(1,4,1)=1 ; lxyz_arr(2,4,1)=1 ; lxyz_arr(3,4,1)=2
+     fac_arr(1,1)=0.6324555320336758663997787d0
+     fac_arr(2,1)=-0.3162277660168379331998894d0/rhol**2d0
+     fac_arr(3,1)=-0.3162277660168379331998894d0/rhol**2d0
+     fac_arr(4,1)=1.264911064067351732799557d0/rhol**2d0
+     lxyz_arr(1,1,2)=2 ; lxyz_arr(2,1,2)=0 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=0 ; lxyz_arr(2,2,2)=2 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=0 ; lxyz_arr(3,3,2)=2
+     lxyz_arr(1,4,2)=2 ; lxyz_arr(2,4,2)=2 ; lxyz_arr(3,4,2)=0
+     lxyz_arr(1,5,2)=0 ; lxyz_arr(2,5,2)=4 ; lxyz_arr(3,5,2)=0
+     lxyz_arr(1,6,2)=0 ; lxyz_arr(2,6,2)=2 ; lxyz_arr(3,6,2)=2
+     fac_arr(1,2)=0.3162277660168379331998894d0
+     fac_arr(2,2)=0.9486832980505137995996681d0
+     fac_arr(3,2)=-1.264911064067351732799557d0
+     fac_arr(4,2)=-0.3162277660168379331998894d0/rhol**2d0
+     fac_arr(5,2)=-0.3162277660168379331998894d0/rhol**2d0
+     fac_arr(6,2)=1.264911064067351732799557d0/rhol**2d0
+     lxyz_arr(1,1,3)=0 ; lxyz_arr(2,1,3)=1 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=2 ; lxyz_arr(2,2,3)=1 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=0 ; lxyz_arr(2,3,3)=3 ; lxyz_arr(3,3,3)=1
+     lxyz_arr(1,4,3)=0 ; lxyz_arr(2,4,3)=1 ; lxyz_arr(3,4,3)=3
+     fac_arr(1,3)=-2.529822128134703465599115d0
+     fac_arr(2,3)=-0.3162277660168379331998894d0/rhol**2d0
+     fac_arr(3,3)=-0.3162277660168379331998894d0/rhol**2d0
+     fac_arr(4,3)=1.264911064067351732799557d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.1 .and. m.eq.3) then
+     nterm_arr(1)=4
+     nterm_arr(2)=4
+     nterm_arr(3)=6
+     lxyz_arr(1,1,1)=1 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=1
+     lxyz_arr(1,2,1)=3 ; lxyz_arr(2,2,1)=0 ; lxyz_arr(3,2,1)=1
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=2 ; lxyz_arr(3,3,1)=1
+     lxyz_arr(1,4,1)=1 ; lxyz_arr(2,4,1)=0 ; lxyz_arr(3,4,1)=3
+     fac_arr(1,1)=1.549193338482966754071706d0
+     fac_arr(2,1)=-0.7745966692414833770358531d0/rhol**2d0
+     fac_arr(3,1)=-0.7745966692414833770358531d0/rhol**2d0
+     fac_arr(4,1)=0.5163977794943222513572354d0/rhol**2d0
+     lxyz_arr(1,1,2)=0 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=1
+     lxyz_arr(1,2,2)=2 ; lxyz_arr(2,2,2)=1 ; lxyz_arr(3,2,2)=1
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=3 ; lxyz_arr(3,3,2)=1
+     lxyz_arr(1,4,2)=0 ; lxyz_arr(2,4,2)=1 ; lxyz_arr(3,4,2)=3
+     fac_arr(1,2)=1.549193338482966754071706d0
+     fac_arr(2,2)=-0.7745966692414833770358531d0/rhol**2d0
+     fac_arr(3,2)=-0.7745966692414833770358531d0/rhol**2d0
+     fac_arr(4,2)=0.5163977794943222513572354d0/rhol**2d0
+     lxyz_arr(1,1,3)=2 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=0
+     lxyz_arr(1,2,3)=0 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=0
+     lxyz_arr(1,3,3)=0 ; lxyz_arr(2,3,3)=0 ; lxyz_arr(3,3,3)=2
+     lxyz_arr(1,4,3)=2 ; lxyz_arr(2,4,3)=0 ; lxyz_arr(3,4,3)=2
+     lxyz_arr(1,5,3)=0 ; lxyz_arr(2,5,3)=2 ; lxyz_arr(3,5,3)=2
+     lxyz_arr(1,6,3)=0 ; lxyz_arr(2,6,3)=0 ; lxyz_arr(3,6,3)=4
+     fac_arr(1,3)=0.7745966692414833770358531d0
+     fac_arr(2,3)=0.7745966692414833770358531d0
+     fac_arr(3,3)=-1.549193338482966754071706d0
+     fac_arr(4,3)=-0.7745966692414833770358531d0/rhol**2d0
+     fac_arr(5,3)=-0.7745966692414833770358531d0/rhol**2d0
+     fac_arr(6,3)=0.5163977794943222513572354d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.1 .and. m.eq.4) then
+     nterm_arr(1)=4
+     nterm_arr(2)=3
+     nterm_arr(3)=2
+     lxyz_arr(1,1,1)=2 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=0 ; lxyz_arr(2,2,1)=2 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=4 ; lxyz_arr(2,3,1)=0 ; lxyz_arr(3,3,1)=0
+     lxyz_arr(1,4,1)=2 ; lxyz_arr(2,4,1)=2 ; lxyz_arr(3,4,1)=0
+     fac_arr(1,1)=1.224744871391589049098642d0
+     fac_arr(2,1)=-1.224744871391589049098642d0
+     fac_arr(3,1)=-0.408248290463863016366214d0/rhol**2d0
+     fac_arr(4,1)=1.224744871391589049098642d0/rhol**2d0
+     lxyz_arr(1,1,2)=1 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=3 ; lxyz_arr(2,2,2)=1 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=1 ; lxyz_arr(2,3,2)=3 ; lxyz_arr(3,3,2)=0
+     fac_arr(1,2)=-2.449489742783178098197284d0
+     fac_arr(2,2)=-0.408248290463863016366214d0/rhol**2d0
+     fac_arr(3,2)=1.224744871391589049098642d0/rhol**2d0
+     lxyz_arr(1,1,3)=3 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=1 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=1
+     fac_arr(1,3)=-0.408248290463863016366214d0/rhol**2d0
+     fac_arr(2,3)=1.224744871391589049098642d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.1 .and. m.eq.5) then
+     nterm_arr(1)=3
+     nterm_arr(2)=4
+     nterm_arr(3)=2
+     lxyz_arr(1,1,1)=1 ; lxyz_arr(2,1,1)=1 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=3 ; lxyz_arr(2,2,1)=1 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=3 ; lxyz_arr(3,3,1)=0
+     fac_arr(1,1)=-2.449489742783178098197284d0
+     fac_arr(2,1)=1.224744871391589049098642d0/rhol**2d0
+     fac_arr(3,1)=-0.408248290463863016366214d0/rhol**2d0
+     lxyz_arr(1,1,2)=2 ; lxyz_arr(2,1,2)=0 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=0 ; lxyz_arr(2,2,2)=2 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=2 ; lxyz_arr(2,3,2)=2 ; lxyz_arr(3,3,2)=0
+     lxyz_arr(1,4,2)=0 ; lxyz_arr(2,4,2)=4 ; lxyz_arr(3,4,2)=0
+     fac_arr(1,2)=-1.224744871391589049098642d0
+     fac_arr(2,2)=1.224744871391589049098642d0
+     fac_arr(3,2)=1.224744871391589049098642d0/rhol**2d0
+     fac_arr(4,2)=-0.408248290463863016366214d0/rhol**2d0
+     lxyz_arr(1,1,3)=2 ; lxyz_arr(2,1,3)=1 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=0 ; lxyz_arr(2,2,3)=3 ; lxyz_arr(3,2,3)=1
+     fac_arr(1,3)=1.224744871391589049098642d0/rhol**2d0
+     fac_arr(2,3)=-0.408248290463863016366214d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.1 .and. m.eq.6) then
+     nterm_arr(1)=3
+     nterm_arr(2)=3
+     nterm_arr(3)=4
+     lxyz_arr(1,1,1)=1 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=1
+     lxyz_arr(1,2,1)=3 ; lxyz_arr(2,2,1)=0 ; lxyz_arr(3,2,1)=1
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=2 ; lxyz_arr(3,3,1)=1
+     fac_arr(1,1)=2.d0
+     fac_arr(2,1)=-1.d0/rhol**2d0
+     fac_arr(3,1)=rhol**(-2)
+     lxyz_arr(1,1,2)=0 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=1
+     lxyz_arr(1,2,2)=2 ; lxyz_arr(2,2,2)=1 ; lxyz_arr(3,2,2)=1
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=3 ; lxyz_arr(3,3,2)=1
+     fac_arr(1,2)=-2.d0
+     fac_arr(2,2)=-1.d0/rhol**2d0
+     fac_arr(3,2)=rhol**(-2)
+     lxyz_arr(1,1,3)=2 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=0
+     lxyz_arr(1,2,3)=0 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=0
+     lxyz_arr(1,3,3)=2 ; lxyz_arr(2,3,3)=0 ; lxyz_arr(3,3,3)=2
+     lxyz_arr(1,4,3)=0 ; lxyz_arr(2,4,3)=2 ; lxyz_arr(3,4,3)=2
+     fac_arr(1,3)=1.d0
+     fac_arr(2,3)=-1.d0
+     fac_arr(3,3)=-1.d0/rhol**2d0
+     fac_arr(4,3)=rhol**(-2)
+  else if (l.eq.4 .and. i.eq.1 .and. m.eq.7) then
+     nterm_arr(1)=2
+     nterm_arr(2)=2
+     nterm_arr(3)=2
+     lxyz_arr(1,1,1)=0 ; lxyz_arr(2,1,1)=1 ; lxyz_arr(3,1,1)=1
+     lxyz_arr(1,2,1)=2 ; lxyz_arr(2,2,1)=1 ; lxyz_arr(3,2,1)=1
+     fac_arr(1,1)=2.d0
+     fac_arr(2,1)=-2.d0/rhol**2d0
+     lxyz_arr(1,1,2)=1 ; lxyz_arr(2,1,2)=0 ; lxyz_arr(3,1,2)=1
+     lxyz_arr(1,2,2)=1 ; lxyz_arr(2,2,2)=2 ; lxyz_arr(3,2,2)=1
+     fac_arr(1,2)=2.d0
+     fac_arr(2,2)=-2.d0/rhol**2d0
+     lxyz_arr(1,1,3)=1 ; lxyz_arr(2,1,3)=1 ; lxyz_arr(3,1,3)=0
+     lxyz_arr(1,2,3)=1 ; lxyz_arr(2,2,3)=1 ; lxyz_arr(3,2,3)=2
+     fac_arr(1,3)=2.d0
+     fac_arr(2,3)=-2.d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.2 .and. m.eq.1) then
+     nterm_arr(1)=12
+     nterm_arr(2)=9
+     nterm_arr(3)=9
+     lxyz_arr(1,1,1)=4 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=2 ; lxyz_arr(2,2,1)=2 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=0 ; lxyz_arr(2,3,1)=4 ; lxyz_arr(3,3,1)=0
+     lxyz_arr(1,4,1)=2 ; lxyz_arr(2,4,1)=0 ; lxyz_arr(3,4,1)=2
+     lxyz_arr(1,5,1)=0 ; lxyz_arr(2,5,1)=2 ; lxyz_arr(3,5,1)=2
+     lxyz_arr(1,6,1)=0 ; lxyz_arr(2,6,1)=0 ; lxyz_arr(3,6,1)=4
+     lxyz_arr(1,7,1)=6 ; lxyz_arr(2,7,1)=0 ; lxyz_arr(3,7,1)=0
+     lxyz_arr(1,8,1)=4 ; lxyz_arr(2,8,1)=2 ; lxyz_arr(3,8,1)=0
+     lxyz_arr(1,9,1)=2 ; lxyz_arr(2,9,1)=4 ; lxyz_arr(3,9,1)=0
+     lxyz_arr(1,10,1)=4 ; lxyz_arr(2,10,1)=0 ; lxyz_arr(3,10,1)=2
+     lxyz_arr(1,11,1)=2 ; lxyz_arr(2,11,1)=2 ; lxyz_arr(3,11,1)=2
+     lxyz_arr(1,12,1)=2 ; lxyz_arr(2,12,1)=0 ; lxyz_arr(3,12,1)=4
+     fac_arr(1,1)=0.3178208630818641051489253d0
+     fac_arr(2,1)=0.3813850356982369261787104d0
+     fac_arr(3,1)=0.06356417261637282102978506d0
+     fac_arr(4,1)=-0.5720775535473553892680656d0
+     fac_arr(5,1)=-0.1906925178491184630893552d0
+     fac_arr(6,1)=-0.2542566904654912841191402d0
+     fac_arr(7,1)=-0.06356417261637282102978506d0/rhol**2d0
+     fac_arr(8,1)=-0.1271283452327456420595701d0/rhol**2d0
+     fac_arr(9,1)=-0.06356417261637282102978506d0/rhol**2d0
+     fac_arr(10,1)=0.1906925178491184630893552d0/rhol**2d0
+     fac_arr(11,1)=0.1906925178491184630893552d0/rhol**2d0
+     fac_arr(12,1)=0.2542566904654912841191402d0/rhol**2d0
+     lxyz_arr(1,1,2)=3 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=1 ; lxyz_arr(2,2,2)=3 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=1 ; lxyz_arr(2,3,2)=1 ; lxyz_arr(3,3,2)=2
+     lxyz_arr(1,4,2)=5 ; lxyz_arr(2,4,2)=1 ; lxyz_arr(3,4,2)=0
+     lxyz_arr(1,5,2)=3 ; lxyz_arr(2,5,2)=3 ; lxyz_arr(3,5,2)=0
+     lxyz_arr(1,6,2)=1 ; lxyz_arr(2,6,2)=5 ; lxyz_arr(3,6,2)=0
+     lxyz_arr(1,7,2)=3 ; lxyz_arr(2,7,2)=1 ; lxyz_arr(3,7,2)=2
+     lxyz_arr(1,8,2)=1 ; lxyz_arr(2,8,2)=3 ; lxyz_arr(3,8,2)=2
+     lxyz_arr(1,9,2)=1 ; lxyz_arr(2,9,2)=1 ; lxyz_arr(3,9,2)=4
+     fac_arr(1,2)=0.2542566904654912841191402d0
+     fac_arr(2,2)=0.2542566904654912841191402d0
+     fac_arr(3,2)=-0.3813850356982369261787104d0
+     fac_arr(4,2)=-0.06356417261637282102978506d0/rhol**2d0
+     fac_arr(5,2)=-0.1271283452327456420595701d0/rhol**2d0
+     fac_arr(6,2)=-0.06356417261637282102978506d0/rhol**2d0
+     fac_arr(7,2)=0.1906925178491184630893552d0/rhol**2d0
+     fac_arr(8,2)=0.1906925178491184630893552d0/rhol**2d0
+     fac_arr(9,2)=0.2542566904654912841191402d0/rhol**2d0
+     lxyz_arr(1,1,3)=3 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=1 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=1 ; lxyz_arr(2,3,3)=0 ; lxyz_arr(3,3,3)=3
+     lxyz_arr(1,4,3)=5 ; lxyz_arr(2,4,3)=0 ; lxyz_arr(3,4,3)=1
+     lxyz_arr(1,5,3)=3 ; lxyz_arr(2,5,3)=2 ; lxyz_arr(3,5,3)=1
+     lxyz_arr(1,6,3)=1 ; lxyz_arr(2,6,3)=4 ; lxyz_arr(3,6,3)=1
+     lxyz_arr(1,7,3)=3 ; lxyz_arr(2,7,3)=0 ; lxyz_arr(3,7,3)=3
+     lxyz_arr(1,8,3)=1 ; lxyz_arr(2,8,3)=2 ; lxyz_arr(3,8,3)=3
+     lxyz_arr(1,9,3)=1 ; lxyz_arr(2,9,3)=0 ; lxyz_arr(3,9,3)=5
+     fac_arr(1,3)=-0.3813850356982369261787104d0
+     fac_arr(2,3)=-0.3813850356982369261787104d0
+     fac_arr(3,3)=-1.017026761861965136476561d0
+     fac_arr(4,3)=-0.06356417261637282102978506d0/rhol**2d0
+     fac_arr(5,3)=-0.1271283452327456420595701d0/rhol**2d0
+     fac_arr(6,3)=-0.06356417261637282102978506d0/rhol**2d0
+     fac_arr(7,3)=0.1906925178491184630893552d0/rhol**2d0
+     fac_arr(8,3)=0.1906925178491184630893552d0/rhol**2d0
+     fac_arr(9,3)=0.2542566904654912841191402d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.2 .and. m.eq.2) then
+     nterm_arr(1)=9
+     nterm_arr(2)=12
+     nterm_arr(3)=9
+     lxyz_arr(1,1,1)=3 ; lxyz_arr(2,1,1)=1 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=1 ; lxyz_arr(2,2,1)=3 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=1 ; lxyz_arr(3,3,1)=2
+     lxyz_arr(1,4,1)=5 ; lxyz_arr(2,4,1)=1 ; lxyz_arr(3,4,1)=0
+     lxyz_arr(1,5,1)=3 ; lxyz_arr(2,5,1)=3 ; lxyz_arr(3,5,1)=0
+     lxyz_arr(1,6,1)=1 ; lxyz_arr(2,6,1)=5 ; lxyz_arr(3,6,1)=0
+     lxyz_arr(1,7,1)=3 ; lxyz_arr(2,7,1)=1 ; lxyz_arr(3,7,1)=2
+     lxyz_arr(1,8,1)=1 ; lxyz_arr(2,8,1)=3 ; lxyz_arr(3,8,1)=2
+     lxyz_arr(1,9,1)=1 ; lxyz_arr(2,9,1)=1 ; lxyz_arr(3,9,1)=4
+     fac_arr(1,1)=0.2542566904654912841191402d0
+     fac_arr(2,1)=0.2542566904654912841191402d0
+     fac_arr(3,1)=-0.3813850356982369261787104d0
+     fac_arr(4,1)=-0.06356417261637282102978506d0/rhol**2d0
+     fac_arr(5,1)=-0.1271283452327456420595701d0/rhol**2d0
+     fac_arr(6,1)=-0.06356417261637282102978506d0/rhol**2d0
+     fac_arr(7,1)=0.1906925178491184630893552d0/rhol**2d0
+     fac_arr(8,1)=0.1906925178491184630893552d0/rhol**2d0
+     fac_arr(9,1)=0.2542566904654912841191402d0/rhol**2d0
+     lxyz_arr(1,1,2)=4 ; lxyz_arr(2,1,2)=0 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=2 ; lxyz_arr(2,2,2)=2 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=4 ; lxyz_arr(3,3,2)=0
+     lxyz_arr(1,4,2)=2 ; lxyz_arr(2,4,2)=0 ; lxyz_arr(3,4,2)=2
+     lxyz_arr(1,5,2)=0 ; lxyz_arr(2,5,2)=2 ; lxyz_arr(3,5,2)=2
+     lxyz_arr(1,6,2)=0 ; lxyz_arr(2,6,2)=0 ; lxyz_arr(3,6,2)=4
+     lxyz_arr(1,7,2)=4 ; lxyz_arr(2,7,2)=2 ; lxyz_arr(3,7,2)=0
+     lxyz_arr(1,8,2)=2 ; lxyz_arr(2,8,2)=4 ; lxyz_arr(3,8,2)=0
+     lxyz_arr(1,9,2)=0 ; lxyz_arr(2,9,2)=6 ; lxyz_arr(3,9,2)=0
+     lxyz_arr(1,10,2)=2 ; lxyz_arr(2,10,2)=2 ; lxyz_arr(3,10,2)=2
+     lxyz_arr(1,11,2)=0 ; lxyz_arr(2,11,2)=4 ; lxyz_arr(3,11,2)=2
+     lxyz_arr(1,12,2)=0 ; lxyz_arr(2,12,2)=2 ; lxyz_arr(3,12,2)=4
+     fac_arr(1,2)=0.06356417261637282102978506d0
+     fac_arr(2,2)=0.3813850356982369261787104d0
+     fac_arr(3,2)=0.3178208630818641051489253d0
+     fac_arr(4,2)=-0.1906925178491184630893552d0
+     fac_arr(5,2)=-0.5720775535473553892680656d0
+     fac_arr(6,2)=-0.2542566904654912841191402d0
+     fac_arr(7,2)=-0.06356417261637282102978506d0/rhol**2d0
+     fac_arr(8,2)=-0.1271283452327456420595701d0/rhol**2d0
+     fac_arr(9,2)=-0.06356417261637282102978506d0/rhol**2d0
+     fac_arr(10,2)=0.1906925178491184630893552d0/rhol**2d0
+     fac_arr(11,2)=0.1906925178491184630893552d0/rhol**2d0
+     fac_arr(12,2)=0.2542566904654912841191402d0/rhol**2d0
+     lxyz_arr(1,1,3)=2 ; lxyz_arr(2,1,3)=1 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=0 ; lxyz_arr(2,2,3)=3 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=0 ; lxyz_arr(2,3,3)=1 ; lxyz_arr(3,3,3)=3
+     lxyz_arr(1,4,3)=4 ; lxyz_arr(2,4,3)=1 ; lxyz_arr(3,4,3)=1
+     lxyz_arr(1,5,3)=2 ; lxyz_arr(2,5,3)=3 ; lxyz_arr(3,5,3)=1
+     lxyz_arr(1,6,3)=0 ; lxyz_arr(2,6,3)=5 ; lxyz_arr(3,6,3)=1
+     lxyz_arr(1,7,3)=2 ; lxyz_arr(2,7,3)=1 ; lxyz_arr(3,7,3)=3
+     lxyz_arr(1,8,3)=0 ; lxyz_arr(2,8,3)=3 ; lxyz_arr(3,8,3)=3
+     lxyz_arr(1,9,3)=0 ; lxyz_arr(2,9,3)=1 ; lxyz_arr(3,9,3)=5
+     fac_arr(1,3)=-0.3813850356982369261787104d0
+     fac_arr(2,3)=-0.3813850356982369261787104d0
+     fac_arr(3,3)=-1.017026761861965136476561d0
+     fac_arr(4,3)=-0.06356417261637282102978506d0/rhol**2d0
+     fac_arr(5,3)=-0.1271283452327456420595701d0/rhol**2d0
+     fac_arr(6,3)=-0.06356417261637282102978506d0/rhol**2d0
+     fac_arr(7,3)=0.1906925178491184630893552d0/rhol**2d0
+     fac_arr(8,3)=0.1906925178491184630893552d0/rhol**2d0
+     fac_arr(9,3)=0.2542566904654912841191402d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.2 .and. m.eq.3) then
+     nterm_arr(1)=9
+     nterm_arr(2)=9
+     nterm_arr(3)=12
+     lxyz_arr(1,1,1)=3 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=1
+     lxyz_arr(1,2,1)=1 ; lxyz_arr(2,2,1)=2 ; lxyz_arr(3,2,1)=1
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=0 ; lxyz_arr(3,3,1)=3
+     lxyz_arr(1,4,1)=5 ; lxyz_arr(2,4,1)=0 ; lxyz_arr(3,4,1)=1
+     lxyz_arr(1,5,1)=3 ; lxyz_arr(2,5,1)=2 ; lxyz_arr(3,5,1)=1
+     lxyz_arr(1,6,1)=1 ; lxyz_arr(2,6,1)=4 ; lxyz_arr(3,6,1)=1
+     lxyz_arr(1,7,1)=3 ; lxyz_arr(2,7,1)=0 ; lxyz_arr(3,7,1)=3
+     lxyz_arr(1,8,1)=1 ; lxyz_arr(2,8,1)=2 ; lxyz_arr(3,8,1)=3
+     lxyz_arr(1,9,1)=1 ; lxyz_arr(2,9,1)=0 ; lxyz_arr(3,9,1)=5
+     fac_arr(1,1)=0.6227991553292183767329405d0
+     fac_arr(2,1)=0.6227991553292183767329405d0
+     fac_arr(3,1)=0.1037998592215363961221568d0
+     fac_arr(4,1)=-0.1556997888323045941832351d0/rhol**2d0
+     fac_arr(5,1)=-0.3113995776646091883664703d0/rhol**2d0
+     fac_arr(6,1)=-0.1556997888323045941832351d0/rhol**2d0
+     fac_arr(7,1)=-0.05189992961076819806107838d0/rhol**2d0
+     fac_arr(8,1)=-0.05189992961076819806107838d0/rhol**2d0
+     fac_arr(9,1)=0.1037998592215363961221568d0/rhol**2d0
+     lxyz_arr(1,1,2)=2 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=1
+     lxyz_arr(1,2,2)=0 ; lxyz_arr(2,2,2)=3 ; lxyz_arr(3,2,2)=1
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=1 ; lxyz_arr(3,3,2)=3
+     lxyz_arr(1,4,2)=4 ; lxyz_arr(2,4,2)=1 ; lxyz_arr(3,4,2)=1
+     lxyz_arr(1,5,2)=2 ; lxyz_arr(2,5,2)=3 ; lxyz_arr(3,5,2)=1
+     lxyz_arr(1,6,2)=0 ; lxyz_arr(2,6,2)=5 ; lxyz_arr(3,6,2)=1
+     lxyz_arr(1,7,2)=2 ; lxyz_arr(2,7,2)=1 ; lxyz_arr(3,7,2)=3
+     lxyz_arr(1,8,2)=0 ; lxyz_arr(2,8,2)=3 ; lxyz_arr(3,8,2)=3
+     lxyz_arr(1,9,2)=0 ; lxyz_arr(2,9,2)=1 ; lxyz_arr(3,9,2)=5
+     fac_arr(1,2)=0.6227991553292183767329405d0
+     fac_arr(2,2)=0.6227991553292183767329405d0
+     fac_arr(3,2)=0.1037998592215363961221568d0
+     fac_arr(4,2)=-0.1556997888323045941832351d0/rhol**2d0
+     fac_arr(5,2)=-0.3113995776646091883664703d0/rhol**2d0
+     fac_arr(6,2)=-0.1556997888323045941832351d0/rhol**2d0
+     fac_arr(7,2)=-0.05189992961076819806107838d0/rhol**2d0
+     fac_arr(8,2)=-0.05189992961076819806107838d0/rhol**2d0
+     fac_arr(9,2)=0.1037998592215363961221568d0/rhol**2d0
+     lxyz_arr(1,1,3)=4 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=0
+     lxyz_arr(1,2,3)=2 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=0
+     lxyz_arr(1,3,3)=0 ; lxyz_arr(2,3,3)=4 ; lxyz_arr(3,3,3)=0
+     lxyz_arr(1,4,3)=2 ; lxyz_arr(2,4,3)=0 ; lxyz_arr(3,4,3)=2
+     lxyz_arr(1,5,3)=0 ; lxyz_arr(2,5,3)=2 ; lxyz_arr(3,5,3)=2
+     lxyz_arr(1,6,3)=0 ; lxyz_arr(2,6,3)=0 ; lxyz_arr(3,6,3)=4
+     lxyz_arr(1,7,3)=4 ; lxyz_arr(2,7,3)=0 ; lxyz_arr(3,7,3)=2
+     lxyz_arr(1,8,3)=2 ; lxyz_arr(2,8,3)=2 ; lxyz_arr(3,8,3)=2
+     lxyz_arr(1,9,3)=0 ; lxyz_arr(2,9,3)=4 ; lxyz_arr(3,9,3)=2
+     lxyz_arr(1,10,3)=2 ; lxyz_arr(2,10,3)=0 ; lxyz_arr(3,10,3)=4
+     lxyz_arr(1,11,3)=0 ; lxyz_arr(2,11,3)=2 ; lxyz_arr(3,11,3)=4
+     lxyz_arr(1,12,3)=0 ; lxyz_arr(2,12,3)=0 ; lxyz_arr(3,12,3)=6
+     fac_arr(1,3)=0.1556997888323045941832351d0
+     fac_arr(2,3)=0.3113995776646091883664703d0
+     fac_arr(3,3)=0.1556997888323045941832351d0
+     fac_arr(4,3)=0.1556997888323045941832351d0
+     fac_arr(5,3)=0.1556997888323045941832351d0
+     fac_arr(6,3)=-0.5189992961076819806107838d0
+     fac_arr(7,3)=-0.1556997888323045941832351d0/rhol**2d0
+     fac_arr(8,3)=-0.3113995776646091883664703d0/rhol**2d0
+     fac_arr(9,3)=-0.1556997888323045941832351d0/rhol**2d0
+     fac_arr(10,3)=-0.05189992961076819806107838d0/rhol**2d0
+     fac_arr(11,3)=-0.05189992961076819806107838d0/rhol**2d0
+     fac_arr(12,3)=0.1037998592215363961221568d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.2 .and. m.eq.4) then
+     nterm_arr(1)=10
+     nterm_arr(2)=8
+     nterm_arr(3)=7
+     lxyz_arr(1,1,1)=4 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=2 ; lxyz_arr(2,2,1)=2 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=0 ; lxyz_arr(2,3,1)=4 ; lxyz_arr(3,3,1)=0
+     lxyz_arr(1,4,1)=2 ; lxyz_arr(2,4,1)=0 ; lxyz_arr(3,4,1)=2
+     lxyz_arr(1,5,1)=0 ; lxyz_arr(2,5,1)=2 ; lxyz_arr(3,5,1)=2
+     lxyz_arr(1,6,1)=6 ; lxyz_arr(2,6,1)=0 ; lxyz_arr(3,6,1)=0
+     lxyz_arr(1,7,1)=4 ; lxyz_arr(2,7,1)=2 ; lxyz_arr(3,7,1)=0
+     lxyz_arr(1,8,1)=2 ; lxyz_arr(2,8,1)=4 ; lxyz_arr(3,8,1)=0
+     lxyz_arr(1,9,1)=4 ; lxyz_arr(2,9,1)=0 ; lxyz_arr(3,9,1)=2
+     lxyz_arr(1,10,1)=2 ; lxyz_arr(2,10,1)=2 ; lxyz_arr(3,10,1)=2
+     fac_arr(1,1)=0.4103049699311091091141355d0
+     fac_arr(2,1)=-0.4923659639173309309369626d0
+     fac_arr(3,1)=-0.2461829819586654654684813d0
+     fac_arr(4,1)=0.2461829819586654654684813d0
+     fac_arr(5,1)=-0.2461829819586654654684813d0
+     fac_arr(6,1)=-0.08206099398622182182282711d0/rhol**2d0
+     fac_arr(7,1)=0.1641219879724436436456542d0/rhol**2d0
+     fac_arr(8,1)=0.2461829819586654654684813d0/rhol**2d0
+     fac_arr(9,1)=-0.08206099398622182182282711d0/rhol**2d0
+     fac_arr(10,1)=0.2461829819586654654684813d0/rhol**2d0
+     lxyz_arr(1,1,2)=3 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=1 ; lxyz_arr(2,2,2)=3 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=1 ; lxyz_arr(2,3,2)=1 ; lxyz_arr(3,3,2)=2
+     lxyz_arr(1,4,2)=5 ; lxyz_arr(2,4,2)=1 ; lxyz_arr(3,4,2)=0
+     lxyz_arr(1,5,2)=3 ; lxyz_arr(2,5,2)=3 ; lxyz_arr(3,5,2)=0
+     lxyz_arr(1,6,2)=1 ; lxyz_arr(2,6,2)=5 ; lxyz_arr(3,6,2)=0
+     lxyz_arr(1,7,2)=3 ; lxyz_arr(2,7,2)=1 ; lxyz_arr(3,7,2)=2
+     lxyz_arr(1,8,2)=1 ; lxyz_arr(2,8,2)=3 ; lxyz_arr(3,8,2)=2
+     fac_arr(1,2)=-0.3282439759448872872913084d0
+     fac_arr(2,2)=-0.9847319278346618618739253d0
+     fac_arr(3,2)=-0.4923659639173309309369626d0
+     fac_arr(4,2)=-0.08206099398622182182282711d0/rhol**2d0
+     fac_arr(5,2)=0.1641219879724436436456542d0/rhol**2d0
+     fac_arr(6,2)=0.2461829819586654654684813d0/rhol**2d0
+     fac_arr(7,2)=-0.08206099398622182182282711d0/rhol**2d0
+     fac_arr(8,2)=0.2461829819586654654684813d0/rhol**2d0
+     lxyz_arr(1,1,3)=3 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=1 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=5 ; lxyz_arr(2,3,3)=0 ; lxyz_arr(3,3,3)=1
+     lxyz_arr(1,4,3)=3 ; lxyz_arr(2,4,3)=2 ; lxyz_arr(3,4,3)=1
+     lxyz_arr(1,5,3)=1 ; lxyz_arr(2,5,3)=4 ; lxyz_arr(3,5,3)=1
+     lxyz_arr(1,6,3)=3 ; lxyz_arr(2,6,3)=0 ; lxyz_arr(3,6,3)=3
+     lxyz_arr(1,7,3)=1 ; lxyz_arr(2,7,3)=2 ; lxyz_arr(3,7,3)=3
+     fac_arr(1,3)=0.1641219879724436436456542d0
+     fac_arr(2,3)=-0.4923659639173309309369626d0
+     fac_arr(3,3)=-0.08206099398622182182282711d0/rhol**2d0
+     fac_arr(4,3)=0.1641219879724436436456542d0/rhol**2d0
+     fac_arr(5,3)=0.2461829819586654654684813d0/rhol**2d0
+     fac_arr(6,3)=-0.08206099398622182182282711d0/rhol**2d0
+     fac_arr(7,3)=0.2461829819586654654684813d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.2 .and. m.eq.5) then
+     nterm_arr(1)=8
+     nterm_arr(2)=10
+     nterm_arr(3)=7
+     lxyz_arr(1,1,1)=3 ; lxyz_arr(2,1,1)=1 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=1 ; lxyz_arr(2,2,1)=3 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=1 ; lxyz_arr(3,3,1)=2
+     lxyz_arr(1,4,1)=5 ; lxyz_arr(2,4,1)=1 ; lxyz_arr(3,4,1)=0
+     lxyz_arr(1,5,1)=3 ; lxyz_arr(2,5,1)=3 ; lxyz_arr(3,5,1)=0
+     lxyz_arr(1,6,1)=1 ; lxyz_arr(2,6,1)=5 ; lxyz_arr(3,6,1)=0
+     lxyz_arr(1,7,1)=3 ; lxyz_arr(2,7,1)=1 ; lxyz_arr(3,7,1)=2
+     lxyz_arr(1,8,1)=1 ; lxyz_arr(2,8,1)=3 ; lxyz_arr(3,8,1)=2
+     fac_arr(1,1)=-0.9847319278346618618739253d0
+     fac_arr(2,1)=-0.3282439759448872872913084d0
+     fac_arr(3,1)=-0.4923659639173309309369626d0
+     fac_arr(4,1)=0.2461829819586654654684813d0/rhol**2d0
+     fac_arr(5,1)=0.1641219879724436436456542d0/rhol**2d0
+     fac_arr(6,1)=-0.08206099398622182182282711d0/rhol**2d0
+     fac_arr(7,1)=0.2461829819586654654684813d0/rhol**2d0
+     fac_arr(8,1)=-0.08206099398622182182282711d0/rhol**2d0
+     lxyz_arr(1,1,2)=4 ; lxyz_arr(2,1,2)=0 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=2 ; lxyz_arr(2,2,2)=2 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=4 ; lxyz_arr(3,3,2)=0
+     lxyz_arr(1,4,2)=2 ; lxyz_arr(2,4,2)=0 ; lxyz_arr(3,4,2)=2
+     lxyz_arr(1,5,2)=0 ; lxyz_arr(2,5,2)=2 ; lxyz_arr(3,5,2)=2
+     lxyz_arr(1,6,2)=4 ; lxyz_arr(2,6,2)=2 ; lxyz_arr(3,6,2)=0
+     lxyz_arr(1,7,2)=2 ; lxyz_arr(2,7,2)=4 ; lxyz_arr(3,7,2)=0
+     lxyz_arr(1,8,2)=0 ; lxyz_arr(2,8,2)=6 ; lxyz_arr(3,8,2)=0
+     lxyz_arr(1,9,2)=2 ; lxyz_arr(2,9,2)=2 ; lxyz_arr(3,9,2)=2
+     lxyz_arr(1,10,2)=0 ; lxyz_arr(2,10,2)=4 ; lxyz_arr(3,10,2)=2
+     fac_arr(1,2)=-0.2461829819586654654684813d0
+     fac_arr(2,2)=-0.4923659639173309309369626d0
+     fac_arr(3,2)=0.4103049699311091091141355d0
+     fac_arr(4,2)=-0.2461829819586654654684813d0
+     fac_arr(5,2)=0.2461829819586654654684813d0
+     fac_arr(6,2)=0.2461829819586654654684813d0/rhol**2d0
+     fac_arr(7,2)=0.1641219879724436436456542d0/rhol**2d0
+     fac_arr(8,2)=-0.08206099398622182182282711d0/rhol**2d0
+     fac_arr(9,2)=0.2461829819586654654684813d0/rhol**2d0
+     fac_arr(10,2)=-0.08206099398622182182282711d0/rhol**2d0
+     lxyz_arr(1,1,3)=2 ; lxyz_arr(2,1,3)=1 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=0 ; lxyz_arr(2,2,3)=3 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=4 ; lxyz_arr(2,3,3)=1 ; lxyz_arr(3,3,3)=1
+     lxyz_arr(1,4,3)=2 ; lxyz_arr(2,4,3)=3 ; lxyz_arr(3,4,3)=1
+     lxyz_arr(1,5,3)=0 ; lxyz_arr(2,5,3)=5 ; lxyz_arr(3,5,3)=1
+     lxyz_arr(1,6,3)=2 ; lxyz_arr(2,6,3)=1 ; lxyz_arr(3,6,3)=3
+     lxyz_arr(1,7,3)=0 ; lxyz_arr(2,7,3)=3 ; lxyz_arr(3,7,3)=3
+     fac_arr(1,3)=-0.4923659639173309309369626d0
+     fac_arr(2,3)=0.1641219879724436436456542d0
+     fac_arr(3,3)=0.2461829819586654654684813d0/rhol**2d0
+     fac_arr(4,3)=0.1641219879724436436456542d0/rhol**2d0
+     fac_arr(5,3)=-0.08206099398622182182282711d0/rhol**2d0
+     fac_arr(6,3)=0.2461829819586654654684813d0/rhol**2d0
+     fac_arr(7,3)=-0.08206099398622182182282711d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.2 .and. m.eq.6) then
+     nterm_arr(1)=6
+     nterm_arr(2)=6
+     nterm_arr(3)=8
+     lxyz_arr(1,1,1)=3 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=1
+     lxyz_arr(1,2,1)=1 ; lxyz_arr(2,2,1)=0 ; lxyz_arr(3,2,1)=3
+     lxyz_arr(1,3,1)=5 ; lxyz_arr(2,3,1)=0 ; lxyz_arr(3,3,1)=1
+     lxyz_arr(1,4,1)=1 ; lxyz_arr(2,4,1)=4 ; lxyz_arr(3,4,1)=1
+     lxyz_arr(1,5,1)=3 ; lxyz_arr(2,5,1)=0 ; lxyz_arr(3,5,1)=3
+     lxyz_arr(1,6,1)=1 ; lxyz_arr(2,6,1)=2 ; lxyz_arr(3,6,1)=3
+     fac_arr(1,1)=0.8040302522073696603914988d0
+     fac_arr(2,1)=0.4020151261036848301957494d0
+     fac_arr(3,1)=-0.2010075630518424150978747d0/rhol**2d0
+     fac_arr(4,1)=0.2010075630518424150978747d0/rhol**2d0
+     fac_arr(5,1)=-0.2010075630518424150978747d0/rhol**2d0
+     fac_arr(6,1)=0.2010075630518424150978747d0/rhol**2d0
+     lxyz_arr(1,1,2)=0 ; lxyz_arr(2,1,2)=3 ; lxyz_arr(3,1,2)=1
+     lxyz_arr(1,2,2)=0 ; lxyz_arr(2,2,2)=1 ; lxyz_arr(3,2,2)=3
+     lxyz_arr(1,3,2)=4 ; lxyz_arr(2,3,2)=1 ; lxyz_arr(3,3,2)=1
+     lxyz_arr(1,4,2)=0 ; lxyz_arr(2,4,2)=5 ; lxyz_arr(3,4,2)=1
+     lxyz_arr(1,5,2)=2 ; lxyz_arr(2,5,2)=1 ; lxyz_arr(3,5,2)=3
+     lxyz_arr(1,6,2)=0 ; lxyz_arr(2,6,2)=3 ; lxyz_arr(3,6,2)=3
+     fac_arr(1,2)=-0.8040302522073696603914988d0
+     fac_arr(2,2)=-0.4020151261036848301957494d0
+     fac_arr(3,2)=-0.2010075630518424150978747d0/rhol**2d0
+     fac_arr(4,2)=0.2010075630518424150978747d0/rhol**2d0
+     fac_arr(5,2)=-0.2010075630518424150978747d0/rhol**2d0
+     fac_arr(6,2)=0.2010075630518424150978747d0/rhol**2d0
+     lxyz_arr(1,1,3)=4 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=0
+     lxyz_arr(1,2,3)=0 ; lxyz_arr(2,2,3)=4 ; lxyz_arr(3,2,3)=0
+     lxyz_arr(1,3,3)=2 ; lxyz_arr(2,3,3)=0 ; lxyz_arr(3,3,3)=2
+     lxyz_arr(1,4,3)=0 ; lxyz_arr(2,4,3)=2 ; lxyz_arr(3,4,3)=2
+     lxyz_arr(1,5,3)=4 ; lxyz_arr(2,5,3)=0 ; lxyz_arr(3,5,3)=2
+     lxyz_arr(1,6,3)=0 ; lxyz_arr(2,6,3)=4 ; lxyz_arr(3,6,3)=2
+     lxyz_arr(1,7,3)=2 ; lxyz_arr(2,7,3)=0 ; lxyz_arr(3,7,3)=4
+     lxyz_arr(1,8,3)=0 ; lxyz_arr(2,8,3)=2 ; lxyz_arr(3,8,3)=4
+     fac_arr(1,3)=0.2010075630518424150978747d0
+     fac_arr(2,3)=-0.2010075630518424150978747d0
+     fac_arr(3,3)=0.6030226891555272452936241d0
+     fac_arr(4,3)=-0.6030226891555272452936241d0
+     fac_arr(5,3)=-0.2010075630518424150978747d0/rhol**2d0
+     fac_arr(6,3)=0.2010075630518424150978747d0/rhol**2d0
+     fac_arr(7,3)=-0.2010075630518424150978747d0/rhol**2d0
+     fac_arr(8,3)=0.2010075630518424150978747d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.2 .and. m.eq.7) then
+     nterm_arr(1)=6
+     nterm_arr(2)=6
+     nterm_arr(3)=6
+     lxyz_arr(1,1,1)=2 ; lxyz_arr(2,1,1)=1 ; lxyz_arr(3,1,1)=1
+     lxyz_arr(1,2,1)=0 ; lxyz_arr(2,2,1)=3 ; lxyz_arr(3,2,1)=1
+     lxyz_arr(1,3,1)=0 ; lxyz_arr(2,3,1)=1 ; lxyz_arr(3,3,1)=3
+     lxyz_arr(1,4,1)=4 ; lxyz_arr(2,4,1)=1 ; lxyz_arr(3,4,1)=1
+     lxyz_arr(1,5,1)=2 ; lxyz_arr(2,5,1)=3 ; lxyz_arr(3,5,1)=1
+     lxyz_arr(1,6,1)=2 ; lxyz_arr(2,6,1)=1 ; lxyz_arr(3,6,1)=3
+     fac_arr(1,1)=1.206045378311054490587248d0
+     fac_arr(2,1)=0.4020151261036848301957494d0
+     fac_arr(3,1)=0.4020151261036848301957494d0
+     fac_arr(4,1)=-0.4020151261036848301957494d0/rhol**2d0
+     fac_arr(5,1)=-0.4020151261036848301957494d0/rhol**2d0
+     fac_arr(6,1)=-0.4020151261036848301957494d0/rhol**2d0
+     lxyz_arr(1,1,2)=3 ; lxyz_arr(2,1,2)=0 ; lxyz_arr(3,1,2)=1
+     lxyz_arr(1,2,2)=1 ; lxyz_arr(2,2,2)=2 ; lxyz_arr(3,2,2)=1
+     lxyz_arr(1,3,2)=1 ; lxyz_arr(2,3,2)=0 ; lxyz_arr(3,3,2)=3
+     lxyz_arr(1,4,2)=3 ; lxyz_arr(2,4,2)=2 ; lxyz_arr(3,4,2)=1
+     lxyz_arr(1,5,2)=1 ; lxyz_arr(2,5,2)=4 ; lxyz_arr(3,5,2)=1
+     lxyz_arr(1,6,2)=1 ; lxyz_arr(2,6,2)=2 ; lxyz_arr(3,6,2)=3
+     fac_arr(1,2)=0.4020151261036848301957494d0
+     fac_arr(2,2)=1.206045378311054490587248d0
+     fac_arr(3,2)=0.4020151261036848301957494d0
+     fac_arr(4,2)=-0.4020151261036848301957494d0/rhol**2d0
+     fac_arr(5,2)=-0.4020151261036848301957494d0/rhol**2d0
+     fac_arr(6,2)=-0.4020151261036848301957494d0/rhol**2d0
+     lxyz_arr(1,1,3)=3 ; lxyz_arr(2,1,3)=1 ; lxyz_arr(3,1,3)=0
+     lxyz_arr(1,2,3)=1 ; lxyz_arr(2,2,3)=3 ; lxyz_arr(3,2,3)=0
+     lxyz_arr(1,3,3)=1 ; lxyz_arr(2,3,3)=1 ; lxyz_arr(3,3,3)=2
+     lxyz_arr(1,4,3)=3 ; lxyz_arr(2,4,3)=1 ; lxyz_arr(3,4,3)=2
+     lxyz_arr(1,5,3)=1 ; lxyz_arr(2,5,3)=3 ; lxyz_arr(3,5,3)=2
+     lxyz_arr(1,6,3)=1 ; lxyz_arr(2,6,3)=1 ; lxyz_arr(3,6,3)=4
+     fac_arr(1,3)=0.4020151261036848301957494d0
+     fac_arr(2,3)=0.4020151261036848301957494d0
+     fac_arr(3,3)=1.206045378311054490587248d0
+     fac_arr(4,3)=-0.4020151261036848301957494d0/rhol**2d0
+     fac_arr(5,3)=-0.4020151261036848301957494d0/rhol**2d0
+     fac_arr(6,3)=-0.4020151261036848301957494d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.3 .and. m.eq.1) then
+     nterm_arr(1)=20
+     nterm_arr(2)=16
+     nterm_arr(3)=16
+     lxyz_arr(1,1,1)=6 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=4 ; lxyz_arr(2,2,1)=2 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=2 ; lxyz_arr(2,3,1)=4 ; lxyz_arr(3,3,1)=0
+     lxyz_arr(1,4,1)=0 ; lxyz_arr(2,4,1)=6 ; lxyz_arr(3,4,1)=0
+     lxyz_arr(1,5,1)=4 ; lxyz_arr(2,5,1)=0 ; lxyz_arr(3,5,1)=2
+     lxyz_arr(1,6,1)=2 ; lxyz_arr(2,6,1)=2 ; lxyz_arr(3,6,1)=2
+     lxyz_arr(1,7,1)=0 ; lxyz_arr(2,7,1)=4 ; lxyz_arr(3,7,1)=2
+     lxyz_arr(1,8,1)=2 ; lxyz_arr(2,8,1)=0 ; lxyz_arr(3,8,1)=4
+     lxyz_arr(1,9,1)=0 ; lxyz_arr(2,9,1)=2 ; lxyz_arr(3,9,1)=4
+     lxyz_arr(1,10,1)=0 ; lxyz_arr(2,10,1)=0 ; lxyz_arr(3,10,1)=6
+     lxyz_arr(1,11,1)=8 ; lxyz_arr(2,11,1)=0 ; lxyz_arr(3,11,1)=0
+     lxyz_arr(1,12,1)=6 ; lxyz_arr(2,12,1)=2 ; lxyz_arr(3,12,1)=0
+     lxyz_arr(1,13,1)=4 ; lxyz_arr(2,13,1)=4 ; lxyz_arr(3,13,1)=0
+     lxyz_arr(1,14,1)=2 ; lxyz_arr(2,14,1)=6 ; lxyz_arr(3,14,1)=0
+     lxyz_arr(1,15,1)=6 ; lxyz_arr(2,15,1)=0 ; lxyz_arr(3,15,1)=2
+     lxyz_arr(1,16,1)=4 ; lxyz_arr(2,16,1)=2 ; lxyz_arr(3,16,1)=2
+     lxyz_arr(1,17,1)=2 ; lxyz_arr(2,17,1)=4 ; lxyz_arr(3,17,1)=2
+     lxyz_arr(1,18,1)=4 ; lxyz_arr(2,18,1)=0 ; lxyz_arr(3,18,1)=4
+     lxyz_arr(1,19,1)=2 ; lxyz_arr(2,19,1)=2 ; lxyz_arr(3,19,1)=4
+     lxyz_arr(1,20,1)=2 ; lxyz_arr(2,20,1)=0 ; lxyz_arr(3,20,1)=6
+     fac_arr(1,1)=0.06372694925323242808889581d0
+     fac_arr(2,1)=0.1365577483997837744762053d0
+     fac_arr(3,1)=0.08193464903987026468572318d0
+     fac_arr(4,1)=0.009103849893318918298413687d0
+     fac_arr(5,1)=-0.09103849893318918298413687d0
+     fac_arr(6,1)=-0.1092461987198270195809642d0
+     fac_arr(7,1)=-0.01820769978663783659682737d0
+     fac_arr(8,1)=-0.1911808477596972842666874d0
+     fac_arr(9,1)=-0.06372694925323242808889581d0
+     fac_arr(10,1)=-0.03641539957327567319365475d0
+     fac_arr(11,1)=-0.009103849893318918298413687d0/rhol**2d0
+     fac_arr(12,1)=-0.02731154967995675489524106d0/rhol**2d0
+     fac_arr(13,1)=-0.02731154967995675489524106d0/rhol**2d0
+     fac_arr(14,1)=-0.009103849893318918298413687d0/rhol**2d0
+     fac_arr(15,1)=0.01820769978663783659682737d0/rhol**2d0
+     fac_arr(16,1)=0.03641539957327567319365475d0/rhol**2d0
+     fac_arr(17,1)=0.01820769978663783659682737d0/rhol**2d0
+     fac_arr(18,1)=0.06372694925323242808889581d0/rhol**2d0
+     fac_arr(19,1)=0.06372694925323242808889581d0/rhol**2d0
+     fac_arr(20,1)=0.03641539957327567319365475d0/rhol**2d0
+     lxyz_arr(1,1,2)=5 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=3 ; lxyz_arr(2,2,2)=3 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=1 ; lxyz_arr(2,3,2)=5 ; lxyz_arr(3,3,2)=0
+     lxyz_arr(1,4,2)=3 ; lxyz_arr(2,4,2)=1 ; lxyz_arr(3,4,2)=2
+     lxyz_arr(1,5,2)=1 ; lxyz_arr(2,5,2)=3 ; lxyz_arr(3,5,2)=2
+     lxyz_arr(1,6,2)=1 ; lxyz_arr(2,6,2)=1 ; lxyz_arr(3,6,2)=4
+     lxyz_arr(1,7,2)=7 ; lxyz_arr(2,7,2)=1 ; lxyz_arr(3,7,2)=0
+     lxyz_arr(1,8,2)=5 ; lxyz_arr(2,8,2)=3 ; lxyz_arr(3,8,2)=0
+     lxyz_arr(1,9,2)=3 ; lxyz_arr(2,9,2)=5 ; lxyz_arr(3,9,2)=0
+     lxyz_arr(1,10,2)=1 ; lxyz_arr(2,10,2)=7 ; lxyz_arr(3,10,2)=0
+     lxyz_arr(1,11,2)=5 ; lxyz_arr(2,11,2)=1 ; lxyz_arr(3,11,2)=2
+     lxyz_arr(1,12,2)=3 ; lxyz_arr(2,12,2)=3 ; lxyz_arr(3,12,2)=2
+     lxyz_arr(1,13,2)=1 ; lxyz_arr(2,13,2)=5 ; lxyz_arr(3,13,2)=2
+     lxyz_arr(1,14,2)=3 ; lxyz_arr(2,14,2)=1 ; lxyz_arr(3,14,2)=4
+     lxyz_arr(1,15,2)=1 ; lxyz_arr(2,15,2)=3 ; lxyz_arr(3,15,2)=4
+     lxyz_arr(1,16,2)=1 ; lxyz_arr(2,16,2)=1 ; lxyz_arr(3,16,2)=6
+     fac_arr(1,2)=0.05462309935991350979048212d0
+     fac_arr(2,2)=0.1092461987198270195809642d0
+     fac_arr(3,2)=0.05462309935991350979048212d0
+     fac_arr(4,2)=-0.0728307991465513463873095d0
+     fac_arr(5,2)=-0.0728307991465513463873095d0
+     fac_arr(6,2)=-0.1274538985064648561777916d0
+     fac_arr(7,2)=-0.009103849893318918298413687d0/rhol**2d0
+     fac_arr(8,2)=-0.02731154967995675489524106d0/rhol**2d0
+     fac_arr(9,2)=-0.02731154967995675489524106d0/rhol**2d0
+     fac_arr(10,2)=-0.009103849893318918298413687d0/rhol**2d0
+     fac_arr(11,2)=0.01820769978663783659682737d0/rhol**2d0
+     fac_arr(12,2)=0.03641539957327567319365475d0/rhol**2d0
+     fac_arr(13,2)=0.01820769978663783659682737d0/rhol**2d0
+     fac_arr(14,2)=0.06372694925323242808889581d0/rhol**2d0
+     fac_arr(15,2)=0.06372694925323242808889581d0/rhol**2d0
+     fac_arr(16,2)=0.03641539957327567319365475d0/rhol**2d0
+     lxyz_arr(1,1,3)=5 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=3 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=1 ; lxyz_arr(2,3,3)=4 ; lxyz_arr(3,3,3)=1
+     lxyz_arr(1,4,3)=3 ; lxyz_arr(2,4,3)=0 ; lxyz_arr(3,4,3)=3
+     lxyz_arr(1,5,3)=1 ; lxyz_arr(2,5,3)=2 ; lxyz_arr(3,5,3)=3
+     lxyz_arr(1,6,3)=1 ; lxyz_arr(2,6,3)=0 ; lxyz_arr(3,6,3)=5
+     lxyz_arr(1,7,3)=7 ; lxyz_arr(2,7,3)=0 ; lxyz_arr(3,7,3)=1
+     lxyz_arr(1,8,3)=5 ; lxyz_arr(2,8,3)=2 ; lxyz_arr(3,8,3)=1
+     lxyz_arr(1,9,3)=3 ; lxyz_arr(2,9,3)=4 ; lxyz_arr(3,9,3)=1
+     lxyz_arr(1,10,3)=1 ; lxyz_arr(2,10,3)=6 ; lxyz_arr(3,10,3)=1
+     lxyz_arr(1,11,3)=5 ; lxyz_arr(2,11,3)=0 ; lxyz_arr(3,11,3)=3
+     lxyz_arr(1,12,3)=3 ; lxyz_arr(2,12,3)=2 ; lxyz_arr(3,12,3)=3
+     lxyz_arr(1,13,3)=1 ; lxyz_arr(2,13,3)=4 ; lxyz_arr(3,13,3)=3
+     lxyz_arr(1,14,3)=3 ; lxyz_arr(2,14,3)=0 ; lxyz_arr(3,14,3)=5
+     lxyz_arr(1,15,3)=1 ; lxyz_arr(2,15,3)=2 ; lxyz_arr(3,15,3)=5
+     lxyz_arr(1,16,3)=1 ; lxyz_arr(2,16,3)=0 ; lxyz_arr(3,16,3)=7
+     fac_arr(1,3)=-0.03641539957327567319365475d0
+     fac_arr(2,3)=-0.0728307991465513463873095d0
+     fac_arr(3,3)=-0.03641539957327567319365475d0
+     fac_arr(4,3)=-0.2549077970129297123555832d0
+     fac_arr(5,3)=-0.2549077970129297123555832d0
+     fac_arr(6,3)=-0.2184923974396540391619285d0
+     fac_arr(7,3)=-0.009103849893318918298413687d0/rhol**2d0
+     fac_arr(8,3)=-0.02731154967995675489524106d0/rhol**2d0
+     fac_arr(9,3)=-0.02731154967995675489524106d0/rhol**2d0
+     fac_arr(10,3)=-0.009103849893318918298413687d0/rhol**2d0
+     fac_arr(11,3)=0.01820769978663783659682737d0/rhol**2d0
+     fac_arr(12,3)=0.03641539957327567319365475d0/rhol**2d0
+     fac_arr(13,3)=0.01820769978663783659682737d0/rhol**2d0
+     fac_arr(14,3)=0.06372694925323242808889581d0/rhol**2d0
+     fac_arr(15,3)=0.06372694925323242808889581d0/rhol**2d0
+     fac_arr(16,3)=0.03641539957327567319365475d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.3 .and. m.eq.2) then
+     nterm_arr(1)=16
+     nterm_arr(2)=20
+     nterm_arr(3)=16
+     lxyz_arr(1,1,1)=5 ; lxyz_arr(2,1,1)=1 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=3 ; lxyz_arr(2,2,1)=3 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=5 ; lxyz_arr(3,3,1)=0
+     lxyz_arr(1,4,1)=3 ; lxyz_arr(2,4,1)=1 ; lxyz_arr(3,4,1)=2
+     lxyz_arr(1,5,1)=1 ; lxyz_arr(2,5,1)=3 ; lxyz_arr(3,5,1)=2
+     lxyz_arr(1,6,1)=1 ; lxyz_arr(2,6,1)=1 ; lxyz_arr(3,6,1)=4
+     lxyz_arr(1,7,1)=7 ; lxyz_arr(2,7,1)=1 ; lxyz_arr(3,7,1)=0
+     lxyz_arr(1,8,1)=5 ; lxyz_arr(2,8,1)=3 ; lxyz_arr(3,8,1)=0
+     lxyz_arr(1,9,1)=3 ; lxyz_arr(2,9,1)=5 ; lxyz_arr(3,9,1)=0
+     lxyz_arr(1,10,1)=1 ; lxyz_arr(2,10,1)=7 ; lxyz_arr(3,10,1)=0
+     lxyz_arr(1,11,1)=5 ; lxyz_arr(2,11,1)=1 ; lxyz_arr(3,11,1)=2
+     lxyz_arr(1,12,1)=3 ; lxyz_arr(2,12,1)=3 ; lxyz_arr(3,12,1)=2
+     lxyz_arr(1,13,1)=1 ; lxyz_arr(2,13,1)=5 ; lxyz_arr(3,13,1)=2
+     lxyz_arr(1,14,1)=3 ; lxyz_arr(2,14,1)=1 ; lxyz_arr(3,14,1)=4
+     lxyz_arr(1,15,1)=1 ; lxyz_arr(2,15,1)=3 ; lxyz_arr(3,15,1)=4
+     lxyz_arr(1,16,1)=1 ; lxyz_arr(2,16,1)=1 ; lxyz_arr(3,16,1)=6
+     fac_arr(1,1)=0.05462309935991350979048212d0
+     fac_arr(2,1)=0.1092461987198270195809642d0
+     fac_arr(3,1)=0.05462309935991350979048212d0
+     fac_arr(4,1)=-0.0728307991465513463873095d0
+     fac_arr(5,1)=-0.0728307991465513463873095d0
+     fac_arr(6,1)=-0.1274538985064648561777916d0
+     fac_arr(7,1)=-0.009103849893318918298413687d0/rhol**2d0
+     fac_arr(8,1)=-0.02731154967995675489524106d0/rhol**2d0
+     fac_arr(9,1)=-0.02731154967995675489524106d0/rhol**2d0
+     fac_arr(10,1)=-0.009103849893318918298413687d0/rhol**2d0
+     fac_arr(11,1)=0.01820769978663783659682737d0/rhol**2d0
+     fac_arr(12,1)=0.03641539957327567319365475d0/rhol**2d0
+     fac_arr(13,1)=0.01820769978663783659682737d0/rhol**2d0
+     fac_arr(14,1)=0.06372694925323242808889581d0/rhol**2d0
+     fac_arr(15,1)=0.06372694925323242808889581d0/rhol**2d0
+     fac_arr(16,1)=0.03641539957327567319365475d0/rhol**2d0
+     lxyz_arr(1,1,2)=6 ; lxyz_arr(2,1,2)=0 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=4 ; lxyz_arr(2,2,2)=2 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=2 ; lxyz_arr(2,3,2)=4 ; lxyz_arr(3,3,2)=0
+     lxyz_arr(1,4,2)=0 ; lxyz_arr(2,4,2)=6 ; lxyz_arr(3,4,2)=0
+     lxyz_arr(1,5,2)=4 ; lxyz_arr(2,5,2)=0 ; lxyz_arr(3,5,2)=2
+     lxyz_arr(1,6,2)=2 ; lxyz_arr(2,6,2)=2 ; lxyz_arr(3,6,2)=2
+     lxyz_arr(1,7,2)=0 ; lxyz_arr(2,7,2)=4 ; lxyz_arr(3,7,2)=2
+     lxyz_arr(1,8,2)=2 ; lxyz_arr(2,8,2)=0 ; lxyz_arr(3,8,2)=4
+     lxyz_arr(1,9,2)=0 ; lxyz_arr(2,9,2)=2 ; lxyz_arr(3,9,2)=4
+     lxyz_arr(1,10,2)=0 ; lxyz_arr(2,10,2)=0 ; lxyz_arr(3,10,2)=6
+     lxyz_arr(1,11,2)=6 ; lxyz_arr(2,11,2)=2 ; lxyz_arr(3,11,2)=0
+     lxyz_arr(1,12,2)=4 ; lxyz_arr(2,12,2)=4 ; lxyz_arr(3,12,2)=0
+     lxyz_arr(1,13,2)=2 ; lxyz_arr(2,13,2)=6 ; lxyz_arr(3,13,2)=0
+     lxyz_arr(1,14,2)=0 ; lxyz_arr(2,14,2)=8 ; lxyz_arr(3,14,2)=0
+     lxyz_arr(1,15,2)=4 ; lxyz_arr(2,15,2)=2 ; lxyz_arr(3,15,2)=2
+     lxyz_arr(1,16,2)=2 ; lxyz_arr(2,16,2)=4 ; lxyz_arr(3,16,2)=2
+     lxyz_arr(1,17,2)=0 ; lxyz_arr(2,17,2)=6 ; lxyz_arr(3,17,2)=2
+     lxyz_arr(1,18,2)=2 ; lxyz_arr(2,18,2)=2 ; lxyz_arr(3,18,2)=4
+     lxyz_arr(1,19,2)=0 ; lxyz_arr(2,19,2)=4 ; lxyz_arr(3,19,2)=4
+     lxyz_arr(1,20,2)=0 ; lxyz_arr(2,20,2)=2 ; lxyz_arr(3,20,2)=6
+     fac_arr(1,2)=0.009103849893318918298413687d0
+     fac_arr(2,2)=0.08193464903987026468572318d0
+     fac_arr(3,2)=0.1365577483997837744762053d0
+     fac_arr(4,2)=0.06372694925323242808889581d0
+     fac_arr(5,2)=-0.01820769978663783659682737d0
+     fac_arr(6,2)=-0.1092461987198270195809642d0
+     fac_arr(7,2)=-0.09103849893318918298413687d0
+     fac_arr(8,2)=-0.06372694925323242808889581d0
+     fac_arr(9,2)=-0.1911808477596972842666874d0
+     fac_arr(10,2)=-0.03641539957327567319365475d0
+     fac_arr(11,2)=-0.009103849893318918298413687d0/rhol**2d0
+     fac_arr(12,2)=-0.02731154967995675489524106d0/rhol**2d0
+     fac_arr(13,2)=-0.02731154967995675489524106d0/rhol**2d0
+     fac_arr(14,2)=-0.009103849893318918298413687d0/rhol**2d0
+     fac_arr(15,2)=0.01820769978663783659682737d0/rhol**2d0
+     fac_arr(16,2)=0.03641539957327567319365475d0/rhol**2d0
+     fac_arr(17,2)=0.01820769978663783659682737d0/rhol**2d0
+     fac_arr(18,2)=0.06372694925323242808889581d0/rhol**2d0
+     fac_arr(19,2)=0.06372694925323242808889581d0/rhol**2d0
+     fac_arr(20,2)=0.03641539957327567319365475d0/rhol**2d0
+     lxyz_arr(1,1,3)=4 ; lxyz_arr(2,1,3)=1 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=2 ; lxyz_arr(2,2,3)=3 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=0 ; lxyz_arr(2,3,3)=5 ; lxyz_arr(3,3,3)=1
+     lxyz_arr(1,4,3)=2 ; lxyz_arr(2,4,3)=1 ; lxyz_arr(3,4,3)=3
+     lxyz_arr(1,5,3)=0 ; lxyz_arr(2,5,3)=3 ; lxyz_arr(3,5,3)=3
+     lxyz_arr(1,6,3)=0 ; lxyz_arr(2,6,3)=1 ; lxyz_arr(3,6,3)=5
+     lxyz_arr(1,7,3)=6 ; lxyz_arr(2,7,3)=1 ; lxyz_arr(3,7,3)=1
+     lxyz_arr(1,8,3)=4 ; lxyz_arr(2,8,3)=3 ; lxyz_arr(3,8,3)=1
+     lxyz_arr(1,9,3)=2 ; lxyz_arr(2,9,3)=5 ; lxyz_arr(3,9,3)=1
+     lxyz_arr(1,10,3)=0 ; lxyz_arr(2,10,3)=7 ; lxyz_arr(3,10,3)=1
+     lxyz_arr(1,11,3)=4 ; lxyz_arr(2,11,3)=1 ; lxyz_arr(3,11,3)=3
+     lxyz_arr(1,12,3)=2 ; lxyz_arr(2,12,3)=3 ; lxyz_arr(3,12,3)=3
+     lxyz_arr(1,13,3)=0 ; lxyz_arr(2,13,3)=5 ; lxyz_arr(3,13,3)=3
+     lxyz_arr(1,14,3)=2 ; lxyz_arr(2,14,3)=1 ; lxyz_arr(3,14,3)=5
+     lxyz_arr(1,15,3)=0 ; lxyz_arr(2,15,3)=3 ; lxyz_arr(3,15,3)=5
+     lxyz_arr(1,16,3)=0 ; lxyz_arr(2,16,3)=1 ; lxyz_arr(3,16,3)=7
+     fac_arr(1,3)=-0.03641539957327567319365475d0
+     fac_arr(2,3)=-0.0728307991465513463873095d0
+     fac_arr(3,3)=-0.03641539957327567319365475d0
+     fac_arr(4,3)=-0.2549077970129297123555832d0
+     fac_arr(5,3)=-0.2549077970129297123555832d0
+     fac_arr(6,3)=-0.2184923974396540391619285d0
+     fac_arr(7,3)=-0.009103849893318918298413687d0/rhol**2d0
+     fac_arr(8,3)=-0.02731154967995675489524106d0/rhol**2d0
+     fac_arr(9,3)=-0.02731154967995675489524106d0/rhol**2d0
+     fac_arr(10,3)=-0.009103849893318918298413687d0/rhol**2d0
+     fac_arr(11,3)=0.01820769978663783659682737d0/rhol**2d0
+     fac_arr(12,3)=0.03641539957327567319365475d0/rhol**2d0
+     fac_arr(13,3)=0.01820769978663783659682737d0/rhol**2d0
+     fac_arr(14,3)=0.06372694925323242808889581d0/rhol**2d0
+     fac_arr(15,3)=0.06372694925323242808889581d0/rhol**2d0
+     fac_arr(16,3)=0.03641539957327567319365475d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.3 .and. m.eq.3) then
+     nterm_arr(1)=16
+     nterm_arr(2)=16
+     nterm_arr(3)=20
+     lxyz_arr(1,1,1)=5 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=1
+     lxyz_arr(1,2,1)=3 ; lxyz_arr(2,2,1)=2 ; lxyz_arr(3,2,1)=1
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=4 ; lxyz_arr(3,3,1)=1
+     lxyz_arr(1,4,1)=3 ; lxyz_arr(2,4,1)=0 ; lxyz_arr(3,4,1)=3
+     lxyz_arr(1,5,1)=1 ; lxyz_arr(2,5,1)=2 ; lxyz_arr(3,5,1)=3
+     lxyz_arr(1,6,1)=1 ; lxyz_arr(2,6,1)=0 ; lxyz_arr(3,6,1)=5
+     lxyz_arr(1,7,1)=7 ; lxyz_arr(2,7,1)=0 ; lxyz_arr(3,7,1)=1
+     lxyz_arr(1,8,1)=5 ; lxyz_arr(2,8,1)=2 ; lxyz_arr(3,8,1)=1
+     lxyz_arr(1,9,1)=3 ; lxyz_arr(2,9,1)=4 ; lxyz_arr(3,9,1)=1
+     lxyz_arr(1,10,1)=1 ; lxyz_arr(2,10,1)=6 ; lxyz_arr(3,10,1)=1
+     lxyz_arr(1,11,1)=5 ; lxyz_arr(2,11,1)=0 ; lxyz_arr(3,11,1)=3
+     lxyz_arr(1,12,1)=3 ; lxyz_arr(2,12,1)=2 ; lxyz_arr(3,12,1)=3
+     lxyz_arr(1,13,1)=1 ; lxyz_arr(2,13,1)=4 ; lxyz_arr(3,13,1)=3
+     lxyz_arr(1,14,1)=3 ; lxyz_arr(2,14,1)=0 ; lxyz_arr(3,14,1)=5
+     lxyz_arr(1,15,1)=1 ; lxyz_arr(2,15,1)=2 ; lxyz_arr(3,15,1)=5
+     lxyz_arr(1,16,1)=1 ; lxyz_arr(2,16,1)=0 ; lxyz_arr(3,16,1)=7
+     fac_arr(1,1)=0.1337987216011345233133409d0
+     fac_arr(2,1)=0.2675974432022690466266818d0
+     fac_arr(3,1)=0.1337987216011345233133409d0
+     fac_arr(4,1)=0.1189321969787862429451919d0
+     fac_arr(5,1)=0.1189321969787862429451919d0
+     fac_arr(6,1)=-0.01486652462234828036814899d0
+     fac_arr(7,1)=-0.02229978693352242055222348d0/rhol**2d0
+     fac_arr(8,1)=-0.06689936080056726165667044d0/rhol**2d0
+     fac_arr(9,1)=-0.06689936080056726165667044d0/rhol**2d0
+     fac_arr(10,1)=-0.02229978693352242055222348d0/rhol**2d0
+     fac_arr(11,1)=-0.02973304924469656073629797d0/rhol**2d0
+     fac_arr(12,1)=-0.05946609848939312147259594d0/rhol**2d0
+     fac_arr(13,1)=-0.02973304924469656073629797d0/rhol**2d0
+     fac_arr(14,1)=0.007433262311174140184074493d0/rhol**2d0
+     fac_arr(15,1)=0.007433262311174140184074493d0/rhol**2d0
+     fac_arr(16,1)=0.01486652462234828036814899d0/rhol**2d0
+     lxyz_arr(1,1,2)=4 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=1
+     lxyz_arr(1,2,2)=2 ; lxyz_arr(2,2,2)=3 ; lxyz_arr(3,2,2)=1
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=5 ; lxyz_arr(3,3,2)=1
+     lxyz_arr(1,4,2)=2 ; lxyz_arr(2,4,2)=1 ; lxyz_arr(3,4,2)=3
+     lxyz_arr(1,5,2)=0 ; lxyz_arr(2,5,2)=3 ; lxyz_arr(3,5,2)=3
+     lxyz_arr(1,6,2)=0 ; lxyz_arr(2,6,2)=1 ; lxyz_arr(3,6,2)=5
+     lxyz_arr(1,7,2)=6 ; lxyz_arr(2,7,2)=1 ; lxyz_arr(3,7,2)=1
+     lxyz_arr(1,8,2)=4 ; lxyz_arr(2,8,2)=3 ; lxyz_arr(3,8,2)=1
+     lxyz_arr(1,9,2)=2 ; lxyz_arr(2,9,2)=5 ; lxyz_arr(3,9,2)=1
+     lxyz_arr(1,10,2)=0 ; lxyz_arr(2,10,2)=7 ; lxyz_arr(3,10,2)=1
+     lxyz_arr(1,11,2)=4 ; lxyz_arr(2,11,2)=1 ; lxyz_arr(3,11,2)=3
+     lxyz_arr(1,12,2)=2 ; lxyz_arr(2,12,2)=3 ; lxyz_arr(3,12,2)=3
+     lxyz_arr(1,13,2)=0 ; lxyz_arr(2,13,2)=5 ; lxyz_arr(3,13,2)=3
+     lxyz_arr(1,14,2)=2 ; lxyz_arr(2,14,2)=1 ; lxyz_arr(3,14,2)=5
+     lxyz_arr(1,15,2)=0 ; lxyz_arr(2,15,2)=3 ; lxyz_arr(3,15,2)=5
+     lxyz_arr(1,16,2)=0 ; lxyz_arr(2,16,2)=1 ; lxyz_arr(3,16,2)=7
+     fac_arr(1,2)=0.1337987216011345233133409d0
+     fac_arr(2,2)=0.2675974432022690466266818d0
+     fac_arr(3,2)=0.1337987216011345233133409d0
+     fac_arr(4,2)=0.1189321969787862429451919d0
+     fac_arr(5,2)=0.1189321969787862429451919d0
+     fac_arr(6,2)=-0.01486652462234828036814899d0
+     fac_arr(7,2)=-0.02229978693352242055222348d0/rhol**2d0
+     fac_arr(8,2)=-0.06689936080056726165667044d0/rhol**2d0
+     fac_arr(9,2)=-0.06689936080056726165667044d0/rhol**2d0
+     fac_arr(10,2)=-0.02229978693352242055222348d0/rhol**2d0
+     fac_arr(11,2)=-0.02973304924469656073629797d0/rhol**2d0
+     fac_arr(12,2)=-0.05946609848939312147259594d0/rhol**2d0
+     fac_arr(13,2)=-0.02973304924469656073629797d0/rhol**2d0
+     fac_arr(14,2)=0.007433262311174140184074493d0/rhol**2d0
+     fac_arr(15,2)=0.007433262311174140184074493d0/rhol**2d0
+     fac_arr(16,2)=0.01486652462234828036814899d0/rhol**2d0
+     lxyz_arr(1,1,3)=6 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=0
+     lxyz_arr(1,2,3)=4 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=0
+     lxyz_arr(1,3,3)=2 ; lxyz_arr(2,3,3)=4 ; lxyz_arr(3,3,3)=0
+     lxyz_arr(1,4,3)=0 ; lxyz_arr(2,4,3)=6 ; lxyz_arr(3,4,3)=0
+     lxyz_arr(1,5,3)=4 ; lxyz_arr(2,5,3)=0 ; lxyz_arr(3,5,3)=2
+     lxyz_arr(1,6,3)=2 ; lxyz_arr(2,6,3)=2 ; lxyz_arr(3,6,3)=2
+     lxyz_arr(1,7,3)=0 ; lxyz_arr(2,7,3)=4 ; lxyz_arr(3,7,3)=2
+     lxyz_arr(1,8,3)=2 ; lxyz_arr(2,8,3)=0 ; lxyz_arr(3,8,3)=4
+     lxyz_arr(1,9,3)=0 ; lxyz_arr(2,9,3)=2 ; lxyz_arr(3,9,3)=4
+     lxyz_arr(1,10,3)=0 ; lxyz_arr(2,10,3)=0 ; lxyz_arr(3,10,3)=6
+     lxyz_arr(1,11,3)=6 ; lxyz_arr(2,11,3)=0 ; lxyz_arr(3,11,3)=2
+     lxyz_arr(1,12,3)=4 ; lxyz_arr(2,12,3)=2 ; lxyz_arr(3,12,3)=2
+     lxyz_arr(1,13,3)=2 ; lxyz_arr(2,13,3)=4 ; lxyz_arr(3,13,3)=2
+     lxyz_arr(1,14,3)=0 ; lxyz_arr(2,14,3)=6 ; lxyz_arr(3,14,3)=2
+     lxyz_arr(1,15,3)=4 ; lxyz_arr(2,15,3)=0 ; lxyz_arr(3,15,3)=4
+     lxyz_arr(1,16,3)=2 ; lxyz_arr(2,16,3)=2 ; lxyz_arr(3,16,3)=4
+     lxyz_arr(1,17,3)=0 ; lxyz_arr(2,17,3)=4 ; lxyz_arr(3,17,3)=4
+     lxyz_arr(1,18,3)=2 ; lxyz_arr(2,18,3)=0 ; lxyz_arr(3,18,3)=6
+     lxyz_arr(1,19,3)=0 ; lxyz_arr(2,19,3)=2 ; lxyz_arr(3,19,3)=6
+     lxyz_arr(1,20,3)=0 ; lxyz_arr(2,20,3)=0 ; lxyz_arr(3,20,3)=8
+     fac_arr(1,3)=0.02229978693352242055222348d0
+     fac_arr(2,3)=0.06689936080056726165667044d0
+     fac_arr(3,3)=0.06689936080056726165667044d0
+     fac_arr(4,3)=0.02229978693352242055222348d0
+     fac_arr(5,3)=0.08919914773408968220889392d0
+     fac_arr(6,3)=0.1783982954681793644177878d0
+     fac_arr(7,3)=0.08919914773408968220889392d0
+     fac_arr(8,3)=-0.03716631155587070092037247d0
+     fac_arr(9,3)=-0.03716631155587070092037247d0
+     fac_arr(10,3)=-0.1040656723564379625770429d0
+     fac_arr(11,3)=-0.02229978693352242055222348d0/rhol**2d0
+     fac_arr(12,3)=-0.06689936080056726165667044d0/rhol**2d0
+     fac_arr(13,3)=-0.06689936080056726165667044d0/rhol**2d0
+     fac_arr(14,3)=-0.02229978693352242055222348d0/rhol**2d0
+     fac_arr(15,3)=-0.02973304924469656073629797d0/rhol**2d0
+     fac_arr(16,3)=-0.05946609848939312147259594d0/rhol**2d0
+     fac_arr(17,3)=-0.02973304924469656073629797d0/rhol**2d0
+     fac_arr(18,3)=0.007433262311174140184074493d0/rhol**2d0
+     fac_arr(19,3)=0.007433262311174140184074493d0/rhol**2d0
+     fac_arr(20,3)=0.01486652462234828036814899d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.3 .and. m.eq.4) then
+     nterm_arr(1)=18
+     nterm_arr(2)=15
+     nterm_arr(3)=14
+     lxyz_arr(1,1,1)=6 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=4 ; lxyz_arr(2,2,1)=2 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=2 ; lxyz_arr(2,3,1)=4 ; lxyz_arr(3,3,1)=0
+     lxyz_arr(1,4,1)=0 ; lxyz_arr(2,4,1)=6 ; lxyz_arr(3,4,1)=0
+     lxyz_arr(1,5,1)=4 ; lxyz_arr(2,5,1)=0 ; lxyz_arr(3,5,1)=2
+     lxyz_arr(1,6,1)=2 ; lxyz_arr(2,6,1)=2 ; lxyz_arr(3,6,1)=2
+     lxyz_arr(1,7,1)=0 ; lxyz_arr(2,7,1)=4 ; lxyz_arr(3,7,1)=2
+     lxyz_arr(1,8,1)=2 ; lxyz_arr(2,8,1)=0 ; lxyz_arr(3,8,1)=4
+     lxyz_arr(1,9,1)=0 ; lxyz_arr(2,9,1)=2 ; lxyz_arr(3,9,1)=4
+     lxyz_arr(1,10,1)=8 ; lxyz_arr(2,10,1)=0 ; lxyz_arr(3,10,1)=0
+     lxyz_arr(1,11,1)=6 ; lxyz_arr(2,11,1)=2 ; lxyz_arr(3,11,1)=0
+     lxyz_arr(1,12,1)=4 ; lxyz_arr(2,12,1)=4 ; lxyz_arr(3,12,1)=0
+     lxyz_arr(1,13,1)=2 ; lxyz_arr(2,13,1)=6 ; lxyz_arr(3,13,1)=0
+     lxyz_arr(1,14,1)=6 ; lxyz_arr(2,14,1)=0 ; lxyz_arr(3,14,1)=2
+     lxyz_arr(1,15,1)=4 ; lxyz_arr(2,15,1)=2 ; lxyz_arr(3,15,1)=2
+     lxyz_arr(1,16,1)=2 ; lxyz_arr(2,16,1)=4 ; lxyz_arr(3,16,1)=2
+     lxyz_arr(1,17,1)=4 ; lxyz_arr(2,17,1)=0 ; lxyz_arr(3,17,1)=4
+     lxyz_arr(1,18,1)=2 ; lxyz_arr(2,18,1)=2 ; lxyz_arr(3,18,1)=4
+     fac_arr(1,1)=0.08227113772079145865717289d0
+     fac_arr(2,1)=-0.05876509837199389904083778d0
+     fac_arr(3,1)=-0.1762952951159816971225133d0
+     fac_arr(4,1)=-0.03525905902319633942450267d0
+     fac_arr(5,1)=0.1175301967439877980816756d0
+     fac_arr(6,1)=-0.1410362360927853576980107d0
+     fac_arr(7,1)=-0.07051811804639267884900533d0
+     fac_arr(8,1)=0.03525905902319633942450267d0
+     fac_arr(9,1)=-0.03525905902319633942450267d0
+     fac_arr(10,1)=-0.01175301967439877980816756d0/rhol**2d0
+     fac_arr(11,1)=0.01175301967439877980816756d0/rhol**2d0
+     fac_arr(12,1)=0.05876509837199389904083778d0/rhol**2d0
+     fac_arr(13,1)=0.03525905902319633942450267d0/rhol**2d0
+     fac_arr(14,1)=-0.02350603934879755961633511d0/rhol**2d0
+     fac_arr(15,1)=0.04701207869759511923267022d0/rhol**2d0
+     fac_arr(16,1)=0.07051811804639267884900533d0/rhol**2d0
+     fac_arr(17,1)=-0.01175301967439877980816756d0/rhol**2d0
+     fac_arr(18,1)=0.03525905902319633942450267d0/rhol**2d0
+     lxyz_arr(1,1,2)=5 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=3 ; lxyz_arr(2,2,2)=3 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=1 ; lxyz_arr(2,3,2)=5 ; lxyz_arr(3,3,2)=0
+     lxyz_arr(1,4,2)=3 ; lxyz_arr(2,4,2)=1 ; lxyz_arr(3,4,2)=2
+     lxyz_arr(1,5,2)=1 ; lxyz_arr(2,5,2)=3 ; lxyz_arr(3,5,2)=2
+     lxyz_arr(1,6,2)=1 ; lxyz_arr(2,6,2)=1 ; lxyz_arr(3,6,2)=4
+     lxyz_arr(1,7,2)=7 ; lxyz_arr(2,7,2)=1 ; lxyz_arr(3,7,2)=0
+     lxyz_arr(1,8,2)=5 ; lxyz_arr(2,8,2)=3 ; lxyz_arr(3,8,2)=0
+     lxyz_arr(1,9,2)=3 ; lxyz_arr(2,9,2)=5 ; lxyz_arr(3,9,2)=0
+     lxyz_arr(1,10,2)=1 ; lxyz_arr(2,10,2)=7 ; lxyz_arr(3,10,2)=0
+     lxyz_arr(1,11,2)=5 ; lxyz_arr(2,11,2)=1 ; lxyz_arr(3,11,2)=2
+     lxyz_arr(1,12,2)=3 ; lxyz_arr(2,12,2)=3 ; lxyz_arr(3,12,2)=2
+     lxyz_arr(1,13,2)=1 ; lxyz_arr(2,13,2)=5 ; lxyz_arr(3,13,2)=2
+     lxyz_arr(1,14,2)=3 ; lxyz_arr(2,14,2)=1 ; lxyz_arr(3,14,2)=4
+     lxyz_arr(1,15,2)=1 ; lxyz_arr(2,15,2)=3 ; lxyz_arr(3,15,2)=4
+     fac_arr(1,2)=-0.02350603934879755961633511d0
+     fac_arr(2,2)=-0.2350603934879755961633511d0
+     fac_arr(3,2)=-0.211554354139178036547016d0
+     fac_arr(4,2)=-0.09402415739519023846534044d0
+     fac_arr(5,2)=-0.2820724721855707153960213d0
+     fac_arr(6,2)=-0.07051811804639267884900533d0
+     fac_arr(7,2)=-0.01175301967439877980816756d0/rhol**2d0
+     fac_arr(8,2)=0.01175301967439877980816756d0/rhol**2d0
+     fac_arr(9,2)=0.05876509837199389904083778d0/rhol**2d0
+     fac_arr(10,2)=0.03525905902319633942450267d0/rhol**2d0
+     fac_arr(11,2)=-0.02350603934879755961633511d0/rhol**2d0
+     fac_arr(12,2)=0.04701207869759511923267022d0/rhol**2d0
+     fac_arr(13,2)=0.07051811804639267884900533d0/rhol**2d0
+     fac_arr(14,2)=-0.01175301967439877980816756d0/rhol**2d0
+     fac_arr(15,2)=0.03525905902319633942450267d0/rhol**2d0
+     lxyz_arr(1,1,3)=5 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=3 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=1 ; lxyz_arr(2,3,3)=4 ; lxyz_arr(3,3,3)=1
+     lxyz_arr(1,4,3)=3 ; lxyz_arr(2,4,3)=0 ; lxyz_arr(3,4,3)=3
+     lxyz_arr(1,5,3)=1 ; lxyz_arr(2,5,3)=2 ; lxyz_arr(3,5,3)=3
+     lxyz_arr(1,6,3)=7 ; lxyz_arr(2,6,3)=0 ; lxyz_arr(3,6,3)=1
+     lxyz_arr(1,7,3)=5 ; lxyz_arr(2,7,3)=2 ; lxyz_arr(3,7,3)=1
+     lxyz_arr(1,8,3)=3 ; lxyz_arr(2,8,3)=4 ; lxyz_arr(3,8,3)=1
+     lxyz_arr(1,9,3)=1 ; lxyz_arr(2,9,3)=6 ; lxyz_arr(3,9,3)=1
+     lxyz_arr(1,10,3)=5 ; lxyz_arr(2,10,3)=0 ; lxyz_arr(3,10,3)=3
+     lxyz_arr(1,11,3)=3 ; lxyz_arr(2,11,3)=2 ; lxyz_arr(3,11,3)=3
+     lxyz_arr(1,12,3)=1 ; lxyz_arr(2,12,3)=4 ; lxyz_arr(3,12,3)=3
+     lxyz_arr(1,13,3)=3 ; lxyz_arr(2,13,3)=0 ; lxyz_arr(3,13,3)=5
+     lxyz_arr(1,14,3)=1 ; lxyz_arr(2,14,3)=2 ; lxyz_arr(3,14,3)=5
+     fac_arr(1,3)=0.04701207869759511923267022d0
+     fac_arr(2,3)=-0.09402415739519023846534044d0
+     fac_arr(3,3)=-0.1410362360927853576980107d0
+     fac_arr(4,3)=0.04701207869759511923267022d0
+     fac_arr(5,3)=-0.1410362360927853576980107d0
+     fac_arr(6,3)=-0.01175301967439877980816756d0/rhol**2d0
+     fac_arr(7,3)=0.01175301967439877980816756d0/rhol**2d0
+     fac_arr(8,3)=0.05876509837199389904083778d0/rhol**2d0
+     fac_arr(9,3)=0.03525905902319633942450267d0/rhol**2d0
+     fac_arr(10,3)=-0.02350603934879755961633511d0/rhol**2d0
+     fac_arr(11,3)=0.04701207869759511923267022d0/rhol**2d0
+     fac_arr(12,3)=0.07051811804639267884900533d0/rhol**2d0
+     fac_arr(13,3)=-0.01175301967439877980816756d0/rhol**2d0
+     fac_arr(14,3)=0.03525905902319633942450267d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.3 .and. m.eq.5) then
+     nterm_arr(1)=15
+     nterm_arr(2)=18
+     nterm_arr(3)=14
+     lxyz_arr(1,1,1)=5 ; lxyz_arr(2,1,1)=1 ; lxyz_arr(3,1,1)=0
+     lxyz_arr(1,2,1)=3 ; lxyz_arr(2,2,1)=3 ; lxyz_arr(3,2,1)=0
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=5 ; lxyz_arr(3,3,1)=0
+     lxyz_arr(1,4,1)=3 ; lxyz_arr(2,4,1)=1 ; lxyz_arr(3,4,1)=2
+     lxyz_arr(1,5,1)=1 ; lxyz_arr(2,5,1)=3 ; lxyz_arr(3,5,1)=2
+     lxyz_arr(1,6,1)=1 ; lxyz_arr(2,6,1)=1 ; lxyz_arr(3,6,1)=4
+     lxyz_arr(1,7,1)=7 ; lxyz_arr(2,7,1)=1 ; lxyz_arr(3,7,1)=0
+     lxyz_arr(1,8,1)=5 ; lxyz_arr(2,8,1)=3 ; lxyz_arr(3,8,1)=0
+     lxyz_arr(1,9,1)=3 ; lxyz_arr(2,9,1)=5 ; lxyz_arr(3,9,1)=0
+     lxyz_arr(1,10,1)=1 ; lxyz_arr(2,10,1)=7 ; lxyz_arr(3,10,1)=0
+     lxyz_arr(1,11,1)=5 ; lxyz_arr(2,11,1)=1 ; lxyz_arr(3,11,1)=2
+     lxyz_arr(1,12,1)=3 ; lxyz_arr(2,12,1)=3 ; lxyz_arr(3,12,1)=2
+     lxyz_arr(1,13,1)=1 ; lxyz_arr(2,13,1)=5 ; lxyz_arr(3,13,1)=2
+     lxyz_arr(1,14,1)=3 ; lxyz_arr(2,14,1)=1 ; lxyz_arr(3,14,1)=4
+     lxyz_arr(1,15,1)=1 ; lxyz_arr(2,15,1)=3 ; lxyz_arr(3,15,1)=4
+     fac_arr(1,1)=-0.211554354139178036547016d0
+     fac_arr(2,1)=-0.2350603934879755961633511d0
+     fac_arr(3,1)=-0.02350603934879755961633511d0
+     fac_arr(4,1)=-0.2820724721855707153960213d0
+     fac_arr(5,1)=-0.09402415739519023846534044d0
+     fac_arr(6,1)=-0.07051811804639267884900533d0
+     fac_arr(7,1)=0.03525905902319633942450267d0/rhol**2d0
+     fac_arr(8,1)=0.05876509837199389904083778d0/rhol**2d0
+     fac_arr(9,1)=0.01175301967439877980816756d0/rhol**2d0
+     fac_arr(10,1)=-0.01175301967439877980816756d0/rhol**2d0
+     fac_arr(11,1)=0.07051811804639267884900533d0/rhol**2d0
+     fac_arr(12,1)=0.04701207869759511923267022d0/rhol**2d0
+     fac_arr(13,1)=-0.02350603934879755961633511d0/rhol**2d0
+     fac_arr(14,1)=0.03525905902319633942450267d0/rhol**2d0
+     fac_arr(15,1)=-0.01175301967439877980816756d0/rhol**2d0
+     lxyz_arr(1,1,2)=6 ; lxyz_arr(2,1,2)=0 ; lxyz_arr(3,1,2)=0
+     lxyz_arr(1,2,2)=4 ; lxyz_arr(2,2,2)=2 ; lxyz_arr(3,2,2)=0
+     lxyz_arr(1,3,2)=2 ; lxyz_arr(2,3,2)=4 ; lxyz_arr(3,3,2)=0
+     lxyz_arr(1,4,2)=0 ; lxyz_arr(2,4,2)=6 ; lxyz_arr(3,4,2)=0
+     lxyz_arr(1,5,2)=4 ; lxyz_arr(2,5,2)=0 ; lxyz_arr(3,5,2)=2
+     lxyz_arr(1,6,2)=2 ; lxyz_arr(2,6,2)=2 ; lxyz_arr(3,6,2)=2
+     lxyz_arr(1,7,2)=0 ; lxyz_arr(2,7,2)=4 ; lxyz_arr(3,7,2)=2
+     lxyz_arr(1,8,2)=2 ; lxyz_arr(2,8,2)=0 ; lxyz_arr(3,8,2)=4
+     lxyz_arr(1,9,2)=0 ; lxyz_arr(2,9,2)=2 ; lxyz_arr(3,9,2)=4
+     lxyz_arr(1,10,2)=6 ; lxyz_arr(2,10,2)=2 ; lxyz_arr(3,10,2)=0
+     lxyz_arr(1,11,2)=4 ; lxyz_arr(2,11,2)=4 ; lxyz_arr(3,11,2)=0
+     lxyz_arr(1,12,2)=2 ; lxyz_arr(2,12,2)=6 ; lxyz_arr(3,12,2)=0
+     lxyz_arr(1,13,2)=0 ; lxyz_arr(2,13,2)=8 ; lxyz_arr(3,13,2)=0
+     lxyz_arr(1,14,2)=4 ; lxyz_arr(2,14,2)=2 ; lxyz_arr(3,14,2)=2
+     lxyz_arr(1,15,2)=2 ; lxyz_arr(2,15,2)=4 ; lxyz_arr(3,15,2)=2
+     lxyz_arr(1,16,2)=0 ; lxyz_arr(2,16,2)=6 ; lxyz_arr(3,16,2)=2
+     lxyz_arr(1,17,2)=2 ; lxyz_arr(2,17,2)=2 ; lxyz_arr(3,17,2)=4
+     lxyz_arr(1,18,2)=0 ; lxyz_arr(2,18,2)=4 ; lxyz_arr(3,18,2)=4
+     fac_arr(1,2)=-0.03525905902319633942450267d0
+     fac_arr(2,2)=-0.1762952951159816971225133d0
+     fac_arr(3,2)=-0.05876509837199389904083778d0
+     fac_arr(4,2)=0.08227113772079145865717289d0
+     fac_arr(5,2)=-0.07051811804639267884900533d0
+     fac_arr(6,2)=-0.1410362360927853576980107d0
+     fac_arr(7,2)=0.1175301967439877980816756d0
+     fac_arr(8,2)=-0.03525905902319633942450267d0
+     fac_arr(9,2)=0.03525905902319633942450267d0
+     fac_arr(10,2)=0.03525905902319633942450267d0/rhol**2d0
+     fac_arr(11,2)=0.05876509837199389904083778d0/rhol**2d0
+     fac_arr(12,2)=0.01175301967439877980816756d0/rhol**2d0
+     fac_arr(13,2)=-0.01175301967439877980816756d0/rhol**2d0
+     fac_arr(14,2)=0.07051811804639267884900533d0/rhol**2d0
+     fac_arr(15,2)=0.04701207869759511923267022d0/rhol**2d0
+     fac_arr(16,2)=-0.02350603934879755961633511d0/rhol**2d0
+     fac_arr(17,2)=0.03525905902319633942450267d0/rhol**2d0
+     fac_arr(18,2)=-0.01175301967439877980816756d0/rhol**2d0
+     lxyz_arr(1,1,3)=4 ; lxyz_arr(2,1,3)=1 ; lxyz_arr(3,1,3)=1
+     lxyz_arr(1,2,3)=2 ; lxyz_arr(2,2,3)=3 ; lxyz_arr(3,2,3)=1
+     lxyz_arr(1,3,3)=0 ; lxyz_arr(2,3,3)=5 ; lxyz_arr(3,3,3)=1
+     lxyz_arr(1,4,3)=2 ; lxyz_arr(2,4,3)=1 ; lxyz_arr(3,4,3)=3
+     lxyz_arr(1,5,3)=0 ; lxyz_arr(2,5,3)=3 ; lxyz_arr(3,5,3)=3
+     lxyz_arr(1,6,3)=6 ; lxyz_arr(2,6,3)=1 ; lxyz_arr(3,6,3)=1
+     lxyz_arr(1,7,3)=4 ; lxyz_arr(2,7,3)=3 ; lxyz_arr(3,7,3)=1
+     lxyz_arr(1,8,3)=2 ; lxyz_arr(2,8,3)=5 ; lxyz_arr(3,8,3)=1
+     lxyz_arr(1,9,3)=0 ; lxyz_arr(2,9,3)=7 ; lxyz_arr(3,9,3)=1
+     lxyz_arr(1,10,3)=4 ; lxyz_arr(2,10,3)=1 ; lxyz_arr(3,10,3)=3
+     lxyz_arr(1,11,3)=2 ; lxyz_arr(2,11,3)=3 ; lxyz_arr(3,11,3)=3
+     lxyz_arr(1,12,3)=0 ; lxyz_arr(2,12,3)=5 ; lxyz_arr(3,12,3)=3
+     lxyz_arr(1,13,3)=2 ; lxyz_arr(2,13,3)=1 ; lxyz_arr(3,13,3)=5
+     lxyz_arr(1,14,3)=0 ; lxyz_arr(2,14,3)=3 ; lxyz_arr(3,14,3)=5
+     fac_arr(1,3)=-0.1410362360927853576980107d0
+     fac_arr(2,3)=-0.09402415739519023846534044d0
+     fac_arr(3,3)=0.04701207869759511923267022d0
+     fac_arr(4,3)=-0.1410362360927853576980107d0
+     fac_arr(5,3)=0.04701207869759511923267022d0
+     fac_arr(6,3)=0.03525905902319633942450267d0/rhol**2d0
+     fac_arr(7,3)=0.05876509837199389904083778d0/rhol**2d0
+     fac_arr(8,3)=0.01175301967439877980816756d0/rhol**2d0
+     fac_arr(9,3)=-0.01175301967439877980816756d0/rhol**2d0
+     fac_arr(10,3)=0.07051811804639267884900533d0/rhol**2d0
+     fac_arr(11,3)=0.04701207869759511923267022d0/rhol**2d0
+     fac_arr(12,3)=-0.02350603934879755961633511d0/rhol**2d0
+     fac_arr(13,3)=0.03525905902319633942450267d0/rhol**2d0
+     fac_arr(14,3)=-0.01175301967439877980816756d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.3 .and. m.eq.6) then
+     nterm_arr(1)=13
+     nterm_arr(2)=13
+     nterm_arr(3)=16
+     lxyz_arr(1,1,1)=5 ; lxyz_arr(2,1,1)=0 ; lxyz_arr(3,1,1)=1
+     lxyz_arr(1,2,1)=3 ; lxyz_arr(2,2,1)=2 ; lxyz_arr(3,2,1)=1
+     lxyz_arr(1,3,1)=1 ; lxyz_arr(2,3,1)=4 ; lxyz_arr(3,3,1)=1
+     lxyz_arr(1,4,1)=3 ; lxyz_arr(2,4,1)=0 ; lxyz_arr(3,4,1)=3
+     lxyz_arr(1,5,1)=1 ; lxyz_arr(2,5,1)=0 ; lxyz_arr(3,5,1)=5
+     lxyz_arr(1,6,1)=7 ; lxyz_arr(2,6,1)=0 ; lxyz_arr(3,6,1)=1
+     lxyz_arr(1,7,1)=5 ; lxyz_arr(2,7,1)=2 ; lxyz_arr(3,7,1)=1
+     lxyz_arr(1,8,1)=3 ; lxyz_arr(2,8,1)=4 ; lxyz_arr(3,8,1)=1
+     lxyz_arr(1,9,1)=1 ; lxyz_arr(2,9,1)=6 ; lxyz_arr(3,9,1)=1
+     lxyz_arr(1,10,1)=5 ; lxyz_arr(2,10,1)=0 ; lxyz_arr(3,10,1)=3
+     lxyz_arr(1,11,1)=1 ; lxyz_arr(2,11,1)=4 ; lxyz_arr(3,11,1)=3
+     lxyz_arr(1,12,1)=3 ; lxyz_arr(2,12,1)=0 ; lxyz_arr(3,12,1)=5
+     lxyz_arr(1,13,1)=1 ; lxyz_arr(2,13,1)=2 ; lxyz_arr(3,13,1)=5
+     fac_arr(1,1)=0.1727334068350121925245643d0
+     fac_arr(2,1)=0.1151556045566747950163762d0
+     fac_arr(3,1)=-0.05757780227833739750818811d0
+     fac_arr(4,1)=0.2303112091133495900327524d0
+     fac_arr(5,1)=0.05757780227833739750818811d0
+     fac_arr(6,1)=-0.02878890113916869875409405d0/rhol**2d0
+     fac_arr(7,1)=-0.02878890113916869875409405d0/rhol**2d0
+     fac_arr(8,1)=0.02878890113916869875409405d0/rhol**2d0
+     fac_arr(9,1)=0.02878890113916869875409405d0/rhol**2d0
+     fac_arr(10,1)=-0.05757780227833739750818811d0/rhol**2d0
+     fac_arr(11,1)=0.05757780227833739750818811d0/rhol**2d0
+     fac_arr(12,1)=-0.02878890113916869875409405d0/rhol**2d0
+     fac_arr(13,1)=0.02878890113916869875409405d0/rhol**2d0
+     lxyz_arr(1,1,2)=4 ; lxyz_arr(2,1,2)=1 ; lxyz_arr(3,1,2)=1
+     lxyz_arr(1,2,2)=2 ; lxyz_arr(2,2,2)=3 ; lxyz_arr(3,2,2)=1
+     lxyz_arr(1,3,2)=0 ; lxyz_arr(2,3,2)=5 ; lxyz_arr(3,3,2)=1
+     lxyz_arr(1,4,2)=0 ; lxyz_arr(2,4,2)=3 ; lxyz_arr(3,4,2)=3
+     lxyz_arr(1,5,2)=0 ; lxyz_arr(2,5,2)=1 ; lxyz_arr(3,5,2)=5
+     lxyz_arr(1,6,2)=6 ; lxyz_arr(2,6,2)=1 ; lxyz_arr(3,6,2)=1
+     lxyz_arr(1,7,2)=4 ; lxyz_arr(2,7,2)=3 ; lxyz_arr(3,7,2)=1
+     lxyz_arr(1,8,2)=2 ; lxyz_arr(2,8,2)=5 ; lxyz_arr(3,8,2)=1
+     lxyz_arr(1,9,2)=0 ; lxyz_arr(2,9,2)=7 ; lxyz_arr(3,9,2)=1
+     lxyz_arr(1,10,2)=4 ; lxyz_arr(2,10,2)=1 ; lxyz_arr(3,10,2)=3
+     lxyz_arr(1,11,2)=0 ; lxyz_arr(2,11,2)=5 ; lxyz_arr(3,11,2)=3
+     lxyz_arr(1,12,2)=2 ; lxyz_arr(2,12,2)=1 ; lxyz_arr(3,12,2)=5
+     lxyz_arr(1,13,2)=0 ; lxyz_arr(2,13,2)=3 ; lxyz_arr(3,13,2)=5
+     fac_arr(1,2)=0.05757780227833739750818811d0
+     fac_arr(2,2)=-0.1151556045566747950163762d0
+     fac_arr(3,2)=-0.1727334068350121925245643d0
+     fac_arr(4,2)=-0.2303112091133495900327524d0
+     fac_arr(5,2)=-0.05757780227833739750818811d0
+     fac_arr(6,2)=-0.02878890113916869875409405d0/rhol**2d0
+     fac_arr(7,2)=-0.02878890113916869875409405d0/rhol**2d0
+     fac_arr(8,2)=0.02878890113916869875409405d0/rhol**2d0
+     fac_arr(9,2)=0.02878890113916869875409405d0/rhol**2d0
+     fac_arr(10,2)=-0.05757780227833739750818811d0/rhol**2d0
+     fac_arr(11,2)=0.05757780227833739750818811d0/rhol**2d0
+     fac_arr(12,2)=-0.02878890113916869875409405d0/rhol**2d0
+     fac_arr(13,2)=0.02878890113916869875409405d0/rhol**2d0
+     lxyz_arr(1,1,3)=6 ; lxyz_arr(2,1,3)=0 ; lxyz_arr(3,1,3)=0
+     lxyz_arr(1,2,3)=4 ; lxyz_arr(2,2,3)=2 ; lxyz_arr(3,2,3)=0
+     lxyz_arr(1,3,3)=2 ; lxyz_arr(2,3,3)=4 ; lxyz_arr(3,3,3)=0
+     lxyz_arr(1,4,3)=0 ; lxyz_arr(2,4,3)=6 ; lxyz_arr(3,4,3)=0
+     lxyz_arr(1,5,3)=4 ; lxyz_arr(2,5,3)=0 ; lxyz_arr(3,5,3)=2
+     lxyz_arr(1,6,3)=0 ; lxyz_arr(2,6,3)=4 ; lxyz_arr(3,6,3)=2
+     lxyz_arr(1,7,3)=2 ; lxyz_arr(2,7,3)=0 ; lxyz_arr(3,7,3)=4
+     lxyz_arr(1,8,3)=0 ; lxyz_arr(2,8,3)=2 ; lxyz_arr(3,8,3)=4
+     lxyz_arr(1,9,3)=6 ; lxyz_arr(2,9,3)=0 ; lxyz_arr(3,9,3)=2
+     lxyz_arr(1,10,3)=4 ; lxyz_arr(2,10,3)=2 ; lxyz_arr(3,10,3)=2
+     lxyz_arr(1,11,3)=2 ; lxyz_arr(2,11,3)=4 ; lxyz_arr(3,11,3)=2
+     lxyz_arr(1,12,3)=0 ; lxyz_arr(2,12,3)=6 ; lxyz_arr(3,12,3)=2
+     lxyz_arr(1,13,3)=4 ; lxyz_arr(2,13,3)=0 ; lxyz_arr(3,13,3)=4
+     lxyz_arr(1,14,3)=0 ; lxyz_arr(2,14,3)=4 ; lxyz_arr(3,14,3)=4
+     lxyz_arr(1,15,3)=2 ; lxyz_arr(2,15,3)=0 ; lxyz_arr(3,15,3)=6
+     lxyz_arr(1,16,3)=0 ; lxyz_arr(2,16,3)=2 ; lxyz_arr(3,16,3)=6
+     fac_arr(1,3)=0.02878890113916869875409405d0
+     fac_arr(2,3)=0.02878890113916869875409405d0
+     fac_arr(3,3)=-0.02878890113916869875409405d0
+     fac_arr(4,3)=-0.02878890113916869875409405d0
+     fac_arr(5,3)=0.1727334068350121925245643d0
+     fac_arr(6,3)=-0.1727334068350121925245643d0
+     fac_arr(7,3)=0.1439445056958434937704703d0
+     fac_arr(8,3)=-0.1439445056958434937704703d0
+     fac_arr(9,3)=-0.02878890113916869875409405d0/rhol**2d0
+     fac_arr(10,3)=-0.02878890113916869875409405d0/rhol**2d0
+     fac_arr(11,3)=0.02878890113916869875409405d0/rhol**2d0
+     fac_arr(12,3)=0.02878890113916869875409405d0/rhol**2d0
+     fac_arr(13,3)=-0.05757780227833739750818811d0/rhol**2d0
+     fac_arr(14,3)=0.05757780227833739750818811d0/rhol**2d0
+     fac_arr(15,3)=-0.02878890113916869875409405d0/rhol**2d0
+     fac_arr(16,3)=0.02878890113916869875409405d0/rhol**2d0
+  else if (l.eq.4 .and. i.eq.3 .and. m.eq.7) then
+     nterm_arr(1)=12
+     nterm_arr(2)=12
+     nterm_arr(3)=12
+     lxyz_arr(1,1,1)=4 ; lxyz_arr(2,1,1)=1 ; lxyz_arr(3,1,1)=1
+     lxyz_arr(1,2,1)=2 ; lxyz_arr(2,2,1)=3 ; lxyz_arr(3,2,1)=1
+     lxyz_arr(1,3,1)=0 ; lxyz_arr(2,3,1)=5 ; lxyz_arr(3,3,1)=1
+     lxyz_arr(1,4,1)=2 ; lxyz_arr(2,4,1)=1 ; lxyz_arr(3,4,1)=3
+     lxyz_arr(1,5,1)=0 ; lxyz_arr(2,5,1)=3 ; lxyz_arr(3,5,1)=3
+     lxyz_arr(1,6,1)=0 ; lxyz_arr(2,6,1)=1 ; lxyz_arr(3,6,1)=5
+     lxyz_arr(1,7,1)=6 ; lxyz_arr(2,7,1)=1 ; lxyz_arr(3,7,1)=1
+     lxyz_arr(1,8,1)=4 ; lxyz_arr(2,8,1)=3 ; lxyz_arr(3,8,1)=1
+     lxyz_arr(1,9,1)=2 ; lxyz_arr(2,9,1)=5 ; lxyz_arr(3,9,1)=1
+     lxyz_arr(1,10,1)=4 ; lxyz_arr(2,10,1)=1 ; lxyz_arr(3,10,1)=3
+     lxyz_arr(1,11,1)=2 ; lxyz_arr(2,11,1)=3 ; lxyz_arr(3,11,1)=3
+     lxyz_arr(1,12,1)=2 ; lxyz_arr(2,12,1)=1 ; lxyz_arr(3,12,1)=5
+     fac_arr(1,1)=0.2878890113916869875409405d0
+     fac_arr(2,1)=0.3454668136700243850491286d0
+     fac_arr(3,1)=0.05757780227833739750818811d0
+     fac_arr(4,1)=0.3454668136700243850491286d0
+     fac_arr(5,1)=0.1151556045566747950163762d0
+     fac_arr(6,1)=0.05757780227833739750818811d0
+     fac_arr(7,1)=-0.05757780227833739750818811d0/rhol**2d0
+     fac_arr(8,1)=-0.1151556045566747950163762d0/rhol**2d0
+     fac_arr(9,1)=-0.05757780227833739750818811d0/rhol**2d0
+     fac_arr(10,1)=-0.1151556045566747950163762d0/rhol**2d0
+     fac_arr(11,1)=-0.1151556045566747950163762d0/rhol**2d0
+     fac_arr(12,1)=-0.05757780227833739750818811d0/rhol**2d0
+     lxyz_arr(1,1,2)=5 ; lxyz_arr(2,1,2)=0 ; lxyz_arr(3,1,2)=1
+     lxyz_arr(1,2,2)=3 ; lxyz_arr(2,2,2)=2 ; lxyz_arr(3,2,2)=1
+     lxyz_arr(1,3,2)=1 ; lxyz_arr(2,3,2)=4 ; lxyz_arr(3,3,2)=1
+     lxyz_arr(1,4,2)=3 ; lxyz_arr(2,4,2)=0 ; lxyz_arr(3,4,2)=3
+     lxyz_arr(1,5,2)=1 ; lxyz_arr(2,5,2)=2 ; lxyz_arr(3,5,2)=3
+     lxyz_arr(1,6,2)=1 ; lxyz_arr(2,6,2)=0 ; lxyz_arr(3,6,2)=5
+     lxyz_arr(1,7,2)=5 ; lxyz_arr(2,7,2)=2 ; lxyz_arr(3,7,2)=1
+     lxyz_arr(1,8,2)=3 ; lxyz_arr(2,8,2)=4 ; lxyz_arr(3,8,2)=1
+     lxyz_arr(1,9,2)=1 ; lxyz_arr(2,9,2)=6 ; lxyz_arr(3,9,2)=1
+     lxyz_arr(1,10,2)=3 ; lxyz_arr(2,10,2)=2 ; lxyz_arr(3,10,2)=3
+     lxyz_arr(1,11,2)=1 ; lxyz_arr(2,11,2)=4 ; lxyz_arr(3,11,2)=3
+     lxyz_arr(1,12,2)=1 ; lxyz_arr(2,12,2)=2 ; lxyz_arr(3,12,2)=5
+     fac_arr(1,2)=0.05757780227833739750818811d0
+     fac_arr(2,2)=0.3454668136700243850491286d0
+     fac_arr(3,2)=0.2878890113916869875409405d0
+     fac_arr(4,2)=0.1151556045566747950163762d0
+     fac_arr(5,2)=0.3454668136700243850491286d0
+     fac_arr(6,2)=0.05757780227833739750818811d0
+     fac_arr(7,2)=-0.05757780227833739750818811d0/rhol**2d0
+     fac_arr(8,2)=-0.1151556045566747950163762d0/rhol**2d0
+     fac_arr(9,2)=-0.05757780227833739750818811d0/rhol**2d0
+     fac_arr(10,2)=-0.1151556045566747950163762d0/rhol**2d0
+     fac_arr(11,2)=-0.1151556045566747950163762d0/rhol**2d0
+     fac_arr(12,2)=-0.05757780227833739750818811d0/rhol**2d0
+     lxyz_arr(1,1,3)=5 ; lxyz_arr(2,1,3)=1 ; lxyz_arr(3,1,3)=0
+     lxyz_arr(1,2,3)=3 ; lxyz_arr(2,2,3)=3 ; lxyz_arr(3,2,3)=0
+     lxyz_arr(1,3,3)=1 ; lxyz_arr(2,3,3)=5 ; lxyz_arr(3,3,3)=0
+     lxyz_arr(1,4,3)=3 ; lxyz_arr(2,4,3)=1 ; lxyz_arr(3,4,3)=2
+     lxyz_arr(1,5,3)=1 ; lxyz_arr(2,5,3)=3 ; lxyz_arr(3,5,3)=2
+     lxyz_arr(1,6,3)=1 ; lxyz_arr(2,6,3)=1 ; lxyz_arr(3,6,3)=4
+     lxyz_arr(1,7,3)=5 ; lxyz_arr(2,7,3)=1 ; lxyz_arr(3,7,3)=2
+     lxyz_arr(1,8,3)=3 ; lxyz_arr(2,8,3)=3 ; lxyz_arr(3,8,3)=2
+     lxyz_arr(1,9,3)=1 ; lxyz_arr(2,9,3)=5 ; lxyz_arr(3,9,3)=2
+     lxyz_arr(1,10,3)=3 ; lxyz_arr(2,10,3)=1 ; lxyz_arr(3,10,3)=4
+     lxyz_arr(1,11,3)=1 ; lxyz_arr(2,11,3)=3 ; lxyz_arr(3,11,3)=4
+     lxyz_arr(1,12,3)=1 ; lxyz_arr(2,12,3)=1 ; lxyz_arr(3,12,3)=6
+     fac_arr(1,3)=0.05757780227833739750818811d0
+     fac_arr(2,3)=0.1151556045566747950163762d0
+     fac_arr(3,3)=0.05757780227833739750818811d0
+     fac_arr(4,3)=0.3454668136700243850491286d0
+     fac_arr(5,3)=0.3454668136700243850491286d0
+     fac_arr(6,3)=0.2878890113916869875409405d0
+     fac_arr(7,3)=-0.05757780227833739750818811d0/rhol**2d0
+     fac_arr(8,3)=-0.1151556045566747950163762d0/rhol**2d0
+     fac_arr(9,3)=-0.05757780227833739750818811d0/rhol**2d0
+     fac_arr(10,3)=-0.1151556045566747950163762d0/rhol**2d0
+     fac_arr(11,3)=-0.1151556045566747950163762d0/rhol**2d0
+     fac_arr(12,3)=-0.05757780227833739750818811d0/rhol**2d0
+  else
+     stop 'PSP format error'
+  end if
+END SUBROUTINE calc_coeff_derproj
 
 subroutine plr_segs_and_vctrs(plr,nseg_c,nseg_f,nvctr_c,nvctr_f)
   use locregs

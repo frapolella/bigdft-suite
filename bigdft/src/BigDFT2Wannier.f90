@@ -2332,3 +2332,98 @@ subroutine split_vectors_for_parallel(iproc,nproc,nvctr,orbs)
 END SUBROUTINE split_vectors_for_parallel
 
 
+!> Routine which associates to any of the processor a given number of objects
+!! depending of the number of processors and k-points
+subroutine parallel_repartition_with_kpoints(nproc,nkpts,nobj,nobj_par)
+  use module_base
+  implicit none
+  integer, intent(in) :: nkpts,nobj,nproc
+  integer, dimension(0:nproc-1), intent(out) :: nobj_par
+  !local variables
+  integer :: n_i,n_ip,rs_i,N_a,N_b,N_c,ikpt,jproc,i,ntmp
+ !!$  real(gp) :: rtmp
+
+  ! Strategy to divide between k points.
+  ! There is an nproc length to divide into orbs%nkpts segments.
+  ! Segment (ikpt - 1) expand in 0 <= r_i < r_ip <= nproc.
+  ! where r_i and r_ip are real values. There are two possibilities:
+  !  - We can write r_i <= n_i <= n_ip <= r_ip with n_i and n_ip integers ;
+  !  - or r_i <= n_i and n_ip <= r_ip and n_i = n_ip + 1.
+  ! For both cases, we can divide nobj into the partition (real values):
+  !  - N_a = (n_i - r_i)*nobj*nkpts/nproc (the initial part);
+  !  - N_b = max((n_ip - n_i)*nobj*nkpts / nproc, 0) (the naive part, the only one if nkpts is a multiple of nproc);
+  !  - N_c = (r_ip - n_ip) * nobj * orbs%nkpts / nproc (the final part);
+  ! Before going to integer values, we have r_i = (ikpt - 1) * nproc / orbs%nkpts (the naive division)
+  ! and r_ip = (ikpt) * nproc / orbs%nkpts (the segment endpoint)
+  ! So N_a and N_b can be simplified and written instead:
+  !  - N_a = int(nobj * (n_i * orbs%nkpts - (ikpt - 1) * nproc) / nproc);
+  !  - N_c = int(nobj * ((ikpt) * nproc - n_ip * orbs%nkpts) / nproc)
+  !  - N_b = nobj - N_a - N_c 
+  ! After, if N_a > 0, we put this quantity to proc n_i - 1, if N_c > 0
+  ! we put its quantity to proc n_ip ; and finally N_b is distributed
+  ! among [n_i;n_ip[ procs.
+
+  nobj_par(:)=0
+  do ikpt=1,nkpts
+     ! Calculation of n_i and n_ip, rs_i = r_i * orbs%nkpts to avoid rounding.
+     rs_i=(ikpt-1)*nproc !integer variable for rounding purposes
+
+     if (mod(rs_i,nkpts) == 0) then
+        n_i=rs_i/nkpts 
+     else
+        n_i=rs_i/nkpts+1
+     end if
+
+     rs_i=ikpt*nproc
+     n_ip=rs_i/nkpts
+ !!$     print *,'ikpt,ni,nip',ikpt,n_i,n_ip
+     ! Calculation of N_a, N_b and N_c from given n_i and n_ip.
+     if (n_ip >= n_i) then
+        ntmp = (n_i*nkpts-(ikpt-1)*nproc) * nobj
+        if (modulo(ntmp, nproc) == 0) then
+           N_a = ntmp / nproc
+        else
+           N_a = (ntmp - modulo(ntmp, nproc) + nproc) / nproc
+        end if
+ !!$        ntmp=n_i*nkpts-(ikpt-1)*nproc
+ !!$        rtmp=real(nobj,gp)/real(nproc,gp)
+ !!$        rtmp=rtmp*real(ntmp,gp)
+ !!$        N_a=floor(rtmp)
+ !!$        if (iproc == 0) print *,'ikpts,rtmp',ikpt,rtmp
+        ntmp = (ikpt*nproc-n_ip*nkpts) * nobj
+        if (modulo(ntmp, nproc) == 0) then
+           N_c = ntmp / nproc
+        else
+           N_c = (ntmp - modulo(ntmp, nproc) + nproc) / nproc
+        end if
+
+ !!$        ntmp=ikpt*nproc-n_ip*nkpts
+ !!$        rtmp=real(nobj,gp)/real(nproc,gp)
+ !!$        rtmp=rtmp*real(ntmp,gp)
+ !!$        N_c=ceiling(rtmp)
+ !!$        if (iproc == 0) print *,'ikpts,rtmp2',ikpt,rtmp,N_a,N_c
+        !the corrections above are to avoid the 32 bit integer overflow
+        !N_a=nint(real(nobj*(n_i*nkpts-(ikpt-1)*nproc),gp)/real(nproc,gp))
+        !N_c=nint(real(nobj*(ikpt*nproc-n_ip*nkpts),gp)/real(nproc,gp))
+     else
+        N_c=nobj/2
+        N_a=nobj-N_c
+     end if
+     N_b=nobj-N_a-N_c
+     if (N_b == -1) then
+        N_c = N_c - 1
+        N_b = 0
+     end if
+ !!$     write(*,*) ikpt, N_a, N_b, N_c
+     if (nkpts > 1 .and. N_b < n_ip - n_i) stop 'ERROR:parallel_repartion_with_kpoints'
+     !assign to procs the objects.
+     if (N_a>0) nobj_par(n_i-1)=nobj_par(n_i-1)+N_a
+     if (N_b>0) then
+        do i=0,N_b-1
+           jproc=n_i+mod(i,n_ip-n_i)
+           nobj_par(jproc)=nobj_par(jproc)+1
+        end do
+     end if
+     if (N_c>0) nobj_par(n_ip)=nobj_par(n_ip)+N_c
+  end do
+END SUBROUTINE parallel_repartition_with_kpoints
