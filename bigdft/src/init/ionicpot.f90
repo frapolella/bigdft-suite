@@ -20,6 +20,7 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
   use module_base, only: bigdft_mpi
   use numerics
   use f_enums
+  use f_arrays
   use module_types
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use multipole_preserving
@@ -573,7 +574,7 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
            !call box_iter_set_nbox(dpbox%bitp,nbox=gaussian_nbox(rxyz(1,atit%iat),dpbox%bitp%mesh,g))
            do while(box_next_point(dpbox%bitp))
               !r = distance(dpbox%bitp%mesh,dpbox%bitp%rxyz,rxyz(1,atit%iat))
-              xp=gaussian_radial_value(g,rxyz(1,atit%iat),dpbox%bitp)/g%sigma**2
+              xp=gaussian_radial_value(g,rxyz(1,atit%iat),dpbox%bitp)/real(g%sigma)**2
               !error fucntion per volume element for the integration
               !dpbox%bitp%tmp=closest_r(dpbox%bitp%mesh,dpbox%bitp%rxyz,rxyz(1,atit%iat))
               dpbox%bitp%tmp=box_iter_closest_r(dpbox%bitp,rxyz(1,atit%iat))

@@ -555,9 +555,9 @@ subroutine gaussians_to_wavelets_orb(ncplx,lr,hx,hy,hz,kx,ky,kz,G,wfn_gau,psi)
   use module_types
   use gaussians
   use locregs
+  use f_arrays
   use at_domain, only: domain_periodic_dims
   implicit none
-  integer,parameter:: ncplx_g=1 !this is true for NC pseudos
   integer, intent(in) :: ncplx
   real(gp), intent(in) :: hx,hy,hz,kx,ky,kz
   type(locreg_descriptors), intent(in) :: lr
@@ -572,7 +572,7 @@ subroutine gaussians_to_wavelets_orb(ncplx,lr,hx,hy,hz,kx,ky,kz,G,wfn_gau,psi)
 !! integer :: i_stat,i_all,
   integer :: nterms_max,nterms,iterm,n_gau,ml1,mu1,ml2,mu2,ml3,mu3 !n(c) iscoeff
   real(gp) :: rx,ry,rz,gau_cut
-  real(gp),dimension(ncplx_g):: gau_a
+  type(f_scalar) :: gau_a, factor
   integer, dimension(nterm_max) :: lx,ly,lz
   real(gp), dimension(nterm_max) :: fac_arr
   real(wp), allocatable, dimension(:,:,:) :: work
@@ -640,20 +640,23 @@ subroutine gaussians_to_wavelets_orb(ncplx,lr,hx,hy,hz,kx,ky,kz,G,wfn_gau,psi)
               do ig=1,ng
                  do i=1,nterm
                     !print *,iat,ig,i,fac_arr(i),wfn_gau(icoeff),G%xp(1,iexpo+ig-1)
-                    gau_a(1)=G%xp(1,iexpo+ig-1)
+                    gau_a=G%xp(1,iexpo+ig-1)
+                    factor=fac_arr(i)
                     n_gau=lx(i)
-                    call gauss_to_daub_k(hx,kx*hx,ncplx,ncplx_g,ncplx,fac_arr(i),rx,gau_a,n_gau,&
+                    call gauss_to_daub_k(hx,kx*hx,ncplx,ncplx,factor,rx,gau_a,n_gau,&
                          lr%ns1,lr%d%n1,ml1,mu1,&
                          wx(1,0,1,iterm),work,nw,peri(1),gau_cut)
                     !write(*,'(a,2i7,f9.2,i7)') 'iat, m, rx, n1', iat, m, rx, lr%d%n1
                     !print *,'x',gau_a,nterm,ncplx,kx,ky,kz,ml1,mu1,lr%d%n1
+                    factor=wfn_gau(icoeff)
                     n_gau=ly(i)
-                    call gauss_to_daub_k(hy,ky*hy,ncplx,ncplx_g,ncplx,wfn_gau(icoeff),ry,gau_a,n_gau,&
+                    call gauss_to_daub_k(hy,ky*hy,ncplx,ncplx,factor,ry,gau_a,n_gau,&
                          lr%ns2,lr%d%n2,ml2,mu2,&
                          wy(1,0,1,iterm),work,nw,peri(2),gau_cut)
                     !print *,'y',ml2,mu2,lr%d%n2
+                    factor=G%psiat(:,iexpo+ig-1)
                     n_gau=lz(i)
-                    call gauss_to_daub_k(hz,kz*hz,ncplx,ncplx_g,ncplx,G%psiat(:,iexpo+ig-1),rz,gau_a,n_gau,&
+                    call gauss_to_daub_k(hz,kz*hz,ncplx,ncplx,factor,rz,gau_a,n_gau,&
                          lr%ns3,lr%d%n3,ml3,mu3,&
                          wz(1,0,1,iterm),work,nw,peri(3),gau_cut)
                     !print *,'z',ml3,mu3,lr%d%n3
