@@ -21,6 +21,22 @@ PRE_POST = [EVAL, SETUP, INITIALIZATION]
 BUILTIN={
     'n_orb':{PATH:[ ['Total Number of Orbitals']],                                             
 	       PRINT: "Total Number of Orbitals", GLOBAL: True}, 
+    'inp_name':{PATH:[ ['posinp','properties','source',]],                                             
+           PRINT: "source:", GLOBAL: True}, 
+    'xccor':{PATH:[ ['dft','ixc'],['DFT parameters:','XC ID:']],                                             
+           PRINT:"ixc:", GLOBAL: True, FLOAT_SCALAR: True}, 
+    'h_grids':{PATH: [["dft","hgrids"]],                                             
+           PRINT: "hgrids:", GLOBAL: True}, 
+
+    'nspin':{PATH: [["dft","nspin"]],                                             
+           PRINT: "nspin:", GLOBAL: True}, 
+           
+    'mpol':{PATH: [["dft","mpol"]],                                             
+           PRINT: "mpol:", GLOBAL: True}, 
+    'charge':{PATH: [["dft","qcharge"]],                                             
+           PRINT: "qcharge:", GLOBAL: True}, 
+    'r_mult':{PATH: [["dft","rmult"]],                                             
+           PRINT: "rmult:", GLOBAL: True},        
     'astruct': {PATH: [ ['Atomic structure']]},
     'data_directory': {PATH: [ ['Data Writing directory']]},
     'dipole': {PATH: [ ['Electric Dipole Moment (AU)', 'P vector']],
