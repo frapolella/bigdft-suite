@@ -436,6 +436,81 @@ class BigDFTool(object):
             pv[target] = msys[target].purity_indicator
 
         return msys
+        
+    def fragment_bond_order(self, sys, fragid1, fragid2, log, kxs=None):
+        """
+        Computes "bond order" between two fragments using the method of Mayer.
+        For two atomic fragments, this would describe the bond multiplicity of
+        the covalent bond. For general fragments, this remains open...
+
+        Args:
+          sys (BigDFT.Fragments.System): the system containing the fragments
+            of interest
+          fragid1 (str): the first fragment.
+          fragid2 (str): the second fragment.
+          log (BigDFT.Logfiles.Logfile): the log describing a calculation.
+          kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
+            computed to reduce I/O time.
+
+        Return:
+          (float): a measure of the bond multiplicity.
+        """
+        from scipy.sparse.linalg import norm
+        from os.path import join
+        from Spillage import MatrixMetadata
+
+        if kxs is None:
+            kxs = self.get_matrix_kxs(log)
+
+        # Get the metadata
+        data_dir = _get_datadir(log)
+        metadatafile = join(data_dir, "sparsematrix_metadata.dat")
+        metadata = MatrixMetadata(metadatafile)
+
+        frag_indices = metadata.get_frag_indices(sys)
+        idx1 = frag_indices[fragid1]
+        idx2 = frag_indices[fragid2]
+
+        smat = kxs[:, idx1]
+        smat = smat[idx2, :]
+
+        return sum(x**2 for x in smat.data)
+
+    def fragment_population(self, sys, fragid, log, kxs=None):
+        """
+        Performs Mulliken population analysis on a fragment, in case charges
+        haven't been computed by doing a multipole analysis.
+
+        Args:
+          sys (BigDFT.Fragments.System): the system containing the fragment
+            of interest
+          frag (str): the fragment to compute the charge of.
+          log (BigDFT.Logfiles.Logfile): the log describing a calculation.
+          kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
+            computed to reduce I/O time.
+
+        Return:
+          (float): a measure of the bond multiplicity.
+        """
+        from numpy import trace
+        from os.path import join
+        from Spillage import MatrixMetadata
+
+        if kxs is None:
+            kxs = self.get_matrix_kxs(log)
+
+        # Get the metadata
+        data_dir = _get_datadir(log)
+        metadatafile = join(data_dir, "sparsematrix_metadata.dat")
+        metadata = MatrixMetadata(metadatafile)
+
+        frag_indices = metadata.get_frag_indices(sys)
+        indices = frag_indices[fragid]
+
+        smat = kxs[:, indices]
+        smat = smat[indices, :]
+
+        return sum(x.nel for x in sys[fragid]) - trace(smat.todense())
 
 
 def _compute_purity_values(kxs, charges, frag_indices):
