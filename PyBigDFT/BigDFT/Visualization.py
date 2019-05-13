@@ -36,17 +36,17 @@ def generate_vmd_script(system, geomfile, outfile, fragcolors=None):
     modid = 1
     atomstart = 0
     atomend = 0
-    for fragid, frag in system.values():
+    for fragid, frag in system.items():
         atomstart = atomend
         atomend = atomstart + len(frag)
         if not fragid in fragcolors:
             continue
         outstr += "mol addrep 0\n"
-        base += """mol modselect """ + str(modid) + """ 0 index """
-        base += " ".join([str(x) for x in range(atomstart, atomend)])
-        base += "\n"
-        base += """mol modcolor """
-        base += str(modid) + """ 0 ColorID """ + fragcolors[fragid] + """\n"""
+        outstr += """mol modselect """ + str(modid) + """ 0 index """
+        outstr += " ".join([str(x) for x in range(atomstart, atomend)])
+        outstr += "\n"
+        outstr += """mol modcolor """
+        outstr += str(modid) + """ 0 ColorID """ + fragcolors[fragid] + """\n"""
         modid += 1
 
     # Finally, write to file.
