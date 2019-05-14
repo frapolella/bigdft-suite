@@ -4,14 +4,15 @@ general descriptions of a singel atom.
 '''
 try:
     from collections.abc import MutableMapping
-except:
+except ImportError:
     from collections import MutableMapping
 from futile.Utils import write as safe_print
 
 AU_to_A = 0.52917721092
 MULTIPOLE_ANALYSIS_KEYS = ['q0', 'q1', 'q2',
                            'sigma', 'multipole character']
-PROTECTED_KEYS = MULTIPOLE_ANALYSIS_KEYS + ["frag"] + ["r", "units", 'force','velocity']
+PROTECTED_KEYS = MULTIPOLE_ANALYSIS_KEYS + \
+    ["frag"] + ["r", "units", 'force', 'velocity']
 
 
 def nzion(sym):
@@ -131,7 +132,7 @@ class Atom(MutableMapping):
         # Correct the charge
         if correct_charge and "q0" in self and "nzion" in mp:
             self["q0"][0] += mp["nzion"]
-            self['multipole character']='net'
+            self['multipole character'] = 'net'
 
     def get_force(self):
         """
@@ -271,7 +272,7 @@ def _GetSymbol(atom):
         return atom['sym']
 
     for k in ks:
-        if k not in PROTECTED_KEYS and type(atom[k]) == type([]):
+        if k not in PROTECTED_KEYS and isinstance(atom[k], list):
             if len(atom[k]) == 3:
                 return k
 

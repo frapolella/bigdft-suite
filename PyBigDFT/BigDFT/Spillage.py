@@ -27,8 +27,6 @@ class MatrixMetadata:
             # Read the first line
             matinfo = next(ifile).split()
             self.matdim, natoms, ntypes = [int(x) for x in matinfo[:3]]
-            # Units
-            units = next(ifile).split()[0]
             # skip geocode
             line = next(ifile)
             # skip shift?
@@ -59,16 +57,12 @@ class MatrixMetadata:
         of a system.
 
         Args:
-          system (Fragments.System): the set of fragments to get the indices of.
+          system (Fragments.System): the set of fragments to get the indices
+            of.
 
         Return:
           (dict): a mapping from fragment to indices.
         """
-
-        from numpy import array
-        from numpy.linalg import norm
-
-        # Now we associate this information with fragments.
         frag_indices = {}
         for fragid in system:
             frag_indices[fragid] = []
@@ -77,7 +71,6 @@ class MatrixMetadata:
             for aj in system[fragid].atoms:
                 for ai in self.atoms:
                     if aj == ai:
-                        found = True
                         temp_ind += ai["indices"]
                         break
             frag_indices[fragid] = sorted(temp_ind)
@@ -96,8 +89,10 @@ def compute_spillage_values(sinvxh, sinvxh2, frag_indices, target):
       target (int): which fragment is the target fragment.
 
     Returns:
-      (tuple): ``H2F``,``HGHF``, where the first contribution is the target value that the sum of the other contribution should reach.
-            Such second term is the interaction spillage between the target and each fragment.
+      (tuple): ``H2F``,``HGHF``, where the first contribution is the target
+        value that the sum of the other contribution should reach.
+        Such second term is the interaction spillage between the target and
+        each fragment.
     """
     from numpy import trace
     indices_f = frag_indices[target]
@@ -127,7 +122,7 @@ def compute_spillage_values(sinvxh, sinvxh2, frag_indices, target):
         right_t = trace(right_mat.todense())
         spillage_values[id_g] = right_t / denom_t
 
-    return left_t/denom_t,spillage_values
+    return left_t / denom_t, spillage_values
 
 
 def serial_compute_spillbase(sfile, hfile):
@@ -144,8 +139,6 @@ def serial_compute_spillbase(sfile, hfile):
        (scipy.sparse.csc, scipy.sparse.csc): (S^-1 * H), (S^-1 * H)^2
     """
     from scipy.sparse.linalg import inv
-    from scipy.sparse import csc_matrix
-    from scipy.io import mmread
 
     # Read from file
     smat = _read_ccs(sfile)
@@ -157,6 +150,7 @@ def serial_compute_spillbase(sfile, hfile):
     sinvxh2 = sinvxh.dot(sinvxh)
 
     return sinvxh, sinvxh2
+
 
 def serial_compute_puritybase(sfile, dfile):
     """
@@ -171,14 +165,12 @@ def serial_compute_puritybase(sfile, dfile):
     Returns:
       (scipy.sparse.csc, scipy.sparse.csc): K*S
     """
-    from scipy.sparse import csc_matrix
-    from scipy.io import mmread
-
     # Read from file
     smat = _read_ccs(sfile)
     dmat = _read_ccs(dfile)
 
     return dmat.dot(smat)
+
 
 def _read_ccs(fname):
     """

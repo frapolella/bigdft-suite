@@ -62,7 +62,7 @@ class BigDFTool(object):
 
         # Executables
         bigdftroot = environ['BIGDFT_ROOT']
-        #environ['OMP_NUM_THREADS'] = str(omp)
+        # environ['OMP_NUM_THREADS'] = str(omp)
         if not mpi_run:
             mpi_run = environ["BIGDFT_MPIRUN"]
 
@@ -154,9 +154,6 @@ class BigDFTool(object):
           fragments we will use.
           log (Logfile): instance of a Logfile class
         """
-        from os.path import join
-        from os import remove
-
         mp_data = self._run_fragment_multipoles(log, system)
 
         # Update multipoles and purity values.
@@ -260,7 +257,7 @@ class BigDFTool(object):
 
             # Read from file
             kxs = csc_matrix(mmread(options["outfile"]))
-        else: # Compute serially with python
+        else:  # Compute serially with python
             # First convert to ccs matrix format
             soutfile = join(data_dir, "overlap_sparse.ccs")
             if not isfile(soutfile):
@@ -410,7 +407,6 @@ class BigDFTool(object):
         msys = deepcopy(system)
         kxs = self.get_matrix_kxs(log)
 
-
         self.run_compute_purity(msys, log, kxs=kxs)
         pv = {k: v.purity_indicator for k, v in msys.items()}
 
@@ -436,7 +432,7 @@ class BigDFTool(object):
             pv[target] = msys[target].purity_indicator
 
         return msys
-        
+
     def fragment_bond_order(self, sys, fragid1, fragid2, log, kxs=None):
         """
         Computes "bond order" between two fragments using the method of Mayer.
@@ -455,7 +451,6 @@ class BigDFTool(object):
         Return:
           (float): a measure of the bond multiplicity.
         """
-        from scipy.sparse.linalg import norm
         from os.path import join
         from Spillage import MatrixMetadata
 

@@ -8,7 +8,7 @@ provided by it.
 from futile.Utils import write as safe_print
 try:
     from collections.abc import MutableMapping, MutableSequence
-except:
+except ImportError:
     from collections import MutableMapping, MutableSequence
 
 
@@ -111,7 +111,6 @@ class RotoTranslation():
     def dot(self, pos):
         "Apply the rototranslations on the set of positions provided by pos"
         import wahba as w
-        import numpy as np
         if self.t is None:
             res = w.apply_R(self.R, pos)
         elif self.R is None:
@@ -156,13 +155,13 @@ class Fragment(MutableSequence):
     posinp (dict): the posinp style dictionary from a logfile/input file.
 
     .. todo::
-       Define and describe if this API is also suitable for solid-state fragments
+       Define and describe if this API is also suitable for solid-state
+         fragments
 
     """
 
     def __init__(self, atomlist=None, xyzfile=None, posinp=None):
         from Atom import Atom
-        from XYZ import XYZReader
         self.atoms = []
 
         # insert atoms.
@@ -288,19 +287,19 @@ class Fragment(MutableSequence):
 
     def ellipsoid(self, center=0.0):
         import numpy as np
-        I = np.mat(np.zeros(9).reshape(3, 3))
+        Imat = np.mat(np.zeros(9).reshape(3, 3))
         for at in self:
             rxyz = np.array(at.get_position()) - center
-            I[0, 0] += rxyz[0]**2  # rxyz[1]**2+rxyz[2]**2
-            I[1, 1] += rxyz[1]**2  # rxyz[0]**2+rxyz[2]**2
-            I[2, 2] += rxyz[2]**2  # rxyz[1]**2+rxyz[0]**2
-            I[0, 1] += rxyz[1] * rxyz[0]
-            I[1, 0] += rxyz[1] * rxyz[0]
-            I[0, 2] += rxyz[2] * rxyz[0]
-            I[2, 0] += rxyz[2] * rxyz[0]
-            I[1, 2] += rxyz[2] * rxyz[1]
-            I[2, 1] += rxyz[2] * rxyz[1]
-        return I
+            Imat[0, 0] += rxyz[0]**2  # rxyz[1]**2+rxyz[2]**2
+            Imat[1, 1] += rxyz[1]**2  # rxyz[0]**2+rxyz[2]**2
+            Imat[2, 2] += rxyz[2]**2  # rxyz[1]**2+rxyz[0]**2
+            Imat[0, 1] += rxyz[1] * rxyz[0]
+            Imat[1, 0] += rxyz[1] * rxyz[0]
+            Imat[0, 2] += rxyz[2] * rxyz[0]
+            Imat[2, 0] += rxyz[2] * rxyz[0]
+            Imat[1, 2] += rxyz[2] * rxyz[1]
+            Imat[2, 1] += rxyz[2] * rxyz[1]
+        return Imat
 
     def fragment_transformation(self, frag2):
         """
@@ -354,8 +353,8 @@ class Fragment(MutableSequence):
         Shift.invert()
         self.transform(Shift)
         # now the centroid is zero
-        I = self.ellipsoid()
-        w, v = eig(I)
+        Imat = self.ellipsoid()
+        w, v = eig(Imat)
         Redress = Rotation(v.T)
         self.transform(Redress)
         # now the principal axis of inertia are on the coordinate axis
@@ -454,7 +453,7 @@ class Fragment(MutableSequence):
 
         Rt (RotoTranslation): the transformation to apply.
         """
-        from numpy import mat, array
+        from numpy import mat
         for at in self:
             pos = mat(at.get_position("bohr"))
             pos2 = Rt.dot(pos)
@@ -486,9 +485,10 @@ def system_from_log(log, fragmentation=None):
     full_system[name] = Fragment(posinp=posinp)
 
     # provide the atomic information on the system
-    if hasattr(log,'electrostatic_multipoles'):
+    if hasattr(log, 'electrostatic_multipoles'):
         full_system.set_atom_multipoles(log)
-        if hasattr(log,'forces'): full_system.set_atom_forces(log)
+        if hasattr(log, 'forces'):
+            full_system.set_atom_forces(log)
 
     # now we may defragment the system according to the provided scheme
     if fragmentation == 'full':
@@ -500,11 +500,12 @@ def system_from_log(log, fragmentation=None):
         return atomic_system
     else:
         frag_dict = {}
-        for iat, tupl in enumerate(zip(posinp['positions'], full_system[name])):
+        for iat, tupl in enumerate(zip(posinp['positions'],
+                                       full_system[name])):
             at, obj = tupl
             fragid = at.get('frag', 'ATOM:' + str(iat))
-            if isinstance(fragid, list ):
-                fragid =  str(fragid[0])+':'+str(fragid[1])
+            if isinstance(fragid, list):
+                fragid = str(fragid[0]) + ':' + str(fragid[1])
             if fragid not in frag_dict:
                 frag_dict[fragid] = [obj]
             else:
@@ -608,13 +609,16 @@ class System(MutableMapping):
     def get_posinp(self, units='angstroem'):
         """
         Provide the dictionary which has to be passed to the ``posinp`` value
-        of the :meth:`run` method of  the :class:`~BigDFT.Calculators.SystemCalculator` class instance.
+        of the :meth:`run` method of  the
+        :class:`~BigDFT.Calculators.SystemCalculator` class instance.
 
         Args:
            units (str): The units of the file. May be "angstroem" or "bohr".
         """
-        return {'units': units, 'positions': [{at.sym: at.get_position(units), 'frag': list(GetFragTuple(frag))}
-                                              for frag in self for at in self[frag]]}
+        pos = [{at.sym: at.get_position(units),
+                'frag': list(GetFragTuple(frag))}
+               for frag in self for at in self[frag]]
+        return {'units': units, 'positions': pos}
 
     def plot_purity(self, ax, minval=0):
         """
@@ -707,18 +711,8 @@ class System(MutableMapping):
             on (to ensure a matching order of atoms).
         """
         from yaml import dump
-        from numpy import array
-
-        #log_frag = Fragment(logfile.astruct["positions"])
-        # Set the units
-        # for at in log_frag:
-        #    at["units"] = logfile.astruct["units"]
-        # Handle the rigid shift
-        #shiftval = logfile.astruct["Rigid Shift Applied (AU)"]
-        #shiftval = array([float(x) for x in shiftval])
 
         # Extract the indices
-        #lookup = self._compute_matching(log_frag, shiftval)
         mp = logfile.electrostatic_multipoles
         lookup = self._compute_matching(mp["values"])
         outlist = []

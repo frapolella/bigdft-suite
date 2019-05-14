@@ -24,7 +24,7 @@ class VSimVisualizer():
         # v_sim.basic_parseConfigFiles()
 
     def show(self):
-        from gi.repository import GLib
+        # from gi.repository import GLib
         self.loop.run()
 
     def colorize_by_fragments(self):
@@ -41,7 +41,8 @@ class VSimVisualizer():
 
     def colorizer_script(self, filename):
         import inspect
-        towrite = ['scene = v_sim.UiMainClass.getDefaultRendering().getGlScene()',
+        towrite = ['scene = ' +
+                   'v_sim.UiMainClass.getDefaultRendering().getGlScene()',
                    'data = scene.getData()']
         for line in inspect.getsource(self._scene_colorizer).split('\n')[1:]:
             towrite.append(line.lstrip(' '))
@@ -85,7 +86,7 @@ def generate_vmd_script(system, geomfile, outfile, fragcolors=None):
     for fragid, frag in system.items():
         atomstart = atomend
         atomend = atomstart + len(frag)
-        if not fragid in fragcolors:
+        if fragid not in fragcolors:
             continue
         outstr += "mol addrep 0\n"
         outstr += """mol modselect """ + str(modid) + """ 0 index """
