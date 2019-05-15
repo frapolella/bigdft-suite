@@ -27,6 +27,8 @@ class MatrixMetadata:
             # Read the first line
             matinfo = next(ifile).split()
             self.matdim, natoms, ntypes = [int(x) for x in matinfo[:3]]
+            # Units
+            next(ifile)
             # skip geocode
             line = next(ifile)
             # skip shift?
