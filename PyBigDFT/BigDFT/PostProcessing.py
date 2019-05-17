@@ -507,6 +507,30 @@ class BigDFTool(object):
 
         return sum(x.nel for x in sys[fragid]) - trace(smat.todense())
 
+    def compute_fragment_smiles(self, frag):
+        """
+        Computes the SMILES representation of a given fragment.
+
+        This uses openbabel, so you need to either have written it on your
+        path or to have built BigDFT with the openbabel option.
+
+        Args:
+          frag (BigDFT.Fragments.Fragment): the fragment to compute the
+            representation of.
+
+        Return:
+          (str): the smiles representation of this molecule.
+        """
+        from BigDFT.XYZ import write_pdb
+        from tempfile import NamedTemporaryFile
+        from subprocess import check_output
+
+        with NamedTemporaryFile() as ftemp:
+            fname = ftemp.name
+
+        write_pdb(fname, frag)
+        return check_output(["obabel", "-ipdb", fname, "-osmi"]).split()[0]
+
 
 def _compute_purity_values(kxs, charges, frag_indices):
     """

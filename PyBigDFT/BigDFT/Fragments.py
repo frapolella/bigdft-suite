@@ -161,7 +161,7 @@ class Fragment(MutableSequence):
     """
 
     def __init__(self, atomlist=None, xyzfile=None, posinp=None):
-        from Atom import Atom
+        from BigDFT.Atom import Atom
         self.atoms = []
 
         # insert atoms.
