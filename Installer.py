@@ -200,6 +200,7 @@ class BigDFTInstaller():
     def get_rcfile(self,rcfile):
         """Determine the rcfile"""
         import os
+        from six.moves import input
         #see if the environment variables BIGDFT_CFG is present
         self.rcfile = ''
         if rcfile is not None:
@@ -251,6 +252,7 @@ class BigDFTInstaller():
 
     def print_present_configuration(self):
         import  os
+        from six.moves import input
         indent = ' '*2
         print('Configuration chosen for the Installer:')
         print(indent + 'Hostname:',self.hostname)
