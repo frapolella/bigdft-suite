@@ -531,6 +531,33 @@ class BigDFTool(object):
         write_pdb(fname, frag)
         return check_output(["obabel", "-ipdb", fname, "-osmi"]).split()[0]
 
+    def compare_smiles(self, smiles1, smiles2):
+        """
+        Computes a similarity score between two smiles representations.
+
+        This uses openbabel, so you need to either have written it on your
+        path or to have built BigDFT with the openbabel option.
+
+        Args:
+          smiles1 (str): the first smiles string.
+          smiles2 (str): the second smiles string.
+
+        Return:
+          (float): the similarity score.
+        """
+        from subprocess import check_output
+
+        with open("temp1.smi", "w") as ftemp:
+            ftemp.write(smiles1)
+            fname1 = ftemp.name
+        with open("temp2.smi", "w") as ftemp:
+            ftemp.write(smiles2)
+            fname2 = ftemp.name
+
+        output = check_output(["obabel", fname1, fname2, "-ofpt"])
+        output = [x for x in output.split("\n") if "Tanimoto" in x][0]
+        return float(output.split()[-1])
+
 
 def _compute_purity_values(kxs, charges, frag_indices):
     """
