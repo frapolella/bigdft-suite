@@ -2379,6 +2379,8 @@ contains
           in%lin%coeff_factor = val
        case (DELTA_PNRM)
           in%lin%delta_pnrm = val
+       case (DIAG_START)
+          in%lin%diag_start = val
        !!case (PEXSI_NPOLES)
        !!   in%lin%pexsi_npoles = val
        !!case (PEXSI_MUMIN)
@@ -2980,9 +2982,6 @@ contains
     in%lin%dmin_hist_highaccuracy = min(in%lin%dmin_hist_highaccuracy, in%lin%nItdmin_highaccuracy)
     in%lin%DIIS_hist_lowaccur=min(in%lin%DIIS_hist_lowaccur,in%lin%nItBasis_lowaccuracy)
     in%lin%DIIS_hist_highaccur=min(in%lin%DIIS_hist_highaccur,in%lin%nItBasis_highaccuracy)
-
-    ! not sure whether to actually make this an input variable or not so just set to false for now
-    in%lin%diag_start=.false.
 
     call f_release_routine()
   END SUBROUTINE input_analyze
