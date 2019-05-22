@@ -787,12 +787,12 @@ module get_kernel
                  !!        write(2300+iproc,'(a,2i9,es13.5)') 'iorb, jorb, basis_overlap_mat%matrix(jorb,iorb,ispin)', iorb, jorb, basis_overlap_mat%matrix(jorb,iorb,ispin)
                  !!    end do
                  !!end do
-                 do iorb=1,norbx
-                     do jorb=1,basis_overlap%nfvctr
-                         write(2400+iproc,'(a,3i9,es13.5)') 'ispin, iorb, jorb, coeff(jorb,iorb)', &
-                              ispin, iorb, jorb, coeff(jorb,iorb,ispin)
-                     end do
-                 end do
+                 !!do iorb=1,norbx
+                 !!    do jorb=1,basis_overlap%nfvctr
+                 !!        write(2400+iproc,'(a,3i9,es13.5)') 'ispin, iorb, jorb, coeff(jorb,iorb)', &
+                 !!             ispin, iorb, jorb, coeff(jorb,iorb,ispin)
+                 !!    end do
+                 !!end do
                  !!call dgemm('n', 'n', basis_orbs%norbp, norb, basis_orbs%norb, 1.d0, basis_overlap_mat%matrix(basis_orbs%isorb+1,1,1), &
                  !!     basis_orbs%norb, coeff(1,1), basis_orbs%norb, 0.d0, coeff_tmp, basis_orbs%norbp)
                  call dgemm('n', 'n', basis_overlap%nfvctrp, norbx, basis_overlap%nfvctr, &
@@ -807,12 +807,12 @@ module get_kernel
                  !!     basis_orbs%norb, coeff_tmp, basis_orbs%norbp, 0.d0, ovrlp_coeff, norb)
                  call dgemm('t', 'n', norbx, norbx, basis_overlap%nfvctrp, 1.d0, coeff(basis_overlap%isfvctr+1,1,ispin), &
                       basis_overlap%nfvctr, coeff_tmp, basis_overlap%nfvctrp, 0.d0, ovrlp_coeff, norbx)
-                 do iorb=1,norbx
-                     do jorb=1,norbx
-                         write(2200+iproc,'(a,i3,3x,2i9,es13.5)') 'ispin, iorb, jorb, ovrlp_coeff(jorb,iorb)', &
-                             ispin, iorb, jorb, ovrlp_coeff(jorb,iorb)
-                     end do
-                 end do
+                 !!do iorb=1,norbx
+                 !!    do jorb=1,norbx
+                 !!        write(2200+iproc,'(a,i3,3x,2i9,es13.5)') 'ispin, iorb, jorb, ovrlp_coeff(jorb,iorb)', &
+                 !!            ispin, iorb, jorb, ovrlp_coeff(jorb,iorb)
+                 !!    end do
+                 !!end do
               else
                  call f_zero(ovrlp_coeff)
               end if
