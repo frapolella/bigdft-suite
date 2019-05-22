@@ -181,7 +181,7 @@ contains
     info_reformat => info // REASONS_KEY
 
     reformat_needed=.false.
-    if (any(abs(dest_llr%mesh_coarse%hgrids /= src_llr%mesh_coarse%hgrids) > 1.0d-6)) then
+    if (any(abs(dest_llr%mesh_coarse%hgrids - src_llr%mesh_coarse%hgrids) > 1.0d-6)) then
        reformat_needed=.true.
        call increment(info_reformat//HGRIDS)
     end if
