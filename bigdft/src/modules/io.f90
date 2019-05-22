@@ -73,7 +73,7 @@ module io
       type(local_zone_descriptors), intent(in) :: Lzd
       real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
       real(wp), dimension(npsidim), intent(in) :: psi  ! Should be the real linear dimension and not the global
-      real(wp), dimension(nfvctr,orbs%norb), intent(in) :: coeff
+      real(wp), dimension(nfvctr,orbs%norbu,orbs%nspin), intent(in) :: coeff
       character(len=*), intent(in) :: filename
       !Local variables
       logical :: binary, is_etsf
@@ -147,7 +147,7 @@ module io
            !open(99, file=filename//'_coeff.bin', status='unknown',form='unformatted')
            !end if
           call writeLinearCoefficients(unitwf,.not. binary,at%astruct%nat,rxyz,orbs%norb,&
-               nelec,nfvctr,coeff,orbs%eval)
+               nelec,nfvctr,orbs%nspin,coeff,orbs%eval)
           call f_close(unitwf)
        end if
          call cpu_time(tr1)
@@ -204,11 +204,12 @@ module io
       real(kind=8), intent(in) :: neighbour_cutoff
       !Local variables
       integer :: ncount1,ncount_rate,ncount_max,iorb,ncount2,iorb_out,ispinor,ilr,shift,ii,iat
-      integer :: jorb,jlr,isforb,isfat,ifrag,ifrag_ref,iforb,iiorb,iorbp,iiat,unitwf,ityp,iatt
+      integer :: jorb,jlr,isforb,isfat,ifrag,ifrag_ref,iforb,iiorb,iorbp,iiat,unitwf,ityp,iatt,ispin
       integer :: onwhichatom_frag,ifr,iatf,ntmb_frag_and_env,nelec_frag,ifr_ref,ia,ja,io,jo,unitm,iatnf
       integer :: num_neighbours_tot, num_after, num_before, jat
       integer, allocatable, dimension(:,:) :: map_frag_and_env, frag_map   
-      real(kind=8), allocatable, dimension(:,:) :: coeff_frag, kernel_frag, rxyz_frag
+      real(kind=8), allocatable, dimension(:,:,:) :: coeff_frag, kernel_frag
+      real(kind=8), allocatable, dimension(:,:) ::  rxyz_frag
       real(kind=8), allocatable, dimension(:) :: eval_frag
       real(kind=4) :: tr0,tr1
       real(kind=8) :: tel
@@ -453,9 +454,12 @@ module io
                kernel_orthog => linmat%kernel_%matrix
             !end if
 
-            coeff_frag=f_malloc0((/ref_frags(ifrag_ref)%fbasis%forbs%norb,ref_frags(ifrag_ref)%fbasis%forbs%norb/),id='coeff_frag')
-            do io=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-               coeff_frag(io,io)=kernel_orthog(frag_map(io,1),frag_map(io,1),1)!ispin)
+            coeff_frag=f_malloc0((/ref_frags(ifrag_ref)%fbasis%forbs%norb,ref_frags(ifrag_ref)%fbasis%forbs%norbu,&
+                 ref_frags(ifrag_ref)%fbasis%forbs%nspin/),id='coeff_frag')
+            do ispin=1,ref_frags(ifrag_ref)%fbasis%forbs%nspin
+              do io=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
+                 coeff_frag(io,io,ispin)=kernel_orthog(frag_map(io,1),frag_map(io,1),ispin)
+              end do
             end do
    
             ! want this to make sense also
@@ -492,7 +496,7 @@ module io
 
                call writeLinearCoefficients(unitwf, (iformat == WF_FORMAT_PLAIN), ref_frags(ifrag_ref)%astruct_frg%nat, &
                     rxyz_frag, ref_frags(ifrag_ref)%fbasis%forbs%norb, nelec_frag, &
-                    ref_frags(ifrag_ref)%fbasis%forbs%norb, coeff_frag, eval_frag)
+                    ref_frags(ifrag_ref)%fbasis%forbs%norbu, ref_frags(ifrag_ref)%fbasis%forbs%nspin, coeff_frag, eval_frag)
 
                !call writeLinearCoefficients(unitwf,(iformat == WF_FORMAT_PLAIN),ref_frags(ifrag_ref)%astruct_frg%nat,&
                !     rxyz(:,isfat+1:isfat+ref_frags(ifrag_ref)%astruct_frg%nat),ref_frags(ifrag_ref)%fbasis%forbs%norb,&
@@ -1207,7 +1211,7 @@ module io
     end subroutine read_linear_matrix_dense
 
 
-    subroutine io_read_descr_coeff(unitwf, formatted, norb_old, ntmb_old, &
+    subroutine io_read_descr_coeff(unitwf, formatted, norb_old, ntmb_old, nspin_old, &
            & lstat, error, nat, rxyz_old)
         use module_base
         use module_types
@@ -1215,7 +1219,7 @@ module io
         implicit none
         integer, intent(in) :: unitwf
         logical, intent(in) :: formatted
-        integer, intent(out) :: norb_old, ntmb_old
+        integer, intent(out) :: norb_old, ntmb_old, nspin_old
         logical, intent(out) :: lstat
         character(len =256), intent(out) :: error
         ! Optional arguments
@@ -1228,7 +1232,7 @@ module io
         lstat = .false.
         write(error, "(A)") "cannot read coeff description."
         if (formatted) then
-           read(unitwf,*,iostat=i_stat) ntmb_old, norb_old
+           read(unitwf,*,iostat=i_stat) ntmb_old, norb_old, nspin_old
            if (i_stat /= 0) return
            !write(*,*) 'reading ',nat,' atomic positions'
            if (present(nat) .And. present(rxyz_old)) then
@@ -1252,7 +1256,7 @@ module io
            !read(unitwf,*,iostat=i_stat) i, iat
            !if (i_stat /= 0) return
         else
-           read(unitwf,iostat=i_stat) ntmb_old, norb_old
+           read(unitwf,iostat=i_stat) ntmb_old, norb_old, nspin_old
            if (i_stat /= 0) return
            if (present(nat) .And. present(rxyz_old)) then
               read(unitwf,iostat=i_stat) nat_
@@ -1279,16 +1283,16 @@ module io
     END SUBROUTINE io_read_descr_coeff
 
 
-    subroutine read_coeff_minbasis(unitwf,useFormattedInput,iproc,ntmb,norb_old,nfvctr,coeff,eval,nat,rxyz_old)
+    subroutine read_coeff_minbasis(unitwf,useFormattedInput,iproc,ntmb,norb_old,nfvctr,nspin,coeff,eval,nat,rxyz_old)
       use module_base
       use module_types
       !use internal_io
       use yaml_output
       implicit none
       logical, intent(in) :: useFormattedInput
-      integer, intent(in) :: unitwf,iproc,ntmb,nfvctr
+      integer, intent(in) :: unitwf,iproc,ntmb,nfvctr,nspin
       integer, intent(out) :: norb_old
-      real(wp), dimension(nfvctr,ntmb), intent(out) :: coeff
+      real(wp), dimension(nfvctr,nfvctr,nspin), intent(out) :: coeff
       real(wp), dimension(ntmb), intent(out) :: eval
       integer, optional, intent(in) :: nat
       real(gp), dimension(:,:), optional, intent(out) :: rxyz_old
@@ -1297,57 +1301,69 @@ module io
       character(len = 256) :: error
       logical :: lstat
       integer :: i_stat
-      integer :: ntmb_old, i1, i2,i,j,iorb,iorb_old
+      integer :: ntmb_old, i1, i2, i, j, iorb, iorb_old, nspin_old, ispin, is
       real(wp) :: tt
     
-      call io_read_descr_coeff(unitwf, useFormattedInput, norb_old, ntmb_old, &
+      call io_read_descr_coeff(unitwf, useFormattedInput, norb_old, ntmb_old, nspin_old, &
            & lstat, error, nat, rxyz_old)
       if (.not. lstat) call io_error(trim(error))
     
-      if (ntmb_old /= ntmb) then
+      if (ntmb_old /= nfvctr) then
          if (iproc == 0) write(error,"(A)") 'error in read coeffs, ntmb_old/=ntmb'
+         call io_error(trim(error))
+      end if
+
+      if (nspin_old /= nspin) then
+         if (iproc == 0) write(error,"(A)") 'error in read coeffs, nspin_old/=nspin'
          call io_error(trim(error))
       end if
     
       ! read the eigenvalues
       if (useFormattedInput) then
-         do iorb=1,ntmb
-            read(unitwf,*,iostat=i_stat) iorb_old,eval(iorb)
-            if (iorb_old /= iorb) stop 'read_coeff_minbasis'
-         enddo
+         do ispin=1,nspin
+            do iorb=1,nfvctr
+               read(unitwf,*,iostat=i_stat) is,iorb_old,eval(iorb+(ispin-1)*nfvctr)
+               if (iorb_old /= iorb) stop 'read_coeff_minbasis'
+            end do
+         end do
       else 
-         do iorb=1,ntmb
-            read(unitwf,iostat=i_stat) iorb_old,eval(iorb)
-            if (iorb_old /= iorb) stop 'read_coeff_minbasis'
-         enddo
+         do ispin=1,nspin
+            do iorb=1,nfvctr
+               read(unitwf,iostat=i_stat) is,iorb_old,eval(iorb+(ispin-1)*nfvctr)
+              if (iorb_old /= iorb) stop 'read_coeff_minbasis'
+            end do
+         end do
          if (i_stat /= 0) stop 'Problem reading the eigenvalues'
       end if
     
       !if (iproc == 0) write(*,*) 'coefficients need NO reformatting'
     
       ! Now read the coefficients
-      do i = 1, ntmb
-         do j = 1,nfvctr
-            if (useFormattedInput) then
-               read(unitwf,*,iostat=i_stat) i1,i2,tt
-            else
-               read(unitwf,iostat=i_stat) i1,i2,tt
-            end if
-            if (i_stat /= 0) stop 'Problem reading the coefficients'
-            coeff(j,i) = tt  
+      do ispin = 1, nspin
+         do i = 1, nfvctr
+            do j = 1,nfvctr
+               if (useFormattedInput) then
+                  read(unitwf,*,iostat=i_stat) is,i1,i2,tt
+               else
+                  read(unitwf,iostat=i_stat) is,i1,i2,tt
+               end if
+               if (i_stat /= 0) stop 'Problem reading the coefficients'
+               coeff(j,i,ispin) = tt  
+            end do
          end do
       end do
     
+      ! this is already done when writing coefficients...
       ! rescale so first significant element is +ve
-      do i = 1, ntmb
-         do j = 1,nfvctr
-            if (abs(coeff(j,i))>1.0e-1) then
-               if (coeff(j,i)<0.0_gp) call dscal(ntmb,-1.0_gp,coeff(1,i),1)
-               exit
-            end if
-         end do
-         !if (j==ntmb+1) print*,'Error finding significant coefficient, coefficients not scaled to have +ve first element'
-      end do
+      !do i = 1, ntmb
+      !   do j = 1,nfvctr
+      !      if (abs(coeff(j,i))>1.0e-1) then
+      !         if (coeff(j,i)<0.0_gp) call dscal(ntmb,-1.0_gp,coeff(1,i),1)
+      !         exit
+      !      end if
+      !   end do
+      !   !if (j==ntmb+1) print*,'Error finding significant coefficient, coefficients not scaled to have +ve first element'
+      !end do
     
     END SUBROUTINE read_coeff_minbasis
 
@@ -2180,61 +2196,69 @@ module io
 
 
     subroutine writeLinearCoefficients(unitwf,useFormattedOutput,nat,rxyz,&
-               ntmb,norb,nfvctr,coeff,eval)
+               ntmb,nelec,nfvctr,nspin,coeff,eval)
       use module_base
       use yaml_output
       implicit none
       logical, intent(in) :: useFormattedOutput
-      integer, intent(in) :: unitwf,nat,ntmb,norb,nfvctr
-      real(wp), dimension(nfvctr,ntmb), intent(in) :: coeff
+      integer, intent(in) :: unitwf,nat,ntmb,nelec,nfvctr,nspin
+      real(wp), dimension(nfvctr,nfvctr,nspin), intent(in) :: coeff
       real(wp), dimension(ntmb), intent(in) :: eval
       real(gp), dimension(3,nat), intent(in) :: rxyz
       !local variables
-      integer :: iat,i,j,iorb
+      integer :: iat,i,j,iorb,is,ispin
       real(wp) :: tt
     
       ! Write the Header
       if (useFormattedOutput) then
-         write(unitwf,*) ntmb,norb
+         write(unitwf,*) nfvctr, nelec, nspin
          write(unitwf,*) nat
          do iat=1,nat
-         write(unitwf,'(3(1x,e24.17))') (rxyz(j,iat),j=1,3)
+           write(unitwf,'(3(1x,e24.17))') (rxyz(j,iat),j=1,3)
          enddo
+         ispin=1
          do iorb=1,ntmb
-         write(unitwf,*) iorb,eval(iorb)
+           if (iorb<=nfvctr) then
+             ispin=1
+           else
+             ispin=2
+           end if
+           write(unitwf,*) ispin,iorb-(ispin-1)*nfvctr,eval(iorb)
          enddo
       else
-         write(unitwf) ntmb, norb
+         write(unitwf) nfvctr, nelec, nspin
          write(unitwf) nat
          do iat=1,nat
          write(unitwf) (rxyz(j,iat),j=1,3)
          enddo
          do iorb=1,ntmb
-         write(unitwf) iorb,eval(iorb)
+         write(unitwf) ispin,iorb-(ispin-1)*nfvctr,eval(iorb)
          enddo
       end if
     
       ! Now write the coefficients
-      do i = 1, ntmb
-         ! first element always positive, for consistency when using for transfer integrals
-         ! unless 1st element below some threshold, in which case first significant element
-         do j=1,nfvctr
-            if (abs(coeff(j,i))>1.0e-1) then
-               if (coeff(j,i)<0.0_gp) call dscal(ntmb,-1.0_gp,coeff(1,i),1)
-               exit
-            end if
-         end do
-         !if (j==ntmb+1)print*,'Error finding significant coefficient, coefficients not scaled to have +ve first element'
-    
-         do j = 1,nfvctr
-              tt = coeff(j,i)
-              if (useFormattedOutput) then
-                 write(unitwf,'(2(i6,1x),e19.12)') i,j,tt
-              else
-                 write(unitwf) i,j,tt
+      do is = 1, nspin
+        do i = 1, nfvctr
+           ! first element always positive, for consistency when using for transfer integrals
+           ! unless 1st element below some threshold, in which case first significant element
+           do j=1,nfvctr
+              if (abs(coeff(j,i,is))>1.0e-1) then
+                 if (coeff(j,i,is)<0.0_gp) call dscal(nfvctr,-1.0_gp,coeff(1,i,is),1)
+                 exit
               end if
-         end do
-      end do  
+           end do
+           !if (j==ntmb+1)print*,'Error finding significant coefficient, coefficients not scaled to have +ve first element'
+    
+           do j = 1,nfvctr
+                tt = coeff(j,i,is)
+                if (useFormattedOutput) then
+                   write(unitwf,'(3(i6,1x),e19.12)') is,i,j,tt
+                else
+                   write(unitwf) is,i,j,tt
+                end if
+           end do
+        end do  
+      end do
       if (get_verbose_level() >= 2 .and. bigdft_mpi%iproc==0) call yaml_map('Wavefunction coefficients written',.true.)
     
     END SUBROUTINE writeLinearCoefficients

@@ -1687,9 +1687,9 @@
      cdft_lag_mult_init:
        COMMENT: CDFT initial value for Lagrange multiplier
        DESCRIPTION: |
-         The sign is set automatically based on the charge to be constrained
+         The sign is no longer set automatically based on the charge to be constrained
        default: 0.05d0
-       RANGE: [0.0,10.0]
+       RANGE: [-100.0,100.0]
      cdft_conv_crit:
        COMMENT: CDFT convergence threshold for the constrained charge
        DESCRIPTION: |
@@ -1709,6 +1709,12 @@
           1, 2... => LUMO, LUMO+1...
        default: [0,0]
        RANGE: [-1000,1000]
+     cdft_spin:
+       COMMENT: Which orbital to add/remove charge from in CDFT
+       DESCRIPTION: |
+         Indicates whether each constraint is spin up or down
+       default: [1,1]
+       RANGE: [1,2]
      calc_dipole:
        DESCRIPTION: |
          Indicates whether the dipole moment should be calculated after the run or not
@@ -2171,7 +2177,7 @@ linear_accurate:
     linear_method: FOE
   lin_basis_params:
     ao_confinement: -1.0
-    confinement: -1.0
+    confinement: [-1.0, 0.0]
     rloc_kernel: 10.0
     rloc_kernel_foe: 12.0
     H:  {nbasis: 1, rloc: 5.0}
@@ -2223,7 +2229,7 @@ linear_moderate:
     linear_method: FOE
   lin_basis_params:
     ao_confinement: -1.0
-    confinement: -1.0
+    confinement: [-1.0, 0.0]
     rloc_kernel: 10.0
     rloc_kernel_foe: 12.0
     H:  {nbasis: 1, rloc: 5.0}
@@ -2272,7 +2278,7 @@ linear_fast:
     linear_method: FOE
   lin_basis_params:
     ao_confinement: -1.0
-    confinement: -1.0
+    confinement: [-1.0, 0.0]
     rloc_kernel: 10.0
     rloc_kernel_foe: 12.0
     H:  {nbasis: 1, rloc: 5.0}
@@ -2437,7 +2443,7 @@ linear:
    delta_pnrm: 0.1
  lin_basis_params:
    ao_confinement: -1.0
-   confinement: -1.0
+   confinement: [-1.0, 0.0]
    rloc_kernel: 10.0
    rloc_kernel_foe: 12.0
    H:  {nbasis: 1, rloc: 5.0}

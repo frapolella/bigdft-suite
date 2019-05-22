@@ -120,7 +120,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
 
   real(kind=gp) :: ebs, vgrad_old, vgrad, valpha, vold, vgrad2, vold_tmp, conv_crit_TMB, best_charge_diff, cdft_charge_thresh
   real(kind=gp) :: eproj, ekin
-  real(kind=gp), allocatable, dimension(:,:) :: coeff_tmp
+  real(kind=gp), allocatable, dimension(:,:,:) :: coeff_tmp
   integer :: jorb, cdft_it, nelec, iat, ityp, norder_taylor, ispin, ishift
   integer :: dmin_diag_it, dmin_diag_freq, ioffset, nl1, nl2, nl3
   logical :: reorder, rho_negative
@@ -314,7 +314,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
      vgrad_old=abs(vgrad_old)
      valpha=0.5_gp
      !best_charge_diff=vgrad_old
-     coeff_tmp=f_malloc((/tmb%orbs%norb,tmb%orbs%norb/),id='coeff_tmp')
+     coeff_tmp=f_malloc((/tmb%orbs%norbu,KSwfn%orbs%norbu,input%nspin/),id='coeff_tmp')
      cdft_charge_thresh=input%lin%cdft_conv_crit
      call timing(iproc,'constraineddft','OF')
      call timing(iproc,'linscalinit','ON')
@@ -462,7 +462,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                      input%cp%pexsi%pexsi_mumin,input%cp%pexsi%pexsi_mumax,input%cp%pexsi%pexsi_mu,input%cp%pexsi%pexsi_DeltaE, &
                      input%cp%pexsi%pexsi_temperature,input%cp%pexsi%pexsi_tol_charge,input%cp%pexsi%pexsi_np_sym_fact, &
                      input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-                     input%cp%pexsi%pexsi_verbosity, &
+                     input%cp%pexsi%pexsi_verbosity, .false., &
                      convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff, &
                      hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
                 !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
@@ -648,7 +648,8 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
            end if
 
            !update weight matrix following basis optimization (could add check to ensure this is really necessary)
-           if (input%lin%constrained_dft) then
+           !make the choice not to recalculate the weight matrix
+           if (input%lin%constrained_dft .and. .false.) then
               if (trim(cdft%method)=='fragment_density') then ! fragment density approach
                  if (input%lin%diag_start) stop 'fragment_density not allowed'
               else if (trim(cdft%method)=='lowdin') then ! direct weight matrix approach
@@ -977,7 +978,8 @@ end if
   output_eigenvalues = .false.
   ! Diagonalize the matrix for the FOE/direct min case to get the coefficients. Only necessary if
   ! the Pulay forces are to be calculated, or if we are printing eigenvalues for restart
-  if (input%lin%scf_mode==LINEAR_FOE.or.input%lin%scf_mode==LINEAR_DIRECT_MINIMIZATION) then
+  ! do this anyway even in diag case - otherwise we won't have the unoccupied coeffs for writing to disk
+  !if (input%lin%scf_mode==LINEAR_FOE.or.input%lin%scf_mode==LINEAR_DIRECT_MINIMIZATION) then
       !!if(mod(input%lin%plotBasisFunctions,10) /= WF_FORMAT_NONE) then
       !!    !Assigne an obvisouly wrong value to the eigenvalues
       !!    tmb%orbs%eval(:) = -123456789.0d0
@@ -992,6 +994,12 @@ end if
           !!    tmb%coeff=f_malloc_ptr((/tmb%orbs%norb,tmb%orbs%norb/),id='tmb%coeff')
           !!end if
 
+          ! we want the full spectra (i.e. tmb%orbs%norb) of eigenvalues, so deallocate and reallocate coeff
+          if (tmb%orbs%norbu /= KSwfn%orbs%norbu) then
+             call f_free_ptr(tmb%coeff)
+             tmb%coeff = f_malloc_ptr((/ tmb%linmat%smat(2)%nfvctr, tmb%orbs%norbu, input%nspin /),id='tmb%coeff')
+          end if
+
           !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
           call get_coeff(iproc,nproc,LINEAR_MIXDENS_SIMPLE,KSwfn%orbs,at,rxyz,denspot,GPU,&
               infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,update_phi,.true.,.true.,.false.,&
@@ -1002,14 +1010,14 @@ end if
               input%cp%pexsi%pexsi_mumax,input%cp%pexsi%pexsi_mu,input%cp%pexsi%pexsi_DeltaE, &
               input%cp%pexsi%pexsi_temperature,input%cp%pexsi%pexsi_tol_charge,input%cp%pexsi%pexsi_np_sym_fact, &
               input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-              input%cp%pexsi%pexsi_verbosity)
+              input%cp%pexsi%pexsi_verbosity, .true.)
           !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
 
           !!if (input%lin%scf_mode==LINEAR_FOE) then
           !!    call f_free_ptr(tmb%coeff)
           !!end if
       end if
-  end if
+  !end if
 
   !!if (input%kernel_analysis) then
   !!    call analyze_kernel(iproc, nproc, KSwfn, tmb)
@@ -1018,12 +1026,13 @@ end if
   ! only print eigenvalues if they have meaning, i.e. diag or the case above
   if (input%lin%scf_mode==LINEAR_MIXPOT_SIMPLE.or.input%lin%scf_mode==LINEAR_MIXDENS_SIMPLE &
             .or.output_eigenvalues) then
+
       if (bigdft_mpi%iproc ==0) then
          ! it would be more useful to have the actual KS occupancies here,
          ! but we print ntmb eigenvalues, so need to temporarily override tmb%orbs%occup
          ! not sure that we actually (ever) need it, but best to be safe for now
          occup_tmp=f_malloc(tmb%orbs%norb,id='occup_tmp')
-         call vcopy(tmb%orbs%norb, tmb%orbs%occup(1), 1, occup_tmp(1), 1)
+         !call vcopy(tmb%orbs%norb, tmb%orbs%occup(1), 1, occup_tmp(1), 1)
          call f_zero(tmb%orbs%occup)
          ! assume that norbu == norbd
          do ispin=1,input%nspin
@@ -1631,7 +1640,7 @@ end if
                  end if
                  ! Set the DIIS for the constrained
                  call DIIS_set(30,valpha,1,1,vdiis)
-                 call vcopy(tmb%orbs%norb**2,tmb%coeff(1,1),1,coeff_tmp(1,1),1)
+                 call vcopy(KSwfn%orbs%norbu*tmb%orbs%norbu*input%nspin,tmb%coeff(1,1,1),1,coeff_tmp(1,1,1),1)
                  vold=cdft%lag_mult
 
 
@@ -1646,7 +1655,7 @@ end if
                          input%cp%pexsi%pexsi_mumin,input%cp%pexsi%pexsi_mumax,input%cp%pexsi%pexsi_mu,input%cp%pexsi%pexsi_DeltaE,&
                          input%cp%pexsi%pexsi_temperature,input%cp%pexsi%pexsi_tol_charge,input%cp%pexsi%pexsi_np_sym_fact, &
                          input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-                         input%cp%pexsi%pexsi_verbosity, &
+                         input%cp%pexsi%pexsi_verbosity, .false., &
                          convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder,cdft, &
                          hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
                     call get_lagrange_mult(cdft_it,vgrad)
@@ -1670,7 +1679,7 @@ end if
                       input%cp%pexsi%pexsi_mumax,input%cp%pexsi%pexsi_mu,input%cp%pexsi%pexsi_DeltaE,&
                       input%cp%pexsi%pexsi_temperature,input%cp%pexsi%pexsi_tol_charge,input%cp%pexsi%pexsi_np_sym_fact,&
                       input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-                      input%cp%pexsi%pexsi_verbosity, &
+                      input%cp%pexsi%pexsi_verbosity, .false., &
                       convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder, &
                       hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
                end if
@@ -1694,7 +1703,7 @@ end if
                  end if
                  ! Set the DIIS for the constrained
                  call DIIS_set(30,valpha,1,1,vdiis)
-                 call vcopy(tmb%orbs%norb**2,tmb%coeff(1,1),1,coeff_tmp(1,1),1)
+                 call vcopy(KSwfn%orbs%norbu*tmb%orbs%norbu*input%nspin,tmb%coeff(1,1,1),1,coeff_tmp(1,1,1),1)
                  vold=cdft%lag_mult
 
                  ! The self consistency cycle. Here we try to get a self consistent density/potential with the fixed basis.
@@ -1708,7 +1717,7 @@ end if
                          input%cp%pexsi%pexsi_mumin,input%cp%pexsi%pexsi_mumax,input%cp%pexsi%pexsi_mu,input%cp%pexsi%pexsi_DeltaE,&
                          input%cp%pexsi%pexsi_temperature,input%cp%pexsi%pexsi_tol_charge,input%cp%pexsi%pexsi_np_sym_fact,&
                          input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-                         input%cp%pexsi%pexsi_verbosity, &
+                         input%cp%pexsi%pexsi_verbosity, .false., &
                          convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder,cdft, &
                          hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
                     call get_lagrange_mult(cdft_it,vgrad)
@@ -1732,7 +1741,7 @@ end if
                       input%cp%pexsi%pexsi_mumax,input%cp%pexsi%pexsi_mu,input%cp%pexsi%pexsi_DeltaE,&
                       input%cp%pexsi%pexsi_temperature,input%cp%pexsi%pexsi_tol_charge,input%cp%pexsi%pexsi_np_sym_fact,&
                       input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-                      input%cp%pexsi%pexsi_verbosity, &
+                      input%cp%pexsi%pexsi_verbosity, .false., &
                       convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder, &
                       hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
               end if
@@ -1932,13 +1941,12 @@ end if
            ! switch off for directmin too, unless we decide to reactivate calculating the expectation values the output is meaningless
            if (input%lin%scf_mode/=LINEAR_FOE .and. input%lin%scf_mode/=LINEAR_PEXSI .and. &
                input%lin%scf_mode/=LINEAR_DIRECT_MINIMIZATION) then
-               !call vcopy(kswfn%orbs%norb,tmb%orbs%eval(1),1,kswfn%orbs%eval(1),1)
                ! Copy the spin up eigenvalues (or all in the case of a non-polarized calculation)
-               call vcopy(kswfn%orbs%norbu,tmb%orbs%eval(1),1,kswfn%orbs%eval(1),1)
-               if (input%nspin==2) then
-                   ! Copy the spin down eigenvalues
-                   call vcopy(kswfn%orbs%norbd,tmb%orbs%eval(tmb%linmat%smat(3)%nfvctr+1),1,kswfn%orbs%eval(kswfn%orbs%norbu+1),1)
-               end if
+               !call vcopy(kswfn%orbs%norbu,tmb%orbs%eval(1),1,kswfn%orbs%eval(1),1)
+               !if (input%nspin==2) then
+               !    ! Copy the spin down eigenvalues
+               !    call vcopy(kswfn%orbs%norbd,tmb%orbs%eval(tmb%linmat%smat(3)%nfvctr+1),1,kswfn%orbs%eval(kswfn%orbs%norbu+1),1)
+               !end if
                ! Keep the ocupations for the moment.. maybe to be activated later (with a better if statement)
                if (input%Tel > 0.0_gp) then
                    call evaltoocc(iproc,nproc,.false.,input%tel,kswfn%orbs,input%occopt)
@@ -1999,9 +2007,8 @@ end if
            ! CDFT: need to pass V*w_ab to get_coeff so that it can be added to H_ab and the correct KS eqn can therefore be solved
            ! CDFT: for the first iteration this will be some initial guess for V (or from the previous outer loop)
            ! CDFT: all this will be in some extra CDFT loop
-           if(input%lin%constrained_dft) then
-
-           end if
+           !if(input%lin%constrained_dft) then
+           !end if
            ! CDFT: end of CDFT loop to find V which correctly imposes constraint and corresponding density
 
            ! Keep the support functions fixed if they converged and the density
@@ -2557,7 +2564,7 @@ end if
 
          call timing(iproc,'constraineddft','ON')
          ! reset coeffs as well
-         call vcopy(tmb%orbs%norb**2,coeff_tmp(1,1),1,tmb%coeff(1,1),1)
+         call vcopy(KSwfn%orbs%norbu*tmb%orbs%norbu*input%nspin,coeff_tmp(1,1,1),1,tmb%coeff(1,1,1),1)
 
          if (.false.) then ! diis
             vdiis%mids=mod(vdiis%ids,vdiis%idsx)+1
