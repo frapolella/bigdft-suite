@@ -1,6 +1,9 @@
 '''
 This module defines the atom class, which is a class which contains very
-general descriptions of a singel atom.
+general descriptions of a single atom.
+
+Atoms act as dictionary types. ALlowed dictionary values are defined in
+the ``MULTIPOLE_ANALYSIS_KEYS`` and ``PROTECTED_KEYS`` lists.
 '''
 try:
     from collections.abc import MutableMapping
@@ -8,9 +11,12 @@ except ImportError:
     from collections import MutableMapping
 from futile.Utils import write as safe_print
 
+#: Conversion between Atomic Units and Bohr
 AU_to_A = 0.52917721092
+#: A list of valid keys for describing a multipole.
 MULTIPOLE_ANALYSIS_KEYS = ['q0', 'q1', 'q2',
                            'sigma', 'multipole character']
+#: A list of valid keys for describing an atom.
 PROTECTED_KEYS = MULTIPOLE_ANALYSIS_KEYS + \
     ["frag"] + ["r", "units", 'force', 'velocity']
 
@@ -41,9 +47,9 @@ class Atom(MutableMapping):
     Defines a wrapper for atoms.
 
     An atom may have many quantities associated with it. These quantities
-    are get and set in a dictionary like fashion, allow this atom to
-    dynamically hold whatever data you need. But we still wrap it in a class
-    so that we can have some common operations for it, as well as so we
+    are get and set in a dictionary like fashion, allowing an atom to
+    dynamically hold whatever data you need. However, we still wrap it in a c
+    lass so that we can have some common operations for it, as well as so we
     can maintain suitable units.
 
     It is this class's responsibility to extract the main properties of an
@@ -93,7 +99,7 @@ class Atom(MutableMapping):
     @property
     def q0(self):
         """
-        Provides the charge of the atom
+        Provides the charge of the atom.
         """
         charge = self.get('q0')
         if charge is not None:
@@ -103,7 +109,7 @@ class Atom(MutableMapping):
     @property
     def q1(self):
         """
-        Provides the dipole of the atom
+        Provides the dipole of the atom.
         """
         import numpy as np
         dipole = self.get('q1')  # they are (so far) always given in AU
@@ -120,7 +126,7 @@ class Atom(MutableMapping):
           correction here.
 
         Args:
-          mp (dict/Atom): an atom which contains information about multipoles.
+          mp (dict): a dictionary which contains information about multipoles.
           correct_charge (bool): currently there is an inconsistency in
             terms of gross charge, and this corrects it.
         """

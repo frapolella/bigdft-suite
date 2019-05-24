@@ -39,7 +39,8 @@ class BigDFTool(object):
     ``bigdft-tool`` python script. Such a script sometimes invokes the
     ``memguess`` executable, which is executed serially. Sometimes the
     ``utilities`` main program is necessary to take care of more time
-    consuming operations which require parallelism.
+    consuming operations which require parallelism. We might also use
+    the ``obabel`` wrapper provided by BigDFT.
 
     Args:
       omp (int): number of OpenMP threads.
@@ -179,10 +180,10 @@ class BigDFTool(object):
           log (Logfile): logfile from the run computed on this system.
           kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
             computed to reduce I/O time.
-        frag_list (list): we can also only compute the purity values of some
-          select fragments.
+          frag_list (list): we can also only compute the purity values of some
+            select fragments.
 
-        Result:
+        Returns:
           (dict): for each fragment id, what is the purity value.
         """
         from os.path import join
@@ -221,7 +222,7 @@ class BigDFTool(object):
 
         log (Logfile): instance of a Logfile class
 
-        Result:
+        Returns:
           (scipy.sparse.csc_matrix): the matrix K*S
         """
         from os.path import join, isfile
@@ -282,7 +283,7 @@ class BigDFTool(object):
           log (Logfile): instance of a Logfile class
           targetid (str): which fragment to compute the spillage of all other
             fragments with. You can either set this or target.
-        Result:
+        Returns:
           (tuple): target spillage value and for each fragment id, what the
             spillage value is.
         """
@@ -437,7 +438,7 @@ class BigDFTool(object):
         """
         Computes "bond order" between two fragments using the method of Mayer.
         For two atomic fragments, this would describe the bond multiplicity of
-        the covalent bond. For general fragments, this remains open...
+        the covalent bond.
 
         Args:
           sys (BigDFT.Fragments.System): the system containing the fragments
