@@ -3,6 +3,11 @@ This module is related to the usage of BigDFT with Fragment-related Quantities.
 Input as well as Logfiles might be processed with the classes and methods
 provided by it.
 
+The main two classes for this module are :class:`BigDFT.Fragments.System` and
+:class:`BigDFT.Fragments.Fragment`. A System is a named collection of fragments,
+and a Fragment is a list of atoms. Thus a System behaves much like a dictionary,
+whereas a Fragment behaves more like a list. All of the basic dictionary
+and list like operations can be applied.
 """
 
 from futile.Utils import write as safe_print
@@ -72,7 +77,9 @@ class Lattice():
         self.vectors = vectors
 
     def grid(self, origin=[0.0, 0.0, 0.0], extremes=None, radius=None):
-        "produces a set of translation vectors from a given origin"
+        """
+        Produces a set of translation vectors from a given origin
+        """
         import numpy as np
         transl = []
         g = [[], [], []]  # the grid of discrete translations
@@ -98,8 +105,15 @@ class Lattice():
 
 
 class RotoTranslation():
-    "Define a transformation which can be applied to a group of atoms"
+    """
+    Define a transformation which can be applied to a group of atoms. This
+    rotation is defined by giving this class two positions, and the
+    rototranslation between those points is auomatically computed.
 
+    Args:
+      pos1 (list): the first position.
+      pos2 (list): the second position.
+    """
     def __init__(self, pos1, pos2):
         try:
             import wahba
@@ -109,7 +123,12 @@ class RotoTranslation():
             self.R, self.t, self.J = (None, None, 1.0e10)
 
     def dot(self, pos):
-        "Apply the rototranslations on the set of positions provided by pos"
+        """
+        Apply the rototranslations on the set of positions provided by pos
+
+        Args:
+          pos (list): the position to rototranslate.
+        """
         import wahba as w
         if self.t is None:
             res = w.apply_R(self.R, pos)
@@ -120,12 +139,21 @@ class RotoTranslation():
         return res
 
     def invert(self):
+        """
+        Computes the inverse rototranslation.
+        """
         self.t = -self.t
         if self.R is not None:
             self.R = self.R.T
 
 
 class Translation(RotoTranslation):
+    """
+    This class defines a simple translation.
+
+    Args:
+      t (list): the vector describing the translation.
+    """
     def __init__(self, t):
         import numpy
         self.R = None
@@ -134,6 +162,12 @@ class Translation(RotoTranslation):
 
 
 class Rotation(RotoTranslation):
+    """
+    This class defines a simple rotation.
+
+    Args:
+      t (list): the vector describing the rotation.
+    """
     def __init__(self, R):
         self.t = None
         self.R = R
@@ -142,17 +176,16 @@ class Rotation(RotoTranslation):
 
 class Fragment(MutableSequence):
     """
-    Introduce the concept of fragment. This is a subportion of the system
-    (it may also coincide with the system itself) that is made of atoms.
-    Such fragment might have quantities associated to it, like its
-    electrostatic multipoles (charge, dipole, etc.) and also geometrical
-    information (center of mass, principla axis etc.). A Fragment might also
-    be rototranslated and combined with other moieteies to form a
-    :class:`System`.
+    A fragment is a list of atoms in a system. Fragment might have quantities
+    associated to it, like its electrostatic multipoles (charge, dipole, etc.)
+    and also geometrical information (center of mass, principla axis etc.). A
+    Fragment might also be rototranslated and combined with other moieteies to
+    form a :class:`BigDFT.Fragments.System`.
 
-    atomlist (list): list of atomic dictionaries defining the fragment
-    xyzfile (XYZReader): an XYZ file to read from.
-    posinp (dict): the posinp style dictionary from a logfile/input file.
+    Args:
+      atomlist (list): list of atomic dictionaries defining the fragment
+      xyzfile (XYZReader): an XYZ file to read from.
+      posinp (dict): the posinp style dictionary from a logfile/input file.
 
     .. todo::
        Define and describe if this API is also suitable for solid-state
@@ -241,7 +274,8 @@ class Fragment(MutableSequence):
         Fragment dipole, calculated only from the atomic charges.
 
         Args:
-          center (list):
+          center (list): the center of charge of the fragment.
+            If this is not present, the centroid is used.
         """
         from numpy import zeros, array
         # one might added a treatment for non-neutral fragments
@@ -266,6 +300,10 @@ class Fragment(MutableSequence):
     def d1(self, center=None):
         """
         Fragment dipole including the atomic dipoles.
+
+        Args:
+          center (list): the center of charge of the fragment.
+            If this is not present, the centroid is used.
         """
         from numpy import zeros
         d1 = zeros(3)
@@ -286,6 +324,9 @@ class Fragment(MutableSequence):
         pass
 
     def ellipsoid(self, center=0.0):
+        """
+        Todo: define the ellipsoid.
+        """
         import numpy as np
         Imat = np.mat(np.zeros(9).reshape(3, 3))
         for at in self:
@@ -305,7 +346,7 @@ class Fragment(MutableSequence):
         """
         Returns the transformation among fragments if it exists.
 
-        frag2 (Fragment): the fragment to transform between.
+        frag2 (BigDFT.Fragments.Fragment): the fragment to transform between.
 
         Returns:
           (numpy.matrix) : the 3x3 transformation matrix.
@@ -320,7 +361,8 @@ class Fragment(MutableSequence):
         Transform the fragment information into a dictionary ready to be
         put as an external potential.
 
-        units (str): the units of the external potential.
+        Args:
+          units (str): the units of the external potential.
 
         Returns:
           (dict): a dictionary describing the external potential for use in
@@ -361,6 +403,9 @@ class Fragment(MutableSequence):
 
     @property
     def qcharge(self):
+        """
+        The net charge on a fragment.
+        """
         from Atom import nzion
         netcharge = self.q0[0]
         for at in self:
@@ -375,10 +420,11 @@ class Fragment(MutableSequence):
         """
         Rotate the fragment.
 
-        x (float): angle to rotate on the x axis.
-        y (float): angle to rotate on the y axis.
-        z (float): angle to rotate on the z axis.
-        units (str): either radians or degrees.
+        Args:
+          x (float): angle to rotate on the x axis.
+          y (float): angle to rotate on the y axis.
+          z (float): angle to rotate on the z axis.
+          units (str): either radians or degrees.
         """
         from math import cos, sin, pi
         from numpy import mat, identity
@@ -445,13 +491,8 @@ class Fragment(MutableSequence):
     def transform(self, Rt):
         """
         Apply a rototranslation of the fragment positions.
-                        nat_ref = nat_reference
-                    elif fragmentation is not None:
-                        nat_ref = len(fragmentation[ifrag][1])
-                    else:
-                        nat_ref = -1
 
-        Rt (RotoTranslation): the transformation to apply.
+        Rt (BigDFT.Fragments.RotoTranslation): the transformation to apply.
         """
         from numpy import mat
         for at in self:
@@ -477,7 +518,7 @@ def system_from_log(log, fragmentation=None):
            system as as many fragments as the number of atoms, or only one
            fragment, respectively.
     Returns:
-        (System) The instance of the class containing fragments.
+        (Fragments.System) The instance of the class containing fragments.
     """
     name = log.log.get('run_name', 'FULL') + ':0'
     posinp = log.log['posinp']
@@ -578,11 +619,11 @@ class System(MutableMapping):
         Transform the system information into a dictionary ready to be
         put as an external potential.
 
-
-        units (str): the units of the external potential.
-        charge_offset (bool): by default the external potential ignores the
-          counter charge from the protons. Setting this to true adds the
-          positive charge to the potential.
+        Args:
+          units (str): the units of the external potential.
+          charge_offset (bool): by default the external potential ignores the
+            counter charge from the protons. Setting this to true adds the
+            positive charge to the potential.
         """
         ret_dict = {"units": units}
         ret_dict["values"] = []
@@ -657,6 +698,9 @@ class System(MutableMapping):
 
     @property
     def qcharge(self):
+        """
+        The total qcharge of a system.
+        """
         return sum([frag.qcharge for frag in self.values()])
 
     def set_atom_multipoles(self, logfile, correct_charge=True):
@@ -665,9 +709,10 @@ class System(MutableMapping):
         each atom. This routine will set those values on to each atom
         in the system.
 
-        logfile (Logfiles.Logfile): logfile with the multipole values.
-        correct_charge (bool): currently there is an inconsistency in
-          terms of gross charge, and this corrects it.
+        Args:
+          logfile (Logfiles.Logfile): logfile with the multipole values.
+          correct_charge (bool): currently there is an inconsistency in
+            terms of gross charge, and this corrects it.
         """
         mp = logfile.electrostatic_multipoles
         for pole in mp["values"]:
@@ -686,7 +731,8 @@ class System(MutableMapping):
         After a run is completed, we have the forces on each atom in the
         logfile. This routine will set those values to each atom in this sytem.
 
-        logfile (Logfiles.Logfile): logfile with the forces.
+        Args:
+          logfile (Logfiles.Logfile): logfile with the forces.
         """
         # We will use the multipoles to help figure out which force value
         # is associated with which atom

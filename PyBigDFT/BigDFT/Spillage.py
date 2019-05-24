@@ -7,19 +7,19 @@ AU_to_A = 0.52917721092
 
 
 class MatrixMetadata:
+    """
+    This class contains the information stored in the sparse matrix
+    metadata file.
+
+    Args:
+      filename (str): the name of the metadata file to initialize from.
+
+    Attributes:
+      atoms (list): a list of atoms with their positions and associated
+        basis functions.
+      matdim (int): the dimension of the matrix.
+    """
     def __init__(self, filename):
-        """
-        This class contains the information stored in the sparse matrix
-        metadata file.
-
-        Args:
-          filename (str): the name of the metadata file to initialize from.
-
-        Attributes:
-          atoms (list): a list of atoms with their positions and associated
-            basis functions.
-          matdim (int): the dimension of the matrix.
-        """
         from Atom import Atom
         self.atoms = []
         symbol_lookup = []
