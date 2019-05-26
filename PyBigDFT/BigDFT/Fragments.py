@@ -151,9 +151,12 @@ class Fragment(MutableSequence):
     be rototranslated and combined with other moieteies to form a
     :class:`System`.
 
-    atomlist (list): list of atomic dictionaries defining the fragment
-    xyzfile (XYZReader): an XYZ file to read from.
-    posinp (dict): the posinp style dictionary from a logfile/input file.
+    Args:
+      atomlist (list): list of atomic dictionaries defining the fragment
+
+      xyzfile (XYZReader): an XYZ file to read from.
+
+      posinp (dict): the posinp style dictionary from a logfile/input file.
 
     .. todo::
        Define and describe if this API is also suitable for solid-state fragments

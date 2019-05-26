@@ -326,7 +326,7 @@ def read_orbitals_from_disk(inp):
     previous_ipid=inp.get('dft','False')
     if previous_ipid: previous_ipid=inp.get('inputpsiid','False')
     if previous_ipid == 'linear' or previous_ipid==100: newid=102
-    __set__(inp,'dft','inputpsiid',102)
+    __set__(inp,'dft','inputpsiid',newid)
 
 def set_random_inputguess(inp):
     """
