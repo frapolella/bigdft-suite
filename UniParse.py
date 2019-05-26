@@ -7,6 +7,7 @@
 # GNU General Public License, see
 # or http://www.gnu.org/copyleft/gpl.txt .
 #--------------------------------------------------------------------------------
+from __future__ import print_function
 
 #Redefine ArgumentParser to have the help message if no arguments
 class UniParser():
@@ -85,7 +86,7 @@ class UniParser():
         self.exit()
     def args(self):
         meth='argparse' if self.argparse else 'optparse'
-        print 'Parsing arguments with method '+meth+'...'
+        print('Parsing arguments with method '+meth+'...')
         if self.argparse:
             return self.parser.parse_args()
         else:
@@ -134,9 +135,9 @@ If you want more help type "%(prog)s help"
 if __name__ == "__main__":
 
     args=test('argparse')
-    print 'Arguments argparse'
-    print args.__dict__
+    print('Arguments argparse')
+    print(args.__dict__)
 
     args=test('optparse')
-    print 'Arguments optparse'
-    print args.__dict__
+    print('Arguments optparse')
+    print(args.__dict__)
