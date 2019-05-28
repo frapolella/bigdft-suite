@@ -418,7 +418,7 @@ class BigDFTool(object):
         pv = {k: v.purity_indicator for k, v in msys.items()}
 
         for i in range(0, len(system) - 1):
-            if verbose:
+            if verbose and len(system) > 20:
                 step = int(len(system) / 20.0)
                 if i % step == 0:
                     print(str(5 * (i / step)) + "% done")
