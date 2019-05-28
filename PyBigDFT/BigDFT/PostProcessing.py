@@ -166,27 +166,52 @@ class BigDFTool(object):
             frag.q1 = [float(x) for x in fdata["q1"]]
             frag.q2 = [float(x) for x in fdata["q2"]]
 
-    def run_compute_purity(self, system, log, kxs=None, frag_list=None):
+    def get_frag_indices(self, sys, log):
+        """
+        Compute a lookup table of matrix indices for each fragment in a
+          system.
+
+        Args:
+          system (System): instance of a System class, which defines the
+            fragmentation.
+          log (Logfile): logfile from the run computed on this system.
+
+        Returns:
+          (dict): a mapping of fragment ids to lists of indices
+        """
+        from Spillage import MatrixMetadata
+        from os.path import join
+
+        data_dir = _get_datadir(log)
+        metadatafile = join(data_dir, "sparsematrix_metadata.dat")
+        metadata = MatrixMetadata(metadatafile)
+        frag_indices = metadata.get_frag_indices(sys)
+
+        return frag_indices
+
+    def run_compute_purity(self, system, log, kxs=None, frag_list=None,
+                           frag_indices=None):
         """
         Compute the purity values of the different system fragments.
 
         Note that this can also be computed using the fragment multipoles,
-        but this provides an implementation for whne you don't need those
+        but this provides an implementation for when you don't need those
         values.
 
         Args:
-          system (System): instance of a Systme class, which defines the
+          system (System): instance of a System class, which defines the
             fragmentation.
           log (Logfile): logfile from the run computed on this system.
           kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
             computed to reduce I/O time.
           frag_list (list): we can also only compute the purity values of some
             select fragments.
+          frag_indices (list): the indices of the matrix associated with each
+            fragment. This can be precomputed and passed.
 
         Returns:
           (dict): for each fragment id, what is the purity value.
         """
-        from os.path import join
         from Spillage import MatrixMetadata
 
         # Handle the optional parameters
@@ -198,16 +223,16 @@ class BigDFTool(object):
             kxs = self.get_matrix_kxs(log)
 
         # Get the metadata
-        data_dir = _get_datadir(log)
-        metadatafile = join(data_dir, "sparsematrix_metadata.dat")
-        metadata = MatrixMetadata(metadatafile)
-        frag_indices = metadata.get_frag_indices(working_sys)
+        if frag_indices is None:
+            fidx = self.get_frag_indices(working_sys, log)
+        else:
+            fidx = {x:frag_indices[x] for x in working_sys}
 
         # Compute the purity array
         charges = {}
         for fragid, frag in working_sys.items():
             charges[fragid] = sum(x.nel for x in frag)
-        purity_array = _compute_purity_values(kxs, charges, frag_indices)
+        purity_array = _compute_purity_values(kxs, charges, fidx)
 
         # Set the purity values of the system
         for fragid in working_sys:
@@ -308,9 +333,7 @@ class BigDFTool(object):
                     self.convert_matrix_format(conversion="binary_to_bigdft",
                                                infile=infile, outfile=outfile)
         # Get the metadata
-        metadatafile = join(data_dir, "sparsematrix_metadata.dat")
-        metadata = MatrixMetadata(metadatafile)
-        frag_indices = metadata.get_frag_indices(system)
+        frag_indices = self.get_frag_indices(system, log)
 
         # Check whether to use python or bigpoly version
         # And then perform the computation of the inverse etc
@@ -414,11 +437,12 @@ class BigDFTool(object):
         msys = deepcopy(system)
         kxs = self.get_matrix_kxs(log)
 
-        self.run_compute_purity(msys, log, kxs=kxs)
+        frag_indices = self.get_frag_indices(msys, log)
+        self.run_compute_purity(msys, log, kxs=kxs, frag_indices=frag_indices)
         pv = {k: v.purity_indicator for k, v in msys.items()}
 
         for i in range(0, len(system) - 1):
-            if verbose:
+            if verbose and len(system) > 20:
                 step = int(len(system) / 20.0)
                 if i % step == 0:
                     print(str(5 * (i / step)) + "% done")
@@ -454,10 +478,14 @@ class BigDFTool(object):
 
             # Combine
             msys[target] = msys[target] + deepcopy(msys[addition])
+            frag_indices[target] = frag_indices[target] + \
+                deepcopy(frag_indices[addition])
             del msys[addition]
             del pv[addition]
+            del frag_indices[addition]
 
-            self.run_compute_purity(msys, log, kxs=kxs, frag_list=[target])
+            self.run_compute_purity(msys, log, kxs=kxs, frag_list=[
+                                    target], frag_indices=frag_indices)
             pv[target] = msys[target].purity_indicator
 
         return msys
@@ -488,11 +516,7 @@ class BigDFTool(object):
             kxs = self.get_matrix_kxs(log)
 
         # Get the metadata
-        data_dir = _get_datadir(log)
-        metadatafile = join(data_dir, "sparsematrix_metadata.dat")
-        metadata = MatrixMetadata(metadatafile)
-
-        frag_indices = metadata.get_frag_indices(sys)
+        frag_indices = self.get_frag_indices(sys, log)
         idx1 = frag_indices[fragid1]
 
         bond_orders = {}
@@ -528,11 +552,7 @@ class BigDFTool(object):
             kxs = self.get_matrix_kxs(log)
 
         # Get the metadata
-        data_dir = _get_datadir(log)
-        metadatafile = join(data_dir, "sparsematrix_metadata.dat")
-        metadata = MatrixMetadata(metadatafile)
-
-        frag_indices = metadata.get_frag_indices(sys)
+        frag_indices = self.get_frag_indices(sys, log)
         indices = frag_indices[fragid]
 
         smat = kxs[:, indices]
