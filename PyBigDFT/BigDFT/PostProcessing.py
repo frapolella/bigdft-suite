@@ -385,7 +385,7 @@ class BigDFTool(object):
                          color=col, marker='o', markersize=12, linestyle='--',
                          markeredgewidth='1.5', markeredgecolor='black')
 
-    def auto_fragment(self, system, log, cutoff, criteria="distance"):
+    def auto_fragment(self, system, log, cutoff, verbose=False):
         """
         Refragments a system based on the results of a previous calculation.
         The system is combined into larger and larger chunks until the largest
@@ -397,7 +397,7 @@ class BigDFTool(object):
           log (Logfile): instance of a Logfile class
           cutoff (float): the termination criteria. When the worst fragment is
             more pure than this cutoff, the calculation stops.
-          criteria (str): how we should select the next two elements to merge.
+          verbose (bool): whether to print out as it proceeds
 
         Returns:
           (System): a refragmented system where each fragment has a purity
@@ -405,6 +405,12 @@ class BigDFTool(object):
         """
         from Fragments import pairwise_distance
         from copy import deepcopy
+        try:
+            from scipy.spatial import KDTree
+            bruteforce = False
+        except ImportError:
+            bruteforce = True
+
         msys = deepcopy(system)
         kxs = self.get_matrix_kxs(log)
 
@@ -412,17 +418,39 @@ class BigDFTool(object):
         pv = {k: v.purity_indicator for k, v in msys.items()}
 
         for i in range(0, len(system) - 1):
+            if verbose:
+                step = int(len(system) / 20.0)
+                if i % step == 0:
+                    print(str(5 * (i / step)) + "% done")
+
             # Find the least pure fragment to modify
             target = min(pv, key=pv.get)
             target_purity = pv[target]
             if abs(target_purity) < cutoff:
                 break
 
-            # Find the value to add
-            distdict = {key: pairwise_distance(
-                msys[key], msys[target]) for key in msys}
-            del distdict[target]
-            addition = min(distdict, key=distdict.get)
+            # Find the nearest neighbor to merge in.
+            if bruteforce:
+                distdict = {key: pairwise_distance(
+                    msys[key], msys[target]) for key in msys}
+                del distdict[target]
+                addition = min(distdict, key=distdict.get)
+            else:  # Use a KDTree
+                # Setup the KD Tree for distance lookup
+                poslist = []
+                frag_lookup = []
+                for fragid, frag in msys.items():
+                    if fragid == target:
+                        continue
+                    for at in frag:
+                        poslist.append(at.get_position())
+                        frag_lookup.append(fragid)
+                tree = KDTree(poslist)
+
+                # Find the value to add
+                ndist, nearest = tree.query([x.get_position()
+                                             for x in msys[target]])
+                addition = frag_lookup[nearest[0]]
 
             # Combine
             msys[target] = msys[target] + deepcopy(msys[addition])
@@ -434,7 +462,7 @@ class BigDFTool(object):
 
         return msys
 
-    def fragment_bond_order(self, sys, fragid1, fragid2, log, kxs=None):
+    def fragment_bond_order(self, sys, fragid1, fraglist, log, kxs=None):
         """
         Computes "bond order" between two fragments using the method of Mayer.
         For two atomic fragments, this would describe the bond multiplicity of
@@ -444,13 +472,14 @@ class BigDFTool(object):
           sys (BigDFT.Fragments.System): the system containing the fragments
             of interest
           fragid1 (str): the first fragment.
-          fragid2 (str): the second fragment.
+          fraglist (str): a list of fragments to compute the bond order
+            between.
           log (BigDFT.Logfiles.Logfile): the log describing a calculation.
           kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
             computed to reduce I/O time.
 
         Return:
-          (float): a measure of the bond multiplicity.
+          (dict): a measure of the bond multiplicity for each fragment.
         """
         from os.path import join
         from Spillage import MatrixMetadata
@@ -465,12 +494,15 @@ class BigDFTool(object):
 
         frag_indices = metadata.get_frag_indices(sys)
         idx1 = frag_indices[fragid1]
-        idx2 = frag_indices[fragid2]
 
-        smat = kxs[:, idx1]
-        smat = smat[idx2, :]
+        bond_orders = {}
+        smat1 = kxs[:, idx1]
+        for fragid2 in fraglist:
+            idx2 = frag_indices[fragid2]
+            smat2 = smat1[idx2, :]
+            bond_orders[fragid2] = sum(x**2 for x in smat2.data)
 
-        return sum(x**2 for x in smat.data)
+        return bond_orders
 
     def fragment_population(self, sys, fragid, log, kxs=None):
         """
