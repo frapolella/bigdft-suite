@@ -717,7 +717,7 @@ class System(MutableMapping):
         mp = logfile.electrostatic_multipoles
         for pole in mp["values"]:
             pole["units"] = mp["units"]
-        lookup = self._compute_matching(mp["values"])
+        lookup = self.compute_matching(mp["values"])
 
         # Assign
         for fragid, frag in self.items():
@@ -737,7 +737,7 @@ class System(MutableMapping):
         # We will use the multipoles to help figure out which force value
         # is associated with which atom
         mp = logfile.electrostatic_multipoles
-        lookup = self._compute_matching(mp["values"])
+        lookup = self.compute_matching(mp["values"])
 
         # Assign forces
         forces = logfile.forces
@@ -760,7 +760,7 @@ class System(MutableMapping):
 
         # Extract the indices
         mp = logfile.electrostatic_multipoles
-        lookup = self._compute_matching(mp["values"])
+        lookup = self.compute_matching(mp["values"])
         outlist = []
         for fragid, frag in self.items():
             outlist.append([])
@@ -772,7 +772,7 @@ class System(MutableMapping):
         with open(filename, "w") as ofile:
             dump(outlist, ofile)
 
-    def _compute_matching(self, atlist, shift=None):
+    def compute_matching(self, atlist, shift=None):
         """
         Frequently we are passed a list of atom like objects from which we
         need to extract data and assign it to a system. However, a system
