@@ -4,10 +4,10 @@ Input as well as Logfiles might be processed with the classes and methods
 provided by it.
 
 The main two classes for this module are :class:`BigDFT.Fragments.System` and
-:class:`BigDFT.Fragments.Fragment`. A System is a named collection of fragments,
-and a Fragment is a list of atoms. Thus a System behaves much like a dictionary,
-whereas a Fragment behaves more like a list. All of the basic dictionary
-and list like operations can be applied.
+:class:`BigDFT.Fragments.Fragment`. A System is a named collection of
+fragments, and a Fragment is a list of atoms. Thus a System behaves much like
+a dictionary, whereas a Fragment behaves more like a list. All of the basic
+dictionary and list like operations can be applied.
 """
 
 from futile.Utils import write as safe_print
@@ -717,7 +717,7 @@ class System(MutableMapping):
         mp = logfile.electrostatic_multipoles
         for pole in mp["values"]:
             pole["units"] = mp["units"]
-        lookup = self._compute_matching(mp["values"])
+        lookup = self.compute_matching(mp["values"])
 
         # Assign
         for fragid, frag in self.items():
@@ -737,7 +737,7 @@ class System(MutableMapping):
         # We will use the multipoles to help figure out which force value
         # is associated with which atom
         mp = logfile.electrostatic_multipoles
-        lookup = self._compute_matching(mp["values"])
+        lookup = self.compute_matching(mp["values"])
 
         # Assign forces
         forces = logfile.forces
@@ -760,7 +760,7 @@ class System(MutableMapping):
 
         # Extract the indices
         mp = logfile.electrostatic_multipoles
-        lookup = self._compute_matching(mp["values"])
+        lookup = self.compute_matching(mp["values"])
         outlist = []
         for fragid, frag in self.items():
             outlist.append([])
@@ -772,7 +772,7 @@ class System(MutableMapping):
         with open(filename, "w") as ofile:
             dump(outlist, ofile)
 
-    def _compute_matching(self, atlist, shift=None):
+    def compute_matching(self, atlist, shift=None):
         """
         Frequently we are passed a list of atom like objects from which we
         need to extract data and assign it to a system. However, a system
@@ -791,14 +791,13 @@ class System(MutableMapping):
         """
         from Atom import Atom
         from numpy import array
-        from numpy.linalg import norm
+        from scipy.spatial import KDTree
 
         # Convert everything to pure positions to avoid overhead.
         poslist = [array(Atom(x).get_position("bohr")) for x in atlist]
         if shift is not None:
             poslist = [x - array(shift) for x in poslist]
-        # poslist can be a tuple of positions, idx pairs.
-        poslist = [(x, y) for x, y in enumerate(poslist)]
+        tree = KDTree(poslist)
 
         # Seach for the mapping values
         mapping = {}
@@ -806,13 +805,8 @@ class System(MutableMapping):
             mapping[fragid] = []
             for at in frag:
                 atpos = array(at.get_position("bohr"))
-                idx = -1
-                for i, pos in enumerate(poslist):
-                    if norm(pos[1] - atpos) < 1e-3:
-                        idx = pos[0]
-                        del poslist[i]
-                        break
-                mapping[fragid].append(idx)
+                ndist, nearest = tree.query(atpos)
+                mapping[fragid].append(nearest)
 
         return mapping
 

@@ -212,8 +212,6 @@ class BigDFTool(object):
         Returns:
           (dict): for each fragment id, what is the purity value.
         """
-        from Spillage import MatrixMetadata
-
         # Handle the optional parameters
         if frag_list is None:
             working_sys = system
@@ -226,7 +224,7 @@ class BigDFTool(object):
         if frag_indices is None:
             fidx = self.get_frag_indices(working_sys, log)
         else:
-            fidx = {x:frag_indices[x] for x in working_sys}
+            fidx = {x: frag_indices[x] for x in working_sys}
 
         # Compute the purity array
         charges = {}
@@ -314,7 +312,7 @@ class BigDFTool(object):
         """
         from os.path import join, isfile
         from os import environ
-        from Spillage import MatrixMetadata, compute_spillage_values
+        from Spillage import compute_spillage_values
         from Spillage import serial_compute_spillbase
         from scipy.sparse import csc_matrix
         from scipy.io import mmread
@@ -426,13 +424,8 @@ class BigDFTool(object):
           (System): a refragmented system where each fragment has a purity
             value better than the cutoff.
         """
-        from Fragments import pairwise_distance
         from copy import deepcopy
-        try:
-            from scipy.spatial import KDTree
-            bruteforce = False
-        except ImportError:
-            bruteforce = True
+        from scipy.spatial import KDTree
 
         msys = deepcopy(system)
         kxs = self.get_matrix_kxs(log)
@@ -441,11 +434,13 @@ class BigDFTool(object):
         self.run_compute_purity(msys, log, kxs=kxs, frag_indices=frag_indices)
         pv = {k: v.purity_indicator for k, v in msys.items()}
 
+        if verbose:
+            print("Entering main loop")
         for i in range(0, len(system) - 1):
             if verbose and len(system) > 20:
                 step = int(len(system) / 20.0)
                 if i % step == 0:
-                    print(str(5 * (i / step)) + "% done")
+                    print(str(5 * (i / step)) + "% done", len(msys))
 
             # Find the least pure fragment to modify
             target = min(pv, key=pv.get)
@@ -453,28 +448,21 @@ class BigDFTool(object):
             if abs(target_purity) < cutoff:
                 break
 
-            # Find the nearest neighbor to merge in.
-            if bruteforce:
-                distdict = {key: pairwise_distance(
-                    msys[key], msys[target]) for key in msys}
-                del distdict[target]
-                addition = min(distdict, key=distdict.get)
-            else:  # Use a KDTree
-                # Setup the KD Tree for distance lookup
-                poslist = []
-                frag_lookup = []
-                for fragid, frag in msys.items():
-                    if fragid == target:
-                        continue
-                    for at in frag:
-                        poslist.append(at.get_position())
-                        frag_lookup.append(fragid)
-                tree = KDTree(poslist)
+            # Setup the KD Tree for distance lookup
+            poslist = []
+            frag_lookup = []
+            for fragid, frag in msys.items():
+                if fragid == target:
+                    continue
+                for at in frag:
+                    poslist.append(at.get_position())
+                    frag_lookup.append(fragid)
+            tree = KDTree(poslist)
 
-                # Find the value to add
-                ndist, nearest = tree.query([x.get_position()
-                                             for x in msys[target]])
-                addition = frag_lookup[nearest[0]]
+            # Find the nearest value to add
+            ndist, nearest = tree.query([x.get_position()
+                                         for x in msys[target]])
+            addition = frag_lookup[nearest[0]]
 
             # Combine
             msys[target] = msys[target] + deepcopy(msys[addition])
@@ -509,9 +497,6 @@ class BigDFTool(object):
         Return:
           (dict): a measure of the bond multiplicity for each fragment.
         """
-        from os.path import join
-        from Spillage import MatrixMetadata
-
         if kxs is None:
             kxs = self.get_matrix_kxs(log)
 
@@ -545,8 +530,6 @@ class BigDFTool(object):
           (float): a measure of the bond multiplicity.
         """
         from numpy import trace
-        from os.path import join
-        from Spillage import MatrixMetadata
 
         if kxs is None:
             kxs = self.get_matrix_kxs(log)

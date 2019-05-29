@@ -65,17 +65,13 @@ class MatrixMetadata:
         Return:
           (dict): a mapping from fragment to indices.
         """
+        matching = system.compute_matching(self.atoms)
+
         frag_indices = {}
         for fragid in system:
             frag_indices[fragid] = []
-            temp_ind = []
-            # Find the atom that matches
-            for aj in system[fragid].atoms:
-                for ai in self.atoms:
-                    if aj == ai:
-                        temp_ind += ai["indices"]
-                        break
-            frag_indices[fragid] = sorted(temp_ind)
+            for at in matching[fragid]:
+                frag_indices[fragid] += self.atoms[at]["indices"]
 
         return frag_indices
 
