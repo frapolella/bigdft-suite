@@ -4,10 +4,10 @@ Input as well as Logfiles might be processed with the classes and methods
 provided by it.
 
 The main two classes for this module are :class:`BigDFT.Fragments.System` and
-:class:`BigDFT.Fragments.Fragment`. A System is a named collection of fragments,
-and a Fragment is a list of atoms. Thus a System behaves much like a dictionary,
-whereas a Fragment behaves more like a list. All of the basic dictionary
-and list like operations can be applied.
+:class:`BigDFT.Fragments.Fragment`. A System is a named collection of
+fragments, and a Fragment is a list of atoms. Thus a System behaves much like
+a dictionary, whereas a Fragment behaves more like a list. All of the basic
+dictionary and list like operations can be applied.
 """
 
 from futile.Utils import write as safe_print
@@ -791,14 +791,13 @@ class System(MutableMapping):
         """
         from Atom import Atom
         from numpy import array
-        from numpy.linalg import norm
+        from scipy.spatial import KDTree
 
         # Convert everything to pure positions to avoid overhead.
         poslist = [array(Atom(x).get_position("bohr")) for x in atlist]
         if shift is not None:
             poslist = [x - array(shift) for x in poslist]
-        # poslist can be a tuple of positions, idx pairs.
-        poslist = [(x, y) for x, y in enumerate(poslist)]
+        tree = KDTree(poslist)
 
         # Seach for the mapping values
         mapping = {}
@@ -806,13 +805,8 @@ class System(MutableMapping):
             mapping[fragid] = []
             for at in frag:
                 atpos = array(at.get_position("bohr"))
-                idx = -1
-                for i, pos in enumerate(poslist):
-                    if norm(pos[1] - atpos) < 1e-3:
-                        idx = pos[0]
-                        del poslist[i]
-                        break
-                mapping[fragid].append(idx)
+                ndist, nearest = tree.query(atpos)
+                mapping[fragid].append(nearest)
 
         return mapping
 
