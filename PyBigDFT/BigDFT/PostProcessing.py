@@ -7,8 +7,6 @@ def _system_command(command, options):
     """
     Run the command as ``os.system (command + options)``
 
-    Todo:
-       remove outfile, this should be controlled by the script.
     Args:
        command (str): the actual command to run.
        options (str): the options to pass to the command.
