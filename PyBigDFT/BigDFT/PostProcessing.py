@@ -60,7 +60,7 @@ class BigDFTool(object):
         from copy import deepcopy
 
         # Executables
-        bigdftroot = environ['BIGDFT_ROOT']
+        self.bigdftroot = environ['BIGDFT_ROOT']
         # environ['OMP_NUM_THREADS'] = str(omp)
         if not mpi_run:
             mpi_run = environ["BIGDFT_MPIRUN"]
@@ -76,7 +76,7 @@ class BigDFTool(object):
         for action, spec in db.items():
             naction = action.replace("_", "-")
             nspec = deepcopy(spec)
-            cmd = join(bigdftroot, nspec["tool"])
+            cmd = join(self.bigdftroot, nspec["tool"])
             if nspec["mpi"]:
                 cmd = mpi_run + " " + cmd
             else:
@@ -558,12 +558,14 @@ class BigDFTool(object):
         from BigDFT.XYZ import write_pdb
         from tempfile import NamedTemporaryFile
         from subprocess import check_output
+        from os.path import join
 
         with NamedTemporaryFile() as ftemp:
             fname = ftemp.name
 
         write_pdb(fname, frag)
-        return check_output(["obabel", "-ipdb", fname, "-osmi"]).split()[0]
+        return check_output([join(self.bigdftroot, "obabel"), 
+                             "-ipdb", fname, "-osmi"]).split()[0]
 
     def compare_smiles(self, smiles1, smiles2):
         """
@@ -580,6 +582,7 @@ class BigDFTool(object):
           (float): the similarity score.
         """
         from subprocess import check_output
+        from os.path import join
 
         with open("temp1.smi", "w") as ftemp:
             ftemp.write(smiles1)
@@ -588,7 +591,8 @@ class BigDFTool(object):
             ftemp.write(smiles2)
             fname2 = ftemp.name
 
-        output = check_output(["obabel", fname1, fname2, "-ofpt"])
+        output = check_output([join(self.bigdftroot, "obabel"), 
+                               fname1, fname2, "-ofpt"])
         output = [x for x in output.split("\n") if "Tanimoto" in x][0]
         return float(output.split()[-1])
 
