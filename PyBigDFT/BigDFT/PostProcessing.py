@@ -398,6 +398,7 @@ class BigDFTool(object):
                                               key=lambda x:
                                               int(GetFragTuple(x[0])[1]))]
         axs.plot(sorted_values, marker='o', color='black', linestyle='--')
+        
         if colors:
             for thresh, col in sorted(colors.items()):
                 axs.plot(masked_less(sorted_values, thresh),
@@ -525,7 +526,7 @@ class BigDFTool(object):
             computed to reduce I/O time.
 
         Return:
-          (float): a measure of the bond multiplicity.
+          (float): the amount of charge on a fragment.
         """
         from numpy import trace
 

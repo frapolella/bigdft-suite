@@ -2,7 +2,7 @@
 This module defines the atom class, which is a class which contains very
 general descriptions of a single atom.
 
-Atoms act as dictionary types. ALlowed dictionary values are defined in
+Atoms act as dictionary types. Allowed dictionary values are defined in
 the ``MULTIPOLE_ANALYSIS_KEYS`` and ``PROTECTED_KEYS`` lists.
 '''
 try:
@@ -48,8 +48,8 @@ class Atom(MutableMapping):
 
     An atom may have many quantities associated with it. These quantities
     are get and set in a dictionary like fashion, allowing an atom to
-    dynamically hold whatever data you need. However, we still wrap it in a c
-    lass so that we can have some common operations for it, as well as so we
+    dynamically hold whatever data you need. However, we still wrap it in a
+    class so that we can have some common operations for it, as well as so we
     can maintain suitable units.
 
     It is this class's responsibility to extract the main properties of an

@@ -7,7 +7,7 @@ from futile.Utils import write as safe_print
 
 def write_pdb(filename, atoms):
     """
-    Write out a list of atoms to an sdf file.
+    Write out a list of atoms to a pdb file.
 
     Todo: bond connectivity, allow user to specify fragment names.
 
