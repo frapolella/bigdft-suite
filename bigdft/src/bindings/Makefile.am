@@ -14,13 +14,15 @@ bindings_files = bindings.c \
 	bindings_wavefunctions.c \
 	bindings_localfields.c \
 	bindings_signals.c bindings_signals.h \
-	bindings_signals_inet.c
+	bindings_signals_inet.c \
+	denspotd.f90 \
+	kswfn.f90
 else
 bindings_files = bindingsf_fake.f90
 endif
 libbindings_a_SOURCES = bindingsf.f90 bindings_api.h bindings.h input_keys.h \
 	wrappers.c wrapper_inputs.c wrapper_run.c \
-	wrapper_atoms.c $(bindings_files)
+	wrapper_atoms.c atoms.f90 private_api.f90 $(bindings_files)
 nodist_libbindings_a_SOURCES = $(nodist_bindings_files)
 
 AM_FCFLAGS = -I$(top_builddir)/includes @LIB_FUTILE_CFLAGS@

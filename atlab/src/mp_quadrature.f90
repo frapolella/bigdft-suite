@@ -167,9 +167,9 @@ module multipole_preserving
     pure function get_mp_exps_product(nterms,ival,factors) result(f)
       implicit none
       integer, intent(in) :: nterms
-      real(gp), dimension(nterms), intent(in) :: factors
+      type(f_scalar), dimension(nterms), intent(in) :: factors
       integer, dimension(3), intent(in) :: ival
-      real(gp) :: f
+      type(f_scalar) :: f
       !local variables
       integer :: iterm
       f=0.0_gp
