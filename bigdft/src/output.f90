@@ -463,42 +463,6 @@ subroutine write_gnrms(nkpts,norb,gnrms)
 END SUBROUTINE write_gnrms
 
 
-!> Print the atomic forces
-subroutine write_forces(astruct,fxyz)
-   use module_base
-   use module_atoms
-   use yaml_output
-   implicit none
-   !Arguments
-   type(atomic_structure), intent(in) :: astruct
-   real(gp), dimension(3,astruct%nat), intent(in) :: fxyz !< Atomic forces
-   !Local variables
-   real(gp) :: sumx,sumy,sumz
-   integer :: iat
-
-   sumx=0.d0
-   sumy=0.d0
-   sumz=0.d0
-   call yaml_comment('Atomic Forces',hfill='-')
-   call yaml_sequence_open('Atomic Forces (Ha/Bohr)')
-   do iat=1,astruct%nat
-      call yaml_sequence(advance='no')
-      call yaml_mapping_open(flow=.true.)
-      call yaml_map(trim(astruct%atomnames(astruct%iatype(iat))),fxyz(1:3,iat),fmt='(1pe20.12)')
-      !call yaml_map('AU',fxyz(1:3,iat),fmt='(1pe20.12)')
-      !call yaml_map('eV/A',fxyz(1:3,iat)*Ha_eV/Bohr_Ang,fmt='(1pe9.2)')
-      call yaml_mapping_close(advance='no')
-      call yaml_comment(trim(yaml_toa(iat,fmt='(i4.4)')))
-!      write(*,'(1x,i5,1x,a6,3(1x,1pe12.5))') &
-!      iat,trim(astruct%atomnames(astruct%iatype(iat))),(fxyz(j,iat),j=1,3)
-      sumx=sumx+fxyz(1,iat)
-      sumy=sumy+fxyz(2,iat)
-      sumz=sumz+fxyz(3,iat)
-   end do
-   call yaml_sequence_close()
-END SUBROUTINE write_forces
-
-
 !> Write stress tensor matrix
 subroutine write_strten_info(fullinfo,strten,volume,pressure,message)
   use module_base

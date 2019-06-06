@@ -25,6 +25,7 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use multipole_preserving
   use module_atoms
+  use module_forces
   use module_dpbox
   use abi_interfaces_geometry, only: abi_metric
   use abi_interfaces_common, only: abi_ewald, abi_ewald2
@@ -722,12 +723,12 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
 
   ! Add empiric correction for Van der Waals forces and energy.
   call vdwcorrection_calculate_energy(edisp,rxyz,at,dispersion)
+  call vdwcorrection_calculate_forces(fdisp,rxyz,at,dispersion)
   if (iproc == 0 .and. edisp /= 0.0_gp) then
      call yaml_map('Dispersion Correction Energy (Ha)',edisp,fmt='(1pe22.14)', advance = "no")
      call yaml_comment(trim(vdw_correction_names(dispersion + 1)))
+     call write_forces(at%astruct, fdisp, "Dispersion Correction Forces (Ha/Bohr)")
   end if
-
-  call vdwcorrection_calculate_forces(fdisp,rxyz,at,dispersion)
   call vdwcorrection_freeparams()
 
   if (at%multipole_preserving) call finalize_real_space_conversion()
