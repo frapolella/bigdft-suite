@@ -615,7 +615,7 @@ def _compute_purity_values(kxs, charges, frag_indices):
 
     for id in frag_indices:
         indices = frag_indices[id]
-        smat = kmat[:, indices]
+        smat = kxs[:, indices]
         smat = 0.5*smat[indices, :]
         purity_values[id] = 2.0 * trace(
             (smat.dot(smat) - smat).todense()) / charges[id]
