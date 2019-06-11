@@ -979,6 +979,7 @@ contains
          !in%write_orbitals>0 .or. &                      !writing the KS orbitals in the linear case
          mod(in%lin%output_mat_format,10)>0 .or. &       !writing the sparse linear matrices
          mod(in%lin%output_coeff_format,10)>0 .or. &     !writing the linear KS coefficients
+         in%tddft_approach /= 'NONE' .or. &              !casida's coupling matrix has to be written
          in%mdsteps>0                                    !write the MD restart file always in dir_output
 
     !here you can check whether the etsf format is compiled

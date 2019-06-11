@@ -5,3 +5,9 @@ The LRTDDFT module
     :members:
     :undoc-members:
     :show-inheritance:
+    :exclude-members: TransitionMatrix
+
+    .. autoclass:: TransitionMatrix(matrix=None,norb_occ=None,norb_virt=None,log=None)
+       :members:
+       :undoc-members:
+       :show-inheritance:

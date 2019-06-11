@@ -8,12 +8,19 @@ def _occ_and_virt(log):
     """
     Extract the number of occupied and empty orbitals from a logfile
     """
+    norb=log.log['Total Number of Orbitals']
     if log.log['Spin treatment'] == 'Averaged':
-        norb=log.log['Total Number of Orbitals']
         norbv=log.evals[0].info[0]-norb
+        return (norb,),(norbv,)
+    elif log.log['Spin treatment'] == 'Collinear':
+        mpol=log.log['dft']['mpol']
+        norbu=int((norb+mpol)/2)
+        norbd=norb-norbu
+        norbvu=log.evals[0].info[0]-norbu
+        norbvd=log.evals[0].info[0]-norbd
+        return (norbu,norbd),(norbvu,norbvd)
     else:
-        raise ValueError('Coupling matrix reading for spin-polarized system should be implemented')
-    return (norb,),(norbv,)
+        raise ValueError('Information for the orbitals to be implemented')
 
 def transition_indexes(np,nalpha,indexes):
     """
@@ -44,6 +51,10 @@ def _collection_indexes(np,nvirt_small):
     return harvest
 
 def _collection_indexes_iocc(iocc,nvirt,spin=None):
+    """
+    For each iocc and a selected spin provide the list of couples that are concerned up to nvirt
+    If spin is none provide the list for all values of the spin
+    """
     harvest=[]
     for ispin in [0,1]:
         jspin=ispin if len(nvirt)==2 else 0
@@ -52,27 +63,19 @@ def _collection_indexes_iocc(iocc,nvirt,spin=None):
             harvest.append([iocc,ialpha,ispin])
     return harvest
 
-
-def extract_subset(npts,nalpha,Cbig,Dbig,nvirt_small):
-    """
-    Extract from a large Coupling Matrix a submatrix that only consider a subset of the original vectors.
-    Use the convention of the transition_indices function for np and nalpha and nvirt_small
-    """
-    harvest=collection_indexes(npts,nvirt_small)
-    inds=np.array(transition_indexes(npts,nalpha,harvest))
-    return np.array([row[inds] for row in Cbig[inds]]),np.array(Dbig[inds])
-
-
 class TransitionMatrix(np.matrix):
     """
-    Matrix of Transition Quantities, might be either Coupling Matrix or transition dipoles
+    Matrix of Transition Quantities, might be either :class:`CouplingMatrix`  or :class:`TransitionMultipoles`
 
     Args:
         matrix (matrix-like): data of the coupling matrix. If present also the number of orbitals should be provided.
         norb_occ (tuple): number of occupied orbitals per spin channnel. Compulsory if ``matrix`` is specified.
         norb_virt (tuple): number of empty orbitals per spin channnel. Compulsory if ``matrix`` is specified.
         log (Logfile): Instance of the logfile from which the coupling matrix calculation is performed.
-            Automatically retrieves the ``norb_occ`` and `norb_virt`` parameters.
+            Automatically retrieves the ``norb_occ`` and `norb_virt`` parameters. When ``log`` parameter is present the parameter ``matrix`` is ignored.
+
+    Raises:
+        ValueError: if the file of the coupling matrix indicated by ``log`` does not exists
     """
     def __new__(cls,matrix=None,norb_occ=None,norb_virt=None,log=None):
         """
@@ -149,8 +152,9 @@ class CouplingMatrix(TransitionMatrix):
         Diagonalize the Coupling Matrix
 
         Returns:
-            (np.matrix, np.matrix): tuple of the Eigenvvalues and Eigenvectors of the coupling matrix.
-               We perform the transpose of the matrix with eigenvectors to have them sorted as row vectors
+            (np.matrix, np.matrix):
+            tuple of the Eigenvvalues and Eigenvectors of the coupling matrix, as returned by :meth:`numpy.linalg.eigh`.
+            We perform the transpose of the matrix with eigenvectors to have them sorted as row vectors
         """
         write('Diagonalizing Coupling matrix of shape',self.shape)
         E2,C_E2 = np.linalg.eigh(self)
@@ -164,23 +168,27 @@ class TransitionMultipoles(TransitionMatrix):
     """
     _filename='transition_quantities.txt'
     def subportion(self,norb_occ,norb_virt):
-        """Extract a subportion of the coupling matrix.
+        """Extract a subportion of the Transition Multipoles.
 
-        Returns a Coupling Matrix which is made by only considering the first ``norb_occ`` and ``norb_virt`` orbitals
+        Returns a set of transition multipoles which is made by only considering the first ``norb_occ`` and ``norb_virt`` orbitals
 
         Args:
            norb_occ (tuple): new number of occupied orbitals. Must be lower that the instance value
            norb_virt (tuple): new number of virtual orbitals. Must be lower that the instance value
+
+        Returns:
+           TransitionMultipoles: reduced transition multipoles
         """
         inds=self._subindices(norb_occ,norb_virt)
         mat=np.array(self[inds])
         return TransitionMultipoles(matrix=mat,norb_occ=norb_occ,norb_virt=norb_virt)
+
     def get_transitions(self):
         """
         Get the transition quantities as the dimensional objects which should contribute to the oscillator strengths.
 
         Returns:
-            newtransitions (array): Transition quantities multiplied by the square root of the unperturbed transition energy
+            numpy.array: Transition quantities multiplied by the square root of the unperturbed transition energy
         """
         newdipole=[]
         for line in self:
@@ -205,24 +213,54 @@ class Excitations():
        cm (CouplingMatrix): the matrix of coupling among transitions
        tm (TransitionMultipoles): scalar product of multipoles among transitions
 
-    Attributes:
-        to be described with google docstring syntax
-
     """
     def __init__(self,cm,tm):
         self.cm=cm
         self.tm=tm
         self.eigenvalues,self.eigenvectors=cm.diagonalize()
-        self.transitions=tm.get_transitions()
-        self._oscillator_strengths()
 
-    def _oscillator_strengths(self):
+        self.transitions=tm.get_transitions() #: array: transition quantities coming from the multipoles
+
         scpr=np.array(np.dot(self.eigenvectors,self.transitions))
+
+        #: array: oscillator strenghts components of the transitions defined as the square of  $\int w_a(\mathbf r) r_i $
         self.oscillator_strenghts= np.array([t**2 for t in scpr[:,0:3]])
-        self.avg_os=np.average(self.oscillator_strenghts,axis=1)
+
+        self.avg_os=np.average(self.oscillator_strenghts,axis=1) #: array: average of all the components of the OS
+
         shp=self.eigenvalues.shape[0]
         self.alpha_prime = 2.0*self.oscillator_strenghts/self.eigenvalues[:,np.newaxis]
+        """ array: elements of the integrand of the statical polarizability in the space of the excitations """
 
+        self._indices_for_spin_comparison=self._get_indices_for_spin_comparison()
+
+        self.identify_singlet_and_triplets(1.e-5)
+
+    def _get_indices_for_spin_comparison(self):
+        inds=[[],[]]
+        inds0=[]
+        #get the indices for comparison, take the minimum between the spins
+        if len(self.cm.norb_occ) == 1:
+            nocc=self.cm.norb_occ[0]
+            nvirt=self.cm.norb_virt[0]
+            nos=[nocc,nocc]
+            nvs=[nvirt,nvirt]
+        else:
+            nocc=min(self.cm.norb_occ)
+            nvirt=min(self.cm.norb_virt)
+            nos=self.cm.norb_occ
+            nvs=self.cm.norb_virt
+        for ispin in [0,1]:
+            for a in range(nvirt):
+                for p in range(nocc):
+                    inds[ispin].append([p,a,ispin])
+            for a in range(nvirt,nvs[ispin]):
+                for p in range(nocc,nos[ispin]):
+                    inds0.append([p,a,ispin])
+        transA=transition_indexes(self.cm.norb_occ,self.cm.norb_virt,inds[0])
+        transB=transition_indexes(self.cm.norb_occ,self.cm.norb_virt,inds[1])
+        trans0=transition_indexes(self.cm.norb_occ,self.cm.norb_virt,inds0)
+        return transA,transB,trans0
 
     def spectrum_curves(self,omega,slice=None,weights=None):
         """Calculate spectrum curves.
@@ -231,7 +269,7 @@ class Excitations():
 
         Args:
             omega (array): the linspace used for the plotting, of shape ``(n,)``. Must be provided in Atomic Units
-            slice (array): the llokup array that has to be considered. if Not provided the entire range is assumed
+            slice (array): the lookup array that has to be considered. if Not provided the entire range is assumed
             weights (array): the set of arrays used to weight the spectra. Must have shape ``(rank,m)``, where ``rank`` is equal to the number of eigenvalues.
                 If m is absent it is assumed to be 1. When not specified, it defaults to the average oscillator strenghts.
 
@@ -247,10 +285,32 @@ class Excitations():
             wgts=weights if weights is not None else self.avg_os[slice]
         return np.dot(2.0/oo.T,wgts)
 
+    def identify_singlet_and_triplets(self,tol=1.e-5):
+        """
+        Find the lookup tables that select the singlets and the triplets among the excitations
+
+        Args:
+           tol (float): tolerance to be applied to recognise the spin character
+        """
+        sings=[]
+        trips=[]
+        for exc in range(len(self.eigenvalues)):
+            sing,trip=self.project_on_spin(exc,tol)
+            if sing: sings.append(exc)
+            if trip: trips.append(exc)
+
+        if len(sings) > 0:
+            self.singlets=(np.array(sings),)
+            """array:  lookup table of the singlet excitations"""
+
+        if len(trips) > 0:
+            self.triplets=(np.array(trips),)
+            """array:  lookup table of the triplet excitations"""
+
     def _project_on_occ(self,exc):
         """
-        Project a given eigenvalue on the occupied orbitals.
-        In the spin averaged case consider only half of the orbitals
+        Project a given eigenvector on the occupied orbitals.
+        In the spin averaged case consider all the spin indices nonetheless
         """
         norb_occ=self.cm.norb_occ
         norb_virt=self.cm.norb_virt
@@ -263,6 +323,22 @@ class Excitations():
                 pProj[iorb]=np.sum(np.ravel(self.eigenvectors[exc,inds])**2)
             pProj_spin.append(pProj)
         return pProj_spin
+
+    def project_on_spin(self,exc,tol=1.e-8):
+        """
+        Control if an excitation has a Singlet or Triplet character
+
+        Args:
+            exc (int): index of the excitation to be controlled
+
+        Returns:
+            tuple (bool,bool): couple of booleans indicating if the excitation is a singlet or a triplet respectively
+        """
+        A,B,zero=[np.ravel(self.eigenvectors[exc,ind]) for ind in self._indices_for_spin_comparison]
+        issinglet=np.linalg.norm(A-B) < tol
+        istriplet=np.linalg.norm(A+B) < tol
+        return issinglet,istriplet
+        #print (self.eigenvalues[exc],np.linalg.norm(A),np.linalg.norm(B),A-B,A+B,np.linalg.norm(zero))
 
     def _get_threshold(self,pProj_spin,th_energies,tol):
         """
@@ -290,7 +366,8 @@ class Excitations():
         Args:
             evals (BandArray): the eigenvalues as they are provided (for instance) from a `Logfile` class instance.
             tol (float): tolerance for determining the threshold
-            nexc (int,str): number of excitations to be analyzed. If ``'all'`` then the entire set of excitations are analyzed.
+            nexc (int,str): number of excitations to be analyzed.
+                If ``'all'`` then the entire set of excitations are analyzed.
 
         """
         self.determine_occ_energies(evals)
@@ -323,8 +400,6 @@ class Excitations():
         self.excitations_above_threshold=np.where(np.abs(self.threshold_energies) < np.sqrt(self.eigenvalues[0:len(self.threshold_energies)]))
         """ array: Indices of the excitations which lie above their corresponding threshold """
 
-        self.first_threshold=abs(max(np.max(self.occ_energies[0]),np.max(self.occ_energies[-1]))) #: float: lowest threshold of the excitations. All excitations are discrete below this level
-
     def determine_occ_energies(self,evals):
         """
         Extract the occupied energy levels from a Logfile BandArray structure, provided the
@@ -333,14 +408,15 @@ class Excitations():
         Args:
             evals (BandArray): the eigenvalues as they are provided (for instance) from a `Logfile` class instance.
         """
-        norb_tot=evals.info
+        norb_tot=evals[0].info
         norb_occ=self.cm.norb_occ
         occ_energies=[]
-        istart=0
-        for ispin in range(len(norb_occ)):
-            occ_energies.append(np.array(evals[0][istart:istart+norb_occ[ispin]]))
-            istart+=norb_tot[ispin]
-        self.occ_energies=occ_energies
+        #istart=0
+        for ispin,norb in enumerate(norb_occ): #range(len(norb_occ)):
+            occ_energies.append(np.array(evals[0][ispin][0:norb])) #istart:istart+norb_occ[ispin]]))
+            #istart+=norb_tot[ispin]
+        self.occ_energies=occ_energies #: array: energies of the occupied states out of the logfile
+        self.first_threshold=abs(max(np.max(self.occ_energies[0]),np.max(self.occ_energies[-1]))) #: float: lowest threshold of the excitations. All excitations are discrete below this level
 
     def plot_alpha(self,**kwargs):
         """Plot the imaginary part.
@@ -350,14 +426,13 @@ class Excitations():
         Keyword Arguments:
            real (bool): True if real part has to be plotted. The imaginary part is plotted otherwise
            eta (float): Value of the complex imaginary part. Defaults to 1.e-2.
-           group (str): May be ``"all"``, ``"bt"``, ``"at"``;
-               * ``"all"`` : provides the entire set of excitations. Default value
-               * ``"bt"`` : provides only the excitations below threshold
-               * ``"at"`` : provides only the excitations above threshold
-           **kwargs: other arguments that might be passed to the ``meth:plot`` method of the ``mod:matplotlib.pyplot`` module.
+           group (str): see :meth:`lookup`
+
+           **kwargs:
+               other arguments that might be passed to the :meth:`plot` method of the :mod:`matplotlib.pyplot` module.
 
         Returns:
-            the reference to ``mod:matplotlib.pyplot`` module.
+             :mod:`matplotlib.pyplot`: the reference to :mod:`matplotlib.pyplot` module.
         """
         import matplotlib.pyplot as plt
         from futile.Utils import kw_pop
@@ -377,9 +452,7 @@ class Excitations():
         omega=np.linspace(0.0,emax,5000)+2.0*eta*1j
         kwargs,group=kw_pop('group','all',**kwargs)
         tosp=self.avg_os
-        slice=None
-        if group == 'bt': slice=self.excitations_below_threshold
-        if group == 'at': slice=self.excitations_above_threshold
+        slice=self.lookup(group)
         spectrum=self.spectrum_curves(omega,slice=slice)
         toplt=spectrum.real if real else spectrum.imag
         pltkwargs=dict(c='black',linewidth=1.5)
@@ -387,15 +460,44 @@ class Excitations():
         plt.plot(omega*HaeV,toplt,**pltkwargs)
         return plt
 
+    def lookup(self,group):
+        """
+        Identify the group of the excitations according to the argument
+
+        Args:
+            group (str):
+               A string chosen between
+
+               * ``"all"`` : provides the entire set of excitations (:py:class:`None` instead of the lookup array)
+
+               * ``"bt"`` : provides only the excitations below threshold
+
+               * ``"at"`` : provides only the excitations above threshold
+
+               * ``"singlets"`` : provides the index of the excitations that have a singlet character
+
+               * ``"triplets"`` : provides the index of the excitations that have a triplet character
+
+        """
+        slice=None
+        if group == 'bt': slice=self.excitations_below_threshold
+        if group == 'at': slice=self.excitations_above_threshold
+        if group == 'singlets': slice=self.singlets
+        if group == 'triplets': slice=self.triplets
+        return slice
+
+
     def plot_excitation_landscape(self,**kwargs):
         """
         Represent the excitation landscape as splitted in the excitations class
 
         Args:
-            **kwargs: keyword arguments to be passed to the `pyplot` instance. The ``xlabel``, ``ylabel`` as well as ``xlim`` are already set.
+            **kwargs:
+               keyword arguments to be passed to the `pyplot` instance.
+               The ``xlabel``, ``ylabel`` as well as ``xlim`` are already set.
 
         Returns:
-            reference to ``mod:matplotlib.pyplot`` module.
+            :mod:`matplotlib.pyplot`: the reference to :mod:`matplotlib.pyplot` module.
 
         Example:
            >>> ex=Excitations(cm,tm)
@@ -434,40 +536,38 @@ class Excitations():
         Creates the keyword arguments that have to be passed to the `meth:BigDFT.DoS.append` method of the `DoS` class
 
         Args:
-           group (str): May be ``"all"``, ``"bt"``, ``"at"``;
-               * ``"all"`` : provides the entire set of excitations
-               * ``"bt"`` : provides only the excitations below threshold
-               * ``"at"`` : provides only the excitations above threshold
+           group (str): see :meth:`lookup`
 
         Returns:
-            dict: kewyord arguments that can be passed to the `meth:BigDFT.DoS.append` method of the `DoS` class
+            :py:class:`dict`: kewyord arguments that can be passed to the `meth:BigDFT.DoS.append` method of the :class:`DoS.DoS` class
 
         """
         ev=np.sqrt(self.eigenvalues)
-        if group == 'bt': ev=ev[self.excitations_below_threshold]
-        if group == 'at': ev=ev[self.excitations_above_threshold]
-
+        slice=self.lookup(group)
+        if slice is not None:
+            ev=ev[slice]
         return dict(energies=np.array([np.ravel(ev)]),units='AU')
 
     def dos(self,group='all',**kwargs):
         """Density of States of the Excitations.
 
-        Provides an instance of the `class:BigDFT.DoS.DoS` class, corresponding to the Excitations instance.
+        Provides an instance of the :class:`~BigDFT.DoS.DoS` class, corresponding to the Excitations instance.
 
         Args:
-           group (str): May be ``"all"``, ``"bt"``, ``"at"``;
-               * ``"all"`` : provides the entire set of excitations
-               * ``"bt"`` : provides only the excitations below threshold
-               * ``"at"`` : provides only the excitations above threshold
-            **kwargs: other arguments that might be passed to the `class:BigDFt.DoS.DoS` instantiation
+           group (str): see :meth:`lookup`
+
+           **kwargs: other arguments that might be passed to the :class:`DoS.DoS` instantiation
 
         Returns:
-            DoS: instance of the Density of States class
+            :class:`DoS.DoS`: instance of the Density of States class
         """
         from BigDFT.DoS import DoS
         kwa=self.dos_dict(group=group)
         kwa['energies']=kwa['energies'][0]
-        if hasattr(self,'first_threshold'): kwa['fermi_level']=self.first_threshold
+        if hasattr(self,'first_threshold'):
+            kwa['fermi_level']=self.first_threshold
+        else:
+            kwa['fermi_level']=0.0
         kwa.update(kwargs)
         return DoS(**kwa)
 
@@ -480,13 +580,10 @@ class Excitations():
             coord (str): the coordinate used for inspection. May be ``'x'``, ``'y'`` or ``'z'``.
             alpha_ref (list): diagonal of the reference static polarizability tensor (for instance calculated via finite differences).
                If present the repartition of the contribution of the various groups of excitations is plotted.
-            group (str): May be ``"all"``, ``"bt"``, ``"at"``;
-               * ``"all"`` : provides the entire set of excitations
-               * ``"bt"`` : provides only the excitations below threshold
-               * ``"at"`` : provides only the excitations above threshold
+            group (str): see :meth:`lookup`
 
         Returns:
-            reference to ``mod:matplotlib.pyplot`` module.
+            reference to :mod:`matplotlib.pyplot` module.
 
         """
         import matplotlib.pyplot as plt
@@ -501,12 +598,10 @@ class Excitations():
             plt.axvline(x=eps_h, color='black', linestyle='--')
         e=np.sqrt(self.eigenvalues)*HaeV
         w_ii=self.alpha_prime[:,idir]
-        if group=='bt':
-            e=e[self.excitations_below_threshold]
-            w_ii=w_ii[self.excitations_below_threshold]
-        if group=='at':
-            e=e[self.excitations_above_threshold]
-            w_ii=w_ii[self.excitations_above_threshold]
+        slice=self.lookup(group)
+        if slice is not None:
+            e=e[slice]
+            w_ii=w_ii[slice]
         ax1.plot(e,np.cumsum(w_ii))
         ax2 = ax1.twinx()
         ax2.plot(e,w_ii,color='grey',linestyle='-')
@@ -514,133 +609,8 @@ class Excitations():
 
         return plt
 
-
-def build_eigenp_dict(numOrb,nvirt,Cbig,Dbig,na):
-    """
-    Build the dictionary with the solutions of the eigenproblems for each choice of na
-
-    """
-    C_ext,dipoles_ext=extract_subset([numOrb],[nvirt],Cbig,Dbig,[na])
-    E2,C_E2 = np.linalg.eigh(C_ext)
-    C_E2 = C_E2.T
-    newdipole=[]
-    for line in dipoles_ext:
-        newdipole.append(line[0]*np.array(line[1:]))
-    newdipole=np.array(newdipole)
-    write('Eigensystem solved for',na)
-    return {'Cmat':C_ext,'eigenvalues':E2,'eigenvectors':C_E2,'transitions':newdipole}
-
-def solveEigenProblems(numOrb,box,nalpha):
-    eigenproblems = {}
-    for na in nalpha:
-        if na > box['nvirt']:
-            print 'There are not enough virtual states for', na
-            continue
-        eigenproblems[na]=build_eigenp_dict(numOrb,box['nvirt'],box['C'],box['T'],na)
-    return eigenproblems
-
-def diagonalize_CM(norb,syst,naSmall):
-    for rVal,box in syst.iteritems():
-        write('Solve for rVal = ', rVal)
-        ep = solveEigenProblems(norb,box,naSmall)
-        box['eigenproblems'] = ep
-
 def get_alpha_energy(log,norb,nalpha):
     return log.evals[0][0][norb+nalpha-1]
-
-def get_p_energy(log,norb):
-    return log.evals[0][0][0:norb]
-
-
-def get_oscillator_strenght_avg(os):
-    os_avg = []
-    for vet in os:
-        avg = 0.0
-        for comp in vet:
-            avg+=comp
-        os_avg.append(avg/3.0)
-    return np.array(os_avg)
-
-def static_polarizabilities(e2,os):
-    val=0.0
-    for e,f in zip(e2,os):
-        val+= 2.0*f/e
-    return val
-
-def gather_excitation_informations(dict_casida):
-    """
-    Gived a Casida's eigeproblem (a diagonalized set of eigenvalues of the casida matrix)
-    It provides the information needed to extract absorption spectra and susceptivity-related quantities
-    """
-    os=get_oscillator_strengths(dict_casida['eigenvectors'],dict_casida['transitions'])
-    dict_casida['oscillator_strengths']=os
-    dict_casida['oscillator_strength_avg']=get_oscillator_strenght_avg(os)
-    dict_casida['alpha_xyz']=static_polarizabilities(dict_casida['eigenvalues'],os)
-
-def collect_LR(syst):
-    for rVal in syst:
-        dict_box=syst[rVal]
-        for nalpha in dict_box['eigenproblems']:
-            dict_casida=dict_box['eigenproblems'][nalpha]
-            gather_excitation_informations(dict_casida)
-
-def collect_Alpha(syst,norb):
-    """
-    Build a dictionary with the statical polarizabilities written in function on nalpha, for
-    each choice of rmult
-    """
-    alpha={}
-    for rVal in syst:
-        alpha[rVal]={}
-        nalpha = syst[rVal]['eigenproblems'].keys()
-        nalpha.sort()
-        alpha[rVal]['nalpha'] = nalpha
-        eng = []
-        val=[[],[],[]]
-        for na in nalpha:
-            eng.append(get_alpha_energy(syst[rVal]['logfile'],norb,na))
-            for ind in range(3):
-                val[ind].append(syst[rVal]['eigenproblems'][na]['alpha_xyz'][ind])
-        alpha[rVal]['naEnergy'] = HaeV*np.array(eng)
-        alpha[rVal]['alphaX'] = val[0]
-        alpha[rVal]['alphaY'] = val[1]
-        alpha[rVal]['alphaZ'] = val[2]
-    return alpha
-
-def get_spectrum(e2,f,omegaMax,domega = 0.005,eta = 1.0e-2):
-    """
-    Given a single Casida solution, return a dictionary with the values of omega (in eV) and the real and
-    imaginary part of the spectrum
-    """
-    spectrum = {}
-    npoint = int(omegaMax/domega)
-    print 'numpoint = ', npoint, ' omegaMax (eV) = ', HaeV*omegaMax
-    omega = np.linspace(0.0,omegaMax,npoint)
-    spectrum['omega'] = HaeV*omega
-
-    sp = np.zeros(npoint,dtype=np.complex)
-    for ind,o in enumerate(omega):
-        for ff,e in zip(f,e2):
-            sp[ind]+=2.0*ff/((o+1j*2.0*eta)**2-e)
-    spectrum['realPart'] = -np.real(sp)
-    spectrum['imagPart'] = -np.imag(sp)
-    return spectrum
-
-def collect_spectrum(syst,domega = 0.005,eta = 1.0e-2):
-    """
-    Collect the spectrum in all the box using the highest number of virtual orbitals
-    """
-    sp = {}
-    for rVal in syst:
-        nalpha = syst[rVal]['eigenproblems'].keys()
-        nalpha.sort()
-        nvirt = nalpha[-1]
-        print 'Compute for rVal = ', rVal,' with nalpha = ', nvirt
-        f = syst[rVal]['eigenproblems'][nvirt]['oscillator_strength_avg']
-        e2 = syst[rVal]['eigenproblems'][nvirt]['eigenvalues']
-        omegaMax = np.sqrt(e2[-1])
-        sp[rVal] = get_spectrum(e2,f,omegaMax,domega,eta)
-    return sp
 
 def identify_contributions(numOrb,na,exc,C_E2):
     pProj = np.zeros(numOrb*2)
@@ -667,63 +637,3 @@ def get_threshold(pProj,th_energies,th_levels,tol):
         if val > tol: break
         imax-=1
     return [th_levels[imax],th_energies[imax]]
-
-def find_excitation_thr(dict_casida,na,nexc,th_energies,th_levels,tol):
-    norb=len(th_energies)
-    thrs=[]
-    for a in range(nexc):
-        proj=identify_contributions(norb,na,a,dict_casida['eigenvectors'])
-        th=get_threshold(proj,th_energies,th_levels,tol)
-        thrs.append(th)
-    dict_casida['thresholds']=np.array(thrs)
-
-def collect_excitation_thr(syst,numOrb,numExc,th_levels,tol):
-    for rVal in syst:
-        nalpha = syst[rVal]['eigenproblems'].keys()
-        nalpha.sort()
-        nvirt = nalpha[-1]
-        dict_casida = syst[rVal]['eigenproblems'][nvirt]
-        th_energies = HaeV*abs(get_p_energy(syst[rVal]['logfile'],numOrb))
-        find_excitation_thr(dict_casida,nvirt,numExc,th_energies,th_levels,tol)
-
-def build_index_bt_at(dict_casida):
-    index_bt = []
-    index_at = []
-    numExc = len(dict_casida['thresholds'])
-    for ind in range(numExc):
-        if HaeV*np.sqrt(dict_casida['eigenvalues'][ind]) < dict_casida['thresholds'][ind][1]:
-            index_bt.append(ind)
-        else : index_at.append(ind)
-    return index_bt,index_at
-
-def collect_index_bt_at(syst):
-    index_bt = {}
-    index_at = {}
-    for rVal in syst:
-        nalpha = syst[rVal]['eigenproblems'].keys()
-        nalpha.sort()
-        nvirt = nalpha[-1]
-        dict_casida = syst[rVal]['eigenproblems'][nvirt]
-        ind_bt,ind_at = build_index_bt_at(dict_casida)
-        index_bt[rVal] = ind_bt
-        index_at[rVal] = ind_at
-    return index_bt,index_at
-
-def identify_channels(dict_casida,numOrb,numExc,th_levels):
-    chn = {}
-    for lev in th_levels:
-        chn[lev] = []
-    for exc in range(numExc):
-        lev = dict_casida['thresholds'][exc][0]
-        chn[lev].append([exc,HaeV*np.sqrt(dict_casida['eigenvalues'][exc])])
-    return chn
-
-def collect_channels(syst,numOrb,numExc,th_levels):
-    channels = {}
-    for rVal in syst:
-        nalpha = syst[rVal]['eigenproblems'].keys()
-        nalpha.sort()
-        nvirt = nalpha[-1]
-        dict_casida = syst[rVal]['eigenproblems'][nvirt]
-        channels[rVal] = identify_channels(dict_casida,numOrb,numExc,th_levels)
-    return channels
