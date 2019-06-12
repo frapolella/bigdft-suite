@@ -142,7 +142,6 @@ high_level = cluster.f90 \
 
 #objects which can be compiled only with module_base
 low_level = \
-	init/atoms.f90 \
 	init/projectors.f90  \
 	init/kswfn.f90 \
 	init/ionicpot.f90 \
@@ -150,13 +149,11 @@ low_level = \
 	init/gauprod.f90 \
 	init/denspotd.f90 \
 	init/inputguess.f90 \
-	init/rcov.f90 \
 	init/gautowav.f90 \
 	pspconf.f90 \
 	init/locreg_init.f90 \
 	init/sysprop.f90 \
 	init/wavefunctions.f90 \
-	init/gaussians_old.f90 \
 	init/wfn_init.f90 \
 	wfn_opt/precond.f90 \
 	wfn_opt/orthogonality.f90 \

@@ -697,6 +697,298 @@ subroutine createPawProjectorsArrays(iproc,n1,n2,n3,rxyz,at,orbs,&
 
 END SUBROUTINE createPawProjectorsArrays
 
+!> Localize the projectors for pseudopotential calculations
+subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
+     logrid,at,orbs,nl)
+  use module_base
+  use module_types, only: atoms_data,orbitals_data
+  use yaml_output
+  use box
+  use psp_projectors_base, only: DFT_PSP_projectors, atomic_projector_iter, &
+       & atomic_projector_iter_new, atomic_projector_iter_next
+  use psp_projectors, only: bounds_to_plr_limits, pregion_size
+  use public_enums, only: PSPCODE_GTH, PSPCODE_HGH, PSPCODE_HGH_K, PSPCODE_HGH_K_NLCC
+  use sparsematrix_init, only: distribute_on_tasks
+  use locregs, only: init_lr
+  use at_domain, only: domain_geocode,domain,change_domain_BC
+  implicit none
+  integer, intent(in) :: iproc,nproc
+  real(gp), intent(in) :: cpmult,fpmult
+  type(cell), intent(in) :: mesh
+  type(atoms_data), intent(in) :: at
+  type(orbitals_data), intent(in) :: orbs
+  type(DFT_PSP_projectors), intent(inout) :: nl
+  real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
+  !real(gp), dimension(at%astruct%ntypes,3), intent(in) :: radii_cf
+  logical, dimension(0:mesh%ndims(1)-1,0:mesh%ndims(2)-1,0:mesh%ndims(3)-1), intent(inout) :: logrid
+  !Local variables
+  !n(c) logical :: cmplxprojs
+  type(atomic_projector_iter) :: iter
+  integer :: istart,ityp,iat,mproj,nl1,nu1,nl2,nu2,nl3,nu3,mvctr,mseg,nprojelat,i,l
+  integer :: ikpt,nkptsproj,ikptp,izero,natp,isat
+  integer :: ns1t,ns2t,ns3t,n1t,n2t,n3t
+  real(gp) :: maxfullvol,totfullvol,totzerovol,fullvol,maxrad,maxzerovol,rad
+  integer,dimension(:,:),allocatable :: reducearr
+  type(domain) :: dom
+
+  call f_routine(id='localize_projectors')
+  
+  istart=0
+  nl%nproj=0
+  nl%nprojel=0
+
+  ! Parallelize over the atoms
+  call distribute_on_tasks(at%astruct%nat, iproc, nproc, natp, isat)
+
+  reducearr = f_malloc0((/18,at%astruct%nat/),id='reducearr')
+
+  !do iat=1,at%astruct%nat
+  do iat=isat+1,isat+natp
+
+     call atomic_projector_iter_new(iter, nl%pbasis(iat))
+     mproj = iter%nproj
+     
+     !assign the number of projector to the localization region
+     nl%projs(iat)%mproj=mproj
+
+     if (mproj /= 0) then 
+
+        !if some projectors are there at least one locreg interacts with the psp
+        nl%projs(iat)%region%nlr=1
+
+        !if (iproc.eq.0) write(*,'(1x,a,2(1x,i0))')&
+        !     'projector descriptors for atom with mproj ',iat,mproj
+        nl%nproj=nl%nproj+mproj
+
+        ! coarse grid quantities
+        call pregion_size(mesh,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),3),&
+             cpmult,nl1,nu1,nl2,nu2,nl3,nu3)
+
+        ns1t=nl1; ns2t=nl2; ns3t=nl3
+        n1t=nu1; n2t=nu2; n3t=nu3
+
+        !these routines are associated to the handling of a locreg
+        call fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,0,1,&
+             at%astruct%ntypes,at%astruct%iatype(iat),rxyz(1,iat),at%radii_cf(1,3),&
+             cpmult,logrid)
+        call num_segkeys(mesh%ndims(1)-1,mesh%ndims(2)-1,mesh%ndims(3)-1,nl1,nu1,nl2,nu2,nl3,nu3,logrid,mseg,mvctr)
+
+        nl%projs(iat)%region%plr%wfd%nseg_c=mseg
+        nl%projs(iat)%region%plr%wfd%nvctr_c=mvctr
+
+        istart=istart+mvctr*mproj
+
+        nprojelat=mvctr*mproj
+
+        !print *,'iat,mvctr',iat,mvctr,mseg,mproj
+
+        ! fine grid quantities
+        call pregion_size(mesh,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),2),fpmult,&
+             nl1,nu1,nl2,nu2,nl3,nu3)
+
+        call fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,0,1,  &
+             at%astruct%ntypes,at%astruct%iatype(iat),rxyz(1,iat),&
+             at%radii_cf(1,2),fpmult,logrid)
+        call num_segkeys(mesh%ndims(1)-1,mesh%ndims(2)-1,mesh%ndims(3)-1,nl1,nu1,nl2,nu2,nl3,nu3,logrid,mseg,mvctr)
+        !if (iproc.eq.0) write(*,'(1x,a,2(1x,i0))') 'mseg,mvctr, fine  projectors ',mseg,mvctr
+
+        !to be tested, particularly with respect to the
+        !shift of the locreg for the origin of the
+        !coordinate system
+        dom=change_domain_BC(mesh%dom,geocode='F')
+        !call init_lr(nl%projs(iat)%region%plr, 'F', 0.5_gp * mesh%hgrids, &
+        call init_lr(nl%projs(iat)%region%plr, dom, 0.5_gp * mesh%hgrids, &
+             n1t, n2t, n3t, nl1, nl2, nl3, nu1, nu2, nu3, &
+             .false., ns1t, ns2t, ns3t, domain_geocode(at%astruct%dom))
+
+        nl%projs(iat)%region%plr%wfd%nseg_f=mseg
+        nl%projs(iat)%region%plr%wfd%nvctr_f=mvctr
+
+        istart=istart+7*mvctr*mproj
+        nprojelat=nprojelat+7*mvctr*mproj
+        nl%nprojel=max(nl%nprojel,nprojelat)
+
+        !print *,'iat,nprojelat',iat,nprojelat,mvctr,mseg
+
+     else  !(atom has no nonlocal PSP, e.g. H)
+        !Pb of inout
+        izero=0
+
+        !this is not really needed, see below
+        call bounds_to_plr_limits(.true.,1,nl%projs(iat)%region%plr,&
+             izero,izero,izero,izero,izero,izero)
+
+        nl%projs(iat)%region%plr%wfd%nseg_c=0
+        nl%projs(iat)%region%plr%wfd%nvctr_c=0
+        nl%projs(iat)%region%plr%wfd%nseg_f=0
+        nl%projs(iat)%region%plr%wfd%nvctr_f=0
+
+        !! the following is necessary to the creation of preconditioning projectors
+        !! coarse grid quantities ( when used preconditioners are applied to all atoms
+        !! even H if present )
+        call pregion_size(mesh,rxyz(1,iat),&
+             at%radii_cf(at%astruct%iatype(iat),3),cpmult, &
+             nl1,nu1,nl2,nu2,nl3,nu3)
+
+        call bounds_to_plr_limits(.true.,1,nl%projs(iat)%region%plr,&
+             nl1,nl2,nl3,nu1,nu2,nu3)
+
+        ! fine grid quantities
+        call pregion_size(mesh,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),2),fpmult,&
+             nl1,nu1,nl2,nu2,nl3,nu3)
+
+        call bounds_to_plr_limits(.true.,2,nl%projs(iat)%region%plr,&
+             nl1,nl2,nl3,nu1,nu2,nu3)
+     endif
+
+     ! Copy the data for the communication
+     reducearr( 1,iat) = nl%projs(iat)%mproj
+     reducearr( 2,iat) = nl%projs(iat)%region%nlr
+     reducearr( 3,iat) = nl%projs(iat)%region%plr%wfd%nseg_c
+     reducearr( 4,iat) = nl%projs(iat)%region%plr%wfd%nvctr_c
+     reducearr( 5,iat) = nl%projs(iat)%region%plr%wfd%nseg_f
+     reducearr( 6,iat) = nl%projs(iat)%region%plr%wfd%nvctr_f
+     reducearr( 7,iat) = nl%projs(iat)%region%plr%ns1
+     reducearr( 8,iat) = nl%projs(iat)%region%plr%ns2
+     reducearr( 9,iat) = nl%projs(iat)%region%plr%ns3
+     reducearr(10,iat) = nl%projs(iat)%region%plr%d%n1
+     reducearr(11,iat) = nl%projs(iat)%region%plr%d%n2
+     reducearr(12,iat) = nl%projs(iat)%region%plr%d%n3
+     reducearr(13,iat) = nl%projs(iat)%region%plr%d%nfl1
+     reducearr(14,iat) = nl%projs(iat)%region%plr%d%nfl2
+     reducearr(15,iat) = nl%projs(iat)%region%plr%d%nfl3
+     reducearr(16,iat) = nl%projs(iat)%region%plr%d%nfu1
+     reducearr(17,iat) = nl%projs(iat)%region%plr%d%nfu2
+     reducearr(18,iat) = nl%projs(iat)%region%plr%d%nfu3
+  enddo
+
+  ! Distribute the data to all process, using an allreduce
+  if (nproc > 1) call fmpi_allreduce(reducearr, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+  !$omp parallel default(none) shared(at, nl, reducearr) private(iat)
+  !$omp do schedule(static)
+  do iat=1,at%astruct%nat
+      nl%projs(iat)%mproj           = reducearr( 1,iat)
+      nl%projs(iat)%region%nlr             = reducearr( 2,iat)
+      nl%projs(iat)%region%plr%wfd%nseg_c  = reducearr( 3,iat)
+      nl%projs(iat)%region%plr%wfd%nvctr_c = reducearr( 4,iat)
+      nl%projs(iat)%region%plr%wfd%nseg_f  = reducearr( 5,iat)
+      nl%projs(iat)%region%plr%wfd%nvctr_f = reducearr( 6,iat)
+      nl%projs(iat)%region%plr%ns1         = reducearr( 7,iat)
+      nl%projs(iat)%region%plr%ns2         = reducearr( 8,iat)
+      nl%projs(iat)%region%plr%ns3         = reducearr( 9,iat)
+      nl%projs(iat)%region%plr%d%n1        = reducearr(10,iat)
+      nl%projs(iat)%region%plr%d%n2        = reducearr(11,iat)
+      nl%projs(iat)%region%plr%d%n3        = reducearr(12,iat)
+      nl%projs(iat)%region%plr%d%nfl1      = reducearr(13,iat)
+      nl%projs(iat)%region%plr%d%nfl2      = reducearr(14,iat)
+      nl%projs(iat)%region%plr%d%nfl3      = reducearr(15,iat)
+      nl%projs(iat)%region%plr%d%nfu1      = reducearr(16,iat)
+      nl%projs(iat)%region%plr%d%nfu2      = reducearr(17,iat)
+      nl%projs(iat)%region%plr%d%nfu3      = reducearr(18,iat)
+  end do
+  !$omp end do
+  !$omp end parallel
+  call f_free(reducearr)
+  call fmpi_allreduce(nl%nproj, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+  call fmpi_allreduce(nl%nprojel, 1, FMPI_MAX, comm=bigdft_mpi%mpi_comm)
+  call fmpi_allreduce(istart, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+  istart = istart + 1
+
+
+  !control the strategy to be applied following the memory limit
+  !if the projectors takes too much memory allocate only one atom at the same time
+  !control the memory of the projectors expressed in GB
+  if (memorylimit /= 0.e0 .and. .not. DistProjApply .and. &
+       real(istart-1,kind=4) > memorylimit*134217728.0e0) then
+     DistProjApply =.true.
+  end if
+
+  !assign the distprojapply value to the structure
+  nl%on_the_fly=DistProjApply
+
+  !calculate the fraction of the projector array used for allocate zero values
+  !control the hardest and the softest gaussian
+  totzerovol=0.0_gp
+  maxfullvol=0.0_gp
+  totfullvol=0.0_gp
+  maxzerovol=0.0_gp
+  do iat=1,at%astruct%nat
+     ityp=at%astruct%iatype(iat)
+     if (at%npspcode(ityp) == PSPCODE_GTH .or. &
+          & at%npspcode(ityp) == PSPCODE_HGH .or. &
+          & at%npspcode(ityp) == PSPCODE_HGH_K .or. &
+          & at%npspcode(ityp) == PSPCODE_HGH_K_NLCC) then
+        maxrad=min(maxval(at%psppar(1:4,0,ityp)),cpmult/15.0_gp*at%radii_cf(ityp,3))
+        nl%zerovol=0.0_gp
+        fullvol=0.0_gp
+        do l=1,4
+           do i=1,3
+              if (at%psppar(l,i,ityp) /= 0.0_gp) then
+                 rad=min(at%psppar(l,0,ityp),cpmult/15.0_gp*at%radii_cf(ityp,3))
+                 nl%zerovol=nl%zerovol+(maxrad**3-rad**3)
+                 fullvol=fullvol+maxrad**3
+              end if
+           end do
+        end do
+        if (fullvol >= maxfullvol .and. fullvol > 0.0_gp) then
+           maxzerovol=nl%zerovol/fullvol
+           maxfullvol=fullvol
+        end if
+        totzerovol=totzerovol+nl%zerovol
+        totfullvol=totfullvol+fullvol
+     end if
+  end do
+
+  !assign the total quantity per atom
+  nl%zerovol=0.d0
+  if (totfullvol /= 0.0_gp) then
+     if (nl%on_the_fly) then
+        nl%zerovol=maxzerovol
+     else
+        nl%zerovol=totzerovol/totfullvol
+     end if
+  end if
+
+  !here is the point in which the projector strategy should be decided
+  !DistProjApply shoud never change after this point
+
+  !number of elements of the projectors
+  if (.not. nl%on_the_fly) nl%nprojel=istart-1
+
+  !Compute the multiplying coefficient for nprojel in case of imaginary k points.
+  !activate the complex projector if there are kpoints
+  !TO BE COMMENTED OUT
+  !n(c) cmplxprojs= (orbs%kpts(1,1)**2+orbs%kpts(2,1)**2+orbs%kpts(3,1)**2 >0) .or. orbs%nkpts>1
+  nkptsproj=1
+  if ((.not. nl%on_the_fly) .and. orbs%norbp > 0) then
+     nkptsproj = 0
+     do ikptp=1,orbs%nkptsp
+        ikpt=orbs%iskpts+ikptp
+        if (any(orbs%kpts(:,ikpt) /= 0.0_gp) .and. &
+             &  orbs%nspinor > 1) then
+           nkptsproj = nkptsproj + 2
+        else
+           nkptsproj = nkptsproj + 1
+        end if
+     end do
+  else if (nl%on_the_fly) then
+     do ikptp=1,orbs%nkptsp
+        ikpt=orbs%iskpts+ikptp
+        if (any(orbs%kpts(:,ikpt) /= 0.0_gp) .and. &
+             &  orbs%nspinor > 1) then
+           nkptsproj = max(nkptsproj, 2)
+        end if
+     end do
+  !else if (orbs%norbp == 0) then
+  !   nkptsproj=0 !no projectors to fill without on-the-fly
+  end if
+  nl%nprojel=nkptsproj*nl%nprojel
+
+  !print *,'iproc,nkptsproj',bigdft_mpi%iproc,nkptsproj,nl%nprojel,orbs%iskpts,orbs%iskpts+orbs%nkptsp
+
+  call f_release_routine()
+
+END SUBROUTINE localize_projectors
 
 subroutine localize_projectors_paw(iproc,n1,n2,n3,hx,hy,hz,cpmult,fpmult,rxyz,&
      logrid,at,orbs,PAWD)
