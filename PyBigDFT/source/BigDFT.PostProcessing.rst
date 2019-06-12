@@ -5,3 +5,11 @@ BigDFT\.PostProcessing module
     :members:
     :undoc-members:
     :show-inheritance:
+
+Spillage Module
+--------------------------------------
+
+.. automodule:: BigDFT.Spillage
+    :members:
+    :undoc-members:
+    :show-inheritance:

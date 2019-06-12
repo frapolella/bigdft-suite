@@ -10,7 +10,7 @@ AU_eV=27.21138386
 
 class DiracSuperposition():
     """
-    Defines as superposition of Dirac deltas which can be used to 
+    Defines as superposition of Dirac deltas which can be used to
     plot the density of states
     """
     def __init__(self,dos,wgts=[1.0]):
@@ -20,7 +20,7 @@ class DiracSuperposition():
            wgts: contains the weights of each of the k-points
         """
         import numpy as np
-        self.dos=dos 
+        self.dos=dos
         if type(wgts)==type(1.0):
             self.norm=[wgts]
         else:
@@ -39,7 +39,7 @@ class DiracSuperposition():
         dos_g=0.0
         idos=0
         for norm,dos in zip(self.norm,self.dos):
-            if wgts is not None: 
+            if wgts is not None:
                 norms=wgts[idos]*norm
                 idos+=1
             else:
@@ -100,7 +100,7 @@ class DoS():
         self.sigma=self.conversion_factor(units)*sigma
         self.fermi_level(fermi_level,units=units)
         if sdos is not None: self._embed_sdos(sdos)
-    
+
     def _embed_sdos(self,sdos):
         import numpy as np
         self.sdos=[]
@@ -115,7 +115,7 @@ class DoS():
                 except:
                     self.ens[jdos]['sdos']=[d]
                 jdos+=1
-    
+
     def append_from_bandarray(self,bandarrays,label):
         """
         Add a new band array to the previous DoS. Important for kpoints DOS
@@ -125,7 +125,7 @@ class DoS():
             kptlists,lbl=_bandarray_to_data(jspin,bandarrays)
             self.append(np.array(kptlists[0]),label=label+lbl,units='AU',
                         norm=np.array(kptlists[1]))
-    
+
     def append_from_dict(self,evals,label):
         import numpy as np
         "Get the energies from the different flavours given by the dict"
@@ -147,7 +147,7 @@ class DoS():
             if len(energs)==0: continue
             self.append(np.array(energs),label=label,units='AU',norm=1.0-2.0*i)
         if ef: self.fermi_level(ef,units='AU')
-    
+
     def get_ev(self,ev,keys=None):
         "Get the correct list of the energies for this eigenvalue"
         res=False
@@ -165,7 +165,7 @@ class DoS():
                     if type(res) != type([]): res=[res]
                     break
         return res
-    
+
     def append(self,energies,label=None,units='eV',norm=1.0):
         if type(norm)!=type(1.0) and len(norm)==0: return
         dos=self.conversion_factor(units)*energies
@@ -174,7 +174,7 @@ class DoS():
         self.labels.append(lbl)
         #self.norms.append(norm)
         self.range=self._set_range()
-    
+
     def conversion_factor(self,units):
         if units == 'AU':
             fac = AU_eV
@@ -183,11 +183,11 @@ class DoS():
         else:
             raise ValueError('Unrecognized units ('+unit+')')
         return fac
-    
+
     def fermi_level(self,fermi_level,units='eV'):
         if fermi_level is not None:
             self.ef=fermi_level*self.conversion_factor(units)
-    
+
     def _set_range(self,npts=None):
         import numpy as np
         if npts is None: npts=self.npts
@@ -198,7 +198,7 @@ class DoS():
             e_min=min(e_min,mn)
             e_max=max(e_max,mx)
         return np.arange( e_min, e_max, (e_max-e_min)/npts )
-    
+
     def curve(self,dos,norm,sigma=None):
         import numpy as np
         if sigma is None: sigma=self.sigma
@@ -214,16 +214,16 @@ class DoS():
                 value=np.sum(np.exp( - (e_i - dos[:])**2 / (2.0 * sigma**2))/nrm)
             dos_g.append(value) #Append data corresponding to each energy grid
         return np.array(dos_g)
-    
+
     def dump(self,sigma=None):
         "For Gnuplot"
         if sigma is None: sigma=self.sigma
         #data=[self.curve(dos,norm=self.norms[i],sigma=sigma) for i,dos in enumerate(self.ens)]
         data=[ dos['dos'].curve(self.range,sigma=sigma)[1] for dos in self.ens]
-        
+
         for i,e in enumerate(self.range):
             safe_print(e,' '.join(map(str,[d[i] for d in data])))
-    
+
     def plot(self,sigma=None,legend=True,xlmin=None,xlmax=None,ylmin=None,ylmax=None):
         import matplotlib.pyplot as plt
         from matplotlib.widgets import Slider#, Button, RadioButtons
@@ -264,7 +264,7 @@ class DoS():
             self._set_sdos_selector()
             self._set_sdos()
         plt.show()
-    
+
     def _set_sdos_selector(self):
         import matplotlib.pyplot as plt
         from matplotlib.widgets import RadioButtons
@@ -272,13 +272,13 @@ class DoS():
             plt.axes([0.93, 0.05, 0.04, 0.11], axisbg='lightgoldenrodyellow'), ('x','y','z'),active=1)
         self.isdos=1
         self.sdos_selector.on_clicked(self._update_sdos)
-    
+
     def _set_sdos(self):
         import numpy
         xs=self.sdos[self.isdos]['coord']
         self._set_sdos_sliders(numpy.min(xs),numpy.max(xs))
         self._update_sdos(0.0) #fake value as it is unused
-    
+
     def _sdos_curve(self,sdos,vmin,vmax):
         import numpy
         xs=self.sdos[self.isdos]['coord']
@@ -292,7 +292,7 @@ class DoS():
         #tocurve=numpy.sum([ d[ispin] for d in doslist[imin:imax+1]],axis=0)
         return tocurve
         #float(len(xs))/float(imax+1-imin)*tocurve,norms
-    
+
     def _update_sdos(self,val):
         isdos=self.isdos
         if val=='x':
@@ -304,12 +304,12 @@ class DoS():
         if isdos != self.isdos:
             self.isdos=isdos
             self._set_sdos()
-        
+
         vmin,vmax=(s.val for s in self.ssdos)
-        if vmax< vmin: 
+        if vmax< vmin:
             self.ssdos[1].set_val(vmin)
             vmax=vmin
-        if vmin > vmax: 
+        if vmin > vmax:
             self.ssdos[0].set_val(vmax)
             vmin=vmax
         #now plot the sdos curve associated to the given value
@@ -331,7 +331,7 @@ class DoS():
         self.ax1.relim()
         self.ax1.autoscale_view()
         self.fig.canvas.draw_idle()
-        
+
     def _set_sdos_sliders(self,cmin,cmax):
         import matplotlib.pyplot as plt
         from matplotlib.widgets import Slider#, Button, RadioButtons
@@ -352,13 +352,13 @@ class DoS():
         self.ssdos[1].valtext.set_ha('left')
         self.ssdos[0].on_changed(self._update_sdos)
         self.ssdos[1].on_changed(self._update_sdos)
-    
+
     def update(self,val):
         sig = self.ssig.val
         for i,dos in enumerate(self.ens):
             self.plotl[i][0].set_ydata(dos['dos'].curve(self.range,sigma=sig)[1])
             #self.plotl[i][0].set_ydata(self.curve(dos,norm=self.norms[i],sigma=sig))
-        
+
         self.ax1.relim()
         self.ax1.autoscale_view()
         self.fig.canvas.draw_idle()

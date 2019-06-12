@@ -88,7 +88,7 @@
     </branch>
   </autotools>
 
-  <cmake id="openbabel">
+  <cmake id="openbabel" use-ninja="no">
     <branch repo="local-optional" module="openbabel-2.4.1.tar.gz" version="2.4.1" checkoutdir="openbabel"/>
   </cmake>
 

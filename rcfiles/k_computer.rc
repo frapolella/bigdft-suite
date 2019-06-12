@@ -65,24 +65,23 @@ module_cmakeargs.update({
 
 module_autogenargs.update({
 
-    'libyaml': env_configuration(),
+'libyaml': env_configuration(),
 
-    'futile': env_configuration(),
+'futile': env_configuration(),
 
-    'psolver': env_configuration(),
+'chess': env_configuration(),
 
-    'chess': env_configuration(),
+'psolver': env_configuration(),
 
-    'libxc': env_configuration(),
+'libxc': env_configuration(),
 
-    'libABINIT': env_configuration(),
+'libABINIT': env_configuration(),
 
-    'GaIn': env_configuration(),
+'GaIn': env_configuration(),
 
-    'bigdft': env_configuration(),
+'bigdft': env_configuration(),
 
-    'spred': env_configuration(),
+'spred': env_configuration(),
 
-    'atlab': env_configuration(),
-
+'atlab': env_configuration(),
 })
