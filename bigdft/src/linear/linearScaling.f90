@@ -984,8 +984,9 @@ end if
       !!    !Assigne an obvisouly wrong value to the eigenvalues
       !!    tmb%orbs%eval(:) = -123456789.0d0
       !!else if(input%lin%diag_end .or. mod(input%lin%output_coeff_format,10) /= WF_FORMAT_NONE) then
-      if(mod(input%lin%plotBasisFunctions,10) /= WF_FORMAT_NONE .or. &
-      input%lin%diag_end .or. mod(input%lin%output_coeff_format,10) /= WF_FORMAT_NONE) then
+      if (mod(input%lin%plotBasisFunctions,10) /= WF_FORMAT_NONE .or. &
+           input%lin%diag_end .or. mod(input%lin%output_coeff_format,10) /= WF_FORMAT_NONE &
+           .or.input%lin%scf_mode==LINEAR_MIXPOT_SIMPLE.or.input%lin%scf_mode==LINEAR_MIXDENS_SIMPLE) then
 
           ! setting this variable to avoid code repetition later
           output_eigenvalues = .true.
