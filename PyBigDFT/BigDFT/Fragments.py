@@ -645,7 +645,7 @@ class System(MutableMapping):
           (str): the id of the nearest fragment.
         """
         from scipy.spatial import KDTree
-        
+
         # Setup the KD Tree for distance lookup
         poslist = []
         frag_lookup = []
@@ -659,7 +659,7 @@ class System(MutableMapping):
 
         # Find the nearest fragment with a query of the tree.
         ndist, nearest = tree.query([x.get_position()
-                                     for x in msys[target]])
+                                     for x in self[target]])
         return frag_lookup[nearest[0]]
 
     def get_net_force(self):

@@ -432,7 +432,6 @@ class BigDFTool(object):
         self.run_compute_purity(msys, log, kxs=kxs, frag_indices=frag_indices)
         pv = {k: v.purity_indicator for k, v in msys.items()}
 
-        # Initial Fragmentation
         if verbose:
             print("Entering main loop")
         for i in range(0, len(system) - 1):
@@ -461,8 +460,6 @@ class BigDFTool(object):
             self.run_compute_purity(msys, log, kxs=kxs, frag_list=[
                                     target], frag_indices=frag_indices)
             pv[target] = msys[target].purity_indicator
-
-        # Refinement Loop
 
         return msys
 
