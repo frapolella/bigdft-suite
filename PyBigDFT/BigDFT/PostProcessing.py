@@ -424,7 +424,6 @@ class BigDFTool(object):
             value better than the cutoff.
         """
         from copy import deepcopy
-        from scipy.spatial import KDTree
 
         msys = deepcopy(system)
         kxs = self.get_matrix_kxs(log)
@@ -433,6 +432,7 @@ class BigDFTool(object):
         self.run_compute_purity(msys, log, kxs=kxs, frag_indices=frag_indices)
         pv = {k: v.purity_indicator for k, v in msys.items()}
 
+        # Initial Fragmentation
         if verbose:
             print("Entering main loop")
         for i in range(0, len(system) - 1):
@@ -447,21 +447,8 @@ class BigDFTool(object):
             if abs(target_purity) < cutoff:
                 break
 
-            # Setup the KD Tree for distance lookup
-            poslist = []
-            frag_lookup = []
-            for fragid, frag in msys.items():
-                if fragid == target:
-                    continue
-                for at in frag:
-                    poslist.append(at.get_position())
-                    frag_lookup.append(fragid)
-            tree = KDTree(poslist)
-
-            # Find the nearest value to add
-            ndist, nearest = tree.query([x.get_position()
-                                         for x in msys[target]])
-            addition = frag_lookup[nearest[0]]
+            # Find the neighbor to add in
+            addition = msys.get_nearest_fragment(target)
 
             # Combine
             msys[target] = msys[target] + deepcopy(msys[addition])
@@ -475,7 +462,10 @@ class BigDFTool(object):
                                     target], frag_indices=frag_indices)
             pv[target] = msys[target].purity_indicator
 
+        # Refinement Loop
+
         return msys
+
 
     def fragment_bond_order(self, sys, fragid1, fraglist, log, kxs=None):
         """

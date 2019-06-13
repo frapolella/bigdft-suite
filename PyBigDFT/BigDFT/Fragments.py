@@ -634,12 +634,40 @@ class System(MutableMapping):
             x["q0"][0] for x in ret_dict["values"])
         return ret_dict
 
+    def get_nearest_fragment(self, target):
+        """
+        Given a fragment id in a system, this computes the nearest fragment.
+
+        Args:
+          target (str): the fragment to find the nearest neighbor of.
+
+        Returns:
+          (str): the id of the nearest fragment.
+        """
+        from scipy.spatial import KDTree
+        
+        # Setup the KD Tree for distance lookup
+        poslist = []
+        frag_lookup = []
+        for fragid, frag in self.items():
+            if fragid == target:
+                continue
+            for at in frag:
+                poslist.append(at.get_position())
+                frag_lookup.append(fragid)
+        tree = KDTree(poslist)
+
+        # Find the nearest fragment with a query of the tree.
+        ndist, nearest = tree.query([x.get_position()
+                                     for x in msys[target]])
+        return frag_lookup[nearest[0]]
+
     def get_net_force(self):
         """
         Returns the net force on a system in Ha/Bohr.
 
         Returns:
-          (list) Three values which describe the net force.
+          (list): Three values which describe the net force.
         """
         from numpy import array
         ret_val = array([0.0, 0.0, 0.0])
