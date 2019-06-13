@@ -398,14 +398,14 @@ class BigDFTool(object):
                                               key=lambda x:
                                               int(GetFragTuple(x[0])[1]))]
         axs.plot(sorted_values, marker='o', color='black', linestyle='--')
-        
+
         if colors:
             for thresh, col in sorted(colors.items()):
                 axs.plot(masked_less(sorted_values, thresh),
                          color=col, marker='o', markersize=12, linestyle='--',
                          markeredgewidth='1.5', markeredgecolor='black')
 
-    def auto_fragment(self, system, log, cutoff, verbose=False, rand=False, 
+    def auto_fragment(self, system, log, cutoff, verbose=False, rand=False,
                       refine=False):
         """
         Refragments a system based on the results of a previous calculation.
@@ -414,11 +414,11 @@ class BigDFTool(object):
         then merges it with its nearest neighbor. This is repeated until the
         purity values of the entire system are less than the provided cutoff.
         You can also set the rand parameter to have the protocol merge random
-        non pure fragments instead. 
+        non pure fragments instead.
 
         The refine option performs a refinement step after the fragmentation
         is complete. For each pure fragment, we break it up again, and then
-        use the random merge approach within that fragment. 
+        use the random merge approach within that fragment.
 
         Args:
           system (System): instance of a System class, which defines the
@@ -502,7 +502,6 @@ class BigDFTool(object):
             msys = msys2.rename_fragments()
 
         return msys
-
 
     def fragment_bond_order(self, sys, fragid1, fraglist, log, kxs=None):
         """
@@ -592,7 +591,7 @@ class BigDFTool(object):
             fname = ftemp.name
 
         write_pdb(fname, frag)
-        return check_output([join(self.bigdftroot, "obabel"), 
+        return check_output([join(self.bigdftroot, "obabel"),
                              "-ipdb", fname, "-osmi"]).split()[0]
 
     def compare_smiles(self, smiles1, smiles2):
@@ -619,7 +618,7 @@ class BigDFTool(object):
             ftemp.write(smiles2)
             fname2 = ftemp.name
 
-        output = check_output([join(self.bigdftroot, "obabel"), 
+        output = check_output([join(self.bigdftroot, "obabel"),
                                fname1, fname2, "-ofpt"])
         output = [x for x in output.split("\n") if "Tanimoto" in x][0]
         return float(output.split()[-1])
