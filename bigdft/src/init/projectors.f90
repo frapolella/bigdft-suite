@@ -1,17 +1,17 @@
 !> @file
 !!  Routines to handle projectors
 !! @author
-!!    Copyright (C) 2010-2015 BigDFT group 
+!!    Copyright (C) 2010-2015 BigDFT group
 !!    This file is distributed under the terms of the
 !!    GNU General Public License, see ~/COPYING file
 !!    or http://www.gnu.org/copyleft/gpl.txt .
-!!    For the list of contributors, see ~/AUTHORS 
+!!    For the list of contributors, see ~/AUTHORS
 
-!> Returns the compressed form of a Gaussian projector 
+!> Returns the compressed form of a Gaussian projector
 !! @f$ x^lx * y^ly * z^lz * exp (-1/(2*gau_a^2) *((x-rx)^2 + (y-ry)^2 + (z-rz)^2 )) @f$
 !! in the array proj.
-subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, & 
-     hx,hy,hz,kx,ky,kz,ncplx_k,g,rx,ry,rz, & 
+subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
+     hx,hy,hz,kx,ky,kz,ncplx_k,g,rx,ry,rz, &
      mvctr_c,mvctr_f,mseg_c,mseg_f,keyv_p,keyg_p,proj,wpr,gau_cut)
   use module_defs, only: gp, wp
   use dynamic_memory
@@ -29,7 +29,7 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
   real(gp), intent(in) :: gau_cut
 
   type(gaussian_real_space), intent(in) :: g
-  
+
   integer, dimension(mseg_c+mseg_f), intent(in) :: keyv_p
   integer, dimension(2,mseg_c+mseg_f), intent(in) :: keyg_p
   type(workarrays_projectors),intent(inout) :: wpr
@@ -42,6 +42,7 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
   integer :: j1,i0,j0,jj,ii,i,iseg,ind_f,ind_c
   integer :: mvctr1, mvctr2, mvctr_cf, mvctr_cf2, iskip
   logical, dimension(3) :: peri
+  integer, dimension(3) :: iper
   !integer :: counter !test
   !real(wp) :: re_cmplx_prod,im_cmplx_prod
   type(f_scalar) :: one
@@ -99,7 +100,7 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
   do iseg=mseg_c+1,mseg_c+mseg_f
      mvctr2=mvctr2+keyg_p(2,iseg)-keyg_p(1,iseg)+1
   end do
-  
+
   if (mvctr1 /=  mvctr_c) then
      write(*,'(1x,a,i0,1x,i0)')' ERROR (crtproj 1): mvctr /= mvctr_c ',mvctr1,mvctr_c
      stop
@@ -128,15 +129,16 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
 !!$  perx=(geocode /= 'F')
 !!$  pery=(geocode == 'P')
 !!$  perz=(geocode /= 'F')
-  peri=bc_periodic_dims(geocode_to_bc(geocode))
+  iper=geocode_to_bc(geocode)
+  peri=bc_periodic_dims(iper)
   perx=peri(1)
   pery=peri(2)
   perz=peri(3)
 
   one = f_scalar(1._gp, 0._gp)
 
-  ! make sure that the coefficients returned by CALL GAUSS_TO_DAUB are zero outside [ml:mr] 
-  !n(c) err_norm=0.0_gp 
+  ! make sure that the coefficients returned by CALL GAUSS_TO_DAUB are zero outside [ml:mr]
+  !n(c) err_norm=0.0_gp
 
 !!  call system_clock(ncount0,ncount_rate,ncount_max)
 
@@ -153,32 +155,32 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
   !!wpr%wprojx=0.d0
 
   !!$ ithread=omp_get_thread_num()
-  !!$ nthread=omp_get_num_threads() 
+  !!$ nthread=omp_get_num_threads()
   !!$ ichunk=0
   do iterm=1,g%nterms
      !!$ ichunk=ichunk+1
      !!$ if (mod(ichunk,nthread).eq.ithread) then
-     n_gau=g%lxyz(1, iterm) 
+     n_gau=g%lxyz(1, iterm)
      !!call gauss_to_daub_k(hx,kx*hx,ncplx_w,ncplx_g,ncplx_k,factor,rx,gau_a,n_gau,ns1,n1,ml1,mu1,&
-     !!     wprojx(1,0,1,iterm),wpr%work,nw,perx,gau_cut) 
+     !!     wprojx(1,0,1,iterm),wpr%work,nw,perx,gau_cut)
      call gauss_to_daub_k(hx,kx*hx,ncplx_w,ncplx_k,g%factors(iterm),rx,g%sigma,n_gau,ns1,n1,ml1,mu1,&
-          wpr%wproj(1),wpr%work,size(wpr%work, 1),perx,gau_cut) 
+          wpr%wproj(1),wpr%work,size(wpr%work, 1),perx,gau_cut)
      !!$ endif
      call vcopy(ncplx_w*(n1+1), wpr%wproj(1), 1, wpr%wprojx(1,0,1,iterm), iskip)
      call vcopy(ncplx_w*(n1+1), wpr%wproj(ncplx_w*(n1+1)+1), 1, wpr%wprojx(1,0,2,iterm), iskip)
 
      !!$ ichunk=ichunk+1
      !!$ if (mod(ichunk,nthread).eq.ithread) then
-     n_gau=g%lxyz(2, iterm) 
+     n_gau=g%lxyz(2, iterm)
      call gauss_to_daub_k(hy,ky*hy,ncplx_w,ncplx_k,one,ry,g%sigma,n_gau,ns2,n2,ml2,mu2,&
-          wpr%wproj(1),wpr%work,size(wpr%work, 1),pery,gau_cut) 
+          wpr%wproj(1),wpr%work,size(wpr%work, 1),pery,gau_cut)
      !!$ endif
      call vcopy(ncplx_w*(n2+1), wpr%wproj(1), 1, wpr%wprojy(1,0,1,iterm), iskip)
      call vcopy(ncplx_w*(n2+1), wpr%wproj(ncplx_w*(n2+1)+1), 1, wpr%wprojy(1,0,2,iterm), iskip)
 
      !!$ ichunk=ichunk+1
      !!$ if (mod(ichunk,nthread).eq.ithread) then
-     n_gau=g%lxyz(3, iterm) 
+     n_gau=g%lxyz(3, iterm)
      call gauss_to_daub_k(hz,kz*hz,ncplx_w,ncplx_k,one,rz,g%sigma,n_gau,ns3,n3,ml3,mu3,&
           wpr%wproj(1),wpr%work,size(wpr%work, 1),perz,gau_cut)
      !!$ endif
@@ -187,7 +189,7 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
   end do
 
   !!$omp critical
-    !#call f_free(work) 
+    !#call f_free(work)
   !deallocate(work)
   !!$omp end critical
   !!$omp end parallel
@@ -209,7 +211,7 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
      !$omp shared(n1,proj,wpr,mvctr_c) &
      !$omp shared(mvctr_f,mseg_f,g,n1p1,np)
      ! coarse part
-     !$omp do 
+     !$omp do
      do iseg=1,mseg_c
         jj=keyv_p(iseg)
         j0=keyg_p(1,iseg)
@@ -268,7 +270,7 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
      if (g%nterms >= 2) then
         ! Other terms: coarse projector components
         ! coarse part
-        !$omp do 
+        !$omp do
         do iseg=1,mseg_c
            jj=keyv_p(iseg)
            j0=keyg_p(1,iseg)
@@ -377,7 +379,7 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
 
      ! First term: fine projector components
      ! fine part
-     !$omp do 
+     !$omp do
      do iseg=mseg_c+1,mseg_c+mseg_f
         jj=keyv_p(iseg)
         j0=keyg_p(1,iseg)
@@ -405,7 +407,7 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
      if (g%nterms >= 2) then
         ! Other terms: coarse projector components
         ! coarse part
-        !$omp do 
+        !$omp do
         do iseg=1,mseg_c
            jj=keyv_p(iseg)
            j0=keyg_p(1,iseg)
@@ -428,7 +430,7 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
         !$omp enddo
 
         ! Other terms: fine projector components
-        !$omp do 
+        !$omp do
         do iseg=mseg_c+1,mseg_c+mseg_f
            jj=keyv_p(iseg)
            j0=keyg_p(1,iseg)
@@ -469,7 +471,7 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
         !so we skip this part.
 
 
-     !$omp do 
+     !$omp do
      do iseg=1,mseg_c
         jj=keyv_p(iseg)
         j0=keyg_p(1,iseg)
@@ -488,10 +490,10 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
         enddo
      enddo
      !$omp enddo
-  
+
      ! First term: fine projector components
      ! fine part
-     !$omp do 
+     !$omp do
      do iseg=mseg_c+1,mseg_c+mseg_f
         jj=keyv_p(iseg)
         j0=keyg_p(1,iseg)
@@ -610,7 +612,7 @@ contains
 
     re_cmplx_prod=a(1)*(b(1)*c(1)-b(2)*c(2)) &
          -a(2)*(b(1)*c(2)+b(2)*c(1))
-         
+
 
   END FUNCTION re_cmplx_prod
 
@@ -635,7 +637,7 @@ subroutine plr_segs_and_vctrs(plr,nseg_c,nseg_f,nvctr_c,nvctr_f)
   type(locreg_descriptors), intent(in) :: plr
   integer, intent(out) :: nseg_c,nseg_f,nvctr_c,nvctr_f
   !local variables
-  
+
   nseg_c=plr%wfd%nseg_c
   nseg_f=plr%wfd%nseg_f
   nvctr_c=plr%wfd%nvctr_c
