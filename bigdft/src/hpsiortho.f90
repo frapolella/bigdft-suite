@@ -1444,8 +1444,7 @@ subroutine calculate_energy_and_gradient(iter,iproc,nproc,GPU,ncong,scf_mode,&
   use module_interfaces, only: orthoconstraint, preconditionall2
   use io, only: write_energies
   use yaml_output
-  use communications, only: transpose_v, untranspose_v
-  use communications, only: toglobal_and_transpose
+  use communications, only: transpose_v, untranspose_v, toglobal_and_transpose
   implicit none
   integer, intent(in) :: iproc,nproc,ncong,iter
   type(f_enumerator), intent(in) :: scf_mode

@@ -19,8 +19,8 @@ PRE_POST = [EVAL, SETUP, INITIALIZATION]
 
 #Builtin paths to define the search paths
 BUILTIN={
-    'n_orb':{PATH:[ ['Total Number of Orbitals']],                                             
-	       PRINT: "Total Number of Orbitals", GLOBAL: True}, 
+    'n_orb':{PATH:[ ['Total Number of Orbitals']],
+	       PRINT: "Total Number of Orbitals", GLOBAL: True},
     'astruct': {PATH: [ ['Atomic structure']]},
     'data_directory': {PATH: [ ['Data Writing directory']]},
     'dipole': {PATH: [ ['Electric Dipole Moment (AU)', 'P vector']],
@@ -400,7 +400,8 @@ class Logfile():
                 fl=e
                 if ev['f']<0.5*fref: break
             e=ev.get('e_occ',ev.get('e_occupied'))
-            if e is not None: fl=e
+            if e is not None:
+                fl=e if not isinstance(e,list) else numpy.max(numpy.array(e))
             e=ev.get('e_vrt',ev.get('e_virt'))
             if e is not None: break
         #: Chemical potential of the system
