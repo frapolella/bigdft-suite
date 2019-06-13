@@ -7,19 +7,19 @@ AU_to_A = 0.52917721092
 
 
 class MatrixMetadata:
-    """
-    This class contains the information stored in the sparse matrix
-    metadata file.
-
-    Args:
-      filename (str): the name of the metadata file to initialize from.
-
-    Attributes:
-      atoms (list): a list of atoms with their positions and associated
-        basis functions.
-      matdim (int): the dimension of the matrix.
-    """
     def __init__(self, filename):
+        """
+        This class contains the information stored in the sparse matrix
+        metadata file.
+
+        Args:
+          filename (str): the name of the metadata file to initialize from.
+
+        Attributes:
+          atoms (list): a list of atoms with their positions and associated
+            basis functions.
+          matdim (int): the dimension of the matrix.
+        """
         from Atom import Atom
         self.atoms = []
         symbol_lookup = []
@@ -28,7 +28,7 @@ class MatrixMetadata:
             matinfo = next(ifile).split()
             self.matdim, natoms, ntypes = [int(x) for x in matinfo[:3]]
             # Units
-            next(ifile)
+            units = next(ifile).split()[0]
             # skip geocode
             line = next(ifile)
             # skip shift?
@@ -61,17 +61,26 @@ class MatrixMetadata:
         Args:
           system (Fragments.System): the set of fragments to get the indices
             of.
-
-        Return:
-          (dict): a mapping from fragment to indices.
         """
-        matching = system.compute_matching(self.atoms)
 
+        from numpy import array
+        from numpy.linalg import norm
+        # Distance threshold to consider two atoms equal
+        thresh = 1e-5
+
+        # Now we associate this information with fragments.
         frag_indices = {}
         for fragid in system:
             frag_indices[fragid] = []
-            for at in matching[fragid]:
-                frag_indices[fragid] += self.atoms[at]["indices"]
+            temp_ind = []
+            # Find the atom that matches
+            for aj in system[fragid].atoms:
+                for ai in self.atoms:
+                    if aj == ai:
+                        found = True
+                        temp_ind += ai["indices"]
+                        break
+            frag_indices[fragid] = sorted(temp_ind)
 
         return frag_indices
 
@@ -83,14 +92,11 @@ def compute_spillage_values(sinvxh, sinvxh2, frag_indices, target):
     Args:
       sinvxh (scipy.sparse.csc): S^-1 * H
       sinvxh2 (scipy.sparse.csc): (S^-1 * H)^2
-      frag_indices (dict): list of indices associated with each fragment.
+      frag_indices (list): list of indices associated with each fragment.
       target (int): which fragment is the target fragment.
 
     Returns:
-      (tuple): ``H2F``,``HGHF``, where the first contribution is the target
-        value that the sum of the other contribution should reach.
-        Such second term is the interaction spillage between the target and
-        each fragment.
+      list: interaction spillage between the target and each fragment.
     """
     from numpy import trace
     indices_f = frag_indices[target]
@@ -120,7 +126,7 @@ def compute_spillage_values(sinvxh, sinvxh2, frag_indices, target):
         right_t = trace(right_mat.todense())
         spillage_values[id_g] = right_t / denom_t
 
-    return left_t / denom_t, spillage_values
+    return spillage_values
 
 
 def serial_compute_spillbase(sfile, hfile):
@@ -131,12 +137,16 @@ def serial_compute_spillbase(sfile, hfile):
 
     Args:
       sfile (str): the file name of the overlap matrix. Must be in ccs format
+        if ``bigpoly=False``, bigdft format otherwise.
       hfile (str): the file name of the hamiltonian. Must be in ccs format
+        if ``bigpoly=False``, bigdft format otherwise.
 
      Returns:
        (scipy.sparse.csc, scipy.sparse.csc): (S^-1 * H), (S^-1 * H)^2
     """
     from scipy.sparse.linalg import inv
+    from scipy.sparse import csc_matrix
+    from scipy.io import mmread
 
     # Read from file
     smat = _read_ccs(sfile)
@@ -148,26 +158,6 @@ def serial_compute_spillbase(sfile, hfile):
     sinvxh2 = sinvxh.dot(sinvxh)
 
     return sinvxh, sinvxh2
-
-
-def serial_compute_puritybase(sfile, dfile):
-    """
-    This routine computes the matrix K*S using python.
-
-    You will need this for computing the purity values.
-
-    Args:
-     sfile (str): the file name of the overlap matrix. Must be in ccs format
-     dfile (str): the file name of the density kernel. Must be in ccs format
-
-    Returns:
-      (scipy.sparse.csc, scipy.sparse.csc): K*S
-    """
-    # Read from file
-    smat = _read_ccs(sfile)
-    dmat = _read_ccs(dfile)
-
-    return dmat.dot(smat)
 
 
 def _read_ccs(fname):

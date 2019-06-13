@@ -41,7 +41,7 @@ def rigid_transform_3D(A, B,verbose=False):
     H = transpose(AA) * BB
 
     #print 'H',H
-
+    
     U, S, Vt = linalg.svd(H)
 
     R = Vt.T * U.T
@@ -59,66 +59,67 @@ def rigid_transform_3D(A, B,verbose=False):
     #identify also the accuracy of wahba
     A2 = R*A.T + tile(t, (1, N))
     A2 = A2.T
-
+    
     # Find the error
     err = A2 - B
-
+    
     err = multiply(err, err)
     err = sum(err)
     rmse = sqrt(err/N);
-
-    return R, t, rmse
+    
+    return R, t,rmse
 
 # Test with random data
 if __name__ == '__main__':
     # Random rotation and translation
     R = mat(random.rand(3,3))
     t = mat(random.rand(3,1))
-
+    
     # make R a proper rotation matrix, force orthonormal
     U, S, Vt = linalg.svd(R)
     R = U*Vt
-
+    
     # remove reflection
     if linalg.det(R) < 0:
         Vt[2,:] *= -1
         R = U*Vt
-
+    
     # number of points
     n = 10
-
+    
     A = mat(random.rand(n,3));
     B = R*A.T + tile(t, (1, n))
     B = B.T;
 
-    # recover the transformation
-    ret_R, ret_t, ret_rmse = rigid_transform_3D(A, B)
+# recover the transformation
+    ret_R, ret_t = rigid_transform_3D(A, B)
 
     A2 = (ret_R*A.T) + tile(ret_t, (1, n))
     A2 = A2.T
-
+    
     # Find the error
     err = A2 - B
-
+    
     err = multiply(err, err)
     err = sum(err)
     rmse = sqrt(err/n);
-
+    
     safe_print( "Points A")
     safe_print( A)
     safe_print( "")
-
+    
     safe_print( "Points B")
     safe_print( B)
     safe_print( "")
-
+    
     safe_print( "Rotation")
     safe_print( R)
     safe_print( "")
-
+    
     safe_print( "Translation")
     safe_print( t)
     safe_print( "")
-
+    
     safe_print( "RMSE:", rmse)
     safe_print( "If RMSE is near zero, the function is correct!")
+    
