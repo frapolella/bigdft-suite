@@ -731,6 +731,18 @@ class System(MutableMapping):
         """
         return sum([frag.qcharge for frag in self.values()])
 
+    def rename_fragments(self):
+        """
+        This procedure automatically names the fragments in a system.
+
+        Returns:
+          (System): the same system, with the automatic naming scheme.
+        """
+        rnsys = System()
+        for i, fragid in enumerate(self):
+            rnsys["FRAG:"+str(i)] = self[fragid]
+        return rnsys
+
     def set_atom_multipoles(self, logfile, correct_charge=True):
         """
         After a run is completed, we have a set of multipoles defined on

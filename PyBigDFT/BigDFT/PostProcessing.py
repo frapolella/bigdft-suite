@@ -405,11 +405,20 @@ class BigDFTool(object):
                          color=col, marker='o', markersize=12, linestyle='--',
                          markeredgewidth='1.5', markeredgecolor='black')
 
-    def auto_fragment(self, system, log, cutoff, verbose=False):
+    def auto_fragment(self, system, log, cutoff, verbose=False, rand=False, 
+                      refine=False):
         """
         Refragments a system based on the results of a previous calculation.
-        The system is combined into larger and larger chunks until the largest
-        purity value is better than the cutoff provided.
+
+        The auto fragment protocol searches for the least pure fragment, and
+        then merges it with its nearest neighbor. This is repeated until the
+        purity values of the entire system are less than the provided cutoff.
+        You can also set the rand parameter to have the protocol merge random
+        non pure fragments instead. 
+
+        The refine option performs a refinement step after the fragmentation
+        is complete. For each pure fragment, we break it up again, and then
+        use the random merge approach within that fragment. 
 
         Args:
           system (System): instance of a System class, which defines the
@@ -417,13 +426,17 @@ class BigDFTool(object):
           log (Logfile): instance of a Logfile class
           cutoff (float): the termination criteria. When the worst fragment is
             more pure than this cutoff, the calculation stops.
-          verbose (bool): whether to print out as it proceeds
+          verbose (bool): whether to print out as it proceeds.
+          rand (bool): whether to randomly select fragments to merge or not.
+          refine (bool): whether to do the additional refinement step.
 
         Returns:
           (System): a refragmented system where each fragment has a purity
             value better than the cutoff.
         """
         from copy import deepcopy
+        from BigDFT.Fragments import System, Fragment
+        from random import choice
 
         msys = deepcopy(system)
         kxs = self.get_matrix_kxs(log)
@@ -432,6 +445,7 @@ class BigDFTool(object):
         self.run_compute_purity(msys, log, kxs=kxs, frag_indices=frag_indices)
         pv = {k: v.purity_indicator for k, v in msys.items()}
 
+        # Initial Fragmentation
         if verbose:
             print("Entering main loop")
         for i in range(0, len(system) - 1):
@@ -445,6 +459,10 @@ class BigDFTool(object):
             target_purity = pv[target]
             if abs(target_purity) < cutoff:
                 break
+
+            if rand:
+                target_list = [pid for pid in pv if abs(pv[pid]) > cutoff]
+                target = choice(target_list)
 
             # Find the neighbor to add in
             addition = msys.get_nearest_fragment(target)
@@ -460,6 +478,28 @@ class BigDFTool(object):
             self.run_compute_purity(msys, log, kxs=kxs, frag_list=[
                                     target], frag_indices=frag_indices)
             pv[target] = msys[target].purity_indicator
+
+        # Give the fragments a name
+        msys = msys.rename_fragments()
+
+        # Refinement Loop
+        if refine:
+            msys2 = System()
+            for fragid in msys:
+                # Split up the subsystem
+                subsys = System()
+                for i, at in enumerate(msys[fragid]):
+                    subsys["ATOM:"+str(i)] = Fragment([at])
+
+                # Autofragment
+                msubsys = self.auto_fragment(subsys, log, cutoff, rand=True)
+
+                # Add those fragments to the main system
+                for sfrag in msubsys.values():
+                    sname = "FRAG:"+str(len(msys2)+1)
+                    msys2[sname] = sfrag
+
+            msys = msys2.rename_fragments()
 
         return msys
 
