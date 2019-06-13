@@ -303,59 +303,6 @@ subroutine orbitals_descriptors(iproc,nproc,norb,norbu,norbd,nspin,nspinor,nkpt,
 
 END SUBROUTINE orbitals_descriptors
 
-
-subroutine repartitionOrbitals(iproc,nproc,norb,norb_par,norbp,isorb_par,isorb,onWhichMPI)
-  use module_types
-  use module_base
-  implicit none
-  
-  ! Calling arguments
-  integer,intent(in):: iproc, nproc, norb
-  integer,dimension(0:nproc-1),intent(out):: norb_par, isorb_par
-  integer,dimension(norb),intent(out):: onWhichMPI
-  integer,intent(out):: norbp, isorb
-
-  ! Local variables
-  integer:: ii, kk, iiorb, iorb, jproc
-  real(8):: tt
-
-  ! Determine norb_par
-  norb_par=0
-  tt=dble(norb)/dble(nproc)
-  ii=floor(tt)
-  ! ii is now the number of orbitals that every process has. Distribute the remaining ones.
-  norb_par(0:nproc-1)=ii
-  kk=norb-nproc*ii
-  norb_par(0:kk-1)=ii+1
-
-  ! Determine norbp
-  norbp=norb_par(iproc)
-
-  ! Determine isorb
-  isorb=0
-  do jproc=0,iproc-1
-      isorb=isorb+norb_par(jproc)
-  end do
-
-  ! Determine onWhichMPI and isorb_par
-  iiorb=0
-  isorb_par=0
-  do jproc=0,nproc-1
-      do iorb=1,norb_par(jproc)
-          iiorb=iiorb+1
-          onWhichMPI(iiorb)=jproc
-      end do
-      if(iproc==jproc) then
-          isorb_par(jproc)=isorb
-      end if
-  end do
-  !call MPI_Initialized(mpiflag,ierr)
-  if(nproc >1) &!mpiflag /= 0) 
-       call fmpi_allreduce(isorb_par(0), nproc, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-
-end subroutine repartitionOrbitals
-
-
 subroutine repartitionOrbitals2(iproc, nproc, norb, norb_par, norbp, isorb)
   use module_base
   implicit none

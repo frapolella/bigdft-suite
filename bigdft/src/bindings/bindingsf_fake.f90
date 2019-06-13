@@ -42,6 +42,37 @@ subroutine localfields_emit_rhov(c_obj, iter)
   integer, intent(in) :: iter
 END SUBROUTINE localfields_emit_rhov
 
+subroutine denspot_emit_rhov(denspot, iter, iproc, nproc)
+  use module_base
+  use module_types
+  implicit none
+  type(DFT_local_fields), intent(in) :: denspot
+  integer, intent(in) :: iter, iproc, nproc
+END SUBROUTINE denspot_emit_rhov
+subroutine denspot_emit_v_ext(denspot, iproc, nproc)
+  use module_base
+  use module_types
+  implicit none
+  type(DFT_local_fields), intent(in) :: denspot
+  integer, intent(in) :: iproc, nproc
+END SUBROUTINE denspot_emit_v_ext
+
+subroutine kswfn_emit_psi(Wfn, iter, psi_or_hpsi, iproc, nproc)
+  use module_base
+  use module_types
+  implicit none
+  type(DFT_wavefunction), intent(in) :: Wfn
+  integer, intent(in) :: iter, iproc, nproc, psi_or_hpsi
+END SUBROUTINE kswfn_emit_psi
+
+subroutine kswfn_emit_lzd(Wfn, iproc, nproc)
+  use module_base
+  use module_types
+  implicit none
+  type(DFT_wavefunction), intent(in) :: Wfn
+  integer, intent(in) :: iproc, nproc
+END SUBROUTINE kswfn_emit_lzd
+
 subroutine optloop_emit(optloop_c_obj, id, energs_c_obj)
   use module_types
   implicit none

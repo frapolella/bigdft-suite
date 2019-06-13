@@ -2085,8 +2085,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    !call to_zero(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f*orbs%nspinor*orbs%norbp,hpsi)
 
    !convert the gaussians in wavelets
-   call gaussians_to_wavelets(iproc,nproc,Lzd%Glr%mesh,orbs,Lzd%Glr%d,&
-           hx,hy,hz,Lzd%Glr%wfd,G,gaucoeffs,psi)
+   call gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,gaucoeffs,psi)
 
    call f_free(gaucoeffs)
    call f_free_ptr(gbd_occ)

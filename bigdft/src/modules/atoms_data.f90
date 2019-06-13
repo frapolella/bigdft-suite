@@ -146,7 +146,6 @@ module module_atoms
   public :: psp_dict_analyse, nlcc_set_from_dict,atoms_gamma_from_dict,write_xyz_bc
   public :: astruct_constraints,astruct_set,atomic_charge_density,atomic_cores_charge_density
 
-
 contains
 
 
@@ -2250,6 +2249,193 @@ contains
     end if
   end subroutine nlcc_set_from_dict
 
+  subroutine pawpatch_from_file( filename, atoms,ityp, paw_tot_l, &
+       paw_tot_q, paw_tot_coefficients, paw_tot_matrices, &
+       storeit)
+    use module_defs
+    use dynamic_memory
+    use dictionaries
+    implicit none
+    character(len=*), intent(in) :: filename
+    type(atoms_data), intent(inout) :: atoms
+    integer , intent(in):: ityp 
+    integer , intent(inout):: paw_tot_l, paw_tot_q, paw_tot_coefficients, paw_tot_matrices
+    logical, intent(in) :: storeit
+
+    !! local variables  
+    character(len=*), parameter :: subname='pawpatch_from_file'
+    integer :: npawl, ipawl, paw_l
+    integer :: paw_nofgaussians, paw_nofchannels, il, ierror, ig
+    real(gp) :: paw_greal, paw_gimag, paw_ccoeff, paw_scoeff, dumpaw
+    character(len=100) :: string
+
+    !parameters for abscalc-paw
+
+    if(.not. storeit) then
+       !if(ityp == 1) then !this implies that the PSP are all present
+       if (.not. associated(atoms%paw_NofL)) then
+          atoms%paw_NofL = f_malloc_ptr(atoms%astruct%ntypes,id='atoms%paw_NofL')
+       end if
+       ! if (iproc.eq.0) write(*,*) 'opening PSP file ',filename
+       open(unit=11,file=trim(filename),status='old',iostat=ierror)
+       !Check the open statement
+       if (f_err_raise(ierror /= 0, 'Failed to open the PAWpatch file "' // &
+            & trim(filename) // '".', err_name='BIGDFT_RUNTIME_ERROR')) &
+            & return
+       !! search for paw_patch informations
+
+       atoms%paw_NofL(ityp)=0
+       do while(.true.)
+          read(11,'(a)',iostat=ierror, END=110)  string
+          if ( trim(string).eq. 'PAWPATCH') then
+             exit
+          endif
+       end do
+       !! explain_paw_psp_terms_in_atom_data()
+
+       read(11,*) npawl
+
+       atoms%paw_NofL(ityp) = npawl
+
+       paw_tot_l = paw_tot_l + npawl
+       do ipawl=1,npawl
+          read(11,*) paw_l
+          read(11,*) paw_greal
+          read(11,*) paw_nofgaussians
+          read(11,*) paw_nofchannels
+          read(11,*)  string  !!  follow 300 PAW_Gimag factors
+          paw_tot_q = paw_tot_q+paw_nofgaussians
+          paw_tot_coefficients = paw_tot_coefficients + paw_nofchannels*paw_nofgaussians*2
+          paw_tot_matrices=paw_tot_matrices+paw_nofchannels**2
+
+
+          do ig=1, paw_nofgaussians
+             read(11,*)  paw_gimag
+          enddo
+          read(11,*)  string  !!  !!  follow for each of the 7 channels 300 (cos_factor, sin_factor)  pairs
+          do il=1, paw_nofchannels
+             do ig=1, paw_nofgaussians
+                read(11,*)  paw_ccoeff, paw_scoeff
+             enddo
+          enddo
+          read(11,*)  string  !! pawpatch matrix
+          do il=1, paw_nofchannels
+             do ig=1, paw_nofchannels
+                read(11,*)  dumpaw
+             end do
+          enddo
+          read(11,*)  string  !! S  matrix
+          do il=1, paw_nofchannels
+             do ig=1, paw_nofchannels
+                read(11,*)  dumpaw
+             end do
+          enddo
+
+          read(11,*)  string  !! Sm1  matrix
+          do il=1, paw_nofchannels
+             do ig=1, paw_nofchannels
+                read(11,*)  dumpaw
+             end do
+          enddo
+       enddo
+110    close(11)
+
+    else
+       if(ityp.eq.1) then
+          atoms%paw_l   = f_malloc_ptr(paw_tot_l,id='atoms%paw_l  ')
+          atoms%paw_nofchannels   = f_malloc_ptr(paw_tot_l,id='atoms%paw_nofchannels  ')
+          atoms%paw_nofgaussians   = f_malloc_ptr(paw_tot_l,id='atoms%paw_nofgaussians  ')
+          atoms%paw_Greal   = f_malloc_ptr(paw_tot_l,id='atoms%paw_Greal  ')
+          atoms%paw_Gimag  = f_malloc_ptr(paw_tot_q   ,id='atoms%paw_Gimag ')
+          atoms%paw_Gcoeffs  = f_malloc_ptr(paw_tot_coefficients  ,id='atoms%paw_Gcoeffs ')
+          atoms%paw_H_matrices = f_malloc_ptr(paw_tot_matrices,id='atoms%paw_H_matrices')
+          atoms%paw_S_matrices  = f_malloc_ptr(paw_tot_matrices  ,id='atoms%paw_S_matrices ')
+          atoms%paw_Sm1_matrices  = f_malloc_ptr(paw_tot_matrices  ,id='atoms%paw_Sm1_matrices ')
+
+
+          paw_tot_l=0
+          paw_tot_q = 0
+          paw_tot_coefficients = 0
+          paw_tot_matrices= 0
+       endif
+
+       if( atoms%paw_NofL(ityp).gt.0) then
+
+          open(unit=11,file=trim(filename),status='old')
+
+          do while(.true.)
+             read(11,'(a)', END=220)  string
+             if ( trim(string).eq. 'PAWPATCH') then
+                exit
+             endif
+          end do
+220       continue
+          if(trim(string) .ne. 'PAWPATCH') then
+             print *, "paw section not found re-reading  file ", filename
+             close(11)
+             stop
+          end if
+
+          read(11,*) npawl
+          atoms%paw_NofL(ityp) = npawl
+
+
+          do ipawl=1,npawl
+             !! explain_paw_psp_terms_in_atom_data()
+             read(11,*) atoms%paw_l(paw_tot_l+ipawl  )
+             read(11,*) atoms%paw_greal(paw_tot_l+ipawl  )
+             read(11,*) atoms%paw_nofgaussians(paw_tot_l+ipawl  )
+             read(11,*) atoms%paw_nofchannels(paw_tot_l+ipawl  )
+             paw_nofchannels = atoms%paw_nofchannels(paw_tot_l+ipawl  )
+             paw_nofgaussians = atoms%paw_nofgaussians(paw_tot_l+ipawl  )
+             read(11,'(a)')  string  !!  follow  paw_nofchannels PAW_Gimag factors
+
+             do ig=1, paw_nofgaussians
+                read(11,*)  atoms%paw_Gimag(paw_tot_q + ig )
+             enddo
+             read(11,'(a)')  string  !!  !!  follow for each of the Npaw channels  nofgaussians (cos_factor, sin_factor)  pairs
+             !!print *, string, " reading  " , filename
+
+             do il=1, paw_nofchannels
+                do ig=1, paw_nofgaussians
+                   read(11,*)  atoms%paw_Gcoeffs( paw_tot_coefficients + 2*(il-1)*paw_nofgaussians+2*ig-1) , &
+                        atoms%paw_Gcoeffs( paw_tot_coefficients + 2*(il-1)*paw_nofgaussians+2*ig)
+                enddo
+             enddo
+             read(11,'(a)')  string  !! pawpatch matrix
+             !!print *, string, " reading  " , filename
+             do il=1, paw_nofchannels
+                do ig=1, paw_nofchannels
+                   read(11,*)  dumpaw 
+                   atoms%paw_H_matrices(paw_tot_matrices +(il-1)*paw_nofchannels+ig   )=dumpaw
+                end do
+             enddo
+             read(11,'(a)')  string  !! S  matrix
+             !!print *, string, " reading >>>>>  " , filename
+             do il=1, paw_nofchannels
+                do ig=1, paw_nofchannels
+                   read(11,*)  dumpaw
+                   atoms%paw_S_matrices(paw_tot_matrices +(il-1)*paw_nofchannels+ig   )=dumpaw
+                end do
+             enddo
+             read(11,'(a)')  string  !! Sm1  matrix
+             !!print *, string, " reading  " , filename
+             do il=1, paw_nofchannels
+                do ig=1, paw_nofchannels
+                   read(11,*)  dumpaw
+                   atoms%paw_Sm1_matrices(paw_tot_matrices +(il-1)*paw_nofchannels+ig   )=dumpaw
+                   !!print *, dumpaw
+                end do
+             enddo
+             paw_tot_q = paw_tot_q+paw_nofgaussians
+             paw_tot_coefficients = paw_tot_coefficients + paw_nofchannels*paw_nofgaussians*2
+             paw_tot_matrices=paw_tot_matrices+paw_nofchannels**2
+          end do
+          paw_tot_l = paw_tot_l + npawl
+       end if
+       close(11)
+    endif
+  end subroutine pawpatch_from_file
 
   !> Identify and inform about defined constraints on the system
   subroutine astruct_constraints(astruct)
