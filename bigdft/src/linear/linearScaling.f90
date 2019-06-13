@@ -2421,7 +2421,7 @@ end if
 
 
     subroutine intermediate_forces()
-      use module_forces, only: clean_forces
+      use module_forces, only: clean_forces, write_forces
       implicit none
       ! Local variables
       real(kind=8) :: eh_tmp, exc_tmp, evxc_tmp, eexctX_tmp

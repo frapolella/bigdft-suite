@@ -336,8 +336,7 @@ class Logfile():
         self.log=d #: dictionary of the logfile (serialization of yaml format)
         #here we should initialize different instances of the logfile class again
         sublog=document_quantities(self.log,{val: val for val in BUILTIN})
-        for att in sublog:
-            val=sublog[att]
+        for att, val in sublog.items():
             if val is not None:
                 val_tmp=floatify(val) if BUILTIN[att].get(FLOAT_SCALAR) else val
                 setattr(self,att,val_tmp)

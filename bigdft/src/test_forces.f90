@@ -27,6 +27,7 @@ program test_forces
    !use m_ab6_symmetry
    use yaml_output
    use f_random
+   use module_forces
    use module_input_keys, only: print_general_parameters
    implicit none
    character(len=*), parameter :: subname='test_forces'

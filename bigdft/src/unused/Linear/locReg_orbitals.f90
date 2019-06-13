@@ -373,3 +373,62 @@ END SUBROUTINE linear_orbitals_descriptors
 !!end subroutine orbital_ordering_by_locreg
 
 
+subroutine parallel_repartition_per_kpoints(iproc,nproc,nkpts,nobj,nobj_par,&
+     nkptsp,mykpts,nobj_pkpt)
+  implicit none
+  integer, intent(in) :: iproc,nproc,nkpts,nobj
+  integer, dimension(0:nproc-1), intent(in) :: nobj_par
+  integer, intent(out) :: nkptsp
+  integer, dimension(nkpts), intent(out) :: mykpts
+  integer, dimension(0:nproc-1,nkpts), intent(out) :: nobj_pkpt
+  !local variables
+  integer :: ikpts,jproc,jobj,norb_tot,iorbp
+
+  !initialise the array
+  do ikpts=1,nkpts
+     do jproc=0,nproc-1
+        nobj_pkpt(jproc,ikpts)=0 
+     end do
+  end do
+
+  !assign the k-point, counting one object after each other
+  jobj=1
+  ikpts=1
+  !print *,'here',nobj_par(:)
+  do jproc=0,nproc-1
+     do iorbp=1,nobj_par(jproc)
+        nobj_pkpt(jproc,ikpts)=nobj_pkpt(jproc,ikpts)+1
+        if (mod(jobj,nobj)==0) then
+           ikpts=ikpts+1
+        end if
+        jobj=jobj+1
+     end do
+  end do
+  !some checks
+  if (nobj /= 0) then
+     !check the distribution
+     do ikpts=1,nkpts
+        !print *,'partition',ikpts,orbs%nkpts,'ikpts',nobj_pkpt(:,ikpts)
+        norb_tot=0
+        do jproc=0,nproc-1
+           norb_tot=norb_tot+nobj_pkpt(jproc,ikpts)
+        end do
+        if(norb_tot /= nobj) then
+           write(*,*)'ERROR: partition of objects incorrect, kpoint:',ikpts
+           stop
+        end if
+     end do
+  end if
+
+  !calculate the number of k-points treated by each processor in both
+  ! the component distribution and the orbital distribution.
+  nkptsp=0
+  do ikpts=1,nkpts
+     if (nobj_pkpt(iproc,ikpts) /= 0) then
+        nkptsp=nkptsp+1
+        mykpts(nkptsp) = ikpts
+     end if
+  end do
+
+END SUBROUTINE parallel_repartition_per_kpoints
+
