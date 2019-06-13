@@ -342,6 +342,7 @@ module coeffs
                     else
                         ispin=2
                     end if
+                    ! replace with dgemm or add OpenMP?
                     do itmb=1,denskern%nfvctr
                         fcoeff(itmb,iorb) = occup(isorb+iorb)*coeff(itmb,isorb+iorb-(ispin-1)*norbu,ispin)
                     end do
@@ -357,13 +358,13 @@ module coeffs
                     call vcopy(denskern%nfvctr,coeff(1,isorb+iorb-(ispin-1)*norbu,ispin),1,fcoeff(1,iorb),1)
                  end do
               end if
-          !!if (iproc==0) then
-          !!    do iorb=1,orbs%norbp
-          !!        do jorb=1,denskern%nfvctr
-          !!            write(970,'(a,2i9,f14.7)') 'iorb, jorb, fcoeff(jorb,iorb)', iorb, jorb, fcoeff(jorb,iorb)
-          !!        end do
-          !!    end do
-          !!end if
+              !!if (iproc==0) then
+              !!    do iorb=1,orbs%norbp
+              !!        do jorb=1,denskern%nfvctr
+              !!            write(970,'(a,2i9,f14.7)') 'iorb, jorb, fcoeff(jorb,iorb)', iorb, jorb, fcoeff(jorb,iorb)
+              !!        end do
+              !!    end do
+              !!end if
               !call dgemm('n', 't', denskern%nfvctr, denskern%nfvctr, orbs%norbp, 1.d0, coeff(1,orbs%isorb+1), denskern%nfvctr, &
               !     fcoeff(1,1), denskern%nfvctr, 0.d0, denskern_%matrix(1,1,1), denskern%nfvctr)
               call f_zero(denskern%nspin*denskern%nfvctr**2, denskern_%matrix(1,1,1))
@@ -377,10 +378,8 @@ module coeffs
                   else
                       ispin=2
                   end if
-                  call dgemm('n', 't', denskern%nfvctr, denskern%nfvctr, 1, &
-                       & 1.d0, coeff(1,isorb+iorb-(ispin-1)*norbu,ispin), &
-                       & denskern%nfvctr, fcoeff(1,iorb), denskern%nfvctr, &
-                       & 1.d0, denskern_%matrix(1,1,ispin), denskern%nfvctr)
+                  call dgemm('n', 't', denskern%nfvctr, denskern%nfvctr, 1, 1.d0, coeff(1,isorb+iorb-(ispin-1)*norbu,ispin), &
+                       denskern%nfvctr, fcoeff(1,iorb), denskern%nfvctr, 1.d0, denskern_%matrix(1,1,ispin), denskern%nfvctr)
               end do
               call f_free(fcoeff)
           else

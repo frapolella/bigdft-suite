@@ -648,7 +648,8 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
            end if
 
            !update weight matrix following basis optimization (could add check to ensure this is really necessary)
-           if (input%lin%constrained_dft) then
+           !make the choice not to recalculate the weight matrix
+           if (input%lin%constrained_dft .and. .false.) then
               if (trim(cdft%method)=='fragment_density') then ! fragment density approach
                  if (input%lin%diag_start) stop 'fragment_density not allowed'
               else if (trim(cdft%method)=='lowdin') then ! direct weight matrix approach
@@ -985,8 +986,9 @@ end if
       !!else if(input%lin%diag_end .or. mod(input%lin%output_coeff_format,10) /= WF_FORMAT_NONE) then
       !print *,'CONDITIONS',mod(input%lin%plotBasisFunctions,10) /= WF_FORMAT_NONE,&
       !input%lin%diag_end ,mod(input%lin%output_coeff_format,10) /= WF_FORMAT_NONE
-      if(mod(input%lin%plotBasisFunctions,10) /= WF_FORMAT_NONE .or. &
-      input%lin%diag_end .or. mod(input%lin%output_coeff_format,10) /= WF_FORMAT_NONE) then
+      if (mod(input%lin%plotBasisFunctions,10) /= WF_FORMAT_NONE .or. &
+           input%lin%diag_end .or. mod(input%lin%output_coeff_format,10) /= WF_FORMAT_NONE &
+           .or.input%lin%scf_mode==LINEAR_MIXPOT_SIMPLE.or.input%lin%scf_mode==LINEAR_MIXDENS_SIMPLE) then
 
           ! setting this variable to avoid code repetition later
           output_eigenvalues = .true.
@@ -1034,7 +1036,7 @@ end if
          ! not sure that we actually (ever) need it, but best to be safe for now
          !!occup_tmp=f_malloc(tmb%orbs%norb,id='occup_tmp')
          occup_tmp=f_malloc(src=tmb%orbs%occup,id='occup_tmp')
-         call f_memcpy(src=KSwfn%orbs%occup,dest=tmb%orbs%occup)
+         !call f_memcpy(src=KSwfn%orbs%occup,dest=tmb%orbs%occup)
          !call vcopy(tmb%orbs%norb, tmb%orbs%occup(1), 1, occup_tmp(1), 1)
          call f_zero(tmb%orbs%occup)
          ! assume that norbu == norbd (LG: not anymore)
@@ -2016,9 +2018,8 @@ end if
            ! CDFT: need to pass V*w_ab to get_coeff so that it can be added to H_ab and the correct KS eqn can therefore be solved
            ! CDFT: for the first iteration this will be some initial guess for V (or from the previous outer loop)
            ! CDFT: all this will be in some extra CDFT loop
-           if(input%lin%constrained_dft) then
-
-           end if
+           !if(input%lin%constrained_dft) then
+           !end if
            ! CDFT: end of CDFT loop to find V which correctly imposes constraint and corresponding density
 
            ! Keep the support functions fixed if they converged and the density

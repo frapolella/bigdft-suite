@@ -25,40 +25,37 @@
    |     |     |     |     |     |         D               T    T
    |     |     |     |     |     |   DDDDDD       F         TTTT
    |_____|_____|_____|_____|_____|______                    www.bigdft.org   "
-
+ 
  Reference Paper                       : The Journal of Chemical Physics 129, 014109 (2008)
- Version Number                        : 1.8
- Timestamp of this run                 : 2017-03-06 23:41:58.512
- Root process Hostname                 : stephan-Latitude-E7450
- Number of MPI tasks                   :  2
+ Version Number                        : 1.8.3
+ Timestamp of this run                 : 2019-06-13 13:21:40.426
+ Root process Hostname                 : argon02
+ Number of MPI tasks                   :  6
  OpenMP parallelization                :  Yes
- Maximal OpenMP threads per MPI task   :  2
- MPI tasks of root process node        :  2
+ Maximal OpenMP threads per MPI task   :  4
+ MPI tasks of root process node        :  6
   #------------------------------------------------------------------ Code compiling options
  Compilation options:
    Configure arguments:
-     " '--prefix' '/home/stephan/Documents/BigDFT/stablebranch/Build-gnu_debug/install' 
-     'FC=/home/stephan/Software/openmpi-1.8.4_gnu/bin/mpifort' 'CC=gcc' 'FCFLAGS=-O2 
-     -Wno-error -fbounds-check -fbacktrace -fopenmp -m64 -g' '--with-ext-linalg=-llapack 
-     -lblas -lyaml -lrt -ldl' '--with-scalapack=scalapack' 
-     'LDFLAGS=-L/home/stephan/Documents/BigDFT/stablebranch/Build-gnu_debug/install/lib ' 
-     'C_INCLUDE_PATH=/home/stephan/Documents/BigDFT/stablebranch/Build-gnu_debug/install/incl
-     ude' 
-     'PKG_CONFIG_PATH=/home/stephan/Documents/BigDFT/stablebranch/Build-gnu_debug/install/lib
-     /pkgconfig:/home/stephan/Documents/BigDFT/stablebranch/Build-gnu_debug/install/share/pkg
-     config:/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig'"
-   Compilers (CC, FC, CXX): [gcc, /home/stephan/Software/openmpi-1.8.4_gnu/bin/mpifort, 
-                             g++]
+     " '--prefix' '/workspace/lr408/bigdft_gl_fork/Build_intel_omp/install' 
+     '--disable-Werror' 'FC=mpif90' 'FCFLAGS=-O2 -fopenmp -g -fPIC' '--with-ext-linalg=-L 
+     -lmkl_intel_lp64 -lmkl_core -lmkl_sequential -lpthread' 
+     'LDFLAGS=-L/workspace/lr408/bigdft_gl_fork/Build_intel_omp/install/lib ' 
+     'C_INCLUDE_PATH=/workspace/lr408/bigdft_gl_fork/Build_intel_omp/install/include' 
+     'PKG_CONFIG_PATH=/workspace/lr408/bigdft_gl_fork/Build_intel_omp/install/lib/pkgconfig:/
+     workspace/lr408/bigdft_gl_fork/Build_intel_omp/install/share/pkgconfig:/usr/lib/x86_64-l
+     inux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig'"
+   Compilers (CC, FC, CXX)             :  [ gcc, mpif90, g++ ]
    Compiler flags:
      CFLAGS                            : -g -O2
-     FCFLAGS:
-       -O2 -Wno-error -fbounds-check -fbacktrace -fopenmp -m64 -g
+     FCFLAGS                           : -O2 -fopenmp -g -fPIC
      CXXFLAGS                          : -g -O2
   #------------------------------------------------------------------------ Input parameters
  radical                               : boronnitride
  outdir                                : ./
  logfile                               : Yes
  run_from_files                        : Yes
+ skip                                  : No
  dft:
    hgrids                              : 0.70 #   Grid spacing in the three directions (bohr)
    rmult                               : 3.0 #    c(f)rmult*radii_cf(:,1(2))=coarse(fine) atom-based radius
@@ -73,15 +70,15 @@
    mpol                                : 0 #      Total magnetic moment
    gnrm_cv                             : 1.e-4 #  Convergence criterion gradient
    itermax                             : 50 #     Max. iterations of wfn. opt. steps
-   itermin                             : 0 #      Minimal iterations of wfn. optimzed steps
+   itermin                             : 0 #      Minimal iterations of wfn. optimized steps
    idsx                                : 6 #      Wfn. diis history
    dispersion                          : 0 #      Dispersion correction potential (values 1,2,3,4,5), 0=none
-   output_wf                           : 0 #      Output of the support functions
+   projection                          : gaussian # Projector construction method
    output_denspot                      : 0 #      Output of the density or the potential
    rbuf                                : 0. #     Length of the tail (AU)
    ncongt                              : 30 #     No. of tail CG iterations
    norbv                               : 0 #      Davidson subspace dimension (No. virtual orbitals)
-   nvirt                               : 0 #      No. of virtual orbs
+   nvirt                               : 0 #      No. of converged virtual orbs (< norbv)
    nplot                               : 0 #      No. of plotted orbs
    gnrm_cv_virt                        : 1.e-4 #  Convergence criterion gradient for virtual orbitals
    itermax_virt                        : 50 #     Max. iterations of wfn. opt. steps for virtual orbitals
@@ -108,7 +105,6 @@
    correction_co_contra                : Yes #    Linear scaling correction covariant / contravariant gradient
    hamapp_radius_incr                  : 6 #      Radius enlargement for the Hamiltonian application (in grid points)
    debug                               : No #     Debug option
-   profiling_depth                     : -1 #     Maximum level of the profiling for the tracking of the routines
    fftcache                            : 8192 #   Cache size for the FFT
    accel                               : NO #     Acceleration (hardware)
    ocl_platform                        : ~ #      Chosen OCL platform
@@ -130,7 +126,7 @@
    domain                              : ~ #      Domain to add to the hostname to find the IP
    inguess_geopt                       : 0 #      Input guess to be used during the optimization
    psp_onfly                           : Yes #    Calculate pseudopotential projectors on the fly
-   multipole_preserving                : No #     (EXPERIMENTAL) Preserve the multipole moment of the ionic density
+   multipole_preserving                : No #     (EXPERIMENTAL) Preserve the multipole moments of the ionic density
    mp_isf                              : 16 #     (EXPERIMENTAL) Interpolating scaling function or lifted dual order for the multipole 
     #                                              preserving
    mixing_after_inputguess             : 1 #      Mixing step after linear input guess
@@ -173,6 +169,9 @@
    frag_neighbour_cutoff               : 12.0d0 # Number of neighbours to output for each fragment
    cdft_lag_mult_init                  : 0.05d0 # CDFT initial value for Lagrange multiplier
    cdft_conv_crit                      : 1.e-2 #  CDFT convergence threshold for the constrained charge
+   cdft_nit                            : 100 #    Number of iterations for CDFT loop over V_c
+   cdft_orbital: [0, 0] #                         Which orbital to add/remove charge from in CDFT
+   cdft_spin: [1, 1] #                            Which orbital to add/remove charge from in CDFT
    calc_quadrupole                     : No #     Calculate quadrupole
    subspace_diag                       : No #     Diagonalization at the end
    extra_states                        : 0 #      Number of extra states to include in support function and kernel optimization (dmin 
@@ -189,6 +188,7 @@
    multipole_centers                   : 0.0 #    Determines whether the multipole centers shall be determined automatically (i.e. 
     #                                              taking the atoms) or whether they are 
     #                                              provided manually
+   consider_entropy                    : False #  Indicate whether the entropy contribution to the total energy shall be considered
  lin_basis:
    nit                                 : 8 #      Maximal number of iterations in the optimization of the support functions
    idsx                                : 8 #      DIIS history for optimization of the support functions (low/high accuracy); 0 -> SD
@@ -201,6 +201,11 @@
    correction_orthoconstraint          : 0 #      Correction for the slight non-orthonormality in the orthoconstraint
    nit_ig                              : 50 #     maximal number of iterations to optimize the support functions in the extended input 
     #                                              guess (experimental mode only)
+   extended_ig                         : No #     whether or not to do an extended input guess (will be activated by default in 
+    #                                              experimental mode)
+   orthogonalize_sfs                   : Yes #    whether or not to explicitly orthogonalize SFs (will be activated by default except 
+    #                                              in experimental mode, and may eventually be 
+    #                                              automatically turned off)
    gnrm_ig                             : 1.e-3 #  Convergence criterion for the optimization of the support functions in the extended 
     #                                              input guess (experimental mode only)
    deltae_cv                           : 1.e-4 #  Total relative energy difference to stop the optimization ('experimental_mode' only)
@@ -224,6 +229,9 @@
    coeff_scaling_factor                : 1.0 #    Factor to scale the gradient in direct minimization
    delta_pnrm                          : -1.0 #   Stop the kernel optimization if the density/potential difference has decreased by this 
     #                                              factor (deactivated if -1.0)
+   diag_start                          : No #     whether or not to diagonalize the SF Hamiltonian at the beginning of a restart 
+    #                                              calculation (useful for (pseudo-)fragment 
+    #                                              calculations)
  lin_basis_params:
    B:
      ao_confinement                    : 5.e-2
@@ -253,7 +261,7 @@
      ef_interpol_chargediff            : 1.0 #    FOE max charge difference for interpolation
      eval_range_foe: [-1.0, 1.0] #                Lower and upper bound of the eigenvalue spectrum, will be adjusted 
       #                                            automatically if chosen unproperly
-     fscale                            : 1.0E-002 # Initial guess for the error fucntion decay length
+     fscale                            : 1.0E-002 # Initial guess for the error function decay length
      ef_interpol_det                   : 1.e-12 # FOE max determinant of cubic interpolation matrix
      evbounds_nsatur                   : 3 #      Number of FOE cycles before the eigenvalue bounds are shrinked (linear)
      evboundsshrink_nsatur             : 4 #      Maximal number of unsuccessful eigenvalue bounds shrinkings
@@ -262,12 +270,22 @@
      accuracy_foe                      : 1.e-5 #  Required accuracy for the Chebyshev fit for FOE
      accuracy_ice                      : 1.e-8 #  Required accuracy for the Chebyshev fit for ICE (calculation of matrix powers)
      accuracy_penalty                  : 1.e-5 #  Required accuracy for the Chebyshev fit for the penalty function
+     accuracy_entropy                  : 1.e-4 #  Required accuracy for the Chebyshev fit for the function to calculate the entropy term
      betax_foe                         : -1000.0 # the exponent in the exponential penalty function which is used to determine the 
       #                                            eigenvalue bounds for FOE
      betax_ice                         : -1000.0 # the exponent in the exponential penalty function which is used to determine the 
       #                                            eigenvalue bounds for ICE
+     occupation_function               : 102 #    the function to assign the occupation numbers
+     adjust_fscale                     : yes #    dynamically adjust the value of fscale or not
+     matmul_optimize_load_balancing    : no #     optimize the load balancing of the sparse matrix matrix multiplications (at the cost 
+      #                                            of memory unbalancing)
+     fscale_ediff_low                  : 5.e-5 #  lower bound for the optimal relative energy difference between the kernel and the 
+      #                                            control kernel
+     fscale_ediff_up                   : 1.e-4 #  upper bound for the optimal relative energy difference between the kernel and the 
+      #                                            control kernel
    pexsi:
      pexsi_npoles                      : 40 #     Number of poles used by PEXSI
+     pexsi_nproc_per_pole              : 1 #      Number of processes used per pole by PEXSI
      pexsi_mumin                       : -1.0 #   Initial guess for the lower bound of the chemical potential used by PEXSI
      pexsi_mumax                       : 1.0 #    Initial guess for the upper bound of the chemical potential used by PEXSI
      pexsi_mu                          : 0.5 #    Initial guess for the  chemical potential used by PEXSI
@@ -275,6 +293,9 @@
      pexsi_tol_charge                  : 1.e-3 #  Charge tolerance used PEXSI
      pexsi_np_sym_fact                 : 16 #     Number of tasks for the symbolic factorization used by PEXSI
      pexsi_DeltaE                      : 10.0 #   Upper bound for the spectral radius of S^-1H (in hartree?) used by PEXSI
+     pexsi_do_inertia_count            : yes #    Decides whether PEXSI should use the inertia count at each iteration
+     pexsi_max_iter                    : 10 #     Maximal number of PEXSI iterations
+     pexsi_verbosity                   : 0 #      Verbosity level of the PEXSI solver
  psppar.N:
    Pseudopotential type                : HGH-K + NLCC
    Atomic number                       : 7
@@ -315,7 +336,12 @@
      verbose                           : Yes #    Verbosity switch
      output                            : none #   Quantities to be plotted after the main solver routine
  output:
+   verbosity                           : 2 #      Verbosity of the output
    atomic_density_matrix               : None #   Dictionary of the atoms for which the atomic density matrix has to be plotted
+   sdos                                : No #     Spatially-resolved density of states
+   orbitals                            : None #   Write KS orbitals in the full simulation domain (might take lot of disk space!)
+   outputpsiid                         : wavefunction # basename of the output wavefunctions files written in the data directory
+   coupling_matrix                     : complete # kind of the coupling matrix which have to be plotted
  kpt:
    method                              : manual # K-point sampling method
    kpt: #                                         Kpt coordinates
@@ -338,11 +364,12 @@
    no_translation                      : No #     Logical input to set translational correction
    thermostat                          : none #   Activates a thermostat for MD
    wavefunction_extrapolation          : 0 #      Activates the wavefunction extrapolation for MD
+   always_from_scratch                 : No #     When true, always restart wavefunctions from scratch to eliminate dissipation effects
    restart_nose                        : No #     Restart Nose Hoover Chain information from md.restart
    restart_pos                         : No #     Restart nuclear position information from md.restart
    restart_vel                         : No #     Restart nuclear velocities information from md.restart
  mix:
-   iscf                                : 0 #      Mixing parameters
+   iscf                                : 0 #      Mixing scheme (default=0 i.e. direct minimization)
    itrpmax                             : 1 #      Maximum number of diagonalisation iterations
    rpnrm_cv                            : 1.e-4 #  Stop criterion on the residue of potential or density
    norbsempty                          : 0 #      No. of additional bands
@@ -512,7 +539,7 @@
    Box Sizes (AU)                      :  [  3.32289E+01,  0.00000E+00,  3.28880E+01 ]
    Number of Symmetries                :  1
    Space group                         : P 1
-  #----------------------- Geometry optimization Input Parameters (file: boronnitride.geopt)
+  #-------------------------------------------------- Geometry optimization Input Parameters
  Geometry Optimization Parameters:
    Maximum steps                       :  1
    Algorithm                           : none
@@ -726,7 +753,7 @@
    - B: [ 12.99821091,  5.506525902,  32.24534607] # [  18.78,  7.87,  47.06 ] 0108
    - B: [ 8.260116577,  5.506293355,  32.27561188] # [  11.93,  7.87,  47.11 ] 0109
    - B: [ 3.532459259,  5.506238370,  32.29657745] # [  5.10,  7.87,  47.14 ] 0110
-   Rigid Shift Applied (AU)            :  [ -0.0000,  5.3148, -0.0000 ]
+   Rigid Shift Applied (AU)            :  [  0.0000,  5.3148,  0.0000 ]
   #------------------------------------------------------------------------- Grid properties
  Box Grid spacings                     :  [  0.6923,  0.7000,  0.6852 ]
  Sizes of the simulation domain:
@@ -737,6 +764,13 @@
      From                              :  [  0,  6,  0 ]
      To                                :  [  47,  10,  47 ]
  High Res. box is treated separately   :  No
+ Wavefunctions Descriptors, full simulation domain:
+   Coarse resolution grid:
+     No. of segments                   :  1136
+     No. of points                     :  35691
+   Fine resolution grid:
+     No. of segments                   :  1045
+     No. of points                     :  2731
   #------------------------------------------------------------------- Kernel Initialization
  Poisson Kernel Initialization:
     #---------------------------------------------------------------------- Input parameters
@@ -756,45 +790,46 @@
      global_data                       : No #     Charge density and Electrostatic potential are given by global arrays
      verbose                           : Yes #    Verbosity switch
      output                            : none #   Quantities to be plotted after the main solver routine
-   MPI tasks                           :  2
-   OpenMP threads per MPI task         :  2
+   MPI tasks                           :  6
+   OpenMP threads per MPI task         :  4
  Poisson Kernel Creation:
    Boundary Conditions                 : Surface
    Memory Requirements per MPI task:
-     Density (MB)                      :  2.25
-     Kernel (MB)                       :  0.59
+     Density (MB)                      :  0.75
+     Kernel (MB)                       :  0.20
      Full Grid Arrays (MB)             :  4.43
      Load Balancing of calculations:
        Density:
-         MPI tasks 0- 1                : 100%
+         MPI tasks 0- 5                : 100%
        Kernel:
-         MPI tasks 0- 0                : 100%
-         MPI task 1                    :  97%
+         MPI tasks 0- 4                : 100%
+         MPI task 5                    :  91%
        Complete LB per task            : 1/3 LB_density + 2/3 LB_kernel
- Wavefunctions Descriptors, full simulation domain:
-   Coarse resolution grid:
-     No. of segments                   :  1136
-     No. of points                     :  35691
-   Fine resolution grid:
-     No. of segments                   :  1045
-     No. of points                     :  2731
-  #---------------------------------------------------------------------- Occupation Numbers
+  #------------------------------------------------------- Electronic Orbital Initialization
  Total Number of Electrons             :  440
  Spin treatment                        : Averaged
  Orbitals Repartition:
-   MPI tasks  0- 1                     :  110
+   MPI tasks  0- 2                     :  37
+   MPI tasks  3- 4                     :  36
+   MPI tasks  5- 5                     :  37
  Total Number of Orbitals              :  220
  Input Occupation Numbers:
     #Kpt #0001  BZ coord. =  [  0.000000,  0.000000,  0.000000 ]
  - Occupation Numbers: {Orbitals No. 1-220:  2.0000}
- preconditioning load balancing before :  1.00E+00
+ Check of kernel cutoff radius:
+ -  {atom type: N, adjustment required:  No}
+ -  {atom type: B, adjustment required:  No}
+ Check of kernel cutoff radius:
+ -  {atom type: N, adjustment required:  No}
+ -  {atom type: B, adjustment required:  No}
+ preconditioning load balancing before :  1.02E+00
  preconditioning load balancing after  :  1.00E+00
  task with max load                    :  [  1 ]
  Total No. Support Functions           :  440
  Support Function Repartition:
-   Minimum                             :  219
-   Maximum                             :  221
-   Average                             :  220.0
+   Minimum                             :  72
+   Maximum                             :  74
+   Average                             :  73.3
  NonLocal PSP Projectors Descriptors:
    Creation strategy                   : On-the-fly
    Total number of projectors          :  165
@@ -915,15 +950,72 @@
    N                                   :  51.2874290
  Total core charge                     :  51.2874290
  Total core charge on the grid         :  51.2874291 #To be compared with analytic one
+ Normal locregs communication initialized:  Yes
+ Normal locregs sumrho communication initialized:  Yes
+ Large locregs communication initialized:  Yes
  NonLocal PSP Projectors Descriptors:
    Creation strategy                   : On-the-fly
    Total number of projectors          :  165
    Total number of components          :  2321
    Percent of zero components          :  0
    Size of workspaces                  :  9316
-   Maximum size of masking arrays for a projector:  63345
-   Cumulative size of masking arrays   :  2278068
+   Maximum size of masking arrays for a projector:  27834
+   Cumulative size of masking arrays   :  751158
+ Workarray memory requirements for transposed communication:
+   Normal locregs:
+     Direct layout:
+       Minimal                         :  0
+       Maximal                         :  0
+       Average                         :  0
+     Transposed layout:
+       Minimal                         :  0
+       Maximal                         :  0
+       Average                         :  0
+     Grid quantities:
+       Minimal                         :  0
+       Maximal                         :  0
+       Average                         :  0
+   Normal locregs sumrho:
+     Direct layout:
+       Minimal                         :  44
+       Maximal                         :  45
+       Average                         :  45
+     Transposed layout:
+       Minimal                         :  65
+       Maximal                         :  70
+       Average                         :  67
+     Grid quantities:
+       Minimal                         :  1
+       Maximal                         :  1
+       Average                         :  1
+   Large locregs:
+     Direct layout:
+       Minimal                         :  2
+       Maximal                         :  2
+       Average                         :  2
+     Transposed layout:
+       Minimal                         :  3
+       Maximal                         :  3
+       Average                         :  3
+     Grid quantities:
+       Minimal                         :  0
+       Maximal                         :  0
+       Average                         :  0
   #------------------------------------------------------------ Sparse matrix initialization
+ sparse matmul load balancing naive / optimized:  [  1.02,  1.02 ]
+ Main memory requirements for sparse matrix matrix multiplications (in MB):
+   Matrix sequential:
+     Minimal                           :  31
+     Maximal                           :  32
+     Average                           :  31
+   ivectorindex_new:
+     Minimal                           :  16
+     Maximal                           :  16
+     Average                           :  16
+   onedimindices_new:
+     Minimal                           :  0
+     Maximal                           :  0
+     Average                           :  0
  Matrices:
    Overlap matrix:
      total elements                    :  193600
@@ -934,7 +1026,7 @@
      taskgroup summary:
        number of taskgroups            :  1
        taskgroups overview:
-       -  {number of tasks:  2, start / end:  [  1,  12128 ], start / end disjoint: [ 1, 
+       -  {number of tasks:  6, start / end:  [  1,  12128 ], start / end disjoint: [ 1, 
   12128]}
    Hamiltonian matrix:
      total elements                    :  193600
@@ -945,7 +1037,7 @@
      taskgroup summary:
        number of taskgroups            :  1
        taskgroups overview:
-       -  {number of tasks:  2, start / end:  [  1,  100256 ], start / end disjoint: [ 1, 
+       -  {number of tasks:  6, start / end:  [  1,  100256 ], start / end disjoint: [ 1, 
   100256]}
    Density kernel matrix:
      total elements                    :  193600
@@ -960,7 +1052,7 @@
      taskgroup summary:
        number of taskgroups            :  1
        taskgroups overview:
-       -  {number of tasks:  2, start / end:  [  1,  106080 ], start / end disjoint: [ 1, 
+       -  {number of tasks:  6, start / end:  [  1,  106080 ], start / end disjoint: [ 1, 
   106080]}
   #--------------------------------------------------------------------------- Unitary tests
  Results of unitary tests:
@@ -985,40 +1077,41 @@
      transposition check, mean error   :  0.000000000000000000E+00
      transposition check, max error    :  0.000000000000000000E+00
    Checking Communications of Minimal Basis:
-     Number of coarse and fine DoF (MasterMPI task):  [  18149,  1372 ]
-     Tolerances for this check: [ 5.18739732953315431E-08,  9.76996261670137756E-14]
-     Maxdiff for transpose (checksum)  :  5.82076609134674072E-11
+     Number of coarse and fine DoF (MasterMPI task):  [  6260,  484 ]
+     Tolerances for this check: [ 5.20675682627441556E-08,  9.76996261670137756E-14]
+     Maxdiff for transpose (checksum)  :  8.73114913702011108E-11
      Maxdiff for untranspose           :  0.00000000000000000E+00
    Checking Communications of Enlarged Minimal Basis:
-     Number of coarse and fine DoF (MasterMPI task):  [  18140,  1385 ]
-     Tolerances for this check: [ 5.96879460023989861E-07,  9.76996261670137756E-14]
-     Maxdiff for transpose (checksum)  :  2.32830643653869629E-09
+     Number of coarse and fine DoF (MasterMPI task):  [  6253,  477 ]
+     Tolerances for this check: [ 5.90686494372996932E-07,  9.76996261670137756E-14]
+     Maxdiff for transpose (checksum)  :  2.79396772384643555E-09
      Maxdiff for untranspose           :  0.00000000000000000E+00
- Value for Exc[rhoc]                   : -33.50543645650663
+ Value for Exc[rhoc]                   : -33.50543645650814
  Poisson Solver:
    BC                                  : Surface
    Box                                 :  [  96,  63,  96 ]
-   MPI tasks                           :  2
- Ion-Ion interaction energy            : -1.07931102348800E+03
+   MPI tasks                           :  6
+ Ion-Ion interaction energy            : -1.07931102348799E+03
   #---------------------------------------------------------------- Ionic Potential Creation
- Total ionic charge                    : -440.000000000012
+ Total ionic charge                    : -440.000000000034
  Poisson Solver:
    BC                                  : Surface
    Box                                 :  [  96,  63,  96 ]
-   MPI tasks                           :  2
+   MPI tasks                           :  6
  Interaction energy ions multipoles    :  0.0
  Interaction energy multipoles multipoles:  0.0
   #------------------------------------------------------------ Input Wavefunctions Creation
  Input Hamiltonian:
+   Policy                              : Input Wavefunctions Creation
     #~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ Set the confinement prefactors
    Confinement prefactor for atomic orbitals:
    -  {atom type: N, value:  5.00E-02, origin: file}
    -  {atom type: B, value:  5.00E-02, origin: file}
    Total No. of Atomic Input Orbitals  :  440
    Inputguess Orbitals Repartition:
-     Minimum                           :  219
-     Maximum                           :  221
-     Average                           :  220.0
+     Minimum                           :  72
+     Maximum                           :  74
+     Average                           :  73.3
    Atomic Input Orbital Generation:
    -  {Atom Type: N, Electronic configuration: {
  s: [ 2.00], 
@@ -1032,7 +1125,7 @@
    Poisson Solver:
      BC                                : Surface
      Box                               :  [  96,  63,  96 ]
-     MPI tasks                         :  2
+     MPI tasks                         :  6
    orthonormalization of input guess   : standard
     #~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ Set the confinement prefactors
    Confinement prefactor for extended input guess:
@@ -1044,39 +1137,48 @@
      support function optimization: &it_supfun000
      -  { #------------------------------------------------------------------------ iter: 1
  reset DIIS history:  No, 
- Calculating wavelets expansion of projectors, found warnings:  689, 
+ Calculating wavelets expansion of projectors, found warnings:  236, 
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Hamiltonian Applied:  Yes, 
  Components: {Ekin:  7.46245737300E+02, Epot: -7.46526052267E+02, Enl:  1.76385432831E+02}, 
-   Orthoconstraint:  Yes, summary: {npl:  110, npl determined by: penalty, 
-                                  scale:  1.00E+00, 
- bounds:  [  0.500,  1.500 ], exp accur:  [  7.24E-14 ]}, correction orthoconstraint:  Yes, 
-                        Preconditioning:  Yes, rel D: -0.00E+00, 
- iter:  1, fnrm:  5.93E-01, Omega: {TRACE: -1.999527566348703E+02}, D: -2.00E+02, 
+   Orthoconstraint:  Yes, 
+ Load unbalancing: {Minimal time:  3.65E-01, Maximal time:  4.23E-01, 
+                      Ideal time:  3.94E-01, Unbalancing in %:  7.34}, 
+ npl calculated:  110, summary: {npl:  110, npl determined by: penalty, scale:  1.00E+00, 
+ bounds:  [  0.500,  1.500 ], exp accur:  [  5.15E-14 ]}, correction orthoconstraint:  Yes, 
+ Tr(H): {Tr(<phi|H|phi>):  4.62025863090E+02, Tr(S^-1<phi|SH|phi>):  4.62025838049E+02, 
+                rel diff:  5.42E-08}, Preconditioning:  Yes, rel D:  0.00E+00, 
+ iter:  1, fnrm:  5.93E-01, Omega: {TRACE: -1.999527566350262E+02}, D: -2.00E+02, 
                                    D best: -2.00E+02, 
  Optimization: {algorithm: DIIS, history length:  8, consecutive failures:  0, 
            total failures:  0}, 
- summary: {npl:  110, npl determined by: penalty, scale:  1.00E+00, 
- bounds:  [  0.500,  1.500 ], exp accur:  [  5.35E-14 ]}, Orthogonalization:  Yes}
+ Load unbalancing: {Minimal time:  3.05E-01, Maximal time:  4.56E-01, 
+                      Ideal time:  3.77E-01, Unbalancing in %:  21.10}, 
+ npl calculated:  110, summary: {npl:  110, npl determined by: penalty, scale:  1.00E+00, 
+ bounds:  [  0.500,  1.500 ], exp accur:  [  3.73E-14 ]}, Orthogonalization:  Yes}
      -  { #------------------------------------------------------------------------ iter: 2
- Calculating wavelets expansion of projectors, found warnings:  689, 
+ Calculating wavelets expansion of projectors, found warnings:  236, 
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Hamiltonian Applied:  Yes, 
  Components: {Ekin:  7.86410141900E+02, Epot: -7.89355408457E+02, Enl:  1.95364219931E+02}, 
-   Orthoconstraint:  Yes, summary: {npl:  110, npl determined by: penalty, 
-                                  scale:  1.00E+00, 
- bounds:  [  0.500,  1.500 ], exp accur:  [  7.24E-14 ]}, correction orthoconstraint:  Yes, 
+   Orthoconstraint:  Yes, 
+ Load unbalancing: {Minimal time:  2.80E-01, Maximal time:  5.04E-01, 
+                      Ideal time:  3.64E-01, Unbalancing in %:  38.24}, 
+ npl calculated:  110, summary: {npl:  110, npl determined by: penalty, scale:  1.00E+00, 
+ bounds:  [  0.500,  1.500 ], exp accur:  [  5.17E-14 ]}, correction orthoconstraint:  Yes, 
+ Tr(H): {Tr(<phi|H|phi>):  4.89799931469E+02, Tr(S^-1<phi|SH|phi>):  4.89799928344E+02, 
+                rel diff:  6.38E-09}, 
   #WARNING: target function larger than its minimal value reached so far, D= 2.777E+01
  Preconditioning:  Yes, rel D: -1.39E-01,  #WARNING: use a fake value for kappa
  kappa:  5.000E-01, 
- iter:  2, fnrm:  4.79E-01, Omega: {TRACE: -1.721786663394931E+02}, D:  2.78E+01, 
+ iter:  2, fnrm:  4.79E-01, Omega: {TRACE: -1.721786663396152E+02}, D:  2.78E+01, 
                                    D best:  2.78E+01, exit criterion: extended input guess}
      -  &final_supfun000  { #------------------------------------------------------ iter: 2
  Components: {Ekin:  7.86410141900E+02, Epot: -7.89355408457E+02, Enl:  1.95364219931E+02}, 
- nit:  2, fnrm:  4.79E-01, Omega: {TRACE: -1.721786663394931E+02}, D total:  2.78E+01}
+ nit:  2, fnrm:  4.79E-01, Omega: {TRACE: -1.721786663396152E+02}, D total:  2.78E+01}
    Kernel update:
      Hamiltonian application required  :  Yes
-     Calculating wavelets expansion of projectors, found warnings:  689
+     Calculating wavelets expansion of projectors, found warnings:  236
       #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
      PSP and kinetic Hamiltonian application: recalculated
      calculate overlap matrix          :  Yes
@@ -1086,239 +1188,240 @@
        max diff of eigenvectors        :  0.00E+00
        max diff of eigenvalues         :  0.00E+00
      communication strategy kernel     : ALLREDUCE
+     trace(KH)                         : -18.80531934270752
      Asymmetry of the matrices:
        Overlap                         :  0.00E+00
        Hamiltonian                     :  2.89E-05
-       Kernel (possibly symmetrized)   :  0.00E+00
+       Kernel (possibly symmetrized)   :  1.11E-16
      Kohn-Sham residue                 : not calculated
      Coefficients available            :  Yes
     #Eigenvalues and New Occupation Numbers
    Orbitals: [
- {e: -4.410131350910E-01, f:  2.0000},  # 00001
- {e: -4.361210772623E-01, f:  2.0000},  # 00002
- {e: -4.307802417911E-01, f:  2.0000},  # 00003
- {e: -4.288311634081E-01, f:  2.0000},  # 00004
- {e: -4.281308694372E-01, f:  2.0000},  # 00005
- {e: -4.228959721633E-01, f:  2.0000},  # 00006
- {e: -4.222234531780E-01, f:  2.0000},  # 00007
- {e: -4.210819023985E-01, f:  2.0000},  # 00008
- {e: -4.168593064925E-01, f:  2.0000},  # 00009
- {e: -4.091777537193E-01, f:  2.0000},  # 00010
- {e: -4.057308710300E-01, f:  2.0000},  # 00011
- {e: -4.035909463289E-01, f:  2.0000},  # 00012
- {e: -4.025898743738E-01, f:  2.0000},  # 00013
- {e: -4.000672351868E-01, f:  2.0000},  # 00014
- {e: -3.988341406998E-01, f:  2.0000},  # 00015
- {e: -3.980649630722E-01, f:  2.0000},  # 00016
- {e: -3.966072000814E-01, f:  2.0000},  # 00017
- {e: -3.948169807887E-01, f:  2.0000},  # 00018
- {e: -3.944435074908E-01, f:  2.0000},  # 00019
- {e: -3.910554201363E-01, f:  2.0000},  # 00020
- {e: -3.904118080965E-01, f:  2.0000},  # 00021
- {e: -3.804289647467E-01, f:  2.0000},  # 00022
- {e: -3.777000716872E-01, f:  2.0000},  # 00023
- {e: -3.749324891290E-01, f:  2.0000},  # 00024
- {e: -3.736276902130E-01, f:  2.0000},  # 00025
- {e: -3.732811504255E-01, f:  2.0000},  # 00026
- {e: -3.730226026656E-01, f:  2.0000},  # 00027
- {e: -3.702837875569E-01, f:  2.0000},  # 00028
- {e: -3.687494411571E-01, f:  2.0000},  # 00029
- {e: -3.683070982444E-01, f:  2.0000},  # 00030
- {e: -3.675132046709E-01, f:  2.0000},  # 00031
- {e: -3.658048799022E-01, f:  2.0000},  # 00032
- {e: -3.647888298048E-01, f:  2.0000},  # 00033
- {e: -3.619109928484E-01, f:  2.0000},  # 00034
- {e: -3.599070281769E-01, f:  2.0000},  # 00035
- {e: -3.567413143575E-01, f:  2.0000},  # 00036
- {e: -3.553831470787E-01, f:  2.0000},  # 00037
- {e: -3.545191317941E-01, f:  2.0000},  # 00038
- {e: -3.528387316054E-01, f:  2.0000},  # 00039
- {e: -3.512232724917E-01, f:  2.0000},  # 00040
- {e: -3.511712720307E-01, f:  2.0000},  # 00041
- {e: -3.491397664361E-01, f:  2.0000},  # 00042
- {e: -3.486044042212E-01, f:  2.0000},  # 00043
- {e: -3.476879218696E-01, f:  2.0000},  # 00044
- {e: -3.467985717690E-01, f:  2.0000},  # 00045
- {e: -3.449712628655E-01, f:  2.0000},  # 00046
- {e: -3.440706691541E-01, f:  2.0000},  # 00047
- {e: -3.415347383513E-01, f:  2.0000},  # 00048
- {e: -3.406070746709E-01, f:  2.0000},  # 00049
- {e: -3.388174584329E-01, f:  2.0000},  # 00050
- {e: -3.369431912171E-01, f:  2.0000},  # 00051
- {e: -3.367458322734E-01, f:  2.0000},  # 00052
- {e: -3.356864254326E-01, f:  2.0000},  # 00053
- {e: -3.346391594726E-01, f:  2.0000},  # 00054
- {e: -3.180610264850E-01, f:  2.0000},  # 00055
- {e: -1.023561844867E-01, f:  2.0000},  # 00056
- {e: -9.518131525209E-02, f:  2.0000},  # 00057
- {e: -9.180552490709E-02, f:  2.0000},  # 00058
- {e: -9.172947133827E-02, f:  2.0000},  # 00059
- {e: -8.754574469209E-02, f:  2.0000},  # 00060
- {e: -8.441558278115E-02, f:  2.0000},  # 00061
- {e: -8.311499542394E-02, f:  2.0000},  # 00062
- {e: -8.181650729502E-02, f:  2.0000},  # 00063
- {e: -8.069942380250E-02, f:  2.0000},  # 00064
- {e: -8.029517723975E-02, f:  2.0000},  # 00065
- {e: -7.875103555810E-02, f:  2.0000},  # 00066
- {e: -7.476320645347E-02, f:  2.0000},  # 00067
- {e: -7.458203890622E-02, f:  2.0000},  # 00068
- {e: -7.071566354997E-02, f:  2.0000},  # 00069
- {e: -7.038600549939E-02, f:  2.0000},  # 00070
- {e: -6.736565504936E-02, f:  2.0000},  # 00071
- {e: -6.525754820132E-02, f:  2.0000},  # 00072
- {e: -6.386948215503E-02, f:  2.0000},  # 00073
- {e: -6.113886827486E-02, f:  2.0000},  # 00074
- {e: -5.907224010527E-02, f:  2.0000},  # 00075
- {e: -5.699340387814E-02, f:  2.0000},  # 00076
- {e: -5.476128392133E-02, f:  2.0000},  # 00077
- {e: -5.123272582258E-02, f:  2.0000},  # 00078
- {e: -4.897414805725E-02, f:  2.0000},  # 00079
- {e: -4.881379151154E-02, f:  2.0000},  # 00080
- {e: -4.533261474534E-02, f:  2.0000},  # 00081
- {e: -4.312691494625E-02, f:  2.0000},  # 00082
- {e: -4.235853135077E-02, f:  2.0000},  # 00083
- {e: -4.092739529199E-02, f:  2.0000},  # 00084
- {e: -4.039385819700E-02, f:  2.0000},  # 00085
- {e: -3.931294685843E-02, f:  2.0000},  # 00086
- {e: -3.768398751786E-02, f:  2.0000},  # 00087
- {e: -3.641470124923E-02, f:  2.0000},  # 00088
- {e: -3.427030081159E-02, f:  2.0000},  # 00089
- {e: -2.685601650850E-02, f:  2.0000},  # 00090
- {e: -2.496978725286E-02, f:  2.0000},  # 00091
- {e: -2.192226349879E-02, f:  2.0000},  # 00092
- {e: -1.738527337455E-02, f:  2.0000},  # 00093
- {e: -1.563197730428E-02, f:  2.0000},  # 00094
- {e: -1.157916858977E-02, f:  2.0000},  # 00095
- {e: -7.453841895781E-03, f:  2.0000},  # 00096
- {e: -6.077477874571E-03, f:  2.0000},  # 00097
- {e: -2.705083705308E-03, f:  2.0000},  # 00098
- {e: -1.543103410595E-03, f:  2.0000},  # 00099
- {e:  1.480196865679E-03, f:  2.0000},  # 00100
- {e:  3.000245341224E-03, f:  2.0000},  # 00101
- {e:  7.271120330081E-03, f:  2.0000},  # 00102
- {e:  7.691619499442E-03, f:  2.0000},  # 00103
- {e:  9.331738640556E-03, f:  2.0000},  # 00104
- {e:  1.128429155488E-02, f:  2.0000},  # 00105
- {e:  1.388079697024E-02, f:  2.0000},  # 00106
- {e:  1.522214401155E-02, f:  2.0000},  # 00107
- {e:  1.632603288305E-02, f:  2.0000},  # 00108
- {e:  2.084390541738E-02, f:  2.0000},  # 00109
- {e:  2.336766488730E-02, f:  2.0000},  # 00110
- {e:  2.478476507655E-02, f:  2.0000},  # 00111
- {e:  2.575096178596E-02, f:  2.0000},  # 00112
- {e:  2.769651001403E-02, f:  2.0000},  # 00113
- {e:  2.905786775023E-02, f:  2.0000},  # 00114
- {e:  3.023182320463E-02, f:  2.0000},  # 00115
- {e:  3.107900701079E-02, f:  2.0000},  # 00116
- {e:  3.227235176168E-02, f:  2.0000},  # 00117
- {e:  3.271129079117E-02, f:  2.0000},  # 00118
- {e:  3.504000883743E-02, f:  2.0000},  # 00119
- {e:  3.537451736075E-02, f:  2.0000},  # 00120
- {e:  3.709065601982E-02, f:  2.0000},  # 00121
- {e:  3.825520855966E-02, f:  2.0000},  # 00122
- {e:  3.874384593954E-02, f:  2.0000},  # 00123
- {e:  3.973377743653E-02, f:  2.0000},  # 00124
- {e:  4.045338860202E-02, f:  2.0000},  # 00125
- {e:  4.247619675883E-02, f:  2.0000},  # 00126
- {e:  4.338124235088E-02, f:  2.0000},  # 00127
- {e:  4.381433075731E-02, f:  2.0000},  # 00128
- {e:  4.428900316448E-02, f:  2.0000},  # 00129
- {e:  4.573663506112E-02, f:  2.0000},  # 00130
- {e:  4.818939047458E-02, f:  2.0000},  # 00131
- {e:  5.170366124346E-02, f:  2.0000},  # 00132
- {e:  5.316468640623E-02, f:  2.0000},  # 00133
- {e:  5.987936773772E-02, f:  2.0000},  # 00134
- {e:  6.132614376911E-02, f:  2.0000},  # 00135
- {e:  6.368343826161E-02, f:  2.0000},  # 00136
- {e:  7.151936891543E-02, f:  2.0000},  # 00137
- {e:  7.438667657651E-02, f:  2.0000},  # 00138
- {e:  7.666789799484E-02, f:  2.0000},  # 00139
- {e:  8.154830333044E-02, f:  2.0000},  # 00140
- {e:  8.298685385043E-02, f:  2.0000},  # 00141
- {e:  8.649436101716E-02, f:  2.0000},  # 00142
- {e:  8.789511527888E-02, f:  2.0000},  # 00143
- {e:  8.955860916938E-02, f:  2.0000},  # 00144
- {e:  9.165025055859E-02, f:  2.0000},  # 00145
- {e:  9.348618748067E-02, f:  2.0000},  # 00146
- {e:  9.541471563148E-02, f:  2.0000},  # 00147
- {e:  9.566782608368E-02, f:  2.0000},  # 00148
- {e:  9.660088508573E-02, f:  2.0000},  # 00149
- {e:  9.917819993635E-02, f:  2.0000},  # 00150
- {e:  1.025600647583E-01, f:  2.0000},  # 00151
- {e:  1.030991522637E-01, f:  2.0000},  # 00152
- {e:  1.055424527081E-01, f:  2.0000},  # 00153
- {e:  1.073227151172E-01, f:  2.0000},  # 00154
- {e:  1.084639654793E-01, f:  2.0000},  # 00155
- {e:  1.117985225522E-01, f:  2.0000},  # 00156
- {e:  1.133750096888E-01, f:  2.0000},  # 00157
- {e:  1.146632172595E-01, f:  2.0000},  # 00158
- {e:  1.171573117289E-01, f:  2.0000},  # 00159
- {e:  1.189142064742E-01, f:  2.0000},  # 00160
- {e:  1.214396735650E-01, f:  2.0000},  # 00161
- {e:  1.267678586509E-01, f:  2.0000},  # 00162
- {e:  1.289731009852E-01, f:  2.0000},  # 00163
- {e:  1.300246270731E-01, f:  2.0000},  # 00164
- {e:  1.311143660088E-01, f:  2.0000},  # 00165
- {e:  1.323797387519E-01, f:  2.0000},  # 00166
- {e:  1.343237040092E-01, f:  2.0000},  # 00167
- {e:  1.348442597235E-01, f:  2.0000},  # 00168
- {e:  1.356140377290E-01, f:  2.0000},  # 00169
- {e:  1.387319710208E-01, f:  2.0000},  # 00170
- {e:  1.389006231242E-01, f:  2.0000},  # 00171
- {e:  1.400895026450E-01, f:  2.0000},  # 00172
- {e:  1.413262441289E-01, f:  2.0000},  # 00173
- {e:  1.428141024437E-01, f:  2.0000},  # 00174
- {e:  1.433107489170E-01, f:  2.0000},  # 00175
- {e:  1.442240597692E-01, f:  2.0000},  # 00176
- {e:  1.447951516750E-01, f:  2.0000},  # 00177
- {e:  1.453903532503E-01, f:  2.0000},  # 00178
- {e:  1.479393575825E-01, f:  2.0000},  # 00179
- {e:  1.481816652365E-01, f:  2.0000},  # 00180
- {e:  1.489986228853E-01, f:  2.0000},  # 00181
- {e:  1.578572388307E-01, f:  2.0000},  # 00182
- {e:  1.594101263709E-01, f:  2.0000},  # 00183
- {e:  1.639603564986E-01, f:  2.0000},  # 00184
- {e:  1.642486929805E-01, f:  2.0000},  # 00185
- {e:  1.655725671858E-01, f:  2.0000},  # 00186
- {e:  1.665036180366E-01, f:  2.0000},  # 00187
- {e:  1.669990740829E-01, f:  2.0000},  # 00188
- {e:  1.678862115148E-01, f:  2.0000},  # 00189
- {e:  1.683288806264E-01, f:  2.0000},  # 00190
- {e:  1.703070617509E-01, f:  2.0000},  # 00191
- {e:  1.721115558957E-01, f:  2.0000},  # 00192
- {e:  1.735776121117E-01, f:  2.0000},  # 00193
- {e:  1.752962388786E-01, f:  2.0000},  # 00194
- {e:  1.772307035322E-01, f:  2.0000},  # 00195
- {e:  1.781093805018E-01, f:  2.0000},  # 00196
- {e:  1.793740417957E-01, f:  2.0000},  # 00197
- {e:  1.802557491951E-01, f:  2.0000},  # 00198
- {e:  1.813324395539E-01, f:  2.0000},  # 00199
- {e:  1.833748717669E-01, f:  2.0000},  # 00200
- {e:  1.856157799178E-01, f:  2.0000},  # 00201
- {e:  1.869063927653E-01, f:  2.0000},  # 00202
- {e:  1.882459939059E-01, f:  2.0000},  # 00203
- {e:  1.889554597037E-01, f:  2.0000},  # 00204
- {e:  1.890814988057E-01, f:  2.0000},  # 00205
- {e:  1.906217145359E-01, f:  2.0000},  # 00206
- {e:  1.917888897020E-01, f:  2.0000},  # 00207
- {e:  1.931714590902E-01, f:  2.0000},  # 00208
- {e:  1.936667779738E-01, f:  2.0000},  # 00209
- {e:  1.952285159381E-01, f:  2.0000},  # 00210
- {e:  1.975515362926E-01, f:  2.0000},  # 00211
- {e:  1.986494472190E-01, f:  2.0000},  # 00212
- {e:  1.997563310649E-01, f:  2.0000},  # 00213
- {e:  2.018418406020E-01, f:  2.0000},  # 00214
- {e:  2.026786064565E-01, f:  2.0000},  # 00215
- {e:  2.048279547549E-01, f:  2.0000},  # 00216
- {e:  2.053763811093E-01, f:  2.0000},  # 00217
- {e:  2.090500160638E-01, f:  2.0000},  # 00218
- {e:  2.113907604145E-01, f:  2.0000},  # 00219
- {e:  2.208123452580E-01, f:  2.0000}] # 00220
+ {e: -4.410131350915E-01, f:  2.0000},  # 00001
+ {e: -4.361210772628E-01, f:  2.0000},  # 00002
+ {e: -4.307802417917E-01, f:  2.0000},  # 00003
+ {e: -4.288311634086E-01, f:  2.0000},  # 00004
+ {e: -4.281308694378E-01, f:  2.0000},  # 00005
+ {e: -4.228959721639E-01, f:  2.0000},  # 00006
+ {e: -4.222234531785E-01, f:  2.0000},  # 00007
+ {e: -4.210819023991E-01, f:  2.0000},  # 00008
+ {e: -4.168593064931E-01, f:  2.0000},  # 00009
+ {e: -4.091777537199E-01, f:  2.0000},  # 00010
+ {e: -4.057308710306E-01, f:  2.0000},  # 00011
+ {e: -4.035909463295E-01, f:  2.0000},  # 00012
+ {e: -4.025898743743E-01, f:  2.0000},  # 00013
+ {e: -4.000672351874E-01, f:  2.0000},  # 00014
+ {e: -3.988341407004E-01, f:  2.0000},  # 00015
+ {e: -3.980649630727E-01, f:  2.0000},  # 00016
+ {e: -3.966072000820E-01, f:  2.0000},  # 00017
+ {e: -3.948169807893E-01, f:  2.0000},  # 00018
+ {e: -3.944435074913E-01, f:  2.0000},  # 00019
+ {e: -3.910554201369E-01, f:  2.0000},  # 00020
+ {e: -3.904118080970E-01, f:  2.0000},  # 00021
+ {e: -3.804289647473E-01, f:  2.0000},  # 00022
+ {e: -3.777000716878E-01, f:  2.0000},  # 00023
+ {e: -3.749324891296E-01, f:  2.0000},  # 00024
+ {e: -3.736276902136E-01, f:  2.0000},  # 00025
+ {e: -3.732811504261E-01, f:  2.0000},  # 00026
+ {e: -3.730226026662E-01, f:  2.0000},  # 00027
+ {e: -3.702837875575E-01, f:  2.0000},  # 00028
+ {e: -3.687494411577E-01, f:  2.0000},  # 00029
+ {e: -3.683070982450E-01, f:  2.0000},  # 00030
+ {e: -3.675132046715E-01, f:  2.0000},  # 00031
+ {e: -3.658048799028E-01, f:  2.0000},  # 00032
+ {e: -3.647888298054E-01, f:  2.0000},  # 00033
+ {e: -3.619109928491E-01, f:  2.0000},  # 00034
+ {e: -3.599070281776E-01, f:  2.0000},  # 00035
+ {e: -3.567413143581E-01, f:  2.0000},  # 00036
+ {e: -3.553831470794E-01, f:  2.0000},  # 00037
+ {e: -3.545191317948E-01, f:  2.0000},  # 00038
+ {e: -3.528387316060E-01, f:  2.0000},  # 00039
+ {e: -3.512232724923E-01, f:  2.0000},  # 00040
+ {e: -3.511712720313E-01, f:  2.0000},  # 00041
+ {e: -3.491397664368E-01, f:  2.0000},  # 00042
+ {e: -3.486044042219E-01, f:  2.0000},  # 00043
+ {e: -3.476879218702E-01, f:  2.0000},  # 00044
+ {e: -3.467985717696E-01, f:  2.0000},  # 00045
+ {e: -3.449712628661E-01, f:  2.0000},  # 00046
+ {e: -3.440706691548E-01, f:  2.0000},  # 00047
+ {e: -3.415347383519E-01, f:  2.0000},  # 00048
+ {e: -3.406070746715E-01, f:  2.0000},  # 00049
+ {e: -3.388174584336E-01, f:  2.0000},  # 00050
+ {e: -3.369431912178E-01, f:  2.0000},  # 00051
+ {e: -3.367458322740E-01, f:  2.0000},  # 00052
+ {e: -3.356864254332E-01, f:  2.0000},  # 00053
+ {e: -3.346391594733E-01, f:  2.0000},  # 00054
+ {e: -3.180610264857E-01, f:  2.0000},  # 00055
+ {e: -1.023561844870E-01, f:  2.0000},  # 00056
+ {e: -9.518131525239E-02, f:  2.0000},  # 00057
+ {e: -9.180552490738E-02, f:  2.0000},  # 00058
+ {e: -9.172947133856E-02, f:  2.0000},  # 00059
+ {e: -8.754574469238E-02, f:  2.0000},  # 00060
+ {e: -8.441558278144E-02, f:  2.0000},  # 00061
+ {e: -8.311499542424E-02, f:  2.0000},  # 00062
+ {e: -8.181650729532E-02, f:  2.0000},  # 00063
+ {e: -8.069942380279E-02, f:  2.0000},  # 00064
+ {e: -8.029517724005E-02, f:  2.0000},  # 00065
+ {e: -7.875103555840E-02, f:  2.0000},  # 00066
+ {e: -7.476320645377E-02, f:  2.0000},  # 00067
+ {e: -7.458203890652E-02, f:  2.0000},  # 00068
+ {e: -7.071566355029E-02, f:  2.0000},  # 00069
+ {e: -7.038600549970E-02, f:  2.0000},  # 00070
+ {e: -6.736565504968E-02, f:  2.0000},  # 00071
+ {e: -6.525754820164E-02, f:  2.0000},  # 00072
+ {e: -6.386948215536E-02, f:  2.0000},  # 00073
+ {e: -6.113886827518E-02, f:  2.0000},  # 00074
+ {e: -5.907224010559E-02, f:  2.0000},  # 00075
+ {e: -5.699340387847E-02, f:  2.0000},  # 00076
+ {e: -5.476128392166E-02, f:  2.0000},  # 00077
+ {e: -5.123272582290E-02, f:  2.0000},  # 00078
+ {e: -4.897414805759E-02, f:  2.0000},  # 00079
+ {e: -4.881379151189E-02, f:  2.0000},  # 00080
+ {e: -4.533261474567E-02, f:  2.0000},  # 00081
+ {e: -4.312691494660E-02, f:  2.0000},  # 00082
+ {e: -4.235853135112E-02, f:  2.0000},  # 00083
+ {e: -4.092739529232E-02, f:  2.0000},  # 00084
+ {e: -4.039385819735E-02, f:  2.0000},  # 00085
+ {e: -3.931294685879E-02, f:  2.0000},  # 00086
+ {e: -3.768398751821E-02, f:  2.0000},  # 00087
+ {e: -3.641470124958E-02, f:  2.0000},  # 00088
+ {e: -3.427030081192E-02, f:  2.0000},  # 00089
+ {e: -2.685601650883E-02, f:  2.0000},  # 00090
+ {e: -2.496978725321E-02, f:  2.0000},  # 00091
+ {e: -2.192226349915E-02, f:  2.0000},  # 00092
+ {e: -1.738527337488E-02, f:  2.0000},  # 00093
+ {e: -1.563197730463E-02, f:  2.0000},  # 00094
+ {e: -1.157916859012E-02, f:  2.0000},  # 00095
+ {e: -7.453841896118E-03, f:  2.0000},  # 00096
+ {e: -6.077477874912E-03, f:  2.0000},  # 00097
+ {e: -2.705083705663E-03, f:  2.0000},  # 00098
+ {e: -1.543103410954E-03, f:  2.0000},  # 00099
+ {e:  1.480196865330E-03, f:  2.0000},  # 00100
+ {e:  3.000245340858E-03, f:  2.0000},  # 00101
+ {e:  7.271120329700E-03, f:  2.0000},  # 00102
+ {e:  7.691619499060E-03, f:  2.0000},  # 00103
+ {e:  9.331738640167E-03, f:  2.0000},  # 00104
+ {e:  1.128429155450E-02, f:  2.0000},  # 00105
+ {e:  1.388079696984E-02, f:  2.0000},  # 00106
+ {e:  1.522214401117E-02, f:  2.0000},  # 00107
+ {e:  1.632603288265E-02, f:  2.0000},  # 00108
+ {e:  2.084390541700E-02, f:  2.0000},  # 00109
+ {e:  2.336766488687E-02, f:  2.0000},  # 00110
+ {e:  2.478476507617E-02, f:  2.0000},  # 00111
+ {e:  2.575096178556E-02, f:  2.0000},  # 00112
+ {e:  2.769651001366E-02, f:  2.0000},  # 00113
+ {e:  2.905786774985E-02, f:  2.0000},  # 00114
+ {e:  3.023182320423E-02, f:  2.0000},  # 00115
+ {e:  3.107900701040E-02, f:  2.0000},  # 00116
+ {e:  3.227235176128E-02, f:  2.0000},  # 00117
+ {e:  3.271129079077E-02, f:  2.0000},  # 00118
+ {e:  3.504000883703E-02, f:  2.0000},  # 00119
+ {e:  3.537451736036E-02, f:  2.0000},  # 00120
+ {e:  3.709065601943E-02, f:  2.0000},  # 00121
+ {e:  3.825520855926E-02, f:  2.0000},  # 00122
+ {e:  3.874384593914E-02, f:  2.0000},  # 00123
+ {e:  3.973377743613E-02, f:  2.0000},  # 00124
+ {e:  4.045338860161E-02, f:  2.0000},  # 00125
+ {e:  4.247619675844E-02, f:  2.0000},  # 00126
+ {e:  4.338124235048E-02, f:  2.0000},  # 00127
+ {e:  4.381433075689E-02, f:  2.0000},  # 00128
+ {e:  4.428900316407E-02, f:  2.0000},  # 00129
+ {e:  4.573663506070E-02, f:  2.0000},  # 00130
+ {e:  4.818939047419E-02, f:  2.0000},  # 00131
+ {e:  5.170366124304E-02, f:  2.0000},  # 00132
+ {e:  5.316468640581E-02, f:  2.0000},  # 00133
+ {e:  5.987936773729E-02, f:  2.0000},  # 00134
+ {e:  6.132614376869E-02, f:  2.0000},  # 00135
+ {e:  6.368343826121E-02, f:  2.0000},  # 00136
+ {e:  7.151936891499E-02, f:  2.0000},  # 00137
+ {e:  7.438667657609E-02, f:  2.0000},  # 00138
+ {e:  7.666789799438E-02, f:  2.0000},  # 00139
+ {e:  8.154830332998E-02, f:  2.0000},  # 00140
+ {e:  8.298685384998E-02, f:  2.0000},  # 00141
+ {e:  8.649436101673E-02, f:  2.0000},  # 00142
+ {e:  8.789511527844E-02, f:  2.0000},  # 00143
+ {e:  8.955860916893E-02, f:  2.0000},  # 00144
+ {e:  9.165025055813E-02, f:  2.0000},  # 00145
+ {e:  9.348618748023E-02, f:  2.0000},  # 00146
+ {e:  9.541471563103E-02, f:  2.0000},  # 00147
+ {e:  9.566782608323E-02, f:  2.0000},  # 00148
+ {e:  9.660088508525E-02, f:  2.0000},  # 00149
+ {e:  9.917819993589E-02, f:  2.0000},  # 00150
+ {e:  1.025600647578E-01, f:  2.0000},  # 00151
+ {e:  1.030991522632E-01, f:  2.0000},  # 00152
+ {e:  1.055424527076E-01, f:  2.0000},  # 00153
+ {e:  1.073227151167E-01, f:  2.0000},  # 00154
+ {e:  1.084639654788E-01, f:  2.0000},  # 00155
+ {e:  1.117985225517E-01, f:  2.0000},  # 00156
+ {e:  1.133750096883E-01, f:  2.0000},  # 00157
+ {e:  1.146632172590E-01, f:  2.0000},  # 00158
+ {e:  1.171573117284E-01, f:  2.0000},  # 00159
+ {e:  1.189142064737E-01, f:  2.0000},  # 00160
+ {e:  1.214396735645E-01, f:  2.0000},  # 00161
+ {e:  1.267678586504E-01, f:  2.0000},  # 00162
+ {e:  1.289731009846E-01, f:  2.0000},  # 00163
+ {e:  1.300246270726E-01, f:  2.0000},  # 00164
+ {e:  1.311143660082E-01, f:  2.0000},  # 00165
+ {e:  1.323797387513E-01, f:  2.0000},  # 00166
+ {e:  1.343237040086E-01, f:  2.0000},  # 00167
+ {e:  1.348442597229E-01, f:  2.0000},  # 00168
+ {e:  1.356140377284E-01, f:  2.0000},  # 00169
+ {e:  1.387319710202E-01, f:  2.0000},  # 00170
+ {e:  1.389006231236E-01, f:  2.0000},  # 00171
+ {e:  1.400895026445E-01, f:  2.0000},  # 00172
+ {e:  1.413262441284E-01, f:  2.0000},  # 00173
+ {e:  1.428141024432E-01, f:  2.0000},  # 00174
+ {e:  1.433107489164E-01, f:  2.0000},  # 00175
+ {e:  1.442240597686E-01, f:  2.0000},  # 00176
+ {e:  1.447951516745E-01, f:  2.0000},  # 00177
+ {e:  1.453903532497E-01, f:  2.0000},  # 00178
+ {e:  1.479393575820E-01, f:  2.0000},  # 00179
+ {e:  1.481816652360E-01, f:  2.0000},  # 00180
+ {e:  1.489986228847E-01, f:  2.0000},  # 00181
+ {e:  1.578572388300E-01, f:  2.0000},  # 00182
+ {e:  1.594101263703E-01, f:  2.0000},  # 00183
+ {e:  1.639603564979E-01, f:  2.0000},  # 00184
+ {e:  1.642486929800E-01, f:  2.0000},  # 00185
+ {e:  1.655725671851E-01, f:  2.0000},  # 00186
+ {e:  1.665036180360E-01, f:  2.0000},  # 00187
+ {e:  1.669990740823E-01, f:  2.0000},  # 00188
+ {e:  1.678862115142E-01, f:  2.0000},  # 00189
+ {e:  1.683288806258E-01, f:  2.0000},  # 00190
+ {e:  1.703070617503E-01, f:  2.0000},  # 00191
+ {e:  1.721115558950E-01, f:  2.0000},  # 00192
+ {e:  1.735776121110E-01, f:  2.0000},  # 00193
+ {e:  1.752962388779E-01, f:  2.0000},  # 00194
+ {e:  1.772307035315E-01, f:  2.0000},  # 00195
+ {e:  1.781093805011E-01, f:  2.0000},  # 00196
+ {e:  1.793740417950E-01, f:  2.0000},  # 00197
+ {e:  1.802557491944E-01, f:  2.0000},  # 00198
+ {e:  1.813324395532E-01, f:  2.0000},  # 00199
+ {e:  1.833748717662E-01, f:  2.0000},  # 00200
+ {e:  1.856157799171E-01, f:  2.0000},  # 00201
+ {e:  1.869063927646E-01, f:  2.0000},  # 00202
+ {e:  1.882459939053E-01, f:  2.0000},  # 00203
+ {e:  1.889554597030E-01, f:  2.0000},  # 00204
+ {e:  1.890814988049E-01, f:  2.0000},  # 00205
+ {e:  1.906217145351E-01, f:  2.0000},  # 00206
+ {e:  1.917888897013E-01, f:  2.0000},  # 00207
+ {e:  1.931714590894E-01, f:  2.0000},  # 00208
+ {e:  1.936667779730E-01, f:  2.0000},  # 00209
+ {e:  1.952285159374E-01, f:  2.0000},  # 00210
+ {e:  1.975515362919E-01, f:  2.0000},  # 00211
+ {e:  1.986494472183E-01, f:  2.0000},  # 00212
+ {e:  1.997563310641E-01, f:  2.0000},  # 00213
+ {e:  2.018418406013E-01, f:  2.0000},  # 00214
+ {e:  2.026786064558E-01, f:  2.0000},  # 00215
+ {e:  2.048279547542E-01, f:  2.0000},  # 00216
+ {e:  2.053763811085E-01, f:  2.0000},  # 00217
+ {e:  2.090500160630E-01, f:  2.0000},  # 00218
+ {e:  2.113907604137E-01, f:  2.0000},  # 00219
+ {e:  2.208123452573E-01, f:  2.0000}] # 00220
    SCF status: {
  Energies: {Ekin:  7.86410141900E+02, Epot: -8.67644415266E+02, Enl:  1.95364219931E+02, 
               EH: -3.91194519823E+02,  EXC: -2.70405657331E+02, EvXC: -2.96543566312E+02}, 
     Total charge:  4.399984351926E+02, 
- Poisson Solver: {BC: Surface, Box:  [  96,  63,  96 ], MPI tasks:  2}}
+ Poisson Solver: {BC: Surface, Box:  [  96,  63,  96 ], MPI tasks:  6}}
     #================================================================= Input guess generated
   #------------------------------------------------------------------- Self-Consistent Cycle
  Ground State Optimization:
@@ -1332,35 +1435,46 @@
  - support function optimization: &it_supfun001
    -  { #-------------------------------------------------------------------------- iter: 1
  reset DIIS history:  No, 
- Calculating wavelets expansion of projectors, found warnings:  689, 
+ Calculating wavelets expansion of projectors, found warnings:  236, 
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Hamiltonian Applied:  Yes, 
  Components: {Ekin:  9.00228208660E+02, Epot: -7.49770071649E+02, Enl:  9.81160825175E+01}, 
-   Orthoconstraint:  Yes, summary: {npl:  110, npl determined by: penalty, 
-                                  scale:  1.00E+00, 
- bounds:  [  0.500,  1.500 ], exp accur:  [  3.15E-14 ]}, summary: {npl:  100, 
- npl determined by: penalty, scale:  1.00E+00, 
- bounds:  [  0.556,  1.350 ], exp accur:  [  1.41E-14,  2.44E-14,  3.33E-14 ]}, 
- correction orthoconstraint:  Yes, Preconditioning:  Yes, rel D: -0.00E+00, 
- iter:  1, fnrm:  6.46E-01, Omega: {HYBRID: -6.104171891515409E+02}, D: -6.10E+02, 
+   Orthoconstraint:  Yes, 
+ Load unbalancing: {Minimal time:  2.86E-01, Maximal time:  5.01E-01, 
+                      Ideal time:  3.83E-01, Unbalancing in %:  30.85}, 
+ npl calculated:  110, summary: {npl:  110, npl determined by: penalty, scale:  1.00E+00, 
+ bounds:  [  0.500,  1.500 ], exp accur:  [  2.26E-14 ]}, 
+ Load unbalancing: {Minimal time:  2.28E-01, Maximal time:  4.26E-01, 
+                      Ideal time:  3.78E-01, Unbalancing in %:  12.69}, 
+ npl calculated:  100, summary: {npl:  100, npl determined by: penalty, scale:  1.00E+00, 
+ bounds:  [  0.556,  1.350 ], exp accur:  [  1.49E-14,  2.15E-14,  2.60E-14 ]}, 
+ correction orthoconstraint:  Yes, 
+ Tr(H): {Tr(<phi|H|phi>):  5.70884342123E+01, Tr(S^-1<phi|SH|phi>):  5.70883471890E+01, 
+                rel diff:  1.52E-06}, Preconditioning:  Yes, rel D:  0.00E+00, 
+ iter:  1, fnrm:  6.46E-01, Omega: {HYBRID: -6.104171891516074E+02}, D: -6.10E+02, 
                                     D best: -6.10E+02, 
  Optimization: {algorithm: DIIS, history length:  8, consecutive failures:  0, 
            total failures:  0}, 
  Orthogonalization:  No, Normalization:  Yes}
    -  { #-------------------------------------------------------------------------- iter: 2
- Calculating wavelets expansion of projectors, found warnings:  689, 
+ Calculating wavelets expansion of projectors, found warnings:  236, 
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Hamiltonian Applied:  Yes, 
  Components: {Ekin:  8.86782969395E+02, Epot: -7.49713396483E+02, Enl:  9.85434466839E+01}, 
-   Orthoconstraint:  Yes, summary: {npl:  80, npl determined by: penalty, scale:  1.00E+00, 
- bounds:  [  0.617,  1.215 ], exp accur:  [  1.24E-14,  1.75E-14,  2.02E-14 ]}, 
- correction orthoconstraint:  Yes, Preconditioning:  Yes, rel D:  2.55E-02, 
-  kappa:  4.022E-01,   kappa to history:  Yes, 
- iter:  2, fnrm:  2.61E-01, Omega: {HYBRID: -6.259731073499934E+02}, D: -1.56E+01, 
+   Orthoconstraint:  Yes, 
+ Load unbalancing: {Minimal time:  1.64E-01, Maximal time:  3.77E-01, 
+                      Ideal time:  2.77E-01, Unbalancing in %:  35.90}, 
+ npl calculated:  80, summary: {npl:  80, npl determined by: penalty, scale:  1.00E+00, 
+ bounds:  [  0.617,  1.215 ], exp accur:  [  1.09E-14,  1.44E-14,  1.68E-14 ]}, 
+ correction orthoconstraint:  Yes, 
+ Tr(H): {Tr(<phi|H|phi>):  4.15325704256E+01, Tr(S^-1<phi|SH|phi>):  4.15324289905E+01, 
+                rel diff:  3.41E-06}, Preconditioning:  Yes, rel D:  2.55E-02, 
+                   kappa:  4.022E-01,             kappa to history:  Yes, 
+ iter:  2, fnrm:  2.61E-01, Omega: {HYBRID: -6.259731073500454E+02}, D: -1.56E+01, 
                                     D best: -1.56E+01, exit criterion: energy difference}
    -  &final_supfun001  { #-------------------------------------------------------- iter: 2
  Components: {Ekin:  8.86782969395E+02, Epot: -7.49713396483E+02, Enl:  9.85434466839E+01}, 
- nit:  2, fnrm:  2.61E-01, Omega: {HYBRID: -6.259731073499934E+02}, D total: -1.56E+01}
+ nit:  2, fnrm:  2.61E-01, Omega: {HYBRID: -6.259731073500454E+02}, D total: -1.56E+01}
    - Check boundary values:
      -  {type: overall, mean / max value:  [  5.67E-01,  9.23E-01 ], warnings:  440}
      -  {type: N, mean / max value:  [  4.91E-01,  7.33E-01 ], warnings:  220}
@@ -1377,712 +1491,731 @@
          max diff of eigenvectors      :  0.00E+00
          max diff of eigenvalues       :  0.00E+00
        communication strategy kernel   : ALLREDUCE
+       trace(KH)                       : -22.34050086737005
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
          Hamiltonian                   :  2.72E-05
-         Kernel (possibly symmetrized) :  0.00E+00
+         Kernel (possibly symmetrized) :  1.11E-16
        Coefficients available          :  Yes
      SCF status: {
  Energies: {Ekin:  7.86410141900E+02, Epot: -8.67644415266E+02, Enl:  1.95364219931E+02, 
-              EH: -3.85451346039E+02,  EXC: -2.71726334860E+02, EvXC: -2.98080475969E+02}, 
+              EH: -3.85451346039E+02,  EXC: -2.71726334860E+02, EvXC: -2.98080475968E+02}, 
     Total charge:  4.399987569182E+02, 
- Poisson Solver: {BC: Surface, Box:  [  96,  63,  96 ], MPI tasks:  2}}
+ Poisson Solver: {BC: Surface, Box:  [  96,  63,  96 ], MPI tasks:  6}}
       #Eigenvalues and New Occupation Numbers
      Orbitals: [
- {e: -4.736300182964E-01, f:  2.0000},  # 00001
- {e: -4.531032268936E-01, f:  2.0000},  # 00002
- {e: -4.513682587655E-01, f:  2.0000},  # 00003
- {e: -4.433051433520E-01, f:  2.0000},  # 00004
- {e: -4.417413380403E-01, f:  2.0000},  # 00005
- {e: -4.393727757685E-01, f:  2.0000},  # 00006
- {e: -4.359956916207E-01, f:  2.0000},  # 00007
- {e: -4.347679046251E-01, f:  2.0000},  # 00008
- {e: -4.318995087065E-01, f:  2.0000},  # 00009
- {e: -4.309246715987E-01, f:  2.0000},  # 00010
- {e: -4.249979573861E-01, f:  2.0000},  # 00011
- {e: -4.193578592690E-01, f:  2.0000},  # 00012
- {e: -4.168369827340E-01, f:  2.0000},  # 00013
- {e: -4.155570647535E-01, f:  2.0000},  # 00014
- {e: -4.139288530520E-01, f:  2.0000},  # 00015
- {e: -4.127372878770E-01, f:  2.0000},  # 00016
- {e: -4.117262536482E-01, f:  2.0000},  # 00017
- {e: -4.095662508979E-01, f:  2.0000},  # 00018
- {e: -4.083344925740E-01, f:  2.0000},  # 00019
- {e: -4.075891628426E-01, f:  2.0000},  # 00020
- {e: -4.049882770685E-01, f:  2.0000},  # 00021
- {e: -3.975619976654E-01, f:  2.0000},  # 00022
- {e: -3.951982723649E-01, f:  2.0000},  # 00023
- {e: -3.932316168107E-01, f:  2.0000},  # 00024
- {e: -3.920001986938E-01, f:  2.0000},  # 00025
- {e: -3.900511956382E-01, f:  2.0000},  # 00026
- {e: -3.878841051694E-01, f:  2.0000},  # 00027
- {e: -3.868313307201E-01, f:  2.0000},  # 00028
- {e: -3.847261070555E-01, f:  2.0000},  # 00029
- {e: -3.839391863805E-01, f:  2.0000},  # 00030
- {e: -3.829889932304E-01, f:  2.0000},  # 00031
- {e: -3.823207480911E-01, f:  2.0000},  # 00032
- {e: -3.803384955387E-01, f:  2.0000},  # 00033
- {e: -3.781457892608E-01, f:  2.0000},  # 00034
- {e: -3.765285674440E-01, f:  2.0000},  # 00035
- {e: -3.749609015776E-01, f:  2.0000},  # 00036
- {e: -3.734055958496E-01, f:  2.0000},  # 00037
- {e: -3.726556644236E-01, f:  2.0000},  # 00038
- {e: -3.705526826368E-01, f:  2.0000},  # 00039
- {e: -3.695574121156E-01, f:  2.0000},  # 00040
- {e: -3.688000862095E-01, f:  2.0000},  # 00041
- {e: -3.671715285551E-01, f:  2.0000},  # 00042
- {e: -3.661323852568E-01, f:  2.0000},  # 00043
- {e: -3.653423363389E-01, f:  2.0000},  # 00044
- {e: -3.645404135451E-01, f:  2.0000},  # 00045
- {e: -3.634999469021E-01, f:  2.0000},  # 00046
- {e: -3.622013840704E-01, f:  2.0000},  # 00047
- {e: -3.596423193518E-01, f:  2.0000},  # 00048
- {e: -3.579224083019E-01, f:  2.0000},  # 00049
- {e: -3.566329844860E-01, f:  2.0000},  # 00050
- {e: -3.551983893581E-01, f:  2.0000},  # 00051
- {e: -3.544272455564E-01, f:  2.0000},  # 00052
- {e: -3.499787228730E-01, f:  2.0000},  # 00053
- {e: -3.036780481586E-01, f:  2.0000},  # 00054
- {e: -2.815129977018E-01, f:  2.0000},  # 00055
- {e: -1.289923725626E-01, f:  2.0000},  # 00056
- {e: -1.160926321118E-01, f:  2.0000},  # 00057
- {e: -1.140045593031E-01, f:  2.0000},  # 00058
- {e: -1.096871408583E-01, f:  2.0000},  # 00059
- {e: -1.080799152151E-01, f:  2.0000},  # 00060
- {e: -1.054356186453E-01, f:  2.0000},  # 00061
- {e: -1.043398194645E-01, f:  2.0000},  # 00062
- {e: -1.008648239454E-01, f:  2.0000},  # 00063
- {e: -9.913232956045E-02, f:  2.0000},  # 00064
- {e: -9.819652032191E-02, f:  2.0000},  # 00065
- {e: -9.609271821922E-02, f:  2.0000},  # 00066
- {e: -9.467138013859E-02, f:  2.0000},  # 00067
- {e: -9.415184554068E-02, f:  2.0000},  # 00068
- {e: -9.178077363574E-02, f:  2.0000},  # 00069
- {e: -8.974933496167E-02, f:  2.0000},  # 00070
- {e: -8.720279997916E-02, f:  2.0000},  # 00071
- {e: -8.483379277847E-02, f:  2.0000},  # 00072
- {e: -8.296412947998E-02, f:  2.0000},  # 00073
- {e: -7.997374110082E-02, f:  2.0000},  # 00074
- {e: -7.958397279318E-02, f:  2.0000},  # 00075
- {e: -7.759743361779E-02, f:  2.0000},  # 00076
- {e: -7.463621597738E-02, f:  2.0000},  # 00077
- {e: -7.285789957672E-02, f:  2.0000},  # 00078
- {e: -6.888988247709E-02, f:  2.0000},  # 00079
- {e: -6.850864076528E-02, f:  2.0000},  # 00080
- {e: -6.485898101529E-02, f:  2.0000},  # 00081
- {e: -6.354694890639E-02, f:  2.0000},  # 00082
- {e: -6.204879683614E-02, f:  2.0000},  # 00083
- {e: -6.062905264049E-02, f:  2.0000},  # 00084
- {e: -5.899416271350E-02, f:  2.0000},  # 00085
- {e: -5.744213515758E-02, f:  2.0000},  # 00086
- {e: -5.743498553492E-02, f:  2.0000},  # 00087
- {e: -5.464527488485E-02, f:  2.0000},  # 00088
- {e: -4.893971344398E-02, f:  2.0000},  # 00089
- {e: -4.519620272328E-02, f:  2.0000},  # 00090
- {e: -4.413321796341E-02, f:  2.0000},  # 00091
- {e: -3.956419920456E-02, f:  2.0000},  # 00092
- {e: -3.356048810653E-02, f:  2.0000},  # 00093
- {e: -3.274316726590E-02, f:  2.0000},  # 00094
- {e: -2.815799013951E-02, f:  2.0000},  # 00095
- {e: -2.642590654757E-02, f:  2.0000},  # 00096
- {e: -2.420885153187E-02, f:  2.0000},  # 00097
- {e: -2.272734814604E-02, f:  2.0000},  # 00098
- {e: -1.946750138816E-02, f:  2.0000},  # 00099
- {e: -1.654902438031E-02, f:  2.0000},  # 00100
- {e: -1.545352336798E-02, f:  2.0000},  # 00101
- {e: -1.355616248587E-02, f:  2.0000},  # 00102
- {e: -1.320937048821E-02, f:  2.0000},  # 00103
- {e: -1.120847775904E-02, f:  2.0000},  # 00104
- {e: -8.206211662788E-03, f:  2.0000},  # 00105
- {e: -6.482582762918E-03, f:  2.0000},  # 00106
- {e: -5.479939134163E-03, f:  2.0000},  # 00107
- {e: -3.953520708797E-03, f:  2.0000},  # 00108
- {e: -1.239818899192E-03, f:  2.0000},  # 00109
- {e:  4.261335665072E-04, f:  2.0000},  # 00110
- {e:  3.377054198113E-03, f:  2.0000},  # 00111
- {e:  4.312479212288E-03, f:  2.0000},  # 00112
- {e:  6.626969510657E-03, f:  2.0000},  # 00113
- {e:  7.024592950920E-03, f:  2.0000},  # 00114
- {e:  9.389854124576E-03, f:  2.0000},  # 00115
- {e:  1.142406465763E-02, f:  2.0000},  # 00116
- {e:  1.212419442955E-02, f:  2.0000},  # 00117
- {e:  1.299385145067E-02, f:  2.0000},  # 00118
- {e:  1.457843890047E-02, f:  2.0000},  # 00119
- {e:  1.501926406981E-02, f:  2.0000},  # 00120
- {e:  1.672389867972E-02, f:  2.0000},  # 00121
- {e:  1.709248143305E-02, f:  2.0000},  # 00122
- {e:  1.844182559939E-02, f:  2.0000},  # 00123
- {e:  1.956462505900E-02, f:  2.0000},  # 00124
- {e:  2.150941991673E-02, f:  2.0000},  # 00125
- {e:  2.238587673645E-02, f:  2.0000},  # 00126
- {e:  2.279492039265E-02, f:  2.0000},  # 00127
- {e:  2.333942009139E-02, f:  2.0000},  # 00128
- {e:  2.515316498653E-02, f:  2.0000},  # 00129
- {e:  2.664450711558E-02, f:  2.0000},  # 00130
- {e:  2.926880969568E-02, f:  2.0000},  # 00131
- {e:  3.062969137460E-02, f:  2.0000},  # 00132
- {e:  3.374651314943E-02, f:  2.0000},  # 00133
- {e:  3.862389835669E-02, f:  2.0000},  # 00134
- {e:  4.101811741686E-02, f:  2.0000},  # 00135
- {e:  4.537956592528E-02, f:  2.0000},  # 00136
- {e:  5.106817129378E-02, f:  2.0000},  # 00137
- {e:  5.433807855275E-02, f:  2.0000},  # 00138
- {e:  5.562276165509E-02, f:  2.0000},  # 00139
- {e:  5.918068386860E-02, f:  2.0000},  # 00140
- {e:  6.161366354976E-02, f:  2.0000},  # 00141
- {e:  6.289845479681E-02, f:  2.0000},  # 00142
- {e:  6.339028469830E-02, f:  2.0000},  # 00143
- {e:  6.661140630219E-02, f:  2.0000},  # 00144
- {e:  6.856667743171E-02, f:  2.0000},  # 00145
- {e:  7.027321841752E-02, f:  2.0000},  # 00146
- {e:  7.185746135231E-02, f:  2.0000},  # 00147
- {e:  7.538939167090E-02, f:  2.0000},  # 00148
- {e:  8.428421545207E-02, f:  2.0000},  # 00149
- {e:  8.603865817619E-02, f:  2.0000},  # 00150
- {e:  8.718038550601E-02, f:  2.0000},  # 00151
- {e:  9.025744343014E-02, f:  2.0000},  # 00152
- {e:  9.230495131098E-02, f:  2.0000},  # 00153
- {e:  9.782991158768E-02, f:  2.0000},  # 00154
- {e:  1.017756012372E-01, f:  2.0000},  # 00155
- {e:  1.049340726639E-01, f:  2.0000},  # 00156
- {e:  1.072633971902E-01, f:  2.0000},  # 00157
- {e:  1.087676825004E-01, f:  2.0000},  # 00158
- {e:  1.123449233788E-01, f:  2.0000},  # 00159
- {e:  1.141708435863E-01, f:  2.0000},  # 00160
- {e:  1.143010180262E-01, f:  2.0000},  # 00161
- {e:  1.182088229177E-01, f:  2.0000},  # 00162
- {e:  1.233059883144E-01, f:  2.0000},  # 00163
- {e:  1.259450987897E-01, f:  2.0000},  # 00164
- {e:  1.277458558571E-01, f:  2.0000},  # 00165
- {e:  1.291584650749E-01, f:  2.0000},  # 00166
- {e:  1.298696039036E-01, f:  2.0000},  # 00167
- {e:  1.330765725107E-01, f:  2.0000},  # 00168
- {e:  1.348768885240E-01, f:  2.0000},  # 00169
- {e:  1.355026059611E-01, f:  2.0000},  # 00170
- {e:  1.379608706317E-01, f:  2.0000},  # 00171
- {e:  1.390113375954E-01, f:  2.0000},  # 00172
- {e:  1.468417442688E-01, f:  2.0000},  # 00173
- {e:  1.509207945138E-01, f:  2.0000},  # 00174
- {e:  1.540687355325E-01, f:  2.0000},  # 00175
- {e:  1.552105095753E-01, f:  2.0000},  # 00176
- {e:  1.565254920280E-01, f:  2.0000},  # 00177
- {e:  1.585514330146E-01, f:  2.0000},  # 00178
- {e:  1.630671149897E-01, f:  2.0000},  # 00179
- {e:  1.644648971714E-01, f:  2.0000},  # 00180
- {e:  1.655193157608E-01, f:  2.0000},  # 00181
- {e:  1.668858082095E-01, f:  2.0000},  # 00182
- {e:  1.669643963203E-01, f:  2.0000},  # 00183
- {e:  1.712760758163E-01, f:  2.0000},  # 00184
- {e:  1.776494150987E-01, f:  2.0000},  # 00185
- {e:  1.852439998385E-01, f:  2.0000},  # 00186
- {e:  1.853496695648E-01, f:  2.0000},  # 00187
- {e:  1.861118183373E-01, f:  2.0000},  # 00188
- {e:  1.879776327340E-01, f:  2.0000},  # 00189
- {e:  1.894836518576E-01, f:  2.0000},  # 00190
- {e:  1.904341383348E-01, f:  2.0000},  # 00191
- {e:  1.921699576616E-01, f:  2.0000},  # 00192
- {e:  1.945844441426E-01, f:  2.0000},  # 00193
- {e:  1.967879250837E-01, f:  2.0000},  # 00194
- {e:  1.979695339179E-01, f:  2.0000},  # 00195
- {e:  1.983139863957E-01, f:  2.0000},  # 00196
- {e:  2.011271993636E-01, f:  2.0000},  # 00197
- {e:  2.024929097106E-01, f:  2.0000},  # 00198
- {e:  2.039448187359E-01, f:  2.0000},  # 00199
- {e:  2.069098391620E-01, f:  2.0000},  # 00200
- {e:  2.079423812498E-01, f:  2.0000},  # 00201
- {e:  2.103287004074E-01, f:  2.0000},  # 00202
- {e:  2.108147467917E-01, f:  2.0000},  # 00203
- {e:  2.137614095251E-01, f:  2.0000},  # 00204
- {e:  2.141370567692E-01, f:  2.0000},  # 00205
- {e:  2.155855283761E-01, f:  2.0000},  # 00206
- {e:  2.177939227525E-01, f:  2.0000},  # 00207
- {e:  2.180719829067E-01, f:  2.0000},  # 00208
- {e:  2.187949776848E-01, f:  2.0000},  # 00209
- {e:  2.206350337869E-01, f:  2.0000},  # 00210
- {e:  2.235293077614E-01, f:  2.0000},  # 00211
- {e:  2.247026228258E-01, f:  2.0000},  # 00212
- {e:  2.265274767120E-01, f:  2.0000},  # 00213
- {e:  2.291550888201E-01, f:  2.0000},  # 00214
- {e:  2.318528686625E-01, f:  2.0000},  # 00215
- {e:  2.341659596829E-01, f:  2.0000},  # 00216
- {e:  2.384688192390E-01, f:  2.0000},  # 00217
- {e:  2.671013697869E-01, f:  2.0000},  # 00218
- {e:  2.787467977039E-01, f:  2.0000},  # 00219
- {e:  2.839372180813E-01, f:  2.0000}] # 00220
+ {e: -4.736300182967E-01, f:  2.0000},  # 00001
+ {e: -4.531032268939E-01, f:  2.0000},  # 00002
+ {e: -4.513682587659E-01, f:  2.0000},  # 00003
+ {e: -4.433051433524E-01, f:  2.0000},  # 00004
+ {e: -4.417413380407E-01, f:  2.0000},  # 00005
+ {e: -4.393727757688E-01, f:  2.0000},  # 00006
+ {e: -4.359956916211E-01, f:  2.0000},  # 00007
+ {e: -4.347679046255E-01, f:  2.0000},  # 00008
+ {e: -4.318995087068E-01, f:  2.0000},  # 00009
+ {e: -4.309246715991E-01, f:  2.0000},  # 00010
+ {e: -4.249979573865E-01, f:  2.0000},  # 00011
+ {e: -4.193578592693E-01, f:  2.0000},  # 00012
+ {e: -4.168369827344E-01, f:  2.0000},  # 00013
+ {e: -4.155570647539E-01, f:  2.0000},  # 00014
+ {e: -4.139288530524E-01, f:  2.0000},  # 00015
+ {e: -4.127372878773E-01, f:  2.0000},  # 00016
+ {e: -4.117262536486E-01, f:  2.0000},  # 00017
+ {e: -4.095662508983E-01, f:  2.0000},  # 00018
+ {e: -4.083344925744E-01, f:  2.0000},  # 00019
+ {e: -4.075891628429E-01, f:  2.0000},  # 00020
+ {e: -4.049882770688E-01, f:  2.0000},  # 00021
+ {e: -3.975619976657E-01, f:  2.0000},  # 00022
+ {e: -3.951982723653E-01, f:  2.0000},  # 00023
+ {e: -3.932316168111E-01, f:  2.0000},  # 00024
+ {e: -3.920001986942E-01, f:  2.0000},  # 00025
+ {e: -3.900511956386E-01, f:  2.0000},  # 00026
+ {e: -3.878841051698E-01, f:  2.0000},  # 00027
+ {e: -3.868313307205E-01, f:  2.0000},  # 00028
+ {e: -3.847261070559E-01, f:  2.0000},  # 00029
+ {e: -3.839391863809E-01, f:  2.0000},  # 00030
+ {e: -3.829889932308E-01, f:  2.0000},  # 00031
+ {e: -3.823207480914E-01, f:  2.0000},  # 00032
+ {e: -3.803384955391E-01, f:  2.0000},  # 00033
+ {e: -3.781457892612E-01, f:  2.0000},  # 00034
+ {e: -3.765285674444E-01, f:  2.0000},  # 00035
+ {e: -3.749609015779E-01, f:  2.0000},  # 00036
+ {e: -3.734055958500E-01, f:  2.0000},  # 00037
+ {e: -3.726556644240E-01, f:  2.0000},  # 00038
+ {e: -3.705526826372E-01, f:  2.0000},  # 00039
+ {e: -3.695574121160E-01, f:  2.0000},  # 00040
+ {e: -3.688000862099E-01, f:  2.0000},  # 00041
+ {e: -3.671715285555E-01, f:  2.0000},  # 00042
+ {e: -3.661323852572E-01, f:  2.0000},  # 00043
+ {e: -3.653423363393E-01, f:  2.0000},  # 00044
+ {e: -3.645404135455E-01, f:  2.0000},  # 00045
+ {e: -3.634999469025E-01, f:  2.0000},  # 00046
+ {e: -3.622013840708E-01, f:  2.0000},  # 00047
+ {e: -3.596423193522E-01, f:  2.0000},  # 00048
+ {e: -3.579224083023E-01, f:  2.0000},  # 00049
+ {e: -3.566329844864E-01, f:  2.0000},  # 00050
+ {e: -3.551983893585E-01, f:  2.0000},  # 00051
+ {e: -3.544272455568E-01, f:  2.0000},  # 00052
+ {e: -3.499787228734E-01, f:  2.0000},  # 00053
+ {e: -3.036780481590E-01, f:  2.0000},  # 00054
+ {e: -2.815129977023E-01, f:  2.0000},  # 00055
+ {e: -1.289923725628E-01, f:  2.0000},  # 00056
+ {e: -1.160926321120E-01, f:  2.0000},  # 00057
+ {e: -1.140045593033E-01, f:  2.0000},  # 00058
+ {e: -1.096871408585E-01, f:  2.0000},  # 00059
+ {e: -1.080799152153E-01, f:  2.0000},  # 00060
+ {e: -1.054356186455E-01, f:  2.0000},  # 00061
+ {e: -1.043398194647E-01, f:  2.0000},  # 00062
+ {e: -1.008648239456E-01, f:  2.0000},  # 00063
+ {e: -9.913232956067E-02, f:  2.0000},  # 00064
+ {e: -9.819652032213E-02, f:  2.0000},  # 00065
+ {e: -9.609271821944E-02, f:  2.0000},  # 00066
+ {e: -9.467138013881E-02, f:  2.0000},  # 00067
+ {e: -9.415184554090E-02, f:  2.0000},  # 00068
+ {e: -9.178077363596E-02, f:  2.0000},  # 00069
+ {e: -8.974933496189E-02, f:  2.0000},  # 00070
+ {e: -8.720279997940E-02, f:  2.0000},  # 00071
+ {e: -8.483379277870E-02, f:  2.0000},  # 00072
+ {e: -8.296412948021E-02, f:  2.0000},  # 00073
+ {e: -7.997374110105E-02, f:  2.0000},  # 00074
+ {e: -7.958397279341E-02, f:  2.0000},  # 00075
+ {e: -7.759743361802E-02, f:  2.0000},  # 00076
+ {e: -7.463621597761E-02, f:  2.0000},  # 00077
+ {e: -7.285789957695E-02, f:  2.0000},  # 00078
+ {e: -6.888988247733E-02, f:  2.0000},  # 00079
+ {e: -6.850864076552E-02, f:  2.0000},  # 00080
+ {e: -6.485898101553E-02, f:  2.0000},  # 00081
+ {e: -6.354694890663E-02, f:  2.0000},  # 00082
+ {e: -6.204879683639E-02, f:  2.0000},  # 00083
+ {e: -6.062905264073E-02, f:  2.0000},  # 00084
+ {e: -5.899416271375E-02, f:  2.0000},  # 00085
+ {e: -5.744213515782E-02, f:  2.0000},  # 00086
+ {e: -5.743498553517E-02, f:  2.0000},  # 00087
+ {e: -5.464527488510E-02, f:  2.0000},  # 00088
+ {e: -4.893971344421E-02, f:  2.0000},  # 00089
+ {e: -4.519620272353E-02, f:  2.0000},  # 00090
+ {e: -4.413321796365E-02, f:  2.0000},  # 00091
+ {e: -3.956419920480E-02, f:  2.0000},  # 00092
+ {e: -3.356048810676E-02, f:  2.0000},  # 00093
+ {e: -3.274316726615E-02, f:  2.0000},  # 00094
+ {e: -2.815799013976E-02, f:  2.0000},  # 00095
+ {e: -2.642590654783E-02, f:  2.0000},  # 00096
+ {e: -2.420885153213E-02, f:  2.0000},  # 00097
+ {e: -2.272734814628E-02, f:  2.0000},  # 00098
+ {e: -1.946750138841E-02, f:  2.0000},  # 00099
+ {e: -1.654902438058E-02, f:  2.0000},  # 00100
+ {e: -1.545352336825E-02, f:  2.0000},  # 00101
+ {e: -1.355616248612E-02, f:  2.0000},  # 00102
+ {e: -1.320937048848E-02, f:  2.0000},  # 00103
+ {e: -1.120847775932E-02, f:  2.0000},  # 00104
+ {e: -8.206211663046E-03, f:  2.0000},  # 00105
+ {e: -6.482582763184E-03, f:  2.0000},  # 00106
+ {e: -5.479939134433E-03, f:  2.0000},  # 00107
+ {e: -3.953520709078E-03, f:  2.0000},  # 00108
+ {e: -1.239818899462E-03, f:  2.0000},  # 00109
+ {e:  4.261335662148E-04, f:  2.0000},  # 00110
+ {e:  3.377054197825E-03, f:  2.0000},  # 00111
+ {e:  4.312479212010E-03, f:  2.0000},  # 00112
+ {e:  6.626969510382E-03, f:  2.0000},  # 00113
+ {e:  7.024592950649E-03, f:  2.0000},  # 00114
+ {e:  9.389854124304E-03, f:  2.0000},  # 00115
+ {e:  1.142406465737E-02, f:  2.0000},  # 00116
+ {e:  1.212419442927E-02, f:  2.0000},  # 00117
+ {e:  1.299385145037E-02, f:  2.0000},  # 00118
+ {e:  1.457843890019E-02, f:  2.0000},  # 00119
+ {e:  1.501926406954E-02, f:  2.0000},  # 00120
+ {e:  1.672389867945E-02, f:  2.0000},  # 00121
+ {e:  1.709248143277E-02, f:  2.0000},  # 00122
+ {e:  1.844182559911E-02, f:  2.0000},  # 00123
+ {e:  1.956462505872E-02, f:  2.0000},  # 00124
+ {e:  2.150941991644E-02, f:  2.0000},  # 00125
+ {e:  2.238587673617E-02, f:  2.0000},  # 00126
+ {e:  2.279492039236E-02, f:  2.0000},  # 00127
+ {e:  2.333942009112E-02, f:  2.0000},  # 00128
+ {e:  2.515316498624E-02, f:  2.0000},  # 00129
+ {e:  2.664450711531E-02, f:  2.0000},  # 00130
+ {e:  2.926880969539E-02, f:  2.0000},  # 00131
+ {e:  3.062969137431E-02, f:  2.0000},  # 00132
+ {e:  3.374651314914E-02, f:  2.0000},  # 00133
+ {e:  3.862389835639E-02, f:  2.0000},  # 00134
+ {e:  4.101811741656E-02, f:  2.0000},  # 00135
+ {e:  4.537956592499E-02, f:  2.0000},  # 00136
+ {e:  5.106817129348E-02, f:  2.0000},  # 00137
+ {e:  5.433807855244E-02, f:  2.0000},  # 00138
+ {e:  5.562276165477E-02, f:  2.0000},  # 00139
+ {e:  5.918068386829E-02, f:  2.0000},  # 00140
+ {e:  6.161366354945E-02, f:  2.0000},  # 00141
+ {e:  6.289845479648E-02, f:  2.0000},  # 00142
+ {e:  6.339028469798E-02, f:  2.0000},  # 00143
+ {e:  6.661140630186E-02, f:  2.0000},  # 00144
+ {e:  6.856667743140E-02, f:  2.0000},  # 00145
+ {e:  7.027321841720E-02, f:  2.0000},  # 00146
+ {e:  7.185746135199E-02, f:  2.0000},  # 00147
+ {e:  7.538939167057E-02, f:  2.0000},  # 00148
+ {e:  8.428421545175E-02, f:  2.0000},  # 00149
+ {e:  8.603865817587E-02, f:  2.0000},  # 00150
+ {e:  8.718038550569E-02, f:  2.0000},  # 00151
+ {e:  9.025744342980E-02, f:  2.0000},  # 00152
+ {e:  9.230495131062E-02, f:  2.0000},  # 00153
+ {e:  9.782991158732E-02, f:  2.0000},  # 00154
+ {e:  1.017756012368E-01, f:  2.0000},  # 00155
+ {e:  1.049340726636E-01, f:  2.0000},  # 00156
+ {e:  1.072633971898E-01, f:  2.0000},  # 00157
+ {e:  1.087676825000E-01, f:  2.0000},  # 00158
+ {e:  1.123449233784E-01, f:  2.0000},  # 00159
+ {e:  1.141708435860E-01, f:  2.0000},  # 00160
+ {e:  1.143010180258E-01, f:  2.0000},  # 00161
+ {e:  1.182088229173E-01, f:  2.0000},  # 00162
+ {e:  1.233059883141E-01, f:  2.0000},  # 00163
+ {e:  1.259450987894E-01, f:  2.0000},  # 00164
+ {e:  1.277458558567E-01, f:  2.0000},  # 00165
+ {e:  1.291584650746E-01, f:  2.0000},  # 00166
+ {e:  1.298696039033E-01, f:  2.0000},  # 00167
+ {e:  1.330765725104E-01, f:  2.0000},  # 00168
+ {e:  1.348768885236E-01, f:  2.0000},  # 00169
+ {e:  1.355026059607E-01, f:  2.0000},  # 00170
+ {e:  1.379608706313E-01, f:  2.0000},  # 00171
+ {e:  1.390113375950E-01, f:  2.0000},  # 00172
+ {e:  1.468417442685E-01, f:  2.0000},  # 00173
+ {e:  1.509207945134E-01, f:  2.0000},  # 00174
+ {e:  1.540687355321E-01, f:  2.0000},  # 00175
+ {e:  1.552105095749E-01, f:  2.0000},  # 00176
+ {e:  1.565254920276E-01, f:  2.0000},  # 00177
+ {e:  1.585514330143E-01, f:  2.0000},  # 00178
+ {e:  1.630671149894E-01, f:  2.0000},  # 00179
+ {e:  1.644648971710E-01, f:  2.0000},  # 00180
+ {e:  1.655193157605E-01, f:  2.0000},  # 00181
+ {e:  1.668858082091E-01, f:  2.0000},  # 00182
+ {e:  1.669643963199E-01, f:  2.0000},  # 00183
+ {e:  1.712760758159E-01, f:  2.0000},  # 00184
+ {e:  1.776494150983E-01, f:  2.0000},  # 00185
+ {e:  1.852439998381E-01, f:  2.0000},  # 00186
+ {e:  1.853496695644E-01, f:  2.0000},  # 00187
+ {e:  1.861118183368E-01, f:  2.0000},  # 00188
+ {e:  1.879776327335E-01, f:  2.0000},  # 00189
+ {e:  1.894836518572E-01, f:  2.0000},  # 00190
+ {e:  1.904341383343E-01, f:  2.0000},  # 00191
+ {e:  1.921699576611E-01, f:  2.0000},  # 00192
+ {e:  1.945844441422E-01, f:  2.0000},  # 00193
+ {e:  1.967879250832E-01, f:  2.0000},  # 00194
+ {e:  1.979695339175E-01, f:  2.0000},  # 00195
+ {e:  1.983139863952E-01, f:  2.0000},  # 00196
+ {e:  2.011271993631E-01, f:  2.0000},  # 00197
+ {e:  2.024929097101E-01, f:  2.0000},  # 00198
+ {e:  2.039448187354E-01, f:  2.0000},  # 00199
+ {e:  2.069098391615E-01, f:  2.0000},  # 00200
+ {e:  2.079423812493E-01, f:  2.0000},  # 00201
+ {e:  2.103287004070E-01, f:  2.0000},  # 00202
+ {e:  2.108147467912E-01, f:  2.0000},  # 00203
+ {e:  2.137614095246E-01, f:  2.0000},  # 00204
+ {e:  2.141370567686E-01, f:  2.0000},  # 00205
+ {e:  2.155855283756E-01, f:  2.0000},  # 00206
+ {e:  2.177939227519E-01, f:  2.0000},  # 00207
+ {e:  2.180719829062E-01, f:  2.0000},  # 00208
+ {e:  2.187949776843E-01, f:  2.0000},  # 00209
+ {e:  2.206350337864E-01, f:  2.0000},  # 00210
+ {e:  2.235293077608E-01, f:  2.0000},  # 00211
+ {e:  2.247026228253E-01, f:  2.0000},  # 00212
+ {e:  2.265274767115E-01, f:  2.0000},  # 00213
+ {e:  2.291550888196E-01, f:  2.0000},  # 00214
+ {e:  2.318528686619E-01, f:  2.0000},  # 00215
+ {e:  2.341659596823E-01, f:  2.0000},  # 00216
+ {e:  2.384688192385E-01, f:  2.0000},  # 00217
+ {e:  2.671013697863E-01, f:  2.0000},  # 00218
+ {e:  2.787467977034E-01, f:  2.0000},  # 00219
+ {e:  2.839372180807E-01, f:  2.0000}] # 00220
      summary: {kernel method: DIAG, mix entity: DENS, mix hist:  6, conv crit:  2.61E-11, 
- iter:  1, delta:  1.71E-05, energy: -6.89846037207916424E+02, D: -6.898E+02}
+ iter:  1, delta:  1.71E-05, energy: -6.89846037207947347E+02, D: -6.898E+02}
    -  &final_kernel001  { #-------------------------------------------------------- iter: 2
  summary: {kernel method: DIAG, mix entity: DENS, mix hist:  6, conv crit:  2.61E-11, 
- iter:  2, delta:  1.71E-05, energy: -6.89846037207916424E+02, D: -6.898E+02}}
+ iter:  2, delta:  1.71E-05, energy: -6.89846037207947347E+02, D: -6.898E+02}}
     #================================================================= Summary of both steps
    self consistency summary: &it_sc001
    -  {iter:  1, Omega: HYBRID, mean conf prefac:  5.00E-02, damping:  1.00E+00, 
         iterations to converge support functions:  2, kernel optimization: DIAG,  #WARNING: density optimization not converged
- iter low:  1, delta out:  1.727E-06, energy: -6.89846037207916424E+02, D: -6.898E+02}
+ iter low:  1, delta out:  1.727E-06, energy: -6.89846037207947347E+02, D: -6.898E+02}
+   Kernel update:
+     Hamiltonian application required  :  Yes
+     Calculating wavelets expansion of projectors, found warnings:  236
+      #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+     PSP and kinetic Hamiltonian application: recalculated
+     method                            : diagonalization
+     mode                              : sequential
+     Cross-check among MPI tasks:
+       max diff of eigenvectors        :  0.00E+00
+       max diff of eigenvalues         :  0.00E+00
+     communication strategy kernel     : ALLREDUCE
+     trace(KH)                         : -15.92316644035263
+     Asymmetry of the matrices:
+       Overlap                         :  0.00E+00
+       Hamiltonian                     :  2.72E-05
+       Kernel (possibly symmetrized)   :  1.11E-16
+     Kohn-Sham residue                 : not calculated
+     Coefficients available            :  Yes
     #Eigenvalues and New Occupation Numbers
    Orbitals: [
- {e: -4.736300182964E-01, f:  2.0000},  # 00001
- {e: -4.531032268936E-01, f:  2.0000},  # 00002
- {e: -4.513682587655E-01, f:  2.0000},  # 00003
- {e: -4.433051433520E-01, f:  2.0000},  # 00004
- {e: -4.417413380403E-01, f:  2.0000},  # 00005
- {e: -4.393727757685E-01, f:  2.0000},  # 00006
- {e: -4.359956916207E-01, f:  2.0000},  # 00007
- {e: -4.347679046251E-01, f:  2.0000},  # 00008
- {e: -4.318995087065E-01, f:  2.0000},  # 00009
- {e: -4.309246715987E-01, f:  2.0000},  # 00010
- {e: -4.249979573861E-01, f:  2.0000},  # 00011
- {e: -4.193578592690E-01, f:  2.0000},  # 00012
- {e: -4.168369827340E-01, f:  2.0000},  # 00013
- {e: -4.155570647535E-01, f:  2.0000},  # 00014
- {e: -4.139288530520E-01, f:  2.0000},  # 00015
- {e: -4.127372878770E-01, f:  2.0000},  # 00016
- {e: -4.117262536482E-01, f:  2.0000},  # 00017
- {e: -4.095662508979E-01, f:  2.0000},  # 00018
- {e: -4.083344925740E-01, f:  2.0000},  # 00019
- {e: -4.075891628426E-01, f:  2.0000},  # 00020
- {e: -4.049882770685E-01, f:  2.0000},  # 00021
- {e: -3.975619976654E-01, f:  2.0000},  # 00022
- {e: -3.951982723649E-01, f:  2.0000},  # 00023
- {e: -3.932316168107E-01, f:  2.0000},  # 00024
- {e: -3.920001986938E-01, f:  2.0000},  # 00025
- {e: -3.900511956382E-01, f:  2.0000},  # 00026
- {e: -3.878841051694E-01, f:  2.0000},  # 00027
- {e: -3.868313307201E-01, f:  2.0000},  # 00028
- {e: -3.847261070555E-01, f:  2.0000},  # 00029
- {e: -3.839391863805E-01, f:  2.0000},  # 00030
- {e: -3.829889932304E-01, f:  2.0000},  # 00031
- {e: -3.823207480911E-01, f:  2.0000},  # 00032
- {e: -3.803384955387E-01, f:  2.0000},  # 00033
- {e: -3.781457892608E-01, f:  2.0000},  # 00034
- {e: -3.765285674440E-01, f:  2.0000},  # 00035
- {e: -3.749609015776E-01, f:  2.0000},  # 00036
- {e: -3.734055958496E-01, f:  2.0000},  # 00037
- {e: -3.726556644236E-01, f:  2.0000},  # 00038
- {e: -3.705526826368E-01, f:  2.0000},  # 00039
- {e: -3.695574121156E-01, f:  2.0000},  # 00040
- {e: -3.688000862095E-01, f:  2.0000},  # 00041
- {e: -3.671715285551E-01, f:  2.0000},  # 00042
- {e: -3.661323852568E-01, f:  2.0000},  # 00043
- {e: -3.653423363389E-01, f:  2.0000},  # 00044
- {e: -3.645404135451E-01, f:  2.0000},  # 00045
- {e: -3.634999469021E-01, f:  2.0000},  # 00046
- {e: -3.622013840704E-01, f:  2.0000},  # 00047
- {e: -3.596423193518E-01, f:  2.0000},  # 00048
- {e: -3.579224083019E-01, f:  2.0000},  # 00049
- {e: -3.566329844860E-01, f:  2.0000},  # 00050
- {e: -3.551983893581E-01, f:  2.0000},  # 00051
- {e: -3.544272455564E-01, f:  2.0000},  # 00052
- {e: -3.499787228730E-01, f:  2.0000},  # 00053
- {e: -3.036780481586E-01, f:  2.0000},  # 00054
- {e: -2.815129977018E-01, f:  2.0000},  # 00055
- {e: -1.289923725626E-01, f:  2.0000},  # 00056
- {e: -1.160926321118E-01, f:  2.0000},  # 00057
- {e: -1.140045593031E-01, f:  2.0000},  # 00058
- {e: -1.096871408583E-01, f:  2.0000},  # 00059
- {e: -1.080799152151E-01, f:  2.0000},  # 00060
- {e: -1.054356186453E-01, f:  2.0000},  # 00061
- {e: -1.043398194645E-01, f:  2.0000},  # 00062
- {e: -1.008648239454E-01, f:  2.0000},  # 00063
- {e: -9.913232956045E-02, f:  2.0000},  # 00064
- {e: -9.819652032191E-02, f:  2.0000},  # 00065
- {e: -9.609271821922E-02, f:  2.0000},  # 00066
- {e: -9.467138013859E-02, f:  2.0000},  # 00067
- {e: -9.415184554068E-02, f:  2.0000},  # 00068
- {e: -9.178077363574E-02, f:  2.0000},  # 00069
- {e: -8.974933496167E-02, f:  2.0000},  # 00070
- {e: -8.720279997916E-02, f:  2.0000},  # 00071
- {e: -8.483379277847E-02, f:  2.0000},  # 00072
- {e: -8.296412947998E-02, f:  2.0000},  # 00073
- {e: -7.997374110082E-02, f:  2.0000},  # 00074
- {e: -7.958397279318E-02, f:  2.0000},  # 00075
- {e: -7.759743361779E-02, f:  2.0000},  # 00076
- {e: -7.463621597738E-02, f:  2.0000},  # 00077
- {e: -7.285789957672E-02, f:  2.0000},  # 00078
- {e: -6.888988247709E-02, f:  2.0000},  # 00079
- {e: -6.850864076528E-02, f:  2.0000},  # 00080
- {e: -6.485898101529E-02, f:  2.0000},  # 00081
- {e: -6.354694890639E-02, f:  2.0000},  # 00082
- {e: -6.204879683614E-02, f:  2.0000},  # 00083
- {e: -6.062905264049E-02, f:  2.0000},  # 00084
- {e: -5.899416271350E-02, f:  2.0000},  # 00085
- {e: -5.744213515758E-02, f:  2.0000},  # 00086
- {e: -5.743498553492E-02, f:  2.0000},  # 00087
- {e: -5.464527488485E-02, f:  2.0000},  # 00088
- {e: -4.893971344398E-02, f:  2.0000},  # 00089
- {e: -4.519620272328E-02, f:  2.0000},  # 00090
- {e: -4.413321796341E-02, f:  2.0000},  # 00091
- {e: -3.956419920456E-02, f:  2.0000},  # 00092
- {e: -3.356048810653E-02, f:  2.0000},  # 00093
- {e: -3.274316726590E-02, f:  2.0000},  # 00094
- {e: -2.815799013951E-02, f:  2.0000},  # 00095
- {e: -2.642590654757E-02, f:  2.0000},  # 00096
- {e: -2.420885153187E-02, f:  2.0000},  # 00097
- {e: -2.272734814604E-02, f:  2.0000},  # 00098
- {e: -1.946750138816E-02, f:  2.0000},  # 00099
- {e: -1.654902438031E-02, f:  2.0000},  # 00100
- {e: -1.545352336798E-02, f:  2.0000},  # 00101
- {e: -1.355616248587E-02, f:  2.0000},  # 00102
- {e: -1.320937048821E-02, f:  2.0000},  # 00103
- {e: -1.120847775904E-02, f:  2.0000},  # 00104
- {e: -8.206211662788E-03, f:  2.0000},  # 00105
- {e: -6.482582762918E-03, f:  2.0000},  # 00106
- {e: -5.479939134163E-03, f:  2.0000},  # 00107
- {e: -3.953520708797E-03, f:  2.0000},  # 00108
- {e: -1.239818899192E-03, f:  2.0000},  # 00109
- {e:  4.261335665072E-04, f:  2.0000},  # 00110
- {e:  3.377054198113E-03, f:  2.0000},  # 00111
- {e:  4.312479212288E-03, f:  2.0000},  # 00112
- {e:  6.626969510657E-03, f:  2.0000},  # 00113
- {e:  7.024592950920E-03, f:  2.0000},  # 00114
- {e:  9.389854124576E-03, f:  2.0000},  # 00115
- {e:  1.142406465763E-02, f:  2.0000},  # 00116
- {e:  1.212419442955E-02, f:  2.0000},  # 00117
- {e:  1.299385145067E-02, f:  2.0000},  # 00118
- {e:  1.457843890047E-02, f:  2.0000},  # 00119
- {e:  1.501926406981E-02, f:  2.0000},  # 00120
- {e:  1.672389867972E-02, f:  2.0000},  # 00121
- {e:  1.709248143305E-02, f:  2.0000},  # 00122
- {e:  1.844182559939E-02, f:  2.0000},  # 00123
- {e:  1.956462505900E-02, f:  2.0000},  # 00124
- {e:  2.150941991673E-02, f:  2.0000},  # 00125
- {e:  2.238587673645E-02, f:  2.0000},  # 00126
- {e:  2.279492039265E-02, f:  2.0000},  # 00127
- {e:  2.333942009139E-02, f:  2.0000},  # 00128
- {e:  2.515316498653E-02, f:  2.0000},  # 00129
- {e:  2.664450711558E-02, f:  2.0000},  # 00130
- {e:  2.926880969568E-02, f:  2.0000},  # 00131
- {e:  3.062969137460E-02, f:  2.0000},  # 00132
- {e:  3.374651314943E-02, f:  2.0000},  # 00133
- {e:  3.862389835669E-02, f:  2.0000},  # 00134
- {e:  4.101811741686E-02, f:  2.0000},  # 00135
- {e:  4.537956592528E-02, f:  2.0000},  # 00136
- {e:  5.106817129378E-02, f:  2.0000},  # 00137
- {e:  5.433807855275E-02, f:  2.0000},  # 00138
- {e:  5.562276165509E-02, f:  2.0000},  # 00139
- {e:  5.918068386860E-02, f:  2.0000},  # 00140
- {e:  6.161366354976E-02, f:  2.0000},  # 00141
- {e:  6.289845479681E-02, f:  2.0000},  # 00142
- {e:  6.339028469830E-02, f:  2.0000},  # 00143
- {e:  6.661140630219E-02, f:  2.0000},  # 00144
- {e:  6.856667743171E-02, f:  2.0000},  # 00145
- {e:  7.027321841752E-02, f:  2.0000},  # 00146
- {e:  7.185746135231E-02, f:  2.0000},  # 00147
- {e:  7.538939167090E-02, f:  2.0000},  # 00148
- {e:  8.428421545207E-02, f:  2.0000},  # 00149
- {e:  8.603865817619E-02, f:  2.0000},  # 00150
- {e:  8.718038550601E-02, f:  2.0000},  # 00151
- {e:  9.025744343014E-02, f:  2.0000},  # 00152
- {e:  9.230495131098E-02, f:  2.0000},  # 00153
- {e:  9.782991158768E-02, f:  2.0000},  # 00154
- {e:  1.017756012372E-01, f:  2.0000},  # 00155
- {e:  1.049340726639E-01, f:  2.0000},  # 00156
- {e:  1.072633971902E-01, f:  2.0000},  # 00157
- {e:  1.087676825004E-01, f:  2.0000},  # 00158
- {e:  1.123449233788E-01, f:  2.0000},  # 00159
- {e:  1.141708435863E-01, f:  2.0000},  # 00160
- {e:  1.143010180262E-01, f:  2.0000},  # 00161
- {e:  1.182088229177E-01, f:  2.0000},  # 00162
- {e:  1.233059883144E-01, f:  2.0000},  # 00163
- {e:  1.259450987897E-01, f:  2.0000},  # 00164
- {e:  1.277458558571E-01, f:  2.0000},  # 00165
- {e:  1.291584650749E-01, f:  2.0000},  # 00166
- {e:  1.298696039036E-01, f:  2.0000},  # 00167
- {e:  1.330765725107E-01, f:  2.0000},  # 00168
- {e:  1.348768885240E-01, f:  2.0000},  # 00169
- {e:  1.355026059611E-01, f:  2.0000},  # 00170
- {e:  1.379608706317E-01, f:  2.0000},  # 00171
- {e:  1.390113375954E-01, f:  2.0000},  # 00172
- {e:  1.468417442688E-01, f:  2.0000},  # 00173
- {e:  1.509207945138E-01, f:  2.0000},  # 00174
- {e:  1.540687355325E-01, f:  2.0000},  # 00175
- {e:  1.552105095753E-01, f:  2.0000},  # 00176
- {e:  1.565254920280E-01, f:  2.0000},  # 00177
- {e:  1.585514330146E-01, f:  2.0000},  # 00178
- {e:  1.630671149897E-01, f:  2.0000},  # 00179
- {e:  1.644648971714E-01, f:  2.0000},  # 00180
- {e:  1.655193157608E-01, f:  2.0000},  # 00181
- {e:  1.668858082095E-01, f:  2.0000},  # 00182
- {e:  1.669643963203E-01, f:  2.0000},  # 00183
- {e:  1.712760758163E-01, f:  2.0000},  # 00184
- {e:  1.776494150987E-01, f:  2.0000},  # 00185
- {e:  1.852439998385E-01, f:  2.0000},  # 00186
- {e:  1.853496695648E-01, f:  2.0000},  # 00187
- {e:  1.861118183373E-01, f:  2.0000},  # 00188
- {e:  1.879776327340E-01, f:  2.0000},  # 00189
- {e:  1.894836518576E-01, f:  2.0000},  # 00190
- {e:  1.904341383348E-01, f:  2.0000},  # 00191
- {e:  1.921699576616E-01, f:  2.0000},  # 00192
- {e:  1.945844441426E-01, f:  2.0000},  # 00193
- {e:  1.967879250837E-01, f:  2.0000},  # 00194
- {e:  1.979695339179E-01, f:  2.0000},  # 00195
- {e:  1.983139863957E-01, f:  2.0000},  # 00196
- {e:  2.011271993636E-01, f:  2.0000},  # 00197
- {e:  2.024929097106E-01, f:  2.0000},  # 00198
- {e:  2.039448187359E-01, f:  2.0000},  # 00199
- {e:  2.069098391620E-01, f:  2.0000},  # 00200
- {e:  2.079423812498E-01, f:  2.0000},  # 00201
- {e:  2.103287004074E-01, f:  2.0000},  # 00202
- {e:  2.108147467917E-01, f:  2.0000},  # 00203
- {e:  2.137614095251E-01, f:  2.0000},  # 00204
- {e:  2.141370567692E-01, f:  2.0000},  # 00205
- {e:  2.155855283761E-01, f:  2.0000},  # 00206
- {e:  2.177939227525E-01, f:  2.0000},  # 00207
- {e:  2.180719829067E-01, f:  2.0000},  # 00208
- {e:  2.187949776848E-01, f:  2.0000},  # 00209
- {e:  2.206350337869E-01, f:  2.0000},  # 00210
- {e:  2.235293077614E-01, f:  2.0000},  # 00211
- {e:  2.247026228258E-01, f:  2.0000},  # 00212
- {e:  2.265274767120E-01, f:  2.0000},  # 00213
- {e:  2.291550888201E-01, f:  2.0000},  # 00214
- {e:  2.318528686625E-01, f:  2.0000},  # 00215
- {e:  2.341659596829E-01, f:  2.0000},  # 00216
- {e:  2.384688192390E-01, f:  2.0000},  # 00217
- {e:  2.671013697869E-01, f:  2.0000},  # 00218
- {e:  2.787467977039E-01, f:  2.0000},  # 00219
- {e:  2.839372180813E-01, f:  2.0000},  # 00220
- {e:  3.449678828050E-01, f:  0.0000},  # 00221
- {e:  4.336183754751E-01, f:  0.0000},  # 00222
- {e:  4.861358415064E-01, f:  0.0000},  # 00223
- {e:  5.071658048367E-01, f:  0.0000},  # 00224
- {e:  5.077080324260E-01, f:  0.0000},  # 00225
- {e:  5.086847941078E-01, f:  0.0000},  # 00226
- {e:  5.145658101268E-01, f:  0.0000},  # 00227
- {e:  5.192273632754E-01, f:  0.0000},  # 00228
- {e:  5.199131341174E-01, f:  0.0000},  # 00229
- {e:  5.214514697740E-01, f:  0.0000},  # 00230
- {e:  5.242189386891E-01, f:  0.0000},  # 00231
- {e:  5.255014797228E-01, f:  0.0000},  # 00232
- {e:  5.274912532778E-01, f:  0.0000},  # 00233
- {e:  5.286015653980E-01, f:  0.0000},  # 00234
- {e:  5.308154632702E-01, f:  0.0000},  # 00235
- {e:  5.312262882287E-01, f:  0.0000},  # 00236
- {e:  5.332750052820E-01, f:  0.0000},  # 00237
- {e:  5.371519701792E-01, f:  0.0000},  # 00238
- {e:  5.373494595153E-01, f:  0.0000},  # 00239
- {e:  5.421937089131E-01, f:  0.0000},  # 00240
- {e:  5.446006427264E-01, f:  0.0000},  # 00241
- {e:  5.466036578998E-01, f:  0.0000},  # 00242
- {e:  5.493920352229E-01, f:  0.0000},  # 00243
- {e:  5.516090376816E-01, f:  0.0000},  # 00244
- {e:  5.529323151344E-01, f:  0.0000},  # 00245
- {e:  5.554886452643E-01, f:  0.0000},  # 00246
- {e:  5.570993219783E-01, f:  0.0000},  # 00247
- {e:  5.579853802534E-01, f:  0.0000},  # 00248
- {e:  5.597217946309E-01, f:  0.0000},  # 00249
- {e:  5.611042607586E-01, f:  0.0000},  # 00250
- {e:  5.619389574513E-01, f:  0.0000},  # 00251
- {e:  5.658341886682E-01, f:  0.0000},  # 00252
- {e:  5.702669497586E-01, f:  0.0000},  # 00253
- {e:  5.711217002652E-01, f:  0.0000},  # 00254
- {e:  5.761031911408E-01, f:  0.0000},  # 00255
- {e:  5.815418641231E-01, f:  0.0000},  # 00256
- {e:  5.940319360905E-01, f:  0.0000},  # 00257
- {e:  5.994822611754E-01, f:  0.0000},  # 00258
- {e:  6.031884401447E-01, f:  0.0000},  # 00259
- {e:  6.044059414243E-01, f:  0.0000},  # 00260
- {e:  6.047560833631E-01, f:  0.0000},  # 00261
- {e:  6.085961833320E-01, f:  0.0000},  # 00262
- {e:  6.094111083952E-01, f:  0.0000},  # 00263
- {e:  6.127344452088E-01, f:  0.0000},  # 00264
- {e:  6.176956789399E-01, f:  0.0000},  # 00265
- {e:  6.186845872855E-01, f:  0.0000},  # 00266
- {e:  6.219897011366E-01, f:  0.0000},  # 00267
- {e:  6.327872406020E-01, f:  0.0000},  # 00268
- {e:  6.433757119240E-01, f:  0.0000},  # 00269
- {e:  6.488032714781E-01, f:  0.0000},  # 00270
- {e:  6.535936660796E-01, f:  0.0000},  # 00271
- {e:  6.576955610023E-01, f:  0.0000},  # 00272
- {e:  6.653838967422E-01, f:  0.0000},  # 00273
- {e:  6.676691174988E-01, f:  0.0000},  # 00274
- {e:  6.737327224026E-01, f:  0.0000},  # 00275
- {e:  6.850331338645E-01, f:  0.0000},  # 00276
- {e:  6.881859945695E-01, f:  0.0000},  # 00277
- {e:  7.001953428012E-01, f:  0.0000},  # 00278
- {e:  7.480118467398E-01, f:  0.0000},  # 00279
- {e:  7.666243411490E-01, f:  0.0000},  # 00280
- {e:  7.749235962594E-01, f:  0.0000},  # 00281
- {e:  7.861108460903E-01, f:  0.0000},  # 00282
- {e:  7.917441752932E-01, f:  0.0000},  # 00283
- {e:  7.939016246259E-01, f:  0.0000},  # 00284
- {e:  7.942189006548E-01, f:  0.0000},  # 00285
- {e:  7.978980964630E-01, f:  0.0000},  # 00286
- {e:  7.993855637195E-01, f:  0.0000},  # 00287
- {e:  8.008031802856E-01, f:  0.0000},  # 00288
- {e:  8.036110453543E-01, f:  0.0000},  # 00289
- {e:  8.064072859046E-01, f:  0.0000},  # 00290
- {e:  8.086487946097E-01, f:  0.0000},  # 00291
- {e:  8.098586601627E-01, f:  0.0000},  # 00292
- {e:  8.109509013581E-01, f:  0.0000},  # 00293
- {e:  8.119508915722E-01, f:  0.0000},  # 00294
- {e:  8.133530568851E-01, f:  0.0000},  # 00295
- {e:  8.151836189379E-01, f:  0.0000},  # 00296
- {e:  8.185383393918E-01, f:  0.0000},  # 00297
- {e:  8.192886090314E-01, f:  0.0000},  # 00298
- {e:  8.204714650707E-01, f:  0.0000},  # 00299
- {e:  8.217167151714E-01, f:  0.0000},  # 00300
- {e:  8.232959994535E-01, f:  0.0000},  # 00301
- {e:  8.253225299880E-01, f:  0.0000},  # 00302
- {e:  8.269787838255E-01, f:  0.0000},  # 00303
- {e:  8.271157261701E-01, f:  0.0000},  # 00304
- {e:  8.299034757885E-01, f:  0.0000},  # 00305
- {e:  8.303181893664E-01, f:  0.0000},  # 00306
- {e:  8.310748927526E-01, f:  0.0000},  # 00307
- {e:  8.344631816002E-01, f:  0.0000},  # 00308
- {e:  8.348943547550E-01, f:  0.0000},  # 00309
- {e:  8.382724691068E-01, f:  0.0000},  # 00310
- {e:  8.388973019003E-01, f:  0.0000},  # 00311
- {e:  8.404455699927E-01, f:  0.0000},  # 00312
- {e:  8.427973600341E-01, f:  0.0000},  # 00313
- {e:  8.446642729017E-01, f:  0.0000},  # 00314
- {e:  8.460139071354E-01, f:  0.0000},  # 00315
- {e:  8.471998511186E-01, f:  0.0000},  # 00316
- {e:  8.489879404274E-01, f:  0.0000},  # 00317
- {e:  8.508686527754E-01, f:  0.0000},  # 00318
- {e:  8.520754592343E-01, f:  0.0000},  # 00319
- {e:  8.537001694226E-01, f:  0.0000},  # 00320
- {e:  8.566495752336E-01, f:  0.0000},  # 00321
- {e:  8.585960043620E-01, f:  0.0000},  # 00322
- {e:  8.612780359321E-01, f:  0.0000},  # 00323
- {e:  8.656089597230E-01, f:  0.0000},  # 00324
- {e:  8.662718319018E-01, f:  0.0000},  # 00325
- {e:  8.692659768045E-01, f:  0.0000},  # 00326
- {e:  8.705746435003E-01, f:  0.0000},  # 00327
- {e:  8.733295189003E-01, f:  0.0000},  # 00328
- {e:  8.758741424433E-01, f:  0.0000},  # 00329
- {e:  8.781275411897E-01, f:  0.0000},  # 00330
- {e:  8.813162381805E-01, f:  0.0000},  # 00331
- {e:  8.846110820932E-01, f:  0.0000},  # 00332
- {e:  8.855594167396E-01, f:  0.0000},  # 00333
- {e:  8.905665018561E-01, f:  0.0000},  # 00334
- {e:  8.939928264736E-01, f:  0.0000},  # 00335
- {e:  8.964040106499E-01, f:  0.0000},  # 00336
- {e:  8.975324382490E-01, f:  0.0000},  # 00337
- {e:  9.008995290544E-01, f:  0.0000},  # 00338
- {e:  9.030693501797E-01, f:  0.0000},  # 00339
- {e:  9.039464242886E-01, f:  0.0000},  # 00340
- {e:  9.060510166750E-01, f:  0.0000},  # 00341
- {e:  9.076773882739E-01, f:  0.0000},  # 00342
- {e:  9.100423100261E-01, f:  0.0000},  # 00343
- {e:  9.120328288377E-01, f:  0.0000},  # 00344
- {e:  9.158425548726E-01, f:  0.0000},  # 00345
- {e:  9.214019293321E-01, f:  0.0000},  # 00346
- {e:  9.241384385560E-01, f:  0.0000},  # 00347
- {e:  9.291634906806E-01, f:  0.0000},  # 00348
- {e:  9.322419940474E-01, f:  0.0000},  # 00349
- {e:  9.337383728778E-01, f:  0.0000},  # 00350
- {e:  9.378784458618E-01, f:  0.0000},  # 00351
- {e:  9.420697116699E-01, f:  0.0000},  # 00352
- {e:  9.434150322947E-01, f:  0.0000},  # 00353
- {e:  9.475736322506E-01, f:  0.0000},  # 00354
- {e:  9.493598316860E-01, f:  0.0000},  # 00355
- {e:  9.505735067564E-01, f:  0.0000},  # 00356
- {e:  9.545186603396E-01, f:  0.0000},  # 00357
- {e:  9.600495736994E-01, f:  0.0000},  # 00358
- {e:  9.615982381766E-01, f:  0.0000},  # 00359
- {e:  9.621904186493E-01, f:  0.0000},  # 00360
- {e:  9.662194038083E-01, f:  0.0000},  # 00361
- {e:  9.681643588309E-01, f:  0.0000},  # 00362
- {e:  9.688591896120E-01, f:  0.0000},  # 00363
- {e:  9.736966414002E-01, f:  0.0000},  # 00364
- {e:  9.768363803389E-01, f:  0.0000},  # 00365
- {e:  9.783946570429E-01, f:  0.0000},  # 00366
- {e:  9.788914147480E-01, f:  0.0000},  # 00367
- {e:  9.828062168604E-01, f:  0.0000},  # 00368
- {e:  9.853968906189E-01, f:  0.0000},  # 00369
- {e:  9.864339190707E-01, f:  0.0000},  # 00370
- {e:  9.902251845052E-01, f:  0.0000},  # 00371
- {e:  9.914742689913E-01, f:  0.0000},  # 00372
- {e:  9.923035953307E-01, f:  0.0000},  # 00373
- {e:  9.928200236189E-01, f:  0.0000},  # 00374
- {e:  9.944755662954E-01, f:  0.0000},  # 00375
- {e:  9.976499070480E-01, f:  0.0000},  # 00376
- {e:  9.985838046315E-01, f:  0.0000},  # 00377
- {e:  1.000883374378E+00, f:  0.0000},  # 00378
- {e:  1.002563073314E+00, f:  0.0000},  # 00379
- {e:  1.003355369335E+00, f:  0.0000},  # 00380
- {e:  1.005737185498E+00, f:  0.0000},  # 00381
- {e:  1.007080371599E+00, f:  0.0000},  # 00382
- {e:  1.008702777779E+00, f:  0.0000},  # 00383
- {e:  1.009837025992E+00, f:  0.0000},  # 00384
- {e:  1.011845526267E+00, f:  0.0000},  # 00385
- {e:  1.013072024093E+00, f:  0.0000},  # 00386
- {e:  1.015680527691E+00, f:  0.0000},  # 00387
- {e:  1.016833995987E+00, f:  0.0000},  # 00388
- {e:  1.017969348729E+00, f:  0.0000},  # 00389
- {e:  1.019705828797E+00, f:  0.0000},  # 00390
- {e:  1.023938541624E+00, f:  0.0000},  # 00391
- {e:  1.029125422508E+00, f:  0.0000},  # 00392
- {e:  1.032223055647E+00, f:  0.0000},  # 00393
- {e:  1.037071737967E+00, f:  0.0000},  # 00394
- {e:  1.040369764113E+00, f:  0.0000},  # 00395
- {e:  1.042746915559E+00, f:  0.0000},  # 00396
- {e:  1.046038323737E+00, f:  0.0000},  # 00397
- {e:  1.047340435148E+00, f:  0.0000},  # 00398
- {e:  1.054527312594E+00, f:  0.0000},  # 00399
- {e:  1.055940031745E+00, f:  0.0000},  # 00400
- {e:  1.061102906061E+00, f:  0.0000},  # 00401
- {e:  1.061840129746E+00, f:  0.0000},  # 00402
- {e:  1.067434031570E+00, f:  0.0000},  # 00403
- {e:  1.071257135792E+00, f:  0.0000},  # 00404
- {e:  1.078164212642E+00, f:  0.0000},  # 00405
- {e:  1.079425963877E+00, f:  0.0000},  # 00406
- {e:  1.080336001276E+00, f:  0.0000},  # 00407
- {e:  1.085089965736E+00, f:  0.0000},  # 00408
- {e:  1.088363827646E+00, f:  0.0000},  # 00409
- {e:  1.092109532976E+00, f:  0.0000},  # 00410
- {e:  1.095908090303E+00, f:  0.0000},  # 00411
- {e:  1.100313248880E+00, f:  0.0000},  # 00412
- {e:  1.104109370274E+00, f:  0.0000},  # 00413
- {e:  1.106206192822E+00, f:  0.0000},  # 00414
- {e:  1.110394259021E+00, f:  0.0000},  # 00415
- {e:  1.112954672278E+00, f:  0.0000},  # 00416
- {e:  1.117130845034E+00, f:  0.0000},  # 00417
- {e:  1.118782747728E+00, f:  0.0000},  # 00418
- {e:  1.121810556529E+00, f:  0.0000},  # 00419
- {e:  1.124571508518E+00, f:  0.0000},  # 00420
- {e:  1.127960372279E+00, f:  0.0000},  # 00421
- {e:  1.130219163161E+00, f:  0.0000},  # 00422
- {e:  1.132095623044E+00, f:  0.0000},  # 00423
- {e:  1.139974570774E+00, f:  0.0000},  # 00424
- {e:  1.146872386986E+00, f:  0.0000},  # 00425
- {e:  1.150734716647E+00, f:  0.0000},  # 00426
- {e:  1.157921791501E+00, f:  0.0000},  # 00427
- {e:  1.165479060352E+00, f:  0.0000},  # 00428
- {e:  1.167661266595E+00, f:  0.0000},  # 00429
- {e:  1.171138105721E+00, f:  0.0000},  # 00430
- {e:  1.176721355369E+00, f:  0.0000},  # 00431
- {e:  1.178327225014E+00, f:  0.0000},  # 00432
- {e:  1.179699345825E+00, f:  0.0000},  # 00433
- {e:  1.190264699890E+00, f:  0.0000},  # 00434
- {e:  1.198765280836E+00, f:  0.0000},  # 00435
- {e:  1.202512981197E+00, f:  0.0000},  # 00436
- {e:  1.205996758517E+00, f:  0.0000},  # 00437
- {e:  1.242738800604E+00, f:  0.0000},  # 00438
- {e:  1.328382725130E+00, f:  0.0000},  # 00439
- {e:  1.597593824411E+00, f:  0.0000}] # 00440
+ {e: -4.716124197128E-01, f:  2.0000},  # 00001
+ {e: -4.502205948731E-01, f:  2.0000},  # 00002
+ {e: -4.466750135403E-01, f:  2.0000},  # 00003
+ {e: -4.336041593379E-01, f:  2.0000},  # 00004
+ {e: -4.313028501722E-01, f:  2.0000},  # 00005
+ {e: -4.268128846119E-01, f:  2.0000},  # 00006
+ {e: -4.236606327796E-01, f:  2.0000},  # 00007
+ {e: -4.226523748342E-01, f:  2.0000},  # 00008
+ {e: -4.199550430341E-01, f:  2.0000},  # 00009
+ {e: -4.163543321442E-01, f:  2.0000},  # 00010
+ {e: -4.122795182973E-01, f:  2.0000},  # 00011
+ {e: -4.080020163635E-01, f:  2.0000},  # 00012
+ {e: -4.043650978488E-01, f:  2.0000},  # 00013
+ {e: -4.042710180844E-01, f:  2.0000},  # 00014
+ {e: -4.000585331319E-01, f:  2.0000},  # 00015
+ {e: -3.987474099652E-01, f:  2.0000},  # 00016
+ {e: -3.986433305802E-01, f:  2.0000},  # 00017
+ {e: -3.960081994545E-01, f:  2.0000},  # 00018
+ {e: -3.933307425167E-01, f:  2.0000},  # 00019
+ {e: -3.930661439639E-01, f:  2.0000},  # 00020
+ {e: -3.900745724392E-01, f:  2.0000},  # 00021
+ {e: -3.843272598980E-01, f:  2.0000},  # 00022
+ {e: -3.838798960229E-01, f:  2.0000},  # 00023
+ {e: -3.790131698710E-01, f:  2.0000},  # 00024
+ {e: -3.774806185314E-01, f:  2.0000},  # 00025
+ {e: -3.756996795960E-01, f:  2.0000},  # 00026
+ {e: -3.736646416617E-01, f:  2.0000},  # 00027
+ {e: -3.729341667640E-01, f:  2.0000},  # 00028
+ {e: -3.706465571512E-01, f:  2.0000},  # 00029
+ {e: -3.693790754974E-01, f:  2.0000},  # 00030
+ {e: -3.674357814154E-01, f:  2.0000},  # 00031
+ {e: -3.656321204017E-01, f:  2.0000},  # 00032
+ {e: -3.638297933260E-01, f:  2.0000},  # 00033
+ {e: -3.632358521877E-01, f:  2.0000},  # 00034
+ {e: -3.612541000024E-01, f:  2.0000},  # 00035
+ {e: -3.603042361072E-01, f:  2.0000},  # 00036
+ {e: -3.568549000736E-01, f:  2.0000},  # 00037
+ {e: -3.565980819011E-01, f:  2.0000},  # 00038
+ {e: -3.535573288862E-01, f:  2.0000},  # 00039
+ {e: -3.532781653016E-01, f:  2.0000},  # 00040
+ {e: -3.518230907295E-01, f:  2.0000},  # 00041
+ {e: -3.511089252148E-01, f:  2.0000},  # 00042
+ {e: -3.499954386940E-01, f:  2.0000},  # 00043
+ {e: -3.485752302179E-01, f:  2.0000},  # 00044
+ {e: -3.477387011518E-01, f:  2.0000},  # 00045
+ {e: -3.454100271054E-01, f:  2.0000},  # 00046
+ {e: -3.441292034848E-01, f:  2.0000},  # 00047
+ {e: -3.415347819971E-01, f:  2.0000},  # 00048
+ {e: -3.402095994055E-01, f:  2.0000},  # 00049
+ {e: -3.386026698173E-01, f:  2.0000},  # 00050
+ {e: -3.362362141400E-01, f:  2.0000},  # 00051
+ {e: -3.333265940899E-01, f:  2.0000},  # 00052
+ {e: -3.232788409675E-01, f:  2.0000},  # 00053
+ {e: -2.489218788658E-01, f:  2.0000},  # 00054
+ {e: -2.292155842374E-01, f:  2.0000},  # 00055
+ {e: -1.274681874714E-01, f:  2.0000},  # 00056
+ {e: -1.158977994923E-01, f:  2.0000},  # 00057
+ {e: -1.084247752130E-01, f:  2.0000},  # 00058
+ {e: -1.062948138841E-01, f:  2.0000},  # 00059
+ {e: -1.039694977352E-01, f:  2.0000},  # 00060
+ {e: -9.879619063600E-02, f:  2.0000},  # 00061
+ {e: -9.747509794804E-02, f:  2.0000},  # 00062
+ {e: -9.606337727677E-02, f:  2.0000},  # 00063
+ {e: -9.248375051426E-02, f:  2.0000},  # 00064
+ {e: -9.180388192879E-02, f:  2.0000},  # 00065
+ {e: -8.841772660127E-02, f:  2.0000},  # 00066
+ {e: -8.826488099858E-02, f:  2.0000},  # 00067
+ {e: -8.410072102700E-02, f:  2.0000},  # 00068
+ {e: -8.313956152542E-02, f:  2.0000},  # 00069
+ {e: -8.213258484120E-02, f:  2.0000},  # 00070
+ {e: -7.839095480837E-02, f:  2.0000},  # 00071
+ {e: -7.619377496664E-02, f:  2.0000},  # 00072
+ {e: -7.540828392687E-02, f:  2.0000},  # 00073
+ {e: -7.217661023389E-02, f:  2.0000},  # 00074
+ {e: -7.194050031076E-02, f:  2.0000},  # 00075
+ {e: -6.882835027263E-02, f:  2.0000},  # 00076
+ {e: -6.481183132109E-02, f:  2.0000},  # 00077
+ {e: -6.370900993012E-02, f:  2.0000},  # 00078
+ {e: -6.086479508291E-02, f:  2.0000},  # 00079
+ {e: -5.858462565794E-02, f:  2.0000},  # 00080
+ {e: -5.608576339694E-02, f:  2.0000},  # 00081
+ {e: -5.435975214196E-02, f:  2.0000},  # 00082
+ {e: -5.275346898232E-02, f:  2.0000},  # 00083
+ {e: -5.074501378594E-02, f:  2.0000},  # 00084
+ {e: -4.911805083211E-02, f:  2.0000},  # 00085
+ {e: -4.824321641614E-02, f:  2.0000},  # 00086
+ {e: -4.555615688764E-02, f:  2.0000},  # 00087
+ {e: -4.315537766496E-02, f:  2.0000},  # 00088
+ {e: -3.931555359808E-02, f:  2.0000},  # 00089
+ {e: -3.457513320018E-02, f:  2.0000},  # 00090
+ {e: -3.409028566863E-02, f:  2.0000},  # 00091
+ {e: -3.164749086564E-02, f:  2.0000},  # 00092
+ {e: -2.506414527961E-02, f:  2.0000},  # 00093
+ {e: -2.336812032583E-02, f:  2.0000},  # 00094
+ {e: -1.920550265202E-02, f:  2.0000},  # 00095
+ {e: -1.766470227711E-02, f:  2.0000},  # 00096
+ {e: -1.436957896168E-02, f:  2.0000},  # 00097
+ {e: -1.180785128490E-02, f:  2.0000},  # 00098
+ {e: -8.861833909793E-03, f:  2.0000},  # 00099
+ {e: -7.231465604785E-03, f:  2.0000},  # 00100
+ {e: -5.145744244364E-03, f:  2.0000},  # 00101
+ {e: -4.081388263936E-03, f:  2.0000},  # 00102
+ {e: -3.207824918840E-03, f:  2.0000},  # 00103
+ {e: -1.250549394297E-03, f:  2.0000},  # 00104
+ {e:  1.855073699946E-03, f:  2.0000},  # 00105
+ {e:  4.056962769330E-03, f:  2.0000},  # 00106
+ {e:  5.324728967372E-03, f:  2.0000},  # 00107
+ {e:  7.281825037635E-03, f:  2.0000},  # 00108
+ {e:  9.472562998501E-03, f:  2.0000},  # 00109
+ {e:  1.113914954270E-02, f:  2.0000},  # 00110
+ {e:  1.399032309972E-02, f:  2.0000},  # 00111
+ {e:  1.427434358886E-02, f:  2.0000},  # 00112
+ {e:  1.684423726134E-02, f:  2.0000},  # 00113
+ {e:  1.786228898308E-02, f:  2.0000},  # 00114
+ {e:  2.094740229032E-02, f:  2.0000},  # 00115
+ {e:  2.192146680719E-02, f:  2.0000},  # 00116
+ {e:  2.388568432783E-02, f:  2.0000},  # 00117
+ {e:  2.461166113853E-02, f:  2.0000},  # 00118
+ {e:  2.552485243138E-02, f:  2.0000},  # 00119
+ {e:  2.568642874678E-02, f:  2.0000},  # 00120
+ {e:  2.828207914343E-02, f:  2.0000},  # 00121
+ {e:  2.924343637033E-02, f:  2.0000},  # 00122
+ {e:  2.966934611656E-02, f:  2.0000},  # 00123
+ {e:  3.185170893626E-02, f:  2.0000},  # 00124
+ {e:  3.299672816492E-02, f:  2.0000},  # 00125
+ {e:  3.410318209795E-02, f:  2.0000},  # 00126
+ {e:  3.507804030091E-02, f:  2.0000},  # 00127
+ {e:  3.641766212470E-02, f:  2.0000},  # 00128
+ {e:  3.784061419136E-02, f:  2.0000},  # 00129
+ {e:  4.026309817475E-02, f:  2.0000},  # 00130
+ {e:  4.082480443777E-02, f:  2.0000},  # 00131
+ {e:  4.263308862752E-02, f:  2.0000},  # 00132
+ {e:  4.528806394008E-02, f:  2.0000},  # 00133
+ {e:  5.300311197264E-02, f:  2.0000},  # 00134
+ {e:  5.380134293012E-02, f:  2.0000},  # 00135
+ {e:  5.958600671686E-02, f:  2.0000},  # 00136
+ {e:  6.382150881951E-02, f:  2.0000},  # 00137
+ {e:  6.680173379241E-02, f:  2.0000},  # 00138
+ {e:  6.867086904387E-02, f:  2.0000},  # 00139
+ {e:  7.104725592207E-02, f:  2.0000},  # 00140
+ {e:  7.203150634961E-02, f:  2.0000},  # 00141
+ {e:  7.407520668150E-02, f:  2.0000},  # 00142
+ {e:  7.641053020157E-02, f:  2.0000},  # 00143
+ {e:  7.857999826118E-02, f:  2.0000},  # 00144
+ {e:  8.243516060196E-02, f:  2.0000},  # 00145
+ {e:  8.364069513571E-02, f:  2.0000},  # 00146
+ {e:  8.801442680596E-02, f:  2.0000},  # 00147
+ {e:  8.921430635206E-02, f:  2.0000},  # 00148
+ {e:  9.115214204839E-02, f:  2.0000},  # 00149
+ {e:  1.006367455702E-01, f:  2.0000},  # 00150
+ {e:  1.023627830572E-01, f:  2.0000},  # 00151
+ {e:  1.064077055302E-01, f:  2.0000},  # 00152
+ {e:  1.068432024782E-01, f:  2.0000},  # 00153
+ {e:  1.119761847079E-01, f:  2.0000},  # 00154
+ {e:  1.161326540496E-01, f:  2.0000},  # 00155
+ {e:  1.175003167095E-01, f:  2.0000},  # 00156
+ {e:  1.196717754245E-01, f:  2.0000},  # 00157
+ {e:  1.221719893136E-01, f:  2.0000},  # 00158
+ {e:  1.227702467754E-01, f:  2.0000},  # 00159
+ {e:  1.257700632818E-01, f:  2.0000},  # 00160
+ {e:  1.303953763693E-01, f:  2.0000},  # 00161
+ {e:  1.339924398112E-01, f:  2.0000},  # 00162
+ {e:  1.363894105810E-01, f:  2.0000},  # 00163
+ {e:  1.378570503831E-01, f:  2.0000},  # 00164
+ {e:  1.407894727097E-01, f:  2.0000},  # 00165
+ {e:  1.447720655398E-01, f:  2.0000},  # 00166
+ {e:  1.460746536675E-01, f:  2.0000},  # 00167
+ {e:  1.475015742308E-01, f:  2.0000},  # 00168
+ {e:  1.512884688098E-01, f:  2.0000},  # 00169
+ {e:  1.527609420048E-01, f:  2.0000},  # 00170
+ {e:  1.556545901871E-01, f:  2.0000},  # 00171
+ {e:  1.560841742796E-01, f:  2.0000},  # 00172
+ {e:  1.604026537155E-01, f:  2.0000},  # 00173
+ {e:  1.684982874937E-01, f:  2.0000},  # 00174
+ {e:  1.693968395176E-01, f:  2.0000},  # 00175
+ {e:  1.701798730606E-01, f:  2.0000},  # 00176
+ {e:  1.723515675682E-01, f:  2.0000},  # 00177
+ {e:  1.748756329921E-01, f:  2.0000},  # 00178
+ {e:  1.786408947834E-01, f:  2.0000},  # 00179
+ {e:  1.792509942780E-01, f:  2.0000},  # 00180
+ {e:  1.823420775855E-01, f:  2.0000},  # 00181
+ {e:  1.835753603122E-01, f:  2.0000},  # 00182
+ {e:  1.849165901732E-01, f:  2.0000},  # 00183
+ {e:  1.897653910629E-01, f:  2.0000},  # 00184
+ {e:  1.947101117901E-01, f:  2.0000},  # 00185
+ {e:  2.001380887082E-01, f:  2.0000},  # 00186
+ {e:  2.021284792053E-01, f:  2.0000},  # 00187
+ {e:  2.039752520380E-01, f:  2.0000},  # 00188
+ {e:  2.067093271287E-01, f:  2.0000},  # 00189
+ {e:  2.083714546766E-01, f:  2.0000},  # 00190
+ {e:  2.100916413558E-01, f:  2.0000},  # 00191
+ {e:  2.135063597525E-01, f:  2.0000},  # 00192
+ {e:  2.146262673020E-01, f:  2.0000},  # 00193
+ {e:  2.170422936157E-01, f:  2.0000},  # 00194
+ {e:  2.194212813363E-01, f:  2.0000},  # 00195
+ {e:  2.202732812203E-01, f:  2.0000},  # 00196
+ {e:  2.228901286528E-01, f:  2.0000},  # 00197
+ {e:  2.235004521713E-01, f:  2.0000},  # 00198
+ {e:  2.278142611847E-01, f:  2.0000},  # 00199
+ {e:  2.291481662890E-01, f:  2.0000},  # 00200
+ {e:  2.307498764040E-01, f:  2.0000},  # 00201
+ {e:  2.315845466086E-01, f:  2.0000},  # 00202
+ {e:  2.344684121288E-01, f:  2.0000},  # 00203
+ {e:  2.346583723352E-01, f:  2.0000},  # 00204
+ {e:  2.371682551622E-01, f:  2.0000},  # 00205
+ {e:  2.393331224773E-01, f:  2.0000},  # 00206
+ {e:  2.402002020809E-01, f:  2.0000},  # 00207
+ {e:  2.422962042815E-01, f:  2.0000},  # 00208
+ {e:  2.450956586659E-01, f:  2.0000},  # 00209
+ {e:  2.457536418115E-01, f:  2.0000},  # 00210
+ {e:  2.474408799051E-01, f:  2.0000},  # 00211
+ {e:  2.498255281386E-01, f:  2.0000},  # 00212
+ {e:  2.518437370720E-01, f:  2.0000},  # 00213
+ {e:  2.538123151208E-01, f:  2.0000},  # 00214
+ {e:  2.572997457561E-01, f:  2.0000},  # 00215
+ {e:  2.597546500865E-01, f:  2.0000},  # 00216
+ {e:  2.694152897870E-01, f:  2.0000},  # 00217
+ {e:  3.025628164683E-01, f:  2.0000},  # 00218
+ {e:  3.267262871657E-01, f:  2.0000},  # 00219
+ {e:  3.399947118314E-01, f:  2.0000},  # 00220
+ {e:  3.504300241636E-01, f:  0.0000},  # 00221
+ {e:  3.952546562797E-01, f:  0.0000},  # 00222
+ {e:  4.536229755820E-01, f:  0.0000},  # 00223
+ {e:  4.949894492547E-01, f:  0.0000},  # 00224
+ {e:  4.990073960680E-01, f:  0.0000},  # 00225
+ {e:  5.003445007295E-01, f:  0.0000},  # 00226
+ {e:  5.070770470095E-01, f:  0.0000},  # 00227
+ {e:  5.121893909498E-01, f:  0.0000},  # 00228
+ {e:  5.132464617524E-01, f:  0.0000},  # 00229
+ {e:  5.159419338967E-01, f:  0.0000},  # 00230
+ {e:  5.173184296573E-01, f:  0.0000},  # 00231
+ {e:  5.203364605373E-01, f:  0.0000},  # 00232
+ {e:  5.222617919161E-01, f:  0.0000},  # 00233
+ {e:  5.236486699414E-01, f:  0.0000},  # 00234
+ {e:  5.251964608402E-01, f:  0.0000},  # 00235
+ {e:  5.274303855830E-01, f:  0.0000},  # 00236
+ {e:  5.296127249773E-01, f:  0.0000},  # 00237
+ {e:  5.327398314659E-01, f:  0.0000},  # 00238
+ {e:  5.338646744074E-01, f:  0.0000},  # 00239
+ {e:  5.380917550825E-01, f:  0.0000},  # 00240
+ {e:  5.407166791697E-01, f:  0.0000},  # 00241
+ {e:  5.426355338328E-01, f:  0.0000},  # 00242
+ {e:  5.458057396282E-01, f:  0.0000},  # 00243
+ {e:  5.482326341146E-01, f:  0.0000},  # 00244
+ {e:  5.514060228298E-01, f:  0.0000},  # 00245
+ {e:  5.528609886200E-01, f:  0.0000},  # 00246
+ {e:  5.537556234626E-01, f:  0.0000},  # 00247
+ {e:  5.558518315841E-01, f:  0.0000},  # 00248
+ {e:  5.569917457254E-01, f:  0.0000},  # 00249
+ {e:  5.591543809596E-01, f:  0.0000},  # 00250
+ {e:  5.610624419225E-01, f:  0.0000},  # 00251
+ {e:  5.631017460140E-01, f:  0.0000},  # 00252
+ {e:  5.686103538366E-01, f:  0.0000},  # 00253
+ {e:  5.717328971733E-01, f:  0.0000},  # 00254
+ {e:  5.771128586757E-01, f:  0.0000},  # 00255
+ {e:  5.810522231724E-01, f:  0.0000},  # 00256
+ {e:  5.897339833557E-01, f:  0.0000},  # 00257
+ {e:  5.973544480218E-01, f:  0.0000},  # 00258
+ {e:  6.010506419872E-01, f:  0.0000},  # 00259
+ {e:  6.033948550189E-01, f:  0.0000},  # 00260
+ {e:  6.051947820713E-01, f:  0.0000},  # 00261
+ {e:  6.076742403014E-01, f:  0.0000},  # 00262
+ {e:  6.097979532339E-01, f:  0.0000},  # 00263
+ {e:  6.124697646971E-01, f:  0.0000},  # 00264
+ {e:  6.183951323900E-01, f:  0.0000},  # 00265
+ {e:  6.207542098901E-01, f:  0.0000},  # 00266
+ {e:  6.260284187914E-01, f:  0.0000},  # 00267
+ {e:  6.363435897584E-01, f:  0.0000},  # 00268
+ {e:  6.431947407446E-01, f:  0.0000},  # 00269
+ {e:  6.511454198668E-01, f:  0.0000},  # 00270
+ {e:  6.564998554723E-01, f:  0.0000},  # 00271
+ {e:  6.589371780472E-01, f:  0.0000},  # 00272
+ {e:  6.674652995968E-01, f:  0.0000},  # 00273
+ {e:  6.713478986233E-01, f:  0.0000},  # 00274
+ {e:  6.784553373891E-01, f:  0.0000},  # 00275
+ {e:  6.843745545059E-01, f:  0.0000},  # 00276
+ {e:  6.928023399911E-01, f:  0.0000},  # 00277
+ {e:  7.004290926209E-01, f:  0.0000},  # 00278
+ {e:  7.516109686703E-01, f:  0.0000},  # 00279
+ {e:  7.718672888741E-01, f:  0.0000},  # 00280
+ {e:  7.789133979526E-01, f:  0.0000},  # 00281
+ {e:  7.871129253526E-01, f:  0.0000},  # 00282
+ {e:  7.928475628524E-01, f:  0.0000},  # 00283
+ {e:  7.954736085225E-01, f:  0.0000},  # 00284
+ {e:  7.969354955166E-01, f:  0.0000},  # 00285
+ {e:  8.021211334671E-01, f:  0.0000},  # 00286
+ {e:  8.045167636102E-01, f:  0.0000},  # 00287
+ {e:  8.064741743591E-01, f:  0.0000},  # 00288
+ {e:  8.094785280914E-01, f:  0.0000},  # 00289
+ {e:  8.113588444910E-01, f:  0.0000},  # 00290
+ {e:  8.120693980663E-01, f:  0.0000},  # 00291
+ {e:  8.131777704976E-01, f:  0.0000},  # 00292
+ {e:  8.142783207762E-01, f:  0.0000},  # 00293
+ {e:  8.156277334652E-01, f:  0.0000},  # 00294
+ {e:  8.165625327163E-01, f:  0.0000},  # 00295
+ {e:  8.192120736989E-01, f:  0.0000},  # 00296
+ {e:  8.212637617800E-01, f:  0.0000},  # 00297
+ {e:  8.226645357442E-01, f:  0.0000},  # 00298
+ {e:  8.245688449675E-01, f:  0.0000},  # 00299
+ {e:  8.260578447416E-01, f:  0.0000},  # 00300
+ {e:  8.267004408559E-01, f:  0.0000},  # 00301
+ {e:  8.276058748654E-01, f:  0.0000},  # 00302
+ {e:  8.301908959293E-01, f:  0.0000},  # 00303
+ {e:  8.310460137039E-01, f:  0.0000},  # 00304
+ {e:  8.341287521071E-01, f:  0.0000},  # 00305
+ {e:  8.354510942505E-01, f:  0.0000},  # 00306
+ {e:  8.359886930378E-01, f:  0.0000},  # 00307
+ {e:  8.394974461688E-01, f:  0.0000},  # 00308
+ {e:  8.409701555970E-01, f:  0.0000},  # 00309
+ {e:  8.417866025385E-01, f:  0.0000},  # 00310
+ {e:  8.439918279967E-01, f:  0.0000},  # 00311
+ {e:  8.446939129812E-01, f:  0.0000},  # 00312
+ {e:  8.477229984823E-01, f:  0.0000},  # 00313
+ {e:  8.496888118398E-01, f:  0.0000},  # 00314
+ {e:  8.502999971479E-01, f:  0.0000},  # 00315
+ {e:  8.512670380539E-01, f:  0.0000},  # 00316
+ {e:  8.526109083072E-01, f:  0.0000},  # 00317
+ {e:  8.539473882436E-01, f:  0.0000},  # 00318
+ {e:  8.573756592016E-01, f:  0.0000},  # 00319
+ {e:  8.599969891861E-01, f:  0.0000},  # 00320
+ {e:  8.605703731478E-01, f:  0.0000},  # 00321
+ {e:  8.635823404542E-01, f:  0.0000},  # 00322
+ {e:  8.655900677974E-01, f:  0.0000},  # 00323
+ {e:  8.700439064923E-01, f:  0.0000},  # 00324
+ {e:  8.713374060092E-01, f:  0.0000},  # 00325
+ {e:  8.730589856991E-01, f:  0.0000},  # 00326
+ {e:  8.751161803399E-01, f:  0.0000},  # 00327
+ {e:  8.759657058026E-01, f:  0.0000},  # 00328
+ {e:  8.797428153432E-01, f:  0.0000},  # 00329
+ {e:  8.823998405267E-01, f:  0.0000},  # 00330
+ {e:  8.857067471262E-01, f:  0.0000},  # 00331
+ {e:  8.875825236040E-01, f:  0.0000},  # 00332
+ {e:  8.918088392119E-01, f:  0.0000},  # 00333
+ {e:  8.944513568066E-01, f:  0.0000},  # 00334
+ {e:  8.989335453781E-01, f:  0.0000},  # 00335
+ {e:  9.015429574580E-01, f:  0.0000},  # 00336
+ {e:  9.038444514849E-01, f:  0.0000},  # 00337
+ {e:  9.058959370238E-01, f:  0.0000},  # 00338
+ {e:  9.078989683861E-01, f:  0.0000},  # 00339
+ {e:  9.087253895893E-01, f:  0.0000},  # 00340
+ {e:  9.113823153773E-01, f:  0.0000},  # 00341
+ {e:  9.136420434365E-01, f:  0.0000},  # 00342
+ {e:  9.154275571149E-01, f:  0.0000},  # 00343
+ {e:  9.175751636656E-01, f:  0.0000},  # 00344
+ {e:  9.240682343424E-01, f:  0.0000},  # 00345
+ {e:  9.262657513915E-01, f:  0.0000},  # 00346
+ {e:  9.285651624718E-01, f:  0.0000},  # 00347
+ {e:  9.321618265300E-01, f:  0.0000},  # 00348
+ {e:  9.340034523967E-01, f:  0.0000},  # 00349
+ {e:  9.411371124595E-01, f:  0.0000},  # 00350
+ {e:  9.431277338865E-01, f:  0.0000},  # 00351
+ {e:  9.464327062002E-01, f:  0.0000},  # 00352
+ {e:  9.489030996135E-01, f:  0.0000},  # 00353
+ {e:  9.502435077103E-01, f:  0.0000},  # 00354
+ {e:  9.528866481835E-01, f:  0.0000},  # 00355
+ {e:  9.548824661825E-01, f:  0.0000},  # 00356
+ {e:  9.609650450113E-01, f:  0.0000},  # 00357
+ {e:  9.645249156413E-01, f:  0.0000},  # 00358
+ {e:  9.662381181762E-01, f:  0.0000},  # 00359
+ {e:  9.674355127692E-01, f:  0.0000},  # 00360
+ {e:  9.691640054201E-01, f:  0.0000},  # 00361
+ {e:  9.724800511595E-01, f:  0.0000},  # 00362
+ {e:  9.745001150390E-01, f:  0.0000},  # 00363
+ {e:  9.779615703237E-01, f:  0.0000},  # 00364
+ {e:  9.821183296212E-01, f:  0.0000},  # 00365
+ {e:  9.832273939870E-01, f:  0.0000},  # 00366
+ {e:  9.835754657207E-01, f:  0.0000},  # 00367
+ {e:  9.877289038656E-01, f:  0.0000},  # 00368
+ {e:  9.900349929502E-01, f:  0.0000},  # 00369
+ {e:  9.907214233463E-01, f:  0.0000},  # 00370
+ {e:  9.943542694207E-01, f:  0.0000},  # 00371
+ {e:  9.963545803518E-01, f:  0.0000},  # 00372
+ {e:  9.967692484529E-01, f:  0.0000},  # 00373
+ {e:  9.988812422877E-01, f:  0.0000},  # 00374
+ {e:  1.000923191810E+00, f:  0.0000},  # 00375
+ {e:  1.001831519636E+00, f:  0.0000},  # 00376
+ {e:  1.004140527720E+00, f:  0.0000},  # 00377
+ {e:  1.006442840281E+00, f:  0.0000},  # 00378
+ {e:  1.007867427475E+00, f:  0.0000},  # 00379
+ {e:  1.009430393554E+00, f:  0.0000},  # 00380
+ {e:  1.011207233184E+00, f:  0.0000},  # 00381
+ {e:  1.014059391650E+00, f:  0.0000},  # 00382
+ {e:  1.015021333941E+00, f:  0.0000},  # 00383
+ {e:  1.016871321286E+00, f:  0.0000},  # 00384
+ {e:  1.018334369994E+00, f:  0.0000},  # 00385
+ {e:  1.019836737930E+00, f:  0.0000},  # 00386
+ {e:  1.021058219909E+00, f:  0.0000},  # 00387
+ {e:  1.022598502442E+00, f:  0.0000},  # 00388
+ {e:  1.027589290170E+00, f:  0.0000},  # 00389
+ {e:  1.028798354506E+00, f:  0.0000},  # 00390
+ {e:  1.028935740198E+00, f:  0.0000},  # 00391
+ {e:  1.033855364348E+00, f:  0.0000},  # 00392
+ {e:  1.039022210832E+00, f:  0.0000},  # 00393
+ {e:  1.043421604413E+00, f:  0.0000},  # 00394
+ {e:  1.047614038987E+00, f:  0.0000},  # 00395
+ {e:  1.050012165400E+00, f:  0.0000},  # 00396
+ {e:  1.051359811971E+00, f:  0.0000},  # 00397
+ {e:  1.051895128319E+00, f:  0.0000},  # 00398
+ {e:  1.059350110463E+00, f:  0.0000},  # 00399
+ {e:  1.061188607967E+00, f:  0.0000},  # 00400
+ {e:  1.067869475612E+00, f:  0.0000},  # 00401
+ {e:  1.069422192005E+00, f:  0.0000},  # 00402
+ {e:  1.073520856181E+00, f:  0.0000},  # 00403
+ {e:  1.077480453326E+00, f:  0.0000},  # 00404
+ {e:  1.083510476030E+00, f:  0.0000},  # 00405
+ {e:  1.086280104949E+00, f:  0.0000},  # 00406
+ {e:  1.087404184646E+00, f:  0.0000},  # 00407
+ {e:  1.091850205433E+00, f:  0.0000},  # 00408
+ {e:  1.096823343619E+00, f:  0.0000},  # 00409
+ {e:  1.099523814708E+00, f:  0.0000},  # 00410
+ {e:  1.103181490667E+00, f:  0.0000},  # 00411
+ {e:  1.105412471573E+00, f:  0.0000},  # 00412
+ {e:  1.111061416554E+00, f:  0.0000},  # 00413
+ {e:  1.115881131358E+00, f:  0.0000},  # 00414
+ {e:  1.117389205777E+00, f:  0.0000},  # 00415
+ {e:  1.121598656871E+00, f:  0.0000},  # 00416
+ {e:  1.124197427172E+00, f:  0.0000},  # 00417
+ {e:  1.124288136295E+00, f:  0.0000},  # 00418
+ {e:  1.130292617927E+00, f:  0.0000},  # 00419
+ {e:  1.132041470415E+00, f:  0.0000},  # 00420
+ {e:  1.134757246983E+00, f:  0.0000},  # 00421
+ {e:  1.137426804032E+00, f:  0.0000},  # 00422
+ {e:  1.139773120568E+00, f:  0.0000},  # 00423
+ {e:  1.147058218735E+00, f:  0.0000},  # 00424
+ {e:  1.155546301992E+00, f:  0.0000},  # 00425
+ {e:  1.157470412129E+00, f:  0.0000},  # 00426
+ {e:  1.164898520794E+00, f:  0.0000},  # 00427
+ {e:  1.172764846216E+00, f:  0.0000},  # 00428
+ {e:  1.175284928896E+00, f:  0.0000},  # 00429
+ {e:  1.178069357071E+00, f:  0.0000},  # 00430
+ {e:  1.183856118737E+00, f:  0.0000},  # 00431
+ {e:  1.185829627230E+00, f:  0.0000},  # 00432
+ {e:  1.187775269377E+00, f:  0.0000},  # 00433
+ {e:  1.197697255890E+00, f:  0.0000},  # 00434
+ {e:  1.205677631302E+00, f:  0.0000},  # 00435
+ {e:  1.217481786454E+00, f:  0.0000},  # 00436
+ {e:  1.218839240316E+00, f:  0.0000},  # 00437
+ {e:  1.244306965491E+00, f:  0.0000},  # 00438
+ {e:  1.312000715618E+00, f:  0.0000},  # 00439
+ {e:  1.600205531056E+00, f:  0.0000}] # 00440
     #========================================================================= final results
    self consistency summary:
    -  {iter:  1, 
- Energies: {Ekin:  7.86410141900E+02, Epot: -8.67644415266E+02, Enl:  1.95364219931E+02, 
+ Energies: {Ekin:  8.86782969395E+02, Epot: -8.23615886802E+02, Enl:  9.85434466839E+01, 
               EH: -3.79837551520E+02,  EXC: -2.72897630881E+02, EvXC: -2.99475395230E+02}, 
         iter low:  1,            delta out:  1.727E-06, 
-          energy: -6.89846037207916424E+02,                       D:  0.000E+00,  #FINAL
+          energy: -6.89846037207947347E+02,                       D:  0.000E+00,  #FINAL
  }
- Total charge                          :  4.399987569182E+02
+ Total charge                          :  4.399987753847E+02
   #---------------------------------------------------------------------- Forces Calculation
  Poisson Solver:
    BC                                  : Surface
    Box                                 :  [  96,  63,  96 ]
-   MPI tasks                           :  2
+   MPI tasks                           :  6
  Multipole analysis origin             :  [  1.676851E+01,  5.536220E+00,  1.633463E+01 ]
  Electric Dipole Moment (AU):
-   P vector                            :  [ -4.162784E+01, -3.511120E+00,  1.253724E+02 ]
-   norm(P)                             :  1.32149366E+02
+   P vector                            :  [ -6.850712E+01, -3.482914E+00,  9.023599E+01 ]
+   norm(P)                             :  1.13348535E+02
  Electric Dipole Moment (Debye):
-   P vector                            :  [ -1.058074E+02, -8.924376E+00,  3.186649E+02 ]
-   norm(P)                             :  3.35890152E+02
- Spreads of the electronic density (AU):  [  9.484318E+00,  7.321418E-01,  9.397358E+00 ]
+   P vector                            :  [ -1.741277E+02, -8.852684E+00,  2.293570E+02 ]
+   norm(P)                             :  2.88103211E+02
+ Spreads of the electronic density (AU):  [  9.48937E+00,  7.341720E-01,  9.428379E+00 ]
  Calculate local forces                :  Yes
  Calculate NLCC forces                 :  Yes
  Calculate Non Local forces            :  Yes
@@ -2096,139 +2229,139 @@
  - density optimization not converged
   #-------------------------------------------------------------------- Timing for root process
  Timings for root process:
-   CPU time (s)                        :  246.25
-   Elapsed time (s)                    :  150.38
+   CPU time (s)                        :  131.65
+   Elapsed time (s)                    :  33.25
  BigDFT infocode                       :  0
- Average noise forces: {x:  5.32669317E-01, y:  8.01494359E-01, z:  1.53620711E-02, 
-                    total:  9.62478987E-01}
- Clean forces norm (Ha/Bohr): {maxval:  8.658304091962E-01, fnrm2:  4.618724181797E+00}
- Raw forces norm (Ha/Bohr): {maxval:  8.706746689067E-01, fnrm2:  5.261117388751E+00}
+ Average noise forces: {x:  5.82847064E-01, y:  8.05280533E-01, z:  1.79065546E-01, 
+                    total:  1.01007520E+00}
+ Clean forces norm (Ha/Bohr): {maxval:  6.689803810978E-01, fnrm2:  3.398465629341E+00}
+ Raw forces norm (Ha/Bohr): {maxval:  6.739422050625E-01, fnrm2:  4.046942365803E+00}
   #------------------------------------------------------------------------------ Atomic Forces
  Atomic Forces (Ha/Bohr):
- -  {N: [ 6.484639611989E-01, -5.632130889792E-02,  2.257075556320E-01]} # 0001
- -  {N: [ 7.118832875789E-01,  3.480190654965E-01,  1.297598927093E-01]} # 0002
- -  {N: [ 3.529600424084E-01, -6.600170438582E-03, -2.355393633727E-02]} # 0003
- -  {N: [ 2.114743817676E-01,  1.585287370449E-02, -4.795732106291E-02]} # 0004
- -  {N: [ 1.923935160793E-01, -1.046920738696E-02,  1.183894659787E-02]} # 0005
- -  {N: [-2.934088100443E-02, -2.761525247392E-02,  3.371483420704E-01]} # 0006
- -  {B: [-3.402536899599E-02, -3.004319333570E-02,  8.065250364299E-02]} # 0007
- -  {B: [-4.186800378425E-02, -2.079136373873E-02,  3.125301544048E-01]} # 0008
- -  {B: [-1.104860524253E-02, -4.226654292111E-02,  5.070371973446E-02]} # 0009
- -  {B: [-6.405535956058E-03, -4.456800123486E-02,  6.216763909962E-02]} # 0010
- -  {B: [ 6.398154457317E-03, -4.881231566015E-02,  8.966030018513E-02]} # 0011
- -  {B: [ 1.447626671104E-01, -4.441685769984E-02,  2.609078876762E-01]} # 0012
- -  {N: [-6.418257155094E-02,  2.780777327296E-02,  1.016859221509E-01]} # 0013
- -  {N: [ 3.515160060024E-02, -3.136061350712E-02,  6.662361576183E-02]} # 0014
- -  {N: [ 4.082648940323E-02,  3.247272153815E-02,  2.917910397298E-02]} # 0015
- -  {N: [ 4.983713952508E-02, -9.837200692412E-03,  2.923142579690E-02]} # 0016
- -  {N: [ 1.617721403408E-01, -6.330818775233E-03,  5.356842102877E-02]} # 0017
- -  {N: [ 8.604510902703E-01,  1.682910594889E-02, -9.488413952992E-02]} # 0018
- -  {N: [-7.146560056356E-01,  6.867346601986E-02, -4.885386906107E-02]} # 0019
- -  {B: [-6.132703567916E-02, -3.206739799678E-02, -1.980224704751E-02]} # 0020
- -  {B: [ 5.368669687202E-04, -4.144095883430E-02, -3.278681318553E-03]} # 0021
- -  {B: [ 3.187853626308E-02, -3.982244597850E-02,  2.590064003298E-02]} # 0022
- -  {B: [ 8.896121077361E-02, -4.631457489104E-02,  2.440263652480E-02]} # 0023
- -  {B: [-1.661488532365E-01, -3.326293346854E-02, -1.446555422156E-01]} # 0024
- -  {B: [ 1.211851989139E-01, -4.679881477939E-02,  9.601061278332E-03]} # 0025
- -  {B: [ 1.476948267305E-01, -2.736068193418E-02, -1.867263876260E-01]} # 0026
- -  {N: [ 6.457011519985E-02,  2.153887719212E-01, -8.978668360473E-02]} # 0027
- -  {N: [ 9.560416322051E-02, -2.572844820508E-02, -3.680040797391E-02]} # 0028
- -  {N: [-4.896021003997E-02,  2.073513839310E-01, -8.412052426745E-02]} # 0029
- -  {N: [ 1.245111222071E-01,  3.355834104833E-02, -2.065142752617E-02]} # 0030
- -  {N: [ 1.577012043537E-01,  1.450549762923E-02, -4.363172499332E-02]} # 0031
- -  {N: [ 2.215489668838E-01, -2.198800832401E-02, -1.281054290544E-01]} # 0032
- -  {N: [-4.548049847246E-03,  2.233298156850E-01, -1.961379252472E-01]} # 0033
- -  {B: [ 2.771241854086E-02, -3.291811135499E-02, -2.875171542633E-02]} # 0034
- -  {B: [ 1.729617680556E-02, -3.528697713199E-02, -1.070147571562E-02]} # 0035
- -  {B: [ 3.598539715392E-03, -3.953720633981E-02,  3.405829911562E-02]} # 0036
- -  {B: [ 9.761156015517E-03, -2.873385584659E-02, -2.021330484802E-02]} # 0037
- -  {B: [ 2.770543198826E-04, -4.108148601360E-02,  2.915766955237E-02]} # 0038
- -  {B: [ 7.691166902698E-04, -4.842271828057E-02, -8.710716675664E-04]} # 0039
- -  {B: [-5.584869166925E-02, -5.799511685366E-02, -2.578710024089E-02]} # 0040
- -  {N: [-4.871760296557E-02,  1.825496169509E-01,  6.400186210708E-02]} # 0041
- -  {N: [ 1.060363182935E-01, -1.346181824656E-02,  4.882350709234E-02]} # 0042
- -  {N: [ 8.043210543151E-02,  2.019845344299E-01, -1.894038143730E-02]} # 0043
- -  {N: [ 6.412219314558E-02,  5.916909478000E-03,  1.456785400094E-02]} # 0044
- -  {N: [ 4.722053104130E-02, -8.427939187111E-03, -3.314526076867E-02]} # 0045
- -  {N: [ 4.753092448123E-02, -2.243792842832E-02, -1.065589322394E-01]} # 0046
- -  {N: [ 1.160722272820E-01,  1.843016758419E-01,  5.735087130152E-03]} # 0047
- -  {B: [-4.481700365095E-02, -2.953172927473E-02,  5.882163306730E-03]} # 0048
- -  {B: [ 7.339534091376E-03, -2.751971633099E-02,  2.060295131249E-02]} # 0049
- -  {B: [-1.205819610001E-02, -2.576104502745E-02,  1.477429992002E-02]} # 0050
- -  {B: [ 3.354906952178E-02, -3.479558136268E-02,  2.724542177470E-02]} # 0051
- -  {B: [ 7.194342393186E-02, -4.526343931358E-02, -2.122047535230E-03]} # 0052
- -  {B: [ 4.489540110064E-02, -2.445021833520E-02, -1.538986573847E-03]} # 0053
- -  {B: [ 2.046259548477E-02, -4.668549665131E-02,  2.922269068151E-02]} # 0054
- -  {N: [ 6.688419773511E-02,  1.869493466278E-02, -7.676050319817E-02]} # 0055
- -  {N: [ 1.122857182944E-01,  4.203676854711E-02, -1.047541095808E-01]} # 0056
- -  {N: [ 5.392444571193E-02,  2.003454169473E-01, -1.747916297194E-02]} # 0057
- -  {N: [ 1.223110473736E-01,  1.942489434177E-02, -6.719750616827E-02]} # 0058
- -  {N: [ 1.005886970937E-01, -2.306609871925E-02, -4.040704390389E-02]} # 0059
- -  {N: [ 4.607445118786E-02,  1.990493948104E-01,  1.535985969975E-02]} # 0060
- -  {N: [-2.413565803006E-02,  2.221883488913E-01,  3.804428837328E-02]} # 0061
- -  {B: [ 4.161194816336E-02, -3.649333626997E-02,  1.733762381675E-02]} # 0062
- -  {B: [ 1.410572841536E-02, -3.399604656898E-02,  2.123079157243E-02]} # 0063
- -  {B: [-5.070734014209E-03, -3.863034083951E-02,  2.856555098799E-02]} # 0064
- -  {B: [ 6.273890165783E-02, -4.472988279066E-02,  8.629441720672E-03]} # 0065
- -  {B: [-2.773637542454E-02, -4.504567097866E-02,  1.872596702423E-02]} # 0066
- -  {B: [ 2.062555407530E-02, -3.409355854578E-02,  2.464256352032E-02]} # 0067
- -  {B: [-3.537536497505E-02, -4.083188353303E-02,  1.149526370928E-02]} # 0068
- -  {N: [ 1.589277567925E-02,  1.549056435239E-02,  4.927810620776E-02]} # 0069
- -  {N: [ 5.483302433532E-02, -7.587299668452E-02,  2.358100230573E-02]} # 0070
- -  {N: [ 6.588711341002E-02,  6.370696858412E-03, -1.471359348837E-02]} # 0071
- -  {N: [ 2.870374857898E-02, -1.108730822469E-02, -6.781795119117E-02]} # 0072
- -  {N: [ 1.176391343293E-01, -2.105876998825E-02,  1.406549008943E-02]} # 0073
- -  {N: [ 1.323256755653E-01,  3.787763635982E-02, -1.152940119906E-01]} # 0074
- -  {N: [ 1.060579875291E-01,  2.323047697381E-02, -2.073037635973E-02]} # 0075
- -  {B: [ 5.439272878045E-02, -4.282691320273E-02,  3.433930372618E-03]} # 0076
- -  {B: [-4.180337341451E-02, -2.866313328337E-02,  3.231083135977E-02]} # 0077
- -  {B: [ 1.405978879165E-02, -3.722800644650E-02,  2.532795193034E-02]} # 0078
- -  {B: [ 4.847490778805E-02, -4.462763391614E-02, -4.722559276796E-03]} # 0079
- -  {B: [-2.203282811454E-02, -4.369684851007E-02,  4.020667398451E-02]} # 0080
- -  {B: [ 1.847166175970E-02, -2.852939360118E-02,  4.854150528122E-02]} # 0081
- -  {B: [ 3.387714016307E-02, -2.162053968898E-02,  2.758857673944E-02]} # 0082
- -  {N: [ 7.170238609181E-02, -2.879012353685E-02, -8.594171272864E-02]} # 0083
- -  {N: [ 1.112481187823E-01,  3.904014812731E-02, -1.307787716383E-01]} # 0084
- -  {N: [ 8.388796946459E-02,  2.374522747571E-02, -1.264212842917E-01]} # 0085
- -  {N: [ 6.530222689089E-02, -1.791938529502E-03, -3.586308145274E-02]} # 0086
- -  {N: [ 1.239657988426E-01, -3.611230597665E-02,  7.490545258954E-02]} # 0087
- -  {N: [ 6.688931460460E-02, -2.508118147803E-02,  1.774207466676E-02]} # 0088
- -  {N: [ 1.267903178809E-02, -2.745376703669E-02, -5.301440110247E-03]} # 0089
- -  {B: [-8.077558638623E-02, -4.738774866549E-02, -1.919631760154E-02]} # 0090
- -  {B: [-1.412980261577E-02, -2.947392083553E-02,  3.988422442991E-02]} # 0091
- -  {B: [ 1.479828287866E-02, -3.116588119501E-02,  4.645728248655E-02]} # 0092
- -  {B: [ 3.819122784077E-02, -3.963911749995E-02,  2.628808914486E-02]} # 0093
- -  {B: [ 6.482551901494E-02, -3.040358973227E-02,  4.860623967398E-02]} # 0094
- -  {B: [ 7.848648854735E-02, -3.311235679882E-02,  3.076174109583E-02]} # 0095
- -  {B: [-2.582131395585E-03, -4.305321224552E-02, -9.416703803603E-02]} # 0096
- -  {N: [-6.690288028701E-02, -6.290729942804E-03, -3.154935028684E-01]} # 0097
- -  {N: [ 1.071987813299E-03,  1.276856842580E-02, -1.039908533798E-02]} # 0098
- -  {N: [ 2.173035964999E-02, -7.408333364585E-02,  4.572164932111E-02]} # 0099
- -  {N: [-7.983681173027E-03, -3.302532137604E-02,  7.803090740274E-02]} # 0100
- -  {N: [ 7.411927514882E-02, -2.659258575437E-02,  6.128839793972E-02]} # 0101
- -  {N: [ 1.274765289744E-01,  1.721319665424E-02,  9.985084311818E-02]} # 0102
- -  {N: [ 2.781636889076E-01,  1.939089212407E-02, -1.702365105937E-01]} # 0103
- -  {B: [-2.205602451288E-01, -4.304121678658E-02,  4.854924361117E-02]} # 0104
- -  {B: [-2.223165563458E-02, -4.245818003345E-02,  6.836613494743E-02]} # 0105
- -  {B: [ 1.561653931144E-02, -3.868514091241E-02,  4.353060331474E-02]} # 0106
- -  {B: [-8.091464567191E-03, -4.164955840831E-02,  2.057205449952E-02]} # 0107
- -  {B: [-8.896177828948E-02, -5.202350571093E-02, -4.839216169465E-02]} # 0108
- -  {B: [-2.815158099041E-01, -1.411233063616E-02, -1.563403500721E-01]} # 0109
- -  {B: [ 1.290183211805E-01, -2.135581476553E-02, -8.715857195371E-02]} # 0110
- Energy (Hartree)                      : -6.89846037207916424E+02
- Force Norm (Hartree/Bohr)             :  2.14912172335503193E+00
+ -  {N: [ 6.376714075879E-01, -5.785355992811E-02,  1.938114853210E-01]} # 0001
+ -  {N: [ 5.217984763409E-01,  3.289362610639E-01, -1.315992661642E-01]} # 0002
+ -  {N: [ 3.446724961629E-01, -6.423040408456E-03, -3.723401975087E-02]} # 0003
+ -  {N: [ 2.197922686141E-01,  1.600217062167E-02, -6.674599782776E-02]} # 0004
+ -  {N: [ 2.661867572746E-01, -1.224954896175E-02, -6.023676282168E-02]} # 0005
+ -  {N: [ 5.937518233337E-01, -3.373543052103E-02, -1.874402973550E-01]} # 0006
+ -  {B: [ 1.082096070858E-02, -3.002145418315E-02,  3.914444691719E-02]} # 0007
+ -  {B: [ 1.701295329846E-01, -1.474645355787E-02,  2.250533369155E-02]} # 0008
+ -  {B: [ 1.462121728251E-03, -4.148840120863E-02,  3.690184717920E-02]} # 0009
+ -  {B: [ 1.328923986716E-03, -4.396301019628E-02,  4.836972769905E-02]} # 0010
+ -  {B: [ 4.106183394848E-03, -4.838275703512E-02,  3.956580486079E-02]} # 0011
+ -  {B: [-3.016430824925E-02, -4.583017282846E-02, -9.822068867703E-02]} # 0012
+ -  {N: [ 1.365611843545E-01,  2.196222316589E-02,  3.169133445292E-02]} # 0013
+ -  {N: [ 7.909985204560E-02, -3.168560186755E-02,  4.201090657543E-02]} # 0014
+ -  {N: [ 5.546934669729E-02,  3.168576319797E-02,  1.429025043618E-02]} # 0015
+ -  {N: [ 4.532551782243E-02, -1.124877174572E-02, -3.299972023752E-03]} # 0016
+ -  {N: [ 2.972574945970E-02, -6.399855095091E-03, -6.324397511544E-02]} # 0017
+ -  {N: [ 1.193620170925E-01, -5.957137030938E-02, -2.531930133078E-01]} # 0018
+ -  {N: [-9.030377974155E-02,  1.822994575985E-01, -1.095102117581E-01]} # 0019
+ -  {B: [ 3.121583044114E-02, -3.009421263745E-02,  8.946622560068E-03]} # 0020
+ -  {B: [ 2.619657824632E-02, -4.072778699982E-02, -2.775941500298E-03]} # 0021
+ -  {B: [ 3.977076180766E-02, -3.946278471330E-02,  2.419583953421E-02]} # 0022
+ -  {B: [ 7.872282644398E-02, -4.592562392032E-02,  1.861826467548E-02]} # 0023
+ -  {B: [-3.327416594890E-02, -1.712999424771E-02,  1.847580555051E-01]} # 0024
+ -  {B: [ 4.583099166153E-02, -4.617257723252E-02,  1.700712895003E-02]} # 0025
+ -  {B: [ 2.405794921680E-02, -2.834756791579E-02,  1.019257372446E-01]} # 0026
+ -  {N: [ 1.288927876678E-01,  2.089558616883E-01, -7.555549663341E-02]} # 0027
+ -  {N: [ 1.176584179849E-01, -2.630559142680E-02, -3.887473871447E-02]} # 0028
+ -  {N: [ 1.091927465456E-01,  2.037580311930E-01,  6.428739338846E-02]} # 0029
+ -  {N: [ 1.237337285996E-01,  3.220834829150E-02, -2.577577516191E-02]} # 0030
+ -  {N: [ 1.133740402198E-01,  1.291680595695E-02, -4.251029704828E-02]} # 0031
+ -  {N: [ 7.057060954749E-02, -2.260160059933E-02, -6.154027649404E-03]} # 0032
+ -  {N: [-2.929043204643E-02,  2.287443578958E-01,  1.253845568083E-01]} # 0033
+ -  {B: [ 5.086794114268E-02, -3.118191192777E-02, -1.209576523923E-02]} # 0034
+ -  {B: [ 2.663917560793E-02, -3.410213974375E-02, -4.445537441186E-03]} # 0035
+ -  {B: [ 3.283064883431E-03, -3.891311687733E-02,  3.681451651031E-02]} # 0036
+ -  {B: [ 3.910789192303E-02, -2.602942032991E-02,  3.869302930580E-02]} # 0037
+ -  {B: [-1.528317145355E-02, -4.062729761573E-02,  3.966637338911E-02]} # 0038
+ -  {B: [-3.104402484999E-02, -4.803338880770E-02,  4.899118159177E-02]} # 0039
+ -  {B: [-5.910207498069E-02, -5.261166085367E-02,  6.462258939579E-02]} # 0040
+ -  {N: [-2.838378031350E-02,  1.768094421833E-01,  7.746597137526E-02]} # 0041
+ -  {N: [ 1.130747117063E-01, -1.413510138243E-02,  5.552622818032E-02]} # 0042
+ -  {N: [ 1.138878775897E-01,  1.971775232559E-01,  2.258074988583E-02]} # 0043
+ -  {N: [ 5.663385464081E-02,  5.584299830865E-03,  2.411921677317E-02]} # 0044
+ -  {N: [ 1.653185754495E-02, -9.772755321859E-03,  3.976437941352E-03]} # 0045
+ -  {N: [ 2.016620613732E-02, -2.036947181698E-02, -1.316195669029E-02]} # 0046
+ -  {N: [ 1.294138181941E-01,  1.813217637938E-01,  9.667853055895E-02]} # 0047
+ -  {B: [-3.622856996304E-02, -2.839719294732E-02,  1.525295463864E-02]} # 0048
+ -  {B: [ 1.025375519375E-02, -2.696004383613E-02,  2.771319620589E-02]} # 0049
+ -  {B: [-4.655362905202E-03, -2.412041051585E-02,  3.601388160140E-02]} # 0050
+ -  {B: [ 3.352947816064E-02, -3.443330214893E-02,  3.863591314935E-02]} # 0051
+ -  {B: [ 6.454133259195E-02, -4.493212556056E-02,  2.083915057567E-02]} # 0052
+ -  {B: [ 3.870214697197E-02, -2.523393513554E-02,  3.384378791629E-02]} # 0053
+ -  {B: [ 2.188157851997E-02, -4.534317812538E-02,  6.252559802137E-02]} # 0054
+ -  {N: [ 7.232854981804E-02,  1.787614459522E-02, -6.745403969958E-02]} # 0055
+ -  {N: [ 1.159359173743E-01,  4.075208364005E-02, -9.352610182697E-02]} # 0056
+ -  {N: [ 6.061397167753E-02,  1.936070870422E-01,  1.424306775534E-03]} # 0057
+ -  {N: [ 1.197159242298E-01,  1.793449703088E-02, -4.260164922190E-02]} # 0058
+ -  {N: [ 9.293705676281E-02, -2.458362051769E-02,  2.494626720122E-03]} # 0059
+ -  {N: [ 4.820958990761E-02,  1.915407314776E-01,  4.944103642653E-02]} # 0060
+ -  {N: [-2.853875085617E-02,  2.126901284111E-01,  8.536065103747E-02]} # 0061
+ -  {B: [ 4.426056959244E-02, -3.569572231776E-02,  2.484683409539E-02]} # 0062
+ -  {B: [ 1.887120104002E-02, -3.294267894019E-02,  3.167712812503E-02]} # 0063
+ -  {B: [-8.412270389748E-05, -3.812395715633E-02,  4.541103070759E-02]} # 0064
+ -  {B: [ 6.250957403443E-02, -4.403714992173E-02,  2.184350825108E-02]} # 0065
+ -  {B: [-2.591306876615E-02, -4.475746802824E-02,  4.878323656220E-02]} # 0066
+ -  {B: [ 1.488072966855E-02, -3.311883853053E-02,  4.725344410048E-02]} # 0067
+ -  {B: [-3.853547456703E-02, -4.002117511434E-02,  4.465369550857E-02]} # 0068
+ -  {N: [ 2.149085365729E-02,  1.608283565343E-02,  5.603825888449E-02]} # 0069
+ -  {N: [ 6.613951262290E-02, -7.671374849849E-02,  3.865157559809E-02]} # 0070
+ -  {N: [ 7.875841607243E-02,  5.966368281446E-03,  2.672912792132E-02]} # 0071
+ -  {N: [ 2.546062454611E-02, -1.122056087190E-02, -3.084818745338E-03]} # 0072
+ -  {N: [ 1.170935756611E-01, -2.134201259505E-02,  2.304108313216E-02]} # 0073
+ -  {N: [ 1.221074991830E-01,  3.740529216576E-02, -9.122373884708E-02]} # 0074
+ -  {N: [ 8.724218139106E-02,  2.320304988738E-02,  2.774578079103E-02]} # 0075
+ -  {B: [ 7.651420231363E-02, -4.245832046842E-02,  4.053016951262E-02]} # 0076
+ -  {B: [-3.502062068294E-02, -2.825956521003E-02,  3.797914962188E-02]} # 0077
+ -  {B: [ 2.791965407708E-02, -3.678008586120E-02,  3.832914754308E-02]} # 0078
+ -  {B: [ 4.866908701740E-02, -4.412109012961E-02,  6.014256056337E-02]} # 0079
+ -  {B: [-2.416450378373E-02, -4.327764222564E-02,  4.495180098871E-02]} # 0080
+ -  {B: [ 5.247402513008E-03, -2.750971869241E-02,  6.219259324272E-02]} # 0081
+ -  {B: [ 1.069344592738E-02, -2.085296603187E-02,  6.727231905421E-02]} # 0082
+ -  {N: [ 1.211001246437E-01, -2.971091874502E-02,  3.965617522613E-02]} # 0083
+ -  {N: [ 1.549388403206E-01,  3.768810457713E-02, -9.443389139798E-02]} # 0084
+ -  {N: [ 9.994896212313E-02,  2.285949709146E-02, -1.166624941141E-01]} # 0085
+ -  {N: [ 6.688955333761E-02, -2.572596400162E-03, -3.325738108009E-02]} # 0086
+ -  {N: [ 1.057532235928E-01, -3.621212590547E-02,  7.582590384918E-02]} # 0087
+ -  {N: [ 1.542853866430E-02, -2.418954985721E-02,  5.099171984074E-02]} # 0088
+ -  {N: [-3.379605900183E-02, -2.769251275224E-02,  1.246690409162E-01]} # 0089
+ -  {B: [ 2.676870546636E-02, -4.729955925981E-02,  1.140041805662E-01]} # 0090
+ -  {B: [ 3.275104093563E-02, -2.840029810177E-02,  5.886355892514E-02]} # 0091
+ -  {B: [ 2.957467830503E-02, -2.994147379969E-02,  4.914577729641E-02]} # 0092
+ -  {B: [ 4.232148292368E-02, -3.892723317323E-02,  2.484394546857E-02]} # 0093
+ -  {B: [ 5.323859633361E-02, -3.006036087708E-02,  4.137148749918E-02]} # 0094
+ -  {B: [ 1.235416970029E-02, -3.316105665934E-02,  4.903287801377E-02]} # 0095
+ -  {B: [-1.042506359192E-01, -4.346636484400E-02,  1.033035540290E-01]} # 0096
+ -  {N: [ 5.829687479064E-02, -1.036216853341E-02,  4.556709176308E-01]} # 0097
+ -  {N: [ 1.886699494321E-01,  1.257887562285E-02,  5.974058652698E-02]} # 0098
+ -  {N: [ 7.078904910656E-02, -7.452825143035E-02,  4.316710062522E-02]} # 0099
+ -  {N: [ 7.694684332079E-03, -3.335465275770E-02,  6.897511528811E-02]} # 0100
+ -  {N: [ 7.443716165616E-02, -2.676830162532E-02,  4.465156521333E-02]} # 0101
+ -  {N: [ 6.660254252389E-02,  1.496108968844E-02,  6.484025518590E-02]} # 0102
+ -  {N: [-8.307909296334E-03,  1.755750071762E-02, -1.943519996028E-02]} # 0103
+ -  {B: [-2.861470965372E-01, -3.049458261780E-02, -1.051382238570E-01]} # 0104
+ -  {B: [ 1.255790869264E-01, -4.208926079792E-02,  3.409579780152E-02]} # 0105
+ -  {B: [ 4.073271861376E-02, -3.822082950417E-02,  3.311630343578E-02]} # 0106
+ -  {B: [-5.276989788986E-03, -4.085951723230E-02,  1.702172025882E-02]} # 0107
+ -  {B: [-9.275836511337E-02, -5.142565657680E-02, -5.224561150327E-02]} # 0108
+ -  {B: [-3.120257649296E-01, -1.558695200255E-02, -1.938887781052E-01]} # 0109
+ -  {B: [-1.509654958403E-01, -2.436143056858E-02, -2.140737357770E-01]} # 0110
+ Energy (Hartree)                      : -6.89846037207947347E+02
+ Force Norm (Hartree/Bohr)             :  1.84349277984507953E+00
  Memory Consumption Report:
-   Tot. No. of Allocations             :  111396
-   Tot. No. of Deallocations           :  111396
+   Tot. No. of Allocations             :  154676
+   Tot. No. of Deallocations           :  154676
    Remaining Memory (B)                :  0
    Memory occupation:
-     Peak Value (MB)                   :  1121.922
+     Peak Value (MB)                   :  403.566
      for the array                     : psirtwork
      in the routine                    : communicate_basis_for_density_co
-     Memory Peak of process            : 1247.364 MB
- Walltime since initialization         :  00:02:34.618149937
- Max No. of dictionaries used          :  35179 #( 1129 still in use)
- Number of dictionary folders allocated:  4
+     Memory Peak of process            : 534.528 MB
+ Walltime since initialization         :  00:00:33.930883589
+ Max No. of dictionaries used          :  16600 #( 1175 still in use)
+ Number of dictionary folders allocated:  2
   #-------------------- This program used features described in the following reference papers.
   #-------------- Bibtex version of the citations can be found in file "./log-boronnitride.bib"
  Citations:

@@ -3189,7 +3189,9 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      ! hack occup to make density neutral with full occupations, then unhack after extra diagonalization (using nstates max)
      ! use nstates_max - tmb%orbs%occup set in fragment_coeffs_to_kernel
      tmb%can_use_transposed=.false.
-     if (in%lin%diag_start .or. (in%lin%fragment_calculation .and. in%lin%kernel_restart_mode==LIN_RESTART_TMB_WEIGHT)) then
+     if ((in%lin%diag_start .and. &
+          (in%lin%kernel_restart_mode/=LIN_RESTART_KERNEL .and. in%lin%kernel_restart_mode/=LIN_RESTART_DIAG_KERNEL)) &
+          .or. (in%lin%fragment_calculation .and. in%lin%kernel_restart_mode==LIN_RESTART_TMB_WEIGHT)) then
         ! not worrying about this case as not currently used anyway
         !call reconstruct_kernel(iproc, nproc, in%lin%order_taylor, tmb%orthpar%blocksize_pdsyev, &
         !     tmb%orthpar%blocksize_pdgemm, tmb%orbs, tmb, overlap_calculated)
@@ -3410,7 +3412,8 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
              in%cp%pexsi%pexsi_npoles,in%cp%pexsi%pexsi_nproc_per_pole,in%cp%pexsi%pexsi_mumin,&
              in%cp%pexsi%pexsi_mumax,in%cp%pexsi%pexsi_mu,in%cp%pexsi%pexsi_DeltaE,&
              in%cp%pexsi%pexsi_temperature,in%cp%pexsi%pexsi_tol_charge,in%cp%pexsi%pexsi_np_sym_fact, &
-             in%cp%pexsi%pexsi_do_inertia_count, in%cp%pexsi%pexsi_max_iter, in%cp%pexsi%pexsi_verbosity, .false.) !in%lin%extra_states) - assume no extra states as haven't set occs for this yet
+             in%cp%pexsi%pexsi_do_inertia_count, in%cp%pexsi%pexsi_max_iter, in%cp%pexsi%pexsi_verbosity, .false.)
+             !in%lin%extra_states) - assume no extra states as haven't set occs for this yet
 
         call deallocate_work_mpiaccumulate(energs_work)
 
