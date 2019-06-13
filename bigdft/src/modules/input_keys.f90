@@ -124,6 +124,7 @@ module module_input_keys
      real(kind=8) :: cdft_conv_crit     !< Convergence threshold for cdft charge
      integer :: cdft_nit     !< Number of iterations for loop over Vc in CDFT calculation
      integer,dimension(2) :: cdft_orb !< which orbital (if any) for CDFT constraint
+     integer,dimension(2) :: cdft_spin !< which spin for CDFT constraint
      logical :: calculate_onsite_overlap
      integer :: output_mat_format     !< Output Matrices format
      integer :: output_coeff_format   !< Output Coefficients format
@@ -871,6 +872,24 @@ contains
        call f_err_throw('Error in reading input variables from dictionary',&
             err_name='BIGDFT_INPUT_VARIABLES_ERROR')
     end if
+
+    ! override some linear input variables which are inter-dependent
+    ! set variables associated with experimental_mode
+    ! these should also now be able to be activated independently
+    ! but if the experimental_mode is set they are all set accordingly for backwards compatibility
+    ! eventually experimental_mode should be eliminated or turned into a profile
+    if (in%experimental_mode) then
+       in%lin%extended_ig = .true.
+       in%lin%orthogonalize_sfs = .false.
+    end if
+    ! no point in setting DIIS histories higher than the number of iterations
+    in%lin%dmin_hist_lowaccuracy = min(in%lin%dmin_hist_lowaccuracy, in%lin%nItdmin_lowaccuracy)
+    in%lin%dmin_hist_highaccuracy = min(in%lin%dmin_hist_highaccuracy, in%lin%nItdmin_highaccuracy)
+    in%lin%DIIS_hist_lowaccur=min(in%lin%DIIS_hist_lowaccur,in%lin%nItBasis_lowaccuracy)
+    in%lin%DIIS_hist_highaccur=min(in%lin%DIIS_hist_highaccur,in%lin%nItBasis_highaccuracy)
+
+    ! not sure whether to actually make this an input variable or not so just set to false for now
+    in%lin%diag_start=.false.
 
     !then fill also fragment variables
     in%lin%fragment_calculation=FRAG_VARIABLES .in. dict
@@ -2237,6 +2256,8 @@ contains
           in%lin%cdft_nit = val
        case (CDFT_ORBITAL)
           in%lin%cdft_orb(1:2) = val
+       case (CDFT_SPIN)
+          in%lin%cdft_spin(1:2) = val
        case (CALC_DIPOLE)
           in%lin%calc_dipole = val
        case (CALC_QUADRUPOLE)
@@ -2379,6 +2400,8 @@ contains
           in%lin%coeff_factor = val
        case (DELTA_PNRM)
           in%lin%delta_pnrm = val
+       case (DIAG_START)
+          in%lin%diag_start = val
        !!case (PEXSI_NPOLES)
        !!   in%lin%pexsi_npoles = val
        !!case (PEXSI_MUMIN)
@@ -2963,26 +2986,9 @@ contains
             err_name='BIGDFT_INPUT_VARIABLES_ERROR')
     end select
 
+
     !determine the TDDFT approach, including the coupling matrix policy
     if (in%tddft_approach /= 'NONE') call f_enum_attr(in%tddft_approach,in%dump_coupling_matrix)
-
-    ! override some linear input variables which are inter-dependent
-    ! set variables associated with experimental_mode
-    ! these should also now be able to be activated independently
-    ! but if the experimental_mode is set they are all set accordingly for backwards compatibility
-    ! eventually experimental_mode should be eliminated or turned into a profile
-    if (in%experimental_mode) then
-       in%lin%extended_ig = .true.
-       in%lin%orthogonalize_sfs = .false.
-    end if
-    ! no point in setting DIIS histories higher than the number of iterations
-    in%lin%dmin_hist_lowaccuracy = min(in%lin%dmin_hist_lowaccuracy, in%lin%nItdmin_lowaccuracy)
-    in%lin%dmin_hist_highaccuracy = min(in%lin%dmin_hist_highaccuracy, in%lin%nItdmin_highaccuracy)
-    in%lin%DIIS_hist_lowaccur=min(in%lin%DIIS_hist_lowaccur,in%lin%nItBasis_lowaccuracy)
-    in%lin%DIIS_hist_highaccur=min(in%lin%DIIS_hist_highaccur,in%lin%nItBasis_highaccuracy)
-
-    ! not sure whether to actually make this an input variable or not so just set to false for now
-    in%lin%diag_start=.false.
 
     call f_release_routine()
   END SUBROUTINE input_analyze
