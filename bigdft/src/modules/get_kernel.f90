@@ -478,20 +478,20 @@ module get_kernel
              else
                 stop 'Error: should not be trying to calculate full coefficients except for diagonalization'
              end if
-          else
-             if (tel > 0.0_gp) then
-                call evaltoocc(iproc,nproc,.false.,tel,orbs,occopt)
-             end if
-             if (scf_mode/=LINEAR_DIRECT_MINIMIZATION) then
-                call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
-                     tmb%linmat%kernel_, tmb%linmat%ham_, energs%ebs,&
-                     tmb%coeff, orbs%norbp, orbs%isorb, orbs%norbu, orbs%norb, orbs%occup, update_kernel)
-             else if (present(cdft)) then
-                ! for directmin we have the kernel already, but only the CDFT function not actual energy for CDFT
-                call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
-                     tmb%linmat%kernel_, tmb%linmat%ham_, energs%ebs,&
-                     tmb%coeff,orbs%norbp, orbs%isorb, orbs%norbu, orbs%norb, orbs%occup, .false.)
-             end if
+          ! else
+          !    if (tel > 0.0_gp) then
+          !       call evaltoocc(iproc,nproc,.false.,tel,orbs,occopt)
+          !    end if
+          !    if (scf_mode/=LINEAR_DIRECT_MINIMIZATION) then
+          !       call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
+          !            tmb%linmat%kernel_, tmb%linmat%ham_, energs%ebs,&
+          !            tmb%coeff, orbs%norbp, orbs%isorb, orbs%norbu, orbs%norb, orbs%occup, update_kernel)
+          !    else if (present(cdft)) then
+          !       ! for directmin we have the kernel already, but only the CDFT function not actual energy for CDFT
+          !       call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
+          !            tmb%linmat%kernel_, tmb%linmat%ham_, energs%ebs,&
+          !            tmb%coeff,orbs%norbp, orbs%isorb, orbs%norbu, orbs%norb, orbs%occup, .false.)
+          !    end if
           end if
 
       else ! foe or pexsi
@@ -970,9 +970,9 @@ module get_kernel
              !call allocate_matrices(KS_overlap, allocate_full=.true., matname='inv_ovrlp_', mat=inv_ovrlp_)
              inv_ovrlp_(1)%matrix = f_malloc_ptr((/norbx,norbx,1/),id='inv_ovrlp_%matrix')
 
-             
+
              if (norb==orbs%norb) then
-                 !if (dense) 
+                 !if (dense)
                  call vcopy(norbx**2, ovrlp_coeff(1,1), 1, KS_ovrlp_%matrix(1,1,1), 1)
                  !!do iorb=1,norbx
                  !!    do jorb=1,norbx
@@ -1084,7 +1084,7 @@ module get_kernel
                    end do
                 end do
                 !$omp end parallel do
-   
+
                 call f_free(coefftrans)
              !!end if
 
@@ -1763,7 +1763,7 @@ module get_kernel
             ! make a copy of 'correct' occup
             call vcopy(orbs%norb, orbs%occup(1), 1, occup_tmp(1), 1)
          end if
-      end if    
+      end if
 
 
       if (ldiis_coeff%idsx == 0 .and. sd_fit_curve) then
@@ -1800,7 +1800,7 @@ module get_kernel
               call yaml_mapping_open(flow=.true.)
               call yaml_comment('it coeff:'//yaml_toa(it,fmt='(i6)'),hfill='-')
           end if
-        
+
          if (present(num_extra)) then
             if (num_extra > 0) then
                if (tmb%linmat%smat(2)%nspin==1) then
@@ -1911,7 +1911,7 @@ module get_kernel
          ! no spin polarization (since with polarization norb is doubled).
          if (tmb%linmat%smat(3)%nspin==2) then
              fnrm=fnrm*sqrt(2.d0)
-         end if   
+         end if
 
 
          !! experimenting with calculating cHc and diagonalizing
@@ -1953,9 +1953,9 @@ module get_kernel
          !do iorb=1,orbs%norb
          !   call dscal(tmb%orbs%norb,1.0d0/sqrt(mat_coeff_diag(iorb)),tmb%coeff(1,iorb),1)
          !end do
-         !call f_free(mat_coeff_diag)   
+         !call f_free(mat_coeff_diag)
          call reorthonormalize_coeff(iproc, nproc, orbs%norb, -8, -8, order_taylor, &
-              tmb%orbs, tmb%linmat%smat(1), tmb%linmat%ks, tmb%linmat%ovrlp_, tmb%coeff, orbs) 
+              tmb%orbs, tmb%linmat%smat(1), tmb%linmat%ks, tmb%linmat%ovrlp_, tmb%coeff, orbs)
          !call reorthonormalize_coeff(iproc, nproc, orbs%norb, -8, -8, 1, tmb%orbs, tmb%linmat%ovrlp, tmb%coeff, orbs)
          !!!!!!!!!!!!!!!!!!!!!!!!
          !can't put coeffs directly in ksorbs%eval as intent in, so change after - problem with orthonormality of coeffs so adding extra
@@ -2175,7 +2175,7 @@ module get_kernel
          !call calculate_coeffMatcoeff(nproc,weight_matrix%matrix,tmb%orbs,ksorbs,tmb%coeff,weight_coeff(1,1,ifrag))
          !*call calculate_coeffMatcoeff_diag(weight_matrix_%matrix,tmb%orbs,ksorbs,tmb%coeff,weight_coeff_diag(1,ifrag))
          ! problem with the assumption that it should be a charge difference constraint - multiply by -1 as a temporary fix
-         if (input%nspin==2) weight_matrix_%matrix(:,:,2) = -1.0d0 * weight_matrix_%matrix(:,:,2) 
+         if (input%nspin==2) weight_matrix_%matrix(:,:,2) = -1.0d0 * weight_matrix_%matrix(:,:,2)
          call calculate_coeffMatcoeff_diag(weight_matrix_%matrix,tmb%orbs,tmb%orbs,tmb%coeff,weight_coeff_diag(1,1,ifrag))
          call f_free_ptr(weight_matrix_%matrix)
       end do
@@ -2222,7 +2222,7 @@ module get_kernel
             if (iproc==0) call yaml_mapping_close()
             if (iproc==0) call yaml_newline()
          end do
-        
+
          !sum for each fragment
          if (iproc==0) then
             call yaml_mapping_open(flow=.true.)

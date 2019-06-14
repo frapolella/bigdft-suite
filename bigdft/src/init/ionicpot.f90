@@ -1505,10 +1505,11 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
         call yaml_map('Prefactor',aval,fmt='(es10.2)')
         call yaml_mapping_close()
      end if
-     bitp=dpbox%bitp !shallow copy to avoid intent(out) in dpbox
+     bitp=dpbox%bitp !(shallow) copy to avoid intent(out) in dpbox
      do while(box_next_point(bitp))
-        r2=square_gd(dpbox%mesh%dom,bitp%rxyz-rxyz(:,atit%iat))
-        pot_ion(bitp%ind)=pot_ion(bitp%ind)+aval*r2
+       bitp%tmp=bitp%rxyz-rxyz(:,atit%iat)
+       r2=square_gd(dpbox%mesh%dom,bitp%tmp)
+       pot_ion(bitp%ind)=pot_ion(bitp%ind)+aval*r2
      end do
   end do
   if (yespar) call yaml_sequence_close()
