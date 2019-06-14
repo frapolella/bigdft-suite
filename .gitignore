@@ -177,4 +177,7 @@ chess/install-sh
 chess/missing
 .ipynb_checkpoints*/
 PyBigDFT.egg-info
+sphinxdocbuild
+spglib
 *~
+v1.12.2.tar.gz

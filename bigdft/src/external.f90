@@ -13,48 +13,6 @@
 !!    For the list of contributors, see ~/AUTHORS
 
 
-!> Routine which initalizes the BigDFT environment
-subroutine bigdft_init_old(mpi_info,nconfig,run_id,ierr)
-  use BigDFT_API
-  implicit none
-  integer, dimension(4), intent(out) :: mpi_info !< first entry: id of MPI task in the groups,
-                                                 !! 2nd: number of MPI tasks, third: id of group, fourth: total number of taskgroups
-  integer, intent(out) :: nconfig                !< if negative, run_is is a list_posinp, otherwise comes from the taskgroups
-  character(len=*), intent(out) :: run_id        !< radical of the taskgroups or list_posinp name
-  integer, intent(out) :: ierr                   !< error code
-  !local variables
-  logical :: exist_list
-  integer :: nconfig_file,mpi_groupsize
-  character(len=60) :: posinp_file,radical
-
-  !Initalize the global mpi environment
-  call bigdft_mpi_init(ierr)
-  if (ierr /= MPI_SUCCESS) then
-     return
-  end if
-  call command_line_information(mpi_groupsize,posinp_file,radical,ierr)
-  call bigdft_init_mpi_env(mpi_info, mpi_groupsize, ierr)
-
-  !minimum number of different configurations dictated by ngroups
-  nconfig=bigdft_mpi%ngroup
-  write(run_id,'(a)')trim(radical)
-
-  if (len_trim(posinp_file) > 0) then
-     inquire(file=trim(posinp_file),exist=exist_list)
-     if (exist_list) then
-        write(run_id,'(a)')posinp_file
-        open(54,file=trim(run_id))
-        read(54,*) nconfig_file
-        close(54)
-        nconfig=-nconfig_file
-     else
-        write(*,'(a)')'ERROR (bigdft_init): runs-file absent'
-        stop
-     end if
-  end if
-end subroutine bigdft_init_old
-
-
 subroutine bigdft_mpi_init(ierr)
   use wrapper_mpi, only: wmpi_init_thread,MPI_SUCCESS
   use module_types, only: bigdft_init_errors,bigdft_init_timing_categories
@@ -106,17 +64,6 @@ subroutine bigdft_init_mpi_env(mpi_info,mpi_groupsize, ierr)
   mpi_info(4)=bigdft_mpi%ngroup
 end subroutine bigdft_init_mpi_env
 
-
-subroutine bigdft_init_mpi_force(igroup, ngroup)
-  use BigDFT_API
-  implicit none
-  integer, intent(in) :: igroup, ngroup
-
-  if (igroup >= 0) bigdft_mpi%igroup = igroup
-  if (ngroup >= 0) bigdft_mpi%ngroup = ngroup
-END SUBROUTINE bigdft_init_mpi_force
-
-
 subroutine bigdft_finalize(ierr)
   use BigDFT_API
   implicit none
@@ -135,73 +82,6 @@ subroutine bigdft_finalize(ierr)
   call mpifinalize()
 
 end subroutine bigdft_finalize
-
-
-subroutine bigdft_get_run_ids(nconfig,run_id,arr_radical,arr_posinp,ierr)
-  use BigDFT_API
-  use yaml_output
-  implicit none
-  integer, intent(in) :: nconfig !< number of configurations, if negative; starts from the radical if positive
-  character(len=*), intent(in) :: run_id !< posinp file if nconfig < 0 else radical info
-  character(len=*), dimension(abs(nconfig)), intent(out) :: arr_radical,arr_posinp
-  integer, intent(out) :: ierr !< error code
-  !local variables
-  logical :: exist_list
-  integer :: iconfig,nconfig_file
-  integer, external :: bigdft_error_ret
-
-  ierr=BIGDFT_SUCCESS
-  !case without list_posinp file
-  if (nconfig > 0) then
-     if (nconfig > 1) then
-        do iconfig=1,nconfig
-           write(arr_radical(iconfig),'(a)')trim(run_id)//&
-                trim(adjustl(yaml_toa(iconfig,fmt='(i3)')))
-        end do
-     else
-        write(arr_radical(1),'(a)')trim(run_id)
-     end if
-     !input positions
-     if (trim(run_id)=="input") then
-        if (nconfig > 1) then
-           do iconfig=1,nconfig
-              write(arr_posinp(iconfig),'(a)')'posinp'//&
-                   trim(adjustl(yaml_toa(iconfig,fmt='(i3)')))
-           end do
-        else
-           write(arr_posinp(1),'(a)')'posinp'
-        end if
-     else
-        do iconfig=1,nconfig
-           write(arr_posinp(iconfig),'(a)')arr_radical(iconfig)
-        end do
-     end if
-  !case for posinp_list file
-  else
-     inquire(file=trim(run_id),exist=exist_list)
-     !if should be present, otherwise raise an error
-     if (exist_list) then
-        open(54,file=trim(run_id))
-        read(54,*) nconfig_file
-        if (nconfig_file /= -nconfig) then
-           ierr=bigdft_error_ret(BIGDFT_INCONSISTENCY,&
-                'bigdft_get_run_ids: inconsistency in list_posinp file')
-           close(54)
-           return
-        end if
-        do iconfig=1,nconfig_file
-           read(54,*) arr_posinp(iconfig)
-           write(arr_radical(iconfig),'(a)')arr_posinp(iconfig)
-        enddo
-        close(54)
-     else
-        ierr=bigdft_error_ret(BIGDFT_INCONSISTENCY,&
-                'bigdft_get_run_ids: list_posinp file absent')
-        return
-     endif
-  end if
-
-end subroutine bigdft_get_run_ids
 
 
 function bigdft_error_ret(err_signal,err_message) result (ierr)

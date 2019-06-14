@@ -75,7 +75,7 @@ subroutine fragment_coeffs_to_kernel(iproc,input,input_frag_charge,ref_frags,tmb
      completely_random=.true.
   else if (restart_mode==LIN_RESTART_DIAG_KERNEL) then
      use_tmbs_as_coeffs=.true.
-     stop 'Error in restart: cannot construct coefficients using diagonal kernel'
+     !stop 'Error in restart: cannot construct coefficients using diagonal kernel'
   else if (restart_mode==LIN_RESTART_KERNEL) then
      stop 'Error in restart: cannot construct coefficients using kernel'
   end if
@@ -194,7 +194,8 @@ subroutine fragment_coeffs_to_kernel(iproc,input,input_frag_charge,ref_frags,tmb
        call f_free(eval_tmp)
      end if
   else
-     call set_coeffs_to_tmbs()
+     call set_coeffs_to_tmbs_simple()
+     !call set_coeffs_to_tmbs()
 
      if (random) call add_random_noise()
   end if
@@ -290,6 +291,79 @@ contains
   end subroutine set_coeffs_to_tmbs
 
   ! new simpler version, assuming everything is fully occupied and straightforward
+  ! not yet used - needs some thought...
+  subroutine set_coeffs_to_tmbs_simple()
+    implicit none
+
+    integer :: ispin, nspin, jorb, norb
+    real(kind=8) :: weight
+
+    ! to save rewriting it out...
+    nspin = tmb%orbs%nspin
+
+    ! copy from coeff fragment to global coeffs - occupied states only
+    call f_zero(tmb%orbs%norbu*ksorbs%norbu*nspin, tmb%coeff(1,1,1))
+
+
+    ! if we have one fragment, just directly copy coeffs
+    if (input%frag%nfrag == 1) then
+       do ispin=1,nspin
+          if (ispin == 1) then
+             norb = ksorbs%norbu
+          else
+             norb = ksorbs%norbd
+          end if
+          weight = real(norb,dp) / tmb%orbs%norbu
+          do iorb=1,ksorbs%norbu
+             do itmb=1,tmb%orbs%norbu
+                tmb%coeff(itmb, iorb, ispin) = ref_frags(ifrag_ref)%coeff(itmb, iorb, ispin)
+                !print*, ispin, iorb, itmb, tmb%coeff(itmb, iorb, ispin)
+             end do
+          end do
+       end do
+       return
+    end if
+
+
+    ! should add quick check that the number of electrons from fragments adds up correctly
+    isforb=0
+    !jsforb=0
+    do ifrag=1,input%frag%nfrag
+      ! find reference fragment this corresponds to
+      ifrag_ref=input%frag%frag_index(ifrag)
+
+      jstate_max=ceiling(0.5d0*ref_frags(ifrag_ref)%nelec)
+      nelecfrag=ref_frags(ifrag_ref)%nelec
+      do ispin=1,input%nspin
+        ! do something strange to make sure each SF enters at least once - probably a terrible guess
+        do itmb=1,jstate_max
+          do jorb=1,jstate_max
+            tmb%coeff(isforb+itmb,jsforb+jorb,ispin)=nelecfrag/real(ref_frags(ifrag_ref)%fbasis%forbs%norbu,dp)
+          end do
+        end do
+        do itmb=jstate_max+1,2*jstate_max
+          do jorb=1,jstate_max
+            tmb%coeff(isforb+itmb,jsforb+jorb,ispin)=nelecfrag/real(ref_frags(ifrag_ref)%fbasis%forbs%norbu,dp)
+          end do
+        end do
+        ! just in case we have more N_SFs > 2x N_KS - should generalize but not sure this is a good option anyway...
+        if (ref_frags(ifrag_ref)%fbasis%forbs%norbu > 3*jstate_max) stop
+        do itmb=2*jstate_max+1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
+          do jorb=1,jstate_max
+            tmb%coeff(isforb+itmb,jsforb+jorb,ispin)=nelecfrag/real(ref_frags(ifrag_ref)%fbasis%forbs%norbu,dp)
+          end do
+        end do
+        !tmb%orbs%eval(jsforb+jtmb+(ispin-1)*tmb%orbs%norbu) &
+        !     =ref_frags(ifrag_ref)%eval(jtmb+(ispin-1)*ref_frags(ifrag_ref)%fbasis%forbs%norbu)  
+      end do
+
+      isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
+      jsforb=jsforb+jstate_max
+    end do
+  
+  end subroutine set_coeffs_to_tmbs_simple
+
+  ! new simpler version, assuming everything is fully occupied and straightforward
   ! will still have issues with fragments with odd number of electrons...
   subroutine fill_occupied_coeffs_simple()
     implicit none
@@ -302,8 +376,20 @@ contains
     ! copy from coeff fragment to global coeffs - occupied states only
     call f_zero(tmb%orbs%norbu*ksorbs%norbu*nspin, tmb%coeff(1,1,1))
 
-    ! should add quick check that the number of electrons from fragments adds up correctly
+    ! if we have one fragment, just directly copy coeffs
+    if (input%frag%nfrag == 1) then
+       do ispin=1,nspin
+          do iorb=1,ksorbs%norbu
+             do itmb=1,tmb%orbs%norbu
+                tmb%coeff(itmb, iorb, ispin) = ref_frags(ifrag_ref)%coeff(itmb, iorb, ispin)
+                !print*, ispin, iorb, itmb, tmb%coeff(itmb, iorb, ispin)
+             end do
+          end do
+       end do
+       return
+    end if
 
+    ! should add quick check that the number of electrons from fragments adds up correctly
     do ispin=1,nspin
       isforb=0
       jsforb=0
@@ -946,20 +1032,29 @@ contains
     implicit none
 
     integer :: ispin
+    real(kind=8) :: spin_fac
 
     isforb=0
     do ifrag=1,input%frag%nfrag
        ifrag_ref=input%frag%frag_index(ifrag)
 
-       nelecfrag=ref_frags(ifrag_ref)%nelec-input_frag_charge(ifrag)
+       nelecfrag=ref_frags(ifrag_ref)%nelec !-input_frag_charge(ifrag)
        ! if number of fragment spins is inconsistent we almost certainly will have crashed before reaching this point
        do ispin=1,input%nspin
+          ! need the kernels to be weighted appropriately in the case where mpol /= 0 (also assuming that there are no empty states in play)
+          if (ispin == 1) then
+             spin_fac = 2.0d0 * real(ksorbs%norbu,dp) / ksorbs%norb
+          else
+             spin_fac = 2.0d0 * real(ksorbs%norbd,dp) / ksorbs%norb
+          end if
+
           do itmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
-             tmb%linmat%kernel_%matrix(isforb+itmb,isforb+itmb,ispin)=nelecfrag/real(ref_frags(ifrag_ref)%fbasis%forbs%norbu,dp)
+             tmb%linmat%kernel_%matrix(isforb+itmb,isforb+itmb,ispin) &
+                  = spin_fac * nelecfrag/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp)
           end do
        end do
 
-       isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
+       isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
     end do
 
   end subroutine fill_diagonal_kernel

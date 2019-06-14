@@ -7,6 +7,7 @@
 # GNU General Public License, see
 # or http://www.gnu.org/copyleft/gpl.txt .
 #--------------------------------------------------------------------------------
+from __future__ import print_function
 
 BIGDFT_CFG='BIGDFT_CONFIGURE_FLAGS'
 CLEAN=' clean '
@@ -119,6 +120,17 @@ TARGETS={
     }
 
 class BigDFTInstaller():
+    """Class for the installation of the ``bigdft-suite``.
+
+    Attributes:
+        action (str): Action to be performed.
+        package (str): Package to install.
+        rcfile (str): Configuration file.
+        conditions (list(str)): List of conditions.
+        verbose (bool): If ``True``, more verbose.
+        quiet (bool): If ``True``, no messages.
+        yes (bool): If ``True``, ask a question.
+    """
     m4_re=['^AX_','CHECK_PYTHON','PKG_CHECK_MODULES'] #regular expressions to identify proprietary macros
     def __init__(self,action,package,rcfile,conditions,verbose,quiet,yes):
         import os
@@ -129,20 +141,20 @@ class BigDFTInstaller():
         #look where we are
         self.srcdir = os.path.abspath(os.path.dirname(__file__))
         if self.srcdir == '': self.srcdir='.'
-	#look the builddir
+	    #look the builddir
         self.builddir=os.getcwd()
         #look if we are building from a branch
         bigdftdir=os.path.join(self.srcdir,'bigdft')
         self.branch=os.path.isfile(os.path.join(bigdftdir,'branchfile'))
-        self.verbose=verbose or action=='check'  #verbose option
+        self.verbose=(verbose or action=='check')  #verbose option
         if not self.verbose and not quiet: self.verbose=self.branch
         #To be done BEFORE any exit instruction in __init__ (get_rcfile)
         self.time0 = None
 
         if os.path.abspath(self.srcdir) == os.path.abspath(self.builddir) and self.action not in ['autogen','dry_run']:
-            print 50*'-'
-            print "ERROR: BigDFT Installer works better with a build directory different from the source directory, install from another directory"
-            print "SOLUTION: Create a separate directory and invoke this script from it"
+            print(50*'-')
+            print("ERROR: BigDFT Installer works better with a build directory different from the source directory, install from another directory")
+            print("SOLUTION: Create a separate directory and invoke this script from it")
             exit(1)
         #hostname
         self.hostname=os.uname()[1]
@@ -151,7 +163,7 @@ class BigDFTInstaller():
         self.get_rcfile(rcfile)
 
         #jhbuild script
-        self.jhb=os.path.join(self.srcdir,'jhbuild.py ')
+        self.jhb=os.path.join(self.srcdir,'bundler/jhbuild.py ')
         if self.rcfile != '': self.jhb += '-f '+self.rcfile
 
         #conditions to be added
@@ -165,8 +177,8 @@ class BigDFTInstaller():
         self.print_present_configuration()
 
         #now get the list of modules that has to be treated with the given command
-        self.modulelist=self.get_output(self.jhb + LIST+self.package).split('\n')
-        print " List of modules to be treated:",self.modulelist
+        self.modulelist=self.get_output(self.jhb + LIST+self.package).split(b'\n')
+        print(" List of modules to be treated:",self.modulelist)
 
         #then choose the actions to be taken
         getattr(self,action)()
@@ -186,14 +198,15 @@ class BigDFTInstaller():
             return 0
 
     def get_rcfile(self,rcfile):
-        "Determine the rcfile"
+        """Determine the rcfile"""
         import os
+        from six.moves import input
         #see if the environment variables BIGDFT_CFG is present
         self.rcfile = ''
         if rcfile is not None:
             self.rcfile=rcfile
         else:
-            if not (BIGDFT_CFG in os.environ.keys()) or self.action in NEEDRC: self.rcfile=RCFILE
+            if not (BIGDFT_CFG in list(os.environ.keys())) or self.action in NEEDRC: self.rcfile=RCFILE
         #see if it exists where specified
         if os.path.exists(self.rcfile): return
         #otherwise search again in the rcfiles
@@ -201,24 +214,24 @@ class BigDFTInstaller():
         if self.rcfile != '': self.rcfile=os.path.join(rcdir,self.rcfile)
         if os.path.exists(self.rcfile): return
         self.rcfile = ''
-        if BIGDFT_CFG in os.environ.keys(): return
+        if BIGDFT_CFG in list(os.environ.keys()): return
         #otherwise search for rcfiles similar to hostname and propose a choice
         rcs=[]
         for file in os.listdir(rcdir):
             testname=os.path.basename(file)
             base=os.path.splitext(testname)[0]
             if base in self.hostname or self.hostname in base or base.split('-')[0] in self.hostname: rcs.append(file)
-        print "Search in the configuration directory '%s'" % rcdir
+        print("Search in the configuration directory '%s'" % rcdir)
         if len(rcs)==1:
             self.rcfile=os.path.join(rcdir,rcs[0])
         elif len(rcs) > 0 and (self.action in NEEDRC or not self.yes):
-            print "No valid configuration file specified, found various that matches the hostname '%s'" % self.hostname
-            print 'In the directory "'+rcdir+'"'
-            print 'Choose among the following options'
+            print("No valid configuration file specified, found various that matches the hostname '%s'" % self.hostname)
+            print('In the directory "'+rcdir+'"')
+            print('Choose among the following options')
             for i,rc in enumerate(rcs):
-                print str(i+1)+'. '+rc
+                print(str(i+1)+'. '+rc)
             while True:
-                choice=raw_input('Pick your choice (q to quit) ')
+                choice=input('Pick your choice (q to quit) ')
                 if choice == 'q': exit(0)
                 try:
                     ival=int(choice)
@@ -226,45 +239,46 @@ class BigDFTInstaller():
                     ch=rcs[ival-1]
                     break
                 except:
-                    print 'The choice must be a valid integer among the above'
+                    print('The choice must be a valid integer among the above')
             self.rcfile=os.path.join(rcdir,ch)
         elif self.action in NEEDRC:
-            print 'No valid configuration file provided and '+BIGDFT_CFG+' variable not present, exiting...'
+            print('No valid configuration file provided and '+BIGDFT_CFG+' variable not present, exiting...')
             exit(1)
 
     def __dump(self,*msg):
         if self.verbose:
             for m in msg:
-                print m
+                print(m)
 
     def print_present_configuration(self):
         import  os
+        from six.moves import input
         indent = ' '*2
-        print 'Configuration chosen for the Installer:'
-        print indent + 'Hostname:',self.hostname
-        print indent + 'Source directory:',os.path.abspath(self.srcdir)
-        print indent + 'Compiling from a branch:',self.branch
-        print indent + 'Build directory:',os.path.abspath(self.builddir)
-        print indent + 'Action chosen:',self.action
-        print indent + 'Verbose:',self.verbose
-        print indent + 'Jhbuild baseline:',self.jhb
+        print('Configuration chosen for the Installer:')
+        print(indent + 'Hostname:',self.hostname)
+        print(indent + 'Source directory:',os.path.abspath(self.srcdir))
+        print(indent + 'Compiling from a branch:',self.branch)
+        print(indent + 'Build directory:',os.path.abspath(self.builddir))
+        print(indent + 'Action chosen:',self.action)
+        print(indent + 'Verbose:',self.verbose)
+        print(indent + 'Jhbuild baseline:',self.jhb)
         if self.rcfile=='' and self.action in NEEDRC:
-            print indent + 'Configuration options:'
-            print indent*2 + "Source: Environment variable '%s'" % BIGDFT_CFG
-	    print indent*2 + "Value: '%s'" % os.environ[BIGDFT_CFG]
+            print(indent + 'Configuration options:')
+            print(indent*2 + "Source: Environment variable '%s'" % BIGDFT_CFG)
+            print(indent*2 + "Value: '%s'" % os.environ[BIGDFT_CFG])
         elif self.rcfile!='':
-            print indent + 'Configuration options:'
-            print indent*2 + "Source: Configuration file '%s'" % os.path.abspath(self.rcfile)
+            print(indent + 'Configuration options:')
+            print(indent*2 + "Source: Configuration file '%s'" % os.path.abspath(self.rcfile))
         while not self.yes:
             if not self.branch:
-                print indent + '#WARNING: You are compiling from a User Branch. Developments are discouraged in this case'
-                print indent + '# as compilation errors might lead to source deletion. For extensive developments the usage'
-                print indent + '# of a versioned branch is advised. Please ignore this warning if you are not a developer.'
-            ok = raw_input('Do you want to continue (Y/n)? ')
+                print(indent + '#WARNING: You are compiling from a User Branch. Developments are discouraged in this case')
+                print(indent + '# as compilation errors might lead to source deletion. For extensive developments the usage')
+                print(indent + '# of a versioned branch is advised. Please ignore this warning if you are not a developer.')
+            ok = input('Do you want to continue (Y/n)? ')
             if ok == 'n' or ok=='N':
                 exit(0)
             elif ok != 'y' and ok != 'Y' and repr(ok) != repr(''):
-                print 'Please answer y or n'
+                print('Please answer y or n')
             else:
                 break
 
@@ -310,7 +324,7 @@ class BigDFTInstaller():
         proc=subprocess.Popen(cmd,stdout=subprocess.PIPE,shell=True)
         (out, err) = proc.communicate()
         self.__dump("program output:", out)
-        return out.rstrip('\n')
+        return out.rstrip(b'\n')
 
     def removefile(self,pattern,dirname,names):
         "Delete the files matching the pattern"
@@ -393,7 +407,7 @@ class BigDFTInstaller():
             except:
                 os.chmod(dest, 777) #?? still can raise exception
                 shutil.copy(f,dest)
-            print 'Copied file '+f+' in directory '+dest
+            print('Copied file '+f+' in directory '+dest)
 
     def autogen(self):
         "Perform the autogen action"
@@ -427,9 +441,9 @@ class BigDFTInstaller():
         self.jhbuildaction(DIST, self.package+"-suite")
         disttime1=self.filename_time(tarfile)
         if not (disttime1 == disttime0):
-            print 'SUCCESS: distribution file "'+self.package+'-suite.tar.gz" generated correctly'
+            print('SUCCESS: distribution file "'+self.package+'-suite.tar.gz" generated correctly')
         else:
-            print 'WARNING: the dist file seems not have been updated or generated correctly'
+            print('WARNING: the dist file seems not have been updated or generated correctly')
 
     def build(self):
         "Build the bigdft module with the options provided by the rcfile"
@@ -447,7 +461,7 @@ class BigDFTInstaller():
 
     def _wipeout(self,mod):
         import shutil
-        print 'Wipe directory: ',mod
+        print('Wipe directory: ',mod)
         shutil.rmtree(mod, ignore_errors=True)
 
     def _cleanone(self,mod):
@@ -473,21 +487,21 @@ class BigDFTInstaller():
 
     def _buildone(self,mod):
         startat=' -t '
-        print 'Resetting: ',mod
+        print('Resetting: ',mod)
         self.get_output(self.jhb+SETUP+mod+startat+mod)
-        print 'Building: ',mod
+        print('Building: ',mod)
         self.get_output(self.jhb+BUILDONE+mod)
 
     def startover(self):
         "Wipe files in the makemodules directory"
         if not self.branch:
-            print 'ERROR: The action "startover" is allowed only from a developer branch'
+            print('ERROR: The action "startover" is allowed only from a developer branch')
             exit(1)
         import os
         for mod in self.selected(MAKEMODULES):
             self.get_output(self.jhb+UNINSTALL+mod)
             self._wipeout(mod)
-        print 'Building again...'
+        print('Building again...')
         for mod in self.selected(MAKEMODULES):
             self._buildone(mod)
         self.build()
@@ -511,8 +525,8 @@ class BigDFTInstaller():
         #add the external linalg at the end to avod linking problems
         linalg=self.get_output('pkg-config --variable linalglibs '+self.package)
         plugin=self.get_output('pkg-config --variable plugin '+self.package)
-        print '--------- Linking line to build with package "'+self.package+'":'
-        print "  "+includes+" "+libs
+        print('--------- Linking line to build with package "'+self.package+'":')
+        print("  "+includes+" "+libs)
 
     def makefile_dump(self):
         "Build the Makefile that the installation of BigDFT creates for performing the same actions on this build"
@@ -544,10 +558,10 @@ all: build
         if os.path.isfile(self.rcfile) and not os.path.isfile(RCFILE):
             from shutil import copyfile
             copyfile(self.rcfile,RCFILE)
-            print 'The configuration file used has been copied in the build tree, file "'+RCFILE+'"'
+            print('The configuration file used has been copied in the build tree, file "'+RCFILE+'"')
             return
-        if BIGDFT_CFG not in os.environ.keys() or os.path.isfile(RCFILE): return
-        print 'The suite has been built from a single configure line.'
+        if BIGDFT_CFG not in list(os.environ.keys()) or os.path.isfile(RCFILE): return
+        print('The suite has been built from a single configure line.')
         rclist=[]
         rclist.append("""#This is the configuration file for the BigDFT installer""")
         rclist.append("""#This is a python script which is executed by the build suite """)
@@ -580,113 +594,115 @@ all: build
             rcfile.write("%s\n" % item)
             #rcfile.write("\n")
         rcfile.close()
-        print "Your used configuration options have been saved in the file '%s'." % RCFILE
-        print "Such file will be used for next builds, you might also save it in the 'rcfiles/'."
-        print "Directory of the source for future use. The name might contain the hostname."
+        print("Your used configuration options have been saved in the file '%s'." % RCFILE)
+        print("Such file will be used for next builds, you might also save it in the 'rcfiles/'.")
+        print("Directory of the source for future use. The name might contain the hostname.")
 
     def __del__(self):
         import os
-        print 50*'-'
-        print 'Thank you for using the Installer of BigDFT suite.'
-        print 'The action considered was:',self.action
+        print(50*'-')
+        print('Thank you for using the Installer of BigDFT suite.')
+        print('The action considered was:',self.action)
         try:
            if self.time0 is not None:
                if not (self.time0==self.target_time()) and self.target_time()!=0:
-                   print 'SUCCESS: The Installer seems to have built correctly',self.package,' bundle'
-                   print 'All the available executables and scripts can be found in the directory'
-                   print '"'+os.path.join(os.path.abspath(self.builddir),'install','bin')+'"'
+                   print('SUCCESS: The Installer seems to have built correctly',self.package,' bundle')
+                   print('All the available executables and scripts can be found in the directory')
+                   print('"'+os.path.join(os.path.abspath(self.builddir),'install','bin')+'"')
                    if self.action in NEEDRC: self.rcfile_from_env()
                elif (self.action == 'build' or self.action == 'make'):
-                   print 'WARNING: The Installer seems NOT have created or updated',self.package,' binaries'
-                   print '        (maybe everything was already compiled?)'
-                   print 'ACTION: check the compiling procedure.'
+                   print('WARNING: The Installer seems NOT have created or updated',self.package,' binaries')
+                   print('        (maybe everything was already compiled?)')
+                   print('ACTION: check the compiling procedure.')
                    if self.branch:
-                       print 'HINT: It appears you are compiling from a branch source tree. Did you perform the action "autogen"?'
+                       print('HINT: It appears you are compiling from a branch source tree. Did you perform the action "autogen"?')
                    if not self.verbose and self.action == 'build':
-                      print '  HINT: Have a look at the file index.html of the buildlogs/ directory to find the reason'
+                      print('  HINT: Have a look at the file index.html of the buildlogs/ directory to find the reason')
                    if self.yes:
                       exit(1)
         except:
-            print 'Goodbye...'
+            print('Goodbye...')
         self.makefile_dump() #temporary
-#import the uniparse module
-import UniParse
 
-#Redefine ArgumentParser to have the help message if no arguments
-class Installer_Parser(UniParse.UniParser):
-    def error(self, message):
-        import sys
-        sys.stderr.write('error: %s\n' % message)
-        self.print_help()
-        self.exit()
+if __name__ == '__main__':
+    #import the uniparse module
+    import UniParse
 
-parser=Installer_Parser(description='BigDFT suite Installer',
-                            epilog='''
-If you want more help type "%(prog)s help"
-------------------------------------------------
-For more information, visit www.bigdft.org''')
+    #Redefine ArgumentParser to have the help message if no arguments
+    class Installer_Parser(UniParse.UniParser):
+        def error(self, message):
+            import sys
+            sys.stderr.write('error: %s\n' % message)
+            self.print_help()
+            self.exit()
 
-parser.option('action',nargs='?',default='help',
-                    help='Action to be performed by the Installer.'
-                    ' (default: %(default)s)',choices=['help']+[a for a in ACTIONS])
-parser.option('package',nargs='?',default='spred',
-                    help='Package to be built by the installer. (default: %(default)s)',
-                    choices=CHECKMODULES)
-parser.option('-f','--file',
-                   help='Use an alternative configuration file instead of the default configuration '
-                    + 'given by the environment variable %s' % BIGDFT_CFG)
+    parser=Installer_Parser(description='BigDFT suite Installer',
+                                epilog='''
+    If you want more help type "%(prog)s help"
+    ------------------------------------------------
+    For more information, visit www.bigdft.org''')
 
-parser.add_group(mutually_exclusive=True)
-parser.group_option("-v", "--verbose", action="store_true",help=
-                    'Verbose output, default from a development branch')
-parser.group_option("-q", "--quiet", action="store_true",help=
-                    'Verbosity disabled output, default from a development branch')
+    parser.option('action',nargs='?',default='help',
+                        help='Action to be performed by the Installer.'
+                        ' (default: %(default)s)',choices=['help']+[a for a in ACTIONS])
+    parser.option('package',nargs='?',default='spred',
+                        help='Package to be built by the installer. (default: %(default)s)',
+                        choices=CHECKMODULES)
+    parser.option('-f','--file',
+                       help='Use an alternative configuration file instead of the default configuration '
+                        + 'given by the environment variable %s' % BIGDFT_CFG)
 
-parser.option('-d','--debug',action='store_true',
-              help='Verbose output, default from a development branch')
-parser.option('-a','--add-condition',
-              help='Add a condition for the compilation of the suite.')
-parser.option('-y','--yes',action='store_true',
-              help='Answer yes to dialog questions')
-parser.option('-c','--configure-line',remainder=True,
-              help='Specify the configure line to be passed (set BIGDFT_CONFIGURE_FLAGS variable)')
+    parser.add_group(mutually_exclusive=True)
+    parser.group_option("-v", "--verbose", action="store_true",help=
+                        'Verbose output, default from a development branch')
+    parser.group_option("-q", "--quiet", action="store_true",help=
+                        'Verbosity disabled output, default from a development branch')
 
-args = parser.args()
+    parser.option('-d','--debug',action='store_true',
+                  help='Verbose output, default from a development branch')
+    parser.option('-a','--add-condition',
+                  help='Add a condition for the compilation of the suite.')
+    parser.option('-y','--yes',action='store_true',
+                  help='Answer yes to dialog questions')
+    parser.option('-c','--configure-line',remainder=True,
+                  help='Specify the configure line to be passed (set BIGDFT_CONFIGURE_FLAGS variable)')
 
-conds=None if args.add_condition is None else args.add_condition.split(',')
+    args = parser.args()
 
-if args.configure_line is not None:
-  cfg=''
-  for i in args.configure_line:
-      if i is not None: cfg+='"'+i+'" '
-  #scratch the BIGDFT_CFG environment variable
-  import os
-  os.environ[BIGDFT_CFG]=cfg
+    conds=None if args.add_condition is None else args.add_condition.split(',')
 
-if args.action=='help':
-    print "Quick overview of the BigDFT suite Installer program"
-    print 50*'-'
-    print "USAGE: Installer.py <action> <package>"
-    print 50*'-'+'Available actions'
-    actions=ACTIONS.keys()
-    actions.sort()
-    for a in actions:
-        print a,':'
-        print '     ',ACTIONS[a]
-    print 50*'-'
-    print 'Available packages:',CHECKMODULES
-    print 50*'-'
-    print 10*"QIFI-"+' (Quick Instructions For the Impatient)'
-    print 'Ideally, there are two different policies:'
-    print 'Developer: From a development branch, start by "autogen", then "build"'
-    print '     User: From a tarball, start by "build"'
-    print 'Perform the "dry_run" command to have a graphical overview of the building procedure'
-elif args.action=='update':
-    yes=args.yes
-    for action in ['clean','autogen','build']:
-        BigDFTInstaller(action,args.package,args.file,\
-                        conds,args.verbose,args.quiet,yes)
-        yes=True
-else:
-    BigDFTInstaller(args.action,args.package,args.file,\
-                    conds,args.verbose,args.quiet,args.yes)
+    if args.configure_line is not None:
+      cfg=''
+      for i in args.configure_line:
+          if i is not None: cfg+='"'+i+'" '
+      #scratch the BIGDFT_CFG environment variable
+      import os
+      os.environ[BIGDFT_CFG]=cfg
+
+    if args.action=='help':
+        print("Quick overview of the BigDFT suite Installer program")
+        print(50*'-')
+        print("USAGE: Installer.py <action> <package>")
+        print(50*'-'+'Available actions')
+        actions=list(ACTIONS.keys())
+        actions.sort()
+        for a in actions:
+            print(a,':')
+            print('     ',ACTIONS[a])
+        print(50*'-')
+        print('Available packages:',CHECKMODULES)
+        print(50*'-')
+        print(10*"QIFI-"+' (Quick Instructions For the Impatient)')
+        print('Ideally, there are two different policies:')
+        print('Developer: From a development branch, start by "autogen", then "build"')
+        print('     User: From a tarball, start by "build"')
+        print('Perform the "dry_run" command to have a graphical overview of the building procedure')
+    elif args.action=='update':
+        yes=args.yes
+        for action in ['clean','autogen','build']:
+            BigDFTInstaller(action,args.package,args.file,\
+                            conds,args.verbose,args.quiet,yes)
+            yes=True
+    else:
+        BigDFTInstaller(args.action,args.package,args.file,\
+                        conds,args.verbose,args.quiet,args.yes)

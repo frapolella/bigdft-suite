@@ -25,40 +25,37 @@
    |     |     |     |     |     |         D               T    T
    |     |     |     |     |     |   DDDDDD       F         TTTT
    |_____|_____|_____|_____|_____|______                    www.bigdft.org   "
-
+ 
  Reference Paper                       : The Journal of Chemical Physics 129, 014109 (2008)
- Version Number                        : 1.8
- Timestamp of this run                 : 2017-03-06 23:31:09.576
- Root process Hostname                 : stephan-Latitude-E7450
- Number of MPI tasks                   :  2
+ Version Number                        : 1.8.3
+ Timestamp of this run                 : 2019-06-13 13:20:38.749
+ Root process Hostname                 : argon02
+ Number of MPI tasks                   :  6
  OpenMP parallelization                :  Yes
- Maximal OpenMP threads per MPI task   :  2
- MPI tasks of root process node        :  2
+ Maximal OpenMP threads per MPI task   :  4
+ MPI tasks of root process node        :  6
   #------------------------------------------------------------------ Code compiling options
  Compilation options:
    Configure arguments:
-     " '--prefix' '/home/stephan/Documents/BigDFT/stablebranch/Build-gnu_debug/install' 
-     'FC=/home/stephan/Software/openmpi-1.8.4_gnu/bin/mpifort' 'CC=gcc' 'FCFLAGS=-O2 
-     -Wno-error -fbounds-check -fbacktrace -fopenmp -m64 -g' '--with-ext-linalg=-llapack 
-     -lblas -lyaml -lrt -ldl' '--with-scalapack=scalapack' 
-     'LDFLAGS=-L/home/stephan/Documents/BigDFT/stablebranch/Build-gnu_debug/install/lib ' 
-     'C_INCLUDE_PATH=/home/stephan/Documents/BigDFT/stablebranch/Build-gnu_debug/install/incl
-     ude' 
-     'PKG_CONFIG_PATH=/home/stephan/Documents/BigDFT/stablebranch/Build-gnu_debug/install/lib
-     /pkgconfig:/home/stephan/Documents/BigDFT/stablebranch/Build-gnu_debug/install/share/pkg
-     config:/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig'"
-   Compilers (CC, FC, CXX): [gcc, /home/stephan/Software/openmpi-1.8.4_gnu/bin/mpifort, 
-                             g++]
+     " '--prefix' '/workspace/lr408/bigdft_gl_fork/Build_intel_omp/install' 
+     '--disable-Werror' 'FC=mpif90' 'FCFLAGS=-O2 -fopenmp -g -fPIC' '--with-ext-linalg=-L 
+     -lmkl_intel_lp64 -lmkl_core -lmkl_sequential -lpthread' 
+     'LDFLAGS=-L/workspace/lr408/bigdft_gl_fork/Build_intel_omp/install/lib ' 
+     'C_INCLUDE_PATH=/workspace/lr408/bigdft_gl_fork/Build_intel_omp/install/include' 
+     'PKG_CONFIG_PATH=/workspace/lr408/bigdft_gl_fork/Build_intel_omp/install/lib/pkgconfig:/
+     workspace/lr408/bigdft_gl_fork/Build_intel_omp/install/share/pkgconfig:/usr/lib/x86_64-l
+     inux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig'"
+   Compilers (CC, FC, CXX)             :  [ gcc, mpif90, g++ ]
    Compiler flags:
      CFLAGS                            : -g -O2
-     FCFLAGS:
-       -O2 -Wno-error -fbounds-check -fbacktrace -fopenmp -m64 -g
+     FCFLAGS                           : -O2 -fopenmp -g -fPIC
      CXXFLAGS                          : -g -O2
   #------------------------------------------------------------------------ Input parameters
  radical                               : silicon
  outdir                                : ./
  logfile                               : Yes
  run_from_files                        : Yes
+ skip                                  : No
  dft:
    hgrids                              : 0.60 #   Grid spacing in the three directions (bohr)
    rmult: [3.0, 3.0] #                            c(f)rmult*radii_cf(:,1(2))=coarse(fine) atom-based radius
@@ -73,15 +70,15 @@
    nspin                               : 1 #      Spin polarization treatment
    mpol                                : 0 #      Total magnetic moment
    itermax                             : 50 #     Max. iterations of wfn. opt. steps
-   itermin                             : 0 #      Minimal iterations of wfn. optimzed steps
+   itermin                             : 0 #      Minimal iterations of wfn. optimized steps
    idsx                                : 6 #      Wfn. diis history
    dispersion                          : 0 #      Dispersion correction potential (values 1,2,3,4,5), 0=none
-   output_wf                           : 0 #      Output of the support functions
+   projection                          : gaussian # Projector construction method
    output_denspot                      : 0 #      Output of the density or the potential
    rbuf                                : 0. #     Length of the tail (AU)
    ncongt                              : 30 #     No. of tail CG iterations
    norbv                               : 0 #      Davidson subspace dimension (No. virtual orbitals)
-   nvirt                               : 0 #      No. of virtual orbs
+   nvirt                               : 0 #      No. of converged virtual orbs (< norbv)
    nplot                               : 0 #      No. of plotted orbs
    gnrm_cv_virt                        : 1.e-4 #  Convergence criterion gradient for virtual orbitals
    itermax_virt                        : 50 #     Max. iterations of wfn. opt. steps for virtual orbitals
@@ -108,7 +105,6 @@
    check_overlap                       : 1 #      Enables linear overlap check
    hamapp_radius_incr                  : 4 #      Radius enlargement for the Hamiltonian application (in grid points)
    debug                               : No #     Debug option
-   profiling_depth                     : -1 #     Maximum level of the profiling for the tracking of the routines
    fftcache                            : 8192 #   Cache size for the FFT
    accel                               : NO #     Acceleration (hardware)
    ocl_platform                        : ~ #      Chosen OCL platform
@@ -130,7 +126,7 @@
    domain                              : ~ #      Domain to add to the hostname to find the IP
    inguess_geopt                       : 0 #      Input guess to be used during the optimization
    psp_onfly                           : Yes #    Calculate pseudopotential projectors on the fly
-   multipole_preserving                : No #     (EXPERIMENTAL) Preserve the multipole moment of the ionic density
+   multipole_preserving                : No #     (EXPERIMENTAL) Preserve the multipole moments of the ionic density
    mp_isf                              : 16 #     (EXPERIMENTAL) Interpolating scaling function or lifted dual order for the multipole 
     #                                              preserving
    mixing_after_inputguess             : 1 #      Mixing step after linear input guess
@@ -174,6 +170,9 @@
    frag_neighbour_cutoff               : 12.0d0 # Number of neighbours to output for each fragment
    cdft_lag_mult_init                  : 0.05d0 # CDFT initial value for Lagrange multiplier
    cdft_conv_crit                      : 1.e-2 #  CDFT convergence threshold for the constrained charge
+   cdft_nit                            : 100 #    Number of iterations for CDFT loop over V_c
+   cdft_orbital: [0, 0] #                         Which orbital to add/remove charge from in CDFT
+   cdft_spin: [1, 1] #                            Which orbital to add/remove charge from in CDFT
    subspace_diag                       : No #     Diagonalization at the end
    extra_states                        : 0 #      Number of extra states to include in support function and kernel optimization (dmin 
     #                                              only), must be equal to norbsempty
@@ -189,6 +188,7 @@
    multipole_centers                   : 0.0 #    Determines whether the multipole centers shall be determined automatically (i.e. 
     #                                              taking the atoms) or whether they are 
     #                                              provided manually
+   consider_entropy                    : False #  Indicate whether the entropy contribution to the total energy shall be considered
  lin_basis:
    nit                                 : 8 #      Maximal number of iterations in the optimization of the support functions
    idsx                                : 8 #      DIIS history for optimization of the support functions (low/high accuracy); 0 -> SD
@@ -201,6 +201,11 @@
    correction_orthoconstraint          : 0 #      Correction for the slight non-orthonormality in the orthoconstraint
    nit_ig                              : 50 #     maximal number of iterations to optimize the support functions in the extended input 
     #                                              guess (experimental mode only)
+   extended_ig                         : No #     whether or not to do an extended input guess (will be activated by default in 
+    #                                              experimental mode)
+   orthogonalize_sfs                   : Yes #    whether or not to explicitly orthogonalize SFs (will be activated by default except 
+    #                                              in experimental mode, and may eventually be 
+    #                                              automatically turned off)
    gnrm_ig                             : 1.e-3 #  Convergence criterion for the optimization of the support functions in the extended 
     #                                              input guess (experimental mode only)
    deltae_cv                           : 1.e-4 #  Total relative energy difference to stop the optimization ('experimental_mode' only)
@@ -224,6 +229,9 @@
    coeff_scaling_factor                : 1.0 #    Factor to scale the gradient in direct minimization
    delta_pnrm                          : -1.0 #   Stop the kernel optimization if the density/potential difference has decreased by this 
     #                                              factor (deactivated if -1.0)
+   diag_start                          : No #     whether or not to diagonalize the SF Hamiltonian at the beginning of a restart 
+    #                                              calculation (useful for (pseudo-)fragment 
+    #                                              calculations)
  lin_basis_params:
    Si:
      ao_confinement                    : 5.e-2
@@ -247,7 +255,7 @@
      ef_interpol_chargediff            : 1.0 #    FOE max charge difference for interpolation
      eval_range_foe: [-1.0, 1.0] #                Lower and upper bound of the eigenvalue spectrum, will be adjusted 
       #                                            automatically if chosen unproperly
-     fscale                            : 1.0E-002 # Initial guess for the error fucntion decay length
+     fscale                            : 1.0E-002 # Initial guess for the error function decay length
      ef_interpol_det                   : 1.e-12 # FOE max determinant of cubic interpolation matrix
      evbounds_nsatur                   : 3 #      Number of FOE cycles before the eigenvalue bounds are shrinked (linear)
      evboundsshrink_nsatur             : 4 #      Maximal number of unsuccessful eigenvalue bounds shrinkings
@@ -256,12 +264,22 @@
      accuracy_foe                      : 1.e-5 #  Required accuracy for the Chebyshev fit for FOE
      accuracy_ice                      : 1.e-8 #  Required accuracy for the Chebyshev fit for ICE (calculation of matrix powers)
      accuracy_penalty                  : 1.e-5 #  Required accuracy for the Chebyshev fit for the penalty function
+     accuracy_entropy                  : 1.e-4 #  Required accuracy for the Chebyshev fit for the function to calculate the entropy term
      betax_foe                         : -1000.0 # the exponent in the exponential penalty function which is used to determine the 
       #                                            eigenvalue bounds for FOE
      betax_ice                         : -1000.0 # the exponent in the exponential penalty function which is used to determine the 
       #                                            eigenvalue bounds for ICE
+     occupation_function               : 102 #    the function to assign the occupation numbers
+     adjust_fscale                     : yes #    dynamically adjust the value of fscale or not
+     matmul_optimize_load_balancing    : no #     optimize the load balancing of the sparse matrix matrix multiplications (at the cost 
+      #                                            of memory unbalancing)
+     fscale_ediff_low                  : 5.e-5 #  lower bound for the optimal relative energy difference between the kernel and the 
+      #                                            control kernel
+     fscale_ediff_up                   : 1.e-4 #  upper bound for the optimal relative energy difference between the kernel and the 
+      #                                            control kernel
    pexsi:
      pexsi_npoles                      : 40 #     Number of poles used by PEXSI
+     pexsi_nproc_per_pole              : 1 #      Number of processes used per pole by PEXSI
      pexsi_mumin                       : -1.0 #   Initial guess for the lower bound of the chemical potential used by PEXSI
      pexsi_mumax                       : 1.0 #    Initial guess for the upper bound of the chemical potential used by PEXSI
      pexsi_mu                          : 0.5 #    Initial guess for the  chemical potential used by PEXSI
@@ -269,6 +287,9 @@
      pexsi_tol_charge                  : 1.e-3 #  Charge tolerance used PEXSI
      pexsi_np_sym_fact                 : 16 #     Number of tasks for the symbolic factorization used by PEXSI
      pexsi_DeltaE                      : 10.0 #   Upper bound for the spectral radius of S^-1H (in hartree?) used by PEXSI
+     pexsi_do_inertia_count            : yes #    Decides whether PEXSI should use the inertia count at each iteration
+     pexsi_max_iter                    : 10 #     Maximal number of PEXSI iterations
+     pexsi_verbosity                   : 0 #      Verbosity level of the PEXSI solver
  psolver:
    kernel:
      screening                         : 0 #      Mu screening parameter
@@ -287,7 +308,12 @@
      verbose                           : Yes #    Verbosity switch
      output                            : none #   Quantities to be plotted after the main solver routine
  output:
+   verbosity                           : 2 #      Verbosity of the output
    atomic_density_matrix               : None #   Dictionary of the atoms for which the atomic density matrix has to be plotted
+   sdos                                : No #     Spatially-resolved density of states
+   orbitals                            : None #   Write KS orbitals in the full simulation domain (might take lot of disk space!)
+   outputpsiid                         : wavefunction # basename of the output wavefunctions files written in the data directory
+   coupling_matrix                     : complete # kind of the coupling matrix which have to be plotted
  kpt:
    method                              : manual # K-point sampling method
    kpt: #                                         Kpt coordinates
@@ -310,11 +336,12 @@
    no_translation                      : No #     Logical input to set translational correction
    thermostat                          : none #   Activates a thermostat for MD
    wavefunction_extrapolation          : 0 #      Activates the wavefunction extrapolation for MD
+   always_from_scratch                 : No #     When true, always restart wavefunctions from scratch to eliminate dissipation effects
    restart_nose                        : No #     Restart Nose Hoover Chain information from md.restart
    restart_pos                         : No #     Restart nuclear position information from md.restart
    restart_vel                         : No #     Restart nuclear velocities information from md.restart
  mix:
-   iscf                                : 0 #      Mixing parameters
+   iscf                                : 0 #      Mixing scheme (default=0 i.e. direct minimization)
    itrpmax                             : 1 #      Maximum number of diagonalisation iterations
    rpnrm_cv                            : 1.e-4 #  Stop criterion on the residue of potential or density
    norbsempty                          : 0 #      No. of additional bands
@@ -426,7 +453,7 @@
    Box Sizes (AU)                      :  [  2.05217E+01,  2.05217E+01,  2.05217E+01 ]
    Number of Symmetries                :  1
    Space group                         : P 1
-  #---------------------------- Geometry optimization Input Parameters (file: silicon.geopt)
+  #-------------------------------------------------- Geometry optimization Input Parameters
  Geometry Optimization Parameters:
    Maximum steps                       :  1
    Algorithm                           : none
@@ -558,7 +585,7 @@
    - Si: [ 2.565213680,  2.565213680,  17.95649338] # [  4.50,  4.50,  31.50 ] 0053
    - Si: [ 2.565213680,  17.95649338,  2.565213442] # [  4.50,  31.50,  4.50 ] 0054
    - Si: [ 17.95649338,  2.565213680,  2.565213442] # [  31.50,  4.50,  4.50 ] 0055
-   Rigid Shift Applied (AU)            :  [ -0.0000, -0.0000, -0.0000 ]
+   Rigid Shift Applied (AU)            :  [  0.0000,  0.0000,  0.0000 ]
   #------------------------------------------------------------------------- Grid properties
  Box Grid spacings                     :  [  0.5700,  0.5700,  0.5700 ]
  Sizes of the simulation domain:
@@ -569,6 +596,13 @@
      From                              :  [  0,  0,  0 ]
      To                                :  [  35,  35,  35 ]
  High Res. box is treated separately   :  No
+ Wavefunctions Descriptors, full simulation domain:
+   Coarse resolution grid:
+     No. of segments                   :  1296
+     No. of points                     :  46656
+   Fine resolution grid:
+     No. of segments                   :  1047
+     No. of points                     :  3103
   #------------------------------------------------------------------- Kernel Initialization
  Poisson Kernel Initialization:
     #---------------------------------------------------------------------- Input parameters
@@ -588,60 +622,116 @@
      global_data                       : No #     Charge density and Electrostatic potential are given by global arrays
      verbose                           : Yes #    Verbosity switch
      output                            : none #   Quantities to be plotted after the main solver routine
-   MPI tasks                           :  2
-   OpenMP threads per MPI task         :  2
+   MPI tasks                           :  6
+   OpenMP threads per MPI task         :  4
  Poisson Kernel Creation:
    Boundary Conditions                 : Periodic
    Memory Requirements per MPI task:
-     Density (MB)                      :  1.42
-     Kernel (MB)                       :  0.19
+     Density (MB)                      :  0.47
+     Kernel (MB)                       :  0.07
      Full Grid Arrays (MB)             :  2.85
      Load Balancing of calculations:
        Density:
-         MPI tasks 0- 1                : 100%
+         MPI tasks 0- 5                : 100%
        Kernel:
-         MPI tasks 0- 0                : 100%
-         MPI task 1                    :  95%
+         MPI tasks 0- 4                : 100%
+         MPI task 5                    :  29%
        Complete LB per task            : 1/3 LB_density + 2/3 LB_kernel
- Wavefunctions Descriptors, full simulation domain:
-   Coarse resolution grid:
-     No. of segments                   :  1296
-     No. of points                     :  46656
-   Fine resolution grid:
-     No. of segments                   :  1047
-     No. of points                     :  3103
-  #---------------------------------------------------------------------- Occupation Numbers
+  #------------------------------------------------------- Electronic Orbital Initialization
  Total Number of Electrons             :  220
  Spin treatment                        : Averaged
  Orbitals Repartition:
-   MPI tasks  0- 1                     :  55
+   MPI tasks  0- 0                     :  19
+   MPI tasks  1- 4                     :  18
+   MPI tasks  5- 5                     :  19
  Total Number of Orbitals              :  110
  Input Occupation Numbers:
     #Kpt #0001  BZ coord. =  [  0.000000,  0.000000,  0.000000 ]
  - Occupation Numbers: {Orbitals No. 1-110:  2.0000}
- preconditioning load balancing before :  1.04E+00
- preconditioning load balancing after  :  1.00E+00
- task with max load                    :  [  1 ]
+ Check of kernel cutoff radius:
+ -  {atom type: Si, adjustment required:  No}
+ Check of kernel cutoff radius:
+ -  {atom type: Si, adjustment required:  No}
+ preconditioning load balancing before :  1.03E+00
+ preconditioning load balancing after  :  1.01E+00
+ task with max load                    :  [  2 ]
  Total No. Support Functions           :  220
  Support Function Repartition:
-   Minimum                             :  106
-   Maximum                             :  114
-   Average                             :  110.0
+   Minimum                             :  35
+   Maximum                             :  38
+   Average                             :  36.7
  NonLocal PSP Projectors Descriptors:
    Creation strategy                   : On-the-fly
    Total number of projectors          :  275
    Total number of components          :  20470
    Percent of zero components          :  0
    Size of workspaces                  :  16456
+ Normal locregs communication initialized:  Yes
+ Normal locregs sumrho communication initialized:  Yes
+ Large locregs communication initialized:  Yes
  NonLocal PSP Projectors Descriptors:
    Creation strategy                   : On-the-fly
    Total number of projectors          :  275
    Total number of components          :  20470
    Percent of zero components          :  0
    Size of workspaces                  :  16456
-   Maximum size of masking arrays for a projector:  30120
-   Cumulative size of masking arrays   :  1024680
+   Maximum size of masking arrays for a projector:  23052
+   Cumulative size of masking arrays   :  353766
+ Workarray memory requirements for transposed communication:
+   Normal locregs:
+     Direct layout:
+       Minimal                         :  0
+       Maximal                         :  0
+       Average                         :  0
+     Transposed layout:
+       Minimal                         :  0
+       Maximal                         :  0
+       Average                         :  0
+     Grid quantities:
+       Minimal                         :  0
+       Maximal                         :  0
+       Average                         :  0
+   Normal locregs sumrho:
+     Direct layout:
+       Minimal                         :  39
+       Maximal                         :  41
+       Average                         :  40
+     Transposed layout:
+       Minimal                         :  55
+       Maximal                         :  63
+       Average                         :  60
+     Grid quantities:
+       Minimal                         :  0
+       Maximal                         :  1
+       Average                         :  0
+   Large locregs:
+     Direct layout:
+       Minimal                         :  1
+       Maximal                         :  1
+       Average                         :  1
+     Transposed layout:
+       Minimal                         :  1
+       Maximal                         :  2
+       Average                         :  2
+     Grid quantities:
+       Minimal                         :  0
+       Maximal                         :  0
+       Average                         :  0
   #------------------------------------------------------------ Sparse matrix initialization
+ sparse matmul load balancing naive / optimized:  [  1.04,  1.04 ]
+ Main memory requirements for sparse matrix matrix multiplications (in MB):
+   Matrix sequential:
+     Minimal                           :  12
+     Maximal                           :  13
+     Average                           :  12
+   ivectorindex_new:
+     Minimal                           :  6
+     Maximal                           :  7
+     Average                           :  6
+   onedimindices_new:
+     Minimal                           :  0
+     Maximal                           :  0
+     Average                           :  0
  Matrices:
    Overlap matrix:
      total elements                    :  48400
@@ -652,7 +742,7 @@
      taskgroup summary:
        number of taskgroups            :  1
        taskgroups overview:
-       -  {number of tasks:  2, start / end:  [  1,  3824 ], start / end disjoint: [ 1, 
+       -  {number of tasks:  6, start / end:  [  1,  3824 ], start / end disjoint: [ 1, 
   3824]}
    Hamiltonian matrix:
      total elements                    :  48400
@@ -663,7 +753,7 @@
      taskgroup summary:
        number of taskgroups            :  1
        taskgroups overview:
-       -  {number of tasks:  2, start / end:  [  1,  24496 ], start / end disjoint: [ 1, 
+       -  {number of tasks:  6, start / end:  [  1,  24496 ], start / end disjoint: [ 1, 
   24496]}
    Density kernel matrix:
      total elements                    :  48400
@@ -678,7 +768,7 @@
      taskgroup summary:
        number of taskgroups            :  1
        taskgroups overview:
-       -  {number of tasks:  2, start / end:  [  1,  45328 ], start / end disjoint: [ 1, 
+       -  {number of tasks:  6, start / end:  [  1,  45328 ], start / end disjoint: [ 1, 
   45328]}
   #--------------------------------------------------------------------------- Unitary tests
  Results of unitary tests:
@@ -703,34 +793,35 @@
      transposition check, mean error   :  0.000000000000000000E+00
      transposition check, max error    :  0.000000000000000000E+00
    Checking Communications of Minimal Basis:
-     Number of coarse and fine DoF (MasterMPI task):  [  23726,  1551 ]
-     Tolerances for this check: [ 1.12659650626974653E-07,  4.88498130835068878E-14]
-     Maxdiff for transpose (checksum)  :  5.82076609134674072E-11
+     Number of coarse and fine DoF (MasterMPI task):  [  9859,  517 ]
+     Tolerances for this check: [ 1.12705264662671389E-07,  4.88498130835068878E-14]
+     Maxdiff for transpose (checksum)  :  7.27595761418342590E-11
      Maxdiff for untranspose           :  0.00000000000000000E+00
    Checking Communications of Enlarged Minimal Basis:
-     Number of coarse and fine DoF (MasterMPI task):  [  23627,  1553 ]
-     Tolerances for this check: [ 5.40638603709527541E-07,  4.88498130835068878E-14]
+     Number of coarse and fine DoF (MasterMPI task):  [  9925,  654 ]
+     Tolerances for this check: [ 5.37157901908669189E-07,  4.88498130835068878E-14]
      Maxdiff for transpose (checksum)  :  9.31322574615478516E-10
      Maxdiff for untranspose           :  0.00000000000000000E+00
  Ion-Ion interaction energy            : -2.09727889846933E+02
   #---------------------------------------------------------------- Ionic Potential Creation
- Total ionic charge                    : -219.999999999987
+ Total ionic charge                    : -219.999999999999
  Poisson Solver:
    BC                                  : Periodic
    Box                                 :  [  72,  72,  72 ]
-   MPI tasks                           :  2
+   MPI tasks                           :  6
  Interaction energy ions multipoles    :  0.0
  Interaction energy multipoles multipoles:  0.0
   #------------------------------------------------------------ Input Wavefunctions Creation
  Input Hamiltonian:
+   Policy                              : Input Wavefunctions Creation
     #~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ Set the confinement prefactors
    Confinement prefactor for atomic orbitals:
    -  {atom type: Si, value:  5.00E-02, origin: file}
    Total No. of Atomic Input Orbitals  :  220
    Inputguess Orbitals Repartition:
-     Minimum                           :  106
-     Maximum                           :  114
-     Average                           :  110.0
+     Minimum                           :  35
+     Maximum                           :  38
+     Average                           :  36.7
    Atomic Input Orbital Generation:
    -  {Atom Type: Si, Electronic configuration: {
  s: [ 2.00], 
@@ -741,7 +832,7 @@
    Poisson Solver:
      BC                                : Periodic
      Box                               :  [  72,  72,  72 ]
-     MPI tasks                         :  2
+     MPI tasks                         :  6
    orthonormalization of input guess   : standard
     #~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ Set the confinement prefactors
    Confinement prefactor for extended input guess:
@@ -752,29 +843,39 @@
      support function optimization: &it_supfun000
      -  { #------------------------------------------------------------------------ iter: 1
  reset DIIS history:  No, Hamiltonian Applied:  Yes, 
- Components: {Ekin:  1.98428418645E+02, Epot: -9.79565800179E+01, Enl:  1.38945073124E+02}, 
-   Orthoconstraint:  Yes, summary: {npl:  110, npl determined by: penalty, 
-                                  scale:  1.00E+00, 
- bounds:  [  0.500,  1.500 ], exp accur:  [  7.24E-14 ]}, correction orthoconstraint:  Yes, 
-                        Preconditioning:  Yes, rel D:  0.00E+00, 
- iter:  1, fnrm:  2.53E-01, Omega: {TRACE:  2.620487808502997E+02}, D:  2.62E+02, 
+ Components: {Ekin:  1.98428418645E+02, Epot: -9.79565800177E+01, Enl:  1.38945073124E+02}, 
+   Orthoconstraint:  Yes, 
+ Load unbalancing: {Minimal time:  1.07E-01, Maximal time:  1.23E-01, 
+                      Ideal time:  1.14E-01, Unbalancing in %:  7.52}, 
+ npl calculated:  110, summary: {npl:  110, npl determined by: penalty, scale:  1.00E+00, 
+ bounds:  [  0.500,  1.500 ], exp accur:  [  5.2E-14 ]}, correction orthoconstraint:  Yes, 
+ Tr(H): {Tr(<phi|H|phi>):  5.22654445752E+02, Tr(S^-1<phi|SH|phi>):  5.22886491269E+02, 
+                rel diff:  4.44E-04},  #WARNING: Inconsistency in Tr(H), check your cutoff radii
+ Preconditioning:  Yes, rel D:  0.00E+00, 
+ iter:  1, fnrm:  2.53E-01, Omega: {TRACE:  2.620487808503939E+02}, D:  2.62E+02, 
                                    D best:  2.62E+02, 
  Optimization: {algorithm: DIIS, history length:  8, consecutive failures:  0, 
            total failures:  0}, 
- summary: {npl:  110, npl determined by: penalty, scale:  1.00E+00, 
- bounds:  [  0.500,  1.500 ], exp accur:  [  5.35E-14 ]}, Orthogonalization:  Yes}
+ Load unbalancing: {Minimal time:  1.09E-01, Maximal time:  1.20E-01, 
+                      Ideal time:  1.16E-01, Unbalancing in %:  3.43}, 
+ npl calculated:  110, summary: {npl:  110, npl determined by: penalty, scale:  1.00E+00, 
+ bounds:  [  0.500,  1.500 ], exp accur:  [  3.75E-14 ]}, Orthogonalization:  Yes}
      -  { #------------------------------------------------------------------------ iter: 2
  Hamiltonian Applied:  Yes, 
  Components: {Ekin:  2.02660618897E+02, Epot: -1.07112700201E+02, Enl:  1.43240557051E+02}, 
-   Orthoconstraint:  Yes, summary: {npl:  110, npl determined by: penalty, 
-                                  scale:  1.00E+00, 
- bounds:  [  0.500,  1.500 ], exp accur:  [  7.24E-14 ]}, correction orthoconstraint:  Yes, 
-                        Preconditioning:  Yes, rel D: -4.70E-03, kappa:  4.299E-01, 
- iter:  2, fnrm:  2.17E-01, Omega: {TRACE:  2.608160204679945E+02}, D: -1.23E+00, 
+   Orthoconstraint:  Yes, 
+ Load unbalancing: {Minimal time:  9.80E-02, Maximal time:  1.19E-01, 
+                      Ideal time:  1.13E-01, Unbalancing in %:  5.71}, 
+ npl calculated:  110, summary: {npl:  110, npl determined by: penalty, scale:  1.00E+00, 
+ bounds:  [  0.500,  1.500 ], exp accur:  [  5.17E-14 ]}, correction orthoconstraint:  Yes, 
+ Tr(H): {Tr(<phi|H|phi>):  5.21516469042E+02, Tr(S^-1<phi|SH|phi>):  5.21653730887E+02, 
+                rel diff:  2.63E-04},  #WARNING: Inconsistency in Tr(H), check your cutoff radii
+ Preconditioning:  Yes, rel D: -4.70E-03, kappa:  4.299E-01, 
+ iter:  2, fnrm:  2.17E-01, Omega: {TRACE:  2.608160204680026E+02}, D: -1.23E+00, 
                                    D best: -1.23E+00, exit criterion: extended input guess}
      -  &final_supfun000  { #------------------------------------------------------ iter: 2
  Components: {Ekin:  2.02660618897E+02, Epot: -1.07112700201E+02, Enl:  1.43240557051E+02}, 
- nit:  2, fnrm:  2.17E-01, Omega: {TRACE:  2.608160204679945E+02}, D total: -1.23E+00}
+ nit:  2, fnrm:  2.17E-01, Omega: {TRACE:  2.608160204680026E+02}, D total: -1.23E+00}
    Kernel update:
      Hamiltonian application required  :  Yes
      PSP and kinetic Hamiltonian application: recalculated
@@ -785,28 +886,33 @@
        Can take from memory            :  No
        beta for penaltyfunction        : -1000.0
        determine eigenvalue bounds:
-       -  {npl:  110, npl determined by: penalty, scale:  1.00E+00, 
- bounds:  [  0.500,  1.500 ], exp accur:  [  5.35E-14 ], penalty:  1.5E-10, ok: [ Yes, 
-  Yes]}
+       -  {npl:  110, npl penalty:  110, npl determined by: penalty, scale:  1.00E+00, 
+ bounds:  [  0.500,  1.500 ], exp accur:  [  3.75E-14 ], 
+ Load unbalancing: {Minimal time:  1.12E-01, Maximal time:  1.23E-01, 
+                      Ideal time:  1.17E-01, Unbalancing in %:  4.67}, 
+ penalty:  1.5E-10, npl calculated:  110, ok:  [  Yes,  Yes ]}
        summary: {npl:  110, npl determined by: penalty, scale:  1.00E+00, 
- bounds:  [  0.500,  1.500 ], exp accur:  [  5.35E-14 ]}
+ bounds:  [  0.500,  1.500 ], exp accur:  [  3.75E-14 ]}
      Kernel calculation:
      -  #--------------------------------------------------------------- ispin: 1, itemp: 1
+       function to assign occupations  :  102
        decay length of error function  :  1.000E-02
        beta for penaltyfunction        : -1000.0
        determine eigenvalue bounds:
-       -  {npl:  550, npl determined by: function, 
- bounds:  [ -1.000,  1.000 ], exp accur:  [  9.88E-06 ], penalty: -2.2E-12, ok: [ Yes, 
-  Yes]}
+       -  {npl:  550, npl penalty:  150, npl determined by: function, 
+ bounds:  [ -1.000,  1.000 ], exp accur:  [  9.88E-06 ], 
+ Load unbalancing: {Minimal time:  1.50E-01, Maximal time:  1.65E-01, 
+                      Ideal time:  1.58E-01, Unbalancing in %:  4.36}, 
+ penalty: -1.8E-07, npl calculated:  550, ok:  [  Yes,  Yes ]}
        summary: {npl:  550, npl determined by: function, 
  bounds:  [ -1.000,  1.000 ], exp accur:  [  9.88E-06 ]}
        determine Fermi energy:
        -  { #-------------------------------------------------------------------- it FOE: 1
- eF: -1.000000E-01, Tr(K):  1.4021217E-06, D Tr(K): -2.20E+02, new eF: bisec bounds}
+ eF: -1.000000E-01, Tr(K):  1.4021197E-06, D Tr(K): -2.20E+02, new eF: bisec bounds}
        -  { #-------------------------------------------------------------------- it FOE: 2
- eF:  1.000000E-01, Tr(K):  1.2175363E-05, D Tr(K): -2.20E+02, new eF: bisec bounds}
+ eF:  1.000000E-01, Tr(K):  1.2175361E-05, D Tr(K): -2.20E+02, new eF: bisec bounds}
        -  { #-------------------------------------------------------------------- it FOE: 3
- eF:  1.900000E-01, Tr(K):  3.0113031E-06, D Tr(K): -2.20E+02, new eF: bisec bounds}
+ eF:  1.900000E-01, Tr(K):  3.0113008E-06, D Tr(K): -2.20E+02, new eF: bisec bounds}
        -  { #-------------------------------------------------------------------- it FOE: 4
  eF:  2.890000E-01, Tr(K):  8.7258411E+00, D Tr(K): -2.11E+02, new eF: bisec bounds}
        -  { #-------------------------------------------------------------------- it FOE: 5
@@ -832,19 +938,23 @@
        summary: {nit:  14, eF:  7.263216E-01, Tr(K):  2.2000000E+02, D Tr(K):  1.33E-07}
        Asymmetry of kernel             :  1.14E-04
        symmetrize_kernel               :  Yes
-       EBS                             :  1.137103748292E+02
-       EBS higher temperature          :  1.135623227052E+02
-       difference                      : -1.480521239912E-01
-       relative difference             :  1.302010693515E-03
+       EBS                             :  1.137103748291E+02
+       EBS higher temperature          :  1.135623227051E+02
+       difference                      : -1.480521239909E-01
+       relative difference             :  1.302010693513E-03
        trace(Ktilde)                   :  220.0000001334283
        modify error function decay length: decrease
        need to repeat with sharper decay (new):  Yes
      -  #--------------------------------------------------------------- ispin: 1, itemp: 2
+       function to assign occupations  :  102
        decay length of error function  :  5.000E-03
        beta for penaltyfunction        : -1000.0
        determine eigenvalue bounds:
-       -  {npl:  780, npl determined by: function, 
- bounds:  [ -1.000,  1.000 ], exp accur:  [  9.4E-06 ], penalty: -2.1E-12, ok: [ Yes,  Yes]}
+       -  {npl:  780, npl penalty:  150, npl determined by: function, 
+ bounds:  [ -1.000,  1.000 ], exp accur:  [  9.4E-06 ], 
+ Load unbalancing: {Minimal time:  1.49E-01, Maximal time:  1.66E-01, 
+                      Ideal time:  1.57E-01, Unbalancing in %:  5.67}, 
+ penalty: -1.8E-07, npl calculated:  780, ok:  [  Yes,  Yes ]}
        summary: {npl:  780, npl determined by: function, 
  bounds:  [ -1.000,  1.000 ], exp accur:  [  9.4E-06 ]}
        determine Fermi energy:
@@ -872,16 +982,16 @@
        Asymmetry of kernel             :  1.15E-04
        symmetrize_kernel               :  Yes
        EBS                             :  1.137018589671E+02
-       EBS higher temperature          :  1.136240350804E+02
-       difference                      : -7.782388672922E-02
-       relative difference             :  6.844557110690E-04
+       EBS higher temperature          :  1.136240350803E+02
+       difference                      : -7.782388672805E-02
+       relative difference             :  6.844557110592E-04
        trace(Ktilde)                   :  219.9999999850861
        modify error function decay length: decrease
        fscale reached lower limit; reset to:  5.0000000000000001E-003
        need to repeat with sharper decay (new):  Yes
        limit reached, exit loop        :  Yes
        trace(KS)                       :  2.199999999865E+02
-       trace(KH)                       :  1.137018587086E+02
+       trace(KH)                       :  1.137018587085E+02
       #~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ FOE calculation of kernel finished
      Asymmetry of the matrices:
        Overlap                         :  0.00E+00
@@ -892,8 +1002,8 @@
    SCF status: {
  Energies: {Ekin:  2.02660618897E+02, Epot: -2.13460350970E+02, Enl:  1.43240557051E+02, 
               EH:  7.57203212026E+01,  EXC: -8.41129677492E+01, EvXC: -1.08723468380E+02}, 
-    Total charge:  2.199999948714E+02, 
- Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  2}}
+    Total charge:  2.199999948713E+02, 
+ Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  6}}
     #================================================================= Input guess generated
   #------------------------------------------------------------------- Self-Consistent Cycle
  Ground State Optimization:
@@ -906,14 +1016,21 @@
  - support function optimization: &it_supfun001
    -  { #-------------------------------------------------------------------------- iter: 1
  reset DIIS history:  No, Hamiltonian Applied:  Yes, 
- Components: {Ekin:  2.30065443386E+02, Epot: -1.06647811854E+02, Enl:  1.38052303474E+02}, 
-   Orthoconstraint:  Yes, summary: {npl:  100, npl determined by: penalty, 
-                                  scale:  1.00E+00, 
- bounds:  [  0.556,  1.350 ], exp accur:  [  1.41E-14 ]}, summary: {npl:  80, 
- npl determined by: penalty, scale:  1.00E+00, 
- bounds:  [  0.617,  1.215 ], exp accur:  [  1.24E-14,  1.75E-14,  2.02E-14 ]}, 
- correction orthoconstraint:  Yes, Preconditioning:  Yes, rel D: -0.00E+00, 
- iter:  1, fnrm:  3.24E-01, Omega: {HYBRID: -4.373403184837875E+01}, D: -4.37E+01, 
+ Components: {Ekin:  2.30065443386E+02, Epot: -1.06647811853E+02, Enl:  1.38052303474E+02}, 
+   Orthoconstraint:  Yes, 
+ Load unbalancing: {Minimal time:  9.42E-02, Maximal time:  1.10E-01, 
+                      Ideal time:  1.04E-01, Unbalancing in %:  5.57}, 
+ npl calculated:  100, summary: {npl:  100, npl determined by: penalty, scale:  1.00E+00, 
+ bounds:  [  0.556,  1.350 ], exp accur:  [  1.49E-14 ]}, 
+ Load unbalancing: {Minimal time:  8.06E-02, Maximal time:  9.04E-02, 
+                      Ideal time:  8.58E-02, Unbalancing in %:  5.33}, 
+ npl calculated:  80, summary: {npl:  80, npl determined by: penalty, scale:  1.00E+00, 
+ bounds:  [  0.617,  1.215 ], exp accur:  [  1.09E-14,  1.44E-14,  1.65E-14 ]}, 
+ correction orthoconstraint:  Yes, 
+ Tr(H): {Tr(<phi|H|phi>):  2.17809977793E+02, Tr(S^-1<phi|SH|phi>):  2.17831141832E+02, 
+                rel diff:  9.72E-05},  #WARNING: Inconsistency in Tr(H), check your cutoff radii
+ Preconditioning:  Yes, rel D:  0.00E+00, 
+ iter:  1, fnrm:  3.24E-01, Omega: {HYBRID: -4.373403184838639E+01}, D: -4.37E+01, 
                                     D best: -4.37E+01, 
  Optimization: {algorithm: DIIS, history length:  8, consecutive failures:  0, 
            total failures:  0}, 
@@ -921,15 +1038,23 @@
    -  { #-------------------------------------------------------------------------- iter: 2
  Hamiltonian Applied:  Yes, 
  Components: {Ekin:  2.27333725632E+02, Epot: -1.00831152943E+02, Enl:  1.35237594457E+02}, 
-   Orthoconstraint:  Yes, summary: {npl:  90, npl determined by: penalty, scale:  8.33E-01, 
- bounds:  [  0.686,  1.312 ], exp accur:  [  1.7E-14,  2.15E-14,  2.29E-14 ]}, 
- correction orthoconstraint:  Yes, Preconditioning:  Yes, rel D:  1.09E-01, 
-  kappa:  5.484E-01,   kappa to history:  Yes, 
- iter:  2, fnrm:  1.72E-01, Omega: {HYBRID: -4.848525420972359E+01}, D: -4.75E+00, 
+   Orthoconstraint:  Yes, 
+ Load unbalancing: {Minimal time:  6.45E-02, Maximal time:  7.57E-02, 
+                      Ideal time:  6.93E-02, Unbalancing in %:  9.12}, 
+ npl calculated:  70, 
+ Load unbalancing: {Minimal time:  9.49E-02, Maximal time:  1.02E-01, 
+                      Ideal time:  9.77E-02, Unbalancing in %:  4.33}, 
+ npl calculated:  90, summary: {npl:  90, npl determined by: penalty, scale:  8.33E-01, 
+ bounds:  [  0.686,  1.312 ], exp accur:  [  1.1E-14,  1.49E-14,  1.73E-14 ]}, 
+ correction orthoconstraint:  Yes, 
+ Tr(H): {Tr(<phi|H|phi>):  2.13042208522E+02, Tr(S^-1<phi|SH|phi>):  2.13079919470E+02, 
+                rel diff:  1.77E-04},  #WARNING: Inconsistency in Tr(H), check your cutoff radii
+ Preconditioning:  Yes, rel D:  1.09E-01, kappa:  5.484E-01, kappa to history:  Yes, 
+ iter:  2, fnrm:  1.72E-01, Omega: {HYBRID: -4.848525420973183E+01}, D: -4.75E+00, 
                                     D best: -4.75E+00, exit criterion: energy difference}
    -  &final_supfun001  { #-------------------------------------------------------- iter: 2
  Components: {Ekin:  2.27333725632E+02, Epot: -1.00831152943E+02, Enl:  1.35237594457E+02}, 
- nit:  2, fnrm:  1.72E-01, Omega: {HYBRID: -4.848525420972359E+01}, D total: -4.75E+00}
+ nit:  2, fnrm:  1.72E-01, Omega: {HYBRID: -4.848525420973183E+01}, D total: -4.75E+00}
    - Check boundary values:
      -  {type: overall, mean / max value:  [  1.94E-01,  2.31E-01 ], warnings:  220}
      -  {type: Si, mean / max value:  [  1.94E-01,  2.31E-01 ], warnings:  220}
@@ -945,14 +1070,20 @@
          Can take from memory          :  Yes
        Kernel calculation:
        -  #------------------------------------------------------------- ispin: 1, itemp: 1
+         function to assign occupations:  102
          decay length of error function:  5.000E-03
          beta for penaltyfunction      : -1000.0
          determine eigenvalue bounds:
-         -  {npl:  770, npl determined by: function, 
- bounds:  [ -1.000,  1.000 ], exp accur:  [  7.62E-06 ], penalty: -1.7E+01, ok: [ Yes,  No]}
-         -  {npl:  1040, npl determined by: function, 
- bounds:  [ -1.000,  1.200 ], exp accur:  [  7.75E-06 ], penalty: -6.5E-17, ok: [ Yes, 
-  Yes]}
+         -  {npl:  770, npl penalty:  150, npl determined by: function, 
+ bounds:  [ -1.000,  1.000 ], exp accur:  [  7.62E-06 ], 
+ Load unbalancing: {Minimal time:  1.45E-01, Maximal time:  1.64E-01, 
+                      Ideal time:  1.56E-01, Unbalancing in %:  5.16}, 
+ penalty: -1.4E+01, npl calculated:  150, ok:  [  Yes,  No ]}
+         -  {npl:  1040, npl penalty:  160, npl determined by: function, 
+ bounds:  [ -1.000,  1.200 ], exp accur:  [  7.75E-06 ], 
+ Load unbalancing: {Minimal time:  1.49E-01, Maximal time:  1.75E-01, 
+                      Ideal time:  1.66E-01, Unbalancing in %:  5.21}, 
+ penalty:  1.1E-08, npl calculated:  1040, ok:  [  Yes,  Yes ]}
          summary: {npl:  1040, npl determined by: function, 
  bounds:  [ -1.000,  1.200 ], exp accur:  [  7.75E-06 ]}
          determine Fermi energy:
@@ -979,9 +1110,9 @@
          symmetrize_kernel             :  Yes
          EBS                           :  1.097926588643E+02
          EBS higher temperature        :  1.097198709406E+02
-         difference                    : -7.278792372486E-02
-         relative difference           :  6.629580199420E-04
-         trace(Ktilde)                 :  220.0000000040839
+         difference                    : -7.278792372421E-02
+         relative difference           :  6.629580199363E-04
+         trace(Ktilde)                 :  220.000000004084
          modify error function decay length: decrease
          fscale reached lower limit; reset to:  5.0000000000000001E-003
          need to repeat with sharper decay (new):  Yes
@@ -998,31 +1129,31 @@
  Energies: {Ekin:  2.02660618897E+02, Epot: -2.13460350970E+02, Enl:  1.43240557051E+02, 
               EH:  7.64473861286E+01,  EXC: -8.40822964647E+01, EvXC: -1.08692398760E+02}, 
     Total charge:  2.199999958655E+02, 
- Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  2}}
+ Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  6}}
      summary: {kernel method: FOE, mix entity: DENS, mix hist:  6, conv crit:  1.72E-11, 
- iter:  1, delta:  1.21E-05, energy: -1.51772515472745823E+02, D: -1.518E+02}
+ iter:  1, delta:  1.21E-05, energy: -1.51772515472770237E+02, D: -1.518E+02}
    -  &final_kernel001  { #-------------------------------------------------------- iter: 2
  summary: {kernel method: FOE, mix entity: DENS, mix hist:  6, conv crit:  1.72E-11, 
- iter:  2, delta:  1.21E-05, energy: -1.51772515472745823E+02, D: -1.518E+02}}
+ iter:  2, delta:  1.21E-05, energy: -1.51772515472770237E+02, D: -1.518E+02}}
     #================================================================= Summary of both steps
    self consistency summary: &it_sc001
    -  {iter:  1, Omega: HYBRID, mean conf prefac:  5.00E-02, damping:  1.00E+00, 
         iterations to converge support functions:  2, kernel optimization: FOE,  #WARNING: density optimization not converged
- iter low:  1, delta out:  1.212E-06, energy: -1.51772515472745823E+02, D: -1.518E+02}
+ iter low:  1, delta out:  1.212E-06, energy: -1.51772515472770237E+02, D: -1.518E+02}
     #========================================================================= final results
    self consistency summary:
    -  {iter:  1, 
  Energies: {Ekin:  2.02660618897E+02, Epot: -2.13460350970E+02, Enl:  1.43240557051E+02, 
               EH:  7.68369866452E+01,  EXC: -8.39919568462E+01, EvXC: -1.08587525306E+02}, 
         iter low:  1,            delta out:  1.212E-06, 
-          energy: -1.51772515472745823E+02,                       D:  0.000E+00,  #FINAL
+          energy: -1.51772515472770237E+02,                       D:  0.000E+00,  #FINAL
  }
  Total charge                          :  2.199999958655E+02
   #---------------------------------------------------------------------- Forces Calculation
  Poisson Solver:
    BC                                  : Periodic
    Box                                 :  [  72,  72,  72 ]
-   MPI tasks                           :  2
+   MPI tasks                           :  6
  Multipole analysis origin             :  [  9.328049E+00,  9.607890E+00,  9.887732E+00 ]
  Electric Dipole Moment (AU):
    P vector                            :  [ -9.919904E+00, -4.929934E+01, -6.487842E+01 ]
@@ -1035,20 +1166,20 @@
    -  [-1.8994E+01,  2.3848E+02,  3.1903E+02]
    -  [ 2.3848E+02, -1.4135E+01,  3.1187E+02]
    -  [ 3.1903E+02,  3.1187E+02,  3.3129E+01]
-   trace                               : -3.64E-12
+   trace                               :  0.00E+00
  Spreads of the electronic density (AU):  [  5.649203E+00,  5.555718E+00,  5.441422E+00 ]
  Calculate local forces                :  Yes
  Calculate Non Local forces            :  Yes
  Stress Tensor calculated              :  Yes
  Stress Tensor:
    Total stress tensor matrix (Ha/Bohr^3):
-   -  [ -1.286124595867E-02, -1.611776776466E-05, -1.442869789856E-05 ]
-   -  [ -1.611776776466E-05, -1.292519255061E-02,  3.747909778538E-06 ]
-   -  [ -1.442869789856E-05,  3.747909778538E-06, -1.302656724666E-02 ]
+   -  [ -1.286124595866E-02, -1.611776776462E-05, -1.442869789856E-05 ]
+   -  [ -1.611776776462E-05, -1.292519255061E-02,  3.747909778533E-06 ]
+   -  [ -1.442869789856E-05,  3.747909778533E-06, -1.302656724666E-02 ]
    Pressure:
-     Ha/Bohr^3                         : -1.29376685853140E-02
+     Ha/Bohr^3                         : -1.29376685853108E-02
      GPa                               : -380.639
-     PV (Ha)                           : -111.81408233131
+     PV (Ha)                           : -111.81408233128
   #-------------------------------- Warnings obtained during the run, check their relevance!
  WARNINGS:
  - Inconsistency in Tr(H), check your cutoff radii
@@ -1057,82 +1188,82 @@
  - density optimization not converged
   #-------------------------------------------------------------------- Timing for root process
  Timings for root process:
-   CPU time (s)                        :  208.64
-   Elapsed time (s)                    :  115.94
+   CPU time (s)                        :  85.62
+   Elapsed time (s)                    :  22.00
  BigDFT infocode                       :  0
  Average noise forces: {x: -2.16080848E-03, y:  8.21549607E-03, z:  8.13893326E-03, 
                     total:  1.17645953E-02}
- Clean forces norm (Ha/Bohr): {maxval:  2.705000453826E-01, fnrm2:  1.225462876403E+00}
+ Clean forces norm (Ha/Bohr): {maxval:  2.705000453824E-01, fnrm2:  1.225462876401E+00}
   #------------------------------------------------------------------------------ Atomic Forces
  Atomic Forces (Ha/Bohr):
- -  {Si: [ 1.956693314733E-02,  4.662380947716E-02,  8.666516414439E-02]} # 0001
- -  {Si: [-1.858619031970E-02,  1.424106970339E-02,  5.896750898649E-02]} # 0002
- -  {Si: [-4.981085055340E-02,  3.329752565330E-02,  6.178950771822E-02]} # 0003
- -  {Si: [-3.467511130173E-03,  6.941492295850E-03,  2.337874935365E-02]} # 0004
- -  {Si: [-1.909781349107E-02,  2.189617783158E-02,  4.248529663809E-02]} # 0005
- -  {Si: [-2.387246558724E-02, -1.941495537404E-02,  3.976377962631E-02]} # 0006
- -  {Si: [-2.867004984621E-02,  4.036912197203E-03, -2.653476262268E-03]} # 0007
- -  {Si: [-3.895865012564E-02, -1.085914240631E-02, -1.111038987084E-02]} # 0008
- -  {Si: [-2.661612717724E-02,  1.156312506576E-01,  1.013127653780E-01]} # 0009
- -  {Si: [ 3.402384250275E-02, -2.696703426129E-02,  8.195547166829E-02]} # 0010
- -  {Si: [ 4.999327519098E-02,  5.923699596354E-02, -2.666117090021E-02]} # 0011
- -  {Si: [-2.121526459047E-03,  3.745314835460E-03,  1.111917372097E-02]} # 0012
- -  {Si: [ 3.063806092414E-02,  5.014130511160E-02,  7.217219333848E-02]} # 0013
- -  {Si: [ 2.594309701182E-02, -4.689320059756E-02,  8.888335438091E-02]} # 0014
- -  {Si: [ 2.549113524830E-02,  6.641593448546E-02, -5.332356786879E-02]} # 0015
- -  {Si: [ 4.284324635581E-02, -3.459310433729E-02, -3.962710847763E-02]} # 0016
- -  {Si: [ 8.368291733296E-02, -8.354745913753E-02,  1.359727487699E-01]} # 0017
- -  {Si: [-6.389251190329E-02, -3.034161229083E-02,  5.996525445040E-02]} # 0018
- -  {Si: [-4.702597634763E-02, -3.012895490811E-02, -9.798987435245E-03]} # 0019
- -  {Si: [ 2.468028860047E-02, -7.447314660496E-03,  1.526493443410E-02]} # 0020
- -  {Si: [ 4.672457944577E-05, -9.091861462836E-03,  8.699337797392E-02]} # 0021
- -  {Si: [-1.209765034873E-01,  6.885664438811E-02,  2.294133605589E-02]} # 0022
- -  {Si: [-1.242427225036E-01, -6.120197847908E-02,  3.622256953923E-02]} # 0023
- -  {Si: [ 2.588393840488E-02,  1.143929020902E-03, -4.158377113180E-02]} # 0024
- -  {Si: [-7.212091990440E-02, -7.816075877802E-02,  8.271464336704E-02]} # 0025
- -  {Si: [ 5.358302700945E-02, -5.819304315584E-02,  7.168556742509E-02]} # 0026
- -  {Si: [-9.318930867306E-03, -1.887952898205E-01,  1.209321689901E-01]} # 0027
- -  {Si: [ 1.399993028049E-01,  1.228437929224E-01,  1.961628718859E-01]} # 0028
- -  {Si: [ 1.333773512339E-01, -1.419751780580E-01, -1.492951080235E-01]} # 0029
- -  {Si: [-2.568427443134E-02,  1.786277570341E-01, -6.864958331404E-02]} # 0030
+ -  {Si: [ 1.956693314717E-02,  4.662380947707E-02,  8.666516414440E-02]} # 0001
+ -  {Si: [-1.858619031978E-02,  1.424106970327E-02,  5.896750898644E-02]} # 0002
+ -  {Si: [-4.981085055352E-02,  3.329752565337E-02,  6.178950771809E-02]} # 0003
+ -  {Si: [-3.467511130228E-03,  6.941492295714E-03,  2.337874935355E-02]} # 0004
+ -  {Si: [-1.909781349120E-02,  2.189617783146E-02,  4.248529663799E-02]} # 0005
+ -  {Si: [-2.387246558726E-02, -1.941495537419E-02,  3.976377962613E-02]} # 0006
+ -  {Si: [-2.867004984625E-02,  4.036912197134E-03, -2.653476262310E-03]} # 0007
+ -  {Si: [-3.895865012581E-02, -1.085914240646E-02, -1.111038987083E-02]} # 0008
+ -  {Si: [-2.661612717718E-02,  1.156312506576E-01,  1.013127653780E-01]} # 0009
+ -  {Si: [ 3.402384250290E-02, -2.696703426148E-02,  8.195547166826E-02]} # 0010
+ -  {Si: [ 4.999327519119E-02,  5.923699596346E-02, -2.666117090045E-02]} # 0011
+ -  {Si: [-2.121526459009E-03,  3.745314835330E-03,  1.111917372085E-02]} # 0012
+ -  {Si: [ 3.063806092424E-02,  5.014130511146E-02,  7.217219333837E-02]} # 0013
+ -  {Si: [ 2.594309701183E-02, -4.689320059763E-02,  8.888335438082E-02]} # 0014
+ -  {Si: [ 2.549113524830E-02,  6.641593448534E-02, -5.332356786887E-02]} # 0015
+ -  {Si: [ 4.284324635594E-02, -3.459310433742E-02, -3.962710847769E-02]} # 0016
+ -  {Si: [ 8.368291733292E-02, -8.354745913752E-02,  1.359727487698E-01]} # 0017
+ -  {Si: [-6.389251190341E-02, -3.034161229065E-02,  5.996525445032E-02]} # 0018
+ -  {Si: [-4.702597634782E-02, -3.012895490825E-02, -9.798987435494E-03]} # 0019
+ -  {Si: [ 2.468028860025E-02, -7.447314660305E-03,  1.526493443387E-02]} # 0020
+ -  {Si: [ 4.672457923860E-05, -9.091861462722E-03,  8.699337797375E-02]} # 0021
+ -  {Si: [-1.209765034873E-01,  6.885664438815E-02,  2.294133605574E-02]} # 0022
+ -  {Si: [-1.242427225034E-01, -6.120197847885E-02,  3.622256953888E-02]} # 0023
+ -  {Si: [ 2.588393840465E-02,  1.143929021037E-03, -4.158377113192E-02]} # 0024
+ -  {Si: [-7.212091990436E-02, -7.816075877801E-02,  8.271464336700E-02]} # 0025
+ -  {Si: [ 5.358302700961E-02, -5.819304315582E-02,  7.168556742500E-02]} # 0026
+ -  {Si: [-9.318930867154E-03, -1.887952898201E-01,  1.209321689899E-01]} # 0027
+ -  {Si: [ 1.399993028049E-01,  1.228437929224E-01,  1.961628718857E-01]} # 0028
+ -  {Si: [ 1.333773512337E-01, -1.419751780577E-01, -1.492951080234E-01]} # 0029
+ -  {Si: [-2.568427443117E-02,  1.786277570339E-01, -6.864958331413E-02]} # 0030
  -  {Si: [ 1.157073577616E-01,  1.119448215498E-01, -1.274266090280E-01]} # 0031
- -  {Si: [-6.336052182326E-02, -4.632288107772E-02, -4.961735222785E-02]} # 0032
- -  {Si: [-5.707540721904E-03,  2.857731672071E-02, -7.684342486745E-02]} # 0033
- -  {Si: [ 1.612039555773E-02,  1.526880524746E-02, -6.817453036305E-02]} # 0034
- -  {Si: [ 2.853169522918E-02,  4.915472626583E-02, -3.116585344613E-02]} # 0035
- -  {Si: [-5.680450213343E-02, -4.787037916554E-02, -1.719970212969E-01]} # 0036
- -  {Si: [-1.275627470572E-01, -2.154708754105E-02,  5.165986068901E-02]} # 0037
- -  {Si: [-5.927891526757E-02, -1.211853409000E-01,  7.237073994458E-02]} # 0038
- -  {Si: [-1.098873803846E-01,  2.990429082996E-02, -3.554581995154E-02]} # 0039
- -  {Si: [ 5.932419733405E-02,  6.307888849364E-02, -6.591636216563E-02]} # 0040
- -  {Si: [-3.121911411297E-02,  7.654131024430E-02, -2.091439552519E-01]} # 0041
- -  {Si: [ 1.362202847045E-01, -1.420115207759E-01, -1.621911343341E-01]} # 0042
- -  {Si: [ 1.192816533524E-01,  1.523140376209E-01,  1.194643021222E-01]} # 0043
- -  {Si: [-1.030164252615E-02, -7.913766569457E-02,  1.771446321833E-01]} # 0044
- -  {Si: [-1.064478678537E-02, -7.733411212626E-02, -7.058723349418E-02]} # 0045
- -  {Si: [ 1.369176546998E-03,  6.148374420972E-02, -4.374647674848E-02]} # 0046
- -  {Si: [ 4.020224986877E-02, -5.045699374686E-02, -2.283001724981E-01]} # 0047
- -  {Si: [-1.615936310956E-01,  1.233801304249E-01, -1.540773776101E-01]} # 0048
- -  {Si: [-8.066337704672E-02, -3.971671840217E-02,  1.705573323271E-01]} # 0049
- -  {Si: [ 1.128763837997E-01,  1.135107632806E-01,  9.560693726674E-02]} # 0050
- -  {Si: [-1.413334394243E-02, -7.439782146897E-02, -1.267786914563E-01]} # 0051
- -  {Si: [-8.656915563360E-02, -1.185908026344E-01, -1.563557434178E-01]} # 0052
- -  {Si: [ 1.239811803905E-01,  9.650691472325E-02, -1.464956142145E-01]} # 0053
- -  {Si: [ 1.310590066397E-01, -1.267988033964E-01,  1.023704559009E-01]} # 0054
- -  {Si: [-9.826202344878E-02,  1.185631030181E-01,  1.009037819183E-01]} # 0055
- Energy (Hartree)                      : -1.51772515472745823E+02
- Force Norm (Hartree/Bohr)             :  1.10700626755369180E+00
+ -  {Si: [-6.336052182336E-02, -4.632288107787E-02, -4.961735222781E-02]} # 0032
+ -  {Si: [-5.707540721997E-03,  2.857731672075E-02, -7.684342486724E-02]} # 0033
+ -  {Si: [ 1.612039555770E-02,  1.526880524732E-02, -6.817453036284E-02]} # 0034
+ -  {Si: [ 2.853169522908E-02,  4.915472626576E-02, -3.116585344599E-02]} # 0035
+ -  {Si: [-5.680450213348E-02, -4.787037916568E-02, -1.719970212964E-01]} # 0036
+ -  {Si: [-1.275627470572E-01, -2.154708754108E-02,  5.165986068901E-02]} # 0037
+ -  {Si: [-5.927891526755E-02, -1.211853409000E-01,  7.237073994453E-02]} # 0038
+ -  {Si: [-1.098873803845E-01,  2.990429083003E-02, -3.554581995149E-02]} # 0039
+ -  {Si: [ 5.932419733416E-02,  6.307888849356E-02, -6.591636216561E-02]} # 0040
+ -  {Si: [-3.121911411290E-02,  7.654131024423E-02, -2.091439552514E-01]} # 0041
+ -  {Si: [ 1.362202847044E-01, -1.420115207758E-01, -1.621911343338E-01]} # 0042
+ -  {Si: [ 1.192816533524E-01,  1.523140376207E-01,  1.194643021222E-01]} # 0043
+ -  {Si: [-1.030164252610E-02, -7.913766569465E-02,  1.771446321830E-01]} # 0044
+ -  {Si: [-1.064478678548E-02, -7.733411212628E-02, -7.058723349419E-02]} # 0045
+ -  {Si: [ 1.369176546818E-03,  6.148374420998E-02, -4.374647674836E-02]} # 0046
+ -  {Si: [ 4.020224986860E-02, -5.045699374686E-02, -2.283001724976E-01]} # 0047
+ -  {Si: [-1.615936310954E-01,  1.233801304249E-01, -1.540773776097E-01]} # 0048
+ -  {Si: [-8.066337704674E-02, -3.971671840211E-02,  1.705573323269E-01]} # 0049
+ -  {Si: [ 1.128763837995E-01,  1.135107632807E-01,  9.560693726679E-02]} # 0050
+ -  {Si: [-1.413334394222E-02, -7.439782146909E-02, -1.267786914562E-01]} # 0051
+ -  {Si: [-8.656915563327E-02, -1.185908026342E-01, -1.563557434174E-01]} # 0052
+ -  {Si: [ 1.239811803903E-01,  9.650691472317E-02, -1.464956142142E-01]} # 0053
+ -  {Si: [ 1.310590066396E-01, -1.267988033961E-01,  1.023704559008E-01]} # 0054
+ -  {Si: [-9.826202344851E-02,  1.185631030180E-01,  1.009037819182E-01]} # 0055
+ Energy (Hartree)                      : -1.51772515472770237E+02
+ Force Norm (Hartree/Bohr)             :  1.10700626755252252E+00
  Memory Consumption Report:
-   Tot. No. of Allocations             :  58419
-   Tot. No. of Deallocations           :  58419
+   Tot. No. of Allocations             :  61214
+   Tot. No. of Deallocations           :  61214
    Remaining Memory (B)                :  0
    Memory occupation:
-     Peak Value (MB)                   :  951.860
-     for the array                     : psirwork
+     Peak Value (MB)                   :  338.023
+     for the array                     : psirtwork
      in the routine                    : communicate_basis_for_density_co
-     Memory Peak of process            : 999.972 MB
- Walltime since initialization         :  00:01:56.773047860
- Max No. of dictionaries used          :  19733 #( 1129 still in use)
+     Memory Peak of process            : 437.332 MB
+ Walltime since initialization         :  00:00:22.328679289
+ Max No. of dictionaries used          :  12187 #( 1175 still in use)
  Number of dictionary folders allocated:  2
   #-------------------- This program used features described in the following reference papers.
   #------------------- Bibtex version of the citations can be found in file "./log-silicon.bib"

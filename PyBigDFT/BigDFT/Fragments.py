@@ -151,9 +151,12 @@ class Fragment(MutableSequence):
     be rototranslated and combined with other moieteies to form a
     :class:`System`.
 
-    atomlist (list): list of atomic dictionaries defining the fragment
-    xyzfile (XYZReader): an XYZ file to read from.
-    posinp (dict): the posinp style dictionary from a logfile/input file.
+    Args:
+      atomlist (list): list of atomic dictionaries defining the fragment
+
+      xyzfile (XYZReader): an XYZ file to read from.
+
+      posinp (dict): the posinp style dictionary from a logfile/input file.
 
     .. todo::
        Define and describe if this API is also suitable for solid-state fragments
@@ -489,8 +492,9 @@ def system_from_log(log, fragmentation=None):
     full_system[name] = Fragment(posinp=posinp)
 
     # provide the atomic information on the system
-    full_system.set_atom_multipoles(log)
-    full_system.set_atom_forces(log)
+    if hasattr(log,'electrostatic_multipoles'):
+        full_system.set_atom_multipoles(log)
+        if hasattr(log,'forces'): full_system.set_atom_forces(log)
 
     # now we may defragment the system according to the provided scheme
     if fragmentation == 'full':
@@ -505,6 +509,8 @@ def system_from_log(log, fragmentation=None):
         for iat, tupl in enumerate(zip(posinp['positions'], full_system[name])):
             at, obj = tupl
             fragid = at.get('frag', 'ATOM:' + str(iat))
+            if isinstance(fragid, list ):
+                fragid =  str(fragid[0])+':'+str(fragid[1])
             if fragid not in frag_dict:
                 frag_dict[fragid] = [obj]
             else:

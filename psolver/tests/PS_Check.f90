@@ -30,7 +30,8 @@ program PS_Check
   real(kind=8), parameter :: acell = 10.d0
   character(len=1) :: geocode !< @copydoc poisson_solver::coulomb_operator::geocode
 !  character(len=MPI_MAX_PROCESSOR_NAME) :: nodename_local
-  real(kind=8), dimension(:), allocatable :: density,rhopot,potential,pot_ion,extra_ref
+  real(kind=8), dimension(:), allocatable :: rhopot,potential,pot_ion,extra_ref
+  real(kind=8), dimension(:), pointer :: density
   type(coulomb_operator) :: pkernel,pkernelseq
   real(kind=8) :: hx,hy,hz,offset
   real(kind=8) :: ehartree
@@ -132,13 +133,18 @@ program PS_Check
   ndims=(/n01,n02,n03/)
   hgrids=(/hx,hy,hz/)
 
-  pkernel=pkernel_init(iproc,nproc,dict_input,geocode,ndims,hgrids)
+  dom=domain_new(units=ATOMIC_UNITS,bc=geocode_to_bc_enum(geocode),&
+            alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,acell=ndims*hgrids)
+  mesh=cell_new(dom,ndims,hgrids)
+
+  !pkernel=pkernel_init(iproc,nproc,dict_input,geocode,ndims,hgrids)
+  pkernel=pkernel_init(iproc,nproc,dict_input,dom,ndims,hgrids)
   call dict_free(dict_input)
   call pkernel_set(pkernel,verbose=.true.)
 
   !Allocations, considering also spin density
   !Density
-  density=f_malloc(n01*n02*n03*2,id='density')
+  density=f_malloc_ptr(n01*n02*n03*2,id='density',info="{Type: SHARED}")
   !Density then potential
   potential=f_malloc(n01*n02*n03,id='potential')
   !ionic potential
@@ -162,9 +168,6 @@ program PS_Check
   rhopot=f_malloc(n01*n02*n03*2,id='rhopot')
 
   !mesh=cell_new(geocode,ndims,hgrids)
-  dom=domain_new(units=ATOMIC_UNITS,bc=geocode_to_bc_enum(geocode),&
-            alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,acell=ndims*hgrids)
-  mesh=cell_new(dom,ndims,hgrids)
 
 !!$  call test_functions_box(mesh,ispden,a_gauss,&
 !!$       density,potential,rhopot,pot_ion,offset)
@@ -250,7 +253,8 @@ program PS_Check
      !calculate the Poisson potential in parallel
      !with the global data distribution (also for xc potential)
      dict_input=>dict_new('kernel' .is. dict_new('isf_order' .is. itype_scf))
-     pkernelseq=pkernel_init(0,1,dict_input,geocode,ndims,hgrids)
+     !pkernelseq=pkernel_init(0,1,dict_input,geocode,ndims,hgrids)
+     pkernelseq=pkernel_init(0,1,dict_input,dom,ndims,hgrids)
      call dict_free(dict_input)
      call pkernel_set(pkernelseq,verbose=.true.)
 
@@ -277,7 +281,8 @@ program PS_Check
 
   !call f_malloc_dump_status()
 
-  call f_free(density,potential,pot_ion,extra_ref)
+  call f_free(potential,pot_ion,extra_ref)
+  call f_free_ptr(density)
 
   call f_timing_stop(mpi_comm=MPI_COMM_WORLD,nproc=nproc,gather_routine=gather_timings)
 

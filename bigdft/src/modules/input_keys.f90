@@ -124,6 +124,7 @@ module module_input_keys
      real(kind=8) :: cdft_conv_crit     !< Convergence threshold for cdft charge
      integer :: cdft_nit     !< Number of iterations for loop over Vc in CDFT calculation
      integer,dimension(2) :: cdft_orb !< which orbital (if any) for CDFT constraint
+     integer,dimension(2) :: cdft_spin !< which spin for CDFT constraint
      logical :: calculate_onsite_overlap
      integer :: output_mat_format     !< Output Matrices format
      integer :: output_coeff_format   !< Output Coefficients format
@@ -685,6 +686,8 @@ contains
 !!$    call astruct_set(atoms%astruct,dict // POSINP,in%randdis,in%disableSym,in%symTol,in%elecfield,in%nspin,&
 !!$         bigdft_mpi%iproc == 0)
 
+    !call yaml_map('Dictionary parsed',dict)
+
     call astruct_set_from_dict(dict // POSINP, atoms%astruct)
 
     ! Generate the dict of types for later use.
@@ -995,6 +998,7 @@ contains
          !in%write_orbitals>0 .or. &                      !writing the KS orbitals in the linear case
          mod(in%lin%output_mat_format,10)>0 .or. &       !writing the sparse linear matrices
          mod(in%lin%output_coeff_format,10)>0 .or. &     !writing the linear KS coefficients
+         in%tddft_approach /= 'NONE' .or. &              !casida's coupling matrix has to be written
          in%mdsteps>0                                    !write the MD restart file always in dir_output
 
     !here you can check whether the etsf format is compiled
@@ -2253,6 +2257,8 @@ contains
           in%lin%cdft_nit = val
        case (CDFT_ORBITAL)
           in%lin%cdft_orb(1:2) = val
+       case (CDFT_SPIN)
+          in%lin%cdft_spin(1:2) = val
        case (CALC_DIPOLE)
           in%lin%calc_dipole = val
        case (CALC_QUADRUPOLE)
@@ -2395,6 +2401,8 @@ contains
           in%lin%coeff_factor = val
        case (DELTA_PNRM)
           in%lin%delta_pnrm = val
+       case (DIAG_START)
+          in%lin%diag_start = val
        !!case (PEXSI_NPOLES)
        !!   in%lin%pexsi_npoles = val
        !!case (PEXSI_MUMIN)
@@ -3292,8 +3300,7 @@ contains
     case('P')
        call yaml_map('Boundary Conditions','Periodic',advance='no')
        call yaml_comment('Code: '//domain_geocode(atoms%astruct%dom))
-       call yaml_map('Box Sizes (AU)',(/atoms%astruct%cell_dim(1),atoms%astruct%cell_dim(2),&
-            atoms%astruct%cell_dim(3)/),fmt='(1pe12.5)')
+       call yaml_map('Box Sizes (AU)',atoms%astruct%cell_dim,fmt='(1pe12.5)') !to be done for the others
     case('S')
        call yaml_map('Boundary Conditions','Surface',advance='no')
        call yaml_comment('Code: '//domain_geocode(atoms%astruct%dom))

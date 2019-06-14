@@ -100,7 +100,8 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
 
   ! Create new structure with modified grid sizes
 !!$  call init_lr(lr,Glr%geocode,0.5*hgrid,nb1,nb2,nb3,&
-  call init_lr(lr,domain_geocode(Glr%mesh%dom),0.5*hgrid,nb1,nb2,nb3,&
+  !call init_lr(lr,domain_geocode(Glr%mesh%dom),0.5*hgrid,nb1,nb2,nb3,&
+  call init_lr(lr,Glr%mesh%dom,0.5*hgrid,nb1,nb2,nb3,&
        Glr%d%nfl1,Glr%d%nfl2,Glr%d%nfl3,Glr%d%nfu1,Glr%d%nfu2,Glr%d%nfu3,&
        .true.,bnds=Glr%bounds)
  
@@ -595,110 +596,6 @@ subroutine transform_fortail(n1,n2,n3,nb1,nb2,nbfl1,nbfu1,nbfl2,nbfu2,nbfl3,nbfu
   enddo
 
 END SUBROUTINE transform_fortail
-
-
-subroutine transform_fortail_prev(n1,n2,n3,nb1,nb2,nbfl1,nbfu1,nbfl2,nbfu2,nbfl3,nbfu3,& 
-     mseg_c,mvctr_c,keyg_c,keyv_c,mseg_f,mvctr_f,keyg_f,keyv_f,  & 
-     msegb_c,mvctrb_c,keybg_c,keybv_c,msegb_f,mvctrb_f,keybg_f,keybv_f,  & 
-     nbuf,psi_c,psi_f,psig_c,psig_fc,psig_f,psib_c,psib_f)
-  use module_base
-  implicit none
-  integer, intent(in) :: n1,n2,n3,nb1,nb2,nbfl1,nbfu1,nbfl2,nbfu2,nbfl3,nbfu3
-  integer, intent(in) :: mseg_c,mvctr_c,mseg_f,mvctr_f
-  integer, intent(in) :: msegb_c,mvctrb_c,msegb_f,mvctrb_f,nbuf
-  integer, intent(in) :: keyg_c(2,mseg_c),keyv_c(mseg_c),keyg_f(2,mseg_f),keyv_f(mseg_f)
-  integer, intent(in) :: keybg_c(2,msegb_c),keybv_c(msegb_c),keybg_f(2,msegb_f),keybv_f(msegb_f)
-  real(kind=8) :: psi_c(mvctr_c),psi_f(7,mvctr_f)
-  real(kind=8) :: psib_c(mvctrb_c),psib_f(7,mvctrb_f)
-  real(kind=8) :: psig_c(0:n1+2*nbuf,0:n2+2*nbuf,0:n3+2*nbuf)
-  real(kind=8) :: psig_fc(0:n1+2*nbuf,0:n2+2*nbuf,0:n3+2*nbuf,3),  & 
-        & psig_f(7,nbfl1:nbfu1,nbfl2:nbfu2,nbfl3:nbfu3)
-  !Local variables
-  integer :: iseg,j0,jj,j1,i0,i1,i2,i3,ii,i
-
-  call f_zero(psig_c)
-  call f_zero(psig_fc)
-  call f_zero(psig_f)
-
-  ! coarse part
-  do iseg=1,mseg_c
-     jj=keyv_c(iseg)
-     j0=keyg_c(1,iseg)
-     j1=keyg_c(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig_c(i+nbuf,i2+nbuf,i3+nbuf)=psi_c(i-i0+jj)
-     enddo
-  enddo
-
-  do iseg=1,msegb_c
-     jj=keybv_c(iseg)
-     j0=keybg_c(1,iseg)
-     j1=keybg_c(2,iseg)
-     ii=j0-1
-     i3=ii/((nb1+1)*(nb2+1))
-     ii=ii-i3*(nb1+1)*(nb2+1)
-     i2=ii/(nb1+1)
-     i0=ii-i2*(nb1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psib_c(i-i0+jj)=psig_c(i,i2,i3)
-     enddo
-  enddo
-
-
-  ! fine part
-  do iseg=1,mseg_f
-     jj=keyv_f(iseg)
-     j0=keyg_f(1,iseg)
-     j1=keyg_f(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig_f(1,i+nbuf,i2+nbuf,i3+nbuf)=psi_f(1,i-i0+jj)
-        psig_fc(i+nbuf,i2+nbuf,i3+nbuf,1)=psig_f(1,i+nbuf,i2+nbuf,i3+nbuf)
-        psig_f(2,i+nbuf,i2+nbuf,i3+nbuf)=psi_f(2,i-i0+jj)
-        psig_fc(i+nbuf,i2+nbuf,i3+nbuf,2)=psig_f(2,i+nbuf,i2+nbuf,i3+nbuf)
-        psig_f(3,i+nbuf,i2+nbuf,i3+nbuf)=psi_f(3,i-i0+jj)
-        psig_f(4,i+nbuf,i2+nbuf,i3+nbuf)=psi_f(4,i-i0+jj)
-        psig_fc(i+nbuf,i2+nbuf,i3+nbuf,3)=psig_f(4,i+nbuf,i2+nbuf,i3+nbuf)
-        psig_f(5,i+nbuf,i2+nbuf,i3+nbuf)=psi_f(5,i-i0+jj)
-        psig_f(6,i+nbuf,i2+nbuf,i3+nbuf)=psi_f(6,i-i0+jj)
-        psig_f(7,i+nbuf,i2+nbuf,i3+nbuf)=psi_f(7,i-i0+jj)
-     enddo
-  enddo
-
-  do iseg=1,msegb_f
-     jj=keybv_f(iseg)
-     j0=keybg_f(1,iseg)
-     j1=keybg_f(2,iseg)
-     ii=j0-1
-     i3=ii/((nb1+1)*(nb2+1))
-     ii=ii-i3*(nb1+1)*(nb2+1)
-     i2=ii/(nb1+1)
-     i0=ii-i2*(nb1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psib_f(1,i-i0+jj)=psig_f(1,i,i2,i3)
-        psib_f(2,i-i0+jj)=psig_f(2,i,i2,i3)
-        psib_f(3,i-i0+jj)=psig_f(3,i,i2,i3)
-        psib_f(4,i-i0+jj)=psig_f(4,i,i2,i3)
-        psib_f(5,i-i0+jj)=psig_f(5,i,i2,i3)
-        psib_f(6,i-i0+jj)=psig_f(6,i,i2,i3)
-        psib_f(7,i-i0+jj)=psig_f(7,i,i2,i3)
-     enddo
-  enddo
-
-END SUBROUTINE transform_fortail_prev
 
 
 subroutine applylocpotkinone(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,nbuf, & 

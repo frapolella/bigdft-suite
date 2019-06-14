@@ -648,7 +648,8 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
            end if
 
            !update weight matrix following basis optimization (could add check to ensure this is really necessary)
-           if (input%lin%constrained_dft) then
+           !make the choice not to recalculate the weight matrix
+           if (input%lin%constrained_dft .and. .false.) then
               if (trim(cdft%method)=='fragment_density') then ! fragment density approach
                  if (input%lin%diag_start) stop 'fragment_density not allowed'
               else if (trim(cdft%method)=='lowdin') then ! direct weight matrix approach
@@ -983,8 +984,11 @@ end if
       !!    !Assigne an obvisouly wrong value to the eigenvalues
       !!    tmb%orbs%eval(:) = -123456789.0d0
       !!else if(input%lin%diag_end .or. mod(input%lin%output_coeff_format,10) /= WF_FORMAT_NONE) then
-      if(mod(input%lin%plotBasisFunctions,10) /= WF_FORMAT_NONE .or. &
-      input%lin%diag_end .or. mod(input%lin%output_coeff_format,10) /= WF_FORMAT_NONE) then
+      !print *,'CONDITIONS',mod(input%lin%plotBasisFunctions,10) /= WF_FORMAT_NONE,&
+      !input%lin%diag_end ,mod(input%lin%output_coeff_format,10) /= WF_FORMAT_NONE
+      if (mod(input%lin%plotBasisFunctions,10) /= WF_FORMAT_NONE .or. &
+           input%lin%diag_end .or. mod(input%lin%output_coeff_format,10) /= WF_FORMAT_NONE &
+           .or.input%lin%scf_mode==LINEAR_MIXPOT_SIMPLE.or.input%lin%scf_mode==LINEAR_MIXDENS_SIMPLE) then
 
           ! setting this variable to avoid code repetition later
           output_eigenvalues = .true.
@@ -1030,16 +1034,24 @@ end if
          ! it would be more useful to have the actual KS occupancies here,
          ! but we print ntmb eigenvalues, so need to temporarily override tmb%orbs%occup
          ! not sure that we actually (ever) need it, but best to be safe for now
-         occup_tmp=f_malloc(tmb%orbs%norb,id='occup_tmp')
+         !!occup_tmp=f_malloc(tmb%orbs%norb,id='occup_tmp')
+         occup_tmp=f_malloc(src=tmb%orbs%occup,id='occup_tmp')
+         !call f_memcpy(src=KSwfn%orbs%occup,dest=tmb%orbs%occup)
          !call vcopy(tmb%orbs%norb, tmb%orbs%occup(1), 1, occup_tmp(1), 1)
          call f_zero(tmb%orbs%occup)
-         ! assume that norbu == norbd
-         do ispin=1,input%nspin
-            call vcopy(KSwfn%orbs%norbu, KSwfn%orbs%occup((ispin-1)*KSwfn%orbs%norbu+1), 1,&
-                 tmb%orbs%occup((ispin-1)*tmb%orbs%norbu+1), 1)
-         end do
+         ! assume that norbu == norbd (LG: not anymore)
+         call f_memcpy(n=KSwfn%orbs%norbu,src=KSwfn%orbs%occup(1),&
+                       dest=tmb%orbs%occup(1))
+         if (KSwfn%orbs%norbd > 0) call f_memcpy(n=KSwfn%orbs%norbd,&
+                    src=KSwfn%orbs%occup(KSwfn%orbs%norbu+1),&
+                    dest=tmb%orbs%occup(KSwfn%orbs%norbu+1))
+         !do ispin=1,input%nspin
+        !      call vcopy(KSwfn%orbs%norbu, KSwfn%orbs%occup((ispin-1)*KSwfn%orbs%norbu+1), 1,&
+        !         tmb%orbs%occup((ispin-1)*tmb%orbs%norbu+1), 1)
+         !end do
          call write_eigenvalues_data(0.1d0,tmb%orbs,mom_vec_fake)
-         call vcopy(KSwfn%orbs%norb, occup_tmp(1), 1, tmb%orbs%occup(1), 1)
+         !!call vcopy(KSwfn%orbs%norb, occup_tmp(1), 1, tmb%orbs%occup(1), 1)
+         call f_memcpy(src=occup_tmp,dest=tmb%orbs%occup)
          call f_free(occup_tmp)
       end if
   end if
@@ -1580,6 +1592,7 @@ end if
     !SM: Must be cleaned up a lot!
     subroutine scf_kernel(nit_scc, remove_coupling_terms, update_phi)
        use module_interfaces, only: write_eigenvalues_data
+       use at_domain, only: domain_volume
        implicit none
 
        ! Calling arguments
@@ -1845,7 +1858,8 @@ end if
               !!rho_tmp=denspot%rhov
               call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,1.d0-alpha_mix,denspot%mix,&
                    denspot%rhov,it_scc+1,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-                   at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
+                   !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
+                   domain_volume(at%astruct%cell_dim,at%astruct%dom),&
                    pnrm,denspot%dpbox%nscatterarr)
                !!rho_tmp=rho_tmp-denspot%rhov
                !!tt=ddot(size(rho_tmp),rho_tmp,1,rho_tmp,1)
@@ -1949,7 +1963,7 @@ end if
                    call evaltoocc(iproc,nproc,.false.,input%tel,kswfn%orbs,input%occopt)
                end if
               if (bigdft_mpi%iproc ==0) then
-                 call write_eigenvalues_data(0.1d0,kswfn%orbs,mom_vec_fake)
+               call write_eigenvalues_data(0.1d0,kswfn%orbs,mom_vec_fake)
               end if
            end if
 
@@ -1957,7 +1971,8 @@ end if
            if(input%lin%scf_mode==LINEAR_MIXPOT_SIMPLE) then
               call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,1.d0-alpha_mix,denspot%mix,&
                    denspot%rhov,it_scc+1,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-                   at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
+                   !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
+                   domain_volume(at%astruct%cell_dim,at%astruct%dom),&
                    pnrm,denspot%dpbox%nscatterarr)
                   !write(*,*) 'after mix_rhopot 1.1: pnrm', pnrm
 
@@ -1975,7 +1990,7 @@ end if
 
               if (pnrm<convCritMix .or. it_scc==nit_scc) then
                  ! calculate difference in density for convergence criterion of outer loop
-                 ! There is no ioffset (unlike to the case of density mixing)
+                 ! TEVAL is no ioffset (unlike to the case of density mixing)
                  ! since also for GGA calculations there is no offset for the potential
                  pnrm_out=0.d0
                  do ispin=1,input%nspin
@@ -2003,9 +2018,8 @@ end if
            ! CDFT: need to pass V*w_ab to get_coeff so that it can be added to H_ab and the correct KS eqn can therefore be solved
            ! CDFT: for the first iteration this will be some initial guess for V (or from the previous outer loop)
            ! CDFT: all this will be in some extra CDFT loop
-           if(input%lin%constrained_dft) then
-
-           end if
+           !if(input%lin%constrained_dft) then
+           !end if
            ! CDFT: end of CDFT loop to find V which correctly imposes constraint and corresponding density
 
            ! Keep the support functions fixed if they converged and the density
@@ -2407,7 +2421,7 @@ end if
 
 
     subroutine intermediate_forces()
-      use module_forces, only: clean_forces
+      use module_forces, only: clean_forces, write_forces
       implicit none
       ! Local variables
       real(kind=8) :: eh_tmp, exc_tmp, evxc_tmp, eexctX_tmp

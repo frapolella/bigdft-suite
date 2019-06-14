@@ -14,14 +14,16 @@
               href="ftp://ftp.unidata.ucar.edu/pub/"/>
   <repository type="tarball" name="etsf" href="http://www.etsf.eu/system/files/"/>
 
-  <repository type="tarball" name="simgrid" href="http://gforge.inria.fr/frs/download.php/file/35817/"/>
-  <repository type="git" name="simgrid-dev" href="https://scm.gforge.inria.fr/anonscm/git/"/>
+  <repository type="tarball" name="simgrid" href="https://framagit.org/simgrid/simgrid/uploads/b086147968e111e7b7d7e27e8c4b11c5/"/>
+  <repository type="git" name="simgrid-dev" href="https://framagit.org/"/>
   <repository type="tarball" name="ntpoly" href="https://github.com/william-dawson/NTPoly/archive/"/>
   <repository type="tarball" name="bigpoly" href="https://github.com/william-dawson/BigPoly/archive/"/>
   <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/>
+  <repository type="git" name="sphinx" href="https://github.com/rowanG077/"/>
   <repository type="git" name="esl" href="https://gitlab.e-cam2020.eu/esl/"/>
+  <repository type="tarball" name="spglib" href="https://github.com/atztogo/spglib/archive/"/>
 
-  <repository type="git" name="v_sim-dev" href="https://gitlab.com/l_sim/"/>
+  <repository type="git" name="L_Sim" href="https://gitlab.com/l_sim/"/>
 
   <repository type="tarball" name="metis"
               href="http://glaros.dtc.umn.edu/gkhome/fetch/sw/parmetis/"/>
@@ -35,16 +37,16 @@
 
   <include href="gnome.modules"/>
 
-  <autotools id="libxc" check-target="false" autogen-sh="autoreconf" skip-autogen="true">
+  <autotools id="libxc" check-target="false" autogen-sh="autoreconf">
     <!--<branch repo="libxc" checkoutdir="libxc-2.0.x"/>-->
     <branch repo="local" module="libxc-2.2.2.tar.gz" version="2.2.2" checkoutdir="libxc">
             <!-- <patch file="libxc-2.0.x.patch" />-->
     </branch>
   </autotools>
 
-  <autotools id="v_sim-dev" autogen-sh="autogen.sh+configure" skip-autogen="true">
+  <autotools id="v_sim-dev" autogen-sh="autogen.sh+configure">
     <!-- <branch repo="local-optional" module="v_sim-dev.tar.bz2" -->
-    <branch repo="v_sim-dev" module="v_sim"
+    <branch repo="L_Sim" module="v_sim"
             version="3.99" checkoutdir="v_sim-dev">
       <patch file="v_sim-dev.patch" />
     </branch>
@@ -60,14 +62,26 @@
     </dependencies>
   </autotools>
 
-  <cmake id="ntpoly">
-    <branch repo="ntpoly" module="v2.0.tar.gz" version="2.0" checkoutdir="ntpoly"/>
+  <cmake id="ntpoly" use-ninja="no">
+    <branch repo="ntpoly" module="ntpoly-v2.3.tar.gz" version="2.3" checkoutdir="ntpoly"/>
+    <cmakeargs value="-DFORTRAN_ONLY=Yes"/>
   </cmake>
-  <cmake id="bigpoly">
-    <branch repo="bigpoly" module="bigpoly-0.5.0.tar.gz" version="0.5.0" checkoutdir="bigpoly"/>
+  <cmake id="bigpoly" use-ninja="no">
+    <branch repo="bigpoly" module="bigpoly-0.6.0.tar.gz" version="0.6.0" checkoutdir="bigpoly"/>
   </cmake>
 
-  <autotools id="libyaml" autogen-sh="autoreconf" skip-autogen="true">
+  <distutils id="sphinx-fortran">
+    <branch repo="L_Sim" module="sphinx-fortran" revision="lsim" />
+  </distutils>
+
+  <distutils id="sphinx-multibuild">
+    <branch repo="sphinx" module="sphinx-multibuild" revision="1.2.0" />
+    <dependencies>
+      <dep package="sphinx-fortran"/>
+    </dependencies>
+  </distutils>
+
+  <autotools id="libyaml" autogen-sh="autoreconf">
     <!--<branch repo="libyaml" module="yaml-0.1.4.tar.gz" version="0.1.4"/>-->
     <branch repo="local" module="yaml-0.1.6.tar.gz" version="0.1.6" checkoutdir="yaml" >
       <patch file="yaml-doxygen.patch" />
@@ -79,7 +93,7 @@
     <branch repo="local-optional" module="openbabel-2.4.1.tar.gz" version="2.4.1" checkoutdir="openbabel"/>
   </cmake>
 
-  <cmake id="lapack">
+  <cmake id="lapack" use-ninja="no">
     <branch repo="netlib" module="lapack-3.7.0.tgz" version="3.7.0" checkoutdir="lapack"/>
   </cmake>
 
@@ -111,7 +125,7 @@
     </dependencies>
   </autotools>
 
-  <autotools id="GaIn" skip-autogen="true">
+  <autotools id="GaIn">
     <branch repo="local" module="GaIn-1.0.tar.gz"
             version="1.0"/>
   </autotools>
@@ -131,6 +145,9 @@
       </if>
       <if condition-set="simulation">
         <dep package="simgrid-dev"/>
+      </if>
+      <if condition-set="devdoc">
+        <dep package="sphinx-fortran"/>
       </if>
     </dependencies>
   </autotools>
@@ -195,7 +212,7 @@
     </dependencies>
   </autotools>
 
-  <autotools id="pseudo" autogen-sh="autoreconf" skip-autogen="true">
+  <autotools id="pseudo" autogen-sh="autoreconf">
     <!--<branch repo="bigdft" module="pseudo" version="1.7.5"/>-->
     <branch repo="local" module="pseudo-1.7.5.tar.gz" version="1.7.5" checkoutdir="pseudo"/>
     <dependencies>
@@ -203,18 +220,18 @@
     </dependencies>
   </autotools>
 
-  <makesys id="wannier90" skip-autogen="true">
+  <makesys id="wannier90">
     <branch repo="wannier" module="wannier90-2.0.0.tar.gz" version="2.0.0">
       <patch file="wannier90-2.0.0.patch" />
     </branch>
   </makesys>
 
-  <autotools id="netcdf" autogenargs="--disable-netcdf-4" skip-autogen="true">
+  <autotools id="netcdf" autogenargs="--disable-netcdf-4">
     <branch repo="unidata" module="netcdf/netcdf-4.3.3.tar.gz"
             version="4.3.3"/>
   </autotools>
 
-  <autotools id="netcdff" skip-autogen="true">
+  <autotools id="netcdff">
     <branch repo="unidata" module="netcdf/netcdf-fortran-4.4.1.tar.gz"
             version="4.4.1"/>
     <dependencies>
@@ -222,7 +239,7 @@
     </dependencies>
   </autotools>
 
-  <autotools id="etsf_io" skip-autogen="true">
+  <autotools id="etsf_io">
     <branch repo="etsf" module="etsf_io-1.0.4.tar.gz"
             version="1.0.4"/>
     <dependencies>
@@ -230,15 +247,21 @@
     </dependencies>
   </autotools>
 
-  <cmake id="simgrid" skip-autogen="true">
-    <branch repo="simgrid" module="SimGrid-3.13.tar.gz"
-            version="3.13"/>
+  <cmake id="simgrid" use-ninja="no">
+    <branch repo="simgrid" module="SimGrid-3.22.tar.gz"
+            version="3.22"/>
   </cmake>
 
-  <cmake id="simgrid-dev" skip-autogen="true">
+  <cmake id="simgrid-dev" use-ninja="no">
     <branch repo="simgrid-dev"  module="simgrid/simgrid"
             checkoutdir="simgrid-dev"/>
   </cmake>
+
+  <distutils id="spglib">
+    <branch repo="spglib" module="v1.12.2.tar.gz" version="1.12.2" checkoutdir="spglib">
+      <patch file="spglib.patch" strip="1" />
+    </branch>
+  </distutils>
 
   <distutils id="PyBigDFT">
     <branch repo="local" module="PyBigDFT-0.1.tar.gz" version="0.1" checkoutdir="PyBigDFT"/>
@@ -251,7 +274,7 @@
     </dependencies>
   </distutils>
 
-  <makesys id="parmetis" skip-autogen="true">
+  <makesys id="parmetis">
     <branch repo="metis" module="parmetis-4.0.2.tar.gz"
             version="4.0.2"/>
 <!--    <dependencies>

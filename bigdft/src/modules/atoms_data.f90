@@ -146,7 +146,6 @@ module module_atoms
   public :: psp_dict_analyse, nlcc_set_from_dict,atoms_gamma_from_dict,write_xyz_bc
   public :: astruct_constraints,astruct_set,atomic_charge_density,atomic_cores_charge_density
 
-
 contains
 
 
@@ -1190,7 +1189,7 @@ contains
     character(len = *), intent(in) :: obfile
     type(dictionary), pointer :: dict
 
-      call load_dict_from_openbabel(dict,obfile)
+    call load_dict_from_openbabel(dict,obfile)
     ! giuseppe line
     !call analyse_posinp_dict(dict)
 
@@ -1381,7 +1380,7 @@ contains
     use numerics, only: Bohr_Ang
     use dictionaries
     use yaml_strings
-    use at_domain, only: geocode_to_bc,bc_periodic_dims
+    use at_domain
     use ao_inguess, only: charge_and_spol
     use yaml_output !tmp
 
@@ -1402,6 +1401,8 @@ contains
 
     !call dict_init(dict)
 
+    call domain_merge_to_dict(dict,astruct%dom)
+
     reduced = .false.
     factor=1.0_gp
     Units: select case(trim(astruct%units))
@@ -1415,12 +1416,17 @@ contains
     case('atomic','atomicd0','bohr','bohrd0')
        ! Default, store nothing
     end select Units
-    if (ASTRUCT_PROPERTIES .in. dict) call dict_remove(dict // ASTRUCT_PROPERTIES, ASTRUCT_REDUCED)
+    if (ASTRUCT_PROPERTIES .in. dict) then
+       if (ASTRUCT_REDUCED .in. dict // ASTRUCT_PROPERTIES) &
+            & call dict_remove(dict // ASTRUCT_PROPERTIES, ASTRUCT_REDUCED)
+    end if
     if (associated(astruct%properties)) then
        reduced = astruct%properties .get. ASTRUCT_REDUCED
     end if
 
-    peri=bc_periodic_dims(geocode_to_bc(astruct%geocode))
+    !peri=bc_periodic_dims(geocode_to_bc(astruct%geocode))
+    peri=domain_periodic_dims(astruct%dom)
+
     do i=1,3
        if (peri(i)) then
           call set(dict // ASTRUCT_CELL // (i-1), yaml_toa(astruct%cell_dim(i)*factor(i)))
@@ -1913,8 +1919,9 @@ contains
     use dynamic_memory
     use dictionaries
     use yaml_output, only: yaml_warning
-      use f_enums
-      use public_keys
+    use f_enums
+    use public_keys
+    use at_domain, only: domain_geocode
     implicit none
     !Arguments
     type(dictionary), pointer :: dict !< dictionary of the input variables
@@ -1958,7 +1965,7 @@ contains
       ! Temporary assignation before removal - WARNING, reduced coordinates have to be still defined
       units = astruct%dom%units
       if (reduced) units=2 !LG: oh my god an explicit number here...
-      astruct%cell_dim=astruct%dom%acell
+      astruct%cell_dim=astruct%dom%acell   ! to be checked
       astruct%geocode=domain_geocode(astruct%dom)
       astruct%units=dict_get(dict,ASTRUCT_UNITS,default='bohr')
 
@@ -2001,7 +2008,11 @@ contains
 !!$         end if
 !!$      end if
 
-      if (astruct%dom%units == ANGSTROEM_UNITS) astruct%cell_dim = astruct%cell_dim / Bohr_Ang
+      if (astruct%dom%units == ANGSTROEM_UNITS) then
+         astruct%cell_dim = astruct%cell_dim / Bohr_Ang
+         astruct%dom%acell = astruct%dom%acell / Bohr_Ang
+         astruct%dom%abc = astruct%dom%abc / Bohr_Ang
+      end if
 
     ! The types
     call astruct_dict_get_types(dict, types)
@@ -2042,14 +2053,15 @@ contains
                   modulo(astruct%rxyz(2,iat),1.0_gp) * astruct%cell_dim(2)
              if (astruct%cell_dim(3) > 0.) astruct%rxyz(3,iat)=&
                   modulo(astruct%rxyz(3,iat),1.0_gp) * astruct%cell_dim(3)
-          else if (astruct%geocode == 'P') then
+          !else if (astruct%geocode == 'P') then
+          else if (domain_geocode(astruct%dom) == 'P') then
              astruct%rxyz(1,iat)=modulo(astruct%rxyz(1,iat),astruct%cell_dim(1))
              astruct%rxyz(2,iat)=modulo(astruct%rxyz(2,iat),astruct%cell_dim(2))
              astruct%rxyz(3,iat)=modulo(astruct%rxyz(3,iat),astruct%cell_dim(3))
-          else if (astruct%geocode == 'S') then
+          else if (domain_geocode(astruct%dom) == 'S') then
              astruct%rxyz(1,iat)=modulo(astruct%rxyz(1,iat),astruct%cell_dim(1))
              astruct%rxyz(3,iat)=modulo(astruct%rxyz(3,iat),astruct%cell_dim(3))
-          else if (astruct%geocode == 'W') then
+          else if (domain_geocode(astruct%dom) == 'W') then
              astruct%rxyz(3,iat)=modulo(astruct%rxyz(3,iat),astruct%cell_dim(3))
           end if
 
@@ -2237,6 +2249,193 @@ contains
     end if
   end subroutine nlcc_set_from_dict
 
+  subroutine pawpatch_from_file( filename, atoms,ityp, paw_tot_l, &
+       paw_tot_q, paw_tot_coefficients, paw_tot_matrices, &
+       storeit)
+    use module_defs
+    use dynamic_memory
+    use dictionaries
+    implicit none
+    character(len=*), intent(in) :: filename
+    type(atoms_data), intent(inout) :: atoms
+    integer , intent(in):: ityp 
+    integer , intent(inout):: paw_tot_l, paw_tot_q, paw_tot_coefficients, paw_tot_matrices
+    logical, intent(in) :: storeit
+
+    !! local variables  
+    character(len=*), parameter :: subname='pawpatch_from_file'
+    integer :: npawl, ipawl, paw_l
+    integer :: paw_nofgaussians, paw_nofchannels, il, ierror, ig
+    real(gp) :: paw_greal, paw_gimag, paw_ccoeff, paw_scoeff, dumpaw
+    character(len=100) :: string
+
+    !parameters for abscalc-paw
+
+    if(.not. storeit) then
+       !if(ityp == 1) then !this implies that the PSP are all present
+       if (.not. associated(atoms%paw_NofL)) then
+          atoms%paw_NofL = f_malloc_ptr(atoms%astruct%ntypes,id='atoms%paw_NofL')
+       end if
+       ! if (iproc.eq.0) write(*,*) 'opening PSP file ',filename
+       open(unit=11,file=trim(filename),status='old',iostat=ierror)
+       !Check the open statement
+       if (f_err_raise(ierror /= 0, 'Failed to open the PAWpatch file "' // &
+            & trim(filename) // '".', err_name='BIGDFT_RUNTIME_ERROR')) &
+            & return
+       !! search for paw_patch informations
+
+       atoms%paw_NofL(ityp)=0
+       do while(.true.)
+          read(11,'(a)',iostat=ierror, END=110)  string
+          if ( trim(string).eq. 'PAWPATCH') then
+             exit
+          endif
+       end do
+       !! explain_paw_psp_terms_in_atom_data()
+
+       read(11,*) npawl
+
+       atoms%paw_NofL(ityp) = npawl
+
+       paw_tot_l = paw_tot_l + npawl
+       do ipawl=1,npawl
+          read(11,*) paw_l
+          read(11,*) paw_greal
+          read(11,*) paw_nofgaussians
+          read(11,*) paw_nofchannels
+          read(11,*)  string  !!  follow 300 PAW_Gimag factors
+          paw_tot_q = paw_tot_q+paw_nofgaussians
+          paw_tot_coefficients = paw_tot_coefficients + paw_nofchannels*paw_nofgaussians*2
+          paw_tot_matrices=paw_tot_matrices+paw_nofchannels**2
+
+
+          do ig=1, paw_nofgaussians
+             read(11,*)  paw_gimag
+          enddo
+          read(11,*)  string  !!  !!  follow for each of the 7 channels 300 (cos_factor, sin_factor)  pairs
+          do il=1, paw_nofchannels
+             do ig=1, paw_nofgaussians
+                read(11,*)  paw_ccoeff, paw_scoeff
+             enddo
+          enddo
+          read(11,*)  string  !! pawpatch matrix
+          do il=1, paw_nofchannels
+             do ig=1, paw_nofchannels
+                read(11,*)  dumpaw
+             end do
+          enddo
+          read(11,*)  string  !! S  matrix
+          do il=1, paw_nofchannels
+             do ig=1, paw_nofchannels
+                read(11,*)  dumpaw
+             end do
+          enddo
+
+          read(11,*)  string  !! Sm1  matrix
+          do il=1, paw_nofchannels
+             do ig=1, paw_nofchannels
+                read(11,*)  dumpaw
+             end do
+          enddo
+       enddo
+110    close(11)
+
+    else
+       if(ityp.eq.1) then
+          atoms%paw_l   = f_malloc_ptr(paw_tot_l,id='atoms%paw_l  ')
+          atoms%paw_nofchannels   = f_malloc_ptr(paw_tot_l,id='atoms%paw_nofchannels  ')
+          atoms%paw_nofgaussians   = f_malloc_ptr(paw_tot_l,id='atoms%paw_nofgaussians  ')
+          atoms%paw_Greal   = f_malloc_ptr(paw_tot_l,id='atoms%paw_Greal  ')
+          atoms%paw_Gimag  = f_malloc_ptr(paw_tot_q   ,id='atoms%paw_Gimag ')
+          atoms%paw_Gcoeffs  = f_malloc_ptr(paw_tot_coefficients  ,id='atoms%paw_Gcoeffs ')
+          atoms%paw_H_matrices = f_malloc_ptr(paw_tot_matrices,id='atoms%paw_H_matrices')
+          atoms%paw_S_matrices  = f_malloc_ptr(paw_tot_matrices  ,id='atoms%paw_S_matrices ')
+          atoms%paw_Sm1_matrices  = f_malloc_ptr(paw_tot_matrices  ,id='atoms%paw_Sm1_matrices ')
+
+
+          paw_tot_l=0
+          paw_tot_q = 0
+          paw_tot_coefficients = 0
+          paw_tot_matrices= 0
+       endif
+
+       if( atoms%paw_NofL(ityp).gt.0) then
+
+          open(unit=11,file=trim(filename),status='old')
+
+          do while(.true.)
+             read(11,'(a)', END=220)  string
+             if ( trim(string).eq. 'PAWPATCH') then
+                exit
+             endif
+          end do
+220       continue
+          if(trim(string) .ne. 'PAWPATCH') then
+             print *, "paw section not found re-reading  file ", filename
+             close(11)
+             stop
+          end if
+
+          read(11,*) npawl
+          atoms%paw_NofL(ityp) = npawl
+
+
+          do ipawl=1,npawl
+             !! explain_paw_psp_terms_in_atom_data()
+             read(11,*) atoms%paw_l(paw_tot_l+ipawl  )
+             read(11,*) atoms%paw_greal(paw_tot_l+ipawl  )
+             read(11,*) atoms%paw_nofgaussians(paw_tot_l+ipawl  )
+             read(11,*) atoms%paw_nofchannels(paw_tot_l+ipawl  )
+             paw_nofchannels = atoms%paw_nofchannels(paw_tot_l+ipawl  )
+             paw_nofgaussians = atoms%paw_nofgaussians(paw_tot_l+ipawl  )
+             read(11,'(a)')  string  !!  follow  paw_nofchannels PAW_Gimag factors
+
+             do ig=1, paw_nofgaussians
+                read(11,*)  atoms%paw_Gimag(paw_tot_q + ig )
+             enddo
+             read(11,'(a)')  string  !!  !!  follow for each of the Npaw channels  nofgaussians (cos_factor, sin_factor)  pairs
+             !!print *, string, " reading  " , filename
+
+             do il=1, paw_nofchannels
+                do ig=1, paw_nofgaussians
+                   read(11,*)  atoms%paw_Gcoeffs( paw_tot_coefficients + 2*(il-1)*paw_nofgaussians+2*ig-1) , &
+                        atoms%paw_Gcoeffs( paw_tot_coefficients + 2*(il-1)*paw_nofgaussians+2*ig)
+                enddo
+             enddo
+             read(11,'(a)')  string  !! pawpatch matrix
+             !!print *, string, " reading  " , filename
+             do il=1, paw_nofchannels
+                do ig=1, paw_nofchannels
+                   read(11,*)  dumpaw 
+                   atoms%paw_H_matrices(paw_tot_matrices +(il-1)*paw_nofchannels+ig   )=dumpaw
+                end do
+             enddo
+             read(11,'(a)')  string  !! S  matrix
+             !!print *, string, " reading >>>>>  " , filename
+             do il=1, paw_nofchannels
+                do ig=1, paw_nofchannels
+                   read(11,*)  dumpaw
+                   atoms%paw_S_matrices(paw_tot_matrices +(il-1)*paw_nofchannels+ig   )=dumpaw
+                end do
+             enddo
+             read(11,'(a)')  string  !! Sm1  matrix
+             !!print *, string, " reading  " , filename
+             do il=1, paw_nofchannels
+                do ig=1, paw_nofchannels
+                   read(11,*)  dumpaw
+                   atoms%paw_Sm1_matrices(paw_tot_matrices +(il-1)*paw_nofchannels+ig   )=dumpaw
+                   !!print *, dumpaw
+                end do
+             enddo
+             paw_tot_q = paw_tot_q+paw_nofgaussians
+             paw_tot_coefficients = paw_tot_coefficients + paw_nofchannels*paw_nofgaussians*2
+             paw_tot_matrices=paw_tot_matrices+paw_nofchannels**2
+          end do
+          paw_tot_l = paw_tot_l + npawl
+       end if
+       close(11)
+    endif
+  end subroutine pawpatch_from_file
 
   !> Identify and inform about defined constraints on the system
   subroutine astruct_constraints(astruct)
@@ -2399,6 +2598,7 @@ subroutine astruct_set_symmetries(astruct, disableSym, tol, elecfield, nspin)
   use module_atoms, only: atomic_structure,deallocate_symmetry_data
 !  use abi_defs_basis
   use m_ab6_symmetry
+  use at_domain, only: domain_geocode
   implicit none
   type(atomic_structure), intent(inout) :: astruct
   logical, intent(in) :: disableSym
@@ -2417,7 +2617,8 @@ subroutine astruct_set_symmetries(astruct, disableSym, tol, elecfield, nspin)
   integer :: spaceGroupId, pointGroupMagn
 
   ! Calculate the symmetries, if needed (for periodic systems only)
-  if (astruct%geocode /= 'F' .and. astruct%geocode /= 'W') then
+  !if (astruct%geocode /= 'F' .and. astruct%geocode /= 'W') then
+  if (domain_geocode(astruct%dom) /= 'F' .and. domain_geocode(astruct%dom) /= 'W') then
      if (astruct%sym%symObj < 0) then
         call symmetry_new(astruct%sym%symObj)
      end if
@@ -2427,8 +2628,12 @@ subroutine astruct_set_symmetries(astruct, disableSym, tol, elecfield, nspin)
      rprimd(:,:) = 0.0_gp
      rprimd(1,1) = astruct%cell_dim(1)
      rprimd(2,2) = astruct%cell_dim(2)
-     if (astruct%geocode == 'S') rprimd(2,2) = 1000._gp
+     if (domain_geocode(astruct%dom) == 'S') rprimd(2,2) = 1000._gp
      rprimd(3,3) = astruct%cell_dim(3)
+
+     ! Included by Giuseppe Fisicaro
+     if (domain_geocode(astruct%dom) == 'P') rprimd=astruct%dom%abc
+
      call symmetry_set_lattice(astruct%sym%symObj, rprimd, ierr)
      xRed = f_malloc((/ 3 , astruct%nat /),id='xRed')
      xRed(1,:) = modulo(astruct%rxyz(1, :) / rprimd(1,1), 1._gp)
@@ -2436,10 +2641,10 @@ subroutine astruct_set_symmetries(astruct, disableSym, tol, elecfield, nspin)
      xRed(3,:) = modulo(astruct%rxyz(3, :) / rprimd(3,3), 1._gp)
      call symmetry_set_structure(astruct%sym%symObj, astruct%nat, astruct%iatype, xRed, ierr)
      call f_free(xRed)
-     if (astruct%geocode == 'S') then
+     if (domain_geocode(astruct%dom) == 'S') then
         call symmetry_set_periodicity(astruct%sym%symObj, &
              & (/ .true., .false., .true. /), ierr)
-     else if (astruct%geocode == 'F') then
+     else if (domain_geocode(astruct%dom) == 'F') then
         call symmetry_set_periodicity(astruct%sym%symObj, &
              & (/ .false., .false., .false. /), ierr)
      end if
@@ -2602,6 +2807,7 @@ END SUBROUTINE astruct_set_displacement
 subroutine astruct_distance(astruct, rxyz, dxyz, iat1, iat2)
   use module_defs, only: gp
   use module_atoms, only: atomic_structure
+  use at_domain, only: domain_geocode
   implicit none
   type(atomic_structure), intent(in) :: astruct
   real(gp), dimension(3, astruct%nat), intent(in) :: rxyz
@@ -2610,7 +2816,8 @@ subroutine astruct_distance(astruct, rxyz, dxyz, iat1, iat2)
 
   logical, dimension(3) :: per
 
-  select case(astruct%geocode)
+  !select case(astruct%geocode)
+  select case(domain_geocode(astruct%dom))
   case ("P")
      per = (/ .true., .true., .true. /)
   case ("S")
@@ -2632,6 +2839,7 @@ subroutine astruct_neighbours(astruct, rxyz, neighb)
   use module_atoms, only: atomic_structure, atomic_neighbours, nullify_atomic_neighbours
   use dynamic_memory
   use ao_inguess, only: atomic_info,atomic_z
+  use at_domain, only: domain_geocode
   implicit none
   type(atomic_structure), intent(in) :: astruct
   real(gp), dimension(3, astruct%nat), intent(in) :: rxyz
@@ -2651,7 +2859,8 @@ subroutine astruct_neighbours(astruct, rxyz, neighb)
   maxnei = min(astruct%nat, 50)
   tmp_nei = f_malloc((/ maxnei, astruct%nat /), id = "tmp_nei")
 
-  select case(astruct%geocode)
+  !select case(astruct%geocode)
+  select case(domain_geocode(astruct%dom))
   case ("P")
      per = (/ .true., .true., .true. /)
   case ("S")
@@ -2713,6 +2922,7 @@ subroutine astruct_from_subset(asub, astruct, rxyz, mask, passivate, bufNeighbou
   use dictionaries
   use public_keys, only: ASTRUCT_ATT_ORIG_ID, ASTRUCT_ATT_FROZEN
   use ao_inguess, only: atomic_z, atomic_info
+  use at_domain, only: domain_geocode
   implicit none
   type(atomic_structure), intent(out) :: asub
   type(atomic_structure), intent(in) :: astruct
@@ -2753,7 +2963,8 @@ subroutine astruct_from_subset(asub, astruct, rxyz, mask, passivate, bufNeighbou
      ! In case of passivation, every old neighbours that are cut, are replaced
      ! by an hydrogen.
 
-     select case(astruct%geocode)
+     !select case(astruct%geocode)
+     select case(domain_geocode(astruct%dom))
      case ("P")
         per = (/ .true., .true., .true. /)
      case ("S")
@@ -2798,6 +3009,7 @@ subroutine astruct_from_subset(asub, astruct, rxyz, mask, passivate, bufNeighbou
   asub%units = astruct%units
   asub%cell_dim = astruct%cell_dim
   asub%geocode = astruct%geocode
+  asub%dom = astruct%dom
   asub%inputfile_format = astruct%inputfile_format
 
   ! Count the number of types in the subset.

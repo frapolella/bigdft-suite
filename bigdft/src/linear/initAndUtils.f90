@@ -26,6 +26,7 @@ subroutine init_foe_wrapper(iproc, nproc, input, orbs_KS, tmprtr, foe_obj)
 
   call f_routine(id='init_foe_wrapper')
 
+  ! lr408: this needs fixing to allow for FOE to have mpol/=0 imposed
   charges(1) = 0.d0
   do iorb=1,orbs_KS%norb
       charges(1) = charges(1) + orbs_KS%occup(iorb)
@@ -36,7 +37,7 @@ subroutine init_foe_wrapper(iproc, nproc, input, orbs_KS, tmprtr, foe_obj)
   !!        charges(2) = charges(2) + orbs_KS%occup(iorb)
   !!    end do
   !!end if
-  !!write(*,*) 'charges',charges
+  !!write(*,*) 'charges',charges,orbs_KS%norbu,orbs_KS%norbd,orbs_KS%norb
   if (input%nspin/=1 .and. input%nspin /=2) call f_err_throw('Wrong value for nspin')
   call init_foe(iproc, nproc, input%nspin, charges, foe_obj, &
        tmprtr=tmprtr, evbounds_nsatur=input%cp%foe%evbounds_nsatur, &
