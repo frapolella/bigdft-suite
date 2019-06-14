@@ -360,15 +360,15 @@ class Fragment(MutableSequence):
         self.transform(Redress)
         # now the principal axis of inertia are on the coordinate axis
 
-    @property
     def qcharge(self):
-        from Atom import nzion
-        netcharge = self.q0[0]
+        #from Atom import nzion
+        netcharge = 0.0 #self.q0[0]
         for at in self:
-            if "nzion" in at:
-                zcharge = at.qcharge["nzion"]
-            else:
-                zcharge = nzion(at.sym)
+            zcharge=at.q0
+            #if "nzion" in at:
+            #    zcharge = at.qcharge["nzion"]
+            #else:
+            #    zcharge = nzion(at.sym)
             netcharge += zcharge
         return netcharge
 
@@ -651,7 +651,6 @@ class System(MutableMapping):
             return None
         return [sum(filter(None, [frag.q0[0] for frag in self.values()]))]
 
-    @property
     def qcharge(self):
         return sum([frag.qcharge for frag in self.values()])
 
