@@ -50,6 +50,7 @@ module public_keys
   character(len = *), parameter :: KERNEL_RESTART_NOISE = "kernel_restart_noise"
   character(len = *), parameter :: FRAG_NUM_NEIGHBOURS = "frag_num_neighbours"
   character(len = *), parameter :: FRAG_NEIGHBOUR_CUTOFF = "frag_neighbour_cutoff"
+  character(len = *), parameter :: DIAG_START = "diag_start"
   character(len = *), parameter :: RBUF = "rbuf"
   character(len = *), parameter :: NCONGT = "ncongt"
   character(len = *), parameter :: NORBV = "norbv", NVIRT = "nvirt"
@@ -264,6 +265,7 @@ module public_keys
   character(len=*), parameter :: CDFT_CONV_CRIT  ='cdft_conv_crit'
   character(len=*), parameter :: CDFT_NIT        ='cdft_nit'
   character(len=*), parameter :: CDFT_ORBITAL    ='cdft_orbital'
+  character(len=*), parameter :: CDFT_SPIN       ='cdft_spin'
   character(len=*), parameter :: SUBSPACE_DIAG   ='subspace_diag'
   character(len=*), parameter :: ALPHA_DIIS      ='alpha_diis'
   character(len=*), parameter :: ALPHA_SD        ='alpha_sd'

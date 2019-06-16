@@ -9,13 +9,14 @@
 
 
 !> Currently incomplete - need to add comms arrays etc
-subroutine copy_tmbs(iproc, tmbin, tmbout, subname)
+subroutine copy_tmbs(iproc, orbs, tmbin, tmbout, subname)
   use module_base
   use module_types
   use module_interfaces, only: copy_old_coefficients, copy_old_supportfunctions
   implicit none
 
   integer,intent(in) :: iproc
+  type(orbitals_data), intent(in) :: orbs
   type(DFT_wavefunction), intent(in) :: tmbin
   type(DFT_wavefunction), intent(out) :: tmbout
   character(len=*),intent(in):: subname
@@ -30,7 +31,8 @@ subroutine copy_tmbs(iproc, tmbin, tmbout, subname)
   tmbout%npsidim_orbs = tmbin%npsidim_orbs
 
   if (associated(tmbin%coeff)) then !(in%lin%scf_mode/=LINEAR_FOE) then ! should move this check to copy_old_coeffs
-      call copy_old_coefficients(tmbin%orbs%norb, tmbin%linmat%smat(3)%nfvctr, tmbin%coeff, tmbout%coeff)
+      call copy_old_coefficients(orbs%norbu, tmbin%linmat%smat(3)%nfvctr, tmbin%linmat%smat(3)%nspin, &
+           tmbin%coeff, tmbout%coeff)
   else
       nullify(tmbout%coeff)
   end if

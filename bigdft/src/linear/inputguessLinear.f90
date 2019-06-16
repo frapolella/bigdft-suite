@@ -957,7 +957,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   !!    call yaml_mapping_close()
   !!end if
 
-  if (iproc==0) then
+  !if (iproc==0) then
       !call yaml_sequence_open('First kernel')
       !call yaml_sequence_open('kernel optimization',label=&
       !                          'it_kernel'//trim(adjustl(yaml_toa(itout,fmt='(i3.3)'))))
@@ -967,7 +967,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
       !call yaml_sequence(advance='no')
       !call yaml_mapping_open(flow=.false.)
       !call yaml_comment('kernel iter:'//yaml_toa(0,fmt='(i6)'),hfill='-')
-  end if
+  !end if
 
   !!ii=0
   !!do iorb=1,tmb%orbs%norbp
@@ -998,7 +998,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
            input%cp%pexsi%pexsi_mumax,input%cp%pexsi%pexsi_mu,input%cp%pexsi%pexsi_DeltaE,&
            input%cp%pexsi%pexsi_temperature,input%cp%pexsi%pexsi_tol_charge,input%cp%pexsi%pexsi_np_sym_fact, &
            input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-           input%cp%pexsi%pexsi_verbosity)
+           input%cp%pexsi%pexsi_verbosity, .false.)
   else
       call get_coeff(iproc,nproc,LINEAR_MIXDENS_SIMPLE,orbs,at,rxyz,denspot,GPU,infoCoeff,energs,nlpsp,&
            input%SIC,tmb,fnrm,.true.,.true.,.true.,.false.,.true.,0,0,0,0,order_taylor,input%lin%max_inversion_error,&
@@ -1008,7 +1008,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
            input%cp%pexsi%pexsi_mumax,input%cp%pexsi%pexsi_mu,input%cp%pexsi%pexsi_DeltaE, &
            input%cp%pexsi%pexsi_temperature,input%cp%pexsi%pexsi_tol_charge,input%cp%pexsi%pexsi_np_sym_fact, &
            input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-           input%cp%pexsi%pexsi_verbosity)
+           input%cp%pexsi%pexsi_verbosity, .false.)
 
       !call vcopy(kswfn%orbs%norb,tmb%orbs%eval(1),1,kswfn%orbs%eval(1),1)
       ! Keep the ocupations for the moment.. maybe to be activated later (with a better if statement)

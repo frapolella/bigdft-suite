@@ -26,7 +26,7 @@ module constrained_dft
      real(gp) :: charge ! defines the value of the charge which is to be constrained
      real(gp) :: lag_mult ! the Lagrange multiplier used to enforce the constraint
      character(len=100) :: method
-     integer, dimension(2) :: ifrag_charged ! make it allocatable eventually to allow for more charged fragments
+     integer, dimension(2) :: ifrag_charged ! make it allocatable eventually to allow for more charged fragments and spin
      integer :: nfrag_charged
      integer :: nit ! number of iterations for loop over V_c - eventually we might always want to make this 1
   end type cdft_data
@@ -104,7 +104,10 @@ contains
     end do
 
     if (transfer_int) then
-       if (cdft%nfrag_charged/=2) then
+       ! if only one fragment but a difference then charge both
+       if (input_frag%nfrag==1) then
+          cdft%nfrag_charged=2
+       else if (cdft%nfrag_charged/=2) then
           call f_err_throw(&
                'Error in constrained DFT, two fragments must be charged for transfer integral calculation')
           return
@@ -127,6 +130,11 @@ contains
        end if
     end do
 
+    if (input_frag%nfrag==1 .and. transfer_int) then
+       cdft%ifrag_charged(2)=1
+       icharged=icharged+1
+    end if
+
     if (cdft%nfrag_charged==2) then
        if (input_frag%charge(cdft%ifrag_charged(1))/=input_frag%charge(cdft%ifrag_charged(2))) then
           call f_err_throw('Error in constrained DFT, both fragments should have the same charge, '//& 
@@ -139,14 +147,15 @@ contains
 
     cdft%ndim_dens=ndimrho ! either size of fragment psi (add to fragment structure?), or size of entire simulation cell
 
-    !take input value but fix sign
-    if (cdft%charge<0) then
-       !cdft%lag_mult=-0.05_gp ! pick some sensible initial value here
-       cdft%lag_mult=-abs(cdft_lag_mult_init)
-    else
-      !cdft%lag_mult=0.05_gp ! pick some sensible initial value here
-       cdft%lag_mult=abs(cdft_lag_mult_init)
-    end if
+    cdft%lag_mult=cdft_lag_mult_init
+    !!take input value but fix sign
+    !if (cdft%charge<0) then
+    !   !cdft%lag_mult=-0.05_gp ! pick some sensible initial value here
+    !   cdft%lag_mult=-abs(cdft_lag_mult_init)
+    !else
+    !  !cdft%lag_mult=0.05_gp ! pick some sensible initial value here
+    !   cdft%lag_mult=abs(cdft_lag_mult_init)
+    !end if
 
     cdft%method='lowdin'
     !cdft%method='fragment_density'
