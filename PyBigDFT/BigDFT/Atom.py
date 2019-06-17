@@ -1,16 +1,24 @@
 '''
 This module defines the atom class, which is a class which contains very
-general descriptions of a singel atom.
+general descriptions of a single atom.
+
+Atoms act as dictionary types. Allowed dictionary values are defined in
+the ``MULTIPOLE_ANALYSIS_KEYS`` and ``PROTECTED_KEYS`` lists.
 '''
 try:
     from collections.abc import MutableMapping
-except:
+except ImportError:
     from collections import MutableMapping
 from futile.Utils import write as safe_print
 
+#: Conversion between Atomic Units and Bohr
 AU_to_A = 0.52917721092
-MULTIPOLE_ANALYSIS_KEYS = ['q0', 'q1', 'q2', 'sigma', 'multipole character']
-PROTECTED_KEYS = MULTIPOLE_ANALYSIS_KEYS + ["frag"] + ["r", "units"]
+#: A list of valid keys for describing a multipole.
+MULTIPOLE_ANALYSIS_KEYS = ['q0', 'q1', 'q2',
+                           'sigma', 'multipole character']
+#: A list of valid keys for describing an atom.
+PROTECTED_KEYS = MULTIPOLE_ANALYSIS_KEYS + \
+    ["frag"] + ["r", "units", 'force', 'velocity']
 
 
 def nzion(sym):
@@ -26,9 +34,12 @@ def nzion(sym):
     return _nzion[sym]
 
 
-_nzion = {"H":  1.0, "He": 2.0, \
+_nzion = {"H":  1.0, "He": 2.0,
           "Li": 1.0, "Be": 2.0, "B":  3.0, "C":  4.0,
-          "N":  5.0, "O":  6.0, "F":  7.0, "Ne": 8.0}
+          "N": 5.0, "O": 6.0, "F":  7.0, "Ne": 8.0,
+          "Na": 1.0, "Mg": 2.0, "Al": 3.0, "Si": 4.0,
+          "P":  5.0, "S":  6.0, "Cl": 7.0, "Ar": 8.0,
+          "Cu": 11.0}
 
 
 class Atom(MutableMapping):
@@ -36,9 +47,9 @@ class Atom(MutableMapping):
     Defines a wrapper for atoms.
 
     An atom may have many quantities associated with it. These quantities
-    are get and set in a dictionary like fashion, allow this atom to
-    dynamically hold whatever data you need. But we still wrap it in a class
-    so that we can have some common operations for it, as well as so we
+    are get and set in a dictionary like fashion, allowing an atom to
+    dynamically hold whatever data you need. However, we still wrap it in a
+    class so that we can have some common operations for it, as well as so we
     can maintain suitable units.
 
     It is this class's responsibility to extract the main properties of an
@@ -69,18 +80,26 @@ class Atom(MutableMapping):
         return_dict["sym"] = self.sym
         return_dict["r"] = self.get_position(units)
         for k in MULTIPOLE_ANALYSIS_KEYS:
-            val = self[k]
-            if isinstance(val, ndarray):
-                return_dict[k] = list(val)
-            else:
-                return_dict[k] = val
+            if k in self:
+                val = self[k]
+                if isinstance(val, ndarray):
+                    return_dict[k] = list(val)
+                else:
+                    return_dict[k] = val
 
         return return_dict
 
     @property
+    def nel(self):
+        """
+        The number of electrons in this atom.
+        """
+        return nzion(self.sym)
+
+    @property
     def q0(self):
         """
-        Provides the charge of the atom
+        Provides the charge of the atom.
         """
         charge = self.get('q0')
         if charge is not None:
@@ -90,7 +109,7 @@ class Atom(MutableMapping):
     @property
     def q1(self):
         """
-        Provides the dipole of the atom
+        Provides the dipole of the atom.
         """
         import numpy as np
         dipole = self.get('q1')  # they are (so far) always given in AU
@@ -98,16 +117,47 @@ class Atom(MutableMapping):
             dipole = np.array([dipole[2], dipole[0], dipole[1]])
         return dipole
 
-    def set_multipole(self, mp):
+    def set_multipole(self, mp, correct_charge=True):
         """
         Given another atom or a dictionary, this sets the multipole related
         values of this with those values.
 
+        Todo: arrive at a standard that avoids having to do the charge
+          correction here.
+
         Args:
-          mp (dict/Atom): an atom which contains information about multipoles.
+          mp (dict): a dictionary which contains information about multipoles.
+          correct_charge (bool): currently there is an inconsistency in
+            terms of gross charge, and this corrects it.
         """
+        from copy import deepcopy
+
         for key in MULTIPOLE_ANALYSIS_KEYS:
-            self[key] = mp[key]
+            if key in mp:
+                self[key] = deepcopy(mp[key])
+
+        # Correct the charge
+        if correct_charge and "q0" in self and "nzion" in mp:
+            self["q0"][0] += mp["nzion"]
+            self['multipole character'] = 'net'
+
+    def get_force(self):
+        """
+        Returns the force on the atom in the desired units.
+
+        Returns:
+          An array of position values.
+        """
+        return self.get("force")
+
+    def set_force(self, force):
+        """
+        Given an atom or a dictionary, this sets the force.
+
+        Args:
+          force (list): a list of force values.
+        """
+        self.store["force"] = force
 
     @property
     def sym(self):
@@ -199,14 +249,20 @@ class Atom(MutableMapping):
         from numpy.linalg import norm
         from numpy import array
 
-        sym1 = self.sym
-        pos1 = array(self.get_position())
-
+        # Upcast to an Atom
         othercomp = Atom(other)
-        pos2 = array(othercomp.get_position())
-        sym2 = othercomp.sym
 
-        return norm(pos1 - pos2) < 1e-3 and sym1 == sym2
+        # Compare Symbols
+        sym1 = self.sym
+        sym2 = othercomp.sym
+        if sym1 != sym2:
+            return False
+
+        # Compare position
+        pos1 = array(self.get_position())
+        pos2 = array(othercomp.get_position())
+
+        return norm(pos1 - pos2) < 1e-3
 
 
 def _GetSymbol(atom):
@@ -223,7 +279,7 @@ def _GetSymbol(atom):
         return atom['sym']
 
     for k in ks:
-        if k not in PROTECTED_KEYS and type(atom[k]) == type([]):
+        if k not in PROTECTED_KEYS and isinstance(atom[k], list):
             if len(atom[k]) == 3:
                 return k
 
