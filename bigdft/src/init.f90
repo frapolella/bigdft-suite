@@ -3126,7 +3126,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      !currently equivalent to diagonal kernel - all these options need tidying/stabilizing
      !atomic weight option needs figuring out - put in with kernel? just use coeffs for coeffs (and random? -> switch this to kernel too, just need to purify)
      !ADD a check somewhere that diag and kernel only work for FOE
-     if (in%lin%fragment_calculation) then
+     if (in%lin%fragment_calculation .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL) then
         if (in%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL) then
            call fragment_kernels_to_kernel(iproc,nproc,in,in_frag_charge,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
                 in%lin%constrained_dft,in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL,max_nbasis_env,&
@@ -3422,11 +3422,11 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         !if (iproc==0) then
         !print*,'coeffs after extra diag:'
         !do iorb=1,KSwfn%orbs%norb
-        !write(*,'(I4,3(F8.2,2x),4(F8.4,2x),2x,4(F8.4,2x))') iorb,KSwfn%orbs%occup(iorb),tmb%orbs%occup(iorb),tmb%orbs%eval(iorb),&
+        !write(*,'(I4,3(F8.2,2x),4(F8.4,2x),2x,4(F8.4,2x))') iorb,KSwfn%orbs%occup(iorb),tmb%orbs%occup(iorb),tmb%orbs%eval(iorb)!,&
         !tmb%coeff(1:4,iorb),tmb%coeff(5:8,iorb)
         !end do
         !do iorb=KSwfn%orbs%norb+1,tmb%orbs%norb
-        !write(*,'(I4,3(F8.2,2x),4(F8.4,2x),2x,4(F8.4,2x))') iorb,0.d0,tmb%orbs%occup(iorb),tmb%orbs%eval(iorb),&
+        !write(*,'(I4,3(F8.2,2x),4(F8.4,2x),2x,4(F8.4,2x))') iorb,0.d0,tmb%orbs%occup(iorb),tmb%orbs%eval(iorb)!,&
         !tmb%coeff(1:4,iorb),tmb%coeff(5:8,iorb)
         !end do
         !end if
