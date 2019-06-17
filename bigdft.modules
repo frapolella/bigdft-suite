@@ -21,6 +21,7 @@
   <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/>
   <repository type="git" name="sphinx" href="https://github.com/rowanG077/"/>
   <repository type="git" name="esl" href="https://gitlab.e-cam2020.eu/esl/"/>
+  <repository type="tarball" name="spglib" href="https://github.com/atztogo/spglib/archive/"/>
 
   <repository type="git" name="L_Sim" href="https://gitlab.com/l_sim/"/>
 
@@ -88,7 +89,7 @@
     </branch>
   </autotools>
 
-  <cmake id="openbabel" use-ninja="no">
+  <cmake id="openbabel">
     <branch repo="local-optional" module="openbabel-2.4.1.tar.gz" version="2.4.1" checkoutdir="openbabel"/>
   </cmake>
 
@@ -255,6 +256,12 @@
     <branch repo="simgrid-dev"  module="simgrid/simgrid"
             checkoutdir="simgrid-dev"/>
   </cmake>
+
+  <distutils id="spglib">
+    <branch repo="spglib" module="v1.12.2.tar.gz" version="1.12.2" checkoutdir="spglib">
+      <patch file="spglib.patch" strip="1" />
+    </branch>
+  </distutils>
 
   <distutils id="PyBigDFT">
     <branch repo="local" module="PyBigDFT-0.1.tar.gz" version="0.1" checkoutdir="PyBigDFT"/>

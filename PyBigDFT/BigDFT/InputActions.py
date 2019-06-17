@@ -49,7 +49,6 @@ Note:
    extract_virtual_states
    set_electronic_temperature
    calculate_tddft_coupling_matrix
-   write_support_function_matrices
 
 """
 
@@ -293,24 +292,11 @@ def write_orbitals_on_disk(inp,format='binary'):
 def write_support_functions_on_disk(inp,format='binary',matrices=True,coefficients=False):
     pass
 
-def write_support_function_matrices(inp,format='text'):
+def write_support_function_matrices(inp,):
     """
     Write the matrices of the linear scaling formats.
-
-    Args:
-       format (str): The format to write the orbitals with. Accepts the strings:
-          * 'binary'
-          * 'text'
-
-    Todo:
-       Verify if the binary format is available and set the appropriate values
     """
-    fmt=0
-    if format == 'text':
-        fmt=1
-    elif format == 'binary':
-        fmt=4
-    __set__(inp,'lin_general','output_mat',fmt)
+    pass
 
 def set_atomic_positions(inp,posinp=None):
     """
@@ -389,8 +375,6 @@ def use_gpu_acceleration(inp):
     """
     __set__(inp,'perf','accel','OCLGPU')
     __set__(inp,'psolver','setup','accel','CUDA')
-
-
 
 def set_wavefunction_iterations(inp,nit=[50,1]):
     """

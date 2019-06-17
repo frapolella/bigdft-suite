@@ -15,6 +15,7 @@ program splined_saddle
   !use dictionaries_base
   use dictionaries
   use module_base, only: bigdft_mpi
+  use module_forces
   use dynamic_memory
   use bigdft_run
   implicit none

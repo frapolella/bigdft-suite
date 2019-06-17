@@ -332,7 +332,7 @@ class SystemCalculator(Runner):
         timedbg = self._get_debugfile_date()
         verbose = self.run_options['verbose']
         # Set the number of omp threads
-        #os.environ['OMP_NUM_THREADS'] = self.run_options['omp']
+        os.environ['OMP_NUM_THREADS'] = self.run_options['omp']
         if verbose:
             if self.run_dir != '.':
                 safe_print('Run directory', self.run_dir)

@@ -14,6 +14,11 @@ module f_arrays
   
   private
 
+  !> scalar type, to hnalde real or complex
+  type, public :: f_scalar
+     real(f_double) :: r = 0._f_double, i = 0._f_double
+  end type f_scalar
+
   !> matrix to be used to store refcounted information
   type, public :: f_vector
      type(f_reference_counter) :: rc
@@ -31,6 +36,7 @@ module f_arrays
      module procedure f_matrix_shallow_copy,f_vector_shallow_copy
      module procedure f_vector_copy,f_matrix_copy
      module procedure f_vector_allocate_1,f_matrix_allocate_3
+     module procedure f_scalar_assign_r, f_scalar_assign_z, f_scalar_assign_r1
   end interface assignment(=)
 
   interface f_array_deallocate
@@ -45,10 +51,36 @@ module f_arrays
   interface f_array_ptr_free
      module procedure f_free_vector_1,f_free_matrix_ptr
   end interface f_array_ptr_free
-  
 
-  public :: assignment(=)
-  public :: dump_f_matrix_ptr,f_array_ptr_free,f_array_free
+  interface operator(+)
+     module procedure f_scalar_add_sr, f_scalar_add_rs, f_scalar_add_zs, f_scalar_add_sz
+     module procedure f_scalar_add_ss
+  end interface operator(+)
+
+  interface operator(*)
+     module procedure f_scalar_prod_si, f_scalar_prod_is
+     module procedure f_scalar_prod_sr, f_scalar_prod_rs, f_scalar_prod_zs, f_scalar_prod_sz
+     module procedure f_scalar_prod_ss
+  end interface operator(*)
+
+  interface operator(-)
+     module procedure f_scalar_opp
+  end interface operator(-)
+
+  interface abs
+     module procedure f_scalar_abs
+  end interface abs
+
+  interface real
+     module procedure f_scalar_real
+  end interface real
+
+  interface imag
+     module procedure f_scalar_imag
+  end interface imag
+
+  public :: assignment(=), operator(+), operator(*), operator(-)
+  public :: dump_f_matrix_ptr,f_array_ptr_free,f_array_free,abs,real,imag
 
   contains
 
@@ -300,5 +332,181 @@ module f_arrays
       end do
     end subroutine dump_f_matrix_ptr
 
+    pure elemental function cmplx_imag(z) result(i)
+      complex(f_double), intent(in) :: z
+      real(f_double) :: i
+
+      complex(f_double) :: zintern
+      real(f_double), dimension(2) :: intern
+
+      equivalence(zintern, intern)
+      zintern = z
+      i = intern(2)
+    end function cmplx_imag
+
+    pure elemental function f_scalar_add_sr(sa, b) result(s)
+      implicit none
+      type(f_scalar), intent(in) :: sa
+      real(f_double), intent(in) :: b
+      type(f_scalar) :: s
+
+      s = f_scalar(sa%r + b, sa%i)
+    end function f_scalar_add_sr
+
+    pure elemental function f_scalar_add_rs(b, sa) result(s)
+      implicit none
+      type(f_scalar), intent(in) :: sa
+      real(f_double), intent(in) :: b
+      type(f_scalar) :: s
+
+      s = f_scalar(sa%r + b, sa%i)
+    end function f_scalar_add_rs
+
+    pure elemental function f_scalar_add_sz(sa, b) result(s)
+      implicit none
+      type(f_scalar), intent(in) :: sa
+      complex(f_double), intent(in) :: b
+      type(f_scalar) :: s
+
+      s = f_scalar(sa%r + real(b, f_double), sa%i + cmplx_imag(b))
+    end function f_scalar_add_sz
+
+    pure elemental function f_scalar_add_zs(b, sa) result(s)
+      implicit none
+      type(f_scalar), intent(in) :: sa
+      complex(f_double), intent(in) :: b
+      type(f_scalar) :: s
+
+      s = f_scalar(sa%r + real(b, f_double), sa%i + cmplx_imag(b))
+    end function f_scalar_add_zs
+
+    pure elemental function f_scalar_add_ss(sa, sb) result(s)
+      implicit none
+      type(f_scalar), intent(in) :: sa, sb
+      type(f_scalar) :: s
+
+      s = f_scalar(sa%r + sb%r, sa%i + sb%i)
+    end function f_scalar_add_ss
+
+    pure elemental function f_scalar_prod_si(sa, b) result(s)
+      implicit none
+      type(f_scalar), intent(in) :: sa
+      integer, intent(in) :: b
+      type(f_scalar) :: s
+
+      s = f_scalar(sa%r * b, sa%i * b)
+    end function f_scalar_prod_si
+
+    pure elemental function f_scalar_prod_is(b, sa) result(s)
+      implicit none
+      type(f_scalar), intent(in) :: sa
+      integer, intent(in) :: b
+      type(f_scalar) :: s
+
+      s = f_scalar(sa%r * b, sa%i * b)
+    end function f_scalar_prod_is
+
+    pure elemental function f_scalar_prod_sr(sa, b) result(s)
+      implicit none
+      type(f_scalar), intent(in) :: sa
+      real(f_double), intent(in) :: b
+      type(f_scalar) :: s
+
+      s = f_scalar(sa%r * b, sa%i * b)
+    end function f_scalar_prod_sr
+
+    pure elemental function f_scalar_prod_rs(b, sa) result(s)
+      implicit none
+      type(f_scalar), intent(in) :: sa
+      real(f_double), intent(in) :: b
+      type(f_scalar) :: s
+
+      s = f_scalar(sa%r * b, sa%i * b)
+    end function f_scalar_prod_rs
+
+    pure elemental function f_scalar_prod_sz(sa, b) result(s)
+      implicit none
+      type(f_scalar), intent(in) :: sa
+      complex(f_double), intent(in) :: b
+      type(f_scalar) :: s
+
+      s = f_scalar(sa%r * real(b, f_double) - sa%i * cmplx_imag(b), &
+           & sa%i * real(b, f_double) + sa%r * cmplx_imag(b))
+    end function f_scalar_prod_sz
+
+    pure elemental function f_scalar_prod_zs(b, sa) result(s)
+      implicit none
+      type(f_scalar), intent(in) :: sa
+      complex(f_double), intent(in) :: b
+      type(f_scalar) :: s
+
+      s = f_scalar(sa%r * real(b, f_double) - sa%i * cmplx_imag(b), &
+           & sa%i * real(b, f_double) + sa%r * cmplx_imag(b))
+    end function f_scalar_prod_zs
+
+    pure elemental function f_scalar_prod_ss(sa, sb) result(s)
+      implicit none
+      type(f_scalar), intent(in) :: sa, sb
+      type(f_scalar) :: s
+
+      s = f_scalar(sa%r * sb%r - sa%i * sb%i, sa%i * sb%r + sa%r * sb%i)
+    end function f_scalar_prod_ss
+
+    pure elemental function f_scalar_opp(sa) result(s)
+      implicit none
+      type(f_scalar), intent(in) :: sa
+      type(f_scalar) :: s
+
+      s = f_scalar(-sa%r, -sa%i)
+    end function f_scalar_opp
+
+    pure elemental subroutine f_scalar_assign_r(s, r)
+      implicit none
+      type(f_scalar), intent(out) :: s
+      real(f_double), intent(in) :: r
+
+      s = f_scalar(r, 0._f_double)
+    end subroutine f_scalar_assign_r
+
+    pure subroutine f_scalar_assign_r1(s, r)
+      implicit none
+      type(f_scalar), intent(out) :: s
+      real(f_double), dimension(:), intent(in) :: r
+
+      s = f_scalar(r(1), 0._f_double)
+      if (size(r) > 1) s%i = r(2)
+    end subroutine f_scalar_assign_r1
+
+    pure elemental subroutine f_scalar_assign_z(s, z)
+      implicit none
+      type(f_scalar), intent(out) :: s
+      complex(f_double), intent(in) :: z
+
+      s = f_scalar(real(z, f_double), cmplx_imag(z))
+    end subroutine f_scalar_assign_z
+
+    pure elemental function f_scalar_abs(s) result(r)
+      implicit none
+      type(f_scalar), intent(in) :: s
+      real(f_double) :: r
+
+      r = sqrt(s%r ** 2 + s%i **2)
+    end function f_scalar_abs
+
+    pure elemental function f_scalar_real(s) result(r)
+      implicit none
+      type(f_scalar), intent(in) :: s
+      real(f_double) :: r
+
+      r = s%r
+    end function f_scalar_real
+
+    pure elemental function f_scalar_imag(s) result(r)
+      implicit none
+      type(f_scalar), intent(in) :: s
+      real(f_double) :: r
+
+      r = s%i
+    end function f_scalar_imag
 
 end module f_arrays
