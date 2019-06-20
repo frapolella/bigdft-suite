@@ -202,17 +202,19 @@ def find_iterations(log):
     return rpnrm
 
 
-def plot_wfn_convergence(wfn_it,gnrm_cv):
+def plot_wfn_convergence(wfn_it,gnrm_cv,label=None):
     """
     Plot the convergence of the wavefunction coming from the find_iterations function.
     Cumulates the plot in matplotlib.pyplot module
 
     :param wfn_it: list coming from :func:`find_iterations`
     :param gnrm_cv: convergence criterion for the residue of the wfn_it list
+    :param label: label for the given plot
     """
     import matplotlib.pyplot as plt
     import numpy
-    plt.semilogy(numpy.ravel(wfn_it))
+    plt.semilogy(numpy.ravel(wfn_it),label=label)
+    plt.legend(loc="upper right")
     plt.axhline(gnrm_cv,color='k',linestyle='--')
     it=0
     for itrp in wfn_it:
@@ -484,9 +486,14 @@ class Logfile():
         return BZ.BrillouinZone(self.astruct,mesh,self.evals,self.fermi_level)
     #
     def wfn_plot(self):
-        """Plot the wavefunction convergence."""
+        """
+        Plot the wavefunction convergence.
+        :Example:
+           >>> tt=Logfile('log-with-wfn-optimization.yaml',label='a label')
+           >>> tt.wfn_plot()
+        """
         wfn_it=find_iterations(self.log)
-        plot_wfn_convergence(wfn_it,self.gnrm_cv)
+        plot_wfn_convergence(wfn_it,self.gnrm_cv,label=self.label)
     #
     def geopt_plot(self):
         """
