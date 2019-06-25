@@ -320,8 +320,8 @@ class Logfile():
         if hasattr(self,'_instances'):
             return self._instances[index]
         else:
-            print('index not available')
-            raise
+            #print('index not available')
+            raise ValueError('This instance of Logfile has no multiple instances')
     #
     def __str__(self):
         """Display short information about the logfile"""
