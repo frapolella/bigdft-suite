@@ -38,9 +38,12 @@ For a general overview one might say that:
 Read the coding rules
 ---------------------
 
-For some inspiration on coding style and strategies, read this_.
+For some inspiration on coding style and strategies, please read:
 
-.. _this: http://bigdft.org/Wiki/index.php?title=Coding_Rules
+.. toctree::
+   :maxdepth: 2
+
+   coding_rules
 
 
 Create a test for the functionality
