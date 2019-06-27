@@ -200,8 +200,8 @@ class Dataset(Runner):
         fetch_indices=[]
         selection_to_run=[]
         for irun, n in enumerate(self.names):
-            if name not in n:
-                continue
+            #add the separator ',' to have the proper value of a key (to avoid 0.3 in 0.39)
+            if name+',' not in n+',': continue
             if run_if_not_present and irun not in self.results: selection_to_run.append(irun)
             fetch_indices.append(irun)
         if len(selection_to_run) > 0: self._run_the_calculations(selection=selection_to_run)
