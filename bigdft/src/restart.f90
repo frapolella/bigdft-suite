@@ -2945,8 +2945,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb
         !!call read_dense_matrix_local(full_filename, binary, tmb%orbs%nspinor, ref_frags(ifrag_ref)%fbasis%forbs%norb, &
         !!     ref_frags(ifrag_ref)%kernel, ref_frags(ifrag_ref)%astruct_frg%nat)
         call read_dense_matrix_local(full_filename, binary, ref_frags(ifrag_ref)%fbasis%forbs%nspin, &
-             ref_frags(ifrag_ref)%fbasis%forbs%norbu, &
-             ref_frags(ifrag_ref)%kernel)
+             ref_frags(ifrag_ref)%fbasis%forbs%norbu, ref_frags(ifrag_ref)%kernel)
 
 
         if (ref_frags(ifrag_ref)%nbasis_env/=0) then
@@ -2978,7 +2977,8 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb
         !full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//'KS_coeffs.bin'
         call f_open_file(unitwf,file=trim(full_filename),binary=iformat == WF_FORMAT_BINARY)
         call read_coeff_minbasis(unitwf,(iformat == WF_FORMAT_PLAIN),iproc,ref_frags(ifrag_ref)%fbasis%forbs%norb,&
-             ref_frags(ifrag_ref)%nelec,ref_frags(ifrag_ref)%fbasis%forbs%norb,ref_frags(ifrag_ref)%coeff,ref_frags(ifrag_ref)%eval)
+             ref_frags(ifrag_ref)%nelec,ref_frags(ifrag_ref)%fbasis%forbs%norbu,ref_frags(ifrag_ref)%fbasis%forbs%nspin,&
+             ref_frags(ifrag_ref)%coeff,ref_frags(ifrag_ref)%eval)
         !call read_linear_coefficients(mode, bigdft_mpi%iproc, bigdft_mpi%nproc, bigdft_mpi%mpi_comm,&
         !     full_filename, input%nspin, ref_frags(ifrag_ref)%fbasis%forbs%norb, ref_frags(ifrag_ref)%fbasis%forbs%norb,&
         !     coeff, eval)
@@ -3759,21 +3759,21 @@ subroutine copy_old_supportfunctions(iproc,orbs,lzd,phi,lzd_old,phi_old)
 END SUBROUTINE copy_old_supportfunctions
 
 
-subroutine copy_old_coefficients(norb_tmb, nfvctr, coeff, coeff_old)
+subroutine copy_old_coefficients(norbu_tmb, nfvctr, nspin, coeff, coeff_old)
   use module_base
   implicit none
 
   ! Calling arguments
-  integer,intent(in):: norb_tmb, nfvctr
-  real(8),dimension(:,:),pointer:: coeff, coeff_old
+  integer,intent(in):: norbu_tmb, nfvctr, nspin
+  real(8),dimension(:,:,:),pointer:: coeff, coeff_old
 
   ! Local variables
   character(len=*),parameter:: subname='copy_old_coefficients'
 !  integer:: istat,iall
 
-  coeff_old = f_malloc_ptr((/ nfvctr, norb_tmb /),id='coeff_old')
+  coeff_old = f_malloc_ptr((/ nfvctr, norbu_tmb, nspin /),id='coeff_old')
 
-  call vcopy(nfvctr*norb_tmb, coeff(1,1), 1, coeff_old(1,1), 1)
+  call vcopy(nfvctr*norbu_tmb*nspin, coeff(1,1,1), 1, coeff_old(1,1,1), 1)
 
 END SUBROUTINE copy_old_coefficients
 

@@ -177,7 +177,7 @@ class BigDFTInstaller():
         self.print_present_configuration()
 
         #now get the list of modules that has to be treated with the given command
-        self.modulelist=self.get_output(self.jhb + LIST+self.package).split(b'\n')
+        self.modulelist=self.get_output(self.jhb + LIST+self.package).split('\n')
         print(" List of modules to be treated:",self.modulelist)
 
         #then choose the actions to be taken
@@ -321,10 +321,13 @@ class BigDFTInstaller():
     def get_output(self,cmd):
         import subprocess
         self.__dump('executing:',cmd)
-        proc=subprocess.Popen(cmd,stdout=subprocess.PIPE,shell=True)
+	# note the use of universal_newlines
+	# in python3, this forces the output to plain text instead of binary.
+	# this poorly named parameter was aliased as "text" in version 3.7
+        proc=subprocess.Popen(cmd,stdout=subprocess.PIPE,shell=True,universal_newlines=True)
         (out, err) = proc.communicate()
         self.__dump("program output:", out)
-        return out.rstrip(b'\n')
+        return out
 
     def removefile(self,pattern,dirname,names):
         "Delete the files matching the pattern"
