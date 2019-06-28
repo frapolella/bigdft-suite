@@ -77,6 +77,10 @@ bigdft-cubic:
     - cd tmp/bigdft/tests/DFT/cubic
 # LD_LIBRARY_PATH is for libbabel.so
     - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp/install/lib CHECK_MODE=short make check
+  artifacts:
+    when: always
+    paths:
+      - tmp/bigdft/tests/DFT/cubic
 
 bigdft-overDFT:
   stage: check
@@ -84,6 +88,10 @@ bigdft-overDFT:
     - cd tmp/bigdft/tests/overDFT
 # LD_LIBRARY_PATH is for libbabel.so
     - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp/install/lib CHECK_MODE=short make check
+  artifacts:
+    when: always
+    paths:
+      - tmp/bigdft/tests/overDFT
 
 bigdft-linear-minimal:
   stage: check
@@ -91,6 +99,10 @@ bigdft-linear-minimal:
     - cd tmp/bigdft/tests/DFT/linear
 # LD_LIBRARY_PATH is for libbabel.so
     - OMPI_MCA_btl_vader_single_copy_mechanism=none OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp/install/lib CHECK_MODE=custom make check checkonly_that="base periodic surface"
+  artifacts:
+    when: always
+    paths:
+      - tmp/bigdft/tests/DFT/linear
 
 bigdft-linear-multipoles:
   stage: check
@@ -98,6 +110,10 @@ bigdft-linear-multipoles:
     - cd tmp/bigdft/tests/DFT/linear
 # LD_LIBRARY_PATH is for libbabel.so
     - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp/install/lib CHECK_MODE=custom make check checkonly_that="multipoles H2Omultipoles"
+  artifacts:
+    when: always
+    paths:
+      - tmp/bigdft/tests/DFT/linear
 
 bigdft-linear-extended:
   stage: check
@@ -106,6 +122,10 @@ bigdft-linear-extended:
     - cd tmp/bigdft/tests/DFT/linear
 # LD_LIBRARY_PATH is for libbabel.so
     - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp/install/lib CHECK_MODE=custom make check checkonly_that="directmin cdft rotatesmall verysparse"
+  artifacts:
+    when: always
+    paths:
+      - tmp/bigdft/tests/DFT/linear
 
 
 Sphinx:

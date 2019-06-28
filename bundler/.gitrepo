@@ -6,7 +6,7 @@
 [subrepo]
 	remote = https://gitlab.com/L_Sim/bundler
 	branch = bundler
-	commit = e5cd107ea995457fbffd7700c65f54eac3500d7b
+	commit = 3b31ca99d170b2d58fc681330ad35489aa49fb5c
 	parent = d4ed1fcb514336fd20266dc45eb8a1788c24e740
 	method = merge
 	cmdver = 0.4.0
