@@ -27,6 +27,16 @@ def name_from_id(id):
         name += k + ':' + str(id[k]) + ','
     return name.rstrip(',')
 
+def names_from_id(id):
+    """Hash the id into a list of run names to search with the function id_in_names
+       and add the separator ',' to have the proper value of a key (to avoid 0.3 in 0.39)
+    """
+    if id is None:
+        return [ '' ]
+    else:
+        return [ name_from_id({k: v})+',' for k,v in id.items() ]
+
+
 
 class Dataset(Runner):
     """A set of calculations.
@@ -196,12 +206,12 @@ class Dataset(Runner):
            >>> # returns a list of the energies of first and the third result in this example
            >>> data=study.fetch_results(id={'cr': 3},attribute='energy')
         """
-        name = '' if id is None else name_from_id(id)
+        names=names_from_id(id)
         fetch_indices=[]
         selection_to_run=[]
-        for irun, n in enumerate(self.names):
+        for irun, name in enumerate(self.names):
             #add the separator ',' to have the proper value of a key (to avoid 0.3 in 0.39)
-            if name+',' not in n+',': continue
+            if not all( [ (n in name+',') for n in names] ): continue
             if run_if_not_present and irun not in self.results: selection_to_run.append(irun)
             fetch_indices.append(irun)
         if len(selection_to_run) > 0: self._run_the_calculations(selection=selection_to_run)
