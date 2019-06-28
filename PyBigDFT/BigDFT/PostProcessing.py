@@ -7,8 +7,6 @@ def _system_command(command, options):
     """
     Run the command as ``os.system (command + options)``
 
-    Todo:
-       remove outfile, this should be controlled by the script.
     Args:
        command (str): the actual command to run.
        options (str): the options to pass to the command.
@@ -39,7 +37,8 @@ class BigDFTool(object):
     ``bigdft-tool`` python script. Such a script sometimes invokes the
     ``memguess`` executable, which is executed serially. Sometimes the
     ``utilities`` main program is necessary to take care of more time
-    consuming operations which require parallelism.
+    consuming operations which require parallelism. We might also use
+    the ``obabel`` wrapper provided by BigDFT.
 
     Args:
       omp (int): number of OpenMP threads.
@@ -61,8 +60,8 @@ class BigDFTool(object):
         from copy import deepcopy
 
         # Executables
-        bigdftroot = environ['BIGDFT_ROOT']
-        #environ['OMP_NUM_THREADS'] = str(omp)
+        self.bigdftroot = environ['BIGDFT_ROOT']
+        # environ['OMP_NUM_THREADS'] = str(omp)
         if not mpi_run:
             mpi_run = environ["BIGDFT_MPIRUN"]
 
@@ -77,7 +76,7 @@ class BigDFTool(object):
         for action, spec in db.items():
             naction = action.replace("_", "-")
             nspec = deepcopy(spec)
-            cmd = join(bigdftroot, nspec["tool"])
+            cmd = join(self.bigdftroot, nspec["tool"])
             if nspec["mpi"]:
                 cmd = mpi_run + " " + cmd
             else:
@@ -154,9 +153,6 @@ class BigDFTool(object):
           fragments we will use.
           log (Logfile): instance of a Logfile class
         """
-        from os.path import join
-        from os import remove
-
         mp_data = self._run_fragment_multipoles(log, system)
 
         # Update multipoles and purity values.
@@ -168,29 +164,52 @@ class BigDFTool(object):
             frag.q1 = [float(x) for x in fdata["q1"]]
             frag.q2 = [float(x) for x in fdata["q2"]]
 
-    def run_compute_purity(self, system, log, kxs=None, frag_list=None):
+    def get_frag_indices(self, sys, log):
+        """
+        Compute a lookup table of matrix indices for each fragment in a
+          system.
+
+        Args:
+          system (System): instance of a System class, which defines the
+            fragmentation.
+          log (Logfile): logfile from the run computed on this system.
+
+        Returns:
+          (dict): a mapping of fragment ids to lists of indices
+        """
+        from Spillage import MatrixMetadata
+        from os.path import join
+
+        data_dir = _get_datadir(log)
+        metadatafile = join(data_dir, "sparsematrix_metadata.dat")
+        metadata = MatrixMetadata(metadatafile)
+        frag_indices = metadata.get_frag_indices(sys)
+
+        return frag_indices
+
+    def run_compute_purity(self, system, log, kxs=None, frag_list=None,
+                           frag_indices=None):
         """
         Compute the purity values of the different system fragments.
 
         Note that this can also be computed using the fragment multipoles,
-        but this provides an implementation for whne you don't need those
+        but this provides an implementation for when you don't need those
         values.
 
         Args:
-          system (System): instance of a Systme class, which defines the
+          system (System): instance of a System class, which defines the
             fragmentation.
           log (Logfile): logfile from the run computed on this system.
           kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
             computed to reduce I/O time.
-        frag_list (list): we can also only compute the purity values of some
-          select fragments.
+          frag_list (list): we can also only compute the purity values of some
+            select fragments.
+          frag_indices (list): the indices of the matrix associated with each
+            fragment. This can be precomputed and passed.
 
-        Result:
+        Returns:
           (dict): for each fragment id, what is the purity value.
         """
-        from os.path import join
-        from Spillage import MatrixMetadata
-
         # Handle the optional parameters
         if frag_list is None:
             working_sys = system
@@ -200,16 +219,16 @@ class BigDFTool(object):
             kxs = self.get_matrix_kxs(log)
 
         # Get the metadata
-        data_dir = _get_datadir(log)
-        metadatafile = join(data_dir, "sparsematrix_metadata.dat")
-        metadata = MatrixMetadata(metadatafile)
-        frag_indices = metadata.get_frag_indices(working_sys)
+        if frag_indices is None:
+            fidx = self.get_frag_indices(working_sys, log)
+        else:
+            fidx = {x: frag_indices[x] for x in working_sys}
 
         # Compute the purity array
         charges = {}
         for fragid, frag in working_sys.items():
             charges[fragid] = sum(x.nel for x in frag)
-        purity_array = _compute_purity_values(kxs, charges, frag_indices)
+        purity_array = _compute_purity_values(kxs, charges, fidx)
 
         # Set the purity values of the system
         for fragid in working_sys:
@@ -224,7 +243,7 @@ class BigDFTool(object):
 
         log (Logfile): instance of a Logfile class
 
-        Result:
+        Returns:
           (scipy.sparse.csc_matrix): the matrix K*S
         """
         from os.path import join, isfile
@@ -260,7 +279,7 @@ class BigDFTool(object):
 
             # Read from file
             kxs = csc_matrix(mmread(options["outfile"]))
-        else: # Compute serially with python
+        else:  # Compute serially with python
             # First convert to ccs matrix format
             soutfile = join(data_dir, "overlap_sparse.ccs")
             if not isfile(soutfile):
@@ -285,13 +304,13 @@ class BigDFTool(object):
           log (Logfile): instance of a Logfile class
           targetid (str): which fragment to compute the spillage of all other
             fragments with. You can either set this or target.
-        Result:
+        Returns:
           (tuple): target spillage value and for each fragment id, what the
             spillage value is.
         """
         from os.path import join, isfile
         from os import environ
-        from Spillage import MatrixMetadata, compute_spillage_values
+        from Spillage import compute_spillage_values
         from Spillage import serial_compute_spillbase
         from scipy.sparse import csc_matrix
         from scipy.io import mmread
@@ -310,9 +329,7 @@ class BigDFTool(object):
                     self.convert_matrix_format(conversion="binary_to_bigdft",
                                                infile=infile, outfile=outfile)
         # Get the metadata
-        metadatafile = join(data_dir, "sparsematrix_metadata.dat")
-        metadata = MatrixMetadata(metadatafile)
-        frag_indices = metadata.get_frag_indices(system)
+        frag_indices = self.get_frag_indices(system, log)
 
         # Check whether to use python or bigpoly version
         # And then perform the computation of the inverse etc
@@ -381,17 +398,27 @@ class BigDFTool(object):
                                               key=lambda x:
                                               int(GetFragTuple(x[0])[1]))]
         axs.plot(sorted_values, marker='o', color='black', linestyle='--')
+
         if colors:
             for thresh, col in sorted(colors.items()):
                 axs.plot(masked_less(sorted_values, thresh),
                          color=col, marker='o', markersize=12, linestyle='--',
                          markeredgewidth='1.5', markeredgecolor='black')
 
-    def auto_fragment(self, system, log, cutoff, criteria="distance"):
+    def auto_fragment(self, system, log, cutoff, verbose=False, rand=False,
+                      refine=False):
         """
         Refragments a system based on the results of a previous calculation.
-        The system is combined into larger and larger chunks until the largest
-        purity value is better than the cutoff provided.
+
+        The auto fragment protocol searches for the least pure fragment, and
+        then merges it with its nearest neighbor. This is repeated until the
+        purity values of the entire system are less than the provided cutoff.
+        You can also set the rand parameter to have the protocol merge random
+        non pure fragments instead.
+
+        The refine option performs a refinement step after the fragmentation
+        is complete. For each pure fragment, we break it up again, and then
+        use the random merge approach within that fragment.
 
         Args:
           system (System): instance of a System class, which defines the
@@ -399,45 +426,202 @@ class BigDFTool(object):
           log (Logfile): instance of a Logfile class
           cutoff (float): the termination criteria. When the worst fragment is
             more pure than this cutoff, the calculation stops.
-          criteria (str): how we should select the next two elements to merge.
+          verbose (bool): whether to print out as it proceeds.
+          rand (bool): whether to randomly select fragments to merge or not.
+          refine (bool): whether to do the additional refinement step.
 
         Returns:
           (System): a refragmented system where each fragment has a purity
             value better than the cutoff.
         """
-        from Fragments import pairwise_distance
         from copy import deepcopy
+        from BigDFT.Fragments import System, Fragment
+        from random import choice
+
         msys = deepcopy(system)
         kxs = self.get_matrix_kxs(log)
 
-
-        self.run_compute_purity(msys, log, kxs=kxs)
+        frag_indices = self.get_frag_indices(msys, log)
+        self.run_compute_purity(msys, log, kxs=kxs, frag_indices=frag_indices)
         pv = {k: v.purity_indicator for k, v in msys.items()}
 
+        # Initial Fragmentation
+        if verbose:
+            print("Entering main loop")
         for i in range(0, len(system) - 1):
+            if verbose and len(system) > 20:
+                step = int(len(system) / 20.0)
+                if i % step == 0:
+                    print(str(5 * (i / step)) + "% done", len(msys))
+
             # Find the least pure fragment to modify
             target = min(pv, key=pv.get)
             target_purity = pv[target]
             if abs(target_purity) < cutoff:
                 break
 
-            # Find the value to add
-            distdict = {key: pairwise_distance(
-                msys[key], msys[target]) for key in msys}
-            del distdict[target]
-            addition = min(distdict, key=distdict.get)
+            if rand:
+                target_list = [pid for pid in pv if abs(pv[pid]) > cutoff]
+                target = choice(target_list)
+
+            # Find the neighbor to add in
+            addition = msys.get_nearest_fragment(target)
 
             # Combine
             msys[target] = msys[target] + deepcopy(msys[addition])
+            frag_indices[target] = frag_indices[target] + \
+                deepcopy(frag_indices[addition])
             del msys[addition]
             del pv[addition]
+            del frag_indices[addition]
 
-            self.run_compute_purity(msys, log, kxs=kxs, frag_list=[target])
+            self.run_compute_purity(msys, log, kxs=kxs, frag_list=[
+                                    target], frag_indices=frag_indices)
             pv[target] = msys[target].purity_indicator
 
-            if (i/10)*10 == i or i < 10: print i,len(system)
+        # Give the fragments a name
+        msys = msys.rename_fragments()
+
+        # Refinement Loop
+        if refine:
+            msys2 = System()
+            for fragid in msys:
+                # Split up the subsystem
+                subsys = System()
+                for i, at in enumerate(msys[fragid]):
+                    subsys["ATOM:"+str(i)] = Fragment([at])
+
+                # Autofragment
+                msubsys = self.auto_fragment(subsys, log, cutoff, rand=True)
+
+                # Add those fragments to the main system
+                for sfrag in msubsys.values():
+                    sname = "FRAG:"+str(len(msys2)+1)
+                    msys2[sname] = sfrag
+
+            msys = msys2.rename_fragments()
 
         return msys
+
+    def fragment_bond_order(self, sys, fragid1, fraglist, log, kxs=None):
+        """
+        Computes "bond order" between two fragments using the method of Mayer.
+        For two atomic fragments, this would describe the bond multiplicity of
+        the covalent bond.
+
+        Args:
+          sys (BigDFT.Fragments.System): the system containing the fragments
+            of interest
+          fragid1 (str): the first fragment.
+          fraglist (str): a list of fragments to compute the bond order
+            between.
+          log (BigDFT.Logfiles.Logfile): the log describing a calculation.
+          kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
+            computed to reduce I/O time.
+
+        Return:
+          (dict): a measure of the bond multiplicity for each fragment.
+        """
+        if kxs is None:
+            kxs = self.get_matrix_kxs(log)
+
+        # Get the metadata
+        frag_indices = self.get_frag_indices(sys, log)
+        idx1 = frag_indices[fragid1]
+
+        bond_orders = {}
+        smat1 = kxs[:, idx1]
+        for fragid2 in fraglist:
+            idx2 = frag_indices[fragid2]
+            smat2 = smat1[idx2, :]
+            bond_orders[fragid2] = sum(x**2 for x in smat2.data)
+
+        return bond_orders
+
+    def fragment_population(self, sys, fragid, log, kxs=None):
+        """
+        Performs Mulliken population analysis on a fragment, in case charges
+        haven't been computed by doing a multipole analysis.
+
+        Args:
+          sys (BigDFT.Fragments.System): the system containing the fragment
+            of interest
+          frag (str): the fragment to compute the charge of.
+          log (BigDFT.Logfiles.Logfile): the log describing a calculation.
+          kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
+            computed to reduce I/O time.
+
+        Return:
+          (float): the amount of charge on a fragment.
+        """
+        from numpy import trace
+
+        if kxs is None:
+            kxs = self.get_matrix_kxs(log)
+
+        # Get the metadata
+        frag_indices = self.get_frag_indices(sys, log)
+        indices = frag_indices[fragid]
+
+        smat = kxs[:, indices]
+        smat = smat[indices, :]
+
+        return sum(x.nel for x in sys[fragid]) - trace(smat.todense())
+
+    def compute_fragment_smiles(self, frag):
+        """
+        Computes the SMILES representation of a given fragment.
+
+        This uses openbabel, so you need to either have written it on your
+        path or to have built BigDFT with the openbabel option.
+
+        Args:
+          frag (BigDFT.Fragments.Fragment): the fragment to compute the
+            representation of.
+
+        Return:
+          (str): the smiles representation of this molecule.
+        """
+        from BigDFT.XYZ import write_pdb
+        from tempfile import NamedTemporaryFile
+        from subprocess import check_output
+        from os.path import join
+
+        with NamedTemporaryFile() as ftemp:
+            fname = ftemp.name
+
+        write_pdb(fname, frag)
+        return check_output([join(self.bigdftroot, "obabel"),
+                             "-ipdb", fname, "-osmi"]).split()[0]
+
+    def compare_smiles(self, smiles1, smiles2):
+        """
+        Computes a similarity score between two smiles representations.
+
+        This uses openbabel, so you need to either have written it on your
+        path or to have built BigDFT with the openbabel option.
+
+        Args:
+          smiles1 (str): the first smiles string.
+          smiles2 (str): the second smiles string.
+
+        Return:
+          (float): the similarity score.
+        """
+        from subprocess import check_output
+        from os.path import join
+
+        with open("temp1.smi", "w") as ftemp:
+            ftemp.write(smiles1)
+            fname1 = ftemp.name
+        with open("temp2.smi", "w") as ftemp:
+            ftemp.write(smiles2)
+            fname2 = ftemp.name
+
+        output = check_output([join(self.bigdftroot, "obabel"),
+                               fname1, fname2, "-ofpt"])
+        output = [x for x in output.split("\n") if "Tanimoto" in x][0]
+        return float(output.split()[-1])
 
 
 def _compute_purity_values(kxs, charges, frag_indices):
@@ -455,12 +639,10 @@ def _compute_purity_values(kxs, charges, frag_indices):
     from numpy import trace
     purity_values = {}
 
-    kmat = kxs * 0.5
-
     for id in frag_indices:
         indices = frag_indices[id]
-        smat = kmat[:, indices]
-        smat = smat[indices, :]
+        smat = kxs[:, indices]
+        smat = 0.5*smat[indices, :]
         purity_values[id] = 2.0 * trace(
             (smat.dot(smat) - smat).todense()) / charges[id]
 

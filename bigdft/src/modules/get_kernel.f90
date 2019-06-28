@@ -378,6 +378,7 @@ module get_kernel
       !!        end if
       !!    end do
       !!end if
+
       if(scf_mode==LINEAR_MIXPOT_SIMPLE .or. scf_mode==LINEAR_MIXDENS_SIMPLE) then
           if (full_coeffs) then
             call get_coeffs_diagonalization(iproc, nproc, bigdft_mpi%mpi_comm, &
@@ -2208,6 +2209,7 @@ module get_kernel
                occup = KSorbs%occup(iorb + (ispin - 1) * KSorbs%norbu)
             else
                occup = 0.0d0
+               cycle !do not print evals and frac for the cases where the occupation is zero
             end if
             if (iproc==0) then
                 call yaml_mapping_open(flow=.true.)
@@ -2400,6 +2402,7 @@ module get_kernel
     subroutine calculate_coeffMatcoeff_diag(matrix,basis_orbs,ksorbs,coeff,mat_coeff_diag)
       use module_base
       use module_types
+      use yaml_output
       implicit none
 
       ! Calling arguments
@@ -2445,8 +2448,13 @@ module get_kernel
                   ispin=2
                end if
                iiorbs=iiorb-(ispin-1)*ksorbs%norbu
+               !call yaml_mapping_open('Iorb'//trim(yaml_toa(iorb)))
+               !call yaml_map('coeff',coeff(:,iiorbs,ispin))
+               !call yaml_map('coeff_tmp',coeff_tmp(1,iorb))
                call dgemm('t', 'n', 1, 1, basis_orbs%norbu, 1.d0, coeff(1,iiorbs,ispin), basis_orbs%norbu, &
                     coeff_tmp(1,iorb), basis_orbs%norbu, 0.d0, mat_coeff_diagp(iorb), ksorbs%norbp)
+               !call yaml_map('mat_coeff_diagp',mat_coeff_diagp(iorb))
+               !call yaml_mapping_close()
             end do
          !else
          !   do iorb=1,ksorbs%norbp

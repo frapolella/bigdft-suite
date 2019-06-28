@@ -3,12 +3,17 @@ This module is related to the usage of BigDFT with Fragment-related Quantities.
 Input as well as Logfiles might be processed with the classes and methods
 provided by it.
 
+The main two classes for this module are :class:`BigDFT.Fragments.System` and
+:class:`BigDFT.Fragments.Fragment`. A System is a named collection of
+fragments, and a Fragment is a list of atoms. Thus a System behaves much like
+a dictionary, whereas a Fragment behaves more like a list. All of the basic
+dictionary and list like operations can be applied.
 """
 
 from futile.Utils import write as safe_print
 try:
     from collections.abc import MutableMapping, MutableSequence
-except:
+except ImportError:
     from collections import MutableMapping, MutableSequence
 
 
@@ -72,7 +77,9 @@ class Lattice():
         self.vectors = vectors
 
     def grid(self, origin=[0.0, 0.0, 0.0], extremes=None, radius=None):
-        "produces a set of translation vectors from a given origin"
+        """
+        Produces a set of translation vectors from a given origin
+        """
         import numpy as np
         transl = []
         g = [[], [], []]  # the grid of discrete translations
@@ -98,8 +105,15 @@ class Lattice():
 
 
 class RotoTranslation():
-    "Define a transformation which can be applied to a group of atoms"
+    """
+    Define a transformation which can be applied to a group of atoms. This
+    rotation is defined by giving this class two positions, and the
+    rototranslation between those points is auomatically computed.
 
+    Args:
+      pos1 (list): the first position.
+      pos2 (list): the second position.
+    """
     def __init__(self, pos1, pos2):
         try:
             import wahba
@@ -109,9 +123,13 @@ class RotoTranslation():
             self.R, self.t, self.J = (None, None, 1.0e10)
 
     def dot(self, pos):
-        "Apply the rototranslations on the set of positions provided by pos"
+        """
+        Apply the rototranslations on the set of positions provided by pos
+
+        Args:
+          pos (list): the position to rototranslate.
+        """
         import wahba as w
-        import numpy as np
         if self.t is None:
             res = w.apply_R(self.R, pos)
         elif self.R is None:
@@ -121,12 +139,21 @@ class RotoTranslation():
         return res
 
     def invert(self):
+        """
+        Computes the inverse rototranslation.
+        """
         self.t = -self.t
         if self.R is not None:
             self.R = self.R.T
 
 
 class Translation(RotoTranslation):
+    """
+    This class defines a simple translation.
+
+    Args:
+      t (list): the vector describing the translation.
+    """
     def __init__(self, t):
         import numpy
         self.R = None
@@ -135,6 +162,12 @@ class Translation(RotoTranslation):
 
 
 class Rotation(RotoTranslation):
+    """
+    This class defines a simple rotation.
+
+    Args:
+      t (list): the vector describing the rotation.
+    """
     def __init__(self, R):
         self.t = None
         self.R = R
@@ -143,29 +176,25 @@ class Rotation(RotoTranslation):
 
 class Fragment(MutableSequence):
     """
-    Introduce the concept of fragment. This is a subportion of the system
-    (it may also coincide with the system itself) that is made of atoms.
-    Such fragment might have quantities associated to it, like its
-    electrostatic multipoles (charge, dipole, etc.) and also geometrical
-    information (center of mass, principla axis etc.). A Fragment might also
-    be rototranslated and combined with other moieteies to form a
-    :class:`System`.
+    A fragment is a list of atoms in a system. Fragment might have quantities
+    associated to it, like its electrostatic multipoles (charge, dipole, etc.)
+    and also geometrical information (center of mass, principla axis etc.). A
+    Fragment might also be rototranslated and combined with other moieteies to
+    form a :class:`BigDFT.Fragments.System`.
 
     Args:
       atomlist (list): list of atomic dictionaries defining the fragment
-
       xyzfile (XYZReader): an XYZ file to read from.
-
       posinp (dict): the posinp style dictionary from a logfile/input file.
 
     .. todo::
-       Define and describe if this API is also suitable for solid-state fragments
+       Define and describe if this API is also suitable for solid-state
+         fragments
 
     """
 
     def __init__(self, atomlist=None, xyzfile=None, posinp=None):
-        from Atom import Atom
-        from XYZ import XYZReader
+        from BigDFT.Atom import Atom
         self.atoms = []
 
         # insert atoms.
@@ -245,7 +274,8 @@ class Fragment(MutableSequence):
         Fragment dipole, calculated only from the atomic charges.
 
         Args:
-          center (list):
+          center (list): the center of charge of the fragment.
+            If this is not present, the centroid is used.
         """
         from numpy import zeros, array
         # one might added a treatment for non-neutral fragments
@@ -270,6 +300,10 @@ class Fragment(MutableSequence):
     def d1(self, center=None):
         """
         Fragment dipole including the atomic dipoles.
+
+        Args:
+          center (list): the center of charge of the fragment.
+            If this is not present, the centroid is used.
         """
         from numpy import zeros
         d1 = zeros(3)
@@ -290,26 +324,29 @@ class Fragment(MutableSequence):
         pass
 
     def ellipsoid(self, center=0.0):
+        """
+        Todo: define the ellipsoid.
+        """
         import numpy as np
-        I = np.mat(np.zeros(9).reshape(3, 3))
+        Imat = np.mat(np.zeros(9).reshape(3, 3))
         for at in self:
             rxyz = np.array(at.get_position()) - center
-            I[0, 0] += rxyz[0]**2  # rxyz[1]**2+rxyz[2]**2
-            I[1, 1] += rxyz[1]**2  # rxyz[0]**2+rxyz[2]**2
-            I[2, 2] += rxyz[2]**2  # rxyz[1]**2+rxyz[0]**2
-            I[0, 1] += rxyz[1] * rxyz[0]
-            I[1, 0] += rxyz[1] * rxyz[0]
-            I[0, 2] += rxyz[2] * rxyz[0]
-            I[2, 0] += rxyz[2] * rxyz[0]
-            I[1, 2] += rxyz[2] * rxyz[1]
-            I[2, 1] += rxyz[2] * rxyz[1]
-        return I
+            Imat[0, 0] += rxyz[0]**2  # rxyz[1]**2+rxyz[2]**2
+            Imat[1, 1] += rxyz[1]**2  # rxyz[0]**2+rxyz[2]**2
+            Imat[2, 2] += rxyz[2]**2  # rxyz[1]**2+rxyz[0]**2
+            Imat[0, 1] += rxyz[1] * rxyz[0]
+            Imat[1, 0] += rxyz[1] * rxyz[0]
+            Imat[0, 2] += rxyz[2] * rxyz[0]
+            Imat[2, 0] += rxyz[2] * rxyz[0]
+            Imat[1, 2] += rxyz[2] * rxyz[1]
+            Imat[2, 1] += rxyz[2] * rxyz[1]
+        return Imat
 
     def fragment_transformation(self, frag2):
         """
         Returns the transformation among fragments if it exists.
 
-        frag2 (Fragment): the fragment to transform between.
+        frag2 (BigDFT.Fragments.Fragment): the fragment to transform between.
 
         Returns:
           (numpy.matrix) : the 3x3 transformation matrix.
@@ -324,7 +361,8 @@ class Fragment(MutableSequence):
         Transform the fragment information into a dictionary ready to be
         put as an external potential.
 
-        units (str): the units of the external potential.
+        Args:
+          units (str): the units of the external potential.
 
         Returns:
           (dict): a dictionary describing the external potential for use in
@@ -357,14 +395,17 @@ class Fragment(MutableSequence):
         Shift.invert()
         self.transform(Shift)
         # now the centroid is zero
-        I = self.ellipsoid()
-        w, v = eig(I)
+        Imat = self.ellipsoid()
+        w, v = eig(Imat)
         Redress = Rotation(v.T)
         self.transform(Redress)
         # now the principal axis of inertia are on the coordinate axis
 
     @property
     def qcharge(self):
+        """
+        The net charge on a fragment.
+        """
         from Atom import nzion
         netcharge = self.q0[0]
         for at in self:
@@ -379,10 +420,11 @@ class Fragment(MutableSequence):
         """
         Rotate the fragment.
 
-        x (float): angle to rotate on the x axis.
-        y (float): angle to rotate on the y axis.
-        z (float): angle to rotate on the z axis.
-        units (str): either radians or degrees.
+        Args:
+          x (float): angle to rotate on the x axis.
+          y (float): angle to rotate on the y axis.
+          z (float): angle to rotate on the z axis.
+          units (str): either radians or degrees.
         """
         from math import cos, sin, pi
         from numpy import mat, identity
@@ -449,15 +491,10 @@ class Fragment(MutableSequence):
     def transform(self, Rt):
         """
         Apply a rototranslation of the fragment positions.
-                        nat_ref = nat_reference
-                    elif fragmentation is not None:
-                        nat_ref = len(fragmentation[ifrag][1])
-                    else:
-                        nat_ref = -1
 
-        Rt (RotoTranslation): the transformation to apply.
+        Rt (BigDFT.Fragments.RotoTranslation): the transformation to apply.
         """
-        from numpy import mat, array
+        from numpy import mat
         for at in self:
             pos = mat(at.get_position("bohr"))
             pos2 = Rt.dot(pos)
@@ -481,20 +518,18 @@ def system_from_log(log, fragmentation=None):
            system as as many fragments as the number of atoms, or only one
            fragment, respectively.
     Returns:
-        (System) The instance of the class containing fragments.
+        (Fragments.System) The instance of the class containing fragments.
     """
     name = log.log.get('run_name', 'FULL') + ':0'
-    #posinp = log.log['posinp']
-    from copy import deepcopy
-    posinp = deepcopy(log.electrostatic_multipoles)
-    posinp['positions']=posinp.pop('values')
+    posinp = log.log['posinp']
     full_system = System()
     full_system[name] = Fragment(posinp=posinp)
 
     # provide the atomic information on the system
-    if hasattr(log,'electrostatic_multipoles'):
+    if hasattr(log, 'electrostatic_multipoles'):
         full_system.set_atom_multipoles(log)
-        if hasattr(log,'forces'): full_system.set_atom_forces(log)
+        if hasattr(log, 'forces'):
+            full_system.set_atom_forces(log)
 
     # now we may defragment the system according to the provided scheme
     if fragmentation == 'full':
@@ -506,11 +541,12 @@ def system_from_log(log, fragmentation=None):
         return atomic_system
     else:
         frag_dict = {}
-        for iat, tupl in enumerate(zip(posinp['positions'], full_system[name])):
+        for iat, tupl in enumerate(zip(posinp['positions'],
+                                       full_system[name])):
             at, obj = tupl
             fragid = at.get('frag', 'ATOM:' + str(iat))
-            if isinstance(fragid, list ):
-                fragid =  str(fragid[0])+':'+str(fragid[1])
+            if isinstance(fragid, list):
+                fragid = str(fragid[0]) + ':' + str(fragid[1])
             if fragid not in frag_dict:
                 frag_dict[fragid] = [obj]
             else:
@@ -583,11 +619,11 @@ class System(MutableMapping):
         Transform the system information into a dictionary ready to be
         put as an external potential.
 
-
-        units (str): the units of the external potential.
-        charge_offset (bool): by default the external potential ignores the
-          counter charge from the protons. Setting this to true adds the
-          positive charge to the potential.
+        Args:
+          units (str): the units of the external potential.
+          charge_offset (bool): by default the external potential ignores the
+            counter charge from the protons. Setting this to true adds the
+            positive charge to the potential.
         """
         ret_dict = {"units": units}
         ret_dict["values"] = []
@@ -598,12 +634,40 @@ class System(MutableMapping):
             x["q0"][0] for x in ret_dict["values"])
         return ret_dict
 
+    def get_nearest_fragment(self, target):
+        """
+        Given a fragment id in a system, this computes the nearest fragment.
+
+        Args:
+          target (str): the fragment to find the nearest neighbor of.
+
+        Returns:
+          (str): the id of the nearest fragment.
+        """
+        from scipy.spatial import KDTree
+
+        # Setup the KD Tree for distance lookup
+        poslist = []
+        frag_lookup = []
+        for fragid, frag in self.items():
+            if fragid == target:
+                continue
+            for at in frag:
+                poslist.append(at.get_position())
+                frag_lookup.append(fragid)
+        tree = KDTree(poslist)
+
+        # Find the nearest fragment with a query of the tree.
+        ndist, nearest = tree.query([x.get_position()
+                                     for x in self[target]])
+        return frag_lookup[nearest[0]]
+
     def get_net_force(self):
         """
         Returns the net force on a system in Ha/Bohr.
 
         Returns:
-          (list) Three values which describe the net force.
+          (list): Three values which describe the net force.
         """
         from numpy import array
         ret_val = array([0.0, 0.0, 0.0])
@@ -614,13 +678,16 @@ class System(MutableMapping):
     def get_posinp(self, units='angstroem'):
         """
         Provide the dictionary which has to be passed to the ``posinp`` value
-        of the :meth:`run` method of  the :class:`~BigDFT.Calculators.SystemCalculator` class instance.
+        of the :meth:`run` method of  the
+        :class:`~BigDFT.Calculators.SystemCalculator` class instance.
 
         Args:
            units (str): The units of the file. May be "angstroem" or "bohr".
         """
-        return {'units': units, 'positions': [{at.sym: at.get_position(units), 'frag': list(GetFragTuple(frag))}
-                                              for frag in self for at in self[frag]]}
+        pos = [{at.sym: at.get_position(units),
+                'frag': list(GetFragTuple(frag))}
+               for frag in self for at in self[frag]]
+        return {'units': units, 'positions': pos}
 
     def plot_purity(self, ax, minval=0):
         """
@@ -659,7 +726,22 @@ class System(MutableMapping):
 
     @property
     def qcharge(self):
+        """
+        The total qcharge of a system.
+        """
         return sum([frag.qcharge for frag in self.values()])
+
+    def rename_fragments(self):
+        """
+        This procedure automatically names the fragments in a system.
+
+        Returns:
+          (System): the same system, with the automatic naming scheme.
+        """
+        rnsys = System()
+        for i, fragid in enumerate(self):
+            rnsys["FRAG:"+str(i)] = self[fragid]
+        return rnsys
 
     def set_atom_multipoles(self, logfile, correct_charge=True):
         """
@@ -667,14 +749,15 @@ class System(MutableMapping):
         each atom. This routine will set those values on to each atom
         in the system.
 
-        logfile (Logfiles.Logfile): logfile with the multipole values.
-        correct_charge (bool): currently there is an inconsistency in
-          terms of gross charge, and this corrects it.
+        Args:
+          logfile (Logfiles.Logfile): logfile with the multipole values.
+          correct_charge (bool): currently there is an inconsistency in
+            terms of gross charge, and this corrects it.
         """
         mp = logfile.electrostatic_multipoles
         for pole in mp["values"]:
             pole["units"] = mp["units"]
-        lookup = self._compute_matching(mp["values"])
+        lookup = self.compute_matching(mp["values"])
 
         # Assign
         for fragid, frag in self.items():
@@ -688,12 +771,13 @@ class System(MutableMapping):
         After a run is completed, we have the forces on each atom in the
         logfile. This routine will set those values to each atom in this sytem.
 
-        logfile (Logfiles.Logfile): logfile with the forces.
+        Args:
+          logfile (Logfiles.Logfile): logfile with the forces.
         """
         # We will use the multipoles to help figure out which force value
         # is associated with which atom
         mp = logfile.electrostatic_multipoles
-        lookup = self._compute_matching(mp["values"])
+        lookup = self.compute_matching(mp["values"])
 
         # Assign forces
         forces = logfile.forces
@@ -713,20 +797,10 @@ class System(MutableMapping):
             on (to ensure a matching order of atoms).
         """
         from yaml import dump
-        from numpy import array
-
-        #log_frag = Fragment(logfile.astruct["positions"])
-        # Set the units
-        # for at in log_frag:
-        #    at["units"] = logfile.astruct["units"]
-        # Handle the rigid shift
-        #shiftval = logfile.astruct["Rigid Shift Applied (AU)"]
-        #shiftval = array([float(x) for x in shiftval])
 
         # Extract the indices
-        #lookup = self._compute_matching(log_frag, shiftval)
         mp = logfile.electrostatic_multipoles
-        lookup = self._compute_matching(mp["values"])
+        lookup = self.compute_matching(mp["values"])
         outlist = []
         for fragid, frag in self.items():
             outlist.append([])
@@ -738,7 +812,7 @@ class System(MutableMapping):
         with open(filename, "w") as ofile:
             dump(outlist, ofile)
 
-    def _compute_matching(self, atlist, shift=None):
+    def compute_matching(self, atlist, shift=None):
         """
         Frequently we are passed a list of atom like objects from which we
         need to extract data and assign it to a system. However, a system
@@ -757,14 +831,13 @@ class System(MutableMapping):
         """
         from Atom import Atom
         from numpy import array
-        from numpy.linalg import norm
+        from scipy.spatial import KDTree
 
         # Convert everything to pure positions to avoid overhead.
         poslist = [array(Atom(x).get_position("bohr")) for x in atlist]
         if shift is not None:
             poslist = [x - array(shift) for x in poslist]
-        # poslist can be a tuple of positions, idx pairs.
-        poslist = [(x, y) for x, y in enumerate(poslist)]
+        tree = KDTree(poslist)
 
         # Seach for the mapping values
         mapping = {}
@@ -772,13 +845,8 @@ class System(MutableMapping):
             mapping[fragid] = []
             for at in frag:
                 atpos = array(at.get_position("bohr"))
-                idx = -1
-                for i, pos in enumerate(poslist):
-                    if norm(pos[1] - atpos) < 1e-3:
-                        idx = pos[0]
-                        del poslist[i]
-                        break
-                mapping[fragid].append(idx)
+                ndist, nearest = tree.query(atpos)
+                mapping[fragid].append(nearest)
 
         return mapping
 
