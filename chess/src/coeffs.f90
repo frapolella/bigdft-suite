@@ -41,7 +41,7 @@ module coeffs
   contains
 
     subroutine get_coeffs_diagonalization(iproc, nproc, comm, nfvctr, norbu, norbd, norb, blocksize_pdsyev, &
-               smats, smatm, ovrlp, ham, coeff, eval_all, eval_occup, info_coeff)
+               smats, smatm, ovrlp, ham, coeff, eval_all, info_coeff)
       use futile
       use wrapper_mpi
       use wrapper_linalg, only: vcopy
@@ -52,13 +52,12 @@ module coeffs
       integer,intent(in) :: iproc, nproc, comm, nfvctr, norbu, norbd, norb, blocksize_pdsyev
       type(sparse_matrix),intent(in) :: smats, smatm
       type(matrices),intent(in) :: ovrlp, ham
-      real(mp),dimension(nfvctr,norb),intent(out) :: coeff
-      real(mp),dimension(nfvctr*smats%nspin),intent(out) :: eval_all
-      real(mp),dimension(norb),intent(out) :: eval_occup
+      real(mp),dimension(nfvctr,norbu,smats%nspin),intent(out) :: coeff
+      real(mp),dimension(norb),intent(out) :: eval_all
       integer,intent(out) :: info_coeff
     
       ! Local variables
-      integer :: ispin, iorb
+      integer :: ispin, iorb, iiorb, jorb
       real(mp) :: maxdiff
       real(mp),dimension(:),allocatable :: eval
       real(mp),dimension(:,:,:),allocatable :: ovrlp_full, ham_full
@@ -97,29 +96,24 @@ module coeffs
               if (iproc==0) call yaml_mapping_close()
           end if
     
-          ! copy all the eigenvalues
-          call vcopy(nfvctr, eval(1), 1, eval_all((ispin-1)*nfvctr+1), 1)
           ! copy the eigenvalues of the occupied states
           if (ispin==1) then
-              call vcopy(norbu, eval(1), 1, eval_occup(1), 1)
+              call vcopy(norbu, eval(1), 1, eval_all(1), 1)
           else
-              call vcopy(norbd, eval(1), 1, eval_occup(norbu+1), 1)
+              call vcopy(norbd, eval(1), 1, eval_all(norbu+1), 1)
           end if
-    
-    
+
           ! Copy the diagonalized matrix to the coeff array.
-          !write(*,*) 'norbu, norbd, norb', norbu, norbd, norb
           if (smats%nspin/=1) then
               ! Only copy the occupied states
               if (ispin==1) then
-                  call vcopy(norbu*nfvctr, ham_full(1,1,ispin), 1, coeff(1,1), 1)
+                  call vcopy(norbu*nfvctr, ham_full(1,1,ispin), 1, coeff(1,1,ispin), 1)
               else if (ispin==2) then
-                  call vcopy(norbd*nfvctr, ham_full(1,1,ispin), 1, coeff(1,norbu+1), 1)
+                  call vcopy(norbd*nfvctr, ham_full(1,1,ispin), 1, coeff(1,1,ispin), 1)
               end if
           else
               ! Copy all states
-              !call vcopy(norb*nfvctr, ham_full(1,1,1), 1, coeff(1,1), 1)
-              call vcopy(nfvctr*nfvctr, ham_full(1,1,1), 1, coeff(1,1), 1)
+              call vcopy(norb*nfvctr, ham_full(1,1,1), 1, coeff(1,1,1), 1)
           end if
           info_coeff = 0
       end do
@@ -144,7 +138,7 @@ module coeffs
       type(matrices),intent(out) :: denskern_mat
       logical, intent(in) :: calculate_kernel
       real(kind=mp), intent(out) :: energy
-      real(kind=mp), dimension(denskern%nfvctr,norb), intent(in) :: coeff
+      real(kind=mp), dimension(denskern%nfvctr,norbu,denskern%nspin), intent(in) :: coeff
       logical,intent(in),optional :: keep_uncompressed
     
       integer :: ispin
@@ -226,7 +220,7 @@ module coeffs
       real(kind=8),dimension(norb),intent(in) :: occup
       logical, intent(in) :: isKernel
       type(sparse_matrix), intent(in) :: denskern
-      real(kind=8),dimension(denskern%nfvctr,norb),intent(in):: coeff   !only use the first (occupied) orbitals
+      real(kind=8),dimension(denskern%nfvctr,norbu,denskern%nspin),intent(in):: coeff   !only use the first (occupied) orbitals
       type(matrices), intent(out) :: denskern_
       logical,intent(in),optional :: keep_uncompressed_ !< keep the uncompressed kernel in denskern_%matrix (requires that this array is already allocated outside of the routine)
     
@@ -336,28 +330,41 @@ module coeffs
           end if
           if(norbp>0) then
               fcoeff=f_malloc((/denskern%nfvctr,norbp/), id='fcoeff')
-              !decide wether we calculate the density kernel or just transformation matrix
+              !decide whether we calculate the density kernel or just transformation matrix
               if(isKernel)then
                  do iorb=1,norbp
                     !call f_zero(denskern%nfvctr,f_coeff(1,iorb))
                     !call daxpy(denskern%nfvctr,orbs%occup(orbs%isorb+iorb),coeff(1,orbs%isorb+iorb),1,fcoeff(1,iorb),1)
                     !write(*,*) 'iorb, occup', iorb, orbs%occup(orbs%isorb+iorb)
+                    iiorb=isorb+iorb
+                    if (iiorb<=norbu) then
+                        ispin=1
+                    else
+                        ispin=2
+                    end if
+                    ! replace with dgemm or add OpenMP?
                     do itmb=1,denskern%nfvctr
-                        fcoeff(itmb,iorb) = occup(isorb+iorb)*coeff(itmb,isorb+iorb)
+                        fcoeff(itmb,iorb) = occup(isorb+iorb)*coeff(itmb,isorb+iorb-(ispin-1)*norbu,ispin)
                     end do
                  end do
               else
                  do iorb=1,norbp
-                    call vcopy(denskern%nfvctr,coeff(1,isorb+iorb),1,fcoeff(1,iorb),1)
+                    iiorb=isorb+iorb
+                    if (iiorb<=norbu) then
+                        ispin=1
+                    else
+                        ispin=2
+                    end if
+                    call vcopy(denskern%nfvctr,coeff(1,isorb+iorb-(ispin-1)*norbu,ispin),1,fcoeff(1,iorb),1)
                  end do
               end if
-          !!if (iproc==0) then
-          !!    do iorb=1,orbs%norbp
-          !!        do jorb=1,denskern%nfvctr
-          !!            write(970,'(a,2i9,f14.7)') 'iorb, jorb, fcoeff(jorb,iorb)', iorb, jorb, fcoeff(jorb,iorb)
-          !!        end do
-          !!    end do
-          !!end if
+              !!if (iproc==0) then
+              !!    do iorb=1,orbs%norbp
+              !!        do jorb=1,denskern%nfvctr
+              !!            write(970,'(a,2i9,f14.7)') 'iorb, jorb, fcoeff(jorb,iorb)', iorb, jorb, fcoeff(jorb,iorb)
+              !!        end do
+              !!    end do
+              !!end if
               !call dgemm('n', 't', denskern%nfvctr, denskern%nfvctr, orbs%norbp, 1.d0, coeff(1,orbs%isorb+1), denskern%nfvctr, &
               !     fcoeff(1,1), denskern%nfvctr, 0.d0, denskern_%matrix(1,1,1), denskern%nfvctr)
               call f_zero(denskern%nspin*denskern%nfvctr**2, denskern_%matrix(1,1,1))
@@ -371,8 +378,8 @@ module coeffs
                   else
                       ispin=2
                   end if
-                  call dgemm('n', 't', denskern%nfvctr, denskern%nfvctr, 1, 1.d0, coeff(1,isorb+iorb), denskern%nfvctr, &
-                       fcoeff(1,iorb), denskern%nfvctr, 1.d0, denskern_%matrix(1,1,ispin), denskern%nfvctr)
+                  call dgemm('n', 't', denskern%nfvctr, denskern%nfvctr, 1, 1.d0, coeff(1,isorb+iorb-(ispin-1)*norbu,ispin), &
+                       denskern%nfvctr, fcoeff(1,iorb), denskern%nfvctr, 1.d0, denskern_%matrix(1,1,ispin), denskern%nfvctr)
               end do
               call f_free(fcoeff)
           else
