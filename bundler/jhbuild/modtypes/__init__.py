@@ -703,7 +703,8 @@ class MetaModule(Package):
                 dr=fle.rstrip('/')
                 shutil.copytree(os.path.join(SRCDIR, dr), os.path.join(destdir, dr))
             else:
-                shutil.copy(os.path.join(SRCDIR, fle), destdir)
+                dr=os.path.dirname(fle)
+                shutil.copy(os.path.join(SRCDIR, fle), os.path.join(destdir, dr))
 
         # Create the tar.
         import tarfile

@@ -889,7 +889,7 @@ contains
     in%lin%DIIS_hist_highaccur=min(in%lin%DIIS_hist_highaccur,in%lin%nItBasis_highaccuracy)
 
     ! not sure whether to actually make this an input variable or not so just set to false for now
-    in%lin%diag_start=.false.
+    !in%lin%diag_start=.false.
 
     !then fill also fragment variables
     in%lin%fragment_calculation=FRAG_VARIABLES .in. dict

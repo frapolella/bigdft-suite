@@ -9,8 +9,6 @@
       href="https://gitlab.gnome.org/"/>
   <repository type="git" name="gitlab.gnome.org/GNOME" default="yes"
       href="https://gitlab.gnome.org/GNOME/"/>
-  <repository type="git" name="git.freedesktop.org"
-      href="https://anongit.freedesktop.org/git/"/>
   <repository type="git" name="gitlab.freedesktop.org"
       href="https://gitlab.freedesktop.org/"/>
   <repository type="git" name="github.com"
@@ -432,23 +430,15 @@
     </dependencies>
   </autotools>
 
-  <autotools id="gnome-user-share">
-    <if condition-unset="linux">
-      <autogenargs value="--disable-bluetooth"/>
-    </if>
+  <meson id="gnome-user-share">
     <branch/>
     <dependencies>
-      <dep package="avahi"/>
+      <dep package="glib"/>
       <dep package="gtk+-3"/>
-      <dep package="dbus-glib"/>
-      <dep package="libcanberra"/>
-      <dep package="libnotify"/>
+      <dep package="libsystemd"/>
       <dep package="nautilus"/>
-      <if condition-set="linux">
-        <dep package="gnome-bluetooth"/>
-      </if>
     </dependencies>
-  </autotools>
+  </meson>
 
   <meson id="gsettings-desktop-schemas">
     <branch/>
@@ -626,9 +616,10 @@
   <autotools id="telepathy-mission-control"
              autogenargs="--disable-upower"
              supports-non-srcdir-builds="no">
-    <branch repo="git.freedesktop.org"
-            module="telepathy/telepathy-mission-control"
-            revision="telepathy-mission-control-5.16"/>
+    <branch repo="github.com"
+            module="TelepathyIM/telepathy-mission-control.git"
+            revision="telepathy-mission-control-5.16"
+            checkoutdir="telepathy-mission-control"/>
     <dependencies>
       <dep package="dbus"/>
       <dep package="dbus-glib"/>
@@ -785,9 +776,10 @@
     </dependencies>
   </meson>
 
-  <autotools id="gedit">
-    <branch revision="gnome-3-30"/>
+  <meson id="gedit">
+    <branch/>
     <dependencies>
+      <dep package="libsoup"/>
       <dep package="libpeas"/>
       <dep package="yelp-tools"/>
       <dep package="gtksourceview"/>
@@ -800,7 +792,7 @@
     <suggests>
       <dep package="gspell"/>
     </suggests>
-  </autotools>
+  </meson>
 
   <meson id="gnome-boxes">
     <branch/>
@@ -1241,7 +1233,9 @@
 <!-- Core OS Services -->
 
   <meson id="accountsservice">
-    <branch repo="git.freedesktop.org" module="accountsservice"/>
+    <branch repo="gitlab.freedesktop.org"
+            module="accountsservice/accountsservice.git"
+            checkoutdir="accountsservice"/>
     <dependencies>
       <dep package="glib"/>
       <dep package="gobject-introspection"/>
@@ -1254,8 +1248,8 @@
 
   <autotools id="NetworkManager"
              autogenargs="PYTHON=python3 --with-udev-dir=${libdir}/udev --with-systemdsystemunitdir=no --with-crypto=gnutls --disable-more-warnings --disable-json-validation --disable-ovs">
-    <branch repo="git.freedesktop.org"
-	          module="NetworkManager/NetworkManager.git"
+    <branch repo="gitlab.freedesktop.org"
+            module="NetworkManager/NetworkManager.git"
             checkoutdir="NetworkManager"/>
     <dependencies>
       <dep package="libndp"/>
