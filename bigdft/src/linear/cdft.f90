@@ -176,6 +176,8 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
      call get_cdft_iorb(ifrag_charged(1),cdft_orb(1),cdft_iorb1,input_frag,ref_frags)
      if (nfrag_charged==2) call get_cdft_iorb(ifrag_charged(2),cdft_orb(2),cdft_iorb2,input_frag,ref_frags)
 
+     ! need to add loop over spin
+     ispin=1
      isforb=0
      do ifrag=1,input_frag%nfrag
         ifrag_ref=input_frag%frag_index(ifrag)

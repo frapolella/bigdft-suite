@@ -37,6 +37,10 @@ Processing of Fragment-related quantities
 
 .. toctree:: BigDFT.Fragments
 
+Processing of Linear Response Calculations and excitations
+
+.. toctree:: LR
+
 Calculators to be used with BigDFT package to trigger runs of the code
 
 .. toctree:: BigDFT.Calculators

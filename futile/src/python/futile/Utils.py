@@ -31,7 +31,8 @@ def push_path(inp,*keys):
     for i,key in enumerate(keys):
         k=key
         if i==len(keys)-1: break
-        if key not in tmp: tmp[key]={}
+        tmp.setdefault(key,{})
+        #if key not in tmp: tmp[key]={}
         tmp=tmp[key]
     return tmp,k
 
@@ -295,7 +296,7 @@ def ensure_dir(file_path):
     Guarantees the existance on the directory given by the (relative) file_path
 
     Args:
-       file_path (str): path of thh directory to be created
+       file_path (str): path of the directory to be created
 
     Returns:
        bool: True if the directory needed to be created, False if it existed already

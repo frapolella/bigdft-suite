@@ -1,11 +1,11 @@
 !> @file
 !! Routines to calculate gradients of the electronic densities for GGA
 !! @author
-!! Copyright (C) 2002-2011 BigDFT group 
+!! Copyright (C) 2002-2011 BigDFT group
 !! This file is distributed under the terms of the
 !! GNU General Public License, see ~/COPYING file
 !! or http://www.gnu.org/copyleft/gpl.txt .
-!! For the list of contributors, see ~/AUTHORS 
+!! For the list of contributors, see ~/AUTHORS
 
 
 !> Calculates the White-Bird correction to the XC potential.
@@ -15,7 +15,7 @@
 !! Works either in parallel or in serial, by proper adjustation of the arguments
 !!
 !! INPUTS and OUTPUT
-!! @param f_i(n1,n2,n3,3,ispden) Three functions (depending on the fourth index) indicating the 
+!! @param f_i(n1,n2,n3,3,ispden) Three functions (depending on the fourth index) indicating the
 !!           derivative of rho*e_xc with respect to the three components of the gradient.
 !!           Its dimensions are properly enlarged to allow another finite-difference calculation
 !! @param wbl, wbr indicates the point starting from which we have to calculate the WB correction
@@ -36,13 +36,15 @@ subroutine wb_correction(geocode,n1,n2,n3,n3grad,wbl,wbr,f_i,hx,hy,hz,nspden,&
  !Local variables
  integer :: i1,i2,i3,ispden
  logical, dimension(3) :: peri
+ integer, dimension(3) :: iper
  !Filters of finite difference derivative for order 4
  real(dp), parameter :: a1=0.8d0, a2=-0.2d0
  real(dp), parameter :: a3=0.038095238095238095238d0, a4=-0.0035714285714285714286d0
  real(dp) :: derx,dery,derz,c1,c2,c3,c4
  !Body
 
- peri=bc_periodic_dims(geocode_to_bc(geocode))
+ iper=geocode_to_bc(geocode)
+ peri=bc_periodic_dims(iper)
 
  !Some check
  if ((n3 /= n3grad + wbl + wbr -2)) then
@@ -482,7 +484,7 @@ subroutine wb_correction(geocode,n1,n2,n3,n3grad,wbl,wbr,f_i,hx,hy,hz,nspden,&
 !!!          i3s=1
 !!!          i3e=n3
        end if
-       do i3=5,n3-4 
+       do i3=5,n3-4
           do i2=1,n2
              do i1=1,n1
                 derz=-a1*(f_i(i1,i2,i3+1,3,ispden)-f_i(i1,i2,i3-1,3,ispden))&
@@ -546,15 +548,15 @@ END SUBROUTINE wb_correction
 !! To implement this operation an auxiliary array, bigger than the original grid, is defined.
 !! This routines works either in parallel or in serial by proper adjustation of the arguments.
 !!
-!! INPUTS 
+!! INPUTS
 !! @param rhoinp(n1,n2,n3,nspden) input function
 !!           the dimension of rhoinp are more than needed because in the parallel case we must
-!!           take into account the points before and after the selected interval, 
+!!           take into account the points before and after the selected interval,
 !!           of effective (third) dimension n3grad.
 !! @param hx,hy,hz grid spacing in the three directions
-!! 
+!!
 !! OUTPUT
-!! @param gradient(n1,n2,n3grad,2*nspden-1,0:3) the square modulus of the gradient (index 0) 
+!! @param gradient(n1,n2,n3grad,2*nspden-1,0:3) the square modulus of the gradient (index 0)
 !!           and the three components.
 !!           In the spin-polarized case,
 !!           Following ABINIT conventions:\n
@@ -586,6 +588,7 @@ subroutine calc_gradient(geocode,n1,n2,n3,n3grad,deltaleft,deltaright,rhoinp,nsp
  character(len=*), parameter :: subname='calc_gradient'
  integer :: i1,i2,i3,j3,ispden
  logical, dimension(3) :: peri
+ integer, dimension(3) :: iper
  !filters of finite difference derivative for order 4
  real(dp), parameter :: a1=0.8d0, a2=-0.2d0
  real(dp), parameter :: a3=0.038095238095238095238d0, a4=-0.0035714285714285714286d0
@@ -600,7 +603,8 @@ subroutine calc_gradient(geocode,n1,n2,n3,n3grad,deltaleft,deltaright,rhoinp,nsp
     stop
  end if
 
- peri=bc_periodic_dims(geocode_to_bc(geocode))
+ iper=geocode_to_bc(geocode)
+ peri=bc_periodic_dims(iper)
 
  if (peri(3) .and. deltaleft/=deltaright) then
     print *,'calc_gradient:incompatibility of the dimensions, n3=',n3,'n3grad=',n3grad,&
@@ -695,7 +699,7 @@ subroutine calc_gradient(geocode,n1,n2,n3,n3grad,deltaleft,deltaright,rhoinp,nsp
              density(i1,i2,i3+4-deltaleft)=rhoinp(i1-4,i2-4,i3,ispden)
           end do
        end do
-    end do   
+    end do
     if (peri(3)) then
        do i3=1,4-deltaright
           do i2=5,n2+4
@@ -883,7 +887,7 @@ subroutine calc_gradient(geocode,n1,n2,n3,n3grad,deltaleft,deltaright,rhoinp,nsp
     if (associated(rhocore)) then
        !calculating the gradient by using the auxiliary array
        !$omp parallel do default(shared) private(i3,i2,i1,derx,dery,derz,drcx,drcy,drcz)
-       do i3=5,n3grad+4 
+       do i3=5,n3grad+4
           do i2=5,n2+4
              do i1=5,n1+4
                 !gradient in the x direction
@@ -919,7 +923,7 @@ subroutine calc_gradient(geocode,n1,n2,n3,n3grad,deltaleft,deltaright,rhoinp,nsp
        !$end parallel do
     else
        !$omp parallel do default(shared) private(i3,i2,i1,derx,dery,derz)
-       do i3=5,n3grad+4 
+       do i3=5,n3grad+4
           do i2=5,n2+4
              do i1=5,n1+4
                 !gradient in the x direction
@@ -949,8 +953,8 @@ subroutine calc_gradient(geocode,n1,n2,n3,n3grad,deltaleft,deltaright,rhoinp,nsp
        !$end parallel do
     end if
  end do
- 
- !Once again for total density 
+
+ !Once again for total density
  !(adding up component only since density already contains dw component from above)
  if(nspden==2) then
     select case(geocode)
@@ -1135,11 +1139,11 @@ subroutine calc_gradient(geocode,n1,n2,n3,n3grad,deltaleft,deltaright,rhoinp,nsp
           end do
        end do
     end select
-    
+
     if (associated(rhocore)) then
        !calculating the gradient by using the auxiliary array
        !$omp parallel do default(shared) private(i3,i2,i1,derx,dery,derz,drcx,drcy,drcz)
-       do i3=5,n3grad+4 
+       do i3=5,n3grad+4
           do i2=5,n2+4
              do i1=5,n1+4
                 !gradient in the x direction
@@ -1177,7 +1181,7 @@ subroutine calc_gradient(geocode,n1,n2,n3,n3grad,deltaleft,deltaright,rhoinp,nsp
     else
        !calculating the gradient by using the auxiliary array
        !$omp parallel do default(shared) private(i3,i2,i1,derx,dery,derz)
-       do i3=5,n3grad+4 
+       do i3=5,n3grad+4
           do i2=5,n2+4
              do i1=5,n1+4
                 !gradient in the x direction
@@ -1230,7 +1234,7 @@ subroutine calc_gradient(geocode,n1,n2,n3,n3grad,deltaleft,deltaright,rhoinp,nsp
     end if
  end if
 
- !add the core density 
+ !add the core density
  if (associated(rhocore)) then! too particular, should not enter here in this case .and. n1*n2*(n3grad+deltaright).gt.0) then
     call axpy(n1*n2*(n3grad+deltaleft),0.5_wp,rhocore(1,1,1,1),1,rhoinp(1,1,1,1),1)
     if (nspden==2) then

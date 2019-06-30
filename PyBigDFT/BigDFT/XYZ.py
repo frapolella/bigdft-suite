@@ -19,26 +19,37 @@ class XYZReader():
       cell (list): a list of floats describing the cell.
 
     Args:
-      filename (str): the file to read from.
+      filename (str): the file to read from. You can also specify a molecule
+        that might be in the database.
     """
 
     def __init__(self, filename):
         self.filename = filename
         self.natoms = None
         self.cell = None
+        self.atoms_positions=[]
 
     def open(self):
         self.__enter__()
 
     def __enter__(self):
-        self._handle = open(self.filename, "r")
+        from os.path import join, abspath, dirname
+        try:
+            self._handle = open(self.filename, "r")
+        except IOError:  # see if the file is in the database
+            dirXYZ = join(dirname(__file__), "Database", "XYZs")
+            filename = abspath(join(dirXYZ, self.filename + ".xyz"))
+            self._handle = open(filename, "r")
         line = next(self._handle)
         self.natoms = int(line.split()[0])
-        self.units = line.split()[1]
+        try:
+            self.units = line.split()[1]
+        except IndexError:
+            self.units = "angstroem"
         line = next(self._handle).split()
         if len(line) == 0:
             self.cell = None
-        elif line[0] == "#": # Comment line
+        elif line[0] == "#":  # Comment line
             self.cell = None
         elif line[0] == "free":
             self.cell = None
@@ -52,16 +63,21 @@ class XYZReader():
 
     def __next__(self):
         line = next(self._handle)
+        if self.natoms == len(self.atoms_positions):
+            raise StopIteration
         split = line.split()
         sym = split[0]
-        position = split[1:]
-
-        return {'sym': sym, 'r': position, "units": self.units}
+        position = split[1:4]
+        this_pos={'sym': sym, 'r': position, "units": self.units}
+        self.atoms_positions.append(this_pos)
+        return this_pos
 
     def __iter__(self):
         return self
 
     def close(self):
+        if self.natoms != len(self.atoms_positions):
+            raise IOError('The number of atoms is not consistent with the number of lines')
         self.__exit__()
 
     def __exit__(self, exc_type=None, exc_value=None, traceback=None):

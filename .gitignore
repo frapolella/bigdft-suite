@@ -166,4 +166,5 @@ chess/missing
 PyBigDFT.egg-info
 sphinxdocbuild
 spglib
+*~
 v1.12.2.tar.gz
