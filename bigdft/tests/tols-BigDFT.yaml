@@ -875,11 +875,25 @@ hybrid-directmin:
 
 cdft_ohohfoe:
  Epsilon: 7.1e-10
- Tr(K): 1.1e-08
  Tr(KW): 5.1e-05 # Missing digits.
  guess for new ef: 1.1e-09
  eF: 1.1e-07
  eBS: 1.1e-9
+ D: 8.001e-08
+ D Tr(K): 1.133e-08
+ EBS: 1.171e-07
+ EBS higher temperature: 1.17e-07
+ EH: 3.601e-09
+ Total charge: 1.133e-08
+ Tr(K): 5.001e-06
+ difference: 1.345e-08
+ eF: 1.001e-06
+ energy: 6.978e-08
+ fnrm2: 1.551e-09
+ trace(KH): 1.171e-07
+ trace(KS): 1.132e-08
+ trace(Ktilde): 1.132e-08
+
 
 cdft_ohoh:
  Epsilon: 7.1e-10
