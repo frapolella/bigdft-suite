@@ -54,7 +54,7 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
   real(dp), dimension(*), intent(out) :: pot_ion
   !Local variables
   real(gp), parameter :: mp_tiny = 1.e-30_gp
-  logical :: slowion=.false.!,use_iterator=.false.
+  logical :: slowion !=.false.!,use_iterator=.false.
   logical :: perx,pery,perz
   integer :: nbl1,nbr1,nbl2,nbr2,nbl3,nbr3,n3i,n3pi,i3s
   integer :: n1i,n2i,i,iat,ii,ityp,jat,jtyp,natp,isat,iiat
@@ -96,6 +96,7 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
   i3s = dpbox%i3s + dpbox%i3xcsh
   n3pi = dpbox%n3pi
 
+  slowion=.false.
   psoffset=0.0_gp
   ewaldstr=0.0_gp
   if (domain_geocode(at%astruct%dom) == 'P') then
@@ -1451,12 +1452,12 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   end if
 
   !also includes extra treatment for atom-centered parabolic potentials
-
   !check if the custom atomic_potential is defined in the Attributes
   yespar=.false.
   atit = atoms_iter(at%astruct)
   do while(atoms_iter_next(atit))
     if ('atomic_potential' .notin. atit%attrs) cycle
+
     amplitude=atit%attrs//'atomic_potential'//'A'
     alpha=atit%attrs//'atomic_potential'//'alpha'
     bitp=dpbox%bitp !shallow copy to avoid intent(out) in dpbox
