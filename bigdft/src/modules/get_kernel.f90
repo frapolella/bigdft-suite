@@ -446,7 +446,7 @@ module get_kernel
                 if (ispin==1) then
                    call vcopy(orbs%norbu, orbs%occup(1), 1,&
                         tmb%orbs%occup(1), 1)
-                else
+                else if (orbs%norbd > 0) then
                    call vcopy(orbs%norbd, orbs%occup(orbs%norbu+1), 1,&
                         tmb%orbs%occup(tmb%orbs%norbu+1), 1)
                 end if
