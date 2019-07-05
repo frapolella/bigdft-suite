@@ -175,7 +175,6 @@ module get_kernel
               end if
           end if
 
-
           if(calculate_pspandkin) then
 
               if (tmb%ham_descr%npsidim_orbs > 0) call f_zero(tmb%ham_descr%npsidim_orbs,tmb%hpsi(1))
@@ -462,23 +461,18 @@ module get_kernel
              if (tel > 0.0_gp) then
                 call evaltoocc(iproc,nproc,.false.,tel,orbs,occopt)
              end if
-             call f_zero(tmb%orbs%occup)
-             do ispin=1,tmb%linmat%smat(2)%nspin
-                if (ispin==1) then
-                   call vcopy(orbs%norbu, orbs%occup(1), 1,&
-                        tmb%orbs%occup(1), 1)
-                else
-                   call vcopy(orbs%norbd, orbs%occup(orbs%norbu+1), 1,&
-                        tmb%orbs%occup(tmb%orbs%norbu+1), 1)
-                end if
-             end do
+             !print *,'XXXXX',tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%norbu, tmb%orbs%norb, tmb%orbs%occup
              if (scf_mode/=LINEAR_DIRECT_MINIMIZATION) then
                 call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
                      tmb%linmat%kernel_, tmb%linmat%ham_, energs%ebs,&
-                     tmb%coeff, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%norbu, tmb%orbs%norb, tmb%orbs%occup, update_kernel)
-             else
-                stop 'Error: should not be trying to calculate full coefficients except for diagonalization'
+                     tmb%coeff, orbs%norbp, orbs%isorb, orbs%norbu, orbs%norb, orbs%occup, update_kernel)
+            else if (present(cdft)) then
+              ! for directmin we have the kernel already, but only the CDFT function not actual energy for CDFT
+              call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
+                  tmb%linmat%kernel_, tmb%linmat%ham_, energs%ebs,&
+                  tmb%coeff,orbs%norbp, orbs%isorb, orbs%norbu, orbs%norb, orbs%occup, .false.)
              end if
+             !stop
           ! else
           !    if (tel > 0.0_gp) then
           !       call evaltoocc(iproc,nproc,.false.,tel,orbs,occopt)
