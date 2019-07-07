@@ -49,6 +49,7 @@ Note:
    extract_virtual_states
    set_electronic_temperature
    calculate_tddft_coupling_matrix
+   write_support_function_matrices
 
 """
 
@@ -292,11 +293,24 @@ def write_orbitals_on_disk(inp,format='binary'):
 def write_support_functions_on_disk(inp,format='binary',matrices=True,coefficients=False):
     pass
 
-def write_support_function_matrices(inp,):
+def write_support_function_matrices(inp,format='text'):
     """
     Write the matrices of the linear scaling formats.
+
+    Args:
+       format (str): The format to write the orbitals with. Accepts the strings:
+          * 'binary'
+          * 'text'
+
+    Todo:
+       Verify if the binary format is available and set the appropriate values
     """
-    pass
+    fmt=0
+    if format == 'text':
+        fmt=1
+    elif format == 'binary':
+        fmt=4
+    __set__(inp,'lin_general','output_mat',fmt)
 
 def set_atomic_positions(inp,posinp=None):
     """
@@ -312,7 +326,7 @@ def read_orbitals_from_disk(inp):
     previous_ipid=inp.get('dft','False')
     if previous_ipid: previous_ipid=inp.get('inputpsiid','False')
     if previous_ipid == 'linear' or previous_ipid==100: newid=102
-    __set__(inp,'dft','inputpsiid',102)
+    __set__(inp,'dft','inputpsiid',newid)
 
 def set_random_inputguess(inp):
     """
@@ -375,6 +389,8 @@ def use_gpu_acceleration(inp):
     """
     __set__(inp,'perf','accel','OCLGPU')
     __set__(inp,'psolver','setup','accel','CUDA')
+
+
 
 def set_wavefunction_iterations(inp,nit=[50,1]):
     """

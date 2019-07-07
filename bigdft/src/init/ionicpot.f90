@@ -54,7 +54,7 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
   real(dp), dimension(*), intent(out) :: pot_ion
   !Local variables
   real(gp), parameter :: mp_tiny = 1.e-30_gp
-  logical :: slowion=.false.!,use_iterator=.false.
+  logical :: slowion !=.false.!,use_iterator=.false.
   logical :: perx,pery,perz
   integer :: nbl1,nbr1,nbl2,nbr2,nbl3,nbr3,n3i,n3pi,i3s
   integer :: n1i,n2i,i,iat,ii,ityp,jat,jtyp,natp,isat,iiat
@@ -96,6 +96,7 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
   i3s = dpbox%i3s + dpbox%i3xcsh
   n3pi = dpbox%n3pi
 
+  slowion=.false.
   psoffset=0.0_gp
   ewaldstr=0.0_gp
   if (domain_geocode(at%astruct%dom) == 'P') then
@@ -825,6 +826,7 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   use bounds, only: ext_buffers
   use box
   use gaussians
+  use numerics, only: safe_exp
   use at_domain, only: domain_periodic_dims,domain_geocode,square_gd
   implicit none
 
@@ -856,7 +858,7 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   integer :: n1i,n2i,n3i,mpnx,mpny,mpnz
   real(gp) :: hxh,hyh,hzh
   real(gp) :: rloc,cutoff,r2,arg,xp,tt,rx,ry,rz
-  real(gp) :: tt_tot,potxyz,aval
+  real(gp) :: tt_tot,potxyz,aval,amplitude, alpha
   real(gp) :: rlocinvsq,rlocinv2sq
   real(gp) :: x,y,z,yp,zp,zsq,yzsq,rholeaked,rholeaked_tot,psoff,psoff_tot
   !  real(gp), dimension(1) :: raux,rr
@@ -1041,7 +1043,7 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
                  else
                     raux1(1) = pspiof_potential_eval(pot, rr1(1))
                  end if
-                 
+
                  pot_add(dpbox%bitp%ind) = pot_add(dpbox%bitp%ind) + raux1(1) - tt
                  if (domain_geocode(dpbox%mesh%dom) == 'P') psoff = psoff + raux1(1) - tt
               end if
@@ -1152,7 +1154,7 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
            call H_potential('D',pkernel,pot_ion,pot_ion,ehart,-psoffset,.false.,quiet=quiet)
         end if
      end if
-     
+
      call timing(iproc,'CrtLocPot     ','ON')
 
      if (check_potion) then
@@ -1450,6 +1452,34 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   end if
 
   !also includes extra treatment for atom-centered parabolic potentials
+  !check if the custom atomic_potential is defined in the Attributes
+  yespar=.false.
+  atit = atoms_iter(at%astruct)
+  do while(atoms_iter_next(atit))
+    if ('atomic_potential' .notin. atit%attrs) cycle
+
+    amplitude=atit%attrs//'atomic_potential'//'A'
+    alpha=atit%attrs//'atomic_potential'//'alpha'
+    bitp=dpbox%bitp !shallow copy to avoid intent(out) in dpbox
+    do while(box_next_point(bitp))
+      r2=square_gd(dpbox%mesh%dom,bitp%rxyz-rxyz(:,atit%iat))
+      pot_ion(bitp%ind)=pot_ion(bitp%ind)+amplitude*safe_exp(-r2/alpha)
+    end do
+    if (verb) then
+        if (.not. yespar) then
+           call yaml_sequence_open('Custom Atomic potential')
+           yespar=.true.
+        end if
+        call yaml_sequence(advance='no')
+        call yaml_mapping_open(flow=.true.)
+        call yaml_map('Atom id',atit%iat)
+        call yaml_map('Name',atit%name)
+        call yaml_map('A',amplitude,fmt='(es10.2)')
+        call yaml_map('alpha',alpha,fmt='(es10.2)')
+        call yaml_mapping_close()
+     end if
+  end do
+  if (yespar) call yaml_sequence_close()
 
   !watch if any of the atoms has the "x2" attribute
   yespar=.false.
@@ -1476,10 +1506,11 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
         call yaml_map('Prefactor',aval,fmt='(es10.2)')
         call yaml_mapping_close()
      end if
-     bitp=dpbox%bitp !shallow copy to avoid intent(out) in dpbox
+     bitp=dpbox%bitp !(shallow) copy to avoid intent(out) in dpbox
      do while(box_next_point(bitp))
-        r2=square_gd(dpbox%mesh%dom,bitp%rxyz-rxyz(:,atit%iat))
-        pot_ion(bitp%ind)=pot_ion(bitp%ind)+aval*r2
+       bitp%tmp=bitp%rxyz-rxyz(:,atit%iat)
+       r2=square_gd(dpbox%mesh%dom,bitp%tmp)
+       pot_ion(bitp%ind)=pot_ion(bitp%ind)+aval*r2
      end do
   end do
   if (yespar) call yaml_sequence_close()

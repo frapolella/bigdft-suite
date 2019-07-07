@@ -984,6 +984,8 @@ end if
       !!    !Assigne an obvisouly wrong value to the eigenvalues
       !!    tmb%orbs%eval(:) = -123456789.0d0
       !!else if(input%lin%diag_end .or. mod(input%lin%output_coeff_format,10) /= WF_FORMAT_NONE) then
+      !print *,'CONDITIONS',mod(input%lin%plotBasisFunctions,10) /= WF_FORMAT_NONE,&
+      !input%lin%diag_end ,mod(input%lin%output_coeff_format,10) /= WF_FORMAT_NONE
       if (mod(input%lin%plotBasisFunctions,10) /= WF_FORMAT_NONE .or. &
            input%lin%diag_end .or. mod(input%lin%output_coeff_format,10) /= WF_FORMAT_NONE &
            .or.input%lin%scf_mode==LINEAR_MIXPOT_SIMPLE.or.input%lin%scf_mode==LINEAR_MIXDENS_SIMPLE) then
@@ -1032,16 +1034,23 @@ end if
          ! it would be more useful to have the actual KS occupancies here,
          ! but we print ntmb eigenvalues, so need to temporarily override tmb%orbs%occup
          ! not sure that we actually (ever) need it, but best to be safe for now
-         occup_tmp=f_malloc(tmb%orbs%norb,id='occup_tmp')
+         occup_tmp=f_malloc(src=tmb%orbs%occup,id='occup_tmp')
          !call vcopy(tmb%orbs%norb, tmb%orbs%occup(1), 1, occup_tmp(1), 1)
          call f_zero(tmb%orbs%occup)
-         ! assume that norbu == norbd
+         ! ! assume that norbu == norbd (LG: not anymore)
+         ! call f_memcpy(n=KSwfn%orbs%norbu,src=KSwfn%orbs%occup(1),&
+         !               dest=tmb%orbs%occup(1))
+         ! if (KSwfn%orbs%norbd > 0) call f_memcpy(n=KSwfn%orbs%norbd,&
+         !            src=KSwfn%orbs%occup(KSwfn%orbs%norbu+1),&
+         !            dest=tmb%orbs%occup(KSwfn%orbs%norbu+1))
+         !print *,'shape',shape(tmb%orbs%occup), 'dta',KSwfn%orbs%norbu, input%nspin,tmb%orbs%norbu,shape(KSwfn%orbs%occup)
          do ispin=1,input%nspin
-            call vcopy(KSwfn%orbs%norbu, KSwfn%orbs%occup((ispin-1)*KSwfn%orbs%norbu+1), 1,&
-                 tmb%orbs%occup((ispin-1)*tmb%orbs%norbu+1), 1)
+           call vcopy(KSwfn%orbs%norbu, KSwfn%orbs%occup((ispin-1)*KSwfn%orbs%norbu+1), 1,&
+           tmb%orbs%occup((ispin-1)*tmb%orbs%norbu+1), 1)
          end do
          call write_eigenvalues_data(0.1d0,tmb%orbs,mom_vec_fake)
-         call vcopy(KSwfn%orbs%norb, occup_tmp(1), 1, tmb%orbs%occup(1), 1)
+         !call vcopy(KSwfn%orbs%norb, occup_tmp(1), 1, tmb%orbs%occup(1), 1)
+         call f_memcpy(src=occup_tmp,dest=tmb%orbs%occup)
          call f_free(occup_tmp)
       end if
   end if
@@ -1953,7 +1962,7 @@ end if
                    call evaltoocc(iproc,nproc,.false.,input%tel,kswfn%orbs,input%occopt)
                end if
               if (bigdft_mpi%iproc ==0) then
-                 call write_eigenvalues_data(0.1d0,kswfn%orbs,mom_vec_fake)
+               call write_eigenvalues_data(0.1d0,kswfn%orbs,mom_vec_fake)
               end if
            end if
 
