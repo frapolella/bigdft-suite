@@ -372,8 +372,9 @@ class SystemCalculator(Runner):
         # check if the debug file will be updated (case of erroneous run)
         timedbg = self._get_debugfile_date()
         verbose = self.run_options['verbose']
-        # Set the number of omp threads
-        #os.environ['OMP_NUM_THREADS'] = self.run_options['omp']
+        # Set the number of omp threads only if the variable is not present in the environment
+        if 'OMP_NUM_THREADS' not in os.environ :
+            os.environ['OMP_NUM_THREADS']=self.run_options['omp']
         if verbose:
             if self.run_dir != '.':
                 safe_print('Run directory', self.run_dir)
