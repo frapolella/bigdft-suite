@@ -38,7 +38,7 @@ Developers' instructions
 
 
 
-Example of link  to :ref:`futile:futile_index`, followed by exemple
+Example of link  to :ref:`futile:futile_index`, followed by example
 to :ref:`pybigdft:pybigdft_tutorials`, actualized.
 
 
