@@ -147,7 +147,8 @@ flake8:
     - apt update && apt -y install python-pip
     - pip install flake8
   script:
-    - flake8 PyBigDFT/BigDFT/*.py 
+    - flake8 PyBigDFT/BigDFT/*.py
+  allow_failure: true
 
 pages:
   stage: deploy
