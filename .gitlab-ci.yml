@@ -141,6 +141,13 @@ Sphinx:
     paths:
       - "build"
 
+flake8:
+  stage: check
+  before_script:
+    - pip install flake8
+  script:
+    - flake8 PyBigDFT/BigDFT/*.py 
+
 pages:
   stage: deploy
   only:
