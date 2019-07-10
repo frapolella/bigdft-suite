@@ -144,6 +144,7 @@ Sphinx:
 flake8:
   stage: check
   before_script:
+    - apt -y install python-pip
     - pip install flake8
   script:
     - flake8 PyBigDFT/BigDFT/*.py 
