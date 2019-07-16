@@ -198,7 +198,7 @@ def dump(data,filename=None,raw=False,tar=False):
        tar (bool): if ``True`` the filename is assumed to be a compressed tarfile. 
           The :py:mod:`tarfile` module is used to create and append information.
     """
-    todump=str(data) if raw else yaml.dump(data,default_flow_style=None)
+    todump=str(data) if raw else yaml.safe_dump(data,default_flow_style=None)
     if filename:
         if tar:
             import tarfile
