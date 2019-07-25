@@ -117,7 +117,6 @@ bigdft-linear-multipoles:
 
 bigdft-linear-extended:
   stage: check
-  allow_failure: true # cdft_ohoh is failing
   script:
     - cd tmp/bigdft/tests/DFT/linear
 # LD_LIBRARY_PATH is for libbabel.so
