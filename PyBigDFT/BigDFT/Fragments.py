@@ -255,6 +255,41 @@ class Rotation(RotoTranslation):
         self.J = 0.0
 
 
+def interpolate_fragments(A, B, steps):
+    """
+    Given two fragments A and B, this generates a list of Fragments
+    that interpolate between A and B in a specified number of steps.
+
+    Args:
+      A (BigDFT.Fragments.Fragment): starting fragment.
+      B (BigDFT.Fragments.Fragment): ending fragment.
+      steps (int): the number of steps to take between A and B.
+
+    Returns:
+      (list): a list of fragments interpolating between A and B including
+        A and B.
+    """
+    from numpy import matrix, array
+    from wahba import interpolate_points
+    from copy import deepcopy
+
+    pos1 = matrix([at.get_position() for at in A])
+    pos2 = matrix([at.get_position() for at in B])
+
+    point_list = interpolate_points(pos1, pos2, steps)
+
+    frag_list = [deepcopy(A)]
+    for i in range(1, steps+1):
+        new_frag = deepcopy(A)
+        for j in range(0, len(new_frag)):
+            new_frag[j].set_position([float(x)
+                                      for x in array(point_list[i][j])[0]])
+        frag_list.append(new_frag)
+    frag_list.append(deepcopy(B))
+
+    return frag_list
+
+
 class Fragment(MutableSequence):
     """
     A fragment is a list of atoms in a system. Fragment might have quantities

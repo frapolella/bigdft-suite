@@ -36,6 +36,7 @@ def apply_t(t, A):
       (numpy.matrix): the set of vectors, translated by the matrix.
     """
     n = A.shape[0]
+
     return A + tile(t, (1, n)).T
 
 
@@ -118,6 +119,56 @@ def rigid_transform_3D(A, B, verbose=False):
     rmse = sqrt(err/N)
 
     return R, t, rmse
+
+
+def interpolate_points(A, B, steps):
+    """
+    Given a set of points A and B, this generates a list of point sets
+    that interpolate between A and B in a specified number of steps.
+
+    Args:
+      A (numpy.matrix): an NX3 matrix of points.
+      B (numpy.matrix): a second NX3 matrix of points.
+      steps (int): the number of steps to take between A and B.
+
+    Returns:
+      (list): a list of points interpolating between A and B including
+        A and B.
+    """
+    from scipy.linalg import funm
+    from numpy import mean
+    from copy import deepcopy
+    R, t, rmse = rigid_transform_3D(A, B)
+
+    if steps < 0:
+        raise ValueError("Steps must be greater than or equal to zero.")
+
+    # Scale the rotation
+    R = funm(R, lambda x: x**(1.0/(steps+1)))
+
+    # Apply each rotation.
+    point_list = [deepcopy(A)]
+    for i in range(0, steps+1):
+        new_point = deepcopy(point_list[-1])
+
+        centroid = mean(new_point, axis=0)
+        centroid = centroid.T
+
+        new_point = apply_t(-1.0*centroid, new_point)
+        new_point = apply_R(R, new_point)
+        new_point = apply_t(centroid, new_point)
+
+        point_list.append(new_point)
+
+    # Compute a new translation matrix between the last two points.
+    R, t, rmse = rigid_transform_3D(point_list[-1], B)
+    t = 1.0/(steps+1) * t
+
+    # Apply each translation.
+    for i in range(1, steps+1):
+        point_list[i] = apply_t(i*t, point_list[i])
+
+    return point_list
 
 
 # Test with random data
