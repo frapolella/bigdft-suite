@@ -4,6 +4,7 @@ various operations on BigDFT molecules.
 
 https://wiki.fysik.dtu.dk/ase/
 """
+from ase.calculators.calculator import Calculator
 
 
 def bigdft_to_ase(frag):
@@ -48,29 +49,29 @@ def ase_to_bigdft(mol):
     return frag
 
 
-class BigASECalculator:
+class BigASECalculator(Calculator):
     """
     This calculator can be used by ASE to run BigDFT calculations.
 
     Args:
       parameters (BigDFT.Inputfiles.Inputfile): the input parameters to use.
+      calc (BigDFT.Calculators.SystemCalculator): the calculator to use.
       rundir (str): the directory to run the calculation in.
       label (str): a label for this particular calculation.
       atoms (ase.Atoms): an ase collection of atoms to compute.
       pos2 (list): the second position.
     """
-    def __init__(self, parameters, rundir="", label="", atoms=None):
-        from BigDFT.Calculators import SystemCalculator
-
+    def __init__(self, parameters, calc, rundir="", label="", atoms=None):
         # Handle parameters
         self.parameters = parameters
+        self.code = calc
+
         self.rundir = rundir
         self.label = label
         self.atoms = atoms
-        self.log = None
 
-        # Setup an internal calculator
-        self.code = SystemCalculator()
+        # Internal data.
+        self.log = None
 
     def calculation_required(self, atoms, quantities):
         """
