@@ -891,7 +891,7 @@ class System(MutableMapping):
             for i, at in enumerate(frag):
                 idx = lookup[fragid][i]
                 if idx >= 0:
-                    at.set_force(forces[idx].values()[0])
+                    at.set_force(list(forces[idx].values())[0])
 
     def write_fragfile(self, filename, logfile):
         """

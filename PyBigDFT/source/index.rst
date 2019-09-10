@@ -57,6 +57,8 @@ Interoperability with other chemistry programs
 
 .. toctree:: BigDFT.OpenBabel
 
+.. toctree:: BigDFT.ASE
+
 (Py)BigDFT Tutorial page
 
 .. toctree::

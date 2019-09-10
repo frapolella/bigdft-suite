@@ -1,0 +1,133 @@
+"""
+This module contains some wrappers for using ASE to perform
+various operations on BigDFT molecules.
+
+https://wiki.fysik.dtu.dk/ase/
+"""
+
+
+def bigdft_to_ase(frag):
+    """
+    Given a BigDFT fragment, this transforms that fragment into an ASE
+    collection of atoms.
+
+    Args:
+      frag (BigDFT.Fragments.Fragment): the fragment to convert.
+
+    Returns:
+      (ase.Atoms): a collection of atoms for ASE.
+    """
+    from ase import Atom, Atoms
+    atlist = []
+    for at in frag:
+        pos = at.get_position("angstroem")
+        atlist += [Atom(at.sym, (pos[0], pos[1], pos[2]))]
+
+    return Atoms(atlist)
+
+
+def ase_to_bigdft(mol):
+    """
+    Given an ASE collection of atoms, this transforms that collection into
+    a BigDFT fragment.
+
+    Args:
+      mol (ase.Atoms): a collection of atoms used by ASE.
+
+    Returns:
+      (BigDFT.Fragments.Fragment): a BigDFT fragment.
+    """
+    from BigDFT.Fragments import Fragment
+    from BigDFT.Atom import Atom
+
+    frag = Fragment()
+    for at in mol:
+        frag += [Atom({"sym": at.symbol, "r": at.position,
+                       "units": "angstroem"})]
+
+    return frag
+
+
+class BigASECalculator:
+    """
+    This calculator can be used by ASE to run BigDFT calculations.
+
+    Args:
+      parameters (BigDFT.Inputfiles.Inputfile): the input parameters to use.
+      rundir (str): the directory to run the calculation in.
+      label (str): a label for this particular calculation.
+      atoms (ase.Atoms): an ase collection of atoms to compute.
+      pos2 (list): the second position.
+    """
+    def __init__(self, parameters, rundir="", label="", atoms=None):
+        from BigDFT.Calculators import SystemCalculator
+
+        # Handle parameters
+        self.parameters = parameters
+        self.rundir = rundir
+        self.label = label
+        self.atoms = atoms
+        self.log = None
+
+        # Setup an internal calculator
+        self.code = SystemCalculator()
+
+    def calculation_required(self, atoms, quantities):
+        """
+        https://wiki.fysik.dtu.dk/ase/_modules/ase/calculators/interface.html
+        """
+        from copy import deepcopy
+
+        if atoms != self.atoms:
+            self.atoms = deepcopy(atoms)
+            return True
+        elif self.log is None:
+            return True
+        else:
+            return False
+
+    def get_forces(self, atoms):
+        """
+        https://wiki.fysik.dtu.dk/ase/_modules/ase/calculators/interface.html
+        """
+        from numpy import array
+
+        if self.calculation_required(atoms, quantities=["forces"]):
+            self._run_calculation()
+        sys = self._create_system()
+        sys.set_atom_forces(self.log)
+
+        forces = []
+        for at in sys["FRAG:0"]:
+            forces.append(at.get_force())
+        return array(forces)
+
+    def get_potential_energy(self, atoms=None, force_consistent=False):
+        """
+        https://wiki.fysik.dtu.dk/ase/_modules/ase/calculators/interface.html
+        """
+        if self.calculation_required(atoms, quantities=["energy"]):
+            self._run_calculation()
+        return self.log.energy
+
+    def _create_system(self):
+        """
+        Create a BigDFT system from the atoms of this calculator.
+        """
+        from BigDFT.Fragments import System
+
+        sys = System()
+        sys["FRAG:0"] = ase_to_bigdft(self.atoms)
+
+        return sys
+
+    def _get_posinp(self):
+        """
+        Get the posinp associated with the atoms of this calculator.
+        """
+        return self._create_system().get_posinp()
+
+    def _run_calculation(self):
+        self.log = self.code.run(input=self.parameters,
+                                 posinp=self._get_posinp(),
+                                 name=self.label, run_dir=self.rundir)
