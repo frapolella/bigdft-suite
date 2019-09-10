@@ -35,6 +35,7 @@ def apply_t(t, A):
     Returns:
       (numpy.matrix): the set of vectors, translated by the matrix.
     """
+    from numpy import tile
     n = A.shape[0]
 
     return A + tile(t, (1, n)).T
@@ -72,7 +73,7 @@ def rigid_transform_3D(A, B, verbose=False):
       (float): a quantification of the error.
     """
     from futile.Utils import write as safe_print
-    from numpy import transpose, mean
+    from numpy import transpose, mean, tile, multiply, sqrt
     from numpy.linalg import svd, det
 
     assert len(A) == len(B)
