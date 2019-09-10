@@ -39,6 +39,9 @@ def distance(i, j, cell=None):
       i (Fragment): first fragment.
       j (Fragment): second fragment.
       cell (array): an array describing the unit cell.
+
+    Returns:
+      (float): the distance between centers of mass.
     """
     import numpy
     vec = i.centroid - j.centroid
@@ -58,6 +61,9 @@ def pairwise_distance(i, j, cell=None):
       i (Fragment): first fragment.
       j (Fragment): second fragment.
       cell (array): an array describing the unit cell.
+
+    Returns:
+      (float): the pairwise distance between fragments.
     """
     if not cell:
         from scipy.spatial.distance import cdist
@@ -267,7 +273,7 @@ def interpolate_fragments(A, B, steps):
 
     Returns:
       (list): a list of fragments interpolating between A and B including
-        A and B.
+      A and B.
     """
     from numpy import matrix, array
     from wahba import interpolate_points
@@ -474,7 +480,7 @@ class Fragment(MutableSequence):
           frag2 (BigDFT.Fragments.Fragment): the fragment to transform between.
 
         Returns:
-          (numpy.matrix) : the 3x3 transformation matrix.
+          (BigDFT.Fragments.RotoTranslation) : the transformation matrix.
         """
         from numpy import mat
         pos1 = mat(self.centroid)
@@ -640,7 +646,7 @@ def system_from_log(log, fragmentation=None):
            fragment, respectively.
     Returns:
         (BigDFT.Fragments.System) The instance of the class containing
-           fragments.
+        fragments.
     """
     name = log.log.get('run_name', 'FULL') + ':0'
 
