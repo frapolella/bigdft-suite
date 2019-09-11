@@ -882,8 +882,17 @@ class System(MutableMapping):
         """
         # We will use the multipoles to help figure out which force value
         # is associated with which atom
-        mp = logfile.electrostatic_multipoles
-        lookup = self.compute_matching(mp["values"])
+        try:
+            mp = logfile.electrostatic_multipoles
+            lookup = self.compute_matching(mp["values"])
+        except AttributeError: # Try getting it from posinp
+            from BigDFT.Atom import Atom
+            pos = logfile.log["posinp"]
+            atlist = []
+            units = pos["units"]
+            for at in pos["positions"]:
+                atlist.append(Atom(at))
+            lookup = self.compute_matching(atlist)
 
         # Assign forces
         forces = logfile.forces
