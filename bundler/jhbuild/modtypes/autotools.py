@@ -241,10 +241,10 @@ class AutogenModule(MakeModule, DownloadableModule):
         if (self.autogen_sh == 'autoreconf' or "+" in self.autogen_sh) and not(os.path.exists(os.path.join(srcdir, 'configure'))):
             if self.autogen_sh == 'autoreconf':
                 buildscript.execute(['autoreconf', '-fi'], cwd=srcdir,
-                        extra_env=extra_env)
+                        extra_env=self.extra_env)
             else:
                 buildscript.execute(["./" + self.autogen_sh.split("+")[0]], cwd=srcdir,
-                        extra_env=extra_env)
+                        extra_env=self.extra_env)
             os.chmod(os.path.join(srcdir, 'configure'), 0755)
 
         buildscript.execute(cmd, cwd = builddir, extra_env = self.extra_env)

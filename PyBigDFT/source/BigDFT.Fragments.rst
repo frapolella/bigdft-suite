@@ -6,16 +6,9 @@ BigDFT\.Fragments module
     :undoc-members:
     :show-inheritance:
 
-Internal Modules for Fragment analysis
---------------------------------------
-
+BigDFT\.Atom module
+-------------------
 .. automodule:: BigDFT.Atom
-    :members:
-    :undoc-members:
-    :show-inheritance:
-
-
-.. automodule:: BigDFT.Spillage
     :members:
     :undoc-members:
     :show-inheritance:
