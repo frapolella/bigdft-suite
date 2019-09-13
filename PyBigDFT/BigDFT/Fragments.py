@@ -39,6 +39,9 @@ def distance(i, j, cell=None):
       i (Fragment): first fragment.
       j (Fragment): second fragment.
       cell (array): an array describing the unit cell.
+
+    Returns:
+      (float): the distance between centers of mass.
     """
     import numpy
     vec = i.centroid - j.centroid
@@ -58,6 +61,9 @@ def pairwise_distance(i, j, cell=None):
       i (Fragment): first fragment.
       j (Fragment): second fragment.
       cell (array): an array describing the unit cell.
+
+    Returns:
+      (float): the pairwise distance between fragments.
     """
     if not cell:
         from scipy.spatial.distance import cdist
@@ -164,37 +170,60 @@ class Lattice():
 
 class RotoTranslation():
     """
-    Define a transformation which can be applied to a group of atoms. This
-    rotation is defined by giving this class two positions, and the
-    rototranslation between those points is auomatically computed.
+    Define a transformation which can be applied to a fragment. This
+    rotation is defined by giving this class two fragments, and the
+    rototranslation between those fragments is automatically computed.
 
     Args:
-      pos1 (list): the first position.
-      pos2 (list): the second position.
+      frag1 (BigDFT.Fragments.Fragment): the first position.
+      frag2 (BigDFT.Fragments.Fragment): the second position.
     """
-    def __init__(self, pos1, pos2):
+    def __init__(self, frag1, frag2):
         try:
             import wahba
+            from numpy import matrix
+
+            # Setup each fragment as a matrix of positions
+            pos1 = matrix([at.get_position() for at in frag1])
+            pos2 = matrix([at.get_position() for at in frag2])
+
+            # Compute transformation
             self.R, self.t, self.J = wahba.rigid_transform_3D(pos1, pos2)
         except Exception as e:
             safe_print('Error', e)
             self.R, self.t, self.J = (None, None, 1.0e10)
 
-    def dot(self, pos):
+    def dot(self, frag):
         """
-        Apply the rototranslations on the set of positions provided by pos
+        Apply the rototranslations on a fragment.
 
         Args:
-          pos (list): the position to rototranslate.
+          frag (BigDFT.Fragments.Fragment): the fragment to rototranslate.
+
+        Return:
+          (BigDFT.Fragments.Fragment): the rototranslated fragment.
         """
         import wahba as w
+        from numpy import matrix, array
+        from copy import deepcopy
+
+        # Convert to a position matrix
+        pos = matrix([at.get_position() for at in frag])
+
+        # Apply roto-translation
         if self.t is None:
             res = w.apply_R(self.R, pos)
         elif self.R is None:
             res = w.apply_t(self.t, pos)
         else:
             res = w.apply_Rt(self.R, self.t, pos)
-        return res
+
+        # Copy back to the fragment
+        newfrag = deepcopy(frag)
+        for i in range(0, len(newfrag)):
+            newfrag[i].set_position([float(x) for x in array(res[i, :])[0]])
+
+        return newfrag
 
     def invert(self):
         """
@@ -230,6 +259,41 @@ class Rotation(RotoTranslation):
         self.t = None
         self.R = R
         self.J = 0.0
+
+
+def interpolate_fragments(A, B, steps):
+    """
+    Given two fragments A and B, this generates a list of Fragments
+    that interpolate between A and B in a specified number of steps.
+
+    Args:
+      A (BigDFT.Fragments.Fragment): starting fragment.
+      B (BigDFT.Fragments.Fragment): ending fragment.
+      steps (int): the number of steps to take between A and B.
+
+    Returns:
+      (list): a list of fragments interpolating between A and B including
+      A and B.
+    """
+    from numpy import matrix, array
+    from wahba import interpolate_points
+    from copy import deepcopy
+
+    pos1 = matrix([at.get_position() for at in A])
+    pos2 = matrix([at.get_position() for at in B])
+
+    point_list = interpolate_points(pos1, pos2, steps)
+
+    frag_list = [deepcopy(A)]
+    for i in range(1, steps+1):
+        new_frag = deepcopy(A)
+        for j in range(0, len(new_frag)):
+            new_frag[j].set_position([float(x)
+                                      for x in array(point_list[i][j])[0]])
+        frag_list.append(new_frag)
+    frag_list.append(deepcopy(B))
+
+    return frag_list
 
 
 class Fragment(MutableSequence):
@@ -416,7 +480,7 @@ class Fragment(MutableSequence):
           frag2 (BigDFT.Fragments.Fragment): the fragment to transform between.
 
         Returns:
-          (numpy.matrix) : the 3x3 transformation matrix.
+          (BigDFT.Fragments.RotoTranslation) : the transformation matrix.
         """
         from numpy import mat
         pos1 = mat(self.centroid)
@@ -495,6 +559,7 @@ class Fragment(MutableSequence):
         """
         from math import cos, sin, pi
         from numpy import mat, identity
+        from copy import deepcopy
 
         # Deal with the units.
         if units == "degrees":
@@ -540,7 +605,10 @@ class Fragment(MutableSequence):
             rot = rz.dot(rot)
 
         # Rotate
-        self.transform(Rotation(rot))
+        rt = Rotation(rot)
+        rself = rt.dot(self)
+        for i in range(0, len(self)):
+            self[i] = deepcopy(rself[i])
 
         # Translate back
         self.translate(centroid)
@@ -552,22 +620,12 @@ class Fragment(MutableSequence):
         Args:
           vec (list): a list of x, y, z values describing the translation (AU).
         """
-        from numpy import mat
-        trans = RotoTranslation(mat([0, 0, 0]), mat(vec))
-        self.transform(trans)
+        from copy import deepcopy
+        rt = Translation(vec)
 
-    def transform(self, Rt):
-        """
-        Apply a rototranslation of the fragment positions.
-
-        Args:
-          Rt (BigDFT.Fragments.RotoTranslation): the transformation to apply.
-        """
-        from numpy import mat
-        for at in self:
-            pos = mat(at.get_position("bohr"))
-            pos2 = Rt.dot(pos)
-            at.set_position(pos2.A1)
+        trans = rt.dot(self)
+        for i in range(0, len(self)):
+            self[i] = deepcopy(trans[i])
 
 
 def system_from_log(log, fragmentation=None):
@@ -588,7 +646,7 @@ def system_from_log(log, fragmentation=None):
            fragment, respectively.
     Returns:
         (BigDFT.Fragments.System) The instance of the class containing
-           fragments.
+        fragments.
     """
     name = log.log.get('run_name', 'FULL') + ':0'
 
