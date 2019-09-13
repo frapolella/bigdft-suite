@@ -180,7 +180,7 @@ class RotoTranslation():
     """
     def __init__(self, frag1, frag2):
         try:
-            import wahba
+            from BigDFT import wahba
             from numpy import matrix
 
             # Setup each fragment as a matrix of positions
@@ -203,7 +203,7 @@ class RotoTranslation():
         Return:
           (BigDFT.Fragments.Fragment): the rototranslated fragment.
         """
-        import wahba as w
+        from BigDFT import wahba as w
         from numpy import matrix, array
         from copy import deepcopy
 
@@ -276,7 +276,7 @@ def interpolate_fragments(A, B, steps):
       A and B.
     """
     from numpy import matrix, array
-    from wahba import interpolate_points
+    from BigDFT.wahba import interpolate_points
     from copy import deepcopy
 
     pos1 = matrix([at.get_position() for at in A])

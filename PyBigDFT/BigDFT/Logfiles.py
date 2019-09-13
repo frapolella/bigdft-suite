@@ -127,7 +127,7 @@ def document_quantities(doc, to_extract):
             continue
         # follow the levels indicated to find the quantity
         field = to_extract[quantity]
-        if not isinstance(field, []) and not isinstance(field, {}) \
+        if not isinstance(field, list) and not isinstance(field, dict) \
                 and field in BUILTIN:
             paths = BUILTIN[field][PATH]
         else:
