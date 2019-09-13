@@ -293,7 +293,7 @@ class DoS():
         axcolor = 'lightgoldenrodyellow'
         try:
             axsigma = plt.axes([0.2, 0.93, 0.65, 0.03], facecolor=axcolor)
-        except:
+        except AttributeError:
             axsigma = plt.axes([0.2, 0.93, 0.65, 0.03], axisbg=axcolor)
 
         self.ssig = Slider(axsigma, 'Smearing', 0.0, 0.4, valinit=sigma)

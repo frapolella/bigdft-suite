@@ -137,7 +137,7 @@ class BZPath():
             if isinstance(p, str):
                 # then this is a special point
                 path_tmp.append(self.special_points[p])
-                self.symbols.append(p.replace('G', '$\Gamma$'))
+                self.symbols.append(p.replace('G', '$\\Gamma$'))
             else:
                 path_tmp.append(list(p.values())[0])
                 self.symbols.append(list(p.keys())[0])
