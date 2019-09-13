@@ -7,7 +7,7 @@ multiple instances of the code.
 
 """
 
-from Calculators import Runner
+from BigDFT.Calculators import Runner
 
 
 def name_from_id(id):
@@ -20,7 +20,7 @@ def name_from_id(id):
     Returns:
        str: name of the run associated to the dictionary ``id``
     """
-    keys = id.keys()
+    keys = list(id.keys())
     keys.sort()
     name = ''
     for k in keys:

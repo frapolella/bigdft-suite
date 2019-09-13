@@ -267,7 +267,7 @@ class FigureSet():
   """
   def __init__(self,**kwargs):
     import matplotlib.pyplot as plt
-    from Utils import kw_pop
+    from futile.Utils import kw_pop
     newkw,title=kw_pop('title','',**kwargs)    
     self.title=title
     self.figures=[]

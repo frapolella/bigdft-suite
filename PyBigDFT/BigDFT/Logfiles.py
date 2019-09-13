@@ -404,7 +404,7 @@ class Logfile():
                 self.astruct.update({'forces': self.forces})
                 delattr(self, 'forces')
         elif hasattr(self, 'evals'):
-            import BZ
+            from BigDFT import BZ
             #: Eigenvalues of the run, represented as a
             #  :class:`BigDFT.BZ.BandArray` class instance
             self.evals = [BZ.BandArray(self.evals), ]
@@ -466,7 +466,7 @@ class Logfile():
     #
 
     def _sdos_line_to_orbitals_old(self, sorbs):
-        import BZ
+        import BigDFT.BZ
         evals = []
         iorb = 1
         # renorm=len(xs)
@@ -509,7 +509,7 @@ class Logfile():
     def _get_bz(self, ev, kpts):
         """Get the Brillouin Zone."""
         evals = []
-        import BZ
+        from BigDFT import BZ
         for i, kp in enumerate(kpts):
             evals.append(BZ.BandArray(
                 ev, ikpt=i+1, kpt=kp['Rc'], kwgt=kp['Wgt']))
@@ -527,7 +527,7 @@ class Logfile():
         :returns: Instance of the DoS class
         :rtype: :class:`BigDFT.DoS.DoS`
         """
-        import DoS
+        from BigDFT import DoS
         # reload(DoS)
         lbl = self.label if label is None else label
         sdos = self.sdos if hasattr(self, 'sdos') else None
@@ -542,7 +542,7 @@ class Logfile():
         :returns: Brillouin Zone of the logfile
         :rtype: :class:`BigDFT.BZ.BrillouinZone`
         """
-        import BZ
+        from BigDFT import BZ
         if self.nkpt == 1:
             print('WARNING: Brillouin Zone plot cannot be defined properly'
                   ' with only one k-point')

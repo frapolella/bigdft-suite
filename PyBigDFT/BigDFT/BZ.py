@@ -39,9 +39,9 @@ def astruct_to_cell(astruct):
     celltmp = [a if a != float('inf') else 1.0 for a in astruct['cell']]
     lattice = numpy.diag(celltmp)
     pos = [[a/b if b != float('inf') else 0.0
-            for a, b in zip(at.values()[0], celltmp)]
+            for a, b in zip(list(at.values())[0], celltmp)]
            for at in astruct['positions']]
-    atoms = [at.keys()[0] for at in astruct['positions']]
+    atoms = [list(at.keys())[0] for at in astruct['positions']]
     ianames, iatype = numpy.unique(atoms, return_inverse=True)
     return (lattice, pos, iatype)
 
@@ -57,7 +57,7 @@ class BandArray(numpy.ndarray):
         if datain is not None:
             evs = datain
             shape0 = len(evs)
-            norbs = (map(len, evs))
+            norbs = list(map(len, evs))
             if len(norbs) == 1:
                 norbs = [norbs[0], 0]
         else:
@@ -87,7 +87,7 @@ class BandArray(numpy.ndarray):
                     if e:
                         evs[i].append(e)
             shape0 = 2 if len(evs[1]) > 0 else 1
-            norbs = (map(len, evs))
+            norbs = list(map(len, evs))
         data = numpy.ndarray.__new__(cls, shape=(shape0, max(norbs)),
                                      dtype=numpy.float)
         data.fill(numpy.nan)
@@ -139,8 +139,8 @@ class BZPath():
                 path_tmp.append(self.special_points[p])
                 self.symbols.append(p.replace('G', '$\Gamma$'))
             else:
-                path_tmp.append(p.values()[0])
-                self.symbols.append(p.keys()[0])
+                path_tmp.append(list(p.values())[0])
+                self.symbols.append(list(p.keys())[0])
         self.path, self.xaxis, self.xlabel = ase.get_bandpath(
             path_tmp, lattice, npts)
 

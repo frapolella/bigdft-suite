@@ -39,7 +39,7 @@ def process_element(run, var, dico, force_run, Elements, strains):
         if run.iproc == 0:
             cPickle.dump(Elements, open(cpickle_file, "w"))
         # Parse the generated log to get the number of grid points.
-        for l in open("log-%s.yaml" % var["radical"], "r").xreadlines():
+        for l in open("log-%s.yaml" % var["radical"], "r"):
             if "Grid Spacing Units" in l:
                 grid = l.split()
         ngrids = (int(grid[5][:-1]), int(grid[6][:-1]), int(grid[7]))
@@ -216,7 +216,7 @@ def elements_from_cif(files):
                 n = int(items[0][-1])
                 dico['nat'] = n
                 # dico[n] = "%s  %s  %s " % (items[2], items[3], items[4])
-                dico[n] = map(float, items[2:5])
+                dico[n] = list(map(float, items[2:5]))
         # Convert name
         dico["name"] = dico["_pd_phase_name"]
         # We use bohrs
@@ -365,7 +365,7 @@ def xyz_from_elements(dirXYZ, Elements, ortho, nonortho):
     safe_print("Delta-test timestamp:", time.strftime('%X %x %Z'))
     safe_print("Delta-test code: BigDFT")
     safe_print("Number of elements: ", len(Elements))
-    safe_print("List of elements:", Elements.keys())
+    safe_print("List of elements:", list(Elements.keys()))
     safe_print("Number of orthorhombic elements: ", len(ortho))
     safe_print("Orthorhombic elements: ", ortho)
     safe_print("Number of non-orthorhombic elements: ", len(nonortho))

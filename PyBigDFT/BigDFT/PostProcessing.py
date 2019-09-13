@@ -413,11 +413,11 @@ class BigDFTool(object):
         qm_list = []
         qm, mm = self.create_qmmm_system(system, log, target, cutoff,
                                          criteria, link_atoms=False, kxs=kxs)
-        qm_list.append(qm.keys())
-        mm_keys = mm.keys()
+        qm_list.append(list(qm.keys()))
+        mm_keys = list(mm.keys())
 
         # To avoid duplicates
-        used_list = deepcopy(qm.keys())
+        used_list = deepcopy(list(qm.keys()))
 
         for l in range(1, layers):
             qm_list.append([])

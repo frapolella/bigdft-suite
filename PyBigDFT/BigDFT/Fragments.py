@@ -688,7 +688,7 @@ class System(MutableMapping):
         import numpy as np
         CMs = [frag.centroid for frag in self.values()]
         idx = np.argmin([np.dot(dd, dd.T) for dd in (CMs - self.centroid)])
-        return self.keys()[idx], self.values()[idx]
+        return list(self.keys())[idx], list(self.values())[idx]
 
     def get_external_potential(self, units="bohr", charge_offset=False):
         """
@@ -891,7 +891,7 @@ class System(MutableMapping):
             for i, at in enumerate(frag):
                 idx = lookup[fragid][i]
                 if idx >= 0:
-                    at.set_force(forces[idx].values()[0])
+                    at.set_force(list(forces[idx].values())[0])
 
     def write_fragfile(self, filename, logfile):
         """
