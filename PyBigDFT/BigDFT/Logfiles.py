@@ -466,7 +466,7 @@ class Logfile():
     #
 
     def _sdos_line_to_orbitals_old(self, sorbs):
-        import BigDFT.BZ
+        from BigDFT import BZ
         evals = []
         iorb = 1
         # renorm=len(xs)
