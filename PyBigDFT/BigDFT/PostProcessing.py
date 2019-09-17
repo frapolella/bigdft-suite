@@ -550,7 +550,7 @@ class BigDFTool(object):
 
         Return:
           (dict): a dictionary of dictionaries, mapping the bond order of each
-            fragment in fraglist1 to each fragment in fraglist2.
+          fragment in fraglist1 to each fragment in fraglist2.
         """
         # Get the metadata
         if kxs is None:
