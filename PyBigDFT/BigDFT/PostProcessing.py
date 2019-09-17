@@ -214,10 +214,11 @@ class BigDFTool(object):
           refine (bool): whether to do the additional refinement step.
           kxs (scipy.sparse.csr_matrix): the density times the overlap,
             if it has been precomputed.
+          criteria (string): either distance or bondorder.
 
         Returns:
           (System): a refragmented system where each fragment has a purity
-            value better than the cutoff.
+          value better than the cutoff.
         """
         from copy import deepcopy
         from BigDFT.Fragments import System, Fragment
@@ -712,7 +713,7 @@ class BigDFTool(object):
             fragments with. You can either set this or target.
         Returns:
           (tuple): target spillage value and for each fragment id, what the
-            spillage value is.
+          spillage value is.
         """
         from os.path import join, isfile
         from os import environ
