@@ -261,7 +261,7 @@ class Rotation(RotoTranslation):
         self.J = 0.0
 
 
-def interpolate_fragments(A, B, steps):
+def interpolate_fragments(A, B, steps, extrapolation_steps=0):
     """
     Given two fragments A and B, this generates a list of Fragments
     that interpolate between A and B in a specified number of steps.
@@ -270,6 +270,8 @@ def interpolate_fragments(A, B, steps):
       A (BigDFT.Fragments.Fragment): starting fragment.
       B (BigDFT.Fragments.Fragment): ending fragment.
       steps (int): the number of steps to take between A and B.
+      extrapolation_steps (int): optionally, we can extrapolate a number of
+        steps beyond B on the same trajectory.
 
     Returns:
       (list): a list of fragments interpolating between A and B including
@@ -282,16 +284,15 @@ def interpolate_fragments(A, B, steps):
     pos1 = matrix([at.get_position() for at in A])
     pos2 = matrix([at.get_position() for at in B])
 
-    point_list = interpolate_points(pos1, pos2, steps)
+    point_list = interpolate_points(pos1, pos2, steps, extrapolation_steps)
 
-    frag_list = [deepcopy(A)]
-    for i in range(1, steps+1):
+    frag_list = []
+    for i in range(0, steps+extrapolation_steps+2):
         new_frag = deepcopy(A)
         for j in range(0, len(new_frag)):
             new_frag[j].set_position([float(x)
                                       for x in array(point_list[i][j])[0]])
         frag_list.append(new_frag)
-    frag_list.append(deepcopy(B))
 
     return frag_list
 

@@ -122,7 +122,7 @@ def rigid_transform_3D(A, B, verbose=False):
     return R, t, rmse
 
 
-def interpolate_points(A, B, steps):
+def interpolate_points(A, B, steps, extrapolation_steps=0):
     """
     Given a set of points A and B, this generates a list of point sets
     that interpolate between A and B in a specified number of steps.
@@ -131,10 +131,12 @@ def interpolate_points(A, B, steps):
       A (numpy.matrix): an NX3 matrix of points.
       B (numpy.matrix): a second NX3 matrix of points.
       steps (int): the number of steps to take between A and B.
+      extrapolation_steps (int): optionally, we can extrapolate a number of
+        steps beyond B on the same trajectory.
 
     Returns:
       (list): a list of points interpolating between A and B including
-        A and B.
+      A and B.
     """
     from scipy.linalg import funm
     from numpy import mean
@@ -149,7 +151,7 @@ def interpolate_points(A, B, steps):
 
     # Apply each rotation.
     point_list = [deepcopy(A)]
-    for i in range(0, steps+1):
+    for i in range(1, steps+extrapolation_steps+2):
         new_point = deepcopy(point_list[-1])
 
         centroid = mean(new_point, axis=0)
@@ -162,12 +164,16 @@ def interpolate_points(A, B, steps):
         point_list.append(new_point)
 
     # Compute a new translation matrix between the last two points.
-    R, t, rmse = rigid_transform_3D(point_list[-1], B)
+    R, t, rmse = rigid_transform_3D(point_list[steps+1], B)
     t = 1.0/(steps+1) * t
 
     # Apply each translation.
-    for i in range(1, steps+1):
+    for i in range(1, steps+extrapolation_steps+2):
         point_list[i] = apply_t(i*t, point_list[i])
+
+    # In order to remove any noise from the extrapolation, we copy
+    # the points B at the end of the interpolation.
+    point_list[steps+1] = deepcopy(B)
 
     return point_list
 
