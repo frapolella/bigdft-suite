@@ -214,10 +214,11 @@ class BigDFTool(object):
           refine (bool): whether to do the additional refinement step.
           kxs (scipy.sparse.csr_matrix): the density times the overlap,
             if it has been precomputed.
+          criteria (string): either distance or bondorder.
 
         Returns:
           (System): a refragmented system where each fragment has a purity
-            value better than the cutoff.
+          value better than the cutoff.
         """
         from copy import deepcopy
         from BigDFT.Fragments import System, Fragment
@@ -413,11 +414,11 @@ class BigDFTool(object):
         qm_list = []
         qm, mm = self.create_qmmm_system(system, log, target, cutoff,
                                          criteria, link_atoms=False, kxs=kxs)
-        qm_list.append(qm.keys())
-        mm_keys = mm.keys()
+        qm_list.append(list(qm.keys()))
+        mm_keys = list(mm.keys())
 
         # To avoid duplicates
-        used_list = deepcopy(qm.keys())
+        used_list = deepcopy(list(qm.keys()))
 
         for l in range(1, layers):
             qm_list.append([])
@@ -549,7 +550,7 @@ class BigDFTool(object):
 
         Return:
           (dict): a dictionary of dictionaries, mapping the bond order of each
-            fragment in fraglist1 to each fragment in fraglist2.
+          fragment in fraglist1 to each fragment in fraglist2.
         """
         # Get the metadata
         if kxs is None:
@@ -712,7 +713,7 @@ class BigDFTool(object):
             fragments with. You can either set this or target.
         Returns:
           (tuple): target spillage value and for each fragment id, what the
-            spillage value is.
+          spillage value is.
         """
         from os.path import join, isfile
         from os import environ
