@@ -75,7 +75,7 @@ class BigASECalculator(Calculator):
         self.log = None
 
         # Call the Super Method
-        Calculator().__init__(label=label, directory=directory)
+        Calculator().__init__(self, label=label, directory=directory)
 
     def calculation_required(self, atoms, quantities):
         """
