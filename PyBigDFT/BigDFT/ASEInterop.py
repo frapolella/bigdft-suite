@@ -56,22 +56,26 @@ class BigASECalculator(Calculator):
     Args:
       parameters (BigDFT.Inputfiles.Inputfile): the input parameters to use.
       calc (BigDFT.Calculators.SystemCalculator): the calculator to use.
-      rundir (str): the directory to run the calculation in.
+      directory (str): the directory to run the calculation in.
       label (str): a label for this particular calculation.
       atoms (ase.Atoms): an ase collection of atoms to compute.
       pos2 (list): the second position.
     """
-    def __init__(self, parameters, calc, rundir="", label="", atoms=None):
+    def __init__(self, parameters, calc, directory=".", label=None,
+                 atoms=None):
         # Handle parameters
         self.parameters = parameters
         self.code = calc
 
-        self.rundir = rundir
+        self.rundir = directory
         self.label = label
         self.atoms = atoms
 
         # Internal data.
         self.log = None
+
+        # Call the Super Method
+        Calculator().__init__(label=label, directory=directory)
 
     def calculation_required(self, atoms, quantities):
         """
