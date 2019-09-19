@@ -1266,25 +1266,6 @@ end subroutine NonLocalHamiltonianApplication
 !!$end subroutine NonLocalHamiltonianApplication_new
 
 
-subroutine inspect_hpsi(orbs,Lzd,hpsi)
-  use module_types
-  use module_defs, only: wp
-  implicit none
-  type(orbitals_data), intent(in) :: orbs
-  type(local_zone_descriptors), intent(in) :: Lzd
-  real(wp), dimension(*), intent(in) :: hpsi
-  !local variables
-  integer :: ispsi,iorb,nvctr,ilr
-  ispsi=1
-  do iorb=1,orbs%norbp
-     ilr=orbs%inWhichLocreg(orbs%isorb+iorb)
-     nvctr=(Lzd%Llr(ilr)%wfd%nvctr_c+7*Lzd%Llr(ilr)%wfd%nvctr_f)*orbs%nspinor
-     print *,'sum for orb',iorb,sum(hpsi(ispsi:ispsi+nvctr-1))
-     ispsi=ispsi+nvctr
-  end do
-end subroutine inspect_hpsi
-
-
 !> routine which puts a barrier to ensure that both local and nonlocal hamiltonians have been applied
 !! in the GPU case puts a barrier to end the overlapped Local and nonlocal applications
 subroutine SynchronizeHamiltonianApplication(nproc,npsidim_orbs,orbs,Lzd,GPU,xc,&
@@ -1444,8 +1425,7 @@ subroutine calculate_energy_and_gradient(iter,iproc,nproc,GPU,ncong,scf_mode,&
   use module_interfaces, only: orthoconstraint, preconditionall2
   use io, only: write_energies
   use yaml_output
-  use communications, only: transpose_v, untranspose_v
-  use communications, only: toglobal_and_transpose
+  use communications, only: transpose_v, untranspose_v, toglobal_and_transpose
   implicit none
   integer, intent(in) :: iproc,nproc,ncong,iter
   type(f_enumerator), intent(in) :: scf_mode
@@ -2425,119 +2405,103 @@ subroutine test_value(ikpt,iorb,ispinor,icomp,val)
 
 END SUBROUTINE test_value
 
-!> Determine the components which were not communicated correctly
-!! works only with the recognizable pattern of test function
-subroutine wrong_components(psival,ikpt,iorb,icomp)
-   use module_base
-  implicit none
-  real(wp), intent(in) :: psival
-  integer, intent(out) :: ikpt,iorb,icomp
-  integer, parameter :: ilog=6
-
-  icomp=nint((psival-real(floor(psival),wp))*10.0_wp**ilog)
-  ikpt=floor(psival)/(10**ilog)
-  iorb=floor(psival)-(ikpt-1)*(10**ilog)
-
-end subroutine wrong_components
-
-
-subroutine debug_hpsi(wfn,at)!,proj_G,paw,nlpspd)
-   use module_base
-   use module_types
-   implicit none
-   !Arguments
-   !type(nonlocal_psp_descriptors), intent(in) :: nlpspd
-   type(DFT_wavefunction), intent(in) :: wfn
-   !type(paw_objects),intent(in) :: paw
-   type(atoms_data), intent(in) :: at
-   !type(gaussian_basis),dimension(at%astruct%ntypes),intent(in)::proj_G !projectors in gaussian basis (for PAW)
-   !Local variables
-   integer :: ispsi_a,ispsi_b,ia,ib,iatype,ispinor
-   integer :: nvctr_c,nvctr_f,nvctr_tot
-   integer :: ncplx,nspinor
-   !integer :: i,istart_j,jlmn,j_shell,j_l,j_m
-   !integer :: mbseg_c,mbseg_f,mbvctr_c,mbvctr_f,istart_ck
-   integer :: ikpt,ispsi_k,iat,ilr,ilr_skip,iorb
-   integer :: isorb,ieorb,ispsi
-   logical :: dosome
-   real(gp),dimension(2) :: scpr
-   real(gp) :: scalprod(2,2)
-   real(dp) :: ddot
-
-   write(*,*)'Calculate <PSI|H|PSI> for debugging'
-
-   nvctr_c=wfn%Lzd%glr%wfd%nvctr_c
-   nvctr_f=wfn%Lzd%glr%wfd%nvctr_f
-   nvctr_tot=nvctr_c+7*nvctr_f
-
-   ikpt=wfn%orbs%iokpt(1)
-
-   ispsi_k=1
-   loop_kpt: do
-
-      call orbs_in_kpt(ikpt,wfn%orbs,isorb,ieorb,nspinor)
-
-      loop_lr: do ilr=1,wfn%Lzd%nlr
-         !do something only if at least one of the orbitals lives in the ilr
-         dosome=.false.
-         do iorb=isorb,ieorb
-            dosome = (wfn%orbs%inwhichlocreg(iorb+wfn%orbs%isorb) == ilr)
-            if (dosome) exit
-         end do
-         if (.not. dosome) cycle loop_lr
-
-      do iat=1,at%astruct%nat
-           iatype=at%astruct%iatype(iat)
-              ispsi=ispsi_k
-            do iorb=isorb,ieorb
-               if (wfn%orbs%inwhichlocreg(iorb+wfn%orbs%isorb) /= ilr) then
-                  !increase ispsi to meet orbital index
-                  ilr_skip=wfn%orbs%inwhichlocreg(iorb+wfn%orbs%isorb)
-                  ispsi=ispsi+(wfn%Lzd%Llr(ilr_skip)%wfd%nvctr_c+7*wfn%Lzd%Llr(ilr_skip)%wfd%nvctr_f)*nspinor
-                  cycle
-               end if
-
-               !call plr_segs_and_vctrs(nlpspd%plr(iat),mbseg_c,mbseg_f,mbvctr_c,mbvctr_f)
-               call ncplx_kpt(wfn%orbs%iokpt(iorb),wfn%orbs,ncplx)
-               !loop over all the components of the wavefunction
-               do ispinor=1,nspinor,ncplx
-                 ispsi_a=ispsi
-                 ispsi_b=ispsi
-                 do ia=1,ncplx
-                    do ib=1,ncplx
-                       scalprod(ia,ib)=ddot(nvctr_tot,wfn%psi(ispsi_a),1,wfn%hpsi(ispsi_b),1)
-                       ispsi_b=ispsi_b+nvctr_tot
-                    end do
-                    ispsi_a=ispsi_a+nvctr_tot
-                 end do
-                 !then define the result
-                 if (ncplx == 1) then
-                    scpr(1)=scalprod(1,1)
-                 else if (ncplx == 2) then
-                    scpr(1)=scalprod(1,1)+scalprod(2,2)
-                    scpr(2)=scalprod(1,2)-scalprod(2,1)
-                 end if
-              write(*,'("<psi|H|psi> for kpt=,",i5," iat=",i5,"=>",2(f15.5,1x))')ikpt,iat,scpr
-                 write(*,*)'ispsi_a','ispsi_b','nvctr_tot',ispsi_a,ispsi_b,nvctr_tot
-               end do !ispinor
-            end do !iorb
-         end do !iat
-      end do loop_lr
-
-      !last k-point has been treated
-      if (ieorb == wfn%orbs%norbp) exit loop_kpt
-
-      ikpt=ikpt+1
-      ispsi_k=ispsi
-
-   end do  loop_kpt !ikpt
-
-   !if (.not. DistProjApply) then !TO BE REMOVED WITH NEW PROJECTOR APPLICATION
-   !   if (istart_ck-1 /= nlpspd%nprojel) &
-   !      &   stop 'incorrect once-and-for-all psp application'
-   !end if
-
-END SUBROUTINE debug_hpsi
+!!$subroutine debug_hpsi(wfn,at)!,proj_G,paw,nlpspd)
+!!$   use module_base
+!!$   use module_types
+!!$   implicit none
+!!$   !Arguments
+!!$   !type(nonlocal_psp_descriptors), intent(in) :: nlpspd
+!!$   type(DFT_wavefunction), intent(in) :: wfn
+!!$   !type(paw_objects),intent(in) :: paw
+!!$   type(atoms_data), intent(in) :: at
+!!$   !type(gaussian_basis),dimension(at%astruct%ntypes),intent(in)::proj_G !projectors in gaussian basis (for PAW)
+!!$   !Local variables
+!!$   integer :: ispsi_a,ispsi_b,ia,ib,iatype,ispinor
+!!$   integer :: nvctr_c,nvctr_f,nvctr_tot
+!!$   integer :: ncplx,nspinor
+!!$   !integer :: i,istart_j,jlmn,j_shell,j_l,j_m
+!!$   !integer :: mbseg_c,mbseg_f,mbvctr_c,mbvctr_f,istart_ck
+!!$   integer :: ikpt,ispsi_k,iat,ilr,ilr_skip,iorb
+!!$   integer :: isorb,ieorb,ispsi
+!!$   logical :: dosome
+!!$   real(gp),dimension(2) :: scpr
+!!$   real(gp) :: scalprod(2,2)
+!!$   real(dp) :: ddot
+!!$
+!!$   write(*,*)'Calculate <PSI|H|PSI> for debugging'
+!!$
+!!$   nvctr_c=wfn%Lzd%glr%wfd%nvctr_c
+!!$   nvctr_f=wfn%Lzd%glr%wfd%nvctr_f
+!!$   nvctr_tot=nvctr_c+7*nvctr_f
+!!$
+!!$   ikpt=wfn%orbs%iokpt(1)
+!!$
+!!$   ispsi_k=1
+!!$   loop_kpt: do
+!!$
+!!$      call orbs_in_kpt(ikpt,wfn%orbs,isorb,ieorb,nspinor)
+!!$
+!!$      loop_lr: do ilr=1,wfn%Lzd%nlr
+!!$         !do something only if at least one of the orbitals lives in the ilr
+!!$         dosome=.false.
+!!$         do iorb=isorb,ieorb
+!!$            dosome = (wfn%orbs%inwhichlocreg(iorb+wfn%orbs%isorb) == ilr)
+!!$            if (dosome) exit
+!!$         end do
+!!$         if (.not. dosome) cycle loop_lr
+!!$
+!!$      do iat=1,at%astruct%nat
+!!$           iatype=at%astruct%iatype(iat)
+!!$              ispsi=ispsi_k
+!!$            do iorb=isorb,ieorb
+!!$               if (wfn%orbs%inwhichlocreg(iorb+wfn%orbs%isorb) /= ilr) then
+!!$                  !increase ispsi to meet orbital index
+!!$                  ilr_skip=wfn%orbs%inwhichlocreg(iorb+wfn%orbs%isorb)
+!!$                  ispsi=ispsi+(wfn%Lzd%Llr(ilr_skip)%wfd%nvctr_c+7*wfn%Lzd%Llr(ilr_skip)%wfd%nvctr_f)*nspinor
+!!$                  cycle
+!!$               end if
+!!$
+!!$               !call plr_segs_and_vctrs(nlpspd%plr(iat),mbseg_c,mbseg_f,mbvctr_c,mbvctr_f)
+!!$               call ncplx_kpt(wfn%orbs%iokpt(iorb),wfn%orbs,ncplx)
+!!$               !loop over all the components of the wavefunction
+!!$               do ispinor=1,nspinor,ncplx
+!!$                 ispsi_a=ispsi
+!!$                 ispsi_b=ispsi
+!!$                 do ia=1,ncplx
+!!$                    do ib=1,ncplx
+!!$                       scalprod(ia,ib)=ddot(nvctr_tot,wfn%psi(ispsi_a),1,wfn%hpsi(ispsi_b),1)
+!!$                       ispsi_b=ispsi_b+nvctr_tot
+!!$                    end do
+!!$                    ispsi_a=ispsi_a+nvctr_tot
+!!$                 end do
+!!$                 !then define the result
+!!$                 if (ncplx == 1) then
+!!$                    scpr(1)=scalprod(1,1)
+!!$                 else if (ncplx == 2) then
+!!$                    scpr(1)=scalprod(1,1)+scalprod(2,2)
+!!$                    scpr(2)=scalprod(1,2)-scalprod(2,1)
+!!$                 end if
+!!$              write(*,'("<psi|H|psi> for kpt=,",i5," iat=",i5,"=>",2(f15.5,1x))')ikpt,iat,scpr
+!!$                 write(*,*)'ispsi_a','ispsi_b','nvctr_tot',ispsi_a,ispsi_b,nvctr_tot
+!!$               end do !ispinor
+!!$            end do !iorb
+!!$         end do !iat
+!!$      end do loop_lr
+!!$
+!!$      !last k-point has been treated
+!!$      if (ieorb == wfn%orbs%norbp) exit loop_kpt
+!!$
+!!$      ikpt=ikpt+1
+!!$      ispsi_k=ispsi
+!!$
+!!$   end do  loop_kpt !ikpt
+!!$
+!!$   !if (.not. DistProjApply) then !TO BE REMOVED WITH NEW PROJECTOR APPLICATION
+!!$   !   if (istart_ck-1 /= nlpspd%nprojel) &
+!!$   !      &   stop 'incorrect once-and-for-all psp application'
+!!$   !end if
+!!$
+!!$END SUBROUTINE debug_hpsi
 
 
 subroutine broadcast_kpt_objects(nproc, nkpts, ndata, data, ikptproc)

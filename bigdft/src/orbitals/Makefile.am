@@ -39,6 +39,7 @@ routines = $(CONV_SOURCES) \
 	convolut_simple_slab_k.f90 \
 	potential.f90 \
 	precondLinear.f90 \
+	rcov.f90 \
 	daubisf.f90
 
 liborbitals_a_SOURCES = $(mod_src) $(routines)

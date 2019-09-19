@@ -447,20 +447,20 @@ END SUBROUTINE gauss_to_daub
 !!@warning 
 !!  In this version, we dephase the projector to wrt the center of the gaussian
 !!  this should not have an impact on the results since the operator is unchanged
-subroutine gauss_to_daub_k(hgrid,kval,ncplx_w,ncplx_g,ncplx_k,&
+subroutine gauss_to_daub_k(hgrid,kval,ncplx_w,ncplx_k,&
      factor,gau_cen,gau_a,n_gau,&!no err, errsuc
      nstart,nmax,n_left,n_right,c,& 
      ww,nwork,periodic,gau_cut)      !added work arrays ww with dimension nwork
   use module_base
+  use f_arrays
   !use gaussians, only: mp_exp
   implicit none
   logical, intent(in) :: periodic
   integer, intent(in) :: n_gau,nmax,nwork,nstart
   integer, intent(in) :: ncplx_w !size of the ww matrix
-  integer, intent(in) :: ncplx_g !1 or 2 for simple or complex gaussians, respectively.
   integer, intent(in) :: ncplx_k !use 2 for k-points.
   real(gp), intent(in) :: hgrid,gau_cen,kval
-  real(gp),dimension(ncplx_g),intent(in)::factor,gau_a
+  type(f_scalar), intent(in) :: factor, gau_a
   real(wp), dimension(0:nwork,2,ncplx_w), intent(inout) :: ww 
   integer, intent(out) :: n_left,n_right
   real(wp), dimension(ncplx_w,0:nmax,2), intent(out) :: c
@@ -469,7 +469,7 @@ subroutine gauss_to_daub_k(hgrid,kval,ncplx_w,ncplx_g,ncplx_k,&
   character(len=*), parameter :: subname='gauss_to_daub_k'
   integer :: rightx,leftx,right_t,i0,i,k,length,j,icplx
   real(gp) :: a1,a2,z0,h,x,r,coeff,r2,rk,gcut
-  real(gp) :: fac(ncplx_g)
+  type(f_scalar) :: fac
   real(wp) :: func,cval,sval,cval2,sval2
   real(wp), dimension(:,:,:), allocatable :: cc
   integer, dimension(0:4) :: lefts,rights
@@ -483,10 +483,10 @@ subroutine gauss_to_daub_k(hgrid,kval,ncplx_w,ncplx_g,ncplx_k,&
 
   !rescale the parameters so that hgrid goes to 1.d0  
   !when calculating "r2" in gauss_to_scf 
-  a1=gau_a(1)/hgrid
-  if(ncplx_g==2) then
-    a2=gau_a(2)*hgrid*hgrid
-    cc = f_malloc((/ 1.to.ncplx_g, 0.to.nmax, 1.to.2 /),id='cc')
+  a1 = real(gau_a)/hgrid
+  a2 = imag(gau_a)*hgrid*hgrid
+  if(a2/=0._gp) then
+    cc = f_malloc0((/ 1.to.2, 0.to.nmax, 1.to.2 /),id='cc')
   end if
   i0=nint(gau_cen/hgrid) ! the array is centered at i0
   z0=gau_cen/hgrid-real(i0,gp)
@@ -501,11 +501,10 @@ subroutine gauss_to_daub_k(hgrid,kval,ncplx_w,ncplx_g,ncplx_k,&
   !print *,'a,right_t',a1,right_t,gau_a,hgrid
 
   !to rescale back the coefficients
-  fac(:)=hgrid**n_gau*sqrt(hgrid)*factor(:)
+  fac=hgrid**n_gau*sqrt(hgrid)*factor
 
   !initialise array
   c=0.0_gp
-  if(ncplx_g==2)cc=0.0_gp
 
   if (periodic) then
      !we expand the whole Gaussian in scfunctions and later fold one of its tails periodically
@@ -531,7 +530,7 @@ subroutine gauss_to_daub_k(hgrid,kval,ncplx_w,ncplx_g,ncplx_k,&
      n_left = n_left - nstart
      
      !loop for each complex component
-     if(ncplx_g==1) then
+     if(.not. allocated(cc)) then
         do icplx=1,ncplx_w
            ! non-periodic: no tails to fold
            !$omp parallel default(none) shared(length,icplx,n_left,c,ww) private(i)
@@ -560,12 +559,12 @@ subroutine gauss_to_daub_k(hgrid,kval,ncplx_w,ncplx_g,ncplx_k,&
   endif
 
 ! Apply factor:
-  if(ncplx_g==1) then
+  if(.not. allocated(cc)) then
      !c=fac(1)*c
-     call vscal(ncplx_w*(nmax+1)*2, fac(1), c(1,0,1), 1)
+     call vscal(ncplx_w*(nmax+1)*2, real(fac), c(1,0,1), 1)
   else
-     c(1,:,:)=fac(1)*cc(1,:,:)-fac(2)*cc(2,:,:)
-     c(2,:,:)=fac(1)*cc(2,:,:)+fac(2)*cc(1,:,:)
+     c(1,:,:)=real(fac)*cc(1,:,:)-imag(fac)*cc(2,:,:)
+     c(2,:,:)=real(fac)*cc(2,:,:)+imag(fac)*cc(1,:,:)
  
      call f_free(cc)
   end if
@@ -606,13 +605,13 @@ contains
     if (ncplx_w==1) then
       !no kpts and real gaussians
       call gauss_to_scf_1()
-    elseif(ncplx_k==2 .and. ncplx_g==1) then
+    elseif(ncplx_k==2 .and. .not. allocated(cc)) then
       !kpts and real gaussians
       call gauss_to_scf_2()
-    elseif(ncplx_k==1 .and. ncplx_g==2) then
+    elseif(ncplx_k==1 .and. allocated(cc)) then
       !no kpts and complex gaussians
       call gauss_to_scf_3()
-    elseif(ncplx_k==2 .and. ncplx_g==2) then
+    elseif(ncplx_k==2 .and. allocated(cc)) then
       !kpts and complex gaussians
       call gauss_to_scf_4()
     endif
@@ -948,7 +947,7 @@ contains
     !modification of the calculation.
     !at this stage the values of c are fixed to zero
     !print *,'ncplx',ncplx,n_left,n_right,nwork,length
-    if (ncplx_g == 1) then
+    if (.not. allocated(cc)) then
        do icplx=1,ncplx_w
           do i=n_left,n_right
              j=modulo(i,nmax+1)

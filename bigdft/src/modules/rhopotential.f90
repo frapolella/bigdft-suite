@@ -256,9 +256,9 @@ module rhopotential
        call timing(iproc,'Pot_after_comm','ON')
 
        if(Lzd%nlr > 1 .or. iflag==2) then !nlr>1 not enough to activate linear scaling (linear scaling with only one locreg is possible...)
-          ilrtable = f_malloc(orbs%norbp,id='ilrtable')
+          ilrtable = f_malloc0(orbs%norbp,id='ilrtable')
           !call f_zero(orbs%norbp*2,ilrtable(1,1))
-          ilrtable=0
+          !ilrtable=0
           ii=0
           do ispin=1,dpbox%nrhodim
               do iorb=1,orbs%norbp

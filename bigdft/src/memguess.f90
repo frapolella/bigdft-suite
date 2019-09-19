@@ -1098,7 +1098,8 @@ program memguess
        rxyz = f_malloc((/3,nat/),id='rxyz')
        on_which_atom = f_malloc(ntmb,id='on_which_atom')
        call f_open_file(iunit01, file=trim(coeff_file), binary=.false.)
-       call read_coeff_minbasis(iunit01, .true., iproc, norbks, norb_dummy, ntmb, coeff, eval, nat, rxyz)
+       ! will not work because if spin==2
+       call read_coeff_minbasis(iunit01, .true., iproc, norbks, norb_dummy, ntmb, nspin, coeff, eval, nat, rxyz)
        call f_close(iunit01)
        call f_open_file(iunit01, file=trim(kernel_file), binary=.false.)
        call read_linear_matrix_dense(iunit01, ntmb, nat, denskernel, on_which_atom=on_which_atom)
@@ -1189,7 +1190,8 @@ program memguess
        coeff_cat = f_malloc(ncategories,id='coeff_cat')
        eval = f_malloc(ntmb,id='eval')
        call f_open_file(iunit01, file=trim(coeff_file), binary=.false.)
-       call read_coeff_minbasis(iunit01, .true., iproc, norbks, norb_dummy, ntmb, coeff, eval, nat)
+       ! will not work because if spin==2
+       call read_coeff_minbasis(iunit01, .true., iproc, norbks, norb_dummy, ntmb, nspin, coeff, eval, nat)
        call f_close(iunit01)
        do iorb=1,norbks
            do icat=1,ncategories
@@ -2085,8 +2087,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    !call to_zero(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f*orbs%nspinor*orbs%norbp,hpsi)
 
    !convert the gaussians in wavelets
-   call gaussians_to_wavelets(iproc,nproc,Lzd%Glr%mesh,orbs,Lzd%Glr%d,&
-           hx,hy,hz,Lzd%Glr%wfd,G,gaucoeffs,psi)
+   call gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,gaucoeffs,psi)
 
    call f_free(gaucoeffs)
    call f_free_ptr(gbd_occ)

@@ -5,3 +5,10 @@ BigDFT\.Fragments module
     :members:
     :undoc-members:
     :show-inheritance:
+
+BigDFT\.Atom module
+-------------------
+.. automodule:: BigDFT.Atom
+    :members:
+    :undoc-members:
+    :show-inheritance:

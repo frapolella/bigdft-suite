@@ -143,7 +143,7 @@ subroutine num_segkeys_sphere(perx, pery, perz, n1, n2, n3, nl1glob, nl2glob, nl
   use module_defs
   use dynamic_memory
   implicit none
-  logical,intent(in) :: perx, pery, perz 
+  logical,intent(in) :: perx, pery, perz
   integer, intent(in) :: n1, n2, n3, nl1glob, nl2glob, nl3glob, nsegglob
   real(kind=8),intent(in) :: hx, hy, hz, locrad
   real(kind=8),dimension(3),intent(in) :: locregCenter
@@ -455,7 +455,7 @@ subroutine segkeys_Sphere(perx, pery, perz, n1, n2, n3, nl1glob, nl2glob, nl3glo
 
   nstartarr = f_malloc(0.to.nthread-1,id='nstartarr')
 
-  !can add openmp here too as segment always ends at end of y direction? 
+  !can add openmp here too as segment always ends at end of y direction?
   !problem is need nend value - can do a pre-scan to find seg value only as with init_collcom.
   !for now just do omp section
   !!cut=locrad**2
@@ -517,13 +517,13 @@ subroutine segkeys_Sphere(perx, pery, perz, n1, n2, n3, nl1glob, nl2glob, nl3glo
      ! a new segment, the following does not have to be done.
      inside = .false.
 
-     igridgloba=ii3*np+ii2*n1p1+1 
+     igridgloba=ii3*np+ii2*n1p1+1
      do i=i0,i1
         ii1=i+nl1glob
         dx=((ii1*hx)-locregCenter(1))**2
         i1l=ii1-nl1
         !igridpoint=igridpointa+i1l
-        igridglob=igridgloba+ii1 
+        igridglob=igridgloba+ii1
         inside=.false.
         do ij3=ijs3,ije3!-1,1
            jj3=ii3+ij3*(n3+1)
@@ -768,11 +768,11 @@ subroutine segkeys_Sphere(perx, pery, perz, n1, n2, n3, nl1glob, nl2glob, nl3glo
 END SUBROUTINE segkeys_Sphere
 
 
-!> Determines the the wavefunction descriptors,wfd, and fine grid upper limit of locreg 
+!> Determines the the wavefunction descriptors,wfd, and fine grid upper limit of locreg
 !! taking into account the pediodicity
-!!          
+!!
 !! @warning
-!!    We assign Llr%nfl and llr%nfu with respect to the origin of the local zone, like in determine_locreg. 
+!!    We assign Llr%nfl and llr%nfu with respect to the origin of the local zone, like in determine_locreg.
 subroutine determine_wfdSphere(ilr,nlr,Glr,hx,hy,hz,Llr)!,outofzone)
 
   use module_base
@@ -784,7 +784,7 @@ subroutine determine_wfdSphere(ilr,nlr,Glr,hx,hy,hz,Llr)!,outofzone)
   integer,intent(in) :: ilr,nlr
   type(locreg_descriptors),intent(in) :: Glr  ! Global grid descriptor
   real(kind=8),intent(in) :: hx, hy, hz
-  type(locreg_descriptors),dimension(nlr),intent(inout) :: Llr  ! Localization grid descriptors 
+  type(locreg_descriptors),dimension(nlr),intent(inout) :: Llr  ! Localization grid descriptors
 
   !Subroutine Array Arguments
   !  integer,dimension(3,nlr),intent(in) :: outofzone  ! array indicating the directions in which the locreg exceeds the Glr
@@ -847,7 +847,7 @@ subroutine determine_wfdSphere(ilr,nlr,Glr,hx,hy,hz,Llr)!,outofzone)
   !!      if (isdir(ii) > Gife(ii)) Lifs(ii) = max(isdir(ii),Gifs(ii)+period(ii))-isdir(ii)
   !!   else
   !!       Lifs(ii) = max(isdir(ii),Gifs(ii))-isdir(ii)
-  !!   end if 
+  !!   end if
   !!end do
 
 !!! Determine ending point of the fine grid in locreg
@@ -932,7 +932,7 @@ subroutine determine_wfdSphere(ilr,nlr,Glr,hx,hy,hz,Llr)!,outofzone)
   !keygloc_tmp = f_malloc((/ 2, (llr(ilr)%wfd%nseg_c+llr(ilr)%wfd%nseg_f) /),id='keygloc_tmp')
 
 !!$omp parallel default(private) &
-!!$omp shared(Glr,llr,hx,hy,hz,ilr,keygloc_tmp,perx,pery,perz)  
+!!$omp shared(Glr,llr,hx,hy,hz,ilr,keygloc_tmp,perx,pery,perz)
 !!$omp sections
 !!$omp section
 
@@ -963,7 +963,7 @@ subroutine determine_wfdSphere(ilr,nlr,Glr,hx,hy,hz,Llr)!,outofzone)
 !!!     llr(ilr)%wfd%keyglob(1:,llr(ilr)%wfd%nseg_c+min(1,llr(ilr)%wfd%nseg_f):), &
 !!!     llr(ilr)%wfd%keyvloc(llr(ilr)%wfd%nseg_c+min(1,llr(ilr)%wfd%nseg_f):), &
 !!!     llr(ilr)%wfd%keyvglob(llr(ilr)%wfd%nseg_c+min(1,llr(ilr)%wfd%nseg_f):), &
-!!!     keygloc_tmp(1:,llr(ilr)%wfd%nseg_c+min(1,llr(ilr)%wfd%nseg_f):))  
+!!!     keygloc_tmp(1:,llr(ilr)%wfd%nseg_c+min(1,llr(ilr)%wfd%nseg_f):))
 !!!!!$omp end sections
 !!!!!$omp end parallel
   call get_segkeys(perx, pery, perz, glr%d%n1, glr%d%n2, glr%d%n3, &
@@ -1071,7 +1071,7 @@ subroutine get_segkeys(perx, pery, perz, &
        keygglob(1,nseg_c+min(1,nseg_f)), &
        keyvloc(nseg_c+min(1,nseg_f)), &
        keyvglob(nseg_c+min(1,nseg_f)), &
-       keygloc_tmp(1,nseg_c+min(1,nseg_f)))  
+       keygloc_tmp(1,nseg_c+min(1,nseg_f)))
 
   call f_free(keygloc_tmp)
 
@@ -1079,10 +1079,10 @@ subroutine get_segkeys(perx, pery, perz, &
 
 end subroutine get_segkeys
 
-!> Determines the the wavefunction descriptors,wfd, and fine grid upper limit of locreg 
+!> Determines the the wavefunction descriptors,wfd, and fine grid upper limit of locreg
 !! taking into account the pediodicity
 !! @warning
-!!    We assign Llr%nfl and llr%nfu with respect to the origin of the local zone, like in determine_locreg. 
+!!    We assign Llr%nfl and llr%nfu with respect to the origin of the local zone, like in determine_locreg.
 subroutine determine_wfd_periodicity(ilr,nlr,Glr,Llr)!,outofzone)
 
   use module_base
@@ -1092,7 +1092,7 @@ subroutine determine_wfd_periodicity(ilr,nlr,Glr,Llr)!,outofzone)
   ! Subroutine Scalar Arguments
   integer,intent(in) :: ilr,nlr
   type(locreg_descriptors),intent(in) :: Glr  ! Global grid descriptor
-  type(locreg_descriptors),dimension(nlr),intent(inout) :: Llr  ! Localization grid descriptors 
+  type(locreg_descriptors),dimension(nlr),intent(inout) :: Llr  ! Localization grid descriptors
 
   !Subroutine Array Arguments
   !  integer,dimension(3,nlr),intent(in) :: outofzone  ! array indicating the directions in which the locreg exceeds the Glr
@@ -1432,7 +1432,7 @@ subroutine fracture_periodic_zone(nzones,Glr,Llr,outofzone,astart,aend)
   ! Subroutine Scalar Arguments
   integer,intent(in) :: nzones
   type(locreg_descriptors),intent(in) :: Glr  ! Global grid descriptor
-  type(locreg_descriptors),intent(in) :: Llr  ! Localization grid descriptors 
+  type(locreg_descriptors),intent(in) :: Llr  ! Localization grid descriptors
 
   !Subroutine Array Arguments
   integer,dimension(3),intent(in) :: outofzone  ! array indicating the directions in which the locreg exceeds the Glr
@@ -1444,9 +1444,9 @@ subroutine fracture_periodic_zone(nzones,Glr,Llr,outofzone,astart,aend)
   integer,dimension(3) :: alrs,alre,Gend,Gstart,period
 
   ! Start and end of Global region
-  Gstart(1) = Glr%ns1 
+  Gstart(1) = Glr%ns1
   Gstart(2) = Glr%ns2
-  Gstart(3) = Glr%ns3  
+  Gstart(3) = Glr%ns3
   Gend(1) = Glr%ns1 + Glr%d%n1
   Gend(2) = Glr%ns2 + Glr%d%n2
   Gend(3) = Glr%ns3 + Glr%d%n3
@@ -1574,7 +1574,7 @@ subroutine num_segkeys(n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3,logrid,mseg,mvctr)
   use dynamic_memory
   implicit none
   integer, intent(in) :: n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3
-  logical, dimension(0:n1,0:n2,0:n3), intent(in) :: logrid 
+  logical, dimension(0:n1,0:n2,0:n3), intent(in) :: logrid
   integer, intent(out) :: mseg,mvctr
   !local variables
   logical :: plogrid
@@ -1589,8 +1589,8 @@ subroutine num_segkeys(n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3,logrid,mseg,mvctr)
   mvctri=0
   nsrti=0
   nendi=0
-  !$omp do  
-  do i3=nl3,nu3 
+  !$omp do
+  do i3=nl3,nu3
      do i2=nl2,nu2
         plogrid=.false.
         do i1=nl1,nu1
@@ -1618,9 +1618,9 @@ subroutine num_segkeys(n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3,logrid,mseg,mvctr)
   nend=nend+nendi
   !$omp end critical
   !$omp end parallel
-  if (nend /= nsrt) then 
+  if (nend /= nsrt) then
      write(*,*)' ERROR: nend <> nsrt',nend,nsrt
-     stop 
+     stop
   endif
   mseg=nend
 
@@ -1634,7 +1634,7 @@ subroutine segkeys(n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3,logrid,mseg,keyg,keyv)
   use dynamic_memory
   implicit none
   integer, intent(in) :: n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3,mseg
-  logical, dimension(0:n1,0:n2,0:n3), intent(in) :: logrid  
+  logical, dimension(0:n1,0:n2,0:n3), intent(in) :: logrid
   integer, dimension(mseg), intent(out) :: keyv
   integer, dimension(2,mseg), intent(out) :: keyg
   !local variables
@@ -1648,7 +1648,7 @@ subroutine segkeys(n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3,logrid,mseg,keyg,keyv)
   nend=0
   n1p1=n1+1
   np=n1p1*(n2+1)
-  do i3=nl3,nu3 
+  do i3=nl3,nu3
      do i2=nl2,nu2
         plogrid=.false.
         do i1=nl1,nu1
@@ -1674,7 +1674,7 @@ subroutine segkeys(n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3,logrid,mseg,keyg,keyv)
         endif
      enddo
   enddo
-  if (nend /= nsrt) then 
+  if (nend /= nsrt) then
      write(*,*) 'nend , nsrt',nend,nsrt
      stop 'nend <> nsrt'
   endif
@@ -1735,8 +1735,8 @@ subroutine fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,  &
      !$omp shared(nl3, nu3, nl2, nu2, nl1, nu1, logrid) &
      !$omp private(i3, i2, i1)
      !$omp do schedule(static)
-     do i3=nl3,nu3 
-        do i2=nl2,nu2 
+     do i3=nl3,nu3
+        do i2=nl2,nu2
            do i1=nl1,nu1
               logrid(i1,i2,i3)=.false.
            enddo
@@ -1809,9 +1809,9 @@ subroutine fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,  &
         nbox(END_,i)=min(nbox(END_,i),mesh%ndims(i)+(mesh%ndims(i)-1)/2)
      end do
 
-!!$     ml1=ceiling((rxyz(1,iiat)-rad)/hx - eps_mach)  
-!!$     ml2=ceiling((rxyz(2,iiat)-rad)/hy - eps_mach)   
-!!$     ml3=ceiling((rxyz(3,iiat)-rad)/hz - eps_mach)   
+!!$     ml1=ceiling((rxyz(1,iiat)-rad)/hx - eps_mach)
+!!$     ml2=ceiling((rxyz(2,iiat)-rad)/hy - eps_mach)
+!!$     ml3=ceiling((rxyz(3,iiat)-rad)/hz - eps_mach)
 !!$     mu1=floor((rxyz(1,iiat)+rad)/hx + eps_mach)
 !!$     mu2=floor((rxyz(2,iiat)+rad)/hy + eps_mach)
 !!$     mu3=floor((rxyz(3,iiat)+rad)/hz + eps_mach)
@@ -1827,8 +1827,8 @@ subroutine fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,  &
 !!$     !print *,'limitold',ml3,mu3,i3s,i3e
 !!$     !print *,'limitnew',nbox(:,3)
 !!$
-
-     bit=box_iter(mesh,nbox=nbox+1) !add here a plus one for the convention of ndims
+     nbox=nbox+1 !add here a plus one for the convention of ndims
+     bit=box_iter(mesh,nbox)
 
      !split the iterator for openmp parallelisation
      !$omp parallel firstprivate(bit) private(ithread)
@@ -1837,13 +1837,13 @@ subroutine fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,  &
      !$ call box_iter_split(bit,nthread,ithread)
      call fill_logrid_with_spheres(bit,rxyz(1,iiat),rad,logrid)
      !$ call box_iter_merge(bit)
-     !$omp end parallel  
+     !$omp end parallel
 
 !!$     call fill_logrid_with_spheres(bit,rxyz(1,iiat),rad,logrid_tmp)
 !!$
-!!$        ml1=ceiling((rxyz(1,iiat)-rad)/hx - eps_mach)  
-!!$        ml2=ceiling((rxyz(2,iiat)-rad)/hy - eps_mach)   
-!!$        ml3=ceiling((rxyz(3,iiat)-rad)/hz - eps_mach)   
+!!$        ml1=ceiling((rxyz(1,iiat)-rad)/hx - eps_mach)
+!!$        ml2=ceiling((rxyz(2,iiat)-rad)/hy - eps_mach)
+!!$        ml3=ceiling((rxyz(3,iiat)-rad)/hz - eps_mach)
 !!$        mu1=floor((rxyz(1,iiat)+rad)/hx + eps_mach)
 !!$        mu2=floor((rxyz(2,iiat)+rad)/hy + eps_mach)
 !!$        mu3=floor((rxyz(3,iiat)+rad)/hz + eps_mach)
@@ -1910,7 +1910,7 @@ subroutine fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,  &
 !!$              do i1=i1s,i1e
 !!$                 j1=modulo(i1,n1+1)
 !!$                 dx=real(i1,gp)*hx-rxyz(1,iiat)
-!!$                 if (dx**2+dy2pdz2 <= radsq) then 
+!!$                 if (dx**2+dy2pdz2 <= radsq) then
 !!$                    logrid(j1,j2,j3)=.true.
 !!$                 endif
 !!$!!!                 if ((logrid(j1,j2,j3) .and. .not. logrid_tmp(j1,j2,j3)) .and. j3==0) then
@@ -1934,7 +1934,7 @@ subroutine fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,  &
 !!$
 !!$
 !!$  call f_assert(all(logrid .eqv. logrid_tmp),'logrid')
- 
+
   call f_release_routine()
 
 END SUBROUTINE fill_logrid

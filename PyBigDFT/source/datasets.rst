@@ -5,3 +5,6 @@ The Datasets module
     :members:
     :undoc-members:
     :show-inheritance:
+
+    .. autoclass:: Dataset
+       :inherited-members:

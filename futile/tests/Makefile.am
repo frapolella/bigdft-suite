@@ -14,7 +14,7 @@ nodist_python_PYTHON = fldiff_yaml.py report.py
 dist_python_DATA = yaml_hl.cfg yaml_hl_remarks.cfg
 
 #Used by jupyter notebooks
-pytest_DATA = test_input_variables_definition.yaml test-input.yaml
+#pytest_DATA = test_input_variables_definition.yaml test-input.yaml
 pytestdir = .
 
 #remove some files in order to create it with the right path (possible to use nodist option)

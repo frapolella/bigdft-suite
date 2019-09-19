@@ -12,6 +12,7 @@
 !! Spherical harmonics are used in the cartesian form
 module gaussians
   use module_base
+  use f_arrays
   implicit none
   private
 
@@ -58,12 +59,12 @@ module gaussians
      integer :: discretization_method=RADIAL_COLLOCATION !<should be either RADIAL_COLLOCATION or MULTIPOLE_PRESERVING_COLLOCATION
      integer :: nterms=0
      integer :: mp_isf=0 !< family of the interpolating scaling fucntions used for the multipole preserving approach
-     real(gp), dimension(NTERM_MAX_RS) :: factors=0.0_gp
+     type(f_scalar), dimension(NTERM_MAX_RS) :: factors
      integer, dimension(3,NTERM_MAX_RS) :: lxyz=0
      integer, dimension(NTERM_MAX_RS) :: pows=0 !<powers of r
      real(gp), dimension(3) :: rxyz=0.0_gp
-     real(gp) :: exponent=0.0_gp
-     real(gp) :: sigma=0.0_gp
+     type(f_scalar) :: exponent
+     type(f_scalar) :: sigma
      real(gp) :: cutoff=0.0_gp
      real(dp), dimension(:), pointer :: mpx=>null(),mpy=>null(),mpz=>null()
   end type gaussian_real_space
@@ -110,7 +111,7 @@ contains
 
   !here the different treatment of the gaussian for multipole preserving can be triggered
   !pure
-  function gaussian_radial_value(g,rxyz,bit,ider) result(f)
+  function gaussian_radial_value(g,rxyz,bit,ider) result(fr)
     use numerics
     use box
     use multipole_preserving
@@ -120,11 +121,13 @@ contains
     type(gaussian_real_space), intent(in) :: g
     type(box_iterator) :: bit
     integer, intent(in), optional :: ider
-    real(gp) :: f
+    real(gp) :: fr
     !local variables
     logical :: domp
     integer :: i,ider_,pow
-    real(gp) :: tt,tt0,tt1,r2,r,val,fe
+    real(gp) :: rexpo_r, rexpo_i
+    real(gp) :: r2,r,val
+    type(f_scalar) :: fe, tt, f, tt0, tt1
     real(gp), dimension(3) :: vect, rclosest
     integer, dimension(3) :: itmp
 
@@ -157,7 +160,10 @@ contains
        r2=square_gd(bit%mesh%dom,bit%tmp)
        !bit%tmp=closest_r(bit%mesh,bit%rxyz,rxyz)
        !r2=square_gd(bit%mesh,bit%tmp)*g%exponent
-       fe=safe_exp(-r2*g%exponent,underflow=1.e-120_f_double)
+       rexpo_r = -r2 * real(g%exponent)
+       rexpo_i = -r2 * imag(g%exponent)
+       fe=safe_exp(rexpo_r,underflow=1.e-120_f_double) * &
+            & f_scalar(cos(rexpo_i), sin(rexpo_i))
        !rclosest = closest_r(bit%mesh,bit%rxyz,rxyz)
        vect=rxyz_ortho(bit%mesh%dom,bit%tmp)
        ! ATTENTION: Thanks to the projector test Giuseppe detected a segmentation fault when g%pows /= 0 and the size of
@@ -173,8 +179,6 @@ contains
           end do
           f=fe*tt
        else if (sum(abs(g%pows(:))) /= 0) then
-          tt0=0.0_gp
-          tt1=0.0_gp
           do i=1,g%nterms
              !this should be in absolute coordinates
              tt0=tt0+g%factors(i)*r2**g%pows(i)
@@ -216,6 +220,7 @@ contains
      f=-g%exponent*f
     end if
 
+    fr = real(f)
   end function gaussian_radial_value
 
   !> Calculate the value of the gaussian described by a sum of spherical harmonics of s-channel with
@@ -246,7 +251,7 @@ contains
     fe = gaussian_radial_value(g,rxyz(1),bit)
     f = (rhoc(1)+r2*rhoc(2)+r2**2*rhoc(3)+r2**3*rhoc(4))*fe
     if (ider ==1) then !first derivative with respect to r2
-       f=-g%exponent*f+(rhoc(2)+2.0_gp*r2*rhoc(3)+3.0_gp*r2**2*rhoc(4))*fe
+       f=-real(g%exponent)*f+(rhoc(2)+2.0_gp*r2*rhoc(3)+3.0_gp*r2**2*rhoc(4))*fe
     end if
 
   end function spherical_times_gaussian
@@ -285,11 +290,11 @@ contains
     implicit none
     integer, intent(in) :: nA,nB
     real(gp), dimension(nA), intent(in) :: facA
-    real(gp), dimension(nB), intent(in) :: facB
+    type(f_scalar), dimension(nB), intent(in) :: facB
     integer, dimension(3,nA), intent(in) :: lxyzA
     integer, dimension(3,nB), intent(in) :: lxyzB
     integer, intent(out) :: nC
-    real(gp), dimension(NTERM_MAX_RS), intent(out) :: facC
+    type(f_scalar), dimension(NTERM_MAX_RS), intent(out) :: facC
     integer, dimension(3,NTERM_MAX_RS), intent(out) :: lxyzC
     !local variables
     integer :: iA,iB
@@ -316,7 +321,8 @@ contains
     integer, dimension(3,nterms), intent(in) :: lxyz
     !local variables
     integer :: nterms_tmp,nC,iterm
-    real(gp), dimension(NTERM_MAX_RS) :: factors_tmp,facC
+    real(gp), dimension(NTERM_MAX_RS) :: factors_tmp
+    type(f_scalar), dimension(NTERM_MAX_RS) :: facC
     integer, dimension(3,NTERM_MAX_RS) :: lxyz_tmp,lxyzC
 
     call nullify_gaussian_real_space(g)
@@ -341,7 +347,7 @@ contains
        do iterm=1,nterms
           call expand_r2_power(pows(iterm),factors_tmp,lxyz_tmp,nterms_tmp)
           call multiply_separable_terms(nterms_tmp,factors_tmp,lxyz_tmp,&
-               nterms,factors,lxyz,nC,facC,lxyzC)
+               nterms,f_scalar(1._gp, 0._gp) * factors,lxyz,nC,facC,lxyzC)
           g%factors(g%nterms+1:g%nterms+nC)=facC(1:nC)
           g%lxyz(:,g%nterms+1:g%nterms+nC)=lxyzC(:,1:nC)
           g%nterms=g%nterms+nC
@@ -367,7 +373,7 @@ contains
     !we might increase the box in each direction for multipole preserving and pass such box to the set_nbox routine
     call box_iter_set_nbox(bit,nbox=nbox)
     if (g%discretization_method==MULTIPOLE_PRESERVING_COLLOCATION)&
-         call mp_gaussian_workarrays(g%nterms,nbox,g%exponent,g%lxyz,rxyz+bit%oxyz,bit%mesh%hgrids)
+         call mp_gaussian_workarrays(g%nterms,nbox,abs(g%exponent),g%lxyz,rxyz+bit%oxyz,bit%mesh%hgrids)
   end subroutine set_box_around_gaussian
 
   !> set the nbox necessary for the Gaussian.
@@ -512,7 +518,7 @@ contains
     real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx_p,2*iter%l-1), intent(out) :: psi
     real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx_p,2*iter%l-1), intent(out) :: proj_tmp
 
-    real(gp), dimension(G%ncplx) :: coeff, expo
+    type(f_scalar) :: coeff, expo
 
     ! Loop on contraction, treat the first gaussian separately for performance reasons.
     if (gaussian_iter_next_gaussian(G, iter, coeff, expo)) &
@@ -540,14 +546,14 @@ contains
     integer, intent(in) :: ndims(3)
     integer, intent(in) :: idir,l,i,ncplx_k,ncplx_g
     real(gp), intent(in) :: rpaw
-    real(gp),dimension(ncplx_g),intent(in)::gau_a,factor
+    type(f_scalar),intent(in)::gau_a,factor
     real(gp), dimension(3), intent(in) :: rxyz, hgrids, kpoint
     type(workarrays_projectors),intent(inout) :: wpr
     real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f, ncplx_k, 2*l-1), intent(out) :: proj
     !Local variables
     integer, parameter :: nterm_max = 20
     integer :: iterm
-    real(gp), dimension(ncplx_g) :: gau_c
+    real(gp), dimension(ncplx_g) :: gau_c, gau_b, fac_b
     integer, dimension(2*l-1) :: nterms
     integer, dimension(nterm_max,3,2*l-1) :: lxyz
     real(gp), dimension(ncplx_g,nterm_max,2*l-1) :: factors
@@ -557,28 +563,12 @@ contains
 
     call ylm_coefficients_new(ylm, i, l - 1)
 
-    if (ncplx_g > 1) then
-       call get_projector_coeffs(ncplx_g,l,i,idir,nterm_max,factor,gau_a,&
-            nterms,lxyz,gau_c,factors)
-    end if
-
     !start of the projectors expansion routine
     do while(ylm_coefficients_next_m(ylm))
-       if (ncplx_g == 1) then
-          g = ylm_coefficients_to_gaussian(ylm, factor(1), gau_a(1), idir, 0)
-          do iterm = 1, g%nterms
-             lxyz(iterm, 1, ylm%m) = g%lxyz(1, iterm)
-             lxyz(iterm, 2, ylm%m) = g%lxyz(2, iterm)
-             lxyz(iterm, 3, ylm%m) = g%lxyz(3, iterm)
-             factors(1, iterm, ylm%m) = g%factors(iterm)
-          end do
-          nterms(ylm%m) = g%nterms
-          gau_c = g%sigma
-       end if
-       call crtproj(geocode,nterms(ylm%m),0,0,0,ndims(1) - 1,ndims(2) - 1,ndims(3) - 1,&
+       g = ylm_coefficients_to_gaussian(ylm, factor, gau_a, idir, 0)
+       call crtproj(geocode,0,0,0,ndims(1) - 1,ndims(2) - 1,ndims(3) - 1,&
             hgrids(1),hgrids(2),hgrids(3),kpoint(1),kpoint(2),kpoint(3),&
-            ncplx_g,ncplx_k,gau_c,factors(1,1,ylm%m),rxyz(1),rxyz(2),rxyz(3),&
-            lxyz(1,1,ylm%m),lxyz(1,2,ylm%m),lxyz(1,3,ylm%m),&
+            ncplx_k,g,rxyz(1),rxyz(2),rxyz(3),&
             wfd%nvctr_c,wfd%nvctr_f,wfd%nseg_c,wfd%nseg_f,wfd%keyvglob,wfd%keyglob,&
             proj(1,1,ylm%m),wpr,rpaw)
     enddo
@@ -603,15 +593,8 @@ contains
     integer, intent(in), optional :: mp_order
 
     !local variables
-    integer, parameter :: nterm_max=20 !if GTH nterm_max=4 (this value should go in a module)
-    real(gp), dimension(G%ncplx) :: coeff, expo
-    real(gp), dimension(G%ncplx) :: sigma_and_expo
-    integer, dimension(2*iter%l-1) :: nterms
-    integer, dimension(nterm_max,3,2*iter%l-1) :: lxyz
-    real(gp), dimension(G%ncplx,nterm_max,2*iter%l-1) :: factors
-    integer, dimension(nterm_max) :: zero_v1
-    integer, dimension(3,nterm_max) :: lxyz_gau
-    integer :: iterm, i
+    type(f_scalar) :: coeff, expo
+    integer :: i
     type(gaussian_real_space) :: grs
     real(gp), dimension(3) :: oxyz
     type(box_iterator) :: bit
@@ -619,7 +602,6 @@ contains
     type(ylm_coefficients) :: ylm
 
     call f_zero(psi)
-    call f_zero(zero_v1)
     call ylm_coefficients_new(ylm, iter%n, iter%l - 1)
 
     do while(ylm_coefficients_next_m(ylm))
@@ -627,29 +609,10 @@ contains
 
        iterG = iter
        do while (gaussian_iter_next_gaussian(G, iterG, coeff, expo))
-          !call gaussian_real_space_set(g,sqrt(onehalf/expo(1)),nterms(m),factors(1,1,m),lxyz(1,1,m))
-          if (G%ncplx > 1) then
-             ! Need to port the ylm code for derivatives or complex.
-             call get_projector_coeffs(G%ncplx, iter%l, iter%n, ider, nterm_max, &
-                  & coeff, expo, nterms, lxyz, sigma_and_expo, factors)
-             do iterm = 1, nterms(ylm%m)
-                do i = 1, 3
-                   lxyz_gau(i, iterm) = lxyz(iterm, i, ylm%m)
-                end do
-             end do
-             if (present(mp_order)) then
-                call gaussian_real_space_set(grs, sigma_and_expo(1), nterms(ylm%m), &
-                     & factors(1,1,ylm%m), lxyz_gau, zero_v1, mp_order)
-             else
-                call gaussian_real_space_set(grs, sigma_and_expo(1), nterms(ylm%m), &
-                     & factors(1,1,ylm%m), lxyz_gau, zero_v1, 0)
-             end if
+          if (present(mp_order)) then
+             grs = ylm_coefficients_to_gaussian(ylm, coeff, expo, ider, mp_order)
           else
-             if (present(mp_order)) then
-                grs = ylm_coefficients_to_gaussian(ylm, coeff(1), expo(1), ider, mp_order)
-             else
-                grs = ylm_coefficients_to_gaussian(ylm, coeff(1), expo(1), ider, 0)
-             end if
+             grs = ylm_coefficients_to_gaussian(ylm, coeff, expo, ider, 0)
           end if
           !we should modify the offset of the iterator
           !by also including nsi inside
@@ -658,7 +621,7 @@ contains
                & cell_r(lr%mesh, lr%nsi3 + 1, 3)]
           bit = lr%bit !use here the real space mesh of the projector locreg
           call three_dimensional_density(bit, grs, sqrt(lr%mesh%volume_element), &
-               & rxyz - oxyz - bit%oxyz, projector_real)
+               & rxyz - oxyz, projector_real)
        end do
        call isf_to_daub(lr, w, projector_real, psi(1,1,ylm%m))
        !print *,'testRS:',sum(projector_real**2),sum(psi(:,:,ylm%m)**2)
@@ -810,6 +773,11 @@ contains
     !local variables
     integer, dimension(nat) :: nshell
     integer :: iat, l, i, ishell, iexpo
+    real(gp) :: fgamma, fpi, sigma
+    integer, dimension(3), parameter :: np0 = (/ 1, 3*5, 3*5*7*9 /)
+    integer, dimension(3), parameter :: np1 = (/ 1, 5*7, 5*7*9*11 /)
+    integer, dimension(3), parameter :: np2 = (/ 1, 7*9, 7*9*11*13 /)
+    integer, dimension(3), parameter :: np3 = (/ 1, 9*11, 9*11*13*15 /)
 
     call f_routine(id='gaussian_basis_from_psp')
     ! Build nshell from psppar.
@@ -853,7 +821,28 @@ contains
           do i=1,3 !generic case, also for HGHs (for GTH it will stop at i=2)
              if (psppar(l,i,iatyp(iat)) /= 0.0_gp) then
                 G%sd(EXPO_,iexpo)  = 0.5_gp/(psppar(l,0,iatyp(iat))**2)
-                G%sd(COEFF_,iexpo) = 1._gp
+
+                ! Compute here the factor term from HGH paper
+                sigma = 1._gp / sqrt(2._gp * G%sd(EXPO_,iexpo))
+                fpi=0.7511255444649425_gp ! pi^-1/4
+                fgamma=2.0_gp*fpi/(sqrt(sigma)**(2*(l-1)+4*i-1))
+                fgamma = fgamma * 2. ** (0.5_gp * (l-1) + i - 1)
+                select case(l)
+                case(1)
+                   fgamma = fgamma / 1._gp
+                   fgamma = fgamma / sqrt(real(np0(i), gp))
+                case(2)
+                   fgamma = fgamma / sqrt(3._gp)
+                   fgamma = fgamma / sqrt(real(np1(i), gp))
+                case(3)
+                   fgamma = fgamma / sqrt(3._gp * 5._gp)
+                   fgamma = fgamma / sqrt(real(np2(i), gp))
+                case(4)
+                   fgamma = fgamma / sqrt(3._gp * 5._gp * 7._gp)
+                   fgamma = fgamma / sqrt(real(np3(i), gp))
+                end select
+
+                G%sd(COEFF_,iexpo) = fgamma
                 iexpo = iexpo + 1
              end if
           end do
@@ -985,7 +974,7 @@ contains
     implicit none
     type(gaussian_basis_new), intent(in) :: G
     type(gaussian_basis_iter), intent(inout) :: iter
-    real(gp), dimension(G%ncplx), intent(out), optional :: coeff, expo
+    type(f_scalar), intent(out), optional :: coeff, expo
     logical :: gaussian_iter_next_gaussian
 
     gaussian_iter_next_gaussian = .false.
@@ -993,10 +982,10 @@ contains
     if (iter%idoc >= iter%ndoc) return
 
     iter%idoc  = iter%idoc + 1
-    coeff(1) = G%sd(G%ncplx * (COEFF_ - 1) + 1, iter%iexpo + iter%idoc)
-    expo(1)  = G%sd(G%ncplx * (EXPO_ - 1) + 1, iter%iexpo + iter%idoc)
-    coeff(G%ncplx) = G%sd(G%ncplx * (COEFF_ - 1) + G%ncplx, iter%iexpo + iter%idoc)
-    expo(G%ncplx)  = G%sd(G%ncplx * (EXPO_ - 1) + G%ncplx, iter%iexpo + iter%idoc)
+    coeff = G%sd(G%ncplx * (COEFF_ - 1) + 1:G%ncplx * (COEFF_ - 1) + G%ncplx, &
+         & iter%iexpo + iter%idoc)
+    expo  = G%sd(G%ncplx * (EXPO_ - 1) + 1:G%ncplx * (EXPO_ - 1) + G%ncplx, &
+         &iter%iexpo + iter%idoc)
     gaussian_iter_next_gaussian = .true.
   end function gaussian_iter_next_gaussian
 
@@ -2381,67 +2370,35 @@ contains
     implicit none
     type(gaussian_real_space) :: g
     type(ylm_coefficients), intent(in) :: ylm
-    real(gp), intent(in) :: expo, coeff
+    type(f_scalar), intent(in) :: expo, coeff
     integer, intent(in) :: idir, mp_isf_order
 
     !local variables
-    real(gp) :: fgamma, fpi, fder
+    real(gp) :: fder
     integer :: offset, nC, nterms_tmp, iterm, der(3), sder(3), ider
-    real(gp), dimension(NTERM_MAX_RS) :: factors_tmp,facC
+    real(gp), dimension(NTERM_MAX_RS) :: factors_tmp
+    type(f_scalar), dimension(NTERM_MAX_RS) :: facC
     integer, dimension(3,NTERM_MAX_RS) :: lxyz_tmp,lxyzC
-    integer, dimension(3), parameter :: np0 = (/ 1, 3*5, 3*5*7*9 /)
-    integer, dimension(3), parameter :: np1 = (/ 1, 5*7, 5*7*9*11 /)
-    integer, dimension(3), parameter :: np2 = (/ 1, 7*9, 7*9*11*13 /)
-    integer, dimension(3), parameter :: np3 = (/ 1, 9*11, 9*11*13*15 /)
 
+    integer, parameter :: nterm_max = 20
+    real(gp), dimension(2) :: gau_c, gau_b, fac_b
+    integer, dimension(2*ylm%l+1) :: nterms
+    integer, dimension(nterm_max,3,2*ylm%l+1) :: lxyz
+    real(gp), dimension(2,nterm_max,2*ylm%l+1) :: factors
+    
     call nullify_gaussian_real_space(g)
-    g%sigma = 1._gp / sqrt(2._gp * expo)
+    g%sigma = f_scalar(1._gp / sqrt(2._gp * real(expo)), imag(expo))
     g%exponent = expo
-    g%cutoff = 10.0_gp * g%sigma
+    g%cutoff = 10.0_gp * abs(g%sigma)
     g%mp_isf = mp_isf_order
     if (mp_isf_order >0) g%discretization_method=MULTIPOLE_PRESERVING_COLLOCATION
     !g%discretization_method=MULTIPOLE_PRESERVING_COLLOCATION !to do the tests
-
-    fpi=0.7511255444649425_gp ! pi^-1/4
-    fgamma=2.0_gp*fpi/(sqrt(g%sigma)**(2*ylm%l+4*ylm%n-1))*coeff
-    fgamma = fgamma * 2. ** (0.5_gp * ylm%l + ylm%n - 1)
-    select case(ylm%l)
-    case(0)
-       fgamma = fgamma / 1._gp
-       fgamma = fgamma / sqrt(real(np0(ylm%n), gp))
-    case(1)
-       fgamma = fgamma / sqrt(3._gp)
-       fgamma = fgamma / sqrt(real(np1(ylm%n), gp))
-    case(2)
-       fgamma = fgamma / sqrt(3._gp * 5._gp)
-       fgamma = fgamma / sqrt(real(np2(ylm%n), gp))
-    case(3)
-       fgamma = fgamma / sqrt(3._gp * 5._gp * 7._gp)
-       fgamma = fgamma / sqrt(real(np3(ylm%n), gp))
-    end select
-    ider = 0
-    fder = 1._gp
-    der = [0,0,0]
-    sder = [0,0,0]
-    if (idir > 0) then
-       ider = mod(idir - 1, 3) + 1
-       fder = 1._gp / (-g%sigma ** 2._gp)
-       der(ider) = 1
-       select case(idir)
-       case(4,9)
-          sder(1) = 1
-       case(5,7)
-          sder(2) = 1
-       case(6,8)
-          sder(3) = 1
-       end select
-    end if
 
     offset = sum(ylm%ntpd(1:ylm%m - 1))
     select case(g%discretization_method)
     case(RADIAL_COLLOCATION)
        g%nterms=ylm%ntpd(ylm%m)
-       g%factors(1:g%nterms)=ylm%ftpd(offset + 1:offset + g%nterms) * fgamma
+       g%factors(1:g%nterms)=coeff * ylm%ftpd(offset + 1:offset + g%nterms)
        g%lxyz(:,1:g%nterms)=ylm%pow(:, offset + 1:offset + g%nterms)
        g%pows(1:g%nterms)=0
     case(MULTIPOLE_PRESERVING_COLLOCATION)
@@ -2451,7 +2408,7 @@ contains
        do iterm=1,ylm%ntpd(ylm%m)
           call expand_r2_power(0,factors_tmp,lxyz_tmp,nterms_tmp)
           call multiply_separable_terms(nterms_tmp,factors_tmp,lxyz_tmp,&
-               ylm%ntpd(ylm%m),ylm%ftpd(offset + 1:offset + g%nterms) * fgamma,&
+               ylm%ntpd(ylm%m),coeff * ylm%ftpd(offset + 1:offset + g%nterms),&
                ylm%pow(:, offset + 1:offset + g%nterms),nC,facC,lxyzC)
           g%factors(g%nterms+1:g%nterms+nC)=facC(1:nC)
           g%lxyz(:,g%nterms+1:g%nterms+nC)=lxyzC(:,1:nC)
@@ -2459,6 +2416,19 @@ contains
        end do
     end select
     if (idir > 0) then
+       ider = mod(idir - 1, 3) + 1
+       fder = -1._gp / (real(g%sigma) ** 2._gp)
+       der = [0,0,0]
+       der(ider) = 1
+       sder = [0,0,0]
+       select case(idir)
+       case(4,9)
+          sder(1) = 1
+       case(5,7)
+          sder(2) = 1
+       case(6,8)
+          sder(3) = 1
+       end select
        nC = g%nterms
        ! Add terms coming from the derivative of r^(l+2(n-1)).(spherical harmonics).
        do iterm = 1, g%nterms

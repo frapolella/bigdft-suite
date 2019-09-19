@@ -42,7 +42,6 @@ libmodules_a_SOURCES = ab7_mixing.f90 \
 	types.f90 \
 	input.f90 \
 	interfaces.f90 \
-	private_api.f90 \
 	module_lj.f90 \
 	module_morse_bulk.f90 \
 	module_lenosky_si.f90 \
@@ -98,7 +97,6 @@ if CAPITALIZE
 modules = MODULE_TYPES.@MODULE_EXT@ \
 	MODULE_MIXING.@MODULE_EXT@ \
 	MODULE_INTERFACES.@MODULE_EXT@ \
-	MODULE_PRIVATE_API.@MODULE_EXT@ \
 	MODULE_INPUT.@MODULE_EXT@ \
 	BIGDFT_API.@MODULE_EXT@ \
 	VDWCORRECTION.@MODULE_EXT@ \
@@ -154,7 +152,6 @@ else
 modules = module_types.@MODULE_EXT@ \
 	module_mixing.@MODULE_EXT@ \
 	module_interfaces.@MODULE_EXT@ \
-	module_private_api.@MODULE_EXT@ \
 	module_input.@MODULE_EXT@ \
 	bigdft_api.@MODULE_EXT@ \
 	vdwcorrection.@MODULE_EXT@ \

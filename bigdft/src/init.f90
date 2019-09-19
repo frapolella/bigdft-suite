@@ -860,120 +860,120 @@ contains
 end subroutine input_wf_memory_history_2
 
 
-subroutine input_wf_memory_history(iproc,orbs,atoms,wfn_history,istep_history,oldpsis,rxyz,Lzd,psi)
-  use module_base
-  use module_types
-  use yaml_output
-  implicit none
-  integer, intent(in) :: iproc,wfn_history
-  type(atoms_data), intent(in) :: atoms
-  real(gp), dimension(3, atoms%astruct%nat), intent(in) :: rxyz
-  type(local_zone_descriptors),intent(in) :: lzd
-  type(orbitals_data), intent(in) :: orbs
-  type(old_wavefunction), dimension(0:wfn_history+1), intent(inout) :: oldpsis
-  integer, intent(inout) :: istep_history
-  real(wp), dimension(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f,orbs%nspinor*orbs%norbp), intent(out) :: psi
-  !local variables
-  character(len=*), parameter :: subname='input_wf_memory_history'
-  integer :: istep,jstep,nvctr
-  real(wp), dimension(:,:), allocatable :: psi_tmp
-  real(gp), dimension(3:9) :: kappa,alpha
-  real(gp), dimension(0:9,3:9) :: c
-
-  !set the coefficients
-  c=0.0_gp
-  kappa(3)=1.69_gp
-  kappa(4)=1.75_gp
-  kappa(5)=1.82_gp
-  kappa(6)=1.84_gp
-  kappa(7)=1.86_gp
-  kappa(8)=1.88_gp
-  kappa(9)=1.89_gp
-
-  alpha(3)=150.e-3_gp
-  alpha(4)=57.e-3_gp
-  alpha(5)=18.e-3_gp
-  alpha(6)=5.5e-3_gp
-  alpha(7)=1.6e-3_gp
-  alpha(8)=.44e-3_gp
-  alpha(9)=.12e-3_gp
-
-  c(0:3,3)=alpha(3)*(/-2._gp,3._gp,0._gp,-1._gp /)
-  c(0:4,4)=alpha(4)*(/-3._gp,6._gp,-2._gp,-2._gp,1._gp /)
-  c(0:5,5)=alpha(5)*(/-6._gp,14._gp,-8._gp,-3._gp,4._gp,-1._gp /)
-  c(0:6,6)=alpha(6)*(/-14._gp,36._gp,-27._gp,-2._gp,12._gp,-6._gp,1._gp /)
-  c(0:7,7)=alpha(7)*(/-36._gp,99._gp,-88._gp,11._gp,32._gp,-25._gp,8._gp,-1._gp /)
-  c(0:8,8)=alpha(8)*(/-99._gp,286._gp,-286._gp,78._gp,78._gp,-90._gp,42._gp,-10._gp,1._gp /)
-  c(0:9,9)=alpha(9)*(/-286._gp,858._gp,-936._gp,364._gp,168._gp,-300._gp,184._gp,-63._gp,12._gp,-1._gp /)
-  !rework the coefficients for the first two elements
-  do istep=3,9
-     c(0,istep)=c(0,istep)+2._gp-kappa(istep)
-     c(1,istep)=c(1,istep)-1._gp
-  end do
-  !number of componenets
-  nvctr=(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*orbs%nspinor*orbs%norbp
-  !check if history has not yet been filled
-  if (istep_history <= wfn_history) then
-     !if so, copy the SCF wfn, which is in the last position, in the corresponding history place
-
-     call old_wavefunction_set(oldpsis(istep_history),&
-          atoms%astruct%nat,orbs%norbp*orbs%nspinor,&
-          oldpsis(wfn_history+1)%Lzd,oldpsis(wfn_history+1)%rxyz,&
-          oldpsis(wfn_history+1)%psi)
-     !check if it is the first restart
-     if (istep_history == 0) then
-        do istep=1,wfn_history
-                call old_wavefunction_set(oldpsis(istep),&
-                atoms%astruct%nat,orbs%norbp*orbs%nspinor,&
-                oldpsis(wfn_history+1)%Lzd,oldpsis(wfn_history+1)%rxyz,&
-                oldpsis(wfn_history+1)%psi)
-        end do
-     end if
-  end if
-if (iproc==0)call yaml_map('Previous SCF wfn copied',.true.)
-  !put to zero the wavefunction
-  !if (nvctr>0) call to_zero(nvctr,psi(1,1))
-  call f_zero(psi)
-
-  !calculate the reformat with history
-  psi_tmp = f_malloc((/ Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f, orbs%nspinor*orbs%norbp /),id='psi_tmp')
-
-  !first reformat the previous SCF step
-  istep=wfn_history+1
-  call reformatmywaves(iproc,orbs,atoms,&
-       oldpsis(istep)%Lzd%hgrids(1),oldpsis(istep)%Lzd%hgrids(2),oldpsis(istep)%Lzd%hgrids(3),&
-       oldpsis(istep)%Lzd%Glr%d%n1,oldpsis(istep)%Lzd%Glr%d%n2,oldpsis(istep)%Lzd%Glr%d%n3,&
-       oldpsis(istep)%rxyz,oldpsis(istep)%Lzd%Glr%wfd,&
-       oldpsis(istep)%psi,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
-       Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3,rxyz,Lzd%Glr%wfd,psi_tmp)
-  if (nvctr>0) call axpy(nvctr,kappa(wfn_history),psi_tmp(1,1),1,psi(1,1),1)
-  call yaml_map('Reformat Previous SCF wfn',.true.)
-  !then the reformatting step based on history
-  do jstep=0,wfn_history
-     istep=modulo(modulo(istep_history,wfn_history+1)-jstep,wfn_history+1)
-     call reformatmywaves(iproc,orbs,atoms,&
-          oldpsis(istep)%Lzd%hgrids(1),oldpsis(istep)%Lzd%hgrids(2),oldpsis(istep)%Lzd%hgrids(3),&
-          oldpsis(istep)%Lzd%Glr%d%n1,oldpsis(istep)%Lzd%Glr%d%n2,oldpsis(istep)%Lzd%Glr%d%n3,&
-          oldpsis(istep)%rxyz,oldpsis(istep)%Lzd%Glr%wfd,&
-          oldpsis(istep)%psi,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
-          Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3,rxyz,Lzd%Glr%wfd,psi_tmp)
-     if (nvctr>0) call axpy(nvctr,c(jstep,wfn_history),psi_tmp(1,1),1,psi(1,1),1)
-     if (iproc==0)call yaml_map('Reformat Input wfn of Iter.',jstep,advance='no')
-     if (iproc==0)call yaml_comment('Position:'//trim(yaml_toa(istep))//', Step'//trim(yaml_toa(istep_history)))
-  end do
-  call f_free(psi_tmp)
-
-  !increase the iteration step
-  istep_history=istep_history+1
-  if (istep_history > wfn_history+1) then
-     istep=modulo(istep_history,wfn_history+1)
-     !and save the input wfn in the history
-     call old_wavefunction_set(oldpsis(istep),&
-          atoms%astruct%nat,orbs%norbp*orbs%nspinor,&
-          Lzd,rxyz,psi)
-  end if
-
-end subroutine input_wf_memory_history
+!!$subroutine input_wf_memory_history(iproc,orbs,atoms,wfn_history,istep_history,oldpsis,rxyz,Lzd,psi)
+!!$  use module_base
+!!$  use module_types
+!!$  use yaml_output
+!!$  implicit none
+!!$  integer, intent(in) :: iproc,wfn_history
+!!$  type(atoms_data), intent(in) :: atoms
+!!$  real(gp), dimension(3, atoms%astruct%nat), intent(in) :: rxyz
+!!$  type(local_zone_descriptors),intent(in) :: lzd
+!!$  type(orbitals_data), intent(in) :: orbs
+!!$  type(old_wavefunction), dimension(0:wfn_history+1), intent(inout) :: oldpsis
+!!$  integer, intent(inout) :: istep_history
+!!$  real(wp), dimension(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f,orbs%nspinor*orbs%norbp), intent(out) :: psi
+!!$  !local variables
+!!$  character(len=*), parameter :: subname='input_wf_memory_history'
+!!$  integer :: istep,jstep,nvctr
+!!$  real(wp), dimension(:,:), allocatable :: psi_tmp
+!!$  real(gp), dimension(3:9) :: kappa,alpha
+!!$  real(gp), dimension(0:9,3:9) :: c
+!!$
+!!$  !set the coefficients
+!!$  c=0.0_gp
+!!$  kappa(3)=1.69_gp
+!!$  kappa(4)=1.75_gp
+!!$  kappa(5)=1.82_gp
+!!$  kappa(6)=1.84_gp
+!!$  kappa(7)=1.86_gp
+!!$  kappa(8)=1.88_gp
+!!$  kappa(9)=1.89_gp
+!!$
+!!$  alpha(3)=150.e-3_gp
+!!$  alpha(4)=57.e-3_gp
+!!$  alpha(5)=18.e-3_gp
+!!$  alpha(6)=5.5e-3_gp
+!!$  alpha(7)=1.6e-3_gp
+!!$  alpha(8)=.44e-3_gp
+!!$  alpha(9)=.12e-3_gp
+!!$
+!!$  c(0:3,3)=alpha(3)*(/-2._gp,3._gp,0._gp,-1._gp /)
+!!$  c(0:4,4)=alpha(4)*(/-3._gp,6._gp,-2._gp,-2._gp,1._gp /)
+!!$  c(0:5,5)=alpha(5)*(/-6._gp,14._gp,-8._gp,-3._gp,4._gp,-1._gp /)
+!!$  c(0:6,6)=alpha(6)*(/-14._gp,36._gp,-27._gp,-2._gp,12._gp,-6._gp,1._gp /)
+!!$  c(0:7,7)=alpha(7)*(/-36._gp,99._gp,-88._gp,11._gp,32._gp,-25._gp,8._gp,-1._gp /)
+!!$  c(0:8,8)=alpha(8)*(/-99._gp,286._gp,-286._gp,78._gp,78._gp,-90._gp,42._gp,-10._gp,1._gp /)
+!!$  c(0:9,9)=alpha(9)*(/-286._gp,858._gp,-936._gp,364._gp,168._gp,-300._gp,184._gp,-63._gp,12._gp,-1._gp /)
+!!$  !rework the coefficients for the first two elements
+!!$  do istep=3,9
+!!$     c(0,istep)=c(0,istep)+2._gp-kappa(istep)
+!!$     c(1,istep)=c(1,istep)-1._gp
+!!$  end do
+!!$  !number of componenets
+!!$  nvctr=(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*orbs%nspinor*orbs%norbp
+!!$  !check if history has not yet been filled
+!!$  if (istep_history <= wfn_history) then
+!!$     !if so, copy the SCF wfn, which is in the last position, in the corresponding history place
+!!$
+!!$     call old_wavefunction_set(oldpsis(istep_history),&
+!!$          atoms%astruct%nat,orbs%norbp*orbs%nspinor,&
+!!$          oldpsis(wfn_history+1)%Lzd,oldpsis(wfn_history+1)%rxyz,&
+!!$          oldpsis(wfn_history+1)%psi)
+!!$     !check if it is the first restart
+!!$     if (istep_history == 0) then
+!!$        do istep=1,wfn_history
+!!$                call old_wavefunction_set(oldpsis(istep),&
+!!$                atoms%astruct%nat,orbs%norbp*orbs%nspinor,&
+!!$                oldpsis(wfn_history+1)%Lzd,oldpsis(wfn_history+1)%rxyz,&
+!!$                oldpsis(wfn_history+1)%psi)
+!!$        end do
+!!$     end if
+!!$  end if
+!!$if (iproc==0)call yaml_map('Previous SCF wfn copied',.true.)
+!!$  !put to zero the wavefunction
+!!$  !if (nvctr>0) call to_zero(nvctr,psi(1,1))
+!!$  call f_zero(psi)
+!!$
+!!$  !calculate the reformat with history
+!!$  psi_tmp = f_malloc((/ Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f, orbs%nspinor*orbs%norbp /),id='psi_tmp')
+!!$
+!!$  !first reformat the previous SCF step
+!!$  istep=wfn_history+1
+!!$  call reformatmywaves(iproc,orbs,atoms,&
+!!$       oldpsis(istep)%Lzd%hgrids(1),oldpsis(istep)%Lzd%hgrids(2),oldpsis(istep)%Lzd%hgrids(3),&
+!!$       oldpsis(istep)%Lzd%Glr%d%n1,oldpsis(istep)%Lzd%Glr%d%n2,oldpsis(istep)%Lzd%Glr%d%n3,&
+!!$       oldpsis(istep)%rxyz,oldpsis(istep)%Lzd%Glr%wfd,&
+!!$       oldpsis(istep)%psi,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
+!!$       Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3,rxyz,Lzd%Glr%wfd,psi_tmp)
+!!$  if (nvctr>0) call axpy(nvctr,kappa(wfn_history),psi_tmp(1,1),1,psi(1,1),1)
+!!$  call yaml_map('Reformat Previous SCF wfn',.true.)
+!!$  !then the reformatting step based on history
+!!$  do jstep=0,wfn_history
+!!$     istep=modulo(modulo(istep_history,wfn_history+1)-jstep,wfn_history+1)
+!!$     call reformatmywaves(iproc,orbs,atoms,&
+!!$          oldpsis(istep)%Lzd%hgrids(1),oldpsis(istep)%Lzd%hgrids(2),oldpsis(istep)%Lzd%hgrids(3),&
+!!$          oldpsis(istep)%Lzd%Glr%d%n1,oldpsis(istep)%Lzd%Glr%d%n2,oldpsis(istep)%Lzd%Glr%d%n3,&
+!!$          oldpsis(istep)%rxyz,oldpsis(istep)%Lzd%Glr%wfd,&
+!!$          oldpsis(istep)%psi,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
+!!$          Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3,rxyz,Lzd%Glr%wfd,psi_tmp)
+!!$     if (nvctr>0) call axpy(nvctr,c(jstep,wfn_history),psi_tmp(1,1),1,psi(1,1),1)
+!!$     if (iproc==0)call yaml_map('Reformat Input wfn of Iter.',jstep,advance='no')
+!!$     if (iproc==0)call yaml_comment('Position:'//trim(yaml_toa(istep))//', Step'//trim(yaml_toa(istep_history)))
+!!$  end do
+!!$  call f_free(psi_tmp)
+!!$
+!!$  !increase the iteration step
+!!$  istep_history=istep_history+1
+!!$  if (istep_history > wfn_history+1) then
+!!$     istep=modulo(istep_history,wfn_history+1)
+!!$     !and save the input wfn in the history
+!!$     call old_wavefunction_set(oldpsis(istep),&
+!!$          atoms%astruct%nat,orbs%norbp*orbs%nspinor,&
+!!$          Lzd,rxyz,psi)
+!!$  end if
+!!$
+!!$end subroutine input_wf_memory_history
 
 
 subroutine input_wf_memory(iproc, atoms, &
@@ -1157,7 +1157,7 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
 
           ! Copy the coefficients
   if (input%lin%scf_mode/=LINEAR_FOE) then
-      call vcopy(tmb%orbs%norbu*tmb%orbs%norb, tmb_old%coeff(1,1), 1, tmb%coeff(1,1), 1)
+      call vcopy(tmb%orbs%norbu*KSwfn%orbs%norbu*input%nspin, tmb_old%coeff(1,1,1), 1, tmb%coeff(1,1,1), 1)
   else if (FOE_restart==RESTART_REFORMAT) then
       ! Extract to a dense format, since this is independent of the sparsity pattern
       kernelp = sparsematrix_malloc(tmb%linmat%smat(3), iaction=DENSE_PARALLEL, id='kernelp')
@@ -3126,7 +3126,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      !currently equivalent to diagonal kernel - all these options need tidying/stabilizing
      !atomic weight option needs figuring out - put in with kernel? just use coeffs for coeffs (and random? -> switch this to kernel too, just need to purify)
      !ADD a check somewhere that diag and kernel only work for FOE
-     if (in%lin%fragment_calculation) then
+     if (in%lin%fragment_calculation .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL) then
         if (in%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL) then
            call fragment_kernels_to_kernel(iproc,nproc,in,in_frag_charge,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
                 in%lin%constrained_dft,in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL,max_nbasis_env,&
@@ -3171,7 +3171,11 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
                 inmat=tmb%linmat%kernel_%matrix,outmat=tmb%linmat%kernel_%matrix_compr)
            call f_free_ptr(tmb%linmat%kernel_%matrix)
         else
-           call vcopy(tmb%orbs%norb*tmb%linmat%smat(3)%nfvctr,ref_frags(1)%coeff(1,1),1,tmb%coeff(1,1),1)
+           ! frag coeffs are bigger than tmb%coeff...
+           do ispin=1,tmb%linmat%smat(3)%nspin
+              call vcopy(KSwfn%orbs%norbu*tmb%linmat%smat(3)%nfvctr,&
+                   ref_frags(1)%coeff(1,1,ispin),1,tmb%coeff(1,1,ispin),1)
+           end do
            call vcopy(tmb%orbs%norb,ref_frags(1)%eval(1),1,tmb%orbs%eval(1),1)
         end if
         !if (kernel_restart) call vcopy(tmb%orbs%norb,ref_frags(1)%kernel(1,1),1,tmb%linmat%(1),1)
@@ -3185,7 +3189,9 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      ! hack occup to make density neutral with full occupations, then unhack after extra diagonalization (using nstates max)
      ! use nstates_max - tmb%orbs%occup set in fragment_coeffs_to_kernel
      tmb%can_use_transposed=.false.
-     if (in%lin%diag_start .or. (in%lin%fragment_calculation .and. in%lin%kernel_restart_mode==LIN_RESTART_TMB_WEIGHT)) then
+     if ((in%lin%diag_start .and. &
+          (in%lin%kernel_restart_mode/=LIN_RESTART_KERNEL .and. in%lin%kernel_restart_mode/=LIN_RESTART_DIAG_KERNEL)) &
+          .or. (in%lin%fragment_calculation .and. in%lin%kernel_restart_mode==LIN_RESTART_TMB_WEIGHT)) then
         ! not worrying about this case as not currently used anyway
         !call reconstruct_kernel(iproc, nproc, in%lin%order_taylor, tmb%orthpar%blocksize_pdsyev, &
         !     tmb%orthpar%blocksize_pdgemm, tmb%orbs, tmb, overlap_calculated)
@@ -3406,7 +3412,8 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
              in%cp%pexsi%pexsi_npoles,in%cp%pexsi%pexsi_nproc_per_pole,in%cp%pexsi%pexsi_mumin,&
              in%cp%pexsi%pexsi_mumax,in%cp%pexsi%pexsi_mu,in%cp%pexsi%pexsi_DeltaE,&
              in%cp%pexsi%pexsi_temperature,in%cp%pexsi%pexsi_tol_charge,in%cp%pexsi%pexsi_np_sym_fact, &
-             in%cp%pexsi%pexsi_do_inertia_count, in%cp%pexsi%pexsi_max_iter, in%cp%pexsi%pexsi_verbosity) !in%lin%extra_states) - assume no extra states as haven't set occs for this yet
+             in%cp%pexsi%pexsi_do_inertia_count, in%cp%pexsi%pexsi_max_iter, in%cp%pexsi%pexsi_verbosity, .false.)
+             !in%lin%extra_states) - assume no extra states as haven't set occs for this yet
 
         call deallocate_work_mpiaccumulate(energs_work)
 
@@ -3415,11 +3422,11 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         !if (iproc==0) then
         !print*,'coeffs after extra diag:'
         !do iorb=1,KSwfn%orbs%norb
-        !write(*,'(I4,3(F8.2,2x),4(F8.4,2x),2x,4(F8.4,2x))') iorb,KSwfn%orbs%occup(iorb),tmb%orbs%occup(iorb),tmb%orbs%eval(iorb),&
+        !write(*,'(I4,3(F8.2,2x),4(F8.4,2x),2x,4(F8.4,2x))') iorb,KSwfn%orbs%occup(iorb),tmb%orbs%occup(iorb),tmb%orbs%eval(iorb)!,&
         !tmb%coeff(1:4,iorb),tmb%coeff(5:8,iorb)
         !end do
         !do iorb=KSwfn%orbs%norb+1,tmb%orbs%norb
-        !write(*,'(I4,3(F8.2,2x),4(F8.4,2x),2x,4(F8.4,2x))') iorb,0.d0,tmb%orbs%occup(iorb),tmb%orbs%eval(iorb),&
+        !write(*,'(I4,3(F8.2,2x),4(F8.4,2x),2x,4(F8.4,2x))') iorb,0.d0,tmb%orbs%occup(iorb),tmb%orbs%eval(iorb)!,&
         !tmb%coeff(1:4,iorb),tmb%coeff(5:8,iorb)
         !end do
         !end if

@@ -220,17 +220,19 @@ def find_iterations(log):
     return rpnrm
 
 
-def plot_wfn_convergence(wfn_it,gnrm_cv):
+def plot_wfn_convergence(wfn_it,gnrm_cv,label=None):
     """
     Plot the convergence of the wavefunction coming from the find_iterations function.
     Cumulates the plot in matplotlib.pyplot module
 
     :param wfn_it: list coming from :func:`find_iterations`
     :param gnrm_cv: convergence criterion for the residue of the wfn_it list
+    :param label: label for the given plot
     """
     import matplotlib.pyplot as plt
     import numpy
-    plt.semilogy(numpy.ravel(wfn_it))
+    plt.semilogy(numpy.ravel(wfn_it),label=label)
+    plt.legend(loc="upper right")
     plt.axhline(gnrm_cv,color='k',linestyle='--')
     it=0
     for itrp in wfn_it:
@@ -336,8 +338,8 @@ class Logfile():
         if hasattr(self,'_instances'):
             return self._instances[index]
         else:
-            print('index not available')
-            raise
+            #print('index not available')
+            raise ValueError('This instance of Logfile has no multiple instances')
     #
     def __str__(self):
         """Display short information about the logfile"""
@@ -354,8 +356,7 @@ class Logfile():
         self.log=d #: dictionary of the logfile (serialization of yaml format)
         #here we should initialize different instances of the logfile class again
         sublog=document_quantities(self.log,{val: val for val in BUILTIN})
-        for att in sublog:
-            val=sublog[att]
+        for att, val in sublog.items():
             if val is not None:
                 val_tmp=floatify(val) if BUILTIN[att].get(FLOAT_SCALAR) else val
                 setattr(self,att,val_tmp)
@@ -418,7 +419,8 @@ class Logfile():
                 fl=e
                 if ev['f']<0.5*fref: break
             e=ev.get('e_occ',ev.get('e_occupied'))
-            if e is not None: fl=e
+            if e is not None:
+                fl=e if not isinstance(e,list) else numpy.max(numpy.array(e))
             e=ev.get('e_vrt',ev.get('e_virt'))
             if e is not None: break
         #: Chemical potential of the system
@@ -503,9 +505,14 @@ class Logfile():
         return BZ.BrillouinZone(self.astruct,mesh,self.evals,self.fermi_level)
     #
     def wfn_plot(self):
-        """Plot the wavefunction convergence."""
+        """
+        Plot the wavefunction convergence.
+        :Example:
+           >>> tt=Logfile('log-with-wfn-optimization.yaml',label='a label')
+           >>> tt.wfn_plot()
+        """
         wfn_it=find_iterations(self.log)
-        plot_wfn_convergence(wfn_it,self.gnrm_cv)
+        plot_wfn_convergence(wfn_it,self.gnrm_cv,label=self.label)
     #
     def geopt_plot(self):
         """

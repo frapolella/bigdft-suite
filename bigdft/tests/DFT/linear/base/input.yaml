@@ -1,5 +1,5 @@
   #---------------------------------------------------------------------- Minimal input file
-  #This file indicates the minimal set of input variables which has to be given to perform 
+  #This file indicates the minimal set of input variables which has to be given to perform
   #the run. The code would produce the same output if this file is used as input.
  dft:
    rmult: [5.0, 7.0]
@@ -25,6 +25,7 @@
    calc_quadrupole: Yes
    charge_multipoles: 1
    support_function_multipoles: yes
+   #subspace_diag: Yes
  lin_basis:
    idsx: [5, 0]
    gnrm_cv: 4.0000000000000003E-005
@@ -64,25 +65,17 @@
  chess:
  chess:
    lapack:
-    
-    
-    
-    
+
+
+
+
    foe:
      ef_interpol_det: 1.e-12
-    
-    
-    
-    
-    
-    
+
+
+
+
+
+
      fscale: 5.0000000000000003E-002
    pexsi:
-    
-    
-    
-    
-    
-    
-    
-    

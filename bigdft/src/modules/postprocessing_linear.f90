@@ -630,7 +630,7 @@ module postprocessing_linear
               input%cp%pexsi%pexsi_mumin, input%cp%pexsi%pexsi_mumax, input%cp%pexsi%pexsi_mu, input%cp%pexsi%pexsi_DeltaE, &
               input%cp%pexsi%pexsi_temperature, input%cp%pexsi%pexsi_tol_charge, input%cp%pexsi%pexsi_np_sym_fact, &
               input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-              input%cp%pexsi%pexsi_verbosity)
+              input%cp%pexsi%pexsi_verbosity, .false.)
          !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
     
          if (bigdft_mpi%iproc ==0) then
@@ -687,7 +687,7 @@ module postprocessing_linear
       end if
     
       nvctrp=comms%nvctr_par(iproc,0)*orbs%nspinor
-      call dgemm('n', 'n', nvctrp, orbs%norb, tmb%linmat%smat(2)%nfvctr, 1.d0, phi_global, nvctrp, tmb%coeff(1,1), &
+      call dgemm('n', 'n', nvctrp, orbs%norb, tmb%linmat%smat(2)%nfvctr, 1.d0, phi_global, nvctrp, tmb%coeff(1,1,1), &
                  tmb%linmat%smat(2)%nfvctr, 0.d0, phiwork_global, nvctrp)
 
 !!$      nvctrp=comms%nvctr_par(iproc,0)*orbs%nspinor
@@ -810,7 +810,7 @@ module postprocessing_linear
            input%cp%pexsi%pexsi_mumin, input%cp%pexsi%pexsi_mumax, input%cp%pexsi%pexsi_mu, input%cp%pexsi%pexsi_DeltaE, &
            input%cp%pexsi%pexsi_temperature, input%cp%pexsi%pexsi_tol_charge, &
            input%cp%pexsi%pexsi_np_sym_fact, input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-           input%cp%pexsi%pexsi_verbosity, updatekernel=.false.)
+           input%cp%pexsi%pexsi_verbosity, .false., updatekernel=.false.)
       !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
       energy=energs%ebs-energs%eh+energs%exc-energs%evxc-energs%eexctX+energs%eion+energs%edisp
       energyDiff=energy-energyold

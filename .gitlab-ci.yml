@@ -11,7 +11,7 @@ stages:
   - check
   - deploy
 
-build:
+Basic:
   stage: build
   script:
     - export JHBUILD_RUN_AS_ROOT="please do it"
@@ -34,7 +34,7 @@ build:
       - bigdft
       - tmp/bigdft
 
-build-ntpoly:
+NTPoly:
   stage: build
   script:
     - apt -y install cmake
@@ -42,6 +42,16 @@ build-ntpoly:
     - mkdir tmp
     - cd tmp/
     - ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc build ntpoly
+
+OpenCL:
+  stage: build
+  script:
+    - apt -y install opencl-headers ocl-icd-opencl-dev gobject-introspection python-gi libgirepository1.0-dev
+    - export JHBUILD_RUN_AS_ROOT="would you mind?"
+    - ./Installer.py -y autogen
+    - mkdir tmp
+    - cd tmp/
+    - ../Installer.py -y -f ../rcfiles/ubuntu_OCL.rc build
 
 futile:
   stage: check
@@ -67,6 +77,10 @@ bigdft-cubic:
     - cd tmp/bigdft/tests/DFT/cubic
 # LD_LIBRARY_PATH is for libbabel.so
     - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp/install/lib CHECK_MODE=short make check
+  artifacts:
+    when: always
+    paths:
+      - tmp/bigdft/tests/DFT/cubic
 
 bigdft-overDFT:
   stage: check
@@ -74,6 +88,10 @@ bigdft-overDFT:
     - cd tmp/bigdft/tests/overDFT
 # LD_LIBRARY_PATH is for libbabel.so
     - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp/install/lib CHECK_MODE=short make check
+  artifacts:
+    when: always
+    paths:
+      - tmp/bigdft/tests/overDFT
 
 bigdft-linear-minimal:
   stage: check
@@ -81,6 +99,10 @@ bigdft-linear-minimal:
     - cd tmp/bigdft/tests/DFT/linear
 # LD_LIBRARY_PATH is for libbabel.so
     - OMPI_MCA_btl_vader_single_copy_mechanism=none OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp/install/lib CHECK_MODE=custom make check checkonly_that="base periodic surface"
+  artifacts:
+    when: always
+    paths:
+      - tmp/bigdft/tests/DFT/linear
 
 bigdft-linear-multipoles:
   stage: check
@@ -88,32 +110,45 @@ bigdft-linear-multipoles:
     - cd tmp/bigdft/tests/DFT/linear
 # LD_LIBRARY_PATH is for libbabel.so
     - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp/install/lib CHECK_MODE=custom make check checkonly_that="multipoles H2Omultipoles"
+  artifacts:
+    when: always
+    paths:
+      - tmp/bigdft/tests/DFT/linear
 
 bigdft-linear-extended:
   stage: check
-  allow_failure: true # cdft_ohoh is failing
   script:
     - cd tmp/bigdft/tests/DFT/linear
 # LD_LIBRARY_PATH is for libbabel.so
     - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp/install/lib CHECK_MODE=custom make check checkonly_that="directmin cdft rotatesmall verysparse"
+  artifacts:
+    when: always
+    paths:
+      - tmp/bigdft/tests/DFT/linear
 
 
-#sphinx:
-#  stage: build
-#  before_script:
-#    - apt update && apt -y install python-sphinx python-sphinx-bootstrap-theme
-#  script:
-#    - make -f Makefile-sphinx html
-#  artifacts:
-#    paths:
-#      - "build/html"
+Sphinx:
+  stage: build
+  before_script:
+    - export DEBIAN_FRONTEND=noninteractive
+    - apt update && apt -y install make python-setuptools python-sphinx python-sphinx-bootstrap-theme python-numpy python-matplotlib python-future python-watchdog python-sphinx-rtd-theme git
+  script:
+    - export JHBUILD_RUN_AS_ROOT="You won't dare not!"
+    - ./bundler/jhbuild.py build sphinx-multibuild
+    - PYTHONPATH=$PWD/install/lib/python2.7/site-packages/ sphinx-build doc build
+  artifacts:
+    paths:
+      - "build"
 
-#pages:
-#  stage: deploy
-#  script:
-#    - mv tmp/doc/Doxygen/html ${CI_PROJECT_DIR}/public/
-#    - mv tmp/psolver*.tar.bz2 ${CI_PROJECT_DIR}/public/
-#    - mv libpsolver*.deb ${CI_PROJECT_DIR}/public/
-#  artifacts:
-#    paths:
-#      - public
+pages:
+  stage: deploy
+  only:
+    - master@l_sim/bigdft-suite
+  before_script:
+    - echo -n
+  script:
+    - mv build ${CI_PROJECT_DIR}/public/
+    - mv tmp/bigdft-suite* ${CI_PROJECT_DIR}/public/
+  artifacts:
+    paths:
+      - public

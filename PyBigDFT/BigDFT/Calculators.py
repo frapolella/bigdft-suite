@@ -94,25 +94,36 @@ class GIBinding():
 class Runner():
     """Run of something.
 
-    Object dealing with global and local options of a run method.
-    All arguments in the __init__ call is stored as global options.
-    For each run, these global options may updated by the arguments of the run call.
+    This object is associated with the concept of execution of a action.
+    It may be customized to be used inside workflows and datasets.
+    The central functionality is the `run` method that can be customized on subclasses of `Runner`
+    In this object there are global and local options of a run method.
+    All arguments passed at the instantiation are stored as global options.
+    For each call to `run`, these global options may updated by the arguments of the run call.
+
+    Args:
+        **kwargs: global options of the runner. Deepcopied in the dictionary returned by :meth:`global_options`.
+
+    Example:
+
+        >>> torun=Runner(args1='one',args2='two')
+        >>> print(torun.global_options())
+        {'args1':'one','args2':'two'}
+        >>> print(torun.get_global_option('args1'))
+        'one'
+
     """
 
     def __init__(self, **kwargs):
-        """
-        All arguments for the runs are saved in a private dictionary of global options
-        """
         import copy
         self._global_options = copy.deepcopy(kwargs)
 
     def global_options(self):
         """
-
-        Get all global options
+        Get all global options dict.
 
         Returns:
-            The dictionary of the global options in its current status
+            :py:class:`dict`: The dictionary of the global options in its current status
         """
         return self._global_options
 
@@ -133,6 +144,9 @@ class Runner():
     def update_global_options(self, **kwargs):
         """
         Update the global options by providing keyword arguments.
+
+        Args:
+           **kwargs: arguments to be updated in the global options
         """
         self._global_options.update(kwargs)
 
@@ -156,9 +170,8 @@ class Runner():
         import copy
         # First deepcopy from global_options and update from kwargs (warning: a dictionary is not update)
         self.run_options = copy.deepcopy(self._global_options)
-        """Local options of process_run.
-
-        dict: This dictionary can be accessed during the definition of the process_run method.
+        """ :py:class`dict`: Local options of process_run.
+         This dictionary can be accessed during the definition of the process_run method.
         It contains all the relevant keys for the definition of the runner.
         """
 
@@ -168,10 +181,14 @@ class Runner():
         """
         Run method of the class. It performs the following actions:
 
-         * Constructs the local dictionary to be passed as ``*kwargs*`` to the `process_run` function
-         * Calls the ``pre_processing`` method (intended to prepare some actions associated to the ``process_run`` method
-         * Calls ``process_run``
-         * Returns the object passed by the call to ``post_processing`` class method
+         * Constructs the local dictionary to be passed as ``**kwargs`` to the `process_run` function;
+         * Calls the :meth:`pre_processing` method (intended to prepare some actions associated to the :meth:`process_run` method);
+         * Calls :meth:`process_run` with the dictionary returned by :meth:`pre_processing` as  `**kwargs`;
+         * Update such dictionary with the results returned by :meth:`process_run` and call :meth:`post_processing`;
+         * Returns the object passed by the call to :meth:`post_processing` class method
+
+        Developers are therefore expected to override :meth:`pre_processing` :meth:`process_run` and :meth:`post_processing`,
+        when subclassing :class:`Runner`.
 
         """
         from futile.Utils import dict_merge
@@ -188,7 +205,7 @@ class Runner():
         Pre-treat the keyword arguments and the options, if needed.
 
         Returns:
-           dictionary of the pre-treated keyword arguments that have to be actually considered by process_run.
+           :py:class:`dict`: dictionary of the pre-treated keyword arguments that have to be actually considered by process_run.
         """
         return {}
 
@@ -197,22 +214,23 @@ class Runner():
         Main item of the runner, defines the information that have to be post_processed by post_processing.
 
         Args:
-          **kwargs** (dict): keyword arguments as returned from the :meth:`pre_processing` method.
+          **kwargs (:py:class:`dict`): keyword arguments as returned from the :meth:`pre_processing` method.
 
         Returns:
-          objects to be passed to post_processing
+          :py:class:`dict`:
+               dictionary objects to be passed to post_processing, once the dictionary
+               returned by :meth:`pre_processing` has been updated
         """
         return kwargs
 
     def post_processing(self, **kwargs):
         """
-        Post-processing, take the arguments as they are provided by the process_run.
+        Post-processing, take the arguments as they are provided by the update of :meth:`process_run` and :meth:`pre_processing` methods.
 
         Returns:
-           The final object that each call to the ``run`` method is supposed to provide.
+           The final object that each call to the :meth:`run` method is supposed to provide.
         """
         return None
-
 
 class SystemCalculator(Runner):
     """Define a BigDFT calculator.
@@ -255,8 +273,37 @@ class SystemCalculator(Runner):
         >>> logf = study.run(name="test",input=inpdict)
         Executing command:  $BIGDFT_MPIRUN <path_to_$BIGDFT_ROOT>/bigdft test
 
-    """
 
+
+    Methods:
+
+         run(name='',run_dir='.',outdir='',run_names='',input=None,posinp='posinp.xyz'):
+
+                Run a calculation building the input file from a dictionary.
+
+                Args:
+                   name (str): naming scheme of the run i.e. <name>.yaml is the input file and log-<name>.yaml the output one.
+                        Data will then be written in the directory `data-<name>.yaml`, unless the "radical" keyword is specified in the input dictionary.
+                   run_dir (str): specify the directory where bigdft will be executed (the input and log file will be created in it)
+                             It can be a recursive directory path.
+                   outdir (str): specify the output directory for all data coming from bigdft
+                   run_names (str): File containing the list of the run ids which have to be launched independently
+                            (list in yaml format). This option is not compatible with the ``name`` option.
+                   input (:py:class:`dict`): give the input parameters (a dictionary or a list of dictionary). If this parameter is absent
+                           it is assumed that an inputfile named `name`.yaml exists in the directory indicated by `run_dir`
+                   posinp (file or :py:class:`dict`): indicate the posinp file (atomic position file). It can be either a path or a dictionary in the yaml format.
+
+                Returns:
+                     Logfile: Instance of the logfile associated to the run.
+                     associated to the run which has been just performed.
+                     If the run failed for some reasons, the logfile seem not existing or it cannot be parsed it returns `None`.
+
+                Raises:
+                     ValueError: if the logfile does not exists or is not accessible, or if the posinp file does not exists
+
+                Todo:
+                     Set the return value of run in the case of a run_file. It should be a list of Logfile classes
+    """
     import os
     import shutil
 
@@ -281,28 +328,15 @@ class SystemCalculator(Runner):
     def pre_processing(self):
         # def run(self, name='', outdir='', run_name='', input={}, posinp=None,**kwargs):
         """
-        Run a calculation building the input file from a dictionary.
+        Process local run dictionary to create the input directory and identify the
+        command to be passed
 
-        :param str name: naming scheme of the run i.e. <name>.yaml is the input file and log-<name>.yaml the output one.
-           Data will then be written in the directory `data-<name>.yaml`, unless the "radical" keyword is specified in the input dictionary.
-        :param str run_dir: specify the directory where bigdft will be executed (the input and log file will be created in it)
-                            it must be a simple
-        :param str outdir: specify the output directory for all data coming from bigdft (parameter of bigdft)
-        :param str run_name: File containing the list of the run ids which have to be launched independently
-                             (list in yaml format). The option runs-file is not compatible with the name option.
-        :param input: give the input parameters (a dictionary or a list of dictionary)
-        :type input: dict
-        :param posinp: indicate the posinp file (atomic position file).
-        :type posinp: filename
-        :return: a Logfile instance is returned. It returns None if an error occurred
-        :rtype: Logfile
-
-        .. todo::
-
-           Set the return value of run in the case of a run_file. It should be a list of Logfile classes
+        Returns:
+            :py:class:`dict`: dictionary containing the command to be passed to :meth:`process_run`
 
         """
         from futile.Utils import make_dict
+        from futile import YamlIO as Y
         self._ensure_run_directory()
         # Create the input file (deepcopy because we modify it)
         inp = self.run_options.get('input', {})
@@ -313,11 +347,15 @@ class SystemCalculator(Runner):
         if posinp != None:
             local_input['posinp'] = self._posinp_dictionary_value(posinp)
         # Creating the yaml input file
-        from futile import YamlIO as Y
-        input_file = self._get_inputfilename()
-        Y.dump(local_input, filename=input_file)
+
+        if 'input'in self.run_options:
+            input_file = self._get_inputfilename()
+        elif 'run_names' not in self.run_options:
+            input_file= os.path.join(self.run_dir,'default.yaml')
+
         if self.run_options['verbose']:
             safe_print('Creating the yaml input file "%s"' % input_file)
+        Y.dump(local_input, filename=input_file)
         return {'command': self._get_command()}
 
     def process_run(self, command):
@@ -327,12 +365,16 @@ class SystemCalculator(Runner):
 
         Arguments:
            command (str): the command as it is set by the ``pre_processing`` method.
+
+        Returns:
+           :py:class:`dict`: The dictionary containing `timedbg` and `logname` values to be passed to `post_processing` function
         """
         # check if the debug file will be updated (case of erroneous run)
         timedbg = self._get_debugfile_date()
         verbose = self.run_options['verbose']
-        # Set the number of omp threads
-        os.environ['OMP_NUM_THREADS'] = self.run_options['omp']
+        # Set the number of omp threads only if the variable is not present in the environment
+        if 'OMP_NUM_THREADS' not in os.environ :
+            os.environ['OMP_NUM_THREADS']=self.run_options['omp']
         if verbose:
             if self.run_dir != '.':
                 safe_print('Run directory', self.run_dir)
@@ -346,8 +388,15 @@ class SystemCalculator(Runner):
         Check the existence and the log file and return an instance logfile.
 
         Returns:
-           A `BigDFT.Logfile` class instance associated to the run which has been just performed.
-           If the run failed for some reasons, the logfile seem not existing or it cannot be parsed it returns `None`.
+               (Logfile) Instance of the logfile associated to the run.
+               associated to the run which has been just performed.
+               If the run failed for some reasons, the logfile seem not existing or it cannot be parsed it returns `None`.
+
+        Raises:
+               ValueError: if the logfile does not exists or is not accessible
+
+        Todo:
+           Set the return value of run in the case of a run_file. It should be a list of Logfile classes
 
         """
         # verify that no debug file has been created
@@ -375,10 +424,11 @@ class SystemCalculator(Runner):
         else:
             raise ValueError("The logfile (", logname ,") does not exist.")
 
+
     def _get_command(self):
         name = self.run_options.get('name', '')
         dry_run = self.run_options['dry_run']
-        run_name = self.run_options.get('run_name', '')
+        run_names = self.run_options.get('run_names', '')
         outdir = self.run_options.get('outdir', '')
         taskgroup_size = self.run_options.get('taskgroup_size', '')
         # Check if it is a dry run
@@ -391,16 +441,11 @@ class SystemCalculator(Runner):
         else:
             # Adjust the command line with options
             command = self.command
-            if name:
-                command += ' -n ' + name
-            if run_name:
-                command += ' -r ' + run_name
-            if outdir:
-                command += ' -d ' + outdir
-            if taskgroup_size:
-                command += ' -t ' + taskgroup_size
-            if self.run_options['skip']:
-                command += ' -s Yes'
+            if name:                      command += ' -n ' + name
+            if run_names:                 command += ' -r ' + run_names
+            if outdir:                    command += ' -d ' + outdir
+            if taskgroup_size:            command += ' -t ' + taskgroup_size
+            if self.run_options['skip']:  command += ' -s Yes'
         return command
 
     def _get_logname(self):
@@ -429,6 +474,8 @@ class SystemCalculator(Runner):
         # Create the run_dir if not exist
         if ensure_dir(run_dir) and self.run_options['verbose']:
             safe_print("Create the sub-directory '%s'" % run_dir)
+
+
         self.run_dir = run_dir
         """Run directory.
         str: the directory where the inputfile has been copied to.
@@ -438,6 +485,7 @@ class SystemCalculator(Runner):
         Note:
             This is not a global property of the calculator, as the same calculator instance might be used for various workflows.
         """
+
 
     def _posinp_dictionary_value(self, posinp):
         """
@@ -461,7 +509,6 @@ class SystemCalculator(Runner):
         posinpdict = posinp
         posinpfile = os.path.basename(posinp)
         # Copy the posinp if not identical
-        # LG: not like that "%s/%s" % (self.run_dir,posinp)
         cp_posinp = os.path.join(self.run_dir, posinpfile)
         copied = ensure_copy(src=posinp, dest=cp_posinp)
         if copied:
@@ -476,11 +523,11 @@ class SystemCalculator(Runner):
         Get the information about the debug time of the last file in the current directory
         """
         from futile.Utils import file_time
-        return file_time(os.path.join('debug', 'bigdft-err-0.yaml'))
+        return file_time(os.path.join(self.run_dir,'debug', 'bigdft-err-0.yaml'))
 
     def _dump_debugfile_info(self):
         from futile import YamlIO as Y
-        debugfile = os.path.join('debug', 'bigdft-err-0.yaml')
+        debugfile = os.path.join(self.run_dir,'debug', 'bigdft-err-0.yaml')
         if os.path.isfile(debugfile):
             debugdict = Y.load(debugfile, doc_lists=False)
             safe_print('The error occured is', self._get_error_key(debugdict))

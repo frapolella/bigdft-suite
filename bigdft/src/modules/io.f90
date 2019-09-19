@@ -73,7 +73,7 @@ module io
       type(local_zone_descriptors), intent(in) :: Lzd
       real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
       real(wp), dimension(npsidim), intent(in) :: psi  ! Should be the real linear dimension and not the global
-      real(wp), dimension(nfvctr,orbs%norb), intent(in) :: coeff
+      real(wp), dimension(nfvctr,orbs%norbu,orbs%nspin), intent(in) :: coeff
       character(len=*), intent(in) :: filename
       !Local variables
       logical :: binary, is_etsf
@@ -81,14 +81,14 @@ module io
       integer :: jorb,jlr
       real(kind=4) :: tr0,tr1
       real(kind=8) :: tel
-    
+
       unitwf=99
       binary=(iformat/=WF_FORMAT_PLAIN)
       is_etsf=(iformat==WF_FORMAT_ETSF)
-    
+
       if (iproc == 0) call yaml_map('Write wavefunctions to file', trim(filename)//'.*')
       !if (iproc == 0) write(*,"(1x,A,A,a)") "Write wavefunctions to file: ", trim(filename),'.*'
-    
+
       !if (binary) then
       if (is_etsf) then
          call f_err_throw('Linear scaling with ETSF writing not implemented yet')
@@ -96,7 +96,7 @@ module io
       else
          call cpu_time(tr0)
          call system_clock(ncount1,ncount_rate,ncount_max)
-    
+
          ! Write the TMBs in the Plain BigDFT files.
          ! Use same ordering as posinp and llr generation
          ii = 0
@@ -104,7 +104,7 @@ module io
             do iorb=1,orbs%norbp
                if(iat == orbs%onwhichatom(iorb+orbs%isorb)) then
                   shift = 1
-                  do jorb = 1, iorb-1 
+                  do jorb = 1, iorb-1
                      jlr = orbs%inwhichlocreg(jorb+orbs%isorb)
                      shift = shift + Lzd%Llr(jlr)%wfd%nvctr_c+7*Lzd%Llr(jlr)%wfd%nvctr_f
                   end do
@@ -115,7 +115,7 @@ module io
                         & orbs,iorb,ispinor,iorb_out)
                      call writeonewave_linear(unitwf,.not. binary,iorb_out,&
                         & Lzd%Llr(ilr)%d%n1,Lzd%Llr(ilr)%d%n2,Lzd%Llr(ilr)%d%n3,&
-                        & Lzd%Llr(ilr)%ns1,Lzd%Llr(ilr)%ns2,Lzd%Llr(ilr)%ns3,& 
+                        & Lzd%Llr(ilr)%ns1,Lzd%Llr(ilr)%ns2,Lzd%Llr(ilr)%ns3,&
                         & Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3), &
                         & Lzd%Llr(ilr)%locregCenter,Lzd%Llr(ilr)%locrad, 4, 0.0d0, &  !put here the real potentialPrefac and Order
                         & at%astruct%nat,rxyz,&
@@ -134,7 +134,7 @@ module io
                end if
             enddo
          end do
-    
+
         ! Now write the coefficients to file
         ! Must be careful, the orbs%norb is the number of basis functions
         ! while the norb is the number of orbitals.
@@ -147,7 +147,7 @@ module io
            !open(99, file=filename//'_coeff.bin', status='unknown',form='unformatted')
            !end if
           call writeLinearCoefficients(unitwf,.not. binary,at%astruct%nat,rxyz,orbs%norb,&
-               nelec,nfvctr,coeff,orbs%eval)
+               nelec,nfvctr,orbs%nspin,coeff,orbs%eval)
           call f_close(unitwf)
        end if
          call cpu_time(tr1)
@@ -165,7 +165,7 @@ module io
          !write(*,'(a,i4,2(1x,1pe10.3))') '- WRITE WAVES TIME',iproc,tr1-tr0,tel
          !write(*,'(a,1x,i0,a)') '- iproc',iproc,' finished writing waves'
       end if
-    
+
     END SUBROUTINE writemywaves_linear
 
 
@@ -204,11 +204,12 @@ module io
       real(kind=8), intent(in) :: neighbour_cutoff
       !Local variables
       integer :: ncount1,ncount_rate,ncount_max,iorb,ncount2,iorb_out,ispinor,ilr,shift,ii,iat
-      integer :: jorb,jlr,isforb,isfat,ifrag,ifrag_ref,iforb,iiorb,iorbp,iiat,unitwf,ityp,iatt
+      integer :: jorb,jlr,isforb,isfat,ifrag,ifrag_ref,iforb,iiorb,iorbp,iiat,unitwf,ityp,iatt,ispin
       integer :: onwhichatom_frag,ifr,iatf,ntmb_frag_and_env,nelec_frag,ifr_ref,ia,ja,io,jo,unitm,iatnf
       integer :: num_neighbours_tot, num_after, num_before, jat
-      integer, allocatable, dimension(:,:) :: map_frag_and_env, frag_map   
-      real(kind=8), allocatable, dimension(:,:) :: coeff_frag, kernel_frag, rxyz_frag
+      integer, allocatable, dimension(:,:) :: map_frag_and_env, frag_map
+      real(kind=8), allocatable, dimension(:,:,:) :: coeff_frag, kernel_frag
+      real(kind=8), allocatable, dimension(:,:) ::  rxyz_frag
       real(kind=8), allocatable, dimension(:) :: eval_frag
       real(kind=4) :: tr0,tr1
       real(kind=8) :: tel
@@ -221,24 +222,24 @@ module io
       real(kind=8) :: mean_error, max_error
       logical :: calc_sks=.false.
       real(kind=8), dimension(:,:,:), pointer :: kernel_orthog
-    
+
       if (iproc == 0) call yaml_map('Write wavefunctions to file', trim(filename)//'.*')
       !if (iproc == 0) write(*,"(1x,A,A,a)") "Write wavefunctions to file: ", trim(filename),'.*'
-    
+
       if (iformat == WF_FORMAT_ETSF) then
           stop 'Linear scaling with ETSF writing not implemented yet'
       !    call write_waves_etsf(iproc,filename,orbs,n1,n2,n3,hx,hy,hz,at,rxyz,wfd,psi)
       else
          call cpu_time(tr0)
          call system_clock(ncount1,ncount_rate,ncount_max)
-    
+
          ! Write the TMBs in the Plain BigDFT files.
          ! For now only output one (first) set per reference fragment
-        
+
          ! array to check if we already outputted tmbs for this fragment type
          fragment_written=f_malloc((/input_frag%nfrag_ref/),id='fragment_written')
          fragment_written=.false.
-    
+
          unitwf=99
          isforb=0
          isfat=0
@@ -248,7 +249,7 @@ module io
 
             if (fragment_written(ifrag_ref)) then
                isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
-               isfat=isfat+ref_frags(ifrag_ref)%astruct_frg%nat   
+               isfat=isfat+ref_frags(ifrag_ref)%astruct_frg%nat
                cycle
             end if
             fragment_written(ifrag_ref)=.true.
@@ -261,7 +262,7 @@ module io
 
                loop_iorb: do iorbp=1,orbs%norbp
                   iiorb=iorbp+orbs%isorb
-    
+
                   ! check if this ref frag orbital corresponds to the orbital we want
                   !if (iiorb/=iforb+isforb) cycle
                   !NO LONGER TRUE - can reactivate the above once input tmb order is guaranteed to be in fragment order
@@ -282,7 +283,7 @@ module io
                         if (iat==iiat) then
                            onwhichatom_frag=iatf
                            ! double check
-                           if (ifr/=ifrag) stop 'Error error abort warning' 
+                           if (ifr/=ifrag) stop 'Error error abort warning'
                            exit
                         end if
                      end do
@@ -310,23 +311,23 @@ module io
                   !     iproc,iiorb,ifrag,ifrag_ref,iiat,onwhichatom_frag,iforb
 
                   shift = 1
-                  do jorb = 1, iorbp-1 
+                  do jorb = 1, iorbp-1
                      jlr = orbs%inwhichlocreg(jorb+orbs%isorb)
                      shift = shift + Lzd%Llr(jlr)%wfd%nvctr_c+7*Lzd%Llr(jlr)%wfd%nvctr_f
                   end do
-    
+
                   loop_ispinor: do ispinor=1,orbs%nspinor
                      ! as this is a fragment calculation frag%dirname should contain fragment directory (otherwise it would be empty - should add check)
                      ! bit of a hack to use orbs here not forbs, but different structures so this is necessary - to clean somehow
                      full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename)
-    
+
                      call open_filename_of_iorb(unitwf,(iformat == WF_FORMAT_BINARY),full_filename, &
                           & orbs,iorbp,ispinor,iorb_out,iiorb=iforb)
-    
+
                      !also what to do with eval? - at the moment completely arbitrary
                      call writeonewave_linear(unitwf,(iformat == WF_FORMAT_PLAIN),iorb_out,&
                         & Lzd%Llr(ilr)%d%n1,Lzd%Llr(ilr)%d%n2,Lzd%Llr(ilr)%d%n3,&
-                        & Lzd%Llr(ilr)%ns1,Lzd%Llr(ilr)%ns2,Lzd%Llr(ilr)%ns3,& 
+                        & Lzd%Llr(ilr)%ns1,Lzd%Llr(ilr)%ns2,Lzd%Llr(ilr)%ns3,&
                         & Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3), &
                         & Lzd%Llr(ilr)%locregCenter,Lzd%Llr(ilr)%locrad, 4, 0.0d0, &  !put here the real potentialPrefac and Order
                         & ref_frags(ifrag_ref)%astruct_frg%nat,rxyz(:,isfat+1:isfat+ref_frags(ifrag_ref)%astruct_frg%nat),&
@@ -341,9 +342,9 @@ module io
                         & psi(shift),psi(Lzd%Llr(ilr)%wfd%nvctr_c+shift),-0.5d0, & !orbs%eval(iiorb),&
                         & onwhichatom_frag)
                         !& orbs%onwhichatom(iiorb)-isfat) ! only works if reading the rewriting fragment tmbs
-    
+
                      close(unitwf)
-    
+
                   end do loop_ispinor
                end do loop_iorb
             !end do loop_iforb
@@ -373,7 +374,7 @@ module io
             !   end do
             !end if
 
-            ! write environment coordinates 
+            ! write environment coordinates
             ! want to avoid several MPI ranks writing to the same file
             ! and since the number of reference frags is expected to be relatively small as well as the file sizes,
             ! write all files from iproc=0
@@ -394,10 +395,10 @@ module io
                   close(99)
                end if
             end if
-   
+
             ! NEED to think about this - just make it diagonal for now? or random?  or truncate so they're not normalized?  or normalize after truncating?
             ! Or maybe don't write coeffs at all but assume we're always doing frag to frag and can use isolated frag coeffs?
-    
+
             ! Now write the coefficients to file
             ! Must be careful, the orbs%norb is the number of basis functions
             ! while the norb is the number of orbitals.
@@ -423,7 +424,7 @@ module io
 
             ! should eventually extract this from sparse?
             linmat%kernel_%matrix = sparsematrix_malloc_ptr(linmat%smat(3),iaction=DENSE_FULL,id='linmat%kernel_%matrix')
-    
+
             call uncompress_matrix2(iproc, bigdft_mpi%nproc, bigdft_mpi%mpi_comm, &
                  linmat%smat(3), linmat%kernel_%matrix_compr, linmat%kernel_%matrix)
 
@@ -453,11 +454,14 @@ module io
                kernel_orthog => linmat%kernel_%matrix
             !end if
 
-            coeff_frag=f_malloc0((/ref_frags(ifrag_ref)%fbasis%forbs%norb,ref_frags(ifrag_ref)%fbasis%forbs%norb/),id='coeff_frag')
-            do io=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-               coeff_frag(io,io)=kernel_orthog(frag_map(io,1),frag_map(io,1),1)!ispin)
+            coeff_frag=f_malloc0((/ref_frags(ifrag_ref)%fbasis%forbs%norb,ref_frags(ifrag_ref)%fbasis%forbs%norbu,&
+                 ref_frags(ifrag_ref)%fbasis%forbs%nspin/),id='coeff_frag')
+            do ispin=1,ref_frags(ifrag_ref)%fbasis%forbs%nspin
+              do io=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
+                 coeff_frag(io,io,ispin)=kernel_orthog(frag_map(io,1),frag_map(io,1),ispin)
+              end do
             end do
-   
+
             ! want this to make sense also
             rxyz_frag=f_malloc0((/3,ref_frags(ifrag_ref)%astruct_frg%nat/),id='rxyz_frag')
             do ia=1,ref_frags(ifrag_ref)%astruct_frg%nat
@@ -479,7 +483,7 @@ module io
 
             if(iproc == 0) then
                full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename)
-     
+
                call f_open_file(unitwf,file=trim(full_filename)//'_coeff.bin',&
                     binary=(iformat /= WF_FORMAT_PLAIN))
                !if(iformat == WF_FORMAT_PLAIN) then
@@ -487,12 +491,12 @@ module io
                !else
                !   open(unitwf, file=trim(full_filename)//'_coeff.bin', status='unknown',form='unformatted')
                !end if
-               
+
                ! Not sure whether this is correct for nspin=2...
 
                call writeLinearCoefficients(unitwf, (iformat == WF_FORMAT_PLAIN), ref_frags(ifrag_ref)%astruct_frg%nat, &
                     rxyz_frag, ref_frags(ifrag_ref)%fbasis%forbs%norb, nelec_frag, &
-                    ref_frags(ifrag_ref)%fbasis%forbs%norb, coeff_frag, eval_frag)
+                    ref_frags(ifrag_ref)%fbasis%forbs%norbu, ref_frags(ifrag_ref)%fbasis%forbs%nspin, coeff_frag, eval_frag)
 
                !call writeLinearCoefficients(unitwf,(iformat == WF_FORMAT_PLAIN),ref_frags(ifrag_ref)%astruct_frg%nat,&
                !     rxyz(:,isfat+1:isfat+ref_frags(ifrag_ref)%astruct_frg%nat),ref_frags(ifrag_ref)%fbasis%forbs%norb,&
@@ -516,7 +520,7 @@ module io
                full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))
                call f_open_file(unitm, file=trim(full_filename)//'density_kernel.bin',&
                     binary=binary)
-    
+
                if (.not. binary) then
                    !!write(unitm,'(a,3i10,a)') '#  ', ref_frags(ifrag_ref)%fbasis%forbs%norb, &
                    !!    ref_frags(ifrag_ref)%astruct_frg%nat, linmat%smat(2)%nspin, &
@@ -539,7 +543,7 @@ module io
                !!        write(unitm) '#  ',rxyz_frag(1:3,ia)
                !!    end if
                !!end do
- 
+
                ! need to fix spin
                !do ispin=1,linmat%smat(2)%nspin
                   do io=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
@@ -570,7 +574,7 @@ module io
                   full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))
                   call f_open_file(unitm, file=trim(full_filename)//'density_kernel_env.bin',&
                        binary=binary)
-    
+
                   if (.not. binary) then
                       !!write(unitm,'(a,3i10,a)') '#  ', ntmb_frag_and_env, ref_frags(ifrag_ref)%astruct_env%nat, &
                       !!    linmat%smat(2)%nspin, '    number of basis functions, number of atoms, number of spins'
@@ -589,7 +593,7 @@ module io
                   !!        write(unitm) '#  ',ref_frags(ifrag_ref)%astruct_env%rxyz(1:3,ia)
                   !!    end if
                   !!end do
- 
+
                   ! need to fix spin
                   !do ispin=1,linmat%smat(2)%nspin
                      do io=1,ntmb_frag_and_env
@@ -640,17 +644,17 @@ module io
                call yaml_mapping_close()
                call yaml_sequence_close()
             end if
-    
+
             call f_free(frag_map)
 
             isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
             isfat=isfat+ref_frags(ifrag_ref)%astruct_frg%nat
          end do loop_ifrag
       end if
-    
+
       call f_free(fragment_written)
-    
-    
+
+
     END SUBROUTINE writemywaves_linear_fragments
 
 
@@ -747,7 +751,7 @@ module io
 
       end if
 
-      rxyz_frag = f_malloc((/ 3,ref_frag%astruct_frg%nat /),id='rxyz_frag') 
+      rxyz_frag = f_malloc((/ 3,ref_frag%astruct_frg%nat /),id='rxyz_frag')
       nat_not_frag = at%astruct%nat-ref_frag%astruct_frg%nat+astruct_ghost%nat
       rxyz_not_frag = f_malloc((/ 3,nat_not_frag /),id='rxyz_not_frag')
       map_not_frag = f_malloc(nat_not_frag,id='map_not_frag')
@@ -764,7 +768,7 @@ module io
 
       atype_not_frag=f_malloc0(ntypes,id='atype_not_frag')
       num_neighbours_type=f_malloc(ntypes,id='num_neighbours_type')
-             
+
       iatnf=0
       do iat=1,at%astruct%nat
          on_frag=.false.
@@ -808,7 +812,7 @@ module io
       end if
       call f_free(atype_not_frag)
 
-     
+
       if (astruct_ghost%nat>0) then
          iatype=f_malloc_ptr(at%astruct%nat+astruct_ghost%nat,id='iatype')
          call vcopy(at%astruct%nat,at%astruct%iatype(1),1,iatype(1),1)
@@ -849,7 +853,7 @@ module io
 !!$              at%astruct%cell_dim(:),rxyz_new_all(:,iat)
 
          !rxyz_not_frag(:,iat) = rxyz_new_all(:,iat)-frag_trans_frag(ifrag)%rot_center_new
-      end do     
+      end do
 
       ! sort atoms into neighbour order
       call sort_positions(nat_not_frag,dist,ipiv)
@@ -942,7 +946,7 @@ module io
                rxyz_frag_and_env(:,iatf+ref_frag%astruct_frg%nat) = rxyz_not_frag(:,ipiv(jat))
                map_frag_and_env(iatf+ref_frag%astruct_frg%nat,3) = map_not_frag(ipiv(jat))
                if ((closest_only .and. iatt==num_neighbours_tot) &
-                    .or. ((.not. closest_only) .and. iatt==num_neighbours_type(ityp))) exit 
+                    .or. ((.not. closest_only) .and. iatt==num_neighbours_type(ityp))) exit
             end do
          end if
 
@@ -1055,7 +1059,7 @@ module io
       !local variables
       integer :: iat,jj,j0,j1,ii,i0,i1,i2,i3,i,iseg,j,np,n1p1
       real(wp) :: tt,t1,t2,t3,t4,t5,t6,t7
-    
+
       if (useFormattedOutput) then
          write(unitwf,*) iorb,eval
          write(unitwf,*) hx,hy,hz
@@ -1096,10 +1100,10 @@ module io
              write(unitwf) keygloc_f(1:2,iseg), keyglob_f(1:2,iseg), keyvloc_f(iseg), keyvglob_f(iseg)
          end do
       end if
-    
+
       n1p1=n1+1
       np=n1p1*(n2+1)
-    
+
       ! coarse part
       do iseg=1,nseg_c
          jj=keyvloc_c(iseg)
@@ -1120,7 +1124,7 @@ module io
             end if
          enddo
       enddo
-    
+
       ! fine part
       do iseg=1,nseg_f
          jj=keyvloc_f(iseg)
@@ -1147,29 +1151,29 @@ module io
             end if
          enddo
       enddo
-    
+
       if (get_verbose_level() >= 2 .and. bigdft_mpi%iproc==0) call yaml_map('Wavefunction written No.',iorb)
       !if (verbose >= 2) write(*,'(1x,i0,a)') iorb,'th wavefunction written'
-    
+
     END SUBROUTINE writeonewave_linear
 
 
     subroutine read_linear_matrix_dense(iunit, ntmb, nat, matrix, rxyz, on_which_atom)
       use module_base
       implicit none
-    
+
       ! Calling arguments
       integer,intent(in) :: iunit, ntmb, nat
       real(kind=8),dimension(ntmb,ntmb),intent(out) :: matrix
       real(kind=8),dimension(3,nat),intent(out),optional :: rxyz
       integer,dimension(ntmb),intent(out),optional :: on_which_atom
-    
+
       ! Local variables
       integer :: itmb, jtmb, ii, jj, iat, ntmb_check, nat_check
       logical :: read_rxyz, read_on_which_atom
       real(kind=8),dimension(3) :: dummy
       character(len=128) :: dummy_char
-    
+
       read_on_which_atom = present(on_which_atom)
       read_rxyz = present(rxyz)
 
@@ -1191,7 +1195,7 @@ module io
               read(iunit,*) dummy_char, dummy(1:3)
           end if
       end do
-    
+
       do itmb=1,ntmb
           do jtmb=1,ntmb
               if(read_on_which_atom .and. jtmb==1) then
@@ -1203,11 +1207,11 @@ module io
               if (jj/=jtmb) call f_err_throw('jj/=jtmb',err_name='BIGDFT_RUNTIME_ERROR')
           end do
       end do
-    
+
     end subroutine read_linear_matrix_dense
 
 
-    subroutine io_read_descr_coeff(unitwf, formatted, norb_old, ntmb_old, &
+    subroutine io_read_descr_coeff(unitwf, formatted, norb_old, ntmb_old, nspin_old, &
            & lstat, error, nat, rxyz_old)
         use module_base
         use module_types
@@ -1215,20 +1219,20 @@ module io
         implicit none
         integer, intent(in) :: unitwf
         logical, intent(in) :: formatted
-        integer, intent(out) :: norb_old, ntmb_old
+        integer, intent(out) :: norb_old, ntmb_old, nspin_old
         logical, intent(out) :: lstat
         character(len =256), intent(out) :: error
         ! Optional arguments
         integer, intent(in), optional :: nat
         real(gp), dimension(:,:), intent(out), optional :: rxyz_old
-    
+
         integer :: i, iat, i_stat, nat_
         real(gp) :: rxyz(3)
-    
+
         lstat = .false.
         write(error, "(A)") "cannot read coeff description."
         if (formatted) then
-           read(unitwf,*,iostat=i_stat) ntmb_old, norb_old
+           read(unitwf,*,iostat=i_stat) ntmb_old, norb_old, nspin_old
            if (i_stat /= 0) return
            !write(*,*) 'reading ',nat,' atomic positions'
            if (present(nat) .And. present(rxyz_old)) then
@@ -1252,13 +1256,13 @@ module io
            !read(unitwf,*,iostat=i_stat) i, iat
            !if (i_stat /= 0) return
         else
-           read(unitwf,iostat=i_stat) ntmb_old, norb_old
+           read(unitwf,iostat=i_stat) ntmb_old, norb_old, nspin_old
            if (i_stat /= 0) return
            if (present(nat) .And. present(rxyz_old)) then
               read(unitwf,iostat=i_stat) nat_
               if (i_stat /= 0) return
               ! Sanity check
-              if (size(rxyz_old, 2) /= nat) stop "Mismatch in coordinate array size." 
+              if (size(rxyz_old, 2) /= nat) stop "Mismatch in coordinate array size."
               if (nat_ /= nat) stop "Mismatch in coordinate array size."
               do iat=1,nat
                  read(unitwf,iostat=i_stat)(rxyz_old(i,iat),i=1,3)
@@ -1279,76 +1283,88 @@ module io
     END SUBROUTINE io_read_descr_coeff
 
 
-    subroutine read_coeff_minbasis(unitwf,useFormattedInput,iproc,ntmb,norb_old,nfvctr,coeff,eval,nat,rxyz_old)
+    subroutine read_coeff_minbasis(unitwf,useFormattedInput,iproc,ntmb,norb_old,nfvctr,nspin,coeff,eval,nat,rxyz_old)
       use module_base
       use module_types
       !use internal_io
       use yaml_output
       implicit none
       logical, intent(in) :: useFormattedInput
-      integer, intent(in) :: unitwf,iproc,ntmb,nfvctr
+      integer, intent(in) :: unitwf,iproc,ntmb,nfvctr,nspin
       integer, intent(out) :: norb_old
-      real(wp), dimension(nfvctr,ntmb), intent(out) :: coeff
+      real(wp), dimension(nfvctr,nfvctr,nspin), intent(out) :: coeff
       real(wp), dimension(ntmb), intent(out) :: eval
       integer, optional, intent(in) :: nat
       real(gp), dimension(:,:), optional, intent(out) :: rxyz_old
-    
+
       !local variables
       character(len = 256) :: error
       logical :: lstat
       integer :: i_stat
-      integer :: ntmb_old, i1, i2,i,j,iorb,iorb_old
+      integer :: ntmb_old, i1, i2, i, j, iorb, iorb_old, nspin_old, ispin, is
       real(wp) :: tt
-    
-      call io_read_descr_coeff(unitwf, useFormattedInput, norb_old, ntmb_old, &
+
+      call io_read_descr_coeff(unitwf, useFormattedInput, norb_old, ntmb_old, nspin_old, &
            & lstat, error, nat, rxyz_old)
       if (.not. lstat) call io_error(trim(error))
-    
-      if (ntmb_old /= ntmb) then
+
+      if (ntmb_old /= nfvctr) then
          if (iproc == 0) write(error,"(A)") 'error in read coeffs, ntmb_old/=ntmb'
          call io_error(trim(error))
       end if
-    
+
+      if (nspin_old /= nspin) then
+         if (iproc == 0) write(error,"(A)") 'error in read coeffs, nspin_old/=nspin'
+         call io_error(trim(error))
+      end if
+
       ! read the eigenvalues
       if (useFormattedInput) then
-         do iorb=1,ntmb
-            read(unitwf,*,iostat=i_stat) iorb_old,eval(iorb)
-            if (iorb_old /= iorb) stop 'read_coeff_minbasis'
-         enddo
-      else 
-         do iorb=1,ntmb
-            read(unitwf,iostat=i_stat) iorb_old,eval(iorb)
-            if (iorb_old /= iorb) stop 'read_coeff_minbasis'
-         enddo
+         do ispin=1,nspin
+            do iorb=1,nfvctr
+               read(unitwf,*,iostat=i_stat) is,iorb_old,eval(iorb+(ispin-1)*nfvctr)
+               if (iorb_old /= iorb) stop 'read_coeff_minbasis'
+            end do
+         end do
+      else
+         do ispin=1,nspin
+            do iorb=1,nfvctr
+               read(unitwf,iostat=i_stat) is,iorb_old,eval(iorb+(ispin-1)*nfvctr)
+              if (iorb_old /= iorb) stop 'read_coeff_minbasis'
+            end do
+         end do
          if (i_stat /= 0) stop 'Problem reading the eigenvalues'
       end if
-    
+
       !if (iproc == 0) write(*,*) 'coefficients need NO reformatting'
-    
+
       ! Now read the coefficients
-      do i = 1, ntmb
-         do j = 1,nfvctr
-            if (useFormattedInput) then
-               read(unitwf,*,iostat=i_stat) i1,i2,tt
-            else
-               read(unitwf,iostat=i_stat) i1,i2,tt
-            end if
-            if (i_stat /= 0) stop 'Problem reading the coefficients'
-            coeff(j,i) = tt  
+      do ispin = 1, nspin
+         do i = 1, nfvctr
+            do j = 1,nfvctr
+               if (useFormattedInput) then
+                  read(unitwf,*,iostat=i_stat) is,i1,i2,tt
+               else
+                  read(unitwf,iostat=i_stat) is,i1,i2,tt
+               end if
+               if (i_stat /= 0) stop 'Problem reading the coefficients'
+               coeff(j,i,ispin) = tt
+            end do
          end do
       end do
-    
+
+      ! this is already done when writing coefficients...
       ! rescale so first significant element is +ve
-      do i = 1, ntmb
-         do j = 1,nfvctr
-            if (abs(coeff(j,i))>1.0e-1) then
-               if (coeff(j,i)<0.0_gp) call dscal(ntmb,-1.0_gp,coeff(1,i),1)
-               exit
-            end if
-         end do
-         !if (j==ntmb+1) print*,'Error finding significant coefficient, coefficients not scaled to have +ve first element'
-      end do
-    
+      !do i = 1, ntmb
+      !   do j = 1,nfvctr
+      !      if (abs(coeff(j,i))>1.0e-1) then
+      !         if (coeff(j,i)<0.0_gp) call dscal(ntmb,-1.0_gp,coeff(1,i),1)
+      !         exit
+      !      end if
+      !   end do
+      !   !if (j==ntmb+1) print*,'Error finding significant coefficient, coefficients not scaled to have +ve first element'
+      !end do
+
     END SUBROUTINE read_coeff_minbasis
 
     !1subroutine read_kernel(unitwf,useFormattedInput,iproc,ntmb,norb_old,kernel,nat,rxyz_old)
@@ -1387,7 +1403,7 @@ module io
     !1        read(unitwf,*,iostat=i_stat) iorb_old,eval(iorb)
     !1        if (iorb_old /= iorb) stop 'read_coeff_minbasis'
     !1     enddo
-    !1  else 
+    !1  else
     !1     do iorb=1,ntmb
     !1        read(unitwf,iostat=i_stat) iorb_old,eval(iorb)
     !1        if (iorb_old /= iorb) stop 'read_coeff_minbasis'
@@ -1406,7 +1422,7 @@ module io
     !1           read(unitwf,iostat=i_stat) i1,i2,tt
     !1        end if
     !1        if (i_stat /= 0) stop 'Problem reading the coefficients'
-    !1        coeff(j,i) = tt  
+    !1        coeff(j,i) = tt
     !1     end do
     !1  end do
     !1
@@ -1433,7 +1449,7 @@ module io
         use module_base
         use compression
         implicit none
-    
+
         integer, intent(in) :: unitwf
         logical, intent(in) :: formatted
         integer, intent(out) :: iorb_old
@@ -1458,7 +1474,7 @@ module io
         integer,dimension(6) :: idummy
         integer :: i, iat, i_stat, nat_
         real(gp) :: rxyz(3)
-    
+
         lstat = .false.
         write(error, "(A)") "cannot read psi description."
         !if (bigdft_mpi%iproc==0) print*,'formatted: ',formatted
@@ -1485,7 +1501,7 @@ module io
               do iat=1,nat
                  read(unitwf,*,iostat=i_stat) (rxyz_old(i,iat),i=1,3)
                  if (i_stat /= 0) return
-    
+
               enddo
            else
               read(unitwf,*,iostat=i_stat) nat_
@@ -1526,7 +1542,7 @@ module io
         else
            read(unitwf,iostat=i_stat) iorb_old,eval
            if (i_stat /= 0) return
-    
+
            read(unitwf,iostat=i_stat) hgrids_old(1),hgrids_old(2),hgrids_old(3)
            if (i_stat /= 0) return
            read(unitwf,iostat=i_stat) n_old1,n_old2,n_old3
@@ -1540,7 +1556,7 @@ module io
               read(unitwf,iostat=i_stat) nat_
               if (i_stat /= 0) return
               ! Sanity check
-              if (size(rxyz_old, 2) /= nat) stop "Mismatch in coordinate array size." 
+              if (size(rxyz_old, 2) /= nat) stop "Mismatch in coordinate array size."
               if (nat_ /= nat) stop "Mismatch in coordinate array size."
               do iat=1,nat
                  read(unitwf,iostat=i_stat)(rxyz_old(i,iat),i=1,3)
@@ -1584,42 +1600,42 @@ module io
            end if
         end if
         lstat = .true.
-    
+
     END SUBROUTINE io_read_descr_linear
 
 
     subroutine io_error(error)
       use module_base, only: bigdft_mpi
-  
+
       implicit none
-  
+
       character(len = *), intent(in) :: error
       integer :: ierr
-  
+
       call io_warning(error)
       call MPI_ABORT(bigdft_mpi%mpi_comm, ierr)
     END SUBROUTINE io_error
-  
-  
+
+
     subroutine io_warning(error)
       use module_defs
-  
+
       implicit none
-  
+
       character(len = *), intent(in) :: error
-  
+
       write(0,"(2A)") "WARNING! ", trim(error)
     END SUBROUTINE io_warning
-  
-  
+
+
     !> Read the input/output descriptors (for a wavefunction for instance)
     subroutine io_read_descr(unitwf, formatted, iorb_old, eval, n1_old, n2_old, n3_old, &
          & hx_old, hy_old, hz_old, lstat, error, nvctr_c_old, nvctr_f_old, rxyz_old, nat)
       use module_base
       use module_types
-  
+
       implicit none
-  
+
       integer, intent(in) :: unitwf
       logical, intent(in) :: formatted
       integer, intent(out) :: iorb_old
@@ -1632,7 +1648,7 @@ module io
       integer, intent(out), optional :: nvctr_c_old, nvctr_f_old
       integer, intent(in), optional :: nat
       real(gp), dimension(:,:), intent(out), optional :: rxyz_old
-  
+
       integer :: i, iat, i_stat, nat_
       real(gp) :: rxyz(3)
       lstat = .false.
@@ -1705,13 +1721,13 @@ module io
       end if
       lstat = .true.
     END SUBROUTINE io_read_descr
-  
+
     subroutine read_psi_compress(unitwf, formatted, nvctr_c, nvctr_f, psi, lstat, error, gcoord_c, gcoord_f)
       use module_base
       use module_types
-  
+
       implicit none
-  
+
       integer, intent(in) :: unitwf, nvctr_c, nvctr_f
       logical, intent(in) :: formatted
       real(wp), dimension(nvctr_c+7*nvctr_f), intent(out) :: psi
@@ -1719,10 +1735,10 @@ module io
       character(len =256), intent(out) :: error
       integer, dimension(3, nvctr_c), optional, intent(out) :: gcoord_c
       integer, dimension(3, nvctr_f), optional, intent(out) :: gcoord_f
-  
+
       integer :: j, i1, i2, i3, i_stat
       real(wp) :: tt,t1,t2,t3,t4,t5,t6,t7
-  
+
       lstat = .false.
       write(error, "(A)") "cannot read psi values."
       if (present(gcoord_c)) then
@@ -1783,26 +1799,26 @@ module io
       end if
       lstat = .true.
     END SUBROUTINE read_psi_compress
-  
-  
+
+
     subroutine read_psig(unitwf, formatted, nvctr_c, nvctr_f, n1, n2, n3, psig, lstat, error)
       use module_base
       use module_types
-  
+
       implicit none
-  
+
       integer, intent(in) :: unitwf, nvctr_c, nvctr_f, n1, n2, n3
       logical, intent(in) :: formatted
       real(wp), dimension(0:n1,2,0:n2,2,0:n3,2), intent(out) :: psig
       logical, intent(out) :: lstat
       character(len =256), intent(out) :: error
-  
+
       integer :: i1, i2, i3, i_stat, iel
       real(wp) :: tt, t1, t2, t3, t4, t5, t6, t7
-  
+
       lstat = .false.
       write(error, "(A)") "cannot read psig values."
-  
+
       call f_zero(psig)
       do iel=1,nvctr_c
          if (formatted) then
@@ -1830,16 +1846,16 @@ module io
       enddo
       lstat = .true.
     END SUBROUTINE read_psig
-  
+
     subroutine io_open(unitwf, filename, formatted)
       use f_utils, only: f_open_file
       implicit none
       character(len = *), intent(in) :: filename
       logical, intent(in) :: formatted
       integer, intent(out) :: unitwf
-  
+
       integer :: i_stat
-  
+
       ! We open the Fortran file
       unitwf = 99
       call f_open_file(unitwf,file=trim(filename),binary=.not. formatted)
@@ -1866,12 +1882,12 @@ module io
     !differs in behaviour though as assumes all matrices are alrady allocated to correct size - think more about whether this is the best approach...
     !SM: metadata like nat, onwhichatom are not stored together with the matrices any more, but they
     ! are now in a metadate file.
-    subroutine read_dense_matrix_local(filename, binary, nspin, ntmb, mat)!, nat, rxyz, on_which_atom) 
+    subroutine read_dense_matrix_local(filename, binary, nspin, ntmb, mat)!, nat, rxyz, on_which_atom)
                !ntypes, nzatom, nelpsp, atomnames, iatype)
       use module_base
       use module_types
       implicit none
-      
+
       ! Calling arguments
       character(len=*),intent(in) :: filename
       logical, intent(in) :: binary
@@ -1897,7 +1913,7 @@ module io
       !!else
       !!    read_rxyz = .false.
       !!end if
-      
+
       !!if (present(on_which_atom)) then
       !!    read_on_which_atom = .true.
       !!else
@@ -1929,7 +1945,7 @@ module io
       !!        else
       !!            read(iunit) dummy_char,rxyz(1:3,iat)
       !!        end if
-      !!    end do  
+      !!    end do
       !!else
       !!    do iat=1,nat
       !!        if (.not. binary) then
@@ -1994,7 +2010,7 @@ module io
       implicit none
       integer, intent(in) :: iproc,nproc,comm,imethod_overlap,norder_taylor
       integer,intent(in) :: iformat !< 1: plain sparse, 11: plain dense, 21: plain both (later extend to other than plain formats...)
-      character(len=*), intent(in) :: filename 
+      character(len=*), intent(in) :: filename
       type(DFT_wavefunction), intent(inout) :: tmb
       type(atoms_data), intent(in) :: at
       real(gp),dimension(3,at%astruct%nat),intent(in) :: rxyz
@@ -2011,12 +2027,12 @@ module io
       integer, dimension(1) :: power
       character(len=128) :: sparse_format
       integer :: iato, jato
-    
+
       call f_routine(id='write_linear_matrices')
 
       write_sparse = (1<=iformat .and. iformat<=9) .or. (21<=iformat .and.  iformat<=29)
       write_dense = (11<=iformat .and. iformat<=19) .or. (21<=iformat .and.  iformat<=29)
-    
+
       unitm=99
       binary=(mod(iformat,10) /= WF_FORMAT_PLAIN)
 
@@ -2029,7 +2045,7 @@ module io
                tmb%orbs%onwhichatom, trim(filename//'sparsematrix_metadata.dat'))
 
       end if
-    
+
       if (write_dense) then
           call write_dense_matrix(iproc, nproc, comm, tmb%linmat%smat(2), tmb%linmat%ham_, &
                uncompress=.true., filename=trim(filename//'hamiltonian.bin'), binary=binary)
@@ -2039,8 +2055,8 @@ module io
           call write_sparse_matrix(sparse_format, iproc, nproc, bigdft_mpi%mpi_comm, &
                tmb%linmat%smat(2), tmb%linmat%ham_, trim(filename//'hamiltonian_sparse'))
       end if
-    
-    
+
+
       if (write_dense) then
           call write_dense_matrix(iproc, nproc, comm, tmb%linmat%smat(1), tmb%linmat%ovrlp_, &
                uncompress=.true., filename=trim(filename//'overlap.bin'), binary=binary)
@@ -2050,8 +2066,8 @@ module io
           call write_sparse_matrix(sparse_format, iproc, nproc, bigdft_mpi%mpi_comm, &
                tmb%linmat%smat(1), tmb%linmat%ovrlp_, filename//'overlap_sparse')
       end if
-    
-    
+
+
       if (write_dense) then
           call write_dense_matrix(iproc, nproc, comm, tmb%linmat%smat(3), tmb%linmat%kernel_, &
                uncompress=.true., filename=trim(filename//'density_kernel.bin'), binary=binary)
@@ -2061,18 +2077,18 @@ module io
           call write_sparse_matrix(sparse_format, iproc, nproc, bigdft_mpi%mpi_comm, &
                tmb%linmat%smat(3), tmb%linmat%kernel_, filename//'density_kernel_sparse')
       end if
-    
-    
+
+
       if (calculate_onsite_overlap) then
           ! calculate 'onsite' overlap matrix as well - needs double checking
-    
+
           if (write_dense) then
               tmb%linmat%ovrlp_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(1), iaction=DENSE_FULL, &
                                          id='tmb%linmat%ovrlp_%matrix')
-    
+
               call tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
               !call tmb_overlap_onsite_rotate(iproc, nproc, at, tmb, rxyz)
-    
+
               if (iproc==0) then
                  !if(iformat == WF_FORMAT_PLAIN) then
                  call f_open_file(unitm,file=filename//'overlap_onsite.bin',&
@@ -2080,7 +2096,7 @@ module io
                  !else
                  !open(99, file=filename//'overlap_onsite.bin', status='unknown',form='unformatted')
                  !end if
-    
+
                  if (.not. binary) then
                      write(unitm,'(a,2i10,a)') '#  ',tmb%linmat%smat(2)%nfvctr, at%astruct%nat, &
                          '    number of basis functions, number of atoms'
@@ -2095,7 +2111,7 @@ module io
                          write(unitm) '#  ',rxyz(1:3,iat)
                      end if
                  end do
-    
+
                  do ispin=1,tmb%linmat%smat(3)%nspin
                     do iorb=1,tmb%linmat%smat(3)%nfvctr
                        iat=tmb%orbs%onwhichatom(iorb)
@@ -2175,68 +2191,82 @@ module io
       end if
 
       call f_release_routine()
-    
+
     end subroutine write_linear_matrices
 
 
     subroutine writeLinearCoefficients(unitwf,useFormattedOutput,nat,rxyz,&
-               ntmb,norb,nfvctr,coeff,eval)
+               ntmb,nelec,nfvctr,nspin,coeff,eval)
       use module_base
       use yaml_output
       implicit none
       logical, intent(in) :: useFormattedOutput
-      integer, intent(in) :: unitwf,nat,ntmb,norb,nfvctr
-      real(wp), dimension(nfvctr,ntmb), intent(in) :: coeff
+      integer, intent(in) :: unitwf,nat,ntmb,nelec,nfvctr,nspin
+      real(wp), dimension(nfvctr,nfvctr,nspin), intent(in) :: coeff
       real(wp), dimension(ntmb), intent(in) :: eval
       real(gp), dimension(3,nat), intent(in) :: rxyz
       !local variables
-      integer :: iat,i,j,iorb
+      integer :: iat,i,j,iorb,is,ispin
       real(wp) :: tt
-    
+
       ! Write the Header
       if (useFormattedOutput) then
-         write(unitwf,*) ntmb,norb
+         write(unitwf,*) nfvctr, nelec, nspin
          write(unitwf,*) nat
          do iat=1,nat
-         write(unitwf,'(3(1x,e24.17))') (rxyz(j,iat),j=1,3)
+           write(unitwf,'(3(1x,e24.17))') (rxyz(j,iat),j=1,3)
          enddo
+         ispin=1
          do iorb=1,ntmb
-         write(unitwf,*) iorb,eval(iorb)
+           if (iorb<=nfvctr) then
+             ispin=1
+           else
+             ispin=2
+           end if
+           write(unitwf,*) ispin,iorb-(ispin-1)*nfvctr,eval(iorb)
          enddo
       else
-         write(unitwf) ntmb, norb
+         write(unitwf) nfvctr, nelec, nspin
          write(unitwf) nat
          do iat=1,nat
          write(unitwf) (rxyz(j,iat),j=1,3)
          enddo
+         ispin=1
          do iorb=1,ntmb
-         write(unitwf) iorb,eval(iorb)
+           if (iorb<=nfvctr) then
+             ispin=1
+           else
+             ispin=2
+           end if
+         write(unitwf) ispin,iorb-(ispin-1)*nfvctr,eval(iorb)
          enddo
       end if
-    
+
       ! Now write the coefficients
-      do i = 1, ntmb
-         ! first element always positive, for consistency when using for transfer integrals
-         ! unless 1st element below some threshold, in which case first significant element
-         do j=1,nfvctr
-            if (abs(coeff(j,i))>1.0e-1) then
-               if (coeff(j,i)<0.0_gp) call dscal(ntmb,-1.0_gp,coeff(1,i),1)
-               exit
-            end if
-         end do
-         !if (j==ntmb+1)print*,'Error finding significant coefficient, coefficients not scaled to have +ve first element'
-    
-         do j = 1,nfvctr
-              tt = coeff(j,i)
-              if (useFormattedOutput) then
-                 write(unitwf,'(2(i6,1x),e19.12)') i,j,tt
-              else
-                 write(unitwf) i,j,tt
+      do is = 1, nspin
+        do i = 1, nfvctr
+           ! first element always positive, for consistency when using for transfer integrals
+           ! unless 1st element below some threshold, in which case first significant element
+           do j=1,nfvctr
+              if (abs(coeff(j,i,is))>1.0e-1) then
+                 if (coeff(j,i,is)<0.0_gp) call dscal(nfvctr,-1.0_gp,coeff(1,i,is),1)
+                 exit
               end if
-         end do
-      end do  
+           end do
+           !if (j==ntmb+1)print*,'Error finding significant coefficient, coefficients not scaled to have +ve first element'
+
+           do j = 1,nfvctr
+                tt = coeff(j,i,is)
+                if (useFormattedOutput) then
+                   write(unitwf,'(3(i6,1x),e19.12)') is,i,j,tt
+                else
+                   write(unitwf) is,i,j,tt
+                end if
+           end do
+        end do
+      end do
       if (get_verbose_level() >= 2 .and. bigdft_mpi%iproc==0) call yaml_map('Wavefunction coefficients written',.true.)
-    
+
     END SUBROUTINE writeLinearCoefficients
 
 
@@ -2371,21 +2401,21 @@ module io
       real(dp), dimension(:,:,:,:), allocatable :: pot_ion
 
       call f_routine(id='plot_density')
-    
+
       pot_ion = &
            f_malloc([kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3), nspin],id='pot_ion')
 
       call PS_gather(src=rho,dest=pot_ion,kernel=kernel,nsrc=nspin)
-    
+
       if (iproc==0) then
          call dump_field(filename,kernel%mesh,nspin,pot_ion,&
               rxyz,at%astruct%iatype,at%nzatom,at%nelpsp,ixyz0=ixyz0)
       end if
-    
+
       call f_free(pot_ion)
-    
+
       call f_release_routine()
-    
+
     END SUBROUTINE plot_density
 
 
@@ -2397,22 +2427,22 @@ module io
       use module_atoms, only: write_xyz_bc
       use at_domain, only: domain_geocode
       implicit none
-      
+
       ! Calling arguments
       integer, intent(in) :: iproc, nspinor, nspin, orbitalNumber
       type(locreg_descriptors), intent(in) :: llr, glr
       type(atoms_data), intent(in) ::atoms
       real(kind=8), dimension(3,atoms%astruct%nat), intent(in) :: rxyz
       real(kind=8), intent(in) :: hx, hy, hz
-      
+
       ! Local variables
       integer :: iseg, jj, j0, j1, ii, i3, i2, i0, i1, i, ishift, iat, ldim, gdim, jjj, iunit
       character(len=10) :: num
       character(len=20) :: filename
       real(kind=8), dimension(:), allocatable :: lphi, phi
-    
+
       call f_routine(id='plot_locreg_grids')
-    
+
       ldim=llr%wfd%nvctr_c+7*llr%wfd%nvctr_f
       gdim=glr%wfd%nvctr_c+7*glr%wfd%nvctr_f
       lphi = f_malloc(ldim,id='lphi')
@@ -2422,14 +2452,14 @@ module io
       !call to_zero(gdim,phi(1))
       !call Lpsi_to_global2(iproc, ldim, gdim, norb, nspinor, nspin, glr, llr, lphi, phi)
       call Lpsi_to_global2(iproc, ldim, gdim, 1, nspin, glr, llr, lphi, phi)
-      
+
       write(num,'(i6.6)') orbitalNumber
       filename='grid_'//trim(num)
-      
+
       !open(unit=2000+iproc,file=trim(filename)//'.xyz',status='unknown')
       iunit = 2000+iproc
       call f_open_file(iunit, file=trim(filename)//'.xyz', binary=.false.)
-    
+
       !write(2000+iproc,*) llr%wfd%nvctr_c+llr%wfd%nvctr_f+atoms%astruct%nat,' atomic'
       write(2000+iproc,*) glr%wfd%nvctr_c+glr%wfd%nvctr_f+llr%wfd%nvctr_c+llr%wfd%nvctr_f+atoms%astruct%nat,' atomic'
       call write_xyz_bc(2000+iproc,domain_geocode(atoms%astruct%dom),1.0_gp,atoms%astruct%cell_dim)
@@ -2446,13 +2476,13 @@ module io
 !!$         call f_err_throw("Wires bc has to be implemented here", &
 !!$              err_name='BIGDFT_RUNTIME_ERROR')
 !!$      end if
-    
+
       do iat=1,atoms%astruct%nat
         write(2000+iproc,'(a6,2x,3(1x,e12.5),3x)') trim(atoms%astruct%atomnames(atoms%astruct%iatype(iat))),&
              rxyz(1,iat),rxyz(2,iat),rxyz(3,iat)
       end do
-    
-      
+
+
       jjj=0
       do iseg=1,glr%wfd%nseg_c
          jj=glr%wfd%keyvloc(iseg)
@@ -2472,8 +2502,8 @@ module io
                   real(i2,kind=8)*hy,real(i3,kind=8)*hz
          enddo
       enddo
-    
-      ishift=glr%wfd%nseg_c  
+
+      ishift=glr%wfd%nseg_c
       ! fine part
       do iseg=1,glr%wfd%nseg_f
          jj=glr%wfd%keyvloc(ishift+iseg)
@@ -2497,12 +2527,12 @@ module io
 
       call f_free(lphi)
       call f_free(phi)
-      
+
       !close(unit=2000+iproc)
       call f_close(iunit)
 
       call f_release_routine()
-    
+
     end subroutine plot_locreg_grids
 
 
@@ -2523,7 +2553,7 @@ module io
       !local variables
       logical :: write_only_energies,yesen,noen
       character(len=128) :: label_
-    
+
       if (present(only_energies)) then
           write_only_energies=only_energies
       else
@@ -2533,16 +2563,16 @@ module io
       if (present(scf_mode)) noen=scf_mode .hasattr. 'MIXING'
       label_ = 'Energies'
       if (present(label)) label_ = trim(label)
-    
+
       if (len(trim(comment)) > 0 .and. .not.write_only_energies) then
          if (get_verbose_level() >0) call yaml_newline()
          call write_iter()
          if (get_verbose_level() >0) call yaml_comment(trim(comment))
       end if
-    
+
       yesen=get_verbose_level() > 0
       if (present(scf_mode)) yesen=yesen .and. .not. (scf_mode .hasattr. 'MIXING')
-    
+
       if (yesen) then
          call yaml_newline()
          call yaml_mapping_open(trim(label_),flow=.true.)
@@ -2575,11 +2605,11 @@ module io
                  call yaml_map('Exc(rhoc)',energs%excrhoc,fmt='(1pe18.11)')
             if (energs%eTS /= 0.0_gp)&
                  call yaml_map('TS',energs%eTS,fmt='(1pe18.11)')
-    
+
          end if
          call yaml_mapping_close()
       end if
-    
+
       if (.not.write_only_energies) then
          call yaml_newline()
          if (len(trim(comment)) == 0) then
@@ -2589,10 +2619,10 @@ module io
             call yaml_map('SCF criterion',scf_mode)
          end if
       end if
-    
-    
+
+
       contains
-    
+
         subroutine write_iter()
           implicit none
           if (iter > 0) call yaml_map('iter',iter,fmt='(i6)')
@@ -2615,7 +2645,7 @@ module io
              if (energs%e_prev /=0.0_gp) &
                   call yaml_map('D',energs%energy-energs%e_prev,fmt='(1pe9.2)')
           end if
-    
+
         end subroutine write_iter
     end subroutine write_energies
 
@@ -2657,7 +2687,7 @@ module io
      !local variables
      integer :: iat,jj,j0,j1,ii,i0,i1,i2,i3,i,iseg,j
      real(wp) :: tt,t1,t2,t3,t4,t5,t6,t7
-   
+
      if (useFormattedOutput) then
         write(unitwf,*) iorb,eval
         write(unitwf,*) hx,hy,hz
@@ -2697,7 +2727,7 @@ module io
            end if
         enddo
      enddo
-   
+
      ! fine part
      do iseg=1,nseg_f
         jj=keyv_f(iseg)
@@ -2724,11 +2754,11 @@ module io
            end if
         enddo
      enddo
-   
+
      if (bigdft_mpi%iproc == 0 .and. get_verbose_level() >= 2) &
         & call yaml_comment(trim(yaml_toa(iorb)) //'th wavefunction written')
      !if (verbose >= 2) write(*,'(1x,i0,a)') iorb,'th wavefunction written'
-   
+
    END SUBROUTINE writeonewave
 
    subroutine writerhoij(unitf, lbin, nat, pawrhoij)
@@ -2778,12 +2808,12 @@ module io
      real(kind=8) :: tel
      integer, dimension(:), pointer :: keyv_fine
      integer, dimension(:,:), pointer :: keyg_fine
-   
+
      unitwf=99
-   
+
      iorb_shift_ = 0
      if (present(iorb_shift)) iorb_shift_ = iorb_shift
-   
+
      if (iproc == 0) call yaml_map('Write wavefunctions to file', trim(filename) // '.*')
      !if (iproc == 0) write(*,"(1x,A,A,a)") "Write wavefunctions to file: ", trim(filename),'.*'
      if (iformat == WF_FORMAT_ETSF) then
@@ -2791,7 +2821,7 @@ module io
      else
         call cpu_time(tr0)
         call system_clock(ncount1,ncount_rate,ncount_max)
-   
+
         ! Plain BigDFT files.
         do iorb=1,orbs%norbp
            do ispinor=1,orbs%nspinor
@@ -2819,7 +2849,7 @@ module io
                 call writerhoij(unitwf, (iformat == WF_FORMAT_BINARY), at%astruct%nat, paw%pawrhoij)
            call f_close(unitwf)
         end if
-   
+
         call cpu_time(tr1)
         call system_clock(ncount2,ncount_rate,ncount_max)
         tel=dble(ncount2-ncount1)/dble(ncount_rate)
@@ -2835,7 +2865,7 @@ module io
         !write(*,'(a,i4,2(1x,1pe10.3))') '- WRITE WAVES TIME',iproc,tr1-tr0,tel
         !write(*,'(a,1x,i0,a)') '- iproc',iproc,' finished writing waves'
      end if
-   
+
    END SUBROUTINE writemywaves
 
 
