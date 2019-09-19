@@ -61,8 +61,9 @@ class BigASECalculator(Calculator):
       atoms (ase.Atoms): an ase collection of atoms to compute.
       pos2 (list): the second position.
     """
-    def __init__(self, parameters, calc, directory=".", label=None,
-                 atoms=None):
+    def __init__(self, parameters, calc, restart=None,
+                 ignore_bad_restart_file=False, directory=".", label=None,
+                 atoms=None, **kwargs):
         # Handle parameters
         self.parameters = parameters
         self.code = calc
@@ -75,7 +76,8 @@ class BigASECalculator(Calculator):
         self.log = None
 
         # Call the Super Method
-        Calculator().__init__(self, label=label, directory=directory)
+        Calculator.__init__(self, restart, ignore_bad_restart_file,
+                            label, atoms, **kwargs)
 
     def calculation_required(self, atoms, quantities):
         """
