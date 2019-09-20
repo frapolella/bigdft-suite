@@ -278,7 +278,7 @@ def _sys_runner(sys, routine, **kwargs):
     from copy import deepcopy
 
     # Convert the system to a fragment.
-    fullfrag = Fragment(sys)
+    fullfrag = Fragment(system=sys)
 
     # Setup the constraints
     constraint_list = []

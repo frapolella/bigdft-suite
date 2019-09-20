@@ -325,7 +325,8 @@ class Fragment(MutableSequence):
         self.atoms = []
 
         if system is not None:
-            return _system_to_fragment(system)
+            self._system_to_fragment(system)
+            return
 
         # insert atoms.
         if atomlist:
@@ -634,6 +635,32 @@ class Fragment(MutableSequence):
         trans = rt.dot(self)
         for i in range(0, len(self)):
             self[i] = deepcopy(trans[i])
+
+    def _system_to_fragment(self, sys):
+        # Convert to one big system.
+        self.__init__()
+        for frag in sys.values():
+            for at in frag:
+                self += [at]
+
+        # Compute the connectivity, first the lookup table.
+        if sys.conmat is not None:
+            counter = 0
+            lookup = {}
+            for fragid, frag in sys.items():
+                for i, at in enumerate(frag):
+                    lookup[(fragid, i)] = counter
+                    counter = counter + 1
+
+            # Now the actual connectivity matrix.
+            self.conmat = {}
+            for fragid, frag in sys.items():
+                for i in range(0, len(frag)):
+                    t1 = (fragid, i)
+                    t2list = sys.conmat[fragid][i]
+                    self.conmat[lookup[t1]] = {}
+                    for t2, bo in t2list.items():
+                        self.conmat[lookup[t1]][lookup[t2]] = bo
 
 
 def system_from_log(log, fragmentation=None):
@@ -1093,35 +1120,6 @@ class System(MutableMapping):
                 mapping[fragid].append(nearest)
 
         return mapping
-
-
-def _system_to_fragment(sys):
-    # Convert to one big system.
-    fullfrag = Fragment()
-    for frag in sys.values():
-        for at in frag:
-            fullfrag += [at]
-
-    # Compute the connectivity, first the lookup table.
-    if sys.conmat is not None:
-        counter = 0
-        lookup = {}
-        for fragid, frag in sys.items():
-            for i, at in enumerate(frag):
-                lookup[(fragid, i)] = counter
-                counter = counter + 1
-
-        # Now the actual connectivity matrix.
-        fullfrag.conmat = {}
-        for fragid, frag in sys.items():
-            for i in range(0, len(frag)):
-                t1 = (fragid, i)
-                t2list = sys.conmat[fragid][i]
-                fullfrag.conmat[lookup[t1]] = {}
-                for t2, bo in t2list.items():
-                    fullfrag.conmat[lookup[t1]][lookup[t2]] = bo
-
-    return fullfrag
 
 
 if __name__ == "__main__":
