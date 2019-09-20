@@ -309,6 +309,9 @@ class Fragment(MutableSequence):
       atomlist (list): list of atomic dictionaries defining the fragment
       xyzfile (XYZReader): an XYZ file to read from.
       posinp (dict): the posinp style dictionary from a logfile/input file.
+      astruct (dict): a BigDFT atomic structure style dictionary.
+      system (BigDFT.Fragments.System): a BigDFT system, esssentially this
+        reduces many fragments into a single fragment.
 
     .. todo::
        Define and describe if this API is also suitable for solid-state
@@ -316,9 +319,13 @@ class Fragment(MutableSequence):
 
     """
 
-    def __init__(self, atomlist=None, xyzfile=None, posinp=None, astruct=None):
+    def __init__(self, atomlist=None, xyzfile=None, posinp=None, astruct=None,
+                 system=None):
         from BigDFT.Atom import Atom
         self.atoms = []
+
+        if system is not None:
+            return _system_to_fragment(system)
 
         # insert atoms.
         if atomlist:
@@ -1086,6 +1093,35 @@ class System(MutableMapping):
                 mapping[fragid].append(nearest)
 
         return mapping
+
+
+def _system_to_fragment(sys):
+    # Convert to one big system.
+    fullfrag = Fragment()
+    for frag in sys.values():
+        for at in frag:
+            fullfrag += [at]
+
+    # Compute the connectivity, first the lookup table.
+    if sys.conmat is not None:
+        counter = 0
+        lookup = {}
+        for fragid, frag in sys.items():
+            for i, at in enumerate(frag):
+                lookup[(fragid, i)] = counter
+                counter = counter + 1
+
+        # Now the actual connectivity matrix.
+        fullfrag.conmat = {}
+        for fragid, frag in sys.items():
+            for i in range(0, len(frag)):
+                t1 = (fragid, i)
+                t2list = sys.conmat[fragid][i]
+                fullfrag.conmat[lookup[t1]] = {}
+                for t2, bo in t2list.items():
+                    fullfrag.conmat[lookup[t1]][lookup[t2]] = bo
+
+    return fullfrag
 
 
 if __name__ == "__main__":

@@ -146,26 +146,14 @@ def optimize_fragment(frag, forcefield="MMFF94", method="SteepestDescent",
     from openbabel import OBForceField, OBMolAtomIter
     from copy import deepcopy
 
-    # Setup the calculation
+    # Setup the forcefield
     ff = OBForceField.FindForceField(forcefield)
     mol = convert_frag_to_babel(frag)
     ff.Setup(mol)
 
     # Setup the constraints.
     if constraints:
-        constr = ff.GetConstraints()
-        for i in range(0, len(constraints)):
-            if constraints[i] is None:
-                continue
-            elif constraints[i] == "fxyz" or constraints[i] == "f":
-                constr.AddAtomConstraint(i+1)
-            elif constraints[i] == "fx":
-                constr.AddAtomXConstraint(i+1)
-            elif constraints[i] == "fy":
-                constr.AddAtomYConstraint(i+1)
-            elif constraints[i] == "fz":
-                constr.AddAtomZConstraint(i+1)
-        ff.SetConstraints(constr)
+        _setup_constraints(ff, constraints)
 
     # Call the optimization routine.
     if method == "SteepestDescent":
@@ -197,33 +185,100 @@ def optimize_system(sys, forcefield="MMFF94", method="SteepestDescent",
     Returns:
       (BigDFT.Fragments.System): a new system with the optimized positions.
     """
+    return _sys_runner(sys, optimize_fragment,
+                       forcefield=forcefield, method=method,
+                       steps=steps, econv=econv)
+
+
+def fragment_molecular_dynamics(frag, steps, temperature, forcefield="MMFF94",
+                                timestep=0.001, constraints=None):
+    """
+    Run molecular dynamics on a given fragment..
+
+    Args:
+      sys (BigDFT.Fragments.System): the fragment to run.
+      steps (int): the number of MD steps to take.
+      temperature (float): temperature in K.
+      timestep (float): time step in picoseconds.
+      forcefield (str): the type of forcefield to use.
+      constraints (list): for each atom, list whether it if frozen or not.
+
+    Returns:
+      (BigDFT.Fragments.System): a new system with the optimized positions.
+    """
+    from openbabel import OBForceField, OBMolAtomIter
+    from copy import deepcopy
+
+    # Setup the calculation
+    ff = OBForceField.FindForceField(forcefield)
+    mol = convert_frag_to_babel(frag)
+    ff.Setup(mol)
+
+    # Setup the constraints.
+    if constraints:
+        _setup_constraints(ff, constraints)
+
+    ff.MolecularDynamicsTakeNSteps(steps, temperature, timestep=timestep)
+
+    ff.GetCoordinates(mol)
+    newfrag = deepcopy(frag)
+    for at, obat in zip(newfrag, OBMolAtomIter(mol)):
+        at.set_position([obat.GetX(), obat.GetY(), obat.GetZ()],
+                        units="angstroem")
+
+    return newfrag
+
+
+def system_molecular_dynamics(sys, steps, temperature, timestep=0.001,
+                              forcefield="MMFF94"):
+    """
+    Run molecular dynamics on a given system.
+
+    Args:
+      sys (BigDFT.Fragments.System): the system to run.
+      steps (int): the number of MD steps to take.
+      temperature (float): temperature in K.
+      timestep (float): time step in picoseconds.
+      forcefield (str): the type of forcefield to use.
+
+    Returns:
+      (BigDFT.Fragments.System): a new system with the optimized positions.
+    """
+    return _sys_runner(sys, fragment_molecular_dynamics,
+                       forcefield=forcefield, steps=steps,
+                       temperature=temperature)
+
+
+def _setup_constraints(forcefield, constraints):
+    """
+    This helper routine takes a list of constraints and updates
+    as forcefield with those values.
+    """
+    constr = forcefield.GetConstraints()
+    for i in range(0, len(constraints)):
+        if constraints[i] is None:
+            continue
+        elif constraints[i] == "fxyz" or constraints[i] == "f":
+            constr.AddAtomConstraint(i+1)
+        elif constraints[i] == "fx":
+            constr.AddAtomXConstraint(i+1)
+        elif constraints[i] == "fy":
+            constr.AddAtomYConstraint(i+1)
+        elif constraints[i] == "fz":
+            constr.AddAtomZConstraint(i+1)
+    forcefield.SetConstraints(constr)
+
+
+def _sys_runner(sys, routine, **kwargs):
+    """
+    This is a generic helper routine that allows us to automatically convert
+    a system to a fragment, run some operation on it, and convert back.
+    """
     from BigDFT.Fragments import Fragment
     from copy import deepcopy
 
-    # Convert to one big system.
-    fullfrag = Fragment()
-    for frag in sys.values():
-        for at in frag:
-            fullfrag += [at]
-
-    # Compute the connectivity, first the lookup table.
-    if sys.conmat is not None:
-        counter = 0
-        lookup = {}
-        for fragid, frag in sys.items():
-            for i, at in enumerate(frag):
-                lookup[(fragid, i)] = counter
-                counter = counter + 1
-
-        # Now the actual connectivity matrix.
-        fullfrag.conmat = {}
-        for fragid, frag in sys.items():
-            for i in range(0, len(frag)):
-                t1 = (fragid, i)
-                t2list = sys.conmat[fragid][i]
-                fullfrag.conmat[lookup[t1]] = {}
-                for t2, bo in t2list.items():
-                    fullfrag.conmat[lookup[t1]][lookup[t2]] = bo
+    # Convert the system to a fragment.
+    fullfrag = Fragment(sys)
 
     # Setup the constraints
     constraint_list = []
@@ -234,9 +289,7 @@ def optimize_system(sys, forcefield="MMFF94", method="SteepestDescent",
             counter = counter + 1
 
     # Optimize
-    optfrag = optimize_fragment(fullfrag, forcefield=forcefield, method=method,
-                                steps=steps, econv=econv,
-                                constraints=constraint_list)
+    optfrag = routine(fullfrag, constraints=constraint_list, **kwargs)
 
     # Convert back
     outsys = deepcopy(sys)
