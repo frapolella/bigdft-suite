@@ -218,7 +218,7 @@ def fragment_molecular_dynamics(frag, steps, temperature, forcefield="MMFF94",
     if constraints:
         _setup_constraints(ff, constraints)
 
-    ff.MolecularDynamicsTakeNSteps(steps, temperature, timestep=timestep)
+    ff.MolecularDynamicsTakeNSteps(steps, temperature, timestep)
 
     ff.GetCoordinates(mol)
     newfrag = deepcopy(frag)
