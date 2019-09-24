@@ -1,5 +1,5 @@
 import yaml
-from Utils import write
+from futile.Utils import write
     
 #function which removes from a set of lines the yaml_fields contained in the to_remove list
 def clean_logfile(logfile_lines,to_remove):
@@ -239,7 +239,7 @@ class YamlDB(dict):
     """
     def __init__(self,*args,**kwargs): #stream=None,singledoc=False):
         """Extract the database information"""
-        from Utils import kw_pop
+        from futile.Utils import kw_pop
         newkw,self.singledoc=kw_pop('singledoc',False,**kwargs)
         newkw,self.file=kw_pop('file',None,**newkw)
         newkw,self.stream=kw_pop('stream',None,**newkw)
