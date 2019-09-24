@@ -180,7 +180,7 @@ class RotoTranslation():
     """
     def __init__(self, frag1, frag2):
         try:
-            import wahba
+            from BigDFT import wahba
             from numpy import matrix
 
             # Setup each fragment as a matrix of positions
@@ -203,7 +203,7 @@ class RotoTranslation():
         Return:
           (BigDFT.Fragments.Fragment): the rototranslated fragment.
         """
-        import wahba as w
+        from BigDFT import wahba as w
         from numpy import matrix, array
         from copy import deepcopy
 
@@ -278,7 +278,7 @@ def interpolate_fragments(A, B, steps, extrapolation_steps=0):
       A and B.
     """
     from numpy import matrix, array
-    from wahba import interpolate_points
+    from BigDFT.wahba import interpolate_points
     from copy import deepcopy
 
     pos1 = matrix([at.get_position() for at in A])
@@ -747,7 +747,7 @@ class System(MutableMapping):
         import numpy as np
         CMs = [frag.centroid for frag in self.values()]
         idx = np.argmin([np.dot(dd, dd.T) for dd in (CMs - self.centroid)])
-        return self.keys()[idx], self.values()[idx]
+        return list(self.keys())[idx], list(self.values())[idx]
 
     def get_external_potential(self, units="bohr", charge_offset=False):
         """
@@ -950,7 +950,7 @@ class System(MutableMapping):
             for i, at in enumerate(frag):
                 idx = lookup[fragid][i]
                 if idx >= 0:
-                    at.set_force(forces[idx].values()[0])
+                    at.set_force(list(forces[idx].values())[0])
 
     def write_fragfile(self, filename, logfile):
         """

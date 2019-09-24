@@ -91,9 +91,9 @@ def compute_spillage_values(sinvxh, sinvxh2, frag_indices, target):
 
     Returns:
       (tuple): ``H2F``,``HGHF``, where the first contribution is the target
-        value that the sum of the other contribution should reach.
-        Such second term is the interaction spillage between the target and
-        each fragment.
+      value that the sum of the other contribution should reach.
+      Such second term is the interaction spillage between the target and
+      each fragment.
     """
     from numpy import trace
     indices_f = frag_indices[target]

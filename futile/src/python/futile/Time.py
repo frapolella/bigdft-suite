@@ -214,11 +214,11 @@ class TimeData:
     """
     #here a try-catch section should be added for multiple documents
     #if (len(filename) > 1
-    import Figures as Fig
+    from futile import Figures as Fig
     only_last = kwargs.get('only_last',False)
     self.log=[]
     for filename in filenames:
-      import YamlIO as Yaml
+      from futile import YamlIO as Yaml
       tmplogs=Yaml.load(filename,doc_lists=True)
       if only_last:
         self.log+=[[ a for a in tmplogs][-1]]
@@ -246,7 +246,7 @@ class TimeData:
     if counter in self.counters(): 
       self.inspect_counter(counter)
     else:
-      print "Warning: counter not initialized, check the available counters"
+      print("Warning: counter not initialized, check the available counters")
 
   def counters(self):
     "Inspect the available counters"
@@ -337,7 +337,7 @@ class TimeData:
     import numpy as np
     from matplotlib.widgets import RadioButtons,Button
     import matplotlib.pyplot as plt
-    import Figures as Fig
+    from futile import Figures as Fig
     if self.static: fig.patch.set_facecolor("white")
     #write the plot in the axis
     self._draw_barplot(axis,data[0],self.vals,title=title,nokey=self.nokey)
@@ -439,9 +439,9 @@ class TimeData:
             dat=np.array([doc["Classes"][cat][self.iprc] for doc in dict_list])
         catsdats.append((cat,dat))
         self.values_legend.append(cat)
-      except Exception,e:
-        print 'EXCEPTION FOUND',e
-        print "category",cat,"not present everywhere"
+      except Exception as e:
+        print('EXCEPTION FOUND',e)
+        print("category",cat,"not present everywhere")
     return catsdats,totals
 
   def _onclick_ev(self,fig,axis,event):
@@ -631,9 +631,9 @@ set y2tics autofreq
         icol+=1.0
         if (width > 0.05):
           width -= 0.05
-      except Exception,e:
-        print 'EXCEPTION FOUND',e
-        print "cat",cat,"not found in workload data"
+      except Exception as e:
+        print('EXCEPTION FOUND',e)
+        print("cat",cat,"not found in workload data")
         return None
 
     if len(ind) > 2:
