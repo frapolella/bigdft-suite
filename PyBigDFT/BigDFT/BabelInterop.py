@@ -51,7 +51,7 @@ def convert_frag_to_babel(frag):
       (openbabel.OBMol): an open babel type molecule.
     """
     from openbabel import OBMol
-    from warnings import UserWarning, warn
+    from warnings import warn
 
     # Insert the atoms.
     mol = OBMol()
@@ -72,7 +72,7 @@ def convert_frag_to_babel(frag):
             if bo <= 0:
                 mol.PerceiveBondOrders()
                 warn("Bond orders appears incorrect. "
-                     "Triggering perceive bond orders.", UserWarning)
+                     "Triggering perceive bond orders.")
                 break
     else:  # Use openbabel to automatically determine bonds.
         mol.ConnectTheDots()
