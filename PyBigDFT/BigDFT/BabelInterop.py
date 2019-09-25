@@ -44,9 +44,10 @@ def convert_frag_to_babel(frag):
 
     # Insert the atoms.
     mol = OBMol()
-    for at in frag:
+    for i, at in enumerate(frag):
         obat = convert_atom_to_babel(at)
-        mol.InsertAtom(obat)
+        obat.SetId(i)
+        mol.AddAtom(obat)
 
     # Add the bonds.
     if frag.conmat is not None:  # Use information from BigDFT
@@ -54,10 +55,9 @@ def convert_frag_to_babel(frag):
             for j in frag.conmat[i]:
                 if i > j:
                     mol.AddBond(i+1, j+1, int(frag.conmat[i][j]))
-    else:  # Use openbabel
+    else:  # Use openbabel to automatically determine bonds.
         mol.ConnectTheDots()
-
-    mol.PerceiveBondOrders()
+        mol.PerceiveBondOrders()
 
     return mol
 
@@ -74,11 +74,12 @@ def convert_babel_to_frag(mol):
     """
     from BigDFT import Atom as AA
     from BigDFT.Fragments import Fragment
-    from openbabel import OBMolAtomIter
+    # from openbabel import OBMolAtomIter
 
     frag = Fragment()
-    for obat in OBMolAtomIter(mol):
-        sym = AA.number_to_symbol(obat.AtomicNumber())
+    for i in range(0, mol.NumAtoms()):
+        obat = mol.GetAtomById(i)
+        sym = AA.number_to_symbol(obat.GetAtomicNum())
         pos = [obat.GetX(), obat.GetY(), obat.GetZ()]
 
         frag += [AA.Atom({sym: pos, "units": "angstroem"})]
@@ -143,8 +144,7 @@ def optimize_fragment(frag, forcefield="MMFF94", method="SteepestDescent",
     Returns:
       (BigDFT.Fragments.Fragment): a new fragment with the optimized positions.
     """
-    from openbabel import OBForceField, OBMolAtomIter
-    from copy import deepcopy
+    from openbabel import OBForceField
 
     # Setup the forcefield
     ff = OBForceField.FindForceField(forcefield)
@@ -165,10 +165,7 @@ def optimize_fragment(frag, forcefield="MMFF94", method="SteepestDescent",
 
     # Extract out the the positions.
     ff.GetCoordinates(mol)
-    newfrag = deepcopy(frag)
-    for at, obat in zip(newfrag, OBMolAtomIter(mol)):
-        at.set_position([obat.GetX(), obat.GetY(), obat.GetZ()],
-                        units="angstroem")
+    newfrag = convert_babel_to_frag(mol)
 
     return newfrag
 
@@ -206,8 +203,7 @@ def fragment_molecular_dynamics(frag, steps, temperature, forcefield="MMFF94",
     Returns:
       (BigDFT.Fragments.System): a new system with the optimized positions.
     """
-    from openbabel import OBForceField, OBMolAtomIter
-    from copy import deepcopy
+    from openbabel import OBForceField
 
     # Setup the calculation
     ff = OBForceField.FindForceField(forcefield)
@@ -221,10 +217,7 @@ def fragment_molecular_dynamics(frag, steps, temperature, forcefield="MMFF94",
     ff.MolecularDynamicsTakeNSteps(steps, temperature, timestep)
 
     ff.GetCoordinates(mol)
-    newfrag = deepcopy(frag)
-    for at, obat in zip(newfrag, OBMolAtomIter(mol)):
-        at.set_position([obat.GetX(), obat.GetY(), obat.GetZ()],
-                        units="angstroem")
+    newfrag = convert_babel_to_frag(mol)
 
     return newfrag
 
@@ -277,8 +270,11 @@ def _sys_runner(sys, routine, **kwargs):
     from BigDFT.Fragments import Fragment
     from copy import deepcopy
 
+    # The system to output
+    outsys = deepcopy(sys)
+
     # Convert the system to a fragment.
-    fullfrag = Fragment(system=sys)
+    fullfrag = Fragment(system=outsys)
 
     # Setup the constraints
     constraint_list = []
@@ -292,11 +288,10 @@ def _sys_runner(sys, routine, **kwargs):
     optfrag = routine(fullfrag, constraints=constraint_list, **kwargs)
 
     # Convert back
-    outsys = deepcopy(sys)
     counter = 0
-    for frag in outsys.values():
-        for i in range(0, len(frag)):
-            frag[i] = optfrag[counter]
+    for fragid in outsys:
+        for i in range(0, len(outsys[fragid])):
+            outsys[fragid][i] = optfrag[counter]
             counter = counter + 1
 
     return outsys

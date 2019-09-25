@@ -1054,7 +1054,7 @@ class System(MutableMapping):
                 line[72:76] = "    "  # SEGMENT IDENTIFIER
                 line[76:78] = at.sym.rjust(2)  # ELEMENT SYMBOL
                 line[78:80] = "  "  # CHARGE
-                outstr += line + "\n"
+                outstr += "".join(line) + "\n"
 
                 # Keep track of the indexes
                 lookup[(fragid, i)] = idx
@@ -1077,7 +1077,7 @@ class System(MutableMapping):
                         line[22:26] = str(lookup[connections[2]]).rjust(4)
                     if len(connections) > 3:
                         line[27:31] = str(lookup[connections[3]]).rjust(4)
-                    outstr += line + "\n"
+                    outstr += "".join(line) + "\n"
 
         # Finally, write out to file.
         with open(filename, "w") as ofile:
