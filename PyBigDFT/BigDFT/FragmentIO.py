@@ -12,6 +12,11 @@ def read_pdb(filename):
     Args:
       filename (str): the file to read from.
 
+    Warning:
+       This will read in the connectivity information from the pdb as well.
+       However, a pdb file does not provide any information about the bond
+       order. Thus, the bond order of each bond will be set to zero.
+
     Returns:
       (BigDFT.Fragments.System): the system file.
     """
@@ -57,7 +62,7 @@ def read_pdb(filename):
 
             for at2 in split[2:]:
                 fragid2, atnum2 = lookup[int(at2)]
-                sys.conmat[fragid][atnum][(fragid2, atnum2)] = 1.0
+                sys.conmat[fragid][atnum][(fragid2, atnum2)] = 0.0
 
     return sys
 
