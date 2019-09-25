@@ -5,6 +5,71 @@ generate visualizations of a atomic systems.
 """
 
 
+class InlineVisualizer():
+    """
+    This class allows for a quick viewing of BigDFT systems using the
+    py3Dmol package.
+
+    https://pypi.org/project/py3Dmol/
+
+    Attributes:
+      xsize (int): the width of the picture in pixels.
+      ysize (int): the height of the picture in pixels.
+    """
+    def __init__(self, xsize, ysize):
+        import py3Dmol
+        self.xyzview = py3Dmol.view(width=xsize, height=ysize)
+
+    def display_system(self, sys, colordict=None):
+        """
+        Display a system. The colordict can be used to color each fragment.
+
+        Args:
+          sys (BigDFT.Fragments.System): the system to visualize.
+          colordict (dict): a dictionary from fragment ids to hex colors.
+        """
+        self.display_list_list([sys], colordict=colordict)
+
+    def display_system_list(self, syslist, colordict=None):
+        """
+        Display an animation of sequence of systems. The colordict can be used
+        to color each fragment.
+
+        Args:
+          sys (BigDFT.Fragments.System): the system to visualize.
+          colordict (dict): a dictionary from fragment ids to hex colors.
+        """
+        outstr = ""
+        for fragid in syslist[0].keys():
+            # Build a string representing the geometry
+            for sys in syslist:
+                outstr += str(len(sys[fragid])) + " angstroem\n\n"
+                for at in sys[fragid]:
+                    outstr += at.sym + " "
+                    outstr += " ".join([str(x) for x in
+                                       at.get_position("angstroem")])
+                    outstr += "\n"
+
+            # Add the bonds
+            self.xyzview.addModelsAsFrames(outstr)
+            self.xyzview.setStyle({'model': -1}, {'line': {'color': 'black'}})
+
+            # Add the colored spheres
+            self.xyzview.addModelsAsFrames(outstr)
+            if colordict is not None:
+                color = colordict[fragid]
+            else:
+                color = 'black'
+            self.xyzview.setStyle({'model': -1},
+                                  {'sphere': {'scale': 0.15, 'color': color}})
+
+        # Finish Drawing
+        if len(syslist) > 0:
+            self.xyzview.animate({'loop': "forward", 'interval': 500})
+        self.xyzview.zoomTo()
+        self.xyzview.show()
+
+
 class VSimVisualizer():
     def __init__(self, filename, xsize=600, ysize=600):
         from gi.repository import v_sim, GLib, Gtk
