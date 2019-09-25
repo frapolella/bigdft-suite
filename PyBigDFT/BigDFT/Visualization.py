@@ -82,7 +82,7 @@ class VMDGenerator():
             fragment colors. Colors are integers between 0 and 32.
         """
         from BigDFT.Fragments import Fragment
-        from BigDFT.XYZ import XYZWriter
+        from BigDFT.FragmentIO import XYZWriter
 
         # To create the XYZ file, we first make one big fragment.
         geomorder = Fragment()
@@ -146,7 +146,7 @@ class VMDGenerator():
             of the subsystem.
         """
         from BigDFT.Fragments import Fragment
-        from BigDFT.XYZ import XYZWriter
+        from BigDFT.FragmentIO import XYZWriter
 
         # To create the XYZ file, we first make one big fragment.
         systemorder = Fragment()

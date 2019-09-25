@@ -1,8 +1,169 @@
 """
-This module defines some tools used for reading/writing XYZ files.
+This module defines some tools used for reading/writing fragment files.
 
 """
 from futile.Utils import write as safe_print
+
+
+def read_pdb(filename):
+    """
+    Read a system from a PDB file.
+
+    Args:
+      filename (str): the file to read from.
+
+    Returns:
+      (BigDFT.Fragments.System): the system file.
+    """
+    from BigDFT.Fragments import Fragment, System
+
+    # First pass read in the atoms.
+    sys = System()
+    lookup = {}
+    with open(filename) as ifile:
+        for line in ifile:
+            if "ATOM" not in line and "HETATM" not in line:
+                continue
+
+            at, atid, fragid = _process_atom(line)
+            # We can ignore lone pairs
+            if at.sym == "Lp":
+                continue
+
+            # Add to the system
+            if fragid not in sys:
+                sys[fragid] = Fragment()
+            sys[fragid] += [at]
+
+            # Build the lookup table
+            lookup[atid] = (fragid, len(sys[fragid]) - 1)
+
+    # Build the empty connectivity matrix.
+    sys.conmat = {}
+    for fragid, frag in sys.items():
+        sys.conmat[fragid] = []
+        for i in range(0, len(frag)):
+            sys.conmat[fragid].append({})
+
+    # Fill in the connectivity matrix.
+    with open(filename) as ifile:
+        for line in ifile:
+            if "CONECT" not in line:
+                continue
+            split = line.split()
+
+            # Determine which atom we are dealing with
+            (fragid, atnum) = lookup[int(split[1])]
+
+            for at2 in split[2:]:
+                fragid2, atnum2 = lookup[int(at2)]
+                sys.conmat[fragid][atnum][(fragid2, atnum2)] = 1.0
+
+    return sys
+
+
+def write_pdb(system, filename):
+    """
+    Write out a system to a pdb file.
+
+    Args:
+      system (BigDFT.Fragments.System): the system to write.
+      filename (str): the file to write to.
+    """
+    from BigDFT.Fragments import GetFragTuple
+
+    outstr = ""
+
+    idx = 1
+    lookup = {}
+    for fragid, frag in system.items():
+        for i, at in enumerate(frag):
+            pos = [str("{:.3f}".format(x))
+                   for x in at.get_position("angstroem")]
+            fragtuple = GetFragTuple(fragid)
+
+            line = list(" " * 80)
+            line[0:6] = "HETATM"  # HETATM
+            line[6:11] = str(idx).rjust(5)  # SERIAL NUMBER
+            line[12:16] = at.sym.ljust(4)  # ATOM NAME
+            line[16:17] = " "  # ALTERNATIVE LOCATION INDICATOR
+            line[17:20] = fragtuple[0][:3].ljust(3)  # RESIDUE NAME
+            line[21:22] = "A"  # CHAIN IDENTIFIER
+            line[22:26] = fragtuple[1].rjust(4)  # RESIDUE SEQUENCE NUMBER
+            line[26:27] = " "  # CODE FOR INSERTION OF RESIDUES
+            line[30:38] = pos[0].rjust(8)  # X COORDINATE
+            line[38:46] = pos[1].rjust(8)  # Y COORDINATE
+            line[46:54] = pos[2].rjust(8)  # Z COORDINATE
+            line[54:60] = "      "  # OCCUPANCY
+            line[60:66] = "      "  # TEMPERATURE
+            line[72:76] = "    "  # SEGMENT IDENTIFIER
+            line[76:78] = at.sym.rjust(2)  # ELEMENT SYMBOL
+            line[78:80] = "  "  # CHARGE
+            outstr += "".join(line) + "\n"
+
+            # Keep track of the indexes
+            lookup[(fragid, i)] = idx
+            idx = idx + 1
+
+    # Write the connectivity information
+    if system.conmat is not None:
+        for fragid, frag in system.items():
+            for i, at in enumerate(frag):
+                connections = system.conmat[fragid][i]
+                connections = [lookup[x] for x in connections.keys()]
+
+                line = list(" " * 80)
+                line[0:6] = "CONECT"
+
+                # SERIAL NUMBER
+                line[7:11] = str(lookup[(fragid, i)]).rjust(4)
+                if len(connections) > 0:  # BOND SERIAL NUMBERS
+                    line[12:16] = str(connections[0]).rjust(4)
+                if len(connections) > 1:
+                    line[17:21] = str(connections[1]).rjust(4)
+                if len(connections) > 2:
+                    line[22:26] = str(connections[2]).rjust(4)
+                if len(connections) > 3:
+                    line[27:31] = str(connections[3]).rjust(4)
+
+                outstr += "".join(line) + "\n"
+
+    # Finally, write out to file.
+    with open(filename, "w") as ofile:
+        ofile.write(outstr)
+
+
+def _process_atom(line):
+    """
+    This processes a line of a pdb file and extracts information about an atom.
+
+    Returns:
+      (BigDFT.Atom.Atom, int, str): return the Atom on this line, its id in the
+      pdb, and the fragment it belongs to.
+    """
+    from BigDFT.Atom import Atom
+
+    # Get the basic information about this atom
+    sym = line[76:78].strip().capitalize()
+    if "1-" in sym:
+        sym = sym.replace("1-", "")
+    if "1+" in sym:
+        sym = sym.replace("1+", "")
+
+    xpos = float(line[30:38])
+    ypos = float(line[38:46])
+    zpos = float(line[46:54])
+    at = Atom({sym: [xpos, ypos, zpos], "units": "angstroem"})
+
+    # Get the atom id for building the lookup table
+    atid = int(line[6:11])
+
+    # Information about the residue
+    resname = line[17:20]
+    resid = str(int(line[22:26]))
+    fragid = resname+":"+resid
+
+    return at, atid, fragid
 
 
 class XYZReader():
