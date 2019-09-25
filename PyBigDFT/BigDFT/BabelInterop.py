@@ -37,10 +37,21 @@ def convert_frag_to_babel(frag):
     Args:
       frag (BigDFT.Fragments.Fragment): the fragment to convert.
 
+    Warning:
+      This routine will first look at the connectivity information in a
+      system's conmat member. If it is not present, it will automatically
+      guess the connectivity and bond order using OpenBabel.
+
+      If there is information in conmat, but any of the bonds have a value
+      less than or equal to zero, this will call PerceiveBondOrders and
+      replace all the bond order values with OpenBabel's best guess. If
+      this occurs, a warning will be generated.
+
     Returns:
       (openbabel.OBMol): an open babel type molecule.
     """
     from openbabel import OBMol
+    from warnings import UserWarning, warn
 
     # Insert the atoms.
     mol = OBMol()
@@ -51,10 +62,18 @@ def convert_frag_to_babel(frag):
 
     # Add the bonds.
     if frag.conmat is not None:  # Use information from BigDFT
+        bolist = []
         for i in frag.conmat:
             for j in frag.conmat[i]:
                 if i > j:
                     mol.AddBond(i+1, j+1, int(frag.conmat[i][j]))
+                    bolist.append(int(frag.conmat[i][j]))
+        for bo in bolist:
+            if bo <= 0:
+                mol.PerceiveBondOrders()
+                warn("Bond orders appears incorrect. "
+                     "Triggering perceive bond orders.", UserWarning)
+                break
     else:  # Use openbabel to automatically determine bonds.
         mol.ConnectTheDots()
         mol.PerceiveBondOrders()
@@ -74,7 +93,6 @@ def convert_babel_to_frag(mol):
     """
     from BigDFT import Atom as AA
     from BigDFT.Fragments import Fragment
-    # from openbabel import OBMolAtomIter
 
     frag = Fragment()
     for i in range(0, mol.NumAtoms()):
