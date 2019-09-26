@@ -125,6 +125,7 @@ module module_input_keys
      integer :: cdft_nit     !< Number of iterations for loop over Vc in CDFT calculation
      integer,dimension(2) :: cdft_orb !< which orbital (if any) for CDFT constraint
      integer,dimension(2) :: cdft_spin !< which spin for CDFT constraint
+     integer :: cdft_type !< which type of excitation for CDFT
      logical :: calculate_onsite_overlap
      integer :: output_mat_format     !< Output Matrices format
      integer :: output_coeff_format   !< Output Coefficients format
@@ -2259,6 +2260,8 @@ contains
           in%lin%cdft_orb(1:2) = val
        case (CDFT_SPIN)
           in%lin%cdft_spin(1:2) = val
+       case (CDFT_TYPE)
+          in%lin%cdft_type = val
        case (CALC_DIPOLE)
           in%lin%calc_dipole = val
        case (CALC_QUADRUPOLE)
