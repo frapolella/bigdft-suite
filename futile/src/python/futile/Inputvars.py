@@ -26,7 +26,7 @@ class InputVariable():
            Extensively specify the conventions somewhere
 
         """
-        from Utils import kw_pop
+        from futile.Utils import kw_pop
         if 'default' not in spec or 'COMMENT' not in spec:
             raise ValueError("Invalid specification of the variable '"+name+"'")
         self.name=name
@@ -68,7 +68,7 @@ class InputVariable():
     def _val_from_user(self,val):
         self.profile='__USER__'
         #search if some profile corresponds to a value
-        for profile,value in self.spec.iteritems():
+        for profile,value in self.spec.items():
             if value == val:
                 self._val_from_profile(profile)
                 return

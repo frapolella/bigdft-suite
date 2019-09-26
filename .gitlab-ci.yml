@@ -9,6 +9,7 @@ before_script:
 stages:
   - build
   - check
+  - lint
   - deploy
 
 Basic:
@@ -117,7 +118,6 @@ bigdft-linear-multipoles:
 
 bigdft-linear-extended:
   stage: check
-  allow_failure: true # cdft_ohoh is failing
   script:
     - cd tmp/bigdft/tests/DFT/linear
 # LD_LIBRARY_PATH is for libbabel.so
@@ -140,6 +140,15 @@ Sphinx:
   artifacts:
     paths:
       - "build"
+
+flake8:
+  stage: lint
+  before_script:
+    - apt update && apt -y install python-pip
+    - pip install flake8
+  script:
+    - flake8 PyBigDFT/BigDFT/*.py --ignore=W291,W504,E121,E123,E126,E226,E24,E704
+  allow_failure: true
 
 pages:
   stage: deploy

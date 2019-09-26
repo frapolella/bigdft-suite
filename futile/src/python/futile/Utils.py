@@ -144,7 +144,7 @@ def dict_merge(dest, src):
 
     """
     import collections
-    for k, v in src.iteritems():
+    for k, v in src.items():
         if (k in dest and isinstance(dest[k], dict)
                 and isinstance(src[k], collections.Mapping)):
             dict_merge(dest[k], src[k])

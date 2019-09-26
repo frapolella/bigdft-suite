@@ -84,6 +84,7 @@ program Fock_Operator_Program
   if (nspin==0) then
      nspin=1
      norbu=options//'norb'
+     norbd=0
   else if (nspin==1) then
      norbu=options//'norb'//0
      norbd=0
