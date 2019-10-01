@@ -59,7 +59,6 @@ class BigASECalculator(Calculator):
       directory (str): the directory to run the calculation in.
       label (str): a label for this particular calculation.
       atoms (ase.Atoms): an ase collection of atoms to compute.
-      pos2 (list): the second position.
     """
     def __init__(self, parameters, calc, restart=None,
                  ignore_bad_restart_file=False, directory=".", label=None,
