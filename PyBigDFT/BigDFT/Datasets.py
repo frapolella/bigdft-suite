@@ -281,6 +281,47 @@ class Dataset(Runner):
         raise LookupError('Convergence not reached, enlarge the dataset'
                           ' or change tolerance values')
 
+    def get_time(self):
+        from os import path as p
+        from futile import Time as T
+        from importlib import reload
+        reload(T)
+        datadir = self.fetch_results(attribute='data_directory')
+        run_dir = self.get_global_option('run_dir')
+        time_files = [p.join(run_dir, d, 'time-'+n+'.yaml')
+                      for d, n in zip(datadir, self.names)]
+        return T.TimeData(*time_files)
+
+    def wait(self):
+        from IPython.display import display, clear_output
+        from aiida.orm import load_node
+        running = len(self.results)
+        while(running != 0):
+
+            import time
+            time.sleep(1)
+            running = len(self.results)
+            for c in self.results:
+                pk = self.results[c]['node'].pk
+                node = load_node(pk)
+                if(node.is_finished):
+                    running -= 1
+                    # print(node.is_finished_ok)
+            clear_output(wait=True)
+            display(str(running)+" processes still running")
+
+    def get_logfiles(DS):
+        logfiles = {}
+        for c in DS.results:
+            print(DS.results[c]['node'].pk)
+            try:
+                logfiles[c] = DS.calculators[0]['calc'].get_logs(
+                    DS.results[c]['node'].pk, DS.names[c])
+            except ValueError:
+                logfiles[c] = DS.results[c]
+                print("no logfile for " + str(c))
+        return logfiles
+
 
 def combine_datasets(*args):
     """
