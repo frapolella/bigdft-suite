@@ -1,7 +1,7 @@
 image: ubuntu:latest
 
 before_script:
-  - apt update && apt -y install wget autoconf make pkg-config gfortran libblas3 liblapack3 libopenmpi2 libpython2.7 libyaml-0-2 python-numpy python-numpy-abi9 python-yaml
+  - apt update && apt -y install wget autoconf make pkg-config gfortran libblas3 liblapack3 libopenmpi2 libpython2.7 libyaml-0-2 python-numpy python-numpy-abi9 python-yaml libopenbabel-dev
   - wget l_sim.gitlab.io/futile/libfutile_1.8-1_amd64.deb
   - dpkg -i libfutile_1.8-1_amd64.deb
 
@@ -24,6 +24,17 @@ serial:
     when: always
     paths:
       - "tmp/atlab*.tar.bz2"
+
+cmake:
+  stage: build
+  script: 
+    - apt -y install cmake
+    - mkdir tmp
+    - cd tmp/
+    - FFLAGS="-I/usr/include" cmake ..
+    - make -j$(nproc)
+    - make dist
+    - OMP_NUM_THREADS=2 make check
 
 coverage:
   stage: build
