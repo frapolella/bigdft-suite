@@ -26,7 +26,7 @@ class BigDFTCalcJob(CalcJob):
         codeinfo = datastructures.CodeInfo()
         codeinfo.code_uuid = self.inputs.code.uuid
         codeinfo.withmpi = self.inputs.metadata.options.withmpi
-        if self.inputs.metadata.options.command_line is not '':
+        if self.inputs.metadata.options.command_line != '':
             codeinfo.cmdline_params = \
                 self.inputs.metadata.options.command_line.split()
         # Prepare a `CalcInfo` to be returned to the engine
@@ -142,7 +142,7 @@ class AiidaCalculator(SystemCalculator):
         name = self.run_options.get('name', 'log.yaml')
         outfile = name
         timefile = "time.yaml"
-        if name is not 'log.yaml':
+        if name != 'log.yaml':
             outfile = "log-"+name+".yaml"
             timefile = "time-"+name+".yaml"
 #        self.job.local_options={
