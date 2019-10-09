@@ -281,15 +281,17 @@ class Dataset(Runner):
         raise LookupError('Convergence not reached, enlarge the dataset'
                           ' or change tolerance values')
 
-    def get_time(self):
+    def get_times(self):
         from os import path as p
         from futile import Time as T
-        from importlib import reload
-        reload(T)
-        datadir = self.fetch_results(attribute='data_directory')
+        time_files = {}
         run_dir = self.get_global_option('run_dir')
-        time_files = [p.join(run_dir, d, 'time-'+n+'.yaml')
-                      for d, n in zip(datadir, self.names)]
+        time_files = [p.join(run_dir,
+                             self.fetch_results(id=self.ids[c],
+                                                attribute='data_directory')[0],
+                             'time-' + self.names[c] + '.yaml'
+                             ) for c in self.results
+                      ]
         return T.TimeData(*time_files)
 
     def wait(self):
@@ -310,15 +312,14 @@ class Dataset(Runner):
             clear_output(wait=True)
             display(str(running)+" processes still running")
 
-    def get_logfiles(DS):
+    def get_logfiles(self):
         logfiles = {}
-        for c in DS.results:
-            print(DS.results[c]['node'].pk)
+        for c in self.results:
             try:
-                logfiles[c] = DS.calculators[0]['calc'].get_logs(
-                    DS.results[c]['node'].pk, DS.names[c])
+                logfiles[c] = self.calculators[0]['calc'].get_logs(
+                    self.results[c]['node'].pk, self.names[c])
             except ValueError:
-                logfiles[c] = DS.results[c]
+                logfiles[c] = self.results[c]
                 print("no logfile for " + str(c))
         return logfiles
 
