@@ -21,7 +21,7 @@
   if (associated(info)) then
     val=dict_get(info,INFO_TYPE_KEY,default=' ')
     if (trim(val) == INFO_SHARED_TYPE) then
-       call smpi_shared_free(c_loc(array))
+       call smpi_shared_free(iadd)
        ierror=0
     elseif (INFO_ALIGNMENT_KEY .in. info) then
        call bindfree(iadd)
