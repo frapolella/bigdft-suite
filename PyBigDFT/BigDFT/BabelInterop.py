@@ -149,6 +149,46 @@ def compute_fragment_fingerprint(frag, fps="fp2"):
     return pybelmol.calcfp(fps)
 
 
+def fragment_energy(frag, forcefield="MMFF94"):
+    """
+    Compute the energy of a fragment using an openbabel forcefield.
+
+    Args:
+      frag (BigDFT.Fragments.Fragment): the fragment to compute.
+      forcefield (str): the type of forcefield to use.
+
+    Returns:
+      (float): the energy value computed.
+    """
+    from openbabel import OBForceField
+
+    # Setup the forcefield
+    ff = OBForceField.FindForceField(forcefield)
+    mol = convert_frag_to_babel(frag)
+    ff.Setup(mol)
+
+    # Call the energy routine.
+    return ff.Energy()
+
+
+def system_energy(sys, forcefield="MMFF94"):
+    """
+    Compute the energy of a system using an openbabel forcefield.
+
+    Args:
+      frag (BigDFT.Fragments.System): the system to compute.
+      forcefield (str): the type of forcefield to use.
+
+    Returns:
+      (float): the energy value computed.
+    """
+    from BigDFT.Fragments import Fragment
+    # Convert to a fragment
+    fullfrag = Fragment(system=sys)
+
+    return fragment_energy(fullfrag, forcefield=forcefield)
+
+
 def optimize_fragment(frag, forcefield="MMFF94", method="SteepestDescent",
                       steps=1000, econv=1e-6, constraints=None):
     """
@@ -257,7 +297,7 @@ def system_molecular_dynamics(sys, steps, temperature, timestep=0.001,
     """
     return _sys_runner(sys, fragment_molecular_dynamics,
                        forcefield=forcefield, steps=steps,
-                       temperature=temperature)
+                       temperature=temperature, timestep=timestep)
 
 
 def _setup_constraints(forcefield, constraints):
@@ -303,7 +343,7 @@ def _sys_runner(sys, routine, **kwargs):
             counter = counter + 1
 
     # Optimize
-    optfrag = routine(fullfrag, constraints=constraint_list, **kwargs)
+    optfrag = routine(fullfrag, **kwargs)
 
     # Convert back
     counter = 0
