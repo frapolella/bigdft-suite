@@ -138,6 +138,85 @@ def write_pdb(system, filename):
         ofile.write(outstr)
 
 
+def read_mol2(filename):
+    """
+    Read a system from a mol2 file.
+
+    Args:
+      filename (str): the file to read from.
+
+    Returns:
+      (BigDFT.Fragments.System): the system file.
+    """
+    from BigDFT.Fragments import Fragment, System
+    from BigDFT.Atom import Atom
+
+    sys = System()
+
+    # First pass, read in the number of atoms.
+    with open(filename) as ifile:
+        line = next(ifile)
+        while("@<TRIPOS>MOLECULE" not in line):
+            line = next(ifile)
+        next(ifile)  # comment line
+        split = next(ifile).split()
+        natoms = int(split[0])
+        nbonds = int(split[1])
+
+    # Second pass read in the atoms.
+    lookup = []
+    with open(filename) as ifile:
+        line = next(ifile)
+        while("@<TRIPOS>ATOM" not in line):
+            line = next(ifile)
+        for i in range(0, natoms):
+            split = next(ifile).split()
+            pos = [float(x) for x in split[2:5]]
+            sym = split[5]
+            fragid = split[7] + ":" + split[6]
+            charge = float(split[8])
+
+            # Add fragment
+            if fragid not in sys:
+                sys[fragid] = Fragment()
+            at = Atom({sym: pos, "units": "angstroem", "q0": charge})
+            sys[fragid] += [at]
+
+            # Lookup table for connectivity
+            lookup.append((fragid, len(sys[fragid]) - 1))
+
+    # Third pass reads the connectivity.
+    with open(filename) as ifile:
+        try:
+            line = next(ifile)
+            while("@<TRIPOS>BOND" not in line):
+                line = next(ifile)
+
+            # Empty connectivity matrix.
+            sys.conmat = {}
+            for fragid, frag in sys.items():
+                sys.conmat[fragid] = []
+                for i in range(0, len(frag)):
+                    sys.conmat[fragid].append({})
+
+            # Fill it up.
+            for i in range(0, nbonds):
+                split = next(ifile).split()
+                frag1, at1 = lookup[int(split[1])-1]
+                frag2, at2 = lookup[int(split[2])-1]
+                bo = float(split[3])
+                sys.conmat[frag1][at1][(frag2, at2)] = bo
+
+                # Since mol2 doesn't include the symmetric bonds.
+                if frag1 != frag2 or at1 != at2:
+                    sys.conmat[frag2][at2][(frag1, at1)] = bo
+
+        except StopIteration:  # No connectivity information
+            pass
+
+    return sys
+
+
 def write_mol2(system, filename):
     """
     Write out a system to a mol2 file.
