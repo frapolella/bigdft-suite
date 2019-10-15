@@ -51,10 +51,12 @@ def read_pdb(filename):
             sys.conmat[fragid].append({})
 
     # Fill in the connectivity matrix.
+    found = False
     with open(filename) as ifile:
         for line in ifile:
             if "CONECT" not in line:
                 continue
+            found = True
             split = line.split()
 
             # Determine which atom we are dealing with
@@ -63,6 +65,8 @@ def read_pdb(filename):
             for at2 in split[2:]:
                 fragid2, atnum2 = lookup[int(at2)]
                 sys.conmat[fragid][atnum][(fragid2, atnum2)] = 1.0
+    if not found:
+        sys.conmat = None
 
     return sys
 

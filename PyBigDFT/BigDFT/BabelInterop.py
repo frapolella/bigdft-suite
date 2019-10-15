@@ -190,7 +190,7 @@ def system_energy(sys, forcefield="MMFF94"):
 
 
 def optimize_fragment(frag, forcefield="MMFF94", method="SteepestDescent",
-                      steps=1000, econv=1e-6, constraints=None):
+                      steps=1000, econv=1e-6, constraints=None, verbose=False):
     """
     Optimize the geometry of a given fragment.
 
@@ -198,16 +198,20 @@ def optimize_fragment(frag, forcefield="MMFF94", method="SteepestDescent",
       frag (BigDFT.Fragments.Fragment): the fragment to optimize.
       forcefield (str): the type of forcefield to use.
       constraints (list): for each atom, list whether it if frozen or not.
+      verbose (bool): if True, the openbabel output will be printed.
 
     Returns:
       (BigDFT.Fragments.Fragment): a new fragment with the optimized positions.
     """
-    from openbabel import OBForceField
+    from openbabel import OBForceField, OBFF_LOGLVL_LOW
 
     # Setup the forcefield
     ff = OBForceField.FindForceField(forcefield)
     mol = convert_frag_to_babel(frag)
     ff.Setup(mol)
+    if verbose:
+        ff.SetLogToStdOut()
+        ff.SetLogLevel(OBFF_LOGLVL_LOW)
 
     # Setup the constraints.
     if constraints:
@@ -229,24 +233,26 @@ def optimize_fragment(frag, forcefield="MMFF94", method="SteepestDescent",
 
 
 def optimize_system(sys, forcefield="MMFF94", method="SteepestDescent",
-                    steps=1000, econv=1e-6,):
+                    steps=1000, econv=1e-6, verbose=False):
     """
     Optimize the geometry of a given system.
 
     Args:
       sys (BigDFT.Fragments.System): the system to optimize.
       forcefield (str): the type of forcefield to use.
+      verbose (bool): if True, the openbabel output will be printed.
 
     Returns:
       (BigDFT.Fragments.System): a new system with the optimized positions.
     """
     return _sys_runner(sys, optimize_fragment,
                        forcefield=forcefield, method=method,
-                       steps=steps, econv=econv)
+                       steps=steps, econv=econv, verbose=verbose)
 
 
 def fragment_molecular_dynamics(frag, steps, temperature, forcefield="MMFF94",
-                                timestep=0.001, constraints=None):
+                                timestep=0.001, constraints=None,
+                                verbose=False):
     """
     Run molecular dynamics on a given fragment..
 
@@ -257,16 +263,20 @@ def fragment_molecular_dynamics(frag, steps, temperature, forcefield="MMFF94",
       timestep (float): time step in picoseconds.
       forcefield (str): the type of forcefield to use.
       constraints (list): for each atom, list whether it if frozen or not.
+      verbose (bool): if True, the openbabel output will be printed.
 
     Returns:
       (BigDFT.Fragments.System): a new system with the optimized positions.
     """
-    from openbabel import OBForceField
+    from openbabel import OBForceField, OBFF_LOGLVL_LOW
 
     # Setup the calculation
     ff = OBForceField.FindForceField(forcefield)
     mol = convert_frag_to_babel(frag)
     ff.Setup(mol)
+    if verbose:
+        ff.SetLogToStdOut()
+        ff.SetLogLevel(OBFF_LOGLVL_LOW)
 
     # Setup the constraints.
     if constraints:
@@ -281,7 +291,7 @@ def fragment_molecular_dynamics(frag, steps, temperature, forcefield="MMFF94",
 
 
 def system_molecular_dynamics(sys, steps, temperature, timestep=0.001,
-                              forcefield="MMFF94"):
+                              forcefield="MMFF94", verbose=False):
     """
     Run molecular dynamics on a given system.
 
@@ -291,13 +301,15 @@ def system_molecular_dynamics(sys, steps, temperature, timestep=0.001,
       temperature (float): temperature in K.
       timestep (float): time step in picoseconds.
       forcefield (str): the type of forcefield to use.
+      verbose (bool): if True, the openbabel output will be printed.
 
     Returns:
       (BigDFT.Fragments.System): a new system with the optimized positions.
     """
     return _sys_runner(sys, fragment_molecular_dynamics,
                        forcefield=forcefield, steps=steps,
-                       temperature=temperature, timestep=timestep)
+                       temperature=temperature, timestep=timestep,
+                       verbose=verbose)
 
 
 def _setup_constraints(forcefield, constraints):
