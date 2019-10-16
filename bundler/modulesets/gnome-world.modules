@@ -20,6 +20,8 @@
       href="http://osiris.chipx86.com/svn/osiris-misc/"/>
   <repository type="git" name="github.com"
     href="git://github.com/"/>
+  <repository type="git" name="gitlab.com"
+    href="https://gitlab.com/"/>
   <repository type="svn" name="svn.tinymail.org"
     href="https://svn.tinymail.org/svn/tinymail/" />
   <repository type="git" name="git.maemo.org"
@@ -150,7 +152,7 @@
     <dependencies>
       <dep package="intltool"/>
       <dep package="gnome-menus"/>
-      <dep package="pygtk"/>
+      <dep package="pygobject"/>
     </dependencies>
   </autotools>
 
@@ -185,18 +187,15 @@
     </suggests>
   </autotools>
 
-  <autotools id="dbus-python">
-    <branch module="dbus-python/dbus-python-0.83.1.tar.gz" version="0.83.1"
+  <autotools id="dbus-python" autogenargs="PYTHON_VERSION=3">
+    <branch module="dbus-python/dbus-python-1.2.12.tar.gz" version="1.2.12"
             repo="dbus"
-            hash="sha256:ce283806f1af4f2322e183a276528a880b503c74972932bd09f06bdb7fcc1b99"
-            size="533391"/>
+            checkoutdir="dbus-python3-${version}"
+            hash="sha256:cdd4de2c4f5e58f287b12013ed7b41dee81d503c8d0d2397c5bd2fb01badf260"/>
     <dependencies>
       <dep package="dbus"/>
       <dep package="dbus-glib"/>
     </dependencies>
-    <suggests>
-      <dep package="pygobject-python2"/>
-    </suggests>
   </autotools>
 
   <autotools id="easytag">
@@ -255,7 +254,7 @@
   </autotools>
 
   <meson id="geary">
-    <branch/>
+    <branch revision="mainline"/>
     <dependencies>
       <dep package="glib"/>
       <dep package="gmime"/>
@@ -422,6 +421,16 @@
     </dependencies>
   </autotools>
 
+  <autotools id="gtksourceview-3">
+    <branch checkoutdir="gtksourceview-3" module="gtksourceview" revision="gnome-3-24"/>
+    <dependencies>
+      <dep package="libxml2"/>
+      <dep package="shared-mime-info"/>
+      <dep package="gtk+-3"/>
+      <dep package="m4-common"/>
+    </dependencies>
+  </autotools>
+
   <distutils id="meld" python3="1">
     <branch/>
     <dependencies>
@@ -499,7 +508,7 @@
     </dependencies>
   </autotools>
 
-  <autotools id="gedit-plugins">
+  <meson id="gedit-plugins">
     <branch/>
     <dependencies>
       <dep package="gedit"/>
@@ -509,7 +518,7 @@
     <suggests>
       <dep package="dbus-python"/>
     </suggests>
-  </autotools>
+  </meson>
 
   <tarball id="libinfinity" version="0.5.0" autogenargs="--with-gtk3">
     <source href="http://releases.0x539.de/libinfinity/libinfinity-0.5.0.tar.gz"
@@ -657,17 +666,6 @@
     </dependencies>
   </autotools>
 
-  <autotools id="gst-python2" autogenargs="PYTHON=python2">
-    <branch repo="gitlab.freedesktop.org"
-            module="gstreamer/gst-python.git"
-            checkoutdir="gst-python2"/>
-    <dependencies>
-      <dep package="pygobject-python2"/>
-      <dep package="gstreamer"/>
-      <dep package="gst-plugins-base"/>
-    </dependencies>
-  </autotools>
-
   <autotools id="gst-python" autogenargs="PYTHON=python3">
     <branch repo="gitlab.freedesktop.org"
             module="gstreamer/gst-python.git"
@@ -782,23 +780,12 @@
     </dependencies>
   </distutils>
 
-  <autotools id="pyatspi2-python2" autogenargs="--with-python=python2">
-    <branch module="pyatspi2" checkoutdir="pyatspi2-python2"/>
+  <distutils id="dogtail" python3="1">
+    <branch repo="gitlab.com" module="dogtail/dogtail.git"/>
     <dependencies>
-      <dep package="pygobject-python2"/>
-    </dependencies>
-    <suggests>
-      <dep package="at-spi2-core"/>
-    </suggests>
-  </autotools>
-
-  <distutils id="dogtail">
-    <branch repo="fedorahosted.org" module="dogtail.git"/>
-    <dependencies>
-      <dep package="pycairo-python2"/>
-      <dep package="pyatspi2-python2"/>
-      <dep package="pygobject-python2"/>
-      <dep package="pygtk"/>
+      <dep package="pycairo"/>
+      <dep package="pyatspi2"/>
+      <dep package="pygobject"/>
     </dependencies>
   </distutils>
 
@@ -817,7 +804,7 @@
     <branch revision="libgdamm-5-0" module="libgdamm" checkoutdir="libgdamm-5-0"/>
     <dependencies>
       <dep package="gtkmm-3"/>
-      <dep package="libgda"/>
+      <dep package="libgda-5-2"/>
     </dependencies>
   </autotools>
 
@@ -1138,7 +1125,7 @@
       <dep package="gtksourceviewmm-3"/>
       <dep package="goocanvasmm-2.0"/>
       <dep package="evince"/>
-      <dep package="pygobject-python2"/>
+      <dep package="pygobject"/>
       <dep package="yelp-tools"/>
     </dependencies>
   </autotools>
@@ -1187,17 +1174,17 @@
     </dependencies>
   </autotools>
 
-  <autotools id="gst-editing-services">
+  <meson id="gst-editing-services">
     <branch repo="gitlab.freedesktop.org"
             module="gstreamer/gst-editing-services.git"
-            checkoutdir="gst-editing-services.git"/>
+            checkoutdir="gst-editing-services"/>
     <dependencies>
       <dep package="glib"/>
       <dep package="gstreamer"/>
       <dep package="gst-plugins-base"/>
       <dep package="gst-plugins-bad"/>
     </dependencies>
-  </autotools>
+  </meson>
 
   <meson id="pitivi">
     <branch/>
@@ -1314,7 +1301,10 @@
     </dependencies>
   </metamodule>
 
-  <autotools id="gucharmap" autogenargs="--with-unicode-data=download">
+  <meson id="gucharmap">
+    <if condition-set="freebsd">
+      <mesonargs value="-Ducd_path=/usr/local/share/unicode/ucd"/>
+    </if>
     <branch/>
     <dependencies>
       <dep package="intltool"/>
@@ -1322,7 +1312,7 @@
       <dep package="gtk+-3"/>
       <dep package="yelp-tools"/>
     </dependencies>
-  </autotools>
+  </meson>
 
   <meson id="gupnp-tools">
     <branch />
@@ -1546,7 +1536,7 @@
      <dep package="gsettings-desktop-schemas"/>
      <dep package="libchamplain"/>
      <dep package="libgdata"/>
-     <dep package="pygobject-python2"/>
+     <dep package="pygobject"/>
    </suggests>
  </autotools>
 
@@ -1792,26 +1782,6 @@
     </dependencies>
   </autotools>
 
-  <autotools id="gwibber"
-             autogenargs="--disable-unity">
-    <branch repo="launchpad.net"
-            module="gwibber"/>
-    <dependencies>
-      <dep package="dee"/>
-      <dep package="glib"/>
-      <dep package="gobject-introspection"/>
-      <dep package="gsettings-desktop-schemas"/>
-      <dep package="gtk+-3"/>
-      <dep package="gtkspell-3"/>
-      <dep package="json-glib"/>
-      <dep package="libgee-0.6"/>
-      <dep package="libnotify"/>
-      <dep package="libsoup"/>
-      <dep package="pygobject-python2"/>
-      <dep package="vala"/>
-    </dependencies>
-  </autotools>
-
   <!-- ########## Ubuntu Netbook Remix Modules ########## -->
 
   <autotools id="maximus">
@@ -1893,7 +1863,7 @@
     </dependencies>
   </autotools>
 
-  <autotools id="gst-rtsp-server">
+  <meson id="gst-rtsp-server">
     <branch repo="gitlab.freedesktop.org"
             module="gstreamer/gst-rtsp-server.git"
             checkoutdir="gst-rtsp-server"/>
@@ -1902,7 +1872,7 @@
       <dep package="gstreamer"/>
       <dep package="gst-plugins-base"/>
     </dependencies>
-  </autotools>
+  </meson>
 
   <autotools id="gnome-dvb-daemon">
    <branch />
@@ -2209,17 +2179,6 @@
     <branch repo="launchpad.net"
             module="fungtk"/>
     <dependencies>
-    </dependencies>
-  </distutils>
-
-  <distutils id="gnome-activity-journal">
-    <branch repo="launchpad.net"
-            module="gnome-activity-journal"/>
-    <dependencies>
-      <dep package="pycairo-python2"/>
-      <dep package="pygtk"/>
-      <dep package="fungtk"/>
-      <dep package="dbus-python"/>
     </dependencies>
   </distutils>
 
@@ -3122,7 +3081,7 @@
       <dep package="libpeas"/>
       <dep package="libsoup"/>
       <dep package="libxml2"/>
-      <dep package="pygobject-python2"/>
+      <dep package="pygobject"/>
       <dep package="totem-pl-parser"/>
       <dep package="yelp-tools"/>
       <if condition-set="udev">
@@ -3377,12 +3336,12 @@
     </suggests>
   </autotools>
 
-  <autotools id="libgda"
+  <autotools id="libgda-5-2"
              autogenargs="--with-java=no --disable-tools --enable-gda-gi --enable-gdaui-gi --enable-vala --enable-gdaui-vala">
     <if condition-set="freebsd">
       <autogenargs value="LIBCRYPTO_CFLAGS=' ' LIBCRYPTO_LIBS='-lcrypto' --with-bdb=/usr/local --with-bdb-libdir-name=lib/db5 --with-bdb-includedir-name=include/db5"/>
     </if>
-    <branch/>
+    <branch revision="LIBGDA_5.2" checkoutdir="libgda-5-2" module="libgda"/>
     <dependencies>
       <dep package="glib"/>
       <dep package="gobject-introspection"/>
@@ -3391,6 +3350,18 @@
       <dep package="vala"/>
     </dependencies>
   </autotools>
+
+  <meson id="libgda"
+         mesonargs="-Denable-gda-gi=true -Denable-tools=false -Dwith-ui=true">
+    <branch/>
+    <dependencies>
+      <dep package="glib"/>
+      <dep package="gobject-introspection"/>
+      <dep package="libxml2"/>
+      <dep package="openssl"/>
+      <dep package="vala"/>
+    </dependencies>
+  </meson>
 
   <autotools id="java-gnome" autogen-sh="configure" skip-autogen="never">
     <branch repo="research.operationaldynamics.com"
@@ -3417,7 +3388,7 @@
     </dependencies>
   </autotools>
 
-  <meson id="weston">
+  <meson id="weston" mesonargs="-Dbackend-drm-screencast-vaapi=false -Dbackend-rdp=false -Dsimple-dmabuf-drm=auto">
     <branch repo="gitlab.freedesktop.org"
             module="wayland/weston.git"
             checkoutdir="weston"/>
@@ -3460,6 +3431,7 @@
       <dep package="atk"/>
       <dep package="gdk-pixbuf"/>
       <dep package="gobject-introspection"/>
+      <dep package="cups"/>
     </dependencies>
     <suggests>
       <dep package="shared-mime-info"/>

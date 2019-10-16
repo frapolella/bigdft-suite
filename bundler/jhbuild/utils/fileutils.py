@@ -20,7 +20,6 @@
 # Author: Colin Walters <walters@verbum.org>
 
 import os
-import sys
 import errno
 
 def _accumulate_dirtree_contents_recurse(path, contents):
@@ -71,8 +70,8 @@ Returns a list, where each item is a 2-tuple:
             results.append((path, True, ''))
         except OSError as e:
             if (isdir
-                and allow_nonempty_dirs
-                and len(os.listdir(path)) > 0):
+                    and allow_nonempty_dirs
+                    and len(os.listdir(path)) > 0):
                 results.append((path, False, None))
             else:
                 results.append((path, False, e.strerror))
@@ -129,7 +128,7 @@ class SafeWriter(object):
     def __init__(self, filename):
         self.filename = filename
         self.tmpname = filename + '.tmp'
-        self.fp = open(self.tmpname, 'w')
+        self.fp = open(self.tmpname, 'wb')
 
     def commit(self):
         self.fp.flush()

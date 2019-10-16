@@ -24,10 +24,11 @@ import subprocess
 import sys
 
 from jhbuild.utils import trigger
-from jhbuild.utils import cmds
+from jhbuild.utils import cmds, _
 from jhbuild.errors import FatalError, CommandError, SkipToPhase, SkipToEnd
+from jhbuild.utils.compat import string_types
 
-class BuildScript:
+class BuildScript(object):
     def __init__(self, config, module_list=None, module_set=None):
         if self.__class__ is BuildScript:
             raise NotImplementedError('BuildScript is an abstract base class')
@@ -60,12 +61,21 @@ class BuildScript:
             if not os.access(self.config.copy_dir, os.R_OK|os.W_OK|os.X_OK):
                 raise FatalError(_('checkout copy dir (%s) must be writable') % self.config.copy_dir)
 
+        if self.config.export_dir and not os.path.exists(self.config.export_dir):
+            try:
+                os.makedirs(self.config.export_dir)
+            except OSError:
+                raise FatalError(
+                        _('checkout export dir (%s) can not be created') % self.config.export_dir)
+            if not os.access(self.config.export_dir, os.R_OK|os.W_OK|os.X_OK):
+                raise FatalError(_('checkout export dir (%s) must be writable') % self.config.export_dir)
+
         self.subprocess_nice_args = []
         if config.nice_build:
             chrt_args = ['chrt', '--idle', '0']
             devnull = open(os.devnull, 'w')
             if (cmds.has_command('chrt') and
-                subprocess.call(chrt_args + ['true'], stdout=devnull, stderr=devnull) == 0):
+                    subprocess.call(chrt_args + ['true'], stdout=devnull, stderr=devnull) == 0):
                 self.subprocess_nice_args.extend(chrt_args)
 
             elif cmds.has_command('nice'):
@@ -81,7 +91,7 @@ class BuildScript:
 
     def _prepare_execute(self, command):
         if self.subprocess_nice_args:
-            if isinstance(command, (str, unicode)):
+            if isinstance(command, string_types):
                 command = ' '.join(self.subprocess_nice_args) + ' ' + command
             else:
                 command = self.subprocess_nice_args + command
@@ -100,7 +110,6 @@ class BuildScript:
         self.start_build()
         
         failures = [] # list of modules that couldn't be built
-        successes = []
         self.module_num = 0
         for module in self.modulelist:
             self.module_num = self.module_num + 1
@@ -262,7 +271,7 @@ class BuildScript:
             try:
                 self.execute(trig.command())
             except CommandError as err:
-                if isinstance(trig.command(), (str, unicode)):
+                if isinstance(trig.command(), string_types):
                     displayed_command = trig.command()
                 else:
                     displayed_command = ' '.join(trig.command())
@@ -298,7 +307,7 @@ class BuildScript:
         # remove duplicates
         phases = []
         for phase in tmp_phases:
-            if not phase in phases:
+            if phase not in phases:
                 phases.append(phase)
 
         return phases
