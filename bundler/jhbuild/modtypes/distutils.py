@@ -21,7 +21,7 @@ __metaclass__ = type
 
 import os
 
-from jhbuild.errors import BuildStateError
+from jhbuild.utils import _
 from jhbuild.modtypes import \
      Package, DownloadableModule, register_module_type
 
@@ -42,7 +42,7 @@ class DistutilsModule(Package, DownloadableModule):
         Package.__init__(self, name, branch=branch)
         self.supports_non_srcdir_builds = supports_non_srcdir_builds
         self.supports_install_destdir = True
-        self.python = os.environ.get('PYTHON', 'python')
+        self.python = os.environ.get('PYTHON', 'python2')
         self.buildargs = buildargs
 
     def get_srcdir(self, buildscript):

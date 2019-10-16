@@ -83,6 +83,7 @@
       <dep package="glib"/>
       <dep package="dbus"/>
       <dep package="vala"/>
+      <dep package="bash-completion"/>
     </dependencies>
   </meson>
 
@@ -287,7 +288,7 @@
 
   <meson id="gnome-session">
     <if condition-unset="systemd">
-      <mesonargs value='-Dsystemd=false -Dsystemd_journal=false -Dconsolekit=true'/>
+      <mesonargs value='-Dsystemd=false -Dsystemd_journal=false -Dsystemd_session=disable -Dconsolekit=true'/>
     </if>
     <branch/>
     <dependencies>
@@ -310,7 +311,10 @@
 
   <meson id="gnome-settings-daemon">
     <if condition-unset="linux">
-      <mesonargs value="-Dnetwork_manager=false -Drfkill=false"/>
+      <mesonargs value="-Dnetwork_manager=false -Drfkill=false -Dwwan=false"/>
+    </if>
+    <if condition-unset="systemd">
+      <mesonargs value="-Dsystemd=false"/>
     </if>
     <if condition-unset="wayland">
       <mesonargs value="-Dwayland=false"/>
@@ -362,6 +366,7 @@
     <branch/>
     <dependencies>
       <dep package="accountsservice"/>
+      <dep package="asciidoc"/>
       <dep package="dconf"/>
       <dep package="evolution-data-server"/>
       <dep package="gdm"/> <!-- runtime dependency on Gdm-1.0.typelib-->
@@ -373,10 +378,10 @@
       <dep package="gobject-introspection"/>
       <dep package="gtk+-3"/>
       <dep package="intltool"/>
+      <dep package="json-glib"/>
       <dep package="libcanberra"/>
       <dep package="libcroco"/>
       <dep package="libsoup"/>
-      <dep package="m4-common"/>
       <dep package="mutter"/>
       <dep package="polkit-agent"/>
       <dep package="pulseaudio"/>
@@ -386,9 +391,11 @@
       <dep package="telepathy-logger"/>
       <dep package="upower"/>
       <dep package="gcr"/>
+      <dep package="gnome-autoar"/>
       <if condition-set="linux">
         <dep package="gnome-bluetooth"/>
         <dep package="libnma"/>
+        <dep package="sysprof-capture"/>
         <dep package="NetworkManager"/>
       </if>
       <if condition-set="systemd">
@@ -515,7 +522,7 @@
 
   <meson id="mutter">
     <if condition-unset="linux">
-      <mesonargs value="-Dremote_desktop=false -Dudev=false"/>
+      <mesonargs value="-Dprofiler=false -Dremote_desktop=false -Dudev=false"/>
     </if>
     <if condition-unset="systemd">
       <mesonargs value="-Dnative_backend=false"/>
@@ -563,7 +570,9 @@
       <dep package="xcb-res"/>
       <dep package="xkeyboard-config"/>
       <dep package="zenity"/>
-
+      <if condition-set="linux">
+        <dep package="sysprof-capture"/>
+      </if>
       <if condition-set="wayland">
         <dep package="libgudev"/>
         <dep package="gbm"/>
@@ -575,6 +584,9 @@
           <dep package="pipewire"/>
           <dep package="wayland"/>
         </if>
+        <if condition-set="systemd">
+          <dep package="cvt"/>
+        </if>
       </if>
     </dependencies>
   </meson>
@@ -585,6 +597,7 @@
     <dependencies>
       <dep package="glib"/>
       <dep package="dbus-glib"/>
+      <dep package="file"/>
       <dep package="gnome-bluetooth"/>
       <dep package="gobject-introspection"/>
       <dep package="gtk+-3"/>
@@ -669,7 +682,7 @@
     </dependencies>
   </meson>
 
-  <autotools id="cheese">
+  <meson id="cheese">
     <branch/>
     <dependencies>
       <dep package="appstream-glib"/>
@@ -691,7 +704,7 @@
         <dep package="libgudev"/>
       </if>
     </dependencies>
-  </autotools>
+  </meson>
 
   <meson id="eog">
     <branch/>
@@ -738,7 +751,6 @@
       <dep package="libsoup"/>
       <dep package="libxml2"/>
       <dep package="libxslt"/>
-      <dep package="m4-common"/>
       <dep package="nettle"/>
       <dep package="sqlite3"/>
       <dep package="yelp-tools"/>
@@ -822,17 +834,16 @@
     <branch/>
     <dependencies>
       <dep package="appstream-glib"/>
-      <dep package="intltool"/>
       <dep package="glib"/>
       <dep package="gtk+-3"/>
-      <dep package="gtksourceview-3"/>
+      <dep package="gtksourceview"/>
       <dep package="libsoup"/>
       <dep package="libxml2"/>
-      <dep package="m4-common"/>
       <dep package="mpc"/>
       <dep package="mpfr"/>
       <dep package="vala"/>
       <dep package="yelp-tools"/>
+      <dep package="libgee"/>
     </dependencies>
   </meson>
 
@@ -990,8 +1001,7 @@
     </dependencies>
   </meson>
 
-  <autotools id="gnome-photos"
-             supports-non-srcdir-builds="no">
+  <meson id="gnome-photos">
     <branch/>
     <dependencies>
       <dep package="babl"/>
@@ -1015,7 +1025,7 @@
       <dep package="tracker"/>
       <dep package="tracker-miners"/>
     </dependencies>
-  </autotools>
+  </meson>
 
   <meson id="gnome-screenshot">
     <branch/>
@@ -1043,6 +1053,7 @@
       <dep package="libsecret"/>
       <dep package="libsoup"/>
       <dep package="libxmlb"/>
+      <dep package="malcontent"/>
       <dep package="PackageKit"/>
       <dep package="sqlite3"/>
       <dep package="valgrind"/>
@@ -1101,7 +1112,6 @@
   <meson id="gnome-weather">
     <branch/>
     <dependencies>
-      <dep package="m4-common"/>
       <dep package="appstream-glib"/>
       <dep package="gdk-pixbuf"/>
       <dep package="geoclue"/>
@@ -1130,6 +1140,8 @@
       <dep package="tracker-miners"/>
       <dep package="exempi"/>
       <dep package="libexif"/>
+      <dep package="gst-plugins-base"/>
+      <dep package="gobject-introspection"/>
     </dependencies>
   </meson>
 
@@ -1179,7 +1191,7 @@
       <dep package="clutter"/>
       <dep package="clutter-gtk"/>
       <dep package="clutter-gst"/>
-      <dep package="gtksourceview-3"/>
+      <dep package="gtksourceview"/>
       <dep package="WebKit"/>
       <dep package="gstreamer"/>
       <dep package="gst-plugins-base"/>

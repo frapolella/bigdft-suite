@@ -22,15 +22,13 @@ __metaclass__ = type
 
 import os
 import stat
-try:
-    import hashlib
-except ImportError:
-    import md5 as hashlib
+import hashlib
 
-from jhbuild.errors import FatalError, BuildStateError, CommandError
+from jhbuild.errors import FatalError, CommandError
 from jhbuild.modtypes import \
      DownloadableModule, register_module_type, MakeModule
 from jhbuild.versioncontrol.tarball import TarballBranch
+from jhbuild.utils import _
 
 __all__ = [ 'AutogenModule' ]
 
@@ -83,7 +81,7 @@ class AutogenModule(MakeModule, DownloadableModule):
         return self.branch.srcdir
 
     def get_builddir(self, buildscript):
-        builddir = self.get_srcdir(buildscript);
+        builddir = self.get_srcdir(buildscript)
         if buildscript.config.buildroot and self.supports_non_srcdir_builds:
             d = buildscript.config.builddir_pattern % (
                 self.branch.checkoutdir or self.branch.get_module_basename())
@@ -96,7 +94,7 @@ class AutogenModule(MakeModule, DownloadableModule):
         try:
             other_stbuf = os.stat(other)
             potential_stbuf = os.stat(potential)
-        except OSError as e:
+        except OSError:
             return False
         return potential_stbuf.st_mtime > other_stbuf.st_mtime
 
@@ -155,7 +153,7 @@ class AutogenModule(MakeModule, DownloadableModule):
         # can safely assume it will be the same as {prefix} and substitute it
         # right now, so the printed command can be copy/pasted afterwards.
         # (GNOME #580272)
-        if not '--exec-prefix' in template:
+        if '--exec-prefix' not in template:
             cmd = cmd.replace('${exec_prefix}', vars['prefix'])
 
         # To be able to rerun make outside jhbuild.
@@ -194,7 +192,7 @@ class AutogenModule(MakeModule, DownloadableModule):
             configure_hash = db_entry.metadata.get('configure-hash')
             if configure_hash:
                 configure_cmd = self._get_configure_cmd(buildscript)
-                if hashlib.md5(configure_cmd).hexdigest() != configure_hash:
+                if hashlib.md5(configure_cmd.encode("utf-8")).hexdigest() != configure_hash:
                     return False
             else:
                 # force one-time reconfigure if no configure-hash
@@ -233,9 +231,9 @@ class AutogenModule(MakeModule, DownloadableModule):
 
         srcdir = self.get_srcdir(buildscript)
         try:
-            if not (os.stat(os.path.join(srcdir, self.autogen_sh))[stat.ST_MODE] & 0111):
-                os.chmod(os.path.join(srcdir, self.autogen_sh), 0755)
-        except:
+            if not (os.stat(os.path.join(srcdir, self.autogen_sh))[stat.ST_MODE] & 0o111):
+                os.chmod(os.path.join(srcdir, self.autogen_sh), 0o755)
+        except EnvironmentError:
             pass
 
         if (self.autogen_sh == 'autoreconf' or "+" in self.autogen_sh) and not(os.path.exists(os.path.join(srcdir, 'configure'))):
@@ -245,7 +243,7 @@ class AutogenModule(MakeModule, DownloadableModule):
             else:
                 buildscript.execute(["./" + self.autogen_sh.split("+")[0]], cwd=srcdir,
                         extra_env=self.extra_env)
-            os.chmod(os.path.join(srcdir, 'configure'), 0755)
+            os.chmod(os.path.join(srcdir, 'configure'), 0o755)
 
         buildscript.execute(cmd, cwd = builddir, extra_env = self.extra_env)
     do_configure.depends = [PHASE_CHECKOUT]
@@ -329,7 +327,7 @@ class AutogenModule(MakeModule, DownloadableModule):
             extra_env.get('ACLOCAL_FLAGS', os.environ.get('ACLOCAL_FLAGS', ''))))
         buildscript.execute(['autoreconf', '-fi'], cwd=srcdir,
                 extra_env=extra_env)
-        os.chmod(os.path.join(srcdir, 'configure'), 0755)
+        os.chmod(os.path.join(srcdir, 'configure'), 0o755)
     do_setup.depends = [PHASE_CHECKOUT]
     do_setup.error_phases = [PHASE_FORCE_CHECKOUT, PHASE_CLEAN]
 
@@ -341,7 +339,7 @@ class AutogenModule(MakeModule, DownloadableModule):
 
     def do_install(self, buildscript):
         if self.uninstall_before_install:
-            packagedb =  buildscript.moduleset.packagedb
+            packagedb = buildscript.moduleset.packagedb
             if packagedb.check(self.name):
                 buildscript.set_action(_('Uninstalling old installed version'), self)
                 packagedb.uninstall(self.name)

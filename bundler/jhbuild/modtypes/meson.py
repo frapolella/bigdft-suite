@@ -22,12 +22,11 @@ __metaclass__ = type
 import os
 import shutil
 
-from jhbuild.errors import BuildStateError, CommandError
+from jhbuild.errors import CommandError
 from jhbuild.modtypes import \
      Package, DownloadableModule, register_module_type, NinjaModule
 from jhbuild.modtypes.autotools import collect_args
-from jhbuild.commands.sanitycheck import inpath
-from jhbuild.utils import fileutils
+from jhbuild.utils import inpath, _
 
 __all__ = [ 'MesonModule' ]
 
@@ -112,7 +111,6 @@ class MesonModule(NinjaModule, DownloadableModule):
         if buildscript.config.alwaysautogen:
             return False
 
-        srcdir = self.get_srcdir(buildscript)
         builddir = self.get_builddir(buildscript)
         meson_marker_path = os.path.join(builddir, 'meson-private', 'coredata.dat')
         if not os.path.exists(meson_marker_path):
