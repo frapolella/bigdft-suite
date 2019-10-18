@@ -156,7 +156,7 @@ def document_quantities(doc, to_extract):
                 # as soon as there is a problem the quantity is null
                 try:
                     value = value[key]
-                except KeyError:
+                except (KeyError, TypeError):
                     value = None
                     break
             if value is not None:
