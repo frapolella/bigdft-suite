@@ -20,14 +20,12 @@
 import logging
 import os
 import pipes
-import sys
-import time
 from optparse import make_option
 
 import jhbuild.moduleset
 import jhbuild.frontends
-from jhbuild.errors import FatalError
 from jhbuild.commands import Command, register_command
+from jhbuild.utils import N_, _
 
 class cmd_make(Command):
     doc = N_('Compile and install the module for the current directory')
@@ -84,7 +82,7 @@ class cmd_make(Command):
 
         try:
             module = module_set.get_module(modname, ignore_case=True)
-        except KeyError as e:
+        except KeyError:
             default_repo = jhbuild.moduleset.get_default_repo()
             if not default_repo:
                 logging.error(_('No module matching current directory %r in the moduleset') % (modname, ))

@@ -3,8 +3,10 @@ appdir = $(pythondir)/jhbuild/utils/
 app_PYTHON = \
 	__init__.py \
 	cmds.py \
+	compat.py \
 	fileutils.py \
 	httpcache.py \
+	misc.py \
 	notify.py \
 	packagedb.py \
 	sxml.py \
@@ -12,5 +14,6 @@ app_PYTHON = \
 	systeminstall.py \
 	trigger.py \
 	trayicon.py \
-	unpack.py
+	unpack.py \
+	urlutils.py
 

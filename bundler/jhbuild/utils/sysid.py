@@ -21,6 +21,8 @@ import sys
 import subprocess
 import ast
 
+from . import udecode
+
 sys_id = None
 sys_name = None
 default_conditions = None
@@ -34,10 +36,10 @@ def read_os_release():
 
     try:
         release_file = open('/etc/os-release')
-    except:
+    except EnvironmentError:
         try:
             release_file = open('/usr/lib/os-release')
-        except:
+        except EnvironmentError:
             return False
 
     fields = {}
@@ -55,10 +57,11 @@ def read_os_release():
         if value.startswith("'") or value.startswith('"'):
             try:
                 value = ast.literal_eval(value)
-            except:
+            except Exception:
                 continue
 
         fields[field] = value
+    release_file.close()
 
     if 'ID' not in fields or 'VERSION_ID' not in fields:
         return False
@@ -83,14 +86,14 @@ def get_macos_info():
     global sys_id
 
     try:
-        ver = subprocess.check_output('sw_vers -productVersion')
+        ver = udecode(subprocess.check_output('sw_vers -productVersion'))
 
         sys_name = 'Mac OS X ' + ver
         sys_id = 'macos-' + ver
 
         return True
 
-    except:
+    except (EnvironmentError, subprocess.CalledProcessError):
         return False
 
 def get_freebsd_info():
@@ -98,19 +101,19 @@ def get_freebsd_info():
     global sys_id
 
     try:
-        ver = subprocess.check_output('freebsd-version').strip()
+        ver = udecode(subprocess.check_output('freebsd-version')).strip()
 
         sys_name = 'FreeBSD ' + ver
         return True
-    except:
+    except (EnvironmentError, subprocess.CalledProcessError):
         pass
 
     try:
-        ver = subprocess.check_output(['uname', '-r']).strip()
+        ver = udecode(subprocess.check_output(['uname', '-r'])).strip()
 
         sys_name = 'FreeBSD ' + ver
         return True
-    except:
+    except (EnvironmentError, subprocess.CalledProcessError):
         return False
 
 def ensure_loaded():
@@ -137,7 +140,7 @@ def ensure_loaded():
 
             # this must be left here so that at least one will be found
             ('', ['x11'])
-        ]
+    ]
 
     for prefix, flags in conditions_sets:
         if sys.platform.startswith(prefix):

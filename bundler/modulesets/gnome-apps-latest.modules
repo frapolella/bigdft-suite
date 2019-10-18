@@ -215,13 +215,13 @@
   </meson>
 
   <cmake id="evolution"
-         cmakeargs="-DENABLE_LIBCRYPTUI=OFF -DENABLE_PST_IMPORT=OFF -DENABLE_YTNEF=OFF">
+         cmakeargs="-DENABLE_LIBCRYPTUI=OFF -DENABLE_PST_IMPORT=OFF -DENABLE_YTNEF=OFF -DWITH_ENCHANT_VERSION=2">
     <branch/>
     <dependencies>
       <dep package="atk"/>
       <dep package="bogofilter"/>
       <dep package="cairo"/>
-      <dep package="enchant"/>
+      <dep package="enchant-2"/>
       <dep package="evolution-data-server"/>
       <dep package="gcr"/>
       <dep package="gdk-pixbuf"/>
@@ -272,7 +272,7 @@
       <dep package="gtk+-3"/>
       <dep package="glib"/>
       <dep package="gobject-introspection"/>
-      <dep package="gtksourceview-3"/>
+      <dep package="gtksourceview"/>
       <dep package="gsettings-desktop-schemas"/>
       <dep package="json-glib"/>
       <dep package="libgee"/>
@@ -282,6 +282,7 @@
       <dep package="gtkspell-3"/>
       <dep package="libsoup"/>
       <dep package="libsecret"/>
+      <dep package="libdazzle"/>
     </dependencies>
     <suggests>
       <dep package="pygobject"/>
@@ -443,7 +444,6 @@
       <dep package="librsvg"/>
       <dep package="libgnome-games-support"/>
       <dep package="gtk+-3"/>
-      <dep package="libcanberra"/>
     </dependencies>
   </meson>
 
@@ -451,9 +451,9 @@
     <branch/>
     <dependencies>
       <dep package="appstream-glib"/>
-      <dep package="librsvg"/>
+      <dep package="gsound"/>
       <dep package="gtk+-3"/>
-      <dep package="libcanberra"/>
+      <dep package="librsvg"/>
       <dep package="yelp-tools"/>
     </dependencies>
   </meson>
@@ -510,7 +510,7 @@
       <dep package="clutter"/>
       <dep package="clutter-gtk"/>
       <dep package="gtk+-3"/>
-      <dep package="libcanberra"/>
+      <dep package="gsound"/>
       <dep package="libgnome-games-support"/>
       <dep package="libgee"/>
       <dep package="librsvg"/>
@@ -526,7 +526,7 @@
       <dep package="libgnome-games-support"/>
       <dep package="librsvg"/>
       <dep package="gtk+-3"/>
-      <dep package="libcanberra"/>
+      <dep package="gsound"/>
       <dep package="yelp-tools"/>
     </dependencies>
   </meson>
@@ -549,9 +549,9 @@
     <dependencies>
       <dep package="appstream-glib"/>
       <dep package="intltool"/>
-      <dep package="libcanberra"/>
       <dep package="librsvg"/>
       <dep package="gtk+-3"/>
+      <dep package="gsound"/>
       <dep package="vala"/>
       <dep package="yelp-tools"/>
     </dependencies>
@@ -592,7 +592,7 @@
       <dep package="intltool"/>
       <dep package="librsvg"/>
       <dep package="gtk+-3"/>
-      <dep package="libcanberra"/>
+      <dep package="gsound"/>
       <dep package="vala"/>
       <dep package="yelp-tools"/>
     </dependencies>
@@ -618,7 +618,7 @@
       <dep package="gtk+-3"/>
       <dep package="itstool"/>
       <dep package="librsvg"/>
-      <dep package="libcanberra"/>
+      <dep package="gsound"/>
       <dep package="clutter"/>
       <dep package="clutter-gtk"/>
       <dep package="vala"/>

@@ -2,7 +2,6 @@
 This module is used to display the Density of States (DoS).
 """
 
-import numpy
 from futile.Utils import write as safe_print
 
 AU_eV = 27.21138386

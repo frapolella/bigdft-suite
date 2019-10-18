@@ -6,7 +6,7 @@
 [subrepo]
 	remote = ../BigDFT-repositories/atlab
 	branch = devel
-	commit = a978655bc70acba3dea34b13bb8f6f9896b32b3e
+	commit = 01b3b858ee12c159f9e3e33c5f8a1556fca1c809
 	method = merge
 	cmdver = 0.4.0
-	parent = 1a66a8a7fe6dde88170344af214d624bc6758068
+	parent = 7c05140cad7bdd8fb254a927d3122a9b14491717

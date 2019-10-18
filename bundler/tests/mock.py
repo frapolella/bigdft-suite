@@ -26,6 +26,7 @@ import jhbuild.frontends.buildscript
 import jhbuild.versioncontrol
 import jhbuild.errors
 import jhbuild.config
+from jhbuild.utils import _
 
 class Config(jhbuild.config.Config):
     buildroot = tempfile.mkdtemp(prefix='jhbuild-tests-')
@@ -56,6 +57,8 @@ class Config(jhbuild.config.Config):
     makeargs = ''
     module_makeargs = {}
     build_targets = ['install']
+    exit_on_error = False
+    disable_Werror = False
 
     min_age = None
 
@@ -185,13 +188,13 @@ class Branch(jhbuild.versioncontrol.Branch):
     def __init__(self, tmpdir):
         self._tmpdir = tmpdir
 
+    @property
     def srcdir(self):
         return self._tmpdir
-    srcdir = property(srcdir)
 
+    @property
     def checkoutdir(self):
         return self._tmpdir
-    checkoutdir = property(checkoutdir)
 
     def checkout(self, buildscript):
         pass

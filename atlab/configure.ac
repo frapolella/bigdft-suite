@@ -96,33 +96,12 @@ AX_DYNAMIC_LIBRARIES()
 dnl Test Python availability
 AM_PATH_PYTHON([2.3.5], [ax_have_python="yes"], [ax_have_python="no"])
 
-dnl Test Glib availability
-AC_ARG_WITH(gobject, AS_HELP_STRING([--with-gobject], [Compile with GLib (disabled by default).]),
-              ax_have_glib=$withval, ax_have_glib="no")
-if test x"$ax_have_glib" = x"yes" ; then
-  PKG_CHECK_MODULES(GLIB, glib-2.0 gobject-2.0 >= 2.22, [ax_have_glib=yes], [ax_have_glib=no])
-fi
-if test x"$ax_have_glib" = x"yes" ; then
-  AC_DEFINE([HAVE_GLIB], [], [If set, we can call glib.h])
-  AC_SUBST([GLIB_PKG], ["glib-2.0"])
-  AC_SUBST([GLIB_TRUE], [""])
-  AC_SUBST([GLIB_END_TRUE], [""])
-  AC_SUBST([GLIB_FALSE], ["/*"])
-  AC_SUBST([GLIB_END_FALSE], ["*/"])
-else
-  AC_SUBST([GLIB_PKG], [""])
-  AC_SUBST([GLIB_TRUE], ["/*"])
-  AC_SUBST([GLIB_END_TRUE], ["*/"])
-  AC_SUBST([GLIB_FALSE], [""])
-  AC_SUBST([GLIB_END_FALSE], [""])
-fi
-
 AX_ETSF_IO()
 
 AX_OPENBABEL()
 
 dnl Agregate all the optional libs.
-LIBS_EXT_DEPS="$LIBETSFIO_LIBS $LIB_FUTILE_LIBS $GLIB_LIBS $PYTHON_LIBS"
+LIBS_EXT_DEPS="$LIBETSFIO_LIBS $LIB_FUTILE_LIBS $PYTHON_LIBS"
 AC_SUBST(LIBS_EXT_DEPS, [$LIBS_EXT_DEPS])
 
 dnl if the futile libraries are dynamic add the dependencies

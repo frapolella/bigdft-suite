@@ -1715,6 +1715,16 @@
          Indicates whether each constraint is spin up or down
        default: [1,1]
        RANGE: [1,2]
+     cdft_type:
+       COMMENT: Which type of excitation to do
+       DESCRIPTION: |
+         Indicates whether singlet/triplet, diag/off-diag
+         1 -> singlet, diag
+         2 -> triplet, diag
+         3 -> singlet, off-diag
+         4 -> triplet, off-diag
+       default: 1
+       RANGE: [1,4]
      calc_dipole:
        DESCRIPTION: |
          Indicates whether the dipole moment should be calculated after the run or not
