@@ -91,7 +91,8 @@
   </autotools>
 
   <cmake id="openbabel" use-ninja="no">
-    <branch repo="local-optional" module="openbabel-2.4.1.tar.gz" version="2.4.1" checkoutdir="openbabel"/>
+    <!--<branch repo="local-optional" module="openbabel-2.4.1.tar.gz" version="2.4.1" checkoutdir="openbabel"/>-->
+    <branch repo="local-optional" module="openbabel-3.0.0.tar.gz" version="3.0.0" checkoutdir="openbabel"/>
     <cmakeargs value="-DPYTHON_BINDINGS=Yes"/>
     <dependencies>
       <dep package="eigen3"/>
