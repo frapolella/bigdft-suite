@@ -14,9 +14,9 @@ module smpi_shared
   end function smpi_shared_malloc
 
   subroutine smpi_shared_free(p) bind(C, name='smpi_shared_free')
-    use, intrinsic :: iso_c_binding, only: c_ptr
+    use f_precisions, only: f_address
     implicit none
-    type(c_ptr), intent(in), value :: p
+    integer(f_address), intent(in), value :: p
   end subroutine smpi_shared_free
 
   end interface
