@@ -28,7 +28,7 @@ class InlineVisualizer():
           sys (BigDFT.Fragments.System): the system to visualize.
           colordict (dict): a dictionary from fragment ids to hex colors.
         """
-        self.display_list_list([sys], colordict=colordict)
+        self.display_system_list([sys], colordict=colordict)
 
     def display_system_list(self, syslist, colordict=None):
         """
@@ -39,11 +39,12 @@ class InlineVisualizer():
           sys (BigDFT.Fragments.System): the system to visualize.
           colordict (dict): a dictionary from fragment ids to hex colors.
         """
-        outstr = ""
-        for fragid in syslist[0].keys():
+        for sys in syslist:
+            outstr = ""
             # Build a string representing the geometry
-            for sys in syslist:
-                outstr += str(len(sys[fragid])) + " angstroem\n\n"
+            outstr += str(sum([len(x) for x in sys.values()]))
+            outstr += " angstroem\n\n"
+            for fragid in sys:
                 for at in sys[fragid]:
                     outstr += at.sym + " "
                     outstr += " ".join([str(x) for x in
@@ -56,16 +57,21 @@ class InlineVisualizer():
 
             # Add the colored spheres
             self.xyzview.addModelsAsFrames(outstr)
-            if colordict is not None:
-                color = colordict[fragid]
-            else:
-                color = 'black'
-            self.xyzview.setStyle({'model': -1},
-                                  {'sphere': {'scale': 0.15, 'color': color}})
+            i = 0
+            for fragid, frag in sys.items():
+                for at in frag:
+                    if colordict is not None:
+                        color = colordict[fragid]
+                    else:
+                        color = 'black'
+                    self.xyzview.setStyle({'model': -1, 'serial': i},
+                                          {'sphere': {'scale': 0.15,
+                                                      'color': color}})
+                    i += 1
 
         # Finish Drawing
-        if len(syslist) > 0:
-            self.xyzview.animate({'loop': "forward", 'interval': 500})
+        if len(syslist) > 1:
+            self.xyzview.animate({'loop': "forward", 'interval': 1000})
         self.xyzview.zoomTo()
         self.xyzview.show()
 
