@@ -22,11 +22,11 @@ __metaclass__ = type
 import os
 import shutil
 
-from jhbuild.errors import BuildStateError, CommandError
+from jhbuild.errors import CommandError
 from jhbuild.modtypes import \
      Package, DownloadableModule, register_module_type, MakeModule, NinjaModule
 from jhbuild.modtypes.autotools import collect_args
-from jhbuild.commands.sanitycheck import inpath
+from jhbuild.utils import inpath, _
 
 __all__ = [ 'CMakeModule' ]
 
@@ -87,7 +87,7 @@ class CMakeModule(MakeModule, NinjaModule, DownloadableModule):
                 # Clear CMake files so we get a clean configure.
                 os.unlink(os.path.join(builddir, 'CMakeCache.txt'))
                 shutil.rmtree(os.path.join(builddir, 'CMakeFiles'))
-            except:
+            except EnvironmentError:
                 pass
         else:
             os.makedirs(builddir)
@@ -111,7 +111,6 @@ class CMakeModule(MakeModule, NinjaModule, DownloadableModule):
 
     def do_clean(self, buildscript):
         buildscript.set_action(_('Cleaning'), self)
-        builddir = self.get_builddir(buildscript)
         if self.use_ninja:
             self.ninja(buildscript, 'clean')
         else:
@@ -121,7 +120,6 @@ class CMakeModule(MakeModule, NinjaModule, DownloadableModule):
 
     def do_build(self, buildscript):
         buildscript.set_action(_('Building'), self)
-        builddir = self.get_builddir(buildscript)
         if self.use_ninja:
             self.ninja(buildscript)
         else:
@@ -143,7 +141,6 @@ class CMakeModule(MakeModule, NinjaModule, DownloadableModule):
 
     def do_install(self, buildscript):
         buildscript.set_action(_('Installing'), self)
-        builddir = self.get_builddir(buildscript)
         destdir = self.prepare_installroot(buildscript)
         if self.use_ninja:
             self.ninja(buildscript, 'install', env={'DESTDIR': destdir})
@@ -156,7 +153,7 @@ class CMakeModule(MakeModule, NinjaModule, DownloadableModule):
         return 'cmake', [('id', 'name', None),
                          ('skip-install', 'skip_install_phase', False),
                          ('use-ninja', 'use_ninja', True),
-                         ('cmakedir', None),
+                         ('cmakedir', 'cmakedir', None),
                          ('supports-non-srcdir-builds',
                           'supports_non_srcdir_builds', True),
                          ('force-non-srcdir-builds',

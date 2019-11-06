@@ -5,7 +5,7 @@ includedir=@includedir@
 
 Name: libATlab
 Description: library for ATomic related operations
-Requires: @GLIB_PKG@
+Requires:
 Version: @VERSION@
 Libs: -L${libdir} @LIB_ATLAB_LIBS@
 Cflags: -I${includedir}
