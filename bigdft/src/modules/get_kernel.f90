@@ -175,7 +175,6 @@ module get_kernel
               end if
           end if
 
-
           if(calculate_pspandkin) then
 
               if (tmb%ham_descr%npsidim_orbs > 0) call f_zero(tmb%ham_descr%npsidim_orbs,tmb%hpsi(1))
@@ -378,6 +377,7 @@ module get_kernel
       !!        end if
       !!    end do
       !!end if
+
       if(scf_mode==LINEAR_MIXPOT_SIMPLE .or. scf_mode==LINEAR_MIXDENS_SIMPLE) then
           if (full_coeffs) then
             call get_coeffs_diagonalization(iproc, nproc, bigdft_mpi%mpi_comm, &
@@ -445,7 +445,7 @@ module get_kernel
                 if (ispin==1) then
                    call vcopy(orbs%norbu, orbs%occup(1), 1,&
                         tmb%orbs%occup(1), 1)
-                else
+                else if (orbs%norbd > 0) then
                    call vcopy(orbs%norbd, orbs%occup(orbs%norbu+1), 1,&
                         tmb%orbs%occup(tmb%orbs%norbu+1), 1)
                 end if
@@ -461,23 +461,18 @@ module get_kernel
              if (tel > 0.0_gp) then
                 call evaltoocc(iproc,nproc,.false.,tel,orbs,occopt)
              end if
-             call f_zero(tmb%orbs%occup)
-             do ispin=1,tmb%linmat%smat(2)%nspin
-                if (ispin==1) then
-                   call vcopy(orbs%norbu, orbs%occup(1), 1,&
-                        tmb%orbs%occup(1), 1)
-                else
-                   call vcopy(orbs%norbd, orbs%occup(orbs%norbu+1), 1,&
-                        tmb%orbs%occup(tmb%orbs%norbu+1), 1)
-                end if
-             end do
+             !print *,'XXXXX',tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%norbu, tmb%orbs%norb, tmb%orbs%occup
              if (scf_mode/=LINEAR_DIRECT_MINIMIZATION) then
                 call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
                      tmb%linmat%kernel_, tmb%linmat%ham_, energs%ebs,&
-                     tmb%coeff, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%norbu, tmb%orbs%norb, tmb%orbs%occup, update_kernel)
-             else
-                stop 'Error: should not be trying to calculate full coefficients except for diagonalization'
+                     tmb%coeff, orbs%norbp, orbs%isorb, orbs%norbu, orbs%norb, orbs%occup, update_kernel)
+            else if (present(cdft)) then
+              ! for directmin we have the kernel already, but only the CDFT function not actual energy for CDFT
+              call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
+                  tmb%linmat%kernel_, tmb%linmat%ham_, energs%ebs,&
+                  tmb%coeff,orbs%norbp, orbs%isorb, orbs%norbu, orbs%norb, orbs%occup, .false.)
              end if
+             !stop
           ! else
           !    if (tel > 0.0_gp) then
           !       call evaltoocc(iproc,nproc,.false.,tel,orbs,occopt)
@@ -2168,8 +2163,9 @@ module get_kernel
             nfrag_charged = 2
             ifrag_charged(2) = ifrag
          end if
+         ! should call with the correct cdft_type, but for now this routine is broken anyway...
          call calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_charged,ifrag_charged,tmb,input%frag,ref_frags,&
-              .false.,.true.,input%lin%order_taylor,cdft_orb)
+              .false.,.true.,input%lin%order_taylor,cdft_orb,1)
          weight_matrix_%matrix = sparsematrix_malloc_ptr(weight_matrix,iaction=DENSE_FULL,id='weight_matrix%matrix')
          call uncompress_matrix(iproc,nproc,weight_matrix,weight_matrix_%matrix_compr,weight_matrix_%matrix)
          !call calculate_coeffMatcoeff(nproc,weight_matrix%matrix,tmb%orbs,ksorbs,tmb%coeff,weight_coeff(1,1,ifrag))
@@ -2208,6 +2204,7 @@ module get_kernel
                occup = KSorbs%occup(iorb + (ispin - 1) * KSorbs%norbu)
             else
                occup = 0.0d0
+               cycle !do not print evals and frac for the cases where the occupation is zero
             end if
             if (iproc==0) then
                 call yaml_mapping_open(flow=.true.)
@@ -2400,6 +2397,7 @@ module get_kernel
     subroutine calculate_coeffMatcoeff_diag(matrix,basis_orbs,ksorbs,coeff,mat_coeff_diag)
       use module_base
       use module_types
+      use yaml_output
       implicit none
 
       ! Calling arguments
@@ -2445,8 +2443,13 @@ module get_kernel
                   ispin=2
                end if
                iiorbs=iiorb-(ispin-1)*ksorbs%norbu
+               !call yaml_mapping_open('Iorb'//trim(yaml_toa(iorb)))
+               !call yaml_map('coeff',coeff(:,iiorbs,ispin))
+               !call yaml_map('coeff_tmp',coeff_tmp(1,iorb))
                call dgemm('t', 'n', 1, 1, basis_orbs%norbu, 1.d0, coeff(1,iiorbs,ispin), basis_orbs%norbu, &
                     coeff_tmp(1,iorb), basis_orbs%norbu, 0.d0, mat_coeff_diagp(iorb), ksorbs%norbp)
+               !call yaml_map('mat_coeff_diagp',mat_coeff_diagp(iorb))
+               !call yaml_mapping_close()
             end do
          !else
          !   do iorb=1,ksorbs%norbp

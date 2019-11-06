@@ -5,7 +5,7 @@
 !!    This file is distributed under the terms of the
 !!    GNU General Public License, see ~/COPYING file
 !!    or http://www.gnu.org/copyleft/gpl.txt .
-!!    For the list of contributors, see ~/AUTHORS 
+!!    For the list of contributors, see ~/AUTHORS
 
 
 !> CDFT: calculates the weight matrix w_ab via the expression S^1/2PS^1/2, where S is the overlap of the whole system
@@ -49,7 +49,7 @@ subroutine calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,calcu
 
   !ovrlp_half=f_malloc_ptr((/tmb%orbs%norb,tmb%orbs%norb/), id='ovrlp_half')
   call calculate_weight_matrix_lowdin(cdft%weight_matrix,cdft%weight_matrix_,nfrag_charged,cdft%ifrag_charged,tmb,input%frag,&
-       ref_frags,calculate_overlap_matrix,.true.,meth_overlap,input%lin%cdft_orb,input%lin%cdft_spin)
+       ref_frags,calculate_overlap_matrix,.true.,meth_overlap,input%lin%cdft_orb,input%lin%cdft_spin,input%lin%cdft_type)
   !call f_free_ptr(ovrlp_half)
 
   call f_release_routine()
@@ -58,7 +58,7 @@ end subroutine calculate_weight_matrix_lowdin_wrapper
 
 
 subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_charged,ifrag_charged,tmb,input_frag,&
-     ref_frags,calculate_overlap_matrix,calculate_ovrlp_half,meth_overlap,cdft_orb,cdft_spin)
+     ref_frags,calculate_overlap_matrix,calculate_ovrlp_half,meth_overlap,cdft_orb,cdft_spin,cdft_type)
   use module_base
   use module_types
   use module_fragments
@@ -81,18 +81,19 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
   integer, intent(in) :: nfrag_charged, meth_overlap
   integer, dimension(2), intent(in) :: ifrag_charged
   integer, dimension(2), intent(in) :: cdft_orb, cdft_spin
+  integer, intent(in) :: cdft_type
   !local variables
   integer :: ifrag,iorb,ifrag_ref,isforb,ierr,cdft_iorb1,cdft_iorb2,jorb,ispin,iiorb,iiorbs
   integer,dimension(1) :: power
   real(kind=gp), allocatable, dimension(:,:,:) :: proj_mat
   real(kind=gp), allocatable, dimension(:,:) :: weight_matrixp, proj_ovrlp_half
   character(len=*),parameter :: subname='calculate_weight_matrix_lowdin'
-  real(kind=gp) :: max_error, mean_error
+  real(kind=gp) :: max_error, mean_error, sn
   type(matrices),dimension(1) :: inv_ovrlp
 
   call f_routine(id='calculate_weight_matrix_lowdin')
 
-  !if (cdft_orb(1) == 0) 
+  !if (cdft_orb(1) == 0)
   call allocate_matrices(tmb%linmat%smat(3), allocate_full=.true., matname='inv_ovrlp', mat=inv_ovrlp(1))
 
   if (calculate_overlap_matrix) then
@@ -174,44 +175,111 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
   else
      ! find the orbital index for fragment 1
      call get_cdft_iorb(ifrag_charged(1),cdft_orb(1),cdft_iorb1,input_frag,ref_frags)
-     if (nfrag_charged==2) call get_cdft_iorb(ifrag_charged(2),cdft_orb(2),cdft_iorb2,input_frag,ref_frags)
+     if (nfrag_charged==2) then
+        call get_cdft_iorb(ifrag_charged(2),cdft_orb(2),cdft_iorb2,input_frag,ref_frags)
+     else
+        cdft_iorb2 = cdft_iorb1
+     end if
 
-     ! need to add loop over spin
-     ispin=1
-     isforb=0
-     do ifrag=1,input_frag%nfrag
-        ifrag_ref=input_frag%frag_index(ifrag)
-        if (ifrag==ifrag_charged(1)) then
+     ! diagonal
+     if (cdft_type == 1 .or. cdft_type == 2) then
+
+        if (cdft_type == 1) then
+           sn = 1.0d0
+        else
+           sn = -1.0d0
+        end if
+
+
+        isforb=0
+        do ifrag=1,input_frag%nfrag
+           ifrag_ref=input_frag%frag_index(ifrag)
+           if (ifrag==ifrag_charged(1)) then
               if (tmb%linmat%smat(1)%nspin == 2) then
                  ispin = cdft_spin(1)
               else
                  ispin = 1
               end if
-           do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
-              do jorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
-                 proj_mat(iorb+isforb,jorb+isforb,ispin) = ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb1,ispin) &
-                      * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb1,ispin)
+              do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
+                 do jorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
+                    proj_mat(iorb+isforb,jorb+isforb,ispin) = ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb1,ispin) &
+                         * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb1,ispin) &
+			 - ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb2,ispin) &
+                         * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb2,ispin)
+                 end do
               end do
-           end do
+           end if
+           if (nfrag_charged==2) then
+              if (ifrag==ifrag_charged(2)) then
+                 if (tmb%linmat%smat(1)%nspin == 2) then
+                    ispin = cdft_spin(2)
+                 else
+                    ispin = 1
+                 end if
+                 do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
+                    do jorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
+                       proj_mat(iorb+isforb,jorb+isforb,ispin) = proj_mat(iorb+isforb,jorb+isforb,ispin) &
+                            + sn * (ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb1,ispin) &
+                            * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb1,ispin) &
+			    - ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb2,ispin) &
+                            * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb2,ispin))
+                    end do
+                 end do
+              end if
+           end if
+           isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
+        end do
+
+     ! off-diagonal
+     else if (cdft_type == 3 .or. cdft_type == 4) then
+
+        if (cdft_type == 3) then
+           sn = 1.0d0
+        else
+           sn = -1.0d0
         end if
-        if (nfrag_charged==2) then
-           if (ifrag==ifrag_charged(2)) then
+
+        isforb=0
+        do ifrag=1,input_frag%nfrag
+           ifrag_ref=input_frag%frag_index(ifrag)
+           if (ifrag==ifrag_charged(1)) then
               if (tmb%linmat%smat(1)%nspin == 2) then
-                 ispin = cdft_spin(2)
+                 ispin = cdft_spin(1)
               else
                  ispin = 1
               end if
               do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
                  do jorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
-                    proj_mat(iorb+isforb,jorb+isforb,ispin) = proj_mat(iorb+isforb,jorb+isforb,ispin) &
-                         - ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb2,ispin) &
-                         * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb2,ispin)
+                    proj_mat(iorb+isforb,jorb+isforb,ispin) = ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb1,ispin) &
+                         * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb2,ispin) &
+			 + ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb1,ispin) &
+                         * ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb2,ispin)
                  end do
               end do
            end if
-        end if
-        isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
-     end do
+           if (nfrag_charged==2) then
+              if (ifrag==ifrag_charged(2)) then
+                 if (tmb%linmat%smat(1)%nspin == 2) then
+                    ispin = cdft_spin(2)
+                 else
+                    ispin = 1
+                 end if
+                 do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
+                    do jorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
+                       proj_mat(iorb+isforb,jorb+isforb,ispin) = proj_mat(iorb+isforb,jorb+isforb,ispin) &
+                            + sn * (ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb1,ispin) &
+                            * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb2,ispin) &
+			    + ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb1,ispin) &
+                            * ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb2,ispin))
+                    end do
+                 end do
+              end if
+           end if
+           isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
+        end do
+
+     end if
+
   end if
 
 
@@ -246,10 +314,18 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
                 ispin=2
             end if
             iiorbs=iiorb-(ispin-1)*tmb%orbs%norbu
+
+     if (cdft_orb(1) == 0) then
             call dgemm('n', 'n', tmb%orbs%norbu, 1, tmb%orbs%norbu, 1.d0, &
                  proj_mat(1,1,ispin), tmb%orbs%norbu, &
                  inv_ovrlp(1)%matrix(1,iiorbs,ispin), tmb%orbs%norbu, &
                  1.d0, proj_ovrlp_half(1,iorb), tmb%orbs%norbu)
+     else
+            call dgemm('n', 'n', tmb%orbs%norbu, 1, tmb%orbs%norbu, 1.d0, &
+                 proj_mat(1,1,ispin), tmb%orbs%norbu, &
+                 tmb%linmat%ovrlp_%matrix(1,iiorbs,ispin), tmb%orbs%norbu, &
+                 1.d0, proj_ovrlp_half(1,iorb), tmb%orbs%norbu)
+     end if
         end do
      !else
      !   !do ispin=1,tmb%linmat%smat(1)%nspin
@@ -309,10 +385,18 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
                 ispin=2
             end if
             iiorbs=iiorb-(ispin-1)*tmb%orbs%norbu
+     if (cdft_orb(1) == 0) then
             call dgemm('n', 'n', tmb%orbs%norbu, 1, tmb%orbs%norbu, 1.d0, &
                  inv_ovrlp(1)%matrix(1,1,ispin), tmb%orbs%norbu, &
                  proj_ovrlp_half(1,iorb), tmb%orbs%norbu, &
                  1.d0, weight_matrixp(1,iorb), tmb%orbs%norbu)
+     else
+            call dgemm('n', 'n', tmb%orbs%norbu, 1, tmb%orbs%norbu, 1.d0, &
+                 tmb%linmat%ovrlp_%matrix(1,1,ispin), tmb%orbs%norbu, &
+                 proj_ovrlp_half(1,iorb), tmb%orbs%norbu, &
+                 1.d0, weight_matrixp(1,iorb), tmb%orbs%norbu)
+     end if
+
         end do
      !else
      !   !do ispin=1,tmb%linmat%smat(1)%nspin
@@ -379,9 +463,9 @@ end subroutine calculate_weight_matrix_lowdin
         integer, intent(out) :: iorb
         type(fragmentInputParameters),intent(in) :: input_frag
         type(system_fragment), dimension(input_frag%nfrag_ref), intent(in) :: ref_frags
- 
+
         integer :: ifrag_ref, ihomo
-        
+
         ifrag_ref = input_frag%frag_index(ifrag)
         ihomo = ceiling(ref_frags(ifrag_ref)%nelec/2.0d0)
         ! HOMO, HOMO-1...
