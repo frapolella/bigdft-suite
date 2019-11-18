@@ -382,7 +382,7 @@ class BigDFTool(object):
                         toadd[lookup_key] = rounded
                 sys.conmat[fragid].append(toadd)
 
-    def create_layered_qmmm_sys(self, system, log, target, cutoff, layers,
+    def create_layered_qmmm_sys(self, system, log, target, cutoffs,
                                 criteria="bondorder", link_atoms=False,
                                 kxs=None):
         """
@@ -394,8 +394,8 @@ class BigDFTool(object):
           log (Logfile): the Logfile of a calculation of the full system.
           target (str): the name of the fragment to treat as the target of
             the qm/mm run.
-          cutoff (float): a cutoff value for fragment interactions.
-          layers (int): the number of layeres
+          cutoffs (list): a list of cutoff value for fragment interactions.
+            The number of layers is equal to the number of cutoffs.
           criteria (str): how to determine which atoms are included in the
             QM region. Valid choices are "bondorder" and "distance".
           link_atoms (bool): whether to generate link atoms.
@@ -412,7 +412,7 @@ class BigDFTool(object):
 
         # First, we will build the layers using only keys.
         qm_list = []
-        qm, mm = self.create_qmmm_system(system, log, target, cutoff,
+        qm, mm = self.create_qmmm_system(system, log, target, cutoffs[0],
                                          criteria, link_atoms=False, kxs=kxs)
         qm_list.append(list(qm.keys()))
         mm_keys = list(mm.keys())
@@ -420,11 +420,11 @@ class BigDFTool(object):
         # To avoid duplicates
         used_list = deepcopy(list(qm.keys()))
 
-        for l in range(1, layers):
+        for l in range(1, len(cutoffs)):
             qm_list.append([])
             for subtarget in qm_list[l-1]:
                 qm, mm = self.create_qmmm_system(system, log, subtarget,
-                                                 cutoff, criteria,
+                                                 cutoffs[l], criteria,
                                                  link_atoms=False, kxs=kxs)
                 qm_list[l] += qm.keys()
 
@@ -437,7 +437,7 @@ class BigDFTool(object):
 
         # Next, we will convert those keys into systems.
         qmsys = []
-        for l in range(0, layers):
+        for l in range(0, len(cutoffs)):
             qmsys.append(System())
             for k in qm_list[l]:
                 qmsys[l][k] = deepcopy(system[k])
@@ -449,13 +449,13 @@ class BigDFTool(object):
         if link_atoms:
             # One big system to add the link atoms.
             mergesys = System()
-            for l in range(0, layers):
+            for l in range(0, len(cutoffs)):
                 for fragid, frag in qmsys[l].items():
                     mergesys[fragid] = frag
             qmsys = self.generate_link_atoms(system, mergesys, log, kxs)
 
             # Break the system up again by layers.
-            for l in range(0, layers):
+            for l in range(0, len(cutoffs)):
                 for fragid in qmsys[l]:
                     qmsys[l][fragid] = mergesys[fragid]
 
