@@ -14,18 +14,18 @@ AC_DEFUN([AX_YAML],
               AS_HELP_STRING([--with-yaml-path], [give a path to find libyaml.]),
               [ax_yaml_path=$withval])
   
-  if test x"$ax_yaml_path" == x"" ; then
-     ax_yaml_path="/usr"
-  fi
-  
   CPPFLAGS_SVG="$CPPFLAGS"
-  CPPFLAGS="$CPPFLAGS -I$ax_yaml_path/include"
+
+  if test x"$ax_yaml_path" != x"" ; then
+     CPPFLAGS="$CPPFLAGS -I$ax_yaml_path/include"
+  fi
+
   AC_LANG_PUSH(C)
   AC_CHECK_HEADER([yaml.h],
                   [ax_have_yaml="yes"],
                   [ax_have_yaml="no"])
   if test x"$ax_have_yaml" = x"yes"; then
-     if test x"$ax_yaml_path" != x"/usr" ; then
+     if test x"$ax_yaml_path" != x"" ; then
         LIB_YAML_CFLAGS="-I$ax_yaml_path/include"
      else
         for path in ${C_INCLUDE_PATH//:/ }; do
