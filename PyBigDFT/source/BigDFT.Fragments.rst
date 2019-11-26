@@ -47,7 +47,7 @@ BigDFT\.Atom module
     :show-inheritance:
 
 BigDFT\.FragmentIO module
--------------------
+-------------------------
 .. automodule:: BigDFT.FragmentIO
     :members:
     :undoc-members:
