@@ -452,7 +452,7 @@ class BigDFTool(object):
             for l in range(0, len(cutoffs)):
                 for fragid, frag in qmsys[l].items():
                     mergesys[fragid] = frag
-            qmsys = self.generate_link_atoms(system, mergesys, log, kxs)
+            qmsys[l] = self.generate_link_atoms(system, mergesys, log, kxs)
 
             # Break the system up again by layers.
             for l in range(0, len(cutoffs)):
