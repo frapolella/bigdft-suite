@@ -603,7 +603,7 @@ class BigDFTool(object):
 
         return sum(x.nel for x in sys[fragid]) - trace(smat.todense())
 
-    def generate_link_atoms(self, fullsys, subsys, log, kxs, distcut=6.0):
+    def generate_link_atoms(self, fullsys, subsys, log, kxs=None, distcut=6.0):
         """
         This routine adds link atoms to a subsystem based on the bond
         order of a full system.
@@ -623,6 +623,9 @@ class BigDFTool(object):
           (BigDFT.Fragments.System): the subsystem with link atoms added.
         """
         from copy import deepcopy
+
+        if kxs is None:
+            kxs = self.get_matrix_kxs(log)
 
         if fullsys.conmat is None:
             raise ValueError("Generating link atoms requires connectivity"
