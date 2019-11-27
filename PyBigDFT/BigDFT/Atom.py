@@ -277,8 +277,6 @@ class Atom(MutableMapping):
         self.store[self.__keytransform__(key)] = value
 
     def __delitem__(self, key):
-        if key == self.sym:
-            raise ValueError("You can't delete the symbol from an atom.")
         del self.store[self.__keytransform__(key)]
 
     def __iter__(self):
