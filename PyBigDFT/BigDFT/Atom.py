@@ -18,7 +18,7 @@ MULTIPOLE_ANALYSIS_KEYS = ['q0', 'q1', 'q2',
                            'sigma', 'multipole character']
 #: A list of valid keys for describing an atom.
 PROTECTED_KEYS = MULTIPOLE_ANALYSIS_KEYS + \
-    ["frag"] + ["r", "units", 'force', 'velocity']
+    ["frag"] + ["r", "units", 'force', 'velocity', 'link_atom']
 
 
 def nzion(sym):
@@ -129,6 +129,20 @@ class Atom(MutableMapping):
                     return_dict[k] = val
 
         return return_dict
+
+    @property
+    def is_link(self):
+        """
+        Whether or not this atom is a link atom or not.
+        """
+        try:
+            return self["link_atom"]
+        except KeyError:
+            return False
+
+    @is_link.setter
+    def is_link(self, v):
+        self["link_atom"] = v
 
     @property
     def nel(self):
