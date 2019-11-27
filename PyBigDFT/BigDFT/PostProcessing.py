@@ -620,7 +620,8 @@ class BigDFTool(object):
     def generate_link_atoms(self, fullsys, subsys, log, kxs=None, distcut=6.0):
         """
         This routine adds link atoms to a subsystem based on the bond
-        order of a full system.
+        order of a full system. Link atom positions are automatically adjusted
+        based on the length of C-H, N-H, and O-H bonds.
 
         Args:
           fullsys (BigDFT.Fragments.System): the full system that the subsystem
@@ -633,15 +634,15 @@ class BigDFTool(object):
           distcut (float): this cutoff is the largest distance value we expect
             allow a bond to be.
 
-        Warning:
-          This method places the link atom exactly where the removed atom is.
-          This means that the bond length is likely too long. A fragment
-          should probably be optimized with the non-link atoms held fixed.
-
         Returns:
           (BigDFT.Fragments.System): the subsystem with link atoms added.
         """
         from copy import deepcopy
+        from numpy.linalg import norm
+        from numpy import array
+
+        # Bond lengths for link atoms.
+        bond_lengths = {"C": 2.0598, "N": 1.90862, "O": 1.81414}
 
         if kxs is None:
             kxs = self.get_matrix_kxs(log)
@@ -664,6 +665,16 @@ class BigDFTool(object):
                         # Change the symbol to hydrogen
                         newat.sym = "H"
                         newat.is_link = True
+                        # If possible we adjust the position for a reasonable
+                        # bond length
+                        conat = fullsys[fragid][i]
+                        if conat.sym in bond_lengths:
+                            pos1 = array(conat.get_position("bohr"))
+                            pos2 = array(newat.get_position("bohr"))
+                            vec = pos2 - pos1
+                            vec *= bond_lengths[conat.sym]/norm(vec)
+                            newpos = [x + y for x, y in zip(pos1, vec)]
+                            newat.set_position(newpos, units="bohr")
                         linklist.append(newat)
                     elif bv > 1:
                         print("Not yet implemented double/triple bonds.", bv)
