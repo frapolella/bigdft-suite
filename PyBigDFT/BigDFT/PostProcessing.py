@@ -396,9 +396,9 @@ class BigDFTool(object):
                         toadd[lookup_key] = rounded
                 sys.conmat[fragid].append(toadd)
 
-    def create_layered_qmmm_sys(self, system, log, target, cutoffs,
-                                criteria="bondorder", link_atoms=False,
-                                kxs=None):
+    def create_layered_qmmm_system(self, system, log, target, cutoffs,
+                                   criteria="bondorder", link_atoms=False,
+                                   kxs=None):
         """
         Creates a multilayered system suitable for QM/MM calculations.
         For each layer, a suitable QM region is built around it.
@@ -466,12 +466,16 @@ class BigDFTool(object):
             for l in range(0, len(cutoffs)):
                 for fragid, frag in qmsys[l].items():
                     mergesys[fragid] = frag
-            qmsys[l] = self.generate_link_atoms(system, mergesys, log, kxs)
+            linksub = self.generate_link_atoms(system, mergesys, log, kxs)
 
-            # Break the system up again by layers.
-            for l in range(0, len(cutoffs)):
-                for fragid in qmsys[l]:
-                    qmsys[l][fragid] = mergesys[fragid]
+            # Insert the link atoms into the correct layers.
+            for fragid, frag in linksub.items():
+                for at in frag:
+                    if at.is_link:
+                        for l in range(0, len(cutoffs)):
+                            if fragid in qmsys[l]:
+                                qmsys[l][fragid] += [at]
+                                break
 
         return qmsys, mmsys
 
