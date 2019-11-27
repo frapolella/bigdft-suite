@@ -619,6 +619,11 @@ class BigDFTool(object):
           distcut (float): this cutoff is the largest distance value we expect
             allow a bond to be.
 
+        Warning:
+          This method places the link atom exactly where the removed atom is.
+          This means that the bond length is likely too long. A fragment
+          should probably be optimized with the non-link atoms held fixed.
+
         Returns:
           (BigDFT.Fragments.System): the subsystem with link atoms added.
         """
@@ -644,6 +649,7 @@ class BigDFTool(object):
                         newat = deepcopy(fullsys[ft[0]][ft[1]])
                         # Change the symbol to hydrogen
                         newat.sym = "H"
+                        newat.is_link = True
                         linklist.append(newat)
                     elif bv > 1:
                         print("Not yet implemented double/triple bonds.", bv)
