@@ -346,10 +346,17 @@ class BigDFTool(object):
                 within_index_lookup.append(i)
         tree = KDTree(poslist)
 
+        # Precompute the fragment indices of an atomic system.
+        atsys = System()
+        for fragid, frag in sys.items():
+            for i, at in enumerate(frag):
+                atsys[fragid+":"+str(i)] = Fragment([at])
+        frag_indices = self.get_frag_indices(atsys, log)
+
         # Loop over every fragment and atom.
         for fragid, frag in sys.items():
             sys.conmat[fragid] = []
-            for at in frag:
+            for ati, at in enumerate(frag):
                 # First, we create a system which is an atom and its
                 # nearest neighbors.
                 # For these parameters, it's probably fair to say no
@@ -359,15 +366,22 @@ class BigDFTool(object):
                                             distance_upper_bound=6.0)
                 nsys = System()
                 nsys["TARGET:0"] = Fragment([at])
+
+                nsys_fi = {}
+                nsys_fi["TARGET:0"] = frag_indices[fragid+":"+str(ati)]
+
                 for idx, dist in zip(nearest[1:], ndist[1:]):
                     if dist == float("inf"):
                         break
                     nsys["ATOM:"+str(idx)] = Fragment([atom_lookup[idx]])
+                    tempk = frag_lookup[idx]+":"+str(within_index_lookup[idx])
+                    nsys_fi["ATOM:"+str(idx)] = frag_indices[tempk]
 
                 # Compute the bond order which is now an atomic bond order
                 # between this atom and its neighbors.
                 bo = self.fragment_bond_order(nsys, ["TARGET:0"],
-                                              nsys.keys(), log, kxs=kxs)
+                                              nsys.keys(), log,
+                                              frag_indices=nsys_fi, kxs=kxs)
                 bo = bo["TARGET:0"]
                 del bo["TARGET:0"]
 
