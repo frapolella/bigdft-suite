@@ -26,7 +26,7 @@ contains
 
     interface
        subroutine openbabel_load(d, f)!,ln)
-         use dictionaries
+         use dictionaries_base, only: dictionary
          implicit none
          type(dictionary), pointer :: d
          !character(len = *), intent(in) :: f
@@ -34,7 +34,7 @@ contains
          !integer, intent(in) :: ln
        end subroutine openbabel_load
        subroutine openbabel_formats(indict,outdict)
-         use dictionaries, only: dictionary
+         use dictionaries_base, only: dictionary
          implicit none
          type(dictionary), pointer :: indict,outdict
        end subroutine openbabel_formats
@@ -63,7 +63,7 @@ contains
 
     interface
        subroutine openbabel_dump(d, dt, f)!,ln)
-         use dictionaries
+         use dictionaries_base, only: dictionary
          implicit none
          type(dictionary), pointer :: d,dt
          !character(len = *), intent(in) :: f
