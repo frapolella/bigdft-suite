@@ -6,7 +6,7 @@
 [subrepo]
 	remote = ../BigDFT-repositories/PyBigDFT
 	branch = devel
-	commit = f170830bfed69c9b25efafa6533ffd94fd5f59f6
+	commit = d87b5ddf0aec6ec3e53732e7bd20d407501011d1
 	method = merge
 	cmdver = 0.4.0
-	parent = e0f8602b1dada2e93cfac0f9a6893f292e31cdc4
+	parent = b0c824319bd711d91afdce534fe6b5552f9a4f48

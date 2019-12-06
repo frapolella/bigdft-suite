@@ -42,7 +42,7 @@ class DistutilsModule(Package, DownloadableModule):
         Package.__init__(self, name, branch=branch)
         self.supports_non_srcdir_builds = supports_non_srcdir_builds
         self.supports_install_destdir = True
-        self.python = os.environ.get('PYTHON', 'python2')
+        self.python = os.environ.get('PYTHON', 'python')
         self.buildargs = buildargs
 
     def get_srcdir(self, buildscript):
