@@ -75,11 +75,11 @@ class BigDFTool(object):
                                "postprocess.yaml")) as ifile:
                     db = YamlIO.load(stream=ifile)[0]
                     found = True
-            except FileNotFoundError:
+            except IOError:
                 continue
         if not found:
-            raise FileNotFoundError("Couldn't find postprocess.yaml. " +
-                                    "Check your python path.")
+            raise IOError("Couldn't find postprocess.yaml. " +
+                          "Check your python path.")
 
         # Create the subroutines of the class from the dictionary
         for action, spec in db.items():
