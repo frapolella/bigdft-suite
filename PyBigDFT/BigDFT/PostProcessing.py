@@ -54,7 +54,7 @@ class BigDFTool(object):
     def __init__(self, omp=1, mpi_run=None):
         from futile.YamlArgparse import get_python_function
         from futile import YamlIO
-        from os import environ
+        from os import environ, pathsep
         from os.path import join
         from functools import partial
         from copy import deepcopy
@@ -68,9 +68,18 @@ class BigDFTool(object):
         # Load the dictionary that defines all the operations.
         # This path should be easier to specify if you use the python
         # egg setup.
-        with open(join(environ['PYTHONPATH'], "BigDFT", "Database",
-                       "postprocess.yaml")) as ifile:
-            db = YamlIO.load(stream=ifile)[0]
+        found = False
+        for path in environ["PYTHONPATH"].split(pathsep):
+            try:
+                with open(join(path, "BigDFT", "Database",
+                               "postprocess.yaml")) as ifile:
+                    db = YamlIO.load(stream=ifile)[0]
+                    found = True
+            except IOError:
+                continue
+        if not found:
+            raise IOError("Couldn't find postprocess.yaml. " +
+                          "Check your python path.")
 
         # Create the subroutines of the class from the dictionary
         for action, spec in db.items():
@@ -608,12 +617,16 @@ class BigDFTool(object):
           (float): the amount of charge on a fragment.
         """
         from numpy import trace
+        from BigDFT.Fragments import System
 
         if kxs is None:
             kxs = self.get_matrix_kxs(log)
 
-        # Get the metadata
-        frag_indices = self.get_frag_indices(sys, log)
+        # Get the metadata. It's faster if we perform this operation on
+        # a system with just the fragment we're interested in.
+        subsys = System()
+        subsys[fragid] = sys[fragid]
+        frag_indices = self.get_frag_indices(subsys, log)
         indices = frag_indices[fragid]
 
         smat = kxs[:, indices]
