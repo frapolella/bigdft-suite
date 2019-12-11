@@ -6,7 +6,7 @@
 [subrepo]
 	remote = ../BigDFT-repositories/futile
 	branch = devel
-	commit = 69e35556119f835ea0172692d36b20ecb949351b
+	commit = 83f93d6047769020f95a4b231984afe2a4ebbb82
 	method = merge
 	cmdver = 0.4.0
-	parent = 4793acf987ed701a81d7c428dca9906acea5df58
+	parent = 2920c0d1ea951a6c93014dcc3a8865c6fa96ab67
