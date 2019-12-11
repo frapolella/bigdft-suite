@@ -22,7 +22,7 @@ module module_private_api
      END SUBROUTINE atoms_new
 
      subroutine atoms_new_from_file(lstat, atoms, rxyz, filename, ln)
-       use module_base
+       use module_defs, only: gp
        use module_types
        implicit none
        logical, intent(out) :: lstat
