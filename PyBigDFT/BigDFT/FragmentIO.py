@@ -370,7 +370,7 @@ class XYZReader():
             try:
                 self._handle = open(filename, "r")
             except IOError:  # Raise the error from the original path
-                raise e from None
+                raise e
         line = next(self._handle)
         self.natoms = int(line.split()[0])
         try:
