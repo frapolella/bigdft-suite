@@ -100,6 +100,7 @@ class DoS():
         import numpy as np
         self.ens = []
         self.labels = []
+        self.ef = None
         # self.norms=[]
         self.npts = npts
         if bandarrays is not None:
