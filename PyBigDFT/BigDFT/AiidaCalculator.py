@@ -1,4 +1,4 @@
-from Calculators import SystemCalculator, Runner
+from BigDFT.Calculators import SystemCalculator, Runner
 from futile.Utils import write as safe_print
 from futile.Utils import dict_merge
 
@@ -153,6 +153,7 @@ class AiidaCalculator(SystemCalculator):
              "forces*", 
              "final*", 
              ["./debug/bigdft-err*", ".", 2]])
+        retrieve_list.extend(self.run_options.get('extra_retrieved_files',[]))
         retrieve_list.store()
         self.metadata['options']['retrieve_list'] = retrieve_list
         local_copy_List = List()
@@ -180,7 +181,7 @@ class AiidaCalculator(SystemCalculator):
     def run(self, **kwargs):
         self._run_options(**kwargs)
         name = self.run_options.get('name', '')
-        asynchronous = self.run_options.get('async', False)
+        asynchronous = self.run_options.get('asynchronous', False)
         if self.run_options['skip'] and name in self.logfiles:
             return self.logfiles[name]
         else:
