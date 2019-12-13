@@ -46,7 +46,7 @@ class DiracSuperposition():
                 norms = wgts[idos]*norm
                 idos += 1
             else:
-                norms = np.ones(len(dos))*norm
+                norms = self.norm  #np.ones(len(dos))*norm
             kptcurve = self.peaks(xs, dos, norms, sigma)
             dos_g += kptcurve
         return xs, dos_g
