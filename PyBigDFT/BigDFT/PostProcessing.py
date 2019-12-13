@@ -405,6 +405,54 @@ class BigDFTool(object):
                         toadd[lookup_key] = rounded
                 sys.conmat[fragid].append(toadd)
 
+    def compute_fragment_dos(self, frag, log, ks_coeff, eigvals,
+                             frag_indices=None, smat=None):
+        """
+        Compute the partial density of states projected onto a given
+        fragment.
+
+        Args:
+            sys (BigDFT.Fragments.Fragment): the fragment to project on to.
+            log (BigDFT.Logfiles.Logfile): the log of the calculation.
+            ks_coeff (scipy.sparse.csc_matrix): the matrix of eigenvectors.
+            eigvals (list): a list of eigenvalues.
+            frag_indices (list): list of indices associated with this
+              fragment.
+            smat (scipy.sparse.csc_matrix): the overlap matrix.
+        Returns:
+          (BigDFT.DoS.DoS): a density of states object built using the partial
+          density of states.
+        """
+        from BigDFT.Fragments import System
+        from BigDFT.DoS import DoS
+        from numpy import trace
+
+        # Subsystem with just this fragment.
+        subsys = System()
+        subsys["FRAG:0"] = frag
+
+        # Optional Argments
+        if smat is None:
+            smat = self.get_matrix_s(log)
+        if frag_indices is None:
+            frag_indices = self.get_frag_indices(subsys, log)["FRAG:0"]
+
+        # Project the matrix KXS on to the fragment.
+        subsmat = smat[frag_indices, :]
+        subsmat = subsmat[:, frag_indices]
+
+        # Project the values
+        vals = []
+        for i in range(0, len(eigvals)):
+            subcoef = ks_coeff[frag_indices, i:i+1]
+            partial = subcoef.T.dot(subsmat)
+            partial = subcoef.dot(partial)
+            vals.append(trace(partial.todense()))
+
+        # Construct the dos object
+        dos = DoS(energies=eigvals, norm=vals, units='AU')
+        return dos
+
     def create_layered_qmmm_system(self, system, log, target, cutoffs,
                                    criteria="bondorder", link_atoms=False,
                                    kxs=None):
@@ -775,6 +823,46 @@ class BigDFTool(object):
 
         return frag_indices
 
+    def get_ks_coeff(self, log):
+        """
+        Retrieve the Kohn-Sham coefficients and the eigenvalues in matrix
+        form.
+
+        log (Logfile): instance of a Logfile class
+
+        Returns:
+          (scipy.sparse.csc_matrix): the matrix of coefficients
+          (list): list of eigenvalues.
+        """
+        from os.path import join
+        from scipy.sparse import coo_matrix, csc_matrix
+
+        # Define the input files.
+        data_dir = _get_datadir(log)
+        infile = join(data_dir, "KS_coeffs.bin")
+
+        evals = []
+        rows = []
+        cols = []
+        vals = []
+        with open(infile) as ifile:
+            nspin, ntmb, nfvctr = [int(x) for x in next(ifile).split()[:3]]
+
+            # Values
+            for i in range(0, nfvctr):
+                evals.append(float(next(ifile).split()[0]))
+
+            # Vectors
+            for line in ifile:
+                coeff, j, i = line.split()[:3]
+                rows.append(int(j)-1)
+                cols.append(int(i)-1)
+                vals.append(float(coeff))
+
+        mat = coo_matrix((vals, (rows, cols)), shape=(ntmb, nfvctr))
+
+        return csc_matrix(mat), evals
+
     def get_matrix_kxs(self, log):
         """
         Computes the matrix K*S, the mulliken version of the density matrix,
@@ -832,6 +920,38 @@ class BigDFTool(object):
             kxs = serial_compute_puritybase(soutfile, doutfile)
 
         return kxs
+
+    def get_matrix_s(self, log):
+        """
+        Read the overlap matrix into memory.
+
+        log (Logfile): instance of a Logfile class
+
+        Returns:
+          (scipy.sparse.csc_matrix): the matrix S
+        """
+        from os.path import join, isfile
+        from BigDFT.Spillage import read_ccs
+        # Define the input files.
+        data_dir = _get_datadir(log)
+
+        soutfile = join(data_dir, "overlap_sparse.ccs")
+
+        # Convert if necessary
+        if not isfile(soutfile):
+            sfile = join(data_dir, "overlap_sparse.txt")
+            # Convert to text format if necessary
+            if log.log["lin_general"]["output_mat"] == 4:
+                infile = join(data_dir, sfile.replace(".txt", ".mpi"))
+                if not isfile(sfile):
+                    self.convert_matrix_format(conversion="binary_to_bigdft",
+                                               infile=infile, outfile=sfile)
+            # Convert to CCS
+            soutfile = join(data_dir, "overlap_sparse.ccs")
+            self.convert_matrix_format(conversion="bigdft_to_ccs",
+                                       infile=sfile, outfile=soutfile)
+
+        return read_ccs(soutfile)
 
     def _invoke_command(self, command, **kwargs):
         from futile.Utils import option_line_generator

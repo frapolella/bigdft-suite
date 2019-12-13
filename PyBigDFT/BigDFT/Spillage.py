@@ -93,13 +93,13 @@ def serial_compute_puritybase(sfile, dfile):
       (scipy.sparse.csc, scipy.sparse.csc): K*S
     """
     # Read from file
-    smat = _read_ccs(sfile)
-    dmat = _read_ccs(dfile)
+    smat = read_ccs(sfile)
+    dmat = read_ccs(dfile)
 
     return dmat.dot(smat)
 
 
-def _read_ccs(fname):
+def read_ccs(fname):
     """
     Read a CCS matrix from file into a scipy csc matrix.
 
