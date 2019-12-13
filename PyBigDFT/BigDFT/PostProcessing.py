@@ -447,10 +447,10 @@ class BigDFTool(object):
             subcoef = ks_coeff[frag_indices, i:i+1]
             partial = subcoef.T.dot(subsmat)
             partial = subcoef.dot(partial)
-            vals.append(eigvals[i]*trace(partial.todense()))
+            vals.append(trace(partial.todense()))
 
         # Construct the dos object
-        dos = DoS(energies=vals, units='AU')
+        dos = DoS(energies=eigvals, norm=vals, units='AU')
         return dos
 
     def create_layered_qmmm_system(self, system, log, target, cutoffs,
