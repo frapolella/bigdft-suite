@@ -481,21 +481,6 @@ class Fragment(MutableSequence):
             Imat[2, 1] += rxyz[2] * rxyz[1]
         return Imat
 
-    def fragment_transformation(self, frag2):
-        """
-        Returns the transformation among fragments if it exists.
-
-        Args:
-          frag2 (BigDFT.Fragments.Fragment): the fragment to transform between.
-
-        Returns:
-          (BigDFT.Fragments.RotoTranslation) : the transformation matrix.
-        """
-        from numpy import mat
-        pos1 = mat(self.centroid)
-        pos2 = mat(frag2.centroid)
-        return RotoTranslation(pos1, pos2)
-
     def get_external_potential(self, units="bohr", charge_offset=False):
         """
         Transform the fragment information into a dictionary ready to be

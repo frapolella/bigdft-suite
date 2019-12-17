@@ -364,10 +364,13 @@ class XYZReader():
         from os.path import join, abspath, dirname
         try:
             self._handle = open(self.filename, "r")
-        except IOError:  # see if the file is in the database
+        except IOError as e:  # see if the file is in the database
             dirXYZ = join(dirname(__file__), "Database", "XYZs")
             filename = abspath(join(dirXYZ, self.filename + ".xyz"))
-            self._handle = open(filename, "r")
+            try:
+                self._handle = open(filename, "r")
+            except IOError:  # Raise the error from the original path
+                raise e
         line = next(self._handle)
         self.natoms = int(line.split()[0])
         try:
