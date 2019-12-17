@@ -16,6 +16,7 @@ class InlineVisualizer():
       xsize (int): the width of the picture in pixels.
       ysize (int): the height of the picture in pixels.
     """
+
     def __init__(self, xsize, ysize):
         import py3Dmol
         self.xyzview = py3Dmol.view(width=xsize, height=ysize)
@@ -36,9 +37,20 @@ class InlineVisualizer():
         to color each fragment.
 
         Args:
-          sys (BigDFT.Fragments.System): the system to visualize.
+          syslist (list): the systems to visualize.
           colordict (dict): a dictionary from fragment ids to hex colors.
         """
+        # Set the default colors
+        if colordict is None:
+            keyset = []
+            for sys in syslist:
+                keyset += list(sys.keys())
+            keyset = list(set(keyset))
+            cvals = _find_colours(len(keyset))
+            cvals = cvals["html"]
+            colordict = {x: y for x, y in zip(keyset, cvals)}
+
+        # Draw each system
         for sys in syslist:
             outstr = ""
             # Build a string representing the geometry
@@ -48,7 +60,7 @@ class InlineVisualizer():
                 for at in sys[fragid]:
                     outstr += at.sym + " "
                     outstr += " ".join([str(x) for x in
-                                       at.get_position("angstroem")])
+                                        at.get_position("angstroem")])
                     outstr += "\n"
 
             # Add the bonds
@@ -60,7 +72,7 @@ class InlineVisualizer():
             i = 0
             for fragid, frag in sys.items():
                 for at in frag:
-                    if colordict is not None:
+                    if fragid in colordict:
                         color = colordict[fragid]
                     else:
                         color = 'black'
@@ -133,6 +145,7 @@ class VMDGenerator():
         https://www.ks.uiuc.edu/Research/vmd/allversions/repimages/#representations
       color (int): the default color to draw with.
     """
+
     def __init__(self, representation="CPK", color=16):
         self.representation = representation
         self.color = color
@@ -264,3 +277,82 @@ class VMDGenerator():
         outstr += """mol modcolor 0 0 ColorID """+str(self.color)+"""\n"""
 
         return outstr
+
+
+def _find_colours(n):
+    """
+    A helper routine for finding a list of N colors in varous formats.
+
+    Args:
+      n (int): the number of colors to generate.
+
+    Returns:
+      (dict): a dictionary describing the colors. The key `html` contains
+      the hex values values, and `indices` contains a list of RGB values.
+    """
+    colours = {}
+    colours['html'] = list()
+    colours['indices'] = list()
+    ind3d = [0] * 3
+    for i in range(n):
+        ind1d = 128+i*int(1408/n)
+        if (ind1d < 256):
+            ind3d[0] = ind1d
+            ind3d[1] = 0
+            ind3d[2] = 0
+        elif (ind1d < 512):
+            ind3d[0] = 255
+            ind3d[1] = ind1d-256
+            ind3d[2] = 0
+        elif (ind1d < 768):
+            ind3d[0] = 768-ind1d-1
+            ind3d[1] = 255
+            ind3d[2] = 0
+        elif (ind1d < 1024):
+            ind3d[0] = 0
+            ind3d[1] = 255
+            ind3d[2] = ind1d-768
+        elif (ind1d < 1280):
+            ind3d[0] = 0
+            ind3d[1] = 1280-ind1d-1
+            ind3d[2] = 255
+        elif (ind1d <= 1536):
+            ind3d[0] = ind1d-1280
+            ind3d[1] = 0
+            ind3d[2] = 255
+
+        colours['indices'].append(ind3d[:])
+        html = _rgb_to_html(ind3d)
+
+        colours['html'].append(html)
+
+    return colours
+
+
+def _rgb_to_html(rgb):
+    html = [0] * 6
+    htmls = [0] * 6
+    html[0] = int(rgb[0]/16)
+    html[1] = (rgb[0] % 16)
+    html[2] = int(rgb[1]/16)
+    html[3] = (rgb[1] % 16)
+    html[4] = int(rgb[2]/16)
+    html[5] = (rgb[2] % 16)
+    for j in range(6):
+        if (html[j] == 10):
+            htmls[j] = 'A'
+        elif (html[j] == 11):
+            htmls[j] = 'B'
+        elif (html[j] == 12):
+            htmls[j] = 'C'
+        elif (html[j] == 13):
+            htmls[j] = 'D'
+        elif (html[j] == 14):
+            htmls[j] = 'E'
+        elif (html[j] == 15):
+            htmls[j] = 'F'
+        else:
+            htmls[j] = html[j]
+        html_string = '#'+str(htmls[0])+str(htmls[1]) + \
+            str(htmls[2])+str(htmls[3])+str(htmls[4])+str(htmls[5])
+    return html_string
