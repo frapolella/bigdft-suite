@@ -92,7 +92,7 @@ class DoS():
     """
 
     def __init__(self, bandarrays=None, energies=None, evals=None, units='eV',
-                 label='1', sigma=0.2/AU_eV, npts=2500, fermi_level=None,
+                 label='1', sigma=0.2, npts=2500, fermi_level=None,
                  norm=1.0, sdos=None):
         """
         Extract a quantity which is associated to the DoS, that can be plotted
@@ -111,7 +111,7 @@ class DoS():
             self.append(np.array([energies]), label=label, units=units,
                         norm=(np.array([norm])
                         if isinstance(norm, float) else norm))
-        self.sigma = self.conversion_factor(units)*sigma
+        self.sigma = sigma
         self.fermi_level(fermi_level, units=units)
         if sdos is not None:
             self._embed_sdos(sdos)

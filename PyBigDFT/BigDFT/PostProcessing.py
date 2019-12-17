@@ -450,7 +450,7 @@ class BigDFTool(object):
             vals.append(trace(partial.todense()))
 
         # Construct the dos object
-        dos = DoS(energies=eigvals, norm=vals, units='AU')
+        dos = DoS(energies=eigvals, norm=[vals], units='AU')
         return dos
 
     def create_layered_qmmm_system(self, system, log, target, cutoffs,
