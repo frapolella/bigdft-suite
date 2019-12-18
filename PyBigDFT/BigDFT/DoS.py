@@ -38,6 +38,7 @@ class DiracSuperposition():
         self.xlim = (e_min, e_max)
 
     def curve(self, xs, sigma, wgts=None):
+        from numpy import ones
         dos_g = 0.0
         idos = 0
         for norm, dos in zip(self.norm, self.dos):
@@ -45,7 +46,7 @@ class DiracSuperposition():
                 norms = wgts[idos]*norm
                 idos += 1
             else:
-                norms = self.norm  # np.ones(len(dos))*norm
+                norms = ones(len(dos))*norm
             kptcurve = self.peaks(xs, dos, norms, sigma)
             dos_g += kptcurve
         return xs, dos_g
