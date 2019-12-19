@@ -134,6 +134,7 @@ class BigDFTInstaller():
     m4_re=['^AX_','CHECK_PYTHON','PKG_CHECK_MODULES'] #regular expressions to identify proprietary macros
     def __init__(self,action,package,rcfile,conditions,verbose,quiet,yes):
         import os
+        from sys import executable as pythonpath
         self.action=action    #Action to be performed
         self.conditions = ['testing'] if conditions is None else conditions
         self.package=package  #Package
@@ -163,7 +164,7 @@ class BigDFTInstaller():
         self.get_rcfile(rcfile)
 
         #jhbuild script
-        self.jhb=os.path.join(self.srcdir,'bundler/jhbuild.py ')
+        self.jhb=pythonpath+' '+os.path.join(self.srcdir,'bundler/jhbuild.py ')
         if self.rcfile != '': self.jhb += '-f '+self.rcfile
 
         #conditions to be added

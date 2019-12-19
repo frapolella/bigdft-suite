@@ -14,18 +14,18 @@ AC_DEFUN([AX_YAML],
               AS_HELP_STRING([--with-yaml-path], [give a path to find libyaml.]),
               [ax_yaml_path=$withval])
   
-  if test x"$ax_yaml_path" == x"" ; then
-     ax_yaml_path="/usr"
-  fi
-  
   CPPFLAGS_SVG="$CPPFLAGS"
-  CPPFLAGS="$CPPFLAGS -I$ax_yaml_path/include"
+
+  if test x"$ax_yaml_path" != x"" ; then
+     CPPFLAGS="$CPPFLAGS -I$ax_yaml_path/include"
+  fi
+
   AC_LANG_PUSH(C)
   AC_CHECK_HEADER([yaml.h],
                   [ax_have_yaml="yes"],
                   [ax_have_yaml="no"])
   if test x"$ax_have_yaml" = x"yes"; then
-     if test x"$ax_yaml_path" != x"/usr" ; then
+     if test x"$ax_yaml_path" != x"" ; then
         LIB_YAML_CFLAGS="-I$ax_yaml_path/include"
      else
         for path in ${C_INCLUDE_PATH//:/ }; do
@@ -66,24 +66,22 @@ AC_DEFUN([AX_PYYAML],
               [AX_PYYAML_PATH=$withval], [AX_PYYAML_PATH=$pyexecdir])
   ax_have_pyyaml="no"
   if test "$PYTHON" != ":" ; then
-    AC_MSG_CHECKING([for PyYAML and CLoader from])
-    cat > pytest << EOF
-import sys
-sys.path.insert(0, "$AX_PYYAML_PATH")
-
+    AC_MSG_CHECKING([for PyYAML and CLoader from: "$AX_PYYAML_PATH"])
+   topath=$(echo $pythondir | sed  s/\$\{prefix\}//g)
+   cat > pytest << EOF
 try:
   import yaml
 
   try:
     l = yaml.CLoader
-    print "0"
+    print ("0")
   except:
-    print "2"
+    print ("2")
 except:
-  print "1"
+  print ("1")
 EOF
-    eval=$($PYTHON pytest)
-    rm -f pytest
+    eval=$(PYTHONPATH=$prefix$topath $PYTHON pytest)
+    rm -f pytestiii
     case "$eval" in
       "0")
         AC_MSG_RESULT([$AX_PYYAML_PATH])
