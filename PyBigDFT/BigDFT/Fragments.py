@@ -307,8 +307,11 @@ class Fragment(MutableSequence):
 
     Args:
       atomlist (list): list of atomic dictionaries defining the fragment
-      xyzfile (XYZReader): an XYZ file to read from.
+      xyzfile (BigDFT.FragmentIO.XYZReader): an XYZ file to read from.
       posinp (dict): the posinp style dictionary from a logfile/input file.
+      astruct (dict): a BigDFT atomic structure style dictionary.
+      system (BigDFT.Fragments.System): a BigDFT system, esssentially this
+        reduces many fragments into a single fragment.
 
     .. todo::
        Define and describe if this API is also suitable for solid-state
@@ -316,9 +319,14 @@ class Fragment(MutableSequence):
 
     """
 
-    def __init__(self, atomlist=None, xyzfile=None, posinp=None, astruct=None):
+    def __init__(self, atomlist=None, xyzfile=None, posinp=None, astruct=None,
+                 system=None):
         from BigDFT.Atom import Atom
         self.atoms = []
+
+        if system is not None:
+            self._system_to_fragment(system)
+            return
 
         # insert atoms.
         if atomlist:
@@ -473,21 +481,6 @@ class Fragment(MutableSequence):
             Imat[2, 1] += rxyz[2] * rxyz[1]
         return Imat
 
-    def fragment_transformation(self, frag2):
-        """
-        Returns the transformation among fragments if it exists.
-
-        Args:
-          frag2 (BigDFT.Fragments.Fragment): the fragment to transform between.
-
-        Returns:
-          (BigDFT.Fragments.RotoTranslation) : the transformation matrix.
-        """
-        from numpy import mat
-        pos1 = mat(self.centroid)
-        pos2 = mat(frag2.centroid)
-        return RotoTranslation(pos1, pos2)
-
     def get_external_potential(self, units="bohr", charge_offset=False):
         """
         Transform the fragment information into a dictionary ready to be
@@ -627,6 +620,32 @@ class Fragment(MutableSequence):
         trans = rt.dot(self)
         for i in range(0, len(self)):
             self[i] = deepcopy(trans[i])
+
+    def _system_to_fragment(self, sys):
+        # Convert to one big system.
+        self.__init__()
+        for frag in sys.values():
+            for at in frag:
+                self += [at]
+
+        # Compute the connectivity, first the lookup table.
+        if sys.conmat is not None:
+            counter = 0
+            lookup = {}
+            for fragid, frag in sys.items():
+                for i, at in enumerate(frag):
+                    lookup[(fragid, i)] = counter
+                    counter = counter + 1
+
+            # Now the actual connectivity matrix.
+            self.conmat = {}
+            for fragid, frag in sys.items():
+                for i in range(0, len(frag)):
+                    t1 = (fragid, i)
+                    t2list = sys.conmat[fragid][i]
+                    self.conmat[lookup[t1]] = {}
+                    for t2, bo in t2list.items():
+                        self.conmat[lookup[t1]][lookup[t2]] = bo
 
 
 def system_from_log(log, fragmentation=None):
@@ -941,8 +960,16 @@ class System(MutableMapping):
         """
         # We will use the multipoles to help figure out which force value
         # is associated with which atom
-        mp = logfile.electrostatic_multipoles
-        lookup = self.compute_matching(mp["values"])
+        try:
+            mp = logfile.electrostatic_multipoles
+            lookup = self.compute_matching(mp["values"])
+        except AttributeError:  # Try getting it from posinp
+            from BigDFT.Atom import Atom
+            pos = logfile.log["posinp"]
+            atlist = []
+            for at in pos["positions"]:
+                atlist.append(Atom(at))
+            lookup = self.compute_matching(atlist)
 
         # Assign forces
         forces = logfile.forces
@@ -976,70 +1003,6 @@ class System(MutableMapping):
         # Write
         with open(filename, "w") as ofile:
             dump(outlist, ofile)
-
-    def write_pdb(self, filename):
-        """
-        Write out a system to a pdb file.
-
-        Args:
-          filename (str): the file to write to.
-        """
-        # Put all the data into this string.
-        outstr = ""
-
-        idx = 1
-        lookup = {}
-        for fragid, frag in self.items():
-            for i, at in enumerate(frag):
-                pos = [str("{:.3f}".format(x))
-                       for x in at.get_position("angstroem")]
-                fragtuple = GetFragTuple(fragid)
-
-                line = list(" " * 80)
-                line[0:6] = "HETATM"  # HETATM
-                line[7:11] = str(idx).rjust(4)  # SERIAL NUMBER
-                line[12:16] = at.sym.ljust(4)  # ATOM NAME
-                line[16:17] = " "  # ALTERNATIVE LOCATION INDICATOR
-                line[17:20] = fragtuple[0][:3].ljust(3)  # RESIDUE NAME
-                line[21:22] = "A"  # CHAIN IDENTIFIER
-                line[22:26] = fragtuple[1].rjust(3)  # RESIDUE SEQUENCE NUMBER
-                line[26:27] = " "  # CODE FOR INSERTION OF RESIDUES
-                line[30:38] = pos[0].rjust(8)  # X COORDINATE
-                line[38:46] = pos[1].rjust(8)  # Y COORDINATE
-                line[46:54] = pos[2].rjust(8)  # Z COORDINATE
-                line[54:60] = "      "  # OCCUPANCY
-                line[60:66] = "      "  # TEMPERATURE
-                line[72:76] = "    "  # SEGMENT IDENTIFIER
-                line[76:78] = at.sym.rjust(2)  # ELEMENT SYMBOL
-                line[78:80] = "  "  # CHARGE
-                outstr += line + "\n"
-
-                # Keep track of the indexes
-                lookup[(fragid, i)] = idx
-                idx = idx + 1
-
-        # Write the connectivity information
-        if self.conmat is not None:
-            for fragid, frag in self.items():
-                for i, at in enumerate(frag):
-                    connections = self.conmat[fragid][i]
-                    line = list(" " * 80)
-                    line[0:6] = "CONECT"
-                    # SERIAL NUMBER
-                    line[7:11] = str(lookup[(fragid, i)]).rjust(4)
-                    if len(connections) > 0:  # BOND SERIAL NUMBERS
-                        line[12:16] = str(lookup[connections[0]]).rjust(4)
-                    if len(connections) > 1:
-                        line[17:21] = str(lookup[connections[1]]).rjust(4)
-                    if len(connections) > 2:
-                        line[22:26] = str(lookup[connections[2]]).rjust(4)
-                    if len(connections) > 3:
-                        line[27:31] = str(lookup[connections[3]]).rjust(4)
-                    outstr += line + "\n"
-
-        # Finally, write out to file.
-        with open(filename, "w") as ofile:
-            ofile.write(outstr)
 
     def compute_matching(self, atlist, shift=None):
         """
@@ -1081,7 +1044,7 @@ class System(MutableMapping):
 
 
 if __name__ == "__main__":
-    from BigDFT.XYZ import XYZReader, XYZWriter
+    from BigDFT.FragmentIO import XYZReader, XYZWriter
     from os.path import join
     from os import system
     from copy import deepcopy

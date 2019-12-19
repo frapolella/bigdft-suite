@@ -163,11 +163,13 @@ class CMakeModule(MakeModule, NinjaModule, DownloadableModule):
 def parse_cmake(node, config, uri, repositories, default_repo):
     instance = CMakeModule.parse_from_xml(node, config, uri, repositories, default_repo)
 
-    instance.dependencies += [
+    temporary_deps = [
         'cmake',
         instance.get_ninjacmd(config),
         instance.get_makecmd(config),
     ]
+
+    instance.dependencies += [ dep for dep in temporary_deps if dep is not None ]
 
     instance.cmakeargs = collect_args(instance, node, 'cmakeargs')
     instance.makeargs = collect_args(instance, node, 'makeargs')

@@ -23,6 +23,7 @@
   <repository type="git" name="sphinx" href="https://github.com/rowanG077/"/>
   <repository type="git" name="esl" href="https://gitlab.e-cam2020.eu/esl/"/>
   <repository type="tarball" name="spglib" href="https://github.com/atztogo/spglib/archive/"/>
+  <repository type="tarball" name="openbabel" href="https://github.com/openbabel/openbabel/archive/"/>
 
   <repository type="git" name="L_Sim" href="https://gitlab.com/l_sim/"/>
 
@@ -45,7 +46,7 @@
     </branch>
   </autotools>
 
-  <autotools id="v_sim-dev" autogen-sh="autogen.sh+configure">
+  <autotools id="v_sim-dev" autogen-sh="autogen.sh+configure" autogenargs="--with-abinit --with-archives --with-openbabel --with-cube --without-strict-cflags">
     <!-- <branch repo="local-optional" module="v_sim-dev.tar.bz2" -->
     <branch repo="L_Sim" module="v_sim"
             version="3.99" checkoutdir="v_sim-dev">
@@ -91,13 +92,16 @@
   </autotools>
 
   <cmake id="openbabel" use-ninja="no">
-    <branch repo="local-optional" module="openbabel-2.4.1.tar.gz" version="2.4.1" checkoutdir="openbabel"/>
+    <!--<branch repo="local-optional" module="openbabel-2.4.1.tar.gz" version="2.4.1" checkoutdir="openbabel"/>-->
+    <!--<branch repo="local-optional" module="openbabel-3.0.0.tar.gz" version="3.0.0" checkoutdir="openbabel"/>-->
+    <branch repo="openbabel" module="openbabel-3.0.0.tar.gz" version="3.0.0" checkoutdir="openbabel"/>
+
     <cmakeargs value="-DPYTHON_BINDINGS=Yes"/>
     <dependencies>
       <dep package="eigen3"/>
     </dependencies>
   </cmake>
-  
+
   <cmake id="eigen3" use-ninja="no">
     <branch repo="eigen3" module="3.3.7.tar.bz2" version="3.3.7" checkoutdir="eigen3"/>
   </cmake>
@@ -207,7 +211,9 @@
         <dep package="PyBigDFT"/>
       </if>
       <if condition-set="vsim">
-        <dep package="v_sim-dev"/>
+        <if condition-unset="no_upstream">
+          <dep package="v_sim-dev"/>
+        </if>
       </if>
     </dependencies>
   </autotools>
@@ -313,8 +319,6 @@
       <dep type="c_include" name="GL/gl.h"/>
     </systemdependencies>
   </systemmodule>
-
-
 
   <metamodule id="bigdft-suite">
     <dependencies>
