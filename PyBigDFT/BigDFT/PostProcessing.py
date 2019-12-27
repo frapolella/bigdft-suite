@@ -877,11 +877,16 @@ class BigDFTool(object):
         from os import environ
         from BigDFT.Spillage import serial_compute_puritybase
         from scipy.sparse import csc_matrix
-        from scipy.io import mmread
+        from scipy.io import mmread, mmwrite
+
         # Define the input files.
         data_dir = _get_datadir(log)
         sfile = join(data_dir, "overlap_sparse.txt")
         dfile = join(data_dir, "density_kernel_sparse.txt")
+        kxsfile = join(data_dir, "kxs.mtx")
+
+        if isfile(kxsfile):
+            return mmread(kxsfile)
 
         # Convert to text format if necessary
         if log.log["lin_general"]["output_mat"] == 4:
@@ -918,6 +923,7 @@ class BigDFTool(object):
                                            infile=dfile, outfile=doutfile)
             # Then compute with python
             kxs = serial_compute_puritybase(soutfile, doutfile)
+            mmwrite(kxsfile, kxs)
 
         return kxs
 
