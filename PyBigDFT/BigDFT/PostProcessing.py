@@ -886,7 +886,7 @@ class BigDFTool(object):
         kxsfile = join(data_dir, "kxs.mtx")
 
         if isfile(kxsfile):
-            return mmread(kxsfile)
+            return csc_matrix(mmread(kxsfile))
 
         # Convert to text format if necessary
         if log.log["lin_general"]["output_mat"] == 4:
