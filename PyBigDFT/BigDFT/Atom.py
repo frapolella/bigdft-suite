@@ -47,6 +47,19 @@ def atomic_number(sym):
     return _atomic_number[sym]
 
 
+def atomic_weight(sym):
+    """
+    Returns the weight number associated with the given symbol.
+
+    Args:
+      sym (str): the atomic weight of this atom.
+
+    Returns:
+      (int): the atomic weight
+    """
+    return _atomic_weight[sym]
+
+
 def number_to_symbol(number):
     """
     Returns the symbol of atoms with a given atomic number.
@@ -75,6 +88,23 @@ _atomic_number = {"H": 1, "He": 2,
                   "Ag": 47, "Cd": 48, "In": 49, "Sn": 50,
                   "Sb": 51, "Te": 52, "I": 53, "Xe": 54}
 
+_atomic_weight = {"H": 1.00794, "He": 4.003,
+                  "Li": 6.941, "Be": 9.012182, "B": 10.811,
+                  "C": 12.0107, "N": 14.00674, "O": 15.9994,
+                  "F": 18.9984032, "Ne": 20.1797, "Na": 22.989770,
+                  "Mg": 24.3050, "Al": 26.981538, "Si": 28.0855,
+                  "P": 30.973761, "S": 32.066, "Cl": 35.4527,
+                  "Ar": 39.948, "K": 39.0983, "Ca": 40.078,
+                  "Sc": 44.955910, "Ti": 47.867, "V": 50.9415,
+                  "Cr": 51.9961, "Mn": 54.938049, "Fe": 55.845,
+                  "Co": 58.933200, "Ni": 58.6934, "Cu": 63.546,
+                  "Zn": 65.39, "Ga": 69.723, "Ge": 72.61,
+                  "As": 74.92160, "Se": 78.96, "Br": 79.904, "Kr": 83.80,
+                  "Rb": 85.4678, "Sr": 87.62, "Y": 88.90585, "Zr": 91.224,
+                  "Nb": 92.90638, "Mo": 95.94, "Tc": 98, "Ru": 101.07,
+                  "Rh": 102.90550, "Pd": 106.42, "Ag": 107.8682, "Cd": 112.411,
+                  "In": 114.818, "Sn": 118.710, "Sb": 121.760, "Te": 127.60,
+                  "I": 126.90447, "Xe": 131.29}
 
 _nzion = {"H":  1.0, "He": 2.0,
           "Li": 1.0, "Be": 2.0, "B":  3.0, "C":  4.0,
@@ -112,6 +142,13 @@ class Atom(MutableMapping):
         The atomic number of this atom.
         """
         return atomic_number(self.sym)
+
+    @property
+    def atomic_weight(self):
+        """
+        The atomic number of this atom.
+        """
+        return atomic_weight(self.sym)
 
     def dict(self):
         """
