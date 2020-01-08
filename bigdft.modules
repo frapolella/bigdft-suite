@@ -286,7 +286,7 @@
         <dep package="bigpoly"/>
       </if>
       <if condition-set="babel">
-        <dep package="babel"/>
+        <dep package="openbabel"/>
       </if>
       <dep package="PyYAML"/>
     </dependencies>
