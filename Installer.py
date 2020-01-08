@@ -286,12 +286,12 @@ class BigDFTInstaller():
     def selected(self,l):
         return [val for val in l if val in self.modulelist]
 
-    def jhbuildaction(self, action, target):
+    def jhbuildaction(self, action, options=''):
         "Call jhbuild to do action on target."
         import os
-        ret = os.system(self.jhb + action + target)
+        ret = os.system(self.jhb + action + options)
         if (ret != 0):
-            raise RuntimeError('JHBuild failed to complete ' + action)
+            raise RuntimeError('JHBuild failed to complete :' + action + options)
 
     def shellaction(self,path,modules,action,hidden=False):
         "Perform a shell action, dump also the result if verbose is True."
@@ -426,7 +426,8 @@ class BigDFTInstaller():
             #now copy the files, overwriting the previously existing ones
             for d in self.get_m4_dir(mod):
                 self.copyfiles(files,os.path.join(self.srcdir,mod,d))
-        self.jhbuildaction(SETUP, self.package)
+            self._setupone(mod)
+        #self.jhbuildaction(SETUP, self.package)
         #self.shellaction(self.srcdir,self.modulelist,'autoreconf -fi')
 
     def check(self):
@@ -454,14 +455,11 @@ class BigDFTInstaller():
         import os
         #in the case of a nonbranch case, like a dist build, force checkout
         #should the make would not work
-        if self.branch:
-            co=''
-        else:
-            co=' -C'
+        co = '' if self.branch else ' -C'
         if (self.verbose):
-            self.jhbuildaction(BUILD, self.package+co)
+            self.jhbuildaction(BUILD, self.package,options = co)
         else:
-            self.jhbuildaction(TINDERBOX, self.package+co)
+            self.jhbuildaction(TINDERBOX, self.package, options = co)
 
     def _wipeout(self,mod):
         import shutil
@@ -470,8 +468,8 @@ class BigDFTInstaller():
 
     def _cleanone(self,mod):
         import os
-        self.get_output(self.jhb+UNINSTALL+mod)
-        self.get_output(self.jhb+CLEANONE+mod)
+        self.jhbuildaction(UNINSTALL, mod)
+        self.jhbuildaction(CLEANONE, mod)
         #here we should eliminate residual .mod files
         os.path.walk(mod,self.removefile,"*.mod")
         os.path.walk(mod,self.removefile,"*.MOD")
@@ -490,11 +488,13 @@ class BigDFTInstaller():
             self._cleanone(mod)
 
     def _buildone(self,mod):
-        startat=' -t '
         print('Resetting: ',mod)
-        self.get_output(self.jhb+SETUP+mod+startat+mod)
+        self._setupone(mod)
         print('Building: ',mod)
-        self.get_output(self.jhb+BUILDONE+mod)
+        self.jhbuildaction(BUILDONE,mod)
+
+    def _setupone(self,mod):
+        self.jhbuildaction(SETUP,mod,options=' -t '+mod)
 
     def startover(self):
         "Wipe files in the makemodules directory"
