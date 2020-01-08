@@ -286,12 +286,13 @@ class BigDFTInstaller():
     def selected(self,l):
         return [val for val in l if val in self.modulelist]
 
-    def jhbuildaction(self, action, options=''):
+    def jhbuildaction(self, action, target, options=''):
         "Call jhbuild to do action on target."
         import os
-        ret = os.system(self.jhb + action + options)
+        command = action + target +options
+        ret = os.system(self.jhb + command)
         if (ret != 0):
-            raise RuntimeError('JHBuild failed to complete :' + action + options)
+            raise RuntimeError('JHBuild failed to complete :' + command )
 
     def shellaction(self,path,modules,action,hidden=False):
         "Perform a shell action, dump also the result if verbose is True."
