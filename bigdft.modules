@@ -24,7 +24,6 @@
   <repository type="git" name="sphinx" href="https://github.com/rowanG077/"/>
   <repository type="git" name="esl" href="https://gitlab.e-cam2020.eu/esl/"/>
   <repository type="tarball" name="spglib" href="https://github.com/atztogo/spglib/archive/"/>
-  <repository type="tarball" name="openbabel" href="https://github.com/openbabel/openbabel/archive/"/>
 
   <repository type="git" name="L_Sim" href="https://gitlab.com/l_sim/"/>
 
@@ -95,7 +94,7 @@
   <cmake id="openbabel" use-ninja="no">
     <!--<branch repo="local-optional" module="openbabel-2.4.1.tar.gz" version="2.4.1" checkoutdir="openbabel"/>-->
     <!--<branch repo="local-optional" module="openbabel-3.0.0.tar.gz" version="3.0.0" checkoutdir="openbabel"/>-->
-    <branch repo="openbabel" module="openbabel-3.0.0.tar.gz" version="3.0.0" checkoutdir="openbabel"/>
+    <branch repo="openbabel" module="openbabel-3-0-0.tar.gz" version="3.0.0" checkoutdir="openbabel"/>
 
     <cmakeargs value="-DPYTHON_BINDINGS=Yes"/>
     <dependencies>
