@@ -48,8 +48,8 @@ AC_ARG_WITH(python-prefix, AS_HELP_STRING([--with-python-prefix],
               [ax_python_prefix=$withval],
               [ax_python_prefix="no"])
 if test x"$ax_python_prefix" = x"no" ; then
-  py_prefix=`$PYTHON -c "import sys; print sys.prefix"`
-  py_exec_prefix=`$PYTHON -c "import sys; print sys.exec_prefix"`
+  py_prefix=`$PYTHON -c "import sys; print (sys.prefix)"`
+  py_exec_prefix=`$PYTHON -c "import sys; print (sys.exec_prefix)"`
 else
   py_prefix=$ax_python_prefix
   py_exec_prefix=$ax_python_prefix

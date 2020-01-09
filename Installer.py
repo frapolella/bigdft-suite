@@ -139,8 +139,10 @@ class BigDFTInstaller():
         self.conditions = ['testing'] if conditions is None else conditions
         self.package=package  #Package
         self.yes=yes      #Ask a question
+	#the position of the script
+	self.scriptpath = __file__
         #look where we are
-        self.srcdir = os.path.abspath(os.path.dirname(__file__))
+        self.srcdir = os.path.abspath(os.path.dirname(self.scriptpath))
         if self.srcdir == '': self.srcdir='.'
 	    #look the builddir
         self.builddir=os.getcwd()
@@ -246,10 +248,10 @@ class BigDFTInstaller():
             print('No valid configuration file provided and '+BIGDFT_CFG+' variable not present, exiting...')
             exit(1)
 
-    def __dump(self,*msg):
-        if self.verbose:
+    def __dump(self,*msg, **kwargs):
+        if self.verbose and kwargs.get('verbose',True):
             for m in msg:
-                print(m)
+                print (m)
 
     def print_present_configuration(self):
         import  os
@@ -320,15 +322,15 @@ class BigDFTInstaller():
                 sys.stdout.write('Cannot perform action "'+action+'" on module "'+mod+'" directory not present in the build.\n')
             sys.stdout.flush()
 
-    def get_output(self,cmd):
+    def get_output(self,cmd,verbose=True):
         import subprocess
-        self.__dump('executing:',cmd)
+        self.__dump('executing:',cmd,verbose = verbose)
 	# note the use of universal_newlines
 	# in python3, this forces the output to plain text instead of binary.
 	# this poorly named parameter was aliased as "text" in version 3.7
         proc=subprocess.Popen(cmd,stdout=subprocess.PIPE,shell=True,universal_newlines=True)
         (out, err) = proc.communicate()
-        self.__dump("program output:", out)
+        self.__dump("program output:", out,verbose = verbose or len(out) > 0)
         return out
 
     def removefile(self,pattern,dirname,names):
@@ -406,7 +408,7 @@ class BigDFTInstaller():
         for f in filelist:
             test=os.path.join(dest,os.path.basename(f))
             if os.path.isfile(test):
-                if len(self.get_output('diff -q '+f+' '+test)) == 0: continue
+                if len(self.get_output('diff -q '+f+' '+test,verbose = False)) == 0: continue
             try:
                 shutil.copy(f,dest)
             except:
@@ -549,7 +551,7 @@ all: build
         for a in ACTIONS:
             sflist.append(a+':  ')
             sflist.append('\t'+
-                          os.path.abspath(__file__)+' '+a+' '+self.package+' -y')
+                          os.path.abspath(self.scriptpath)+' '+a+' '+self.package+' -y')
         mkfile=open(MKFILE,'w')
         for item in sflist:
             mkfile.write("%s\n" % item)
