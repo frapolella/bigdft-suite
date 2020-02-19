@@ -67,7 +67,7 @@ AC_DEFUN([AX_PYYAML],
   ax_have_pyyaml="no"
   if test "$PYTHON" != ":" ; then
     AC_MSG_CHECKING([for PyYAML and CLoader from: "$AX_PYYAML_PATH"])
-   topath=$(echo $pythondir | sed  s/\$\{prefix\}//g)
+   topath=$(echo $AX_PYYAML_PATH | sed  s/\$\{exec_prefix\}//g)
    cat > pytest << EOF
 try:
   import yaml
