@@ -615,7 +615,7 @@ conds=None if args.add_condition is None else args.add_condition.split(',')
 if args.configure_line is not None:
   cfg=''
   for i in args.configure_line:
-      if i is not None: cfg+='"'+i+'" '
+      if i is not None: cfg+=i+' '
   #scratch the BIGDFT_CFG environment variable
   import os
   os.environ[BIGDFT_CFG]=cfg
