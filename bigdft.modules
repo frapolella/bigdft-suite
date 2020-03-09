@@ -270,6 +270,9 @@
   <cmake id="simgrid-dev" use-ninja="no">
     <branch repo="simgrid-dev"  module="simgrid/simgrid"
             checkoutdir="simgrid-dev"/>
+    <dependencies>
+      <dep package="libboost-dev"/>
+    </dependencies>
   </cmake>
 
   <distutils id="spglib">

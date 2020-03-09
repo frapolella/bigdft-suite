@@ -109,6 +109,9 @@ ACTIONS={'build':
 #actions which need rcfile to be executed
 NEEDRC=['build','dist','dry_run','startover','buildone']
 
+#actions which do not need Makefile creation
+NOMAKEFILE=['autogen','dry_run']
+
 TARGETS={
     'bigdft': ['bin','bigdft'],
     'spred': ['bin','mhgps'],
@@ -139,8 +142,8 @@ class BigDFTInstaller():
         self.conditions = ['testing'] if conditions is None else conditions
         self.package=package  #Package
         self.yes=yes      #Ask a question
-	#the position of the script
-	self.scriptpath = __file__
+        #the position of the script
+        self.scriptpath = __file__
         #look where we are
         self.srcdir = os.path.abspath(os.path.dirname(self.scriptpath))
         if self.srcdir == '': self.srcdir='.'
@@ -154,7 +157,7 @@ class BigDFTInstaller():
         #To be done BEFORE any exit instruction in __init__ (get_rcfile)
         self.time0 = None
 
-        if os.path.abspath(self.srcdir) == os.path.abspath(self.builddir) and self.action not in ['autogen','dry_run']:
+        if os.path.abspath(self.srcdir) == os.path.abspath(self.builddir) and self.action not in NOMAKEFILE:
             print(50*'-')
             print("ERROR: BigDFT Installer works better with a build directory different from the source directory, install from another directory")
             print("SOLUTION: Create a separate directory and invoke this script from it")
@@ -629,7 +632,7 @@ all: build
                       exit(1)
         except:
             print('Goodbye...')
-        self.makefile_dump() #temporary
+        if self.action not in NOMAKEFILE: self.makefile_dump() #temporary
 
 if __name__ == '__main__':
     #import the uniparse module
