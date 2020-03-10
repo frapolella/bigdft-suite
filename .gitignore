@@ -137,3 +137,6 @@ eigen3
 v_sim-dev
 *~
 v1.12.2.tar.gz
+ntpoly*
+simgrid-dev
+bigpoly
