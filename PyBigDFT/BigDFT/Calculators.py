@@ -502,7 +502,7 @@ class SystemCalculator(Runner):
             command = os.path.join(
                 os.environ['BIGDFT_ROOT'], 'bigdft-tool') + \
                 ' -a memory-estimation -l'
-            if name > 0:
+            if name != '':
                 command += ' --name=' + name
         else:
             # Adjust the command line with options
