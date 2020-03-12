@@ -1299,7 +1299,8 @@ end if
                tmb%linmat%smat(1), tmb%linmat%smat(2), tmb%linmat%smat(3), &
                tmb%linmat%ovrlp_, tmb%linmat%ham_, tmb%linmat%kernel_, &
                rxyz, method, do_ortho, projectormode, &
-               calculate_multipole_matrices=.true., do_check=.true., &
+               calculate_multipole_matrices=.true., &
+               do_check=input%lin%check_multipoles, &
                write_multipole_matrices_mode=input%lin%output_mat_format, centers_auto=input%mp_centers_auto,&
                auxs=tmb%linmat%auxs, nphi=tmb%npsidim_orbs, lphi=tmb%psi, nphir=max(tmb%collcom_sr%ndimpsi_c,1), &
                hgrids=tmb%lzd%hgrids, orbs=tmb%orbs, collcom=tmb%collcom, collcom_sr=tmb%collcom_sr, &

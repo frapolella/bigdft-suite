@@ -133,6 +133,7 @@ module module_input_keys
      integer :: frag_num_neighbours   !< number of neighbouring atoms per fragment
      real(kind=8) :: frag_neighbour_cutoff !< distance cutoff for including neighbouring atoms
      integer :: charge_multipoles !< Calculate the multipoles expansion coefficients of the charge density (0:no, >0:yes)
+     logical :: check_multipoles !< Check the atomic multipoles by computing the total dipole moment.
      integer :: kernel_restart_mode !< How to generate the kernel in a restart calculation
      !integer :: pexsi_npoles !< number of poles used by PEXSI
      !real(kind=8) :: pexsi_mumin, pexsi_mumax, pexsi_mu !< minimal, maximal and first chemical potential for PEXSI
@@ -2277,6 +2278,8 @@ contains
           in%lin%calculate_onsite_overlap = val
        case (CHARGE_MULTIPOLES)
           in%lin%charge_multipoles = val
+       case (CHECK_MULTIPOLES)
+          in%lin%check_multipoles = val
        case (SUPPORT_FUNCTION_MULTIPOLES)
           ! linear scaling: Calculate the multipole moments of the support functions
           in%support_function_multipoles = val
