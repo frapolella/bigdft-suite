@@ -117,15 +117,23 @@ def read_ccs(fname):
     indptr = []
 
     with open(fname, "r") as ifile:
-        # Read the meta data
+        # Read the meta data.
         line = next(ifile)
         split = line.split()
         matdim = int(split[0])
         nel = int(split[2])
         split = next(ifile).split()
-        indptr = [int(x) - 1 for x in split]
 
-        # Read the indices
+        # Read in the index pointers.
+        indptr = []
+        indntx = [int(x) - 1 for x in split]
+        indptr += indntx
+        while len(indntx) == 10000:
+            split = next(ifile).split()
+            indntx = [int(x) - 1 for x in split]
+            indptr += indntx
+
+        # Read the indices.
         added = 0
         while(added < nel):
             split = next(ifile).split()
