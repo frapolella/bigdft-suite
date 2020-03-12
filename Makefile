@@ -7,26 +7,26 @@
 all: build
         
 startover:  
-	/opt/physique/developpement/BigDFT/Installer.py startover spred -y
+	/home/sp2m_l_sim/bigdft-suite/Installer.py startover spred -y
 dist:  
-	/opt/physique/developpement/BigDFT/Installer.py dist spred -y
+	/home/sp2m_l_sim/bigdft-suite/Installer.py dist spred -y
 autogen:  
-	/opt/physique/developpement/BigDFT/Installer.py autogen spred -y
+	/home/sp2m_l_sim/bigdft-suite/Installer.py autogen spred -y
 cleanone:  
-	/opt/physique/developpement/BigDFT/Installer.py cleanone spred -y
+	/home/sp2m_l_sim/bigdft-suite/Installer.py cleanone spred -y
 update:  
-	/opt/physique/developpement/BigDFT/Installer.py update spred -y
+	/home/sp2m_l_sim/bigdft-suite/Installer.py update spred -y
 buildone:  
-	/opt/physique/developpement/BigDFT/Installer.py buildone spred -y
+	/home/sp2m_l_sim/bigdft-suite/Installer.py buildone spred -y
 check:  
-	/opt/physique/developpement/BigDFT/Installer.py check spred -y
+	/home/sp2m_l_sim/bigdft-suite/Installer.py check spred -y
 dry_run:  
-	/opt/physique/developpement/BigDFT/Installer.py dry_run spred -y
+	/home/sp2m_l_sim/bigdft-suite/Installer.py dry_run spred -y
 make:  
-	/opt/physique/developpement/BigDFT/Installer.py make spred -y
+	/home/sp2m_l_sim/bigdft-suite/Installer.py make spred -y
 build:  
-	/opt/physique/developpement/BigDFT/Installer.py build spred -y
+	/home/sp2m_l_sim/bigdft-suite/Installer.py build spred -y
 clean:  
-	/opt/physique/developpement/BigDFT/Installer.py clean spred -y
+	/home/sp2m_l_sim/bigdft-suite/Installer.py clean spred -y
 link:  
-	/opt/physique/developpement/BigDFT/Installer.py link spred -y
+	/home/sp2m_l_sim/bigdft-suite/Installer.py link spred -y
