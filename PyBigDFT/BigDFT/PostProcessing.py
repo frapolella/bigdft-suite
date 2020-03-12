@@ -877,11 +877,16 @@ class BigDFTool(object):
         from os import environ
         from BigDFT.Spillage import serial_compute_puritybase
         from scipy.sparse import csc_matrix
-        from scipy.io import mmread
+        from scipy.io import mmread, mmwrite
+
         # Define the input files.
         data_dir = _get_datadir(log)
         sfile = join(data_dir, "overlap_sparse.txt")
         dfile = join(data_dir, "density_kernel_sparse.txt")
+        kxsfile = join(data_dir, "kxs.mtx")
+
+        if isfile(kxsfile):
+            return csc_matrix(mmread(kxsfile))
 
         # Convert to text format if necessary
         if log.log["lin_general"]["output_mat"] == 4:
@@ -918,8 +923,33 @@ class BigDFTool(object):
                                            infile=dfile, outfile=doutfile)
             # Then compute with python
             kxs = serial_compute_puritybase(soutfile, doutfile)
+            mmwrite(kxsfile, kxs)
 
         return kxs
+
+    def _get_matrix(self, name, log):
+        from os.path import join, isfile
+        from BigDFT.Spillage import read_ccs
+        # Define the input files.
+        data_dir = _get_datadir(log)
+
+        soutfile = join(data_dir, name+".ccs")
+
+        # Convert if necessary
+        if not isfile(soutfile):
+            sfile = join(data_dir, name+".txt")
+            # Convert to text format if necessary
+            if log.log["lin_general"]["output_mat"] == 4:
+                infile = join(data_dir, sfile.replace(".txt", ".mpi"))
+                if not isfile(sfile):
+                    self.convert_matrix_format(conversion="binary_to_bigdft",
+                                               infile=infile, outfile=sfile)
+            # Convert to CCS
+            soutfile = join(data_dir, name+".ccs")
+            self.convert_matrix_format(conversion="bigdft_to_ccs",
+                                       infile=sfile, outfile=soutfile)
+
+        return read_ccs(soutfile)
 
     def get_matrix_s(self, log):
         """
@@ -930,28 +960,18 @@ class BigDFTool(object):
         Returns:
           (scipy.sparse.csc_matrix): the matrix S
         """
-        from os.path import join, isfile
-        from BigDFT.Spillage import read_ccs
-        # Define the input files.
-        data_dir = _get_datadir(log)
+        return self._get_matrix("overlap_sparse", log)
 
-        soutfile = join(data_dir, "overlap_sparse.ccs")
+    def get_matrix_h(self, log):
+        """
+        Read the hamiltonian matrix into memory.
 
-        # Convert if necessary
-        if not isfile(soutfile):
-            sfile = join(data_dir, "overlap_sparse.txt")
-            # Convert to text format if necessary
-            if log.log["lin_general"]["output_mat"] == 4:
-                infile = join(data_dir, sfile.replace(".txt", ".mpi"))
-                if not isfile(sfile):
-                    self.convert_matrix_format(conversion="binary_to_bigdft",
-                                               infile=infile, outfile=sfile)
-            # Convert to CCS
-            soutfile = join(data_dir, "overlap_sparse.ccs")
-            self.convert_matrix_format(conversion="bigdft_to_ccs",
-                                       infile=sfile, outfile=soutfile)
+        log (Logfile): instance of a Logfile class
 
-        return read_ccs(soutfile)
+        Returns:
+          (scipy.sparse.csc_matrix): the matrix H
+        """
+        return self._get_matrix("hamiltonian_sparse", log)
 
     def _invoke_command(self, command, **kwargs):
         from futile.Utils import option_line_generator
