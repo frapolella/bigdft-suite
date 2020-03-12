@@ -1770,6 +1770,9 @@
          11: Mulliken approach
          #12: same as 2, but with non-orthogonalized support functions
          #13: same as 3, but with non-orthogonalized support functions
+     check_multipoles:
+       COMMENT: Check the multipoles computed by computing the total dipole.
+       default: True
      support_function_multipoles:
        COMMENT: Calculate the multipole moments of the support functions
        default: False
