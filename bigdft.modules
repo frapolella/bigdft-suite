@@ -23,8 +23,9 @@
   <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/>
   <repository type="git" name="sphinx" href="https://github.com/rowanG077/"/>
   <repository type="git" name="esl" href="https://gitlab.e-cam2020.eu/esl/"/>
+  <repository type="git" name="ninja" href="https://github.com/ninja-build/ninja/releases/tag/v1.0.0/"/>
   <repository type="tarball" name="spglib" href="https://github.com/atztogo/spglib/archive/"/>
-
+  <repository type="tarball" name="swig" href="http://prdownloads.sourceforge.net/swig/"/>
   <repository type="git" name="L_Sim" href="https://gitlab.com/l_sim/"/>
 
   <repository type="tarball" name="metis"
@@ -97,14 +98,19 @@
     </branch>
   </autotools>
 
-  <cmake id="openbabel" use-ninja="no">
-    <!--<branch repo="local-optional" module="openbabel-2.4.1.tar.gz" version="2.4.1" checkoutdir="openbabel"/>-->
-    <!--<branch repo="local-optional" module="openbabel-3.0.0.tar.gz" version="3.0.0" checkoutdir="openbabel"/>-->
-    <branch repo="openbabel" module="openbabel-3-0-0.tar.gz" version="3.0.0" checkoutdir="openbabel"/>
+  <cmake id="openbabel-old" use-ninja="no">
+    <branch repo="local-optional" module="openbabel-2.4.1.tar.gz" version="2.4.1" checkoutdir="openbabel"/>
+  </cmake>
 
+  <cmake id="openbabel" use-ninja="no">
+    <branch repo="openbabel" module="openbabel-3-0-0.tar.gz" version="3.0.0" checkoutdir="openbabel"/>
     <cmakeargs value="-DPYTHON_BINDINGS=Yes"/>
     <dependencies>
       <dep package="eigen3"/>
+      <if condition-set="oldmachine">
+        <dep package="swig"/>
+        <dep package="cmake-local"/>
+      </if>
     </dependencies>
   </cmake>
 
@@ -169,6 +175,10 @@
         <dep package="sphinx-fortran"/>
       </if>
     </dependencies>
+  </autotools>
+
+  <autotools id="swig" autogen-sh="autogen.sh+configure" >
+    <branch repo="swig" module="swig-4.0.1.tar.gz" version="4.0.1"/>
   </autotools>
 
   <autotools id="psolver" autogen-sh="autoreconf">
@@ -267,6 +277,16 @@
       <dep package="netcdff"/>
     </dependencies>
   </autotools>
+
+  <autotools id="cmake-local">
+    <branch repo="cmake-rep" module="cmake-3.3.2.tar.gz"
+            version="3.3.2">
+    <patch file="cmake3.3.2.patch" />
+    </branch>
+    <!-- <cmakeargs value="-DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER_ENV_VAR=CC -DCMAKE_CXX_COMPILER_ENV_VAR=CXX -DCMAKE_MAKE_PROGRAM=cat"/> -->
+  </autotools>
+
+
 
   <cmake id="simgrid" use-ninja="no">
     <branch repo="simgrid" module="SimGrid-3.22.tar.gz"
