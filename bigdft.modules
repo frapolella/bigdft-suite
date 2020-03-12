@@ -68,8 +68,14 @@
     <branch repo="ntpoly" module="ntpoly-v2.3.tar.gz" version="2.3" checkoutdir="ntpoly"/>
     <cmakeargs value="-DFORTRAN_ONLY=Yes"/>
   </cmake>
+
   <cmake id="bigpoly" use-ninja="no">
     <branch repo="bigpoly" module="bigpoly-0.6.0.tar.gz" version="0.6.0" checkoutdir="bigpoly"/>
+    <dependencies>
+       <dep package="futile"/>
+       <dep package="ntpoly"/>
+       <dep package="chess"/>
+    </dependencies>
   </cmake>
 
   <distutils id="sphinx-fortran">

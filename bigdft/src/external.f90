@@ -49,12 +49,14 @@ subroutine bigdft_init_mpi_env(mpi_info,mpi_groupsize, ierr)
   call f_malloc_set_status(iproc=iproc)
 
   !if the taskgroup size is not a divisor of nproc do not create taskgroups
-  if (nproc >1 .and. mpi_groupsize > 0 .and. mpi_groupsize < nproc .and.&
-       mod(nproc,mpi_groupsize)==0) then
-     ngroup_size=mpi_groupsize
-  else
-     ngroup_size=nproc
+  ngroup_size=nproc
+  if (nproc >1 .and. mpi_groupsize > 0 .and. mpi_groupsize < nproc) then
+     !nest this check because if mpi_groupsize is zero mod(X,0) will crash
+     if (mod(nproc,mpi_groupsize)==0) then
+       ngroup_size=mpi_groupsize
+     end if
   end if
+
   call mpi_environment_set(bigdft_mpi,iproc,nproc,MPI_COMM_WORLD,ngroup_size)
 
   !final values

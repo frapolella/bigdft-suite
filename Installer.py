@@ -147,7 +147,7 @@ class BigDFTInstaller():
         #look where we are
         self.srcdir = os.path.abspath(os.path.dirname(self.scriptpath))
         if self.srcdir == '': self.srcdir='.'
-	    #look the builddir
+        #look the builddir
         self.builddir=os.getcwd()
         #look if we are building from a branch
         bigdftdir=os.path.join(self.srcdir,'bigdft')
@@ -328,9 +328,9 @@ class BigDFTInstaller():
     def get_output(self,cmd,verbose=True):
         import subprocess
         self.__dump('executing:',cmd,verbose = verbose)
-	# note the use of universal_newlines
-	# in python3, this forces the output to plain text instead of binary.
-	# this poorly named parameter was aliased as "text" in version 3.7
+        # note the use of universal_newlines
+        # in python3, this forces the output to plain text instead of binary.
+        # this poorly named parameter was aliased as "text" in version 3.7
         proc=subprocess.Popen(cmd,stdout=subprocess.PIPE,shell=True,universal_newlines=True)
         (out, err) = proc.communicate()
         self.__dump("program output:", out,verbose = verbose or len(out) > 0)
