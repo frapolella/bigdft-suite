@@ -45,8 +45,7 @@ extensions = ['sphinx.ext.autodoc',
     'sphinx.ext.viewcode',
     'sphinx.ext.githubpages',
     'sphinx.ext.napoleon',
-    'sphinx.ext.autosummary']#,
-  #'nbsphinx']
+    'sphinx.ext.autosummary','nbsphinx']
 
 import guzzle_sphinx_theme
 

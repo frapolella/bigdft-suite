@@ -2432,6 +2432,7 @@ linear:
    output_mat: 1
    output_coeff: 0
    charge_multipoles: 11
+   check_multipoles: No
  lin_basis:
    nit: 8
    idsx: 8 #LG: would'n be better to put, say, 4?

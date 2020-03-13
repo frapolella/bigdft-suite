@@ -137,3 +137,7 @@ eigen3
 v_sim-dev
 *~
 v1.12.2.tar.gz
+ntpoly*
+openbabel-3-0-0.tar.gz
+simgrid-dev
+bigpoly

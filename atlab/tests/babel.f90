@@ -16,6 +16,8 @@ program babel
        '-'//input2
 
   character(len=64) :: fin, fout
+  character(len=1) :: first_letter
+  integer :: ichfl
   type(dictionary), pointer :: dict,types,options,iter,it
 !  type(atomic_structure) :: astruct
 
@@ -28,7 +30,7 @@ program babel
   fin=options//'input'
   fout=options//'output'
   call dict_free(options)
-  
+
   call yaml_mapping_open('Read positions')
 
   !dict=>dict_new()
@@ -45,10 +47,11 @@ program babel
   do while (iterating(iter, on = dict // "positions"))
      nullify(it)
      do while (iterating(it, on = iter))
-        if (ichar(dict_key(it)) >= ichar('A') .and. &
-             & ichar(dict_key(it)) <= ichar('Z') .and. &
-             & trim(dict_key(it)) /= 'X') then
-           call set(types // dict_key(it), dict_key(it))
+       first_letter=dict_key(it)
+       ichfl = ichar(first_letter)
+        if (ichfl >= ichar('A') .and. ichfl <= ichar('Z') .and. &
+             & first_letter /= 'X') then
+           call set(types // trim(dict_key(it)), dict_key(it))
         end if
      end do
   end do
@@ -61,13 +64,14 @@ program babel
   call dict_free(dict, types)
 
   ! Reload the generated file.
-  call dict_init(dict)
+  nullify(it)
+  call dict_init(it)
   call yaml_mapping_open('Written positions')
-  call load_dict_from_openbabel(dict,trim(fout))
+  call load_dict_from_openbabel(it,trim(fout))
   call yaml_mapping_close()
-  call dict_free(dict)
+  call dict_free(it)
 
-  call f_lib_finalize()
+  !call f_lib_finalize()
 
   contains
 
@@ -123,4 +127,3 @@ program babel
     end subroutine dict_to_frags
 
 end program babel
-
