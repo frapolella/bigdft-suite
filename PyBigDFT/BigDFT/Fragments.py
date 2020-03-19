@@ -349,7 +349,7 @@ class Fragment(MutableSequence):
 
         # Values
         self.purity_indicator = None
-        self.q0 = None
+        #self.q0 = None
         self.q1 = None
         self.q2 = None
         self.frozen = None
@@ -408,6 +408,17 @@ class Fragment(MutableSequence):
             qtot += elcharge
         return cc / qtot
 
+    @property
+    def q0(self):
+        """
+        Provides the global monopole of the fragments given as a sum of the
+        monopoles of the atoms.
+        """
+        if len(self) == 0:
+            return None
+        return [sum(filter(None, [frag.q0[0] for frag in self.values()]))]
+
+
     def d0(self, center=None):
         """
         Fragment dipole, calculated only from the atomic charges.
@@ -427,10 +438,11 @@ class Fragment(MutableSequence):
         d0 = zeros(3)
         found = False
         for at in self:
-            if at.q0 is not None:
-                found = True
-                d0 += at.q0 * (array(at.get_position()) - array(cxyz))
-
+            if at.q0 is None:
+                found = False
+                break
+            found = True
+            d0 += at.q0 * (array(at.get_position()) - array(cxyz))
         if found:
             return d0
         else:
@@ -532,7 +544,7 @@ class Fragment(MutableSequence):
         The net charge on a fragment.
         """
         from BigDFT.Atom import nzion
-        netcharge = self.q0[0]
+        netcharge = self.q0[0] if q0 is not None else 0
         for at in self:
             if "nzion" in at:
                 zcharge = at.qcharge["nzion"]
