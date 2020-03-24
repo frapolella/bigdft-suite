@@ -195,22 +195,6 @@ module get_basis
       ncharge=nint(charge)
       even=(mod(ncharge,2)==0)
     
-      !!! Purify the initial kernel (only when necessary and if there is an even number of electrons)
-      !!if (target_function/=TARGET_FUNCTION_IS_TRACE .and. even .and. &
-      !!    (scf_mode==LINEAR_FOE .or. scf_mode==LINEAR_PEXSI)) then
-      !!    if (iproc==0) then
-      !!        call yaml_sequence(advance='no')
-      !!        call yaml_mapping_open(flow=.true.)
-      !!        call yaml_map('Initial kernel purification',.true.)
-      !!    end if
-      !!    overlap_calculated=.true.
-      !!    do ispin=1,tmb%linmat%smat(3)%nspin
-      !!        call purify_kernel(iproc, nproc, tmb, overlap_calculated, 1, 30, order_taylor, &
-      !!             max_inversion_error, purification_quickreturn, ispin)
-      !!    end do
-      !!    if (iproc==0) call yaml_mapping_close()
-      !!end if
-    
       if (itout==0) then
           nkappa_history=0
           kappa_history=0.d0
@@ -894,19 +878,6 @@ module get_basis
               delta_energy_prev=delta_energy
               delta_energy_arr(max(it,1))=delta_energy !max since the counter was decreased if there are problems, might lead to wrong results otherwise
           end if
-    
-    
-          ! Only need to reconstruct the kernel if it is actually used.
-          !SM: Do we really need this here? We have already renormalized the kernel above in renormalize_kernel...
-          !!if ((target_function/=TARGET_FUNCTION_IS_TRACE .or. scf_mode==LINEAR_DIRECT_MINIMIZATION) &
-          !!     .and. .not.complete_reset ) then
-          !!    if(scf_mode/=LINEAR_FOE .and. scf_mode/=LINEAR_PEXSI) then
-          !!        call reconstruct_kernel(iproc, nproc, order_taylor, tmb%orthpar%blocksize_pdsyev, &
-          !!             tmb%orthpar%blocksize_pdgemm, orbs, tmb, overlap_calculated)
-          !!        if (iproc==0) call yaml_map('reconstruct kernel',.true.)
-          !!    else if (experimental_mode .and. .not.complete_reset) then
-          !!    end if
-          !!end if
     
           if (iproc==0) then
               call yaml_mapping_close() !iteration

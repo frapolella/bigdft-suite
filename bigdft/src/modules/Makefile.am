@@ -27,12 +27,6 @@ alborz_interfacemodmod = alborz_fake module_alborz
 alborz_interfacemodCAPmod = alborz_FAKE MODULE_alborz
 endif
 
-#if HAVE_PEXSI
-#PEXSI_SRC = pexsi_base.f90 pexsi_interfaces.f90 pexsi.f90
-#else
-#PEXSI_SRC = pexsi_base.f90 pexsi_interfaces_fake.f90 pexsi.f90
-#endif
-
 libmodules_a_SOURCES = ab7_mixing.f90 \
 	dpbox.f90 \
 	psp_projectors.f90 \
@@ -278,14 +272,6 @@ bigdft_matrices.o: types.o sparsematrix_wrappers.o
 get_basis.o: types.o interfaces.o communications.o rhopotential.o constrained_dft.o fragment_base.o fragments.o transposed_operations.o locregs_init.o get_kernel.o io.o
 get_kernel.o: types.o interfaces.o diis_module.o communications.o constrained_dft.o rhopotential.o transposed_operations.o locregs_init.o orthonormalization.o
 module_utilities.o: multipole.o
-##pexsi.o also depends on pexsi_interfaces, but it is not known which one...
-#if HAVE_PEXSI
-#pexsi_interfaces.o: pexsi_base.o
-#pexsi.o: pexsi_base.o pexsi_interfaces.o
-#else
-#pexsi_interfaces_fake.o: pexsi_base.o
-#pexsi.o: pexsi_base.o pexsi_interfaces_fake.o
-#endif
 
 
 # Copy modules in a common include directory.

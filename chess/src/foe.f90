@@ -41,7 +41,7 @@ module foe
 
     subroutine fermi_operator_expansion_new(iproc, nproc, comm, &
                ebs, &
-               calculate_minusonehalf, foe_verbosity, inversion_method, pexsi_np_sym_fact, &
+               calculate_minusonehalf, foe_verbosity, inversion_method, &
                smats, smatm, smatl, ham_, ovrlp_, ovrlp_minus_one_half_, kernel_, foe_obj, ice_obj, &
                symmetrize_kernel, calculate_energy_density_kernel, calculate_spin_channels, &
                energy_kernel_)
@@ -70,7 +70,6 @@ module foe
       logical,intent(in) :: calculate_minusonehalf, symmetrize_kernel, calculate_energy_density_kernel
       integer,intent(in) :: foe_verbosity
       character(len=*),intent(in) :: inversion_method
-      integer,intent(in) :: pexsi_np_sym_fact
       type(sparse_matrix),intent(in) :: smats, smatm, smatl
       type(matrices),intent(in) :: ham_, ovrlp_
       type(matrices),dimension(1),intent(inout) :: ovrlp_minus_one_half_
@@ -167,7 +166,7 @@ module foe
           if (iproc==0) call yaml_map('Can take from memory',.false.)
           call overlap_plusminus_onehalf('minus', inversion_method, iproc, nproc, comm, &
                smats, smatl, ovrlp_, ovrlp_minus_one_half_, &
-               ice_obj=ice_obj, pexsi_np_sym_fact=pexsi_np_sym_fact)
+               ice_obj=ice_obj)
       else
           if (iproc==0) call yaml_map('Can take from memory',.true.)
       end if
@@ -914,11 +913,11 @@ module foe
     end subroutine get_selected_eigenvalues
 
 
-    subroutine overlap_plusminus_onehalf(plusminus, method, iproc, nproc, comm, smats, smatl, ovrlp_, ovrlp_minus_one_half_, &
-               verbosity, ice_obj, pexsi_np_sym_fact)
+    subroutine overlap_plusminus_onehalf(plusminus, method, iproc, nproc, &
+               comm, smats, smatl, ovrlp_, ovrlp_minus_one_half_, &
+               verbosity, ice_obj)
       use foe_base, only: foe_data
       use ice, only: inverse_chebyshev_expansion_new
-      use selinv, only: selinv_wrapper
       use dynamic_memory
       implicit none
       ! Calling arguments
@@ -929,7 +928,6 @@ module foe
       type(matrices),dimension(1),intent(out) :: ovrlp_minus_one_half_
       integer,intent(in),optional :: verbosity
       type(foe_data),intent(inout),optional :: ice_obj
-      integer,intent(in),optional :: pexsi_np_sym_fact
       ! Local variables
       integer :: verbosity_
       real(mp),dimension(1) :: ex
@@ -960,13 +958,8 @@ module foe
                    ovrlp_mat=ovrlp_, inv_ovrlp=ovrlp_minus_one_half_, &
                    verbosity=verbosity_)
           end if
-      else if (trim(method)=='SelInv') then
-          if (.not.present(pexsi_np_sym_fact)) then
-              call f_err_throw("To use Selected Inversion the argument 'pexsi_np_sym_fact' must be present")
-          end if
-          call selinv_wrapper(iproc, nproc, comm, smats, smatl, ovrlp_, pexsi_np_sym_fact, ovrlp_minus_one_half_(1))
       else
-          call f_err_throw("'method' must be 'ICE' or SelInv', but you specified '"//trim(method)//"'")
+          call f_err_throw("'method' must be 'ICE'', but you specified '"//trim(method)//"'")
       end if
     
       call f_release_routine()

@@ -19,9 +19,7 @@ module get_kernel
         calculate_pspandkin,communicate_phi_for_lsumrho,&
         calculate_ham,extra_states,itout,it_scc,it_cdft,order_taylor,max_inversion_error,&
         calculate_KS_residue,calculate_gap,energs_work,remove_coupling_terms,factor,tel,occopt,&
-        pexsi_npoles,pexsi_nproc_per_pole,pexsi_mumin,pexsi_mumax,pexsi_mu,&
-        pexsi_DeltaE,pexsi_temperature, pexsi_tol_charge, pexsi_np_sym_fact, &
-        pexsi_do_inertia_count, pexsi_max_iter, pexsi_verbosity, full_coeffs, &
+        full_coeffs, &
         convcrit_dmin,nitdmin,curvefit_dmin,ldiis_coeff,reorder,cdft,updatekernel,hphi_pspandkin,eproj,ekin)
       use module_base
       use module_types
@@ -50,7 +48,6 @@ module get_kernel
       use locregs_init, only: small_to_large_locreg
       use locreg_operations, only: confpot_data
       use foe_base, only: foe_data_get_real
-      use pexsi, only: pexsi_wrapper !pexsi_driver
       use coeffs, only: get_coeffs_diagonalization, calculate_kernel_and_energy
       implicit none
 
@@ -75,9 +72,6 @@ module get_kernel
       type(work_mpiaccumulate),intent(inout) :: energs_work
       logical,intent(in) :: remove_coupling_terms
       real(kind=8), intent(in) :: factor, tel
-      integer,intent(in) :: pexsi_npoles, pexsi_nproc_per_pole, pexsi_np_sym_fact, pexsi_max_iter, pexsi_verbosity
-      logical,intent(in) :: pexsi_do_inertia_count
-      real(kind=8),intent(in) :: pexsi_mumin,pexsi_mumax,pexsi_mu,pexsi_DeltaE,pexsi_temperature, pexsi_tol_charge
       logical, intent(in) :: full_coeffs ! for diag - whether or not to store the full (tmb%orbs%norb) coefficients
       type(DIIS_obj),intent(inout),optional :: ldiis_coeff ! for dmin only
       integer, intent(in), optional :: nitdmin ! for dmin only
@@ -335,49 +329,6 @@ module get_kernel
       call max_asymmetry_of_matrix(iproc, nproc, bigdft_mpi%mpi_comm, &
            tmb%linmat%smat(2), tmb%linmat%ham_%matrix_compr, asymm_H)
 
-      !!if (scf_mode/=LINEAR_FOE .and. scf_mode/=LINEAR_PEXSI) then
-      !!    tmb%linmat%ham_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(2), iaction=DENSE_FULL, id='tmb%linmat%ham_%matrix')
-      !!    !call yaml_map('Ham1com',tmb%linmat%ham_%matrix_compr)
-      !!    !call yaml_map('ovrlpcom',tmb%linmat%ovrlp_%matrix_compr)
-
-      !!    tmb%linmat%ovrlp_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(1), iaction=DENSE_FULL, id='tmb%linmat%ovrlp_%matrix')
-      !!    !call uncompress_matrix(iproc, tmb%linmat%smat(2), &
-      !!    !     inmat=tmb%linmat%ham_%matrix_compr, outmat=tmb%linmat%ham_%matrix)
-      !!    !call uncompress_matrix(iproc, tmb%linmat%smat(1), &
-      !!    !     inmat=tmb%linmat%ovrlp_%matrix_compr, outmat=tmb%linmat%ovrlp_%matrix)
-      !!    do ispin=1,tmb%linmat%smat(2)%nspin
-      !!        ishifts = (ispin-1)*tmb%linmat%smat(1)%nvctrp_tg
-      !!        ishiftm = (ispin-1)*tmb%linmat%smat(2)%nvctrp_tg
-      !!        call f_zero(tmb%linmat%smat(2)%nfvctr**2, tmb%linmat%ham_%matrix(1,1,ispin))
-      !!        tempmat = sparsematrix_malloc(tmb%linmat%smat(2), iaction=DENSE_PARALLEL, id='tempmat')
-      !!        call uncompress_matrix_distributed2(iproc, tmb%linmat%smat(2), DENSE_PARALLEL, &
-      !!             tmb%linmat%ham_%matrix_compr(ishiftm+1:ishiftm+tmb%linmat%smat(2)%nvctrp_tg), tempmat)
-      !!        if (tmb%linmat%smat(2)%nfvctrp>0) then
-      !!            call vcopy(tmb%linmat%smat(2)%nfvctr*tmb%linmat%smat(2)%nfvctrp, tempmat(1,1), 1, &
-      !!                 tmb%linmat%ham_%matrix(1,tmb%linmat%smat(2)%isfvctr+1,ispin), 1)
-      !!        end if
-      !!        call f_free(tempmat)
-      !!        if (nproc>1) then
-      !!            call fmpi_allreduce(tmb%linmat%ham_%matrix(1,1,ispin), tmb%linmat%smat(2)%nfvctr**2, &
-      !!                 FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-      !!        end if
-
-      !!        call f_zero(tmb%linmat%smat(1)%nfvctr**2, tmb%linmat%ovrlp_%matrix(1,1,ispin))
-      !!        tempmat = sparsematrix_malloc(tmb%linmat%smat(1), iaction=DENSE_PARALLEL, id='tempmat')
-      !!        call uncompress_matrix_distributed2(iproc, tmb%linmat%smat(1), DENSE_PARALLEL, &
-      !!             tmb%linmat%ovrlp_%matrix_compr(ishifts+1:), tempmat)
-      !!        if (tmb%linmat%smat(2)%nfvctrp>0) then
-      !!            call vcopy(tmb%linmat%smat(1)%nfvctr*tmb%linmat%smat(1)%nfvctrp, tempmat(1,1), 1, &
-      !!                 tmb%linmat%ovrlp_%matrix(1,tmb%linmat%smat(1)%isfvctr+1,ispin), 1)
-      !!        end if
-      !!        call f_free(tempmat)
-      !!        if (nproc>1) then
-      !!            call fmpi_allreduce(tmb%linmat%ovrlp_%matrix(1,1,ispin), tmb%linmat%smat(1)%nfvctr**2, &
-      !!                 FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-      !!        end if
-      !!    end do
-      !!end if
-
       if(scf_mode==LINEAR_MIXPOT_SIMPLE .or. scf_mode==LINEAR_MIXDENS_SIMPLE) then
           if (full_coeffs) then
             call get_coeffs_diagonalization(iproc, nproc, bigdft_mpi%mpi_comm, &
@@ -425,7 +376,7 @@ module get_kernel
          call timing(iproc,'constraineddft','OF')
       end if
 
-      if (scf_mode/=LINEAR_FOE .and. scf_mode/=LINEAR_PEXSI) then
+      if (scf_mode/=LINEAR_FOE) then
           if (full_coeffs) then
              ! can't directly do evaltoocc for tmb%orbs due to unititialized variables, so have to copy stuff
              do ispin=1,tmb%linmat%smat(2)%nspin
@@ -489,7 +440,7 @@ module get_kernel
           !    end if
           end if
 
-      else ! foe or pexsi
+      else ! foe 
 
           !same as for directmin/diag
           ! CDFT: add V*w_ab to Hamiltonian here - assuming ham and weight matrix have the same sparsity...
@@ -530,17 +481,7 @@ module get_kernel
 
           tmprtr=0.d0
 
-          if (scf_mode==LINEAR_PEXSI) then
-              if (iproc==0) call yaml_map('method','PEXSI')
-              call pexsi_wrapper(iproc, nproc, bigdft_mpi%mpi_comm, &
-                   tmb%linmat%smat(1), tmb%linmat%smat(2), tmb%linmat%smat(3), &
-                   tmb%linmat%ovrlp_, tmb%linmat%ham_, &
-                   foe_data_get_real(tmb%foe_obj,"charge",1), pexsi_npoles, pexsi_nproc_per_pole, &
-                   pexsi_mumin, pexsi_mumax, &
-                   pexsi_mu, pexsi_DeltaE, pexsi_temperature, pexsi_tol_charge, pexsi_np_sym_fact, &
-                   pexsi_do_inertia_count, pexsi_max_iter, pexsi_verbosity, &
-                   tmb%linmat%kernel_, energs%ebs)
-          else if (scf_mode==LINEAR_FOE) then
+          if (scf_mode==LINEAR_FOE) then
               if (iproc==0) call yaml_map('method','FOE')
 
               !!write(*,*) 'before FOE: sum(tmb%linmat%ovrlppowers_(2)%matrix_compr)', sum(tmb%linmat%ovrlppowers_(2)%matrix_compr)
@@ -600,7 +541,7 @@ module get_kernel
           call f_free(hpsit_c)
           call f_free(hpsit_f)
       end if
-      if (iproc==0) call yaml_map('Coefficients available',(scf_mode /= LINEAR_FOE .and. scf_mode /= LINEAR_PEXSI))
+      if (iproc==0) call yaml_map('Coefficients available',(scf_mode /= LINEAR_FOE))
 
       if (calculate_ham) then
           if (nproc>1) then

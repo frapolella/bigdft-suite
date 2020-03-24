@@ -1968,12 +1968,10 @@
          * DIRMIN => direct minimization
          * DIAG => diagonalization with density mixing
          * FOE => Fermi Operator Expansion
-         * PEXSI => PEXSI library
        EXCLUSIVE:
          DIRMIN: direct minimization
          DIAG: diagonalization
          FOE: Fermi Operator Expansion
-         PEXSI: external PEXSI lbrary
        default: DIAG
      mixing_method:
        COMMENT: Quantity to be mixed
@@ -2110,43 +2108,6 @@
  ##       This value will be adjusted automatically if not chosen appropriately.
  ##     RANGE: [1.e-3,5.e-2]
  ##     default: 2.e-2
- ##   pexsi_npoles:
- ##     COMMENT: Number of poles used by PEXSI
- ##     DESCRIPTION: number of poles used by PEXSI to calculate the density kernel from the Hamiltonian and overlap matrices
- ##     default: 40
- ##     RANGE: [20,200]
- ##   pexsi_mumin:
- ##     COMMENT: Initial guess for the lower bound of the chemical potential used by PEXSI
- ##     DESCRIPTION: |
- ##       Initial guesss for the lower bound of the chemical potential (in hartree)
- ##       used by PEXSI, will be adjusted automatically later.
- ##     default: -1.0
- ##     RANGE: [-5.0,5.0]
- ##   pexsi_mumax:
- ##     COMMENT: Initial guess for the upper bound of the chemical potential used by PEXSI
- ##     DESCRIPTION: initial guesss for the upper bound of the chemical potential (in hartree) used by PEXSI, will be adjusted automatically later
- ##     default: 1.0
- ##     RANGE: [-5.0,5.0]
- ##   pexsi_mu:
- ##     COMMENT: Initial guess for the  chemical potential used by PEXSI
- ##     DESCRIPTION: initial guesss for the chemical potential (in hartree) used by PEXSI, will be adjusted automatically later
- ##     default: 0.5
- ##     RANGE: [-5.0,5.0]
- ##   pexsi_temperature:
- ##     COMMENT: Temperature used by PEXSI
- ##     DESCRIPTION: temperature (in atomic units) used by PEXSI
- ##     default: 1.e-3
- ##     RANGE: [0.0,1.0]
- ##   pexsi_tol_charge:
- ##     COMMENT: Charge tolerance used PEXSI
- ##     DESCRIPTION: tolerance on the number of electrons used by PEXSI
- ##     default: 1.e-3
- ##     RANGE: [1.e-10,1.0]
- ##   pexsi_np_sym_fact:
- ##     COMMENT: Number of tasks for the symbolic factorization used by PEXSI
- ##     DESCRIPTION: Number of tasks used for the symbolic factorization within PEXSI. Too large values can apparently decrease the performance
- ##     default: 16
- ##     RANGE: [1,10000]
 ---
 #here starts the document of possible profiles, that have to be evoked with the 'import' keyword
 linear_accurate:

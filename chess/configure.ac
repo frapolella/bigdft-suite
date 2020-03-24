@@ -103,17 +103,6 @@ AX_DYNAMIC_LIBRARIES([], [f_lib_initialize], [$LIB_FUTILE_LIBS])
 dnl Test accelerators
 AX_ACC_CUDA()
 
-dnl PEXSI
-AC_ARG_WITH(pexsi, AS_HELP_STRING([--with-pexsi],
-            [Give the link-line for PEXSI.]),
-            ac_pexsi_linkline=$withval, ac_pexsi_linkline=)
-ax_have_pexsi="no"
-if test -n "$ac_pexsi_linkline" ; then
-  PEXSI_LINKLINE="$ac_pexsi_linkline"
-  ax_have_pexsi="yes"
-fi
-AM_CONDITIONAL(HAVE_PEXSI, test $ax_have_pexsi = "yes")
-
 dnl MINPACK
 AC_ARG_WITH(minpack, AS_HELP_STRING([--with-minpack],
             [Give the link-line for MINPACK.]),
@@ -128,7 +117,7 @@ AM_CONDITIONAL(HAVE_MINPACK, test $ax_have_minpack = "yes")
 AX_LINALG()
 
 dnl Agregate all the optional libs.
-LIB_CHESS_DEPS="$LIB_ATLAB_LIBS $PEXSI_LINKLINE"
+LIB_CHESS_DEPS="$LIB_ATLAB_LIBS"
 dnl if the futile libraries are dynamic add the dependencies
 if test $ax_FUTILE_static != "yes" ; then
   LIB_CHESS_DEPS="$LIB_CHESS_DEPS $LIBCUDA_LIBS $LINALG_LIBS $MPI_LDFLAGS $MPI_LIBS"
@@ -158,7 +147,6 @@ src/configure.inc
 src/Makefile
 src/python/Makefile
 src/python/CheSS/Makefile
-chesspexsi/Makefile
 tests/Makefile
 ])
 
@@ -186,7 +174,6 @@ Options:
    | linked libraries:       $MPI_LIBS
    | MPI_INIT_THREAD avail:  $ac_with_mpinithread
    | MPI2 support:           $ac_with_mpi2
-  With PEXSI:                $ax_have_pexsi
   With MINPACK:              $ax_have_minpack
 
 Installation paths:

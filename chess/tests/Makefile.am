@@ -39,8 +39,6 @@ endif
 driver_ccs_SOURCES = utilities.f90 driver_ccs.f90
 driver_ccs_LDADD = $(chess_library) @LINALG_LIBS@
 
-#driver_SOURCES = driver.f90
-
 driver_foe_SOURCES = utilities.f90 driver_foe.f90
 driver_foe_LDADD = $(chess_library) @LINALG_LIBS@
 
