@@ -43,7 +43,6 @@ program driver_foe
   use futile
   use wrapper_MPI
   use wrapper_linalg
-  use pexsi, only: pexsi_wrapper
   use coeffs, only: get_coeffs_diagonalization, calculate_kernel_and_energy
   use fermi_level, only: eval_to_occ, SMEARING_DIST_ERF
 
@@ -55,9 +54,9 @@ program driver_foe
   type(matrices),dimension(1) :: mat_ovrlpminusonehalf
   type(sparse_matrix_metadata) :: smmd
   integer :: nfvctr, nvctr, ierr, iproc, nproc, nthread, ncharge, nfvctr_mult, nvctr_mult, scalapack_blocksize, icheck, it, nit
-  integer :: ispin, ihomo, imax, ntemp, npl_max, pexsi_npoles, norbu, norbd, ii, info, norbp, isorb, norb, iorb, pexsi_np_sym_fact
-  integer :: pexsi_nproc_per_pole, pexsi_max_iter, pexsi_verbosity, output_level, profiling_depth
-  real(mp) :: pexsi_mumin, pexsi_mumax, pexsi_mu, pexsi_DeltaE, pexsi_temperature, pexsi_tol_charge, betax
+  integer :: ispin, ihomo, imax, ntemp, npl_max, norbu, norbd, ii, info, norbp, isorb, norb, iorb
+  integer :: output_level, profiling_depth
+  real(mp) :: betax
   integer,dimension(:),pointer :: row_ind, col_ptr, row_ind_mult, col_ptr_mult
   real(mp),dimension(:),pointer :: kernel, overlap, overlap_large
   real(mp),dimension(:),allocatable :: charge, evals, eval_min, eval_max, eval_all, eval_occup, occup, times, energies
@@ -70,7 +69,7 @@ program driver_foe
   type(yaml_cl_parse) :: parser !< command line parser
   character(len=1024) :: metadata_file, overlap_file, hamiltonian_file, kernel_file, kernel_matmul_file
   character(len=1024) :: sparsity_format, matrix_format, kernel_method, inversion_method
-  logical :: check_spectrum, do_cubic_check, pexsi_do_inertia_count, init_matmul, keep_dense_kernel, write_kernel
+  logical :: check_spectrum, do_cubic_check, init_matmul, keep_dense_kernel, write_kernel
   logical :: write_symmetrized_kernel
   integer,parameter :: nthreshold = 10 !< number of checks with threshold
   real(mp),dimension(nthreshold),parameter :: threshold = (/ 1.e-1_mp, &
@@ -155,18 +154,6 @@ program driver_foe
       call yaml_map('betax',betax)
       call yaml_map('Guess for Fermi energy',ef)
       call yaml_map('Maximal polynomial degree',npl_max)
-      call yaml_map('PEXSI number of poles',pexsi_npoles)
-      call yaml_map('PEXSI number of procs per poles',pexsi_nproc_per_pole)
-      call yaml_map('PEXSI mu min',pexsi_mumin)
-      call yaml_map('PEXSI mu max',pexsi_mumax)
-      call yaml_map('PEXSI mu',pexsi_mu)
-      call yaml_map('PEXSI Delta E',pexsi_DeltaE)
-      call yaml_map('PEXSI temperature',pexsi_temperature)
-      call yaml_map('PEXSI charge tolerance',pexsi_tol_charge)
-      call yaml_map('PEXSI number of procs for symbolic factorization',pexsi_np_sym_fact)
-      call yaml_map('PEXSI do inertia count',pexsi_do_inertia_count)
-      call yaml_map('PEXSI max number of iterations',pexsi_max_iter)
-      call yaml_map('PEXSI vernosity level',pexsi_verbosity)
       call yaml_map('Do a check with cubic scaling (Sca)LAPACK',do_cubic_check)
       call yaml_map('Accuracy of Chebyshev fit for FOE',accuracy_foe)
       call yaml_map('Accuracy of Chebyshev fit for ICE',accuracy_ice)
@@ -228,7 +215,7 @@ program driver_foe
       call sparse_matrix_and_matrices_init_from_file_bigdft(matrix_format, hamiltonian_file, &
            iproc, nproc, mpi_comm_world, smat(2), mat_h, init_matmul=.false.)
       select case(trim(kernel_method))
-      case ('FOE', 'PEXSI')
+      case ('FOE')
           init_matmul = .true.
       case('LAPACK')
           init_matmul = .false.
@@ -359,13 +346,6 @@ program driver_foe
                calculate_minusonehalf=.true., foe_verbosity=1, symmetrize_kernel=.true., &
                calculate_energy_density_kernel=.true., energy_kernel=mat_ek, &
                inversion_method=inversion_method)
-      else if (trim(kernel_method)=='PEXSI') then
-          call pexsi_wrapper(iproc, nproc, mpi_comm_world, smat(1), smat(2), smat(3), mat_s, mat_h, &
-               foe_data_get_real(foe_obj(it),"charge",1), pexsi_npoles, pexsi_nproc_per_pole, &
-               pexsi_mumin, pexsi_mumax, pexsi_mu, pexsi_DeltaE, &
-               pexsi_temperature, pexsi_tol_charge, pexsi_np_sym_fact, &
-               pexsi_do_inertia_count, pexsi_max_iter, pexsi_verbosity, &
-               mat_k, energy, mat_ek)
       else if (trim(kernel_method)=='LAPACK') then
           norbu = smat(2)%nfvctr
           norbd = 0
@@ -376,13 +356,13 @@ program driver_foe
           call get_coeffs_diagonalization(iproc, nproc, mpi_comm_world, &
                smat(2)%nfvctr, norbu, norbd, norb, scalapack_blocksize, &
                smat(1), smat(2), mat_s, mat_h, coeff, &
-               eval_all, eval_occup, info)
+               eval_all, info)
           occup = f_malloc0(norb,id='occup')
           if (smat(2)%nspin/=1) call f_err_throw('The kernel calculation with LAPACK is currently not possible for nspin/=1')
           ii = nint(0.5_mp*foe_data_get_real(foe_obj(it),"charge",1))
           occup(1:ii) = 2.0_mp
           call eval_to_occ(iproc, norbu, norbd, norb, 1, (/1.0_mp/), &
-               eval_occup, occup, .true., pexsi_temperature, SMEARING_DIST_ERF, efermi, eTS, &
+               eval_occup, occup, .true., 1.e-3_mp, SMEARING_DIST_ERF, efermi, eTS, &
                norbu, norbd)
           call distribute_on_tasks(norb, iproc, nproc, norbp, isorb)
           ! Density kernel
@@ -408,7 +388,7 @@ program driver_foe
           !    call yaml_mapping_close()
           !end if
       else
-          call f_err_throw("wrong value for 'kernel_method'; possible values are 'FOE', 'PEXSI' or 'LAPACK'")
+          call f_err_throw("wrong value for 'kernel_method'; possible values are 'FOE' or 'LAPACK'")
       end if
       call fmpi_barrier()
       t2 = mpi_wtime()
@@ -550,13 +530,13 @@ program driver_foe
       call get_coeffs_diagonalization(iproc, nproc, mpi_comm_world, &
            smat(2)%nfvctr, norbu, norbd, norb, scalapack_blocksize, &
            smat(1), smat(2), mat_s, mat_h, coeff, &
-           eval_all, eval_occup, info)
+           eval_all, info)
       occup = f_malloc0(norb,id='occup')
       if (smat(2)%nspin/=1) call f_err_throw('The kernel calculation with LAPACK is currently not possible for nspin/=1')
       ii = nint(0.5_mp*foe_data_get_real(foe_obj(1),"charge",1))
       occup(1:ii) = 2.0_mp
       call eval_to_occ(iproc, norbu, norbd, norb, 1, (/1.0_mp/), &
-           eval_occup, occup, .true., pexsi_temperature, SMEARING_DIST_ERF, efermi, eTS, &
+           eval_occup, occup, .true., 1.e-3_mp, SMEARING_DIST_ERF, efermi, eTS, &
            norbu, norbd)
       call distribute_on_tasks(norb, iproc, nproc, norbp, isorb)
       ! Density kernel... Use mat_ek to store this reference kernel.
@@ -648,14 +628,6 @@ program driver_foe
           ntemp = options//'ntemp'
           ef = options//'ef'
           npl_max = options//'npl_max'
-          pexsi_npoles = options//'pexsi_npoles'
-          pexsi_mumin = options//'pexsi_mumin'
-          pexsi_mumax = options//'pexsi_mumax'
-          pexsi_mu = options//'pexsi_mu'
-          pexsi_temperature = options//'pexsi_temperature'
-          pexsi_tol_charge = options//'pexsi_tol_charge'
-          pexsi_np_sym_fact = options//'pexsi_np_sym_fact'
-          pexsi_DeltaE = options//'pexsi_DeltaE'
           do_cubic_check = options//'do_cubic_check'
           accuracy_foe = options//'accuracy_foe'
           accuracy_ice = options//'accuracy_ice'
@@ -663,10 +635,6 @@ program driver_foe
           nit = options//'nit'
           betax = options//'betax'
           inversion_method = options//'inversion_method'
-          pexsi_nproc_per_pole = options//'pexsi_nproc_per_pole'
-          pexsi_do_inertia_count = options//'pexsi_do_inertia_count'
-          pexsi_max_iter = options//'pexsi_max_iter'
-          pexsi_verbosity = options//'pexsi_verbosity'
           output_level = options//'output_level'
           profiling_depth = options//'profiling_depth'
           keep_dense_kernel = options//'keep_dense_kernel'
@@ -697,17 +665,6 @@ program driver_foe
       call fmpi_bcast(ntemp)
       call fmpi_bcast(ef)
       call fmpi_bcast(npl_max)
-      call fmpi_bcast(pexsi_npoles)
-      call fmpi_bcast(pexsi_nproc_per_pole)
-      call fmpi_bcast(pexsi_mumin)
-      call fmpi_bcast(pexsi_mumax)
-      call fmpi_bcast(pexsi_mu)
-      call fmpi_bcast(pexsi_DeltaE)
-      call fmpi_bcast(pexsi_temperature)
-      call fmpi_bcast(pexsi_tol_charge)
-      call fmpi_bcast(pexsi_np_sym_fact)
-      call fmpi_bcast(pexsi_max_iter)
-      call fmpi_bcast(pexsi_verbosity)
       call fmpi_bcast(accuracy_foe)
       call fmpi_bcast(accuracy_ice)
       call fmpi_bcast(accuracy_penalty)
@@ -742,19 +699,6 @@ program driver_foe
           do_cubic_check = .true.
       else
           do_cubic_check = .false.
-      end if
-      if (iproc==0) then
-          if (pexsi_do_inertia_count) then
-              icheck = 1
-          else
-              icheck = 0
-          end if
-      end if
-      call fmpi_bcast(icheck)
-      if (icheck==1) then
-          pexsi_do_inertia_count = .true.
-      else
-          pexsi_do_inertia_count = .false.
       end if
       if (iproc==0) then
           if (keep_dense_kernel) then
@@ -843,9 +787,9 @@ subroutine commandline_options(parser)
        'String'))
 
   call yaml_cl_parse_option(parser,'kernel_method','FOE',&
-       'Indicate which kernel method should be used (FOE or PEXSI)',&
+       'Indicate which kernel method should be used (FOE)',&
        help_dict=dict_new('Usage' .is. &
-       'Indicate which kernel method should be used (FOE or PEXSI)',&
+       'Indicate which kernel method should be used (FOE)',&
        'Allowed values' .is. &
        'String'))
 
@@ -916,92 +860,6 @@ subroutine commandline_options(parser)
        'Indicate the maximal polynomial degree',&
        help_dict=dict_new('Usage' .is. &
        'Indicate the maximal polynomial degree',&
-       'Allowed values' .is. &
-       'Integer'))
-
-  call yaml_cl_parse_option(parser,'pexsi_npoles','40',&
-       'Indicate the number of poles to be used by PEXSI',&
-       help_dict=dict_new('Usage' .is. &
-       'Indicate the number of poles to be used by PEXSI',&
-       'Allowed values' .is. &
-       'Integer'))
-
-  call yaml_cl_parse_option(parser,'pexsi_nproc_per_pole','1',&
-       'Indicate the number of processors to be used per pole by PEXSI',&
-       help_dict=dict_new('Usage' .is. &
-       'Indicate the number of processors to be used per pole by PEXSI',&
-       'Allowed values' .is. &
-       'Integer'))
-
-  call yaml_cl_parse_option(parser,'pexsi_mumin','-1.0',&
-       'Initial guess for the lower bound of the chemical potential used by PEXSI',&
-       help_dict=dict_new('Usage' .is. &
-       'Initial guesss for the lower bound of the chemical potential (in hartree?) used by PEXSI,&
-       & will be adjusted automatically later',&
-       'Allowed values' .is. &
-       'Double'))
-
-  call yaml_cl_parse_option(parser,'pexsi_mumax','1.0',&
-       'Initial guess for the lower bound of the chemical potential used by PEXSI',&
-       help_dict=dict_new('Usage' .is. &
-       'Initial guesss for the upper bound of the chemical potential (in hartree?) used by PEXSI,&
-       & will be adjusted automatically later',&
-       'Allowed values' .is. &
-       'Double'))
-
-  call yaml_cl_parse_option(parser,'pexsi_mu','0.0',&
-       'initial guess for the chemical potential used by PEXSI',&
-       help_dict=dict_new('Usage' .is. &
-       'Initial guesss for the chemical potential (in hartree?) used by PEXSI, will be adjusted automatically later',&
-       'Allowed values' .is. &
-       'Double'))
-
-  call yaml_cl_parse_option(parser,'pexsi_DeltaE','10.0',&
-       'upper bound for the spectral radius of S^-1H used by PEXSI',&
-       help_dict=dict_new('Usage' .is. &
-       'upper bound for the spectral radius of S^-1H (in hartree?) used by PEXSI',&
-       'Allowed values' .is. &
-       'Double'))
-
-  call yaml_cl_parse_option(parser,'pexsi_temperature','1.e-3',&
-       'Indicate the temperature used by PEXSI',&
-       help_dict=dict_new('Usage' .is. &
-       'Indicate the temperature (in atomic units?) used by PEXSI',&
-       'Allowed values' .is. &
-       'Double'))
-
-  call yaml_cl_parse_option(parser,'pexsi_tol_charge','1.e-3',&
-       'Indicate the charge tolerance used PEXSI',&
-       help_dict=dict_new('Usage' .is. &
-       'Indicate the tolerance on the number of electrons used by PEXSI',&
-       'Allowed values' .is. &
-       'Double'))
-
-  call yaml_cl_parse_option(parser,'pexsi_np_sym_fact','16',&
-       'Indicate the number of tasks used for the symbolic factorization within PEXSI',&
-       help_dict=dict_new('Usage' .is. &
-       'Indicate the number of tasks used for the symbolic factorization within PEXSI',&
-       'Allowed values' .is. &
-       'Integer'))
-
-  call yaml_cl_parse_option(parser,'pexsi_do_inertia_count','.true.',&
-       'Indicate whether PEXSI should use the inertia count at each iteration',&
-       help_dict=dict_new('Usage' .is. &
-       'Indicate whether PEXSI should use the inertia count at each iteration',&
-       'Allowed values' .is. &
-       'Logical'))
-
-  call yaml_cl_parse_option(parser,'pexsi_max_iter','10',&
-       'Indicate the maximal number of PEXSI iterations',&
-       help_dict=dict_new('Usage' .is. &
-       'Indicate the maximal number of PEXSI iterations',&
-       'Allowed values' .is. &
-       'Integer'))
-
-  call yaml_cl_parse_option(parser,'pexsi_verbosity','1',&
-       'Indicate the verbosity level of the PEXSI solver',&
-       help_dict=dict_new('Usage' .is. &
-       'Indicate the verbosity level of the PEXSI solver',&
        'Allowed values' .is. &
        'Integer'))
 

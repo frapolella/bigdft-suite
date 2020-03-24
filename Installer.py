@@ -474,8 +474,8 @@ class BigDFTInstaller():
         self.jhbuildaction(UNINSTALL, mod)
         self.jhbuildaction(CLEANONE, mod)
         #here we should eliminate residual .mod files
-        os.path.walk(mod,self.removefile,"*.mod")
-        os.path.walk(mod,self.removefile,"*.MOD")
+        os.walk(mod,self.removefile,"*.mod")
+        os.walk(mod,self.removefile,"*.MOD")
         if not self.branch: #this is necessary as we come from a tarfile
             self._wipeout(mod)
 

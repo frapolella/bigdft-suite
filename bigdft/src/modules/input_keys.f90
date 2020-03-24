@@ -134,11 +134,6 @@ module module_input_keys
      real(kind=8) :: frag_neighbour_cutoff !< distance cutoff for including neighbouring atoms
      integer :: charge_multipoles !< Calculate the multipoles expansion coefficients of the charge density (0:no, >0:yes)
      integer :: kernel_restart_mode !< How to generate the kernel in a restart calculation
-     !integer :: pexsi_npoles !< number of poles used by PEXSI
-     !real(kind=8) :: pexsi_mumin, pexsi_mumax, pexsi_mu !< minimal, maximal and first chemical potential for PEXSI
-     !real(kind=8) :: pexsi_temperature, pexsi_tol_charge !< temperature and tolerance on the number of electrons used by PEXSI
-     !real(kind=8) :: pexsi_DeltaE ! An upper bound for the spectral radius of S^-1H for PEXSI
-     !integer :: pexsi_np_sym_fact !< number of prcos used for the symbolic factorization used by PEXSI
      real(kind=8) :: kernel_restart_noise !< How much noise to add when restarting kernel (or coefficients) in a restart calculation
      logical :: plot_locreg_grids
      integer,dimension(2) :: calculate_FOE_eigenvalues !< First and last eigenvalue to be calculated using the FOE procedure
@@ -2379,8 +2374,6 @@ contains
              in%lin%kernel_mode = KERNELMODE_DIAG
           case('FOE')
              in%lin%kernel_mode = KERNELMODE_FOE
-          case('PEXSI')
-             in%lin%kernel_mode = KERNELMODE_PEXSI
           end select
        case (MIXING_METHOD)
           dummy_char = val
@@ -2406,83 +2399,10 @@ contains
           in%lin%delta_pnrm = val
        case (DIAG_START)
           in%lin%diag_start = val
-       !!case (PEXSI_NPOLES)
-       !!   in%lin%pexsi_npoles = val
-       !!case (PEXSI_MUMIN)
-       !!   in%lin%pexsi_mumin = val
-       !!case (PEXSI_MUMAX)
-       !!   in%lin%pexsi_mumax = val
-       !!case (PEXSI_MU)
-       !!   in%lin%pexsi_mu = val
-       !!case (PEXSI_DELTAE)
-       !!   in%lin%pexsi_DeltaE = val
-       !!case (PEXSI_TEMPERATURE)
-       !!   in%lin%pexsi_temperature = val
-       !!case (PEXSI_TOL_CHARGE)
-       !!   in%lin%pexsi_tol_charge = val
-       !!case (PEXSI_NP_SYM_FACT)
-       !!   in%lin%pexsi_np_sym_fact = val
        case DEFAULT
           call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
        end select
        ! the KPT variables ------------------------------------------------------
-    ! The CheSS variables...will be moved later
-    !!case (CHESS)
-    !!   write(*,*) 'trim(dict_key(val)) ',trim(dict_key(val))
-    !!   select case (trim(dict_key(val)))
-    !!   case (EF_INTERPOL_DET)
-    !!      !FOE: if the determinant of the interpolation matrix to find the Fermi energy
-    !!      !is smaller than this value, switch from cubic to linear interpolation.
-    !!      in%lin%ef_interpol_det = val
-    !!   case (EF_INTERPOL_CHARGEDIFF)
-    !!      in%lin%ef_interpol_chargediff = val
-    !!   case (PDSYEV_BLOCKSIZE)
-    !!      !block size for pdsyev/pdsygv, pdgemm (negative -> sequential)
-    !!      in%lin%blocksize_pdsyev = val
-    !!   case (PDGEMM_BLOCKSIZE)
-    !!      in%lin%blocksize_pdgemm = val
-    !!   case (MAXPROC_PDSYEV)
-    !!      !max number of process uses for pdsyev/pdsygv, pdgemm
-    !!      in%lin%nproc_pdsyev = val
-    !!   case (MAXPROC_PDGEMM)
-    !!      in%lin%nproc_pdgemm = val
-    !!   case (EVBOUNDS_NSATUR)
-    !!      ! linear scaling: number of FOE cycles before the eigenvalue bounds are shrinked
-    !!      in%evbounds_nsatur = val
-    !!   case(EVBOUNDSSHRINK_NSATUR)
-    !!      ! linear scaling: maximal number of unsuccessful eigenvalue bounds shrinkings
-    !!      in%evboundsshrink_nsatur = val
-    !!   case (FSCALE_LOWERBOUND)
-    !!      ! linear scaling: lower bound for the error function decay length
-    !!      in%fscale_lowerbound = val
-    !!   case (FSCALE_UPPERBOUND)
-    !!      ! linear scaling: upper bound for the error function decay length
-    !!      in%fscale_upperbound = val
-    !!   case (EVAL_RANGE_FOE)
-    !!      dummy_gp(1:2) = val
-    !!      in%lin%evlow = dummy_gp(1)
-    !!      in%lin%evhigh = dummy_gp(2)
-    !!   case (FSCALE_FOE)
-    !!      in%lin%fscale = val
-    !!   case (PEXSI_NPOLES)
-    !!      in%lin%pexsi_npoles = val
-    !!   case (PEXSI_MUMIN)
-    !!      in%lin%pexsi_mumin = val
-    !!   case (PEXSI_MUMAX)
-    !!      in%lin%pexsi_mumax = val
-    !!   case (PEXSI_MU)
-    !!      in%lin%pexsi_mu = val
-    !!   case (PEXSI_DELTAE)
-    !!      in%lin%pexsi_DeltaE = val
-    !!   case (PEXSI_TEMPERATURE)
-    !!      in%lin%pexsi_temperature = val
-    !!   case (PEXSI_TOL_CHARGE)
-    !!      in%lin%pexsi_tol_charge = val
-    !!   case (PEXSI_NP_SYM_FACT)
-    !!      in%lin%pexsi_np_sym_fact = val
-    !!   case DEFAULT
-    !!      call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
-    !!   end select
     case (KPT_VARIABLES)
     case (LIN_BASIS_PARAMS)
     case (OCCUPATION)
@@ -2983,8 +2903,6 @@ contains
        end select
     case (KERNELMODE_FOE)
        in%lin%scf_mode = LINEAR_FOE
-    case (KERNELMODE_PEXSI)
-       in%lin%scf_mode = LINEAR_PEXSI
     case default
        call f_err_throw('wrong value of in%lin%kernel_mode',&
             err_name='BIGDFT_INPUT_VARIABLES_ERROR')

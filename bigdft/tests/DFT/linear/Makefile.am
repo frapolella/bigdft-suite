@@ -32,10 +32,6 @@ LONG_TESTDIRS = $(SHORT_TESTDIRS) \
 	matrixtaskgroups \
 	metals
 
-if HAVE_PEXSI
-  LONG_TESTDIRS += pexsi
-endif
-
 EXTRA_TESTDIRS = reformatcomplete \
     water \
 	molecule \
