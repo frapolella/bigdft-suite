@@ -12,17 +12,6 @@ OTHERS = overlap_ccs.txt \
 
 REFERENCES= driver_random.ref.yaml driver_foe.ref.yaml smatmul.ref.yaml
 
-#EXERCISE = Exercise/plot.gnuplot \
-#	Exercise/PS_Exercise.tex \
-#	Exercise/accF.pdf \
-#	Exercise/accS.pdf \
-#	Exercise/fandg.pdf \
-#	Exercise/PvsF.pdf \
-#	Exercise/rhoSpotS.pdf \
-#	Exercise/accP.pdf \
-#	Exercise/emepot.pdf \
-#	Exercise/rhoFpotF.pdf
-
 EXTRA_DIST =  tols.yaml $(OTHERS)
 
 check_PROGRAMS = driver_ccs driver_foe driver_single driver_random driver_eigenvalues smatmul small_programs
@@ -68,11 +57,7 @@ endif
 
 CLEANFILES = *.out.yaml *.report.yaml report_remarks *.mod time.yaml report
 
-check: regtest report #PS_Basics.out.yaml PS_Check.out.yaml PS_Check.ref.yaml tols.yaml report
-
-#test-random.report.yaml: $(srcdir)/driver_random.ref.yaml driver_random.out.yaml
-#	python $(pythondir)/fldiff_yaml.py \
-#		-r $< -d driver_random.out.yaml -t $(scrdir)/tols.yaml --output $@
+check: regtest report 
 
 regtest: driver_random driver_foe smatmul
 	python $(pythondir)/f_regtest.py --fldiff=$(pythondir)/fldiff_yaml.py \
