@@ -14,13 +14,17 @@ REFERENCES= driver_random.ref.yaml driver_foe.ref.yaml smatmul.ref.yaml
 
 EXTRA_DIST =  tols.yaml $(OTHERS)
 
-check_PROGRAMS = driver_ccs driver_foe driver_single driver_random driver_eigenvalues smatmul small_programs
+check_PROGRAMS = driver_ccs driver_foe driver_single driver_random \
+                 driver_eigenvalues smatmul small_programs \
+                 driver_ntpoly_mm
 
-AM_FCFLAGS = -I. -I$(top_srcdir)/src -I$(top_builddir)/src @LIB_FUTILE_CFLAGS@ @MPI_INCLUDE@
+AM_FCFLAGS = -I. -I$(top_srcdir)/src -I$(top_builddir)/src \
+             @LIB_FUTILE_CFLAGS@ @MPI_INCLUDE@
 AM_LDFLAGS = -L$(top_builddir)/src
 if BUILD_DYNAMIC_LIBS
 AM_LDFLAGS += -Wl,-rpath=$(abs_top_builddir)/src -Wl,-rpath=$(DESTDIR)$(libdir)
-chess_library = $(top_builddir)/src/libCheSS-1.so.@CHESS_MINOR_VERSION@ @LIB_FUTILE_LIBS@
+chess_library = $(top_builddir)/src/libCheSS-1.so.@CHESS_MINOR_VERSION@ \
+                @LIB_FUTILE_LIBS@
 else
 chess_library = $(top_builddir)/src/libCheSS-1.a @LIB_CHESS_DEPS@
 endif
@@ -46,6 +50,9 @@ small_programs_LDADD = $(chess_library) @LINALG_LIBS@
 smatmul_SOURCES = smatmul.f90
 smatmul_LDADD = $(chess_library) @LINALG_LIBS@
 
+driver_ntpoly_SOURCES = driver_ntpoly_mm.f90
+driver_ntpoly_LDADD = $(chess_library) @LINALG_LIBS@ -lNTPoly
+
 if BUILD_DYNAMIC_LIBS
 driver_ccs_LDADD += @LIB_FUTILE_LIBS@
 driver_foe_LDADD += @LIB_FUTILE_LIBS@
@@ -53,6 +60,7 @@ driver_single_LDADD += @LIB_FUTILE_LIBS@
 driver_random_LDADD += @LIB_FUTILE_LIBS@
 driver_eigenvalues_LDADD += @LIB_FUTILE_LIBS@
 smatmul_LDADD += @LIB_FUTILE_LIBS@
+driver_ntpoly_LDADD += @LIB_FUTILE_LIBS@
 endif
 
 CLEANFILES = *.out.yaml *.report.yaml report_remarks *.mod time.yaml report
@@ -123,6 +131,19 @@ define F_REGTEST_INSTRUCTIONS
         --nit=100 \
         --verbosity=1
     - $(run_parallel) ./smatmul \
+        --filename=$(srcdir)/mat_1202_77462.txt \
+        --nit=20 --verbosity=1
+- driver_ntpoly:
+   binary: driver_ntpoly
+   runs:
+    - $(run_parallel) ./driver_ntpoly \
+        --filename=$(srcdir)/mat_114_8986.txt \
+        --nit=10
+    - $(run_parallel) ./driver_ntpoly \
+        --filename=$(srcdir)/mat_600_33620.txt \
+        --nit=100 \
+        --verbosity=1
+    - $(run_parallel) ./driver_ntpoly \
         --filename=$(srcdir)/mat_1202_77462.txt \
         --nit=20 --verbosity=1
 - driver_eigenvalues:
