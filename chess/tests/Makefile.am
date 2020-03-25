@@ -16,7 +16,7 @@ EXTRA_DIST =  tols.yaml $(OTHERS)
 
 check_PROGRAMS = driver_ccs driver_foe driver_single driver_random \
                  driver_eigenvalues smatmul small_programs \
-                 driver_ntpoly_mm
+                 driver_ntpoly
 
 AM_FCFLAGS = -I. -I$(top_srcdir)/src -I$(top_builddir)/src \
              @LIB_FUTILE_CFLAGS@ @MPI_INCLUDE@
@@ -50,7 +50,7 @@ small_programs_LDADD = $(chess_library) @LINALG_LIBS@
 smatmul_SOURCES = smatmul.f90
 smatmul_LDADD = $(chess_library) @LINALG_LIBS@
 
-driver_ntpoly_SOURCES = driver_ntpoly_mm.f90
+driver_ntpoly_SOURCES = driver_ntpoly.f90
 driver_ntpoly_LDADD = $(chess_library) @LINALG_LIBS@ -lNTPoly
 
 if BUILD_DYNAMIC_LIBS
