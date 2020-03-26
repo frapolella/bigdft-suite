@@ -19,7 +19,8 @@
 !!   along with CheSS.  If not, see <http://www.gnu.org/licenses/>.
 program driver_ntpoly_mm
   ! BigPoly
-  use conversionmodule, only : chesstontpoly, ntpolytochess
+  use bigpolymodule, only : initialize_bigpoly, cleanup_bigpoly
+  use conversionmodule, only : chess_to_ntpoly, ntpoly_to_chess
   ! NTPoly
   use processgridmodule, only : constructprocessgrid, destructprocessgrid
   use psmatrixmodule, only : matrix_ps, destructmatrix, copymatrix
@@ -82,7 +83,7 @@ program driver_ntpoly_mm
   iproc = mpirank()
   nproc = mpisize()
   comm = mpiworld()
-  call constructprocessgrid(comm)
+  call initialize_bigpoly(comm)
 
   call f_malloc_set_status(iproc = iproc)
 
@@ -115,7 +116,7 @@ program driver_ntpoly_mm
   if (.not.symmetric) stop 'ERROR not symmetric'
 
   ! Convert to ntpoly
-  call chesstontpoly(smat(1), matA, ntmat1)
+  call chess_to_ntpoly(smat(1), matA, ntmat1)
   call copymatrix(ntmat1, ntmat2)
   do it = 1, nit
      call matrixmultiply(ntmat1, ntmat2, ntmat3)
@@ -123,7 +124,7 @@ program driver_ntpoly_mm
   end do
 
   ! Convert back to CheSS
-  call ntpolytochess(ntmat3, smat(1), matA, iproc, nproc)
+  call ntpoly_to_chess(ntmat3, smat(1), matA, iproc, nproc)
 
   ! Write output
   if (verbosity==2) then
@@ -154,7 +155,7 @@ program driver_ntpoly_mm
   call destructmatrix(ntmat3)
 
   ! Finalize MPI
-  call destructprocessgrid()
+  call cleanup_bigpoly()
   call mpifinalize()
 
   ! Finalize flib

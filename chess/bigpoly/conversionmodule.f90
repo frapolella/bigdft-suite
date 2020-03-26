@@ -37,13 +37,13 @@ module conversionmodule
   private
 
   !> Public routines
-  public :: chesstontpoly
-  public :: ntpolytochess
+  public :: chess_to_ntpoly
+  public :: ntpoly_to_chess
 
   contains
 
     !> Convert a CheSS matrix type to NTPoly type
-    subroutine chesstontpoly(chess_mat, chess_val, ntpolymat)
+    subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
       !> Input CheSS sparse matrix type
       type(sparse_matrix), intent(in):: chess_mat
       !> Input CheSS matrix of data.
@@ -103,15 +103,15 @@ module conversionmodule
       ! Preduplicated is set to true because we had each process slice
       ! extract the same information from the CSR Matrix.
       call fillmatrixfromtripletlist(ntpolymat, triplet_list, &
-          & preduplicated_in=.TRUE.)
+                                     preduplicated_in=.TRUE.)
 
       ! Cleanup
       call destructtripletlist(triplet_list)
 
-    end subroutine chesstontpoly
+    end subroutine chess_to_ntpoly
 
     !> Convert an ntpoly matrix to CheSS.
-    subroutine ntpolytochess(ntpolymat, chess_mat, chess_val, iproc, nproc)
+    subroutine ntpoly_to_chess(ntpolymat, chess_mat, chess_val, iproc, nproc)
       !> The input matrix to convert.
       type(matrix_ps), intent(inout) :: ntpolymat
       !> Output sparse matrix.
@@ -146,6 +146,6 @@ module conversionmodule
       call destructmatrix(ntlocal)
       call destructmatrix(ntlocald)
 
-    end subroutine ntpolytochess
+    end subroutine ntpoly_to_chess
 
 end module conversionmodule
