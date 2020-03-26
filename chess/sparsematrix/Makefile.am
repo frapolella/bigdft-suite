@@ -52,7 +52,8 @@ AM_FCFLAGS = -I. -I$(srcdir) @LIB_FUTILE_CFLAGS@ @MPI_INCLUDE@
 #dependencies
 $(modules): $(libsparsematrix_a_OBJECTS)
 sparsematrix_memory.o: sparsematrix_errorhandling.o sparsematrix_types.o
-sparsematrix_base.o: sparsematrix_errorhandling.o sparsematrix_timing.o sparsematrix_types.o sparsematrix_memory.o
+sparsematrix_base.o: sparsematrix_errorhandling.o sparsematrix_timing.o \
+                     sparsematrix_types.o sparsematrix_memory.o
 parallel_linalg.o: sparsematrix_base.o sparsematrix_init.o
 sparsematrix_init.o: sparsematrix_base.o
 sparsematrix.o: sparsematrix_base.o sparsematrix_init.o parallel_linalg.o
@@ -63,7 +64,8 @@ all: all-am insmod
 install: install-am insmod
 check: check-am insmod
 insmod: libsparsematrix.a
-	test -e "$(top_builddir)/includes" || $(INSTALL) -d -m 755 $(top_builddir)/includes
+	test -e "$(top_builddir)/includes" || $(INSTALL) -d -m 755 \
+	  $(top_builddir)/includes
 	for mod in "$(modules)" ; do \
 	  $(INSTALL) -m 644  $$mod $(top_builddir)/includes ; \
 	done

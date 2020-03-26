@@ -35,7 +35,8 @@ all: all-am insmod
 install: install-am insmod
 check: check-am insmod
 insmod: libbigpoly.a
-	test -e "$(top_builddir)/includes" || $(INSTALL) -d -m 755 $(top_builddir)/includes
+	test -e "$(top_builddir)/includes" || $(INSTALL) -d -m 755 \
+	  $(top_builddir)/includes
 	for mod in "$(modules)" ; do \
 	  $(INSTALL) -m 644  $$mod $(top_builddir)/includes ; \
 	done
