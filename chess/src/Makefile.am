@@ -92,7 +92,8 @@ EXTRA_DIST = \
     chess_input_variables_definition.yaml \
 	configure.inc.in
 
-subs_static_library = $(top_builddir)/sparsematrix/libsparsematrix.a
+subs_static_library = $(top_builddir)/sparsematrix/libsparsematrix.a \
+                      $(top_builddir)/bigpoly/libbigpoly.a
 
 chess_toolbox_SOURCES = chess_toolbox.f90
 chess_toolbox_LDADD = $(chess_library) @LIB_ATLAB_LIBS@ @LIB_FUTILE_LIBS@ @LINALG_LIBS@

@@ -17,7 +17,6 @@
   <repository type="tarball" name="simgrid" href="https://framagit.org/simgrid/simgrid/uploads/b086147968e111e7b7d7e27e8c4b11c5/"/>
   <repository type="git" name="simgrid-dev" href="https://framagit.org/"/>
   <repository type="tarball" name="ntpoly" href="https://github.com/william-dawson/NTPoly/archive/"/>
-  <repository type="tarball" name="bigpoly" href="https://github.com/william-dawson/BigPoly/archive/"/>
   <repository type="tarball" name="openbabel" href="https://github.com/openbabel/openbabel/archive/"/>
   <repository type="tarball" name="eigen3" href="http://bitbucket.org/eigen/eigen/get/"/>
   <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/>
@@ -66,17 +65,8 @@
   </autotools>
 
   <cmake id="ntpoly" use-ninja="no">
-    <branch repo="ntpoly" module="ntpoly-v2.3.tar.gz" version="2.3" checkoutdir="ntpoly"/>
+    <branch repo="ntpoly" module="ntpoly-v2.4.tar.gz" version="2.4" checkoutdir="ntpoly"/>
     <cmakeargs value="-DFORTRAN_ONLY=Yes"/>
-  </cmake>
-
-  <cmake id="bigpoly" use-ninja="no">
-    <branch repo="bigpoly" module="bigpoly-0.6.0.tar.gz" version="0.6.0" checkoutdir="bigpoly"/>
-    <dependencies>
-       <dep package="futile"/>
-       <dep package="ntpoly"/>
-       <dep package="chess"/>
-    </dependencies>
   </cmake>
 
   <distutils id="sphinx-fortran">
@@ -204,9 +194,7 @@
     <dependencies>
       <dep package="futile"/>
       <dep package="atlab"/>
-      <if condition-set="ntpoly">
-        <dep package="ntpoly"/>
-      </if>
+      <dep package="ntpoly"/>
     </dependencies>
   </autotools>
 
@@ -310,10 +298,6 @@
   <distutils id="PyBigDFT">
     <branch repo="local" module="PyBigDFT-0.1.tar.gz" version="0.1" checkoutdir="PyBigDFT"/>
     <dependencies>
-      <if condition-set="ntpoly">
-        <dep package="ntpoly"/>
-        <dep package="bigpoly"/>
-      </if>
       <if condition-set="babel">
         <dep package="openbabel"/>
       </if>

@@ -30,7 +30,7 @@ module conversionmodule
      destructtripletlist, appendtotripletList
   use tripletmodule, only : triplet_r
   use sparsematrix_base
-  use sparsematrix_highlevel, only : ccs_data_from_sparse_matrix
+  use sparsematrix_init, only : sparsebigdft_to_ccs
   use sparsematrix_memory, only : DENSE_FULL, sparsematrix_malloc_ptr
   use sparsematrix, only : compress_matrix2
   implicit none
@@ -54,14 +54,16 @@ module conversionmodule
       integer, pointer, dimension(:) :: row_ind, col_ptr
       type(tripletlist_r) :: triplet_list
       type(triplet_r) :: trip
-      integer :: II, JJ
+      integer :: ii, jj
       integer :: inner_end
       integer :: iptr
 
       ! Convert to a CCS Matrix
       allocate(col_ptr(chess_mat%nfvctr))
       allocate(row_ind(chess_mat%nvctr))
-      call ccs_data_from_sparse_matrix(chess_mat, row_ind, col_ptr)
+      call sparsebigdft_to_ccs(chess_mat%nfvctr, chess_mat%nvctr, &
+                               chess_mat%nseg, chess_mat%keyg, row_ind, &
+                               col_ptr)
 
       ! Initialize the empty matrix
       call constructemptymatrix(ntpolymat, chess_mat%nfvctr)
@@ -71,31 +73,32 @@ module conversionmodule
 
       ! Loop over columns of the CheSS matrix that match the NTPoly columns
       iptr = col_ptr(ntpolymat%start_column)
-      do II = ntpolymat%start_column, ntpolymat%end_column - 1
+      do ii = ntpolymat%start_column, ntpolymat%end_column - 1
         ! This early exit condition is needed because of NTPoly's padding.
-        if (II .gt. chess_mat%nfvctr) then
+        if (ii .gt. chess_mat%nfvctr) then
           exit
         end if
         ! This check is because chess's CSR datastructure doesn't have the
         ! extra column index showing the total length.
-        if (II .eq. chess_mat%nfvctr) then
+        if (ii .eq. chess_mat%nfvctr) then
           inner_end = chess_mat%nvctr
         else
-          inner_end = col_ptr(II+1)-1
+          inner_end = col_ptr(ii+1)-1
         end if
 
-       ! Loop over values in a row.
-       trip%index_column = II
-       do JJ = col_ptr(II), inner_end
-         trip%index_row = row_ind(iptr)
-         trip%point_value = chess_val%matrix_compr(iptr)
-         if (trip%index_row .ge. ntpolymat%start_row .AND. &
-             trip%index_row .lt. ntpolymat%end_row) then
-           call appendtotripletList(triplet_list, trip)
-         end if
-         iptr = iptr + 1
-         end do
-       end do
+        ! Loop over values in a row.
+        trip%index_column = ii
+        do jj = col_ptr(ii), inner_end
+          trip%index_row = row_ind(iptr)
+          trip%point_value = chess_val%matrix_compr(iptr)
+          if (trip%index_row .ge. ntpolymat%start_row .AND. &
+              trip%index_row .lt. ntpolymat%end_row) then
+            call appendtotripletList(triplet_list, trip)
+          end if
+          iptr = iptr + 1
+        end do
+
+      end do
 
       ! Preduplicated is set to true because we had each process slice
       ! extract the same information from the CSR Matrix.
@@ -109,40 +112,39 @@ module conversionmodule
 
   !> Convert an ntpoly matrix to CheSS.
   subroutine ntpolytochess(ntpolymat, chess_mat, chess_val, iproc, nproc)
-      implicit none
-      !> The input matrix to convert.
-      type(matrix_ps), intent(inout) :: ntpolymat
-      !> Output sparse matrix.
-      type(sparse_matrix), intent(inout):: chess_mat
-      !> Output matrix of values.
-      type(matrices), intent(inout) :: chess_val
-      !> Current process id
-      integer, intent(in) :: iproc
-      !> Total processes
-      integer, intent(in) :: nproc
-      ! Local variables
-      type(matrices) :: temp
-      type(matrix_lsr) :: ntlocal
-      type(matrix_ldr) :: ntlocald
-      integer :: ntproc
+    !> The input matrix to convert.
+    type(matrix_ps), intent(inout) :: ntpolymat
+    !> Output sparse matrix.
+    type(sparse_matrix), intent(inout):: chess_mat
+    !> Output matrix of values.
+    type(matrices), intent(inout) :: chess_val
+    !> Current process id
+    integer, intent(in) :: iproc
+    !> Total processes
+    integer, intent(in) :: nproc
+    ! Local variables
+    type(matrices) :: temp
+    type(matrix_lsr) :: ntlocal
+    type(matrix_ldr) :: ntlocald
+    integer :: ntproc
 
-      ! Gather NTPoly matrix on to each process in a dense format.
-      call gathermatrixtoprocess(ntpolymat, ntlocal, 0)
-      call constructmatrixdfroms(ntlocal, ntlocald)
+    ! Gather NTPoly matrix on to each process in a dense format.
+    call gathermatrixtoprocess(ntpolymat, ntlocal, 0)
+    call constructmatrixdfroms(ntlocal, ntlocald)
 
-      ! Copy
-      temp%matrix = sparsematrix_malloc_ptr(chess_mat, iaction = DENSE_FULL, &
-                                            id = 'mat2%matrix')
-      temp%matrix(:,:,1) = ntlocald%data
+    ! Copy
+    temp%matrix = sparsematrix_malloc_ptr(chess_mat, iaction = DENSE_FULL, &
+                                          id = 'mat2%matrix')
+    temp%matrix(:,:,1) = ntlocald%data
 
-      ! Convert
-      call compress_matrix2(iproc, nproc, chess_mat, temp%matrix, &
-                        chess_val%matrix_compr)
+    ! Convert
+    call compress_matrix2(iproc, nproc, chess_mat, temp%matrix, &
+                            chess_val%matrix_compr)
 
-      ! Cleanup
-      call f_free_ptr(temp%matrix)
-      call destructmatrix(ntlocal)
-      call destructmatrix(ntlocald)
+    ! Cleanup
+    call f_free_ptr(temp%matrix)
+    call destructmatrix(ntlocal)
+    call destructmatrix(ntlocald)
 
   end subroutine ntpolytochess
 

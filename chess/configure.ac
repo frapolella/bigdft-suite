@@ -142,6 +142,7 @@ chess_environment.sh
 chessvars.sh
 doc/Makefile
 doc/Doxyfile
+bigpoly/Makefile
 sparsematrix/Makefile
 src/configure.inc
 src/Makefile
