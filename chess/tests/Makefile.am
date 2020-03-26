@@ -51,7 +51,7 @@ smatmul_SOURCES = smatmul.f90
 smatmul_LDADD = $(chess_library) @LINALG_LIBS@
 
 driver_ntpoly_SOURCES = driver_ntpoly.f90
-driver_ntpoly_LDADD = $(chess_library) @LINALG_LIBS@ -lNTPoly
+driver_ntpoly_LDADD = $(chess_library) @LIB_CHESS_DEPS@
 
 if BUILD_DYNAMIC_LIBS
 driver_ccs_LDADD += @LIB_FUTILE_LIBS@
