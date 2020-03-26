@@ -897,33 +897,18 @@ class BigDFTool(object):
                     self.convert_matrix_format(conversion="binary_to_bigdft",
                                                infile=infile, outfile=outfile)
 
-        # Check whether to use python or bigpoly version
-        # And then perform the computation of the inverse etc
-        if isfile(join(environ['BIGDFT_ROOT'], "BigPoly")):
-            options = {}
-            options["action"] = "multiply_matrices"
-            options["infile"] = sfile
-            options["infile2"] = dfile
-            options["outfile"] = join(data_dir, "kxs.mtx")
-
-            if not isfile(options["outfile"]):
-                self.compute_spillage(**options)
-
-            # Read from file
-            kxs = csc_matrix(mmread(options["outfile"]))
-        else:  # Compute serially with python
-            # First convert to ccs matrix format
-            soutfile = join(data_dir, "overlap_sparse.ccs")
-            if not isfile(soutfile):
-                self.convert_matrix_format(conversion="bigdft_to_ccs",
-                                           infile=sfile, outfile=soutfile)
-            doutfile = join(data_dir, "density_kernel_sparse.ccs")
-            if not isfile(doutfile):
-                self.convert_matrix_format(conversion="bigdft_to_ccs",
-                                           infile=dfile, outfile=doutfile)
-            # Then compute with python
-            kxs = serial_compute_puritybase(soutfile, doutfile)
-            mmwrite(kxsfile, kxs)
+        # First convert to ccs matrix format
+        soutfile = join(data_dir, "overlap_sparse.ccs")
+        if not isfile(soutfile):
+            self.convert_matrix_format(conversion="bigdft_to_ccs",
+                                       infile=sfile, outfile=soutfile)
+        doutfile = join(data_dir, "density_kernel_sparse.ccs")
+        if not isfile(doutfile):
+            self.convert_matrix_format(conversion="bigdft_to_ccs",
+                                       infile=dfile, outfile=doutfile)
+        # Then compute with python
+        kxs = serial_compute_puritybase(soutfile, doutfile)
+        mmwrite(kxsfile, kxs)
 
         return kxs
 
