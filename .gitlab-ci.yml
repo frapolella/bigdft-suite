@@ -15,6 +15,7 @@ stages:
 Basic:
   stage: build
   script:
+    - apt -y install cmake
     - export JHBUILD_RUN_AS_ROOT="please do it"
     - ./Installer.py -y autogen
     - mkdir tmp
@@ -34,15 +35,6 @@ Basic:
       - tmp/psolver
       - bigdft
       - tmp/bigdft
-
-NTPoly:
-  stage: build
-  script:
-    - apt -y install cmake
-    - export JHBUILD_RUN_AS_ROOT="please do it"
-    - mkdir tmp
-    - cd tmp/
-    - ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc build ntpoly
 
 OpenCL:
   stage: build

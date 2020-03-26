@@ -108,44 +108,44 @@ module conversionmodule
       ! Cleanup
       call destructtripletlist(triplet_list)
 
-  end subroutine chesstontpoly
+    end subroutine chesstontpoly
 
-  !> Convert an ntpoly matrix to CheSS.
-  subroutine ntpolytochess(ntpolymat, chess_mat, chess_val, iproc, nproc)
-    !> The input matrix to convert.
-    type(matrix_ps), intent(inout) :: ntpolymat
-    !> Output sparse matrix.
-    type(sparse_matrix), intent(inout):: chess_mat
-    !> Output matrix of values.
-    type(matrices), intent(inout) :: chess_val
-    !> Current process id
-    integer, intent(in) :: iproc
-    !> Total processes
-    integer, intent(in) :: nproc
-    ! Local variables
-    type(matrices) :: temp
-    type(matrix_lsr) :: ntlocal
-    type(matrix_ldr) :: ntlocald
-    integer :: ntproc
+    !> Convert an ntpoly matrix to CheSS.
+    subroutine ntpolytochess(ntpolymat, chess_mat, chess_val, iproc, nproc)
+      !> The input matrix to convert.
+      type(matrix_ps), intent(inout) :: ntpolymat
+      !> Output sparse matrix.
+      type(sparse_matrix), intent(inout):: chess_mat
+      !> Output matrix of values.
+      type(matrices), intent(inout) :: chess_val
+      !> Current process id
+      integer, intent(in) :: iproc
+      !> Total processes
+      integer, intent(in) :: nproc
+      ! Local variables
+      type(matrices) :: temp
+      type(matrix_lsr) :: ntlocal
+      type(matrix_ldr) :: ntlocald
+      integer :: ntproc
 
-    ! Gather NTPoly matrix on to each process in a dense format.
-    call gathermatrixtoprocess(ntpolymat, ntlocal, 0)
-    call constructmatrixdfroms(ntlocal, ntlocald)
+      ! Gather NTPoly matrix on to each process in a dense format.
+      call gathermatrixtoprocess(ntpolymat, ntlocal, 0)
+      call constructmatrixdfroms(ntlocal, ntlocald)
 
-    ! Copy
-    temp%matrix = sparsematrix_malloc_ptr(chess_mat, iaction = DENSE_FULL, &
-                                          id = 'mat2%matrix')
-    temp%matrix(:,:,1) = ntlocald%data
+      ! Copy
+      temp%matrix = sparsematrix_malloc_ptr(chess_mat, iaction = DENSE_FULL, &
+                                            id = 'mat2%matrix')
+      temp%matrix(:,:,1) = ntlocald%data
 
-    ! Convert
-    call compress_matrix2(iproc, nproc, chess_mat, temp%matrix, &
+      ! Convert
+      call compress_matrix2(iproc, nproc, chess_mat, temp%matrix, &
                             chess_val%matrix_compr)
 
-    ! Cleanup
-    call f_free_ptr(temp%matrix)
-    call destructmatrix(ntlocal)
-    call destructmatrix(ntlocald)
+      ! Cleanup
+      call f_free_ptr(temp%matrix)
+      call destructmatrix(ntlocal)
+      call destructmatrix(ntlocald)
 
-  end subroutine ntpolytochess
+    end subroutine ntpolytochess
 
 end module conversionmodule
