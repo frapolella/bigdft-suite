@@ -134,3 +134,12 @@
    maxproc_pdgemm:
      COMMENT: SCALAPACK linear scaling max num procs
      default: 4
+ ntpoly:
+   threshold:
+     COMMENT: threshold for flushing small matrix values.
+     RANGE: [0., 1.]
+     default: 0.
+   convergence_threshold:
+     COMMENT: threshold for convergence of ntpoly calculation.
+     RANGE: [0., 1.]
+     default: 1.e-10

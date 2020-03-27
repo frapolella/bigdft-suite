@@ -29,6 +29,7 @@ module solversmodule
   use solverparametersmodule, only : solverparameters_t, &
      destructsolverparameters
   use sparsematrix_base, only : sparse_matrix, matrices
+  use bigpolymodule, only : bigpoly_options
   use conversionmodule, only : chess_to_ntpoly, ntpoly_to_chess
   implicit none
   private
@@ -40,8 +41,7 @@ module solversmodule
   contains
 
   	!> Invert a matrix using ntpoly.
-    subroutine ntpoly_inverse(inmat, inval, outmat, outval, iproc, nproc, &
-    	options)
+    subroutine ntpoly_inverse(inmat, inval, outmat, outval, iproc, nproc)
       !> Input CheSS sparse matrix type
       type(sparse_matrix), intent(in):: inmat
       !> Input CheSS matrix of data.
@@ -54,8 +54,6 @@ module solversmodule
       integer, intent(in) :: iproc
       !> Total processes.
       integer, intent(in) :: nproc
-      !> The dictionary specifying the parameters of the calculation.
-      type(dictionary), intent(in), pointer :: options
       ! Local variables
       type(matrix_ps) :: ntinmat
       type(matrix_ps) :: ntoutmat
@@ -67,9 +65,9 @@ module solversmodule
 
       ! Conversion of parameters.
       param = solverparameters_t()
-      threshold = options//'threshold'
+      threshold = bigpoly_options//'threshold'
       param%threshold = real(threshold, ntreal)
-      convergence = options//'convergence_threshold'
+      convergence = bigpoly_options//'convergence_threshold'
       param%converge_diff = real(convergence, ntreal)
 
       ! Actual calculation.
@@ -82,12 +80,11 @@ module solversmodule
       call destructmatrix(ntinmat)
       call destructmatrix(ntoutmat)
       call destructsolverparameters(param)
-	  call dict_free(options)
     end subroutine ntpoly_inverse
 
     !> Solve for the density matrix using ntpoly.
-    subroutine ntpoly_solve(hmat, hval, smat, sval, dmat, dval, nel, &
-    	iproc, nproc, options)
+    subroutine ntpoly_solve(hmat, hval, smat, sval, dmat, dval, &
+        nel, iproc, nproc)
       !> The Hamiltonian matrix.
       type(sparse_matrix), intent(in):: hmat
       !> The Hamiltonian values.
@@ -106,8 +103,6 @@ module solversmodule
       integer, intent(in) :: iproc
       !> Total processes.
       integer, intent(in) :: nproc
-      !> The dictionary specifying the parameters of the calculation.
-      type(dictionary), intent(in), pointer :: options
       ! Local variables
       type(matrix_ps) :: nt_hmat
       type(matrix_ps) :: nt_smat
@@ -121,9 +116,9 @@ module solversmodule
 
       ! Conversion of parameters.
       param = solverparameters_t()
-      threshold = options//'threshold'
+      threshold = bigpoly_options//'threshold'
       param%threshold = real(threshold, ntreal)
-      convergence = options//'convergence_threshold'
+      convergence = bigpoly_options//'convergence_threshold'
       param%converge_diff = real(convergence, ntreal)
 
       ! Actual calculation.
@@ -137,7 +132,6 @@ module solversmodule
       call destructmatrix(nt_smat)
       call destructmatrix(nt_dmat)
       call destructsolverparameters(param)
-	  call dict_free(options)
     end subroutine ntpoly_solve
 
 end module solversmodule

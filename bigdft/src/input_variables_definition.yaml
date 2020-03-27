@@ -1967,10 +1967,12 @@
          Indicates the method with which the density kernel is optimized:
          * DIRMIN => direct minimization
          * DIAG => diagonalization with density mixing
+         * NTPOLY => diagonalization using NTPoly.
          * FOE => Fermi Operator Expansion
        EXCLUSIVE:
          DIRMIN: direct minimization
          DIAG: diagonalization
+         NTPOLY: ntpoly library
          FOE: Fermi Operator Expansion
        default: DIAG
      mixing_method:

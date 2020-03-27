@@ -45,6 +45,7 @@ OpenCL:
     - mkdir tmp
     - cd tmp/
     - ../Installer.py -y -f ../rcfiles/ubuntu_OCL.rc build
+  allow_failure: true
 
 futile:
   stage: check

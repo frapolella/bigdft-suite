@@ -26,8 +26,11 @@ module bigpolymodule
   implicit none
   private
 
+  type(dictionary), pointer, public :: bigpoly_options
+
   !> Public routines
   public :: initialize_bigpoly
+  public :: set_bigpoly_parameters
   public :: cleanup_bigpoly
 
   contains
@@ -37,8 +40,16 @@ module bigpolymodule
       !> The mpi communicator to initialize on.
       integer, intent(in) :: comm
 
-	  call constructprocessgrid(comm)
+	    call constructprocessgrid(comm)
     end subroutine initialize_bigpoly
+
+    !> Set the parameters for bigpoly
+    subroutine set_bigpoly_parameters(options)
+      !> The dictionary specifying the parameters of the calculation.
+      type(dictionary), intent(in), pointer :: options
+
+      bigpoly_options => options
+    end subroutine set_bigpoly_parameters
 
     !> Cleanup bigpoly after finished.
     subroutine cleanup_bigpoly()
