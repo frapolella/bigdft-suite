@@ -2006,6 +2006,7 @@ module io
       use sparsematrix_io, only: write_sparse_matrix, write_sparse_matrix_metadata
       use matrix_operations, only: overlapPowerGeneral
       use sparsematrix_io, only: write_dense_matrix
+      use bigpolyiomodule, only : write_matrix_mtx
       use at_domain, only: domain_geocode
       implicit none
       integer, intent(in) :: iproc,nproc,comm,imethod_overlap,norder_taylor
@@ -2020,7 +2021,7 @@ module io
       integer :: ispin, iorb, jorb, iat, jat,unitm
       !!integer :: i_stat, i_all
       character(len=*),parameter :: subname='write_linear_matrices'
-      logical :: write_sparse, write_dense
+      logical :: write_sparse, write_dense, write_matrixmarket
       type(matrices),dimension(1) :: SminusonehalfH
       real(kind=8),dimension(:),pointer :: ham_large, tmp_large
       real(kind=8) :: max_error, mean_error
@@ -2032,6 +2033,7 @@ module io
 
       write_sparse = (1<=iformat .and. iformat<=9) .or. (21<=iformat .and.  iformat<=29)
       write_dense = (11<=iformat .and. iformat<=19) .or. (21<=iformat .and.  iformat<=29)
+      write_matrixmarket = (31==iformat)
 
       unitm=99
       binary=(mod(iformat,10) /= WF_FORMAT_PLAIN)
@@ -2056,6 +2058,11 @@ module io
                tmb%linmat%smat(2), tmb%linmat%ham_, trim(filename//'hamiltonian_sparse'))
       end if
 
+      if (write_matrixmarket) then
+          call write_matrix_mtx(tmb%linmat%smat(2), tmb%linmat%ham_, &
+               trim(filename//'hamiltonian_sparse.mtx'))
+      end if
+
 
       if (write_dense) then
           call write_dense_matrix(iproc, nproc, comm, tmb%linmat%smat(1), tmb%linmat%ovrlp_, &
@@ -2067,6 +2074,11 @@ module io
                tmb%linmat%smat(1), tmb%linmat%ovrlp_, filename//'overlap_sparse')
       end if
 
+      if (write_matrixmarket) then
+          call write_matrix_mtx(tmb%linmat%smat(1), tmb%linmat%ovrlp_, &
+               trim(filename//'overlap_sparse.mtx'))
+      end if
+
 
       if (write_dense) then
           call write_dense_matrix(iproc, nproc, comm, tmb%linmat%smat(3), tmb%linmat%kernel_, &
@@ -2076,6 +2088,11 @@ module io
       if (write_sparse) then
           call write_sparse_matrix(sparse_format, iproc, nproc, bigdft_mpi%mpi_comm, &
                tmb%linmat%smat(3), tmb%linmat%kernel_, filename//'density_kernel_sparse')
+      end if
+
+      if (write_matrixmarket) then
+          call write_matrix_mtx(tmb%linmat%smat(3), tmb%linmat%kernel_, &
+               trim(filename//'density_kernel_sparse.mtx'))
       end if
 
 
@@ -2186,6 +2203,11 @@ module io
           if (write_sparse) then
               call write_sparse_matrix(sparse_format, iproc, nproc, bigdft_mpi%mpi_comm, &
                    tmb%linmat%smat(1), SminusonehalfH(1), filename//'SminusonehalfH_sparse')
+          end if
+
+          if (write_matrixmarket) then
+              call write_matrix_mtx(tmb%linmat%smat(1), SminusonehalfH(1), &
+                   trim(filename//'SminusonehalfH_sparse.mtx'))
           end if
           call deallocate_matrices(SminusonehalfH(1))
       end if
