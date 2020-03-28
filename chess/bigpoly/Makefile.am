@@ -4,17 +4,20 @@ module_DATA      = $(modules)
 
 # Code source.
 
-mod_src = bigpolymodule.f90 conversionmodule.f90 solversmodule.f90
+mod_src = bigpolymodule.f90 bigpolyiomodule.f90 conversionmodule.f90 \
+          solversmodule.f90
 
 libbigpoly_a_SOURCES = $(mod_src)
 
 # Module files.
 if CAPITALIZE
 modules = BIGPOLYMODULE.@MODULE_EXT \
+          BIGPOLYIOMODULE.@MODULE_EXT \
           CONVERSIONMODULE.@MODULE_EXT@ \
           SOLVERSMODULE.@MODULE_EXT
 else
 modules = bigpolymodule.@MODULE_EXT@ \
+		  bigpolyiomodule.@MODULE_EXT@ \
           conversionmodule.@MODULE_EXT@ \
           solversmodule.@MODULE_EXT@
 endif
@@ -28,6 +31,7 @@ AM_FCFLAGS = -I. -I$(srcdir) @LIB_FUTILE_CFLAGS@ @MPI_INCLUDE@ \
 $(modules): $(libbigpoly_a_OBJECTS)
 conversionmodule.o:
 bigpolymodule.o:
+bigpolyiomodule.o: conversionmodule.o
 solversmodule.o: conversionmodule.o
 
 # Copy modules in a common include directory.
