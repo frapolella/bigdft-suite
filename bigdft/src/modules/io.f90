@@ -2007,6 +2007,7 @@ module io
       use matrix_operations, only: overlapPowerGeneral
       use sparsematrix_io, only: write_dense_matrix
       use bigpolyiomodule, only : write_matrix_mtx
+      use bigpolymodule, only: initialize_bigpoly, cleanup_bigpoly
       use at_domain, only: domain_geocode
       implicit none
       integer, intent(in) :: iproc,nproc,comm,imethod_overlap,norder_taylor
@@ -2039,6 +2040,10 @@ module io
       binary=(mod(iformat,10) /= WF_FORMAT_PLAIN)
 
       call get_sparse_matrix_format(iformat, sparse_format)
+
+      if (write_matrixmarket) then
+          call initialize_bigpoly(comm)
+      end if
 
       if (write_sparse) then
           call write_sparse_matrix_metadata(iproc, tmb%linmat%smat(2)%nfvctr, at%astruct%nat, at%astruct%ntypes, &
@@ -2210,6 +2215,10 @@ module io
                    trim(filename//'SminusonehalfH_sparse.mtx'))
           end if
           call deallocate_matrices(SminusonehalfH(1))
+      end if
+
+      if (write_matrixmarket) then
+          call cleanup_bigpoly
       end if
 
       call f_release_routine()

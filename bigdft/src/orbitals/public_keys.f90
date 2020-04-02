@@ -533,6 +533,7 @@ module public_enums
   integer, parameter, public :: KERNELMODE_DIRMIN = 10
   integer, parameter, public :: KERNELMODE_DIAG = 11
   integer, parameter, public :: KERNELMODE_FOE = 12
+  integer, parameter, public :: KERNELMODE_NTPOLY = 13
   integer, parameter, public :: MIXINGMODE_DENS = 20
   integer, parameter, public :: MIXINGMODE_POT = 21
   integer, parameter, public :: FOE_ACCURATE = 30

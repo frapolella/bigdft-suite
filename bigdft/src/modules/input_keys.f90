@@ -247,6 +247,7 @@ module module_input_keys
 
      !> CheSS parameters
      type(dictionary), pointer :: chess_dict
+     ! type(dictionary), pointer :: ntpoly_dict
      type(chess_params) :: cp
 
      !> atomic density matrix requests
@@ -706,6 +707,7 @@ contains
 
     !copy the CheSS dictionary
     call dict_copy(src=dict // CHESS, dest=in%chess_dict)
+    ! call dict_copy(src=in%chess_dict // NTPOLY, dest=in%ntpoly_dict)
 
     ! Add missing pseudo information.
     projr = dict // PERF_VARIABLES // PROJRAD
@@ -2377,6 +2379,8 @@ contains
              in%lin%kernel_mode = KERNELMODE_DIAG
           case('FOE')
              in%lin%kernel_mode = KERNELMODE_FOE
+          case('NTPOLY')
+             in%lin%kernel_mode = KERNELMODE_NTPOLY
           end select
        case (MIXING_METHOD)
           dummy_char = val
@@ -2513,6 +2517,7 @@ contains
     nullify(in%PS_dict)
     nullify(in%PS_dict_seq)
     nullify(in%chess_dict)
+    ! nullify(in%ntpoly_dict)
     nullify(in%at_gamma)
     call f_zero(in%calculate_strten)
     call f_zero(in%calculate_magnetic_torque)
@@ -2674,6 +2679,7 @@ contains
     call dict_free(in%PS_dict)
     call dict_free(in%PS_dict_seq)
     call dict_free(in%chess_dict)
+    ! call dict_free(in%ntpoly_dict)
     call dict_free(in%at_gamma)
     call free_geopt_variables(in)
     call free_kpt_variables(in)
@@ -2906,6 +2912,8 @@ contains
        end select
     case (KERNELMODE_FOE)
        in%lin%scf_mode = LINEAR_FOE
+    case (KERNELMODE_NTPOLY)
+       in%lin%scf_mode = LINEAR_NTPOLY
     case default
        call f_err_throw('wrong value of in%lin%kernel_mode',&
             err_name='BIGDFT_INPUT_VARIABLES_ERROR')

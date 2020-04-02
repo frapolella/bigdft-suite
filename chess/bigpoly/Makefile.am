@@ -17,7 +17,7 @@ modules = BIGPOLYMODULE.@MODULE_EXT \
           SOLVERSMODULE.@MODULE_EXT
 else
 modules = bigpolymodule.@MODULE_EXT@ \
-		  bigpolyiomodule.@MODULE_EXT@ \
+		      bigpolyiomodule.@MODULE_EXT@ \
           conversionmodule.@MODULE_EXT@ \
           solversmodule.@MODULE_EXT@
 endif

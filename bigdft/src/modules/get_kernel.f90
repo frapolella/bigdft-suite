@@ -39,6 +39,8 @@ module get_kernel
                               write_sparsematrix, delete_coupling_terms, transform_sparse_matrix, &
                               max_asymmetry_of_matrix, diagonalizeHamiltonian2
       use sparsematrix_init, only: sparsebigdft_to_ccs
+      use bigpolymodule, only: initialize_bigpoly, cleanup_bigpoly
+      use solversmodule, only: ntpoly_solve
       use transposed_operations, only: calculate_overlap_transposed
       use parallel_linalg, only: dsygv_parallel
       use matrix_operations, only: deviation_from_unity_parallel
@@ -376,7 +378,7 @@ module get_kernel
          call timing(iproc,'constraineddft','OF')
       end if
 
-      if (scf_mode/=LINEAR_FOE) then
+      if (scf_mode/=LINEAR_FOE .AND. scf_mode/=LINEAR_NTPOLY) then
           if (full_coeffs) then
              ! can't directly do evaltoocc for tmb%orbs due to unititialized variables, so have to copy stuff
              do ispin=1,tmb%linmat%smat(2)%nspin
@@ -494,11 +496,14 @@ module get_kernel
               !!write(*,*) 'after FOE: sum(tmb%linmat%kernel_%matrix_compr)', sum(tmb%linmat%kernel_%matrix_compr)
           else if (scf_mode == LINEAR_NTPOLY) then
               if (iproc==0) call yaml_map('method','NTPoly')
+              call initialize_bigpoly(bigdft_mpi%mpi_comm)
               call ntpoly_solve(tmb%linmat%smat(2), tmb%linmat%ham_, &
                                 tmb%linmat%smat(1), tmb%linmat%ovrlp_, &
                                 tmb%linmat%smat(3), tmb%linmat%kernel_, &
+                                tmb%linmat%ovrlppowers_(2), &
                                 orbs%norbu + orbs%norbd, energs%ebs, &
-                                iproc, nproc)
+                                iproc, nproc, invert_overlap_matrix)
+              call cleanup_bigpoly
           end if
 
           ! Eigenvalues not available, therefore take -.5d0
@@ -548,7 +553,10 @@ module get_kernel
           call f_free(hpsit_c)
           call f_free(hpsit_f)
       end if
-      if (iproc==0) call yaml_map('Coefficients available',(scf_mode /= LINEAR_FOE))
+      if (iproc==0) then
+        call yaml_map('Coefficients available', &
+             (scf_mode /= LINEAR_FOE) .and. (scf_mode /= LINEAR_NTPOLY))
+      end if
 
       if (calculate_ham) then
           if (nproc>1) then
