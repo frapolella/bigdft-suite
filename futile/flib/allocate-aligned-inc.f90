@@ -9,9 +9,7 @@
     aligned_size = product(m%shape(1:(m%rank-1)))* &
                           (m%shape(m%rank)+padding)*f_sizeof(d)
     ! Pad the size being allocated to be a multiple of the alignment
-    if (MOD(aligned_size, alignment) /= 0) then
-      aligned_size = CEILING(1.0*aligned_size / alignment) * alignment
-    end if
+    aligned_size = CEILING((aligned_size-1.0)/alignment) * alignment
    !  print *, "size", product(m%shape(1:(m%rank-1)))*(m%shape(m%rank)+padding)*f_sizeof(d),&
    !          "align", alignment, "div",product(m%shape(1:(m%rank-1)))*(m%shape(m%rank)+padding)*f_sizeof(d)/alignment
     p= aligned_alloc(alignment,aligned_size)
