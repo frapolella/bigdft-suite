@@ -529,6 +529,7 @@ module public_enums
   integer, parameter, public :: LINEAR_MIXDENS_SIMPLE=101
   integer, parameter, public :: LINEAR_MIXPOT_SIMPLE=102
   integer, parameter, public :: LINEAR_FOE=103
+  integer, parameter, public :: LINEAR_NTPOLY=104
   integer, parameter, public :: KERNELMODE_DIRMIN = 10
   integer, parameter, public :: KERNELMODE_DIAG = 11
   integer, parameter, public :: KERNELMODE_FOE = 12

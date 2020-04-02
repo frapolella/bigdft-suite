@@ -29,6 +29,7 @@ module solversmodule
   use solverparametersmodule, only : solverparameters_t, &
      destructsolverparameters
   use sparsematrix_base, only : sparse_matrix, matrices
+  use sparsematrix_types, only : mp
   use bigpolymodule, only : bigpoly_options
   use conversionmodule, only : chess_to_ntpoly, ntpoly_to_chess
   implicit none
@@ -84,7 +85,7 @@ module solversmodule
 
     !> Solve for the density matrix using ntpoly.
     subroutine ntpoly_solve(hmat, hval, smat, sval, dmat, dval, &
-        nel, iproc, nproc)
+        nel, ebs, iproc, nproc)
       !> The Hamiltonian matrix.
       type(sparse_matrix), intent(in):: hmat
       !> The Hamiltonian values.
@@ -99,6 +100,8 @@ module solversmodule
       type(matrices), intent(inout) :: dval
       !> The number of electrons.
       integer, intent(in) :: nel
+      !> The energy value
+      real(kind=mp),intent(out) :: ebs      
       !> Process number of the current process.
       integer, intent(in) :: iproc
       !> Total processes.
@@ -122,7 +125,8 @@ module solversmodule
       param%converge_diff = real(convergence, ntreal)
 
       ! Actual calculation.
-      call trs4(nt_hmat, nt_smat, nel, nt_dmat, solver_parameters_in = param)
+      call trs4(nt_hmat, nt_smat, nel, nt_dmat, energy_value_out = ebs, &
+                solver_parameters_in = param)
 
       ! Conversion of output matrix
       call ntpoly_to_chess(nt_dmat, dmat, dval, iproc, nproc)

@@ -492,6 +492,13 @@ module get_kernel
                    calculate_minusonehalf=invert_overlap_matrix, foe_verbosity=1, symmetrize_kernel=.true.)
               !!write(*,*) 'after FOE: sum(tmb%linmat%ovrlppowers_(2)%matrix_compr)', sum(tmb%linmat%ovrlppowers_(2)%matrix_compr)
               !!write(*,*) 'after FOE: sum(tmb%linmat%kernel_%matrix_compr)', sum(tmb%linmat%kernel_%matrix_compr)
+          else if (scf_mode == LINEAR_NTPOLY) then
+              if (iproc==0) call yaml_map('method','NTPoly')
+              call ntpoly_solve(tmb%linmat%smat(2), tmb%linmat%ham_, &
+                                tmb%linmat%smat(1), tmb%linmat%ovrlp_, &
+                                tmb%linmat%smat(3), tmb%linmat%kernel_, &
+                                orbs%norbu + orbs%norbd, energs%ebs, &
+                                iproc, nproc)
           end if
 
           ! Eigenvalues not available, therefore take -.5d0
