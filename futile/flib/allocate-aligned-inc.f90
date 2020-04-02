@@ -5,9 +5,16 @@
     call dict_free(info)
   end if
   if (alignment /=0) then
+    alignment = f_sizeof(d)
+    aligned_size = product(m%shape(1:(m%rank-1)))* &
+                          (m%shape(m%rank)+padding)*f_sizeof(d)
+    ! Pad the size being allocated to be a multiple of the alignment
+    if (MOD(aligned_size, alignment) /= 0) then
+      aligned_size = CEILING(1.0*aligned_size / alignment) * alignment
+    end if
    !  print *, "size", product(m%shape(1:(m%rank-1)))*(m%shape(m%rank)+padding)*f_sizeof(d),&
    !          "align", alignment, "div",product(m%shape(1:(m%rank-1)))*(m%shape(m%rank)+padding)*f_sizeof(d)/alignment
-    p= aligned_alloc(alignment,product(m%shape(1:(m%rank-1)))*(m%shape(m%rank)+padding)*f_sizeof(d))
+    p= aligned_alloc(alignment,aligned_size)
     call c_f_pointer(p, array, int(m%shape(1:m%rank)))
     ierror=0
     include 'allocate-inc.f90'
