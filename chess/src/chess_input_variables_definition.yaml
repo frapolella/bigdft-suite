@@ -135,11 +135,19 @@
      COMMENT: SCALAPACK linear scaling max num procs
      default: 4
  ntpoly:
-   threshold:
-     COMMENT: threshold for flushing small matrix values.
+   threshold_density:
+     COMMENT: threshold for flushing small matrix values of the density matrix.
      RANGE: [0., 1.]
      default: 0.
-   convergence_threshold:
-     COMMENT: threshold for convergence of ntpoly calculation.
+   convergence_density:
+     COMMENT: threshold for convergence of ntpoly purification calculation.
+     RANGE: [0., 1.]
+     default: 1.e-10
+   threshold_overlap:
+     COMMENT: threshold for flushing small matrix values of the overlap matrix.
+     RANGE: [0., 1.]
+     default: 0.
+   convergence_overlap:
+     COMMENT: threshold for convergence of ntpoly overlap inverse calculation.
      RANGE: [0., 1.]
      default: 1.e-10

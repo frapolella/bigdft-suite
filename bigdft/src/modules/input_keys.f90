@@ -247,7 +247,6 @@ module module_input_keys
 
      !> CheSS parameters
      type(dictionary), pointer :: chess_dict
-     ! type(dictionary), pointer :: ntpoly_dict
      type(chess_params) :: cp
 
      !> atomic density matrix requests
@@ -639,6 +638,7 @@ contains
     use PStypes, only: SETUP_VARIABLES,VERBOSITY
     use vdwcorrection, only: vdwcorrection_warnings
     use at_domain, only: domain_geocode
+    use bigpolymodule, only: set_bigpoly_parameters
     implicit none
     !Arguments
     type(input_variables), intent(out) :: in
@@ -707,7 +707,7 @@ contains
 
     !copy the CheSS dictionary
     call dict_copy(src=dict // CHESS, dest=in%chess_dict)
-    ! call dict_copy(src=in%chess_dict // NTPOLY, dest=in%ntpoly_dict)
+    call set_bigpoly_parameters(in%chess_dict // NTPOLY)
 
     ! Add missing pseudo information.
     projr = dict // PERF_VARIABLES // PROJRAD
@@ -2517,7 +2517,6 @@ contains
     nullify(in%PS_dict)
     nullify(in%PS_dict_seq)
     nullify(in%chess_dict)
-    ! nullify(in%ntpoly_dict)
     nullify(in%at_gamma)
     call f_zero(in%calculate_strten)
     call f_zero(in%calculate_magnetic_torque)
@@ -2679,7 +2678,6 @@ contains
     call dict_free(in%PS_dict)
     call dict_free(in%PS_dict_seq)
     call dict_free(in%chess_dict)
-    ! call dict_free(in%ntpoly_dict)
     call dict_free(in%at_gamma)
     call free_geopt_variables(in)
     call free_kpt_variables(in)

@@ -39,52 +39,9 @@ module solversmodule
   private
 
   !> Public routines
-  public :: ntpoly_inverse
   public :: ntpoly_solve
 
   contains
-
-  	!> Invert a matrix using ntpoly.
-    subroutine ntpoly_inverse(inmat, inval, outmat, outval, iproc, nproc)
-      !> Input CheSS sparse matrix type
-      type(sparse_matrix), intent(in):: inmat
-      !> Input CheSS matrix of data.
-      type(matrices), intent(in) :: inval
-      !> Output CheSS sparse matrix type
-      type(sparse_matrix), intent(inout):: outmat
-      !> Output CheSS matrix of data.
-      type(matrices), intent(inout) :: outval
-      !> Process number of the current process.
-      integer, intent(in) :: iproc
-      !> Total processes.
-      integer, intent(in) :: nproc
-      ! Local variables
-      type(matrix_ps) :: ntinmat
-      type(matrix_ps) :: ntoutmat
-      type(solverparameters_t) :: param
-      real(f_double) :: threshold, convergence
-
-      ! Conversion of input matrix.
-      call chess_to_ntpoly(inmat, inval, ntinmat)
-
-      ! Conversion of parameters.
-      param = solverparameters_t()
-      threshold = bigpoly_options//'threshold'
-      param%threshold = real(threshold, ntreal)
-      convergence = bigpoly_options//'convergence_threshold'
-      param%converge_diff = real(convergence, ntreal)
-
-      ! Actual calculation.
-      call invert(ntinmat, ntoutmat, param)
-
-      ! Conversion of output matrix
-      call ntpoly_to_chess(ntoutmat, outmat, outval, iproc, nproc)
-
-      ! Cleanup
-      call destructmatrix(ntinmat)
-      call destructmatrix(ntoutmat)
-      call destructsolverparameters(param)
-    end subroutine ntpoly_inverse
 
     !> Solve for the density matrix using ntpoly.
     subroutine ntpoly_solve(hmat, hval, smat, sval, dmat, dval, &
@@ -125,21 +82,29 @@ module solversmodule
       call chess_to_ntpoly(hmat, hval, nt_hmat)
       call chess_to_ntpoly(smat, sval, nt_smat)
 
-      ! Conversion of parameters.
+      ! Conversion of parameters for the inverse square root.
       param = solverparameters_t()
-      ! threshold = bigpoly_options//'threshold'
-      ! param%threshold = real(threshold, ntreal)
-      ! convergence = bigpoly_options//'convergence_threshold'
-      ! param%converge_diff = real(convergence, ntreal)
-      ! param%be_verbose = .true.
+      threshold = bigpoly_options//'threshold_overlap'
+      param%threshold = real(threshold, ntreal)
+      convergence = bigpoly_options//'convergence_overlap'
+      param%converge_diff = real(convergence, ntreal)
 
-      ! Actual calculation.
+      ! Calculation of Inverse Square Root.
       if (invert_overlap) then
          call inversesquareroot(nt_smat, nt_isq, param)
          call ntpoly_to_chess(nt_isq, smat, isq, iproc, nproc)
       else
          call chess_to_ntpoly(smat, isq, nt_isq)
       end if
+
+      ! Conversion of parameters for purification.
+      param = solverparameters_t()
+      threshold = bigpoly_options//'threshold_density'
+      param%threshold = real(threshold, ntreal)
+      convergence = bigpoly_options//'convergence_density'
+      param%converge_diff = real(convergence, ntreal)
+
+      ! Actual purification
       call trs4(nt_hmat, nt_isq, nel*2, nt_dmat, energy_value_out = ebs, &
                 solver_parameters_in = param)
       call scalematrix(nt_dmat, 2.0_ntreal)
