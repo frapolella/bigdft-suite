@@ -378,7 +378,7 @@ module get_kernel
          call timing(iproc,'constraineddft','OF')
       end if
 
-      if (scf_mode/=LINEAR_FOE .AND. scf_mode/=LINEAR_NTPOLY) then
+      if (scf_mode/=LINEAR_FOE .and. scf_mode/=LINEAR_NTPOLY) then
           if (full_coeffs) then
              ! can't directly do evaltoocc for tmb%orbs due to unititialized variables, so have to copy stuff
              do ispin=1,tmb%linmat%smat(2)%nspin
@@ -442,7 +442,7 @@ module get_kernel
           !    end if
           end if
 
-      else ! foe 
+      else ! foe or ntpoly
 
           !same as for directmin/diag
           ! CDFT: add V*w_ab to Hamiltonian here - assuming ham and weight matrix have the same sparsity...
