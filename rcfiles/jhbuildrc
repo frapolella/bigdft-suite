@@ -30,3 +30,7 @@ module_makeargs['wannier90'] = "F90=gfortran MPIF90=mpif90 LIBS='-llapack -lblas
 module_makeargs['parmetis'] = "config all install prefix=%(prefix)s" % globals() 
 
 module_autogenargs['etsf_io'] += "FCFLAGS='-fPIC'"
+
+module_cmakeargs.update({
+    'ntpoly': "-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER=mpif90 CMAKE_Fortran_FLAGS_RELEASE='-O2 -g -Wall -fbounds-check'"
+})
