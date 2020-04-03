@@ -24,12 +24,12 @@ def env_configuration():
 
 def ntpoly_configuration():
     '''
-    For NTPoly and BigPoly, we need to specify the cmake options.
+    For NTPoly we need to specify the cmake options.
     '''
     from os import getcwd, path
 
     cmake_flags = {}
-    cmake_flags["CMAKE_Fortran_FLAGS_RELEASE"] = fflags()
+    cmake_flags["CMAKE_Fortran_FLAGS_RELEASE"] = "-O2 -fopenmp -mtune=native"
     cmake_flags["FORTRAN_ONLY"] = "YES"
     cmake_flags["CMAKE_Fortran_COMPILER"] = "mpifort"
     cmake_flags["CMAKE_PREFIX_PATH"] = path.join(getcwd(), "install")
