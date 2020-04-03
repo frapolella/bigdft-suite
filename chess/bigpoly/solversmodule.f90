@@ -79,6 +79,8 @@ module solversmodule
       type(solverparameters_t) :: param
       real(f_double) :: threshold, convergence
 
+      call f_routine(id='ntpoly_solve')
+
       ! Conversion of input matrix.
       call chess_to_ntpoly(hmat, hval, nt_hmat)
       call chess_to_ntpoly(smat, sval, nt_smat)
@@ -123,6 +125,8 @@ module solversmodule
       call destructmatrix(nt_isq)
       call destructmatrix(nt_dmat)
       call destructsolverparameters(param)
+
+      call f_release_routine()
     end subroutine ntpoly_solve
 
 end module solversmodule

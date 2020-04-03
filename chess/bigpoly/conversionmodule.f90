@@ -59,7 +59,9 @@ module conversionmodule
       integer :: inner_end
       integer :: iptr
 
+      call f_routine(id='chess_to_ntpoly')
       call f_timing(TCAT_NTPOLY_CTN, 'ON')
+
       ! Convert to a CCS Matrix
       allocate(col_ptr(chess_mat%nfvctr))
       allocate(row_ind(chess_mat%nvctr))
@@ -111,6 +113,7 @@ module conversionmodule
       call destructtripletlist(triplet_list)
 
       call f_timing(TCAT_NTPOLY_CTN, 'OFF')
+      call f_release_routine()
 
     end subroutine chess_to_ntpoly
 
@@ -132,6 +135,7 @@ module conversionmodule
       type(matrix_ldr) :: ntlocald
       integer :: ntproc
 
+      call f_routine(id='ntpoly_to_chess')
       call f_timing(TCAT_NTPOLY_NTC, 'ON')
 
       ! Gather NTPoly matrix on to each process in a dense format.
@@ -153,6 +157,7 @@ module conversionmodule
       call destructmatrix(ntlocald)
 
       call f_timing(TCAT_NTPOLY_NTC, 'OFF')
+      call f_release_routine()
 
     end subroutine ntpoly_to_chess
 
