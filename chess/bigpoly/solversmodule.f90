@@ -33,6 +33,7 @@ module solversmodule
   use squarerootsolversmodule, only : inversesquareroot
   use sparsematrix_base, only : sparse_matrix, matrices
   use sparsematrix_types, only : mp
+  use sparsematrix_timing
   use bigpolymodule, only : bigpoly_options
   use conversionmodule, only : chess_to_ntpoly, ntpoly_to_chess
   implicit none
@@ -91,7 +92,9 @@ module solversmodule
 
       ! Calculation of Inverse Square Root.
       if (invert_overlap) then
+      call f_timing(TCAT_NTPOLY_INV, 'ON')
          call inversesquareroot(nt_smat, nt_isq, param)
+      call f_timing(TCAT_NTPOLY_INV, 'OFF')
          call ntpoly_to_chess(nt_isq, smat, isq, iproc, nproc)
       else
          call chess_to_ntpoly(smat, isq, nt_isq)
@@ -105,8 +108,10 @@ module solversmodule
       param%converge_diff = real(convergence, ntreal)
 
       ! Actual purification
+      call f_timing(TCAT_NTPOLY_PURIFY, 'ON')
       call trs4(nt_hmat, nt_isq, nel*2, nt_dmat, energy_value_out = ebs, &
                 solver_parameters_in = param)
+      call f_timing(TCAT_NTPOLY_PURIFY, 'OFF')
       call scalematrix(nt_dmat, 2.0_ntreal)
 
       ! Conversion of output matrix

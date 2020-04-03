@@ -33,6 +33,7 @@ module conversionmodule
   use sparsematrix_init, only : sparsebigdft_to_ccs
   use sparsematrix_memory, only : DENSE_FULL, sparsematrix_malloc_ptr
   use sparsematrix, only : compress_matrix2
+  use sparsematrix_timing
   implicit none
   private
 
@@ -58,6 +59,7 @@ module conversionmodule
       integer :: inner_end
       integer :: iptr
 
+      call f_timing(TCAT_NTPOLY_CTN, 'ON')
       ! Convert to a CCS Matrix
       allocate(col_ptr(chess_mat%nfvctr))
       allocate(row_ind(chess_mat%nvctr))
@@ -108,6 +110,8 @@ module conversionmodule
       ! Cleanup
       call destructtripletlist(triplet_list)
 
+      call f_timing(TCAT_NTPOLY_CTN, 'OFF')
+
     end subroutine chess_to_ntpoly
 
     !> Convert an ntpoly matrix to CheSS.
@@ -128,6 +132,8 @@ module conversionmodule
       type(matrix_ldr) :: ntlocald
       integer :: ntproc
 
+      call f_timing(TCAT_NTPOLY_NTC, 'ON')
+
       ! Gather NTPoly matrix on to each process in a dense format.
       call gathermatrixtoprocess(ntpolymat, ntlocal, 0)
       call constructmatrixdfroms(ntlocal, ntlocald)
@@ -145,6 +151,8 @@ module conversionmodule
       call f_free_ptr(temp%matrix)
       call destructmatrix(ntlocal)
       call destructmatrix(ntlocald)
+
+      call f_timing(TCAT_NTPOLY_NTC, 'OFF')
 
     end subroutine ntpoly_to_chess
 

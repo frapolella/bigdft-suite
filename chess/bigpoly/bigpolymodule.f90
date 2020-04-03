@@ -23,6 +23,7 @@
 module bigpolymodule
   use futile
   use processgridmodule, only : constructprocessgrid, destructprocessgrid
+  use sparsematrix_timing
   implicit none
   private
 
@@ -39,8 +40,9 @@ module bigpolymodule
     subroutine initialize_bigpoly(comm)
       !> The mpi communicator to initialize on.
       integer, intent(in) :: comm
-
+      call f_timing(TCAT_NTPOLY_INIT, 'ON')
 	    call constructprocessgrid(comm)
+      call f_timing(TCAT_NTPOLY_INIT, 'OFF')
     end subroutine initialize_bigpoly
 
     !> Set the parameters for bigpoly
@@ -53,7 +55,9 @@ module bigpolymodule
 
     !> Cleanup bigpoly after finished.
     subroutine cleanup_bigpoly()
+      call f_timing(TCAT_NTPOLY_FINALIZE, 'ON')
       call destructprocessgrid()
+      call f_timing(TCAT_NTPOLY_FINALIZE, 'OFF')
     end subroutine cleanup_bigpoly
 
 end module bigpolymodule

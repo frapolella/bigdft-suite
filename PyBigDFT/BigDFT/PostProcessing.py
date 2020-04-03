@@ -874,7 +874,6 @@ class BigDFTool(object):
           (scipy.sparse.csc_matrix): the matrix K*S
         """
         from os.path import join, isfile
-        from os import environ
         from BigDFT.Spillage import serial_compute_puritybase
         from scipy.sparse import csc_matrix
         from scipy.io import mmread, mmwrite

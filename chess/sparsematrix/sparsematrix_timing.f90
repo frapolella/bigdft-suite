@@ -43,6 +43,12 @@ module sparsematrix_timing
   integer,public,save :: TCAT_SMAT_HL_DGESV = TIMING_UNINITIALIZED
   integer,public,save :: TCAT_SMAT_HL_DPOTRF = TIMING_UNINITIALIZED
   integer,public,save :: TCAT_SMAT_HL_DPOTRI = TIMING_UNINITIALIZED
+  integer,public,save :: TCAT_NTPOLY_INIT = TIMING_UNINITIALIZED
+  integer,public,save :: TCAT_NTPOLY_CTN = TIMING_UNINITIALIZED
+  integer,public,save :: TCAT_NTPOLY_NTC = TIMING_UNINITIALIZED
+  integer,public,save :: TCAT_NTPOLY_INV = TIMING_UNINITIALIZED
+  integer,public,save :: TCAT_NTPOLY_PURIFY = TIMING_UNINITIALIZED
+  integer,public,save :: TCAT_NTPOLY_FINALIZE = TIMING_UNINITIALIZED
   integer,public,save :: TCAT_SMAT_READ = TIMING_UNINITIALIZED
 
   !> Public routines
@@ -60,6 +66,7 @@ module sparsematrix_timing
       character(len=*), parameter :: smat_comm = 'sparse matrix communications'
       character(len=*), parameter :: cme = 'chebyshev matrix expansion'
       character(len=*), parameter :: smat_blaslapack = 'BLAS / LAPACK'
+      character(len=*), parameter :: smat_ntpoly = 'NTPOLY'
       character(len=*), parameter :: smat_io = 'sparse matrix I/O'
   
   
@@ -69,6 +76,7 @@ module sparsematrix_timing
       call f_timing_category_group(smat_comm, 'sparse matrix communications')
       call f_timing_category_group(cme, 'chebyshev matrix expansion')
       call f_timing_category_group(smat_blaslapack, 'BLAS/LAPACK')
+      call f_timing_category_group(smat_ntpoly, 'NTPOLY')
       call f_timing_category_group(smat_io, 'sparse matrix I/O')
   
       ! Define the timing categories
@@ -80,10 +88,12 @@ module sparsematrix_timing
       ! Low level timings
       call f_timing_category('Sparse matrix compression', smat_manip, &
            '(un)compression of sparse matrices', TCAT_SMAT_COMPRESSION)
-      call f_timing_category('Sparse matrix compression communication', smat_comm, &
-           '(un)compression communication of sparse matrices', TCAT_SMAT_COMPRESSION_COMMUNICATION)
+      call f_timing_category('Sparse matrix compression communication', &
+           smat_comm, '(un)compression communication of sparse matrices', &
+           TCAT_SMAT_COMPRESSION_COMMUNICATION)
       call f_timing_category('Sparse matrix transformation', smat_manip, &
-           'sparsity pattern transformation of sparse matrices', TCAT_SMAT_TRANSFORMATION)
+           'sparsity pattern transformation of sparse matrices', &
+           TCAT_SMAT_TRANSFORMATION)
       call f_timing_category('Sparse matrix multiplication', smat_manip, &
            'sparse matrix matrix multiplication', TCAT_SMAT_MULTIPLICATION)
 
@@ -120,6 +130,20 @@ module sparsematrix_timing
            '(Sca)LAPACK DPOTRF', TCAT_SMAT_HL_DPOTRF)
       call f_timing_category('DPOTRI', smat_blaslapack, &
            '(Sca)LAPACK DPOTRI', TCAT_SMAT_HL_DPOTRI)
+
+      ! NTPoly Timing
+      call f_timing_category('NTPoly Init', smat_ntpoly, &
+           'Setup of the NTPoly process grid', TCAT_NTPOLY_INIT)
+      call f_timing_category('CheSS to NTPoly', smat_ntpoly, & 
+           'Redistrubition of a CheSS matrix to NTPoly', TCAT_NTPOLY_CTN)
+      call f_timing_category('NTPoly to CheSS', smat_ntpoly, &
+           'Redistrubition of an NTPoly matrix to CheSS', TCAT_NTPOLY_NTC)
+      call f_timing_category('NTPoly Invert', smat_ntpoly, &
+           'NTPoly inversion of the overlap.', TCAT_NTPOLY_INV)
+      call f_timing_category('NTPoly Purify', smat_ntpoly, &
+           'NTPoly density matrix purification.', TCAT_NTPOLY_PURIFY)
+      call f_timing_category('NTPoly Finalize', smat_ntpoly, & 
+           'Cleanup of the NTPoly process grid', TCAT_NTPOLY_FINALIZE)
   
     end subroutine sparsematrix_initialize_timing_categories
 
@@ -131,7 +155,6 @@ module sparsematrix_timing
       use dictionaries
       implicit none
       !calling arguments
-      !integer,intent(in) :: iproc, nproc
       type(dictionary), pointer :: dict_info
  
       call dict_init(dict_info)
