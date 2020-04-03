@@ -118,10 +118,9 @@ AX_LINALG()
 
 dnl Agregate all the optional libs.
 LIB_CHESS_DEPS="$LIB_ATLAB_LIBS"
-LIB_CHESS_DEPS="$LIB_CHESS_DEPS -lNTPoly"
 dnl if the futile libraries are dynamic add the dependencies
 if test $ax_FUTILE_static != "yes" ; then
-  LIB_CHESS_DEPS="$LIB_CHESS_DEPS $LIBCUDA_LIBS $LINALG_LIBS $MPI_LDFLAGS $MPI_LIBS"
+  LIB_CHESS_DEPS="$LIB_CHESS_DEPS  -lNTPoly $LIBCUDA_LIBS $LINALG_LIBS $MPI_LDFLAGS $MPI_LIBS"
 fi
 LIB_CHESS_PKG=""
 if test $ax_build_dynamic != "yes" ; then
