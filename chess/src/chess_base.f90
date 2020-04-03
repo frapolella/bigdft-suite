@@ -70,6 +70,7 @@ module chess_base
   !> Parameters
   character(len=*),parameter :: FOE_PARAMETERS         = "foe"
   character(len=*),parameter :: LAPACK_PARAMETERS      = "lapack"
+  character(len=*),parameter :: NTPOLY_PARAMETERS      = "ntpoly"
 
   character(len=*),parameter :: EF_INTERPOL_DET        = "ef_interpol_det"
   character(len=*),parameter :: EF_INTERPOL_CHARGEDIFF = "ef_interpol_chargediff"
@@ -310,6 +311,7 @@ module chess_base
           case default
               call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
           end select
+      case(NTPOLY_PARAMETERS)
       case default
           call yaml_warning("unknown input key '" // trim(level) // "'")
       end select
