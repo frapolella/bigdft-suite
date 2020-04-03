@@ -1048,7 +1048,8 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
 
   ! Mix the density.
   if (input%lin%scf_mode==LINEAR_MIXDENS_SIMPLE .or. &
-      input%lin%scf_mode==LINEAR_FOE input%lin%scf_mode==LINEAR_NTPOLY) then
+      input%lin%scf_mode==LINEAR_FOE .or. &
+      input%lin%scf_mode==LINEAR_NTPOLY) then
       if (input%lin%mixing_after_inputguess==1) then
          !!if (input%experimental_mode) then
          !!    !if (iproc==0) write(*,*) 'WARNING: TAKE 1.d0 MIXING PARAMETER!'
