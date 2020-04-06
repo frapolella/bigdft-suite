@@ -83,7 +83,6 @@ module solversmodule
 
       ! Conversion of input matrix.
       call chess_to_ntpoly(hmat, hval, nt_hmat)
-      call chess_to_ntpoly(smat, sval, nt_smat)
 
       ! Conversion of parameters for the inverse square root.
       param = solverparameters_t()
@@ -94,12 +93,13 @@ module solversmodule
 
       ! Calculation of Inverse Square Root.
       if (invert_overlap) then
-      call f_timing(TCAT_NTPOLY_INV, 'ON')
+         call chess_to_ntpoly(smat, sval, nt_smat)
+         call f_timing(TCAT_NTPOLY_INV, 'ON')
          call inversesquareroot(nt_smat, nt_isq, param)
-      call f_timing(TCAT_NTPOLY_INV, 'OFF')
-         call ntpoly_to_chess(nt_isq, smat, isq, iproc, nproc)
+         call f_timing(TCAT_NTPOLY_INV, 'OFF')
+         call ntpoly_to_chess(nt_isq, dmat, isq, iproc, nproc)
       else
-         call chess_to_ntpoly(smat, isq, nt_isq)
+         call chess_to_ntpoly(dmat, isq, nt_isq)
       end if
 
       ! Conversion of parameters for purification.
