@@ -867,6 +867,7 @@ contains
     else
        npoints = cplex * nfft
        ishift  = 0
+       ioffset = 0
     end if
 
     if (opt_denpot == 0 .or. opt_denpot == 1) then

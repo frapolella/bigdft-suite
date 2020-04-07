@@ -5,7 +5,7 @@
 !!    This file is distributed under the terms of the
 !!    GNU General Public License, see ~/COPYING file
 !!    or http://www.gnu.org/copyleft/gpl.txt .
-!!    For the list of contributors, see ~/AUTHORS 
+!!    For the list of contributors, see ~/AUTHORS
 
 
 !> CDFT: calculates the weight matrix w_ab via the expression S^1/2PS^1/2, where S is the overlap of the whole system
@@ -93,7 +93,7 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
 
   call f_routine(id='calculate_weight_matrix_lowdin')
 
-  !if (cdft_orb(1) == 0) 
+  !if (cdft_orb(1) == 0)
   call allocate_matrices(tmb%linmat%smat(3), allocate_full=.true., matname='inv_ovrlp', mat=inv_ovrlp(1))
 
   if (calculate_overlap_matrix) then
@@ -463,9 +463,9 @@ end subroutine calculate_weight_matrix_lowdin
         integer, intent(out) :: iorb
         type(fragmentInputParameters),intent(in) :: input_frag
         type(system_fragment), dimension(input_frag%nfrag_ref), intent(in) :: ref_frags
- 
+
         integer :: ifrag_ref, ihomo
-        
+
         ifrag_ref = input_frag%frag_index(ifrag)
         ihomo = ceiling(ref_frags(ifrag_ref)%nelec/2.0d0)
         ! HOMO, HOMO-1...

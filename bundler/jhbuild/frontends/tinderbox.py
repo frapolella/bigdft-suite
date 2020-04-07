@@ -20,17 +20,14 @@
 import os
 import time
 import subprocess
-import locale
 import logging
-import codecs
 import sys
 
-from jhbuild.main import _encoding
 from jhbuild.utils import cmds
-from jhbuild.utils import sysid
+from jhbuild.utils import sysid, _, open_text
 from jhbuild.errors import CommandError, FatalError
-import buildscript
-import commands
+from jhbuild.utils.compat import string_types
+from . import buildscript
 
 index_header = '''<html>
   <head>
@@ -135,8 +132,7 @@ buildlog_footer = '''
 '''
 
 def escape(string):
-    if type(string) is not unicode:
-        string = unicode(string, _encoding, 'replace')
+    assert isinstance(string, string_types)
     string = string.replace('&', '&amp;').replace('<','&lt;').replace(
             '>','&gt;').replace('\n','<br/>').replace(
             '\t','&nbsp;&nbsp;&nbsp;&nbsp;')
@@ -163,8 +159,6 @@ class TinderboxBuildScript(buildscript.BuildScript):
             os.makedirs(self.outputdir)
 
         os.environ['TERM'] = 'dumb'
-
-        self.charset = _encoding
 
     def timestamp(self):
         tm = time.time()
@@ -202,7 +196,7 @@ class TinderboxBuildScript(buildscript.BuildScript):
             print_args['cwd'] = os.getcwd()
 
         self.modulefp.write('<pre>')
-        if isinstance(command, (str, unicode)):
+        if isinstance(command, string_types):
             kws['shell'] = True
             print_args['command'] = command
         else:
@@ -219,7 +213,7 @@ class TinderboxBuildScript(buildscript.BuildScript):
                 raise FatalError(_('%(configuration_variable)s invalid key'
                                    ' %(key)s' % \
                                    {'configuration_variable' :
-                                        '\'print_command_pattern\'',
+                                    '\'print_command_pattern\'',
                                     'key' : e}))
 
         kws['stdin'] = subprocess.PIPE
@@ -227,19 +221,21 @@ class TinderboxBuildScript(buildscript.BuildScript):
         kws['stderr'] = subprocess.PIPE
         if hint == 'cvs':
             def format_line(line, error_output, fp=self.modulefp):
-                if line[-1] == '\n': line = line[:-1]
+                if line[-1] == '\n':
+                    line = line[:-1]
                 if line.startswith('C '):
                     fp.write('<span class="conflict">%s</span>\n'
-                                        % escape(line))
+                             % escape(line))
                 else:
                     fp.write('%s\n' % escape(line))
             kws['stderr'] = subprocess.STDOUT
         else:
             def format_line(line, error_output, fp=self.modulefp):
-                if line[-1] == '\n': line = line[:-1]
+                if line[-1] == '\n':
+                    line = line[:-1]
                 if error_output:
                     fp.write('<span class="error">%s</span>\n'
-                                        % escape(line))
+                             % escape(line))
                 else:
                     fp.write('%s\n' % escape(line))
 
@@ -286,12 +282,12 @@ class TinderboxBuildScript(buildscript.BuildScript):
             buildplatform += '<tr><th align="left">%s</th><td>%s</td></tr>\n' \
                              % (key, val)
         buildplatform += '</table>\n'
-        
-        self.indexfp = codecs.open(os.path.join(self.outputdir, 'index.html'),
-                'w', encoding=self.charset, errors='xmlcharrefreplace')
+
+        self.indexfp = open_text(os.path.join(self.outputdir, 'index.html'),
+                'w', encoding='utf-8', errors='xmlcharrefreplace')
 
         self.indexfp.write(index_header % { 'buildplatform': buildplatform,
-                                            'charset': self.charset })
+                                            'charset': 'UTF-8' })
         self.indexfp.flush()
 
     def end_build(self, failures):
@@ -317,16 +313,16 @@ class TinderboxBuildScript(buildscript.BuildScript):
                            '<td><a href="%s">%s</a></td>'
                            '<td>\n' % (self.timestamp(), self.modulefilename,
                                        module))
-        self.modulefp = codecs.open(
+        self.modulefp = open_text(
                 os.path.join(self.outputdir, self.modulefilename), 'w',
-                encoding=self.charset, errors='xmlcharrefreplace')
+                encoding='utf-8', errors='xmlcharrefreplace')
 
         for handle in logging.getLogger().handlers:
             if isinstance(handle, logging.StreamHandler):
                 handle.stream = self.modulefp
 
         self.modulefp.write(buildlog_header % { 'module': module,
-                                                'charset': self.charset })
+                                                'charset': 'UTF-8' })
     def end_module(self, module, failed):
         if failed:
             self.message('Failed')
@@ -348,7 +344,7 @@ class TinderboxBuildScript(buildscript.BuildScript):
                     raise FatalError(_('%(configuration_variable)s invalid key'
                                        ' %(key)s' % \
                                        {'configuration_variable' :
-                                            '\'help_website\'',
+                                        '\'help_website\'',
                                         'key' : e}))
 
             self.indexfp.write('<td class="failure">failed%s</td>\n' %
@@ -386,7 +382,7 @@ class TinderboxBuildScript(buildscript.BuildScript):
         self.triedcheckout = None
 
         if (self.modulefp and self.config.help_website and
-            self.config.help_website[0] and self.config.help_website[1]):
+                self.config.help_website[0] and self.config.help_website[1]):
             try:
                 help_url = self.config.help_website[1] % \
                                {'module' : module.name}
@@ -403,7 +399,7 @@ class TinderboxBuildScript(buildscript.BuildScript):
                 raise FatalError(_('%(configuration_variable)s invalid key'
                                    ' %(key)s' % \
                                    {'configuration_variable' :
-                                        '\'help_website\'',
+                                    '\'help_website\'',
                                     'key' : e}))
         return 'fail'
 

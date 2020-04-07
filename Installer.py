@@ -109,6 +109,9 @@ ACTIONS={'build':
 #actions which need rcfile to be executed
 NEEDRC=['build','dist','dry_run','startover','buildone']
 
+#actions which do not need Makefile creation
+NOMAKEFILE=['autogen','dry_run']
+
 TARGETS={
     'bigdft': ['bin','bigdft'],
     'spred': ['bin','mhgps'],
@@ -134,14 +137,17 @@ class BigDFTInstaller():
     m4_re=['^AX_','CHECK_PYTHON','PKG_CHECK_MODULES'] #regular expressions to identify proprietary macros
     def __init__(self,action,package,rcfile,conditions,verbose,quiet,yes):
         import os
+        from sys import executable as pythonpath
         self.action=action    #Action to be performed
         self.conditions = ['testing'] if conditions is None else conditions
         self.package=package  #Package
         self.yes=yes      #Ask a question
+        #the position of the script
+        self.scriptpath = __file__
         #look where we are
-        self.srcdir = os.path.abspath(os.path.dirname(__file__))
+        self.srcdir = os.path.abspath(os.path.dirname(self.scriptpath))
         if self.srcdir == '': self.srcdir='.'
-	    #look the builddir
+        #look the builddir
         self.builddir=os.getcwd()
         #look if we are building from a branch
         bigdftdir=os.path.join(self.srcdir,'bigdft')
@@ -151,7 +157,7 @@ class BigDFTInstaller():
         #To be done BEFORE any exit instruction in __init__ (get_rcfile)
         self.time0 = None
 
-        if os.path.abspath(self.srcdir) == os.path.abspath(self.builddir) and self.action not in ['autogen','dry_run']:
+        if os.path.abspath(self.srcdir) == os.path.abspath(self.builddir) and self.action not in NOMAKEFILE:
             print(50*'-')
             print("ERROR: BigDFT Installer works better with a build directory different from the source directory, install from another directory")
             print("SOLUTION: Create a separate directory and invoke this script from it")
@@ -163,7 +169,7 @@ class BigDFTInstaller():
         self.get_rcfile(rcfile)
 
         #jhbuild script
-        self.jhb=os.path.join(self.srcdir,'bundler/jhbuild.py ')
+        self.jhb=pythonpath+' '+os.path.join(self.srcdir,'bundler/jhbuild.py ')
         if self.rcfile != '': self.jhb += '-f '+self.rcfile
 
         #conditions to be added
@@ -177,7 +183,7 @@ class BigDFTInstaller():
         self.print_present_configuration()
 
         #now get the list of modules that has to be treated with the given command
-        self.modulelist=self.get_output(self.jhb + LIST+self.package).split(b'\n')
+        self.modulelist=self.get_output(self.jhb + LIST+self.package).split('\n')
         print(" List of modules to be treated:",self.modulelist)
 
         #then choose the actions to be taken
@@ -245,10 +251,10 @@ class BigDFTInstaller():
             print('No valid configuration file provided and '+BIGDFT_CFG+' variable not present, exiting...')
             exit(1)
 
-    def __dump(self,*msg):
-        if self.verbose:
+    def __dump(self,*msg, **kwargs):
+        if self.verbose and kwargs.get('verbose',True):
             for m in msg:
-                print(m)
+                print (m)
 
     def print_present_configuration(self):
         import  os
@@ -285,12 +291,13 @@ class BigDFTInstaller():
     def selected(self,l):
         return [val for val in l if val in self.modulelist]
 
-    def jhbuildaction(self, action, target):
+    def jhbuildaction(self, action, target, options=''):
         "Call jhbuild to do action on target."
         import os
-        ret = os.system(self.jhb + action + target)
+        command = action + target +options
+        ret = os.system(self.jhb + command)
         if (ret != 0):
-            raise RuntimeError('JHBuild failed to complete ' + action)
+            raise RuntimeError('JHBuild failed to complete :' + command )
 
     def shellaction(self,path,modules,action,hidden=False):
         "Perform a shell action, dump also the result if verbose is True."
@@ -318,13 +325,16 @@ class BigDFTInstaller():
                 sys.stdout.write('Cannot perform action "'+action+'" on module "'+mod+'" directory not present in the build.\n')
             sys.stdout.flush()
 
-    def get_output(self,cmd):
+    def get_output(self,cmd,verbose=True):
         import subprocess
-        self.__dump('executing:',cmd)
-        proc=subprocess.Popen(cmd,stdout=subprocess.PIPE,shell=True)
+        self.__dump('executing:',cmd,verbose = verbose)
+        # note the use of universal_newlines
+        # in python3, this forces the output to plain text instead of binary.
+        # this poorly named parameter was aliased as "text" in version 3.7
+        proc=subprocess.Popen(cmd,stdout=subprocess.PIPE,shell=True,universal_newlines=True)
         (out, err) = proc.communicate()
-        self.__dump("program output:", out)
-        return out.rstrip(b'\n')
+        self.__dump("program output:", out,verbose = verbose or len(out) > 0)
+        return out
 
     def removefile(self,pattern,dirname,names):
         "Delete the files matching the pattern"
@@ -401,7 +411,7 @@ class BigDFTInstaller():
         for f in filelist:
             test=os.path.join(dest,os.path.basename(f))
             if os.path.isfile(test):
-                if len(self.get_output('diff -q '+f+' '+test)) == 0: continue
+                if len(self.get_output('diff -q '+f+' '+test,verbose = False)) == 0: continue
             try:
                 shutil.copy(f,dest)
             except:
@@ -422,7 +432,8 @@ class BigDFTInstaller():
             #now copy the files, overwriting the previously existing ones
             for d in self.get_m4_dir(mod):
                 self.copyfiles(files,os.path.join(self.srcdir,mod,d))
-        self.jhbuildaction(SETUP, self.package)
+            self._setupone(mod)
+        #self.jhbuildaction(SETUP, self.package)
         #self.shellaction(self.srcdir,self.modulelist,'autoreconf -fi')
 
     def check(self):
@@ -450,14 +461,11 @@ class BigDFTInstaller():
         import os
         #in the case of a nonbranch case, like a dist build, force checkout
         #should the make would not work
-        if self.branch:
-            co=''
-        else:
-            co=' -C'
+        co = '' if self.branch else ' -C'
         if (self.verbose):
-            self.jhbuildaction(BUILD, self.package+co)
+            self.jhbuildaction(BUILD, self.package,options = co)
         else:
-            self.jhbuildaction(TINDERBOX, self.package+co)
+            self.jhbuildaction(TINDERBOX, self.package, options = co)
 
     def _wipeout(self,mod):
         import shutil
@@ -466,8 +474,8 @@ class BigDFTInstaller():
 
     def _cleanone(self,mod):
         import os
-        self.get_output(self.jhb+UNINSTALL+mod)
-        self.get_output(self.jhb+CLEANONE+mod)
+        self.jhbuildaction(UNINSTALL, mod)
+        self.jhbuildaction(CLEANONE, mod)
         #here we should eliminate residual .mod files
         os.path.walk(mod,self.removefile,"*.mod")
         os.path.walk(mod,self.removefile,"*.MOD")
@@ -486,11 +494,13 @@ class BigDFTInstaller():
             self._cleanone(mod)
 
     def _buildone(self,mod):
-        startat=' -t '
         print('Resetting: ',mod)
-        self.get_output(self.jhb+SETUP+mod+startat+mod)
+        self._setupone(mod)
         print('Building: ',mod)
-        self.get_output(self.jhb+BUILDONE+mod)
+        self.jhbuildaction(BUILDONE,mod)
+
+    def _setupone(self,mod):
+        self.jhbuildaction(SETUP,mod,options=' -t '+mod)
 
     def startover(self):
         "Wipe files in the makemodules directory"
@@ -544,7 +554,7 @@ all: build
         for a in ACTIONS:
             sflist.append(a+':  ')
             sflist.append('\t'+
-                          os.path.abspath(__file__)+' '+a+' '+self.package+' -y')
+                          os.path.abspath(self.scriptpath)+' '+a+' '+self.package+' -y')
         mkfile=open(MKFILE,'w')
         for item in sflist:
             mkfile.write("%s\n" % item)
@@ -622,7 +632,7 @@ all: build
                       exit(1)
         except:
             print('Goodbye...')
-        self.makefile_dump() #temporary
+        if self.action not in NOMAKEFILE: self.makefile_dump() #temporary
 
 if __name__ == '__main__':
     #import the uniparse module
@@ -674,7 +684,7 @@ if __name__ == '__main__':
     if args.configure_line is not None:
       cfg=''
       for i in args.configure_line:
-          if i is not None: cfg+='"'+i+'" '
+        if i is not None: cfg+=i+' '
       #scratch the BIGDFT_CFG environment variable
       import os
       os.environ[BIGDFT_CFG]=cfg

@@ -16,12 +16,13 @@ module smpi_shared
 !    stop "trying to SMPI run shared allocations without --enable-simgrid-shared"
     end function smpi_shared_malloc
 
-    pure subroutine smpi_shared_free(p) bind(C, name='free')!'malloc')
-    use, intrinsic :: iso_c_binding, only: c_ptr
+    pure subroutine smpi_shared_free(p) bind(C, name='mybindfree')!'malloc')
+    use f_precisions, only: f_address
       implicit none
-    type(c_ptr), intent(in), value :: p
+    integer(f_address), intent(in) :: p
 !    stop "trying to SMPI run shared allocations without --enable-simgrid-shared"
     end subroutine smpi_shared_free
     
   end interface
 end module smpi_shared
+

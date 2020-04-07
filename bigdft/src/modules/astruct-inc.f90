@@ -86,11 +86,11 @@
             energy = UNINITIALIZED(energy)
             if (ierrsfx /= 0) then
                read(line,*, iostat = ierrsfx) iat
-               write(units_str, "(A)") "bohr"
+               write(units_str, "(A)") "angstroem"
                if (f_err_raise((ierrsfx /= 0), "Missing number of atoms on line 1 of '" &
                     & // trim(filename)//"'.",err_id=BIGDFT_INPUT_FILE_ERROR)) return
                if (bigdft_mpi%iproc==0) call yaml_warning('No units specified in the xyz input file.'//&
-                    ' Atomic Units are assumed implicitly. If convergence problems arise check this.')
+                    ' angstroems are assumed implicitly. If convergence problems arise check this.')
             end if
          end if
       else

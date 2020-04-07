@@ -17,13 +17,15 @@
 # along with this program; if not, write to the Free Software
 # Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 
-import sys
+from __future__ import print_function
+
 import time
 
 from optparse import make_option
 
 import jhbuild.moduleset
 import jhbuild.frontends
+from jhbuild.utils import uprint, N_, _
 from jhbuild.errors import FatalError
 from jhbuild.commands import Command, register_command
 from jhbuild.modtypes import MetaModule
@@ -146,6 +148,6 @@ class cmd_info(Command):
         if before:
             uprint(_('Before:'), ', '.join(before))
 
-        print
+        print()
 
 register_command(cmd_info)

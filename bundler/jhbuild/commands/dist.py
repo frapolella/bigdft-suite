@@ -23,7 +23,7 @@ import jhbuild.moduleset
 import jhbuild.frontends
 from jhbuild.errors import UsageError, FatalError
 from jhbuild.commands import Command, register_command
-
+from jhbuild.utils import N_, _
 
 class cmd_dist(Command):
     doc = _('Create tar packages for all modules')

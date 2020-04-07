@@ -572,7 +572,7 @@ subroutine G_PoissonSolver(iproc,nproc,planes_comm,iproc_inplane,inplane_comm,nc
   !write(*,*) 'nthread', nthread
   zw = f_malloc((/ 1.to.2,1.to.ncache/4,1.to.2,0.to.nthread-1 /),id='zw')
   zt = f_malloc((/ 1.to.2,1.to.lzt/n3pr1,1.to.n1p,0.to.nthread-1 /),id='zt')
-    
+
   ithread = 0
   !$omp parallel num_threads(nthread) &
   !$omp default(shared)&
@@ -667,7 +667,7 @@ subroutine G_PoissonSolver(iproc,nproc,planes_comm,iproc_inplane,inplane_comm,nc
   gflops_fft=gflops_fft+5*2*maxIter*(real(n2dimp/n3pr1*n1,f_double)*log(real(n1,f_double))+&
        real(n1p/n3pr1*n2,f_double)*log(real(n2,f_double)))
   gflops_fft=gflops_fft+2*f_size(pot)
-  
+
   strten_omp=0
 
   !$omp do schedule(static)
@@ -843,7 +843,7 @@ subroutine G_PoissonSolver(iproc,nproc,planes_comm,iproc_inplane,inplane_comm,nc
                      n1dim,md2,nd3,nproc,zw(1,1,inzee,ithread),zmpi2)
              else
                 call G_unmpiswitch_downcorn2(j3,nfft,Jp2stf,J2stf,lot,n1,&
-                     n1dim,md2,nd3,n3pr1,n3pr2,zw(1,1,inzee,ithread),zmpi1)  
+                     n1dim,md2,nd3,n3pr1,n3pr2,zw(1,1,inzee,ithread),zmpi1)
              endif
              ! output: I1,J2,j3,Jp2,(jp3)
           end do
@@ -1542,7 +1542,7 @@ subroutine multkernel(nd1,nd2,n1,n2,lot,nfft,jS,pot,zw)
      !isign=(j1/(n1/2+2))
      !j1=(1-2*isign)*j1+isign*(n1+2) !n1/2+1-abs(n1/2+2-jS-i1)
      j1=j1+(j1/(n1/2+2))*(n1+2-2*j1)
-     
+
      !!     j1=n1/2+1-abs(n1/2+2-jS-j)!this stands for j1=min(jS-1+j,n1+3-jS-j)
 !!$     if (abs(zw(1,j,1)) > 1.d-10) then
 !!$        print *,'helloX',j,1,p_index(j1,n1),p_index(1,n2),zw(1,j,1)
@@ -1571,7 +1571,7 @@ subroutine multkernel(nd1,nd2,n1,n2,lot,nfft,jS,pot,zw)
            !  write(*,*) 'Im[zw(i2=', i2, ')] = ', zw(2,j,i2)
         end do
      end do
-     
+
   else
      !print *,'here',js,pot(i_index(3,n1)+1,i_index(3,n2)+1),&
      !     pot(i_index(3,n1)+1,i_index(-3,n2)+1)
@@ -1608,7 +1608,7 @@ subroutine multkernel(nd1,nd2,n1,n2,lot,nfft,jS,pot,zw)
         end do
      end do
   end if
-  
+
 
   !case i2=n2/2+1
   do j=1,nfft
@@ -2249,7 +2249,7 @@ END SUBROUTINE unscramble_pack
 !!$     J2stf=1
 !!$     ! transform along x axis
 !!$     lot=ncache/(4*n1)
-!!$     
+!!$
 !!$     do j=1,n2dimp/n3pr1,lot
 !!$        nfft=min(j+(lot-1), n2dimp/n3pr1) -j +1
 !!$
@@ -2371,7 +2371,7 @@ END SUBROUTINE unscramble_pack
 !!$                     n1dim,md2,nd3,nproc,zw(1,1,inzee,ithread),zmpi2)
 !!$             else
 !!$                call G_unmpiswitch_downcorn2(j3,nfft,Jp2stf,J2stf,lot,n1,&
-!!$                     n1dim,md2,nd3,n3pr1,n3pr2,zw(1,1,inzee,ithread),zmpi1)  
+!!$                     n1dim,md2,nd3,n3pr1,n3pr2,zw(1,1,inzee,ithread),zmpi1)
 !!$             endif
 !!$             ! output: I1,J2,j3,Jp2,(jp3)
 !!$          end do
@@ -2588,7 +2588,7 @@ subroutine P_multkernel_NO(nd1,nd2,n1,n2,n3,lot,nfft,jS,pot,zw,j3,mesh,offset,sc
       integer :: p
       p=i-(i/(n/2+2))*n-1
     end function p
-    
+
     subroutine internal_loop()
       implicit none
       j1=i1+jS-1

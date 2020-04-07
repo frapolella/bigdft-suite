@@ -1,4 +1,5 @@
 .. _pybigdft_tutorials:
+
 (Py)BigDFT Tutorials
 ====================
 
@@ -18,6 +19,7 @@ package offers to ease the extraction of scientific data.
    tutorials/CalculatorsExamples.ipynb
    tutorials/Datasets.ipynb
    tutorials/Tutorial-CH4.ipynb
+   tutorials/Tutorial-CH4_aiida.ipynb
 
 * Examining and postpocessing the output
 

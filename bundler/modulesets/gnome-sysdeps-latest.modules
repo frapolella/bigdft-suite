@@ -28,10 +28,22 @@
     </systemdependencies>
   </systemmodule>
 
+  <systemmodule id="asciidoc">
+    <branch repo="system"/>
+    <systemdependencies>
+      <dep type="path" name="a2x"/>
+    </systemdependencies>
+  </systemmodule>
+
   <systemmodule id="avahi">
     <pkg-config>avahi-gobject.pc</pkg-config>
     <branch repo="system"
             version="0.6.31"/>
+  </systemmodule>
+
+  <systemmodule id="bash-completion">
+    <pkg-config>bash-completion.pc</pkg-config>
+    <branch repo="system"/>
   </systemmodule>
 
   <systemmodule id="bison">
@@ -110,6 +122,13 @@
     <branch repo="system" version="1.4"/>
     <systemdependencies>
       <dep type="path" name="cups-config"/>
+    </systemdependencies>
+  </systemmodule>
+
+  <systemmodule id="cvt">
+    <branch repo="system"/>
+    <systemdependencies>
+      <dep type="path" name="cvt"/>
     </systemdependencies>
   </systemmodule>
 
@@ -252,11 +271,6 @@
   <systemmodule id="fuse">
     <pkg-config>fuse.pc</pkg-config>
     <branch repo="system" version="2.8.0"/>
-  </systemmodule>
-
-  <systemmodule id="fwupdate">
-    <pkg-config>fwup.pc</pkg-config>
-    <branch repo="system" version="5"/>
   </systemmodule>
 
   <systemmodule id="gbm">
@@ -503,27 +517,33 @@
     <systemdependencies>
       <dep type="c_include" name="clang-c/Index.h">
         <!-- Debian. FIXME: This is definitely broken. https://bugzilla.gnome.org/show_bug.cgi?id=781872 -->
-        <altdep type="path" name="llvm-config-7"/>
-        <altdep type="path" name="llvm-config-6.0"/>
-        <altdep type="path" name="llvm-config-5.0"/>
-        <altdep type="path" name="llvm-config-4.0"/>
-        <altdep type="path" name="llvm-config-3.9"/>
-        <altdep type="path" name="llvm-config-3.8"/>
-        <altdep type="path" name="llvm-config-3.7"/>
-        <altdep type="path" name="llvm-config-3.6"/>
-        <altdep type="path" name="llvm-config-3.5"/>
-        <altdep type="path" name="llvm-config-3.4"/>
+        <altdep type="c_include" name="../lib/llvm-10/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../lib/llvm-9/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../lib/llvm-8/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../lib/llvm-7/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../lib/llvm-6.0/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../lib/llvm-5.0/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../lib/llvm-4.0/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../lib/llvm-3.9/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../lib/llvm-3.8/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../lib/llvm-3.7/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../lib/llvm-3.6/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../lib/llvm-3.5/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../lib/llvm-3.4/include/clang-c/Index.h"/>
         <!-- FreeBSD -->
-        <altdep type="path" name="llvm-config60"/>
-        <altdep type="path" name="llvm-config50"/>
-        <altdep type="path" name="llvm-config40"/>
-        <altdep type="path" name="llvm-config39"/>
-        <altdep type="path" name="llvm-config38"/>
-        <altdep type="path" name="llvm-config37"/>
-        <altdep type="path" name="llvm-config36"/>
-        <altdep type="path" name="llvm-config35"/>
-        <altdep type="path" name="llvm-config34"/>
-        <altdep type="path" name="llvm-config-devel"/>
+        <altdep type="c_include" name="../llvm90/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../llvm80/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../llvm70/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../llvm60/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../llvm50/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../llvm40/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../llvm39/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../llvm38/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../llvm37/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../llvm36/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../llvm35/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../llvm34/include/clang-c/Index.h"/>
+        <altdep type="c_include" name="../llvm-devel/include/clang-c/Index.h"/>
       </dep>
     </systemdependencies>
   </systemmodule>
@@ -542,12 +562,6 @@
     <pkg-config>libhangul.pc</pkg-config>
     <branch repo="system"
             version="0.1.0"/>
-  </systemmodule>
-
-  <systemmodule id="libical">
-    <pkg-config>libical.pc</pkg-config>
-    <branch repo="system"
-            version="2.0"/>
   </systemmodule>
 
   <systemmodule id="libmusicbrainz">
@@ -917,6 +931,9 @@
     <systemdependencies>
       <dep type="c_include" name="llvm-c/Core.h">
         <!-- Debian -->
+        <altdep type="c_include" name="llvm-c-10/llvm-c/Core.h"/>
+        <altdep type="c_include" name="llvm-c-9/llvm-c/Core.h"/>
+        <altdep type="c_include" name="llvm-c-8/llvm-c/Core.h"/>
         <altdep type="c_include" name="llvm-c-7/llvm-c/Core.h"/>
         <altdep type="c_include" name="llvm-c-6.0/llvm-c/Core.h"/>
         <altdep type="c_include" name="llvm-c-5.0/llvm-c/Core.h"/>
@@ -928,6 +945,9 @@
         <altdep type="c_include" name="llvm-c-3.5/llvm-c/Core.h"/>
         <altdep type="c_include" name="llvm-c-3.4/llvm-c/Core.h"/>
         <!-- FreeBSD -->
+        <altdep type="c_include" name="../llvm90/include/llvm-c/Core.h"/>
+        <altdep type="c_include" name="../llvm80/include/llvm-c/Core.h"/>
+        <altdep type="c_include" name="../llvm70/include/llvm-c/Core.h"/>
         <altdep type="c_include" name="../llvm60/include/llvm-c/Core.h"/>
         <altdep type="c_include" name="../llvm50/include/llvm-c/Core.h"/>
         <altdep type="c_include" name="../llvm40/include/llvm-c/Core.h"/>
@@ -1154,11 +1174,6 @@
 
   <systemmodule id="smbclient">
     <pkg-config>smbclient.pc</pkg-config>
-    <branch repo="system"/>
-  </systemmodule>
-
-  <systemmodule id="source-highlight">
-    <pkg-config>source-highlight.pc</pkg-config>
     <branch repo="system"/>
   </systemmodule>
 
@@ -1404,5 +1419,12 @@
   <systemmodule id="zlib">
     <pkg-config>zlib.pc</pkg-config>
     <branch repo="system"/>
+  </systemmodule>
+
+  <systemmodule id="vulkan">
+    <branch repo="system"/>
+    <systemdependencies>
+      <dep type="c_include" name="vulkan/vulkan.h"/>
+    </systemdependencies>
   </systemmodule>
 </moduleset>

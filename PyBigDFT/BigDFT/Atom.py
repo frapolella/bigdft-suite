@@ -1,16 +1,24 @@
 '''
 This module defines the atom class, which is a class which contains very
-general descriptions of a singel atom.
+general descriptions of a single atom.
+
+Atoms act as dictionary types. Allowed dictionary values are defined in
+the ``MULTIPOLE_ANALYSIS_KEYS`` and ``PROTECTED_KEYS`` lists.
 '''
 try:
     from collections.abc import MutableMapping
-except:
+except ImportError:
     from collections import MutableMapping
 from futile.Utils import write as safe_print
 
+#: Conversion between Atomic Units and Bohr
 AU_to_A = 0.52917721092
-MULTIPOLE_ANALYSIS_KEYS = ['q0', 'q1', 'q2', 'sigma', 'multipole character']
-PROTECTED_KEYS = MULTIPOLE_ANALYSIS_KEYS + ["frag"] + ["r", "units"]
+#: A list of valid keys for describing a multipole.
+MULTIPOLE_ANALYSIS_KEYS = ['q0', 'q1', 'q2',
+                           'sigma', 'multipole character']
+#: A list of valid keys for describing an atom.
+PROTECTED_KEYS = MULTIPOLE_ANALYSIS_KEYS + \
+    ["frag"] + ["r", "units", 'force', 'velocity', 'link_atom']
 
 
 def nzion(sym):
@@ -26,9 +34,84 @@ def nzion(sym):
     return _nzion[sym]
 
 
-_nzion = {"H":  1.0, "He": 2.0, \
+def atomic_number(sym):
+    """
+    Returns the atomic number associated with the given symbol.
+
+    Args:
+      sym (str): the atomic symbol of this atom.
+
+    Returns:
+      (int): the atomic number
+    """
+    return _atomic_number[sym]
+
+
+def atomic_weight(sym):
+    """
+    Returns the weight number associated with the given symbol.
+
+    Args:
+      sym (str): the atomic weight of this atom.
+
+    Returns:
+      (int): the atomic weight
+    """
+    return _atomic_weight[sym]
+
+
+def number_to_symbol(number):
+    """
+    Returns the symbol of atoms with a given atomic number.
+
+    Args:
+      number (int): the atomic number to lookup.
+
+    Returns:
+      (str): the atomic symbol with the given number.
+    """
+    return [x for x in _atomic_number if _atomic_number[x] == number][0]
+
+
+_atomic_number = {"H": 1, "He": 2,
+                  "Li": 3, "Be": 4, "B": 5, "C": 6,
+                  "N": 7, "O": 8, "F": 9, "Ne": 10,
+                  "Na": 11, "Mg": 12, "Al": 13, "Si": 14,
+                  "P": 15, "S": 16, "Cl": 17, "Ar": 18,
+                  "K": 19, "Ca": 20, "Sc": 21, "Ti": 22,
+                  "V": 23, "Cr": 24, "Mn": 25, "Fe": 26,
+                  "Co": 27, "Ni": 28, "Cu": 29, "Zn": 30,
+                  "Ga": 31, "Ge": 32, "As": 33, "Se": 34,
+                  "Br": 35, "Kr": 36, "Rb": 37, "Sr": 38,
+                  "Y": 39, "Zr": 40, "Nb": 41, "Mo": 42,
+                  "Tc": 43, "Ru": 44, "Rh": 45, "Pd": 46,
+                  "Ag": 47, "Cd": 48, "In": 49, "Sn": 50,
+                  "Sb": 51, "Te": 52, "I": 53, "Xe": 54}
+
+_atomic_weight = {"H": 1.00794, "He": 4.003,
+                  "Li": 6.941, "Be": 9.012182, "B": 10.811,
+                  "C": 12.0107, "N": 14.00674, "O": 15.9994,
+                  "F": 18.9984032, "Ne": 20.1797, "Na": 22.989770,
+                  "Mg": 24.3050, "Al": 26.981538, "Si": 28.0855,
+                  "P": 30.973761, "S": 32.066, "Cl": 35.4527,
+                  "Ar": 39.948, "K": 39.0983, "Ca": 40.078,
+                  "Sc": 44.955910, "Ti": 47.867, "V": 50.9415,
+                  "Cr": 51.9961, "Mn": 54.938049, "Fe": 55.845,
+                  "Co": 58.933200, "Ni": 58.6934, "Cu": 63.546,
+                  "Zn": 65.39, "Ga": 69.723, "Ge": 72.61,
+                  "As": 74.92160, "Se": 78.96, "Br": 79.904, "Kr": 83.80,
+                  "Rb": 85.4678, "Sr": 87.62, "Y": 88.90585, "Zr": 91.224,
+                  "Nb": 92.90638, "Mo": 95.94, "Tc": 98, "Ru": 101.07,
+                  "Rh": 102.90550, "Pd": 106.42, "Ag": 107.8682, "Cd": 112.411,
+                  "In": 114.818, "Sn": 118.710, "Sb": 121.760, "Te": 127.60,
+                  "I": 126.90447, "Xe": 131.29}
+
+_nzion = {"H":  1.0, "He": 2.0,
           "Li": 1.0, "Be": 2.0, "B":  3.0, "C":  4.0,
-          "N":  5.0, "O":  6.0, "F":  7.0, "Ne": 8.0}
+          "N": 5.0, "O": 6.0, "F":  7.0, "Ne": 8.0,
+          "Na": 1.0, "Mg": 2.0, "Al": 3.0, "Si": 4.0,
+          "P":  5.0, "S":  6.0, "Cl": 7.0, "Ar": 8.0,
+          "Cu": 11.0}
 
 
 class Atom(MutableMapping):
@@ -36,9 +119,9 @@ class Atom(MutableMapping):
     Defines a wrapper for atoms.
 
     An atom may have many quantities associated with it. These quantities
-    are get and set in a dictionary like fashion, allow this atom to
-    dynamically hold whatever data you need. But we still wrap it in a class
-    so that we can have some common operations for it, as well as so we
+    are get and set in a dictionary like fashion, allowing an atom to
+    dynamically hold whatever data you need. However, we still wrap it in a
+    class so that we can have some common operations for it, as well as so we
     can maintain suitable units.
 
     It is this class's responsibility to extract the main properties of an
@@ -52,6 +135,20 @@ class Atom(MutableMapping):
     def __init__(self, *args, **kwargs):
         self.store = dict()
         self.update(dict(*args, **kwargs))
+
+    @property
+    def atomic_number(self):
+        """
+        The atomic number of this atom.
+        """
+        return atomic_number(self.sym)
+
+    @property
+    def atomic_weight(self):
+        """
+        The atomic number of this atom.
+        """
+        return atomic_weight(self.sym)
 
     def dict(self):
         """
@@ -69,18 +166,40 @@ class Atom(MutableMapping):
         return_dict["sym"] = self.sym
         return_dict["r"] = self.get_position(units)
         for k in MULTIPOLE_ANALYSIS_KEYS:
-            val = self[k]
-            if isinstance(val, ndarray):
-                return_dict[k] = list(val)
-            else:
-                return_dict[k] = val
+            if k in self:
+                val = self[k]
+                if isinstance(val, ndarray):
+                    return_dict[k] = list(val)
+                else:
+                    return_dict[k] = val
 
         return return_dict
 
     @property
+    def is_link(self):
+        """
+        Whether or not this atom is a link atom or not.
+        """
+        try:
+            return self["link_atom"]
+        except KeyError:
+            return False
+
+    @is_link.setter
+    def is_link(self, v):
+        self["link_atom"] = v
+
+    @property
+    def nel(self):
+        """
+        The number of electrons in this atom.
+        """
+        return nzion(self.sym)
+
+    @property
     def q0(self):
         """
-        Provides the charge of the atom
+        Provides the charge of the atom.
         """
         charge = self.get('q0')
         if charge is not None:
@@ -90,7 +209,7 @@ class Atom(MutableMapping):
     @property
     def q1(self):
         """
-        Provides the dipole of the atom
+        Provides the dipole of the atom.
         """
         import numpy as np
         dipole = self.get('q1')  # they are (so far) always given in AU
@@ -98,16 +217,48 @@ class Atom(MutableMapping):
             dipole = np.array([dipole[2], dipole[0], dipole[1]])
         return dipole
 
-    def set_multipole(self, mp):
+    def set_multipole(self, mp, correct_charge=True):
         """
         Given another atom or a dictionary, this sets the multipole related
         values of this with those values.
 
+        Todo:
+          Arrive at a standard that avoids having to do the charge
+          correction here.
+
         Args:
-          mp (dict/Atom): an atom which contains information about multipoles.
+          mp (dict): a dictionary which contains information about multipoles.
+          correct_charge (bool): currently there is an inconsistency in
+            terms of gross charge, and this corrects it.
         """
+        from copy import deepcopy
+
         for key in MULTIPOLE_ANALYSIS_KEYS:
-            self[key] = mp[key]
+            if key in mp:
+                self[key] = deepcopy(mp[key])
+
+        # Correct the charge
+        if correct_charge and "q0" in self and "nzion" in mp:
+            self["q0"][0] += mp["nzion"]
+            self['multipole character'] = 'net'
+
+    def get_force(self):
+        """
+        Returns the force on the atom in the desired units.
+
+        Returns:
+          An array of position values.
+        """
+        return self.get("force")
+
+    def set_force(self, force):
+        """
+        Given an atom or a dictionary, this sets the force.
+
+        Args:
+          force (list): a list of force values.
+        """
+        self.store["force"] = force
 
     @property
     def sym(self):
@@ -115,6 +266,16 @@ class Atom(MutableMapping):
         if sym == 'r':
             sym = self.store['sym']
         return sym
+
+    @sym.setter
+    def sym(self, v):
+        if 'sym' in self.store:
+            self.store['sym'] = v
+        else:
+            sym = self.sym
+            val = self.store[sym]
+            del self[sym]
+            self[v] = val
 
     def get_position(self, units="bohr"):
         """
@@ -175,8 +336,6 @@ class Atom(MutableMapping):
         self.store[self.__keytransform__(key)] = value
 
     def __delitem__(self, key):
-        if key == self.sym:
-            raise ValueError("You can't delete the symbol from an atom.")
         del self.store[self.__keytransform__(key)]
 
     def __iter__(self):
@@ -199,14 +358,20 @@ class Atom(MutableMapping):
         from numpy.linalg import norm
         from numpy import array
 
-        sym1 = self.sym
-        pos1 = array(self.get_position())
-
+        # Upcast to an Atom
         othercomp = Atom(other)
-        pos2 = array(othercomp.get_position())
-        sym2 = othercomp.sym
 
-        return norm(pos1 - pos2) < 1e-3 and sym1 == sym2
+        # Compare Symbols
+        sym1 = self.sym
+        sym2 = othercomp.sym
+        if sym1 != sym2:
+            return False
+
+        # Compare position
+        pos1 = array(self.get_position())
+        pos2 = array(othercomp.get_position())
+
+        return norm(pos1 - pos2) < 1e-3
 
 
 def _GetSymbol(atom):
@@ -223,7 +388,7 @@ def _GetSymbol(atom):
         return atom['sym']
 
     for k in ks:
-        if k not in PROTECTED_KEYS and type(atom[k]) == type([]):
+        if k not in PROTECTED_KEYS and isinstance(atom[k], list):
             if len(atom[k]) == 3:
                 return k
 

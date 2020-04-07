@@ -87,7 +87,7 @@ if __name__ == "__main__":
 if args.timedata:
   import pylab
   from futile import Time
-  print 'args of time',args.timedata,argcl
+  print ('args of time'+str(args.timedata)+str(argcl))
   if args.name is not None:
     title=args.name
   else:
@@ -99,7 +99,7 @@ if args.timedata:
   #load the first yaml document
   bt=Time.TimeData(*argcl,**args.__dict__)
   bt.show()
-  print "hosts",bt.hostnames
+  print ("hosts"+str(bt.hostnames))
   if bt.scf is not None:
     bt.bars_data(title=title) #timing["WFN_OPT"]["Classes"])
     
@@ -114,14 +114,14 @@ if args.timedata:
     pylab.show()
 
 if args.data is None:
-  print "No input file given, exiting..."
+  print ("No input file given, exiting...")
   exit(0)
 
 if args.analyze is not None and args.data:
   from BigDFT import Logfiles as lf
   from futile import Yaml
   instructions=Yaml.load(args.analyze) #lf.get_logs([args.analyze])
-  print '#',args.data,argcl
+  print ('#'+str(args.data)+str(argcl))
   lf.process_logfiles(argcl,instructions)
   exit(0)
 
@@ -148,13 +148,13 @@ else:
 from futile import Yaml
 cleaned_logfile = Yaml.clean_logfile(logfile_lines,to_remove)
 
-print 'Logfile cleaned, writing output file...'
+print ('Logfile cleaned, writing output file...')
 #dump it
 for line in cleaned_logfile:
   file_out.write(line) 
 
 file_out.close()
-print 'Output file written'
+print ('Output file written')
 #extract for any document of the cleaned logfile the final energy and positions
 if args.extract is not None:
   to_extract = yaml.load(open(args.extract, "r").read(), Loader = yaml.CLoader)
@@ -166,15 +166,15 @@ extracted_result=[]
 try:
   for doc in datas:
     doc_res=document_analysis(doc,to_extract)
-    print doc_res,to_extract
+    print (str(doc_res)+str(to_extract))
     if doc_res is not None:
       extracted_result.append(doc_res)
 except:
   pass
 
-print "Number of valid documents:",len(extracted_result)
+print ("Number of valid documents:"+str(len(extracted_result)))
 for it in extracted_result:
-  print it
+  print (it)
     
 iterations = range(len(extracted_result))
 energies = [en for [f, en] in extracted_result]

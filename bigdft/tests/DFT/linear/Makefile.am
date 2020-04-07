@@ -167,7 +167,7 @@ linearcubic_linear.out.post-out:
 multipoles_waterQMQM.out.pre-in: multipoles_waterQM.out.out
 
 multipoles_waterQM.out.post-out:
-	python prepare_QMQM.py
+	$(PYTHON) prepare_QMQM.py
 
 multipoles_periodic.out.post-out:
 	$(abs_top_builddir)/src/bigdft-tool \
@@ -339,13 +339,13 @@ cleanup.out.post-out:
 	  experimentalmode.out*)      prec="1.6e-6" ;; \
       *)                          prec="1.1e-10" ;; \
       esac ; \
-	python @FUTILE_PYTHONDIR@/fldiff.py $$mode --discrepancy=$$prec $*".out" $< | tee $@
+	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff.py $$mode --discrepancy=$$prec $*".out" $< | tee $@
 
 %.report.yaml: %.ref.yaml
 	@name=`basename $< .out.ref.yaml | sed "s/[^_]*_\?\(.*\)$$/\1/"`  ;\
 	tols=`basename $< .out.ref.yaml` ;\
 	if test -n "$$name" ; then log=log-$$name.yaml ; else log=log.yaml ; fi ;\
-	python @FUTILE_PYTHONDIR@/fldiff_yaml.py \
+	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff_yaml.py \
 		-r $< -d $$log -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml --label=$$tols -o $@ 
 
 include $(srcdir)/../../check.mk

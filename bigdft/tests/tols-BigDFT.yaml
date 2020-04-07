@@ -402,7 +402,7 @@ SiH4-collocation:
 H2O-slab:
  Keys to ignore:
    - NonLocal PSP Parameters
- 
+
 
 H2O-bader:
  Epsilon: 3.0e-11
@@ -875,16 +875,37 @@ hybrid-directmin:
 
 cdft_ohohfoe:
  Epsilon: 7.1e-10
- Tr(K): 1.1e-08
  Tr(KW): 5.1e-05 # Missing digits.
  guess for new ef: 1.1e-09
  eF: 1.1e-07
  eBS: 1.1e-9
+ Total charge: 1.133e-08
+ difference: 1.345e-08
+ eF: 1.001e-06
+ D: 1.001e-07
+ EBS: 1.354e-07
+ EBS higher temperature: 1.431e-07
+ Tr(K): 9.001e-06
+ fnrm2: 4.341e-09
+ maxval: 7.131e-10
+ total: 1.001e-09
+ x: 1.0001e-09
+ energy: 6.978e-08
+ trace(KS): 1.132e-08
+ trace(Ktilde): 1.132e-08
+ D Tr(K): 1.0001e-08
+ EH: 2.201e-09
+ fnrm2: 4.341e-09
+ maxval: 7.131e-10
+ total: 1.001e-09
+ trace(KH): 1.354e-07
+
 
 cdft_ohoh:
  Epsilon: 7.1e-10
  D: 1.1e-8
  eBS: 4.2e-9
+ trace(KH): 9.042e-10
 
 cdft_oh-:
  Total charge: 1.5e-11
@@ -1188,10 +1209,18 @@ onlyhigh:
 rotatesmall_read1:
  Epsilon: 1.1e-11
  Maxdiff for transpose (checksum): 8.8e-11
+ Keys to ignore:
+   - Max deviation from unity in reorthonormalize_coeff
+   - Mean deviation from unity in reorthonormalize_coeff
+
 
 rotatesmall_read2:
  Average noise forces: 1.1e-10
  Maxdiff for transpose (checksum): 5.9e-11
+ Keys to ignore:
+   - Max deviation from unity in reorthonormalize_coeff
+   - Mean deviation from unity in reorthonormalize_coeff
+
 
 linearcubic_cubic:
  Epsilon: 1.1e-10
@@ -2037,6 +2066,10 @@ periodic_wateredge:
  Pressure: 7.4e-10
  Maxdiff for transpose (checksum): 1.2e-10
  Force Norm (Hartree/Bohr): 1.3e-11
+ Tr(<phi|H|phi>): 2.001e-10
+ Tr(S^-1<phi|SH|phi>): 2.001e-10
+ trace(KH): 1.571e-10
+
 
 periodic_water:
  EH: 3.1e-9
@@ -2071,6 +2104,8 @@ periodic_water:
  decay length of error function: 1.1e-05
  Atomic Forces (Ha/Bohr): 1.3e-11
  trace(KH): 9.2e-10
+ Tr(<phi|H|phi>): 1.0001e-09
+ Tr(S^-1<phi|SH|phi>): 1.0001e-09
 
 surface_boronnitride:
  EH: 1.0e-9
@@ -2088,6 +2123,9 @@ surface_boronnitride:
  Raw forces norm (Ha/Bohr): 1.8e-11
  Clean forces norm (Ha/Bohr): 1.8e-11
  Maxdiff for transpose (checksum): 9.4e-10
+ Tr(<phi|H|phi>): 2.001e-10
+ Tr(S^-1<phi|SH|phi>): 1.001e-10
+ trace(KH): 1.301e-10
  Keys to ignore:
   - Calculating wavelets expansion of projectors, found warnings
   - found warnings
@@ -2115,6 +2153,8 @@ surface_graphene:
  D Tr: 2.1e-11
  Maxdiff for transpose (checksum): 9.6e-10
  trace(Ktilde): 1.2e-11
+ Tr(<phi|H|phi>): 1.001e-10
+ Tr(S^-1<phi|SH|phi>): 1.0001e-09
 
 dev.ref.yaml:
  Epot: 1.1e-10
@@ -2286,6 +2326,9 @@ multipoles_periodic:
   Maxdiff for transpose (checksum): 1.5e-11
   relative difference: 7.4e-10
   trace(KH): 1.5e-10
+  global monopole: 1.101e-11
+  Keys to ignore:
+    - Determine Fermi level and occupation numbers
 
 Xabsb2B.xabs.ref.yaml:
   Keys to ignore:
@@ -3273,4 +3316,3 @@ PSPIO_Li:
   Average noise forces: 2e-5
   norm(P): 3e-6
   Spreads of the electronic density (AU): 0.07
-

@@ -3,7 +3,7 @@ pyscript = pyscript
 pyscriptreport = pyscript.report.yaml
 endif
 
-check_PROGRAMS = dict cobjs $(pyscript)
+check_PROGRAMS = dict cobjs yaml_output $(pyscript)
 
 AM_LDFLAGS = -L$(top_builddir)/src
 if BUILD_DYNAMIC_LIBS
@@ -18,6 +18,9 @@ cobjs_LDADD = $(flib_libraries) @GLIB_LIBS@ $(FCLIBS)
 
 dict_SOURCES = dict.c
 dict_LDADD =  $(flib_libraries) @GLIB_LIBS@ $(FCLIBS)
+
+yaml_output_SOURCES = yaml_output.c
+yaml_output_LDADD =  $(flib_libraries) @GLIB_LIBS@ $(FCLIBS)
 
 pyscript_SOURCES = objs.f90
 pyscript_LDADD = $(flib_libraries)

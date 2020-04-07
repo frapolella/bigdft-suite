@@ -9,8 +9,6 @@
       href="https://gitlab.gnome.org/"/>
   <repository type="git" name="gitlab.gnome.org/GNOME" default="yes"
       href="https://gitlab.gnome.org/GNOME/"/>
-  <repository type="git" name="git.freedesktop.org"
-      href="https://anongit.freedesktop.org/git/"/>
   <repository type="git" name="gitlab.freedesktop.org"
       href="https://gitlab.freedesktop.org/"/>
   <repository type="git" name="github.com"
@@ -85,6 +83,7 @@
       <dep package="glib"/>
       <dep package="dbus"/>
       <dep package="vala"/>
+      <dep package="bash-completion"/>
     </dependencies>
   </meson>
 
@@ -289,7 +288,7 @@
 
   <meson id="gnome-session">
     <if condition-unset="systemd">
-      <mesonargs value='-Dsystemd=false -Dsystemd_journal=false -Dconsolekit=true'/>
+      <mesonargs value='-Dsystemd=false -Dsystemd_journal=false -Dsystemd_session=disable -Dconsolekit=true'/>
     </if>
     <branch/>
     <dependencies>
@@ -312,7 +311,10 @@
 
   <meson id="gnome-settings-daemon">
     <if condition-unset="linux">
-      <mesonargs value="-Dnetwork_manager=false -Drfkill=false"/>
+      <mesonargs value="-Dnetwork_manager=false -Drfkill=false -Dwwan=false"/>
+    </if>
+    <if condition-unset="systemd">
+      <mesonargs value="-Dsystemd=false"/>
     </if>
     <if condition-unset="wayland">
       <mesonargs value="-Dwayland=false"/>
@@ -364,6 +366,7 @@
     <branch/>
     <dependencies>
       <dep package="accountsservice"/>
+      <dep package="asciidoc"/>
       <dep package="dconf"/>
       <dep package="evolution-data-server"/>
       <dep package="gdm"/> <!-- runtime dependency on Gdm-1.0.typelib-->
@@ -375,10 +378,10 @@
       <dep package="gobject-introspection"/>
       <dep package="gtk+-3"/>
       <dep package="intltool"/>
+      <dep package="json-glib"/>
       <dep package="libcanberra"/>
       <dep package="libcroco"/>
       <dep package="libsoup"/>
-      <dep package="m4-common"/>
       <dep package="mutter"/>
       <dep package="polkit-agent"/>
       <dep package="pulseaudio"/>
@@ -388,9 +391,11 @@
       <dep package="telepathy-logger"/>
       <dep package="upower"/>
       <dep package="gcr"/>
+      <dep package="gnome-autoar"/>
       <if condition-set="linux">
         <dep package="gnome-bluetooth"/>
         <dep package="libnma"/>
+        <dep package="sysprof-capture"/>
         <dep package="NetworkManager"/>
       </if>
       <if condition-set="systemd">
@@ -432,23 +437,15 @@
     </dependencies>
   </autotools>
 
-  <autotools id="gnome-user-share">
-    <if condition-unset="linux">
-      <autogenargs value="--disable-bluetooth"/>
-    </if>
+  <meson id="gnome-user-share">
     <branch/>
     <dependencies>
-      <dep package="avahi"/>
+      <dep package="glib"/>
       <dep package="gtk+-3"/>
-      <dep package="dbus-glib"/>
-      <dep package="libcanberra"/>
-      <dep package="libnotify"/>
+      <dep package="libsystemd"/>
       <dep package="nautilus"/>
-      <if condition-set="linux">
-        <dep package="gnome-bluetooth"/>
-      </if>
     </dependencies>
-  </autotools>
+  </meson>
 
   <meson id="gsettings-desktop-schemas">
     <branch/>
@@ -525,7 +522,7 @@
 
   <meson id="mutter">
     <if condition-unset="linux">
-      <mesonargs value="-Dremote_desktop=false -Dudev=false"/>
+      <mesonargs value="-Dprofiler=false -Dremote_desktop=false -Dudev=false"/>
     </if>
     <if condition-unset="systemd">
       <mesonargs value="-Dnative_backend=false"/>
@@ -573,7 +570,9 @@
       <dep package="xcb-res"/>
       <dep package="xkeyboard-config"/>
       <dep package="zenity"/>
-
+      <if condition-set="linux">
+        <dep package="sysprof-capture"/>
+      </if>
       <if condition-set="wayland">
         <dep package="libgudev"/>
         <dep package="gbm"/>
@@ -585,6 +584,9 @@
           <dep package="pipewire"/>
           <dep package="wayland"/>
         </if>
+        <if condition-set="systemd">
+          <dep package="cvt"/>
+        </if>
       </if>
     </dependencies>
   </meson>
@@ -595,6 +597,7 @@
     <dependencies>
       <dep package="glib"/>
       <dep package="dbus-glib"/>
+      <dep package="file"/>
       <dep package="gnome-bluetooth"/>
       <dep package="gobject-introspection"/>
       <dep package="gtk+-3"/>
@@ -626,9 +629,10 @@
   <autotools id="telepathy-mission-control"
              autogenargs="--disable-upower"
              supports-non-srcdir-builds="no">
-    <branch repo="git.freedesktop.org"
-            module="telepathy/telepathy-mission-control"
-            revision="telepathy-mission-control-5.16"/>
+    <branch repo="github.com"
+            module="TelepathyIM/telepathy-mission-control.git"
+            revision="telepathy-mission-control-5.16"
+            checkoutdir="telepathy-mission-control"/>
     <dependencies>
       <dep package="dbus"/>
       <dep package="dbus-glib"/>
@@ -678,7 +682,7 @@
     </dependencies>
   </meson>
 
-  <autotools id="cheese">
+  <meson id="cheese">
     <branch/>
     <dependencies>
       <dep package="appstream-glib"/>
@@ -700,7 +704,7 @@
         <dep package="libgudev"/>
       </if>
     </dependencies>
-  </autotools>
+  </meson>
 
   <meson id="eog">
     <branch/>
@@ -747,7 +751,6 @@
       <dep package="libsoup"/>
       <dep package="libxml2"/>
       <dep package="libxslt"/>
-      <dep package="m4-common"/>
       <dep package="nettle"/>
       <dep package="sqlite3"/>
       <dep package="yelp-tools"/>
@@ -785,9 +788,10 @@
     </dependencies>
   </meson>
 
-  <autotools id="gedit">
-    <branch revision="gnome-3-30"/>
+  <meson id="gedit">
+    <branch/>
     <dependencies>
+      <dep package="libsoup"/>
       <dep package="libpeas"/>
       <dep package="yelp-tools"/>
       <dep package="gtksourceview"/>
@@ -800,7 +804,7 @@
     <suggests>
       <dep package="gspell"/>
     </suggests>
-  </autotools>
+  </meson>
 
   <meson id="gnome-boxes">
     <branch/>
@@ -830,17 +834,16 @@
     <branch/>
     <dependencies>
       <dep package="appstream-glib"/>
-      <dep package="intltool"/>
       <dep package="glib"/>
       <dep package="gtk+-3"/>
-      <dep package="gtksourceview-3"/>
+      <dep package="gtksourceview"/>
       <dep package="libsoup"/>
       <dep package="libxml2"/>
-      <dep package="m4-common"/>
       <dep package="mpc"/>
       <dep package="mpfr"/>
       <dep package="vala"/>
       <dep package="yelp-tools"/>
+      <dep package="libgee"/>
     </dependencies>
   </meson>
 
@@ -998,8 +1001,7 @@
     </dependencies>
   </meson>
 
-  <autotools id="gnome-photos"
-             supports-non-srcdir-builds="no">
+  <meson id="gnome-photos">
     <branch/>
     <dependencies>
       <dep package="babl"/>
@@ -1023,7 +1025,7 @@
       <dep package="tracker"/>
       <dep package="tracker-miners"/>
     </dependencies>
-  </autotools>
+  </meson>
 
   <meson id="gnome-screenshot">
     <branch/>
@@ -1051,6 +1053,7 @@
       <dep package="libsecret"/>
       <dep package="libsoup"/>
       <dep package="libxmlb"/>
+      <dep package="malcontent"/>
       <dep package="PackageKit"/>
       <dep package="sqlite3"/>
       <dep package="valgrind"/>
@@ -1109,7 +1112,6 @@
   <meson id="gnome-weather">
     <branch/>
     <dependencies>
-      <dep package="m4-common"/>
       <dep package="appstream-glib"/>
       <dep package="gdk-pixbuf"/>
       <dep package="geoclue"/>
@@ -1138,6 +1140,8 @@
       <dep package="tracker-miners"/>
       <dep package="exempi"/>
       <dep package="libexif"/>
+      <dep package="gst-plugins-base"/>
+      <dep package="gobject-introspection"/>
     </dependencies>
   </meson>
 
@@ -1187,7 +1191,7 @@
       <dep package="clutter"/>
       <dep package="clutter-gtk"/>
       <dep package="clutter-gst"/>
-      <dep package="gtksourceview-3"/>
+      <dep package="gtksourceview"/>
       <dep package="WebKit"/>
       <dep package="gstreamer"/>
       <dep package="gst-plugins-base"/>
@@ -1241,7 +1245,9 @@
 <!-- Core OS Services -->
 
   <meson id="accountsservice">
-    <branch repo="git.freedesktop.org" module="accountsservice"/>
+    <branch repo="gitlab.freedesktop.org"
+            module="accountsservice/accountsservice.git"
+            checkoutdir="accountsservice"/>
     <dependencies>
       <dep package="glib"/>
       <dep package="gobject-introspection"/>
@@ -1254,8 +1260,8 @@
 
   <autotools id="NetworkManager"
              autogenargs="PYTHON=python3 --with-udev-dir=${libdir}/udev --with-systemdsystemunitdir=no --with-crypto=gnutls --disable-more-warnings --disable-json-validation --disable-ovs">
-    <branch repo="git.freedesktop.org"
-	          module="NetworkManager/NetworkManager.git"
+    <branch repo="gitlab.freedesktop.org"
+            module="NetworkManager/NetworkManager.git"
             checkoutdir="NetworkManager"/>
     <dependencies>
       <dep package="libndp"/>
