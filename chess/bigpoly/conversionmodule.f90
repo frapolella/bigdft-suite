@@ -34,6 +34,7 @@ module conversionmodule
   use sparsematrix_memory, only : DENSE_FULL, sparsematrix_malloc_ptr
   use sparsematrix, only : compress_matrix2
   use sparsematrix_timing
+  use wrapper_mpi
   implicit none
   private
 
@@ -133,19 +134,29 @@ module conversionmodule
       type(matrices) :: temp
       type(matrix_lsr) :: ntlocal
       type(matrix_ldr) :: ntlocald
-      integer :: ntproc
 
       call f_routine(id='ntpoly_to_chess')
       call f_timing(TCAT_NTPOLY_NTC, 'ON')
 
-      ! Gather NTPoly matrix on to each process in a dense format.
-      call gathermatrixtoprocess(ntpolymat, ntlocal, 0)
-      call constructmatrixdfroms(ntlocal, ntlocald)
-
-      ! Copy
       temp%matrix = sparsematrix_malloc_ptr(chess_mat, iaction = DENSE_FULL, &
                                             id = 'mat2%matrix')
-      temp%matrix(:,:,1) = ntlocald%data
+
+      ! Gather NTPoly matrix on to each process in a dense format.
+      call gathermatrixtoprocess(ntpolymat, ntlocal, &
+                                 ntpolymat%process_grid%RootID)
+
+      ! Copy
+      if (ntpolymat%process_grid%global_rank == &
+          ntpolymat%process_grid%RootID) then
+         call constructmatrixdfroms(ntlocal, ntlocald)
+         temp%matrix(:,:,1) = ntlocald%data
+      else
+        temp%matrix(:,:,1) = 0
+      end if
+
+      call fmpi_allreduce(temp%matrix(1,1,1), &
+                          size(temp%matrix,1)*size(temp%matrix,2), &
+                          FMPI_SUM, comm=ntpolymat%process_grid%global_comm)
 
       ! Convert
       call compress_matrix2(iproc, nproc, chess_mat, temp%matrix, &
