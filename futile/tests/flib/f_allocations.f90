@@ -19,7 +19,7 @@ program f_buffer_allocations
   !logical, dimension(:,:,:,:,:,:,:), allocatable :: l7
   logical(f_byte), dimension(:), allocatable ::             b1
   logical(f_byte), dimension(:,:), allocatable ::           b2
-  !logical(f_byte), dimension(:,:,:), allocatable ::         b3
+  logical(f_byte), dimension(:,:,:), allocatable ::         b3
   !logical(f_byte), dimension(:,:,:,:), allocatable ::       b4
   !logical(f_byte), dimension(:,:,:,:,:), allocatable ::     b5
   !logical(f_byte), dimension(:,:,:,:,:,:), allocatable ::   b6
@@ -87,9 +87,9 @@ program f_buffer_allocations
   !logical, dimension(:,:,:,:,:), pointer ::     l5_ptr
   !logical, dimension(:,:,:,:,:,:), pointer ::   l6_ptr
   !logical, dimension(:,:,:,:,:,:,:), pointer :: l7_ptr
-  !logical(f_byte), dimension(:), pointer ::             b1_ptr
-  !logical(f_byte), dimension(:,:), pointer ::           b2_ptr
-  !logical(f_byte), dimension(:,:,:), pointer ::         b3_ptr
+  logical(f_byte), dimension(:), pointer ::             b1_ptr
+  logical(f_byte), dimension(:,:), pointer ::           b2_ptr
+  logical(f_byte), dimension(:,:,:), pointer ::         b3_ptr
   !logical(f_byte), dimension(:,:,:,:), pointer ::       b4_ptr
   !logical(f_byte), dimension(:,:,:,:,:), pointer ::     b5_ptr
   !logical(f_byte), dimension(:,:,:,:,:,:), pointer ::   b6_ptr
@@ -187,7 +187,7 @@ program f_buffer_allocations
 
   b1=f_malloc(n1,id='b1'); call buffer_info(shape(b1),lbound(b1),ubound(b1),kind(b1),'Byte'); call f_free(b1)
   b2=f_malloc(n2,id='b2'); call buffer_info(shape(b2),lbound(b2),ubound(b2),kind(b2),'Byte'); call f_free(b2)
-  !b3=f_malloc(n3,id='b3'); call buffer_info(shape(b3),lbound(b3),ubound(b3),kind(b3),'Byte'); call f_free(b3)
+  b3=f_malloc(n3,id='b3'); call buffer_info(shape(b3),lbound(b3),ubound(b3),kind(b3),'Byte'); call f_free(b3)
   !b4=f_malloc(n4,id='b4'); call buffer_info(shape(b4),lbound(b4),ubound(b4),kind(b4),'Byte'); call f_free(b4)
   !b5=f_malloc(n5,id='b5'); call buffer_info(shape(b5),lbound(b5),ubound(b5),kind(b5),'Byte'); call f_free(b5)
   !b6=f_malloc(n6,id='b6'); call buffer_info(shape(b6),lbound(b6),ubound(b6),kind(b6),'Byte'); call f_free(b6)
@@ -305,15 +305,15 @@ program f_buffer_allocations
   !call buffer_info(shape(l7_ptr),lbound(l7_ptr),ubound(l7_ptr),kind(l7_ptr),'Logical_ptr')
   !call f_free_ptr(l7_ptr)
 
-  !b1_ptr=f_malloc_ptr(n1,id='b1_ptr')
-  !call buffer_info(shape(b1_ptr),lbound(b1_ptr),ubound(b1_ptr),kind(b1_ptr),'Byte_ptr')
-  !call f_free_ptr(b1_ptr)
-  !b2_ptr=f_malloc_ptr(n2,id='b2_ptr')
-  !call buffer_info(shape(b2_ptr),lbound(b2_ptr),ubound(b2_ptr),kind(b2_ptr),'Byte_ptr')
-  !call f_free_ptr(b2_ptr)
-  !b3_ptr=f_malloc_ptr(n3,id='b3_ptr')
-  !call buffer_info(shape(b3_ptr),lbound(b3_ptr),ubound(b3_ptr),kind(b3_ptr),'Byte_ptr')
-  !call f_free_ptr(b3_ptr)
+  b1_ptr=f_malloc_ptr(n1,id='b1_ptr')
+  call buffer_info(shape(b1_ptr),lbound(b1_ptr),ubound(b1_ptr),kind(b1_ptr),'Byte_ptr')
+  call f_free_ptr(b1_ptr)
+  b2_ptr=f_malloc_ptr(n2,id='b2_ptr')
+  call buffer_info(shape(b2_ptr),lbound(b2_ptr),ubound(b2_ptr),kind(b2_ptr),'Byte_ptr')
+  call f_free_ptr(b2_ptr)
+  b3_ptr=f_malloc_ptr(n3,id='b3_ptr')
+  call buffer_info(shape(b3_ptr),lbound(b3_ptr),ubound(b3_ptr),kind(b3_ptr),'Byte_ptr')
+  call f_free_ptr(b3_ptr)
   !b4_ptr=f_malloc_ptr(n4,id='b4_ptr')
   !call buffer_info(shape(b4_ptr),lbound(b4_ptr),ubound(b4_ptr),kind(b4_ptr),'Byte_ptr')
   !call f_free_ptr(b4_ptr)

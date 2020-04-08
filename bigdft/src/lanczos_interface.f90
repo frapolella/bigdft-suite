@@ -84,7 +84,7 @@ module lanczos_interface
   real(wp), dimension(:), pointer :: EP_occprojections
 
   real(wp), dimension(:,:,:,:,:,:), allocatable :: psi_gross
-  logical , allocatable :: logrid(:,:,:)
+  logical(f_byte), allocatable :: logrid(:,:,:)
 
 contains
 

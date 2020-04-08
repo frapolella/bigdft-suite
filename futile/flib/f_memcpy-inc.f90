@@ -74,6 +74,17 @@ subroutine f_memcpy_l1(dest,src)
   include 'f_memcpy-base-inc.f90'
 end subroutine f_memcpy_l1
 
+subroutine f_memcpy_ll1(dest,src)
+  implicit none
+  logical(f_byte), dimension(:), intent(inout) :: dest !<destination buffer
+  logical(f_byte), dimension(:), intent(in) :: src !<source buffer 
+  !local variables
+  integer(f_long) :: ns,nd
+  nd=f_sizeof(dest)
+  ns=f_sizeof(src)
+  include 'f_memcpy-base-inc.f90'
+end subroutine f_memcpy_ll1
+
 
 subroutine f_memcpy_li1(dest,src)
   implicit none

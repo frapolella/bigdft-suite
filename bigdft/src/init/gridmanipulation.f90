@@ -319,6 +319,7 @@ END SUBROUTINE correct_grid
 
 subroutine export_grids(fname, atoms, rxyz, hx, hy, hz, n1, n2, n3, logrid_c, logrid_f)
   use module_defs, only: gp
+  use f_precisions, only: f_byte
   use module_types
   use module_base, only: f_err_throw
   use module_atoms, only: write_xyz_bc
@@ -329,8 +330,8 @@ subroutine export_grids(fname, atoms, rxyz, hx, hy, hz, n1, n2, n3, logrid_c, lo
   real(gp), dimension(3, atoms%astruct%nat), intent(in) :: rxyz
   real(gp), intent(in) :: hx, hy, hz
   integer, intent(in) :: n1, n2, n3
-  logical, dimension(0:n1,0:n2,0:n3), intent(in) :: logrid_c
-  logical, dimension(0:n1,0:n2,0:n3), intent(in), optional :: logrid_f
+  logical(f_byte), dimension(0:n1,0:n2,0:n3), intent(in) :: logrid_c
+  logical(f_byte), dimension(0:n1,0:n2,0:n3), intent(in), optional :: logrid_f
 
   integer :: nvctr, iat, i3, i2, i1
 

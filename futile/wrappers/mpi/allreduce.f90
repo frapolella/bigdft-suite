@@ -29,6 +29,7 @@ module f_allreduce
      module procedure mpiallred_d1,mpiallred_d2,mpiallred_d3,mpiallred_d4,mpiallred_d5
      module procedure mpiallred_i1,mpiallred_i2,mpiallred_i3
      module procedure mpiallred_l3
+     !module procedure mpiallred_ll3
      module procedure mpiallred_multi_d0,mpiallred_multi_i0
   end interface fmpi_allreduce
 
@@ -149,6 +150,14 @@ module f_allreduce
       logical, dimension(:,:,:), allocatable :: copybuf
       include 'allreduce-arr-inc.f90'
     end subroutine mpiallred_l3
+
+    !subroutine mpiallred_ll3(sendbuf,op,comm,recvbuf,request)
+    !  implicit none
+    !  logical(f_byte), dimension(:,:,:), intent(inout) :: sendbuf
+    !  logical(f_byte), dimension(:,:,:), intent(inout), optional :: recvbuf
+    !  logical(f_byte), dimension(:,:,:), allocatable :: copybuf
+    !  include 'allreduce-arr-inc.f90'
+    !end subroutine mpiallred_ll3
 
 
     subroutine mpiallred_r1(sendbuf,op,comm,recvbuf,request)

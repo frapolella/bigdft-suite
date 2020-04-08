@@ -1572,12 +1572,13 @@ end subroutine transform_keyglob_to_keygloc
 !> Calculates the length of the keys describing a wavefunction data structure
 subroutine num_segkeys(n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3,logrid,mseg,mvctr)
   use dynamic_memory
+  use f_precisions, only: f_byte
   implicit none
   integer, intent(in) :: n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3
-  logical, dimension(0:n1,0:n2,0:n3), intent(in) :: logrid
+  logical(f_byte), dimension(0:n1,0:n2,0:n3), intent(in) :: logrid
   integer, intent(out) :: mseg,mvctr
   !local variables
-  logical :: plogrid
+  logical(f_byte) :: plogrid
   integer :: i1,i2,i3,nsrt,nend,nsrti,nendi,mvctri
 
   call f_routine(id='num_segkeys')
@@ -1632,13 +1633,14 @@ END SUBROUTINE num_segkeys
 !> Calculates the keys describing a wavefunction data structure
 subroutine segkeys(n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3,logrid,mseg,keyg,keyv)
   use dynamic_memory
+  use f_precisions, only: f_byte
   implicit none
   integer, intent(in) :: n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3,mseg
-  logical, dimension(0:n1,0:n2,0:n3), intent(in) :: logrid
+  logical(f_byte), dimension(0:n1,0:n2,0:n3), intent(in) :: logrid
   integer, dimension(mseg), intent(out) :: keyv
   integer, dimension(2,mseg), intent(out) :: keyg
   !local variables
-  logical :: plogrid
+  logical(f_byte) :: plogrid
   integer :: mvctr,nsrt,nend,i1,i2,i3,ngridp,np,n1p1
 
   call f_routine(id='segkeys')
@@ -1700,7 +1702,7 @@ subroutine fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,  &
   integer, dimension(nat), intent(in) :: iatype
   real(gp), dimension(ntypes), intent(in) :: radii
   real(gp), dimension(3,nat), intent(in) :: rxyz
-  logical, dimension(0:mesh%ndims(1)-1,0:mesh%ndims(2)-1,0:mesh%ndims(3)-1), intent(out) :: logrid
+  logical(f_byte), dimension(0:mesh%ndims(1)-1,0:mesh%ndims(2)-1,0:mesh%ndims(3)-1), intent(out) :: logrid
   !local variables
   integer, parameter :: START_=1,END_=2
   real(kind=8), parameter :: eps_mach=1.d-12
@@ -1778,14 +1780,15 @@ subroutine fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,  &
 
   ! MPI parallelization over the atoms, ony if there are many atoms.
   ! Maybe 200 is too low, but in this way there is a test for this feature.
-  if (nat>2000) then
-     call distribute_on_tasks(nat, bigdft_mpi%iproc, bigdft_mpi%nproc, natp, isat)
-     parallel = .true.
-  else
+  !! LR: commenting this since we don't have mpiallred available for f_byte
+  !!if (nat>2000) then
+  !!   call distribute_on_tasks(nat, bigdft_mpi%iproc, bigdft_mpi%nproc, natp, isat)
+  !!   parallel = .true.
+  !!else
      natp = nat
      isat = 0
      parallel = .false.
-  end if
+  !!end if
 
 !  logrid_tmp=.false.
 
@@ -1926,9 +1929,10 @@ subroutine fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,  &
 !!$        !$omp end parallel
   enddo
 
-  if (parallel) then
-     call fmpi_allreduce(logrid,FMPI_LOR, comm=bigdft_mpi%mpi_comm)
-  end if
+  !! LR: commenting this since we don't have mpiallred available for f_byte
+  !!if (parallel) then
+  !!   call fmpi_allreduce(logrid,FMPI_LOR, comm=bigdft_mpi%mpi_comm)
+  !!end if
 
 !!$  print *,'count',count(logrid .neqv. logrid_tmp)
 !!$
@@ -1942,6 +1946,7 @@ END SUBROUTINE fill_logrid
 !> Tick .true. inside the sphere of radius rad and center rxyz0.
 !! Used to build up the localization regions around each atoms.
 subroutine fill_logrid_with_spheres(bit,rxyz0,rad,logrid)
+  use f_precisions, only: f_byte
   use module_defs, only: gp
   use box
   use at_domain, only: square_gd
@@ -1949,7 +1954,7 @@ subroutine fill_logrid_with_spheres(bit,rxyz0,rad,logrid)
   type(box_iterator) :: bit
   real(gp), dimension(3), intent(in) :: rxyz0
   real(gp), intent(in) :: rad
-  logical, dimension(bit%mesh%ndims(1),bit%mesh%ndims(2),bit%mesh%ndims(3)), intent(inout) :: logrid
+  logical(f_byte), dimension(bit%mesh%ndims(1),bit%mesh%ndims(2),bit%mesh%ndims(3)), intent(inout) :: logrid
   !local variables
   do while(box_next_point(bit))
      ! Tick .true. inside the sphere of radius rad and center rxyz0

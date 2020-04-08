@@ -95,14 +95,15 @@ module dynamic_memory_base
   interface assignment(=)
      module procedure i1_all,i2_all,i3_all,i4_all
      module procedure l1_all,l2_all,l3_all
-     module procedure ll1_all,ll2_all
+     module procedure ll1_all,ll2_all,ll3_all
      module procedure d1_all,d2_all,d3_all,d4_all,d5_all,d6_all,d7_all
      module procedure r1_all,r2_all,r3_all,r4_all
      module procedure z2_all,z3_all
      module procedure li1_all,li2_all,li3_all,li4_all
      module procedure d1_ptr,d2_ptr,d3_ptr,d4_ptr,d5_ptr,d6_ptr
      module procedure i1_ptr,i2_ptr,i3_ptr,i4_ptr
-     module procedure l1_ptr, l2_ptr, l3_ptr
+     module procedure l1_ptr,l2_ptr,l3_ptr
+     module procedure ll1_ptr,ll2_ptr,ll3_ptr
      module procedure li1_ptr
      module procedure z1_ptr,z2_ptr
      !strings and pointers for characters
@@ -115,7 +116,7 @@ module dynamic_memory_base
      !     module procedure il1_all_free, il2_all_free
      module procedure i1_all_free_multi
      module procedure l1_all_free,l2_all_free,l3_all_free
-     module procedure ll1_all_free,ll2_all_free
+     module procedure ll1_all_free,ll2_all_free,ll3_all_free
      module procedure d1_all_free,d2_all_free,d1_all_free_multi,d3_all_free,d4_all_free,d5_all_free,d6_all_free,d7_all_free
      module procedure r1_all_free,r2_all_free,r3_all_free,r4_all_free
      module procedure z2_all_free,z3_all_free
@@ -131,6 +132,7 @@ module dynamic_memory_base
      module procedure i1_ptr_free_multi
      module procedure d1_ptr_free,d2_ptr_free,d3_ptr_free,d4_ptr_free,d5_ptr_free,d6_ptr_free
      module procedure l1_ptr_free, l2_ptr_free, l3_ptr_free
+     module procedure ll1_ptr_free, ll2_ptr_free, ll3_ptr_free
      module procedure li1_ptr_free
      module procedure z1_ptr_free,z2_ptr_free
   end interface f_free_ptr
@@ -142,6 +144,7 @@ module dynamic_memory_base
      module procedure f_memcpy_li0,f_memcpy_li1
      module procedure f_memcpy_li0li1,f_memcpy_li1li2,f_memcpy_li2li1,f_memcpy_li2li0
      module procedure f_memcpy_l1
+     module procedure f_memcpy_ll1
      module procedure f_memcpy_r0,f_memcpy_r0r1
      module procedure f_memcpy_d0,f_memcpy_d1,f_memcpy_d2,f_memcpy_d3,f_memcpy_d0d1
      module procedure f_memcpy_d1d2,f_memcpy_d1d3,f_memcpy_d2d1,f_memcpy_d2d3,f_memcpy_d4,f_memcpy_d1d0

@@ -33,7 +33,7 @@ subroutine createWavefunctionsDescriptors(iproc,hx,hy,hz,atoms,rxyz,&
   character(len=*), parameter :: subname='createWavefunctionsDescriptors'
   integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
   logical :: output_denspot_
-  logical, dimension(:,:,:), pointer :: logrid_c,logrid_f
+  logical(f_byte), dimension(:,:,:), pointer :: logrid_c,logrid_f
 
   call f_routine(id=subname)
   call timing(iproc,'CrtDescriptors','ON')
@@ -102,7 +102,7 @@ subroutine wfd_from_grids(logrid_c, logrid_f, calculate_bounds, Glr)
    !Arguments
    type(locreg_descriptors), intent(inout) :: Glr
    logical,intent(in) :: calculate_bounds
-   logical, dimension(0:Glr%d%n1,0:Glr%d%n2,0:Glr%d%n3), intent(in) :: logrid_c,logrid_f
+   logical(f_byte), dimension(0:Glr%d%n1,0:Glr%d%n2,0:Glr%d%n3), intent(in) :: logrid_c,logrid_f
    !local variables
    character(len=*), parameter :: subname='wfd_from_grids'
    integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
@@ -259,7 +259,7 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   type(locreg_descriptors) :: plr
   type(locreg_storage) :: lr_storage
   integer, dimension(:), allocatable :: nbsegs_cf,keyg_lin
-  logical, dimension(:,:,:), allocatable :: logrid
+  logical(f_byte), dimension(:,:,:), allocatable :: logrid
   integer, dimension(1) :: onevec
 
   call f_routine(id=subname)
