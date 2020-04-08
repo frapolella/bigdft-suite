@@ -4,6 +4,13 @@ This module defines some tools used for reading/writing fragment files.
 """
 from futile.Utils import write as safe_print
 
+# Standard residue names
+# https://cdn.rcsb.org/wwpdb/docs/documentation/file-format/PDB_format_1992.pdf
+_standard_residues = ["ALA", "ACD", "ALA", "ALB", "ALI", "ARG", "ARO", "ASN",
+                      "ASP", "ASX", "BAS", "CYS", "GLN", "GLU", "GLX", "GLY",
+                      "HIS", "HYP", "ILE", "LEU", "LYS", "MET", "PCA", "PHE",
+                      "PRO", "SAR", "SER", "THR", "TRP", "TYR", "VAL"]
+
 
 def read_pdb(filename):
     """
@@ -27,7 +34,8 @@ def read_pdb(filename):
     lookup = {}
     with open(filename) as ifile:
         for line in ifile:
-            if "ATOM" not in line and "HETATM" not in line:
+            split = line.split()
+            if split[0] != "ATOM" and split[0] != "HETATM":
                 continue
 
             at, atid, fragid = _process_atom(line)
@@ -86,15 +94,22 @@ def write_pdb(system, filename):
     idx = 1
     lookup = {}
     for fragid, frag in system.items():
+        if any([x in fragid for x in _standard_residues]):
+            atom_type = "ATOM".ljust(6)
+        else:
+            atom_type = "HETATM"
         for i, at in enumerate(frag):
             pos = [str("{:.3f}".format(x))
                    for x in at.get_position("angstroem")]
             fragtuple = GetFragTuple(fragid)
 
             line = list(" " * 80)
-            line[0:6] = "HETATM"  # HETATM
+            line[0:6] = atom_type  # HETATM
             line[6:11] = str(idx).rjust(5)  # SERIAL NUMBER
-            line[12:16] = at.sym.ljust(4)  # ATOM NAME
+            if "name" in at:  # ATOM NAME
+                line[12:16] = at["name"].ljust(4)
+            else:
+                line[12:16] = at.sym.ljust(4)
             line[16:17] = " "  # ALTERNATIVE LOCATION INDICATOR
             line[17:20] = fragtuple[0][:3].ljust(3)  # RESIDUE NAME
             line[21:22] = "A"  # CHAIN IDENTIFIER
@@ -317,10 +332,12 @@ def _process_atom(line):
     if "1+" in sym:
         sym = sym.replace("1+", "")
 
+    name = line[12:16].strip()
+
     xpos = float(line[30:38])
     ypos = float(line[38:46])
     zpos = float(line[46:54])
-    at = Atom({sym: [xpos, ypos, zpos], "units": "angstroem"})
+    at = Atom({sym: [xpos, ypos, zpos], "name": name, "units": "angstroem"})
 
     # Get the atom id for building the lookup table
     atid = int(line[6:11])
