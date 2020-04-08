@@ -85,10 +85,10 @@ def pairwise_distance(i, j, cell=None):
     return dist
 
 
-def plot_fragment_information(axs, datadict, colordict=None, minval=None):
+def plot_fragment_information(axs, datadict, colordict=None):
     """
-    Often times we want to plot measures related to the differnet fragments
-    in a system. For this routine, you can pass a dictionary mappin
+    Often times we want to plot measures related to the different fragments
+    in a system. For this routine, you can pass a dictionary mapping
     fragment ids to some kind of value. This routine takes care of the
     formatting of the axis to easily read the different fragment names.
 
@@ -98,22 +98,13 @@ def plot_fragment_information(axs, datadict, colordict=None, minval=None):
         value.
       colordict (dict): optionally, a dictionary from fragment ids to a
         color value.
-      minval (float): only values above this minimum value are plotted.
     """
     from BigDFT.Fragments import GetFragTuple
-
-    # Compute minval
-    if not minval:
-        minval = min(datadict.values())
 
     # Sort by fragment id
     slabels = sorted(datadict.keys(),
                      key=lambda x: int(GetFragTuple(x)[1]))
     svalues = [datadict[x] for x in slabels]
-
-    # Remove values below the minimum
-    slabels = [x for x in slabels if datadict[x] >= minval]
-    svalues = [x for x in svalues if x >= minval]
 
     # Label the axis by fragments
     axs.set_xlabel("Fragment", fontsize=12)
@@ -128,8 +119,7 @@ def plot_fragment_information(axs, datadict, colordict=None, minval=None):
         for i, key in enumerate(slabels):
             if key not in colordict:
                 continue
-            axs.plot(i, svalues[i], 'x', markersize=12,
-                     color=colordict[key])
+            axs.plot(i, svalues[i], 'x', markersize=12, color=colordict[key])
 
 
 class Lattice():

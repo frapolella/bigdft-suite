@@ -453,6 +453,57 @@ class BigDFTool(object):
         dos = DoS(energies=eigvals, norm=[vals], units='AU')
         return dos
 
+    def compute_fragment_energy(self, sys, fragid, log, frag_indices=None,
+                                hmat=None, smat=None, kmat=None):
+        """
+        Compute the energy of a projected fragment. First we project
+        the matrix S to desired fragment as Sf. Then we computed
+        trace(Sf^-1 * H * K).
+
+        Args:
+          system (BigDFT.Fragments.System): a System to compute.
+          fragid (str): the id of the fragment to project on to.
+          log (BigDFT.Logfiles.Logfile): the log of the calculation.
+          frag_indices (list): list of indices associated with this
+            fragment.
+          hmat (scipy.sparse.csc_matrix): the Hamiltonian matrix.
+          smat (scipy.sparse.csc_matrix): the overlap matrix.
+          kmat (scipy.sparse.csc_matrix): the density matrix.
+
+        Returns:
+          (float): the projected energy.
+        """
+        from BigDFT.Fragments import System
+        from scipy.linalg import inv
+        from numpy import trace
+
+        # Optional Argments
+        if hmat is None:
+            hmat = self.get_matrix_h(log)
+        if smat is None:
+            smat = self.get_matrix_s(log)
+        if kmat is None:
+            kmat = self.get_matrix_k(log)
+        if frag_indices is None:
+            # Subsystem with just this fragment.
+            subsys = System()
+            subsys["FRAG:0"] = sys[fragid]
+            frag_indices = self.get_frag_indices(subsys, log)["FRAG:0"]
+
+        # Get the subsets of matrices.
+        hf = hmat[:, frag_indices]
+        hf = hf[frag_indices, :]
+        sf = smat[:, frag_indices]
+        sf = sf[frag_indices, :]
+        kf = kmat[:, frag_indices]
+        kf = kf[frag_indices, :]
+
+        # Invert the overlap matrix.
+        sfinv = inv(sf.dense())
+
+        # Return the product
+        return trace(sfinv.dot(hf).dot(kf))
+
     def create_layered_qmmm_system(self, system, log, target, cutoffs,
                                    criteria="bondorder", link_atoms=False,
                                    kxs=None):
@@ -461,7 +512,8 @@ class BigDFTool(object):
         For each layer, a suitable QM region is built around it.
 
         Args:
-          system (System): a System class, already broken up into fragments.
+          system (BigDFT.Fragments.System): a System class, already broken up
+            into fragments.
           log (Logfile): the Logfile of a calculation of the full system.
           target (str): the name of the fragment to treat as the target of
             the qm/mm run.
