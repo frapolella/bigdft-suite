@@ -492,14 +492,14 @@ class BigDFTool(object):
 
         # Get the subsets of matrices.
         hf = hmat[:, frag_indices]
-        hf = hf[frag_indices, :]
+        hf = hf[frag_indices, :].todense()
         sf = smat[:, frag_indices]
-        sf = sf[frag_indices, :]
+        sf = sf[frag_indices, :].todense()
         kf = kmat[:, frag_indices]
-        kf = kf[frag_indices, :]
+        kf = kf[frag_indices, :].todense()
 
         # Invert the overlap matrix.
-        sfinv = inv(sf.dense())
+        sfinv = inv(sf)
 
         # Return the product
         return trace(sfinv.dot(hf).dot(kf))
@@ -1024,6 +1024,17 @@ class BigDFTool(object):
           (scipy.sparse.csc_matrix): the matrix H
         """
         return self._get_matrix("hamiltonian_sparse", log)
+
+    def get_matrix_k(self, log):
+        """
+        Read the density matrix into memory.
+
+        log (Logfile): instance of a Logfile class
+
+        Returns:
+          (scipy.sparse.csc_matrix): the matrix K
+        """
+        return self._get_matrix("density_kernel_sparse", log)
 
     def _invoke_command(self, command, **kwargs):
         from futile.Utils import option_line_generator
