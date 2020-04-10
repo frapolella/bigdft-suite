@@ -229,6 +229,72 @@ subroutine allocateRhoPot(nspin,atoms,rxyz,denspot)
 
 END SUBROUTINE allocateRhoPot
 
+subroutine setRhovFromFile(denspot, filename, iproc, nproc, kind)
+  use module_base
+  use IObox
+  use yaml_output
+  use module_types, only: DFT_local_fields
+  use public_enums
+  use at_domain
+  implicit none
+  type(DFT_local_fields), intent(inout) :: denspot
+  character(len = *), intent(in) :: filename
+  integer, intent(in) :: iproc, nproc, kind
+
+  integer :: nspin, ispin, ierr, ndimpar
+  integer, dimension(3) :: ndims
+  real(gp), dimension(3) :: hgrids
+  real(gp), dimension(:,:,:,:), allocatable :: tmp
+
+  !only the first processor should read this
+  if (iproc == 0) then
+     select case(kind)
+     case (ELECTRONIC_DENSITY)
+        call yaml_map('Electronic density file', trim(filename))
+        ndimpar = denspot%dpbox%ndimrho
+     case (CHARGE_DENSITY)
+        call yaml_map('Charge density file', trim(filename))
+        ndimpar = denspot%dpbox%ndimrho
+     case (KS_POTENTIAL)
+        call yaml_map('Local potential file', trim(filename))
+        ndimpar = denspot%dpbox%ndimpot
+     case (HARTREE_POTENTIAL)
+        call yaml_map('Hartree potential file', trim(filename))
+        ndimpar = denspot%dpbox%ndimpot
+     case default
+        call f_err_throw('Unknown kind for rhov', err_name = 'BIGDFT_RUNTIME_ERROR')
+     end select
+     call read_field_dimensions(trim(filename), domain_geocode(denspot%dpbox%mesh%dom), ndims, nspin)
+     if (f_err_raise(nspin /= denspot%dpbox%nrhodim, &
+          'The value nspin reading from the file is not the same', &
+          err_name = 'BIGDFT_RUNTIME_ERROR')) return
+     if (f_err_raise(product(ndims) /= denspot%dpbox%ndimrho, &
+          'The value ndims reading from the file is not the same', &
+          err_name = 'BIGDFT_RUNTIME_ERROR')) return
+     tmp = f_malloc([ndims(1),ndims(2),ndims(3),nspin], id = 'tmp')
+     !> Read a density file using file format depending on the extension.
+     call read_field(trim(filename), domain_geocode(denspot%dpbox%mesh%dom), &
+          ndims, hgrids, nspin, product(ndims), denspot%dpbox%nrhodim, tmp)
+  else
+     tmp = f_malloc((/ 1, 1, 1, denspot%dpbox%nrhodim /), id = 'tmp')
+  end if
+
+  if (nproc > 1) then
+     do ispin = 1, denspot%dpbox%nrhodim
+        call MPI_SCATTERV(tmp(1,1,1,ispin), &
+             denspot%dpbox%ngatherarr(0,1), denspot%dpbox%ngatherarr(0,2), &
+             mpidtypw, denspot%rhov((ispin-1) * ndimpar + 1), ndimpar, mpidtypw, 0, &
+             bigdft_mpi%mpi_comm, ierr)
+     end do
+  else
+     call vcopy(denspot%dpbox%ndimrho * denspot%dpbox%nrhodim,&
+          tmp(1,1,1,1), 1, denspot%rhov(1), 1)
+  end if
+  !now the meaning is KS potential
+  call denspot_set_rhov_status(denspot, kind, 0, iproc, nproc)
+
+  call f_free(tmp)
+END SUBROUTINE setRhovFromFile
 
 !!$!> Create the descriptors for the density and the potential
 !!$subroutine createDensPotDescriptors(iproc,nproc,atoms,gdim,hxh,hyh,hzh,&
@@ -363,7 +429,7 @@ subroutine define_confinement_data(confdatarr,orbs,rxyz,at,hx,hy,hz,&
   integer, dimension(orbs%norb), intent(in) :: confinementCenter
   type(confpot_data), dimension(orbs%norbp), intent(out) :: confdatarr
   !local variables
-  integer :: iorb,nl1,nl2,nl3,ilr,icenter
+  integer :: iorb,ilr,icenter
 
   !initialize the confdatarr
   do iorb=1,orbs%norbp
