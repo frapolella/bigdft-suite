@@ -1303,9 +1303,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
 
         end if
 
-        call deallocate_comms(VTwfn%comms)
-        call deallocate_orbs(VTwfn%orbs)
-
         !in the case of band structure calculation, copy the values of the eigenvectors
         !into a new array to write them afterwards
         if (associated(in%kptv) .and. in%nkptv > 0) then
@@ -1313,6 +1310,9 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
            !increment the value of ikpt
            ikpt=ikpt+in%nkptsv_group(igroup)
         end if
+
+        call deallocate_comms(VTwfn%comms)
+        call deallocate_orbs(VTwfn%orbs)
 
         call f_free_ptr(VTwfn%orbs%eval)
 
