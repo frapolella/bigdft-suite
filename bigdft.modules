@@ -21,6 +21,7 @@
   <repository type="tarball" name="openbabel" href="https://github.com/openbabel/openbabel/archive/"/>
   <repository type="tarball" name="eigen3" href="http://bitbucket.org/eigen/eigen/get/"/>
   <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/>
+  <repository type="git" name="openmm" href="https://github.com/openmm/" />
   <repository type="git" name="sphinx" href="https://github.com/rowanG077/"/>
   <repository type="git" name="esl" href="https://gitlab.e-cam2020.eu/esl/"/>
   <repository type="git" name="ninja" href="https://github.com/ninja-build/ninja/releases/tag/v1.0.0/"/>
@@ -286,6 +287,13 @@
     <!-- <cmakeargs value="-DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER_ENV_VAR=CC -DCMAKE_CXX_COMPILER_ENV_VAR=CXX -DCMAKE_MAKE_PROGRAM=cat"/> -->
   </autotools>
 
+  <cmake id="openmm" use-ninja="no">
+    <branch repo="openmm" module="openmm" />
+    <dependencies>
+      <dep package="doxygen"/>
+      <dep package="swig"/>
+    </dependencies>
+  </cmake>
 
 
   <cmake id="simgrid" use-ninja="no">
@@ -331,10 +339,25 @@
 
   <metamodule id="upstream-suite">
     <dependencies>
-      <dep package="v_sim-dev"/>
-      <dep package="openbabel"/>
+      <if condition-set="vsim">
+        <dep package="v_sim-dev"/>
+      </if>
       <dep package="libxc"/>
+      <dep package="GaIn"/>
       <dep package="PyYAML"/>
+      <if condition-set="simulation">
+        <dep package="simgrid-dev"/>
+      </if>
+      <if condition-set="devdoc">
+        <dep package="sphinx-fortran"/>
+      </if>
+      <if condition-set="babel">
+        <dep package="openbabel"/>
+      </if>
+      <if condition-set="ntpoly">
+        <dep package="ntpoly"/>
+        <dep package="bigpoly"/>
+      </if>
     </dependencies>
   </metamodule>
 
@@ -344,6 +367,14 @@
       <dep type="path" name="intltool-extract"/>
     </systemdependencies>
   </systemmodule>
+
+  <systemmodule id="doxygen">
+    <branch repo="system"/>
+    <systemdependencies>
+      <dep type="path" name="doxygen"/>
+    </systemdependencies>
+  </systemmodule>
+
 
   <systemmodule id="libglu1-mesa-dev">
     <branch repo="system"/>

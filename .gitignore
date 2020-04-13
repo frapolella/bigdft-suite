@@ -141,3 +141,5 @@ ntpoly*
 openbabel-3-0-0.tar.gz
 simgrid-dev
 bigpoly
+swig-*
+PyBigDFT/source/tutorials/runs
