@@ -1,0 +1,523 @@
+"""A module to define typical operations that can be done on biological systems
+
+"""
+from Fragments import System
+
+AMINOACIDS = set({'ALA', 'ARG', 'ASN', 'ASP', 'CYS', 'GLN', 'GLU', 'GLY', 'HIS',
+                  'ILE', 'LEU', 'LYS', 'MET', 'PHE', 'PRO', 'SER', 'THR', 'TRP',
+                  'TYR', 'VAL'})
+
+class Sequence():
+    """
+    Initialize and define a sequence, may be amminoacidic or nitrogenous.
+
+    Args:
+       seq(Bio.Seq.Sequence) : the starting sequence
+    """
+    def __init__(self,seq):
+        self.sequence=seq
+
+    def __add__(self, other):
+        return Sequence(self.sequence + other.sequence)
+
+    def __radd__(self, other):
+        return self if other == 0 else self.__add__(other)
+
+    def display(self,colors=None):
+        import matplotlib.pyplot as plt
+        fig, ax = plt.subplots()
+        #fig.patch.set_visible(False)
+        ax.axis('off')
+        xcoord=0
+        ycoord=100
+        for i,letter in enumerate(str(self.sequence)):
+            fc= "none" if colors is None  else colors[i]
+            ax.text(0.01*xcoord,0.01*ycoord, letter, size=18,
+                 va="baseline", ha="right", multialignment="left",
+                 bbox=dict(fc=fc if fc is not None else 'none'),color='k')
+            xcoord +=7
+            if xcoord > 40*7:
+                xcoord=0
+                ycoord-=13
+        plt.subplots_adjust()
+        return plt
+
+def pdb_sequences(filename):
+    """
+    Sequences of the chains of the proteins, in the order of the residue_list
+
+    Args:
+       filename (str): protein file, in pdb format
+
+    Returns:
+       list: strings of the protein sequence in the FASTA sequence order
+    """
+    import Bio.SeqIO as S
+    return [Sequence(rec.seq) for rec in S.parse(filename,format='pdb-atom')]
+
+def structure(filename,name='protein'):
+    """
+    Extract a biological structure from a PDB file. Use the package Bio.PDB
+
+    Args:
+       filename (str): path to the file of the structure
+       name (str): the name of the structure
+
+    Returns:
+       (Bio.PDB.Structure) A structure instance
+    """
+    import Bio.PDB as pdb
+    parser = pdb.PDBParser()
+    return parser.get_structure(name,filename)
+
+def residue_list(structure,system):
+    """
+    Identify the residues of the sequence in the fragment of the system
+
+    Args:
+       structure (structure): A structure read from the PDB parser of Bio.PDB
+       system (Fragments.System): a system coming from BigDFT package
+
+    Returns:
+       list: The fragments of the `system` in the order of the residues of the structure
+           Some of the fragments may be missing as they may have been merged of not associated to
+           elements of the sequence.
+    """
+    from Atom import AU_to_A
+    import numpy as np
+    reslist=[]
+    centroids_dict = {frag: system[frag].centroid*AU_to_A for frag in system}
+    for residue in structure.get_residues():
+        centroid= sum([a.coord for a in residue.get_atoms()])/len(residue)
+        found = False
+        for frag in centroids_dict:
+            if np.linalg.norm(centroids_dict[frag] -centroid) < 1.e-4:
+                  reslist.append(frag)
+                  centroids_dict.pop(frag)
+                  found = True
+                  break
+        if not found: reslist.append(None)
+    return reslist
+
+def sequences_to_residues(reslist,chains):
+    """
+    Identify for each element of the chains which are the residues that may be associated
+    to them.
+
+    Args:
+       reslist(list): the list of all the residues of the system
+       chains (list): a list containing the sequences of the system
+
+    Returns:
+       list: a list of length of the chains indicating the lookup array for the sequence
+    """
+    from string import ascii_uppercase as alphabet
+    lookup = [ [None for l in c.sequence] for c in chains]
+    for ires,res in enumerate(reslist):
+        ch = alphabet.index(res.full_id[2])
+        pos = res.full_id[3][1]-1
+        if ch < len(lookup) and pos < len(lookup[ch]):
+            lookup[ch][pos] = ires
+    return lookup
+
+
+
+class Graph():
+    """
+    A Graph representation of a System or a subportion of it.
+
+    Identify the connectivity of the system given a threshold, possibly restricted to
+    a subset of fragments
+    Args:
+       cutoff (float) : the threshold of the cumulative fragment bond order that is applied to define the connectivity
+       restrict_to (list): list of the fragment id to which calculate the connectivity
+    """
+    def __init__(self,sys,cutoff=0.01,restrict_to=None):
+        import numpy as np
+        self.connectivity_matrix = graph_bond(sys, cutoff,sys.bond_orders, restrict_to = restrict_to)
+
+        self.nw,self.target_nodes,self.target_edges=get_BO_network(sys,sys.bond_orders,self.connectivity_matrix.T)
+
+        self.labels= {i: l for i,l in enumerate(sys.fragment_letters) if i in self.target_nodes}
+
+        frags = sys.keys()
+
+        self.edge_weights = []
+        for i,j in self.nw.edges: #self.target_edges:
+            wgt = sys.bond_orders[frags[i]][frags[j]] if i != j else -1
+            self.edge_weights.append(wgt)
+
+        self.edge_weights = np.array(self.edge_weights)
+        wh = np.where(self.edge_weights == -1)
+        mx = np.max(self.edge_weights)
+        self.edge_weights[wh] = mx
+
+    def display(self,colors=None,edge_colorcode='Reds'):
+        """
+        Draw the graph in the Kamada Kawai representation.
+        Employ colors if present.
+
+        Args:
+           colors (list): the list of the colors that have to be employed for all the
+              graph nodes. If the target nodes are present only the selected nodes are employed
+           edge_colors (list): the list of the colors that have to be employed for each of the edges of the node
+
+        """
+        import matplotlib.pyplot as plt
+        from networkx import draw_kamada_kawai
+        fig, axs = plt.subplots(1,1, figsize=(18,12))
+        node_color = 'r' if colors is None else [colors[i] for i in self.target_nodes]
+
+        draw_kamada_kawai(self.nw, labels=self.labels, node_size=800, font_size=10, nodelist=self.target_nodes,
+                          font_family='serif', linewidths=4, font_weight='bold', alpha=0.95,
+                          ax=axs,node_color=node_color,edge_color= 'k')
+
+class BioSystem(System):
+    """
+    Initialize a System for a Biological analysis.
+    Retrieve, from the initial file, the basic fragments, the system sequence,
+    their mutual interactions and the informations about the purity and the observables
+
+    Args:
+       filename (str): a pdb file with fragment information inside
+    """
+    def __init__(self,filename):
+        from FragmentIO import read_pdb
+        #read pdb from the custom routine
+        sys = read_pdb(filename)
+        System.__init__(self,**sys.dict())
+        #identify sequence
+        self.chains = pdb_sequences(filename)
+        #read structure from the Bio.PDB format (can replace the custom read_pdb)
+        self.structure = structure(filename)
+        # match the system's fragment into the amminoacids of he structure
+        self.frag_to_residues = residue_list(self.structure,self)
+        # convert the element of the sequences in the residues (if possible)
+        self.chains_to_residues = sequences_to_residues(self.structure.get_residues(),self.chains)
+        #obtain the list of the letters of each fragment (if possible)
+        self.fragment_letters = fragment_letters(self,[ seq.sequence for seq in self.chains],self.frag_to_residues,self.chains_to_residues)
+        #identify the framgments that are unmatched either in the residues or in the sequence
+        self.unmatched_fragments = [frag for frag,lett in zip(self.keys(),self.fragment_letters) if lett == 'X']
+
+    def set_qm_run(self,log):
+        """
+        Associate the system to a QM run that has been performed by BigDFT.
+        Such run assumes that the positions of the system atoms are consistent with the PDB
+
+        Args:
+           log (Logfiles.Logfile): A Logfile of the BigDFT run
+        """
+        import numpy as np
+        self.logfile = log
+        ## TODO: We should insert the compute_matching procedure which checks if
+        ## the systems are coherent
+        self.set_logfile_info(self.logfile)
+        self.fragment_charges = np.array([frag.q0[0] for frag in self.values()])
+        self.fragment_dipoles = np.array([frag.d1() for frag in self.values()])
+        self.fragment_dipole_norms = np.array([np.linalg.norm(d1) for d1 in self.fragment_dipoles])
+
+    def refragment(self,cutoff=0.05):
+        """
+        Identify the system's fragmentation and represent it in terms of the systems' residues.
+        Employs the user defined cutoff to find the correct fragmentation
+
+        Args:
+           cutoff (float): the value of the cutoff used for the purity indicator.
+
+        """
+        from copy import deepcopy
+        repv=self.purities
+        repv=deepcopy(repv)
+        refragind=self.frag_indices
+        refragind=deepcopy(refragind)
+        resys=self.bigdft_tool.auto_fragment(self, self.logfile, cutoff, verbose=True,criteria="bondorder", pv = repv,kxs = self.ks_matrix,frag_indices = refragind)
+
+        return resys,repv,refragind
+
+    @property
+    def purities(self):
+        if not hasattr(self,'_purities'):
+            self._purities = self.bigdft_tool.run_compute_purity(self,self.logfile,
+                                                                kxs=self.ks_matrix,frag_indices=self.frag_indices)
+        return self._purities
+
+    @property
+    def fragment_purities(self):
+        """
+        Define the quality of the fragmentation that is provided in the system
+        """
+        return [abs(self.purities[frag]) for frag in self]
+
+
+
+    @property
+    def ks_matrix(self):
+        if not hasattr(self,'_kxs'): self._kxs = self.bigdft_tool.get_matrix_kxs(self.logfile)
+        return self._kxs
+
+    @property
+    def frag_indices(self):
+        if not hasattr(self,'_fragindices'):
+            self._fragindices = self.bigdft_tool.get_frag_indices(self,self.logfile)
+        return self._fragindices
+
+    @property
+    def bigdft_tool(self):
+        from PostProcessing import BigDFTool
+        if not hasattr(self,'_btool'):
+            from os import environ as env
+            if 'BIGDFT_MPIRUN' not in env:
+                env['BIGDFT_MPIRUN']='OMP_NUM_THREADS=2 mpirun -np 2' #to be customized
+            self._btool = BigDFTool()
+        return self._btool
+
+    @property
+    def bond_orders(self):
+        if not hasattr(self,'_pairwise_BO'):
+            self._pairwise_BO = self.bigdft_tool.fragment_bond_order(self, self.keys(), self.keys(),
+                                                         self.logfile, kxs=self.ks_matrix,
+                                                         frag_indices=self.frag_indices)
+        return self._pairwise_BO
+
+    def fragment_interaction_strenghts(self,target_fragments=None):
+        """
+        Fragment Bond Order between the different fragments of the system,
+        possibly specified on target regions.
+
+        Args:
+           target_fragments (list): Id of the fragments to focus on
+
+        Returns:
+           array-like: list of the strengths of the interactions of the fragments
+                wrt to the target fragments. The interaction of the target fragments with
+                themselves is put to the maximum value of the other interactions in order to avoid
+                scale misbehaviour
+        """
+        return interaction_strenghts(self.keys(),
+                                     self.keys() if target_fragments is None else target_fragments,
+                                     self.bond_orders)
+
+    def subsequence_fragments(self,subseq):
+        """
+        Identify the fragments that are associated to the _first_ appearence of the given subsequence
+        In the amminoacidic chains of the system.
+
+        Args:
+           subseq (Sequence,str): the subsequence to search for
+
+        Returns:
+           list: The Fragment id of the subsequence
+        """
+        return fragments_from_subsequence(self.frag_to_residues,
+                                          [seq.sequence for seq  in self.chains],
+                                          subseq)
+
+
+    def display_sequences(self,**kwargs):
+        """
+        Display the full sequencies of the system.
+        Employ the given field to define the color dict if available
+
+        Args:
+           field_vals(list) : values of the field to decide the colors of the keys
+           colordict (dict) :  the dictionary of the keys, and the corresponding colors.
+                   Overrides field_vals if present
+        """
+        import Visualization as V
+        colord = self.colordict(**kwargs)
+
+        colorletters=[colord.get(frag) for frag in self.frag_to_residues]
+        istart=0
+        for seq in self.chains:
+            ln=len(seq.sequence)
+            seq.display(colors=colorletters[istart:istart+ln])
+            istart += ln
+
+    def display_graph(self,restrict_to=None,**kwargs):
+        """
+        Display a graph view of the system
+
+        Args:
+           restrict_to (list): list of fragmens to which the graph has to be restricted
+           **kwargs: colordict args
+        """
+        import Visualization as V
+        G=Graph(self,restrict_to=restrict_to)
+
+        colord = self.colordict(**kwargs)
+
+        G.display(colors=[colord[i] for i in self.keys()])
+
+    def display(self,**kwargs):
+
+        System.display(self,colordict=self.colordict(**kwargs))
+
+    def colordict(self,color_by=None,keys=None,field_vals=None,colordict=None,colorcode='html',highlight=None):
+        """
+        Define the colordict to quantify the fragments according to their method
+
+        Args:
+           keys (list): keys of the fragment names
+           color_by (str): can be 'charge', 'dipole', 'purity'
+           field_vals(list) : values of the field to decide the colors of the keys
+           colordict (dict) :  the dictionary of the keys, and the corresponding colors.
+                   Overrides field_vals if present
+           colorcode (str): the string of the colorcode. can be 'html' or 'rgb' if field_dict is absent,
+                otherwise it represent the colormap of matplotlib.
+                Default is 'seismic' for diverging values (field_dict has negative data), otherwise 'Reds'
+            highlight (list) : color in red only the fragments which are indicated in the list
+        """
+        import Visualization as V
+        if keys is None:
+            keys = self.keys()
+        if color_by == 'charge':
+            field_vals = self.fragment_charges
+            colorcode = 'seismic'
+        elif color_by == 'dipole':
+            field_vals = self.fragment_dipole_norms
+            colorcode = 'Greens'
+        elif color_by == 'purity':
+            field_vals = self.fragment_purities #to be modified
+            colorcode = 'Greys'
+        if highlight is not None:
+            colord = {frag: 'red' if frag  in highlight else 'white' for frag in self}
+        elif colordict is None:
+            colord = V.get_colordict(keys=keys,field_vals=field_vals,colorcode=colorcode)
+        else:
+            colord = colordict
+        return colord
+
+def fragments_from_subsequence(residue_list,sequences,sub):
+    """
+    Find in the chains the fragments which are associated to the given substring
+
+    Args:
+        residue_list (list): The fragments of the `system` in the order of the residues of the structure
+        sequences (list): strings of the protein sequence in the FASTA sequence order
+        sub (str): the substring of the sequence to search for
+
+    Returns:
+        list: name of the fragments in sys that corresponds to the subsequence
+    """
+    res = []
+    ln = len(sub)
+    ln0 = 0
+    for seq in sequences:
+        istart = seq.index(sub)+ln0
+        res += residue_list[istart:istart+ln]
+        ln0 += len(seq)
+    return res
+
+
+def graph_bond(sys, threshold, pairwise_bo,restrict_to=None):
+    """
+    Defines the connectivity matrix of the fragments
+
+    Args:
+       sys (system): the system analyzed
+       threshold (float) : the threshold of the cumulative fragment bond order that is applied to define the connectivity
+       pairwise_bo (dict): list of the fragment BO connections
+       restrict_to (list): list of fragmens to which the graph has to be restriced
+    """
+    from numpy import zeros,array,argsort
+    mat = zeros((len(sys),len(sys)))
+
+    for i, fragid1 in enumerate(sys):
+        if restrict_to is not None and fragid1 not in restrict_to: continue
+        #spilldict = pairwise_bo[fragid1]
+        spilllist = array([pairwise_bo[fragid1][frag] for frag in sys.keys()])
+        sortindex = list(argsort(spilllist))
+        spilllist = spilllist[sortindex].tolist()
+        sortindex.reverse()
+        spilllist.reverse()
+
+        #ifrag = [(x, y) for x,y in enumerate(spilldict)]
+        #sorted_ifrag = sorted(ifrag, key=lambda x: spilldict[x[1]], reverse=True)
+
+        #remainder = sum(spilldict.values())
+        remainder = sum(spilllist)
+        ##if i == 87 or fragid1 == sys.frag_to_residues[-1]: print remainder
+        #for j, frag2 in sorted_ifrag:
+        for j,val in zip(sortindex,spilllist):
+            frag2 = sys.keys()[j]
+            ##print i,j
+            mat[i,j] = 1 #sys.bond_orders[fragid1][frag2] #1
+            #remainder -= spilldict[frag2]
+            remainder -= val
+            ##if i == 87 or fragid1 == sys.frag_to_residues[-1]: print i,j,fragid1,frag2,val,remainder
+            if remainder < threshold:
+                break
+    return mat
+
+
+def get_BO_network(sys,pairwise_bo,connectivity_matrix):
+    """
+    Defines the connectivity matrix of the fragments
+    Args:
+       sys (system): the system analyzed
+       connectivity_matrix (matrix-like): matrix of the connnectivities of the system
+       pairwise_bo (dict): list of the fragment BO connections
+
+    Returns:
+        tuple: graph,target_nodes,target_edges.
+             Graph to be plotted and the list of target nodes and edges identified by the restriction if present.
+
+    """
+    import networkx as NX
+    nw = NX.from_numpy_matrix(connectivity_matrix)
+    target_nodes=[]
+    target_edges=[]
+    for cc in NX.connected_component_subgraphs(nw):
+        if len(cc) > 1:
+            target_nodes += list(cc.nodes)
+            target_edges += list(cc.edges)
+    return nw,target_nodes,target_edges
+
+def fragment_letters(sys,sequences,residue_list,sequences_to_residues):
+    """
+    Give a list of the fragments in terms of their letter
+
+    Args:
+        sys (system): the system analyzed
+        residue_list (list): The fragments of the `system` in the order of the residues of the structure
+        sequences (list): strings of the protein sequence in the FASTA sequence order
+    Returns:
+        list: the labels of the fragments as letters
+    """
+    letters = ['X']*len(sys)
+    for ifrag,frag in enumerate(sys.keys()):
+        if frag not in residue_list: continue
+        ires = residue_list.index(frag)
+        for iseq,seq in enumerate(sequences_to_residues):
+            if ires in seq:
+                ilett = seq.index(ires)
+                letters[ifrag] = sequences[iseq][ilett]
+    return letters
+    # seqs = sequences[0]
+    # for seq in sequences[1:]:
+    #     seqs+=seq
+    # return [seqs[residue_list.index(frag)] if frag in residue_list else 'X' for frag in sys.keys()]
+
+
+def interaction_strenghts(fragments,target_fragments,pairwise_bo):
+    """
+    Define the interaction strenghts of the fragment list with the others with respect to
+    a set of target fragments
+
+    Args:
+        fragments (list) : the name of the fragments of the system in pairwise_bo
+        target_fragments (list) : the fragments constituting the target region
+        pairwise_bo (dict): the bond order between fragments
+
+    Returns:
+        array: the  sum of the weigths of the interactions of the fragments in the target region
+    """
+    import numpy as np
+    lookup=[fragments.index(frag) for frag in target_fragments]
+    BOtot=np.zeros(len(fragments))
+    for ipair in lookup:
+        frag_i=fragments[ipair]
+        BOtot += np.array([pairwise_bo[frag_i][frag] for frag in fragments])
+    BOtot[np.array(lookup)] = 0.0
+    BOtot[np.array(lookup)] = np.max(BOtot)
+    return BOtot

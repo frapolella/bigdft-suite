@@ -28,8 +28,23 @@ def GetFragTuple(fragid):
     Return:
       (tuple): fragment name, fragment number
     """
-    return (fragid.split(":")[0], fragid.split(":")[1])
+    return tuple(fragid.split(":")) #(fragid.split(":")[0], fragid.split(":")[1])
 
+def GetFragId(atdict,iat):
+    """
+    Obtain the fragment identifications from the atom description
+
+    Args:
+      atdict(dict): dictionary of the atom
+      iat (int): position of the atom in the list
+
+    Returns:
+      str: fragment_id
+    """
+    fragid = at.get('frag', 'ATOM:' + str(iat))
+    if isinstance(fragid, list):
+        fragid = ':'.join(map(str,fragid)) #str(fragid[0]) + ':' + str(fragid[1])
+    return fragid
 
 def distance(i, j, cell=None):
     """
@@ -416,7 +431,7 @@ class Fragment(MutableSequence):
         """
         if len(self) == 0:
             return None
-        return [sum(filter(None, [frag.q0[0] for frag in self.values()]))]
+        return [sum(filter(None, [at.q0 for at in self]))]
 
 
     def d0(self, center=None):
@@ -689,11 +704,7 @@ def system_from_log(log, fragmentation=None):
     else:
         full_system[name] = Fragment(astruct=log.astruct)
 
-    # provide the atomic information on the system
-    if hasattr(log, 'electrostatic_multipoles'):
-        full_system.set_atom_multipoles(log)
-        if hasattr(log, 'forces'):
-            full_system.set_atom_forces(log)
+    full_system.set_logfile_info(log)
 
     # now we may defragment the system according to the provided scheme
     if fragmentation == 'full':
@@ -711,7 +722,7 @@ def system_from_log(log, fragmentation=None):
             at, obj = tupl
             fragid = at.get('frag', 'ATOM:' + str(iat))
             if isinstance(fragid, list):
-                fragid = str(fragid[0]) + ':' + str(fragid[1])
+                fragid = ':'.join(map(str,fragid)) #str(fragid[0]) + ':' + str(fragid[1])
             if fragid not in frag_dict:
                 frag_dict[fragid] = [obj]
             else:
@@ -721,6 +732,23 @@ def system_from_log(log, fragmentation=None):
             frag_system[fragid] = Fragment(frag_dict[fragid])
         return frag_system
 
+def system_from_dict_positions(posinp,units='angstroem'):
+    """
+    Build a system from a set of positions from a dictionary whose yaml serialisation is compliant with
+    the BigDFT yaml position format
+
+    Args:
+       posinp (list): list of the atomic specifications
+    Returns:
+       System: an instance of the system class. The employed fragment specification is specified in the file.
+    """
+    from Atom import Atom
+    sys=System()
+    for iat,at in enumerate(posinp):
+        frag = GetFragId(at,iat)
+        if frag not in sys: sys[frag]=Fragment()
+        sys[frag].append(Atom(at,units=units))
+    return sys
 
 class System(MutableMapping):
     """
@@ -888,7 +916,7 @@ class System(MutableMapping):
         from numpy import array
         ret_val = array([0.0, 0.0, 0.0])
         for frag in self.values():
-            ret_val += array(at.get_net_force())
+            ret_val += array(frag.get_net_force())
         return [float(x) for x in ret_val]
 
     def get_posinp(self, units='angstroem'):
@@ -927,16 +955,26 @@ class System(MutableMapping):
         """
         return sum([frag.qcharge for frag in self.values()])
 
-    def rename_fragments(self):
+    def rename_fragments(self,fragment_mapping=None):
         """
         This procedure automatically names the fragments in a system.
+
+        Args:
+           fragment_mapping (dict) : Dictionary containing list
+                 of fragments that are additionally added to each
+                 of the original system's fragments.
 
         Returns:
           (System): the same system, with the automatic naming scheme.
         """
         rnsys = System()
         for i, fragid in enumerate(self):
-            rnsys["FRAG:"+str(i)] = self[fragid]
+            if fragment_mapping is None:
+                tuplek = "FRAG:"+str(i)
+            else:
+                additional_list = fragment_mapping[fragid]
+                tuplek = fragid if len(additional_list)==0 else (fragid, ) + tuple((f for f in additional_list))
+            rnsys[tuplek] = self[fragid]
         return rnsys
 
     def set_atom_multipoles(self, logfile, correct_charge=True):
@@ -1053,6 +1091,29 @@ class System(MutableMapping):
                 mapping[fragid].append(nearest)
 
         return mapping
+
+    def display(self,colordict=None,field_vals=None):
+        """
+        Display the system using the inline visualizer of Py3DMol
+        """
+        from Visualization import InlineVisualizer
+        viz = InlineVisualizer(400,300)
+        viz.display_system(self,colordict=colordict,field_vals=field_vals)
+        return viz
+
+    def set_logfile_info(self,log):
+        """
+        Include the information of the logfile in the fragment quantities
+
+        Args:
+           log (Logfiles.Logfile) : A BigDFT run logfile
+        """
+        # provide the atomic information on the system
+        if hasattr(log, 'electrostatic_multipoles'):
+            self.set_atom_multipoles(log)
+        if hasattr(log, 'forces'):
+            self.set_atom_forces(log)
+
 
 
 if __name__ == "__main__":

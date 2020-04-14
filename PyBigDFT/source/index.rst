@@ -53,6 +53,10 @@ Organize runs and analyze output in a dataset
 
 .. toctree:: datasets
 
+Tools for the analysis of Biological systems
+
+.. toctree:: BigDFT.BioQM
+
 Interoperability with other chemistry programs
 
 .. toctree:: BigDFT.OpenBabel

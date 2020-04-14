@@ -111,7 +111,7 @@ _nzion = {"H":  1.0, "He": 2.0,
           "N": 5.0, "O": 6.0, "F":  7.0, "Ne": 8.0,
           "Na": 1.0, "Mg": 2.0, "Al": 3.0, "Si": 4.0,
           "P":  5.0, "S":  6.0, "Cl": 7.0, "Ar": 8.0,
-          "Cu": 11.0}
+          "Cu": 11.0, "Zn": 12.0}
 
 
 class Atom(MutableMapping):
@@ -402,12 +402,13 @@ def _IsAngstroem(units):
     Args:
       units: either a string, or an ``Atom``.
     """
-    if isinstance(units, Atom):
+    if hasattr(units,'store'):
         check = units.store.get("units")
         if not check:
             return False
     else:
         check = units
+        #print (check,units,dir(units))
     return check == "angstroem" or check == "angstroemd0"
 
 

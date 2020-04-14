@@ -95,6 +95,77 @@ class BigDFTool(object):
                                             action, nspec)
             setattr(self, action, my_action)
 
+    def _auto_fragment(self, system, log, cutoff, verbose, rand,
+                                kxs, pv, frag_indices,criteria):
+        from copy import deepcopy
+        from random import choice
+        from numpy import infty
+
+        msys = deepcopy(system)
+
+        fragment_mapping = { frag:[] for frag in msys}
+
+        # Cutoff for how far to look for a fragment to add.
+        distcut = 10.0
+
+        if verbose:
+            print("Entering main loop")
+        for i in range(0, len(system) - 1):
+            if verbose and len(system) > 20:
+                step = int(len(system) / 20.0)
+                if i % step == 0:
+                    print(str(5 * (i / step)) + "% done", len(msys))
+
+            # Find the least pure fragment to modify
+            target = min(pv, key=pv.get)
+            target_purity = pv[target]
+            if abs(target_purity) < cutoff:
+                break
+
+            if rand:
+                target_list = [pid for pid in pv if abs(pv[pid]) > cutoff]
+                target = choice(target_list)
+
+            if criteria == 'distance':
+                # Find the neighbor to add in
+                addition = msys.get_nearest_fragment(target)
+            elif criteria == 'bondorder':
+                # Find some nearby neighbors to potentially add
+                k = 3*len(msys[target])
+                addition_list = msys.get_k_nearest_fragments(target, k=k,
+                                                             cutoff=distcut)
+
+                # Find the neighbor to add in
+                bo = self.fragment_bond_order(msys, [target], addition_list, log,
+                                               kxs=kxs, frag_indices=frag_indices)
+                bo = bo[target]
+
+                # In case nothing was found, we widen the search distance.
+                if len(bo) == 0:
+                    distcut = infty
+                    continue
+
+                addition = max(bo, key=bo.get)
+            else:
+                raise ValueError("Criteria must be distance or bondorder")
+
+            # Combine
+            msys[target] = msys[target] + deepcopy(msys[addition])
+            frag_indices[target] = frag_indices[target] + \
+                deepcopy(frag_indices[addition])
+            del msys[addition]
+            del pv[addition]
+            del frag_indices[addition]
+            fragment_mapping[target].append(addition)
+            del fragment_mapping[addition]
+
+            self.run_compute_purity(msys, log, kxs=kxs, frag_list=[
+                                    target], frag_indices=frag_indices)
+            pv[target] = msys[target].purity_indicator
+
+        return msys,fragment_mapping
+
+
     def _auto_fragment_distance(self, system, log, cutoff, verbose, rand,
                                 kxs, pv, frag_indices):
         from copy import deepcopy
@@ -198,7 +269,7 @@ class BigDFTool(object):
         return msys
 
     def auto_fragment(self, system, log, cutoff, verbose=False, rand=False,
-                      refine=False, kxs=None, criteria="distance"):
+                      refine=False, kxs=None, pv=None, frag_indices=None, criteria="distance"):
         """
         Refragments a system based on the results of a previous calculation.
 
@@ -223,6 +294,8 @@ class BigDFTool(object):
           refine (bool): whether to do the additional refinement step.
           kxs (scipy.sparse.csr_matrix): the density times the overlap,
             if it has been precomputed.
+          pv (dict) : dictionary of the purity values of the original fragmentation.
+              May be precomputed. If present, also kxs matrix should be provided.
           criteria (string): either distance or bondorder.
 
         Returns:
@@ -236,21 +309,25 @@ class BigDFTool(object):
         if kxs is None:
             kxs = self.get_matrix_kxs(log)
 
-        frag_indices = self.get_frag_indices(msys, log)
-        self.run_compute_purity(msys, log, kxs=kxs, frag_indices=frag_indices)
-        pv = {k: v.purity_indicator for k, v in msys.items()}
+        if frag_indices is None: frag_indices = self.get_frag_indices(msys, log)
+        if pv is None:
+            self.run_compute_purity(msys, log, kxs=kxs, frag_indices=frag_indices)
+            pv = {k: v.purity_indicator for k, v in msys.items()}
 
-        if criteria == "distance":
-            msys = self._auto_fragment_distance(msys, log, cutoff, verbose,
-                                                rand, kxs, pv, frag_indices)
-        elif criteria == "bondorder":
-            msys = self._auto_fragment_bondorder(msys, log, cutoff, verbose,
-                                                 rand, kxs, pv, frag_indices)
-        else:
-            raise ValueError("Criteria must be distance or bondorder")
+        msys, fragment_mapping = self._auto_fragment(msys, log, cutoff, verbose,
+                                                     rand, kxs, pv, frag_indices, criteria)
+
+        # if criteria == "distance":
+        #     msys = self._auto_fragment_distance(msys, log, cutoff, verbose,
+        #                                         rand, kxs, pv, frag_indices)
+        # elif criteria == "bondorder":
+        #     msys = self._auto_fragment_bondorder(msys, log, cutoff, verbose,
+        #                                          rand, kxs, pv, frag_indices)
+        # else:
+        #     raise ValueError("Criteria must be distance or bondorder")
 
         # Give the fragments a name
-        msys = msys.rename_fragments()
+        msys = msys.rename_fragments(fragment_mapping)
 
         # Refinement Loop
         if refine:
@@ -990,9 +1067,8 @@ def _compute_purity_values(kxs, charges, frag_indices):
     Returns:
       (dict): purity of each fragment.
     """
-    from numpy import trace
+    from numpy import trace,array
     purity_values = {}
-
     for id in frag_indices:
         indices = frag_indices[id]
         smat = kxs[:, indices]
