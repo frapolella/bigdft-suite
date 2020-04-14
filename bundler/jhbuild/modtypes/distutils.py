@@ -39,10 +39,11 @@ class DistutilsModule(Package, DownloadableModule):
     PHASE_INSTALL = 'install'
 
     def __init__(self, name, branch=None, supports_non_srcdir_builds = True, buildargs=''):
+        from sys import executable as pythonpath
         Package.__init__(self, name, branch=branch)
         self.supports_non_srcdir_builds = supports_non_srcdir_builds
         self.supports_install_destdir = True
-        self.python = os.environ.get('PYTHON', 'python')
+        self.python = os.environ.get('PYTHON', pythonpath)
         self.buildargs = buildargs
 
     def get_srcdir(self, buildscript):

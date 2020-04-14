@@ -40,9 +40,11 @@ subroutine reformatonewave(displ,wfd,at,hx_old,hy_old,hz_old,n1_old,n2_old,n3_ol
   real(wp), dimension(:,:,:,:,:,:), allocatable :: psig
   real(wp), dimension(:,:,:), allocatable :: psifscfold
   real(gp), dimension(3) :: rd
-  type(cell) :: mesh
-  type(domain) :: dom
+  !type(cell) :: mesh
+  !type(domain) :: dom
   logical, dimension(3) :: peri
+  integer, dimension(3) :: ndims
+  real(gp), dimension(3) :: hgrids
   !real(kind=4) :: t0, t1
   !real(kind=8) :: time
 
@@ -53,13 +55,13 @@ subroutine reformatonewave(displ,wfd,at,hx_old,hy_old,hz_old,n1_old,n2_old,n3_ol
   !dom=domain_new(units=ATOMIC_UNITS,bc=geocode_to_bc_enum(at%astruct%geocode),&
   !          alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,acell=[n1,n2,n3]*[hx,hy,hz])
   !mesh=cell_new(dom,[n1,n2,n3],[hx,hy,hz])
-  mesh=cell_new(at%astruct%dom,[n1,n2,n3],[hx,hy,hz])
+!  mesh=cell_new(at%astruct%dom,ndims,hgrids)![n1,n2,n3],[hx,hy,hz])
 
   !conditions for periodicity in the three directions
 !!$  perx=(at%astruct%geocode /= 'F')
 !!$  pery=(at%astruct%geocode == 'P')
 !!$  perz=(at%astruct%geocode /= 'F')
-  peri=domain_periodic_dims(mesh%dom)
+  peri=domain_periodic_dims(at%astruct%dom)
   perx=peri(1)
   pery=peri(2)
   perz=peri(3)
@@ -106,7 +108,7 @@ subroutine reformatonewave(displ,wfd,at,hx_old,hy_old,hz_old,n1_old,n2_old,n3_ol
 
     rd=0.0_gp
      do iat=1,at%astruct%nat
-       rd=rd+closest_r(mesh%dom,rxyz(:,iat),center=rxyz_old(:,iat))
+       rd=rd+closest_r(at%astruct%dom,rxyz(:,iat),center=rxyz_old(:,iat))
      end do
      rd=rd/real(at%astruct%nat,gp)
      dx=rd(1)
@@ -234,15 +236,25 @@ subroutine reformatonewave(displ,wfd,at,hx_old,hy_old,hz_old,n1_old,n2_old,n3_ol
   psig = f_malloc((/ 0.to.n1, 1.to.2, 0.to.n2, 1.to.2, 0.to.n3, 1.to.2 /),id='psig')
   ww = f_malloc((2*n1+2+2*nb1)*(2*n2+2+2*nb2)*(2*n3+2+2*nb3),id='ww')
 
-  if (domain_geocode(at%astruct%dom) =='F') then
-     call analyse_shrink(n1,n2,n3,ww,psifscf,psig)
-  else if (domain_geocode(at%astruct%dom) == 'S') then
-     call analyse_slab(n1,n2,n3,ww,psifscf,psig)
-  else if (domain_geocode(at%astruct%dom) == 'P') then
-     call analyse_per(n1,n2,n3,ww,psifscf,psig)
-  else if (domain_geocode(at%astruct%dom) =='W') then
-     call analyse_wire(n1,n2,n3,ww,psifscf,psig)
-  end if
+  select case(domain_geocode(at%astruct%dom))
+  case('F')
+    call analyse_shrink(n1,n2,n3,ww,psifscf,psig)
+  case('S')
+    call analyse_slab(n1,n2,n3,ww,psifscf,psig)
+  case('P')
+    call analyse_per(n1,n2,n3,ww,psifscf,psig)
+  case('W')
+    call analyse_wire(n1,n2,n3,ww,psifscf,psig)
+  end select
+  !if (domain_geocode(at%astruct%dom) =='F') then
+  !   call analyse_shrink(n1,n2,n3,ww,psifscf,psig)
+  !else if (domain_geocode(at%astruct%dom) == 'S') then
+  !   call analyse_slab(n1,n2,n3,ww,psifscf,psig)
+  !else if (domain_geocode(at%astruct%dom) == 'P') then
+  !   call analyse_per(n1,n2,n3,ww,psifscf,psig)
+  !else if (domain_geocode(at%astruct%dom) =='W') then
+  !   call analyse_wire(n1,n2,n3,ww,psifscf,psig)
+  !end if
 
   !write(100+iproc,*) 'norm new psig ',dnrm2(8*(n1+1)*(n2+1)*(n3+1),psig,1)
   call compress_plain(n1,n2,0,n1,0,n2,0,n3,  &
@@ -324,16 +336,13 @@ subroutine readonewave(unitwf,useFormattedInput,iorb,iproc,n1,n2,n3,&
   real(wp) :: tt,t1,t2,t3,t4,t5,t6,t7
   real(gp) :: tx,ty,tz,displ,hx_old,hy_old,hz_old!,mindist
   real(wp), dimension(:,:,:,:,:,:), allocatable :: psigold
-  type(cell) :: mesh
-  type(domain) :: dom
-
   call f_routine(id=subname)
 
   !mesh=cell_new(at%astruct%geocode,[n1,n2,n3],[hx,hy,hz])
   !dom=domain_new(units=ATOMIC_UNITS,bc=geocode_to_bc_enum(at%astruct%geocode),&
   !          alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,acell=[n1,n2,n3]*[hx,hy,hz])
   !mesh=cell_new(dom,[n1,n2,n3],[hx,hy,hz])
-  mesh=cell_new(at%astruct%dom,[n1,n2,n3],[hx,hy,hz])
+  !mesh=cell_new(at%astruct%dom,[n1,n2,n3],[hx,hy,hz])
 
   !write(*,*) 'INSIDE readonewave'
   call io_read_descr(unitwf, useFormattedInput, iorb_old, eval, n1_old, n2_old, n3_old, &
@@ -342,10 +351,10 @@ subroutine readonewave(unitwf,useFormattedInput,iorb,iproc,n1,n2,n3,&
   if (iorb_old /= iorb) stop 'readonewave'
 
 
-  
+
   displ=0.0_gp
   do iat=1,at%astruct%nat
-    displ=displ+distance(mesh%dom,rxyz(:,iat),rxyz_old(:,iat))**2
+    displ=displ+distance(at%astruct%dom,rxyz(:,iat),rxyz_old(:,iat))**2
   enddo
   displ=sqrt(displ)
 

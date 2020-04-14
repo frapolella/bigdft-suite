@@ -15,7 +15,8 @@ AC_DEFUN([AX_MPI],
   
   ac_use_mpi="yes"
   AC_ARG_ENABLE(mpi, AS_HELP_STRING([--disable-mpi], [Don't use MPI (enabled by default).]),
-                ac_use_mpi=$enableval, ac_use_mpi="yes")
+                [ac_use_mpi=$enableval; poi_mpi_req="yes"],
+                [ac_use_mpi="yes"; poi_mpi_req="no"])
   
   if test "$ac_use_mpi" = "yes"; then
     dnl We set all flags by hand
@@ -164,6 +165,10 @@ end
     MPI_LIBS=
     MPI_INCLUDE=
     MPI_LDFLAGS=
+  fi
+
+  if test "${ac_use_mpi}" = "warn" -a "${poi_mpi_req}" = "yes"; then
+    AC_MSG_FAILURE([MPI was requested by the user but is not available - aborting])
   fi
   
   AM_CONDITIONAL(USE_MPI, test "$ac_use_mpi" = "yes")

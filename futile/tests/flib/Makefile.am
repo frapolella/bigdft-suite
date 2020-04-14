@@ -4,11 +4,12 @@ EXTRA_DIST = \
 	yaml_test.ref.yaml \
 	yaml_argparse.ref.yaml \
 	f_allocations.ref.yaml \
-	hooks.ref.yaml
+	hooks.ref.yaml \
+	enum_test.ref.yaml
 
 dynlibdir = $(libdir)
 
-check_PROGRAMS = yaml_test hooks yaml_argparse f_allocations test_plugin
+check_PROGRAMS = yaml_test hooks yaml_argparse f_allocations test_plugin enum_test
 noinst_LIBRARIES = libpong.a
 
 AM_FCFLAGS = -I$(top_builddir)/dicts/ -I../../flib -I../../src @FC_PIC_FLAG@
@@ -40,6 +41,9 @@ yaml_test_SOURCES = yaml_test.f90 \
 nodist_yaml_test_SOURCES = $(DATABASE_SOURCES)
 
 yaml_test_LDADD = $(flib_libraries)
+
+enum_test_SOURCES = enum.f90
+enum_test_LDADD = $(flib_libraries)
 
 yaml_argparse_SOURCES = yaml_argparse.f90
 yaml_argparse_LDADD = $(flib_libraries)
@@ -115,5 +119,8 @@ define F_REGTEST_INSTRUCTIONS
 - hooks:
    runs:
    - ./hooks
+- enum_test:
+   runs:
+   - ./enum_test
 endef
 export F_REGTEST_INSTRUCTIONS

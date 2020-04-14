@@ -1770,6 +1770,9 @@
          11: Mulliken approach
          #12: same as 2, but with non-orthogonalized support functions
          #13: same as 3, but with non-orthogonalized support functions
+     check_multipoles:
+       COMMENT: Check the multipoles computed by computing the total dipole.
+       default: True
      support_function_multipoles:
        COMMENT: Calculate the multipole moments of the support functions
        default: False
@@ -2409,8 +2412,8 @@ linear:
      eval_range_foe: [-1.0, 1.0]
      fscale: 5.0e-2
  perf:
-   check_sumrho: 1
-   check_overlap: 1
+   check_sumrho: 0
+   check_overlap: 0
    experimental_mode: Yes
    calculate_KS_residue: No
    check_matrix_compression: No
@@ -2429,6 +2432,7 @@ linear:
    output_mat: 1
    output_coeff: 0
    charge_multipoles: 11
+   check_multipoles: No
  lin_basis:
    nit: 8
    idsx: 8 #LG: would'n be better to put, say, 4?

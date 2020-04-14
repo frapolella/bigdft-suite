@@ -4,7 +4,7 @@ class Molecule(dict):
     def __init__(self, name):
         import os
         from BigDFT.Fragments import System, Fragment
-        from BigDFT.XYZ import XYZReader
+        from BigDFT.FragmentIO import XYZReader
         # import the positions of the molecules from the XYZ directory
         dirXYZ = os.path.join(os.path.dirname(__file__), 'XYZs')
         filename = os.path.abspath(os.path.join(dirXYZ, name+'.xyz'))

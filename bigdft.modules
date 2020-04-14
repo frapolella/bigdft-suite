@@ -21,10 +21,12 @@
   <repository type="tarball" name="openbabel" href="https://github.com/openbabel/openbabel/archive/"/>
   <repository type="tarball" name="eigen3" href="http://bitbucket.org/eigen/eigen/get/"/>
   <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/>
+  <repository type="git" name="openmm" href="https://github.com/openmm/" />
   <repository type="git" name="sphinx" href="https://github.com/rowanG077/"/>
   <repository type="git" name="esl" href="https://gitlab.e-cam2020.eu/esl/"/>
+  <repository type="git" name="ninja" href="https://github.com/ninja-build/ninja/releases/tag/v1.0.0/"/>
   <repository type="tarball" name="spglib" href="https://github.com/atztogo/spglib/archive/"/>
-
+  <repository type="tarball" name="swig" href="http://prdownloads.sourceforge.net/swig/"/>
   <repository type="git" name="L_Sim" href="https://gitlab.com/l_sim/"/>
 
   <repository type="tarball" name="metis"
@@ -46,7 +48,7 @@
     </branch>
   </autotools>
 
-  <autotools id="v_sim-dev" autogen-sh="autogen.sh+configure">
+  <autotools id="v_sim-dev" autogen-sh="autogen.sh+configure" autogenargs="--with-abinit --with-archives --with-openbabel --with-cube --without-strict-cflags">
     <!-- <branch repo="local-optional" module="v_sim-dev.tar.bz2" -->
     <branch repo="L_Sim" module="v_sim"
             version="3.99" checkoutdir="v_sim-dev">
@@ -68,8 +70,14 @@
     <branch repo="ntpoly" module="ntpoly-v2.3.tar.gz" version="2.3" checkoutdir="ntpoly"/>
     <cmakeargs value="-DFORTRAN_ONLY=Yes"/>
   </cmake>
+
   <cmake id="bigpoly" use-ninja="no">
     <branch repo="bigpoly" module="bigpoly-0.6.0.tar.gz" version="0.6.0" checkoutdir="bigpoly"/>
+    <dependencies>
+       <dep package="futile"/>
+       <dep package="ntpoly"/>
+       <dep package="chess"/>
+    </dependencies>
   </cmake>
 
   <distutils id="sphinx-fortran">
@@ -91,14 +99,22 @@
     </branch>
   </autotools>
 
+  <cmake id="openbabel-old" use-ninja="no">
+    <branch repo="local-optional" module="openbabel-2.4.1.tar.gz" version="2.4.1" checkoutdir="openbabel"/>
+  </cmake>
+
   <cmake id="openbabel" use-ninja="no">
     <branch repo="openbabel" module="openbabel-3-0-0.tar.gz" version="3.0.0" checkoutdir="openbabel"/>
     <cmakeargs value="-DPYTHON_BINDINGS=Yes"/>
     <dependencies>
       <dep package="eigen3"/>
+      <if condition-set="oldmachine">
+        <dep package="swig"/>
+        <dep package="cmake-local"/>
+      </if>
     </dependencies>
   </cmake>
-  
+
   <cmake id="eigen3" use-ninja="no">
     <branch repo="eigen3" module="3.3.7.tar.bz2" version="3.3.7" checkoutdir="eigen3"/>
   </cmake>
@@ -162,6 +178,10 @@
     </dependencies>
   </autotools>
 
+  <autotools id="swig" autogen-sh="autogen.sh+configure" >
+    <branch repo="swig" module="swig-4.0.1.tar.gz" version="4.0.1"/>
+  </autotools>
+
   <autotools id="psolver" autogen-sh="autoreconf">
     <branch repo="local" module="psolver-1.8.tar.gz" version="1.8.0" checkoutdir="psolver"/>
     <dependencies>
@@ -208,7 +228,9 @@
         <dep package="PyBigDFT"/>
       </if>
       <if condition-set="vsim">
-        <dep package="v_sim-dev"/>
+        <if condition-unset="no_upstream">
+          <dep package="v_sim-dev"/>
+        </if>
       </if>
     </dependencies>
   </autotools>
@@ -257,6 +279,23 @@
     </dependencies>
   </autotools>
 
+  <autotools id="cmake-local">
+    <branch repo="cmake-rep" module="cmake-3.3.2.tar.gz"
+            version="3.3.2">
+    <patch file="cmake3.3.2.patch" />
+    </branch>
+    <!-- <cmakeargs value="-DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER_ENV_VAR=CC -DCMAKE_CXX_COMPILER_ENV_VAR=CXX -DCMAKE_MAKE_PROGRAM=cat"/> -->
+  </autotools>
+
+  <cmake id="openmm" use-ninja="no">
+    <branch repo="openmm" module="openmm" />
+    <dependencies>
+      <dep package="doxygen"/>
+      <dep package="swig"/>
+    </dependencies>
+  </cmake>
+
+
   <cmake id="simgrid" use-ninja="no">
     <branch repo="simgrid" module="SimGrid-3.22.tar.gz"
             version="3.22"/>
@@ -265,6 +304,9 @@
   <cmake id="simgrid-dev" use-ninja="no">
     <branch repo="simgrid-dev"  module="simgrid/simgrid"
             checkoutdir="simgrid-dev"/>
+    <dependencies>
+      <dep package="libboost-dev"/>
+    </dependencies>
   </cmake>
 
   <distutils id="spglib">
@@ -281,7 +323,7 @@
         <dep package="bigpoly"/>
       </if>
       <if condition-set="babel">
-        <dep package="babel"/>
+        <dep package="openbabel"/>
       </if>
       <dep package="PyYAML"/>
     </dependencies>
@@ -297,10 +339,25 @@
 
   <metamodule id="upstream-suite">
     <dependencies>
-      <dep package="v_sim-dev"/>
-      <dep package="openbabel"/>
+      <if condition-set="vsim">
+        <dep package="v_sim-dev"/>
+      </if>
       <dep package="libxc"/>
+      <dep package="GaIn"/>
       <dep package="PyYAML"/>
+      <if condition-set="simulation">
+        <dep package="simgrid-dev"/>
+      </if>
+      <if condition-set="devdoc">
+        <dep package="sphinx-fortran"/>
+      </if>
+      <if condition-set="babel">
+        <dep package="openbabel"/>
+      </if>
+      <if condition-set="ntpoly">
+        <dep package="ntpoly"/>
+        <dep package="bigpoly"/>
+      </if>
     </dependencies>
   </metamodule>
 
@@ -311,14 +368,20 @@
     </systemdependencies>
   </systemmodule>
 
+  <systemmodule id="doxygen">
+    <branch repo="system"/>
+    <systemdependencies>
+      <dep type="path" name="doxygen"/>
+    </systemdependencies>
+  </systemmodule>
+
+
   <systemmodule id="libglu1-mesa-dev">
     <branch repo="system"/>
     <systemdependencies>
       <dep type="c_include" name="GL/gl.h"/>
     </systemdependencies>
   </systemmodule>
-
-
 
   <metamodule id="bigdft-suite">
     <dependencies>
