@@ -4,22 +4,22 @@ module_DATA      = $(modules)
 
 # Code source.
 
-mod_src = bigpolymodule.f90 bigpolyiomodule.f90 conversionmodule.f90 \
-          solversmodule.f90
+mod_src = bigpoly.f90 bigpoly_io.f90 bigpoly_conversion.f90 \
+          bigpoly_solvers.f90
 
 libbigpoly_a_SOURCES = $(mod_src)
 
 # Module files.
 if CAPITALIZE
-modules = BIGPOLYMODULE.@MODULE_EXT \
-          BIGPOLYIOMODULE.@MODULE_EXT \
-          CONVERSIONMODULE.@MODULE_EXT@ \
-          SOLVERSMODULE.@MODULE_EXT
+modules = BIGPOLY.@MODULE_EXT \
+          BIGPOLY_IO.@MODULE_EXT \
+          BIGPOLY_CONVERSION.@MODULE_EXT@ \
+          BIGPOLY_SOLVERS.@MODULE_EXT
 else
-modules = bigpolymodule.@MODULE_EXT@ \
-		      bigpolyiomodule.@MODULE_EXT@ \
-          conversionmodule.@MODULE_EXT@ \
-          solversmodule.@MODULE_EXT@
+modules = bigpoly.@MODULE_EXT@ \
+		      bigpoly_io.@MODULE_EXT@ \
+          bigpoly_conversion.@MODULE_EXT@ \
+          bigpoly_solvers.@MODULE_EXT@
 endif
 
 CLEANFILES = *.@MODULE_EXT@
@@ -29,10 +29,10 @@ AM_FCFLAGS = -I. -I$(srcdir) @LIB_FUTILE_CFLAGS@ @MPI_INCLUDE@ \
 
 #dependencies
 $(modules): $(libbigpoly_a_OBJECTS)
-conversionmodule.o:
-bigpolymodule.o:
-bigpolyiomodule.o: conversionmodule.o
-solversmodule.o: conversionmodule.o
+bigpoly_conversion.o:
+bigpoly.o:
+bigpoly_io.o: bigpoly_conversion.o
+bigpoly_solvers.o: bigpoly_conversion.o
 
 # Copy modules in a common include directory.
 all: all-am insmod

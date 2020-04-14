@@ -20,12 +20,12 @@
 
 
 !> Basic routines for i/o based on ntpoly.
-module bigpolyiomodule
+module bigpoly_io
   use futile
   use psmatrixmodule, only : matrix_ps, writematrixtomatrixmarket, &
      destructmatrix
   use sparsematrix_base, only : sparse_matrix, matrices
-  use conversionmodule, only : chess_to_ntpoly
+  use bigpoly_conversion, only : chess_to_ntpoly
   implicit none
   private
 
@@ -59,4 +59,4 @@ module bigpolyiomodule
       call f_release_routine()
     end subroutine write_matrix_mtx
 
-end module bigpolyiomodule
+end module bigpoly_io

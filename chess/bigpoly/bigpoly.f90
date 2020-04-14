@@ -20,7 +20,7 @@
 
 
 !> Basic routines for using bigpoly.
-module bigpolymodule
+module bigpoly
   use futile
   use processgridmodule, only : constructprocessgrid, destructprocessgrid
   use sparsematrix_timing
@@ -74,4 +74,4 @@ module bigpolymodule
       call f_release_routine()
     end subroutine cleanup_bigpoly
 
-end module bigpolymodule
+end module bigpoly

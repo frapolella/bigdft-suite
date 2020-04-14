@@ -2006,8 +2006,8 @@ module io
       use sparsematrix_io, only: write_sparse_matrix, write_sparse_matrix_metadata
       use matrix_operations, only: overlapPowerGeneral
       use sparsematrix_io, only: write_dense_matrix
-      use bigpolyiomodule, only : write_matrix_mtx
-      use bigpolymodule, only: initialize_bigpoly, cleanup_bigpoly
+      use bigpoly_io, only : write_matrix_mtx
+      use bigpoly, only: initialize_bigpoly, cleanup_bigpoly
       use at_domain, only: domain_geocode
       implicit none
       integer, intent(in) :: iproc,nproc,comm,imethod_overlap,norder_taylor

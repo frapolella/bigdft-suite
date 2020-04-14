@@ -20,7 +20,7 @@
 
 
 !> Basic routines for converting between CheSS and NTPoly.
-module conversionmodule
+module bigpoly_conversion
   use futile
   use dmatrixmodule, only : matrix_ldr, constructmatrixdfroms, destructmatrix
   use psmatrixmodule, only : matrix_ps, fillmatrixfromtripletlist, &
@@ -142,21 +142,9 @@ module conversionmodule
                                             id = 'mat2%matrix')
 
       ! Gather NTPoly matrix on to each process in a dense format.
-      call gathermatrixtoprocess(ntpolymat, ntlocal, &
-                                 ntpolymat%process_grid%RootID)
-
-      ! Copy
-      if (ntpolymat%process_grid%global_rank == &
-          ntpolymat%process_grid%RootID) then
-         call constructmatrixdfroms(ntlocal, ntlocald)
-         temp%matrix(:,:,1) = ntlocald%data
-      else
-        temp%matrix(:,:,1) = 0
-      end if
-
-      call fmpi_allreduce(temp%matrix(1,1,1), &
-                          size(temp%matrix,1)*size(temp%matrix,2), &
-                          FMPI_SUM, comm=ntpolymat%process_grid%global_comm)
+      call gathermatrixtoprocess(ntpolymat, ntlocal)
+      call constructmatrixdfroms(ntlocal, ntlocald)
+      temp%matrix(:,:,1) = ntlocald%data
 
       ! Convert
       call compress_matrix2(iproc, nproc, chess_mat, temp%matrix, &
@@ -172,4 +160,4 @@ module conversionmodule
 
     end subroutine ntpoly_to_chess
 
-end module conversionmodule
+end module bigpoly_conversion

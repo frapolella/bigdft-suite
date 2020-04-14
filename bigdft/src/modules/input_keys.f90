@@ -638,7 +638,7 @@ contains
     use PStypes, only: SETUP_VARIABLES,VERBOSITY
     use vdwcorrection, only: vdwcorrection_warnings
     use at_domain, only: domain_geocode
-    use bigpolymodule, only: set_bigpoly_parameters
+    use bigpoly, only: set_bigpoly_parameters
     implicit none
     !Arguments
     type(input_variables), intent(out) :: in

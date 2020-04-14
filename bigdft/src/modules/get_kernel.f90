@@ -39,8 +39,8 @@ module get_kernel
                               write_sparsematrix, delete_coupling_terms, transform_sparse_matrix, &
                               max_asymmetry_of_matrix, diagonalizeHamiltonian2
       use sparsematrix_init, only: sparsebigdft_to_ccs
-      use bigpolymodule, only: initialize_bigpoly, cleanup_bigpoly
-      use solversmodule, only: ntpoly_solve
+      use bigpoly, only: initialize_bigpoly, cleanup_bigpoly
+      use bigpoly_solvers, only: ntpoly_solve
       use transposed_operations, only: calculate_overlap_transposed
       use parallel_linalg, only: dsygv_parallel
       use matrix_operations, only: deviation_from_unity_parallel

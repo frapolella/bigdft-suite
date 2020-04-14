@@ -20,7 +20,7 @@
 
 
 !> Basic routines for calling NTPoly's solver routines.
-module solversmodule
+module bigpoly_solvers
   use futile
   use datatypesmodule, only : ntreal
   use densitymatrixsolversmodule, only : trs4
@@ -30,19 +30,82 @@ module solversmodule
   use psmatrixalgebramodule, only : scalematrix
   use solverparametersmodule, only : solverparameters_t, &
      destructsolverparameters
-  use squarerootsolversmodule, only : inversesquareroot
+  use squarerootsolversmodule, only : inversesquareroot, squareroot
   use sparsematrix_base, only : sparse_matrix, matrices
   use sparsematrix_types, only : mp
   use sparsematrix_timing
-  use bigpolymodule, only : bigpoly_options
-  use conversionmodule, only : chess_to_ntpoly, ntpoly_to_chess
+  use bigpoly, only : bigpoly_options
+  use bigpoly_conversion, only : chess_to_ntpoly, ntpoly_to_chess
   implicit none
   private
 
   !> Public routines
   public :: ntpoly_solve
+  public :: ntpoly_overlappowers
 
   contains
+
+    !> Convert the required powers of the overlap matrix (-1/2, 1/2, -1)
+    subroutine ntpoly_overlappowers(mat, val, iproc, nproc, out_mat, inv_val, &
+        sq_val, isq_val)
+      !> The matrix to invert's sparsity pattern.
+      type(sparse_matrix), intent(in):: mat
+      !> The matrix values.
+      type(matrices), intent(in) :: val
+      !> Process number of the current process.
+      integer, intent(in) :: iproc
+      !> Total processes.
+      integer, intent(in) :: nproc
+      !> Output matrix sparsity pattern.
+      type(sparse_matrix), intent(inout):: out_mat
+      !> Output inverted values.
+      type(matrices), intent(inout), optional :: inv_val
+      !> Output square root values.
+      type(matrices), intent(inout), optional :: sq_val
+      !> Output inverse square root  values.
+      type(matrices), intent(inout), optional :: isq_val
+      ! Local variables
+      type(matrix_ps) :: nt_mat
+      type(matrix_ps) :: nt_inv
+      type(matrix_ps) :: nt_sq
+      type(matrix_ps) :: nt_isq
+      type(solverparameters_t) :: param
+      real(f_double) :: threshold, convergence
+
+      call f_routine(id='ntpoly_solve')
+
+      ! Conversion of input matrix.
+      call chess_to_ntpoly(mat, val, nt_mat)
+
+      ! Conversion of parameters.
+      param = solverparameters_t()
+      threshold = bigpoly_options//'threshold_overlap'
+      param%threshold = real(threshold, ntreal)
+      convergence = bigpoly_options//'convergence_overlap'
+      param%converge_diff = real(convergence, ntreal)
+
+      if (present(inv_val)) then
+         call invert(nt_mat, nt_inv, param)
+         call ntpoly_to_chess(nt_inv, out_mat, inv_val, iproc, nproc)
+      end if
+      if (present(sq_val)) then
+         call squareroot(nt_mat, nt_sq, param)
+         call ntpoly_to_chess(nt_sq, out_mat, sq_val, iproc, nproc)
+      end if
+      if (present(isq_val)) then
+         call inversesquareroot(nt_mat, nt_isq, param)
+         call ntpoly_to_chess(nt_isq, out_mat, isq_val, iproc, nproc)
+      end if
+
+      ! Cleanup
+      call destructmatrix(nt_mat)
+      call destructmatrix(nt_inv)
+      call destructmatrix(nt_sq)
+      call destructmatrix(nt_isq)
+      call destructsolverparameters(param)
+
+      call f_release_routine()
+    end subroutine ntpoly_overlappowers
 
     !> Solve for the density matrix using ntpoly.
     subroutine ntpoly_solve(hmat, hval, smat, sval, dmat, dval, &
@@ -103,6 +166,7 @@ module solversmodule
       end if
 
       ! Conversion of parameters for purification.
+      call destructsolverparameters(param)
       param = solverparameters_t()
       threshold = bigpoly_options//'threshold_density'
       param%threshold = real(threshold, ntreal)
@@ -129,4 +193,4 @@ module solversmodule
       call f_release_routine()
     end subroutine ntpoly_solve
 
-end module solversmodule
+end module bigpoly_solvers
