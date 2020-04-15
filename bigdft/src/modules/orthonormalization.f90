@@ -564,7 +564,7 @@ module orthonormalization
     subroutine orthoconstraintNonorthogonal(iproc, nproc, lzd, npsidim_orbs, npsidim_comp, orbs, collcom, orthpar, ice_obj, &
                correction_orthoconstraint, linmat, lphi, lhphi, lagmat, lagmat_aux, lagmat_, psit_c, psit_f, &
                hpsit_c, hpsit_f, hpsit_c_orig, hpsit_f_orig, &
-               can_use_transposed, overlap_calculated, calculate_inverse, norder_taylor, max_inversion_error, &
+               can_use_transposed, overlap_calculated, inverse_allocated, calculate_inverse, norder_taylor, max_inversion_error, &
                npsidim_orbs_small, lzd_small, hpsi_noprecond, wt_philarge, wt_hphi, trH_direct)
       use module_base
       use module_types
@@ -606,6 +606,7 @@ module orthonormalization
       real(kind=8),dimension(7*collcom%ndimind_f),intent(in) :: hpsit_f_orig
       real(kind=8),dimension(:),pointer :: psit_c, psit_f
       logical,intent(inout) :: can_use_transposed, overlap_calculated
+      logical, intent(in) :: inverse_allocated
       type(linear_matrices),intent(inout) :: linmat ! change to ovrlp and inv_ovrlp, and use inv_ovrlp instead of denskern
       logical,intent(in) :: calculate_inverse
       integer,intent(inout) :: norder_taylor
@@ -641,6 +642,12 @@ module orthonormalization
       !!inv_ovrlp_(1) = matrices_null()
       !!inv_ovrlp_(1)%matrix_compr = sparsematrix_malloc_ptr(linmat%smat(3),iaction=SPARSE_FULL,id='inv_ovrlp_(1)%matrix_compr')
     
+      if (.not. inverse_allocated) then
+         linmat%ovrlppowers_(3)%matrix_compr = &
+                sparsematrix_malloc_ptr(linmat%smat(3), iaction=SPARSE_TASKGROUP, id='linmat%ovrlppowers_(3)%matrix_compr')
+      end if
+
+      ! LR: this should already be coherent with inverse_allocated 
       if (calculate_inverse) then
           ! Invert the overlap matrix
           if (iproc==0 .and. verbosity>0) call yaml_map('calculation of S^-1','direct calculation')
@@ -771,6 +778,10 @@ module orthonormalization
       !!     orbs, hphi_nococontra, hpsi_noprecond)
       ! END @NEW
     
+      if (.not. inverse_allocated) then
+         call f_free_ptr(linmat%ovrlppowers_(3)%matrix_compr)
+      end if
+
       !call deallocate_matrices(inv_ovrlp_(1))
       call f_free(hpsit_tmp_c)
       call f_free(hpsit_tmp_f)

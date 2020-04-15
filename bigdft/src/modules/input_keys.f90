@@ -402,6 +402,7 @@ module module_input_keys
      type(linearInputParameters) :: lin    !< Linear scaling data
      type(fragmentInputParameters) :: frag !< Fragment data
      logical :: store_index                !< (LS) Store indices of the sparse matrices or recalculate them
+     logical :: store_overlap_matrices     !< (LS) Store matrices relating to powers of the overlap matrix or recalculate them
      integer :: check_sumrho               !< (LS) Perform a check of sumrho (no check, light check or full check)
      integer :: check_overlap              !< (LS) Perform a check of the overlap calculation
      logical :: experimental_mode          !< (LS) Activate the experimental mode
@@ -1939,6 +1940,8 @@ contains
           end if
        case (STORE_INDEX)
           in%store_index = val
+       case (STORE_OVERLAP_MATRICES)
+          in%store_overlap_matrices = val
        !!case (PDSYEV_BLOCKSIZE)
        !!   !block size for pdsyev/pdsygv, pdgemm (negative -> sequential)
        !!   in%lin%blocksize_pdsyev = val

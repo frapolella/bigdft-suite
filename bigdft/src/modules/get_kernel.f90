@@ -1216,12 +1216,14 @@ module get_kernel
                matrix_localx=matrix_local1(isl+1:isl+tmb%linmat%smat(3)%smmm%nvctrp_mm), windowsx=windowsx1(:,ispin))
       end do
 
+      ! LR: as far as I can tell S^-1 isn't actually needed here, so changed ncalc to 2
       ! Calculate S^1/2 for the overlap matrix
-      power=(/2,-2,1/)
+      !power=(/2,-2,1/)
       call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
-           order_taylor, 3, power, -1, &
+           order_taylor, 2, (/2,-2/), -1, &
+           !order_taylor, 3, power, -1, &
            imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
-           ovrlp_mat=ovrlp, inv_ovrlp_mat=tmb%linmat%ovrlppowers_, &
+           ovrlp_mat=ovrlp, inv_ovrlp_mat=tmb%linmat%ovrlppowers_(1:2), &
            verbosity=0, &
            check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
            ice_obj=tmb%ice_obj)

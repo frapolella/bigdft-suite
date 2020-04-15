@@ -1422,6 +1422,9 @@
    store_index:
      COMMENT: Store indices or recalculate them for linear scaling
      default: Yes
+   store_overlap_matrices:
+     COMMENT: Store all matrices relating to overlap powers, or recalculate them for linear scaling
+     default: Yes
    psp_onfly:
      COMMENT: Calculate pseudopotential projectors on the fly
      default: Yes

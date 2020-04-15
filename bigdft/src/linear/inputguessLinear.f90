@@ -936,7 +936,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
           input%correction_co_contra, &
           precond_convol_workarrays, precond_workarrays, &
           wt_philarge, wt_hphi, wt_phi, fnrm_work, energs_work, input%lin%fragment_calculation, &
-          input%lin%reset_DIIS_history)
+          input%lin%reset_DIIS_history, input%store_overlap_matrices)
      call deallocate_work_mpiaccumulate(fnrm_work)
      call deallocate_precond_arrays(tmb%orbs, tmb%lzd, precond_convol_workarrays, precond_workarrays)
      call deallocate_work_transpose(wt_philarge)

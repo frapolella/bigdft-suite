@@ -606,7 +606,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                   input%correction_co_contra, &
                   precond_convol_workarrays, precond_workarrays, &
                   wt_philarge, wt_hphi, wt_phi, fnrm_work, energs_work, input%lin%fragment_calculation, &
-                  input%lin%reset_DIIS_history, &
+                  input%lin%reset_DIIS_history, input%store_overlap_matrices, &
                   cdft, input%frag, ref_frags, &
                   hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
            else if (input%lin%constrained_dft) then
@@ -621,7 +621,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                   input%correction_co_contra, &
                   precond_convol_workarrays, precond_workarrays, &
                   wt_philarge, wt_hphi, wt_phi, fnrm_work, energs_work, input%lin%fragment_calculation, &
-                  input%lin%reset_DIIS_history, &
+                  input%lin%reset_DIIS_history, input%store_overlap_matrices, &
                   cdft, input%frag, ref_frags, &
                   hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
            else
@@ -635,7 +635,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                   can_use_ham, norder_taylor, input%lin%max_inversion_error, input%kappa_conv,&
                   input%correction_co_contra, precond_convol_workarrays, precond_workarrays, &
                   wt_philarge, wt_hphi, wt_phi, fnrm_work, energs_work, input%lin%fragment_calculation, &
-                  input%lin%reset_DIIS_history, &
+                  input%lin%reset_DIIS_history, input%store_overlap_matrices, &
                   hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
               !if (iproc==0) call yaml_scalar('call boundary analysis')
               call get_boundary_weight(iproc, nproc, tmb%orbs, tmb%lzd, at, &
@@ -1068,7 +1068,6 @@ end if
            ieval_min, ieval_max, tmb%linmat%smat(1), tmb%linmat%smat(2), tmb%linmat%smat(3), &
            tmb%linmat%ovrlp_, tmb%linmat%ham_, tmb%linmat%ovrlppowers_(2), evals, &
            fscale=input%lin%precision_FOE_eigenvalues, calculate_minusonehalf=.true., foe_verbosity=2)
-
       if (iproc==0) then
           call yaml_sequence_open('values')
           do ieval=ieval_min,ieval_max

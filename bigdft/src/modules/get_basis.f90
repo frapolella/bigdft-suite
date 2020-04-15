@@ -18,7 +18,7 @@ module get_basis
         gnrm_dynamic, min_gnrm_for_dynamic, can_use_ham, order_taylor, max_inversion_error, kappa_conv, &
         correction_co_contra, &
         precond_convol_workarrays, precond_workarrays, &
-        wt_philarge,  wt_hphi, wt_phi, fnrm, energs_work, frag_calc, reset_DIIS_history, &
+        wt_philarge,  wt_hphi, wt_phi, fnrm, energs_work, frag_calc, reset_DIIS_history, store_overlap_matrices, &
         cdft, input_frag, ref_frags, hphi_pspandkin, eproj, ekin)
       !
       ! Purpose:
@@ -86,7 +86,7 @@ module get_basis
       type(workarr_precond),dimension(tmb%orbs%norbp),intent(inout) :: precond_workarrays
       type(work_transpose),intent(inout) :: wt_philarge, wt_hphi, wt_phi
       type(work_mpiaccumulate),intent(inout) :: fnrm, energs_work
-      logical, intent(in) :: frag_calc, reset_DIIS_history
+      logical, intent(in) :: frag_calc, reset_DIIS_history, store_overlap_matrices
       !these must all be present together
       type(cdft_data),intent(inout),optional :: cdft
       type(fragmentInputParameters),optional,intent(in) :: input_frag
@@ -379,7 +379,9 @@ module get_basis
           if (iproc==0) then
               call yaml_map('Orthoconstraint',.true.)
           end if
-    
+  
+          ! LR: assume we need to calculate the inverse overlap unless specifically calculated below 
+          calculate_inverse = .true. 
           !if (target_function==TARGET_FUNCTION_IS_HYBRID .and. .not.energy_increased) then
           ! Only need to renormalize the kernel if it is actually used.
           if (target_function==TARGET_FUNCTION_IS_HYBRID .or. target_function==TARGET_FUNCTION_IS_ENERGY) then
@@ -413,15 +415,27 @@ module get_basis
                   call renormalize_kernel(iproc, nproc, order_taylor, max_inversion_error, tmb, tmb%linmat%ovrlp_, ovrlp_old)
                   !!if (iproc==0) write(*,*) 'after renorm: sum(K)', sum(tmb%linmat%kernel_%matrix_compr)
               else
-                  ! Calculate S^1/2 for the overlap matrix
-                   power=(/2,-2,1/)
-                   call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
-                        order_taylor, 3, power, -1, &
-                        imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
-                        ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=tmb%linmat%ovrlppowers_, &
-                        verbosity=0, &
-                        check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
-                        ice_obj=tmb%ice_obj)
+                   ! Calculate S^1/2 for the overlap matrix
+                   if (store_overlap_matrices) then
+                      calculate_inverse = .false. 
+                      power=(/2,-2,1/)
+                      call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
+                           order_taylor, 3, power, -1, &
+                           imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
+                           ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=tmb%linmat%ovrlppowers_, &
+                           verbosity=0, &
+                           check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
+                           ice_obj=tmb%ice_obj)
+                   else
+                      ! in this case S^-1 will be calculated inside orthoconstraintNonorthogonal, directly where it's needed
+                      call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
+                           order_taylor, 2, (/2,-2/), -1, &
+                           imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
+                           ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=tmb%linmat%ovrlppowers_(1:2), &
+                           verbosity=0, &
+                           check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
+                           ice_obj=tmb%ice_obj)
+                   end if
                    call check_taylor_order(iproc, mean_error, max_inversion_error, order_taylor)
               end if
           end if
@@ -549,11 +563,11 @@ module get_basis
   
           ! use hpsi_tmp as temporary array for hpsi_noprecond, even if it is allocated with a larger size
           !write(*,*) 'calling calc_energy_and.., correction_co_contra',correction_co_contra
-          calculate_inverse = (target_function/=TARGET_FUNCTION_IS_HYBRID) .or. energy_increased
+          !calculate_inverse = (target_function/=TARGET_FUNCTION_IS_HYBRID) .or. energy_increased
           !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
           call calculate_energy_and_gradient_linear(iproc, nproc, it, ldiis, fnrmOldArr, &
                fnrm_old, alpha, trH, trH_old, fnrm, &
-               meanAlpha, alpha_max, energy_increased, tmb, lhphiold, overlap_calculated, energs_base, &
+               meanAlpha, alpha_max, energy_increased, tmb, lhphiold, overlap_calculated, store_overlap_matrices, energs_base, &
                hpsit_c, hpsit_f, nit_precond, target_function, correction_orthoconstraint, hpsi_small, &
                experimental_mode, calculate_inverse, &
                correction_co_contra, recovered_old_kernel, hpsi_noprecond=hpsi_tmp, norder_taylor=order_taylor, &
@@ -705,10 +719,12 @@ module get_basis
               !alpha(:) = alpha(:)*0.6d0
               !if (iproc==0) call yaml_warning('set recovered_old_kernel to true')
     
-  
+ 
+              ! LR: as far as I can tell S^-1 isn't actually needed here, so changed ncalc to 2 
               ! Recalculate the matrix powers
               power=(/2,-2,1/)
               call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
+                   !order_taylor, 2, (/2,-2/), -1, &
                    order_taylor, 3, power, -1, &
                    imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
                    ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=tmb%linmat%ovrlppowers_, &
@@ -1453,7 +1469,7 @@ module get_basis
 
     subroutine calculate_energy_and_gradient_linear(iproc, nproc, it, &
                ldiis, fnrmOldArr, fnrm_old, alpha, trH, trHold, fnrm, alpha_mean, alpha_max, &
-               energy_increased, tmb, lhphiold, overlap_calculated, &
+               energy_increased, tmb, lhphiold, overlap_calculated, inverse_allocated, &
                energs, hpsit_c, hpsit_f, nit_precond, target_function, correction_orthoconstraint, &
                hpsi_small, experimental_mode, calculate_inverse, correction_co_contra, recovered_old_kernel, &
                hpsi_noprecond, norder_taylor, max_inversion_error, precond_convol_workarrays, precond_workarrays,&
@@ -1493,8 +1509,9 @@ module get_basis
       real(kind=8), intent(in):: trHold
       logical,intent(out) :: energy_increased
       real(kind=8), dimension(tmb%npsidim_orbs), intent(inout):: lhphiold
-      logical, intent(inout):: overlap_calculated
       type(energy_terms), intent(in) :: energs
+      logical, intent(inout):: overlap_calculated
+      logical, intent(in):: inverse_allocated
       real(kind=8),dimension(tmb%ham_descr%collcom%ndimind_c) :: hpsit_c
       real(kind=8),dimension(7*tmb%ham_descr%collcom%ndimind_f) :: hpsit_f
       integer, intent(in) :: nit_precond, target_function, correction_orthoconstraint
@@ -1673,7 +1690,7 @@ module get_basis
            tmb%linmat%smat(2), tmb%linmat%auxm, tmb%linmat%ham_, tmb%ham_descr%psit_c, tmb%ham_descr%psit_f, &
            hpsit_c, hpsit_f, hpsit_c_orig, hpsit_f_orig, &
            tmb%ham_descr%can_use_transposed, &
-           overlap_calculated, calculate_inverse, norder_taylor, max_inversion_error, &
+           overlap_calculated, inverse_allocated, calculate_inverse, norder_taylor, max_inversion_error, &
            tmb%npsidim_orbs, tmb%lzd, hpsi_noprecond, wt_philarge, wt_hphi, trH_direct)
 
       call f_free(hpsit_c_orig)

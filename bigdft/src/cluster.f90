@@ -504,13 +504,21 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
          if (iproc ==0) call yaml_mapping_close()
      end if
 
-     do i=1,size(tmb%linmat%ovrlppowers_)
-         tmb%linmat%ovrlppowers_(i) = matrices_null()
-         !call allocate_matrices(tmb%linmat%smat(3), allocate_full=.false., &
-         !     matname='tmb%linmat%ovrlppowers_(i)', mat=tmb%linmat%ovrlppowers_(i))
-         tmb%linmat%ovrlppowers_(i)%matrix_compr = &
-             sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(i)%matrix_compr')
-     end do
+     ! LR: only allocate if we have enough memory to keep all 3 allocated all the time
+     ! first step: eliminate only S^-1 
+     if (in%store_overlap_matrices) then 
+        do i=1,size(tmb%linmat%ovrlppowers_)
+            tmb%linmat%ovrlppowers_(i) = matrices_null()
+            tmb%linmat%ovrlppowers_(i)%matrix_compr = &
+                sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(i)%matrix_compr')
+        end do
+     else
+        do i=1,2
+            tmb%linmat%ovrlppowers_(i) = matrices_null()
+            tmb%linmat%ovrlppowers_(i)%matrix_compr = &
+                sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(i)%matrix_compr')
+        end do
+     end if
 
      !call nullify_sparse_matrix(tmb%linmat%inv_ovrlp_large)
      !tmb%linmat%inv_ovrlp_large=sparse_matrix_null()

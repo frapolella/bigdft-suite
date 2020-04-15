@@ -208,6 +208,7 @@ module public_keys
   character(len = *), parameter :: DOMAIN = "domain"
   character(len = *), parameter :: INGUESS_GEOPT = "inguess_geopt"
   character(len = *), parameter :: STORE_INDEX = "store_index"
+  character(len = *), parameter :: STORE_OVERLAP_MATRICES = "store_overlap_matrices"
   character(len = *), parameter :: VERBOSITY = "verbosity"
   character(len = *), parameter :: PSP_ONFLY = "psp_onfly"
   character(len = *), parameter :: MIXING_AFTER_INPUTGUESS = "mixing_after_inputguess"
