@@ -402,13 +402,12 @@ def _IsAngstroem(units):
     Args:
       units: either a string, or an ``Atom``.
     """
-    if hasattr(units,'store'):
+    if hasattr(units, 'store'):
         check = units.store.get("units")
         if not check:
             return False
     else:
         check = units
-        #print (check,units,dir(units))
     return check == "angstroem" or check == "angstroemd0"
 
 

@@ -41,7 +41,7 @@ def GetFragId(atdict,iat):
     Returns:
       str: fragment_id
     """
-    fragid = at.get('frag', 'ATOM:' + str(iat))
+    fragid = atdict.get('frag', 'ATOM:' + str(iat))
     if isinstance(fragid, list):
         fragid = ':'.join(map(str,fragid)) #str(fragid[0]) + ':' + str(fragid[1])
     return fragid
