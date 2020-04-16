@@ -1166,7 +1166,8 @@ module get_kernel
     end subroutine reorthonormalize_coeff
 
 
-    subroutine renormalize_kernel(iproc, nproc, order_taylor, max_inversion_error, tmb, ovrlp, ovrlp_old)
+    subroutine renormalize_kernel(iproc, nproc, order_taylor, max_inversion_error, tmb, ovrlp, ovrlp_old,&
+           store_overlap_matrices)
       use module_base
       use module_types
       use sparsematrix_base, only: sparsematrix_malloc_ptr, sparsematrix_malloc, assignment(=), &
@@ -1184,6 +1185,7 @@ module get_kernel
       real(kind=8),intent(in) :: max_inversion_error
       type(DFT_wavefunction),intent(inout) :: tmb
       type(matrices),intent(inout) :: ovrlp, ovrlp_old
+      logical, intent(in) :: store_overlap_matrices
 
       ! Local variables
       real(kind=8) :: max_error, mean_error, tt, tt1, tt2
@@ -1195,6 +1197,11 @@ module get_kernel
       type(fmpi_win),dimension(:,:),allocatable :: windowsx1
       real(kind=8),dimension(:),allocatable :: kernelpp_work1, kernelpp_work2
       real(kind=8),dimension(:),pointer :: matrix_local1
+
+
+      !if (.not. input%store_overlap_matrices) then
+      !   ! deallocate S^1/2 
+      !end if
 
       call f_routine(id='renormalize_kernel')
 
@@ -1216,17 +1223,25 @@ module get_kernel
                matrix_localx=matrix_local1(isl+1:isl+tmb%linmat%smat(3)%smmm%nvctrp_mm), windowsx=windowsx1(:,ispin))
       end do
 
-      ! LR: as far as I can tell S^-1 isn't actually needed here, so changed ncalc to 2
       ! Calculate S^1/2 for the overlap matrix
-      !power=(/2,-2,1/)
-      call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
-           order_taylor, 2, (/2,-2/), -1, &
-           !order_taylor, 3, power, -1, &
-           imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
-           ovrlp_mat=ovrlp, inv_ovrlp_mat=tmb%linmat%ovrlppowers_(1:2), &
-           verbosity=0, &
-           check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
-           ice_obj=tmb%ice_obj)
+      if (store_overlap_matrices) then
+         power=(/2,-2,1/)
+         call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
+              order_taylor, 3, power, -1, &
+              imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
+              ovrlp_mat=ovrlp, inv_ovrlp_mat=tmb%linmat%ovrlppowers_, &
+              verbosity=0, &
+              check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
+              ice_obj=tmb%ice_obj)
+      else
+         call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
+              order_taylor, 2, (/2,-2/), -1, &
+              imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
+              ovrlp_mat=ovrlp, inv_ovrlp_mat=tmb%linmat%ovrlppowers_(1:2), &
+              verbosity=0, &
+              check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
+              ice_obj=tmb%ice_obj)
+      end if
       call check_taylor_order(iproc, mean_error, max_inversion_error, order_taylor)
 
       !!if (iproc==0) write(*,*) 'in sub: sum(s-1)',sum(tmb%linmat%ovrlppowers_(1)%matrix_compr)

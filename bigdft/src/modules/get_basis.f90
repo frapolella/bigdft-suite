@@ -381,7 +381,7 @@ module get_basis
           end if
   
           ! LR: assume we need to calculate the inverse overlap unless specifically calculated below 
-          calculate_inverse = .true. 
+          calculate_inverse = (target_function/=TARGET_FUNCTION_IS_HYBRID) .or. energy_increased
           !if (target_function==TARGET_FUNCTION_IS_HYBRID .and. .not.energy_increased) then
           ! Only need to renormalize the kernel if it is actually used.
           if (target_function==TARGET_FUNCTION_IS_HYBRID .or. target_function==TARGET_FUNCTION_IS_ENERGY) then
@@ -412,8 +412,13 @@ module get_basis
                   !!if (iproc==0) write(*,*) 'sum(S), sum(Sold), sum(S-1)',&
                   !!sum(tmb%linmat%ovrlp_%matrix_compr), sum(ovrlp_old%matrix_compr), sum(tmb%linmat%ovrlppowers_(1)%matrix_compr)
                   !!if (iproc==0) write(*,*) 'before renorm: sum(K)', sum(tmb%linmat%kernel_%matrix_compr)
-                  call renormalize_kernel(iproc, nproc, order_taylor, max_inversion_error, tmb, tmb%linmat%ovrlp_, ovrlp_old)
+                  call renormalize_kernel(iproc, nproc, order_taylor, max_inversion_error, tmb, tmb%linmat%ovrlp_, &
+                        ovrlp_old, store_overlap_matrices)
                   !!if (iproc==0) write(*,*) 'after renorm: sum(K)', sum(tmb%linmat%kernel_%matrix_compr)
+                  ! LR: will have calculated S^-1 inside here in the case where overlap matrices are stored
+                  if (.not. store_overlap_matrices) then
+                     calculate_inverse = .true. 
+                  end if
               else
                    ! Calculate S^1/2 for the overlap matrix
                    if (store_overlap_matrices) then
@@ -563,7 +568,6 @@ module get_basis
   
           ! use hpsi_tmp as temporary array for hpsi_noprecond, even if it is allocated with a larger size
           !write(*,*) 'calling calc_energy_and.., correction_co_contra',correction_co_contra
-          !calculate_inverse = (target_function/=TARGET_FUNCTION_IS_HYBRID) .or. energy_increased
           !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
           call calculate_energy_and_gradient_linear(iproc, nproc, it, ldiis, fnrmOldArr, &
                fnrm_old, alpha, trH, trH_old, fnrm, &
@@ -722,12 +726,12 @@ module get_basis
  
               ! LR: as far as I can tell S^-1 isn't actually needed here, so changed ncalc to 2 
               ! Recalculate the matrix powers
-              power=(/2,-2,1/)
+              !power=(/2,-2,1/)
               call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
-                   !order_taylor, 2, (/2,-2/), -1, &
-                   order_taylor, 3, power, -1, &
+                   order_taylor, 2, (/2,-2/), -1, &
+                   !order_taylor, 3, power, -1, &
                    imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
-                   ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=tmb%linmat%ovrlppowers_, &
+                   ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=tmb%linmat%ovrlppowers_(1:2), &
                    verbosity=0, &
                    check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
                    ice_obj=tmb%ice_obj)

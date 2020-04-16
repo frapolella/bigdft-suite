@@ -1434,7 +1434,7 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
        !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
        norder_taylor = input%lin%order_taylor !since it is inout
        call renormalize_kernel(iproc, nproc, norder_taylor, input%lin%max_inversion_error, tmb, &
-            tmb%linmat%ovrlp_, tmb_old%linmat%ovrlp_)
+            tmb%linmat%ovrlp_, tmb_old%linmat%ovrlp_, input%store_overlap_matrices)
        !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
 
        !call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(1), tmb%linmat%ovrlp_)
