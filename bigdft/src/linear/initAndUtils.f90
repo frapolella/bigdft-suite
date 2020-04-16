@@ -1495,12 +1495,6 @@ subroutine adjust_locregs_and_confinement(iproc, nproc, hx, hy, hz, at, input, &
                  sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(i)%matrix_comp')
 
         end do
-     else
-        do i=1,2
-            tmb%linmat%ovrlppowers_(i)%matrix_compr = &
-                 sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(i)%matrix_comp')
-
-        end do
      end if
 
      nullify(tmb%linmat%ks)

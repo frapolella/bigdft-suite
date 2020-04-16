@@ -21,7 +21,7 @@ module get_kernel
         calculate_KS_residue,calculate_gap,energs_work,remove_coupling_terms,factor,tel,occopt,&
         pexsi_npoles,pexsi_nproc_per_pole,pexsi_mumin,pexsi_mumax,pexsi_mu,&
         pexsi_DeltaE,pexsi_temperature, pexsi_tol_charge, pexsi_np_sym_fact, &
-        pexsi_do_inertia_count, pexsi_max_iter, pexsi_verbosity, full_coeffs, &
+        pexsi_do_inertia_count, pexsi_max_iter, pexsi_verbosity, full_coeffs, store_overlap_matrices, &
         convcrit_dmin,nitdmin,curvefit_dmin,ldiis_coeff,reorder,cdft,updatekernel,hphi_pspandkin,eproj,ekin)
       use module_base
       use module_types
@@ -34,7 +34,7 @@ module get_kernel
       use constrained_dft
       use rhopotential, only: full_local_potential
       use sparsematrix_base, only: sparse_matrix, sparsematrix_malloc_ptr, sparsematrix_malloc, &
-                                   DENSE_FULL, DENSE_PARALLEL, DENSE_MATMUL, assignment(=), SPARSE_FULL
+                                   DENSE_FULL, DENSE_PARALLEL, DENSE_MATMUL, assignment(=), SPARSE_FULL, SPARSE_TASKGROUP
       use sparsematrix, only: uncompress_matrix, gather_matrix_from_taskgroups_inplace, &
                               extract_taskgroup_inplace, uncompress_matrix_distributed2, gather_matrix_from_taskgroups, &
                               extract_taskgroup, uncompress_matrix2, &
@@ -87,6 +87,7 @@ module get_kernel
       integer, intent(in) :: extra_states
       logical, optional, intent(in) :: reorder
       logical, optional, intent(in) :: updatekernel
+      logical, intent(in) :: store_overlap_matrices
       ! The foloowing array contains the psp and kinetic part of the Hamiltonian appllication.. Can be used to spped up the code in case phi does not change between calls, but only the potential
       real(kind=8),dimension(tmb%ham_descr%npsidim_orbs),intent(inout),optional :: hphi_pspandkin
       real(kind=8),intent(inout),optional :: eproj, ekin
@@ -543,6 +544,11 @@ module get_kernel
           else if (scf_mode==LINEAR_FOE) then
               if (iproc==0) call yaml_map('method','FOE')
 
+              if (.not. store_overlap_matrices) then
+                 tmb%linmat%ovrlppowers_(2)%matrix_compr = &
+                      sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(2)%matrix_compr')
+              end if
+
               !!write(*,*) 'before FOE: sum(tmb%linmat%ovrlppowers_(2)%matrix_compr)', sum(tmb%linmat%ovrlppowers_(2)%matrix_compr)
               call matrix_fermi_operator_expansion(iproc, nproc, bigdft_mpi%mpi_comm, &
                    tmb%foe_obj, tmb%ice_obj, tmb%linmat%smat(1), tmb%linmat%smat(2), tmb%linmat%smat(3), &
@@ -551,6 +557,11 @@ module get_kernel
                    calculate_minusonehalf=invert_overlap_matrix, foe_verbosity=1, symmetrize_kernel=.true.)
               !!write(*,*) 'after FOE: sum(tmb%linmat%ovrlppowers_(2)%matrix_compr)', sum(tmb%linmat%ovrlppowers_(2)%matrix_compr)
               !!write(*,*) 'after FOE: sum(tmb%linmat%kernel_%matrix_compr)', sum(tmb%linmat%kernel_%matrix_compr)
+
+              if (.not. store_overlap_matrices) then
+                 call f_free_ptr(tmb%linmat%ovrlppowers_(2)%matrix_compr)
+              end if
+
           end if
 
           ! Eigenvalues not available, therefore take -.5d0
@@ -1172,7 +1183,7 @@ module get_kernel
       use module_types
       use sparsematrix_base, only: sparsematrix_malloc_ptr, sparsematrix_malloc, assignment(=), &
                                    SPARSE_FULL, DENSE_FULL, DENSE_MATMUL, SPARSEMM_SEQ, &
-                                   matrices, ONESIDED_FULL, ONESIDED_POST, ONESIDED_GATHER
+                                   matrices, ONESIDED_FULL, ONESIDED_POST, ONESIDED_GATHER, SPARSE_TASKGROUP
       use sparsematrix_init, only: matrixindex_in_compressed
       use sparsematrix, only: uncompress_matrix
       use matrix_operations, only: overlapPowerGeneral, check_taylor_order
@@ -1234,6 +1245,8 @@ module get_kernel
               check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
               ice_obj=tmb%ice_obj)
       else
+         tmb%linmat%ovrlppowers_(2)%matrix_compr = &
+                sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(2)%matrix_compr')
          call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
               order_taylor, 2, (/2,-2/), -1, &
               imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
@@ -1263,6 +1276,10 @@ module get_kernel
                tmb%linmat%ovrlppowers_(2)%matrix_compr(ilshift+1:), tmb%linmat%kernel_%matrix_compr(ilshift+1:), &
                windowsx=windowsx1(:,ispin))
       end do
+
+      if (.not. store_overlap_matrices) then
+         call f_free_ptr(tmb%linmat%ovrlppowers_(2)%matrix_compr)
+      end if
 
       call free_fmpi_win_arr(windowsx1)
       !call f_free(windowsx2)
@@ -1421,6 +1438,11 @@ module get_kernel
                   call yaml_mapping_open('calculate HOMO kernel')
                   call yaml_map('target charge',foe_data_get_real(foe_obj,"charge",1))
               end if
+              if (.not. input%store_overlap_matrices) then
+                 tmb%linmat%ovrlppowers_(2)%matrix_compr = &
+                      sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, &
+                      id='tmb%linmat%ovrlppowers_(2)%matrix_compr')
+              end if 
               call matrix_fermi_operator_expansion(iproc, nproc, bigdft_mpi%mpi_comm, &
                    foe_obj, tmb%ice_obj, tmb%linmat%smat(1), tmb%linmat%smat(2), tmb%linmat%smat(3), &
                    tmb%linmat%ovrlp_, tmb%linmat%ham_, tmb%linmat%ovrlppowers_(2), kernel(1), &
@@ -1483,6 +1505,9 @@ module get_kernel
                   e_lumo = foe_data_get_real(foe_obj,"ef",1)
               !end do
               call foe_data_deallocate(foe_obj)
+              if (.not. input%store_overlap_matrices) then
+                 call f_free_ptr(tmb%linmat%ovrlppowers_(2)%matrix_compr)
+              end if 
               if (iproc==0) call yaml_mapping_close()
 
               !!e_homo_spin(ispin) = e_homo

@@ -1422,6 +1422,12 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
        end do
 
        call f_free(ovrlpp)
+
+       if (.not. input%store_overlap_matrices) then
+         tmb%linmat%ovrlppowers_(1)%matrix_compr = &
+                sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(1)%matrix_compr')
+       end if
+
        ! Calculate S^1/2, as it can not be taken from memory
        order_taylor = input%lin%order_taylor
        power(1)=2
@@ -1430,6 +1436,7 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
             ovrlp_mat=ovrlp_old, inv_ovrlp_mat=tmb%linmat%ovrlppowers_(1), &
             check_accur=.true., max_error=max_error, mean_error=mean_error)
        call check_taylor_order(iproc, mean_error, input%lin%max_inversion_error, order_taylor)
+       call f_free_ptr(ovrlp_old%matrix_compr)
 
        !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
        norder_taylor = input%lin%order_taylor !since it is inout
@@ -1439,7 +1446,11 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
 
        !call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(1), tmb%linmat%ovrlp_)
 
-       call f_free_ptr(ovrlp_old%matrix_compr)
+       if (.not. input%store_overlap_matrices) then
+          call f_free_ptr(tmb%linmat%ovrlppowers_(1)%matrix_compr)
+       end if
+
+
   else
      ! By doing an LCAO input guess
      tmb%can_use_transposed=.false.
@@ -3412,7 +3423,8 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
              in%cp%pexsi%pexsi_npoles,in%cp%pexsi%pexsi_nproc_per_pole,in%cp%pexsi%pexsi_mumin,&
              in%cp%pexsi%pexsi_mumax,in%cp%pexsi%pexsi_mu,in%cp%pexsi%pexsi_DeltaE,&
              in%cp%pexsi%pexsi_temperature,in%cp%pexsi%pexsi_tol_charge,in%cp%pexsi%pexsi_np_sym_fact, &
-             in%cp%pexsi%pexsi_do_inertia_count, in%cp%pexsi%pexsi_max_iter, in%cp%pexsi%pexsi_verbosity, .false.)
+             in%cp%pexsi%pexsi_do_inertia_count, in%cp%pexsi%pexsi_max_iter, in%cp%pexsi%pexsi_verbosity, .false.,&
+             in%store_overlap_matrices)
              !in%lin%extra_states) - assume no extra states as haven't set occs for this yet
 
         call deallocate_work_mpiaccumulate(energs_work)
