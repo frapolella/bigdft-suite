@@ -546,7 +546,8 @@ module get_kernel
 
               if (.not. store_overlap_matrices) then
                  tmb%linmat%ovrlppowers_(2)%matrix_compr = &
-                      sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(2)%matrix_compr')
+                      sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP,&
+                      id='tmb%linmat%ovrlppowers_(2)%matrix_compr')
               end if
 
               !!write(*,*) 'before FOE: sum(tmb%linmat%ovrlppowers_(2)%matrix_compr)', sum(tmb%linmat%ovrlppowers_(2)%matrix_compr)
