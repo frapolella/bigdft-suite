@@ -25,6 +25,8 @@ module bigpoly_solvers
   use datatypesmodule, only : ntreal
   use densitymatrixsolversmodule, only : trs4
   use inversesolversmodule, only : invert
+  use permutationmodule, only : permutation_t, constructrandompermutation, &
+     destructpermutation
   use psmatrixmodule, only : matrix_ps, destructmatrix, constructemptymatrix, &
      fillmatrixidentity, copymatrix
   use psmatrixalgebramodule, only : scalematrix
@@ -70,6 +72,7 @@ module bigpoly_solvers
       type(matrix_ps) :: nt_sq
       type(matrix_ps) :: nt_isq
       type(solverparameters_t) :: param
+      type(permutation_t) :: perm
       real(f_double) :: threshold, convergence
 
       call f_routine(id='ntpoly_solve')
@@ -77,12 +80,16 @@ module bigpoly_solvers
       ! Conversion of input matrix.
       call chess_to_ntpoly(mat, val, nt_mat)
 
+      ! Load Balancing.
+      call constructrandompermutation(perm, nt_mat%logical_matrix_dimension)
+
       ! Conversion of parameters.
       param = solverparameters_t()
       threshold = bigpoly_options//'threshold_overlap'
       param%threshold = real(threshold, ntreal)
       convergence = bigpoly_options//'convergence_overlap'
       param%converge_diff = real(convergence, ntreal)
+      param%BalancePermutation = perm
 
       if (present(inv_val)) then
          call invert(nt_mat, nt_inv, param)
@@ -102,6 +109,7 @@ module bigpoly_solvers
       call destructmatrix(nt_inv)
       call destructmatrix(nt_sq)
       call destructmatrix(nt_isq)
+      call destructpermutation(perm)
       call destructsolverparameters(param)
 
       call f_release_routine()
@@ -140,6 +148,7 @@ module bigpoly_solvers
       type(matrix_ps) :: nt_isq
       type(matrix_ps) :: nt_dmat
       type(solverparameters_t) :: param
+      type(permutation_t) :: perm
       real(f_double) :: threshold, convergence
 
       call f_routine(id='ntpoly_solve')
@@ -147,12 +156,16 @@ module bigpoly_solvers
       ! Conversion of input matrix.
       call chess_to_ntpoly(hmat, hval, nt_hmat)
 
+      ! Load Balancing.
+      call constructrandompermutation(perm, nt_hmat%logical_matrix_dimension)
+
       ! Conversion of parameters for the inverse square root.
       param = solverparameters_t()
       threshold = bigpoly_options//'threshold_overlap'
       param%threshold = real(threshold, ntreal)
       convergence = bigpoly_options//'convergence_overlap'
       param%converge_diff = real(convergence, ntreal)
+      param%BalancePermutation = perm
 
       ! Calculation of Inverse Square Root.
       if (invert_overlap) then
@@ -172,6 +185,7 @@ module bigpoly_solvers
       param%threshold = real(threshold, ntreal)
       convergence = bigpoly_options//'convergence_density'
       param%converge_diff = real(convergence, ntreal)
+      param%BalancePermutation = perm
 
       ! Actual purification
       call f_timing(TCAT_NTPOLY_PURIFY, 'ON')
@@ -188,6 +202,7 @@ module bigpoly_solvers
       call destructmatrix(nt_smat)
       call destructmatrix(nt_isq)
       call destructmatrix(nt_dmat)
+      call destructpermutation(perm)
       call destructsolverparameters(param)
 
       call f_release_routine()
