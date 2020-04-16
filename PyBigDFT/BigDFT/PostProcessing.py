@@ -357,6 +357,39 @@ class BigDFTool(object):
 
         return msys
 
+    def fragment_mask_matrix(self, sys, mat, fragments, log):
+        """
+        Sometimes we don't want to store an entire matrix, just the parts
+        related to some fragments of interest. This routine will mask out a
+        matrix, keeping entries only related to the list of fragments
+        provided.
+
+        Args:
+          sys (BigDFT.Fragments.System): the system associated with the matrix.
+          mat (scipy.sparse.csr_matrix): the matrix to mask.
+          fragments (list): a list of fragment ids to keep.
+          log (BigDFT.Logfiles.Logfile): the logfile associated with this
+            matrix's calculation.
+        Returns:
+          (scipy.sparse.csr_matrix): the masked matrix.
+        """
+        from BigDFT.Fragments import System
+        from copy import deepcopy
+        from scipy.sparse import dok_matrix
+
+        subsys = System()
+        for fragid in fragments:
+            subsys[fragid] = deepcopy(sys[fragid])
+
+        frag_indices = self.get_frag_indices(subsys, log)
+        frag_indices = sum(frag_indices.values(), [])
+
+        imat = dok_matrix(mat.shape)
+        for i in frag_indices:
+            imat[i, i] = 1
+
+        return imat.dot(mat).dot(imat)
+
     def set_fragment_connectivity(self, frag, log, kxs=None):
         """
         Compute the connectivty of a given fragment using the fragment bond
@@ -530,6 +563,57 @@ class BigDFTool(object):
         dos = DoS(energies=eigvals, norm=[vals], units='AU')
         return dos
 
+    def compute_fragment_energy(self, sys, fragid, log, frag_indices=None,
+                                hmat=None, smat=None, kmat=None):
+        """
+        Compute the energy of a projected fragment. First we project
+        the matrix S to desired fragment as Sf. Then we computed
+        trace(Sf^-1 * H * K).
+
+        Args:
+          system (BigDFT.Fragments.System): a System to compute.
+          fragid (str): the id of the fragment to project on to.
+          log (BigDFT.Logfiles.Logfile): the log of the calculation.
+          frag_indices (list): list of indices associated with this
+            fragment.
+          hmat (scipy.sparse.csc_matrix): the Hamiltonian matrix.
+          smat (scipy.sparse.csc_matrix): the overlap matrix.
+          kmat (scipy.sparse.csc_matrix): the density matrix.
+
+        Returns:
+          (float): the projected energy.
+        """
+        from BigDFT.Fragments import System
+        from scipy.linalg import inv
+        from numpy import trace
+
+        # Optional Argments
+        if hmat is None:
+            hmat = self.get_matrix_h(log)
+        if smat is None:
+            smat = self.get_matrix_s(log)
+        if kmat is None:
+            kmat = self.get_matrix_k(log)
+        if frag_indices is None:
+            # Subsystem with just this fragment.
+            subsys = System()
+            subsys["FRAG:0"] = sys[fragid]
+            frag_indices = self.get_frag_indices(subsys, log)["FRAG:0"]
+
+        # Get the subsets of matrices.
+        hf = hmat[:, frag_indices]
+        hf = hf[frag_indices, :].todense()
+        sf = smat[:, frag_indices]
+        sf = sf[frag_indices, :].todense()
+        kf = kmat[:, frag_indices]
+        kf = kf[frag_indices, :].todense()
+
+        # Invert the overlap matrix.
+        sfinv = inv(sf)
+
+        # Return the product
+        return trace(sfinv.dot(hf).dot(kf))
+
     def create_layered_qmmm_system(self, system, log, target, cutoffs,
                                    criteria="bondorder", link_atoms=False,
                                    kxs=None):
@@ -538,7 +622,8 @@ class BigDFTool(object):
         For each layer, a suitable QM region is built around it.
 
         Args:
-          system (System): a System class, already broken up into fragments.
+          system (BigDFT.Fragments.System): a System class, already broken up
+            into fragments.
           log (Logfile): the Logfile of a calculation of the full system.
           target (str): the name of the fragment to treat as the target of
             the qm/mm run.
@@ -1049,6 +1134,17 @@ class BigDFTool(object):
           (scipy.sparse.csc_matrix): the matrix H
         """
         return self._get_matrix("hamiltonian_sparse", log)
+
+    def get_matrix_k(self, log):
+        """
+        Read the density matrix into memory.
+
+        log (Logfile): instance of a Logfile class
+
+        Returns:
+          (scipy.sparse.csc_matrix): the matrix K
+        """
+        return self._get_matrix("density_kernel_sparse", log)
 
     def _invoke_command(self, command, **kwargs):
         from futile.Utils import option_line_generator
