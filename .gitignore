@@ -143,3 +143,5 @@ simgrid-dev
 bigpoly
 swig-*
 PyBigDFT/source/tutorials/runs
+boost
+rdkit*
