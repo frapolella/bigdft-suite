@@ -18,7 +18,7 @@ MULTIPOLE_ANALYSIS_KEYS = ['q0', 'q1', 'q2',
                            'sigma', 'multipole character']
 #: A list of valid keys for describing an atom.
 PROTECTED_KEYS = MULTIPOLE_ANALYSIS_KEYS + \
-    ["frag"] + ["r", "units", 'force', 'velocity', 'link_atom']
+    ["frag"] + ["r", "units", 'force', 'velocity', 'link_atom', 'name']
 
 
 def nzion(sym):
