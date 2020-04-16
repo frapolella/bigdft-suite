@@ -280,6 +280,39 @@ class BigDFTool(object):
 
         return msys
 
+    def fragment_mask_matrix(self, sys, mat, fragments, log):
+        """
+        Sometimes we don't want to store an entire matrix, just the parts
+        related to some fragments of interest. This routine will mask out a
+        matrix, keeping entries only related to the list of fragments
+        provided.
+
+        Args:
+          sys (BigDFT.Fragments.System): the system associated with the matrix.
+          mat (scipy.sparse.csr_matrix): the matrix to mask.
+          fragments (list): a list of fragment ids to keep.
+          log (BigDFT.Logfiles.Logfile): the logfile associated with this
+            matrix's calculation.
+        Returns:
+          (scipy.sparse.csr_matrix): the masked matrix.
+        """
+        from BigDFT.Fragments import System
+        from copy import deepcopy
+        from scipy.sparse import dok_matrix
+
+        subsys = System()
+        for fragid in fragments:
+            subsys[fragid] = deepcopy(sys[fragid])
+
+        frag_indices = self.get_frag_indices(subsys, log)
+        frag_indices = sum(frag_indices.values(), [])
+
+        imat = dok_matrix(mat.shape)
+        for i in frag_indices:
+            imat[i, i] = 1
+
+        return imat.dot(mat).dot(imat)
+
     def set_fragment_connectivity(self, frag, log, kxs=None):
         """
         Compute the connectivty of a given fragment using the fragment bond
