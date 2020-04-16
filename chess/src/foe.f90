@@ -127,7 +127,7 @@ module foe
       windowsx_kernel = f_malloc((/smatl%ntaskgroup,smatl%nspin/),id='windowsx_kernel')
       windowsx_kernel_check = f_malloc((/smatl%ntaskgroup,smatl%nspin/),id='windowsx_kernel_check')
       kernelpp_work = f_malloc(smatl%smmm%nvctrp*smatl%nspin,id='kernelpp_work')
-      kernelpp_check_work = f_malloc(smatl%smmm%nvctrp*smatl%nspin,id='kernelpp_check_work')
+      !kernelpp_check_work = f_malloc(smatl%smmm%nvctrp*smatl%nspin,id='kernelpp_check_work')
       matrix_local = f_malloc(smatl%smmm%nvctrp_mm*smatl%nspin,id='matrix_local')
       !matrix_local_check = f_malloc((/max(1,smatl%smmm%nvctrp_mm),smatl%nspin/),id='matrix_local_check')
       hamscal_compr = sparsematrix_malloc(smatl, iaction=SPARSE_TASKGROUP, id='hamscal_compr')
@@ -635,7 +635,7 @@ module foe
       if (iproc==0) call yaml_comment('FOE calculation of kernel finished',hfill='~')
 
       call f_free(kernelpp_work)
-      call f_free(kernelpp_check_work)
+      !call f_free(kernelpp_check_work)
       call free_fmpi_win_arr(windowsx_kernel)
       call free_fmpi_win_arr(windowsx_kernel_check)
       call f_free(matrix_local)

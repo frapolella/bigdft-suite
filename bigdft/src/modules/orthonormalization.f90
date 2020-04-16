@@ -642,6 +642,46 @@ module orthonormalization
       !!inv_ovrlp_(1) = matrices_null()
       !!inv_ovrlp_(1)%matrix_compr = sparsematrix_malloc_ptr(linmat%smat(3),iaction=SPARSE_FULL,id='inv_ovrlp_(1)%matrix_compr')
     
+      ! Gather together the data (has been posted in getLocalizedBasis
+      ! LR: moved back to getLocalizedBasis, as it is already needed for the CDFT gradient
+      !call transpose_localized(iproc, nproc, npsidim_orbs, orbs, collcom, &
+      !     TRANSPOSE_GATHER, lphi, psit_c, psit_f, lzd, wt_philarge)
+      can_use_transposed=.true.
+
+      !@NEW Calculate Omega in a different way ####################################
+      ! Calculate <phi_alpha|g^beta>
+      call calculate_overlap_transposed(iproc, nproc, orbs, collcom, &
+           psit_c, hpsit_c_orig, psit_f, hpsit_f_orig, lagmat, lagmat_aux, lagmat_)
+      trH_direct=0.d0
+      do iorb=1,orbs%norbp
+         iiorb=orbs%isorb+iorb
+         ii=matrixindex_in_compressed(lagmat,iiorb,iiorb)
+         trH_direct = trH_direct + lagmat_%matrix_compr(ii-lagmat%isvctrp_tg)
+      end do
+      !call fmpi_allreduce(trH_direct, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+      !if (iproc==0) call yaml_map('Tr(<phi_alpha|g^beta>)',trH_direct)
+      !############################################################################
+    
+
+      ! Calculate <phi_alpha|g_beta>
+      call calculate_overlap_transposed(iproc, nproc, orbs, collcom, &
+           psit_c, hpsit_c, psit_f, hpsit_f, lagmat, lagmat_aux, lagmat_)
+      !call gather_matrix_from_taskgroups_inplace(iproc, nproc, lagmat, lagmat_)
+    
+      lagmat_large = sparsematrix_malloc0(linmat%smat(3), iaction=SPARSE_TASKGROUP, id='lagmat_large')
+    
+      ! Symmetrize the matrix. Directly use the large sparsity pattern as this one 
+      ! is used later for the matrix vector multiplication.
+      !!call symmetrize_matrix()
+      tmp_mat_compr = sparsematrix_malloc(linmat%smat(3),iaction=SPARSE_TASKGROUP,id='tmp_mat_compr')
+      call transform_sparse_matrix(iproc, linmat%smat(2), linmat%smat(3), SPARSE_TASKGROUP, 'small_to_large', &
+           smat_in=lagmat_%matrix_compr, lmat_out=tmp_mat_compr)
+      !!write(*,*) 'WARNING HERE: symmetrize commented!!!'
+      call symmetrize_matrix(linmat%smat(3), 'minus', tmp_mat_compr, lagmat_large)
+      !lagmat_large=-tmp_mat_compr
+      call f_free(tmp_mat_compr)
+    
+    
       if (.not. inverse_allocated) then
          linmat%ovrlppowers_(3)%matrix_compr = &
                 sparsematrix_malloc_ptr(linmat%smat(3), iaction=SPARSE_TASKGROUP, id='linmat%ovrlppowers_(3)%matrix_compr')
@@ -669,44 +709,6 @@ module orthonormalization
           if (iproc==0 .and. verbosity>0) call yaml_map('calculation of S^-1','from memory')
       end if
     
-      ! Gather together the data (has been posted in getLocalizedBasis
-      ! LR: moved back to getLocalizedBasis, as it is already needed for the CDFT gradient
-      !call transpose_localized(iproc, nproc, npsidim_orbs, orbs, collcom, &
-      !     TRANSPOSE_GATHER, lphi, psit_c, psit_f, lzd, wt_philarge)
-      can_use_transposed=.true.
-
-      !@NEW Calculate Omega in a different way ####################################
-      ! Calculate <phi_alpha|g^beta>
-      call calculate_overlap_transposed(iproc, nproc, orbs, collcom, &
-           psit_c, hpsit_c_orig, psit_f, hpsit_f_orig, lagmat, lagmat_aux, lagmat_)
-      trH_direct=0.d0
-      do iorb=1,orbs%norbp
-         iiorb=orbs%isorb+iorb
-         ii=matrixindex_in_compressed(lagmat,iiorb,iiorb)
-         trH_direct = trH_direct + lagmat_%matrix_compr(ii-lagmat%isvctrp_tg)
-      end do
-      !call fmpi_allreduce(trH_direct, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-      !if (iproc==0) call yaml_map('Tr(<phi_alpha|g^beta>)',trH_direct)
-      !############################################################################
-    
-
-      ! Calculate <phi_alpha|g_beta>
-      call calculate_overlap_transposed(iproc, nproc, orbs, collcom, psit_c, hpsit_c, psit_f, hpsit_f, lagmat, lagmat_aux, lagmat_)
-      !call gather_matrix_from_taskgroups_inplace(iproc, nproc, lagmat, lagmat_)
-    
-      lagmat_large = sparsematrix_malloc0(linmat%smat(3), iaction=SPARSE_TASKGROUP, id='lagmat_large')
-    
-      ! Symmetrize the matrix. Directly use the large sparsity pattern as this one 
-      ! is used later for the matrix vector multiplication.
-      !!call symmetrize_matrix()
-      tmp_mat_compr = sparsematrix_malloc(linmat%smat(3),iaction=SPARSE_TASKGROUP,id='tmp_mat_compr')
-      call transform_sparse_matrix(iproc, linmat%smat(2), linmat%smat(3), SPARSE_TASKGROUP, 'small_to_large', &
-           smat_in=lagmat_%matrix_compr, lmat_out=tmp_mat_compr)
-      !!write(*,*) 'WARNING HERE: symmetrize commented!!!'
-      call symmetrize_matrix(linmat%smat(3), 'minus', tmp_mat_compr, lagmat_large)
-      !lagmat_large=-tmp_mat_compr
-    
-    
       ! Apply S^-1
       !!call sequential_acces_matrix_fast2(linmat%smat(3), linmat%ovrlppowers_(3)%matrix_compr, inv_ovrlp_seq)
       ! Transform the matrix to the large sparsity pattern (necessary for the following uncompress_matrix_distributed)
@@ -722,14 +724,15 @@ module orthonormalization
           !!write(*,*) 'iproc, sum(inv_lagmatp)', iproc, sum(inv_lagmatp)
           !!call compress_matrix_distributed(iproc, nproc, linmat%smat(3), DENSE_MATMUL, &
           !!     inv_lagmatp, lagmat_large)
+          tmp_mat_compr = sparsematrix_malloc(linmat%smat(3),iaction=SPARSE_TASKGROUP,id='tmp_mat_compr')
           call f_memcpy(src=lagmat_large, dest=tmp_mat_compr)
           do ispin=1,linmat%smat(3)%nspin
               ist=(ispin-1)*linmat%smat(3)%nvctrp_tg+1
               call matrix_matrix_mult_wrapper(iproc, nproc, linmat%smat(3), &
                    linmat%ovrlppowers_(3)%matrix_compr(ist:), tmp_mat_compr(ist:), lagmat_large(ist:))
           end do
+          call f_free(tmp_mat_compr)
       end if
-      call f_free(tmp_mat_compr)
       if (data_strategy_main==SUBMATRIX) then
           call transform_sparse_matrix(iproc, linmat%smat(2), linmat%smat(3), SPARSE_TASKGROUP, 'large_to_small', &
                lmat_in=lagmat_large, smat_out=lagmat_%matrix_compr)
