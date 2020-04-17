@@ -34,11 +34,14 @@ def read_pdb(filename):
     lookup = {}
     with open(filename) as ifile:
         for line in ifile:
-            split = line.split()
-            if split[0] != "ATOM" and split[0] != "HETATM":
+            try:  # See if there is an atom on this line
+                if line[:4] != "ATOM" and line[:6] != "HETATM":
+                    continue
+            except IndexError:  # For shorter lines
                 continue
 
             at, atid, fragid = _process_atom(line)
+
             # We can ignore lone pairs
             if at.sym == "Lp":
                 continue
@@ -67,11 +70,11 @@ def read_pdb(filename):
             found = True
             split = line.split()
             if len(split) < 3:
-                tmp=line.lstrip('CONECT')
+                tmp = line.lstrip('CONECT')
                 ll = int(len(tmp)/2)
-                tmp1=tmp[:ll]
-                tmp2=tmp[ll:]
-                split=['CONECT',tmp1,tmp2]
+                tmp1 = tmp[:ll]
+                tmp2 = tmp[ll:]
+                split = ['CONECT', tmp1, tmp2]
 
             # Determine which atom we are dealing with
             (fragid, atnum) = lookup[int(split[1])]
