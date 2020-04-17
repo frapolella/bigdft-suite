@@ -1178,7 +1178,7 @@ module get_kernel
     end subroutine reorthonormalize_coeff
 
 
-    subroutine renormalize_kernel(iproc, nproc, order_taylor, max_inversion_error, tmb, ovrlp, ovrlp_old,&
+    subroutine renormalize_kernel(iproc, nproc, order_taylor, max_inversion_error, tmb, ovrlp,&
            store_overlap_matrices)
       use module_base
       use module_types
@@ -1196,7 +1196,7 @@ module get_kernel
       integer,intent(inout) :: order_taylor
       real(kind=8),intent(in) :: max_inversion_error
       type(DFT_wavefunction),intent(inout) :: tmb
-      type(matrices),intent(inout) :: ovrlp, ovrlp_old
+      type(matrices),intent(inout) :: ovrlp
       logical, intent(in) :: store_overlap_matrices
 
       ! Local variables

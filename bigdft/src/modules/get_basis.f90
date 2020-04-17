@@ -139,9 +139,6 @@ module get_basis
       kernel_best=sparsematrix_malloc(tmb%linmat%smat(3),iaction=SPARSE_TASKGROUP,id='kernel_best')
       energy_diff=.false.
     
-      ovrlp_old%matrix_compr = sparsematrix_malloc_ptr(tmb%linmat%smat(1), &
-                               iaction=SPARSE_TASKGROUP, id='ovrlp_old%matrix_compr')
-    
       ! Allocate all local arrays.
       call allocateLocalArrays()
     
@@ -385,18 +382,24 @@ module get_basis
           !if (target_function==TARGET_FUNCTION_IS_HYBRID .and. .not.energy_increased) then
           ! Only need to renormalize the kernel if it is actually used.
           if (target_function==TARGET_FUNCTION_IS_HYBRID .or. target_function==TARGET_FUNCTION_IS_ENERGY) then
-              tmb%ham_descr%can_use_transposed=.false.
-              call f_memcpy(src=tmb%linmat%ovrlp_%matrix_compr, dest=ovrlp_old%matrix_compr)
-    
-              call calculate_overlap_transposed(iproc, nproc, tmb%orbs, tmb%collcom, &
-                   tmb%psit_c, tmb%psit_c, tmb%psit_f, tmb%psit_f, tmb%linmat%smat(1), tmb%linmat%auxs, tmb%linmat%ovrlp_)
-              !if (iproc==0) call yaml_newline()
-              !if (iproc==0) call yaml_sequence_open('kernel update by renormalization')
 
               renorm_kernel = (.not.recovered_old_kernel .and. .not. complete_reset)
               allocate_shalf = (renorm_kernel .and. (.not. store_overlap_matrices))
               calculate_shalf = ((it==1 .or. energy_increased .or. .not.experimental_mode .or. complete_reset) &
                    .and. store_overlap_matrices) .or. (allocate_shalf)
+    
+              tmb%ham_descr%can_use_transposed=.false.
+
+              if (calculate_shalf) then
+                 ovrlp_old%matrix_compr = sparsematrix_malloc_ptr(tmb%linmat%smat(1), &
+                                  iaction=SPARSE_TASKGROUP, id='ovrlp_old%matrix_compr')
+                 call f_memcpy(src=tmb%linmat%ovrlp_%matrix_compr, dest=ovrlp_old%matrix_compr)
+              end if
+
+              call calculate_overlap_transposed(iproc, nproc, tmb%orbs, tmb%collcom, &
+                   tmb%psit_c, tmb%psit_c, tmb%psit_f, tmb%psit_f, tmb%linmat%smat(1), tmb%linmat%auxs, tmb%linmat%ovrlp_)
+              !if (iproc==0) call yaml_newline()
+              !if (iproc==0) call yaml_sequence_open('kernel update by renormalization')
 
               if (allocate_shalf) then
                  tmb%linmat%ovrlppowers_(1)%matrix_compr = &
@@ -404,10 +407,10 @@ module get_basis
                       id='tmb%linmat%ovrlppowers_(1)%matrix_compr')
               end if
               if (calculate_shalf) then
-                  ! Calculate S^1/2, as it can not be taken from memory
                   power(1)=2
                   !if (iproc==0) call yaml_warning('call overlapPowerGeneral')
                   !!if (iproc==0) write(*,*) 'call overlapPowerGeneral'
+                  ! Calculate S^1/2, as it can not be taken from memory
                   call overlapPowerGeneral(iproc, nproc,bigdft_mpi%mpi_comm,&
                        order_taylor, 1, power(1), -1, &
                        imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
@@ -416,6 +419,7 @@ module get_basis
                        check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
                        ice_obj=tmb%ice_obj)
                   call check_taylor_order(iproc, mean_error, max_inversion_error, order_taylor)
+                  call f_free_ptr(ovrlp_old%matrix_compr)
               end if
               !if (.not.energy_increased) then
               if (renorm_kernel) then
@@ -424,7 +428,7 @@ module get_basis
                   !!sum(tmb%linmat%ovrlp_%matrix_compr), sum(ovrlp_old%matrix_compr), sum(tmb%linmat%ovrlppowers_(1)%matrix_compr)
                   !!if (iproc==0) write(*,*) 'before renorm: sum(K)', sum(tmb%linmat%kernel_%matrix_compr)
                   call renormalize_kernel(iproc, nproc, order_taylor, max_inversion_error, tmb, tmb%linmat%ovrlp_, &
-                        ovrlp_old, store_overlap_matrices)
+                        store_overlap_matrices)
                   !!if (iproc==0) write(*,*) 'after renorm: sum(K)', sum(tmb%linmat%kernel_%matrix_compr)
                   ! LR: will have calculated S^-1 inside here in the case where overlap matrices are stored
                   if (.not. store_overlap_matrices) then
@@ -1013,7 +1017,6 @@ module get_basis
       call deallocateLocalArrays()
       call f_free(delta_energy_arr)
       call f_free(kernel_best)
-      call f_free_ptr(ovrlp_old%matrix_compr)
     
       fnrm_tmb = fnrm%receivebuf(1)
       !!call deallocate_work_mpiaccumulate(fnrm)
