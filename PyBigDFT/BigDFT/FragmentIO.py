@@ -12,6 +12,35 @@ _standard_residues = ["ALA", "ACD", "ALA", "ALB", "ALI", "ARG", "ARO", "ASN",
                       "PRO", "SAR", "SER", "THR", "TRP", "TYR", "VAL"]
 
 
+def _split_line(line, limit):
+    split = line.split()
+    # print line, split
+    if len(split) < 3:  # there should be at least two atoms
+        tmp = line.lstrip('CONECT')
+        split = ['CONECT'] + _split_malformed_connection(tmp)
+    resplit = [split[0]]
+    for at2 in split[1:]:
+        atom = int(at2)
+        if atom > limit:
+            atoms = _split_malformed_connection(at2)
+        else:
+            atoms = [atom]
+        resplit += atoms
+    return resplit
+
+
+def _split_malformed_connection(conect):
+    maxl = len(conect)
+    if maxl > 10:  # we have three atoms at least
+        ll = 4 if conect[0] == '9' else 5
+        return [conect[:ll]] + _split_malformed_connection(conect[ll:])
+    else:
+        ll = int(maxl/2)
+        tmp1 = conect[:ll]
+        tmp2 = conect[ll:]
+        return [tmp1, tmp2]
+
+
 def read_pdb(filename):
     """
     Read a system from a PDB file.
@@ -68,13 +97,11 @@ def read_pdb(filename):
             if "CONECT" not in line:
                 continue
             found = True
-            split = line.split()
-            if len(split) < 3:
-                tmp = line.lstrip('CONECT')
-                ll = int(len(tmp)/2)
-                tmp1 = tmp[:ll]
-                tmp2 = tmp[ll:]
-                split = ['CONECT', tmp1, tmp2]
+            split = _split_line(line,len(lookup))
+            #split = line.split()
+            #if len(split) < 3:  # there should be at least two atoms
+            #    tmp = line.lstrip('CONECT')
+            #    split = ['CONECT'] + _split_malformed_connection(tmp)
 
             # Determine which atom we are dealing with
             (fragid, atnum) = lookup[int(split[1])]

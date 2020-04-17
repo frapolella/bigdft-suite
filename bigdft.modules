@@ -22,6 +22,7 @@
   <repository type="tarball" name="eigen3" href="http://bitbucket.org/eigen/eigen/get/"/>
   <repository type="tarball" name="rdkit" href="https://github.com/rdkit/rdkit/archive/"/>
   <repository type="tarball" name="boost" href="https://dl.bintray.com/boostorg/release/1.72.0/source/"/>
+  <repository type="tarball" name="biopython" href="http://biopython.org/DIST/"/>
   <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/>
   <repository type="git" name="openmm" href="https://github.com/openmm/" />
   <repository type="git" name="sphinx" href="https://github.com/rowanG077/"/>
@@ -334,6 +335,12 @@
     </branch>
   </distutils>
 
+  <distutils id="biopython">
+    <branch repo="biopython" module="biopython-1.76.tar.gz" version="1.76" checkoutdir="biopython">
+    </branch>
+  </distutils>
+
+
   <distutils id="PyBigDFT">
     <branch repo="local" module="PyBigDFT-0.1.tar.gz" version="0.1" checkoutdir="PyBigDFT"/>
     <dependencies>
@@ -343,6 +350,9 @@
       </if>
       <if condition-set="babel">
         <dep package="openbabel"/>
+      </if>
+      <if condition-set="bio">
+        <dep package="biopython"/>
       </if>
       <dep package="PyYAML"/>
     </dependencies>

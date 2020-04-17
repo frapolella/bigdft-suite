@@ -145,3 +145,4 @@ swig-*
 PyBigDFT/source/tutorials/runs
 boost
 rdkit*
+biopython*
