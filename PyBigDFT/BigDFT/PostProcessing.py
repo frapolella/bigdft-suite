@@ -566,11 +566,9 @@ class BigDFTool(object):
         return dos
 
     def compute_fragment_energy(self, sys, fragid, log, frag_indices=None,
-                                hmat=None, smat=None, kmat=None):
+                                hmat=None, kmat=None):
         """
-        Compute the energy of a projected fragment. First we project
-        the matrix S to desired fragment as Sf. Then we computed
-        trace(Sf^-1 * H * K).
+        Compute the projected energy of a fragment (K*Tf*H).
 
         Args:
           system (BigDFT.Fragments.System): a System to compute.
@@ -579,21 +577,17 @@ class BigDFTool(object):
           frag_indices (list): list of indices associated with this
             fragment.
           hmat (scipy.sparse.csc_matrix): the Hamiltonian matrix.
-          smat (scipy.sparse.csc_matrix): the overlap matrix.
           kmat (scipy.sparse.csc_matrix): the density matrix.
 
         Returns:
           (float): the projected energy.
         """
         from BigDFT.Fragments import System
-        from scipy.linalg import inv
         from numpy import trace
 
         # Optional Argments
         if hmat is None:
             hmat = self.get_matrix_h(log)
-        if smat is None:
-            smat = self.get_matrix_s(log)
         if kmat is None:
             kmat = self.get_matrix_k(log)
         if frag_indices is None:
@@ -605,16 +599,11 @@ class BigDFTool(object):
         # Get the subsets of matrices.
         hf = hmat[:, frag_indices]
         hf = hf[frag_indices, :].todense()
-        sf = smat[:, frag_indices]
-        sf = sf[frag_indices, :].todense()
         kf = kmat[:, frag_indices]
         kf = kf[frag_indices, :].todense()
 
-        # Invert the overlap matrix.
-        sfinv = inv(sf)
-
         # Return the product
-        return trace(sfinv.dot(hf).dot(kf))
+        return trace(kf.dot(hf))
 
     def create_layered_qmmm_system(self, system, log, target, cutoffs,
                                    criteria="bondorder", link_atoms=False,
