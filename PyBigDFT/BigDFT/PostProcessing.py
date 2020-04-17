@@ -96,7 +96,7 @@ class BigDFTool(object):
             setattr(self, action, my_action)
 
     def _auto_fragment(self, system, log, cutoff, verbose, rand,
-                                kxs, pv, frag_indices,criteria):
+                       kxs, pv, frag_indices, criteria):
         from copy import deepcopy
         from random import choice
         from numpy import infty
@@ -137,7 +137,7 @@ class BigDFTool(object):
 
                 # Find the neighbor to add in
                 bo = self.fragment_bond_order(msys, [target], addition_list, log,
-                                               kxs=kxs, frag_indices=frag_indices)
+                                              kxs=kxs, frag_indices=frag_indices)
                 bo = bo[target]
 
                 # In case nothing was found, we widen the search distance.
@@ -156,7 +156,8 @@ class BigDFTool(object):
             del msys[addition]
             del pv[addition]
             del frag_indices[addition]
-            fragment_mapping[target].append(addition)
+            fragment_mapping[target] += [addition] + deepcopy(
+                                         fragment_mapping[addition])
             del fragment_mapping[addition]
 
             self.run_compute_purity(msys, log, kxs=kxs, frag_list=[
@@ -243,7 +244,7 @@ class BigDFTool(object):
                                                          cutoff=distcut)
 
             # Find the neighbor to add in
-            bo = self.fragment_bond_order(msys, [target], addition_list, log,
+            bo = self.frag_order(msys, [target], addition_list, log,
                                           kxs=kxs, frag_indices=frag_indices)
             bo = bo[target]
 
@@ -314,8 +315,9 @@ class BigDFTool(object):
             self.run_compute_purity(msys, log, kxs=kxs, frag_indices=frag_indices)
             pv = {k: v.purity_indicator for k, v in msys.items()}
 
-        msys, fragment_mapping = self._auto_fragment(msys, log, cutoff, verbose,
-                                                     rand, kxs, pv, frag_indices, criteria)
+        msys, fragment_mapping = self._auto_fragment(msys, log, cutoff,
+                                                     verbose, rand, kxs, pv,
+                                                     frag_indices, criteria)
 
         # if criteria == "distance":
         #     msys = self._auto_fragment_distance(msys, log, cutoff, verbose,
@@ -1163,7 +1165,7 @@ def _compute_purity_values(kxs, charges, frag_indices):
     Returns:
       (dict): purity of each fragment.
     """
-    from numpy import trace,array
+    from numpy import trace
     purity_values = {}
     for id in frag_indices:
         indices = frag_indices[id]

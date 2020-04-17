@@ -241,6 +241,30 @@ def biosystem_fragmentation(sys, structure):
     return system_from_dict_positions(newsys, units=units)
 
 
+def sequences_to_fragments(chains_to_residues, frag_to_residues):
+    """
+    Defines the lookup array of the sequences to the fragments
+
+    Args:
+       chains_to_residues(list): lookup of the chains to the list of recogized
+             residues
+       frag_to_residues (list): name of the associated fragments in the order
+             of residues list
+
+    Returns:
+       list: array of the name of the fragments in the same representation of
+           chain_to_residues
+    """
+    from copy import deepcopy
+    lookup = deepcopy(chains_to_residues)
+    for c in lookup:
+        for i, ires in enumerate(c):
+            if ires is None: continue
+            frag = frag_to_residues[ires]
+            c[i] = frag
+    return lookup
+
+
 class BioSystem(System):
     """
     Initialize a System for a Biological analysis.
@@ -266,16 +290,22 @@ class BioSystem(System):
         # identify sequence
         self.chains = pdb_sequences(filename)
         # store the fragment keys in a given order
-        self.fragment_names = self.keys()
+        self.fragment_names = list(self.keys())
 
         # match the system's fragment into the amminoacids of he structure
         self.frag_to_residues = residue_list(self.structure, self)
         # convert the element of the sequences in the residues (if possible)
         self.chains_to_residues = sequences_to_residues(
             self.structure.get_residues(), self.chains)
+        # associate to each of the chain elements the corresponding fragment
+        # names
+        self.sequences_to_fragments = sequences_to_fragments(
+                              self.chains_to_residues,
+                              self.frag_to_residues)
         # obtain the list of the letters of each fragment (if possible)
         self.fragment_letters = fragment_letters(
-                        self.fragment_names, [seq.sequence for seq in self.chains],
+                        self.fragment_names,
+                        [seq.sequence for seq in self.chains],
                         self.frag_to_residues,  self.chains_to_residues)
         # identify the fragments that are unmatched either in the residues or
         # in the sequence
@@ -310,7 +340,6 @@ class BioSystem(System):
         Employs the user defined cutoff to find the correct fragmentation
 
         Args:
-           cutoff (float): the value of the cutoff used in the purity indicator
 
         """
         from copy import deepcopy
@@ -390,12 +419,14 @@ class BioSystem(System):
         """
         return interaction_strenghts(
                  self.fragment_names,
-                 self.fragment_names if target_fragments is None else target_fragments,
+                 self.fragment_names if target_fragments is None
+                 else target_fragments,
                  self.bond_orders)
 
     def subsequence_fragments(self, subseq):
         """
-        Identify the fragments that are associated to the _first_ appearence of the given subsequence
+        Identify the fragments that are associated to the _first_ appearance
+        of the given subsequence
         In the amminoacidic chains of the system.
 
         Args:
@@ -421,12 +452,9 @@ class BioSystem(System):
         """
         colord = self.colordict(**kwargs)
 
-        colorletters = [colord.get(frag) for frag in self.frag_to_residues]
-        istart = 0
-        for seq in self.chains:
-            ln = len(seq.sequence)
-            seq.display(colors=colorletters[istart:istart + ln])
-            istart += ln
+        for seq, lookup in zip(self.chains, self.sequences_to_fragments):
+            colorletters = [colord.get(frag) for frag in lookup]
+            seq.display(colors=colorletters)
 
     def display_graph(self, restrict_to=None, **kwargs):
         """
@@ -589,7 +617,8 @@ def fragment_letters(fragnames, sequences, residue_list,
         sequences_to residues (list): strings of the protein sequence
               in the FASTA sequence order
     Returns:
-        list: the labels of the fragments as letters
+        list: the labels of the fragments as letters. the label is set to 'X'
+           if the letter is not recognized
     """
     letters = ['X'] * len(fragnames)
     for ifrag, frag in enumerate(fragnames):

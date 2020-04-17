@@ -67,11 +67,11 @@ def read_pdb(filename):
             found = True
             split = line.split()
             if len(split) < 3:
-                tmp=line.lstrip('CONECT')
+                tmp = line.lstrip('CONECT')
                 ll = int(len(tmp)/2)
-                tmp1=tmp[:ll]
-                tmp2=tmp[ll:]
-                split=['CONECT',tmp1,tmp2]
+                tmp1 = tmp[:ll]
+                tmp2 = tmp[ll:]
+                split = ['CONECT', tmp1, tmp2]
 
             # Determine which atom we are dealing with
             (fragid, atnum) = lookup[int(split[1])]
