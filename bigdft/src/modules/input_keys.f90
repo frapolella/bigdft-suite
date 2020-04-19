@@ -476,6 +476,9 @@ module module_input_keys
 
      !> Plot the potential along axes through this point
      integer,dimension(3) :: plot_pot_axes
+     
+     !> Calculate forces
+     logical :: calculate_forces
 
   end type input_variables
 
@@ -2037,6 +2040,9 @@ contains
        case (FOE_GAP)
           ! linear scaling: Use the FOE method to calculate the HOMO-LUMO gap at the end
           in%foe_gap = val
+       case (CALCULATE_FORCES)
+          ! whether or not to calculate the forces
+          in%calculate_forces = val
        case DEFAULT
           if (bigdft_mpi%iproc==0) &
                call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")

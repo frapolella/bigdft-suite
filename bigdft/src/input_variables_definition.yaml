@@ -1521,6 +1521,9 @@
    foe_gap:
      COMMENT: Use the FOE method to calculate the HOMO-LUMO gap at the end of a calculation
      default: False
+   calculate_forces:
+     COMMENT: Whether or not to calculate the forces at the end of a run (cubic and linear)
+     default: True
  lin_general:
      hybrid:
        COMMENT: Activate the hybrid mode; if activated, only the low accuracy values will be relevant

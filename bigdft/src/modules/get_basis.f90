@@ -1761,7 +1761,7 @@ module get_basis
       if (present(cdft).and..false.) then
          !only correct energy not gradient for now
          !can give tmb%orbs twice as ksorbs is only used for recalculating the kernel
-         stop 'MAKE SURE THAN calculate_kernel_and_energy IS CALLED APPRORIATELY:'
+         stop 'MAKE SURE THAT calculate_kernel_and_energy IS CALLED APPRORIATELY:'
          call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),cdft%weight_matrix, &
               tmb%linmat%kernel_,cdft%weight_matrix_,trkw,tmb%coeff, &
               tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%norbu, tmb%orbs%norb, tmb%orbs%occup, .false.)
