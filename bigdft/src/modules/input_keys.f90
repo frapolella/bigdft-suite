@@ -127,6 +127,7 @@ module module_input_keys
      integer,dimension(2) :: cdft_spin !< which spin for CDFT constraint
      integer :: cdft_type !< which type of excitation for CDFT
      logical :: calculate_onsite_overlap
+     logical :: output_multipole_matrices !< Output multipole matrices alongside othe support function matrices
      integer :: output_mat_format     !< Output Matrices format
      integer :: output_coeff_format   !< Output Coefficients format
      integer :: output_fragments   !< Output fragments/full system/both
@@ -2250,6 +2251,8 @@ contains
           in%lin%output_mat_format = val
        case (OUTPUT_COEFF)
           in%lin%output_coeff_format = val
+       case (OUTPUT_MULTIPOLE_MATRICES)
+          in%lin%output_multipole_matrices = val
        case (OUTPUT_FRAGMENTS)
           in%lin%output_fragments = val
        case (KERNEL_RESTART_MODE)

@@ -44,6 +44,7 @@ module public_keys
   character(len = *), parameter :: OUTPUT_WF = "output_wf"
   character(len = *), parameter :: OUTPUT_MAT = "output_mat"
   character(len = *), parameter :: OUTPUT_COEFF = "output_coeff"
+  character(len = *), parameter :: OUTPUT_MULTIPOLE_MATRICES = "output_multipole_matrices"
   character(len = *), parameter :: OUTPUT_DENSPOT = "output_denspot"
   character(len = *), parameter :: OUTPUT_FRAGMENTS = "output_fragments"
   character(len = *), parameter :: KERNEL_RESTART_MODE = "kernel_restart_mode"

@@ -2631,6 +2631,7 @@ module multipole
                    !!write(*,*) 'multipole_matrix%matrix_compr(smats%nvctr+1:2*smats%nvctr)', &
                    !!            multipole_matrix%matrix_compr(smats%nvctr+1:2*smats%nvctr)
                   if (write_matrices) then
+print*,'write_matrices',write_matrices
                       call get_sparse_matrix_format(write_multipole_matrices_mode, sparse_format)
                       write(lname,'(i0)') l
                       write(mname,'(i0)') m

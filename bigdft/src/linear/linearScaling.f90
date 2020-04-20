@@ -148,6 +148,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   type(matrices), dimension(24) :: rpower_matrix
   character(len=20) :: method, do_ortho, projectormode
   logical :: output_eigenvalues
+  integer :: output_mpmat
   real(kind=8), dimension(:), allocatable :: occup_tmp
 
   real(kind=8), dimension(:,:), allocatable :: ovrlp_fullp
@@ -1297,13 +1298,18 @@ end if
           if (.not.input%mp_centers_auto) then
               mp_centers => input%mp_centers
           end if
+          if (input%lin%output_multipole_matrices) then
+             output_mpmat = input%lin%output_mat_format
+          else
+             output_mpmat = 0
+          end if
           call multipole_analysis_driver_new(iproc, nproc, bigdft_mpi%mpi_comm, lmax, input%ixc, tmb%linmat%smmd, &
                tmb%linmat%smat(1), tmb%linmat%smat(2), tmb%linmat%smat(3), &
                tmb%linmat%ovrlp_, tmb%linmat%ham_, tmb%linmat%kernel_, &
                rxyz, method, do_ortho, projectormode, &
                calculate_multipole_matrices=.true., &
                do_check=input%lin%check_multipoles, &
-               write_multipole_matrices_mode=input%lin%output_mat_format, centers_auto=input%mp_centers_auto,&
+               write_multipole_matrices_mode=output_mpmat, centers_auto=input%mp_centers_auto,&
                auxs=tmb%linmat%auxs, nphi=tmb%npsidim_orbs, lphi=tmb%psi, nphir=max(tmb%collcom_sr%ndimpsi_c,1), &
                hgrids=tmb%lzd%hgrids, orbs=tmb%orbs, collcom=tmb%collcom, collcom_sr=tmb%collcom_sr, &
                lzd=tmb%lzd, at=at, denspot=denspot, orthpar=tmb%orthpar, shift=at%astruct%shift, &
@@ -1431,12 +1437,14 @@ end if
       if (.not.input%mp_centers_auto) then
           mp_centers => input%mp_centers
       end if
-      call calculate_and_write_multipole_matrices(iproc, nproc, tmb%npsidim_orbs, &
-           max(tmb%collcom_sr%ndimpsi_c,1), tmb%psi, tmb%lzd%hgrids, tmb%orbs, &
-           tmb%collcom, tmb%lzd, tmb%linmat%smmd, tmb%linmat%smat(1), tmb%linmat%auxs, &
-           rxyz, at%astruct%shift, centers_auto=input%mp_centers_auto, &
-           filename=trim(input%dir_output), write_multipole_matrices_mode=input%lin%output_mat_format, &
-           multipole_centers=mp_centers)
+      if (input%lin%output_multipole_matrices) then
+         call calculate_and_write_multipole_matrices(iproc, nproc, tmb%npsidim_orbs, &
+              max(tmb%collcom_sr%ndimpsi_c,1), tmb%psi, tmb%lzd%hgrids, tmb%orbs, &
+              tmb%collcom, tmb%lzd, tmb%linmat%smmd, tmb%linmat%smat(1), tmb%linmat%auxs, &
+              rxyz, at%astruct%shift, centers_auto=input%mp_centers_auto, &
+              filename=trim(input%dir_output), write_multipole_matrices_mode=input%lin%output_mat_format, &
+              multipole_centers=mp_centers)
+      end if
 
       !temporary at the moment - to eventually be moved to more appropriate location
       !tmb%linmat%ovrlp_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(1), iaction=DENSE_FULL, id='tmb%linmat%ovrlp_%matrix')

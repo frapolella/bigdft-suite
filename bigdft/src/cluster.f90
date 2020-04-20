@@ -978,7 +978,9 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   if (f_int(inputpsi) /= INPUT_PSI_EMPTY) then
      !------------------------------------------------------------------------
      ! here we start the calculation of the forces
-     call yaml_comment('Forces Calculation',hfill='-')
+     if (iproc == 0) then
+        call yaml_comment('Forces Calculation',hfill='-')
+     end if
 
      !refill projectors for tails, davidson
      refill_proj=((in%rbuf > 0.0_gp) .or. DoDavidson .or. in%sdos) .and. DoLastRunThings

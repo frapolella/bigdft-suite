@@ -1609,7 +1609,7 @@
      output_mat:
        COMMENT: Output sparse matrices; 0 no output, 1 formatted sparse, 11 formatted dense, 21 formatted both
        DESCRIPTION: |
-         Indicates how the support functions should be written to disk at the end of the run:
+         Indicates how the support function matrices should be written to disk at the end of the run:
           *  0 => None
           *  1 => Plain text in sparse format
           * 11 => Plain text in dense format
@@ -1631,13 +1631,16 @@
      output_coeff:
        COMMENT: Output KS coefficients; 0 no output, 1 formatted output
        DESCRIPTION: |
-         Indicates how the support functions should be written to disk at the end of the run:
+         Indicates how the support function coefficients should be written to disk at the end of the run:
           *  0 => None
           *  1 => Plain text
        default: 0
        EXCLUSIVE:
          0:  None
          1:  Plain text
+     output_multipole_matrices:
+       COMMENT: If outputting support function matrices, also output the multipole matrices in the same format as the other matrices
+       default: False
      output_fragments:
        COMMENT: Output support functions, kernel and coeffs; 0 fragments and full system, 1 fragments only, 2 full system only
        DESCRIPTION: |

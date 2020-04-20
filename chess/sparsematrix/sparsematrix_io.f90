@@ -345,7 +345,7 @@ module sparsematrix_io
       integer :: iunit, iseg, icol, irow, jorb, ind, ispin
       !integer :: size_of_integer, size_of_double
       real(kind=mp),dimension(:),allocatable :: matrix_compr
-      character(len=1024) :: filename_matmul
+      !character(len=1024) :: filename_matmul
 
       call f_routine(id='write_sparse_matrix')
       
@@ -363,20 +363,20 @@ module sparsematrix_io
                smat%nspin, smat%nfvctr, smat%nseg, smat%nvctr, smat%keyv, smat%keyg, &
                matrix_compr, trim(filename)//'.mpi')
           call f_free(matrix_compr)
-          if (smat%smatmul_initialized) then
-              !index_dot = index(filename,'.',back=.true.)
-              !filename_base = filename(1:index_dot-1)
-              !filename_extension = filename(index_dot:)
-              !filename_matmul = trim(filename_base)//'_matmul'//trim(filename_extension)
-              filename_matmul = trim(filename)//'_matmul'
-              ! Fill the array with zero, as the entries have no meaning
-              matrix_compr = f_malloc0(sum(smat%smmm%nvctr_par),id='matrix_compr')
-              call write_sparse_matrix_parallel(iproc, nproc, comm, &
-                   smat%nspin, smat%nfvctr, smat%smmm%nseg, sum(smat%smmm%nvctr_par), &
-                   smat%smmm%keyv, smat%smmm%keyg, &
-                   matrix_compr, trim(filename_matmul)//'.mpi')
-              call f_free(matrix_compr)
-          end if
+          !!if (smat%smatmul_initialized) then
+          !!    !index_dot = index(filename,'.',back=.true.)
+          !!    !filename_base = filename(1:index_dot-1)
+          !!    !filename_extension = filename(index_dot:)
+          !!    !filename_matmul = trim(filename_base)//'_matmul'//trim(filename_extension)
+          !!    filename_matmul = trim(filename)//'_matmul'
+          !!    ! Fill the array with zero, as the entries have no meaning
+          !!    matrix_compr = f_malloc0(sum(smat%smmm%nvctr_par),id='matrix_compr')
+          !!    call write_sparse_matrix_parallel(iproc, nproc, comm, &
+          !!         smat%nspin, smat%nfvctr, smat%smmm%nseg, sum(smat%smmm%nvctr_par), &
+          !!         smat%smmm%keyv, smat%smmm%keyg, &
+          !!         matrix_compr, trim(filename_matmul)//'.mpi')
+          !!    call f_free(matrix_compr)
+          !!end if
       else if (trim(mode)=='serial_text') then
 
           if (iproc==0) then
@@ -417,40 +417,40 @@ module sparsematrix_io
               call f_free(matrix_compr)
 
 
-              if (smat%smatmul_initialized) then
-                  iunit = 99
-                  !index_dot = index(filename,'.',back=.true.)
-                  !filename_base = filename(1:index_dot-1)
-                  !filename_extension = filename(index_dot:)
-                  !filename_matmul = trim(filename_base)//'_matmul'//trim(filename_extension)
-                  filename_matmul = trim(filename)//'_matmul'
-                  !call f_open_file(iunit, file=trim(filename)//'_matmul', binary=.false.)
-                  call f_open_file(iunit, file=trim(filename_matmul)//'.txt', binary=.false.)
+              !!if (smat%smatmul_initialized) then
+              !!    iunit = 99
+              !!    !index_dot = index(filename,'.',back=.true.)
+              !!    !filename_base = filename(1:index_dot-1)
+              !!    !filename_extension = filename(index_dot:)
+              !!    !filename_matmul = trim(filename_base)//'_matmul'//trim(filename_extension)
+              !!    filename_matmul = trim(filename)//'_matmul'
+              !!    !call f_open_file(iunit, file=trim(filename)//'_matmul', binary=.false.)
+              !!    call f_open_file(iunit, file=trim(filename_matmul)//'.txt', binary=.false.)
 
-                  write(iunit,'(4i12,a)') smat%nspin, smat%nfvctr, smat%smmm%nseg, sum(smat%smmm%nvctr_par), &
-                      '   # nspin, nfvctr, nseg, nvctr'
-                  do iseg=1,smat%smmm%nseg
-                      write(iunit,'(5i12,a)') smat%smmm%keyv(iseg), smat%smmm%keyg(1,1,iseg), smat%smmm%keyg(2,1,iseg), &
-                          smat%smmm%keyg(1,2,iseg), smat%smmm%keyg(2,2,iseg), &
-                          '   # keyv, keyg(1,1), keyg(2,1), keyg(1,2), keyg(2,2)'
-                  end do
-                  ind = 0
-                  do ispin=1,smat%nspin
-                      do iseg=1,smat%smmm%nseg
-                          icol = smat%smmm%keyg(1,2,iseg)
-                          !iat = smat%on_which_atom(icol)
-                          do jorb=smat%smmm%keyg(1,1,iseg),smat%smmm%keyg(2,1,iseg)
-                              irow = jorb
-                              !jat = smat%on_which_atom(irow)
-                              ind = ind + 1
-                              !write(iunit,'(es24.16,2i12,a)') matrix_compr(ind), jat, iat, '   # matrix, jat, iat'
-                              write(iunit,'(es24.16,a,i0,a)') 0.0_mp,'   # matrix_compr(',ind,')'
-                          end do
-                      end do
-                  end do
+              !!    write(iunit,'(4i12,a)') smat%nspin, smat%nfvctr, smat%smmm%nseg, sum(smat%smmm%nvctr_par), &
+              !!        '   # nspin, nfvctr, nseg, nvctr'
+              !!    do iseg=1,smat%smmm%nseg
+              !!        write(iunit,'(5i12,a)') smat%smmm%keyv(iseg), smat%smmm%keyg(1,1,iseg), smat%smmm%keyg(2,1,iseg), &
+              !!            smat%smmm%keyg(1,2,iseg), smat%smmm%keyg(2,2,iseg), &
+              !!            '   # keyv, keyg(1,1), keyg(2,1), keyg(1,2), keyg(2,2)'
+              !!    end do
+              !!    ind = 0
+              !!    do ispin=1,smat%nspin
+              !!        do iseg=1,smat%smmm%nseg
+              !!            icol = smat%smmm%keyg(1,2,iseg)
+              !!            !iat = smat%on_which_atom(icol)
+              !!            do jorb=smat%smmm%keyg(1,1,iseg),smat%smmm%keyg(2,1,iseg)
+              !!                irow = jorb
+              !!                !jat = smat%on_which_atom(irow)
+              !!                ind = ind + 1
+              !!                !write(iunit,'(es24.16,2i12,a)') matrix_compr(ind), jat, iat, '   # matrix, jat, iat'
+              !!                write(iunit,'(es24.16,a,i0,a)') 0.0_mp,'   # matrix_compr(',ind,')'
+              !!            end do
+              !!        end do
+              !!    end do
 
-                  call f_close(iunit)
-              end if
+              !!    call f_close(iunit)
+              !!end if
 
           end if
 
