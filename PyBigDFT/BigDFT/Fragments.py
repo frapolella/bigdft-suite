@@ -28,9 +28,10 @@ def GetFragTuple(fragid):
     Return:
       (tuple): fragment name, fragment number
     """
-    return tuple(fragid.split(":")) #(fragid.split(":")[0], fragid.split(":")[1])
+    return tuple(fragid.split(":"))
 
-def GetFragId(atdict,iat):
+
+def GetFragId(atdict, iat):
     """
     Obtain the fragment identifications from the atom description
 
@@ -43,8 +44,9 @@ def GetFragId(atdict,iat):
     """
     fragid = atdict.get('frag', 'ATOM:' + str(iat))
     if isinstance(fragid, list):
-        fragid = ':'.join(map(str,fragid)) #str(fragid[0]) + ':' + str(fragid[1])
+        fragid = ':'.join(map(str, fragid))
     return fragid
+
 
 def distance(i, j, cell=None):
     """
@@ -712,7 +714,7 @@ def system_from_log(log, fragmentation=None):
             at, obj = tupl
             fragid = at.get('frag', 'ATOM:' + str(iat))
             if isinstance(fragid, list):
-                fragid = ':'.join(map(str,fragid)) #str(fragid[0]) + ':' + str(fragid[1])
+                fragid = ':'.join(map(str,fragid)) # str(fragid[0]) + ':' + str(fragid[1])
             if fragid not in frag_dict:
                 frag_dict[fragid] = [obj]
             else:
@@ -722,23 +724,26 @@ def system_from_log(log, fragmentation=None):
             frag_system[fragid] = Fragment(frag_dict[fragid])
         return frag_system
 
-def system_from_dict_positions(posinp,units='angstroem'):
+
+def system_from_dict_positions(posinp, units='angstroem'):
     """
-    Build a system from a set of positions from a dictionary whose yaml serialisation is compliant with
-    the BigDFT yaml position format
+    Build a system from a set of positions from a dictionary whose yaml
+    serialisation is compliant with the BigDFT yaml position format
 
     Args:
        posinp (list): list of the atomic specifications
     Returns:
-       System: an instance of the system class. The employed fragment specification is specified in the file.
+       System: an instance of the system class.
+          The employed fragment specification is specified in the file.
     """
     from Atom import Atom
-    sys=System()
-    for iat,at in enumerate(posinp):
-        frag = GetFragId(at,iat)
-        if frag not in sys: sys[frag]=Fragment()
-        sys[frag].append(Atom(at,units=units))
+    sys = System()
+    for iat, at in enumerate(posinp):
+        frag = GetFragId(at, iat)
+        if frag not in sys: sys[frag] = Fragment()
+        sys[frag].append(Atom(at, units=units))
     return sys
+
 
 class System(MutableMapping):
     """
@@ -814,8 +819,8 @@ class System(MutableMapping):
         for frag in self.values():
             ret_dict["values"].extend(
                 frag.get_external_potential(units, charge_offset))
-        ret_dict["global monopole"] = sum(
-            x["q0"][0] for x in ret_dict["values"])
+        # ret_dict["global monopole"] = sum(
+        #     x["q0"][0] for x in ret_dict["values"])
         return ret_dict
 
     def get_k_nearest_fragments(self, target, k, cutoff=None):
