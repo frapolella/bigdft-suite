@@ -1640,7 +1640,7 @@
          1:  Plain text
      output_multipole_matrices:
        COMMENT: If outputting support function matrices, also output the multipole matrices in the same format as the other matrices
-       default: False
+       default: True
      output_fragments:
        COMMENT: Output support functions, kernel and coeffs; 0 fragments and full system, 1 fragments only, 2 full system only
        DESCRIPTION: |
