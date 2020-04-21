@@ -112,6 +112,8 @@ module bigpoly_conversion
 
       ! Cleanup
       call destructtripletlist(triplet_list)
+      deallocate(col_ptr)
+      deallocate(row_ind)
 
       call f_timing(TCAT_NTPOLY_CTN, 'OFF')
       call f_release_routine()

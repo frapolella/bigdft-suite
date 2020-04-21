@@ -65,7 +65,7 @@
   </autotools>
 
   <cmake id="ntpoly" use-ninja="no">
-    <branch repo="ntpoly" module="ntpoly-v2.4.tar.gz" version="2.4" checkoutdir="ntpoly"/>
+    <branch repo="ntpoly" module="ntpoly-v2.4.1_beta.tar.gz" version="2.4.1" checkoutdir="ntpoly"/>
     <cmakeargs value="-DFORTRAN_ONLY=Yes"/>
   </cmake>
 
