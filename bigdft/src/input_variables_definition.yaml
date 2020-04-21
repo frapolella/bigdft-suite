@@ -1641,6 +1641,9 @@
      output_multipole_matrices:
        COMMENT: If outputting support function matrices, also output the multipole matrices in the same format as the other matrices
        default: True
+     output_matmul:
+       COMMENT: If outputting support function matrices, also include the matmul file
+       default: False
      output_fragments:
        COMMENT: Output support functions, kernel and coeffs; 0 fragments and full system, 1 fragments only, 2 full system only
        DESCRIPTION: |
@@ -2440,6 +2443,7 @@ linear:
    rpnrm_cv: 1.0e-11
    output_mat: 1
    output_coeff: 0
+   output_multipole_matrices: False
    charge_multipoles: 11
    check_multipoles: No
  lin_basis:

@@ -340,7 +340,7 @@ program driver_random
 
   !call write_dense_matrix(iproc, nproc, mpi_comm_world, smat(1), mat2, 'randommatrix.dat', binary=.false.)
   if (write_matrices) then
-      call write_sparse_matrix('serial_text', iproc, nproc, mpi_comm_world, smat(1), mat2, 'randommatrix_sparse')
+      call write_sparse_matrix('serial_text', iproc, nproc, mpi_comm_world, smat(1), mat2, 'randommatrix_sparse', .true.)
   end if
 
   call fmpi_barrier()
@@ -429,7 +429,7 @@ program driver_random
        gather_routine=gather_timings)
 
   if (write_matrices) then
-      call write_sparse_matrix('serial_text', iproc, nproc, mpi_comm_world, smat(2), mat3(1), 'solutionmatrix_sparse')
+      call write_sparse_matrix('serial_text', iproc, nproc, mpi_comm_world, smat(2), mat3(1), 'solutionmatrix_sparse', .true.)
   end if
 
 

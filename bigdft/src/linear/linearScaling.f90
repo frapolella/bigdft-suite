@@ -1309,7 +1309,8 @@ end if
                rxyz, method, do_ortho, projectormode, &
                calculate_multipole_matrices=.true., &
                do_check=input%lin%check_multipoles, &
-               write_multipole_matrices_mode=output_mpmat, centers_auto=input%mp_centers_auto,&
+               write_multipole_matrices_mode=output_mpmat, write_matmul=input%lin%output_matmul,&
+               centers_auto=input%mp_centers_auto,&
                auxs=tmb%linmat%auxs, nphi=tmb%npsidim_orbs, lphi=tmb%psi, nphir=max(tmb%collcom_sr%ndimpsi_c,1), &
                hgrids=tmb%lzd%hgrids, orbs=tmb%orbs, collcom=tmb%collcom, collcom_sr=tmb%collcom_sr, &
                lzd=tmb%lzd, at=at, denspot=denspot, orthpar=tmb%orthpar, shift=at%astruct%shift, &
@@ -1431,7 +1432,7 @@ end if
       call timing(iproc,'write_matrices','ON')
       call write_linear_matrices(iproc,nproc,bigdft_mpi%mpi_comm,input%imethod_overlap,trim(input%dir_output),&
            input%lin%output_mat_format,tmb,at,rxyz,norder_taylor, &
-           input%lin%calculate_onsite_overlap, write_SminusonehalfH=.false.)
+           input%lin%calculate_onsite_overlap, write_SminusonehalfH=.false.,write_matmul=input%lin%output_matmul)
 
       nullify(mp_centers)
       if (.not.input%mp_centers_auto) then
@@ -1443,7 +1444,7 @@ end if
               tmb%collcom, tmb%lzd, tmb%linmat%smmd, tmb%linmat%smat(1), tmb%linmat%auxs, &
               rxyz, at%astruct%shift, centers_auto=input%mp_centers_auto, &
               filename=trim(input%dir_output), write_multipole_matrices_mode=input%lin%output_mat_format, &
-              multipole_centers=mp_centers)
+              write_matmul=input%lin%output_matmul, multipole_centers=mp_centers)
       end if
 
       !temporary at the moment - to eventually be moved to more appropriate location
