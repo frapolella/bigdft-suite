@@ -2476,6 +2476,7 @@ linear:
    Fe: {nbasis: 13, rloc: 8.0}
    Cu: {nbasis: 9, rloc: 7.0}
    W:  {nbasis: 9, rloc: 7.5}
+   Zn: {nbasis: 6, rloc: 8.0}
  ig_occupation:
    Fe:
      3s: 2.0
@@ -2493,6 +2494,9 @@ linear:
      6s: 2.0
      5d: 4.0
      6p: 0.0
+   Zn:
+     4s: 2.0
+     3d: 10.0
 
 
 linear_fragments:
