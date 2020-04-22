@@ -103,7 +103,7 @@ class BigDFTool(object):
 
         msys = deepcopy(system)
 
-        fragment_mapping = { frag:[] for frag in msys}
+        fragment_mapping = {frag: [] for frag in msys}
 
         # Cutoff for how far to look for a fragment to add.
         distcut = 10.0
@@ -136,8 +136,9 @@ class BigDFTool(object):
                                                              cutoff=distcut)
 
                 # Find the neighbor to add in
-                bo = self.fragment_bond_order(msys, [target], addition_list, log,
-                                              kxs=kxs, frag_indices=frag_indices)
+                bo = self.fragment_bond_order(msys, [target], addition_list,
+                                              log, kxs=kxs,
+                                              frag_indices=frag_indices)
                 bo = bo[target]
 
                 # In case nothing was found, we widen the search distance.
@@ -164,8 +165,7 @@ class BigDFTool(object):
                                     target], frag_indices=frag_indices)
             pv[target] = msys[target].purity_indicator
 
-        return msys,fragment_mapping
-
+        return msys, fragment_mapping
 
     def _auto_fragment_distance(self, system, log, cutoff, verbose, rand,
                                 kxs, pv, frag_indices):
@@ -245,7 +245,7 @@ class BigDFTool(object):
 
             # Find the neighbor to add in
             bo = self.frag_order(msys, [target], addition_list, log,
-                                          kxs=kxs, frag_indices=frag_indices)
+                                 kxs=kxs, frag_indices=frag_indices)
             bo = bo[target]
 
             # In case nothing was found, we widen the search distance.
@@ -270,7 +270,8 @@ class BigDFTool(object):
         return msys
 
     def auto_fragment(self, system, log, cutoff, verbose=False, rand=False,
-                      refine=False, kxs=None, pv=None, frag_indices=None, criteria="distance"):
+                      refine=False, kxs=None, pv=None, frag_indices=None,
+                      criteria="distance"):
         """
         Refragments a system based on the results of a previous calculation.
 
@@ -295,8 +296,9 @@ class BigDFTool(object):
           refine (bool): whether to do the additional refinement step.
           kxs (scipy.sparse.csr_matrix): the density times the overlap,
             if it has been precomputed.
-          pv (dict) : dictionary of the purity values of the original fragmentation.
-              May be precomputed. If present, also kxs matrix should be provided.
+          pv (dict) : dictionary of the purity values of the original
+              fragmentation. May be precomputed.
+              If present, also kxs matrix should be provided.
           criteria (string): either distance or bondorder.
 
         Returns:
@@ -310,9 +312,11 @@ class BigDFTool(object):
         if kxs is None:
             kxs = self.get_matrix_kxs(log)
 
-        if frag_indices is None: frag_indices = self.get_frag_indices(msys, log)
+        if frag_indices is None:
+            frag_indices = self.get_frag_indices(msys, log)
         if pv is None:
-            self.run_compute_purity(msys, log, kxs=kxs, frag_indices=frag_indices)
+            self.run_compute_purity(msys, log, kxs=kxs,
+                                    frag_indices=frag_indices)
             pv = {k: v.purity_indicator for k, v in msys.items()}
 
         msys, fragment_mapping = self._auto_fragment(msys, log, cutoff,

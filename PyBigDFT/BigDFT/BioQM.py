@@ -259,7 +259,8 @@ def sequences_to_fragments(chains_to_residues, frag_to_residues):
     lookup = deepcopy(chains_to_residues)
     for c in lookup:
         for i, ires in enumerate(c):
-            if ires is None: continue
+            if ires is None:
+                continue
             frag = frag_to_residues[ires]
             c[i] = frag
     return lookup
@@ -436,7 +437,8 @@ class BioSystem(System):
            list: The Fragment id of the subsequence
         """
         return fragments_from_subsequence(self.frag_to_residues,
-                                          [seq.sequence for seq in self.chains],
+                                          [seq.sequence
+                                           for seq in self.chains],
                                           subseq)
 
     def display_sequences(self, **kwargs):
@@ -475,6 +477,34 @@ class BioSystem(System):
     def display(self, **kwargs):
 
         System.display(self, colordict=self.colordict(**kwargs))
+
+    def refragmentation_colordict(self, refrag_keys):
+        """
+        Define a colordict that associates the fragment which go together
+        with the same color and put to white all the previously pure fragments.
+
+        Args:
+           refrag_keys (list): Keys of the refragmented system
+
+        Returns:
+           dict: the dictionary of the colors (equal color means same fragment)
+        """
+        colordict = self.colordict()
+        rekeys = {}
+        for frag in refrag_keys:
+            if isinstance(frag, tuple):
+                recolor = colordict[frag[0]]
+                rekeys[frag[0]] = []
+                for refrag in frag[1:]:
+                    colordict[refrag] = recolor
+                    rekeys[frag[0]].append(refrag)
+            else:
+                colordict[frag] = 'white'
+        cc = self.colordict(keys=rekeys.keys())
+        for leadfrag in rekeys:
+            for refrag in rekeys[leadfrag]:
+                cc[refrag] = cc[leadfrag]
+        return cc
 
     def colordict(self, color_by=None, keys=None, field_vals=None,
                   colordict=None, colorcode='html', highlight=None):

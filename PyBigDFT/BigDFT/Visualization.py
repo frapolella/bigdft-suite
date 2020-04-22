@@ -21,18 +21,19 @@ class InlineVisualizer():
         import py3Dmol
         self.xyzview = py3Dmol.view(width=xsize, height=ysize)
 
-    def display_system(self, sys, colordict=None,field_vals=None):
+    def display_system(self, sys, colordict=None, field_vals=None):
         """
         Display a system. The colordict can be used to color each fragment.
 
         Args:
           sys (BigDFT.Fragments.System): the system to visualize.
           colordict (dict): a dictionary from fragment ids to hex colors.
-          field_vals(list) : values of the field to decide the colors of the keys
+          field_vals(list) : values of the field to decide colors of the keys
         """
-        self.display_system_list([sys], colordict=colordict,field_vals=field_vals)
+        self.display_system_list([sys], colordict=colordict,
+                                 field_vals=field_vals)
 
-    def display_system_list(self, syslist, colordict=None,field_vals=None):
+    def display_system_list(self, syslist, colordict=None, field_vals=None):
         """
         Display an animation of sequence of systems. The colordict can be used
         to color each fragment.
@@ -40,18 +41,14 @@ class InlineVisualizer():
         Args:
           syslist (list): the systems to visualize.
           colordict (dict): a dictionary from fragment ids to hex colors.
-          field_vals(list) : values of the field to decide the colors of the keys
+          field_vals(list): values of the field to decide colors of the keys
         """
         # Set the default colors
         if colordict is None:
             keyset = []
             for sys in syslist:
                 keyset += list(sys.keys())
-            colordict = get_colordict(keyset,field_vals=field_vals)
-            #keyset = list(set(keyset))
-            #cvals = _find_colours(len(keyset))
-            #cvals = cvals["html"]
-            #colordict = {x: y for x, y in zip(keyset, cvals)}
+            colordict = get_colordict(keyset, field_vals=field_vals)
 
         # Draw each system
         for sys in syslist:
@@ -79,7 +76,7 @@ class InlineVisualizer():
                         color = colordict[fragid]
                     else:
                         color = 'black'
-                    #print fragid,color
+
                     self.xyzview.setStyle({'model': -1, 'serial': i},
                                           {'sphere': {'scale': 0.15,
                                                       'color': color}})
@@ -282,27 +279,29 @@ class VMDGenerator():
 
         return outstr
 
-def get_colordict(keys,field_vals=None,colorcode='html'):
+
+def get_colordict(keys, field_vals=None, colorcode='html'):
     """
-    Build a dictionary of colors for each of the keys. If the field_dict is provided,
-    order the colors of the keys in terms of the sorting of the filed values
+    Build a dictionary of colors for each of the keys.
+    If the field_dict is provided, order the colors of the keys in terms
+    of the sorting of the filed values
 
     Args:
         keys (list): keys of the color dictionary
         field_vals(list) : values of the field to decide the colors of the keys
-        colorcode (str): the string of the colorcode. can be 'html' or 'rgb' if field_dict is absent,
+        colorcode (str): the string of the colorcode.
+             Can be 'html' or 'rgb' if field_dict is absent,
              otherwise it represent the colormap of matplotlib.
-             Default is 'seismic' for diverging values (field_dict has negative data), otherwise 'Reds'
+             Default is 'seismic' for diverging values
+             (field_dict has negative data), otherwise 'Reds'
     Returns:
         dict: the dictionary of the keys, and the corresponding colors
     """
     import numpy as np
     from matplotlib.pyplot import get_cmap
-    keyset = list(set(keys))
     cvals = _find_colours(len(keys))
     if field_vals is None:
         colorkey = 'indices' if colorcode == 'rgb' else colorcode
-        #compressed_values = np.arange(len(keys))/float(len(keys)-1) #range(len(keys))
         cvals = cvals[colorkey]
     else:
         compressed_values = np.array(field_vals)
@@ -310,22 +309,23 @@ def get_colordict(keys,field_vals=None,colorcode='html'):
         mx = np.max(compressed_values)
         mn = np.min(compressed_values)
         if center_to_zero:
-            shift = min(mn,-mx)
-            top = max(mx,-mn)
+            shift = min(mn, -mx)
+            top = max(mx, -mn)
         else:
             shift = mn
             top = mx
         compressed_values -= shift
-        if top > shift: compressed_values /= (top-shift)
+        if top > shift:
+            compressed_values /= (top-shift)
         if colorcode == 'html':
             colorkey = 'seismic' if center_to_zero else 'Reds'
         else:
             colorkey = colorcode
-        #print colorkey
         cmap = get_cmap(colorkey)
-        cvals = [ _rgb_to_html(tuple(map(int,np.array(cmap(y)[0:3])*255))) for y in compressed_values ]
-        #cvals = cvals[colorcode]
-    return {x: y for x, y in zip(keys,cvals)}
+        cvals = [_rgb_to_html(tuple(map(int, np.array(cmap(y)[0:3])*255)))
+                 for y in compressed_values]
+
+    return {x: y for x, y in zip(keys, cvals)}
 
 
 def _find_colours(n):
@@ -333,7 +333,8 @@ def _find_colours(n):
     A helper routine for finding a list of N colors in varous formats.
 
     Args:
-      n (int): the number of colors to generate. Cycles colours after 1408 values
+      n (int): the number of colors to generate.
+           Cycles colours after 1408 values
 
     Returns:
       (dict): a dictionary describing the colors. The key `html` contains
@@ -376,6 +377,7 @@ def _find_colours(n):
         colours['html'].append(html)
 
     return colours
+
 
 def _rgb_to_html(rgb):
     html = [0] * 6

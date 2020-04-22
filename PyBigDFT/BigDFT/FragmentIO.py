@@ -97,9 +97,9 @@ def read_pdb(filename):
             if "CONECT" not in line:
                 continue
             found = True
-            split = _split_line(line,len(lookup))
-            #split = line.split()
-            #if len(split) < 3:  # there should be at least two atoms
+            split = _split_line(line, len(lookup))
+            # split = line.split()
+            # if len(split) < 3:  # there should be at least two atoms
             #    tmp = line.lstrip('CONECT')
             #    split = ['CONECT'] + _split_malformed_connection(tmp)
 

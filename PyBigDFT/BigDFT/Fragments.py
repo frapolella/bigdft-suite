@@ -356,7 +356,7 @@ class Fragment(MutableSequence):
 
         # Values
         self.purity_indicator = None
-        #self.q0 = None
+        # self.q0 = None
         self.q1 = None
         self.q2 = None
         self.frozen = None
@@ -424,7 +424,6 @@ class Fragment(MutableSequence):
         if len(self) == 0:
             return None
         return [sum(filter(None, [at.q0 for at in self]))]
-
 
     def d0(self, center=None):
         """
@@ -551,7 +550,7 @@ class Fragment(MutableSequence):
         The net charge on a fragment.
         """
         from BigDFT.Atom import nzion
-        netcharge = self.q0[0] if q0 is not None else 0
+        netcharge = self.q0[0] if self.q0 is not None else 0
         for at in self:
             if "nzion" in at:
                 zcharge = at.qcharge["nzion"]
@@ -714,7 +713,7 @@ def system_from_log(log, fragmentation=None):
             at, obj = tupl
             fragid = at.get('frag', 'ATOM:' + str(iat))
             if isinstance(fragid, list):
-                fragid = ':'.join(map(str,fragid)) # str(fragid[0]) + ':' + str(fragid[1])
+                fragid = ':'.join(map(str, fragid))
             if fragid not in frag_dict:
                 frag_dict[fragid] = [obj]
             else:
@@ -740,7 +739,8 @@ def system_from_dict_positions(posinp, units='angstroem'):
     sys = System()
     for iat, at in enumerate(posinp):
         frag = GetFragId(at, iat)
-        if frag not in sys: sys[frag] = Fragment()
+        if frag not in sys:
+            sys[frag] = Fragment()
         sys[frag].append(Atom(at, units=units))
     return sys
 
@@ -950,7 +950,7 @@ class System(MutableMapping):
         """
         return sum([frag.qcharge for frag in self.values()])
 
-    def rename_fragments(self,fragment_mapping=None):
+    def rename_fragments(self, fragment_mapping=None):
         """
         This procedure automatically names the fragments in a system.
 
@@ -968,7 +968,10 @@ class System(MutableMapping):
                 tuplek = "FRAG:"+str(i)
             else:
                 additional_list = fragment_mapping[fragid]
-                tuplek = fragid if len(additional_list)==0 else (fragid, ) + tuple((f for f in additional_list))
+                if len(additional_list) == 0:
+                    tuplek = fragid
+                else:
+                    tuplek = (fragid, ) + tuple((f for f in additional_list))
             rnsys[tuplek] = self[fragid]
         return rnsys
 
@@ -1087,16 +1090,16 @@ class System(MutableMapping):
 
         return mapping
 
-    def display(self,colordict=None,field_vals=None):
+    def display(self, colordict=None, field_vals=None):
         """
         Display the system using the inline visualizer of Py3DMol
         """
         from Visualization import InlineVisualizer
-        viz = InlineVisualizer(400,300)
-        viz.display_system(self,colordict=colordict,field_vals=field_vals)
+        viz = InlineVisualizer(400, 300)
+        viz.display_system(self, colordict=colordict, field_vals=field_vals)
         return viz
 
-    def set_logfile_info(self,log):
+    def set_logfile_info(self, log):
         """
         Include the information of the logfile in the fragment quantities
 
@@ -1108,7 +1111,6 @@ class System(MutableMapping):
             self.set_atom_multipoles(log)
         if hasattr(log, 'forces'):
             self.set_atom_forces(log)
-
 
 
 if __name__ == "__main__":

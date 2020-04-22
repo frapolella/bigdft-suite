@@ -558,7 +558,7 @@ def connect_run_data(inp, log=None):
 
 def calculate_dipole(inp):
     """
-    Extract the dipole momenet from the total charge density.
+    Extract the dipole moment from the total charge density.
 
     Note:
       This function is useful for the linear scaling setup as the cubic
@@ -574,6 +574,6 @@ def set_external_potential(inp, mm_pot):
 
     Args:
        mm_pot (dict): dictionary of the external potential which contains the
-       information on the counter-ions
+          information on the counter-ions
     """
     __set__(inp, 'dft', 'external_potential', mm_pot)
