@@ -403,7 +403,7 @@ class BioSystem(System):
                        frag_indices=self.frag_indices)
         return self._pairwise_BO
 
-    def fragment_interaction_strenghts(self, target_fragments=None):
+    def fragment_interaction_strengths(self, target_fragments=None):
         """
         Fragment Bond Order between the different fragments of the system,
         possibly specified on target regions.
@@ -418,7 +418,7 @@ class BioSystem(System):
                 to the maximum value of the other interactions in order
                 to avoid scale misbehaviour
         """
-        return interaction_strenghts(
+        return interaction_strengths(
                  self.fragment_names,
                  self.fragment_names if target_fragments is None
                  else target_fragments,
@@ -530,24 +530,84 @@ class BioSystem(System):
         import Visualization as V
         if keys is None:
             keys = self.fragment_names
-        if color_by == 'charge':
-            field_vals = self.fragment_charges
-            colorcode = 'seismic'
-        elif color_by == 'dipole':
-            field_vals = self.fragment_dipole_norms
-            colorcode = 'Greens'
-        elif color_by == 'purity':
-            field_vals = self.fragment_purities  # to be modified
-            colorcode = 'Greys'
+        if colorcode == 'html':
+            colorcode = self._colorcode(criteria=color_by)
+        if field_vals is None:
+            field_vals = self.fragment_values(criteria=color_by)
         if highlight is not None:
             colord = {
                 frag: 'red' if frag in highlight else 'white' for frag in self}
         elif colordict is None:
-            colord = V.get_colordict(
-                keys=keys, field_vals=field_vals, colorcode=colorcode)
+            colord = V.get_colordict(keys=keys, field_vals=field_vals,
+                                     colorcode=colorcode)
         else:
             colord = colordict
         return colord
+
+    def _colorcode(self, criteria=None):
+        """
+        Retrieve the colorcode to be used for the numpy cmap
+        This is a commodity function made to make more intentional
+        some treatment.
+
+        Args:
+           criteria (str): can can be 'charge', 'dipole', 'purity'
+
+        Returns:
+           str: matplotlib cmap to be used
+        """
+        if criteria is None:
+            return 'html'
+        if criteria == 'charge':
+            colorcode = 'seismic'
+        elif criteria == 'dipole':
+            colorcode = 'Greens'
+        elif criteria == 'purity':
+            colorcode = 'Greys'
+        return colorcode
+
+    def fragment_values(self, criteria=None):
+        """
+        Retrieve the fragment values that are associated to a give criteria.
+        This is a commodity function made to make more intentional some data.
+
+        Args:
+           criteria (str): can can be 'charge', 'dipole', 'purity'
+
+        Returns:
+           list: in order of the fragment names.
+        """
+        if criteria is None:
+            return None
+        if criteria == 'charge':
+            field_vals = self.fragment_charges
+        elif criteria == 'dipole':
+            field_vals = self.fragment_dipole_norms
+        elif criteria == 'purity':
+            field_vals = self.fragment_purities  # to be modified
+        return field_vals
+
+    def fragment_scatterplot(self, **kwargs):
+        """
+        Defines the scatterplot to have a look to in order to interpret
+        sequence data
+
+        Args:
+           **kwargs: the same arguments of the `py:meth:colordict` method
+
+
+        Returns:
+           module: reference to the `matplotlib.pyplot` module
+        """
+        import matplotlib.pyplot as plt
+        colors = self.colordict(**kwargs)
+        field_vals = kwargs.get('field_vals')
+        if field_vals is None:
+            field_vals = self.fragment_values(criteria=kwargs.get('color_by'))
+        for i, (f, p) in enumerate(zip(self.fragment_names, field_vals)):
+            plt.scatter(i, p, color=colors[f])
+        plt.xlabel('Fragment ID')
+        return plt
 
 
 def fragments_from_subsequence(residue_list, sequences, sub):
@@ -662,9 +722,9 @@ def fragment_letters(fragnames, sequences, residue_list,
     return letters
 
 
-def interaction_strenghts(fragments, target_fragments, pairwise_bo):
+def interaction_strengths(fragments, target_fragments, pairwise_bo):
     """
-    Define the interaction strenghts of the fragment list with the
+    Define the interaction strengths of the fragment list with the
     others with respect to a set of target fragments
 
     Args:
