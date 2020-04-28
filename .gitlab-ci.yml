@@ -2,8 +2,9 @@
 image: ubuntu:latest
 
 before_script:
-  - apt update && apt -y install wget autoconf make pkg-config gfortran libblas3 liblapack3 libopenmpi2 libpython2.7 libyaml-0-2 python-numpy python-numpy-abi9 python-yaml libopenmpi-dev openssh-client libblas-dev liblapack-dev libpython2.7-dev libpcre3-dev python-setuptools python-pytest python-pip cython
-  - pip install nbval
+  - export DEBIAN_FRONTEND=noninteractive
+  - apt update && apt -y install wget autoconf make pkg-config gfortran libblas3 liblapack3 libopenmpi3 libpython2.7 libyaml-0-2 python-numpy python-numpy-abi9 python-yaml libopenmpi-dev openssh-client libblas-dev liblapack-dev libpython2.7-dev libpcre3-dev python-setuptools python-pytest python3-pip cython
+  - pip3 install nbval
   - export OMPI_MCA_btl_vader_single_copy_mechanism=none
 
 stages:
@@ -57,8 +58,11 @@ OpenCL:
 futile:
   stage: check
   script:
+    # We need yaml from python here for the notebook check. Can be removed when
+    # transitioning to python3 with jhbuild.
+    - apt -y install python3-yaml
     - cd tmp/futile
-    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" PYTHONPATH=$PYTHONPATH:${CI_PROJECT_DIR}/tmp/install/lib/python2.7/site-packages/ make check
+    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" make check
 
 atlab:
   stage: check
@@ -132,11 +136,11 @@ Sphinx:
   stage: build
   before_script:
     - export DEBIAN_FRONTEND=noninteractive
-    - apt update && apt -y install make python-setuptools python-sphinx python-sphinx-bootstrap-theme python-numpy python-matplotlib python-future python-watchdog python-sphinx-rtd-theme git
+    - apt update && apt -y install make python3-setuptools python3-sphinx python3-sphinx-bootstrap-theme python3-numpy python3-matplotlib python3-watchdog python3-sphinx-rtd-theme git
   script:
     - export JHBUILD_RUN_AS_ROOT="You won't dare not!"
-    - ./bundler/jhbuild.py build sphinx-multibuild
-    - PYTHONPATH=$PWD/install/lib/python2.7/site-packages/ sphinx-build doc build
+    - python3 bundler/jhbuild.py build sphinx-multibuild
+    - PYTHONPATH=$PWD/install/lib/python3.8/site-packages/ sphinx-build doc build
   artifacts:
     paths:
       - "build"
@@ -144,8 +148,7 @@ Sphinx:
 flake8:
   stage: lint
   before_script:
-    - apt update && apt -y install python-pip
-    - pip install flake8
+    - apt update && apt -y install flake8
   script:
     - flake8 PyBigDFT/BigDFT/*.py --ignore=W291,W504,E121,E123,E126,E226,E24,E704
   allow_failure: true
