@@ -19,8 +19,8 @@ except ImportError:
 
 def GetFragTuple(fragid):
     """
-    Fragment ids should have the form: "NAME:NUMBER". This splits the fragment
-    into the name and number value.
+    Fragment ids should have the form: "NAME:NUMBER" or "NAME-NUMBER". This
+    splits the fragment into the name and number value.
 
     Args:
       fragid (str): the fragment id string.
@@ -28,7 +28,13 @@ def GetFragTuple(fragid):
     Return:
       (tuple): fragment name, fragment number
     """
-    return (fragid.split(":")[0], fragid.split(":")[1])
+    markers = [":", "-"]
+    try:
+        m = [x for x in markers if x in fragid][0]
+    except IndexError:
+        raise ValueError("Invalid format for fragment ID")
+
+    return (fragid.split(m)[0], fragid.split(m)[1])
 
 
 def distance(i, j, cell=None):
@@ -339,7 +345,7 @@ class Fragment(MutableSequence):
 
         # Values
         self.purity_indicator = None
-        #self.q0 = None
+        # self.q0 = None
         self.q1 = None
         self.q2 = None
         self.frozen = None
@@ -407,7 +413,6 @@ class Fragment(MutableSequence):
         if len(self) == 0:
             return None
         return [sum(filter(None, [frag.q0[0] for frag in self.values()]))]
-
 
     def d0(self, center=None):
         """

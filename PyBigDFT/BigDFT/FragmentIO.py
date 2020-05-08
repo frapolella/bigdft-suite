@@ -199,6 +199,7 @@ def read_mol2(filename):
             line = next(ifile)
         for i in range(0, natoms):
             split = next(ifile).split()
+            name = split[1]
             pos = [float(x) for x in split[2:5]]
             sym = split[5]
             fragid = split[7] + ":" + split[6]
@@ -207,7 +208,8 @@ def read_mol2(filename):
             # Add fragment
             if fragid not in sys:
                 sys[fragid] = Fragment()
-            at = Atom({sym: pos, "units": "angstroem", "q0": charge})
+            at = Atom({sym: pos, "units": "angstroem", "q0":
+                       charge, "name": name})
             sys[fragid] += [at]
 
             # Lookup table for connectivity
