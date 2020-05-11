@@ -22,17 +22,15 @@
 !> Basic routines for converting between CheSS and NTPoly.
 module bigpoly_conversion
   use futile
-  use dmatrixmodule, only : matrix_ldr, constructmatrixdfroms, destructmatrix
+  use matrixconversionmodule, only : snapmatrixtosparsitypattern
   use psmatrixmodule, only : matrix_ps, fillmatrixfromtripletlist, &
-     constructemptymatrix, gathermatrixtoprocess
+     constructemptymatrix, gathermatrixtoprocess, copymatrix
   use smatrixmodule, only : matrix_lsr, destructmatrix
   use tripletlistmodule, only : tripletlist_r, constructtripletlist, &
      destructtripletlist, appendtotripletList
   use tripletmodule, only : triplet_r
   use sparsematrix_base
   use sparsematrix_init, only : sparsebigdft_to_ccs
-  use sparsematrix_memory, only : DENSE_FULL, sparsematrix_malloc_ptr
-  use sparsematrix, only : compress_matrix2
   use sparsematrix_timing
   use wrapper_mpi
   implicit none
@@ -133,29 +131,26 @@ module bigpoly_conversion
       !> Total processes
       integer, intent(in) :: nproc
       ! Local variables
-      type(matrices) :: temp
+      type(matrix_ps) :: pattern, filtered
       type(matrix_lsr) :: ntlocal
-      type(matrix_ldr) :: ntlocald
+      integer :: nnz
 
       call f_routine(id='ntpoly_to_chess')
       call f_timing(TCAT_NTPOLY_NTC, 'ON')
 
-      temp%matrix = sparsematrix_malloc_ptr(chess_mat, iaction = DENSE_FULL, &
-                                            id = 'mat2%matrix')
+      ! Build the sparsity pattern.
+      call chess_to_ntpoly(chess_mat, chess_val, pattern)
+      call copymatrix(ntpolymat, filtered)
 
-      ! Gather NTPoly matrix on to each process in a dense format.
+      ! Snap to the sparsity pattern.
+      call snapmatrixtosparsitypattern(filtered, pattern)
+
+      ! Gather NTPoly matrix to each process.
       call gathermatrixtoprocess(ntpolymat, ntlocal)
-      call constructmatrixdfroms(ntlocal, ntlocald)
-      temp%matrix(:,:,1) = ntlocald%data
+      nnz = size(ntlocal%values)
 
-      ! Convert
-      call compress_matrix2(iproc, nproc, chess_mat, temp%matrix, &
-                            chess_val%matrix_compr)
-
-      ! Cleanup
-      call f_free_ptr(temp%matrix)
-      call destructmatrix(ntlocal)
-      call destructmatrix(ntlocald)
+      ! Copy the values.
+      chess_val%matrix_compr(:nnz) = ntlocal%values(:)
 
       call f_timing(TCAT_NTPOLY_NTC, 'OFF')
       call f_release_routine()
