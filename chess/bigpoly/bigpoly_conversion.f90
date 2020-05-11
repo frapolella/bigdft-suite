@@ -146,7 +146,7 @@ module bigpoly_conversion
       call snapmatrixtosparsitypattern(filtered, pattern)
 
       ! Gather NTPoly matrix to each process.
-      call gathermatrixtoprocess(ntpolymat, ntlocal)
+      call gathermatrixtoprocess(filtered, ntlocal)
       nnz = size(ntlocal%values)
 
       ! Copy the values.
