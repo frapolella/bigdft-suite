@@ -8,6 +8,124 @@ AMINOACIDS = set({'ALA', 'ARG', 'ASN', 'ASP', 'CYS', 'GLN', 'GLU', 'GLY',
                   'THR', 'TRP', 'TYR', 'VAL'})
 
 
+def load(archive):
+    """
+    Create a Biosystem from a serialization archive.
+    It extracts the archive files in a temporary directory
+    and loads the related information. Also it deletes the directory
+    once the load is finished.
+
+    Args:
+       archive(path): the path of the serialization archive
+
+    Returns:
+       BioSystem: Instance of the class, loaded from the archive
+    """
+    from shutil import rmtree
+    from os.path import basename, join
+    import tempfile
+    import tarfile
+    import yaml
+    # creates the directory
+    tmpdir = tempfile.mkdtemp(prefix='tmp_BioQM_archive_' +
+                              basename(archive) + '_')
+    # extract the archive
+    arch = tarfile.open(archive)
+    arch.extractall(path=tmpdir)
+    arch.close()
+    # load the data
+    sys = BioSystem(join(tmpdir, 'posinp.pdb'))
+    sys.set_qm_run(join(tmpdir, 'log.yaml'))
+    for attr in BioSystemSerialization.cached_attributes:
+        f = open(join(tmpdir, attr+'.json'), 'r')
+        try:
+            value = yaml.load(f, Loader=yaml.CLoader)
+        except Exception as e:
+            value = yaml.load(f)
+        setattr(sys, '_'+attr, value)
+        f.close()
+    # remove the directory
+    rmtree(tmpdir)
+
+    return sys
+
+
+def serialize_biosystem(archive, posinp, logfile):
+    """
+    Serialize the biosystem associated to the provided files
+
+    Args:
+       archive (path): name of the archive to be employed for dumping
+       posinp (path): pdbfile of the structure
+       logfile (path): logfile of the structure
+    """
+    system = BioSystem(posinp)
+    system.set_qm_run(logfile)
+    system.refragment(0.05)
+    system.refragment(0.025)
+    serialization = BioSystemSerialization(system)
+    serialization.dump(archive)
+
+
+class BioSystemSerialization():
+    """
+    Serialization of the BioSystem class that would prevent the need to
+    copy the entire matrices of the QM calculations
+
+    Args:
+        biosys (BioSystem): a instance of the Biosystem class
+    """
+
+    version = '1.0'  #: version of the serialization
+    cached_attributes = {'purities': 'purities',
+                         'fragindices': 'frag_indices',
+                         'pairwise_BO': 'bond_orders',
+                         'cached_refragment': '_cached_refragment'}
+
+    def __init__(self, biosys):
+        self.files = {'posinp.pdb': biosys.structure_file_path,
+                      'log.yaml': biosys.logfile_path}
+
+        for attr, trueattr in self.cached_attributes.items():
+            setattr(self, attr, getattr(biosys, trueattr))
+
+    def dump(self, archive):
+        """
+        Create an archive with the entire set of information of the
+        Serialization. Such a tarfile should be such that the same
+        analysis of the BioSystem is possible
+        """
+        from futile.Utils import create_tarball, serialize_objects
+        import json
+
+        class NumpyEncoder(json.JSONEncoder):
+            """ Special json encoder for numpy types and System"""
+            def default(self, obj):
+                import numpy as np
+                import Fragments
+                if isinstance(obj, (np.int_, np.intc, np.intp, np.int8,
+                                    np.int16, np.int32, np.int64, np.uint8,
+                                    np.uint16, np.uint32, np.uint64)):
+                    return int(obj)
+                elif isinstance(obj, (np.float_, np.float16, np.float32,
+                                      np.float64)):
+                    return float(obj)
+                elif isinstance(obj, (np.ndarray,)):
+                    return obj.tolist()
+                elif isinstance(obj, (set,)):
+                    return list(obj)
+                elif isinstance(obj, (Fragments.System,)):
+                    return obj.get_posinp()
+                return json.JSONEncoder.default(self, obj)
+
+        dictionaries = {att+'.json': getattr(self, att)
+                        for att in self.cached_attributes}
+
+        objects = serialize_objects(dictionaries, encoder=NumpyEncoder)
+
+        create_tarball(archive, self.files, objects)
+
+
 class Sequence():
     """
     Initialize and define a sequence, may be amminoacidic or nitrogenous.
@@ -279,6 +397,9 @@ class BioSystem(System):
 
     def __init__(self, filename):
         from FragmentIO import read_pdb
+        from os import path
+        # path of the file
+        self.structure_file_path = path.abspath(filename)
         # read pdb from the custom routine
         sys = read_pdb(filename)
         # read structure from the Bio.PDB format (can replace custom read_pdb)
@@ -287,17 +408,17 @@ class BioSystem(System):
         newsys = biosystem_fragmentation(sys, structure)
 
         System.__init__(self, **newsys.dict())
-        self.structure = structure
+
         # identify sequence
         self.chains = pdb_sequences(filename)
         # store the fragment keys in a given order
         self.fragment_names = list(self.keys())
 
         # match the system's fragment into the amminoacids of he structure
-        self.frag_to_residues = residue_list(self.structure, self)
+        self.frag_to_residues = residue_list(structure, self)
         # convert the element of the sequences in the residues (if possible)
         self.chains_to_residues = sequences_to_residues(
-            self.structure.get_residues(), self.chains)
+            structure.get_residues(), self.chains)
         # associate to each of the chain elements the corresponding fragment
         # names
         self.sequences_to_fragments = sequences_to_fragments(
@@ -323,7 +444,11 @@ class BioSystem(System):
            log (Logfiles.Logfile): A Logfile of the BigDFT run
         """
         import numpy as np
-        self.logfile = log
+        from os import path
+        from Logfiles import Logfile
+        # path of the logfile
+        self.logfile_path = path.abspath(log)
+        self.logfile = Logfile(log)
         # TODO: We should insert the compute_matching procedure which checks if
         # the systems are coherent (all the atoms are OK)
         self.set_logfile_info(self.logfile)
@@ -333,6 +458,7 @@ class BioSystem(System):
                                           for frag in self.fragment_names])
         self.fragment_dipole_norms = np.array(
             [np.linalg.norm(d1) for d1 in self.fragment_dipoles])
+        self._cached_refragment = {}
 
     def refragment(self, cutoff=0.05):
         """
@@ -341,9 +467,17 @@ class BioSystem(System):
         Employs the user defined cutoff to find the correct fragmentation
 
         Args:
-
+            cutoff (float): cutoff employed for the refragmentation
         """
         from copy import deepcopy
+        import Fragments
+        data = self._cached_refragment.get(str(cutoff))
+        if data is not None:
+            if not isinstance(data[0], Fragments.System):
+                pos = data[0]['positions']
+                unt = data[0]['units']
+                data[0] = Fragments.system_from_dict_positions(pos, units=unt)
+            return data
         repv = self.purities
         repv = deepcopy(repv)
         refragind = self.frag_indices
@@ -352,8 +486,9 @@ class BioSystem(System):
             self, self.logfile, cutoff, verbose=True,
             criteria="bondorder", pv=repv, kxs=self.ks_matrix,
             frag_indices=refragind)
-
-        return resys, repv, refragind
+        data = resys, repv, refragind
+        self._cached_refragment[str(cutoff)] = data
+        return data
 
     @property
     def purities(self):
@@ -492,12 +627,14 @@ class BioSystem(System):
         colordict = self.colordict()
         rekeys = {}
         for frag in refrag_keys:
-            if isinstance(frag, tuple):
-                recolor = colordict[frag[0]]
-                rekeys[frag[0]] = []
-                for refrag in frag[1:]:
+            # if isinstance(frag, tuple):
+            if '+' in frag:
+                allfrags = frag.split('+')
+                recolor = colordict[allfrags[0]]
+                rekeys[allfrags[0]] = []
+                for refrag in allfrags[1:]:
                     colordict[refrag] = recolor
-                    rekeys[frag[0]].append(refrag)
+                    rekeys[allfrags[0]].append(refrag)
             else:
                 colordict[frag] = 'white'
         cc = self.colordict(keys=rekeys.keys())
@@ -608,6 +745,31 @@ class BioSystem(System):
             plt.scatter(i, p, color=colors[f])
         plt.xlabel('Fragment ID')
         return plt
+
+    def charge_at_pH(self, ph, closed_shell=True):
+        """
+        Identify the charge that the system should have for a given pH.
+        Employ the
+        `~py:meth:Bio.Bio.SeqUtils.ProtParam.ProteinAnalysis.charge_at_ph`
+        method of BioPython
+
+        Args:
+            ph (float): the value of the ph
+            closed_shell (bool): defines if the charge should be rounded
+                to the nearest even integer considering the total number
+                of electrons of the system.
+        Returns:
+            float : the value of the charge
+        """
+        from Bio.SeqUtils.ProtParam import ProteinAnalysis as PA
+        protein = PA(str(sum(self.chains).sequence))
+        charge = protein.charge_at_pH(ph)
+        nelec = float(self.qcharge)
+        total_elec = round(nelec - charge)
+        if int(total_elec/2)*2 != int(total_elec) and closed_shell:
+            return int(charge+0.5)
+        else:
+            return round(charge) if closed_shell else charge
 
 
 def fragments_from_subsequence(residue_list, sequences, sub):

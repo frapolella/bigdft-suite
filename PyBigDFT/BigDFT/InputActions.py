@@ -56,6 +56,7 @@ Note:
    calculate_tddft_coupling_matrix
    write_support_function_matrices
    set_external_potential
+   set_implicit_solvent
 
 """
 
@@ -103,7 +104,7 @@ def remove(inp, action):
        >>> set_xc(inp,'PBE')
        >>> write_orbitals_on_disk(inp)
        >>> log=code.run(input=inp) # perform calculations
-       >>> remove(write_orbitals_on_disk) #remove the action
+       >>> remove(inp, write_orbitals_on_disk) #remove the action
        >>> read_orbitals_from_disk(inp)
        >>> # this will restart the SCF from the previous orbitals
        >>> log2=code.run(input=inp)
@@ -577,3 +578,29 @@ def set_external_potential(inp, mm_pot):
           information on the counter-ions
     """
     __set__(inp, 'dft', 'external_potential', mm_pot)
+
+
+def set_implicit_solvent(inp, itermax=20, minres=0.0001):
+    """
+    Add an acqueous implicit solvent around the system with the
+        soft-sphere cavity method
+
+    Args:
+       itermax(int): maximum number of iteration of the
+           Generalized Poisson Solver
+       minres(float): minimum residue of the CG method to achieve
+           GPS convergence
+    """
+    __set__(inp, 'psolver', 'environment', 'cavity', 'soft-sphere')
+    __set__(inp, 'psolver', 'environment', 'itermax', itermax)
+    __set__(inp, 'psolver', 'environment', 'minres', minres)
+
+
+def set_dispersion_correction(inp):
+    """
+    Add Grimme's D3 correction to the energy and the forces
+
+    Warning:
+        Only works with Free Boundary conditions
+    """
+    __set__(inp, 'dft', 'dispersion', 5)

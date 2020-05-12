@@ -441,3 +441,54 @@ if __name__ == '__main__':
     os.system('ls '+fname)
     find_files('*py', archive=fname)
     os.system('rm '+fname)
+
+
+def create_tarball(filename, files, objects):
+    """
+    Assemble files and objects in a tarball
+
+    Args:
+        filename (str): the name of the archive. Determine the tarball
+           compression method from its extension.
+        files(dict,set): file paths that have to be included in the tarball.
+           If it is a dict, it should be in the form "{arcname : file}",
+           where `file` is the path of the file to be put, and `arcname`
+           is the name of thefile that would be used in the archive.
+           If it is a set, the file should preserve the name
+        buffers(dict): dictionary '{arcname: buffer}' of the buffers that
+           will have to be serialized in the `arcname` position
+           the buffers are given as `class::StringIO.StringIO` instance,
+           following specification of the `func:serialize_objects` function.
+    """
+    import tarfile
+    from os.path import splitext
+    extension = splitext(filename)[-1].lstrip('.')
+    arch = tarfile.open(filename, mode='w:'+extension)
+    isdict = isinstance(files, dict)
+    for arcname in files:
+        name = files[arcname] if isdict else arcname
+        arch.add(name=name, arcname=arcname)
+    for arcname, string in objects.items():
+        tarinfo = tarfile.TarInfo(arcname)
+        tarinfo.size = len(string.buf)
+        arch.addfile(tarinfo=tarinfo, fileobj=string)
+    arch.close()
+
+
+def serialize_objects(objects, encoder=None):
+    """
+    Convert a dictionary of objects into buffers.
+    Employs json serialization into `StringIO` instances
+
+    Args:
+       objects(dict): dictionary of key/value pair of objects to be serialized
+       encoder(json.JSONEncoder): the encoder employed for the serialization
+
+    Returns:
+       dict: dictionary of key/buffer pairs
+    """
+    import StringIO
+    import json
+
+    return {key: StringIO.StringIO(json.dumps(obj, cls=encoder))
+            for key, obj in objects.items()}

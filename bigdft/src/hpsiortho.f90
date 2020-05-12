@@ -1353,7 +1353,7 @@ subroutine SynchronizeHamiltonianApplication(nproc,npsidim_orbs,orbs,Lzd,GPU,xc,
        energs_work%receivebuf(4) = energs%evsic
    end if
 
-   !define the correct the hartree energy in the case of electrostatic contribution
+   !define the correct hartree energy in the case of electrostatic contribution
    if (energs%eelec /= 0.0_gp) then
       energs%eh=energs%epot-energs%eelec-energs%evxc
    end if

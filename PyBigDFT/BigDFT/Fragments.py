@@ -28,7 +28,12 @@ def GetFragTuple(fragid):
     Return:
       (tuple): fragment name, fragment number
     """
-    return tuple(fragid.split(":"))
+    if '+' in fragid:
+        return tuple(fragid.split("+"))
+    elif isinstance(fragid, str):
+        return tuple(fragid.split(":"))
+    else:
+        return tuple(fragid)
 
 
 def GetFragId(atdict, iat):
@@ -43,7 +48,9 @@ def GetFragId(atdict, iat):
       str: fragment_id
     """
     fragid = atdict.get('frag', 'ATOM:' + str(iat))
-    if isinstance(fragid, list):
+    if all(':' in elem for elem in fragid):
+        fragid = '+'.join(map(str, fragid))
+    elif isinstance(fragid, list):
         fragid = ':'.join(map(str, fragid))
     return fragid
 
@@ -116,8 +123,6 @@ def plot_fragment_information(axs, datadict, colordict=None):
       colordict (dict): optionally, a dictionary from fragment ids to a
         color value.
     """
-    from BigDFT.Fragments import GetFragTuple
-
     # Sort by fragment id
     slabels = sorted(datadict.keys(),
                      key=lambda x: int(GetFragTuple(x)[1]))
@@ -971,7 +976,9 @@ class System(MutableMapping):
                 if len(additional_list) == 0:
                     tuplek = fragid
                 else:
-                    tuplek = (fragid, ) + tuple((f for f in additional_list))
+                    # tuplek = (fragid, ) + tuple((f for f in additional_list))
+                    tuplek = fragid + '+'+'+'.join(
+                             [f for f in additional_list])
             rnsys[tuplek] = self[fragid]
         return rnsys
 
