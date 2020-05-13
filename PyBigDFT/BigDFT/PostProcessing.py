@@ -701,8 +701,6 @@ class BigDFTool(object):
         Returns:
           (float): the projected energy.
         """
-        from numpy import trace
-
         # Get the metadata
         if kxs is None:
             kxs = self.get_matrix_kxs(log)
@@ -723,9 +721,10 @@ class BigDFTool(object):
             for fragid2 in fraglist2:
                 idx2 = frag_indices[fragid2]
                 lmat2 = lmat1[idx2, :]
-                rmat2 = rmat1[:, idx2]
+                # This transpose is required because S^-1H is not symmetric.
+                rmat2 = rmat1[:, idx2].T
                 interaction_energy[fragid1][fragid2] = \
-                    trace(lmat2.dot(rmat2).todense())
+                    sum((lmat2.multiply(rmat2)).data)
 
         return interaction_energy
 
