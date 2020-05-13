@@ -688,15 +688,17 @@ class BigDFTool(object):
         Compute the interaction energies between two sets of fragments.
 
         Args:
-          fraglist1 (list): a list of fragments to compute the bond order
-            of.
-          fraglist2 (list): a list of fragments to compute the bond order
-            between.
+          fraglist1 (list): a list of fragments to compute the interaction
+            energy of.
+          fraglist2 (list): a list of fragments to compute the interaction
+            energy between.
           log (BigDFT.Logfiles.Logfile): the log describing a calculation.
-          sinvh (scipy.sparse.csc_matrix): the matrix S^{-1}*H, which might be
-            already computed to reduce I/O time.
           frag_indices (dict): the matrix indices associated with each
             fragment.
+          sinvh (scipy.sparse.csc_matrix): the matrix S^{-1}*H, which might be
+            already computed to reduce I/O time.
+          kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
+            computed to reduce I/O time.
 
         Returns:
           (float): the projected energy.
