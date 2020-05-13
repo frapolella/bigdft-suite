@@ -99,6 +99,31 @@ def serial_compute_puritybase(sfile, dfile):
     return dmat.dot(smat)
 
 
+def serial_compute_spillagebase(sfile, hfile):
+    """
+    This routine computes the matrix S^{-1}*H using python.
+
+    You will need this for computing the spillage values.
+
+    Args:
+     sfile (str): the file name of the overlap matrix. Must be in ccs format.
+     hfile (str): the file name of the hamiltonian Must be in ccs format
+
+    Returns:
+      (scipy.sparse.csc, scipy.sparse.csc): K*S
+    """
+    from scipy.sparse.linalg import inv
+
+    # Read from file
+    smat = read_ccs(sfile)
+    hmat = read_ccs(hfile)
+
+    # Invert
+    sinvmat = inv(smat)
+
+    return sinvmat.dot(hmat)
+
+
 def read_ccs(fname):
     """
     Read a CCS matrix from file into a scipy csc matrix.

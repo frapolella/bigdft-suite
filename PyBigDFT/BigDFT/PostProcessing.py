@@ -198,7 +198,7 @@ class BigDFTool(object):
         return msys
 
     def auto_fragment(self, system, log, cutoff, verbose=False, rand=False,
-                      refine=False, kxs=None, criteria="distance"):
+                      refine=False, kxs=None, criteria="bondorder"):
         """
         Refragments a system based on the results of a previous calculation.
 
@@ -486,46 +486,6 @@ class BigDFTool(object):
         dos = DoS(energies=eigvals, norm=[vals], units='AU')
         return dos
 
-    def compute_fragment_energy(self, sys, fragid, log, frag_indices=None,
-                                hmat=None, kmat=None):
-        """
-        Compute the projected energy of a fragment (K*Tf*H).
-
-        Args:
-          system (BigDFT.Fragments.System): a System to compute.
-          fragid (str): the id of the fragment to project on to.
-          log (BigDFT.Logfiles.Logfile): the log of the calculation.
-          frag_indices (list): list of indices associated with this
-            fragment.
-          hmat (scipy.sparse.csc_matrix): the Hamiltonian matrix.
-          kmat (scipy.sparse.csc_matrix): the density matrix.
-
-        Returns:
-          (float): the projected energy.
-        """
-        from BigDFT.Fragments import System
-        from numpy import trace
-
-        # Optional Argments
-        if hmat is None:
-            hmat = self.get_matrix_h(log)
-        if kmat is None:
-            kmat = self.get_matrix_k(log)
-        if frag_indices is None:
-            # Subsystem with just this fragment.
-            subsys = System()
-            subsys["FRAG:0"] = sys[fragid]
-            frag_indices = self.get_frag_indices(subsys, log)["FRAG:0"]
-
-        # Get the subsets of matrices.
-        hf = hmat[:, frag_indices]
-        hf = hf[frag_indices, :].todense()
-        kf = kmat[:, frag_indices]
-        kf = kf[frag_indices, :].todense()
-
-        # Return the product
-        return trace(kf.dot(hf))
-
     def create_layered_qmmm_system(self, system, log, target, cutoffs,
                                    criteria="bondorder", link_atoms=False,
                                    kxs=None):
@@ -721,6 +681,53 @@ class BigDFTool(object):
                 bond_orders[fragid1][fragid2] = sum(x**2 for x in smat2.data)
 
         return bond_orders
+
+    def fragment_interaction_energy(self, sys, fraglist1, fraglist2, log,
+                                    frag_indices=None, sinvh=None, kxs=None):
+        """
+        Compute the interaction energies between two sets of fragments.
+
+        Args:
+          fraglist1 (list): a list of fragments to compute the bond order
+            of.
+          fraglist2 (list): a list of fragments to compute the bond order
+            between.
+          log (BigDFT.Logfiles.Logfile): the log describing a calculation.
+          sinvh (scipy.sparse.csc_matrix): the matrix S^{-1}*H, which might be
+            already computed to reduce I/O time.
+          frag_indices (dict): the matrix indices associated with each
+            fragment.
+
+        Returns:
+          (float): the projected energy.
+        """
+        from numpy import trace
+
+        # Get the metadata
+        if kxs is None:
+            kxs = self.get_matrix_kxs(log)
+        if sinvh is None:
+            sinvh = self.get_matrix_sinvh(log)
+
+        if frag_indices is None:
+            frag_indices = self.get_frag_indices(sys, log)
+
+        # Double loop over the pairs to compute.
+        interaction_energy = {}
+        for fragid1 in fraglist1:
+            interaction_energy[fragid1] = {}
+            idx1 = frag_indices[fragid1]
+            lmat1 = sinvh[:, idx1]
+            rmat1 = kxs[idx1, :]
+
+            for fragid2 in fraglist2:
+                idx2 = frag_indices[fragid2]
+                lmat2 = lmat1[idx2, :]
+                rmat2 = rmat1[:, idx2]
+                interaction_energy[fragid1][fragid2] = \
+                    trace(lmat2.dot(rmat2).todense())
+
+        return interaction_energy
 
     def fragment_population(self, sys, fragid, log, kxs=None):
         """
@@ -1000,6 +1007,54 @@ class BigDFTool(object):
             mmwrite(kxsfile, kxs)
 
         return kxs
+
+    def get_matrix_sinvh(self, log):
+        """
+        Computes the matrix S^{-1}*H, the mulliken version of the spillage
+        matrix, and loads it into memory.
+
+        log (Logfile): instance of a Logfile class
+
+        Returns:
+          (scipy.sparse.csc_matrix): the matrix S^{-1}*H
+        """
+        from os.path import join, isfile
+        from BigDFT.Spillage import serial_compute_spillagebase
+        from scipy.sparse import csc_matrix
+        from scipy.io import mmread, mmwrite
+
+        # Define the input files.
+        data_dir = _get_datadir(log)
+        sfile = join(data_dir, "overlap_sparse.txt")
+        hfile = join(data_dir, "hamiltonian_sparse.txt")
+        spillfile = join(data_dir, "sinvh.mtx")
+
+        if isfile(spillfile):
+            return csc_matrix(mmread(spillfile))
+
+        # Convert to text format if necessary
+        if log.log["lin_general"]["output_mat"] == 4:
+            for fname in ["overlap_sparse.txt", "hamiltonian_sparse.txt"]:
+                infile = join(data_dir, fname.replace(".txt", ".mpi"))
+                outfile = join(data_dir, fname)
+                if not isfile(outfile):
+                    self.convert_matrix_format(conversion="binary_to_bigdft",
+                                               infile=infile, outfile=outfile)
+
+        # First convert to ccs matrix format
+        soutfile = join(data_dir, "overlap_sparse.ccs")
+        if not isfile(soutfile):
+            self.convert_matrix_format(conversion="bigdft_to_ccs",
+                                       infile=sfile, outfile=soutfile)
+        houtfile = join(data_dir, "hamiltonian_sparse.ccs")
+        if not isfile(houtfile):
+            self.convert_matrix_format(conversion="bigdft_to_ccs",
+                                       infile=hfile, outfile=houtfile)
+        # Then compute with python
+        sinvh = serial_compute_spillagebase(soutfile, houtfile)
+        mmwrite(spillfile, sinvh)
+
+        return sinvh
 
     def _get_matrix(self, name, log):
         from os.path import join, isfile
