@@ -325,7 +325,7 @@ def construct_frag_tuple(at):
     chain = at.full_id[2]
     resname = at.get_parent().resname
     position = at.full_id[3][1]
-    return ('-'.join((chain, resname)), position)
+    return ':'.join(('-'.join((chain, resname)), str(position)))
 
 
 def biosystem_fragmentation(sys, structure):
@@ -342,21 +342,31 @@ def biosystem_fragmentation(sys, structure):
        System: a system with a fragmentation that is dependent of the
           chain of the molecules
     """
-    newsys = [at for at in sys.get_posinp()['positions']]
+    from Fragments import System, Fragment
+    from Atom import Atom
+    # newsys = [at for at in sys.get_posinp()['positions']]
     units = sys.get_posinp()['units']
     from Atom import AU_to_A
-    from Fragments import system_from_dict_positions
+    # from Fragments import system_from_dict_positions
     mproat = [{at.element: list(at.coord/AU_to_A), 'atom': at}
               for at in structure.get_atoms()]
     lookup = sys.compute_matching(atlist=mproat)
-    iat = 0
+    newsys = System()
     for frag in sys:
-        for jat in lookup[frag]:
+        for at, jat in zip(sys[frag], lookup[frag]):
             reat = mproat[jat]['atom']
-            refrag = construct_frag_tuple(reat)
-            newsys[iat]['frag'] = ':'.join(map(str, refrag))
-            iat += 1
-    return system_from_dict_positions(newsys, units=units)
+            newname = construct_frag_tuple(reat)
+            if newname not in newsys:
+                newsys[newname] = Fragment()
+            newsys[newname].append(at)
+    # iat = 0
+    # for frag in sys:
+    #     for jat in lookup[frag]:
+    #         reat = mproat[jat]['atom']
+    #         refrag = construct_frag_tuple(reat)
+    #         newsys[iat]['frag'] = ':'.join(map(str, refrag))
+    #         iat += 1
+    return newsys  # system_from_dict_positions(newsys, units=units)
 
 
 def sequences_to_fragments(chains_to_residues, frag_to_residues):
@@ -433,6 +443,8 @@ class BioSystem(System):
         # in the sequence
         self.unmatched_fragments = [frag for frag, lett in zip(
             self.fragment_names, self.fragment_letters) if lett == 'X']
+
+        self.structure = structure
 
     def set_qm_run(self, log):
         """
