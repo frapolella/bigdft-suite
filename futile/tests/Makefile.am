@@ -78,7 +78,7 @@ CLEANFILES = report.py fldiff_yaml.py
 
 all: head_message foot_message
 
-check: report #pytest
+check: report pytest
 
 report: report.py
 	@if test $(MAKELEVEL) = 0 ; then python ./report.py ; fi

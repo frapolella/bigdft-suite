@@ -10,7 +10,6 @@
 
 
 #include "OpenCL_wrappers.h"
-#include "Uncompress.h"
 #include "Initialize.h"
 #include <math.h>
 
@@ -376,7 +375,7 @@ psi_f[igr * 7 + i + 6*64] = tmp_o[6*64];\n\
 
 #define A2 3.55369228991319019
 #define B2 24.8758460293923314
-inline void scale_psi_coarse_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *nvctr_c, double *h, double *c, cl_mem *psi_c) {
+static void scale_psi_coarse_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *nvctr_c, double *h, double *c, cl_mem *psi_c) {
   double hh1 = 0.125/(h[0]*h[0]);
   double hh2 = 0.125/(h[1]*h[1]);
   double hh3 = 0.125/(h[2]*h[2]);
@@ -393,7 +392,7 @@ inline void scale_psi_coarse_generic(cl_kernel kernel, cl_command_queue command_
   oclErrorCheck(ciErrNum,"Failed to enqueue scale_psi_coarse kernel!");
 }
 
-inline void un_compress_scale_coarse_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *dimensions, double *h, double *c,
+static void un_compress_scale_coarse_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *dimensions, double *h, double *c,
                                     cl_uint *nseg_c, cl_uint *nvctr_c, cl_mem *keyg_c, cl_mem *keyv_c,
                                     cl_mem *psi_c, cl_mem * psi) {
   double hh1 = 0.125/(h[0]*h[0]);
@@ -421,7 +420,7 @@ inline void un_compress_scale_coarse_generic(cl_kernel kernel, cl_command_queue 
 
 }
 
-inline void scale_psi_fine_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *nvctr_f, double *h, double *c, cl_mem *psi_f) {
+static void scale_psi_fine_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *nvctr_f, double *h, double *c, cl_mem *psi_f) {
   double hh1 = 0.125/(h[0]*h[0]);
   double hh2 = 0.125/(h[1]*h[1]);
   double hh3 = 0.125/(h[2]*h[2]);
@@ -450,7 +449,7 @@ inline void scale_psi_fine_generic(cl_kernel kernel, cl_command_queue command_qu
   oclErrorCheck(ciErrNum,"Failed to enqueue scale_psi_coarse kernel!");
 }
 
-inline void un_compress_scale_fine_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *dimensions, double *h, double *c,
+static void un_compress_scale_fine_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *dimensions, double *h, double *c,
                                     cl_uint *nseg_f, cl_uint *nvctr_f, cl_mem *keyg_f, cl_mem *keyv_f,
                                     cl_mem *psi_f, cl_mem * psi) {
   double hh1 = 0.125/(h[0]*h[0]);
@@ -491,7 +490,7 @@ inline void un_compress_scale_fine_generic(cl_kernel kernel, cl_command_queue co
 
 }
 
-inline void un_compress_coarse_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *dimensions,
+static void un_compress_coarse_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *dimensions,
                                     cl_uint *nseg_c, cl_uint *nvctr_c, cl_mem *keyg_c, cl_mem *keyv_c,
                                     cl_mem *psi_c, cl_mem * psi) {
     cl_int ciErrNum;
@@ -514,7 +513,7 @@ inline void un_compress_coarse_generic(cl_kernel kernel, cl_command_queue comman
 
 }
 
-inline void un_compress_fine_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *dimensions,
+static void un_compress_fine_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *dimensions,
                                     cl_uint *nseg_f, cl_uint *nvctr_f, cl_mem *keyg_f, cl_mem *keyv_f,
                                     cl_mem *psi_f, cl_mem * psi) {
     cl_int ciErrNum;
