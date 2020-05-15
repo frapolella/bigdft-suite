@@ -199,11 +199,11 @@ def read_mol2(filename):
             line = next(ifile)
         for i in range(0, natoms):
             split = next(ifile).split()
-            name = split[1]
             pos = [float(x) for x in split[2:5]]
-            sym = split[5]
+            name = split[5]
+            sym = name.split(".")[0]
             fragid = split[7] + ":" + split[6]
-            charge = float(split[8])
+            charge = [float(split[8])]
 
             # Add fragment
             if fragid not in sys:
