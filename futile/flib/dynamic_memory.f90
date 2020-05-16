@@ -14,7 +14,7 @@ module dynamic_memory_base
   use memory_profiling
   use dictionaries, info_length => max_field_length
   use yaml_strings!, only: yaml_toa,yaml_date_and_time_toa,operator(//),f_string
-  use module_f_malloc 
+  use module_f_malloc
   use f_precisions
   use yaml_parse, only: yaml_load
   use yaml_output, only: yaml_map
@@ -24,7 +24,7 @@ module dynamic_memory_base
   use f_environment
   implicit none
 
-  private 
+  private
 
   logical :: track_origins=.true.      !< When true keeps track of all the allocation statuses using dictionaries
   logical :: bigdebug=.false.      !< Experimental parameter to explore the usage of f_routine as a debugger
@@ -63,13 +63,13 @@ module dynamic_memory_base
   integer, public, save :: TCAT_ARRAY_ALLOCATIONS
   integer, public, save :: TCAT_ROUTINE_PROFILING
 
-  !> Control structure of flib library. 
+  !> Control structure of flib library.
   !! Contains all global variables of interest in a separate instance of f_lib
-  type :: mem_ctrl 
+  type :: mem_ctrl
      logical :: profile_initialized  !< global variables for initialization
      logical :: routine_opened       !< global variable (can be stored in dictionaries)
      logical :: profile_routine      !< decide whether the routine has to be profiled
-     character(len=namelen) :: present_routine !< name of the active routine 
+     character(len=namelen) :: present_routine !< name of the active routine
      character(len=256) :: logfile !<file in which reports are written
      integer :: logfile_unit !< unit of the logfile stream
      integer :: output_level !< decide the level of reporting
@@ -81,7 +81,7 @@ module dynamic_memory_base
      type(dictionary), pointer :: dict_calling_sequence !<profiling of the routines
      type(dictionary), pointer :: dict_codepoint !<points to where we are in the previous dictionary
   end type mem_ctrl
-  
+
   !> Global variable controlling the different instances of the calls
   !! the 0 component is supposed to be unused, it is allocated to avoid segfaults
   !! if the library routines are called without initialization
@@ -89,13 +89,13 @@ module dynamic_memory_base
   !> Global status of the memory, used in memory_profiling module
   !! it considers the overall status of the memory regardless of the
   !! number of active instances in mems
-  type(memory_state), save :: memstate 
+  type(memory_state), save :: memstate
 
 
   interface assignment(=)
      module procedure i1_all,i2_all,i3_all,i4_all
      module procedure l1_all,l2_all,l3_all
-     module procedure ll1_all,ll2_all
+     module procedure b1_all,b2_all,b3_all
      module procedure d1_all,d2_all,d3_all,d4_all,d5_all,d6_all,d7_all
      module procedure r1_all,r2_all,r3_all,r4_all
      module procedure z2_all,z3_all
@@ -115,7 +115,7 @@ module dynamic_memory_base
      !     module procedure il1_all_free, il2_all_free
      module procedure i1_all_free_multi
      module procedure l1_all_free,l2_all_free,l3_all_free
-     module procedure ll1_all_free,ll2_all_free
+     module procedure b1_all_free,b2_all_free,b3_all_free
      module procedure d1_all_free,d2_all_free,d1_all_free_multi,d3_all_free,d4_all_free,d5_all_free,d6_all_free,d7_all_free
      module procedure r1_all_free,r2_all_free,r3_all_free,r4_all_free
      module procedure z2_all_free,z3_all_free
@@ -141,13 +141,15 @@ module dynamic_memory_base
      module procedure f_memcpy_i1i0
      module procedure f_memcpy_li0,f_memcpy_li1
      module procedure f_memcpy_li0li1,f_memcpy_li1li2,f_memcpy_li2li1,f_memcpy_li2li0
-     module procedure f_memcpy_l1
+     module procedure f_memcpy_l1,f_memcpy_l2,f_memcpy_l3
+     module procedure f_memcpy_b1,f_memcpy_b2,f_memcpy_b3
      module procedure f_memcpy_r0,f_memcpy_r0r1
      module procedure f_memcpy_d0,f_memcpy_d1,f_memcpy_d2,f_memcpy_d3,f_memcpy_d0d1
      module procedure f_memcpy_d1d2,f_memcpy_d1d3,f_memcpy_d2d1,f_memcpy_d2d3,f_memcpy_d4,f_memcpy_d1d0
      module procedure f_memcpy_d0d3,f_memcpy_d0d2,f_memcpy_d3d0,f_memcpy_d2d0
      module procedure f_memcpy_d3d2,f_memcpy_d6d3
-     module procedure f_memcpy_l0,f_memcpy_l0l1
+     module procedure f_memcpy_l0,f_memcpy_l0l1,f_memcpy_l0l2,f_memcpy_l0l3
+     module procedure f_memcpy_b0,f_memcpy_b0b1,f_memcpy_b0b2,f_memcpy_b0b3
      module procedure f_memcpy_c1i1,f_memcpy_i1c1,f_memcpy_c0i1
      module procedure f_memcpy_c1li1,f_memcpy_li1c1,f_memcpy_c0li1,f_memcpy_z2
   end interface f_memcpy
@@ -214,8 +216,8 @@ contains
   pure subroutine nullify_mem_ctrl(mem)
     implicit none
     type(mem_ctrl), intent(out) :: mem
-    mem%profile_initialized=.false. 
-    mem%routine_opened=.false.      
+    mem%profile_initialized=.false.
+    mem%routine_opened=.false.
     mem%profile_routine=.true.
     call f_zero(mem%present_routine)!=repeat(' ',namelen)
     mem%logfile=repeat(' ',len(mem%logfile))
@@ -230,13 +232,13 @@ contains
     nullify(mem%dict_codepoint)
   end subroutine nullify_mem_ctrl
 
-  !pure 
+  !pure
   function mem_ctrl_init() result(mem)
     type(mem_ctrl) :: mem
     call nullify_mem_ctrl(mem)
     call initialize_mem_ctrl(mem)
   end function mem_ctrl_init
-  !pure 
+  !pure
   subroutine initialize_mem_ctrl(mem)
     implicit none
     type(mem_ctrl), intent(inout) :: mem
@@ -261,7 +263,7 @@ contains
   end subroutine set_routine_info
 
 
-  !> routine to associate the rank-1 array to a workspace 
+  !> routine to associate the rank-1 array to a workspace
   subroutine map_workspace_d(pos,lb,lu,work,wsz,ptr)
     implicit none
     real(f_double), dimension(:), pointer :: work,wtmp,ptr
@@ -272,7 +274,7 @@ contains
 !!$    !local variables
 !!$    integer(f_long) :: szm1
 !!$    szm1=lu-lb
-!!$    !check if the position and the sizes are compatible with the 
+!!$    !check if the position and the sizes are compatible with the
 !!$    !allocation of the pointer, otherwise resize the pointer
 !!$    if (wsz > pos+szm1) then
 !!$       wsz=2*wsz
@@ -289,28 +291,28 @@ contains
     include 'f_map-inc.f90'
   end subroutine map_workspace_d
 
-  !> routine to associate the rank-1 array to a workspace 
+  !> routine to associate the rank-1 array to a workspace
   subroutine map_workspace_r(pos,lb,lu,work,wsz,ptr)
     implicit none
     real(f_double), dimension(:), pointer :: work,wtmp,ptr
     include 'f_map-inc.f90'
   end subroutine map_workspace_r
 
-  !> routine to associate the rank-1 array to a workspace 
+  !> routine to associate the rank-1 array to a workspace
   subroutine map_workspace_i(pos,lb,lu,work,wsz,ptr)
     implicit none
     integer(f_integer), dimension(:), pointer :: work,wtmp,ptr
     include 'f_map-inc.f90'
   end subroutine map_workspace_i
 
-  !> routine to associate the rank-1 array to a workspace 
+  !> routine to associate the rank-1 array to a workspace
   subroutine map_workspace_li(pos,lb,lu,work,wsz,ptr)
     implicit none
     integer(f_long), dimension(:), pointer :: work,wtmp,ptr
     include 'f_map-inc.f90'
   end subroutine map_workspace_li
 
-  !> routine to associate the rank-1 array to a workspace 
+  !> routine to associate the rank-1 array to a workspace
   subroutine map_workspace_l(pos,lb,lu,work,wsz,ptr)
     implicit none
     logical, dimension(:), pointer :: work,wtmp,ptr
@@ -459,7 +461,7 @@ contains
 !!$      call yaml_dict_dump(mems(ictrl)%dict_codepoint)
 !!$      call yaml_mapping_close()
 !!$    call yaml_mapping_close()
-    !end debug  
+    !end debug
     !test
     if (track_origins) then !.true.) then
        if(associated(mems(ictrl)%dict_routine)) then
@@ -576,7 +578,7 @@ contains
 !!$       call f_timer_resume()
 !!$       return
 !!$    end if
-!!$    if (dict_key(mems(ictrl)%dict_codepoint%parent) == subprograms) then    
+!!$    if (dict_key(mems(ictrl)%dict_codepoint%parent) == subprograms) then
 !!$       mems(ictrl)%dict_codepoint=>mems(ictrl)%dict_codepoint%parent
 !!$       if (.not. associated(mems(ictrl)%dict_codepoint%parent)) then
 !!$          call f_err_throw('parent not associated(B)',ERR_MALLOC_INTERNAL)
@@ -598,7 +600,7 @@ contains
        return
     end if
 
-    mems(ictrl)%profile_routine=mems(ictrl)%dict_codepoint//prof_enabled! 
+    mems(ictrl)%profile_routine=mems(ictrl)%dict_codepoint//prof_enabled!
 
     call set_routine_info(mems(ictrl)%present_routine,mems(ictrl)%profile_routine)
 
@@ -651,7 +653,7 @@ contains
     !local variables
     integer(kind=8) :: ilsize,jproc
     character(len=1024) :: dbinfo
-    !$ include 'remove_omp-inc.f90' 
+    !$ include 'remove_omp-inc.f90'
 
     ilsize=max(int(kind,kind=8)*size,int(0,kind=8))
     !store information only for array of size /=0
@@ -708,7 +710,7 @@ contains
     character(len=namelen) :: array_id,routine_id
     character(len=info_length) :: array_info
     type(dictionary), pointer :: dict_add
-    !$ include 'remove_omp-inc.f90' 
+    !$ include 'remove_omp-inc.f90'
 
     iadd=int(0,kind=8)
     if (present(address)) iadd=address
@@ -772,9 +774,9 @@ contains
           call f_strcpy(dest=routine_id,src='Unknown')
        end if
     end if
-    
+
     call memstate_update(memstate,-ilsize,trim(array_id),trim(routine_id))
-    !here in the case of output_level == 2 the data can be extracted  
+    !here in the case of output_level == 2 the data can be extracted
     if (mems(ictrl)%output_level==2) then
        jproc = mems(ictrl)%dict_global//processid
        if (jproc ==0) then
@@ -837,7 +839,7 @@ contains
     icalls=dict//no_of_calls
     call add(dict_tmp//id,icalls)
     call add(dict_tmp//id,percent)
-    
+
     !try to steal the data
     iter=dict .get. performance_info_key
     if (associated(iter)) then
@@ -902,7 +904,7 @@ contains
     type(dictionary), pointer :: dict
     integer(f_long), intent(in) :: itime
     type(f_perf), intent(in), optional :: perf_info !further information about performances
-    
+
     !local variables
     integer(f_long) :: jtime
     real(f_double) :: rtime
@@ -993,7 +995,7 @@ contains
        call f_err_throw('parent not associated(A)',ERR_MALLOC_INTERNAL)
        return
     end if
-    if (dict_key(dict%parent) == subprograms) then    
+    if (dict_key(dict%parent) == subprograms) then
        dict=>dict%parent
        if (.not. associated(dict%parent)) then
           call f_err_throw('parent not associated(B)',ERR_MALLOC_INTERNAL)
@@ -1010,7 +1012,7 @@ contains
   !> Routine which is called for most of the errors of the module
   subroutine f_malloc_callback()
     use yaml_output, only: yaml_warning,yaml_flush_document
-    use exception_callbacks, only: severe_callback_add 
+    use exception_callbacks, only: severe_callback_add
     implicit none
     call yaml_warning('An error occured in dynamic memory module. Printing info')
     !if f_err_severe is not overridden, dump memory
@@ -1024,7 +1026,7 @@ contains
   subroutine dynamic_memory_errors()
     use dictionaries, only: f_err_define
     implicit none
-    
+
     call f_err_define(err_name='ERR_ALLOCATE',err_msg='Allocation error',err_id=ERR_ALLOCATE,&
          err_action='Control the order of the allocation or if the memory limit has been reached',&
          callback=f_malloc_callback)
@@ -1122,7 +1124,7 @@ contains
           if (mems(ictrl)%logfile_unit > 0 .and. jproc==0) then
              call yaml_close_stream(unit=mems(ictrl)%logfile_unit)
           end if
-          !check if it is assigned to 
+          !check if it is assigned to
           !a previous instance of malloc_set_status, and raise and exception if it is so
           do jctrl=ictrl-1,1,-1
              if (trim(logfile_name)==mems(jctrl)%logfile) &
@@ -1158,7 +1160,7 @@ contains
     end if
 
     !if (present(memory_limit)) call f_set_memory_limit(memory_limit)
-       
+
     if (present(iproc)) call set(mems(ictrl)%dict_global//processid,iproc)
 
 !!$    if (present(profiling_depth)) then
@@ -1188,15 +1190,15 @@ contains
     use f_utils
     implicit none
     !Arguments
-    logical, intent(in), optional :: dump !< Dump always information, 
+    logical, intent(in), optional :: dump !< Dump always information,
                                           !! otherwise only for Process Id == 0 and errors
-    integer, intent(out), optional :: process_id !< retrieve the process_id  
+    integer, intent(out), optional :: process_id !< retrieve the process_id
                                                  !! useful to dump further information after finalization
     !local variables
     integer :: pid
     logical :: dump_status
     !integer :: unt
-    
+
     if (f_err_raise(ictrl == 0,&
          'ERROR (f_malloc_finalize): the routine f_malloc_initialize has not been called',&
          ERR_MALLOC_INTERNAL)) return
@@ -1217,7 +1219,7 @@ contains
 
        if (present(dump)) then
           dump_status=dump
-       else 
+       else
           if (pid == 0) then
              dump_status=.true.
           else
@@ -1311,9 +1313,9 @@ contains
     use yaml_output
     implicit none
     character(len=*), intent(in), optional :: filename  !< file to which the memory should be dumped
-    !> If present, this dictionary is filled with the summary of the 
+    !> If present, this dictionary is filled with the summary of the
     !! dumped dictionary. Its presence disables the normal dumping. Should be initialized
-    type(dictionary), pointer, optional, intent(inout) :: dict_summary 
+    type(dictionary), pointer, optional, intent(inout) :: dict_summary
     !local variables
     integer, parameter :: iunit=97 !<if used switch to default
     integer :: iunt,iunit_def,istat
@@ -1326,7 +1328,7 @@ contains
        call dict_init(dict_tmp)
        call postreatment_of_calling_sequence(-1.d0,&
             mems(ictrl)%dict_calling_sequence,dict_tmp)
-       call set(dict_summary//'Routines timing and number of calls',dict_tmp)      
+       call set(dict_summary//'Routines timing and number of calls',dict_tmp)
 !!$       call dict_init(dict_summary)
 !!$       call postreatment_of_calling_sequence(-1.d0,&
 !!$            mems(ictrl)%dict_calling_sequence,dict_summary)
@@ -1526,7 +1528,7 @@ contains
     integer, intent(in), optional :: lbound !<in the case of different bounds for the pointer
     !local variables
     integer(f_kind) :: lb,ub,is,ie
-    
+
     nullify(win)
     call subpointer_bounds(is,ie,lb,ub,region,from,size,lbound)
     if (ub < lb) return
@@ -1711,7 +1713,7 @@ contains
     !build the dictionary of timings
     nkey=dict_size(dict_cs)
     !here f_malloc cannot be used as this routine
-    !is also called in case of errors 
+    !is also called in case of errors
     if (f_err_check()) then
        allocate(time(nkey),keys(nkey),ipiv(nkey))
     else
@@ -1725,7 +1727,7 @@ contains
     ikey=0
     ikeystar=-1
     do while (associated(dict_tmp))
-       ikey=ikey+1       
+       ikey=ikey+1
        keys(ikey)=dict_key(dict_tmp)
        if (t0_time .in. dict_tmp) then
           !measure the time from last opening
@@ -1782,7 +1784,7 @@ contains
        dict_tmp=>dict_iter(dict_pt//(ikey-1))
        keyval=dict_key(dict_tmp)
        bt=dict_tmp//0
-       found = subprograms .in. dict_cs//trim(keyval)  
+       found = subprograms .in. dict_cs//trim(keyval)
        if (found) then
           call postreatment_of_calling_sequence(bt,dict_cs//trim(keyval)//subprograms,&
                dict_pt//(ikey-1)//subprograms)
@@ -1801,7 +1803,7 @@ module dynamic_memory
   use dynamic_memory_base
   implicit none
 
-  public 
+  public
 
   private :: ERR_INVALID_MALLOC,f_malloc_namelen
 end module dynamic_memory

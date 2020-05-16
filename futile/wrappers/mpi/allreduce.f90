@@ -18,17 +18,19 @@ module f_allreduce
   use dynamic_memory
   implicit none
   private
-  
+
   !> Interface for MPI_ALLREDUCE routine, to be updated little by little
   interface fmpi_allreduce
-     module procedure mpiallred_int,mpiallred_real, &
-          & mpiallred_double,&!,mpiallred_double_1,mpiallred_double_2,&
-          & mpiallred_log
+     module procedure mpiallred_int,mpiallred_real
+     module procedure mpiallred_double !,&!,mpiallred_double_1,mpiallred_double_2,&
+     module procedure mpiallred_log
+     module procedure mpiallred_byte
      module procedure mpiallred_long
      module procedure mpiallred_r1,mpiallred_r2,mpiallred_r3,mpiallred_r4
      module procedure mpiallred_d1,mpiallred_d2,mpiallred_d3,mpiallred_d4,mpiallred_d5
      module procedure mpiallred_i1,mpiallred_i2,mpiallred_i3
-     module procedure mpiallred_l3
+     module procedure mpiallred_l1,mpiallred_l2,mpiallred_l3
+     module procedure mpiallred_b1,mpiallred_b2,mpiallred_b3
      module procedure mpiallred_multi_d0,mpiallred_multi_i0
   end interface fmpi_allreduce
 
@@ -45,7 +47,7 @@ module f_allreduce
   integer, parameter, public :: smallsize=5 !< limit for a communication with small size
 
   contains
-   
+
 !!$    subroutine mpiiallred_double(sendbuf, recvbuf, ncount, op, comm, request)
 !!$      use dictionaries, only: f_err_throw,f_err_define
 !!$      implicit none
@@ -75,7 +77,7 @@ module f_allreduce
 !!$#endif
 !!$
 !!$    end subroutine mpiiallred_double
-    
+
     !> Interface for MPI_ALLREDUCE operations
     subroutine mpiallred_int(sendbuf,count,op,comm,recvbuf,request)
       implicit none
@@ -118,6 +120,14 @@ module f_allreduce
       include 'allreduce-inc.f90'
     end subroutine mpiallred_log
 
+    subroutine mpiallred_byte(sendbuf,count,op,comm,recvbuf,request)
+      implicit none
+      logical(f_byte) :: sendbuf
+      integer(f_integer), intent(inout), optional :: recvbuf
+      logical(f_byte), dimension(:), allocatable :: copybuf
+      include 'allreduce-inc.f90'
+    end subroutine mpiallred_byte
+
     subroutine mpiallred_i1(sendbuf,op,comm,recvbuf,request)
       implicit none
       integer, dimension(:), intent(inout) :: sendbuf
@@ -142,6 +152,23 @@ module f_allreduce
       include 'allreduce-arr-inc.f90'
     end subroutine mpiallred_i3
 
+
+    subroutine mpiallred_l1(sendbuf,op,comm,recvbuf,request)
+      implicit none
+      logical, dimension(:), intent(inout) :: sendbuf
+      logical, dimension(:), intent(inout), optional :: recvbuf
+      logical, dimension(:), allocatable :: copybuf
+      include 'allreduce-arr-inc.f90'
+    end subroutine mpiallred_l1
+
+    subroutine mpiallred_l2(sendbuf,op,comm,recvbuf,request)
+      implicit none
+      logical, dimension(:,:), intent(inout) :: sendbuf
+      logical, dimension(:,:), intent(inout), optional :: recvbuf
+      logical, dimension(:,:), allocatable :: copybuf
+      include 'allreduce-arr-inc.f90'
+    end subroutine mpiallred_l2
+
     subroutine mpiallred_l3(sendbuf,op,comm,recvbuf,request)
       implicit none
       logical, dimension(:,:,:), intent(inout) :: sendbuf
@@ -149,6 +176,30 @@ module f_allreduce
       logical, dimension(:,:,:), allocatable :: copybuf
       include 'allreduce-arr-inc.f90'
     end subroutine mpiallred_l3
+
+    subroutine mpiallred_b1(sendbuf,op,comm,recvbuf,request)
+      implicit none
+      logical(f_byte), dimension(:), intent(inout) :: sendbuf
+      logical(f_byte), dimension(:), intent(inout), optional :: recvbuf
+      logical(f_byte), dimension(:), allocatable :: copybuf
+      include 'allreduce-arr-inc.f90'
+    end subroutine mpiallred_b1
+
+    subroutine mpiallred_b2(sendbuf,op,comm,recvbuf,request)
+      implicit none
+      logical(f_byte), dimension(:,:), intent(inout) :: sendbuf
+      logical(f_byte), dimension(:,:), intent(inout), optional :: recvbuf
+      logical(f_byte), dimension(:,:), allocatable :: copybuf
+      include 'allreduce-arr-inc.f90'
+    end subroutine mpiallred_b2
+
+    subroutine mpiallred_b3(sendbuf,op,comm,recvbuf,request)
+      implicit none
+      logical(f_byte), dimension(:,:,:), intent(inout) :: sendbuf
+      logical(f_byte), dimension(:,:,:), intent(inout), optional :: recvbuf
+      logical(f_byte), dimension(:,:,:), allocatable :: copybuf
+      include 'allreduce-arr-inc.f90'
+    end subroutine mpiallred_b3
 
 
     subroutine mpiallred_r1(sendbuf,op,comm,recvbuf,request)
@@ -233,7 +284,7 @@ module f_allreduce
       real(f_double), dimension(10) :: tmpsend,tmprecv
 
       include 'allreduce-multi-inc.f90'
-      
+
     end subroutine mpiallred_multi_d0
 
     !>routine for the calling of multiple scalars in one single call
