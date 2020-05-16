@@ -19,8 +19,8 @@ except ImportError:
 
 def GetFragTuple(fragid):
     """
-    Fragment ids should have the form: "NAME:NUMBER". This splits the fragment
-    into the name and number value.
+    Fragment ids should have the form: "NAME:NUMBER" or "NAME-NUMBER". This
+    splits the fragment into the name and number value.
 
     Args:
       fragid (str): the fragment id string.
@@ -28,6 +28,11 @@ def GetFragTuple(fragid):
     Return:
       (tuple): fragment name, fragment number
     """
+    markers = [":", "-", "+"]
+    try:
+        m = [x for x in markers if x in fragid][0]
+    except IndexError:
+        raise ValueError("Invalid format for fragment ID")
     if '+' in fragid:
         return tuple(fragid.split("+"))
     elif isinstance(fragid, str):
