@@ -631,7 +631,7 @@ module postprocessing_linear
               input%cp%pexsi%pexsi_mumin, input%cp%pexsi%pexsi_mumax, input%cp%pexsi%pexsi_mu, input%cp%pexsi%pexsi_DeltaE, &
               input%cp%pexsi%pexsi_temperature, input%cp%pexsi%pexsi_tol_charge, input%cp%pexsi%pexsi_np_sym_fact, &
               input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-              input%cp%pexsi%pexsi_verbosity, .false.)
+              input%cp%pexsi%pexsi_verbosity, .false., input%store_overlap_matrices)
          !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
 
          if (bigdft_mpi%iproc ==0) then
@@ -811,7 +811,7 @@ module postprocessing_linear
            input%cp%pexsi%pexsi_mumin, input%cp%pexsi%pexsi_mumax, input%cp%pexsi%pexsi_mu, input%cp%pexsi%pexsi_DeltaE, &
            input%cp%pexsi%pexsi_temperature, input%cp%pexsi%pexsi_tol_charge, &
            input%cp%pexsi%pexsi_np_sym_fact, input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-           input%cp%pexsi%pexsi_verbosity, .false., updatekernel=.false.)
+           input%cp%pexsi%pexsi_verbosity, .false., input%store_overlap_matrices, updatekernel=.false.)
       !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
       energy=energs%ebs-energs%eh+energs%exc-energs%evxc-energs%eexctX+energs%eion+energs%edisp
       energyDiff=energy-energyold

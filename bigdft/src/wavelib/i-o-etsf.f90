@@ -250,7 +250,7 @@ module internal_etsf
       type(locreg_descriptors), intent(out) :: lr
 
       character(len = *), parameter :: subname = "etsf_gcoordToLocreg"
-      logical, dimension(:,:,:), allocatable :: logrid_c, logrid_f
+      logical(f_byte), dimension(:,:,:), allocatable :: logrid_c, logrid_f
       integer :: i
 
       lr%geocode = "P"

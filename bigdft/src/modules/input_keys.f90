@@ -127,6 +127,8 @@ module module_input_keys
      integer,dimension(2) :: cdft_spin !< which spin for CDFT constraint
      integer :: cdft_type !< which type of excitation for CDFT
      logical :: calculate_onsite_overlap
+     logical :: output_multipole_matrices !< Output multipole matrices alongside the support function matrices
+     logical :: output_matmul !< Output sparse matmul file 
      integer :: output_mat_format     !< Output Matrices format
      integer :: output_coeff_format   !< Output Coefficients format
      integer :: output_fragments   !< Output fragments/full system/both
@@ -402,6 +404,7 @@ module module_input_keys
      type(linearInputParameters) :: lin    !< Linear scaling data
      type(fragmentInputParameters) :: frag !< Fragment data
      logical :: store_index                !< (LS) Store indices of the sparse matrices or recalculate them
+     logical :: store_overlap_matrices     !< (LS) Store matrices relating to powers of the overlap matrix or recalculate them
      integer :: check_sumrho               !< (LS) Perform a check of sumrho (no check, light check or full check)
      integer :: check_overlap              !< (LS) Perform a check of the overlap calculation
      logical :: experimental_mode          !< (LS) Activate the experimental mode
@@ -475,6 +478,9 @@ module module_input_keys
 
      !> Plot the potential along axes through this point
      integer,dimension(3) :: plot_pot_axes
+     
+     !> Calculate forces
+     logical :: calculate_forces
 
   end type input_variables
 
@@ -1939,6 +1945,8 @@ contains
           end if
        case (STORE_INDEX)
           in%store_index = val
+       case (STORE_OVERLAP_MATRICES)
+          in%store_overlap_matrices = val
        !!case (PDSYEV_BLOCKSIZE)
        !!   !block size for pdsyev/pdsygv, pdgemm (negative -> sequential)
        !!   in%lin%blocksize_pdsyev = val
@@ -2034,6 +2042,9 @@ contains
        case (FOE_GAP)
           ! linear scaling: Use the FOE method to calculate the HOMO-LUMO gap at the end
           in%foe_gap = val
+       case (CALCULATE_FORCES)
+          ! whether or not to calculate the forces
+          in%calculate_forces = val
        case DEFAULT
           if (bigdft_mpi%iproc==0) &
                call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
@@ -2241,6 +2252,10 @@ contains
           in%lin%output_mat_format = val
        case (OUTPUT_COEFF)
           in%lin%output_coeff_format = val
+       case (OUTPUT_MULTIPOLE_MATRICES)
+          in%lin%output_multipole_matrices = val
+       case (OUTPUT_MATMUL)
+          in%lin%output_matmul = val
        case (OUTPUT_FRAGMENTS)
           in%lin%output_fragments = val
        case (KERNEL_RESTART_MODE)

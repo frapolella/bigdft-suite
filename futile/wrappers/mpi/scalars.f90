@@ -37,6 +37,7 @@ module fmpi_types
      module procedure mpitype_b,mpitype_b1,mpitype_b2,mpitype_b3
      module procedure mpitype_i1,mpitype_i2,mpitype_i3
      module procedure mpitype_l1,mpitype_l2,mpitype_l3
+     !module procedure mpitype_ll3
      module procedure mpitype_r1,mpitype_r2,mpitype_r3,mpitype_r4
      module procedure mpitype_d1,mpitype_d2,mpitype_d3,mpitype_d4,mpitype_d5,mpitype_d6
      module procedure mpitype_c1,mpitype_c2
@@ -406,6 +407,15 @@ contains
     kindt=kind(data) !to remove compilation warning
     mt=MPI_LOGICAL
   end function mpitype_l3
+
+  !pure function mpitype_ll3(data) result(mt)
+  !  implicit none
+  !  logical(f_byte), dimension(:,:,:), intent(in) :: data
+  !  integer(fmpi_integer) :: mt
+  !  integer :: kindt
+  !  kindt=kind(data) !to remove compilation warning
+  !  mt=MPI_LOGICAL
+  !end function mpitype_ll3
 
   pure function mpitype_b1(data) result(mt)
     implicit none

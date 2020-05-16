@@ -177,6 +177,14 @@ module f_allreduce
       include 'allreduce-arr-inc.f90'
     end subroutine mpiallred_l3
 
+    !subroutine mpiallred_ll3(sendbuf,op,comm,recvbuf,request)
+    !  implicit none
+    !  logical(f_byte), dimension(:,:,:), intent(inout) :: sendbuf
+    !  logical(f_byte), dimension(:,:,:), intent(inout), optional :: recvbuf
+    !  logical(f_byte), dimension(:,:,:), allocatable :: copybuf
+    !  include 'allreduce-arr-inc.f90'
+    !end subroutine mpiallred_ll3
+
     subroutine mpiallred_b1(sendbuf,op,comm,recvbuf,request)
       implicit none
       logical(f_byte), dimension(:), intent(inout) :: sendbuf
