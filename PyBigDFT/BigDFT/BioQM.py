@@ -343,9 +343,9 @@ def biosystem_fragmentation(sys, structure):
           chain of the molecules
     """
     from Fragments import System, Fragment
-    from Atom import Atom
+    # from Atom import Atom
     # newsys = [at for at in sys.get_posinp()['positions']]
-    units = sys.get_posinp()['units']
+    # units = sys.get_posinp()['units']
     from Atom import AU_to_A
     # from Fragments import system_from_dict_positions
     mproat = [{at.element: list(at.coord/AU_to_A), 'atom': at}

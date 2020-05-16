@@ -29,9 +29,10 @@ def GetFragTuple(fragid):
       (tuple): fragment name, fragment number
     """
     markers = [":", "-", "+"]
-    try:
-        m = [x for x in markers if x in fragid][0]
-    except IndexError:
+    # try:
+    #     m = [x for x in markers if x in fragid][0]
+    # except IndexError:
+    if all(x not in fragid for x in markers):
         raise ValueError("Invalid format for fragment ID")
     if '+' in fragid:
         return tuple(fragid.split("+"))
