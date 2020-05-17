@@ -64,7 +64,7 @@ module wrapper_MPI
 !!$  end interface mpiaccumulate
 
   !> Global MPI communicator which contains all information related to the MPI process
-  type, public :: mpi_environment
+  type mpi_environment
      !> Reference counter of the communicator.
      !! used to understand whether the communicator has to be destroyed
      type(f_reference_counter) :: refcnt
@@ -76,6 +76,7 @@ module wrapper_MPI
      integer :: igroup=0   !< MPI Group Id
      integer :: ngroup=1   !< Number of MPI groups
   end type mpi_environment
+  public :: mpi_environment
 
   public :: mpi_environment_null
   public :: release_mpi_environment

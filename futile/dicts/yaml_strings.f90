@@ -17,7 +17,7 @@ module yaml_strings
 
   private
 
-  integer, parameter :: max_value_length=95 !< Not a parameter in order to be used by C bindings but constant
+  integer, parameter :: max_value_length=95
 
   character(len=*), parameter :: yaml_int_fmt  = '(i0)'                      !< Default format for integer
   character(len=*), parameter :: yaml_real_fmt = '(1pe18.9)'                 !< Default format for single
@@ -34,9 +34,10 @@ module yaml_strings
   !> structure containing the string and its length
   !! for the moment implement it basically, we might then
   !! identifty a strategy to allocate the string according to the needs
-  type, public :: f_string
+  type f_string
      character(len=4*max_value_length) :: msg
   end type f_string
+  public :: f_string
 
   interface yaml_toa
      module procedure yaml_itoa,yaml_litoa,yaml_ftoa,yaml_dtoa,yaml_ltoa,yaml_ctoa

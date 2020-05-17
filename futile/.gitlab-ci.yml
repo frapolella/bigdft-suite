@@ -1,16 +1,27 @@
 image: ubuntu:latest
 
 before_script:
-  - apt update && apt -y install autoconf make libpython2.7-dev python-yaml python-numpy liblapack-dev libblas-dev gfortran libyaml-dev libopenmpi-dev openssh-client python-pytest python-pip wget
+  - export DEBIAN_FRONTEND=noninteractive
+  - apt update && apt -y install wget autoconf make pkg-config gfortran libblas3 liblapack3 libopenmpi3 libpython2.7-dev libyaml-0-2 python-yaml python-numpy-abi9 liblapack-dev libblas-dev gfortran libyaml-dev libopenmpi-dev openssh-client python-pytest python3-pip cython
   - wget http://fr.archive.ubuntu.com/ubuntu/pool/universe/p/pyyaml/python-yaml_5.1.2-1_amd64.deb
   - dpkg -i python-yaml_5.1.2-1_amd64.deb
-  - pip install nbval
+  - pip3 install nbval
   - export OMPI_MCA_btl_vader_single_copy_mechanism=none
 
 stages:
   - build
   - package
   - deploy
+
+cuda-opencl:
+  stage: build
+  script:
+    - apt -y install nvidia-cuda-toolkit ocl-icd-opencl-dev
+    - autoreconf -fi
+    - mkdir tmp
+    - cd tmp/
+    - ../configure FC=mpif90 FCFLAGS="-g -O2 -fbounds-check -fopenmp" --enable-cuda-gpu NVCC_FLAGS="-O3 --compiler-options '-fno-strict-aliasing'" --enable-opencl
+    - make -j$(nproc)
 
 parallel:
   stage: build
@@ -61,25 +72,57 @@ coverage:
     paths:
       - "report"
 
-sphinx:
+sphinx-python2:
   stage: build
   before_script:
     - export DEBIAN_FRONTEND=noninteractive
     - apt update && apt -y install make python-sphinx python-sphinx-bootstrap-theme python-numpy python-matplotlib python-future git
+    - git clone https://gitlab.com/l_sim/f2py
+    - cd f2py
+    - python setup.py install --prefix=$PWD/usr
+    - cd -
     - git clone https://gitlab.com/l_sim/sphinx-fortran
     - cd sphinx-fortran
     - git checkout lsim
     - cd -
   script:
-    - PYTHONPATH=$PWD/sphinx-fortran make -f Makefile-sphinx html
+    - PYTHONPATH=$PWD/f2py/usr/lib/python2.7/site-packages:$PWD/sphinx-fortran make -f Makefile-sphinx html
+  after_script:
+    - mkdir errors-py2
+    - cp /tmp/* errors-py2
   artifacts:
+    when: always
     paths:
+      - "errors-py2"
+
+sphinx:
+  stage: build
+  before_script:
+    - export DEBIAN_FRONTEND=noninteractive
+    - apt update && apt -y install make python3-sphinx python3-sphinx-bootstrap-theme python3-numpy python3-matplotlib python3-distutils git
+    - git clone https://gitlab.com/l_sim/f2py
+    - cd f2py
+    - python3 setup.py install --prefix=$PWD/usr
+    - cd -
+    - git clone https://gitlab.com/l_sim/sphinx-fortran
+    - cd sphinx-fortran
+    - git checkout lsim
+    - cd -
+  script:
+    - PYTHONPATH=$PWD/f2py/usr/lib/python3.6/site-packages:$PWD/sphinx-fortran make -f Makefile-sphinx html
+  after_script:
+    - mkdir errors
+    - cp /tmp/* errors
+  artifacts:
+    when: always
+    paths:
+      - "errors"
       - "build/html"
 
 debian:
   stage: package
   before_script:
-    - apt update && apt -y install debhelper fakeroot autoconf make libpython2.7-dev python-yaml python-numpy liblapack-dev libblas-dev gfortran libyaml-dev libopenmpi-dev
+    - apt update && apt -y install debhelper fakeroot autoconf make libpython2.7-dev python-yaml python-numpy liblapack-dev libblas-dev gfortran libyaml-dev libopenmpi-dev nvidia-cuda-toolkit ocl-icd-opencl-dev
   script:
     - tar -xf tmp/futile*.tar.bz2
     - cp tmp/futile-*.tar.bz2 $(echo $(ls tmp/futile-*.tar.bz2) | sed "s;tmp/futile-\(.*\).tar.bz2;futile_\1.orig.tar.bz2;")

@@ -23,7 +23,8 @@ import sphinx_bootstrap_theme
 sourcepath=os.path.abspath(os.path.realpath(__file__))
 futilepath=os.path.dirname(os.path.dirname(sourcepath))
 pythonfutilepath=os.path.join(futilepath,'src','python')
-dictsdir=os.path.join(futilepath,'dicts')
+dictsdir=os.path.join(futilepath, 'dicts')
+flibdir=os.path.join(futilepath, 'flib')
 sys.path.insert(0,pythonfutilepath)
 #sys.path.insert(0,dictsdir)
 
@@ -73,7 +74,7 @@ master_doc = 'index'
 
 # General information about the project.
 project = u'futile'
-copyright = u'2018-2019, CEA Grenoble'
+copyright = u'2018-2020, CEA Grenoble'
 author = u'Luigi Genovese'
 
 # The version info for the project you're documenting, acts as replacement for
@@ -212,10 +213,7 @@ epub_exclude_files = ['search.html']
 intersphinx_mapping = {'https://docs.python.org/': None}
 
 #fortran_src= ['../dicts','../flib/f_utils.f90'] #this works for local builds
-fortran_src= [os.path.abspath(dictsdir),
-              os.path.abspath(os.path.join(futilepath,'flib','f_utils.f90')),
-              os.path.abspath(os.path.join(futilepath,'flib','f_input_file.f90')),
-              os.path.abspath(os.path.join(futilepath,'flib','yaml_parse.f90'))]
+fortran_src= [dictsdir, flibdir]
 fortran_ext= ['f90']
 
 autosummary_generate = True

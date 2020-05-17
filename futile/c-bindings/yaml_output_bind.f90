@@ -19,11 +19,11 @@ end subroutine bind_yaml_swap_stream
 
 subroutine bind_yaml_output_errors( &
     )
-  use yaml_strings
   use dictionaries
-  use exception_callbacks, only: f_err_set_all_errors_callback => f_err_set_all_errors_callback, &
-    f_err_set_last_error_callback => f_err_set_last_error_callback
+  use yaml_strings
   use f_precisions
+  use exception_callbacks, only: f_err_set_all_errors_callback, &
+    f_err_set_last_error_callback
   use yaml_output
   implicit none
 
@@ -61,8 +61,8 @@ subroutine bind_yaml_get_default_stream( &
 end subroutine bind_yaml_get_default_stream
 
 subroutine bind_yaml_stream_connected( &
-    filename_len, &
     filename, &
+    filename_len, &
     unit, &
     istat)
   use dictionaries
@@ -70,10 +70,10 @@ subroutine bind_yaml_stream_connected( &
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: filename_len
-  character(len = filename_len), intent(in) :: filename
+  integer(kind = f_long), intent(in) :: filename_len
   integer, intent(out) :: unit
   integer, optional, intent(out) :: istat
+  character(len = filename_len), intent(in) :: filename
 
   call yaml_stream_connected( &
     filename, &
@@ -83,31 +83,31 @@ end subroutine bind_yaml_stream_connected
 
 subroutine bind_yaml_set_stream( &
     unit, &
-    filename_len, &
     filename, &
+    filename_len, &
     istat, &
     tabbing, &
     record_length, &
-    position_len, &
     position, &
+    position_len, &
     setdefault)
   use dictionaries
   use yaml_strings
   use f_precisions
-  use f_utils, only: f_utils_recl => f_utils_recl, &
-    f_get_free_unit => f_get_free_unit, &
-    f_open_file => f_open_file
+  use f_utils, only: f_utils_recl, &
+    f_get_free_unit, &
+    f_open_file
   use yaml_output
   implicit none
   integer, optional, intent(in) :: unit
-  integer, intent(in) :: filename_len
-  character(len = filename_len), optional, intent(in) :: filename
+  integer(kind = f_long), intent(in) :: filename_len
   integer, optional, intent(out) :: istat
   integer, optional, intent(in) :: tabbing
   integer, optional, intent(in) :: record_length
-  integer, intent(in) :: position_len
-  character(len = position_len), optional, intent(in) :: position
+  integer(kind = f_long), intent(in) :: position_len
   logical, optional, intent(in) :: setdefault
+  character(len = filename_len), optional, intent(in) :: filename
+  character(len = position_len), optional, intent(in) :: position
 
   call yaml_set_stream( &
     unit, &
@@ -250,19 +250,19 @@ subroutine bind_dump_progress_bar( &
 end subroutine bind_dump_progress_bar
 
 subroutine bind_yaml_cite( &
-    paper_len, &
     paper, &
+    paper_len, &
     unit)
+  use f_precisions
+  use yaml_strings
+  use f_utils
   use f_bibliography
   use dictionaries
-  use yaml_strings
-  use f_precisions
-  use f_utils
   use yaml_output
   implicit none
-  integer, intent(in) :: paper_len
-  character(len = paper_len), intent(in) :: paper
+  integer(kind = f_long), intent(in) :: paper_len
   integer, optional, intent(in) :: unit
+  character(len = paper_len), intent(in) :: paper
 
   call yaml_cite( &
     paper, &
@@ -288,24 +288,24 @@ subroutine bind_yaml_bib_dump( &
 end subroutine bind_yaml_bib_dump
 
 subroutine bind_yaml_scalar( &
-    message_len, &
     message, &
-    advance_len, &
+    message_len, &
     advance, &
+    advance_len, &
     unit, &
-    hfill_len, &
-    hfill)
+    hfill, &
+    hfill_len)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: message_len
-  character(len = message_len), intent(in) :: message
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: message_len
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
-  integer, intent(in) :: hfill_len
+  integer(kind = f_long), intent(in) :: hfill_len
+  character(len = message_len), intent(in) :: message
+  character(len = advance_len), optional, intent(in) :: advance
   character(len = hfill_len), optional, intent(in) :: hfill
 
   call yaml_scalar( &
@@ -316,33 +316,33 @@ subroutine bind_yaml_scalar( &
 end subroutine bind_yaml_scalar
 
 subroutine bind_yaml_mapping_open( &
-    mapname_len, &
     mapname, &
-    label_len, &
+    mapname_len, &
     label, &
-    tag_len, &
+    label_len, &
     tag, &
+    tag_len, &
     flow, &
     tabbing, &
-    advance_len, &
     advance, &
+    advance_len, &
     unit)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), optional, intent(in) :: mapname
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: tag_len
-  character(len = tag_len), optional, intent(in) :: tag
+  integer(kind = f_long), intent(in) :: mapname_len
+  integer(kind = f_long), intent(in) :: label_len
+  integer(kind = f_long), intent(in) :: tag_len
   logical, optional, intent(in) :: flow
   integer, optional, intent(in) :: tabbing
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
+  character(len = mapname_len), optional, intent(in) :: mapname
+  character(len = label_len), optional, intent(in) :: label
+  character(len = tag_len), optional, intent(in) :: tag
+  character(len = advance_len), optional, intent(in) :: advance
 
   call yaml_mapping_open( &
     mapname, &
@@ -355,17 +355,17 @@ subroutine bind_yaml_mapping_open( &
 end subroutine bind_yaml_mapping_open
 
 subroutine bind_yaml_mapping_close( &
-    advance_len, &
     advance, &
+    advance_len, &
     unit)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
+  character(len = advance_len), optional, intent(in) :: advance
 
   call yaml_mapping_close( &
     advance, &
@@ -373,33 +373,33 @@ subroutine bind_yaml_mapping_close( &
 end subroutine bind_yaml_mapping_close
 
 subroutine bind_yaml_sequence_open( &
-    mapname_len, &
     mapname, &
-    label_len, &
+    mapname_len, &
     label, &
-    tag_len, &
+    label_len, &
     tag, &
+    tag_len, &
     flow, &
     tabbing, &
-    advance_len, &
     advance, &
+    advance_len, &
     unit)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), optional, intent(in) :: mapname
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: tag_len
-  character(len = tag_len), optional, intent(in) :: tag
+  integer(kind = f_long), intent(in) :: mapname_len
+  integer(kind = f_long), intent(in) :: label_len
+  integer(kind = f_long), intent(in) :: tag_len
   logical, optional, intent(in) :: flow
   integer, optional, intent(in) :: tabbing
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
+  character(len = mapname_len), optional, intent(in) :: mapname
+  character(len = label_len), optional, intent(in) :: label
+  character(len = tag_len), optional, intent(in) :: tag
+  character(len = advance_len), optional, intent(in) :: advance
 
   call yaml_sequence_open( &
     mapname, &
@@ -412,17 +412,17 @@ subroutine bind_yaml_sequence_open( &
 end subroutine bind_yaml_sequence_open
 
 subroutine bind_yaml_sequence_close( &
-    advance_len, &
     advance, &
+    advance_len, &
     unit)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
+  character(len = advance_len), optional, intent(in) :: advance
 
   call yaml_sequence_close( &
     advance, &
@@ -443,12 +443,12 @@ subroutine bind_yaml_newline( &
 end subroutine bind_yaml_newline
 
 subroutine bind_yaml_sequence( &
-    seqvalue_len, &
     seqvalue, &
-    label_len, &
+    seqvalue_len, &
     label, &
-    advance_len, &
+    label_len, &
     advance, &
+    advance_len, &
     unit, &
     padding)
   use dictionaries
@@ -456,14 +456,14 @@ subroutine bind_yaml_sequence( &
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: seqvalue_len
-  character(len = seqvalue_len), optional, intent(in) :: seqvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: seqvalue_len
+  integer(kind = f_long), intent(in) :: label_len
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
   integer, optional, intent(in) :: padding
+  character(len = seqvalue_len), optional, intent(in) :: seqvalue
+  character(len = label_len), optional, intent(in) :: label
+  character(len = advance_len), optional, intent(in) :: advance
 
   call yaml_sequence( &
     seqvalue, &
@@ -531,33 +531,33 @@ subroutine bind_yaml_release_document( &
 end subroutine bind_yaml_release_document
 
 subroutine bind_yaml_map( &
-    mapname_len, &
     mapname, &
-    mapvalue_len, &
+    mapname_len, &
     mapvalue, &
-    label_len, &
+    mapvalue_len, &
     label, &
-    tag_len, &
+    label_len, &
     tag, &
-    advance_len, &
+    tag_len, &
     advance, &
+    advance_len, &
     unit)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), intent(in) :: mapname
-  integer, intent(in) :: mapvalue_len
-  character(len = mapvalue_len), intent(in) :: mapvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: tag_len
-  character(len = tag_len), optional, intent(in) :: tag
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: mapname_len
+  integer(kind = f_long), intent(in) :: mapvalue_len
+  integer(kind = f_long), intent(in) :: label_len
+  integer(kind = f_long), intent(in) :: tag_len
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
+  character(len = mapname_len), intent(in) :: mapname
+  character(len = mapvalue_len), intent(in) :: mapvalue
+  character(len = label_len), optional, intent(in) :: label
+  character(len = tag_len), optional, intent(in) :: tag
+  character(len = advance_len), optional, intent(in) :: advance
 
   call yaml_map( &
     mapname, &
@@ -569,11 +569,11 @@ subroutine bind_yaml_map( &
 end subroutine bind_yaml_map
 
 subroutine bind_yaml_map_dict( &
-    mapname_len, &
     mapname, &
+    mapname_len, &
     mapvalue, &
-    label_len, &
     label, &
+    label_len, &
     unit, &
     flow)
   use dictionaries
@@ -581,13 +581,13 @@ subroutine bind_yaml_map_dict( &
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), intent(in) :: mapname
+  integer(kind = f_long), intent(in) :: mapname_len
   type(dictionary), pointer, intent(in) :: mapvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
+  integer(kind = f_long), intent(in) :: label_len
   integer, optional, intent(in) :: unit
   logical, optional, intent(in) :: flow
+  character(len = mapname_len), intent(in) :: mapname
+  character(len = label_len), optional, intent(in) :: label
 
   call yaml_map( &
     mapname, &
@@ -598,11 +598,11 @@ subroutine bind_yaml_map_dict( &
 end subroutine bind_yaml_map_dict
 
 subroutine bind_yaml_map_enum( &
-    mapname_len, &
     mapname, &
+    mapname_len, &
     mapvalue, &
-    label_len, &
     label, &
+    label_len, &
     unit, &
     flow)
   use f_enums
@@ -611,13 +611,13 @@ subroutine bind_yaml_map_enum( &
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), intent(in) :: mapname
+  integer(kind = f_long), intent(in) :: mapname_len
   type(f_enumerator), intent(in) :: mapvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
+  integer(kind = f_long), intent(in) :: label_len
   integer, optional, intent(in) :: unit
   logical, optional, intent(in) :: flow
+  character(len = mapname_len), intent(in) :: mapname
+  character(len = label_len), optional, intent(in) :: label
 
   call yaml_map( &
     mapname, &
@@ -628,30 +628,30 @@ subroutine bind_yaml_map_enum( &
 end subroutine bind_yaml_map_enum
 
 subroutine bind_yaml_map_li( &
-    mapname_len, &
     mapname, &
+    mapname_len, &
     mapvalue, &
-    label_len, &
     label, &
-    advance_len, &
+    label_len, &
     advance, &
+    advance_len, &
     unit, &
-    fmt_len, &
-    fmt)
+    fmt, &
+    fmt_len)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), intent(in) :: mapname
+  integer(kind = f_long), intent(in) :: mapname_len
   integer(kind = f_long), intent(in) :: mapvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: label_len
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
-  integer, intent(in) :: fmt_len
+  integer(kind = f_long), intent(in) :: fmt_len
+  character(len = mapname_len), intent(in) :: mapname
+  character(len = label_len), optional, intent(in) :: label
+  character(len = advance_len), optional, intent(in) :: advance
   character(len = fmt_len), optional, intent(in) :: fmt
 
   call yaml_map( &
@@ -664,30 +664,30 @@ subroutine bind_yaml_map_li( &
 end subroutine bind_yaml_map_li
 
 subroutine bind_yaml_map_i( &
-    mapname_len, &
     mapname, &
+    mapname_len, &
     mapvalue, &
-    label_len, &
     label, &
-    advance_len, &
+    label_len, &
     advance, &
+    advance_len, &
     unit, &
-    fmt_len, &
-    fmt)
+    fmt, &
+    fmt_len)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), intent(in) :: mapname
+  integer(kind = f_long), intent(in) :: mapname_len
   integer(kind = f_integer), intent(in) :: mapvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: label_len
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
-  integer, intent(in) :: fmt_len
+  integer(kind = f_long), intent(in) :: fmt_len
+  character(len = mapname_len), intent(in) :: mapname
+  character(len = label_len), optional, intent(in) :: label
+  character(len = advance_len), optional, intent(in) :: advance
   character(len = fmt_len), optional, intent(in) :: fmt
 
   call yaml_map( &
@@ -700,30 +700,30 @@ subroutine bind_yaml_map_i( &
 end subroutine bind_yaml_map_i
 
 subroutine bind_yaml_map_f( &
-    mapname_len, &
     mapname, &
+    mapname_len, &
     mapvalue, &
-    label_len, &
     label, &
-    advance_len, &
+    label_len, &
     advance, &
+    advance_len, &
     unit, &
-    fmt_len, &
-    fmt)
+    fmt, &
+    fmt_len)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), intent(in) :: mapname
+  integer(kind = f_long), intent(in) :: mapname_len
   real(kind = f_simple), intent(in) :: mapvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: label_len
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
-  integer, intent(in) :: fmt_len
+  integer(kind = f_long), intent(in) :: fmt_len
+  character(len = mapname_len), intent(in) :: mapname
+  character(len = label_len), optional, intent(in) :: label
+  character(len = advance_len), optional, intent(in) :: advance
   character(len = fmt_len), optional, intent(in) :: fmt
 
   call yaml_map( &
@@ -736,30 +736,30 @@ subroutine bind_yaml_map_f( &
 end subroutine bind_yaml_map_f
 
 subroutine bind_yaml_map_d( &
-    mapname_len, &
     mapname, &
+    mapname_len, &
     mapvalue, &
-    label_len, &
     label, &
-    advance_len, &
+    label_len, &
     advance, &
+    advance_len, &
     unit, &
-    fmt_len, &
-    fmt)
+    fmt, &
+    fmt_len)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), intent(in) :: mapname
+  integer(kind = f_long), intent(in) :: mapname_len
   real(kind = f_double), intent(in) :: mapvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: label_len
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
-  integer, intent(in) :: fmt_len
+  integer(kind = f_long), intent(in) :: fmt_len
+  character(len = mapname_len), intent(in) :: mapname
+  character(len = label_len), optional, intent(in) :: label
+  character(len = advance_len), optional, intent(in) :: advance
   character(len = fmt_len), optional, intent(in) :: fmt
 
   call yaml_map( &
@@ -772,30 +772,30 @@ subroutine bind_yaml_map_d( &
 end subroutine bind_yaml_map_d
 
 subroutine bind_yaml_map_l( &
-    mapname_len, &
     mapname, &
+    mapname_len, &
     mapvalue, &
-    label_len, &
     label, &
-    advance_len, &
+    label_len, &
     advance, &
+    advance_len, &
     unit, &
-    fmt_len, &
-    fmt)
+    fmt, &
+    fmt_len)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), intent(in) :: mapname
+  integer(kind = f_long), intent(in) :: mapname_len
   logical, intent(in) :: mapvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: label_len
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
-  integer, intent(in) :: fmt_len
+  integer(kind = f_long), intent(in) :: fmt_len
+  character(len = mapname_len), intent(in) :: mapname
+  character(len = label_len), optional, intent(in) :: label
+  character(len = advance_len), optional, intent(in) :: advance
   character(len = fmt_len), optional, intent(in) :: fmt
 
   call yaml_map( &
@@ -808,32 +808,32 @@ subroutine bind_yaml_map_l( &
 end subroutine bind_yaml_map_l
 
 subroutine bind_yaml_map_dv( &
-    mapname_len, &
     mapname, &
-    mapvalue_dim_0, &
+    mapname_len, &
     mapvalue, &
-    label_len, &
+    mapvalue_dim_0, &
     label, &
-    advance_len, &
+    label_len, &
     advance, &
+    advance_len, &
     unit, &
-    fmt_len, &
-    fmt)
+    fmt, &
+    fmt_len)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), intent(in) :: mapname
-  integer, intent(in) :: mapvalue_dim_0
-  real(kind = f_double), dimension(mapvalue_dim_0), intent(in) :: mapvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: mapname_len
+  integer(kind = f_long), intent(in) :: mapvalue_dim_0
+  integer(kind = f_long), intent(in) :: label_len
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
-  integer, intent(in) :: fmt_len
+  integer(kind = f_long), intent(in) :: fmt_len
+  character(len = mapname_len), intent(in) :: mapname
+  real(kind = f_double), dimension(mapvalue_dim_0), intent(in) :: mapvalue
+  character(len = label_len), optional, intent(in) :: label
+  character(len = advance_len), optional, intent(in) :: advance
   character(len = fmt_len), optional, intent(in) :: fmt
 
   call yaml_map( &
@@ -846,32 +846,32 @@ subroutine bind_yaml_map_dv( &
 end subroutine bind_yaml_map_dv
 
 subroutine bind_yaml_map_rv( &
-    mapname_len, &
     mapname, &
-    mapvalue_dim_0, &
+    mapname_len, &
     mapvalue, &
-    label_len, &
+    mapvalue_dim_0, &
     label, &
-    advance_len, &
+    label_len, &
     advance, &
+    advance_len, &
     unit, &
-    fmt_len, &
-    fmt)
+    fmt, &
+    fmt_len)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), intent(in) :: mapname
-  integer, intent(in) :: mapvalue_dim_0
-  real(kind = f_simple), dimension(mapvalue_dim_0), intent(in) :: mapvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: mapname_len
+  integer(kind = f_long), intent(in) :: mapvalue_dim_0
+  integer(kind = f_long), intent(in) :: label_len
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
-  integer, intent(in) :: fmt_len
+  integer(kind = f_long), intent(in) :: fmt_len
+  character(len = mapname_len), intent(in) :: mapname
+  real(kind = f_simple), dimension(mapvalue_dim_0), intent(in) :: mapvalue
+  character(len = label_len), optional, intent(in) :: label
+  character(len = advance_len), optional, intent(in) :: advance
   character(len = fmt_len), optional, intent(in) :: fmt
 
   call yaml_map( &
@@ -883,111 +883,33 @@ subroutine bind_yaml_map_rv( &
     fmt)
 end subroutine bind_yaml_map_rv
 
-subroutine bind_yaml_map_cv( &
-    mapname_len, &
-    mapname, &
-    mapvalue_dim_0, &
-    mapvalue_len, &
-    mapvalue, &
-    label_len, &
-    label, &
-    advance_len, &
-    advance, &
-    unit, &
-    fmt_len, &
-    fmt)
-  use dictionaries
-  use yaml_strings
-  use f_precisions
-  use yaml_output
-  implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), intent(in) :: mapname
-  integer, intent(in) :: mapvalue_dim_0
-  integer, intent(in) :: mapvalue_len
-  character(len = mapvalue_len), dimension(mapvalue_dim_0), intent(in) :: mapvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
-  integer, optional, intent(in) :: unit
-  integer, intent(in) :: fmt_len
-  character(len = fmt_len), optional, intent(in) :: fmt
-
-  call yaml_map( &
-    mapname, &
-    mapvalue, &
-    label, &
-    advance, &
-    unit, &
-    fmt)
-end subroutine bind_yaml_map_cv
-
-subroutine bind_yaml_map_lv( &
-    mapname_len, &
-    mapname, &
-    mapvalue_dim_0, &
-    mapvalue, &
-    label_len, &
-    label, &
-    advance_len, &
-    advance, &
-    unit, &
-    fmt_len, &
-    fmt)
-  use dictionaries
-  use yaml_strings
-  use f_precisions
-  use yaml_output
-  implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), intent(in) :: mapname
-  integer, intent(in) :: mapvalue_dim_0
-  logical, dimension(mapvalue_dim_0), intent(in) :: mapvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
-  integer, optional, intent(in) :: unit
-  integer, intent(in) :: fmt_len
-  character(len = fmt_len), optional, intent(in) :: fmt
-
-  call yaml_map( &
-    mapname, &
-    mapvalue, &
-    label, &
-    advance, &
-    unit, &
-    fmt)
-end subroutine bind_yaml_map_lv
-
 subroutine bind_yaml_map_liv( &
-    mapname_len, &
     mapname, &
-    mapvalue_dim_0, &
+    mapname_len, &
     mapvalue, &
-    label_len, &
+    mapvalue_dim_0, &
     label, &
-    advance_len, &
+    label_len, &
     advance, &
+    advance_len, &
     unit, &
-    fmt_len, &
-    fmt)
+    fmt, &
+    fmt_len)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), intent(in) :: mapname
-  integer, intent(in) :: mapvalue_dim_0
-  integer(kind = f_long), dimension(mapvalue_dim_0), intent(in) :: mapvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: mapname_len
+  integer(kind = f_long), intent(in) :: mapvalue_dim_0
+  integer(kind = f_long), intent(in) :: label_len
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
-  integer, intent(in) :: fmt_len
+  integer(kind = f_long), intent(in) :: fmt_len
+  character(len = mapname_len), intent(in) :: mapname
+  integer(kind = f_long), dimension(mapvalue_dim_0), intent(in) :: mapvalue
+  character(len = label_len), optional, intent(in) :: label
+  character(len = advance_len), optional, intent(in) :: advance
   character(len = fmt_len), optional, intent(in) :: fmt
 
   call yaml_map( &
@@ -1000,32 +922,32 @@ subroutine bind_yaml_map_liv( &
 end subroutine bind_yaml_map_liv
 
 subroutine bind_yaml_map_iv( &
-    mapname_len, &
     mapname, &
-    mapvalue_dim_0, &
+    mapname_len, &
     mapvalue, &
-    label_len, &
+    mapvalue_dim_0, &
     label, &
-    advance_len, &
+    label_len, &
     advance, &
+    advance_len, &
     unit, &
-    fmt_len, &
-    fmt)
+    fmt, &
+    fmt_len)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), intent(in) :: mapname
-  integer, intent(in) :: mapvalue_dim_0
-  integer(kind = f_integer), dimension(mapvalue_dim_0), intent(in) :: mapvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: mapname_len
+  integer(kind = f_long), intent(in) :: mapvalue_dim_0
+  integer(kind = f_long), intent(in) :: label_len
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
-  integer, intent(in) :: fmt_len
+  integer(kind = f_long), intent(in) :: fmt_len
+  character(len = mapname_len), intent(in) :: mapname
+  integer(kind = f_integer), dimension(mapvalue_dim_0), intent(in) :: mapvalue
+  character(len = label_len), optional, intent(in) :: label
+  character(len = advance_len), optional, intent(in) :: advance
   character(len = fmt_len), optional, intent(in) :: fmt
 
   call yaml_map( &
@@ -1038,35 +960,36 @@ subroutine bind_yaml_map_iv( &
 end subroutine bind_yaml_map_iv
 
 subroutine bind_yaml_map_dm( &
-    mapname_len, &
     mapname, &
+    mapname_len, &
+    mapvalue, &
     mapvalue_dim_0, &
     mapvalue_dim_1, &
-    mapvalue, &
-    label_len, &
     label, &
-    advance_len, &
+    label_len, &
     advance, &
+    advance_len, &
     unit, &
-    fmt_len, &
-    fmt)
+    fmt, &
+    fmt_len)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), intent(in) :: mapname
-  integer, intent(in) :: mapvalue_dim_0
-  integer, intent(in) :: mapvalue_dim_1
-  real(kind = f_double), dimension(mapvalue_dim_0, mapvalue_dim_1), intent(in) :: mapvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: mapname_len
+  integer(kind = f_long), intent(in) :: mapvalue_dim_0
+  integer(kind = f_long), intent(in) :: mapvalue_dim_1
+  integer(kind = f_long), intent(in) :: label_len
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
-  integer, intent(in) :: fmt_len
+  integer(kind = f_long), intent(in) :: fmt_len
+  character(len = mapname_len), intent(in) :: mapname
+  character(len = label_len), optional, intent(in) :: label
+  character(len = advance_len), optional, intent(in) :: advance
   character(len = fmt_len), optional, intent(in) :: fmt
+  real(kind = f_double), dimension(mapvalue_dim_0, &
+ mapvalue_dim_1), intent(in) :: mapvalue
 
   call yaml_map( &
     mapname, &
@@ -1078,35 +1001,36 @@ subroutine bind_yaml_map_dm( &
 end subroutine bind_yaml_map_dm
 
 subroutine bind_yaml_map_rm( &
-    mapname_len, &
     mapname, &
+    mapname_len, &
+    mapvalue, &
     mapvalue_dim_0, &
     mapvalue_dim_1, &
-    mapvalue, &
-    label_len, &
     label, &
-    advance_len, &
+    label_len, &
     advance, &
+    advance_len, &
     unit, &
-    fmt_len, &
-    fmt)
+    fmt, &
+    fmt_len)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), intent(in) :: mapname
-  integer, intent(in) :: mapvalue_dim_0
-  integer, intent(in) :: mapvalue_dim_1
-  real(kind = f_simple), dimension(mapvalue_dim_0, mapvalue_dim_1), intent(in) :: mapvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: mapname_len
+  integer(kind = f_long), intent(in) :: mapvalue_dim_0
+  integer(kind = f_long), intent(in) :: mapvalue_dim_1
+  integer(kind = f_long), intent(in) :: label_len
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
-  integer, intent(in) :: fmt_len
+  integer(kind = f_long), intent(in) :: fmt_len
+  character(len = mapname_len), intent(in) :: mapname
+  character(len = label_len), optional, intent(in) :: label
+  character(len = advance_len), optional, intent(in) :: advance
   character(len = fmt_len), optional, intent(in) :: fmt
+  real(kind = f_simple), dimension(mapvalue_dim_0, &
+ mapvalue_dim_1), intent(in) :: mapvalue
 
   call yaml_map( &
     mapname, &
@@ -1118,35 +1042,36 @@ subroutine bind_yaml_map_rm( &
 end subroutine bind_yaml_map_rm
 
 subroutine bind_yaml_map_im( &
-    mapname_len, &
     mapname, &
+    mapname_len, &
+    mapvalue, &
     mapvalue_dim_0, &
     mapvalue_dim_1, &
-    mapvalue, &
-    label_len, &
     label, &
-    advance_len, &
+    label_len, &
     advance, &
+    advance_len, &
     unit, &
-    fmt_len, &
-    fmt)
+    fmt, &
+    fmt_len)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), intent(in) :: mapname
-  integer, intent(in) :: mapvalue_dim_0
-  integer, intent(in) :: mapvalue_dim_1
-  integer(kind = f_integer), dimension(mapvalue_dim_0, mapvalue_dim_1), intent(in) :: mapvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: mapname_len
+  integer(kind = f_long), intent(in) :: mapvalue_dim_0
+  integer(kind = f_long), intent(in) :: mapvalue_dim_1
+  integer(kind = f_long), intent(in) :: label_len
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
-  integer, intent(in) :: fmt_len
+  integer(kind = f_long), intent(in) :: fmt_len
+  character(len = mapname_len), intent(in) :: mapname
+  character(len = label_len), optional, intent(in) :: label
+  character(len = advance_len), optional, intent(in) :: advance
   character(len = fmt_len), optional, intent(in) :: fmt
+  integer(kind = f_integer), dimension(mapvalue_dim_0, &
+ mapvalue_dim_1), intent(in) :: mapvalue
 
   call yaml_map( &
     mapname, &
@@ -1157,78 +1082,40 @@ subroutine bind_yaml_map_im( &
     fmt)
 end subroutine bind_yaml_map_im
 
-subroutine bind_yaml_map_lm( &
-    mapname_len, &
-    mapname, &
-    mapvalue_dim_0, &
-    mapvalue_dim_1, &
-    mapvalue, &
-    label_len, &
-    label, &
-    advance_len, &
-    advance, &
-    unit, &
-    fmt_len, &
-    fmt)
-  use dictionaries
-  use yaml_strings
-  use f_precisions
-  use yaml_output
-  implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), intent(in) :: mapname
-  integer, intent(in) :: mapvalue_dim_0
-  integer, intent(in) :: mapvalue_dim_1
-  logical, dimension(mapvalue_dim_0, mapvalue_dim_1), intent(in) :: mapvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
-  integer, optional, intent(in) :: unit
-  integer, intent(in) :: fmt_len
-  character(len = fmt_len), optional, intent(in) :: fmt
-
-  call yaml_map( &
-    mapname, &
-    mapvalue, &
-    label, &
-    advance, &
-    unit, &
-    fmt)
-end subroutine bind_yaml_map_lm
-
 subroutine bind_yaml_map_dt( &
-    mapname_len, &
     mapname, &
+    mapname_len, &
+    mapvalue, &
     mapvalue_dim_0, &
     mapvalue_dim_1, &
     mapvalue_dim_2, &
-    mapvalue, &
-    label_len, &
     label, &
-    advance_len, &
+    label_len, &
     advance, &
+    advance_len, &
     unit, &
-    fmt_len, &
-    fmt)
+    fmt, &
+    fmt_len)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: mapname_len
-  character(len = mapname_len), intent(in) :: mapname
-  integer, intent(in) :: mapvalue_dim_0
-  integer, intent(in) :: mapvalue_dim_1
-  integer, intent(in) :: mapvalue_dim_2
-  real(kind = f_double), dimension(mapvalue_dim_0, mapvalue_dim_1, mapvalue_dim_2), intent(in) :: mapvalue
-  integer, intent(in) :: label_len
-  character(len = label_len), optional, intent(in) :: label
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: mapname_len
+  integer(kind = f_long), intent(in) :: mapvalue_dim_0
+  integer(kind = f_long), intent(in) :: mapvalue_dim_1
+  integer(kind = f_long), intent(in) :: mapvalue_dim_2
+  integer(kind = f_long), intent(in) :: label_len
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
-  integer, intent(in) :: fmt_len
+  integer(kind = f_long), intent(in) :: fmt_len
+  character(len = mapname_len), intent(in) :: mapname
+  character(len = label_len), optional, intent(in) :: label
+  character(len = advance_len), optional, intent(in) :: advance
   character(len = fmt_len), optional, intent(in) :: fmt
+  real(kind = f_double), dimension(mapvalue_dim_0, &
+ mapvalue_dim_1, &
+ mapvalue_dim_2), intent(in) :: mapvalue
 
   call yaml_map( &
     mapname, &
@@ -1259,8 +1146,8 @@ subroutine bind_yaml_warning_str( &
 end subroutine bind_yaml_warning_str
 
 subroutine bind_yaml_warning_c( &
-    message_len, &
     message, &
+    message_len, &
     level, &
     unit)
   use dictionaries
@@ -1268,10 +1155,10 @@ subroutine bind_yaml_warning_c( &
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: message_len
-  character(len = message_len), intent(in) :: message
+  integer(kind = f_long), intent(in) :: message_len
   integer, optional, intent(in) :: level
   integer, optional, intent(in) :: unit
+  character(len = message_len), intent(in) :: message
 
   call yaml_warning( &
     message, &
@@ -1281,11 +1168,11 @@ end subroutine bind_yaml_warning_c
 
 subroutine bind_yaml_comment_str( &
     message, &
-    advance_len, &
     advance, &
+    advance_len, &
     unit, &
-    hfill_len, &
     hfill, &
+    hfill_len, &
     tabbing)
   use dictionaries
   use yaml_strings
@@ -1293,12 +1180,12 @@ subroutine bind_yaml_comment_str( &
   use yaml_output
   implicit none
   type(f_string), intent(in) :: message
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
-  integer, intent(in) :: hfill_len
-  character(len = hfill_len), optional, intent(in) :: hfill
+  integer(kind = f_long), intent(in) :: hfill_len
   integer, optional, intent(in) :: tabbing
+  character(len = advance_len), optional, intent(in) :: advance
+  character(len = hfill_len), optional, intent(in) :: hfill
 
   call yaml_comment( &
     message, &
@@ -1309,27 +1196,27 @@ subroutine bind_yaml_comment_str( &
 end subroutine bind_yaml_comment_str
 
 subroutine bind_yaml_comment_c( &
-    message_len, &
     message, &
-    advance_len, &
+    message_len, &
     advance, &
+    advance_len, &
     unit, &
-    hfill_len, &
     hfill, &
+    hfill_len, &
     tabbing)
   use dictionaries
   use yaml_strings
   use f_precisions
   use yaml_output
   implicit none
-  integer, intent(in) :: message_len
-  character(len = message_len), intent(in) :: message
-  integer, intent(in) :: advance_len
-  character(len = advance_len), optional, intent(in) :: advance
+  integer(kind = f_long), intent(in) :: message_len
+  integer(kind = f_long), intent(in) :: advance_len
   integer, optional, intent(in) :: unit
-  integer, intent(in) :: hfill_len
-  character(len = hfill_len), optional, intent(in) :: hfill
+  integer(kind = f_long), intent(in) :: hfill_len
   integer, optional, intent(in) :: tabbing
+  character(len = message_len), intent(in) :: message
+  character(len = advance_len), optional, intent(in) :: advance
+  character(len = hfill_len), optional, intent(in) :: hfill
 
   call yaml_comment( &
     message, &

@@ -1,0 +1,760 @@
+#ifndef F_UTILS_H
+#define F_UTILS_H
+
+#include "futile_cst.h"
+#include "YamlStrings"
+
+namespace Futile {
+
+class FDumpBuffer
+{
+public:
+
+  F_DEFINE_TYPE(f_dump_buffer);
+  operator f90_f_dump_buffer*() { return F_TYPE(mFDumpBuffer); };
+  operator const f90_f_dump_buffer*() const { return F_TYPE(mFDumpBuffer); };
+  operator f90_f_dump_buffer_pointer*() { return &mFDumpBuffer; };
+  FDumpBuffer(f90_f_dump_buffer_pointer other) : mFDumpBuffer(other) {};
+
+  FDumpBuffer(const FDumpBuffer& other);
+
+  FDumpBuffer(const char* buf,
+    int ipos);
+
+  ~FDumpBuffer(void);
+
+  FDumpBuffer(void);
+
+private:
+  f90_f_dump_buffer_pointer mFDumpBuffer;
+
+};
+
+class FNoneObject
+{
+public:
+
+  F_DEFINE_TYPE(f_none_object);
+  operator f90_f_none_object*() { return F_TYPE(mFNoneObject); };
+  operator const f90_f_none_object*() const { return F_TYPE(mFNoneObject); };
+  operator f90_f_none_object_pointer*() { return &mFNoneObject; };
+  FNoneObject(f90_f_none_object_pointer other) : mFNoneObject(other) {};
+
+  FNoneObject(const FNoneObject& other);
+
+  FNoneObject(const char* none);
+
+  ~FNoneObject(void);
+
+  FNoneObject(void);
+
+private:
+  f90_f_none_object_pointer mFNoneObject;
+
+};
+
+class FProgressBar
+{
+public:
+
+  F_DEFINE_TYPE(f_progress_bar);
+  operator f90_f_progress_bar*() { return F_TYPE(mFProgressBar); };
+  operator const f90_f_progress_bar*() const { return F_TYPE(mFProgressBar); };
+  operator f90_f_progress_bar_pointer*() { return &mFProgressBar; };
+  FProgressBar(f90_f_progress_bar_pointer other) : mFProgressBar(other) {};
+
+  FProgressBar(const FProgressBar& other);
+
+  FProgressBar(const char message[90],
+    int ncall,
+    int nstep,
+    size_t t0);
+
+  ~FProgressBar(void);
+
+  FProgressBar(const int (*nstep) = nullptr);
+
+  void update_progress_bar(int istep);
+
+private:
+  f90_f_progress_bar_pointer mFProgressBar;
+
+};
+
+size_t f_time(void);
+
+bool f_tty(int unit);
+
+int f_get_free_unit(const int (*unit) = nullptr);
+
+int f_getpid(void);
+
+void f_utils_errors(void);
+
+void f_pause(int sec);
+
+void f_utils_recl(int unt,
+    int recl_max,
+    int& recl);
+
+void f_file_exists(const char* file,
+    bool& exists);
+
+void f_close(int unit);
+
+void f_file_unit(const char* file,
+    int& unit);
+
+void f_mkdir(const char* dir,
+    char* path,
+    size_t path_len);
+
+void f_delete_file(const char* file);
+
+void f_move_file(const char* src,
+    const char* dest);
+
+void f_system(const char* command);
+
+void f_rewind(int unit);
+
+void f_open_file(int& unit,
+    const char* file,
+    const char (*status) = nullptr,
+    const char (*position) = nullptr,
+    const char (*action) = nullptr,
+    const bool (*binary) = nullptr);
+
+void f_diff(size_t n,
+    int* a_add,
+    int* b_add,
+    int& diff);
+
+void f_diff(size_t n,
+    const int* a,
+    size_t a_dim_0,
+    size_t a_dim_1,
+    const int* b,
+    size_t b_dim_0,
+    int& diff);
+
+void f_diff(size_t n,
+    const int* a,
+    size_t a_dim_0,
+    size_t a_dim_1,
+    size_t a_dim_2,
+    const int* b,
+    size_t b_dim_0,
+    int& diff);
+
+void f_diff(size_t n,
+    const int* a,
+    size_t a_dim_0,
+    size_t a_dim_1,
+    const int* b,
+    size_t b_dim_0,
+    size_t b_dim_1,
+    int& diff);
+
+void f_diff(size_t n,
+    const int* a,
+    size_t a_dim_0,
+    const int* b,
+    size_t b_dim_0,
+    int& diff);
+
+void f_diff(size_t n,
+    const int* a,
+    size_t a_dim_0,
+    const int* b,
+    size_t b_dim_0,
+    size_t b_dim_1,
+    int& diff);
+
+void f_diff(size_t n,
+    long* a_add,
+    long* b_add,
+    long& diff);
+
+void f_diff(size_t n,
+    const long* a,
+    size_t a_dim_0,
+    size_t a_dim_1,
+    const long* b,
+    size_t b_dim_0,
+    long& diff);
+
+void f_diff(size_t n,
+    const long* a,
+    size_t a_dim_0,
+    size_t a_dim_1,
+    const long* b,
+    size_t b_dim_0,
+    size_t b_dim_1,
+    long& diff);
+
+void f_diff(size_t n,
+    const long* a,
+    size_t a_dim_0,
+    const long* b,
+    size_t b_dim_0,
+    long& diff);
+
+void f_diff(size_t n,
+    const long* a,
+    size_t a_dim_0,
+    const long* b,
+    size_t b_dim_0,
+    size_t b_dim_1,
+    long& diff);
+
+void f_diff(size_t n,
+    float* a_add,
+    float* b_add,
+    float& diff);
+
+void f_diff(size_t n,
+    double* a_add,
+    double* b_add,
+    double& diff);
+
+void f_diff(size_t n,
+    const double* a,
+    size_t a_dim_0,
+    const double* b,
+    size_t b_dim_0,
+    double& diff,
+    size_t (*ind) = nullptr);
+
+void f_diff(size_t n,
+    const double* a,
+    size_t a_dim_0,
+    size_t a_dim_1,
+    const double* b,
+    size_t b_dim_0,
+    size_t b_dim_1,
+    size_t b_dim_2,
+    double& diff);
+
+void f_diff(size_t n,
+    const double* a,
+    size_t a_dim_0,
+    size_t a_dim_1,
+    const double* b,
+    size_t b_dim_0,
+    double& diff);
+
+void f_diff(size_t n,
+    const double* a,
+    size_t a_dim_0,
+    size_t a_dim_1,
+    size_t a_dim_2,
+    const double* b,
+    size_t b_dim_0,
+    double& diff);
+
+void f_diff(size_t n,
+    double& a,
+    const double* b,
+    size_t b_dim_0,
+    double& diff);
+
+void f_diff(size_t n,
+    const double* a,
+    size_t a_dim_0,
+    size_t a_dim_1,
+    const double* b,
+    size_t b_dim_0,
+    size_t b_dim_1,
+    double& diff);
+
+void f_diff(size_t n,
+    const double* a,
+    size_t a_dim_0,
+    size_t a_dim_1,
+    size_t a_dim_2,
+    const double* b,
+    size_t b_dim_0,
+    size_t b_dim_1,
+    size_t b_dim_2,
+    double& diff);
+
+void f_diff(size_t n,
+    const double* a,
+    size_t a_dim_0,
+    const double* b,
+    size_t b_dim_0,
+    size_t b_dim_1,
+    double& diff);
+
+/* void f_diff(size_t n); */
+
+void f_diff(size_t n,
+    const char* a,
+    const int* b,
+    size_t b_dim_0,
+    int& diff);
+
+void f_diff(size_t n,
+    const char* a,
+    const size_t* b,
+    size_t b_dim_0,
+    size_t& diff);
+
+void f_diff(size_t n,
+    size_t& a,
+    const size_t* b,
+    size_t b_dim_0,
+    size_t& diff);
+
+void f_diff(size_t n,
+    int& a,
+    const int* b,
+    size_t b_dim_0,
+    int& diff);
+
+size_t f_sizeof(const int* datatype,
+    size_t datatype_dim_0);
+
+size_t f_sizeof(const int* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1);
+
+size_t f_sizeof(const int* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2);
+
+size_t f_sizeof(const int* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3);
+
+size_t f_sizeof(const int* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3,
+    size_t datatype_dim_4);
+
+size_t f_sizeof(const size_t* datatype,
+    size_t datatype_dim_0);
+
+size_t f_sizeof(const size_t* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1);
+
+size_t f_sizeof(const size_t* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2);
+
+size_t f_sizeof(const size_t* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3);
+
+size_t f_sizeof(const size_t* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3,
+    size_t datatype_dim_4);
+
+/* void f_sizeof(void); */
+
+/* void f_sizeof(void); */
+
+/* void f_sizeof(void); */
+
+/* void f_sizeof(void); */
+
+/* void f_sizeof(void); */
+
+/* void f_sizeof(void); */
+
+/* void f_sizeof(void); */
+
+size_t f_sizeof(const double* datatype,
+    size_t datatype_dim_0);
+
+size_t f_sizeof(const double* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1);
+
+size_t f_sizeof(const double* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2);
+
+size_t f_sizeof(const double* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3);
+
+size_t f_sizeof(const double* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3,
+    size_t datatype_dim_4);
+
+size_t f_sizeof(const double* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3,
+    size_t datatype_dim_4,
+    size_t datatype_dim_5);
+
+size_t f_sizeof(const double* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3,
+    size_t datatype_dim_4,
+    size_t datatype_dim_5,
+    size_t datatype_dim_6);
+
+size_t f_sizeof(const float* datatype,
+    size_t datatype_dim_0);
+
+size_t f_sizeof(const float* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1);
+
+size_t f_sizeof(const float* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2);
+
+size_t f_sizeof(const float* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3);
+
+size_t f_sizeof(const float* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3,
+    size_t datatype_dim_4);
+
+size_t f_sizeof(const char* datatype);
+
+/* void f_sizeof(int ln); */
+
+/* void f_sizeof(int ln); */
+
+/* void f_sizeof(void); */
+
+/* void f_sizeof(void); */
+
+/* void f_sizeof(void); */
+
+/* void f_sizeof(void); */
+
+/* void f_sizeof(void); */
+
+size_t f_size(int datatype);
+
+size_t f_size(const int* datatype,
+    size_t datatype_dim_0);
+
+size_t f_size(const int* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1);
+
+size_t f_size(const int* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2);
+
+size_t f_size(const int* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3);
+
+size_t f_size(const int* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3,
+    size_t datatype_dim_4);
+
+size_t f_size(const size_t* datatype,
+    size_t datatype_dim_0);
+
+size_t f_size(const size_t* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1);
+
+size_t f_size(const size_t* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2);
+
+size_t f_size(const size_t* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3);
+
+size_t f_size(const size_t* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3,
+    size_t datatype_dim_4);
+
+/* void f_size(void); */
+
+/* void f_size(void); */
+
+/* void f_size(void); */
+
+/* void f_size(void); */
+
+/* void f_size(void); */
+
+/* void f_size(void); */
+
+/* void f_size(void); */
+
+size_t f_size(double datatype);
+
+size_t f_size(const double* datatype,
+    size_t datatype_dim_0);
+
+size_t f_size(const double* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1);
+
+size_t f_size(const double* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2);
+
+size_t f_size(const double* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3);
+
+size_t f_size(const double* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3,
+    size_t datatype_dim_4);
+
+size_t f_size(const double* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3,
+    size_t datatype_dim_4,
+    size_t datatype_dim_5);
+
+size_t f_size(const double* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3,
+    size_t datatype_dim_4,
+    size_t datatype_dim_5,
+    size_t datatype_dim_6);
+
+size_t f_size(const float* datatype,
+    size_t datatype_dim_0);
+
+size_t f_size(const float* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1);
+
+size_t f_size(const float* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2);
+
+size_t f_size(const float* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3);
+
+size_t f_size(const float* datatype,
+    size_t datatype_dim_0,
+    size_t datatype_dim_1,
+    size_t datatype_dim_2,
+    size_t datatype_dim_3,
+    size_t datatype_dim_4);
+
+size_t f_size(const char* datatype);
+
+/* void f_size(int ln); */
+
+/* void f_size(void); */
+
+/* void f_size(void); */
+
+/* void f_size(void); */
+
+/* void f_size(void); */
+
+/* void f_size(void); */
+
+void f_zero(char* str,
+    size_t str_len);
+
+void f_zero(size_t& val);
+
+void f_zero(int& val);
+
+void f_zero(float& val);
+
+void f_zero(double& val);
+
+void f_zero(bool& val);
+
+/* void f_zero(void); */
+
+void f_zero(float* da,
+    size_t da_dim_0);
+
+void f_zero(int n,
+    double& da);
+
+void f_zero(double* da,
+    size_t da_dim_0);
+
+void f_zero(double* da,
+    size_t da_dim_0,
+    size_t da_dim_1);
+
+void f_zero(double* da,
+    size_t da_dim_0,
+    size_t da_dim_1,
+    size_t da_dim_2);
+
+void f_zero(double* da,
+    size_t da_dim_0,
+    size_t da_dim_1,
+    size_t da_dim_2,
+    size_t da_dim_3);
+
+void f_zero(double* da,
+    size_t da_dim_0,
+    size_t da_dim_1,
+    size_t da_dim_2,
+    size_t da_dim_3,
+    size_t da_dim_4);
+
+void f_zero(double* da,
+    size_t da_dim_0,
+    size_t da_dim_1,
+    size_t da_dim_2,
+    size_t da_dim_3,
+    size_t da_dim_4,
+    size_t da_dim_5);
+
+void f_zero(double* da,
+    size_t da_dim_0,
+    size_t da_dim_1,
+    size_t da_dim_2,
+    size_t da_dim_3,
+    size_t da_dim_4,
+    size_t da_dim_5,
+    size_t da_dim_6);
+
+void f_zero(int n,
+    int& da);
+
+void f_zero(int* da,
+    size_t da_dim_0);
+
+void f_zero(int* da,
+    size_t da_dim_0,
+    size_t da_dim_1);
+
+void f_zero(int* da,
+    size_t da_dim_0,
+    size_t da_dim_1,
+    size_t da_dim_2);
+
+void f_zero(int n,
+    size_t& da);
+
+void f_zero(size_t* da,
+    size_t da_dim_0);
+
+void f_zero(size_t* da,
+    size_t da_dim_0,
+    size_t da_dim_1);
+
+void f_zero(size_t* da,
+    size_t da_dim_0,
+    size_t da_dim_1,
+    size_t da_dim_2);
+
+void f_increment(int& i,
+    const int (*inc) = nullptr);
+
+void f_humantime(char out_time[95],
+    size_t ns,
+    const bool (*short_bn) = nullptr);
+
+void f_humantime(char out_time[95],
+    double ns,
+    const bool (*short_bn) = nullptr);
+
+void f_assert(bool condition,
+    const char* id,
+    const int (*err_id) = nullptr,
+    const char (*err_name) = nullptr);
+
+void f_assert(bool condition,
+    const FString& id,
+    const int (*err_id) = nullptr,
+    const char (*err_name) = nullptr);
+
+void f_assert(double condition,
+    const char* id,
+    const int (*err_id) = nullptr,
+    const char (*err_name) = nullptr,
+    const double (*tol) = nullptr);
+
+void f_savetxt(const char* file,
+    const double* data,
+    size_t data_dim_0,
+    size_t data_dim_1);
+
+bool f_get_option(bool default_bn,
+    const bool (*opt) = nullptr);
+
+void assignment(int& val,
+    const FNoneObject& nl);
+
+void assignment(float& val,
+    const FNoneObject& nl);
+
+void assignment(double& val,
+    const FNoneObject& nl);
+
+/* void assignment(void); */
+
+/* void assignment(void); */
+
+/* void assignment(void); */
+
+void assignment(bool& val,
+    const FNoneObject& nl);
+
+
+}
+#endif
