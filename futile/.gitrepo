@@ -4,9 +4,9 @@
 ; git-subrepo command. See https://github.com/git-commands/git-subrepo#readme
 ;
 [subrepo]
-	remote = git@gitlab.com:l_sim/futile.git
+	remote = ../futile/
 	branch = devel
-	commit = 5163ab2c12c439453d4995b4f1457b76a3b5acb9
+	commit = b2b9c9290e1be747825d90a182b7700d7d78492f
 	method = merge
 	cmdver = 0.4.0
-	parent = 2920c0d1ea951a6c93014dcc3a8865c6fa96ab67
+	parent = 2ffc0744f6a611538040a34bad428aad396401d5
