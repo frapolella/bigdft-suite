@@ -40,7 +40,7 @@ def load(archive):
         f = open(join(tmpdir, attr+'.json'), 'r')
         try:
             value = yaml.load(f, Loader=yaml.CLoader)
-        except Exception as e:
+        except Exception:
             value = yaml.load(f)
         setattr(sys, '_'+attr, value)
         f.close()
