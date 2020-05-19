@@ -173,7 +173,7 @@ module multipole
 
 
     !> Calculate the external potential arising from the multipoles of the charge density
-    !! LG: this routine should nt be written like that. Too many conditional branches connected together.
+    !! LG: this routine should not be written like that. Too many conditional branches connected together.
     !! Difficult to read, to optimize, to debug and to maintain.
     subroutine potential_from_charge_multipoles(iproc, nproc, at, denspot, ep, &
                shift, &
@@ -2234,7 +2234,7 @@ module multipole
 
     subroutine multipole_analysis_driver_new(iproc, nproc, comm, lmax, ixc, smmd, smats, smatm, smatl, &
                ovrlp, ham, kernel, rxyz, method, do_ortho, projectormode, &
-               calculate_multipole_matrices, do_check, write_multipole_matrices_mode, centers_auto, &
+               calculate_multipole_matrices, do_check, write_multipole_matrices_mode, write_matmul, centers_auto, &
                auxs, nphi, lphi, nphir, hgrids, orbs, collcom, collcom_sr, &
                lzd, at, denspot, orthpar, shift, multipole_matrix_in, ice_obj, filename, &
                multipole_centers)
@@ -2278,6 +2278,7 @@ module multipole
       logical,intent(in) :: calculate_multipole_matrices, do_check
       logical,intent(in) :: centers_auto
       integer,intent(in) :: write_multipole_matrices_mode
+      logical, intent(in) :: write_matmul
       type(linmat_auxiliary),intent(in),optional :: auxs
       integer,intent(in),optional :: nphi, nphir
       real(kind=8),dimension(:),intent(in),optional :: lphi
@@ -2637,7 +2638,7 @@ module multipole
                       matname = 'mpmat_'//trim(lname)//'_'//trim(mname)
                       call write_sparse_matrix(sparse_format, iproc, nproc, bigdft_mpi%mpi_comm, &
                            smats, multipole_matrix, &
-                           filename=trim(filename//matname))
+                           filename=trim(filename//matname), write_matmul=write_matmul)
                   end if
               else
                   call f_memcpy(src=multipole_matrix_in(m,l)%matrix_compr, dest=multipole_matrix%matrix_compr)
@@ -6465,7 +6466,7 @@ END SUBROUTINE calculate_dipole_moment
 
     subroutine calculate_and_write_multipole_matrices(iproc, nproc, nphi, nphir, lphi, hgrids, &
                orbs, collcom, lzd, smmd, smats, auxs, rxyz, shift, centers_auto, filename, &
-               write_multipole_matrices_mode, multipole_centers)
+               write_multipole_matrices_mode, write_matmul, multipole_centers)
       use module_types, only: orbitals_data, comms_linear, local_zone_descriptors, linmat_auxiliary
       use sparsematrix_base, only: sparse_matrix, matrices, assignment(=), matrices_null, &
                                    sparsematrix_malloc_ptr, SPARSE_TASKGROUP, sparse_matrix_metadata, &
@@ -6490,6 +6491,7 @@ END SUBROUTINE calculate_dipole_moment
       logical,intent(in) :: centers_auto
       character(len=*),intent(in) :: filename
       integer,intent(in) :: write_multipole_matrices_mode
+      logical, intent(in) :: write_matmul
       real(kind=8),dimension(:,:),pointer,intent(in),optional :: multipole_centers
 
       ! Local variables
@@ -6550,7 +6552,7 @@ END SUBROUTINE calculate_dipole_moment
               matname = 'mpmat_'//trim(lname)//'_'//trim(mname)
               call write_sparse_matrix(sparse_format, iproc, nproc, bigdft_mpi%mpi_comm, &
                    smats, multipole_matrix, &
-                   filename=trim(filename//matname))
+                   filename=trim(filename//matname), write_matmul=write_matmul)
            end do
        end do
 

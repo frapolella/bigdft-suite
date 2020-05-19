@@ -1995,7 +1995,7 @@ module io
 
     !> Write Hamiltonian, overlap and kernel matrices in tmb basis
     subroutine write_linear_matrices(iproc,nproc,comm,imethod_overlap,filename,iformat,tmb,at,rxyz,norder_taylor, &
-               calculate_onsite_overlap, write_SminusonehalfH)
+               calculate_onsite_overlap,write_SminusonehalfH,write_matmul)
       use module_types
       use module_base
       use yaml_output
@@ -2016,7 +2016,7 @@ module io
       type(DFT_wavefunction), intent(inout) :: tmb
       type(atoms_data), intent(in) :: at
       real(gp),dimension(3,at%astruct%nat),intent(in) :: rxyz
-      logical,intent(in) :: calculate_onsite_overlap, write_SminusonehalfH
+      logical,intent(in) :: calculate_onsite_overlap, write_SminusonehalfH, write_matmul
       !local variables
       logical :: binary
       integer :: ispin, iorb, jorb, iat, jat,unitm
@@ -2060,7 +2060,7 @@ module io
 
       if (write_sparse) then
           call write_sparse_matrix(sparse_format, iproc, nproc, bigdft_mpi%mpi_comm, &
-               tmb%linmat%smat(2), tmb%linmat%ham_, trim(filename//'hamiltonian_sparse'))
+               tmb%linmat%smat(2), tmb%linmat%ham_, trim(filename//'hamiltonian_sparse'), write_matmul)
       end if
 
       if (write_matrixmarket) then
@@ -2076,7 +2076,7 @@ module io
 
       if (write_sparse) then
           call write_sparse_matrix(sparse_format, iproc, nproc, bigdft_mpi%mpi_comm, &
-               tmb%linmat%smat(1), tmb%linmat%ovrlp_, filename//'overlap_sparse')
+               tmb%linmat%smat(1), tmb%linmat%ovrlp_, trim(filename//'overlap_sparse'), write_matmul)
       end if
 
       if (write_matrixmarket) then
@@ -2092,7 +2092,7 @@ module io
 
       if (write_sparse) then
           call write_sparse_matrix(sparse_format, iproc, nproc, bigdft_mpi%mpi_comm, &
-               tmb%linmat%smat(3), tmb%linmat%kernel_, filename//'density_kernel_sparse')
+               tmb%linmat%smat(3), tmb%linmat%kernel_, trim(filename//'density_kernel_sparse'), write_matmul)
       end if
 
       if (write_matrixmarket) then
@@ -2207,7 +2207,7 @@ module io
 
           if (write_sparse) then
               call write_sparse_matrix(sparse_format, iproc, nproc, bigdft_mpi%mpi_comm, &
-                   tmb%linmat%smat(1), SminusonehalfH(1), filename//'SminusonehalfH_sparse')
+                   tmb%linmat%smat(1), SminusonehalfH(1), filename//'SminusonehalfH_sparse', write_matmul)
           end if
 
           if (write_matrixmarket) then

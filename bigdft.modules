@@ -19,7 +19,11 @@
   <repository type="tarball" name="ntpoly" href="https://github.com/william-dawson/NTPoly/archive/"/>
   <repository type="tarball" name="openbabel" href="https://github.com/openbabel/openbabel/archive/"/>
   <repository type="tarball" name="eigen3" href="http://bitbucket.org/eigen/eigen/get/"/>
+  <repository type="tarball" name="rdkit" href="https://github.com/rdkit/rdkit/archive/"/>
+  <repository type="tarball" name="boost" href="https://dl.bintray.com/boostorg/release/1.72.0/source/"/>
+  <repository type="tarball" name="biopython" href="http://biopython.org/DIST/"/>
   <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/>
+  <repository type="git" name="openmm" href="https://github.com/openmm/" />
   <repository type="git" name="sphinx" href="https://github.com/rowanG077/"/>
   <repository type="git" name="esl" href="https://gitlab.e-cam2020.eu/esl/"/>
   <repository type="git" name="ninja" href="https://github.com/ninja-build/ninja/releases/tag/v1.0.0/"/>
@@ -271,9 +275,33 @@
             version="3.3.2">
     <patch file="cmake3.3.2.patch" />
     </branch>
-    <!-- <cmakeargs value="-DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER_ENV_VAR=CC -DCMAKE_CXX_COMPILER_ENV_VAR=CXX -DCMAKE_MAKE_PROGRAM=cat"/> -->
   </autotools>
 
+  <cmake id="openmm" use-ninja="no">
+    <branch repo="openmm" module="openmm" />
+    <dependencies>
+      <dep package="doxygen"/>
+      <dep package="swig"/>
+    </dependencies>
+  </cmake>
+
+  <cmake id="rdkit" use-ninja="no">
+    <branch repo="rdkit" module="Release_2020_03_1.tar.gz" version="2020.03.1"
+      checkoutdir="rdkit" />
+    <dependencies>
+      <dep package="swig"/>
+    </dependencies>
+    <cmakeargs value="-DPYTHON_EXECUTABLE=python3"/> <!-- -DRDK_INSTALL_INTREE=OFF"/-->
+  </cmake>
+
+  <autotools id="boost" autogen-sh="bootstrap.sh"
+          autogen-template="%(srcdir)s/%(autogen-sh)s --prefix=%(prefix)s --with-libraries=python,serialization"
+          makeargs='|| ./b2 install'
+          supports-non-srcdir-builds='no'
+          force-non-srcdir-builds='no' skip-install='yes'>
+    <branch repo="boost" module="boost_1_72_0.tar.bz2" version="1.72.0"
+      checkoutdir="boost" />
+  </autotools>
 
 
   <cmake id="simgrid" use-ninja="no">
@@ -295,11 +323,20 @@
     </branch>
   </distutils>
 
+  <distutils id="biopython">
+    <branch repo="biopython" module="biopython-1.76.tar.gz" version="1.76" checkoutdir="biopython">
+    </branch>
+  </distutils>
+
+
   <distutils id="PyBigDFT">
     <branch repo="local" module="PyBigDFT-0.1.tar.gz" version="0.1" checkoutdir="PyBigDFT"/>
     <dependencies>
       <if condition-set="babel">
         <dep package="openbabel"/>
+      </if>
+      <if condition-set="bio">
+        <dep package="biopython"/>
       </if>
       <dep package="PyYAML"/>
     </dependencies>
@@ -315,10 +352,25 @@
 
   <metamodule id="upstream-suite">
     <dependencies>
-      <dep package="v_sim-dev"/>
-      <dep package="openbabel"/>
+      <if condition-set="vsim">
+        <dep package="v_sim-dev"/>
+      </if>
       <dep package="libxc"/>
+      <dep package="GaIn"/>
       <dep package="PyYAML"/>
+      <if condition-set="simulation">
+        <dep package="simgrid-dev"/>
+      </if>
+      <if condition-set="devdoc">
+        <dep package="sphinx-fortran"/>
+      </if>
+      <if condition-set="babel">
+        <dep package="openbabel"/>
+      </if>
+      <if condition-set="ntpoly">
+        <dep package="ntpoly"/>
+        <dep package="bigpoly"/>
+      </if>
     </dependencies>
   </metamodule>
 
@@ -328,6 +380,14 @@
       <dep type="path" name="intltool-extract"/>
     </systemdependencies>
   </systemmodule>
+
+  <systemmodule id="doxygen">
+    <branch repo="system"/>
+    <systemdependencies>
+      <dep type="path" name="doxygen"/>
+    </systemdependencies>
+  </systemmodule>
+
 
   <systemmodule id="libglu1-mesa-dev">
     <branch repo="system"/>

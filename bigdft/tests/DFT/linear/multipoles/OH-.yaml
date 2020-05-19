@@ -41,6 +41,7 @@
    charge_multipoles: 1
    calc_dipole: yes
    calc_quadrupole: yes
+   output_matmul: yes
  lin_basis:
    nit: 8
    idsx: 8

@@ -564,7 +564,7 @@ module orthonormalization
     subroutine orthoconstraintNonorthogonal(iproc, nproc, lzd, npsidim_orbs, npsidim_comp, orbs, collcom, orthpar, ice_obj, &
                correction_orthoconstraint, linmat, lphi, lhphi, lagmat, lagmat_aux, lagmat_, psit_c, psit_f, &
                hpsit_c, hpsit_f, hpsit_c_orig, hpsit_f_orig, &
-               can_use_transposed, overlap_calculated, calculate_inverse, norder_taylor, max_inversion_error, &
+               can_use_transposed, overlap_calculated, inverse_allocated, calculate_inverse, norder_taylor, max_inversion_error, &
                npsidim_orbs_small, lzd_small, hpsi_noprecond, wt_philarge, wt_hphi, trH_direct)
       use module_base
       use module_types
@@ -606,6 +606,7 @@ module orthonormalization
       real(kind=8),dimension(7*collcom%ndimind_f),intent(in) :: hpsit_f_orig
       real(kind=8),dimension(:),pointer :: psit_c, psit_f
       logical,intent(inout) :: can_use_transposed, overlap_calculated
+      logical, intent(in) :: inverse_allocated
       type(linear_matrices),intent(inout) :: linmat ! change to ovrlp and inv_ovrlp, and use inv_ovrlp instead of denskern
       logical,intent(in) :: calculate_inverse
       integer,intent(inout) :: norder_taylor
@@ -641,27 +642,6 @@ module orthonormalization
       !!inv_ovrlp_(1) = matrices_null()
       !!inv_ovrlp_(1)%matrix_compr = sparsematrix_malloc_ptr(linmat%smat(3),iaction=SPARSE_FULL,id='inv_ovrlp_(1)%matrix_compr')
     
-      if (calculate_inverse) then
-          ! Invert the overlap matrix
-          if (iproc==0 .and. verbosity>0) call yaml_map('calculation of S^-1','direct calculation')
-          !!tmparr = sparsematrix_malloc(linmat%smat(1),iaction=SPARSE_FULL,id='tmparr')
-          !!call vcopy(linmat%smat(1)%nvctr*linmat%smat(1)%nspin, linmat%ovrlp_%matrix_compr(1), 1, tmparr(1), 1)
-          !!call extract_taskgroup_inplace(linmat%smat(1), linmat%ovrlp_)
-          power(1)=1
-          call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
-               norder_taylor, 1, power, -1, &
-               imode=1, ovrlp_smat=linmat%smat(1), inv_ovrlp_smat=linmat%smat(3), &
-               ovrlp_mat=linmat%ovrlp_, inv_ovrlp_mat=linmat%ovrlppowers_(3), &
-               verbosity=0, &
-               check_accur=norder_taylor<1000, max_error=max_error, mean_error=mean_error, &
-               ice_obj=ice_obj)
-          !!call vcopy(linmat%smat(1)%nvctr*linmat%smat(1)%nspin, tmparr(1), 1, linmat%ovrlp_%matrix_compr(1), 1)
-          !!call f_free(tmparr)
-          call check_taylor_order(iproc, mean_error, max_inversion_error, norder_taylor)
-      else
-          if (iproc==0 .and. verbosity>0) call yaml_map('calculation of S^-1','from memory')
-      end if
-    
       ! Gather together the data (has been posted in getLocalizedBasis
       ! LR: moved back to getLocalizedBasis, as it is already needed for the CDFT gradient
       !call transpose_localized(iproc, nproc, npsidim_orbs, orbs, collcom, &
@@ -684,7 +664,8 @@ module orthonormalization
     
 
       ! Calculate <phi_alpha|g_beta>
-      call calculate_overlap_transposed(iproc, nproc, orbs, collcom, psit_c, hpsit_c, psit_f, hpsit_f, lagmat, lagmat_aux, lagmat_)
+      call calculate_overlap_transposed(iproc, nproc, orbs, collcom, &
+           psit_c, hpsit_c, psit_f, hpsit_f, lagmat, lagmat_aux, lagmat_)
       !call gather_matrix_from_taskgroups_inplace(iproc, nproc, lagmat, lagmat_)
     
       lagmat_large = sparsematrix_malloc0(linmat%smat(3), iaction=SPARSE_TASKGROUP, id='lagmat_large')
@@ -698,7 +679,35 @@ module orthonormalization
       !!write(*,*) 'WARNING HERE: symmetrize commented!!!'
       call symmetrize_matrix(linmat%smat(3), 'minus', tmp_mat_compr, lagmat_large)
       !lagmat_large=-tmp_mat_compr
+      call f_free(tmp_mat_compr)
     
+    
+      if (.not. inverse_allocated) then
+         linmat%ovrlppowers_(3)%matrix_compr = &
+                sparsematrix_malloc_ptr(linmat%smat(3), iaction=SPARSE_TASKGROUP, id='linmat%ovrlppowers_(3)%matrix_compr')
+      end if
+
+      ! LR: this should already be coherent with inverse_allocated 
+      if (calculate_inverse) then
+          ! Invert the overlap matrix
+          if (iproc==0 .and. verbosity>0) call yaml_map('calculation of S^-1','direct calculation')
+          !!tmparr = sparsematrix_malloc(linmat%smat(1),iaction=SPARSE_FULL,id='tmparr')
+          !!call vcopy(linmat%smat(1)%nvctr*linmat%smat(1)%nspin, linmat%ovrlp_%matrix_compr(1), 1, tmparr(1), 1)
+          !!call extract_taskgroup_inplace(linmat%smat(1), linmat%ovrlp_)
+          power(1)=1
+          call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
+               norder_taylor, 1, power, -1, &
+               imode=1, ovrlp_smat=linmat%smat(1), inv_ovrlp_smat=linmat%smat(3), &
+               ovrlp_mat=linmat%ovrlp_, inv_ovrlp_mat=linmat%ovrlppowers_(3), &
+               verbosity=0, &
+               check_accur=norder_taylor<1000, max_error=max_error, mean_error=mean_error, &
+               ice_obj=ice_obj)
+          !!call vcopy(linmat%smat(1)%nvctr*linmat%smat(1)%nspin, tmparr(1), 1, linmat%ovrlp_%matrix_compr(1), 1)
+          !!call f_free(tmparr)
+          call check_taylor_order(iproc, mean_error, max_inversion_error, norder_taylor)
+      else
+          if (iproc==0 .and. verbosity>0) call yaml_map('calculation of S^-1','from memory')
+      end if
     
       ! Apply S^-1
       !!call sequential_acces_matrix_fast2(linmat%smat(3), linmat%ovrlppowers_(3)%matrix_compr, inv_ovrlp_seq)
@@ -715,14 +724,15 @@ module orthonormalization
           !!write(*,*) 'iproc, sum(inv_lagmatp)', iproc, sum(inv_lagmatp)
           !!call compress_matrix_distributed(iproc, nproc, linmat%smat(3), DENSE_MATMUL, &
           !!     inv_lagmatp, lagmat_large)
+          tmp_mat_compr = sparsematrix_malloc(linmat%smat(3),iaction=SPARSE_TASKGROUP,id='tmp_mat_compr')
           call f_memcpy(src=lagmat_large, dest=tmp_mat_compr)
           do ispin=1,linmat%smat(3)%nspin
               ist=(ispin-1)*linmat%smat(3)%nvctrp_tg+1
               call matrix_matrix_mult_wrapper(iproc, nproc, linmat%smat(3), &
                    linmat%ovrlppowers_(3)%matrix_compr(ist:), tmp_mat_compr(ist:), lagmat_large(ist:))
           end do
+          call f_free(tmp_mat_compr)
       end if
-      call f_free(tmp_mat_compr)
       if (data_strategy_main==SUBMATRIX) then
           call transform_sparse_matrix(iproc, linmat%smat(2), linmat%smat(3), SPARSE_TASKGROUP, 'large_to_small', &
                lmat_in=lagmat_large, smat_out=lagmat_%matrix_compr)
@@ -771,6 +781,10 @@ module orthonormalization
       !!     orbs, hphi_nococontra, hpsi_noprecond)
       ! END @NEW
     
+      if (.not. inverse_allocated) then
+         call f_free_ptr(linmat%ovrlppowers_(3)%matrix_compr)
+      end if
+
       !call deallocate_matrices(inv_ovrlp_(1))
       call f_free(hpsit_tmp_c)
       call f_free(hpsit_tmp_f)

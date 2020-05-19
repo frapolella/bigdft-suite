@@ -18,7 +18,7 @@ module get_basis
         gnrm_dynamic, min_gnrm_for_dynamic, can_use_ham, order_taylor, max_inversion_error, kappa_conv, &
         correction_co_contra, &
         precond_convol_workarrays, precond_workarrays, &
-        wt_philarge,  wt_hphi, wt_phi, fnrm, energs_work, frag_calc, reset_DIIS_history, &
+        wt_philarge,  wt_hphi, wt_phi, fnrm, energs_work, frag_calc, reset_DIIS_history, store_overlap_matrices, &
         cdft, input_frag, ref_frags, hphi_pspandkin, eproj, ekin)
       !
       ! Purpose:
@@ -86,7 +86,7 @@ module get_basis
       type(workarr_precond),dimension(tmb%orbs%norbp),intent(inout) :: precond_workarrays
       type(work_transpose),intent(inout) :: wt_philarge, wt_hphi, wt_phi
       type(work_mpiaccumulate),intent(inout) :: fnrm, energs_work
-      logical, intent(in) :: frag_calc, reset_DIIS_history
+      logical, intent(in) :: frag_calc, reset_DIIS_history, store_overlap_matrices
       !these must all be present together
       type(cdft_data),intent(inout),optional :: cdft
       type(fragmentInputParameters),optional,intent(in) :: input_frag
@@ -122,7 +122,7 @@ module get_basis
       integer,dimension(3) :: power
       real(kind=8),dimension(:,:),pointer :: weight_matrixp
       real(kind=8), dimension(:), pointer :: matrix_compr
-
+      logical :: renorm_kernel, allocate_shalf, calculate_shalf
     
       call f_routine(id='getLocalizedBasis')
     
@@ -138,9 +138,6 @@ module get_basis
       delta_energy_arr=f_malloc(nit_basis+6,id='delta_energy_arr')
       kernel_best=sparsematrix_malloc(tmb%linmat%smat(3),iaction=SPARSE_TASKGROUP,id='kernel_best')
       energy_diff=.false.
-    
-      ovrlp_old%matrix_compr = sparsematrix_malloc_ptr(tmb%linmat%smat(1), &
-                               iaction=SPARSE_TASKGROUP, id='ovrlp_old%matrix_compr')
     
       ! Allocate all local arrays.
       call allocateLocalArrays()
@@ -363,22 +360,41 @@ module get_basis
           if (iproc==0) then
               call yaml_map('Orthoconstraint',.true.)
           end if
-    
+  
+          ! LR: assume we need to calculate the inverse overlap unless specifically calculated below 
+          calculate_inverse = (target_function/=TARGET_FUNCTION_IS_HYBRID) .or. energy_increased
           !if (target_function==TARGET_FUNCTION_IS_HYBRID .and. .not.energy_increased) then
           ! Only need to renormalize the kernel if it is actually used.
           if (target_function==TARGET_FUNCTION_IS_HYBRID .or. target_function==TARGET_FUNCTION_IS_ENERGY) then
-              tmb%ham_descr%can_use_transposed=.false.
-              call f_memcpy(src=tmb%linmat%ovrlp_%matrix_compr, dest=ovrlp_old%matrix_compr)
+
+              renorm_kernel = (.not.recovered_old_kernel .and. .not. complete_reset)
+              allocate_shalf = (renorm_kernel .and. (.not. store_overlap_matrices))
+              calculate_shalf = ((it==1 .or. energy_increased .or. .not.experimental_mode .or. complete_reset) &
+                   .and. store_overlap_matrices) .or. (allocate_shalf)
     
+              tmb%ham_descr%can_use_transposed=.false.
+
+              if (calculate_shalf) then
+                 ovrlp_old%matrix_compr = sparsematrix_malloc_ptr(tmb%linmat%smat(1), &
+                                  iaction=SPARSE_TASKGROUP, id='ovrlp_old%matrix_compr')
+                 call f_memcpy(src=tmb%linmat%ovrlp_%matrix_compr, dest=ovrlp_old%matrix_compr)
+              end if
+
               call calculate_overlap_transposed(iproc, nproc, tmb%orbs, tmb%collcom, &
                    tmb%psit_c, tmb%psit_c, tmb%psit_f, tmb%psit_f, tmb%linmat%smat(1), tmb%linmat%auxs, tmb%linmat%ovrlp_)
               !if (iproc==0) call yaml_newline()
               !if (iproc==0) call yaml_sequence_open('kernel update by renormalization')
-              if (it==1 .or. energy_increased .or. .not.experimental_mode .or. complete_reset) then
-                  ! Calculate S^1/2, as it can not be taken from memory
+
+              if (allocate_shalf) then
+                 tmb%linmat%ovrlppowers_(1)%matrix_compr = &
+                      sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, &
+                      id='tmb%linmat%ovrlppowers_(1)%matrix_compr')
+              end if
+              if (calculate_shalf) then
                   power(1)=2
                   !if (iproc==0) call yaml_warning('call overlapPowerGeneral')
                   !!if (iproc==0) write(*,*) 'call overlapPowerGeneral'
+                  ! Calculate S^1/2, as it can not be taken from memory
                   call overlapPowerGeneral(iproc, nproc,bigdft_mpi%mpi_comm,&
                        order_taylor, 1, power(1), -1, &
                        imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
@@ -387,25 +403,35 @@ module get_basis
                        check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
                        ice_obj=tmb%ice_obj)
                   call check_taylor_order(iproc, mean_error, max_inversion_error, order_taylor)
+                  call f_free_ptr(ovrlp_old%matrix_compr)
               end if
               !if (.not.energy_increased) then
-              if (.not.recovered_old_kernel .and. .not.complete_reset) then
+              if (renorm_kernel) then
                   !if (iproc==0) call yaml_warning('call renormalize_kernel')
                   !!if (iproc==0) write(*,*) 'sum(S), sum(Sold), sum(S-1)',&
                   !!sum(tmb%linmat%ovrlp_%matrix_compr), sum(ovrlp_old%matrix_compr), sum(tmb%linmat%ovrlppowers_(1)%matrix_compr)
                   !!if (iproc==0) write(*,*) 'before renorm: sum(K)', sum(tmb%linmat%kernel_%matrix_compr)
-                  call renormalize_kernel(iproc, nproc, order_taylor, max_inversion_error, tmb, tmb%linmat%ovrlp_, ovrlp_old)
+                  call renormalize_kernel(iproc, nproc, order_taylor, max_inversion_error, tmb, tmb%linmat%ovrlp_, &
+                        store_overlap_matrices)
                   !!if (iproc==0) write(*,*) 'after renorm: sum(K)', sum(tmb%linmat%kernel_%matrix_compr)
+                  ! LR: will have calculated S^-1 inside here in the case where overlap matrices are stored
+                  if (.not. store_overlap_matrices) then
+                     calculate_inverse = .true. 
+                     call f_free_ptr(tmb%linmat%ovrlppowers_(1)%matrix_compr)
+                  end if
               else
-                  ! Calculate S^1/2 for the overlap matrix
-                   power=(/2,-2,1/)
-                   call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
-                        order_taylor, 3, power, -1, &
-                        imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
-                        ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=tmb%linmat%ovrlppowers_, &
-                        verbosity=0, &
-                        check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
-                        ice_obj=tmb%ice_obj)
+                   ! Calculate S^1/2 for the overlap matrix
+                   if (store_overlap_matrices) then
+                      calculate_inverse = .false. 
+                      power=(/2,-2,1/)
+                      call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
+                           order_taylor, 3, power, -1, &
+                           imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
+                           ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=tmb%linmat%ovrlppowers_, &
+                           verbosity=0, &
+                           check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
+                           ice_obj=tmb%ice_obj)
+                   end if
                    call check_taylor_order(iproc, mean_error, max_inversion_error, order_taylor)
               end if
           end if
@@ -424,89 +450,89 @@ module get_basis
       !can_use_transposed=.true.
 
 
-          ! add the CDFT term to hpsi, such that will be included in the gradient
-          if (present(cdft) .and. .false.) then
-              ! calculate |phi> Vc (S^-1 W + W S^-1)
+          !!!! add the CDFT term to hpsi, such that will be included in the gradient
+          !!!if (present(cdft) .and. .false.) then
+          !!!    ! calculate |phi> Vc (S^-1 W + W S^-1)
 
-              cdft%weight_matrix_%matrix = sparsematrix_malloc_ptr(cdft%weight_matrix,&
-                   iaction=DENSE_FULL,id='weight_matrix_%matrix')
-              call uncompress_matrix2(bigdft_mpi%iproc, bigdft_mpi%nproc, bigdft_mpi%mpi_comm, &
-                   cdft%weight_matrix, cdft%weight_matrix_%matrix_compr, cdft%weight_matrix_%matrix)
+          !!!    cdft%weight_matrix_%matrix = sparsematrix_malloc_ptr(cdft%weight_matrix,&
+          !!!         iaction=DENSE_FULL,id='weight_matrix_%matrix')
+          !!!    call uncompress_matrix2(bigdft_mpi%iproc, bigdft_mpi%nproc, bigdft_mpi%mpi_comm, &
+          !!!         cdft%weight_matrix, cdft%weight_matrix_%matrix_compr, cdft%weight_matrix_%matrix)
 
-              tmb%linmat%ovrlppowers_(1)%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(3),&
-                   iaction=DENSE_FULL,id='tmb%linmat%smat(3)_%matrix')
-              call uncompress_matrix2(bigdft_mpi%iproc, bigdft_mpi%nproc, bigdft_mpi%mpi_comm, &
-                   tmb%linmat%smat(3), tmb%linmat%ovrlppowers_(1)%matrix_compr, tmb%linmat%ovrlppowers_(1)%matrix)
+          !!!    tmb%linmat%ovrlppowers_(1)%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(3),&
+          !!!         iaction=DENSE_FULL,id='tmb%linmat%smat(3)_%matrix')
+          !!!    call uncompress_matrix2(bigdft_mpi%iproc, bigdft_mpi%nproc, bigdft_mpi%mpi_comm, &
+          !!!         tmb%linmat%smat(3), tmb%linmat%ovrlppowers_(1)%matrix_compr, tmb%linmat%ovrlppowers_(1)%matrix)
 
-              ! could maybe just do this with sparse matrices...
-              weight_matrixp = f_malloc0_ptr((/tmb%orbs%norbu,tmb%orbs%norbp/),id='weight_matrixp')
-              if (tmb%orbs%norbp>0) then
-                 do iorb=1,tmb%orbs%norbp
-                    iiorb=tmb%orbs%isorb+iorb
-                    !if (orbs%spinsgn(iiorb)>0.d0) then
-                    if (iiorb<=tmb%orbs%norbu) then
-                       ispin=1
-                    else
-                       ispin=2
-                    end if
-                    iiorbs = iiorb-(ispin-1)*tmb%orbs%norbu
-                    call dgemm('n', 'n', tmb%orbs%norbu, 1, tmb%orbs%norbu, 1.d0, &
-                         tmb%linmat%ovrlppowers_(1)%matrix(1,1,ispin), tmb%orbs%norbu, &
-                         cdft%weight_matrix_%matrix(1,iiorbs,ispin), tmb%orbs%norbu, &
-                         1.d0, weight_matrixp(1,iorb), tmb%orbs%norbu)
-                 end do
+          !!!    ! could maybe just do this with sparse matrices...
+          !!!    weight_matrixp = f_malloc0_ptr((/tmb%orbs%norbu,tmb%orbs%norbp/),id='weight_matrixp')
+          !!!    if (tmb%orbs%norbp>0) then
+          !!!       do iorb=1,tmb%orbs%norbp
+          !!!          iiorb=tmb%orbs%isorb+iorb
+          !!!          !if (orbs%spinsgn(iiorb)>0.d0) then
+          !!!          if (iiorb<=tmb%orbs%norbu) then
+          !!!             ispin=1
+          !!!          else
+          !!!             ispin=2
+          !!!          end if
+          !!!          iiorbs = iiorb-(ispin-1)*tmb%orbs%norbu
+          !!!          call dgemm('n', 'n', tmb%orbs%norbu, 1, tmb%orbs%norbu, 1.d0, &
+          !!!               tmb%linmat%ovrlppowers_(1)%matrix(1,1,ispin), tmb%orbs%norbu, &
+          !!!               cdft%weight_matrix_%matrix(1,iiorbs,ispin), tmb%orbs%norbu, &
+          !!!               1.d0, weight_matrixp(1,iorb), tmb%orbs%norbu)
+          !!!       end do
 
-                 !call dgemm('n', 'n', tmb%orbs%norb, tmb%orbs%norbp, & 
-                 !     tmb%orbs%norb, 1.d0, &
-                 !     tmb%linmat%ovrlppowers_(1)%matrix(1,1,1), tmb%orbs%norb, &
-                 !     cdft%weight_matrix_%matrix(1,tmb%orbs%isorb+1,1), tmb%orbs%norb, 0.d0, &
-                 !     weight_matrixp(1,1,1), tmb%orbs%norb)
-                 !call dgemm('n', 'n', tmb%orbs%norb, tmb%orbs%norb, & 
-                 !     tmb%orbs%norb, 1.d0, &
-                 !     tmb%linmat%ovrlppowers_(1)%matrix(1,1,1), tmb%orbs%norb, &
-                 !     cdft%weight_matrix_%matrix(1,1,1), tmb%orbs%norb, 0.d0, &
-                 !     weight_matrix_tmp(1,1,1), tmb%orbs%norb)
-              end if
-              call f_free_ptr(tmb%linmat%ovrlppowers_(1)%matrix)
+          !!!       !call dgemm('n', 'n', tmb%orbs%norb, tmb%orbs%norbp, & 
+          !!!       !     tmb%orbs%norb, 1.d0, &
+          !!!       !     tmb%linmat%ovrlppowers_(1)%matrix(1,1,1), tmb%orbs%norb, &
+          !!!       !     cdft%weight_matrix_%matrix(1,tmb%orbs%isorb+1,1), tmb%orbs%norb, 0.d0, &
+          !!!       !     weight_matrixp(1,1,1), tmb%orbs%norb)
+          !!!       !call dgemm('n', 'n', tmb%orbs%norb, tmb%orbs%norb, & 
+          !!!       !     tmb%orbs%norb, 1.d0, &
+          !!!       !     tmb%linmat%ovrlppowers_(1)%matrix(1,1,1), tmb%orbs%norb, &
+          !!!       !     cdft%weight_matrix_%matrix(1,1,1), tmb%orbs%norb, 0.d0, &
+          !!!       !     weight_matrix_tmp(1,1,1), tmb%orbs%norb)
+          !!!    end if
+          !!!    call f_free_ptr(tmb%linmat%ovrlppowers_(1)%matrix)
 
-              if (bigdft_mpi%nproc>1) then
-                 call mpi_allgatherv(weight_matrixp, tmb%orbs%norbu*tmb%orbs%norbp, mpi_double_precision, &
-                      cdft%weight_matrix_%matrix, tmb%orbs%norb*tmb%orbs%norb_par(:,0), &
-                      tmb%orbs%norbu*tmb%orbs%isorb_par, mpi_double_precision, bigdft_mpi%mpi_comm, ierr)
-              else
-                  call vcopy(tmb%orbs%norbu*tmb%orbs%norbu*cdft%weight_matrix%nspin,weight_matrixp(1,1),1,&
-                      cdft%weight_matrix_%matrix(1,1,1),1)
-              end if
-              call f_free_ptr(weight_matrixp)
+          !!!    if (bigdft_mpi%nproc>1) then
+          !!!       call mpi_allgatherv(weight_matrixp, tmb%orbs%norbu*tmb%orbs%norbp, mpi_double_precision, &
+          !!!            cdft%weight_matrix_%matrix, tmb%orbs%norb*tmb%orbs%norb_par(:,0), &
+          !!!            tmb%orbs%norbu*tmb%orbs%isorb_par, mpi_double_precision, bigdft_mpi%mpi_comm, ierr)
+          !!!    else
+          !!!        call vcopy(tmb%orbs%norbu*tmb%orbs%norbu*cdft%weight_matrix%nspin,weight_matrixp(1,1),1,&
+          !!!            cdft%weight_matrix_%matrix(1,1,1),1)
+          !!!    end if
+          !!!    call f_free_ptr(weight_matrixp)
 
-              !add transpose
-              !weight_matrix_tmp = f_malloc_ptr((/weight_matrix%nfvctr,weight_matrix%nfvctr/),id='weight_matrix_tmp')
-              do ispin=1,cdft%weight_matrix%nspin
-                do iorb=1,cdft%weight_matrix%nfvctr
-                  do jorb=1,cdft%weight_matrix%nfvctr
-                     cdft%weight_matrix_%matrix(jorb,iorb,ispin) = cdft%lag_mult * 0.5d0 * &
-                          (cdft%weight_matrix_%matrix(iorb,jorb,ispin) + cdft%weight_matrix_%matrix(jorb,iorb,ispin))
-                  end do
-                end do
-              end do
+          !!!    !add transpose
+          !!!    !weight_matrix_tmp = f_malloc_ptr((/weight_matrix%nfvctr,weight_matrix%nfvctr/),id='weight_matrix_tmp')
+          !!!    do ispin=1,cdft%weight_matrix%nspin
+          !!!      do iorb=1,cdft%weight_matrix%nfvctr
+          !!!        do jorb=1,cdft%weight_matrix%nfvctr
+          !!!           cdft%weight_matrix_%matrix(jorb,iorb,ispin) = cdft%lag_mult * 0.5d0 * &
+          !!!                (cdft%weight_matrix_%matrix(iorb,jorb,ispin) + cdft%weight_matrix_%matrix(jorb,iorb,ispin))
+          !!!        end do
+          !!!      end do
+          !!!    end do
 
-              !want to preserve original weight matrix not gradient version
-              matrix_compr=f_malloc_ptr(cdft%weight_matrix%nvctr*cdft%weight_matrix%nspin,id='matrix_compr')
-              call vcopy(cdft%weight_matrix%nvctr*cdft%weight_matrix%nspin,cdft%weight_matrix_%matrix_compr(1),1,matrix_compr(1),1)
-              call compress_matrix(bigdft_mpi%iproc,bigdft_mpi%nproc,cdft%weight_matrix,cdft%weight_matrix_%matrix,&
-                   cdft%weight_matrix_%matrix_compr)
-              call f_free_ptr(cdft%weight_matrix_%matrix)
+          !!!    !want to preserve original weight matrix not gradient version
+          !!!    matrix_compr=f_malloc_ptr(cdft%weight_matrix%nvctr*cdft%weight_matrix%nspin,id='matrix_compr')
+          !!!    call vcopy(cdft%weight_matrix%nvctr*cdft%weight_matrix%nspin,cdft%weight_matrix_%matrix_compr(1),1,matrix_compr(1),1)
+          !!!    call compress_matrix(bigdft_mpi%iproc,bigdft_mpi%nproc,cdft%weight_matrix,cdft%weight_matrix_%matrix,&
+          !!!         cdft%weight_matrix_%matrix_compr)
+          !!!    call f_free_ptr(cdft%weight_matrix_%matrix)
 
-              ! MPI problem here!
-              call build_linear_combination_transposed(tmb%ham_descr%collcom, &
-                   tmb%linmat%smat(2), tmb%linmat%auxm, cdft%weight_matrix_, &
-                   tmb%ham_descr%psit_c, tmb%ham_descr%psit_f, .false., hpsit_c, hpsit_f, iproc)
+          !!!    ! MPI problem here!
+          !!!    call build_linear_combination_transposed(tmb%ham_descr%collcom, &
+          !!!         tmb%linmat%smat(2), tmb%linmat%auxm, cdft%weight_matrix_, &
+          !!!         tmb%ham_descr%psit_c, tmb%ham_descr%psit_f, .false., hpsit_c, hpsit_f, iproc)
 
-              !copy back original weight matrix
-              call vcopy(cdft%weight_matrix%nvctr*cdft%weight_matrix%nspin,matrix_compr(1),1,cdft%weight_matrix_%matrix_compr(1),1)
-              call f_free_ptr(matrix_compr)
-          end if
-          ! end of CDFT block
+          !!!    !copy back original weight matrix
+          !!!    call vcopy(cdft%weight_matrix%nvctr*cdft%weight_matrix%nspin,matrix_compr(1),1,cdft%weight_matrix_%matrix_compr(1),1)
+          !!!    call f_free_ptr(matrix_compr)
+          !!!end if
+          !!!! end of CDFT block
     
           ! optimize the tmbs for a few extra states
           if (target_function==TARGET_FUNCTION_IS_ENERGY.and.extra_states>0) then
@@ -533,11 +559,10 @@ module get_basis
   
           ! use hpsi_tmp as temporary array for hpsi_noprecond, even if it is allocated with a larger size
           !write(*,*) 'calling calc_energy_and.., correction_co_contra',correction_co_contra
-          calculate_inverse = (target_function/=TARGET_FUNCTION_IS_HYBRID) .or. energy_increased
           !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
           call calculate_energy_and_gradient_linear(iproc, nproc, it, ldiis, fnrmOldArr, &
                fnrm_old, alpha, trH, trH_old, fnrm, &
-               meanAlpha, alpha_max, energy_increased, tmb, lhphiold, overlap_calculated, energs_base, &
+               meanAlpha, alpha_max, energy_increased, tmb, lhphiold, overlap_calculated, store_overlap_matrices, energs_base, &
                hpsit_c, hpsit_f, nit_precond, target_function, correction_orthoconstraint, hpsi_small, &
                experimental_mode, calculate_inverse, &
                correction_co_contra, recovered_old_kernel, hpsi_noprecond=hpsi_tmp, norder_taylor=order_taylor, &
@@ -689,17 +714,21 @@ module get_basis
               !alpha(:) = alpha(:)*0.6d0
               !if (iproc==0) call yaml_warning('set recovered_old_kernel to true')
     
-  
+ 
+              ! LR: as far as I can tell S^-1 isn't actually needed here, so changed ncalc to 2 
               ! Recalculate the matrix powers
-              power=(/2,-2,1/)
-              call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
-                   order_taylor, 3, power, -1, &
-                   imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
-                   ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=tmb%linmat%ovrlppowers_, &
-                   verbosity=0, &
-                   check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
-                   ice_obj=tmb%ice_obj)
-              call check_taylor_order(iproc, mean_error, max_inversion_error, order_taylor)
+              !power=(/2,-2,1/)
+              if (store_overlap_matrices) then
+                 call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
+                      order_taylor, 2, (/2,-2/), -1, &
+                      !order_taylor, 3, power, -1, &
+                      imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
+                      ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=tmb%linmat%ovrlppowers_(1:2), &
+                      verbosity=0, &
+                      check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
+                      ice_obj=tmb%ice_obj)
+                 call check_taylor_order(iproc, mean_error, max_inversion_error, order_taylor)
+              end if
 
               trH_old=0.d0
               it=it-2 !go back one iteration (minus 2 since the counter was increased)
@@ -959,7 +988,6 @@ module get_basis
       call deallocateLocalArrays()
       call f_free(delta_energy_arr)
       call f_free(kernel_best)
-      call f_free_ptr(ovrlp_old%matrix_compr)
     
       fnrm_tmb = fnrm%receivebuf(1)
       !!call deallocate_work_mpiaccumulate(fnrm)
@@ -1424,7 +1452,7 @@ module get_basis
 
     subroutine calculate_energy_and_gradient_linear(iproc, nproc, it, &
                ldiis, fnrmOldArr, fnrm_old, alpha, trH, trHold, fnrm, alpha_mean, alpha_max, &
-               energy_increased, tmb, lhphiold, overlap_calculated, &
+               energy_increased, tmb, lhphiold, overlap_calculated, inverse_allocated, &
                energs, hpsit_c, hpsit_f, nit_precond, target_function, correction_orthoconstraint, &
                hpsi_small, experimental_mode, calculate_inverse, correction_co_contra, recovered_old_kernel, &
                hpsi_noprecond, norder_taylor, max_inversion_error, precond_convol_workarrays, precond_workarrays,&
@@ -1464,8 +1492,9 @@ module get_basis
       real(kind=8), intent(in):: trHold
       logical,intent(out) :: energy_increased
       real(kind=8), dimension(tmb%npsidim_orbs), intent(inout):: lhphiold
-      logical, intent(inout):: overlap_calculated
       type(energy_terms), intent(in) :: energs
+      logical, intent(inout):: overlap_calculated
+      logical, intent(in):: inverse_allocated
       real(kind=8),dimension(tmb%ham_descr%collcom%ndimind_c) :: hpsit_c
       real(kind=8),dimension(7*tmb%ham_descr%collcom%ndimind_f) :: hpsit_f
       integer, intent(in) :: nit_precond, target_function, correction_orthoconstraint
@@ -1644,7 +1673,7 @@ module get_basis
            tmb%linmat%smat(2), tmb%linmat%auxm, tmb%linmat%ham_, tmb%ham_descr%psit_c, tmb%ham_descr%psit_f, &
            hpsit_c, hpsit_f, hpsit_c_orig, hpsit_f_orig, &
            tmb%ham_descr%can_use_transposed, &
-           overlap_calculated, calculate_inverse, norder_taylor, max_inversion_error, &
+           overlap_calculated, inverse_allocated, calculate_inverse, norder_taylor, max_inversion_error, &
            tmb%npsidim_orbs, tmb%lzd, hpsi_noprecond, wt_philarge, wt_hphi, trH_direct)
 
       call f_free(hpsit_c_orig)
@@ -1703,7 +1732,7 @@ module get_basis
       if (present(cdft).and..false.) then
          !only correct energy not gradient for now
          !can give tmb%orbs twice as ksorbs is only used for recalculating the kernel
-         stop 'MAKE SURE THAN calculate_kernel_and_energy IS CALLED APPRORIATELY:'
+         stop 'MAKE SURE THAT calculate_kernel_and_energy IS CALLED APPRORIATELY:'
          call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),cdft%weight_matrix, &
               tmb%linmat%kernel_,cdft%weight_matrix_,trkw,tmb%coeff, &
               tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%norbu, tmb%orbs%norb, tmb%orbs%occup, .false.)

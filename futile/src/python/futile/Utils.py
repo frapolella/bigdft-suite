@@ -181,6 +181,34 @@ def make_dict(inp):
     local_input.update(local_tmp)
     return local_input
 
+def ensure_object(filename,code_if_obj_not_found=None,glob=None,loc=None):
+    """
+    Identify a pickle file to save a given object on it.
+    In case this file is present, read the object from it.
+    Otherwise, assume that the object is ready to be dumped and write it in the file.
+
+    Args:
+       filename (str): the path of the file in which the object is saved/loaded
+       code_if_obj_not_found (str): the code to be evaluated if the object has not been found.
+       globals (dict): the global variables dictionary
+       locals (dict): the local variables dictionary
+    Returns:
+       object: The result from the pickle file or from the code to be executed
+    """
+    import pickle
+    try:
+        with open(filename, "rb") as ifile:
+            obj = pickle.load(ifile)
+    except:
+        if glob is None: glob = globals()
+        if loc is None: loc = locals()
+        obj = eval(code_if_obj_not_found,glob,loc)
+        with open(filename, "wb") as ofile:
+                pickle.dump(obj, ofile)
+    return obj
+
+
+
 def function_signature_regenerator(target_kwargs_function,fun_name='',fun_docstring='',**kwargs):
     '''
     Generate the function of the name provided by `fun_name`, with signature provided by the
@@ -413,3 +441,54 @@ if __name__ == '__main__':
     os.system('ls '+fname)
     find_files('*py', archive=fname)
     os.system('rm '+fname)
+
+
+def create_tarball(filename, files, objects):
+    """
+    Assemble files and objects in a tarball
+
+    Args:
+        filename (str): the name of the archive. Determine the tarball
+           compression method from its extension.
+        files(dict,set): file paths that have to be included in the tarball.
+           If it is a dict, it should be in the form "{arcname : file}",
+           where `file` is the path of the file to be put, and `arcname`
+           is the name of thefile that would be used in the archive.
+           If it is a set, the file should preserve the name
+        buffers(dict): dictionary '{arcname: buffer}' of the buffers that
+           will have to be serialized in the `arcname` position
+           the buffers are given as `class::StringIO.StringIO` instance,
+           following specification of the `func:serialize_objects` function.
+    """
+    import tarfile
+    from os.path import splitext
+    extension = splitext(filename)[-1].lstrip('.')
+    arch = tarfile.open(filename, mode='w:'+extension)
+    isdict = isinstance(files, dict)
+    for arcname in files:
+        name = files[arcname] if isdict else arcname
+        arch.add(name=name, arcname=arcname)
+    for arcname, string in objects.items():
+        tarinfo = tarfile.TarInfo(arcname)
+        tarinfo.size = len(string.buf)
+        arch.addfile(tarinfo=tarinfo, fileobj=string)
+    arch.close()
+
+
+def serialize_objects(objects, encoder=None):
+    """
+    Convert a dictionary of objects into buffers.
+    Employs json serialization into `StringIO` instances
+
+    Args:
+       objects(dict): dictionary of key/value pair of objects to be serialized
+       encoder(json.JSONEncoder): the encoder employed for the serialization
+
+    Returns:
+       dict: dictionary of key/buffer pairs
+    """
+    import StringIO
+    import json
+
+    return {key: StringIO.StringIO(json.dumps(obj, cls=encoder))
+            for key, obj in objects.items()}

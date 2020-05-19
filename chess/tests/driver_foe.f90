@@ -402,7 +402,7 @@ program driver_foe
   end if
 
   if (write_kernel) then
-      call write_sparse_matrix('serial_text', iproc, nproc, mpi_comm_world, smat(3), mat_k, 'kernel_output_sparse')
+      call write_sparse_matrix('serial_text', iproc, nproc, mpi_comm_world, smat(3), mat_k, 'kernel_output_sparse', .true.)
       if (keep_dense_kernel) then
           call write_dense_matrix(iproc, nproc, mpiworld(), smat(3), mat_k, &
                uncompress=.false., filename='kernel_output_dense.txt', binary=.false.)

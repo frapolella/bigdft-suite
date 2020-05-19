@@ -56,7 +56,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   type(DFT_PSP_projector_iter) :: psp_it
   type(cell) :: mesh
   type(domain) :: dom
-  logical, dimension(:,:,:), allocatable :: logrid_c,logrid_f
+  logical(f_byte), dimension(:,:,:), allocatable :: logrid_c,logrid_f
   integer, dimension(:,:,:), allocatable :: ibbyz_c,ibbyz_f,ibbxz_c,ibbxz_f,ibbxy_c,ibbxy_f
   real(kind=8), dimension(:,:), allocatable :: wrkallred
   real(kind=8), dimension(:), allocatable, target :: psib,hpsib,psir

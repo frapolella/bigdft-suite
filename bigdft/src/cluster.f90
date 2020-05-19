@@ -504,12 +504,14 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
          if (iproc ==0) call yaml_mapping_close()
      end if
 
+     ! LR: only allocate if we have enough memory to keep all 3 allocated all the time
+     ! first step: eliminate only S^-1 
      do i=1,size(tmb%linmat%ovrlppowers_)
-         tmb%linmat%ovrlppowers_(i) = matrices_null()
-         !call allocate_matrices(tmb%linmat%smat(3), allocate_full=.false., &
-         !     matname='tmb%linmat%ovrlppowers_(i)', mat=tmb%linmat%ovrlppowers_(i))
-         tmb%linmat%ovrlppowers_(i)%matrix_compr = &
-             sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(i)%matrix_compr')
+        tmb%linmat%ovrlppowers_(i) = matrices_null()
+        if (in%store_overlap_matrices) then 
+            tmb%linmat%ovrlppowers_(i)%matrix_compr = &
+                sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(i)%matrix_compr')
+        end if
      end do
 
      !call nullify_sparse_matrix(tmb%linmat%inv_ovrlp_large)
@@ -1006,7 +1008,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
           fxyz, fion, fdisp, fpulay, &
           strten, pressure, ewaldstr, xcstr, GPU, denspot, atoms, rxyz, nlpsp, &
           output_denspot, in%dir_output, gridformat, refill_proj, calculate_dipole, calculate_quadrupole, &
-          in%calculate_strten,in%nspin, in%plot_pot_axes)
+          in%calculate_strten,in%nspin, in%plot_pot_axes, in%calculate_forces)
 
      call f_free_ptr(fpulay)
   end if
@@ -2007,7 +2009,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
      & GPU, denspot, atoms, rxyz, nlpsp, &
      & output_denspot, dir_output, gridformat, refill_proj, &
      & calculate_dipole, calculate_quadrupole, calculate_strten,nspin, &
-     & plot_pot_axes)
+     & plot_pot_axes, calc_forces)
   use module_base
   use module_types
   use module_interfaces, only: XC_potential,sumrho,communicate_density
@@ -2031,7 +2033,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
   type(DFT_local_fields), intent(inout) :: denspot
   type(atoms_data), intent(in) :: atoms
   type(DFT_PSP_projectors), intent(inout) :: nlpsp
-  logical, intent(in) :: linear, refill_proj, calculate_dipole, calculate_quadrupole, calculate_strten
+  logical, intent(in) :: linear, refill_proj, calculate_dipole, calculate_quadrupole, calculate_strten, calc_forces
   integer, intent(in) :: iproc, nproc, nspin
   type(f_enumerator), intent(in) :: output_denspot
   character(len = *), intent(in) :: dir_output
@@ -2257,7 +2259,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
      imode = 0
      nsize_psi = (KSwfn%Lzd%Glr%wfd%nvctr_c+7*KSwfn%Lzd%Glr%wfd%nvctr_f)*KSwfn%orbs%nspinor*KSwfn%orbs%norbp
   end if
-  if (.not. KSwfn%paw%usepaw) then
+  if ((.not. KSwfn%paw%usepaw) .and. calc_forces) then
      !to be checked, as the description might change for the linear case
      if (linear) then
         call orbital_basis_associate(ob,orbs=KSwfn%orbs,Lzd=KSwfn%Lzd)

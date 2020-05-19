@@ -43,7 +43,9 @@ BUILTIN = {
                PRINT: "Dipole (AU)"},
     'electrostatic_multipoles': {PATH: [['Multipole coefficients']]},
     'energy': {PATH: [["Last Iteration", "FKS"], ["Last Iteration", "EKS"],
-                      ["Energy (Hartree)"]],
+                      ["Energy (Hartree)"],
+                      ['Ground State Optimization', -1,
+                       'self consistency summary', -1, 'energy']],
                PRINT: "Energy", GLOBAL: False},
     'evals': {PATH: [["Complete list of energy eigenvalues"],
                      ["Ground State Optimization", -1, "Orbitals"],
@@ -96,9 +98,39 @@ def get_logs(files):
     Return a list of loaded logfiles from files, which is a list
     of paths leading to logfiles.
 
+    Args:
+
     :param files: List of filenames indicating the logfiles
     :returns: List of Logfile instances associated to filename
     """
+    # if dictionary is not None:
+    #     # Read the dictionary or a list of dictionaries or from a generator
+    #     # Need to return a list
+    #     dicts = [dictionary] if isinstance(dictionary, dict) else [
+    #         d for d in dictionary]
+    # else if arch is not None:
+    #     dicts = YamlIO.load(archive=arch, member=member, safe_mode=True,
+    #                         doc_lists=True)
+    #
+    # if arch:
+    #     # An archive is detected
+    #     import tarfile
+    #     from futile import YamlIO
+    #     tar = tarfile.open(arch)
+    #     members = [tar.getmember(member)] if member else tar.getmembers()
+    #     # print members
+    #     for memb in members:
+    #         f = tar.extractfile(memb)
+    #         dicts += YamlIO.load(stream=f.read())
+    #         # Add the label (name of the file)
+    #         # dicts[-1]['label'] = memb.name
+    # elif dictionary:
+    # elif args:
+    #     # Read the list of files (member replaces load_only...)
+    #     dicts = get_logs(args)
+    #
+    #
+    #
     from futile import YamlIO
     logs = []
     for filename in files:
@@ -317,7 +349,7 @@ class Logfile():
             # print members
             for memb in members:
                 f = tar.extractfile(memb)
-                dicts.append(YamlIO.load(stream=f.read()))
+                dicts += YamlIO.load(stream=f.read())
                 # Add the label (name of the file)
                 # dicts[-1]['label'] = memb.name
             srcdir = os.path.dirname(arch)

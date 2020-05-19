@@ -95,6 +95,78 @@ class BigDFTool(object):
                                             action, nspec)
             setattr(self, action, my_action)
 
+    def _auto_fragment(self, system, log, cutoff, verbose, rand,
+                       kxs, pv, frag_indices, criteria):
+        from copy import deepcopy
+        from random import choice
+        from numpy import infty
+
+        msys = deepcopy(system)
+
+        fragment_mapping = {frag: [] for frag in msys}
+
+        # Cutoff for how far to look for a fragment to add.
+        distcut = 10.0
+
+        if verbose:
+            print("Entering main loop")
+        for i in range(0, len(system) - 1):
+            if verbose and len(system) > 20:
+                step = int(len(system) / 20.0)
+                if i % step == 0:
+                    print(str(5 * (i / step)) + "% done", len(msys))
+
+            # Find the least pure fragment to modify
+            target = min(pv, key=pv.get)
+            target_purity = pv[target]
+            if abs(target_purity) < cutoff:
+                break
+
+            if rand:
+                target_list = [pid for pid in pv if abs(pv[pid]) > cutoff]
+                target = choice(target_list)
+
+            if criteria == 'distance':
+                # Find the neighbor to add in
+                addition = msys.get_nearest_fragment(target)
+            elif criteria == 'bondorder':
+                # Find some nearby neighbors to potentially add
+                k = 3*len(msys[target])
+                addition_list = msys.get_k_nearest_fragments(target, k=k,
+                                                             cutoff=distcut)
+
+                # Find the neighbor to add in
+                bo = self.fragment_bond_order(msys, [target], addition_list,
+                                              log, kxs=kxs,
+                                              frag_indices=frag_indices)
+                bo = bo[target]
+
+                # In case nothing was found, we widen the search distance.
+                if len(bo) == 0:
+                    distcut = infty
+                    continue
+
+                addition = max(bo, key=bo.get)
+            else:
+                raise ValueError("Criteria must be distance or bondorder")
+
+            # Combine
+            msys[target] = msys[target] + deepcopy(msys[addition])
+            frag_indices[target] = frag_indices[target] + \
+                deepcopy(frag_indices[addition])
+            del msys[addition]
+            del pv[addition]
+            del frag_indices[addition]
+            fragment_mapping[target] += [addition] + deepcopy(
+                                         fragment_mapping[addition])
+            del fragment_mapping[addition]
+
+            self.run_compute_purity(msys, log, kxs=kxs, frag_list=[
+                                    target], frag_indices=frag_indices)
+            pv[target] = msys[target].purity_indicator
+
+        return msys, fragment_mapping
+
     def _auto_fragment_distance(self, system, log, cutoff, verbose, rand,
                                 kxs, pv, frag_indices):
         from copy import deepcopy
@@ -172,8 +244,8 @@ class BigDFTool(object):
                                                          cutoff=distcut)
 
             # Find the neighbor to add in
-            bo = self.fragment_bond_order(msys, [target], addition_list, log,
-                                          kxs=kxs, frag_indices=frag_indices)
+            bo = self.frag_order(msys, [target], addition_list, log,
+                                 kxs=kxs, frag_indices=frag_indices)
             bo = bo[target]
 
             # In case nothing was found, we widen the search distance.
@@ -198,7 +270,8 @@ class BigDFTool(object):
         return msys
 
     def auto_fragment(self, system, log, cutoff, verbose=False, rand=False,
-                      refine=False, kxs=None, criteria="distance"):
+                      refine=False, kxs=None, pv=None, frag_indices=None,
+                      criteria="distance"):
         """
         Refragments a system based on the results of a previous calculation.
 
@@ -223,6 +296,9 @@ class BigDFTool(object):
           refine (bool): whether to do the additional refinement step.
           kxs (scipy.sparse.csr_matrix): the density times the overlap,
             if it has been precomputed.
+          pv (dict) : dictionary of the purity values of the original
+              fragmentation. May be precomputed.
+              If present, also kxs matrix should be provided.
           criteria (string): either distance or bondorder.
 
         Returns:
@@ -236,21 +312,28 @@ class BigDFTool(object):
         if kxs is None:
             kxs = self.get_matrix_kxs(log)
 
-        frag_indices = self.get_frag_indices(msys, log)
-        self.run_compute_purity(msys, log, kxs=kxs, frag_indices=frag_indices)
-        pv = {k: v.purity_indicator for k, v in msys.items()}
+        if frag_indices is None:
+            frag_indices = self.get_frag_indices(msys, log)
+        if pv is None:
+            self.run_compute_purity(msys, log, kxs=kxs,
+                                    frag_indices=frag_indices)
+            pv = {k: v.purity_indicator for k, v in msys.items()}
 
-        if criteria == "distance":
-            msys = self._auto_fragment_distance(msys, log, cutoff, verbose,
-                                                rand, kxs, pv, frag_indices)
-        elif criteria == "bondorder":
-            msys = self._auto_fragment_bondorder(msys, log, cutoff, verbose,
-                                                 rand, kxs, pv, frag_indices)
-        else:
-            raise ValueError("Criteria must be distance or bondorder")
+        msys, fragment_mapping = self._auto_fragment(msys, log, cutoff,
+                                                     verbose, rand, kxs, pv,
+                                                     frag_indices, criteria)
+
+        # if criteria == "distance":
+        #     msys = self._auto_fragment_distance(msys, log, cutoff, verbose,
+        #                                         rand, kxs, pv, frag_indices)
+        # elif criteria == "bondorder":
+        #     msys = self._auto_fragment_bondorder(msys, log, cutoff, verbose,
+        #                                          rand, kxs, pv, frag_indices)
+        # else:
+        #     raise ValueError("Criteria must be distance or bondorder")
 
         # Give the fragments a name
-        msys = msys.rename_fragments()
+        msys = msys.rename_fragments(fragment_mapping)
 
         # Refinement Loop
         if refine:
@@ -279,6 +362,39 @@ class BigDFTool(object):
             msys = msys2.rename_fragments()
 
         return msys
+
+    def fragment_mask_matrix(self, sys, mat, fragments, log):
+        """
+        Sometimes we don't want to store an entire matrix, just the parts
+        related to some fragments of interest. This routine will mask out a
+        matrix, keeping entries only related to the list of fragments
+        provided.
+
+        Args:
+          sys (BigDFT.Fragments.System): the system associated with the matrix.
+          mat (scipy.sparse.csr_matrix): the matrix to mask.
+          fragments (list): a list of fragment ids to keep.
+          log (BigDFT.Logfiles.Logfile): the logfile associated with this
+            matrix's calculation.
+        Returns:
+          (scipy.sparse.csr_matrix): the masked matrix.
+        """
+        from BigDFT.Fragments import System
+        from copy import deepcopy
+        from scipy.sparse import dok_matrix
+
+        subsys = System()
+        for fragid in fragments:
+            subsys[fragid] = deepcopy(sys[fragid])
+
+        frag_indices = self.get_frag_indices(subsys, log)
+        frag_indices = sum(frag_indices.values(), [])
+
+        imat = dok_matrix(mat.shape)
+        for i in frag_indices:
+            imat[i, i] = 1
+
+        return imat.dot(mat).dot(imat)
 
     def set_fragment_connectivity(self, frag, log, kxs=None):
         """
@@ -461,7 +577,8 @@ class BigDFTool(object):
         For each layer, a suitable QM region is built around it.
 
         Args:
-          system (System): a System class, already broken up into fragments.
+          system (BigDFT.Fragments.System): a System class, already broken up
+            into fragments.
           log (Logfile): the Logfile of a calculation of the full system.
           target (str): the name of the fragment to treat as the target of
             the qm/mm run.
@@ -647,6 +764,54 @@ class BigDFTool(object):
                 bond_orders[fragid1][fragid2] = sum(x**2 for x in smat2.data)
 
         return bond_orders
+
+    def fragment_interaction_energy(self, sys, fraglist1, fraglist2, log,
+                                    frag_indices=None, sinvh=None, kxs=None):
+        """
+        Compute the interaction energies between two sets of fragments.
+
+        Args:
+          fraglist1 (list): a list of fragments to compute the interaction
+            energy of.
+          fraglist2 (list): a list of fragments to compute the interaction
+            energy between.
+          log (BigDFT.Logfiles.Logfile): the log describing a calculation.
+          frag_indices (dict): the matrix indices associated with each
+            fragment.
+          sinvh (scipy.sparse.csc_matrix): the matrix S^{-1}*H, which might be
+            already computed to reduce I/O time.
+          kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
+            computed to reduce I/O time.
+
+        Returns:
+          (float): the projected energy.
+        """
+        # Get the metadata
+        if kxs is None:
+            kxs = self.get_matrix_kxs(log)
+        if sinvh is None:
+            sinvh = self.get_matrix_sinvh(log)
+
+        if frag_indices is None:
+            frag_indices = self.get_frag_indices(sys, log)
+
+        # Double loop over the pairs to compute.
+        interaction_energy = {}
+        for fragid1 in fraglist1:
+            interaction_energy[fragid1] = {}
+            idx1 = frag_indices[fragid1]
+            lmat1 = sinvh[:, idx1]
+            rmat1 = kxs[idx1, :]
+
+            for fragid2 in fraglist2:
+                idx2 = frag_indices[fragid2]
+                lmat2 = lmat1[idx2, :]
+                # This transpose is required because S^-1H is not symmetric.
+                rmat2 = rmat1[:, idx2].T
+                interaction_energy[fragid1][fragid2] = \
+                    sum((lmat2.multiply(rmat2)).data)
+
+        return interaction_energy
 
     def fragment_population(self, sys, fragid, log, kxs=None):
         """
@@ -911,6 +1076,54 @@ class BigDFTool(object):
 
         return kxs
 
+    def get_matrix_sinvh(self, log):
+        """
+        Computes the matrix S^{-1}*H, the mulliken version of the spillage
+        matrix, and loads it into memory.
+
+        log (Logfile): instance of a Logfile class
+
+        Returns:
+          (scipy.sparse.csc_matrix): the matrix S^{-1}*H
+        """
+        from os.path import join, isfile
+        from BigDFT.Spillage import serial_compute_spillagebase
+        from scipy.sparse import csc_matrix
+        from scipy.io import mmread, mmwrite
+
+        # Define the input files.
+        data_dir = _get_datadir(log)
+        sfile = join(data_dir, "overlap_sparse.txt")
+        hfile = join(data_dir, "hamiltonian_sparse.txt")
+        spillfile = join(data_dir, "sinvh.mtx")
+
+        if isfile(spillfile):
+            return csc_matrix(mmread(spillfile))
+
+        # Convert to text format if necessary
+        if log.log["lin_general"]["output_mat"] == 4:
+            for fname in ["overlap_sparse.txt", "hamiltonian_sparse.txt"]:
+                infile = join(data_dir, fname.replace(".txt", ".mpi"))
+                outfile = join(data_dir, fname)
+                if not isfile(outfile):
+                    self.convert_matrix_format(conversion="binary_to_bigdft",
+                                               infile=infile, outfile=outfile)
+
+        # First convert to ccs matrix format
+        soutfile = join(data_dir, "overlap_sparse.ccs")
+        if not isfile(soutfile):
+            self.convert_matrix_format(conversion="bigdft_to_ccs",
+                                       infile=sfile, outfile=soutfile)
+        houtfile = join(data_dir, "hamiltonian_sparse.ccs")
+        if not isfile(houtfile):
+            self.convert_matrix_format(conversion="bigdft_to_ccs",
+                                       infile=hfile, outfile=houtfile)
+        # Then compute with python
+        sinvh = serial_compute_spillagebase(soutfile, houtfile)
+        mmwrite(spillfile, sinvh)
+
+        return sinvh
+
     def _get_matrix(self, name, log):
         from os.path import join, isfile
         from BigDFT.Spillage import read_ccs
@@ -957,6 +1170,17 @@ class BigDFTool(object):
         """
         return self._get_matrix("hamiltonian_sparse", log)
 
+    def get_matrix_k(self, log):
+        """
+        Read the density matrix into memory.
+
+        log (Logfile): instance of a Logfile class
+
+        Returns:
+          (scipy.sparse.csc_matrix): the matrix K
+        """
+        return self._get_matrix("density_kernel_sparse", log)
+
     def _invoke_command(self, command, **kwargs):
         from futile.Utils import option_line_generator
         _system_command(command, option_line_generator(**kwargs))
@@ -976,7 +1200,6 @@ def _compute_purity_values(kxs, charges, frag_indices):
     """
     from numpy import trace
     purity_values = {}
-
     for id in frag_indices:
         indices = frag_indices[id]
         smat = kxs[:, indices]

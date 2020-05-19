@@ -33,7 +33,7 @@ subroutine createWavefunctionsDescriptors(iproc,hx,hy,hz,atoms,rxyz,&
   character(len=*), parameter :: subname='createWavefunctionsDescriptors'
   integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
   logical :: output_denspot_
-  logical, dimension(:,:,:), pointer :: logrid_c,logrid_f
+  logical(f_byte), dimension(:,:,:), pointer :: logrid_c,logrid_f
 
   call f_routine(id=subname)
   call timing(iproc,'CrtDescriptors','ON')
@@ -102,7 +102,7 @@ subroutine wfd_from_grids(logrid_c, logrid_f, calculate_bounds, Glr)
    !Arguments
    type(locreg_descriptors), intent(inout) :: Glr
    logical,intent(in) :: calculate_bounds
-   logical, dimension(0:Glr%d%n1,0:Glr%d%n2,0:Glr%d%n3), intent(in) :: logrid_c,logrid_f
+   logical(f_byte), dimension(0:Glr%d%n1,0:Glr%d%n2,0:Glr%d%n3), intent(in) :: logrid_c,logrid_f
    !local variables
    character(len=*), parameter :: subname='wfd_from_grids'
    integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
@@ -259,7 +259,7 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   type(locreg_descriptors) :: plr
   type(locreg_storage) :: lr_storage
   integer, dimension(:), allocatable :: nbsegs_cf,keyg_lin
-  logical, dimension(:,:,:), allocatable :: logrid
+  logical(f_byte), dimension(:,:,:), allocatable :: logrid
   integer, dimension(1) :: onevec
 
   call f_routine(id=subname)
@@ -1422,6 +1422,12 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
        end do
 
        call f_free(ovrlpp)
+
+       if (.not. input%store_overlap_matrices) then
+         tmb%linmat%ovrlppowers_(1)%matrix_compr = &
+                sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(1)%matrix_compr')
+       end if
+
        ! Calculate S^1/2, as it can not be taken from memory
        order_taylor = input%lin%order_taylor
        power(1)=2
@@ -1430,16 +1436,21 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
             ovrlp_mat=ovrlp_old, inv_ovrlp_mat=tmb%linmat%ovrlppowers_(1), &
             check_accur=.true., max_error=max_error, mean_error=mean_error)
        call check_taylor_order(iproc, mean_error, input%lin%max_inversion_error, order_taylor)
+       call f_free_ptr(ovrlp_old%matrix_compr)
 
        !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
        norder_taylor = input%lin%order_taylor !since it is inout
        call renormalize_kernel(iproc, nproc, norder_taylor, input%lin%max_inversion_error, tmb, &
-            tmb%linmat%ovrlp_, tmb_old%linmat%ovrlp_)
+            tmb%linmat%ovrlp_, input%store_overlap_matrices)
        !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
 
        !call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(1), tmb%linmat%ovrlp_)
 
-       call f_free_ptr(ovrlp_old%matrix_compr)
+       if (.not. input%store_overlap_matrices) then
+          call f_free_ptr(tmb%linmat%ovrlppowers_(1)%matrix_compr)
+       end if
+
+
   else
      ! By doing an LCAO input guess
      tmb%can_use_transposed=.false.
@@ -3408,7 +3419,8 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
              infoCoeff,energs,nlpsp,in%SIC,tmb,pnrm,.false.,.true.,.true.,.false.,&
              .true.,0,0,0,0,order_taylor,in%lin%max_inversion_error,&
              in%calculate_KS_residue,in%calculate_gap, &
-             energs_work,.false.,in%lin%coeff_factor,in%tel,in%occopt, .false.)
+             energs_work,.false.,in%lin%coeff_factor,in%tel,in%occopt, .false., &
+             in%store_overlap_matrices)
              !in%lin%extra_states) - assume no extra states as haven't set occs for this yet
 
         call deallocate_work_mpiaccumulate(energs_work)

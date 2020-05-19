@@ -207,7 +207,7 @@ contains
     type(atomic_projectors), intent(in) :: atproj
     type(cell), intent(in) :: gmesh
     logical, intent(in) :: full
-    logical, dimension(:,:,:), intent(inout) :: logrid
+    logical(f_byte), dimension(:,:,:), intent(inout) :: logrid
     type(locreg_descriptors) :: plr
     !local variables
     type(atomic_projector_iter) :: iter

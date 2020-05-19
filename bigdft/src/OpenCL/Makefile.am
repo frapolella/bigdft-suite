@@ -14,7 +14,7 @@ OCL_SOURCES = \
 	Kinetic_k_Generator.cpp   Kinetic_k_Generator.h \
 	Wavelet.c                 Wavelet.h \
 	Wavelet_Generator.cpp     Wavelet_Generator.h \
-	Uncompress.c              Uncompress.h \
+	Uncompress.c \
 	Initialize.c              Initialize.h \
 	Profiling.c \
 	Hamiltonian.c \
