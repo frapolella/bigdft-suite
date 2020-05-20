@@ -37,7 +37,6 @@ module bigpoly_solvers
   use sparsematrix_types, only : mp
   use sparsematrix_timing
   use bigpoly, only : bigpoly_options
-  use bigpoly_conversion, only : chess_to_ntpoly, ntpoly_to_chess
   implicit none
   private
 

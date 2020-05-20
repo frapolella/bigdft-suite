@@ -214,6 +214,11 @@ if test -n "$ac_cp2k_linkline" ; then
 fi
 AM_CONDITIONAL(HAVE_CP2K, test $ax_have_cp2k = "yes")
 
+dnl NTPOLY
+AC_ARG_ENABLE(ntpoly, AS_HELP_STRING([--enable-ntpoly],
+              [Option to use NTPoly.]), LIB_NTPOLY_LIBS="-lNTPoly",
+              LIB_NTPOLY_LIBS="")
+
 dnl Test the ABINIT library
 AC_ARG_WITH(libabinit-incs, AS_HELP_STRING([--with-libabinit-incs],
                                            [Give the compiler include flags for an external libABINIT library (default = None).]),
@@ -281,7 +286,7 @@ else
 fi
 
 dnl Agregate all the optional libs.
-LIB_BIGDFT_DEPS="$LIB_PSPIO_LIBS $LIB_ABINIT_LIBS $LIB_XC_LIBS $LIB_GAIN_LIBS $CP2K_LINKLINE $LIB_AMBERTOOLS_LIBS $LIB_ALBORZ_LIBS $LIBOCL_LIBS $LIBETSFIO_LIBS $LIB_ARCHIVE_LIBS $LIB_CHESS_DYNAMIC_LIBS $LIB_PSOLVER_DYNAMIC_LIBS $LIB_ATLAB_LIBS $LIB_FUTILE_LIBS -lNTPoly"
+LIB_BIGDFT_DEPS="$LIB_PSPIO_LIBS $LIB_ABINIT_LIBS $LIB_XC_LIBS $LIB_GAIN_LIBS $CP2K_LINKLINE $LIB_AMBERTOOLS_LIBS $LIB_ALBORZ_LIBS $LIBOCL_LIBS $LIBETSFIO_LIBS $LIB_ARCHIVE_LIBS $LIB_CHESS_DYNAMIC_LIBS $LIB_PSOLVER_DYNAMIC_LIBS $LIB_ATLAB_LIBS $LIB_FUTILE_LIBS $LIB_NTPOLY_LIBS"
 if test $ax_FUTILE_static != "yes" ; then
    LIB_BIGDFT_DEPS="$LIB_BIGDFT_DEPS $LIBCUDA_LIBS $LINALG_LIBS $GLIB_LIBS $MPI_LDFLAGS $MPI_LIBS $PYTHON_LIBS"
 fi

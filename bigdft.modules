@@ -198,8 +198,13 @@
     <dependencies>
       <dep package="futile"/>
       <dep package="atlab"/>
-      <dep package="ntpoly"/>
+      <if condition-set="ntpoly">
+        <dep package="ntpoly"/>
+      </if>
     </dependencies>
+    <if condition-set="ntpoly">
+      <autogenargs value="--enable-ntpoly"/>
+    </if>
   </autotools>
 
   <autotools id="bigdft" autogen-sh="autoreconf">
@@ -224,6 +229,9 @@
         </if>
       </if>
     </dependencies>
+    <if condition-set="ntpoly">
+      <autogenargs value="--enable-ntpoly"/>
+    </if>
   </autotools>
 
   <autotools id="spred" autogen-sh="autoreconf">
@@ -369,7 +377,6 @@
       </if>
       <if condition-set="ntpoly">
         <dep package="ntpoly"/>
-        <dep package="bigpoly"/>
       </if>
     </dependencies>
   </metamodule>

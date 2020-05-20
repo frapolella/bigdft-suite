@@ -18,143 +18,138 @@
 !!   You should have received a copy of the GNU Lesser General Public License
 !!   along with CheSS.  If not, see <http://www.gnu.org/licenses/>.
 
-
-!> Basic routines for converting between CheSS and NTPoly.
-module bigpoly_conversion
+!> Convert a CheSS matrix type to NTPoly type
+subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
   use futile
-  use matrixconversionmodule, only : snapmatrixtosparsitypattern
   use psmatrixmodule, only : matrix_ps, fillmatrixfromtripletlist, &
-     constructemptymatrix, gathermatrixtoprocess, copymatrix
-  use smatrixmodule, only : matrix_lsr, destructmatrix
+     constructemptymatrix
   use tripletlistmodule, only : tripletlist_r, constructtripletlist, &
      destructtripletlist, appendtotripletList
   use tripletmodule, only : triplet_r
   use sparsematrix_base
   use sparsematrix_init, only : sparsebigdft_to_ccs
   use sparsematrix_timing
-  use wrapper_mpi
-  implicit none
-  private
+  !> Input CheSS sparse matrix type
+  type(sparse_matrix), intent(in):: chess_mat
+  !> Input CheSS matrix of data.
+  type(matrices), intent(in) :: chess_val
+  !> The output matrix.
+  type(Matrix_ps), intent(inout) :: ntpolymat
+  ! CCS Matrix
+  integer, pointer, dimension(:) :: row_ind, col_ptr
+  type(tripletlist_r) :: triplet_list
+  type(triplet_r) :: trip
+  integer :: ii, jj
+  integer :: inner_end
+  integer :: iptr
 
-  !> Public routines
-  public :: chess_to_ntpoly
-  public :: ntpoly_to_chess
+  call f_routine(id='chess_to_ntpoly')
+  call f_timing(TCAT_NTPOLY_CTN, 'ON')
 
-  contains
+  ! Convert to a CCS Matrix
+  allocate(col_ptr(chess_mat%nfvctr))
+  allocate(row_ind(chess_mat%nvctr))
+  call sparsebigdft_to_ccs(chess_mat%nfvctr, chess_mat%nvctr, &
+                           chess_mat%nseg, chess_mat%keyg, row_ind, &
+                           col_ptr)
 
-    !> Convert a CheSS matrix type to NTPoly type
-    subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
-      !> Input CheSS sparse matrix type
-      type(sparse_matrix), intent(in):: chess_mat
-      !> Input CheSS matrix of data.
-      type(matrices), intent(in) :: chess_val
-      !> The output matrix.
-      type(Matrix_ps), intent(inout) :: ntpolymat
-      ! CCS Matrix
-      integer, pointer, dimension(:) :: row_ind, col_ptr
-      type(tripletlist_r) :: triplet_list
-      type(triplet_r) :: trip
-      integer :: ii, jj
-      integer :: inner_end
-      integer :: iptr
+  ! Initialize the empty matrix
+  call constructemptymatrix(ntpolymat, chess_mat%nfvctr)
 
-      call f_routine(id='chess_to_ntpoly')
-      call f_timing(TCAT_NTPOLY_CTN, 'ON')
+  ! We will build the NTPoly matrix from the triplet list.
+  call constructtripletlist(triplet_list)
 
-      ! Convert to a CCS Matrix
-      allocate(col_ptr(chess_mat%nfvctr))
-      allocate(row_ind(chess_mat%nvctr))
-      call sparsebigdft_to_ccs(chess_mat%nfvctr, chess_mat%nvctr, &
-                               chess_mat%nseg, chess_mat%keyg, row_ind, &
-                               col_ptr)
+  ! Loop over columns of the CheSS matrix that match the NTPoly columns
+  iptr = col_ptr(ntpolymat%start_column)
+  do ii = ntpolymat%start_column, ntpolymat%end_column - 1
+    ! This early exit condition is needed because of NTPoly's padding.
+    if (ii .gt. chess_mat%nfvctr) then
+      exit
+    end if
+    ! This check is because chess's CSR datastructure doesn't have the
+    ! extra column index showing the total length.
+    if (ii .eq. chess_mat%nfvctr) then
+      inner_end = chess_mat%nvctr
+    else
+      inner_end = col_ptr(ii+1)-1
+    end if
 
-      ! Initialize the empty matrix
-      call constructemptymatrix(ntpolymat, chess_mat%nfvctr)
+    ! Loop over values in a row.
+    trip%index_column = ii
+    do jj = col_ptr(ii), inner_end
+      trip%index_row = row_ind(iptr)
+      trip%point_value = chess_val%matrix_compr(iptr)
+      if (trip%index_row .ge. ntpolymat%start_row .AND. &
+          trip%index_row .lt. ntpolymat%end_row) then
+        call appendtotripletList(triplet_list, trip)
+      end if
+      iptr = iptr + 1
+    end do
 
-      ! We will build the NTPoly matrix from the triplet list.
-      call constructtripletlist(triplet_list)
+  end do
 
-      ! Loop over columns of the CheSS matrix that match the NTPoly columns
-      iptr = col_ptr(ntpolymat%start_column)
-      do ii = ntpolymat%start_column, ntpolymat%end_column - 1
-        ! This early exit condition is needed because of NTPoly's padding.
-        if (ii .gt. chess_mat%nfvctr) then
-          exit
-        end if
-        ! This check is because chess's CSR datastructure doesn't have the
-        ! extra column index showing the total length.
-        if (ii .eq. chess_mat%nfvctr) then
-          inner_end = chess_mat%nvctr
-        else
-          inner_end = col_ptr(ii+1)-1
-        end if
+  ! Preduplicated is set to true because we had each process slice
+  ! extract the same information from the CSR Matrix.
+  call fillmatrixfromtripletlist(ntpolymat, triplet_list, &
+                                 preduplicated_in=.TRUE.)
 
-        ! Loop over values in a row.
-        trip%index_column = ii
-        do jj = col_ptr(ii), inner_end
-          trip%index_row = row_ind(iptr)
-          trip%point_value = chess_val%matrix_compr(iptr)
-          if (trip%index_row .ge. ntpolymat%start_row .AND. &
-              trip%index_row .lt. ntpolymat%end_row) then
-            call appendtotripletList(triplet_list, trip)
-          end if
-          iptr = iptr + 1
-        end do
+  ! Cleanup
+  call destructtripletlist(triplet_list)
+  deallocate(col_ptr)
+  deallocate(row_ind)
 
-      end do
+  call f_timing(TCAT_NTPOLY_CTN, 'OFF')
+  call f_release_routine()
 
-      ! Preduplicated is set to true because we had each process slice
-      ! extract the same information from the CSR Matrix.
-      call fillmatrixfromtripletlist(ntpolymat, triplet_list, &
-                                     preduplicated_in=.TRUE.)
+end subroutine chess_to_ntpoly
 
-      ! Cleanup
-      call destructtripletlist(triplet_list)
-      deallocate(col_ptr)
-      deallocate(row_ind)
+!> Convert an ntpoly matrix to CheSS.
+subroutine ntpoly_to_chess(ntpolymat, chess_mat, chess_val, iproc, nproc)
+  use futile
+  use matrixconversionmodule, only : snapmatrixtosparsitypattern
+  use psmatrixmodule, only : matrix_ps, gathermatrixtoprocess, copymatrix, &
+     destructmatrix
+  use smatrixmodule, only : matrix_lsr, destructmatrix
+  use sparsematrix_base
+  use sparsematrix_timing
+  !> The input matrix to convert.
+  type(matrix_ps), intent(inout) :: ntpolymat
+  !> Output sparse matrix.
+  type(sparse_matrix), intent(inout):: chess_mat
+  !> Output matrix of values.
+  type(matrices), intent(inout) :: chess_val
+  !> Current process id
+  integer, intent(in) :: iproc
+  !> Total processes
+  integer, intent(in) :: nproc
+  ! Local variables
+  type(matrix_ps) :: pattern, filtered
+  type(matrix_lsr) :: ntlocal
+  integer :: nnz
 
-      call f_timing(TCAT_NTPOLY_CTN, 'OFF')
-      call f_release_routine()
+  call f_routine(id='ntpoly_to_chess')
+  call f_timing(TCAT_NTPOLY_NTC, 'ON')
 
-    end subroutine chess_to_ntpoly
+  ! Build the sparsity pattern.
+  call chess_to_ntpoly(chess_mat, chess_val, pattern)
+  call copymatrix(ntpolymat, filtered)
 
-    !> Convert an ntpoly matrix to CheSS.
-    subroutine ntpoly_to_chess(ntpolymat, chess_mat, chess_val, iproc, nproc)
-      !> The input matrix to convert.
-      type(matrix_ps), intent(inout) :: ntpolymat
-      !> Output sparse matrix.
-      type(sparse_matrix), intent(inout):: chess_mat
-      !> Output matrix of values.
-      type(matrices), intent(inout) :: chess_val
-      !> Current process id
-      integer, intent(in) :: iproc
-      !> Total processes
-      integer, intent(in) :: nproc
-      ! Local variables
-      type(matrix_ps) :: pattern, filtered
-      type(matrix_lsr) :: ntlocal
-      integer :: nnz
+  ! Snap to the sparsity pattern.
+  call snapmatrixtosparsitypattern(filtered, pattern)
 
-      call f_routine(id='ntpoly_to_chess')
-      call f_timing(TCAT_NTPOLY_NTC, 'ON')
+  ! Gather NTPoly matrix to each process.
+  call gathermatrixtoprocess(filtered, ntlocal)
+  nnz = size(ntlocal%values)
 
-      ! Build the sparsity pattern.
-      call chess_to_ntpoly(chess_mat, chess_val, pattern)
-      call copymatrix(ntpolymat, filtered)
+  ! Copy the values.
+  chess_val%matrix_compr(:nnz) = ntlocal%values(:)
 
-      ! Snap to the sparsity pattern.
-      call snapmatrixtosparsitypattern(filtered, pattern)
+  ! Cleanup
+  call destructmatrix(ntlocal)
+  call destructmatrix(pattern)
+  call destructmatrix(filtered)
 
-      ! Gather NTPoly matrix to each process.
-      call gathermatrixtoprocess(filtered, ntlocal)
-      nnz = size(ntlocal%values)
+  call f_timing(TCAT_NTPOLY_NTC, 'OFF')
+  call f_release_routine()
 
-      ! Copy the values.
-      chess_val%matrix_compr(:nnz) = ntlocal%values(:)
-
-      call f_timing(TCAT_NTPOLY_NTC, 'OFF')
-      call f_release_routine()
-
-    end subroutine ntpoly_to_chess
-
-end module bigpoly_conversion
+end subroutine ntpoly_to_chess

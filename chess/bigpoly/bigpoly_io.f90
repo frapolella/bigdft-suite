@@ -25,7 +25,6 @@ module bigpoly_io
   use psmatrixmodule, only : matrix_ps, writematrixtomatrixmarket, &
      destructmatrix
   use sparsematrix_base, only : sparse_matrix, matrices
-  use bigpoly_conversion, only : chess_to_ntpoly
   implicit none
   private
 

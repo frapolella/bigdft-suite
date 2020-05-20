@@ -103,6 +103,12 @@ AX_DYNAMIC_LIBRARIES([], [f_lib_initialize], [$LIB_FUTILE_LIBS])
 dnl Test accelerators
 AX_ACC_CUDA()
 
+dnl NTPOLY
+AC_ARG_ENABLE(ntpoly, AS_HELP_STRING([--enable-ntpoly],
+            [Option to use NTPoly.]), ax_have_ntpoly="yes",
+            ax_have_ntpoly="no")
+AM_CONDITIONAL(HAVE_NTPOLY, test $ax_have_ntpoly = "yes")
+
 dnl MINPACK
 AC_ARG_WITH(minpack, AS_HELP_STRING([--with-minpack],
             [Give the link-line for MINPACK.]),

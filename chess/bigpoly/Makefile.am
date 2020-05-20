@@ -4,8 +4,12 @@ module_DATA      = $(modules)
 
 # Code source.
 
+if HAVE_NTPOLY
 mod_src = bigpoly.f90 bigpoly_io.f90 bigpoly_conversion.f90 \
           bigpoly_solvers.f90
+else
+mod_src = bigpoly_fake.f90 bigpoly_io_fake.f90 bigpoly_solvers_fake.f90
+endif
 
 libbigpoly_a_SOURCES = $(mod_src)
 
@@ -13,12 +17,10 @@ libbigpoly_a_SOURCES = $(mod_src)
 if CAPITALIZE
 modules = BIGPOLY.@MODULE_EXT \
           BIGPOLY_IO.@MODULE_EXT \
-          BIGPOLY_CONVERSION.@MODULE_EXT@ \
           BIGPOLY_SOLVERS.@MODULE_EXT
 else
 modules = bigpoly.@MODULE_EXT@ \
-		      bigpoly_io.@MODULE_EXT@ \
-          bigpoly_conversion.@MODULE_EXT@ \
+		  bigpoly_io.@MODULE_EXT@ \
           bigpoly_solvers.@MODULE_EXT@
 endif
 
