@@ -44,14 +44,18 @@ subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
   integer :: iptr
 
   call f_routine(id='chess_to_ntpoly')
-  call f_timing(TCAT_NTPOLY_CTN, 'ON')
+  ! call f_timing(TCAT_NTPOLY_CTN, 'ON')
 
   ! Convert to a CCS Matrix
+  call f_timing(TCAT_NTPOLY_CTN1, 'ON')
   allocate(col_ptr(chess_mat%nfvctr))
   allocate(row_ind(chess_mat%nvctr))
   call sparsebigdft_to_ccs(chess_mat%nfvctr, chess_mat%nvctr, &
                            chess_mat%nseg, chess_mat%keyg, row_ind, &
                            col_ptr)
+  call f_timing(TCAT_NTPOLY_CTN1, 'OFF')
+
+  call f_timing(TCAT_NTPOLY_CTN2, 'ON')
 
   ! Initialize the empty matrix
   call constructemptymatrix(ntpolymat, chess_mat%nfvctr)
@@ -87,6 +91,9 @@ subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
     end do
 
   end do
+  call f_timing(TCAT_NTPOLY_CTN2, 'OFF')
+
+  call f_timing(TCAT_NTPOLY_CTN3, 'ON')
 
   ! Preduplicated is set to true because we had each process slice
   ! extract the same information from the CSR Matrix.
@@ -98,7 +105,8 @@ subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
   deallocate(col_ptr)
   deallocate(row_ind)
 
-  call f_timing(TCAT_NTPOLY_CTN, 'OFF')
+  call f_timing(TCAT_NTPOLY_CTN3, 'OFF')
+  ! call f_timing(TCAT_NTPOLY_CTN, 'OFF')
   call f_release_routine()
 
 end subroutine chess_to_ntpoly
@@ -128,22 +136,20 @@ subroutine ntpoly_to_chess(ntpolymat, chess_mat, chess_val, iproc, nproc)
   integer :: nnz
 
   call f_routine(id='ntpoly_to_chess')
-  call f_timing(TCAT_NTPOLY_NTC, 'ON')
 
   ! Build the sparsity pattern.
   call chess_to_ntpoly(chess_mat, chess_val, pattern)
+  call f_timing(TCAT_NTPOLY_NTC, 'ON')
   call copymatrix(ntpolymat, filtered)
 
   ! Snap to the sparsity pattern.
   call snapmatrixtosparsitypattern(filtered, pattern)
 
   ! Gather NTPoly matrix to each process.
-  call f_timing(TCAT_NTPOLY_GATHERTOALL, 'ON')
   call gathermatrixtoprocess(filtered, ntlocal)
-  call f_timing(TCAT_NTPOLY_GATHERTOALL, 'OFF')
-  nnz = size(ntlocal%values)
 
   ! Copy the values.
+  nnz = size(ntlocal%values)
   chess_val%matrix_compr(:nnz) = ntlocal%values(:)
 
   ! Cleanup
