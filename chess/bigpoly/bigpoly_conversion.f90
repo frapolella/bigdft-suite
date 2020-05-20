@@ -138,7 +138,9 @@ subroutine ntpoly_to_chess(ntpolymat, chess_mat, chess_val, iproc, nproc)
   call snapmatrixtosparsitypattern(filtered, pattern)
 
   ! Gather NTPoly matrix to each process.
+  call f_timing(TCAT_NTPOLY_GATHERTOALL, 'ON')
   call gathermatrixtoprocess(filtered, ntlocal)
+  call f_timing(TCAT_NTPOLY_GATHERTOALL, 'OFF')
   nnz = size(ntlocal%values)
 
   ! Copy the values.

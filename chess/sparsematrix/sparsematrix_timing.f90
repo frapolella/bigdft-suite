@@ -46,6 +46,7 @@ module sparsematrix_timing
   integer,public,save :: TCAT_NTPOLY_INIT = TIMING_UNINITIALIZED
   integer,public,save :: TCAT_NTPOLY_CTN = TIMING_UNINITIALIZED
   integer,public,save :: TCAT_NTPOLY_NTC = TIMING_UNINITIALIZED
+  integer,public,save :: TCAT_NTPOLY_GATHERTOALL = TIMING_UNINITIALIZED
   integer,public,save :: TCAT_NTPOLY_INV = TIMING_UNINITIALIZED
   integer,public,save :: TCAT_NTPOLY_PURIFY = TIMING_UNINITIALIZED
   integer,public,save :: TCAT_NTPOLY_FINALIZE = TIMING_UNINITIALIZED
@@ -138,6 +139,9 @@ module sparsematrix_timing
            'Redistrubition of a CheSS matrix to NTPoly', TCAT_NTPOLY_CTN)
       call f_timing_category('NTPoly to CheSS', smat_ntpoly, &
            'Redistrubition of an NTPoly matrix to CheSS', TCAT_NTPOLY_NTC)
+      call f_timing_category('NTPoly Gather To All', smat_ntpoly, &
+           'Gather stage for conversion of ntpoly to chess', &
+           TCAT_NTPOLY_GATHERTOALL)
       call f_timing_category('NTPoly Invert', smat_ntpoly, &
            'NTPoly inversion of the overlap.', TCAT_NTPOLY_INV)
       call f_timing_category('NTPoly Purify', smat_ntpoly, &
