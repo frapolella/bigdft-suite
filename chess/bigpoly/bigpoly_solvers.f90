@@ -74,7 +74,7 @@ module bigpoly_solvers
       type(permutation_t) :: perm
       real(f_double) :: threshold, convergence
 
-      call f_routine(id='ntpoly_solve')
+      call f_routine(id='ntpoly_ovlp_powers')
 
       ! Conversion of input matrix.
       call chess_to_ntpoly(mat, val, nt_mat)
@@ -90,6 +90,7 @@ module bigpoly_solvers
       param%converge_diff = real(convergence, ntreal)
       param%BalancePermutation = perm
 
+      call f_timing(TCAT_NTPOLY_INV, 'ON')
       if (present(inv_val)) then
          call invert(nt_mat, nt_inv, param)
          call ntpoly_to_chess(nt_inv, out_mat, inv_val, iproc, nproc)
@@ -102,6 +103,7 @@ module bigpoly_solvers
          call inversesquareroot(nt_mat, nt_isq, param)
          call ntpoly_to_chess(nt_isq, out_mat, isq_val, iproc, nproc)
       end if
+      call f_timing(TCAT_NTPOLY_INV, 'OFF')
 
       ! Cleanup
       call destructmatrix(nt_mat)
