@@ -49,6 +49,8 @@ module get_basis
       use locreg_operations
       use locregs_init, only: small_to_large_locreg
       use coeffs, only: calculate_density_kernel
+      use bigpoly, only: initialize_bigpoly, cleanup_bigpoly
+      use bigpoly_solvers, only: ntpoly_overlappowers
       !  use Poisson_Solver
       !use allocModule
       implicit none
@@ -391,19 +393,31 @@ module get_basis
                       id='tmb%linmat%ovrlppowers_(1)%matrix_compr')
               end if
               if (calculate_shalf) then
-                  power(1)=2
-                  !if (iproc==0) call yaml_warning('call overlapPowerGeneral')
-                  !!if (iproc==0) write(*,*) 'call overlapPowerGeneral'
-                  ! Calculate S^1/2, as it can not be taken from memory
-                  call overlapPowerGeneral(iproc, nproc,bigdft_mpi%mpi_comm,&
-                       order_taylor, 1, power(1), -1, &
-                       imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
-                       ovrlp_mat=ovrlp_old, inv_ovrlp_mat=tmb%linmat%ovrlppowers_(1), &
-                       verbosity=0, &
-                       check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
-                       ice_obj=tmb%ice_obj)
-                  call check_taylor_order(iproc, mean_error, max_inversion_error, order_taylor)
-                  call f_free_ptr(ovrlp_old%matrix_compr)
+                  if (scf_mode == LINEAR_NTPOLY) then
+                     call initialize_bigpoly(bigdft_mpi%mpi_comm)
+                     call ntpoly_overlappowers(tmb%linmat%smat(1), ovrlp_old, &
+                          iproc, nproc, tmb%linmat%smat(3), &
+                          sq_val=tmb%linmat%ovrlppowers_(1))
+                     call cleanup_bigpoly()
+                  else
+                     power(1)=2
+                     !if (iproc==0) call yaml_warning('call overlapPowerGeneral')
+                     !!if (iproc==0) write(*,*) 'call overlapPowerGeneral'
+                     ! Calculate S^1/2, as it can not be taken from memory
+                     call overlapPowerGeneral(iproc, nproc,bigdft_mpi%mpi_comm,&
+                          order_taylor, 1, power(1), -1, &
+                          imode=1, ovrlp_smat=tmb%linmat%smat(1), &
+                          inv_ovrlp_smat=tmb%linmat%smat(3), &
+                          ovrlp_mat=ovrlp_old, &
+                          inv_ovrlp_mat=tmb%linmat%ovrlppowers_(1), &
+                          verbosity=0, &
+                          check_accur=order_taylor<1000, max_error=max_error, &
+                          mean_error=mean_error, &
+                          ice_obj=tmb%ice_obj)
+                     call check_taylor_order(iproc, mean_error, &
+                                             max_inversion_error, order_taylor)
+                     call f_free_ptr(ovrlp_old%matrix_compr)
+                  endif
               end if
               !if (.not.energy_increased) then
               if (renorm_kernel) then

@@ -87,8 +87,8 @@ subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
 
   end do
 
-  ! Preduplicated is set to true because we had each process slice
-  ! extract the same information from the CSR Matrix.
+  ! Prepartitioned set to true since we have properly accounted for
+  ! the location of everything.
   call fillmatrixfromtripletlist(ntpolymat, triplet_list, &
                                  prepartitioned_in=.TRUE.)
 
