@@ -36,7 +36,7 @@ subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
   !> The output matrix.
   type(Matrix_ps), intent(inout) :: ntpolymat
   ! CCS Matrix
-  integer, pointer, dimension(:) :: row_ind, col_ptr
+  integer, dimension(:), allocatable :: row_ind, col_ptr
   type(tripletlist_r) :: triplet_list
   type(triplet_r) :: trip
   integer :: ii, jj
@@ -44,18 +44,13 @@ subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
   integer :: iptr
 
   call f_routine(id='chess_to_ntpoly')
-  ! call f_timing(TCAT_NTPOLY_CTN, 'ON')
+  call f_timing(TCAT_NTPOLY_CTN, 'ON')
 
   ! Convert to a CCS Matrix
-  call f_timing(TCAT_NTPOLY_CTN1, 'ON')
-  allocate(col_ptr(chess_mat%nfvctr))
-  allocate(row_ind(chess_mat%nvctr))
-  call sparsebigdft_to_ccs(chess_mat%nfvctr, chess_mat%nvctr, &
-                           chess_mat%nseg, chess_mat%keyg, row_ind, &
-                           col_ptr)
-  call f_timing(TCAT_NTPOLY_CTN1, 'OFF')
-
-  call f_timing(TCAT_NTPOLY_CTN2, 'ON')
+  col_ptr = f_malloc(chess_mat%nfvctr, id='col_ptr')
+  row_ind = f_malloc(chess_mat%nvctr, id='row_ind')
+  call sparsebigdft_to_ccs(chess_mat%nfvctr, chess_mat%nvctr, chess_mat%nseg, &
+                           chess_mat%keyg, row_ind, col_ptr)
 
   ! Initialize the empty matrix
   call constructemptymatrix(ntpolymat, chess_mat%nfvctr)
@@ -83,7 +78,7 @@ subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
     do jj = col_ptr(ii), inner_end
       trip%index_row = row_ind(iptr)
       trip%point_value = chess_val%matrix_compr(iptr)
-      if (trip%index_row .ge. ntpolymat%start_row .AND. &
+      if (trip%index_row .ge. ntpolymat%start_row .and. &
           trip%index_row .lt. ntpolymat%end_row) then
         call appendtotripletList(triplet_list, trip)
       end if
@@ -91,9 +86,6 @@ subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
     end do
 
   end do
-  call f_timing(TCAT_NTPOLY_CTN2, 'OFF')
-
-  call f_timing(TCAT_NTPOLY_CTN3, 'ON')
 
   ! Preduplicated is set to true because we had each process slice
   ! extract the same information from the CSR Matrix.
@@ -102,11 +94,10 @@ subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
 
   ! Cleanup
   call destructtripletlist(triplet_list)
-  deallocate(col_ptr)
-  deallocate(row_ind)
+  call f_free(col_ptr)
+  call f_free(row_ind)
 
-  call f_timing(TCAT_NTPOLY_CTN3, 'OFF')
-  ! call f_timing(TCAT_NTPOLY_CTN, 'OFF')
+  call f_timing(TCAT_NTPOLY_CTN, 'OFF')
   call f_release_routine()
 
 end subroutine chess_to_ntpoly
@@ -136,10 +127,10 @@ subroutine ntpoly_to_chess(ntpolymat, chess_mat, chess_val, iproc, nproc)
   integer :: nnz
 
   call f_routine(id='ntpoly_to_chess')
+  call f_timing(TCAT_NTPOLY_NTC, 'ON')
 
   ! Build the sparsity pattern.
   call chess_to_ntpoly(chess_mat, chess_val, pattern)
-  call f_timing(TCAT_NTPOLY_NTC, 'ON')
   call copymatrix(ntpolymat, filtered)
 
   ! Snap to the sparsity pattern.
