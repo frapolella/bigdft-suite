@@ -138,15 +138,15 @@ module sparsematrix_timing
       call f_timing_category('NTPoly Init', smat_ntpoly, &
            'Setup of the NTPoly process grid', TCAT_NTPOLY_INIT)
       call f_timing_category('CheSS to NTPoly', smat_ntpoly, & 
-           'Redistrubition of a CheSS matrix to NTPoly', TCAT_NTPOLY_CTN)
+           'Redistribution of a CheSS matrix to NTPoly', TCAT_NTPOLY_CTN)
       call f_timing_category('CheSS to NTPoly 1', smat_ntpoly, & 
-           'Redistrubition of a CheSS matrix to NTPoly 1', TCAT_NTPOLY_CTN1)
+           'Redistribution of a CheSS matrix to NTPoly 1', TCAT_NTPOLY_CTN1)
       call f_timing_category('CheSS to NTPoly 2', smat_ntpoly, & 
-           'Redistrubition of a CheSS matrix to NTPoly 2', TCAT_NTPOLY_CTN2)
+           'Redistribution of a CheSS matrix to NTPoly 2', TCAT_NTPOLY_CTN2)
       call f_timing_category('CheSS to NTPoly 3', smat_ntpoly, & 
-           'Redistrubition of a CheSS matrix to NTPoly 3', TCAT_NTPOLY_CTN3)
+           'Redistribution of a CheSS matrix to NTPoly 3', TCAT_NTPOLY_CTN3)
       call f_timing_category('NTPoly to CheSS', smat_ntpoly, &
-           'Redistrubition of an NTPoly matrix to CheSS', TCAT_NTPOLY_NTC)
+           'Redistribution of an NTPoly matrix to CheSS', TCAT_NTPOLY_NTC)
       call f_timing_category('NTPoly Invert', smat_ntpoly, &
            'NTPoly inversion of the overlap.', TCAT_NTPOLY_INV)
       call f_timing_category('NTPoly Purify', smat_ntpoly, &
