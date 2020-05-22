@@ -22,6 +22,8 @@
 !> Basic routines for i/o based on ntpoly.
 module bigpoly_io
   use futile
+  use processgridmodule, only : processgrid_t, constructnewprocessgrid, &
+     destructprocessgrid
   use psmatrixmodule, only : matrix_ps, writematrixtomatrixmarket, &
      destructmatrix
   use sparsematrix_base, only : sparse_matrix, matrices
@@ -29,33 +31,40 @@ module bigpoly_io
   private
 
   !> Public routines
-  public :: write_matrix_mtx
+  public :: bigpoly_write_matrix_mtx
 
   contains
 
     !> Write a matrix to matrix market.
-    subroutine write_matrix_mtx(inmat, inval, filename)
+    subroutine bigpoly_write_matrix_mtx(inmat, inval, filename, comm)
       !> Input CheSS sparse matrix type
       type(sparse_matrix), intent(in):: inmat
       !> Input CheSS matrix of data.
       type(matrices), intent(in) :: inval
       !> The name of the file to write to.
       character(len=*), intent(in) :: filename
+      !> The communicator to distribute along.
+      integer, intent(in) :: comm
       ! Local variables
+      type(processgrid_t) :: grid
       type(matrix_ps) :: ntinmat
 
       call f_routine(id='write_matrix_mtx')
 
+      ! Create the process grid
+      call constructnewprocessgrid(grid, comm)
+
       ! Conversion of input matrix.
-      call chess_to_ntpoly(inmat, inval, ntinmat)
+      call chess_to_ntpoly(inmat, inval, ntinmat, grid)
 
       ! Write
       call writematrixtomatrixmarket(ntinmat, filename)
 
       ! Cleanup
       call destructmatrix(ntinmat)
+      call destructprocessgrid(grid)
 
       call f_release_routine()
-    end subroutine write_matrix_mtx
+    end subroutine bigpoly_write_matrix_mtx
 
 end module bigpoly_io

@@ -39,7 +39,6 @@ module get_kernel
                               write_sparsematrix, delete_coupling_terms, transform_sparse_matrix, &
                               max_asymmetry_of_matrix, diagonalizeHamiltonian2
       use sparsematrix_init, only: sparsebigdft_to_ccs
-      use bigpoly, only: initialize_bigpoly, cleanup_bigpoly
       use bigpoly_solvers, only: ntpoly_solve
       use transposed_operations, only: calculate_overlap_transposed
       use parallel_linalg, only: dsygv_parallel
@@ -507,14 +506,12 @@ module get_kernel
               end if
           else if (scf_mode == LINEAR_NTPOLY) then
               if (iproc==0) call yaml_map('method','NTPoly')
-              call initialize_bigpoly(bigdft_mpi%mpi_comm)
               call ntpoly_solve(tmb%linmat%smat(2), tmb%linmat%ham_, &
                                 tmb%linmat%smat(1), tmb%linmat%ovrlp_, &
                                 tmb%linmat%smat(3), tmb%linmat%kernel_, &
                                 tmb%linmat%ovrlppowers_(2), &
                                 orbs%norbu + orbs%norbd, energs%ebs, &
-                                iproc, nproc, invert_overlap_matrix)
-              call cleanup_bigpoly
+                                invert_overlap_matrix, bigdft_mpi%mpi_comm)
           end if
 
           ! Eigenvalues not available, therefore take -.5d0

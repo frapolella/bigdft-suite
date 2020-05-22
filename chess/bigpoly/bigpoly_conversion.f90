@@ -19,8 +19,9 @@
 !!   along with CheSS.  If not, see <http://www.gnu.org/licenses/>.
 
 !> Convert a CheSS matrix type to NTPoly type
-subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
+subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat, grid)
   use futile
+  use processgridmodule, only : processgrid_t
   use psmatrixmodule, only : matrix_ps, fillmatrixfromtripletlist, &
      constructemptymatrix
   use tripletlistmodule, only : tripletlist_r, constructtripletlist, &
@@ -34,7 +35,9 @@ subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
   !> Input CheSS matrix of data.
   type(matrices), intent(in) :: chess_val
   !> The output matrix.
-  type(Matrix_ps), intent(inout) :: ntpolymat
+  type(matrix_ps), intent(inout) :: ntpolymat
+  !> The process grid to distribute on.
+  type(processgrid_t), intent(inout) :: grid
   ! CCS Matrix
   integer, dimension(:), allocatable :: row_ind, col_ptr
   type(tripletlist_r) :: triplet_list
@@ -53,7 +56,7 @@ subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
                            chess_mat%keyg, row_ind, col_ptr)
 
   ! Initialize the empty matrix
-  call constructemptymatrix(ntpolymat, chess_mat%nfvctr)
+  call constructemptymatrix(ntpolymat, chess_mat%nfvctr, process_grid_in=grid)
 
   ! We will build the NTPoly matrix from the triplet list.
   call constructtripletlist(triplet_list)
@@ -103,7 +106,7 @@ subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
 end subroutine chess_to_ntpoly
 
 !> Convert an ntpoly matrix to CheSS.
-subroutine ntpoly_to_chess(ntpolymat, chess_mat, chess_val, iproc, nproc)
+subroutine ntpoly_to_chess(ntpolymat, chess_mat, chess_val)
   use futile
   use matrixconversionmodule, only : snapmatrixtosparsitypattern
   use psmatrixmodule, only : matrix_ps, gathermatrixtoprocess, copymatrix, &
@@ -117,10 +120,6 @@ subroutine ntpoly_to_chess(ntpolymat, chess_mat, chess_val, iproc, nproc)
   type(sparse_matrix), intent(inout):: chess_mat
   !> Output matrix of values.
   type(matrices), intent(inout) :: chess_val
-  !> Current process id
-  integer, intent(in) :: iproc
-  !> Total processes
-  integer, intent(in) :: nproc
   ! Local variables
   type(matrix_ps) :: pattern, filtered
   type(matrix_lsr) :: ntlocal
@@ -130,7 +129,7 @@ subroutine ntpoly_to_chess(ntpolymat, chess_mat, chess_val, iproc, nproc)
   call f_timing(TCAT_NTPOLY_NTC, 'ON')
 
   ! Build the sparsity pattern.
-  call chess_to_ntpoly(chess_mat, chess_val, pattern)
+  call chess_to_ntpoly(chess_mat, chess_val, pattern, ntpolymat%process_grid)
   call copymatrix(ntpolymat, filtered)
 
   ! Snap to the sparsity pattern.

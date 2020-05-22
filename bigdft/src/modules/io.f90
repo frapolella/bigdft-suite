@@ -2006,8 +2006,7 @@ module io
       use sparsematrix_io, only: write_sparse_matrix, write_sparse_matrix_metadata
       use matrix_operations, only: overlapPowerGeneral
       use sparsematrix_io, only: write_dense_matrix
-      use bigpoly_io, only : write_matrix_mtx
-      use bigpoly, only: initialize_bigpoly, cleanup_bigpoly
+      use bigpoly_io, only : bigpoly_write_matrix_mtx
       use at_domain, only: domain_geocode
       implicit none
       integer, intent(in) :: iproc,nproc,comm,imethod_overlap,norder_taylor
@@ -2041,10 +2040,6 @@ module io
 
       call get_sparse_matrix_format(iformat, sparse_format)
 
-      if (write_matrixmarket) then
-          call initialize_bigpoly(comm)
-      end if
-
       if (write_sparse) then
           call write_sparse_matrix_metadata(iproc, tmb%linmat%smat(2)%nfvctr, at%astruct%nat, at%astruct%ntypes, &
                at%astruct%units, domain_geocode(at%astruct%dom), at%astruct%cell_dim, at%astruct%shift, at%astruct%iatype, &
@@ -2064,8 +2059,8 @@ module io
       end if
 
       if (write_matrixmarket) then
-          call write_matrix_mtx(tmb%linmat%smat(2), tmb%linmat%ham_, &
-               trim(filename//'hamiltonian_sparse.mtx'))
+          call bigpoly_write_matrix_mtx(tmb%linmat%smat(2), tmb%linmat%ham_, &
+               trim(filename//'hamiltonian_sparse.mtx'), comm)
       end if
 
 
@@ -2080,8 +2075,8 @@ module io
       end if
 
       if (write_matrixmarket) then
-          call write_matrix_mtx(tmb%linmat%smat(1), tmb%linmat%ovrlp_, &
-               trim(filename//'overlap_sparse.mtx'))
+          call bigpoly_write_matrix_mtx(tmb%linmat%smat(1), tmb%linmat%ovrlp_, &
+               trim(filename//'overlap_sparse.mtx'), comm)
       end if
 
 
@@ -2096,8 +2091,9 @@ module io
       end if
 
       if (write_matrixmarket) then
-          call write_matrix_mtx(tmb%linmat%smat(3), tmb%linmat%kernel_, &
-               trim(filename//'density_kernel_sparse.mtx'))
+          call bigpoly_write_matrix_mtx(tmb%linmat%smat(3), &
+               tmb%linmat%kernel_, &
+               trim(filename//'density_kernel_sparse.mtx'), comm)
       end if
 
 
@@ -2211,14 +2207,11 @@ module io
           end if
 
           if (write_matrixmarket) then
-              call write_matrix_mtx(tmb%linmat%smat(1), SminusonehalfH(1), &
-                   trim(filename//'SminusonehalfH_sparse.mtx'))
+              call bigpoly_write_matrix_mtx(tmb%linmat%smat(1), &
+                   SminusonehalfH(1), &
+                   trim(filename//'SminusonehalfH_sparse.mtx'), comm)
           end if
           call deallocate_matrices(SminusonehalfH(1))
-      end if
-
-      if (write_matrixmarket) then
-          call cleanup_bigpoly
       end if
 
       call f_release_routine()

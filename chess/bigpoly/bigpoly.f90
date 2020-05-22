@@ -30,25 +30,9 @@ module bigpoly
   type(dictionary), pointer, public :: bigpoly_options
 
   !> Public routines
-  public :: initialize_bigpoly
   public :: set_bigpoly_parameters
-  public :: cleanup_bigpoly
 
   contains
-
-    !> Initialize bigpoly for use.
-    subroutine initialize_bigpoly(comm)
-      !> The mpi communicator to initialize on.
-      integer, intent(in) :: comm
-
-      call f_routine(id='initialize_bigpoly')
-      call f_timing(TCAT_NTPOLY_INIT, 'ON')
-
-	    call constructprocessgrid(comm)
-
-      call f_timing(TCAT_NTPOLY_INIT, 'OFF')
-      call f_release_routine()
-    end subroutine initialize_bigpoly
 
     !> Set the parameters for bigpoly
     subroutine set_bigpoly_parameters(options)
@@ -61,17 +45,5 @@ module bigpoly
 
       call f_release_routine()
     end subroutine set_bigpoly_parameters
-
-    !> Cleanup bigpoly after finished.
-    subroutine cleanup_bigpoly()
-
-      call f_routine(id='cleanup_bigpoly')
-      call f_timing(TCAT_NTPOLY_FINALIZE, 'ON')
-
-      call destructprocessgrid()
-      
-      call f_timing(TCAT_NTPOLY_FINALIZE, 'OFF')
-      call f_release_routine()
-    end subroutine cleanup_bigpoly
 
 end module bigpoly

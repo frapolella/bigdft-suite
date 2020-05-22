@@ -49,7 +49,6 @@ module get_basis
       use locreg_operations
       use locregs_init, only: small_to_large_locreg
       use coeffs, only: calculate_density_kernel
-      use bigpoly, only: initialize_bigpoly, cleanup_bigpoly
       use bigpoly_solvers, only: ntpoly_overlappowers
       !  use Poisson_Solver
       !use allocModule
@@ -394,11 +393,9 @@ module get_basis
               end if
               if (calculate_shalf) then
                   if (scf_mode == LINEAR_NTPOLY) then
-                     call initialize_bigpoly(bigdft_mpi%mpi_comm)
                      call ntpoly_overlappowers(tmb%linmat%smat(1), ovrlp_old, &
-                          iproc, nproc, tmb%linmat%smat(3), &
+                          tmb%linmat%smat(3), bigdft_mpi%mpi_comm, &
                           sq_val=tmb%linmat%ovrlppowers_(1))
-                     call cleanup_bigpoly()
                   else
                      power(1)=2
                      !if (iproc==0) call yaml_warning('call overlapPowerGeneral')
