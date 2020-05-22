@@ -27,12 +27,12 @@ module bigpoly_io
   private
 
   !> Public routines
-  public :: write_matrix_mtx
+  public :: bigpoly_write_matrix_mtx
 
   contains
 
     !> Write a matrix to matrix market.
-    subroutine write_matrix_mtx(inmat, inval, filename, comm)
+    subroutine bigpoly_write_matrix_mtx(inmat, inval, filename, comm)
       !> Input CheSS sparse matrix type
       type(sparse_matrix), intent(in):: inmat
       !> Input CheSS matrix of data.
@@ -41,6 +41,6 @@ module bigpoly_io
       character(len=*), intent(in) :: filename
       !> The communicator to distribute along.
       integer, intent(in) :: comm
-    end subroutine write_matrix_mtx
+    end subroutine bigpoly_write_matrix_mtx
 
 end module bigpoly_io
