@@ -43,12 +43,10 @@ module sparsematrix_timing
   integer,public,save :: TCAT_SMAT_HL_DGESV = TIMING_UNINITIALIZED
   integer,public,save :: TCAT_SMAT_HL_DPOTRF = TIMING_UNINITIALIZED
   integer,public,save :: TCAT_SMAT_HL_DPOTRI = TIMING_UNINITIALIZED
-  integer,public,save :: TCAT_NTPOLY_INIT = TIMING_UNINITIALIZED
   integer,public,save :: TCAT_NTPOLY_CTN = TIMING_UNINITIALIZED
   integer,public,save :: TCAT_NTPOLY_NTC = TIMING_UNINITIALIZED
   integer,public,save :: TCAT_NTPOLY_INV = TIMING_UNINITIALIZED
   integer,public,save :: TCAT_NTPOLY_PURIFY = TIMING_UNINITIALIZED
-  integer,public,save :: TCAT_NTPOLY_FINALIZE = TIMING_UNINITIALIZED
   integer,public,save :: TCAT_SMAT_READ = TIMING_UNINITIALIZED
 
   !> Public routines
@@ -132,8 +130,6 @@ module sparsematrix_timing
            '(Sca)LAPACK DPOTRI', TCAT_SMAT_HL_DPOTRI)
 
       ! NTPoly Timing
-      call f_timing_category('NTPoly Init', smat_ntpoly, &
-           'Setup of the NTPoly process grid', TCAT_NTPOLY_INIT)
       call f_timing_category('CheSS to NTPoly', smat_ntpoly, & 
            'Redistribution of a CheSS matrix to NTPoly', TCAT_NTPOLY_CTN)
       call f_timing_category('NTPoly to CheSS', smat_ntpoly, &
@@ -142,8 +138,6 @@ module sparsematrix_timing
            'NTPoly inversion of the overlap.', TCAT_NTPOLY_INV)
       call f_timing_category('NTPoly Purify', smat_ntpoly, &
            'NTPoly density matrix purification.', TCAT_NTPOLY_PURIFY)
-      call f_timing_category('NTPoly Finalize', smat_ntpoly, & 
-           'Cleanup of the NTPoly process grid', TCAT_NTPOLY_FINALIZE)
   
     end subroutine sparsematrix_initialize_timing_categories
 
