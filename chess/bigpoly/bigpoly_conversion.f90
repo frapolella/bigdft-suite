@@ -19,9 +19,8 @@
 !!   along with CheSS.  If not, see <http://www.gnu.org/licenses/>.
 
 !> Convert a CheSS matrix type to NTPoly type
-subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat, grid)
+subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
   use futile
-  use processgridmodule, only : processgrid_t
   use psmatrixmodule, only : matrix_ps, fillmatrixfromtripletlist, &
      constructemptymatrix
   use tripletlistmodule, only : tripletlist_r, constructtripletlist, &
@@ -36,8 +35,6 @@ subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat, grid)
   type(matrices), intent(in) :: chess_val
   !> The output matrix.
   type(matrix_ps), intent(inout) :: ntpolymat
-  !> The process grid to distribute on.
-  type(processgrid_t), intent(inout) :: grid
   ! CCS Matrix
   integer, dimension(:), allocatable :: row_ind, col_ptr
   type(tripletlist_r) :: triplet_list
@@ -56,7 +53,7 @@ subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat, grid)
                            chess_mat%keyg, row_ind, col_ptr)
 
   ! Initialize the empty matrix
-  call constructemptymatrix(ntpolymat, chess_mat%nfvctr, process_grid_in=grid)
+  call constructemptymatrix(ntpolymat, chess_mat%nfvctr)
 
   ! We will build the NTPoly matrix from the triplet list.
   call constructtripletlist(triplet_list)
@@ -129,7 +126,7 @@ subroutine ntpoly_to_chess(ntpolymat, chess_mat, chess_val)
   call f_timing(TCAT_NTPOLY_NTC, 'ON')
 
   ! Build the sparsity pattern.
-  call chess_to_ntpoly(chess_mat, chess_val, pattern, ntpolymat%process_grid)
+  call chess_to_ntpoly(chess_mat, chess_val, pattern)
   call copymatrix(ntpolymat, filtered)
 
   ! Snap to the sparsity pattern.

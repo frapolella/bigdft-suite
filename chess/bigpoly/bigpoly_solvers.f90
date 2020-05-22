@@ -27,8 +27,7 @@ module bigpoly_solvers
   use inversesolversmodule, only : invert
   use permutationmodule, only : permutation_t, constructrandompermutation, &
      destructpermutation
-  use processgridmodule, only : processgrid_t, constructnewprocessgrid, &
-     destructprocessgrid
+  use processgridmodule, only : constructprocessgrid, destructprocessgrid
   use psmatrixmodule, only : matrix_ps, destructmatrix, constructemptymatrix, &
      fillmatrixidentity, copymatrix
   use psmatrixalgebramodule, only : scalematrix
@@ -66,7 +65,6 @@ module bigpoly_solvers
       !> Output inverse square root  values.
       type(matrices), intent(inout), optional :: isq_val
       ! Local variables
-      type(processgrid_t) :: grid
       type(matrix_ps) :: nt_mat
       type(matrix_ps) :: nt_inv
       type(matrix_ps) :: nt_sq
@@ -78,10 +76,10 @@ module bigpoly_solvers
       call f_routine(id='ntpoly_ovlp_powers')
 
       ! Create the process grid
-      call constructnewprocessgrid(grid, comm)
+      call constructprocessgrid(comm)
 
       ! Conversion of input matrix.
-      call chess_to_ntpoly(mat, val, nt_mat, grid)
+      call chess_to_ntpoly(mat, val, nt_mat)
 
       ! Load Balancing.
       call constructrandompermutation(perm, nt_mat%logical_matrix_dimension)
@@ -116,7 +114,7 @@ module bigpoly_solvers
       call destructmatrix(nt_isq)
       call destructpermutation(perm)
       call destructsolverparameters(param)
-      call destructprocessgrid(grid)
+      call destructprocessgrid()
 
       call f_release_routine()
     end subroutine ntpoly_overlappowers
@@ -147,7 +145,6 @@ module bigpoly_solvers
       !> The communicator to distribute on.
       integer, intent(inout) :: comm
       ! Local variables
-      type(processgrid_t) :: grid
       type(matrix_ps) :: nt_hmat
       type(matrix_ps) :: nt_smat
       type(matrix_ps) :: nt_isq
@@ -159,10 +156,10 @@ module bigpoly_solvers
       call f_routine(id='ntpoly_solve')
 
       ! Create the process grid
-      call constructnewprocessgrid(grid, comm)
+      call constructprocessgrid(comm)
 
       ! Conversion of input matrix.
-      call chess_to_ntpoly(hmat, hval, nt_hmat, grid)
+      call chess_to_ntpoly(hmat, hval, nt_hmat)
 
       ! Load Balancing.
       call constructrandompermutation(perm, nt_hmat%logical_matrix_dimension)
@@ -177,13 +174,13 @@ module bigpoly_solvers
 
       ! Calculation of Inverse Square Root.
       if (invert_overlap) then
-         call chess_to_ntpoly(smat, sval, nt_smat, grid)
+         call chess_to_ntpoly(smat, sval, nt_smat)
          call f_timing(TCAT_NTPOLY_INV, 'ON')
          call inversesquareroot(nt_smat, nt_isq, param)
          call f_timing(TCAT_NTPOLY_INV, 'OFF')
          call ntpoly_to_chess(nt_isq, dmat, isq)
       else
-         call chess_to_ntpoly(dmat, isq, nt_isq, grid)
+         call chess_to_ntpoly(dmat, isq, nt_isq)
       end if
 
       ! Conversion of parameters for purification.
@@ -212,7 +209,7 @@ module bigpoly_solvers
       call destructmatrix(nt_dmat)
       call destructpermutation(perm)
       call destructsolverparameters(param)
-      call destructprocessgrid(grid)
+      call destructprocessgrid()
 
       call f_release_routine()
     end subroutine ntpoly_solve

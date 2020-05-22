@@ -22,8 +22,7 @@
 !> Basic routines for i/o based on ntpoly.
 module bigpoly_io
   use futile
-  use processgridmodule, only : processgrid_t, constructnewprocessgrid, &
-     destructprocessgrid
+  use processgridmodule, only : constructprocessgrid, destructprocessgrid
   use psmatrixmodule, only : matrix_ps, writematrixtomatrixmarket, &
      destructmatrix
   use sparsematrix_base, only : sparse_matrix, matrices
@@ -46,23 +45,22 @@ module bigpoly_io
       !> The communicator to distribute along.
       integer, intent(in) :: comm
       ! Local variables
-      type(processgrid_t) :: grid
       type(matrix_ps) :: ntinmat
 
       call f_routine(id='write_matrix_mtx')
 
       ! Create the process grid
-      call constructnewprocessgrid(grid, comm)
+      call constructprocessgrid(comm)
 
       ! Conversion of input matrix.
-      call chess_to_ntpoly(inmat, inval, ntinmat, grid)
+      call chess_to_ntpoly(inmat, inval, ntinmat)
 
       ! Write
       call writematrixtomatrixmarket(ntinmat, filename)
 
       ! Cleanup
       call destructmatrix(ntinmat)
-      call destructprocessgrid(grid)
+      call destructprocessgrid()
 
       call f_release_routine()
     end subroutine bigpoly_write_matrix_mtx
