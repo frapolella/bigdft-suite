@@ -172,6 +172,7 @@ ntpoly-build:
     paths:
       - tmp_nt/install
       - tmp_nt/ntpoly
+      - tmp_nt/bigdft
 
 ntpoly-check:
   stage: check
