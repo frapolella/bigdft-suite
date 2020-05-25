@@ -165,5 +165,5 @@ ntpoly:
     - ./Installer.py -y autogen
     - mkdir tmp
     - cd tmp/
-    - ../Installer.py -y -f ../rcfiles/jhbuildrc build
+    - ../Installer.py -y -f ../rcfiles/jhbuildrc build -antpoly
     - ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only bigdft-suite
