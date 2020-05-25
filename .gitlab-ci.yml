@@ -158,12 +158,28 @@ pages:
     paths:
       - public
 
-ntpoly:
+ntpoly-build:
   stage: build
   script:
     - export JHBUILD_RUN_AS_ROOT="please do it"
     - ./Installer.py -y autogen
-    - mkdir tmp
-    - cd tmp/
+    - mkdir tmp_nt
+    - cd tmp_nt/
     - ../Installer.py -y -f ../rcfiles/jhbuildrc build -antpoly
     - ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only bigdft-suite
+  artifacts:
+    expire_in: 2 hour
+    paths:
+      - tmp_nt/install
+      - tmp_nt/ntpoly
+
+ntpoly-check:
+  stage: check
+  script:
+    - cd tmp_nt/bigdft/tests/DFT/linear
+# LD_LIBRARY_PATH is for libbabel.so
+    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp_nt/install/lib CHECK_MODE=custom make check checkonly_that="bigpoly"
+  artifacts:
+    when: always
+    paths:
+      - tmp_nt/bigdft/tests/DFT/linear
