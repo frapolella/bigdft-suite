@@ -42,6 +42,8 @@ module bigpoly_io
       character(len=*), intent(in) :: filename
       !> The communicator to distribute along.
       integer, intent(in) :: comm
+
+      call f_err_throw('Not properly linked with ntpoly')
     end subroutine bigpoly_write_matrix_mtx
 
     !> Write a matrix to binary.
@@ -54,6 +56,8 @@ module bigpoly_io
       character(len=*), intent(in) :: filename
       !> The communicator to distribute along.
       integer, intent(in) :: comm
+
+      call f_err_throw('Not properly linked with ntpoly')
     end subroutine bigpoly_write_matrix_binary
 
 end module bigpoly_io

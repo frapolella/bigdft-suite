@@ -644,7 +644,7 @@ contains
     use PStypes, only: SETUP_VARIABLES,VERBOSITY
     use vdwcorrection, only: vdwcorrection_warnings
     use at_domain, only: domain_geocode
-    use bigpoly, only: set_bigpoly_parameters
+    use bigpoly, only: set_bigpoly_parameters, has_ntpoly
     implicit none
     !Arguments
     type(input_variables), intent(out) :: in
@@ -713,7 +713,9 @@ contains
 
     !copy the CheSS dictionary
     call dict_copy(src=dict // CHESS, dest=in%chess_dict)
-    call set_bigpoly_parameters(in%chess_dict // NTPOLY)
+    if (has_ntpoly) then
+       call set_bigpoly_parameters(in%chess_dict // NTPOLY)
+    end if
 
     ! Add missing pseudo information.
     projr = dict // PERF_VARIABLES // PROJRAD

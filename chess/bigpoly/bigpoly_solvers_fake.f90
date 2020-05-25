@@ -51,6 +51,8 @@ module bigpoly_solvers
       type(matrices), intent(inout), optional :: sq_val
       !> Output inverse square root  values.
       type(matrices), intent(inout), optional :: isq_val
+
+      call f_err_throw('Not properly linked with ntpoly')
     end subroutine ntpoly_overlappowers
 
     !> Solve for the density matrix using ntpoly.
@@ -78,6 +80,8 @@ module bigpoly_solvers
       logical, intent(in) :: invert_overlap
       !> The communicator to distribute on.
       integer, intent(inout) :: comm
+
+      call f_err_throw('Not properly linked with ntpoly')
     end subroutine ntpoly_solve
 
 end module bigpoly_solvers
