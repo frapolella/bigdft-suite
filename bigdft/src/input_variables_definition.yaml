@@ -1607,7 +1607,9 @@
          22: Wavelet and Interpolating Scaling Function (wavefunction), Fortran binary
          23: Wavelet and Interpolating Scaling Function (wavefunction), ETSF file format
      output_mat:
-       COMMENT: Output sparse matrices; 0 no output, 1 formatted sparse, 11 formatted dense, 21 formatted both, 31
+       COMMENT: |
+         Output sparse matrices; 0 no output, 1 formatted sparse, 
+         11 formatted dense, 21 formatted both.
        DESCRIPTION: |
          Indicates how the support function matrices should be written to disk at the end of the run:
           *  0 => None
@@ -1617,7 +1619,6 @@
           *  2 => Fortran binary in sparse format
           * 12 => Fortran binary in dense format
           * 22 => Fortran binary in both formats
-          * 31 => Matrix market format text.
           *  4 => MPI native binary in sparse format
        default: 0
        EXCLUSIVE:

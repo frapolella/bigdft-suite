@@ -28,6 +28,7 @@ module bigpoly
   private
 
   type(dictionary), pointer, public :: bigpoly_options
+  logical, parameter, public :: has_ntpoly = .true.
 
   !> Public routines
   public :: set_bigpoly_parameters

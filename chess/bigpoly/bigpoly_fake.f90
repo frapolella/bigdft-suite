@@ -27,6 +27,7 @@ module bigpoly
   private
 
   type(dictionary), pointer, public :: bigpoly_options
+  logical, parameter, public :: has_ntpoly = .false.
 
   !> Public routines
   public :: set_bigpoly_parameters
@@ -37,6 +38,8 @@ module bigpoly
     subroutine set_bigpoly_parameters(options)
       !> The dictionary specifying the parameters of the calculation.
       type(dictionary), intent(in), pointer :: options
+
+      call f_err_throw('Not properly linked with ntpoly')
     end subroutine set_bigpoly_parameters
 
 end module bigpoly
