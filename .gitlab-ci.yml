@@ -157,3 +157,13 @@ pages:
   artifacts:
     paths:
       - public
+
+ntpoly:
+  stage: build
+  script:
+    - export JHBUILD_RUN_AS_ROOT="please do it"
+    - ./Installer.py -y autogen
+    - mkdir tmp
+    - cd tmp/
+    - ../Installer.py -y -f ../rcfiles/jhbuildrc build
+    - ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only bigdft-suite
