@@ -1,5 +1,4 @@
 dft: {hgrids: 0.4, ixc: PBE}
-import: linear_ntpoly
 lin_general: {check_multipoles: false, output_mat: 1}
 lin_kernel: {linear_method: NTPOLY}
 chess:
