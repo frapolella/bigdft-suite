@@ -49,7 +49,6 @@ module get_basis
       use locreg_operations
       use locregs_init, only: small_to_large_locreg
       use coeffs, only: calculate_density_kernel
-      use bigpoly_solvers, only: ntpoly_overlappowers
       !  use Poisson_Solver
       !use allocModule
       implicit none
@@ -192,6 +191,22 @@ module get_basis
       end do
       ncharge=nint(charge)
       even=(mod(ncharge,2)==0)
+    
+      !!! Purify the initial kernel (only when necessary and if there is an even number of electrons)
+      !!if (target_function/=TARGET_FUNCTION_IS_TRACE .and. even .and. &
+      !!    (scf_mode==LINEAR_FOE .or. scf_mode==LINEAR_PEXSI)) then
+      !!    if (iproc==0) then
+      !!        call yaml_sequence(advance='no')
+      !!        call yaml_mapping_open(flow=.true.)
+      !!        call yaml_map('Initial kernel purification',.true.)
+      !!    end if
+      !!    overlap_calculated=.true.
+      !!    do ispin=1,tmb%linmat%smat(3)%nspin
+      !!        call purify_kernel(iproc, nproc, tmb, overlap_calculated, 1, 30, order_taylor, &
+      !!             max_inversion_error, purification_quickreturn, ispin)
+      !!    end do
+      !!    if (iproc==0) call yaml_mapping_close()
+      !!end if
     
       if (itout==0) then
           nkappa_history=0
@@ -392,29 +407,19 @@ module get_basis
                       id='tmb%linmat%ovrlppowers_(1)%matrix_compr')
               end if
               if (calculate_shalf) then
-                  if (scf_mode == LINEAR_NTPOLY) then
-                     call ntpoly_overlappowers(tmb%linmat%smat(1), ovrlp_old, &
-                          tmb%linmat%smat(3), bigdft_mpi%mpi_comm, &
-                          sq_val=tmb%linmat%ovrlppowers_(1))
-                  else
-                     power(1)=2
-                     !if (iproc==0) call yaml_warning('call overlapPowerGeneral')
-                     !!if (iproc==0) write(*,*) 'call overlapPowerGeneral'
-                     ! Calculate S^1/2, as it can not be taken from memory
-                     call overlapPowerGeneral(iproc, nproc,bigdft_mpi%mpi_comm,&
-                          order_taylor, 1, power(1), -1, &
-                          imode=1, ovrlp_smat=tmb%linmat%smat(1), &
-                          inv_ovrlp_smat=tmb%linmat%smat(3), &
-                          ovrlp_mat=ovrlp_old, &
-                          inv_ovrlp_mat=tmb%linmat%ovrlppowers_(1), &
-                          verbosity=0, &
-                          check_accur=order_taylor<1000, max_error=max_error, &
-                          mean_error=mean_error, &
-                          ice_obj=tmb%ice_obj)
-                     call check_taylor_order(iproc, mean_error, &
-                                             max_inversion_error, order_taylor)
-                     call f_free_ptr(ovrlp_old%matrix_compr)
-                  endif
+                  power(1)=2
+                  !if (iproc==0) call yaml_warning('call overlapPowerGeneral')
+                  !!if (iproc==0) write(*,*) 'call overlapPowerGeneral'
+                  ! Calculate S^1/2, as it can not be taken from memory
+                  call overlapPowerGeneral(iproc, nproc,bigdft_mpi%mpi_comm,&
+                       order_taylor, 1, power(1), -1, &
+                       imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
+                       ovrlp_mat=ovrlp_old, inv_ovrlp_mat=tmb%linmat%ovrlppowers_(1), &
+                       verbosity=0, &
+                       check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
+                       ice_obj=tmb%ice_obj)
+                  call check_taylor_order(iproc, mean_error, max_inversion_error, order_taylor)
+                  call f_free_ptr(ovrlp_old%matrix_compr)
               end if
               !if (.not.energy_increased) then
               if (renorm_kernel) then
@@ -918,6 +923,19 @@ module get_basis
               delta_energy_prev=delta_energy
               delta_energy_arr(max(it,1))=delta_energy !max since the counter was decreased if there are problems, might lead to wrong results otherwise
           end if
+    
+    
+          ! Only need to reconstruct the kernel if it is actually used.
+          !SM: Do we really need this here? We have already renormalized the kernel above in renormalize_kernel...
+          !!if ((target_function/=TARGET_FUNCTION_IS_TRACE .or. scf_mode==LINEAR_DIRECT_MINIMIZATION) &
+          !!     .and. .not.complete_reset ) then
+          !!    if(scf_mode/=LINEAR_FOE .and. scf_mode/=LINEAR_PEXSI) then
+          !!        call reconstruct_kernel(iproc, nproc, order_taylor, tmb%orthpar%blocksize_pdsyev, &
+          !!             tmb%orthpar%blocksize_pdgemm, orbs, tmb, overlap_calculated)
+          !!        if (iproc==0) call yaml_map('reconstruct kernel',.true.)
+          !!    else if (experimental_mode .and. .not.complete_reset) then
+          !!    end if
+          !!end if
     
           if (iproc==0) then
               call yaml_mapping_close() !iteration
