@@ -28,8 +28,8 @@
 
  Reference Paper                       : The Journal of Chemical Physics 129, 014109 (2008)
  Version Number                        : 1.9.0
- Timestamp of this run                 : 2020-05-26 16:37:22.577
- Root process Hostname                 : Fairport
+ Timestamp of this run                 : 2020-05-26 19:20:31.243
+ Root process Hostname                 : Fairport.local
  Number of MPI tasks                   :  1
  OpenMP parallelization                :  Yes
  Maximal OpenMP threads per MPI task   :  4
@@ -38,82 +38,21 @@
    Configure arguments:
      " '--prefix' 
      '/Users/dawson/Documents/CEA2/NTPoly-Integration/bigdft-suite/build/install' 
-     '--disable-Werror' '--enable-ntpoly' 'CC=gcc-9' 'CXX=g++-9' 'FC=mpifort' 
-     '--with-ext-linalg=-framework Accelerate' 'FCFLAGS=-O2 -fopenmp -mtune=native' 
+     '--disable-Werror' '--enable-ntpoly' 'FC=mpifort' 'CC=gcc-9' 'CXX=g++-9' 'FCFLAGS=-O2 
+     -fopenmp -mtune=native' '--with-ext-linalg=-framework Accelerate' 
      'LDFLAGS=-L/Users/dawson/Documents/CEA2/NTPoly-Integration/bigdft-suite/build/install/li
-     b -L/usr/local/lib ' 
+     b ' 
      'C_INCLUDE_PATH=/Users/dawson/Documents/CEA2/NTPoly-Integration/bigdft-suite/build/insta
-     ll/include:/usr/local/include' 
+     ll/include' 
      'PKG_CONFIG_PATH=/Users/dawson/Documents/CEA2/NTPoly-Integration/bigdft-suite/build/inst
      all/lib/pkgconfig:/Users/dawson/Documents/CEA2/NTPoly-Integration/bigdft-suite/build/ins
-     tall/share/pkgconfig:/usr/local/lib/pkgconfig:/usr/local/share/pkgconfig:/usr/lib/pkgcon
-     fig'"
+     tall/share/pkgconfig:/usr/lib/pkgconfig'"
    Compilers (CC, FC, CXX)             :  [ gcc-9, mpifort, g++-9 ]
    Compiler flags:
      CFLAGS                            : -g -O2
      FCFLAGS                           : -O2 -fopenmp -mtune=native
      CXXFLAGS                          : -g -O2
   #------------------------------------------------------------------------ Input parameters
- import                                : linear_ntpoly
- lin_kernel:
-   linear_method                       : NTPOLY # Method to optimize the density kernel
-   nstep: [1, 1] #                                Number of steps taken when updating the coefficients via 
-    #                                              direct minimization for each iteration of 
-    #                                              the density kernel loop
-   nit: [5, 5] #                                  Number of iterations in the (self-consistent) 
-    #                                              optimization of the density kernel
-   idsx_coeff: [0, 0] #                           DIIS history for direct mininimization
-   idsx: [0, 0] #                                 Mixing method; 0 -> linear mixing, >=1 -> Pulay mixing
-   alphamix: [0.5, 0.5] #                         Mixing parameter (low/high accuracy)
-   gnrm_cv_coeff: [1.e-5, 1.e-5] #                Convergence criterion on the gradient for direct minimization
-   rpnrm_cv: [1.e-10, 1.e-10] #                   Convergence criterion (change in density/potential) for the kernel 
-    #                                              optimization
-   mixing_method                       : DEN #    Quantity to be mixed
-   alpha_sd_coeff                      : 0.2 #    Initial step size for SD for direct minimization
-   alpha_fit_coeff                     : No #     Update the SD step size by fitting a quadratic polynomial
-   coeff_scaling_factor                : 1.0 #    Factor to scale the gradient in direct minimization
-   delta_pnrm                          : -1.0 #   Stop the kernel optimization if the density/potential difference has decreased by this 
-    #                                              factor (deactivated if -1.0)
-   diag_start                          : No #     whether or not to diagonalize the SF Hamiltonian at the beginning of a restart 
-    #                                              calculation (useful for (pseudo-)fragment 
-    #                                              calculations)
- chess:
-   ntpoly:
-     threshold_density                 : 0 #      threshold for flushing small matrix values of the density matrix.
-     threshold_overlap                 : 0 #      threshold for flushing small matrix values of the overlap matrix.
-     convergence_density               : 1e-20 #  threshold for convergence of ntpoly purification calculation.
-     convergence_overlap               : 1e-20 #  threshold for convergence of ntpoly overlap inverse calculation.
-   foe:
-     ef_interpol_det                   : 1.e-12 # FOE max determinant of cubic interpolation matrix
-     ef_interpol_chargediff            : 1.0 #    FOE max charge difference for interpolation
-     evbounds_nsatur                   : 3 #      Number of FOE cycles before the eigenvalue bounds are shrinked (linear)
-     evboundsshrink_nsatur             : 4 #      Maximal number of unsuccessful eigenvalue bounds shrinkings
-     fscale                            : 5.e-2 #  Initial guess for the error function decay length
-     fscale_lowerbound                 : 5.e-3 #  Lower bound for the error function decay length
-     fscale_upperbound                 : 5.e-2 #  Upper bound for the error function decay length
-     eval_range_foe: [-0.5, 0.5] #                Lower and upper bound of the eigenvalue spectrum, will be adjusted 
-      #                                            automatically if chosen unproperly
-     accuracy_foe                      : 1.e-5 #  Required accuracy for the Chebyshev fit for FOE
-     accuracy_ice                      : 1.e-8 #  Required accuracy for the Chebyshev fit for ICE (calculation of matrix powers)
-     accuracy_penalty                  : 1.e-5 #  Required accuracy for the Chebyshev fit for the penalty function
-     accuracy_entropy                  : 1.e-4 #  Required accuracy for the Chebyshev fit for the function to calculate the entropy term
-     betax_foe                         : -1000.0 # the exponent in the exponential penalty function which is used to determine the 
-      #                                            eigenvalue bounds for FOE
-     betax_ice                         : -1000.0 # the exponent in the exponential penalty function which is used to determine the 
-      #                                            eigenvalue bounds for ICE
-     occupation_function               : 102 #    the function to assign the occupation numbers
-     adjust_fscale                     : yes #    dynamically adjust the value of fscale or not
-     matmul_optimize_load_balancing    : no #     optimize the load balancing of the sparse matrix matrix multiplications (at the cost 
-      #                                            of memory unbalancing)
-     fscale_ediff_low                  : 5.e-5 #  lower bound for the optimal relative energy difference between the kernel and the 
-      #                                            control kernel
-     fscale_ediff_up                   : 1.e-4 #  upper bound for the optimal relative energy difference between the kernel and the 
-      #                                            control kernel
-   lapack:
-     blocksize_pdsyev                  : -8 #     SCALAPACK linear scaling blocksize for diagonalization
-     blocksize_pdgemm                  : -8 #     SCALAPACK linear scaling blocksize for matrix matrix multiplication
-     maxproc_pdsyev                    : 4 #      SCALAPACK linear scaling max num procs
-     maxproc_pdgemm                    : 4 #      SCALAPACK linear scaling max num procs
  radical                               : null
  outdir                                : ./
  logfile                               : Yes
@@ -205,6 +144,65 @@
     #                                              taking the atoms) or whether they are 
     #                                              provided manually
    consider_entropy                    : False #  Indicate whether the entropy contribution to the total energy shall be considered
+ lin_kernel:
+   linear_method                       : NTPOLY # Method to optimize the density kernel
+   nstep: [1, 1] #                                Number of steps taken when updating the coefficients via 
+    #                                              direct minimization for each iteration of 
+    #                                              the density kernel loop
+   nit: [5, 5] #                                  Number of iterations in the (self-consistent) 
+    #                                              optimization of the density kernel
+   idsx_coeff: [0, 0] #                           DIIS history for direct mininimization
+   idsx: [0, 0] #                                 Mixing method; 0 -> linear mixing, >=1 -> Pulay mixing
+   alphamix: [0.5, 0.5] #                         Mixing parameter (low/high accuracy)
+   gnrm_cv_coeff: [1.e-5, 1.e-5] #                Convergence criterion on the gradient for direct minimization
+   rpnrm_cv: [1.e-10, 1.e-10] #                   Convergence criterion (change in density/potential) for the kernel 
+    #                                              optimization
+   mixing_method                       : DEN #    Quantity to be mixed
+   alpha_sd_coeff                      : 0.2 #    Initial step size for SD for direct minimization
+   alpha_fit_coeff                     : No #     Update the SD step size by fitting a quadratic polynomial
+   coeff_scaling_factor                : 1.0 #    Factor to scale the gradient in direct minimization
+   delta_pnrm                          : -1.0 #   Stop the kernel optimization if the density/potential difference has decreased by this 
+    #                                              factor (deactivated if -1.0)
+   diag_start                          : No #     whether or not to diagonalize the SF Hamiltonian at the beginning of a restart 
+    #                                              calculation (useful for (pseudo-)fragment 
+    #                                              calculations)
+ chess:
+   ntpoly:
+     threshold_density                 : 0 #      threshold for flushing small matrix values of the density matrix.
+     threshold_overlap                 : 0 #      threshold for flushing small matrix values of the overlap matrix.
+     convergence_density               : 1e-20 #  threshold for convergence of ntpoly purification calculation.
+     convergence_overlap               : 1e-20 #  threshold for convergence of ntpoly overlap inverse calculation.
+   foe:
+     ef_interpol_det                   : 1.e-12 # FOE max determinant of cubic interpolation matrix
+     ef_interpol_chargediff            : 1.0 #    FOE max charge difference for interpolation
+     evbounds_nsatur                   : 3 #      Number of FOE cycles before the eigenvalue bounds are shrinked (linear)
+     evboundsshrink_nsatur             : 4 #      Maximal number of unsuccessful eigenvalue bounds shrinkings
+     fscale                            : 5.e-2 #  Initial guess for the error function decay length
+     fscale_lowerbound                 : 5.e-3 #  Lower bound for the error function decay length
+     fscale_upperbound                 : 5.e-2 #  Upper bound for the error function decay length
+     eval_range_foe: [-0.5, 0.5] #                Lower and upper bound of the eigenvalue spectrum, will be adjusted 
+      #                                            automatically if chosen unproperly
+     accuracy_foe                      : 1.e-5 #  Required accuracy for the Chebyshev fit for FOE
+     accuracy_ice                      : 1.e-8 #  Required accuracy for the Chebyshev fit for ICE (calculation of matrix powers)
+     accuracy_penalty                  : 1.e-5 #  Required accuracy for the Chebyshev fit for the penalty function
+     accuracy_entropy                  : 1.e-4 #  Required accuracy for the Chebyshev fit for the function to calculate the entropy term
+     betax_foe                         : -1000.0 # the exponent in the exponential penalty function which is used to determine the 
+      #                                            eigenvalue bounds for FOE
+     betax_ice                         : -1000.0 # the exponent in the exponential penalty function which is used to determine the 
+      #                                            eigenvalue bounds for ICE
+     occupation_function               : 102 #    the function to assign the occupation numbers
+     adjust_fscale                     : yes #    dynamically adjust the value of fscale or not
+     matmul_optimize_load_balancing    : no #     optimize the load balancing of the sparse matrix matrix multiplications (at the cost 
+      #                                            of memory unbalancing)
+     fscale_ediff_low                  : 5.e-5 #  lower bound for the optimal relative energy difference between the kernel and the 
+      #                                            control kernel
+     fscale_ediff_up                   : 1.e-4 #  upper bound for the optimal relative energy difference between the kernel and the 
+      #                                            control kernel
+   lapack:
+     blocksize_pdsyev                  : -8 #     SCALAPACK linear scaling blocksize for diagonalization
+     blocksize_pdgemm                  : -8 #     SCALAPACK linear scaling blocksize for matrix matrix multiplication
+     maxproc_pdsyev                    : 4 #      SCALAPACK linear scaling max num procs
+     maxproc_pdgemm                    : 4 #      SCALAPACK linear scaling max num procs
  psolver:
    kernel:
      screening                         : 0 #      Mu screening parameter
@@ -626,7 +624,7 @@
    Expected kinetic energy             :  27.4540831833
    Energies: {Ekin:  2.74587654820E+01, Epot: -3.79424446632E+01, Enl:  2.75288337274E+00, 
                 EH:  4.97254586166E+01,  EXC: -8.40175282403E+00, EvXC: -1.08910174006E+01}
-   EKS                                 : -3.36168806299349114E+01
+   EKS                                 : -3.36168806299348972E+01
    Input Guess Overlap Matrices: {Calculated:  Yes, Diagonalized:  Yes}
     #Eigenvalues and New Occupation Numbers
    Orbitals: [
@@ -657,7 +655,7 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  2.97575446170E+01, Epot: -3.74023976112E+01, Enl:  2.45968379522E+00, 
               EH:  5.29040559894E+01,  EXC: -8.81382445001E+00, EvXC: -1.14382779289E+01}, 
- iter:  1, EKS: -3.41146624908863174E+01, gnrm:  2.51E-01, D: -4.98E-01, 
+ iter:  1, EKS: -3.41146624908862890E+01, gnrm:  2.51E-01, D: -4.98E-01, 
  DIIS weights: [ 1.00E+00,  1.00E+00], Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 2
  GPU acceleration:  No, Total electronic charge:  15.999997707679, 
@@ -665,7 +663,7 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  2.67011911037E+01, Epot: -3.70985665788E+01, Enl:  2.07636087872E+00, 
               EH:  4.98814320369E+01,  EXC: -8.26764572724E+00, EvXC: -1.07254137585E+01}, 
- iter:  2, EKS: -3.43945693834150887E+01, gnrm:  1.07E-01, D: -2.80E-01, 
+ iter:  2, EKS: -3.43945693834150390E+01, gnrm:  1.07E-01, D: -2.80E-01, 
  DIIS weights: [ 1.18E-01,  8.82E-01, -5.41E-03], Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 3
  GPU acceleration:  No, Total electronic charge:  15.999997743083, 
@@ -673,7 +671,7 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  2.73193039345E+01, Epot: -3.73513492010E+01, Enl:  2.29045273642E+00, 
               EH:  5.05312778801E+01,  EXC: -8.40383332833E+00, EvXC: -1.09003022066E+01}, 
- iter:  3, EKS: -3.44262923133440282E+01, gnrm:  4.54E-02, D: -3.17E-02, 
+ iter:  3, EKS: -3.44262923133440424E+01, gnrm:  4.54E-02, D: -3.17E-02, 
  DIIS weights: [-9.71E-02, -1.61E-01,  1.26E+00, -5.33E-04], Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 4
  GPU acceleration:  No, Total electronic charge:  15.999997807940, 
@@ -681,7 +679,7 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  2.71339622298E+01, Epot: -3.73612277843E+01, Enl:  2.28124662306E+00, 
               EH:  5.03245547927E+01,  EXC: -8.37724938101E+00, EvXC: -1.08643123281E+01}, 
- iter:  4, EKS: -3.44334015585078745E+01, gnrm:  1.58E-02, D: -7.11E-03, 
+ iter:  4, EKS: -3.44334015585078674E+01, gnrm:  1.58E-02, D: -7.11E-03, 
  DIIS weights: [ 3.25E-02,  1.39E-02, -3.47E-01,  1.30E+00, -9.20E-05], 
      Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 5
@@ -690,7 +688,7 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  2.71171592591E+01, Epot: -3.73604571066E+01, Enl:  2.30271007291E+00, 
               EH:  5.03320659678E+01,  EXC: -8.38218369156E+00, EvXC: -1.08703935372E+01}, 
- iter:  5, EKS: -3.44343346781620383E+01, gnrm:  7.59E-03, D: -9.33E-04, 
+ iter:  5, EKS: -3.44343346781620525E+01, gnrm:  7.59E-03, D: -9.33E-04, 
  DIIS weights: [-1.24E-02,  5.27E-03,  6.20E-02, -8.84E-01,  1.83E+00, -1.68E-05], 
      Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 6
@@ -699,7 +697,7 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  2.70790380186E+01, Epot: -3.73500718404E+01, Enl:  2.30987418057E+00, 
               EH:  5.03112649646E+01,  EXC: -8.38112241149E+00, EvXC: -1.08687416418E+01}, 
- iter:  6, EKS: -3.44346961569218450E+01, gnrm:  3.34E-03, D: -3.61E-04, 
+ iter:  6, EKS: -3.44346961569218166E+01, gnrm:  3.34E-03, D: -3.61E-04, 
  DIIS weights: [-1.53E-03, -5.27E-03,  7.87E-02,  4.45E-02, -6.92E-01,  1.58E+00, 
                 -2.36E-06],           Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 7
@@ -708,7 +706,7 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  2.70723008475E+01, Epot: -3.73475821849E+01, Enl:  2.31557437347E+00, 
               EH:  5.03129815454E+01,  EXC: -8.38194317414E+00, EvXC: -1.08697698564E+01}, 
- iter:  7, EKS: -3.44347526084533442E+01, gnrm:  1.27E-03, D: -5.65E-05, 
+ iter:  7, EKS: -3.44347526084533158E+01, gnrm:  1.27E-03, D: -5.65E-05, 
  DIIS weights: [-4.88E-04, -1.43E-02,  3.56E-02,  5.30E-02, -5.44E-01,  1.47E+00, 
                 -4.15E-07],           Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 8
@@ -717,7 +715,7 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  2.70704441889E+01, Epot: -3.73475373289E+01, Enl:  2.31657937982E+00, 
               EH:  5.03121632024E+01,  EXC: -8.38192097638E+00, EvXC: -1.08697280147E+01}, 
- iter:  8, EKS: -3.44347607056941030E+01, gnrm:  5.96E-04, D: -8.10E-06, 
+ iter:  8, EKS: -3.44347607056940745E+01, gnrm:  5.96E-04, D: -8.10E-06, 
  DIIS weights: [-3.35E-03, -1.20E-02,  5.09E-02, -3.22E-02, -4.31E-01,  1.43E+00, 
                 -8.72E-08],           Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 9
@@ -726,7 +724,7 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  2.70700773077E+01, Epot: -3.73478941126E+01, Enl:  2.31717896468E+00, 
               EH:  5.03120381706E+01,  EXC: -8.38192224784E+00, EvXC: -1.08697267365E+01}, 
- iter:  9, EKS: -3.44347623035702455E+01, gnrm:  3.06E-04, D: -1.60E-06, 
+ iter:  9, EKS: -3.44347623035702384E+01, gnrm:  3.06E-04, D: -1.60E-06, 
  DIIS weights: [ 3.70E-04, -7.43E-03,  4.41E-02, -3.61E-02, -5.20E-01,  1.52E+00, 
                 -2.29E-08],           Orthogonalization Method:  0}
        -  { #--------------------------------------------------------------------- iter: 10
@@ -735,7 +733,7 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  2.70699058310E+01, Epot: -3.73479334518E+01, Enl:  2.31733414415E+00, 
               EH:  5.03119775013E+01,  EXC: -8.38190199768E+00, EvXC: -1.08697010102E+01}, 
- iter:  10, EKS: -3.44347627468596471E+01, gnrm:  1.56E-04, D: -4.43E-07, 
+ iter:  10, EKS: -3.44347627468596755E+01, gnrm:  1.56E-04, D: -4.43E-07, 
  DIIS weights: [-6.98E-04, -1.25E-02,  1.08E-01, -1.73E-01, -4.90E-01,  1.57E+00, 
                 -5.79E-09],           Orthogonalization Method:  0}
        -  { #--------------------------------------------------------------------- iter: 11
@@ -751,12 +749,12 @@
  GPU acceleration:  No, Total electronic charge:  15.999997837498, 
  Poisson Solver: {BC: Free, Box:  [  117,  131,  141 ], MPI tasks:  1}, 
  Hamiltonian Applied:  Yes, 
- iter:  12, EKS: -3.44347629082414102E+01, gnrm:  7.01E-05, D: -2.83E-08,  #FINAL
+ iter:  12, EKS: -3.44347629082414244E+01, gnrm:  7.01E-05, D: -2.83E-08,  #FINAL
  Energies: {Ekin:  2.70697198216E+01, Epot: -3.73478043120E+01, Enl:  2.31737639084E+00, 
               EH:  5.03119562943E+01,  EXC: -8.38187141993E+00, EvXC: -1.08696636871E+01, 
             Eion:  2.13501092185E+01}, 
  }
-       Non-Hermiticity of Hamiltonian in the Subspace:  8.49E-32
+       Non-Hermiticity of Hamiltonian in the Subspace:  1.61E-31
         #Eigenvalues and New Occupation Numbers
        Orbitals: [
  {e: -9.168168549908E-01, f:  2.0000},  # 00001
@@ -793,23 +791,23 @@
  Calculate Non Local forces            :  Yes
   #-------------------------------------------------------------------- Timing for root process
  Timings for root process:
-   CPU time (s)                        :  38.07
-   Elapsed time (s)                    :  15.24
+   CPU time (s)                        :  37.71
+   Elapsed time (s)                    :  14.99
  BigDFT infocode                       :  0
  Average noise forces: {x: -2.16901338E-03, y: -2.33234494E-03, z: -4.42846392E-03, 
                     total:  5.45488265E-03}
- Clean forces norm (Ha/Bohr): {maxval:  3.038263149086E-02, fnrm2:  4.358984888125E-03}
- Raw forces norm (Ha/Bohr): {maxval:  2.917382299524E-02, fnrm2:  4.408547734771E-03}
+ Clean forces norm (Ha/Bohr): {maxval:  3.038263149086E-02, fnrm2:  4.358984888124E-03}
+ Raw forces norm (Ha/Bohr): {maxval:  2.917382299524E-02, fnrm2:  4.408547734770E-03}
   #-------------------------------------------------------------------- Atomic Forces (Ha/Bohr)
  Atomic Forces (Ha/Bohr):
- -  {O: [-2.291791933401E-02, -4.857436300701E-03, -4.580337089747E-03]} # 0001
- -  {H: [ 7.050203540300E-03,  2.867420330464E-02,  7.154648222926E-03]} # 0002
- -  {H: [ 1.478925218800E-02, -2.432422728801E-02, -4.457903809839E-03]} # 0003
- -  {O: [ 1.109938929820E-02,  1.283688766763E-02, -6.059490036251E-03]} # 0004
- -  {H: [-2.819065037668E-02,  4.976127820556E-03, -6.763235972007E-03]} # 0005
- -  {H: [ 1.816972468419E-02, -1.730555520412E-02,  1.470631868492E-02]} # 0006
- Energy (Hartree)                      : -3.44347629082414102E+01
- Force Norm (Hartree/Bohr)             :  6.60226089163785251E-02
+ -  {O: [-2.291791933400E-02, -4.857436300716E-03, -4.580337089756E-03]} # 0001
+ -  {H: [ 7.050203540299E-03,  2.867420330464E-02,  7.154648222926E-03]} # 0002
+ -  {H: [ 1.478925218799E-02, -2.432422728801E-02, -4.457903809843E-03]} # 0003
+ -  {O: [ 1.109938929820E-02,  1.283688766763E-02, -6.059490036226E-03]} # 0004
+ -  {H: [-2.819065037668E-02,  4.976127820561E-03, -6.763235972013E-03]} # 0005
+ -  {H: [ 1.816972468419E-02, -1.730555520411E-02,  1.470631868491E-02]} # 0006
+ Energy (Hartree)                      : -3.44347629082414244E+01
+ Force Norm (Hartree/Bohr)             :  6.60226089163734875E-02
  Memory Consumption Report:
    Tot. No. of Allocations             :  4763
    Tot. No. of Deallocations           :  4763
@@ -819,6 +817,6 @@
      for the array                     : f_i
      in the routine                    : vxcpostprocessing
      Memory Peak of process            : unknown
- Walltime since initialization         :  00:00:15.384008000
- Max No. of dictionaries used          :  5007 #( 1156 still in use)
+ Walltime since initialization         :  00:00:15.120252000
+ Max No. of dictionaries used          :  4995 #( 1156 still in use)
  Number of dictionary folders allocated:  1
