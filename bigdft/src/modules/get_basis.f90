@@ -408,7 +408,7 @@ module get_basis
                       id='tmb%linmat%ovrlppowers_(1)%matrix_compr')
               end if
               if (calculate_shalf) then
-                  if (.false.) then
+                  if (scf_mode == LINEAR_NTPOLY) then
                      call ntpoly_overlappowers(tmb%linmat%smat(1), ovrlp_old, &
                           tmb%linmat%smat(3), bigdft_mpi%mpi_comm, &
                           sq_val=tmb%linmat%ovrlppowers_(1))
