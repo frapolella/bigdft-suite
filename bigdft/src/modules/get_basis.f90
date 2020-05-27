@@ -408,7 +408,7 @@ module get_basis
                       id='tmb%linmat%ovrlppowers_(1)%matrix_compr')
               end if
               if (calculate_shalf) then
-                  if (scf_mode == LINEAR_NTPOLY) then
+                  if (scf_mode == LINEAR_NTPOLY .and. .false.) then
                      call ntpoly_overlappowers(tmb%linmat%smat(1), ovrlp_old, &
                           tmb%linmat%smat(3), bigdft_mpi%mpi_comm, &
                           sq_val=tmb%linmat%ovrlppowers_(1))
@@ -419,12 +419,16 @@ module get_basis
                      ! Calculate S^1/2, as it can not be taken from memory
                      call overlapPowerGeneral(iproc, nproc,bigdft_mpi%mpi_comm,&
                           order_taylor, 1, power(1), -1, &
-                          imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
-                          ovrlp_mat=ovrlp_old, inv_ovrlp_mat=tmb%linmat%ovrlppowers_(1), &
+                          imode=1, ovrlp_smat=tmb%linmat%smat(1), &
+                          inv_ovrlp_smat=tmb%linmat%smat(3), &
+                          ovrlp_mat=ovrlp_old, &
+                          inv_ovrlp_mat=tmb%linmat%ovrlppowers_(1), &
                           verbosity=0, &
-                          check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
+                          check_accur=order_taylor<1000, max_error=max_error, &
+                          mean_error=mean_error, &
                           ice_obj=tmb%ice_obj)
-                     call check_taylor_order(iproc, mean_error, max_inversion_error, order_taylor)
+                     call check_taylor_order(iproc, mean_error, &
+                          max_inversion_error, order_taylor)
                   end if
                   call f_free_ptr(ovrlp_old%matrix_compr)
               end if
