@@ -244,8 +244,8 @@ class BigDFTool(object):
                                                          cutoff=distcut)
 
             # Find the neighbor to add in
-            bo = self.frag_order(msys, [target], addition_list, log,
-                                 kxs=kxs, frag_indices=frag_indices)
+            bo = self.fragment_bond_order(msys, [target], addition_list, log,
+                                          kxs=kxs, frag_indices=frag_indices)
             bo = bo[target]
 
             # In case nothing was found, we widen the search distance.
