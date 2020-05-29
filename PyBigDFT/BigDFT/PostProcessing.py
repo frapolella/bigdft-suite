@@ -98,7 +98,7 @@ class BigDFTool(object):
     def _auto_fragment(self, system, log, cutoff, verbose, rand,
                        kxs, pv, frag_indices, criteria):
         from copy import deepcopy
-        from numpyrandom import choice
+        from numpy.random import choice
         from scipy.spatial import KDTree
 
         msys = deepcopy(system)
