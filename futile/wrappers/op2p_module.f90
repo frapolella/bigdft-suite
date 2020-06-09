@@ -420,7 +420,7 @@ module overlap_point_to_point
        !check if the maximum tag would create problems
        maxtag=nproc
        if (symmetric) maxtag=maxtag+nproc
-       if (maxtag > fmpi_maxtag()) then
+       if (maxtag > fmpi_maxtag(OP2P%mpi_comm)) then
           call f_err_throw('Maximal tag "'+maxtag+'" is outside the allowed range',&
                err_name='BIGDFT_RUNTIME_ERROR')
        end if
