@@ -128,8 +128,10 @@ class BioSystemSerialization():
                     return obj.get_posinp()
                 return json.JSONEncoder.default(self, obj)
 
-        dictionaries = {att+'.json': getattr(self, att)
-                        for att in self.cached_attributes}
+        dictionaries = {}
+        for attrs in self.cached_attributes:
+            dictionaries.update({att+'.json': getattr(self, att)
+                                 for att in attrs})
 
         objects = serialize_objects(dictionaries, encoder=NumpyEncoder)
 
