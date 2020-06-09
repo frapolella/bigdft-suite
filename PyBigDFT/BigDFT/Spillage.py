@@ -109,16 +109,40 @@ def serial_compute_spillagebase(sfile, hfile):
     Returns:
       (scipy.sparse.csc, scipy.sparse.csc): K*S
     """
-    from scipy.sparse.linalg import inv
-
     # Read from file
     smat = read_ccs(sfile)
     hmat = read_ccs(hfile)
 
     # Invert
-    sinvmat = inv(smat)
+    sinvmat = invert_ccs(smat)
 
     return sinvmat.dot(hmat)
+
+
+def invert_ccs(mat):
+    """
+    Invert a CSC matrix and restore a sparsity pattern such as it can be
+    written without the need for large files.
+
+    Args:
+       mat (csc_matrix): the sparese matrix to invert
+
+    Returns:
+       csc_matrix: the inverse
+    """
+    from numpy import array, abs
+    from scipy.sparse.linalg import inv
+    # compute the inverse
+    minv = inv(mat)
+    # create the mask
+    mask = array(abs(minv[minv.nonzero()]) < 1e-8)[0]
+    r = minv.nonzero()[0][mask]
+    c = minv.nonzero()[1][mask]
+    # Filter the matrix.
+    minv[r, c] = 0
+    minv = 0.5 * (minv + minv.T)
+    minv.eliminate_zeros()
+    return minv
 
 
 def read_ccs(fname):

@@ -29,42 +29,42 @@ class Style:
     def __setstate__(self, state):
         self.__init__(**state)
 
-if hasattr(yaml, "DangerLoader"):
-  yaml.add_path_resolver(u'tag:yaml.org,2002:python/object:__main__.Style',
-          [None], dict, Loader = yaml.DangerLoader)
-  yaml.add_path_resolver(u'tag:yaml.org,2002:pairs',
-          [None, u'replaces'], list, Loader = yaml.DangerLoader)
-else:
-  yaml.add_path_resolver(u'tag:yaml.org,2002:python/object:__main__.Style',
-          [None], dict)
-  yaml.add_path_resolver(u'tag:yaml.org,2002:pairs',
-          [None, u'replaces'], list)
+yaml.add_path_resolver(u'tag:yaml.org,2002:python/object:__main__.Style',
+        [None], dict)
+yaml.add_path_resolver(u'tag:yaml.org,2002:pairs',
+        [None, u'replaces'], list)
 
 class YAMLHighlight:
 
     def __init__(self, options):
-        if hasattr(yaml, "DangerLoader"):
-            config = yaml.load(file(options.config, 'rb').read(), Loader = yaml.DangerLoader)
-        else:
-            config = yaml.load(file(options.config, 'rb').read())
+        config = yaml.load(open(options.config, 'rb').read())
         self.style = config[options.style]
         if options.input:
-            self.input = file(options.input, 'rb')
+            self.input = open(options.input, 'rb')
         else:
             self.input = sys.stdin
         if options.output:
-            self.output = file(options.output, 'wb')
+            self.output = open(options.output, 'wb')
         else:
             self.output = sys.stdout
 
     def highlight(self):
         input = self.input.read()
-        if input.startswith(codecs.BOM_UTF16_LE):
-            input = unicode(input, 'utf-16-le')
-        elif input.startswith(codecs.BOM_UTF16_BE):
-            input = unicode(input, 'utf-16-be')
+        if input.startswith(bytes(codecs.BOM_UTF16_LE)):
+            try:
+                input = unicode(input, 'utf-16-le')
+            except Exception:
+                input = str(input, 'utf-16-le')
+        elif input.startswith(bytes(codecs.BOM_UTF16_BE)):
+            try:
+                input = unicode(input, 'utf-16-be')
+            except Exception:
+                input = str(input, 'utf-16-be')
         else:
-            input = unicode(input, 'utf-8')
+            try:
+                input = unicode(input, 'utf-8')
+            except Exception:
+                input = str(input, 'utf-8')
         substitutions = self.style.substitutions
         tokens = yaml.scan(input)
         events = yaml.parse(input)
@@ -102,7 +102,10 @@ class YAMLHighlight:
         result = u''.join(chunks)
         if self.style.header:
             self.output.write(self.style.header)
-        self.output.write(result.encode('utf-8'))
+        try:
+            self.output.write(result.encode('utf-8'))
+        except Exception:
+            self.output.write(str(result))
         if self.style.footer:
             self.output.write(self.style.footer)
 
@@ -120,4 +123,3 @@ if __name__ == '__main__':
     (options, args) = parser.parse_args()
     hl = YAMLHighlight(options)
     hl.highlight()
-

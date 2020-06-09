@@ -1028,6 +1028,70 @@ class BigDFTool(object):
 
         return csc_matrix(mat), evals
 
+    # def get_matrix_kxs(self, log):
+    #     """
+    #     Computes the matrix K*S, the mulliken version of the density matrix,
+    #     and loads it into memory.
+    #
+    #     log (Logfile): instance of a Logfile class
+    #
+    #     Returns:
+    #       (scipy.sparse.csc_matrix): the matrix K*S
+    #     """
+    #     from os.path import join, isfile
+    #     from os import environ
+    #     from BigDFT.Spillage import serial_compute_puritybase
+    #     from scipy.sparse import csc_matrix
+    #     from scipy.io import mmread, mmwrite
+    #
+    #     # Define the input files.
+    #     data_dir = _get_datadir(log)
+    #     sfile = join(data_dir, "overlap_sparse.txt")
+    #     dfile = join(data_dir, "density_kernel_sparse.txt")
+    #     kxsfile = join(data_dir, "kxs.mtx")
+    #
+    #     if isfile(kxsfile):
+    #         return csc_matrix(mmread(kxsfile))
+    #
+    #     # Convert to text format if necessary
+    #     if log.log["lin_general"]["output_mat"] == 4:
+    #         for fname in ["overlap_sparse.txt", "density_kernel_sparse.txt"]:
+    #             infile = join(data_dir, fname.replace(".txt", ".mpi"))
+    #             outfile = join(data_dir, fname)
+    #             if not isfile(outfile):
+    #                 self.convert_matrix_format(conversion="binary_to_bigdft",
+    #                                        infile=infile, outfile=outfile)
+    #
+    #     # Check whether to use python or bigpoly version
+    #     # And then perform the computation of the inverse etc
+    #     if isfile(join(environ['BIGDFT_ROOT'], "BigPoly")):
+    #         options = {}
+    #         options["action"] = "multiply_matrices"
+    #         options["infile"] = sfile
+    #         options["infile2"] = dfile
+    #         options["outfile"] = join(data_dir, "kxs.mtx")
+    #
+    #         if not isfile(options["outfile"]):
+    #             self.compute_spillage(**options)
+    #
+    #         # Read from file
+    #         kxs = csc_matrix(mmread(options["outfile"]))
+    #     else:  # Compute serially with python
+    #         # First convert to ccs matrix format
+    #         soutfile = join(data_dir, "overlap_sparse.ccs")
+    #         if not isfile(soutfile):
+    #             self.convert_matrix_format(conversion="bigdft_to_ccs",
+    #                                        infile=sfile, outfile=soutfile)
+    #         doutfile = join(data_dir, "density_kernel_sparse.ccs")
+    #         if not isfile(doutfile):
+    #             self.convert_matrix_format(conversion="bigdft_to_ccs",
+    #                                        infile=dfile, outfile=doutfile)
+    #         # Then compute with python
+    #         kxs = serial_compute_puritybase(soutfile, doutfile)
+    #         mmwrite(kxsfile, kxs)
+    #
+    #     return kxs
+
     def get_matrix_kxs(self, log):
         """
         Computes the matrix K*S, the mulliken version of the density matrix,
@@ -1038,59 +1102,88 @@ class BigDFTool(object):
         Returns:
           (scipy.sparse.csc_matrix): the matrix K*S
         """
-        from os.path import join, isfile
-        from os import environ
         from BigDFT.Spillage import serial_compute_puritybase
         from scipy.sparse import csc_matrix
         from scipy.io import mmread, mmwrite
+        from os.path import join
 
-        # Define the input files.
-        data_dir = _get_datadir(log)
-        sfile = join(data_dir, "overlap_sparse.txt")
-        dfile = join(data_dir, "density_kernel_sparse.txt")
-        kxsfile = join(data_dir, "kxs.mtx")
-
-        if isfile(kxsfile):
-            return csc_matrix(mmread(kxsfile))
-
-        # Convert to text format if necessary
-        if log.log["lin_general"]["output_mat"] == 4:
-            for fname in ["overlap_sparse.txt", "density_kernel_sparse.txt"]:
-                infile = join(data_dir, fname.replace(".txt", ".mpi"))
-                outfile = join(data_dir, fname)
-                if not isfile(outfile):
-                    self.convert_matrix_format(conversion="binary_to_bigdft",
-                                               infile=infile, outfile=outfile)
-
-        # Check whether to use python or bigpoly version
-        # And then perform the computation of the inverse etc
-        if isfile(join(environ['BIGDFT_ROOT'], "BigPoly")):
-            options = {}
-            options["action"] = "multiply_matrices"
-            options["infile"] = sfile
-            options["infile2"] = dfile
-            options["outfile"] = join(data_dir, "kxs.mtx")
-
-            if not isfile(options["outfile"]):
-                self.compute_spillage(**options)
-
-            # Read from file
-            kxs = csc_matrix(mmread(options["outfile"]))
-        else:  # Compute serially with python
-            # First convert to ccs matrix format
-            soutfile = join(data_dir, "overlap_sparse.ccs")
-            if not isfile(soutfile):
-                self.convert_matrix_format(conversion="bigdft_to_ccs",
-                                           infile=sfile, outfile=soutfile)
-            doutfile = join(data_dir, "density_kernel_sparse.ccs")
-            if not isfile(doutfile):
-                self.convert_matrix_format(conversion="bigdft_to_ccs",
-                                           infile=dfile, outfile=doutfile)
+        def generate_kxs(kxsfile, k_and_s):
+            kfile, sfile = k_and_s
             # Then compute with python
-            kxs = serial_compute_puritybase(soutfile, doutfile)
+            kxs = serial_compute_puritybase(sfile.obj, kfile.obj)
             mmwrite(kxsfile, kxs)
 
-        return kxs
+        kxsfile = join(_get_datadir(log), 'kxs.mtx')
+
+        kxs = self.derived_quantity(
+                  kxsfile, log, ['density_kernel_sparse', 'overlap_sparse'],
+                  generate_kxs)
+
+        # validate the node and read the matrix
+        kxs.validate()
+
+        return csc_matrix(mmread(kxsfile))
+
+    def derived_quantity(self, name, log, files, generator):
+        """
+        Defines a quantity that can be derived from the ccs files
+        in the files list. Requires the generator function.
+        """
+        from futile.Utils import Node
+        from os.path import join
+
+        def more_recent_than_logfile(filename):
+            logfile = join(log.srcdir, log.label)
+            return more_recent_than_parent(filename, logfile)
+
+        def validate_all(h_and_s):
+            ok = True
+            for m in h_and_s:
+                ok = ok and m.validate()
+                if not ok:
+                    break
+            return ok
+
+        def more_recent_than_parents(spillfile, node):
+            ok = True
+            for m in node:
+                ok = ok and more_recent_than_parent(spillfile, m.obj)
+                if not ok:
+                    break
+            return ok
+
+        newfile = join(_get_datadir(log), name)
+        # in case there is no need to rerun the generation
+        newnode = Node(newfile, valid_if=more_recent_than_logfile)
+        if newnode.valid:
+            return newnode
+
+        nodefiles = [self.ccs_node(log, f) for f in files]
+
+        node = Node(nodefiles, valid_if=validate_all)
+
+        newnode = Node(newfile)
+        newnode.requires(node, generator=generator)
+        newnode.valid_if(more_recent_than_parents)
+
+        return newnode
+
+    def ccs_node(self, log, matrixname):
+        """
+        Defines the  protocol to validate the ccs matrix file
+        """
+        from os.path import join, isfile
+        data_dir = _get_datadir(log)
+        if isfile(join(data_dir, matrixname+'.mtx')):  # matrix market output
+            pass
+
+        if log.log["lin_general"]["output_mat"] == 4:
+            mpifile = join(data_dir, matrixname+".mpi")
+        else:
+            mpifile = None
+        txtfile = join(data_dir, matrixname+".txt")
+        ccsfile = join(data_dir, matrixname+".ccs")
+        return file_dependency_queue(self, ccsfile, txtfile, mpifile=mpifile)
 
     def get_matrix_sinvh(self, log):
         """
@@ -1102,43 +1195,75 @@ class BigDFTool(object):
         Returns:
           (scipy.sparse.csc_matrix): the matrix S^{-1}*H
         """
-        from os.path import join, isfile
         from BigDFT.Spillage import serial_compute_spillagebase
         from scipy.sparse import csc_matrix
         from scipy.io import mmread, mmwrite
+        from os.path import join
 
-        # Define the input files.
-        data_dir = _get_datadir(log)
-        sfile = join(data_dir, "overlap_sparse.txt")
-        hfile = join(data_dir, "hamiltonian_sparse.txt")
-        spillfile = join(data_dir, "sinvh.mtx")
+        def generate_sinvh(spillfile, h_and_s):
+            houtfile, soutfile = h_and_s
+            # Then compute with python
+            sinvh = serial_compute_spillagebase(soutfile.obj, houtfile.obj)
+            mmwrite(spillfile, sinvh)
 
-        if isfile(spillfile):
-            return csc_matrix(mmread(spillfile))
+        spillfile = join(_get_datadir(log), 'sinvh.mtx')
 
-        # Convert to text format if necessary
-        if log.log["lin_general"]["output_mat"] == 4:
-            for fname in ["overlap_sparse.txt", "hamiltonian_sparse.txt"]:
-                infile = join(data_dir, fname.replace(".txt", ".mpi"))
-                outfile = join(data_dir, fname)
-                if not isfile(outfile):
-                    self.convert_matrix_format(conversion="binary_to_bigdft",
-                                               infile=infile, outfile=outfile)
+        sinvh = self.derived_quantity(spillfile, log,
+                                      ['hamiltonian_sparse', 'overlap_sparse'],
+                                      generate_sinvh)
 
-        # First convert to ccs matrix format
-        soutfile = join(data_dir, "overlap_sparse.ccs")
-        if not isfile(soutfile):
-            self.convert_matrix_format(conversion="bigdft_to_ccs",
-                                       infile=sfile, outfile=soutfile)
-        houtfile = join(data_dir, "hamiltonian_sparse.ccs")
-        if not isfile(houtfile):
-            self.convert_matrix_format(conversion="bigdft_to_ccs",
-                                       infile=hfile, outfile=houtfile)
-        # Then compute with python
-        sinvh = serial_compute_spillagebase(soutfile, houtfile)
-        mmwrite(spillfile, sinvh)
+        # validate the node and read the matrix
+        sinvh.validate()
 
-        return sinvh
+        return csc_matrix(mmread(spillfile))
+
+    # def get_matrix_sinvh(self, log):
+    #     """
+    #     Computes the matrix S^{-1}*H, the mulliken version of the spillage
+    #     matrix, and loads it into memory.
+    #
+    #     log (Logfile): instance of a Logfile class
+    #
+    #     Returns:
+    #       (scipy.sparse.csc_matrix): the matrix S^{-1}*H
+    #     """
+    #     from os.path import join, isfile
+    #     from BigDFT.Spillage import serial_compute_spillagebase
+    #     from scipy.sparse import csc_matrix
+    #     from scipy.io import mmread, mmwrite
+    #
+    #     # Define the input files.
+    #     data_dir = _get_datadir(log)
+    #     sfile = join(data_dir, "overlap_sparse.txt")
+    #     hfile = join(data_dir, "hamiltonian_sparse.txt")
+    #     spillfile = join(data_dir, "sinvh.mtx")
+    #
+    #     if isfile(spillfile):
+    #         return csc_matrix(mmread(spillfile))
+    #
+    #     # Convert to text format if necessary
+    #     if log.log["lin_general"]["output_mat"] == 4:
+    #         for fname in ["overlap_sparse.txt", "hamiltonian_sparse.txt"]:
+    #             infile = join(data_dir, fname.replace(".txt", ".mpi"))
+    #             outfile = join(data_dir, fname)
+    #             if not isfile(outfile):
+    #                 self.convert_matrix_format(conversion="binary_to_bigdft",
+    #                                           infile=infile, outfile=outfile)
+    #
+    #     # First convert to ccs matrix format
+    #     soutfile = join(data_dir, "overlap_sparse.ccs")
+    #     if not isfile(soutfile):
+    #         self.convert_matrix_format(conversion="bigdft_to_ccs",
+    #                                    infile=sfile, outfile=soutfile)
+    #     houtfile = join(data_dir, "hamiltonian_sparse.ccs")
+    #     if not isfile(houtfile):
+    #         self.convert_matrix_format(conversion="bigdft_to_ccs",
+    #                                    infile=hfile, outfile=houtfile)
+    #     # Then compute with python
+    #     sinvh = serial_compute_spillagebase(soutfile, houtfile)
+    #     mmwrite(spillfile, sinvh)
+    #
+    #     return sinvh
 
     def _get_matrix(self, name, log):
         from os.path import join, isfile
@@ -1200,6 +1325,43 @@ class BigDFTool(object):
     def _invoke_command(self, command, **kwargs):
         from futile.Utils import option_line_generator
         _system_command(command, option_line_generator(**kwargs))
+
+
+def non_null_size(filename):
+    from os.path import getsize, isfile
+    return isfile(filename) and getsize(filename) > 0
+
+
+def more_recent_than_parent(filename, parent):
+    from futile.Utils import file_time
+    t = file_time(parent) < file_time(filename) and non_null_size(filename)
+    return t
+
+
+def file_dependency_queue(btool, ccsfile, txtfile, mpifile=None):
+    from futile.Utils import Node
+
+    def binary_to_bigdft(node, parent):
+        btool.convert_matrix_format(conversion="binary_to_bigdft",
+                                    infile=parent, outfile=node)
+
+    def bigdft_to_ccs(node, parent):
+        btool.convert_matrix_format(conversion="bigdft_to_ccs",
+                                    infile=parent, outfile=node)
+
+    if mpifile is not None:
+        mpi = Node(mpifile, valid_if=non_null_size)
+        txt = Node(txtfile)
+        txt.requires(mpi, generator=binary_to_bigdft)
+        txt.valid_if(more_recent_than_parent)
+    else:
+        txt = Node(txtfile, valid_if=non_null_size)
+
+    ccs = Node(ccsfile)
+    ccs.requires(txt, generator=bigdft_to_ccs)
+    ccs.valid_if(more_recent_than_parent)
+
+    return ccs
 
 
 def _compute_purity_values(kxs, charges, frag_indices):

@@ -4,15 +4,17 @@ This file contains some low-level useful functions
 
 from __future__ import print_function
 
-def write(*args,**kwargs):
+
+def write(*args, **kwargs):
     """
     Wrapper for print function or print to ensure compatibility with python 2
     The arguments are used similarly as the print_function
     They can also be generalized to python 2 cases
     """
-    return print(*args,**kwargs)
+    return print(*args, **kwargs)
 
-def push_path(inp,*keys):
+
+def push_path(inp, *keys):
     """
     Follow in the dictionary inp the path indicated by the keys.
     If this path does not exists creates it.
@@ -44,17 +46,17 @@ def push_path(inp,*keys):
        {'dft': {'nspin': {'mpol': 2}}}
 
     """
-    tmp=inp
-    for i,key in enumerate(keys):
-        k=key
-        if i==len(keys)-1: break
-        tmp.setdefault(key,{})
-        #if key not in tmp: tmp[key]={}
-        tmp=tmp[key]
-    return tmp,k
+    tmp = inp
+    for i, key in enumerate(keys):
+        k = key
+        if i == len(keys)-1:
+            break
+        tmp.setdefault(key, {})
+        tmp = tmp[key]
+    return tmp, k
 
 
-def dict_set(inp,*subfields):
+def dict_set(inp, *subfields):
     """Ensure the provided fields and set the value
 
     Provide a entry point to the dictionary.
@@ -63,7 +65,8 @@ def dict_set(inp,*subfields):
 
     Arguments:
        inp (dict): the top-level dictionary
-       subfields (str,object): keys, ordered by level, that have to be retrieved from topmost level of ``inp``.
+       subfields (str,object): keys, ordered by level, that have to be
+          retrieved from topmost level of ``inp``.
           The last item correspond to the value to be set .
 
     Example:
@@ -76,11 +79,12 @@ def dict_set(inp,*subfields):
     """
     if len(subfields) <= 1:
         raise ValueError('invalid subfields, the sequence should be longer than one item as the last one is the value to be given')
-    keys=subfields[:-1]
-    tmp,key=push_path(inp,*keys)
-    tmp[key]=subfields[-1]
+    keys = subfields[:-1]
+    tmp, key = push_path(inp, *keys)
+    tmp[key] = subfields[-1]
 
-def dict_get(inp,*subfields):
+
+def dict_get(inp, *subfields):
     """Find the value of the provided sequence of keys in the dictionary, if available.
 
     Retrieve the value of the dictionary in a sequence of keys if it is available.
@@ -129,7 +133,88 @@ def sort_lists(sort_by,ascending,*lists):
     [(3, 5, 4), ('t', 'c', 'q'), (3, 6, 7)]
     """
     import operator
-    return zip(*sorted(zip(*lists), reverse= not ascending, key=operator.itemgetter(sort_by)))
+    return zip(*sorted(zip(*lists), reverse=not ascending,
+               key=operator.itemgetter(sort_by)))
+
+
+def file_time(filename):
+    """
+    Determine the time of the last modification of a file.
+
+    Args:
+       filename (str): path of the file to inspect.
+
+    Returns:
+       float: time of the modified file. Returns 0 if the file does not exist.
+    """
+    import os
+    if os.path.isfile(filename):
+        return os.path.getmtime(filename)
+    else:
+        return 0
+
+
+class Node():
+    """
+    An object that is associated to a queue.
+    Has a requirement and a validity function as well as a generation function
+    that is triggered in case the node is not valid.
+
+    Args:
+       obj (object): a generic object
+    """
+    def __init__(self, obj,valid_if=None):
+        self.obj = obj
+        if valid_if is not None:
+            self.valid_if(func=valid_if)
+
+    def valid_if(self, func):
+        """
+        Set the function as callback to check the validity of the node.
+
+        Args:
+           func(func): function that has the node object as a the first
+              argument and returns a boolean which assess the validity
+              of the function.
+        """
+        self.validity_func = func
+
+    @property
+    def valid(self):
+        if hasattr(self, 'parent'):
+            return self.validity_func(self.obj, self.parent.obj)
+        else:
+            return self.validity_func(self.obj)
+
+    def requires(self, node, generator):
+        """
+        Set the dependency between two nodes.
+
+        Args:
+           node (Node): the node from which this one depends.
+              If this is a valid node, and the present is not, it should employ
+              the generator function for creating the node.
+           generator (func): function which should be called to make the
+              node valid. Should have as arguments the two objects associated
+              the node (the current one is the first argument)
+        """
+        self.parent = node
+        self.dependency_func = generator
+
+    def validate(self):
+        """
+        This function makes the node valid by validating its dependency
+        and by calling the generator function if this is not the case.
+
+        Returns:
+           bool: the value of self.valid. Should be true.
+        """
+        if hasattr(self, 'parent'):
+            assert self.parent.validate()
+        if not self.valid:
+            self.dependency_func(self.obj, self.parent.obj)
+        assert self.valid
+        return self.valid
 
 
 def dict_merge(dest, src):

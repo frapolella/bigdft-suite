@@ -78,7 +78,9 @@
     <branch repo="bigpoly" module="bigpoly-0.6.0.tar.gz" version="0.6.0" checkoutdir="bigpoly"/>
     <dependencies>
        <dep package="futile"/>
-       <dep package="ntpoly"/>
+       <if condition-unset="no_upstream">
+         <dep package="ntpoly"/>
+       </if>
        <dep package="chess"/>
     </dependencies>
   </cmake>
@@ -164,10 +166,9 @@
     <dependencies>
       <if condition-unset="no_upstream">
          <dep package="libyaml"/>
-      </if>
-      <if condition-set="testing">
-        <dep package="PyYAML"/>
-      </if>
+         <if condition-set="testing">
+           <dep package="PyYAML"/>
+         </if>
       <if condition-set="python">
         <dep package="pygobject"/>
         <dep package="gobject-introspection"/>
@@ -178,6 +179,7 @@
       <if condition-set="devdoc">
         <dep package="sphinx-fortran"/>
       </if>
+    </if>
     </dependencies>
   </autotools>
 
@@ -345,16 +347,24 @@
     <branch repo="local" module="PyBigDFT-0.1.tar.gz" version="0.1" checkoutdir="PyBigDFT"/>
     <dependencies>
       <if condition-set="ntpoly">
-        <dep package="ntpoly"/>
+        <if condition-unset="no_upstream">
+           <dep package="ntpoly"/>
+        </if>
         <dep package="bigpoly"/>
       </if>
       <if condition-set="babel">
-        <dep package="openbabel"/>
+        <if condition-unset="no_upstream">
+          <dep package="openbabel"/>
+        </if>
       </if>
       <if condition-set="bio">
-        <dep package="biopython"/>
+        <if condition-unset="no_upstream">
+          <dep package="biopython"/>
+        </if>
       </if>
-      <dep package="PyYAML"/>
+      <if condition-unset="no_upstream">
+        <dep package="PyYAML"/>
+      </if>
     </dependencies>
   </distutils>
 
@@ -383,9 +393,11 @@
       <if condition-set="babel">
         <dep package="openbabel"/>
       </if>
+      <if condition-set="bio">
+        <dep package="biopython"/>
+      </if>
       <if condition-set="ntpoly">
         <dep package="ntpoly"/>
-        <dep package="bigpoly"/>
       </if>
     </dependencies>
   </metamodule>

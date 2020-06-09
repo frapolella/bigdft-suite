@@ -8,7 +8,7 @@ AMINOACIDS = set({'ALA', 'ARG', 'ASN', 'ASP', 'CYS', 'GLN', 'GLU', 'GLY',
                   'THR', 'TRP', 'TYR', 'VAL'})
 
 
-def load(archive):
+def load(archive, serialization_version=None, options={}):
     """
     Create a Biosystem from a serialization archive.
     It extracts the archive files in a temporary directory
@@ -17,6 +17,8 @@ def load(archive):
 
     Args:
        archive(path): the path of the serialization archive
+       serialization_version (str): version of the archive.
+           Latest if not specified.
 
     Returns:
        BioSystem: Instance of the class, loaded from the archive
@@ -34,16 +36,22 @@ def load(archive):
     arch.extractall(path=tmpdir)
     arch.close()
     # load the data
-    sys = BioSystem(join(tmpdir, 'posinp.pdb'))
+    sys = BioSystem(join(tmpdir, 'posinp.pdb'), **options)
     sys.set_qm_run(join(tmpdir, 'log.yaml'))
-    for attr in BioSystemSerialization.cached_attributes:
-        f = open(join(tmpdir, attr+'.json'), 'r')
-        try:
-            value = yaml.load(f, Loader=yaml.CLoader)
-        except Exception:
-            value = yaml.load(f)
-        setattr(sys, '_'+attr, value)
-        f.close()
+    for version, attrs in BioSystemSerialization.cached_attributes.items():
+        if serialization_version is not None:
+            desired = map(int, serialization_version.split('.'))
+            obtained = map(int, version.split('.'))
+            if any([l < m for l, m in zip(desired, obtained)]):
+                continue
+        for attr in attrs:
+            f = open(join(tmpdir, attr+'.json'), 'r')
+            try:
+                value = yaml.load(f, Loader=yaml.CLoader)
+            except Exception:
+                value = yaml.load(f)
+            setattr(sys, '_'+attr, value)
+            f.close()
     # remove the directory
     rmtree(tmpdir)
 
@@ -76,18 +84,20 @@ class BioSystemSerialization():
         biosys (BioSystem): a instance of the Biosystem class
     """
 
-    version = '1.0'  #: version of the serialization
-    cached_attributes = {'purities': 'purities',
-                         'fragindices': 'frag_indices',
-                         'pairwise_BO': 'bond_orders',
-                         'cached_refragment': '_cached_refragment'}
+    version = '1.1'  #: version of the serialization
+    cached_attributes = {'1.0': {'purities': 'purities',
+                                 'fragindices': 'frag_indices',
+                                 'pairwise_BO': 'bond_orders',
+                                 'cached_refragment': '_cached_refragment'},
+                         '1.1': {'interactions': 'interactions'}}
 
     def __init__(self, biosys):
         self.files = {'posinp.pdb': biosys.structure_file_path,
                       'log.yaml': biosys.logfile_path}
 
-        for attr, trueattr in self.cached_attributes.items():
-            setattr(self, attr, getattr(biosys, trueattr))
+        for attributes in self.cached_attributes.values():
+            for attr, trueattr in attributes.items():
+                setattr(self, attr, getattr(biosys, trueattr))
 
     def dump(self, archive):
         """
@@ -160,6 +170,43 @@ class Sequence():
                 ycoord -= 13
         plt.subplots_adjust()
         return plt
+
+
+def order_chains(fragments):
+    from Bio.PDB.Polypeptide import three_to_one as letter
+    chains = {}
+    for f in fragments:
+        ch, resnum = f.split('-')
+        res, num = resnum.split(':')
+        try:
+            lett = letter(res)
+        except KeyError as e:
+            lett = 'X'
+        chains.setdefault(ch, {})[resnum] = lett
+    return chains
+
+
+def residue_to_chains(chdict, residues):
+    from BigDFT.BioQM import construct_res_tuple
+    chlett = {}
+    for res in residues:
+        ch, resname, num = construct_res_tuple(res)
+        resnum = ':'.join([resname, str(num)])
+        lett = chdict[ch].pop(resnum)
+        if lett != 'X':
+            chlett.setdefault(ch, {})[num] = lett
+    assert all(len(ch) == 0 for ch in chdict.values())
+    return chlett
+
+
+def chains_to_sequences(chlett):
+    from Bio.Seq import Seq
+    from Bio.Alphabet import ProteinAlphabet
+    seqs = []
+    for ch in sorted(chlett.keys()):
+        strseq = ''.join([chlett[ch][i+1] for i in range(len(chlett[ch]))])
+        seqs.append(Sequence(Seq(strseq, alphabet=ProteinAlphabet)))
+    return seqs
 
 
 def pdb_sequences(filename):
@@ -244,7 +291,7 @@ def sequences_to_residues(reslist, chains):
             chain_letters.append(chain_id)
         ch = chain_letters.index(chain_id)
         pos = res.full_id[3][1] - 1
-        if ch < len(lookup) and pos < len(lookup[ch]):
+        if ch < len(lookup) and ch >= 0 and pos < len(lookup[ch]) and pos >= 0:
             lookup[ch][pos] = ires
     return lookup
 
@@ -312,19 +359,34 @@ class Graph():
                           ax=axs, node_color=node_color, edge_color='k')
 
 
-def construct_frag_tuple(at):
+def construct_res_tuple(res):
     """
-    Build the BigDFT fragment tuple given the atom of the structure
+    Build the BigDFT fragment tuple given the residue of the structure
 
     Args:
-       at (Bio.Atom): an atom of the structure
+       res(Residue): A residue Class on the Biopython package
 
     Returns:
-       tuple: the (fragname,fragno) tuple name
+       tuple: the (chain,fragname,fragno) tuple name
     """
-    chain = at.full_id[2]
-    resname = at.get_parent().resname
-    position = at.full_id[3][1]
+    chain = res.full_id[2]
+    if len(chain.lstrip(' ')) == 0:
+        chain = 'A'
+    resname = res.resname
+    position = res.full_id[3][1]
+    return chain, resname, position
+
+
+def residue_name(res):
+    """
+    Name of the residue in the fragment specification of PyBigDFT
+
+    Args:
+       res(Residue): A residue Class on the Biopython package
+    Returns:
+       str: name of the fragment
+    """
+    chain, resname, position = construct_res_tuple(res)
     return ':'.join(('-'.join((chain, resname)), str(position)))
 
 
@@ -348,25 +410,24 @@ def biosystem_fragmentation(sys, structure):
     # units = sys.get_posinp()['units']
     from Atom import AU_to_A
     # from Fragments import system_from_dict_positions
-    mproat = [{at.element: list(at.coord/AU_to_A), 'atom': at}
+    mproat = [{at.element: list(at.coord/AU_to_A), 'atom': at,
+               'frag': residue_name(at.get_parent()),
+               'chain':
+               at.full_id[2] if len(at.full_id[2].lstrip(' ')) > 0 else 'A'}
               for at in structure.get_atoms()]
     lookup = sys.compute_matching(atlist=mproat)
     newsys = System()
     for frag in sys:
         for at, jat in zip(sys[frag], lookup[frag]):
-            reat = mproat[jat]['atom']
-            newname = construct_frag_tuple(reat)
-            if newname not in newsys:
-                newsys[newname] = Fragment()
-            newsys[newname].append(at)
-    # iat = 0
-    # for frag in sys:
-    #     for jat in lookup[frag]:
-    #         reat = mproat[jat]['atom']
-    #         refrag = construct_frag_tuple(reat)
-    #         newsys[iat]['frag'] = ':'.join(map(str, refrag))
-    #         iat += 1
-    return newsys  # system_from_dict_positions(newsys, units=units)
+            # reat = mproat[jat]['atom']
+            # newname = residue_name(reat.get_parent())
+            newname = mproat[jat]['frag']
+            if frag not in newname:
+                newname = '-'.join([mproat[jat]['chain'], frag])
+            # if newname not in newsys:
+            #     newsys[newname] = Fragment()
+            newsys.setdefault(newname, Fragment()).append(at)
+    return newsys
 
 
 def sequences_to_fragments(chains_to_residues, frag_to_residues):
@@ -403,32 +464,55 @@ class BioSystem(System):
 
     Args:
        filename (str): a pdb file with fragment information inside
+       sys (System): an initial system, useful for a custom refragmentation.
+            If present, overrides the association written in the pdbfile.
+            It is user's responibility to ensure coherency of the total
+            number of atoms.
+        sequence_from_fragments (bool): method to determine the sequences.
+            If True, the sequence are determined by the fragment names.
+            It is user's responsibility to provide a inputfile that has a
+            set of residues compatible with the fragmentation.
     """
-
-    def __init__(self, filename):
+    def __init__(self, filename, sys=None, sequence_from_fragments=False):
         from FragmentIO import read_pdb
         from os import path
         # path of the file
         self.structure_file_path = path.abspath(filename)
-        # read pdb from the custom routine
-        sys = read_pdb(filename)
         # read structure from the Bio.PDB format (can replace custom read_pdb)
-        structure = read_structure(filename)
-        # reorganize the fragmentation
-        newsys = biosystem_fragmentation(sys, structure)
+        self.structure = read_structure(filename)
+
+        if sys is None:
+            # read pdb from the custom routine
+            sys = read_pdb(filename)
+            # reorganize the fragmentation
+            newsys = biosystem_fragmentation(sys, self.structure)
+        else:
+            newsys = sys
 
         System.__init__(self, **newsys.dict())
 
-        # identify sequence
-        self.chains = pdb_sequences(filename)
+        self._sequence_identification(sequence_from_fragments)
+
+        # once the system is identified proceed with the association
+        self._fragment_identification()
+
+    def _sequence_identification(self, sequence_from_fragments):
+        # identify sequences
+        if sequence_from_fragments:
+            chdict = order_chains(self.keys())
+            chlett = residue_to_chains(chdict, self.structure.get_residues())
+            self.chains = chains_to_sequences(chlett)
+        else:
+            self.chains = pdb_sequences(self.structure_file_path)  # filename)
+
+    def _fragment_identification(self):
         # store the fragment keys in a given order
         self.fragment_names = list(self.keys())
-
         # match the system's fragment into the amminoacids of he structure
-        self.frag_to_residues = residue_list(structure, self)
+        self.frag_to_residues = residue_list(self.structure, self)
         # convert the element of the sequences in the residues (if possible)
         self.chains_to_residues = sequences_to_residues(
-            structure.get_residues(), self.chains)
+            self.structure.get_residues(), self.chains)
         # associate to each of the chain elements the corresponding fragment
         # names
         self.sequences_to_fragments = sequences_to_fragments(
@@ -442,9 +526,9 @@ class BioSystem(System):
         # identify the fragments that are unmatched either in the residues or
         # in the sequence
         self.unmatched_fragments = [frag for frag, lett in zip(
-            self.fragment_names, self.fragment_letters) if lett == 'X']
+            self.fragment_names, self.fragment_letters) if lett == 'X'
+            or lett == 'None']
 
-        self.structure = structure
 
     def set_qm_run(self, log):
         """
@@ -524,6 +608,12 @@ class BioSystem(System):
         return self._kxs
 
     @property
+    def sinvh_matrix(self):
+        if not hasattr(self, '_sinvh'):
+            self._sinvh = self.bigdft_tool.get_matrix_sinvh(self.logfile)
+        return self._sinvh
+
+    @property
     def frag_indices(self):
         if not hasattr(self, '_fragindices'):
             self._fragindices = self.bigdft_tool.get_frag_indices(
@@ -549,6 +639,37 @@ class BioSystem(System):
                        self.logfile, kxs=self.ks_matrix,
                        frag_indices=self.frag_indices)
         return self._pairwise_BO
+
+    @property
+    def interactions(self):
+        if not hasattr(self, '_interactions'):
+            self._interactions = self.bigdft_tool.fragment_interaction_energy(
+                     self, self.fragment_names, self.fragment_names,
+                     self.logfile, kxs=self.ks_matrix,
+                     frag_indices=self.frag_indices,
+                     sinvh=self.sinvh_matrix)
+        return self._interactions
+
+    def fragment_distances(self, target_fragments):
+        """
+        Calculate the distance between each of the fragment and
+        a list of target fragments.
+
+        Args:
+            target_fragments (list): Id of the fragments to focus on
+
+        Returns:
+            array-like: list of the distances in the order of fragment_names
+        """
+        from Fragments import pairwise_distance
+        from numpy import array
+
+        distances = []
+        for f in self.fragment_names:
+            distances.append(
+                min([pairwise_distance(self[f], self[g])
+                     for g in target_fragments]))
+        return array(distances)
 
     def fragment_interaction_strengths(self, target_fragments=None):
         """
@@ -758,6 +879,40 @@ class BioSystem(System):
         plt.xlabel('Fragment ID')
         return plt
 
+    def unmatched_frag_info(self):
+        """
+        Retrieve the information about the fragments which have not been
+        matched inside the sequence
+
+        Returns:
+           dict: a Dictionary of the fragment that have not been recognized
+        """
+        from BigDFT.Atom import AU_to_A
+        info = {'expected': {}, 'found': {}}
+        expected = []
+        for inum, (frag, residue) in enumerate(zip(self.frag_to_residues,
+                                               self.structure.get_residues())):
+            if frag is not None:
+                letter = self.fragment_letters[self.fragment_names.index(frag)]
+            if frag is not None and letter is not None:
+                continue  # fragment has been matched
+            centroid = sum([a.coord for a in residue.get_atoms()])/len(residue)
+            info['expected'][residue_name(residue)] = {
+                 'centroid': list(centroid), 'nat': len(residue),
+                 'residue': residue}
+            expected += [{at.element: list(at.coord/AU_to_A)}
+                         for at in residue.get_atoms()]
+        found = System()
+        for frag in self.unmatched_fragments:
+            info['found'][frag] = {'centroid':
+                                   list(self[frag].centroid*AU_to_A),
+                                   'nat': len(self[frag]),
+                                   'fragment': self[frag]}
+            found[frag] = self[frag]
+        if len(expected) > 0:
+            info['lookup'] = found.compute_matching(atlist=expected)
+        return info
+
     def charge_at_pH(self, ph, closed_shell=True):
         """
         Identify the charge that the system should have for a given pH.
@@ -782,6 +937,53 @@ class BioSystem(System):
             return int(charge+0.5)
         else:
             return round(charge) if closed_shell else charge
+
+    def override_fragment_association(self, fragment_names, new_names=None):
+        """
+        Force the association of the fragment provided by the fragment_names
+        list into the data represented by the new_names.
+        New names should be provided as 'Ch-RES:num' where ``Ch`` is the chain,
+        ``RES`` is the aminoacid residue at the position ``num``.
+
+        Args:
+           fragments_names(list): list of the fragments to be reassociated.
+               Should be present in the unmatched_fragment list.
+           new_names(list): list of the new names to be produced,
+               in fragment_names element order.
+               If absent, the fragment names are employed.
+        """
+        previously_unknown_fragments = {residue_name(res): ires
+                                        for ires, (frag, res) in enumerate(
+                                        zip(self.frag_to_residues,
+                                            self.structure.get_residues()))
+                                        if frag is None}
+        if new_names is None:
+            new_names = fragment_names
+        for oldfrag, newfrag in zip(fragment_names, new_names):
+            if oldfrag not in self.unmatched_fragments:
+                raise ValueError(
+                    'The fragment "' + oldfrag +
+                    '" is not present in the list of unmatched fragments')
+            iold = self.fragment_names.index(oldfrag)
+            if self.fragment_letters[iold] != 'X':
+                raise ValueError(
+                    'The fragment "' + oldfrag +
+                    '" has already a letter associated with it')
+            if newfrag not in previously_unknown_fragments:
+                raise ValueError(
+                     'The fragment "' + newfrag +
+                     '" cannot be associated to a valid sequence fragment')
+            ires = previously_unknown_fragments.pop(newfrag)
+            self.frag_to_residues[ires] = oldfrag
+            for ic, chain in enumerate(self.chains_to_residues):
+                if ires in chain:
+                    iseq = chain.index(ires)
+                    self.sequences_to_fragments[ic][iseq] = oldfrag
+                    break
+            self.fragment_letters[iold] = residue_letter(
+                    ires, [seq.sequence for seq in self.chains],
+                    self.chains_to_residues)
+            self.unmatched_fragments.remove(oldfrag)
 
 
 def fragments_from_subsequence(residue_list, sequences, sub):
@@ -880,6 +1082,7 @@ def fragment_letters(fragnames, sequences, residue_list,
               of the residues of the structure
         sequences_to residues (list): strings of the protein sequence
               in the FASTA sequence order
+        sequences(list): Sequences of the system
     Returns:
         list: the labels of the fragments as letters. the label is set to 'X'
            if the letter is not recognized
@@ -889,11 +1092,31 @@ def fragment_letters(fragnames, sequences, residue_list,
         if frag not in residue_list:
             continue
         ires = residue_list.index(frag)
-        for iseq, seq in enumerate(sequences_to_residues):
-            if ires in seq:
-                ilett = seq.index(ires)
-                letters[ifrag] = sequences[iseq][ilett]
+        letters[ifrag] = residue_letter(ires, sequences, sequences_to_residues)
+        # for iseq, seq in enumerate(sequences_to_residues):
+        #    if ires in seq:
+        #        ilett = seq.index(ires)
+        #        letters[ifrag] = sequences[iseq][ilett]
     return letters
+
+
+def residue_letter(ires, sequences, sequences_to_residues):
+    """
+    Find the letter associated with the residue
+
+    Args:
+        ires (int): id of the residue
+        sequences(list): Sequences of the system
+        sequences_to residues (list): strings of the protein sequence
+              in the FASTA sequence order
+
+    Returns:
+        str: letter of the residue
+    """
+    for iseq, seq in enumerate(sequences_to_residues):
+        if ires in seq:
+            ilett = seq.index(ires)
+            return sequences[iseq][ilett]
 
 
 def interaction_strengths(fragments, target_fragments, pairwise_bo):
