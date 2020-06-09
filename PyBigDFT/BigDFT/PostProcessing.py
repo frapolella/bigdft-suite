@@ -1130,10 +1130,10 @@ class BigDFTool(object):
         in the files list. Requires the generator function.
         """
         from futile.Utils import Node
-        from os.path import join
+        from os.path import join, basename
 
         def more_recent_than_logfile(filename):
-            logfile = join(log.srcdir, log.label)
+            logfile = join(log.srcdir, basename(log.label))
             return more_recent_than_parent(filename, logfile)
 
         def validate_all(h_and_s):
