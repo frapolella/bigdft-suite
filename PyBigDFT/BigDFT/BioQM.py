@@ -129,7 +129,7 @@ class BioSystemSerialization():
                 return json.JSONEncoder.default(self, obj)
 
         dictionaries = {}
-        for attrs in self.cached_attributes:
+        for attrs in self.cached_attributes.values():
             dictionaries.update({att+'.json': getattr(self, att)
                                  for att in attrs})
 
