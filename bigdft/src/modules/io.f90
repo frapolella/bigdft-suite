@@ -1313,24 +1313,30 @@ module io
          call io_error(trim(error))
       end if
 
-      if (nspin_old /= nspin) then
+      if (nspin_old /= nspin .and. nspin_old == 2) then
          if (iproc == 0) write(error,"(A)") 'error in read coeffs, nspin_old/=nspin'
          call io_error(trim(error))
       end if
 
       ! read the eigenvalues
       if (useFormattedInput) then
-         do ispin=1,nspin
+         do ispin=1,nspin_old
             do iorb=1,nfvctr
                read(unitwf,*,iostat=i_stat) is,iorb_old,eval(iorb+(ispin-1)*nfvctr)
+               if (nspin == 2 .and. nspin_old == 1) then
+                  eval(iorb+nfvctr) = eval(iorb+(ispin-1)*nfvctr)
+               end if
                if (iorb_old /= iorb) stop 'read_coeff_minbasis'
             end do
          end do
       else
-         do ispin=1,nspin
+         do ispin=1,nspin_old
             do iorb=1,nfvctr
                read(unitwf,iostat=i_stat) is,iorb_old,eval(iorb+(ispin-1)*nfvctr)
-              if (iorb_old /= iorb) stop 'read_coeff_minbasis'
+               if (nspin == 2 .and. nspin_old == 1) then
+                  eval(iorb+nfvctr) = eval(iorb+(ispin-1)*nfvctr)
+               end if
+               if (iorb_old /= iorb) stop 'read_coeff_minbasis'
             end do
          end do
          if (i_stat /= 0) stop 'Problem reading the eigenvalues'
@@ -1339,7 +1345,7 @@ module io
       !if (iproc == 0) write(*,*) 'coefficients need NO reformatting'
 
       ! Now read the coefficients
-      do ispin = 1, nspin
+      do ispin = 1, nspin_old
          do i = 1, nfvctr
             do j = 1,nfvctr
                if (useFormattedInput) then
@@ -1349,6 +1355,9 @@ module io
                end if
                if (i_stat /= 0) stop 'Problem reading the coefficients'
                coeff(j,i,ispin) = tt
+               if (nspin == 2 .and. nspin_old == 1) then
+                  coeff(j,i,2) = tt
+               end if
             end do
          end do
       end do
