@@ -2516,6 +2516,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   type(domain) :: dom
   logical, dimension(3) :: peri
   integer, dimension(3) :: nxyz
+  !!integer :: itmb
 
   interface
      subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, input, &
@@ -3186,6 +3187,13 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
            do ispin=1,tmb%linmat%smat(3)%nspin
               call vcopy(KSwfn%orbs%norbu*tmb%linmat%smat(3)%nfvctr,&
                    ref_frags(1)%coeff(1,1,ispin),1,tmb%coeff(1,1,ispin),1)
+              !!DEBUG
+              !!do iorb=1,KSwfn%orbs%norbu
+              !!   do itmb=1,tmb%linmat%smat(3)%nfvctr
+              !!      print*, ispin, iorb, itmb, tmb%coeff(itmb, iorb, ispin)
+              !!   end do
+              !!end do
+              !!DEBUG
            end do
            call vcopy(tmb%orbs%norb,ref_frags(1)%eval(1),1,tmb%orbs%eval(1),1)
         end if

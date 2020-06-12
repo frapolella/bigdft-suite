@@ -2211,10 +2211,17 @@ end if
       if (input%lin%nlevel_accuracy==2) then
           if(lowaccur_converged) then
               !cur_it_highaccuracy=cur_it_highaccuracy+1
-              if(cur_it_highaccuracy==nit_highaccuracy) then
+              if (cur_it_highaccuracy==nit_highaccuracy) then
                   exit_outer_loop=.true.
-              else if (pnrm_out<input%lin%highaccuracy_conv_crit) then
-                  exit_outer_loop=.true.
+              else if (input%lin%alpha_mix_highaccuracy /= 0.0d0) then
+                  if (pnrm_out<input%lin%highaccuracy_conv_crit) then
+                      exit_outer_loop=.true.
+                  end if
+              else
+                  ! this is a bit lazy - if it works should use a separate variable, also should really do it for low acc and hybrid case...
+                  if (abs(energyDiff)<input%lin%highaccuracy_conv_crit) then
+                      exit_outer_loop=.true.
+                  end if
               end if
           end if
       else if (input%lin%nlevel_accuracy==1) then

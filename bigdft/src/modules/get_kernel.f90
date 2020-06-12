@@ -1014,7 +1014,6 @@ module get_kernel
              end if
 
              call timing(iproc,'renormCoefCom2','ON')
-
              call f_free(ovrlp_coeff)
 
              ! Build the new linear combinations
@@ -1165,6 +1164,14 @@ module get_kernel
           end if
 
           call deallocate_matrices(KS_ovrlp_)
+
+
+          !!do iorb=1,norbx
+          !!    do jorb=1,basis_overlap%nfvctr
+          !!        write(2500+iproc,'(a,3i9,es13.5)') 'ispin, iorb, jorb, coeff(jorb,iorb)', &
+          !!             ispin, iorb, jorb, coeff(jorb,iorb,ispin)
+          !!    end do
+          !!end do
 
       end do spin_loop
 
@@ -1794,6 +1801,17 @@ module get_kernel
 
       call f_routine(id='optimize_coeffs')
 
+      !!do iorb=1,orbs%norbp
+      !!    iiorb=orbs%isorb+iorb
+      !!    if (orbs%spinsgn(iiorb)>0.d0) then
+      !!        ispin=1
+      !!    else
+      !!        ispin=2
+      !!    end if
+      !!    do jorb=1,tmb%linmat%smat(2)%nfvctr
+      !!        write(5300+10*iproc+ispin,'(a,2i8,es18.7)') 'iiorb, jorb, coeff(jorb,iiorb)', iiorb, jorb, tmb%coeff(jorb,iiorb,ispin)
+      !!    end do
+      !!end do
 
       if (present(num_extra)) then
          if (num_extra > 0) then
@@ -1890,6 +1908,7 @@ module get_kernel
          !write(*,*) 'present(num_extra), ldiis_coeff%idsx', present(num_extra), ldiis_coeff%idsx
          if (ldiis_coeff%idsx > 0) then !do DIIS
             !TO DO: make sure DIIS works
+            !LR: It doesn't! Somehow in a restart case where the gradient should be zero the coefficients just end up being multiplied by 2...
             ldiis_coeff%mids=mod(ldiis_coeff%ids,ldiis_coeff%idsx)+1
             ldiis_coeff%ids=ldiis_coeff%ids+1
 
@@ -1976,7 +1995,7 @@ module get_kernel
          !!        ispin=2
          !!    end if
          !!    do jorb=1,tmb%linmat%smat(2)%nfvctr
-         !!        write(5200+10*iproc+ispin,'(a,2i8,es18.7)') 'iiorb, jorb, coeff(jorb,iiorb)', iiorb, jorb, tmb%coeff(jorb,iiorb)
+         !!        write(5200+10*iproc+ispin,'(a,2i8,es18.7)') 'iiorb, jorb, coeff(jorb,iiorb)', iiorb, jorb, tmb%coeff(jorb,iiorb,ispin)
          !!    end do
          !!end do
 
