@@ -886,7 +886,7 @@ class System(MutableMapping):
                     continue
                 if fragidx not in distdict:
                     distdict[fragidx] = dist
-                elif distdict[fragidx] < dist:
+                elif distdict[fragidx] > dist:
                     distdict[fragidx] = dist
 
         # Extract the k smallest values.
