@@ -115,14 +115,17 @@ def read_pdb(filename):
     return sys
 
 
-def write_pdb(system, filename):
+def write_pdb_to_string(system):
     """
-    Write out a system to a pdb file.
+    Write out a system to a string in the pdb format.
 
     Args:
       system (BigDFT.Fragments.System): the system to write.
-      filename (str): the file to write to.
+
+    Returns:
+      (str): a string representation of a pdb file.
     """
+
     from BigDFT.Fragments import GetFragTuple
 
     outstr = ""
@@ -187,6 +190,18 @@ def write_pdb(system, filename):
                     line[27:31] = str(connections[3]).rjust(4)
 
                 outstr += "".join(line) + "\n"
+    return outstr
+
+
+def write_pdb(system, filename):
+    """
+    Write out a system to a pdb file.
+
+    Args:
+      system (BigDFT.Fragments.System): the system to write.
+      filename (str): the file to write to.
+    """
+    outstr = write_pdb_to_string(system)
 
     # Finally, write out to file.
     with open(filename, "w") as ofile:
@@ -278,13 +293,14 @@ def read_mol2(filename):
     return sys
 
 
-def write_mol2(system, filename):
+def write_mol2_to_string(system):
     """
-    Write out a system to a mol2 file.
+    Write out a system to a string in the mol2 format.
 
     Args:
       system (BigDFT.Fragments.System): the system to write.
-      filename (str): the file to write to.
+    Returns:
+      (str): a string representation of the file.
     """
     from BigDFT.Fragments import GetFragTuple
 
@@ -350,11 +366,43 @@ def write_mol2(system, filename):
     molstr += "****\n"
     molstr += "****\n"
 
-    outstr = molstr + "\n" + atomstr + "\n" + bondstr
+    return molstr + "\n" + atomstr + "\n" + bondstr
+
+
+def write_mol2(system, filename):
+    """
+    Write out a system to a mol2 file.
+
+    Args:
+      system (BigDFT.Fragments.System): the system to write.
+      filename (str): the file to write to.
+    """
+    outstr = write_mol2_to_string(system)
 
     # Finally, write out to file.
     with open(filename, "w") as ofile:
         ofile.write(outstr)
+
+
+def write_xyz_to_string(system):
+    """
+    Write out a system to a string in the xyz format.
+
+    Args:
+      system (BigDFT.Fragments.System): the system to write.
+    Returns:
+      (str): a string representation of the file.
+    """
+    outstr = ""
+    outstr += str(sum([len(x) for x in system.values()]))
+    outstr += " angstroem\n\n"
+    for fragid in system:
+        for at in system[fragid]:
+            outstr += at.sym + " "
+            outstr += " ".join([str(x) for x in
+                                at.get_position("angstroem")])
+            outstr += "\n"
+    return outstr
 
 
 def _process_atom(line):

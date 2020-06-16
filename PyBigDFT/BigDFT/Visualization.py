@@ -21,7 +21,8 @@ class InlineVisualizer():
         import py3Dmol
         self.xyzview = py3Dmol.view(width=xsize, height=ysize)
 
-    def display_system(self, sys, colordict=None, field_vals=None):
+    def display_system(self, sys, colordict=None, field_vals=None,
+                       cartoon=False):
         """
         Display a system. The colordict can be used to color each fragment.
 
@@ -29,11 +30,14 @@ class InlineVisualizer():
           sys (BigDFT.Fragments.System): the system to visualize.
           colordict (dict): a dictionary from fragment ids to hex colors.
           field_vals(list) : values of the field to decide colors of the keys
+          cartoon (bool): set to True to use the cartoon view. This only works
+          if atom names and residues are properly defined.
         """
         self.display_system_list([sys], colordict=colordict,
-                                 field_vals=field_vals)
+                                 field_vals=field_vals, cartoon=cartoon)
 
-    def display_system_list(self, syslist, colordict=None, field_vals=None):
+    def display_system_list(self, syslist, colordict=None, field_vals=None,
+                            cartoon=False):
         """
         Display an animation of sequence of systems. The colordict can be used
         to color each fragment.
@@ -42,7 +46,10 @@ class InlineVisualizer():
           syslist (list): the systems to visualize.
           colordict (dict): a dictionary from fragment ids to hex colors.
           field_vals(list): values of the field to decide colors of the keys
+          cartoon (bool): set to True to use the cartoon view. This only works
+          if atom names and residues are properly defined.
         """
+        from BigDFT.FragmentIO import write_pdb_to_string, write_xyz_to_string
         # Set the default colors
         if colordict is None:
             keyset = []
@@ -52,20 +59,16 @@ class InlineVisualizer():
 
         # Draw each system
         for sys in syslist:
-            outstr = ""
-            # Build a string representing the geometry
-            outstr += str(sum([len(x) for x in sys.values()]))
-            outstr += " angstroem\n\n"
-            for fragid in sys:
-                for at in sys[fragid]:
-                    outstr += at.sym + " "
-                    outstr += " ".join([str(x) for x in
-                                        at.get_position("angstroem")])
-                    outstr += "\n"
+            if cartoon:
+                outstr = write_pdb_to_string(sys)
+            else:
+                outstr = write_xyz_to_string(sys)
 
             # Add the bonds
-            self.xyzview.addModelsAsFrames(outstr)
-            self.xyzview.setStyle({'model': -1}, {'line': {'color': 'black'}})
+            if not cartoon:
+                self.xyzview.addModelsAsFrames(outstr)
+                self.xyzview.setStyle({'model': -1},
+                                      {'line': {'color': 'black'}})
 
             # Add the colored spheres
             self.xyzview.addModelsAsFrames(outstr)
@@ -77,9 +80,13 @@ class InlineVisualizer():
                     else:
                         color = 'black'
 
+                    if cartoon:
+                        style = 'cartoon'
+                    else:
+                        style = 'sphere'
                     self.xyzview.setStyle({'model': -1, 'serial': i},
-                                          {'sphere': {'scale': 0.15,
-                                                      'color': color}})
+                                          {style: {'scale': 0.15,
+                                                   'color': color}})
                     i += 1
 
         # Finish Drawing
