@@ -258,7 +258,7 @@ def residue_list(structure, system):
            they may have been merged of not associated to elements of the
            sequence. The second list is the list of the ordered residues.
     """
-    from Atom import AU_to_A
+    from BigDFT.Atom import AU_to_A
     import numpy as np
     reslist = []
     centroids_dict = {frag: system[frag].centroid * AU_to_A for frag in system}
@@ -484,7 +484,7 @@ class BioSystem(System):
     """
     def __init__(self, filename, sys=None, sequence_from_fragments=False,
                  disable_warnings=False):
-        from FragmentIO import read_pdb
+        from BigDFT.FragmentIO import read_pdb
         from os import path
         import warnings
         # disable warnings if asked for
