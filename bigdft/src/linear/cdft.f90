@@ -88,7 +88,7 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
   real(kind=gp), allocatable, dimension(:,:,:) :: proj_mat
   real(kind=gp), allocatable, dimension(:,:) :: weight_matrixp, proj_ovrlp_half
   character(len=*),parameter :: subname='calculate_weight_matrix_lowdin'
-  real(kind=gp) :: max_error, mean_error, sn
+  real(kind=gp) :: max_error, mean_error, sn, hh, ll, hl
   type(matrices),dimension(1) :: inv_ovrlp
 
   call f_routine(id='calculate_weight_matrix_lowdin')
@@ -118,20 +118,23 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
      tmb%linmat%ovrlp_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(1), iaction=DENSE_FULL, id='tmb%linmat%ovrlp_%matrix')
      call uncompress_matrix2(bigdft_mpi%iproc, bigdft_mpi%nproc, bigdft_mpi%mpi_comm, &
           tmb%linmat%smat(1), tmb%linmat%ovrlp_%matrix_compr, tmb%linmat%ovrlp_%matrix)
-     ! Maybe not clean here to use twice tmb%linmat%smat(1), but it should not
-     ! matter as dense is used
+
      if (cdft_orb(1) == 0) then
-        power(1)=2
-     else
-        power(1)=-2
+        ! Maybe not clean here to use twice tmb%linmat%smat(1), but it should not
+        ! matter as dense is used
+        !if (cdft_orb(1) == 0) then
+           power(1)=2
+        !else
+        !   power(1)=-2
+        !end if
+        call overlapPowerGeneral(bigdft_mpi%iproc, bigdft_mpi%nproc,bigdft_mpi%mpi_comm,&
+                meth_overlap, 1, power, &
+                tmb%orthpar%blocksize_pdsyev, &
+                imode=2, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
+                ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=inv_ovrlp, &
+                check_accur=.false., max_error=max_error, mean_error=mean_error)
+                !check_accur=.true., max_error=max_error, mean_error=mean_error)
      end if
-     call overlapPowerGeneral(bigdft_mpi%iproc, bigdft_mpi%nproc,bigdft_mpi%mpi_comm,&
-             meth_overlap, 1, power, &
-             tmb%orthpar%blocksize_pdsyev, &
-             imode=2, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
-             ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=inv_ovrlp, &
-             check_accur=.false., max_error=max_error, mean_error=mean_error)
-             !check_accur=.true., max_error=max_error, mean_error=mean_error)
   end if
 
   proj_mat=f_malloc0((/tmb%orbs%norbu,tmb%orbs%norbu,tmb%linmat%smat(1)%nspin/),id='proj_mat')
@@ -190,6 +193,10 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
            sn = -1.0d0
         end if
 
+        ! check that the chosen orbitals are orthonormal
+        !do spin=1,tmb%linmat%smat(1)%nspin
+        !   call check_coeff_orthonormality(cdft_iorb1, cdft_iorb2, ref_frags(ifrag_ref)%coeff(1,1,ispin), tmb%linmat%ovrlp_%matrix(1,iiorbs,ispin))
+        !end do
 
         isforb=0
         do ifrag=1,input_frag%nfrag
@@ -248,14 +255,30 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
               else
                  ispin = 1
               end if
+              !!! check that the chosen orbitals are orthonormal - to be moved to a routine, just quick check here for now
+              !!hl = 0.0d0
+              !!hh = 0.0d0
+              !!ll = 0.0d0
               do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
                  do jorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
                     proj_mat(iorb+isforb,jorb+isforb,ispin) = ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb1,ispin) &
                          * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb2,ispin) &
 			 + ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb1,ispin) &
                          * ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb2,ispin)
+                    !!! check only valid for one fragment, needs generalizing
+                    !!hh = hh + ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb1,ispin) * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb1,ispin) &
+                    !!     * tmb%linmat%ovrlp_%matrix(iorb,jorb,ispin)
+                    !!ll = ll + ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb2,ispin) * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb2,ispin) &
+                    !!     * tmb%linmat%ovrlp_%matrix(iorb,jorb,ispin)
+                    !!hl = hl + ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb1,ispin) * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb2,ispin) &
+                    !!     * tmb%linmat%ovrlp_%matrix(iorb,jorb,ispin)
                  end do
               end do
+              !!if (bigdft_mpi%iproc==0) then
+              !!   print*,'Overlap between CDFT orb 1-1',hh
+              !!   print*,'Overlap between CDFT orb 2-2',ll
+              !!   print*,'Overlap between CDFT orb 1-2',hl
+              !!end if
            end if
            if (nfrag_charged==2) then
               if (ifrag==ifrag_charged(2)) then
@@ -354,16 +377,16 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
 
   call f_free(proj_mat)
 
-  if (cdft_orb(1) /= 0) then
-     power = 2
-     call overlapPowerGeneral(bigdft_mpi%iproc, bigdft_mpi%nproc,bigdft_mpi%mpi_comm,&
-             meth_overlap, 1, power, &
-             tmb%orthpar%blocksize_pdsyev, &
-             imode=2, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
-             ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=inv_ovrlp, &
-             check_accur=.false., max_error=max_error, mean_error=mean_error)
-             !check_accur=.true., max_error=max_error, mean_error=mean_error)
-  end if
+  !!if (cdft_orb(1) /= 0) then
+  !!   power = 2
+  !!   call overlapPowerGeneral(bigdft_mpi%iproc, bigdft_mpi%nproc,bigdft_mpi%mpi_comm,&
+  !!           meth_overlap, 1, power, &
+  !!           tmb%orthpar%blocksize_pdsyev, &
+  !!           imode=2, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
+  !!           ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=inv_ovrlp, &
+  !!           check_accur=.false., max_error=max_error, mean_error=mean_error)
+  !!           !check_accur=.true., max_error=max_error, mean_error=mean_error)
+  !!end if
 
 
   weight_matrixp=f_malloc0((/tmb%orbs%norbu,tmb%orbs%norbp/), id='weight_matrixp')
@@ -437,16 +460,39 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
   call f_free(weight_matrixp)
 
   !if (bigdft_mpi%iproc==0) then
+  !  hh = 0.0d0
   !  write(2727,*) 'weight matrix'
   !  do ispin=1,weight_matrix%nspin
   !     do iorb=1,tmb%orbs%norbu
   !        do jorb=1,tmb%orbs%norbu
   !           write(2727,*) ispin,iorb,jorb,weight_matrix_%matrix(iorb,jorb,ispin)
+  !           hh = max(hh, weight_matrix_%matrix(iorb,jorb,ispin) - weight_matrix_%matrix(jorb,iorb,ispin))
   !        end do
   !     end do
   !  end do
+  !  print*,'Max asymmetry of weight matrix',hh
   !end if
 
+
+  ! add weight matrix to kernel for initial guess - need to do this in dense format as they have different sparsities
+  ! but could make more efficient...
+  !tmb%linmat%kernel_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(3), DENSE_FULL, id='tmb%linmat%kernel__%matrix')
+  !call uncompress_matrix2(bigdft_mpi%iproc, bigdft_mpi%nproc, bigdft_mpi%mpi_comm, &
+  !        tmb%linmat%smat(3), tmb%linmat%kernel_%matrix_compr, tmb%linmat%kernel_%matrix)
+
+  !do ispin=1,weight_matrix%nspin
+  !   do iorb=1,tmb%orbs%norbu
+  !      do jorb=1,tmb%orbs%norbu
+  !         tmb%linmat%kernel_%matrix(iorb,jorb,ispin) =  tmb%linmat%kernel_%matrix(iorb,jorb,ispin) +& 
+  !              0.1d0 * weight_matrix_%matrix(iorb,jorb,ispin)
+  !      end do
+  !   end do
+  !end do
+  !call compress_matrix(bigdft_mpi%iproc,bigdft_mpi%nproc,tmb%linmat%smat(3),tmb%linmat%kernel_%matrix,tmb%linmat%kernel_%matrix_compr)
+  !call f_free_ptr(tmb%linmat%kernel_%matrix)
+
+
+  !LR: could add a check here that we aren't losing too much information by converting from dense -> sparse
   call compress_matrix(bigdft_mpi%iproc,bigdft_mpi%nproc,weight_matrix,weight_matrix_%matrix,weight_matrix_%matrix_compr)
   call f_free_ptr(weight_matrix_%matrix)
   !if (cdft_orb(1) == 0)

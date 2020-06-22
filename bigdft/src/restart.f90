@@ -2970,7 +2970,9 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb
         !!   close(32)
         !!end if
 
-     else
+     end if
+     ! could make this also activated in case of CDFT, for now just do it anyway since there might also be other times when coeffs are needed
+     !if (.not. kernel_restart .or. 
         ! should eventually switch this to using the sparsematrix routines
         ! but need the number of electrons of the fragment which isn't stored in that case
         full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename)//'_coeff.bin'
@@ -2983,7 +2985,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb
         !     full_filename, input%nspin, ref_frags(ifrag_ref)%fbasis%forbs%norb, ref_frags(ifrag_ref)%fbasis%forbs%norb,&
         !     coeff, eval)
         call f_close(unitwf)
-     end if
+     !end if
 
      !isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
   end do

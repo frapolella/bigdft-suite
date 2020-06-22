@@ -569,7 +569,7 @@ module bigdft_matrices
 
 
     subroutine init_bigdft_matrices(iproc, nproc, atoms, orbs, &
-               collcom_s, collcom_s_sr, collcom_m, lzd_s, lzd_m, in, linmat)
+               collcom_s, collcom_s_sr, collcom_m, lzd_s, lzd_m, in, linmat, ham_as_kernel)
       use module_base
       use module_types
       use sparsematrix_wrappers, only: init_sparse_matrix_wrapper, check_kernel_cutoff
@@ -588,6 +588,7 @@ module bigdft_matrices
       type(local_zone_descriptors),intent(in) :: lzd_m
       type(input_variables), intent(inout) :: in
       type(linear_matrices),intent(inout),target :: linmat
+      logical, intent(in) :: ham_as_kernel
 
       ! Local variables
       integer,dimension(2) :: irow, icol, iirow, iicol
@@ -616,10 +617,18 @@ module bigdft_matrices
 
       ! Do not initialize the matrix multiplication to save memory. The multiplications
       ! are always done with the linmat%smat(3) type.
-      call init_sparse_matrix_wrapper(iproc, nproc, &
-           in%nspin, orbs, lzd_m, atoms%astruct, &
-           in%store_index, init_matmul=.false., matmul_optimize_load_balancing=.false., &
-           imode=1, smat=linmat%smat(2))
+      ! initialize hamiltonian related matrices as usual
+      if (.not. ham_as_kernel) then
+         call init_sparse_matrix_wrapper(iproc, nproc, &
+              in%nspin, orbs, lzd_m, atoms%astruct, &
+              in%store_index, init_matmul=.false., matmul_optimize_load_balancing=.false., &
+              imode=1, smat=linmat%smat(2))
+      else
+         call init_sparse_matrix_wrapper(iproc, nproc, &
+              in%nspin, orbs, lzd_s, atoms%astruct, &
+              in%store_index, init_matmul=.true., matmul_optimize_load_balancing=.false., &
+              imode=2, smat=linmat%smat(2), smat_ref=linmat%smat(1))
+      end if
       call init_matrixindex_in_compressed_fortransposed(iproc, nproc, &
            collcom_s, collcom_m, collcom_s_sr, linmat%smat(2), &
            linmat%auxm)

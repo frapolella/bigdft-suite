@@ -455,7 +455,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
 
      call init_bigdft_matrices(iproc, nproc, atoms, tmb%orbs, &
           tmb%collcom, tmb%collcom_sr, tmb%ham_descr%collcom, &
-          tmb%lzd, tmb%ham_descr%lzd, in, tmb%linmat)
+          tmb%lzd, tmb%ham_descr%lzd, in, tmb%linmat, in%lin%constrained_dft)
 
 
      if (iproc==0) then
