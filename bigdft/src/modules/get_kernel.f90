@@ -2227,7 +2227,7 @@ module get_kernel
          end if
          ! should call with the correct cdft_type, but for now this routine is broken anyway...
          call calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_charged,ifrag_charged,tmb,input%frag,ref_frags,&
-              .false.,.true.,input%lin%order_taylor,cdft_orb,1)
+              .false.,.true.,input%lin%order_taylor,cdft_orb,1,.false.)
          weight_matrix_%matrix = sparsematrix_malloc_ptr(weight_matrix,iaction=DENSE_FULL,id='weight_matrix%matrix')
          call uncompress_matrix(iproc,nproc,weight_matrix,weight_matrix_%matrix_compr,weight_matrix_%matrix)
          !call calculate_coeffMatcoeff(nproc,weight_matrix%matrix,tmb%orbs,ksorbs,tmb%coeff,weight_coeff(1,1,ifrag))

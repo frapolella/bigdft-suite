@@ -650,12 +650,12 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
 
            !update weight matrix following basis optimization (could add check to ensure this is really necessary)
            !make the choice not to recalculate the weight matrix
-           if (input%lin%constrained_dft .and. .false.) then
+           if (input%lin%constrained_dft) then ! .and. .false.) then
               if (trim(cdft%method)=='fragment_density') then ! fragment density approach
                  if (input%lin%diag_start) stop 'fragment_density not allowed'
               else if (trim(cdft%method)=='lowdin') then ! direct weight matrix approach
                  !should already have overlap matrix so no need to recalculate
-                 call calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,.false.,input%lin%order_taylor)
+                 call calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,.false.,input%lin%order_taylor,.false.)
               else
                  stop 'Error invalid method for calculating CDFT weight matrix'
               end if

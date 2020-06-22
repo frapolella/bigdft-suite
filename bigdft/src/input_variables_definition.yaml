@@ -1737,6 +1737,12 @@
          4 -> triplet, off-diag
        default: 1
        RANGE: [1,4]
+     cdft_add_w_guess:
+       COMMENT: Add cdft_add_w_guess * W to kernel for CDFT initial guess
+       DESCRIPTION: |
+         possible value: 1 real number
+       default: 0.0
+       RANGE: [-1000.0,1000.0]
      calc_dipole:
        DESCRIPTION: |
          Indicates whether the dipole moment should be calculated after the run or not
