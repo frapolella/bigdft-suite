@@ -163,7 +163,7 @@ class Node():
     Args:
        obj (object): a generic object
     """
-    def __init__(self, obj,valid_if=None):
+    def __init__(self, obj, valid_if=None):
         self.obj = obj
         if valid_if is not None:
             self.valid_if(func=valid_if)
@@ -221,7 +221,8 @@ def dict_merge(dest, src):
     """ Recursive dict merge. Inspired by :meth:`dict.update`, instead of
     updating only top-level keys, dict_merge recurses down into dicts nested
     to an arbitrary depth, updating keys. The ``src`` is merged into
-    ``dest``.  From :ref:`angstwad/dict-merge.py <https://gist.github.com/angstwad/bf22d1822c38a92ec0a9>`
+    ``dest``.  From :ref:`angstwad/dict-merge.py
+    <https://gist.github.com/angstwad/bf22d1822c38a92ec0a9>`
 
     Arguments:
        dest (dict): dict onto which the merge is executed
@@ -236,19 +237,38 @@ def dict_merge(dest, src):
         else:
             dest[k] = src[k]
 
-def file_time(filename):
-    """
-    Gives the date of the creation of the file, if exists.
 
-    :param str filename: name of the file
-    :returns: if the file exists, the date of the filename as per os.path.getmtime.
-     Otherwise it returns 0
+def merge_two_dicts(x, y):
+    z = x.copy()   # start with x's keys and values
+    z.update(y)    # modifies z with y's keys and values & returns None
+    return z
+
+
+def file_list(directory, suffix=None, prefix=None):
     """
-    import os
-    if os.path.isfile(filename):
-        return os.path.getmtime(filename)
-    else:
-        return 0
+    Return the list of the files inside a given directory
+
+    Args:
+       directory (str): path of the directory to search into
+       suffix (str): the suffix that the files should have
+       prefix (str): the prefix that the files should have
+
+    Returns:
+       list: list of the files that matches the requirements.
+           They exclude the directory path.
+    """
+    files = []
+    from os import listdir
+    for filename in listdir(directory):
+        ok = True
+        if suffix is not None:
+            ok = ok and filename.endswith(suffix)
+        if prefix is not None:
+            ok = ok and filename.startswith(prefix)
+        if ok:
+            files.append(filename)
+    return files
+
 
 def make_dict(inp):
     """

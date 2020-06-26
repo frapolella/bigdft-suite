@@ -115,6 +115,19 @@ def read_pdb(filename):
     return sys
 
 
+def reorder_fragments(frags):
+    chs = {}
+    for frag in frags:
+        chres, num = frag.split(':')
+        ch, res = chres.split('-')
+        chs.setdefault(ch, {})[int(num)] = frag
+    lis = []
+    for ch in sorted(chs.keys()):
+        for fr in sorted(chs[ch].keys()):
+            lis.append(chs[ch][fr])
+    return lis
+
+
 def write_pdb(system, filename):
     """
     Write out a system to a pdb file.
@@ -129,7 +142,9 @@ def write_pdb(system, filename):
 
     idx = 1
     lookup = {}
-    for fragid, frag in system.items():
+    reorder = reorder_fragments(system)
+    for fragid in reorder:  # system.items():
+        frag = system[fragid]
         if any([x in fragid for x in _standard_residues]):
             atom_type = "ATOM".ljust(6)
         else:
@@ -138,7 +153,10 @@ def write_pdb(system, filename):
             pos = [str("{:.3f}".format(x))
                    for x in at.get_position("angstroem")]
             fragtuple = GetFragTuple(fragid)
-
+            resname = fragtuple[0]
+            chres = resname.split('-')
+            chain = 'A' if '-' not in resname else chres[0]
+            resname = chres[-1][:3].ljust(3)
             line = list(" " * 80)
             line[0:6] = atom_type  # HETATM
             line[6:11] = str(idx).rjust(5)  # SERIAL NUMBER
@@ -147,16 +165,16 @@ def write_pdb(system, filename):
             else:
                 line[12:16] = at.sym.ljust(4)
             line[16:17] = " "  # ALTERNATIVE LOCATION INDICATOR
-            line[17:20] = fragtuple[0][:3].ljust(3)  # RESIDUE NAME
-            line[21:22] = "A"  # CHAIN IDENTIFIER
+            line[17:20] = resname  # RESIDUE NAME
+            line[21:22] = chain  # CHAIN IDENTIFIER
             line[22:26] = fragtuple[1].rjust(4)  # RESIDUE SEQUENCE NUMBER
             line[26:27] = " "  # CODE FOR INSERTION OF RESIDUES
             line[30:38] = pos[0].rjust(8)  # X COORDINATE
             line[38:46] = pos[1].rjust(8)  # Y COORDINATE
             line[46:54] = pos[2].rjust(8)  # Z COORDINATE
-            line[54:60] = "      "  # OCCUPANCY
-            line[60:66] = "      "  # TEMPERATURE
-            line[72:76] = "    "  # SEGMENT IDENTIFIER
+            line[54:60] = " 1.00 "  # OCCUPANCY
+            line[60:66] = " 0.00 "  # TEMPERATURE
+            line[72:76] = " B  "  # SEGMENT IDENTIFIER
             line[76:78] = at.sym.rjust(2)  # ELEMENT SYMBOL
             line[78:80] = "  "  # CHARGE
             outstr += "".join(line) + "\n"

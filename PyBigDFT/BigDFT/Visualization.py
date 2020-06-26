@@ -304,8 +304,9 @@ def get_colordict(keys, field_vals=None, colorcode='html'):
         colorkey = 'indices' if colorcode == 'rgb' else colorcode
         cvals = cvals[colorkey]
     else:
-        compressed_values = np.array(field_vals)
-        center_to_zero = any(np.array(field_vals) < 0.0)
+        compressed_values = np.array(
+            [val for val in field_vals if not np.isnan(val)])
+        center_to_zero = any(compressed_values < 0.0)
         mx = np.max(compressed_values)
         mn = np.min(compressed_values)
         if center_to_zero:
@@ -322,8 +323,18 @@ def get_colordict(keys, field_vals=None, colorcode='html'):
         else:
             colorkey = colorcode
         cmap = get_cmap(colorkey)
-        cvals = [_rgb_to_html(tuple(map(int, np.array(cmap(y)[0:3])*255)))
-                 for y in compressed_values]
+        cvals = []
+        icv = 0
+        for v in field_vals:
+            if np.isnan(v):
+                cvals.append('None')
+            else:
+                y = compressed_values[icv]
+                cvals.append(_rgb_to_html(
+                    tuple(map(int, np.array(cmap(y)[0:3])*255))))
+                icv += 1
+        # cvals = [_rgb_to_html(tuple(map(int, np.array(cmap(y)[0:3])*255)))
+        #          for y in compressed_values]
 
     return {x: y for x, y in zip(keys, cvals)}
 

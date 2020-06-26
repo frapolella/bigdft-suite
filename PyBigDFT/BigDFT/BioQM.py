@@ -27,7 +27,8 @@ def load(archive, serialization_version=None, options={}):
     from os.path import basename, join
     import tempfile
     import tarfile
-    import yaml
+    # import yaml
+    import json
     # creates the directory
     tmpdir = tempfile.mkdtemp(prefix='tmp_BioQM_archive_' +
                               basename(archive) + '_')
@@ -46,10 +47,11 @@ def load(archive, serialization_version=None, options={}):
                 continue
         for attr in attrs:
             f = open(join(tmpdir, attr+'.json'), 'r')
-            try:
-                value = yaml.load(f, Loader=yaml.CLoader)
-            except Exception:
-                value = yaml.load(f)
+            value = json.load(f)
+            # try:
+            #     value = yaml.load(f, Loader=yaml.CLoader)
+            # except Exception:
+            #     value = yaml.load(f)
             setattr(sys, '_'+attr, value)
             f.close()
     # remove the directory
@@ -514,8 +516,6 @@ class BioSystem(System):
         self._fragment_identification()
 
     def _residue_identification(self):
-        # store the fragment keys in a given order
-        self.fragment_names = list(self.keys())
         # match the system's fragment into the amminoacids of he structure
         self.frag_to_residues, self.residues = residue_list(
                                         self.structure, self)
@@ -531,13 +531,15 @@ class BioSystem(System):
             # convert the element of the sequences to residues (if possible)
             self.chains_to_residues = sequences_to_residues(
                 self.residues, self.chains)
-
-    def _fragment_identification(self):
         # associate to each of the chain elements the corresponding fragment
         # names
         self.sequences_to_fragments = sequences_to_fragments(
                               self.chains_to_residues,
                               self.frag_to_residues)
+
+    def _fragment_identification(self):
+        # store the fragment keys in a given order
+        self.fragment_names = list(self.keys())
         # obtain the list of the letters of each fragment (if possible)
         self.fragment_letters = fragment_letters(
                         self.fragment_names,
@@ -547,7 +549,7 @@ class BioSystem(System):
         # in the sequence
         self.unmatched_fragments = [frag for frag, lett in zip(
             self.fragment_names, self.fragment_letters) if lett == 'X'
-            or lett == 'None']
+            or lett == 'None' or lett is None]
 
     def set_qm_run(self, log):
         """
@@ -604,6 +606,24 @@ class BioSystem(System):
         data = resys, repv, refragind
         self._cached_refragment[str(cutoff)] = data
         return data
+
+    @property
+    def fragment_ids(self):
+        if not hasattr(self, '_fragment_ids'):
+            self._fragment_ids = {}
+            for frag in self.fragment_names:
+                ifrag = 0
+                found = False
+                for ch in self.sequences_to_fragments:
+                    if frag in ch:
+                        jfrag = ch.index(frag)
+                        found = True
+                        break
+                    ifrag += len(ch)
+                if not found:
+                    jfrag = self.unmatched_fragments.index(frag)
+                self._fragment_ids[frag] = jfrag
+        return self._fragment_ids
 
     @property
     def purities(self):
@@ -876,14 +896,15 @@ class BioSystem(System):
             field_vals = self.fragment_purities  # to be modified
         return field_vals
 
-    def fragment_scatterplot(self, **kwargs):
+    def fragment_scatterplot(self, errors=None, **kwargs):
         """
         Defines the scatterplot to have a look to in order to interpret
         sequence data
 
         Args:
+           errors (list): the errors of the field_vals in the order
+               of fragment_names
            **kwargs: the same arguments of the `py:meth:colordict` method
-
 
         Returns:
            module: reference to the `matplotlib.pyplot` module
@@ -894,8 +915,33 @@ class BioSystem(System):
         if field_vals is None:
             field_vals = self.fragment_values(criteria=kwargs.get('color_by'))
         for i, (f, p) in enumerate(zip(self.fragment_names, field_vals)):
-            plt.scatter(i, p, color=colors[f])
+            j = self.fragment_ids[f]
+            plt.scatter(j, p, color=colors[f])
+        if errors is not None:
+            for iname, (y, e) in enumerate(zip(field_vals, errors)):
+                x = self.fragment_ids[self.fragment_names[iname]]
+                plt.errorbar(x, y, e, fmt='none', elinewidth=0.5, ecolor='k')
         plt.xlabel('Fragment ID')
+        return plt
+
+    def represent(self, errors=None, with3d=False, **kwargs):
+        """
+        Represent all the data of the systems, both in with the sequence
+        and with the scatterplot.
+
+        Args:
+           with3d (bool): if True represent the 3d vision of the system
+           errors (list): the errors of the field_vals in the order
+               of fragment_names
+           **kwargs: the same arguments of the `py:meth:colordict` method
+
+        Returns:
+           module: reference to the `matplotlib.pyplot` module
+        """
+        plt = self.fragment_scatterplot(errors=errors, **kwargs)
+        self.display_sequences(**kwargs)
+        if with3d:
+            self.display(**kwargs)
         return plt
 
     def unmatched_frag_info(self):
@@ -1003,6 +1049,8 @@ class BioSystem(System):
                     ires, [seq.sequence for seq in self.chains],
                     self.chains_to_residues)
             self.unmatched_fragments.remove(oldfrag)
+        if hasattr(self, '_fragment_ids'):
+            delattr(self, '_fragment_ids')
 
 
 def fragments_from_subsequence(residue_list, sequences, sub):
@@ -1162,3 +1210,124 @@ def interaction_strengths(fragments, target_fragments, pairwise_bo):
     BOtot[np.array(lookup)] = 0.0
     BOtot[np.array(lookup)] = np.max(BOtot)
     return BOtot
+
+
+def _get_system(system=None, archive=None, filename=None,
+                logfile=None, deepcopy=False, **kwargs):
+    from copy import deepcopy as dc
+    if system is not None:
+        return dc(system) if deepcopy else system
+    if archive is not None:
+        sys = load(archive,
+                   kwargs.get('serialization_version'),
+                   kwargs.get('options', {}))
+        return sys
+    if filename is not None:
+        sys = BioSystem(filename)
+    if logfile is not None:
+        sys.set_qm_run(logfile)
+    return sys
+
+
+class BioSystemPopulation(BioSystem):
+    """
+    An ensemble of BioSystem. Useful to provide and analyze averaged quantities
+
+    Args:
+       systems(dict): BioSystems defining the populations. They can be provided
+           as a dict of pdb files plus logfiles, or as a dictionary of systems,
+           or as a dictionary of archives for serialization.
+           The dictionary is composed as follows:
+           'label': {'archive': <archive_filename>,
+                     'system': <BioSystem instance>,
+                     'filename': <pdbfile>,
+                     'logfile': <logfile_path>,
+                     'weight': weigth of the sample in the population }
+       representative (str): label of the system representative of
+           the population
+       **kwargs: arguments to be passed at the loading of the system
+    """
+    def __new__(cls, systems, representative, **kwargs):
+        from futile.Utils import merge_two_dicts
+        sys = _get_system(deepcopy=True,
+                          **merge_two_dicts(systems[representative], kwargs))
+        sys.__class__ = BioSystemPopulation
+        return sys
+
+    def __init__(self, systems, representative, **kwargs):
+        from Stats import Population
+        self.populations_items = ['charge', 'dipole', 'purity']
+        self.populations = {key: Population(
+            labels=self.fragment_names) for key in self.populations_items}
+        self.systems = systems
+        self._fill_populations(**kwargs)
+
+    def _fill_populations(self, **kwargs):
+        from futile.Utils import merge_two_dicts
+        for label, args in self.systems.items():
+            sys = _get_system(**merge_two_dicts(args, kwargs))
+            for pop_label, pop in self.populations.items():
+                of = pop_label
+                array = sys.fragment_values(
+                                   of) if isinstance(of, str) else of(sys)
+                data = reorder(array, sys, self)
+                pop.append(data, args.get('weight', 1.0), label)
+
+    def fragment_values(self, criteria):
+        return {'field_vals': self.populations[criteria].mean,
+                'errors': self.populations[criteria].std}
+
+    def colordict(self, field_vals=None, **kwargs):
+        if field_vals is None:
+            field_vals = self.fragment_values(
+                criteria=kwargs.get('color_by'))['field_vals']
+        return super(BioSystemPopulation, self).colordict(
+            field_vals=field_vals, **kwargs)
+
+    def fragment_scatterplot(self, field_vals=None, errors=None, **kwargs):
+        colors = self.colordict(field_vals=field_vals, **kwargs)
+        if errors is None and field_vals is None:
+            errors = self.fragment_values(
+                criteria=kwargs.get('color_by'))['errors']
+        if field_vals is None:
+            field_vals = self.fragment_values(
+                criteria=kwargs.get('color_by'))['field_vals']
+        super(BioSystemPopulation, self).fragment_scatterplot(
+            field_vals=field_vals, errors=errors, colordict=colors, **kwargs)
+
+
+def reorder(array, of, with_respect_to, switch_chains=None):
+    """
+    Reorder an array of data of systems in such a way that it can be applied
+    to characterize another one.
+
+    Args:
+        array (array-like): data in the order of `of.fragment_names`
+        of (BioSystem): the system associated to the original data
+        with_respect_to (BioSystem): the system to which reorder the data
+        switch_chains (dict): mapping of the chains of the old system with
+           respect to the new.
+
+    Returns:
+        numpy.array: data in the new order. It contains `numpy.nan` for the
+            fragments which are not present in the new system.
+    """
+    from numpy import ones, nan
+    data = ones(len(with_respect_to.fragment_names))*nan
+    for ifrag, frag_orig in enumerate(with_respect_to.fragment_names):
+        if switch_chains is None:
+            frag = frag_orig
+        else:
+            frag = None
+            for ch_o, ch_n in switch_chains.items():
+                if ch_o not in frag_orig:
+                    continue
+                frag = frag_orig.replace(ch_o+'-', ch_n+'-')
+                break
+            if frag is None:
+                frag = frag_orig
+        if frag not in of.fragment_names:
+            continue
+        jfrag = of.fragment_names.index(frag)
+        data[ifrag] = array[jfrag]
+    return data
