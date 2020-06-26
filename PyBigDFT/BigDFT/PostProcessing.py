@@ -677,17 +677,26 @@ class BigDFTool(object):
         if frag_indices is None:
             frag_indices = self.get_frag_indices(sys, log)
 
+        kxst = kxs.T
+
+        slist1 = sorted(fraglist1, key=lambda x: min(frag_indices[x]))
+        slist2 = sorted(fraglist2, key=lambda x: min(frag_indices[x]))
+
         # Double loop over the pairs to compute.
         bond_orders = {}
-        for fragid1 in fraglist1:
+        for fragid1 in slist1:
             bond_orders[fragid1] = {}
             idx1 = frag_indices[fragid1]
-            smat1 = kxs[:, idx1]
+            smat1 = kxs[:, idx1].todense()
+            smat2 = kxst[:, idx1].todense()
 
-            for fragid2 in fraglist2:
+            for fragid2 in slist2:
                 idx2 = frag_indices[fragid2]
-                smat2 = smat1[idx2, :]
-                bond_orders[fragid1][fragid2] = sum(x**2 for x in smat2.data)
+                smat12 = 0.5*smat1[idx2, :]
+                smat21 = 0.5*smat2[idx2, :]
+
+                smat3 = smat21.dot(smat12.T)
+                bond_orders[fragid1][fragid2] = trace(smat3)
 
         return bond_orders
 
