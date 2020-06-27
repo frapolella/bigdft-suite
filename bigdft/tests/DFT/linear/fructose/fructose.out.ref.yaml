@@ -266,19 +266,6 @@
       #                                            eigenvalue bounds for FOE
      betax_ice                         : -1000.0 # the exponent in the exponential penalty function which is used to determine the 
       #                                            eigenvalue bounds for ICE
-   pexsi:
-     pexsi_npoles                      : 40 #     Number of poles used by PEXSI
-     pexsi_nproc_per_pole              : 1 #      Number of processes used per pole by PEXSI
-     pexsi_mumin                       : -1.0 #   Initial guess for the lower bound of the chemical potential used by PEXSI
-     pexsi_mumax                       : 1.0 #    Initial guess for the upper bound of the chemical potential used by PEXSI
-     pexsi_mu                          : 0.5 #    Initial guess for the  chemical potential used by PEXSI
-     pexsi_temperature                 : 1.e-3 #  Temperature used by PEXSI
-     pexsi_tol_charge                  : 1.e-3 #  Charge tolerance used PEXSI
-     pexsi_np_sym_fact                 : 16 #     Number of tasks for the symbolic factorization used by PEXSI
-     pexsi_DeltaE                      : 10.0 #   Upper bound for the spectral radius of S^-1H (in hartree?) used by PEXSI
-     pexsi_do_inertia_count            : yes #    Decides whether PEXSI should use the inertia count at each iteration
-     pexsi_max_iter                    : 10 #     Maximal number of PEXSI iterations
-     pexsi_verbosity                   : 0 #      Verbosity level of the PEXSI solver
  psolver:
    kernel:
      screening                         : 0 #      Mu screening parameter

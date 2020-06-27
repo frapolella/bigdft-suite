@@ -22,6 +22,26 @@ def env_configuration():
 
     return " ".join(['"' + x + '=' + y + '"' for x, y in env.items()])
 
+def ntpoly_configuration():
+    '''
+    For NTPoly we need to specify the cmake options.
+    '''
+    from os import getcwd, path
+
+    cmake_flags = {}
+    cmake_flags["CMAKE_Fortran_FLAGS_RELEASE"] = "-O2 -fopenmp -mtune=native"
+    cmake_flags["FORTRAN_ONLY"] = "YES"
+    cmake_flags["CMAKE_Fortran_COMPILER"] = "mpifort"
+    cmake_flags["CMAKE_PREFIX_PATH"] = path.join(getcwd(), "install")
+
+    return " ".join(['-D' + x + '="' + y + '"' for x, y in cmake_flags.items()])
+
+
+# For NTPoly
+module_cmakeargs.update({
+    'ntpoly': ntpoly_configuration()
+})
+
 
 module_autogenargs.update({
 

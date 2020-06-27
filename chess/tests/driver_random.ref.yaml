@@ -23,7 +23,6 @@
    blocksize_matmul                    : -1
    ScaLAPACK diagonalization algorithm : pdsyevx
    ICE multiplication factor           :  1.0
-   PEXSI number of procs for symbolic factorization:  16
    Do a check with cubic scaling (Sca)LAPACK:  Yes
  Accuracy of Chebyshev fit for ICE     :  1.0E-008
  Accuracy of Chebyshev fit for the penalty function:  1.0000000000000001E-005
@@ -269,7 +268,6 @@
    blocksize_matmul                    : -1
    ScaLAPACK diagonalization algorithm : pdsyevx
    ICE multiplication factor           :  1.0
-   PEXSI number of procs for symbolic factorization:  16
    Do a check with cubic scaling (Sca)LAPACK:  Yes
  Accuracy of Chebyshev fit for ICE     :  1.0E-008
  Accuracy of Chebyshev fit for the penalty function:  1.0000000000000001E-005

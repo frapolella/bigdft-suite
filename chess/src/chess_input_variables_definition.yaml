@@ -134,64 +134,20 @@
    maxproc_pdgemm:
      COMMENT: SCALAPACK linear scaling max num procs
      default: 4
- pexsi:
-   pexsi_npoles:
-     COMMENT: Number of poles used by PEXSI
-     DESCRIPTION: number of poles used by PEXSI to calculate the density kernel from the Hamiltonian and overlap matrices
-     default: 40
-     RANGE: [20,200]
-   pexsi_nproc_per_pole:
-     COMMENT: Number of processes used per pole by PEXSI
-     DESCRIPTION: number of processes used per pole by PEXSI to calculate the density kernel from the Hamiltonian and overlap matrices
-     default: 1
-     RANGE: [1,10000]
-   pexsi_mumin:
-     COMMENT: Initial guess for the lower bound of the chemical potential used by PEXSI
-     DESCRIPTION: |
-       Initial guesss for the lower bound of the chemical potential (in hartree)
-       used by PEXSI, will be adjusted automatically later.
-     default: -1.0
-     RANGE: [-5.0,5.0]
-   pexsi_mumax:
-     COMMENT: Initial guess for the upper bound of the chemical potential used by PEXSI
-     DESCRIPTION: initial guesss for the upper bound of the chemical potential (in hartree) used by PEXSI, will be adjusted automatically later
-     default: 1.0
-     RANGE: [-5.0,5.0]
-   pexsi_mu:
-     COMMENT: Initial guess for the  chemical potential used by PEXSI
-     DESCRIPTION: initial guesss for the chemical potential (in hartree) used by PEXSI, will be adjusted automatically later
-     default: 0.5
-     RANGE: [-5.0,5.0]
-   pexsi_temperature:
-     COMMENT: Temperature used by PEXSI
-     DESCRIPTION: temperature (in atomic units) used by PEXSI
-     default: 1.e-3
-     RANGE: [0.0,1.0]
-   pexsi_tol_charge:
-     COMMENT: Charge tolerance used PEXSI
-     DESCRIPTION: tolerance on the number of electrons used by PEXSI
-     default: 1.e-3
-     RANGE: [1.e-10,1.0]
-   pexsi_np_sym_fact:
-     COMMENT: Number of tasks for the symbolic factorization used by PEXSI
-     DESCRIPTION: Number of tasks used for the symbolic factorization within PEXSI. Too large values can apparently decrease the performance
-     default: 16
-     RANGE: [1,10000]
-   pexsi_DeltaE:
-     COMMENT: Upper bound for the spectral radius of S^-1H (in hartree?) used by PEXSI
-     DESCRIPTION: Upper bound for the spectral radius of S^-1H (in hartree?) used by PEXSI. This does not seem to be a critical parameter.
-     default: 10.0
-     RANGE: [-100.0,100.0]
-   pexsi_do_inertia_count:
-     COMMENT: Decides whether PEXSI should use the inertia count at each iteration
-     DESCRIPTION: decides whether PEXSI should use the inertia count at each iteration
-     default: yes
-   pexsi_max_iter:
-     COMMENT: Maximal number of PEXSI iterations
-     DESCRIPTION: Maximal number of PEXSI iterations
-     default: 10
-     RANGE: [1,100]
-   pexsi_verbosity:
-     COMMENT: Verbosity level of the PEXSI solver
-     DESCRIPTION: Verbosity level of the PEXSI solver
-     default: 0
+ ntpoly:
+   threshold_density:
+     COMMENT: threshold for flushing small matrix values of the density matrix.
+     RANGE: [0., 1.]
+     default: 0.
+   convergence_density:
+     COMMENT: threshold for convergence of ntpoly purification calculation.
+     RANGE: [0., 1.]
+     default: 1.e-10
+   threshold_overlap:
+     COMMENT: threshold for flushing small matrix values of the overlap matrix.
+     RANGE: [0., 1.]
+     default: 0.
+   convergence_overlap:
+     COMMENT: threshold for convergence of ntpoly overlap inverse calculation.
+     RANGE: [0., 1.]
+     default: 1.e-10

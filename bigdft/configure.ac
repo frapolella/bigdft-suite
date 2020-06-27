@@ -203,16 +203,6 @@ AX_AMBERTOOLS()
 AX_ALBORZ()
 AX_PSPIO()
 AM_CONDITIONAL(HAVE_PSPIO, test "$ax_have_PSPIO" = "yes")
-dnl PEXSI
-AC_ARG_WITH(pexsi, AS_HELP_STRING([--with-pexsi],
-            [Give the link-line for PEXSI.]),
-            ac_pexsi_linkline=$withval, ac_pexsi_linkline=)
-ax_have_pexsi="no"
-if test -n "$ac_pexsi_linkline" ; then
-  PEXSI_LINKLINE="$ac_pexsi_linkline"
-  ax_have_pexsi="yes"
-fi
-AM_CONDITIONAL(HAVE_PEXSI, test $ax_have_pexsi = "yes")
 dnl cp2k
 AC_ARG_WITH(cp2k, AS_HELP_STRING([--with-cp2k],
             [Give the link-line for cp2k.]),
@@ -223,6 +213,11 @@ if test -n "$ac_cp2k_linkline" ; then
   ax_have_cp2k="yes"
 fi
 AM_CONDITIONAL(HAVE_CP2K, test $ax_have_cp2k = "yes")
+
+dnl NTPOLY
+AC_ARG_ENABLE(ntpoly, AS_HELP_STRING([--enable-ntpoly],
+              [Option to use NTPoly.]), LIB_NTPOLY_LIBS="-lNTPoly",
+              LIB_NTPOLY_LIBS="")
 
 dnl Test the ABINIT library
 AC_ARG_WITH(libabinit-incs, AS_HELP_STRING([--with-libabinit-incs],
@@ -291,11 +286,11 @@ else
 fi
 
 dnl Agregate all the optional libs.
-LIB_BIGDFT_DEPS="$LIB_PSPIO_LIBS $LIB_ABINIT_LIBS $LIB_XC_LIBS $LIB_GAIN_LIBS $CP2K_LINKLINE $LIB_AMBERTOOLS_LIBS $LIB_ALBORZ_LIBS $LIBOCL_LIBS $LIBETSFIO_LIBS $LIB_ARCHIVE_LIBS $LIB_CHESS_DYNAMIC_LIBS $LIB_PSOLVER_DYNAMIC_LIBS $LIB_ATLAB_LIBS $LIB_FUTILE_LIBS $PEXSI_LINKLINE"
+LIB_BIGDFT_DEPS="$LIB_PSPIO_LIBS $LIB_ABINIT_LIBS $LIB_XC_LIBS $LIB_GAIN_LIBS $CP2K_LINKLINE $LIB_AMBERTOOLS_LIBS $LIB_ALBORZ_LIBS $LIBOCL_LIBS $LIBETSFIO_LIBS $LIB_ARCHIVE_LIBS $LIB_CHESS_DYNAMIC_LIBS $LIB_PSOLVER_DYNAMIC_LIBS $LIB_ATLAB_LIBS $LIB_FUTILE_LIBS $LIB_NTPOLY_LIBS"
 if test $ax_FUTILE_static != "yes" ; then
    LIB_BIGDFT_DEPS="$LIB_BIGDFT_DEPS $LIBCUDA_LIBS $LINALG_LIBS $GLIB_LIBS $MPI_LDFLAGS $MPI_LIBS $PYTHON_LIBS"
 fi
-dnl LIB_BIGDFT_DEPS="$LIB_ABINIT_LIBS $LIB_XC_LIBS $LIB_GAIN_LIBS $CP2K_LINKLINE $PEXSI_LINKLINE $LIB_AMBERTOOLS_LIBS $LIB_ALBORZ_LIBS $LIBCUDA_LIBS $LIBOCL_LIBS $LIBETSFIO_LIBS $LINALG_LIBS $LIB_ARCHIVE_LIBS $GLIB_LIBS $MPI_LDFLAGS $MPI_LIBS $PYTHON_LIBS"
+dnl LIB_BIGDFT_DEPS="$LIB_ABINIT_LIBS $LIB_XC_LIBS $LIB_GAIN_LIBS $CP2K_LINKLINE $LIB_AMBERTOOLS_LIBS $LIB_ALBORZ_LIBS $LIBCUDA_LIBS $LIBOCL_LIBS $LIBETSFIO_LIBS $LINALG_LIBS $LIB_ARCHIVE_LIBS $GLIB_LIBS $MPI_LDFLAGS $MPI_LIBS $PYTHON_LIBS"
 LIB_BIGDFT_PKG=""
 if test $ax_build_dynamic != "yes" ; then
   LIB_BIGDFT_PKG="$LIB_BIGDFT_DEPS"
@@ -416,7 +411,6 @@ Options:
   With AMBERTOOLS compiler:  $ax_have_amber
    | nab Compiler:           $NAB
   With CP2K:                 $ax_have_cp2k
-  With PEXSI:                $ax_have_pexsi
   With libXC:                $ac_use_libxc
    | internal built:         $ac_build_libxc
    | include dir.:           $LIBXC_INCLUDE

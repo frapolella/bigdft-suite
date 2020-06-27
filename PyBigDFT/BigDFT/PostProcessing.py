@@ -1135,7 +1135,6 @@ class BigDFTool(object):
         def more_recent_than_logfile(filename):
             logfile = join(log.srcdir, basename(log.label))
             return more_recent_than_parent(filename, logfile)
-
         def validate_all(h_and_s):
             ok = True
             for m in h_and_s:
@@ -1143,7 +1142,6 @@ class BigDFTool(object):
                 if not ok:
                     break
             return ok
-
         def more_recent_than_parents(spillfile, node):
             ok = True
             for m in node:

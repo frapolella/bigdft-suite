@@ -60,33 +60,17 @@ module chess_base
     integer :: maxproc_pdgemm
   end type lapack_params
 
-  type, public :: pexsi_params
-    integer :: pexsi_npoles
-    integer :: pexsi_nproc_per_pole
-    real(mp) :: pexsi_mumin
-    real(mp) :: pexsi_mumax
-    real(mp) :: pexsi_mu
-    real(mp) :: pexsi_temperature
-    real(mp) :: pexsi_tol_charge
-    integer :: pexsi_np_sym_fact
-    real(mp) :: pexsi_DeltaE
-    logical :: pexsi_do_inertia_count
-    integer :: pexsi_max_iter
-    integer :: pexsi_verbosity
-  end type pexsi_params
-
   !> Public types
   type,public :: chess_params
     type(foe_params) :: foe
     type(lapack_params) :: lapack
-    type(pexsi_params) :: pexsi
   end type chess_params
 
 
   !> Parameters
   character(len=*),parameter :: FOE_PARAMETERS         = "foe"
   character(len=*),parameter :: LAPACK_PARAMETERS      = "lapack"
-  character(len=*),parameter :: PEXSI_PARAMETERS       = "pexsi"
+  character(len=*),parameter :: NTPOLY_PARAMETERS      = "ntpoly"
 
   character(len=*),parameter :: EF_INTERPOL_DET        = "ef_interpol_det"
   character(len=*),parameter :: EF_INTERPOL_CHARGEDIFF = "ef_interpol_chargediff"
@@ -100,18 +84,6 @@ module chess_base
   character(len=*),parameter :: BLOCKSIZE_PDGEMM       = "blocksize_pdgemm"
   character(len=*),parameter :: MAXPROC_PDSYEV         = "maxproc_pdsyev"
   character(len=*),parameter :: MAXPROC_PDGEMM         = "maxproc_pdgemm"
-  character(len=*),parameter :: PEXSI_NPOLES           = "pexsi_npoles"
-  character(len=*),parameter :: PEXSI_NPROC_PER_POLE   = "pexsi_nproc_per_pole"
-  character(len=*),parameter :: PEXSI_MUMIN            = "pexsi_mumin"
-  character(len=*),parameter :: PEXSI_MUMAX            = "pexsi_mumax"
-  character(len=*),parameter :: PEXSI_MU               = "pexsi_mu"
-  character(len=*),parameter :: PEXSI_TEMPERATURE      = "pexsi_temperature"
-  character(len=*),parameter :: PEXSI_TOL_CHARGE       = "pexsi_tol_charge"
-  character(len=*),parameter :: PEXSI_NP_SYM_FACT      = "pexsi_np_sym_fact"
-  character(len=*),parameter :: PEXSI_DELTAE           = "pexsi_DeltaE"
-  character(len=*),parameter :: PEXSI_MAX_ITER         = "pexsi_max_iter"
-  character(len=*),parameter :: PEXSI_VERBOSITY        = "pexsi_verbosity"
-  character(len=*),parameter :: PEXSI_DO_INERTIA_COUNT = "pexsi_do_inertia_count"
   character(len=*),parameter :: ACCURACY_FOE           = "accuracy_foe"
   character(len=*),parameter :: ACCURACY_ICE           = "accuracy_ice"
   character(len=*),parameter :: ACCURACY_PENALTY       = "accuracy_penalty"
@@ -133,7 +105,6 @@ module chess_base
       type(chess_params) :: cp
       cp%foe = foe_params_null()
       cp%lapack = lapack_params_null()
-      cp%pexsi = pexsi_params_null()
     end function chess_params_null
 
     pure function foe_params_null() result(fp)
@@ -168,23 +139,6 @@ module chess_base
       lp%maxproc_pdsyev = 0
       lp%maxproc_pdgemm = 0
     end function lapack_params_null
-
-    pure function pexsi_params_null() result(pp)
-      implicit none
-      type(pexsi_params) :: pp
-      pp%pexsi_npoles = 0
-      pp%pexsi_nproc_per_pole = 0
-      pp%pexsi_mumin = 0.0_mp
-      pp%pexsi_mumax = 0.0_mp
-      pp%pexsi_mu = 0.0_mp
-      pp%pexsi_temperature = 0.0_mp
-      pp%pexsi_tol_charge = 0.0_mp
-      pp%pexsi_np_sym_fact = 0
-      pp%pexsi_DeltaE = 0.0_mp
-      pp%pexsi_do_inertia_count = .false.
-      pp%pexsi_max_iter = 0
-      pp%pexsi_verbosity = 0
-    end function pexsi_params_null
 
 
 
@@ -357,35 +311,7 @@ module chess_base
           case default
               call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
           end select
-      case(PEXSI_PARAMETERS)
-          select case (trim(dict_key(val)))
-          case(PEXSI_NPOLES)
-              cp%pexsi%pexsi_npoles = val
-          case(PEXSI_NPROC_PER_POLE)
-              cp%pexsi%pexsi_nproc_per_pole = val
-          case(PEXSI_MUMIN)
-              cp%pexsi%pexsi_mumin = val
-          case(PEXSI_MUMAX)
-              cp%pexsi%pexsi_mumax = val
-          case(PEXSI_MU)
-              cp%pexsi%pexsi_mu = val
-          case(PEXSI_TEMPERATURE)
-              cp%pexsi%pexsi_temperature = val
-          case(PEXSI_TOL_CHARGE)
-              cp%pexsi%pexsi_tol_charge = val
-          case(PEXSI_NP_SYM_FACT)
-              cp%pexsi%pexsi_np_sym_fact = val
-          case(PEXSI_DELTAE)
-              cp%pexsi%pexsi_DeltaE = val
-          case(PEXSI_DO_INERTIA_COUNT)
-              cp%pexsi%pexsi_do_inertia_count = val
-          case(PEXSI_MAX_ITER)
-              cp%pexsi%pexsi_max_iter = val
-          case(PEXSI_VERBOSITY)
-              cp%pexsi%pexsi_verbosity = val
-          case default
-              call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
-          end select
+      case(NTPOLY_PARAMETERS)
       case default
           call yaml_warning("unknown input key '" // trim(level) // "'")
       end select

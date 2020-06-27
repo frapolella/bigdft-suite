@@ -692,7 +692,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      select case (in%lin%scf_mode)
      case (LINEAR_MIXPOT_SIMPLE)
         call f_enum_attr(linear_iscf,POT_MIX_ENUM)
-     case (LINEAR_FOE,LINEAR_PEXSI,LINEAR_DIRECT_MINIMIZATION,&
+     case (LINEAR_FOE,LINEAR_NTPOLY,LINEAR_DIRECT_MINIMIZATION,&
           LINEAR_MIXDENS_SIMPLE)
         call f_enum_attr(linear_iscf,DEN_MIX_ENUM)
      case default

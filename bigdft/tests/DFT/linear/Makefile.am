@@ -32,17 +32,14 @@ LONG_TESTDIRS = $(SHORT_TESTDIRS) \
 	matrixtaskgroups \
 	metals
 
-if HAVE_PEXSI
-  LONG_TESTDIRS += pexsi
-endif
-
 EXTRA_TESTDIRS = reformatcomplete \
     water \
 	molecule \
 	deltascf \
 	reformat \
 	paracetamol \
-	rotate
+	rotate \
+	bigpoly
 #\
 #	noortho
 
@@ -337,6 +334,7 @@ cleanup.out.post-out:
 	  test.testforces.out*)       prec="1.1e-9" ;; \
 	  hybrid-directmin.out*)      prec="1.3e-9" ;; \
 	  experimentalmode.out*)      prec="1.6e-6" ;; \
+	  bigpoly.out*)               prec="1.6e-6" ;; \
       *)                          prec="1.1e-10" ;; \
       esac ; \
 	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff.py $$mode --discrepancy=$$prec $*".out" $< | tee $@
