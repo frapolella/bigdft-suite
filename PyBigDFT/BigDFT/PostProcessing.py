@@ -670,6 +670,8 @@ class BigDFTool(object):
           (dict): a dictionary of dictionaries, mapping the bond order of each
           fragment in fraglist1 to each fragment in fraglist2.
         """
+        from numpy import trace
+
         # Get the metadata
         if kxs is None:
             kxs = self.get_matrix_kxs(log)
@@ -683,11 +685,15 @@ class BigDFTool(object):
             bond_orders[fragid1] = {}
             idx1 = frag_indices[fragid1]
             smat1 = kxs[:, idx1]
+            smat2 = kxs[idx1, :]
 
             for fragid2 in fraglist2:
                 idx2 = frag_indices[fragid2]
-                smat2 = smat1[idx2, :]
-                bond_orders[fragid1][fragid2] = sum(x**2 for x in smat2.data)
+                smat12 = 0.5*smat1[idx2, :]
+                smat21 = 0.5*smat2[:, idx2]
+
+                smat3 = smat21.dot(smat12).todense()
+                bond_orders[fragid1][fragid2] = trace(smat3)
 
         return bond_orders
 
