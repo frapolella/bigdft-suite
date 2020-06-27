@@ -98,15 +98,25 @@ class BigDFTool(object):
     def _auto_fragment(self, system, log, cutoff, verbose, rand,
                        kxs, pv, frag_indices, criteria):
         from copy import deepcopy
-        from random import choice
-        from numpy import infty
+        from numpy.random import choice
+        from scipy.spatial import KDTree
 
         msys = deepcopy(system)
+
+        # Setup one big kdtree
+        poslist = []
+        frag_lookup = []
+        for fragid, frag in msys.items():
+            for at in frag:
+                poslist.append(at.get_position())
+                frag_lookup.append(fragid)
+        tree = KDTree(poslist)
 
         fragment_mapping = {frag: [] for frag in msys}
 
         # Cutoff for how far to look for a fragment to add.
         distcut = 10.0
+        k = 10
 
         if verbose:
             print("Entering main loop")
@@ -124,33 +134,56 @@ class BigDFTool(object):
 
             if rand:
                 target_list = [pid for pid in pv if abs(pv[pid]) > cutoff]
-                target = choice(target_list)
+                plist = [abs(x) for x in pv.values() if abs(x) > cutoff]
+                normalize = sum(plist)
+                plist = [x/normalize for x in plist]
+                target = choice(target_list, p=plist)
 
+            # Build a list of nearby atoms for consideration
+            ndist, nearest = tree.query([at.get_position() for at
+                                         in msys[target]],
+                                        distance_upper_bound=distcut, k=k)
+            ndist = [x for sub in ndist for x in sub]
+            nearest = [x for sub in nearest for x in sub]
+
+            # Update that into a list of nearby fragments, and keep track of
+            # the closest fragment
+            distdict = {}
+            for idx, dist in zip(nearest, ndist):
+                try:
+                    fragidx = frag_lookup[idx]
+                except IndexError:
+                    # kdtree returns invalid indices if it can't find enough
+                    # points.
+                    continue
+                if fragidx == target:
+                    continue
+                if fragidx not in distdict:
+                    distdict[fragidx] = dist
+                elif distdict[fragidx] > dist:
+                    distdict[fragidx] = dist
+
+            # In case nothing was found, we widen the search distance.
+            if len(distdict.keys()) == 0:
+                distcut *= 2
+                k *= 2
+                continue
+
+            # Find the neighbor to add in
             if criteria == 'distance':
-                # Find the neighbor to add in
-                addition = msys.get_nearest_fragment(target)
+                addition = min(distdict, key=distdict.get)
             elif criteria == 'bondorder':
-                # Find some nearby neighbors to potentially add
-                k = 3*len(msys[target])
-                addition_list = msys.get_k_nearest_fragments(target, k=k,
-                                                             cutoff=distcut)
-
-                # Find the neighbor to add in
-                bo = self.fragment_bond_order(msys, [target], addition_list,
-                                              log, kxs=kxs,
+                bo = self.fragment_bond_order(msys, [target],
+                                              list(distdict.keys()), log,
+                                              kxs=kxs,
                                               frag_indices=frag_indices)
                 bo = bo[target]
-
-                # In case nothing was found, we widen the search distance.
-                if len(bo) == 0:
-                    distcut = infty
-                    continue
 
                 addition = max(bo, key=bo.get)
             else:
                 raise ValueError("Criteria must be distance or bondorder")
 
-            # Combine
+            # Combine and update
             msys[target] = msys[target] + deepcopy(msys[addition])
             frag_indices[target] = frag_indices[target] + \
                 deepcopy(frag_indices[addition])
@@ -161,117 +194,19 @@ class BigDFTool(object):
                                          fragment_mapping[addition])
             del fragment_mapping[addition]
 
+            # Update the fragment lookup
+            frag_lookup = [target if x == addition else x for x in frag_lookup]
+
+            # Updat the purity value of the target
             self.run_compute_purity(msys, log, kxs=kxs, frag_list=[
                                     target], frag_indices=frag_indices)
             pv[target] = msys[target].purity_indicator
 
         return msys, fragment_mapping
 
-    def _auto_fragment_distance(self, system, log, cutoff, verbose, rand,
-                                kxs, pv, frag_indices):
-        from copy import deepcopy
-        from random import choice
-
-        msys = deepcopy(system)
-
-        if verbose:
-            print("Entering main loop")
-        for i in range(0, len(system) - 1):
-            if verbose and len(system) > 20:
-                step = int(len(system) / 20.0)
-                if i % step == 0:
-                    print(str(5 * (i / step)) + "% done", len(msys))
-
-            # Find the least pure fragment to modify
-            target = min(pv, key=pv.get)
-            target_purity = pv[target]
-            if abs(target_purity) < cutoff:
-                break
-
-            if rand:
-                target_list = [pid for pid in pv if abs(pv[pid]) > cutoff]
-                target = choice(target_list)
-
-            # Find the neighbor to add in
-            addition = msys.get_nearest_fragment(target)
-
-            # Combine
-            msys[target] = msys[target] + deepcopy(msys[addition])
-            frag_indices[target] = frag_indices[target] + \
-                deepcopy(frag_indices[addition])
-            del msys[addition]
-            del pv[addition]
-            del frag_indices[addition]
-
-            self.run_compute_purity(msys, log, kxs=kxs, frag_list=[
-                                    target], frag_indices=frag_indices)
-            pv[target] = msys[target].purity_indicator
-
-        return msys
-
-    def _auto_fragment_bondorder(self, system, log, cutoff, verbose, rand,
-                                 kxs, pv, frag_indices):
-        from copy import deepcopy
-        from random import choice
-        from numpy import infty
-
-        msys = deepcopy(system)
-
-        # Cutoff for how far to look for a fragment to add.
-        distcut = 10.0
-
-        if verbose:
-            print("Entering main loop")
-        for i in range(0, len(system) - 1):
-            if verbose and len(system) > 20:
-                step = int(len(system) / 20.0)
-                if i % step == 0:
-                    print(str(5 * (i / step)) + "% done", len(msys))
-
-            # Find the least pure fragment to modify
-            target = min(pv, key=pv.get)
-            target_purity = pv[target]
-            if abs(target_purity) < cutoff:
-                break
-
-            if rand:
-                target_list = [pid for pid in pv if abs(pv[pid]) > cutoff]
-                target = choice(target_list)
-
-            # Find some nearby neighbors to potentially add
-            k = 3*len(msys[target])
-            addition_list = msys.get_k_nearest_fragments(target, k=k,
-                                                         cutoff=distcut)
-
-            # Find the neighbor to add in
-            bo = self.frag_order(msys, [target], addition_list, log,
-                                 kxs=kxs, frag_indices=frag_indices)
-            bo = bo[target]
-
-            # In case nothing was found, we widen the search distance.
-            if len(bo) == 0:
-                distcut = infty
-                continue
-
-            addition = max(bo, key=bo.get)
-
-            # Combine
-            msys[target] = msys[target] + deepcopy(msys[addition])
-            frag_indices[target] = frag_indices[target] + \
-                deepcopy(frag_indices[addition])
-            del msys[addition]
-            del pv[addition]
-            del frag_indices[addition]
-
-            self.run_compute_purity(msys, log, kxs=kxs, frag_list=[
-                                    target], frag_indices=frag_indices)
-            pv[target] = msys[target].purity_indicator
-
-        return msys
-
     def auto_fragment(self, system, log, cutoff, verbose=False, rand=False,
                       refine=False, kxs=None, pv=None, frag_indices=None,
-                      criteria="distance"):
+                      criteria="bondorder"):
         """
         Refragments a system based on the results of a previous calculation.
 
@@ -322,15 +257,6 @@ class BigDFTool(object):
         msys, fragment_mapping = self._auto_fragment(msys, log, cutoff,
                                                      verbose, rand, kxs, pv,
                                                      frag_indices, criteria)
-
-        # if criteria == "distance":
-        #     msys = self._auto_fragment_distance(msys, log, cutoff, verbose,
-        #                                         rand, kxs, pv, frag_indices)
-        # elif criteria == "bondorder":
-        #     msys = self._auto_fragment_bondorder(msys, log, cutoff, verbose,
-        #                                          rand, kxs, pv, frag_indices)
-        # else:
-        #     raise ValueError("Criteria must be distance or bondorder")
 
         # Give the fragments a name
         msys = msys.rename_fragments(fragment_mapping)
