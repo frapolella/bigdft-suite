@@ -1,7 +1,7 @@
 """A module to define typical operations that can be done on biological systems
 
 """
-from Fragments import System
+from BigDFT.Fragments import System
 
 AMINOACIDS = set({'ALA', 'ARG', 'ASN', 'ASP', 'CYS', 'GLN', 'GLU', 'GLY',
                   'HIS', 'ILE', 'LEU', 'LYS', 'MET', 'PHE', 'PRO', 'SER',
@@ -260,7 +260,7 @@ def residue_list(structure, system):
            they may have been merged of not associated to elements of the
            sequence. The second list is the list of the ordered residues.
     """
-    from Atom import AU_to_A
+    from BigDFT.Atom import AU_to_A
     import numpy as np
     reslist = []
     centroids_dict = {frag: system[frag].centroid * AU_to_A for frag in system}
@@ -414,11 +414,11 @@ def biosystem_fragmentation(sys, structure):
        System: a system with a fragmentation that is dependent of the
           chain of the molecules
     """
-    from Fragments import System, Fragment
+    from BigDFT.Fragments import System, Fragment
     # from Atom import Atom
     # newsys = [at for at in sys.get_posinp()['positions']]
     # units = sys.get_posinp()['units']
-    from Atom import AU_to_A
+    from BigDFT.Atom import AU_to_A
     # from Fragments import system_from_dict_positions
     mproat = [{at.element: list(at.coord/AU_to_A), 'atom': at,
                'frag': residue_name(at.get_parent()),
@@ -486,7 +486,7 @@ class BioSystem(System):
     """
     def __init__(self, filename, sys=None, sequence_from_fragments=False,
                  disable_warnings=False):
-        from FragmentIO import read_pdb
+        from BigDFT.FragmentIO import read_pdb
         from os import path
         import warnings
         # disable warnings if asked for
@@ -562,7 +562,7 @@ class BioSystem(System):
         """
         import numpy as np
         from os import path
-        from Logfiles import Logfile
+        from BigDFT.Logfiles import Logfile
         # path of the logfile
         self.logfile_path = path.abspath(log)
         self.logfile = Logfile(log)
@@ -587,7 +587,7 @@ class BioSystem(System):
             cutoff (float): cutoff employed for the refragmentation
         """
         from copy import deepcopy
-        import Fragments
+        from BigDFT import Fragments
         data = self._cached_refragment.get(str(cutoff))
         if data is not None:
             if not isinstance(data[0], Fragments.System):
@@ -661,7 +661,7 @@ class BioSystem(System):
 
     @property
     def bigdft_tool(self):
-        from PostProcessing import BigDFTool
+        from BigDFT.PostProcessing import BigDFTool
         if not hasattr(self, '_btool'):
             from os import environ as env
             if 'BIGDFT_MPIRUN' not in env:
@@ -700,7 +700,7 @@ class BioSystem(System):
         Returns:
             array-like: list of the distances in the order of fragment_names
         """
-        from Fragments import pairwise_distance
+        from BigDFT.Fragments import pairwise_distance
         from numpy import array
 
         distances = []
@@ -836,7 +836,7 @@ class BioSystem(System):
             highlight (list) : color in red only the fragments which
                 are indicated in the list
         """
-        import Visualization as V
+        from BigDFT import Visualization as V
         if keys is None:
             keys = self.fragment_names
         if colorcode == 'html':
@@ -1131,10 +1131,11 @@ def get_BO_network(connectivity_matrix):
     nw = NX.from_numpy_matrix(connectivity_matrix)
     target_nodes = []
     target_edges = []
-    for cc in NX.connected_component_subgraphs(nw):
+    for cc in NX.connected_components(nw):
+        subgraph = nw.subgraph(cc)
         if len(cc) > 1:
-            target_nodes += list(cc.nodes)
-            target_edges += list(cc.edges)
+            target_nodes += list(subgraph.nodes)
+            target_edges += list(subgraph.edges)
     return nw, target_nodes, target_edges
 
 

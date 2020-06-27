@@ -36,6 +36,8 @@ def GetFragTuple(fragid):
         raise ValueError("Invalid format for fragment ID")
     if '+' in fragid:
         return tuple(fragid.split("+"))
+    elif '-' in fragid:
+        return tuple(fragid.split("-"))
     elif isinstance(fragid, str):
         return tuple(fragid.split(":"))
     else:
