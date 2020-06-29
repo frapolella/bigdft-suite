@@ -670,6 +670,7 @@ class BigDFTool(object):
           (dict): a dictionary of dictionaries, mapping the bond order of each
           fragment in fraglist1 to each fragment in fraglist2.
         """
+        from numpy import trace
         # Get the metadata
         if kxs is None:
             kxs = self.get_matrix_kxs(log)
@@ -682,21 +683,24 @@ class BigDFTool(object):
         slist1 = sorted(fraglist1, key=lambda x: min(frag_indices[x]))
         slist2 = sorted(fraglist2, key=lambda x: min(frag_indices[x]))
 
-        # Double loop over the pairs to compute.
-        bond_orders = {}
-        for fragid1 in slist1:
-            bond_orders[fragid1] = {}
-            idx1 = frag_indices[fragid1]
-            smat1 = kxs[:, idx1].todense()
-            smat2 = kxst[:, idx1].todense()
+        # # Double loop over the pairs to compute.
+        # bond_orders = {}
+        # for fragid1 in slist1:
+        #     bond_orders[fragid1] = {}
+        #     idx1 = frag_indices[fragid1]
+        #     smat1 = kxs[:, idx1].todense()
+        #     smat2 = kxst[:, idx1].todense()
+        #
+        #     for fragid2 in slist2:
+        #         idx2 = frag_indices[fragid2]
+        #         smat12 = 0.5*smat1[idx2, :]
+        #         smat21 = 0.5*smat2[idx2, :]
+        #
+        #         smat3 = smat21.dot(smat12.T)
+        #         bond_orders[fragid1][fragid2] = trace(smat3)
 
-            for fragid2 in slist2:
-                idx2 = frag_indices[fragid2]
-                smat12 = 0.5*smat1[idx2, :]
-                smat21 = 0.5*smat2[idx2, :]
-
-                smat3 = smat21.dot(smat12.T)
-                bond_orders[fragid1][fragid2] = trace(smat3)
+        bond_orders = units_quadratic_traces(slist1, slist2, frag_indices,
+                                             kxs, kxst, 0.5, 0.5)
 
         return bond_orders
 
@@ -731,21 +735,23 @@ class BigDFTool(object):
             frag_indices = self.get_frag_indices(sys, log)
 
         # Double loop over the pairs to compute.
-        interaction_energy = {}
-        for fragid1 in fraglist1:
-            interaction_energy[fragid1] = {}
-            idx1 = frag_indices[fragid1]
-            lmat1 = sinvh[:, idx1]
-            rmat1 = kxs[idx1, :]
+        # interaction_energy = {}
+        # for fragid1 in fraglist1:
+        #     interaction_energy[fragid1] = {}
+        #     idx1 = frag_indices[fragid1]
+        #     lmat1 = sinvh[:, idx1]
+        #     rmat1 = kxs[idx1, :]
+        #
+        #     for fragid2 in fraglist2:
+        #         idx2 = frag_indices[fragid2]
+        #         lmat2 = lmat1[idx2, :]
+        #         # This transpose is required because S^-1H is not symmetric.
+        #         rmat2 = rmat1[:, idx2].T
+        #         interaction_energy[fragid1][fragid2] = \
+        #             sum((lmat2.multiply(rmat2)).data)
 
-            for fragid2 in fraglist2:
-                idx2 = frag_indices[fragid2]
-                lmat2 = lmat1[idx2, :]
-                # This transpose is required because S^-1H is not symmetric.
-                rmat2 = rmat1[:, idx2].T
-                interaction_energy[fragid1][fragid2] = \
-                    sum((lmat2.multiply(rmat2)).data)
-
+        interaction_energy = units_quadratic_traces(fraglist1, fraglist2,
+                                                    frag_indices, sinvh, kxs)
         return interaction_energy
 
     def fragment_population(self, sys, fragid, log, kxs=None):
@@ -1273,9 +1279,9 @@ def superunits_purities(bo, pv, q_units, superunits, q_superunits):
        q_superunits (array-like): charges of the superunits
 
     Returns:
-       array-like: array of purities of the superunits
+       dict: purities of the superunits
     """
-    purities = []
+    purities = {}
     for fragid, atlist in superunits.items():
         purity = 0
 
@@ -1293,8 +1299,27 @@ def superunits_purities(bo, pv, q_units, superunits, q_superunits):
         # Normalize
         purity *= 2.0 / q_superunits[fragid]
         # (sum([x.nel for x in resys[fragid]]))
-        purities.append(purity)
+        purities[fragid] = purity
     return purities
+
+def units_quadratic_traces(unitlist1, unitlist2, frag_indices, mat1, mat2,
+                           a1=1.0, a2=1.0):
+    from numpy import trace
+    # Double loop over the pairs to compute.
+    interaction = {}
+    for fragid1 in unitlist1:
+        interaction[fragid1] = {}
+        idx1 = frag_indices[fragid1]
+        lmat1 = mat1[:, idx1].todense()  # smat1
+        rmat1 = mat2[idx1, :].todense()  # smat2.T
+
+        for fragid2 in unitlist2:
+            idx2 = frag_indices[fragid2]
+            lmat2 = a1*lmat1[idx2, :]  # smat12
+            # This transpose is required because S^-1H is not symmetric.
+            rmat2 = a2*rmat1[:, idx2]  # smat21.T
+            interaction[fragid1][fragid2] = trace(lmat2.dot(rmat2))
+    return interaction
 
 
 def superunits_quadratic_quantities(bo, superunits):
@@ -1310,12 +1335,12 @@ def superunits_quadratic_quantities(bo, superunits):
     Returns:
        dict: quantities of the superunits
     """
-    bo = {}
+    bo_new = {}
     for f1, atlist1 in superunits.items():
         for f2, atlist2 in superunits.items():
             order = 0
             for a1 in atlist1:
                 for a2 in atlist2:
                     order += bo[a1][a2]
-        bo.setdefault(f1, {})[f2] = order
-    return bo
+            bo_new.setdefault(f1, {})[f2] = order
+    return bo_new

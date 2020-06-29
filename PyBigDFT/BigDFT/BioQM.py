@@ -140,7 +140,9 @@ class BioSystemSerialization():
                 return json.JSONEncoder.default(self, obj)
 
         dictionaries = {}
-        for attrs in self.cached_attributes.values():
+        for version, attrs in self.cached_attributes.items():
+            if not _version_is_compatible(self.version, version):
+                continue
             dictionaries.update({att+'.json': getattr(self, att)
                                  for att in attrs})
 
@@ -738,7 +740,7 @@ class BioSystem(System):
         if not hasattr(self, '_atomic_interactions') and \
            not hasattr(self, '_interactions'):
                 atoms = [i for i in range(len(self.atomic_system))]
-                self.atomic_interactions = \
+                self._atomic_interactions = \
                     self.bigdft_tool.fragment_interaction_energy(
                          self.atomic_system, atoms, atoms,
                          self.logfile, kxs=self.ks_matrix,
