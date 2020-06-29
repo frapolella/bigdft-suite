@@ -954,70 +954,6 @@ class BigDFTool(object):
 
         return csc_matrix(mat), evals
 
-    # def get_matrix_kxs(self, log):
-    #     """
-    #     Computes the matrix K*S, the mulliken version of the density matrix,
-    #     and loads it into memory.
-    #
-    #     log (Logfile): instance of a Logfile class
-    #
-    #     Returns:
-    #       (scipy.sparse.csc_matrix): the matrix K*S
-    #     """
-    #     from os.path import join, isfile
-    #     from os import environ
-    #     from BigDFT.Spillage import serial_compute_puritybase
-    #     from scipy.sparse import csc_matrix
-    #     from scipy.io import mmread, mmwrite
-    #
-    #     # Define the input files.
-    #     data_dir = _get_datadir(log)
-    #     sfile = join(data_dir, "overlap_sparse.txt")
-    #     dfile = join(data_dir, "density_kernel_sparse.txt")
-    #     kxsfile = join(data_dir, "kxs.mtx")
-    #
-    #     if isfile(kxsfile):
-    #         return csc_matrix(mmread(kxsfile))
-    #
-    #     # Convert to text format if necessary
-    #     if log.log["lin_general"]["output_mat"] == 4:
-    #         for fname in ["overlap_sparse.txt", "density_kernel_sparse.txt"]:
-    #             infile = join(data_dir, fname.replace(".txt", ".mpi"))
-    #             outfile = join(data_dir, fname)
-    #             if not isfile(outfile):
-    #                 self.convert_matrix_format(conversion="binary_to_bigdft",
-    #                                        infile=infile, outfile=outfile)
-    #
-    #     # Check whether to use python or bigpoly version
-    #     # And then perform the computation of the inverse etc
-    #     if isfile(join(environ['BIGDFT_ROOT'], "BigPoly")):
-    #         options = {}
-    #         options["action"] = "multiply_matrices"
-    #         options["infile"] = sfile
-    #         options["infile2"] = dfile
-    #         options["outfile"] = join(data_dir, "kxs.mtx")
-    #
-    #         if not isfile(options["outfile"]):
-    #             self.compute_spillage(**options)
-    #
-    #         # Read from file
-    #         kxs = csc_matrix(mmread(options["outfile"]))
-    #     else:  # Compute serially with python
-    #         # First convert to ccs matrix format
-    #         soutfile = join(data_dir, "overlap_sparse.ccs")
-    #         if not isfile(soutfile):
-    #             self.convert_matrix_format(conversion="bigdft_to_ccs",
-    #                                        infile=sfile, outfile=soutfile)
-    #         doutfile = join(data_dir, "density_kernel_sparse.ccs")
-    #         if not isfile(doutfile):
-    #             self.convert_matrix_format(conversion="bigdft_to_ccs",
-    #                                        infile=dfile, outfile=doutfile)
-    #         # Then compute with python
-    #         kxs = serial_compute_puritybase(soutfile, doutfile)
-    #         mmwrite(kxsfile, kxs)
-    #
-    #     return kxs
-
     def get_matrix_kxs(self, log):
         """
         Computes the matrix K*S, the mulliken version of the density matrix,
@@ -1061,6 +997,7 @@ class BigDFTool(object):
         def more_recent_than_logfile(filename):
             logfile = join(log.srcdir, basename(log.label))
             return more_recent_than_parent(filename, logfile)
+
         def validate_all(h_and_s):
             ok = True
             for m in h_and_s:
@@ -1068,6 +1005,7 @@ class BigDFTool(object):
                 if not ok:
                     break
             return ok
+
         def more_recent_than_parents(spillfile, node):
             ok = True
             for m in node:
@@ -1310,3 +1248,65 @@ def _compute_purity_values(kxs, charges, frag_indices):
             (smat.dot(smat) - smat).todense()) / charges[id]
 
     return purity_values
+
+
+def superunits_purities(bo, pv, q_units, superunits, q_superunits):
+    """
+    Compute the purity values of the superunits described as a unification of
+    the units
+
+    Args:
+       bo (matrix-like): Fragment Bond Orders of the Units
+       pv (array-like): Purity values of the Units
+       superunits (dict): lookup dictionary containing the list
+         of units per superunit
+       q_units (array-like): charges of the units
+       q_superunits (array-like): charges of the superunits
+
+    Returns:
+       array-like: array of purities of the superunits
+    """
+    purities = []
+    for fragid, atlist in superunits.items():
+        purity = 0
+
+        # Sum the bond orders
+        for a1 in atlist:
+            for a2 in atlist:
+                if a1 != a2:
+                    purity += bo[a1][a2]
+
+        # Sum the un-normalized atomic purity values
+        for a in atlist:
+            charge = q_units[a]  # sum([x.nel for x in atsys["ATOM:"+str(a)]])
+            purity += pv[a] * charge / 2.0
+
+        # Normalize
+        purity *= 2.0 / q_superunits[fragid]
+        # (sum([x.nel for x in resys[fragid]]))
+        purities.append(purity)
+    return purities
+
+
+def superunits_quadratic_quantities(bo, superunits):
+    """
+    Compute quantities that transforms like the bond orders of the superunits
+    described as a unification of the units
+
+    Args:
+       bo (matrix-like): Quantities like Fragment Bond Orders of the Units
+       superunits (dict): lookup dictionary containing the list
+         of units per superunit
+
+    Returns:
+       dict: quantities of the superunits
+    """
+    bo = {}
+    for f1, atlist1 in superunits.items():
+        for f2, atlist2 in superunits.items():
+            order = 0
+            for a1 in atlist1:
+                for a2 in atlist2:
+                    order += bo[a1][a2]
+        bo.setdefault(f1, {})[f2] = order
+    return bo

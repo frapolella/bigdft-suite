@@ -3,10 +3,6 @@
 """
 from BigDFT.Fragments import System
 
-AMINOACIDS = set({'ALA', 'ARG', 'ASN', 'ASP', 'CYS', 'GLN', 'GLU', 'GLY',
-                  'HIS', 'ILE', 'LEU', 'LYS', 'MET', 'PHE', 'PRO', 'SER',
-                  'THR', 'TRP', 'TYR', 'VAL'})
-
 
 def load(archive, serialization_version=None, options={}):
     """
@@ -41,9 +37,7 @@ def load(archive, serialization_version=None, options={}):
     sys.set_qm_run(join(tmpdir, 'log.yaml'))
     for version, attrs in BioSystemSerialization.cached_attributes.items():
         if serialization_version is not None:
-            desired = map(int, serialization_version.split('.'))
-            obtained = map(int, version.split('.'))
-            if any([l < m for l, m in zip(desired, obtained)]):
+            if not _version_is_compatible(serialization_version, version):
                 continue
         for attr in attrs:
             f = open(join(tmpdir, attr+'.json'), 'r')
@@ -58,6 +52,15 @@ def load(archive, serialization_version=None, options={}):
     rmtree(tmpdir)
 
     return sys
+
+
+def _version_is_compatible(desired_version, present_version):
+    desired = map(int, desired_version.split('.'))
+    obtained = map(int, present_version.split('.'))
+    not_ok = obtained[0] != desired[0]
+    if not not_ok:
+        not_ok = any([l < m for l, m in zip(desired[1:], obtained[1:])])
+    return not not_ok
 
 
 def serialize_biosystem(archive, posinp, logfile):
@@ -86,18 +89,24 @@ class BioSystemSerialization():
         biosys (BioSystem): a instance of the Biosystem class
     """
 
-    version = '1.1'  #: version of the serialization
+    version = '2.0'  #: version of the serialization
     cached_attributes = {'1.0': {'purities': 'purities',
                                  'fragindices': 'frag_indices',
                                  'pairwise_BO': 'bond_orders',
                                  'cached_refragment': '_cached_refragment'},
-                         '1.1': {'interactions': 'interactions'}}
+                         '1.1': {'interactions': 'interactions'},
+                         '2.0': {'atomic_purities': '_atomic_purities',
+                                 'atomic_BO': 'atomic_bond_orders',
+                                 'atomic_interactions': '_atomic_interactions',
+                                 'cached_refragment': '_cached_refragment'}}
 
     def __init__(self, biosys):
         self.files = {'posinp.pdb': biosys.structure_file_path,
                       'log.yaml': biosys.logfile_path}
 
-        for attributes in self.cached_attributes.values():
+        for version, attributes in self.cached_attributes.items():
+            if not _version_is_compatible(self.version, version):
+                continue
             for attr, trueattr in attributes.items():
                 setattr(self, attr, getattr(biosys, trueattr))
 
@@ -563,6 +572,7 @@ class BioSystem(System):
         import numpy as np
         from os import path
         from BigDFT.Logfiles import Logfile
+        from Fragments import system_from_log
         # path of the logfile
         self.logfile_path = path.abspath(log)
         self.logfile = Logfile(log)
@@ -575,6 +585,12 @@ class BioSystem(System):
                                           for frag in self.fragment_names])
         self.fragment_dipole_norms = np.array(
             [np.linalg.norm(d1) for d1 in self.fragment_dipoles])
+        atomic_system = system_from_log(self.logfile,
+                                        fragmentation='atomic')
+        rename_mapping = {'ATOM:'+str(i): i for i in range(len(atomic_system))}
+        self.atomic_system = atomic_system.rename_fragments(rename_mapping)
+        self.atomic_lookup = self.compute_matching(
+            [x[0] for x in self.atomic_system.values()])
         self._cached_refragment = {}
 
     def refragment(self, cutoff=0.05):
@@ -627,7 +643,24 @@ class BioSystem(System):
 
     @property
     def purities(self):
-        if not hasattr(self, '_purities'):
+        from PostProcessing import superunits_purities
+        if not hasattr(self, '_atomic_purities') and \
+           not hasattr(self, '_purities'):
+            self._atomic_purities = self.bigdft_tool.run_compute_purity(
+                             self.atomic_system, self.logfile,
+                             kxs=self.ks_matrix,
+                             frag_indices=self.atomic_frag_indices)
+            atomic_charges = {iat: at.qcharge for iat, at in
+                              self.atomic_system.items()}
+            fragment_charges = {frag: f.qcharge for frag, f in
+                                self.items()}
+            self._purities = superunits_purities(self.atomic_bond_orders,
+                                                 self._atomic_purities,
+                                                 atomic_charges,
+                                                 self.atomic_lookup,
+                                                 fragment_charges)
+
+        elif not hasattr(self, '_purities'):
             self._purities = self.bigdft_tool.run_compute_purity(
                              self, self.logfile, kxs=self.ks_matrix,
                              frag_indices=self.frag_indices)
@@ -653,6 +686,13 @@ class BioSystem(System):
         return self._sinvh
 
     @property
+    def atomic_frag_indices(self):
+        if not hasattr(self, '_atomic_fragindices'):
+            self._atomic_fragindices = self.bigdft_tool.get_frag_indices(
+                self.atomic_system, self.logfile)
+        return self._atomic_fragindices
+
+    @property
     def frag_indices(self):
         if not hasattr(self, '_fragindices'):
             self._fragindices = self.bigdft_tool.get_frag_indices(
@@ -671,17 +711,43 @@ class BioSystem(System):
         return self._btool
 
     @property
-    def bond_orders(self):
-        if not hasattr(self, '_pairwise_BO'):
-            self._pairwise_BO = self.bigdft_tool.fragment_bond_order(
-                       self, self.fragment_names, self.fragment_names,
+    def atomic_bond_orders(self):
+        if not hasattr(self, '_atomic_BO'):
+            atoms = [i for i in range(len(self.atomic_system))]
+            self._atomic_BO = self.bigdft_tool.fragment_bond_order(
+                       self.atomic_system, atoms, atoms,
                        self.logfile, kxs=self.ks_matrix,
-                       frag_indices=self.frag_indices)
+                       frag_indices=self.atomic_frag_indices)
+        return self._atomic_BO
+
+    @property
+    def bond_orders(self):
+        from PostProcessing import superunits_quadratic_quantities
+        if not hasattr(self, '_pairwise_BO'):
+            self._pairwise_BO = superunits_quadratic_quantities(
+                                self.atomic_bond_orders, self.atomic_lookup)
+            # self._pairwise_BO = self.bigdft_tool.fragment_bond_order(
+            #            self, self.fragment_names, self.fragment_names,
+            #            self.logfile, kxs=self.ks_matrix,
+            #            frag_indices=self.frag_indices)
         return self._pairwise_BO
 
     @property
     def interactions(self):
-        if not hasattr(self, '_interactions'):
+        from PostProcessing import superunits_quadratic_quantities
+        if not hasattr(self, '_atomic_interactions') and \
+           not hasattr(self, '_interactions'):
+                atoms = [i for i in range(len(self.atomic_system))]
+                self.atomic_interactions = \
+                    self.bigdft_tool.fragment_interaction_energy(
+                         self.atomic_system, atoms, atoms,
+                         self.logfile, kxs=self.ks_matrix,
+                         frag_indices=self.atomic_frag_indices,
+                         sinvh=self.sinvh_matrix)
+                self._interactions = superunits_quadratic_quantities(
+                                     self._atomic_interactions,
+                                     self.atomic_lookup)
+        elif not hasattr(self, '_interactions'):
             self._interactions = self.bigdft_tool.fragment_interaction_energy(
                      self, self.fragment_names, self.fragment_names,
                      self.logfile, kxs=self.ks_matrix,
@@ -710,13 +776,15 @@ class BioSystem(System):
                      for g in target_fragments]))
         return array(distances)
 
-    def fragment_interaction_strengths(self, target_fragments=None):
+    def fragment_interaction_strengths(self, target_fragments,
+                                       criteria='hamiltonian'):
         """
         Fragment Bond Order between the different fragments of the system,
         possibly specified on target regions.
 
         Args:
            target_fragments (list): Id of the fragments to focus on
+           criteria (str): may be 'hamiltonian' of 'bond_order'
 
         Returns:
            array-like: list of the strengths of the interactions of the
@@ -727,26 +795,9 @@ class BioSystem(System):
         """
         return interaction_strengths(
                  self.fragment_names,
-                 self.fragment_names if target_fragments is None
-                 else target_fragments,
-                 self.bond_orders)
-
-    def subsequence_fragments(self, subseq):
-        """
-        Identify the fragments that are associated to the _first_ appearance
-        of the given subsequence
-        In the amminoacidic chains of the system.
-
-        Args:
-           subseq (Sequence,str): the subsequence to search for
-
-        Returns:
-           list: The Fragment id of the subsequence
-        """
-        return fragments_from_subsequence(self.frag_to_residues,
-                                          [seq.sequence
-                                           for seq in self.chains],
-                                          subseq)
+                 target_fragments,
+                 self.bond_orders if criteria == 'bond_order'
+                 else self.interactions)
 
     def display_sequences(self, **kwargs):
         """
@@ -1053,32 +1104,6 @@ class BioSystem(System):
             delattr(self, '_fragment_ids')
 
 
-def fragments_from_subsequence(residue_list, sequences, sub):
-    """
-    Find in the chains the fragments which are associated
-    to the given substring
-
-    Args:
-        residue_list (list): The fragments of the `system` in the order of the
-            residues of the structure
-        sequences (list): strings of the protein sequence in the
-            FASTA sequence order
-        sub (str): the substring of the sequence to search for
-
-    Returns:
-        list: name of the fragments in sys that corresponds to the subsequence
-    """
-    res = []
-    ln = len(sub)
-    ln0 = 0
-    for seq in sequences:
-        if sub in seq:
-            istart = seq.index(sub) + ln0
-            res += residue_list[istart:istart + ln]
-        ln0 += len(seq)
-    return res
-
-
 def graph_bond(fraglist, threshold, pairwise_bo, restrict_to=None):
     """
     Defines the connectivity matrix of the fragments
@@ -1161,10 +1186,6 @@ def fragment_letters(fragnames, sequences, residue_list,
             continue
         ires = residue_list.index(frag)
         letters[ifrag] = residue_letter(ires, sequences, sequences_to_residues)
-        # for iseq, seq in enumerate(sequences_to_residues):
-        #    if ires in seq:
-        #        ilett = seq.index(ires)
-        #        letters[ifrag] = sequences[iseq][ilett]
     return letters
 
 
@@ -1208,8 +1229,8 @@ def interaction_strengths(fragments, target_fragments, pairwise_bo):
     for ipair in lookup:
         frag_i = fragments[ipair]
         BOtot += np.array([pairwise_bo[frag_i][frag] for frag in fragments])
-    BOtot[np.array(lookup)] = 0.0
-    BOtot[np.array(lookup)] = np.max(BOtot)
+    BOtot[np.array(lookup)] = np.nan  # 0.0
+    # BOtot[np.array(lookup)] = np.max(BOtot)
     return BOtot
 
 
