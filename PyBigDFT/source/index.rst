@@ -35,7 +35,13 @@ Analysis of Logfiles and Ground-state related properties
 
 Processing of Fragment-related quantities
 
+.. toctree:: BigDFT.Systems
+
 .. toctree:: BigDFT.Fragments
+
+.. toctree:: BigDFT.Atoms
+
+.. toctree:: BigDFT.IO
 
 Processing of Linear Response Calculations and excitations
 

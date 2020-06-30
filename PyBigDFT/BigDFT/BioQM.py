@@ -1,7 +1,7 @@
 """A module to define typical operations that can be done on biological systems
 
 """
-from BigDFT.Fragments import System
+from BigDFT.Systems import System
 
 
 def load(archive, serialization_version=None, options={}):
@@ -123,7 +123,7 @@ class BioSystemSerialization():
             """ Special json encoder for numpy types and System"""
             def default(self, obj):
                 import numpy as np
-                import Fragments
+                import Systems
                 if isinstance(obj, (np.int_, np.intc, np.intp, np.int8,
                                     np.int16, np.int32, np.int64, np.uint8,
                                     np.uint16, np.uint32, np.uint64)):
@@ -135,7 +135,7 @@ class BioSystemSerialization():
                     return obj.tolist()
                 elif isinstance(obj, (set,)):
                     return list(obj)
-                elif isinstance(obj, (Fragments.System,)):
+                elif isinstance(obj, (Systems.System,)):
                     return obj.get_posinp()
                 return json.JSONEncoder.default(self, obj)
 
@@ -195,7 +195,7 @@ def order_chains(fragments):
         res, num = resnum.split(':')
         try:
             lett = letter(res)
-        except KeyError as e:
+        except KeyError:
             lett = 'X'
         chains.setdefault(ch, {})[resnum] = lett
     return chains
@@ -263,7 +263,7 @@ def residue_list(structure, system):
 
     Args:
        structure (structure): A structure read from the PDB parser of Bio.PDB
-       system (Fragments.System): a system coming from BigDFT package
+       system (BigDFT.Systems.System): a system coming from BigDFT package
 
     Returns:
        tuple: tuple of list the fragments of the `system` in the order of the
@@ -271,7 +271,7 @@ def residue_list(structure, system):
            they may have been merged of not associated to elements of the
            sequence. The second list is the list of the ordered residues.
     """
-    from BigDFT.Atom import AU_to_A
+    from BigDFT.Atoms import AU_to_A
     import numpy as np
     reslist = []
     centroids_dict = {frag: system[frag].centroid * AU_to_A for frag in system}
@@ -304,7 +304,7 @@ def sequences_to_residues(reslist, chains):
        list: a list of length of the chains indicating the lookup array for the
            sequence
     """
-    lookup = [[None for l in c.sequence] for c in chains]
+    lookup = [[None for k in c.sequence] for c in chains]
     chain_letters = []
     for ires, res in enumerate(reslist):
         chain_id = res.full_id[2]
@@ -425,11 +425,12 @@ def biosystem_fragmentation(sys, structure):
        System: a system with a fragmentation that is dependent of the
           chain of the molecules
     """
-    from BigDFT.Fragments import System, Fragment
+    from BigDFT.Fragments import Fragment
+    from BigDFT.Systems import System
     # from Atom import Atom
     # newsys = [at for at in sys.get_posinp()['positions']]
     # units = sys.get_posinp()['units']
-    from BigDFT.Atom import AU_to_A
+    from BigDFT.Atoms import AU_to_A
     # from Fragments import system_from_dict_positions
     mproat = [{at.element: list(at.coord/AU_to_A), 'atom': at,
                'frag': residue_name(at.get_parent()),
@@ -497,7 +498,7 @@ class BioSystem(System):
     """
     def __init__(self, filename, sys=None, sequence_from_fragments=False,
                  disable_warnings=False):
-        from BigDFT.FragmentIO import read_pdb
+        from BigDFT.IO import read_pdb
         from os import path
         import warnings
         # disable warnings if asked for
@@ -511,7 +512,8 @@ class BioSystem(System):
 
         if sys is None:
             # read pdb from the custom routine
-            sys = read_pdb(filename)
+            with open(filename) as ifile:
+                sys = read_pdb(ifile)
             # reorganize the fragmentation
             newsys = biosystem_fragmentation(sys, self.structure)
         else:
@@ -605,22 +607,22 @@ class BioSystem(System):
             cutoff (float): cutoff employed for the refragmentation
         """
         from copy import deepcopy
-        from BigDFT import Fragments
+        from BigDFT import Systems
+
         data = self._cached_refragment.get(str(cutoff))
         if data is not None:
-            if not isinstance(data[0], Fragments.System):
+            if not isinstance(data[0], Systems.System):
                 pos = data[0]['positions']
                 unt = data[0]['units']
-                data[0] = Fragments.system_from_dict_positions(pos, units=unt)
+                data[0] = Systems.system_from_dict_positions(pos, units=unt)
             return data
         repv = self.purities
         repv = deepcopy(repv)
         refragind = self.frag_indices
         refragind = deepcopy(refragind)
         resys = self.bigdft_tool.auto_fragment(
-            self, self.logfile, cutoff, verbose=True,
-            criteria="bondorder", pv=repv, kxs=self.ks_matrix,
-            frag_indices=refragind)
+            self, repv, self.bond_orders, cutoff, verbose=True,
+            criteria="bondorder")
         data = resys, repv, refragind
         self._cached_refragment[str(cutoff)] = data
         return data
@@ -739,16 +741,16 @@ class BioSystem(System):
         from PostProcessing import superunits_quadratic_quantities
         if not hasattr(self, '_atomic_interactions') and \
            not hasattr(self, '_interactions'):
-                atoms = [i for i in range(len(self.atomic_system))]
-                self._atomic_interactions = \
-                    self.bigdft_tool.fragment_interaction_energy(
-                         self.atomic_system, atoms, atoms,
-                         self.logfile, kxs=self.ks_matrix,
-                         frag_indices=self.atomic_frag_indices,
-                         sinvh=self.sinvh_matrix)
-                self._interactions = superunits_quadratic_quantities(
-                                     self._atomic_interactions,
-                                     self.atomic_lookup)
+            atoms = [i for i in range(len(self.atomic_system))]
+            self._atomic_interactions = \
+                self.bigdft_tool.fragment_interaction_energy(
+                     self.atomic_system, atoms, atoms,
+                     self.logfile, kxs=self.ks_matrix,
+                     frag_indices=self.atomic_frag_indices,
+                     sinvh=self.sinvh_matrix)
+            self._interactions = superunits_quadratic_quantities(
+                                 self._atomic_interactions,
+                                 self.atomic_lookup)
         elif not hasattr(self, '_interactions'):
             self._interactions = self.bigdft_tool.fragment_interaction_energy(
                      self, self.fragment_names, self.fragment_names,
@@ -1005,7 +1007,7 @@ class BioSystem(System):
         Returns:
            dict: a Dictionary of the fragment that have not been recognized
         """
-        from BigDFT.Atom import AU_to_A
+        from BigDFT.Atoms import AU_to_A
         info = {'expected': {}, 'found': {}}
         expected = []
         for inum, (frag, residue) in enumerate(zip(self.frag_to_residues,

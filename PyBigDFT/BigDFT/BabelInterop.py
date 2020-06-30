@@ -12,7 +12,7 @@ def convert_atom_to_babel(atom):
     equivalent.
 
     Args:
-      atom (BigDFT.Atom.Atom): the atom to convert.
+      atom (BigDFT.Atoms.Atom): the atom to convert.
 
     Returns:
       (openbabel.OBAtom): an open babel atom type.
@@ -176,7 +176,7 @@ def system_energy(sys, forcefield="MMFF94"):
     Compute the energy of a system using an openbabel forcefield.
 
     Args:
-      frag (BigDFT.Fragments.System): the system to compute.
+      frag (BigDFT.Systems.System): the system to compute.
       forcefield (str): the type of forcefield to use.
 
     Returns:
@@ -238,12 +238,12 @@ def optimize_system(sys, forcefield="MMFF94", method="SteepestDescent",
     Optimize the geometry of a given system.
 
     Args:
-      sys (BigDFT.Fragments.System): the system to optimize.
+      sys (BigDFT.System.System): the system to optimize.
       forcefield (str): the type of forcefield to use.
       verbose (bool): if True, the openbabel output will be printed.
 
     Returns:
-      (BigDFT.Fragments.System): a new system with the optimized positions.
+      (BigDFT.System.System): a new system with the optimized positions.
     """
     return _sys_runner(sys, optimize_fragment,
                        forcefield=forcefield, method=method,
@@ -257,7 +257,7 @@ def fragment_molecular_dynamics(frag, steps, temperature, forcefield="MMFF94",
     Run molecular dynamics on a given fragment..
 
     Args:
-      sys (BigDFT.Fragments.System): the fragment to run.
+      sys (BigDFT.Systems.System): the fragment to run.
       steps (int): the number of MD steps to take.
       temperature (float): temperature in K.
       timestep (float): time step in picoseconds.
@@ -266,7 +266,7 @@ def fragment_molecular_dynamics(frag, steps, temperature, forcefield="MMFF94",
       verbose (bool): if True, the openbabel output will be printed.
 
     Returns:
-      (BigDFT.Fragments.System): a new system with the optimized positions.
+      (BigDFT.Systems.System): a new system with the optimized positions.
     """
     from openbabel import OBForceField, OBFF_LOGLVL_LOW
 
@@ -296,7 +296,7 @@ def system_molecular_dynamics(sys, steps, temperature, timestep=0.001,
     Run molecular dynamics on a given system.
 
     Args:
-      sys (BigDFT.Fragments.System): the system to run.
+      sys (BigDFT.Systems.System): the system to run.
       steps (int): the number of MD steps to take.
       temperature (float): temperature in K.
       timestep (float): time step in picoseconds.
@@ -304,7 +304,7 @@ def system_molecular_dynamics(sys, steps, temperature, timestep=0.001,
       verbose (bool): if True, the openbabel output will be printed.
 
     Returns:
-      (BigDFT.Fragments.System): a new system with the optimized positions.
+      (BigDFT.Systems.System): a new system with the optimized positions.
     """
     return _sys_runner(sys, fragment_molecular_dynamics,
                        forcefield=forcefield, steps=steps,

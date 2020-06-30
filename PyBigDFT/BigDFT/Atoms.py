@@ -1,9 +1,6 @@
 '''
 This module defines the atom class, which is a class which contains very
 general descriptions of a single atom.
-
-Atoms act as dictionary types. Allowed dictionary values are defined in
-the ``MULTIPOLE_ANALYSIS_KEYS`` and ``PROTECTED_KEYS`` lists.
 '''
 try:
     from collections.abc import MutableMapping
@@ -14,11 +11,7 @@ from futile.Utils import write as safe_print
 #: Conversion between Atomic Units and Bohr
 AU_to_A = 0.52917721092
 #: A list of valid keys for describing a multipole.
-MULTIPOLE_ANALYSIS_KEYS = ['q0', 'q1', 'q2',
-                           'sigma', 'multipole character']
-#: A list of valid keys for describing an atom.
-PROTECTED_KEYS = MULTIPOLE_ANALYSIS_KEYS + \
-    ["frag"] + ["r", "units", 'force', 'velocity', 'link_atom', 'name']
+MULTIPOLE_ANALYSIS_KEYS = ['q0', 'q1', 'q2', 'sigma', 'multipole character']
 
 
 def nzion(sym):
@@ -362,8 +355,8 @@ class Atom(MutableMapping):
         othercomp = Atom(other)
 
         # Compare Symbols
-        sym1 = self.sym
-        sym2 = othercomp.sym
+        sym1 = self.sym.title()
+        sym2 = othercomp.sym.title()
         if sym1 != sym2:
             return False
 
@@ -388,7 +381,7 @@ def _GetSymbol(atom):
         return atom['sym']
 
     for k in ks:
-        if k not in PROTECTED_KEYS and isinstance(atom[k], list):
+        if k.title() in _atomic_number and isinstance(atom[k], list):
             if len(atom[k]) == 3:
                 return k
 
@@ -411,7 +404,7 @@ def _IsAngstroem(units):
     return check == "angstroem" or check == "angstroemd0"
 
 
-if __name__ == "__main__":
+def _example():
     """Test the atom module"""
     safe_print("Access the full data")
     test_atom = Atom({'r': [1.0, 0.0, 0.0], 'sym': "He", 'units': 'bohr'})
@@ -450,16 +443,6 @@ if __name__ == "__main__":
     safe_print(dict(test_atom))
     safe_print(test_atom.get_position('angstroem'))
 
-    safe_print("There is a protection to prevent you from deleting the")
-    safe_print("symbol of an atom from the dictionary.")
-    try:
-        del test_atom["frag"]
-        del test_atom["He"]
-    except ValueError as v:
-        safe_print(v)
-    safe_print(dict(test_atom))
-    safe_print()
-
     safe_print("But you can change the symbol if you are working with the")
     safe_print("other representation.")
     safe_print(dict(new_atom))
@@ -483,3 +466,7 @@ if __name__ == "__main__":
     safe_print(test_atom.get_position(units="angstroem"))
     safe_print(dict(test_atom))
     safe_print()
+
+
+if __name__ == "__main__":
+    _example()

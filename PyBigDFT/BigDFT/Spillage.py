@@ -20,7 +20,7 @@ class MatrixMetadata:
       matdim (int): the dimension of the matrix.
     """
     def __init__(self, filename):
-        from BigDFT.Atom import Atom
+        from BigDFT.Atoms import Atom
         self.atoms = []
         symbol_lookup = []
         with open(filename, "r") as ifile:
