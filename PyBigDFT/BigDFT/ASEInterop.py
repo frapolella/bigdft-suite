@@ -39,7 +39,7 @@ def ase_to_bigdft(mol):
       (BigDFT.Fragments.Fragment): a BigDFT fragment.
     """
     from BigDFT.Fragments import Fragment
-    from BigDFT.Atom import Atom
+    from BigDFT.Atoms import Atom
 
     frag = Fragment()
     for at in mol:

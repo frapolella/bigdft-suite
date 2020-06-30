@@ -18,8 +18,8 @@ class InlineVisualizer():
     """
 
     def __init__(self, xsize, ysize):
-        import py3Dmol
-        self.xyzview = py3Dmol.view(width=xsize, height=ysize)
+        from py3Dmol import view
+        self.xyzview = view(width=xsize, height=ysize)
 
     def display_system(self, sys, colordict=None, field_vals=None,
                        cartoon=False):
@@ -27,7 +27,7 @@ class InlineVisualizer():
         Display a system. The colordict can be used to color each fragment.
 
         Args:
-          sys (BigDFT.Fragments.System): the system to visualize.
+          sys (BigDFT.Systems.System): the system to visualize.
           colordict (dict): a dictionary from fragment ids to hex colors.
           field_vals(list) : values of the field to decide colors of the keys
           cartoon (bool): set to True to use the cartoon view. This only works
@@ -40,7 +40,7 @@ class InlineVisualizer():
                             cartoon=False):
         """
         Display an animation of sequence of systems. The colordict can be used
-        to color each fragment.
+        to color each fragment. This is for animating system movement.
 
         Args:
           syslist (list): the systems to visualize.
@@ -49,45 +49,56 @@ class InlineVisualizer():
           cartoon (bool): set to True to use the cartoon view. This only works
           if atom names and residues are properly defined.
         """
-        from BigDFT.FragmentIO import write_pdb_to_string, write_xyz_to_string
+        from BigDFT.IO import write_pdb, write_xyz
+        try:
+            from io import StringIO
+        except ImportError:
+            from StringIO import StringIO
+
         # Set the default colors
         if colordict is None:
             keyset = []
             for sys in syslist:
                 keyset += list(sys.keys())
+            keyset = list(set(keyset))
             colordict = get_colordict(keyset, field_vals=field_vals)
 
         # Draw each system
-        for sys in syslist:
+        models = ""
+        for i, sys in enumerate(syslist):
+            sval = StringIO()
             if cartoon:
-                outstr = write_pdb_to_string(sys)
+                write_pdb(sys, sval)
+                models += "MODEL " + str(i) + "\n"
+                models += sval.getvalue()
+                models += "ENDMDL\n"
             else:
-                outstr = write_xyz_to_string(sys)
+                write_xyz(sys, sval)
+                models += sval.getvalue()
 
-            # Add the bonds
-            if not cartoon:
-                self.xyzview.addModelsAsFrames(outstr)
-                self.xyzview.setStyle({'model': -1},
-                                      {'line': {'color': 'black'}})
+        self.xyzview.addModelsAsFrames(models)
+        if not cartoon:
+            self.xyzview.addModelsAsFrames(models)
 
-            # Add the colored spheres
-            self.xyzview.addModelsAsFrames(outstr)
-            i = 0
-            for fragid, frag in sys.items():
-                for at in frag:
-                    if fragid in colordict:
-                        color = colordict[fragid]
-                    else:
-                        color = 'black'
+        i = 0
+        for fragid, frag in syslist[0].items():
+            for at in frag:
+                if fragid in colordict:
+                    color = colordict[fragid]
+                else:
+                    color = 'black'
 
-                    if cartoon:
-                        style = 'cartoon'
-                    else:
-                        style = 'sphere'
-                    self.xyzview.setStyle({'model': -1, 'serial': i},
-                                          {style: {'scale': 0.15,
-                                                   'color': color}})
-                    i += 1
+                if cartoon:
+                    self.xyzview.setStyle({'model': -1, 'serial': i + 1},
+                                          {"cartoon": {'color': color}})
+                else:
+                    self.xyzview.setStyle({'model': -2, 'serial': i + 1},
+                                          {"line": {'scale': 1,
+                                                    'color': 'black'}})
+                    self.xyzview.setStyle({'model': -1, 'serial': i + 1},
+                                          {"sphere": {'scale': 0.2,
+                                                      'color': color}})
+                i += 1
 
         # Finish Drawing
         if len(syslist) > 1:
@@ -165,7 +176,7 @@ class VMDGenerator():
         system using VMD.
 
         Args:
-          system (Fragments.System): the system to visualize.
+          system (BigDFT.Systems.System): the system to visualize.
           scriptfile (str): the name of the file to write the vmd script
             to (usually has extension .tcl)
           geomfile (str): the filename for where to write an xyz file
@@ -174,7 +185,7 @@ class VMDGenerator():
             fragment colors. Colors are integers between 0 and 32.
         """
         from BigDFT.Fragments import Fragment
-        from BigDFT.FragmentIO import XYZWriter
+        from BigDFT.IO import XYZWriter
 
         # To create the XYZ file, we first make one big fragment.
         geomorder = Fragment()
@@ -227,8 +238,8 @@ class VMDGenerator():
         This routine generates a VMD script for visualizing a QM/MM setup.
 
         Args:
-          system (Fragments.System): the full system to visualize.
-          subsystem (Fragments.System): the qm part to visualize.
+          system (BigDFT.Systems.System): the full system to visualize.
+          subsystem (BigDFT.Systems.System): the qm part to visualize.
           target (str): the id of the target fragment of the QM/MM calculation.
           scriptfile (str): the name of the file to write the vmd script
             to (usually has extension .tcl)
@@ -238,7 +249,7 @@ class VMDGenerator():
             of the subsystem.
         """
         from BigDFT.Fragments import Fragment
-        from BigDFT.FragmentIO import XYZWriter
+        from BigDFT.IO import XYZWriter
 
         # To create the XYZ file, we first make one big fragment.
         systemorder = Fragment()

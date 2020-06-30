@@ -95,8 +95,7 @@ class BigDFTool(object):
                                             action, nspec)
             setattr(self, action, my_action)
 
-    def _auto_fragment(self, system, log, cutoff, verbose, rand,
-                       kxs, pv, frag_indices, criteria):
+    def _auto_fragment(self, system, cutoff, verbose, rand, pv, bo, criteria):
         from copy import deepcopy
         from numpy.random import choice
         from scipy.spatial import KDTree
@@ -117,6 +116,10 @@ class BigDFTool(object):
         # Cutoff for how far to look for a fragment to add.
         distcut = 10.0
         k = 10
+
+        # Zero the internal bond order so we never merge a fragment with itself
+        for fragid in msys:
+            bo[fragid][fragid] = 0
 
         if verbose:
             print("Entering main loop")
@@ -173,119 +176,91 @@ class BigDFTool(object):
             if criteria == 'distance':
                 addition = min(distdict, key=distdict.get)
             elif criteria == 'bondorder':
-                bo = self.fragment_bond_order(msys, [target],
-                                              list(distdict.keys()), log,
-                                              kxs=kxs,
-                                              frag_indices=frag_indices)
-                bo = bo[target]
-
-                addition = max(bo, key=bo.get)
+                bo_target = {x: bo[target][x] for x in distdict}
+                addition = max(bo_target, key=bo_target.get)
             else:
                 raise ValueError("Criteria must be distance or bondorder")
 
             # Combine and update
-            msys[target] = msys[target] + deepcopy(msys[addition])
-            frag_indices[target] = frag_indices[target] + \
-                deepcopy(frag_indices[addition])
+            nel_target = sum([x.nel for x in msys[target]])
+            nel_addition = sum([x.nel for x in msys[addition]])
+
+            # new purity values
+            new_purity = bo[target][addition] + bo[addition][target]
+            new_purity += pv[target]*nel_target/2
+            new_purity += pv[addition]*nel_addition/2
+            new_purity *= 2 / (nel_target + nel_addition)
+            pv[target] = new_purity
+
+            msys[target] = msys[target] + msys[addition]
+
+            # new bond order
+            for fragid in msys.keys():
+                bo[target][fragid] += bo[addition][fragid]
+                bo[fragid][target] += bo[fragid][addition]
+            bo[target][target] = 0
+
+            # update lookups
+            for fragid in msys.keys():
+                del bo[fragid][addition]
+            del bo[addition]
             del msys[addition]
             del pv[addition]
-            del frag_indices[addition]
-            fragment_mapping[target] += [addition] + deepcopy(
-                                         fragment_mapping[addition])
+            fragment_mapping[target] += [addition] + fragment_mapping[addition]
             del fragment_mapping[addition]
 
             # Update the fragment lookup
             frag_lookup = [target if x == addition else x for x in frag_lookup]
 
-            # Updat the purity value of the target
-            self.run_compute_purity(msys, log, kxs=kxs, frag_list=[
-                                    target], frag_indices=frag_indices)
-            pv[target] = msys[target].purity_indicator
+        # Set the datastructure's purity indicator
+        for fragid in msys:
+            msys[fragid].purity_indicator = pv[fragid]
 
         return msys, fragment_mapping
 
-    def auto_fragment(self, system, log, cutoff, verbose=False, rand=False,
-                      refine=False, kxs=None, pv=None, frag_indices=None,
-                      criteria="bondorder"):
+    def auto_fragment(self, system, pv, bo, cutoff, verbose=False,
+                      rand=False, criteria="bondorder"):
         """
         Refragments a system based on the results of a previous calculation.
 
-        The auto fragment protocol searches for the least pure fragment, and
-        then merges it with its nearest neighbor. This is repeated until the
-        purity values of the entire system are less than the provided cutoff.
-        You can also set the rand parameter to have the protocol merge random
-        non pure fragments instead.
-
-        The refine option performs a refinement step after the fragmentation
-        is complete. For each pure fragment, we break it up again, and then
-        use the random merge approach within that fragment.
+        The auto fragment protocol performs a greedy optimization using either
+        the bond order or the distance between fragments as a guide. The
+        purity values and the fragment bond orders are essential quantities
+        for this calculation, so they can be passed if they are already
+        cached.
 
         Args:
           system (System): instance of a System class, which defines the
             fragments we will use.
-          log (Logfile): instance of a Logfile class
           cutoff (float): the termination criteria. When the worst fragment is
             more pure than this cutoff, the calculation stops.
           verbose (bool): whether to print out as it proceeds.
           rand (bool): whether to randomly select fragments to merge or not.
-          refine (bool): whether to do the additional refinement step.
-          kxs (scipy.sparse.csr_matrix): the density times the overlap,
-            if it has been precomputed.
           pv (dict) : dictionary of the purity values of the original
-              fragmentation. May be precomputed.
-              If present, also kxs matrix should be provided.
+            fragmentation. May be precomputed.
+          bo (dict) : th fragment bond order.
           criteria (string): either distance or bondorder.
 
         Returns:
           (System): a refragmented system where each fragment has a purity
           value better than the cutoff.
         """
-        from copy import deepcopy
-        from BigDFT.Fragments import System, Fragment
+        # Don't replace this with deep copy, it is too slow.
+        new_bo = {}
+        new_pv = {}
+        for f1 in bo:
+            new_bo[f1] = {}
+            for f2 in bo[f1]:
+                new_bo[f1][f2] = bo[f1][f2]
+            new_pv[f1] = pv[f1]
 
-        msys = deepcopy(system)
-        if kxs is None:
-            kxs = self.get_matrix_kxs(log)
-
-        if frag_indices is None:
-            frag_indices = self.get_frag_indices(msys, log)
-        if pv is None:
-            self.run_compute_purity(msys, log, kxs=kxs,
-                                    frag_indices=frag_indices)
-            pv = {k: v.purity_indicator for k, v in msys.items()}
-
-        msys, fragment_mapping = self._auto_fragment(msys, log, cutoff,
-                                                     verbose, rand, kxs, pv,
-                                                     frag_indices, criteria)
+        # Fragment
+        msys, fragment_mapping = self._auto_fragment(system, cutoff, verbose,
+                                                     rand, new_pv, new_bo,
+                                                     criteria)
 
         # Give the fragments a name
         msys = msys.rename_fragments(fragment_mapping)
-
-        # Refinement Loop
-        if refine:
-            if verbose:
-                print("Entering refine loop")
-            msys2 = System()
-            for count, fragid in enumerate(msys):
-                if verbose and len(msys) > 20:
-                    step = int(len(msys) / 20.0)
-                    if count % step == 0:
-                        print(str(5 * (count / step)) + "% done", len(msys))
-                # Split up the subsystem
-                subsys = System()
-                for i, at in enumerate(msys[fragid]):
-                    subsys["ATOM:" + str(i)] = Fragment([at])
-
-                # Autofragment
-                msubsys = self.auto_fragment(subsys, log, cutoff, rand=True,
-                                             kxs=kxs)
-
-                # Add those fragments to the main system
-                for sfrag in msubsys.values():
-                    sname = "FRAG:" + str(len(msys2) + 1)
-                    msys2[sname] = sfrag
-
-            msys = msys2.rename_fragments()
 
         return msys
 
@@ -305,7 +280,7 @@ class BigDFTool(object):
         Returns:
           (scipy.sparse.csr_matrix): the masked matrix.
         """
-        from BigDFT.Fragments import System
+        from BigDFT.Systems import System
         from copy import deepcopy
         from scipy.sparse import dok_matrix
 
@@ -334,7 +309,7 @@ class BigDFTool(object):
           kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
             computed to reduce I/O time.
         """
-        from BigDFT.Fragments import System
+        from BigDFT.Systems import System
         if kxs is None:
             kxs = self.get_matrix_kxs(log)
 
@@ -376,7 +351,8 @@ class BigDFTool(object):
             computed to reduce I/O time.
         """
         from scipy.spatial import KDTree
-        from BigDFT.Fragments import System, Fragment, GetFragTuple
+        from BigDFT.Systems import System, GetFragTuple
+        from BigDFT.Fragments import Fragment
 
         if kxs is None:
             kxs = self.get_matrix_kxs(log)
@@ -465,7 +441,7 @@ class BigDFTool(object):
           (BigDFT.DoS.DoS): a density of states object built using the partial
           density of states.
         """
-        from BigDFT.Fragments import System
+        from BigDFT.Systems import System
         from BigDFT.DoS import DoS
         from numpy import trace
 
@@ -522,7 +498,7 @@ class BigDFTool(object):
 
         """
         from copy import deepcopy
-        from BigDFT.Fragments import System
+        from BigDFT.Systems import System
 
         # First, we will build the layers using only keys.
         qm_list = []
@@ -534,27 +510,27 @@ class BigDFTool(object):
         # To avoid duplicates
         used_list = deepcopy(list(qm.keys()))
 
-        for l in range(1, len(cutoffs)):
+        for k in range(1, len(cutoffs)):
             qm_list.append([])
-            for subtarget in qm_list[l-1]:
+            for subtarget in qm_list[k-1]:
                 qm, mm = self.create_qmmm_system(system, log, subtarget,
-                                                 cutoffs[l], criteria,
+                                                 cutoffs[k], criteria,
                                                  link_atoms=False, kxs=kxs)
-                qm_list[l] += qm.keys()
+                qm_list[k] += qm.keys()
 
             # Remove duplicates
-            qm_list[l] = [x for x in qm_list[l] if x not in used_list]
-            qm_list[l] = list(set(qm_list[l]))
-            used_list = list(set(used_list + qm_list[l]))
+            qm_list[k] = [x for x in qm_list[k] if x not in used_list]
+            qm_list[k] = list(set(qm_list[k]))
+            used_list = list(set(used_list + qm_list[k]))
 
-            mm_keys = [x for x in mm_keys if x not in qm_list[l]]
+            mm_keys = [x for x in mm_keys if x not in qm_list[k]]
 
         # Next, we will convert those keys into systems.
         qmsys = []
-        for l in range(0, len(cutoffs)):
+        for j in range(0, len(cutoffs)):
             qmsys.append(System())
-            for k in qm_list[l]:
-                qmsys[l][k] = deepcopy(system[k])
+            for k in qm_list[j]:
+                qmsys[j][k] = deepcopy(system[k])
         mmsys = System()
         for k in mm_keys:
             mmsys[k] = deepcopy(system[k])
@@ -563,8 +539,8 @@ class BigDFTool(object):
         if link_atoms:
             # One big system to add the link atoms.
             mergesys = System()
-            for l in range(0, len(cutoffs)):
-                for fragid, frag in qmsys[l].items():
+            for k in range(0, len(cutoffs)):
+                for fragid, frag in qmsys[k].items():
                     mergesys[fragid] = frag
             linksub = self.generate_link_atoms(system, mergesys, log, kxs)
 
@@ -572,16 +548,15 @@ class BigDFTool(object):
             for fragid, frag in linksub.items():
                 for at in frag:
                     if at.is_link:
-                        for l in range(0, len(cutoffs)):
-                            if fragid in qmsys[l]:
-                                qmsys[l][fragid] += [at]
+                        for k in range(0, len(cutoffs)):
+                            if fragid in qmsys[k]:
+                                qmsys[k][fragid] += [at]
                                 break
 
         return qmsys, mmsys
 
     def create_qmmm_system(self, system, log, target, cutoff,
-                           criteria="bondorder", link_atoms=False,
-                           kxs=None):
+                           criteria="bondorder", link_atoms=False, kxs=None):
         """
         Creates a system suitable for QM/MM calculations.
 
@@ -601,7 +576,8 @@ class BigDFTool(object):
           (System): the QM region.
           (System): the MM region.
         """
-        from BigDFT.Fragments import System, pairwise_distance
+        from BigDFT.Systems import System
+        from BigDFT.Fragments import pairwise_distance
         from copy import deepcopy
 
         qmsys = System()
@@ -670,8 +646,7 @@ class BigDFTool(object):
           (dict): a dictionary of dictionaries, mapping the bond order of each
           fragment in fraglist1 to each fragment in fraglist2.
         """
-        from numpy import trace
-
+        from scipy.sparse import csr_matrix, csc_matrix
         # Get the metadata
         if kxs is None:
             kxs = self.get_matrix_kxs(log)
@@ -679,32 +654,11 @@ class BigDFTool(object):
         if frag_indices is None:
             frag_indices = self.get_frag_indices(sys, log)
 
-        kxst = kxs.T
-            smat2 = kxs[idx1, :]
-
         slist1 = sorted(fraglist1, key=lambda x: min(frag_indices[x]))
         slist2 = sorted(fraglist2, key=lambda x: min(frag_indices[x]))
-        #        smat2 = smat1[idx2, :]
-        #        bond_orders[fragid1][fragid2] = sum(x**2 for x in smat2.data)
-
-        # # Double loop over the pairs to compute.
-        # bond_orders = {}
-        # for fragid1 in slist1:
-        #     bond_orders[fragid1] = {}
-        #     idx1 = frag_indices[fragid1]
-        #     smat1 = kxs[:, idx1].todense()
-        #     smat2 = kxst[:, idx1].todense()
-        #
-        #     for fragid2 in slist2:
-        #         idx2 = frag_indices[fragid2]
-        #         smat12 = 0.5*smat1[idx2, :]
-        #         smat21 = 0.5*smat2[idx2, :]
-        #
-        #         smat3 = smat21.dot(smat12.T)
-        #         bond_orders[fragid1][fragid2] = trace(smat3)
-
         bond_orders = units_quadratic_traces(slist1, slist2, frag_indices,
-                                             kxs, kxst, 0.5, 0.5)
+                                             csc_matrix(kxs),
+                                             csr_matrix(kxs), 0.5, 0.5)
 
         return bond_orders
 
@@ -729,6 +683,7 @@ class BigDFTool(object):
         Returns:
           (float): the projected energy.
         """
+        from scipy.sparse import csr_matrix, csc_matrix
         # Get the metadata
         if kxs is None:
             kxs = self.get_matrix_kxs(log)
@@ -738,24 +693,10 @@ class BigDFTool(object):
         if frag_indices is None:
             frag_indices = self.get_frag_indices(sys, log)
 
-        # Double loop over the pairs to compute.
-        # interaction_energy = {}
-        # for fragid1 in fraglist1:
-        #     interaction_energy[fragid1] = {}
-        #     idx1 = frag_indices[fragid1]
-        #     lmat1 = sinvh[:, idx1]
-        #     rmat1 = kxs[idx1, :]
-        #
-        #     for fragid2 in fraglist2:
-        #         idx2 = frag_indices[fragid2]
-        #         lmat2 = lmat1[idx2, :]
-        #         # This transpose is required because S^-1H is not symmetric.
-        #         rmat2 = rmat1[:, idx2].T
-        #         interaction_energy[fragid1][fragid2] = \
-        #             sum((lmat2.multiply(rmat2)).data)
-
         interaction_energy = units_quadratic_traces(fraglist1, fraglist2,
-                                                    frag_indices, sinvh, kxs)
+                                                    frag_indices,
+                                                    csc_matrix(sinvh),
+                                                    csr_matrix(kxs))
         return interaction_energy
 
     def fragment_population(self, sys, fragid, log, kxs=None):
@@ -775,7 +716,7 @@ class BigDFTool(object):
           (float): the amount of charge on a fragment.
         """
         from numpy import trace
-        from BigDFT.Fragments import System
+        from BigDFT.Systems import System
 
         if kxs is None:
             kxs = self.get_matrix_kxs(log)
@@ -884,6 +825,8 @@ class BigDFTool(object):
         Returns:
           (dict): for each fragment id, what is the purity value.
         """
+        from scipy.sparse import csc_matrix
+
         # Handle the optional parameters
         if frag_list is None:
             working_sys = system
@@ -902,7 +845,7 @@ class BigDFTool(object):
         charges = {}
         for fragid, frag in working_sys.items():
             charges[fragid] = sum(x.nel for x in frag)
-        purity_array = _compute_purity_values(kxs, charges, fidx)
+        purity_array = _compute_purity_values(csc_matrix(kxs), charges, fidx)
 
         # Set the purity values of the system
         for fragid in working_sys:
@@ -972,6 +915,61 @@ class BigDFTool(object):
         mat = coo_matrix((vals, (rows, cols)), shape=(ntmb, nfvctr))
 
         return csc_matrix(mat), evals
+
+    def update_purity_and_bo(self, mapping, purity, bo, charges):
+        """
+        When merging fragments together, you will need to update the bond
+        orders and purity values. This can be done by using
+        `run_compute_purity` and `compute_bond_orders`, but this process is
+        potentially slow. In this function, we use the old bond orders and
+        purity values for update, which is much faster.
+
+        Arguments:
+            mapping (dict): a dictionary where the keys are the new fragments
+              and the values are a list of old fragments that make up this
+              new fragment.
+            purity (dict): the old purity values of each fragment.
+            bo (dict): the old bond orders of each fragment.
+            charges (dict): the charges of each fragment (the sum of the
+              number of electrons).
+
+        Returns:
+            (dict, dict): the new purity and bond order values.
+        """
+        # Purity loop
+        new_purity = {}
+        for f in mapping:
+            new_purity[f] = 0
+            old = mapping[f]
+
+            # Sum the bond orders
+            for o1 in old:
+                for o2 in old:
+                    if o1 != o2:
+                        new_purity[f] += bo[o1][o2]
+
+            # Sum the un-normalized atomic purity values
+            for o1 in old:
+                new_purity[f] += purity[o1] * charges[o1] / 2.0
+
+            # Normalize
+            new_charge = sum([charges[x] for x in old])
+            new_purity[f] *= 2 / new_charge
+
+        # Bond order loop
+        new_bo = {}
+        for f1 in mapping:
+            old1 = mapping[f1]
+            new_bo[f1] = {}
+            for f2 in mapping:
+                old2 = mapping[f2]
+                new_bo[f1][f2] = 0
+
+                for o1 in old1:
+                    for o2 in old2:
+                        new_bo[f1][f2] += bo[o1][o2]
+
+        return new_purity, new_bo
 
     def get_matrix_kxs(self, log):
         """
@@ -1097,54 +1095,6 @@ class BigDFTool(object):
         sinvh.validate()
 
         return csc_matrix(mmread(spillfile))
-
-    # def get_matrix_sinvh(self, log):
-    #     """
-    #     Computes the matrix S^{-1}*H, the mulliken version of the spillage
-    #     matrix, and loads it into memory.
-    #
-    #     log (Logfile): instance of a Logfile class
-    #
-    #     Returns:
-    #       (scipy.sparse.csc_matrix): the matrix S^{-1}*H
-    #     """
-    #     from os.path import join, isfile
-    #     from BigDFT.Spillage import serial_compute_spillagebase
-    #     from scipy.sparse import csc_matrix
-    #     from scipy.io import mmread, mmwrite
-    #
-    #     # Define the input files.
-    #     data_dir = _get_datadir(log)
-    #     sfile = join(data_dir, "overlap_sparse.txt")
-    #     hfile = join(data_dir, "hamiltonian_sparse.txt")
-    #     spillfile = join(data_dir, "sinvh.mtx")
-    #
-    #     if isfile(spillfile):
-    #         return csc_matrix(mmread(spillfile))
-    #
-    #     # Convert to text format if necessary
-    #     if log.log["lin_general"]["output_mat"] == 4:
-    #         for fname in ["overlap_sparse.txt", "hamiltonian_sparse.txt"]:
-    #             infile = join(data_dir, fname.replace(".txt", ".mpi"))
-    #             outfile = join(data_dir, fname)
-    #             if not isfile(outfile):
-    #                 self.convert_matrix_format(conversion="binary_to_bigdft",
-    #                                           infile=infile, outfile=outfile)
-    #
-    #     # First convert to ccs matrix format
-    #     soutfile = join(data_dir, "overlap_sparse.ccs")
-    #     if not isfile(soutfile):
-    #         self.convert_matrix_format(conversion="bigdft_to_ccs",
-    #                                    infile=sfile, outfile=soutfile)
-    #     houtfile = join(data_dir, "hamiltonian_sparse.ccs")
-    #     if not isfile(houtfile):
-    #         self.convert_matrix_format(conversion="bigdft_to_ccs",
-    #                                    infile=hfile, outfile=houtfile)
-    #     # Then compute with python
-    #     sinvh = serial_compute_spillagebase(soutfile, houtfile)
-    #     mmwrite(spillfile, sinvh)
-    #
-    #     return sinvh
 
     def _get_matrix(self, name, log):
         from os.path import join, isfile
@@ -1306,9 +1256,10 @@ def superunits_purities(bo, pv, q_units, superunits, q_superunits):
         purities[fragid] = purity
     return purities
 
+
 def units_quadratic_traces(unitlist1, unitlist2, frag_indices, mat1, mat2,
                            a1=1.0, a2=1.0):
-    from numpy import trace
+    from numpy import einsum
     # Double loop over the pairs to compute.
     interaction = {}
     for fragid1 in unitlist1:
@@ -1319,10 +1270,21 @@ def units_quadratic_traces(unitlist1, unitlist2, frag_indices, mat1, mat2,
 
         for fragid2 in unitlist2:
             idx2 = frag_indices[fragid2]
-            lmat2 = a1*lmat1[idx2, :]  # smat12
-            # This transpose is required because S^-1H is not symmetric.
-            rmat2 = a2*rmat1[:, idx2]  # smat21.T
-            interaction[fragid1][fragid2] = trace(lmat2.dot(rmat2))
+
+            # Optimization for the case where the indices are consecutive
+            # values.
+            sidx2 = sorted(idx2)
+            mindx = min(sidx2)
+            maxdx = max(sidx2)
+            if len(sidx2) == maxdx - mindx + 1:
+                lmat2 = lmat1[mindx:maxdx+1, :]  # smat12
+                rmat2 = rmat1[:, mindx:maxdx+1]  # smat21.T
+            else:
+                lmat2 = lmat1[idx2, :]  # smat12
+                rmat2 = rmat1[:, idx2]  # smat21.T
+
+            interaction[fragid1][fragid2] = a1*a2*einsum("ij,ji->", lmat2,
+                                                         rmat2)
     return interaction
 
 
