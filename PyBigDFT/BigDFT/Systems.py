@@ -233,7 +233,9 @@ class System(MutableMapping):
                 tuplek = "FRAG:"+str(i)
             else:
                 additional_list = fragment_mapping[fragid]
-                if len(additional_list) == 0:
+                if not isinstance(additional_list, list):
+                    tuplek = additional_list
+                elif len(additional_list) == 0:
                     tuplek = fragid
                 else:
                     # tuplek = (fragid, ) + tuple((f for f in additional_list))
@@ -462,8 +464,8 @@ def system_from_log(log, fragmentation=None):
     name = log.log.get('run_name', 'FULL') + ':0'
 
     full_system = System()
-    if "posinp" in log.log:
-        posinp = log.log['posinp']
+    posinp = log.log.get('posinp')
+    if "posinp" is not None and not isinstance(posinp, str):
         full_system[name] = Fragment(posinp=posinp)
     else:
         full_system[name] = Fragment(astruct=log.astruct)

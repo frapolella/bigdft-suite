@@ -37,8 +37,11 @@ def load(archive, serialization_version=None, options={}):
     sys.set_qm_run(join(tmpdir, 'log.yaml'))
     for version, attrs in BioSystemSerialization.cached_attributes.items():
         if serialization_version is not None:
-            if not _version_is_compatible(serialization_version, version):
-                continue
+            desired = serialization_version
+        else:
+            desired = BioSystemSerialization.version
+        if not _version_is_compatible(desired, version):
+            continue
         for attr in attrs:
             f = open(join(tmpdir, attr+'.json'), 'r')
             value = json.load(f)
@@ -89,7 +92,7 @@ class BioSystemSerialization():
         biosys (BioSystem): a instance of the Biosystem class
     """
 
-    version = '2.0'  #: version of the serialization
+    version = '1.1'  #: version of the serialization
     cached_attributes = {'1.0': {'purities': 'purities',
                                  'fragindices': 'frag_indices',
                                  'pairwise_BO': 'bond_orders',
@@ -576,7 +579,7 @@ class BioSystem(System):
         import numpy as np
         from os import path
         from BigDFT.Logfiles import Logfile
-        from Fragments import system_from_log
+        from Systems import system_from_log
         # path of the logfile
         self.logfile_path = path.abspath(log)
         self.logfile = Logfile(log)
@@ -928,6 +931,8 @@ class BioSystem(System):
             colorcode = 'Greens'
         elif criteria == 'purity':
             colorcode = 'Greys'
+        else:
+            colorcode = 'html'
         return colorcode
 
     def fragment_values(self, criteria=None):
@@ -1271,6 +1276,9 @@ class BioSystemPopulation(BioSystem):
                      'weight': weigth of the sample in the population }
        representative (str): label of the system representative of
            the population
+       to_evaluate(dict) : dictionary of functions to be employed to
+           evaluate at the creation of a population.
+           They must provide a quantity that is related to a system.
        **kwargs: arguments to be passed at the loading of the system
     """
     def __new__(cls, systems, representative, **kwargs):
@@ -1280,33 +1288,52 @@ class BioSystemPopulation(BioSystem):
         sys.__class__ = BioSystemPopulation
         return sys
 
-    def __init__(self, systems, representative, **kwargs):
+    def __init__(self, systems, representative, to_evaluate=None, **kwargs):
         from Stats import Population
         self.populations_items = ['charge', 'dipole', 'purity']
         self.populations = {key: Population(
             labels=self.fragment_names) for key in self.populations_items}
+        self.extra_populations = {}
+        if to_evaluate is not None:
+            for label, func in to_evaluate.items():
+                self._extra_population(label, func)
         self.systems = systems
         self._fill_populations(**kwargs)
 
     def _fill_populations(self, **kwargs):
-        from futile.Utils import merge_two_dicts
+        from futile.Utils import merge_two_dicts, write
         for label, args in self.systems.items():
+            wg = args.get('weight', 1.0)
+            write(str(label) + ':  # weight='+str(wg))
             sys = _get_system(**merge_two_dicts(args, kwargs))
             for pop_label, pop in self.populations.items():
                 of = pop_label
+                write('  - ' + str(pop_label))
                 array = sys.fragment_values(
-                                   of) if isinstance(of, str) else of(sys)
+                    of) if of not in self.extra_populations else \
+                    self.extra_populations[of](sys)
                 data = reorder(array, sys, self)
-                pop.append(data, args.get('weight', 1.0), label)
+                pop.append(data, wg, label)
+
+    def _extra_population(self, label, func):
+        from Stats import Population
+        self.populations[label] = Population()
+        self.populations_items.append(label)
+        self.extra_populations[label] = func
 
     def fragment_values(self, criteria):
-        return {'field_vals': self.populations[criteria].mean,
-                'errors': self.populations[criteria].std}
+        if criteria is None:
+            return None
+        else:
+            return {'field_vals': self.populations[criteria].mean,
+                    'errors': self.populations[criteria].std}
 
     def colordict(self, field_vals=None, **kwargs):
         if field_vals is None:
             field_vals = self.fragment_values(
-                criteria=kwargs.get('color_by'))['field_vals']
+                criteria=kwargs.get('color_by'))
+            if field_vals is not None:
+                field_vals = field_vals['field_vals']
         return super(BioSystemPopulation, self).colordict(
             field_vals=field_vals, **kwargs)
 
