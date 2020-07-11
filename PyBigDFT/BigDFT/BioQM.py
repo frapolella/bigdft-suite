@@ -354,7 +354,8 @@ class Graph():
         mx = np.max(self.edge_weights)
         self.edge_weights[wh] = mx
 
-    def display(self, colors=None, edge_colorcode='Reds'):
+    def display(self, colors=None, edge_colorcode='Reds', axs=None,
+                **kwargs):
         """
         Draw the graph in the Kamada Kawai representation.
         Employ colors if present.
@@ -365,19 +366,30 @@ class Graph():
               selected nodes are employed
            edge_colors (list): the list of the colors that have to be employed
               for each of the edges of the node
+           axs (matplotlib.axis): the axis to draw on (optional)
+           kwargs (dict): any other argument you wish to pass to networkx.
 
         """
-        import matplotlib.pyplot as plt
         from networkx import draw_kamada_kawai
-        fig, axs = plt.subplots(1, 1, figsize=(18, 12))
+
+        # Handle optional axis
+        if axs is None:
+            import matplotlib.pyplot as plt
+            fig, axs = plt.subplots(1, 1, figsize=(18, 12))
+
+        # Setup colors
         node_color = 'r' if colors is None else [
             colors[i] for i in self.target_nodes]
 
-        draw_kamada_kawai(self.nw, labels=self.labels, node_size=800,
-                          font_size=10, nodelist=self.target_nodes,
-                          font_family='serif', linewidths=4,
-                          font_weight='bold', alpha=0.95,
-                          ax=axs, node_color=node_color, edge_color='k')
+        # Handle kwargs
+        args = {"labels": self.labels, "node_size": 800,
+                "font_size": 10, "nodelist": self.target_nodes,
+                "font_family": 'serif', "linewidths": 4,
+                "font_weight": 'bold', "alpha": 0.95,
+                "ax": axs, "node_color": node_color, "edge_color": 'k'}
+        args.update(kwargs)
+
+        draw_kamada_kawai(self.nw, **args)
 
 
 def construct_res_tuple(res):
@@ -576,7 +588,7 @@ class BioSystem(System):
         import numpy as np
         from os import path
         from BigDFT.Logfiles import Logfile
-        from Fragments import system_from_log
+        from BigDFT.Systems import system_from_log
         # path of the logfile
         self.logfile_path = path.abspath(log)
         self.logfile = Logfile(log)
