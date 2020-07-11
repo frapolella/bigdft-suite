@@ -92,7 +92,7 @@ class BioSystemSerialization():
         biosys (BioSystem): a instance of the Biosystem class
     """
 
-    version = '1.1'  #: version of the serialization
+    version = '2.0'  #: version of the serialization
     cached_attributes = {'1.0': {'purities': 'purities',
                                  'fragindices': 'frag_indices',
                                  'pairwise_BO': 'bond_orders',
@@ -100,7 +100,7 @@ class BioSystemSerialization():
                          '1.1': {'interactions': 'interactions'},
                          '2.0': {'atomic_purities': '_atomic_purities',
                                  'atomic_BO': 'atomic_bond_orders',
-                                 'atomic_interactions': '_atomic_interactions',
+                                 'atomic_interactions': 'atomic_interactions',
                                  'cached_refragment': '_cached_refragment'}}
 
     def __init__(self, biosys):
@@ -740,10 +740,8 @@ class BioSystem(System):
         return self._pairwise_BO
 
     @property
-    def interactions(self):
-        from PostProcessing import superunits_quadratic_quantities
-        if not hasattr(self, '_atomic_interactions') and \
-           not hasattr(self, '_interactions'):
+    def atomic_interactions(self):
+	if not hasattr(self, '_atomic_interactions'):
             atoms = [i for i in range(len(self.atomic_system))]
             self._atomic_interactions = \
                 self.bigdft_tool.fragment_interaction_energy(
@@ -751,8 +749,15 @@ class BioSystem(System):
                      self.logfile, kxs=self.ks_matrix,
                      frag_indices=self.atomic_frag_indices,
                      sinvh=self.sinvh_matrix)
-            self._interactions = superunits_quadratic_quantities(
-                                 self._atomic_interactions,
+	return self._atomic_interactions  
+
+    @property
+    def interactions(self):
+        from PostProcessing import superunits_quadratic_quantities
+        if not hasattr(self, '_atomic_interactions') and \
+           not hasattr(self, '_interactions'):
+           self._interactions = superunits_quadratic_quantities(
+                                 self.atomic_interactions,
                                  self.atomic_lookup)
         elif not hasattr(self, '_interactions'):
             self._interactions = self.bigdft_tool.fragment_interaction_energy(
