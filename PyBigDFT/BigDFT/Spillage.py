@@ -76,6 +76,16 @@ class MatrixMetadata:
         return frag_indices
 
 
+def _get_csc(filename):
+    from scipy.sparse import csc_matrix
+    from scipy.io import mmread
+
+    if '.mtx' in filename:
+        return csc_matrix(mmread(filename))
+    else:
+        return read_ccs(filename)
+
+
 def serial_compute_puritybase(sfile, dfile):
     """
     This routine computes the matrix K*S using python.
@@ -83,15 +93,17 @@ def serial_compute_puritybase(sfile, dfile):
     You will need this for computing the purity values.
 
     Args:
-     sfile (str): the file name of the overlap matrix. Must be in ccs format
-     dfile (str): the file name of the density kernel. Must be in ccs format
+     sfile (str): the file name of the overlap matrix.
+         Must be in ccs of mtx format.
+     dfile (str): the file name of the density kernel.
+         Must be in ccs of mtx format.
 
     Returns:
       (scipy.sparse.csc, scipy.sparse.csc): K*S
     """
     # Read from file
-    smat = read_ccs(sfile)
-    dmat = read_ccs(dfile)
+    smat = _get_csc(sfile)
+    dmat = _get_csc(dfile)
 
     return dmat.dot(smat)
 
@@ -103,15 +115,17 @@ def serial_compute_spillagebase(sfile, hfile):
     You will need this for computing the spillage values.
 
     Args:
-     sfile (str): the file name of the overlap matrix. Must be in ccs format.
-     hfile (str): the file name of the hamiltonian Must be in ccs format
+     sfile (str): the file name of the overlap matrix.
+         Must be in ccs of mtx format.
+     hfile (str): the file name of the hamiltonian.
+         Must be in ccs of mtx format.
 
     Returns:
-      (scipy.sparse.csc, scipy.sparse.csc): K*S
+      (scipy.sparse.csc, scipy.sparse.csc): Sinverse * H
     """
     # Read from file
-    smat = read_ccs(sfile)
-    hmat = read_ccs(hfile)
+    smat = _get_csc(sfile)
+    hmat = _get_csc(hfile)
 
     # Invert
     sinvmat = invert_ccs(smat)

@@ -51,7 +51,7 @@ class InlineVisualizer():
         """
         from BigDFT.IO import write_pdb, write_xyz
         try:
-            from io import StringIO
+            from io import BytesIO as StringIO
         except ImportError:
             from StringIO import StringIO
 

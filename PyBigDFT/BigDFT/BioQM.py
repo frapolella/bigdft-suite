@@ -564,8 +564,8 @@ class BioSystem(System):
         # identify the fragments that are unmatched either in the residues or
         # in the sequence
         self.unmatched_fragments = [frag for frag, lett in zip(
-            self.fragment_names, self.fragment_letters) if lett == 'X'
-            or lett == 'None' or lett is None]
+            self.fragment_names, self.fragment_letters) if lett == 'X' or
+            lett == 'None' or lett is None]
 
     def set_qm_run(self, log):
         """
@@ -645,7 +645,7 @@ class BioSystem(System):
                     ifrag += len(ch)
                 if not found:
                     jfrag = self.unmatched_fragments.index(frag)
-                self._fragment_ids[frag] = jfrag
+                self._fragment_ids[frag] = jfrag + ifrag
         return self._fragment_ids
 
     @property
@@ -839,9 +839,10 @@ class BioSystem(System):
 
         G.display(colors=[colord[i] for i in self.fragment_names])
 
-    def display(self, **kwargs):
+    def display(self, cartoon=False, **kwargs):
 
-        System.display(self, colordict=self.colordict(**kwargs))
+        System.display(self, colordict=self.colordict(**kwargs),
+                       cartoon=cartoon)
 
     def refragmentation_colordict(self, refrag_keys):
         """

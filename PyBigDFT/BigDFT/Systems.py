@@ -359,13 +359,14 @@ class System(MutableMapping):
 
         return mapping
 
-    def display(self, colordict=None, field_vals=None):
+    def display(self, colordict=None, field_vals=None, cartoon=False):
         """
         Display the system using the inline visualizer of Py3DMol
         """
         from Visualization import InlineVisualizer
         viz = InlineVisualizer(400, 300)
-        viz.display_system(self, colordict=colordict, field_vals=field_vals)
+        viz.display_system(self, colordict=colordict, field_vals=field_vals,
+                           cartoon=cartoon)
         return viz
 
     def set_logfile_info(self, log):

@@ -1051,10 +1051,17 @@ class BigDFTool(object):
         """
         Defines the  protocol to validate the ccs matrix file
         """
-        from os.path import join, isfile
+        from os.path import join, isfile, basename
+        from futile.Utils import Node
+
+        def more_recent_than_logfile(filename):
+            logfile = join(log.srcdir, basename(log.label))
+            return more_recent_than_parent(filename, logfile)
+
         data_dir = _get_datadir(log)
-        if isfile(join(data_dir, matrixname+'.mtx')):  # matrix market output
-            pass
+        mtxfile = join(data_dir, matrixname+'.mtx')
+        if isfile(mtxfile):  # matrix market output
+            return Node(mtxfile, valid_if=more_recent_than_logfile)
 
         if log.log["lin_general"]["output_mat"] == 4:
             mpifile = join(data_dir, matrixname+".mpi")
