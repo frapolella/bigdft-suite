@@ -471,9 +471,8 @@ class BigDFTool(object):
         dos = DoS(energies=eigvals, norm=[vals], units='AU')
         return dos
 
-    def create_layered_qmmm_system(self, system, log, target, cutoffs,
-                                   criteria="bondorder", link_atoms=False,
-                                   kxs=None):
+    def create_layered_qmmm_system(self, system, target, pairwise_bo, cutoffs,
+                                   criteria="bondorder", link_atoms=False):
         """
         Creates a multilayered system suitable for QM/MM calculations.
         For each layer, a suitable QM region is built around it.
@@ -481,7 +480,8 @@ class BigDFTool(object):
         Args:
           system (BigDFT.Fragments.System): a System class, already broken up
             into fragments.
-          log (Logfile): the Logfile of a calculation of the full system.
+          pairwise_bo (dict): pairwise bond order values between all fragments
+            in the system.
           target (str): the name of the fragment to treat as the target of
             the qm/mm run.
           cutoffs (list): a list of cutoff value for fragment interactions.
@@ -489,8 +489,6 @@ class BigDFTool(object):
           criteria (str): how to determine which atoms are included in the
             QM region. Valid choices are "bondorder" and "distance".
           link_atoms (bool): whether to generate link atoms.
-          kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
-            computed to reduce I/O time.
 
         Returns:
           (list): a list of Systems, one for each QM layer.
@@ -502,8 +500,9 @@ class BigDFTool(object):
 
         # First, we will build the layers using only keys.
         qm_list = []
-        qm, mm = self.create_qmmm_system(system, log, target, cutoffs[0],
-                                         criteria, link_atoms=False, kxs=kxs)
+        qm, mm = self.create_qmmm_system(system, target, pairwise_bo[target],
+                                         cutoffs[0], criteria,
+                                         link_atoms=False)
         qm_list.append(list(qm.keys()))
         mm_keys = list(mm.keys())
 
@@ -513,9 +512,11 @@ class BigDFTool(object):
         for k in range(1, len(cutoffs)):
             qm_list.append([])
             for subtarget in qm_list[k-1]:
-                qm, mm = self.create_qmmm_system(system, log, subtarget,
+                qm, mm = self.create_qmmm_system(system,
+                                                 subtarget,
+                                                 pairwise_bo[subtarget],
                                                  cutoffs[k], criteria,
-                                                 link_atoms=False, kxs=kxs)
+                                                 link_atoms=False)
                 qm_list[k] += qm.keys()
 
             # Remove duplicates
@@ -542,7 +543,7 @@ class BigDFTool(object):
             for k in range(0, len(cutoffs)):
                 for fragid, frag in qmsys[k].items():
                     mergesys[fragid] = frag
-            linksub = self.generate_link_atoms(system, mergesys, log, kxs)
+            linksub = self.generate_link_atoms(system, mergesys)
 
             # Insert the link atoms into the correct layers.
             for fragid, frag in linksub.items():
@@ -555,22 +556,21 @@ class BigDFTool(object):
 
         return qmsys, mmsys
 
-    def create_qmmm_system(self, system, log, target, cutoff,
-                           criteria="bondorder", link_atoms=False, kxs=None):
+    def create_qmmm_system(self, system, target, bond_order, cutoff,
+                           criteria="bondorder", link_atoms=False):
         """
         Creates a system suitable for QM/MM calculations.
 
         Args:
           system (System): a System class, already broken up into fragments.
-          log (Logfile): the Logfile of a calculation of the full system.
           target (str): the name of the fragment to treat as the target of
             the qm/mm run.
+          bond_order (dict): bond order values between the target fragment and
+            all other fragments in the system.
           cutoff (float): a cutoff value for fragment interactions.
           criteria (str): how to determine which atoms are included in the
             QM region. Valid choices are "bondorder" and "distance".
           link_atoms (bool): whether to generate link atoms.
-          kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
-            computed to reduce I/O time.
 
         Returns:
           (System): the QM region.
@@ -584,23 +584,18 @@ class BigDFTool(object):
         mmsys = deepcopy(system)
 
         if criteria == "bondorder":
-            # Compute the spillage
-            interaction = self.fragment_bond_order(
-                system, [target], system.keys(), log, kxs=kxs)
-            interaction = interaction[target]
-
             # Order the fragments by their spillage value
-            sort_spill = sorted(interaction.keys(),
-                                key=lambda x: interaction[x], reverse=True)
+            sort_spill = sorted(bond_order.keys(),
+                                key=lambda x: bond_order[x], reverse=True)
 
             # Iterate until we reach the cutoff
-            cumsum = sum(interaction.values())
+            cumsum = sum(bond_order.values())
             for key in sort_spill:
                 qmsys[key] = deepcopy(system[key])
                 del mmsys[key]
 
                 # check cutoff
-                cumsum -= interaction[key]
+                cumsum -= bond_order[key]
                 if cumsum < cutoff:
                     break
 
@@ -616,9 +611,7 @@ class BigDFTool(object):
             raise ValueError("Criteria must be either distance or bondorder")
 
         if link_atoms:
-            if not kxs:
-                kxs = self.get_matrix_kxs(log)
-            qmsys = self.generate_link_atoms(system, qmsys, log, kxs)
+            qmsys = self.generate_link_atoms(system, qmsys)
 
         return qmsys, mmsys
 
@@ -733,7 +726,7 @@ class BigDFTool(object):
 
         return sum(x.nel for x in sys[fragid]) - trace(smat.todense())
 
-    def generate_link_atoms(self, fullsys, subsys, log, kxs=None, distcut=6.0):
+    def generate_link_atoms(self, fullsys, subsys, distcut=6.0):
         """
         This routine adds link atoms to a subsystem based on the bond
         order of a full system. Link atom positions are automatically adjusted
@@ -744,9 +737,6 @@ class BigDFTool(object):
             is embedded into.
           subsys (BigDFT.Fragments.System): the embedded system which needs
             link atoms.
-          log (BigDFT.Logfiles.Logfile): the log describing a calculation.
-          kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
-            computed to reduce I/O time.
           distcut (float): this cutoff is the largest distance value we expect
             allow a bond to be.
 
@@ -759,9 +749,6 @@ class BigDFTool(object):
 
         # Bond lengths for link atoms.
         bond_lengths = {"C": 2.0598, "N": 1.90862, "O": 1.81414}
-
-        if kxs is None:
-            kxs = self.get_matrix_kxs(log)
 
         if fullsys.conmat is None:
             raise ValueError("Generating link atoms requires connectivity"

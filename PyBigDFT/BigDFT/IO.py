@@ -117,8 +117,11 @@ def reorder_fragments(frags):
     chs = {}
     for frag in frags:
         chres, num = frag.split(':')
-        ch, res = chres.split('-')
-        chs.setdefault(ch, {})[int(num)] = frag
+        if "-" in chres:
+            ch, res = chres.split('-')
+            chs.setdefault(ch, {})[int(num)] = frag
+        else:
+            chs.setdefault("A", {})[int(num)] = frag
     lis = []
     for ch in sorted(chs.keys()):
         for fr in sorted(chs[ch].keys()):
@@ -171,8 +174,8 @@ def write_pdb(system, ofile):
             line[30:38] = pos[0].rjust(8)  # X COORDINATE
             line[38:46] = pos[1].rjust(8)  # Y COORDINATE
             line[46:54] = pos[2].rjust(8)  # Z COORDINATE
-            line[54:60] = " 1.00 "  # OCCUPANCY
-            line[60:66] = " 0.00 "  # TEMPERATURE
+            line[55:61] = " 1.00 "  # OCCUPANCY
+            line[61:67] = " 0.00 "  # TEMPERATURE
             line[72:76] = " B  "  # SEGMENT IDENTIFIER
             line[76:78] = at.sym.rjust(2)  # ELEMENT SYMBOL
             line[78:80] = "  "  # CHARGE
