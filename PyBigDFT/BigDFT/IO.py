@@ -119,9 +119,13 @@ def reorder_fragments(frags):
         chres, num = frag.split(':')
         if "-" in chres:
             ch, res = chres.split('-')
-            chs.setdefault(ch, {})[int(num)] = frag
         else:
-            chs.setdefault("A", {})[int(num)] = frag
+            ch = 'A'
+        subch = chs.setdefault(ch, {})
+        if int(num) in subch:
+            return frags  # reordering not possible - incoherent fragments
+        else:
+            subch[int(num)] = frag
     lis = []
     for ch in sorted(chs.keys()):
         for fr in sorted(chs[ch].keys()):
