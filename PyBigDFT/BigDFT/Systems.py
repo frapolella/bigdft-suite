@@ -296,32 +296,7 @@ class System(MutableMapping):
                 if idx >= 0:
                     at.set_force(list(forces[idx].values())[0])
 
-    def write_fragfile(self, filename, logfile):
-        """
-        Write out the file needed as input to the fragment analysis routine.
-
-        Args:
-          filename (str): name of the file to write to.
-          logfile (Logfiles.Logfile): the log file this calculation is based
-            on (to ensure a matching order of atoms).
-        """
-        from yaml import dump
-
-        # Extract the indices
-        mp = logfile.electrostatic_multipoles
-        lookup = self.compute_matching(mp["values"])
-        outlist = []
-        for fragid, frag in self.items():
-            outlist.append([])
-            for i, at in enumerate(frag):
-                idx = lookup[fragid][i]
-                outlist[-1].append(idx + 1)
-
-        # Write
-        with open(filename, "w") as ofile:
-            dump(outlist, ofile)
-
-    def compute_matching(self, atlist, shift=None):
+    def compute_matching(self, atlist, shift=None, check_matching=False):
         """
         Frequently we are passed a list of atom like objects from which we
         need to extract data and assign it to a system. However, a system
@@ -333,6 +308,8 @@ class System(MutableMapping):
           atlist (list): a list of atom like objects.
           shift (list): if the positions in atlist are shifted by some constant
             vector you can specify that here.
+          check_matching (bool): if set to True, this will raise an error
+            if we can't match all of the atoms in the system.
 
         Returns:
           (dict): a mapping from a system to indices in the atom list. If
@@ -355,6 +332,8 @@ class System(MutableMapping):
             for at in frag:
                 atpos = array(at.get_position("bohr"))
                 ndist, nearest = tree.query(atpos)
+                if check_matching and ndist > 0.01:
+                    raise ValueError("Unable to match atom" + str(dict(at)))
                 mapping[fragid].append(nearest)
 
         return mapping
