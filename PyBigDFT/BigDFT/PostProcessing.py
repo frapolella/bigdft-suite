@@ -995,7 +995,7 @@ class BigDFTool(object):
         Defines a quantity that can be derived from the ccs files
         in the files list. Requires the generator function.
         """
-        from futile.Utils import Node
+        from futile.Utils import Node, more_recent_than_parent
         from os.path import join, basename
 
         def more_recent_than_logfile(filename):
@@ -1038,18 +1038,13 @@ class BigDFTool(object):
         """
         Defines the  protocol to validate the ccs matrix file
         """
-        from os.path import join, isfile, basename
-        from futile.Utils import Node
-
-        def more_recent_than_logfile(filename):
-            logfile = join(log.srcdir, basename(log.label))
-            return more_recent_than_parent(filename, logfile)
+        from os.path import join, isfile
+        from futile.Utils import Node, non_null_size
 
         data_dir = _get_datadir(log)
         mtxfile = join(data_dir, matrixname+'.mtx')
         if isfile(mtxfile):  # matrix market output
-            return Node(mtxfile, valid_if=more_recent_than_logfile)
-
+            return Node(mtxfile, valid_if=non_null_size)
         if log.log["lin_general"]["output_mat"] == 4:
             mpifile = join(data_dir, matrixname+".mpi")
         else:
@@ -1152,19 +1147,8 @@ class BigDFTool(object):
         _system_command(command, option_line_generator(**kwargs))
 
 
-def non_null_size(filename):
-    from os.path import getsize, isfile
-    return isfile(filename) and getsize(filename) > 0
-
-
-def more_recent_than_parent(filename, parent):
-    from futile.Utils import file_time
-    t = file_time(parent) < file_time(filename) and non_null_size(filename)
-    return t
-
-
 def file_dependency_queue(btool, ccsfile, txtfile, mpifile=None):
-    from futile.Utils import Node
+    from futile.Utils import Node, non_null_size, more_recent_than_parent
 
     def binary_to_bigdft(node, parent):
         btool.convert_matrix_format(conversion="binary_to_bigdft",

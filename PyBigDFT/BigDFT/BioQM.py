@@ -90,9 +90,11 @@ class BioSystemSerialization():
 
     Args:
         biosys (BioSystem): a instance of the Biosystem class
+        version (str): the version of the desired serialization.
+           If absent, the default is considered.
     """
 
-    version = '2.0'  #: version of the serialization
+    version = '1.1'  #: version of the serialization
     cached_attributes = {'1.0': {'purities': 'purities',
                                  'fragindices': 'frag_indices',
                                  'pairwise_BO': 'bond_orders',
@@ -103,12 +105,14 @@ class BioSystemSerialization():
                                  'atomic_interactions': 'atomic_interactions',
                                  'cached_refragment': '_cached_refragment'}}
 
-    def __init__(self, biosys):
+    def __init__(self, biosys, version=None):
         self.files = {'posinp.pdb': biosys.structure_file_path,
                       'log.yaml': biosys.logfile_path}
 
+        self.true_version = version if version is not None else self.version
+
         for version, attributes in self.cached_attributes.items():
-            if not _version_is_compatible(self.version, version):
+            if not _version_is_compatible(self.true_version, version):
                 continue
             for attr, trueattr in attributes.items():
                 setattr(self, attr, getattr(biosys, trueattr))
@@ -144,7 +148,7 @@ class BioSystemSerialization():
 
         dictionaries = {}
         for version, attrs in self.cached_attributes.items():
-            if not _version_is_compatible(self.version, version):
+            if not _version_is_compatible(self.true_version, version):
                 continue
             dictionaries.update({att+'.json': getattr(self, att)
                                  for att in attrs})
@@ -761,7 +765,7 @@ class BioSystem(System):
                      self.logfile, kxs=self.ks_matrix,
                      frag_indices=self.atomic_frag_indices,
                      sinvh=self.sinvh_matrix)
-	return self._atomic_interactions  
+	return self._atomic_interactions
 
     @property
     def interactions(self):

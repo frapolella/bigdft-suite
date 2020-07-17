@@ -348,6 +348,7 @@ src/bindings/bigdft_cst.h
 src/geopt/Makefile
 src/tools/Makefile
 src/tools/bader/Makefile
+src/tools/dftd3/Makefile
 plugins/Makefile
 tests/Makefile
 tests/libs/Makefile

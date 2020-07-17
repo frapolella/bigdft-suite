@@ -154,6 +154,22 @@ def file_time(filename):
         return 0
 
 
+def non_null_size(filename):
+    """
+    Control if the file has nonzero size and exists
+    """
+    from os.path import getsize, isfile
+    return isfile(filename) and (getsize(filename) > 0)
+
+
+def more_recent_than_parent(filename, parent):
+    """
+    Filename should be more recent than parent
+    """
+    t = non_null_size(filename) and (file_time(parent) <= file_time(filename))
+    return t
+
+
 class Node():
     """
     An object that is associated to a queue.
