@@ -58,8 +58,8 @@ def load(archive, serialization_version=None, options={}):
 
 
 def _version_is_compatible(desired_version, present_version):
-    desired = map(int, desired_version.split('.'))
-    obtained = map(int, present_version.split('.'))
+    desired = list(map(int, desired_version.split('.')))
+    obtained = list(map(int, present_version.split('.')))
     not_ok = obtained[0] != desired[0]
     if not not_ok:
         not_ok = any([l < m for l, m in zip(desired[1:], obtained[1:])])
@@ -608,8 +608,10 @@ class BioSystem(System):
                                         fragmentation='atomic')
         rename_mapping = {'ATOM:'+str(i): i for i in range(len(atomic_system))}
         self.atomic_system = atomic_system.rename_fragments(rename_mapping)
-        self.atomic_lookup = self.compute_matching(
+        lookup = self.compute_matching(
             [x[0] for x in self.atomic_system.values()])
+        self.atomic_lookup = {x: [str(z) for z in y] for x, y in
+                              lookup.items()}
         self._cached_refragment = {}
 
     def refragment(self, cutoff=0.05):
@@ -662,27 +664,23 @@ class BioSystem(System):
 
     @property
     def purities(self):
-        from PostProcessing import superunits_purities
+        from BigDFT.PostProcessing import superunits_purities
         if not hasattr(self, '_atomic_purities') and \
            not hasattr(self, '_purities'):
             self._atomic_purities = self.bigdft_tool.run_compute_purity(
                              self.atomic_system, self.logfile,
                              kxs=self.ks_matrix,
                              frag_indices=self.atomic_frag_indices)
-            atomic_charges = {iat: at.qcharge for iat, at in
+        if not hasattr(self, '_purities'):
+            atomic_charges = {str(iat): at.qcharge for iat, at in
                               self.atomic_system.items()}
             fragment_charges = {frag: f.qcharge for frag, f in
                                 self.items()}
             self._purities = superunits_purities(self.atomic_bond_orders,
                                                  self._atomic_purities,
-                                                 atomic_charges,
+                                                 atomic_charges, 
                                                  self.atomic_lookup,
                                                  fragment_charges)
-
-        elif not hasattr(self, '_purities'):
-            self._purities = self.bigdft_tool.run_compute_purity(
-                             self, self.logfile, kxs=self.ks_matrix,
-                             frag_indices=self.frag_indices)
         return self._purities
 
     @property
@@ -741,7 +739,7 @@ class BioSystem(System):
 
     @property
     def bond_orders(self):
-        from PostProcessing import superunits_quadratic_quantities
+        from BigDFT.PostProcessing import superunits_quadratic_quantities
         if not hasattr(self, '_pairwise_BO'):
             self._pairwise_BO = superunits_quadratic_quantities(
                                 self.atomic_bond_orders, self.atomic_lookup)
@@ -753,30 +751,30 @@ class BioSystem(System):
 
     @property
     def atomic_interactions(self):
-	if not hasattr(self, '_atomic_interactions'):
+        if not hasattr(self, '_atomic_interactions'):
             atoms = [i for i in range(len(self.atomic_system))]
             self._atomic_interactions = \
                 self.bigdft_tool.fragment_interaction_energy(
-                     self.atomic_system, atoms, atoms,
-                     self.logfile, kxs=self.ks_matrix,
-                     frag_indices=self.atomic_frag_indices,
-                     sinvh=self.sinvh_matrix)
-	return self._atomic_interactions  
+                         self.atomic_system, atoms, atoms,
+                         self.logfile, kxs=self.ks_matrix,
+                         frag_indices=self.atomic_frag_indices,
+                         sinvh=self.sinvh_matrix)
+        return self._atomic_interactions
 
     @property
     def interactions(self):
-        from PostProcessing import superunits_quadratic_quantities
+        from BigDFT.PostProcessing import superunits_quadratic_quantities
         if not hasattr(self, '_atomic_interactions') and \
            not hasattr(self, '_interactions'):
-           self._interactions = superunits_quadratic_quantities(
-                                 self.atomic_interactions,
-                                 self.atomic_lookup)
-        elif not hasattr(self, '_interactions'):
             self._interactions = self.bigdft_tool.fragment_interaction_energy(
                      self, self.fragment_names, self.fragment_names,
                      self.logfile, kxs=self.ks_matrix,
                      frag_indices=self.frag_indices,
                      sinvh=self.sinvh_matrix)
+        elif not hasattr(self, '_interactions'):
+            self._interactions = superunits_quadratic_quantities(
+                                 self.atomic_interactions,
+                                 self.atomic_lookup)
         return self._interactions
 
     def fragment_distances(self, target_fragments):
@@ -1307,7 +1305,7 @@ class BioSystemPopulation(BioSystem):
         return sys
 
     def __init__(self, systems, representative, to_evaluate=None, **kwargs):
-        from Stats import Population
+        from BigDFT.Stats import Population
         self.populations_items = ['charge', 'dipole', 'purity']
         self.populations = {key: Population(
             labels=self.fragment_names) for key in self.populations_items}
@@ -1334,7 +1332,7 @@ class BioSystemPopulation(BioSystem):
                 pop.append(data, wg, label)
 
     def _extra_population(self, label, func):
-        from Stats import Population
+        from BigDFT.Stats import Population
         self.populations[label] = Population()
         self.populations_items.append(label)
         self.extra_populations[label] = func
