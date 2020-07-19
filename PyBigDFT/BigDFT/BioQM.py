@@ -66,7 +66,7 @@ def _version_is_compatible(desired_version, present_version):
     return not not_ok
 
 
-def serialize_biosystem(archive, posinp, logfile):
+def serialize_biosystem(archive, posinp, logfile, version=None):
     """
     Serialize the biosystem associated to the provided files
 
@@ -74,12 +74,13 @@ def serialize_biosystem(archive, posinp, logfile):
        archive (path): name of the archive to be employed for dumping
        posinp (path): pdbfile of the structure
        logfile (path): logfile of the structure
+       version(str): version of the serialization
     """
     system = BioSystem(posinp)
     system.set_qm_run(logfile)
     system.refragment(0.05)
     system.refragment(0.025)
-    serialization = BioSystemSerialization(system)
+    serialization = BioSystemSerialization(system, version=version)
     serialization.dump(archive)
 
 
@@ -682,7 +683,7 @@ class BioSystem(System):
                                 self.items()}
             self._purities = superunits_purities(self.atomic_bond_orders,
                                                  self._atomic_purities,
-                                                 atomic_charges, 
+                                                 atomic_charges,
                                                  self.atomic_lookup,
                                                  fragment_charges)
         return self._purities

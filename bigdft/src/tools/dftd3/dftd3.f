@@ -5,8 +5,8 @@ C S. Grimme, J. Antony, S. Ehrlich and H. Krieg
 C A consistent and accurate ab initio parameterization of density functional dispersion correction
 C (DFT-D) for the 94 elements H-Pu
 C J. Chem. Phys, 132 (2010), 154104
-C 
-C if BJ-damping is used 
+C
+C if BJ-damping is used
 C S. Grimme, S. Ehrlich and L. Goerigk, J. Comput. Chem, 32 (2011), 1456-1465.
 C
 C should be cited as well.
@@ -25,10 +25,10 @@ C GNU General Public License for more details.
 
 C For the GNU General Public License, see <http://www.gnu.org/licenses/>
 
- 
+
       program dftd3
-      implicit none             
-      integer maxat,max_elem,maxc                      
+      implicit none
+      integer maxat,max_elem,maxc
 c conversion factors
       real*8 autoang,autokcal,c6conv,autoev
       parameter (maxat   =20000)
@@ -51,26 +51,26 @@ c fixed atoms in geometry opt
 c lattice in au
       real*8 lat(3,3)
 c gradient
-      real*8,dimension(:,:), allocatable :: g      
+      real*8,dimension(:,:), allocatable :: g
       real*8 g_lat(3,3)
 c cardinal numbers of elements
-      integer,dimension(:), allocatable :: iz  
+      integer,dimension(:), allocatable :: iz
 c cut-off radii for all element pairs
       real*8 r0ab(max_elem,max_elem)
-c C6 for all element pairs 
+c C6 for all element pairs
       real*8 c6ab(max_elem,max_elem,maxc,maxc,3)
 c how many different C6 for one element
       integer mxc(max_elem)
-c C6810 
+c C6810
       real*8 c6,c8,c10
 c coordination numbers of the atoms
-      real*8,dimension(:), allocatable :: cn  
+      real*8,dimension(:), allocatable :: cn
 c covalent radii
       real*8 rcov(max_elem)
 c atomic <r^2>/<r^4> values
       real*8 r2r4(max_elem)
 c energies
-      real*8 e6, e8, e10, e12, disp, e6abc        
+      real*8 e6, e8, e10, e12, disp, e6abc
 c THE PARAMETERS OF THE METHOD (not all a "free")
       real*8 rs6, rs8, rs10, s6, s18, alp6, alp8, alp10, s42, rs18, alp
 c printout option
@@ -96,7 +96,7 @@ c R^2 distance to cutoff for CN_calculation
 c Integer for assigning only max/min cn C6 (0=normal, 1=min, 2=max)
 c local and dummy variables
       character*80 atmp,btmp,ctmp,dtmp,etmp,ftmp,func
-      character*2  esym 
+      character*2  esym
       integer i,j,k,z,nn,iat,jat,i1,i2
       integer ida(max_elem),ipot
       real*8  x,y,dispr,displ,gdsp,dum,xx(10),dum6(86)
@@ -104,7 +104,7 @@ c local and dummy variables
       logical ex,pot,fdum
       logical minc6list(max_elem),maxc6list(max_elem),minc6,maxc6
 
-c PBE0/def2-QZVP atomic values 
+c PBE0/def2-QZVP atomic values
 !      data r2r4 /
 !     .  8.0589,  3.4698, 29.0974, 14.8517, 11.8799,  7.8715,  5.5588,
 !     .  4.7566,  3.8025,  3.1036, 26.1552, 17.2304, 17.7210, 12.7442,
@@ -119,16 +119,16 @@ c PBE0/def2-QZVP atomic values
 !     . 14.5716, 15.8758, 13.8989, 12.4834, 11.4421, 10.2671,  8.3549,
 !     .  7.8496,  7.3278,  7.4820, 13.5124, 11.6554, 10.0959,  9.7340,
 !     .  8.8584,  8.0125, 29.8135, 26.3157, 19.1885, 15.8542, 16.1305,
-!     . 15.6161, 15.1226, 16.1576 /                                       
+!     . 15.6161, 15.1226, 16.1576 /
 
 
-c scale r4/r2 values of the atoms by sqrt(Z) 
+c scale r4/r2 values of the atoms by sqrt(Z)
 c sqrt is also globally close to optimum
 c together with the factor 1/2 this yield reasonable
 c c8 for he, ne and ar. for larger Z, C8 becomes too large
 c which effectively mimics higher R^n terms neglected due
 c to stability reasons
-      
+
 !  r2r4 =sqrt(0.5*r2r4(i)*dfloat(i)**0.5 ) with i=elementnumber
 !  the large number of digits is just to keep the results consistent
 !  with older versions. They should not imply any higher accuracy than
@@ -203,16 +203,16 @@ c scale and convert to au
 !      write(*,'(94(F11.8,'',''))')rcov
 !      stop
 !      do i=1,max_elem
-!         dum    =0.5*r2r4(i)*dfloat(i)**0.5   
+!         dum    =0.5*r2r4(i)*dfloat(i)**0.5
 c store it as sqrt because the geom. av. is taken
-!         r2r4(i)=sqrt(dum)                         
+!         r2r4(i)=sqrt(dum)
 !      enddo
 c init
-      echo=.true. 
+      echo=.true.
       grad=.false.
       pot =.false.
       anal=.false.
-      noabc=.true. 
+      noabc=.true.
       numgrad=.false.
       tz=.false.
       func=' none (read from parameter file)'
@@ -242,27 +242,27 @@ c set radii
 c     call rdab('~/.r0ab.dat',autoang,max_elem,r0ab)
       call setr0ab(max_elem,autoang,r0ab)
 
-c read C6 file by default from $HOME     
+c read C6 file by default from $HOME
 c     btmp='~/.c6ab.dat'
 c     inquire(file=btmp,exist=ex)
 c Muenster directory as second default
 c     if(.not.ex)btmp='/usr/qc/dftd3/c6ab.dat'
-c     call loadc6(btmp,maxc,max_elem,c6ab,mxc)         
+c     call loadc6(btmp,maxc,max_elem,c6ab,mxc)
 
-      
+
 
 c get coord filename
       call getarg(1,etmp)
       inquire(file=etmp,exist=ex)
-      if(.not.ex) call printoptions       
+      if(.not.ex) call printoptions
       ex=.false.
       ipot=0
 c options
       do i=1,iargc()
       call getarg(i,ftmp)
       if(index(ftmp,'-h')      .ne.0) call printoptions
-      if(index(ftmp,'-grad'   ).ne.0) grad=.true. 
-      if(index(ftmp,'-anal'   ).ne.0) anal=.true. 
+      if(index(ftmp,'-grad'   ).ne.0) grad=.true.
+      if(index(ftmp,'-anal'   ).ne.0) anal=.true.
       if(index(ftmp,'-noprint').ne.0) echo=.false.
       if(index(ftmp,'-abc'    ).ne.0) noabc=.false.
       if(index(ftmp,'-pbc'    ).ne.0) pbc=.true.
@@ -276,11 +276,11 @@ c options
       if(index(ftmp,'-min')    .ne.0) then
         minc6=.true.
         j=0
-        DO 
+        DO
           call getarg(i+j+1,atmp)
           if (index(atmp,'-').eq.0.and.atmp.ne.'') then
             call elem(atmp,nn)
-            if (nn.gt.max_elem.or.nn.lt.1) 
+            if (nn.gt.max_elem.or.nn.lt.1)
      .        call stoprun('Could not recognize min Element')
             minc6list(nn)=.true.
             j=j+1
@@ -292,11 +292,11 @@ c options
       if(index(ftmp,'-max')    .ne.0) then
         maxc6=.true.
         k=0
-        DO 
+        DO
           call getarg(i+k+1,atmp)
           if (index(atmp,'-').eq.0.and.atmp.ne.'') then
             call elem(atmp,nn)
-            if (nn.gt.max_elem.or.nn.lt.1) 
+            if (nn.gt.max_elem.or.nn.lt.1)
      .        call stoprun('Could not recognize max Element')
             maxc6list(nn)=.true.
             k=k+1
@@ -306,7 +306,7 @@ c options
         ENDDO
       endif
       if(index(ftmp,'-pot')    .ne.0) then
-                                      pot=.true. 
+                                      pot=.true.
                                       call getarg(i+1,atmp)
                                       call readl(atmp,xx,nn)
                                       ipot=idint(xx(1))
@@ -321,7 +321,7 @@ c options
                                       call getarg(i+1,func)
                                       ex=.true.
                                       endif
-       
+
 
 
       if(index(ftmp,'-cutoff') .ne.0) then
@@ -343,7 +343,7 @@ c     Check command line input
       endif
       do i=1,max_elem
 
-        if (minc6list(i).and.maxc6list(i)) 
+        if (minc6list(i).and.maxc6list(i))
      .    call stoprun('Unreasonable min/max input!')
 !      if (minc6list(i)) write(*,*)'min:',i
 !      if (maxc6list(i)) write(*,*)'max:',i
@@ -351,7 +351,7 @@ c     Check command line input
 c C6 hard-coded (c6ab.dat not used)
 c this is alternative to loadc6
       call copyc6(btmp,maxc,max_elem,c6ab,mxc,
-     .            minc6,minc6list,maxc6,maxc6list)   
+     .            minc6,minc6list,maxc6,maxc6list)
        cn_thr=rthr2
 
 !       write(*,*)'CN(P):',c6ab(15,15,mxc(15),1,2)
@@ -388,10 +388,10 @@ c read coordinates, either TM or xmol file
       if(n.gt.maxat) call stoprun( 'too many atoms' )
 
 
-     
+
 c the analytical E(3) grad is not available yet
 !      if(grad.and.(.not.noabc))numgrad=.true.
-     
+
 c set parameters for functionals
       if(ex) then
          call setfuncpar(func,version,tz,s6,rs6,s18,rs18,alp)
@@ -421,8 +421,8 @@ c set parameters for functionals
       write(*,*)'C.D. Sherrill, J. Phys. Chem. Lett. 7 (2016) 2197-2203'
       write(*,*)
       write(*,*)' files read :     '
-      write(*,*)trim(etmp)       
-      if(.not.ex)write(*,*)trim(dtmp)       
+      write(*,*)trim(etmp)
+      if(.not.ex)write(*,*)trim(dtmp)
       endif
 
       if(version.lt.2.or.version.gt.6)stop 'inacceptable version number'
@@ -467,7 +467,7 @@ c which atoms are present? (for printout)
          endif
       enddo
       endif
-      
+
 c output
       if (echo) then
           write(*,'(/''#               XYZ [au]  '',12x,
@@ -485,7 +485,7 @@ c output
           x=x+dum
           enddo
 c compute C8/C10 for output
-          c8 =r2r4(iz(i))**2*3.0d0*c6     
+          c8 =r2r4(iz(i))**2*3.0d0*c6
           c10=(49.0d0/40.0d0)*c8**2/c6
           dum=0.5*autoang*r0ab(z,z)
           if((version.eq.4).or.(version.eq.6))then
@@ -504,37 +504,37 @@ c compute C8/C10 for output
           write(*,'(/''molecular C6(AA) [au] = '',F12.2)')x
           if(btmp.eq.'f') then
           write(*,*)'  '
-           write(*,*)'Caution: Some coordinates fixed 
+           write(*,*)'Caution: Some coordinates fixed
      .in gradient (marked f, see above).'
           write(*,*)'  '
           endif
           if(fdum)then
           write(*,*)'Caution: Dummy atoms found and ignored.'
           endif
-   
+
       endif
 
-      
+
 c testoutput of radii
 c     do i=1,94
 c        call getc6(maxc,max_elem,c6ab,mxc,i,i,0.d0,0.0d0,c6)
-c        c8 =r2r4(i)**2*3.0d0*c6     
+c        c8 =r2r4(i)**2*3.0d0*c6
 c        write(22,*) i, sqrt(c8/c6)
 c     enddo
 c     write(22,*)
 c     do i=1,94
-c        write(22,*) i, r0ab(i,i)  
+c        write(22,*) i, r0ab(i,i)
 c     enddo
 c     stop
 
 c for global ad hoc parameters see
 c k3 in subroutine getc6, k1 and k2 in subroutine ncoord*
 c fixed or dependent ones:
-      rs8  = rs18       
+      rs8  = rs18
       rs10 = rs18
       alp6 = alp
       alp8 = alp+2.
-      alp10= alp8+2. 
+      alp10= alp8+2.
 c note: if version=4 (Becke-Johnson), a1=rs6 and a2=rs18
 c       and alp* have no meaning
 
@@ -597,7 +597,7 @@ c check if all parameters have been loaded and are resonable
             endif
             if (version.eq.2)then
               c6=c6ab(iz(jat),iz(iat),1,1,1)
-            else 
+            else
               call getc6(maxc,max_elem,c6ab,mxc,iz(iat),iz(jat),
      .                                      cn(iat),cn(jat),c6)
             endif
@@ -608,7 +608,7 @@ c check if all parameters have been loaded and are resonable
          enddo
       enddo
 
-c sanity check of read coordniates, based on covalnent radii. 
+c sanity check of read coordniates, based on covalnent radii.
 c Not omnipotent but better than nothing. S.E. 15.09.2011
 c      call checkcn(n,iz,cn,c6ab,max_elem,maxc)
       if (pbc) then
@@ -624,7 +624,7 @@ cccccccccccccc
         call  pbcedisp(max_elem,maxc,n,xyz,iz,c6ab,mxc,r2r4,r0ab,rcov,
      .     rs6,rs8,rs10,alp6,alp8,alp10,version,noabc,
      .     e6,e8,e10,e12,e6abc,lat,rthr,rep_vdw,cn_thr,rep_cn)
- 
+
       else
         call edisp(max_elem,maxc,n,xyz,iz,c6ab,mxc,r2r4,r0ab,rcov,
      .     rs6,rs8,rs10,alp6,alp8,alp10,version,noabc,rthr,cn_thr,
@@ -646,44 +646,44 @@ c     disp =-e6-e8-e10-e6abc
 c output
       if (echo) then
       if(version.lt.4)then
-      write(*,'(/10x,'' DFT-D V'',i1)') version       
+      write(*,'(/10x,'' DFT-D V'',i1)') version
       elseif(version.eq.4)then
-      write(*,'(/10x,'' DFT-D V3(BJ)'')') 
+      write(*,'(/10x,'' DFT-D V3(BJ)'')')
       elseif(version.eq.5)then
-      write(*,'(/10x,'' DFT-D V3 M'')') 
+      write(*,'(/10x,'' DFT-D V3 M'')')
       elseif(version.eq.6)then
-      write(*,'(/10x,'' DFT-D V3 M(BJ)'')') 
+      write(*,'(/10x,'' DFT-D V3 M(BJ)'')')
       endif
-      write(*,'('' DF '',a50)') func          
-      write(*,'('' parameters'')') 
+      write(*,'('' DF '',a50)') func
+      write(*,'('' parameters'')')
       if(version.eq.2)then
-         write(*,'('' s6       :'',f10.4)') s6            
-         write(*,'('' alpha6   :'',f10.4)') alp6        
+         write(*,'('' s6       :'',f10.4)') s6
+         write(*,'('' alpha6   :'',f10.4)') alp6
       endif
       if(version.eq.3)then
-         write(*,'('' s6       :'',f10.4)') s6            
-         write(*,'('' s8       :'',f10.4)') s18           
-         write(*,'('' rs6      :'',f10.4)') rs6  
-         write(*,'('' rs18     :'',f10.4)') rs18          
-         write(*,'('' alpha6   :'',f10.4)') alp6        
-         write(*,'('' alpha8   :'',f10.4)') alp8           
-         write(*,'('' k1-k3    :'',3f10.4)') k1,k2,k3     
+         write(*,'('' s6       :'',f10.4)') s6
+         write(*,'('' s8       :'',f10.4)') s18
+         write(*,'('' rs6      :'',f10.4)') rs6
+         write(*,'('' rs18     :'',f10.4)') rs18
+         write(*,'('' alpha6   :'',f10.4)') alp6
+         write(*,'('' alpha8   :'',f10.4)') alp8
+         write(*,'('' k1-k3    :'',3f10.4)') k1,k2,k3
       endif
       if((version.eq.4).or.(version.eq.6))then
-         write(*,'('' s6       :'',f10.4)') s6            
-         write(*,'('' s8       :'',f10.4)') s18           
-         write(*,'('' a1       :'',f10.4)') rs6           
-         write(*,'('' a2       :'',f10.4)') rs18          
-         write(*,'('' k1-k3    :'',3f10.4)') k1,k2,k3     
+         write(*,'('' s6       :'',f10.4)') s6
+         write(*,'('' s8       :'',f10.4)') s18
+         write(*,'('' a1       :'',f10.4)') rs6
+         write(*,'('' a2       :'',f10.4)') rs18
+         write(*,'('' k1-k3    :'',3f10.4)') k1,k2,k3
       endif
       if(version.eq.5)then
-         write(*,'('' s6       :'',f10.4)') s6            
-         write(*,'('' s8       :'',f10.4)') s18           
-         write(*,'('' rs6      :'',f10.4)') rs6  
-         write(*,'('' beta     :'',f10.4)') rs18          
-         write(*,'('' alpha6   :'',f10.4)') alp6        
-         write(*,'('' alpha8   :'',f10.4)') alp8           
-         write(*,'('' k1-k3    :'',3f10.4)') k1,k2,k3     
+         write(*,'('' s6       :'',f10.4)') s6
+         write(*,'('' s8       :'',f10.4)') s18
+         write(*,'('' rs6      :'',f10.4)') rs6
+         write(*,'('' beta     :'',f10.4)') rs18
+         write(*,'('' alpha6   :'',f10.4)') alp6
+         write(*,'('' alpha8   :'',f10.4)') alp8
+         write(*,'('' k1-k3    :'',3f10.4)') k1,k2,k3
       endif
         write(*,'('' Cutoff   :'',f10.4,'' a.u.'')') sqrt(rthr) !*autoang
         write(*,'('' CN-Cutoff:'',f10.4,'' a.u.'')')sqrt(cn_thr)!*autoang
@@ -692,29 +692,29 @@ c output
 !      endif
       write(*,*)
       if (pbc) then
-      write(*,'('' Edisp /kcal,au,eV:'',f11.4,X,f12.8,X,f11.7)') 
+      write(*,'('' Edisp /kcal,au,eV:'',f11.4,X,f12.8,X,f11.7)')
      .  disp*autokcal,disp,disp*autoev
       else
         write(*,'('' Edisp /kcal,au:'',f11.4,f12.8)') disp*autokcal,disp
       endif
       write(*,'(/'' E6    /kcal :'',f11.4)')-e6*autokcal
       if(version.gt.2)then
-      write(*,'('' E8    /kcal :'',f11.4)')-e8*autokcal 
-c     write(*,'('' E10   /kcal :'',f11.4)')-e10*autokcal 
+      write(*,'('' E8    /kcal :'',f11.4)')-e8*autokcal
+c     write(*,'('' E10   /kcal :'',f11.4)')-e10*autokcal
       if(.not.noabc)
-     .write(*,'('' E6(ABC) "   :'',2f11.6,F16.12)')-e6abc*autokcal 
-      write(*,'('' % E8        :'',f6.2)') -e8/disp/0.01         
+     .write(*,'('' E6(ABC) "   :'',2f11.6,F16.12)')-e6abc*autokcal
+      write(*,'('' % E8        :'',f6.2)') -e8/disp/0.01
       if(.not.noabc)
-     .write(*,'('' % E6(ABC)   :'',f6.2)') -e6abc/disp/0.01        
+     .write(*,'('' % E6(ABC)   :'',f6.2)') -e6abc/disp/0.01
       endif
       endif
 c this file for tmer2 read tool
 !      open(unit=1,file='.EDISP')
-!      write(1,*) disp        
+!      write(1,*) disp
 !      close(1)
 !      open(unit=87,file='.EABC')
 !
-!      write(87,*) -e6abc        
+!      write(87,*) -e6abc
 !      close(87)
 
 cccccccccccccccccccccccccc
@@ -732,7 +732,7 @@ cccccccccccccccccccccccccc
      .           autoang,rthr,cn_thr,s6,s18,disp*autokcal)
        endif !pbc
       endif !anal
- 
+
 cccccccccccccccccccccccccc
 c gradient
 cccccccccccccccccccccccccc
@@ -744,7 +744,7 @@ cccccccccccccccccccccccccc
      .           rcov,s6,s18,rs6,rs8,rs10,alp6,alp8,alp10,noabc,numgrad,
      .                 version,g,gdsp,x,g_lat,lat,rep_vdw,rep_cn,
      .                 rthr,echo,cn_thr)
- 
+
       else
         call gdisp(max_elem,maxc,n,xyz,iz,c6ab,mxc,r2r4,r0ab,rcov,
      .           s6,s18,rs6,rs8,rs10,alp6,alp8,alp10,noabc,rthr,
@@ -753,12 +753,12 @@ cccccccccccccccccccccccccc
       call cpu_time(dum2)
       if(echo)write(*,'(''gdisp time  '',f6.1)')dum2-dum1
 
- 
+
 c check if gdisp yields same energy as edisp
       dum=abs((disp-gdsp)/disp)
 !if this check gives compiler errors, replace is with a different NaN check
-      if (ISNAN(dum)) call stoprun('internal NaN-error') 
-!      if (dum/=dum) call stoprun('internal NaN-error') 
+      if (ISNAN(dum)) call stoprun('internal NaN-error')
+!      if (dum/=dum) call stoprun('internal NaN-error')
       if(dum.gt.1.d-8) then
          write(*,*) disp,gdsp
          call stoprun('internal error')
@@ -767,7 +767,7 @@ c write to energy and gradient files in TM style
       if (pbc) then
         if (echo) then
           write(*,*)'Cartesian gradient written to file dftd3_gradient.'
-          write(*,*)'Cartesian cellgradient written 
+          write(*,*)'Cartesian cellgradient written
      . to file dftd3_cellgradient. (a.u.)'
         endif !echo
         g_lat=g_lat!*autoev
@@ -871,10 +871,10 @@ c gradient test 6-7 digits should be the same
 
         deallocate(abc)
       endif !pbc
-        
+
 c test test tesc test test tesc test test tesc test test tesc test test
 c test test tesc test test tesc test test tesc test test tesc test test
-      
+
 999   deallocate(xyz,g,iz,cn)
       end Program
 
@@ -894,17 +894,17 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       write(*,*) '-pbc (periodic boundaries; reads VASP-format)'
       write(*,*) '-abc (compute E(3))'
       write(*,*) '-cnthr (neglect threshold in Bohr for CN, default=40)'
-      write(*,*) '-cutoff (neglect threshold in Bohr for E_disp, 
+      write(*,*) '-cutoff (neglect threshold in Bohr for E_disp,
      . default=95)'
-      write(*,*) '-old (DFT-D2)'         
-      write(*,*) '-zero (DFT-D3 original zero-damping)' 
-      write(*,*) '-bj   (DFT-D3 with Becke-Johnson finite-damping)' 
-      write(*,*) '-zerom (revised DFT-D3 original zero-damping)' 
-      write(*,*) '-bjm (revised DFT-D3 with Becke-Johnson damping)' 
+      write(*,*) '-old (DFT-D2)'
+      write(*,*) '-zero (DFT-D3 original zero-damping)'
+      write(*,*) '-bj   (DFT-D3 with Becke-Johnson finite-damping)'
+      write(*,*) '-zerom (revised DFT-D3 original zero-damping)'
+      write(*,*) '-bjm (revised DFT-D3 with Becke-Johnson damping)'
       write(*,*) '-tz (use special parameters for TZ-type calculations)'
       write(*,*) 'variable parameters can be read from <current-director
      .y>/.dftd3par.local'
-      write(*,*) ' or ' 
+      write(*,*) ' or '
       write(*,*) 'variable parameters read from ~/.dftd3par.<hostname>'
       write(*,*) 'if -func is used, -zero or -bj or -old is required!"'
       stop
@@ -915,10 +915,10 @@ C set parameters
 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
       subroutine setfuncpar(func,version,TZ,s6,rs6,s18,rs18,alp)
-      implicit none  
+      implicit none
       integer version
       real*8 s6,rs6,s18,alp,rs18
-      character*(*) func     
+      character*(*) func
       logical TZ
 c double hybrid values revised according to procedure in the GMTKN30 paper
 
@@ -1008,7 +1008,7 @@ c zero damping with parameters from ...
       end select
       endif
 
-c DFT-D3 with Becke-Johnson finite-damping, variant 2 with their radii 
+c DFT-D3 with Becke-Johnson finite-damping, variant 2 with their radii
 c SE: Alp is only used in 3-body calculations
       if(version.eq.4)then
       s6=1.0d0
@@ -1183,20 +1183,20 @@ c SE: Alp is only used in 3-body calculations
                 s6=0.820
 c special HF/DFT with eBSSE correction
          case ("hf/mixed")
-              rs6 =0.5607  
-              s18 =3.9027  
-              rs18=4.5622  
+              rs6 =0.5607
+              s18 =3.9027
+              rs18=4.5622
          case ("hf/sv")
-              rs6 =0.4249  
-              s18 =2.1849  
-              rs18=4.2783   
+              rs6 =0.4249
+              s18 =2.1849
+              rs18=4.2783
          case ("hf/minis")
-              rs6 =0.1702  
-              s18 =0.9841   
-              rs18=3.8506  
+              rs6 =0.1702
+              s18 =0.9841
+              rs18=3.8506
          case ("b3-lyp/6-31gd")
-              rs6 =0.5014  
-              s18 =4.0672   
+              rs6 =0.5014
+              s18 =4.0672
               rs18=4.8409
          case ("hcth120")
               rs6=0.3563
@@ -1205,10 +1205,10 @@ c special HF/DFT with eBSSE correction
 c DFTB3 old, deprecated parameters:
 !         case ("dftb3")
 !              rs6=0.7461
-!              s18=3.209 
+!              s18=3.209
 !              rs18=4.1906
 ! special SCC-DFTB parametrization
-! full third order DFTB, self consistent charges, hydrogen pair damping with 
+! full third order DFTB, self consistent charges, hydrogen pair damping with
 !         exponent 4.2
          case("dftb3")
             rs6=0.5719d0
@@ -1241,7 +1241,7 @@ c DFTB3 old, deprecated parameters:
             rs6=0.4860d0
             s18=0.0000d0
             rs18=4.5000d0
-              
+
          case DEFAULT
               call stoprun( 'functional name unknown' )
       end select
@@ -1461,27 +1461,27 @@ c DFT-D2
       alp=20.0d0
       select case (func)
          case ("b-lyp")
-              s6=1.2  
+              s6=1.2
          case ("b-p")
-              s6=1.05  
+              s6=1.05
          case ("b97-d")
-              s6=1.25 
+              s6=1.25
          case ("revpbe")
-              s6=1.25 
+              s6=1.25
          case ("pbe")
-              s6=0.75 
+              s6=0.75
          case ("tpss")
-              s6=1.0  
+              s6=1.0
          case ("b3-lyp")
-              s6=1.05 
+              s6=1.05
          case ("pbe0")
-              s6=0.6   
+              s6=0.6
          case ("pw6b95")
-              s6=0.5   
+              s6=0.5
          case ("tpss0")
-              s6=0.85  
+              s6=0.85
          case ("b2-plyp")
-              s6=0.55 
+              s6=0.55
          case ("b2gp-plyp")
               s6=0.4
          case ("dsd-blyp")
@@ -1510,12 +1510,12 @@ c DFT-D2
       rs6=0
       rs18=0
       alp =0
-! read parameter file from current directory 
+! read parameter file from current directory
       inquire(file='.dftd3par.local',exist=ex)
       if(ex)then
        write(dtmp,'(a)')'.dftd3par.local'
        open(unit=43,file=dtmp)
-         read(43,'(a)',end=10)ftmp 
+         read(43,'(a)',end=10)ftmp
          call readl(ftmp,xx,nn)
          if(nn.eq.6) then
                      s6  =xx(1)
@@ -1527,7 +1527,7 @@ c DFT-D2
          endif
  10      close(43)
       return
-      endif 
+      endif
 ! read parameter file from home directory
       call system('hostname > .tmpx')
       open(unit=43,file='.tmpx')
@@ -1535,11 +1535,11 @@ c DFT-D2
       close(43,status='delete')
       call get_environment_variable("HOME", homedir)
       write (*,*) trim(homedir)
-      write(dtmp,'(a,''/.dftd3par.'',a)')trim(homedir),trim(ftmp) 
+      write(dtmp,'(a,''/.dftd3par.'',a)')trim(homedir),trim(ftmp)
       inquire(file=dtmp,exist=ex)
       if(ex)then
          open(unit=42,file=dtmp)
-         read(42,'(a)',end=9)ftmp 
+         read(42,'(a)',end=9)ftmp
          call readl(ftmp,xx,nn)
          if(nn.eq.6) then
                      s6  =xx(1)
@@ -1561,18 +1561,18 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       subroutine edisp(max_elem,maxc,n,xyz,iz,c6ab,mxc,r2r4,r0ab,rcov,
      .           rs6,rs8,rs10,alp6,alp8,alp10,version,noabc,rthr,cn_thr,
      .           e6,e8,e10,e12,e63)
-      implicit none  
-      integer n,iz(*),max_elem,maxc,version,mxc(max_elem) 
+      implicit none
+      integer n,iz(*),max_elem,maxc,version,mxc(max_elem)
       real*8 xyz(3,*),r0ab(max_elem,max_elem),r2r4(*)
       real*8 rs6,rs8,rs10,alp6,alp8,alp10,rcov(max_elem)
       real*8 c6ab(max_elem,max_elem,maxc,maxc,3)
-      real*8 e6, e8, e10, e12, e63        
+      real*8 e6, e8, e10, e12, e63
       logical noabc
-       
+
       integer iat,jat,kat
       real*8 r,r2,r6,r8,tmp,alp,dx,dy,dz,c6,c8,c10,ang,rav
       real*8 damp6,damp8,damp10,rr,thr,c9,r42,c12,r10,c14,rthr,cn_thr
-      real*8 cn(n)                             
+      real*8 cn(n)
       real*8 r2ab(n*n),cc6ab(n*n),dmp(n*n),d2(3),t1,t2,t3,a1,a2,tmp2
       real*8 abcthr
       integer*2 icomp(n*n)
@@ -1604,7 +1604,7 @@ c           if(r2.gt.rthr) cycle
             r=sqrt(r2)
             c6=c6ab(iz(jat),iz(iat),1,1,1)
             damp6=1./(1.+exp(-alp6*(r/(rs6*r0ab(iz(jat),iz(iat)))-1.)))
-            r6=r2**3      
+            r6=r2**3
             e6 =e6+c6*damp6/r6
          enddo
       enddo
@@ -1620,7 +1620,7 @@ C DFT-D3
             dy=xyz(2,iat)-xyz(2,jat)
             dz=xyz(3,iat)-xyz(3,jat)
             r2=dx*dx+dy*dy+dz*dz
-CTHR        
+CTHR
             if(r2.gt.rthr) cycle
             r =sqrt(r2)
             tmp2=r0ab(iz(jat),iz(iat))
@@ -1628,9 +1628,9 @@ CTHR
 c damping
             if(version.eq.3)then
 C DFT-D3 zero-damp
-              tmp=rs6*rr   
+              tmp=rs6*rr
               damp6 =1.d0/( 1.d0+6.d0*tmp**alp6 )
-              tmp=rs8*rr     
+              tmp=rs8*rr
               damp8 =1.d0/( 1.d0+6.d0*tmp**alp8 )
             else
 C DFT-D3M zero-damp
@@ -1643,7 +1643,7 @@ c get C6
             call getc6(maxc,max_elem,c6ab,mxc,iz(iat),iz(jat),
      .                                    cn(iat),cn(jat),c6)
 
-            r6=r2**3      
+            r6=r2**3
             r8=r6*r2
 c r2r4 stored in main as sqrt
             c8 =3.0d0*c6*r2r4(iz(iat))*r2r4(iz(jat))
@@ -1653,10 +1653,10 @@ C DFT-D3 zero-damp
                e6=e6+c6*damp6/r6
                e8=e8+c8*damp8/r8
             endif
-C DFT-D3(BJ) or DFT-D3M(BJ)          
+C DFT-D3(BJ) or DFT-D3M(BJ)
             if((version.eq.4).or.(version.eq.6))then
 c use BJ radius
-               tmp=sqrt(c8/c6)              
+               tmp=sqrt(c8/c6)
                e6=e6+  c6/(r6+(a1*tmp+a2)**6)
                e8=e8+  c8/(r8+(a1*tmp+a2)**8)
             endif
@@ -1670,7 +1670,7 @@ c store C6 for C9, calc as sqrt
 c store R^2 for abc
               r2ab(ij)=r2
 c store for abc damping
-              dmp(ij)=(1./rr)**(1./3.) 
+              dmp(ij)=(1./rr)**(1./3.)
             endif !noabc
          enddo
       enddo
@@ -1694,7 +1694,7 @@ c           tmp=dmp(ik)*dmp(jk)*dmp(ij)
 c triple C6 coefficient (stored as sqrt)
               c9=cc6ab(ij)*cc6ab(ik)*cc6ab(jk)
 c           write(*,*) 'C9', c9
-c angular terms with law of cosines 
+c angular terms with law of cosines
 
               t1 = (r2ab(ij)+r2ab(jk)-r2ab(ik))
               t2 = (r2ab(ij)+r2ab(ik)-r2ab(jk))
@@ -1720,33 +1720,33 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       subroutine adisp(max_elem,maxc,n,xyz,iz,c6ab,mxc,r2r4,r0ab,rcov,
      .                rs6,rs8,rs10,alp6,alp8,alp10,version,autokcal,
      .                autoang,rthr,cn_thr,s6,s18,etot)
-      implicit none  
-      integer n,iz(*),max_elem,maxc,version,mxc(max_elem) 
+      implicit none
+      integer n,iz(*),max_elem,maxc,version,mxc(max_elem)
       real*8 xyz(3,*),r0ab(max_elem,max_elem),r2r4(*),s6
       real*8 rs6,rs8,rs10,alp6,alp8,alp10,autokcal,etot,s18,autoang
       real*8 c6ab(max_elem,max_elem,maxc,maxc,3),rcov(max_elem)
- 
+
       integer iat,jat,i,j,k,nbin
       real*8 R0,r,r2,r6,r8,tmp,alp,dx,dy,dz,c6,c8,c10
       real*8 damp6,damp8,damp10,r42,rr,check,rthr,cn_thr,rvdw
-      real*8 cn(n),i6,e6,e8,e10,edisp                   
+      real*8 cn(n),i6,e6,e8,e10,edisp
       real*8 dist(0:15),li(0:15,2)
       real*8 xx(500),eg(10000)
       integer grplist(500,20)
       integer grpn(20),at(n)
       integer ngrp,dash
-      integer lin, iiii, jjjj, iii, jjj, ii, jj, ni, nj 
+      integer lin, iiii, jjjj, iii, jjj, ii, jj, ni, nj
       integer iout(500)
       logical ex
       character*80 atmp
- 
+
       real*8,dimension(:,:), allocatable :: ed
       allocate(ed(n,n))
 
 
 c distance bins
-      li(0,1)=0   
-      li(0,2)=1.5 
+      li(0,1)=0
+      li(0,2)=1.5
       li(1,1)=1.5
       li(1,2)=2
       li(2,1)=2
@@ -1755,7 +1755,7 @@ c distance bins
       li(3,2)=2.6666666666
       li(4,1)=2.6666666666
       li(4,2)=3.0
-      li(5,1)=3.0          
+      li(5,1)=3.0
       li(5,2)=3.3333333333
       li(6,1)=3.3333333333
       li(6,2)=3.6666666666
@@ -1770,13 +1770,13 @@ c distance bins
       li(11,1)=5.5
       li(11,2)=6.0
       li(12,1)=6.0
-      li(12,2)=7.0           
-      li(13,1)=7.0           
-      li(13,2)=8.0           
-      li(14,1)=8.0           
-      li(14,2)=9.0           
-      li(15,1)=9.0           
-      li(15,2)=10.0          
+      li(12,2)=7.0
+      li(13,1)=7.0
+      li(13,2)=8.0
+      li(14,1)=8.0
+      li(14,2)=9.0
+      li(15,1)=9.0
+      li(15,2)=10.0
       nbin=15
 
       call ncoord(n,rcov,iz,xyz,cn,cn_thr)
@@ -1801,13 +1801,13 @@ CTHR
             r =sqrt(r2)
             R0=r0ab(iz(jat),iz(iat))
             rr=R0/r
-            r6=r2**3       
+            r6=r2**3
 
             if(version.eq.3)then
 C DFT-D3 zero-damp
-              tmp=rs6*rr   
+              tmp=rs6*rr
               damp6 =1.d0/( 1.d0+6.d0*tmp**alp6 )
-              tmp=rs8*rr     
+              tmp=rs8*rr
               damp8 =1.d0/( 1.d0+6.d0*tmp**alp8 )
             else
 C DFT-D3M zero-damp
@@ -1839,7 +1839,7 @@ C DFT-D3M zero-damp
             r42=r2r4(iz(iat))*r2r4(iz(jat))
             c8 =3.0d0*c6*r42
 c use BJ radius
-            R0=sqrt(c8/c6)              
+            R0=sqrt(c8/c6)
             rvdw=rs6*R0+rs8
             e6 =s6*autokcal*c6/(r6+rvdw**6)
             r8 =r6*r2
@@ -1888,13 +1888,13 @@ c use BJ radius
          i=i+1
          grpn(i)=j
          do k=1,j
-            grplist(k,i)=iout(k)      
+            grplist(k,i)=iout(k)
             at(grplist(k,i))=at(grplist(k,i))+1
          enddo
       endif
       goto 111
  222  continue
-      ngrp=i  
+      ngrp=i
       k=0
       do i=1,n
          if(at(i).gt.1) stop 'something is weird in file <fragment>'
@@ -1925,7 +1925,7 @@ c Implemented display of atom ranges instead of whole list of atoms
          endif
          write(*,'(i4)',advance='no') grplist(j,i)
         endif
-       enddo 
+       enddo
        if(dash.eq.1)then
         write(*,'(i4)',advance='no') grplist(j-1,i)
         dash=0
@@ -1935,7 +1935,7 @@ c Implemented display of atom ranges instead of whole list of atoms
 
 c old display list code
 c      write(*,*)'group #        atoms '
-c      do i=1,ngrp      
+c      do i=1,ngrp
 c         write(*,'(i4,3x,100i3)')i,(grplist(j,i),j=1,grpn(i))
 c      enddo
 
@@ -1964,9 +1964,9 @@ c     call prmat(6,eg,ngrp,0,'intra- + inter-group dispersion energies')
       k=0
       check=0
       do i=1,ngrp
-      do j=1,i    
+      do j=1,i
       k=k+1
-      check=check+eg(k) 
+      check=check+eg(k)
       write(*,'(5x,i4,'' --'',i4,F8.2)')i,j,eg(k)
       enddo
       enddo
@@ -1981,18 +1981,18 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       subroutine gdisp(max_elem,maxc,n,xyz,iz,c6ab,mxc,r2r4,r0ab,rcov,
      .                 s6,s18,rs6,rs8,rs10,alp6,alp8,alp10,noabc,rthr,
      .                 num,version,echo,g,disp,gnorm,cn_thr,fix)
-      implicit none  
+      implicit none
       include  'param'
 
       integer n,iz(*),max_elem,maxc,version,mxc(max_elem)
       real*8 xyz(3,*),r0ab(max_elem,max_elem),r2r4(*)
       real*8 c6ab(max_elem,max_elem,maxc,maxc,3)
       real*8 g(3,*),s6,s18,rcov(max_elem)
-      real*8 rs6,rs8,rs10,alp10,alp8,alp6,a1,a2        
+      real*8 rs6,rs8,rs10,alp10,alp8,alp6,a1,a2
       logical noabc,num,echo,fix(n)
- 
+
       integer iat,jat,i,j,kat,k
-      real*8 R0,C6,alp,R42,disp,x1,y1,z1,x2,y2,z2,rr,e6abc  
+      real*8 R0,C6,alp,R42,disp,x1,y1,z1,x2,y2,z2,rr,e6abc
       real*8 dx,dy,dz,r2,r,r4,r6,r8,r10,r12,t6,t8,t10,damp1
       real*8 damp6,damp8,damp10,e6,e8,e10,e12,gnorm,tmp1
       real*8 s10,s8,gC6(3),term,step,dispr,displ,r235,tmp2
@@ -2007,7 +2007,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       real*8 dc6,c6chk !d(C6ij)/d(r_ij)
       real*8 expterm,dcni
       real*8 dcn               !dCN(iat)/d(r_ij) is equal to
-                               !dCN(jat)/d(r_ij)     
+                               !dCN(jat)/d(r_ij)
       real*8 dc6_rest ! saves (1/r^6*f_dmp + 3*r4r2/r^8*f_dmp) for kat loop
       integer,external :: lin
       integer  linij,linik,linjk
@@ -2015,7 +2015,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       real*8 dc6i(n)       ! dE_disp/dCN(iat) in dc6i(iat)
       real*8 dc6ij(n,n)    ! saves dC6(ij)/dCN(iat)
       real*8 dc6iji,dc6ijj
-      logical abccalc(n*(n+1)/2)                        
+      logical abccalc(n*(n+1)/2)
       real*8 abcthr
       real*8 gtmp(3) ! temporary container to store iat gradient
       real*8 labc,rabc
@@ -2033,7 +2033,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
 
 
-      
+
 cNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN
       if(num) then
       if(echo)write(*,*) 'doing numerical gradient O(N^3) ...'
@@ -2043,35 +2043,35 @@ cNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN
      .     e6,e8,e10,e12,e6abc)
       disp=-s6*e6-s18*e8-e6abc
 
-      step=2.d-5     
+      step=2.d-5
 
       do i=1,n
       do j=1,3
-      xyz(j,i)=xyz(j,i)+step        
+      xyz(j,i)=xyz(j,i)+step
       call edisp(max_elem,maxc,n,xyz,iz,c6ab,mxc,r2r4,r0ab,rcov,
      .     rs6,rs8,rs10,alp6,alp8,alp10,version,noabc,rthr,cn_thr,
      .     e6,e8,e10,e12,e6abc)
       dispr=-s6*e6-s18*e8-e6abc
       rabc=e6abc
-      xyz(j,i)=xyz(j,i)-2*step      
+      xyz(j,i)=xyz(j,i)-2*step
       call edisp(max_elem,maxc,n,xyz,iz,c6ab,mxc,r2r4,r0ab,rcov,
      .     rs6,rs8,rs10,alp6,alp8,alp10,version,noabc,rthr,cn_thr,
      .     e6,e8,e10,e12,e6abc)
       displ=-s6*e6-s18*e8-e6abc
       labc=e6abc
-      g(j,i)=0.5*(dispr-displ)/step  
-      xyz(j,i)=xyz(j,i)+step        
+      g(j,i)=0.5*(dispr-displ)/step
+      xyz(j,i)=xyz(j,i)+step
       enddo
       enddo
       goto 999
       endif
 
 c this is the crucial threshold to reduce the N^3 to an
-c effective N^2. 
+c effective N^2.
 
 c      write(*,*)'rthr=',rthr,'rthr2=',rthr2,'rthr3=',rthr3
 
-      if(echo)write(*,*) 
+      if(echo)write(*,*)
 c 2222222222222222222222222222222222222222222222222222222222222222222222222
       if(version.eq.2)then
       if(echo)write(*,*) 'doing analytical gradient O(N^2) ...'
@@ -2082,12 +2082,12 @@ c 2222222222222222222222222222222222222222222222222222222222222222222222222
             dx=(xyz(1,iat)-xyz(1,jat))
             dy=(xyz(2,iat)-xyz(2,jat))
             dz=(xyz(3,iat)-xyz(3,jat))
-            r2  =dx*dx+dy*dy+dz*dz             
+            r2  =dx*dx+dy*dy+dz*dz
 c           if(r2.gt.rthr) cycle
-            r235=r2**3.5                       
+            r235=r2**3.5
             r   =dsqrt(r2)
             damp6=exp(-alp6*(r/R0-1.0d0))
-            damp1=1.+damp6           
+            damp1=1.+damp6
             c6=c6ab(iz(jat),iz(iat),1,1,1)*s6
             tmp1=damp6/(damp1*damp1*r235*R0)
             tmp2=6./(damp1*r*r235)
@@ -2100,9 +2100,9 @@ c           if(r2.gt.rthr) cycle
             g(1,iat)=g(1,iat)-gx1*c6
             g(2,iat)=g(2,iat)-gy1*c6
             g(3,iat)=g(3,iat)-gz1*c6
-            g(1,jat)=g(1,jat)-gx2*c6  
-            g(2,jat)=g(2,jat)-gy2*c6      
-            g(3,jat)=g(3,jat)-gz2*c6      
+            g(1,jat)=g(1,jat)-gx2*c6
+            g(2,jat)=g(2,jat)-gy2*c6
+            g(3,jat)=g(3,jat)-gz2*c6
             disp=disp+c6*(1./damp1)/r2**3
          enddo
       enddo
@@ -2126,7 +2126,7 @@ c zero damping
       dc6_rest=0.0d0
       kat=0
 
-      
+
       kk=0
       do iat=1,n
         do jat=1,iat-1
@@ -2140,7 +2140,7 @@ c zero damping
 !          rcovij=rcov(iz(iat))+rcov(iz(jat))
 !
 !      get_dC6_dCNij calculates the derivative dC6(iat,jat)/dCN(iat) and
-!      dC6(iat,jat)/dCN(jat). 
+!      dC6(iat,jat)/dCN(jat).
 !
           call get_dC6_dCNij(maxc,max_elem,c6ab,mxc(iz(iat)),
      .          mxc(iz(jat)),cn(iat),cn(jat),iz(iat),iz(jat),iat,jat,
@@ -2197,12 +2197,12 @@ c zero damping
               r2abc(linij)=r2
               r3abc(linij)=(r/R0)**(1.0/3.0)
             endif !noabc
-          
+
           dc6_rest=s6/r6*damp6+3.d0*s8*r42/r8*damp8
 
           disp=disp-dc6_rest*c6  ! calculate E_disp for sanity check
 !
-!          
+!
 !     saving all f_dmp/r6*dC6(ij)/dCN(i) for each atom for later
           dc6i(iat)=dc6i(iat)+dc6_rest*dc6iji
           dc6i(jat)=dc6i(jat)+dc6_rest*dc6ijj
@@ -2218,8 +2218,8 @@ c zero damping
 
 !      endif !version 3
 
-c BJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJ 
-c Becke-Johnson finite damping 
+c BJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJBJ
+c Becke-Johnson finite damping
       elseif ((version.eq.4).or.(version.eq.6)) then
       a1 =rs6
       a2 =rs8
@@ -2245,7 +2245,7 @@ c Becke-Johnson finite damping
           r42=r2r4(iz(iat))*r2r4(iz(jat))
 !
 !      get_dC6_dCNij calculates the derivative dC6(iat,jat)/dCN(iat) and
-!      dC6(iat,jat)/dCN(jat). 
+!      dC6(iat,jat)/dCN(jat).
 !
           call get_dC6_dCNij(maxc,max_elem,c6ab,mxc(iz(iat)),
      .          mxc(iz(jat)),cn(iat),cn(jat),iz(iat),iz(jat),iat,jat,
@@ -2268,7 +2268,7 @@ c Becke-Johnson finite damping
           endif !noabc
 c use BJ radius
           R0=a1*dsqrt(3.0d0*r42)+a2
- 
+
           t6=(r6+R0**6)
           t8=(r8+R0**8)
 
@@ -2302,7 +2302,7 @@ c use BJ radius
               linik=lin(iat,kat)
               linjk=lin(jat,kat)
               if(.NOT.(abccalc(linjk).AND.abccalc(linik)))cycle    !cutoff crit
-! calculating the 3body energy:              
+! calculating the 3body energy:
               r2jk=r2abc(linjk)
               r2ik=r2abc(linik)
               c9=c6abc(linij)*c6abc(linjk)*c6abc(linik)
@@ -2321,7 +2321,7 @@ c use BJ radius
               eabc=eabc+c9*angr9*fdmp
 !end of 3body energy calculation
 
-!start calculating the derivatives of each part w.r.t. r_ij   
+!start calculating the derivatives of each part w.r.t. r_ij
 
               r=dsqrt(r2ij)
               dfdmp=-2.d0*alp8*(0.75d0*rav)**(-alp8)*fdmp*fdmp
@@ -2335,7 +2335,7 @@ c use BJ radius
               tmp1=dfdmp/r*c9*angr9-dang*c9*fdmp
               drij(linij)=drij(linij)+tmp1
 
-!start calculating the derivatives of each part w.r.t. r_jk              
+!start calculating the derivatives of each part w.r.t. r_jk
               r=dsqrt(r2jk)
 
               dang=-0.375d0*(r2jk**3+r2jk**2*(r2ik+r2ij)
@@ -2343,11 +2343,11 @@ c use BJ radius
      .             -5.0*(r2ik-r2ij)**2*(r2ik+r2ij))
      .             /(r*rijk3*rav3)
 
-              drij(linjk)=drij(linjk) 
+              drij(linjk)=drij(linjk)
      .                       +dfdmp/r*c9*angr9-dang*c9*fdmp
 
 
-!start calculating the derivatives of each part w.r.t. r_ik              
+!start calculating the derivatives of each part w.r.t. r_ik
               r=dsqrt(r2abc(linik))
 
               dang=-0.375d0*(r2ik**3+r2ik**2*(r2jk+r2ij)
@@ -2385,14 +2385,14 @@ c use BJ radius
 
 
 ! After calculating all derivatives dE/dr_ij w.r.t. distances,
-! the grad w.r.t. the coordinates is calculated dE/dr_ij * dr_ij/dxyz_i       
+! the grad w.r.t. the coordinates is calculated dE/dr_ij * dr_ij/dxyz_i
       do iat=2,n
         gtmp=0.0
         do jat=1,iat-1
           linij=lin(iat,jat)
           rij=xyz(:,jat)-xyz(:,iat)
 
-         
+
           r2=sum(rij*rij)
           r=dsqrt(r2)
           if (r2.lt.cn_thr) then
@@ -2408,7 +2408,7 @@ c use BJ radius
           gtmp=gtmp+x1*rij/r
           !g(:,iat)=g(:,iat)+x1*rij/r
           g(:,jat)=g(:,jat)-x1*rij/r
-         
+
         enddo !iat
         g(:,iat)=g(:,iat)+gtmp
       enddo !jat
@@ -2426,7 +2426,7 @@ c use BJ radius
        if(fix(i))g(:,i)=0.0
       enddo
 
-       
+
 
       end subroutine gdisp
 
@@ -2509,7 +2509,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
 
 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
-C interpolate c6  
+C interpolate c6
 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
       subroutine getc6(maxc,max_elem,c6ab,mxc,iat,jat,nci,ncj,c6)
@@ -2520,7 +2520,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       real*8  c6ab(max_elem,max_elem,maxc,maxc,3)
 c the exponential is sensitive to numerics
 c when nci or ncj is much larger than cn1/cn2
-      real*8  cn1,cn2,r,rsum,csum,tmp,tmp1   
+      real*8  cn1,cn2,r,rsum,csum,tmp,tmp1
       real*8  r_save
       include 'param'
 
@@ -2543,7 +2543,7 @@ c distance
                c6mem=c6
             endif
             tmp1=exp(k3*r)
-            rsum=rsum+tmp1     
+            rsum=rsum+tmp1
             csum=csum+tmp1*c6
          endif
       enddo
@@ -2562,13 +2562,13 @@ C compute coordination numbers by adding an inverse damping function
 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
       subroutine ncoord(natoms,rcov,iz,xyz,cn,cn_thr)
-      implicit none  
+      implicit none
       include 'param'
       integer iz(*),natoms,i,max_elem
       real*8 xyz(3,*),cn(*),rcov(94),input
       real*8 cn_thr
 
-      integer iat    
+      integer iat
       real*8 dx,dy,dz,r,damp,xn,rr,rco,r2
 
       do i=1,natoms
@@ -2578,9 +2578,9 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
             dx=xyz(1,iat)-xyz(1,i)
             dy=xyz(2,iat)-xyz(2,i)
             dz=xyz(3,iat)-xyz(3,i)
-            r2=dx*dx+dy*dy+dz*dz 
-            if (r2.gt.cn_thr) cycle 
-            r=sqrt(r2)                  
+            r2=dx*dx+dy*dy+dz*dz
+            if (r2.gt.cn_thr) cycle
+            r=sqrt(r2)
 c covalent distance in Bohr
             rco=rcov(iz(i))+rcov(iz(iat))
             rr=rco/r
@@ -2595,7 +2595,7 @@ c        read(*,*),input
 c         cn(i)=input
 c      else
          cn(i)=xn
-c      endif  
+c      endif
       enddo
 
       end subroutine ncoord
@@ -2609,8 +2609,8 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       integer maxc,max_elem,maxci(max_elem)
       real*8  c6ab(max_elem,max_elem,maxc,maxc,3)
       character*(*) fname
-      character*1  atmp 
-      character*80 btmp 
+      character*1  atmp
+      character*80 btmp
 
       real*8  x,y,f,cn1,cn2,cmax,xx(10)
       integer iat,jat,i,n,l,j,k,il,iadr,jadr,nn
@@ -2621,15 +2621,15 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 c read file
       open(unit=1,file=fname)
       read(1,'(a)')btmp
- 10   read(1,*,end=11) y,iat,jat,cn1,cn2  
+ 10   read(1,*,end=11) y,iat,jat,cn1,cn2
       call limit(iat,jat,iadr,jadr)
       maxci(iat)=max(maxci(iat),iadr)
       maxci(jat)=max(maxci(jat),jadr)
-      c6ab(iat,jat,iadr,jadr,1)=y  
+      c6ab(iat,jat,iadr,jadr,1)=y
       c6ab(iat,jat,iadr,jadr,2)=cn1
       c6ab(iat,jat,iadr,jadr,3)=cn2
 
-      c6ab(jat,iat,jadr,iadr,1)=y  
+      c6ab(jat,iat,jadr,iadr,1)=y
       c6ab(jat,iat,jadr,iadr,2)=cn2
       c6ab(jat,iat,jadr,iadr,3)=cn1
 c     endif
@@ -2674,7 +2674,7 @@ C in parts due to INTEL compiler bug
 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
       subroutine setr0ab(max_elem,autoang,r)
-      implicit none  
+      implicit none
       integer max_elem,i,j,k
       real*8 r(max_elem,max_elem),autoang
       real*8 r0ab(4465)
@@ -3444,7 +3444,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
      .,  3.9809,  3.9866,  4.3329,  4.1276,  3.9782,  4.5097,  4.6769
      .,  4.5158,  4.3291,  4.3609,  4.3462,  4.3265,  4.4341
      ./)
-      
+
       k=0
       do i=1,max_elem
          do j=1,i
@@ -3461,11 +3461,11 @@ C load DFT-D2 data
 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
       subroutine loadoldpar(autoang,max_elem,maxc,c6ab,r0ab,c6)
-      implicit none  
+      implicit none
       integer max_elem,maxc
       real*8 r0ab(max_elem,max_elem)
       real*8 c6ab(max_elem,max_elem,maxc,maxc,3)
-      real*8 autoang           
+      real*8 autoang
 
       real*8 c6(86),r0(86)
       integer i,j
@@ -3535,11 +3535,11 @@ C not used
 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
       subroutine rdatpar(fname,max_elem,val)
-      implicit none             
+      implicit none
       integer max_elem
       real*8 val(max_elem)
       character*(*) fname
- 
+
       integer i
       real*8 dum1
 
@@ -3549,7 +3549,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
  502  read(142,*,end=602) i,dum1
       if(i.gt.0)then
         if(i.gt.max_elem)call stoprun('wrong cardinal number (rdatpar)')
-        val(i)=dum1         
+        val(i)=dum1
       endif
       goto 502
  602  close(142)
@@ -3569,12 +3569,12 @@ C not used
 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
       subroutine rdab(fname,autoang,max_elem,ab)
-      implicit none             
+      implicit none
       real*8 autoang
       integer max_elem
       real*8 ab(max_elem,max_elem)
       character*(*) fname
- 
+
       integer i,j
       real*8 dum1
 
@@ -3585,8 +3585,8 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       if(i.gt.0.and.j.gt.0)then
         if(i.gt.max_elem) call stoprun( 'wrong cardinal number (rdab)')
         if(j.gt.max_elem) call stoprun( 'wrong cardinal number (rdab)')
-        ab(i,j)=dum1/autoang      
-        ab(j,i)=dum1/autoang     
+        ab(i,j)=dum1/autoang
+        ab(j,i)=dum1/autoang
       endif
       goto 502
  602  close(142)
@@ -3599,7 +3599,7 @@ c redone by S.E. to avoid some input errors. Looks for $coord, ang, bohr or numb
 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
       subroutine rdcoord(fname,n,xyz,iat,fix,fdum)
-      implicit none             
+      implicit none
       interface
         subroutine parse(str,delims,args,nargs)
           character(len=*),intent(inout) :: str
@@ -3610,7 +3610,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       end interface
 
       real*8 xyz(3,*)
-      integer iat(*),n 
+      integer iat(*),n
       character*(*) fname
       logical fix(n),fdum !fix:array of fixed coordinates, fdum: whether dummy atoms exist or not, they are ignored
 
@@ -3642,7 +3642,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       endif
       if(f.lt.1.0d0) then
        call stoprun('Coordinate format not recognized!')
-      endif       
+      endif
       DO
         read(ich,'(a)',end=200)line
          if(index(line,'$redu').ne.0) exit
@@ -3650,7 +3650,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
          if(index(line,'$end' ).ne.0) exit
          call readline(line,floats,strings,cs,cf)
          if(cf.ne.3) cycle
-         call elem(strings(1),j)         
+         call elem(strings(1),j)
          if(j.eq.0) then
           fdum=.true.
           cycle !ignores dummies and unknown elements
@@ -3678,8 +3678,8 @@ c  321 FORMAT(F20.10,F20.10,F20.10,1X,A3,1X,A3,1X,A3,I3,L) !debug output
 
 
       subroutine rdatomnumber(fname,n)
-      implicit none             
-      integer n 
+      implicit none
+      integer n
       character*(*) fname
 
       real*8 floats(3),f
@@ -3709,7 +3709,7 @@ c  321 FORMAT(F20.10,F20.10,F20.10,1X,A3,1X,A3,1X,A3,I3,L) !debug output
       endif
       if(f.lt.1.0d0) then
        call stoprun('Coordinate format not recognized!')
-      endif       
+      endif
       DO
          read(ich,'(a)',end=200)line
          if(index(line,'$redu').ne.0) exit
@@ -3717,10 +3717,10 @@ c  321 FORMAT(F20.10,F20.10,F20.10,1X,A3,1X,A3,1X,A3,I3,L) !debug output
          if(index(line,'$end' ).ne.0) exit
          call readline(line,floats,strings,cs,cf)
          if(cf.ne.3) exit
-         call elem(strings(1),j)         
+         call elem(strings(1),j)
          if(j.eq.0) cycle
-         
-        
+
+
          n=n+1
       ENDDO
 
@@ -3745,10 +3745,10 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       open(unit=142,file=fname)
 
 !      write(*,*)'Gradient : ', fname
-!      write(*,*)            
+!      write(*,*)
       do i=1,nat
          write(142,'(3E22.14)')g(1:3,i)
-!         write(*,'(3D22.14)')g(1:3,i) 
+!         write(*,'(3D22.14)')g(1:3,i)
       enddo
 
       close(142)
@@ -3810,12 +3810,12 @@ c write file gradient
       read(42,'(a)')a1
       enddo
       do i=1,nat
-         read(42,*)x,y,z                
-         if(abs(x-xyz(1,i)).gt.1.d-8) 
+         read(42,*)x,y,z
+         if(abs(x-xyz(1,i)).gt.1.d-8)
      .   call stoprun( 'gradient read error x')
-         if(abs(y-xyz(2,i)).gt.1.d-8) 
+         if(abs(y-xyz(2,i)).gt.1.d-8)
      .   call stoprun( 'gradient read error y')
-         if(abs(z-xyz(3,i)).gt.1.d-8) 
+         if(abs(z-xyz(3,i)).gt.1.d-8)
      .   call stoprun( 'gradient read error z')
          xyz(1,i)=x
          xyz(2,i)=y
@@ -3839,7 +3839,7 @@ c write file gradient
          call readl(a1,xx,nn)
          j=idint(xx(1))
          write(43,'(''  cycle = '',i6,4x,''SCF energy ='',F18.11,3x,
-     .              ''|dE/dxyz| ='',F10.6)')j,xx(2)+edisp,gsum  
+     .              ''|dE/dxyz| ='',F10.6)')j,xx(2)+edisp,gsum
          do i=1,nat
             write(43,'(3(F20.14,2x),4x,a2)')xyz(1,i),xyz(2,i),xyz(3,i),
      .                                      esym(iat(i))
@@ -3879,7 +3879,7 @@ c write file energy
       else
          call readl(a,xx,nn)
          xx(2)=xx(2)+edisp
-         write(43,'(i6,4F20.11)')idint(xx(1)),xx(2:nn)       
+         write(43,'(i6,4F20.11)')idint(xx(1)),xx(2:nn)
          a='$end'
          write(43,'(a)')trim(a)
          goto 200
@@ -3927,7 +3927,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       e='  '
       k=1
       DO J=1,len(key1)
-         if (k.gt.2)exit       
+         if (k.gt.2)exit
          N=ICHAR(key1(J:J))
          if(n.ge.ichar('A') .and. n.le.ichar('Z') )then
             e(k:k)=char(n+ICHAR('a')-ICHAR('A'))
@@ -3946,10 +3946,10 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
          ENDIF
       ENDDO
 
-    
+
       end SUBROUTINE ELEM
 
-C     *****************************************************************         
+C     *****************************************************************
 
       FUNCTION ESYM(I)
       CHARACTER*2 ESYM
@@ -3970,114 +3970,114 @@ C     *****************************************************************
       END FUNCTION ESYM
 
 
-C     *****************************************************************        
+C     *****************************************************************
 C     Reads a given line
-C     ***************************************************************** 
-                                                                                
-      SUBROUTINE READL(A1,X,N)                                               
-      IMPLICIT REAL*8 (A-H,O-Z)                                                 
-      CHARACTER*(*) A1                                                      
-      DIMENSION X(*)                                                            
-      I=0                                                                       
-      IS=1                                                                      
-  10  I=I+1                                                                     
-      X(I)=READAA(A1,IS,IB,IE)                                               
-      IF(IB.GT.0 .AND. IE.GT.0) THEN                                            
-                                IS=IE                                           
-                                GOTO 10                                         
-      ENDIF                                                                     
-      N=I-1                                                                     
-      RETURN                                                                    
-      END SUBROUTINE READL                                                                       
-                                                                                
-C     *****************************************************************         
+C     *****************************************************************
+
+      SUBROUTINE READL(A1,X,N)
+      IMPLICIT REAL*8 (A-H,O-Z)
+      CHARACTER*(*) A1
+      DIMENSION X(*)
+      I=0
+      IS=1
+  10  I=I+1
+      X(I)=READAA(A1,IS,IB,IE)
+      IF(IB.GT.0 .AND. IE.GT.0) THEN
+                                IS=IE
+                                GOTO 10
+      ENDIF
+      N=I-1
+      RETURN
+      END SUBROUTINE READL
+
+C     *****************************************************************
 C     this seems to be part of an old MOPAC code, extracts strings and numbers
-C     *****************************************************************         
-                                                                                
-      FUNCTION READAA(A,ISTART,IEND,IEND2)                                   
-      IMPLICIT REAL*8 (A-H,O-Z)                                                 
-      REAL*8 READAA                                                             
-      CHARACTER*(*) A                                                      
-      NINE=ICHAR('9')                                                           
-      IZERO=ICHAR('0')                                                          
-      MINUS=ICHAR('-')                                                          
-      IDOT=ICHAR('.')                                                           
-      ND=ICHAR('D')                                                             
-      NE=ICHAR('E')                                                             
-      IBL=ICHAR(' ')                                                            
-      IEND=0                                                                    
-      IEND2=0                                                                   
-      IDIG=0                                                                    
-      C1=0                                                                      
-      C2=0                                                                      
-      ONE=1.D0                                                                  
-      X = 1.D0                                                                  
-      NL=LEN(A) 
-      DO 10 J=ISTART,NL-1                                                       
-         N=ICHAR(A(J:J))                                                          
-         M=ICHAR(A(J+1:J+1)) 
-         IF(N.LE.NINE.AND.N.GE.IZERO .OR.N.EQ.IDOT)GOTO 20                      
-         IF(N.EQ.MINUS.AND.(M.LE.NINE.AND.M.GE.IZERO                            
-     1 .OR. M.EQ.IDOT)) GOTO 20                                                 
-   10 CONTINUE                                                                  
-      READAA=0.D0                                                               
-      RETURN                                                                    
-   20 CONTINUE                                                                  
-      IEND=J                                                                    
-      DO 30 I=J,NL                                                              
-         N=ICHAR(A(I:I))                                                          
-         IF(N.LE.NINE.AND.N.GE.IZERO) THEN                                      
-            IDIG=IDIG+1                                                         
-            IF (IDIG.GT.10) GOTO 60                                             
-            C1=C1*10+N-IZERO                                                    
-         ELSEIF(N.EQ.MINUS.AND.I.EQ.J) THEN                                     
-            ONE=-1.D0                                                           
-         ELSEIF(N.EQ.IDOT) THEN                                                 
-            GOTO 40                                                             
-         ELSE                                                                   
-            GOTO 60                                                             
-         ENDIF                                                                  
-   30 CONTINUE                                                                  
-   40 CONTINUE                                                                  
-      IDIG=0                                                                    
-      DO 50 II=I+1,NL                                                           
-         N=ICHAR(A(II:II))                                                         
-         IF(N.LE.NINE.AND.N.GE.IZERO) THEN                                      
-            IDIG=IDIG+1                                                         
-            IF (IDIG.GT.10) GOTO 60                                             
-            C2=C2*10+N-IZERO                                                    
-            X = X /10                                                           
-         ELSEIF(N.EQ.MINUS.AND.II.EQ.I) THEN                                    
-            X=-X                                                                
-         ELSE                                                                   
-            GOTO 60                                                             
-         ENDIF                                                                  
-   50 CONTINUE                                                                  
-C                                                                               
-C PUT THE PIECES TOGETHER                                                       
-C                                                                               
-   60 CONTINUE                                                                  
-      READAA= ONE * ( C1 + C2 * X)                                              
-      DO 55 J=IEND,NL                                                           
-         N=ICHAR(A(J:J))                                                          
-         IEND2=J                                                                
-         IF(N.EQ.IBL)RETURN                                                     
-   55 IF(N.EQ.ND .OR. N.EQ.NE)GOTO 57                                           
-      RETURN                                                                    
-                                                                                
-   57 C1=0.0D0                                                                  
-      ONE=1.0D0                                                                 
-      DO 31 I=J+1,NL                                                            
-         N=ICHAR(A(I:I))                                                          
-         IEND2=I                                                                
-         IF(N.EQ.IBL)GOTO 70                                                    
-         IF(N.LE.NINE.AND.N.GE.IZERO) C1=C1*10.0D0+N-IZERO                      
-         IF(N.EQ.MINUS)ONE=-1.0D0                                               
-   31 CONTINUE                                                                  
-   61 CONTINUE                                                                  
-   70 READAA=READAA*10**(ONE*C1)                                                
-      RETURN                                                                    
-      END FUNCTION READAA                                                                    
+C     *****************************************************************
+
+      FUNCTION READAA(A,ISTART,IEND,IEND2)
+      IMPLICIT REAL*8 (A-H,O-Z)
+      REAL*8 READAA
+      CHARACTER*(*) A
+      NINE=ICHAR('9')
+      IZERO=ICHAR('0')
+      MINUS=ICHAR('-')
+      IDOT=ICHAR('.')
+      ND=ICHAR('D')
+      NE=ICHAR('E')
+      IBL=ICHAR(' ')
+      IEND=0
+      IEND2=0
+      IDIG=0
+      C1=0
+      C2=0
+      ONE=1.D0
+      X = 1.D0
+      NL=LEN(A)
+      DO 10 J=ISTART,NL-1
+         N=ICHAR(A(J:J))
+         M=ICHAR(A(J+1:J+1))
+         IF(N.LE.NINE.AND.N.GE.IZERO .OR.N.EQ.IDOT)GOTO 20
+         IF(N.EQ.MINUS.AND.(M.LE.NINE.AND.M.GE.IZERO
+     1 .OR. M.EQ.IDOT)) GOTO 20
+   10 CONTINUE
+      READAA=0.D0
+      RETURN
+   20 CONTINUE
+      IEND=J
+      DO 30 I=J,NL
+         N=ICHAR(A(I:I))
+         IF(N.LE.NINE.AND.N.GE.IZERO) THEN
+            IDIG=IDIG+1
+            IF (IDIG.GT.10) GOTO 60
+            C1=C1*10+N-IZERO
+         ELSEIF(N.EQ.MINUS.AND.I.EQ.J) THEN
+            ONE=-1.D0
+         ELSEIF(N.EQ.IDOT) THEN
+            GOTO 40
+         ELSE
+            GOTO 60
+         ENDIF
+   30 CONTINUE
+   40 CONTINUE
+      IDIG=0
+      DO 50 II=I+1,NL
+         N=ICHAR(A(II:II))
+         IF(N.LE.NINE.AND.N.GE.IZERO) THEN
+            IDIG=IDIG+1
+            IF (IDIG.GT.10) GOTO 60
+            C2=C2*10+N-IZERO
+            X = X /10
+         ELSEIF(N.EQ.MINUS.AND.II.EQ.I) THEN
+            X=-X
+         ELSE
+            GOTO 60
+         ENDIF
+   50 CONTINUE
+C
+C PUT THE PIECES TOGETHER
+C
+   60 CONTINUE
+      READAA= ONE * ( C1 + C2 * X)
+      DO 55 J=IEND,NL
+         N=ICHAR(A(J:J))
+         IEND2=J
+         IF(N.EQ.IBL)RETURN
+   55 IF(N.EQ.ND .OR. N.EQ.NE)GOTO 57
+      RETURN
+
+   57 C1=0.0D0
+      ONE=1.0D0
+      DO 31 I=J+1,NL
+         N=ICHAR(A(I:I))
+         IEND2=I
+         IF(N.EQ.IBL)GOTO 70
+         IF(N.LE.NINE.AND.N.GE.IZERO) C1=C1*10.0D0+N-IZERO
+         IF(N.EQ.MINUS)ONE=-1.0D0
+   31 CONTINUE
+   61 CONTINUE
+   70 READAA=READAA*10**(ONE*C1)
+      RETURN
+      END FUNCTION READAA
 
       subroutine prmat(iuout,r,n,m,head)
       real*8 r
@@ -4182,13 +4182,13 @@ ccccccccccccccccccccccccccccccccccccccccccccccc
 
       subroutine readfrag(line,iout,n)
       implicit none
-      
+
       character*80 line
       character*12 str1,str2
       integer iout(500)
       integer*4 n,i,j,k,sta,sto
       character*11 nums
-      
+
 c      write(*,*) 'In readfrag:'
 c      write(*,*) 'Line reads: ',line
       n=0
@@ -4200,33 +4200,33 @@ c      write(*,*) 'Line reads: ',line
 c Check for allowed characters (part of nums) and add to number-string str1.
 c If char NOT allowed, its a separator and str1 will be processed
 
-       if(index(nums,line(i:i)).ne.0) then 
+       if(index(nums,line(i:i)).ne.0) then
         str1=trim(str1)//line(i:i)
        else
-       
+
         if(str1.ne.'') then
 
 c If str1 is simple number, cast to integer and put in iout. increase n.
-         if(index(str1,'-').eq.0) then  
+         if(index(str1,'-').eq.0) then
           n=n+1
           read(str1,'(I4)') iout(n)
           str1=''
-          
+
          endif
 c If str1 contains '-', its treated as a number range.
          if(index(str1,'-').ne.0) then
 
           do k=1,12
-c Determine beginning number          
-           if(str1(k:k).ne.'-') then           
-            str2=trim(str2)//str1(k:k)            
+c Determine beginning number
+           if(str1(k:k).ne.'-') then
+            str2=trim(str2)//str1(k:k)
            endif
 c '-' Marks end of beginning number. cast to integer and store in sta
-           if(str1(k:k).eq.'-') then           
+           if(str1(k:k).eq.'-') then
             read(str2,'(I4)') sta
-            str2=''            
+            str2=''
            endif
-           
+
           enddo
 c Get the rest, store in sto
           read(str2,'(I4)') sto
@@ -4236,7 +4236,7 @@ c Write all numbers between sta and sto to iout and increase n
            n=n+1
            iout(n)=k
           enddo
-         str1='' 
+         str1=''
          endif
         endif
        endif
@@ -4248,7 +4248,7 @@ c Write all numbers between sta and sto to iout and increase n
 c Input Geometry sanity check via CNs, not used
       subroutine checkcn(n,iz,cn,c6ab,max_elem,maxc)
       implicit none
-      
+
       integer iz(*),i,n
       logical check
       real*8 cn(*),maxcn
@@ -4301,9 +4301,9 @@ c     Input Geometry sanity check (to avoid au/Angtstrom mixups) S.E. 16.3.2012
 
 
 
-    
+
 !reads a line cuts the at blanks and tabstops and returns all floats and strings in order of occurence
-      subroutine readline(line,floats,strings,cs,cf)  
+      subroutine readline(line,floats,strings,cs,cf)
       implicit none
       real*8 floats(3)
       character*80 line
@@ -4313,7 +4313,7 @@ c     Input Geometry sanity check (to avoid au/Angtstrom mixups) S.E. 16.3.2012
       character*80 stmp,str
       character*1 digit
       integer i,ty,cs,cf
-      
+
       stmp=''
       cs=1
       cf=1
@@ -4353,11 +4353,11 @@ c     Input Geometry sanity check (to avoid au/Angtstrom mixups) S.E. 16.3.2012
       enddo
       cs=cs-1
       cf=cf-1
-      end subroutine readline        
+      end subroutine readline
 
 
 !this checks the type of the string and returns it cast to real or as string.
-      subroutine checktype(field,num,str,ty) 
+      subroutine checktype(field,num,str,ty)
       implicit none
       character*80 field,str,tstr
       real*8 num
@@ -4372,8 +4372,8 @@ c     Input Geometry sanity check (to avoid au/Angtstrom mixups) S.E. 16.3.2012
       read(field,'(F20.10)',IOSTAT=e)num !cast string on real and get error code; 0 means success. Will return 0 for Q,E,D
       if(e.eq.0)is_num=.true.
       if(field.eq.'q'.or.field.eq.'Q')is_num=.false.  !handle exceptions the quick way..
-      if(field.eq.'e'.or.field.eq.'E')is_num=.false.  
-      if(field.eq.'d'.or.field.eq.'D')is_num=.false.  
+      if(field.eq.'e'.or.field.eq.'E')is_num=.false.
+      if(field.eq.'d'.or.field.eq.'D')is_num=.false.
       if(is_num)then
        if(index(field,'.').ne.0) then  !check for integer/real
         read(field,'(F20.10)')num
@@ -4388,22 +4388,22 @@ c     Input Geometry sanity check (to avoid au/Angtstrom mixups) S.E. 16.3.2012
        str=field
        ty=1
       endif
-      
+
       end subroutine checktype
 
 
 
 
 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
-C         B E G I N   O F   P B C   P A R T 
+C         B E G I N   O F   P B C   P A R T
 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
-c read coordinates in Angst and converts them to au 
+c read coordinates in Angst and converts them to au
 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
       subroutine pbcrdcoord(fname,lattice,n,xyz,iat,autoang)
-      implicit none             
+      implicit none
       interface
         subroutine parse(str,delims,args,nargs)
         character(len=*),intent(inout) :: str
@@ -4412,11 +4412,11 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
         integer, intent(out) :: nargs
         end subroutine parse
       end interface
-       
+
       real*8                :: xyz(3,*)
       real*8, INTENT(OUT)   ::lattice(3,3)
-      integer, INTENT(out)               :: iat(*) 
-      integer, INTENT(in)               :: n 
+      integer, INTENT(out)               :: iat(*)
+      integer, INTENT(in)               :: n
       character*(*), INTENT(IN)          :: fname
       logical              :: selective=.FALSE. ! Selective dynamics
       logical              :: cartesian=.TRUE.  ! Cartesian or direct
@@ -4425,12 +4425,12 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       real*8 xx(10),scalar
       character*200 line
       character*80 args(90),args2(90)
-      
+
       integer i,j,ich,nn,ntype,ntype2,atnum,i_dummy1,i_dummy2,ncheck
 
 
       lattice=0
-      
+
       ich=142
       open(unit=ich,file=fname)
       rewind(ich)
@@ -4471,7 +4471,7 @@ c      write(*,'(F8.6)')scalar
       DO i=1,nn
         i_dummy1=INT(xx(i))
         call elem(args(i),i_dummy2)
-        IF (i_dummy2<1 .OR. i_dummy2>94) 
+        IF (i_dummy2<1 .OR. i_dummy2>94)
      .   call stoprun( 'Error: unknown element.')
         DO j=1,i_dummy1
           ncheck=ncheck+1
@@ -4489,7 +4489,7 @@ c      write(*,'(F8.6)')scalar
       ENDIF
 
 c      write(*,*)line(:1)
-      cartesian=(line(:1).EQ.'c' .OR. line(:1).EQ.'C' .OR. 
+      cartesian=(line(:1).EQ.'c' .OR. line(:1).EQ.'C' .OR.
      .line(:1).EQ.'k' .OR. line(:1).EQ.'K')
       DO i=1,n
         read(ich,'(a)',end=200)line
@@ -4508,12 +4508,12 @@ c      write(*,*)line(:1)
           xyz(3,i)=lattice(3,1)*xx(1)+lattice(3,2)*xx(2)+lattice(3,3)*
      .    xx(3)
         ENDIF
-        
+
 c      write(*,'(3F20.10,1X,I3)')xyz(:,i),iat(i)   !debug printout
-      
+
       ENDDO
-      
-      
+
+
  200  continue
 
       close(ich)
@@ -4525,7 +4525,7 @@ C compute coordination numbers by adding an inverse damping function
 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
       subroutine pbcncoord(natoms,rcov,iz,xyz,cn,lat,rep_cn,crit_cn)
-      implicit none  
+      implicit none
       include 'param'
       integer,intent(in) :: natoms,iz(*)
       real*8,intent(in)  :: rcov(94)
@@ -4533,7 +4533,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       integer i,max_elem,rep_cn(3)
       real*8 xyz(3,*),cn(*),lat(3,3)
 
-      integer iat,taux,tauy,tauz    
+      integer iat,taux,tauy,tauz
       real*8 dx,dy,dz,r,damp,xn,rr,rco,tau(3)
       real*8, INTENT(IN) :: crit_cn
 
@@ -4543,7 +4543,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
         do taux=-rep_cn(1),rep_cn(1)
         do tauy=-rep_cn(2),rep_cn(2)
         do tauz=-rep_cn(3),rep_cn(3)
-          if(iat.eq.i .and. taux.eq.0 .and. tauy.eq.0 .and. 
+          if(iat.eq.i .and. taux.eq.0 .and. tauy.eq.0 .and.
      .      tauz.eq.0)        cycle
           tau=taux*lat(:,1)+tauy*lat(:,2)+tauz*lat(:,3)
           dx=xyz(1,iat)-xyz(1,i)+tau(1)
@@ -4564,13 +4564,13 @@ c            print '("cn(",I2,I2,"): ",E14.8)',i,iat,damp
         enddo !tauy
         enddo !taux
       enddo !iat
-      cn(i)=xn  
+      cn(i)=xn
       enddo !i
 
       end subroutine pbcncoord
 
       subroutine pbcrdatomnumber(fname,n)
-      implicit none             
+      implicit none
       interface
         subroutine parse(str,delims,args,nargs)
         character(len=*),intent(inout) :: str
@@ -4579,17 +4579,17 @@ c            print '("cn(",I2,I2,"): ",E14.8)',i,iat,damp
         integer, intent(out) :: nargs
         end subroutine parse
       end interface
-       
-      integer, INTENT(out)               :: n 
+
+      integer, INTENT(out)               :: n
       character*(*), INTENT(IN)          :: fname
       logical              :: selective=.FALSE. ! Selective dynamics
       logical              :: cartesian=.TRUE.  ! Cartesian or direct
 
       real*8 xx(10),scalar,fdum
       character*80 line,args(90),args2(90)
-      
+
       integer i,j,ich,nn,ntype,ntype2,atnum,i_dummy1,i_dummy2
-      
+
       ich=142
       open(unit=ich,file=fname)
       n=0
@@ -4641,11 +4641,11 @@ c      write(*,'(F8.6)')scalar
 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 C compute energy
 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
- 
+
       subroutine pbcedisp(max_elem,maxc,n,xyz,iz,c6ab,mxc,r2r4,r0ab,
      .           rcov,rs6,rs8,rs10,alp6,alp8,alp10,version,noabc,
      .           e6,e8,e10,e12,e63,lat,rthr,rep_vdw,cn_thr,rep_cn)
-      implicit none  
+      implicit none
       integer max_elem,maxc
       real*8 r2r4(max_elem),rcov(max_elem)
       real*8 rs6,rs8,rs10,alp6,alp8,alp10
@@ -4658,7 +4658,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       real*8 c6ab(max_elem,max_elem,maxc,maxc,3)
       real*8 e6, e8, e10, e12, e63!,crit_vdw,crit_cn
       logical noabc
- 
+
       integer iat,jat,kat
       real*8 r,r2,r6,r8,tmp,dx,dy,dz,c6,c8,c10,ang,rav,R0
       real*8 damp6,damp8,damp10,rr,thr,c9,r42,c12,r10,c14
@@ -4681,8 +4681,8 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       crit_cn=cn_thr
 c Becke-Johnson parameters
       a1=rs6
-      a2=rs8      
-      
+      a2=rs8
+
 
 
 C DFT-D2
@@ -4703,14 +4703,14 @@ C DFT-D2
             if(r2.gt.rthr) cycle
             r=sqrt(r2)
             damp6=1./(1.+exp(-alp6*(r/(rs6*r0ab(iz(jat),iz(iat)))-1.)))
-            r6=r2**3      
+            r6=r2**3
             e6 =e6+c6*damp6/r6
           enddo !taux
           enddo !tauy
           enddo !tauz
         enddo
       enddo
-      
+
       do iat=1,n
         jat=iat
         c6=c6ab(iz(jat),iz(iat),1,1,1)
@@ -4726,14 +4726,14 @@ C DFT-D2
            if(r2.gt.rthr) cycle
           r=sqrt(r2)
           damp6=1./(1.+exp(-alp6*(r/(rs6*r0ab(iz(jat),iz(iat)))-1.)))
-          r6=r2**3      
+          r6=r2**3
           e6 =e6+c6*damp6/r6*0.50d0
         enddo
         enddo
         enddo
       enddo !iat
-      
-      
+
+
 
       else if ((version.eq.3).or.(version.eq.5)) then
 C DFT-D3(zero-damping)
@@ -4769,9 +4769,9 @@ c cutoff
 c damping
               if(version.eq.3)then
 C DFT-D3 zero-damp
-                tmp=rs6*rr   
+                tmp=rs6*rr
                 damp6 =1.d0/( 1.d0+6.d0*tmp**alp6 )
-                tmp=rs8*rr     
+                tmp=rs8*rr
                 damp8 =1.d0/( 1.d0+6.d0*tmp**alp8 )
               else
 C DFT-D3M zero-damp
@@ -4782,7 +4782,7 @@ C DFT-D3M zero-damp
               endif
 
 
-              r6=r2**3      
+              r6=r2**3
               e6 =e6+damp6/r6* c6
 c             write(*,*)'e6: ',c6*damp6/r6*autokcal
 
@@ -4797,13 +4797,13 @@ c stored in main as sqrt
             enddo !taux
           enddo !jat
         enddo !iat
-      
+
         do iat=1,n
           jat=iat
 c get C6
           call getc6(maxc,max_elem,c6ab,mxc,iz(iat),iz(jat),
      .                                  cn(iat),cn(jat),c6)
-         
+
           if(.not.noabc)then
             ij=lin(jat,iat)
 c store C6 for C9, calc as sqrt
@@ -4827,9 +4827,9 @@ c cutoff
 
             if(version.eq.3)then
 C DFT-D3 zero-damp
-              tmp=rs6*rr   
+              tmp=rs6*rr
               damp6 =1.d0/( 1.d0+6.d0*tmp**alp6 )
-              tmp=rs8*rr     
+              tmp=rs8*rr
               damp8 =1.d0/( 1.d0+6.d0*tmp**alp8 )
             else
 C DFT-D3M zero-damp
@@ -4840,7 +4840,7 @@ C DFT-D3M zero-damp
             endif
 
 
-            r6=r2**3      
+            r6=r2**3
 
             e6 =e6+damp6/r6*0.50d0 *C6
 
@@ -4882,7 +4882,7 @@ c store C6 for C9, calc as sqrt
             do tauy=-rep_vdw(2),rep_vdw(2)
             do tauz=-rep_vdw(3),rep_vdw(3)
               tau=taux*lat(:,1)+tauy*lat(:,2)+tauz*lat(:,3)
-            
+
               dxyz=rxyz+tau
 
               r2=sum(dxyz*dxyz)
@@ -4892,7 +4892,7 @@ c cutoff
               rr=r0ab(iz(jat),iz(iat))/r
 
 
-              r6=r2**3      
+              r6=r2**3
 
               e6 =e6+c6/(r6+bj_dmp6)
 
@@ -4917,7 +4917,7 @@ c get C6
           r42=r2r4(iz(iat))*r2r4(iz(iat))
           bj_dmp6=(a1*dsqrt(3.0d0*r42)+a2)**6
           bj_dmp8=(a1*dsqrt(3.0d0*r42)+a2)**8
-           
+
           if(.not.noabc)then
             ij=lin(jat,iat)
 c store C6 for C9, calc as sqrt
@@ -4937,7 +4937,7 @@ c cutoff
             rr=r0ab(iz(jat),iz(iat))/r
 
 
-            r6=r2**3      
+            r6=r2**3
 
             e6 =e6+c6/(r6+bj_dmp6)*0.50d0
 
@@ -4977,7 +4977,7 @@ C compute non-additive third-order energy using averaged C6
       REAL*8          :: r0ij,r0ik,r0jk
       REAL*8,INTENT(OUT)::eabc
       REAL*8          :: tmp,tmp1,tmp2,tmp3,tmp4,ang
-                                           
+
       REAL*8 ,DIMENSION(3,3),INTENT(IN)::lat
       REAL*8 ,DIMENSION(3,*),INTENT(IN) :: xyz
       INTEGER,DIMENSION(*),INTENT(IN)::iz
@@ -5059,7 +5059,7 @@ C compute non-additive third-order energy using averaged C6
                 tmp3 = (rik2+rjk2-rij2)
                 tmp4=rij2*rjk2*rik2
                 ang=(0.375d0*tmp1*tmp2*tmp3/tmp4+1.0d0)/tmp4**1.5d0
-                
+
                 eabc=eabc+ang*c9*fdamp
 
               ENDDO !ktauz
@@ -5105,7 +5105,7 @@ C compute non-additive third-order energy using averaged C6
             if(rij2.gt.abcthr)cycle
 
             rr0ij=DSQRT(rij2)/r0ij
-       
+
             do ktaux=repmin(1),repmax(1)
             do ktauy=repmin(2),repmax(2)
             do ktauz=repmin(3),repmax(3)
@@ -5136,7 +5136,7 @@ C compute non-additive third-order energy using averaged C6
             ENDDO !ktauz
             ENDDO !ktauy
             ENDDO !ktaux
- 
+
           ENDDO !jtauz
           ENDDO !jtauy
           ENDDO !jtaux
@@ -5176,12 +5176,12 @@ C compute non-additive third-order energy using averaged C6
             if(rij2.gt.abcthr)cycle
 
             rr0ij=DSQRT(rij2)/r0ij
-       
+
             do ktaux=repmin(1),repmax(1)
             do ktauy=repmin(2),repmax(2)
             do ktauz=repmin(3),repmax(3)
 ! every result * 0.5
-              IF (jtaux.eq.ktaux .and. jtauy.eq.ktauy 
+              IF (jtaux.eq.ktaux .and. jtauy.eq.ktauy
      .            .and. jtauz.eq.ktauz) cycle
               ktau=ktaux*lat(:,1)+ktauy*lat(:,2)+ktauz*lat(:,3)
               dumvec=ikvec+ktau
@@ -5209,7 +5209,7 @@ C compute non-additive third-order energy using averaged C6
             ENDDO !ktauz
             ENDDO !ktauy
             ENDDO !ktaux
- 
+
           ENDDO !jtauz
           ENDDO !jtauy
           ENDDO !jtaux
@@ -5217,7 +5217,7 @@ C compute non-additive third-order energy using averaged C6
       ENDDO !iat
 
 
-! And finally the self interaction iat=jat=kat all 
+! And finally the self interaction iat=jat=kat all
 
       idum=0
       DO iat=1,n
@@ -5255,11 +5255,11 @@ C compute non-additive third-order energy using averaged C6
             do ktauy=repmin(2),repmax(2)
             do ktauz=repmin(3),repmax(3)
            IF ((ktaux.eq.0) .and.( ktauy.eq.0) .and.( ktauz.eq.0))cycle !IF iat and kat are the same then cycle
-            IF ((ktaux.eq.jtaux) .and. (ktauy.eq.jtauy) 
+            IF ((ktaux.eq.jtaux) .and. (ktauy.eq.jtauy)
      .         .and. (ktauz.eq.jtauz)) cycle      !If kat and jat are the same then cycle
 
 ! every result * 1/6 becaues every triple is counted twice due to the two loops jtau and ktau going from -repv to repv -> *1/2
-! 
+!
 !plus 1/3 becaues every triple is three times in each unitcell
               ktau=ktaux*lat(:,1)+ktauy*lat(:,2)+ktauz*lat(:,3)
               dumvec=ktau
@@ -5284,7 +5284,7 @@ C compute non-additive third-order energy using averaged C6
               ang=(0.375d0*tmp1*tmp2*tmp3/tmp4+1.0d0)/tmp4**1.5d0
 
               eabc=eabc+c9*fdamp*ang/6.0d0
- 
+
           ENDDO !ktauz
           ENDDO !ktauy
           ENDDO !ktaux
@@ -5298,7 +5298,7 @@ C compute non-additive third-order energy using averaged C6
       END SUBROUTINE pbcthreebody
 
 
-c     Input Geometry sanity check for pbc (to avoid au/Angtstrom mixups) J.M. 
+c     Input Geometry sanity check for pbc (to avoid au/Angtstrom mixups) J.M.
       subroutine pbccheckrcov(n,iz,rcov,xyz,lat)
       implicit none
       logical check
@@ -5316,7 +5316,7 @@ c     Input Geometry sanity check for pbc (to avoid au/Angtstrom mixups) J.M.
             dx=xyz(1,i)-xyz(1,j)+tau(1)
             dy=xyz(2,i)-xyz(2,j)+tau(2)
             dz=xyz(3,i)-xyz(3,j)+tau(3)
- 
+
            r=sqrt(dx*dx+dy*dy+dz*dz)
            if (r.lt.thr) then
              check=.true.
@@ -5344,24 +5344,24 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
      .            rcov,s6,s18,rs6,rs8,rs10,alp6,alp8,alp10,noabc,num,
      .                 version,g,disp,gnorm,stress,lat,rep_v,rep_cn,
      .                 crit_vdw,echo,crit_cn)
-      
-      implicit none  
+
+      implicit none
       include  'param'
       integer n,iz(*),max_elem,maxc,version,mxc(max_elem)
       real*8 xyz(3,*),r0ab(max_elem,max_elem),r2r4(*)
       real*8 c6ab(max_elem,max_elem,maxc,maxc,3)
       real*8 g(3,*),s6,s18,rcov(max_elem)
-      real*8 rs6,rs8,rs10,alp10,alp8,alp6        
+      real*8 rs6,rs8,rs10,alp10,alp8,alp6
       real*8 a1,a2 !BJ-parameters
       real*8 bj_dmp6,bj_dmp8 ! precalculated dampingterms
       logical noabc,num,echo
 c coversion factors
       REAL*8, parameter ::autoang =0.52917726d0
       REAL*8, parameter ::autokcal=627.509541d0
-      REAL*8, parameter ::autoev=27.211652d0   
+      REAL*8, parameter ::autoev=27.211652d0
 
       integer iat,jat,i,j,kat,my,ny,a,b,idum,tau2
-      real*8 R0,C6,alp,R42,disp,x1,y1,z1,x2,y2,z2,rr,e6abc,fdum  
+      real*8 R0,C6,alp,R42,disp,x1,y1,z1,x2,y2,z2,rr,e6abc,fdum
       real*8 dx,dy,dz,r2,r,r4,r6,r8,r10,r12,t6,t8,t10,damp1
       real*8 damp6,damp8,damp9,e6,e8,e10,e12,gnorm,tmp1
       real*8 s10,s8,gC6(3),term,step,dispr,displ,r235,tmp2
@@ -5385,12 +5385,12 @@ c coversion factors
       real*8, allocatable,dimension(:,:,:,:) ::  drij  !d(E)/d(r_ij) derivative wrt. dist. iat-jat
       real*8, allocatable,dimension(:,:,:,:) :: dcn    !dCN(iat)/d(r_ij) is equal to
       real*8 dcnn
-                                                       !dCN(jat)/d(r_ij)     
-      real*8 :: dc6_rest  
+                                                       !dCN(jat)/d(r_ij)
+      real*8 :: dc6_rest
       integer,external :: lin
       real*8,external ::vectorsize
       real*8 vec(3),vec2(3),dummy
-      real*8 dc6i(n)       !dC6i(iat) saves dE_dsp/dCN(iat) 
+      real*8 dc6i(n)       !dC6i(iat) saves dE_dsp/dCN(iat)
       real*8 dc6ij(n,n)    !dC6(iat,jat)/cCN(iat) in dc6ij(i,j) for ABC-grad
       real*8 dc6_rest_sum(n*(n+1)/2)
       integer linij,linik,linjk
@@ -5414,7 +5414,7 @@ c coversion factors
 
 
 
-c R^2 cut-off 
+c R^2 cut-off
       rthr=crit_vdw
       abcthr=crit_cn
 !      write(*,*)'abcthr:', abcthr**(1./1.)
@@ -5423,10 +5423,10 @@ c R^2 cut-off
       stress=0.0d0
       gabc=0.0d0
       glatabc=0.0d0
-      
+
 c      testsum=0.0d0
 
-      if(echo)write(*,*) 
+      if(echo)write(*,*)
 
       if(num) then
       if (echo)
@@ -5435,7 +5435,7 @@ c      testsum=0.0d0
       call pbcedisp(max_elem,maxc,n,xyz,iz,c6ab,mxc,r2r4,r0ab,
      .           rcov,rs6,rs8,rs10,alp6,alp8,alp10,version,noabc,
      .           e6,e8,e10,e12,e6abc,lat,rthr,rep_v,crit_cn,rep_cn)
- 
+
 
           disp=-s6*e6-s18*e8-e6abc
 
@@ -5443,23 +5443,23 @@ c      testsum=0.0d0
 
       do i=1,n
         do j=1,3
-          xyz(j,i)=xyz(j,i)+step        
+          xyz(j,i)=xyz(j,i)+step
           call pbcedisp(max_elem,maxc,n,xyz,iz,c6ab,mxc,r2r4,r0ab,
      .           rcov,rs6,rs8,rs10,alp6,alp8,alp10,version,noabc,
      .           e6,e8,e10,e12,e6abc,lat,rthr,rep_v,crit_cn,rep_cn)
- 
+
           dispr=-s6*e6-s18*e8-e6abc
           rabc=e6abc
-          xyz(j,i)=xyz(j,i)-2*step      
+          xyz(j,i)=xyz(j,i)-2*step
           call pbcedisp(max_elem,maxc,n,xyz,iz,c6ab,mxc,r2r4,r0ab,
      .           rcov,rs6,rs8,rs10,alp6,alp8,alp10,version,noabc,
      .           e6,e8,e10,e12,e6abc,lat,rthr,rep_v,crit_cn,rep_cn)
- 
+
           displ=-s6*e6-s18*e8-e6abc
           labc=e6abc
           gabc(j,i)=0.5*(rabc-labc)/step
-          g(j,i)=0.5*(dispr-displ)/step  
-          xyz(j,i)=xyz(j,i)+step        
+          g(j,i)=0.5*(dispr-displ)/step
+          xyz(j,i)=xyz(j,i)+step
         enddo !jat
       enddo   !iat
       IF (echo) write(*,*)'Doing numerical stresstensor...'
@@ -5494,7 +5494,7 @@ c      testsum=0.0d0
 
           lat(j,i)=lat(j,i)+step
           call abc_to_xyz(abc,xyz,lat,n)
-          
+
         enddo !j
       enddo !i
 
@@ -5525,13 +5525,13 @@ c      testsum=0.0d0
            do tauy=-rep_v(2),rep_v(2)
            do tauz=-rep_v(3),rep_v(3)
             tau=taux*lat(:,1)+tauy*lat(:,2)+tauz*lat(:,3)
-              dxyz=xyz(:,iat)-xyz(:,jat)+tau            
+              dxyz=xyz(:,iat)-xyz(:,jat)+tau
             r2  =sum(dxyz*dxyz)
            if(r2.gt.rthr) cycle
-            r235=r2**3.5                       
+            r235=r2**3.5
             r   =dsqrt(r2)
             damp6=exp(-alp6*(r/R0-1.0d0))
-            damp1=1.+damp6           
+            damp1=1.+damp6
             tmp1=damp6/(damp1*damp1*r235*R0)
             tmp2=6./(damp1*r*r235)
 
@@ -5565,10 +5565,10 @@ c and now the self interaction, only for convenient energy in dispersion
 !             vec12=(/ dx,dy,dz /)
             r2  =sum(dxyz*dxyz)
             if(r2.gt.rthr) cycle
-            r235=r2**3.5                       
+            r235=r2**3.5
             r   =dsqrt(r2)
             damp6=exp(-alp6*(r/R0-1.0d0))
-            damp1=1.+damp6           
+            damp1=1.+damp6
             tmp1=damp6/(damp1*damp1*r235*R0)
             tmp2=6./(damp1*r*r235)
             disp=disp+(c6*(1./damp1)/r2**3)*0.50d0
@@ -5578,13 +5578,13 @@ c and now the self interaction, only for convenient energy in dispersion
              sigma(my,ny)=sigma(my,ny)+term*dxyz(ny)*dxyz(my)*c6*0.5d0
             enddo !my
             enddo !ny
-            
+
 
            enddo !tauz
            enddo !tauy
            enddo !taux
       enddo !iat
-      
+
       call inv_cell(lat,lat_1)
       do a=1,3
         do b=1,3
@@ -5601,12 +5601,12 @@ c and now the self interaction, only for convenient energy in dispersion
 
       if ((version.eq.3).or.(version.eq.5)) then
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!          
-!    begin ZERO DAMPING GRADIENT         
-!          
+!
+!    begin ZERO DAMPING GRADIENT
+!
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
-      if (echo)   
+      if (echo)
      . write(*,*) 'doing analytical gradient O(N^2) ...'
 c precompute for analytical part
       call pbcncoord(n,rcov,iz,xyz,cn,lat,rep_cn,crit_cn)
@@ -5662,7 +5662,7 @@ c precompute for analytical part
 !
 !  Calculates damping functions:
 C DGAS Edit
-        if (version.eq.3) then 
+        if (version.eq.3) then
           t6 = (r/(rs6*R0))**(-alp6)
           damp6 =1.d0/( 1.d0+6.d0*t6 )
           t8 = (r/(rs8*R0))**(-alp8)
@@ -5689,8 +5689,8 @@ C DGAS Edit
           drij(tauz,tauy,taux,lin(iat,iat))=drij(tauz,tauy,taux,lin(iat,
      .     iat)) - (tmp1  ! d(r^(-6))/d(r_ij)
      .                +4.d0*tmp2)*0.5d0
-      
-      
+
+
           drij(tauz,tauy,taux,lin(iat,iat))=drij(tauz,tauy,taux,lin(iat,
      .     iat))
      .      +(tmp1*alp6*t6*damp6*r/(r+rs6*R0*R0*rs8)  !d(f_dmp)/d(r_ij)
@@ -5698,7 +5698,7 @@ C DGAS Edit
         endif
 !
 !      in dC6_rest all terms BUT C6-term is saved for the kat-loop
-!          
+!
           dc6_rest=
      .        (s6/r6*damp6+3.d0*s8*r42/r8*damp8)*0.50d0
 
@@ -5720,8 +5720,8 @@ C DGAS Edit
         ENDDO !taux
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!
-! B E G I N   jat  L O O P 
-!!!!!!!!!!!!!!!!!!!!!!!!!!         
+! B E G I N   jat  L O O P
+!!!!!!!!!!!!!!!!!!!!!!!!!!
         do jat=1,iat-1
 !
 !      get_dC6_dCNij calculates the derivative dC6(iat,jat)/dCN(iat) and
@@ -5735,7 +5735,7 @@ C DGAS Edit
           r42=r2r4(iz(iat))*r2r4(iz(jat))
           rcovij=rcov(iz(iat))+rcov(iz(jat))
           linij=lin(iat,jat)
- 
+
           dc6ij(iat,jat)=dc6iji
           dc6ij(jat,iat)=dc6ijj
           c6save(linij)=c6
@@ -5743,19 +5743,19 @@ C DGAS Edit
             do tauy=-rep_v(2),rep_v(2)
             do tauz=-rep_v(3),rep_v(3)
               tau=taux*lat(:,1)+tauy*lat(:,2)+tauz*lat(:,3)
-  
-  
+
+
             rij=xyz(:,jat)-xyz(:,iat)+tau
             r2=sum(rij*rij)
             if (r2.gt.rthr) cycle
-  
- 
+
+
             r=dsqrt(r2)
             r6=r2*r2*r2
             r7=r6*r
             r8=r6*r2
             r9=r8*r
-  
+
 !
 !  Calculates damping functions:
             if (version.eq.3) then
@@ -5763,12 +5763,12 @@ C DGAS Edit
               damp6 =1.d0/( 1.d0+6.d0*t6 )
               t8 = (r/(rs8*R0))**(-alp8)
               damp8 =1.d0/( 1.d0+6.d0*t8 )
-    
+
               drij(tauz,tauy,taux,linij)=drij(tauz,tauy,taux,
      .           linij)
      .          -s6*(6.0/(r7)*C6*damp6)  ! d(r^(-6))/d(r_ij)
      .          -s8*(24.0/(r9)*C6*r42*damp8)
-  
+
               drij(tauz,tauy,taux,linij)=drij(tauz,tauy,taux,
      .           linij)
      .          +s6*C6/r7*6.d0*alp6*t6*damp6*damp6     !d(f_dmp)/d(r_ij)
@@ -5784,8 +5784,8 @@ C DGAS Edit
               drij(tauz,tauy,taux,linij)=drij(tauz,tauy,taux,
      .           linij) - (tmp1  ! d(r^(-6))/d(r_ij)
      .                    +4.d0*tmp2)
-      
-      
+
+
               drij(tauz,tauy,taux,linij)=drij(tauz,tauy,taux,
      .           linij)
      .          +(tmp1*alp6*t6*damp6*r/(r+rs6*R0*R0*rs8)  !d(f_dmp)/d(r_ij)
@@ -5793,24 +5793,24 @@ C DGAS Edit
             endif
 !
 !      in dC6_rest all terms BUT C6-term is saved for the kat-loop
-!          
+!
               dc6_rest=
      .        (s6/r6*damp6+3.d0*s8*r42/r8*damp8)
 
- 
+
               disp=disp-dc6_rest*c6  ! calculate E_disp for sanity check
 
               dc6i(iat)=dc6i(iat)+dc6_rest*dc6iji
               dc6i(jat)=dc6i(jat)+dc6_rest*dc6ijj
-!            if (r2.lt.crit_cn) 
+!            if (r2.lt.crit_cn)
               dc6_rest_sum(linij)=dc6_rest_sum(linij)
-     .          +dc6_rest 
+     .          +dc6_rest
 
 
             enddo !tauz
             enddo !tauy
             enddo !taux
-    
+
           enddo !jat
 
         enddo !iat
@@ -5876,7 +5876,7 @@ C DGAS Edit
 
 !
 !  Calculates damping functions:
- 
+
           t6=(r6+R0**6)
           t8=(r8+R0**8)
 
@@ -5888,7 +5888,7 @@ C DGAS Edit
 
 !
 !      in dC6_rest all terms BUT C6-term is saved for the kat-loop
-!          
+!
           dc6_rest=
      .        (s6/t6+3.d0*s8*r42/t8)*0.50d0
 
@@ -5911,8 +5911,8 @@ C DGAS Edit
         ENDDO !taux
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!
-! B E G I N   jat  L O O P 
-!!!!!!!!!!!!!!!!!!!!!!!!!!         
+! B E G I N   jat  L O O P
+!!!!!!!!!!!!!!!!!!!!!!!!!!
         do jat=1,iat-1
 !
 !      get_dC6_dCNij calculates the derivative dC6(iat,jat)/dCN(iat) and
@@ -5924,7 +5924,7 @@ C DGAS Edit
 
           r42=r2r4(iz(iat))*r2r4(iz(jat))
           rcovij=rcov(iz(iat))+rcov(iz(jat))
- 
+
           R0=a1*dsqrt(3.0d0*r42)+a2
 
           linij=lin(iat,jat)
@@ -5935,26 +5935,26 @@ C DGAS Edit
             do tauy=-rep_v(2),rep_v(2)
             do tauz=-rep_v(3),rep_v(3)
               tau=taux*lat(:,1)+tauy*lat(:,2)+tauz*lat(:,3)
-  
-  
+
+
             rij=xyz(:,jat)-xyz(:,iat)+tau
             r2=sum(rij*rij)
             if (r2.gt.rthr) cycle
-  
- 
+
+
             r=dsqrt(r2)
             r4=r2*r2
             r6=r4*r2
             r7=r6*r
             r8=r6*r2
             r9=r8*r
-  
+
 !
 !  Calculates damping functions:
             t6=(r6+R0**6)
             t8=(r8+R0**8)
 
- 
+
             drij(tauz,tauy,taux,linij)=drij(tauz,tauy,taux,
      .           linij)
      .        -s6*C6*6.0d0*r4*r/(t6*t6)
@@ -5962,24 +5962,24 @@ C DGAS Edit
 
 !
 !      in dC6_rest all terms BUT C6-term is saved for the kat-loop
-!          
+!
             dc6_rest=
      .        (s6/t6+3.d0*s8*r42/t8)
 
- 
+
             disp=disp-dc6_rest*c6  ! calculate E_disp for sanity check
 
           dc6i(iat)=dc6i(iat)+dc6_rest*dc6iji
           dc6i(jat)=dc6i(jat)+dc6_rest*dc6ijj
-!            if (r2.lt.crit_cn) 
+!            if (r2.lt.crit_cn)
             dc6_rest_sum(lin(iat,jat))=dc6_rest_sum(linij)
-     .        +dc6_rest 
+     .        +dc6_rest
 
 
           enddo !tauz
           enddo !tauy
           enddo !taux
-  
+
         enddo !jat
 
       enddo !iat
@@ -5990,7 +5990,7 @@ C DGAS Edit
 !
 !!!!!!!!!!!!!!!!!!!!!!!
 !!    BEGIN Threebody gradient
-!!!!!!!!!!!!!!!!!!!!!!!      
+!!!!!!!!!!!!!!!!!!!!!!!
       if (.not.noabc) then
 
 !        write(*,*)'!!!!!!!!!!    THREEBODY  GRADIENT  !!!!!!!!!!'
@@ -6005,7 +6005,7 @@ C DGAS Edit
           do jat=2,iat-1
             linij=lin(iat,jat)
             ijvec=xyz(:,jat)-xyz(:,iat)
-          
+
             c6ij=c6save(linij)
             do kat=1,jat-1
               linik=lin(iat,kat)
@@ -6047,7 +6047,7 @@ C DGAS Edit
                   rr0jk=dsqrt(rjk2)/r0ab(iz(jat),iz(kat))
                   geomean2=(rij2*rjk2*rik2)
 ! first calculate the three components for the energy calculation fdmp
-! and ang 
+! and ang
                   r0av=(rr0ij*rr0ik*rr0jk)**(1.0d0/3.0d0)
                   damp9=1./(1.+6.*(sr9*r0av)**alp9)  !alp9 is already saved with "-"
 
@@ -6060,12 +6060,12 @@ C DGAS Edit
                   dc6_rest=ang*damp9
                   eabc=eabc+dc6_rest*c9
 !
-!start calculating the gradient components dfdmp, dang and dc9                  
-                  
-!dfdmp is the same for all three distances 
+!start calculating the gradient components dfdmp, dang and dc9
+
+!dfdmp is the same for all three distances
                  dfdmp=2.d0*alp9*(0.75d0*r0av)**(alp9)*damp9*damp9
 
-!start calculating the derivatives of each part w.r.t. r_ij              
+!start calculating the derivatives of each part w.r.t. r_ij
                   r=dsqrt(rij2)
 
 
@@ -6077,8 +6077,8 @@ C DGAS Edit
                  tmp1=-dang*c9*damp9+dfdmp/r*c9*ang
                  drij(jtauz,jtauy,jtaux,linij)=
      .             drij(jtauz,jtauy,jtaux,linij)-tmp1
-             
-!start calculating the derivatives of each part w.r.t. r_ik              
+
+!start calculating the derivatives of each part w.r.t. r_ik
 
                  r=dsqrt(rik2)
 
@@ -6094,7 +6094,7 @@ C DGAS Edit
      .             drij(ktauz,ktauy,ktaux,linik)-tmp1
 
 !
-!start calculating the derivatives of each part w.r.t. r_jk              
+!start calculating the derivatives of each part w.r.t. r_jk
 
                 r=dsqrt(rjk2)
 
@@ -6112,7 +6112,7 @@ C DGAS Edit
            dc9=dc6ij(iat,jat)/c6ij+dc6ij(iat,kat)/c6ik
               dc9=0.5d0*c9*dc9
               dc6i(iat)=dc6i(iat)+dc6_rest*dc9
-             
+
            dc9=dc6ij(jat,iat)/c6ij+dc6ij(jat,kat)/c6jk
               dc9=0.5d0*c9*dc9
               dc6i(jat)=dc6i(jat)+dc6_rest*dc9
@@ -6144,7 +6144,7 @@ C DGAS Edit
           linik=linjk
 
           c6ik=c6save(linik)
-          c6jk=c6ik  
+          c6jk=c6ik
           ikvec=xyz(:,kat)-xyz(:,iat)
           jkvec=ikvec
           c9=-dsqrt(c6ij*c6ik*c6jk)
@@ -6164,7 +6164,7 @@ C DGAS Edit
             if(rij2.gt.abcthr)cycle
 
             rr0ij=DSQRT(rij2)/r0ab(iz(iat),iz(jat))
-       
+
             do ktaux=repmin(1),repmax(1)
             do ktauy=repmin(2),repmax(2)
             do ktauz=repmin(3),repmax(3)
@@ -6201,7 +6201,7 @@ C DGAS Edit
 !              iat=jat
               dfdmp=2.d0*alp9*(0.75d0*r0av)**(alp9)*damp9*damp9
 
-!start calculating the derivatives of each part w.r.t. r_ij              
+!start calculating the derivatives of each part w.r.t. r_ij
               r=dsqrt(rij2)
 
               dang=-0.375d0*(rij2**3+rij2**2*(rjk2+rik2)
@@ -6212,8 +6212,8 @@ C DGAS Edit
                  tmp1=-dang*c9*damp9+dfdmp/r*c9*ang
                  drij(jtauz,jtauy,jtaux,linij)=
      .             drij(jtauz,jtauy,jtaux,linij)-tmp1/2.0
-             
-!start calculating the derivatives of each part w.r.t. r_ik              
+
+!start calculating the derivatives of each part w.r.t. r_ik
                  r=dsqrt(rik2)
 
 
@@ -6226,7 +6226,7 @@ C DGAS Edit
                  drij(ktauz,ktauy,ktaux,linik)=
      .             drij(ktauz,ktauy,ktaux,linik)-tmp1/2.0
 !
-!start calculating the derivatives of each part w.r.t. r_ik              
+!start calculating the derivatives of each part w.r.t. r_ik
               r=dsqrt(rjk2)
 
               dang=-0.375d0*(rjk2**3+rjk2**2*(rik2+rij2)
@@ -6242,7 +6242,7 @@ C DGAS Edit
            dc9=dc6ij(iat,jat)/c6ij+dc6ij(iat,kat)/c6ik
               dc9=0.5d0*c9*dc9
               dc6i(iat)=dc6i(iat)+dc6_rest*dc9
-             
+
            dc9=dc6ij(jat,iat)/c6ij+dc6ij(jat,kat)/c6jk
               dc9=0.5d0*c9*dc9
               dc6i(jat)=dc6i(jat)+dc6_rest*dc9
@@ -6257,7 +6257,7 @@ C DGAS Edit
             ENDDO !ktauz
             ENDDO !ktauy
             ENDDO !ktaux
- 
+
           ENDDO !jtauz
           ENDDO !jtauy
           ENDDO !jtaux
@@ -6299,12 +6299,12 @@ C DGAS Edit
             if(rij2.gt.abcthr)cycle
 
             rr0ij=SQRT(rij2)/r0ab(iz(iat),iz(jat))
-       
+
           do ktaux=repmin(1),repmax(1)
           do ktauy=repmin(2),repmax(2)
           do ktauz=repmin(3),repmax(3)
 ! every result * 0.5
-              IF (jtaux.eq.ktaux .and. jtauy.eq.ktauy 
+              IF (jtaux.eq.ktaux .and. jtauy.eq.ktauy
      .            .and. jtauz.eq.ktauz) cycle
               ktau=ktaux*lat(:,1)+ktauy*lat(:,2)+ktauz*lat(:,3)
               dumvec=ikvec+ktau
@@ -6336,7 +6336,7 @@ C DGAS Edit
 
 !              jat=kat
               dfdmp=2.d0*alp9*(0.75d0*r0av)**(alp9)*damp9*damp9
-!start calculating the derivatives of each part w.r.t. r_ij              
+!start calculating the derivatives of each part w.r.t. r_ij
                  r=dsqrt(rij2)
 
                  dang=-0.375d0*(rij2**3+rij2**2*(rjk2+rik2)
@@ -6347,8 +6347,8 @@ C DGAS Edit
                  tmp1=-dang*c9*damp9+dfdmp/r*c9*ang
                  drij(jtauz,jtauy,jtaux,linij)=
      .             drij(jtauz,jtauy,jtaux,linij)-tmp1/2.0d0
-             
-!start calculating the derivatives of each part w.r.t. r_ik              
+
+!start calculating the derivatives of each part w.r.t. r_ik
                  r=dsqrt(rik2)
 
 
@@ -6362,7 +6362,7 @@ C DGAS Edit
                  drij(ktauz,ktauy,ktaux,linik)=
      .             drij(ktauz,ktauy,ktaux,linik)-tmp1/2.0d0
 !
-!start calculating the derivatives of each part w.r.t. r_jk              
+!start calculating the derivatives of each part w.r.t. r_jk
               r=dsqrt(rjk2)
 
               dang=-0.375d0*(rjk2**3+rjk2**2*(rik2+rij2)
@@ -6379,7 +6379,7 @@ C DGAS Edit
            dc9=dc6ij(iat,jat)/c6ij+dc6ij(iat,kat)/c6ik
               dc9=0.5d0*c9*dc9
               dc6i(iat)=dc6i(iat)+dc6_rest*dc9
-             
+
            dc9=dc6ij(jat,iat)/c6ij+dc6ij(jat,kat)/c6jk
               dc9=0.5d0*c9*dc9
               dc6i(jat)=dc6i(jat)+dc6_rest*dc9
@@ -6394,7 +6394,7 @@ C DGAS Edit
             ENDDO !ktauz
             ENDDO !ktauy
             ENDDO !ktaux
- 
+
           ENDDO !jtauz
           ENDDO !jtauy
           ENDDO !jtaux
@@ -6402,7 +6402,7 @@ C DGAS Edit
       ENDDO !iat
 
 
-! And finally the self interaction iat=jat=kat all 
+! And finally the self interaction iat=jat=kat all
 
       idum=0
       DO iat=1,n
@@ -6440,11 +6440,11 @@ C DGAS Edit
           do ktauy=repmin(2),repmax(2)
           do ktauz=repmin(3),repmax(3)
            IF ((ktaux.eq.0) .and.( ktauy.eq.0) .and.( ktauz.eq.0))cycle !IF iat and kat are the same then cycle
-            IF ((ktaux.eq.jtaux) .and. (ktauy.eq.jtauy) 
+            IF ((ktaux.eq.jtaux) .and. (ktauy.eq.jtauy)
      .         .and. (ktauz.eq.jtauz)) cycle      !If kat and jat are the same then cycle
 
 ! every result * 1/6 becaues every triple is counted twice due to the two loops jtau and ktau going from -repv to repv -> *1/2
-! 
+!
 !plus 1/3 becaues every triple is three times in each unitcell
               ktau=ktaux*lat(:,1)+ktauy*lat(:,2)+ktauz*lat(:,3)
               dumvec=ktau
@@ -6470,10 +6470,10 @@ C DGAS Edit
      .            +1.0d0/(geomean3)
               dc6_rest=ang*damp9/6.0d0
               eabc=eabc+c9*dc6_rest
- 
+
 !                          iat=jat=kat
               dfdmp=2.d0*alp9*(0.75d0*r0av)**(alp9)*damp9*damp9
-!start calculating the derivatives of each part w.r.t. r_ij              
+!start calculating the derivatives of each part w.r.t. r_ij
 
                  r=dsqrt(rij2)
                  dang=-0.375d0*(rij2**3+rij2**2*(rjk2+rik2)
@@ -6485,8 +6485,8 @@ C DGAS Edit
                  tmp1=-dang*c9*damp9+dfdmp/r*c9*ang
                  drij(jtauz,jtauy,jtaux,linij)=
      .             drij(jtauz,jtauy,jtaux,linij)-tmp1/6.0d0
-             
-!start calculating the derivatives of each part w.r.t. r_ik              
+
+!start calculating the derivatives of each part w.r.t. r_ik
 
                  r=dsqrt(rik2)
 
@@ -6517,7 +6517,7 @@ C DGAS Edit
            dc9=dc6ij(iat,jat)/c6ij+dc6ij(iat,kat)/c6ik
               dc9=0.5d0*c9*dc9
               dc6i(iat)=dc6i(iat)+dc6_rest*dc9
-             
+
            dc9=dc6ij(jat,iat)/c6ij+dc6ij(jat,kat)/c6jk
               dc9=0.5d0*c9*dc9
               dc6i(jat)=dc6i(jat)+dc6_rest*dc9
@@ -6555,7 +6555,7 @@ C DGAS Edit
       sigma=0.0d0
 
 ! After calculating all derivatives dE/dr_ij w.r.t. distances,
-! the grad w.r.t. the coordinates is calculated dE/dr_ij * dr_ij/dxyz_i       
+! the grad w.r.t. the coordinates is calculated dE/dr_ij * dr_ij/dxyz_i
       do iat=2,n
         do jat=1,iat-1
           linij=lin(iat,jat)
@@ -6567,7 +6567,7 @@ C DGAS Edit
             tau=taux*lat(:,1)+tauy*lat(:,2)+tauz*lat(:,3)
 
             rij=xyz(:,jat)-xyz(:,iat)+tau
-            r2=sum(rij*rij)  
+            r2=sum(rij*rij)
             if (r2.gt.rthr.or.r2.lt.0.5) cycle
             r=dsqrt(r2)
 
@@ -6658,14 +6658,14 @@ C DGAS Edit
         deallocate(drij)
 
 
-      
+
 
  999  continue
-!!!!!!!!!!!!!!!!!!!!!!!!!!!      
-!      
+!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!
 !This is where the D2 gradient and the numerical gradient jump.
-!      
-!!!!!!!!!!!!!!!!!!!!!!!!!!      
+!
+!!!!!!!!!!!!!!!!!!!!!!!!!!
 !      do i=1,n
 !        write(*,'(83F17.12)') g(1:3,i)
 !      enddo
@@ -6716,29 +6716,29 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       subroutine pbcadisp(max_elem,maxc,n,xyz,iz,c6ab,mxc,r2r4,r0ab,
      .           rcov,rs6,rs8,rs10,alp6,alp8,alp10,version,autokcal,
      .           autoang,rthr,rep_v,cn_thr,rep_cn,s6,s18,etot,lat)
-      implicit none  
-      integer n,iz(*),max_elem,maxc,version,mxc(max_elem) 
+      implicit none
+      integer n,iz(*),max_elem,maxc,version,mxc(max_elem)
       real*8 xyz(3,*),r0ab(max_elem,max_elem),r2r4(*),s6
       real*8 rs6,rs8,rs10,alp6,alp8,alp10,autokcal,etot,s18,autoang
       real*8 c6ab(max_elem,max_elem,maxc,maxc,3),rcov(max_elem)
       real*8 lat(3,3)
       integer rep_v(3),rep_cn(3)
- 
+
       integer iat,jat,i,j,k,nbin,taux,tauy,tauz
       real*8 R0,r,r2,r6,r8,tmp,alp,dx,dy,dz,c6,c8,c10
       real*8 damp6,damp8,damp10,r42,rr,check,rthr,cn_thr,rvdw
-      real*8 cn(n),i6,e6,e8,e10,edisp                   
+      real*8 cn(n),i6,e6,e8,e10,edisp
       real*8,allocatable ::  dist(:),li(:,:)
       real*8 xx(500),eg(10000)
       integer grplist(500,20)
       integer grpn(20),at(n)
       integer ngrp,dash
-      integer lin, iiii, jjjj, iii, jjj, ii, jj, ni, nj 
+      integer lin, iiii, jjjj, iii, jjj, ii, jj, ni, nj
       integer iout(500)
       logical ex
       character*80 atmp
       real*8 tau(3)
- 
+
       real*8,dimension(:,:), allocatable :: ed
       allocate(ed(n,n))
 
@@ -6748,8 +6748,8 @@ c distance bins
       allocate(dist(0:nbin))
       allocate(li(0:nbin,2))
 
-      li(0,1)=0   
-      li(0,2)=1.5 
+      li(0,1)=0
+      li(0,2)=1.5
       li(1,1)=1.5
       li(1,2)=2
       li(2,1)=2
@@ -6758,7 +6758,7 @@ c distance bins
       li(3,2)=2.6666666666
       li(4,1)=2.6666666666
       li(4,2)=3.0
-      li(5,1)=3.0          
+      li(5,1)=3.0
       li(5,2)=3.3333333333
       li(6,1)=3.3333333333
       li(6,2)=3.6666666666
@@ -6773,16 +6773,16 @@ c distance bins
       li(11,1)=5.5
       li(11,2)=6.0
       li(12,1)=6.0
-      li(12,2)=7.0           
-      li(13,1)=7.0           
-      li(13,2)=8.0           
-      li(14,1)=8.0           
-      li(14,2)=9.0           
-      li(15,1)=9.0           
-      li(15,2)=10.0          
-      li(16,1)=10.0           
-      li(16,2)=20.0          
-      li(17,1)=20.0           
+      li(12,2)=7.0
+      li(13,1)=7.0
+      li(13,2)=8.0
+      li(14,1)=8.0
+      li(14,2)=9.0
+      li(15,1)=9.0
+      li(15,2)=10.0
+      li(16,1)=10.0
+      li(16,2)=20.0
+      li(17,1)=20.0
       li(17,2)=dsqrt(rthr)*autoang
 
 
@@ -6812,17 +6812,17 @@ CTHR
             r =sqrt(r2)
             R0=r0ab(iz(jat),iz(iat))
             rr=R0/r
-            r6=r2**3       
+            r6=r2**3
 
             if(version.eq.3)then
-              tmp=rs6*rr   
+              tmp=rs6*rr
               damp6 =1.d0/( 1.d0+6.d0*tmp**alp6 )
-              tmp=rs8*rr     
+              tmp=rs8*rr
               damp8 =1.d0/( 1.d0+6.d0*tmp**alp8 )
             else
-              tmp=(r/(R0*rs6)+R0*rs8)**(-alp6) 
+              tmp=(r/(R0*rs6)+R0*rs8)**(-alp6)
               damp6 =1.d0/( 1.d0+6.d0*tmp )
-              tmp=(r/(R0)+R0*rs8)**(-alp8) 
+              tmp=(r/(R0)+R0*rs8)**(-alp8)
               damp8 =1.d0/( 1.d0+6.d0*tmp )
             endif
 
@@ -6857,7 +6857,7 @@ CTHR
               r42=r2r4(iz(iat))*r2r4(iz(jat))
               c8 =3.0d0*c6*r42
 c use BJ radius
-              R0=dsqrt(c8/c6)              
+              R0=dsqrt(c8/c6)
               rvdw=rs6*R0+rs8
               r8 =r6*r2
               if (iat.eq.jat) then
@@ -6924,13 +6924,13 @@ c use BJ radius
          i=i+1
          grpn(i)=j
          do k=1,j
-            grplist(k,i)=iout(k)      
+            grplist(k,i)=iout(k)
             at(grplist(k,i))=at(grplist(k,i))+1
          enddo
       endif
       goto 111
  222  continue
-      ngrp=i  
+      ngrp=i
       k=0
       do i=1,n
          if(at(i).gt.1) stop 'something is weird in file <fragment>'
@@ -6961,7 +6961,7 @@ c Implemented display of atom ranges instead of whole list of atoms
          endif
          write(*,'(i4)',advance='no') grplist(j,i)
         endif
-       enddo 
+       enddo
        if(dash.eq.1)then
         write(*,'(i4)',advance='no') grplist(j-1,i)
         dash=0
@@ -6971,7 +6971,7 @@ c Implemented display of atom ranges instead of whole list of atoms
 
 c old display list code
 c      write(*,*)'group #        atoms '
-c      do i=1,ngrp      
+c      do i=1,ngrp
 c         write(*,'(i4,3x,100i3)')i,(grplist(j,i),j=1,grpn(i))
 c      enddo
 
@@ -7000,9 +7000,9 @@ c     call prmat(6,eg,ngrp,0,'intra- + inter-group dispersion energies')
       k=0
       check=0
       do i=1,ngrp
-      do j=1,i    
+      do j=1,i
       k=k+1
-      check=check+eg(k) 
+      check=check+eg(k)
       write(*,'(5x,i4,'' --'',i4,F8.2)')i,j,eg(k)
       enddo
       enddo
@@ -7051,11 +7051,11 @@ c        write(*,'(3f8.4)')tau_max(1),tau_max(2),tau_max(3)
 
       SUBROUTINE kreuzprodukt(A,B,C)
         IMPLICIT NONE
-  
+
         REAL*8 :: A(3),B(3)
         REAL*8 :: X,Y,Z
         REAL*8 :: C(3)
-        
+
         X=A(2)*B(3)-B(2)*A(3)
         Y=A(3)*B(1)-B(3)*A(1)
         Z=A(1)*B(2)-B(1)*A(2)
@@ -7073,7 +7073,7 @@ c        write(*,'(3f8.4)')tau_max(1),tau_max(2),tau_max(3)
          VECTORSIZE=VECTORSIZE**(0.5)
        END FUNCTION VECTORSIZE
 
-      
+
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
       subroutine inv_cell(x,a) !x is normal lat, a is lat^(-1)
@@ -7082,7 +7082,7 @@ c        write(*,'(3f8.4)')tau_max(1),tau_max(2),tau_max(3)
       real*8, intent(out)  :: a(3,3) !unitcell vectors in reciprocal space
       integer i
       real*8 det
-      
+
       a=0.0
       det=x(1,1)*x(2,2)*x(3,3)+x(1,2)*x(2,3)*x(3,1)+x(1,3)*x(2,1)*
      .    x(3,2)-x(1,3)*x(2,2)*x(3,1)-x(1,2)*x(2,1)*x(3,3)-x(1,1)*
@@ -7108,22 +7108,22 @@ c        write(*,'(3f8.4)')tau_max(1),tau_max(2),tau_max(3)
       real*8, intent(in) :: lat(3,3)
       real*8, intent(out) :: abc(3,n)
       integer,intent(in) :: n
-      
+
       real*8 lat_1(3,3)
       integer i,j,k
 
       call inv_cell(lat,lat_1)
-      
+
       abc(:,:n)=0.0d0
       do i=1,n
         do j=1,3
           do k=1,3
-            abc(j,i)=abc(j,i)+lat_1(j,k)*xyz(k,i)            
+            abc(j,i)=abc(j,i)+lat_1(j,k)*xyz(k,i)
           enddo !k
           abc(j,i)=dmod(abc(j,i),1.0d0)
         enddo !j
       enddo !i
-  
+
       END SUBROUTINE xyz_to_abc
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -7134,18 +7134,18 @@ c        write(*,'(3f8.4)')tau_max(1),tau_max(2),tau_max(3)
       real*8, intent(in) :: lat(3,3)
       real*8, intent(out) :: xyz(3,*)
       integer,intent(in) :: n
-      
+
       integer i,j,k
 
       xyz(:,:n)=0.0d0
       do i=1,n
         do j=1,3
           do k=1,3
-            xyz(j,i)=xyz(j,i)+lat(j,k)*abc(k,i)            
+            xyz(j,i)=xyz(j,i)+lat(j,k)*abc(k,i)
           enddo !k
         enddo !j
       enddo !i
-  
+
       END SUBROUTINE abc_to_xyz
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -7154,7 +7154,7 @@ c        write(*,'(3f8.4)')tau_max(1),tau_max(2),tau_max(3)
         IMPLICIT NONE
         REAL*8, INTENT(in) ::lat(3,3)
         REAL*8 zwerg
-        
+
         zwerg=lat(1,1)*lat(2,2)*lat(3,3)+lat(1,2)*lat(2,3)*lat(3,1)+
      .        lat(1,3)*lat(2,1)*lat(3,2)-lat(1,3)*lat(2,2)*lat(3,1)-
      .        lat(1,2)*lat(2,1)*lat(3,3)-lat(1,1)*lat(2,3)*lat(3,2)
@@ -7168,7 +7168,7 @@ c        write(*,'(3f8.4)')tau_max(1),tau_max(2),tau_max(3)
 
 
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-c       
+c
 c            string pars procedures
 c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
@@ -7179,7 +7179,7 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 ! the delimiters contained in the string 'delims'. Preceding a delimiter in
 ! 'str' by a backslash (\) makes this particular instance not a delimiter.
 ! The integer output variable nargs contains the number of arguments found.
-      interface 
+      interface
         subroutine split(str,delims,before,sep)
          character(len=*),intent(inout) :: str,before
          character(len=*),intent(in) :: delims
@@ -7192,13 +7192,13 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
       character(len=len_trim(str)) :: strsav
       character(len=*),dimension(:),intent(inout) :: args
       integer, intent(out) :: nargs
-      
+
       strsav=str
       call compact(str)
       na=size(args)
       do i=1,na
         args(i)=' '
-      end do  
+      end do
       nargs=0
       lenstr=len_trim(str)
       if(lenstr==0) return
@@ -7209,7 +7209,7 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
          nargs=nargs+1
          call split(str,delims,args(nargs))
          call removebksl(args(nargs))
-      end do   
+      end do
       str=strsav
 
       end subroutine parse
@@ -7224,7 +7224,7 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
       character(len=*):: str
       character(len=1):: ch
       character(len=len_trim(str)):: outstr
-      
+
       str=adjustl(str)
       lenstr=len_trim(str)
       outstr=' '
@@ -7234,23 +7234,23 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
       do i=1,lenstr
         ch=str(i:i)
         ich=iachar(ch)
-  
+
         select case(ich)
-  
+
           case(9,32)     ! space or tab character
             if(isp==0) then
               k=k+1
               outstr(k:k)=' '
             end if
             isp=1
-            
+
           case(33:)      ! not a space, quote, or control character
             k=k+1
             outstr(k:k)=ch
             isp=0
-      
+
         end select
-        
+
       end do
 
       str=adjustl(outstr)
@@ -7275,17 +7275,17 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
       do i=1,lenstr
         ch=str(i:i)
         ich=iachar(ch)
-        select case(ich)    
+        select case(ich)
           case(0:32)  ! space, tab, or control character
-               cycle       
-          case(33:)  
+               cycle
+          case(33:)
             k=k+1
             outstr(k:k)=ch
         end select
       end do
-      
+
       str=adjustl(outstr)
-      
+
       end subroutine removesp
 
 
@@ -7295,14 +7295,14 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 ! Routine finds the first instance of a character from 'delims' in the
 ! the string 'str'. The characters before the found delimiter are
 ! output in 'before'. The characters after the found delimiter are
-! output in 'str'. The optional output character 'sep' contains the 
-! found delimiter. A delimiter in 'str' is treated like an ordinary 
-! character if it is preceded by a backslash (\). If the backslash 
+! output in 'str'. The optional output character 'sep' contains the
+! found delimiter. A delimiter in 'str' is treated like an ordinary
+! character if it is preceded by a backslash (\). If the backslash
 ! character is desired in 'str', then precede it with another backslash.
 
       character(len=*),intent(inout) :: str,before
       character(len=*),intent(in) :: delims
-      character,optional :: sep
+      character,optional, intent(inout) :: sep
       logical :: pres
       character :: ch,cha
 
@@ -7328,7 +7328,7 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
             ibsl=1
             cycle
          end if
-         ipos=index(delims,ch)         
+         ipos=index(delims,ch)
          if(ipos == 0) then          ! character is not a delimiter
             k=k+1
             before(k:k)=ch
@@ -7373,7 +7373,7 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
       outstr=' '
       k=0
       ibsl=0                        ! backslash initially inactive
-      
+
       do i=1,lenstr
         ch=str(i:i)
         if(ibsl == 1) then          ! backslash active
@@ -7389,10 +7389,7 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
         k=k+1
         outstr(k:k)=ch              ! non-backslash with backslash inactive
       end do
-      
+
       str=adjustl(outstr)
-      
+
       end subroutine removebksl
-
-
-
