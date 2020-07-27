@@ -525,15 +525,19 @@ def calculate_tddft_coupling_matrix(inp, tda=False, rpa=True, fxc=True):
     __set__(inp, 'output', 'coupling_matrix', output)
 
 
-def extract_virtual_states(inp, nvirt, davidson=False):
+def extract_virtual_states(inp, nvirt, davidson=False, norbv=None, itermax_virt=150):
     """
     Extract a given number of empty states **after** the scf cycle.
 
     Args:
        davidson (bool): If set to ``True`` activates davidson calculation,
        otherwise Trace Minimization of the Hamiltonian is employed.
+       norbv (int): If specified, defines the total size of the virtual subspace,
+       which may be larger than nvirt.
     """
-    nv = nvirt if davidson else -nvirt
+    if norbv is None:
+        norbv = nvirt
+    nv = norbv if davidson else -norbv
     __set__(inp, 'dft', 'norbv', nv)
     __set__(inp, 'dft', 'nvirt', nvirt)
     __set__(inp, 'dft', 'itermax_virt', 150)
