@@ -260,12 +260,12 @@ class DoS():
             safe_print(e, ' '.join(map(str, [d[i] for d in data])))
 
     def plot(self, sigma=None, legend=True, xlmin=None, xlmax=None, ylmin=None,
-             ylmax=None):
+             ylmax=None, width=6.4, height=4.8):
         import matplotlib.pyplot as plt
         from matplotlib.widgets import Slider  # , Button, RadioButtons
         if sigma is None:
             sigma = self.sigma
-        self.fig, self.ax1 = plt.subplots()
+        self.fig, self.ax1 = plt.subplots(figsize=(width, height))
         self.plotl = []
         for i, dos in enumerate(self.ens):
             # self.plotl.append(self.ax1.plot(self.range,self.curve(dos,norm=self.norms[i],sigma=sigma),label=self.labels[i]))
