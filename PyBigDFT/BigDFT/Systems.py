@@ -361,6 +361,22 @@ class System(MutableMapping):
         if hasattr(log, 'forces'):
             self.set_atom_forces(log)
 
+    def ase_potential_energy(self, ase_calculator):
+        """
+        Given a ASE calculator, calculates the potential energy
+        of the system.
+
+        Args:
+            ase_calculator (Calculator): ASE calculator
+
+        Returns:
+            float: the potential energy, in Hartree
+        """
+        from Fragments import Fragment
+        from ASEInterop import ase_potential_energy as asepot
+        bigfrag = Fragment(system=self)
+        return asepot(bigfrag, ase_calculator)
+
 
 class Lattice():
     """

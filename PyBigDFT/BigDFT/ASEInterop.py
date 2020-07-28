@@ -49,6 +49,24 @@ def ase_to_bigdft(mol):
     return frag
 
 
+def ase_potential_energy(fragment, ase_calculator):
+    """
+    Given a ASE calculator, calculates the potential energy
+    of a BigDFT fragment.
+
+    Args:
+        fragment (BigDFT.Fragments.Fragment): a BigDFT fragment
+        ase_calculator (Calculator): ASE calculator
+
+    Returns:
+        float: the potential energy, in Hartree
+    """
+    from ase.units import Hartree
+    asys = bigdft_to_ase(fragment)
+    asys.set_calculator(ase_calculator)
+    return asys.get_potential_energy() * Hartree
+
+
 class BigASECalculator(Calculator):
     """
     This calculator can be used by ASE to run BigDFT calculations.

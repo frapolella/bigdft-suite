@@ -199,8 +199,8 @@ def order_chains(fragments):
     from Bio.PDB.Polypeptide import three_to_one as letter
     chains = {}
     for f in fragments:
-        ch, resnum = f.split('-')
-        res, num = resnum.split(':')
+        ch, res, num = construct_frag_tuple(f)
+        resnum = ':'.join([res, str(num)])
         try:
             lett = letter(res)
         except KeyError:
@@ -210,7 +210,6 @@ def order_chains(fragments):
 
 
 def residue_to_chains(chdict, residues):
-    from BigDFT.BioQM import construct_res_tuple
     chlett = {}
     for ires, res in enumerate(residues):
         ch, resname, num = construct_res_tuple(res)
@@ -265,13 +264,15 @@ def read_structure(filename, name='protein'):
     return parser.get_structure(name, filename)
 
 
-def residue_list(structure, system):
+def residue_list(structure, system, strict=True):
     """
     Identify the residues of the sequence in the fragment of the system
 
     Args:
        structure (structure): A structure read from the PDB parser of Bio.PDB
        system (BigDFT.Systems.System): a system coming from BigDFT package
+       strict (bool): define if the identification has to be performend via
+          centroids control or just by the residue name
 
     Returns:
        tuple: tuple of list the fragments of the `system` in the order of the
@@ -285,13 +286,18 @@ def residue_list(structure, system):
     centroids_dict = {frag: system[frag].centroid * AU_to_A for frag in system}
     original_residues = []
     for residue in structure.get_residues():
+        restuple = construct_res_tuple(residue)
         centroid = sum([a.coord for a in residue.get_atoms()]) / len(residue)
         found = False
         for frag in centroids_dict:
-            if np.linalg.norm(centroids_dict[frag] - centroid) < 1.e-4:
+            fragtuple = construct_frag_tuple(frag)
+            if not strict:
+                found = restuple == fragtuple
+            else:
+                found = np.linalg.norm(centroids_dict[frag] - centroid) < 1.e-4
+            if found:
                 reslist.append(frag)
                 centroids_dict.pop(frag)
-                found = True
                 break
         if not found:
             reslist.append(None)
@@ -400,6 +406,22 @@ class Graph():
         draw_kamada_kawai(self.nw, **args)
 
 
+def construct_frag_tuple(frag):
+    """
+    Build the fragment tuple given the fragment name.
+
+    Args:
+        frag (str): the fragment name
+
+    Returns:
+        tuple: the (chain,fragname,fragno) tuple name
+    """
+    ch, resnum = frag.split('-')
+    res, num = resnum.split(':')
+
+    return ch, res, int(num)
+
+
 def construct_res_tuple(res):
     """
     Build the BigDFT fragment tuple given the residue of the structure
@@ -408,7 +430,7 @@ def construct_res_tuple(res):
        res(Residue): A residue Class on the Biopython package
 
     Returns:
-       tuple: the (chain,fragname,fragno) tuple name
+       tuple: the (chain,fragname,fragno) tuple
     """
     chain = res.full_id[2]
     if len(chain.lstrip(' ')) == 0:
@@ -541,17 +563,18 @@ class BioSystem(System):
 
         System.__init__(self, **newsys.dict())
 
-        self._residue_identification()
+        self._residue_identification(sequence_from_fragments)
 
         self._sequence_identification(sequence_from_fragments)
 
         # once the system is identified proceed with the association
         self._fragment_identification()
 
-    def _residue_identification(self):
+    def _residue_identification(self, sequence_from_fragments):
         # match the system's fragment into the amminoacids of he structure
         self.frag_to_residues, self.residues = residue_list(
-                                        self.structure, self)
+                                        self.structure, self,
+                                        strict=not sequence_from_fragments)
 
     def _sequence_identification(self, sequence_from_fragments):
         # identify sequences
@@ -686,6 +709,9 @@ class BioSystem(System):
                                                  atomic_charges,
                                                  self.atomic_lookup,
                                                  fragment_charges)
+            # Set the purity values of the system
+            for fragid in self:
+                self[fragid].purity_indicator = self._purities[fragid]
         return self._purities
 
     @property
@@ -731,6 +757,18 @@ class BioSystem(System):
                 env['BIGDFT_MPIRUN'] = 'OMP_NUM_THREADS=2 mpirun -np 2'
             self._btool = BigDFTool()
         return self._btool
+
+    @property
+    def d3(self):
+        from ase.calculators.dftd3 import DFTD3
+        if not hasattr(self, '_d3'):
+            from os import environ
+            from os.path import join
+            if 'ASE_DFTD3_COMMAND' not in environ:
+                environ["ASE_DFTD3_COMMAND"] = join(environ["BIGDFT_ROOT"],
+                                                    "dftd3")
+            self._d3 = DFTD3(xc='pbe', grad=False, damping="bj")
+        return self._d3
 
     @property
     def atomic_bond_orders(self):
@@ -825,6 +863,15 @@ class BioSystem(System):
                  target_fragments,
                  self.bond_orders if criteria == 'bond_order'
                  else self.interactions)
+
+    def d3PBE_energy(self):
+        """
+        Full dispersion energy of the system
+
+        Returns:
+            float: the d3 PBE energy for the PBE functional, in Hartree
+        """
+        return self.ase_potential_energy(self.d3)
 
     def display_sequences(self, **kwargs):
         """
