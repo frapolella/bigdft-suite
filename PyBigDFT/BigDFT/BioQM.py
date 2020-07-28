@@ -615,7 +615,7 @@ class BioSystem(System):
         self.atomic_system = atomic_system.rename_fragments(rename_mapping)
         lookup = self.compute_matching(
             [x[0] for x in self.atomic_system.values()])
-        self.atomic_lookup = {x: [str(z) for z in y] for x, y in
+        self.atomic_lookup = {x: [z for z in y] for x, y in
                               lookup.items()}
         self._cached_refragment = {}
 
@@ -677,7 +677,7 @@ class BioSystem(System):
                              kxs=self.ks_matrix,
                              frag_indices=self.atomic_frag_indices)
         if not hasattr(self, '_purities'):
-            atomic_charges = {str(iat): at.qcharge for iat, at in
+            atomic_charges = {iat: at.qcharge for iat, at in
                               self.atomic_system.items()}
             fragment_charges = {frag: f.qcharge for frag, f in
                                 self.items()}
