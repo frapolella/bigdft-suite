@@ -23,6 +23,7 @@
   <repository type="tarball" name="boost" href="https://dl.bintray.com/boostorg/release/1.72.0/source/"/>
   <repository type="tarball" name="biopython" href="http://biopython.org/DIST/"/>
   <repository type="tarball" name="ase" href="https://files.pythonhosted.org/packages/d9/08/35969da23b641d3dfca46ba7559f651fcfdca81dbbc00b9058c934e75769/"/>
+  <repository type="tarball" name="mpi4py" href="https://bitbucket.org/mpi4py/mpi4py/downloads/mpi4py-3.0.3.tar.gz"/>
   <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/>
   <repository type="git" name="openmm" href="https://github.com/openmm/" />
   <repository type="git" name="sphinx" href="https://github.com/rowanG077/"/>
@@ -344,6 +345,12 @@
     </branch>
   </distutils>
 
+  <distutils id="mpi4py">
+    <branch repo="mpi4py" module="mpi4py-3.0.3.tar.gz" version="3.0.3" checkoutdir="mpi4py">
+    </branch>
+  </distutils>
+
+
   <distutils id="PyBigDFT">
     <branch repo="local" module="PyBigDFT-0.1.tar.gz" version="0.1" checkoutdir="PyBigDFT"/>
     <dependencies>
@@ -360,6 +367,11 @@
       <if condition-set="ase">
         <if condition-unset="no_upstream">
           <dep package="ase"/>
+        </if>
+      </if>
+      <if condition-set="mpi4py">
+        <if condition-unset="no_upstream">
+          <dep package="mpi4py"/>
         </if>
       </if>
       <if condition-unset="no_upstream">
@@ -398,6 +410,9 @@
       </if>
       <if condition-set="ase">
         <dep package="ase"/>
+      </if>
+      <if condition-set="mpi4py">
+        <dep package="mpi4py"/>
       </if>
       <if condition-set="ntpoly">
         <dep package="ntpoly"/>
