@@ -78,8 +78,8 @@ def serialize_biosystem(archive, posinp, logfile, version=None):
     """
     system = BioSystem(posinp)
     system.set_qm_run(logfile)
-    system.refragment(0.05)
-    system.refragment(0.025)
+    # system.refragment(0.05)
+    # system.refragment(0.025)
     serialization = BioSystemSerialization(system, version=version)
     serialization.dump(archive)
 
@@ -642,7 +642,7 @@ class BioSystem(System):
                               lookup.items()}
         self._cached_refragment = {}
 
-    def refragment(self, cutoff=0.05):
+    def refragment(self, cutoff=0.05, view=None):
         """
         Identify the system's fragmentation and represent it in terms of the
         systems' residues.
@@ -650,27 +650,39 @@ class BioSystem(System):
 
         Args:
             cutoff (float): cutoff employed for the refragmentation
+            view (dict): the view to be imposed as a starting
+                fragmentation in the system
         """
-        from copy import deepcopy
         from BigDFT import Systems
 
         data = self._cached_refragment.get(str(cutoff))
         if data is not None:
-            if not isinstance(data[0], Systems.System):
+            if isinstance(data, (list, tuple)) and not isinstance(
+                                                   data[0], Systems.System):
                 pos = data[0]['positions']
                 unt = data[0]['units']
                 data[0] = Systems.system_from_dict_positions(pos, units=unt)
-            return data
-        repv = self.purities
-        repv = deepcopy(repv)
-        refragind = self.frag_indices
-        refragind = deepcopy(refragind)
-        resys = self.bigdft_tool.auto_fragment(
-            self, repv, self.bond_orders, cutoff, verbose=True,
-            criteria="bondorder")
-        data = resys, repv, refragind
-        self._cached_refragment[str(cutoff)] = data
-        return data
+                remapping = {frag: frag.split('+') for frag in data[0]}  # data
+            else:
+                remapping = data
+            return remapping
+        if view is None:
+            purities = self.purities
+            bond_orders = self.bond_orders
+            sys = Systems.System(self)
+        else:
+            fw = Systems.FragmentView(self.purities, self.bond_orders,
+                                      charges={k: f.nel
+                                               for k, f in self.items()})
+            new_view = fw.refragment(view)
+            purities = new_view.purities
+            bond_orders = new_view.bond_orders
+            sys = self.reform_superunits(view)
+        remapping = self.bigdft_tool.auto_fragment(sys, purities, bond_orders,
+                                                   cutoff, verbose=True,
+                                                   criteria="bondorder")
+        self._cached_refragment[str(cutoff)] = remapping
+        return remapping
 
     @property
     def fragment_ids(self):
@@ -700,9 +712,9 @@ class BioSystem(System):
                              kxs=self.ks_matrix,
                              frag_indices=self.atomic_frag_indices)
         if not hasattr(self, '_purities'):
-            atomic_charges = {iat: at.qcharge for iat, at in
+            atomic_charges = {iat: at.nel for iat, at in
                               self.atomic_system.items()}
-            fragment_charges = {frag: f.qcharge for frag, f in
+            fragment_charges = {frag: f.nel for frag, f in
                                 self.items()}
             self._purities = superunits_purities(self.atomic_bond_orders,
                                                  self._atomic_purities,
@@ -758,17 +770,17 @@ class BioSystem(System):
             self._btool = BigDFTool()
         return self._btool
 
-    @property
     def d3(self):
         from ase.calculators.dftd3 import DFTD3
-        if not hasattr(self, '_d3'):
-            from os import environ
-            from os.path import join
-            if 'ASE_DFTD3_COMMAND' not in environ:
-                environ["ASE_DFTD3_COMMAND"] = join(environ["BIGDFT_ROOT"],
-                                                    "dftd3")
-            self._d3 = DFTD3(xc='pbe', grad=False, damping="bj")
-        return self._d3
+        from os import environ
+        from os.path import join
+        from uuid import uuid1
+        if 'ASE_DFTD3_COMMAND' not in environ:
+            environ["ASE_DFTD3_COMMAND"] = join(environ["BIGDFT_ROOT"],
+                                                "dftd3")
+        unique_id = str(uuid1().hex)
+        return DFTD3(xc='pbe', grad=False, damping="bj",
+                     label='ased3_'+unique_id)
 
     @property
     def atomic_bond_orders(self):
@@ -871,7 +883,7 @@ class BioSystem(System):
         Returns:
             float: the d3 PBE energy for the PBE functional, in Hartree
         """
-        return self.ase_potential_energy(self.d3)
+        return self.ase_potential_energy(self.d3())
 
     def display_sequences(self, **kwargs):
         """
@@ -1124,7 +1136,7 @@ class BioSystem(System):
         from Bio.SeqUtils.ProtParam import ProteinAnalysis as PA
         protein = PA(str(sum(self.chains).sequence))
         charge = protein.charge_at_pH(ph)
-        nelec = float(self.qcharge)
+        nelec = float(self.nel)
         total_elec = round(nelec - charge)
         if int(total_elec/2)*2 != int(total_elec) and closed_shell:
             return int(charge+0.5)
@@ -1369,19 +1381,52 @@ class BioSystemPopulation(BioSystem):
         self._fill_populations(**kwargs)
 
     def _fill_populations(self, **kwargs):
-        from futile.Utils import merge_two_dicts, write
-        for label, args in self.systems.items():
-            wg = args.get('weight', 1.0)
-            write(str(label) + ':  # weight='+str(wg))
-            sys = _get_system(**merge_two_dicts(args, kwargs))
+        from futile.Utils import fill_dictionary_in_parallel, kw_pop
+        new_kwargs, nthreads = kw_pop('nthreads', 1, **kwargs)
+        new_kwargs['biopop'] = self
+        if nthreads == 1:
+            dict_sys = {}
+            for label in self.systems:
+                dict_sys[label] = _data_of_one_system(label, **new_kwargs)
+        else:
+            dict_sys = fill_dictionary_in_parallel(nthreads,
+                                                   self.systems.keys(),
+                                                   _data_of_one_system,
+                                                   **new_kwargs)
+        for results in dict_sys.values():
             for pop_label, pop in self.populations.items():
-                of = pop_label
-                write('  - ' + str(pop_label))
-                array = sys.fragment_values(
-                    of) if of not in self.extra_populations else \
-                    self.extra_populations[of](sys)
-                data = reorder(array, sys, self)
-                pop.append(data, wg, label)
+                pop.append(**results[pop_label])
+
+        # from futile.Utils import merge_two_dicts, write
+        # for label, args in self.systems.items():
+        #     wg = args.get('weight', 1.0)
+        #     write(str(label) + ':  # weight='+str(wg))
+        #     sys = _get_system(**merge_two_dicts(args, kwargs))
+        #     for pop_label, pop in self.populations.items():
+        #         of = pop_label
+        #         write('  - ' + str(pop_label))
+        #         array = sys.fragment_values(
+        #             of) if of not in self.extra_populations else \
+        #             self.extra_populations[of](sys)
+        #         data = reorder(array, sys, self)
+        #         pop.append(data, wg, label)
+
+    # def _data_of_one_system(self, label, **kwargs):
+    #     from futile.Utils import merge_two_dicts, write
+    #     args = self.systems[label]
+    #     wg = args.get('weight', 1.0)
+    #     write(str(label) + ':  # weight='+str(wg))
+    #     sys = _get_system(**merge_two_dicts(args, kwargs))
+    #     results = {}
+    #     for pop_label in self.populations:
+    #         of = pop_label
+    #         write('  - ' + str(pop_label))
+    #         array = sys.fragment_values(
+    #             of) if of not in self.extra_populations else \
+    #             self.extra_populations[of](sys)
+    #         data = reorder(array, sys, self)
+    #         results[pop_label] = dict(data=data, weight=wg, label=label)
+    #     return results
 
     def _extra_population(self, label, func):
         from BigDFT.Stats import Population
@@ -1415,6 +1460,24 @@ class BioSystemPopulation(BioSystem):
                 criteria=kwargs.get('color_by'))['field_vals']
         super(BioSystemPopulation, self).fragment_scatterplot(
             field_vals=field_vals, errors=errors, colordict=colors, **kwargs)
+
+
+def _data_of_one_system(label, biopop, **kwargs):
+    from futile.Utils import merge_two_dicts, write
+    args = biopop.systems[label]
+    wg = args.get('weight', 1.0)
+    write(str(label) + ':  # weight='+str(wg))
+    sys = _get_system(**merge_two_dicts(args, kwargs))
+    results = {}
+    for pop_label in biopop.populations:
+        of = pop_label
+        write('  - ' + str(pop_label))
+        array = sys.fragment_values(
+            of) if of not in biopop.extra_populations else \
+            biopop.extra_populations[of](sys)
+        data = reorder(array, sys, biopop)
+        results[pop_label] = dict(data=data, weight=wg, label=label)
+    return results
 
 
 def reorder(array, of, with_respect_to, switch_chains=None):

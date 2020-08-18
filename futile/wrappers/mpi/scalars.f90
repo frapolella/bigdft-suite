@@ -230,11 +230,23 @@ contains
 
     call MPI_COMM_GET_ATTR(comm_,MPI_TAG_UB,mpimaxtag,flag,ierr)
 
+    if (ierr /= FMPI_SUCCESS) then
+       call f_err_throw('An error in the first call to mpimaxtag occured',&
+            err_id=ERR_MPI_WRAPPERS)
+    end if
+
+    !in case the flag has not been found with this communicator it is perhaps
+    ! a global flag
+    if (.not. flag .and. comm_ /= fmpi_comm()) then
+      call MPI_COMM_GET_ATTR(fmpi_comm(),MPI_TAG_UB,mpimaxtag,flag,ierr)
+    end if
+
     !error check
     if (ierr /= FMPI_SUCCESS .or. .not. flag) then
        call f_err_throw('An error in calling to mpimaxtag occured',&
             err_id=ERR_MPI_WRAPPERS)
     end if
+
   end function fmpi_maxtag
 
 

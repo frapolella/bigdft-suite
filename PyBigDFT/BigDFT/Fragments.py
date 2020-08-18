@@ -279,6 +279,9 @@ class Fragment(MutableSequence):
         rval += other
         return rval
 
+    def __radd__(self, other):
+        return self if other == 0 else self.__add__(other)
+
     @property
     def centroid(self):
         """
@@ -423,9 +426,8 @@ class Fragment(MutableSequence):
         coordinate axis. Also shift the fragment such as its centroid is zero.
         """
         from numpy.linalg import eig
-        Shift = Translation(self.centroid)
-        Shift.invert()
-        self.transform(Shift)
+        centroid = self.centroid
+        self.translate(-1.0 * centroid)
         # now the centroid is zero
         Imat = self.ellipsoid()
         w, v = eig(Imat)
@@ -442,11 +444,18 @@ class Fragment(MutableSequence):
         netcharge = self.q0[0] if self.q0 is not None else 0
         for at in self:
             if "nzion" in at:
-                zcharge = at.qcharge["nzion"]
+                zcharge = at["nzion"]
             else:
                 zcharge = nzion(at.sym)
             netcharge += zcharge
         return netcharge
+
+    @property
+    def nel(self):
+        """
+        The number of valence electrons of the atoms of the fragment
+        """
+        return sum([at.nel for at in self])
 
     def rotate(self, x=None, y=None, z=None, units="radians"):
         """

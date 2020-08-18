@@ -128,7 +128,7 @@ module module_input_keys
      integer :: cdft_type !< which type of excitation for CDFT
      logical :: calculate_onsite_overlap
      logical :: output_multipole_matrices !< Output multipole matrices alongside the support function matrices
-     logical :: output_matmul !< Output sparse matmul file 
+     logical :: output_matmul !< Output sparse matmul file
      integer :: output_mat_format     !< Output Matrices format
      integer :: output_coeff_format   !< Output Coefficients format
      integer :: output_fragments   !< Output fragments/full system/both
@@ -473,7 +473,7 @@ module module_input_keys
 
      !> Plot the potential along axes through this point
      integer,dimension(3) :: plot_pot_axes
-     
+
      !> Calculate forces
      logical :: calculate_forces
 
@@ -1204,7 +1204,7 @@ contains
        call yaml_map(POSINP,sourcefile)
     else
        call yaml_mapping_open(POSINP)
-       call input_file_dump(tmp, useronly=userOnly_,msg='Atomic positions (by default bohr units)')
+       call input_file_dump(tmp, useronly=userOnly_,msg='Atomic positions (by default angstroem units)')
        call yaml_mapping_close()
     end if
     nullify(tmp)

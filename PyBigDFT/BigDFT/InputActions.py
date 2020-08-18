@@ -57,6 +57,9 @@ Note:
    write_support_function_matrices
    set_external_potential
    set_implicit_solvent
+   set_dispersion_correction
+   set_psp_directory
+   set_psp_file
 
 """
 
@@ -604,3 +607,30 @@ def set_dispersion_correction(inp):
         Only works with Free Boundary conditions
     """
     __set__(inp, 'dft', 'dispersion', 5)
+
+
+def set_psp_file(inp, filename=None, element=None):
+    """
+    Employ the given PSP file for the provided element
+
+    Args:
+       filename (str): the path of the psp file
+       element(str): the element symbol for the PSP.
+           Employs the psp name if absent
+    """
+    if element is None:
+        element = filename.split('.')[-1]
+    __set__(inp, 'psppar.'+element, filename)
+
+
+def set_psp_directory(inp, directory='.'):
+    """
+    Employs all the "psppar.*" files of the given directory as pseudopotentials
+
+    Args:
+       directory (str): path of the psppar directory
+    """
+    from futile.Utils import file_list
+    for psp in file_list(directory, prefix='psppar',
+                         include_directory_path=True):
+        set_psp_file(inp, filename=psp)

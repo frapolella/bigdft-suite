@@ -30,6 +30,47 @@ def _get_datadir(log):
     return join(log.srcdir, log.data_directory)
 
 
+def _get_target(pv, cutoff, rand):
+    from numpy.random import choice
+    # Find the least pure fragment to modify
+    target = min(pv, key=pv.get)
+    target_purity = pv[target]
+
+    if abs(target_purity) >= cutoff and rand:
+        target_list = [pid for pid in pv if abs(pv[pid]) > cutoff]
+        plist = [abs(x) for x in pv.values() if abs(x) > cutoff]
+        normalize = sum(plist)
+        plist = [x/normalize for x in plist]
+        target = choice(target_list, p=plist)
+    return target, target_purity
+
+
+def _get_distance_dict(tree, frag_lookup, target, target_frag, distcut, k):
+    # Build a list of nearby atoms for consideration
+    ndist, nearest = tree.query([at.get_position() for at in target_frag],
+                                distance_upper_bound=distcut, k=k)
+    ndist = [x for sub in ndist for x in sub]
+    nearest = [x for sub in nearest for x in sub]
+
+    # Update that into a list of nearby fragments, and keep track of
+    # the closest fragment
+    distdict = {}
+    for idx, dist in zip(nearest, ndist):
+        try:
+            fragidx = frag_lookup[idx]
+        except IndexError:
+            # kdtree returns invalid indices if it can't find enough
+            # points.
+            continue
+        if fragidx == target:
+            continue
+        if fragidx not in distdict:
+            distdict[fragidx] = dist
+        elif distdict[fragidx] > dist:
+            distdict[fragidx] = dist
+    return distdict
+
+
 class BigDFTool(object):
     """
 
@@ -95,12 +136,11 @@ class BigDFTool(object):
                                             action, nspec)
             setattr(self, action, my_action)
 
-    def _auto_fragment(self, system, cutoff, verbose, rand, pv, bo, criteria):
-        from copy import deepcopy
-        from numpy.random import choice
+    def _auto_fragment(self, msys, cutoff, verbose, rand, pv, bo, criteria):
+        # from numpy.random import choice
         from scipy.spatial import KDTree
 
-        msys = deepcopy(system)
+        len_system = len(msys)
 
         # Setup one big kdtree
         poslist = []
@@ -123,48 +163,51 @@ class BigDFTool(object):
 
         if verbose:
             print("Entering main loop")
-        for i in range(0, len(system) - 1):
-            if verbose and len(system) > 20:
-                step = int(len(system) / 20.0)
+        for i in range(0, len_system - 1):
+            if verbose and len_system > 20:
+                step = int(len_system / 20.0)
                 if i % step == 0:
                     print(str(5 * (i / step)) + "% done", len(msys))
 
-            # Find the least pure fragment to modify
-            target = min(pv, key=pv.get)
-            target_purity = pv[target]
+            target, target_purity = _get_target(pv, cutoff, rand)
+            # # Find the least pure fragment to modify
+            # target = min(pv, key=pv.get)
+            # target_purity = pv[target]
             if abs(target_purity) < cutoff:
                 break
+            # if rand:
+            #     target_list = [pid for pid in pv if abs(pv[pid]) > cutoff]
+            #     plist = [abs(x) for x in pv.values() if abs(x) > cutoff]
+            #     normalize = sum(plist)
+            #     plist = [x/normalize for x in plist]
+            #     target = choice(target_list, p=plist)
 
-            if rand:
-                target_list = [pid for pid in pv if abs(pv[pid]) > cutoff]
-                plist = [abs(x) for x in pv.values() if abs(x) > cutoff]
-                normalize = sum(plist)
-                plist = [x/normalize for x in plist]
-                target = choice(target_list, p=plist)
+            distdict = _get_distance_dict(tree, frag_lookup, target,
+                                          msys[target], distcut, k)
 
-            # Build a list of nearby atoms for consideration
-            ndist, nearest = tree.query([at.get_position() for at
-                                         in msys[target]],
-                                        distance_upper_bound=distcut, k=k)
-            ndist = [x for sub in ndist for x in sub]
-            nearest = [x for sub in nearest for x in sub]
-
-            # Update that into a list of nearby fragments, and keep track of
-            # the closest fragment
-            distdict = {}
-            for idx, dist in zip(nearest, ndist):
-                try:
-                    fragidx = frag_lookup[idx]
-                except IndexError:
-                    # kdtree returns invalid indices if it can't find enough
-                    # points.
-                    continue
-                if fragidx == target:
-                    continue
-                if fragidx not in distdict:
-                    distdict[fragidx] = dist
-                elif distdict[fragidx] > dist:
-                    distdict[fragidx] = dist
+            # # Build a list of nearby atoms for consideration
+            # ndist, nearest = tree.query([at.get_position() for at
+            #                              in msys[target]],
+            #                             distance_upper_bound=distcut, k=k)
+            # ndist = [x for sub in ndist for x in sub]
+            # nearest = [x for sub in nearest for x in sub]
+            #
+            # # Update that into a list of nearby fragments, and keep track of
+            # # the closest fragment
+            # distdict = {}
+            # for idx, dist in zip(nearest, ndist):
+            #     try:
+            #         fragidx = frag_lookup[idx]
+            #     except IndexError:
+            #         # kdtree returns invalid indices if it can't find enough
+            #         # points.
+            #         continue
+            #     if fragidx == target:
+            #         continue
+            #     if fragidx not in distdict:
+            #         distdict[fragidx] = dist
+            #     elif distdict[fragidx] > dist:
+            #         distdict[fragidx] = dist
 
             # In case nothing was found, we widen the search distance.
             if len(distdict.keys()) == 0:
@@ -216,12 +259,12 @@ class BigDFTool(object):
         for fragid in msys:
             msys[fragid].purity_indicator = pv[fragid]
 
-        return msys, fragment_mapping
+        return fragment_mapping
 
     def auto_fragment(self, system, pv, bo, cutoff, verbose=False,
                       rand=False, criteria="bondorder"):
         """
-        Refragments a system based on the results of a previous calculation.
+        Refragment a system based on the results of a previous calculation.
 
         The auto fragment protocol performs a greedy optimization using either
         the bond order or the distance between fragments as a guide. The
@@ -231,7 +274,8 @@ class BigDFTool(object):
 
         Args:
           system (System): instance of a System class, which defines the
-            fragments we will use.
+            fragments we will use. This instance will be modified by the
+            method.
           cutoff (float): the termination criteria. When the worst fragment is
             more pure than this cutoff, the calculation stops.
           verbose (bool): whether to print out as it proceeds.
@@ -242,9 +286,10 @@ class BigDFTool(object):
           criteria (string): either distance or bondorder.
 
         Returns:
-          (System): a refragmented system where each fragment has a purity
-          value better than the cutoff.
+          dict: a dictionary of the refragmented system where each fragment has
+              a purity value better than the cutoff.
         """
+
         # Don't replace this with deep copy, it is too slow.
         new_bo = {}
         new_pv = {}
@@ -255,14 +300,16 @@ class BigDFTool(object):
             new_pv[f1] = pv[f1]
 
         # Fragment
-        msys, fragment_mapping = self._auto_fragment(system, cutoff, verbose,
-                                                     rand, new_pv, new_bo,
-                                                     criteria)
+        fragment_mapping = self._auto_fragment(system, cutoff, verbose,
+                                               rand, new_pv, new_bo,
+                                               criteria)
 
         # Give the fragments a name
-        msys = msys.rename_fragments(fragment_mapping)
+        system = system.rename_fragments(fragment_mapping)
 
-        return msys
+        remapping = {frag: frag.split('+') for frag in system}
+
+        return remapping
 
     def fragment_mask_matrix(self, sys, mat, fragments, log):
         """
@@ -902,61 +949,6 @@ class BigDFTool(object):
         mat = coo_matrix((vals, (rows, cols)), shape=(ntmb, nfvctr))
 
         return csc_matrix(mat), evals
-
-    def update_purity_and_bo(self, mapping, purity, bo, charges):
-        """
-        When merging fragments together, you will need to update the bond
-        orders and purity values. This can be done by using
-        `run_compute_purity` and `compute_bond_orders`, but this process is
-        potentially slow. In this function, we use the old bond orders and
-        purity values for update, which is much faster.
-
-        Arguments:
-            mapping (dict): a dictionary where the keys are the new fragments
-              and the values are a list of old fragments that make up this
-              new fragment.
-            purity (dict): the old purity values of each fragment.
-            bo (dict): the old bond orders of each fragment.
-            charges (dict): the charges of each fragment (the sum of the
-              number of electrons).
-
-        Returns:
-            (dict, dict): the new purity and bond order values.
-        """
-        # Purity loop
-        new_purity = {}
-        for f in mapping:
-            new_purity[f] = 0
-            old = mapping[f]
-
-            # Sum the bond orders
-            for o1 in old:
-                for o2 in old:
-                    if o1 != o2:
-                        new_purity[f] += bo[o1][o2]
-
-            # Sum the un-normalized atomic purity values
-            for o1 in old:
-                new_purity[f] += purity[o1] * charges[o1] / 2.0
-
-            # Normalize
-            new_charge = sum([charges[x] for x in old])
-            new_purity[f] *= 2 / new_charge
-
-        # Bond order loop
-        new_bo = {}
-        for f1 in mapping:
-            old1 = mapping[f1]
-            new_bo[f1] = {}
-            for f2 in mapping:
-                old2 = mapping[f2]
-                new_bo[f1][f2] = 0
-
-                for o1 in old1:
-                    for o2 in old2:
-                        new_bo[f1][f2] += bo[o1][o2]
-
-        return new_purity, new_bo
 
     def get_matrix_kxs(self, log):
         """

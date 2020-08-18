@@ -377,6 +377,23 @@ class System(MutableMapping):
         bigfrag = Fragment(system=self)
         return asepot(bigfrag, ase_calculator)
 
+    def reform_superunits(self, mapping):
+        """
+        Creates a new system from the provided mapping
+
+        Args:
+            mapping(dict): dictionary of the form {newfrag: [frag1,frag2]}
+                defining the mapping between the old fragments and the new
+
+        Returns:
+            System: a new system from the remapping
+        """
+        newsys = System()
+
+        for newfrag, fraglist in mapping.items():
+            newsys[newfrag] = sum(self[f] for f in fraglist)
+
+        return newsys
 
 class Lattice():
     """
@@ -412,6 +429,32 @@ class Lattice():
                         if app:
                             transl.append(vect)
         return transl
+
+
+class FragmentView():
+    """
+    The representation of a system in terms of fragments and
+    groups of superunits.
+
+    Args:
+        purities (dict): dictionary of the purities of the system
+        bond_order (dict): double dictionary of the bond orders of
+            the superunits
+        charges (dict): dictionary of the number of the electrons of
+            the superunits
+    """
+    def __init__(self, purities, bond_orders, charges):
+        self.purities = purities
+        self.bond_orders = bond_orders
+        self.charges = charges
+
+    def refragment(self, mapping):
+        newp, newbo = update_purity_and_bo(mapping, self.purities,
+                                           self.bond_orders, self.charges)
+        newchg = {}
+        for refrag, remap in mapping.items():
+            newchg[refrag] = sum(self.charges[f] for f in remap)
+        return FragmentView(newp, newbo, newchg)
 
 
 def system_from_dict_positions(posinp, units='angstroem'):
@@ -544,6 +587,8 @@ def GetFragId(atdict, iat):
     fragid = atdict.get('frag', 'ATOM:' + str(iat))
     if all(':' in elem for elem in fragid):
         fragid = '+'.join(map(str, fragid))
+    elif len(fragid) == 2 and ':' in fragid[1]:
+        fragid = '-'.join(fragid)
     elif isinstance(fragid, list):
         fragid = ':'.join(map(str, fragid))
     return fragid
@@ -565,12 +610,68 @@ def GetFragTuple(fragid):
         raise ValueError("Invalid format for fragment ID")
     if '+' in fragid:
         return tuple(fragid.split("+"))
-    elif '-' in fragid:
-        return tuple(fragid.split("-"))
+    # elif '-' in fragid:
+    #     return tuple(fragid.split("-"))
     elif isinstance(fragid, str):
         return tuple(fragid.split(":"))
     else:
         return tuple(fragid)
+
+
+def update_purity_and_bo(mapping, purity, bo, charges):
+    """
+    When merging fragments together, you will need to update the bond
+    orders and purity values. This can be done by using
+    `run_compute_purity` and `compute_bond_orders`, but this process is
+    potentially slow. In this function, we use the old bond orders and
+    purity values for update, which is much faster.
+
+    Arguments:
+        mapping (dict): a dictionary where the keys are the new fragments
+          and the values are a list of old fragments that make up this
+          new fragment.
+        purity (dict): the old purity values of each fragment.
+        bo (dict): the old bond orders of each fragment.
+        charges (dict): the charges of each fragment (the sum of the
+          number of electrons).
+
+    Returns:
+        (dict, dict): the new purity and bond order values.
+    """
+    # Purity loop
+    new_purity = {}
+    for f in mapping:
+        new_purity[f] = 0
+        old = mapping[f]
+
+        # Sum the bond orders
+        for o1 in old:
+            for o2 in old:
+                if o1 != o2:
+                    new_purity[f] += bo[o1][o2]
+
+        # Sum the un-normalized atomic purity values
+        for o1 in old:
+            new_purity[f] += purity[o1] * charges[o1] / 2.0
+
+        # Normalize
+        new_charge = sum([charges[x] for x in old])
+        new_purity[f] *= 2 / new_charge
+
+    # Bond order loop
+    new_bo = {}
+    for f1 in mapping:
+        old1 = mapping[f1]
+        new_bo[f1] = {}
+        for f2 in mapping:
+            old2 = mapping[f2]
+            new_bo[f1][f2] = 0
+
+            for o1 in old1:
+                for o2 in old2:
+                    new_bo[f1][f2] += bo[o1][o2]
+
+    return new_purity, new_bo
 
 
 def _example():

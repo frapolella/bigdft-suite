@@ -170,6 +170,35 @@ def more_recent_than_parent(filename, parent):
     return t
 
 
+def fill_dictionary_in_parallel(nthreads, keys, func, **kwargs):
+    """
+    Fill a dictionary of a given set of keys with the return value
+    of a function which accept this key as a first argument
+
+    Args:
+        nthreads(int):  the number of threads of the pool
+        keys(list): the arguments of the function. Will be the list of the
+            dictionary
+        func(func): the python function that has the key as a last argument
+        **kwargs: further arguments of the function, if needed
+
+    Returns:
+        dict: the key-> obj dictionary with the obj the return value of func
+    """
+    from multiprocessing import Pool
+    import time
+    from functools import partial
+    refunc = partial(func, **kwargs)
+    p = Pool(nthreads)
+    start = time.time()
+    res = p.map(refunc, keys)
+    p.close()
+    p.join()
+    end = time.time()
+    write(end - start)
+    return {a: b for a, b in zip(keys, res)}
+
+
 class Node():
     """
     An object that is associated to a queue.
@@ -260,7 +289,8 @@ def merge_two_dicts(x, y):
     return z
 
 
-def file_list(directory, suffix=None, prefix=None):
+def file_list(directory, suffix=None, prefix=None, exclude=None,
+              include_directory_path=False):
     """
     Return the list of the files inside a given directory
 
@@ -268,27 +298,35 @@ def file_list(directory, suffix=None, prefix=None):
        directory (str): path of the directory to search into
        suffix (str): the suffix that the files should have
        prefix (str): the prefix that the files should have
+       exclude (str): exclude the files which matches this string from the list
+       include_directory_path (bool): if True includes the path of
+           the directory in the list.
 
     Returns:
        list: list of the files that matches the requirements.
-           They exclude the directory path.
     """
     files = []
     from os import listdir
+    from os.path import join
     for filename in listdir(directory):
-        ok = True
-        if suffix is not None:
-            ok = ok and filename.endswith(suffix)
-        if prefix is not None:
-            ok = ok and filename.startswith(prefix)
+        ok = exclude not in filename if exclude is not None else True
+        if ok and suffix is not None:
+            ok = filename.endswith(suffix)
+        if ok and prefix is not None:
+            ok = filename.startswith(prefix)
         if ok:
-            files.append(filename)
+            if include_directory_path:
+                to_append = join(directory, filename)
+            else:
+                to_append = filename
+            files.append(to_append)
     return files
 
 
 def make_dict(inp):
     """
-    Transform the instance ``inp`` into a python dictionary. If inp is already a dictionary, it perfroms a copy.
+    Transform the instance ``inp`` into a python dictionary.
+    If inp is already a dictionary, it perfroms a copy.
 
     Args:
        inp (dict): a instance of a Class which inherits from dict
@@ -297,20 +335,23 @@ def make_dict(inp):
        dict: the copy of the class, converted as a dictionary
     """
     import copy
-    local_tmp=copy.deepcopy(inp)
-    local_input={}
+    local_tmp = copy.deepcopy(inp)
+    local_input = {}
     local_input.update(local_tmp)
     return local_input
 
-def ensure_object(filename,code_if_obj_not_found=None,glob=None,loc=None):
+
+def ensure_object(filename, code_if_obj_not_found=None, glob=None, loc=None):
     """
     Identify a pickle file to save a given object on it.
     In case this file is present, read the object from it.
-    Otherwise, assume that the object is ready to be dumped and write it in the file.
+    Otherwise, assume that the object is ready to be dumped and write
+    it in the file.
 
     Args:
        filename (str): the path of the file in which the object is saved/loaded
-       code_if_obj_not_found (str): the code to be evaluated if the object has not been found.
+       code_if_obj_not_found (str): the code to be evaluated if the object has
+       not been found.
        globals (dict): the global variables dictionary
        locals (dict): the local variables dictionary
     Returns:
@@ -321,25 +362,32 @@ def ensure_object(filename,code_if_obj_not_found=None,glob=None,loc=None):
         with open(filename, "rb") as ifile:
             obj = pickle.load(ifile)
     except:
-        if glob is None: glob = globals()
-        if loc is None: loc = locals()
-        obj = eval(code_if_obj_not_found,glob,loc)
+        if glob is None:
+            glob = globals()
+        if loc is None:
+            loc = locals()
+        obj = eval(code_if_obj_not_found, glob, loc)
         with open(filename, "wb") as ofile:
                 pickle.dump(obj, ofile)
     return obj
 
 
-
-def function_signature_regenerator(target_kwargs_function,fun_name='',fun_docstring='',**kwargs):
+def function_signature_regenerator(target_kwargs_function, fun_name='',
+                                   fun_docstring='', **kwargs):
     '''
-    Generate the function of the name provided by `fun_name`, with signature provided by the
-    kwargs dictionary.
+    Generate the function of the name provided by `fun_name`,
+    with signature provided by the kwargs dictionary.
 
     Args:
-       target_kwargs_function (func): keyword arguments function that will be used for the generated function.
-       fun_name (str): name of the regenerated function. If empty it will be the ``target_kwargs_functon.__name__`` prefixed by ``regenerated``, which will be copied in the docstring of the regenerated function.
-       fun_docstring (str): docstring of the generated function, if empty it will take the docstring from ``target_kwargs_function``.
-       **kwargs: keyword arguments which will represent the signature of the generated function.
+       target_kwargs_function (func): keyword arguments function that will be
+           used for the generated function.
+       fun_name (str): name of the regenerated function. If empty it will be
+           the ``target_kwargs_functon.__name__`` prefixed by ``regenerated``,
+           which will be copied in the docstring of the regenerated function.
+       fun_docstring (str): docstring of the generated function, if empty it
+           will take the docstring from ``target_kwargs_function``.
+       **kwargs: keyword arguments which will represent the signature of the
+           generated function.
 
     Example:
         >>> def write_kwargs(**kwargs):
@@ -347,7 +395,10 @@ def function_signature_regenerator(target_kwargs_function,fun_name='',fun_docstr
         >>>     Convert keyword arguments into a string
         >>>     """
         >>>     return str(kwargs)
-        >>> write_opts=function_signature_regenerator(write_kwargs,fun_name='write_opts',opt1='default1',opt2='default2')
+        >>> write_opts=function_signature_regenerator(write_kwargs,
+        >>>                                           fun_name='write_opts',
+        >>>                                           opt1='default1',
+        >>>                                           opt2='default2')
         >>> help(write_opts)
         >>> print (write_opts())
         Help on function write_opts:
@@ -358,69 +409,53 @@ def function_signature_regenerator(target_kwargs_function,fun_name='',fun_docstr
         {'opt1': 'default1', 'opt2': 'default2'}
 
     '''
-    signature=option_line_generator(',',**kwargs).lstrip(',')
-    docstring=target_kwargs_function.__doc__ if not fun_docstring else fun_docstring
-    if docstring is None: docstring="Automatically generated function from the target function '"+target_kwargs_function.__name__+"'"
-    docstring='   """\n'+docstring+'\n   """'
-    fname="regenerated_"+target_kwargs_function.__name__ if  not fun_name else fun_name
-    function="def %s(%s):\n%s\n   return target_function(**locals())" % (fname,signature,docstring)
-    gen_locals={}
-    gen_object=compile(function,'generated_fun','exec')
-    eval(gen_object,{'target_function':target_kwargs_function},gen_locals)
+    signature = option_line_generator(',', **kwargs).lstrip(',')
+    docstring = target_kwargs_function.__doc__ if not fun_docstring else fun_docstring
+    if docstring is None:
+        docstring = "Automatically generated function from the target function '" + target_kwargs_function.__name__ + "'"
+    docstring = '   """\n'+docstring+'\n   """'
+    fname = "regenerated_" + target_kwargs_function.__name__ if not fun_name else fun_name
+    function = "def %s(%s):\n%s\n   return target_function(**locals())" % (fname, signature, docstring)
+    gen_locals = {}
+    gen_object = compile(function, 'generated_fun', 'exec')
+    eval(gen_object, {'target_function': target_kwargs_function}, gen_locals)
     return gen_locals[fname]
 
-def option_line_generator(separator='--',**kwargs):
+
+def option_line_generator(separator='--', **kwargs):
     """
     Associate to each of the keyword arguments a command line argument.
 
     Args:
        separator (str): The string needed to separate the options.
-       Might be '--' for command-line arguments, but also ',' for function signatures.
+       Might be '--' for command-line arguments, but also ','
+       for function signatures.
 
     Warning:
-        The separator comes **before** the first argument therefore pay attention to
-        lstrip it in case you want to use it as a function signature string.
+        The separator comes **before** the first argument therefore pay
+        attention to lstrip it in case you want to use it as a function
+        signature string.
 
     Example:
         >>> option_line_generator(arg1='val1',arg2='val2')
         '--arg1=val1 --arg2=val2'
     """
-    command=''
-    for option,value in kwargs.items():
-        command+=separator+option+'="'+str(value)+'" '
+    command = ''
+    for option, value in kwargs.items():
+        command += separator + option + '="' + str(value) + '" '
     return command
 
-def option_line_generator(separator='--',**kwargs):
-    """
-    Associate to each of the keyword arguments a command line argument.
 
-    Args:
-       separator (str): The string needed to separate the options.
-       Might be '--' for command-line arguments, but also ',' for function signatures.
-
-    Warning:
-        The separator comes **before** the first argument therefore pay attention to
-        lstrip it in case you want to use it as a function signature string.
-
-    Example:
-        >>> option_line_generator(arg1='val1',arg2='val2')
-        '--arg1=val1 --arg2=val2'
-    """
-    command=''
-    for option,value in kwargs.items():
-        command+=separator+option+'="'+str(value)+'" '
-    return command
-
-def kw_pop(*args,**kwargs):
+def kw_pop(*args, **kwargs):
     """
     Treatment of kwargs. Eliminate from kwargs the tuple in args.
     """
-    arg=kwargs.copy()
-    key,default=args
+    arg = kwargs.copy()
+    key, default = args
     if key in arg:
-        return arg,arg.pop(key)
+        return arg, arg.pop(key)
     else:
-        return arg,default
+        return arg, default
 
 
 def find_files(regexp, archive=None):
