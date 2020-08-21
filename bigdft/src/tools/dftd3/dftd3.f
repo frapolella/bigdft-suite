@@ -692,10 +692,10 @@ c output
 !      endif
       write(*,*)
       if (pbc) then
-      write(*,'('' Edisp /kcal,au,eV:'',f11.4,X,f12.8,X,f11.7)')
+      write(*,'('' Edisp /kcal,au,eV:'',f14.4,X,f14.8,X,f14.7)') 
      .  disp*autokcal,disp,disp*autoev
       else
-        write(*,'('' Edisp /kcal,au:'',f11.4,f12.8)') disp*autokcal,disp
+        write(*,'('' Edisp /kcal,au:'',f14.4,f14.8)') disp*autokcal,disp
       endif
       write(*,'(/'' E6    /kcal :'',f11.4)')-e6*autokcal
       if(version.gt.2)then

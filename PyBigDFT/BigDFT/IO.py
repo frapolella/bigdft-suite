@@ -291,7 +291,8 @@ def read_mol2(ifile):
             bo = float(split[3])
         except ValueError:
             print("Setting bond order of bond type "+bo+" to 1")
-            sys.conmat[frag1][at1][(frag2, at2)] = 1
+            bo = 1
+        sys.conmat[frag1][at1][(frag2, at2)] = bo
 
         # Since mol2 doesn't include the symmetric bonds.
         if frag1 != frag2 or at1 != at2:

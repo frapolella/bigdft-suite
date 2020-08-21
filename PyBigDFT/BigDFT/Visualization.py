@@ -51,7 +51,7 @@ class InlineVisualizer():
         """
         from BigDFT.IO import write_pdb, write_xyz
         try:
-            from io import BytesIO as StringIO
+            from io import StringIO
         except ImportError:
             from StringIO import StringIO
 
@@ -92,10 +92,10 @@ class InlineVisualizer():
                     self.xyzview.setStyle({'model': -1, 'serial': i + 1},
                                           {"cartoon": {'color': color}})
                 else:
-                    self.xyzview.setStyle({'model': -2, 'serial': i + 1},
+                    self.xyzview.setStyle({'model': -2, 'serial': i},
                                           {"line": {'scale': 1,
                                                     'color': 'black'}})
-                    self.xyzview.setStyle({'model': -1, 'serial': i + 1},
+                    self.xyzview.setStyle({'model': -1, 'serial': i},
                                           {"sphere": {'scale': 0.2,
                                                       'color': color}})
                 i += 1
@@ -296,6 +296,42 @@ class VMDGenerator():
         outstr += """mol modcolor 0 0 ColorID """+str(self.color)+"""\n"""
 
         return outstr
+
+
+def get_distinct_colors(keys, name="tab20", fuzz=True):
+    """
+    This generates a dictionary of distinct colors based on a matplotlib
+    colormap.
+
+    Args:
+        keys (list): a list of keys.
+        name (str): the name of the matplotlib colormap to use.
+        fuzz (bool): some color maps (included tab20) only have a distinct
+            set of colors. The fuzz option adds increased randomness to make
+            up for this.
+
+    Returns:
+        (dict): a dictionary mapping matplotlib keys to RGB colors.
+    """
+    from matplotlib import pyplot as plt
+    from numpy import linspace
+    from random import sample, uniform
+
+    def fuzz(x):
+        fuzzed = (x[i] + uniform(-0.1, 0.1) for i in range(3))
+        return [max(0.0, min(y, 1.0)) for y in fuzzed]
+
+    # Map using a color map
+    cmap = plt.get_cmap(name)
+    xvals = linspace(0, 1, len(keys))
+    vals = {x: list(cmap(xvals[i])) for i, x in
+            enumerate(sample(keys, len(keys)))}
+
+    # Add some random fuzz
+    if fuzz:
+        vals = {x: fuzz(y) for x, y in vals.items()}
+
+    return vals
 
 
 def get_colordict(keys, field_vals=None, colorcode='html'):
