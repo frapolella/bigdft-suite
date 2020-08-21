@@ -66,7 +66,7 @@ def number_to_symbol(number):
     return [x for x in _atomic_number if _atomic_number[x] == number][0]
 
 
-_atomic_number = {"H": 1, "He": 2,
+_atomic_number = {"H": 1, "D": 1, "He": 2,
                   "Li": 3, "Be": 4, "B": 5, "C": 6,
                   "N": 7, "O": 8, "F": 9, "Ne": 10,
                   "Na": 11, "Mg": 12, "Al": 13, "Si": 14,
@@ -81,7 +81,7 @@ _atomic_number = {"H": 1, "He": 2,
                   "Ag": 47, "Cd": 48, "In": 49, "Sn": 50,
                   "Sb": 51, "Te": 52, "I": 53, "Xe": 54}
 
-_atomic_weight = {"H": 1.00794, "He": 4.003,
+_atomic_weight = {"H": 1.00794, "D": 2.0141, "He": 4.003,
                   "Li": 6.941, "Be": 9.012182, "B": 10.811,
                   "C": 12.0107, "N": 14.00674, "O": 15.9994,
                   "F": 18.9984032, "Ne": 20.1797, "Na": 22.989770,
@@ -99,7 +99,7 @@ _atomic_weight = {"H": 1.00794, "He": 4.003,
                   "In": 114.818, "Sn": 118.710, "Sb": 121.760, "Te": 127.60,
                   "I": 126.90447, "Xe": 131.29}
 
-_nzion = {"H":  1.0, "He": 2.0,
+_nzion = {"H":  1.0, "D":  1.0, "He": 2.0,
           "Li": 1.0, "Be": 2.0, "B":  3.0, "C":  4.0,
           "N": 5.0, "O": 6.0, "F":  7.0, "Ne": 8.0,
           "Na": 1.0, "Mg": 2.0, "Al": 3.0, "Si": 4.0,
@@ -375,6 +375,8 @@ def _GetSymbol(atom):
       atom (dict): a dictionary describing the atom.
     Returns:
       (str): the symbol the atom.
+    Raises:
+       ValueError: atom with no symbol
     """
     ks = atom.keys()
     if 'sym' in ks:

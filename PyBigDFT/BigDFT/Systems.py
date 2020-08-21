@@ -395,6 +395,7 @@ class System(MutableMapping):
 
         return newsys
 
+
 class Lattice():
     """
     Defines the fundamental objects to deal with periodic systems

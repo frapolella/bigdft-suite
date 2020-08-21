@@ -1136,7 +1136,7 @@ class BioSystem(System):
         from Bio.SeqUtils.ProtParam import ProteinAnalysis as PA
         protein = PA(str(sum(self.chains).sequence))
         charge = protein.charge_at_pH(ph)
-        nelec = float(self.nel)
+        nelec = float(sum(f.nel for f in self.values()))
         total_elec = round(nelec - charge)
         if int(total_elec/2)*2 != int(total_elec) and closed_shell:
             return int(charge+0.5)

@@ -407,9 +407,9 @@ def _process_atom(line):
       the pdb, and the fragment it belongs to.
     """
     from BigDFT.Atoms import Atom
-
     # Get the basic information about this atom
     sym = line[76:78].strip().capitalize()
+
     if "1-" in sym:
         sym = sym.replace("1-", "")
     if "1+" in sym:
@@ -420,6 +420,7 @@ def _process_atom(line):
     xpos = float(line[30:38])
     ypos = float(line[38:46])
     zpos = float(line[46:54])
+
     at = Atom({sym: [xpos, ypos, zpos], "name": name, "units": "angstroem"})
 
     # Get the atom id for building the lookup table
