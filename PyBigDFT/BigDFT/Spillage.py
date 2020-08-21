@@ -59,7 +59,7 @@ class MatrixMetadata:
         of a system.
 
         Args:
-          system (Fragments.System): the set of fragments to get the indices
+          system (Systems.System): the set of fragments to get the indices
             of.
 
         Return:

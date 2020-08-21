@@ -319,7 +319,7 @@ class BigDFTool(object):
         provided.
 
         Args:
-          sys (BigDFT.Fragments.System): the system associated with the matrix.
+          sys (BigDFT.Systems.System): the system associated with the matrix.
           mat (scipy.sparse.csr_matrix): the matrix to mask.
           fragments (list): a list of fragment ids to keep.
           log (BigDFT.Logfiles.Logfile): the logfile associated with this
@@ -391,7 +391,7 @@ class BigDFTool(object):
         order, and sets that information to frag.conmat.
 
         Args:
-          sys (BigDFT.Fragments.System): the system to compute the
+          sys (BigDFT.Systems.System): the system to compute the
             connectivity of.
           log (Logfile): the Logfile of a calculation of the full system.
           kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
@@ -525,7 +525,7 @@ class BigDFTool(object):
         For each layer, a suitable QM region is built around it.
 
         Args:
-          system (BigDFT.Fragments.System): a System class, already broken up
+          system (BigDFT.Systems.System): a System class, already broken up
             into fragments.
           pairwise_bo (dict): pairwise bond order values between all fragments
             in the system.
@@ -590,7 +590,7 @@ class BigDFTool(object):
             for k in range(0, len(cutoffs)):
                 for fragid, frag in qmsys[k].items():
                     mergesys[fragid] = frag
-            linksub = self.generate_link_atoms(system, mergesys)
+            linksub, remove = self.generate_link_atoms(system, mergesys)
 
             # Insert the link atoms into the correct layers.
             for fragid, frag in linksub.items():
@@ -658,7 +658,7 @@ class BigDFTool(object):
             raise ValueError("Criteria must be either distance or bondorder")
 
         if link_atoms:
-            qmsys = self.generate_link_atoms(system, qmsys)
+            qmsys, remove = self.generate_link_atoms(system, qmsys)
 
         return qmsys, mmsys
 
@@ -670,7 +670,7 @@ class BigDFTool(object):
         multiplicity of the covalent bond.
 
         Args:
-          sys (BigDFT.Fragments.System): the system containing the fragments
+          sys (BigDFT.Systems.System): the system containing the fragments
             of interest
           fraglist1 (list): a list of fragments to compute the bond order
             of.
@@ -745,7 +745,7 @@ class BigDFTool(object):
         haven't been computed by doing a multipole analysis.
 
         Args:
-          sys (BigDFT.Fragments.System): the system containing the fragment
+          sys (BigDFT.Systems.System): the system containing the fragment
             of interest
           frag (str): the fragment to compute the charge of.
           log (BigDFT.Logfiles.Logfile): the log describing a calculation.
@@ -780,16 +780,20 @@ class BigDFTool(object):
         based on the length of C-H, N-H, and O-H bonds.
 
         Args:
-          fullsys (BigDFT.Fragments.System): the full system that the subsystem
+          fullsys (BigDFT.Systems.System): the full system that the subsystem
             is embedded into.
-          subsys (BigDFT.Fragments.System): the embedded system which needs
+          subsys (BigDFT.Systems.System): the embedded system which needs
             link atoms.
           distcut (float): this cutoff is the largest distance value we expect
             allow a bond to be.
 
         Returns:
-          (BigDFT.Fragments.System): the subsystem with link atoms added.
+          (BigDFT.Systems.System): the subsystem with link atoms added.
+          (BigDFT.Systems.System): a system which has the atoms that were
+            removed and replaced with link atoms.
         """
+        from BigDFT.Systems import System
+        from BigDFT.Fragments import Fragment
         from copy import deepcopy
         from numpy.linalg import norm
         from numpy import array
@@ -802,6 +806,7 @@ class BigDFTool(object):
                              " information")
 
         linksys = deepcopy(subsys)
+        removesys = System()
 
         # Loop over atoms and look for bonds running out of the QM system.
         for fragid in subsys:
@@ -829,12 +834,15 @@ class BigDFTool(object):
                     elif bv > 1:
                         print("Not yet implemented double/triple bonds.", bv)
                         raise NotImplementedError
+                    if ft[0] not in removesys:
+                        removesys[ft[0]] = Fragment()
+                    removesys[ft[0]] += [fullsys[ft[0]][ft[1]]]
 
             # Add those atoms to the fragment
             for link in linklist:
                 linksys[fragid] += [link]
 
-        return linksys
+        return linksys, removesys
 
     def run_compute_purity(self, system, log, kxs=None, frag_list=None,
                            frag_indices=None):
