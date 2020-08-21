@@ -64,6 +64,31 @@ def pairwise_distance(i, j, cell=None):
     return dist
 
 
+def lineup_fragment(frag):
+    """
+    Align the principal axis of inertia of the fragments along the
+    coordinate axis. Also shift the fragment such as its centroid is zero.
+
+    Args:
+      (BigDFT.Fragments.Fragment): the fragment to transform.
+
+    Returns:
+      (BigDFT.Fragments.Fragment): the transformed fragment.
+    """
+    from numpy.linalg import eig
+
+    # Shift the centroid to the origin.
+    Shift = Translation(frag.centroid)
+    Shift.invert()
+    new_frag = Shift.dot(frag)
+
+    # Align the principal axis of inertia are on the coordinate axis
+    Imat = new_frag.ellipsoid()
+    w, v = eig(Imat)
+    Redress = Rotation(v.T)
+    return Redress.dot(new_frag)
+
+
 class RotoTranslation():
     """
     Define a transformation which can be applied to a fragment. This
@@ -199,14 +224,14 @@ class Fragment(MutableSequence):
     associated to it, like its electrostatic multipoles (charge, dipole, etc.)
     and also geometrical information (center of mass, principla axis etc.). A
     Fragment might also be rototranslated and combined with other moieteies to
-    form a :class:`BigDFT.Fragments.System`.
+    form a :class:`BigDFT.Systems.Systems`.
 
     Args:
       atomlist (list): list of atomic dictionaries defining the fragment
       xyzfile (BigDFT.IO.XYZReader): an XYZ file to read from.
       posinp (dict): the posinp style dictionary from a logfile/input file.
       astruct (dict): a BigDFT atomic structure style dictionary.
-      system (BigDFT.Fragments.System): a BigDFT system, esssentially this
+      system (BigDFT.Systems.System): a BigDFT system, esssentially this
         reduces many fragments into a single fragment.
 
     .. todo::
@@ -419,21 +444,6 @@ class Fragment(MutableSequence):
         for at in self:
             ret_val += array(at.get_force())
         return [float(x) for x in ret_val]
-
-    def line_up(self):
-        """
-        Align the principal axis of inertia of the fragments along the
-        coordinate axis. Also shift the fragment such as its centroid is zero.
-        """
-        from numpy.linalg import eig
-        centroid = self.centroid
-        self.translate(-1.0 * centroid)
-        # now the centroid is zero
-        Imat = self.ellipsoid()
-        w, v = eig(Imat)
-        Redress = Rotation(v.T)
-        self.transform(Redress)
-        # now the principal axis of inertia are on the coordinate axis
 
     @property
     def qcharge(self):

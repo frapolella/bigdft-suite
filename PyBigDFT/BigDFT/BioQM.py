@@ -176,23 +176,65 @@ class Sequence():
     def __radd__(self, other):
         return self if other == 0 else self.__add__(other)
 
-    def display(self, colors=None):
-        import matplotlib.pyplot as plt
-        fig, ax = plt.subplots()
-        ax.axis('off')
+    def display(self, colors=None, labels=None, axs=None):
+        def formatfun(x):
+            return ("{: ^"+str(llen)+"}").format(x)
+        # Handle optional axis
+        if axs is None:
+            import matplotlib.pyplot as plt
+            fig, axs = plt.subplots()
+        axs.axis('off')
+        bbox = axs.get_window_extent()
+
+        # Handle the sizes based on the presence of labels
+        if labels:
+            yoffset = 24
+            boxcount = 30
+            llen = max([len(x) for x in labels if x is not None])
+            xoffset = 3*llen + 5
+        else:
+            xoffset = 7
+            yoffset = 14
+            boxcount = 40
+
+        # Handle the matplotlib options
+        matargs = {"size": 18, "va": "center", "ha": "center",
+                   "multialignment": "left"}
+        matargs["fontdict"] = {"family": "monospace", "weight": "normal"}
+
         xcoord = 0
         ycoord = 100
         for i, letter in enumerate(str(self.sequence)):
-            fc = "none" if colors is None else colors[i]
-            ax.text(0.01 * xcoord, 0.01 * ycoord, letter, size=18,
-                    va="baseline", ha="right", multialignment="left",
-                    bbox=dict(fc=fc if fc is not None else 'none'), color='k')
-            xcoord += 7
-            if xcoord > 40 * 7:
+            label = None if labels is None or labels[i] is None else labels[i]
+            fc = "none" if colors is None or colors[i] is None else colors[i]
+
+            if isinstance(fc, tuple):
+                lc = fc[1]
+                fc = fc[0]
+            else:
+                lc = fc
+
+            if label:
+                matargs["bbox"] = {"fc": lc, "linewidth": 0}
+                axs.text(0.01 * xcoord, 0.01 * ycoord + 0.05, formatfun(""),
+                         **matargs)
+                matargs["bbox"] = {"fc": fc, "linewidth": 0}
+                axs.text(0.01 * xcoord, 0.01 * ycoord - 0.05, formatfun(""),
+                         **matargs)
+
+                matargs["bbox"] = {"fill": False, "linewidth": 1,
+                                   "edgecolor": "k"}
+                axs.text(0.01 * xcoord, 0.01 * ycoord, formatfun(label) +
+                         "\n" + formatfun(letter), **matargs)
+            else:
+                matargs["bbox"] = {"fc": fc, "linewidth": 1, "edgecolor": "k"}
+                axs.text(0.01 * xcoord, 0.01 * ycoord, letter, **matargs)
+
+            # Update coordinates
+            xcoord += xoffset
+            if xcoord > boxcount * xoffset:
                 xcoord = 0
-                ycoord -= 13
-        plt.subplots_adjust()
-        return plt
+                ycoord -= yoffset
 
 
 def order_chains(fragments):
@@ -369,7 +411,7 @@ class Graph():
         self.edge_weights[wh] = mx
 
     def display(self, colors=None, edge_colorcode='Reds', axs=None,
-                **kwargs):
+                edge_labels=None, **kwargs):
         """
         Draw the graph in the Kamada Kawai representation.
         Employ colors if present.
@@ -381,10 +423,13 @@ class Graph():
            edge_colors (list): the list of the colors that have to be employed
               for each of the edges of the node
            axs (matplotlib.axis): the axis to draw on (optional)
+           edge_labels (dict): a dictionary from tuples of node labels to
+             a given label.
            kwargs (dict): any other argument you wish to pass to networkx.
 
         """
-        from networkx import draw_kamada_kawai
+        from networkx import kamada_kawai_layout, draw_networkx
+        from networkx import draw_networkx_edge_labels
 
         # Handle optional axis
         if axs is None:
@@ -403,7 +448,12 @@ class Graph():
                 "ax": axs, "node_color": node_color, "edge_color": 'k'}
         args.update(kwargs)
 
-        draw_kamada_kawai(self.nw, **args)
+        layout = kamada_kawai_layout(self.nw)
+
+        draw_networkx(self.nw, layout, **args)
+        if edge_labels is not None:
+            draw_networkx_edge_labels(self.nw, layout,
+                                      edge_labels=edge_labels, **args)
 
 
 def construct_frag_tuple(frag):
@@ -885,7 +935,7 @@ class BioSystem(System):
         """
         return self.ase_potential_energy(self.d3())
 
-    def display_sequences(self, **kwargs):
+    def display_sequences(self, axs=None, labeldict=None, **kwargs):
         """
         Display the full sequencies of the system.
         Employ the given field to define the color dict if available
@@ -893,6 +943,8 @@ class BioSystem(System):
         Args:
            field_vals(list) : values of the field to decide
                the colors of the keys
+           labeldict (dict): an optional dictionary mapping fragment ids
+               to strings that will be printed on each sequence square.
            colordict (dict) :  the dictionary of the keys,
                and the corresponding colors. Overrides field_vals if present
         """
@@ -900,7 +952,11 @@ class BioSystem(System):
 
         for seq, lookup in zip(self.chains, self.sequences_to_fragments):
             colorletters = [colord.get(frag) for frag in lookup]
-            seq.display(colors=colorletters)
+            if labeldict is not None:
+                labelletters = [labeldict.get(frag) for frag in lookup]
+            else:
+                labelletters = None
+            seq.display(colors=colorletters, labels=labelletters, axs=axs)
 
     def display_graph(self, restrict_to=None, **kwargs):
         """
@@ -1210,19 +1266,18 @@ def graph_bond(fraglist, threshold, pairwise_bo, restrict_to=None):
     """
     from numpy import zeros, array, argsort
     mat = zeros((len(fraglist), len(fraglist)))
+    lookup = {y: x for x, y in enumerate(fraglist)}
 
     for i, fragid1 in enumerate(fraglist):
         if restrict_to is not None and fragid1 not in restrict_to:
             continue
-        spilllist = array([pairwise_bo[fragid1][frag] for frag in fraglist])
-        sortindex = list(argsort(spilllist))
-        spilllist = spilllist[sortindex].tolist()
-        sortindex.reverse()
-        spilllist.reverse()
-        remainder = sum(spilllist)
-        for j, val in zip(sortindex, spilllist):
-            mat[i, j] = 1
-            remainder -= val
+        bo = pairwise_bo[fragid1]
+        sorted_bo = sorted(bo, key=bo.get, reverse=True)
+
+        remainder = sum(bo.values())
+        for key in sorted_bo:
+            mat[i, lookup[key]] = 1
+            remainder -= bo[key]
             if remainder < threshold:
                 break
     return mat
