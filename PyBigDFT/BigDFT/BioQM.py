@@ -184,7 +184,7 @@ class Sequence():
             import matplotlib.pyplot as plt
             fig, axs = plt.subplots()
         axs.axis('off')
-        bbox = axs.get_window_extent()
+        # bbox = axs.get_window_extent()
 
         # Handle the sizes based on the presence of labels
         if labels:
@@ -1264,7 +1264,7 @@ def graph_bond(fraglist, threshold, pairwise_bo, restrict_to=None):
     Returns:
        (matrix) : connectivity matrix of the graph
     """
-    from numpy import zeros, array, argsort
+    from numpy import zeros
     mat = zeros((len(fraglist), len(fraglist)))
     lookup = {y: x for x, y in enumerate(fraglist)}
 
