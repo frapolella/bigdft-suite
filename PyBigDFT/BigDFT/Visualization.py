@@ -50,10 +50,15 @@ class InlineVisualizer():
           if atom names and residues are properly defined.
         """
         from BigDFT.IO import write_pdb, write_xyz
-        try:
-            from io import StringIO
-        except ImportError:
-            from StringIO import StringIO
+        # py2 workaround
+        import sys
+        if sys.version_info[0] < 3:
+            from io import BytesIO as StringIO
+        else:
+            try:
+                from io import StringIO
+            except ImportError:
+                from StringIO import StringIO
 
         # Set the default colors
         if colordict is None:

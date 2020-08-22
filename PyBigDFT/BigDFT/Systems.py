@@ -46,6 +46,20 @@ class System(MutableMapping):
     def __keytransform__(self, key):
         return key
 
+    def __eq__(self, other):
+        """
+        Compare two systems. They are equal if all the fragments of
+            the systems are identical.
+
+        other (System): the fragment to compare with
+        """
+        ok = True
+        for fr1 in self:
+            ok = ok and self[fr1] == other[fr1]
+            if not ok:
+                break
+        return ok
+
     @property
     def centroid(self):
         """
@@ -586,10 +600,11 @@ def GetFragId(atdict, iat):
       str: fragment_id
     """
     fragid = atdict.get('frag', 'ATOM:' + str(iat))
+
     if all(':' in elem for elem in fragid):
         fragid = '+'.join(map(str, fragid))
-    elif len(fragid) == 2 and ':' in fragid[1]:
-        fragid = '-'.join(fragid)
+    elif len(fragid) == 2 and ':' in str(fragid[1]):
+        fragid = '-'.join(map(str, fragid))
     elif isinstance(fragid, list):
         fragid = ':'.join(map(str, fragid))
     return fragid

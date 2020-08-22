@@ -307,6 +307,20 @@ class Fragment(MutableSequence):
     def __radd__(self, other):
         return self if other == 0 else self.__add__(other)
 
+    def __eq__(self, other):
+        """
+        Compare two fragments. They are equal if all the atoms of the fragments
+        are identical.
+
+        other (Fragment): the fragment to compare with.
+        """
+        ok = True
+        for at1, at2 in zip(self, other):
+            ok = ok and at1 == at2
+            if not ok:
+                break
+        return ok
+
     @property
     def centroid(self):
         """

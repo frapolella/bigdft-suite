@@ -824,13 +824,12 @@ class BioSystem(System):
         from ase.calculators.dftd3 import DFTD3
         from os import environ
         from os.path import join
-        from uuid import uuid1
+        from futile.Utils import unique_filename
         if 'ASE_DFTD3_COMMAND' not in environ:
             environ["ASE_DFTD3_COMMAND"] = join(environ["BIGDFT_ROOT"],
                                                 "dftd3")
-        unique_id = str(uuid1().hex)
         return DFTD3(xc='pbe', grad=False, damping="bj",
-                     label='ased3_'+unique_id)
+                     label=unique_filename(prefix='ased3_'))
 
     @property
     def atomic_bond_orders(self):
