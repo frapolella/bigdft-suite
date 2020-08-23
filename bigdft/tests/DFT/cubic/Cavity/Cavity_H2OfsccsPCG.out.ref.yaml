@@ -603,7 +603,7 @@
      Cavitation energy                 :  8.5296601305191698E-003
      Repulsion energy                  : -2.6062850398808576E-003
      Dispersion energy                 : -2.7526995909842992E-003
-     Non-eletrostatic energy           :  3.1706754996540143E-003
+     Non-electrostatic energy           :  3.1706754996540143E-003
    Energies: {Ekin:  1.32300931927E+01, Epot: -1.87628962617E+01, Enl:  1.40413248096E+00, 
                 EH: -2.77954276182E+01,  EXC: -5.22555224881E+00, EvXC: -5.59447172843E+00}
    EKS                                 : -1.76949947612082141E+01
@@ -630,7 +630,7 @@ Iteration quality: {iter:  5, res:  1.64758315816170562E-04}],
         Cavitation energy:  8.682821639105923E-003, 
          Repulsion energy: -2.6530843897268098E-003, 
         Dispersion energy: -2.8488373740812294E-003, 
-  Non-eletrostatic energy:  3.1808998752978846E-003}, Hamiltonian Applied:  Yes, 
+  Non-electrostatic energy:  3.1808998752978846E-003}, Hamiltonian Applied:  Yes, 
           Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  1.44129275135E+01, Epot: -1.85393854172E+01, Enl:  1.27502769890E+00, 
               EH: -2.62069716266E+01,  EXC: -5.46385543432E+00, EvXC: -5.88765024954E+00}, 
@@ -650,7 +650,7 @@ Iteration quality: {iter:  5, res:  4.31870574677288772E-05}],
         Cavitation energy:  9.6440276737583368E-003, 
          Repulsion energy: -2.9467862336483804E-003, 
         Dispersion energy: -3.3494983349897948E-003, 
-  Non-eletrostatic energy:  3.347743105120162E-003}, Hamiltonian Applied:  Yes, 
+  Non-electrostatic energy:  3.347743105120162E-003}, Hamiltonian Applied:  Yes, 
  iter:  2, EKS: -1.80760972595632730E+01, gnrm:  2.42E-01, D: -1.25E-01,  #FINAL
  Energies: {Ekin:  1.34502657364E+01, Epot: -1.85630972176E+01, Enl:  1.14705225021E+00, 
               EH: -2.72488161710E+01,  EXC: -5.25709879858E+00, EvXC: -5.62863586998E+00, 
@@ -677,7 +677,7 @@ Iteration quality: {iter:  5, res:  4.31870574677288772E-05}],
    Cavitation energy                   :  9.6440276737583368E-003
    Repulsion energy                    : -2.9467862336483804E-003
    Dispersion energy                   : -3.3494983349897953E-003
-   Non-eletrostatic energy             :  3.3477431051201615E-003
+   Non-electrostatic energy             :  3.3477431051201615E-003
  Multipole analysis origin             :  [  1.16E+01,  1.244311E+01,  1.300000E+01 ]
  Electric Dipole Moment (AU):
    P vector                            :  [  3.6927E-03, -1.1984E+00,  2.8139E-03 ]
