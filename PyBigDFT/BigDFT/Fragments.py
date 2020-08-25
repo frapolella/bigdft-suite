@@ -330,7 +330,7 @@ class Fragment(MutableSequence):
         pos = [at.get_position() for at in self]
         return ravel(mean(pos, axis=0))
 
-    def center_of_charge(self, zion):
+    def center_of_charge(self):  # , zion):
         """
         The charge center which depends both on the position and net charge
         of each atom.
@@ -339,9 +339,9 @@ class Fragment(MutableSequence):
         cc = array([0.0, 0.0, 0.0])
         qtot = 0.0
         for at in self:
-            netcharge = at.q0
-            zcharge = zion[at.sym]
-            elcharge = zcharge - netcharge
+            # netcharge = at.q0
+            # zcharge = zion[at.sym]
+            elcharge = at.nel  # zcharge - netcharge
             cc += elcharge * array(at.get_position())
             qtot += elcharge
         return cc / qtot
@@ -370,7 +370,7 @@ class Fragment(MutableSequence):
         if center is not None:
             cxyz = center
         else:
-            cxyz = self.centroid
+            cxyz = self.center_of_charge()  # centroid
 
         d0 = zeros(3)
         found = False

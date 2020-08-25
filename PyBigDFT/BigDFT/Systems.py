@@ -672,7 +672,7 @@ def update_purity_and_bo(mapping, purity, bo, charges):
 
         # Normalize
         new_charge = sum([charges[x] for x in old])
-        new_purity[f] *= 2 / new_charge
+        new_purity[f] *= 2.0 / new_charge
 
     # Bond order loop
     new_bo = {}

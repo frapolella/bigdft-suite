@@ -3,6 +3,60 @@
 
 """
 
+kcal_mev = 43.364
+to_kcal = 1.0/kcal_mev*21.211386*1000
+
+
+def read_polaris_sle(slefile):
+    """
+    Read the setup file of polaris with the atomic information.
+
+    Args:
+        slefile(str): the sle polaris file.
+
+    Returns:
+        list: a list of the atoms of the system with the same order of
+            the pdbfile, ready to be passed to the atoms attribute
+    """
+    attributes = []
+    iat = 0
+    with open(slefile) as ifile:
+        for line in ifile:
+            sleline = line.split()
+            try:
+                zion, ch, pn, mass, chg,\
+                    polchg, chi, name, chain, iat, ires, res = sleline
+                attributes.append({'q0': [float(chg)], 'name': name,
+                                   'resnum': ':'.join(map(str, (res, ires)))})
+            except Exception:
+                pass
+    return attributes
+
+
+def write_bigdft_charges_in_sle(charges, slefile, outfile):
+    """
+    Override polaris charges coming from BigDFT file in the sle
+
+    Args:
+        charges (dict): dictionary of the {iat: charges}, with iat from the pdb
+        slefile (str): the sle polaris file.
+        outfile (str): the output file
+    """
+    fout = open(outfile, 'w')
+    with open(slefile) as ifile:
+        for line in ifile:
+            sleline = line.split()
+            try:
+                zion, ch, pn, mass, chg,\
+                    polchg, chi, name, chain, iat, ires, res = sleline
+                newchg = charges[int(iat)]
+                fout.write(' '.join(map(str, (zion, ch, pn, mass, newchg,
+                                              polchg, chi, name, chain, iat,
+                                              ires, res, '\n'))))
+            except Exception:
+                fout.write(line)
+    fout.close()
+
 
 def read_polaris_pdb(pdbfile, chain_as_letter=False):
     """
@@ -38,7 +92,8 @@ def read_polaris_pdb(pdbfile, chain_as_letter=False):
                     iat, name, frag, ifrag, x, y, z, chlett = atomline[1:9]
                     chain = chlett[2]
                 atdict = {str(name[:1]): map(float, [x, y, z]),
-                          'frag': [chain+'-'+frag, int(ifrag)], 'name': name}
+                          'frag': [chain+'-'+frag, int(ifrag)], 'name': name,
+                          'iat': int(iat)}
                 fragid = GetFragId(atdict, iat)
                 if fragid not in sys:
                     sys[fragid] = Fragment()
@@ -97,3 +152,36 @@ def convert_pdb(filein, fileout, **kwargs):
     # Verify
     sys2 = read_pdb(open(fileout))
     return sys1, sys2
+
+
+def _identify_value(line, key):
+    to_spaces = [',', ':', '{', '}', '[', ']']
+    ln = line
+    for sym in to_spaces:
+        ln = ln.replace(sym, ' ')
+    istart = ln.index(key) + len(key)
+    copy = ln[istart:]
+    return copy.split()[0]
+
+
+def log_energies(filename, into_kcal=False):
+    from numpy import nan
+    TO_SEARCH = {'Energy (Hartree)': 'Etot',
+                 'Ion-Ion interaction energy': 'Eion',
+                 'trace(KH)': 'Ebs', 'EH': 'Eh', 'EvXC': 'EVxc',
+                 'EXC': 'EXC'}
+    data = {}
+    previous = {}
+    f = open(filename, 'r')
+    for line in f.readlines():
+        for key, name in TO_SEARCH.items():
+            if key in line:
+                previous[name] = data.get(name, nan)
+                todata = _identify_value(line, key)
+                try:
+                    todata = float(todata) * (to_kcal if into_kcal else 1.0)
+                except Exception:
+                    todata = nan
+                data[name] = todata
+    f.close()
+    return data, previous

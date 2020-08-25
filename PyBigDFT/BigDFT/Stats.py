@@ -25,6 +25,30 @@ class Population():
         self.sample_labels.append(
             str(len(self.datas)-1) if label is None else label)
 
+    def to_dataframe(self, sample_labels=None, feature_labels=None):
+        """
+        Convert the population into a pandas dataframe
+
+        Args:
+            sample_labels (list): overrides the sample labels
+            feature_labels (list): overrides the feature labels
+
+        Returns:
+            pandas.Dataframe: the dataframe of the population
+        """
+        import pandas as pd
+        if sample_labels is None:
+            sample_labels = self.sample_labels
+        if feature_labels is None:
+            feature_labels = self.feature_labels
+        dd = {sample: data for sample, data in zip(sample_labels, self.datas)}
+        return pd.DataFrame.from_dict(dd, orient='index',
+                                      columns=feature_labels)
+
+    def to_dict(self):
+        return {att: getattr(self, att)
+                for att in ['datas', 'feature_labels', 'sample_labels']}
+
     @property
     def scaled_data(self):
         import numpy as np
@@ -184,3 +208,24 @@ class Population():
         from numpy import sqrt
         return sqrt(self.cumsums[1]/self.full_weight-self.mean**2) if len(
                     self.datas) > 1 else 0.0
+
+
+def concatenate_populations(populations, extra_labels={}):
+    """
+    Write a file containing the set of the populations we want to serialized
+
+    Args:
+         populations (dict): dictionary of the populations, labeled by the key
+         extra_labels (dict): dictionary of the feature_labels
+             and sample_labels of the populations
+    Returns:
+         pandas.Dataframe: the concatenated populations
+    """
+    from pandas import concat
+    dfs = []
+    for label, pop in populations.items():
+        extra_lb = extra_labels.get(label, {})
+        df = pop.to_dataframe(**extra_lb)
+        df['label'] = label
+        dfs.append(df)
+    return concat(dfs)

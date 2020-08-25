@@ -78,7 +78,8 @@ def serialize_biosystem(archive, posinp, logfile, version=None):
     """
     system = BioSystem(posinp)
     system.set_qm_run(logfile)
-    # system.refragment(0.05)
+    if version is not None and _version_is_compatible('2.0', version):
+        system.refragment(0.05)  # to create the atomic purities
     # system.refragment(0.025)
     serialization = BioSystemSerialization(system, version=version)
     serialization.dump(archive)
@@ -235,6 +236,7 @@ class Sequence():
             if xcoord > boxcount * xoffset:
                 xcoord = 0
                 ycoord -= yoffset
+        return axs
 
 
 def order_chains(fragments):
@@ -567,6 +569,15 @@ def sequences_to_fragments(chains_to_residues, frag_to_residues):
             frag = frag_to_residues[ires]
             c[i] = frag
     return lookup
+
+
+def _aggregate_values(fragments, data, view, op=sum):
+    newdata = [d for d in data]
+    for multiple_frag in view.values():
+        datasum = op(data[fragments.index(f)] for f in multiple_frag)
+        for f in multiple_frag:
+            newdata[fragments.index(f)] = datasum
+    return newdata
 
 
 class BioSystem(System):
@@ -955,7 +966,8 @@ class BioSystem(System):
                 labelletters = [labeldict.get(frag) for frag in lookup]
             else:
                 labelletters = None
-            seq.display(colors=colorletters, labels=labelletters, axs=axs)
+            ax = seq.display(colors=colorletters, labels=labelletters, axs=axs)
+        return ax
 
     def display_graph(self, restrict_to=None, **kwargs):
         """
@@ -1009,7 +1021,7 @@ class BioSystem(System):
         return cc
 
     def colordict(self, color_by=None, keys=None, field_vals=None,
-                  colordict=None, colorcode='html', highlight=None):
+                  colordict=None, colorcode='html', highlight=None, view=None):
         """
         Define the colordict to quantify the fragments
         according to the method
@@ -1028,6 +1040,8 @@ class BioSystem(System):
                 (i.e. field_dict has negative data), otherwise 'Reds'
             highlight (list) : color in red only the fragments which
                 are indicated in the list
+            view (dict): the fragmentation of the system to aggregate
+                the field_vals to
         """
         from BigDFT import Visualization as V
         if keys is None:
@@ -1035,7 +1049,9 @@ class BioSystem(System):
         if colorcode == 'html':
             colorcode = self._colorcode(criteria=color_by)
         if field_vals is None:
-            field_vals = self.fragment_values(criteria=color_by)
+            field_vals = self.fragment_values(criteria=color_by, view=view)
+        elif view is not None:
+            field_vals = _aggregate_values(keys, field_vals, view)
         if highlight is not None:
             colord = {
                 frag: 'red' if frag in highlight else 'white' for frag in self}
@@ -1070,25 +1086,46 @@ class BioSystem(System):
             colorcode = 'html'
         return colorcode
 
-    def fragment_values(self, criteria=None):
+    def fragment_values(self, criteria=None, view=None):
         """
         Retrieve the fragment values that are associated to a give criteria.
         This is a commodity function made to make more intentional some data.
 
         Args:
            criteria (str): can can be 'charge', 'dipole', 'purity'
+           view (dict): the dictionary of the fragment view. If present,
+               aggregate the values accordingly.
 
         Returns:
            list: in order of the fragment names.
         """
+        from Systems import FragmentView
+        from numpy.linalg import norm
         if criteria is None:
             return None
         if criteria == 'charge':
-            field_vals = self.fragment_charges
+            if view is None:
+                field_vals = self.fragment_charges
+            else:
+                field_vals = _aggregate_values(self.fragment_names,
+                                               self.fragment_charges, view)
         elif criteria == 'dipole':
-            field_vals = self.fragment_dipole_norms
+            if view is None:
+                field_vals = self.fragment_dipole_norms
+            else:
+                aggregated_dipoles = _aggregate_values(self.fragment_names,
+                                                       self.fragment_dipoles,
+                                                       view)
+                field_vals = map(norm, aggregated_dipoles)
         elif criteria == 'purity':
-            field_vals = self.fragment_purities  # to be modified
+            field_vals = self.fragment_purities
+            if view is not None:
+                fw = FragmentView(self.purities, self.bond_orders,
+                                  {f: ff.nel for f, ff in self.items()})
+                new_fw = fw.refragment(view)
+                for frag, pv in new_fw.purities.items():
+                    for f in view[frag]:
+                        field_vals[self.fragment_names.index(f)] = abs(pv)
         return field_vals
 
     def fragment_scatterplot(self, errors=None, **kwargs):
@@ -1107,8 +1144,13 @@ class BioSystem(System):
         import matplotlib.pyplot as plt
         colors = self.colordict(**kwargs)
         field_vals = kwargs.get('field_vals')
+        view = kwargs.get('view')
         if field_vals is None:
-            field_vals = self.fragment_values(criteria=kwargs.get('color_by'))
+            field_vals = self.fragment_values(criteria=kwargs.get('color_by'),
+                                              view=view)
+        elif view is not None:
+            field_vals = _aggregate_values(self.fragment_names, field_vals,
+                                           view)
         for i, (f, p) in enumerate(zip(self.fragment_names, field_vals)):
             j = self.fragment_ids[f]
             plt.scatter(j, p, color=colors[f])
@@ -1399,8 +1441,9 @@ class BioSystemPopulation(BioSystem):
     An ensemble of BioSystem. Useful to provide and analyze averaged quantities
 
     Args:
-       systems(dict): BioSystems defining the populations. They can be provided
-           as a dict of pdb files plus logfiles, or as a dictionary of systems,
+       systems(dict, list): BioSystems defining the populations.
+           They can be provided as a dict of pdb files plus logfiles,
+           or as a dictionary of systems,
            or as a dictionary of archives for serialization.
            The dictionary is composed as follows:
            'label': {'archive': <archive_filename>,
@@ -1408,6 +1451,8 @@ class BioSystemPopulation(BioSystem):
                      'filename': <pdbfile>,
                      'logfile': <logfile_path>,
                      'weight': weigth of the sample in the population }
+            alternatively, a list can be employed, in which case the filling of
+            the population is performed sequentially
        representative (str): label of the system representative of
            the population
        to_evaluate(dict) : dictionary of functions to be employed to
@@ -1440,7 +1485,11 @@ class BioSystemPopulation(BioSystem):
         new_kwargs['biopop'] = self
         if nthreads == 1:
             dict_sys = {}
-            for label in self.systems:
+            if isinstance(self.systems, dict):
+                keys = self.systems.keys()
+            else:
+                keys = range(len(self.systems))
+            for label in keys:
                 dict_sys[label] = _data_of_one_system(label, **new_kwargs)
         else:
             dict_sys = fill_dictionary_in_parallel(nthreads,
@@ -1488,17 +1537,19 @@ class BioSystemPopulation(BioSystem):
         self.populations_items.append(label)
         self.extra_populations[label] = func
 
-    def fragment_values(self, criteria):
+    def fragment_values(self, criteria, view=None):
         if criteria is None:
             return None
-        else:
-            return {'field_vals': self.populations[criteria].mean,
-                    'errors': self.populations[criteria].std}
+        field_vals = self.populations[criteria].mean
+        errors = self.populations[criteria].std
+        if view is not None:
+            field_vals = _aggregate_values(self.fragment_names,
+                                           field_vals, view)
+        return {'field_vals': field_vals, 'errors': errors}
 
     def colordict(self, field_vals=None, **kwargs):
         if field_vals is None:
-            field_vals = self.fragment_values(
-                criteria=kwargs.get('color_by'))
+            field_vals = self.fragment_values(criteria=kwargs.get('color_by'))
             if field_vals is not None:
                 field_vals = field_vals['field_vals']
         return super(BioSystemPopulation, self).colordict(
@@ -1508,16 +1559,17 @@ class BioSystemPopulation(BioSystem):
         colors = self.colordict(field_vals=field_vals, **kwargs)
         if errors is None and field_vals is None:
             errors = self.fragment_values(
-                criteria=kwargs.get('color_by'))['errors']
+                                    criteria=kwargs.get('color_by'))['errors']
         if field_vals is None:
             field_vals = self.fragment_values(
-                criteria=kwargs.get('color_by'))['field_vals']
+                                 criteria=kwargs.get('color_by'))['field_vals']
         super(BioSystemPopulation, self).fragment_scatterplot(
             field_vals=field_vals, errors=errors, colordict=colors, **kwargs)
 
 
-def _data_of_one_system(label, biopop, **kwargs):
+def _data_of_one_system(label, **kwargs):
     from futile.Utils import merge_two_dicts, write
+    biopop = kwargs['biopop']
     args = biopop.systems[label]
     wg = args.get('weight', 1.0)
     write(str(label) + ':  # weight='+str(wg))

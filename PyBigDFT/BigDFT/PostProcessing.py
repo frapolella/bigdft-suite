@@ -230,9 +230,9 @@ class BigDFTool(object):
 
             # new purity values
             new_purity = bo[target][addition] + bo[addition][target]
-            new_purity += pv[target]*nel_target/2
-            new_purity += pv[addition]*nel_addition/2
-            new_purity *= 2 / (nel_target + nel_addition)
+            new_purity += pv[target]*nel_target/2.0
+            new_purity += pv[addition]*nel_addition/2.0
+            new_purity *= 2.0 / (nel_target + nel_addition)
             pv[target] = new_purity
 
             msys[target] = msys[target] + msys[addition]

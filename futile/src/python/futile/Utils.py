@@ -289,6 +289,21 @@ def merge_two_dicts(x, y):
     return z
 
 
+def unique_filename(prefix):
+    """
+    Provides a filename with a unique id appended
+
+    Args:
+        prefix (str): the prefix of the file
+
+    Returns:
+        str: filename
+    """
+    from uuid import uuid1
+    unique_id = str(uuid1().hex)
+    return prefix + unique_id
+
+
 def file_list(directory, suffix=None, prefix=None, exclude=None,
               include_directory_path=False):
     """
