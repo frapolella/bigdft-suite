@@ -395,7 +395,7 @@
          MPI task 1          :  98%
        Complete LB per task  : 1/3 LB_density + 2/3 LB_kernel
  rpoints                     :  327600.0
- Embedded PSolver, Polarization Iteration Method:
+ Embedded PSolver - Polarization Iteration Method:
  - Iteration quality: { #_____________________________________________________ Iteration  1
  iter:  1, normr:  5.3984E+01}
    Inf. Norm difference with reference:

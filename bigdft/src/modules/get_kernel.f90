@@ -903,11 +903,11 @@ module get_kernel
                   call yaml_map('Mean deviation from unity in reorthonormalize_coeff',mean_error,fmt='(es8.2)')
               else
                   if (ispin==1) then
-                      call yaml_map('spin up, Max deviation from unity in reorthonormalize_coeff',max_error,fmt='(es8.2)')
-                      call yaml_map('spin up, Mean deviation from unity in reorthonormalize_coeff',mean_error,fmt='(es8.2)')
+                      call yaml_map('spin up - Max deviation from unity in reorthonormalize_coeff',max_error,fmt='(es8.2)')
+                      call yaml_map('spin up - Mean deviation from unity in reorthonormalize_coeff',mean_error,fmt='(es8.2)')
                   else if (ispin==2) then
-                      call yaml_map('spin down, Max deviation from unity in reorthonormalize_coeff',max_error,fmt='(es8.2)')
-                      call yaml_map('spin down, Mean deviation from unity in reorthonormalize_coeff',mean_error,fmt='(es8.2)')
+                      call yaml_map('spin down - Max deviation from unity in reorthonormalize_coeff',max_error,fmt='(es8.2)')
+                      call yaml_map('spin down - Mean deviation from unity in reorthonormalize_coeff',mean_error,fmt='(es8.2)')
                   end if
               end if
           end if

@@ -683,7 +683,6 @@ def processmenu(h, n, screen, menu, parent=None):
 
 dico_menu = {'title': 0, 'subtitle': 1, 'DESCRIPTION': 2, 'default': 3}
 
-
 def menu_cmp(key_x, key_y):
     "Function compare to sort the keys in order to compose the menu"
     global dico_menu
@@ -795,7 +794,6 @@ class GaussianFit:
             p[:, GaussianFit.I_DAMP] < 0.01, 0.01, p[:, GaussianFit.I_DAMP])
 
         return p
-
 
 def jobFit(gauss):
     return gauss.fit()

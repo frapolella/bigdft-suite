@@ -628,7 +628,7 @@
      Integral of the density in the nonvacuum region:  0.1628252169315616
      Poisson Boltzmann solver:
      - 
-         Embedded PSolver, Preconditioned Conjugate Gradient Method:
+         Embedded PSolver - Preconditioned Conjugate Gradient Method:
          - Iteration quality: {iter:  1, res:  4.38510091099811403E-03}
          - Iteration quality: {iter:  2, res:  6.26814761210373658E-04}
          - Iteration quality: {iter:  3, res:  2.18710204746045664E-04}
@@ -636,7 +636,7 @@
          - Iteration quality: {iter:  5, res:  4.79660620030947305E-05}
          Iteration quality: {iter:  1, res:  5.78358259850582898E-07}
      - 
-         Embedded PSolver, Preconditioned Conjugate Gradient Method:
+         Embedded PSolver - Preconditioned Conjugate Gradient Method:
          - Iteration quality: {iter:  1, res:  1.12225317313256824E-04}
          - Iteration quality: {iter:  2, res:  2.74585842311410421E-05}
          - Iteration quality: {iter:  3, res:  2.16094463128750439E-05}
@@ -663,14 +663,14 @@
  Poisson Solver: {BC: Free, Box:  [  147,  147,  161 ], MPI tasks:  1, 
        Summing up ionic density:  Yes, 
  Integral of the density in the nonvacuum region:  0.1714666564123825, Poisson Boltzmann solver: [ {
- Embedded PSolver, Preconditioned Conjugate Gradient Method: [
+ Embedded PSolver - Preconditioned Conjugate Gradient Method: [
 Iteration quality: {iter:  1, res:  6.78290660613445080E-03}, 
 Iteration quality: {iter:  2, res:  1.09226334997216128E-03}, 
 Iteration quality: {iter:  3, res:  6.68196130119780318E-04}, 
 Iteration quality: {iter:  4, res:  2.72606153634066676E-04}, 
 Iteration quality: {iter:  5, res:  8.22053468675437244E-05}], 
  Iteration quality: {iter:  1, res:  4.31747253708259796E-06}},  {
- Embedded PSolver, Preconditioned Conjugate Gradient Method: [
+ Embedded PSolver - Preconditioned Conjugate Gradient Method: [
 Iteration quality: {iter:  1, res:  1.48783378974041644E-04}, 
 Iteration quality: {iter:  2, res:  5.31136766141697127E-05}, 
 Iteration quality: {iter:  3, res:  2.06834859758533890E-05}, 
@@ -691,14 +691,14 @@ Iteration quality: {iter:  5, res:  1.06932877228813910E-05}],
  Poisson Solver: {BC: Free, Box:  [  147,  147,  161 ], MPI tasks:  1, 
        Summing up ionic density:  Yes, 
  Integral of the density in the nonvacuum region:  0.2640851711642405, Poisson Boltzmann solver: [ {
- Embedded PSolver, Preconditioned Conjugate Gradient Method: [
+ Embedded PSolver - Preconditioned Conjugate Gradient Method: [
 Iteration quality: {iter:  1, res:  2.51576317616193342E-03}, 
 Iteration quality: {iter:  2, res:  1.02700224268028445E-03}, 
 Iteration quality: {iter:  3, res:  1.52908081185955223E-04}, 
 Iteration quality: {iter:  4, res:  8.45873127519990034E-05}, 
 Iteration quality: {iter:  5, res:  3.45874877381429570E-05}], 
  Iteration quality: {iter:  1, res:  1.15049230004552363E-06}},  {
- Embedded PSolver, Preconditioned Conjugate Gradient Method: [
+ Embedded PSolver - Preconditioned Conjugate Gradient Method: [
 Iteration quality: {iter:  1, res:  1.09294062377220767E-04}, 
 Iteration quality: {iter:  2, res:  1.90656227114579780E-05}, 
 Iteration quality: {iter:  3, res:  1.58806504427944609E-05}, 
@@ -728,7 +728,7 @@ Iteration quality: {iter:  5, res:  6.37794409718502475E-06}],
    Integral of the density in the nonvacuum region:  0.2640851711642405
    Poisson Boltzmann solver:
    - 
-       Embedded PSolver, Preconditioned Conjugate Gradient Method:
+       Embedded PSolver - Preconditioned Conjugate Gradient Method:
        - Iteration quality: {iter:  1, res:  1.25006438980924638E-05}
        - Iteration quality: {iter:  2, res:  8.04980053347255854E-06}
        - Iteration quality: {iter:  3, res:  3.32741830882703961E-06}
@@ -736,7 +736,7 @@ Iteration quality: {iter:  5, res:  6.37794409718502475E-06}],
        - Iteration quality: {iter:  5, res:  1.68906656168560667E-06}
        Iteration quality: {iter:  1, res:  2.12691249037670796E-07}
    - 
-       Embedded PSolver, Preconditioned Conjugate Gradient Method:
+       Embedded PSolver - Preconditioned Conjugate Gradient Method:
        - Iteration quality: {iter:  1, res:  1.37399696121199357E-05}
        - Iteration quality: {iter:  2, res:  6.28477852471788242E-06}
        - Iteration quality: {iter:  3, res:  3.59356625316997714E-06}

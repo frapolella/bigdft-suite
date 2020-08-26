@@ -12,7 +12,7 @@
 #----------------------------------------------------------------------------
 
 #import difflib
-import commands
+import subprocess
 import getopt
 import os
 import re
@@ -20,9 +20,9 @@ import sys
 import tempfile
 
 #Check the version of python
-version = map(int,sys.version_info[0:3])
-if  version < [2,3,0]:
-    sys.stderr.write("Detected version %d.%d.%d\n" % tuple(version))
+version = sys.version_info
+if  version < (2,3,0):
+    sys.stderr.write("Detected version %d.%d.%d\n" % tuple(version[:3]))
     sys.stderr.write("Minimal required version is python 2.3.0: Use the command diff\n")
     os.system("diff %s %s" % (file1,file2))
     sys.exit(1)
@@ -273,7 +273,7 @@ memory = 0
 if bigdft or psolver:
     time = None
 #Open 2 temporary files
-t1 = tempfile.NamedTemporaryFile()
+t1 = tempfile.NamedTemporaryFile(mode='w')
 nl_t1 = 0
 for line in original1:
     if not line_junk(line):
@@ -293,7 +293,7 @@ for line in original1:
                 memory = int(line.split()[-1])
 t1.flush()
 
-t2 = tempfile.NamedTemporaryFile()
+t2 = tempfile.NamedTemporaryFile(mode='w')
 nl_t2 = 0
 for line in original2:
     if not line_junk(line):
@@ -302,14 +302,14 @@ for line in original2:
 t2.flush()
 
 #Generate comparison using the unix diff command
-compare = iter(commands.getoutput("diff -a -b -d %s %s" %(t1.name,t2.name)).splitlines(True))
+compare = iter(subprocess.getoutput("diff -a -b -d %s %s" %(t1.name,t2.name)).splitlines(True))
 
 t1.close()
 t2.close()
 
 print ("max_discrepancy=%8.2e   file=%s   ref=%s" % (max_discrepancy,file1,file2))
 try:
-    line = compare.next()
+    line = next(compare)
     EOF = False
     #Display the maximum discrepancy
 except StopIteration:
@@ -323,22 +323,22 @@ while not EOF:
     context = line
     print_context = False
     left = list()
-    line = compare.next()
+    line = next(compare)
     while line[0] == "<":
         left.append(line)
         try:
-            line = compare.next()
+            line = next(compare)
         except StopIteration:
             #We have reached the end of file
             EOF = True
             break
     right = list()
     if line[0] == "-":
-        line = compare.next()
+        line = next(compare)
     while line[0] == ">":
         right.append(line)
         try:
-            line = compare.next()
+            line = next(compare)
         except StopIteration:
             #We have reached the end of file
             EOF = True
