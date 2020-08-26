@@ -44,28 +44,22 @@ class YAMLHighlight:
 
     def __init__(self, options):
         if hasattr(yaml, "DangerLoader"):
-            config = yaml.load(file(options.config, 'rb').read(), Loader = yaml.DangerLoader)
+            config = yaml.load(open(options.config, 'rb').read().decode('utf-8'), Loader = yaml.DangerLoader)
         else:
-            config = yaml.load(file(options.config, 'rb').read())
+            config = yaml.load(open(options.config, 'rb').read().decode('utf-8'), Loader= yaml.CLoader)
         self.style = config[options.style]
         if options.input:
-            self.input = file(options.input, 'rb')
+            self.input = open(options.input, 'r')
         else:
             self.input = sys.stdin
         if options.output:
-            self.output = file(options.output, 'wb')
+            self.output = open(options.output, 'w')
         else:
             self.output = sys.stdout
 
     def highlight(self):
-        input = self.input.read()
-        if input.startswith(codecs.BOM_UTF16_LE):
-            input = unicode(input, 'utf-16-le')
-        elif input.startswith(codecs.BOM_UTF16_BE):
-            input = unicode(input, 'utf-16-be')
-        else:
-            input = unicode(input, 'utf-8')
-        substitutions = self.style.substitutions
+        input = str(self.input.read())
+        substitutions = self.style.get('substitutions')
         tokens = yaml.scan(input)
         events = yaml.parse(input)
         markers = []
@@ -74,18 +68,20 @@ class YAMLHighlight:
             number += 1
             if token.start_mark.index != token.end_mark.index:
                 cls = token.__class__
-                if (cls, -1) in substitutions:
-                    markers.append([token.start_mark.index, +2, number, substitutions[cls, -1]])
-                if (cls, +1) in substitutions:
-                    markers.append([token.end_mark.index, -2, number, substitutions[cls, +1]])
+                if substitutions is not None: 
+                    if (cls, -1) in substitutions:
+                        markers.append([token.start_mark.index, +2, number, substitutions[cls, -1]])
+                    if (cls, +1) in substitutions:
+                        markers.append([token.end_mark.index, -2, number, substitutions[cls, +1]])
         number = 0
         for event in events:
             number += 1
             cls = event.__class__
-            if (cls, -1) in substitutions:
-                markers.append([event.start_mark.index, +1, number, substitutions[cls, -1]])
-            if (cls, +1) in substitutions:
-                markers.append([event.end_mark.index, -1, number, substitutions[cls, +1]])
+            if substitutions is not None: 
+                if (cls, -1) in substitutions:
+                    markers.append([event.start_mark.index, +1, number, substitutions[cls, -1]])
+                if (cls, +1) in substitutions:
+                    markers.append([event.end_mark.index, -1, number, substitutions[cls, +1]])
         markers.sort()
         markers.reverse()
         chunks = []
@@ -100,11 +96,11 @@ class YAMLHighlight:
             chunks.append(substitution)
         chunks.reverse()
         result = u''.join(chunks)
-        if self.style.header:
-            self.output.write(self.style.header)
-        self.output.write(result.encode('utf-8'))
-        if self.style.footer:
-            self.output.write(self.style.footer)
+        if self.style.get('header') is not None:
+            self.output.write(self.style.get('header'))
+        self.output.write(result)
+        if self.style.get('footer') is not None:
+            self.output.write(self.style.get('footer'))
 
 if __name__ == '__main__':
     parser = optparse.OptionParser()

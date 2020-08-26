@@ -64,7 +64,7 @@ for line in open("fft_cache.dat").readlines():
         caches.add(cache)
         length = int(line[1])
         lengthes.add(length)
-        if not dico.has_key(length):
+        if dico.get(length) is None:
             dico[length] = dict()
         dico[length][cache] = float(line[-1])
 
@@ -87,7 +87,8 @@ for l in lengthes:
     fd.write("%d " % l)
     best = 1.e10
     for c in caches:
-        if dico[l].has_key(c):
+        perf = dico[l].get(c)
+        if perf is not None:
             perf = dico[l][c]
             fd.write("%f20.15 " % perf)
             if perf < best:
@@ -109,7 +110,7 @@ for c in caches:
     fd.write("%s %s\n" % (c,perf))
 fd.close()
 
-print "Use fft_cache.gnuplot to display the results"
-print "The best ncache between tested values for 50 <= n1 <= 500 is ncache=",best
-print start+"Test succeeded"+end
+print ("Use fft_cache.gnuplot to display the results")
+print ("The best ncache between tested values for 50 <= n1 <= 500 is ncache=",str(best))
+print (start+"Test succeeded"+end)
 
