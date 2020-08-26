@@ -6,14 +6,27 @@
 class Population():
     max_moments = 2
 
+    @classmethod
+    def load(cls, filename):
+        from numpy import load
+        pop_dict = load(filename)
+        items = pop_dict.item()
+        pop = cls(labels=items['feature_labels'])
+        for d, w, l in zip(items['datas'], items['weights'],
+                           items['sample_labels']):
+            pop.append(d, weight=w, label=l)
+        return pop
+
     def __init__(self, labels=None):
         self.cumsums = None
         self.datas = []
         self.sample_labels = []
         self.feature_labels = labels
+        self.weights = []
 
     def append(self, data, weight=1.0, label=None):
         sums = [weight*data, weight*data**2, weight]
+        self.weights.append(weight)
         if self.cumsums is None:
             self.cumsums = sums
         else:
@@ -46,8 +59,23 @@ class Population():
                                       columns=feature_labels)
 
     def to_dict(self):
+        """
+        Convert the population to a dictionary
+        """
         return {att: getattr(self, att)
-                for att in ['datas', 'feature_labels', 'sample_labels']}
+                for att in ['datas', 'feature_labels', 'sample_labels',
+                            'weights']}
+
+    def to_file(self, filename):
+        """
+        Dump the populations to a numpy file.
+
+        Args:
+            filename (str): the file for the dumping
+        """
+        from numpy import save
+        pop_dict = self.to_dict()
+        save(filename, pop_dict)
 
     @property
     def scaled_data(self):
@@ -229,3 +257,22 @@ def concatenate_populations(populations, extra_labels={}):
         df['label'] = label
         dfs.append(df)
     return concat(dfs)
+
+
+def dump_populations(populations):
+    """
+    Dump a dictionary of populations in a archive
+
+    Args:
+         populations(dict): the dictionary of the populations
+
+    Returns:
+         set: the set of filenames (extension '.npy')
+             which have been produced
+    """
+    files = []
+    for label, pop in populations.items():
+        filename = str(label) + '.npy'
+        pop.to_file(filename)
+        files.append(filename)
+    return files

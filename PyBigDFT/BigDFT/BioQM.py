@@ -19,19 +19,21 @@ def load(archive, serialization_version=None, options={}):
     Returns:
        BioSystem: Instance of the class, loaded from the archive
     """
+    from futile.Utils import unpack_tarball
     from shutil import rmtree
-    from os.path import basename, join
-    import tempfile
-    import tarfile
+    from os.path import join  # ,basename
+    # import tempfile
+    # import tarfile
     # import yaml
     import json
-    # creates the directory
-    tmpdir = tempfile.mkdtemp(prefix='tmp_BioQM_archive_' +
-                              basename(archive) + '_')
-    # extract the archive
-    arch = tarfile.open(archive)
-    arch.extractall(path=tmpdir)
-    arch.close()
+    tmpdir, files = unpack_tarball(archive, tmpdir_prefix='tmp_BioQM_archive_')
+    # # creates the directory
+    # tmpdir = tempfile.mkdtemp(prefix='tmp_BioQM_archive_' +
+    #                           basename(archive) + '_')
+    # # extract the archive
+    # arch = tarfile.open(archive)
+    # arch.extractall(path=tmpdir)
+    # arch.close()
     # load the data
     sys = BioSystem(join(tmpdir, 'posinp.pdb'), **options)
     sys.set_qm_run(join(tmpdir, 'log.yaml'))
@@ -45,10 +47,6 @@ def load(archive, serialization_version=None, options={}):
         for attr in attrs:
             f = open(join(tmpdir, attr+'.json'), 'r')
             value = json.load(f)
-            # try:
-            #     value = yaml.load(f, Loader=yaml.CLoader)
-            # except Exception:
-            #     value = yaml.load(f)
             setattr(sys, '_'+attr, value)
             f.close()
     # remove the directory
@@ -126,27 +124,31 @@ class BioSystemSerialization():
         analysis of the BioSystem is possible
         """
         from futile.Utils import create_tarball, serialize_objects
-        import json
+        # import json
+        import Systems
 
-        class NumpyEncoder(json.JSONEncoder):
-            """ Special json encoder for numpy types and System"""
-            def default(self, obj):
-                import numpy as np
-                import Systems
-                if isinstance(obj, (np.int_, np.intc, np.intp, np.int8,
-                                    np.int16, np.int32, np.int64, np.uint8,
-                                    np.uint16, np.uint32, np.uint64)):
-                    return int(obj)
-                elif isinstance(obj, (np.float_, np.float16, np.float32,
-                                      np.float64)):
-                    return float(obj)
-                elif isinstance(obj, (np.ndarray,)):
-                    return obj.tolist()
-                elif isinstance(obj, (set,)):
-                    return list(obj)
-                elif isinstance(obj, (Systems.System,)):
-                    return obj.get_posinp()
-                return json.JSONEncoder.default(self, obj)
+        def if_system(sys):
+            return sys.get_posinp()
+
+        # class NumpyEncoder(json.JSONEncoder):
+        #     """ Special json encoder for numpy types and System"""
+        #     def default(self, obj):
+        #         import numpy as np
+        #         import Systems
+        #         if isinstance(obj, (np.int_, np.intc, np.intp, np.int8,
+        #                             np.int16, np.int32, np.int64, np.uint8,
+        #                             np.uint16, np.uint32, np.uint64)):
+        #             return int(obj)
+        #         elif isinstance(obj, (np.float_, np.float16, np.float32,
+        #                               np.float64)):
+        #             return float(obj)
+        #         elif isinstance(obj, (np.ndarray,)):
+        #             return obj.tolist()
+        #         elif isinstance(obj, (set,)):
+        #             return list(obj)
+        #         elif isinstance(obj, (Systems.System,)):
+        #             return obj.get_posinp()
+        #         return json.JSONEncoder.default(self, obj)
 
         dictionaries = {}
         for version, attrs in self.cached_attributes.items():
@@ -155,7 +157,10 @@ class BioSystemSerialization():
             dictionaries.update({att+'.json': getattr(self, att)
                                  for att in attrs})
 
-        objects = serialize_objects(dictionaries, encoder=NumpyEncoder)
+        system_encoding = {'cls': Systems.System, 'func': if_system}
+
+        objects = serialize_objects(
+                    dictionaries, extra_encoder_functions=[system_encoding])
 
         create_tarball(archive, self.files, objects)
 
@@ -177,7 +182,13 @@ class Sequence():
     def __radd__(self, other):
         return self if other == 0 else self.__add__(other)
 
-    def display(self, colors=None, labels=None, axs=None):
+    def display(self, colors=None, labels=None, axs=None, boxcount=None):
+        """
+        Display the sequence in a easy-to-read form
+
+        Args:
+            boxcount(int): the number of boxes per row
+        """
         def formatfun(x):
             return ("{: ^"+str(llen)+"}").format(x)
         # Handle optional axis
@@ -190,13 +201,13 @@ class Sequence():
         # Handle the sizes based on the presence of labels
         if labels:
             yoffset = 24
-            boxcount = 30
+            boxcount = 30 if boxcount is None else boxcount
             llen = max([len(x) for x in labels if x is not None])
             xoffset = 3*llen + 5
         else:
             xoffset = 7
             yoffset = 14
-            boxcount = 40
+            boxcount = 40 if boxcount is None else boxcount
 
         # Handle the matplotlib options
         matargs = {"size": 18, "va": "center", "ha": "center",
@@ -945,7 +956,8 @@ class BioSystem(System):
         """
         return self.ase_potential_energy(self.d3())
 
-    def display_sequences(self, axs=None, labeldict=None, **kwargs):
+    def display_sequences(self, fig=None, labeldict=None, boxcount=None,
+                          **kwargs):
         """
         Display the full sequencies of the system.
         Employ the given field to define the color dict if available
@@ -957,17 +969,31 @@ class BioSystem(System):
                to strings that will be printed on each sequence square.
            colordict (dict) :  the dictionary of the keys,
                and the corresponding colors. Overrides field_vals if present
+           fig (matplotlib.pyplot.Figure): figure on which to put the sequence
+               into
+           **kwargs: arguments to be passed to display of the colordict
+        Returns:
+           matplotlib.pyplot.Figure: the figure in which the sequences were
+               displayed
         """
+        # import matplotlib.pyplot as plt
         colord = self.colordict(**kwargs)
-
+        # if fig is None:
+        #     fig = plt.figure()
+        ifig = 1
+        # nrows = len(self.chains)
         for seq, lookup in zip(self.chains, self.sequences_to_fragments):
             colorletters = [colord.get(frag) for frag in lookup]
             if labeldict is not None:
                 labelletters = [labeldict.get(frag) for frag in lookup]
             else:
                 labelletters = None
-            ax = seq.display(colors=colorletters, labels=labelletters, axs=axs)
-        return ax
+            # ax = fig.add_subplot(nrows, 1, ifig)
+            # ax =
+            seq.display(colors=colorletters, labels=labelletters,
+                        boxcount=boxcount)
+            ifig += 1
+        return fig
 
     def display_graph(self, restrict_to=None, **kwargs):
         """
@@ -1473,6 +1499,7 @@ class BioSystemPopulation(BioSystem):
         self.populations = {key: Population(
             labels=self.fragment_names) for key in self.populations_items}
         self.extra_populations = {}
+        self.representative = representative
         if to_evaluate is not None:
             for label, func in to_evaluate.items():
                 self._extra_population(label, func)
@@ -1536,6 +1563,79 @@ class BioSystemPopulation(BioSystem):
         self.populations[label] = Population()
         self.populations_items.append(label)
         self.extra_populations[label] = func
+
+    def serialize(self, archive, chessboard_dict=None):
+        """
+        Dump the entire population into an archive, containing
+        the representative archive, if it is provided as such
+        (otherwise the serialization of the system)
+        as well as the numpy files of all the population data.
+
+        Args:
+             archive(str): archive to dump the population to
+             chessboard_dict (dict): optional dictionary of the fragmentation
+                 of the population that has been previously found with
+                 a chessboard algorithm
+        """
+        from BigDFT.Stats import dump_populations
+        from futile.Utils import serialize_objects, create_tarball
+        if 'archive' in self.systems[self.representative]:
+            files = [self.systems[self.representative]['archive']]
+        else:
+            self._cached_refragment = {str(c): cb[-1]
+                                       for c, cb in chessboard_dict.items()}
+            serialization = BioSystemSerialization(self, version='1.1')
+            archive = 'representative.tar.bz2'
+            serialization.dump(archive)
+            files = [archive]
+        files += list(dump_populations(self.populations))
+        if chessboard_dict is not None:
+            chb_obj = serialize_objects({'chessboard.json': chessboard_dict})
+        else:
+            chb_obj = {}
+        create_tarball(archive, set(files), chb_obj)
+
+    @classmethod
+    def load(cls, archive, **kwargs):
+        """
+        Create a BioSystemPopulation instance from a serialized archive.
+
+        Args:
+            archive (str): the path of the archive
+            **kwargs: other arguments that have to be passed to the
+             BioSystemPopulation instantiation
+
+        Returns:
+            BioSystemPopulation: a biosystem population instance
+        """
+        from futile.Utils import unpack_tarball
+        from shutil import rmtree
+        from os.path import join
+        from BigDFT.Stats import Population
+        import json
+
+        tmpdir, files = unpack_tarball(archive)
+
+        for f in files:
+            if '.tar.bz2' in f:
+                # we found the system
+                sys_dict = [{'archive': join(tmpdir, f)}]
+                break
+        loaded = cls(systems=sys_dict, representative=0, **kwargs)
+        for f in files:
+            if '.json' in f:
+                ff = open(join(tmpdir, f), 'r')
+                chessboard_data = json.load(ff)
+                loaded._cached_refragment = {str(c): cb[-1] for c, cb in
+                                             chessboard_data.items()}
+                break
+
+        pop_data = {f.replace('.npy', ''): Population.load(f)
+                    for f in files if '.npy'in f}
+        loaded.populations = pop_data
+
+        rmtree(tmpdir)
+        return loaded
 
     def fragment_values(self, criteria, view=None):
         if criteria is None:

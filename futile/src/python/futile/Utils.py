@@ -476,8 +476,8 @@ def kw_pop(*args, **kwargs):
 def find_files(regexp, archive=None):
     """
     Returns a list of the paths to the files that follow the regular expression
-    regexp. They are searched from the current working directory or from an archive
-    given as optional argument.
+    regexp. They are searched from the current working directory or from an
+    archive given as optional argument.
 
 
     :param regexp: A regular expression
@@ -504,13 +504,13 @@ def find_files(regexp, archive=None):
     """
     import os
 
-    #Get a list of all paths to files satisfying the regexp
+    # Get a list of all paths to files satisfying the regexp
     if archive is not None:
         paths = _find_files_from_archive(regexp, archive)
     else:
         paths = os.popen('ls '+regexp).read().splitlines()
 
-    #Test that the regexp found files
+    # Test that the regexp found files
     if paths == []:
         raise ValueError('The regexp "{}" leads to no file. '\
                          'Consider using another one.'.format(regexp))
@@ -527,13 +527,14 @@ def _find_files_from_archive(re, archive):
     """
     import tarfile
 
-    #Open the archive
+    # Open the archive
     with tarfile.open(archive, 'r') as arch:
-    #Return paths to logfiles satisfying the regexp
+    # Return paths to logfiles satisfying the regexp
         return [f for f in arch.getnames()
                 if all(pattern in f for pattern in re.split('*'))]
 
-def ensure_copy(src,dest):
+
+def ensure_copy(src, dest):
     """Copy src into dest.
 
     Guarantees that the file indicated by ``dest`` is a copy of the file ``src``
@@ -543,14 +544,16 @@ def ensure_copy(src,dest):
       dest (src): path of the destination file
 
     Returns:
-      bool: ``True`` if the file needed to be copied, ``False`` if ``src`` and ``dest`` are identical
+      bool: ``True`` if the file needed to be copied, ``False`` if ``src``
+         and ``dest`` are identical
     """
-    import shutil,os
-    copied=False
+    import shutil, os
+    copied = False
     if (os.path.isfile(dest) and os.stat(dest) != os.stat(src)) or not os.path.isfile(dest):
-        shutil.copy2(src,os.path.dirname(dest))
-        copied=True
+        shutil.copy2(src, os.path.dirname(dest))
+        copied = True
     return copied
+
 
 def ensure_dir(file_path):
     """
@@ -569,6 +572,7 @@ def ensure_dir(file_path):
         os.makedirs(directory)
         created=True
     return created
+
 
 if __name__ == '__main__':
     import os
@@ -614,7 +618,7 @@ if __name__ == '__main__':
     os.system('rm '+fname)
 
 
-def create_tarball(filename, files, objects):
+def create_tarball(filename, files, objects={}):
     """
     Assemble files and objects in a tarball
 
@@ -625,8 +629,8 @@ def create_tarball(filename, files, objects):
            If it is a dict, it should be in the form "{arcname : file}",
            where `file` is the path of the file to be put, and `arcname`
            is the name of thefile that would be used in the archive.
-           If it is a set, the file should preserve the name
-        buffers(dict): dictionary '{arcname: buffer}' of the buffers that
+           If it is a set, the file will preserve its name in the archive
+        objects(dict): dictionary '{arcname: buffer}' of the buffers that
            will have to be serialized in the `arcname` position
            the buffers are given as `class::StringIO.StringIO` instance,
            following specification of the `func:serialize_objects` function.
@@ -646,14 +650,41 @@ def create_tarball(filename, files, objects):
     arch.close()
 
 
-def serialize_objects(objects, encoder=None):
+def unpack_tarball(archive, tmpdir_prefix='tmp_'):
+    """
+    Open an archive in a temporary directory
+
+    Args:
+         archive (str): the path of th archive to open
+         tmpdir_prefix (str): prefix of the temporary directory to untar the
+             archive to.
+    Returns:
+         tuple: tmpdir, files path of the temporary directory and names of
+              the files extracted by the tarfile
+    """
+    from os.path import basename
+    import tempfile
+    import tarfile
+    # creates the directory
+    tmpdir = tempfile.mkdtemp(prefix=tmpdir_prefix + basename(archive) + '_')
+    # extract the archive
+    arch = tarfile.open(archive)
+    arch.extractall(path=tmpdir)
+    files = arch.getnames()
+    arch.close()
+    return tmpdir, files
+
+
+def serialize_objects(objects, extra_encoder_functions=[]):
     """
     Convert a dictionary of objects into buffers.
     Employs json serialization into `StringIO` instances
 
     Args:
        objects(dict): dictionary of key/value pair of objects to be serialized
-       encoder(json.JSONEncoder): the encoder employed for the serialization
+       extra_encoder_functions (dict)): dictionary of the format
+           {'cls': Class, 'func': function} which is employed in the
+           serialization
 
     Returns:
        dict: dictionary of key/buffer pairs
@@ -661,5 +692,26 @@ def serialize_objects(objects, encoder=None):
     import StringIO
     import json
 
-    return {key: StringIO.StringIO(json.dumps(obj, cls=encoder))
+    class CustomEncoder(json.JSONEncoder):
+        """ Special json encoder for numpy types and System"""
+        def default(self, obj):
+            import numpy as np
+            if isinstance(obj, (np.int_, np.intc, np.intp, np.int8,
+                                np.int16, np.int32, np.int64, np.uint8,
+                                np.uint16, np.uint32, np.uint64)):
+                return int(obj)
+            elif isinstance(obj, (np.float_, np.float16, np.float32,
+                                  np.float64)):
+                return float(obj)
+            elif isinstance(obj, (np.ndarray,)):
+                return obj.tolist()
+            elif isinstance(obj, (set,)):
+                return list(obj)
+            else:
+                for spec in extra_encoder_functions:
+                    if isinstance(obj, (spec['cls'],)):
+                        return spec['func'](obj)
+            return json.JSONEncoder.default(self, obj)
+
+    return {key: StringIO.StringIO(json.dumps(obj, cls=CustomEncoder))
             for key, obj in objects.items()}
