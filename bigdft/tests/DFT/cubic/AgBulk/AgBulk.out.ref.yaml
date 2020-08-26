@@ -574,7 +574,7 @@
        Kpt 0003: [Orbitals:  [  1,  4 ], Components:  [  1,  7540 ]], 
        Kpt 0004: [Orbitals:  [  1,  4 ], Components:  [  1,  7540 ]]]
  Wavefunctions memory occupation for root MPI process:  0 MB 942 KB 512 B
- Calculating wavelets expansion of projectors, found warnings:  24
+ Calculating wavelets expansion of projectors. Found warnings:  24
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  NonLocal PSP Projectors Descriptors:
    Creation strategy                   : Once-and-for-all

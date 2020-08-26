@@ -1137,7 +1137,7 @@
      support function optimization: &it_supfun000
      -  { #------------------------------------------------------------------------ iter: 1
  reset DIIS history:  No, 
- Calculating wavelets expansion of projectors, found warnings:  236, 
+ Calculating wavelets expansion of projectors. Found warnings:  236, 
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Hamiltonian Applied:  Yes, 
  Components: {Ekin:  7.46245737300E+02, Epot: -7.46526052267E+02, Enl:  1.76385432831E+02}, 
@@ -1157,7 +1157,7 @@
  npl calculated:  110, summary: {npl:  110, npl determined by: penalty, scale:  1.00E+00, 
  bounds:  [  0.500,  1.500 ], exp accur:  [  3.73E-14 ]}, Orthogonalization:  Yes}
      -  { #------------------------------------------------------------------------ iter: 2
- Calculating wavelets expansion of projectors, found warnings:  236, 
+ Calculating wavelets expansion of projectors. Found warnings:  236, 
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Hamiltonian Applied:  Yes, 
  Components: {Ekin:  7.86410141900E+02, Epot: -7.89355408457E+02, Enl:  1.95364219931E+02}, 
@@ -1178,7 +1178,7 @@
  nit:  2, fnrm:  4.79E-01, Omega: {TRACE: -1.721786663396152E+02}, D total:  2.78E+01}
    Kernel update:
      Hamiltonian application required  :  Yes
-     Calculating wavelets expansion of projectors, found warnings:  236
+     Calculating wavelets expansion of projectors. Found warnings:  236
       #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
      PSP and kinetic Hamiltonian application: recalculated
      calculate overlap matrix          :  Yes
@@ -1435,7 +1435,7 @@
  - support function optimization: &it_supfun001
    -  { #-------------------------------------------------------------------------- iter: 1
  reset DIIS history:  No, 
- Calculating wavelets expansion of projectors, found warnings:  236, 
+ Calculating wavelets expansion of projectors. Found warnings:  236, 
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Hamiltonian Applied:  Yes, 
  Components: {Ekin:  9.00228208660E+02, Epot: -7.49770071649E+02, Enl:  9.81160825175E+01}, 
@@ -1457,7 +1457,7 @@
            total failures:  0}, 
  Orthogonalization:  No, Normalization:  Yes}
    -  { #-------------------------------------------------------------------------- iter: 2
- Calculating wavelets expansion of projectors, found warnings:  236, 
+ Calculating wavelets expansion of projectors. Found warnings:  236, 
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Hamiltonian Applied:  Yes, 
  Components: {Ekin:  8.86782969395E+02, Epot: -7.49713396483E+02, Enl:  9.85434466839E+01}, 
@@ -1736,7 +1736,7 @@
  iter low:  1, delta out:  1.727E-06, energy: -6.89846037207947347E+02, D: -6.898E+02}
    Kernel update:
      Hamiltonian application required  :  Yes
-     Calculating wavelets expansion of projectors, found warnings:  236
+     Calculating wavelets expansion of projectors. Found warnings:  236
       #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
      PSP and kinetic Hamiltonian application: recalculated
      method                            : diagonalization

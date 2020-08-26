@@ -1047,7 +1047,7 @@
    orthonormalization of input guess   : standard
    Kernel update:
      Hamiltonian application required  :  Yes
-     Calculating wavelets expansion of projectors, found warnings:  114
+     Calculating wavelets expansion of projectors. Found warnings:  114
       #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
      PSP and kinetic Hamiltonian application: recalculated
      calculate overlap matrix          :  Yes
@@ -1127,7 +1127,7 @@
  - support function optimization: &it_supfun001
    -  { #-------------------------------------------------------------------------- iter: 1
  reset DIIS history:  No, 
- Calculating wavelets expansion of projectors, found warnings:  114, 
+ Calculating wavelets expansion of projectors. Found warnings:  114, 
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Hamiltonian Applied:  Yes, 
  Components: {Ekin:  6.75431693632E+02, Epot: -6.29989158395E+02, Enl:  3.35214108307E+01}, 
@@ -1138,7 +1138,7 @@
            total failures:  0}, 
  Orthogonalization:  Yes}
    -  { #-------------------------------------------------------------------------- iter: 2
- Calculating wavelets expansion of projectors, found warnings:  114, 
+ Calculating wavelets expansion of projectors. Found warnings:  114, 
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Hamiltonian Applied:  Yes, 
  Components: {Ekin:  7.35959251303E+02, Epot: -6.74353942173E+02, Enl:  3.55292626320E+01}, 
@@ -1223,7 +1223,7 @@
    -  #--------------------------------------------------------------------- kernel iter: 2
      Kernel update:
        Hamiltonian application required:  Yes
-       Calculating wavelets expansion of projectors, found warnings:  114
+       Calculating wavelets expansion of projectors. Found warnings:  114
         #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
        PSP and kinetic Hamiltonian application: recalculated
        method                          : FOE
@@ -1289,7 +1289,7 @@
  iter low:  1, delta out:  1.914E-06, energy: -3.96943361127076059E+02, D: -3.969E+02}
    Kernel update:
      Hamiltonian application required  :  Yes
-     Calculating wavelets expansion of projectors, found warnings:  114
+     Calculating wavelets expansion of projectors. Found warnings:  114
       #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
      PSP and kinetic Hamiltonian application: recalculated
      method                            : diagonalization

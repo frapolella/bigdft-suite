@@ -681,7 +681,7 @@
     #  -0.00000  -0.04837  -0.00000  -0.00000
     #  -0.00000  -0.00000  -0.04837  -0.00000
     #  -0.00000  -0.00000  -0.00000  -0.04837
-   Calculating wavelets expansion of projectors, found warnings:  4
+   Calculating wavelets expansion of projectors. Found warnings:  4
     #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
   #------------------------------------------------------------------- Self-Consistent Cycle
  Ground State Optimization:
