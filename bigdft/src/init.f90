@@ -466,6 +466,7 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
 END SUBROUTINE createProjectorsArrays
 
 
+
 !!$subroutine initRhoPot(iproc, nproc, Glr, hxh, hyh, hzh, atoms, rxyz, crmult, frmult, radii, nspin, ixc, rho_commun, rhodsc, nscatterarr, ngatherarr, pot_ion)
 !!$  use module_base
 !!$  use module_types
@@ -476,31 +477,17 @@ END SUBROUTINE createProjectorsArrays
 !!$
 !!$END SUBROUTINE initRhoPot
 
-subroutine input_wf_empty(iproc, nproc, psi, hpsi, psit, orbs, &
-      & band_structure_filename, input_spin, atoms, d, denspot)
-  use module_base
+subroutine input_wf_empty(nproc, psi, hpsi, psit, orbs)
   use module_types
-  use yaml_output
-  use public_enums
-  use IObox
-  use locregs
-  use at_domain, only: domain_geocode
+  use module_defs
+  use dynamic_memory
   implicit none
-  integer, intent(in) :: iproc, nproc
+  integer, intent(in) :: nproc
   type(orbitals_data), intent(in) :: orbs
-  character(len = *), intent(in) :: band_structure_filename
-  integer, intent(in) :: input_spin
-  type(atoms_data), intent(in) :: atoms
-  type(grid_dimensions), intent(in) :: d
-  type(DFT_local_fields), intent(inout) :: denspot
   real(wp), dimension(:), pointer :: psi
   real(kind=8), dimension(:), pointer :: hpsi, psit
 
   character(len = *), parameter :: subname = "input_wf_empty"
-  integer :: nspin, ispin, ierr !n1i, n2i, n3i,
-  !real(gp) :: hxh, hyh, hzh
-  integer, dimension(3) :: ndims
-  real(gp), dimension(3) :: hgrids
 
   !allocate fake psit and hpsi
   hpsi = f_malloc_ptr(max(orbs%npsidim_comp,orbs%npsidim_orbs),id='hpsi')
@@ -508,50 +495,6 @@ subroutine input_wf_empty(iproc, nproc, psi, hpsi, psit, orbs, &
      psit = f_malloc_ptr(max(orbs%npsidim_comp,orbs%npsidim_orbs),id='psit')
   else
      psit => psi
-  end if
-  !fill the rhopot array with the read potential if needed
-  if (trim(band_structure_filename) /= '') then
-     !only the first processor should read this
-     if (iproc == 0) then
-        call yaml_map('Reading local potential from file',trim(band_structure_filename))
-        !write(*,'(1x,a)')'Reading local potential from file:'//trim(band_structure_filename)
-        call read_field_dimensions(trim(band_structure_filename),&
-             domain_geocode(atoms%astruct%dom),ndims,nspin)
-        denspot%Vloc_KS = f_malloc_ptr([ndims(1),ndims(2),ndims(3),input_spin],id='denspot%Vloc_KS')
-        !> Read a density file using file format depending on the extension.
-        call read_field(trim(band_structure_filename),&
-             domain_geocode(atoms%astruct%dom),ndims,hgrids,nspin,product(ndims),input_spin,denspot%Vloc_KS)
-        if (f_err_raise(nspin /= input_spin,&
-             'The value nspin reading from the file is not the same',&
-             err_name='BIGDFT_RUNTIME_ERROR')) return
-     else
-        denspot%Vloc_KS = f_malloc_ptr((/ 1 , 1 , 1 , input_spin /),id='denspot%Vloc_KS')
-     end if
-
-     if (nproc > 1) then
-        do ispin=1,input_spin
-           call MPI_SCATTERV(denspot%Vloc_KS(1,1,1,ispin),&
-                denspot%dpbox%ngatherarr(0,1),denspot%dpbox%ngatherarr(0,2),&
-                mpidtypw,denspot%rhov((ispin-1)*&
-                d%n1i*d%n2i*denspot%dpbox%n3p+1),&
-                d%n1i*d%n2i*denspot%dpbox%n3p,mpidtypw,0,&
-                bigdft_mpi%mpi_comm,ierr)
-        end do
-     else
-        call vcopy(d%n1i*d%n2i*d%n3i*input_spin,&
-             denspot%Vloc_KS(1,1,1,1),1,denspot%rhov(1),1)
-     end if
-     !now the meaning is KS potential
-     call denspot_set_rhov_status(denspot, KS_POTENTIAL, 0, iproc, nproc)
-
-     call f_free_ptr(denspot%Vloc_KS)
-
-     !add pot_ion potential to the local_potential
-     !do ispin=1,in%nspin
-     !   !spin up and down together with the XC part
-     !   call axpy(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*n3p,1.0_dp,pot_ion(1),1,&
-     !        rhopot((ispin-1)*Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*n3p+1),1)
-     !end do
   end if
 END SUBROUTINE input_wf_empty
 
@@ -2502,7 +2445,6 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   integer :: ifrag_ref, max_nbasis_env,ispin
   real(gp) :: e_paw, e_pawdc, compch_sph, e_nl
   type(cell) :: mesh
-  type(domain) :: dom
   logical, dimension(3) :: peri
   integer, dimension(3) :: nxyz
 
@@ -2531,24 +2473,17 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      end subroutine input_memory_linear
   end interface
   interface
-     subroutine input_wf_empty(iproc, nproc, psi, hpsi, psit, orbs, &
-          & band_structure_filename, input_spin, atoms, d, denspot)
+     subroutine input_wf_empty(nproc, psi, hpsi, psit, orbs)
        use module_defs, only: wp
        use module_types
        use locregs
        implicit none
-       integer, intent(in) :: iproc, nproc
+       integer, intent(in) :: nproc
        type(orbitals_data), intent(in) :: orbs
-       character(len = *), intent(in) :: band_structure_filename
-       integer, intent(in) :: input_spin
-       type(atoms_data), intent(in) :: atoms
-       type(grid_dimensions), intent(in) :: d
-       type(DFT_local_fields), intent(inout) :: denspot
        real(wp), dimension(:), pointer :: psi
        real(kind=8), dimension(:), pointer :: hpsi, psit
      END SUBROUTINE input_wf_empty
   end interface
-
   interface
      subroutine input_wf_random(psi, orbs)
        use module_defs, only: wp
@@ -2758,8 +2693,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         call yaml_map('Policy','Empty Wavefunctions')
      end if
 
-     call input_wf_empty(iproc, nproc,KSwfn%psi, KSwfn%hpsi, KSwfn%psit, KSwfn%orbs, &
-          in%band_structure_filename, in%nspin, atoms, KSwfn%Lzd%Glr%d, denspot)
+     call input_wf_empty(nproc,KSwfn%psi, KSwfn%hpsi, KSwfn%psit, KSwfn%orbs)
 
 
   case(INPUT_PSI_RANDOM)

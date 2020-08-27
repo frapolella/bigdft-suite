@@ -859,7 +859,7 @@ subroutine davidson(iproc,nproc,in,at,&
                gnrm=gnrm+tt
             end do
             if (nspin == 2) then
-               do iorb=1,orbsv%norb
+               do iorb=1,orbsv%norbu
                   tt=real(e(iorb+orbsv%norbu,ikpt,2)*orbsv%kwgts(ikpt),dp)
                   call yaml_map('Orbital No.'//trim(yaml_toa(iorb+orbsv%norbu)), tt, fmt='(1pe21.14)')
                   !write(*,'(1x,i3,1x,1pe21.14)') iorb+orbsv%norbu,tt
@@ -1935,11 +1935,11 @@ subroutine write_eigen_objects(iproc,occorbs,nspin,nvirt,nplot,hx,hy,hz,at,rxyz,
                &      Ha_eV*(orbsv%eval(1+occnorbu+(ikpt-1)*orbsv%norb)-valu), &
                &      Ha_eV*(orbsv%eval(orbsv%norbu+1+occnorbd+(ikpt-1)*orbsv%norb)-vald) /), fmt='(1pe21.14)')
             do iorb=1,min(orbsv%norbu-occnorbu,orbsv%norbd-occnorbd)
-               jorb=orbsv%norbu+iorb+occnorbd
+               jorb=orbsv%norbu+iorb
                call yaml_sequence(advance='no')
                call yaml_map('e_vrt', (/ &
-               &  orbsv%eval(iorb+(ikpt-1)*orbsv%norb), &
-               &  orbsv%eval(jorb+(ikpt-1)*orbsv%norb) /), fmt='(1pe21.14)', advance='no')
+               &  orbsv%eval(iorb+(ikpt-1)*orbsv%norb+occnorbu), &
+               &  orbsv%eval(jorb+(ikpt-1)*orbsv%norb+occnorbd) /), fmt='(1pe21.14)', advance='no')
                call yaml_comment(trim(yaml_toa(iorb,fmt='(i4.4)')))
                !write(*,'(1x,a,i4,a,1x,1pe21.14,14x,a,i4,a,1x,1pe21.14)') &
                !   &   'e_vrt(',iorb,',u)=',orbsv%eval(iorb+(ikpt-1)*orbsv%norb),&!e(iorb,ikpt,1),&
