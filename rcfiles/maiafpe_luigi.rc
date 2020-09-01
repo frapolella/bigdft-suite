@@ -14,22 +14,4 @@ import os
 os.environ['BIGDFT_CONFIGURE_FLAGS']=env_configuration()
 #here follow the configuration instructions for the modules built
 #we specify the configurations for the modules to customize the options if needed
-module_autogenargs.update({
-   
-'libyaml': env_configuration(),
-   
-'futile': env_configuration(),
-   
-'psolver': env_configuration(),
-
-'chess': env_configuration(),
-
-'bigdft': env_configuration(),
-
-'libABINIT': env_configuration(),
-
-'spred': env_configuration(),
-
-'GaIn': env_configuration()
-   
-})
+autogenargs = env_configuration()

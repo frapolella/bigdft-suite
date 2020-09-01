@@ -46,31 +46,6 @@ def ntpoly_configuration():
 
 
 # For NTPoly
-module_cmakeargs.update({
-    'ntpoly': ntpoly_configuration(),
-    'bigpoly': ntpoly_configuration()
-})
+cmakeargs = ntpoly_configuration()
 
-module_autogenargs.update({
-
-    'libyaml': env_configuration(),
-
-    'futile': env_configuration(),
-
-    'psolver': env_configuration(),
-
-    'chess': env_configuration(),
-
-    'libxc': env_configuration(),
-
-    'libABINIT': env_configuration(),
-
-    'GaIn': env_configuration(),
-
-    'bigdft': env_configuration(),
-
-    'spred': env_configuration(),
-
-    'atlab': env_configuration(),
-
-})
+autogenargs = env_configuration()

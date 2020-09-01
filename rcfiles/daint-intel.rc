@@ -19,24 +19,9 @@ def gpu():
 def env_configuration():
     return intel()+gpu()
 #here follow the configuration instructions for the modules built
+autogenargs = intel()
 module_autogenargs.update({
-   
-'libyaml': intel(),
-   
 'futile': intel()+gpu(),
-   
 'psolver': intel()+gpu(),
-
-'libxc': intel(),
-
-'chess': intel(),
-   
-'libABINIT': intel(),
-   
-'GaIn': intel(),
-   
-'bigdft': intel()+gpu(),
-   
-'spred': intel(),
-   
+'bigdft': intel()+gpu()
 })
