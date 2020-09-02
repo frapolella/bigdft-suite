@@ -1,7 +1,7 @@
 BigDFT\.ASEInterop module
 ============================
 
-.. automodule:: BigDFT.ASEInterop
+.. automodule:: BigDFT.Interop.ASEInterop
     :members:
     :undoc-members:
     :show-inheritance:

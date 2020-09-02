@@ -51,8 +51,8 @@ class InlineVisualizer():
         """
         from BigDFT.IO import write_pdb, write_xyz
         # py2 workaround
-        import sys
-        if sys.version_info[0] < 3:
+        from sys import version_info
+        if version_info[0] < 3:
             from io import BytesIO as StringIO
         else:
             try:

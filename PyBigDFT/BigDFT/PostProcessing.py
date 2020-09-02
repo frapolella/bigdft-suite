@@ -170,44 +170,11 @@ class BigDFTool(object):
                     print(str(5 * (i / step)) + "% done", len(msys))
 
             target, target_purity = _get_target(pv, cutoff, rand)
-            # # Find the least pure fragment to modify
-            # target = min(pv, key=pv.get)
-            # target_purity = pv[target]
             if abs(target_purity) < cutoff:
                 break
-            # if rand:
-            #     target_list = [pid for pid in pv if abs(pv[pid]) > cutoff]
-            #     plist = [abs(x) for x in pv.values() if abs(x) > cutoff]
-            #     normalize = sum(plist)
-            #     plist = [x/normalize for x in plist]
-            #     target = choice(target_list, p=plist)
 
             distdict = _get_distance_dict(tree, frag_lookup, target,
                                           msys[target], distcut, k)
-
-            # # Build a list of nearby atoms for consideration
-            # ndist, nearest = tree.query([at.get_position() for at
-            #                              in msys[target]],
-            #                             distance_upper_bound=distcut, k=k)
-            # ndist = [x for sub in ndist for x in sub]
-            # nearest = [x for sub in nearest for x in sub]
-            #
-            # # Update that into a list of nearby fragments, and keep track of
-            # # the closest fragment
-            # distdict = {}
-            # for idx, dist in zip(nearest, ndist):
-            #     try:
-            #         fragidx = frag_lookup[idx]
-            #     except IndexError:
-            #         # kdtree returns invalid indices if it can't find enough
-            #         # points.
-            #         continue
-            #     if fragidx == target:
-            #         continue
-            #     if fragidx not in distdict:
-            #         distdict[fragidx] = dist
-            #     elif distdict[fragidx] > dist:
-            #         distdict[fragidx] = dist
 
             # In case nothing was found, we widen the search distance.
             if len(distdict.keys()) == 0:
@@ -802,6 +769,7 @@ class BigDFTool(object):
         from copy import deepcopy
         from numpy.linalg import norm
         from numpy import array
+        from warnings import warn
 
         # Bond lengths for link atoms.
         bond_lengths = {"C": 2.0598, "N": 1.90862, "O": 1.81414, "F": 1.73855,

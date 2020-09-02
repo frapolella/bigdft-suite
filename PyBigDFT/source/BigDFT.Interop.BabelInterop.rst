@@ -1,7 +1,7 @@
 BigDFT\.BabelInterop module
 ============================
 
-.. automodule:: BigDFT.BabelInterop
+.. automodule:: BigDFT.Interop.BabelInterop
     :members:
     :undoc-members:
     :show-inheritance:

@@ -12,9 +12,9 @@ class XTBCalculator(Runner):
     """
     A calculator which can drive simulations using the XTB program.
     """
-    from os import environ
+    import os
 
-    def __init__(self, omp=environ.get('OMP_NUM_THREADS', '1'),
+    def __init__(self, omp=os.environ.get('OMP_NUM_THREADS', '1'),
                  dry_run=False, skip=False, verbose=True):
         # Use the initialization from the Runner class (so all options inside
         # __global_options)
@@ -224,21 +224,21 @@ class XTBLogfile():
     @property
     def gradient_norm(self):
         """
-        The total energy of the system.
+        The total gradient of the system.
         """
         for line in self.log.split("\n"):
             if "| GRADIENT NORM " in line:
                 return line.split()[3]
         else:
-            raise ValueError("Total energy not available")
+            raise ValueError("Gradient not available")
 
     @property
     def homo_lumo_gap(self):
         """
-        The total energy of the system.
+        The homo lumo gap of the system.
         """
         for line in self.log.split("\n"):
             if "| HOMO-LUMO GAP " in line:
                 return line.split()[3]
         else:
-            raise ValueError("Total energy not available")
+            raise ValueError("Gap not available")
