@@ -1,6 +1,7 @@
 """
 This module has the routines and data structures necessary to allow one to
-generate visualizations of a atomic systems.
+generate visualizations of a atomic systems. We also include helper routines
+for generating colors.
 
 """
 
@@ -21,33 +22,19 @@ class InlineVisualizer():
         from py3Dmol import view
         self.xyzview = view(width=xsize, height=ysize)
 
-    def display_system(self, sys, colordict=None, field_vals=None,
+    def display_system(self, *syslist, colordict=None, field_vals=None,
                        cartoon=False):
         """
-        Display a system. The colordict can be used to color each fragment.
+        Display an animation of a sequence of systems. The colordict can be
+        used to color each fragment. When only one system is passed it
+        will remain still.
 
         Args:
-          sys (BigDFT.Systems.System): the system to visualize.
-          colordict (dict): a dictionary from fragment ids to hex colors.
-          field_vals(list) : values of the field to decide colors of the keys
-          cartoon (bool): set to True to use the cartoon view. This only works
-          if atom names and residues are properly defined.
-        """
-        self.display_system_list([sys], colordict=colordict,
-                                 field_vals=field_vals, cartoon=cartoon)
-
-    def display_system_list(self, syslist, colordict=None, field_vals=None,
-                            cartoon=False):
-        """
-        Display an animation of sequence of systems. The colordict can be used
-        to color each fragment. This is for animating system movement.
-
-        Args:
-          syslist (list): the systems to visualize.
+          syslist (BigDFT.Systems.System): the systems to visualize.
           colordict (dict): a dictionary from fragment ids to hex colors.
           field_vals(list): values of the field to decide colors of the keys
           cartoon (bool): set to True to use the cartoon view. This only works
-          if atom names and residues are properly defined.
+            if atom names and residues are properly defined.
         """
         from BigDFT.IO import write_pdb, write_xyz
         # py2 workaround
