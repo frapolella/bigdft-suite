@@ -655,7 +655,7 @@ def _example():
 
     safe_print("Now let's demonstrate the pdb and mol2 writer")
     sys = System()
-    sys["FRAG-0"] = Fragment(atom_list)
+    sys["FRAG:0"] = Fragment(atom_list)
 
     with open("test.pdb", "w") as ofile:
         write_pdb(sys, ofile)

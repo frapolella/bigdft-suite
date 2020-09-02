@@ -242,3 +242,42 @@ class XTBLogfile():
                 return line.split()[3]
         else:
             raise ValueError("Gap not available")
+
+
+def _example():
+    """Example of using XTB interoperability"""
+    from BigDFT.IO import XYZReader
+    from BigDFT.Systems import System
+    from BigDFT.Fragments import Fragment
+    from os.path import join
+    from copy import deepcopy
+
+    # Create a system.
+    reader = XYZReader(join("Database", "XYZs", "Ar.xyz"))
+    fsys = System()
+    fsys["FRA:1"] = Fragment(xyzfile=reader)
+    fsys["FRA:2"] = deepcopy(fsys["FRA:1"])
+    fsys["FRA:2"].translate([-2, 0, 0])
+
+    # Create a calculator.
+    code = XTBCalculator()
+    log = code.run(sys=fsys, name="test")
+
+    # Print some values.
+    print(log.energy)
+    print(log.gradient_norm)
+    print(log.homo_lumo_gap)
+
+    # Geometry optimization.
+    log = code.run(sys=fsys, name="opt", opt=True)
+    sys2 = code.get_optimized_geometry()
+
+    # Recompute.
+    log = code.run(sys=sys2, name="opt2")
+    print(log.energy)
+    print(log.gradient_norm)
+    print(log.homo_lumo_gap)
+
+
+if __name__ == "__main__":
+    _example()
