@@ -5,3 +5,10 @@ BigDFT\.BabelInterop module
     :members:
     :undoc-members:
     :show-inheritance:
+
+BigDFT\.BabelInterop example
+--------------------------
+Below we show an example of using the OpenBabel interoperability functions.
+
+.. literalinclude:: ../BigDFT/Interop/BabelInterop.py
+   :pyobject: _example
