@@ -20,6 +20,7 @@ def complete_line():
 def simple_line():
   return """'CFLAGS= -g -O3 ' 'CC=xlc' 'CXX=xlcxx' 'FC=xlf90' 'CPPFLAGS=-I.' """+fcflags_short()
 
+moduleset = 'bigdft'
 modules = ['spred',]
 
 module_autogenargs.update({
