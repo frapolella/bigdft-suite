@@ -657,6 +657,11 @@ class BigDFTool(object):
         else:
             raise ValueError("Criteria must be either distance or bondorder")
 
+        # Double check that the target is in qmsys.
+        # (this can happen if the target is not a pure fragment)
+        if target not in qmsys:
+            qmsys[target] = system[target]
+
         if link_atoms:
             qmsys, remove = self.generate_link_atoms(system, qmsys)
 
