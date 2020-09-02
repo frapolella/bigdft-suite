@@ -237,64 +237,6 @@ class VMDGenerator():
         with open(scriptfile, "w") as ofile:
             ofile.write(outstr)
 
-    def visualize_qmmm(self, system, subsystem, target, scriptfile,
-                       system_geomfile, subsystem_geomfile):
-        """
-        This routine generates a VMD script for visualizing a QM/MM setup.
-
-        Args:
-          system (BigDFT.Systems.System): the full system to visualize.
-          subsystem (BigDFT.Systems.System): the qm part to visualize.
-          target (str): the id of the target fragment of the QM/MM calculation.
-          scriptfile (str): the name of the file to write the vmd script
-            to (usually has extension .tcl)
-          system_geomfile (str): the filename for where to write an xyz file
-            of the system.
-          subsystem_geomfile (str): the filename for where to write an xyz file
-            of the subsystem.
-        """
-        from BigDFT.Fragments import Fragment
-        from BigDFT.IO import XYZWriter
-
-        # To create the XYZ file, we first make one big fragment.
-        systemorder = Fragment()
-        for fragid, frag in system.items():
-            systemorder += frag
-        subsystemorder = Fragment()
-        for fragid, frag in subsystem.items():
-            subsystemorder += frag
-
-        # Then write it to file.
-        with XYZWriter(system_geomfile, len(systemorder)) as ofile:
-            for at in systemorder:
-                ofile.write(at)
-        with XYZWriter(subsystem_geomfile, len(subsystemorder)) as ofile:
-            for at in subsystemorder:
-                ofile.write(at)
-
-        # The header of the script file draws the whole system in black.
-        outstr = self._get_default_header(system_geomfile)
-
-        # Draw the QM portion of the system
-        matching = system.compute_matching(systemorder)
-        modid = 1
-        for fragid, frag in subsystem.items():
-            if fragid == target:
-                color = 4
-            else:
-                color = 0
-            outstr += "mol addrep 0\n"
-            outstr += """mol modselect """ + str(modid) + """ 0 index """
-            outstr += " ".join([str(x) for x in matching[fragid]])
-            outstr += "\n"
-            outstr += """mol modcolor """
-            outstr += str(modid) + """ 0 ColorID """ + str(color) + """\n"""
-            modid += 1
-
-        # Finally, write to file.
-        with open(scriptfile, "w") as ofile:
-            ofile.write(outstr)
-
     def _get_default_header(self, geomfile):
         outstr = """mol default style """+self.representation+"""\n"""
         outstr += """mol new """ + geomfile + "\n"
