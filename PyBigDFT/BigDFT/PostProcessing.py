@@ -782,7 +782,7 @@ class BigDFTool(object):
         """
         This routine adds link atoms to a subsystem based on the bond
         order of a full system. Link atom positions are automatically adjusted
-        based on the length of C-H, N-H, and O-H bonds.
+        based on the length of some standard bonds.
 
         Args:
           fullsys (BigDFT.Systems.System): the full system that the subsystem
@@ -804,7 +804,9 @@ class BigDFTool(object):
         from numpy import array
 
         # Bond lengths for link atoms.
-        bond_lengths = {"C": 2.0598, "N": 1.90862, "O": 1.81414}
+        bond_lengths = {"C": 2.0598, "N": 1.90862, "O": 1.81414, "F": 1.73855,
+                        "P": 2.68341, "S": 2.53223, "Cl": 2.39995,
+                        "Br": 2.66451, "I": 3.04246}
 
         if fullsys.conmat is None:
             raise ValueError("Generating link atoms requires connectivity"
@@ -835,6 +837,8 @@ class BigDFTool(object):
                             vec *= bond_lengths[conat.sym]/norm(vec)
                             newpos = [x + y for x, y in zip(pos1, vec)]
                             newat.set_position(newpos, units="bohr")
+                        else:
+                            warn(conat.sym+"bondlength unknown", UserWarning)
                         linklist.append(newat)
                     elif bv > 1:
                         print("Not yet implemented double/triple bonds.", bv)
