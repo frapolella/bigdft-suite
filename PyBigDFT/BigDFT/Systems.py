@@ -634,6 +634,63 @@ def GetFragTuple(fragid):
         return tuple(fragid)
 
 
+def copy_bonding_information(sys1, sys2):
+    """
+    This routine will take the bonding information of sys1 and copy it
+    over to sys2. This routine requires that both systems have the exact
+    same atoms in them. This is useful if you refragment a system and
+    want to fix the bonding information.
+
+    Args:
+      sys1 (BigDFT.Systems.System): the system to copy bonding information
+        from.
+      sys2 (BigDFT.Systems.System): the system to copy information to.
+    """
+    # Check parameters
+    if sys1.conmat is None:
+        raise ValueError("The connectivity matrix of the first argument " +
+                         "must be set")
+
+    # Create at atom level connectivity matrix
+    lookup = {}
+    j = 0
+    for fragid, frag in sys1.items():
+        for i, at in enumerate(frag):
+            lookup[(fragid, i)] = j
+            j += 1
+
+    atom_connectivity = {}
+    for fid1, conn in sys1.conmat.items():
+        for ati, links in enumerate(conn):
+            i = lookup[(fid1, ati)]
+            for (fid2, atj), v in links.items():
+                j = lookup[(fid2, atj)]
+                atom_connectivity[(i, j)] = v
+
+    # Generate the matching
+    atlist = []
+    for fragid, frag in sys1.items():
+        for at in frag:
+            atlist.append(at)
+    matching = sys2.compute_matching(atlist, check_matching=True)
+    rlookup = {}
+    for fragid, frag in matching.items():
+        for i, v in enumerate(frag):
+            rlookup[matching[fragid][i]] = (fragid, i)
+
+    # Copy over
+    sys2.conmat = {}
+    for fragid, frag in sys2.items():
+        sys2.conmat[fragid] = []
+        for i, at in enumerate(frag):
+            sys2.conmat[fragid].append({})
+
+    for (i, j), v in atom_connectivity.items():
+        fragid1, at1 = rlookup[i]
+        fragid2, at2 = rlookup[j]
+        sys2.conmat[fragid1][at1][(fragid2, at2)] = v
+
+
 def update_purity_and_bo(mapping, purity, bo, charges):
     """
     When merging fragments together, you will need to update the bond
