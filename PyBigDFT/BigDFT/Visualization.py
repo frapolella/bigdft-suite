@@ -405,3 +405,29 @@ def _rgb_to_html(rgb):
         html_string = '#'+str(htmls[0])+str(htmls[1]) + \
             str(htmls[2])+str(htmls[3])+str(htmls[4])+str(htmls[5])
     return html_string
+
+
+def _example():
+    """Visualization Example"""
+    from BigDFT.Systems import System
+    from BigDFT.Fragments import Fragment
+    from BigDFT.IO import XYZReader
+    from os.path import join
+
+    # Read in a system.
+    sys = System()
+    with XYZReader(join("Database", "XYZs", "SiO.xyz")) as ifile:
+        for i, at in enumerate(ifile):
+            sys["FRA:"+str(i)] = Fragment([at])
+
+    # Display the system.
+    viz = InlineVisualizer(400, 300)
+    viz.display_system(sys)
+
+    # Change the colors
+    colordict = get_distinct_colors(list(sys))
+    viz.display_system(sys, colordict=colordict)
+
+
+if __name__ == "__main__":
+    _example()

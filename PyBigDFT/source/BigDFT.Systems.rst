@@ -6,7 +6,7 @@ BigDFT\.Systems module
     :undoc-members:
     :show-inheritance:
 
-.. automodule:: BigDFT.Systems.System
+.. automodule:: BigDFT.Systems
     :members:
     :undoc-members:
     :show-inheritance:

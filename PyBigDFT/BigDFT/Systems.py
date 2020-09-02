@@ -112,7 +112,7 @@ class System(MutableMapping):
           cutoff (float): will only return fragments with a certain cutoff.
 
         Returns:
-          (lists): the ids of the nearest fragments.
+          (list): the ids of the nearest fragments.
         """
         from scipy.spatial import KDTree
 
@@ -239,7 +239,8 @@ class System(MutableMapping):
                  of the original system's fragments.
 
         Returns:
-          (System): the same system, with the automatic naming scheme.
+          BigDFT.Systems.System: the same system, with the automatic naming
+          scheme.
         """
         rnsys = System()
         for i, fragid in enumerate(self):
@@ -400,7 +401,7 @@ class System(MutableMapping):
                 defining the mapping between the old fragments and the new
 
         Returns:
-            System: a new system from the remapping
+            BigDFT.Systems.System: a new system from the remapping
         """
         newsys = System()
 
@@ -511,7 +512,7 @@ def system_from_log(log, fragmentation=None):
            system as as many fragments as the number of atoms, or only one
            fragment, respectively.
     Returns:
-        (BigDFT.Systems.System) The instance of the class containing
+        (BigDFT.Systems.System): The instance of the class containing
         fragments.
     """
     from BigDFT.Fragments import Fragment
