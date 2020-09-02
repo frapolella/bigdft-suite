@@ -395,8 +395,8 @@ class Logfile():
             import numpy
             # Initialize the class with the dictionary corresponding to the
             # lower value of the energy
-            ens = [(l.energy if hasattr(l, 'energy') else 1.e100)
-                   for l in self._instances]
+            ens = [(ll.energy if hasattr(ll, 'energy') else 1.e100)
+                   for ll in self._instances]
             #: Position in the logfile items of the run associated to lower
             #  energy
             self.reference_log = numpy.argmin(ens)
@@ -634,11 +634,11 @@ class Logfile():
         if not hasattr(self, '_instances'):
             print('ERROR: No geopt plot possible, single point run')
             return
-        for l in self._instances:
-            if hasattr(l, 'forcemax') and hasattr(l, 'energy'):
-                forces.append(l.forcemax)
-                energies.append(l.energy-self.energy)
-                ferr.append(0.0 if not hasattr(l, 'force_fluct') else (
+        for ll in self._instances:
+            if hasattr(ll, 'forcemax') and hasattr(ll, 'energy'):
+                forces.append(ll.forcemax)
+                energies.append(ll.energy-self.energy)
+                ferr.append(0.0 if not hasattr(ll, 'force_fluct') else (
                     self.force_fluct if hasattr(self, 'force_fluct') else 0.0))
         if len(forces) > 1:
             import matplotlib.pyplot as plt
