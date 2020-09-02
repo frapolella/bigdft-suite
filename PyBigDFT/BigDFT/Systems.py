@@ -365,10 +365,10 @@ class System(MutableMapping):
 
     def set_logfile_info(self, log):
         """
-        Include the information of the logfile in the fragment quantities
+        Include the information of the logfile in the fragment quantities.
 
         Args:
-           log (Logfiles.Logfile) : A BigDFT run logfile
+           log (Logfiles.Logfile) : A BigDFT run logfile.
         """
         # provide the atomic information on the system
         if hasattr(log, 'electrostatic_multipoles'):
@@ -382,7 +382,8 @@ class System(MutableMapping):
         of the system.
 
         Args:
-            ase_calculator (Calculator): ASE calculator
+            ase_calculator (ase.calculators.calculator.Calculator): ASE
+              calculator.
 
         Returns:
             float: the potential energy, in Hartree

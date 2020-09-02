@@ -1,11 +1,5 @@
 BigDFT\.Systems module
 ======================
-
-.. autoclass:: BigDFT.Systems.System
-    :members:
-    :undoc-members:
-    :show-inheritance:
-
 .. automodule:: BigDFT.Systems
     :members:
     :undoc-members:

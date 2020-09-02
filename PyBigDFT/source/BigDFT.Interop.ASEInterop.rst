@@ -5,3 +5,10 @@ BigDFT\.ASEInterop module
     :members:
     :undoc-members:
     :show-inheritance:
+
+BigDFT\.ASEInterop example
+--------------------------
+Below we show an example of using the ASE interoperability functions.
+
+.. literalinclude:: ../BigDFT/Interop/ASEInterop.py
+   :pyobject: _example

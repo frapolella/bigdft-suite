@@ -56,7 +56,7 @@ def ase_potential_energy(fragment, ase_calculator):
 
     Args:
         fragment (BigDFT.Fragments.Fragment): a BigDFT fragment
-        ase_calculator (Calculator): ASE calculator
+        ase_calculator (ase.calculators.calculator.Calculator): ASE calculator
 
     Returns:
         float: the potential energy, in Hartree
@@ -155,3 +155,35 @@ class BigASECalculator(Calculator):
         self.log = self.code.run(input=self.parameters,
                                  posinp=self._get_posinp(),
                                  name=self.label, run_dir=self.rundir)
+
+
+def _example():
+    """Example of using ASE interoperability"""
+    from BigDFT.IO import XYZReader
+    from BigDFT.Fragments import Fragment
+    from ase.calculators.lj import LennardJones
+    from ase.units import Hartree
+    from ase.optimize import BFGS
+    from os.path import join
+    from copy import deepcopy
+
+    # Create a system.
+    reader = XYZReader(join("Database", "XYZs", "Ar.xyz"))
+    frag1 = Fragment(xyzfile=reader)
+    frag2 = deepcopy(frag1)
+    frag2.translate([-2, 0, 0])
+    fsys = frag1 + frag2
+
+    # Skip straight to the potential energy.
+    print(ase_potential_energy(fsys, LennardJones()))
+
+    # Advanced used.
+    asys = bigdft_to_ase(fsys)
+    asys.set_calculator(LennardJones())
+    dyn = BFGS(asys)
+    dyn.run(fmax=0.05)
+    print(asys.get_potential_energy() / Hartree)
+
+
+if __name__ == "__main__":
+    _example()
