@@ -194,7 +194,7 @@ module bigpoly_solvers
 
       ! Actual purification
       call f_timing(TCAT_NTPOLY_PURIFY, 'ON')
-      call trs4(nt_hmat, nt_isq, nel*2, nt_dmat, energy_value_out = ebs, &
+      call trs4(nt_hmat, nt_isq, nel, nt_dmat, energy_value_out = ebs, &
                 solver_parameters_in = param)
       call f_timing(TCAT_NTPOLY_PURIFY, 'OFF')
       call scalematrix(nt_dmat, 2.0_ntreal)

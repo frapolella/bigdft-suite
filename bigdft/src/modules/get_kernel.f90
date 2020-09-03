@@ -510,7 +510,7 @@ module get_kernel
                                 tmb%linmat%smat(1), tmb%linmat%ovrlp_, &
                                 tmb%linmat%smat(3), tmb%linmat%kernel_, &
                                 tmb%linmat%ovrlppowers_(2), &
-                                orbs%norbu + orbs%norbd, energs%ebs, &
+                                int(sum(orbs%occup)), energs%ebs, &
                                 invert_overlap_matrix, bigdft_mpi%mpi_comm)
           end if
 
