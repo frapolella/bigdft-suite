@@ -1149,7 +1149,7 @@ def superunits_quadratic_quantities(bo, superunits):
 
 def _example():
     """Postprocessing Example"""
-    from BigDFT.Systems import System, copy_bonding_information
+    from BigDFT.Systems import System
     from BigDFT.Fragments import Fragment
     from BigDFT.IO import XYZReader
     from BigDFT.Calculators import SystemCalculator
