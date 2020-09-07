@@ -2648,6 +2648,7 @@ contains
     in%ep = external_potential_descriptors_null()
     nullify(in%multi_pass)
     nullify(in%multi_buf)
+    in%local_potential_filename=''                                                                                                                                                           
   END SUBROUTINE default_input_variables
 
 
