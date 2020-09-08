@@ -112,7 +112,7 @@ class System(MutableMapping):
           cutoff (float): will only return fragments with a certain cutoff.
 
         Returns:
-          (lists): the ids of the nearest fragments.
+          (list): the ids of the nearest fragments.
         """
         from scipy.spatial import KDTree
 
@@ -239,7 +239,8 @@ class System(MutableMapping):
                  of the original system's fragments.
 
         Returns:
-          (System): the same system, with the automatic naming scheme.
+          BigDFT.Systems.System: the same system, with the automatic naming
+          scheme.
         """
         rnsys = System()
         for i, fragid in enumerate(self):
@@ -364,10 +365,10 @@ class System(MutableMapping):
 
     def set_logfile_info(self, log):
         """
-        Include the information of the logfile in the fragment quantities
+        Include the information of the logfile in the fragment quantities.
 
         Args:
-           log (Logfiles.Logfile) : A BigDFT run logfile
+           log (Logfiles.Logfile) : A BigDFT run logfile.
         """
         # provide the atomic information on the system
         if hasattr(log, 'electrostatic_multipoles'):
@@ -381,7 +382,8 @@ class System(MutableMapping):
         of the system.
 
         Args:
-            ase_calculator (Calculator): ASE calculator
+            ase_calculator (ase.calculators.calculator.Calculator): ASE
+              calculator.
 
         Returns:
             float: the potential energy, in Hartree
@@ -400,7 +402,7 @@ class System(MutableMapping):
                 defining the mapping between the old fragments and the new
 
         Returns:
-            System: a new system from the remapping
+            BigDFT.Systems.System: a new system from the remapping
         """
         newsys = System()
 
@@ -511,7 +513,7 @@ def system_from_log(log, fragmentation=None):
            system as as many fragments as the number of atoms, or only one
            fragment, respectively.
     Returns:
-        (BigDFT.Systems.System) The instance of the class containing
+        (BigDFT.Systems.System): The instance of the class containing
         fragments.
     """
     from BigDFT.Fragments import Fragment
@@ -632,6 +634,63 @@ def GetFragTuple(fragid):
         return tuple(fragid.split(":"))
     else:
         return tuple(fragid)
+
+
+def copy_bonding_information(sys1, sys2):
+    """
+    This routine will take the bonding information of sys1 and copy it
+    over to sys2. This routine requires that both systems have the exact
+    same atoms in them. This is useful if you refragment a system and
+    want to fix the bonding information.
+
+    Args:
+      sys1 (BigDFT.Systems.System): the system to copy bonding information
+        from.
+      sys2 (BigDFT.Systems.System): the system to copy information to.
+    """
+    # Check parameters
+    if sys1.conmat is None:
+        raise ValueError("The connectivity matrix of the first argument " +
+                         "must be set")
+
+    # Create at atom level connectivity matrix
+    lookup = {}
+    j = 0
+    for fragid, frag in sys1.items():
+        for i, at in enumerate(frag):
+            lookup[(fragid, i)] = j
+            j += 1
+
+    atom_connectivity = {}
+    for fid1, conn in sys1.conmat.items():
+        for ati, links in enumerate(conn):
+            i = lookup[(fid1, ati)]
+            for (fid2, atj), v in links.items():
+                j = lookup[(fid2, atj)]
+                atom_connectivity[(i, j)] = v
+
+    # Generate the matching
+    atlist = []
+    for fragid, frag in sys1.items():
+        for at in frag:
+            atlist.append(at)
+    matching = sys2.compute_matching(atlist, check_matching=True)
+    rlookup = {}
+    for fragid, frag in matching.items():
+        for i, v in enumerate(frag):
+            rlookup[matching[fragid][i]] = (fragid, i)
+
+    # Copy over
+    sys2.conmat = {}
+    for fragid, frag in sys2.items():
+        sys2.conmat[fragid] = []
+        for i, at in enumerate(frag):
+            sys2.conmat[fragid].append({})
+
+    for (i, j), v in atom_connectivity.items():
+        fragid1, at1 = rlookup[i]
+        fragid2, at2 = rlookup[j]
+        sys2.conmat[fragid1][at1][(fragid2, at2)] = v
 
 
 def update_purity_and_bo(mapping, purity, bo, charges):

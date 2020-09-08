@@ -170,44 +170,11 @@ class BigDFTool(object):
                     print(str(5 * (i / step)) + "% done", len(msys))
 
             target, target_purity = _get_target(pv, cutoff, rand)
-            # # Find the least pure fragment to modify
-            # target = min(pv, key=pv.get)
-            # target_purity = pv[target]
             if abs(target_purity) < cutoff:
                 break
-            # if rand:
-            #     target_list = [pid for pid in pv if abs(pv[pid]) > cutoff]
-            #     plist = [abs(x) for x in pv.values() if abs(x) > cutoff]
-            #     normalize = sum(plist)
-            #     plist = [x/normalize for x in plist]
-            #     target = choice(target_list, p=plist)
 
             distdict = _get_distance_dict(tree, frag_lookup, target,
                                           msys[target], distcut, k)
-
-            # # Build a list of nearby atoms for consideration
-            # ndist, nearest = tree.query([at.get_position() for at
-            #                              in msys[target]],
-            #                             distance_upper_bound=distcut, k=k)
-            # ndist = [x for sub in ndist for x in sub]
-            # nearest = [x for sub in nearest for x in sub]
-            #
-            # # Update that into a list of nearby fragments, and keep track of
-            # # the closest fragment
-            # distdict = {}
-            # for idx, dist in zip(nearest, ndist):
-            #     try:
-            #         fragidx = frag_lookup[idx]
-            #     except IndexError:
-            #         # kdtree returns invalid indices if it can't find enough
-            #         # points.
-            #         continue
-            #     if fragidx == target:
-            #         continue
-            #     if fragidx not in distdict:
-            #         distdict[fragidx] = dist
-            #     elif distdict[fragidx] > dist:
-            #         distdict[fragidx] = dist
 
             # In case nothing was found, we widen the search distance.
             if len(distdict.keys()) == 0:
@@ -343,132 +310,6 @@ class BigDFTool(object):
             imat[i, i] = 1
 
         return imat.dot(mat).dot(imat)
-
-    def set_fragment_connectivity(self, frag, log, kxs=None):
-        """
-        Compute the connectivty of a given fragment using the fragment bond
-        order, and sets that information to frag.conmat.
-
-        Args:
-          frag (BigDFT.Fragments.Fragment): the fragment to compute the
-            connectivity of.
-          log (Logfile): the Logfile of a calculation of the full system.
-          kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
-            computed to reduce I/O time.
-        """
-        from BigDFT.Systems import System
-        if kxs is None:
-            kxs = self.get_matrix_kxs(log)
-
-        # First convert to an atomic system
-        atomsys = System()
-        for i, at in enumerate(frag):
-            atomsys["ATOM:"+str(i)] = [at]
-
-        # Compute the bond order.
-        bo = self.fragment_bond_order(atomsys, atomsys.keys(), atomsys.keys(),
-                                      log, kxs=kxs)
-
-        # Convert to the matrix format.
-        conmat = {}
-        for i in range(0, len(frag)):
-            at1 = "ATOM:"+str(i)
-            for j in range(0, len(frag)):
-                at2 = "ATOM:"+str(j)
-                if i == j:
-                    continue
-                v = round(0.5*(bo[at1][at2] + bo[at2][at1]))
-                if v > 0:
-                    if i not in conmat:
-                        conmat[i] = {}
-                    conmat[i][j] = v
-
-        frag.conmat = conmat
-
-    def set_system_connectivity(self, sys, log, kxs=None):
-        """
-        Compute the connectivty of a given fragment using the fragment bond
-        order, and sets that information to frag.conmat.
-
-        Args:
-          sys (BigDFT.Systems.System): the system to compute the
-            connectivity of.
-          log (Logfile): the Logfile of a calculation of the full system.
-          kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
-            computed to reduce I/O time.
-        """
-        from scipy.spatial import KDTree
-        from BigDFT.Systems import System, GetFragTuple
-        from BigDFT.Fragments import Fragment
-
-        if kxs is None:
-            kxs = self.get_matrix_kxs(log)
-
-        sys.conmat = {}
-
-        # Create a KD tree of atoms, and a lookup table back to their
-        # fragments.
-        poslist = []
-        frag_lookup = []
-        atom_lookup = []
-        within_index_lookup = []
-        for fragid, frag in sys.items():
-            for i, at in enumerate(frag):
-                poslist.append(at.get_position())
-                frag_lookup.append(fragid)
-                atom_lookup.append(at)
-                within_index_lookup.append(i)
-        tree = KDTree(poslist)
-
-        # Precompute the fragment indices of an atomic system.
-        atsys = System()
-        for fragid, frag in sys.items():
-            for i, at in enumerate(frag):
-                atsys[fragid+":"+str(i)] = Fragment([at])
-        frag_indices = self.get_frag_indices(atsys, log)
-
-        # Loop over every fragment and atom.
-        for fragid, frag in sys.items():
-            sys.conmat[fragid] = []
-            for ati, at in enumerate(frag):
-                # First, we create a system which is an atom and its
-                # nearest neighbors.
-                # For these parameters, it's probably fair to say no
-                # atom bonds to more than 5 others or to an atom more
-                # than 6 bohr away.
-                ndist, nearest = tree.query(at.get_position(), k=5+1,
-                                            distance_upper_bound=6.0)
-                nsys = System()
-                nsys["TARGET:0"] = Fragment([at])
-
-                nsys_fi = {}
-                nsys_fi["TARGET:0"] = frag_indices[fragid+":"+str(ati)]
-
-                for idx, dist in zip(nearest[1:], ndist[1:]):
-                    if dist == float("inf"):
-                        break
-                    nsys["ATOM:"+str(idx)] = Fragment([atom_lookup[idx]])
-                    tempk = frag_lookup[idx]+":"+str(within_index_lookup[idx])
-                    nsys_fi["ATOM:"+str(idx)] = frag_indices[tempk]
-
-                # Compute the bond order which is now an atomic bond order
-                # between this atom and its neighbors.
-                bo = self.fragment_bond_order(nsys, ["TARGET:0"],
-                                              nsys.keys(), log,
-                                              frag_indices=nsys_fi, kxs=kxs)
-                bo = bo["TARGET:0"]
-                del bo["TARGET:0"]
-
-                toadd = {}
-                for k, v in bo.items():
-                    rounded = round(v)
-                    if rounded > 0:
-                        kt = GetFragTuple(k)
-                        atom_number = int(kt[1])
-                        lookup_key = (frag_lookup[atom_number],
-                                      within_index_lookup[atom_number])
-                        toadd[lookup_key] = rounded
-                sys.conmat[fragid].append(toadd)
 
     def compute_fragment_dos(self, frag, log, ks_coeff, eigvals,
                              frag_indices=None, smat=None):
@@ -657,6 +498,11 @@ class BigDFTool(object):
         else:
             raise ValueError("Criteria must be either distance or bondorder")
 
+        # Double check that the target is in qmsys.
+        # (this can happen if the target is not a pure fragment)
+        if target not in qmsys:
+            qmsys[target] = system[target]
+
         if link_atoms:
             qmsys, remove = self.generate_link_atoms(system, qmsys)
 
@@ -777,7 +623,7 @@ class BigDFTool(object):
         """
         This routine adds link atoms to a subsystem based on the bond
         order of a full system. Link atom positions are automatically adjusted
-        based on the length of C-H, N-H, and O-H bonds.
+        based on the length of some standard bonds.
 
         Args:
           fullsys (BigDFT.Systems.System): the full system that the subsystem
@@ -797,9 +643,12 @@ class BigDFTool(object):
         from copy import deepcopy
         from numpy.linalg import norm
         from numpy import array
+        from warnings import warn
 
         # Bond lengths for link atoms.
-        bond_lengths = {"C": 2.0598, "N": 1.90862, "O": 1.81414}
+        bond_lengths = {"C": 2.0598, "N": 1.90862, "O": 1.81414, "F": 1.73855,
+                        "P": 2.68341, "S": 2.53223, "Cl": 2.39995,
+                        "Br": 2.66451, "I": 3.04246}
 
         if fullsys.conmat is None:
             raise ValueError("Generating link atoms requires connectivity"
@@ -830,6 +679,8 @@ class BigDFTool(object):
                             vec *= bond_lengths[conat.sym]/norm(vec)
                             newpos = [x + y for x, y in zip(pos1, vec)]
                             newat.set_position(newpos, units="bohr")
+                        else:
+                            warn(conat.sym+"bondlength unknown", UserWarning)
                         linklist.append(newat)
                     elif bv > 1:
                         print("Not yet implemented double/triple bonds.", bv)
@@ -1088,8 +939,14 @@ class BigDFTool(object):
     def _get_matrix(self, name, log):
         from os.path import join, isfile
         from BigDFT.Spillage import read_ccs
+        from scipy.io import mmread
         # Define the input files.
         data_dir = _get_datadir(log)
+
+        # Check for mtx file
+        mtxfile = join(data_dir, name+".mtx")
+        if isfile(mtxfile):
+            return mmread(mtxfile)
 
         soutfile = join(data_dir, name+".ccs")
 
@@ -1288,3 +1145,71 @@ def superunits_quadratic_quantities(bo, superunits):
                     order += bo[a1][a2]
             bo_new.setdefault(f1, {})[f2] = order
     return bo_new
+
+
+def _example():
+    """Postprocessing Example"""
+    from BigDFT.Systems import System
+    from BigDFT.Fragments import Fragment
+    from BigDFT.IO import XYZReader
+    from BigDFT.Calculators import SystemCalculator
+    from BigDFT.Inputfiles import Inputfile
+    from scipy.linalg import eigh
+    from copy import deepcopy
+
+    # Create a system
+    sys = System()
+    sys["FRA:0"] = Fragment()
+    with XYZReader("CH2") as ifile:
+        for at in ifile:
+            sys["FRA:0"].append(at)
+    sys["FRA:1"] = Fragment()
+    with XYZReader("CH3") as ifile:
+        for at in ifile:
+            sys["FRA:1"].append(at)
+    sys["FRA:1"].translate([0, 0, -3])
+    sys["FRA:2"] = deepcopy(sys["FRA:0"])
+    sys["FRA:2"].translate([0, 0, 3])
+    sys["FRA:2"].rotate(y=150, units="degrees")
+    sys["FRA:3"] = deepcopy(sys["FRA:0"])
+    sys["FRA:3"].translate([3, 0, 1.5])
+
+    print(list(sys))
+
+    # Run a calculation. `write_support_function_matrices` and `linear` are
+    # key. You also should be sure to set the atom multipoles.
+    inp = Inputfile()
+    inp.set_xc("PBE")
+    inp.set_hgrid(0.4)
+    inp.write_support_function_matrices()
+    inp["import"] = "linear"
+
+    code = SystemCalculator()
+    code.update_global_options(skip=True)
+    log = code.run(input=inp, posinp=sys.get_posinp(), run_dir="work")
+    sys.set_atom_multipoles(log)
+
+    # Create the post processing tool.
+    from BigDFT.PostProcessing import BigDFTool
+    btool = BigDFTool()
+
+    # Purity
+    purity = btool.run_compute_purity(sys, log)
+    print(purity)
+
+    # Bond Orders
+    bo = btool.fragment_bond_order(sys, sys.keys(), sys.keys(), log)
+
+    # Auto Fragmentation
+    resys = btool.auto_fragment(sys, purity, bo, 0.10)
+    print(list(resys))
+
+    # Eigenvalues.
+    H = btool.get_matrix_h(log)
+    S = btool.get_matrix_s(log)
+    w = eigh(H.todense(), b=S.todense(), eigvals_only=True)
+    print(w)
+
+
+if __name__ == "__main__":
+    _example()

@@ -60,7 +60,7 @@ def _version_is_compatible(desired_version, present_version):
     obtained = list(map(int, present_version.split('.')))
     not_ok = obtained[0] != desired[0]
     if not not_ok:
-        not_ok = any([l < m for l, m in zip(desired[1:], obtained[1:])])
+        not_ok = any([ll < m for ll, m in zip(desired[1:], obtained[1:])])
     return not not_ok
 
 
@@ -1631,7 +1631,7 @@ class BioSystemPopulation(BioSystem):
                 break
 
         pop_data = {f.replace('.npy', ''): Population.load(f)
-                    for f in files if '.npy'in f}
+                    for f in files if '.npy' in f}
         loaded.populations = pop_data
 
         rmtree(tmpdir)
