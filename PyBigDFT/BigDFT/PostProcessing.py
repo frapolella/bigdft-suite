@@ -1288,3 +1288,86 @@ def superunits_quadratic_quantities(bo, superunits):
                     order += bo[a1][a2]
             bo_new.setdefault(f1, {})[f2] = order
     return bo_new
+
+
+def systems_heatmap(data, restrict_to=None, axs=None, **kwargs):
+    """
+    Create a heatmap for a set of systems.
+
+    Args:
+        data (dict): a dictionary mapping system names to another dictionary
+          which maps fragment ids to property values.
+        restrict_to (list): a list of lists saying what fragments we should
+          draw. It is a list of lists instead of just a list because this
+          way we can put a separator between values (for example, when making
+          a jump in the sequence).
+        axs (matplotlib.axis): the axis to draw on.
+        kwargs (dict): any extra argument you wish to pass to matplotlib's
+          imshow command.
+
+    Returns:
+        a reference to the imshow value.
+    """
+    from numpy import zeros
+    import matplotlib.pyplot as plt
+    from mpl_toolkits.axes_grid1 import make_axes_locatable
+
+    # Handle optional axis
+    if axs is None:
+        fig, axs = plt.subplots(1, 1, figsize=(12, 8))
+
+    # Handle the restrict_to option.
+    if restrict_to is not None:
+        keylist = [x for x in [y for y in restrict_to]]
+        keylist = [x for y in restrict_to for x in y]
+    else:
+        key = list(data.keys())[0]
+        keylist = list(data[key])
+
+    # Create the matrix of values and plot it.
+    mat = zeros((len(keylist), len(data)))
+    for i, keyi in enumerate(data):
+        for j, keyj in enumerate(keylist):
+            mat[j, i] = data[keyi][keyj]
+    im = axs.imshow(mat, **kwargs)
+
+    # Labels
+    if restrict_to is not None:
+        tickloc = []
+        ticklab = []
+        i = 0
+        for x in restrict_to:
+            for y in x:
+                tickloc.append(i)
+                ticklab.append(y)
+                i += 1
+            if x == restrict_to[-1]:
+                break
+            tickloc.append(i-0.5)
+            ticklab.append("-------")
+        axs.set_yticks(tickloc)
+        axs.set_yticklabels(ticklab, fontfamily='monospace')
+    else:
+        axs.set_yticks(range(mat.shape[0]))
+        axs.set_yticklabels(keylist, fontfamily='monospace')
+    axs.set_xticks(range(mat.shape[1]))
+    axs.set_xticklabels(list(data))
+
+    for tick in axs.get_xticklabels():
+        tick.set_rotation(75)
+
+    # Draw the colorbar
+    divider = make_axes_locatable(axs)
+    cax = divider.append_axes("right", size="2%", pad=0.15)
+    plt.colorbar(im, cax=cax)
+
+    # Draw lines that separate out the boxes.
+    for i in range(mat.shape[0]-1):
+        axs.axhline(i+0.45, color='k', linestyle='-', linewidth=0.5)
+    for i in range(mat.shape[1]-1):
+        axs.axvline(i+0.48, color='k', linestyle='-', linewidth=0.5)
+
+    # Not having a fixed aspect is good for larger plots.
+    axs.set_aspect("auto")
+
+    return im
