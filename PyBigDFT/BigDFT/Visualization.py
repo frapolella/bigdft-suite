@@ -1,6 +1,7 @@
 """
 This module has the routines and data structures necessary to allow one to
-generate visualizations of a atomic systems.
+generate visualizations of a atomic systems. We also include helper routines
+for generating colors.
 
 """
 
@@ -21,38 +22,24 @@ class InlineVisualizer():
         from py3Dmol import view
         self.xyzview = view(width=xsize, height=ysize)
 
-    def display_system(self, sys, colordict=None, field_vals=None,
+    def display_system(self, *syslist, colordict=None, field_vals=None,
                        cartoon=False):
         """
-        Display a system. The colordict can be used to color each fragment.
+        Display an animation of a sequence of systems. The colordict can be
+        used to color each fragment. When only one system is passed it
+        will remain still.
 
         Args:
-          sys (BigDFT.Systems.System): the system to visualize.
-          colordict (dict): a dictionary from fragment ids to hex colors.
-          field_vals(list) : values of the field to decide colors of the keys
-          cartoon (bool): set to True to use the cartoon view. This only works
-          if atom names and residues are properly defined.
-        """
-        self.display_system_list([sys], colordict=colordict,
-                                 field_vals=field_vals, cartoon=cartoon)
-
-    def display_system_list(self, syslist, colordict=None, field_vals=None,
-                            cartoon=False):
-        """
-        Display an animation of sequence of systems. The colordict can be used
-        to color each fragment. This is for animating system movement.
-
-        Args:
-          syslist (list): the systems to visualize.
+          syslist (BigDFT.Systems.System): the systems to visualize.
           colordict (dict): a dictionary from fragment ids to hex colors.
           field_vals(list): values of the field to decide colors of the keys
           cartoon (bool): set to True to use the cartoon view. This only works
-          if atom names and residues are properly defined.
+            if atom names and residues are properly defined.
         """
         from BigDFT.IO import write_pdb, write_xyz
         # py2 workaround
-        import sys
-        if sys.version_info[0] < 3:
+        from sys import version_info
+        if version_info[0] < 3:
             from io import BytesIO as StringIO
         else:
             try:
@@ -231,64 +218,6 @@ class VMDGenerator():
             outstr += """mol modcolor """
             outstr += str(modid) + """ 0 ColorID """ + \
                 str(fragcolors[fragid]) + """\n"""
-            modid += 1
-
-        # Finally, write to file.
-        with open(scriptfile, "w") as ofile:
-            ofile.write(outstr)
-
-    def visualize_qmmm(self, system, subsystem, target, scriptfile,
-                       system_geomfile, subsystem_geomfile):
-        """
-        This routine generates a VMD script for visualizing a QM/MM setup.
-
-        Args:
-          system (BigDFT.Systems.System): the full system to visualize.
-          subsystem (BigDFT.Systems.System): the qm part to visualize.
-          target (str): the id of the target fragment of the QM/MM calculation.
-          scriptfile (str): the name of the file to write the vmd script
-            to (usually has extension .tcl)
-          system_geomfile (str): the filename for where to write an xyz file
-            of the system.
-          subsystem_geomfile (str): the filename for where to write an xyz file
-            of the subsystem.
-        """
-        from BigDFT.Fragments import Fragment
-        from BigDFT.IO import XYZWriter
-
-        # To create the XYZ file, we first make one big fragment.
-        systemorder = Fragment()
-        for fragid, frag in system.items():
-            systemorder += frag
-        subsystemorder = Fragment()
-        for fragid, frag in subsystem.items():
-            subsystemorder += frag
-
-        # Then write it to file.
-        with XYZWriter(system_geomfile, len(systemorder)) as ofile:
-            for at in systemorder:
-                ofile.write(at)
-        with XYZWriter(subsystem_geomfile, len(subsystemorder)) as ofile:
-            for at in subsystemorder:
-                ofile.write(at)
-
-        # The header of the script file draws the whole system in black.
-        outstr = self._get_default_header(system_geomfile)
-
-        # Draw the QM portion of the system
-        matching = system.compute_matching(systemorder)
-        modid = 1
-        for fragid, frag in subsystem.items():
-            if fragid == target:
-                color = 4
-            else:
-                color = 0
-            outstr += "mol addrep 0\n"
-            outstr += """mol modselect """ + str(modid) + """ 0 index """
-            outstr += " ".join([str(x) for x in matching[fragid]])
-            outstr += "\n"
-            outstr += """mol modcolor """
-            outstr += str(modid) + """ 0 ColorID """ + str(color) + """\n"""
             modid += 1
 
         # Finally, write to file.
@@ -476,3 +405,29 @@ def _rgb_to_html(rgb):
         html_string = '#'+str(htmls[0])+str(htmls[1]) + \
             str(htmls[2])+str(htmls[3])+str(htmls[4])+str(htmls[5])
     return html_string
+
+
+def _example():
+    """Visualization Example"""
+    from BigDFT.Systems import System
+    from BigDFT.Fragments import Fragment
+    from BigDFT.IO import XYZReader
+    from os.path import join
+
+    # Read in a system.
+    sys = System()
+    with XYZReader(join("Database", "XYZs", "SiO.xyz")) as ifile:
+        for i, at in enumerate(ifile):
+            sys["FRA:"+str(i)] = Fragment([at])
+
+    # Display the system.
+    viz = InlineVisualizer(400, 300)
+    viz.display_system(sys)
+
+    # Change the colors
+    colordict = get_distinct_colors(list(sys))
+    viz.display_system(sys, colordict=colordict)
+
+
+if __name__ == "__main__":
+    _example()

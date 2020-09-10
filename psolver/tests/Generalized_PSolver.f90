@@ -1188,7 +1188,7 @@ subroutine PolarizationIteration(mesh,n01,n02,n03,nspden,iproc,&
 
   if (iproc ==0) then
    call yaml_map('rpoints',rpoints)
-   call yaml_sequence_open('Embedded PSolver, Polarization Iteration Method')
+   call yaml_sequence_open('Embedded PSolver - Polarization Iteration Method')
   end if
 
 !  call fssnord3DmatNabla3var(n01,n02,n03,nspden,hx,hy,hz,eps,deps,nord,acell)
@@ -1407,7 +1407,7 @@ subroutine PolarizationIteration_Inputguess(mesh,n01,n02,n03,nspden,iproc,&
 
   if (iproc ==0) then
    call yaml_map('rpoints',rpoints)
-   call yaml_sequence_open('Embedded PSolver, Polarization Iteration Method')
+   call yaml_sequence_open('Embedded PSolver - Polarization Iteration Method')
   end if
 
 !  call fssnord3DmatNabla3var(n01,n02,n03,nspden,hx,hy,hz,eps,deps,nord,acell)
@@ -1620,7 +1620,7 @@ subroutine Prec_conjugate_gradient(n01,n02,n03,nspden,iproc,hx,hy,hz,b,bb,&
   end if
 
   if (iproc==0) then
-   call yaml_sequence_open('Embedded PSolver, Preconditioned Conjugate Gradient Method')
+   call yaml_sequence_open('Embedded PSolver - Preconditioned Conjugate Gradient Method')
   end if
 
 !------------------------------------------------------------------------------------
@@ -1927,7 +1927,7 @@ subroutine Prec_conjugate_gradient_Inputguess(n01,n02,n03,nspden,iproc,hx,hy,hz,
    write(18,'(1x,a)')'iter normr ratio beta'
    write(38,'(1x,a)')'iter i1_max i2_max i3_max max_val max_center'
    call yaml_map('rpoints',rpoints)
-   call yaml_sequence_open('Embedded PSolver, Preconditioned Conjugate Gradient Method')
+   call yaml_sequence_open('Embedded PSolver - Preconditioned Conjugate Gradient Method')
   end if
 
   switch=0.0d0
@@ -2361,7 +2361,7 @@ subroutine Poisson_Boltzmann_old(n01,n02,n03,nspden,iproc,b,eps,&
    write(18,'(1x,a)')'iter_PB normrPB rhores2'
    write(38,'(1x,a)')'iter i1_max i2_max i3_max max_val max_center'
    call yaml_map('rpoints',rpoints)
-   call yaml_sequence_open('Embedded PSolver, Preconditioned Conjugate Gradient Method')
+   call yaml_sequence_open('Embedded PSolver - Preconditioned Conjugate Gradient Method')
   end if
 
   switch=0.0d0
@@ -2685,7 +2685,7 @@ subroutine Poisson_Boltzmann(n01,n02,n03,nspden,iproc,b,&
 !   write(18,'(1x,a)')'iter_PB normrPB rhores2'
 !   write(38,'(1x,a)')'iter i1_max i2_max i3_max max_val max_center'
    call yaml_map('rpoints',rpoints)
-   call yaml_sequence_open('Embedded PSolver, modified Poisson-Boltzmann solver')
+   call yaml_sequence_open('Embedded PSolver - modified Poisson-Boltzmann solver')
   end if
 
   switch=0.0d0
@@ -2790,7 +2790,7 @@ subroutine Poisson_Boltzmann(n01,n02,n03,nspden,iproc,b,&
 
   if (iproc==0) then
    call yaml_newline()
-   call yaml_sequence_open('Embedded PSolver, Preconditioned Conjugate Gradient Method')
+   call yaml_sequence_open('Embedded PSolver - Preconditioned Conjugate Gradient Method')
   end if
 
   do i=1,max_iter
@@ -3065,7 +3065,7 @@ subroutine Poisson_Boltzmann_good(n01,n02,n03,nspden,iproc,b,eps,pkernel,potenti
           ehartree,offset,.false.)
   else
      call yaml_map('rpoints',rpoints)
-     call yaml_sequence_open('Embedded PSolver, Preconditioned Conjugate Gradient Method')
+     call yaml_sequence_open('Embedded PSolver - Preconditioned Conjugate Gradient Method')
      if (iproc==0) then
         write(*,'(a)')'--------------------------------------------------------------------------------------------'
         write(*,'(a)')'Starting a Poisson-Bolzmann run'

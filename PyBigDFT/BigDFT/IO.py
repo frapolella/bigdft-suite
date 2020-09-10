@@ -41,12 +41,14 @@ def _split_malformed_connection(conect):
         return [tmp1, tmp2]
 
 
-def read_pdb(ifile):
+def read_pdb(ifile, disable_warnings=False):
     """
     Read a system from a PDB file.
 
     Args:
       ifile (TextIOBase): the file to read from.
+      disable_warnings (bool): whether to print warnings about possible file
+        issues.
 
     Warning:
        This will read in the connectivity information from the pdb as well.
@@ -109,6 +111,11 @@ def read_pdb(ifile):
                 sys.conmat[fragid] = []
                 for i in range(0, len(sys[fragid])):
                     sys.conmat[fragid].append({})
+
+    if not disable_warnings:
+        from warnings import warn
+        if sum([len(x) for x in sys.values()]) == 0:
+            warn("Warning: zero atoms found", UserWarning)
 
     return sys
 
@@ -215,12 +222,14 @@ def write_pdb(system, ofile):
     ofile.write(outstr)
 
 
-def read_mol2(ifile):
+def read_mol2(ifile, disable_warnings=False):
     """
     Read a system from a mol2 file.
 
     Args:
       ifile (TextIOBase): the file to read from.
+      disable_warnings (bool): whether to print warnings about possible file
+        issues.
 
     Returns:
       (BigDFT.Systems.System): the system file.
@@ -282,6 +291,7 @@ def read_mol2(ifile):
             for i in range(0, len(frag)):
                 sys.conmat[fragid].append({})
 
+    bowarn = False
     for i in range(0, nbonds):
         split = lines[start + i].split()
         frag1, at1 = lookup[int(split[1])-1]
@@ -290,13 +300,21 @@ def read_mol2(ifile):
         try:
             bo = float(split[3])
         except ValueError:
-            print("Setting bond order of bond type "+bo+" to 1")
+            bowarn = True
             bo = 1
         sys.conmat[frag1][at1][(frag2, at2)] = bo
 
         # Since mol2 doesn't include the symmetric bonds.
         if frag1 != frag2 or at1 != at2:
             sys.conmat[frag2][at2][(frag1, at1)] = bo
+
+    if not disable_warnings:
+        from warnings import warn
+        if sum([len(x) for x in sys.values()]) == 0:
+            warn("Warning: zero atoms found", UserWarning)
+        if bowarn:
+            warn("Unsupported bond type had to be set to 1 (i.e. aromatic)",
+                 UserWarning)
 
     return sys
 
@@ -637,7 +655,7 @@ def _example():
 
     safe_print("Now let's demonstrate the pdb and mol2 writer")
     sys = System()
-    sys["FRAG-0"] = Fragment(atom_list)
+    sys["FRAG:0"] = Fragment(atom_list)
 
     with open("test.pdb", "w") as ofile:
         write_pdb(sys, ofile)

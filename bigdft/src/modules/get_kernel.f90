@@ -510,7 +510,7 @@ module get_kernel
                                 tmb%linmat%smat(1), tmb%linmat%ovrlp_, &
                                 tmb%linmat%smat(3), tmb%linmat%kernel_, &
                                 tmb%linmat%ovrlppowers_(2), &
-                                orbs%norbu + orbs%norbd, energs%ebs, &
+                                int(sum(orbs%occup)), energs%ebs, &
                                 invert_overlap_matrix, bigdft_mpi%mpi_comm)
           end if
 
@@ -903,11 +903,11 @@ module get_kernel
                   call yaml_map('Mean deviation from unity in reorthonormalize_coeff',mean_error,fmt='(es8.2)')
               else
                   if (ispin==1) then
-                      call yaml_map('spin up, Max deviation from unity in reorthonormalize_coeff',max_error,fmt='(es8.2)')
-                      call yaml_map('spin up, Mean deviation from unity in reorthonormalize_coeff',mean_error,fmt='(es8.2)')
+                      call yaml_map('spin up - Max deviation from unity in reorthonormalize_coeff',max_error,fmt='(es8.2)')
+                      call yaml_map('spin up - Mean deviation from unity in reorthonormalize_coeff',mean_error,fmt='(es8.2)')
                   else if (ispin==2) then
-                      call yaml_map('spin down, Max deviation from unity in reorthonormalize_coeff',max_error,fmt='(es8.2)')
-                      call yaml_map('spin down, Mean deviation from unity in reorthonormalize_coeff',mean_error,fmt='(es8.2)')
+                      call yaml_map('spin down - Max deviation from unity in reorthonormalize_coeff',max_error,fmt='(es8.2)')
+                      call yaml_map('spin down - Mean deviation from unity in reorthonormalize_coeff',mean_error,fmt='(es8.2)')
                   end if
               end if
           end if
