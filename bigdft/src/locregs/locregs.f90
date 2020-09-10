@@ -1257,6 +1257,7 @@ contains
     !subroutine reset_lr(lr,geocode,hgrids,nbox,global_geocode)
     subroutine reset_lr(lr,dom,hgrids,nbox,global_geocode)
       use at_domain, only: domain
+      use box, only: box_iter_validate
       implicit none
       type(domain), intent(in) :: dom !<data type for the simulation domain
       !character(len=1), intent(in) :: geocode
@@ -1271,6 +1272,7 @@ contains
            nbox(1,1),nbox(1,2),nbox(1,3),&
            nbox(2,1),nbox(2,2),nbox(2,3),&
            .false.,lr%ns1,lr%ns2,lr%ns3,global_geocode)
+      call box_iter_validate(lr%bit)
 
     end subroutine reset_lr
 
@@ -1278,6 +1280,7 @@ contains
     subroutine lr_box(lr,Glr,hgrids,nbox,correction)
       use bounds, only: ext_buffers
       use at_domain, only: domain_geocode,domain
+      use box, only: box_iter_validate
       implicit none
       !> Sub-box to iterate over the points (ex. around atoms)
       !! start and end points for each direction
@@ -1308,6 +1311,7 @@ contains
            Glr%d%nfu1,Glr%d%nfu2,Glr%d%nfu3,&
 !!$           .false.,nbox_lr(1,1),nbox_lr(1,2),nbox_lr(1,3),Glr%geocode)
            .false.,nbox_lr(1,1),nbox_lr(1,2),nbox_lr(1,3),domain_geocode(Glr%mesh%dom))
+      call box_iter_validate(lr%bit)
 
       ! Make sure that the extent of the interpolating functions grid for the
       ! locreg is not larger than the that of the global box.

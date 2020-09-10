@@ -175,6 +175,7 @@ module public_keys
   character(len = *), parameter :: OCCOPT = "occopt"
   character(len = *), parameter :: ALPHAMIX = "alphamix"
   character(len = *), parameter :: ALPHADIIS = "alphadiis"
+  character(len = *), parameter :: LPOTENTIAL = "local_potential"
 
   character(len = *), parameter :: SIC_VARIABLES = "sic"
   character(len = *), parameter :: SIC_APPROACH = "sic_approach"
@@ -511,6 +512,7 @@ module public_enums
 
 
   !> SCF mixing parameters (@todo mixing parameters to be added).
+  integer, parameter, public :: SCF_KIND_FIXED_POTENTIAL = -2
   integer, parameter, public :: SCF_KIND_GENERALIZED_DIRMIN = -1
   integer, parameter, public :: SCF_KIND_DIRECT_MINIMIZATION = 0
 

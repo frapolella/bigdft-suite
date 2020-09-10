@@ -286,6 +286,7 @@ contains
        !also the fact of allocating pointers with size zero has to be discussed
        !for the moments the bounds are not needed for projectors
        if (full) then
+          call box_iter_validate(plr%bit)
           call allocate_wfd(plr%wfd, global = .false.)
           call f_memcpy(n = 2 * plr%wfd%nseg_c, src = keygc, dest = plr%wfd%keyglob(1,1))
           call transform_keyglob_to_keygloc(gmesh, plr, plr%wfd%nseg_c, &

@@ -108,6 +108,10 @@ module_nopoison = {}
 
 # Specific autogenargs by default
 module_autogenargs['PyYAML'] = "build_ext -I%(prefix)s/include -L%(prefix)s/lib --rpath=%(prefix)s/lib " % {"prefix": prefix}
+module_autogenargs['PyBigDFT'] = ''
+module_autogenargs['sphinx-fortran'] = ''
+module_autogenargs['sphinx-multibuild'] = ''
+module_autogenargs['spglib'] = ''
 module_autogenargs['etsf_io'] = "--with-moduledir=%(prefix)s/include " % {"prefix": prefix}
 autogen_packages=['libyaml','GaIn','libxc','chess','bigdft','libABINIT','futile','psolver','spred']
 
