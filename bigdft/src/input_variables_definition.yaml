@@ -236,6 +236,17 @@
      #Here follow two shortcuts for linear
      linear: 100
      linear_restart: 102
+   local_potential:
+     COMMENT: Path to the local potential
+     CONDITION:
+       MASTER_KEY: inputpsiid
+       WHEN:
+       - -1000
+       - -2
+       - -1
+       - 2
+       - 3
+     default: ''
    projection:
      COMMENT: Projector construction method
      DESCRIPTION: |
@@ -621,13 +632,6 @@
        - Yes
      RANGE: [1, 1000]
      default: 1
-   band_structure_filename:
-     COMMENT: Filename given the local potential for band structure calculations
-     CONDITION:
-       MASTER_KEY: bands
-       WHEN:
-       - Yes
-     default: ''
 
 #Geometry Optimisation  and ABINIT Molecular Dynamics parameters
  geopt:
@@ -1126,6 +1130,7 @@
        for values greater than 10, the density is mixed. A recommended option is Pulay mixing
        (7 or 17 for potential or charge mixing, respectively)
      EXCLUSIVE:
+       -2: Non self-consistent direct minization
        -1: Reserved, do not use it.
        0:  Direct minimization
        1:  Get the largest eigenvalue of the SCF cycle
