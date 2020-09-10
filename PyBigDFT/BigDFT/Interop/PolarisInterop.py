@@ -58,7 +58,7 @@ def write_bigdft_charges_in_sle(charges, slefile, outfile):
     fout.close()
 
 
-def read_polaris_pdb(pdbfile, chain_as_letter=False):
+def read_polaris_pdb(pdbfile, chain_as_letter=False, slefile=None):
     """
     Read coordinates in the PDB format of POLARIS
 
@@ -66,6 +66,8 @@ def read_polaris_pdb(pdbfile, chain_as_letter=False):
        pdbfile (str): path of the input file
        chain_as_letter (bool): If True, the fifth column
            is assumed to contain a letter
+       slefile (str): path of the file ``.sle`` of Polaris from which
+           to extract the system's attributes.
 
     Warning:
        Assumes Free Boundary conditions for the molecule.
@@ -77,7 +79,7 @@ def read_polaris_pdb(pdbfile, chain_as_letter=False):
     """
     from BigDFT.Fragments import Fragment
     from BigDFT.Systems import System, GetFragId
-    from BigDFT.Atom import Atom
+    from BigDFT.Atoms import Atom
     sys = System()
     units = 'angstroem'
     with open(pdbfile) as ifile:
@@ -86,19 +88,35 @@ def read_polaris_pdb(pdbfile, chain_as_letter=False):
                     continue
                 atomline = line.split()
                 if chain_as_letter:
-                    iat, name, frag, letter, ifrag, x, y, z = atomline[1:9]
-                    chain = letter
+                    iat, name, frag, lett, ifrag, x, y, z, sn = atomline[1:10]
+                    chain = lett
+                    segname = sn
                 else:
                     iat, name, frag, ifrag, x, y, z, chlett = atomline[1:9]
                     chain = chlett[2]
+                    segname = chlett
                 atdict = {str(name[:1]): map(float, [x, y, z]),
                           'frag': [chain+'-'+frag, int(ifrag)], 'name': name,
-                          'iat': int(iat)}
+                          'iat': int(iat), 'segname': segname}
                 fragid = GetFragId(atdict, iat)
                 if fragid not in sys:
                     sys[fragid] = Fragment()
                 sys[fragid].append(Atom(atdict, units=units))
-    return sys
+    if slefile is None:
+        return sys
+    attributes = read_polaris_sle(slefile)
+    from BigDFT import Systems as S, Fragments as F, Atoms as A
+    system = S.System()
+    for name, frag in sys.items():
+        refrag = F.Fragment()
+        for at in frag:
+            atdict = at.dict()
+            att = attributes[atdict['iat']-1]
+            assert att['name'] == atdict['name']
+            atdict.update(att)
+            refrag.append(A.Atom(atdict))
+        system[name] = refrag
+    return system
 
 
 def split_pdb_trajectory(directory, filename, prefix):

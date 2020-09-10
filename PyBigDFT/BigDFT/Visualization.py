@@ -63,22 +63,22 @@ class InlineVisualizer():
         # Set the default colors
         if colordict is None:
             keyset = []
-            for sys in syslist:
-                keyset += list(sys.keys())
+            for system in syslist:
+                keyset += list(system.keys())
             keyset = list(set(keyset))
             colordict = get_colordict(keyset, field_vals=field_vals)
 
         # Draw each system
         models = ""
-        for i, sys in enumerate(syslist):
+        for i, system in enumerate(syslist):
             sval = StringIO()
             if cartoon:
-                write_pdb(sys, sval)
+                write_pdb(system, sval)
                 models += "MODEL " + str(i) + "\n"
                 models += sval.getvalue()
                 models += "ENDMDL\n"
             else:
-                write_xyz(sys, sval)
+                write_xyz(system, sval)
                 models += sval.getvalue()
 
         self.xyzview.addModelsAsFrames(models)

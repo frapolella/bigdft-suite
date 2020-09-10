@@ -60,7 +60,7 @@ def _version_is_compatible(desired_version, present_version):
     obtained = list(map(int, present_version.split('.')))
     not_ok = obtained[0] != desired[0]
     if not not_ok:
-        not_ok = any([l < m for l, m in zip(desired[1:], obtained[1:])])
+        not_ok = any([l1 < m1 for l1, m1 in zip(desired[1:], obtained[1:])])
     return not not_ok
 
 
@@ -182,12 +182,15 @@ class Sequence():
     def __radd__(self, other):
         return self if other == 0 else self.__add__(other)
 
-    def display(self, colors=None, labels=None, axs=None, boxcount=None):
+    def display(self, colors=None, labels=None, axs=None, boxcount=None,
+                remove_letters=[]):
         """
         Display the sequence in a easy-to-read form
 
         Args:
             boxcount(int): the number of boxes per row
+            remove_letters (list): list of letter positions that will be
+                removed
         """
         def formatfun(x):
             return ("{: ^"+str(llen)+"}").format(x)
@@ -216,7 +219,18 @@ class Sequence():
 
         xcoord = 0
         ycoord = 100
+        removed = False
         for i, letter in enumerate(str(self.sequence)):
+            if i in remove_letters:
+                if not removed:
+                    matargs['bbox'] = {"linewidth": 0, 'fill': False}
+                    axs.text(0.01 * xcoord, 0.01 * ycoord, "-",
+                             **matargs)
+                    # Update coordinates
+                    xcoord += xoffset
+                    removed = True
+                continue
+            removed = False
             label = None if labels is None or labels[i] is None else labels[i]
             fc = "none" if colors is None or colors[i] is None else colors[i]
 
@@ -609,9 +623,12 @@ class BioSystem(System):
             It is user's responsibility to provide a inputfile that has a
             set of residues compatible with the fragmentation.
         disable_warnings (bool): disable the BioPython warnings if true
+        structure (Bio.Structure): a system structure that is meant to replace
+            the one genrated by the file parser. Useful for corrupted pdb
+            files. To be used with `sequence from_fragments`
     """
-    def __init__(self, filename, sys=None, sequence_from_fragments=False,
-                 disable_warnings=False):
+    def __init__(self, filename, sys=None, structure=None,
+                 sequence_from_fragments=False, disable_warnings=False):
         from BigDFT.IO import read_pdb
         from os import path
         import warnings
@@ -621,8 +638,12 @@ class BioSystem(System):
             warnings.simplefilter('ignore', BiopythonWarning)
         # path of the file
         self.structure_file_path = path.abspath(filename)
-        # read structure from the Bio.PDB format (can replace custom read_pdb)
-        self.structure = read_structure(filename)
+        if structure is None:
+            # read structure from the Bio.PDB format
+            # (can replace custom read_pdb)
+            self.structure = read_structure(filename)
+        else:
+            self.structure = structure
 
         if sys is None:
             # read pdb from the custom routine
@@ -729,12 +750,13 @@ class BioSystem(System):
 
         data = self._cached_refragment.get(str(cutoff))
         if data is not None:
-            if isinstance(data, (list, tuple)) and not isinstance(
-                                                   data[0], Systems.System):
-                pos = data[0]['positions']
-                unt = data[0]['units']
-                data[0] = Systems.system_from_dict_positions(pos, units=unt)
-                remapping = {frag: frag.split('+') for frag in data[0]}  # data
+            if isinstance(data, (list, tuple)):
+                if not isinstance(data[0], Systems.System):
+                    pos = data[0]['positions']
+                    unt = data[0]['units']
+                    data[0] = Systems.system_from_dict_positions(pos,
+                                                                 units=unt)
+                remapping = {frag: frag.split('+') for frag in data[0]}
             else:
                 remapping = data
             return remapping
@@ -753,8 +775,47 @@ class BioSystem(System):
         remapping = self.bigdft_tool.auto_fragment(sys, purities, bond_orders,
                                                    cutoff, verbose=True,
                                                    criteria="bondorder")
+        # the mapping has to be reworked in terms of a view
+        # to prevent renaming of the original fragments
+        if view is not None:
+            remap = {}
+            for frag, lst in remapping.items():
+                if frag in view and lst == view[frag]:
+                    remap[frag] = lst
+                    continue
+                remap[frag] = []
+                for orig_frag in view:
+                    if orig_frag in frag:
+                        remap[frag] += view[orig_frag]
+            remapping = remap
         self._cached_refragment[str(cutoff)] = remapping
         return remapping
+
+    def chessboards(self, cutoffs, initial_view=None):
+        """
+        Define a coherent group of fragmentations that are provided
+        from the loosest to tightes cutoffs.
+        The views of the fragmentations are defined such as the tighest
+        cutoffs always contain regrouping of fragments from the loosest
+
+        Args:
+            cutoffs (list): list of floating point numbers of the desired
+                cutoffs values
+            initial_view (dict): mapping of the initial fragmentation that will
+                be imposed strating from the loosest cutoff
+        Returns:
+            dict: dictionary of the view. the values of the dictionary are
+                length-1 lists such that subsequent views (for instance found
+                when instantiating a population) can be appended
+        """
+        coff = sorted(cutoffs, reverse=True)
+        cb = {}
+        current_view = None if initial_view is None else initial_view.copy()
+        self._cached_refragment = {}  # remove the caching for refragmenting
+        for c in coff:
+            current_view = self.refragment(c, view=current_view)
+            cb[c] = [current_view]
+        return cb
 
     @property
     def fragment_ids(self):
@@ -773,6 +834,23 @@ class BioSystem(System):
                     jfrag = self.unmatched_fragments.index(frag)
                 self._fragment_ids[frag] = jfrag + ifrag
         return self._fragment_ids
+
+    def _fragment_labels(self, view=None):
+        label = {}
+        if view is None:
+            view = {f: [f] for f in self.fragment_names}
+        for lf in view.values():
+            lb = min([self.fragment_ids[f] for f in lf])
+            for f in lf:
+                if self.fragment_ids[f] == lb:
+                    relb = lb
+                    for ch in self.chains_to_residues:
+                        if relb >= len(ch):
+                            relb -= len(ch)
+                    label[f] = str(relb+1)
+                else:
+                    label[f] = '   '
+        return label
 
     @property
     def purities(self):
@@ -957,6 +1035,7 @@ class BioSystem(System):
         return self.ase_potential_energy(self.d3())
 
     def display_sequences(self, fig=None, labeldict=None, boxcount=None,
+                          with_fragment_labels=False, remove_letters=None,
                           **kwargs):
         """
         Display the full sequencies of the system.
@@ -971,6 +1050,11 @@ class BioSystem(System):
                and the corresponding colors. Overrides field_vals if present
            fig (matplotlib.pyplot.Figure): figure on which to put the sequence
                into
+           with_fragment_labels (bool): a boolean useful to represent the
+               fragment numbers. Can be combined with a view to visualize the
+               QM fragments. Provides a default labeldict.
+           remove_letters (list): list of the letters to be removed from
+               the display. In elements of the chains.
            **kwargs: arguments to be passed to display of the colordict
         Returns:
            matplotlib.pyplot.Figure: the figure in which the sequences were
@@ -978,12 +1062,23 @@ class BioSystem(System):
         """
         # import matplotlib.pyplot as plt
         colord = self.colordict(**kwargs)
+        if with_fragment_labels and labeldict is None:
+            labeldict = self._fragment_labels(kwargs.get('view'))
+
+        if labeldict is not None and 'colordict' not in kwargs:
+            colord = self._colordict_for_labelling(colord, **kwargs)
+
         # if fig is None:
         #     fig = plt.figure()
         ifig = 1
         # nrows = len(self.chains)
-        for seq, lookup in zip(self.chains, self.sequences_to_fragments):
+        for i, (seq, lookup) in enumerate(zip(self.chains,
+                                              self.sequences_to_fragments)):
             colorletters = [colord.get(frag) for frag in lookup]
+            if remove_letters is None:
+                remove_chain_letters = []
+            else:
+                remove_chain_letters = remove_letters[i]
             if labeldict is not None:
                 labelletters = [labeldict.get(frag) for frag in lookup]
             else:
@@ -991,7 +1086,7 @@ class BioSystem(System):
             # ax = fig.add_subplot(nrows, 1, ifig)
             # ax =
             seq.display(colors=colorletters, labels=labelletters,
-                        boxcount=boxcount)
+                        boxcount=boxcount, remove_letters=remove_chain_letters)
             ifig += 1
         return fig
 
@@ -1015,6 +1110,20 @@ class BioSystem(System):
 
         System.display(self, colordict=self.colordict(**kwargs),
                        cartoon=cartoon)
+
+    def _colordict_for_labelling(self, colord, **kwargs):
+        from futile.Utils import kw_pop
+        if 'color_by' not in kwargs and 'field_vals' not in kwargs:
+            fragment_colors = colord
+            cd = {name: ('white', fragment_colors.get(name, 'white'))
+                  for name in colord}
+        else:
+            new_kw, tt = kw_pop('color_by', None, **kwargs)
+            new_kw, tt = kw_pop('field_vals', None, **new_kw)
+            fragment_colors = self.colordict(**new_kw)
+            cd = {name: (fc, fragment_colors.get(name, 'white'))
+                  for name, fc in colord.items()}
+        return cd
 
     def refragmentation_colordict(self, refrag_keys):
         """
@@ -1047,7 +1156,8 @@ class BioSystem(System):
         return cc
 
     def colordict(self, color_by=None, keys=None, field_vals=None,
-                  colordict=None, colorcode='html', highlight=None, view=None):
+                  colordict=None, colorcode='html', highlight=None,
+                  view=None):
         """
         Define the colordict to quantify the fragments
         according to the method
@@ -1075,7 +1185,10 @@ class BioSystem(System):
         if colorcode == 'html':
             colorcode = self._colorcode(criteria=color_by)
         if field_vals is None:
-            field_vals = self.fragment_values(criteria=color_by, view=view)
+            if color_by is not None:
+                field_vals = self.fragment_values(criteria=color_by, view=view)
+            elif view is not None and colordict is None:
+                return self.refragmentation_colordict(view)
         elif view is not None:
             field_vals = _aggregate_values(keys, field_vals, view)
         if highlight is not None:
@@ -1187,10 +1300,12 @@ class BioSystem(System):
         plt.xlabel('Fragment ID')
         return plt
 
-    def represent(self, errors=None, with3d=False, **kwargs):
+    def represent(self, errors=None, with3d=False, with_fragment_labels=False,
+                  boxcount=None, remove_letters=None, **kwargs):
         """
         Represent all the data of the systems, both in with the sequence
-        and with the scatterplot.
+        and with the scatterplot. Useful only when there is data to be
+        represented.
 
         Args:
            with3d (bool): if True represent the 3d vision of the system
@@ -1202,7 +1317,10 @@ class BioSystem(System):
            module: reference to the `matplotlib.pyplot` module
         """
         plt = self.fragment_scatterplot(errors=errors, **kwargs)
-        self.display_sequences(**kwargs)
+        self.display_sequences(with_fragment_labels=with_fragment_labels,
+                               boxcount=boxcount,
+                               remove_letters=remove_letters,
+                               **kwargs)
         if with3d:
             self.display(**kwargs)
         return plt
@@ -1440,8 +1558,8 @@ def interaction_strengths(fragments, target_fragments, pairwise_bo):
     for ipair in lookup:
         frag_i = fragments[ipair]
         BOtot += np.array([pairwise_bo[frag_i][frag] for frag in fragments])
-    BOtot[np.array(lookup)] = np.nan  # 0.0
-    # BOtot[np.array(lookup)] = np.max(BOtot)
+    if len(lookup) > 0:
+        BOtot[np.array(lookup)] = np.nan
     return BOtot
 
 
@@ -1452,11 +1570,11 @@ def _get_system(system=None, archive=None, filename=None,
         return dc(system) if deepcopy else system
     if archive is not None:
         sys = load(archive,
-                   kwargs.get('serialization_version'),
-                   kwargs.get('options', {}))
+                   serialization_version=kwargs.get('serialization_version'),
+                   options=kwargs.get('options', {}))
         return sys
     if filename is not None:
-        sys = BioSystem(filename)
+        sys = BioSystem(filename, **kwargs.get('options', {}))
     if logfile is not None:
         sys.set_qm_run(logfile)
     return sys
@@ -1476,11 +1594,16 @@ class BioSystemPopulation(BioSystem):
                      'system': <BioSystem instance>,
                      'filename': <pdbfile>,
                      'logfile': <logfile_path>,
-                     'weight': weigth of the sample in the population }
+                     'weight': weigth of the sample in the population,
+                     'mapping': provides the expression of the fragment of
+                         the representative in term of the fragments of the
+                         item of the population}
             alternatively, a list can be employed, in which case the filling of
             the population is performed sequentially
-       representative (str): label of the system representative of
+       representative (str, int): label of the system representative of
            the population
+       exclude_representative (bool): if True, the data of the population will
+           be evaluated without considering the representative
        to_evaluate(dict) : dictionary of functions to be employed to
            evaluate at the creation of a population.
            They must provide a quantity that is related to a system.
@@ -1493,13 +1616,15 @@ class BioSystemPopulation(BioSystem):
         sys.__class__ = BioSystemPopulation
         return sys
 
-    def __init__(self, systems, representative, to_evaluate=None, **kwargs):
+    def __init__(self, systems, representative, to_evaluate=None,
+                 exclude_representative=False, **kwargs):
         from BigDFT.Stats import Population
         self.populations_items = ['charge', 'dipole', 'purity']
         self.populations = {key: Population(
             labels=self.fragment_names) for key in self.populations_items}
         self.extra_populations = {}
         self.representative = representative
+        self.exclude_representative = exclude_representative
         if to_evaluate is not None:
             for label, func in to_evaluate.items():
                 self._extra_population(label, func)
@@ -1513,9 +1638,13 @@ class BioSystemPopulation(BioSystem):
         if nthreads == 1:
             dict_sys = {}
             if isinstance(self.systems, dict):
-                keys = self.systems.keys()
+                keys = [k for k in self.systems.keys()
+                        if not self.exclude_representative or
+                        k != self.representative]
             else:
                 keys = range(len(self.systems))
+                if self.exclude_representative:
+                    keys.remove(self.representative)
             for label in keys:
                 dict_sys[label] = _data_of_one_system(label, **new_kwargs)
         else:
@@ -1526,37 +1655,6 @@ class BioSystemPopulation(BioSystem):
         for results in dict_sys.values():
             for pop_label, pop in self.populations.items():
                 pop.append(**results[pop_label])
-
-        # from futile.Utils import merge_two_dicts, write
-        # for label, args in self.systems.items():
-        #     wg = args.get('weight', 1.0)
-        #     write(str(label) + ':  # weight='+str(wg))
-        #     sys = _get_system(**merge_two_dicts(args, kwargs))
-        #     for pop_label, pop in self.populations.items():
-        #         of = pop_label
-        #         write('  - ' + str(pop_label))
-        #         array = sys.fragment_values(
-        #             of) if of not in self.extra_populations else \
-        #             self.extra_populations[of](sys)
-        #         data = reorder(array, sys, self)
-        #         pop.append(data, wg, label)
-
-    # def _data_of_one_system(self, label, **kwargs):
-    #     from futile.Utils import merge_two_dicts, write
-    #     args = self.systems[label]
-    #     wg = args.get('weight', 1.0)
-    #     write(str(label) + ':  # weight='+str(wg))
-    #     sys = _get_system(**merge_two_dicts(args, kwargs))
-    #     results = {}
-    #     for pop_label in self.populations:
-    #         of = pop_label
-    #         write('  - ' + str(pop_label))
-    #         array = sys.fragment_values(
-    #             of) if of not in self.extra_populations else \
-    #             self.extra_populations[of](sys)
-    #         data = reorder(array, sys, self)
-    #         results[pop_label] = dict(data=data, weight=wg, label=label)
-    #     return results
 
     def _extra_population(self, label, func):
         from BigDFT.Stats import Population
@@ -1581,6 +1679,8 @@ class BioSystemPopulation(BioSystem):
         from futile.Utils import serialize_objects, create_tarball
         if 'archive' in self.systems[self.representative]:
             files = [self.systems[self.representative]['archive']]
+        elif 'filename' in self.systems[self.representative]:
+            files = [self.systems[self.representative]['filename']]
         else:
             self._cached_refragment = {str(c): cb[-1]
                                        for c, cb in chessboard_dict.items()}
@@ -1621,6 +1721,9 @@ class BioSystemPopulation(BioSystem):
                 # we found the system
                 sys_dict = [{'archive': join(tmpdir, f)}]
                 break
+            if '.pdb' in f:
+                # we found the filename
+                sys_dict = [{'filename': join(tmpdir, f)}]
         loaded = cls(systems=sys_dict, representative=0, **kwargs)
         for f in files:
             if '.json' in f:
@@ -1630,7 +1733,7 @@ class BioSystemPopulation(BioSystem):
                                              chessboard_data.items()}
                 break
 
-        pop_data = {f.replace('.npy', ''): Population.load(f)
+        pop_data = {f.replace('.npy', ''): Population.load(join(tmpdir, f))
                     for f in files if '.npy'in f}
         loaded.populations = pop_data
 
@@ -1652,6 +1755,8 @@ class BioSystemPopulation(BioSystem):
             field_vals = self.fragment_values(criteria=kwargs.get('color_by'))
             if field_vals is not None:
                 field_vals = field_vals['field_vals']
+        elif isinstance(field_vals, dict) and 'field_vals' in field_vals:
+            field_vals = field_vals['field_vals']
         return super(BioSystemPopulation, self).colordict(
             field_vals=field_vals, **kwargs)
 
@@ -1663,7 +1768,7 @@ class BioSystemPopulation(BioSystem):
         if field_vals is None:
             field_vals = self.fragment_values(
                                  criteria=kwargs.get('color_by'))['field_vals']
-        super(BioSystemPopulation, self).fragment_scatterplot(
+        return super(BioSystemPopulation, self).fragment_scatterplot(
             field_vals=field_vals, errors=errors, colordict=colors, **kwargs)
 
 
@@ -1681,12 +1786,12 @@ def _data_of_one_system(label, **kwargs):
         array = sys.fragment_values(
             of) if of not in biopop.extra_populations else \
             biopop.extra_populations[of](sys)
-        data = reorder(array, sys, biopop)
+        data = reorder(array, sys, biopop, mapping=kwargs.get('mapping'))
         results[pop_label] = dict(data=data, weight=wg, label=label)
     return results
 
 
-def reorder(array, of, with_respect_to, switch_chains=None):
+def reorder(array, of, with_respect_to, switch_chains=None, mapping=None):
     """
     Reorder an array of data of systems in such a way that it can be applied
     to characterize another one.
@@ -1697,6 +1802,11 @@ def reorder(array, of, with_respect_to, switch_chains=None):
         with_respect_to (BioSystem): the system to which reorder the data
         switch_chains (dict): mapping of the chains of the old system with
            respect to the new.
+        mapping (dict): dictionary of the view that decomposes the fragments of
+           ``with_respect_to`` in terms of the fragment of ``of`` in case of
+           multiple elements in the values, an aggregation is considered.
+           If mapping is present, there should not be undefined fragments
+           in their values
 
     Returns:
         numpy.array: data in the new order. It contains `numpy.nan` for the
@@ -1704,6 +1814,10 @@ def reorder(array, of, with_respect_to, switch_chains=None):
     """
     from numpy import ones, nan
     data = ones(len(with_respect_to.fragment_names))*nan
+    if mapping is not None:
+        newarray = _aggregate_values(of.fragment_names, array, view=mapping)
+    else:
+        newarray = array
     for ifrag, frag_orig in enumerate(with_respect_to.fragment_names):
         if switch_chains is None:
             frag = frag_orig
@@ -1719,5 +1833,5 @@ def reorder(array, of, with_respect_to, switch_chains=None):
         if frag not in of.fragment_names:
             continue
         jfrag = of.fragment_names.index(frag)
-        data[ifrag] = array[jfrag]
+        data[ifrag] = newarray[jfrag]
     return data
