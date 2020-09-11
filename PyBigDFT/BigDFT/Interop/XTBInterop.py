@@ -1,8 +1,7 @@
 """
-This module contains some wrappers for using XTB to perform optimizationsj.
-with BigDFT.
+This module contains some wrappers for using XTB to perform calculations.
 
-https://wiki.fysik.dtu.dk/ase/
+https://xtb-docs.readthedocs.io/en/latest/contents.html
 """
 from BigDFT.Calculators import Runner
 from futile.Utils import write as safe_print
@@ -11,6 +10,16 @@ from futile.Utils import write as safe_print
 class XTBCalculator(Runner):
     """
     A calculator which can drive simulations using the XTB program.
+
+    XTB uses a mixed approach for control. First, you can pass command line
+    arguments to the program. Second, you can modify the input file. We
+    mirror this split here. Command line arguments can be passed as arguments
+    to the run command. To modify the input file, the run command accepts
+    an argument `inp` which is a dictionary. This dictionary is written
+    to the input file (in the appropriate format). See the example for
+    more details.
+
+    https://xtb-docs.readthedocs.io/en/latest/contents.html
     """
     import os
 
@@ -124,20 +133,16 @@ class XTBCalculator(Runner):
         name = self.run_options.get("name", "xtbrun")
         command += " --namespace " + name
 
-        if options.get("opt", False):
-            command += " --opt"
-            options.pop("opt")
-        if options.get("gfnff", False):
-            command += " --gfnff"
-            options.pop("gfnff")
-        if options.get("md", False):
-            command += " --md"
-            options.pop("md")
-        if options.get("omd", False):
-            command += " --omd"
-            options.pop("omd")
-        if "uhf" in options:
-            command += " --uhf " + options.pop("uhf")
+        cmd_ops = ["opt", "gfnff", "md", "omd", "hess"]
+        kv_ops = ["alpb", "gbsa", "metadyn", "path", "uhf"]
+
+        for cmd in cmd_ops:
+            if options.get(cmd, False):
+                command += " --"+cmd
+                options.pop(cmd)
+        for k in kv_ops:
+            if k in options:
+                command += " --"+str(k) + " " + options.pop(k)
 
         command += " > " + self._get_logname(False)
 
