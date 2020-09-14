@@ -1229,7 +1229,7 @@ def systems_heatmap(data, restrict_to=None, axs=None, **kwargs):
 
     return im
 
-    
+
 def _example():
     """
     Postprocessing Example
