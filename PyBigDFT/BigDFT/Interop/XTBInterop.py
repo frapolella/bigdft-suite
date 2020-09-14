@@ -213,6 +213,8 @@ class XTBLogfile():
             self._process_trajectory(fpath + ".xtbopt.log")
         self.md_energy, self.md_fnorm, self.md_traj = \
             self._process_trajectory(fpath + ".xtb.trj")
+        self.optimized_geometry = \
+            self._get_optimized_geometry(fpath + ".xtbopt.tmol")
 
     def _process_trajectory(self, fname):
         from BigDFT.Atoms import Atom
@@ -242,6 +244,28 @@ class XTBLogfile():
             return (None, None, None)
 
         return (ene, fnorm, systems)
+
+    def _get_optimized_geometry(self, fname):
+        from BigDFT.Atoms import Atom
+        try:
+            with open(fname) as ifile:
+                atlist = []
+                line = next(ifile)
+                while("$coord" not in line):
+                    line = next(ifile)
+                line = next(ifile)
+                while("$" not in line):
+                    split = line.split()
+                    pos = [float(x) for x in split[:3]]
+                    sym = split[-1].upper()
+                    atlist.append(Atom(sym=sym, r=pos,
+                                       units="bohr"))
+                    line = next(ifile)
+                system = self._match_atlist(atlist)
+        except FileNotFoundError:
+            return None
+
+        return system
 
     def _match_atlist(self, atlist):
         from BigDFT.Systems import System
@@ -401,6 +425,8 @@ def _example():
 
     # Geometry optimization.
     log = code.run(sys=fsys, name="opt", opt=True)
+    sys2 = log.optimized_geometry
+    # this also works
     sys2 = log.opt_traj[-1]
     print(log.opt_energy)
     print(log.opt_fnorm)
