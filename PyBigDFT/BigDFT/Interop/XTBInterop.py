@@ -293,6 +293,28 @@ class XTBLogfile():
         else:
             raise ValueError("Gap not available")
 
+    @property
+    def gfnff_qest(self):
+        """
+        When using the GFNFF option, no charges are computed. Instead, there
+        are estimated charges when the topology is generated. This will
+        extract those values.
+        """
+        qest = []
+        for i, line in enumerate(self.log.split("\n")):
+            if "metchar sp-hybrid imet pi  qest" in line:
+                break
+        else:
+            raise ValueError("qest not found in log file")
+
+        for line in self.log.split("\n")[i+1:]:
+            split = line.split()
+            if len(split) == 0:
+                break
+            qest += [float(line.split()[8])]
+
+        return qest
+
 
 def xtb_equilibrate(sys, calc, prod_time=20, **kwargs):
     """
