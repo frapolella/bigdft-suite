@@ -1657,7 +1657,7 @@
          1:  Fragments only
          2:  Full system only
      kernel_restart_mode:
-       COMMENT: Method for restarting kernel; 0 kernel, 1 coefficients, 2 random, 3 diagonal, 4 support function weights
+       COMMENT: Method for restarting kernel; 0 kernel, 1 coefficients, 2 random, 3 diagonal, 4 support function weights, 5 full kernel, 6 full coeffs
        DESCRIPTION: |
          Indicates how the kernel should be generated for a restart calculation:
           *  0 => Density kernel
@@ -1665,6 +1665,9 @@
           *  2 => Random
           *  3 => Diagonal kernel, i.e. support functions scaled by number of electrons (per fragment)
           *  4 => Support functions weights
+          *  5 => Atomic orbitals, i.e. first perform diagonalization and retain coefficients/kernel 
+          *  6 => Density kernel of full system (for the case where both fragment and full kernel is available)
+          *  7 => Coefficients of full system (for the case where both fragment and full kernel is available)
        default: 0
        EXCLUSIVE:
          0:  Density kernel
@@ -1672,12 +1675,18 @@
          2:  Random
          3:  Diagonal kernel
          4:  Support function weights
+         5:  Atomic orbitals
+         6:  Full kernel
+         7:  FUll coefficients
        #Here follow some shortcuts
        kernel: 0
        coeff: 1
        random: 2
        diag: 3
        weight: 4
+       ao: 5
+       full_kernel: 6
+       full_coeff: 7
      kernel_restart_noise:
        COMMENT: Add random noise to kernel or coefficients when restarting
        DESCRIPTION: |
@@ -1942,7 +1951,7 @@
        default: [5,5]
      # check whether there are different DIIS histories...
      idsx_coeff:
-       COMMENT: DIIS history for direct mininimization
+       COMMENT: DIIS history for direct mininimization - warning, there is currently a problem for idsx_coeff/=0
        default: [0,0]
      idsx:
        COMMENT: Mixing method; 0 -> linear mixing, >=1 -> Pulay mixing
@@ -2468,7 +2477,7 @@ linear:
  lin_kernel:
    nstep: 10
    nit: 6
-   idsx_coeff: [6, 0]
+   idsx_coeff: 0
    idsx: 6
    rpnrm_cv: 1.0e-8
    alphamix: 0.1

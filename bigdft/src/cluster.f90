@@ -529,15 +529,18 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
 
          if (in%lin%fragment_calculation) then
             if (in%lin%extra_states/=0) then
-               !if (iproc==0)
-               call f_err_throw('ERROR: extra_states must be zero for fragment calculation',&
-                    err_name='BIGDFT_INPUT_VARIABLES_ERROR')
+               if (bigdft_mpi%iproc==0) then
+               !call f_err_throw('ERROR: extra_states must be zero for fragment calculation',&
+               !     err_name='BIGDFT_INPUT_VARIABLES_ERROR')
+                  call yaml_warning('Extra states and fragment calculations may not be compatible')
                !call MPI_ABORT(bigdft_mpi%mpi_comm,10,ierr)
+               end if
             end if
-            extra_states = tmb%orbs%norb - KSwfn%orbs%norb
-         else
-            extra_states = in%lin%extra_states
+            !extra_states = tmb%orbs%norb - KSwfn%orbs%norb
+         !else
+         !   extra_states = in%lin%extra_states
          end if
+         extra_states = in%lin%extra_states
          call init_sparse_matrix_for_KSorbs(iproc, nproc, &
               KSwfn%orbs, in, domain_geocode(atoms%astruct%dom), &
               atoms%astruct%cell_dim, extra_states, tmb%linmat%ks, tmb%linmat%ks_e)

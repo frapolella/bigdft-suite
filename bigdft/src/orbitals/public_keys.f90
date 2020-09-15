@@ -499,6 +499,9 @@ module public_enums
   integer, parameter, public :: LIN_RESTART_RANDOM       = 2  !< Use randomized kernel
   integer, parameter, public :: LIN_RESTART_DIAG_KERNEL  = 3  !< Use diagonal kernel scaled by number of electrons
   integer, parameter, public :: LIN_RESTART_TMB_WEIGHT   = 4  !< Use support function weights
+  integer, parameter, public :: LIN_RESTART_AO_COEFF     = 5  !< Use coefficients/kernel from standard AO input guess
+  integer, parameter, public :: LIN_RESTART_FULL_KERNEL  = 6  !< Use kernel from the full system, in the case where both full and fragment kernel is available
+  integer, parameter, public :: LIN_RESTART_FULL_COEFF   = 7  !< Use coefficients from the full system, in the case where both full and fragment coefficients are available
 
   !> Variables for fragment output
   integer, parameter, public :: OUTPUT_FRAGMENTS_AND_FULL = 0  !< Output both
