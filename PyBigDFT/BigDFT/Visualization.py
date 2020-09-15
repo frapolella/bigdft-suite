@@ -15,18 +15,11 @@ class InlineVisualizer():
     Attributes:
       xsize (int): the width of the picture in pixels.
       ysize (int): the height of the picture in pixels.
-      nrow (int): if present, the number of rows for displaying a grid of structures
-      ncol (int): if present, the number of columns for displaying a grid of structures
     """
 
-    def __init__(self, xsize, ysize, nrow=1, ncol=1):
+    def __init__(self, xsize, ysize):
         import py3Dmol
-
-        if nrow == 1 and ncol == 1:
-            self.xyzview = py3Dmol.view(width=xsize, height=ysize)
-        else:
-            # set linked to False so that each structure can be rotated independently
-            self.xyzview = py3Dmol.view(width=ncol*xsize, height=nrow*ysize, viewergrid=(nrow, ncol), linked=False)
+        self.xyzview = py3Dmol.view(width=xsize, height=ysize)
 
     def display_system(self, sys, colordict=None):
         """
@@ -38,15 +31,14 @@ class InlineVisualizer():
         """
         self.display_system_list([sys], colordict=colordict)
 
-    def display_system_list(self, syslist, colordict=None, gridlist=None):
+    def display_system_list(self, syslist, colordict=None):
         """
         Display an animation of sequence of systems. The colordict can be used
         to color each fragment.
 
         Args:
           syslist (list): the systems to visualize.
-          colordict (dict): a dictionary from fragment ids to hex colors, can also be a list of dicts (one for each system).
-          gridlist (list): if present, defines the row and column indices for visualizing multiple systems on a grid.
+          colordict (dict): a dictionary from fragment ids to hex colors.
         """
         # Set the default colors
         if colordict is None:
@@ -59,12 +51,7 @@ class InlineVisualizer():
             colordict = {x: y for x, y in zip(keyset, cvals)}
 
         # Draw each system
-        for s,sys in enumerate(syslist):
-            if type(colordict) is list:
-                this_colordict = colordict[s]
-            else:
-                this_colordict = colordict
-
+        for sys in syslist:
             outstr = ""
             # Build a string representing the geometry
             outstr += str(sum([len(x) for x in sys.values()]))
@@ -76,46 +63,26 @@ class InlineVisualizer():
                                         at.get_position("angstroem")])
                     outstr += "\n"
 
-            # If displaying on a grid, remove all existing models
-            if gridlist is not None:
-                gx = gridlist[s][0]
-                gy = gridlist[s][1]
-                self.xyzview.removeAllModels(viewer=(gx,gy))
-
             # Add the bonds
-            if gridlist is None:
-                self.xyzview.addModelsAsFrames(outstr)
-                self.xyzview.setStyle({'model': -1}, {'line': {'color': 'black'}})
-            else:
-                self.xyzview.addModelsAsFrames(outstr, viewer=(gx,gy))
-                self.xyzview.setStyle({'model': -1}, {'line': {'color': 'black'}}, viewer=(gx,gy))
+            self.xyzview.addModelsAsFrames(outstr)
+            self.xyzview.setStyle({'model': -1}, {'line': {'color': 'black'}})
 
             # Add the colored spheres
-            if gridlist is None:
-                self.xyzview.addModelsAsFrames(outstr)
-            else:
-                self.xyzview.addModelsAsFrames(outstr, viewer=(gx,gy))
+            self.xyzview.addModelsAsFrames(outstr)
             i = 0
             for fragid, frag in sys.items():
                 for at in frag:
-                    if fragid in this_colordict:
-                        color = this_colordict[fragid]
+                    if fragid in colordict:
+                        color = colordict[fragid]
                     else:
                         color = 'black'
-                    if gridlist is None:
-                        self.xyzview.setStyle({'model': -1, 'serial': i},
-                                              {'sphere': {'scale': 0.15,
-                                                          'color': color}})
-                    else:
-                        self.xyzview.setStyle({'model': -1, 'serial': i},
-                                              {'sphere': {'scale': 0.15,
-                                                          'color': color}}, viewer=(gx,gy))
+                    self.xyzview.setStyle({'model': -1, 'serial': i},
+                                          {'sphere': {'scale': 0.15,
+                                                      'color': color}})
                     i += 1
-            if gridlist is not None:
-                self.xyzview.render()
 
         # Finish Drawing
-        if len(syslist) > 1 and gridlist is None:
+        if len(syslist) > 1:
             self.xyzview.animate({'loop': "forward", 'interval': 1000})
         self.xyzview.zoomTo()
         self.xyzview.show()
