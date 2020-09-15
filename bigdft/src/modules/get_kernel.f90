@@ -2103,7 +2103,7 @@ module get_kernel
 
     !> subset of reordering coeffs - need to arrange this routines better but taking the lazy route for now
     !! (also assuming we have no extra - or rather number of extra bands come from input.mix not input.lin)
-    subroutine coeff_weight_analysis(iproc, nproc, input, ksorbs, tmb, ref_frags, cdft_orb)
+    subroutine coeff_weight_analysis(iproc, nproc, input, ksorbs, tmb, ref_frags, cdft_orb, cdft)
       use module_base
       use module_types
       use module_fragments
@@ -2123,6 +2123,7 @@ module get_kernel
       type(input_variables),intent(in) :: input
       type(system_fragment), dimension(input%frag%nfrag_ref), intent(in) :: ref_frags
       integer, dimension(2), intent(in) :: cdft_orb
+      type(cdft_data), intent(inout) :: cdft
 
       integer :: iorb, istat, iall, ifrag, ispin, iiorb, iorbs, nfrag_charged
       integer, dimension(2) :: ifrag_charged
@@ -2177,9 +2178,9 @@ module get_kernel
             nfrag_charged = 2
             ifrag_charged(2) = ifrag
          end if
-         ! should call with the correct cdft_type, but for now this routine is broken anyway...
+         ! should call with the correct cdft_type and spin etc, but for now this routine is broken anyway...
          call calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_charged,ifrag_charged,tmb,input%frag,ref_frags,&
-              .false.,.true.,input%lin%order_taylor,cdft_orb,1,.false.)
+              .false.,.true.,input%lin%order_taylor,cdft_orb,1,1,0.0d0,.true.,cdft%psit_c,cdft%psit_f,.false.)
          weight_matrix_%matrix = sparsematrix_malloc_ptr(weight_matrix,iaction=DENSE_FULL,id='weight_matrix%matrix')
          call uncompress_matrix(iproc,nproc,weight_matrix,weight_matrix_%matrix_compr,weight_matrix_%matrix)
          !call calculate_coeffMatcoeff(nproc,weight_matrix%matrix,tmb%orbs,ksorbs,tmb%coeff,weight_coeff(1,1,ifrag))

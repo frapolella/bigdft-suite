@@ -1804,7 +1804,7 @@ module get_basis
       !!end if
     
       !experimental
-      if (present(cdft)) then
+      if (present(cdft) .and. .false.) then
          !only correct energy not gradient for now
          !can give tmb%orbs twice as ksorbs is only used for recalculating the kernel
          !stop 'MAKE SURE THAT calculate_kernel_and_energy IS CALLED APPRORIATELY:'

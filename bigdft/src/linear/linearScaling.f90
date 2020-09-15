@@ -646,7 +646,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
 
            !update weight matrix following basis optimization (could add check to ensure this is really necessary)
            !make the choice not to recalculate the weight matrix
-           if (input%lin%constrained_dft) then ! .and. .false.) then
+           if (input%lin%constrained_dft .and. .false.) then
               if (trim(cdft%method)=='fragment_density') then ! fragment density approach
                  if (input%lin%diag_start) stop 'fragment_density not allowed'
               else if (trim(cdft%method)=='lowdin') then ! direct weight matrix approach
@@ -1105,11 +1105,11 @@ end if
      if (input%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or.  input%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL) then
         if (iproc==0) call yaml_warning('Output of coeff weight analysis might be nonsensical when restarting from kernel')
      end if
-     call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/0,0/))
+     call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/0,0/), cdft)
      if (input%lin%cdft_orb(1) /= 0) then
-        call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/input%lin%cdft_orb(1),0/))
+        call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/input%lin%cdft_orb(1),0/), cdft)
         if (input%lin%calc_transfer_integrals) then
-           call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/input%lin%cdft_orb(2),0/))
+           call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/input%lin%cdft_orb(2),0/), cdft)
         end if
      end if
   end if
