@@ -12,7 +12,8 @@
 !! CDFT: and P is a projector matrix onto the tmbs of the desired fragment
 !! CDFT: for standalone CDFT calculations, assuming one charged fragment, for transfer integrals assuming two fragments
 !! CDFT: where we constrain the difference - should later generalize this
-subroutine calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,calculate_overlap_matrix,meth_overlap,first_it)
+subroutine calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,calculate_overlap_matrix,meth_overlap,&
+     first_it,calc_gradient)
   use module_base
   use module_types
   use module_fragments
@@ -24,7 +25,7 @@ subroutine calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,calcu
   type(dft_wavefunction), intent(inout) :: tmb
   logical, intent(in) :: calculate_overlap_matrix
   type(system_fragment), dimension(input%frag%nfrag_ref), intent(in) :: ref_frags
-  logical, intent(in) :: first_it
+  logical, intent(in) :: first_it, calc_gradient
 
   integer :: nfrag_charged
   !real(kind=gp), dimension(:,:), pointer :: ovrlp_half
@@ -51,7 +52,7 @@ subroutine calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,calcu
   !ovrlp_half=f_malloc_ptr((/tmb%orbs%norb,tmb%orbs%norb/), id='ovrlp_half')
   call calculate_weight_matrix_lowdin(cdft%weight_matrix,cdft%weight_matrix_,nfrag_charged,cdft%ifrag_charged,tmb,input%frag,&
        ref_frags,calculate_overlap_matrix,.true.,meth_overlap,input%lin%cdft_orb,input%lin%cdft_spin,input%lin%cdft_type,&
-       input%lin%cdft_add_w_guess,first_it,cdft%psit_c,cdft%psit_f)
+       input%lin%cdft_add_w_guess,first_it,cdft%psit_c,cdft%psit_f,calc_gradient)
   !call f_free_ptr(ovrlp_half)
 
   call f_release_routine()
@@ -61,7 +62,7 @@ end subroutine calculate_weight_matrix_lowdin_wrapper
 
 subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_charged,ifrag_charged,tmb,input_frag,&
      ref_frags,calculate_overlap_matrix,calculate_ovrlp_half,meth_overlap,cdft_orb,cdft_spin,cdft_type,frac_w_guess,&
-     first_it,cdft_psit_c,cdft_psit_f)
+     first_it,cdft_psit_c,cdft_psit_f,calc_gradient)
   use module_base
   use module_types
   use module_fragments
@@ -86,7 +87,7 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
   integer, dimension(2), intent(in) :: cdft_orb, cdft_spin
   integer, intent(in) :: cdft_type
   real(kind=gp), intent(in) :: frac_w_guess
-  logical, intent(in) :: first_it
+  logical, intent(in) :: first_it, calc_gradient
   real(kind=gp), dimension(tmb%collcom%ndimind_c), intent(inout) :: cdft_psit_c
   real(kind=gp), dimension(7*tmb%collcom%ndimind_f), intent(inout) :: cdft_psit_f
   !local variables
@@ -216,20 +217,33 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
              ispin=2
          end if
          iiorbs=iiorb-(ispin-1)*tmb%orbs%norbu
-         if (cdft_orb(1) == 0) then
-            call dgemm('t', 'n', tmb%orbs%norbu, 1, tmb%orbs%norbu, 1.d0, &
-                 inv_ovrlp(1)%matrix(1,1,ispin), tmb%orbs%norbu, &
-                 proj_ovrlp_half(1,iorb), tmb%orbs%norbu, &
-                 1.d0, weight_matrixp(1,iorb), tmb%orbs%norbu)
-         else
-            call dgemm('t', 'n', tmb%orbs%norbu, 1, tmb%orbs%norbu, 1.d0, &
-                 tmb%linmat%ovrlp_%matrix(1,1,ispin), tmb%orbs%norbu, &
-                 proj_ovrlp_half(1,iorb), tmb%orbs%norbu, &
-                 1.d0, weight_matrixp(1,iorb), tmb%orbs%norbu)
-         end if
 
-     end do
+         ! calculate full weight matrix
+         if (.not. calc_gradient) then
+            if (cdft_orb(1) == 0) then
+               call dgemm('t', 'n', tmb%orbs%norbu, 1, tmb%orbs%norbu, 1.d0, &
+                    inv_ovrlp(1)%matrix(1,1,ispin), tmb%orbs%norbu, &
+                    proj_ovrlp_half(1,iorb), tmb%orbs%norbu, &
+                    1.d0, weight_matrixp(1,iorb), tmb%orbs%norbu)
+            else
+               call dgemm('t', 'n', tmb%orbs%norbu, 1, tmb%orbs%norbu, 1.d0, &
+                    tmb%linmat%ovrlp_%matrix(1,1,ispin), tmb%orbs%norbu, &
+                    proj_ovrlp_half(1,iorb), tmb%orbs%norbu, &
+                    1.d0, weight_matrixp(1,iorb), tmb%orbs%norbu)
+            end if
+
+           ! calculate gradient
+           else
+             if (cdft_orb(1) == 0) then
+                stop 'CDFT SF gradient not available for spatial constraint'
+             else
+                call vcopy(tmb%orbs%norbu, proj_ovrlp_half(1,iorb),1,weight_matrixp(1,iorb),1)
+             end if
+           end if
+
+        end do
   end if
+
   call f_free(proj_ovrlp_half)
 
   weight_matrix_%matrix = sparsematrix_malloc_ptr(weight_matrix,iaction=DENSE_FULL,id='weight_matrix_%matrix')
@@ -245,19 +259,25 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
   end if
   call f_free(weight_matrixp)
 
-  !!if (bigdft_mpi%iproc==0) then
-  !!  hh = 0.0d0
-  !!  write(2727,*) 'weight matrix'
+  !!! actually want the transpose?
+  !!if (calc_gradient) then
+  !!!!if (bigdft_mpi%iproc==0) then
+  !!!!  hh = 0.0d0
+  !!!!  write(2727,*) 'weight matrix'
   !!  do ispin=1,weight_matrix%nspin
   !!     do iorb=1,tmb%orbs%norbu
-  !!        do jorb=1,tmb%orbs%norbu
-  !!           write(2727,*) ispin,iorb,jorb,weight_matrix_%matrix(iorb,jorb,ispin)
-  !!           hh = max(hh, weight_matrix_%matrix(iorb,jorb,ispin) - weight_matrix_%matrix(jorb,iorb,ispin))
+  !!        do jorb=1,iorb-1
+  !!          hh = weight_matrix_%matrix(iorb,jorb,ispin)
+  !!          weight_matrix_%matrix(iorb,jorb,ispin) = weight_matrix_%matrix(jorb,iorb,ispin)
+  !!          weight_matrix_%matrix(jorb,iorb,ispin) = hh 
+  !!!!        do jorb=1,tmb%orbs%norbu
+  !!!!           write(2727,*) ispin,iorb,jorb,weight_matrix_%matrix(iorb,jorb,ispin)
+  !!!!           hh = max(hh, weight_matrix_%matrix(iorb,jorb,ispin) - weight_matrix_%matrix(jorb,iorb,ispin))
   !!        end do
   !!     end do
   !!  end do
-  !!  write(2727,*) ''
-  !!  print*,'Max asymmetry of weight matrix',hh
+  !!!!  write(2727,*) ''
+  !!!!  print*,'Max asymmetry of weight matrix',hh
   !!end if
 
   !LR: could add a check here that we aren't losing too much information by converting from dense -> sparse
@@ -266,7 +286,7 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
   call f_free_ptr(weight_matrix_%matrix)
 
   ! add weight matrix to kernel for initial guess - this is ok since for CDFT calculations ham has same sparsity as kernel
-  if (frac_w_guess /= 0.0d0) then
+  if (frac_w_guess /= 0.0d0 .and. first_it) then
      call daxpy(tmb%linmat%smat(2)%nvctr*tmb%linmat%smat(2)%nspin,frac_w_guess,&
          weight_matrix_%matrix_compr,1,tmb%linmat%kernel_%matrix_compr,1)
   end if
