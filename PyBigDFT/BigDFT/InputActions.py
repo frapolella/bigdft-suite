@@ -540,7 +540,7 @@ def extract_virtual_states(inp, nvirt, davidson=False, norbv=None, itermax_virt=
     nv = norbv if davidson else -norbv
     __set__(inp, 'dft', 'norbv', nv)
     __set__(inp, 'dft', 'nvirt', nvirt)
-    __set__(inp, 'dft', 'itermax_virt', 150)
+    __set__(inp, 'dft', 'itermax_virt', itermax_virt)
 
 
 def connect_run_data(inp, log=None):
