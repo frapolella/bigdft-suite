@@ -12,12 +12,12 @@ def convert_atom_to_babel(atom):
     equivalent.
 
     Args:
-      atom (BigDFT.Atom.Atom): the atom to convert.
+      atom (BigDFT.Atoms.Atom): the atom to convert.
 
     Returns:
       (openbabel.OBAtom): an open babel atom type.
     """
-    from openbabel import OBAtom
+    from openbabel.openbabel import OBAtom
     a = OBAtom()
 
     pos = atom.get_position(units="angstroem")
@@ -50,7 +50,7 @@ def convert_frag_to_babel(frag):
     Returns:
       (openbabel.OBMol): an open babel type molecule.
     """
-    from openbabel import OBMol
+    from openbabel.openbabel import OBMol
     from warnings import warn
 
     # Insert the atoms.
@@ -91,16 +91,16 @@ def convert_babel_to_frag(mol):
     Returns:
       (BigDFT.Fragments.Fragment): a BigDFT representation of the fragment.
     """
-    from BigDFT import Atom as AA
+    from BigDFT.Atoms import Atom, number_to_symbol
     from BigDFT.Fragments import Fragment
 
     frag = Fragment()
     for i in range(0, mol.NumAtoms()):
         obat = mol.GetAtomById(i)
-        sym = AA.number_to_symbol(obat.GetAtomicNum())
+        sym = number_to_symbol(obat.GetAtomicNum())
         pos = [obat.GetX(), obat.GetY(), obat.GetZ()]
 
-        frag += [AA.Atom({sym: pos, "units": "angstroem"})]
+        frag += [Atom({sym: pos, "units": "angstroem"})]
 
     return frag
 
@@ -116,7 +116,7 @@ def compute_fragment_smiles(frag):
     Return:
       (str): the smiles representation of this molecule.
     """
-    from openbabel import OBConversion
+    from openbabel.openbabel import OBConversion
 
     conv = OBConversion()
     mol = convert_frag_to_babel(frag)
@@ -160,7 +160,7 @@ def fragment_energy(frag, forcefield="MMFF94"):
     Returns:
       (float): the energy value computed.
     """
-    from openbabel import OBForceField
+    from openbabel.openbabel import OBForceField
 
     # Setup the forcefield
     ff = OBForceField.FindForceField(forcefield)
@@ -176,7 +176,7 @@ def system_energy(sys, forcefield="MMFF94"):
     Compute the energy of a system using an openbabel forcefield.
 
     Args:
-      frag (BigDFT.Fragments.System): the system to compute.
+      frag (BigDFT.Systems.System): the system to compute.
       forcefield (str): the type of forcefield to use.
 
     Returns:
@@ -203,7 +203,7 @@ def optimize_fragment(frag, forcefield="MMFF94", method="SteepestDescent",
     Returns:
       (BigDFT.Fragments.Fragment): a new fragment with the optimized positions.
     """
-    from openbabel import OBForceField, OBFF_LOGLVL_LOW
+    from openbabel.openbabel import OBForceField, OBFF_LOGLVL_LOW
 
     # Setup the forcefield
     ff = OBForceField.FindForceField(forcefield)
@@ -238,12 +238,12 @@ def optimize_system(sys, forcefield="MMFF94", method="SteepestDescent",
     Optimize the geometry of a given system.
 
     Args:
-      sys (BigDFT.Fragments.System): the system to optimize.
+      sys (BigDFT.Systems.System): the system to optimize.
       forcefield (str): the type of forcefield to use.
       verbose (bool): if True, the openbabel output will be printed.
 
     Returns:
-      (BigDFT.Fragments.System): a new system with the optimized positions.
+      (BigDFT.Systems.System): a new system with the optimized positions.
     """
     return _sys_runner(sys, optimize_fragment,
                        forcefield=forcefield, method=method,
@@ -257,7 +257,7 @@ def fragment_molecular_dynamics(frag, steps, temperature, forcefield="MMFF94",
     Run molecular dynamics on a given fragment..
 
     Args:
-      sys (BigDFT.Fragments.System): the fragment to run.
+      sys (BigDFT.Systems.System): the fragment to run.
       steps (int): the number of MD steps to take.
       temperature (float): temperature in K.
       timestep (float): time step in picoseconds.
@@ -266,9 +266,9 @@ def fragment_molecular_dynamics(frag, steps, temperature, forcefield="MMFF94",
       verbose (bool): if True, the openbabel output will be printed.
 
     Returns:
-      (BigDFT.Fragments.System): a new system with the optimized positions.
+      (BigDFT.Systems.System): a new system with the optimized positions.
     """
-    from openbabel import OBForceField, OBFF_LOGLVL_LOW
+    from openbabel.openbabel import OBForceField, OBFF_LOGLVL_LOW
 
     # Setup the calculation
     ff = OBForceField.FindForceField(forcefield)
@@ -296,7 +296,7 @@ def system_molecular_dynamics(sys, steps, temperature, timestep=0.001,
     Run molecular dynamics on a given system.
 
     Args:
-      sys (BigDFT.Fragments.System): the system to run.
+      sys (BigDFT.Systems.System): the system to run.
       steps (int): the number of MD steps to take.
       temperature (float): temperature in K.
       timestep (float): time step in picoseconds.
@@ -304,7 +304,7 @@ def system_molecular_dynamics(sys, steps, temperature, timestep=0.001,
       verbose (bool): if True, the openbabel output will be printed.
 
     Returns:
-      (BigDFT.Fragments.System): a new system with the optimized positions.
+      (BigDFT.Systems.System): a new system with the optimized positions.
     """
     return _sys_runner(sys, fragment_molecular_dynamics,
                        forcefield=forcefield, steps=steps,
@@ -355,7 +355,7 @@ def _sys_runner(sys, routine, **kwargs):
             counter = counter + 1
 
     # Optimize
-    optfrag = routine(fullfrag, **kwargs)
+    optfrag = routine(fullfrag, constraints=constraint_list, **kwargs)
 
     # Convert back
     counter = 0
@@ -365,3 +365,32 @@ def _sys_runner(sys, routine, **kwargs):
             counter = counter + 1
 
     return outsys
+
+
+def _example():
+    """Example of using OpenBabel interoperability"""
+    from BigDFT.Systems import System
+    from BigDFT.Fragments import Fragment
+    from BigDFT.IO import XYZReader
+    from os.path import join
+
+    # Read in a system.
+    sys = System()
+    sys["FRA:1"] = Fragment()
+    with XYZReader(join("Database", "XYZs", "CH4.xyz")) as ifile:
+        for at in ifile:
+            sys["FRA:1"] += Fragment([at])
+
+    # We can compute the smiles representation.
+    print(compute_fragment_smiles(sys["FRA:1"]))
+
+    # The energy.
+    print(system_energy(sys, forcefield="UFF"))
+
+    # Optimize the geometry.
+    sys2 = optimize_system(sys, forcefield="UFF")
+    print(system_energy(sys2, forcefield="UFF"))
+
+
+if __name__ == "__main__":
+    _example()

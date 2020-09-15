@@ -1,9 +1,6 @@
 '''
 This module defines the atom class, which is a class which contains very
 general descriptions of a single atom.
-
-Atoms act as dictionary types. Allowed dictionary values are defined in
-the ``MULTIPOLE_ANALYSIS_KEYS`` and ``PROTECTED_KEYS`` lists.
 '''
 try:
     from collections.abc import MutableMapping
@@ -14,11 +11,7 @@ from futile.Utils import write as safe_print
 #: Conversion between Atomic Units and Bohr
 AU_to_A = 0.52917721092
 #: A list of valid keys for describing a multipole.
-MULTIPOLE_ANALYSIS_KEYS = ['q0', 'q1', 'q2',
-                           'sigma', 'multipole character']
-#: A list of valid keys for describing an atom.
-PROTECTED_KEYS = MULTIPOLE_ANALYSIS_KEYS + \
-    ["frag"] + ["r", "units", 'force', 'velocity', 'link_atom']
+MULTIPOLE_ANALYSIS_KEYS = ['q0', 'q1', 'q2', 'sigma', 'multipole character']
 
 
 def nzion(sym):
@@ -73,7 +66,7 @@ def number_to_symbol(number):
     return [x for x in _atomic_number if _atomic_number[x] == number][0]
 
 
-_atomic_number = {"H": 1, "He": 2,
+_atomic_number = {"H": 1, "D": 1, "He": 2,
                   "Li": 3, "Be": 4, "B": 5, "C": 6,
                   "N": 7, "O": 8, "F": 9, "Ne": 10,
                   "Na": 11, "Mg": 12, "Al": 13, "Si": 14,
@@ -88,7 +81,7 @@ _atomic_number = {"H": 1, "He": 2,
                   "Ag": 47, "Cd": 48, "In": 49, "Sn": 50,
                   "Sb": 51, "Te": 52, "I": 53, "Xe": 54}
 
-_atomic_weight = {"H": 1.00794, "He": 4.003,
+_atomic_weight = {"H": 1.00794, "D": 2.0141, "He": 4.003,
                   "Li": 6.941, "Be": 9.012182, "B": 10.811,
                   "C": 12.0107, "N": 14.00674, "O": 15.9994,
                   "F": 18.9984032, "Ne": 20.1797, "Na": 22.989770,
@@ -106,12 +99,12 @@ _atomic_weight = {"H": 1.00794, "He": 4.003,
                   "In": 114.818, "Sn": 118.710, "Sb": 121.760, "Te": 127.60,
                   "I": 126.90447, "Xe": 131.29}
 
-_nzion = {"H":  1.0, "He": 2.0,
+_nzion = {"H":  1.0, "D":  1.0, "He": 2.0,
           "Li": 1.0, "Be": 2.0, "B":  3.0, "C":  4.0,
           "N": 5.0, "O": 6.0, "F":  7.0, "Ne": 8.0,
           "Na": 1.0, "Mg": 2.0, "Al": 3.0, "Si": 4.0,
           "P":  5.0, "S":  6.0, "Cl": 7.0, "Ar": 8.0,
-          "Cu": 11.0}
+          "Cu": 11.0, "Zn": 12.0, "Br": 7.0}
 
 
 class Atom(MutableMapping):
@@ -362,8 +355,8 @@ class Atom(MutableMapping):
         othercomp = Atom(other)
 
         # Compare Symbols
-        sym1 = self.sym
-        sym2 = othercomp.sym
+        sym1 = self.sym.title()
+        sym2 = othercomp.sym.title()
         if sym1 != sym2:
             return False
 
@@ -382,13 +375,15 @@ def _GetSymbol(atom):
       atom (dict): a dictionary describing the atom.
     Returns:
       (str): the symbol the atom.
+    Raises:
+       ValueError: atom with no symbol
     """
     ks = atom.keys()
     if 'sym' in ks:
         return atom['sym']
 
     for k in ks:
-        if k not in PROTECTED_KEYS and isinstance(atom[k], list):
+        if k.title() in _atomic_number and isinstance(atom[k], list):
             if len(atom[k]) == 3:
                 return k
 
@@ -402,7 +397,7 @@ def _IsAngstroem(units):
     Args:
       units: either a string, or an ``Atom``.
     """
-    if isinstance(units, Atom):
+    if hasattr(units, 'store'):
         check = units.store.get("units")
         if not check:
             return False
@@ -411,7 +406,7 @@ def _IsAngstroem(units):
     return check == "angstroem" or check == "angstroemd0"
 
 
-if __name__ == "__main__":
+def _example():
     """Test the atom module"""
     safe_print("Access the full data")
     test_atom = Atom({'r': [1.0, 0.0, 0.0], 'sym': "He", 'units': 'bohr'})
@@ -450,16 +445,6 @@ if __name__ == "__main__":
     safe_print(dict(test_atom))
     safe_print(test_atom.get_position('angstroem'))
 
-    safe_print("There is a protection to prevent you from deleting the")
-    safe_print("symbol of an atom from the dictionary.")
-    try:
-        del test_atom["frag"]
-        del test_atom["He"]
-    except ValueError as v:
-        safe_print(v)
-    safe_print(dict(test_atom))
-    safe_print()
-
     safe_print("But you can change the symbol if you are working with the")
     safe_print("other representation.")
     safe_print(dict(new_atom))
@@ -483,3 +468,7 @@ if __name__ == "__main__":
     safe_print(test_atom.get_position(units="angstroem"))
     safe_print(dict(test_atom))
     safe_print()
+
+
+if __name__ == "__main__":
+    _example()

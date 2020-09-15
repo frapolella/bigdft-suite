@@ -173,7 +173,7 @@ module multipole
 
 
     !> Calculate the external potential arising from the multipoles of the charge density
-    !! LG: this routine should nt be written like that. Too many conditional branches connected together.
+    !! LG: this routine should not be written like that. Too many conditional branches connected together.
     !! Difficult to read, to optimize, to debug and to maintain.
     subroutine potential_from_charge_multipoles(iproc, nproc, at, denspot, ep, &
                shift, &

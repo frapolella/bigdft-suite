@@ -35,7 +35,7 @@ module module_f_malloc
   character(len=*), parameter, public :: INFO_TYPE_KEY='Type'
   character(len=*), parameter, public :: INFO_ALIGNMENT_KEY='alignment'
   character(len=*), parameter, public :: INFO_SHARED_TYPE='SHARED'
-  
+
 
   type, public:: f_workspace
      integer(f_long) :: pos_r,pos_d,pos_i,pos_li,pos_l
@@ -175,8 +175,10 @@ module module_f_malloc
      module procedure f_malloc,f_malloci_simple,f_mallocli_simple!,f_malloc_li
      module procedure f_malloc_bounds,f_malloc_bound
      !here also the procedures for the copying of arrays have to be defined
+     module procedure f_malloc_b1,f_malloc_b2,f_malloc_b3
+     module procedure f_malloc_l1,f_malloc_l2,f_malloc_l3
      module procedure f_malloc_i2,f_malloc_d2
-     module procedure f_malloc_d1,f_malloc_i3, f_malloc_l3
+     module procedure f_malloc_d1,f_malloc_i3
      module procedure f_malloc_d3,f_malloc_d4,f_malloc_d5
      module procedure f_malloc_r1,f_malloc_r2,f_malloc_r3,f_malloc_r4
   end interface
@@ -372,7 +374,7 @@ contains
     real(f_double), dimension(:), pointer, intent(out) :: ptr
     ptr => heap
   end subroutine remap_bounds_d
-  
+
   !> the same routine but with shape
   subroutine remap_bounds_d2(lb,lu,heap,ptr)
     implicit none
@@ -423,7 +425,7 @@ contains
     integer(f_integer), dimension(:,:), pointer, intent(out) :: ptr
     ptr => heap
   end subroutine remap_bounds_i2
-  
+
 
 
   !---routines for low-level dynamic memory handling
@@ -862,6 +864,33 @@ contains
     include 'f_malloc-inc.f90'
   end function f_malloc_r1
 
+  function f_malloc_b1(src,lbounds,ubounds,id,routine_id,profile,info) result(m)
+    implicit none
+    logical(f_byte), dimension(:), intent(in) :: src
+    integer, dimension(:), intent(in), optional :: lbounds,ubounds
+    type(malloc_information_all) :: m
+    include 'f_malloc-base-inc.f90'
+    include 'f_malloc-inc.f90'
+  end function f_malloc_b1
+
+  function f_malloc_b2(src,lbounds,ubounds,id,routine_id,profile,info) result(m)
+    implicit none
+    logical(f_byte), dimension(:,:), intent(in) :: src
+    integer, dimension(:), intent(in), optional :: lbounds,ubounds
+    type(malloc_information_all) :: m
+    include 'f_malloc-base-inc.f90'
+    include 'f_malloc-inc.f90'
+  end function f_malloc_b2
+
+  function f_malloc_b3(src,lbounds,ubounds,id,routine_id,profile,info) result(m)
+    implicit none
+    logical(f_byte), dimension(:,:,:), intent(in) :: src
+    integer, dimension(:), intent(in), optional :: lbounds,ubounds
+    type(malloc_information_all) :: m
+    include 'f_malloc-base-inc.f90'
+    include 'f_malloc-inc.f90'
+  end function f_malloc_b3
+
   function f_malloc_r2(src,id,routine_id,lbounds,ubounds,profile,info) result(m)
     implicit none
     real, dimension(:,:), intent(in) :: src
@@ -906,6 +935,24 @@ contains
     include 'f_malloc-base-inc.f90'
     include 'f_malloc-inc.f90'
   end function f_malloc_i3
+
+  function f_malloc_l1(src,lbounds,ubounds,id,routine_id,profile,info) result(m)
+    implicit none
+    logical, dimension(:), intent(in) :: src
+    integer, dimension(:), intent(in), optional :: lbounds,ubounds
+    type(malloc_information_all) :: m
+    include 'f_malloc-base-inc.f90'
+    include 'f_malloc-inc.f90'
+  end function f_malloc_l1
+
+  function f_malloc_l2(src,lbounds,ubounds,id,routine_id,profile,info) result(m)
+    implicit none
+    logical, dimension(:,:), intent(in) :: src
+    integer, dimension(:), intent(in), optional :: lbounds,ubounds
+    type(malloc_information_all) :: m
+    include 'f_malloc-base-inc.f90'
+    include 'f_malloc-inc.f90'
+  end function f_malloc_l2
 
   function f_malloc_l3(src,id,routine_id,lbounds,ubounds,profile,info) result(m)
     implicit none

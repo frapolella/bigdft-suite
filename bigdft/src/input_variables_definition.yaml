@@ -236,6 +236,17 @@
      #Here follow two shortcuts for linear
      linear: 100
      linear_restart: 102
+   local_potential:
+     COMMENT: Path to the local potential
+     CONDITION:
+       MASTER_KEY: inputpsiid
+       WHEN:
+       - -1000
+       - -2
+       - -1
+       - 2
+       - 3
+     default: ''
    projection:
      COMMENT: Projector construction method
      DESCRIPTION: |
@@ -621,13 +632,6 @@
        - Yes
      RANGE: [1, 1000]
      default: 1
-   band_structure_filename:
-     COMMENT: Filename given the local potential for band structure calculations
-     CONDITION:
-       MASTER_KEY: bands
-       WHEN:
-       - Yes
-     default: ''
 
 #Geometry Optimisation  and ABINIT Molecular Dynamics parameters
  geopt:
@@ -1126,6 +1130,7 @@
        for values greater than 10, the density is mixed. A recommended option is Pulay mixing
        (7 or 17 for potential or charge mixing, respectively)
      EXCLUSIVE:
+       -2: Non self-consistent direct minization
        -1: Reserved, do not use it.
        0:  Direct minimization
        1:  Get the largest eigenvalue of the SCF cycle
@@ -1607,7 +1612,9 @@
          22: Wavelet and Interpolating Scaling Function (wavefunction), Fortran binary
          23: Wavelet and Interpolating Scaling Function (wavefunction), ETSF file format
      output_mat:
-       COMMENT: Output sparse matrices; 0 no output, 1 formatted sparse, 11 formatted dense, 21 formatted both
+       COMMENT: |
+         Output sparse matrices; 0 no output, 1 formatted sparse, 
+         11 formatted dense, 21 formatted both.
        DESCRIPTION: |
          Indicates how the support function matrices should be written to disk at the end of the run:
           *  0 => None
@@ -1627,6 +1634,7 @@
          2:  Fortran binary sparse
          12: Fortran binary dense
          22: Fortran binary sparse and dense
+         31: Matrix market format text.
          4:  MPI native binary sparse
      output_coeff:
        COMMENT: Output KS coefficients; 0 no output, 1 formatted output
@@ -1994,13 +2002,13 @@
          Indicates the method with which the density kernel is optimized:
          * DIRMIN => direct minimization
          * DIAG => diagonalization with density mixing
+         * NTPOLY => diagonalization using NTPoly.
          * FOE => Fermi Operator Expansion
-         * PEXSI => PEXSI library
        EXCLUSIVE:
          DIRMIN: direct minimization
          DIAG: diagonalization
+         NTPOLY: ntpoly library
          FOE: Fermi Operator Expansion
-         PEXSI: external PEXSI lbrary
        default: DIAG
      mixing_method:
        COMMENT: Quantity to be mixed
@@ -2137,43 +2145,6 @@
  ##       This value will be adjusted automatically if not chosen appropriately.
  ##     RANGE: [1.e-3,5.e-2]
  ##     default: 2.e-2
- ##   pexsi_npoles:
- ##     COMMENT: Number of poles used by PEXSI
- ##     DESCRIPTION: number of poles used by PEXSI to calculate the density kernel from the Hamiltonian and overlap matrices
- ##     default: 40
- ##     RANGE: [20,200]
- ##   pexsi_mumin:
- ##     COMMENT: Initial guess for the lower bound of the chemical potential used by PEXSI
- ##     DESCRIPTION: |
- ##       Initial guesss for the lower bound of the chemical potential (in hartree)
- ##       used by PEXSI, will be adjusted automatically later.
- ##     default: -1.0
- ##     RANGE: [-5.0,5.0]
- ##   pexsi_mumax:
- ##     COMMENT: Initial guess for the upper bound of the chemical potential used by PEXSI
- ##     DESCRIPTION: initial guesss for the upper bound of the chemical potential (in hartree) used by PEXSI, will be adjusted automatically later
- ##     default: 1.0
- ##     RANGE: [-5.0,5.0]
- ##   pexsi_mu:
- ##     COMMENT: Initial guess for the  chemical potential used by PEXSI
- ##     DESCRIPTION: initial guesss for the chemical potential (in hartree) used by PEXSI, will be adjusted automatically later
- ##     default: 0.5
- ##     RANGE: [-5.0,5.0]
- ##   pexsi_temperature:
- ##     COMMENT: Temperature used by PEXSI
- ##     DESCRIPTION: temperature (in atomic units) used by PEXSI
- ##     default: 1.e-3
- ##     RANGE: [0.0,1.0]
- ##   pexsi_tol_charge:
- ##     COMMENT: Charge tolerance used PEXSI
- ##     DESCRIPTION: tolerance on the number of electrons used by PEXSI
- ##     default: 1.e-3
- ##     RANGE: [1.e-10,1.0]
- ##   pexsi_np_sym_fact:
- ##     COMMENT: Number of tasks for the symbolic factorization used by PEXSI
- ##     DESCRIPTION: Number of tasks used for the symbolic factorization within PEXSI. Too large values can apparently decrease the performance
- ##     default: 16
- ##     RANGE: [1,10000]
 ---
 #here starts the document of possible profiles, that have to be evoked with the 'import' keyword
 linear_accurate:
@@ -2439,8 +2410,8 @@ linear:
      eval_range_foe: [-1.0, 1.0]
      fscale: 5.0e-2
  perf:
-   check_sumrho: 1
-   check_overlap: 1
+   check_sumrho: 0
+   check_overlap: 0
    experimental_mode: Yes
    calculate_KS_residue: No
    check_matrix_compression: No
@@ -2461,6 +2432,7 @@ linear:
    output_multipole_matrices: False
    charge_multipoles: 11
    check_multipoles: No
+   calc_dipole: True
  lin_basis:
    nit: 8
    idsx: 8 #LG: would'n be better to put, say, 4?
@@ -2503,6 +2475,7 @@ linear:
    Fe: {nbasis: 13, rloc: 8.0}
    Cu: {nbasis: 9, rloc: 7.0}
    W:  {nbasis: 9, rloc: 7.5}
+   Zn: {nbasis: 6, rloc: 8.0}
  ig_occupation:
    Fe:
      3s: 2.0
@@ -2520,6 +2493,9 @@ linear:
      6s: 2.0
      5d: 4.0
      6p: 0.0
+   Zn:
+     4s: 2.0
+     3d: 10.0
 
 
 linear_fragments:

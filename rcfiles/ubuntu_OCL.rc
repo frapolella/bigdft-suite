@@ -12,24 +12,8 @@ import os
 os.environ['BIGDFT_CONFIGURE_FLAGS']=env_configuration()
 #here follow the configuration instructions for the modules built
 #we specify the configurations for the modules to customize the options if needed
+autogenargs = env_configuration()
 module_autogenargs.update({
-   
-'libyaml': env_configuration(),
-   
-'futile': env_configuration(),
-   
-'atlab': env_configuration(),
-   
-'psolver': env_configuration(),
-   
-'chess': env_configuration(),
-   
-'libxc': env_configuration(),
-   
-'libABINIT': env_configuration(),
-   
-'GaIn': env_configuration(),
-   
 'bigdft': env_configuration()+" --with-gobject=yes ",
    
 'spred': env_configuration()+" --with-gobject=yes ",
@@ -40,4 +24,8 @@ module_autogenargs.update({
 
 'v_sim-dev': '--with-abinit --with-archives --with-openbabel --with-cube --without-strict-cflags'
    
+})
+
+module_cmakeargs.update({
+    'ntpoly': "-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER=mpif90 -DCMAKE_Fortran_FLAGS_RELEASE='-O2 -g -Wall -fbounds-check' -DBUILD_SHARED_LIBS=Yes"
 })

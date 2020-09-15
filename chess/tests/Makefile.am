@@ -12,34 +12,25 @@ OTHERS = overlap_ccs.txt \
 
 REFERENCES= driver_random.ref.yaml driver_foe.ref.yaml smatmul.ref.yaml
 
-#EXERCISE = Exercise/plot.gnuplot \
-#	Exercise/PS_Exercise.tex \
-#	Exercise/accF.pdf \
-#	Exercise/accS.pdf \
-#	Exercise/fandg.pdf \
-#	Exercise/PvsF.pdf \
-#	Exercise/rhoSpotS.pdf \
-#	Exercise/accP.pdf \
-#	Exercise/emepot.pdf \
-#	Exercise/rhoFpotF.pdf
-
 EXTRA_DIST =  tols.yaml $(OTHERS)
 
-check_PROGRAMS = driver_ccs driver_foe driver_single driver_random driver_eigenvalues smatmul small_programs
+check_PROGRAMS = driver_ccs driver_foe driver_single driver_random \
+                 driver_eigenvalues smatmul small_programs
 
-AM_FCFLAGS = -I. -I$(top_srcdir)/src -I$(top_builddir)/src @LIB_FUTILE_CFLAGS@ @MPI_INCLUDE@
+
+AM_FCFLAGS = -I. -I$(top_srcdir)/src -I$(top_builddir)/src \
+             @LIB_FUTILE_CFLAGS@ @MPI_INCLUDE@
 AM_LDFLAGS = -L$(top_builddir)/src
 if BUILD_DYNAMIC_LIBS
 AM_LDFLAGS += -Wl,-rpath=$(abs_top_builddir)/src -Wl,-rpath=$(DESTDIR)$(libdir)
-chess_library = $(top_builddir)/src/libCheSS-1.so.@CHESS_MINOR_VERSION@ @LIB_FUTILE_LIBS@
+chess_library = $(top_builddir)/src/libCheSS-1.so.@CHESS_MINOR_VERSION@ \
+                @LIB_FUTILE_LIBS@
 else
 chess_library = $(top_builddir)/src/libCheSS-1.a @LIB_CHESS_DEPS@
 endif
 
 driver_ccs_SOURCES = utilities.f90 driver_ccs.f90
 driver_ccs_LDADD = $(chess_library) @LINALG_LIBS@
-
-#driver_SOURCES = driver.f90
 
 driver_foe_SOURCES = utilities.f90 driver_foe.f90
 driver_foe_LDADD = $(chess_library) @LINALG_LIBS@
@@ -70,11 +61,7 @@ endif
 
 CLEANFILES = *.out.yaml *.report.yaml report_remarks *.mod time.yaml report
 
-check: regtest report #PS_Basics.out.yaml PS_Check.out.yaml PS_Check.ref.yaml tols.yaml report
-
-#test-random.report.yaml: $(srcdir)/driver_random.ref.yaml driver_random.out.yaml
-#	python $(pythondir)/fldiff_yaml.py \
-#		-r $< -d driver_random.out.yaml -t $(scrdir)/tols.yaml --output $@
+check: regtest report 
 
 regtest: driver_random driver_foe smatmul
 	python $(pythondir)/f_regtest.py --fldiff=$(pythondir)/fldiff_yaml.py \

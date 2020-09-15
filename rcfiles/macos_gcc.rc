@@ -8,7 +8,6 @@ conditions.add("testing")
 # List the module the this rcfile will build
 modules = ['spred', ]
 
-
 def env_configuration():
     '''
     Species the configure line for various autotools packages.
@@ -22,27 +21,23 @@ def env_configuration():
 
     return " ".join(['"' + x + '=' + y + '"' for x, y in env.items()])
 
+autogenargs = env_configuration()
+def ntpoly_configuration():
+    '''
+    For NTPoly we need to specify the cmake options.
+    '''
+    from os import getcwd, path
 
-module_autogenargs.update({
+    cmake_flags = {}
+    cmake_flags["CMAKE_Fortran_FLAGS_RELEASE"] = "-O2 -fopenmp -mtune=native"
+    cmake_flags["FORTRAN_ONLY"] = "YES"
+    cmake_flags["CMAKE_Fortran_COMPILER"] = "mpifort"
+    cmake_flags["CMAKE_PREFIX_PATH"] = path.join(getcwd(), "install")
 
-    'libyaml': env_configuration(),
+    return " ".join(['-D' + x + '="' + y + '"' for x, y in cmake_flags.items()])
 
-    'futile': env_configuration(),
 
-    'psolver': env_configuration(),
-
-    'chess': env_configuration(),
-
-    'libxc': env_configuration(),
-
-    'libABINIT': env_configuration(),
-
-    'GaIn': env_configuration(),
-
-    'bigdft': env_configuration(),
-
-    'spred': env_configuration(),
-
-    'atlab': env_configuration(),
-
+# For NTPoly
+module_cmakeargs.update({
+    'ntpoly': ntpoly_configuration()
 })

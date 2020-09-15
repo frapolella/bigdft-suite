@@ -21,7 +21,7 @@ end subroutine f_memcpy_i0
 subroutine f_memcpy_i1(dest,src)
   implicit none
   integer(f_integer), dimension(:), intent(inout) :: dest !<destination buffer
-  integer(f_integer), dimension(:), intent(in) :: src !<source buffer 
+  integer(f_integer), dimension(:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -32,7 +32,7 @@ end subroutine f_memcpy_i1
 subroutine f_memcpy_i2(dest,src)
   implicit none
   integer(f_integer), dimension(:,:), intent(inout) :: dest !<destination buffer
-  integer(f_integer), dimension(:,:), intent(in) :: src !<source buffer 
+  integer(f_integer), dimension(:,:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -43,7 +43,7 @@ end subroutine f_memcpy_i2
 subroutine f_memcpy_i3(dest,src)
   implicit none
   integer(f_integer), dimension(:,:,:), intent(inout) :: dest !<destination buffer
-  integer(f_integer), dimension(:,:,:), intent(in) :: src !<source buffer 
+  integer(f_integer), dimension(:,:,:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -66,7 +66,7 @@ end subroutine f_memcpy_i3
 subroutine f_memcpy_l1(dest,src)
   implicit none
   logical, dimension(:), intent(inout) :: dest !<destination buffer
-  logical, dimension(:), intent(in) :: src !<source buffer 
+  logical, dimension(:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -74,22 +74,68 @@ subroutine f_memcpy_l1(dest,src)
   include 'f_memcpy-base-inc.f90'
 end subroutine f_memcpy_l1
 
-subroutine f_memcpy_ll1(dest,src)
+subroutine f_memcpy_l2(dest,src)
   implicit none
-  logical(f_byte), dimension(:), intent(inout) :: dest !<destination buffer
-  logical(f_byte), dimension(:), intent(in) :: src !<source buffer 
+  logical, dimension(:,:), intent(inout) :: dest !<destination buffer
+  logical, dimension(:,:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
   ns=f_sizeof(src)
   include 'f_memcpy-base-inc.f90'
-end subroutine f_memcpy_ll1
+end subroutine f_memcpy_l2
+
+subroutine f_memcpy_l3(dest,src)
+  implicit none
+  logical, dimension(:,:,:), intent(inout) :: dest !<destination buffer
+  logical, dimension(:,:,:), intent(in) :: src !<source buffer
+  !local variables
+  integer(f_long) :: ns,nd
+  nd=f_sizeof(dest)
+  ns=f_sizeof(src)
+  include 'f_memcpy-base-inc.f90'
+end subroutine f_memcpy_l3
+
+
+subroutine f_memcpy_b1(dest,src)
+  implicit none
+  logical(f_byte), dimension(:), intent(inout) :: dest !<destination buffer
+  logical(f_byte), dimension(:), intent(in) :: src !<source buffer
+  !local variables
+  integer(f_long) :: ns,nd
+  nd=f_sizeof(dest)
+  ns=f_sizeof(src)
+  include 'f_memcpy-base-inc.f90'
+end subroutine f_memcpy_b1
+
+subroutine f_memcpy_b2(dest,src)
+  implicit none
+  logical(f_byte), dimension(:,:), intent(inout) :: dest !<destination buffer
+  logical(f_byte), dimension(:,:), intent(in) :: src !<source buffer
+  !local variables
+  integer(f_long) :: ns,nd
+  nd=f_sizeof(dest)
+  ns=f_sizeof(src)
+  include 'f_memcpy-base-inc.f90'
+end subroutine f_memcpy_b2
+
+subroutine f_memcpy_b3(dest,src)
+  implicit none
+  logical(f_byte), dimension(:,:,:), intent(inout) :: dest !<destination buffer
+  logical(f_byte), dimension(:,:,:), intent(in) :: src !<source buffer
+  !local variables
+  integer(f_long) :: ns,nd
+  nd=f_sizeof(dest)
+  ns=f_sizeof(src)
+  include 'f_memcpy-base-inc.f90'
+end subroutine f_memcpy_b3
+
 
 
 subroutine f_memcpy_li1(dest,src)
   implicit none
   integer(f_long), dimension(:), intent(inout) :: dest !<destination buffer
-  integer(f_long), dimension(:), intent(in) :: src !<source buffer 
+  integer(f_long), dimension(:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -100,7 +146,7 @@ end subroutine f_memcpy_li1
 subroutine f_memcpy_i1i2(dest,src)
   implicit none
   integer(f_integer), dimension(:,:), intent(inout) :: dest !<destination buffer
-  integer(f_integer), dimension(:), intent(in) :: src !<source buffer 
+  integer(f_integer), dimension(:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -111,7 +157,7 @@ end subroutine f_memcpy_i1i2
 subroutine f_memcpy_i1i3(dest,src)
   implicit none
   integer(f_integer), dimension(:), intent(inout) :: dest !<destination buffer
-  integer(f_integer), dimension(:,:,:), intent(in) :: src !<source buffer 
+  integer(f_integer), dimension(:,:,:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -122,7 +168,7 @@ end subroutine f_memcpy_i1i3
 subroutine f_memcpy_li1li2(dest,src)
   implicit none
   integer(f_long), dimension(:), intent(inout) :: dest !<destination buffer
-  integer(f_integer), dimension(:,:), intent(in) :: src !<source buffer 
+  integer(f_integer), dimension(:,:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -133,7 +179,7 @@ end subroutine f_memcpy_li1li2
 subroutine f_memcpy_i2i1(dest,src)
   implicit none
   integer(f_integer), dimension(:), intent(inout) :: dest !<destination buffer
-  integer(f_integer), dimension(:,:), intent(in) :: src !<source buffer 
+  integer(f_integer), dimension(:,:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -144,7 +190,7 @@ end subroutine f_memcpy_i2i1
 subroutine f_memcpy_i3i1(dest,src)
   implicit none
   integer(f_integer), dimension(:,:,:), intent(inout) :: dest !<destination buffer
-  integer(f_integer), dimension(:), intent(in) :: src !<source buffer 
+  integer(f_integer), dimension(:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -155,7 +201,7 @@ end subroutine f_memcpy_i3i1
 subroutine f_memcpy_li2li1(dest,src)
   implicit none
   integer(f_long), dimension(:,:), intent(inout) :: dest !<destination buffer
-  integer(f_long), dimension(:), intent(in) :: src !<source buffer 
+  integer(f_long), dimension(:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -166,7 +212,7 @@ end subroutine f_memcpy_li2li1
 subroutine f_memcpy_c1i1(dest,src)
   implicit none
   integer(f_integer), dimension(:), intent(inout) :: dest !<destination buffer
-  character, dimension(:), intent(in) :: src !<source buffer 
+  character, dimension(:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   external :: f_atoi
@@ -186,7 +232,7 @@ end subroutine f_memcpy_c1i1
 subroutine f_memcpy_c1li1(dest,src)
   implicit none
   integer(f_long), dimension(:), intent(inout) :: dest !<destination buffer
-  character, dimension(:), intent(in) :: src !<source buffer 
+  character, dimension(:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   external :: f_atoi
@@ -206,7 +252,7 @@ end subroutine f_memcpy_c1li1
 subroutine f_memcpy_c1l1(dest,src)
   implicit none
   integer(f_long), dimension(:), intent(inout) :: dest !<destination buffer
-  character, dimension(:), intent(in) :: src !<source buffer 
+  character, dimension(:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   external :: f_atoi
@@ -227,7 +273,7 @@ end subroutine f_memcpy_c1l1
 subroutine f_memcpy_c0i1(dest,src)
   implicit none
   integer(f_integer), dimension(:), intent(inout) :: dest !<destination buffer
-  character(len=*), intent(in) :: src !<source buffer 
+  character(len=*), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd,i
   external :: f_atoi
@@ -250,7 +296,7 @@ end subroutine f_memcpy_c0i1
 subroutine f_memcpy_c0li1(dest,src)
   implicit none
   integer(f_long), dimension(:), intent(inout) :: dest !<destination buffer
-  character(len=*), intent(in) :: src !<source buffer 
+  character(len=*), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd,i
   external :: f_atoi
@@ -274,7 +320,7 @@ end subroutine f_memcpy_c0li1
 subroutine f_memcpy_i1c1(dest,src)
   implicit none
   character, dimension(:), intent(inout) :: dest !<destination buffer
-  integer(f_integer), dimension(:), intent(in) :: src !<source buffer 
+  integer(f_integer), dimension(:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   external :: f_itoa
@@ -294,7 +340,7 @@ end subroutine f_memcpy_i1c1
 subroutine f_memcpy_li1c1(dest,src)
   implicit none
   character, dimension(:), intent(inout) :: dest !<destination buffer
-  integer(f_long), dimension(:), intent(in) :: src !<source buffer 
+  integer(f_long), dimension(:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   external :: f_itoa
@@ -340,7 +386,7 @@ end subroutine f_memcpy_d0
 subroutine f_memcpy_d1(dest,src)
   implicit none
   double precision, dimension(:), intent(inout) :: dest !<destination buffer
-  double precision, dimension(:), intent(in) :: src !<source buffer 
+  double precision, dimension(:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -351,7 +397,7 @@ end subroutine f_memcpy_d1
 subroutine f_memcpy_d2(dest,src)
   implicit none
   double precision, dimension(:,:), intent(inout) :: dest !<destination buffer
-  double precision, dimension(:,:), intent(in) :: src !<source buffer 
+  double precision, dimension(:,:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -362,7 +408,7 @@ end subroutine f_memcpy_d2
 subroutine f_memcpy_d3(dest,src)
   implicit none
   double precision, dimension(:,:,:), intent(inout) :: dest !<destination buffer
-  double precision, dimension(:,:,:), intent(in) :: src !<source buffer 
+  double precision, dimension(:,:,:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -373,7 +419,7 @@ end subroutine f_memcpy_d3
 subroutine f_memcpy_d4(dest,src)
   implicit none
   double precision, dimension(:,:,:,:), intent(inout) :: dest !<destination buffer
-  double precision, dimension(:,:,:,:), intent(in) :: src !<source buffer 
+  double precision, dimension(:,:,:,:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -384,7 +430,7 @@ end subroutine f_memcpy_d4
 subroutine f_memcpy_d6d3(dest,src)
   implicit none
   real(f_double), dimension(:,:,:), intent(inout) :: dest !<destination buffer
-  real(f_double), dimension(:,:,:,:,:,:), intent(in) :: src !<source buffer 
+  real(f_double), dimension(:,:,:,:,:,:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -395,7 +441,7 @@ end subroutine f_memcpy_d6d3
 subroutine f_memcpy_d2d3(dest,src)
   implicit none
   real(f_double), dimension(:,:,:), intent(inout) :: dest !<destination buffer
-  real(f_double), dimension(:,:), intent(in) :: src !<source buffer 
+  real(f_double), dimension(:,:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -423,8 +469,8 @@ subroutine f_memcpy_d1d0(dest,src,n)
   double precision, dimension(:), intent(in) :: src !<source buffer address
   !local variables
   integer(f_long) :: ns,nd
-  ns=n*kind(src) 
-  nd=f_sizeof(src) !inverted 
+  ns=n*kind(src)
+  nd=f_sizeof(src) !inverted
   include 'f_memcpy-base-inc.f90'
 end subroutine f_memcpy_d1d0
 
@@ -555,7 +601,7 @@ end subroutine f_memcpy_li2li0
 subroutine f_memcpy_d1d2(dest,src)
   implicit none
   double precision, dimension(:,:), intent(inout) :: dest !<destination buffer
-  double precision, dimension(:), intent(in) :: src !<source buffer 
+  double precision, dimension(:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -566,7 +612,7 @@ end subroutine f_memcpy_d1d2
 subroutine f_memcpy_d1d3(dest,src)
   implicit none
   double precision, dimension(:), intent(inout) :: dest !<destination buffer
-  double precision, dimension(:,:,:), intent(in) :: src !<source buffer 
+  double precision, dimension(:,:,:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -577,7 +623,7 @@ end subroutine f_memcpy_d1d3
 subroutine f_memcpy_d3d2(dest,src)
   implicit none
   double precision, dimension(:,:), intent(inout) :: dest !<destination buffer
-  double precision, dimension(:,:,:), intent(in) :: src !<source buffer 
+  double precision, dimension(:,:,:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -588,7 +634,7 @@ end subroutine f_memcpy_d3d2
 subroutine f_memcpy_d2d1(dest,src)
   implicit none
   double precision, dimension(:), intent(inout) :: dest !<destination buffer
-  double precision, dimension(:,:), intent(in) :: src !<source buffer 
+  double precision, dimension(:,:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -620,6 +666,19 @@ subroutine f_memcpy_l0(dest,src,n)
   include 'f_memcpy-base-inc.f90'
 end subroutine f_memcpy_l0
 
+subroutine f_memcpy_b0(dest,src,n)
+  implicit none
+  integer, intent(in) :: n !<nelems
+  logical(f_byte) :: dest !<destination buffer address
+  logical(f_byte) :: src !<source buffer address
+  !local variables
+  integer(f_long) :: ns,nd
+  ns=n*kind(src)
+  nd=n*kind(dest)
+  include 'f_memcpy-base-inc.f90'
+end subroutine f_memcpy_b0
+
+
 subroutine f_memcpy_l0l1(dest,src,n)
   implicit none
   integer, intent(in) :: n !<nelems
@@ -632,10 +691,71 @@ subroutine f_memcpy_l0l1(dest,src,n)
   include 'f_memcpy-base-inc.f90'
 end subroutine f_memcpy_l0l1
 
+subroutine f_memcpy_l0l2(dest,src,n)
+  implicit none
+  integer, intent(in) :: n !<nelems
+  logical, dimension(:,:), intent(inout) :: dest !<destination buffer address
+  logical :: src !<source buffer address
+  !local variables
+  integer(f_long) :: ns,nd
+  nd=f_sizeof(dest)
+  ns=n*kind(src)
+  include 'f_memcpy-base-inc.f90'
+end subroutine f_memcpy_l0l2
+
+subroutine f_memcpy_l0l3(dest,src,n)
+  implicit none
+  integer, intent(in) :: n !<nelems
+  logical, dimension(:,:,:), intent(inout) :: dest !<destination buffer address
+  logical :: src !<source buffer address
+  !local variables
+  integer(f_long) :: ns,nd
+  nd=f_sizeof(dest)
+  ns=n*kind(src)
+  include 'f_memcpy-base-inc.f90'
+end subroutine f_memcpy_l0l3
+
+subroutine f_memcpy_b0b1(dest,src,n)
+  implicit none
+  integer, intent(in) :: n !<nelems
+  logical(f_byte), dimension(:), intent(inout) :: dest !<destination buffer address
+  logical(f_byte) :: src !<source buffer address
+  !local variables
+  integer(f_long) :: ns,nd
+  nd=f_sizeof(dest)
+  ns=n*kind(src)
+  include 'f_memcpy-base-inc.f90'
+end subroutine f_memcpy_b0b1
+
+subroutine f_memcpy_b0b2(dest,src,n)
+  implicit none
+  integer, intent(in) :: n !<nelems
+  logical(f_byte), dimension(:,:), intent(inout) :: dest !<destination buffer address
+  logical(f_byte) :: src !<source buffer address
+  !local variables
+  integer(f_long) :: ns,nd
+  nd=f_sizeof(dest)
+  ns=n*kind(src)
+  include 'f_memcpy-base-inc.f90'
+end subroutine f_memcpy_b0b2
+
+subroutine f_memcpy_b0b3(dest,src,n)
+  implicit none
+  integer, intent(in) :: n !<nelems
+  logical(f_byte), dimension(:,:,:), intent(inout) :: dest !<destination buffer address
+  logical(f_byte) :: src !<source buffer address
+  !local variables
+  integer(f_long) :: ns,nd
+  nd=f_sizeof(dest)
+  ns=n*kind(src)
+  include 'f_memcpy-base-inc.f90'
+end subroutine f_memcpy_b0b3
+
+
 subroutine f_memcpy_z2(dest,src)
   implicit none
   complex(f_double), dimension(:,:), intent(inout) :: dest !<destination buffer
-  complex(f_double), dimension(:,:), intent(in) :: src !<source buffer 
+  complex(f_double), dimension(:,:), intent(in) :: src !<source buffer
   !local variables
   integer(f_long) :: ns,nd
   nd=f_sizeof(dest)
@@ -774,7 +894,7 @@ end function f_maxdiff_c0li1
 function f_maxdiff_d2d3(a,b,n) result(maxdiff)
   use f_utils, only: f_diff
   implicit none
-  double precision, dimension(:,:), intent(in) :: a 
+  double precision, dimension(:,:), intent(in) :: a
   double precision, dimension(:,:,:), intent(in) :: b
   double precision :: maxdiff
   integer, intent(in), optional :: n
@@ -788,7 +908,7 @@ end function f_maxdiff_d2d3
 function f_maxdiff_d2d1(a,b,n) result(maxdiff)
   use f_utils, only: f_diff
   implicit none
-  double precision, dimension(:,:), intent(in) :: a 
+  double precision, dimension(:,:), intent(in) :: a
   double precision, dimension(:), intent(in) :: b
   double precision :: maxdiff
   integer, intent(in), optional :: n
@@ -802,7 +922,7 @@ end function f_maxdiff_d2d1
 function f_maxdiff_d3d1(a,b,n) result(maxdiff)
   use f_utils, only: f_diff
   implicit none
-  double precision, dimension(:,:,:), intent(in) :: a 
+  double precision, dimension(:,:,:), intent(in) :: a
   double precision, dimension(:), intent(in) :: b
   double precision :: maxdiff
   integer, intent(in), optional :: n
@@ -816,7 +936,7 @@ end function f_maxdiff_d3d1
 function f_maxdiff_d0d1(a,b,n) result(maxdiff)
   use f_utils, only: f_diff
   implicit none
-  double precision, intent(inout) :: a 
+  double precision, intent(inout) :: a
   double precision, dimension(:), intent(in) :: b
   double precision :: maxdiff
   integer, intent(in), optional :: n
@@ -830,7 +950,7 @@ end function f_maxdiff_d0d1
 function f_maxdiff_d1d2(a,b,n) result(maxdiff)
   use f_utils, only: f_diff
   implicit none
-  double precision, dimension(:), intent(in) :: a 
+  double precision, dimension(:), intent(in) :: a
   double precision, dimension(:,:), intent(in) :: b
   double precision :: maxdiff
   integer, intent(in), optional :: n
@@ -843,7 +963,7 @@ end function f_maxdiff_d1d2
 function f_maxdiff_d2(a,b,n) result(maxdiff)
   use f_utils, only: f_diff
   implicit none
-  double precision, dimension(:,:), intent(in) :: a 
+  double precision, dimension(:,:), intent(in) :: a
   double precision, dimension(:,:), intent(in) :: b
   double precision :: maxdiff
   integer, intent(in), optional :: n
@@ -856,7 +976,7 @@ end function f_maxdiff_d2
 function f_maxdiff_d1(a,b,n) result(maxdiff)
   use f_utils, only: f_diff
   implicit none
-  double precision, dimension(:), intent(in) :: a 
+  double precision, dimension(:), intent(in) :: a
   double precision, dimension(:), intent(in) :: b
   double precision :: maxdiff
   integer, intent(in), optional :: n
@@ -870,7 +990,7 @@ end function f_maxdiff_d1
 function f_maxdiff_i2i1(a,b,n) result(maxdiff)
   use f_utils, only: f_diff
   implicit none
-  integer(f_integer), dimension(:,:), intent(in) :: a 
+  integer(f_integer), dimension(:,:), intent(in) :: a
   integer(f_integer), dimension(:), intent(in) :: b
   integer(f_integer) :: maxdiff
   integer, intent(in), optional :: n
@@ -883,7 +1003,7 @@ end function f_maxdiff_i2i1
 function f_maxdiff_i3i1(a,b,n) result(maxdiff)
   use f_utils, only: f_diff
   implicit none
-  integer(f_integer), dimension(:,:,:), intent(in) :: a 
+  integer(f_integer), dimension(:,:,:), intent(in) :: a
   integer(f_integer), dimension(:), intent(in) :: b
   integer(f_integer) :: maxdiff
   integer, intent(in), optional :: n
@@ -896,7 +1016,7 @@ end function f_maxdiff_i3i1
 function f_maxdiff_li2li1(a,b,n) result(maxdiff)
   use f_utils, only: f_diff
   implicit none
-  integer(f_long), dimension(:,:), intent(in) :: a 
+  integer(f_long), dimension(:,:), intent(in) :: a
   integer(f_long), dimension(:), intent(in) :: b
   integer(f_long) :: maxdiff
   integer, intent(in), optional :: n
@@ -909,7 +1029,7 @@ end function f_maxdiff_li2li1
 function f_maxdiff_i2(a,b,n) result(maxdiff)
   use f_utils, only: f_diff
   implicit none
-  integer(f_integer), dimension(:,:), intent(in) :: a 
+  integer(f_integer), dimension(:,:), intent(in) :: a
   integer(f_integer), dimension(:,:), intent(in) :: b
   integer(f_integer) :: maxdiff
   integer, intent(in), optional :: n
@@ -922,7 +1042,7 @@ end function f_maxdiff_i2
 function f_maxdiff_i1(a,b,n) result(maxdiff)
   use f_utils, only: f_diff
   implicit none
-  integer(f_integer), dimension(:), intent(in) :: a 
+  integer(f_integer), dimension(:), intent(in) :: a
   integer(f_integer), dimension(:), intent(in) :: b
   integer(f_integer) :: maxdiff
   integer, intent(in), optional :: n
@@ -935,7 +1055,7 @@ end function f_maxdiff_i1
 function f_maxdiff_li1(a,b,n) result(maxdiff)
   use f_utils, only: f_diff
   implicit none
-  integer(f_long), dimension(:), intent(in) :: a 
+  integer(f_long), dimension(:), intent(in) :: a
   integer(f_long), dimension(:), intent(in) :: b
   integer(f_long) :: maxdiff
   integer, intent(in), optional :: n
@@ -948,7 +1068,7 @@ end function f_maxdiff_li1
 function f_maxdiff_i1i2(a,b,n) result(maxdiff)
   use f_utils, only: f_diff
   implicit none
-  integer(f_integer), dimension(:), intent(in) :: a 
+  integer(f_integer), dimension(:), intent(in) :: a
   integer(f_integer), dimension(:,:), intent(in) :: b
   integer(f_integer) :: maxdiff
   integer, intent(in), optional :: n
@@ -961,7 +1081,7 @@ end function f_maxdiff_i1i2
 function f_maxdiff_li1li2(a,b,n) result(maxdiff)
   use f_utils, only: f_diff
   implicit none
-  integer(f_long), dimension(:), intent(in) :: a 
+  integer(f_long), dimension(:), intent(in) :: a
   integer(f_long), dimension(:,:), intent(in) :: b
   integer(f_long) :: maxdiff
   integer, intent(in), optional :: n
@@ -975,7 +1095,7 @@ end function f_maxdiff_li1li2
 function f_maxdiff_li0li1(a,b,n) result(maxdiff)
   use f_utils, only: f_diff
   implicit none
-  integer(f_long), intent(inout) :: a 
+  integer(f_long), intent(inout) :: a
   integer(f_long), dimension(:), intent(in) :: b
   integer(f_long) :: maxdiff
   integer, intent(in), optional :: n
@@ -989,7 +1109,7 @@ end function f_maxdiff_li0li1
 function f_maxdiff_i0i1(a,b,n) result(maxdiff)
   use f_utils, only: f_diff
   implicit none
-  integer(f_integer), intent(inout) :: a 
+  integer(f_integer), intent(inout) :: a
   integer(f_integer), dimension(:), intent(in) :: b
   integer(f_integer) :: maxdiff
   integer, intent(in), optional :: n
@@ -999,4 +1119,3 @@ function f_maxdiff_i0i1(a,b,n) result(maxdiff)
   ns=f_sizeof(b)
   include 'f_maxdiff-base-inc.f90'
 end function f_maxdiff_i0i1
-

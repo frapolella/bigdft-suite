@@ -238,19 +238,6 @@
      blocksize_pdgemm                  : -8 #     SCALAPACK linear scaling blocksize for matrix matrix multiplication
      maxproc_pdsyev                    : 4 #      SCALAPACK linear scaling max num procs
      maxproc_pdgemm                    : 4 #      SCALAPACK linear scaling max num procs
-   pexsi:
-     pexsi_npoles                      : 40 #     Number of poles used by PEXSI
-     pexsi_nproc_per_pole              : 1 #      Number of processes used per pole by PEXSI
-     pexsi_mumin                       : -1.0 #   Initial guess for the lower bound of the chemical potential used by PEXSI
-     pexsi_mumax                       : 1.0 #    Initial guess for the upper bound of the chemical potential used by PEXSI
-     pexsi_mu                          : 0.5 #    Initial guess for the  chemical potential used by PEXSI
-     pexsi_temperature                 : 1.e-3 #  Temperature used by PEXSI
-     pexsi_tol_charge                  : 1.e-3 #  Charge tolerance used PEXSI
-     pexsi_np_sym_fact                 : 16 #     Number of tasks for the symbolic factorization used by PEXSI
-     pexsi_DeltaE                      : 10.0 #   Upper bound for the spectral radius of S^-1H (in hartree?) used by PEXSI
-     pexsi_do_inertia_count            : yes #    Decides whether PEXSI should use the inertia count at each iteration
-     pexsi_max_iter                    : 10 #     Maximal number of PEXSI iterations
-     pexsi_verbosity                   : 0 #      Verbosity level of the PEXSI solver
  kpt:
    method                              : manual # K-point sampling method
    kpt: #                                         Kpt coordinates
@@ -615,7 +602,7 @@
      MPI tasks                         :  1
      Summing up ionic density          :  Yes
      Integral of the density in the nonvacuum region:  0.1628252169315616
-     Embedded PSolver, Preconditioned Conjugate Gradient Method:
+     Embedded PSolver - Preconditioned Conjugate Gradient Method:
      - Iteration quality: {iter:  1, res:  4.38510091099812965E-03}
      - Iteration quality: {iter:  2, res:  6.26814761210374091E-04}
      - Iteration quality: {iter:  3, res:  2.18710204746045203E-04}
@@ -624,7 +611,7 @@
      Cavitation energy                 :  8.132730344063404E-003
      Repulsion energy                  : -2.4850009384638177E-003
      Dispersion energy                 : -2.5920681055297021E-003
-     Non-eletrostatic energy           :  3.0556613000698846E-003
+     Non-electrostatic energy           :  3.0556613000698846E-003
    Energies: {Ekin:  1.32300931927E+01, Epot: -1.87057314984E+01, Enl:  1.40413248096E+00, 
                 EH: -2.77370071965E+01,  EXC: -5.22555224881E+00, EvXC: -5.59447172843E+00}
    EKS                                 : -1.76962504196063080E+01
@@ -641,7 +628,7 @@
  Poisson Solver: {BC: Free, Box:  [  147,  147,  161 ], MPI tasks:  1, 
        Summing up ionic density:  Yes, 
  Integral of the density in the nonvacuum region:  0.171469546156866, 
- Embedded PSolver, Preconditioned Conjugate Gradient Method: [
+ Embedded PSolver - Preconditioned Conjugate Gradient Method: [
 Iteration quality: {iter:  1, res:  6.87749394957669954E-03}, 
 Iteration quality: {iter:  2, res:  1.08580439818158504E-03}, 
 Iteration quality: {iter:  3, res:  6.67019212865371195E-04}, 
@@ -650,7 +637,7 @@ Iteration quality: {iter:  5, res:  8.34713629507803526E-05}],
         Cavitation energy:  8.132730344063404E-003, 
          Repulsion energy: -2.4850009384638177E-003, 
         Dispersion energy: -2.5920681055297021E-003, 
-  Non-eletrostatic energy:  3.0556613000698846E-003}, Hamiltonian Applied:  Yes, 
+  Non-electrostatic energy:  3.0556613000698846E-003}, Hamiltonian Applied:  Yes, 
           Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  1.44132143351E+01, Epot: -1.86564247321E+01, Enl:  1.27505748594E+00, 
               EH: -2.63066823428E+01,  EXC: -5.46390910579E+00, EvXC: -5.88771651054E+00}, 
@@ -661,7 +648,7 @@ Iteration quality: {iter:  5, res:  8.34713629507803526E-05}],
  Poisson Solver: {BC: Free, Box:  [  147,  147,  161 ], MPI tasks:  1, 
        Summing up ionic density:  Yes, 
  Integral of the density in the nonvacuum region:  0.2642071878067543, 
- Embedded PSolver, Preconditioned Conjugate Gradient Method: [
+ Embedded PSolver - Preconditioned Conjugate Gradient Method: [
 Iteration quality: {iter:  1, res:  2.53262731349564998E-03}, 
 Iteration quality: {iter:  2, res:  1.03821217599311803E-03}, 
 Iteration quality: {iter:  3, res:  1.71787362843632839E-04}, 
@@ -670,7 +657,7 @@ Iteration quality: {iter:  5, res:  3.99145578042558739E-05}],
         Cavitation energy:  8.132730344063404E-003, 
          Repulsion energy: -2.4850009384638177E-003, 
         Dispersion energy: -2.5920681055297021E-003, 
-  Non-eletrostatic energy:  3.0556613000698846E-003}, Hamiltonian Applied:  Yes, 
+  Non-electrostatic energy:  3.0556613000698846E-003}, Hamiltonian Applied:  Yes, 
  iter:  2, EKS: -1.80877084629623610E+01, gnrm:  2.39E-01, D: -1.19E-01,  #FINAL
  Energies: {Ekin:  1.33872505962E+01, Epot: -1.86203942925E+01, Enl:  1.14410357562E+00, 
               EH: -2.73647717953E+01,  EXC: -5.24183554214E+00, EvXC: -5.60906667545E+00, 
@@ -688,7 +675,7 @@ Iteration quality: {iter:  5, res:  3.99145578042558739E-05}],
    MPI tasks                           :  1
    Summing up ionic density            :  Yes
    Integral of the density in the nonvacuum region:  0.2642071878067544
-   Embedded PSolver, Preconditioned Conjugate Gradient Method:
+   Embedded PSolver - Preconditioned Conjugate Gradient Method:
    - Iteration quality: {iter:  1, res:  1.29206772189599273E-04}
    - Iteration quality: {iter:  2, res:  1.75678524647114606E-05}
    - Iteration quality: {iter:  3, res:  8.46331339142293531E-06}
@@ -697,7 +684,7 @@ Iteration quality: {iter:  5, res:  3.99145578042558739E-05}],
    Cavitation energy                   :  8.132730344063404E-003
    Repulsion energy                    : -2.4850009384638177E-003
    Dispersion energy                   : -2.5920681055297021E-003
-   Non-eletrostatic energy             :  3.0556613000698846E-003
+   Non-electrostatic energy             :  3.0556613000698846E-003
  Multipole analysis origin             :  [  1.16E+01,  1.244311E+01,  1.300000E+01 ]
  Electric Dipole Moment (AU):
    P vector                            :  [  3.069E-03, -1.2405E+00, -4.3764E-02 ]

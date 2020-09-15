@@ -30,18 +30,6 @@
    betax                               : -1000.0
    Guess for Fermi energy              :  0.0
    Maximal polynomial degree           :  5000
-   PEXSI number of poles               :  40
-   PEXSI number of procs per poles     :  1
-   PEXSI mu min                        : -1.0
-   PEXSI mu max                        :  1.0
-   PEXSI mu                            :  0.0
-   PEXSI Delta E                       :  10.0
-   PEXSI temperature                   :  1.0E-003
-   PEXSI charge tolerance              :  1.0E-003
-   PEXSI number of procs for symbolic factorization:  16
-   PEXSI do inertia count              :  Yes
-   PEXSI max number of iterations      :  10
-   PEXSI vernosity level               :  1
    Do a check with cubic scaling (Sca)LAPACK:  Yes
    Accuracy of Chebyshev fit for FOE   :  1.0000000000000001E-005
    Accuracy of Chebyshev fit for ICE   :  1.0E-008

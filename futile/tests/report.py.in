@@ -28,19 +28,6 @@ re_time = re.compile("-- time[ ]+([0-9.]+)")
 # path of the script
 path = "@abs_srcdir@"
 
-
-def callback(pattern,dirname,names):
-    "Return the files given by the pattern"
-    for name in names:
-        if fnmatch.fnmatch(name,pattern):
-            files.append(os.path.join(dirname,name))
-
-def yaml_callback(pattern,dirname,names):
-    "Return the files given by the pattern"
-    for name in names:
-        if fnmatch.fnmatch(name,pattern):
-            yaml_files.append(os.path.join(dirname,name))
-
 class Pouet:
     """Class used to define options in order to hightlight the YAML output by mean of yaml_hl"""
     def __init__(self, config="yaml_hl.cfg", input="report_input"):
@@ -67,17 +54,23 @@ def highlight_iftty(yaml_tree):
     if os.isatty(hl.output.fileno()):
         hl.highlight()
     else:
-        hl.output.write(hl.input.read().encode('utf-8'))
+        hl.output.write(hl.input.read())
 
 #List of files
 files = []
-os.path.walk(".",callback,"*.report")
+for root, dirs, dirfiles in os.walk("."):
+    for file in dirfiles:
+        if file.endswith(".report"):
+            files.append(os.path.join(root,file))
 #Sort files
 files.sort()
 
 #List of files (yaml case)
 yaml_files = []
-os.path.walk(".",yaml_callback,"*.report.yaml")
+for root, dirs, dirfiles in os.walk("."):
+    for file in dirfiles:
+        if file.endswith(".report.yaml"):
+            yaml_files.append(os.path.join(root,file))
 #Sort files
 yaml_files.sort()
 
@@ -185,7 +178,7 @@ for file in yaml_files:
         thedoc=-2
         #assume that the second dictionary has only one key (which is loong and tedious to remember)
         if sugg_key is None:
-            sugg_key=documents[-1].keys()[0]
+            sugg_key=list(documents[-1].keys())[0]
             suggestions[sugg_key]={}
         suggestions[sugg_key].update(documents[-1][sugg_key])
     try:

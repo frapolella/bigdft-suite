@@ -236,19 +236,6 @@
      blocksize_pdgemm                  : -8 #     SCALAPACK linear scaling blocksize for matrix matrix multiplication
      maxproc_pdsyev                    : 4 #      SCALAPACK linear scaling max num procs
      maxproc_pdgemm                    : 4 #      SCALAPACK linear scaling max num procs
-   pexsi:
-     pexsi_npoles                      : 40 #     Number of poles used by PEXSI
-     pexsi_nproc_per_pole              : 1 #      Number of processes used per pole by PEXSI
-     pexsi_mumin                       : -1.0 #   Initial guess for the lower bound of the chemical potential used by PEXSI
-     pexsi_mumax                       : 1.0 #    Initial guess for the upper bound of the chemical potential used by PEXSI
-     pexsi_mu                          : 0.5 #    Initial guess for the  chemical potential used by PEXSI
-     pexsi_temperature                 : 1.e-3 #  Temperature used by PEXSI
-     pexsi_tol_charge                  : 1.e-3 #  Charge tolerance used PEXSI
-     pexsi_np_sym_fact                 : 16 #     Number of tasks for the symbolic factorization used by PEXSI
-     pexsi_DeltaE                      : 10.0 #   Upper bound for the spectral radius of S^-1H (in hartree?) used by PEXSI
-     pexsi_do_inertia_count            : yes #    Decides whether PEXSI should use the inertia count at each iteration
-     pexsi_max_iter                    : 10 #     Maximal number of PEXSI iterations
-     pexsi_verbosity                   : 0 #      Verbosity level of the PEXSI solver
  kpt:
    method                              : manual # K-point sampling method
    kpt: #                                         Kpt coordinates
@@ -619,7 +606,7 @@
      Cavitation energy                 :  8.5296601305191698E-003
      Repulsion energy                  : -2.6062850398808576E-003
      Dispersion energy                 : -2.7526995909835932E-003
-     Non-eletrostatic energy           :  3.1706754996547203E-003
+     Non-electrostatic energy           :  3.1706754996547203E-003
    Energies: {Ekin:  1.32300931927E+01, Epot: -1.87566868756E+01, Enl:  1.40413248096E+00, 
                 EH: -2.77892152895E+01,  EXC: -5.22555224881E+00, EvXC: -5.59447172843E+00}
    EKS                                 : -1.76949977037572523E+01
@@ -645,7 +632,7 @@ Iteration quality: {iter:  6, res:  1.24344869050470178E-04}],
         Cavitation energy:  8.6828092861013541E-003, 
          Repulsion energy: -2.6530806151976358E-003, 
         Dispersion energy: -2.8488345236832445E-003, 
-  Non-eletrostatic energy:  3.1808941472204742E-003}, Hamiltonian Applied:  Yes, 
+  Non-electrostatic energy:  3.1808941472204742E-003}, Hamiltonian Applied:  Yes, 
           Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  1.44132331864E+01, Epot: -1.85231740999E+01, Enl:  1.27503906121E+00, 
               EH: -2.61933487791E+01,  EXC: -5.46390747648E+00, EvXC: -5.88771403627E+00}, 
@@ -665,7 +652,7 @@ Iteration quality: {iter:  6, res:  3.82819885038982783E-05}],
         Cavitation energy:  9.2872720268272878E-003, 
          Repulsion energy: -2.8377775637527824E-003, 
         Dispersion energy: -3.1661464701222366E-003, 
-  Non-eletrostatic energy:  3.2833479929522701E-003}, Hamiltonian Applied:  Yes, 
+  Non-electrostatic energy:  3.2833479929522701E-003}, Hamiltonian Applied:  Yes, 
  iter:  2, EKS: -1.80769873989594458E+01, gnrm:  2.43E-01, D: -1.29E-01,  #FINAL
  Energies: {Ekin:  1.35267600635E+01, Epot: -1.85486011671E+01, Enl:  1.14925507854E+00, 
               EH: -2.71493972069E+01,  EXC: -5.27588866041E+00, EvXC: -5.65276135045E+00, 
@@ -693,7 +680,7 @@ Iteration quality: {iter:  6, res:  3.82819885038982783E-05}],
    Cavitation energy                   :  9.2872720268272878E-003
    Repulsion energy                    : -2.8377775637527824E-003
    Dispersion energy                   : -3.1661464701222366E-003
-   Non-eletrostatic energy             :  3.2833479929522701E-003
+   Non-electrostatic energy             :  3.2833479929522701E-003
  Multipole analysis origin             :  [  1.16E+01,  1.244311E+01,  1.300000E+01 ]
  Electric Dipole Moment (AU):
    P vector                            :  [  4.272E-03, -1.1939E+00,  2.9510E-03 ]

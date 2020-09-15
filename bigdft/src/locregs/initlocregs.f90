@@ -1780,15 +1780,14 @@ subroutine fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,  &
 
   ! MPI parallelization over the atoms, ony if there are many atoms.
   ! Maybe 200 is too low, but in this way there is a test for this feature.
-  !! LR: commenting this since we don't have mpiallred available for f_byte
-  !!if (nat>2000) then
-  !!   call distribute_on_tasks(nat, bigdft_mpi%iproc, bigdft_mpi%nproc, natp, isat)
-  !!   parallel = .true.
-  !!else
+  if (nat>2000) then
+     call distribute_on_tasks(nat, bigdft_mpi%iproc, bigdft_mpi%nproc, natp, isat)
+     parallel = .true.
+  else
      natp = nat
      isat = 0
      parallel = .false.
-  !!end if
+  end if
 
 !  logrid_tmp=.false.
 
@@ -1929,10 +1928,9 @@ subroutine fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,  &
 !!$        !$omp end parallel
   enddo
 
-  !! LR: commenting this since we don't have mpiallred available for f_byte
-  !!if (parallel) then
-  !!   call fmpi_allreduce(logrid,FMPI_LOR, comm=bigdft_mpi%mpi_comm)
-  !!end if
+  if (parallel) then
+     call fmpi_allreduce(logrid,FMPI_BOR, comm=bigdft_mpi%mpi_comm)
+  end if
 
 !!$  print *,'count',count(logrid .neqv. logrid_tmp)
 !!$

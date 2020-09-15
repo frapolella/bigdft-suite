@@ -43,7 +43,9 @@ BUILTIN = {
                PRINT: "Dipole (AU)"},
     'electrostatic_multipoles': {PATH: [['Multipole coefficients']]},
     'energy': {PATH: [["Last Iteration", "FKS"], ["Last Iteration", "EKS"],
-                      ["Energy (Hartree)"]],
+                      ["Energy (Hartree)"],
+                      ['Ground State Optimization', -1,
+                       'self consistency summary', -1, 'energy']],
                PRINT: "Energy", GLOBAL: False},
     'evals': {PATH: [["Complete list of energy eigenvalues"],
                      ["Ground State Optimization", -1, "Orbitals"],
@@ -96,9 +98,39 @@ def get_logs(files):
     Return a list of loaded logfiles from files, which is a list
     of paths leading to logfiles.
 
+    Args:
+
     :param files: List of filenames indicating the logfiles
     :returns: List of Logfile instances associated to filename
     """
+    # if dictionary is not None:
+    #     # Read the dictionary or a list of dictionaries or from a generator
+    #     # Need to return a list
+    #     dicts = [dictionary] if isinstance(dictionary, dict) else [
+    #         d for d in dictionary]
+    # else if arch is not None:
+    #     dicts = YamlIO.load(archive=arch, member=member, safe_mode=True,
+    #                         doc_lists=True)
+    #
+    # if arch:
+    #     # An archive is detected
+    #     import tarfile
+    #     from futile import YamlIO
+    #     tar = tarfile.open(arch)
+    #     members = [tar.getmember(member)] if member else tar.getmembers()
+    #     # print members
+    #     for memb in members:
+    #         f = tar.extractfile(memb)
+    #         dicts += YamlIO.load(stream=f.read())
+    #         # Add the label (name of the file)
+    #         # dicts[-1]['label'] = memb.name
+    # elif dictionary:
+    # elif args:
+    #     # Read the list of files (member replaces load_only...)
+    #     dicts = get_logs(args)
+    #
+    #
+    #
     from futile import YamlIO
     logs = []
     for filename in files:
@@ -317,7 +349,7 @@ class Logfile():
             # print members
             for memb in members:
                 f = tar.extractfile(memb)
-                dicts.append(YamlIO.load(stream=f.read()))
+                dicts += YamlIO.load(stream=f.read())
                 # Add the label (name of the file)
                 # dicts[-1]['label'] = memb.name
             srcdir = os.path.dirname(arch)
@@ -363,8 +395,8 @@ class Logfile():
             import numpy
             # Initialize the class with the dictionary corresponding to the
             # lower value of the energy
-            ens = [(l.energy if hasattr(l, 'energy') else 1.e100)
-                   for l in self._instances]
+            ens = [(ll.energy if hasattr(ll, 'energy') else 1.e100)
+                   for ll in self._instances]
             #: Position in the logfile items of the run associated to lower
             #  energy
             self.reference_log = numpy.argmin(ens)
@@ -607,11 +639,11 @@ class Logfile():
         if not hasattr(self, '_instances'):
             print('ERROR: No geopt plot possible, single point run')
             return
-        for l in self._instances:
-            if hasattr(l, 'forcemax') and hasattr(l, 'energy'):
-                forces.append(l.forcemax)
-                energies.append(l.energy-self.energy)
-                ferr.append(0.0 if not hasattr(l, 'force_fluct') else (
+        for ll in self._instances:
+            if hasattr(ll, 'forcemax') and hasattr(ll, 'energy'):
+                forces.append(ll.forcemax)
+                energies.append(ll.energy-self.energy)
+                ferr.append(0.0 if not hasattr(ll, 'force_fluct') else (
                     self.force_fluct if hasattr(self, 'force_fluct') else 0.0))
         if len(forces) > 1:
             import matplotlib.pyplot as plt

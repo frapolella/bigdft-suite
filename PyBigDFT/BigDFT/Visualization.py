@@ -1,6 +1,7 @@
 """
 This module has the routines and data structures necessary to allow one to
-generate visualizations of a atomic systems.
+generate visualizations of a atomic systems. We also include helper routines
+for generating colors.
 
 """
 
@@ -18,68 +19,78 @@ class InlineVisualizer():
     """
 
     def __init__(self, xsize, ysize):
-        import py3Dmol
-        self.xyzview = py3Dmol.view(width=xsize, height=ysize)
+        from py3Dmol import view
+        self.xyzview = view(width=xsize, height=ysize)
 
-    def display_system(self, sys, colordict=None):
+    def display_system(self, *syslist, colordict=None, field_vals=None,
+                       cartoon=False):
         """
-        Display a system. The colordict can be used to color each fragment.
-
-        Args:
-          sys (BigDFT.Fragments.System): the system to visualize.
-          colordict (dict): a dictionary from fragment ids to hex colors.
-        """
-        self.display_system_list([sys], colordict=colordict)
-
-    def display_system_list(self, syslist, colordict=None):
-        """
-        Display an animation of sequence of systems. The colordict can be used
-        to color each fragment.
+        Display an animation of a sequence of systems. The colordict can be
+        used to color each fragment. When only one system is passed it
+        will remain still.
 
         Args:
-          syslist (list): the systems to visualize.
+          syslist (BigDFT.Systems.System): the systems to visualize.
           colordict (dict): a dictionary from fragment ids to hex colors.
+          field_vals(list): values of the field to decide colors of the keys
+          cartoon (bool): set to True to use the cartoon view. This only works
+            if atom names and residues are properly defined.
         """
+        from BigDFT.IO import write_pdb, write_xyz
+        # py2 workaround
+        from sys import version_info
+        if version_info[0] < 3:
+            from io import BytesIO as StringIO
+        else:
+            try:
+                from io import StringIO
+            except ImportError:
+                from StringIO import StringIO
+
         # Set the default colors
         if colordict is None:
             keyset = []
-            for sys in syslist:
-                keyset += list(sys.keys())
+            for system in syslist:
+                keyset += list(system.keys())
             keyset = list(set(keyset))
-            cvals = _find_colours(len(keyset))
-            cvals = cvals["html"]
-            colordict = {x: y for x, y in zip(keyset, cvals)}
+            colordict = get_colordict(keyset, field_vals=field_vals)
 
         # Draw each system
-        for sys in syslist:
-            outstr = ""
-            # Build a string representing the geometry
-            outstr += str(sum([len(x) for x in sys.values()]))
-            outstr += " angstroem\n\n"
-            for fragid in sys:
-                for at in sys[fragid]:
-                    outstr += at.sym + " "
-                    outstr += " ".join([str(x) for x in
-                                        at.get_position("angstroem")])
-                    outstr += "\n"
+        models = ""
+        for i, system in enumerate(syslist):
+            sval = StringIO()
+            if cartoon:
+                write_pdb(system, sval)
+                models += "MODEL " + str(i) + "\n"
+                models += sval.getvalue()
+                models += "ENDMDL\n"
+            else:
+                write_xyz(system, sval)
+                models += sval.getvalue()
 
-            # Add the bonds
-            self.xyzview.addModelsAsFrames(outstr)
-            self.xyzview.setStyle({'model': -1}, {'line': {'color': 'black'}})
+        self.xyzview.addModelsAsFrames(models)
+        if not cartoon:
+            self.xyzview.addModelsAsFrames(models)
 
-            # Add the colored spheres
-            self.xyzview.addModelsAsFrames(outstr)
-            i = 0
-            for fragid, frag in sys.items():
-                for at in frag:
-                    if fragid in colordict:
-                        color = colordict[fragid]
-                    else:
-                        color = 'black'
+        i = 0
+        for fragid, frag in syslist[0].items():
+            for at in frag:
+                if fragid in colordict:
+                    color = colordict[fragid]
+                else:
+                    color = 'black'
+
+                if cartoon:
+                    self.xyzview.setStyle({'model': -1, 'serial': i + 1},
+                                          {"cartoon": {'color': color}})
+                else:
+                    self.xyzview.setStyle({'model': -2, 'serial': i},
+                                          {"line": {'scale': 1,
+                                                    'color': 'black'}})
                     self.xyzview.setStyle({'model': -1, 'serial': i},
-                                          {'sphere': {'scale': 0.15,
+                                          {"sphere": {'scale': 0.2,
                                                       'color': color}})
-                    i += 1
+                i += 1
 
         # Finish Drawing
         if len(syslist) > 1:
@@ -157,7 +168,7 @@ class VMDGenerator():
         system using VMD.
 
         Args:
-          system (Fragments.System): the system to visualize.
+          system (BigDFT.Systems.System): the system to visualize.
           scriptfile (str): the name of the file to write the vmd script
             to (usually has extension .tcl)
           geomfile (str): the filename for where to write an xyz file
@@ -166,7 +177,7 @@ class VMDGenerator():
             fragment colors. Colors are integers between 0 and 32.
         """
         from BigDFT.Fragments import Fragment
-        from BigDFT.FragmentIO import XYZWriter
+        from BigDFT.IO import XYZWriter
 
         # To create the XYZ file, we first make one big fragment.
         geomorder = Fragment()
@@ -213,64 +224,6 @@ class VMDGenerator():
         with open(scriptfile, "w") as ofile:
             ofile.write(outstr)
 
-    def visualize_qmmm(self, system, subsystem, target, scriptfile,
-                       system_geomfile, subsystem_geomfile):
-        """
-        This routine generates a VMD script for visualizing a QM/MM setup.
-
-        Args:
-          system (Fragments.System): the full system to visualize.
-          subsystem (Fragments.System): the qm part to visualize.
-          target (str): the id of the target fragment of the QM/MM calculation.
-          scriptfile (str): the name of the file to write the vmd script
-            to (usually has extension .tcl)
-          system_geomfile (str): the filename for where to write an xyz file
-            of the system.
-          subsystem_geomfile (str): the filename for where to write an xyz file
-            of the subsystem.
-        """
-        from BigDFT.Fragments import Fragment
-        from BigDFT.FragmentIO import XYZWriter
-
-        # To create the XYZ file, we first make one big fragment.
-        systemorder = Fragment()
-        for fragid, frag in system.items():
-            systemorder += frag
-        subsystemorder = Fragment()
-        for fragid, frag in subsystem.items():
-            subsystemorder += frag
-
-        # Then write it to file.
-        with XYZWriter(system_geomfile, len(systemorder)) as ofile:
-            for at in systemorder:
-                ofile.write(at)
-        with XYZWriter(subsystem_geomfile, len(subsystemorder)) as ofile:
-            for at in subsystemorder:
-                ofile.write(at)
-
-        # The header of the script file draws the whole system in black.
-        outstr = self._get_default_header(system_geomfile)
-
-        # Draw the QM portion of the system
-        matching = system.compute_matching(systemorder)
-        modid = 1
-        for fragid, frag in subsystem.items():
-            if fragid == target:
-                color = 4
-            else:
-                color = 0
-            outstr += "mol addrep 0\n"
-            outstr += """mol modselect """ + str(modid) + """ 0 index """
-            outstr += " ".join([str(x) for x in matching[fragid]])
-            outstr += "\n"
-            outstr += """mol modcolor """
-            outstr += str(modid) + """ 0 ColorID """ + str(color) + """\n"""
-            modid += 1
-
-        # Finally, write to file.
-        with open(scriptfile, "w") as ofile:
-            ofile.write(outstr)
-
     def _get_default_header(self, geomfile):
         outstr = """mol default style """+self.representation+"""\n"""
         outstr += """mol new """ + geomfile + "\n"
@@ -279,12 +232,108 @@ class VMDGenerator():
         return outstr
 
 
+def get_distinct_colors(keys, name="tab20", fuzz=True):
+    """
+    This generates a dictionary of distinct colors based on a matplotlib
+    colormap.
+
+    Args:
+        keys (list): a list of keys.
+        name (str): the name of the matplotlib colormap to use.
+        fuzz (bool): some color maps (included tab20) only have a distinct
+            set of colors. The fuzz option adds increased randomness to make
+            up for this.
+
+    Returns:
+        (dict): a dictionary mapping matplotlib keys to RGB colors.
+    """
+    from matplotlib import pyplot as plt
+    from numpy import linspace
+    from random import sample, uniform
+
+    def fuzz(x):
+        fuzzed = (x[i] + uniform(-0.1, 0.1) for i in range(3))
+        return [max(0.0, min(y, 1.0)) for y in fuzzed]
+
+    # Map using a color map
+    cmap = plt.get_cmap(name)
+    xvals = linspace(0, 1, len(keys))
+    vals = {x: list(cmap(xvals[i])) for i, x in
+            enumerate(sample(keys, len(keys)))}
+
+    # Add some random fuzz
+    if fuzz:
+        vals = {x: fuzz(y) for x, y in vals.items()}
+
+    return vals
+
+
+def get_colordict(keys, field_vals=None, colorcode='html'):
+    """
+    Build a dictionary of colors for each of the keys.
+    If the field_dict is provided, order the colors of the keys in terms
+    of the sorting of the filed values
+
+    Args:
+        keys (list): keys of the color dictionary
+        field_vals(list) : values of the field to decide the colors of the keys
+        colorcode (str): the string of the colorcode.
+             Can be 'html' or 'rgb' if field_dict is absent,
+             otherwise it represent the colormap of matplotlib.
+             Default is 'seismic' for diverging values
+             (field_dict has negative data), otherwise 'Reds'
+    Returns:
+        dict: the dictionary of the keys, and the corresponding colors
+    """
+    import numpy as np
+    from matplotlib.pyplot import get_cmap
+    cvals = _find_colours(len(keys))
+    if field_vals is None:
+        colorkey = 'indices' if colorcode == 'rgb' else colorcode
+        cvals = cvals[colorkey]
+    else:
+        compressed_values = np.array(
+            [val for val in field_vals if not np.isnan(val)])
+        center_to_zero = any(compressed_values < 0.0)
+        mx = np.max(compressed_values)
+        mn = np.min(compressed_values)
+        if center_to_zero:
+            shift = min(mn, -mx)
+            top = max(mx, -mn)
+        else:
+            shift = mn
+            top = mx
+        compressed_values -= shift
+        if top > shift:
+            compressed_values /= (top-shift)
+        if colorcode == 'html':
+            colorkey = 'seismic' if center_to_zero else 'Reds'
+        else:
+            colorkey = colorcode
+        cmap = get_cmap(colorkey)
+        cvals = []
+        icv = 0
+        for v in field_vals:
+            if np.isnan(v):
+                cvals.append('None')
+            else:
+                y = compressed_values[icv]
+                cvals.append(_rgb_to_html(
+                    tuple(map(int, np.array(cmap(y)[0:3])*255))))
+                icv += 1
+        # cvals = [_rgb_to_html(tuple(map(int, np.array(cmap(y)[0:3])*255)))
+        #          for y in compressed_values]
+
+    return {x: y for x, y in zip(keys, cvals)}
+
+
 def _find_colours(n):
     """
     A helper routine for finding a list of N colors in varous formats.
 
     Args:
       n (int): the number of colors to generate.
+           Cycles colours after 1408 values
 
     Returns:
       (dict): a dictionary describing the colors. The key `html` contains
@@ -356,3 +405,29 @@ def _rgb_to_html(rgb):
         html_string = '#'+str(htmls[0])+str(htmls[1]) + \
             str(htmls[2])+str(htmls[3])+str(htmls[4])+str(htmls[5])
     return html_string
+
+
+def _example():
+    """Visualization Example"""
+    from BigDFT.Systems import System
+    from BigDFT.Fragments import Fragment
+    from BigDFT.IO import XYZReader
+    from os.path import join
+
+    # Read in a system.
+    sys = System()
+    with XYZReader(join("Database", "XYZs", "SiO.xyz")) as ifile:
+        for i, at in enumerate(ifile):
+            sys["FRA:"+str(i)] = Fragment([at])
+
+    # Display the system.
+    viz = InlineVisualizer(400, 300)
+    viz.display_system(sys)
+
+    # Change the colors
+    colordict = get_distinct_colors(list(sys))
+    viz.display_system(sys, colordict=colordict)
+
+
+if __name__ == "__main__":
+    _example()

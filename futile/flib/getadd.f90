@@ -302,12 +302,12 @@ interface pad_array
   module procedure pad_ll1,pad_ll2,pad_ll3
   module procedure pad_r1,pad_r2,pad_r3,pad_r4
   module procedure pad_dp1,pad_dp2,pad_dp3,pad_dp4,pad_dp5,pad_dp6,pad_dp7
-  module procedure pad_z1,pad_z2,pad_z3 
+  module procedure pad_z1,pad_z2,pad_z3
   module procedure pad_li1,pad_li2,pad_li3,pad_li4
 end interface
 
 !>procedure to retrieve the value of the address of the first element of an array
-!!this is made necessary from the fact that the treatment of character arrays is 
+!!this is made necessary from the fact that the treatment of character arrays is
 !!not standard
 interface loc_arr
    module procedure la_i1,la_i2,la_i3,la_i4
@@ -344,7 +344,7 @@ contains
     integer, intent(in) :: ndebug
     integer(f_kind), dimension(1), intent(in) :: shp
     integer(f_integer), dimension(shp(1)+ndebug), intent(out) :: array
-    
+
     call pad_integer(array,init_to_zero,shp(1),shp(1)+ndebug)
 
   end subroutine pad_i1
@@ -355,7 +355,7 @@ contains
     integer, intent(in) :: ndebug
     integer(f_kind), dimension(2), intent(in) :: shp
     integer(f_integer), dimension(shp(1),shp(2)+ndebug), intent(out) :: array
-    
+
     call pad_integer(array,init_to_zero,product(shp),product(shp(1:1))*(shp(2)+ndebug))
 
   end subroutine pad_i2
@@ -366,7 +366,7 @@ contains
     integer, intent(in) :: ndebug
     integer(f_kind), dimension(3), intent(in) :: shp
     integer(f_integer), dimension(shp(1),shp(2),shp(3)+ndebug), intent(out) :: array
-    
+
     call pad_integer(array,init_to_zero,product(shp),product(shp(1:2))*(shp(3)+ndebug))
 
   end subroutine pad_i3
@@ -377,7 +377,7 @@ contains
     integer, intent(in) :: ndebug
     integer(f_kind), dimension(4), intent(in) :: shp
     integer(f_integer), dimension(shp(1),shp(2),shp(3),shp(4)+ndebug), intent(out) :: array
-    
+
     call pad_integer(array,init_to_zero,product(shp),product(shp(1:3))*(shp(4)+ndebug))
 
   end subroutine pad_i4
@@ -388,7 +388,7 @@ contains
 !!$    integer, intent(in) :: ndebug
 !!$    integer(f_kind), dimension(1), intent(in) :: shp
 !!$    integer(kind=8), dimension(shp(1)+ndebug), intent(out) :: array
-!!$    
+!!$
 !!$    call pad_integerlong(array,init_to_zero,shp(1),shp(1)+ndebug)
 !!$
 !!$  end subroutine pad_il1
@@ -399,7 +399,7 @@ contains
 !!$    integer, intent(in) :: ndebug
 !!$    integer(f_kind), dimension(2), intent(in) :: shp
 !!$    integer(kind=8), dimension(shp(1),shp(2)+ndebug), intent(out) :: array
-!!$    
+!!$
 !!$    call pad_integerlong(array,init_to_zero,product(shp),product(shp(1:1))*(shp(2)+ndebug))
 !!$
 !!$  end subroutine pad_il2
@@ -410,7 +410,7 @@ contains
     integer, intent(in) :: ndebug
     integer(f_kind), dimension(1), intent(in) :: shp
     character(len=*), dimension(shp(1)+ndebug), intent(out) :: array
-    
+
     call pad_character(array,init_to_zero,shp(1),shp(1)+ndebug)
 
   end subroutine pad_c1
@@ -433,7 +433,7 @@ contains
     integer, intent(in) :: ndebug
     integer(f_kind), dimension(1), intent(in) :: shp
     logical, dimension(shp(1)+ndebug), intent(out) :: array
-    
+
     call pad_logical(array,init_to_zero,shp(1),shp(1)+ndebug)
 
   end subroutine pad_l1
@@ -472,13 +472,14 @@ contains
 
   end subroutine pad_ll3
 
+
   subroutine pad_l2(array,init_to_zero,shp,ndebug)
     implicit none
     logical, intent(in) :: init_to_zero
     integer, intent(in) :: ndebug
     integer(f_kind), dimension(2), intent(in) :: shp
     logical, dimension(shp(1),shp(2)+ndebug), intent(out) :: array
-    
+
     call pad_logical(array,init_to_zero,product(shp),product(shp(1:1))*(shp(2)+ndebug))
 
   end subroutine pad_l2
@@ -501,7 +502,7 @@ contains
     integer, intent(in) :: ndebug
     integer(f_kind), dimension(1), intent(in) :: shp
     real, dimension(shp(1)+ndebug), intent(out) :: array
-    
+
     call pad_simple(array,init_to_zero,shp(1),shp(1)+ndebug)
 
   end subroutine pad_r1
@@ -512,8 +513,9 @@ contains
     integer, intent(in) :: ndebug
     integer(f_kind), dimension(2), intent(in) :: shp
     real, dimension(shp(1),shp(2)+ndebug), intent(out) :: array
-    
-    call pad_simple(array,init_to_zero,product(shp),product(shp(1:1))*(shp(2)+ndebug))
+
+    call pad_simple(array,init_to_zero,product(shp),&
+         product(shp(1:1))*(shp(2)+ndebug))
 
   end subroutine pad_r2
 
@@ -548,7 +550,7 @@ contains
     integer, intent(in) :: ndebug
     integer(f_kind), dimension(1), intent(in) :: shp
     double precision, dimension(shp(1)+ndebug), intent(out) :: array
-    
+
     call pad_double(array,init_to_zero,shp(1),shp(1)+ndebug)
 
   end subroutine pad_dp1
@@ -559,7 +561,7 @@ contains
     integer, intent(in) :: ndebug
     integer(f_kind), dimension(2), intent(in) :: shp
     double precision, dimension(shp(1),shp(2)+ndebug), intent(out) :: array
-    
+
     call pad_double(array,init_to_zero,product(shp),product(shp(1:1))*(shp(2)+ndebug))
 
   end subroutine pad_dp2
@@ -570,7 +572,7 @@ contains
     integer, intent(in) :: ndebug
     integer(f_kind), dimension(3), intent(in) :: shp
     double precision, dimension(shp(1),shp(2),shp(3)+ndebug), intent(out) :: array
-    
+
     call pad_double(array,init_to_zero,product(shp),product(shp(1:2))*(shp(3)+ndebug))
 
   end subroutine pad_dp3
@@ -581,7 +583,7 @@ contains
     integer, intent(in) :: ndebug
     integer(f_kind), dimension(4), intent(in) :: shp
     double precision, dimension(shp(1),shp(2),shp(3),shp(4)+ndebug), intent(out) :: array
-    
+
     call pad_double(array,init_to_zero,product(shp),product(shp(1:3))*(shp(4)+ndebug))
 
   end subroutine pad_dp4
@@ -592,7 +594,7 @@ contains
     integer, intent(in) :: ndebug
     integer(f_kind), dimension(5), intent(in) :: shp
     double precision, dimension(shp(1),shp(2),shp(3),shp(4),shp(5)+ndebug), intent(out) :: array
-    
+
     call pad_double(array,init_to_zero,product(shp),product(shp(1:4))*(shp(5)+ndebug))
 
   end subroutine pad_dp5
@@ -603,7 +605,7 @@ contains
     integer, intent(in) :: ndebug
     integer(f_kind), dimension(6), intent(in) :: shp
     double precision, dimension(shp(1),shp(2),shp(3),shp(4),shp(5),shp(6)+ndebug), intent(out) :: array
-    
+
     call pad_double(array,init_to_zero,product(shp),product(shp(1:5))*(shp(6)+ndebug))
 
   end subroutine pad_dp6
@@ -614,7 +616,7 @@ contains
     integer, intent(in) :: ndebug
     integer(f_kind), dimension(7), intent(in) :: shp
     double precision, dimension(shp(1),shp(2),shp(3),shp(4),shp(5),shp(6),shp(7)+ndebug), intent(out) :: array
-    
+
     call pad_double(array,init_to_zero,product(shp),product(shp(1:6))*(shp(7)+ndebug))
 
   end subroutine pad_dp7
@@ -625,7 +627,7 @@ contains
     integer, intent(in) :: ndebug
     integer(f_kind), dimension(1), intent(in) :: shp
     double complex, dimension(shp(1)+ndebug), intent(out) :: array
-    
+
     call pad_double_complex(array,init_to_zero,shp(1),shp(1)+ndebug)
 
   end subroutine pad_z1
@@ -636,7 +638,7 @@ contains
     integer, intent(in) :: ndebug
     integer(f_kind), dimension(2), intent(in) :: shp
     double complex, dimension(shp(1),shp(2)+ndebug), intent(out) :: array
-    
+
     call pad_double_complex(array,init_to_zero,product(shp),product(shp(1:1))*(shp(2)+ndebug))
 
   end subroutine pad_z2
@@ -647,7 +649,7 @@ contains
     integer, intent(in) :: ndebug
     integer(f_kind), dimension(3), intent(in) :: shp
     double complex, dimension(shp(1),shp(2),shp(3)+ndebug), intent(out) :: array
-    
+
     call pad_double_complex(array,init_to_zero,product(shp),product(shp(1:2))*(shp(3)+ndebug))
 
   end subroutine pad_z3
@@ -914,7 +916,7 @@ contains
        print *,'a: ',a
        stop 'undefined value'
     end select
-    
+
   end function exa_toi
 
   function address_toi(address)
@@ -933,15 +935,15 @@ contains
        !print *,'i,a',i,a,exa_toi(a)
        address_toi=address_toi+j
     end do
-    
+
   end function address_toi
 
   pure function long_toa(iadd)
     use yaml_strings
-    implicit none 
+    implicit none
     integer(f_address), intent(in) :: iadd
     character(len=longsize) :: long_toa
-    
+
     long_toa=adjustl(yaml_toa(iadd,fmt=fmtlong))
 
   end function long_toa
@@ -950,183 +952,183 @@ contains
   function la_i1(array) result(la)
     implicit none
     integer(f_integer), dimension(:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1))
   end function la_i1
   function la_i2(array) result(la)
     implicit none
     integer(f_integer), dimension(:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1))
   end function la_i2
   function la_i3(array) result(la)
     implicit none
     integer(f_integer), dimension(:,:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1,1))
   end function la_i3
   function la_i4(array) result(la)
     implicit none
     integer(f_integer), dimension(:,:,:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1,1,1))
   end function la_i4
 !!$  function la_il1(array) result(la)
 !!$    implicit none
 !!$    integer(f_long), dimension(:), intent(in) :: array
-!!$    include 'getadd-c-inc.f90' 
+!!$    include 'getadd-c-inc.f90'
 !!$    la=f_loc(array(1))
 !!$  end function la_il1
 !!$  function la_il2(array) result(la)
 !!$    implicit none
 !!$    integer(f_long), dimension(:,:), intent(in) :: array
-!!$    include 'getadd-c-inc.f90' 
+!!$    include 'getadd-c-inc.f90'
 !!$    la=f_loc(array(1,1))
 !!$  end function la_il2
   function la_r1(array) result(la)
     implicit none
     real, dimension(:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1))
   end function la_r1
   function la_r2(array) result(la)
     implicit none
     real, dimension(:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1))
   end function la_r2
   function la_r3(array) result(la)
     implicit none
     real, dimension(:,:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1,1))
   end function la_r3
   function la_r4(array) result(la)
     implicit none
     real, dimension(:,:,:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1,1,1))
   end function la_r4
 
   function la_d1(array) result(la)
     implicit none
     double precision, dimension(:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1))
   end function la_d1
   function la_d2(array) result(la)
     implicit none
     double precision, dimension(:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1))
   end function la_d2
   function la_d3(array) result(la)
     implicit none
     double precision, dimension(:,:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1,1))
   end function la_d3
   function la_d4(array) result(la)
     implicit none
     double precision, dimension(:,:,:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1,1,1))
   end function la_d4
   function la_d5(array) result(la)
     implicit none
     double precision, dimension(:,:,:,:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1,1,1,1))
   end function la_d5
   function la_d6(array) result(la)
     implicit none
     double precision, dimension(:,:,:,:,:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1,1,1,1,1))
   end function la_d6
   function la_d7(array) result(la)
     implicit none
     double precision, dimension(:,:,:,:,:,:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1,1,1,1,1,1))
   end function la_d7
   function la_ll1(array) result(la)
     implicit none
     logical(f_byte), dimension(:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1))
   end function la_ll1
   function la_ll2(array) result(la)
     implicit none
     logical(f_byte), dimension(:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1))
   end function la_ll2
   function la_ll3(array) result(la)
     implicit none
     logical(f_byte), dimension(:,:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1,1))
   end function la_ll3
   function la_l1(array) result(la)
     implicit none
     logical, dimension(:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1))
   end function la_l1
   function la_l2(array) result(la)
     implicit none
     logical, dimension(:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1))
   end function la_l2
   function la_l3(array) result(la)
     implicit none
     logical, dimension(:,:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1,1))
   end function la_l3
   function la_z1(array) result(la)
     implicit none
     double complex, dimension(:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1))
   end function la_z1
   function la_z2(array) result(la)
     implicit none
     double complex, dimension(:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1))
   end function la_z2
   function la_z3(array) result(la)
     implicit none
     double complex, dimension(:,:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1,1))
   end function la_z3
   function la_c1(array) result(la)
     implicit none
     character(len=*), dimension(:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1))
   end function la_c1
   function la_c2(array) result(la)
     implicit none
     character(len=*), dimension(:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1))
   end function la_c2
 
   function la_li1(array) result(la)
     implicit none
     integer(f_long), dimension(:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1))
   end function la_li1
   function la_li2(array) result(la)
     implicit none
     integer(f_long), dimension(:,:), intent(in) :: array
-    include 'getadd-c-inc.f90' 
+    include 'getadd-c-inc.f90'
     la=f_loc(array(1,1))
   end function la_li2
   function la_li3(array) result(la)
@@ -1156,7 +1158,7 @@ subroutine call_external(routine,args)
 
 
   print *,'calling external, args',args
-  
+
   if (args==0) then
      call routine()
   else
@@ -1183,4 +1185,3 @@ recursive subroutine call_external_f1(routine,args)
   integer(f_address) :: args
   call routine(args)
 end subroutine call_external_f1
-
