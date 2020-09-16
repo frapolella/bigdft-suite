@@ -269,8 +269,6 @@ class Fragment(MutableSequence):
             self.translate([-1.0*x for x in rshift])
 
         # Values
-        self.purity_indicator = None
-        # self.q0 = None
         self.q1 = None
         self.q2 = None
         self.frozen = None

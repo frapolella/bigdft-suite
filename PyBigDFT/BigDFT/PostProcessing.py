@@ -47,8 +47,7 @@ def _get_target(pv, cutoff, rand):
 
 def _get_distance_dict(tree, frag_lookup, target, target_frag, distcut, k):
     # Build a list of nearby atoms for consideration
-    ndist, nearest = tree.query([at.get_position() for at in target_frag],
-                                distance_upper_bound=distcut, k=k)
+    ndist, nearest = tree.query(target_frag, distance_upper_bound=distcut, k=k)
     ndist = [x for sub in ndist for x in sub]
     nearest = [x for sub in nearest for x in sub]
 
@@ -136,45 +135,44 @@ class BigDFTool(object):
                                             action, nspec)
             setattr(self, action, my_action)
 
-    def _auto_fragment(self, msys, cutoff, verbose, rand, pv, bo, criteria):
-        # from numpy.random import choice
+    def _auto_fragment(self, msys, cutoff, verbose, rand, view, criteria):
         from scipy.spatial import KDTree
-
-        len_system = len(msys)
 
         # Setup one big kdtree
         poslist = []
+        posdict = {}
         frag_lookup = []
         for fragid, frag in msys.items():
+            posdict[fragid] = []
             for at in frag:
-                poslist.append(at.get_position())
+                pos = at.get_position()
+                poslist.append(pos)
+                posdict[fragid].append(pos)
                 frag_lookup.append(fragid)
         tree = KDTree(poslist)
 
-        fragment_mapping = {frag: [] for frag in msys}
+        fragment_mapping = {frag: [] for frag in view.purities}
 
         # Cutoff for how far to look for a fragment to add.
         distcut = 10.0
         k = 10
 
         # Zero the internal bond order so we never merge a fragment with itself
-        for fragid in msys:
-            bo[fragid][fragid] = 0
+        for fragid in view.bond_orders:
+            view.bond_orders[fragid][fragid] = 0
 
-        if verbose:
-            print("Entering main loop")
-        for i in range(0, len_system - 1):
-            if verbose and len_system > 20:
-                step = int(len_system / 20.0)
+        for i in range(0, len(msys) - 1):
+            if verbose and len(msys) > 20:
+                step = int(len(msys) / 20.0)
                 if i % step == 0:
-                    print(str(5 * (i / step)) + "% done", len(msys))
-
-            target, target_purity = _get_target(pv, cutoff, rand)
+                    print(str(5 * (i / step)) + "% done",
+                          len(fragment_mapping))
+            target, target_purity = _get_target(view.purities, cutoff, rand)
             if abs(target_purity) < cutoff:
                 break
 
             distdict = _get_distance_dict(tree, frag_lookup, target,
-                                          msys[target], distcut, k)
+                                          posdict[target], distcut, k)
 
             # In case nothing was found, we widen the search distance.
             if len(distdict.keys()) == 0:
@@ -186,49 +184,48 @@ class BigDFTool(object):
             if criteria == 'distance':
                 addition = min(distdict, key=distdict.get)
             elif criteria == 'bondorder':
-                bo_target = {x: bo[target][x] for x in distdict}
+                bo_target = {x: view.bond_orders[target][x] for x in distdict}
                 addition = max(bo_target, key=bo_target.get)
             else:
                 raise ValueError("Criteria must be distance or bondorder")
 
-            # Combine and update
-            nel_target = sum([x.nel for x in msys[target]])
-            nel_addition = sum([x.nel for x in msys[addition]])
+            # New purity values.
+            new_purity = view.bond_orders[target][addition] + \
+                view.bond_orders[addition][target]
+            new_purity += view.purities[target]*view.charges[target]/2.0
+            new_purity += view.purities[addition]*view.charges[addition]/2.0
+            new_purity *= 2.0 / (view.charges[target] + view.charges[addition])
+            view.purities[target] = new_purity
 
-            # new purity values
-            new_purity = bo[target][addition] + bo[addition][target]
-            new_purity += pv[target]*nel_target/2.0
-            new_purity += pv[addition]*nel_addition/2.0
-            new_purity *= 2.0 / (nel_target + nel_addition)
-            pv[target] = new_purity
+            posdict[target] = posdict[target] + posdict[addition]
 
-            msys[target] = msys[target] + msys[addition]
+            # New bond order.
+            for fragid in view.bond_orders:
+                view.bond_orders[target][fragid] += \
+                    view.bond_orders[addition][fragid]
+                view.bond_orders[fragid][target] += \
+                    view.bond_orders[fragid][addition]
+            view.bond_orders[target][target] = 0
 
-            # new bond order
-            for fragid in msys.keys():
-                bo[target][fragid] += bo[addition][fragid]
-                bo[fragid][target] += bo[fragid][addition]
-            bo[target][target] = 0
+            # New charge.
+            view.charges[target] += view.charges[addition]
 
             # update lookups
-            for fragid in msys.keys():
-                del bo[fragid][addition]
-            del bo[addition]
-            del msys[addition]
-            del pv[addition]
+            for fragid in list(view.bond_orders):
+                del view.bond_orders[fragid][addition]
+            del view.bond_orders[addition]
+            del posdict[addition]
+            del view.purities[addition]
+            del view.charges[addition]
             fragment_mapping[target] += [addition] + fragment_mapping[addition]
             del fragment_mapping[addition]
 
             # Update the fragment lookup
             frag_lookup = [target if x == addition else x for x in frag_lookup]
 
-        # Set the datastructure's purity indicator
-        for fragid in msys:
-            msys[fragid].purity_indicator = pv[fragid]
-
         return fragment_mapping
 
-    def auto_fragment(self, system, pv, bo, cutoff, verbose=False,
+    def auto_fragment(self, system, view, cutoff, verbose=False,
                       rand=False, criteria="bondorder"):
         """
         Refragment a system based on the results of a previous calculation.
@@ -239,42 +236,39 @@ class BigDFTool(object):
         for this calculation, so they can be passed if they are already
         cached.
 
+        By using the `rand` keyword, you can trigger a stochastic
+        refragmentation process. If this process is repeated many times, you
+        may find a result that improves upon the greedy optimization approach.
+
         Args:
-          system (System): instance of a System class, which defines the
-            fragments we will use. This instance will be modified by the
-            method.
+          system (BigDFT.Systems.System): the system to fragment.
+          view (BigDFT.Systems.System): a view of the system.
           cutoff (float): the termination criteria. When the worst fragment is
             more pure than this cutoff, the calculation stops.
           verbose (bool): whether to print out as it proceeds.
-          rand (bool): whether to randomly select fragments to merge or not.
-          pv (dict) : dictionary of the purity values of the original
-            fragmentation. May be precomputed.
-          bo (dict) : th fragment bond order.
+          rand (bool): whether to activate the stochastic approach.
           criteria (string): either distance or bondorder.
 
         Returns:
-          dict: a dictionary of the refragmented system where each fragment has
-              a purity value better than the cutoff.
+          dict: a mapping from the old system to the new system where each
+          fragment fullfills the purity criteria.
         """
+        from copy import deepcopy
+        from BigDFT.Systems import System
 
-        # Don't replace this with deep copy, it is too slow.
-        new_bo = {}
-        new_pv = {}
-        for f1 in bo:
-            new_bo[f1] = {}
-            for f2 in bo[f1]:
-                new_bo[f1][f2] = bo[f1][f2]
-            new_pv[f1] = pv[f1]
+        # This deep copy is manually overrided for a view so this is not
+        # too slow.
+        new_view = deepcopy(view)
 
-        # Fragment
+        # Auto Fragment.
         fragment_mapping = self._auto_fragment(system, cutoff, verbose,
-                                               rand, new_pv, new_bo,
-                                               criteria)
+                                               rand, new_view, criteria)
 
-        # Give the fragments a name
-        system = system.rename_fragments(fragment_mapping)
-
-        remapping = {frag: frag.split('+') for frag in system}
+        # Rename
+        remapping = {}
+        for fragid, add_list in fragment_mapping.items():
+            new_name = "+".join([fragid] + add_list)
+            remapping[new_name] = [fragid] + add_list
 
         return remapping
 
@@ -739,10 +733,6 @@ class BigDFTool(object):
         for fragid, frag in working_sys.items():
             charges[fragid] = sum(x.nel for x in frag)
         purity_array = _compute_purity_values(csc_matrix(kxs), charges, fidx)
-
-        # Set the purity values of the system
-        for fragid in working_sys:
-            system[fragid].purity_indicator = purity_array[fragid]
 
         return purity_array
 
@@ -1229,10 +1219,12 @@ def systems_heatmap(data, restrict_to=None, axs=None, **kwargs):
 
     return im
 
-    
-    def _example():
-    """Postprocessing Example"""
-    from BigDFT.Systems import System
+
+def _example():
+    """
+    Postprocessing Example
+    """
+    from BigDFT.Systems import System, FragmentView
     from BigDFT.Fragments import Fragment
     from BigDFT.IO import XYZReader
     from BigDFT.Calculators import SystemCalculator
@@ -1280,12 +1272,23 @@ def systems_heatmap(data, restrict_to=None, axs=None, **kwargs):
     purity = btool.run_compute_purity(sys, log)
     print(purity)
 
+    # Charges
+    charges = {fragid: sum(at.nel for at in frag)
+               for fragid, frag in sys.items()}
+
     # Bond Orders
     bo = btool.fragment_bond_order(sys, sys.keys(), sys.keys(), log)
 
+    # These three things define a fragment view.
+    view = FragmentView(purity, bo, charges)
+
     # Auto Fragmentation
-    resys = btool.auto_fragment(sys, purity, bo, 0.10)
-    print(list(resys))
+    mapping = btool.auto_fragment(sys, view, 0.10)
+    print(mapping)
+
+    # This defines a new view.
+    new_view = view.refragment(mapping)
+    print(new_view.purities)
 
     # Eigenvalues.
     H = btool.get_matrix_h(log)

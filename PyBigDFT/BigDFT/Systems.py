@@ -465,6 +465,24 @@ class FragmentView():
         self.bond_orders = bond_orders
         self.charges = charges
 
+    def __deepcopy__(self, memo):
+        """
+        Here we manually override deepcopy for performance reasons.
+        """
+        new_bo = {}
+        new_pv = {}
+        new_charges = {}
+        for f1 in self.bond_orders:
+            new_bo[f1] = {}
+            for f2 in self.bond_orders[f1]:
+                new_bo[f1][f2] = self.bond_orders[f1][f2]
+            new_pv[f1] = self.purities[f1]
+            new_charges[f1] = self.charges[f1]
+
+        copy = FragmentView(new_pv, new_bo, new_charges)
+        memo[id(self)] = copy
+        return copy
+
     def refragment(self, mapping):
         newp, newbo = update_purity_and_bo(mapping, self.purities,
                                            self.bond_orders, self.charges)
