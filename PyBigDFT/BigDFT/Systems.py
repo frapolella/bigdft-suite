@@ -491,6 +491,20 @@ class FragmentView():
             newchg[refrag] = sum(self.charges[f] for f in remap)
         return FragmentView(newp, newbo, newchg)
 
+    def remove_fragment(self, fragid):
+        """
+        Remove a particular fragment from this view.
+
+        Args:
+          fragid (str): the id of the fragment to remove.
+        """
+        self.purities.pop(fragid)
+        self.charges.pop(fragid)
+        self.bond_orders.pop(fragid)
+
+        for f in self.bond_orders:
+            self.bond_orders[f].pop(fragid)
+
 
 def system_from_dict_positions(posinp, units='angstroem'):
     """

@@ -138,13 +138,14 @@ class BigDFTool(object):
     def _auto_fragment(self, msys, cutoff, verbose, rand, view, criteria):
         from scipy.spatial import KDTree
 
-        # Setup one big kdtree
+        # Setup one big kdtree and reverse lookup.
         poslist = []
         posdict = {}
         frag_lookup = []
-        for fragid, frag in msys.items():
+        # Note the iteration is not over msys because the view may be a subset.
+        for fragid in view.purities:
             posdict[fragid] = []
-            for at in frag:
+            for at in msys[fragid]:
                 pos = at.get_position()
                 poslist.append(pos)
                 posdict[fragid].append(pos)
@@ -152,6 +153,7 @@ class BigDFTool(object):
         tree = KDTree(poslist)
 
         fragment_mapping = {frag: [] for frag in view.purities}
+        starting_length = len(fragment_mapping)
 
         # Cutoff for how far to look for a fragment to add.
         distcut = 10.0
@@ -161,9 +163,9 @@ class BigDFTool(object):
         for fragid in view.bond_orders:
             view.bond_orders[fragid][fragid] = 0
 
-        for i in range(0, len(msys) - 1):
-            if verbose and len(msys) > 20:
-                step = int(len(msys) / 20.0)
+        for i in range(0, starting_length - 1):
+            if verbose and starting_length > 20:
+                step = int(starting_length / 20.0)
                 if i % step == 0:
                     print(str(5 * (i / step)) + "% done",
                           len(fragment_mapping))
