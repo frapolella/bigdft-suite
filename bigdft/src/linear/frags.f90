@@ -1037,7 +1037,7 @@ contains
     isforb=0
     do ifrag=1,input%frag%nfrag
        ifrag_ref=input%frag%frag_index(ifrag)
-       nelecfrag=ref_frags(ifrag_ref)%nelec !-input_frag_charge(ifrag)
+       nelecfrag=ref_frags(ifrag_ref)%nelec - input_frag_charge(ifrag)
        ! if number of fragment spins is inconsistent we almost certainly will have crashed before reaching this point
        do ispin=1,input%nspin
           ! need the kernels to be weighted appropriately in the case where mpol /= 0 (also assuming that there are no empty states in play)
