@@ -1242,6 +1242,7 @@ class BioSystem(System):
         from numpy.linalg import norm
         if criteria is None:
             return None
+        field_vals = None
         if criteria == 'charge':
             if view is None:
                 field_vals = self.fragment_charges
@@ -1604,6 +1605,9 @@ class BioSystemPopulation(BioSystem):
            the population
        exclude_representative (bool): if True, the data of the population will
            be evaluated without considering the representative
+       fragment_values (list): list of the internal fragment values that can
+           be found inside each of the system. Can be left as an empty list
+           to delegate  all the evaluation to the populations.
        to_evaluate(dict) : dictionary of functions to be employed to
            evaluate at the creation of a population.
            They must provide a quantity that is related to a system.
@@ -1616,12 +1620,16 @@ class BioSystemPopulation(BioSystem):
         sys.__class__ = BioSystemPopulation
         return sys
 
-    def __init__(self, systems, representative, to_evaluate=None,
+    def __init__(self, systems, representative,
+                 fragment_values=['charge', 'dipole', 'purity'],
+                 to_evaluate=None,
                  exclude_representative=False, **kwargs):
         from BigDFT.Stats import Population
-        self.populations_items = ['charge', 'dipole', 'purity']
-        self.populations = {key: Population(
-            labels=self.fragment_names) for key in self.populations_items}
+        self.populations_items = fragment_values
+        self.dataframe_populations = ['bond_orders', 'interactions']
+        self.populations = {key: Population(labels=self.fragment_names)
+                            for key in self.populations_items +
+                            self.dataframe_populations}
         self.extra_populations = {}
         self.representative = representative
         self.exclude_representative = exclude_representative
@@ -1724,7 +1732,8 @@ class BioSystemPopulation(BioSystem):
             if '.pdb' in f:
                 # we found the filename
                 sys_dict = [{'filename': join(tmpdir, f)}]
-        loaded = cls(systems=sys_dict, representative=0, **kwargs)
+        loaded = cls(systems=sys_dict, representative=0,
+                     fragment_values=[], **kwargs)
         for f in files:
             if '.json' in f:
                 ff = open(join(tmpdir, f), 'r')
@@ -1739,6 +1748,31 @@ class BioSystemPopulation(BioSystem):
 
         rmtree(tmpdir)
         return loaded
+
+    @property
+    def purities(self):
+        if hasattr(self, 'populations') and 'purity' in self.populations:
+            pop = self.populations['purity']
+            mean = {f: -pop.mean[i] for i, f in enumerate(pop.feature_labels)}
+            return mean
+        else:
+            return super(BioSystemPopulation, self).purities
+
+    @property
+    def bond_orders(self):
+        if hasattr(self, 'populations') and 'bond_orders' in self.populations:
+            pop = self.populations['bond_orders']
+            return pop.mean
+        else:
+            return super(BioSystemPopulation, self).bond_orders
+
+    @property
+    def interactions(self):
+        if hasattr(self, 'populations') and 'interactions' in self.populations:
+            pop = self.populations['interactions']
+            return pop.mean
+        else:
+            return super(BioSystemPopulation, self).interactions
 
     def fragment_values(self, criteria, view=None):
         if criteria is None:
@@ -1777,15 +1811,21 @@ def _data_of_one_system(label, **kwargs):
     biopop = kwargs['biopop']
     args = biopop.systems[label]
     wg = args.get('weight', 1.0)
-    write(str(label) + ':  # weight='+str(wg))
+    verbose = kwargs.get('verbose', True)
+    if verbose:
+        write(str(label) + ':  # weight='+str(wg))
     sys = _get_system(**merge_two_dicts(args, kwargs))
     results = {}
     for pop_label in biopop.populations:
         of = pop_label
-        write('  - ' + str(pop_label))
-        array = sys.fragment_values(
-            of) if of not in biopop.extra_populations else \
-            biopop.extra_populations[of](sys)
+        if verbose:
+            write('  - ' + str(pop_label))
+        if of in biopop.extra_populations:
+            array = biopop.extra_populations[of](sys)
+        elif of in biopop.dataframe_populations:
+            array = getattr(sys, of, 0.0)
+        else:
+            array = sys.fragment_values(of)
         data = reorder(array, sys, biopop, mapping=kwargs.get('mapping'))
         results[pop_label] = dict(data=data, weight=wg, label=label)
     return results
@@ -1797,7 +1837,9 @@ def reorder(array, of, with_respect_to, switch_chains=None, mapping=None):
     to characterize another one.
 
     Args:
-        array (array-like): data in the order of `of.fragment_names`
+        array (array-like, dict): data in the order of `of.fragment_names`.
+            in case of a dictionary, it is assumed that it contains the data
+            coming from interactions or bond orders.
         of (BioSystem): the system associated to the original data
         with_respect_to (BioSystem): the system to which reorder the data
         switch_chains (dict): mapping of the chains of the old system with
@@ -1813,6 +1855,17 @@ def reorder(array, of, with_respect_to, switch_chains=None, mapping=None):
             fragments which are not present in the new system.
     """
     from numpy import ones, nan
+    from BigDFT.PostProcessing import superunits_quadratic_quantities
+    if isinstance(array, dict):
+        if mapping is not None:
+            newdata = superunits_quadratic_quantities(array, mapping)
+        else:
+            newdata = array
+            # newdata = {}
+            # for frag in with_respect_to.fragment_names:
+            #     newdata[frag] = {f: array[frag].get(f, 0)
+            #                      for f in with_respect_to.fragment_names}
+        return newdata
     data = ones(len(with_respect_to.fragment_names))*nan
     if mapping is not None:
         newarray = _aggregate_values(of.fragment_names, array, view=mapping)

@@ -32,7 +32,7 @@ def _split_line(line, limit):
 def _split_malformed_connection(conect):
     maxl = len(conect)
     if maxl > 10:  # we have three atoms at least
-        ll = 4 if conect[0] == '9' else 5
+        ll = 5 if conect[0] == '9' else 6
         return [conect[:ll]] + _split_malformed_connection(conect[ll:])
     else:
         ll = int(maxl/2)
@@ -41,7 +41,7 @@ def _split_malformed_connection(conect):
         return [tmp1, tmp2]
 
 
-def read_pdb(ifile, disable_warnings=False):
+def read_pdb(ifile, include_chain=False, disable_warnings=False):
     """
     Read a system from a PDB file.
 
@@ -49,6 +49,7 @@ def read_pdb(ifile, disable_warnings=False):
       ifile (TextIOBase): the file to read from.
       disable_warnings (bool): whether to print warnings about possible file
         issues.
+      include_chain (bool): include the chain id if True
 
     Warning:
        This will read in the connectivity information from the pdb as well.
@@ -70,7 +71,8 @@ def read_pdb(ifile, disable_warnings=False):
     for line in ifile:
         try:  # See if there is an atom on this line
             if line[:4] == "ATOM" or line[:6] == "HETATM":
-                at, atid, fragid = _process_atom(line)
+                at, atid, fragid = _process_atom(line,
+                                                 include_chain=include_chain)
 
                 # We can ignore lone pairs
                 if at.sym == "Lp":
@@ -417,13 +419,13 @@ def write_xyz(system, ofile, cell=None):
     ofile.write(outstr)
 
 
-def _process_atom(line):
+def _process_atom(line, include_chain=False):
     """
     This processes a line of a pdb file and extracts information about an atom.
 
     Returns:
       (BigDFT.Atoms.Atom, int, str): return the Atom on this line, its id in
-      the pdb, and the fragment it belongs to.
+      the pdb, and the fragment it belongs to. It may include the chain id.
     """
     from BigDFT.Atoms import Atom
     # Get the basic information about this atom
@@ -447,8 +449,11 @@ def _process_atom(line):
 
     # Information about the residue
     resname = line[17:20]
+    chain = line[20:22].strip()
     resid = str(int(line[22:26]))
     fragid = resname+":"+resid
+    if include_chain:
+        fragid = chain+'-'+fragid
 
     return at, atid, fragid
 

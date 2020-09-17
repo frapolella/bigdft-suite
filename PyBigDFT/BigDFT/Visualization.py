@@ -22,8 +22,7 @@ class InlineVisualizer():
         from py3Dmol import view
         self.xyzview = view(width=xsize, height=ysize)
 
-    def display_system(self, *syslist, colordict=None, field_vals=None,
-                       cartoon=False):
+    def display_system(self, *syslist, **kwargs):
         """
         Display an animation of a sequence of systems. The colordict can be
         used to color each fragment. When only one system is passed it
@@ -47,6 +46,10 @@ class InlineVisualizer():
             except ImportError:
                 from StringIO import StringIO
 
+        colordict = kwargs.get('colordict')
+        field_vals = kwargs.get('field_vals')
+        cartoon = kwargs.get('cartoon', False)
+
         # Set the default colors
         if colordict is None:
             keyset = []
@@ -69,8 +72,6 @@ class InlineVisualizer():
                 models += sval.getvalue()
 
         self.xyzview.addModelsAsFrames(models)
-        if not cartoon:
-            self.xyzview.addModelsAsFrames(models)
 
         i = 0
         for fragid, frag in syslist[0].items():

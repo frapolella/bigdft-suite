@@ -25,16 +25,34 @@ class Population():
         self.weights = []
 
     def append(self, data, weight=1.0, label=None):
-        sums = [weight*data, weight*data**2, weight]
+        """
+        Insert new data to the population.
+
+        Args:
+            data (array-like, pandas.DataFrame, dict): the data to append.
+                In case of a dictionary, the data is internally converted into
+                a dataframe.
+            weight (float): the weight that the sample has in the population
+            label (str): the label of the sample
+        """
+        from pandas import DataFrame
+        if isinstance(data, dict):
+            data_ = DataFrame(data)
+            if self.feature_labels is None:
+                self.feature_labels = data_.columns
+        else:
+            data_ = data
+            if self.feature_labels is None:
+                self.feature_labels = [str(i) for i in range(len(data))]
+
+        sums = [weight*data_, weight*data_**2, weight]
         self.weights.append(weight)
         if self.cumsums is None:
             self.cumsums = sums
         else:
             for isum in range(self.max_moments+1):
                 self.cumsums[isum] += sums[isum]
-        self.datas.append(data)
-        if self.feature_labels is None:
-            self.feature_labels = [str(i) for i in range(len(data))]
+        self.datas.append(data_)
         self.sample_labels.append(
             str(len(self.datas)-1) if label is None else label)
 
@@ -78,12 +96,81 @@ class Population():
         save(filename, pop_dict)
 
     @property
+    def full_weight(self):
+        return self.cumsums[self.max_moments]
+
+    @property
+    def mean(self):
+        return self.cumsums[0]/self.full_weight
+
+    @property
+    def std(self):
+        from numpy import sqrt, abs  # to avoid rundoff problems
+        return sqrt(abs(self.cumsums[1]/self.full_weight-self.mean**2)) if len(
+                    self.datas) > 1 else 0.0
+
+
+def concatenate_populations(populations, extra_labels={}):
+    """
+    Write a file containing the set of the populations we want to serialized
+
+    Args:
+         populations (dict): dictionary of the populations, labeled by the key
+         extra_labels (dict): dictionary of the feature_labels
+             and sample_labels of the populations
+    Returns:
+         pandas.Dataframe: the concatenated populations
+    """
+    from pandas import concat
+    dfs = []
+    for label, pop in populations.items():
+        extra_lb = extra_labels.get(label, {})
+        df = pop.to_dataframe(**extra_lb)
+        df['label'] = label
+        dfs.append(df)
+    return concat(dfs)
+
+
+def dump_populations(populations):
+    """
+    Dump a dictionary of populations in a archive
+
+    Args:
+         populations(dict): the dictionary of the populations
+
+    Returns:
+         set: the set of filenames (extension '.npy')
+             which have been produced
+    """
+    files = []
+    for label, pop in populations.items():
+        filename = str(label) + '.npy'
+        pop.to_file(filename)
+        files.append(filename)
+    return files
+
+
+class CData():
+    """
+    A class that facilitates the calls to data clustering algorithms.
+
+    Args:
+        datas (array-like): the data samples to perform the clustering to
+    """
+    def __init__(self, datas):
+        self.datas = datas
+
+    @property
+    def lookup_nonnan(self):
+        from numpy import isnan, where
+        return where([not isnan(d) for d in self.datas[0]])
+
+    @property
     def scaled_data(self):
-        import numpy as np
         if not hasattr(self, '_scaled_data'):
             from sklearn.preprocessing import MinMaxScaler
             mms = MinMaxScaler()
-            arr = np.array([d[self.lookup_nonnan] for d in self.datas])
+            arr = self.datas.copy()
             mms.fit(arr)
             self._scaled_data = mms.transform(arr)
         return self._scaled_data
@@ -160,8 +247,12 @@ class Population():
         import matplotlib.pyplot as plt
         if axis is None:
             axis = plt.axes()
-        name_one, one, name_two, two = self.largest_features_ids(feature_one,
-                                                                 feature_two)
+        one = list(self.datas.columns).index(feature_one)
+        two = list(self.datas.columns).index(feature_one)
+        name_one = str(feature_one)
+        name_two = str(feature_two)
+        # name_one, one, name_two, two = self.largest_features_ids(feature_one,
+        #                                                          feature_two)
         colors = cm.nipy_spectral(
                     self.cluster_labels.astype(float) / self.n_clusters)
         axis.scatter(self.scaled_data[:, one], self._scaled_data[:, two],
@@ -190,7 +281,7 @@ class Population():
         return plt
 
     def largest_features_ids(self, feature_one, feature_two):
-        name_one, name_two = self.get_largest_variances_names()
+        # name_one, name_two = self.get_largest_variances_names()
         if feature_one is not None:
             name_one = feature_one
         if feature_two is not None:
@@ -217,62 +308,3 @@ class Population():
                 name_two = self.feature_labels[iname]
                 break
         return name_one, name_two
-
-    @property
-    def lookup_nonnan(self):
-        from numpy import isnan, where
-        return where([not isnan(d) for d in self.cumsums[0]])
-
-    @property
-    def full_weight(self):
-        return self.cumsums[self.max_moments]
-
-    @property
-    def mean(self):
-        return self.cumsums[0]/self.full_weight
-
-    @property
-    def std(self):
-        from numpy import sqrt
-        return sqrt(self.cumsums[1]/self.full_weight-self.mean**2) if len(
-                    self.datas) > 1 else 0.0
-
-
-def concatenate_populations(populations, extra_labels={}):
-    """
-    Write a file containing the set of the populations we want to serialized
-
-    Args:
-         populations (dict): dictionary of the populations, labeled by the key
-         extra_labels (dict): dictionary of the feature_labels
-             and sample_labels of the populations
-    Returns:
-         pandas.Dataframe: the concatenated populations
-    """
-    from pandas import concat
-    dfs = []
-    for label, pop in populations.items():
-        extra_lb = extra_labels.get(label, {})
-        df = pop.to_dataframe(**extra_lb)
-        df['label'] = label
-        dfs.append(df)
-    return concat(dfs)
-
-
-def dump_populations(populations):
-    """
-    Dump a dictionary of populations in a archive
-
-    Args:
-         populations(dict): the dictionary of the populations
-
-    Returns:
-         set: the set of filenames (extension '.npy')
-             which have been produced
-    """
-    files = []
-    for label, pop in populations.items():
-        filename = str(label) + '.npy'
-        pop.to_file(filename)
-        files.append(filename)
-    return files
