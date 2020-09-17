@@ -1,8 +1,7 @@
 """
-This module contains some wrappers for using XTB to perform optimizationsj.
-with BigDFT.
+This module contains some wrappers for using XTB to perform calculations.
 
-https://wiki.fysik.dtu.dk/ase/
+https://xtb-docs.readthedocs.io/en/latest/contents.html
 """
 from BigDFT.Calculators import Runner
 from futile.Utils import write as safe_print
@@ -11,6 +10,16 @@ from futile.Utils import write as safe_print
 class XTBCalculator(Runner):
     """
     A calculator which can drive simulations using the XTB program.
+
+    XTB uses a mixed approach for control. First, you can pass command line
+    arguments to the program. Second, you can modify the input file. We
+    mirror this split here. Command line arguments can be passed as arguments
+    to the run command. To modify the input file, the run command accepts
+    an argument `inp` which is a dictionary. This dictionary is written
+    to the input file (in the appropriate format). See the example for
+    more details.
+
+    https://xtb-docs.readthedocs.io/en/latest/contents.html
     """
     import os
 
@@ -37,6 +46,7 @@ class XTBCalculator(Runner):
         """
         self._ensure_run_directory()
         sys = self.run_options["sys"]
+        inp = self.run_options.get("inp", {})
 
         # Write out the geometry file
         with open(self._get_inputfilename(), "w") as ofile:
@@ -44,7 +54,7 @@ class XTBCalculator(Runner):
             for fragid, frag in sys.items():
                 for at in frag:
                     pos = at.get_position("bohr")
-                    ofile.write("\t")
+                    ofile.write("  ")
                     ofile.write(str(pos[0]) + " ")
                     ofile.write(str(pos[1]) + " ")
                     ofile.write(str(pos[2]) + " ")
@@ -55,9 +65,11 @@ class XTBCalculator(Runner):
             if constr:
                 self._set_constraints(constr, ofile)
 
-            ofile.write("$write\n")
-            ofile.write("\tjson=True\n")
-            ofile.write("$end\n")
+            for k1, v1 in inp.items():
+                ofile.write("$"+k1+"\n")
+                for k2, v2 in v1.items():
+                    ofile.write("  "+k2+"="+str(v2)+"\n")
+                ofile.write("$end\n")
 
         return {'command': self._get_command()}
 
@@ -92,49 +104,9 @@ class XTBCalculator(Runner):
             logfile.
         """
         try:
-            return XTBLogfile(logname)
+            return XTBLogfile(sys=self.run_options["sys"], logname=logname)
         except IOError:
             raise ValueError("The logfile (", logname, ") does not exist.")
-
-    def get_optimized_geometry(self):
-        """
-        Extract the optimized geometry from a finished calculation.
-
-        Returns:
-          (BigDFT.Systems.System): a system with the new geometry.
-        """
-        from BigDFT.Atoms import Atom
-        from BigDFT.Fragments import Fragment
-        from BigDFT.Systems import System
-        from os.path import join
-        from copy import deepcopy
-        fname = self.run_options.get("name", "xtbrun") + ".xtbopt.tmol"
-        run_dir = self.run_options.get('run_dir', '.')
-
-        # Read the tmol file
-        atlist = []
-        with open(join(run_dir, fname)) as ifile:
-            for line in ifile:
-                split = line.split()
-                if "$" in line:
-                    continue
-                pos = [float(x) for x in split[:3]]
-                sym = split[3].upper()
-                atlist.append(Atom(sym=sym, r=pos, units="bohr"))
-
-        # Map to fragments
-        sys = self.run_options["sys"]
-        optsys = System()
-        i = 0
-        for fragid, frag in sys.items():
-            optsys[fragid] = Fragment()
-            for at in frag:
-                updated = deepcopy(at)
-                updated.set_position(atlist[i].get_position())
-                optsys[fragid] += Fragment([updated])
-                i += 1
-
-        return optsys
 
     def _ensure_run_directory(self):
         from futile.Utils import ensure_dir
@@ -161,14 +133,16 @@ class XTBCalculator(Runner):
         name = self.run_options.get("name", "xtbrun")
         command += " --namespace " + name
 
-        if options.get("opt", False):
-            command += " --opt"
-            options.pop("opt")
-        if options.get("gfnff", False):
-            command += " --gfnff"
-            options.pop("gfnff")
-        if "uhf" in options:
-            command += " --uhf " + options.pop("uhf")
+        cmd_ops = ["opt", "gfnff", "md", "omd", "hess"]
+        kv_ops = ["alpb", "gbsa", "metadyn", "path", "uhf"]
+
+        for cmd in cmd_ops:
+            if options.get(cmd, False):
+                command += " --"+cmd
+                options.pop(cmd)
+        for k in kv_ops:
+            if k in options:
+                command += " --"+str(k) + " " + options.pop(k)
 
         command += " > " + self._get_logname(False)
 
@@ -206,9 +180,109 @@ class XTBCalculator(Runner):
 
 
 class XTBLogfile():
-    def __init__(self, fname):
-        with open(fname) as ifile:
+    """
+    This class stores the results of an XTB calculation which might be later
+    post-processed.
+
+    Attributes:
+        sys (BigDFT.Systems.System): a handle to the original system used
+            in the calculation.
+        log (str): a string representation of the logfile from XTB.
+        charges (list): charge values computed by XTB.
+        opt_energy (list): a list of energy values from the geometry
+            optimization procedure.
+        opt_fnorm (list): a list of gradient norm values from the geometry
+            optimization procedure.
+        opt_traj (list): a list of BigDFT.Systems.System from the geometry
+            optimization procedure.
+        md_energy (list): a list of energy values from the MD simulation.
+        md_fnorm (list): a list of gradient norm values from the MD simulation.
+        md_traj (list): a list of BigDFT.Systems.System from the MD simulation.
+    """
+    def __init__(self, sys, logname, opt=False, md=False):
+        self.sys = sys
+        fpath = logname.replace(".log", "")
+        with open(fpath+".log") as ifile:
             self.log = "".join(ifile)
+        try:
+            with open(fpath+".charges") as ifile:
+                self.charges = [float(x) for x in ifile]
+        except FileNotFoundError:
+            self.charges = None
+        self.opt_energy, self.opt_fnorm, self.opt_traj = \
+            self._process_trajectory(fpath + ".xtbopt.log")
+        self.md_energy, self.md_fnorm, self.md_traj = \
+            self._process_trajectory(fpath + ".xtb.trj")
+        self.optimized_geometry = \
+            self._get_optimized_geometry(fpath + ".xtbopt.tmol")
+
+    def _process_trajectory(self, fname):
+        from BigDFT.Atoms import Atom
+        try:
+            with open(fname) as ifile:
+                ene = []
+                fnorm = []
+                systems = []
+                while(True):
+                    try:
+                        natoms = int(next(ifile))
+                        eneline = next(ifile).split()
+                        ene.append(float(eneline[1]))
+                        fnorm.append(float(eneline[3]))
+
+                        atlist = []
+                        for i in range(natoms):
+                            split = next(ifile).split()
+                            pos = [float(x) for x in split[1:]]
+                            sym = split[0].upper()
+                            atlist.append(Atom(sym=sym, r=pos,
+                                               units="angstroem"))
+                        systems.append(self._match_atlist(atlist))
+                    except StopIteration:
+                        break
+        except FileNotFoundError:
+            return (None, None, None)
+
+        return (ene, fnorm, systems)
+
+    def _get_optimized_geometry(self, fname):
+        from BigDFT.Atoms import Atom
+        try:
+            with open(fname) as ifile:
+                atlist = []
+                line = next(ifile)
+                while("$coord" not in line):
+                    line = next(ifile)
+                line = next(ifile)
+                while("$" not in line):
+                    split = line.split()
+                    pos = [float(x) for x in split[:3]]
+                    sym = split[-1].upper()
+                    atlist.append(Atom(sym=sym, r=pos,
+                                       units="bohr"))
+                    line = next(ifile)
+                system = self._match_atlist(atlist)
+        except FileNotFoundError:
+            return None
+
+        return system
+
+    def _match_atlist(self, atlist):
+        from BigDFT.Systems import System
+        from BigDFT.Fragments import Fragment
+        from copy import deepcopy
+
+        optsys = System()
+        i = 0
+        for fragid, frag in self.sys.items():
+            optsys[fragid] = Fragment()
+            for at in frag:
+                updated = deepcopy(at)
+                updated.set_position(atlist[i].get_position())
+                optsys[fragid] += Fragment([updated])
+                i += 1
+
+        return optsys
 
     @property
     def energy(self):
@@ -243,6 +317,86 @@ class XTBLogfile():
         else:
             raise ValueError("Gap not available")
 
+    @property
+    def gfnff_qest(self):
+        """
+        When using the GFNFF option, no charges are computed. Instead, there
+        are estimated charges when the topology is generated. This will
+        extract those values.
+        """
+        qest = []
+        for i, line in enumerate(self.log.split("\n")):
+            if "metchar sp-hybrid imet pi  qest" in line:
+                break
+        else:
+            raise ValueError("qest not found in log file")
+
+        for line in self.log.split("\n")[i+1:]:
+            split = line.split()
+            if len(split) == 0:
+                break
+            qest += [float(line.split()[8])]
+
+        return qest
+
+
+def xtb_equilibrate(sys, calc, prod_time=20, **kwargs):
+    """
+    This function will automate the process of taking a system from zero
+    temperature up to room temperature (298.15 kelvin).
+
+    This routine will work by performing 20ps simulations at temperatures
+    from 0 to 298.15 kelvin, with each simulation spaced by 20 degrees
+    (300 ps total). Finally, the production run can be performed.
+
+    Args:
+        sys (BigDFT.Systems.System): the system to calculate.
+        calc (BigDFT.Interop.XTBInterop.XTBCalculator): a calculator to use.
+        prod_time (int): the number of production picoseconds to run at
+            room temperature.
+        **kwargs: any argument you would normally want to pass to the
+            run command.
+    Returns:
+        (list, list): a list of positions along the trajectory and a list of
+        energy values.
+    """
+    from copy import deepcopy
+    positions = []
+    energies = []
+    if "inp" in kwargs:
+        param = inp
+    else:
+        param = {}
+    if "md" not in param:
+        param["md"] = {}
+
+    # Loop over temperature values
+    usys = deepcopy(sys)
+    for temp in list(range(0, 280, 20)) + [298.15]:
+        param["md"]["temp"] = temp
+        param["md"]["time"] = 20
+        if temp == 0:
+            param["md"]["restart"] = "false"
+            log = calc.run(sys=usys, omd=True, inp=param, **kwargs)
+        else:
+            param["md"]["restart"] = "true"
+            log = calc.run(sys=usys, md=True, inp=param, **kwargs)
+
+        # Extract results
+        positions += log.md_traj
+        energies += log.md_energy
+        usys = positions[-1]
+
+    # Production Run
+    param["md"]["time"] = prod_time
+    log = calc.run(sys=usys, md=True, inp=param, **kwargs)
+
+    positions += log.md_traj
+    energies += log.md_energy
+    usys = positions[-1]
+
+    return positions, energies
+
 
 def _example():
     """Example of using XTB interoperability"""
@@ -267,16 +421,29 @@ def _example():
     print(log.energy)
     print(log.gradient_norm)
     print(log.homo_lumo_gap)
+    print(log.charges)
 
     # Geometry optimization.
     log = code.run(sys=fsys, name="opt", opt=True)
-    sys2 = code.get_optimized_geometry()
+    sys2 = log.optimized_geometry
+    # this also works
+    sys2 = log.opt_traj[-1]
+    print(log.opt_energy)
+    print(log.opt_fnorm)
 
     # Recompute.
     log = code.run(sys=sys2, name="opt2")
     print(log.energy)
     print(log.gradient_norm)
     print(log.homo_lumo_gap)
+
+    # Molecular dynamics.
+    inp = {}
+    inp["md"] = {"temp": 300, "time": 2}
+    logmd = code.run(sys=fsys, name="md", omd=True, inp=inp)
+    print(logmd.md_energy)
+    print(logmd.md_fnorm)
+    sys3 = logmd.md_traj[-1]
 
 
 if __name__ == "__main__":

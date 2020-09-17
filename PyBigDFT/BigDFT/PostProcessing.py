@@ -1234,7 +1234,9 @@ def systems_heatmap(data, restrict_to=None, axs=None, columns=None, **kwargs):
 
 
 def _example():
-    """Postprocessing Example"""
+    """
+    Postprocessing Example
+    """
     from BigDFT.Systems import System
     from BigDFT.Fragments import Fragment
     from BigDFT.IO import XYZReader
