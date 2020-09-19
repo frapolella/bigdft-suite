@@ -27,11 +27,16 @@
   <repository type="tarball" name="spglib" href="https://github.com/atztogo/spglib/archive/"/>
   <repository type="tarball" name="swig" href="http://prdownloads.sourceforge.net/swig/"/>
   <repository type="git" name="L_Sim" href="https://gitlab.com/l_sim/"/>
+  <repository type="tarball" name="gsl" href="http://mirrors.kernel.org/gnu/gsl/"/>
+  <repository type="git" name="sirius" href="https://github.com/electronic-structure/"/>
 
   <repository type="tarball" name="metis"
               href="http://glaros.dtc.umn.edu/gkhome/fetch/sw/parmetis/"/>
   <repository type="tarball" name="cmake-rep"
               href="https://cmake.org/files/v3.3/"/>
+  <repository type="tarball" name="cmake-latest"
+              href="https://github.com/Kitware/CMake/releases/download/v3.18.2/"/>
+
   <repository type="tarball" name="netlib"
               href="http://www.netlib.org/lapack/"/>
 
@@ -286,7 +291,28 @@
     <!-- <cmakeargs value="-DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER_ENV_VAR=CC -DCMAKE_CXX_COMPILER_ENV_VAR=CXX -DCMAKE_MAKE_PROGRAM=cat"/> -->
   </autotools>
 
+  <cmake id="cmake-latest" use-ninja="no">
+    <branch repo="cmake-latest" module="cmake-3.18.2.tar.gz"
+            version="3.18.2">
+    </branch>
+    <cmakeargs value="-DCMAKE_USE_OPENSSL=OFF"/>
+  </cmake>
 
+  <autotools id="gsl" autogen-sh="autoreconf">
+    <branch repo="gsl" module="gsl-2.6.tar.gz"
+            version="2.6"/>
+  </autotools>
+
+  <cmake id="sirius" use-ninja="no">
+    <branch repo="sirius"  module="SIRIUS"
+            checkoutdir="sirius"/>
+    <dependencies>
+      <dep package="cmake-latest"/>
+      <dep package="gsl"/>
+      <dep package="libxc"/>
+      <dep package="spglib"/>
+    </dependencies>
+  </cmake>
 
   <cmake id="simgrid" use-ninja="no">
     <branch repo="simgrid" module="SimGrid-3.22.tar.gz"
