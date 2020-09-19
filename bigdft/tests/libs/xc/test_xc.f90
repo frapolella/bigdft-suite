@@ -37,9 +37,6 @@ program test_xc
   call f_lib_initialize()
   
   !Initialize MPI environment
-  !call MPI_INIT(ierr)
-  !call MPI_COMM_RANK(MPI_COMM_WORLD,iproc,ierr)
-  !call MPI_COMM_SIZE(MPI_COMM_WORLD,nproc,ierr)
   call mpiinit()
   iproc=mpirank()
   nproc=mpisize()
@@ -47,7 +44,7 @@ program test_xc
   call f_malloc_set_status(iproc=iproc)
   exc_ = 0.d0
   dt_  = 0.d0
-  do ifunc = 1, 1!,n_funcs, 1
+  do ifunc = 1, n_funcs, 1
      if (modulo(ifunc, nproc) == iproc) then
         !print *,'exc',ifunc,funcs(ifunc)
         call test(funcs(ifunc), tt, tt0)
@@ -75,7 +72,7 @@ program test_xc
   if (iproc == 0) then
      call yaml_sequence_open('Test XC')
      ixc_prev = 1
-     do ifunc = 1, 1!n_funcs, 1
+     do ifunc = 1, n_funcs, 1
         !if (ixc_prev * funcs(ifunc) > 0 .or. (ixc_prev < 0 .and. funcs(ifunc) > 0)) &
         !     & write(*,"(1x,A,A,A)") repeat("-", 41), "+", repeat("-", 44)
         !write(*,"(1x,A,I7,3x,A,F17.8,1x,A,1x,A,F17.8,3x,A,F10.5,1x,A)") &
@@ -114,6 +111,7 @@ contains
     real(dp), dimension(:,:), allocatable :: rhogr, vxcgr,fxc,gradv,gradr
     real(dp), dimension(:), allocatable :: exc
     integer :: start, end, countPerSecond
+    logical, parameter :: output = .false.
 
     exc=f_malloc(n_rho,id='exc')
     rho=f_malloc([n_rho,2],id='rho')
@@ -139,33 +137,38 @@ contains
        do i = 1, 2, 1
           itmp=2
           call xc_init(xc, ixc, type, i)
-!!$          if (i == 1 .and. n == 1) call xc_dump()
 
           call gauss(xc, rho, n_rho, i, type)
           if (xc_isgga(xc)) call gaussgr(rhogr, rho, n_rho)
-          call xc_getvxc(xc, n_rho, exc, i, rho(1,1), vxc(1,1), rhogr, vxcgr,dvxci=fxc)
-          !call gaussgr(rhogr, rho, n_rho)
+          if (any((/ 2, 4, 5, 6, 11, 12, 13, 14, 15, 16, 17, 23, 26, 27 /) == ixc)) then
+             call xc_getvxc(xc, n_rho, exc, i, rho(1,1), vxc(1,1), rhogr, vxcgr)
+          else
+             call xc_getvxc(xc, n_rho, exc, i, rho(1,1), vxc(1,1), rhogr, vxcgr, &
+                  & dvxci = fxc)
+          end if
           excs(i) = sum(exc)
-          do j=1,itmp
-             call fgr(gradv(1,j),vxc(1,j),n_rho)
-             call fgr(gradr(1,j),rho(1,j),n_rho)
-          end do
           call xc_end(xc)
-          call f_open_file(unit=unt,file='test'+ixc+'-'+i+'.dat')
-          !if (i==1) then
-          !   do j=1,n_rho
-          !      write(unt,'(i8,15(1pe25.17))')j,rho(j,1),exc(j),vxc(j,1),&
-          !         fxc(j,1:2),gradv(j,1),(fxc(j,1)+fxc(j,2))*gradr(j,1)
-          !         !fxc(j,1:2),gradv(j,1),2.d0*fxc(j,1)*gradr(j,1),2.d0*fxc(j,2)*gradr(j,1)
-          !   end do
-          !else if (i==2) then
+          if (output) then
+             do j=1,itmp
+                call fgr(gradv(1,j),vxc(1,j),n_rho)
+                call fgr(gradr(1,j),rho(1,j),n_rho)
+             end do
+             call f_open_file(unit=unt,file='test'+ixc+'-'+i+'.dat')
+             !if (i==1) then
+             !   do j=1,n_rho
+             !      write(unt,'(i8,15(1pe25.17))')j,rho(j,1),exc(j),vxc(j,1),&
+             !         fxc(j,1:2),gradv(j,1),(fxc(j,1)+fxc(j,2))*gradr(j,1)
+             !         !fxc(j,1:2),gradv(j,1),2.d0*fxc(j,1)*gradr(j,1),2.d0*fxc(j,2)*gradr(j,1)
+             !   end do
+             !else if (i==2) then
              do j=1,n_rho
                 write(unt,'(i8,15(1pe25.17))')j,rho(j,1:2),exc(j),vxc(j,1:2),&
-                   fxc(j,1:3),gradv(j,1:2),gradr(j,1:2),fxc(j,1)*gradr(j,1)+fxc(j,2)*gradr(j,2),&
-                   fxc(j,2)*gradr(j,1)+fxc(j,3)*gradr(j,2)
+                     fxc(j,1:3),gradv(j,1:2),gradr(j,1:2),fxc(j,1)*gradr(j,1)+fxc(j,2)*gradr(j,2),&
+                     fxc(j,2)*gradr(j,1)+fxc(j,3)*gradr(j,2)
              end do
-          !end if
-          call f_close(unt)
+             !end if
+             call f_close(unt)
+          end if
        end do
     end do
     unt=11
@@ -200,7 +203,7 @@ contains
 
     call xc_init_rho(xc, n_rho * 2, rho, 1)
     delta = 0
-    !if (nspin == 2 ) delta = int(real(n_rho) * 0.05)
+    if (nspin == 2 ) delta = int(real(n_rho) * 0.005)
     sigma = 1.d0 / (real(n_rho, dp) * 0.25d0)
     do j = 5, n_rho - 5
        if (type == XC_LIBXC .and. nspin == 2) then

@@ -219,7 +219,6 @@ contains
     type(xc_info), intent(in) :: xcObj
 
     integer :: i, ii
-    type(xc_f90_pointer_t) :: str1
     character(len=500) :: message
 
     ! Dump functional information
@@ -236,13 +235,13 @@ contains
        do i = 1, 2
           if (xcObj%family(i) == 0) cycle
 
-          ii = 0
           if (xcObj%id(i) > 0) then
-             call xc_f90_info_refs(xcObj%funcs(i)%info,ii,str1,message)
+             ii = 0
+             call xc_f90_info_refs(xcObj%funcs(i)%info,ii,message)
              do while (ii >= 0)
                 !write(*,"(1x,a1,1x,a82)") "|", trim(message)
                 call yaml_sequence('"'//trim(message)//'"')
-                call xc_f90_info_refs(xcObj%funcs(i)%info,ii,str1,message)
+                call xc_f90_info_refs(xcObj%funcs(i)%info,ii,message)
              end do
           end if
        end do

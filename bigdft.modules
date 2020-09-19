@@ -47,7 +47,7 @@
 
   <autotools id="libxc" check-target="false" autogen-sh="autoreconf">
     <!--<branch repo="libxc" checkoutdir="libxc-2.0.x"/>-->
-    <branch repo="local" module="libxc-2.2.2.tar.gz" version="2.2.2" checkoutdir="libxc">
+    <branch repo="local" module="libxc-4.3.4.tar.gz" version="4.3.4" checkoutdir="libxc">
             <!-- <patch file="libxc-2.0.x.patch" />-->
     </branch>
   </autotools>
