@@ -335,7 +335,9 @@
     <branch repo="sirius"  module="SIRIUS"
             checkoutdir="sirius"/>
     <dependencies>
-      <dep package="cmake-latest"/>
+      <if condition-set="oldmachine">
+         <dep package="cmake-latest"/>
+      </if>
       <dep package="gsl"/>
       <dep package="libxc"/>
       <dep package="spglib-dev"/>

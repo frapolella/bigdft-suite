@@ -1,0 +1,3 @@
+module_cmakeargs['spfft'] = "-DCMAKE_BUILD_TYPE=RELEASE -DSPFFT_SINGLE_PRECISION=OFF -DSPFFT_MPI=ON -DSPFFT_OMP=ON  -DSPFFT_STATIC=ON " # -DSPFFT_GPU_BACKEND=CUDA  -DCMAKE_CUDA_COMPILER=/usr/local/cuda-10.1/bin/nvcc -DCMAKE_CUDA_FLAGS=-ccbin=gcc-8 
+module_autogenargs['gsl'] = "--disable-shared"
+module_autogenargs['hdf5'] = "--enable-fortran --disable-shared --enable-static=yes --disable-deprecated-symbols --disable-filters --disable-parallel --with-zlib=no --with-szlib=no"
