@@ -346,8 +346,15 @@ class TimeData:
     #if self.vals == 'Percent': axis.set_yticks(np.arange(0,100,10))
     #then add buttons to the plot
     if self.radio is None and not self.static:
-      self.radio = RadioButtons(plt.axes([0.0, 0.75, 0.08, 0.11], axisbg='lightgoldenrodyellow'), ('Seconds', 'Percent'),
-                                active=1 if self.vals=='Percent' else 0)
+      try:
+          self.radio = RadioButtons(plt.axes([0.0, 0.75, 0.08, 0.11], 
+                                    axisbg='lightgoldenrodyellow'), ('Seconds', 'Percent'),
+                                    active=1 if self.vals=='Percent' else 0)
+      except:
+          self.radio = RadioButtons(plt.axes([0.0, 0.75, 0.08, 0.11], 
+                                    facecolor='lightgoldenrodyellow'), ('Seconds', 'Percent'),
+                                    active=1 if self.vals=='Percent' else 0)
+ 
       self.radio.on_clicked(self.replot)
       tt=axis.get_xticks()
       routics=[Fig.axis_from_data(fig,axis,(tic-0.45*self.barwidth,self.barwidth)) for tic in tt]
