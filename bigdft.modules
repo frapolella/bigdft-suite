@@ -25,11 +25,12 @@
   <repository type="git" name="esl" href="https://gitlab.e-cam2020.eu/esl/"/>
   <repository type="git" name="ninja" href="https://github.com/ninja-build/ninja/releases/tag/v1.0.0/"/>
   <repository type="tarball" name="spglib" href="https://github.com/atztogo/spglib/archive/"/>
+  <repository type="git" name="spglib-dev" href="https://github.com/spglib/"/>
   <repository type="tarball" name="swig" href="http://prdownloads.sourceforge.net/swig/"/>
   <repository type="git" name="L_Sim" href="https://gitlab.com/l_sim/"/>
   <repository type="tarball" name="gsl" href="http://mirrors.kernel.org/gnu/gsl/"/>
   <repository type="git" name="sirius" href="https://github.com/electronic-structure/"/>
-
+  <repository type="tarball" name="hdf5" href="https://support.hdfgroup.org/ftp/HDF5/current/src/"/>
   <repository type="tarball" name="metis"
               href="http://glaros.dtc.umn.edu/gkhome/fetch/sw/parmetis/"/>
   <repository type="tarball" name="cmake-rep"
@@ -42,6 +43,8 @@
 
   <repository type="tarball" name="local" href="./"/>
   <repository type="tarball" name="local-optional" href="./"/>
+  <repository type="git" name="spfft" href="https://github.com/eth-cscs/"/>
+  <repository type="tarball" name="fftw" href="http://www.fftw.org/"/>
 
   <include href="gnome.modules"/>
 
@@ -94,6 +97,12 @@
       <dep package="sphinx-fortran"/>
     </dependencies>
   </distutils>
+
+  <cmake id="spglib-dev" use-ninja="no">
+    <branch repo="spglib-dev"  module="spglib"
+            checkoutdir="spglib-dev"/>
+  </cmake>
+
 
   <autotools id="libyaml" autogen-sh="autoreconf">
     <!--<branch repo="libyaml" module="yaml-0.1.4.tar.gz" version="0.1.4"/>-->
@@ -298,10 +307,29 @@
     <cmakeargs value="-DCMAKE_USE_OPENSSL=OFF"/>
   </cmake>
 
+  <cmake id="hdf5" use-ninja="no">
+    <branch repo="hdf5" module="hdf5-1.10.5.tar.bz2"
+            version="1.10"/>
+  </cmake>
+
   <autotools id="gsl" autogen-sh="autoreconf">
     <branch repo="gsl" module="gsl-2.6.tar.gz"
             version="2.6"/>
   </autotools>
+
+  <autotools id="fftw" autogen-sh="autoreconf">
+    <branch repo="fftw" module="fftw-3.3.8.tar.gz" version="3.3.8"
+            checkoutdir="fftw">
+    </branch>
+  </autotools>
+
+  <cmake id="spfft" use-ninja="no">
+    <branch repo="spfft"  module="SpFFT"
+            checkoutdir="spfft"/>
+    <dependencies>
+      <dep package="fftw"/>
+    </dependencies>
+  </cmake>
 
   <cmake id="sirius" use-ninja="no">
     <branch repo="sirius"  module="SIRIUS"
@@ -310,7 +338,9 @@
       <dep package="cmake-latest"/>
       <dep package="gsl"/>
       <dep package="libxc"/>
-      <dep package="spglib"/>
+      <dep package="spglib-dev"/>
+      <dep package="hdf5"/>
+      <dep package="spfft"/>
     </dependencies>
   </cmake>
 
