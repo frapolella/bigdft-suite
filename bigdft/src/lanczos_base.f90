@@ -814,7 +814,7 @@ module lanczos_base
          END FUNCTION
 
          subroutine EP_scalare_multik(i,j, scalari)
-            use module_base
+            use module_defs, only: wp
             integer, intent(in) :: i,j
             real(wp) :: scalari(*)
          END SUBROUTINE EP_scalare_multik
@@ -837,7 +837,7 @@ module lanczos_base
          END SUBROUTINE
 
          subroutine EP_multbyfact(j, fact)
-            use module_base
+            use module_defs, only: gp
             implicit none
             integer, intent(in) :: j
             real(gp) :: fact
@@ -1027,7 +1027,7 @@ module lanczos_base
          integer , intent(in)  :: i
       END SUBROUTINE
       subroutine EP_Moltiplica4spectra(i,j, ene, gamma)
-         use module_base
+         use module_defs, only: gp
          integer , intent(in)  :: i,j
          real(gp) :: ene, gamma
       END SUBROUTINE
@@ -1044,7 +1044,7 @@ module lanczos_base
          integer , intent(in)  :: i,j
       END SUBROUTINE
       subroutine EP_multbyfact(j, fact)
-         use module_base
+         use module_defs, only: gp
          implicit none
          integer, intent(in) :: j
          real(gp) :: fact
@@ -1052,7 +1052,7 @@ module lanczos_base
       END SUBROUTINE EP_multbyfact
       subroutine EP_precondition(p,i, ene, gamma)
          !Arguments
-         use module_base
+         use module_defs, only: gp
          implicit none
          integer, intent(in) :: p,i
          real(gp) ene, gamma
@@ -1155,7 +1155,7 @@ subroutine  LB_generic_cg(    get_EP_dim,  EP_normalizza,&
          integer , intent(in):: i
       END SUBROUTINE
       subroutine EP_gen_Moltiplica(i,j)
-         use module_base
+         use module_defs, only: gp
          integer, intent(in) :: i,j
          real(gp) :: ene, gamma
       END SUBROUTINE EP_gen_Moltiplica
@@ -1171,7 +1171,7 @@ subroutine  LB_generic_cg(    get_EP_dim,  EP_normalizza,&
          integer , intent(in) :: i,j
       END SUBROUTINE
       subroutine EP_multbyfact(j, fact)
-         use module_base
+         use module_defs, only: gp
          implicit none
          integer, intent(in) :: j
          real(gp) :: fact

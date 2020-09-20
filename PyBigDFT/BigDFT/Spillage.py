@@ -79,80 +79,6 @@ class MatrixMetadata:
         return frag_indices
 
 
-def compute_spillage_values(sinvxh, sinvxh2, frag_indices, target):
-    """
-    Computes the actual spillage values.
-
-    Args:
-      sinvxh (scipy.sparse.csc): S^-1 * H
-      sinvxh2 (scipy.sparse.csc): (S^-1 * H)^2
-      frag_indices (dict): list of indices associated with each fragment.
-      target (int): which fragment is the target fragment.
-
-    Returns:
-      (tuple): ``H2F``,``HGHF``, where the first contribution is the target
-      value that the sum of the other contribution should reach.
-      Such second term is the interaction spillage between the target and
-      each fragment.
-    """
-    from numpy import trace
-    indices_f = frag_indices[target]
-    spillage_values = {}
-
-    # Compute the denominator tr(HRfHRf)
-    denom = sinvxh[:, indices_f]
-    denom = denom[indices_f, :]
-    denom = denom.dot(denom)
-    denom_t = trace(denom.todense())
-
-    # Compute the left side tr(HS-1HRf)
-    H2T = sinvxh2[:, indices_f]
-    H2T = H2T[indices_f, :]
-    left_t = trace(H2T.todense())
-
-    # Compute the right side values tr(HRgHRf)
-    for id_g in frag_indices:
-        indices_g = frag_indices[id_g]
-        TFH = sinvxh[indices_f, :]
-        TFHTG = TFH[:, indices_g]
-
-        TGH = sinvxh[indices_g, :]
-        TGHTF = TGH[:, indices_f]
-
-        right_mat = (TFHTG.dot(TGHTF))
-        right_t = trace(right_mat.todense())
-        spillage_values[id_g] = right_t / denom_t
-
-    return left_t / denom_t, spillage_values
-
-
-def serial_compute_spillbase(sfile, hfile):
-    """
-    This routine computes the matrix (S^-1 * H)^2 using python.
-
-    You will need this for computing the spillage values.
-
-    Args:
-      sfile (str): the file name of the overlap matrix. Must be in ccs format
-      hfile (str): the file name of the hamiltonian. Must be in ccs format
-
-     Returns:
-       (scipy.sparse.csc, scipy.sparse.csc): (S^-1 * H), (S^-1 * H)^2
-    """
-    from scipy.sparse.linalg import inv
-
-    # Read from file
-    smat = _read_ccs(sfile)
-    hmat = _read_ccs(hfile)
-
-    # Compute the matrix (S^-1H)^2
-    sinv = inv(smat)
-    sinvxh = sinv.dot(hmat)
-    sinvxh2 = sinvxh.dot(sinvxh)
-
-    return sinvxh, sinvxh2
-
-
 def serial_compute_puritybase(sfile, dfile):
     """
     This routine computes the matrix K*S using python.
@@ -167,13 +93,13 @@ def serial_compute_puritybase(sfile, dfile):
       (scipy.sparse.csc, scipy.sparse.csc): K*S
     """
     # Read from file
-    smat = _read_ccs(sfile)
-    dmat = _read_ccs(dfile)
+    smat = read_ccs(sfile)
+    dmat = read_ccs(dfile)
 
     return dmat.dot(smat)
 
 
-def _read_ccs(fname):
+def read_ccs(fname):
     """
     Read a CCS matrix from file into a scipy csc matrix.
 
@@ -191,15 +117,23 @@ def _read_ccs(fname):
     indptr = []
 
     with open(fname, "r") as ifile:
-        # Read the meta data
+        # Read the meta data.
         line = next(ifile)
         split = line.split()
         matdim = int(split[0])
         nel = int(split[2])
         split = next(ifile).split()
-        indptr = [int(x) - 1 for x in split]
 
-        # Read the indices
+        # Read in the index pointers.
+        indptr = []
+        indntx = [int(x) - 1 for x in split]
+        indptr += indntx
+        while len(indntx) == 10000:
+            split = next(ifile).split()
+            indntx = [int(x) - 1 for x in split]
+            indptr += indntx
+
+        # Read the indices.
         added = 0
         while(added < nel):
             split = next(ifile).split()

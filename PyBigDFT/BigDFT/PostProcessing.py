@@ -54,7 +54,7 @@ class BigDFTool(object):
     def __init__(self, omp=1, mpi_run=None):
         from futile.YamlArgparse import get_python_function
         from futile import YamlIO
-        from os import environ
+        from os import environ, pathsep
         from os.path import join
         from functools import partial
         from copy import deepcopy
@@ -68,9 +68,18 @@ class BigDFTool(object):
         # Load the dictionary that defines all the operations.
         # This path should be easier to specify if you use the python
         # egg setup.
-        with open(join(environ['PYTHONPATH'], "BigDFT", "Database",
-                       "postprocess.yaml")) as ifile:
-            db = YamlIO.load(stream=ifile)[0]
+        found = False
+        for path in environ["PYTHONPATH"].split(pathsep):
+            try:
+                with open(join(path, "BigDFT", "Database",
+                               "postprocess.yaml")) as ifile:
+                    db = YamlIO.load(stream=ifile)[0]
+                    found = True
+            except IOError:
+                continue
+        if not found:
+            raise IOError("Couldn't find postprocess.yaml. " +
+                          "Check your python path.")
 
         # Create the subroutines of the class from the dictionary
         for action, spec in db.items():
@@ -346,10 +355,17 @@ class BigDFTool(object):
                 within_index_lookup.append(i)
         tree = KDTree(poslist)
 
+        # Precompute the fragment indices of an atomic system.
+        atsys = System()
+        for fragid, frag in sys.items():
+            for i, at in enumerate(frag):
+                atsys[fragid+":"+str(i)] = Fragment([at])
+        frag_indices = self.get_frag_indices(atsys, log)
+
         # Loop over every fragment and atom.
         for fragid, frag in sys.items():
             sys.conmat[fragid] = []
-            for at in frag:
+            for ati, at in enumerate(frag):
                 # First, we create a system which is an atom and its
                 # nearest neighbors.
                 # For these parameters, it's probably fair to say no
@@ -359,15 +375,22 @@ class BigDFTool(object):
                                             distance_upper_bound=6.0)
                 nsys = System()
                 nsys["TARGET:0"] = Fragment([at])
+
+                nsys_fi = {}
+                nsys_fi["TARGET:0"] = frag_indices[fragid+":"+str(ati)]
+
                 for idx, dist in zip(nearest[1:], ndist[1:]):
                     if dist == float("inf"):
                         break
                     nsys["ATOM:"+str(idx)] = Fragment([atom_lookup[idx]])
+                    tempk = frag_lookup[idx]+":"+str(within_index_lookup[idx])
+                    nsys_fi["ATOM:"+str(idx)] = frag_indices[tempk]
 
                 # Compute the bond order which is now an atomic bond order
                 # between this atom and its neighbors.
                 bo = self.fragment_bond_order(nsys, ["TARGET:0"],
-                                              nsys.keys(), log, kxs=kxs)
+                                              nsys.keys(), log,
+                                              frag_indices=nsys_fi, kxs=kxs)
                 bo = bo["TARGET:0"]
                 del bo["TARGET:0"]
 
@@ -382,9 +405,57 @@ class BigDFTool(object):
                         toadd[lookup_key] = rounded
                 sys.conmat[fragid].append(toadd)
 
-    def create_layered_qmmm_sys(self, system, log, target, cutoff, layers,
-                                criteria="bondorder", link_atoms=False,
-                                kxs=None):
+    def compute_fragment_dos(self, frag, log, ks_coeff, eigvals,
+                             frag_indices=None, smat=None):
+        """
+        Compute the partial density of states projected onto a given
+        fragment.
+
+        Args:
+            sys (BigDFT.Fragments.Fragment): the fragment to project on to.
+            log (BigDFT.Logfiles.Logfile): the log of the calculation.
+            ks_coeff (scipy.sparse.csc_matrix): the matrix of eigenvectors.
+            eigvals (list): a list of eigenvalues.
+            frag_indices (list): list of indices associated with this
+              fragment.
+            smat (scipy.sparse.csc_matrix): the overlap matrix.
+        Returns:
+          (BigDFT.DoS.DoS): a density of states object built using the partial
+          density of states.
+        """
+        from BigDFT.Fragments import System
+        from BigDFT.DoS import DoS
+        from numpy import trace
+
+        # Subsystem with just this fragment.
+        subsys = System()
+        subsys["FRAG:0"] = frag
+
+        # Optional Argments
+        if smat is None:
+            smat = self.get_matrix_s(log)
+        if frag_indices is None:
+            frag_indices = self.get_frag_indices(subsys, log)["FRAG:0"]
+
+        # Project the matrix KXS on to the fragment.
+        subsmat = smat[frag_indices, :]
+        subsmat = subsmat[:, frag_indices]
+
+        # Project the values
+        vals = []
+        for i in range(0, len(eigvals)):
+            subcoef = ks_coeff[frag_indices, i:i+1]
+            partial = subcoef.T.dot(subsmat)
+            partial = subcoef.dot(partial)
+            vals.append(trace(partial.todense()))
+
+        # Construct the dos object
+        dos = DoS(energies=eigvals, norm=[vals], units='AU')
+        return dos
+
+    def create_layered_qmmm_system(self, system, log, target, cutoffs,
+                                   criteria="bondorder", link_atoms=False,
+                                   kxs=None):
         """
         Creates a multilayered system suitable for QM/MM calculations.
         For each layer, a suitable QM region is built around it.
@@ -394,8 +465,8 @@ class BigDFTool(object):
           log (Logfile): the Logfile of a calculation of the full system.
           target (str): the name of the fragment to treat as the target of
             the qm/mm run.
-          cutoff (float): a cutoff value for fragment interactions.
-          layers (int): the number of layeres
+          cutoffs (list): a list of cutoff value for fragment interactions.
+            The number of layers is equal to the number of cutoffs.
           criteria (str): how to determine which atoms are included in the
             QM region. Valid choices are "bondorder" and "distance".
           link_atoms (bool): whether to generate link atoms.
@@ -412,7 +483,7 @@ class BigDFTool(object):
 
         # First, we will build the layers using only keys.
         qm_list = []
-        qm, mm = self.create_qmmm_system(system, log, target, cutoff,
+        qm, mm = self.create_qmmm_system(system, log, target, cutoffs[0],
                                          criteria, link_atoms=False, kxs=kxs)
         qm_list.append(list(qm.keys()))
         mm_keys = list(mm.keys())
@@ -420,11 +491,11 @@ class BigDFTool(object):
         # To avoid duplicates
         used_list = deepcopy(list(qm.keys()))
 
-        for l in range(1, layers):
+        for l in range(1, len(cutoffs)):
             qm_list.append([])
             for subtarget in qm_list[l-1]:
                 qm, mm = self.create_qmmm_system(system, log, subtarget,
-                                                 cutoff, criteria,
+                                                 cutoffs[l], criteria,
                                                  link_atoms=False, kxs=kxs)
                 qm_list[l] += qm.keys()
 
@@ -437,7 +508,7 @@ class BigDFTool(object):
 
         # Next, we will convert those keys into systems.
         qmsys = []
-        for l in range(0, layers):
+        for l in range(0, len(cutoffs)):
             qmsys.append(System())
             for k in qm_list[l]:
                 qmsys[l][k] = deepcopy(system[k])
@@ -449,15 +520,19 @@ class BigDFTool(object):
         if link_atoms:
             # One big system to add the link atoms.
             mergesys = System()
-            for l in range(0, layers):
+            for l in range(0, len(cutoffs)):
                 for fragid, frag in qmsys[l].items():
                     mergesys[fragid] = frag
-            qmsys = self.generate_link_atoms(system, mergesys, log, kxs)
+            linksub = self.generate_link_atoms(system, mergesys, log, kxs)
 
-            # Break the system up again by layers.
-            for l in range(0, layers):
-                for fragid in qmsys[l]:
-                    qmsys[l][fragid] = mergesys[fragid]
+            # Insert the link atoms into the correct layers.
+            for fragid, frag in linksub.items():
+                for at in frag:
+                    if at.is_link:
+                        for l in range(0, len(cutoffs)):
+                            if fragid in qmsys[l]:
+                                qmsys[l][fragid] += [at]
+                                break
 
         return qmsys, mmsys
 
@@ -590,12 +665,16 @@ class BigDFTool(object):
           (float): the amount of charge on a fragment.
         """
         from numpy import trace
+        from BigDFT.Fragments import System
 
         if kxs is None:
             kxs = self.get_matrix_kxs(log)
 
-        # Get the metadata
-        frag_indices = self.get_frag_indices(sys, log)
+        # Get the metadata. It's faster if we perform this operation on
+        # a system with just the fragment we're interested in.
+        subsys = System()
+        subsys[fragid] = sys[fragid]
+        frag_indices = self.get_frag_indices(subsys, log)
         indices = frag_indices[fragid]
 
         smat = kxs[:, indices]
@@ -603,10 +682,11 @@ class BigDFTool(object):
 
         return sum(x.nel for x in sys[fragid]) - trace(smat.todense())
 
-    def generate_link_atoms(self, fullsys, subsys, log, kxs, distcut=6.0):
+    def generate_link_atoms(self, fullsys, subsys, log, kxs=None, distcut=6.0):
         """
         This routine adds link atoms to a subsystem based on the bond
-        order of a full system.
+        order of a full system. Link atom positions are automatically adjusted
+        based on the length of C-H, N-H, and O-H bonds.
 
         Args:
           fullsys (BigDFT.Fragments.System): the full system that the subsystem
@@ -623,6 +703,14 @@ class BigDFTool(object):
           (BigDFT.Fragments.System): the subsystem with link atoms added.
         """
         from copy import deepcopy
+        from numpy.linalg import norm
+        from numpy import array
+
+        # Bond lengths for link atoms.
+        bond_lengths = {"C": 2.0598, "N": 1.90862, "O": 1.81414}
+
+        if kxs is None:
+            kxs = self.get_matrix_kxs(log)
 
         if fullsys.conmat is None:
             raise ValueError("Generating link atoms requires connectivity"
@@ -641,6 +729,17 @@ class BigDFTool(object):
                         newat = deepcopy(fullsys[ft[0]][ft[1]])
                         # Change the symbol to hydrogen
                         newat.sym = "H"
+                        newat.is_link = True
+                        # If possible we adjust the position for a reasonable
+                        # bond length
+                        conat = fullsys[fragid][i]
+                        if conat.sym in bond_lengths:
+                            pos1 = array(conat.get_position("bohr"))
+                            pos2 = array(newat.get_position("bohr"))
+                            vec = pos2 - pos1
+                            vec *= bond_lengths[conat.sym]/norm(vec)
+                            newpos = [x + y for x, y in zip(pos1, vec)]
+                            newat.set_position(newpos, units="bohr")
                         linklist.append(newat)
                     elif bv > 1:
                         print("Not yet implemented double/triple bonds.", bv)
@@ -701,100 +800,6 @@ class BigDFTool(object):
 
         return purity_array
 
-    def run_compute_spillage(self, system, log, targetid):
-        """
-        Compute a measure of the spillage interaction between fragments.
-
-        Args:
-          system (System): instance of a System class, which defines the
-            fragments we will use.
-          log (Logfile): instance of a Logfile class
-          targetid (str): which fragment to compute the spillage of all other
-            fragments with. You can either set this or target.
-        Returns:
-          (tuple): target spillage value and for each fragment id, what the
-          spillage value is.
-        """
-        from os.path import join, isfile
-        from os import environ
-        from BigDFT.Spillage import compute_spillage_values
-        from BigDFT.Spillage import serial_compute_spillbase
-        from scipy.sparse import csc_matrix
-        from scipy.io import mmread
-
-        # Define the input files.
-        data_dir = _get_datadir(log)
-        sfile = join(data_dir, "overlap_sparse.txt")
-        hfile = join(data_dir, "hamiltonian_sparse.txt")
-
-        # Convert to text format if necessary
-        if log.log["lin_general"]["output_mat"] == 4:
-            for fname in ["overlap_sparse.txt", "hamiltonian_sparse.txt"]:
-                infile = join(data_dir, fname.replace(".txt", ".mpi"))
-                outfile = join(data_dir, fname)
-                if not isfile(outfile):
-                    self.convert_matrix_format(conversion="binary_to_bigdft",
-                                               infile=infile, outfile=outfile)
-        # Get the metadata
-        frag_indices = self.get_frag_indices(system, log)
-
-        # Check whether to use python or bigpoly version
-        # And then perform the computation of the inverse etc
-        if isfile(join(environ['BIGDFT_ROOT'], "BigPoly")):
-            options = {}
-            options["action"] = "compute_spillage"
-            options["infile"] = hfile
-            options["infile2"] = sfile
-            options["outfile"] = join(data_dir, "sinvxhfile.mtx")
-            options["outfile2"] = join(data_dir, "sinvxh2file.mtx")
-
-            self.compute_spillage(**options)
-
-            # Read from file
-            sinvxh = csc_matrix(mmread(options["outfile"]))
-            sinvxh2 = csc_matrix(mmread(options["outfile2"]))
-        else:
-            # First convert to ccs matrix format
-            soutfile = join(data_dir, "overlap_sparse.ccs")
-            if not isfile(soutfile):
-                self.convert_matrix_format(conversion="bigdft_to_ccs",
-                                           infile=sfile, outfile=soutfile)
-            houtfile = join(data_dir, "hamiltonian_sparse.ccs")
-            if not isfile(houtfile):
-                self.convert_matrix_format(conversion="bigdft_to_ccs",
-                                           infile=hfile, outfile=houtfile)
-            # Then compute with python
-            sinvxh, sinvxh2 = serial_compute_spillbase(soutfile, houtfile)
-
-        # Compute the spillage array
-        spillage_tuple = compute_spillage_values(
-            sinvxh, sinvxh2, frag_indices, targetid)
-
-        return spillage_tuple
-
-    def set_fragment_multipoles(self, system, log):
-        """
-        Set the fragment multipoles of a system based on a run.
-
-        The multipoles and purity values of the system are
-        updated by this call.
-
-        Args:
-          system (System): instance of a System class, which defines the
-            fragments we will use.
-          log (Logfile): instance of a Logfile class
-        """
-        mp_data = self._run_fragment_multipoles(log, system)
-
-        # Update multipoles and purity values.
-        mp_dict = mp_data["Orbital occupation"][0]["Fragment multipoles"]
-
-        for frag, fdata in zip(system.values(), mp_dict):
-            frag.purity_indicator = float(fdata["Purity indicator"])
-            frag.q0 = [float(x) for x in fdata["q0"]]
-            frag.q1 = [float(x) for x in fdata["q1"]]
-            frag.q2 = [float(x) for x in fdata["q2"]]
-
     def get_frag_indices(self, sys, log):
         """
         Compute a lookup table of matrix indices for each fragment in a
@@ -818,6 +823,46 @@ class BigDFTool(object):
 
         return frag_indices
 
+    def get_ks_coeff(self, log):
+        """
+        Retrieve the Kohn-Sham coefficients and the eigenvalues in matrix
+        form.
+
+        log (Logfile): instance of a Logfile class
+
+        Returns:
+          (scipy.sparse.csc_matrix): the matrix of coefficients
+          (list): list of eigenvalues.
+        """
+        from os.path import join
+        from scipy.sparse import coo_matrix, csc_matrix
+
+        # Define the input files.
+        data_dir = _get_datadir(log)
+        infile = join(data_dir, "KS_coeffs.bin")
+
+        evals = []
+        rows = []
+        cols = []
+        vals = []
+        with open(infile) as ifile:
+            nspin, ntmb, nfvctr = [int(x) for x in next(ifile).split()[:3]]
+
+            # Values
+            for i in range(0, nfvctr):
+                evals.append(float(next(ifile).split()[0]))
+
+            # Vectors
+            for line in ifile:
+                coeff, j, i = line.split()[:3]
+                rows.append(int(j)-1)
+                cols.append(int(i)-1)
+                vals.append(float(coeff))
+
+        mat = coo_matrix((vals, (rows, cols)), shape=(ntmb, nfvctr))
+
+        return csc_matrix(mat), evals
+
     def get_matrix_kxs(self, log):
         """
         Computes the matrix K*S, the mulliken version of the density matrix,
@@ -832,11 +877,16 @@ class BigDFTool(object):
         from os import environ
         from BigDFT.Spillage import serial_compute_puritybase
         from scipy.sparse import csc_matrix
-        from scipy.io import mmread
+        from scipy.io import mmread, mmwrite
+
         # Define the input files.
         data_dir = _get_datadir(log)
         sfile = join(data_dir, "overlap_sparse.txt")
         dfile = join(data_dir, "density_kernel_sparse.txt")
+        kxsfile = join(data_dir, "kxs.mtx")
+
+        if isfile(kxsfile):
+            return csc_matrix(mmread(kxsfile))
 
         # Convert to text format if necessary
         if log.log["lin_general"]["output_mat"] == 4:
@@ -873,63 +923,59 @@ class BigDFTool(object):
                                            infile=dfile, outfile=doutfile)
             # Then compute with python
             kxs = serial_compute_puritybase(soutfile, doutfile)
+            mmwrite(kxsfile, kxs)
 
         return kxs
+
+    def _get_matrix(self, name, log):
+        from os.path import join, isfile
+        from BigDFT.Spillage import read_ccs
+        # Define the input files.
+        data_dir = _get_datadir(log)
+
+        soutfile = join(data_dir, name+".ccs")
+
+        # Convert if necessary
+        if not isfile(soutfile):
+            sfile = join(data_dir, name+".txt")
+            # Convert to text format if necessary
+            if log.log["lin_general"]["output_mat"] == 4:
+                infile = join(data_dir, sfile.replace(".txt", ".mpi"))
+                if not isfile(sfile):
+                    self.convert_matrix_format(conversion="binary_to_bigdft",
+                                               infile=infile, outfile=sfile)
+            # Convert to CCS
+            soutfile = join(data_dir, name+".ccs")
+            self.convert_matrix_format(conversion="bigdft_to_ccs",
+                                       infile=sfile, outfile=soutfile)
+
+        return read_ccs(soutfile)
+
+    def get_matrix_s(self, log):
+        """
+        Read the overlap matrix into memory.
+
+        log (Logfile): instance of a Logfile class
+
+        Returns:
+          (scipy.sparse.csc_matrix): the matrix S
+        """
+        return self._get_matrix("overlap_sparse", log)
+
+    def get_matrix_h(self, log):
+        """
+        Read the hamiltonian matrix into memory.
+
+        log (Logfile): instance of a Logfile class
+
+        Returns:
+          (scipy.sparse.csc_matrix): the matrix H
+        """
+        return self._get_matrix("hamiltonian_sparse", log)
 
     def _invoke_command(self, command, **kwargs):
         from futile.Utils import option_line_generator
         _system_command(command, option_line_generator(**kwargs))
-
-    def _run_fragment_multipoles(self, log, system=None, orbitals=None):
-        """
-        Performs the actual run of the fragment multipoles. This means we
-        process the default parameters, override the parameters if they are
-        specified, write all the necessary input files, and then run.
-
-        Returns:
-          (str): the name of the file containing the multipoles
-        """
-        from os.path import join, isfile
-        from os import remove
-        from inspect import getargspec
-        from yaml import dump
-        from futile.YamlIO import load
-
-        # Convert the arguments of the function to a dictionary
-        args, vargs, keywords, default = getargspec(self.fragment_multipoles)
-        options = {a: d for a, d in zip(args, default)}
-
-        # Use the logfile to determine the right matrix format
-        format = log.log["lin_general"]["output_mat"]
-        if format == 4:
-            options["matrix_format"] = "parallel_mpi-native"
-            for key in options:
-                if ".txt" in options[key]:
-                    options[key] = options[key].replace(".txt", ".mpi")
-
-        # Replace the default directory with the appropriate one if it is
-        # available
-        if log.log["radical"]:
-            data_dir = _get_datadir(log)
-            for a, d in options.items():
-                if a == "mpirun" or a == "action" or a == "matrix_format":
-                    continue
-                options[a] = join(data_dir, d)
-
-        # Create the frag.yaml file from the provided system.
-        if system:
-            system.write_fragfile(options["fragment_file"], log)
-
-        # Create the orbitals.yaml file from the provided orbitals.
-        if orbitals is None:
-            with open(options["orbital_file"], "w") as ofile:
-                ofile.write(dump([-1]))
-
-        if isfile(options["log_file"]):
-            remove(options["log_file"])
-        self.fragment_multipoles(**options)
-
-        return load(options["log_file"], doc_lists=False)
 
 
 def _compute_purity_values(kxs, charges, frag_indices):

@@ -66,24 +66,22 @@ AC_DEFUN([AX_PYYAML],
               [AX_PYYAML_PATH=$withval], [AX_PYYAML_PATH=$pyexecdir])
   ax_have_pyyaml="no"
   if test "$PYTHON" != ":" ; then
-    AC_MSG_CHECKING([for PyYAML and CLoader from])
-    cat > pytest << EOF
-import sys
-sys.path.insert(0, "$AX_PYYAML_PATH")
-
+    AC_MSG_CHECKING([for PyYAML and CLoader from: "$AX_PYYAML_PATH"])
+   topath=$(echo $AX_PYYAML_PATH | sed  s/\$\{exec_prefix\}//g)
+   cat > pytest << EOF
 try:
   import yaml
 
   try:
     l = yaml.CLoader
-    print "0"
+    print ("0")
   except:
-    print "2"
+    print ("2")
 except:
-  print "1"
+  print ("1")
 EOF
-    eval=$($PYTHON pytest)
-    rm -f pytest
+    eval=$(PYTHONPATH=$prefix$topath $PYTHON pytest)
+    rm -f pytestiii
     case "$eval" in
       "0")
         AC_MSG_RESULT([$AX_PYYAML_PATH])

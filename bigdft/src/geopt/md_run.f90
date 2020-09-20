@@ -152,7 +152,8 @@ subroutine bomd(run_md,outs,nproc,iproc)
   
   !MD printout energies
   IF (ionode)THEN 
-     CALL write_md_trajectory(istep,natoms,alabel,rxyz,vxyz)
+     CALL write_md_trajectory(istep,natoms,alabel,rxyz,vxyz,&
+                              run_md%inputs%dir_output)
      CALL write_md_energy(istep,Tions,eke,epe,ete,tcpu1-tcpu0)
      call yaml_comment('Starting MD',hfill='*')
      call yaml_map('Number of degrees of freedom',ndof)
@@ -208,8 +209,10 @@ subroutine bomd(run_md,outs,nproc,iproc)
      ete=epe+eke+nhc%enose
 
 
-     IF (ionode.and.mod(istep,printfrq)==0)& 
-          CALL write_md_trajectory(istep,natoms,alabel,rxyz,vxyz)
+     IF (ionode.and.mod(istep,printfrq)==0) THEN
+          CALL write_md_trajectory(istep,natoms,alabel,rxyz,vxyz,&
+                                   run_md%inputs%dir_output)
+     ENDIF
 
      if(ionode)&
        call restart_md('write',iproc,run_md%inputs%restart_pos,&
@@ -357,16 +360,18 @@ SUBROUTINE velocity_verlet_vel(dt,natoms,rxyz,vxyz,fxyz)
   END DO
 END SUBROUTINE velocity_verlet_vel
 
-SUBROUTINE write_md_trajectory(istep,natoms,alabel,rxyz,vxyz)
+SUBROUTINE write_md_trajectory(istep,natoms,alabel,rxyz,vxyz,data_dir)
   use f_utils
   IMPLICIT NONE
   INTEGER :: istep, natoms
   REAL(KIND=8) :: rxyz(3,*), vxyz(3,*)
   CHARACTER(LEN=*) :: alabel(*)
+  CHARACTER(LEN=*) :: data_dir
   !
   INTEGER :: iat,unt
   unt=111
-  call f_open_file(unt,FILE='Trajectory.xyz',status='UNKNOWN',position='APPEND',binary=.false.)
+  call f_open_file(unt,FILE=trim(data_dir)//'Trajectory.xyz',&
+                   status='UNKNOWN',position='APPEND',binary=.false.)
   WRITE(unt,*)natoms
   WRITE(unt,'(A,I16)')'Step:',istep
   DO iat=1,natoms

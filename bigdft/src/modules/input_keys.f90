@@ -133,6 +133,7 @@ module module_input_keys
      integer :: frag_num_neighbours   !< number of neighbouring atoms per fragment
      real(kind=8) :: frag_neighbour_cutoff !< distance cutoff for including neighbouring atoms
      integer :: charge_multipoles !< Calculate the multipoles expansion coefficients of the charge density (0:no, >0:yes)
+     logical :: check_multipoles !< Check the atomic multipoles by computing the total dipole moment.
      integer :: kernel_restart_mode !< How to generate the kernel in a restart calculation
      !integer :: pexsi_npoles !< number of poles used by PEXSI
      !real(kind=8) :: pexsi_mumin, pexsi_mumax, pexsi_mu !< minimal, maximal and first chemical potential for PEXSI
@@ -200,6 +201,7 @@ module module_input_keys
      integer :: verbosity            !< Verbosity of the output file
      logical :: multipole_preserving !< Preserve multipole for ionic charge (integrated isf)
      integer :: mp_isf               !< Interpolating scaling function order for multipole preserving
+     character(len=100) :: local_potential_filename
 
      !> DFT basic parameters.
      integer :: ixc         !< XC functional Id
@@ -290,7 +292,6 @@ module module_input_keys
      integer :: ngroups_kptv
      integer, dimension(:), pointer :: nkptsv_group
      real(gp), dimension(:,:), pointer :: kptv
-     character(len=100) :: band_structure_filename
 
      ! Orbitals and input occupation.
      integer :: gen_norb, gen_norbu, gen_norbd
@@ -658,13 +659,12 @@ contains
 
     integer, parameter :: pawlcutd = 10, pawlmix = 10, pawnphi = 13, pawntheta = 12, pawxcdev = 1
     integer, parameter :: usepotzero = 0
-    integer :: nsym,unt, xclevel, iat, mpsang, i, n
+    integer :: unt, i, n
     real(gp) :: rloc, projr, rlocmin
     real(gp), dimension(2) :: cfrmults
     !real(gp) :: gsqcut_shp
     !type(external_potential_descriptors) :: ep
     !integer :: impl, l
-    type(xc_info) :: xc
     logical :: free,positions
     character(len=20) :: key
 
@@ -1043,7 +1043,7 @@ contains
     implicit none
     type(dictionary), pointer :: dict,dict_minimal
     !local variables
-    type(dictionary), pointer :: as_is,nested,dict_ps_min,dict_chess_min,tmp,tmpdft,tmppos
+    type(dictionary), pointer :: as_is,nested,dict_ps_min,dict_chess_min,tmp
     character(max_field_length) :: meth
     real(gp) :: dtmax_, betax_
     logical :: free,dftvar
@@ -1392,18 +1392,20 @@ contains
     integer, intent(in) :: iscf
     type(f_enumerator), intent(out) :: scf_mode
 
-    !insert the method of mixing
-    scf_mode=f_enumerator('METHOD',modulo(iscf,10),null())
-    !set the enumerator methd
-    if (iscf < 10) then
-       call f_enum_attr(scf_mode,POT_MIX_ENUM)
-    else
-       call f_enum_attr(scf_mode,DEN_MIX_ENUM)
-    end if
     !put the startmix if the mixing has to be done
     if (iscf >  SCF_KIND_DIRECT_MINIMIZATION) then
+       !insert the method of mixing
+       scf_mode=f_enumerator('METHOD',modulo(iscf,10),null())
+       !set the enumerator methd
+       if (iscf < 10) then
+          call f_enum_attr(scf_mode,POT_MIX_ENUM)
+       else
+          call f_enum_attr(scf_mode,DEN_MIX_ENUM)
+       end if
        call f_enum_attr(scf_mode,RSPACE_MIX_ENUM)
        call f_enum_attr(scf_mode,MIX_ENUM)
+    else
+       scf_mode=f_enumerator('METHOD',iscf,null())
     end if
   end subroutine set_scf_mode
 
@@ -1554,23 +1556,23 @@ contains
   end subroutine inputpsiid_set_policy
 
 
-  subroutine set_output_wf(profile,output_wf)
-    implicit none
-    integer, intent(in) :: profile
-    type(f_enumerator), intent(out) :: output_wf
-
-    select case(profile)
-    case(WF_FORMAT_NONE)
-       output_wf=ENUM_EMPTY
-    case(WF_FORMAT_PLAIN)
-       output_wf=ENUM_TEXT
-    case(WF_FORMAT_BINARY)
-       output_wf=ENUM_BINARY
-    case(WF_FORMAT_ETSF)
-       output_wf=ENUM_ETSF
-    end select
-
-  end subroutine set_output_wf
+!!$  subroutine set_output_wf(profile,output_wf)
+!!$    implicit none
+!!$    integer, intent(in) :: profile
+!!$    type(f_enumerator), intent(out) :: output_wf
+!!$
+!!$    select case(profile)
+!!$    case(WF_FORMAT_NONE)
+!!$       output_wf=ENUM_EMPTY
+!!$    case(WF_FORMAT_PLAIN)
+!!$       output_wf=ENUM_TEXT
+!!$    case(WF_FORMAT_BINARY)
+!!$       output_wf=ENUM_BINARY
+!!$    case(WF_FORMAT_ETSF)
+!!$       output_wf=ENUM_ETSF
+!!$    end select
+!!$
+!!$  end subroutine set_output_wf
 
 
   subroutine set_output_wf_from_text(profile,output_wf)
@@ -1791,6 +1793,8 @@ contains
        case (INPUTPSIID)
           ipos=val
           call set_inputpsiid(ipos,in%inputPsiId)
+       case (LPOTENTIAL)
+          in%local_potential_filename = val
        case (PROJECTION)
           str=val
           select case(trim(str))
@@ -2277,6 +2281,8 @@ contains
           in%lin%calculate_onsite_overlap = val
        case (CHARGE_MULTIPOLES)
           in%lin%charge_multipoles = val
+       case (CHECK_MULTIPOLES)
+          in%lin%check_multipoles = val
        case (SUPPORT_FUNCTION_MULTIPOLES)
           ! linear scaling: Calculate the multipole moments of the support functions
           in%support_function_multipoles = val
@@ -2642,6 +2648,7 @@ contains
     in%ep = external_potential_descriptors_null()
     nullify(in%multi_pass)
     nullify(in%multi_buf)
+    in%local_potential_filename=''
   END SUBROUTINE default_input_variables
 
 
@@ -3156,7 +3163,6 @@ contains
        in%gen_kpt(:, i) = in%gen_kpt(:, i) / alat_(:) * two_pi
     end do
 
-    in%band_structure_filename=''
     lstat = dict // BANDS
     if (lstat) then
        !calculate the number of groups of for the band structure
@@ -3203,9 +3209,8 @@ contains
           in%kptv(:, i) = in%kptv(:, i) / alat_(:) * two_pi
        end do
 
-       if (has_key(dict, BAND_STRUCTURE_FILENAME)) then
-          in%band_structure_filename = dict // BAND_STRUCTURE_FILENAME
-          call f_file_exists(in%band_structure_filename, lstat)
+       if (trim(in%local_potential_filename) /= '') then
+          call f_file_exists(in%local_potential_filename, lstat)
 
           if (lstat) then
              !since a file for the local potential is already given,

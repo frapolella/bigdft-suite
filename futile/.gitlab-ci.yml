@@ -1,7 +1,9 @@
 image: ubuntu:latest
 
 before_script:
-  - apt update && apt -y install autoconf make libpython2.7-dev python-yaml python-numpy liblapack-dev libblas-dev gfortran libyaml-dev libopenmpi-dev openssh-client python-pytest python-pip
+  - apt update && apt -y install autoconf make libpython2.7-dev python-yaml python-numpy liblapack-dev libblas-dev gfortran libyaml-dev libopenmpi-dev openssh-client python-pytest python-pip wget
+  - wget http://fr.archive.ubuntu.com/ubuntu/pool/universe/p/pyyaml/python-yaml_5.1.2-1_amd64.deb
+  - dpkg -i python-yaml_5.1.2-1_amd64.deb
   - pip install nbval
   - export OMPI_MCA_btl_vader_single_copy_mechanism=none
 

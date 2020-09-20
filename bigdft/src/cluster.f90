@@ -659,6 +659,9 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   if (denspot%c_obj /= 0) then
      call denspot_emit_v_ext(denspot, iproc, nproc)
   end if
+  if (trim(in%local_potential_filename) /= '') then
+     call setRhovFromFile(denspot, in%local_potential_filename, iproc, nproc, KS_POTENTIAL)
+  end if
 
   !ii = 0
   !do i3=1,denspot%dpbox%mesh%ndims(3)
@@ -1303,9 +1306,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
 
         end if
 
-        call deallocate_comms(VTwfn%comms)
-        call deallocate_orbs(VTwfn%orbs)
-
         !in the case of band structure calculation, copy the values of the eigenvectors
         !into a new array to write them afterwards
         if (associated(in%kptv) .and. in%nkptv > 0) then
@@ -1313,6 +1313,9 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
            !increment the value of ikpt
            ikpt=ikpt+in%nkptsv_group(igroup)
         end if
+
+        call deallocate_comms(VTwfn%comms)
+        call deallocate_orbs(VTwfn%orbs)
 
         call f_free_ptr(VTwfn%orbs%eval)
 
@@ -1703,7 +1706,8 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
            !logical flag for the self-consistent potential
            scpot=(( (opt%scf .hasattr. 'MIXING') .and. opt%iter==1 .and. opt%itrep==1) .or. & !mixing to be done
                 (.not. (opt%scf .hasattr. 'MIXING'))) .and. & !direct minimisation
-                .not. (denspot%xc%ixc == XC_NO_HARTREE) ! Need to calculate the scp pot (i.e. Hartree + XC)
+                .not. (denspot%xc%ixc == XC_NO_HARTREE) .and. &
+                opt%scf /= SCF_KIND_FIXED_POTENTIAL ! Need to calculate the scp pot (i.e. Hartree + XC)
            !allocate the potential in the full box
            !temporary, should change the use of flag in full_local_potential2
            linflag = 1
