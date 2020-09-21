@@ -26,8 +26,7 @@ class InlineVisualizer():
         self.xyzview = view(width=ncol*xsize, height=nrow*ysize, viewergrid=(nrow, ncol),
                             linked=False)
 
-    def display_system(self, *syslist, colordict=None, field_vals=None,
-                       cartoon=False, gridlist=None):
+    def display_system(self, *syslist, **kwargs):
         """
         Display an animation of a sequence of systems. The colordict can be
         used to color each fragment. When only one system is passed it
@@ -53,6 +52,10 @@ class InlineVisualizer():
                 from io import StringIO
             except ImportError:
                 from StringIO import StringIO
+
+        colordict = kwargs.get('colordict')
+        field_vals = kwargs.get('field_vals')
+        cartoon = kwargs.get('cartoon', False)
 
         # Set the default colors
         if colordict is None:

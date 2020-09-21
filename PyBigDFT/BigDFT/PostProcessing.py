@@ -1147,7 +1147,7 @@ def superunits_quadratic_quantities(bo, superunits):
     return bo_new
 
 
-def systems_heatmap(data, restrict_to=None, axs=None, **kwargs):
+def systems_heatmap(data, restrict_to=None, axs=None, columns=None, **kwargs):
     """
     Create a heatmap for a set of systems.
 
@@ -1159,6 +1159,7 @@ def systems_heatmap(data, restrict_to=None, axs=None, **kwargs):
           way we can put a separator between values (for example, when making
           a jump in the sequence).
         axs (matplotlib.axis): the axis to draw on.
+        columns (list): the order of the columns on the x axis
         kwargs (dict): any extra argument you wish to pass to matplotlib's
           imshow command.
 
@@ -1181,9 +1182,11 @@ def systems_heatmap(data, restrict_to=None, axs=None, **kwargs):
         key = list(data.keys())[0]
         keylist = list(data[key])
 
+    cols = columns if columns is not None else data.keys()
+
     # Create the matrix of values and plot it.
-    mat = zeros((len(keylist), len(data)))
-    for i, keyi in enumerate(data):
+    mat = zeros((len(keylist), len(cols)))
+    for i, keyi in enumerate(cols):
         for j, keyj in enumerate(keylist):
             mat[j, i] = data[keyi][keyj]
     im = axs.imshow(mat, **kwargs)
@@ -1203,12 +1206,12 @@ def systems_heatmap(data, restrict_to=None, axs=None, **kwargs):
             tickloc.append(i-0.5)
             ticklab.append("-------")
         axs.set_yticks(tickloc)
-        axs.set_yticklabels(ticklab, fontfamily='monospace')
+        axs.set_yticklabels(ticklab, family='monospace')
     else:
         axs.set_yticks(range(mat.shape[0]))
-        axs.set_yticklabels(keylist, fontfamily='monospace')
+        axs.set_yticklabels(keylist, family='monospace')
     axs.set_xticks(range(mat.shape[1]))
-    axs.set_xticklabels(list(data))
+    axs.set_xticklabels(list(cols))
 
     for tick in axs.get_xticklabels():
         tick.set_rotation(75)
@@ -1229,9 +1232,11 @@ def systems_heatmap(data, restrict_to=None, axs=None, **kwargs):
 
     return im
 
-    
+
 def _example():
-    """Postprocessing Example"""
+    """
+    Postprocessing Example
+    """
     from BigDFT.Systems import System
     from BigDFT.Fragments import Fragment
     from BigDFT.IO import XYZReader
