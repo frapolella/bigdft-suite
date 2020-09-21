@@ -56,6 +56,9 @@ class InlineVisualizer():
         colordict = kwargs.get('colordict')
         field_vals = kwargs.get('field_vals')
         cartoon = kwargs.get('cartoon', False)
+        gridlist = kwargs.get('gridlist', None)
+        stick_radius = kwargs.get('stick_radius', 0.0)
+        stick_color = kwargs.get('stick_color', 'black')
 
         # Set the default colors
         if colordict is None:
@@ -72,6 +75,11 @@ class InlineVisualizer():
                 this_colordict = colordict[s]
             else:
                 this_colordict = colordict
+
+            if type(stick_color) is list:
+                this_stick_color = stick_color[s]
+            else:
+                this_stick_color = stick_color
 
             model = ""
             sval = StringIO()
@@ -103,23 +111,32 @@ class InlineVisualizer():
             # in the case of a grid we need to display at each iteration
             # otherwise we only display for the final iteration
             if (gridlist is not None) or (gridlist is None and s == len(syslist) - 1):
-                self.xyzview.addModelsAsFrames(models, viewer=viewer)
-
                 i = 0
                 for fragid, frag in syslist[0].items():
-                    for at in frag:
-                        if fragid in this_colordict:
-                            color = this_colordict[fragid]
-                        else:
-                            color = 'black'
+                    if fragid in this_colordict:
+                        color = this_colordict[fragid]
+                    else:
+                        color = 'black'
 
+                    if not cartoon:
+                        if stick_radius > 0.0:
+                            self.xyzview.addModelsAsFrames(models, viewer=viewer)
+                            self.xyzview.setStyle({'model': -1},
+                                                  {"stick": {'radius': stick_radius,
+                                                             'color': this_stick_color}}, viewer=viewer)
+                        else:
+                            self.xyzview.addModelsAsFrames(models, viewer=viewer)
+                            self.xyzview.setStyle({'model': -1},
+                                                  {"line": {'color': 'black'}}, viewer=viewer)
+
+                    for at in frag:
                         if cartoon:
+                            self.xyzview.addModelsAsFrames(models, viewer=viewer)
                             self.xyzview.setStyle({'model': -1, 'serial': i + 1},
                                                   {"cartoon": {'color': color}}, viewer=viewer)
                         else:
-                            self.xyzview.setStyle({'model': -2, 'serial': i},
-                                                  {"line": {'scale': 1,
-                                                            'color': 'black'}}, viewer=viewer)
+
+                            self.xyzview.addModelsAsFrames(models, viewer=viewer)
                             self.xyzview.setStyle({'model': -1, 'serial': i},
                                                   {"sphere": {'scale': 0.2,
                                                               'color': color}}, viewer=viewer)
