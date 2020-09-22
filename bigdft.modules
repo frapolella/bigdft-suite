@@ -333,7 +333,9 @@
 
   <cmake id="sirius" use-ninja="no">
     <branch repo="sirius"  module="SIRIUS"
-            checkoutdir="sirius"/>
+            checkoutdir="sirius">
+      <patch file="sirius-pkgconfig.patch" strip="1" />
+    </branch>
     <dependencies>
       <if condition-set="oldmachine">
          <dep package="cmake-latest"/>
