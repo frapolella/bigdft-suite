@@ -61,10 +61,10 @@ def ase_potential_energy(fragment, ase_calculator):
     Returns:
         float: the potential energy, in Hartree
     """
-    from ase.units import Hartree
+    from ase.units import Hartree, eV
     asys = bigdft_to_ase(fragment)
     asys.set_calculator(ase_calculator)
-    return asys.get_potential_energy() / Hartree
+    return asys.get_potential_energy() * eV / Hartree
 
 
 class BigASECalculator(Calculator):

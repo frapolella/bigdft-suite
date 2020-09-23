@@ -785,7 +785,7 @@ class BioSystem(System):
                     continue
                 remap[frag] = []
                 for orig_frag in view:
-                    if orig_frag in frag:
+                    if orig_frag in frag.split('+'):
                         remap[frag] += view[orig_frag]
             remapping = remap
         self._cached_refragment[str(cutoff)] = remapping
@@ -1032,7 +1032,8 @@ class BioSystem(System):
         Returns:
             float: the d3 PBE energy for the PBE functional, in Hartree
         """
-        return self.ase_potential_energy(self.d3())
+        energy = self.ase_potential_energy(self.d3())
+        return energy
 
     def display_sequences(self, fig=None, labeldict=None, boxcount=None,
                           with_fragment_labels=False, remove_letters=None,

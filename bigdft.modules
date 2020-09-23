@@ -22,7 +22,7 @@
   <repository type="tarball" name="rdkit" href="https://github.com/rdkit/rdkit/archive/"/>
   <repository type="tarball" name="boost" href="https://dl.bintray.com/boostorg/release/1.72.0/source/"/>
   <repository type="tarball" name="biopython" href="http://biopython.org/DIST/"/>
-  <repository type="tarball" name="ase" href="https://files.pythonhosted.org/packages/d9/08/35969da23b641d3dfca46ba7559f651fcfdca81dbbc00b9058c934e75769/"/>
+  <repository type="tarball" name="ase" href="https://pypi.org/packages/source/a/ase/"/>
   <repository type="tarball" name="mpi4py" href="https://bitbucket.org/mpi4py/mpi4py/downloads/mpi4py-3.0.3.tar.gz"/>
   <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/>
   <repository type="git" name="openmm" href="https://github.com/openmm/" />
@@ -341,7 +341,7 @@
   </distutils>
 
   <distutils id="ase">
-    <branch repo="ase" module="ase-3.17.0.tar.gz" version="3.17" checkoutdir="ase">
+    <branch repo="ase" module="ase-3.20.1.tar.gz" version="3.20.1" checkoutdir="ase">
     </branch>
   </distutils>
 
