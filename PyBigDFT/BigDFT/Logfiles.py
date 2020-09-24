@@ -4,7 +4,9 @@ It also provides some tools to extract typical informations about the run,
 like the energy, the eigenvalues and so on.
 """
 
-# This module needs: os, yaml, futile, matplotlib, numpy, BZ, DoS
+# to be appropriately put in a suitable module
+kcal_mev = 43.364
+to_kcal = 1.0/kcal_mev*21.211386*1000
 
 EVAL = "eval"
 SETUP = "let"
@@ -47,6 +49,22 @@ BUILTIN = {
                       ['Ground State Optimization', -1,
                        'self consistency summary', -1, 'energy']],
                PRINT: "Energy", GLOBAL: False},
+    'trH': {PATH: [['Ground State Optimization', -1, 'kernel optimization',
+                    -2, 'Kernel update', 'Kernel calculation', 0, 'trace(KH)']]
+            },
+    'hartree_energy': {PATH: [["Last Iteration", 'Energies', 'EH'],
+                              ['Ground State Optimization', -1,
+                               'self consistency summary', -1,
+                               'Energies', 'EH']]},
+    'ionic_energy': {PATH: [['Ion-Ion interaction energy']]},
+    'XC_energy': {PATH: [["Last Iteration", 'Energies', 'EXC'],
+                         ['Ground State Optimization', -1,
+                          'self consistency summary', -1,
+                          'Energies', 'EXC']]},
+    'trVxc': {PATH: [["Last Iteration", 'Energies', 'EvXC'],
+                     ['Ground State Optimization', -1,
+                      'self consistency summary', -1,
+                      'Energies', 'EvXC']]},
     'evals': {PATH: [["Complete list of energy eigenvalues"],
                      ["Ground State Optimization", -1, "Orbitals"],
                      ["Ground State Optimization", -1,
@@ -684,6 +702,109 @@ class Logfile():
             summary.append(
                 {'No. of KS orbitals'+cmt: self.evals[0].info[0:nspin]})
         return yaml.dump(summary, default_flow_style=False)
+
+
+def _identify_value(line, key):
+    to_spaces = [',', ':', '{', '}', '[', ']']
+    ln = line
+    for sym in to_spaces:
+        ln = ln.replace(sym, ' ')
+    istart = ln.index(key) + len(key)
+    copy = ln[istart:]
+    return copy.split()[0]
+
+
+def _log_energies(filename, into_kcal=False):
+    from numpy import nan
+    TO_SEARCH = {'Energy (Hartree)': 'Etot',
+                 'Ion-Ion interaction energy': 'Eion',
+                 'trace(KH)': 'Ebs', 'EH': 'Eh', 'EvXC': 'EVxc',
+                 'EXC': 'EXC'}
+    data = {}
+    previous = {}
+    f = open(filename, 'r')
+    for line in f.readlines():
+        for key, name in TO_SEARCH.items():
+            if key in line:
+                previous[name] = data.get(name, nan)
+                todata = _identify_value(line, key)
+                try:
+                    todata = float(todata) * (to_kcal if into_kcal else 1.0)
+                except Exception:
+                    todata = nan
+                data[name] = todata
+    f.close()
+    return data, previous
+
+
+class Energies():
+    """
+    Find the energy terms from a BigDFT logfile.
+    May also accept malformed logfiles that are issued, for instance,
+    from a badly terminated run that had I/O error.
+
+    Args:
+        filename (str): path of the logfile
+        units (str): may be 'AU' or 'kcal/mol'
+        disp (float): dispersion energy (will be added to the total energy)
+        strict (bool): assume a well-behaved logfile
+    """
+    def __init__(self, filename, units='AU', disp=None, strict=True):
+        from numpy import nan
+        TO_SEARCH = {'energy': 'Etot',
+                     'ionic_energy': 'Eion',
+                     'trH': 'Ebs', 'hartree_energy': 'Eh', 'trVxc': 'EVxc',
+                     'XC_energy': 'EXC'}
+        self.into_kcal = units == 'kcal/mol'
+        try:
+            log = Logfile(filename)
+            data = {name: getattr(log, att, nan)
+                    for att, name in TO_SEARCH.items()}
+            previous = data
+        except Exception:
+            data, previous = _log_energies(filename,
+                                           into_kcal=self.into_kcal)
+        self._fill(data, previous, disp=disp, strict=strict)
+
+    def _fill(self, data, previous, disp=None, strict=True):
+        from numpy import nan
+        if disp is None:
+            self.dict_keys = []
+            self.Edisp = 0
+        else:
+            self.dict_keys = ['Edisp']
+            self.Edisp = disp
+        for key, val in previous.items():
+            setattr(self, key, val)
+            self.dict_keys.append(key)
+            setattr(self, key+'_last', data[key])
+            self.dict_keys.append(key+'_last')
+        for key in ['Etot', 'Eion', 'Ebs']:
+            setattr(self, key, data.get(key, nan))
+            self.dict_keys.append(key)
+        try:
+            self.Etot_last = self.Ebs_last + self.Eion - self.Eh_last + \
+                             self.EXC_last - self.EVxc_last
+            self.Etot_approx = self.Ebs - self.Eh + self.Eion
+            self.sanity_error = self.Ebs - self.Eh + self.EXC - \
+                                self.EVxc + self.Eion - self.Etot
+            self.dict_keys += ['Etot_last', 'Etot_approx']
+            self.Etot_last += self.Edisp
+            self.Etot_approx += self.Edisp
+        except Exception:
+            if strict:
+                raise ValueError('the data is malformed', data, previous)
+            self.sanity_error = 0.0
+        if abs(self.sanity_error) > 1.e-4*(to_kcal if self.into_kcal else 1.0):
+            raise ValueError('the sanity is too large', self.sanity_error)
+        self.dict_keys += ['sanity_error']
+        self.Etot += self.Edisp
+
+    @property
+    def to_dict(self):
+        dd = {key: getattr(self, key) for key in self.dict_keys}
+        return dd
+
 
 
 if __name__ == "__main__":

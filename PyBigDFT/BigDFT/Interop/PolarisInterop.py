@@ -3,9 +3,6 @@
 
 """
 
-kcal_mev = 43.364
-to_kcal = 1.0/kcal_mev*21.211386*1000
-
 
 def read_polaris_sle(slefile):
     """
@@ -170,36 +167,3 @@ def convert_pdb(filein, fileout, **kwargs):
     # Verify
     sys2 = read_pdb(open(fileout))
     return sys1, sys2
-
-
-def _identify_value(line, key):
-    to_spaces = [',', ':', '{', '}', '[', ']']
-    ln = line
-    for sym in to_spaces:
-        ln = ln.replace(sym, ' ')
-    istart = ln.index(key) + len(key)
-    copy = ln[istart:]
-    return copy.split()[0]
-
-
-def log_energies(filename, into_kcal=False):
-    from numpy import nan
-    TO_SEARCH = {'Energy (Hartree)': 'Etot',
-                 'Ion-Ion interaction energy': 'Eion',
-                 'trace(KH)': 'Ebs', 'EH': 'Eh', 'EvXC': 'EVxc',
-                 'EXC': 'EXC'}
-    data = {}
-    previous = {}
-    f = open(filename, 'r')
-    for line in f.readlines():
-        for key, name in TO_SEARCH.items():
-            if key in line:
-                previous[name] = data.get(name, nan)
-                todata = _identify_value(line, key)
-                try:
-                    todata = float(todata) * (to_kcal if into_kcal else 1.0)
-                except Exception:
-                    todata = nan
-                data[name] = todata
-    f.close()
-    return data, previous
