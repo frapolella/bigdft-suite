@@ -6,7 +6,7 @@ like the energy, the eigenvalues and so on.
 
 # to be appropriately put in a suitable module
 kcal_mev = 43.364
-to_kcal = 1.0/kcal_mev*21.211386*1000
+to_kcal = 1.0/kcal_mev*27.211386*1000
 
 EVAL = "eval"
 SETUP = "let"
@@ -756,9 +756,10 @@ class Energies():
                      'trH': 'Ebs', 'hartree_energy': 'Eh', 'trVxc': 'EVxc',
                      'XC_energy': 'EXC'}
         self.into_kcal = units == 'kcal/mol'
+        self.conversion_factor = to_kcal if self.into_kcal else 1.0
         try:
             log = Logfile(filename)
-            data = {name: getattr(log, att, nan)
+            data = {name: getattr(log, att, nan) * self.conversion_factor
                     for att, name in TO_SEARCH.items()}
             previous = data
         except Exception:
@@ -795,7 +796,7 @@ class Energies():
             if strict:
                 raise ValueError('the data is malformed', data, previous)
             self.sanity_error = 0.0
-        if abs(self.sanity_error) > 1.e-4*(to_kcal if self.into_kcal else 1.0):
+        if abs(self.sanity_error) > 1.e-4 * self.conversion_factor:
             raise ValueError('the sanity is too large', self.sanity_error)
         self.dict_keys += ['sanity_error']
         self.Etot += self.Edisp
@@ -804,7 +805,6 @@ class Energies():
     def to_dict(self):
         dd = {key: getattr(self, key) for key in self.dict_keys}
         return dd
-
 
 
 if __name__ == "__main__":
