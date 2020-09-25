@@ -102,7 +102,7 @@ module bigdft_run
   public :: init_state_properties,deallocate_state_properties
   public :: run_objects_free,copy_state_properties
   public :: nullify_run_objects
-  public :: run_objects_associate,bigdft_set_rxyz,section_extract
+  public :: bigdft_set_rxyz,section_extract
   public :: state_properties_set_from_dict,bigdft_get_rxyz_ptr
   public :: run_objects_init,run_objects_update
   public :: bigdft_init,bigdft_command_line_options,bigdft_nruns
@@ -340,8 +340,6 @@ contains
        call free_potential_SW()
     case default
     end select
-
-
   end subroutine free_MM_restart_objects
 
   !> Allocate and nullify restart objects
@@ -607,40 +605,6 @@ contains
     call f_free(data)
   end subroutine broadcast_state_properties
 
-
-  !> Associate to the structure run_objects, the input_variable structure and the atomic positions (atoms_data)
-  subroutine run_objects_associate(runObj, inputs, atoms, rst, mm_rst, rxyz0)
-    use module_base
-    use module_types
-    implicit none
-    type(run_objects), intent(inout) :: runObj
-    type(input_variables), intent(in), target :: inputs
-    type(atoms_data), intent(in), target :: atoms
-    type(QM_restart_objects), intent(in), target :: rst
-    type(MM_restart_objects), intent(in), target :: mm_rst
-    real(gp), intent(inout), optional :: rxyz0 !<fake intent(in)
-
-    !associate only meaningful objects
-    call associate_restart_objects(runObj, rst, mm_rst)
-
-    if (f_ref_count(atoms%refcnt) >= 0) then
-       if (associated(runObj%atoms)) call f_unref(runObj%atoms%refcnt)
-       runObj%atoms  => atoms
-       call f_ref(runObj%atoms%refcnt)
-    end if
-
-    if (f_ref_count(inputs%refcnt) >= 0) then
-       if (associated(runObj%inputs)) call f_unref(runObj%inputs%refcnt)
-       runObj%inputs => inputs
-       call f_ref(runObj%inputs%refcnt)
-       runObj%run_mode => runObj%inputs%run_mode
-    end if
-
-    if (present(rxyz0)) then
-       call bigdft_set_rxyz(runObj,rxyz_add=rxyz0)
-    end if
-
-  END SUBROUTINE run_objects_associate
 
   !> copy the atom position in runObject into a workspace
   !! or retrieve the positions from a file
@@ -1228,6 +1192,7 @@ contains
     use dictionaries
     use module_f_objects
     use public_keys, only: PY_HOOKS, PLUGINS, SKIP_RUN
+    use f_refcnts
     implicit none
     !> Object for BigDFT run. Has to be initialized by this routine in order to
     !! call bigdft main routine.
@@ -1247,12 +1212,12 @@ contains
     !! which are provided by the informations given by run_dict
     type(run_objects), intent(in), optional :: source
     !local variables
-    logical :: dict_from_files,skip,exists
+    logical :: dict_from_files,skip
     integer :: i, ierr
     character(len=max_field_length) :: radical, posinp_id
     type(signal_ctx) :: sig
     type(dictionary), pointer :: iter
-    character(len = 256) :: mess,filename
+    character(len = 256) :: mess
 
     call f_routine(id='run_objects_init')
 
@@ -1315,7 +1280,7 @@ contains
 
        !decide what to do with restart
        if (present(source)) then
-          call associate_restart_objects(runObj, source%rst, source%mm_rst)
+          call associate_restart_objects(runObj, source)
        else
           call init_restart_objects(runObj, bigdft_mpi%iproc)
        end if
@@ -1332,8 +1297,21 @@ contains
        end if
 
     else if (present(source)) then
-       call run_objects_associate(runObj,&
-            source%inputs,source%atoms,source%rst,source%mm_rst)
+       !associate only meaningful objects
+       call associate_restart_objects(runObj, source)
+
+       if (f_ref_count(source%atoms%refcnt) >= 0) then
+          if (associated(runObj%atoms)) call f_unref(runObj%atoms%refcnt)
+          runObj%atoms => source%atoms
+          call f_ref(runObj%atoms%refcnt)
+       end if
+
+       if (f_ref_count(source%inputs%refcnt) >= 0) then
+          if (associated(runObj%inputs)) call f_unref(runObj%inputs%refcnt)
+          runObj%inputs => source%inputs
+          call f_ref(runObj%inputs%refcnt)
+          runObj%run_mode => runObj%inputs%run_mode
+       end if
     end if
 
     if (associated(runObj%sections)) then
@@ -1359,7 +1337,7 @@ contains
     !local variables
     type(dictionary), pointer :: item
     logical :: dict_from_files
-    integer :: i,count
+    integer :: i
 
     if (associated(runObj%user_inputs)) then
        item => dict_iter(dict)
@@ -1400,16 +1378,15 @@ contains
     end if
   END SUBROUTINE run_objects_update
 
-  subroutine associate_restart_objects(runObj, rst, mm_rst)
+  subroutine associate_restart_objects(runObj, source)
     use f_refcnts
     implicit none
     type(run_objects), intent(inout) :: runObj
-    type(QM_restart_objects), intent(in), target :: rst
-    type(MM_restart_objects), intent(in), target :: mm_rst
+    type(run_objects), intent(in) :: source
 
-    if (f_ref_count(rst%refcnt) >= 0) then
+    if (f_ref_count(source%rst%refcnt) >= 0) then
        if (associated(runObj%rst)) call f_unref(runObj%rst%refcnt)
-       runObj%rst => rst
+       runObj%rst => source%rst
        call f_ref(runObj%rst%refcnt)
        !check the restart coherence
        ! Number of atoms should not change during the calculation
@@ -1420,9 +1397,9 @@ contains
        end if
     end if
 
-    if (f_ref_count(mm_rst%refcnt) >= 0) then
+    if (f_ref_count(source%mm_rst%refcnt) >= 0) then
        if (associated(runObj%mm_rst)) call f_unref(runObj%mm_rst%refcnt)
-       runObj%mm_rst => mm_rst
+       runObj%mm_rst => source%mm_rst
        call f_ref(runObj%mm_rst%refcnt)
     end if
   END SUBROUTINE associate_restart_objects
