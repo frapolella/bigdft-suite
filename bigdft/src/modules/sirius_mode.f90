@@ -1,0 +1,128 @@
+module sirius_mode
+  use iso_c_binding, only: c_ptr
+  use f_refcnts, only: f_reference_counter
+
+  implicit none
+
+  private
+
+  type, public :: SIRIUS_restart_objects
+     type(f_reference_counter) :: refcnt
+     type(c_ptr) :: ctx, kpts
+     integer :: niter
+  end type SIRIUS_restart_objects
+
+  public :: nullify_SIRIUS_restart_objects, free_SIRIUS_restart_objects, init_SIRIUS_restart_objects
+  public :: sirius_ground_state
+
+contains
+
+  pure subroutine nullify_SIRIUS_restart_objects(sirius_rst)
+    use iso_c_binding, only: c_null_ptr
+    use f_refcnts
+    implicit none
+    type(SIRIUS_restart_objects), intent(out) :: sirius_rst
+    call nullify_f_ref(sirius_rst%refcnt)
+    sirius_rst%ctx = c_null_ptr
+    sirius_rst%kpts = c_null_ptr
+  end subroutine nullify_SIRIUS_restart_objects
+
+  subroutine free_SIRIUS_restart_objects(sirius_rst)
+    use sirius
+    use f_refcnts
+    use iso_c_binding, only: c_associated
+    use f_precisions, only: f_F
+    implicit none
+    type(SIRIUS_restart_objects), intent(inout) :: sirius_rst
+    !check if the object can be freed
+    call f_ref_free(sirius_rst%refcnt)
+    if (c_associated(sirius_rst%ctx)) then
+       call sirius_free_handler(sirius_rst%ctx)
+    end if
+    if (c_associated(sirius_rst%kpts)) then
+       call sirius_free_handler(sirius_rst%kpts)
+    end if
+
+    call sirius_finalize(f_F)
+  end subroutine free_SIRIUS_restart_objects
+
+  subroutine init_SIRIUS_restart_objects(sirius_rst, inputs, atoms, mpi_comm)
+    use f_refcnts
+    use sirius
+    use module_input_keys
+    use module_atoms
+    use f_precisions
+    implicit none
+    type(SIRIUS_restart_objects), intent(inout) :: sirius_rst
+    type(input_variables), intent(in) :: inputs
+    type(atoms_data), intent(in) :: atoms
+    integer, intent(in) :: mpi_comm
+    
+    real(f_double), dimension(3) :: a1, a2, a3
+    integer :: iatype, iat
+
+    sirius_rst%refcnt = f_ref_new('sirius_rst')
+
+    call sirius_initialize(f_F)
+    
+    sirius_rst%ctx = sirius_create_context(mpi_comm)
+    call sirius_import_parameters(sirius_rst%ctx, '{"parameters": {"electronic_structure_method": "full_potential_lapwlo"}}')
+    call sirius_set_parameters(sirius_rst%ctx, iter_solver_tol = inputs%gnrm_cv, &
+         verbosity = inputs%verbosity)
+    a1 = (/ atoms%astruct%cell_dim(1), 0._f_double, 0._f_double /)
+    a2 = (/ 0._f_double, atoms%astruct%cell_dim(2), 0._f_double /)
+    a3 = (/ 0._f_double, 0._f_double, atoms%astruct%cell_dim(3) /)
+    call sirius_set_lattice_vectors(sirius_rst%ctx, a1(1), a2(1), a3(1))
+    do iatype = 1, atoms%astruct%ntypes
+!!$       call sirius_add_atom_type(sirius_rst%ctx, atoms%astruct%atomnames(iatype), &
+!!$            zn = atoms%nzatom(iatype), symbol = atoms%astruct%atomnames(iatype), &
+!!$            mass = atoms%amu(iatype))
+       call sirius_add_atom_type(sirius_rst%ctx, atoms%astruct%atomnames(iatype), &
+            fname = trim(atoms%astruct%atomnames(iatype)) // ".json")
+    end do
+    do iat = 1, atoms%astruct%nat
+       iatype = atoms%astruct%iatype(iat)
+       call sirius_add_atom(sirius_rst%ctx, atoms%astruct%atomnames(iatype), atoms%astruct%rxyz(1, iat))
+    end do
+    call sirius_initialize_context(sirius_rst%ctx)
+
+    sirius_rst%kpts = sirius_create_kset(sirius_rst%ctx, inputs%gen_nkpt, &
+         inputs%gen_kpt(1, 1), inputs%gen_wkpt(1), f_F)
+    call sirius_initialize_kset(sirius_rst%kpts)
+
+    sirius_rst%niter = inputs%itermax
+  end subroutine init_SIRIUS_restart_objects
+
+  subroutine sirius_ground_state(sirius_rst, energy, forces, infocode)
+    use sirius
+    use f_precisions, only: f_F
+    use module_defs, only: gp, UNINITIALIZED
+    use yaml_output
+    implicit none
+    type(SIRIUS_restart_objects), intent(inout) :: sirius_rst
+    real(gp), intent(out) :: energy
+    real(gp), dimension(:,:), intent(out) :: forces
+    integer, intent(inout) :: infocode
+
+    type(c_ptr) :: gs
+    
+    energy = UNINITIALIZED(energy)
+
+    if (sirius_context_initialized(sirius_rst%ctx) .eqv. f_F) then
+       call yaml_warning("SIRIUS context not initialzed.")
+       infocode = 1
+       return
+    end if
+
+    gs = sirius_create_ground_state(sirius_rst%kpts)
+    call sirius_find_ground_state(gs, niter = sirius_rst%niter)
+
+    infocode = 0
+    call sirius_get_energy(gs, "total", energy)
+    ! Forces require Scalapack in Sirius, leave it like that for the moment.
+    ! call sirius_get_forces(gs, "total", forces(1,1))
+
+    call sirius_free_handler(gs)
+  END SUBROUTINE sirius_ground_state
+
+end module sirius_mode

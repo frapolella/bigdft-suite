@@ -202,6 +202,7 @@ AX_ARCHIVE()
 AX_AMBERTOOLS()
 AX_ALBORZ()
 AX_SIRIUS()
+AM_CONDITIONAL(HAVE_SIRIUS, test "$ax_have_SIRIUS" = "yes")
 AX_PSPIO()
 AM_CONDITIONAL(HAVE_PSPIO, test "$ax_have_PSPIO" = "yes")
 dnl PEXSI
@@ -374,6 +375,7 @@ tests/DFT/Makefile
 tests/DFT/cubic/Makefile
 tests/DFT/linear/Makefile
 tests/DFT/postSCF/Makefile
+tests/DFT/sirius/Makefile
 tests/overDFT/Makefile
 tests/tutorials/Makefile
 tests/plugins/Makefile
@@ -428,6 +430,9 @@ Options:
    | linked libraries:       $LIB_ARCHIVE_LIBS
   With GLib and co.:         $ax_have_glib
    | linked libraries:       $GLIB_LIBS
+  With Sirius:               $ax_have_SIRIUS
+   | C flags:                $LIB_SIRIUS_CFLAGS
+   | linked libraries:       $LIB_SIRIUS_LIBS
 
 Installation paths:
   Source code location:      ${srcdir}
