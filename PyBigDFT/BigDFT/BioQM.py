@@ -785,7 +785,7 @@ class BioSystem(System):
                     continue
                 remap[frag] = []
                 for orig_frag in view:
-                    if orig_frag in frag.split('+'):
+                    if all(f in frag.split('+') for f in orig_frag.split('+')):
                         remap[frag] += view[orig_frag]
             remapping = remap
         self._cached_refragment[str(cutoff)] = remapping

@@ -757,14 +757,14 @@ class Energies():
                      'XC_energy': 'EXC'}
         self.into_kcal = units == 'kcal/mol'
         self.conversion_factor = to_kcal if self.into_kcal else 1.0
+        data, previous = _log_energies(filename,
+                                       into_kcal=self.into_kcal)
         try:
             log = Logfile(filename)
             data = {name: getattr(log, att, nan) * self.conversion_factor
                     for att, name in TO_SEARCH.items()}
-            previous = data
         except Exception:
-            data, previous = _log_energies(filename,
-                                           into_kcal=self.into_kcal)
+            pass
         self._fill(data, previous, disp=disp, strict=strict)
 
     def _fill(self, data, previous, disp=None, strict=True):
