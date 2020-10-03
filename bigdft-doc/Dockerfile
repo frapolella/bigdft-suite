@@ -13,6 +13,6 @@ FROM bigdft/runtime:ubuntu18.04_cuda10.2_ompi_master
 # Make sure the contents of our repo are in ${HOME}
 COPY . ${HOME}
 USER root
-RUN chown -R ${NB_UID} ${HOME}
-USER ${NB_USER}
+RUN chown -R 1000 ${HOME}
+USER bigdft
 
