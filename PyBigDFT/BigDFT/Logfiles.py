@@ -787,8 +787,8 @@ class Energies():
             self.Etot_last = self.Ebs_last + self.Eion - self.Eh_last + \
                              self.EXC_last - self.EVxc_last
             self.Etot_approx = self.Ebs - self.Eh + self.Eion
-            self.sanity_error = self.Ebs - self.Eh + self.EXC - \
-                                self.EVxc + self.Eion - self.Etot
+            self.sanity_error = self.Ebs - self.Eh + self.EXC - self.EVxc + \
+                self.Eion - self.Etot
             self.dict_keys += ['Etot_last', 'Etot_approx']
             self.Etot_last += self.Edisp
             self.Etot_approx += self.Edisp
