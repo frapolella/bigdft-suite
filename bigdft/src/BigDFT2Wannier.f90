@@ -127,7 +127,7 @@ program BigDFT2Wannier
    call timing(iproc,'Precondition  ','ON')
    call read_inter_header(iproc,seedname, filetype, residentity, write_resid, n_occ, pre_check, n_virt_tot,&
          n_virt, w_unk, w_sph, w_ang, w_rad,dir)
-   !input%dir_output=trim(dir)//'/'
+   input%dir_output=trim(dir)//'/'
 
    if(n_virt_tot < n_virt) then
       if (iproc == 0) then
@@ -552,7 +552,7 @@ program BigDFT2Wannier
       if(orbsv%norbp > 0 .and. .not. residentity) then
          filename=trim(input%dir_output) // 'virtuals'
             call readmywaves(iproc,filename,iformat,orbsv,lzd%Glr%d%n1,lzd%Glr%d%n2,lzd%Glr%d%n3,&
-            input%hx,input%hy,input%hz,atoms,rxyz_old,atoms%astruct%rxyz, lzd%Glr%wfd,psi_etsf(1,1+orbs%norbp),virt_list)
+            input%hx,input%hy,input%hz,atoms,rxyz_old,atoms%astruct%rxyz,lzd%Glr%wfd,psi_etsf(1,1+orbs%norbp),virt_list)
       end if
       ! For bin files, the eigenvalues are distributed, so reduce them
       if(residentity)then
@@ -929,7 +929,6 @@ program BigDFT2Wannier
 
       ! Write the .mmn file
       if (iproc==0) call write_mmn(seedname, orbsb%norb, n_kpts, n_nnkpts, k_plus_b, G_vec, mmnk_re, mmnk_im)
-
       ! Write UNK file
       do nk=1, n_kpts
          s=1 ! s is the spin, set by default to 1
@@ -1797,7 +1796,7 @@ subroutine write_functions(w_sph, w_ang, w_rad, fn1, fn2, fn3, np, Glr, &
   use module_defs, only: gp
   use module_types
   use locregs
-  use at_domain, only: dmain_periodic_dims
+  use at_domain, only: domain_periodic_dims
    implicit none
 
    ! I/O variables
@@ -2176,11 +2175,15 @@ subroutine write_unk_bin(Glr,orbs,orbsv,orbsb,input,atoms,rxyz,n_occ,n_virt,virt
    integer :: nb, i, j, k, n_bands, ind
    character :: s_c*1, nk_c*3, seedname*10,filename*60
    character(len=*), parameter :: subname='write_unk_bin'
-   real(wp), dimension(nx*ny*nz) :: psir
-   real(wp), dimension(Glr%wfd%nvctr_c+7*Glr%wfd%nvctr_f,n_occ+n_virt) :: psi_etsf
-   real(gp), dimension(3,atoms%astruct%nat) :: rxyz_old
+   real(wp), dimension(:), allocatable :: psir
+   real(wp), dimension(:, :), allocatable :: psi_etsf
+   real(gp), dimension(:,:), allocatable :: rxyz_old
    type(workarr_sumrho) :: w
    logical, dimension(3) :: peri
+
+   psir = f_malloc((/ nx * ny * nz /), id='psir')
+   psi_etsf = f_malloc((/Glr%wfd%nvctr_c+7*Glr%wfd%nvctr_f, n_occ+n_virt /), id='psi_etsf')
+   rxyz_old = f_malloc((/ 3,atoms%astruct%nat /), id='rxyz_old')
 
    n_bands=n_occ+n_virt
 
@@ -2276,6 +2279,9 @@ subroutine write_unk_bin(Glr,orbs,orbsv,orbsb,input,atoms,rxyz,n_occ,n_virt,virt
    write(*,*)
 
    call deallocate_work_arrays_sumrho(w)
+   call f_free(psir)
+   call f_free(psi_etsf)
+   call f_free(rxyz_old)
 
 END SUBROUTINE write_unk_bin
 

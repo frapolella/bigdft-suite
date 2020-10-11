@@ -582,7 +582,7 @@ class Logfile():
         return evals
     #
 
-    def get_dos(self, label=None, npts=2500):
+    def get_dos(self, label=None, npts=2500, e_min=None, e_max=None):
         """
         Get the density of states from the logfile.
 
@@ -590,6 +590,10 @@ class Logfile():
         :type label: string
         :param npts: number of points of the DoS curve
         :type npts: int
+        :param e_min: minimum energy value for the DoS
+        :type e_min: float
+	:param e_max: maximum energy value for the DoS
+        :type e_max: float
         :returns: Instance of the DoS class
         :rtype: :class:`BigDFT.DoS.DoS`
         """
@@ -598,7 +602,8 @@ class Logfile():
         lbl = self.label if label is None else label
         sdos = self.sdos if hasattr(self, 'sdos') else None
         return DoS.DoS(bandarrays=self.evals, label=lbl, units='AU',
-                       fermi_level=self.fermi_level, npts=npts, sdos=sdos)
+                       fermi_level=self.fermi_level, npts=npts, sdos=sdos,
+                       e_min=e_min, e_max=e_max)
     #
 
     def get_brillouin_zone(self):

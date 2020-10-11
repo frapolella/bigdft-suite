@@ -16,11 +16,15 @@ class InlineVisualizer():
     Attributes:
       xsize (int): the width of the picture in pixels.
       ysize (int): the height of the picture in pixels.
+      nrow (int): if present, the number of rows for displaying a grid of structures.
+      ncol (int): if present, the number of columns for displaying a grid of structures.
     """
 
-    def __init__(self, xsize, ysize):
+    def __init__(self, xsize, ysize, nrow=1, ncol=1):
         from py3Dmol import view
-        self.xyzview = view(width=xsize, height=ysize)
+        # set linked to False so that each structure can be rotated independently
+        self.xyzview = view(width=ncol*xsize, height=nrow*ysize, viewergrid=(nrow, ncol),
+                            linked=False)
 
     def display_system(self, *syslist, **kwargs):
         """
@@ -30,10 +34,13 @@ class InlineVisualizer():
 
         Args:
           syslist (BigDFT.Systems.System): the systems to visualize.
-          colordict (dict): a dictionary from fragment ids to hex colors.
+          colordict (dict): a dictionary from fragment ids to hex colors,
+             can also be a list of dicts (one for each system) if using a grid.
           field_vals(list): values of the field to decide colors of the keys
           cartoon (bool): set to True to use the cartoon view. This only works
             if atom names and residues are properly defined.
+          gridlist (list): if present, defines the row and column indices for
+            visualizing multiple systems on a grid.
         """
         from BigDFT.IO import write_pdb, write_xyz
         # py2 workaround
@@ -49,6 +56,9 @@ class InlineVisualizer():
         colordict = kwargs.get('colordict')
         field_vals = kwargs.get('field_vals')
         cartoon = kwargs.get('cartoon', False)
+        gridlist = kwargs.get('gridlist', None)
+        stick_radius = kwargs.get('stick_radius', 0.0)
+        stick_color = kwargs.get('stick_color', 'black')
 
         # Set the default colors
         if colordict is None:
@@ -60,41 +70,83 @@ class InlineVisualizer():
 
         # Draw each system
         models = ""
-        for i, system in enumerate(syslist):
+        for s, system in enumerate(syslist):
+            if type(colordict) is list:
+                this_colordict = colordict[s]
+            else:
+                this_colordict = colordict
+
+            if type(stick_color) is list:
+                this_stick_color = stick_color[s]
+            else:
+                this_stick_color = stick_color
+
+            model = ""
             sval = StringIO()
             if cartoon:
                 write_pdb(system, sval)
-                models += "MODEL " + str(i) + "\n"
-                models += sval.getvalue()
-                models += "ENDMDL\n"
+                model += "MODEL " + str(s) + "\n"
+                model += sval.getvalue()
+                model += "ENDMDL\n"
             else:
                 write_xyz(system, sval)
-                models += sval.getvalue()
+                model += sval.getvalue()
 
-        self.xyzview.addModelsAsFrames(models)
+            # in this case we have only one (combined) system to display
+            if gridlist is None:
+                models += model
+            # in this case we just want to display this system at the moment
+            else:
+                models = model
 
-        i = 0
-        for fragid, frag in syslist[0].items():
-            for at in frag:
-                if fragid in colordict:
-                    color = colordict[fragid]
-                else:
-                    color = 'black'
+            # If displaying on a grid, remove all existing models
+            if gridlist is not None:
+                gx = gridlist[s][0]
+                gy = gridlist[s][1]
+                viewer = (gx,gy)
+                self.xyzview.removeAllModels(viewer=viewer)
+            else:
+                viewer = (0,0)
 
-                if cartoon:
-                    self.xyzview.setStyle({'model': -1, 'serial': i + 1},
-                                          {"cartoon": {'color': color}})
-                else:
-                    self.xyzview.setStyle({'model': -2, 'serial': i},
-                                          {"line": {'scale': 1,
-                                                    'color': 'black'}})
-                    self.xyzview.setStyle({'model': -1, 'serial': i},
-                                          {"sphere": {'scale': 0.2,
-                                                      'color': color}})
-                i += 1
+            # in the case of a grid we need to display at each iteration
+            # otherwise we only display for the final iteration
+            if (gridlist is not None) or (gridlist is None and s == len(syslist) - 1):
+                i = 0
+                for fragid, frag in syslist[0].items():
+                    if fragid in this_colordict:
+                        color = this_colordict[fragid]
+                    else:
+                        color = 'black'
+
+                    if not cartoon:
+                        if stick_radius > 0.0:
+                            self.xyzview.addModelsAsFrames(models, viewer=viewer)
+                            self.xyzview.setStyle({'model': -1},
+                                                  {"stick": {'radius': stick_radius,
+                                                             'color': this_stick_color}}, viewer=viewer)
+                        else:
+                            self.xyzview.addModelsAsFrames(models, viewer=viewer)
+                            self.xyzview.setStyle({'model': -1},
+                                                  {"line": {'color': 'black'}}, viewer=viewer)
+
+                    for at in frag:
+                        if cartoon:
+                            self.xyzview.addModelsAsFrames(models, viewer=viewer)
+                            self.xyzview.setStyle({'model': -1, 'serial': i + 1},
+                                                  {"cartoon": {'color': color}}, viewer=viewer)
+                        else:
+
+                            self.xyzview.addModelsAsFrames(models, viewer=viewer)
+                            self.xyzview.setStyle({'model': -1, 'serial': i},
+                                                  {"sphere": {'scale': 0.2,
+                                                              'color': color}}, viewer=viewer)
+                        i += 1
+
+            if gridlist is not None:
+                self.xyzview.render()
 
         # Finish Drawing
-        if len(syslist) > 1:
+        if len(syslist) > 1 and gridlist is None:
             self.xyzview.animate({'loop': "forward", 'interval': 1000})
         self.xyzview.zoomTo()
         self.xyzview.show()

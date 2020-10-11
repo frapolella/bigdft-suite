@@ -603,7 +603,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                   input%correction_co_contra, &
                   precond_convol_workarrays, precond_workarrays, &
                   wt_philarge, wt_hphi, wt_phi, fnrm_work, energs_work, input%lin%fragment_calculation, &
-                  input%lin%reset_DIIS_history, input%store_overlap_matrices, &
+                  input%lin%reset_DIIS_history, input%store_overlap_matrices, input,&
                   cdft, input%frag, ref_frags, &
                   hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
            else if (input%lin%constrained_dft) then
@@ -618,7 +618,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                   input%correction_co_contra, &
                   precond_convol_workarrays, precond_workarrays, &
                   wt_philarge, wt_hphi, wt_phi, fnrm_work, energs_work, input%lin%fragment_calculation, &
-                  input%lin%reset_DIIS_history, input%store_overlap_matrices, &
+                  input%lin%reset_DIIS_history, input%store_overlap_matrices, input,&
                   cdft, input%frag, ref_frags, &
                   hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
            else
@@ -632,7 +632,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                   can_use_ham, norder_taylor, input%lin%max_inversion_error, input%kappa_conv,&
                   input%correction_co_contra, precond_convol_workarrays, precond_workarrays, &
                   wt_philarge, wt_hphi, wt_phi, fnrm_work, energs_work, input%lin%fragment_calculation, &
-                  input%lin%reset_DIIS_history, input%store_overlap_matrices, &
+                  input%lin%reset_DIIS_history, input%store_overlap_matrices, input,&
                   hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
               !if (iproc==0) call yaml_scalar('call boundary analysis')
               call get_boundary_weight(iproc, nproc, tmb%orbs, tmb%lzd, at, &
@@ -651,7 +651,8 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                  if (input%lin%diag_start) stop 'fragment_density not allowed'
               else if (trim(cdft%method)=='lowdin') then ! direct weight matrix approach
                  !should already have overlap matrix so no need to recalculate
-                 call calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,.false.,input%lin%order_taylor)
+                 call calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,.false.,input%lin%order_taylor,&
+                      .false.,.false.)
               else
                  stop 'Error invalid method for calculating CDFT weight matrix'
               end if
@@ -1104,11 +1105,11 @@ end if
      if (input%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or.  input%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL) then
         if (iproc==0) call yaml_warning('Output of coeff weight analysis might be nonsensical when restarting from kernel')
      end if
-     call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/0,0/))
+     call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/0,0/), cdft)
      if (input%lin%cdft_orb(1) /= 0) then
-        call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/input%lin%cdft_orb(1),0/))
+        call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/input%lin%cdft_orb(1),0/), cdft)
         if (input%lin%calc_transfer_integrals) then
-           call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/input%lin%cdft_orb(2),0/))
+           call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/input%lin%cdft_orb(2),0/), cdft)
         end if
      end if
   end if
@@ -2185,10 +2186,17 @@ end if
       if (input%lin%nlevel_accuracy==2) then
           if(lowaccur_converged) then
               !cur_it_highaccuracy=cur_it_highaccuracy+1
-              if(cur_it_highaccuracy==nit_highaccuracy) then
+              if (cur_it_highaccuracy==nit_highaccuracy) then
                   exit_outer_loop=.true.
-              else if (pnrm_out<input%lin%highaccuracy_conv_crit) then
-                  exit_outer_loop=.true.
+              else if (input%lin%alpha_mix_highaccuracy /= 0.0d0) then
+                  if (pnrm_out<input%lin%highaccuracy_conv_crit) then
+                      exit_outer_loop=.true.
+                  end if
+              else
+                  ! this is a bit lazy - if it works should use a separate variable, also should really do it for low acc and hybrid case...
+                  if (abs(energyDiff)<input%lin%highaccuracy_conv_crit) then
+                      exit_outer_loop=.true.
+                  end if
               end if
           end if
       else if (input%lin%nlevel_accuracy==1) then

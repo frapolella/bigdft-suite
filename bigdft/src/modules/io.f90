@@ -1313,24 +1313,30 @@ module io
          call io_error(trim(error))
       end if
 
-      if (nspin_old /= nspin) then
+      if (nspin_old /= nspin .and. nspin_old == 2) then
          if (iproc == 0) write(error,"(A)") 'error in read coeffs, nspin_old/=nspin'
          call io_error(trim(error))
       end if
 
       ! read the eigenvalues
       if (useFormattedInput) then
-         do ispin=1,nspin
+         do ispin=1,nspin_old
             do iorb=1,nfvctr
                read(unitwf,*,iostat=i_stat) is,iorb_old,eval(iorb+(ispin-1)*nfvctr)
+               if (nspin == 2 .and. nspin_old == 1) then
+                  eval(iorb+nfvctr) = eval(iorb+(ispin-1)*nfvctr)
+               end if
                if (iorb_old /= iorb) stop 'read_coeff_minbasis'
             end do
          end do
       else
-         do ispin=1,nspin
+         do ispin=1,nspin_old
             do iorb=1,nfvctr
                read(unitwf,iostat=i_stat) is,iorb_old,eval(iorb+(ispin-1)*nfvctr)
-              if (iorb_old /= iorb) stop 'read_coeff_minbasis'
+               if (nspin == 2 .and. nspin_old == 1) then
+                  eval(iorb+nfvctr) = eval(iorb+(ispin-1)*nfvctr)
+               end if
+               if (iorb_old /= iorb) stop 'read_coeff_minbasis'
             end do
          end do
          if (i_stat /= 0) stop 'Problem reading the eigenvalues'
@@ -1339,7 +1345,7 @@ module io
       !if (iproc == 0) write(*,*) 'coefficients need NO reformatting'
 
       ! Now read the coefficients
-      do ispin = 1, nspin
+      do ispin = 1, nspin_old
          do i = 1, nfvctr
             do j = 1,nfvctr
                if (useFormattedInput) then
@@ -1349,6 +1355,9 @@ module io
                end if
                if (i_stat /= 0) stop 'Problem reading the coefficients'
                coeff(j,i,ispin) = tt
+               if (nspin == 2 .and. nspin_old == 1) then
+                  coeff(j,i,2) = tt
+               end if
             end do
          end do
       end do
@@ -1935,7 +1944,7 @@ module io
            err_name='BIGDFT_RUNTIME_ERROR')
       !!if (nat_old/=nat) call f_err_throw("Number of atoms incorrect in read_dense_matrix_local", &
       !!     err_name='BIGDFT_RUNTIME_ERROR')
-      if (nspin_old/=nspin) call f_err_throw("Number of spins incorrect in read_dense_matrix_local", &
+      if (nspin_old/=nspin .and. nspin_old==2) call f_err_throw("Number of spins incorrect in read_dense_matrix_local", &
            err_name='BIGDFT_RUNTIME_ERROR')
 
       !!if (read_rxyz) then
@@ -1971,7 +1980,7 @@ module io
       !!       end do
       !!    end do
       !!else
-          do ispin=1,nspin
+          do ispin=1,nspin_old
              do iorb=1,ntmb
                 do jorb=1,ntmb
                    if (.not. binary) then
@@ -1980,6 +1989,9 @@ module io
                    else
                       !!read(iunit) dummy_int,dummy_int,mat(iorb,jorb,ispin),dummy_int,dummy_int
                       read(iunit) dummy_int,dummy_int,mat(iorb,jorb,ispin)
+                   end if
+                   if (nspin_old == 1 .and. nspin == 2) then
+                      mat(iorb,jorb,2) = mat(iorb,jorb,1)
                    end if
                 end do
              end do

@@ -1480,7 +1480,7 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
      ! CDFT: calculate w(r) and w_ab, define some initial guess for V and initialize other cdft_data stuff
      call timing(iproc,'constraineddft','ON')
      if (input%lin%constrained_dft) then
-        call cdft_data_allocate(cdft,tmb%linmat%smat(2))
+        call cdft_data_allocate(cdft,tmb%linmat%smat(2),tmb%collcom)
         if (trim(cdft%method)=='fragment_density') then ! fragment density approach
            if (input%lin%calc_transfer_integrals) stop 'Must use Lowdin for CDFT transfer integral calculations for now'
            if (input%lin%diag_start) stop 'Diag at start probably not working for fragment_density'
@@ -1490,7 +1490,8 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
            call calculate_weight_matrix_using_density(iproc,nproc,cdft,tmb,at,input,GPU,denspot)
            call f_free_ptr(cdft%weight_function)
         else if (trim(cdft%method)=='lowdin') then ! direct weight matrix approach
-           call calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,.false.,input%lin%order_taylor)
+           call calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,.false.,input%lin%order_taylor,& 
+                .true.,.false.)
            ! debug
            !call plot_density(iproc,nproc,'initial_density.cube', &
            !     at,rxyz,denspot%dpbox,1,denspot%rhov)
@@ -2404,6 +2405,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   use f_enums
   use coeffs, only: calculate_density_kernel
   use numerics, only: onehalf,pi
+  use io, only: read_coeff_minbasis, read_dense_matrix_local
   implicit none
 
   !Arguments
@@ -2442,6 +2444,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   real(gp), dimension(:), pointer :: in_frag_charge
   integer :: infoCoeff, iorb, nstates_max, order_taylor, scf_mode
   integer, dimension(:), allocatable :: npspcode
+  real(gp), dimension(:,:,:), allocatable :: coeff_tmp
   real(gp), dimension(:,:,:), allocatable :: psppar
   real(gp), dimension(0:4,0:6) :: psppar_
   integer :: nzatom_, nelpsp_, ixc_, npspcode_
@@ -2452,12 +2455,14 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   type(orbital_basis) :: ob
   !real(gp), dimension(:,:), allocatable :: ks, ksk
   !real(gp) :: nonidem
-  !integer :: itmb, jtmb, ispin, ifrag
-  integer :: ifrag_ref, max_nbasis_env,ispin
+  integer :: itmb, jtmb, ifrag, nelec, unitwf
+  integer :: ifrag_ref, max_nbasis_env, ispin
   real(gp) :: e_paw, e_pawdc, compch_sph, e_nl
   type(cell) :: mesh
   logical, dimension(3) :: peri
   integer, dimension(3) :: nxyz
+  character(len=256) :: full_filename
+  !!integer :: itmb
 
   interface
      subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, input, &
@@ -2965,8 +2970,44 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      !!    call f_free_ptr(tmb%psit_f)
      !!end if
 
-
   case (INPUT_PSI_DISK_LINEAR)
+
+     ! perform a standard input guess to get a better guess for the KS coeffs/kernel
+     if (in%lin%kernel_restart_mode==LIN_RESTART_AO_COEFF) then
+        if (iproc == 0) then
+           !write(*,'(1x,a)')&
+           !     '------------------------------------------------------- Input Wavefunctions Creation'
+           call yaml_comment('Input Wavefunctions Creation',hfill='-')
+           call yaml_mapping_open('Input Hamiltonian')
+           call yaml_map('Policy','Input Wavefunctions Creation')
+        end if
+
+        call inputguessConfinement(iproc,nproc,atoms,in,KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3), &
+             rxyz,nlpsp,GPU,KSwfn%orbs,kswfn,tmb,denspot,denspot0,energs,locregcenters)
+
+        !! debug
+        !tmb%linmat%kernel_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(3), DENSE_FULL, id='tmb%linmat%kernel__%matrix')
+        !!call uncompress_matrix(bigdft_mpi%iproc,tmb%linmat%kernel_)
+        !call uncompress_matrix2(iproc, nproc, bigdft_mpi%mpi_comm, tmb%linmat%smat(3), tmb%linmat%kernel_%matrix_compr, tmb%linmat%kernel_%matrix)
+        !if (iproc==0) then
+        !   open(20)
+        !   do itmb=1,tmb%orbs%norb
+        !      do jtmb=1,tmb%orbs%norb
+        !         if (jtmb <= KSwfn%orbs%norbu) then
+        !            write(20,*) itmb,jtmb,tmb%coeff(itmb,jtmb,1),tmb%linmat%kernel_%matrix(itmb,jtmb,1)
+        !         else
+        !           write(20,*) itmb,jtmb,0.0,tmb%linmat%kernel_%matrix(itmb,jtmb,1)
+        !         end if
+        !      end do
+        !   end do
+        !   write(20,*) ''
+        !   close(20)
+        !end if
+        !call f_free_ptr(tmb%linmat%kernel_%matrix)
+        !! end debug
+     end if
+
+
      if (iproc == 0) then
         !write( *,'(1x,a)')&
         !     &   '---------------------------------------------------- Reading Wavefunctions from disk'
@@ -2995,6 +3036,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
           atoms,tmb,rxyz,ref_frags,in%frag,in%lin%fragment_calculation,in%lin%kernel_restart_mode==LIN_RESTART_KERNEL,&
           max_nbasis_env,frag_env_mapping)
 
+
      !call write_orbital_density(iproc, .true., 1, 'SupFun', &
      !     tmb%npsidim_orbs, tmb%psi, in, tmb%orbs, KSwfn%lzd, atoms, rxyz, .false., tmb%lzd)
 
@@ -3003,7 +3045,6 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      !nullify(tmb%psit_f)
 
      tmb%can_use_transposed=.true.
-     overlap_calculated=.false.
      !tmb%psit_c = f_malloc_ptr(sum(tmb%collcom%nrecvcounts_c),id='tmb%psit_c')
      !tmb%psit_f = f_malloc_ptr(7*sum(tmb%collcom%nrecvcounts_f),id='tmb%psit_f')
 
@@ -3018,6 +3059,10 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      ! Also calculate the overlap matrix.. not needed here, but in other parts of the code. Should be improved...
      call calculate_overlap_transposed(iproc, nproc, tmb%orbs, tmb%collcom, tmb%psit_c, tmb%psit_c, &
           tmb%psit_f, tmb%psit_f, tmb%linmat%smat(1), tmb%linmat%auxs, tmb%linmat%ovrlp_)
+     overlap_calculated=.true.
+      !do itmb=1,tmb%linmat%smat(1)%nspin*tmb%linmat%smat(1)%nvctr
+      !    write(2500,'(a,i8,es16.5)') 'i, tmb%linmat%ovrlp_%matrix_compr(i)', itmb, tmb%linmat%ovrlp_%matrix_compr(itmb)
+      !end do
 
      call untranspose_localized(iproc, nproc, tmb%npsidim_orbs, tmb%orbs, tmb%collcom, &
           TRANSPOSE_FULL, tmb%psit_c, tmb%psit_f, tmb%psi, tmb%lzd)
@@ -3068,18 +3113,9 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      !         end do
      !end do
 
-     !currently equivalent to diagonal kernel - all these options need tidying/stabilizing
-     !atomic weight option needs figuring out - put in with kernel? just use coeffs for coeffs (and random? -> switch this to kernel too, just need to purify)
-     !ADD a check somewhere that diag and kernel only work for FOE
-     if (in%lin%fragment_calculation .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL) then
-        if (in%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL) then
-           call fragment_kernels_to_kernel(iproc,nproc,in,in_frag_charge,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
-                in%lin%constrained_dft,in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL,max_nbasis_env,&
-                frag_env_mapping,in%lin%kernel_restart_noise)
-        else
-           call fragment_coeffs_to_kernel(iproc,in,in_frag_charge,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
-                nstates_max,in%lin%constrained_dft,in%lin%kernel_restart_mode,in%lin%kernel_restart_noise)
-        end if
+
+     if (in%lin%kernel_restart_mode==LIN_RESTART_AO_COEFF) then
+        ! might be useful to add purification here
 
         !! debug
         !tmb%linmat%kernel_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(3), DENSE_FULL, id='tmb%linmat%kernel__%matrix')
@@ -3089,7 +3125,11 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         !   open(30)
         !   do itmb=1,tmb%orbs%norb
         !      do jtmb=1,tmb%orbs%norb
-        !         write(30,*) itmb,jtmb,tmb%coeff(itmb,jtmb),tmb%linmat%kernel_%matrix(itmb,jtmb,1)
+        !         if (jtmb <= KSwfn%orbs%norbu) then
+        !            write(30,*) itmb,jtmb,tmb%coeff(itmb,jtmb,1),tmb%linmat%kernel_%matrix(itmb,jtmb,1)
+        !         else
+        !           write(30,*) itmb,jtmb,0.0,tmb%linmat%kernel_%matrix(itmb,jtmb,1)
+        !         end if
         !      end do
         !   end do
         !   write(30,*) ''
@@ -3098,38 +3138,152 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         !call f_free_ptr(tmb%linmat%kernel_%matrix)
         !! end debug
 
-        if (in%lin%calc_transfer_integrals.and.in%lin%constrained_dft) then
-           call f_free_ptr(in_frag_charge)
-        else
-           nullify(in_frag_charge)
-        end if
-     else
-        ! in this case we're currently not using the diagonal guess
-        ! not sure how often it will be useful but should fix this
-        if (in%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL) then
-           ! for now assuming reading was from file in dense format
-           tmb%linmat%kernel_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(3),&
-               iaction=DENSE_FULL,id='tmb%linmat%kernel_%matrix')
-           call vcopy(tmb%linmat%smat(3)%nfvctr*tmb%linmat%smat(3)%nfvctr*tmb%orbs%nspinor,ref_frags(1)%kernel(1,1,1),1,&
-                tmb%linmat%kernel_%matrix(1,1,1),1)
-           call compress_matrix(iproc,nproc,tmb%linmat%smat(3), &
-                inmat=tmb%linmat%kernel_%matrix,outmat=tmb%linmat%kernel_%matrix_compr)
-           call f_free_ptr(tmb%linmat%kernel_%matrix)
-        else
-           ! frag coeffs are bigger than tmb%coeff...
-           do ispin=1,tmb%linmat%smat(3)%nspin
-              call vcopy(KSwfn%orbs%norbu*tmb%linmat%smat(3)%nfvctr,&
-                   ref_frags(1)%coeff(1,1,ispin),1,tmb%coeff(1,1,ispin),1)
-           end do
-           call vcopy(tmb%orbs%norb,ref_frags(1)%eval(1),1,tmb%orbs%eval(1),1)
-        end if
-        !if (kernel_restart) call vcopy(tmb%orbs%norb,ref_frags(1)%kernel(1,1),1,tmb%linmat%(1),1)
-        call f_free_ptr(ref_frags(1)%coeff)
-        call f_free_ptr(ref_frags(1)%eval)
-        call f_free_ptr(ref_frags(1)%kernel)
-     end if
+     ! in this case, ignore the coeffs/kernel associated with each individual fragment and take the coeffs/kernel from the full system
+     ! this is only really useful in the case of embedded fragments, where both the fragment and full system coeffs/kernel are available
+     else if (in%lin%kernel_restart_mode==LIN_RESTART_FULL_COEFF) then
+        ! LR: should add a check that the file exists...
+        full_filename=trim(in%dir_output)//'minBasis_coeff.bin'
+        unitwf = 99
+        call f_open_file(unitwf,file=trim(full_filename),binary=input_wf_format == WF_FORMAT_BINARY)
 
+        ! read in the coeff for ntmb * ntmb, but then copy only the relevant part since the size of coeff is really tmb%linmat%smat(2)%nfvctr, KSwfn%orbs%norbu, in%nspin
+        coeff_tmp = f_malloc((/tmb%linmat%smat(2)%nfvctr, tmb%linmat%smat(2)%nfvctr, in%nspin/), id='coeff_tmp')
+        call read_coeff_minbasis(unitwf,input_wf_format == WF_FORMAT_PLAIN,iproc,tmb%orbs%norb,&
+             nelec,tmb%orbs%norbu,in%nspin,coeff_tmp,tmb%orbs%eval)
+        call f_close(unitwf)
+        do ispin=1,in%nspin
+           do itmb=1,KSwfn%orbs%norbu
+              do jtmb=1,tmb%orbs%norb
+                 tmb%coeff(jtmb,itmb,ispin) = coeff_tmp(jtmb,itmb,ispin)
+              end do
+           end do
+        end do
+        call f_free(coeff_tmp)
+
+        ! debug
+        !tmb%linmat%kernel_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(3), DENSE_FULL, id='tmb%linmat%kernel__%matrix')
+        !!call uncompress_matrix(bigdft_mpi%iproc,tmb%linmat%kernel_)
+        !call uncompress_matrix2(iproc, nproc, bigdft_mpi%mpi_comm, tmb%linmat%smat(3), tmb%linmat%kernel_%matrix_compr,&
+        !      tmb%linmat%kernel_%matrix)
+        !if (iproc==0) then
+        !   open(30)
+        !   do itmb=1,tmb%orbs%norb
+        !      do jtmb=1,tmb%orbs%norb
+        !         if (jtmb <= KSwfn%orbs%norbu) then
+        !            write(30,*) itmb,jtmb,tmb%coeff(itmb,jtmb,1),tmb%linmat%kernel_%matrix(itmb,jtmb,1)
+        !         else
+        !           write(30,*) itmb,jtmb,0.0,tmb%linmat%kernel_%matrix(itmb,jtmb,1)
+        !         end if
+        !      end do
+        !   end do
+        !   write(30,*) ''
+        !   close(30)
+        !end if
+        !call f_free_ptr(tmb%linmat%kernel_%matrix)
+        ! end debug
+
+     else if (in%lin%kernel_restart_mode==LIN_RESTART_FULL_KERNEL) then
+        ! LR: should add a check that the file exists...
+        full_filename=trim(in%dir_output)//'density_kernel.bin'
+        !assume kernel is in binary if tmbs are...
+        tmb%linmat%kernel_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(3), DENSE_FULL, id='tmb%linmat%kernel__%matrix')
+        call read_dense_matrix_local(full_filename, input_wf_format == WF_FORMAT_BINARY, in%nspin, &
+             tmb%orbs%norbu, tmb%linmat%kernel_%matrix)
+        call compress_matrix(iproc,nproc,tmb%linmat%smat(3), &
+             inmat=tmb%linmat%kernel_%matrix,outmat=tmb%linmat%kernel_%matrix_compr)
+        call f_free_ptr(tmb%linmat%kernel_%matrix)
+
+     ! various approaches to generating guess for coeffs/kernel in the case where we didn't perform a diagonalization
+     else 
+        !currently equivalent to diagonal kernel - all these options need tidying/stabilizing
+        !atomic weight option needs figuring out - put in with kernel? just use coeffs for coeffs (and random? -> switch this to kernel too, just need to purify)
+        !ADD a check somewhere that diag and kernel only work for FOE
+        if (in%lin%fragment_calculation .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL) then
+           if (in%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL) then
+              call fragment_kernels_to_kernel(iproc,nproc,in,in_frag_charge,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
+                   in%lin%constrained_dft,in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL,max_nbasis_env,&
+                   frag_env_mapping,in%lin%kernel_restart_noise)
+           else
+              call fragment_coeffs_to_kernel(iproc,in,in_frag_charge,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
+                   nstates_max,in%lin%constrained_dft,in%lin%kernel_restart_mode,in%lin%kernel_restart_noise)
+           end if
+
+           !! debug
+           !tmb%linmat%kernel_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(3), DENSE_FULL, id='tmb%linmat%kernel__%matrix')
+           !!call uncompress_matrix(bigdft_mpi%iproc,tmb%linmat%kernel_)
+           !call uncompress_matrix2(iproc, nproc, bigdft_mpi%mpi_comm, tmb%linmat%smat(3), tmb%linmat%kernel_%matrix_compr, tmb%linmat%kernel_%matrix)
+           !if (iproc==0) then
+           !   open(30)
+           !   do itmb=1,tmb%orbs%norb
+           !      do jtmb=1,tmb%orbs%norb
+           !         write(30,*) itmb,jtmb,tmb%coeff(itmb,jtmb,1),tmb%linmat%kernel_%matrix(itmb,jtmb,1)
+           !      end do
+           !   end do
+           !   write(30,*) ''
+           !   close(30)
+           !end if
+           !call f_free_ptr(tmb%linmat%kernel_%matrix)
+           !! end debug
+
+           if (in%lin%calc_transfer_integrals.and.in%lin%constrained_dft) then
+              call f_free_ptr(in_frag_charge)
+           else
+              nullify(in_frag_charge)
+           end if
+        else
+           ! in this case we're currently not using the diagonal guess
+           ! not sure how often it will be useful but should fix this
+           if (in%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL) then
+              ! for now assuming reading was from file in dense format
+              tmb%linmat%kernel_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(3),&
+                  iaction=DENSE_FULL,id='tmb%linmat%kernel_%matrix')
+              call vcopy(tmb%linmat%smat(3)%nfvctr*tmb%linmat%smat(3)%nfvctr*tmb%orbs%nspinor,ref_frags(1)%kernel(1,1,1),1,&
+                   tmb%linmat%kernel_%matrix(1,1,1),1)
+              call compress_matrix(iproc,nproc,tmb%linmat%smat(3), &
+                   inmat=tmb%linmat%kernel_%matrix,outmat=tmb%linmat%kernel_%matrix_compr)
+              call f_free_ptr(tmb%linmat%kernel_%matrix)
+           else
+              ! frag coeffs are bigger than tmb%coeff...
+              do ispin=1,tmb%linmat%smat(3)%nspin
+                 call vcopy(KSwfn%orbs%norbu*tmb%linmat%smat(3)%nfvctr,&
+                      ref_frags(1)%coeff(1,1,ispin),1,tmb%coeff(1,1,ispin),1)
+                 !!DEBUG
+                 !!do iorb=1,KSwfn%orbs%norbu
+                 !!   do itmb=1,tmb%linmat%smat(3)%nfvctr
+                 !!      print*, ispin, iorb, itmb, tmb%coeff(itmb, iorb, ispin)
+                 !!   end do
+                 !!end do
+                 !!DEBUG
+              end do
+              call vcopy(tmb%orbs%norb,ref_frags(1)%eval(1),1,tmb%orbs%eval(1),1)
+           end if
+           !if (kernel_restart) call vcopy(tmb%orbs%norb,ref_frags(1)%kernel(1,1),1,tmb%linmat%(1),1)
+           call f_free_ptr(ref_frags(1)%coeff)
+           call f_free_ptr(ref_frags(1)%eval)
+           call f_free_ptr(ref_frags(1)%kernel)
+        end if
+     end if
      call f_free_ptr(frag_env_mapping)
+
+     !! debug
+     !tmb%linmat%kernel_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(3), DENSE_FULL, id='tmb%linmat%kernel__%matrix')
+     !call uncompress_matrix2(iproc, nproc, bigdft_mpi%mpi_comm, tmb%linmat%smat(3), tmb%linmat%kernel_%matrix_compr, tmb%linmat%kernel_%matrix)
+     !if (iproc==0) then
+     !   open(21)
+     !   do itmb=1,tmb%orbs%norb
+     !      do jtmb=1,tmb%orbs%norb
+     !         if (jtmb <= KSwfn%orbs%norbu) then
+     !            write(21,*) itmb,jtmb,tmb%coeff(itmb,jtmb,1),tmb%linmat%kernel_%matrix(itmb,jtmb,1)
+     !         else
+     !           write(21,*) itmb,jtmb,0.0,tmb%linmat%kernel_%matrix(itmb,jtmb,1)
+     !         end if
+     !      end do
+     !   end do
+     !   write(21,*) ''
+     !   close(21)
+     !end if
+     !call f_free_ptr(tmb%linmat%kernel_%matrix)
+     !! end debug
 
      ! hack occup to make density neutral with full occupations, then unhack after extra diagonalization (using nstates max)
      ! use nstates_max - tmb%orbs%occup set in fragment_coeffs_to_kernel
@@ -3164,7 +3318,8 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
            tmb%orbs%occup(iorb)=Kswfn%orbs%occup(iorb)
         end do
      else
-        if (in%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL) then
+        if (in%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL &
+                .or. in%lin%kernel_restart_mode==LIN_RESTART_AO_COEFF .or. in%lin%kernel_restart_mode==LIN_RESTART_FULL_KERNEL) then
            ! purify kernel? - need to do more testing but doesn't seem to be particularly beneficial
            if (.false.) then
               ! Commented as false anyway... Needed since purify_kernel has been moved to the unused directory
@@ -3189,23 +3344,6 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
                 tmb%orthpar%blocksize_pdgemm, KSwfn%orbs, tmb, overlap_calculated)
         end if
      end if
-
-     !! debug
-     !tmb%linmat%kernel_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(3), DENSE_FULL, id='tmb%linmat%kernel__%matrix')
-     !!call uncompress_matrix(bigdft_mpi%iproc,tmb%linmat%kernel_)
-     !call uncompress_matrix2(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_%matrix_compr, tmb%linmat%kernel_%matrix)
-     !if (iproc==0) then
-     !   open(31)
-     !   do itmb=1,tmb%orbs%norb
-     !      do jtmb=1,tmb%orbs%norb
-     !         write(31,*) itmb,jtmb,tmb%coeff(itmb,jtmb),tmb%linmat%kernel_%matrix(itmb,jtmb,1)
-     !      end do
-     !   end do
-     !   write(31,*) ''
-     !   close(31)
-     !end if
-     !call f_free_ptr(tmb%linmat%kernel_%matrix)
-     !! end debug
 
      !!tmb%linmat%ovrlp%matrix=f_malloc_ptr((/tmb%orbs%norb,tmb%orbs%norb/),id='tmb%linmat%ovrlp%matrix')
      !!tmb%linmat%denskern%matrix=f_malloc_ptr((/tmb%orbs%norb,tmb%orbs%norb/),id='tmb%linmat%denskern%matrix')
@@ -3262,7 +3400,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      ! CDFT: calculate w(r) and w_ab, define some initial guess for V and initialize other cdft_data stuff
      call timing(iproc,'constraineddft','ON')
      if (in%lin%constrained_dft) then
-        call cdft_data_allocate(cdft,tmb%linmat%smat(2))
+        call cdft_data_allocate(cdft,tmb%linmat%smat(2),tmb%collcom)
         if (trim(cdft%method)=='fragment_density') then ! fragment density approach
            if (in%lin%calc_transfer_integrals) stop 'Must use Lowdin for CDFT transfer integral calculations for now'
            if (in%lin%diag_start) stop 'Diag at start probably not working for fragment_density'
@@ -3272,7 +3410,8 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
            call calculate_weight_matrix_using_density(iproc,nproc,cdft,tmb,atoms,in,GPU,denspot)
            call f_free_ptr(cdft%weight_function)
         else if (trim(cdft%method)=='lowdin') then ! direct weight matrix approach
-           call calculate_weight_matrix_lowdin_wrapper(cdft,tmb,in,ref_frags,overlap_calculated.eqv..false.,in%lin%order_taylor)
+           call calculate_weight_matrix_lowdin_wrapper(cdft,tmb,in,ref_frags,overlap_calculated.eqv..false.,&
+                in%lin%order_taylor,.true.,.false.)
            ! debug
            !call plot_density(iproc,nproc,'initial_density.cube', &
            !     atoms,rxyz,denspot%dpbox,1,denspot%rhov)
@@ -3354,7 +3493,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
              .true.,0,0,0,0,order_taylor,in%lin%max_inversion_error,&
              in%calculate_KS_residue,in%calculate_gap, &
              energs_work,.false.,in%lin%coeff_factor,in%tel,in%occopt, .false., &
-             in%store_overlap_matrices)
+             in%store_overlap_matrices, cdft=cdft)
              !in%lin%extra_states) - assume no extra states as haven't set occs for this yet
 
         call deallocate_work_mpiaccumulate(energs_work)
@@ -3385,23 +3524,6 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
             tmb%orthpar%blocksize_pdgemm, KSwfn%orbs, tmb, overlap_calculated)
         !then redo density and potential with correct charge? - for ease doing in linear scaling
      end if
-
-     !! debug
-     !tmb%linmat%kernel_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(3), DENSE_FULL, id='tmb%linmat%kernel__%matrix')
-     !!call uncompress_matrix(bigdft_mpi%iproc,tmb%linmat%kernel_)
-     !call uncompress_matrix2(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_%matrix_compr, tmb%linmat%kernel_%matrix)
-     !if (iproc==0) then
-     !   open(32)
-     !   do itmb=1,tmb%orbs%norb
-     !      do jtmb=1,tmb%orbs%norb
-     !         write(32,*) itmb,jtmb,tmb%coeff(itmb,jtmb),tmb%linmat%kernel_%matrix(itmb,jtmb,1)
-     !      end do
-     !   end do
-     !   write(32,*) ''
-     !   close(32)
-     !end if
-     !call f_free_ptr(tmb%linmat%kernel_%matrix)
-     !! end debug
 
 
   case default

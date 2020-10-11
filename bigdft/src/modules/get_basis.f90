@@ -18,7 +18,7 @@ module get_basis
         gnrm_dynamic, min_gnrm_for_dynamic, can_use_ham, order_taylor, max_inversion_error, kappa_conv, &
         correction_co_contra, &
         precond_convol_workarrays, precond_workarrays, &
-        wt_philarge,  wt_hphi, wt_phi, fnrm, energs_work, frag_calc, reset_DIIS_history, store_overlap_matrices, &
+        wt_philarge,  wt_hphi, wt_phi, fnrm, energs_work, frag_calc, reset_DIIS_history, store_overlap_matrices, input,&
         cdft, input_frag, ref_frags, hphi_pspandkin, eproj, ekin)
       !
       ! Purpose:
@@ -87,6 +87,8 @@ module get_basis
       type(work_transpose),intent(inout) :: wt_philarge, wt_hphi, wt_phi
       type(work_mpiaccumulate),intent(inout) :: fnrm, energs_work
       logical, intent(in) :: frag_calc, reset_DIIS_history, store_overlap_matrices
+      ! LR: added this as an argument since it's needed for CDFT calculation
+      type(input_variables), intent(in) :: input
       !these must all be present together
       type(cdft_data),intent(inout),optional :: cdft
       type(fragmentInputParameters),optional,intent(in) :: input_frag
@@ -102,6 +104,7 @@ module get_basis
       real(kind=8),dimension(:),allocatable :: alpha,fnrmOldArr,alphaDIIS,occup_tmp
       real(kind=8),dimension(:),allocatable :: hpsit_c_tmp, hpsit_f_tmp, hpsi_tmp, psidiff, tmparr1, tmparr2
       real(kind=8),dimension(:),allocatable :: delta_energy_arr, hpsi_noprecond, kernel_compr_tmp, kernel_best, hphi_nococontra
+      real(kind=8),dimension(:),allocatable :: psit_c_large, psit_f_large, psi_tmp, psi_large_tmp
       logical :: energy_increased, overlap_calculated, energy_diff, energy_increased_previous, complete_reset, even
       logical :: calculate_inverse, allow_increase, recovered_old_kernel
       real(kind=8),dimension(:),pointer :: lhphiold, lphiold, hpsit_c, hpsit_f, hpsi_small
@@ -455,19 +458,62 @@ module get_basis
           ! Gather the data
           call transpose_localized(iproc, nproc, tmb%ham_descr%npsidim_orbs, tmb%orbs, tmb%ham_descr%collcom, &
                TRANSPOSE_GATHER, hpsi_tmp, hpsit_c, hpsit_f, tmb%ham_descr%lzd, wt_hphi)
-          ncount=tmb%ham_descr%collcom%ndimind_c
-          if(ncount>0) call vcopy(ncount, hpsit_c(1), 1, hpsit_c_tmp(1), 1)
-          ncount=7*tmb%ham_descr%collcom%ndimind_f
-          if(ncount>0) call vcopy(ncount, hpsit_f(1), 1, hpsit_f_tmp(1), 1)
 
       ! moved from orthoconstraintnonorthogonal, as need it already here
       call transpose_localized(iproc, nproc,  tmb%ham_descr%npsidim_orbs, tmb%orbs, tmb%ham_descr%collcom, &
            TRANSPOSE_GATHER, tmb%ham_descr%psi, tmb%ham_descr%psit_c, tmb%ham_descr%psit_f, tmb%ham_descr%lzd, wt_philarge)
       !can_use_transposed=.true.
 
+          ncount=tmb%ham_descr%collcom%ndimind_c
+          if(ncount>0) call vcopy(ncount, hpsit_c(1), 1, hpsit_c_tmp(1), 1)
+          ncount=7*tmb%ham_descr%collcom%ndimind_f
+          if(ncount>0) call vcopy(ncount, hpsit_f(1), 1, hpsit_f_tmp(1), 1)
 
-          !!!! add the CDFT term to hpsi, such that will be included in the gradient
-          !!!if (present(cdft) .and. .false.) then
+
+          ! add the CDFT term to hpsi, such that will be included in the gradient
+          !if (present(cdft)) then
+          !    !want to preserve original weight matrix not gradient version
+          !    matrix_compr=f_malloc_ptr(cdft%weight_matrix%nvctr*cdft%weight_matrix%nspin,id='matrix_compr')
+          !    call vcopy(cdft%weight_matrix%nvctr*cdft%weight_matrix%nspin,cdft%weight_matrix_%matrix_compr(1),1,matrix_compr(1),1)
+
+          !    call calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,.false.,input%lin%order_taylor,.false.,.true.)
+
+          !    ! apply Vc
+          !    call vscal(cdft%weight_matrix%nvctr*cdft%weight_matrix%nspin,cdft%lag_mult,cdft%weight_matrix_%matrix_compr(1),1)
+
+          !    ! convert GS SFs from transposed distribution - could make this section more efficient with comms maybe?
+          !    psi_tmp = f_malloc(tmb%npsidim_orbs, id='psi_tmp')
+          !    call untranspose_localized(iproc, nproc, tmb%npsidim_orbs, tmb%orbs, tmb%collcom, &
+          !             TRANSPOSE_FULL, cdft%psit_c, cdft%psit_f, psi_tmp, tmb%lzd)
+   
+          !    ! small to large
+          !    psi_large_tmp = f_malloc(tmb%ham_descr%npsidim_orbs, id='psi_large_tmp')
+          !    call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
+          !         tmb%npsidim_orbs, tmb%ham_descr%npsidim_orbs, tmb%lzd, tmb%ham_descr%lzd, &
+          !         psi_tmp, psi_large_tmp)
+          !    call f_free(psi_tmp)
+   
+          !    ! tranpose again
+          !    psit_c_large = f_malloc(tmb%ham_descr%collcom%ndimind_c, id='psit_c_large')
+          !    psit_f_large = f_malloc(7*tmb%ham_descr%collcom%ndimind_f, id='psit_f_large')
+          !    call transpose_localized(iproc, nproc, tmb%ham_descr%npsidim_orbs, tmb%orbs, tmb%ham_descr%collcom, &
+          !         TRANSPOSE_FULL, psi_large_tmp, psit_c_large, psit_f_large, tmb%ham_descr%lzd)
+          !    call f_free(psi_large_tmp)
+    
+          !    ! apply weight matrix gradient term
+          !    call build_linear_combination_transposed(tmb%ham_descr%collcom, &
+          !         tmb%linmat%smat(2), tmb%linmat%auxm, cdft%weight_matrix_, &
+          !         psit_c_large, psit_f_large, .false., hpsit_c, hpsit_f, iproc)
+          !    call f_free(psit_c_large)
+          !    call f_free(psit_f_large)
+
+          !    !copy back original weight matrix
+          !    call vcopy(cdft%weight_matrix%nvctr*cdft%weight_matrix%nspin,matrix_compr(1),1,cdft%weight_matrix_%matrix_compr(1),1)
+          !    call f_free_ptr(matrix_compr)
+          !end if
+          ! end of CDFT block
+
+          !!!! commented code is for spatial constraint case - needs revisiting
           !!!    ! calculate |phi> Vc (S^-1 W + W S^-1)
 
           !!!    cdft%weight_matrix_%matrix = sparsematrix_malloc_ptr(cdft%weight_matrix,&
@@ -1579,14 +1625,14 @@ module get_basis
       ! by default no quick exit
       energy_increased=.false.
     
-      if (target_function==TARGET_FUNCTION_IS_ENERGY .and. iproc==0) then
+      !!if (target_function==TARGET_FUNCTION_IS_ENERGY .and. iproc==0) then
           !!do i=1,size(hpsit_c)
           !!    write(4231,'(a,i8,2es14.6)') 'i, tmb%ham_descr%psit_c(i), hpsit_c(i)', i, tmb%ham_descr%psit_c(i), hpsit_c(i)
           !!end do
           !!do i=1,size(hpsit_f)
           !!    write(4232,'(a,i8,2es14.6)') 'i, tmb%ham_descr%psit_f(i), hpsit_f(i)', i, tmb%ham_descr%psit_f(i), hpsit_f(i)
           !!end do
-      end if
+      !!end if
     
       hpsittmp_c = f_malloc_ptr(tmb%ham_descr%collcom%ndimind_c,id='hpsittmp_c')
       hpsittmp_f = f_malloc_ptr(7*tmb%ham_descr%collcom%ndimind_f,id='hpsittmp_f')
@@ -1758,13 +1804,14 @@ module get_basis
       !!end if
     
       !experimental
-      if (present(cdft).and..false.) then
+      if (present(cdft) .and. .false.) then
          !only correct energy not gradient for now
          !can give tmb%orbs twice as ksorbs is only used for recalculating the kernel
-         stop 'MAKE SURE THAT calculate_kernel_and_energy IS CALLED APPRORIATELY:'
+         !stop 'MAKE SURE THAT calculate_kernel_and_energy IS CALLED APPRORIATELY:'
          call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),cdft%weight_matrix, &
               tmb%linmat%kernel_,cdft%weight_matrix_,trkw,tmb%coeff, &
               tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%norbu, tmb%orbs%norb, tmb%orbs%occup, .false.)
+
          !cdft%charge is always constant (as is lagmult in this loop) so could in theory be ignored as in optimize_coeffs
          trH = trH + cdft%lag_mult*(trkw - cdft%charge)
          if (iproc==0) print*,'trH,trH+V(trkw-N),V(trkw-N)',trH-cdft%lag_mult*(trkw - cdft%charge),&

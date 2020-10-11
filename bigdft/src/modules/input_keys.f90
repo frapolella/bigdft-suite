@@ -126,6 +126,7 @@ module module_input_keys
      integer,dimension(2) :: cdft_orb !< which orbital (if any) for CDFT constraint
      integer,dimension(2) :: cdft_spin !< which spin for CDFT constraint
      integer :: cdft_type !< which type of excitation for CDFT
+     real(kind=8) :: cdft_add_w_guess !< How much of W to add to K for input guess
      logical :: calculate_onsite_overlap
      logical :: output_multipole_matrices !< Output multipole matrices alongside the support function matrices
      logical :: output_matmul !< Output sparse matmul file
@@ -2280,6 +2281,8 @@ contains
           in%lin%cdft_spin(1:2) = val
        case (CDFT_TYPE)
           in%lin%cdft_type = val
+       case (CDFT_ADD_W_GUESS)
+          in%lin%cdft_add_w_guess = val
        case (CALC_DIPOLE)
           in%lin%calc_dipole = val
        case (CALC_QUADRUPOLE)
