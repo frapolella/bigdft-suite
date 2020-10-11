@@ -289,6 +289,13 @@
     </branch>
   </autotools>
 
+  <distutils id="pdbfixer">
+    <branch repo="openmm" module="pdbfixer" version="1.6" checkoutdir="pdbfixer" />
+    <dependencies>
+      <dep package="openmm"/>
+    </dependencies>
+  </distutils>
+
   <cmake id="openmm" use-ninja="no">
     <branch repo="openmm" module="openmm" />
     <dependencies>
