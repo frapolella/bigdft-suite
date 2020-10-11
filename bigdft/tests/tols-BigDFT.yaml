@@ -905,7 +905,7 @@ cdft_ohoh:
  Epsilon: 7.1e-10
  D: 1.1e-8
  eBS: 4.2e-9
- trace(KH): 9.042e-10
+ trace(KH): 3.263e-09
 
 cdft_oh-:
  Total charge: 1.5e-11

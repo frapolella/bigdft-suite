@@ -148,3 +148,5 @@ biopython*
 ase*
 mpi4py*
 bigpoly*
+pdbfixer*
+openmm*
