@@ -465,6 +465,24 @@ class FragmentView():
         self.bond_orders = bond_orders
         self.charges = charges
 
+    def __deepcopy__(self, memo):
+        """
+        Here we manually override deepcopy for performance reasons.
+        """
+        new_bo = {}
+        new_pv = {}
+        new_charges = {}
+        for f1 in self.bond_orders:
+            new_bo[f1] = {}
+            for f2 in self.bond_orders[f1]:
+                new_bo[f1][f2] = self.bond_orders[f1][f2]
+            new_pv[f1] = self.purities[f1]
+            new_charges[f1] = self.charges[f1]
+
+        copy = FragmentView(new_pv, new_bo, new_charges)
+        memo[id(self)] = copy
+        return copy
+
     def refragment(self, mapping):
         newp, newbo = update_purity_and_bo(mapping, self.purities,
                                            self.bond_orders, self.charges)
@@ -472,6 +490,20 @@ class FragmentView():
         for refrag, remap in mapping.items():
             newchg[refrag] = sum(self.charges[f] for f in remap)
         return FragmentView(newp, newbo, newchg)
+
+    def remove_fragment(self, fragid):
+        """
+        Remove a particular fragment from this view.
+
+        Args:
+          fragid (str): the id of the fragment to remove.
+        """
+        self.purities.pop(fragid)
+        self.charges.pop(fragid)
+        self.bond_orders.pop(fragid)
+
+        for f in self.bond_orders:
+            self.bond_orders[f].pop(fragid)
 
 
 def system_from_dict_positions(posinp, units='angstroem'):

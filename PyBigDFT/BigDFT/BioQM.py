@@ -871,9 +871,6 @@ class BioSystem(System):
                                                  atomic_charges,
                                                  self.atomic_lookup,
                                                  fragment_charges)
-            # Set the purity values of the system
-            for fragid in self:
-                self[fragid].purity_indicator = self._purities[fragid]
         return self._purities
 
     @property
