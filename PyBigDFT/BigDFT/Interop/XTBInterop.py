@@ -291,7 +291,7 @@ class XTBLogfile():
         """
         for line in self.log.split("\n"):
             if "| TOTAL ENERGY " in line:
-                return line.split()[3]
+                return float(line.split()[3])
         else:
             raise ValueError("Total energy not available")
 
@@ -302,7 +302,7 @@ class XTBLogfile():
         """
         for line in self.log.split("\n"):
             if "| GRADIENT NORM " in line:
-                return line.split()[3]
+                return float(line.split()[3])
         else:
             raise ValueError("Gradient not available")
 
@@ -313,7 +313,7 @@ class XTBLogfile():
         """
         for line in self.log.split("\n"):
             if "| HOMO-LUMO GAP " in line:
-                return line.split()[3]
+                return float(line.split()[3])
         else:
             raise ValueError("Gap not available")
 
@@ -345,9 +345,9 @@ def xtb_equilibrate(sys, calc, prod_time=20, **kwargs):
     This function will automate the process of taking a system from zero
     temperature up to room temperature (298.15 kelvin).
 
-    This routine will work by performing 20ps simulations at temperatures
-    from 0 to 298.15 kelvin, with each simulation spaced by 20 degrees
-    (300 ps total). Finally, the production run can be performed.
+    This routine will work by performing 10ps simulations at temperatures
+    from 0 to 298.15 kelvin, with each simulation spaced by 10 degrees
+    (310 ps total). Finally, the production run can be performed.
 
     Args:
         sys (BigDFT.Systems.System): the system to calculate.
@@ -363,18 +363,15 @@ def xtb_equilibrate(sys, calc, prod_time=20, **kwargs):
     from copy import deepcopy
     positions = []
     energies = []
-    if "inp" in kwargs:
-        param = inp
-    else:
-        param = {}
+    param = kwargs.pop("inp", {})
     if "md" not in param:
         param["md"] = {}
 
     # Loop over temperature values
     usys = deepcopy(sys)
-    for temp in list(range(0, 280, 20)) + [298.15]:
+    for temp in list(range(0, 300, 10)) + [298.15]:
         param["md"]["temp"] = temp
-        param["md"]["time"] = 20
+        param["md"]["time"] = 10
         if temp == 0:
             param["md"]["restart"] = "false"
             log = calc.run(sys=usys, omd=True, inp=param, **kwargs)
@@ -389,6 +386,8 @@ def xtb_equilibrate(sys, calc, prod_time=20, **kwargs):
 
     # Production Run
     param["md"]["time"] = prod_time
+    param["md"]["restart"] = "true"
+    param["md"]["temp"] = 298.15
     log = calc.run(sys=usys, md=True, inp=param, **kwargs)
 
     positions += log.md_traj
