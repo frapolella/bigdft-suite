@@ -537,8 +537,10 @@ class Logfile():
         iorb = 1
         # renorm=len(xs)
         # iterate on k-points
-        kpts = self.kpts if hasattr(self, 'kpts') else [
-            {'Rc': [0.0, 0.0, 0.0], 'Wgt':1.0}]
+        if hasattr(self, 'kpts'):
+            kpts = self.kpts
+        else:
+            kpts = [{'Rc': [0.0, 0.0, 0.0], 'Wgt':1.0}]
         for i, kp in enumerate(kpts):
             ev = []
             # iterate on the subspaces of the kpoint
@@ -592,7 +594,7 @@ class Logfile():
         :type npts: int
         :param e_min: minimum energy value for the DoS
         :type e_min: float
-	:param e_max: maximum energy value for the DoS
+        :param e_max: maximum energy value for the DoS
         :type e_max: float
         :returns: Instance of the DoS class
         :rtype: :class:`BigDFT.DoS.DoS`

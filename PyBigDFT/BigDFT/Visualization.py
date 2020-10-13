@@ -16,15 +16,18 @@ class InlineVisualizer():
     Attributes:
       xsize (int): the width of the picture in pixels.
       ysize (int): the height of the picture in pixels.
-      nrow (int): if present, the number of rows for displaying a grid of structures.
-      ncol (int): if present, the number of columns for displaying a grid of structures.
+      nrow (int): if present, the number of rows for displaying a grid of
+          structures.
+      ncol (int): if present, the number of columns for displaying a grid of
+          structures.
     """
 
     def __init__(self, xsize, ysize, nrow=1, ncol=1):
         from py3Dmol import view
-        # set linked to False so that each structure can be rotated independently
-        self.xyzview = view(width=ncol*xsize, height=nrow*ysize, viewergrid=(nrow, ncol),
-                            linked=False)
+        # set linked to False so that each structure can be rotated
+        # independently
+        self.xyzview = view(width=ncol*xsize, height=nrow*ysize,
+                            viewergrid=(nrow, ncol), linked=False)
 
     def display_system(self, *syslist, **kwargs):
         """
@@ -103,14 +106,15 @@ class InlineVisualizer():
             if gridlist is not None:
                 gx = gridlist[s][0]
                 gy = gridlist[s][1]
-                viewer = (gx,gy)
+                viewer = (gx, gy)
                 self.xyzview.removeAllModels(viewer=viewer)
             else:
-                viewer = (0,0)
+                viewer = (0, 0)
 
             # in the case of a grid we need to display at each iteration
             # otherwise we only display for the final iteration
-            if (gridlist is not None) or (gridlist is None and s == len(syslist) - 1):
+            if (gridlist is not None) or (gridlist is None and
+                                          s == len(syslist) - 1):
                 i = 0
                 for fragid, frag in syslist[0].items():
                     if fragid in this_colordict:
@@ -120,26 +124,37 @@ class InlineVisualizer():
 
                     if not cartoon:
                         if stick_radius > 0.0:
-                            self.xyzview.addModelsAsFrames(models, viewer=viewer)
+                            self.xyzview.addModelsAsFrames(models,
+                                                           viewer=viewer)
                             self.xyzview.setStyle({'model': -1},
-                                                  {"stick": {'radius': stick_radius,
-                                                             'color': this_stick_color}}, viewer=viewer)
+                                                  {"stick":
+                                                  {'radius': stick_radius,
+                                                   'color': this_stick_color}},
+                                                  viewer=viewer)
                         else:
-                            self.xyzview.addModelsAsFrames(models, viewer=viewer)
+                            self.xyzview.addModelsAsFrames(models,
+                                                           viewer=viewer)
                             self.xyzview.setStyle({'model': -1},
-                                                  {"line": {'color': 'black'}}, viewer=viewer)
+                                                  {"line": {'color': 'black'}},
+                                                  viewer=viewer)
 
                     for at in frag:
                         if cartoon:
-                            self.xyzview.addModelsAsFrames(models, viewer=viewer)
-                            self.xyzview.setStyle({'model': -1, 'serial': i + 1},
-                                                  {"cartoon": {'color': color}}, viewer=viewer)
+                            self.xyzview.addModelsAsFrames(models,
+                                                           viewer=viewer)
+                            self.xyzview.setStyle({'model': -1,
+                                                   'serial': i + 1},
+                                                  {"cartoon":
+                                                  {'color': color}},
+                                                  viewer=viewer)
                         else:
 
-                            self.xyzview.addModelsAsFrames(models, viewer=viewer)
+                            self.xyzview.addModelsAsFrames(models,
+                                                           viewer=viewer)
                             self.xyzview.setStyle({'model': -1, 'serial': i},
                                                   {"sphere": {'scale': 0.2,
-                                                              'color': color}}, viewer=viewer)
+                                                              'color': color}},
+                                                  viewer=viewer)
                         i += 1
 
             if gridlist is not None:

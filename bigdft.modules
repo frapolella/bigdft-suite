@@ -75,8 +75,6 @@
     <cmakeargs value="-DFORTRAN_ONLY=Yes"/>
   </cmake>
 
-       <if condition-unset="no_upstream">
-       </if>
   <distutils id="sphinx-fortran">
     <branch repo="L_Sim" module="sphinx-fortran" revision="lsim" />
   </distutils>
@@ -203,7 +201,9 @@
       <dep package="futile"/>
       <dep package="atlab"/>
       <if condition-set="ntpoly">
-        <dep package="ntpoly"/>
+        <if condition-unset="no_upstream">
+          <dep package="ntpoly"/>
+	</if>
       </if>
     </dependencies>
     <if condition-set="ntpoly">

@@ -256,7 +256,6 @@ class BigDFTool(object):
           fragment fullfills the purity criteria.
         """
         from copy import deepcopy
-        from BigDFT.Systems import System
 
         # This deep copy is manually overrided for a view so this is not
         # too slow.

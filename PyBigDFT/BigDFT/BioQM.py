@@ -760,20 +760,16 @@ class BioSystem(System):
             else:
                 remapping = data
             return remapping
+        fw = Systems.FragmentView(self.purities, self.bond_orders,
+                                  charges={k: f.nel for k, f in self.items()})
         if view is None:
-            purities = self.purities
-            bond_orders = self.bond_orders
+            new_view = fw
             sys = Systems.System(self)
         else:
-            fw = Systems.FragmentView(self.purities, self.bond_orders,
-                                      charges={k: f.nel
-                                               for k, f in self.items()})
             new_view = fw.refragment(view)
-            purities = new_view.purities
-            bond_orders = new_view.bond_orders
             sys = self.reform_superunits(view)
-        remapping = self.bigdft_tool.auto_fragment(sys, purities, bond_orders,
-                                                   cutoff, verbose=True,
+        remapping = self.bigdft_tool.auto_fragment(sys, new_view, cutoff,
+                                                   verbose=True,
                                                    criteria="bondorder")
         # the mapping has to be reworked in terms of a view
         # to prevent renaming of the original fragments
