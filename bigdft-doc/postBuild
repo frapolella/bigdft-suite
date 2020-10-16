@@ -1,3 +1,4 @@
 set -e
 wget https://l_sim.gitlab.io/bigdft-suite/bigdft-suite_1.9-1_amd64.deb
-sh /opt/bigdft-suite/bin/bigdftvars.sh
+dpkg -i bigdft-suite_1.9-1_amd64.deb
+source /opt/bigdft-suite/bin/bigdftvars.sh
