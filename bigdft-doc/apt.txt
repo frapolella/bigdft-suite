@@ -1,0 +1,6 @@
+wget 
+libblas3 
+libgfortran5 
+liblapack3 
+libopenmpi3 
+libyaml-0-2
