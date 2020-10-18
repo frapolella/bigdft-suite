@@ -355,7 +355,7 @@ def _sys_runner(sys, routine, **kwargs):
             counter = counter + 1
 
     # Optimize
-    optfrag = routine(fullfrag, **kwargs)
+    optfrag = routine(fullfrag, constraints=constraint_list, **kwargs)
 
     # Convert back
     counter = 0

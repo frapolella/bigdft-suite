@@ -55,6 +55,7 @@ Note:
    set_electronic_temperature
    calculate_tddft_coupling_matrix
    write_support_function_matrices
+   set_external_potential
 
 """
 
@@ -564,3 +565,15 @@ def calculate_dipole(inp):
       scaling approach always calculates the charge density multipoles.
     """
     __set__(inp, 'lin_general', 'calc_dipole', True)
+
+
+def set_external_potential(inp, mm_pot):
+    """
+    Set the external potential to which the system is submitted outside the QM
+    region
+
+    Args:
+       mm_pot (dict): dictionary of the external potential which contains the
+       information on the counter-ions
+    """
+    __set__(inp, 'dft', 'external_potential', mm_pot)

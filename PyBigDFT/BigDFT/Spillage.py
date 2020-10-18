@@ -64,9 +64,6 @@ class MatrixMetadata:
 
         Return:
           (dict): a mapping from fragment to indices.
-
-        Return:
-          (dict): a mapping from fragment to indices.
         """
         matching = system.compute_matching(self.atoms)
 
