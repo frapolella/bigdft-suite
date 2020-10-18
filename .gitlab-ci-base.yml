@@ -10,6 +10,6 @@ image: ubuntu:latest
   - export DEBIAN_FRONTEND=noninteractive
   - export OMPI_MCA_btl_vader_single_copy_mechanism=none
 
-before_script: &before_script_base
+.before_script_include:
   - *environment_variables
   - *container_updates
