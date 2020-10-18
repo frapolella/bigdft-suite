@@ -5,8 +5,8 @@
 ;
 [subrepo]
 	remote = git@gitlab.com:l_sim/futile.git
-	branch = devel
-	commit = 0cf5678d4dab335ccc3da5bf104722ff6edef893
+	branch = devel_temporary
+	commit = b2b9c9290e1be747825d90a182b7700d7d78492f
 	method = merge
 	cmdver = 0.4.0
-	parent = 2920c0d1ea951a6c93014dcc3a8865c6fa96ab67
+	parent = ea18eead3f8e9a47e3b3fc14eef4d4f8b4b1b4ae
