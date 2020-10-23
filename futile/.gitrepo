@@ -4,7 +4,7 @@
 ; git-subrepo command. See https://github.com/git-commands/git-subrepo#readme
 ;
 [subrepo]
-	remote = git@gitlab.com:l_sim/futile.git
+	remote = /home/genovese/work/BigDFT/git/futile # git@gitlab.com:l_sim/futile.git
 	branch = devel
 	commit = b2b9c9290e1be747825d90a182b7700d7d78492f
 	method = merge
