@@ -38,11 +38,11 @@ max_discrepancy = 1.1e-10
 min_digits = 5
 
 def usage():
-    print ("fldiff.py [--mode=m] [--discrepancy=d] [--mindigits=e] [--help] file1 file2")
-    print ("  --mode=[bigdft,neb,psolver,pseudo] to compare 'bigdft', 'NEB', 'PS_Check' or pseudo output files")
-    print ("  --discrepancy=%7.1e                maximal discrepancy between results" % max_discrepancy)
-    print ("  --mindigits=%d                        minimal number of digits for relevant float comparison" % min_digits)
-    print ("  --help                               display this message")
+    print "fldiff.py [--mode=m] [--discrepancy=d] [--mindigits=e] [--help] file1 file2"
+    print "  --mode=[bigdft,neb,psolver,pseudo] to compare 'bigdft', 'NEB', 'PS_Check' or pseudo output files"
+    print "  --discrepancy=%7.1e                maximal discrepancy between results" % max_discrepancy
+    print "  --mindigits=%d                        minimal number of digits for relevant float comparison" % min_digits
+    print "  --help                               display this message"
     sys.exit(1)
 
 def n_digits(figure):
@@ -307,14 +307,14 @@ compare = iter(commands.getoutput("diff -a -b -d %s %s" %(t1.name,t2.name)).spli
 t1.close()
 t2.close()
 
-print ("max_discrepancy=%8.2e   file=%s   ref=%s" % (max_discrepancy,file1,file2))
+print "max_discrepancy=%8.2e   file=%s   ref=%s" % (max_discrepancy,file1,file2)
 try:
     line = compare.next()
     EOF = False
     #Display the maximum discrepancy
 except StopIteration:
     #Nothing to compare
-    print ('%sNothing to compare (all lines are identical)%s' % (start_success,end))
+    print '%sNothing to compare (all lines are identical)%s' % (start_success,end),
     EOF = True
 
 context_lines = None
@@ -371,11 +371,11 @@ while not EOF:
         new2 = re_float.sub('XXX',line2[2:]).replace(' ','')
         if new1 != new2 and i1 == 0:
             #For the first difference, we display the context
-            print (context)
+            print context,
         print_context = True
         if new1 != new2:
-            print (line1)
-            print (line2)
+            print line1,
+            print line2,
         n = len(floats1)
         if n == len(floats2):
             diff_discrepancy = False
@@ -396,12 +396,12 @@ while not EOF:
                         ns_discrepancy = True
             if diff_discrepancy and new1 == new2:
                 if not print_context:
-                    print (context)
+                    print context,
                     print_context = True
-                print (line1)
-                print (line2)
+                print line1,
+                print line2,
         elif (maximum < 99):
-            print ("%s the number of floating point differs" % context[:-1])
+            print "%s the number of floating point differs" % context[:-1]
             context_discrepancy = " (line %s)" % context.split("c")[0].split(",")[0]
             context_lines = "\n"+context_discrepancy[1:]+"\n"+line1+line2
             maximum = 99
@@ -410,9 +410,9 @@ while not EOF:
         i1 += 1
         if n1 > 0 and not line_junk(left[i1]):
             if not print_context:
-                print (context)
+                print context,
             print_context = True
-            print (left[i1])
+            print left[i1],
             #Check if supplementary lines are floating numbers
             #TD (16/11/2011): Do no check!
             #floats = list()
@@ -426,9 +426,9 @@ while not EOF:
         i2 += 1
         if n2 > 0 and not line_junk(right[i2]):
             if not print_context:
-                print (context)
+                print context,
             print_context = True
-            print (right[i2])
+            print right[i2],
             #Check if supplementary lines are floating numbers
             #TD (16/11/2011): Do no check!
             #floats = list()
@@ -440,9 +440,9 @@ while not EOF:
             #    maximum = 99
 
 if context_lines is not None:
-    print (context_lines)
+    print context_lines
 else:
-    print ()
+    print
 
 #Check if the test is OK.
 if maximum > max_discrepancy or memory:
@@ -459,13 +459,13 @@ else:
     message = "succeeded < "
 
 if (bigdft or psolver) and time != None:
-    print ("%sMax discrepancy %s: %s (%s%s) -- time %7.2f%s " % \
-        (start,context_discrepancy,maximum,message,max_discrepancy,time,end))
+    print "%sMax discrepancy %s: %s (%s%s) -- time %7.2f%s " % \
+        (start,context_discrepancy,maximum,message,max_discrepancy,time,end)
 elif nl_t1 == 0 and nl_t2 == 0:
     #No lines in the output as waited
-    print ("%sNo output as reference%s" % (start,end))
+    print "%sNo output as reference%s" % (start,end)
 else:
-    print ("%sMax discrepancy %s: %s (%s%s)%s" % \
-        (start,context_discrepancy,maximum,message,max_discrepancy,end))
+    print "%sMax discrepancy %s: %s (%s%s)%s" % \
+        (start,context_discrepancy,maximum,message,max_discrepancy,end)
 
 sys.exit(0)

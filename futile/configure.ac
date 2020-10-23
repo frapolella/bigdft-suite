@@ -94,14 +94,14 @@ if test "$ar" = ":" ; then
   AC_MSG_ERROR(["No 'ar' program found."])
 fi
 
-dnl Enable or not MPI.
-AX_MPI()
-
 dnl C-level YAML support.
 AX_YAML()
 
 dnl Python YAML support.
 AX_PYYAML()
+
+dnl Enable or not MPI.
+AX_MPI()
 
 dnl Produce dynamic excecutables.
 AX_DYNAMIC_LIBRARIES()
@@ -178,16 +178,6 @@ AM_CONDITIONAL(BUILD_DEVDOC, test x"$ac_have_doxygen" = x"yes" -a x"$ac_devel_do
 dnl Test for the documentation.
 AC_CHECK_PROG(ac_have_pdflatex, [pdflatex], [yes], [no])
 AM_CONDITIONAL(BUILD_PDFDOC, test x"$ac_have_pdflatex" = x"yes" -a x"$ac_devel_doc" = x"yes")
-
-dnl LIB_PSOLVER_DEPS="$LIBETSFIO_LIBS $LIBCUDA_LIBS $LINALG_LIBS $MPI_LDFLAGS $MPI_LIBS"
-dnl LIB_PSOLVER_PKG=""
-dnl if test $ax_build_dynamic != "yes" ; then
-dnl   LIB_PSOLVER_PKG="$LIB_PSOLVER_DEPS"
-dnl fi
-dnl AC_SUBST(LIB_PSOLVER_PKG)
-dnl LIB_PSOLVER_DEPS="$LIB_PSOLVER_DEPS $LIB_FUTILE_LIBS"
-dnl AC_SUBST(LIB_PSOLVER_DEPS)
-
 
 dnl default installation directories
 docdir="${docdir}"

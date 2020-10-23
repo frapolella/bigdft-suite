@@ -75,7 +75,7 @@ class UniParser():
         self.exit()
     def args(self,commandline=None):
         meth='argparse' if self.argparse else 'optparse'
-        print ('Parsing arguments with method '+meth+'...')
+        print 'Parsing arguments with method '+meth+'...'
         if self.argparse:
             return self.parser.parse_args() if not commandline else self.parser.parse_args(commandline)
         else:
@@ -124,9 +124,9 @@ If you want more help type "%(prog)s help"
 if __name__ == "__main__":
 
     args=test('argparse')
-    print ('Arguments argparse')
-    print (args.__dict__)
+    print 'Arguments argparse'
+    print args.__dict__
 
     args=test('optparse')
-    print ('Arguments optparse')
-    print (args.__dict__)
+    print 'Arguments optparse'
+    print args.__dict__

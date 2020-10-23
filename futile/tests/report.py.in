@@ -207,7 +207,7 @@ for file in yaml_files:
         time = documents[thedoc]["Seconds needed for the test"]
         totime += time
         text +=  "%s%-66s %s%8.2fs%s\n" % (start,dirfic,state,time,end)
-    except Exception as e:
+    except Exception,e:
         text += e
         start = start_fail
         state = "Failed: Can not parse file!"
@@ -237,6 +237,6 @@ else:
         #sys.stdout.write(yaml.dump(suggestions, default_flow_style=False, explicit_start=True))
     text += "Test set failed (%d failed, %d succeeded), check the above report!\n" % (tofail,tosucc)
 
-print (text)
+print text
 #Error code
 sys.exit(Exit)

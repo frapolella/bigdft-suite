@@ -60,8 +60,5 @@ AC_DEFUN([AX_SIMGRID_SHARED],
   AC_MSG_CHECKING([for simgrid shared allocators])
   AC_MSG_RESULT([$ax_have_simgrid_shared])
   AM_CONDITIONAL(USE_SIMGRID_SHARED_ALLOCS, test "$ax_have_simgrid_shared" = "yes")
-  if test "$ax_have_simgrid_shared" = x"yes" ; then
-    AC_DEFINE([HAVE_SIMGRID_SHARED_ALLOCS], [1], [use SIMGRID allocators.])
-  fi
 ])
 

@@ -451,7 +451,7 @@ def highlight_iftty(options):
 def fatal_error(reports, message='Error in reading datas, Yaml Standard violated or missing file'):
     "Fatal Error: exit after writing the report, assume that the report file is already open)"
     global options
-    print (message)
+    print message
     final_results = document_report('None', -1., 0., 1, 0, 0, 0, 0,message=message,final=True)
     reports.write(
         yaml.dump(final_results, default_flow_style=False, explicit_start=True))
@@ -476,21 +476,21 @@ if __name__ == "__main__":
 try:
     references = [a for a in yaml.load_all(
         open(args.ref, "r").read(), Loader=yaml.CLoader)]
-except Exception as e:
+except Exception, e:
     reports = open(args.output, "w")
     fatal_error(reports, message="In reference file: " + str(e))
 
 try:
     datas = [a for a in yaml.load_all(
         open(args.data, "r").read(), Loader=yaml.CLoader)]
-except Exception as e:
+except Exception, e:
     reports = open(args.output, "w")
     fatal_error(reports, message="In data file: " + str(e))
 
 if args.tols:
     try:
         orig_tols = yaml.load(open(args.tols, "r").read(), Loader=yaml.CLoader)
-    except Exception as e:
+    except Exception, e:
         reports = open(args.output, "w")
         fatal_error(reports, message=str(e))
 else:
@@ -522,22 +522,22 @@ if args.label is not None and args.label is not '':
             keys_to_ignore += extra_tols["Keys to ignore"]
             del extra_tols["Keys to ignore"]
         except:
-            print ('Label "%s": No new keys to ignore' % args.label)
+            print 'Label "%s": No new keys to ignore' % args.label
         # adding new patterns to ignore
         try:
             patterns_to_ignore += extra_tols["Patterns to ignore"]
             del extra_tols["Patterns to ignore"]
         except:
-            print ('Label "%s": No new patterns to ignore' % args.label)
+            print 'Label "%s": No new patterns to ignore' % args.label
         # adding new tolerances and override default ones
         try:
             def_tols.update(extra_tols)
         except:
-            print ('Label "%s": No new tolerances' % args.label)
+            print 'Label "%s": No new tolerances' % args.label
         # eliminate particular case
         del orig_tols[args.label]
     except:
-        print ('Label "%s" not found in tolerance file' % args.label)
+        print 'Label "%s" not found in tolerance file' % args.label
 
 # determine generic tolerance
 try:
@@ -597,8 +597,8 @@ for i in range(len(references)):
             compare(data, reference, tols)
         else:
             fatal_error(reports, message='Empty document!')
-    except Exception as e:
-        print ('remarks "%s" (%s)' % (remarks,str(e)))
+    except Exception, e:
+        print 'remarks "%s" (%s)' % (remarks,str(e))
         fatal_error(reports, message=str(e))
     try:
         #doctime = data["Timings for root process"]["Elapsed time (s)"]
