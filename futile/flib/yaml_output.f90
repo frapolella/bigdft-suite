@@ -92,7 +92,7 @@ module yaml_output
   !! @param fmt      (optional) format for the value
   interface yaml_map
      !general scalar
-     module procedure yaml_map,yaml_map_dict,yaml_map_enum
+     module procedure yaml_map_c,yaml_map_dict,yaml_map_enum
      !other scalars
      module procedure yaml_map_i,yaml_map_li,yaml_map_f,yaml_map_d,yaml_map_l
      !vectors
@@ -1993,7 +1993,7 @@ contains
 
 
   !> Create a yaml map with a scalar value
-  subroutine yaml_map(mapname,mapvalue,label,tag,advance,unit)
+  subroutine yaml_map_c(mapname,mapvalue,label,tag,advance,unit)
     implicit none
     character(len=*), intent(in) :: mapname             !< @copydoc doc::mapname
     character(len=*), intent(in) :: mapvalue            !< scalar value of the mapping may be of any scalar type
@@ -2089,7 +2089,7 @@ contains
        if (.not.streams(strm)%flowrite) call yaml_mapping_close(unit=unit)
     end if
 
-  end subroutine yaml_map
+  end subroutine yaml_map_c
 
   !> Dump a dictionary
   subroutine yaml_dict_dump(dict,unit,flow,verbatim)

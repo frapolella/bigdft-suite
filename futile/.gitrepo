@@ -6,7 +6,7 @@
 [subrepo]
 	remote = /home/genovese/work/BigDFT/git/futile # git@gitlab.com:l_sim/futile.git
 	branch = devel
-	commit = 5c229e4f96de89afc383f5d7ef0b96b8ead2acd1
+	commit = da1233ed586c2f4fad2994375ad2ba1dd8a7a0ae
 	method = merge
 	cmdver = 0.4.0
-	parent = 02c51f76ce77c6cacc29501cf1693c6f822297e5
+	parent = d80085a5e22b2861ac0e9eabbae2463b7fdfdd74

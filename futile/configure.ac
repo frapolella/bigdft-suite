@@ -41,6 +41,7 @@ AC_PROG_SED()
 dnl We defined CC for the bindings and CXX for FFTW.
 AC_PROG_CC()
 AM_PROG_CC_C_O()
+AC_PROG_CXX()
 AX_CC_RPATH()
 
 dnl If FC environment variable is not already set, it

@@ -1,0 +1,57 @@
+#ifndef DICT
+#define DICT
+
+#include "futile_cst.h"
+extern "C" {
+#include "dict.h"
+}
+
+namespace Futile {
+
+  class Dictionary
+  {
+  public:
+    operator f90_dictionary_pointer*() { return &mDict; };
+    operator const f90_dictionary_pointer*() const { return &mDict; };
+
+    struct Iter {
+    public:
+      const char *key;
+      const char *value;
+
+      Iter(const Dictionary &parent);
+
+      bool next();
+
+    private:
+      f90_dictionary_iterator mIter;
+    };
+
+    static void initialize();
+    static void finalize();
+
+    Dictionary();
+    ~Dictionary();
+
+    //Dictionary(const Dictionary &other);
+
+    void set(const char* key, const char* value);
+    void set(const char* key, const double * array, size_t len);
+    void set(const char* key, double value);
+    void set(const char* key, const double * array, size_t lenx, size_t leny);
+    void set(const char* key, Dictionary &value);
+
+    void add(Dictionary &value);
+    void add(int value);
+    void add(double value);
+    void add(const char *value);
+
+    bool get(const char* key , double * array, size_t len);
+    bool get(const char* key , Dictionary *dict);
+  private:
+    Dictionary(f90_dictionary_pointer source);
+    f90_dictionary_pointer mDict;
+  };
+}
+
+#endif

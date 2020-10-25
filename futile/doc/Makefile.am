@@ -4,8 +4,8 @@ SPHINX_RST = conf.py \
 	index.rst \
 	inputfile.rst \
 	pyfutile.rst \
-	yaml_parse.rst \
-	yaml_str.rst
+	yaml.rst \
+	memory.rst
 
 EXTRA_DIST = \
 	Futile_Logo.png \

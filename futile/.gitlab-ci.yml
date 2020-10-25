@@ -1,7 +1,5 @@
-#include:
-#  - project: 'l_sim/bigdft-suite'
-#    ref: devel
-#    file: '.gitlab-ci-base.yml'
+include: .gitlab-ci-base.yml
+
 # this can be removed and inserted into a basic container in the future
 .container_updates: &container_updates
   - apt update && apt -y install wget autoconf make pkg-config gfortran libblas3 liblapack3 libopenmpi3 libyaml-0-2 python-numpy python-numpy-abi9 python-yaml libopenmpi-dev openssh-client libblas-dev liblapack-dev libyaml-dev libpcre3-dev python-setuptools python-pytest python3-pip cython python3-yaml
@@ -11,13 +9,6 @@
   - export DEBIAN_FRONTEND=noninteractive
   - export OMPI_MCA_btl_vader_single_copy_mechanism=none
 
-.debpackage: &debpackage
-  - tar -xf tmp/${CI_PROJECT_NAME}*.tar.bz2
-  - cp tmp/${CI_PROJECT_NAME}-*.tar.bz2 $(echo $(ls tmp/${CI_PROJECT_NAME}-*.tar.bz2) | sed "s;tmp/${CI_PROJECT_NAME}-\(.*\).tar.bz2;${CI_PROJECT_NAME}_\1.orig.tar.bz2;")
-  - cp -rp debian/ ${CI_PROJECT_NAME}-*
-  - cd ${CI_PROJECT_NAME}-*
-  - dpkg-buildpackage -rfakeroot
-
 default:
   #image: bigdft/sdk:ubuntu18.04_cuda10.0_ompi4.0.0
   image: ubuntu:latest
@@ -25,36 +16,18 @@ default:
   before_script:
     - *environment_variables
     - *container_updates
-#    - wget http://fr.archive.ubuntu.com/ubuntu/pool/universe/p/pyyaml/python-yaml_5.1.2-1_amd64.deb
-#    - dpkg -i python-yaml_5.1.2-1_amd64.deb
-#    - apt -y install python3-yaml
 
 .autoreconf: &autoreconf
   - autoreconf -fi
   - mkdir tmp
   - cd tmp
 
-.configure: &configure
-  - ../configure FC=mpif90 FCFLAGS="-g -O2 -fbounds-check -fopenmp" "${CONFIGURE_LINE_EXTRA}"
-
 .make: &make
   - cat config.log
   - make -j$(nproc)
 
-.before_doc: &before_doc
-  - git clone https://gitlab.com/l_sim/f2py
-  - cd f2py
-  - $PYTHON setup.py install --prefix=$PWD/usr
-  - cd -
-  - git clone https://gitlab.com/l_sim/sphinx-fortran
-  - cd sphinx-fortran
-  - git checkout lsim
-  - cd -
-
-stages:
-  - build
-  - package
-  - deploy
+variables:
+  COVERAGE_OPTIONS: -d dicts -d src -d flib -d wrappers
 
 cuda-opencl:
   stage: build
@@ -63,108 +36,3 @@ cuda-opencl:
     - *autoreconf
     - ../configure FC=mpif90 FCFLAGS="-g -O2 -fbounds-check -fopenmp" --enable-cuda-gpu --enable-opencl  NVCC_FLAGS="-O3 --compiler-options -fno-strict-aliasing"
     - *make
-
-parallel:
-  stage: build
-  script:
-    - *autoreconf
-    - *configure
-    - *make
-    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" make check
-
-serial:
-  stage: build
-  script:
-    - *autoreconf
-    - *configure
-    - *make
-    - make dist-bzip2
-    - OMP_NUM_THREADS=2 make check
-  artifacts:
-    when: always
-    paths:
-      - "tmp/futile*.tar.bz2"
-
-dynamic:
-  stage: build
-  variables:
-    CONFIGURE_LINE_EXTRA: --enable-dynamic-libraries
-  script:
-    - *autoreconf
-    - *configure
-    - *make
-    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" make check
-
-coverage:
-  stage: build
-  script:
-    - apt -y install lcov
-    - *autoreconf
-    - cd ../ && rmdir tmp
-    - ./configure FCFLAGS="-g -O0 --coverage -fopenmp"
-    - *make
-    - OMP_NUM_THREADS=2 make check
-    - lcov -d dicts -d src -d flib -d wrappers -c -o report.info
-    - genhtml -o report report.info
-  artifacts:
-    paths:
-      - "report"
-
-.sphinx-python2:
-  stage: build
-  variables:
-    PYTHON: python
-  before_script:
-    - export DEBIAN_FRONTEND=noninteractive
-    - apt update && apt -y install make sphinx-doc sphinx-common python-numpy git #python-sphinx-bootstrap-theme
-    - *before_doc
-  script:
-    - PYTHONPATH=$PWD/f2py/usr/lib/python2.7/site-packages:$PWD/sphinx-fortran make -f Makefile-sphinx html
-  after_script:
-    - mkdir errors-py2
-    - cp tmp/* errors-py2
-  artifacts:
-    when: always
-    paths:
-      - "errors-py2"
-
-sphinx:
-  stage: build
-  variables:
-    PYTHON: python3
-  before_script:
-    - export DEBIAN_FRONTEND=noninteractive
-    - apt update && apt -y install make python3-sphinx python3-sphinx-bootstrap-theme python3-numpy python3-matplotlib python3-distutils git
-    - *before_doc
-  script:
-    - PYTHONPATH=$PWD/f2py/usr/lib/python3.8/site-packages:$PWD/sphinx-fortran make -f Makefile-sphinx html
-  after_script:
-    - mkdir errors
-    - cp tmp/* errors
-  artifacts:
-    when: always
-    paths:
-      - "errors"
-      - "build/html"
-
-debian:
-  stage: package
-  script:
-    - apt -y install debhelper fakeroot nvidia-cuda-toolkit ocl-icd-opencl-dev
-    - *debpackage
-  artifacts:
-    paths:
-      - "lib${CI_PROJECT_NAME}*.deb"
-
-pages:
-  stage: deploy
-  before_script:
-    - echo -n
-  script:
-    - mv build/html/ ${CI_PROJECT_DIR}/public/
-    - mv tmp/futile*.tar.bz2 ${CI_PROJECT_DIR}/public/
-    - mv lib${CI_PROJECT_NAME}*.deb ${CI_PROJECT_DIR}/public/
-    - mv report/ ${CI_PROJECT_DIR}/public/
-  artifacts:
-    paths:
-      - public
