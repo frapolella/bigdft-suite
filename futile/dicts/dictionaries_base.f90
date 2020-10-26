@@ -28,7 +28,7 @@ module dictionaries_base
   integer, parameter, private :: nfolder_size=10000 !< Size of the folder of pre-allocated dictionaries. Should be about 7 MB.
   
   
-  type, public :: storage
+  type storage
      sequence
      integer :: item   !< Id of the item associated to the list
      integer :: nitems !< No. of items in the list
@@ -36,15 +36,17 @@ module dictionaries_base
      character(len=max_field_length) :: key
      character(len=max_field_length) :: value
   end type storage
+  public :: storage
 
   !> structure of the dictionary element (this internal structure is in principle private)
-  type, public :: dictionary
+  type dictionary
      type(storage) :: data
      type(dictionary), pointer :: parent => null()
      type(dictionary), pointer :: next => null()
      type(dictionary), pointer :: child => null()
      type(dictionary), pointer :: previous => null()
   end type dictionary
+  public :: dictionary
 
 !!$  type :: values
 !!$     integer  :: inte 

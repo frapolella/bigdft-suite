@@ -18,7 +18,7 @@ ACLOCAL_AMFLAGS = -I config/m4
 pkgconfigdir = $(libdir)/pkgconfig
 pkgconfig_DATA = futile.pc libdicts.pc
 
-SUBDIRS = dicts flib c-bindings wrappers src
+SUBDIRS = dicts flib wrappers c-bindings src
 
 dist_bin_SCRIPTS = unienv.sh
 nodist_bin_SCRIPTS = futilevars.sh futile_environment.sh

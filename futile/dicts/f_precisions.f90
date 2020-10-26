@@ -61,7 +61,7 @@ module f_precisions
      module procedure sizeof_r,sizeof_d,sizeof_i,sizeof_l,sizeof_li
   end interface f_sizeof
 
-  private :: set_d,set_i,set_li,sizeof_r,sizeof_d,sizeof_i,sizeof_l,sizeof_li
+  private :: set_d,set_i,set_li,set_c,sizeof_r,sizeof_d,sizeof_i,sizeof_l,sizeof_li
   
   contains
 
