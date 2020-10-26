@@ -20,7 +20,7 @@ program PSolver_examples
    use yaml_strings
    use box
    use PSbase
-   use PStypes, only: build_cavity_from_rho,PS_allocate_cavity_workarrays
+   use PStypes, only: build_cavity_from_rho
    use numerics
    use f_blas, only: f_dot
    use at_domain
@@ -62,7 +62,7 @@ program PSolver_examples
    real(kind=8), parameter :: a_gauss = 1.0d0,a2 = a_gauss**2
    !> local variables
    integer :: iproc,nproc,ixc,n01,n02,n03,n1,n23,i1,i2,i3
-   real(kind=8) :: hx,hy,hz,einit,IntSur,IntVol,offset,alpha,beta,gamma
+   real(kind=8) :: hx,hy,hz,einit,offset,alpha,beta,gamma
    logical :: logyes
    integer :: igpu
    real(kind=8), dimension(:,:), allocatable :: rxyz
@@ -289,7 +289,7 @@ program PSolver_examples
      call f_memcpy(n=product(pkernel%mesh%ndims),src=density(1,1,1),dest=rho(1,1,1))
 
      call rebuild_cavity_from_rho(rho,nabla_rho,nabla2_rhopot,delta_rho,cc_rho,depsdrho,dsurfdrho,&
-          pkernel,IntSur,IntVol)
+          pkernel)    
 
      call f_free(rho)
      call f_free(nabla_rho)
@@ -323,7 +323,7 @@ program PSolver_examples
 !   call H_potential('D',pkernel,density(1,1,pkernel%grid%istart+1),density(1,1,pkernel%grid%istart+1),&
 !        ehartree,offset,.false.)
    call Electrostatic_Solver(pkernel,rhopot(1,1,min(pkernel%grid%istart+1,ndims(3))),energies)
-   call PS_gather(src=density,kernel=pkernel)
+   call PS_gather(src=density,grid=pkernel%grid,mpi_env=pkernel%mpi_env)
 
 !GPEx------------------------------------------------------------------------
 ! Here we compare the initial analitical potential (potential) and the output

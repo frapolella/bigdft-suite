@@ -23,6 +23,7 @@ program PS_StressCheck
   use numerics
   use box
   use f_utils
+  use PStypes
   implicit none
   !include 'mpif.h'
   !Order of interpolating scaling function
@@ -96,7 +97,7 @@ program PS_StressCheck
   !> Stress tensor: Add the stress tensor part from the Hartree potential
   real(dp), dimension(6) :: stresst
   logical :: alsoserial,onlykernel
-  integer :: m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3
+  type(FFT_metadata) :: grid
   logical :: wrtfiles=.true.
   !triclinic lattice
   real(kind=8) :: alpha,beta,gamma,detg,fact,darad,cc,c
@@ -258,7 +259,7 @@ program PS_StressCheck
         call yaml_map('PSolver, periodic BC', (/ n01,n02,n03 /))
         call yaml_map('processes',nproc)
      end if
-     call P_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,.false.)
+     call P_FFT_dimensions(n01,n02,n03,grid,nproc,.false.)
   
   case('S')
 
@@ -267,7 +268,7 @@ program PS_StressCheck
         call yaml_map('PSolver, surface BC', (/ n01,n02,n03/))
         call yaml_map('processes',nproc)
      end if
-     call S_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,0,.false.)
+     call S_FFT_dimensions(n01,n02,n03,grid,nproc,0,.false.)
   
   case('F')
 
@@ -276,7 +277,7 @@ program PS_StressCheck
         call yaml_map('PSolver, free BC', (/ n01,n02,n03 /))
         call yaml_map('processes',nproc)
      end if
-     call F_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,0,.false.)
+     call F_FFT_dimensions(n01,n02,n03,grid,nproc,0,.false.)
   
   case('W')
     
@@ -285,7 +286,7 @@ program PS_StressCheck
         call yaml_map('PSolver, wire BC', (/ n01,n02,n03 /))
         call yaml_map('processes',nproc)
      end if
-     call W_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,0,.false.)
+     call W_FFT_dimensions(n01,n02,n03,grid,nproc,0,.false.)
      
   case('H')
    
@@ -294,7 +295,7 @@ program PS_StressCheck
         call yaml_map('PSolver, Helmholtz Equation Solver', (/ n01,n02,n03 /))
         call yaml_map('processes',nproc)
      end if
-     call F_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,0,.false.)
+     call F_FFT_dimensions(n01,n02,n03,grid,nproc,0,.false.)
   
   end select
 

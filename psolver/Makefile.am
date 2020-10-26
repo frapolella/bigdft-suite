@@ -27,3 +27,5 @@ check:
 
 report:
 	python @FUTILE_PYTHONDIR@/report.py
+
+PHONY: report

@@ -133,3 +133,9 @@ PS_StressCheck:
   Keys to ignore:
     - Max diff at
     - processes
+
+Fock:
+  Exact Exchange Energy: 6
+  Expected Exchange Energy: 6
+  Keys to ignore:
+    - Orbital repartition

@@ -30,8 +30,18 @@
 !!    Wire boundary condition is missing
 subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
   use FDder
+  use workarrays
   !use box
   use at_domain, only: domain_geocode
+  use f_enums
+  use dynamic_memory
+  use yaml_output
+  use psolver_environment
+  use PStypes
+  use PSbox
+  use dictionaries, only: f_err_throw
+  use f_utils
+  use wrapper_linalg
   implicit none
   !> kernel of the coulomb operator, it also contains metadata about the parallelisation scheme
   !! and the data distributions in the grid.
@@ -62,11 +72,14 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
   logical :: sum_pi,sum_ri,build_c,is_vextra,plot_cavity,wrtmsg
   logical :: cudasolver,poisson_boltzmann,calc_nabla2pot,needmem
   integer :: i3start,n1,n23,i3s,i23s,i23sd2,i3sd2,i_PB,i3s_pot_pb
-  real(dp) :: IntSur,IntVol,e_static,norm_nonvac,ehartreeLOC,res_PB
+  real(dp) :: e_static,norm_nonvac,ehartreeLOC,res_PB
   type(PSolver_energies) :: energs
+  type(low_level_workarrays) :: w
+  real(dp), dimension(:,:,:), pointer :: wzf
   real(dp), dimension(:,:), allocatable :: depsdrho,dsurfdrho
   real(dp), dimension(:,:,:), allocatable :: rhopot_full,nabla2_rhopot,delta_rho,cc_rho
   real(dp), dimension(:,:,:,:), allocatable :: nabla_rho
+  real(dp), dimension(:,:), allocatable :: rho_pb
   real(dp), dimension(:,:,:), pointer :: pot_ion_eff,vextra_eff
   integer, parameter :: ECAV_=1,EREP_=2,EDIS_=3
   real(dp), dimension(3) :: ecavs
@@ -93,11 +106,10 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
       i23s=1
       i3s=1
    case default
+      i3s = 0
       call f_err_throw('datacode ("'//kernel%opt%datacode//&
            '") not admitted in PSolver')
    end select
-   IntSur=0.0_gp
-   IntVol=0.0_gp
 
    !aliasing
    n23=kernel%grid%m3*kernel%grid%n3p
@@ -138,13 +150,11 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
 !!$  if (kernel%method /= PS_VAC_ENUM .and. .not. present(rho_ion)) then
 !!$     call f_err_throw('Error in Electrostatic_Solver, for a cavity treatment the array rho_ion is needed')
 !!$  end if
-  if (kernel%method == PS_PI_ENUM) then
-     if (.not. associated(kernel%w%oneoeps) .or. .not. associated(kernel%w%dlogeps))&
-          call f_err_throw('The PI method needs the arrays of dlogeps and oneoeps,'//&
+  if (kernel%method == PS_PI_ENUM .and. .not. dielectric_arrays_forPI(kernel%diel)) then
+     call f_err_throw('The PI method needs the arrays of dlogeps and oneoeps,'//&
           ' use pkernel_set_epsilon routine to set them')
-  else if (kernel%method == PS_PCG_ENUM) then
-     if (.not. associated(kernel%w%oneoeps) .or. .not. associated(kernel%w%corr))&
-          call f_err_throw('The PCG method needs the arrays corr and oneosqrteps,'//&
+  else if (kernel%method == PS_PCG_ENUM .and. .not. dielectric_arrays_forPCG(kernel%diel)) then
+     call f_err_throw('The PCG method needs the arrays corr and oneosqrteps,'//&
           ' use pkernel_set_epsilon routine to set them')
   end if
 
@@ -181,13 +191,13 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
      dsurfdrho=f_malloc([n1,n23],id='dsurfdrho')
      !useless for datacode= G
      if (kernel%opt%datacode == 'D') then
-        call PS_gather(rhov(1,1,i3s),kernel,dest=rhopot_full)
+        call PS_gather(rhov(1,1,i3s),kernel%grid,kernel%mpi_env,dest=rhopot_full)
      else
         call f_memcpy(n=product(kernel%mesh%ndims),src=rhov(1,1,1),dest=rhopot_full(1,1,1))
      end if
      !call pkernel_build_epsilon(kernel,work_full,eps0,depsdrho,dsurfdrho)
      call rebuild_cavity_from_rho(rhopot_full,nabla_rho,nabla2_rhopot,delta_rho,cc_rho,depsdrho,dsurfdrho,&
-          kernel,IntSur,IntVol)
+          kernel)    
      call f_free(nabla_rho)
      call f_free(delta_rho)
      call f_free(cc_rho)
@@ -200,7 +210,9 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
   e_static=0.0_dp
   if (sum_ri) then
      if (sum_pi) then
-        call finalize_hartree_results(.true.,cudasolver,kernel,rho_ion,&
+        call finalize_hartree_results(.true.,cudasolver,kernel%GPU,&
+             kernel%method /= PS_VAC_ENUM,&
+             rho_ion,&
              kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
              kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
              pot_ion,rhov(1,1,i3s),rhov(1,1,i3s),e_static)
@@ -213,28 +225,49 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
   !inform about the quantity of charge "outside" the cavity
   if (kernel%method /= PS_VAC_ENUM) then
      call f_zero(norm_nonvac)
-     if (n23 >0) call nonvacuum_projection(n1,n23,rhov(1,1,i3s),kernel%w%oneoeps,norm_nonvac)
+     if (n23 >0) call nonvacuum_projection(n1,n23,rhov(1,1,i3s),kernel%diel%oneoeps,norm_nonvac)
      norm_nonvac=norm_nonvac*product(kernel%mesh%hgrids)
-     call PS_reduce(norm_nonvac,kernel)
+     call PS_reduce(norm_nonvac,kernel%mpi_env)
      if (wrtmsg) call yaml_map('Integral of the density in the nonvacuum region',norm_nonvac)
   end if
 
-  !the allocation of the rho array is maybe not needed
-  call PS_allocate_lowlevel_workarrays(poisson_boltzmann,cudasolver,&
-       rhov(1,1,i3s),kernel)
+  !we need to reallocate the zf array with the right size when called with stress_tensor and gpu
+  if(kernel%keepzf == 1) then
+     if(kernel%igpu==1 .and. kernel%opt%calculate_strten) then !LG: what means that?
+        call f_free_ptr(kernel%w%zf)
+        kernel%w%zf = f_malloc_ptr([kernel%grid%md1, kernel%grid%md3, &
+             2*kernel%grid%md2/kernel%mpi_env%nproc],id='zf')
+     end if
+     wzf => kernel%w%zf
+  else
+     wzf = f_malloc_ptr([kernel%grid%md1, kernel%grid%md3, &
+          2*kernel%grid%md2/kernel%mpi_env%nproc],id='zf')
+  end if
+  select case(trim(toa(kernel%method)))
+  case('PCG')
+     call alloc_PCG_workarrays(w, rhov(1,1,i3s), n1, n23)
+     call ensure_grid_observables_allocations(kernel%arr, n1, n23, n23)
+  case('PI')
+     call alloc_PI_workarrays(w, kernel%mesh%ndims)
+     call ensure_grid_observables_allocations(kernel%arr, n1, n23, &
+          & kernel%mesh%ndims(2)*kernel%mesh%ndims(3))
+  end select
 
   i3s_pot_pb=0  !in the PCG case
   if (kernel%method == PS_PI_ENUM) i3s_pot_pb=i23sd2-1
 
-
   !switch between neutral and ionic solution (GPe or PBe)
   if (poisson_boltzmann) then
+     if (.not. associated(kernel%arr%rho_ions))&
+          kernel%arr%rho_ions=f_malloc0_ptr([n1,n23],id='rho_ions')
+     rho_pb = f_malloc([n1, n23], id = 'rho_pb')
+     call f_memcpy(n = n1 * n23, src = rhov(1, 1, i3s), dest = rho_pb)
      if (kernel%opt%use_pb_input_guess) then
-        call PB_iteration(n1,n23,i3s_pot_pb,1.0_dp,kernel%cavity,rhov(1,1,i3s),kernel%w%pot,kernel%w%eps,&
-             kernel%w%rho_ions,kernel%w%rho_pb,res_PB)
-        if (.not. kernel%opt%use_input_guess .and. kernel%method == PS_PCG_ENUM ) call f_zero(kernel%w%pot)
+        call PB_iteration(n1,n23,i3s_pot_pb,1.0_dp,kernel%cavity,rhov(1,1,i3s),kernel%arr%pot,kernel%diel%eps,&
+             kernel%arr%rho_ions,rho_pb,res_PB)
+        if (.not. kernel%opt%use_input_guess .and. kernel%method == PS_PCG_ENUM ) call f_zero(kernel%arr%pot)
      else
-        call f_zero(kernel%w%rho_ions)
+        call f_zero(kernel%arr%rho_ions)
      end if
      if (wrtmsg) call yaml_sequence_open('Poisson Boltzmann solver')
      loop_pb: do i_PB=1,kernel%max_iter_PB
@@ -242,13 +275,14 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
            call yaml_sequence(advance='no')
            call yaml_mapping_open()
         end if
-        call Parallel_GPS(kernel,cudasolver,kernel%opt%potential_integral,energs%strten,&
-             wrtmsg,kernel%w%rho_pb,kernel%opt%use_input_guess)
+        call Parallel_GPS(kernel,kernel%diel,kernel%arr, &
+             cudasolver,kernel%opt%potential_integral,energs%strten,&
+             wrtmsg,rho_pb,kernel%opt%use_input_guess,w,wzf)
 
-        call PB_iteration(n1,n23,i3s_pot_pb,kernel%PB_eta,kernel%cavity,rhov(1,1,i3s),kernel%w%pot,kernel%w%eps,&
-             kernel%w%rho_ions,kernel%w%rho_pb,res_PB)
-        if (kernel%method == PS_PCG_ENUM) call f_memcpy(src=kernel%w%rho_pb,dest=kernel%w%res)
-        call PS_reduce(res_PB,kernel)
+        call PB_iteration(n1,n23,i3s_pot_pb,kernel%PB_eta,kernel%cavity,rhov(1,1,i3s),kernel%arr%pot,kernel%diel%eps,&
+             kernel%arr%rho_ions,rho_pb,res_PB)
+        if (kernel%method == PS_PCG_ENUM) call f_memcpy(src=rho_pb,dest=w%PCG%res)
+        call PS_reduce(res_PB,kernel%mpi_env)
         res_PB=sqrt(res_PB/product(kernel%mesh%ndims))
         if (wrtmsg) then
            call yaml_newline()
@@ -258,21 +292,25 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
         if (res_PB < kernel%minres_PB .or. res_PB > max_ratioex_PB) exit loop_pb
      end do loop_pb
      if (wrtmsg) call yaml_sequence_close()
-
+     call f_free(rho_pb)
   else
      !call the Generalized Poisson Solver
-     call Parallel_GPS(kernel,cudasolver,kernel%opt%potential_integral,energs%strten,&
-          wrtmsg,rhov(1,1,i3s),kernel%opt%use_input_guess)
+     call Parallel_GPS(kernel,kernel%diel,kernel%arr, &
+          cudasolver,kernel%opt%potential_integral,energs%strten,&
+          wrtmsg,rhov(1,1,i3s),kernel%opt%use_input_guess,w,wzf)
   end if
+  call free_low_level_workarrays(w)
 
   !this part is not important now, to be fixed later
   if (plot_cavity) then
      if (kernel%method == PS_PCG_ENUM) then
         needmem=.not. allocated(rhopot_full)
         if (needmem) rhopot_full=f_malloc(kernel%mesh%ndims,id='rhopot_full')
-        call PS_gather(src=kernel%w%pot,dest=rhopot_full,kernel=kernel)
-        call polarization_charge(kernel,rhopot_full,rhov(1,1,i3s))
+        call PS_gather(src=kernel%arr%pot,dest=rhopot_full,mpi_env=kernel%mpi_env,grid=kernel%grid)
+        call polarization_charge(kernel,rhopot_full,rhov(1,1,i3s),kernel%arr%rho_pol)
         if (needmem) call f_free(rhopot_full)
+        if (kernel%mpi_env%iproc==0 .and. kernel%mpi_env%igroup==0) &
+             call yaml_map('Polarization charge calculated',.true.)
      end if
   end if
 
@@ -282,41 +320,42 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
 !!$  call pol_charge(kernel,pot_full,rho,kernel%w%pot)
 !!$  !--------------------------------------
 
-   call PS_release_lowlevel_workarrays(kernel,keep_rhopol=plot_cavity)
+  if (.not. plot_cavity) then
+     call f_free_ptr(kernel%arr%rho_pol)
+     nullify(kernel%arr%rho_pol)
+  end if
 
   !the external ionic potential is referenced if present
   if (sum_pi) then
      pot_ion_eff=>pot_ion
   else
      !point to a temporary array
-     pot_ion_eff=>kernel%w%zf !<however unused
+     pot_ion_eff=>wzf !<however unused
   end if
-  if (is_vextra) then
-     if (build_c) then
-        if(.not. associated(kernel%w%zf)) then
-           kernel%w%zf = f_malloc_ptr([kernel%grid%md1, kernel%grid%md3, 2*kernel%grid%md2/kernel%mpi_env%nproc],id='zf')
-        end if
-        vextra_eff=>kernel%w%zf
-     else
-        vextra_eff=>pot_ion_eff
+  if (build_c) then
+     if(.not. associated(wzf)) then 
+        wzf = f_malloc_ptr([kernel%grid%md1, kernel%grid%md3, 2*kernel%grid%md2/kernel%mpi_env%nproc],id='zf')
      end if
+     vextra_eff=>wzf
+  else if (sum_pi) then
+     vextra_eff=>pot_ion_eff
   else
-     vextra_eff=>kernel%w%zf !hovever unused
+     vextra_eff=>wzf !hovever unused
   end if
 
   ehartreeLOC=0.0_gp
   select case(trim(toa(kernel%method)))
   case('VAC')
-     call finalize_hartree_results(present(pot_ion),cudasolver,kernel,&
-          pot_ion_eff,&
+     call finalize_hartree_results(present(pot_ion),cudasolver,kernel%GPU,&
+          .false.,pot_ion_eff,&
           kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
           kernel%grid%md1,kernel%grid%md3,2*(kernel%grid%md2/kernel%mpi_env%nproc),&
-          rhov(1,1,i3s),kernel%w%zf,rhov(1,1,i3s),ehartreeLOC)
+          rhov(1,1,i3s),wzf,rhov(1,1,i3s),ehartreeLOC)
   case('PI')
      !if statement for SC cavity
      if (calc_nabla2pot) then
         !in the PI method the potential is allocated as a full array
-        call nabla_u_square(kernel%mesh,kernel%w%pot,nabla2_rhopot,kernel%nord)
+        call nabla_u_square(kernel%mesh,kernel%arr%pot,nabla2_rhopot,kernel%diel%nord)
 !!$        call add_Vextra(n1,n23,nabla2_rhopot(1,1,i3sd2),&
 !!$             depsdrho,dsurfdrho,kernel%cavity,kernel%opt%only_electrostatic,&
 !!$             sum_pi,pot_ion_eff,vextra_eff)
@@ -332,11 +371,14 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
 
   case('PCG')
      !only useful for gpu, bring back the x array
-     call update_pot_from_device(cudasolver, kernel, kernel%w%pot)
+     if (kernel%PCG_GPU%used .and. allocated_PCG_GPU(kernel%PCG_GPU)) then !GPU case
+        call get_gpu_data(kernel%grid%m3*kernel%grid%n3p*kernel%grid%m1,&
+             kernel%arr%pot,kernel%PCG_GPU%x)
+     end if
 
      if (calc_nabla2pot) then
-        call PS_gather(src=kernel%w%pot,dest=rhopot_full,kernel=kernel)
-        call nabla_u_square(kernel%mesh,rhopot_full,nabla2_rhopot,kernel%nord)
+        call PS_gather(src=kernel%arr%pot,dest=rhopot_full,mpi_env=kernel%mpi_env,grid=kernel%grid)
+        call nabla_u_square(kernel%mesh,rhopot_full,nabla2_rhopot,kernel%diel%nord)
         call f_free(rhopot_full)
 !!$        call add_Vextra(n1,n23,nabla2_rhopot(1,1,i3sd2),&
 !!$             depsdrho,dsurfdrho,kernel%cavity,kernel%opt%only_electrostatic,&
@@ -363,17 +405,17 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
              sum_pi,pot_ion_eff,vextra_eff)
      end if
 
-     call finalize_hartree_results(is_vextra,cudasolver,kernel,&
-          vextra_eff,&
+     call finalize_hartree_results(is_vextra,cudasolver,kernel%GPU,&
+          .true., vextra_eff,& 
           kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
           kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
-          rhov(1,1,i3s),kernel%w%pot(1,i3s_pot_pb+1),rhov(1,1,i3s),ehartreeLOC)
+          rhov(1,1,i3s),kernel%arr%pot(1,i3s_pot_pb+1),rhov(1,1,i3s),ehartreeLOC)
   end if
 
   if (calc_nabla2pot) then
      !destroy oneoverepsilon array in the case of the forces for the rigid case
      !if (kernel%opt%final_call) call nabla2pot_epsm1(n1,n23,kernel%w%eps,nabla2_rhopot(1,1,i3sd2),kernel%w%oneoeps)
-     if (kernel%opt%final_call) call nabla2pot_epsm1(n1,n23,nabla2_rhopot(1,1,i3sd2),kernel%w%oneoeps)
+     if (kernel%opt%final_call) call nabla2pot_epsm1(n1,n23,nabla2_rhopot(1,1,i3sd2),kernel%diel%oneoeps)
      call f_free(nabla2_rhopot)
   end if
 
@@ -384,28 +426,28 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
   end if
   nullify(vextra_eff,pot_ion_eff)
 
-  call release_PS_potential(kernel%keepzf,kernel%w,kernel%opt%use_input_guess &
-       .or. (kernel%opt%use_pb_input_guess .and. poisson_boltzmann))
+  if(kernel%keepzf /= 1) call f_free_ptr(wzf)
+  if (.not. kernel%opt%use_input_guess .and. &
+       & (.not. poisson_boltzmann .or. .not. kernel%opt%use_pb_input_guess)) then
+     call f_free_ptr(kernel%arr%pot)
+     nullify(kernel%arr%pot)
+  end if
 
   !gather the full result in the case of datacode = G
-  if (kernel%opt%datacode == 'G') call PS_gather(rhov,kernel)
+  if (kernel%opt%datacode == 'G') call PS_gather(rhov,kernel%grid,kernel%mpi_env)
 
-  if (build_c) then
-   kernel%IntSur=IntSur
-   kernel%IntVol=IntVol
-  end if
   if (kernel%opt%only_electrostatic .or. kernel%method == PS_VAC_ENUM) then
-   kernel%IntSur=0.0_gp
-   kernel%IntVol=0.0_gp
+   kernel%diel%IntSur=0.0_gp
+   kernel%diel%IntVol=0.0_gp
   end if
   !evaluating the total ehartree + e_static if needed
   !also cavitation energy can be given
   energs%hartree=ehartreeLOC*0.5_dp*kernel%mesh%volume_element!product(kernel%mesh%hgrids)
   energs%eVextra=e_static*kernel%mesh%volume_element!product(kernel%mesh%hgrids)
-  energs%cavitation=(kernel%cavity%gammaS+kernel%cavity%alphaS)*kernel%IntSur+&
-       kernel%cavity%betaV*kernel%IntVol
+  energs%cavitation=(kernel%cavity%gammaS+kernel%cavity%alphaS)*kernel%diel%IntSur+&
+       kernel%cavity%betaV*kernel%diel%IntVol
 
-  call PS_reduce(energs,kernel)
+  call PS_reduce(energs,kernel%mpi_env)
 
   if (present(energies)) then
      energies=energs
@@ -429,10 +471,10 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
 
   ecavs=0.0_dp
   if ((.not.(kernel%method == PS_VAC_ENUM)) .or. (.not.kernel%opt%only_electrostatic)) then
-   ecavs(ECAV_)=kernel%cavity%gammaS*kernel%IntSur
-   ecavs(EREP_)=kernel%cavity%alphaS*kernel%IntSur
-   ecavs(EDIS_)=kernel%cavity%betaV*kernel%IntVol
-   call PS_reduce(ecavs,kernel)
+   ecavs(ECAV_)=kernel%cavity%gammaS*kernel%diel%IntSur
+   ecavs(EREP_)=kernel%cavity%alphaS*kernel%diel%IntSur
+   ecavs(EDIS_)=kernel%cavity%betaV*kernel%diel%IntVol
+   call PS_reduce(ecavs,kernel%mpi_env)
   end if
   if (wrtmsg) then
    if (any(ecavs /= 0.0_gp)) then
@@ -454,22 +496,38 @@ end subroutine Electrostatic_Solver
 !!should not allocate memory as the memory handling is supposed to be done
 !!outside. the only exception for the moment is represented by
 !! apply_kernel as the inner poisson solver still allocates heap memory.
-subroutine Parallel_GPS(kernel,cudasolver,offset,strten,wrtmsg,rho_dist,use_input_guess)
+subroutine Parallel_GPS(kernel,diel,arr,cudasolver,offset,strten,wrtmsg,rho_dist,use_input_guess,w,wzf)
   use FDder!, only: update_rhopol
+  use f_enums
+  use workarrays
+  use wrapper_linalg
+  use yaml_output
+  use yaml_strings
+  use time_profiling
+  use PSbase
+  use PSbox
+  use f_utils
   implicit none
   logical, intent(in) :: cudasolver,wrtmsg
   real(dp), intent(in) :: offset
-  type(coulomb_operator), intent(inout) :: kernel
+  type(coulomb_operator), intent(in) :: kernel
+  type(dielectric_arrays), intent(in) :: diel
+  type(grid_observables), intent(inout) :: arr
   !>density in input, distributed version. Not modified even if written as inout
   real(dp), dimension(kernel%grid%m1,kernel%grid%m3*kernel%grid%n3p), intent(inout) :: rho_dist
   real(dp), dimension(6), intent(out) :: strten !<stress tensor
   logical, intent(in) :: use_input_guess
+  type(low_level_workarrays), intent(inout) :: w
+  real(dp), dimension(kernel%grid%md1, kernel%grid%md3, &
+             2*kernel%grid%md2/kernel%mpi_env%nproc), intent(inout) :: wzf
   !local variables
   integer, parameter :: NEVER_DONE=0,DONE=1
   real(dp), parameter :: max_ratioex = 1.0e10_dp !< just to avoid crazy results
   real(dp), parameter :: no_ig_minres=1.0d-2 !< just to neglect wrong inputguess
-  integer :: n1,n23,i1,i23,ip,i23s,iinit
-  real(dp) :: rpoints,rhores2,beta,ratio,normr,normb,alpha,q
+  integer :: n1,n23,i1,i23,ip,i23s,iinit,i_stat
+  real(dp) :: rpoints,rhores2,beta,ratio,normr,normb,alpha,q,beta0,kappa
+  logical :: localPCG_GPU
+  type(PCG_GPU_workarrays) :: lPCG_GPU
   !aliasings
   call f_timing(TCAT_PSOLV_COMPUT,'ON')
   rpoints=product(real(kernel%mesh%ndims,dp))
@@ -481,9 +539,11 @@ subroutine Parallel_GPS(kernel,cudasolver,offset,strten,wrtmsg,rho_dist,use_inpu
   select case(trim(toa(kernel%method)))
   case('VAC')
      !initalise to zero the zf array
-     !call f_zero(kernel%w%zf)
+     !call f_zero(wzf)
      !core psolver routine
-     call apply_kernel(cudasolver,kernel,rho_dist,offset,strten,kernel%w%zf,.false.)
+     call apply_kernel(cudasolver,kernel%mesh,kernel%grid,&
+          kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
+          kernel%inplane_mpi,rho_dist,offset,strten,wzf,.false.)
   case('PI')
 
      if (wrtmsg) &
@@ -492,8 +552,8 @@ subroutine Parallel_GPS(kernel,cudasolver,offset,strten,wrtmsg,rho_dist,use_inpu
      if (use_input_guess) then
         !gathering the data to obtain the distribution array
         !call PS_gather(kernel%w%pot,kernel) !not needed as in PI the W%pot array is global
-        call update_rhopol(kernel%mesh,kernel%w%pot,kernel%nord,1.0_dp,kernel%w%eps,&
-             kernel%w%dlogeps,kernel%w%rho,rhores2)
+        call update_rhopol(kernel%mesh,arr%pot,diel%nord,1.0_dp,diel%eps,&
+             diel%dlogeps,w%PI%rho,rhores2)
      end if
 
      ip=0
@@ -507,26 +567,28 @@ subroutine Parallel_GPS(kernel,cudasolver,offset,strten,wrtmsg,rho_dist,use_inpu
         i23s=kernel%grid%istart*kernel%grid%m3
         do i23=1,n23
            do i1=1,n1
-              kernel%w%pot(i1,i23+i23s)=& !this is full
+              arr%pot(i1,i23+i23s)=& !this is full
               !rhopot(irho)=&
-                   kernel%w%oneoeps(i1,i23)*rho_dist(i1,i23)+&
-                   kernel%w%rho(i1,i23+i23s) !this is full
-              kernel%w%rho_pol(i1,i23)=kernel%w%pot(i1,i23+i23s)-rho_dist(i1,i23)
+                   diel%oneoeps(i1,i23)*rho_dist(i1,i23)+&
+                   w%PI%rho(i1,i23+i23s) !this is full
+              arr%rho_pol(i1,i23)=arr%pot(i1,i23+i23s)-rho_dist(i1,i23)
               !irho=irho+1
            end do
         end do
 
         !initalise to zero the zf array
-        !call f_zero(kernel%w%zf)
-        call apply_kernel(cudasolver,kernel,kernel%w%pot(1,i23s+1),&
-             offset,strten,kernel%w%zf,.true.)
+        !call f_zero(wzf)
+        call apply_kernel(cudasolver,kernel%mesh,kernel%grid,&
+             kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
+             kernel%inplane_mpi,arr%pot(1,i23s+1),&
+             offset,strten,wzf,.true.)
         !gathering the data to obtain the distribution array
-        call PS_gather(kernel%w%pot,kernel)
+        call PS_gather(arr%pot,kernel%grid,kernel%mpi_env)
 
         !update rhopol and calculate residue
         !reduction of the residue not necessary
-        call update_rhopol(kernel%mesh,kernel%w%pot,kernel%nord,kernel%PI_eta,kernel%w%eps,&
-             kernel%w%dlogeps,kernel%w%rho,rhores2)
+        call update_rhopol(kernel%mesh,arr%pot,diel%nord,kernel%PI_eta,diel%eps,&
+             diel%dlogeps,w%PI%rho,rhores2)
 
         rhores2=sqrt(rhores2/rpoints)
 
@@ -539,8 +601,8 @@ subroutine Parallel_GPS(kernel,cudasolver,offset,strten,wrtmsg,rho_dist,use_inpu
         if (rhores2 < kernel%minres) exit pi_loop
 
         if ((rhores2 > no_ig_minres).and.use_input_guess .and. iinit==NEVER_DONE) then
-           call f_zero(kernel%w%rho)
-!!$           i23s=kernel%grid%istart*kernel%grid%m3
+           call f_zero(w%PI%rho)
+!!$           i23s=grid%istart*grid%m3
 !!$           do i23=1,n23
 !!$              do i1=1,n1
 !!$                 kernel%w%rho(i1,i23+i23s)=0.0_dp !this is full
@@ -558,8 +620,8 @@ subroutine Parallel_GPS(kernel,cudasolver,offset,strten,wrtmsg,rho_dist,use_inpu
         call yaml_sequence_open('Embedded PSolver - Preconditioned Conjugate Gradient Method')
      end if
 
-     normb=dot(n1*n23,kernel%w%res(1,1),1,kernel%w%res(1,1),1)
-     call PS_reduce(normb,kernel)
+     normb=dot(n1*n23,w%PCG%res(1,1),1,w%PCG%res(1,1),1)
+     call PS_reduce(normb,kernel%mpi_env)
      normb=sqrt(normb/rpoints)
      normr=normb
 
@@ -570,24 +632,26 @@ subroutine Parallel_GPS(kernel,cudasolver,offset,strten,wrtmsg,rho_dist,use_inpu
       !$omp parallel do default(shared) private(i1,i23,q)
       do i23=1,n23
          do i1=1,n1
-            q=kernel%w%pot(i1,i23)*kernel%w%corr(i1,i23)
-            kernel%w%q(i1,i23)=kernel%w%pot(i1,i23)
-            kernel%w%z(i1,i23)=(kernel%w%res(i1,i23)-q)*&
-                                 kernel%w%oneoeps(i1,i23)
+            q=arr%pot(i1,i23)*diel%corr(i1,i23)
+            w%PCG%q(i1,i23)=arr%pot(i1,i23)
+            w%PCG%z(i1,i23)=(w%PCG%res(i1,i23)-q)*&
+                                 diel%oneoeps(i1,i23)
          end do
       end do
       !$omp end parallel do
 
-      call apply_kernel(cudasolver,kernel,kernel%w%z,offset,strten,kernel%w%zf,.true.)
+      call apply_kernel(cudasolver,kernel%mesh,kernel%grid,&
+           kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
+           kernel%inplane_mpi,w%PCG%z,offset,strten,wzf,.true.)
 
       normr=0.0_dp
       !$omp parallel do default(shared) private(i1,i23) &
       !$omp reduction(+:normr)
       do i23=1,n23
          do i1=1,n1
-            kernel%w%pot(i1,i23)=kernel%w%z(i1,i23)*kernel%w%oneoeps(i1,i23)
-            kernel%w%z(i1,i23)=kernel%w%res(i1,i23)
-            kernel%w%res(i1,i23)=(kernel%w%q(i1,i23) - kernel%w%pot(i1,i23))*kernel%w%corr(i1,i23)
+            arr%pot(i1,i23)=w%PCG%z(i1,i23)*diel%oneoeps(i1,i23)
+            w%PCG%z(i1,i23)=w%PCG%res(i1,i23)
+            w%PCG%res(i1,i23)=(w%PCG%q(i1,i23) - arr%pot(i1,i23))*diel%corr(i1,i23)
 !!$            if (kernel%w%res(i1,i23) /= 0.0_dp) then
 !!$               print *,'facs',kernel%w%q(i1,i23)
 !!$               print *,'facs2',kernel%w%pot(i1,i23)
@@ -595,14 +659,14 @@ subroutine Parallel_GPS(kernel,cudasolver,offset,strten,wrtmsg,rho_dist,use_inpu
 !!$               print *,'here',kernel%w%res(i1,i23)
 !!$               print *,'there',kernel%w%res(i1,i23)**2
 !!$            end if
-            kernel%w%q(i1,i23)=0.d0
-            normr=normr+kernel%w%res(i1,i23)**2
+            w%PCG%q(i1,i23)=0.d0
+            normr=normr+w%PCG%res(i1,i23)**2
          end do
       end do
       !$omp end parallel do
       !print *,'here',sum(kernel%w%res)
       !normr=dot(n1*n23,kernel%w%res(1,1),1,kernel%w%res(1,1),1)
-      call PS_reduce(normr,kernel)
+      call PS_reduce(normr,kernel%mpi_env)
       normr=sqrt(normr/rpoints)
       ratio=normr/normb
 
@@ -619,8 +683,8 @@ subroutine Parallel_GPS(kernel,cudasolver,offset,strten,wrtmsg,rho_dist,use_inpu
        !$omp parallel do default(shared) private(i1,i23)
        do i23=1,n23
           do i1=1,n1
-             kernel%w%res(i1,i23)=kernel%w%z(i1,i23)
-             kernel%w%pot(i1,i23)=0.d0
+             w%PCG%res(i1,i23)=w%PCG%z(i1,i23)
+             arr%pot(i1,i23)=0.d0
           end do
        end do
        !$omp end parallel do
@@ -639,21 +703,36 @@ subroutine Parallel_GPS(kernel,cudasolver,offset,strten,wrtmsg,rho_dist,use_inpu
      !$omp parallel do default(shared) private(i1,i23)
      do i23=1,n23
         do i1=1,n1
-           kernel%w%z(i1,i23)=kernel%w%res(i1,i23)*kernel%w%oneoeps(i1,i23)
+           w%PCG%z(i1,i23)=w%PCG%res(i1,i23)*diel%oneoeps(i1,i23)
         end do
      end do
      !$omp end parallel do
 
+     lPCG_GPU = kernel%PCG_GPU
+     localPCG_GPU = lPCG_GPU%used .and. .not. allocated_PCG_GPU(lPCG_GPU)
+     if (localPCG_GPU) then
+        call alloc_PCG_GPU_workarrays(lPCG_GPU, n1*n23, i_stat)
+        if (i_stat /= 0) print *,'error cudamalloc',i_stat
+     end if
+     call init_PCG_GPU_workarrays(lPCG_GPU, diel, w%PCG%res)
+
      PCG_loop: do ip=iinit,kernel%max_iter
 
         !initalise to zero the zf array
-        !call f_zero(kernel%w%zf)
+        !call f_zero(wzf)
         !  Apply the Preconditioner
-        call apply_kernel(cudasolver,kernel,kernel%w%z,offset,strten,kernel%w%zf,.true.)
+        call apply_kernel(cudasolver,kernel%mesh,kernel%grid,&
+             kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
+             kernel%inplane_mpi,w%PCG%z,offset,strten,wzf,.true.)
 
-        call apply_reductions(ip,cudasolver,kernel,&
-             kernel%w%res,kernel%w%pot,kernel%w%p,kernel%w%q,kernel%w%z,&
-             alpha,beta,normr)
+        beta0 = beta
+        beta = dielectric_PCG_reduce_beta(diel, w%PCG, lPCG_GPU)
+        call PS_reduce(beta, kernel%mpi_env)
+        kappa = dielectric_PCG_reduce_kappa(diel, w%PCG, lPCG_GPU, beta, beta0)
+        call PS_reduce(kappa, kernel%mpi_env)
+        alpha = beta / kappa
+        normr = dielectric_PCG_reduce_norm(diel, arr%pot, w%PCG, lPCG_GPU, alpha)
+        call PS_reduce(normr, kernel%mpi_env)
 
         normr=sqrt(normr/rpoints)
 
@@ -666,6 +745,11 @@ subroutine Parallel_GPS(kernel,cudasolver,offset,strten,wrtmsg,rho_dist,use_inpu
         end if
         if (normr < kernel%minres .or. normr > max_ratioex) exit PCG_loop
      end do PCG_loop
+     
+     if (localPCG_GPU) then
+        call free_PCG_GPU_workarrays(lPCG_GPU)
+     end if
+
      if (wrtmsg) call yaml_sequence_close()
   end select
   call f_timing(TCAT_PSOLV_COMPUT,'OF')
@@ -674,6 +758,9 @@ end subroutine Parallel_GPS
 subroutine H_potential(datacode,kernel,rhopot,pot_ion,eh,offset,sumpion,&
      quiet,rho_ion,stress_tensor) !optional argument
   use FDder
+  use f_enums
+  use yaml_strings
+  use psolver_environment
    implicit none
 
    !> kernel of the Poisson equation. It is provided in distributed case, with
@@ -758,238 +845,99 @@ subroutine H_potential(datacode,kernel,rhopot,pot_ion,eh,offset,sumpion,&
 
 END SUBROUTINE H_potential
 
-subroutine extra_sccs_potential(kernel,work_full,depsdrho,pot,eps0)
-  implicit none
-  type(coulomb_operator), intent(in) :: kernel
-  real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3)), intent(out) :: work_full
-  real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2)*kernel%grid%n3p), intent(inout) :: depsdrho
-  !real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2)*kernel%grid%n3p), intent(in) :: dsurfdrho
-  real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2)*kernel%grid%n3p) :: pot !intent in
-  real(dp), intent(in) :: eps0
+!!$subroutine extra_sccs_potential(kernel,work_full,depsdrho,pot,eps0)
+!!$  implicit none
+!!$  type(coulomb_operator), intent(in) :: kernel
+!!$  real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3)), intent(out) :: work_full
+!!$  real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2)*kernel%grid%n3p), intent(inout) :: depsdrho
+!!$  !real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2)*kernel%grid%n3p), intent(in) :: dsurfdrho
+!!$  real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2)*kernel%grid%n3p) :: pot !intent in
+!!$  real(dp), intent(in) :: eps0
+!!$
+!!$  call PS_gather(src=pot,kernel=kernel,dest=work_full)
+!!$ !!$  !first gather the potential to calculate the derivative
+!!$ !!$  if (kernel%mpi_env%nproc > 1) then
+!!$ !!$     call fmpi_allgather(pot,recvbuf=work_full,recvcounts=kernel%counts,&
+!!$ !!$          displs=kernel%displs,comm=kernel%mpi_env%mpi_comm)
+!!$ !!$  else
+!!$ !!$     call f_memcpy(src=pot,dest=work_full)
+!!$ !!$  end if
+!!$
+!!$  !then calculate the extra potential and add it to pot
+!!$  !call sccs_extra_potential(kernel,work_full,depsdrho,dsurfdrho,eps0)
+!!$  call sccs_extra_potential(kernel,work_full,depsdrho,eps0)
+!!$  
+!!$end subroutine extra_sccs_potential
 
-  call PS_gather(src=pot,kernel=kernel,dest=work_full)
+!!$subroutine pol_charge(kernel,pot_full,rho,pot)
+!!$  implicit none
+!!$  type(coulomb_operator), intent(inout) :: kernel
+!!$  real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3)), intent(out) :: pot_full
+!!$  real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2)*kernel%grid%n3p), intent(inout) :: rho
+!!$  real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2)*kernel%grid%n3p) :: pot !intent in
+!!$
 !!$  !first gather the potential to calculate the derivative
-!!$  if (kernel%mpi_env%nproc > 1) then
-!!$     call fmpi_allgather(pot,recvbuf=work_full,recvcounts=kernel%counts,&
-!!$          displs=kernel%displs,comm=kernel%mpi_env%mpi_comm)
-!!$  else
-!!$     call f_memcpy(src=pot,dest=work_full)
-!!$  end if
+!!$  call PS_gather(src=pot,kernel=kernel,dest=pot_full)
+!!$ !!$  if (kernel%mpi_env%nproc > 1) then
+!!$ !!$     call fmpi_allgather(pot,recvbuf=pot_full,recvcounts=kernel%counts,&
+!!$ !!$          displs=kernel%displs,comm=kernel%mpi_env%mpi_comm)
+!!$ !!$  else
+!!$ !!$     call f_memcpy(src=pot,dest=pot_full)
+!!$ !!$  end if
+!!$
+!!$  !calculate the extra potential and add it to pot
+!!$  call polarization_charge(kernel,pot_full,rho)
+!!$  
+!!$end subroutine pol_charge
 
-  !then calculate the extra potential and add it to pot
-  !call sccs_extra_potential(kernel,work_full,depsdrho,dsurfdrho,eps0)
-  call sccs_extra_potential(kernel,work_full,depsdrho,eps0)
-
-end subroutine extra_sccs_potential
-
-subroutine pol_charge(kernel,pot_full,rho,pot)
+!>put in pol_charge array the polarization charge
+subroutine polarization_charge(kernel,pot,rho,rho_pol)
+  use FDder
+  use dynamic_memory
   implicit none
   type(coulomb_operator), intent(inout) :: kernel
-  real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3)), intent(out) :: pot_full
-  real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2)*kernel%grid%n3p), intent(inout) :: rho
-  real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2)*kernel%grid%n3p) :: pot !intent in
-
-  !first gather the potential to calculate the derivative
-  call PS_gather(src=pot,kernel=kernel,dest=pot_full)
-!!$  if (kernel%mpi_env%nproc > 1) then
-!!$     call fmpi_allgather(pot,recvbuf=pot_full,recvcounts=kernel%counts,&
-!!$          displs=kernel%displs,comm=kernel%mpi_env%mpi_comm)
-!!$  else
-!!$     call f_memcpy(src=pot,dest=pot_full)
-!!$  end if
-
-  !calculate the extra potential and add it to pot
-  call polarization_charge(kernel,pot_full,rho)
-
-end subroutine pol_charge
-
-subroutine apply_reductions(ip, gpu, kernel, r, x, p, q, z, alpha, beta, normr)
-  use f_utils, only: f_zero
-  use time_profiling, only: f_timing
-  use yaml_output
-  implicit none
-  logical, intent(in) :: gpu !< logical variable controlling the gpu acceleration
-  type(coulomb_operator), intent(in) :: kernel
-  real(dp), dimension(kernel%grid%m1,kernel%grid%m3*kernel%grid%n3p), intent(inout) :: r,x,p,q,z
-  real(dp), intent(inout) :: beta
-  real(dp), intent(out) :: alpha,normr
+  !>complete potential, needed to calculate the derivative
+  real(dp), dimension(kernel%grid%m1,kernel%grid%m3,kernel%grid%m2), intent(in) :: pot
+  real(dp), dimension(kernel%grid%m1,kernel%grid%m3*kernel%grid%n3p), intent(in) :: rho
+  real(dp), dimension(kernel%grid%m1,kernel%grid%m3*kernel%grid%n3p), intent(out) :: rho_pol
   !local variables
-  integer :: n1,n23,i_stat,i23,i1,size1, ip
-  real(dp) :: zeta, rval, beta0, epsc, kappa, pval, qval
+  integer :: i3,i3s,i2,i1,i23,n01,n02,n03
+  real(dp) :: pi
+  real(dp), dimension(:,:,:,:), allocatable :: nabla_pot
+  real(dp), dimension(:,:,:), allocatable :: lapla_pot
 
-  n23=kernel%grid%m3*kernel%grid%n3p
-  n1=kernel%grid%m1
-  beta0 = beta
-  beta=0.d0
-  if (kernel%gpuPCGRed == 0) then !CPU case
-         !$omp parallel do default(shared) private(i1,i23,rval,zeta) &
-         !$omp reduction(+:beta)
-         do i23=1,n23
-            do i1=1,n1
-               zeta=z(i1,i23)
-               zeta=zeta*kernel%w%oneoeps(i1,i23)
-               rval=r(i1,i23)
-               rval=rval*zeta
-               beta=beta+rval
-               z(i1,i23)=zeta
-            end do
-         end do
-         !$omp end parallel do
-         call PS_reduce(beta,kernel)
-         kappa=0.d0
-         !$omp parallel do default(shared) private(i1,i23,epsc,zeta)&
-         !$omp private(pval,qval,rval) reduction(+:kappa)
-         do i23=1,n23
-            do i1=1,n1
-               zeta=z(i1,i23)
-               epsc=kernel%w%corr(i1,i23)
-               pval=p(i1,i23)
-               qval=q(i1,i23)
-               rval=r(i1,i23)
-               pval = zeta+(beta/beta0)*pval
-               qval = zeta*epsc+rval+(beta/beta0)*qval
-               p(i1,i23) = pval
-               q(i1,i23) = qval
-               rval=pval*qval
-               kappa = kappa+rval
-            end do
-         end do
-         !$omp end parallel do
-         call PS_reduce(kappa,kernel)
+  pi=4.0_dp*atan(1.0_dp)
+  n01=kernel%grid%m1
+  n02=kernel%grid%m3
+  n03=kernel%grid%m2
+  !starting point in third direction
+  i3s=kernel%grid%istart+1
 
-         alpha = beta/kappa
+  nabla_pot=f_malloc([n01,n02,n03,3],id='nabla_pot')
+  lapla_pot=f_malloc([n01,n02,n03],id='lapla_pot')
+  !calculate derivative of the potential
 
-         normr=0.d0
-         !$omp parallel do default(shared) private(i1,i23,rval) &
-         !$omp reduction(+:normr)
-         do i23=1,n23
-            do i1=1,n1
-               x(i1,i23) = x(i1,i23) + alpha*p(i1,i23)
-               r(i1,i23) = r(i1,i23) - alpha*q(i1,i23)
-               z(i1,i23) = r(i1,i23)*kernel%w%oneoeps(i1,i23)
-               rval=r(i1,i23)*r(i1,i23)
-               normr=normr+rval
-            end do
-         end do
-         !$omp end parallel do
-         call PS_reduce(normr,kernel)
+  call nabla_u(kernel%mesh,pot,nabla_pot,kernel%diel%nord)
+  call div_u_i(kernel%mesh,nabla_pot,lapla_pot,kernel%diel%nord)
+  i23=1
+  do i3=i3s,i3s+kernel%grid%n3p-1!kernel%mesh%ndims(3)
+     do i2=1,n02
+        do i1=1,n01
+           !this section has to be inserted into a optimized calculation of the
+           !derivative
+           rho_pol(i1,i23)=(-0.25_dp/pi)*lapla_pot(i1,i2,i3)-rho(i1,i23)
+        end do
+        i23=i23+1
+     end do
+  end do
 
-  else
-!naive method, with allocations/free at each time ..
-!may need to store more pointers inside kernel
-  size1=n1*n23
-  if (kernel%keepGPUmemory == 0) then
-    call cudamalloc(size1,kernel%w%z_GPU,i_stat)
-    if (i_stat /= 0) print *,'error cudamalloc',i_stat
-    call cudamalloc(size1,kernel%w%r_GPU,i_stat)
-    if (i_stat /= 0) print *,'error cudamalloc',i_stat
-    call cudamalloc(size1,kernel%w%oneoeps_GPU,i_stat)
-    if (i_stat /= 0) print *,'error cudamalloc',i_stat
-    call cudamalloc(size1,kernel%w%p_GPU,i_stat)
-    if (i_stat /= 0) print *,'error cudamalloc',i_stat
-    call cudamalloc(size1,kernel%w%q_GPU,i_stat)
-    if (i_stat /= 0) print *,'error cudamalloc',i_stat
-    call cudamalloc(size1,kernel%w%x_GPU,i_stat)
-    if (i_stat /= 0) print *,'error cudamalloc',i_stat
-    call cudamalloc(size1,kernel%w%corr_GPU,i_stat)
-    if (i_stat /= 0) print *,'error cudamalloc',i_stat
-
-
-    call cudamalloc(sizeof(alpha),kernel%w%alpha_GPU,i_stat)
-    if (i_stat /= 0) print *,'error cudamalloc',i_stat
-    call cudamalloc(sizeof(beta),kernel%w%beta_GPU,i_stat)
-    if (i_stat /= 0) print *,'error cudamalloc',i_stat
-    call cudamalloc(sizeof(beta0),kernel%w%beta0_GPU,i_stat)
-    if (i_stat /= 0) print *,'error cudamalloc',i_stat
-    call cudamalloc(sizeof(kappa),kernel%w%kappa_GPU,i_stat)
-    if (i_stat /= 0) print *,'error cudamalloc',i_stat
-  end if
-
-  if (ip == 1) then
-    call reset_gpu_data(size1,r,kernel%w%r_GPU)
-    call reset_gpu_data(size1,kernel%w%oneoeps,kernel%w%oneoeps_GPU)
-    call cudamemset(kernel%w%p_GPU, 0, size1,i_stat)
-    if (i_stat /= 0) print *,'error cudamemset p',i_stat
-    call cudamemset(kernel%w%q_GPU, 0, size1,i_stat)
-    if (i_stat /= 0) print *,'error cudamemset q',i_stat
-    call cudamemset(kernel%w%x_GPU, 0, size1,i_stat)
-    if (i_stat /= 0) print *,'error cudamemset x',i_stat
-  end if
-
-  call reset_gpu_data(size1,z,kernel%w%z_GPU)
-  call cudamemset(kernel%w%beta_GPU, 0, sizeof(beta),i_stat)
-  call first_reduction_kernel(n1,n23,kernel%w%p_GPU,kernel%w%q_GPU,kernel%w%r_GPU,&
-kernel%w%x_GPU,kernel%w%z_GPU,kernel%w%corr_GPU, kernel%w%oneoeps_GPU, kernel%w%alpha_GPU,&
- kernel%w%beta_GPU, kernel%w%beta0_GPU, kernel%w%kappa_GPU, kernel%w%reduc_GPU, beta)
-
-  call cudamemset(kernel%w%kappa_GPU, 0, sizeof(kappa),i_stat)
-
-!TODO : gpudirect.
-  call PS_reduce(beta,kernel)
-         kappa=0.d0
-
-  call reset_gpu_data(sizeof(beta),beta, kernel%w%beta_GPU)
-  call reset_gpu_data(sizeof(beta0),beta0, kernel%w%beta0_GPU)
-
-  if (ip == 1) then
-    call reset_gpu_data(size1,kernel%w%corr,kernel%w%corr_GPU)
-  end if
-
-  call second_reduction_kernel(n1,n23,kernel%w%p_GPU,kernel%w%q_GPU,kernel%w%r_GPU,&
-kernel%w%x_GPU,kernel%w%z_GPU,kernel%w%corr_GPU, kernel%w%oneoeps_GPU, kernel%w%alpha_GPU,&
- kernel%w%beta_GPU, kernel%w%beta0_GPU, kernel%w%kappa_GPU, kernel%w%reduc_GPU, kappa)
-
-!  call get_gpu_data(size1,p,kernel%p_GPU)
-!  call get_gpu_data(size1,q,kernel%q_GPU)
-
-  call PS_reduce(kappa,kernel)
-
-  alpha = beta/kappa
-  call reset_gpu_data(sizeof(alpha),alpha,kernel%w%alpha_GPU)
-  normr=0.d0
-
-  call third_reduction_kernel(n1,n23,kernel%w%p_GPU,kernel%w%q_GPU,kernel%w%r_GPU,&
-kernel%w%x_GPU,kernel%w%z_GPU,kernel%w%corr_GPU, kernel%w%oneoeps_GPU, kernel%w%alpha_GPU,&
- kernel%w%beta_GPU, kernel%w%beta0_GPU, kernel%w%kappa_GPU, kernel%w%reduc_GPU, normr)
-
-  call PS_reduce(normr,kernel)
-
-  call get_gpu_data(size1,z,kernel%w%z_GPU)
-
-
-  if (kernel%keepGPUmemory == 0) then
-    call cudafree(kernel%w%z_GPU)
-    call cudafree(kernel%w%r_GPU)
-    call cudafree(kernel%w%oneoeps_GPU)
-    call cudafree(kernel%w%p_GPU)
-    call cudafree(kernel%w%q_GPU)
-    call cudafree(kernel%w%x_GPU)
-    call cudafree(kernel%w%corr_GPU)
-    call cudafree(kernel%w%alpha_GPU)
-    call cudafree(kernel%w%beta_GPU)
-    call cudafree(kernel%w%beta0_GPU)
-    call cudafree(kernel%w%kappa_GPU)
-  end if
-
-  end if
-
-end subroutine apply_reductions
-
-!at the end of the loop, we have to synchronize potential from gpu
-subroutine update_pot_from_device(gpu, kernel,x)
-  type(coulomb_operator), intent(in) :: kernel
-  real(dp), dimension(kernel%grid%m1,kernel%grid%m3*kernel%grid%n3p), intent(inout) :: x
-  logical, intent(in) :: gpu !< logical variable controlling the gpu acceleration
-  integer size1
-!  if (.false.) then !CPU case
-  if (kernel%gpuPCGRed==1) then !CPU case
-    size1=kernel%grid%m3*kernel%grid%n3p*kernel%grid%m1
-    call get_gpu_data(size1,x,kernel%w%x_GPU)
-  end if
-end subroutine update_pot_from_device
-
+  call f_free(nabla_pot)
+  call f_free(lapla_pot)
+end subroutine polarization_charge
 
 subroutine EPS_iter_output(iter,normb,normr,ratio,alpha,beta)
+  use yaml_output
+  use yaml_strings
   implicit none
   integer, intent(in) :: iter
   real(dp), intent(in) :: normb,normr,ratio,beta,alpha
@@ -1015,6 +963,10 @@ end subroutine EPS_iter_output
 subroutine PS_dump_coulomb_operator(kernel,prefix)
   use IObox
   use yaml_output
+  use f_enums
+  use dynamic_memory
+  use psolver_environment
+  use PSbox
   implicit none
   type(coulomb_operator), intent(in) :: kernel
   character(len=*), intent(in) :: prefix
@@ -1028,24 +980,24 @@ subroutine PS_dump_coulomb_operator(kernel,prefix)
   if (kernel%method /= 'VAC') then
      if (master) call yaml_map('Writing dielectric cavity in file','dielectric_cavity')
      global_arr = f_malloc(kernel%mesh%ndims,id='global_arr')
-     call PS_gather(src=kernel%w%eps,dest=global_arr,kernel=kernel)
+     call PS_gather(src=kernel%diel%eps,dest=global_arr,mpi_env=kernel%mpi_env,grid=kernel%grid)
      if (kernel%method .hasattr. PS_RIGID_ENUM) then
         !we might add the atoms in the case of a rigid cavity, they are in
         call dump_field(trim(prefix)//'dielectric_cavity',&
-             kernel%mesh,1,global_arr,rxyz=kernel%w%rxyz)
+             kernel%mesh,1,global_arr,rxyz=kernel%diel%rxyz)
      else
         !charge dependent case
         call dump_field(trim(prefix)//'dielectric_cavity',&
              kernel%mesh,1,global_arr)
      end if
      !now check if the polarization charge is available
-     if (associated(kernel%w%rho_pol)) then
-        call PS_gather(src=kernel%w%rho_pol,dest=global_arr,kernel=kernel)
+     if (associated(kernel%arr%rho_pol)) then
+        call PS_gather(src=kernel%arr%rho_pol,dest=global_arr,mpi_env=kernel%mpi_env,grid=kernel%grid)
         call dump_field(trim(prefix)//'polarization_charge',kernel%mesh,1,global_arr)
      end if
      !now check if the ionic charge of the Poisson boltzmann charge is available
-     if (associated(kernel%w%rho_ions)) then
-        call PS_gather(src=kernel%w%rho_ions,dest=global_arr,kernel=kernel)
+     if (associated(kernel%arr%rho_ions)) then
+        call PS_gather(src=kernel%arr%rho_ions,dest=global_arr,mpi_env=kernel%mpi_env,grid=kernel%grid)
         call dump_field(trim(prefix)//'solvent_density',kernel%mesh,1,global_arr)
      end if
      call f_free(global_arr)
@@ -1065,7 +1017,9 @@ end subroutine PS_dump_coulomb_operator
 !! @author Luigi Genovese
 !! @date February 2007
 subroutine PS_dim4allocation(geocode,datacode,iproc,nproc,n01,n02,n03,use_gradient,use_wb_corr,&
-      igpu,n3d,n3p,n3pi,i3xcsh,i3s)
+     igpu,n3d,n3p,n3pi,i3xcsh,i3s)
+  use PStypes
+  use dictionaries, only: f_err_throw
    implicit none
    character(len=1), intent(in) :: geocode  !< @copydoc poisson_solver::doc::geocode
    character(len=1), intent(in) :: datacode !< @copydoc poisson_solver::doc::datacode
@@ -1103,7 +1057,7 @@ subroutine PS_dim4allocation(geocode,datacode,iproc,nproc,n01,n02,n03,use_gradie
 
    !local variables
    !n(c) integer, parameter :: nordgr=4
-   integer :: m1,m2,m3,md1,md2,md3,n1,n2,n3,nd1,nd2,nd3
+   type(FFT_metadata) :: grid
    integer :: istart,iend,nxc,nwb,nxt,nxcl,nxcr,nwbl,nwbr
    integer :: n3pr1,n3pr2
 
@@ -1111,40 +1065,40 @@ subroutine PS_dim4allocation(geocode,datacode,iproc,nproc,n01,n02,n03,use_gradie
    !calculate the dimensions wrt the geocode
    select case(geocode)
    case('P')
-      call P_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,.false.)
-       if (nproc>2*(n3/2+1)-1 .and. .false.) then
-        n3pr1=nproc/(n3/2+1)
-        n3pr2=n3/2+1
-        if ((md2/nproc)*n3pr1*n3pr2 < n2) then
-           md2=(md2/nproc+1)*nproc
-        endif
+      call new_P_grid(n01,n02,n03,grid,nproc,.false.)
+      if (nproc>2*(grid%n3/2+1)-1 .and. .false.) then
+         n3pr1=nproc/(grid%n3/2+1)
+         n3pr2=grid%n3/2+1
+         if ((grid%md2/nproc)*n3pr1*n3pr2 < grid%n2) then
+            grid%md2=(grid%md2/nproc+1)*nproc
+         endif
       endif
    case('S')
-      call S_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,igpu,.false.)
-      if (nproc>2*(n3/2+1)-1 .and. .false.) then
-        n3pr1=nproc/(n3/2+1)
-        n3pr2=n3/2+1
-        if ((md2/nproc)*n3pr1*n3pr2 < n2) then
-           md2=(md2/nproc+1)*nproc
-        endif
+      call new_S_grid(n01,n02,n03,grid,nproc,igpu,.false.)
+      if (nproc>2*(grid%n3/2+1)-1 .and. .false.) then
+         n3pr1=nproc/(grid%n3/2+1)
+         n3pr2=grid%n3/2+1
+         if ((grid%md2/nproc)*n3pr1*n3pr2 < grid%n2) then
+            grid%md2=(grid%md2/nproc+1)*nproc
+         endif
       endif
    case('F','H')
-      call F_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,igpu,.false.)
-      if (nproc>2*(n3/2+1)-1 .and. .false.) then
-        n3pr1=nproc/(n3/2+1)
-        n3pr2=n3/2+1
-        if ((md2/nproc)*n3pr1*n3pr2 < n2/2) then
-           md2=(md2/nproc+1)*nproc
-        endif
+      call new_F_grid(n01,n02,n03,grid,nproc,igpu,.false.)
+      if (nproc>2*(grid%n3/2+1)-1 .and. .false.) then
+         n3pr1=nproc/(grid%n3/2+1)
+         n3pr2=grid%n3/2+1
+         if ((grid%md2/nproc)*n3pr1*n3pr2 < grid%n2/2) then
+            grid%md2=(grid%md2/nproc+1)*nproc 
+         endif
       endif
    case('W')
-      call W_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,igpu,.false.)
-      if (nproc>2*(n3/2+1)-1 .and. .false.) then
-        n3pr1=nproc/(n3/2+1)
-        n3pr2=n3/2+1
-        if ((md2/nproc)*n3pr1*n3pr2 < n2) then
-           md2=(md2/nproc+1)*nproc
-        endif
+      call new_W_grid(n01,n02,n03,grid,nproc,igpu,.false.)
+      if (nproc>2*(grid%n3/2+1)-1 .and. .false.) then
+         n3pr1=nproc/(grid%n3/2+1)
+         n3pr2=grid%n3/2+1
+         if ((grid%md2/nproc)*n3pr1*n3pr2 < grid%n2) then
+            grid%md2=(grid%md2/nproc+1)*nproc
+         endif
       endif
    case default
       !write(*,*) geocode
@@ -1153,13 +1107,13 @@ subroutine PS_dim4allocation(geocode,datacode,iproc,nproc,n01,n02,n03,use_gradie
    end select
 
    !formal start and end of the slice
-   istart=iproc*(md2/nproc)
-   iend=min((iproc+1)*md2/nproc,m2)
+   istart=iproc*(grid%md2/nproc)
+   iend=min((iproc+1)*grid%md2/nproc,grid%m2)
 
 !this second part of the routine is of interest only for the XC part to be in agreement with Hattree potential distribution
    select case(datacode)
    case('D')
-      call xc_dimensions(geocode,use_gradient,use_wb_corr,istart,iend,m2,nxc,nxcl,nxcr,nwbl,nwbr,i3s,i3xcsh)
+      call xc_dimensions(geocode,use_gradient,use_wb_corr,istart,iend,grid%m2,nxc,nxcl,nxcr,nwbl,nwbr,i3s,i3xcsh)
 
       nwb=nxcl+nxc+nxcr-2
       nxt=nwbr+nwb+nwbl
@@ -1171,7 +1125,7 @@ subroutine PS_dim4allocation(geocode,datacode,iproc,nproc,n01,n02,n03,use_gradie
       n3d=n03
       n3p=n03
       i3xcsh=0
-      i3s=min(istart,m2-1)+1
+      i3s=min(istart,grid%m2-1)+1
       n3pi=max(iend-istart,0)
    case default
       !print *,datacode
@@ -1280,7 +1234,6 @@ subroutine xc_dimensions(geocode,use_gradient,use_wb_corr,&
   end if
 END SUBROUTINE xc_dimensions
 
-
 !> Calculate four sets of dimension needed for the calculation of the
 !! convolution for the periodic system
 !!
@@ -1292,75 +1245,33 @@ END SUBROUTINE xc_dimensions
 !! @author Luigi Genovese
 !! @date October 2006
 subroutine P_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,enlarge_md2)
- implicit none
- !Arguments
- logical, intent(in) :: enlarge_md2
- integer, intent(in) :: n01,n02,n03   !< original real dimensions (input)
- integer, intent(in) :: nproc
- integer, intent(out) :: m1,m2,m3     !< original real dimension, with m2 and m3 exchanged
- integer, intent(out) :: n1,n2,n3     !< the first FFT dimensions (even for the moment - the medium point being n/2+1)
- integer, intent(out) :: md1,md2,md3  !< the n1,n2,n3 dimensions. They contain the real unpadded space.
-                                      !! md2 is further enlarged to be a multiple of nproc
- integer, intent(out) :: nd1,nd2,nd3  !< Fourier dimensions for which the kernel is injective,
-                                      !! formally 1/8 of the fourier grid. Here the dimension nd3 is
-                                      !! enlarged to be a multiple of nproc
- !Local variables
- integer :: l1,l2,l3
+  use PStypes
+  implicit none
+  !Arguments
+  logical, intent(in) :: enlarge_md2
+  integer, intent(in) :: n01,n02,n03   !< original real dimensions (input)
+  integer, intent(in) :: nproc
+  integer, intent(out) :: m1,m2,m3     !< original real dimension, with m2 and m3 exchanged
+  integer, intent(out) :: n1,n2,n3     !< the first FFT dimensions (even for the moment - the medium point being n/2+1)
+  integer, intent(out) :: md1,md2,md3  !< the n1,n2,n3 dimensions. They contain the real unpadded space.
+  !! md2 is further enlarged to be a multiple of nproc
+  integer, intent(out) :: nd1,nd2,nd3  !< Fourier dimensions for which the kernel is injective,
 
- !dimensions of the density in the real space
- m1=n01
- m2=n03
- m3=n02
+  type(FFT_metadata) :: grid
 
- ! real space grid dimension (suitable for number of processors)
- l1=m1
- l2=m2
- l3=m3
-
- !initialize the n dimension to solve Cray compiler bug
- n1=l1
- n2=l2
- n3=l3
-
- call fourier_dim(l1,n1)
- if (n1 /= m1) then
-    call f_err_throw('The FFT in the x direction is not allowed, n01 dimension '//n01)
- end if
-
- call fourier_dim(l2,n2)
- if (n2 /= m2) then
-    call f_err_throw('The FFT in the z direction is not allowed, n03 dimension '//n03)
- end if
-
- call fourier_dim(l3,n3)
- if (n3 /= m3) then
-    call f_err_throw('The FFT in the y direction is not allowed, n02 dimension '//n02)
- end if
-
- !dimensions that contain the unpadded real space,
- ! compatible with the number of processes
- md1=n1
- md2=n2
- md3=n3
-
- !enlarge the md2 dimension to be compatible with MPI_ALLTOALL communication
- do while(nproc*(md2/nproc) < n2)
-    md2=md2+1
- end do
-
- if (enlarge_md2) md2=(md2/nproc+1)*nproc
-
- !dimensions of the kernel, 1/8 of the total volume,
- !compatible with nproc
- nd1=n1/2+1
- nd2=n2/2+1
- nd3=n3/2+1
-
- !enlarge the md2 dimension to be compatible with MPI_ALLTOALL communication
- do while(modulo(nd3,nproc) /= 0)
-    nd3=nd3+1
- end do
-
+  call new_P_grid(n01,n02,n03,grid,nproc,enlarge_md2)
+  m1 = grid%m1
+  m2 = grid%m2
+  m3 = grid%m3
+  n1 = grid%n1
+  n2 = grid%n2
+  n3 = grid%n3
+  md1 = grid%md1
+  md2 = grid%md2
+  md3 = grid%md3
+  nd1 = grid%nd1
+  nd2 = grid%nd2
+  nd3 = grid%nd3
 END SUBROUTINE P_FFT_dimensions
 
 
@@ -1393,90 +1304,27 @@ END SUBROUTINE P_FFT_dimensions
 !! @author Luigi Genovese
 !! @date October 2006
 subroutine S_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,gpu,enlarge_md2,non_ortho)
- implicit none
- logical, intent(in) :: enlarge_md2
- integer, intent(in) :: n01,n02,n03,nproc,gpu
- integer, intent(out) :: m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3
- integer :: l1,l2,l3
- logical, intent(in), optional :: non_ortho
- !local variables
- logical :: north
+  use PStypes
+  implicit none
+  logical, intent(in) :: enlarge_md2
+  integer, intent(in) :: n01,n02,n03,nproc,gpu
+  integer, intent(out) :: m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3
+  logical, intent(in), optional :: non_ortho
+  type(FFT_metadata) :: grid
 
- north=.false.
- if (present(non_ortho)) north=non_ortho
- !dimensions of the density in the real space
- m1=n01
- m2=n03
- m3=n02
-
- ! real space grid dimension (suitable for number of processors)
- l1=m1
- l2=m2
- if (gpu.eq.0) then
-  l3=m3 !beware of the half dimension
- else
-  l3=2*m3
- endif
-
- !initialize the n dimension to solve Cray compiler bug
- n1=l1
- n2=l2
- n3=l3
-
- call fourier_dim(l1,n1)
- if (n1 /= m1) then
-    print *,'the FFT in the x direction is not allowed'
-    print *,'n01 dimension',n01
-    stop
- end if
-
- call fourier_dim(l2,n2)
- if (n2 /= m2) then
-    print *,'the FFT in the z direction is not allowed'
-    print *,'n03 dimension',n03
-    stop
- end if
-
- do
-    call fourier_dim(l3,n3)
-    if (modulo(n3,2) == 0) then
-       exit
-    end if
-    l3=l3+1
- end do
- if (gpu.eq.0) n3=2*n3
-
- !dimensions that contain the unpadded real space,
- ! compatible with the number of processes
- md1=n1
- md2=n2
- md3=n3/2
- do while(nproc*(md2/nproc) < n2)
-    !151 if (nproc*(md2/nproc).lt.n2) then
-    md2=md2+1
-    !goto 151
-    !endif
- end do
-
- if (enlarge_md2) md2=(md2/nproc+1)*nproc
-
- !dimensions of the kernel, 1/8 of the total volume,
- !compatible with nproc
- !note: for non-orthorhombic cells the dimensions of the kernel
- !should become double either in nd1 or in nd2
-
- !these two dimensions are like that since they are even
- nd1=n1/2+1
- nd2=n2/2+1
- if (north) nd2=n2
- nd3=n3/2+1
- do while(modulo(nd3,nproc) /= 0)
-    !250 if (modulo(nd3,nproc) .ne. 0) then
-    nd3=nd3+1
-    !goto 250
-    !endif
- end do
-
+  call new_S_grid(n01,n02,n03,grid,nproc,gpu,enlarge_md2,non_ortho)
+  m1 = grid%m1
+  m2 = grid%m2
+  m3 = grid%m3
+  n1 = grid%n1
+  n2 = grid%n2
+  n3 = grid%n3
+  md1 = grid%md1
+  md2 = grid%md2
+  md3 = grid%md3
+  nd1 = grid%nd1
+  nd2 = grid%nd2
+  nd3 = grid%nd3
 END SUBROUTINE S_FFT_dimensions
 
 
@@ -1509,80 +1357,26 @@ END SUBROUTINE S_FFT_dimensions
 !! @author Luigi Genovese
 !! @date October 2006
 subroutine W_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,gpu,enlarge_md2)
- implicit none
- logical, intent(in) :: enlarge_md2
- integer, intent(in) :: n01,n02,n03,nproc,gpu
- integer, intent(out) :: m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3
- integer :: l1,l2,l3
+  use PStypes
+  implicit none
+  logical, intent(in) :: enlarge_md2
+  integer, intent(in) :: n01,n02,n03,nproc,gpu
+  integer, intent(out) :: m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3
+  type(FFT_metadata) :: grid
 
- !dimensions of the density in the real space
- m1=n01
- m2=n03
- m3=n02
-
- ! real space grid dimension (suitable for number of processors)
- l1=2*m1
- l2=m2
- if (gpu.eq.0) then
-  l3=m3 !beware of the half dimension
- else
-  l3=2*m3
- endif
-
- do
-    call fourier_dim(l1,n1)
-    if (modulo(n1,2) == 0) then
-       exit
-    end if
-    l1=l1+1
- end do
-
-
- call fourier_dim(l2,n2)
- if (n2 /= m2) then
-    print *,'the FFT in the z direction is not allowed'
-    print *,'n03 dimension',n03
-    stop
- end if
-
- do
-    call fourier_dim(l3,n3)
-    if (modulo(n3,2) == 0) then
-       exit
-    end if
-    l3=l3+1
- end do
-
- if (gpu.eq.0) n3=2*n3
-
- !dimensions that contain the unpadded real space,
- ! compatible with the number of processes
- md1=n1/2
- md2=n2
- md3=n3/2
- do while(nproc*(md2/nproc) < n2)
-    !151 if (nproc*(md2/nproc).lt.n2) then
-    md2=md2+1
-    !goto 151
-    !endif
- end do
-
- if (enlarge_md2) md2=(md2/nproc+1)*nproc
-
- !dimensions of the kernel, 1/8 of the total volume,
- !compatible with nproc
-
- !these two dimensions are like that since they are even
- nd1=n1/2+1
- nd2=n2/2+1
- nd3=n3/2+1
- do while(modulo(nd3,nproc) /= 0)
-    !250 if (modulo(nd3,nproc) .ne. 0) then
-    nd3=nd3+1
-    !goto 250
-    !endif
- end do
-
+  call new_W_grid(n01,n02,n03,grid,nproc,gpu,enlarge_md2)
+  m1 = grid%m1
+  m2 = grid%m2
+  m3 = grid%m3
+  n1 = grid%n1
+  n2 = grid%n2
+  n3 = grid%n3
+  md1 = grid%md1
+  md2 = grid%md2
+  md3 = grid%md3
+  nd1 = grid%nd1
+  nd2 = grid%nd2
+  nd3 = grid%nd3
 END SUBROUTINE W_FFT_dimensions
 
 
@@ -1596,90 +1390,301 @@ END SUBROUTINE W_FFT_dimensions
 !! @author Luigi Genovese
 !! @date February 2006
 subroutine F_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,gpu,enlarge_md2)
- implicit none
- !Arguments
- logical, intent(in) :: enlarge_md2
- integer, intent(in) :: n01,n02,n03  !< Original real dimensions
- integer, intent(in) :: nproc,gpu
- integer, intent(out) :: n1,n2       !< The first FFT even dimensions greater that 2*m1, 2*m2
- integer, intent(out) :: n3          !< The double of the first FFT even dimension greater than m3
-                                     !! (improved for the HalFFT procedure)
- integer, intent(out) :: md1,md2,md3 !< Half of n1,n2,n3 dimension. They contain the real unpadded space,
-                                     !! which has been properly enlarged to be compatible with the FFT dimensions n_i.
-                                     !! md2 is further enlarged to be a multiple of nproc
- integer, intent(out) :: nd1,nd2,nd3 !< Fourier dimensions for which the kernel FFT is injective,
-                                     !! formally 1/8 of the fourier grid. Here the dimension nd3 is
-                                     !! enlarged to be a multiple of nproc
- integer, intent(out) :: m1,m2,m3
- !Local variables
- integer :: l1,l2,l3, mul3
+  use PStypes
+  implicit none
+  !Arguments
+  logical, intent(in) :: enlarge_md2
+  integer, intent(in) :: n01,n02,n03  !< Original real dimensions
+  integer, intent(in) :: nproc,gpu
+  integer, intent(out) :: n1,n2       !< The first FFT even dimensions greater that 2*m1, 2*m2
+  integer, intent(out) :: n3          !< The double of the first FFT even dimension greater than m3
+  !! (improved for the HalFFT procedure)
+  integer, intent(out) :: md1,md2,md3 !< Half of n1,n2,n3 dimension. They contain the real unpadded space,
+  !! which has been properly enlarged to be compatible with the FFT dimensions n_i.
+  !! md2 is further enlarged to be a multiple of nproc
+  integer, intent(out) :: nd1,nd2,nd3 !< Fourier dimensions for which the kernel FFT is injective,
+  !! formally 1/8 of the fourier grid. Here the dimension nd3 is
+  !! enlarged to be a multiple of nproc
+  integer, intent(out) :: m1,m2,m3
+  type(FFT_metadata) :: grid
 
- !dimensions of the density in the real space, inverted for convenience
- m1=n01
- m2=n03
- m3=n02
- ! real space grid dimension (suitable for number of processors)
- l1=2*m1
- l2=2*m2
- if (gpu.eq.0) then
-  l3=m3 !beware of the half dimension
-  mul3=2
- else
-  l3=2*m3
-  mul3=4 ! in GPU we still need this dimension's size to be multiple of 4
- endif
- !initialize the n dimension to solve Cray compiler bug
- n1=l1
- n2=l2
- n3=l3
- do
-    call fourier_dim(l1,n1)
-    if (modulo(n1,2) == 0) then
-       exit
-    end if
-    l1=l1+1
- end do
- do
-    call fourier_dim(l2,n2)
-    if (modulo(n2,2) == 0) then
-       exit
-    end if
-    l2=l2+1
- end do
- do
-    call fourier_dim(l3,n3)
-    if (modulo(n3,mul3) == 0) then
-       exit
-    end if
-    l3=l3+1
- end do
- if (gpu.eq.0) n3=2*n3
-
- !dimensions that contain the unpadded real space,
- ! compatible with the number of processes
- md1=n1/2
- md2=n2/2
- md3=n3/2
- do while(nproc*(md2/nproc) < n2/2)
-   !151 if (nproc*(md2/nproc).lt.n2/2) then
-    md2=md2+1
-   !goto 151
-   !endif
- end do
-
- if (enlarge_md2) md2=(md2/nproc+1)*nproc
-
- !dimensions of the kernel, 1/8 of the total volume,
- !compatible with nproc
- nd1=n1/2+1
- nd2=n2/2+1
- nd3=n3/2+1
-
- do while(modulo(nd3,nproc) /= 0)
-    !250 if (modulo(nd3,nproc) .ne. 0) then
-    nd3=nd3+1
-    !    goto 250
-    ! endif
- end do
-
+  call new_F_grid(n01,n02,n03,grid,nproc,gpu,enlarge_md2)
+  m1 = grid%m1
+  m2 = grid%m2
+  m3 = grid%m3
+  n1 = grid%n1
+  n2 = grid%n2
+  n3 = grid%n3
+  md1 = grid%md1
+  md2 = grid%md2
+  md3 = grid%md3
+  nd1 = grid%nd1
+  nd2 = grid%nd2
+  nd3 = grid%nd3
 END SUBROUTINE F_FFT_dimensions
+
+!>modifies the options of the poisson solver to switch certain options
+subroutine PS_set_options(kernel,global_data,calculate_strten,verbose,&
+     update_cavity,use_input_guess,cavity_info,cavitation_terms,&
+     potential_integral,final_call)
+  implicit none
+  type(coulomb_operator), intent(inout) :: kernel
+  logical, intent(in), optional :: global_data,calculate_strten,verbose
+  logical, intent(in), optional :: update_cavity,use_input_guess
+  logical, intent(in), optional :: cavity_info,cavitation_terms
+  logical, intent(in), optional :: final_call
+  real(gp), intent(in), optional :: potential_integral
+
+  if (present(global_data)) then
+     if (global_data) then
+        kernel%opt%datacode='G'
+     else
+        kernel%opt%datacode='D'
+     end if
+  end if
+  if (present(calculate_strten)) kernel%opt%calculate_strten=calculate_strten
+  if (present(verbose)) then
+     if (verbose) then
+        kernel%opt%verbosity_level=1
+     else
+        kernel%opt%verbosity_level=0
+     end if
+  end if
+  if (present(update_cavity   )) kernel%opt%update_cavity=update_cavity
+  if (present(use_input_guess )) kernel%opt%use_input_guess=use_input_guess
+  if (present(cavity_info     )) kernel%opt%cavity_info=cavity_info
+  if (present(cavitation_terms)) kernel%opt%only_electrostatic=.not. cavitation_terms
+  if (present(potential_integral)) kernel%opt%potential_integral =potential_integral
+  if (present(final_call)) kernel%opt%final_call=final_call
+
+end subroutine PS_set_options
+
+subroutine PS_fill_variables(k,opt,dict)
+  use dictionaries
+  implicit none
+  type(coulomb_operator), intent(inout) :: k
+  type(PSolver_options), intent(inout) :: opt
+  type(dictionary), pointer :: dict
+  !local variables
+  type(dictionary), pointer :: lvl,var
+
+  ! Transfer dict values into input_variables structure.
+  lvl => dict_iter(dict)
+  do while(associated(lvl))
+     var => dict_iter(lvl)
+     do while(associated(var))
+        call PS_input_fill(k,opt,dict_key(lvl),var)
+        var => dict_next(var)
+     end do
+     lvl => dict_next(lvl)
+  end do
+
+end subroutine PS_fill_variables
+
+!> Set the dictionary from the input variables
+subroutine PS_input_fill(k,opt, level, val)
+  use PSbase
+  use psolver_environment
+  use yaml_output, only: yaml_warning
+  use dictionaries
+  use numerics
+  use f_enums
+  use PStypes
+  implicit none
+  type(coulomb_operator), intent(inout) :: k
+  type(PSolver_options), intent(inout) :: opt
+  type(dictionary), pointer :: val
+  character(len = *), intent(in) :: level
+  !local variables
+  logical :: dummy_l
+  real(gp) :: dummy_d
+  !integer, dimension(2) :: dummy_int !<to use as filling for input variables
+  real(gp), dimension(2) :: dummy_gp !< to fill the input variables
+  !logical, dimension(2) :: dummy_log !< to fill the input variables
+  !character(len=256) :: dummy_char
+  character(len = max_field_length) :: strn
+
+  if (index(dict_key(val), "_attributes") > 0) return
+
+  select case(trim(level))
+  case(KERNEL_VARIABLES)
+     select case (trim(dict_key(val)))
+     case(SCREENING)
+        k%mu=val
+     case(ISF_ORDER)
+        k%itype_scf=val
+     case(STRESS_TENSOR)
+        opt%calculate_strten=val
+     case DEFAULT
+        if (k%mpi_env%iproc==0) &
+             call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
+     end select
+  case (ENVIRONMENT_VARIABLES)
+     select case (trim(dict_key(val)))
+     case (CAVITY_KEY)
+        strn=val
+
+        select case(trim(strn))
+        case('vacuum')
+           call f_enum_attr(k%method,PS_NONE_ENUM)
+        case('soft-sphere')
+           call f_enum_attr(k%method,PS_RIGID_ENUM)
+        case('sccs')
+           call f_enum_attr(k%method,PS_SCCS_ENUM)
+        end select
+     case (EPSILON_KEY)
+        k%cavity%epsilon0=val
+     case (EDENSMAXMIN)
+        dummy_gp=val
+        k%cavity%edensmin=dummy_gp(1)
+        k%cavity%edensmax=dummy_gp(2)
+     case (DELTA_KEY)
+        dummy_d=val
+        ! Divided by 4 because both rigid cavities are 4*delta spread
+        k%cavity%delta=dummy_d  !0.25_gp*dummy_d
+     case (FACT_RIGID)
+        k%cavity%fact_rigid=val
+     case (CAVITATION)
+        dummy_l=val
+        opt%only_electrostatic=.not. dummy_l
+     case (GAMMAS_KEY)
+        dummy_d=val
+        k%cavity%gammaS=dummy_d*SurfAU
+     case (ALPHAS_KEY)
+        dummy_d=val
+        k%cavity%alphaS=dummy_d*SurfAU
+     case (BETAV_KEY)
+        dummy_d=val
+        k%cavity%betaV=dummy_d/AU_GPa
+     case (GPS_ALGORITHM)
+        strn=val
+        select case(trim(strn))
+        case('SC')
+           call f_enum_update(dest=k%method,src=PS_PI_ENUM)
+        case('PCG')
+           call f_enum_update(dest=k%method,src=PS_PCG_ENUM)
+        end select
+     case(RADII_SET)
+        strn=val
+        select case(trim(strn))
+        case('UFF')
+           k%radii_set=RADII_UFF_ID
+        case('Pauling')
+           k%radii_set=RADII_PAULING_ID
+        case('Bondi')
+           k%radii_set=RADII_BONDI_ID
+        end select
+     case(ATOMIC_RADII)
+        if (dict_size(val) > 0) call dict_copy(k%radii_dict,val)
+     case (PI_ETA)
+        k%PI_eta=val
+     case (INPUT_GUESS)
+        opt%use_input_guess=val
+     case (FD_ORDER)
+        k%diel%nord=val
+     case (ITERMAX)
+        k%max_iter=val
+     case (MINRES)
+        k%minres=val
+     case (PB_METHOD)
+        strn=val
+        select case(trim(strn))
+        case('none')
+           call f_enum_attr(k%method,PS_PB_NONE_ENUM)
+        case('linear')
+           call f_enum_attr(k%method,PS_PB_LINEAR_ENUM)
+        case('standard')
+           call f_enum_attr(k%method,PS_PB_STANDARD_ENUM)
+        case('modified')
+           call f_enum_attr(k%method,PS_PB_MODIFIED_ENUM)
+        end select
+     case (PB_MINRES)
+        k%minres_PB=val
+     case (PB_ITERMAX)
+        k%max_iter_PB=val
+     case (PB_INPUT_GUESS)
+        opt%use_pb_input_guess=val
+     case (PB_ETA)
+        k%PB_eta=val
+     case DEFAULT
+        if (k%mpi_env%iproc==0) &
+             call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
+     end select
+  case (SETUP_VARIABLES)
+     select case (trim(dict_key(val)))
+     case (ACCEL)
+        strn=val
+        select case(trim(strn))
+        case('CUDA')
+           k%igpu=1
+        case('none')
+           k%igpu=0
+        end select
+     case (KEEP_GPU_MEMORY)
+        opt%keepGPUmemory=val
+     case (USE_GPU_DIRECT)
+        k%use_gpu_direct=val
+     case (TASKGROUP_SIZE_KEY)
+
+     case (GLOBAL_DATA)
+        dummy_l=val
+        if (dummy_l) then
+           opt%datacode='G'
+        else
+           opt%datacode='D'
+        end if
+     case (VERBOSITY)
+        dummy_l=val
+        if (dummy_l) then
+           opt%verbosity_level=1
+        else
+           opt%verbosity_level=0
+        end if
+     case (OUTPUT)
+        !for the moment no treatment, to be added
+     case DEFAULT
+        if (k%mpi_env%iproc==0) &
+             call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
+     end select
+  case DEFAULT
+  end select
+END SUBROUTINE PS_input_fill
+
+!>calculate the extra contribution to the forces and the cavitation terms
+!!to be given at the end of the calculation
+subroutine ps_soft_PCM_forces(kernel,fpcm)
+  use psolver_environment
+  use box
+  use f_utils, only: f_zero
+  implicit none
+  type(coulomb_operator), intent(in) :: kernel
+  real(dp), dimension(3,kernel%diel%nat), intent(inout) :: fpcm
+  !local variables
+  real(dp), parameter :: thr=1.e-12
+  integer :: i1,i2,i3,i23
+  real(dp) :: cc,epr,depsr,tt,kk
+  type(cell) :: mesh
+  real(dp), dimension(3) :: v,dleps,deps
+  mesh=kernel%mesh !cell_new(kernel%geocode,kernel%mesh%ndims,kernel%mesh%hgrids)
+
+  do i3=1,kernel%grid%n3p
+     v(3)=cell_r(mesh,i3+kernel%grid%istart,dim=3)
+     do i2=1,kernel%mesh%ndims(2)
+        v(2)=cell_r(mesh,i2,dim=2)
+        i23=i2+(i3-1)*kernel%mesh%ndims(2)
+        do i1=1,kernel%mesh%ndims(1)
+           tt=kernel%diel%oneoeps(i1,i23) !nablapot2(r)
+           v(1)=cell_r(mesh,i1,dim=1)
+           !this is done to obtain the depsilon
+           call rigid_cavity_arrays(kernel%cavity,mesh%dom,v,kernel%diel%nat,&
+                kernel%diel%rxyz,kernel%diel%radii,epr,depsr,dleps,cc,kk)
+           if (abs(epr-vacuum_eps) < thr) cycle
+           deps=dleps*epr
+           call rigid_cavity_forces(kernel%opt%only_electrostatic,kernel%cavity,mesh,v,&
+                kernel%diel%nat,kernel%diel%rxyz,kernel%diel%radii,epr,tt,fpcm,deps,kk)
+        end do
+     end do
+  end do
+
+end subroutine ps_soft_PCM_forces
+

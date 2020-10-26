@@ -6,7 +6,7 @@
 [subrepo]
 	remote = ../BigDFT-repositories/psolver
 	branch = devel
-	commit = 79d41d1926e0b5d5639aa4ddfd9996ba77def2e0
+	commit = 38524169d11a508a7676536ba51e3a43fde27e58
 	method = merge
 	cmdver = 0.4.0
 	parent = 6ddc7d2e0d0fa5d10d621681f4020b2b1acdcd17

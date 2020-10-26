@@ -10,7 +10,7 @@
 !!    For the list of contributors, see ~/AUTHORS
 module PSbox
   use wrapper_MPI
-  use PStypes, only: coulomb_operator, PSolver_energies
+  use PStypes, only: PSolver_energies, FFT_metadata
   use PSbase
   implicit none
   private
@@ -20,7 +20,7 @@ module PSbox
   end interface PS_reduce
 
 
-  public :: PS_reduce,PS_gather,PS_dump_field
+  public :: PS_reduce,PS_gather,PS_scatter
 
 contains
 
@@ -28,15 +28,16 @@ contains
   !>gather a distributed array to have a full array
   !!if only src is present this is assumed to be a full array
   !!otherwise it is assumed to be a distributed array
-  subroutine PS_gather(src,kernel,dest,nsrc)
+  subroutine PS_gather(src,grid,mpi_env,dest,nsrc)
     use dynamic_memory, only: f_memcpy
     implicit none
     !> input array. If dest is present, the values are assumed to be distributed
     !!otherwise the values are not modified and are gathered in the dest
     !!array
     real(dp), dimension(*), intent(in) :: src
-    type(coulomb_operator), intent(in) :: kernel
-    real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),*), intent(out), optional :: dest
+    type(FFT_metadata), intent(in) :: grid
+    type(mpi_environment), intent(in) :: mpi_env
+    real(dp), dimension(grid%m1,grid%m3,grid%m2,*), intent(out), optional :: dest
     integer, intent(in), optional :: nsrc !< number of copies of the array src (useful for spin-polarized)
     !local variables
     integer :: ispin,nspin,isrc
@@ -44,24 +45,24 @@ contains
     nspin=1
     if (present(nsrc)) nspin=nsrc
     if (present(dest)) then
-       if (kernel%mpi_env%nproc > 1) then
+       if (mpi_env%nproc > 1) then
           isrc=1
           do ispin=1,nspin
              call fmpi_allgather(src(isrc),recvbuf=dest(1,1,1,ispin),&
-               recvcounts=kernel%counts,&
-               displs=kernel%displs,comm=kernel%mpi_env%mpi_comm)
-             isrc=isrc+kernel%grid%m1*kernel%grid%m3*kernel%grid%n3p
+               recvcounts=grid%counts,&
+               displs=grid%displs,comm=mpi_env%mpi_comm)
+             isrc=isrc+grid%m1*grid%m3*grid%n3p
           end do
        else
-          call f_memcpy(n=product(kernel%mesh%ndims)*nspin,src=src(1),dest=dest(1,1,1,1))
+          call f_memcpy(n=grid%m1*grid%m2*grid%m3*nspin,src=src(1),dest=dest(1,1,1,1))
        end if
     else
-       if (kernel%mpi_env%nproc > 1) then
+       if (mpi_env%nproc > 1) then
           isrc=1
           do ispin=1,nspin
-             call fmpi_allgather(src(isrc),recvcounts=kernel%counts,&
-                  displs=kernel%displs,comm=kernel%mpi_env%mpi_comm)
-             isrc=isrc+kernel%grid%m1*kernel%grid%m3*kernel%grid%n3p
+             call fmpi_allgather(src(isrc),recvcounts=grid%counts,&
+                  displs=grid%displs,comm=mpi_env%mpi_comm)
+             isrc=isrc+grid%m1*grid%m3*grid%n3p
           end do
        end if
     end if
@@ -69,11 +70,11 @@ contains
 
   !> reduce all the given information
   !! MPI_SUM is applied in the case of unspecified op
-  subroutine reduce_scalar(val,kernel,op)
+  subroutine reduce_scalar(val,mpi_env,op)
     use f_enums
     implicit none
     real(dp) :: val
-    type(coulomb_operator), intent(in) :: kernel
+    type(mpi_environment), intent(in) :: mpi_env
     type(f_enumerator), intent(in), optional :: op !< operation to be done
     !local variables
     type(f_enumerator) :: mpi_op
@@ -81,16 +82,16 @@ contains
     mpi_op=FMPI_SUM
     if (present(op)) mpi_op=op
 
-    if (kernel%mpi_env%nproc > 1) &
-         call fmpi_allreduce(val,1,op=mpi_op,comm=kernel%mpi_env%mpi_comm)
+    if (mpi_env%nproc > 1) &
+         call fmpi_allreduce(val,1,op=mpi_op,comm=mpi_env%mpi_comm)
 
   end subroutine reduce_scalar
 
-  subroutine reduce_array(val,kernel,op)
+  subroutine reduce_array(val,mpi_env,op)
     use f_enums
     implicit none
     real(dp), dimension(:), intent(inout) :: val
-    type(coulomb_operator), intent(in) :: kernel
+    type(mpi_environment), intent(in) :: mpi_env
     type(f_enumerator), intent(in), optional :: op !< operation to be done
     !integer, intent(in), optional :: op !< operation to be done
     !local variables
@@ -99,26 +100,26 @@ contains
     mpi_op=FMPI_SUM
     if (present(op)) mpi_op=op
 
-    if (kernel%mpi_env%nproc > 1) &
-         call fmpi_allreduce(val(1),size(val),op=mpi_op,comm=kernel%mpi_env%mpi_comm)
+    if (mpi_env%nproc > 1) &
+         call fmpi_allreduce(val(1),size(val),op=mpi_op,comm=mpi_env%mpi_comm)
 
   end subroutine reduce_array
 
   !>this is of course to do the sum
-  subroutine reduce_energies(e,kernel)
+  subroutine reduce_energies(e,mpi_env)
     type(PSolver_energies), intent(inout) :: e
-    type(coulomb_operator), intent(in) :: kernel
+    type(mpi_environment), intent(in) :: mpi_env
     !local variables
     integer, parameter :: energsize=10
     real(gp), dimension(energsize) :: vals
 
-    if (kernel%mpi_env%nproc > 1) then
+    if (mpi_env%nproc > 1) then
        vals(1)   =e%hartree
        vals(2)   =e%elec
        vals(3)   =e%eVextra
        vals(4)   =e%cavitation
        vals(5:10)=e%strten
-       call PS_reduce(vals,kernel)
+       call PS_reduce(vals,mpi_env)
        e%hartree   =vals(1)
        e%elec      =vals(2)
        e%eVextra   =vals(3)
@@ -129,94 +130,95 @@ contains
   end subroutine reduce_energies
 
   !>the invers of gathering. Transforms a full array in a distributed one
-  subroutine PS_scatter(src,dest,kernel)
+  subroutine PS_scatter(src,dest,grid,mpi_env)
     implicit none
-    type(coulomb_operator), intent(in) :: kernel
-    real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3)), intent(in) :: src
-    real(dp), dimension(kernel%grid%m1,kernel%grid%m3*kernel%grid%n3p), intent(out), optional :: dest
+    type(FFT_metadata), intent(in) :: grid
+    type(mpi_environment), intent(in) :: mpi_env
+    real(dp), dimension(grid%m1,grid%m3,grid%m2), intent(in) :: src
+    real(dp), dimension(grid%m1,grid%m3*grid%n3p), intent(out), optional :: dest
 
-    call mpiscatterv(sendbuf=src,sendcounts=kernel%counts,&
-         displs=kernel%displs,recvbuf=dest,comm=kernel%mpi_env%mpi_comm)
+    call mpiscatterv(sendbuf=src,sendcounts=grid%counts,&
+         displs=grid%displs,recvbuf=dest,comm=mpi_env%mpi_comm)
 
   end subroutine PS_scatter
 
-  !>read a field in a distributed way
-  !! only good to read the nspin==1 fields
-  subroutine PS_read_field(filename,kernel,pot,npot)
-    use yaml_output
-    use dynamic_memory
-    use IObox
-    use dictionaries, only: f_err_throw
-    implicit none
-    character(len=*), intent(in) :: filename
-    type(coulomb_operator), intent(in) :: kernel
-    real(dp), dimension(kernel%grid%m1,kernel%grid%m3*kernel%grid%n3p,*), intent(out) :: pot
-    integer, intent(in), optional :: npot
-    !local variables
-    logical :: wrong_spin
-    integer :: nspin_dim, nspin,ispin
-    character(len=1) :: geocode
-    integer, dimension(3) :: ndims
-    real(gp), dimension(3) :: hgrids
-    real(dp), dimension(:,:,:,:), allocatable :: pot_from_disk
-
-    if (kernel%mpi_env%iproc==0) then
-       call yaml_map('Reading local potential from file:',filename)
-       call read_field_dimensions(filename,geocode,ndims,nspin_dim)
-       !allocate the potential in full
-       pot_from_disk=f_malloc([ndims(1),ndims(2),ndims(3),nspin_dim],id='pot_from_disk')
-       !> Read a density file using file format depending on the extension.
-       call read_field(filename,&
-            geocode,ndims,hgrids,nspin,product(ndims),nspin_dim,pot_from_disk)
-       if (nspin/=nspin_dim) call f_err_throw('nspin/=nspin_dim')
-    else
-       pot_from_disk=f_malloc([1,1,1,1],id='pot_from_disk')
-    end if
-
-    wrong_spin= nspin/=1
-    if (present(npot)) wrong_spin= npot /= nspin
-    if (wrong_spin) call f_err_throw('Error in read_file: the npot is not correct')
-
-
-    !then scatter the result
-    do ispin=1,nspin
-       call PS_scatter(pot_from_disk(1,1,1,ispin),pot(1,1,ispin),kernel)
-    end do
-
-    call f_free(pot_from_disk)
-  end subroutine PS_read_field
-
-  !> write a distributed array in the disk
-  subroutine PS_dump_field(kernel,filename,src_dist,src_full,ixyz0)
-    use dynamic_memory
-    use IObox
-    implicit none
-    character(len=*), intent(in) :: filename
-    type(coulomb_operator), intent(in) :: kernel
-    real(dp), dimension(kernel%grid%m1,kernel%grid%m3*kernel%grid%n3p), optional :: src_dist
-    real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3)), intent(in), optional :: src_full
-    integer, dimension(3), intent(in), optional :: ixyz0
-    !local variables
-    real(dp), dimension(:,:,:), allocatable :: work_full
-
-    if (present(src_dist)) then
-       work_full=f_malloc(kernel%mesh%ndims,id='work_full')
-       call PS_gather(src=src_dist,dest=work_full,kernel=kernel)
-       if (present(ixyz0)) then
-          call dump_field(filename,kernel%mesh,1,work_full,ixyz0=ixyz0)
-       else
-          call dump_field(filename,kernel%mesh,1,work_full)
-       end if
-          call f_free(work_full)
-    else if (present(src_full)) then
-       if (present(ixyz0)) then
-          call dump_field(filename,kernel%mesh,1,src_full,ixyz0=ixyz0)
-       else
-          call dump_field(filename,kernel%mesh,1,src_full)
-       end if
-    end if
-
-  end subroutine PS_dump_field
+!!$  !>read a field in a distributed way
+!!$  !! only good to read the nspin==1 fields
+!!$  subroutine PS_read_field(filename,kernel,pot,npot)
+!!$    use yaml_output
+!!$    use dynamic_memory
+!!$    use IObox
+!!$    use dictionaries, only: f_err_throw
+!!$    implicit none
+!!$    character(len=*), intent(in) :: filename
+!!$    type(coulomb_operator), intent(in) :: kernel
+!!$    real(dp), dimension(kernel%grid%m1,kernel%grid%m3*kernel%grid%n3p,*), intent(out) :: pot
+!!$    integer, intent(in), optional :: npot
+!!$    !local variables
+!!$    logical :: wrong_spin
+!!$    integer :: nspin_dim, nspin,ispin
+!!$    character(len=1) :: geocode
+!!$    integer, dimension(3) :: ndims
+!!$    real(gp), dimension(3) :: hgrids
+!!$    real(dp), dimension(:,:,:,:), allocatable :: pot_from_disk
+!!$
+!!$    if (kernel%mpi_env%iproc==0) then
+!!$       call yaml_map('Reading local potential from file:',filename)
+!!$       call read_field_dimensions(filename,geocode,ndims,nspin_dim)
+!!$       !allocate the potential in full
+!!$       pot_from_disk=f_malloc([ndims(1),ndims(2),ndims(3),nspin_dim],id='pot_from_disk')
+!!$       !> Read a density file using file format depending on the extension.
+!!$       call read_field(filename,&
+!!$            geocode,ndims,hgrids,nspin,product(ndims),nspin_dim,pot_from_disk)
+!!$       if (nspin/=nspin_dim) call f_err_throw('nspin/=nspin_dim')
+!!$    else
+!!$       pot_from_disk=f_malloc([1,1,1,1],id='pot_from_disk')
+!!$    end if
+!!$
+!!$    wrong_spin= nspin/=1
+!!$    if (present(npot)) wrong_spin= npot /= nspin
+!!$    if (wrong_spin) call f_err_throw('Error in read_file: the npot is not correct')
+!!$
+!!$
+!!$    !then scatter the result
+!!$    do ispin=1,nspin
+!!$       call PS_scatter(pot_from_disk(1,1,1,ispin),pot(1,1,ispin),kernel)
+!!$    end do
+!!$
+!!$    call f_free(pot_from_disk)
+!!$  end subroutine PS_read_field
+!!$
+!!$  !> write a distributed array in the disk
+!!$  subroutine PS_dump_field(kernel,filename,src_dist,src_full,ixyz0)
+!!$    use dynamic_memory
+!!$    use IObox
+!!$    implicit none
+!!$    character(len=*), intent(in) :: filename
+!!$    type(coulomb_operator), intent(in) :: kernel
+!!$    real(dp), dimension(kernel%grid%m1,kernel%grid%m3*kernel%grid%n3p), optional :: src_dist
+!!$    real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3)), intent(in), optional :: src_full
+!!$    integer, dimension(3), intent(in), optional :: ixyz0
+!!$    !local variables
+!!$    real(dp), dimension(:,:,:), allocatable :: work_full
+!!$
+!!$    if (present(src_dist)) then
+!!$       work_full=f_malloc(kernel%mesh%ndims,id='work_full')
+!!$       call PS_gather(src=src_dist,dest=work_full,kernel=kernel)
+!!$       if (present(ixyz0)) then
+!!$          call dump_field(filename,kernel%mesh,1,work_full,ixyz0=ixyz0)
+!!$       else
+!!$          call dump_field(filename,kernel%mesh,1,work_full)
+!!$       end if
+!!$          call f_free(work_full)
+!!$    else if (present(src_full)) then
+!!$       if (present(ixyz0)) then
+!!$          call dump_field(filename,kernel%mesh,1,src_full,ixyz0=ixyz0)
+!!$       else
+!!$          call dump_field(filename,kernel%mesh,1,src_full)
+!!$       end if
+!!$    end if
+!!$
+!!$  end subroutine PS_dump_field
 
 !!$  !> Read the densit and put the values in the rhopot arrays according to the parallelization indicated by
 !!$  !! nscatterarr array
