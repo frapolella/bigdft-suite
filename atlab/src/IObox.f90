@@ -194,6 +194,7 @@ module IObox
          nat,rxyz, iatypes, znucl)
       use f_utils
       use dynamic_memory
+      use dictionaries, only: f_err_raise
       implicit none
       character(len=*), intent(in) :: filename
       character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
@@ -219,6 +220,8 @@ module IObox
       read(unt,'(i5,3(f12.6))') n1t , hxh  , dum1 , dum2
       read(unt,'(i5,3(f12.6))') n2t , dum1 , hyh  , dum2
       read(unt,'(i5,3(f12.6))') n3t , dum1 , dum2 , hzh
+      if (f_err_raise(nat <= 0 .or. n1t <= 0 .or. n2t <= 0 .or. n3t <= 0, &
+           "Malformed CUBE header.")) return
 
       !grid positions
       n1=n1t/2-nbx
@@ -274,13 +277,12 @@ module IObox
       character(len=*), intent(in) :: filename
       character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
       integer, dimension(3), intent(in) :: ndims
-      real(dp), dimension(ndims(1),ndims(2),ndims(3)) :: rho
+      real(dp), dimension(ndims(1),ndims(2),ndims(3)), intent(out) :: rho
       !local variables
       !n(c) character(len=*), parameter :: subname='read_cube_field'
-      character(len=3) :: advancestring
       integer :: n1t,n2t,n3t,n1,n2,n3,i1,i2,i3,nat,iat,unt
-      integer :: nl1,nl2,nl3,nbx,nby,nbz,icount,ind,n1i,n2i,n3i
-      real(gp) :: dum1,dum2,dum3,tt
+      integer :: nl1,nl2,nl3,nbx,nby,nbz,n1i,n2i,n3i
+      real(gp) :: dum1,dum2,dum3
 
       call startend_buffers(geocode,nl1,nl2,nl3,nbx,nby,nbz)
 
@@ -319,21 +321,8 @@ module IObox
       !charge normalised to the total charge
       do i1=0,2*(n1+nbx) - 1
          do i2=0,2*(n2+nby) - 1
-            icount=0
-            do i3=0,2*(n3+nbz) - 1
-               icount=icount+1
-               if (icount == 6 .or. i3==2*(n3+nbz) - 1) then
-                  advancestring='yes'
-                  icount=0
-               else
-                  advancestring='no'
-               end if
-               ind=i1+nl1+(i2+nl2-1)*n1i+(i3+nl3-1)*n1i*n2i
-               read(unt,'(1x,1pe13.6)',advance=advancestring) tt !rho(ind)
-               !rho(ind)=tt
-               rho(i1+nl1,i2+nl2,i3+nl3)=tt
-               !           write(16,*)i1,i2,i3,ind,rho(ind)
-               !read(unt,*)',advance=advancestring) rho(ind)
+            do i3 = 0, 2*(n3+nbz) - 1, 6
+               read(unt, *) rho(i1+nl1,i2+nl2,i3+nl3:min(i3+nl3+5, 2*(n3+nbz) - 1 + nl3))
             end do
          end do
       end do
@@ -434,17 +423,17 @@ module IObox
       call f_release_routine()
     END SUBROUTINE read_field
 
-    function get_format_enum_from_basename(filename) result(form)
-      implicit none
-      character(len=*), intent(in) :: filename
-      type(f_enumerator) :: form
-      !local variables
-      integer :: nspin
-
-      nspin=nspin_from_basename(filename,'CUBE')
-      if (nspin==0) nspin=nspin_from_basename(filename,'cube')
-      if (nspin /= 0) form=CUBE_FORMAT
-    end function get_format_enum_from_basename
+!!$    function get_format_enum_from_basename(filename) result(form)
+!!$      implicit none
+!!$      character(len=*), intent(in) :: filename
+!!$      type(f_enumerator) :: form
+!!$      !local variables
+!!$      integer :: nspin
+!!$
+!!$      nspin=nspin_from_basename(filename,'CUBE')
+!!$      if (nspin==0) nspin=nspin_from_basename(filename,'cube')
+!!$      if (nspin /= 0) form=CUBE_FORMAT
+!!$    end function get_format_enum_from_basename
 
     function nspin_from_basename(filename,suffix) result(nspin)
       use f_utils
@@ -465,7 +454,7 @@ module IObox
             nspin = 2
          end if
       else
-         call f_file_exists(file=trim(filename)//suffix,exists=exists)
+         call f_file_exists(file=trim(filename)//"."//suffix,exists=exists)
          if (.not. exists) then !call f_err_throw('The file '+filename+suffix+' does not exists')
             nspin=0
          else
@@ -480,7 +469,7 @@ module IObox
          nat,rxyz, iatypes, znucl,dry_run)
       use f_utils
       use yaml_strings, only: operator(+),f_strcpy
-      use dictionaries, only: f_err_throw
+      use dictionaries, only: f_err_raise, f_err_throw
       use dynamic_memory
       implicit none
       character(len=*), intent(in) :: filename
@@ -489,7 +478,7 @@ module IObox
       integer, intent(out) :: nspin
       integer, dimension(3), intent(out) ::  ndims
       real(gp), dimension(3), intent(out) :: hgrids
-      real(dp), dimension(ldrho,nrho), intent(inout) :: rho
+      real(dp), dimension(ldrho,nrho), intent(out) :: rho
       real(gp), dimension(:,:), pointer   :: rxyz
       integer, intent(out)   ::  nat
       integer, dimension(:), pointer   :: iatypes, znucl
@@ -500,33 +489,24 @@ module IObox
       integer, dimension(3) :: na,nb
       real(gp), dimension(3) :: ha,hb
       integer :: nat2
-      logical :: exists,drr
+      logical :: drr
       real(gp), dimension(:,:), pointer   :: rxyz2
       integer, dimension(:), pointer   :: iatypes2, znucl2
 
+      nullify(rxyz)
+      nullify(iatypes)
+      nullify(znucl)
+      
       ! Test if we have up and down densities.
-      call f_file_exists(file=trim(filename)//"-up.cube",exists=exists)
-      if (exists) then
-         call f_file_exists(file=trim(filename)//"-down.cube",exists=exists)
-         if (.not.exists) then
-            call f_err_throw("found a "+filename+"-up.cube file, but no -down.cube...")
-            nspin = 1
-         else
-            nspin = 2
-         end if
-      else
-         call f_file_exists(file=trim(filename)//".cube",exists=exists)
-         if (.not. exists) call f_err_throw('The file '+filename+' does not exists')
-         nspin = 1
-      end if
+      nspin = nspin_from_basename(filename, "cube")
+      if (f_err_raise(nspin == 0, 'The file ' // filename // ' does not exist.')) return
 
       drr=.false.
       if (present(dry_run)) drr=dry_run
 
       !read the header of the files and verify it is coherent for nspin==2
       if (nspin /= 2) then
-         call f_strcpy(src='',dest=suffix)
-         call read_cube_header(filename//trim(suffix),geocode,ndims,hgrids,&
+         call read_cube_header(filename,geocode,ndims,hgrids,&
               nat,rxyz, iatypes, znucl)
       else
          call f_strcpy(src='-up',dest=suffix)
@@ -642,7 +622,7 @@ module IObox
       real(dp), dimension(mesh%ndims(1),mesh%ndims(2),mesh%ndims(3)), intent(in) :: x,y
       !local variables
       integer :: n1s,n2s,n3s,fileunitx,fileunity,fileunitz!,n1i,n2i,n3i,
-      integer :: i1,i2,i3,icount,j,iat
+      integer :: i1,i2,i3
       real(dp) :: later_avg!,xx,yy,zz
       real(gp), dimension(3) :: cell_dim
       integer, dimension(3) :: nl,nc
@@ -828,9 +808,9 @@ module IObox
       real(dp), dimension(mesh%ndims(1),mesh%ndims(2),mesh%ndims(3)), intent(in) :: x,y
       integer, dimension(3), intent(in) :: ixyz0
       !local variables
-      integer :: fileunit0,fileunitx,fileunity,fileunitz,n1i,n2i,n3i,n1s,n2s,n3s
-      integer :: nl1,nl2,nl3,nbx,nby,nbz,i1,i2,i3,icount,j,iat,nc1,nc2,nc3
-      real(dp) :: later_avg,xx,yy,zz
+      integer :: fileunitx,fileunity,fileunitz
+      integer :: i1,i2,i3
+      real(dp) :: xx,yy,zz
 
 
       fileunitx=f_get_free_unit(26)
@@ -910,9 +890,8 @@ module IObox
       character(len=1) :: geocode
       integer, dimension(3) :: ndims
       real(gp), dimension(3) :: hgrids
-      character(len=5) :: suffix
       character(len=65) :: message,tmp_filename
-      integer :: ia,ib,isuffix,fformat,nat!ierr,n1i,n2i,n3i
+      integer :: isuffix,nat!ierr,n1i,n2i,n3i
       real(gp), dimension(:,:), pointer :: rxyz_
       integer, dimension(:), pointer :: iatype_
       integer, dimension(:), pointer :: nzatom_
@@ -920,7 +899,6 @@ module IObox
       !local variables
       integer, parameter :: TOTAL_=1,DOWN_=2
       real(dp), parameter :: one=1.0_dp,zero=0.0_dp,minus_two=-2.0_dp,minus_one=-1.0_dp
-      real(dp) :: a,b
       !real(gp) :: hxh,hyh,hzh
       integer, dimension(3) :: ns,ixyz0_ !< starting points (zero in this case)
 !      real(dp), dimension(:,:), pointer :: pot_ion

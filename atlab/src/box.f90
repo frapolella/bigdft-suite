@@ -27,7 +27,7 @@ module box
 
   !> data type which stores all informations of the simulation box. 
   !! It contains also the metric for nonorthorhombic cells.
-  type, public :: cell
+  type cell
      type(domain) :: dom !< data type for the simulation domain
      !logical :: orthorhombic !<true if the cell is orthorhombic
      !integer, dimension(3) :: bc !< boundary conditions on each direction (FREE=0, PERIODIC=1)
@@ -43,11 +43,19 @@ module box
      !real(gp), dimension(3,3) :: gu !<controvariant metric needed for non-orthorhombic operations
      !real(gp) :: detgd !<determinant of the covariant matrix
   end type cell
+  public :: cell
+
+  !> Define a sub-box inside a box
+  type subbox
+     !! start and end points for each direction
+     integer, dimension(2,3) :: nbox=-1
+  end type subbox
+  public :: subbox
 
   !> defines the object to iterate around the real-space grid points.
   !! given a cell type, it might iterate on a section of this gris provided by the extremes nbox
   !! it also provides a facility to parallelize over the
-  type, public :: box_iterator
+  type box_iterator
      integer :: i3s=-1 !<starting point in the dimension z
      integer :: i3e=-1 !<ending point in the dimension z
      integer :: i23=-1 !<collapsed index in 23 dimension (in relative conventions)
@@ -69,6 +77,7 @@ module box
      !>reference mesh from which it starts
      type(cell), pointer :: mesh=>null()
   end type box_iterator
+  public :: box_iterator
 
 !!$  interface box_iter
 !!$     module procedure box_iter_c,box_iter_base
@@ -78,6 +87,21 @@ module box
   public :: box_next_x,box_next_y,box_next_z,cell_null,nullify_box_iterator
   public :: box_iter_rewind,box_iter_split,box_iter_merge,box_iter_set_nbox,box_iter_expand_nbox,box_nbox_from_cutoff
   public :: box_iter_square_gd,box_iter_closest_r,box_iter_distance,box_iter_validate
+  public :: box_iter_inside
+
+  interface operator(.or.)
+     module procedure subbox_union
+  end interface operator(.or.)
+
+  interface operator(==)
+     module procedure subbox_is_subbox
+  end interface operator(==)
+
+  interface operator(/=)
+     module procedure subbox_isnot_subbox
+  end interface operator(/=)
+
+  public :: subbox_null, operator(.or.), operator(==), operator(/=)
 
 contains
 
@@ -1010,5 +1034,54 @@ contains
     
   end function box_iter_distance
 
+  pure function box_iter_inside(iter, sub) result(in)
+    implicit none
+    type(box_iterator), intent(in) :: iter
+    type(subbox), intent(in) :: sub
+    logical :: in
 
+    in = iter%i >= sub%nbox(1, 1) .and. iter%i < sub%nbox(2, 1) .and. &
+         & iter%j >= sub%nbox(1, 2) .and. iter%j < sub%nbox(2, 2) .and. &
+         & iter%k >= sub%nbox(1, 3) .and. iter%k < sub%nbox(2, 3)
+  end function box_iter_inside
+
+  pure function subbox_null() result(sub)
+    implicit none
+    type(subbox) :: sub
+
+    integer, dimension(2), parameter :: UNSET = (/ 1000000, -1000000 /)
+
+    sub%nbox(:, 1) = UNSET
+    sub%nbox(:, 2) = UNSET
+    sub%nbox(:, 3) = UNSET
+  end function subbox_null
+  
+  elemental pure function subbox_union(sb1, sb2) result(sb)
+    implicit none
+    type(subbox), intent(in) :: sb1, sb2
+    type(subbox) :: sb
+
+    sb%nbox(1, 1) = min(sb1%nbox(1, 1), sb2%nbox(1, 1))
+    sb%nbox(2, 1) = min(sb1%nbox(2, 1), sb2%nbox(2, 1))
+    sb%nbox(1, 2) = min(sb1%nbox(1, 2), sb2%nbox(1, 2))
+    sb%nbox(2, 2) = min(sb1%nbox(2, 2), sb2%nbox(2, 2))
+    sb%nbox(1, 3) = min(sb1%nbox(1, 3), sb2%nbox(1, 3))
+    sb%nbox(2, 3) = min(sb1%nbox(2, 3), sb2%nbox(2, 3))
+  end function subbox_union
+
+  elemental pure function subbox_is_subbox(sb1, sb2) result(ok)
+    implicit none
+    type(subbox), intent(in) :: sb1, sb2
+    logical :: ok
+
+    ok = all(sb1%nbox == sb2%nbox)
+  end function subbox_is_subbox
+
+  elemental pure function subbox_isnot_subbox(sb1, sb2) result(ok)
+    implicit none
+    type(subbox), intent(in) :: sb1, sb2
+    logical :: ok
+
+    ok = any(sb1%nbox /= sb2%nbox)
+  end function subbox_isnot_subbox
 end module box

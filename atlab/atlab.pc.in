@@ -8,4 +8,4 @@ Description: library for ATomic related operations
 Requires:
 Version: @VERSION@
 Libs: -L${libdir} @LIB_ATLAB_LIBS@
-Cflags: -I${includedir}
+Cflags: -I${includedir} -I${includedir}/atlab

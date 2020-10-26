@@ -6,7 +6,7 @@ ACLOCAL_AMFLAGS = -I m4
 pkgconfigdir = $(libdir)/pkgconfig
 pkgconfig_DATA = atlab.pc
 
-SUBDIRS = src tests
+SUBDIRS = src tests doc
 
 DISTCLEANFILES = config.inc
 
