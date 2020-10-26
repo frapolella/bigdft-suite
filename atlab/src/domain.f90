@@ -59,7 +59,7 @@ module at_domain
 !!$  end type domain
 
   !>data type for the simulation domain
-  type, public :: domain
+  type domain
      integer :: units
      logical :: orthorhombic !<true if the cell is orthorhombic
      integer, dimension(3) :: bc !< boundary conditions on each direction
@@ -71,6 +71,7 @@ module at_domain
      real(gp), dimension(3,3) :: gu !<controvariant metric needed for non-orthorhombic operations
      real(gp) :: detgd !<determinant of the covariant matrix
   end type domain
+  public :: domain
 
   interface dotp_gu
      module procedure dotp_gu,dotp_gu_add1,dotp_gu_add2

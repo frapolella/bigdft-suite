@@ -31,7 +31,7 @@ parser.option('-x', '--exclusive', remainder= True,
 #
 args = parser.args()
 #print 'Arguments'
-print (args.__dict__)
+print args.__dict__
 
 import os
 
@@ -52,7 +52,7 @@ def run_test(runs,out=None):
                 redir=' >> '+out
         else:
             redir=''
-        print ('executing: '+str(r+redir))
+        print 'executing: ',r+redir
         os.system(r+redir)
 
 def get_time(file):

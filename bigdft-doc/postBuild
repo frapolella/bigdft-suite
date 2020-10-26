@@ -1,0 +1,7 @@
+set -e
+git clone https://github.com/openmm/pdbfixer.git
+cd pdbfixer
+python -c 'import simtk'
+python setup.py install --user
+pip install aiida-bigdft
+python -c 'from BigDFT import Logfiles'

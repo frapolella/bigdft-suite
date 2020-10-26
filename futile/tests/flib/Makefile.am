@@ -52,7 +52,7 @@ f_allocations_SOURCES = f_allocations.f90
 f_allocations_LDADD = $(flib_libraries)
 
 
-hooks_SOURCES = hooks.f90
+hooks_SOURCES = hooks_main.f90 hooks.f90
 hooks_LDADD = $(flib_libraries)
 
 libpong_a_SOURCES = pong.f90
@@ -65,6 +65,7 @@ include $(srcdir)/import_database.mk
 
 yaml_test.o: $(abs_top_builddir)/src/libfutile-1.a
 hooks.o: $(abs_top_builddir)/src/libfutile-1.a
+hooks_main.o: hooks.o
 
 libpong.so: $(libpong_a_OBJECTS)
 	$(FC) $(FCFLAGS) @FC_BUILD_SHARED@ $(LDFLAGS) @FC_RPATH@$(DESTDIR)$(dynlibdir) -o $@ $<

@@ -15,13 +15,23 @@ Basic:
     - ./Installer.py -y autogen
     - mkdir tmp
     - cd tmp/
-    - ../Installer.py -y -f ../rcfiles/jhbuildrc build
-    - ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only bigdft-suite
+    - cp ../rcfiles/jhbuildrc jhbuildrc
+    - echo 'prefix = "/opt/bigdft-suite"' >> jhbuildrc
+    - ../Installer.py -y -f jhbuildrc build
+    - ../bundler/jhbuild.py -f jhbuildrc dist --dist-only bigdft-suite
+    - apt -y install debhelper fakeroot
+    - tar -xf bigdft-suite.tar.gz
+    - cp -rp ../debian bigdft-suite/
+    - export VERSION=$(head -n1 bigdft-suite/debian/changelog | sed "s/.*(\([0-9.]*\)-[0-9]*).*/\1/")
+    - cp bigdft-suite.tar.gz bigdft-suite_${VERSION}.orig.tar.gz
+    - mv bigdft-suite/ bigdft-suite-${VERSION}/
+    - cd bigdft-suite-${VERSION}/
+    - dpkg-buildpackage -rfakeroot
   artifacts:
     expire_in: 2 hour
     paths:
-      - tmp/bigdft-suite*
-      - tmp/install
+      - tmp/bigdft-suite.tar.gz
+      - tmp/bigdft-suite_*
       - futile
       - tmp/futile
       - atlab
@@ -45,27 +55,31 @@ futile:
     # We need yaml from python here for the notebook check. Can be removed when
     # transitioning to python3 with jhbuild.
     - conda install -c anaconda pyyaml
+    - dpkg -i tmp/bigdft-suite_*.deb
     - cd tmp/futile
     - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3" make check
 
 atlab:
   stage: check
   script:
+    - dpkg -i tmp/bigdft-suite_*.deb
     - cd tmp/atlab
     - OMP_NUM_THREADS=2 make check
 
 psolver:
   stage: check
   script:
+    - dpkg -i tmp/bigdft-suite_*.deb
     - cd tmp/psolver
     - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3" make check
 
 bigdft-cubic:
   stage: check
   script:
+    - dpkg -i tmp/bigdft-suite_*.deb
     - cd tmp/bigdft/tests/DFT/cubic
 # LD_LIBRARY_PATH is for libbabel.so
-    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp/install/lib CHECK_MODE=short make check
+    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib CHECK_MODE=short make check
   artifacts:
     when: always
     paths:
@@ -74,9 +88,10 @@ bigdft-cubic:
 bigdft-overDFT:
   stage: check
   script:
+    - dpkg -i tmp/bigdft-suite_*.deb
     - cd tmp/bigdft/tests/overDFT
 # LD_LIBRARY_PATH is for libbabel.so
-    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp/install/lib CHECK_MODE=short make check
+    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib CHECK_MODE=short make check
   artifacts:
     when: always
     paths:
@@ -85,9 +100,10 @@ bigdft-overDFT:
 bigdft-linear-minimal:
   stage: check
   script:
+    - dpkg -i tmp/bigdft-suite_*.deb
     - cd tmp/bigdft/tests/DFT/linear
 # LD_LIBRARY_PATH is for libbabel.so
-    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp/install/lib CHECK_MODE=custom make check checkonly_that="base periodic surface"
+    - OMPI_MCA_btl_vader_single_copy_mechanism=none OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib CHECK_MODE=custom make check checkonly_that="base periodic surface"
   artifacts:
     when: always
     paths:
@@ -96,9 +112,10 @@ bigdft-linear-minimal:
 bigdft-linear-multipoles:
   stage: check
   script:
+    - dpkg -i tmp/bigdft-suite_*.deb
     - cd tmp/bigdft/tests/DFT/linear
 # LD_LIBRARY_PATH is for libbabel.so
-    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp/install/lib CHECK_MODE=custom make check checkonly_that="multipoles H2Omultipoles"
+    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib CHECK_MODE=custom make check checkonly_that="multipoles H2Omultipoles"
   artifacts:
     when: always
     paths:
@@ -107,9 +124,10 @@ bigdft-linear-multipoles:
 bigdft-linear-extended:
   stage: check
   script:
+    - dpkg -i tmp/bigdft-suite_*.deb
     - cd tmp/bigdft/tests/DFT/linear
 # LD_LIBRARY_PATH is for libbabel.so
-    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp/install/lib CHECK_MODE=custom make check checkonly_that="directmin cdft rotatesmall verysparse"
+    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib CHECK_MODE=custom make check checkonly_that="directmin cdft rotatesmall verysparse"
   artifacts:
     when: always
     paths:

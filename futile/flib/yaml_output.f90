@@ -2116,7 +2116,7 @@ contains
     if (.not. associated(dict)) then
        call scalar('null')
     else if (associated(dict%child)) then
-       call yaml_dict_level_dump(dict%child)
+       call yaml_dict_dump_(dict%child)
     else
        call scalar(dict_value(dict))
     end if
@@ -2155,6 +2155,7 @@ contains
 
     end function switch_flow
 
+
     recursive subroutine yaml_dict_dump_(dict)
       implicit none
       type(dictionary), pointer, intent(in) :: dict
@@ -2168,57 +2169,29 @@ contains
             !use flowrite in the case of the last level if no flow option is forced
             if (switch_flow(dict)) flowrite=.true.
             call open_seq(dict_key(dict))
-            call yaml_dict_level_dump(dict%child)
+            call yaml_dict_dump_(dict%child)
             call close_seq()
             !restoe normal flowriting if it has been changed before
             if (switch_flow(dict)) flowrite=.false.
          else
             if (dict_item(dict) >= 0) then
-               call yaml_dict_level_dump(dict%child)
+               call yaml_dict_dump_(dict%child)
             else
                call open_map(dict_key(dict))
-               call yaml_dict_level_dump(dict%child)
+               call yaml_dict_dump_(dict%child)
                call close_map()
             end if
          end if
       else
-        call yaml_dict_leaf_dump(dict)
-         !if (dict_item(dict) >= 0) then
-          !  call sequence(val=dict_value(dict))
-         !else
-        !    call map(dict_key(dict),dict_value(dict))
-         !end if
+         if (dict_item(dict) >= 0) then
+            call sequence(val=dict_value(dict))
+         else
+            call map(dict_key(dict),dict_value(dict))
+         end if
       end if
-      !call yaml_dict_dump_(dict_next(dict))
+      call yaml_dict_dump_(dict_next(dict))
 
     end subroutine yaml_dict_dump_
-
-    recursive subroutine yaml_dict_level_dump(dict)
-      implicit none
-      type(dictionary), pointer :: dict
-      !local variables
-      type(dictionary), pointer :: iter
-
-      iter => dict
-      do while(associated(iter))
-        call yaml_dict_dump_(iter)
-        iter => dict_next(iter)
-      end do
-    end subroutine yaml_dict_level_dump
-
-    subroutine yaml_dict_leaf_dump(dict)
-      implicit none
-      type(dictionary), pointer :: dict
-
-      if (.not. associated(dict)) return
-
-      if (dict_item(dict) >= 0) then
-         call sequence(val=dict_value(dict))
-      else
-         call map(dict_key(dict),dict_value(dict))
-      end if
-
-    end subroutine yaml_dict_leaf_dump
 
 
     subroutine scalar(val)

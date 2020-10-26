@@ -18,7 +18,7 @@
   <repository type="git" name="simgrid-dev" href="https://framagit.org/"/>
   <repository type="tarball" name="ntpoly" href="https://github.com/william-dawson/NTPoly/archive/"/>
   <repository type="tarball" name="openbabel" href="https://github.com/openbabel/openbabel/archive/"/>
-  <repository type="tarball" name="eigen3" href="http://bitbucket.org/eigen/eigen/get/"/>
+  <repository type="tarball" name="eigen3" href="https://gitlab.com/libeigen/eigen/-/archive/"/>
   <repository type="tarball" name="rdkit" href="https://github.com/rdkit/rdkit/archive/"/>
   <repository type="tarball" name="boost" href="https://dl.bintray.com/boostorg/release/1.72.0/source/"/>
   <repository type="tarball" name="biopython" href="http://biopython.org/DIST/"/>
@@ -83,6 +83,15 @@
     <branch repo="sphinx" module="sphinx-multibuild" revision="1.2.0" />
     <dependencies>
       <dep package="sphinx-fortran"/>
+    </dependencies>
+  </distutils>
+
+  <distutils id="PyFUTILE">
+    <branch repo="local" module="futile-1.8.tar.gz" version="1.8.0" checkoutdir="futile" source-subdir="futile/src/python/" />
+    <dependencies>
+      <if condition-set="testing">
+        <dep package="PyYAML"/>
+      </if>
     </dependencies>
   </distutils>
 

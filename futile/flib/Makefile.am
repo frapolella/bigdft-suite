@@ -13,8 +13,8 @@ if CC_AUTOBUILD_DYNAMIC_LIBS
 fmalloc_dynlib = $(fmalloc_dynamic_library)
 fmalloc_linklib = $(fmalloc_library_soname)
 else
-fmalloc_dynlib = 
-fmalloc_linklib = 
+fmalloc_dynlib =
+fmalloc_linklib =
 endif
 
 fmalloc_dynamic_library = libfmalloc-1.so.@FUTILE_MINOR_VERSION@.0.@FUTILE_MICRO_VERSION@
@@ -35,7 +35,7 @@ $(fmalloc_library_soname): $(fmalloc_dynamic_library)
 	ln -fs $^ $@
 	ln -fs $@ libfmalloc-1.so
 
-install-data-hook: 
+install-data-hook:
 	if test -n "$(fmalloc_dynlib)" ; then \
 	cd $(DESTDIR)$(dynlibdir); \
 	chmod a+x $(fmalloc_dynamic_library); \
@@ -45,7 +45,7 @@ install-data-hook:
 
 if USE_CUDA_GPU
 CUDA_PROF = nvtx_fake.f90 #nvtx.f90
-CUDA_MODS = 
+CUDA_MODS =
 NVTX_DEP = nvtx_fake.o #nvtx.o
 CUDA_SOURCES = cudall.cu
 else
@@ -95,7 +95,7 @@ libflib_a_SOURCES = utils.c utils.h utilsadd.c f_plugin.c malloc_repad.c \
 	razero.f90 getadd.f90 time.f90 f_bibliography.f90 f_iostream.f90 \
 	yaml_parser.c yaml_parse.f90 f_jmp.f90 f_regtests.f90 \
 	f_input_file.f90 randomData.f90 \
-	f_ternary.f90 f_objects.f90 fpython.f90 f_environment.f90 f_arrays.f90\
+	f_ternary.f90 f_objects.f90 fpython.f90 f_python_external.f90 f_environment.f90 f_arrays.f90\
 	$(flush_files) $(getarg_files) $(CUDA_PROF) $(SIMGRID_SHARED_SOURCE) $(CUDA_SOURCES)
 
 DYN_INCLUDES =  deallocate-inc.f90 allocate-inc.f90 \
@@ -189,7 +189,7 @@ SUFFIXES = .cu
 
 AM_FCFLAGS = -I. -I$(srcdir) -I$(top_builddir)/dicts @MPI_INCLUDE@
 AM_CFLAGS = -I$(top_srcdir)/dicts @LIB_YAML_CFLAGS@
-AM_CPPFLAGS = -I. -I$(top_builddir) -I@CUDA_PATH@/include/ 
+AM_CPPFLAGS = -I. -I$(top_builddir) -I@CUDA_PATH@/include/
 
 NVCC = @NVCC@
 NVCC_FLAGS = @NVCC_FLAGS@
@@ -221,8 +221,9 @@ razero.o: randomData.o
 f_arrays.o: dynamic_memory.o f_refcnts.o
 $(flush_object): yaml_output.o
 fpython.o: yaml_output.o f_objects.o
+f_python_external.o: fpython.o
 
-time.o: $(NOOMP_INCLUDES) dynamic_memory.o f_utils.o $(NVTX_DEP) f_jmp.o 
+time.o: $(NOOMP_INCLUDES) dynamic_memory.o f_utils.o $(NVTX_DEP) f_jmp.o
 
 f_jmp.o: dynamic_memory.o
 f_iostream.o: f_utils.o
