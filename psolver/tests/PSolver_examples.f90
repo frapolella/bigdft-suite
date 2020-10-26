@@ -33,31 +33,31 @@ program PSolver_examples
    character(len=2), parameter :: datacode = 'G'  !< @copydoc poisson_solver::coulomb_operator::datacode
    integer, dimension(3) :: ndims !< @copydoc poisson_solver::coulomb_operator::ndims
    real(8), dimension(3) :: hgrids !< @copydoc poisson_solver::coulomb_operator::hgrids
-   real(8), dimension(3) :: angdeg,angrad ! angles for non-othorhombic cell
+   real(8), dimension(3) :: angdeg,angrad ! angles for non-othorhombic cell 
    !> Set the method to solve the generalized Poisson equation. Allowed values:
    !! VAC -> standart vacuum solver of bigdft
    !! PCG -> preconditioned conjugate gradient
    !! PI  -> self-consistent approach
    !! L. Genovese, T. Deutsch, A. Neelov, S. Goedecker, and G. Beylkin, J. Chem.
    !! Phys. 125, 074105 (2006)
-   !! see G. Fisicaro, L. Genovese, O. Andreussi, N. Marzari, and S. Goedecker,
+   !! see G. Fisicaro, L. Genovese, O. Andreussi, N. Marzari, and S. Goedecker, 
    !! J. Chem. Phys. 144, 014103 (2016)
    character(len=4) :: PSol
    !> Set the approach to build up the dielectric cavity. Allowed values:
    !! soft-sphere -> soft-sphere cavity
    !! sccs -> charge-dependent cavity
    !! see G. Fisicaro, L. Genovese, O. Andreussi, S. Mandal, N. N. Nair, N.
-   !! Marzari, and S. Goedecker, J. Chem. Theory Comput. 13, 3829 (2017)
+   !! Marzari, and S. Goedecker, J. Chem. Theory Comput. 13, 3829 (2017) 
    character(len=11) :: cav
    logical :: usegpu
    !> Dummy box dimension takes equal in each direction
-   real(kind=8), parameter :: acell = 10.d0
+   real(kind=8), parameter :: acell = 10.d0 
    !> Dummy number of atoms to build the soft-sphere cavity
    integer :: nat = 1
    !> Dummy van der Waals radius for the atoms, only for the soft-sphere cavity.
-   real(kind=8), parameter :: rad_cav = 2.7d0
+   real(kind=8), parameter :: rad_cav = 2.7d0 
    !> Dummy extension for the transition region, only for the soft-sphere cavity.
-   real(kind=8) :: delta
+   real(kind=8) :: delta 
    !> Parameters for analytical input gaussian charge density
    real(kind=8), parameter :: a_gauss = 1.0d0,a2 = a_gauss**2
    !> local variables
@@ -72,7 +72,7 @@ program PSolver_examples
    real(kind=8), dimension(:,:,:,:), allocatable :: nabla_rho
    real(kind=8), dimension(:,:), allocatable :: depsdrho,dsurfdrho
    type(domain) :: dom
-
+ 
 !GPEx------------------------------------------------------------------------
 ! How to run:
 ! Please type "./PSolver_examples --help" to see all possible entries
@@ -126,7 +126,7 @@ program PSolver_examples
    hz=acell/real(n03,kind=8)
    hgrids=(/hx,hy,hz/)
 
-   ! Set the angles in radiant, taken from the input angdeg
+   ! Set the angles in radiant, taken from the input angdeg 
    alpha = angdeg(1)/180.0_f_double*pi
    beta  = angdeg(2)/180.0_f_double*pi
    gamma = angdeg(3)/180.0_f_double*pi
@@ -135,8 +135,8 @@ program PSolver_examples
    angrad(3) = angdeg(3)/180.0_f_double*pi
    ! Set the mesh type, which contains all informations of the simulation cell
    ! (i.e. number of grid points "ndims", box mesh "hgrids", metric for
-   ! non-orthorhombic, etc ...).
-   !mesh=cell_new(geocode,ndims,hgrids,alpha_bc=angrad(1),beta_ac=angrad(2),gamma_ab=angrad(3))
+   ! non-orthorhombic, etc ...).  
+   !mesh=cell_new(geocode,ndims,hgrids,alpha_bc=angrad(1),beta_ac=angrad(2),gamma_ab=angrad(3)) 
    dom=domain_new(units=ATOMIC_UNITS,bc=geocode_to_bc_enum(geocode),&
             alpha_bc=angrad(1),beta_ac=angrad(2),gamma_ab=angrad(3),acell=ndims*hgrids)
    mesh=cell_new(dom,ndims,hgrids)
@@ -209,12 +209,12 @@ program PSolver_examples
        call dict_set(dict_input//'environment'//'cavity','rigid')
       case('sccs')
        call dict_set(dict_input//'environment'//'cavity','sccs')
-      end select
+      end select     
       call dict_set(dict_input//'environment'//'gps_algorithm',PSol)
     end if
 ! If you want to modify input parameter for the PCG or PI methods, please charge
 ! these entries on the pkernel type:
-!     !> Order of accuracy for derivatives into ApplyLaplace subroutine = Total number
+!     !> Order of accuracy for derivatives into ApplyLaplace subroutine = Total number 
 !     !! of points at left and right of the x0 where we want to calculate the derivative.
 !     integer :: nord
 !     !> default set of radii for the rigid cavity
@@ -247,7 +247,7 @@ program PSolver_examples
 
 
 !GPEx------------------------------------------------------------------------
-! Here we build up a gaussian input charge density (density).
+! Here we build up a gaussian input charge density (density). 
 
    call test_functions_new2(mesh,acell,a_gauss,pkernel%mu,density,potential)
 
@@ -256,7 +256,7 @@ program PSolver_examples
 
 !GPEx------------------------------------------------------------------------
 ! Here we set up the poisson kernel (pkernel) for:
-!      1. vacuum calculations;
+!      1. vacuum calculations; 
 !      2. neutral solvent described by the soft-sphere model;
 !      3. neutral solvent described by the sccs charge-dependent model.
 
@@ -298,7 +298,7 @@ program PSolver_examples
      call f_free(cc_rho)
      call f_free(depsdrho)
      call f_free(dsurfdrho)
-    end select
+    end select  
 !    Use this line in case you want to gather the cavity vector pkernel%w%eps in
 !    a vector eps(i1,i2,i3) to be ploted (eps to be declared)
 !     call PS_gather(kernel=pkernel,src=pkernel%w%eps,dest=eps)
@@ -322,7 +322,7 @@ program PSolver_examples
 
 !   call H_potential('D',pkernel,density(1,1,pkernel%grid%istart+1),density(1,1,pkernel%grid%istart+1),&
 !        ehartree,offset,.false.)
-   call Electrostatic_Solver(pkernel,rhopot(1,1,min(pkernel%grid%istart+1,ndims(3))),energies)
+   call Electrostatic_Solver(pkernel,rhopot,energies)
    call PS_gather(src=density,grid=pkernel%grid,mpi_env=pkernel%mpi_env)
 
 !GPEx------------------------------------------------------------------------
@@ -346,7 +346,7 @@ program PSolver_examples
 
   call mpifinalize()
   call f_lib_finalize()
-
+  
 contains
 
   !>identify the options from command line
@@ -357,7 +357,7 @@ contains
     implicit none
     !> dictionary of the options of the run
     !! on entry, it contains the options for initializing
-    !! on exit, it contains in the key "BigDFT", a list of the
+    !! on exit, it contains in the key "BigDFT", a list of the 
     !! dictionaries of each of the run that the local instance of BigDFT
     !! code has to execute
     type(dictionary), pointer :: options
@@ -412,7 +412,7 @@ subroutine writeroutinePot(n01,n02,n03,ri,potential)
   integer :: i1,i2,i3,i1_max,i2_max,i3_max
   real(kind=8) :: max_val,fact
   re=f_malloc([n01,n02,n03,1],id='re')
-
+  
       max_val = 0.d0
       i1_max = 1
       i2_max = 1

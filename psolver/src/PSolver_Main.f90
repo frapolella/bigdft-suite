@@ -10,17 +10,17 @@
 !!    For the list of contributors, see ~/AUTHORS
 
 
-!> Calculate the electrostatic (Hartree) potential by solving the Poisson equation
+!> Calculate the electrostatic (Hartree) potential by solving the Poisson equation 
 !! @f$\nabla^2 V(x,y,z)=-4 \pi \rho(x,y,z)@f$
-!! from a given @f$\rho@f$,
-!! for different boundary conditions (free, surface, wire and periodic)
+!! from a given @f$\rho@f$, 
+!! for different boundary conditions (free, surface, wire and periodic) 
 !! an for different data distributions.
 !! For a nonvacuum calculation it solves the generalized Poisson equation
 !! @f$\nabla \cdot \epsilon( \textbf{r}) \nabla \phi(\textbf{r}) = -4 \pi \rho(\textbf{r})@f$.
 !! Following the boundary conditions, it applies the Poisson Kernel previously calculated.
-!!
+!!    
 !! @warning
-!!    The dimensions of the arrays must be compatible with geocode, datacode, nproc,
+!!    The dimensions of the arrays must be compatible with geocode, datacode, nproc, 
 !!    ixc and iproc. Since the arguments of these routines are indicated with the *, it
 !!    is IMPERATIVE to use the PS_dim4allocation routine for calculation arrays sizes.
 !!    Moreover, for the cases with the exchange and correlation the density must be initialised
@@ -48,8 +48,8 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
   !! can be also used to gather the distributed arrays for data processing or poltting purposes
   type(coulomb_operator), intent(inout) :: kernel
   !> on input, density of the (G)Pe. On output, electrostatic potential, possibly corrected with extra term in
-  !! the case of rho-dependent sccs cavity when the suitable variable of the options datatype is set.
-  !! The latter correction term is useful to define a KS DFT potential for the definition of the Hamiltonian out of
+  !! the case of rho-dependent sccs cavity when the suitable variable of the options datatype is set. 
+  !! The latter correction term is useful to define a KS DFT potential for the definition of the Hamiltonian out of 
   !! the Electrostatic environment defined from rho.
   !! The last dimension is either kernel%mesh%ndims(3) or kernel%grid%n3p, depending if kernel%opt%datacode is 'G' or 'D' respectively
   real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2),*), intent(inout) :: rhov
@@ -63,8 +63,8 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
   !! The treatment of the Poisson Equation is done with the sum of the two densities whereas the rho-dependent cavity and some components
   !! of the energies are calculated only with the input rho.
   real(dp), dimension(kernel%mesh%ndims(1), kernel%mesh%ndims(2), kernel%grid%n3p), intent(inout), optional, target :: rho_ion
-  !> Electrostatic Energy of the system given as @f$\int \rho \cdot V @f$, where @f$\rho@f$ and @f$V@f$ correspond to the
-  !! values of rhov array in input and output, respectively. This value is already reduced such that each of the
+  !> Electrostatic Energy of the system given as @f$\int \rho \cdot V @f$, where @f$\rho@f$ and @f$V@f$ correspond to the 
+  !! values of rhov array in input and output, respectively. This value is already reduced such that each of the 
   !! MPI tasks have the same value
   real(dp), intent(out), optional :: ehartree
   !local variables
@@ -123,7 +123,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
    end if
 
    poisson_boltzmann=.not. (kernel%method .hasattr. PS_PB_NONE_ENUM)
-
+  
 
    wrtmsg=.true.
   select case(kernel%opt%verbosity_level)
@@ -137,7 +137,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
   !in any case only master proc writes messages
   wrtmsg=wrtmsg .and. kernel%mpi_env%iproc==0 .and. kernel%mpi_env%igroup==0
 
-  !decide what to do
+  !decide what to do 
   sum_pi=present(pot_ion) .and. n23 > 0
   sum_ri=present(rho_ion) .and. n23 > 0
   build_c=(kernel%method .hasattr. PS_SCCS_ENUM) .and. kernel%opt%update_cavity
@@ -174,7 +174,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
      call yaml_map('MPI tasks',kernel%mpi_env%nproc,fmt='(i5)')
      if (cudasolver) call yaml_map('GPU acceleration',.true.)
   end if
-
+  
   !in the case of SC cavity, gather the full density and determine the depsdrho
   !here the if statement for the SC cavity should be put
   !print *,'method',trim(char(kernel%method)),associated(kernel%method%family),trim(char(kernel%method%family))
@@ -189,7 +189,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
      nabla_rho=f_malloc([kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),3],id='nabla_rho')
      depsdrho=f_malloc([n1,n23],id='depsdrho')
      dsurfdrho=f_malloc([n1,n23],id='dsurfdrho')
-     !useless for datacode= G
+     !useless for datacode= G 
      if (kernel%opt%datacode == 'D') then
         call PS_gather(rhov(1,1,i3s),kernel%grid,kernel%mpi_env,dest=rhopot_full)
      else
@@ -221,7 +221,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
      end if
      if (wrtmsg) call yaml_map('Summing up ionic density',.true.)
   end if
-
+   
   !inform about the quantity of charge "outside" the cavity
   if (kernel%method /= PS_VAC_ENUM) then
      call f_zero(norm_nonvac)
@@ -230,7 +230,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
      call PS_reduce(norm_nonvac,kernel%mpi_env)
      if (wrtmsg) call yaml_map('Integral of the density in the nonvacuum region',norm_nonvac)
   end if
-
+  
   !we need to reallocate the zf array with the right size when called with stress_tensor and gpu
   if(kernel%keepzf == 1) then
      if(kernel%igpu==1 .and. kernel%opt%calculate_strten) then !LG: what means that?
@@ -278,7 +278,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
         call Parallel_GPS(kernel,kernel%diel,kernel%arr, &
              cudasolver,kernel%opt%potential_integral,energs%strten,&
              wrtmsg,rho_pb,kernel%opt%use_input_guess,w,wzf)
-
+        
         call PB_iteration(n1,n23,i3s_pot_pb,kernel%PB_eta,kernel%cavity,rhov(1,1,i3s),kernel%arr%pot,kernel%diel%eps,&
              kernel%arr%rho_ions,rho_pb,res_PB)
         if (kernel%method == PS_PCG_ENUM) call f_memcpy(src=rho_pb,dest=w%PCG%res)
@@ -313,7 +313,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
              call yaml_map('Polarization charge calculated',.true.)
      end if
   end if
-
+     
 !!$  !here we should extract the information on the cavity
 !!$  !--------------------------------------
 !!$  ! Polarization charge, to be calculated on-demand
@@ -364,7 +364,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
 !!$     !here the harteee energy can be calculated and the ionic potential
 !!$       !added
 !!$       call finalize_hartree_results(is_vextra,cudasolver,kernel,&
-!!$          vextra_eff,&
+!!$          vextra_eff,& 
 !!$          kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
 !!$          kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
 !!$          rhov(1,1,i3s),kernel%w%pot(1,i23sd2),rhov(1,1,i3s),ehartreeLOC)
@@ -432,7 +432,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
      call f_free_ptr(kernel%arr%pot)
      nullify(kernel%arr%pot)
   end if
-
+  
   !gather the full result in the case of datacode = G
   if (kernel%opt%datacode == 'G') call PS_gather(rhov,kernel%grid,kernel%mpi_env)
 
@@ -466,7 +466,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
 !!     if (kernel%cavity%betaV*kernel%IntVol /= 0.0_gp) &
 !!          call yaml_map('Dispersion energy',kernel%cavity%betaV*kernel%IntVol)
 !!     if (energs%cavitation /= 0.0_gp) &
-!!          call yaml_map('Non-electrostatic energy',energs%cavitation)
+!!          call yaml_map('Non-eletrostatic energy',energs%cavitation)
 !!  end if
 
   ecavs=0.0_dp
@@ -475,14 +475,14 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
    ecavs(EREP_)=kernel%cavity%alphaS*kernel%diel%IntSur
    ecavs(EDIS_)=kernel%cavity%betaV*kernel%diel%IntVol
    call PS_reduce(ecavs,kernel%mpi_env)
-  end if
+  end if 
   if (wrtmsg) then
    if (any(ecavs /= 0.0_gp)) then
     call yaml_map('Cavitation energy',ecavs(ECAV_))
     call yaml_map('Repulsion energy',ecavs(EREP_))
     call yaml_map('Dispersion energy',ecavs(EDIS_))
      if (energs%cavitation /= 0.0_gp) &
-           call yaml_map('Non-electrostatic energy',energs%cavitation)
+           call yaml_map('Non-eletrostatic energy',energs%cavitation)
    end if
   end if
 
@@ -493,7 +493,7 @@ end subroutine Electrostatic_Solver
 
 
 !>Generalized Poisson Solver working with parallel data distribution.
-!!should not allocate memory as the memory handling is supposed to be done
+!!should not allocate memory as the memory handling is supposed to be done 
 !!outside. the only exception for the moment is represented by
 !! apply_kernel as the inner poisson solver still allocates heap memory.
 subroutine Parallel_GPS(kernel,diel,arr,cudasolver,offset,strten,wrtmsg,rho_dist,use_input_guess,w,wzf)
@@ -538,7 +538,7 @@ subroutine Parallel_GPS(kernel,diel,arr,cudasolver,offset,strten,wrtmsg,rho_dist
   !now switch the treatment according to the method used
   select case(trim(toa(kernel%method)))
   case('VAC')
-     !initalise to zero the zf array
+     !initalise to zero the zf array 
      !call f_zero(wzf)
      !core psolver routine
      call apply_kernel(cudasolver,kernel%mesh,kernel%grid,&
@@ -576,7 +576,7 @@ subroutine Parallel_GPS(kernel,diel,arr,cudasolver,offset,strten,wrtmsg,rho_dist
            end do
         end do
 
-        !initalise to zero the zf array
+        !initalise to zero the zf array 
         !call f_zero(wzf)
         call apply_kernel(cudasolver,kernel%mesh,kernel%grid,&
              kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
@@ -592,7 +592,7 @@ subroutine Parallel_GPS(kernel,diel,arr,cudasolver,offset,strten,wrtmsg,rho_dist
 
         rhores2=sqrt(rhores2/rpoints)
 
-        if (wrtmsg) then
+        if (wrtmsg) then 
            call yaml_newline()
            call yaml_sequence(advance='no')
            call EPS_iter_output(ip,0.0_dp,rhores2,0.0_dp,0.0_dp,0.0_dp)
@@ -617,18 +617,18 @@ subroutine Parallel_GPS(kernel,diel,arr,cudasolver,offset,strten,wrtmsg,rho_dist
   case('PCG')
      if (wrtmsg) then
         call yaml_newline()
-        call yaml_sequence_open('Embedded PSolver - Preconditioned Conjugate Gradient Method')
+        call yaml_sequence_open('Embedded PSolver, Preconditioned Conjugate Gradient Method')
      end if
 
      normb=dot(n1*n23,w%PCG%res(1,1),1,w%PCG%res(1,1),1)
      call PS_reduce(normb,kernel%mpi_env)
      normb=sqrt(normb/rpoints)
      normr=normb
-
+     
      iinit=1
      if (use_input_guess) then
       iinit=2
-
+ 
       !$omp parallel do default(shared) private(i1,i23,q)
       do i23=1,n23
          do i1=1,n1
@@ -639,7 +639,7 @@ subroutine Parallel_GPS(kernel,diel,arr,cudasolver,offset,strten,wrtmsg,rho_dist
          end do
       end do
       !$omp end parallel do
-
+ 
       call apply_kernel(cudasolver,kernel%mesh,kernel%grid,&
            kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
            kernel%inplane_mpi,w%PCG%z,offset,strten,wzf,.true.)
@@ -669,16 +669,16 @@ subroutine Parallel_GPS(kernel,diel,arr,cudasolver,offset,strten,wrtmsg,rho_dist
       call PS_reduce(normr,kernel%mpi_env)
       normr=sqrt(normr/rpoints)
       ratio=normr/normb
-
+ 
       if (wrtmsg) then
        call yaml_newline()
        call yaml_sequence(advance='no')
        call EPS_iter_output(1,0.0_dp,normr,0.0_dp,0.0_dp,0.0_dp)
       end if
       if (normr < kernel%minres) iinit=kernel%max_iter+10
-
+ 
       if (normr > no_ig_minres ) then
-
+ 
        !wipe out the IG information as it turned out to be useless
        !$omp parallel do default(shared) private(i1,i23)
        do i23=1,n23
@@ -688,7 +688,7 @@ subroutine Parallel_GPS(kernel,diel,arr,cudasolver,offset,strten,wrtmsg,rho_dist
           end do
        end do
        !$omp end parallel do
-
+ 
        iinit=1
        !call yaml_warning('Input guess not used due to residual norm > 1')
        if (kernel%mpi_env%iproc==0) &
@@ -718,7 +718,7 @@ subroutine Parallel_GPS(kernel,diel,arr,cudasolver,offset,strten,wrtmsg,rho_dist
 
      PCG_loop: do ip=iinit,kernel%max_iter
 
-        !initalise to zero the zf array
+        !initalise to zero the zf array 
         !call f_zero(wzf)
         !  Apply the Preconditioner
         call apply_kernel(cudasolver,kernel%mesh,kernel%grid,&
@@ -752,7 +752,7 @@ subroutine Parallel_GPS(kernel,diel,arr,cudasolver,offset,strten,wrtmsg,rho_dist
 
      if (wrtmsg) call yaml_sequence_close()
   end select
-  call f_timing(TCAT_PSOLV_COMPUT,'OF')
+  call f_timing(TCAT_PSOLV_COMPUT,'OF')  
 end subroutine Parallel_GPS
 
 subroutine H_potential(datacode,kernel,rhopot,pot_ion,eh,offset,sumpion,&
@@ -789,7 +789,7 @@ subroutine H_potential(datacode,kernel,rhopot,pot_ion,eh,offset,sumpion,&
    !! On output, it is the Hartree potential (and maybe also pot_ion)
    real(dp), dimension(*), intent(inout) :: rhopot
 
-   !> Additional external potential that is added to the output,
+   !> Additional external potential that is added to the output, 
    !! when the XC parameter ixc/=0 and sumpion=.true.
    !! When sumpion=.true., it is always provided in the distributed form,
    !! clearly without the overlapping terms which are needed only for the XC part
@@ -797,7 +797,7 @@ subroutine H_potential(datacode,kernel,rhopot,pot_ion,eh,offset,sumpion,&
 
    !> Optional argument to avoid output writings
    character(len=3), intent(in), optional :: quiet
-
+   
    !> Additional external density added to the input, regardless of the value of sumpion,
    !! without the overlapping terms which are needed only for the XC part
    real(dp), dimension(kernel%grid%m1,kernel%grid%m3*kernel%grid%n3p), intent(inout), optional :: rho_ion
@@ -1002,14 +1002,14 @@ subroutine PS_dump_coulomb_operator(kernel,prefix)
      end if
      call f_free(global_arr)
   end if
-
+  
 end subroutine PS_dump_coulomb_operator
 
-!> Calculate the dimensions needed for the allocation of the arrays
+!> Calculate the dimensions needed for the allocation of the arrays 
 !! related to the Poisson Solver
 !!
 !! @warning
-!!    The XC enlarging due to GGA part is not present for surfaces and
+!!    The XC enlarging due to GGA part is not present for surfaces and 
 !!    periodic boundary condition. This is related to the fact that the calculation of the
 !!    gradient and the White-Bird correction are not yet implemented for non-isolated systems
 !! @todo
@@ -1029,27 +1029,27 @@ subroutine PS_dim4allocation(geocode,datacode,iproc,nproc,n01,n02,n03,use_gradie
    logical, intent(in) :: use_gradient !< .true. if functional is using the gradient.
    logical, intent(in) :: use_wb_corr  !< .true. if functional is using WB corrections.
    integer, intent(in) :: igpu         !< Is GPU enabled ?
-   !> Third dimension of the density. For distributed data, it takes into account
+   !> Third dimension of the density. For distributed data, it takes into account 
    !! the enlarging needed for calculating the XC functionals.
-   !! For global data it is simply equal to n03.
+   !! For global data it is simply equal to n03. 
    !! When there are too many processes and there is no room for the density n3d=0
    integer, intent(out) :: n3d
-   !> Third dimension for the potential. The same as n3d, but without
+   !> Third dimension for the potential. The same as n3d, but without 
    !! taking into account the enlargment for the XC part. For non-GGA XC, n3p=n3d.
    integer, intent(out) :: n3p
-   !> Dimension of the pot_ion array, always with distributed data.
+   !> Dimension of the pot_ion array, always with distributed data. 
    !! For distributed data n3pi=n3p
    integer, intent(out) :: n3pi
-   !> Shift of the density that must be performed to enter in the
+   !> Shift of the density that must be performed to enter in the 
    !! non-overlapping region. Useful for recovering the values of the potential
    !! when using GGA XC functionals. If the density starts from rhopot(1,1,1),
-   !! the potential starts from rhopot(1,1,i3xcsh+1).
+   !! the potential starts from rhopot(1,1,i3xcsh+1). 
    !! For non-GGA XCs and for global distribution data i3xcsh=0
    integer, intent(out) :: i3xcsh
-   !> Starting point of the density effectively treated by each processor
+   !> Starting point of the density effectively treated by each processor 
    !! in the third direction.
    !! It takes into account also the XC enlarging. The array rhopot will correspond
-   !! To the planes of third coordinate from i3s to i3s+n3d-1.
+   !! To the planes of third coordinate from i3s to i3s+n3d-1. 
    !! The potential to the planes from i3s+i3xcsh to i3s+i3xcsh+n3p-1
    !! The array pot_ion to the planes from i3s+i3xcsh to i3s+i3xcsh+n3pi-1
    !! For global disposition i3s is equal to distributed case with i3xcsh=0.
@@ -1060,8 +1060,8 @@ subroutine PS_dim4allocation(geocode,datacode,iproc,nproc,n01,n02,n03,use_gradie
    type(FFT_metadata) :: grid
    integer :: istart,iend,nxc,nwb,nxt,nxcl,nxcr,nwbl,nwbr
    integer :: n3pr1,n3pr2
-
-
+   
+   
    !calculate the dimensions wrt the geocode
    select case(geocode)
    case('P')
@@ -1105,19 +1105,19 @@ subroutine PS_dim4allocation(geocode,datacode,iproc,nproc,n01,n02,n03,use_gradie
       !stop 'PS_dim4allocation: geometry code not admitted'
       call f_err_throw('Geometry code "'//geocode//'" not admitted in PS_dim4allocation')
    end select
-
+   
    !formal start and end of the slice
    istart=iproc*(grid%md2/nproc)
    iend=min((iproc+1)*grid%md2/nproc,grid%m2)
-
+ 
 !this second part of the routine is of interest only for the XC part to be in agreement with Hattree potential distribution
    select case(datacode)
    case('D')
       call xc_dimensions(geocode,use_gradient,use_wb_corr,istart,iend,grid%m2,nxc,nxcl,nxcr,nwbl,nwbr,i3s,i3xcsh)
-
+   
       nwb=nxcl+nxc+nxcr-2
       nxt=nwbr+nwb+nwbl
-
+   
       n3p=nxc
       n3d=nxt
       n3pi=n3p
@@ -1142,10 +1142,10 @@ END SUBROUTINE PS_dim4allocation
 !> Calculate the dimensions to be used for the XC part, taking into account also
 !! the White-bird correction which should be made for some GGA functionals
 !!dimension for exchange-correlation (different in the global or distributed case)
-!!let us calculate the dimension of the portion of the rho array to be passed
+!!let us calculate the dimension of the portion of the rho array to be passed 
 !!to the xc routine
-!!this portion will depend on the need of calculating the gradient or not,
-!!and whether the White-Bird correction must be inserted or not
+!!this portion will depend on the need of calculating the gradient or not, 
+!!and whether the White-Bird correction must be inserted or not 
 !!(absent only in the LB ixc=13 case)
 !
 !!nxc is the effective part of the third dimension that is being processed
@@ -1164,11 +1164,11 @@ subroutine xc_dimensions(geocode,use_gradient,use_wb_corr,&
   character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
   logical, intent(in) :: use_gradient     !< .true. if functional is using the gradient.
   logical, intent(in) :: use_wb_corr      !< .true. if functional is using WB corrections.
-  integer, intent(in) :: istart,iend
+  integer, intent(in) :: istart,iend      
   integer, intent(in) :: m2               !< dimension to be parallelised
   integer, intent(out) :: nxc             !< size of the parallelised XC potential
   integer, intent(out) :: nxcl,nxcr       !< left and right buffers for calculating the WB correction after call drivexc
-  integer, intent(out) :: nwbl,nwbr       !< left and right buffers for calculating the gradient to pass to drivexc
+  integer, intent(out) :: nwbl,nwbr       !< left and right buffers for calculating the gradient to pass to drivexc    
   integer, intent(out) :: i3s             !< starting addres of the distributed dimension
   integer, intent(out) :: i3xcsh          !< shift to be applied to i3s for having the striting address of the potential
   !local variables
@@ -1215,7 +1215,7 @@ subroutine xc_dimensions(geocode,use_gradient,use_wb_corr,&
         end if
      !this case is also considered below
      !else if (geocode /= 'F' .and. use_gradient .and. nxc == m2) then
-     else
+     else 
         nwbl=0
         nwbr=0
         nxcl=1
@@ -1238,7 +1238,7 @@ END SUBROUTINE xc_dimensions
 !! convolution for the periodic system
 !!
 !! @warning
-!!    This four sets of dimensions are actually redundant (mi=n0i),
+!!    This four sets of dimensions are actually redundant (mi=n0i), 
 !!    due to the backward-compatibility
 !!    with the other geometries of the Poisson Solver.
 !!    The dimensions 2 and 3 are exchanged.
@@ -1287,7 +1287,7 @@ END SUBROUTINE P_FFT_dimensions
 !!    n3    the double of the first FFT even dimension greater than m3
 !!          (improved for the HalFFT procedure)
 !!
-!!    md1,md2     the n1,n2 dimensions.
+!!    md1,md2     the n1,n2 dimensions. 
 !!    md3         half of n3 dimension. They contain the real unpadded space,
 !!                which has been properly enlarged to be compatible with the FFT dimensions n_i.
 !!                md2 is further enlarged to be a multiple of nproc
@@ -1297,7 +1297,7 @@ END SUBROUTINE P_FFT_dimensions
 !!                enlarged to be a multiple of nproc
 !!
 !! @warning
-!!    This four sets of dimensions are actually redundant (mi=n0i),
+!!    This four sets of dimensions are actually redundant (mi=n0i), 
 !!    due to the backward-compatibility
 !!    with the Poisson Solver with other geometries.
 !!    Dimensions n02 and n03 were exchanged
@@ -1340,7 +1340,7 @@ END SUBROUTINE S_FFT_dimensions
 !!    n3    the double of the first FFT even dimension greater than m3
 !!          (improved for the HalFFT procedure)
 !!
-!!    md1,md2     the n1,n2 dimensions.
+!!    md1,md2     the n1,n2 dimensions. 
 !!    md3         half of n3 dimension. They contain the real unpadded space,
 !!                which has been properly enlarged to be compatible with the FFT dimensions n_i.
 !!                md2 is further enlarged to be a multiple of nproc
@@ -1350,7 +1350,7 @@ END SUBROUTINE S_FFT_dimensions
 !!                enlarged to be a multiple of nproc
 !!
 !! @warning
-!!    This four sets of dimensions are actually redundant (mi=n0i),
+!!    This four sets of dimensions are actually redundant (mi=n0i), 
 !!    due to the backward-compatibility
 !!    with the Poisson Solver with other geometries.
 !!    Dimensions n02 and n03 were exchanged

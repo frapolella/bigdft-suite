@@ -3,11 +3,11 @@
 !!
 !! @author
 !!    G. Fisicaro, L. Genovese (September 2015)
-!!    Copyright (C) 2002-2015 BigDFT group
+!!    Copyright (C) 2002-2015 BigDFT group 
 !!    This file is distributed under the terms of the
 !!    GNU General Public License, see ~/COPYING file
 !!    or http://www.gnu.org/copyleft/gpl.txt .
-!!    For the list of contributors, see ~/AUTHORS
+!!    For the list of contributors, see ~/AUTHORS 
 module PSbox
   use wrapper_MPI
   use PStypes, only: PSolver_energies, FFT_metadata
@@ -18,12 +18,12 @@ module PSbox
   interface PS_reduce
      module procedure reduce_scalar,reduce_array,reduce_energies
   end interface PS_reduce
-
+  
 
   public :: PS_reduce,PS_gather,PS_scatter
 
 contains
-
+   
 
   !>gather a distributed array to have a full array
   !!if only src is present this is assumed to be a full array
@@ -68,12 +68,12 @@ contains
     end if
   end subroutine PS_gather
 
-  !> reduce all the given information
+  !> reduce all the given information 
   !! MPI_SUM is applied in the case of unspecified op
   subroutine reduce_scalar(val,mpi_env,op)
     use f_enums
     implicit none
-    real(dp) :: val
+    real(dp), intent(inout) :: val
     type(mpi_environment), intent(in) :: mpi_env
     type(f_enumerator), intent(in), optional :: op !< operation to be done
     !local variables
@@ -84,7 +84,7 @@ contains
 
     if (mpi_env%nproc > 1) &
          call fmpi_allreduce(val,1,op=mpi_op,comm=mpi_env%mpi_comm)
-
+    
   end subroutine reduce_scalar
 
   subroutine reduce_array(val,mpi_env,op)
@@ -114,16 +114,16 @@ contains
     real(gp), dimension(energsize) :: vals
 
     if (mpi_env%nproc > 1) then
-       vals(1)   =e%hartree
-       vals(2)   =e%elec
-       vals(3)   =e%eVextra
+       vals(1)   =e%hartree   
+       vals(2)   =e%elec      
+       vals(3)   =e%eVextra   
        vals(4)   =e%cavitation
-       vals(5:10)=e%strten
+       vals(5:10)=e%strten     
        call PS_reduce(vals,mpi_env)
-       e%hartree   =vals(1)
-       e%elec      =vals(2)
-       e%eVextra   =vals(3)
-       e%cavitation=vals(4)
+       e%hartree   =vals(1)   
+       e%elec      =vals(2)   
+       e%eVextra   =vals(3)   
+       e%cavitation=vals(4)   
        e%strten    =vals(5:10)
     end if
 
@@ -139,7 +139,7 @@ contains
 
     call mpiscatterv(sendbuf=src,sendcounts=grid%counts,&
          displs=grid%displs,recvbuf=dest,comm=mpi_env%mpi_comm)
-
+    
   end subroutine PS_scatter
 
 !!$  !>read a field in a distributed way
