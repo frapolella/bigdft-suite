@@ -1,0 +1,9 @@
+dft: {hgrids: 0.4, ixc: PBE}
+lin_general: {check_multipoles: false, output_mat: 1}
+lin_kernel: {linear_method: NTPOLY}
+chess:
+  ntpoly:
+    threshold_density: 0
+    threshold_overlap: 0
+    convergence_density: 1e-20
+    convergence_overlap: 1e-20

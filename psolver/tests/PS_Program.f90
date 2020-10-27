@@ -255,7 +255,7 @@ program PSolver_Program
   !apply the Poisson Solver (case with distributed potential)
   call Electrostatic_Solver(karray,density(1,1,i3sd),ehartree=ehartree)
 
-  call PS_gather(density,karray)
+  call PS_gather(density,karray%grid,karray%mpi_env)
   !this has to be corrected with the volume element of mesh
   eexcu=sum(density)*karray%mesh%volume_element
   if (iproc==0) call yaml_map('potential integral',eexcu)

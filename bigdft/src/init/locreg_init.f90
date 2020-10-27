@@ -242,7 +242,7 @@ subroutine draw_locregs(nlr,hx,hy,hz,Llr)
   character(len=*), parameter :: subname='draw_locregs'
   character(len=4) :: message
   integer :: i1,i2,i3,ilr,nvctr_tot
-  logical, dimension(:,:,:), allocatable :: logrid_c,logrid_f
+  logical(f_byte), dimension(:,:,:), allocatable :: logrid_c,logrid_f
 
   !calculate total number
   nvctr_tot=0

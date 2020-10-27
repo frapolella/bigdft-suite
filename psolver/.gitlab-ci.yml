@@ -1,62 +1,43 @@
-image: ubuntu:latest
+include:
+ - project: 'l_sim/futile'
+   ref: devel
+   file: '.gitlab-ci-base.yml'
 
-before_script:
-  - apt update && apt -y install wget autoconf make pkg-config gfortran libblas3 liblapack3 libopenmpi2 libpython2.7 libyaml-0-2 python-numpy python-numpy-abi9 python-yaml libopenmpi-dev openssh-client libblas-dev liblapack-dev libopenbabel4v5
-  - wget l_sim.gitlab.io/futile/libfutile_1.8-1_amd64.deb
-  - dpkg -i libfutile_1.8-1_amd64.deb
-  - wget l_sim.gitlab.io/atlab/libatlab_1.0-1_amd64.deb
-  - dpkg -i libatlab_1.0-1_amd64.deb
-  - export OMPI_MCA_btl_vader_single_copy_mechanism=none 
+# this can be removed and inserted into a basic container in the future
+.container_updates: &container_updates
+  - apt update && apt -y install wget autoconf make pkg-config gfortran libblas3 liblapack3 libopenmpi3 libyaml-0-2 python-numpy python-numpy-abi9 python-yaml libopenmpi-dev openssh-client libblas-dev liblapack-dev libyaml-dev libpcre3-dev python-setuptools python-pytest python3-pip cython python3-yaml
+  - apt -y install nvidia-cuda-toolkit ocl-icd-opencl-dev
+  - pip3 install nbval
+
+.environment_variables: &environment_variables
+  - export DEBIAN_FRONTEND=noninteractive
+  - export OMPI_MCA_btl_vader_single_copy_mechanism=none
+
+default:
+  image: ubuntu:latest
+
+  before_script:
+    - *environment_variables
+    - *container_updates
+    - wget l_sim.gitlab.io/futile/libfutile_1.8-1_amd64.deb
+    - dpkg -i libfutile_1.8-1_amd64.deb
+    - wget l_sim.gitlab.io/atlab/libatlab_1.0-1_amd64.deb
+    - dpkg -i libatlab_1.0-1_amd64.deb
 
 stages:
   - build
   - package
   - deploy
 
-parallel:
+cuda:
   stage: build
   script:
     - autoreconf -fi
     - mkdir tmp
     - cd tmp/
-    - ../configure FC=mpif90 FCFLAGS="-g -O2 -fbounds-check -fopenmp -I/usr/include"
+    - ../configure FC=mpif90 FCFLAGS="-g -O2 -fbounds-check -fopenmp -I/usr/include" --enable-cuda-gpu NVCC_FLAGS="-O3 --compiler-options '-fno-strict-aliasing'"
     - make -j$(nproc)
-    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root" make check
 
-serial:
-  stage: build
-  script:
-    - autoreconf -fi
-    - mkdir tmp
-    - cd tmp/
-    - ../configure FCFLAGS="-g -O2 -fbounds-check -fopenmp -I/usr/include"
-    - make -j$(nproc)
-    - make dist-bzip2
-    - OMP_NUM_THREADS=2 make check
-  artifacts:
-    when: always
-    paths:
-      - "tmp/psolver*.tar.bz2"
-
-dynamic:
-  stage: build
-  script:
-    - autoreconf -fi
-    - mkdir tmp
-    - cd tmp/
-    - ../configure FC=mpif90 FCFLAGS="-g -O2 -fbounds-check -fopenmp -I/usr/include" --enable-dynamic-libraries
-    - make -j$(nproc)
-    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root" make check
-
-#sphinx:
-#  stage: build
-#  before_script:
-#    - apt update && apt -y install python-sphinx python-sphinx-bootstrap-theme
-#  script:
-#    - make -f Makefile-sphinx html
-#  artifacts:
-#    paths:
-#      - "build/html"
 doxygen:
   stage: build
   script:
@@ -71,25 +52,8 @@ doxygen:
     paths:
       - "tmp/doc/Doxygen/html"
 
-debian:
-  stage: package
-  script:
-    - tar -xf tmp/psolver*.tar.bz2
-    - cp tmp/psolver*.tar.bz2 $(echo $(ls tmp/psolver-*.tar.bz2) | sed "s;tmp/psolver-\(.*\).tar.bz2;psolver_\1.orig.tar.bz2;")
-    - cp -rp debian/ psolver-*
-    - cd psolver-*
-    - apt -y install debhelper fakeroot
-    - dpkg-buildpackage -rfakeroot
-  artifacts:
-    paths:
-      - "libpsolver*.deb"
 
 pages:
-  stage: deploy
-  script:
-    - mv tmp/doc/Doxygen/html ${CI_PROJECT_DIR}/public/
-    - mv tmp/psolver*.tar.bz2 ${CI_PROJECT_DIR}/public/
-    - mv libpsolver*.deb ${CI_PROJECT_DIR}/public/
-  artifacts:
-    paths:
-      - public
+  extends: .pages
+  after_script:
+    - mv tmp/doc/Doxygen/html ${CI_PROJECT_DIR}/public/doxygen

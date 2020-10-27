@@ -39,7 +39,7 @@ instr=os.environ.get('F_REGTEST_INSTRUCTIONS')
 if instr is None: quit()
 
 import yaml
-d_instr=yaml.load(instr)
+d_instr=yaml.load(instr, Loader=yaml.CLoader)
 
 def run_test(runs,out=None):
     first=True
@@ -67,11 +67,11 @@ base='python '+fldiff+' -t '+tols
 only=args.exclusive
 
 for test in d_instr:
-    label=test.keys()[0]
+    label=list(test.keys())[0]
     #print label
     #print only is not None,len(only[0]) > 0,label not in only,only
     if only is not None and len(only[0]) > 0 and label not in only: continue
-    specs=test.values()[0]
+    specs=list(test.values())[0]
     binary=specs.get('binary',label)
     output=specs.get('output',label+'.out.yaml')
     report=label+'.report.yaml'

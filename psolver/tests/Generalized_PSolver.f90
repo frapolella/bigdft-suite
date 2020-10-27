@@ -65,15 +65,15 @@ program GPS_3D
    !> Order of accuracy for derivatives into ApplyLaplace subroutine 
    !!= Total number of points at left and right of the x0 where we want to calculate the derivative.
    integer, parameter :: nord = 16
-   integer, dimension(3) :: ndims,ndimsc,ndimsf
-   real(8), dimension(3) :: hgrids,hgridsc,hgridsf,angdeg,angrad,v,dleps
+   integer, dimension(3) :: ndims,ndimsf
+   real(8), dimension(3) :: hgrids,angdeg,angrad,v,dleps
    real(kind=8), parameter :: a_gauss = 1.0d0,a2 = a_gauss**2
    real(kind=8), parameter :: thr = 1.0d-10
    !integer :: m1,m2,m3,md1,md2,md3,nd1,nd2,nd3,n1,n2,n3,
    integer :: itype_scf,n_cell,iproc,nproc,ixc,n01,n02,n03,ifx,ify,ifz
    integer, parameter :: FUNC_GAUSSIAN = 2
    real(kind=8) :: hx,hy,hz,hgrid,delta
-   real(kind=8) :: einit,IntSur,IntVol
+   real(kind=8) :: einit
    real(kind=8) :: ehartree,offset,epr,depsr,cc,kk,y,d
    real(kind=8) :: x1,x2,x3,fx,fy,fz,fx1,fy1,fz1,fx2,fy2,fz2,factor,ax,ay,az,bx,by,bz,length,r2,dd
    real(kind=8), dimension(:,:,:,:), allocatable :: density,rhopot,rvApp
@@ -447,7 +447,7 @@ program GPS_3D
   case(2,3,4)
       call H_potential('D',pkernel,rhopot(1,1,pkernel%grid%istart+1,1),rhopot(1,1,pkernel%grid%istart+1,1),&
            ehartree,offset,.false.)
-      call PS_gather(src=rhopot,kernel=pkernel)
+      call PS_gather(src=rhopot,grid=pkernel%grid,mpi_env=pkernel%mpi_env)
   case(5)
       call Prec_conjugate_gradient(n01,n02,n03,nspden,iproc,hx,hy,hz,rhopot,density,&
            eps,nord,pkernel,potential,corr,oneosqrteps,offset,geocode,&
@@ -558,8 +558,6 @@ program GPS_3D
 ! is a way to test also these last finite difference filters from psolver.
 ! It needs n=200 to get an accuracy=1e-8.
 
- IntSur=0.d0
- IntVol=0.d0
  length=0.d0
  ifx=0
  ify=0
@@ -778,13 +776,13 @@ program GPS_3D
 
  !all process calculate the correct slice of dsurftho
  call rebuild_cavity_from_rho(rho,nabla_eps,oneosqrteps,potential,oneoeps,&
-      corr(1,1,pkernel%grid%istart+1),pot_ion(1,1,pkernel%grid%istart+1),pkernel,IntSur,IntVol)
+      corr(1,1,pkernel%grid%istart+1),pot_ion(1,1,pkernel%grid%istart+1),pkernel)
 
-  call PS_reduce(IntSur,pkernel)
-  call PS_reduce(IntVol,pkernel)
+  call PS_reduce(pkernel%diel%IntSur,pkernel%mpi_env)
+  call PS_reduce(pkernel%diel%IntVol,pkernel%mpi_env)
   if (iproc ==0) then
-   call yaml_map('IntSur sccs cavity',IntSur)
-   call yaml_map('IntVol sccs cavity',IntVol)
+   call yaml_map('IntSur sccs cavity',pkernel%diel%IntSur)
+   call yaml_map('IntVol sccs cavity',pkernel%diel%IntVol)
   end if
 
   if (iproc==0) then
@@ -799,7 +797,7 @@ program GPS_3D
    call yaml_mapping_close()
   end if
 
-  call PS_gather(corr,pkernel)
+  call PS_gather(corr,pkernel%grid,pkernel%mpi_env)
   if (iproc==0) then
    call yaml_mapping_open('Comparison depsdrho analytical and from rebuild_cavity_from_rho')
    call writeroutinePot(n01,n02,n03,1,depsdrho,0,corr)
@@ -807,7 +805,7 @@ program GPS_3D
   end if
   !the array pot_ion is communicated and filled with all the slices of the
   !processors
-  call PS_gather(pot_ion,pkernel)
+  call PS_gather(pot_ion,pkernel%grid,pkernel%mpi_env)
   if (iproc==0) then
    call yaml_mapping_open('Comparison dsurfdrho analytical and from rebuild_cavity_from_rho')
    call writeroutinePot(n01,n02,n03,1,dsurfdrho,0,pot_ion)
@@ -840,16 +838,12 @@ program GPS_3D
       call f_close(unt)
     end if
 
-  IntSur=0.d0 
-  IntVol=0.d0
-  call f_zero(pkernel%IntSur)
-  call f_zero(pkernel%IntVol) 
   call pkernel_set_epsilon(pkernel,nat=nat,rxyz=rxyz,radii=radii)
-  call PS_reduce(pkernel%IntSur,pkernel)
-  call PS_reduce(pkernel%IntVol,pkernel)
+  call PS_reduce(pkernel%diel%IntSur,pkernel%mpi_env)
+  call PS_reduce(pkernel%diel%IntVol,pkernel%mpi_env)
   if (iproc ==0) then
-   call yaml_map('IntSur soft-sphere cavity',pkernel%IntSur)
-   call yaml_map('IntVol soft-sphere cavity',pkernel%IntVol)
+   call yaml_map('IntSur soft-sphere cavity',pkernel%diel%IntSur)
+   call yaml_map('IntVol soft-sphere cavity',pkernel%diel%IntVol)
   end if
 
   call pkernel_free(pkernel)
@@ -3105,7 +3099,7 @@ subroutine Poisson_Boltzmann_good(n01,n02,n03,nspden,iproc,b,eps,pkernel,potenti
         !pkernel%opt%use_input_guess=.true.
         call H_potential('D',pkernel,r(1,1,pkernel%grid%istart+1,1),r(1,1,pkernel%grid%istart+1,1),&
              ehartree,offset,.false.)
-        call PS_gather(r,pkernel)
+        call PS_gather(r,pkernel%grid,pkernel%mpi_env)
         call f_memcpy(src=r,dest=x)
 
         !-------------------------------------------------------------------------------------

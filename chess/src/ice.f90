@@ -727,9 +727,7 @@ module ice
           verbosity_ = 100
       end if
 
-      inv_ovrlp_matrixp_new = f_malloc((/inv_ovrlp_smat%smmm%nvctrp,ncalc/),id='inv_ovrlp_matrixp_new')
-      inv_ovrlp_matrixp_small_new = f_malloc((/inv_ovrlp_smat%smmm%nvctrp_mm,ncalc/),id='inv_ovrlp_matrixp_small_new')
-      hamscal_compr = sparsematrix_malloc(inv_ovrlp_smat, iaction=SPARSE_TASKGROUP, id='hamscal_compr')
+      !inv_ovrlp_matrixp_new = f_malloc((/inv_ovrlp_smat%smmm%nvctrp,ncalc/),id='inv_ovrlp_matrixp_new')
 
       if (present(ice_objx)) then
           ice_obj => ice_objx
@@ -782,6 +780,7 @@ module ice
       eval_multiplicator_total = 1.d0
 
 
+      hamscal_compr = sparsematrix_malloc(inv_ovrlp_smat, iaction=SPARSE_TASKGROUP, id='hamscal_compr')
       npl_min_fake = NPL_MIN !since intent(inout)
       accuracy_function = foe_data_get_real(ice_obj,"accuracy_function")
       accuracy_penalty = foe_data_get_real(ice_obj,"accuracy_penalty")
@@ -793,9 +792,11 @@ module ice
            ex=ex, scaling_factor_low=1.2_mp, scaling_factor_up=1.0_mp/1.2_mp, &
            eval_multiplicator=eval_multiplicator, eval_multiplicator_total=eval_multiplicator_total, &
            cc=cc, max_errorx=max_error)
+      call f_free(hamscal_compr)
 
 
 
+      inv_ovrlp_matrixp_small_new = f_malloc((/inv_ovrlp_smat%smmm%nvctrp_mm,ncalc/),id='inv_ovrlp_matrixp_small_new')
       spin_loop: do ispin=1,ovrlp_smat%nspin
           isshift=(ispin-1)*ovrlp_smat%nvctr
           ilshift=(ispin-1)*inv_ovrlp_smat%nvctr
@@ -819,8 +820,7 @@ module ice
 
 
       call f_free(inv_ovrlp_matrixp_small_new)
-      call f_free(inv_ovrlp_matrixp_new)
-      call f_free(hamscal_compr)
+      !call f_free(inv_ovrlp_matrixp_new)
       call f_free(max_error)
       call f_free(x_max_error)
       call f_free(mean_error)

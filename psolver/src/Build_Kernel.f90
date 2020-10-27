@@ -16,7 +16,7 @@
 subroutine Periodic_Kernel(n1,n2,n3,nker1,nker2,nker3,h1,h2,h3,itype_scf,karray,iproc,nproc,&
      !,mu0_screening,alpha,beta,gamma,
      n3pr2,n3pr1)
-  use Poisson_Solver, only: dp
+  use PSbase
   use memory_profiling
   use dynamic_memory
   implicit none
@@ -200,7 +200,7 @@ END SUBROUTINE Periodic_Kernel
 !> Calculate the Fourier transform
 !! Suppose the output symmetric and real
 subroutine fourtrans_isf(n,ftisf)
-  use Poisson_Solver, only: dp
+  use PSbase
   implicit none
   integer, intent(in) :: n
   real(dp), dimension(0:n), intent(out) :: ftisf
@@ -250,7 +250,7 @@ END SUBROUTINE fourtrans_isf
 
 !> Transform the wavelet filters
 subroutine fourtrans(p,htp)
-  use Poisson_Solver, only: dp
+  use PSbase
   implicit none
   real(dp), intent(in) :: p
   real(dp), intent(out) :: htp
@@ -278,7 +278,7 @@ END SUBROUTINE fourtrans
 !! SYNOPSIS
 subroutine Surfaces_Kernel(iproc,nproc,mpi_comm,inplane_comm,n1,n2,n3,m3,nker1,nker2,nker3,&
      mesh,itype_scf,karray,mu0_screening)!,alpha)!,beta,gamma)!,n3pr2,n3pr1)
-  use Poisson_Solver, only: dp
+  use PSbase
   use wrapper_mpi
   use dynamic_memory
   use f_utils, only: f_zero
@@ -732,7 +732,7 @@ END SUBROUTINE Surfaces_Kernel
 
 
 subroutine calculates_green_opt(n,n_scf,itype_scf,intorder,xval,yval,c,mu,hres,g_mu)
-  use Poisson_Solver, only: dp
+  use PSbase
   use memory_profiling
   use dynamic_memory
   implicit none
@@ -865,7 +865,7 @@ END SUBROUTINE calculates_green_opt
 
 
 subroutine calculates_green_opt_muzero(n,n_scf,intorder,xval,yval,c,hres,green)
-  use Poisson_Solver, only: dp
+  use PSbase
   implicit none
   integer, intent(in) :: n,n_scf,intorder
   real(dp), intent(in) :: hres
@@ -984,7 +984,7 @@ END SUBROUTINE indices
 !!    Different calculation of the gaussian times ISF integral, LG, Dec 2009
 subroutine Free_Kernel(n01,n02,n03,nfft1,nfft2,nfft3,n1k,n2k,n3k,&
      hx,hy,hz,itype_scf,iproc,nproc,karray,mu0_screening,n3pr2,n3pr1)
-  use Poisson_Solver, only: dp, gp
+  use PSbase
   use memory_profiling
   use dynamic_memory
   use f_utils, only: f_zero
@@ -1236,7 +1236,7 @@ END SUBROUTINE Free_Kernel
 
 
 subroutine gauconv_ffts(itype_scf,pgauss,hx,hy,hz,n1,n2,n3,nk1,nk2,nk3,n_range,fwork,fftwork,kffts)
-  use Poisson_Solver, only: dp
+  use PSbase
   use dynamic_memory
   !n(c) use module_fft_sg
   implicit none
@@ -1595,7 +1595,7 @@ END SUBROUTINE gauconv_ffts
 
 
 subroutine gauss_conv_scf(itype_scf,pgauss,hgrid,dx,n_range,n_scf,x_scf,y_scf,kernel_scf,work)
-  use Poisson_Solver, only: dp
+  use PSbase
   implicit none
   integer, intent(in) :: n_range,n_scf,itype_scf
   real(dp), intent(in) :: pgauss,hgrid,dx
@@ -1652,7 +1652,7 @@ END SUBROUTINE gauss_conv_scf
 
 
 subroutine inserthalf(n1,n3,lot,nfft,i1,zf,zw)
-  use Poisson_Solver, only: dp
+  use PSbase
   implicit none
   integer, intent(in) :: n1,n3,lot,nfft,i1
   real(dp), dimension(n1/2+1,n3/2+1), intent(in) :: zf
@@ -1678,7 +1678,7 @@ END SUBROUTINE inserthalf
 !> The conversion from d0 to dp type should be finished
 subroutine gequad(p,w,urange,drange,acc)
 
-   use Poisson_Solver, only: dp
+  use PSbase
    implicit none
 
    !Arguments
@@ -1875,7 +1875,7 @@ END SUBROUTINE gequad
 !> The conversion from d0 to dp type should be finished
 subroutine HighAcc_gequad(p,w,urange,drange,acc)
 
-   use Poisson_Solver, only: dp
+  use PSbase
    implicit none
 
    !Arguments
@@ -2243,7 +2243,7 @@ END SUBROUTINE HighAcc_gequad
 !! The periodic direction is z
 subroutine Wires_Kernel(iproc,nproc,n01,n02,n03,n1,n2,n3,nker1,nker2,nker3,h1,h2,h3,itype_scf,karray, &
                         mu0_screening)
-  use Poisson_Solver, only: dp
+  use PSbase
   use memory_profiling
   use dynamic_memory
   implicit none
@@ -2367,7 +2367,7 @@ END SUBROUTINE Wires_Kernel
 !> The conversion from d0 to dp type should be finished
 subroutine Yukawa_gequad(p,w,urange,drange,acc)
 
-  use Poisson_Solver, only: dp
+  use PSbase
   implicit none
 
 !Arguments

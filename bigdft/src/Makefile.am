@@ -53,7 +53,7 @@ bigdft_dynamic_library = libbigdft-1.so.@BIGDFT_MINOR_VERSION@.0.@BIGDFT_MICRO_V
 bigdft_soname_library = libbigdft-1.so.@BIGDFT_MINOR_VERSION@
 bigdft_deps += @LIB_BIGDFT_DEPS@
 bigdft_library += $(bigdft_soname_library) $(bigdft_deps)
-AM_LDFLAGS = @FC_RPATH@$(DESTDIR)$(dynlibdir) 
+AM_LDFLAGS = @FC_RPATH@$(DESTDIR)$(dynlibdir)
 else
 bigdft_dynamic_library =
 bigdft_soname_library =
@@ -66,7 +66,7 @@ if BUILD_BINARIES
 binaries_sources = bigdft memguess frequencies abscalc utilities
 local_binaries = test_forces
 scripts_sources = bigdft-tool
-sub_dirs_bin = tools tools/bader
+sub_dirs_bin = tools tools/bader tools/dftd3
 EXTRA_PROGRAMS = MDanalysis BigDFT2Wannier WaCo
 else
 binaries_sources =
@@ -258,7 +258,7 @@ install-data-hook:
 #obsolete dependency $(bin_PROGRAMS) $(noinst_PROGRAMS): libbigdft-1.a libdft_common.a
 
 #sources for abscalc exeutable, to be removed from libbigdft.a
-#abscalc_additional= 
+#abscalc_additional=
 
 bigdft_SOURCES = BigDFT.f90
 bigdft_LDADD = $(bigdft_library) @FC_EXPORTS@
@@ -281,7 +281,7 @@ WaCo_LDADD = $(bigdft_library)
 MDanalysis_SOURCES = distances.f90
 MDanalysis_LDADD = $(bigdft_library)
 
-abscalc_SOURCES = abscalc.f90 
+abscalc_SOURCES = abscalc.f90
 abscalc_LDADD = libabscalc.a $(bigdft_library)
 
 test_forces_SOURCES = test_forces.f90

@@ -62,7 +62,7 @@ coverage:
   script:
     - apt -y install lcov
     - autoreconf -fi
-    - ./configure FCFLAGS="-g -O0 --coverage -fopenmp -I/usr/include"
+    - ./configure FC=mpif90 FCFLAGS="-g -O0 --coverage -fopenmp -I/usr/include"
     - make -j$(nproc)
     - OMP_NUM_THREADS=2 make check
     - lcov ${COVERAGE_OPTIONS} -c -o report.info

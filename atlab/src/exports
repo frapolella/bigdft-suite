@@ -1,0 +1,12 @@
+BoxIterator:
+  file: Box
+  namespaces: &id001 [Atlab]
+Cell:
+  file: Box
+  namespaces: *id001
+Domain:
+  file: AtDomain
+  namespaces: [Atlab]
+box_iterator: {file: box.h}
+cell: {file: box.h}
+domain: {file: at_domain.h}

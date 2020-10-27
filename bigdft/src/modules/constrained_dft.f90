@@ -29,6 +29,7 @@ module constrained_dft
      integer, dimension(2) :: ifrag_charged ! make it allocatable eventually to allow for more charged fragments and spin
      integer :: nfrag_charged
      integer :: nit ! number of iterations for loop over V_c - eventually we might always want to make this 1
+     real(kind=8),dimension(:),pointer :: psit_c, psit_f ! ground state SFs
   end type cdft_data
 
   public :: nullify_cdft_data, cdft_data_allocate, cdft_data_free, cdft_data_init
@@ -60,15 +61,19 @@ contains
     !if (associated(cdft%weight_function)) call f_free_ptr(cdft%weight_function)
     call deallocate_sparse_matrix(cdft%weight_matrix)
     call deallocate_matrices(cdft%weight_matrix_)
+    call f_free_ptr(cdft%psit_c)
+    call f_free_ptr(cdft%psit_f)
     call nullify_cdft_data(cdft)
   end subroutine cdft_data_free
 
-  subroutine cdft_data_allocate(cdft,ham)
+  subroutine cdft_data_allocate(cdft,ham,collcom)
     use sparsematrix_base, only: sparse_matrix, sparsematrix_malloc_ptr, &
          SPARSE_FULL, assignment(=),copy_sparse_matrix
+    use communications_base, only: comms_linear
     implicit none
     type(cdft_data), intent(inout) :: cdft
     type(sparse_matrix), intent(in) :: ham
+    type(comms_linear), intent(in) :: collcom
 
     character(len=200), parameter :: subname='cdft_data_allocate'
     !!integer :: istat
@@ -79,6 +84,9 @@ contains
     !cdft%weight_matrix_%matrix_compr=f_malloc_ptr(cdft%weight_matrix%nvctr,id='cdft%weight_matrix%matrix_compr')
     cdft%weight_matrix_%matrix_compr=sparsematrix_malloc_ptr(cdft%weight_matrix,iaction=SPARSE_FULL, &
                                                              id='cdft%weight_matrix%matrix_compr')
+    cdft%psit_c = f_malloc_ptr(collcom%ndimind_c,id='cdft%psit_c')
+    cdft%psit_f = f_malloc_ptr(7*collcom%ndimind_f,id='cdft%psit_f')
+
     call f_release_routine()
 
   end subroutine cdft_data_allocate
