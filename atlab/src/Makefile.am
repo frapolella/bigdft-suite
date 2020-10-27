@@ -44,7 +44,9 @@ EXTRA_DIST= openbabel.cpp FiniteDiffCorff.inc
 
 f_functions.o: numerics.o box.o FiniteDiffCorff.inc
 harmonics.o: numerics.o box.o
-box.o box_bind.o at_domain_bind.o iobox_bind.f90: domain.o
+at_domain_bind.o: domain.o
+box.o box_bind.o: box.o domain.o
+iobox_bind.o: domain.o iobox.o
 domain.o: numerics.o
 mp_quadrature.o IObox.o IOetsf.o IOetsf_fake.o: box.o
 multipole.o: numerics.o box.o domain.o harmonics.o
