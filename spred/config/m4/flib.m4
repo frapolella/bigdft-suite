@@ -9,7 +9,7 @@
 #
 AC_DEFUN([AX_FLIB],
 [dnl test for flib
-AX_PACKAGE([FUTILE],[1.8],[-lfutile-1],[-lyaml -lrt],[],
+AX_PACKAGE([FUTILE],[1.9],[-lfutile-1],[-lyaml -lrt],[],
  	     [program main
      use yaml_parse
      use yaml_output
@@ -22,7 +22,7 @@ AX_PACKAGE([FUTILE],[1.8],[-lfutile-1],[-lyaml -lrt],[],
  	[call f_lib_initialize()
 ])
 if test $ax_have_FUTILE != "yes" ; then
-AX_PACKAGE([FUTILE],[1.8],[-lfutile-1],[-lyaml],[],
+AX_PACKAGE([FUTILE],[1.9],[-lfutile-1],[-lyaml],[],
  	     [program main
      use yaml_parse
      use yaml_output

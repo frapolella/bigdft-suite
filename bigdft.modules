@@ -87,7 +87,7 @@
   </distutils>
 
   <distutils id="PyFUTILE">
-    <branch repo="local" module="futile-1.8.tar.gz" version="1.8.0" checkoutdir="futile" source-subdir="futile/src/python/" />
+    <branch repo="local" module="futile-1.9.tar.gz" version="1.9.0" checkoutdir="futile" source-subdir="futile/src/python/" />
     <dependencies>
       <if condition-set="testing">
         <dep package="PyYAML"/>
@@ -161,7 +161,7 @@
   </autotools>
 
   <autotools id="futile" autogen-sh="autoreconf">
-    <branch repo="local" module="futile-1.8.tar.gz" version="1.8.0" checkoutdir="futile"/>
+    <branch repo="local" module="futile-1.9.tar.gz" version="1.9.0" checkoutdir="futile"/>
     <dependencies>
       <if condition-unset="no_upstream">
          <dep package="libyaml"/>
@@ -222,7 +222,7 @@
 
   <autotools id="bigdft" autogen-sh="autoreconf">
     <!--<branch repo="bigdft" module="bigdft" version="1.7.5"/>-->
-    <branch repo="local" module="bigdft-1.9.0.tar.gz" version="1.9.0" checkoutdir="bigdft"/>
+    <branch repo="local" module="bigdft-1.9.3.tar.gz" version="1.9.3" checkoutdir="bigdft"/>
     <dependencies>
       <dep package="futile"/>
       <dep package="atlab"/>
