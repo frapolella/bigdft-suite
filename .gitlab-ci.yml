@@ -12,6 +12,7 @@ stages:
 Basic:
   stage: build
   script:
+    - export JHBUILD_RUN_AS_ROOT="please do it"
     - ./Installer.py -y autogen
     - mkdir tmp
     - cd tmp/
