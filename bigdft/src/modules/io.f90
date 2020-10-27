@@ -2461,7 +2461,7 @@ module io
     subroutine plot_density(iproc,nproc,filename,at,rxyz,kernel,nspin,rho,ixyz0)
       use module_defs, only: gp,dp
       use module_base
-      use PStypes, only: coulomb_operator
+      use Poisson_Solver, only: coulomb_operator
       use IObox, only: dump_field
       use PSbox, only: PS_gather
       use module_atoms, only: atoms_data
