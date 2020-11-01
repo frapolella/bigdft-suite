@@ -14,13 +14,13 @@ Basic:
   script:
     - export DEBIAN_FRONTEND=noninteractive
     - apt update && apt -y install autoconf autotools-dev automake git build-essential libblas-dev liblapack-dev curl wget gfortran libyaml-dev python3-numpy python3-yaml libopenmpi-dev python3-setuptools python3-pytest python3-pip cython pkg-config nvidia-cuda-toolkit ocl-icd-opencl-dev debhelper fakeroot
-    - ./Installer.py -y autogen
+    - python3 ./Installer.py -y autogen
     - mkdir tmp
     - cd tmp/
-    - cp ../rcfiles/jhbuildrc jhbuildrc
+    #- cp ../rcfiles/jhbuildrc jhbuildrc #Installer takes care of this
     - echo 'prefix = "/opt/bigdft-suite"' >> jhbuildrc
-    - ../Installer.py -y -f jhbuildrc build
-    - ../bundler/jhbuild.py -f jhbuildrc dist --dist-only bigdft-suite
+    - python3 ../Installer.py -y -f jhbuildrc build
+    - python3 ../bundler/jhbuild.py -f ./buildrc dist --dist-only bigdft-suite
     - apt -y install debhelper fakeroot
     - tar -xf bigdft-suite.tar.gz
     - cp -rp ../debian bigdft-suite/
