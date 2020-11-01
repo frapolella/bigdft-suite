@@ -178,7 +178,7 @@
   </autotools>
 
   <autotools id="psolver" autogen-sh="autoreconf">
-    <branch repo="local" module="psolver-1.8.tar.gz" version="1.8.0" checkoutdir="psolver"/>
+    <branch repo="local" module="psolver-1.9.tar.gz" version="1.9.0" checkoutdir="psolver"/>
     <dependencies>
       <dep package="futile"/>
       <dep package="atlab"/>
