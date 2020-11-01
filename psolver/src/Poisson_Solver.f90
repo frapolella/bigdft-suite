@@ -147,10 +147,11 @@ module Poisson_Solver
    ! Calculate the allocation dimensions
    public :: PS_dim4allocation,PSolver_logo,ps_soft_PCM_forces
    ! Routine that creates the kernel
-   public :: pkernel_init, pkernel_set, pkernel_free, pkernel_set_epsilon, pkernel_allocate_cavity,pkernel_get_radius
+   public :: pkernel_init, pkernel_set, pkernel_free, pkernel_set_epsilon
+   public :: pkernel_allocate_cavity,pkernel_get_radius, pkernel_null
    public :: rebuild_cavity_from_rho
    ! Calculate the poisson solver
-   public :: H_potential,Electrostatic_Solver,PS_set_options
+   public :: H_potential,Electrostatic_Solver,PS_set_options,PS_get_GPU_setup
    public :: dp,gp,PS_dump_coulomb_operator, xc_dimensions
    ! To be moved to a legacy module ?
    public :: P_FFT_dimensions, S_FFT_dimensions, W_FFT_dimensions, F_FFT_dimensions
@@ -188,7 +189,7 @@ contains
     call yaml_map('Timestamp of this run',yaml_date_and_time_toa())
       call yaml_map('Root process Hostname',mpihostname())
   end subroutine PSolver_logo
- 
+
 
   include 'PSolver_Main.f90'
 

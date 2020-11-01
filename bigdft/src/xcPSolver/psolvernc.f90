@@ -3,18 +3,18 @@
 !!  @todo Should be remove from src/xcPSolver
 !!
 !! @copyright
-!!    Copyright (C) 2008-2013 BigDFT group 
+!!    Copyright (C) 2008-2013 BigDFT group
 !!    This file is distributed under the terms of the
 !!    GNU General Public License, see ~/COPYING file
 !!    or http://www.gnu.org/copyleft/gpl.txt .
-!!    For the list of contributors, see ~/AUTHORS 
+!!    For the list of contributors, see ~/AUTHORS
 
 
 !>    Calculate the Poisson equation @f$\nabla^2 V(x,y,z)=-4 \pi \rho(x,y,z)@f$
 !!    from a given @f$\rho@f$, for different boundary conditions an for different data distributions.
 !!    Following the boundary conditions, it applies the Poisson Kernel previously calculated.
 !! @warning
-!!    The dimensions of the arrays must be compatible with geocode, datacode, nproc, 
+!!    The dimensions of the arrays must be compatible with geocode, datacode, nproc,
 !!    ixc and iproc. Since the arguments of these routines are indicated with the *, it
 !!    is IMPERATIVE to use the PS_dim4allocation routine for calculation arrays sizes.
 !!    Moreover, for the cases with the exchange and correlation the density must be initialised
@@ -31,6 +31,7 @@ subroutine PSolver(dom,datacode,iproc,nproc,n01,n02,n03,xc,hgrids,&
   use yaml_output
   use box
   use Poisson_Solver, except_dp => dp, except_gp => gp
+  use PScore
   use module_interfaces, only: xc_energy
   use at_domain, only: domain,domain_geocode
   implicit none
@@ -46,14 +47,14 @@ subroutine PSolver(dom,datacode,iproc,nproc,n01,n02,n03,xc,hgrids,&
                                            !!  this value is ignored when ixc=0. In that case pot_ion is untouched
   integer, intent(in) :: iproc             !< Label of the process,from 0 to nproc-1
   integer, intent(in) :: nproc             !< Number of processors
-  integer, intent(in) :: n01,n02,n03       !< Global dimension in the three directions. They are the same no matter if the 
+  integer, intent(in) :: n01,n02,n03       !< Global dimension in the three directions. They are the same no matter if the
                                            !! datacode is in 'G' or in 'D' position.
-  type(xc_info), intent(in) :: xc               !< eXchange-Correlation code. Indicates the XC functional to be used 
-                                           !! for calculating XC energies and potential. 
+  type(xc_info), intent(in) :: xc               !< eXchange-Correlation code. Indicates the XC functional to be used
+                                           !! for calculating XC energies and potential.
                                            !! ixc=0 indicates that no XC terms are computed. The XC functional codes follow
                                            !! the ABINIT convention.
   integer, intent(in) :: nspin             !< Value of the spin-polarisation
-  real(gp), dimension(3), intent(in) :: hgrids         !< Grid spacings. For the isolated BC case for the moment they are supposed to 
+  real(gp), dimension(3), intent(in) :: hgrids         !< Grid spacings. For the isolated BC case for the moment they are supposed to
                                            !! be equal in the three directions
   real(dp), intent(in) :: offset           !< Value of the potential at the point 1,1,1 of the grid.
                                            !! To be used only in the periodic case, ignored for other boundary conditions.
@@ -63,17 +64,17 @@ subroutine PSolver(dom,datacode,iproc,nproc,n01,n02,n03,xc,hgrids,&
   real(gp), intent(out) :: eh,exc,vxc      !< Hartree energy, XC energy and integral of @f$\rho V_{xc}@f$ respectively
   real(dp), dimension(*), intent(inout) :: rhopot !< Main input/output array.
                                            !! On input, it represents the density values on the grid points
-                                           !! On output, it is the Hartree potential, namely the solution of the Poisson 
-                                           !! equation PLUS (when ixc/=0 sumpion=.true.) the XC potential 
-                                           !! PLUS (again for ixc/=0 and sumpion=.true.) the pot_ion array. 
+                                           !! On output, it is the Hartree potential, namely the solution of the Poisson
+                                           !! equation PLUS (when ixc/=0 sumpion=.true.) the XC potential
+                                           !! PLUS (again for ixc/=0 and sumpion=.true.) the pot_ion array.
                                            !! The output is non overlapping, in the sense that it does not
                                            !! consider the points that are related to gradient and WB calculation
-  real(wp), dimension(*), intent(inout) :: pot_ion !< Additional external potential that is added to the output, 
-                                           !! when the XC parameter ixc/=0 and sumpion=.true., otherwise it corresponds 
+  real(wp), dimension(*), intent(inout) :: pot_ion !< Additional external potential that is added to the output,
+                                           !! when the XC parameter ixc/=0 and sumpion=.true., otherwise it corresponds
                                            !! to the XC potential Vxc.
                                            !! When sumpion=.true., it is always provided in the distributed form,
                                            !! clearly without the overlapping terms which are needed only for the XC part
-                                           !! When sumpion=.false. it is the XC potential and therefore it has 
+                                           !! When sumpion=.false. it is the XC potential and therefore it has
                                            !! the same distribution of the data as the potential
                                            !! Ignored when ixc=0.
 !  character(len=3), intent(in), optional :: quiet
@@ -130,10 +131,10 @@ subroutine PSolver(dom,datacode,iproc,nproc,n01,n02,n03,xc,hgrids,&
      !         alpha_bc=alphat,beta_ac=betat,gamma_ab=gammat,acell=[n01,n02,n03]*hgrids)
      mesh=cell_new(dom,[n01,n02,n03],hgrids)
 
- 
+
   detg = 1.0_dp - dcos(alphat)**2 - dcos(betat)**2 - dcos(gammat)**2 + 2.0_dp*dcos(alphat)*dcos(betat)*dcos(gammat)
 
-  
+
   !calculate the dimensions wrt the geocode
   if (domain_geocode(dom) == 'P') then
      if (iproc==0 .and. wrtmsg) call PSolver_yaml('periodic BC',n01,n02,n03,nproc,xc%ixc)
@@ -169,12 +170,12 @@ subroutine PSolver(dom,datacode,iproc,nproc,n01,n02,n03,xc,hgrids,&
   zfionxc = f_malloc((/ md1, md3, md2/nproc, nspin /),id='zfionxc')
 
   !dimension for exchange-correlation (different in the global or distributed case)
-  !let us calculate the dimension of the portion of the rhopot array to be passed 
+  !let us calculate the dimension of the portion of the rhopot array to be passed
   !to the xc routine
-  !this portion will depend on the need of calculating the gradient or not, 
-  !and whether the White-Bird correction must be inserted or not 
+  !this portion will depend on the need of calculating the gradient or not,
+  !and whether the White-Bird correction must be inserted or not
   !(absent only in the LB ixc=13 case)
-  
+
   !nxc is the effective part of the third dimension that is being processed
   !nxt is the dimension of the part of rhopot that must be passed to the gradient routine
   !nwb is the dimension of the part of rhopot in the wb-postprocessing routine
@@ -227,10 +228,10 @@ subroutine PSolver(dom,datacode,iproc,nproc,n01,n02,n03,xc,hgrids,&
 !!  print *,'density must go from',min(istart+1,m2),'to',iend,'with n2/2=',n2/2
 !!  print *,'        it goes from',i3start+nwbl+nxcl-1,'to',i3start+nxc-1
 
-  if (istart+1 <= m2) then 
+  if (istart+1 <= m2) then
      if(datacode=='G' .and. &
           ((nspin==2 .and. nproc > 1) .or. i3start <=0 .or. i3start+nxt-1 > n03 )) then
-        !allocation of an auxiliary array for avoiding the shift 
+        !allocation of an auxiliary array for avoiding the shift
         call xc_energy(domain_geocode(dom),m1,m3,md1,md2,md3,nxc,nwb,nxt,nwbl,nwbr,nxcl,nxcr,&
              xc,hgrids(1),hgrids(2),hgrids(3),rhopot_G,pot_ion,sumpion,zf,zfionxc,&
              eexcuLOC,vexcuLOC,nproc,nspin)
@@ -273,14 +274,14 @@ subroutine PSolver(dom,datacode,iproc,nproc,n01,n02,n03,xc,hgrids,&
      vexcuLOC=0.0_dp
   end if
 
-  !this routine builds the values for each process of the potential (zf), multiplying by scal 
+  !this routine builds the values for each process of the potential (zf), multiplying by scal
   if(domain_geocode(dom) == 'P') then
      !no powers of hgrid because they are incorporated in the plane wave treatment
      scal=1.0_dp/real(n1*n2*n3,dp)
      !call P_PoissonSolver(n1,n2,n3,nd1,nd2,nd3,md1,md2,md3,nproc,iproc,karray,zf(1,1,1),&
      !     scal,hx,hy,hz,offset)
   else if (domain_geocode(dom) == 'S') then
-     !only one power of hgrid 
+     !only one power of hgrid
      !factor of -4*pi for the definition of the Poisson equation
      scal=-16.0_dp*atan(1.0_dp)*real(hgrids(2),dp)/real(n1*n2*n3,dp)
      !call S_PoissonSolver(n1,n2,n3,nd1,nd2,nd3,md1,md2,md3,nproc,iproc,karray,zf(1,1,1),&
@@ -291,14 +292,14 @@ subroutine PSolver(dom,datacode,iproc,nproc,n01,n02,n03,xc,hgrids,&
      !call F_PoissonSolver(n1,n2,n3,nd1,nd2,nd3,md1,md2,md3,nproc,iproc,karray,zf(1,1,1),&
      !     scal)!,hgrid)!,ehartreeLOC)
   else if (domain_geocode(dom) == 'W') then
-     !only one power of hgrid 
+     !only one power of hgrid
      !factor of -1/(2pi) already included in the kernel definition
      scal=-2.0_dp*hgrids(1)*hgrids(2)/real(n1*n2*n3,dp)
   end if
   !here the case ncplx/= 1 should be added
   call G_PoissonSolver(iproc,nproc,bigdft_mpi%mpi_comm,0,MPI_COMM_NULL,1,n1,n2,n3,nd1,nd2,nd3,md1,md2,md3,karray,zf(1,1,1),&
        scal,0.0_dp,mesh,offset,strten)
-    
+
   !the value of the shift depends on the distributed i/o or not
   if (datacode=='G') then
      i3xcsh=istart !beware on the fact that this is not what represents its name!!!
@@ -307,7 +308,7 @@ subroutine PSolver(dom,datacode,iproc,nproc,n01,n02,n03,xc,hgrids,&
      i3xcsh=nxcl+nwbl-1
      is_step=m1*m3*nxt
   end if
- 
+
   !if (iproc == 0) print *,'n03,nxt,nxc,geocode,datacode',n03,nxt,nxc,geocode,datacode
 
   ehartreeLOC=0.0_dp
@@ -490,9 +491,9 @@ END SUBROUTINE PSolver
 
 
 !> Transforms a generalized spin density into a pointwise collinear spin density which is
-!! then passed to the Poisson Solver (PSolver). 
+!! then passed to the Poisson Solver (PSolver).
 !! @warning
-!!    The dimensions of the arrays must be compatible with geocode, datacode, nproc, 
+!!    The dimensions of the arrays must be compatible with geocode, datacode, nproc,
 !!    ixc and iproc. Since the arguments of these routines are indicated with the *, it
 !!    is IMPERATIVE to use the PS_dim4allocation routine for calculation arrays sizes.
 !!    Moreover, for the cases with the exchange and correlation the density must be initialised
@@ -521,16 +522,16 @@ subroutine PSolverNC(dom,datacode,iproc,nproc,n01,n02,n03,n3d,xc,hgrids,&
                                            !!  this value is ignored when ixc=0. In that case pot_ion is untouched
   integer, intent(in) :: iproc             !< Label of the process,from 0 to nproc-1
   integer, intent(in) :: nproc             !< Number of processors
-  integer, intent(in) :: n01,n02,n03       !< Global dimension in the three directions. They are the same no matter if the 
+  integer, intent(in) :: n01,n02,n03       !< Global dimension in the three directions. They are the same no matter if the
                                            !! datacode is in 'G' or in 'D' position.
   integer, intent(in) :: n3d               !< Third dimension of the density. For distributed data, it takes into account
                                            !! When there are too many processes and there is no room for the density n3d=0.
-  type(xc_info), intent(in) :: xc               !< eXchange-Correlation code. Indicates the XC functional to be used 
-                                           !! for calculating XC energies and potential. 
+  type(xc_info), intent(in) :: xc               !< eXchange-Correlation code. Indicates the XC functional to be used
+                                           !! for calculating XC energies and potential.
                                            !! ixc=0 indicates that no XC terms are computed. The XC functional codes follow
                                            !! the ABINIT convention.
   integer, intent(in) :: nspin             !< Value of the spin-polarisation
-  real(gp), dimension(3), intent(in) :: hgrids         !< Grid spacings. For the isolated BC case for the moment they are supposed to 
+  real(gp), dimension(3), intent(in) :: hgrids         !< Grid spacings. For the isolated BC case for the moment they are supposed to
                                            !! be equal in the three directions
   real(dp), intent(in) :: offset           !< Value of the potential at the point 1,1,1 of the grid.
                                            !! To be used only in the periodic case, ignored for other boundary conditions.
@@ -540,17 +541,17 @@ subroutine PSolverNC(dom,datacode,iproc,nproc,n01,n02,n03,n3d,xc,hgrids,&
   real(gp), intent(out) :: eh,exc,vxc      !< Hartree energy, XC energy and integral of @f$\rho V_{xc}@f$ respectively
   real(dp), dimension(*), intent(inout) :: rhopot !< Main input/output array.
                                            !! On input, it represents the density values on the grid points
-                                           !! On output, it is the Hartree potential, namely the solution of the Poisson 
-                                           !! equation PLUS (when ixc/=0 sumpion=.true.) the XC potential 
-                                           !! PLUS (again for ixc/=0 and sumpion=.true.) the pot_ion array. 
+                                           !! On output, it is the Hartree potential, namely the solution of the Poisson
+                                           !! equation PLUS (when ixc/=0 sumpion=.true.) the XC potential
+                                           !! PLUS (again for ixc/=0 and sumpion=.true.) the pot_ion array.
                                            !! The output is non overlapping, in the sense that it does not
                                            !! consider the points that are related to gradient and WB calculation
-  real(wp), dimension(*), intent(inout) :: pot_ion !< Additional external potential that is added to the output, 
-                                           !! when the XC parameter ixc/=0 and sumpion=.true., otherwise it corresponds 
+  real(wp), dimension(*), intent(inout) :: pot_ion !< Additional external potential that is added to the output,
+                                           !! when the XC parameter ixc/=0 and sumpion=.true., otherwise it corresponds
                                            !! to the XC potential Vxc.
                                            !! When sumpion=.true., it is always provided in the distributed form,
                                            !! clearly without the overlapping terms which are needed only for the XC part
-                                           !! When sumpion=.false. it is the XC potential and therefore it has 
+                                           !! When sumpion=.false. it is the XC potential and therefore it has
                                            !! the same distribution of the data as the potential
                                            !! Ignored when ixc=0.
   !local variables
@@ -576,7 +577,7 @@ subroutine PSolverNC(dom,datacode,iproc,nproc,n01,n02,n03,n3d,xc,hgrids,&
 !stop
         call get_local_magnetization(n01*n02*n3d,rhopot,m_norm,rho_diag)
 !!$        idx=1
-!!$        offs=n01*n02*n3d 
+!!$        offs=n01*n02*n3d
 !!$        do i3=1,n3d
 !!$           do i2=1,n02
 !!$              do i1=1,n01
@@ -601,7 +602,7 @@ subroutine PSolverNC(dom,datacode,iproc,nproc,n01,n02,n03,n3d,xc,hgrids,&
         m_norm=0.0_dp
      end if
      !substitution of the calling routine
-     
+
      call PSolver(dom,datacode,iproc,nproc,n01,n02,n03,xc,&
           hgrids,&
           rho_diag,karray,pot_ion,eh,exc,vxc,offset,sumpion,2)
@@ -612,10 +613,10 @@ subroutine PSolverNC(dom,datacode,iproc,nproc,n01,n02,n03,n3d,xc,hgrids,&
      call get_spinorial_potential(n01*n02*n3d,rho_diag,m_norm,rhopot)
      !print *,'Psolver R',eh,exc,vxc
      !open(17)
-  
+
 !!$     idx=1
 !!$!rhodiag_to_rho
-!!$     offs=n01*n02*n3d 
+!!$     offs=n01*n02*n3d
 !!$     do i3=1,n3d
 !!$        do i2=1,n02
 !!$           do i1=1,n01

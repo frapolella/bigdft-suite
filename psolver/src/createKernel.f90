@@ -1124,7 +1124,7 @@ subroutine cuda_estimate_memory_needs(kernel, n, nproc_node, initCufftPlan, gpuP
      gpuPCGRed = .false.
  else
      !call yaml_comment("Memory on the GPU is sufficient for" // trim(yaml_toa(nproc_node)) // " processes/node")
-     initCufftPlan=.true.;
+     initCufftPlan=.true.
  end if
 
 call fmpi_barrier(comm=kernel%mpi_env%mpi_comm)

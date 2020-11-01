@@ -10,12 +10,13 @@
 
 !> Denspot initialization
 subroutine initialize_DFT_local_fields(denspot, ixc, nspden, alpha_hf)
-  use module_base
+  use module_base, only: get_verbose_level
   use module_dpbox, only: dpbox_null
   use module_types
   use module_xc
   use public_enums
   use PStypes
+  use Poisson_Solver
   implicit none
   type(DFT_local_fields), intent(inout) :: denspot
   integer, intent(in) :: ixc, nspden

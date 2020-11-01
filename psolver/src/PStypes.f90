@@ -20,7 +20,7 @@ module PStypes
   use box
   use dictionaries
   use workarrays
-  
+
   implicit none
 
   private
@@ -151,7 +151,7 @@ module PStypes
   public :: nullify_work_arrays, fft_metadata_null, free_FFT_metadata
   public :: new_F_grid, new_W_grid, new_S_grid, new_P_grid
   public :: PSolver_energies_null
-  public :: build_cavity_from_rho
+  public :: build_cavity_from_rho, epsilon_inner_cavity
   public :: PSolver_options_null,PS_input_dict
   public :: to_fft_grid, from_fft_grid
 
@@ -295,7 +295,7 @@ contains
     integer, intent(in) :: iproc, nproc
 
     integer :: istart, jend, jproc
-    
+
     !here the FFT_metadata routine can be filled
     g%istart = iproc * (g%md2 / nproc)
     g%iend = min((iproc+1) * g%md2 / nproc, g%m2)
@@ -715,41 +715,43 @@ contains
 !!!!!!
 
 
-!!$  subroutine epsilon_inner_cavity(pkernel,nat,rxyz,radii,delta,oxyz)
-!!$    use box
-!!$    use psolver_environment
-!!$    implicit none
-!!$    integer, intent(in) :: nat
-!!$    real(dp), intent(in) :: delta
-!!$    type(coulomb_operator), intent(inout) :: pkernel
-!!$    real(dp), dimension(nat), intent(in) :: radii
-!!$    real(dp), dimension(3,nat), intent(in) :: rxyz,oxyz
-!!$    !local variables
-!!$    integer :: iat
-!!$    real(dp) :: tt,d
-!!$    type(box_iterator) :: bit
-!!$
-!!$    bit=box_iter(pkernel%mesh,i3s=pkernel%grid%istart+1,n3p=pkernel%grid%n3p,origin=oxyz)
-!!$    do while(box_next_point(bit))
-!!$       !loop on atoms
-!!$       tt=1.0_dp
-!!$       do iat=1,nat
-!!$          !d=distance(bit%mesh,rxyz(1,iat),bit%rxyz)
-!!$          d=box_iter_distance(bit,rxyz(1,iat))
-!!$          tt=tt*epsl(d,radii(iat),delta)
-!!$       end do
-!!$       pkernel%w%epsinnersccs(bit%i,bit%i23+1)=1.0_dp-tt
-!!$    end do
-!!$
-!!$  end subroutine epsilon_inner_cavity
+  subroutine epsilon_inner_cavity(nat,rxyz,radii,delta,oxyz,mesh,grid,diel)
+    use box
+    use psolver_environment
+    implicit none
+    integer, intent(in) :: nat
+    real(dp), intent(in) :: delta
+    type(cell), intent(in) :: mesh
+    type(FFT_metadata), intent(in) :: grid
+    real(dp), dimension(nat), intent(in) :: radii
+    real(dp), dimension(3,nat), intent(in) :: rxyz,oxyz
+    type(dielectric_arrays), intent(inout) :: diel
+    !local variables
+    integer :: iat
+    real(dp) :: tt,d
+    type(box_iterator) :: bit
 
-  
-  
+    bit=box_iter(mesh,i3s=grid%istart+1,n3p=grid%n3p,origin=oxyz)
+    do while(box_next_point(bit))
+       !loop on atoms
+       tt=1.0_dp
+       do iat=1,nat
+          !d=distance(bit%mesh,rxyz(1,iat),bit%rxyz)
+          d=box_iter_distance(bit,rxyz(1,iat))
+          tt=tt*epsl(d,radii(iat),delta)
+       end do
+       diel%epsinnersccs(bit%i,bit%i23+1)=1.0_dp-tt
+    end do
+
+  end subroutine epsilon_inner_cavity
+
+
+
   !> Calculate four sets of dimension needed for the calculation of the
   !! convolution for the periodic system
   !!
   !! @warning
-  !!    This four sets of dimensions are actually redundant (mi=n0i), 
+  !!    This four sets of dimensions are actually redundant (mi=n0i),
   !!    due to the backward-compatibility
   !!    with the other geometries of the Poisson Solver.
   !!    The dimensions 2 and 3 are exchanged.
@@ -776,7 +778,7 @@ contains
     ! real space grid dimension (suitable for number of processors)
     l1=grid%m1
     l2=grid%m2
-    l3=grid%m3 
+    l3=grid%m3
 
     !initialize the n dimension to solve Cray compiler bug
     grid%n1=l1
@@ -813,7 +815,7 @@ contains
 
     !dimensions of the kernel, 1/8 of the total volume,
     !compatible with nproc
-    grid%nd1=grid%n1/2+1 
+    grid%nd1=grid%n1/2+1
     grid%nd2=grid%n2/2+1
     grid%nd3=grid%n3/2+1
 
@@ -837,7 +839,7 @@ contains
   !!    n3    the double of the first FFT even dimension greater than m3
   !!          (improved for the HalFFT procedure)
   !!
-  !!    md1,md2     the n1,n2 dimensions. 
+  !!    md1,md2     the n1,n2 dimensions.
   !!    md3         half of n3 dimension. They contain the real unpadded space,
   !!                which has been properly enlarged to be compatible with the FFT dimensions n_i.
   !!                md2 is further enlarged to be a multiple of nproc
@@ -847,7 +849,7 @@ contains
   !!                enlarged to be a multiple of nproc
   !!
   !! @warning
-  !!    This four sets of dimensions are actually redundant (mi=n0i), 
+  !!    This four sets of dimensions are actually redundant (mi=n0i),
   !!    due to the backward-compatibility
   !!    with the Poisson Solver with other geometries.
   !!    Dimensions n02 and n03 were exchanged
@@ -922,7 +924,7 @@ contains
 
     !dimensions of the kernel, 1/8 of the total volume,
     !compatible with nproc
-    !note: for non-orthorhombic cells the dimensions of the kernel 
+    !note: for non-orthorhombic cells the dimensions of the kernel
     !should become double either in nd1 or in nd2
 
     !these two dimensions are like that since they are even
@@ -952,7 +954,7 @@ contains
   !!    n3    the double of the first FFT even dimension greater than m3
   !!          (improved for the HalFFT procedure)
   !!
-  !!    md1,md2     the n1,n2 dimensions. 
+  !!    md1,md2     the n1,n2 dimensions.
   !!    md3         half of n3 dimension. They contain the real unpadded space,
   !!                which has been properly enlarged to be compatible with the FFT dimensions n_i.
   !!                md2 is further enlarged to be a multiple of nproc
@@ -962,7 +964,7 @@ contains
   !!                enlarged to be a multiple of nproc
   !!
   !! @warning
-  !!    This four sets of dimensions are actually redundant (mi=n0i), 
+  !!    This four sets of dimensions are actually redundant (mi=n0i),
   !!    due to the backward-compatibility
   !!    with the Poisson Solver with other geometries.
   !!    Dimensions n02 and n03 were exchanged
@@ -1145,7 +1147,7 @@ contains
     real(dp), dimension(grid%md1,grid%md3*2*(grid%md2/nproc)), intent(inout) :: zf
 
     integer :: n3delta, i1, i23, j3, j23
-    
+
     n3delta=grid%md3-grid%m3
     !$omp parallel do default(shared) private(i1,i23,j23,j3)
     do i23=1,grid%n3p*grid%m3
@@ -1166,7 +1168,7 @@ contains
     real(dp), dimension(grid%md1,grid%md3*2*(grid%md2/nproc)), intent(in) :: zf
 
     integer :: n3delta, i1, i23, j3, j23
-    
+
     n3delta=grid%md3-grid%m3
     !$omp parallel do default(shared) private(i1,i23,j23,j3)
     do i23=1,grid%n3p*grid%m3

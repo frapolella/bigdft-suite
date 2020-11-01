@@ -10,6 +10,7 @@ stages:
   - deploy
 
 Basic:
+  image: ubuntu:latest
   stage: build
   script:
     - export JHBUILD_RUN_AS_ROOT="please do it"

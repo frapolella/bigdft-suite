@@ -505,10 +505,10 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      end if
 
      ! LR: only allocate if we have enough memory to keep all 3 allocated all the time
-     ! first step: eliminate only S^-1 
+     ! first step: eliminate only S^-1
      do i=1,size(tmb%linmat%ovrlppowers_)
         tmb%linmat%ovrlppowers_(i) = matrices_null()
-        if (in%store_overlap_matrices) then 
+        if (in%store_overlap_matrices) then
             tmb%linmat%ovrlppowers_(i)%matrix_compr = &
                 sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(i)%matrix_compr')
         end if
@@ -1410,8 +1410,8 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      !!denspot%pot_work = f_malloc_ptr(n1i*n2i*n3i*in%nspin,id='denspot%pot_work')
      call full_local_potential(iproc,nproc,KSwfn%orbs,KSwfn%Lzd,0,&
           & denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work)
-     call PS_gather(denspot%rhov,denspot%pkernel,dest=denspot%pot_work,&
-          nsrc=in%nspin)
+     call PS_gather(denspot%rhov,denspot%pkernel%grid,denspot%pkernel%mpi_env,&
+          dest=denspot%pot_work,nsrc=in%nspin)
 
      call pkernel_free(denspot%pkernel)
 
@@ -2147,7 +2147,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
         if (denspot%pkernel%method .hasattr. 'rigid') then
            fpcm=f_malloc0(3*atoms%astruct%nat,id='fpcm')
            call ps_soft_PCM_forces(denspot%pkernel,fpcm)
-           call PS_reduce(fpcm,denspot%pkernel)
+           call PS_reduce(fpcm,denspot%pkernel%mpi_env)
            !call f_axpy(a=f_1,x=fpcm,y=fion)
            !fion=fion .plus. fpcm
            call axpy(3*atoms%astruct%nat,1.0_dp,fpcm(1),1,fion(1,1),1)
