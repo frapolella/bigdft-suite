@@ -19,10 +19,10 @@ Basic:
     - python3 ./Installer.py -y autogen
     - mkdir tmp
     - cd tmp/
-    #- cp ../rcfiles/jhbuildrc jhbuildrc #Installer takes care of this
+    - cp ../rcfiles/jhbuildrc jhbuildrc #Installer takes care of this
     - echo 'prefix = "/opt/bigdft-suite"' >> jhbuildrc
     - python3 ../Installer.py -y -f jhbuildrc build
-    - python3 ../bundler/jhbuild.py -f ./buildrc dist --dist-only bigdft-suite
+    - python3 ../bundler/jhbuild.py -f jhbuildrc dist --dist-only bigdft-suite
     - apt -y install debhelper fakeroot
     - tar -xf bigdft-suite.tar.gz
     - cp -rp ../debian bigdft-suite/
