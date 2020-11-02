@@ -821,11 +821,17 @@ class BigDFTool(object):
             kxs = serial_compute_puritybase(sfile.obj, kfile.obj)
             mmwrite(kxsfile, kxs)
 
-        kxsfile = join(_get_datadir(log), 'kxs.mtx')
+        kxsfile = join(_get_datadir(log), 'kxs_sparse.mtx')
 
-        kxs = self.derived_quantity(
-                  kxsfile, log, ['density_kernel_sparse', 'overlap_sparse'],
-                  generate_kxs)
+        try:
+            kxs = self.derived_quantity(
+                      kxsfile, log, ['density_kernel', 'overlap'],
+                      generate_kxs)
+        except FileNotFoundError:
+            kxs = self.derived_quantity(
+                      kxsfile, log,
+                      ['density_kernel_sparse', 'overlap_sparse'],
+                      generate_kxs)
 
         # validate the node and read the matrix
         kxs.validate()
@@ -874,6 +880,11 @@ class BigDFTool(object):
         newnode.requires(node, generator=generator)
         newnode.valid_if(more_recent_than_parents)
 
+        try:
+            node.validate()
+        except AttributeError:
+            raise FileNotFoundError()
+
         return newnode
 
     def ccs_node(self, log, matrixname):
@@ -916,11 +927,17 @@ class BigDFTool(object):
             sinvh = serial_compute_spillagebase(soutfile.obj, houtfile.obj)
             mmwrite(spillfile, sinvh)
 
-        spillfile = join(_get_datadir(log), 'sinvh.mtx')
+        spillfile = join(_get_datadir(log), 'sinvh_sparse.mtx')
 
-        sinvh = self.derived_quantity(spillfile, log,
-                                      ['hamiltonian_sparse', 'overlap_sparse'],
-                                      generate_sinvh)
+        try:
+            sinvh = self.derived_quantity(spillfile, log,
+                                          ['hamiltonian', 'overlap'],
+                                          generate_sinvh)
+        except FileNotFoundError:
+            sinvh = self.derived_quantity(spillfile, log,
+                                          ['hamiltonian_sparse',
+                                           'overlap_sparse'],
+                                          generate_sinvh)
 
         # validate the node and read the matrix
         sinvh.validate()

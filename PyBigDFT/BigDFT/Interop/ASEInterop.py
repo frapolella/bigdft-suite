@@ -138,7 +138,7 @@ class BigASECalculator(Calculator):
         """
         Create a BigDFT system from the atoms of this calculator.
         """
-        from BigDFT.Fragments import System
+        from BigDFT.Systems import System
 
         sys = System()
         sys["FRAG:0"] = ase_to_bigdft(self.atoms)
@@ -160,6 +160,8 @@ class BigASECalculator(Calculator):
 def _example():
     """Example of using ASE interoperability"""
     from BigDFT.IO import XYZReader
+    from BigDFT.Inputfiles import Inputfile
+    from BigDFT.Calculators import SystemCalculator
     from BigDFT.Fragments import Fragment
     from ase.calculators.lj import LennardJones
     from ase.units import Hartree
@@ -183,6 +185,14 @@ def _example():
     dyn = BFGS(asys)
     dyn.run(fmax=0.05)
     print(asys.get_potential_energy() / Hartree)
+
+    # We can also use BigDFT with ase.
+    inp = Inputfile()
+    inp.set_xc("PBE")
+    inp.set_hgrid(0.4)
+    code = SystemCalculator()
+    code.update_global_options()
+    print(ase_potential_energy(fsys, BigASECalculator(inp, code)))
 
 
 if __name__ == "__main__":

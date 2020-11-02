@@ -296,7 +296,7 @@ class System(MutableMapping):
             mp = logfile.electrostatic_multipoles
             lookup = self.compute_matching(mp["values"])
         except AttributeError:  # Try getting it from posinp
-            from s import Atom
+            from BigDFT.Atoms import Atom
             pos = logfile.log["posinp"]
             atlist = []
             for at in pos["positions"]:
