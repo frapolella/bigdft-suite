@@ -1,0 +1,12 @@
+; DO NOT EDIT (unless you know what you are doing)
+;
+; This subdirectory is a git "subrepo", and this file is maintained by the
+; git-subrepo command. See https://github.com/git-commands/git-subrepo#readme
+;
+[subrepo]
+	remote = git@gitlab.com:l_sim/bigdft-doc.git
+	branch = devel
+	commit = fb0f52c762e3a3ef515686bebaa56a622f9fd15a
+	method = merge
+	cmdver = 0.4.0
+	parent = 22efcff0befff4797b87817b640cfe4c01741180

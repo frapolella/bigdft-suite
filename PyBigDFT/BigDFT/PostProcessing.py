@@ -249,7 +249,6 @@ class BigDFTool(object):
             bo = bo[target]
 
             # In case nothing was found, we widen the search distance.
-            if len(bo) == 0:
                 distcut = infty
                 continue
 
