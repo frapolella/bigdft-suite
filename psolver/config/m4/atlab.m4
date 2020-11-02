@@ -17,4 +17,7 @@ AX_PACKAGE([ATLAB],[1.0],[-latlab-1],[$LIB_FUTILE_LIBS $LINALG_LIBS],[$LIB_FUTIL
   call f_multipoles_create(mp,2)
   end program],
   [call ISF_family()])
+if test $ax_have_ATLAB != "yes" ; then
+  AC_MSG_ERROR([Atlab library not found, cannot proceed.])
+fi
 ])
