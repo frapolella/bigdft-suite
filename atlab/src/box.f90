@@ -292,10 +292,10 @@ contains
          rbox(START_,i2)=min(rbox(START_,i2),oxyz(i2)-cutoff*fac(i2))
          rbox(END_,i2)  =max(rbox(END_,i2),oxyz(i2)+cutoff*fac(i2))
         end do
-        do i=1,3
-         if (rbox(START_,i) .lt. 0.0_gp) rbox(START_,i) = 0.0_gp
-         if (rbox(END_,i) .gt. mesh%hgrids(i)*(mesh%ndims(i)-1)) rbox(END_,i) = mesh%hgrids(i)*(mesh%ndims(i)-1)
-        end do
+        !do i=1,3
+        ! if (rbox(START_,i) .lt. 0.0_gp) rbox(START_,i) = 0.0_gp
+        ! if (rbox(END_,i) .gt. mesh%hgrids(i)*(mesh%ndims(i)-1)) rbox(END_,i) = mesh%hgrids(i)*(mesh%ndims(i)-1)
+        !end do
     end if
 
   end function cell_cutoff_extrema
