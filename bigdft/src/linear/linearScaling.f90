@@ -1423,8 +1423,8 @@ end if
   if (mod(input%lin%output_mat_format,10) /= MATRIX_FORMAT_NONE) then
       call timing(iproc,'write_matrices','ON')
       call write_linear_matrices(iproc,nproc,bigdft_mpi%mpi_comm,input%imethod_overlap,trim(input%dir_output),&
-           input%lin%output_mat_format,tmb,at,rxyz,norder_taylor, &
-           input%lin%calculate_onsite_overlap, write_SminusonehalfH=.false.,write_matmul=input%lin%output_matmul)
+           input%lin%output_mat_format,tmb,at,rxyz, max(norder_taylor, 1020), &
+           input%lin%calculate_onsite_overlap, write_cr2_matrices=.true.,write_matmul=input%lin%output_matmul)
 
       nullify(mp_centers)
       if (.not.input%mp_centers_auto) then
