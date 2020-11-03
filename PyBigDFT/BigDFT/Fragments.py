@@ -457,7 +457,6 @@ class Fragment(MutableSequence):
             ret_val += array(at.get_force())
         return [float(x) for x in ret_val]
 
-    @property
     def qcharge(self):
         """
         The net charge on a fragment.
@@ -465,10 +464,11 @@ class Fragment(MutableSequence):
         from BigDFT.Atoms import nzion
         netcharge = self.q0[0] if self.q0 is not None else 0
         for at in self:
-            if "nzion" in at:
+            zcharge=at.q0
                 zcharge = at["nzion"]
-            else:
-                zcharge = nzion(at.sym)
+            #    zcharge = at.qcharge["nzion"]
+            #else:
+            #    zcharge = nzion(at.sym)
             netcharge += zcharge
         return netcharge
 

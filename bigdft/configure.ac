@@ -201,6 +201,8 @@ AX_LIBGAIN()
 AX_ARCHIVE()
 AX_AMBERTOOLS()
 AX_ALBORZ()
+AX_SIRIUS()
+AM_CONDITIONAL(HAVE_SIRIUS, test "$ax_have_SIRIUS" = "yes")
 AX_PSPIO()
 AM_CONDITIONAL(HAVE_PSPIO, test "$ax_have_PSPIO" = "yes")
 dnl cp2k
@@ -286,7 +288,7 @@ else
 fi
 
 dnl Agregate all the optional libs.
-LIB_BIGDFT_DEPS="$LIB_PSPIO_LIBS $LIB_ABINIT_LIBS $LIB_XC_LIBS $LIB_GAIN_LIBS $CP2K_LINKLINE $LIB_AMBERTOOLS_LIBS $LIB_ALBORZ_LIBS $LIBOCL_LIBS $LIBETSFIO_LIBS $LIB_ARCHIVE_LIBS $LIB_CHESS_DYNAMIC_LIBS $LIB_PSOLVER_DYNAMIC_LIBS $LIB_ATLAB_LIBS $LIB_FUTILE_LIBS $LIB_NTPOLY_LIBS"
+LIB_BIGDFT_DEPS="$LIB_PSPIO_LIBS $LIB_ABINIT_LIBS $LIB_XC_LIBS $LIB_GAIN_LIBS $CP2K_LINKLINE $LIB_AMBERTOOLS_LIBS $LIB_ALBORZ_LIBS $LIB_SIRIUS_LIBS $LIBOCL_LIBS $LIBETSFIO_LIBS $LIB_ARCHIVE_LIBS $LIB_CHESS_DYNAMIC_LIBS $LIB_PSOLVER_DYNAMIC_LIBS $LIB_ATLAB_LIBS $LIB_FUTILE_LIBS $LIB_NTPOLY_LIBS"
 if test $ax_FUTILE_static != "yes" ; then
    LIB_BIGDFT_DEPS="$LIB_BIGDFT_DEPS $LIBCUDA_LIBS $LINALG_LIBS $GLIB_LIBS $MPI_LDFLAGS $MPI_LIBS $PYTHON_LIBS"
 fi
@@ -369,6 +371,7 @@ tests/DFT/Makefile
 tests/DFT/cubic/Makefile
 tests/DFT/linear/Makefile
 tests/DFT/postSCF/Makefile
+tests/DFT/sirius/Makefile
 tests/overDFT/Makefile
 tests/tutorials/Makefile
 tests/plugins/Makefile
@@ -422,6 +425,9 @@ Options:
    | linked libraries:       $LIB_ARCHIVE_LIBS
   With GLib and co.:         $ax_have_glib
    | linked libraries:       $GLIB_LIBS
+  With Sirius:               $ax_have_SIRIUS
+   | C flags:                $LIB_SIRIUS_CFLAGS
+   | linked libraries:       $LIB_SIRIUS_LIBS
 
 Installation paths:
   Source code location:      ${srcdir}

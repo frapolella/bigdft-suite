@@ -27,6 +27,12 @@ alborz_interfacemodmod = alborz_fake module_alborz
 alborz_interfacemodCAPmod = alborz_FAKE MODULE_alborz
 endif
 
+if HAVE_SIRIUS
+sirius_sources = sirius_mode.f90
+else
+sirius_sources = sirius_fake.f90
+endif
+
 libmodules_a_SOURCES = ab7_mixing.f90 \
 	dpbox.f90 \
 	psp_projectors.f90 \
@@ -84,7 +90,8 @@ libmodules_a_SOURCES = ab7_mixing.f90 \
 	get_basis.f90 \
 	asd_fake.f90 \
 	get_kernel.f90 \
-	module_utilities.f90
+	module_utilities.f90 \
+	$(sirius_sources)
 
 # Modules
 if CAPITALIZE
@@ -141,7 +148,8 @@ modules = MODULE_TYPES.@MODULE_EXT@ \
 	SWPOTENTIAL.@MODULE_EXT@ \
 	GET_BASIS.@MODULE_EXT@ \
 	GET_KERNEL.@MODULE_EXT@ \
-	MODULE_UTILITIES.@MODULE_EXT@
+	MODULE_UTILITIES.@MODULE_EXT@ \
+	SIRIUS_MODE.@MODULE_EXT@
 else
 modules = module_types.@MODULE_EXT@ \
 	module_mixing.@MODULE_EXT@ \
@@ -197,7 +205,8 @@ modules = module_types.@MODULE_EXT@ \
 	swpotential.@MODULE_EXT@ \
 	get_basis.@MODULE_EXT@ \
 	get_kernel.@MODULE_EXT@ \
-	module_utilities.@MODULE_EXT@
+	module_utilities.@MODULE_EXT@ \
+	sirius_mode.@MODULE_EXT@
 endif
 
 ATOMS_INCLUDES = astruct-inc.f90
@@ -207,7 +216,7 @@ COMMS_INCLUDES = transpose-inc.f90
 EXTRA_DIST = $(ATOMS_INCLUDES) $(COMMS_INCLUDES)
 CLEANFILES = *.@MODULE_EXT@
 
-AM_FCFLAGS = -I. -I$(srcdir) -I$(top_builddir)/includes @MPI_INCLUDE@ @LIBABINIT_INCLUDE@ @LIB_XC_CFLAGS@ @LIB_FUTILE_CFLAGS@
+AM_FCFLAGS = -I. -I$(srcdir) -I$(top_builddir)/includes @MPI_INCLUDE@ @LIBABINIT_INCLUDE@ @LIB_XC_CFLAGS@ @LIB_FUTILE_CFLAGS@ @LIB_SIRIUS_CFLAGS@
 
 # Hack for XLF strange DEFS option.
 PPFCCOMPILE = $(FC) $(DEFS:-D%=@FCDEFS@%) $(DEFAULT_INCLUDES) $(INCLUDES) \
@@ -243,7 +252,10 @@ sparsematrix_wrappers.o: types.o interfaces.o
 #module_sqn.o: base.o
 bigdft_run.o: types.o input_dicts.o interfaces.o module_forces.o module_lenosky_si.o module_lj.o module_morse_bulk.o \
 		module_tersoff.o module_alborz.o module_bornmayerhugginstosifumi.o module_cp2k.o module_dftbp.o sw_potential.o module_tdpot.o \
-		module_coulomb.o module_bazant.o
+		module_coulomb.o module_bazant.o \
+	${sirius_sources:.f90=.o}
+sirius_mode.o: input_keys.o atoms_data.o
+sirius_fake.o: input_keys.o atoms_data.o
 #ab7_mixing.o: defs.o
 #module_lj.o: base.o defs.o
 #module_tdpot.o: base.o defs.o
