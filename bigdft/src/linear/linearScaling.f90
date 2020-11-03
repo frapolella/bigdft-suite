@@ -148,6 +148,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   type(matrices), dimension(24) :: rpower_matrix
   character(len=20) :: method, do_ortho, projectormode
   logical :: output_eigenvalues
+  integer :: output_mpmat
   real(kind=8), dimension(:), allocatable :: occup_tmp
 
   real(kind=8), dimension(:,:), allocatable :: ovrlp_fullp
@@ -449,7 +450,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                 !!                         input%method_updatekernel/=UPDATE_BY_RENORMALIZATION) .or. &
                 !!                         cur_it_highaccuracy==1)
                 calculate_overlap = ((update_phi .and. .not.input%correction_co_contra) .or. cur_it_highaccuracy==1)
-                invert_overlap_matrix = calculate_overlap
+                invert_overlap_matrix = (calculate_overlap .or. (.not. input%store_overlap_matrices))
                 !invert_overlap_matrix = (.not.(target_function==TARGET_FUNCTION_IS_HYBRID .and. &
                 !                          (input%method_updatekernel==UPDATE_BY_FOE .or. &
                 !                         input%method_updatekernel==UPDATE_BY_RENORMALIZATION)))
@@ -458,11 +459,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                      infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,invert_overlap_matrix,.true.,update_phi,&
                      .true.,input%lin%extra_states,itout,0,0,norder_taylor,input%lin%max_inversion_error,&
                      input%calculate_KS_residue,input%calculate_gap,energs_work,.false.,input%lin%coeff_factor,&
-                     input%tel, input%occopt, input%cp%pexsi%pexsi_npoles, input%cp%pexsi%pexsi_nproc_per_pole, &
-                     input%cp%pexsi%pexsi_mumin,input%cp%pexsi%pexsi_mumax,input%cp%pexsi%pexsi_mu,input%cp%pexsi%pexsi_DeltaE, &
-                     input%cp%pexsi%pexsi_temperature,input%cp%pexsi%pexsi_tol_charge,input%cp%pexsi%pexsi_np_sym_fact, &
-                     input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-                     input%cp%pexsi%pexsi_verbosity, .false., &
+                     input%tel, input%occopt, .false., input%store_overlap_matrices, &
                      convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff, &
                      hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
                 !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
@@ -606,7 +603,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                   input%correction_co_contra, &
                   precond_convol_workarrays, precond_workarrays, &
                   wt_philarge, wt_hphi, wt_phi, fnrm_work, energs_work, input%lin%fragment_calculation, &
-                  input%lin%reset_DIIS_history, &
+                  input%lin%reset_DIIS_history, input%store_overlap_matrices, input,&
                   cdft, input%frag, ref_frags, &
                   hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
            else if (input%lin%constrained_dft) then
@@ -621,7 +618,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                   input%correction_co_contra, &
                   precond_convol_workarrays, precond_workarrays, &
                   wt_philarge, wt_hphi, wt_phi, fnrm_work, energs_work, input%lin%fragment_calculation, &
-                  input%lin%reset_DIIS_history, &
+                  input%lin%reset_DIIS_history, input%store_overlap_matrices, input,&
                   cdft, input%frag, ref_frags, &
                   hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
            else
@@ -635,7 +632,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                   can_use_ham, norder_taylor, input%lin%max_inversion_error, input%kappa_conv,&
                   input%correction_co_contra, precond_convol_workarrays, precond_workarrays, &
                   wt_philarge, wt_hphi, wt_phi, fnrm_work, energs_work, input%lin%fragment_calculation, &
-                  input%lin%reset_DIIS_history, &
+                  input%lin%reset_DIIS_history, input%store_overlap_matrices, input,&
                   hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
               !if (iproc==0) call yaml_scalar('call boundary analysis')
               call get_boundary_weight(iproc, nproc, tmb%orbs, tmb%lzd, at, &
@@ -654,7 +651,8 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                  if (input%lin%diag_start) stop 'fragment_density not allowed'
               else if (trim(cdft%method)=='lowdin') then ! direct weight matrix approach
                  !should already have overlap matrix so no need to recalculate
-                 call calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,.false.,input%lin%order_taylor)
+                 call calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,.false.,input%lin%order_taylor,&
+                      .false.,.false.)
               else
                  stop 'Error invalid method for calculating CDFT weight matrix'
               end if
@@ -790,6 +788,8 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
     call check_for_exit()
     if(exit_outer_loop) then
         if (input%lin%consider_entropy) then
+            if (.not. input%store_overlap_matrices) stop 'Entropy only available for store_overlap_matrices true'
+
             ! Calculate the entropy contribution to the energy
             if (iproc==0) then
                 call yaml_comment('Calculate entropy contribution',hfill='-')
@@ -994,12 +994,7 @@ end if
               infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,update_phi,.true.,.true.,.false.,&
               .true.,input%lin%extra_states,itout,0,0,norder_taylor,input%lin%max_inversion_error,&
               input%calculate_KS_residue,input%calculate_gap,energs_work,update_kernel,input%lin%coeff_factor, &
-              input%tel, input%occopt, &
-              input%cp%pexsi%pexsi_npoles,input%cp%pexsi%pexsi_nproc_per_pole,input%cp%pexsi%pexsi_mumin,&
-              input%cp%pexsi%pexsi_mumax,input%cp%pexsi%pexsi_mu,input%cp%pexsi%pexsi_DeltaE, &
-              input%cp%pexsi%pexsi_temperature,input%cp%pexsi%pexsi_tol_charge,input%cp%pexsi%pexsi_np_sym_fact, &
-              input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-              input%cp%pexsi%pexsi_verbosity, .true.)
+              input%tel, input%occopt, .true., input%store_overlap_matrices)
           !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
 
           !!if (input%lin%scf_mode==LINEAR_FOE) then
@@ -1064,11 +1059,11 @@ end if
       !!     ieval_min, ieval_max, &
       !!     tmb%linmat%smat(1), tmb%linmat%smat(2), tmb%linmat%smat(3), &
       !!     tmb%linmat%ham_, tmb%linmat%ovrlp_, tmb%linmat%ovrlppowers_(2), evals)
+      if (.not. input%store_overlap_matrices) stop 'Selected eigenvalues only available for store_overlap_matrices true'
       call get_selected_eigenvalues_from_FOE(iproc, nproc, bigdft_mpi%mpi_comm, 1, &
            ieval_min, ieval_max, tmb%linmat%smat(1), tmb%linmat%smat(2), tmb%linmat%smat(3), &
            tmb%linmat%ovrlp_, tmb%linmat%ham_, tmb%linmat%ovrlppowers_(2), evals, &
            fscale=input%lin%precision_FOE_eigenvalues, calculate_minusonehalf=.true., foe_verbosity=2)
-
       if (iproc==0) then
           call yaml_sequence_open('values')
           do ieval=ieval_min,ieval_max
@@ -1110,11 +1105,11 @@ end if
      if (input%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or.  input%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL) then
         if (iproc==0) call yaml_warning('Output of coeff weight analysis might be nonsensical when restarting from kernel')
      end if
-     call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/0,0/))
+     call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/0,0/), cdft)
      if (input%lin%cdft_orb(1) /= 0) then
-        call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/input%lin%cdft_orb(1),0/))
+        call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/input%lin%cdft_orb(1),0/), cdft)
         if (input%lin%calc_transfer_integrals) then
-           call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/input%lin%cdft_orb(2),0/))
+           call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/input%lin%cdft_orb(2),0/), cdft)
         end if
      end if
   end if
@@ -1295,13 +1290,19 @@ end if
           if (.not.input%mp_centers_auto) then
               mp_centers => input%mp_centers
           end if
+          if (input%lin%output_multipole_matrices) then
+             output_mpmat = input%lin%output_mat_format
+          else
+             output_mpmat = 0
+          end if
           call multipole_analysis_driver_new(iproc, nproc, bigdft_mpi%mpi_comm, lmax, input%ixc, tmb%linmat%smmd, &
                tmb%linmat%smat(1), tmb%linmat%smat(2), tmb%linmat%smat(3), &
                tmb%linmat%ovrlp_, tmb%linmat%ham_, tmb%linmat%kernel_, &
                rxyz, method, do_ortho, projectormode, &
                calculate_multipole_matrices=.true., &
                do_check=input%lin%check_multipoles, &
-               write_multipole_matrices_mode=input%lin%output_mat_format, centers_auto=input%mp_centers_auto,&
+               write_multipole_matrices_mode=output_mpmat, write_matmul=input%lin%output_matmul,&
+               centers_auto=input%mp_centers_auto,&
                auxs=tmb%linmat%auxs, nphi=tmb%npsidim_orbs, lphi=tmb%psi, nphir=max(tmb%collcom_sr%ndimpsi_c,1), &
                hgrids=tmb%lzd%hgrids, orbs=tmb%orbs, collcom=tmb%collcom, collcom_sr=tmb%collcom_sr, &
                lzd=tmb%lzd, at=at, denspot=denspot, orthpar=tmb%orthpar, shift=at%astruct%shift, &
@@ -1422,19 +1423,21 @@ end if
   if (mod(input%lin%output_mat_format,10) /= MATRIX_FORMAT_NONE) then
       call timing(iproc,'write_matrices','ON')
       call write_linear_matrices(iproc,nproc,bigdft_mpi%mpi_comm,input%imethod_overlap,trim(input%dir_output),&
-           input%lin%output_mat_format,tmb,at,rxyz,norder_taylor, &
-           input%lin%calculate_onsite_overlap, write_SminusonehalfH=.false.)
+           input%lin%output_mat_format,tmb,at,rxyz, max(norder_taylor, 1020), &
+           input%lin%calculate_onsite_overlap, write_cr2_matrices=.true.,write_matmul=input%lin%output_matmul)
 
       nullify(mp_centers)
       if (.not.input%mp_centers_auto) then
           mp_centers => input%mp_centers
       end if
-      call calculate_and_write_multipole_matrices(iproc, nproc, tmb%npsidim_orbs, &
-           max(tmb%collcom_sr%ndimpsi_c,1), tmb%psi, tmb%lzd%hgrids, tmb%orbs, &
-           tmb%collcom, tmb%lzd, tmb%linmat%smmd, tmb%linmat%smat(1), tmb%linmat%auxs, &
-           rxyz, at%astruct%shift, centers_auto=input%mp_centers_auto, &
-           filename=trim(input%dir_output), write_multipole_matrices_mode=input%lin%output_mat_format, &
-           multipole_centers=mp_centers)
+      if (input%lin%output_multipole_matrices) then
+         call calculate_and_write_multipole_matrices(iproc, nproc, tmb%npsidim_orbs, &
+              max(tmb%collcom_sr%ndimpsi_c,1), tmb%psi, tmb%lzd%hgrids, tmb%orbs, &
+              tmb%collcom, tmb%lzd, tmb%linmat%smmd, tmb%linmat%smat(1), tmb%linmat%auxs, &
+              rxyz, at%astruct%shift, centers_auto=input%mp_centers_auto, &
+              filename=trim(input%dir_output), write_multipole_matrices_mode=input%lin%output_mat_format, &
+              write_matmul=input%lin%output_matmul, multipole_centers=mp_centers)
+      end if
 
       !temporary at the moment - to eventually be moved to more appropriate location
       !tmb%linmat%ovrlp_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(1), iaction=DENSE_FULL, id='tmb%linmat%ovrlp_%matrix')
@@ -1631,7 +1634,8 @@ end if
            end if
            ! Check whether the overlap matrix must be calculated and inverted (otherwise it has already been done)
            calculate_overlap = ((update_phi .and. .not.input%correction_co_contra))! .or. cur_it_highaccuracy==1)
-           invert_overlap_matrix = (.not.target_function==TARGET_FUNCTION_IS_HYBRID .and. it_scc==1)
+           invert_overlap_matrix = (.not.target_function==TARGET_FUNCTION_IS_HYBRID .and. it_scc==1) .or. &
+                (.not. input%store_overlap_matrices)
                                     !cur_it_highaccuracy==1)
            !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
            if(update_phi .and. can_use_ham) then! .and. info_basis_functions>=0) then
@@ -1665,11 +1669,7 @@ end if
                          invert_overlap_matrix,calculate_pspandkin,update_phi,&
                          calculate_ham,input%lin%extra_states,itout,it_scc,cdft_it,norder_taylor,input%lin%max_inversion_error,&
                          input%calculate_KS_residue,input%calculate_gap,energs_work,remove_coupling_terms,input%lin%coeff_factor,&
-                         input%tel, input%occopt,input%cp%pexsi%pexsi_npoles, input%cp%pexsi%pexsi_nproc_per_pole, &
-                         input%cp%pexsi%pexsi_mumin,input%cp%pexsi%pexsi_mumax,input%cp%pexsi%pexsi_mu,input%cp%pexsi%pexsi_DeltaE,&
-                         input%cp%pexsi%pexsi_temperature,input%cp%pexsi%pexsi_tol_charge,input%cp%pexsi%pexsi_np_sym_fact, &
-                         input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-                         input%cp%pexsi%pexsi_verbosity, .false., &
+                         input%tel, input%occopt, .false., input%store_overlap_matrices, &
                          convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder,cdft, &
                          hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
                     call get_lagrange_mult(cdft_it,vgrad)
@@ -1688,12 +1688,7 @@ end if
                       invert_overlap_matrix,calculate_pspandkin,update_phi,&
                       calculate_ham,input%lin%extra_states,itout,it_scc,cdft_it,norder_taylor,input%lin%max_inversion_error,&
                       input%calculate_KS_residue,input%calculate_gap,energs_work,remove_coupling_terms,input%lin%coeff_factor,&
-                      input%tel, input%occopt, &
-                      input%cp%pexsi%pexsi_npoles,input%cp%pexsi%pexsi_nproc_per_pole,input%cp%pexsi%pexsi_mumin,&
-                      input%cp%pexsi%pexsi_mumax,input%cp%pexsi%pexsi_mu,input%cp%pexsi%pexsi_DeltaE,&
-                      input%cp%pexsi%pexsi_temperature,input%cp%pexsi%pexsi_tol_charge,input%cp%pexsi%pexsi_np_sym_fact,&
-                      input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-                      input%cp%pexsi%pexsi_verbosity, .false., &
+                      input%tel, input%occopt, .false., input%store_overlap_matrices, &
                       convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder, &
                       hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
                end if
@@ -1727,11 +1722,7 @@ end if
                          invert_overlap_matrix,calculate_pspandkin,update_phi,&
                          calculate_ham,input%lin%extra_states,itout,it_scc,cdft_it,norder_taylor,input%lin%max_inversion_error,&
                          input%calculate_KS_residue,input%calculate_gap,energs_work,remove_coupling_terms,input%lin%coeff_factor,&
-                         input%tel, input%occopt,input%cp%pexsi%pexsi_npoles,input%cp%pexsi%pexsi_nproc_per_pole,&
-                         input%cp%pexsi%pexsi_mumin,input%cp%pexsi%pexsi_mumax,input%cp%pexsi%pexsi_mu,input%cp%pexsi%pexsi_DeltaE,&
-                         input%cp%pexsi%pexsi_temperature,input%cp%pexsi%pexsi_tol_charge,input%cp%pexsi%pexsi_np_sym_fact,&
-                         input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-                         input%cp%pexsi%pexsi_verbosity, .false., &
+                         input%tel, input%occopt, .false., input%store_overlap_matrices, &
                          convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder,cdft, &
                          hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
                     call get_lagrange_mult(cdft_it,vgrad)
@@ -1750,12 +1741,7 @@ end if
                       invert_overlap_matrix,calculate_pspandkin,update_phi,&
                       calculate_ham,input%lin%extra_states,itout,it_scc,cdft_it,norder_taylor,input%lin%max_inversion_error,&
                       input%calculate_KS_residue,input%calculate_gap,energs_work,remove_coupling_terms,input%lin%coeff_factor,&
-                      input%tel, input%occopt, &
-                      input%cp%pexsi%pexsi_npoles,input%cp%pexsi%pexsi_nproc_per_pole,input%cp%pexsi%pexsi_mumin,&
-                      input%cp%pexsi%pexsi_mumax,input%cp%pexsi%pexsi_mu,input%cp%pexsi%pexsi_DeltaE,&
-                      input%cp%pexsi%pexsi_temperature,input%cp%pexsi%pexsi_tol_charge,input%cp%pexsi%pexsi_np_sym_fact,&
-                      input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-                      input%cp%pexsi%pexsi_verbosity, .false., &
+                      input%tel, input%occopt, .false., input%store_overlap_matrices, &
                       convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder, &
                       hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
               end if
@@ -1953,8 +1939,9 @@ end if
            ! update occupations wrt eigenvalues (NB for directmin these aren't guaranteed to be true eigenvalues)
            ! switch off for FOE at the moment
            ! switch off for directmin too, unless we decide to reactivate calculating the expectation values the output is meaningless
-           if (input%lin%scf_mode/=LINEAR_FOE .and. input%lin%scf_mode/=LINEAR_PEXSI .and. &
-               input%lin%scf_mode/=LINEAR_DIRECT_MINIMIZATION) then
+           if (input%lin%scf_mode/=LINEAR_FOE .and. &
+               input%lin%scf_mode/=LINEAR_DIRECT_MINIMIZATION .and. &
+               input%lin%scf_mode/=LINEAR_NTPOLY) then
                ! Copy the spin up eigenvalues (or all in the case of a non-polarized calculation)
                !call vcopy(kswfn%orbs%norbu,tmb%orbs%eval(1),1,kswfn%orbs%eval(1),1)
                !if (input%nspin==2) then
@@ -2199,10 +2186,17 @@ end if
       if (input%lin%nlevel_accuracy==2) then
           if(lowaccur_converged) then
               !cur_it_highaccuracy=cur_it_highaccuracy+1
-              if(cur_it_highaccuracy==nit_highaccuracy) then
+              if (cur_it_highaccuracy==nit_highaccuracy) then
                   exit_outer_loop=.true.
-              else if (pnrm_out<input%lin%highaccuracy_conv_crit) then
-                  exit_outer_loop=.true.
+              else if (input%lin%alpha_mix_highaccuracy /= 0.0d0) then
+                  if (pnrm_out<input%lin%highaccuracy_conv_crit) then
+                      exit_outer_loop=.true.
+                  end if
+              else
+                  ! this is a bit lazy - if it works should use a separate variable, also should really do it for low acc and hybrid case...
+                  if (abs(energyDiff)<input%lin%highaccuracy_conv_crit) then
+                      exit_outer_loop=.true.
+                  end if
               end if
           end if
       else if (input%lin%nlevel_accuracy==1) then
@@ -2225,14 +2219,16 @@ end if
               call yaml_map('kernel method','DMIN')
           else if (input%lin%scf_mode==LINEAR_FOE) then
               call yaml_map('kernel method','FOE')
-          else if (input%lin%scf_mode==LINEAR_PEXSI) then
-              call yaml_map('kernel method','PEXSI')
+          else if (input%lin%scf_mode==LINEAR_NTPOLY) then
+              call yaml_map('kernel method', 'NTPOLY')
           else
               call yaml_map('kernel method','DIAG')
           end if
 
-          if (input%lin%scf_mode==LINEAR_MIXDENS_SIMPLE .or.  input%lin%scf_mode==LINEAR_FOE &
-              .or. input%lin%scf_mode==LINEAR_PEXSI .or. input%lin%scf_mode==LINEAR_DIRECT_MINIMIZATION) then
+          if (input%lin%scf_mode==LINEAR_MIXDENS_SIMPLE &
+              .or. input%lin%scf_mode==LINEAR_FOE &
+              .or. input%lin%scf_mode==LINEAR_NTPOLY &
+              .or. input%lin%scf_mode==LINEAR_DIRECT_MINIMIZATION) then
               call yaml_map('mix entity','DENS')
           else if (input%lin%scf_mode==LINEAR_MIXPOT_SIMPLE) then
               call yaml_map('mix entity','POT')

@@ -19,9 +19,7 @@ module get_kernel
         calculate_pspandkin,communicate_phi_for_lsumrho,&
         calculate_ham,extra_states,itout,it_scc,it_cdft,order_taylor,max_inversion_error,&
         calculate_KS_residue,calculate_gap,energs_work,remove_coupling_terms,factor,tel,occopt,&
-        pexsi_npoles,pexsi_nproc_per_pole,pexsi_mumin,pexsi_mumax,pexsi_mu,&
-        pexsi_DeltaE,pexsi_temperature, pexsi_tol_charge, pexsi_np_sym_fact, &
-        pexsi_do_inertia_count, pexsi_max_iter, pexsi_verbosity, full_coeffs, &
+        full_coeffs, store_overlap_matrices, &
         convcrit_dmin,nitdmin,curvefit_dmin,ldiis_coeff,reorder,cdft,updatekernel,hphi_pspandkin,eproj,ekin)
       use module_base
       use module_types
@@ -34,13 +32,14 @@ module get_kernel
       use constrained_dft
       use rhopotential, only: full_local_potential
       use sparsematrix_base, only: sparse_matrix, sparsematrix_malloc_ptr, sparsematrix_malloc, &
-                                   DENSE_FULL, DENSE_PARALLEL, DENSE_MATMUL, assignment(=), SPARSE_FULL
+                                   DENSE_FULL, DENSE_PARALLEL, DENSE_MATMUL, assignment(=), SPARSE_FULL, SPARSE_TASKGROUP
       use sparsematrix, only: uncompress_matrix, gather_matrix_from_taskgroups_inplace, &
                               extract_taskgroup_inplace, uncompress_matrix_distributed2, gather_matrix_from_taskgroups, &
                               extract_taskgroup, uncompress_matrix2, &
                               write_sparsematrix, delete_coupling_terms, transform_sparse_matrix, &
                               max_asymmetry_of_matrix, diagonalizeHamiltonian2
       use sparsematrix_init, only: sparsebigdft_to_ccs
+      use bigpoly_solvers, only: ntpoly_solve
       use transposed_operations, only: calculate_overlap_transposed
       use parallel_linalg, only: dsygv_parallel
       use matrix_operations, only: deviation_from_unity_parallel
@@ -50,7 +49,6 @@ module get_kernel
       use locregs_init, only: small_to_large_locreg
       use locreg_operations, only: confpot_data
       use foe_base, only: foe_data_get_real
-      use pexsi, only: pexsi_wrapper !pexsi_driver
       use coeffs, only: get_coeffs_diagonalization, calculate_kernel_and_energy
       implicit none
 
@@ -75,9 +73,6 @@ module get_kernel
       type(work_mpiaccumulate),intent(inout) :: energs_work
       logical,intent(in) :: remove_coupling_terms
       real(kind=8), intent(in) :: factor, tel
-      integer,intent(in) :: pexsi_npoles, pexsi_nproc_per_pole, pexsi_np_sym_fact, pexsi_max_iter, pexsi_verbosity
-      logical,intent(in) :: pexsi_do_inertia_count
-      real(kind=8),intent(in) :: pexsi_mumin,pexsi_mumax,pexsi_mu,pexsi_DeltaE,pexsi_temperature, pexsi_tol_charge
       logical, intent(in) :: full_coeffs ! for diag - whether or not to store the full (tmb%orbs%norb) coefficients
       type(DIIS_obj),intent(inout),optional :: ldiis_coeff ! for dmin only
       integer, intent(in), optional :: nitdmin ! for dmin only
@@ -87,6 +82,7 @@ module get_kernel
       integer, intent(in) :: extra_states
       logical, optional, intent(in) :: reorder
       logical, optional, intent(in) :: updatekernel
+      logical, intent(in) :: store_overlap_matrices
       ! The foloowing array contains the psp and kinetic part of the Hamiltonian appllication.. Can be used to spped up the code in case phi does not change between calls, but only the potential
       real(kind=8),dimension(tmb%ham_descr%npsidim_orbs),intent(inout),optional :: hphi_pspandkin
       real(kind=8),intent(inout),optional :: eproj, ekin
@@ -335,49 +331,6 @@ module get_kernel
       call max_asymmetry_of_matrix(iproc, nproc, bigdft_mpi%mpi_comm, &
            tmb%linmat%smat(2), tmb%linmat%ham_%matrix_compr, asymm_H)
 
-      !!if (scf_mode/=LINEAR_FOE .and. scf_mode/=LINEAR_PEXSI) then
-      !!    tmb%linmat%ham_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(2), iaction=DENSE_FULL, id='tmb%linmat%ham_%matrix')
-      !!    !call yaml_map('Ham1com',tmb%linmat%ham_%matrix_compr)
-      !!    !call yaml_map('ovrlpcom',tmb%linmat%ovrlp_%matrix_compr)
-
-      !!    tmb%linmat%ovrlp_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(1), iaction=DENSE_FULL, id='tmb%linmat%ovrlp_%matrix')
-      !!    !call uncompress_matrix(iproc, tmb%linmat%smat(2), &
-      !!    !     inmat=tmb%linmat%ham_%matrix_compr, outmat=tmb%linmat%ham_%matrix)
-      !!    !call uncompress_matrix(iproc, tmb%linmat%smat(1), &
-      !!    !     inmat=tmb%linmat%ovrlp_%matrix_compr, outmat=tmb%linmat%ovrlp_%matrix)
-      !!    do ispin=1,tmb%linmat%smat(2)%nspin
-      !!        ishifts = (ispin-1)*tmb%linmat%smat(1)%nvctrp_tg
-      !!        ishiftm = (ispin-1)*tmb%linmat%smat(2)%nvctrp_tg
-      !!        call f_zero(tmb%linmat%smat(2)%nfvctr**2, tmb%linmat%ham_%matrix(1,1,ispin))
-      !!        tempmat = sparsematrix_malloc(tmb%linmat%smat(2), iaction=DENSE_PARALLEL, id='tempmat')
-      !!        call uncompress_matrix_distributed2(iproc, tmb%linmat%smat(2), DENSE_PARALLEL, &
-      !!             tmb%linmat%ham_%matrix_compr(ishiftm+1:ishiftm+tmb%linmat%smat(2)%nvctrp_tg), tempmat)
-      !!        if (tmb%linmat%smat(2)%nfvctrp>0) then
-      !!            call vcopy(tmb%linmat%smat(2)%nfvctr*tmb%linmat%smat(2)%nfvctrp, tempmat(1,1), 1, &
-      !!                 tmb%linmat%ham_%matrix(1,tmb%linmat%smat(2)%isfvctr+1,ispin), 1)
-      !!        end if
-      !!        call f_free(tempmat)
-      !!        if (nproc>1) then
-      !!            call fmpi_allreduce(tmb%linmat%ham_%matrix(1,1,ispin), tmb%linmat%smat(2)%nfvctr**2, &
-      !!                 FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-      !!        end if
-
-      !!        call f_zero(tmb%linmat%smat(1)%nfvctr**2, tmb%linmat%ovrlp_%matrix(1,1,ispin))
-      !!        tempmat = sparsematrix_malloc(tmb%linmat%smat(1), iaction=DENSE_PARALLEL, id='tempmat')
-      !!        call uncompress_matrix_distributed2(iproc, tmb%linmat%smat(1), DENSE_PARALLEL, &
-      !!             tmb%linmat%ovrlp_%matrix_compr(ishifts+1:), tempmat)
-      !!        if (tmb%linmat%smat(2)%nfvctrp>0) then
-      !!            call vcopy(tmb%linmat%smat(1)%nfvctr*tmb%linmat%smat(1)%nfvctrp, tempmat(1,1), 1, &
-      !!                 tmb%linmat%ovrlp_%matrix(1,tmb%linmat%smat(1)%isfvctr+1,ispin), 1)
-      !!        end if
-      !!        call f_free(tempmat)
-      !!        if (nproc>1) then
-      !!            call fmpi_allreduce(tmb%linmat%ovrlp_%matrix(1,1,ispin), tmb%linmat%smat(1)%nfvctr**2, &
-      !!                 FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-      !!        end if
-      !!    end do
-      !!end if
-
       if(scf_mode==LINEAR_MIXPOT_SIMPLE .or. scf_mode==LINEAR_MIXDENS_SIMPLE) then
           if (full_coeffs) then
             call get_coeffs_diagonalization(iproc, nproc, bigdft_mpi%mpi_comm, &
@@ -425,7 +378,7 @@ module get_kernel
          call timing(iproc,'constraineddft','OF')
       end if
 
-      if (scf_mode/=LINEAR_FOE .and. scf_mode/=LINEAR_PEXSI) then
+      if (scf_mode/=LINEAR_FOE .and. scf_mode/=LINEAR_NTPOLY) then
           if (full_coeffs) then
              ! can't directly do evaltoocc for tmb%orbs due to unititialized variables, so have to copy stuff
              do ispin=1,tmb%linmat%smat(2)%nspin
@@ -489,7 +442,7 @@ module get_kernel
           !    end if
           end if
 
-      else ! foe or pexsi
+      else ! foe or ntpoly
 
           !same as for directmin/diag
           ! CDFT: add V*w_ab to Hamiltonian here - assuming ham and weight matrix have the same sparsity...
@@ -530,18 +483,14 @@ module get_kernel
 
           tmprtr=0.d0
 
-          if (scf_mode==LINEAR_PEXSI) then
-              if (iproc==0) call yaml_map('method','PEXSI')
-              call pexsi_wrapper(iproc, nproc, bigdft_mpi%mpi_comm, &
-                   tmb%linmat%smat(1), tmb%linmat%smat(2), tmb%linmat%smat(3), &
-                   tmb%linmat%ovrlp_, tmb%linmat%ham_, &
-                   foe_data_get_real(tmb%foe_obj,"charge",1), pexsi_npoles, pexsi_nproc_per_pole, &
-                   pexsi_mumin, pexsi_mumax, &
-                   pexsi_mu, pexsi_DeltaE, pexsi_temperature, pexsi_tol_charge, pexsi_np_sym_fact, &
-                   pexsi_do_inertia_count, pexsi_max_iter, pexsi_verbosity, &
-                   tmb%linmat%kernel_, energs%ebs)
-          else if (scf_mode==LINEAR_FOE) then
+          if (scf_mode==LINEAR_FOE) then
               if (iproc==0) call yaml_map('method','FOE')
+
+              if (.not. store_overlap_matrices) then
+                 tmb%linmat%ovrlppowers_(2)%matrix_compr = &
+                      sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP,&
+                      id='tmb%linmat%ovrlppowers_(2)%matrix_compr')
+              end if
 
               !!write(*,*) 'before FOE: sum(tmb%linmat%ovrlppowers_(2)%matrix_compr)', sum(tmb%linmat%ovrlppowers_(2)%matrix_compr)
               call matrix_fermi_operator_expansion(iproc, nproc, bigdft_mpi%mpi_comm, &
@@ -551,6 +500,18 @@ module get_kernel
                    calculate_minusonehalf=invert_overlap_matrix, foe_verbosity=1, symmetrize_kernel=.true.)
               !!write(*,*) 'after FOE: sum(tmb%linmat%ovrlppowers_(2)%matrix_compr)', sum(tmb%linmat%ovrlppowers_(2)%matrix_compr)
               !!write(*,*) 'after FOE: sum(tmb%linmat%kernel_%matrix_compr)', sum(tmb%linmat%kernel_%matrix_compr)
+
+              if (.not. store_overlap_matrices) then
+                 call f_free_ptr(tmb%linmat%ovrlppowers_(2)%matrix_compr)
+              end if
+          else if (scf_mode == LINEAR_NTPOLY) then
+              if (iproc==0) call yaml_map('method','NTPoly')
+              call ntpoly_solve(tmb%linmat%smat(2), tmb%linmat%ham_, &
+                                tmb%linmat%smat(1), tmb%linmat%ovrlp_, &
+                                tmb%linmat%smat(3), tmb%linmat%kernel_, &
+                                tmb%linmat%ovrlppowers_(2), &
+                                int(sum(orbs%occup)), energs%ebs, &
+                                invert_overlap_matrix, bigdft_mpi%mpi_comm)
           end if
 
           ! Eigenvalues not available, therefore take -.5d0
@@ -600,7 +561,10 @@ module get_kernel
           call f_free(hpsit_c)
           call f_free(hpsit_f)
       end if
-      if (iproc==0) call yaml_map('Coefficients available',(scf_mode /= LINEAR_FOE .and. scf_mode /= LINEAR_PEXSI))
+      if (iproc==0) then
+        call yaml_map('Coefficients available', &
+             (scf_mode /= LINEAR_FOE) .and. (scf_mode /= LINEAR_NTPOLY))
+      end if
 
       if (calculate_ham) then
           if (nproc>1) then
@@ -939,11 +903,11 @@ module get_kernel
                   call yaml_map('Mean deviation from unity in reorthonormalize_coeff',mean_error,fmt='(es8.2)')
               else
                   if (ispin==1) then
-                      call yaml_map('spin up, Max deviation from unity in reorthonormalize_coeff',max_error,fmt='(es8.2)')
-                      call yaml_map('spin up, Mean deviation from unity in reorthonormalize_coeff',mean_error,fmt='(es8.2)')
+                      call yaml_map('spin up - Max deviation from unity in reorthonormalize_coeff',max_error,fmt='(es8.2)')
+                      call yaml_map('spin up - Mean deviation from unity in reorthonormalize_coeff',mean_error,fmt='(es8.2)')
                   else if (ispin==2) then
-                      call yaml_map('spin down, Max deviation from unity in reorthonormalize_coeff',max_error,fmt='(es8.2)')
-                      call yaml_map('spin down, Mean deviation from unity in reorthonormalize_coeff',mean_error,fmt='(es8.2)')
+                      call yaml_map('spin down - Max deviation from unity in reorthonormalize_coeff',max_error,fmt='(es8.2)')
+                      call yaml_map('spin down - Mean deviation from unity in reorthonormalize_coeff',mean_error,fmt='(es8.2)')
                   end if
               end if
           end if
@@ -1002,7 +966,6 @@ module get_kernel
              end if
 
              call timing(iproc,'renormCoefCom2','ON')
-
              call f_free(ovrlp_coeff)
 
              ! Build the new linear combinations
@@ -1154,6 +1117,14 @@ module get_kernel
 
           call deallocate_matrices(KS_ovrlp_)
 
+
+          !!do iorb=1,norbx
+          !!    do jorb=1,basis_overlap%nfvctr
+          !!        write(2500+iproc,'(a,3i9,es13.5)') 'ispin, iorb, jorb, coeff(jorb,iorb)', &
+          !!             ispin, iorb, jorb, coeff(jorb,iorb,ispin)
+          !!    end do
+          !!end do
+
       end do spin_loop
 
       !!do iorb=1,norb
@@ -1166,12 +1137,13 @@ module get_kernel
     end subroutine reorthonormalize_coeff
 
 
-    subroutine renormalize_kernel(iproc, nproc, order_taylor, max_inversion_error, tmb, ovrlp, ovrlp_old)
+    subroutine renormalize_kernel(iproc, nproc, order_taylor, max_inversion_error, tmb, ovrlp,&
+           store_overlap_matrices)
       use module_base
       use module_types
       use sparsematrix_base, only: sparsematrix_malloc_ptr, sparsematrix_malloc, assignment(=), &
                                    SPARSE_FULL, DENSE_FULL, DENSE_MATMUL, SPARSEMM_SEQ, &
-                                   matrices, ONESIDED_FULL, ONESIDED_POST, ONESIDED_GATHER
+                                   matrices, ONESIDED_FULL, ONESIDED_POST, ONESIDED_GATHER, SPARSE_TASKGROUP
       use sparsematrix_init, only: matrixindex_in_compressed
       use sparsematrix, only: uncompress_matrix
       use matrix_operations, only: overlapPowerGeneral, check_taylor_order
@@ -1183,7 +1155,8 @@ module get_kernel
       integer,intent(inout) :: order_taylor
       real(kind=8),intent(in) :: max_inversion_error
       type(DFT_wavefunction),intent(inout) :: tmb
-      type(matrices),intent(inout) :: ovrlp, ovrlp_old
+      type(matrices),intent(inout) :: ovrlp
+      logical, intent(in) :: store_overlap_matrices
 
       ! Local variables
       real(kind=8) :: max_error, mean_error, tt, tt1, tt2
@@ -1195,6 +1168,11 @@ module get_kernel
       type(fmpi_win),dimension(:,:),allocatable :: windowsx1
       real(kind=8),dimension(:),allocatable :: kernelpp_work1, kernelpp_work2
       real(kind=8),dimension(:),pointer :: matrix_local1
+
+
+      !if (.not. input%store_overlap_matrices) then
+      !   ! deallocate S^1/2 
+      !end if
 
       call f_routine(id='renormalize_kernel')
 
@@ -1217,14 +1195,26 @@ module get_kernel
       end do
 
       ! Calculate S^1/2 for the overlap matrix
-      power=(/2,-2,1/)
-      call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
-           order_taylor, 3, power, -1, &
-           imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
-           ovrlp_mat=ovrlp, inv_ovrlp_mat=tmb%linmat%ovrlppowers_, &
-           verbosity=0, &
-           check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
-           ice_obj=tmb%ice_obj)
+      if (store_overlap_matrices) then
+         power=(/2,-2,1/)
+         call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
+              order_taylor, 3, power, -1, &
+              imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
+              ovrlp_mat=ovrlp, inv_ovrlp_mat=tmb%linmat%ovrlppowers_, &
+              verbosity=0, &
+              check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
+              ice_obj=tmb%ice_obj)
+      else
+         tmb%linmat%ovrlppowers_(2)%matrix_compr = &
+                sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(2)%matrix_compr')
+         call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
+              order_taylor, 2, (/2,-2/), -1, &
+              imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
+              ovrlp_mat=ovrlp, inv_ovrlp_mat=tmb%linmat%ovrlppowers_(1:2), &
+              verbosity=0, &
+              check_accur=order_taylor<1000, max_error=max_error, mean_error=mean_error, &
+              ice_obj=tmb%ice_obj)
+      end if
       call check_taylor_order(iproc, mean_error, max_inversion_error, order_taylor)
 
       !!if (iproc==0) write(*,*) 'in sub: sum(s-1)',sum(tmb%linmat%ovrlppowers_(1)%matrix_compr)
@@ -1246,6 +1236,10 @@ module get_kernel
                tmb%linmat%ovrlppowers_(2)%matrix_compr(ilshift+1:), tmb%linmat%kernel_%matrix_compr(ilshift+1:), &
                windowsx=windowsx1(:,ispin))
       end do
+
+      if (.not. store_overlap_matrices) then
+         call f_free_ptr(tmb%linmat%ovrlppowers_(2)%matrix_compr)
+      end if
 
       call free_fmpi_win_arr(windowsx1)
       !call f_free(windowsx2)
@@ -1404,6 +1398,11 @@ module get_kernel
                   call yaml_mapping_open('calculate HOMO kernel')
                   call yaml_map('target charge',foe_data_get_real(foe_obj,"charge",1))
               end if
+              if (.not. input%store_overlap_matrices) then
+                 tmb%linmat%ovrlppowers_(2)%matrix_compr = &
+                      sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, &
+                      id='tmb%linmat%ovrlppowers_(2)%matrix_compr')
+              end if 
               call matrix_fermi_operator_expansion(iproc, nproc, bigdft_mpi%mpi_comm, &
                    foe_obj, tmb%ice_obj, tmb%linmat%smat(1), tmb%linmat%smat(2), tmb%linmat%smat(3), &
                    tmb%linmat%ovrlp_, tmb%linmat%ham_, tmb%linmat%ovrlppowers_(2), kernel(1), &
@@ -1466,6 +1465,9 @@ module get_kernel
                   e_lumo = foe_data_get_real(foe_obj,"ef",1)
               !end do
               call foe_data_deallocate(foe_obj)
+              if (.not. input%store_overlap_matrices) then
+                 call f_free_ptr(tmb%linmat%ovrlppowers_(2)%matrix_compr)
+              end if 
               if (iproc==0) call yaml_mapping_close()
 
               !!e_homo_spin(ispin) = e_homo
@@ -1751,6 +1753,17 @@ module get_kernel
 
       call f_routine(id='optimize_coeffs')
 
+      !!do iorb=1,orbs%norbp
+      !!    iiorb=orbs%isorb+iorb
+      !!    if (orbs%spinsgn(iiorb)>0.d0) then
+      !!        ispin=1
+      !!    else
+      !!        ispin=2
+      !!    end if
+      !!    do jorb=1,tmb%linmat%smat(2)%nfvctr
+      !!        write(5300+10*iproc+ispin,'(a,2i8,es18.7)') 'iiorb, jorb, coeff(jorb,iiorb)', iiorb, jorb, tmb%coeff(jorb,iiorb,ispin)
+      !!    end do
+      !!end do
 
       if (present(num_extra)) then
          if (num_extra > 0) then
@@ -1847,6 +1860,7 @@ module get_kernel
          !write(*,*) 'present(num_extra), ldiis_coeff%idsx', present(num_extra), ldiis_coeff%idsx
          if (ldiis_coeff%idsx > 0) then !do DIIS
             !TO DO: make sure DIIS works
+            !LR: It doesn't! Somehow in a restart case where the gradient should be zero the coefficients just end up being multiplied by 2...
             ldiis_coeff%mids=mod(ldiis_coeff%ids,ldiis_coeff%idsx)+1
             ldiis_coeff%ids=ldiis_coeff%ids+1
 
@@ -1933,7 +1947,7 @@ module get_kernel
          !!        ispin=2
          !!    end if
          !!    do jorb=1,tmb%linmat%smat(2)%nfvctr
-         !!        write(5200+10*iproc+ispin,'(a,2i8,es18.7)') 'iiorb, jorb, coeff(jorb,iiorb)', iiorb, jorb, tmb%coeff(jorb,iiorb)
+         !!        write(5200+10*iproc+ispin,'(a,2i8,es18.7)') 'iiorb, jorb, coeff(jorb,iiorb)', iiorb, jorb, tmb%coeff(jorb,iiorb,ispin)
          !!    end do
          !!end do
 
@@ -2089,7 +2103,7 @@ module get_kernel
 
     !> subset of reordering coeffs - need to arrange this routines better but taking the lazy route for now
     !! (also assuming we have no extra - or rather number of extra bands come from input.mix not input.lin)
-    subroutine coeff_weight_analysis(iproc, nproc, input, ksorbs, tmb, ref_frags, cdft_orb)
+    subroutine coeff_weight_analysis(iproc, nproc, input, ksorbs, tmb, ref_frags, cdft_orb, cdft)
       use module_base
       use module_types
       use module_fragments
@@ -2109,6 +2123,7 @@ module get_kernel
       type(input_variables),intent(in) :: input
       type(system_fragment), dimension(input%frag%nfrag_ref), intent(in) :: ref_frags
       integer, dimension(2), intent(in) :: cdft_orb
+      type(cdft_data), intent(inout) :: cdft
 
       integer :: iorb, istat, iall, ifrag, ispin, iiorb, iorbs, nfrag_charged
       integer, dimension(2) :: ifrag_charged
@@ -2163,9 +2178,9 @@ module get_kernel
             nfrag_charged = 2
             ifrag_charged(2) = ifrag
          end if
-         ! should call with the correct cdft_type, but for now this routine is broken anyway...
+         ! should call with the correct cdft_type and spin etc, but for now this routine is broken anyway...
          call calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_charged,ifrag_charged,tmb,input%frag,ref_frags,&
-              .false.,.true.,input%lin%order_taylor,cdft_orb,1)
+              .false.,.true.,input%lin%order_taylor,cdft_orb,1,1,0.0d0,.true.,cdft%psit_c,cdft%psit_f,.false.)
          weight_matrix_%matrix = sparsematrix_malloc_ptr(weight_matrix,iaction=DENSE_FULL,id='weight_matrix%matrix')
          call uncompress_matrix(iproc,nproc,weight_matrix,weight_matrix_%matrix_compr,weight_matrix_%matrix)
          !call calculate_coeffMatcoeff(nproc,weight_matrix%matrix,tmb%orbs,ksorbs,tmb%coeff,weight_coeff(1,1,ifrag))

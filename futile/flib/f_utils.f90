@@ -65,7 +65,7 @@ module f_utils
   interface f_sizeof
      module procedure f_sizeof_i1,f_sizeof_i2,f_sizeof_i3,f_sizeof_i4,f_sizeof_i5
      module procedure f_sizeof_li1,f_sizeof_li2,f_sizeof_li3,f_sizeof_li4,f_sizeof_li5
-     module procedure f_sizeof_b1,f_sizeof_b2
+     module procedure f_sizeof_b1,f_sizeof_b2,f_sizeof_b3,f_sizeof_b4,f_sizeof_b5
      module procedure f_sizeof_l1,f_sizeof_l2,f_sizeof_l3,f_sizeof_l4,f_sizeof_l5
      module procedure f_sizeof_r1,f_sizeof_r2,f_sizeof_r3,f_sizeof_r4,f_sizeof_r5
      module procedure f_sizeof_d1,f_sizeof_d2,f_sizeof_d3,f_sizeof_d4,f_sizeof_d5,f_sizeof_d6,f_sizeof_d7
@@ -76,7 +76,7 @@ module f_utils
   interface f_size
      module procedure f_size_i0,f_size_i1,f_size_i2,f_size_i3,f_size_i4,f_size_i5
      module procedure f_size_li1,f_size_li2,f_size_li3,f_size_li4,f_size_li5
-     module procedure f_size_b1,f_size_b2
+     module procedure f_size_b1,f_size_b2,f_size_b3
      module procedure f_size_l1,f_size_l2,f_size_l3,f_size_l4,f_size_l5
      module procedure f_size_r1,f_size_r2,f_size_r3,f_size_r4,f_size_r5
      module procedure f_size_d0,f_size_d1,f_size_d2,f_size_d3,f_size_d4,f_size_d5,f_size_d6,f_size_d7
@@ -108,7 +108,7 @@ module f_utils
   end interface f_humantime
 
   interface f_assert
-     module procedure f_assert, f_assert_double,f_assert_str
+     module procedure f_assert, f_assert_double,f_assert_str,f_assert_byte
   end interface f_assert
 
   interface f_savetxt
@@ -182,6 +182,21 @@ contains
          f_malloc_routine_name+'" not satisfied. Raising error...',&
          err_id=err_id,err_name=err_name)
   end subroutine f_assert
+
+  subroutine f_assert_byte(condition,id,err_id,err_name)
+    use yaml_strings
+    use dictionaries
+    implicit none
+    logical(f_byte), intent(in) :: condition
+    character(len=*), intent(in) :: id
+    integer, intent(in), optional :: err_id
+    character(len=*), intent(in), optional :: err_name
+    !local variables
+    logical :: cond
+    cond = condition
+    if (cond) return
+    call f_assert(cond,id,err_id,err_name)
+  end subroutine f_assert_byte
 
   subroutine f_assert_str(condition,id,err_id,err_name)
     use yaml_strings
@@ -1435,7 +1450,18 @@ contains
     logical(f_byte), dimension(:,:), intent(in) :: datatype
     integer(f_long) :: s; s=product(int(shape(datatype),f_long))*int(kind(datatype),f_long)
   end function f_sizeof_b2
-
+  pure function f_sizeof_b3(datatype) result(s)
+    logical(f_byte), dimension(:,:,:), intent(in) :: datatype
+    integer(f_long) :: s; s=product(int(shape(datatype),f_long))*int(kind(datatype),f_long)
+  end function f_sizeof_b3
+  pure function f_sizeof_b4(datatype) result(s)
+    logical(f_byte), dimension(:,:,:,:), intent(in) :: datatype
+    integer(f_long) :: s; s=product(int(shape(datatype),f_long))*int(kind(datatype),f_long)
+  end function f_sizeof_b4
+  pure function f_sizeof_b5(datatype) result(s)
+    logical(f_byte), dimension(:,:,:,:,:), intent(in) :: datatype
+    integer(f_long) :: s; s=product(int(shape(datatype),f_long))*int(kind(datatype),f_long)
+  end function f_sizeof_b5
 
   pure function f_sizeof_d1(datatype) result(s)
     real(f_double), dimension(:), intent(in) :: datatype
@@ -1615,6 +1641,10 @@ contains
     logical(f_byte), dimension(:,:), intent(in) :: datatype
     integer(f_long) :: s; s=product(int(shape(datatype),f_long))!*int(kind(datatype),f_long)
   end function f_size_b2
+  pure function f_size_b3(datatype) result(s)
+    logical(f_byte), dimension(:,:,:), intent(in) :: datatype
+    integer(f_long) :: s; s=product(int(shape(datatype),f_long))!*int(kind(datatype),f_long)
+  end function f_size_b3
 
 
   pure function f_size_d0(datatype) result(s)

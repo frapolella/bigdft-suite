@@ -203,21 +203,29 @@ class BigDFTInstaller():
         else:
             return 0
 
-    def get_rcfile(self,rcfile):
+    def hook_environment_modifications(self):
+        """
+        Intercepts the `py:func:addpath` method of jhbuild
+        in order to understand which environment variables have been
+        identified to compile the suite.
+        """
+        pass
+
+    def get_rcfile(self, rcfile):
         """Determine the rcfile"""
         import os
         from six.moves import input
-        #see if the environment variables BIGDFT_CFG is present
+        # see if the environment variables BIGDFT_CFG is present
         self.rcfile = ''
         if rcfile is not None:
-            self.rcfile=rcfile
+            self.rcfile = rcfile
         else:
             if not (BIGDFT_CFG in list(os.environ.keys())) or self.action in NEEDRC: self.rcfile=RCFILE
-        #see if it exists where specified
+        # see if it exists where specified
         if os.path.exists(self.rcfile): return
-        #otherwise search again in the rcfiles
+        # otherwise search again in the rcfiles
         rcdir=os.path.join(self.srcdir,'rcfiles')
-        if self.rcfile != '': self.rcfile=os.path.join(rcdir,self.rcfile)
+        if self.rcfile != '': self.rcfile=os.path.join(rcdir, self.rcfile)
         if os.path.exists(self.rcfile): return
         self.rcfile = ''
         if BIGDFT_CFG in list(os.environ.keys()): return
@@ -477,8 +485,8 @@ class BigDFTInstaller():
         self.jhbuildaction(UNINSTALL, mod)
         self.jhbuildaction(CLEANONE, mod)
         #here we should eliminate residual .mod files
-        os.path.walk(mod,self.removefile,"*.mod")
-        os.path.walk(mod,self.removefile,"*.MOD")
+        os.walk(mod,self.removefile,"*.mod")
+        os.walk(mod,self.removefile,"*.MOD")
         if not self.branch: #this is necessary as we come from a tarfile
             self._wipeout(mod)
 

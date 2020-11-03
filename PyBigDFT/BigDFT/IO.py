@@ -32,7 +32,7 @@ def _split_line(line, limit):
 def _split_malformed_connection(conect):
     maxl = len(conect)
     if maxl > 10:  # we have three atoms at least
-        ll = 4 if conect[0] == '9' else 5
+        ll = 5 if conect[0] == '9' else 6
         return [conect[:ll]] + _split_malformed_connection(conect[ll:])
     else:
         ll = int(maxl/2)
@@ -41,12 +41,15 @@ def _split_malformed_connection(conect):
         return [tmp1, tmp2]
 
 
-def read_pdb(filename):
+def read_pdb(ifile, include_chain=False, disable_warnings=False):
     """
     Read a system from a PDB file.
 
     Args:
-      filename (str): the file to read from.
+      ifile (TextIOBase): the file to read from.
+      disable_warnings (bool): whether to print warnings about possible file
+        issues.
+      include_chain (bool): include the chain id if True
 
     Warning:
        This will read in the connectivity information from the pdb as well.
@@ -54,82 +57,109 @@ def read_pdb(filename):
        order. Thus, the bond order of each bond will be set to one.
 
     Returns:
-      (BigDFT.Fragments.System): the system file.
+      (BigDFT.Systems.System): the system file.
     """
-    from BigDFT.Fragments import Fragment, System
+    from BigDFT.Fragments import Fragment
+    from BigDFT.Systems import System
 
     # First pass read in the atoms.
     sys = System()
     lookup = {}
-    with open(filename) as ifile:
-        for line in ifile:
-            try:  # See if there is an atom on this line
-                if line[:4] != "ATOM" and line[:6] != "HETATM":
-                    continue
-            except IndexError:  # For shorter lines
-                continue
-
-            at, atid, fragid = _process_atom(line)
-
-            # We can ignore lone pairs
-            if at.sym == "Lp":
-                continue
-
-            # Add to the system
-            if fragid not in sys:
-                sys[fragid] = Fragment()
-            sys[fragid] += [at]
-
-            # Build the lookup table
-            lookup[atid] = (fragid, len(sys[fragid]) - 1)
-
-    # Build the empty connectivity matrix.
     sys.conmat = {}
-    for fragid, frag in sys.items():
-        sys.conmat[fragid] = []
-        for i in range(0, len(frag)):
-            sys.conmat[fragid].append({})
-
-    # Fill in the connectivity matrix.
     found = False
-    with open(filename) as ifile:
-        for line in ifile:
-            if "CONECT" not in line:
-                continue
-            found = True
-            split = _split_line(line,len(lookup))
-            #split = line.split()
-            #if len(split) < 3:  # there should be at least two atoms
-            #    tmp = line.lstrip('CONECT')
-            #    split = ['CONECT'] + _split_malformed_connection(tmp)
 
-            # Determine which atom we are dealing with
-            (fragid, atnum) = lookup[int(split[1])]
+    for line in ifile:
+        try:  # See if there is an atom on this line
+            if line[:4] == "ATOM" or line[:6] == "HETATM":
+                at, atid, fragid = _process_atom(line,
+                                                 include_chain=include_chain)
 
-            for at2 in split[2:]:
-                fragid2, atnum2 = lookup[int(at2)]
-                sys.conmat[fragid][atnum][(fragid2, atnum2)] = 1.0
+                # We can ignore lone pairs
+                if at.sym == "Lp":
+                    continue
+
+                # Add to the system
+                if fragid not in sys:
+                    sys[fragid] = Fragment()
+                sys[fragid] += [at]
+
+                # Build the lookup table
+                lookup[atid] = (fragid, len(sys[fragid]) - 1)
+
+            elif line[:6] == "CONECT":
+                found = True
+                split = _split_line(line, len(lookup))
+                (fragid, atnum) = lookup[int(split[1])]
+
+                for at2 in split[2:]:
+                    fragid2, atnum2 = lookup[int(at2)]
+
+                    if fragid not in sys.conmat:
+                        sys.conmat[fragid] = []
+                        for i in range(0, len(sys[fragid])):
+                            sys.conmat[fragid].append({})
+
+                    sys.conmat[fragid][atnum][(fragid2, atnum2)] = 1.0
+
+        except IndexError:  # For shorter lines
+            continue
+
     if not found:
         sys.conmat = None
+    else:
+        # for any connectivity not specified we give default values.
+        for fragid in sys:
+            if fragid not in sys.conmat:
+                sys.conmat[fragid] = []
+                for i in range(0, len(sys[fragid])):
+                    sys.conmat[fragid].append({})
+
+    if not disable_warnings:
+        from warnings import warn
+        if sum([len(x) for x in sys.values()]) == 0:
+            warn("Warning: zero atoms found", UserWarning)
 
     return sys
 
 
-def write_pdb(system, filename):
+def reorder_fragments(frags):
+    chs = {}
+    for frag in frags:
+        chres, num = frag.split(':')
+        if "-" in chres:
+            ch, res = chres.split('-')
+        else:
+            ch = 'A'
+        subch = chs.setdefault(ch, {})
+        if int(num) in subch:
+            return frags  # reordering not possible - incoherent fragments
+        else:
+            subch[int(num)] = frag
+    lis = []
+    for ch in sorted(chs.keys()):
+        for fr in sorted(chs[ch].keys()):
+            lis.append(chs[ch][fr])
+    return lis
+
+
+def write_pdb(system, ofile):
     """
-    Write out a system to a pdb file.
+    Write out a system to a string in the pdb format.
 
     Args:
-      system (BigDFT.Fragments.System): the system to write.
-      filename (str): the file to write to.
+      system (BigDFT.Systems.System): the system to write.
+      ofile (TextIOBase): the output stream to write to.
     """
-    from BigDFT.Fragments import GetFragTuple
+
+    from BigDFT.Systems import GetFragTuple
 
     outstr = ""
 
     idx = 1
     lookup = {}
-    for fragid, frag in system.items():
+    reorder = reorder_fragments(system)
+    for fragid in reorder:  # system.items():
+        frag = system[fragid]
         if any([x in fragid for x in _standard_residues]):
             atom_type = "ATOM".ljust(6)
         else:
@@ -138,7 +168,10 @@ def write_pdb(system, filename):
             pos = [str("{:.3f}".format(x))
                    for x in at.get_position("angstroem")]
             fragtuple = GetFragTuple(fragid)
-
+            resname = fragtuple[0]
+            chres = resname.split('-')
+            chain = 'A' if '-' not in resname else chres[0]
+            resname = chres[-1][:3].ljust(3)
             line = list(" " * 80)
             line[0:6] = atom_type  # HETATM
             line[6:11] = str(idx).rjust(5)  # SERIAL NUMBER
@@ -147,16 +180,16 @@ def write_pdb(system, filename):
             else:
                 line[12:16] = at.sym.ljust(4)
             line[16:17] = " "  # ALTERNATIVE LOCATION INDICATOR
-            line[17:20] = fragtuple[0][:3].ljust(3)  # RESIDUE NAME
-            line[21:22] = "A"  # CHAIN IDENTIFIER
+            line[17:20] = resname  # RESIDUE NAME
+            line[21:22] = chain  # CHAIN IDENTIFIER
             line[22:26] = fragtuple[1].rjust(4)  # RESIDUE SEQUENCE NUMBER
             line[26:27] = " "  # CODE FOR INSERTION OF RESIDUES
             line[30:38] = pos[0].rjust(8)  # X COORDINATE
             line[38:46] = pos[1].rjust(8)  # Y COORDINATE
             line[46:54] = pos[2].rjust(8)  # Z COORDINATE
-            line[54:60] = "      "  # OCCUPANCY
-            line[60:66] = "      "  # TEMPERATURE
-            line[72:76] = "    "  # SEGMENT IDENTIFIER
+            line[55:61] = " 1.00 "  # OCCUPANCY
+            line[61:67] = " 0.00 "  # TEMPERATURE
+            line[72:76] = " B  "  # SEGMENT IDENTIFIER
             line[76:78] = at.sym.rjust(2)  # ELEMENT SYMBOL
             line[78:80] = "  "  # CHARGE
             outstr += "".join(line) + "\n"
@@ -188,103 +221,117 @@ def write_pdb(system, filename):
 
                 outstr += "".join(line) + "\n"
 
-    # Finally, write out to file.
-    with open(filename, "w") as ofile:
-        ofile.write(outstr)
+    ofile.write(outstr)
 
 
-def read_mol2(filename):
+def read_mol2(ifile, disable_warnings=False):
     """
     Read a system from a mol2 file.
 
     Args:
-      filename (str): the file to read from.
+      ifile (TextIOBase): the file to read from.
+      disable_warnings (bool): whether to print warnings about possible file
+        issues.
 
     Returns:
-      (BigDFT.Fragments.System): the system file.
+      (BigDFT.Systems.System): the system file.
     """
-    from BigDFT.Fragments import Fragment, System
-    from BigDFT.Atom import Atom
+    from BigDFT.Systems import System
+    from BigDFT.Fragments import Fragment
+    from BigDFT.Atoms import Atom
 
     sys = System()
 
+    # Just go ahead and read the whole file into a string.
+    lines = [x for x in ifile]
+
     # First pass, read in the number of atoms.
-    with open(filename) as ifile:
-        line = next(ifile)
-        while("@<TRIPOS>MOLECULE" not in line):
-            line = next(ifile)
-        next(ifile)  # comment line
-        split = next(ifile).split()
-        natoms = int(split[0])
-        nbonds = int(split[1])
+    for start, line in enumerate(lines):
+        if ("@<TRIPOS>MOLECULE" in line):
+            break
+    start += 1
+
+    split = lines[start+1].split()
+    natoms = int(split[0])
+    nbonds = int(split[1])
 
     # Second pass read in the atoms.
+    for start, line in enumerate(lines):
+        if ("@<TRIPOS>ATOM" in line):
+            break
+    start += 1
+
     lookup = []
-    with open(filename) as ifile:
-        line = next(ifile)
-        while("@<TRIPOS>ATOM" not in line):
-            line = next(ifile)
-        for i in range(0, natoms):
-            split = next(ifile).split()
-            pos = [float(x) for x in split[2:5]]
-            sym = split[5]
-            fragid = split[7] + ":" + split[6]
-            charge = float(split[8])
+    for i in range(0, natoms):
+        split = lines[start + i].split()
+        pos = [float(x) for x in split[2:5]]
+        name = split[5]
+        sym = name.split(".")[0]
+        fragid = split[7] + ":" + split[6]
+        charge = [float(split[8])]
 
-            # Add fragment
-            if fragid not in sys:
-                sys[fragid] = Fragment()
-            at = Atom({sym: pos, "units": "angstroem", "q0": charge})
-            sys[fragid] += [at]
+        # Add fragment
+        if fragid not in sys:
+            sys[fragid] = Fragment()
+        at = Atom({sym: pos, "units": "angstroem", "q0":
+                   charge, "name": name})
+        sys[fragid] += [at]
 
-            # Lookup table for connectivity
-            lookup.append((fragid, len(sys[fragid]) - 1))
+        # Lookup table for connectivity
+        lookup.append((fragid, len(sys[fragid]) - 1))
 
     # Third pass reads the connectivity.
-    with open(filename) as ifile:
+    for start, line in enumerate(lines):
+        if ("@<TRIPOS>BOND" in line):
+            break
+    start += 1
+
+    if start < len(lines):
+        sys.conmat = {}
+        for fragid, frag in sys.items():
+            sys.conmat[fragid] = []
+            for i in range(0, len(frag)):
+                sys.conmat[fragid].append({})
+
+    bowarn = False
+    for i in range(0, nbonds):
+        split = lines[start + i].split()
+        frag1, at1 = lookup[int(split[1])-1]
+        frag2, at2 = lookup[int(split[2])-1]
+        bo = split[3]
         try:
-            line = next(ifile)
-            while("@<TRIPOS>BOND" not in line):
-                line = next(ifile)
+            bo = float(split[3])
+        except ValueError:
+            bowarn = True
+            bo = 1
+        sys.conmat[frag1][at1][(frag2, at2)] = bo
 
-            # Empty connectivity matrix.
-            sys.conmat = {}
-            for fragid, frag in sys.items():
-                sys.conmat[fragid] = []
-                for i in range(0, len(frag)):
-                    sys.conmat[fragid].append({})
+        # Since mol2 doesn't include the symmetric bonds.
+        if frag1 != frag2 or at1 != at2:
+            sys.conmat[frag2][at2][(frag1, at1)] = bo
 
-            # Fill it up.
-            for i in range(0, nbonds):
-                split = next(ifile).split()
-                frag1, at1 = lookup[int(split[1])-1]
-                frag2, at2 = lookup[int(split[2])-1]
-                bo = split[3]
-                try:
-                    bo = float(split[3])
-                except ValueError:
-                    print("Setting bond order of bond type "+bo+" to 1")
-                    sys.conmat[frag1][at1][(frag2, at2)] = 1
-
-                # Since mol2 doesn't include the symmetric bonds.
-                if frag1 != frag2 or at1 != at2:
-                    sys.conmat[frag2][at2][(frag1, at1)] = bo
-
-        except StopIteration:  # No connectivity information
-            pass
+    if not disable_warnings:
+        from warnings import warn
+        if sum([len(x) for x in sys.values()]) == 0:
+            warn("Warning: zero atoms found", UserWarning)
+        if bowarn:
+            warn("Unsupported bond type had to be set to 1 (i.e. aromatic)",
+                 UserWarning)
 
     return sys
 
 
-def write_mol2(system, filename):
+def write_mol2(system, ofile):
     """
-    Write out a system to a mol2 file.
+    Write out a system to a string in the mol2 format.
 
     Args:
-      system (BigDFT.Fragments.System): the system to write.
-      filename (str): the file to write to.
+      system (BigDFT.Systems.System): the system to write.
+      ofile (TextIOBase): the output stream to write to.
+    Returns:
+      (str): a string representation of the file.
     """
-    from BigDFT.Fragments import GetFragTuple
+    from BigDFT.Systems import GetFragTuple
 
     charges = True
 
@@ -348,25 +395,42 @@ def write_mol2(system, filename):
     molstr += "****\n"
     molstr += "****\n"
 
-    outstr = molstr + "\n" + atomstr + "\n" + bondstr
-
-    # Finally, write out to file.
-    with open(filename, "w") as ofile:
-        ofile.write(outstr)
+    ofile.write(molstr + "\n" + atomstr + "\n" + bondstr)
 
 
-def _process_atom(line):
+def write_xyz(system, ofile, cell=None):
+    """
+    Write out a system to a file in the xyz format.
+
+    Args:
+      system (BigDFT.Systems.System): the system to write.
+      ofile (TextIOBase): the output stream to write to.
+      cell (list): the unit cell.
+    """
+    outstr = ""
+    outstr += str(sum([len(x) for x in system.values()])) + " angstroem\n"
+    outstr += _xyz_bc_spec(cell) + "\n"
+
+    for frag in system.values():
+        for at in frag:
+            pos = at.get_position("angstroem")
+            outstr += at.sym + " " + " ".join([str(x) for x in pos]) + "\n"
+
+    ofile.write(outstr)
+
+
+def _process_atom(line, include_chain=False):
     """
     This processes a line of a pdb file and extracts information about an atom.
 
     Returns:
-      (BigDFT.Atom.Atom, int, str): return the Atom on this line, its id in the
-      pdb, and the fragment it belongs to.
+      (BigDFT.Atoms.Atom, int, str): return the Atom on this line, its id in
+      the pdb, and the fragment it belongs to. It may include the chain id.
     """
-    from BigDFT.Atom import Atom
-
+    from BigDFT.Atoms import Atom
     # Get the basic information about this atom
     sym = line[76:78].strip().capitalize()
+
     if "1-" in sym:
         sym = sym.replace("1-", "")
     if "1+" in sym:
@@ -377,6 +441,7 @@ def _process_atom(line):
     xpos = float(line[30:38])
     ypos = float(line[38:46])
     zpos = float(line[46:54])
+
     at = Atom({sym: [xpos, ypos, zpos], "name": name, "units": "angstroem"})
 
     # Get the atom id for building the lookup table
@@ -384,8 +449,11 @@ def _process_atom(line):
 
     # Information about the residue
     resname = line[17:20]
+    chain = line[20:22].strip()
     resid = str(int(line[22:26]))
     fragid = resname+":"+resid
+    if include_chain:
+        fragid = chain+'-'+fragid
 
     return at, atid, fragid
 
@@ -519,7 +587,7 @@ class XYZWriter():
         Args:
           atom (dict): a dictionary describing the atom.
         """
-        from BigDFT.Atom import Atom
+        from BigDFT.Atoms import Atom
         at = Atom(atomdict)
         self._handle.write(at.sym + " ")
         pos = at.get_position(self.units)
@@ -561,34 +629,49 @@ def _xyz_bc_spec(cell):
                " " + str(cell[2]) + " "
 
 
-if __name__ == "__main__":
+def _example():
     """Test the XYZ Module"""
+    from BigDFT.Systems import System
+    from BigDFT.Fragments import Fragment
     from os.path import join
     from os import system
-    for file in ["Si4.xyz", "SiO.xyz"]:
-        safe_print("First let's try reading an XYZ file.")
-        atom_list = []
-        with XYZReader(join("Database", "XYZs", file)) as reader:
-            safe_print(reader.closed)
-            for at in reader:
-                atom_list.append(at)
+    file = "Si4.xyz"
+
+    safe_print("First let's try reading an XYZ file.")
+    atom_list = []
+    with XYZReader(join("Database", "XYZs", file)) as reader:
         safe_print(reader.closed)
-        safe_print(atom_list)
-        safe_print()
+        for at in reader:
+            atom_list.append(at)
+    safe_print(reader.closed)
+    safe_print(atom_list)
+    safe_print()
 
-        safe_print("Now let's try writing an XYZ file.")
-        safe_print()
-        with XYZWriter("test.xyz", len(atom_list), cell=reader.cell,
-                       units=reader.units) as writer:
-            safe_print(writer.closed)
-            for at in atom_list:
-                writer.write(at)
+    safe_print("Now let's try writing an XYZ file.")
+    safe_print()
+    with XYZWriter("test.xyz", len(atom_list), cell=reader.cell,
+                   units=reader.units) as writer:
         safe_print(writer.closed)
-        system("cat test.xyz")
-        safe_print()
+        for at in atom_list:
+            writer.write(at)
+    safe_print(writer.closed)
+    system("cat test.xyz")
+    safe_print()
 
-    safe_print("Using the explicit open and close.")
-    reader = XYZReader("test.xyz")
-    reader.open()
-    print(next(reader))
-    reader.close()
+    safe_print("Now let's demonstrate the pdb and mol2 writer")
+    sys = System()
+    sys["FRAG:0"] = Fragment(atom_list)
+
+    with open("test.pdb", "w") as ofile:
+        write_pdb(sys, ofile)
+    system("cat test.pdb")
+    safe_print()
+
+    with open("test.mol2", "w") as ofile:
+        write_mol2(sys, ofile)
+    system("cat test.mol2")
+    safe_print()
+
+
+if __name__ == "__main__":
+    _example()

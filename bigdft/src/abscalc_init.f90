@@ -224,7 +224,7 @@ subroutine createPcProjectorsArrays(iproc,nproc,n1,n2,n3,rxyz,at,orbs,&
   character(len=*), parameter :: subname='createPcProjectorsArrays'
   integer :: nl1,nl2,nl3,nu1,nu2,nu3,mseg,mproj, mvctr
   integer :: iat,iseg, istart_c
-  logical, dimension(:,:,:), allocatable :: logrid
+  logical(f_byte), dimension(:,:,:), allocatable :: logrid
 
 
   integer :: ng
@@ -499,7 +499,7 @@ subroutine createPawProjectorsArrays(iproc,n1,n2,n3,rxyz,at,orbs,&
 
   integer :: nl1,nl2,nl3,nu1,nu2,nu3,mseg,mproj, mvctr
   integer :: iat,iseg, istart_c
-  logical, dimension(:,:,:), allocatable :: logrid
+  logical(f_byte), dimension(:,:,:), allocatable :: logrid
 
   real(wp), dimension(:), pointer :: Gocc
 
@@ -720,7 +720,7 @@ subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
   type(DFT_PSP_projectors), intent(inout) :: nl
   real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
   !real(gp), dimension(at%astruct%ntypes,3), intent(in) :: radii_cf
-  logical, dimension(0:mesh%ndims(1)-1,0:mesh%ndims(2)-1,0:mesh%ndims(3)-1), intent(inout) :: logrid
+  logical(f_byte), dimension(0:mesh%ndims(1)-1,0:mesh%ndims(2)-1,0:mesh%ndims(3)-1), intent(inout) :: logrid
   !Local variables
   !n(c) logical :: cmplxprojs
   type(atomic_projector_iter) :: iter
@@ -1008,7 +1008,7 @@ subroutine localize_projectors_paw(iproc,n1,n2,n3,hx,hy,hz,cpmult,fpmult,rxyz,&
 
   real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
   !real(gp), dimension(at%astruct%ntypes,3), intent(in) :: radii_cf
-  logical, dimension(0:n1,0:n2,0:n3), intent(inout) :: logrid
+  logical(f_byte), dimension(0:n1,0:n2,0:n3), intent(inout) :: logrid
   type(PAWproj_data_type) ::PAWD
 
   !Local variables

@@ -411,7 +411,7 @@
      BC                                : Free
      Box                               :  [  121,  195,  129 ]
   #   MPI tasks                         :  4
-   Calculating wavelets expansion of projectors, found warnings:  8
+   Calculating wavelets expansion of projectors. Found warnings:  8
     #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Checking Communications of Minimal Basis:
    Number of coarse and fine DoF (MasterMPI task):  [  29187,  414 ]
@@ -423,339 +423,339 @@
  
    Maxdiff for transpose (checksum)    :  1.39698386192321777E-09
    Maxdiff for untranspose             :  0.00000000000000000E+00
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Poisson Solver:
-   BC                                  : Free
-   Box                                 :  [  121,  195,  129 ]
-#   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Poisson Solver:
+   BC                                  : Free
+   Box                                 :  [  121,  195,  129 ]
+#   MPI tasks                           :  4
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
@@ -1119,7 +1119,7 @@
      BC                                : Free
      Box                               :  [  121,  195,  129 ]
   #   MPI tasks                         :  4
-   Calculating wavelets expansion of projectors, found warnings:  8
+   Calculating wavelets expansion of projectors. Found warnings:  8
     #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Checking Communications of Minimal Basis:
    Number of coarse and fine DoF (MasterMPI task):  [  29187,  414 ]
@@ -1133,339 +1133,339 @@
    Tolerances for this check           :  [  1.71458216574926974E-06,  2.44249065417534439E-14 ]
    Maxdiff for transpose (checksum)    :  1.39698386192321777E-09
    Maxdiff for untranspose             :  0.00000000000000000E+00
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Poisson Solver:
-   BC                                  : Free
-   Box                                 :  [  121,  195,  129 ]
-#   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
-  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  121,  195,  129 ]
 #   MPI tasks                           :  4
- Calculating wavelets expansion of projectors, found warnings:  8
+ Calculating wavelets expansion of projectors. Found warnings:  8
+  #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
+ Poisson Solver:
+   BC                                  : Free
+   Box                                 :  [  121,  195,  129 ]
+#   MPI tasks                           :  4
+ Calculating wavelets expansion of projectors. Found warnings:  8
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Poisson Solver:
    BC                                  : Free

@@ -73,6 +73,7 @@
    support_function_multipoles: yes
    calc_dipole: yes
    calc_quadrupole: yes
+   output_matmul: yes
  lin_basis:
    nit: 8
    idsx: 8
@@ -131,12 +132,3 @@
     
      eval_range_foe: [-1.0, 1.0]
      fscale: 5.0E-002
-   pexsi:
-    
-    
-    
-    
-    
-    
-    
-    

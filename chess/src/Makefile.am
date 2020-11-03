@@ -38,8 +38,9 @@ SUBDIRS=python
 c_level = chess_input_variables_fetch.c
 
 chess_input_variables_fetch.o: chess_input_variables_definition-inc.h
-#build the fortran include file with the stream of input variables into a local string
-#the sed command below will transform the entire yaml document into a c string, to be passed to fortran
+# build the fortran include file with the stream of input variables into a
+# local string the sed command below will transform the entire yaml document 
+# into a c string, to be passed to fortran
 chess_input_variables_definition-inc.h: chess_input_variables_definition.yaml
 	$(SED) -e "s/^/\"/;s/$$/\\\n\"/" $< > $@
 
@@ -93,16 +94,20 @@ EXTRA_DIST = \
 	configure.inc.in
 
 subs_static_library = $(top_builddir)/sparsematrix/libsparsematrix.a \
-                      $(top_builddir)/chesspexsi/libchesspexsi.a
+                      $(top_builddir)/bigpoly/libbigpoly.a
 
 chess_toolbox_SOURCES = chess_toolbox.f90
-chess_toolbox_LDADD = $(chess_library) @LIB_ATLAB_LIBS@ @LIB_FUTILE_LIBS@ @LINALG_LIBS@
+chess_toolbox_LDADD = $(chess_library) @LIB_CHESS_DEPS@
+#@LIB_ATLAB_LIBS@ \
+#@LIB_FUTILE_LIBS@ @LINALG_LIBS@
 
-CLEANFILES = *.@MODULE_EXT@ $(chess_dynamic_library) $(chess_library_soname) libCheSS-1.so
+CLEANFILES = *.@MODULE_EXT@ $(chess_dynamic_library) \
+             $(chess_library_soname) libCheSS-1.so
 clean-local:
 	rm -rf tmp-libCheSS
 
-AM_FCFLAGS = -I. -I$(srcdir) -I$(top_builddir)/includes @LIB_ATLAB_CFLAGS@ @MPI_INCLUDE@
+AM_FCFLAGS = -I. -I$(srcdir) -I$(top_builddir)/includes @LIB_ATLAB_CFLAGS@ \
+             @MPI_INCLUDE@
 
 if BUILD_DYNAMIC_LIBS
 LD_RPATH=-Wl,-rpath=$(DESTDIR)$(dynlibdir)
@@ -113,7 +118,9 @@ $(modules): $(libCheSS_1_a_OBJECTS)
 
 # Dynamic library building
 $(chess_dynamic_library): $(libCheSS_1_a_OBJECTS) tmp-libCheSS/extract.stamp
-	$(FC) $(FCFLAGS) -shared $(LDFLAGS) $(AM_LDFLAGS) -Wl,-soname=$(chess_library_soname) $(LD_RPATH) -o $@ $(libCheSS_1_a_OBJECTS) tmp-libCheSS/*.o @LIB_CHESS_DEPS@ $(LIBS)
+	$(FC) $(FCFLAGS) -shared $(LDFLAGS) $(AM_LDFLAGS) \
+	-Wl,-soname=$(chess_library_soname) $(LD_RPATH) -o $@ \
+	$(libCheSS_1_a_OBJECTS) tmp-libCheSS/*.o @LIB_CHESS_DEPS@ $(LIBS)
 	@chmod a+x $@
 
 $(chess_library_soname): $(chess_dynamic_library)
@@ -154,7 +161,8 @@ chess_toolbox.o: minpack.o $(libCheSS_1_a_OBJECTS)
 
 # Copy modules in a common include directory.
 insmod: $(modules)
-	test -e "$(top_builddir)/includes" || $(INSTALL) -d -m 755 $(top_builddir)/includes
+	test -e "$(top_builddir)/includes" || $(INSTALL) -d -m 755 \
+	  $(top_builddir)/includes
 	for mod in "$(modules)" ; do \
 	  $(INSTALL) -m 644  $$mod $(top_builddir)/includes ; \
 	done

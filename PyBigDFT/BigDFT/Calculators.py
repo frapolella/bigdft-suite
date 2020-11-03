@@ -407,7 +407,7 @@ class SystemCalculator(Runner):
             local_input['posinp'] = self._posinp_dictionary_value(posinp)
         # Creating the yaml input file
 
-        if 'input'in self.run_options:
+        if 'input' in self.run_options:
             input_file = self._get_inputfilename()
         elif 'run_names' not in self.run_options:
             input_file = os.path.join(self.run_dir, 'default.yaml')

@@ -1,11 +1,7 @@
-#image: bigdft/sdk:ubuntu18.04_cuda10.0_ompi4.0.0
-image: ubuntu:latest
+variables:
+  SDK_DOCKER_IMAGE: "bigdft/sdk:latest"
 
-before_script:
-  - export DEBIAN_FRONTEND=noninteractive
-  - apt update && apt -y install wget autoconf make pkg-config gfortran libblas3 liblapack3 libopenmpi3 libpython2.7 libyaml-0-2 python-numpy python-numpy-abi9 python-yaml libopenmpi-dev openssh-client libblas-dev liblapack-dev libpython2.7-dev libpcre3-dev python-setuptools python-pytest python3-pip cython
-  - pip3 install nbval
-  - export OMPI_MCA_btl_vader_single_copy_mechanism=none
+image: $SDK_DOCKER_IMAGE
 
 stages:
   - build
@@ -16,7 +12,6 @@ stages:
 Basic:
   stage: build
   script:
-    - export JHBUILD_RUN_AS_ROOT="please do it"
     - ./Installer.py -y autogen
     - mkdir tmp
     - cd tmp/
@@ -46,20 +41,9 @@ Basic:
       - bigdft
       - tmp/bigdft
 
-NTPoly:
-  stage: build
-  script:
-    - apt -y install cmake
-    - export JHBUILD_RUN_AS_ROOT="please do it"
-    - mkdir tmp
-    - cd tmp/
-    - ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc build ntpoly
-
 OpenCL:
   stage: build
   script:
-    - apt -y install opencl-headers ocl-icd-opencl-dev gobject-introspection python-gi libgirepository1.0-dev
-    - export JHBUILD_RUN_AS_ROOT="would you mind?"
     - ./Installer.py -y autogen
     - mkdir tmp
     - cd tmp/
@@ -70,10 +54,10 @@ futile:
   script:
     # We need yaml from python here for the notebook check. Can be removed when
     # transitioning to python3 with jhbuild.
-    - apt -y install python3-yaml
+    - conda install -c anaconda pyyaml
     - dpkg -i tmp/bigdft-suite_*.deb
     - cd tmp/futile
-    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" make check
+    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3" make check
 
 atlab:
   stage: check
@@ -87,7 +71,7 @@ psolver:
   script:
     - dpkg -i tmp/bigdft-suite_*.deb
     - cd tmp/psolver
-    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" make check
+    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3" make check
 
 bigdft-cubic:
   stage: check
@@ -152,21 +136,15 @@ bigdft-linear-extended:
 
 Sphinx:
   stage: build
-  before_script:
-    - export DEBIAN_FRONTEND=noninteractive
-    - apt update && apt -y install make python3-setuptools python3-sphinx python3-sphinx-bootstrap-theme python3-numpy python3-matplotlib python3-watchdog python3-sphinx-rtd-theme git
   script:
-    - export JHBUILD_RUN_AS_ROOT="You won't dare not!"
     - python3 bundler/jhbuild.py build sphinx-multibuild
-    - PYTHONPATH=$PWD/install/lib/python3.8/site-packages/ sphinx-build doc build
+    - PYTHONPATH=$PWD/install/lib/python3.7/site-packages/ sphinx-build doc build
   artifacts:
     paths:
       - "build"
 
 flake8:
   stage: lint
-  before_script:
-    - apt update && apt -y install flake8
   script:
     - flake8 PyBigDFT/BigDFT/*.py --ignore=W291,W504,E121,E123,E126,E226,E24,E704
   allow_failure: true
@@ -183,3 +161,30 @@ pages:
   artifacts:
     paths:
       - public
+
+ntpoly-build:
+  stage: build
+  script:
+    - export JHBUILD_RUN_AS_ROOT="please do it"
+    - ./Installer.py -y autogen
+    - mkdir tmp_nt
+    - cd tmp_nt/
+    - ../Installer.py -y -f ../rcfiles/jhbuildrc build -antpoly
+    - ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only bigdft-suite
+  artifacts:
+    expire_in: 2 hour
+    paths:
+      - tmp_nt/install
+      - tmp_nt/ntpoly
+      - tmp_nt/bigdft
+
+ntpoly-check:
+  stage: check
+  script:
+    - cd tmp_nt/bigdft/tests/DFT/linear
+# LD_LIBRARY_PATH is for libbabel.so
+    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp_nt/install/lib CHECK_MODE=custom make check checkonly_that="bigpoly"
+  artifacts:
+    when: always
+    paths:
+      - tmp_nt/bigdft/tests/DFT/linear

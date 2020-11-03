@@ -17,12 +17,13 @@
   <repository type="tarball" name="simgrid" href="https://framagit.org/simgrid/simgrid/uploads/b086147968e111e7b7d7e27e8c4b11c5/"/>
   <repository type="git" name="simgrid-dev" href="https://framagit.org/"/>
   <repository type="tarball" name="ntpoly" href="https://github.com/william-dawson/NTPoly/archive/"/>
-  <repository type="tarball" name="bigpoly" href="https://github.com/william-dawson/BigPoly/archive/"/>
   <repository type="tarball" name="openbabel" href="https://github.com/openbabel/openbabel/archive/"/>
   <repository type="tarball" name="eigen3" href="https://gitlab.com/libeigen/eigen/-/archive/"/>
   <repository type="tarball" name="rdkit" href="https://github.com/rdkit/rdkit/archive/"/>
   <repository type="tarball" name="boost" href="https://dl.bintray.com/boostorg/release/1.72.0/source/"/>
   <repository type="tarball" name="biopython" href="http://biopython.org/DIST/"/>
+  <repository type="tarball" name="ase" href="https://pypi.org/packages/source/a/ase/"/>
+  <repository type="tarball" name="mpi4py" href="https://bitbucket.org/mpi4py/mpi4py/downloads/mpi4py-3.0.3.tar.gz"/>
   <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/>
   <repository type="git" name="openmm" href="https://github.com/openmm/" />
   <repository type="git" name="sphinx" href="https://github.com/rowanG077/"/>
@@ -70,17 +71,8 @@
   </autotools>
 
   <cmake id="ntpoly" use-ninja="no">
-    <branch repo="ntpoly" module="ntpoly-v2.3.tar.gz" version="2.3" checkoutdir="ntpoly"/>
+    <branch repo="ntpoly" module="ntpoly-v2.5.tar.gz" version="2.5" checkoutdir="ntpoly"/>
     <cmakeargs value="-DFORTRAN_ONLY=Yes"/>
-  </cmake>
-
-  <cmake id="bigpoly" use-ninja="no">
-    <branch repo="bigpoly" module="bigpoly-0.6.0.tar.gz" version="0.6.0" checkoutdir="bigpoly"/>
-    <dependencies>
-       <dep package="futile"/>
-       <dep package="ntpoly"/>
-       <dep package="chess"/>
-    </dependencies>
   </cmake>
 
   <distutils id="sphinx-fortran">
@@ -164,10 +156,9 @@
     <dependencies>
       <if condition-unset="no_upstream">
          <dep package="libyaml"/>
-      </if>
-      <if condition-set="testing">
-        <dep package="PyYAML"/>
-      </if>
+         <if condition-set="testing">
+           <dep package="PyYAML"/>
+         </if>
       <if condition-set="python">
         <dep package="pygobject"/>
         <dep package="gobject-introspection"/>
@@ -178,6 +169,7 @@
       <if condition-set="devdoc">
         <dep package="sphinx-fortran"/>
       </if>
+    </if>
     </dependencies>
   </autotools>
 
@@ -209,9 +201,14 @@
       <dep package="futile"/>
       <dep package="atlab"/>
       <if condition-set="ntpoly">
-        <dep package="ntpoly"/>
+        <if condition-unset="no_upstream">
+          <dep package="ntpoly"/>
+	</if>
       </if>
     </dependencies>
+    <if condition-set="ntpoly">
+      <autogenargs value="--enable-ntpoly"/>
+    </if>
   </autotools>
 
   <autotools id="bigdft" autogen-sh="autoreconf">
@@ -236,6 +233,9 @@
         </if>
       </if>
     </dependencies>
+    <if condition-set="ntpoly">
+      <autogenargs value="--enable-ntpoly"/>
+    </if>
   </autotools>
 
   <autotools id="spred" autogen-sh="autoreconf">
@@ -289,6 +289,13 @@
     </branch>
   </autotools>
 
+  <distutils id="pdbfixer">
+    <branch repo="openmm" module="pdbfixer" version="1.6" checkoutdir="pdbfixer" />
+    <dependencies>
+      <dep package="openmm"/>
+    </dependencies>
+  </distutils>
+
   <cmake id="openmm" use-ninja="no">
     <branch repo="openmm" module="openmm" />
     <dependencies>
@@ -340,21 +347,43 @@
     </branch>
   </distutils>
 
+  <distutils id="ase">
+    <branch repo="ase" module="ase-3.20.1.tar.gz" version="3.20.1" checkoutdir="ase">
+    </branch>
+  </distutils>
+
+  <distutils id="mpi4py">
+    <branch repo="mpi4py" module="mpi4py-3.0.3.tar.gz" version="3.0.3" checkoutdir="mpi4py">
+    </branch>
+  </distutils>
+
 
   <distutils id="PyBigDFT">
     <branch repo="local" module="PyBigDFT-0.1.tar.gz" version="0.1" checkoutdir="PyBigDFT"/>
     <dependencies>
-      <if condition-set="ntpoly">
-        <dep package="ntpoly"/>
-        <dep package="bigpoly"/>
-      </if>
       <if condition-set="babel">
-        <dep package="openbabel"/>
+        <if condition-unset="no_upstream">
+          <dep package="openbabel"/>
+        </if>
       </if>
       <if condition-set="bio">
-        <dep package="biopython"/>
+        <if condition-unset="no_upstream">
+          <dep package="biopython"/>
+        </if>
       </if>
-      <dep package="PyYAML"/>
+      <if condition-set="ase">
+        <if condition-unset="no_upstream">
+          <dep package="ase"/>
+        </if>
+      </if>
+      <if condition-set="mpi4py">
+        <if condition-unset="no_upstream">
+          <dep package="mpi4py"/>
+        </if>
+      </if>
+      <if condition-unset="no_upstream">
+        <dep package="PyYAML"/>
+      </if>
     </dependencies>
   </distutils>
 
@@ -383,9 +412,17 @@
       <if condition-set="babel">
         <dep package="openbabel"/>
       </if>
+      <if condition-set="bio">
+        <dep package="biopython"/>
+      </if>
+      <if condition-set="ase">
+        <dep package="ase"/>
+      </if>
+      <if condition-set="mpi4py">
+        <dep package="mpi4py"/>
+      </if>
       <if condition-set="ntpoly">
         <dep package="ntpoly"/>
-        <dep package="bigpoly"/>
       </if>
     </dependencies>
   </metamodule>
