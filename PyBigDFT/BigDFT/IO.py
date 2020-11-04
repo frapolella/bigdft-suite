@@ -518,13 +518,14 @@ class XYZReader():
         return self.__next__()
 
     def __next__(self):
+        from BigDFT.Atoms import Atom
         line = next(self._handle)
         if self.natoms == len(self.atoms_positions):
             raise StopIteration
         split = line.split()
         sym = split[0]
         position = split[1:4]
-        this_pos = {'sym': sym, 'r': position, "units": self.units}
+        this_pos = Atom({'sym': sym, 'r': position, "units": self.units})
         self.atoms_positions.append(this_pos)
         return this_pos
 
