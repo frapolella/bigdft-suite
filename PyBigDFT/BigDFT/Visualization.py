@@ -44,6 +44,7 @@ class InlineVisualizer():
             if atom names and residues are properly defined.
           gridlist (list): if present, defines the row and column indices for
             visualizing multiple systems on a grid.
+          show (bool): you can explicitly defer showing.
         """
         from BigDFT.IO import write_pdb, write_xyz
         # py2 workaround
@@ -62,6 +63,7 @@ class InlineVisualizer():
         gridlist = kwargs.get('gridlist', None)
         stick_radius = kwargs.get('stick_radius', 0.0)
         stick_color = kwargs.get('stick_color', 'black')
+        show = kwargs.get('show', True)
 
         # Set the default colors
         if colordict is None:
@@ -107,6 +109,7 @@ class InlineVisualizer():
                 gx = gridlist[s][0]
                 gy = gridlist[s][1]
                 viewer = (gx, gy)
+                print(viewer)
                 self.xyzview.removeAllModels(viewer=viewer)
             else:
                 viewer = (0, 0)
@@ -164,7 +167,9 @@ class InlineVisualizer():
         if len(syslist) > 1 and gridlist is None:
             self.xyzview.animate({'loop': "forward", 'interval': 1000})
         self.xyzview.zoomTo()
-        self.xyzview.show()
+
+        if show:
+            self.xyzview.show()
 
 
 class VSimVisualizer():
