@@ -19,25 +19,16 @@
   call f_purge_database(ilsize,kind(array),iadd,info=info)
 
   if (associated(info)) then
-     val=dict_get(info,INFO_TYPE_KEY,default=' ')
-     if (trim(val) == INFO_SHARED_TYPE .or. &
-          (INFO_ALIGNMENT_KEY .in. info)) then
-     !val=info .get. 'Type'
-     !select case(trim(val))
-     !case('SHARED')
-        call bindfree(iadd)
-        ierror=0
-     else !case default
-        if ("alignment" .in. info) then
-           call bindfree(iadd)
-           ierror=0
-        else
-           !fallback to traditional deallocation
-           deallocate(array,stat=ierror) !temporary
-        end if
+    val=dict_get(info,INFO_TYPE_KEY,default=' ')
+    if (INFO_ALIGNMENT_KEY .in. info) then
+       call bindfree(iadd)
+       ierror=0
+    else
+      !fallback to traditional deallocation
+      deallocate(array,stat=ierror) !temporary
     end if
      !end select
-     call dict_free(info)
+    call dict_free(info)
   else
      !fortran deallocation (here we should modify the calls if the array has been allocated by c)
      deallocate(array,stat=ierror)

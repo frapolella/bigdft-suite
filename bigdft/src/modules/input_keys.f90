@@ -123,6 +123,9 @@ module module_input_keys
      real(kind=8) :: cdft_lag_mult_init !< Initial value for lagrange multiplier
      real(kind=8) :: cdft_conv_crit     !< Convergence threshold for cdft charge
      integer :: cdft_nit     !< Number of iterations for loop over Vc in CDFT calculation
+     integer,dimension(2) :: cdft_orb !< which orbital (if any) for CDFT constraint
+     integer,dimension(2) :: cdft_spin !< which spin for CDFT constraint
+     integer :: cdft_type !< which type of excitation for CDFT
      logical :: calculate_onsite_overlap
      integer :: output_mat_format     !< Output Matrices format
      integer :: output_coeff_format   !< Output Coefficients format
@@ -130,6 +133,7 @@ module module_input_keys
      integer :: frag_num_neighbours   !< number of neighbouring atoms per fragment
      real(kind=8) :: frag_neighbour_cutoff !< distance cutoff for including neighbouring atoms
      integer :: charge_multipoles !< Calculate the multipoles expansion coefficients of the charge density (0:no, >0:yes)
+     logical :: check_multipoles !< Check the atomic multipoles by computing the total dipole moment.
      integer :: kernel_restart_mode !< How to generate the kernel in a restart calculation
      !integer :: pexsi_npoles !< number of poles used by PEXSI
      !real(kind=8) :: pexsi_mumin, pexsi_mumax, pexsi_mu !< minimal, maximal and first chemical potential for PEXSI
@@ -176,7 +180,7 @@ module module_input_keys
      character(len=100) :: file_lin
      character(len=100) :: file_frag   !< Fragments
      character(len=max_field_length) :: dir_output  !< Strings of the directory which contains all data output files
-     character(len=max_field_length) :: outdir      !< Strings of the directory which contains 
+     character(len=max_field_length) :: outdir      !< Strings of the directory which contains
                                                     !! logfile, iput_minimal, and forces_xxx
      character(len=max_field_length) :: naming_id   !< Name of the job
      !integer :: files                  !< Existing files.
@@ -197,6 +201,7 @@ module module_input_keys
      integer :: verbosity            !< Verbosity of the output file
      logical :: multipole_preserving !< Preserve multipole for ionic charge (integrated isf)
      integer :: mp_isf               !< Interpolating scaling function order for multipole preserving
+     character(len=100) :: local_potential_filename
 
      !> DFT basic parameters.
      integer :: ixc         !< XC functional Id
@@ -240,7 +245,7 @@ module module_input_keys
      !> calculate the magnetic torque as in the constrained field dynamics
      logical :: calculate_magnetic_torque
      !> perform LLG spin dynamics using magnetic torques
-     logical :: do_spin_dynamics         
+     logical :: do_spin_dynamics
      !character(len=8) :: set_epsilon !< method for setting the dielectric constant
 
      !> solver parameters
@@ -287,7 +292,6 @@ module module_input_keys
      integer :: ngroups_kptv
      integer, dimension(:), pointer :: nkptsv_group
      real(gp), dimension(:,:), pointer :: kptv
-     character(len=100) :: band_structure_filename
 
      ! Orbitals and input occupation.
      integer :: gen_norb, gen_norbu, gen_norbd
@@ -309,7 +313,7 @@ module module_input_keys
      real(gp), dimension(6) :: strtarget
      real(gp), dimension(:), pointer :: qmass
      real(gp) :: dtinit, dtmax           !< For FIRE
-     type(f_enumerator) :: tddft_approach 
+     type(f_enumerator) :: tddft_approach
      character(len=max_field_length) :: dir_perturbation  !< Strings of the directory which contains the perturbation
      type(SIC_data) :: SIC               !< Parameters for the SIC methods
      !variables for SQNM
@@ -389,7 +393,7 @@ module module_input_keys
 
      !> dump coupling matrix method
      type(f_enumerator) :: dump_coupling_matrix
-     
+
      type(external_potential_descriptors) :: ep !< contains the multipoles for the external potential
      logical :: mp_centers_auto !< indicates whether the multipole centers shall be determined automatically (i.e. the atoms) or provided manually
      real(kind=8),dimension(:,:),pointer :: mp_centers !< contains the positions of the multipoles to be calculated
@@ -613,7 +617,7 @@ contains
 
   !> Fill the input_variables and atoms_data structures from the information
   !! contained in the dictionary dict
-  !! the dictionary should be completes to fill all the information
+  !! the dictionary should be completed to fill all the information
   subroutine inputs_from_dict(in, atoms, dict)
     use module_defs, only: DistProjApply,pi_param
     use module_base, only: bigdft_mpi
@@ -655,13 +659,12 @@ contains
 
     integer, parameter :: pawlcutd = 10, pawlmix = 10, pawnphi = 13, pawntheta = 12, pawxcdev = 1
     integer, parameter :: usepotzero = 0
-    integer :: nsym,unt, xclevel, iat, mpsang, i, n
+    integer :: unt, i, n
     real(gp) :: rloc, projr, rlocmin
     real(gp), dimension(2) :: cfrmults
     !real(gp) :: gsqcut_shp
     !type(external_potential_descriptors) :: ep
     !integer :: impl, l
-    type(xc_info) :: xc
     logical :: free,positions
     character(len=20) :: key
 
@@ -887,7 +890,7 @@ contains
     in%lin%DIIS_hist_highaccur=min(in%lin%DIIS_hist_highaccur,in%lin%nItBasis_highaccuracy)
 
     ! not sure whether to actually make this an input variable or not so just set to false for now
-    in%lin%diag_start=.false.
+    !in%lin%diag_start=.false.
 
     !then fill also fragment variables
     in%lin%fragment_calculation=FRAG_VARIABLES .in. dict
@@ -996,6 +999,7 @@ contains
          !in%write_orbitals>0 .or. &                      !writing the KS orbitals in the linear case
          mod(in%lin%output_mat_format,10)>0 .or. &       !writing the sparse linear matrices
          mod(in%lin%output_coeff_format,10)>0 .or. &     !writing the linear KS coefficients
+         in%tddft_approach /= 'NONE' .or. &              !casida's coupling matrix has to be written
          in%mdsteps>0                                    !write the MD restart file always in dir_output
 
     !here you can check whether the etsf format is compiled
@@ -1039,7 +1043,7 @@ contains
     implicit none
     type(dictionary), pointer :: dict,dict_minimal
     !local variables
-    type(dictionary), pointer :: as_is,nested,dict_ps_min,dict_chess_min,tmp,tmpdft,tmppos
+    type(dictionary), pointer :: as_is,nested,dict_ps_min,dict_chess_min,tmp
     character(max_field_length) :: meth
     real(gp) :: dtmax_, betax_
     logical :: free,dftvar
@@ -1060,7 +1064,7 @@ contains
 !!$    tmppos = dict .get. POSINP
 !!$    if (associated(tmppos)) free =ASTRUCT_CELL .notin. tmppos
 !!$
-!!$    
+!!$
 !!$    if (free .and. symbool) call set(dict // DFT_VARIABLES // DISABLE_SYM,.true.)
 !!$
 !!$
@@ -1388,18 +1392,20 @@ contains
     integer, intent(in) :: iscf
     type(f_enumerator), intent(out) :: scf_mode
 
-    !insert the method of mixing
-    scf_mode=f_enumerator('METHOD',modulo(iscf,10),null())
-    !set the enumerator methd
-    if (iscf < 10) then
-       call f_enum_attr(scf_mode,POT_MIX_ENUM)
-    else
-       call f_enum_attr(scf_mode,DEN_MIX_ENUM)
-    end if
     !put the startmix if the mixing has to be done
     if (iscf >  SCF_KIND_DIRECT_MINIMIZATION) then
+       !insert the method of mixing
+       scf_mode=f_enumerator('METHOD',modulo(iscf,10),null())
+       !set the enumerator methd
+       if (iscf < 10) then
+          call f_enum_attr(scf_mode,POT_MIX_ENUM)
+       else
+          call f_enum_attr(scf_mode,DEN_MIX_ENUM)
+       end if
        call f_enum_attr(scf_mode,RSPACE_MIX_ENUM)
        call f_enum_attr(scf_mode,MIX_ENUM)
+    else
+       scf_mode=f_enumerator('METHOD',iscf,null())
     end if
   end subroutine set_scf_mode
 
@@ -1550,23 +1556,23 @@ contains
   end subroutine inputpsiid_set_policy
 
 
-  subroutine set_output_wf(profile,output_wf)
-    implicit none
-    integer, intent(in) :: profile
-    type(f_enumerator), intent(out) :: output_wf
-
-    select case(profile)
-    case(WF_FORMAT_NONE)
-       output_wf=ENUM_EMPTY
-    case(WF_FORMAT_PLAIN)
-       output_wf=ENUM_TEXT
-    case(WF_FORMAT_BINARY)
-       output_wf=ENUM_BINARY
-    case(WF_FORMAT_ETSF)
-       output_wf=ENUM_ETSF
-    end select
-
-  end subroutine set_output_wf
+!!$  subroutine set_output_wf(profile,output_wf)
+!!$    implicit none
+!!$    integer, intent(in) :: profile
+!!$    type(f_enumerator), intent(out) :: output_wf
+!!$
+!!$    select case(profile)
+!!$    case(WF_FORMAT_NONE)
+!!$       output_wf=ENUM_EMPTY
+!!$    case(WF_FORMAT_PLAIN)
+!!$       output_wf=ENUM_TEXT
+!!$    case(WF_FORMAT_BINARY)
+!!$       output_wf=ENUM_BINARY
+!!$    case(WF_FORMAT_ETSF)
+!!$       output_wf=ENUM_ETSF
+!!$    end select
+!!$
+!!$  end subroutine set_output_wf
 
 
   subroutine set_output_wf_from_text(profile,output_wf)
@@ -1787,6 +1793,8 @@ contains
        case (INPUTPSIID)
           ipos=val
           call set_inputpsiid(ipos,in%inputPsiId)
+       case (LPOTENTIAL)
+          in%local_potential_filename = val
        case (PROJECTION)
           str=val
           select case(trim(str))
@@ -2252,6 +2260,12 @@ contains
           in%lin%cdft_conv_crit = val
        case (CDFT_NIT)
           in%lin%cdft_nit = val
+       case (CDFT_ORBITAL)
+          in%lin%cdft_orb(1:2) = val
+       case (CDFT_SPIN)
+          in%lin%cdft_spin(1:2) = val
+       case (CDFT_TYPE)
+          in%lin%cdft_type = val
        case (CALC_DIPOLE)
           in%lin%calc_dipole = val
        case (CALC_QUADRUPOLE)
@@ -2267,6 +2281,8 @@ contains
           in%lin%calculate_onsite_overlap = val
        case (CHARGE_MULTIPOLES)
           in%lin%charge_multipoles = val
+       case (CHECK_MULTIPOLES)
+          in%lin%check_multipoles = val
        case (SUPPORT_FUNCTION_MULTIPOLES)
           ! linear scaling: Calculate the multipole moments of the support functions
           in%support_function_multipoles = val
@@ -2394,6 +2410,8 @@ contains
           in%lin%coeff_factor = val
        case (DELTA_PNRM)
           in%lin%delta_pnrm = val
+       case (DIAG_START)
+          in%lin%diag_start = val
        !!case (PEXSI_NPOLES)
        !!   in%lin%pexsi_npoles = val
        !!case (PEXSI_MUMIN)
@@ -2630,6 +2648,7 @@ contains
     in%ep = external_potential_descriptors_null()
     nullify(in%multi_pass)
     nullify(in%multi_buf)
+    in%local_potential_filename=''
   END SUBROUTINE default_input_variables
 
 
@@ -2981,7 +3000,7 @@ contains
 
     !determine the TDDFT approach, including the coupling matrix policy
     if (in%tddft_approach /= 'NONE') call f_enum_attr(in%tddft_approach,in%dump_coupling_matrix)
-    
+
     call f_release_routine()
   END SUBROUTINE input_analyze
 
@@ -3144,7 +3163,6 @@ contains
        in%gen_kpt(:, i) = in%gen_kpt(:, i) / alat_(:) * two_pi
     end do
 
-    in%band_structure_filename=''
     lstat = dict // BANDS
     if (lstat) then
        !calculate the number of groups of for the band structure
@@ -3191,9 +3209,8 @@ contains
           in%kptv(:, i) = in%kptv(:, i) / alat_(:) * two_pi
        end do
 
-       if (has_key(dict, BAND_STRUCTURE_FILENAME)) then
-          in%band_structure_filename = dict // BAND_STRUCTURE_FILENAME
-          call f_file_exists(in%band_structure_filename, lstat)
+       if (trim(in%local_potential_filename) /= '') then
+          call f_file_exists(in%local_potential_filename, lstat)
 
           if (lstat) then
              !since a file for the local potential is already given,

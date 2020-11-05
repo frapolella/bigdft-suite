@@ -13,7 +13,9 @@ setup(name = "PyBigDFT",
     url = "www.bigdft.org",
     license = 'GNU-GPL',
     packages = setuptools.find_packages(),
-    install_requires=['Pyfutile','ase','matplotlib','numpy'],
+    install_requires = ['ase','matplotlib','numpy'],
+    #setup_requires = ['pytest-runner'],
+    tests_require = ['nbval'],
     #'package' package must contain files (see list above)
     #I called the package 'package' thus cleverly confusing the whole issue...
     #This dict maps the package name =to=> directories
@@ -47,5 +49,6 @@ which are present in this package.
     # that you indicate whether you support Python 2, Python 3 or both.
     'Programming Language :: Python :: 2',
     'Programming Language :: Python :: 2.7',
+    'Programming Language :: Python :: 3',
     ]     
   ) 

@@ -256,9 +256,9 @@ module rhopotential
        call timing(iproc,'Pot_after_comm','ON')
 
        if(Lzd%nlr > 1 .or. iflag==2) then !nlr>1 not enough to activate linear scaling (linear scaling with only one locreg is possible...)
-          ilrtable = f_malloc(orbs%norbp,id='ilrtable')
+          ilrtable = f_malloc0(orbs%norbp,id='ilrtable')
           !call f_zero(orbs%norbp*2,ilrtable(1,1))
-          ilrtable=0
+          !ilrtable=0
           ii=0
           do ispin=1,dpbox%nrhodim
               do iorb=1,orbs%norbp
@@ -331,7 +331,7 @@ module rhopotential
        if(iflag==0) then
           !       allocate(pot(lzd%ndimpotisf),stat=i_stat)
           !       call vcopy(lzd%ndimpotisf,pot,1,pot,1)
-          ! This is due to the dynamic memory managment. The original version was: pot=>pot1
+          ! This is due to the dynamic memory management. The original version was: pot=>pot1
           !pot = f_malloc_ptr(npot,id='pot')
           !pot=pot1
           !call f_free_ptr(pot1)

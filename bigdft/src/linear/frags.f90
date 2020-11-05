@@ -29,7 +29,7 @@ subroutine fragment_coeffs_to_kernel(iproc,input,input_frag_charge,ref_frags,tmb
 
   integer :: iorb, isforb, jsforb, ifrag, ifrag_ref, itmb, jtmb, num_extra_per_frag, linstate, jf, pm, ortho_size, s, nelecfrag
   integer, allocatable, dimension(:) :: ipiv
-  real(gp), dimension(:,:), allocatable :: coeff_final
+  real(gp), dimension(:,:,:), allocatable :: coeff_final
   real(gp) :: nelecorbs, nelecfrag_tot, jstate_max, homo_diff, lag_mult, fac, cdft_charge
   real(gp), dimension(:), allocatable :: eval_tmp, eval_tmp2
   character(len=*), parameter :: subname='fragment_coeffs_to_kernel'
@@ -75,9 +75,9 @@ subroutine fragment_coeffs_to_kernel(iproc,input,input_frag_charge,ref_frags,tmb
      completely_random=.true.
   else if (restart_mode==LIN_RESTART_DIAG_KERNEL) then
      use_tmbs_as_coeffs=.true.
-     stop 'Error in restart: cannot construct coefficients using diagonal kernel'
+     !stop 'Error in restart: cannot construct coefficients using diagonal kernel'
   else if (restart_mode==LIN_RESTART_KERNEL) then
-     stop 'Error in restart: annot construct coefficients using kernel'
+     stop 'Error in restart: cannot construct coefficients using kernel'
   end if
 
   random=(rmax>0.0d0) ! add a bit of noise
@@ -175,21 +175,27 @@ subroutine fragment_coeffs_to_kernel(iproc,input,input_frag_charge,ref_frags,tmb
   ! can only easily be used to get kernel (via FOE) or using diag
   ! occupancies should be reset afterwards
   if (.not. use_tmbs_as_coeffs .or. completely_random) then
-     call fill_occupied_coeffs()
+     if (.true.) then
+       call fill_occupied_coeffs_simple()
 
-     ! still experimental and only for specific cases
-     if (lincombp .or. lincombm) then
-        call fill_inbetween_coeffs()
+     else
+       call fill_occupied_coeffs()
+
+       ! still experimental and only for specific cases
+       if (lincombp .or. lincombm) then
+          call fill_inbetween_coeffs()
+       end if
+
+       call fill_unoccupied_coeffs()
+
+       if (.not. completely_random) then
+          call reorder_and_print_coeffs()
+       end if
+       call f_free(eval_tmp)
      end if
-
-     call fill_unoccupied_coeffs()
-
-     if (.not. completely_random) then
-        call reorder_and_print_coeffs()
-     end if
-     call f_free(eval_tmp)
   else
-     call set_coeffs_to_tmbs()
+     call set_coeffs_to_tmbs_simple()
+     !call set_coeffs_to_tmbs()
 
      if (random) call add_random_noise()
   end if
@@ -208,7 +214,7 @@ contains
        do jtmb=1,tmb%orbs%norb
           call random_number(random_noise)
           random_noise = ((random_noise-0.5d0)*2.0d0)*rmax
-          tmb%coeff(itmb,jtmb) = tmb%coeff(itmb,jtmb) + random_noise
+          tmb%coeff(itmb,jtmb,1) = tmb%coeff(itmb,jtmb,1) + random_noise
        end do
     end do
 
@@ -221,7 +227,7 @@ contains
     implicit none
 
     !real(kind=dp) :: sumo, sumof
-    call f_zero(tmb%orbs%norb*tmb%orbs%norb, tmb%coeff(1,1))
+    call f_zero(tmb%orbs%norb*tmb%orbs%norb, tmb%coeff(1,1,1))
 
     coeff_final=f_malloc0((/tmb%orbs%norb,tmb%orbs%norb/),id='coeff_final')
 
@@ -231,10 +237,10 @@ contains
        !sumof=0.0d0
        ! find reference fragment this corresponds to
        ifrag_ref=input%frag%frag_index(ifrag)
-       call f_zero(tmb%orbs%norb*tmb%orbs%norb, tmb%coeff(1,1))
+       call f_zero(tmb%orbs%norb*tmb%orbs%norb, tmb%coeff(1,1,1))
        nelecfrag=int(ref_frags(ifrag_ref)%nelec-input_frag_charge(ifrag))
        do jtmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-          tmb%coeff(jsforb+jtmb,jtmb)=1.0d0
+          tmb%coeff(jsforb+jtmb,jtmb,1)=1.0d0
           tmb%orbs%occup(jsforb+jtmb)=real(nelecfrag,dp)/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp) !ref_frags(ifrag_ref)%coeff(jtmb,jtmb) !
           tmb%orbs%eval(jsforb+jtmb)=-0.5d0
           !sumo=sumo+ref_frags(ifrag_ref)%coeff(jtmb,jtmb)
@@ -264,14 +270,14 @@ contains
           ! renormalize occupations to compensate for charge leaking
           !tmb%orbs%occup(jsforb+jtmb)=tmb%orbs%occup(jsforb+jtmb)*nelecfrag/sumof
           do itmb=1,tmb%orbs%norb
-             coeff_final(itmb,jsforb+jtmb)=tmb%coeff(itmb,jtmb)
+             coeff_final(itmb,jsforb+jtmb,1)=tmb%coeff(itmb,jtmb,1)
           end do
        end do
 
        jsforb=jsforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
     end do
 
-    call vcopy(tmb%orbs%norb*tmb%orbs%norb,coeff_final(1,1),1,tmb%coeff(1,1),1)
+    call vcopy(tmb%orbs%norb*tmb%orbs%norb,coeff_final(1,1,1),1,tmb%coeff(1,1,1),1)
   
     call f_free(coeff_final)
 
@@ -284,15 +290,144 @@ contains
 
   end subroutine set_coeffs_to_tmbs
 
+  ! new simpler version, assuming everything is fully occupied and straightforward
+  ! not yet used - needs some thought...
+  subroutine set_coeffs_to_tmbs_simple()
+    implicit none
+
+    integer :: ispin, nspin, jorb, norb
+    real(kind=8) :: weight
+
+    ! to save rewriting it out...
+    nspin = tmb%orbs%nspin
+
+    ! copy from coeff fragment to global coeffs - occupied states only
+    call f_zero(tmb%orbs%norbu*ksorbs%norbu*nspin, tmb%coeff(1,1,1))
+
+
+    ! if we have one fragment, just directly copy coeffs
+    if (input%frag%nfrag == 1) then
+       do ispin=1,nspin
+          if (ispin == 1) then
+             norb = ksorbs%norbu
+          else
+             norb = ksorbs%norbd
+          end if
+          weight = real(norb,dp) / tmb%orbs%norbu
+          do iorb=1,ksorbs%norbu
+             do itmb=1,tmb%orbs%norbu
+                tmb%coeff(itmb, iorb, ispin) = ref_frags(ifrag_ref)%coeff(itmb, iorb, ispin)
+                !print*, ispin, iorb, itmb, tmb%coeff(itmb, iorb, ispin)
+             end do
+          end do
+       end do
+       return
+    end if
+
+
+    ! should add quick check that the number of electrons from fragments adds up correctly
+    isforb=0
+    !jsforb=0
+    do ifrag=1,input%frag%nfrag
+      ! find reference fragment this corresponds to
+      ifrag_ref=input%frag%frag_index(ifrag)
+
+      jstate_max=ceiling(0.5d0*ref_frags(ifrag_ref)%nelec)
+      nelecfrag=ref_frags(ifrag_ref)%nelec
+      do ispin=1,input%nspin
+        ! do something strange to make sure each SF enters at least once - probably a terrible guess
+        do itmb=1,jstate_max
+          do jorb=1,jstate_max
+            tmb%coeff(isforb+itmb,jsforb+jorb,ispin)=nelecfrag/real(ref_frags(ifrag_ref)%fbasis%forbs%norbu,dp)
+          end do
+        end do
+        do itmb=jstate_max+1,2*jstate_max
+          do jorb=1,jstate_max
+            tmb%coeff(isforb+itmb,jsforb+jorb,ispin)=nelecfrag/real(ref_frags(ifrag_ref)%fbasis%forbs%norbu,dp)
+          end do
+        end do
+        ! just in case we have more N_SFs > 2x N_KS - should generalize but not sure this is a good option anyway...
+        if (ref_frags(ifrag_ref)%fbasis%forbs%norbu > 3*jstate_max) stop
+        do itmb=2*jstate_max+1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
+          do jorb=1,jstate_max
+            tmb%coeff(isforb+itmb,jsforb+jorb,ispin)=nelecfrag/real(ref_frags(ifrag_ref)%fbasis%forbs%norbu,dp)
+          end do
+        end do
+        !tmb%orbs%eval(jsforb+jtmb+(ispin-1)*tmb%orbs%norbu) &
+        !     =ref_frags(ifrag_ref)%eval(jtmb+(ispin-1)*ref_frags(ifrag_ref)%fbasis%forbs%norbu)  
+      end do
+
+      isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
+      jsforb=jsforb+jstate_max
+    end do
+  
+  end subroutine set_coeffs_to_tmbs_simple
+
+  ! new simpler version, assuming everything is fully occupied and straightforward
+  ! will still have issues with fragments with odd number of electrons...
+  subroutine fill_occupied_coeffs_simple()
+    implicit none
+
+    integer :: ispin, nspin
+
+    ! to save rewriting it out...
+    nspin = tmb%orbs%nspin
+
+    ! copy from coeff fragment to global coeffs - occupied states only
+    call f_zero(tmb%orbs%norbu*ksorbs%norbu*nspin, tmb%coeff(1,1,1))
+
+    ! if we have one fragment, just directly copy coeffs
+    if (input%frag%nfrag == 1) then
+       do ispin=1,nspin
+          do iorb=1,ksorbs%norbu
+             do itmb=1,tmb%orbs%norbu
+                tmb%coeff(itmb, iorb, ispin) = ref_frags(ifrag_ref)%coeff(itmb, iorb, ispin)
+                !print*, ispin, iorb, itmb, tmb%coeff(itmb, iorb, ispin)
+             end do
+          end do
+       end do
+       return
+    end if
+
+    ! should add quick check that the number of electrons from fragments adds up correctly
+    do ispin=1,nspin
+      isforb=0
+      jsforb=0
+      do ifrag=1,input%frag%nfrag
+        ! find reference fragment this corresponds to
+        ifrag_ref=input%frag%frag_index(ifrag)
+  
+        ! if nelec is odd this will go wrong - in that case should have norbsempty>0...
+        jstate_max=ceiling(0.5d0*ref_frags(ifrag_ref)%nelec)
+        do jtmb=1,jstate_max
+          do itmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
+            tmb%coeff(isforb+itmb,jtmb+jsforb,ispin)=ref_frags(ifrag_ref)%coeff(itmb,jtmb,ispin)
+          end do
+          tmb%orbs%eval(jsforb+jtmb+(ispin-1)*tmb%orbs%norbu) &
+               =ref_frags(ifrag_ref)%eval(jtmb+(ispin-1)*ref_frags(ifrag_ref)%fbasis%forbs%norbu)  
+        end do
+
+        isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
+        jsforb=jsforb+jstate_max
+      end do
+    end do
+  
+  end subroutine fill_occupied_coeffs_simple
+
+
+
+  ! STILL TO BE FIXED FOR SPIN - half way there...
   subroutine fill_occupied_coeffs()
     implicit none
+
+    integer :: ispin
   
     ! copy from coeff fragment to global coeffs - occupied states only
     isforb=0
     jsforb=0
     nstates_max=0
     eval_tmp=f_malloc0(tmb%orbs%norb,id='eval_tmp')
-    coeff_final=f_malloc0((/tmb%orbs%norb,tmb%orbs%norb/),id='coeff_final')
+    coeff_final=f_malloc0((/tmb%orbs%norbu,tmb%orbs%norbu,tmb%orbs%nspin/),id='coeff_final')
 
     !initialize to zero
     if (lincombm .or. lincombp) then
@@ -300,10 +435,11 @@ contains
        call f_zero(tmb%orbs%eval)
     end if
   
+  do ispin=1,tmb%orbs%nspin
     do ifrag=1,input%frag%nfrag
        ! find reference fragment this corresponds to
        ifrag_ref=input%frag%frag_index(ifrag)
-       call f_zero(tmb%orbs%norb*tmb%orbs%norb, tmb%coeff(1,1))
+       call f_zero(tmb%orbs%norb*tmb%orbs%norb, tmb%coeff(1,1,1))
   
        jstate_max=(ref_frags(ifrag_ref)%nelec-input_frag_charge(ifrag))/2.0_gp+num_extra_per_frag
        if (lincombp) jstate_max=jstate_max-1
@@ -314,7 +450,7 @@ contains
              do itmb=1,isforb
                 call random_number(random_noise)
                 random_noise=((random_noise-0.5d0)*2.0d0)*rmax
-                tmb%coeff(itmb,jtmb)=random_noise
+                tmb%coeff(itmb,jtmb,1)=random_noise
              end do
           end if
   
@@ -324,9 +460,9 @@ contains
                 random_noise=((random_noise-0.5d0)*2.0d0)*rmax
              end if
               if (.not. completely_random) then
-                tmb%coeff(isforb+itmb,jtmb)=ref_frags(ifrag_ref)%coeff(itmb,jtmb)+random_noise
+                tmb%coeff(isforb+itmb,jtmb,ispin)=ref_frags(ifrag_ref)%coeff(itmb,jtmb,ispin)+random_noise
              else
-                tmb%coeff(isforb+itmb,jtmb)=random_noise
+                tmb%coeff(isforb+itmb,jtmb,ispin)=random_noise
              end if
           end do
           tmb%orbs%eval(jsforb+jtmb)=ref_frags(ifrag_ref)%eval(jtmb)-((-1)**(ifrag))*lag_mult-homo_diff
@@ -336,7 +472,7 @@ contains
              do itmb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb+1,tmb%orbs%norb
                 call random_number(random_noise)
                 random_noise=((random_noise-0.5d0)*2.0d0)*rmax
-                tmb%coeff(itmb,jtmb)=random_noise
+                tmb%coeff(itmb,jtmb,ispin)=random_noise
              end do
           end if
   
@@ -382,16 +518,17 @@ contains
   
        ! update coeff_final matrix following coeff reorthonormalization
        do jtmb=1,ceiling(jstate_max)
-          do itmb=1,tmb%orbs%norb
-             coeff_final(itmb,jsforb+jtmb)=tmb%coeff(itmb,jtmb)
+          do itmb=1,tmb%orbs%norbu
+             coeff_final(itmb,jsforb+jtmb,ispin)=tmb%coeff(itmb,jtmb,ispin)
           end do
        end do
   
        isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
        jsforb=jsforb+ceiling(jstate_max)
     end do
+  end do
   
-    call vcopy(tmb%orbs%norb*tmb%orbs%norb,coeff_final(1,1),1,tmb%coeff(1,1),1)
+    call vcopy(tmb%orbs%norbu*tmb%orbs%norbu*tmb%orbs%nspin,coeff_final(1,1,1),1,tmb%coeff(1,1,1),1)
   
     call f_free(coeff_final)
   
@@ -452,7 +589,7 @@ contains
              do itmb=1,isforb
                 call random_number(random_noise)
                 random_noise=((random_noise-0.5d0)*2.0d0)*rmax
-                tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max)+jf)=tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max)+jf)&
+                tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)=tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)&
                      +random_noise*fac
              end do
           end if
@@ -463,12 +600,12 @@ contains
                 random_noise=((random_noise-0.5d0)*2.0d0)*rmax
              end if
              if (.not. completely_random) then
-                tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max)+jf)&
-                     =tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max)+jf)&
-                     +pm*(ref_frags(ifrag_ref)%coeff(itmb,jtmb)+random_noise)*fac
+                tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)&
+                     =tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)&
+                     +pm*(ref_frags(ifrag_ref)%coeff(itmb,jtmb,1)+random_noise)*fac
              else
-                tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max)+jf)&
-                     =tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max)+jf)&
+                tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)&
+                     =tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)&
                      +random_noise*fac
              end if
           end do
@@ -486,7 +623,7 @@ contains
              do itmb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb+1,tmb%orbs%norb
                 call random_number(random_noise)
                 random_noise=((random_noise-0.5d0)*2.0d0)*rmax
-                tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max)+jf)=tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max)+jf)&
+                tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)=tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)&
                      +random_noise*fac
              end do
           end do
@@ -530,7 +667,7 @@ contains
              do itmb=1,isforb
                 call random_number(random_noise)
                 random_noise=((random_noise-0.5d0)*2.0d0)*rmax
-                tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max))=random_noise
+                tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max),1)=random_noise
              end do
           end if
 
@@ -540,9 +677,9 @@ contains
                 random_noise=((random_noise-0.5d0)*2.0d0)*rmax
              end if
              if (.not. completely_random) then
-                tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max))=ref_frags(ifrag_ref)%coeff(itmb,jtmb)+random_noise
+                tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max),1)=ref_frags(ifrag_ref)%coeff(itmb,jtmb,1)+random_noise
              else
-                tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max))=random_noise
+                tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max),1)=random_noise
              end if
           end do
           tmb%orbs%eval(jsforb+jtmb-ceiling(jstate_max))=ref_frags(ifrag_ref)%eval(jtmb)-((-1)**(ifrag))*lag_mult-homo_diff
@@ -552,7 +689,7 @@ contains
              do itmb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb+1,tmb%orbs%norb
                 call random_number(random_noise)
                 random_noise=((random_noise-0.5d0)*2.0d0)*rmax
-                tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max))=random_noise
+                tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max),1)=random_noise
              end do
           end if
 
@@ -581,7 +718,7 @@ contains
     ! reorder unoccupied states so that extra states functions correctly
     ! still needed just in case number of empty bands doesn't divide by number of fragments
     ipiv=f_malloc(tmb%orbs%norb,id='ipiv')
-    call order_coeffs_by_energy(tmb%orbs%norb-nstates_max,tmb%orbs%norb,tmb%coeff(1:,nstates_max+1:),&
+    call order_coeffs_by_energy(tmb%orbs%norb-nstates_max,tmb%orbs%norb,tmb%coeff(1:,nstates_max+1:,1),&
          eval_tmp(nstates_max+1),ipiv(1))!,tmb%orbs%eval(nstates_max+1))
     eval_tmp2=f_malloc(tmb%orbs%norb-nstates_max,id='eval_tmp2')
     call vcopy(tmb%orbs%norb-nstates_max,tmb%orbs%eval(nstates_max+1),1,eval_tmp2(1),1)
@@ -894,16 +1031,30 @@ contains
   subroutine fill_diagonal_kernel()
     implicit none
 
+    integer :: ispin
+    real(kind=8) :: spin_fac
+
     isforb=0
     do ifrag=1,input%frag%nfrag
        ifrag_ref=input%frag%frag_index(ifrag)
 
-       nelecfrag=ref_frags(ifrag_ref)%nelec-input_frag_charge(ifrag)
-       do itmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-          tmb%linmat%kernel_%matrix(isforb+itmb,isforb+itmb,1)=nelecfrag/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp)
+       nelecfrag=ref_frags(ifrag_ref)%nelec !-input_frag_charge(ifrag)
+       ! if number of fragment spins is inconsistent we almost certainly will have crashed before reaching this point
+       do ispin=1,input%nspin
+          ! need the kernels to be weighted appropriately in the case where mpol /= 0 (also assuming that there are no empty states in play)
+          if (ispin == 1) then
+             spin_fac = 2.0d0 * real(ksorbs%norbu,dp) / ksorbs%norb
+          else
+             spin_fac = 2.0d0 * real(ksorbs%norbd,dp) / ksorbs%norb
+          end if
+
+          do itmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
+             tmb%linmat%kernel_%matrix(isforb+itmb,isforb+itmb,ispin) &
+                  = spin_fac * nelecfrag/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp)
+          end do
        end do
 
-       isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
+       isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
     end do
 
   end subroutine fill_diagonal_kernel
@@ -911,10 +1062,10 @@ contains
   subroutine fill_kernel_from_frag_env()
     implicit none
 
-    integer :: itmb_full, jtmb_full, ntmb
+    integer :: itmb_full, jtmb_full, ntmb, ispin
     logical, parameter :: nn_only=.false.
 
-    ! add loop over spin
+    ! add loop over spin - the current version won't work!
 
     do ifrag=1,input%frag%nfrag
        ifrag_ref=input%frag%frag_index(ifrag)
@@ -930,15 +1081,18 @@ contains
           ntmb=ref_frags(ifrag_ref)%nbasis_env
        end if
 
-       do itmb=1,ntmb
-          itmb_full = frag_env_mapping(ifrag,itmb,1)
+       do ispin=1,input%nspin
 
-          do jtmb=itmb,ref_frags(ifrag_ref)%nbasis_env
-             jtmb_full = frag_env_mapping(ifrag,jtmb,1)
+          do itmb=1,ntmb
+             itmb_full = frag_env_mapping(ifrag,itmb,ispin)
 
-             tmb%linmat%kernel_%matrix(itmb_full,jtmb_full,1) = ref_frags(ifrag_ref)%kernel_env(itmb,jtmb,1)
-             tmb%linmat%kernel_%matrix(jtmb_full,itmb_full,1) = ref_frags(ifrag_ref)%kernel_env(itmb,jtmb,1)
-             !write(*,'(A,3(2(1x,I4),2x),F12.6)') 'Kij',ifrag,ifrag_ref,itmb,jtmb,itmb_full,jtmb_full,ref_frags(ifrag_ref)%kernel_env(itmb,jtmb,1)
+             do jtmb=itmb,ref_frags(ifrag_ref)%nbasis_env
+                jtmb_full = frag_env_mapping(ifrag,jtmb,ispin)
+
+                tmb%linmat%kernel_%matrix(itmb_full,jtmb_full,ispin) = ref_frags(ifrag_ref)%kernel_env(itmb,jtmb,ispin)
+                tmb%linmat%kernel_%matrix(jtmb_full,itmb_full,ispin) = ref_frags(ifrag_ref)%kernel_env(itmb,jtmb,ispin)
+                !write(*,'(A,3(2(1x,I4),2x),F12.6)') 'Kij',ifrag,ifrag_ref,itmb,jtmb,itmb_full,jtmb_full,ref_frags(ifrag_ref)%kernel_env(itmb,jtmb,1)
+             end do
           end do
        end do
     end do
@@ -950,17 +1104,18 @@ contains
   subroutine fill_kernel_from_fragments()
     implicit none
 
-    ! add loop over spin
+    integer :: ispin
 
     isforb=0
     do ifrag=1,input%frag%nfrag
        ifrag_ref=input%frag%frag_index(ifrag)
-       do itmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-          call vcopy(ref_frags(ifrag_ref)%fbasis%forbs%norb,ref_frags(ifrag_ref)%kernel(1,itmb,1),1,&
-               tmb%linmat%kernel_%matrix(1+isforb,itmb+isforb,1),1)
+       do ispin=1,input%nspin
+          do itmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
+             call vcopy(ref_frags(ifrag_ref)%fbasis%forbs%norbu,ref_frags(ifrag_ref)%kernel(1,itmb,ispin),1,&
+                  tmb%linmat%kernel_%matrix(1+isforb,itmb+isforb,ispin),1)
+          end do
        end do
-  
-       isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
+       isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
     end do
   
     ! should we purify kernel?

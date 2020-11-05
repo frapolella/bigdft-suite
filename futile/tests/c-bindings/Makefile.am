@@ -3,7 +3,7 @@ pyscript = pyscript
 pyscriptreport = pyscript.report.yaml
 endif
 
-check_PROGRAMS = dict cobjs $(pyscript)
+check_PROGRAMS = dict cobjs yaml_output $(pyscript)
 
 AM_LDFLAGS = -L$(top_builddir)/src
 if BUILD_DYNAMIC_LIBS
@@ -19,6 +19,9 @@ cobjs_LDADD = $(flib_libraries) @GLIB_LIBS@ $(FCLIBS)
 dict_SOURCES = dict.c
 dict_LDADD =  $(flib_libraries) @GLIB_LIBS@ $(FCLIBS)
 
+yaml_output_SOURCES = yaml_output.c
+yaml_output_LDADD =  $(flib_libraries) @GLIB_LIBS@ $(FCLIBS)
+
 pyscript_SOURCES = objs.f90
 pyscript_LDADD = $(flib_libraries)
 
@@ -29,13 +32,13 @@ AM_CFLAGS = -I$(top_builddir)/dicts -I$(top_srcdir)/dicts
 CLEANFILES = *.@MODULE_EXT@
 
 pyscript.out.yaml: pyscript
-	./pyscript > pyscript.out.yaml
+	PYTHONPATH=$PYTHONPATH:$(abs_top_builddir)/src ./pyscript > pyscript.out.yaml
 
 pyscript.report.yaml: tols.yaml pyscript.ref.yaml pyscript.out.yaml
-	python $(pythondir)/fldiff_yaml.py --label pyscript -t $(srcdir)/tols.yaml	\
+	$(PYTHON) $(top_builddir)/tests/fldiff_yaml.py --label pyscript -t $(srcdir)/tols.yaml	\
 		-r $(srcdir)/pyscript.ref.yaml -d pyscript.out.yaml --output $@
 
 check: $(pyscriptreport) report
 
 report:
-	@if test $(MAKELEVEL) = 0 ; then python $(pythondir)/report.py ; fi
+	@if test $(MAKELEVEL) = 0 ; then $(PYTHON) $(top_builddir)/tests/report.py ; fi

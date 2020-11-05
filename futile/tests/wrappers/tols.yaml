@@ -14,7 +14,8 @@ numerics_check:
     - Normal loop
 
 mpi_check:
- Keys to ignore: 
+ Keys to ignore:
+  - Local number of elements
   - All measurements
   - Min/Max/Median
   - Local number of elements

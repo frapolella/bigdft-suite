@@ -167,7 +167,7 @@ linearcubic_linear.out.post-out:
 multipoles_waterQMQM.out.pre-in: multipoles_waterQM.out.out
 
 multipoles_waterQM.out.post-out:
-	python prepare_QMQM.py
+	$(PYTHON) prepare_QMQM.py
 
 multipoles_periodic.out.post-out:
 	$(abs_top_builddir)/src/bigdft-tool \
@@ -179,6 +179,7 @@ multipoles_periodic.out.post-out:
 	  --kernel_file=data-periodic/density_kernel_sparse.txt \
 	  --hamiltonian_file=data-periodic/hamiltonian_sparse.txt \
 	  --overlap_file=data-periodic/overlap_sparse.txt \
+	  --kernel_matmul_file=data-periodic/density_kernel_sparse_matmul.txt \
 	  --multipole_matrix_0_0=data-periodic/mpmat_0_0.txt \
 	  --multipole_matrix_1_0=data-periodic/mpmat_1_-1.txt \
 	  --multipole_matrix_1_1=data-periodic/mpmat_1_0.txt \
@@ -220,7 +221,7 @@ multipoles_periodic.out.post-out:
 	  --coeff_file=data-periodic/coeffs.txt \
 	  --fragment_file=frag.yaml \
 	  --orbital_file=orbital.yaml \
-	  >> log-periodic.yaml
+	  --log_file log-periodic.yaml
 
 cleanup.out.post-out:
 	$(abs_top_builddir)/src/bigdft-tool \
@@ -338,13 +339,13 @@ cleanup.out.post-out:
 	  experimentalmode.out*)      prec="1.6e-6" ;; \
       *)                          prec="1.1e-10" ;; \
       esac ; \
-	python $(pythondir)/fldiff.py $$mode --discrepancy=$$prec $*".out" $< | tee $@
+	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff.py $$mode --discrepancy=$$prec $*".out" $< | tee $@
 
 %.report.yaml: %.ref.yaml
 	@name=`basename $< .out.ref.yaml | sed "s/[^_]*_\?\(.*\)$$/\1/"`  ;\
 	tols=`basename $< .out.ref.yaml` ;\
 	if test -n "$$name" ; then log=log-$$name.yaml ; else log=log.yaml ; fi ;\
-	python $(pythondir)/fldiff_yaml.py \
+	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff_yaml.py \
 		-r $< -d $$log -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml --label=$$tols -o $@ 
 
 include $(srcdir)/../../check.mk

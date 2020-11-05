@@ -77,7 +77,7 @@ module box
   public :: cell_r,cell_new,box_iter,box_next_point
   public :: box_next_x,box_next_y,box_next_z,cell_null,nullify_box_iterator
   public :: box_iter_rewind,box_iter_split,box_iter_merge,box_iter_set_nbox,box_iter_expand_nbox,box_nbox_from_cutoff
-  public :: box_iter_square_gd,box_iter_closest_r,box_iter_distance
+  public :: box_iter_square_gd,box_iter_closest_r,box_iter_distance,box_iter_validate
 
 contains
 
@@ -169,8 +169,6 @@ contains
     end if
 
     call box_iter_set_nbox(boxit,nbox,boxit%oxyz,cutoff)
-
-    call probe_iterator(boxit)
 
   end function box_iter
 
@@ -329,7 +327,7 @@ contains
   end subroutine set_subbox
 
   !>verify if the iterator can be used as expected
-  subroutine probe_iterator(bit)
+  subroutine box_iter_validate(bit)
     use f_precisions
     use yaml_strings
     use dictionaries
@@ -471,7 +469,7 @@ contains
     call f_free(lxyz)
     call f_free(lx,ly,lz)
 
-  end subroutine probe_iterator
+  end subroutine box_iter_validate
 
   pure subroutine box_iter_rewind(bit)
     implicit none

@@ -7,7 +7,7 @@ check_PROGRAMS = diis_check
 check: $(check_PROGRAMS)
 
 report:
-		@if test $(MAKELEVEL) = 0 ; then python $(pythondir)/report.py ; fi
+		@if test $(MAKELEVEL) = 0 ; then python @FUTILE_PYTHONDIR@/report.py ; fi
 
 EXTRA_PROGRAMS = kpts_check
 
@@ -20,14 +20,6 @@ AM_LDFLAGS += -Wl,-rpath=$(abs_top_builddir)/src -Wl,-rpath=$(DESTDIR)$(libdir)
 bigdft_library = $(top_builddir)/src/libbigdft-1.so.@BIGDFT_MINOR_VERSION@
 else
 bigdft_library = $(top_builddir)/src/libbigdft-1.a @LIB_BIGDFT_DEPS@
-endif
-
-if HAVE_OPENBABEL
-bigdft_library += $(top_builddir)/src/modules/libbabel.so.@BIGDFT_MINOR_VERSION@
-if BUILD_DYNAMIC_LIBS
-else
-AM_LDFLAGS += -Wl,-rpath=$(abs_top_builddir)/src/modules
-endif
 endif
 
 kpts_check_SOURCES = kpts_check.f90

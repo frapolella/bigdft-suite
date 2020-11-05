@@ -436,3 +436,201 @@ END SUBROUTINE inputguess_gaussian_orbitals_forLinear
     close(unit = 91)
 
   end subroutine atomic_data_file_merge_to_dict
+
+!  call psitospi0(iproc,nproc,norbe,norbep,&
+!       wfd%nvctr_c,wfd%nvctr_f,nspin,spinsgne,psi)
+subroutine psitospi0(iproc,nproc,norbe,norbep,&
+      &   nvctr_c,nvctr_f,nspin,spinsgne,psi)
+   use module_base
+  use yaml_output
+   implicit none
+   !Arguments
+   integer, intent(in) :: norbe,norbep,iproc,nproc
+   integer, intent(in) :: nvctr_c,nvctr_f
+   integer, intent(in) :: nspin
+   integer, dimension(norbe*nspin), intent(in) :: spinsgne
+   real(kind=8), dimension(nvctr_c+7*nvctr_f,norbep*nspin), intent(inout) :: psi
+   !Local variables
+   character(len=*), parameter :: subname='psitospi0'
+   logical :: myorbital
+   integer :: nvctr
+   integer :: iorb,jorb,i
+   real(kind=8) :: facu,facd
+   real(kind=8), dimension(:,:), allocatable :: psi_o
+   !n(c) integer, dimension(2) :: iorbsc,iorbv
+
+   !initialise the orbital counters
+   !n(c) iorbsc(1)=0
+   !n(c) iorbv(1)=norbsc
+   !used in case of spin-polarisation, ignored otherwise
+   !n(c) iorbsc(2)=norbe
+   !n(c) iorbv(2)=norbsc+norbe
+
+   !if (iproc ==0) write(*,'(1x,a)',advance='no')'Transforming AIO to spinors...'
+   if (iproc ==0) call yaml_map('Transforming AIO to spinors',.true.)
+
+   nvctr=nvctr_c+7*nvctr_f
+   psi_o = f_malloc((/ nvctr, norbep /),id='psi_o')
+
+   do iorb=1,norbep
+      do i=1,nvctr
+         psi_o(i,iorb)=psi(i,iorb)
+      end do
+   end do
+
+   call f_zero(psi)
+
+   do iorb=1,norbe
+      jorb=iorb-iproc*norbep
+      if (myorbital(iorb,nspin*norbe,iproc,nproc)) then
+         if(spinsgne(jorb)>0.0d0) then
+            facu=1.0d0
+            facd=0.0d0
+         else
+            facu=0.0d0
+            facd=1.0d0
+         end if
+         do i=1,nvctr
+            psi(i,iorb*4-3) = facu*psi_o(i,iorb)
+            psi(i,iorb*4-2) = .0d0*psi_o(i,iorb)
+            psi(i,iorb*4-1) = facd*psi_o(i,iorb)
+            psi(i,iorb*4)   = .0d0*psi_o(i,iorb)
+         end do
+      end if
+   end do
+   call f_free(psi_o)
+
+   !if (iproc ==0) write(*,'(1x,a)')'done.'
+
+END SUBROUTINE psitospi0
+
+!> Reads magnetic moments from file ('moments') and transforms the
+!! atomic orbitals to spinors 
+!! @warning Does currently not work for mx<0
+subroutine psitospi(iproc,nproc,norbe,norbep, &
+      &   nvctr_c,nvctr_f,nat,nspin,spinsgne,otoa,psi)
+   use module_base
+   use yaml_output
+   implicit none
+   !Arguments
+   integer, intent(in) :: norbe,norbep,iproc,nproc,nat,nspin
+   integer, intent(in) :: nvctr_c,nvctr_f
+   integer, dimension(norbep), intent(in) :: otoa
+   integer, dimension(norbe*nspin), intent(in) :: spinsgne
+   real(kind=8), dimension(nvctr_c+7*nvctr_f,4*norbep), intent(out) :: psi
+   !local variables
+   character(len=*), parameter :: subname='psitospi'
+   logical :: myorbital
+   integer :: nvctr
+   integer :: iorb,jorb,iat,i
+   real(kind=8) :: mx,my,mz,mnorm,fac
+   real(kind=8), dimension(:,:), allocatable :: mom
+   !n(c) integer, dimension(2) :: iorbsc,iorbv
+
+   !initialise the orbital counters
+   !n(c) iorbsc(1)=0
+   !n(c) iorbv(1)=norbsc
+   !used in case of spin-polarisation, ignored otherwise
+   !n(c) iorbsc(2)=norbe
+   !n(c) iorbv(2)=norbsc+norbe
+
+   !if (iproc ==0) write(*,'(1x,a)',advance='no')'Transforming AIO to spinors...'
+   if (iproc ==0) call yaml_map('Transforming AIO to spinors',.true.)
+
+   nvctr=nvctr_c+7*nvctr_f
+
+   mom = f_malloc((/ 3, nat /),id='mom')
+
+   open(unit=1978,file='moments')
+   do iat=1,nat
+      read(1978,*) mx,my,mz
+      mnorm=sqrt(mx**2+my**2+mz**2)
+      mom(1,iat)=mx/mnorm
+      mom(2,iat)=my/mnorm
+      mom(3,iat)=mz/mnorm
+   end do
+   close(1978)
+   fac=0.5d0
+   do iorb=norbep*nproc,1,-1
+      jorb=iorb-iproc*norbep
+       !   print *,'Kolla', shape(psi),4*iorb,shape(spinsgne),iorb
+      if (myorbital(iorb,nspin*norbe,iproc,nproc)) then
+         mx=mom(1,otoa(iorb))
+         my=mom(2,otoa(iorb))
+         mz=mom(3,otoa(iorb))
+         if(spinsgne(jorb)>0.0d0) then
+            do i=1,nvctr
+               psi(i,iorb*4-3) = (mz+fac*(my+mx))*psi(i,iorb)
+               psi(i,iorb*4-2) = fac*(my-mx)*psi(i,iorb)
+               psi(i,iorb*4-1) = (fac*(mx-my))*psi(i,iorb)
+               psi(i,iorb*4)   = fac*(my-mx)*psi(i,iorb)
+            end do
+         else
+            do i=1,nvctr
+               psi(i,iorb*4-3) = (fac*(mx+my))*psi(i,iorb)
+               psi(i,iorb*4-2) = -fac*(my+mx)*psi(i,iorb)
+               psi(i,iorb*4-1) = -(mz+fac*(my+mx))*psi(i,iorb)
+               psi(i,iorb*4)   = -fac*(my-mx)*psi(i,iorb)
+            end do
+         end if
+      end if
+          !print *,'OtoA',(otoa(iorb),iorb=1,norbe)
+
+   end do
+   call f_free(mom)
+
+   !if (iproc ==0) write(*,'(1x,a)')'done.'
+
+END SUBROUTINE psitospi
+
+subroutine repartitionOrbitals(iproc,nproc,norb,norb_par,norbp,isorb_par,isorb,onWhichMPI)
+  use module_types
+  use module_base
+  implicit none
+  
+  ! Calling arguments
+  integer,intent(in):: iproc, nproc, norb
+  integer,dimension(0:nproc-1),intent(out):: norb_par, isorb_par
+  integer,dimension(norb),intent(out):: onWhichMPI
+  integer,intent(out):: norbp, isorb
+
+  ! Local variables
+  integer:: ii, kk, iiorb, iorb, jproc
+  real(8):: tt
+
+  ! Determine norb_par
+  norb_par=0
+  tt=dble(norb)/dble(nproc)
+  ii=floor(tt)
+  ! ii is now the number of orbitals that every process has. Distribute the remaining ones.
+  norb_par(0:nproc-1)=ii
+  kk=norb-nproc*ii
+  norb_par(0:kk-1)=ii+1
+
+  ! Determine norbp
+  norbp=norb_par(iproc)
+
+  ! Determine isorb
+  isorb=0
+  do jproc=0,iproc-1
+      isorb=isorb+norb_par(jproc)
+  end do
+
+  ! Determine onWhichMPI and isorb_par
+  iiorb=0
+  isorb_par=0
+  do jproc=0,nproc-1
+      do iorb=1,norb_par(jproc)
+          iiorb=iiorb+1
+          onWhichMPI(iiorb)=jproc
+      end do
+      if(iproc==jproc) then
+          isorb_par(jproc)=isorb
+      end if
+  end do
+  !call MPI_Initialized(mpiflag,ierr)
+  if(nproc >1) &!mpiflag /= 0) 
+       call fmpi_allreduce(isorb_par(0), nproc, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+
+end subroutine repartitionOrbitals
+

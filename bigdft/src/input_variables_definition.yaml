@@ -236,6 +236,17 @@
      #Here follow two shortcuts for linear
      linear: 100
      linear_restart: 102
+   local_potential:
+     COMMENT: Path to the local potential
+     CONDITION:
+       MASTER_KEY: inputpsiid
+       WHEN:
+       - -1000
+       - -2
+       - -1
+       - 2
+       - 3
+     default: ''
    projection:
      COMMENT: Projector construction method
      DESCRIPTION: |
@@ -621,13 +632,6 @@
        - Yes
      RANGE: [1, 1000]
      default: 1
-   band_structure_filename:
-     COMMENT: Filename given the local potential for band structure calculations
-     CONDITION:
-       MASTER_KEY: bands
-       WHEN:
-       - Yes
-     default: ''
 
 #Geometry Optimisation  and ABINIT Molecular Dynamics parameters
  geopt:
@@ -1126,6 +1130,7 @@
        for values greater than 10, the density is mixed. A recommended option is Pulay mixing
        (7 or 17 for potential or charge mixing, respectively)
      EXCLUSIVE:
+       -2: Non self-consistent direct minization
        -1: Reserved, do not use it.
        0:  Direct minimization
        1:  Get the largest eigenvalue of the SCF cycle
@@ -1687,9 +1692,9 @@
      cdft_lag_mult_init:
        COMMENT: CDFT initial value for Lagrange multiplier
        DESCRIPTION: |
-         The sign is set automatically based on the charge to be constrained
+         The sign is no longer set automatically based on the charge to be constrained
        default: 0.05d0
-       RANGE: [0.0,10.0]
+       RANGE: [-100.0,100.0]
      cdft_conv_crit:
        COMMENT: CDFT convergence threshold for the constrained charge
        DESCRIPTION: |
@@ -1700,6 +1705,31 @@
        COMMENT: Number of iterations for CDFT loop over V_c
        default: 100
        RANGE: [1,1000]
+     cdft_orbital:
+       COMMENT: Which orbital to add/remove charge from in CDFT
+       DESCRIPTION: |
+         Indicates whether the constraint is spatial or orbital based
+          0 => spatial
+          -1, -2 => HOMO, HOMO-1...
+          1, 2... => LUMO, LUMO+1...
+       default: [0,0]
+       RANGE: [-1000,1000]
+     cdft_spin:
+       COMMENT: Which orbital to add/remove charge from in CDFT
+       DESCRIPTION: |
+         Indicates whether each constraint is spin up or down
+       default: [1,1]
+       RANGE: [1,2]
+     cdft_type:
+       COMMENT: Which type of excitation to do
+       DESCRIPTION: |
+         Indicates whether singlet/triplet, diag/off-diag
+         1 -> singlet, diag
+         2 -> triplet, diag
+         3 -> singlet, off-diag
+         4 -> triplet, off-diag
+       default: 1
+       RANGE: [1,4]
      calc_dipole:
        DESCRIPTION: |
          Indicates whether the dipole moment should be calculated after the run or not
@@ -1745,6 +1775,9 @@
          11: Mulliken approach
          #12: same as 2, but with non-orthogonalized support functions
          #13: same as 3, but with non-orthogonalized support functions
+     check_multipoles:
+       COMMENT: Check the multipoles computed by computing the total dipole.
+       default: True
      support_function_multipoles:
        COMMENT: Calculate the multipole moments of the support functions
        default: False
@@ -1980,6 +2013,9 @@
          The feature is deactivated for a value of -1.0
        default: -1.0
        RANGE: [-1.0,1.0]
+     diag_start:
+       COMMENT:  whether or not to diagonalize the SF Hamiltonian at the beginning of a restart calculation (useful for (pseudo-)fragment calculations)
+       default: No
 #Parameters to define the localized basis set or support functions (linear scaling version)
  lin_basis_params:
      nbasis:
@@ -2159,7 +2195,7 @@ linear_accurate:
     linear_method: FOE
   lin_basis_params:
     ao_confinement: -1.0
-    confinement: -1.0
+    confinement: [-1.0, 0.0]
     rloc_kernel: 10.0
     rloc_kernel_foe: 12.0
     H:  {nbasis: 1, rloc: 5.0}
@@ -2211,7 +2247,7 @@ linear_moderate:
     linear_method: FOE
   lin_basis_params:
     ao_confinement: -1.0
-    confinement: -1.0
+    confinement: [-1.0, 0.0]
     rloc_kernel: 10.0
     rloc_kernel_foe: 12.0
     H:  {nbasis: 1, rloc: 5.0}
@@ -2260,7 +2296,7 @@ linear_fast:
     linear_method: FOE
   lin_basis_params:
     ao_confinement: -1.0
-    confinement: -1.0
+    confinement: [-1.0, 0.0]
     rloc_kernel: 10.0
     rloc_kernel_foe: 12.0
     H:  {nbasis: 1, rloc: 5.0}
@@ -2381,8 +2417,8 @@ linear:
      eval_range_foe: [-1.0, 1.0]
      fscale: 5.0e-2
  perf:
-   check_sumrho: 1
-   check_overlap: 1
+   check_sumrho: 0
+   check_overlap: 0
    experimental_mode: Yes
    calculate_KS_residue: No
    check_matrix_compression: No
@@ -2401,6 +2437,8 @@ linear:
    output_mat: 1
    output_coeff: 0
    charge_multipoles: 11
+   check_multipoles: No
+   calc_dipole: True
  lin_basis:
    nit: 8
    idsx: 8 #LG: would'n be better to put, say, 4?
@@ -2425,7 +2463,7 @@ linear:
    delta_pnrm: 0.1
  lin_basis_params:
    ao_confinement: -1.0
-   confinement: -1.0
+   confinement: [-1.0, 0.0]
    rloc_kernel: 10.0
    rloc_kernel_foe: 12.0
    H:  {nbasis: 1, rloc: 5.0}

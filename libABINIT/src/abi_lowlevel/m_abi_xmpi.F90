@@ -121,6 +121,7 @@ subroutine abi_xmpi_abort(comm,mpierr,msg,exit_status)
  call MPI_ABORT(my_comm,my_errorcode,ierr)
 #endif
 
+if (.not. present(exit_status)) stop "1"
 #if defined FC_NAG
  call exit(exit_status)
 #elif defined HAVE_FC_EXIT

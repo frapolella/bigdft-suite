@@ -51,15 +51,6 @@ else
 bigdft_library = $(top_builddir)/src/libbigdft-1.a @LIB_BIGDFT_DEPS@
 endif
 
-if HAVE_OPENBABEL
-bigdft_library += $(top_builddir)/src/modules/libbabel.so.@BIGDFT_MINOR_VERSION@
-if BUILD_DYNAMIC_LIBS
-else
-AM_LDFLAGS += -Wl,-rpath=$(abs_top_builddir)/src/modules
-endif
-endif
-
-
 AM_FCFLAGS = -I$(top_builddir)/includes -I$(top_builddir)/src/PSolver -I$(top_srcdir)/src/PSolver -I. @LIBABINIT_INCLUDE@ @LIB_XC_CFLAGS@  @MPI_INCLUDE@
 
 check_lib_SOURCES = check_lib.f90
@@ -229,41 +220,41 @@ check_lib_bindings.out.yaml: check_lib_c write_binary.out.yaml
 
 # Write tests.
 write_plain.report.yaml: write_plain.out.yaml
-	python $(pythondir)/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/write_plain.ref.yaml -d $< -o $@
+	python @FUTILE_PYTHONDIR@/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/write_plain.ref.yaml -d $< -o $@
 
 write_binary.report.yaml: write_binary.out.yaml
-	python $(pythondir)/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/write_binary.ref.yaml -d $< -o $@
+	python @FUTILE_PYTHONDIR@/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/write_binary.ref.yaml -d $< -o $@
 
 write_etsf.report.yaml: write_etsf.out.yaml
-	python $(pythondir)/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/write_etsf.ref.yaml -d $< -o $@
+	python @FUTILE_PYTHONDIR@/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/write_etsf.ref.yaml -d $< -o $@
 
 # Read tests.
 read_plain.report.yaml: read_plain.out.yaml
-	python $(pythondir)/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/read_plain.ref.yaml -d $< -o $@
+	python @FUTILE_PYTHONDIR@/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/read_plain.ref.yaml -d $< -o $@
 
 read_binary.report.yaml: read_binary.out.yaml
-	python $(pythondir)/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/read_binary.ref.yaml -d $< -o $@
+	python @FUTILE_PYTHONDIR@/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/read_binary.ref.yaml -d $< -o $@
 
 read_etsf.report.yaml: read_etsf.out.yaml
-	python $(pythondir)/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/read_etsf.ref.yaml -d $< -o $@
+	python @FUTILE_PYTHONDIR@/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/read_etsf.ref.yaml -d $< -o $@
 
 # Bigdft-tool exportation
 exportwf.report: wf_binary.cube wf_plain.cube
-	python $(pythondir)/fldiff.py --discrepancy=2.e-9 $^ | tee $@
+	python @FUTILE_PYTHONDIR@/fldiff.py --discrepancy=2.e-9 $^ | tee $@
 
 exportwf_etsf.report: wf_binary.cube wf_etsf.cube
-	python $(pythondir)/fldiff.py --discrepancy=2.e-9 $^ | tee $@
+	python @FUTILE_PYTHONDIR@/fldiff.py --discrepancy=2.e-9 $^ | tee $@
 
 # Library in Fortran
 check_lib_plain.report.yaml: check_lib_plain.out.yaml
-	python $(pythondir)/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/check_lib_plain.ref.yaml -d $< -o $@
+	python @FUTILE_PYTHONDIR@/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/check_lib_plain.ref.yaml -d $< -o $@
 
 check_lib_binary.report.yaml: check_lib_binary.out.yaml
-	python $(pythondir)/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/check_lib_binary.ref.yaml -d $< -o $@
+	python @FUTILE_PYTHONDIR@/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/check_lib_binary.ref.yaml -d $< -o $@
 
 check_lib_etsf.report.yaml: check_lib_etsf.out.yaml
-	python $(pythondir)/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/check_lib_etsf.ref.yaml -d $< -o $@
+	python @FUTILE_PYTHONDIR@/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/check_lib_etsf.ref.yaml -d $< -o $@
 
 # C bindings
 check_lib_bindings.report.yaml: check_lib_bindings.out.yaml
-	python $(pythondir)/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/check_lib_bindings.ref.yaml -d $< -o $@
+	python @FUTILE_PYTHONDIR@/fldiff_yaml.py -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml -r $(srcdir)/check_lib_bindings.ref.yaml -d $< -o $@

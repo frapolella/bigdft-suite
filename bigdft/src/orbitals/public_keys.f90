@@ -50,6 +50,7 @@ module public_keys
   character(len = *), parameter :: KERNEL_RESTART_NOISE = "kernel_restart_noise"
   character(len = *), parameter :: FRAG_NUM_NEIGHBOURS = "frag_num_neighbours"
   character(len = *), parameter :: FRAG_NEIGHBOUR_CUTOFF = "frag_neighbour_cutoff"
+  character(len = *), parameter :: DIAG_START = "diag_start"
   character(len = *), parameter :: RBUF = "rbuf"
   character(len = *), parameter :: NCONGT = "ncongt"
   character(len = *), parameter :: NORBV = "norbv", NVIRT = "nvirt"
@@ -58,6 +59,7 @@ module public_keys
   character(len = *), parameter :: SOLVENT = "solvent"
   character(len = *), parameter :: EXTERNAL_POTENTIAL = "external_potential"
   character(len = *), parameter :: CHARGE_MULTIPOLES = "charge_multipoles"
+  character(len = *), parameter :: CHECK_MULTIPOLES = "check_multipoles"
   character(len = *), parameter :: CALCULATE_STRTEN = "calculate_strten"
   character(len = *), parameter :: OCCUPANCY_CONTROL = "occupancy_control"
   character(len = *), parameter :: OCCUPANCY_CONTROL_ITERMAX= "itermax_occ_ctrl"
@@ -170,6 +172,7 @@ module public_keys
   character(len = *), parameter :: OCCOPT = "occopt"
   character(len = *), parameter :: ALPHAMIX = "alphamix"
   character(len = *), parameter :: ALPHADIIS = "alphadiis"
+  character(len = *), parameter :: LPOTENTIAL = "local_potential"
 
   character(len = *), parameter :: SIC_VARIABLES = "sic"
   character(len = *), parameter :: SIC_APPROACH = "sic_approach"
@@ -263,6 +266,9 @@ module public_keys
   character(len=*), parameter :: CDFT_LAG_MULT_INIT='cdft_lag_mult_init'
   character(len=*), parameter :: CDFT_CONV_CRIT  ='cdft_conv_crit'
   character(len=*), parameter :: CDFT_NIT        ='cdft_nit'
+  character(len=*), parameter :: CDFT_ORBITAL    ='cdft_orbital'
+  character(len=*), parameter :: CDFT_SPIN       ='cdft_spin'
+  character(len=*), parameter :: CDFT_TYPE       ='cdft_type'
   character(len=*), parameter :: SUBSPACE_DIAG   ='subspace_diag'
   character(len=*), parameter :: ALPHA_DIIS      ='alpha_diis'
   character(len=*), parameter :: ALPHA_SD        ='alpha_sd'
@@ -509,6 +515,7 @@ module public_enums
 
 
   !> SCF mixing parameters (@todo mixing parameters to be added).
+  integer, parameter, public :: SCF_KIND_FIXED_POTENTIAL = -2
   integer, parameter, public :: SCF_KIND_GENERALIZED_DIRMIN = -1
   integer, parameter, public :: SCF_KIND_DIRECT_MINIMIZATION = 0
 

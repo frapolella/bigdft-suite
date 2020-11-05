@@ -37,6 +37,10 @@ Processing of Fragment-related quantities
 
 .. toctree:: BigDFT.Fragments
 
+Processing of Linear Response Calculations and excitations
+
+.. toctree:: LR
+
 Calculators to be used with BigDFT package to trigger runs of the code
 
 .. toctree:: BigDFT.Calculators
@@ -45,7 +49,19 @@ Organize runs and analyze output in a dataset
 
 .. toctree:: BigDFT.PostProcessing
 
+.. toctree:: BigDFT.Visualization
+
 .. toctree:: datasets
+
+Tools for the analysis of Biological systems
+
+.. toctree:: BigDFT.BioQM
+
+Interoperability with other chemistry programs
+
+.. toctree:: BigDFT.OpenBabel
+
+.. toctree:: BigDFT.ASE
 
 (Py)BigDFT Tutorial page
 

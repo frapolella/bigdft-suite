@@ -2,16 +2,19 @@
 !!  Private Routines for the setting and creation of the astruct structure
 !!  included in the module module_atoms
 !! @author
-!!    Copyright (C) 2007-2013 BigDFT group (TD,LG)
+!!    Copyright (C) 2007-2019 BigDFT group (TD,LG)
 !!    This file is distributed under the terms of the
 !!    GNU General Public License, see ~/COPYING file
 !!    or http://www.gnu.org/copyleft/gpl.txt .
-!!    For the list of contributors, see ~/AUTHORS 
+!!    For the list of contributors, see ~/AUTHORS
 
 
     !> Read atomic positions from xyz file and create astruct structure from it
+    !! This routine can be in a f_err_open_try as in astruct_file_merge_to_dict
+    !! only some errors are collected (ex. BIGDFT_INPUT_FILE_ERROR)
     subroutine read_xyz_positions(ifile,filename,astruct,comment,energy,fxyz,getLine,disableTrans_)
-      use module_defs, only: gp,UNINITIALIZED, BIGDFT_INPUT_VARIABLES_ERROR
+      use module_defs, only: gp,UNINITIALIZED, &
+          BIGDFT_INPUT_FILE_ERROR, BIGDFT_INPUT_VARIABLES_ERROR
       use dictionaries, dict_set => set
       use dynamic_memory
       use numerics, only: Bohr_Ang,onehalf,pi
@@ -68,7 +71,7 @@
       endif
 
       call getLine(line, ifile, eof)
-      if (f_err_raise(eof,"Unexpected end of file '"//trim(filename)//"'.",err_id=BIGDFT_INPUT_VARIABLES_ERROR)) return
+      if (f_err_raise(eof,"Unexpected end of file '"//trim(filename)//"'.",err_id=BIGDFT_INPUT_FILE_ERROR)) return
       !if (eof) then
       !   write(*,*) "Error: unexpected end of file."
       !   stop
@@ -83,11 +86,11 @@
             energy = UNINITIALIZED(energy)
             if (ierrsfx /= 0) then
                read(line,*, iostat = ierrsfx) iat
-               write(units_str, "(A)") "bohr"
+               write(units_str, "(A)") "angstroem"
                if (f_err_raise((ierrsfx /= 0), "Missing number of atoms on line 1 of '" &
-                    & // trim(filename)//"'.",err_id=BIGDFT_INPUT_VARIABLES_ERROR)) return
+                    & // trim(filename)//"'.",err_id=BIGDFT_INPUT_FILE_ERROR)) return
                if (bigdft_mpi%iproc==0) call yaml_warning('No units specified in the xyz input file.'//&
-                    ' Atomic Units are assumed implicitly. If convergence problems arise check this.')
+                    ' angstroems are assumed implicitly. If convergence problems arise check this.')
             end if
          end if
       else
@@ -101,7 +104,7 @@
          call f_strcpy(src='atomicd0',dest=units_str)
          reduced=.true.
       end if
-      
+
       call f_strcpy(src=units_str,dest=astruct%units)
 
       !from here onwards the function domain_from_xyz should be written
@@ -123,7 +126,7 @@
 
       !read from positions of .xyz format, but accepts also the old .ascii format
       call getLine(line, ifile, eof)
-      if (f_err_raise(eof,"Unexpected end of file '"//trim(filename)//"'.",err_id=BIGDFT_INPUT_VARIABLES_ERROR)) return
+      if (f_err_raise(eof,"Unexpected end of file '"//trim(filename)//"'.",err_id=BIGDFT_INPUT_FILE_ERROR)) return
       !if (eof) then
          !write(*,*) "Error: unexpected end of file."
          !stop
@@ -180,7 +183,7 @@
             select case(trim(tatonam))
             case('periodic','surface','wire')
                call f_err_throw('Error in the specification of the xyz file: for non Free BC the cell length have to be provided',&
-                    err_name='BIGDFT_INPUT_VARIABLES_ERROR')
+                    err_id=BIGDFT_INPUT_FILE_ERROR)
                return
             end select
          end if
@@ -208,8 +211,7 @@
     !!!  end if
 
       !reduced coordinates are possible only with periodic units
-      !if (f_err_raise( (astruct%units == 'reduced' .and. astruct%geocode == 'F'), &
-      if (f_err_raise( (astruct%units == 'reduced' .and. all(bc==FREE_BC)), &
+      if (f_err_raise( (reduced .and. all(bc==FREE_BC)), &
            & 'Reduced coordinates are not allowed with isolated BC', &
            err_id=BIGDFT_INPUT_VARIABLES_ERROR)) return
 
@@ -231,8 +233,8 @@
          astruct%cell_dim(2)=alat2d0
          astruct%cell_dim(3)=alat3d0
       case default
-         call f_err_throw('Length units in input file unrecognized (found "'//astruct%units// &
-              '"). Recognized units are angstroem or atomic = bohr',err_id=BIGDFT_INPUT_VARIABLES_ERROR)
+         call f_err_throw('Length units in input file unrecognized (found "'//trim(astruct%units)// &
+              '"). Recognized units are angstroem or atomic = bohr',err_id=BIGDFT_INPUT_FILE_ERROR)
          return
       end select
 
@@ -247,7 +249,8 @@
       do iat=1,astruct%nat
          !xyz input file, allow extra information
          call getLine(line, ifile, eof)
-         if (f_err_raise(eof,"Unexpected end of file '"//trim(filename)//"'.",err_id=BIGDFT_INPUT_VARIABLES_ERROR)) return
+         if (f_err_raise( (eof .or. len_trim(line) == 0),&
+             "Unexpected end of file '"//trim(filename)//"'.",err_id=BIGDFT_INPUT_FILE_ERROR)) return
 
          !!if (lpsdbl) then
          !!   read(line,*,iostat=ierrsfx)symbol,rxd0,ryd0,rzd0,extra
@@ -261,7 +264,7 @@
          call parse_extra_info(astruct%attributes(iat),extra,errmess)
      if (len_trim(errmess) > 0) then
         call f_err_throw('At atom ' // trim(yaml_toa(iat)) // ': ' // trim(errmess),&
-             & err_id=BIGDFT_INPUT_VARIABLES_ERROR)
+             & err_id=BIGDFT_INPUT_FILE_ERROR)
      else
         call astruct_at_from_dict(astruct%attributes(iat)%d, &
              & ifrztyp = astruct%ifrztyp(iat), igspin = nspol, igchrg = nchrg)
@@ -280,8 +283,8 @@
         astruct%rxyz(2,iat)=real(ry,gp)
         astruct%rxyz(3,iat)=real(rz,gp)
      end if
-     
-     if (astruct%units == 'reduced') then 
+
+     if (astruct%units == 'reduced') then
         acell=1.0_gp
      else
         acell(1)=alat1d0
@@ -308,8 +311,8 @@
         !if (astruct%geocode == 'P') astruct%rxyz(2,iat)=astruct%rxyz(2,iat)*astruct%cell_dim(2)
         !astruct%rxyz(3,iat)=astruct%rxyz(3,iat)*astruct%cell_dim(3)
      end select
-       
-        
+
+
 !!$     if (astruct%units == 'reduced') then !add treatment for reduced coordinates
 !!$        astruct%rxyz(1,iat)=modulo(astruct%rxyz(1,iat),1.0_gp)
 !!$        if (astruct%geocode == 'P') astruct%rxyz(2,iat)=modulo(astruct%rxyz(2,iat),1.0_gp)
@@ -325,7 +328,8 @@
 
      call assign_iatype(iat,ntyp,tatonam,atomnames,astruct%iatype)
 
-  enddo
+  end do
+
   ! Try forces
   call getLine(line, ifile, eof)
   if ((.not. eof) .and. (adjustl(trim(line)) == "forces")) then
@@ -333,12 +337,13 @@
      do iat=1,astruct%nat
         !xyz input file, allow extra information
         call getLine(line, ifile, eof)
-        if (f_err_raise(eof,"Unexpected end of file '"//trim(filename)//"'.",err_id=BIGDFT_INPUT_VARIABLES_ERROR)) return
-        !if (eof) then
-        !   write(*,*) "Error: unexpected end of file."
-        !   stop
-        !end if
+        if (f_err_raise( (eof .or. len_trim(line) == 0), &
+           "Unexpected end of file '"//trim(filename)// &
+           " when reading forces of atom"//trim(yaml_toa(iat))//"'.",err_id=BIGDFT_INPUT_FILE_ERROR)) return
         read(line,*,iostat=ierrsfx) symbol,fxyz(:,iat)
+        if (f_err_raise( ierrsfx /= 0, &
+           "Wrong format in the file '"//trim(filename)// &
+           " when reading forces of atom"//trim(yaml_toa(iat))//"'.",err_id=BIGDFT_INPUT_FILE_ERROR)) return
      end do
   end if
   !now that ntypes is determined allocate atoms%astruct%atomnames and copy the values
@@ -363,11 +368,12 @@ contains
 
     if (f_err_raise(ierrsfx/=0,'The line'//trim(yaml_toa(iat+2))//&
          ' of the atomic position is not valid, check if it is in DOS format!',&
-         err_name='BIGDFT_LINALG_ERROR')) return
+         err_name='BIGDFT_INPUT_FILE_ERROR')) return
 
   end subroutine check_line_integrity
 
 END SUBROUTINE read_xyz_positions
+
 
 subroutine assign_iatype(iat,ntyp,tatonam,atomnames,iatype)
   use module_base, only: f_err_throw
@@ -393,6 +399,7 @@ subroutine assign_iatype(iat,ntyp,tatonam,atomnames,iatype)
   iatype(iat)=ntyp
 end subroutine assign_iatype
 
+
 !> Read atomic positions of ascii files.
 subroutine read_ascii_positions(ifile,filename,astruct,comment,energy,fxyz,getLine,disableTrans_)
   use module_base
@@ -409,7 +416,7 @@ subroutine read_ascii_positions(ifile,filename,astruct,comment,energy,fxyz,getLi
   real(gp), intent(out) :: energy
   real(gp), dimension(:,:), pointer :: fxyz
   character(len = 1024), intent(out) :: comment
-  logical, intent(in), optional :: disableTrans_
+  logical, intent(in), optional :: disableTrans_ !< If .true. do not perform a modulo to put in the box
   interface
      subroutine getLine(line,ifile,eof)
        integer, intent(in) :: ifile
@@ -455,7 +462,7 @@ subroutine read_ascii_positions(ifile,filename,astruct,comment,energy,fxyz,getLi
      end if
      nlines = nlines + 1
      if (f_err_raise(nlines > 5000,  "Atomic input file '"//trim(filename)//"' too long (> 5000 lines).", &
-        & err_id=BIGDFT_INPUT_VARIABLES_ERROR)) then
+        & err_id=BIGDFT_INPUT_FILE_ERROR)) then
         astruct%nat = -1
         return
      end if
@@ -463,7 +470,7 @@ subroutine read_ascii_positions(ifile,filename,astruct,comment,energy,fxyz,getLi
   nlines = nlines - 1
 
   if (f_err_raise(nlines < 4, "Error in ASCII file format, file '" // trim(filename) // "' has less than 4 lines.", &
-     & err_id=BIGDFT_INPUT_VARIABLES_ERROR)) then
+     & err_id=BIGDFT_INPUT_FILE_ERROR)) then
      astruct%nat = -1
      return
   end if
@@ -529,13 +536,6 @@ subroutine read_ascii_positions(ifile,filename,astruct,comment,energy,fxyz,getLi
      end if
   end do
 
-  select case(astruct%units)
-  case('angstroem','angstroemd0')
-    units_enum=ANGSTROEM_UNITS
-  case default
-    units_enum=ATOMIC_UNITS
-  end select
-
   !controls if the positions are provided within machine precision
   if (index(astruct%units, 'd0') > 0 .or. reduced) then
      lpsdbl=.true.
@@ -572,7 +572,7 @@ subroutine read_ascii_positions(ifile,filename,astruct,comment,energy,fxyz,getLi
      astruct%cell_dim(2) = real(alat3,gp)
      astruct%cell_dim(3) = real(alat6,gp)
   end if
-  
+
   !Convert the values of the cell sizes in bohr
   if (astruct%units=='angstroem' .or. astruct%units=='angstroemd0') then
      ! if Angstroem convert to Bohr
@@ -580,6 +580,13 @@ subroutine read_ascii_positions(ifile,filename,astruct,comment,energy,fxyz,getLi
      astruct%cell_dim(2) = astruct%cell_dim(2) / Bohr_Ang
      astruct%cell_dim(3) = astruct%cell_dim(3) / Bohr_Ang
   endif
+
+  select case(astruct%units)
+  case('angstroem','angstroemd0')
+     units_enum=ANGSTROEM_UNITS
+  case default
+     units_enum=ATOMIC_UNITS
+  end select
 
   !peri=bc_periodic_dims(geocode_to_bc(astruct%geocode))
   astruct%dom=domain_new(units=units_enum,bc=bc,&
@@ -721,14 +728,18 @@ subroutine read_ascii_positions(ifile,filename,astruct,comment,energy,fxyz,getLi
   astruct%atomnames(1:astruct%ntypes)=atomnames(1:astruct%ntypes)
 END SUBROUTINE read_ascii_positions
 
+
 !> Read atomic positions from int file and create astruct structure from it
+!! internal degrees of freedom (bond lengths, angles, ...)
 subroutine read_int_positions(iproc,ifile,astruct,comment,energy,fxyz,getLine,disableTrans_)
-  use module_defs, only: gp,UNINITIALIZED,BIGDFT_INPUT_VARIABLES_ERROR
+  use module_defs, only: gp, UNINITIALIZED, &
+      BIGDFT_INPUT_VARIABLES_ERROR, BIGDFT_INPUT_FILE_ERROR
   use dictionaries, only: f_err_raise, max_field_length, f_err_throw
   use dynamic_memory
-  use numerics, only: Bohr_Ang,Radian_Degree,onehalf,pi
+  use numerics, only: pi_param => pi, Bohr_Ang, Radian_Degree, onehalf
   use yaml_strings, only: yaml_toa
-  use at_domain
+  use at_domain, only: geocode_to_bc,bc_periodic_dims
+  use internal_coordinates, only: internal_to_cartesian
   use f_enums
   implicit none
   integer, intent(in) :: iproc,ifile
@@ -736,7 +747,7 @@ subroutine read_int_positions(iproc,ifile,astruct,comment,energy,fxyz,getLine,di
   real(gp), intent(out) :: energy
   real(gp), dimension(:,:), pointer :: fxyz
   character(len = 1024), intent(out) :: comment
-  logical, intent(in), optional :: disableTrans_
+  logical, intent(in), optional :: disableTrans_ !< Useless for this format (see read_xyz_positions)
   interface
      subroutine getLine(line,ifile,eof)
        integer, intent(in) :: ifile
@@ -770,10 +781,8 @@ subroutine read_int_positions(iproc,ifile,astruct,comment,energy,fxyz,getLine,di
   endif
 
   call getLine(line, ifile, eof)
-  if (eof) then
-     write(*,*) "Error: unexpected end of file."
-     stop
-  end if
+  if (f_err_raise(eof,"Unexpected end of file '",err_id=BIGDFT_INPUT_FILE_ERROR)) return
+
   energy = UNINITIALIZED(energy)
   read(line,*, iostat = ierrsfx) iat,astruct%units,astruct%angle,energy,comment
   if (ierrsfx /= 0) then
@@ -802,10 +811,15 @@ subroutine read_int_positions(iproc,ifile,astruct,comment,energy,fxyz,getLine,di
 
   !read from positions of .xyz format, but accepts also the old .ascii format
   call getLine(line, ifile, eof)
-  if (eof) then
-     write(*,*) "Error: unexpected end of file."
-     stop
-  end if
+  if (f_err_raise(eof,"Unexpected end of file",err_id=BIGDFT_INPUT_FILE_ERROR)) return
+
+
+  select case(astruct%units)
+  case('angstroem','angstroemd0')
+    units_enum=ANGSTROEM_UNITS
+  case default
+    units_enum=ATOMIC_UNITS
+  end select
 
   select case(astruct%units)
   case('angstroem','angstroemd0')
@@ -849,7 +863,7 @@ subroutine read_int_positions(iproc,ifile,astruct,comment,energy,fxyz,getLine,di
      where (.not. bc==PERIODIC_BC) astruct%cell_dim=0.0_gp
 !!$     if (trim(tatonam)=='periodic') then
 !!$        astruct%geocode='P'
-!!$     else if (trim(tatonam)=='surface') then 
+!!$     else if (trim(tatonam)=='surface') then
 !!$        astruct%geocode='S'
 !!$        astruct%cell_dim(2)=0.0_gp
 !!$     else !otherwise free bc
@@ -873,11 +887,9 @@ subroutine read_int_positions(iproc,ifile,astruct,comment,energy,fxyz,getLine,di
 !!!  end if
 
   !reduced coordinates are possible only with periodic units
-  !if (astruct%units == 'reduced' .and. astruct%geocode == 'F') then
-  if (astruct%units == 'reduced' .and. all(bc==FREE_BC)) then
-     if (iproc==0) write(*,'(1x,a)')&
-          'ERROR: Reduced coordinates are not allowed with isolated BC'
-  end if
+  if (f_err_raise( (trim(astruct%units) == 'reduced' .and. all(bc==FREE_BC)), &
+         & 'Reduced coordinates are not allowed with isolated BC', &
+         err_id=BIGDFT_INPUT_VARIABLES_ERROR)) return
 
   select case(trim(astruct%units))
   case('angstroem','angstroemd0')
@@ -896,11 +908,12 @@ subroutine read_int_positions(iproc,ifile,astruct,comment,energy,fxyz,getLine,di
      astruct%cell_dim(3)=alat3d0
   case default
      call f_err_throw('length units in input file unrecognized, recognized units are angstroem or atomic = bohr',&
-          err_name='BIGDFT_INPUT_VARIABLES_ERROR')
+          err_id=BIGDFT_INPUT_VARIABLES_ERROR)
   end select
 
   astruct%dom=domain_new(units=units_enum,bc=bc,&
-        alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,acell=astruct%cell_dim)
+       alpha_bc=onehalf*pi_param,beta_ac=onehalf*pi_param,&
+       gamma_ab=onehalf*pi_param,acell=astruct%cell_dim)
 
   call astruct_set_n_atoms(astruct, iat)
 
@@ -908,8 +921,9 @@ subroutine read_int_positions(iproc,ifile,astruct,comment,energy,fxyz,getLine,di
   do iat=1,astruct%nat
      !int input file, allow extra information
      call getLine(line, ifile, eof)
-     if (f_err_raise(eof,"Unexpected end of file.",err_name='BIGDFT_RUNTIME_ERROR')) return
-
+     if (f_err_raise( (eof .or. len_trim(line) == 0), &
+         "Unexpected end of file when reading atom"//trim(yaml_toa(iat))// &
+         ".",err_id=BIGDFT_INPUT_FILE_ERROR)) return
 
      !!if (lpsdbl) then
      !!   read(line,*,iostat=ierrsfx)symbol,rxd0,ryd0,rzd0,extra
@@ -972,10 +986,10 @@ subroutine read_int_positions(iproc,ifile,astruct,comment,energy,fxyz,getLine,di
 
      if (astruct%units=='angstroem' .or. astruct%units=='angstroemd0') then
         ! if Angstroem convert to Bohr
-        do i=1,3 
+        do i=1,3
            astruct%rxyz(i,iat)=astruct%rxyz(i,iat)/Bohr_Ang
         enddo
-     else if (astruct%units == 'reduced') then 
+     else if (astruct%units == 'reduced') then
         astruct%rxyz(1,iat)=astruct%rxyz(1,iat)*astruct%cell_dim(1)
         !if (astruct%geocode == 'P') astruct%rxyz(2,iat)=astruct%rxyz(2,iat)*astruct%cell_dim(2)
         if (domain_geocode(astruct%dom) == 'P') astruct%rxyz(2,iat)=astruct%rxyz(2,iat)*astruct%cell_dim(2)
@@ -989,17 +1003,26 @@ subroutine read_int_positions(iproc,ifile,astruct,comment,energy,fxyz,getLine,di
      do iat=1,astruct%nat
         !xyz input file, allow extra information
         call getLine(line, ifile, eof)
-        if (eof) then
-           write(*,*) "Error: unexpected end of file."
-           stop
-        end if
+        if (f_err_raise( (eof .or. len_trim(line) == 0),&
+            "Unexpected end of file when reading atom"//trim(yaml_toa(iat))// &
+            ".",err_id=BIGDFT_INPUT_FILE_ERROR)) return
         read(line,*,iostat=ierrsfx) symbol,fxyz(:,iat)
+        if (f_err_raise(ierrsfx/=0," Wrong format when reading forces of atom"//trim(yaml_toa(iat))//&
+            "'.",err_id=BIGDFT_INPUT_FILE_ERROR)) return
      end do
   end if
   !now that ntypes is determined allocate atoms%astruct%atomnames and copy the values
   call astruct_set_n_types(astruct, ntyp)
 
   astruct%atomnames(1:astruct%ntypes)=atomnames(1:astruct%ntypes)
+
+  ! Fill the ordinary rxyz array
+  !!! convert to rad
+  !!astruct%rxyz_int(2:3,1:astruct%nat) = astruct%rxyz_int(2:3,1:astruct%nat) / degree
+  ! The bond angle must be modified (take 180 degrees minus the angle)
+  astruct%rxyz_int(2:2,1:astruct%nat) = pi_param - astruct%rxyz_int(2:2,1:astruct%nat)
+  call internal_to_cartesian(astruct%nat, astruct%ixyz_int(1,:), astruct%ixyz_int(2,:), astruct%ixyz_int(3,:), &
+       astruct%rxyz_int, astruct%rxyz)
 
 
 contains
@@ -1012,9 +1035,9 @@ contains
 
 
     if (lpsdbl) then
-       read(line,*,iostat=ierrsfx)symbol,na,rxd0,nb,ryd0,nc,rzd0
+       read(line,*,iostat=ierrsfx) symbol,na,rxd0,nb,ryd0,nc,rzd0
     else
-       read(line,*,iostat=ierrsfx)symbol,na,rx,nb,ry,nc,rz
+       read(line,*,iostat=ierrsfx) symbol,na,rx,nb,ry,nc,rz
     end if
 
     if (f_err_raise(ierrsfx/=0,'The line'//trim(yaml_toa(iat+2))//&
@@ -1264,7 +1287,7 @@ subroutine parse_extra_info(att, extra, errmess)
      if (nspol /= 0) call set(att%d // ASTRUCT_ATT_IGSPIN, nspol)
      if (nchrg /= 0) call set(att%d // ASTRUCT_ATT_IGCHRG, nchrg)
      if (len_trim(suffix) > 0) call set(att%d // ASTRUCT_ATT_FROZEN, suffix)
-     
+
      if (dict_size(att%d) == 0) then
         call dict_free(att%d)
         nullify(att%d)
@@ -1446,6 +1469,7 @@ subroutine frozen_itof(ifrztyp,frzchain)
 
 END SUBROUTINE frozen_itof
 
+
 !> The function which controls all the moving positions
 !! This function is related to frozen_ftoi
 pure function move_this_coordinate(ifrztyp,ixyz)
@@ -1470,7 +1494,7 @@ END FUNCTION move_this_coordinate
 !>Write the extra info necessary for the output file
 subroutine write_extra_info(extra,natpol,ifrztyp)
   use ao_inguess, only: charge_and_spol
-  implicit none 
+  implicit none
   integer, intent(in) :: natpol,ifrztyp
   character(len=226), intent(out) :: extra
   !local variables
@@ -1662,7 +1686,7 @@ subroutine wtxyz_forces(iunit,fxyz,astruct)
 end subroutine wtxyz_forces
 
 
-!> Write ascii file (atomic position). 
+!> Write ascii file (atomic position).f_err_throw
 subroutine wtascii(iunit,energy,rxyz,astruct,comment)
   use module_defs, only: UNINITIALIZED
   use numerics, only: Bohr_Ang
@@ -1803,9 +1827,10 @@ subroutine wtascii_forces(iunit,fxyz,astruct)
   end do
 end subroutine wtascii_forces
 
+
 !> Write int atomic file.
 subroutine wtint(iunit,energy,rxyz,astruct,comment,na,nb,nc)
-  use module_defs, only: UNINITIALIZED
+  use module_defs, only: UNINITIALIZED, BIGDFT_RUNTIME_ERROR
   use numerics, only: Bohr_Ang,Radian_Degree
   use module_base, only: f_err_throw
   use yaml_output
@@ -1862,15 +1887,15 @@ subroutine wtint(iunit,energy,rxyz,astruct,comment,na,nb,nc)
   !select case(astruct%geocode)
   select case(domain_geocode(astruct%dom))
   case('P')
-     call f_err_throw("Internal coordinates not implemented for periodic BC", err_name='BIGDFT_RUNTIME_ERROR')
+     call f_err_throw("Internal coordinates not implemented for periodic BC", err_id=BIGDFT_RUNTIME_ERROR)
      write(iunit,'(a,3(1x,1pe24.17))')'periodic',&
           astruct%cell_dim(1)*factor,astruct%cell_dim(2)*factor,astruct%cell_dim(3)*factor
   case('S')
-     call f_err_throw("Internal coordinates not implemented for surface BC", err_name='BIGDFT_RUNTIME_ERROR')
+     call f_err_throw("Internal coordinates not implemented for surface BC", err_id=BIGDFT_RUNTIME_ERROR)
      write(iunit,'(a,3(1x,1pe24.17))')'surface',&
           astruct%cell_dim(1)*factor,astruct%cell_dim(2)*factor,astruct%cell_dim(3)*factor
   case('W')
-     call f_err_throw("Internal coordinates not implemented for wire BC", err_name='BIGDFT_RUNTIME_ERROR')
+     call f_err_throw("Internal coordinates not implemented for wire BC", err_id=BIGDFT_RUNTIME_ERROR)
      write(iunit,'(a,3(1x,1pe24.17))')'wire',&
           astruct%cell_dim(1)*factor,astruct%cell_dim(2)*factor,astruct%cell_dim(3)*factor
   case('F')
@@ -1908,9 +1933,12 @@ subroutine wtint(iunit,energy,rxyz,astruct,comment,na,nb,nc)
 
 END SUBROUTINE wtint
 
+
 !> Check the position of atoms, verify no atoms have the same coordinates
+!!warning: The scaling of this routine check is N^2
 subroutine check_atoms_positions(astruct, simplify)
-  use module_defs, only: gp
+  use module_defs, only: gp, BIGDFT_INPUT_VARIABLES_ERROR
+  use module_base, only: f_err_throw
   use yaml_output
   use yaml_strings, only: yaml_toa
   implicit none
@@ -1918,6 +1946,7 @@ subroutine check_atoms_positions(astruct, simplify)
   logical, intent(in) :: simplify
   type(atomic_structure), intent(in) :: astruct
   !local variables
+  character(len=*), parameter :: posinp_alt='posinp_alt'
   integer, parameter :: iunit=9
   logical :: dowrite
   integer :: iat,nateq,jat,j
@@ -1933,6 +1962,8 @@ subroutine check_atoms_positions(astruct, simplify)
                 & trim(astruct%atomnames(astruct%iatype(iat))) // ') and ' // &
                 & trim(yaml_toa(jat)) // ' (' // trim(astruct%atomnames(astruct%iatype(jat))) // &
                 & ') have the same positions')
+           !iat has a doublon so we remove it!
+           exit
         end if
      end do
   end do
@@ -1940,9 +1971,10 @@ subroutine check_atoms_positions(astruct, simplify)
   if (nateq /= 0) then
      if (simplify) then
         call yaml_warning('Control your posinp file, cannot proceed')
-        write(*,'(1x,a)',advance='no') 'Writing tentative alternative positions in the file posinp_alt...'
-        open(unit=iunit,file='posinp_alt')
-        write(iunit,'(1x,a)')' ??? atomicd0'
+        call yaml_comment('Writing tentative alternative positions in the file "'//trim(posinp_alt)//'"...')
+        open(unit=iunit,file=posinp_alt)
+        write(iunit,'(1x,i0,a)') astruct%nat-nateq,' atomicd0'
+        !write(iunit,'(1x,a)')' ??? atomicd0'
         write(iunit,*)
         do iat=1,astruct%nat
            dowrite=.true.
@@ -1952,14 +1984,15 @@ subroutine check_atoms_positions(astruct, simplify)
                  dowrite=.false.
               end if
            end do
-           if (dowrite) & 
+           if (dowrite) &
                 write(iunit,'(a2,4x,3(1x,1pe21.14))')trim(astruct%atomnames(astruct%iatype(iat))),&
                 (astruct%rxyz(j,iat),j=1,3)
         end do
         close(unit=iunit)
-        call yaml_map('Writing tentative alternative positions in the file posinp_alt',.true.)
-        call yaml_warning('Replace ??? in the file heading with the actual atoms number')               
+        call yaml_map('Writing tentative alternative positions in the file "'//trim(posinp_alt)//'"',.true.)
+        !call yaml_warning('Replace "???" in the header of the file "'//trim(posinp_alt)//'" with the actual atoms number')
      end if
-     stop 'check_atoms_positions'
+     !stop 'check_atoms_positions'
+     call f_err_throw('check_atoms_positions: Check if some atoms have the same coordinate',err_id=BIGDFT_INPUT_VARIABLES_ERROR)
   end if
 END SUBROUTINE check_atoms_positions

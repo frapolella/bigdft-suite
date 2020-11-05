@@ -707,7 +707,7 @@ subroutine inputs_check_psi_id(inputpsi, input_wf_format, dir_output, ln, orbs, 
   nullify(ref_frags)
   frag_dir(1:len(frag_dir))=' '
   
-  call input_check_psi_id(inputpsi, input_wf_format, trim(dir_output), orbs, lorbs, iproc, nproc,0, frag_dir, ref_frags)
+  call input_check_psi_id(inputpsi, input_wf_format, trim(dir_output), orbs, lorbs, iproc, nproc,0, .false., frag_dir, ref_frags)
 END SUBROUTINE inputs_check_psi_id
 
 
@@ -2021,3 +2021,22 @@ subroutine astruct_set_from_dict_binding(astruct, dict)
 
   call astruct_set_from_dict(dict, astruct)
 end subroutine astruct_set_from_dict_binding
+
+subroutine glr_get_psi_size(glr, psisize)
+  use locregs
+  implicit none
+  type(locreg_descriptors), intent(in) :: glr
+  integer, intent(out) :: psisize
+
+  psisize = glr%wfd%nvctr_c + 7 * glr%wfd%nvctr_f
+END SUBROUTINE glr_get_psi_size
+
+subroutine bigdft_init_mpi_force(igroup, ngroup)
+  use BigDFT_API
+  implicit none
+  integer, intent(in) :: igroup, ngroup
+
+  if (igroup >= 0) bigdft_mpi%igroup = igroup
+  if (ngroup >= 0) bigdft_mpi%ngroup = ngroup
+END SUBROUTINE bigdft_init_mpi_force
+

@@ -141,7 +141,7 @@ void FC_FUNC(getdir, GETDIR)(const char *dir, int *lgDir,
     }
 
   /* Try to create it. */
-#ifdef _WIN32 || defined __CYGWIN__
+#if defined _WIN32 || defined __CYGWIN__
   if (mkdir(path) != 0)
 #else
   if (mkdir(path, 0755) != 0)
@@ -168,8 +168,18 @@ void FC_FUNC(bindfree, BINDFREE)(long long int * fromadd)
 {
   void *from = (void*)*fromadd;
   /*printf("\n test long address = %p %lli\n", (void*)from,*fromadd);*/
-//  smpi_shared_free(from);
   free(from);
+}
+
+void mybindfree(long long int * fromadd)
+{
+  void *from = (void*)*fromadd;
+  /*printf("\n test long address = %p %lli\n", (void*)from,*fromadd);*/
+#ifdef HAVE_SIMGRID_SHARED_ALLOCS
+  smpi_shared_free(from);
+#else
+  free(from);
+#endif
 }
 
 

@@ -19,15 +19,6 @@ else
 bigdft_library = $(top_builddir)/src/libbigdft-1.a @LIB_BIGDFT_DEPS@
 endif
 
-if HAVE_OPENBABEL
-bigdft_library += $(top_builddir)/src/modules/libbabel.so.@BIGDFT_MINOR_VERSION@
-if BUILD_DYNAMIC_LIBS
-else
-AM_LDFLAGS += -Wl,-rpath=$(abs_top_builddir)/src/modules
-endif
-endif
-
-
 check_psp_SOURCES = check_psp.f90
 check_psp_LDADD = $(bigdft_library) @LIB_FUTILE_LIBS@
 
@@ -35,7 +26,7 @@ CLEANFILES = psp.out.yaml psp.report.yaml
 
 check: psp.report.yaml
 psp.report.yaml: psp.out.yaml
-	python $(pythondir)/fldiff_yaml.py \
+	python @FUTILE_PYTHONDIR@/fldiff_yaml.py \
 		-r $(abs_srcdir)/psp.ref.yaml -d $^ -o $@ -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml --label=psp
 
 psp.out.yaml: check_psp

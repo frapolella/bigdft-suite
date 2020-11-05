@@ -9,6 +9,7 @@ module postprocessing_linear
   public :: loewdin_charge_analysis_core
   public :: build_ks_orbitals
   public :: build_ks_orbitals_postprocessing
+  public :: local_to_global
 
   !> Public constants
   integer,parameter,public :: CHARGE_ANALYSIS_LOEWDIN   = 501
@@ -42,7 +43,7 @@ module postprocessing_linear
       integer,intent(in) :: meth_overlap
       integer,intent(in),optional :: ntheta, istheta
       real(kind=8),dimension(:,:),intent(in),optional :: theta ! must have dimension (atoms%astruct%nat,ndim_theta)
-    
+
       !local variables
       !integer :: ifrag,ifrag_ref,isforb,jorb
       integer :: iorb,ierr
@@ -51,7 +52,7 @@ module postprocessing_linear
       character(len=*),parameter :: subname='calculate_weight_matrix_lowdin'
       real(kind=gp) :: max_error, mean_error
       type(matrices),dimension(1) :: inv_ovrlp
-    
+
       ! new variables
       integer :: iat
       real(kind=8),dimension(:,:),allocatable :: weight_matrix
@@ -60,11 +61,11 @@ module postprocessing_linear
       real(kind=8),dimension(:),allocatable :: charge_per_atom
       !logical :: psit_c_associated, psit_f_associated
       logical :: optionals_present
-    
-    
+
+
       ! needs parallelizing/converting to sparse
       ! re-use overlap matrix if possible either before or after
-    
+
       call f_routine(id='loewdin_charge_analysis')
 
 
@@ -86,12 +87,12 @@ module postprocessing_linear
           optionals_present = .false.
       end if
 
-    
+
       !inv_ovrlp(1) = matrices_null()
       !call allocate_matrices(tmb%linmat%smat(3), allocate_full=.true., matname='inv_ovrlp', mat=inv_ovrlp(1))
-    
-    
-    
+
+
+
       if (calculate_overlap_matrix) then
          if(.not.tmb%can_use_transposed) then
              !!if(.not.associated(tmb%psit_c)) then
@@ -110,14 +111,14 @@ module postprocessing_linear
                   TRANSPOSE_FULL, tmb%psi, tmb%psit_c, tmb%psit_f, tmb%lzd)
              tmb%can_use_transposed=.true.
          end if
-    
+
          call calculate_overlap_transposed(bigdft_mpi%iproc, bigdft_mpi%nproc, tmb%orbs, tmb%collcom, tmb%psit_c, &
               tmb%psit_c, tmb%psit_f, tmb%psit_f, tmb%linmat%smat(1), tmb%linmat%auxs, tmb%linmat%ovrlp_)
          !!call gather_matrix_from_taskgroups_inplace(bigdft_mpi%iproc, bigdft_mpi%nproc, tmb%linmat%smat(1), tmb%linmat%ovrlp_)
          ! This can then be deleted if the transition to the new type has been completed.
          !tmb%linmat%ovrlp%matrix_compr=tmb%linmat%ovrlp_%matrix_compr
-    
-    
+
+
          !!if (.not.psit_c_associated) then
          !!   call f_free_ptr(tmb%psit_c)
          !!   tmb%can_use_transposed=.false.
@@ -145,10 +146,10 @@ module postprocessing_linear
                meth_overlap, blocksize, tmb%linmat%smmd, tmb%linmat%smat(1), tmb%linmat%smat(3), atoms, &
                tmb%linmat%kernel_, tmb%linmat%ovrlp_)
       end if
-    
+
       call f_release_routine()
-    
-    
+
+
     end subroutine loewdin_charge_analysis
 
 
@@ -196,7 +197,7 @@ module postprocessing_linear
       logical :: optionals_present
 
       call f_routine(id='loewdin_charge_analysis_core')
-      
+
       ! Check the arguments
       select case (method)
       case(CHARGE_ANALYSIS_LOEWDIN)
@@ -241,10 +242,10 @@ module postprocessing_linear
           !!!     ovrlp_mat=ovrlp, inv_ovrlp_mat=inv_ovrlp, check_accur=.true., &
           !!!     max_error=max_error, mean_error=mean_error)
           !!!call f_free_ptr(ovrlp%matrix)
-    
+
           !!!! optimize this to just change the matrix multiplication?
           !!!proj_mat = sparsematrix_malloc0(smatl,iaction=DENSE_FULL,id='proj_mat')
-    
+
           !!!call uncompress_matrix2(iproc, nproc, smatl, kernel%matrix_compr, proj_mat)
 
           !!!proj_ovrlp_half=f_malloc((/norb,norbp/),id='proj_ovrlp_half')
@@ -274,9 +275,9 @@ module postprocessing_linear
           !!!   call vcopy(norb*norb,weight_matrixp(1,1),1,weight_matrix(1,1),1)
           !!!end if
           !!!call f_free(weight_matrixp)
-    
+
           !!!charge_per_atom = f_malloc0(atoms%astruct%nat,id='charge_per_atom')
-    
+
           !!!do iorb=1,norb
           !!!    iat=smats%on_which_atom(iorb)
           !!!    charge_per_atom(iat) = charge_per_atom(iat) + weight_matrix(iorb,iorb)
@@ -289,7 +290,7 @@ module postprocessing_linear
           !!!    call yaml_sequence_close()
           !!!end if
           !!!!!call support_function_multipoles()
-    
+
           !!!call deallocate_matrices(inv_ovrlp(1))
           !!!call f_free(charge_per_atom)
           !!!call f_free(weight_matrix)
@@ -360,7 +361,7 @@ module postprocessing_linear
                        end do
                   end do
               end do
-          else 
+          else
               do ispin=1,smatl%nspin
                   ishift = (ispin-1)*smatl%nvctr
                   do iorb=1,norb
@@ -381,7 +382,7 @@ module postprocessing_linear
               call calculate_quadropole(iproc, atoms, charge_per_atom)
               call yaml_sequence_close()
           end if
-    
+
           call f_free(charge_per_atom)
           call f_free(weight_matrix_compr_tg)
           call f_free(weight_matrix_compr)
@@ -408,17 +409,17 @@ module postprocessing_linear
       ! Local variables
       integer :: iat
       real(kind=8),dimension(3) :: dipole
-    
+
       dipole(1:3) = 0._gp
       do iat=1,atoms%astruct%nat
           dipole(1:3) = dipole(1:3) + &
                             (atoms%nelpsp(atoms%astruct%iatype(iat))-charge_per_atom(iat))*atoms%astruct%rxyz(1:3,iat)
       end do
-    
+
       if (iproc==0) then
           call yaml_map('net dipole', dipole,fmt='(es12.5)')
       end if
-    
+
     end subroutine calculate_dipole
 
 
@@ -435,8 +436,8 @@ module postprocessing_linear
       real(kind=8),dimension(3) :: charge_center_cores, charge_center_charge
       integer :: iat, i, j
       real(kind=8) :: delta_term, rj, ri, q, qtot
-    
-    
+
+
       ! charge center of the cores
       charge_center_cores(1:3)=0.d0
       qtot=0.d0
@@ -446,8 +447,8 @@ module postprocessing_linear
           qtot=qtot+q
       end do
       charge_center_cores=charge_center_cores/qtot
-    
-    
+
+
       ! charge center of the charge
       charge_center_charge(1:3)=0.d0
       qtot=0.d0
@@ -457,8 +458,8 @@ module postprocessing_linear
           qtot=qtot+q
       end do
       charge_center_charge=charge_center_charge/qtot
-    
-    
+
+
       quadropole_cores(1:3,1:3)=0._gp
       do iat=1,atoms%astruct%nat
          q=atoms%nelpsp(atoms%astruct%iatype(iat))
@@ -478,8 +479,8 @@ module postprocessing_linear
              end do
          end do
       end do
-    
-    
+
+
       quadropole_elec(1:3,1:3)=0._gp
       do iat=1,atoms%astruct%nat
          q=-charge_per_atom(iat)
@@ -501,22 +502,22 @@ module postprocessing_linear
              end do
          end do
       end do
-    
+
       quadropole_net=quadropole_cores+quadropole_elec
-    
+
       if (iproc==0) then
           !!call yaml_sequence_open('core quadropole')
           !!do i=1,3
           !!   call yaml_sequence(trim(yaml_toa(quadropole_cores(i,1:3),fmt='(es12.5)')))
           !!end do
           !!call yaml_sequence_close()
-    
+
           !!call yaml_sequence_open('electronic quadropole')
           !!do i=1,3
           !!   call yaml_sequence(trim(yaml_toa(quadropole_elec(i,1:3),fmt='(es12.5)')))
           !!end do
           !!call yaml_sequence_close()
-    
+
           call yaml_sequence_open('net quadropole')
           do i=1,3
              call yaml_sequence(trim(yaml_toa(quadropole_net(i,1:3),fmt='(es12.5)')))
@@ -526,7 +527,7 @@ module postprocessing_linear
                quadropole_net(1,1)+quadropole_net(2,2)+quadropole_net(3,3),fmt='(es12.2)')
           call yaml_sequence_close()
       end if
-    
+
     end subroutine calculate_quadropole
 
 
@@ -551,7 +552,7 @@ module postprocessing_linear
       use io, only: writemywaves
       use f_enums, only: toi
       implicit none
-      
+
       ! Calling arguments
       integer:: iproc, nproc
       type(DFT_wavefunction),intent(inout) :: tmb, KSwfn
@@ -567,7 +568,7 @@ module postprocessing_linear
       real(kind=8), intent(inout) :: energyold
       type(system_fragment), dimension(:), pointer :: ref_frags
       logical, intent(in) :: frag_coeffs
-    
+
       ! Local variables
       type(orbitals_data) :: orbs
       type(comms_cubic) :: comms
@@ -585,22 +586,22 @@ module postprocessing_linear
       real(kind=8), allocatable, dimension(:,:) :: coeff_tmp
 
       nullify(mom_vec_fake)
-    
+
       energs_work = work_mpiaccumulate_null()
       energs_work%ncount = 4
       call allocate_work_mpiaccumulate(energs_work)
-    
-    
+
+
       !debug
       !integer :: iorb, jorb, ist, jst, ierr, i
       !real(kind=8) :: ddot, tt
-    
-    
+
+
       ! Get the expansion coefficients
       ! Start with a "clean" density, i.e. without legacy from previous mixing steps
       call communicate_basis_for_density_collective(iproc, nproc, tmb%lzd, &
            max(tmb%npsidim_orbs,tmb%npsidim_comp), tmb%orbs, tmb%psi, tmb%collcom_sr)
-    
+
       tmparr = sparsematrix_malloc(tmb%linmat%smat(3),iaction=SPARSE_FULL,id='tmparr')
       call vcopy(tmb%linmat%smat(3)%nvctr, tmb%linmat%kernel_%matrix_compr(1), 1, tmparr(1), 1)
       !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
@@ -609,16 +610,16 @@ module postprocessing_linear
            denspot%rhov, rho_negative)
       call vcopy(tmb%linmat%smat(3)%nvctr, tmparr(1), 1, tmb%linmat%kernel_%matrix_compr(1), 1)
       call f_free(tmparr)
-    
+
       if (rho_negative) then
           call corrections_for_negative_charge(iproc, nproc, at, denspot)
           !!if (iproc==0) call yaml_warning('Charge density contains negative points, need to increase FOE cutoff')
           !!call increase_FOE_cutoff(iproc, nproc, tmb%lzd, at%astruct, input, KSwfn%orbs, tmb%orbs, tmb%foe_obj, init=.false.)
           !!call clean_rho(iproc, nproc, KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d, denspot%rhov)
       end if
-    
+
       call updatePotential(input%nspin,denspot,energs)!%eh,energs%exc,energs%evxc)
-    
+
       tmb%can_use_transposed=.false.
       !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
       if (.not. frag_coeffs) then
@@ -630,14 +631,14 @@ module postprocessing_linear
               input%cp%pexsi%pexsi_mumin, input%cp%pexsi%pexsi_mumax, input%cp%pexsi%pexsi_mu, input%cp%pexsi%pexsi_DeltaE, &
               input%cp%pexsi%pexsi_temperature, input%cp%pexsi%pexsi_tol_charge, input%cp%pexsi%pexsi_np_sym_fact, &
               input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-              input%cp%pexsi%pexsi_verbosity)
+              input%cp%pexsi%pexsi_verbosity, .false.)
          !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
-    
+
          if (bigdft_mpi%iproc ==0) then
             call write_eigenvalues_data(0.1d0,KSwfn%orbs,mom_vec_fake)
          end if
-      end if    
-    
+      end if
+
       !call communicate_basis_for_density_collective(iproc, nproc, tmb%lzd, &
       !     max(tmb%npsidim_orbs,tmb%npsidim_comp), tmb%orbs, tmb%psi, tmb%collcom_sr)
       !call sumrho_for_TMBs(iproc, nproc, KSwfn%Lzd%hgrids(1), KSwfn%Lzd%hgrids(2), KSwfn%Lzd%hgrids(3), &
@@ -649,18 +650,18 @@ module postprocessing_linear
       !energy=energs%ebs-energs%eh+energs%exc-energs%evxc-energs%eexctX+energs%eion+energs%edisp
       !energyDiff=energy-energyold
       !energyold=energy
-    
+
       !!if(tmb%can_use_transposed) then
       !!    call f_free_ptr(tmb%psit_c)
       !!    call f_free_ptr(tmb%psit_f)
       !!end if
-    
+
       ! Create communication arrays for support functions in the global box
-      
+
       call nullify_orbitals_data(orbs)
       call copy_orbitals_data(tmb%orbs, orbs, subname)
       call orbitals_communicators(iproc, nproc, tmb%lzd%glr, orbs, comms)
-    
+
       ! Transform the support functions to the global box
       ! WARNING: WILL NOT WORK WITH K-POINTS, CHECK THIS
       npsidim_global=max(tmb%orbs%norbp*(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f), &
@@ -672,7 +673,7 @@ module postprocessing_linear
            tmb%orbs%norbp*(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f), tmb%lzd, &
            KSwfn%lzd, tmb%psi, phi_global, to_global=.true.)
       call transpose_v(iproc, nproc, orbs, tmb%lzd%glr%wfd, comms, phi_global, phiwork_global)
-    
+
       !apply frag coeffs instead (might still be orthonormalized)
       !could do this in transfer_integrals to get naming correct and be exactly equivalent, but just want to do easiest way for now
       !assume not cdft, so can use in%frag%charge instead of modifying it
@@ -685,9 +686,9 @@ module postprocessing_linear
            call fragment_coeffs_to_kernel(iproc,input,input%frag%charge,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
                 nstates_max,input%lin%constrained_dft,input%lin%kernel_restart_mode,input%lin%kernel_restart_noise)
       end if
-    
+
       nvctrp=comms%nvctr_par(iproc,0)*orbs%nspinor
-      call dgemm('n', 'n', nvctrp, orbs%norb, tmb%linmat%smat(2)%nfvctr, 1.d0, phi_global, nvctrp, tmb%coeff(1,1), &
+      call dgemm('n', 'n', nvctrp, orbs%norb, tmb%linmat%smat(2)%nfvctr, 1.d0, phi_global, nvctrp, tmb%coeff(1,1,1), &
                  tmb%linmat%smat(2)%nfvctr, 0.d0, phiwork_global, nvctrp)
 
 !!$      nvctrp=comms%nvctr_par(iproc,0)*orbs%nspinor
@@ -698,11 +699,11 @@ module postprocessing_linear
 !!$           call vcopy(ndimcoeff,coeff_tmp(1,1),1,tmb%coeff(1,1),1)
 !!$           call f_free(coeff_tmp)
 !!$      end if
-      
-!!$      call untranspose_v(iproc, nproc, KSwfn%orbs, tmb%lzd%glr%wfd, KSwfn%comms, phiwork_global(1), phi_global(1))  
 
-      call untranspose_v(iproc, nproc, orbs, tmb%lzd%glr%wfd, comms, phiwork_global, phi_global)  
-    
+!!$      call untranspose_v(iproc, nproc, KSwfn%orbs, tmb%lzd%glr%wfd, KSwfn%comms, phiwork_global(1), phi_global(1))
+
+      call untranspose_v(iproc, nproc, orbs, tmb%lzd%glr%wfd, comms, phiwork_global, phi_global)
+
       call f_free_ptr(phi_global)
       !!ist=1
       !!do iorb=1,KSwfn%orbs%norbp
@@ -711,25 +712,25 @@ module postprocessing_linear
       !!        ist=ist+1
       !!    end do
       !!end do
-    
-    
+
+
       !!ierr=tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f
       !!do i=1,KSwfn%orbs%norb*ierr
       !!    write(401,*) i, phiwork_global(i)
       !!end do
       !!write(*,*) 'GLOBAL DDOT',ddot(KSwfn%orbs%norb*ierr, phi_global, 1, phi_global, 1)
-    
+
       !!do i=1,KSwfn%orbs%norb*ierr
       !!     tmb%psi(i)=phi_global(i)
       !!end do
       !!call get_coeff(iproc, nproc, LINEAR_MIXDENS_SIMPLE, tmb%orbs, at, rxyz, denspot, GPU, infoCoeff, &
       !!     energs, nlpspd, proj, input%SIC, tmb, fnrm, .true., .false., .true., ham_small, 0, 0, 0, 0)
-    
+
       !!do i=1,KSwfn%orbs%norb*(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f)
       !!    write(600,'(i10,es16.7)') i, tmb%psi(i)
       !!end do
 
-    
+
       !!write(*,*) 'iproc, input%output_wf_format',iproc, WF_FORMAT_PLAIN
       call writemywaves(iproc,&
            trim(input%dir_output)//trim(input%outputpsiid),&
@@ -743,7 +744,7 @@ module postprocessing_linear
 !!$           KSwfn%Lzd%hgrids(1), KSwfn%Lzd%hgrids(2), KSwfn%Lzd%hgrids(3), &
 !!$           at, rxyz, KSwfn%Lzd%Glr%wfd, phiwork_global)
 
-    
+
       if (input%output_wf .hasattr. ENUM_DENSITY) then
           if (frag_coeffs) then
              call write_orbital_density(iproc, .false., mod(input%lin%plotBasisFunctions,10), &
@@ -754,7 +755,7 @@ module postprocessing_linear
                   trim(input%dir_output)//'KSDens', &
                   KSwfn%orbs%npsidim_orbs, phiwork_global, KSwfn%orbs, KSwfn%lzd, at, rxyz, .true.)
           end if
-      else if (input%output_wf .hasattr. ENUM_CUBE) then 
+      else if (input%output_wf .hasattr. ENUM_CUBE) then
           if (frag_coeffs) then
               call write_orbital_density(iproc, .false., mod(input%lin%plotBasisFunctions,10), &
                    trim(input%dir_output)//'KSFrag', &
@@ -765,7 +766,7 @@ module postprocessing_linear
                    KSwfn%orbs%npsidim_orbs, phiwork_global, KSwfn%orbs, KSwfn%lzd, at, rxyz, .false.)
           end if
       end if
-    
+
       if (input%wf_extent_analysis) then
           ioffset_isf = f_malloc0((/3,KSwfn%orbs%norbp/),id='ioffset_isf')
           !!call analyze_wavefunctions('Kohn Sham orbitals extent analysis', 'global', &
@@ -774,13 +775,13 @@ module postprocessing_linear
                KSwfn%lzd, tmb%orbs, npsidim_global, phiwork_global, ioffset_isf)
           call f_free(ioffset_isf)
       end if
-    
-    
-    
+
+
+
        call f_free_ptr(phiwork_global)
        call deallocate_orbitals_data(orbs)
        call deallocate_comms_cubic(comms)
-    
+
       ! To get consistent values of the energy and the Kohn-Sham residue with those
       ! which will be calculated by the cubic restart.
       call communicate_basis_for_density_collective(iproc, nproc, tmb%lzd, &
@@ -810,19 +811,19 @@ module postprocessing_linear
            input%cp%pexsi%pexsi_mumin, input%cp%pexsi%pexsi_mumax, input%cp%pexsi%pexsi_mu, input%cp%pexsi%pexsi_DeltaE, &
            input%cp%pexsi%pexsi_temperature, input%cp%pexsi%pexsi_tol_charge, &
            input%cp%pexsi%pexsi_np_sym_fact, input%cp%pexsi%pexsi_do_inertia_count, input%cp%pexsi%pexsi_max_iter, &
-           input%cp%pexsi%pexsi_verbosity, updatekernel=.false.)
+           input%cp%pexsi%pexsi_verbosity, .false., updatekernel=.false.)
       !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
       energy=energs%ebs-energs%eh+energs%exc-energs%evxc-energs%eexctX+energs%eion+energs%edisp
       energyDiff=energy-energyold
       energyold=energy
-    
+
       !!if(tmb%can_use_transposed) then
       !!    call f_free_ptr(tmb%psit_c)
       !!    call f_free_ptr(tmb%psit_f)
       !!end if
-    
+
       call deallocate_work_mpiaccumulate(energs_work)
-    
+
     end subroutine build_ks_orbitals
 
 
@@ -842,7 +843,7 @@ module postprocessing_linear
       use module_interfaces, only: orbitals_descriptors
       use io, only: writemywaves
       implicit none
-      
+
       ! Calling arguments
       integer,intent(in):: iproc, nproc, comm, ntmb, istart_ks, iend_ks, nspin, nspinor, nkpt, npsidim_orbs
       real(gp), dimension(3,nkpt), intent(in) :: kpt
@@ -853,7 +854,7 @@ module postprocessing_linear
       type(local_zone_descriptors),intent(inout) :: lzd !just be in, is inout due to call to write_orbital_density...
       real(kind=8),dimension(npsidim_orbs),intent(in) :: psi
       real(kind=8),dimension(ntmb,istart_ks:iend_ks),intent(in) :: coeff
-    
+
       ! Local variables
       type(orbitals_data) :: orbs, orbs_ks
       type(comms_cubic) :: comms, comms_ks
@@ -865,11 +866,11 @@ module postprocessing_linear
       character(len=256) :: filename
       real(kind=8) :: tt
       !type(local_zone_descriptors) :: lzd_global
-    
+
       if (nspin/=1) then
           call f_err_throw('build_ks_orbitals_postprocessing not implented for nspin/=1')
       end if
-    
+
       ! Create orbitals_data and communication arrays for support functions in the global box
       call nullify_orbitals_data(orbs)
       call orbitals_descriptors(iproc, nproc, ntmb, ntmb, 0, nspin, nspinor, &
@@ -921,11 +922,11 @@ module postprocessing_linear
               ist = ist + npsidim_global
           end do
           call yaml_sequence_close()
-      end if 
+      end if
 
       ! # END NEW ######################################################
-    
-    
+
+
 !!      ! Transform the support functions to the global box
 !!      ! WARNING: WILL NOT WORK WITH K-POINTS, CHECK THIS
 !!      npsidim_global=max(orbs%norbp*(lzd%glr%wfd%nvctr_c+7*lzd%glr%wfd%nvctr_f), &
@@ -937,25 +938,25 @@ module postprocessing_linear
 !!           orbs%norbp*(lzd%glr%wfd%nvctr_c+7*lzd%glr%wfd%nvctr_f), lzd, &
 !!           lzd, psi, phi_global, to_global=.true.)
 !!      call transpose_v(iproc, nproc, orbs, lzd%glr%wfd, comms, phi_global, phiwork_global)
-!!    
-!!    
+!!
+!!
 !!      ! WARNING: WILL NOT WORK WITH K-POINTS, CHECK THIS
 !!      nvctrp=comms%nvctr_par(iproc,0)*nspinor
 !!      call dgemm('n', 'n', nvctrp, orbs_ks%norb, orbs%norb, 1.d0, phi_global, nvctrp, coeff(1,1), &
 !!                 ntmb, 0.d0, phiwork_global, nvctrp)
 !!
-!!      
-!!      call untranspose_v(iproc, nproc, orbs_ks, lzd%glr%wfd, comms_ks, phiwork_global, phi_global)  
-!!    
+!!
+!!      call untranspose_v(iproc, nproc, orbs_ks, lzd%glr%wfd, comms_ks, phiwork_global, phi_global)
+!!
 !!      call f_free_ptr(phi_global)
-    
+
 
       psi_global_local = f_malloc_ptr(orbs_ks%norbp*npsidim_global,id='psi_global_local')
       is = orbs_ks%isorb*npsidim_global+1
       ie = (orbs_ks%isorb+orbs_ks%norbp)*npsidim_global
       call f_memcpy(src=psi_global(is:ie), dest=psi_global_local)
       call f_free_ptr(psi_global)
-    
+
       !!write(*,*) 'iproc, input%output_wf_format',iproc, WF_FORMAT_PLAIN
       orbs_ks%eval = f_malloc0_ptr(orbs_ks%norb,id='orbs%eval')
       filename = 'KS_post'
@@ -985,7 +986,7 @@ module postprocessing_linear
            trim(filename), &
            orbs_ks%norbp*npsidim_global, psi_global_local,  orbs_ks, lzd, at, rxyz, .true., &
            iorb_shift=istart_ks-1, in_which_locreg=in_which_locreg)
-    
+
 !!!      if (input%write_orbitals==2) then
 !!!          if (frag_coeffs) then
 !!!             call write_orbital_density(iproc, .false., mod(input%lin%plotBasisFunctions,10), 'KSDens', &
@@ -994,7 +995,7 @@ module postprocessing_linear
 !!!             call write_orbital_density(iproc, .false., mod(input%lin%plotBasisFunctions,10), 'KSDensFrag', &
 !!!                  KSwfn%orbs%npsidim_orbs, phiwork_global, input, KSwfn%orbs, KSwfn%lzd, at, rxyz, .true.)
 !!!          end if
-!!!      else if (input%write_orbitals==3) then 
+!!!      else if (input%write_orbitals==3) then
 !!!          if (frag_coeffs) then
 !!!              call write_orbital_density(iproc, .false., mod(input%lin%plotBasisFunctions,10), 'KSFrag', &
 !!!                   KSwfn%orbs%npsidim_orbs, phiwork_global, input, KSwfn%orbs, KSwfn%lzd, at, rxyz, .false.)
@@ -1003,16 +1004,16 @@ module postprocessing_linear
 !!!                   KSwfn%orbs%npsidim_orbs, phiwork_global, input, KSwfn%orbs, KSwfn%lzd, at, rxyz, .false.)
 !!!          end if
 !!!      end if
-!!!    
+!!!
 !!!      if (input%wf_extent_analysis) then
 !!!          ioffset_isf = f_malloc0((/3,KSwfn%orbs%norbp/),id='ioffset_isf')
 !!!          call analyze_wavefunctions('Kohn Sham orbitals extent analysis', 'global', &
 !!!               KSwfn%lzd, KSwfn%orbs, KSwfn%orbs%npsidim_orbs, phiwork_global, ioffset_isf)
 !!!          call f_free(ioffset_isf)
 !!!      end if
-    
-    
-    
+
+
+
 !!       call f_free_ptr(phiwork_global)
        !call f_free_ptr(psi_global)
        call f_free_ptr(psi_global_local)
@@ -1020,10 +1021,174 @@ module postprocessing_linear
        call deallocate_comms_cubic(comms)
        call deallocate_orbitals_data(orbs_ks)
        call deallocate_comms_cubic(comms_ks)
-    
-    
+
+
     end subroutine build_ks_orbitals_postprocessing
-    
+
+    subroutine local_to_global(iproc, nproc, tmb, KSwfn, at, rxyz, input, ref_frags, frag_coeffs)
+      use module_base
+      use module_types
+      use module_interfaces, only: write_eigenvalues_data, write_orbital_density
+      use get_kernel, only: get_coeff
+      use communications_base, only: comms_cubic
+      use communications_init, only: orbitals_communicators
+      use communications, only: transpose_v, untranspose_v, communicate_basis_for_density_collective
+      use yaml_output
+      use locregs_init, only: small_to_large_locreg
+      use module_fragments
+      use io, only: writemywaves
+      use f_enums, only: toi
+      implicit none
+
+      ! Calling arguments
+      integer:: iproc, nproc
+      type(DFT_wavefunction),intent(inout) :: tmb, KSwfn
+      type(atoms_data), intent(in) :: at
+      real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
+      type(input_variables),intent(in) :: input
+      type(system_fragment), dimension(:), pointer :: ref_frags
+      logical, intent(in) :: frag_coeffs
+
+      ! Local variables
+      type(orbitals_data) :: orbs
+      type(comms_cubic) :: comms
+      integer :: nvctrp, npsidim_global, i
+      real(kind=8),dimension(:),pointer :: phi_global, phiwork_global
+      real(kind=8),dimension(:),allocatable :: tmparr
+      character(len=*),parameter :: subname='build_ks_orbitals'
+      real(wp), dimension(:,:,:), pointer :: mom_vec_fake
+      type(work_mpiaccumulate) :: energs_work
+      integer,dimension(:,:),allocatable :: ioffset_isf
+      integer :: nstates_max, ndimcoeff, ist, nsize, iorb
+      logical :: overlap_calculated=.false. ! recalculate just to be safe
+      real(kind=8), allocatable, dimension(:,:) :: coeff_tmp
+
+      nullify(mom_vec_fake)
+
+      call nullify_orbitals_data(orbs)
+      call copy_orbitals_data(tmb%orbs, orbs, subname)
+      call orbitals_communicators(iproc, nproc, tmb%lzd%glr, orbs, comms)
+
+      ! Transform the support functions to the global box
+      ! WARNING: WILL NOT WORK WITH K-POINTS, CHECK THIS
+      npsidim_global=max(tmb%orbs%norbp*(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f), &
+                         tmb%orbs%norb*comms%nvctr_par(iproc,0)*orbs%nspinor)
+      phi_global = f_malloc_ptr(npsidim_global,id='phi_global')
+      phiwork_global = f_malloc_ptr(npsidim_global,id='phiwork_global')
+      call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
+           tmb%npsidim_orbs, &
+           tmb%orbs%norbp*(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f), tmb%lzd, &
+           KSwfn%lzd, tmb%psi, phi_global, to_global=.true.)
+      call transpose_v(iproc, nproc, orbs, tmb%lzd%glr%wfd, comms, phi_global, phiwork_global)
+
+      !TODO: control that this call is pertinent in view of the external coeff coming from fragments
+    !   !apply frag coeffs instead (might still be orthonormalized)
+    !   !could do this in transfer_integrals to get naming correct and be exactly equivalent, but just want to do easiest way for now
+    !   !assume not cdft, so can use in%frag%charge instead of modifying it
+    !   if (frag_coeffs) then
+    !        !don't overwrite coeffs
+    ! !!$           ndimcoeff=size(tmb%coeff)
+    ! !!$           coeff_tmp=f_malloc(ndimcoeff, id='coeff_tmp')
+    ! !!$           call vcopy(ndimcoeff,tmb%coeff(1,1),1,coeff_tmp(1,1),1)
+    !        coeff_tmp=f_malloc(src=tmb%coeff, id='coeff_tmp')
+    !        call fragment_coeffs_to_kernel(iproc,input,input%frag%charge,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
+    !             nstates_max,input%lin%constrained_dft,input%lin%kernel_restart_mode,input%lin%kernel_restart_noise)
+    !   end if
+
+      nvctrp=comms%nvctr_par(iproc,0)*orbs%nspinor
+      call dgemm('n', 'n', nvctrp, orbs%norb, tmb%linmat%smat(2)%nfvctr, 1.d0, phi_global, nvctrp, tmb%coeff(1,1,1), &
+                 tmb%linmat%smat(2)%nfvctr, 0.d0, phiwork_global, nvctrp)
+
+    !!$      nvctrp=comms%nvctr_par(iproc,0)*orbs%nspinor
+    !!$      call dgemm('n', 'n', nvctrp, KSwfn%orbs%norb, tmb%linmat%smat(2)%nfvctr, 1.d0, phi_global, nvctrp, tmb%coeff(1,1), &
+    !!$                 tmb%linmat%smat(2)%nfvctr, 0.d0, phiwork_global, nvctrp)
+
+      ! if (frag_coeffs) call f_memcpy(src=coeff_tmp,dest=tmb%coeff)
+    !!$           call vcopy(ndimcoeff,coeff_tmp(1,1),1,tmb%coeff(1,1),1)
+    !!$           call f_free(coeff_tmp)
+    !!$      end if
+
+    !!$      call untranspose_v(iproc, nproc, KSwfn%orbs, tmb%lzd%glr%wfd, KSwfn%comms, phiwork_global(1), phi_global(1))
+
+      call untranspose_v(iproc, nproc, orbs, tmb%lzd%glr%wfd, comms, phiwork_global, phi_global)
+
+      call f_free_ptr(phi_global)
+      !!ist=1
+      !!do iorb=1,KSwfn%orbs%norbp
+      !!    do i=1,tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f
+      !!        write(800+iproc,*) iorb, i, phiwork_global(ist)
+      !!        ist=ist+1
+      !!    end do
+      !!end do
+
+
+      !!ierr=tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f
+      !!do i=1,KSwfn%orbs%norb*ierr
+      !!    write(401,*) i, phiwork_global(i)
+      !!end do
+      !!write(*,*) 'GLOBAL DDOT',ddot(KSwfn%orbs%norb*ierr, phi_global, 1, phi_global, 1)
+
+      !!do i=1,KSwfn%orbs%norb*ierr
+      !!     tmb%psi(i)=phi_global(i)
+      !!end do
+      !!call get_coeff(iproc, nproc, LINEAR_MIXDENS_SIMPLE, tmb%orbs, at, rxyz, denspot, GPU, infoCoeff, &
+      !!     energs, nlpspd, proj, input%SIC, tmb, fnrm, .true., .false., .true., ham_small, 0, 0, 0, 0)
+
+      !!do i=1,KSwfn%orbs%norb*(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f)
+      !!    write(600,'(i10,es16.7)') i, tmb%psi(i)
+      !!end do
+
+
+      !!write(*,*) 'iproc, input%output_wf_format',iproc, WF_FORMAT_PLAIN
+      call writemywaves(iproc,&
+           trim(input%dir_output)//trim(input%outputpsiid),&
+           toi(input%output_wf), &
+           orbs, KSwfn%Lzd%Glr%d%n1, KSwfn%Lzd%Glr%d%n2, KSwfn%Lzd%Glr%d%n3, &
+           KSwfn%Lzd%hgrids(1), KSwfn%Lzd%hgrids(2), KSwfn%Lzd%hgrids(3), &
+           at, rxyz, KSwfn%Lzd%Glr%wfd, phiwork_global)
+
+    !!$      call writemywaves(iproc,trim(input%dir_output)//"wavefunction", WF_FORMAT_PLAIN, &
+    !!$           KSwfn%orbs, KSwfn%Lzd%Glr%d%n1, KSwfn%Lzd%Glr%d%n2, KSwfn%Lzd%Glr%d%n3, &
+    !!$           KSwfn%Lzd%hgrids(1), KSwfn%Lzd%hgrids(2), KSwfn%Lzd%hgrids(3), &
+    !!$           at, rxyz, KSwfn%Lzd%Glr%wfd, phiwork_global)
+
+
+      if (input%output_wf .hasattr. ENUM_DENSITY) then
+          if (frag_coeffs) then
+             call write_orbital_density(iproc, .false., mod(input%lin%plotBasisFunctions,10), &
+                  trim(input%dir_output)//'KSDensFrag', &
+                  KSwfn%orbs%npsidim_orbs, phiwork_global,  KSwfn%orbs, KSwfn%lzd, at, rxyz, .true.)
+          else
+             call write_orbital_density(iproc, .false., mod(input%lin%plotBasisFunctions,10), &
+                  trim(input%dir_output)//'KSDens', &
+                  KSwfn%orbs%npsidim_orbs, phiwork_global, KSwfn%orbs, KSwfn%lzd, at, rxyz, .true.)
+          end if
+      else if (input%output_wf .hasattr. ENUM_CUBE) then
+          if (frag_coeffs) then
+              call write_orbital_density(iproc, .false., mod(input%lin%plotBasisFunctions,10), &
+                   trim(input%dir_output)//'KSFrag', &
+                   KSwfn%orbs%npsidim_orbs, phiwork_global, KSwfn%orbs, KSwfn%lzd, at, rxyz, .false.)
+          else
+              call write_orbital_density(iproc, .false., mod(input%lin%plotBasisFunctions,10), &
+                   trim(input%dir_output)//'KS', &
+                   KSwfn%orbs%npsidim_orbs, phiwork_global, KSwfn%orbs, KSwfn%lzd, at, rxyz, .false.)
+          end if
+      end if
+
+      if (input%wf_extent_analysis) then
+          ioffset_isf = f_malloc0((/3,KSwfn%orbs%norbp/),id='ioffset_isf')
+          !!call analyze_wavefunctions('Kohn Sham orbitals extent analysis', 'global', &
+          !!     KSwfn%lzd, KSwfn%orbs, KSwfn%orbs%npsidim_orbs, phiwork_global, ioffset_isf)
+          call analyze_wavefunctions('Kohn Sham orbitals extent analysis', 'global', &
+               KSwfn%lzd, tmb%orbs, npsidim_global, phiwork_global, ioffset_isf)
+          call f_free(ioffset_isf)
+      end if
+
+       call f_free_ptr(phiwork_global)
+       call deallocate_orbitals_data(orbs)
+       call deallocate_comms_cubic(comms)
+
+    end subroutine local_to_global
 
 
 end module postprocessing_linear

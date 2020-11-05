@@ -1,0 +1,185 @@
+#image: bigdft/sdk:ubuntu18.04_cuda10.0_ompi4.0.0
+image: ubuntu:latest
+
+before_script:
+  - export DEBIAN_FRONTEND=noninteractive
+  - apt update && apt -y install wget autoconf make pkg-config gfortran libblas3 liblapack3 libopenmpi3 libpython2.7 libyaml-0-2 python-numpy python-numpy-abi9 python-yaml libopenmpi-dev openssh-client libblas-dev liblapack-dev libpython2.7-dev libpcre3-dev python-setuptools python-pytest python3-pip cython
+  - pip3 install nbval
+  - export OMPI_MCA_btl_vader_single_copy_mechanism=none
+
+stages:
+  - build
+  - check
+  - lint
+  - deploy
+
+Basic:
+  stage: build
+  script:
+    - export JHBUILD_RUN_AS_ROOT="please do it"
+    - ./Installer.py -y autogen
+    - mkdir tmp
+    - cd tmp/
+    - cp ../rcfiles/jhbuildrc jhbuildrc
+    - echo 'prefix = "/opt/bigdft-suite"' >> jhbuildrc
+    - ../Installer.py -y -f jhbuildrc build
+    - ../bundler/jhbuild.py -f jhbuildrc dist --dist-only bigdft-suite
+    - apt -y install debhelper fakeroot
+    - tar -xf bigdft-suite.tar.gz
+    - cp -rp ../debian bigdft-suite/
+    - export VERSION=$(head -n1 bigdft-suite/debian/changelog | sed "s/.*(\([0-9.]*\)-[0-9]*).*/\1/")
+    - cp bigdft-suite.tar.gz bigdft-suite_${VERSION}.orig.tar.gz
+    - mv bigdft-suite/ bigdft-suite-${VERSION}/
+    - cd bigdft-suite-${VERSION}/
+    - dpkg-buildpackage -rfakeroot
+  artifacts:
+    expire_in: 2 hour
+    paths:
+      - tmp/bigdft-suite.tar.gz
+      - tmp/bigdft-suite_*
+      - futile
+      - tmp/futile
+      - atlab
+      - tmp/atlab
+      - psolver
+      - tmp/psolver
+      - bigdft
+      - tmp/bigdft
+
+NTPoly:
+  stage: build
+  script:
+    - apt -y install cmake
+    - export JHBUILD_RUN_AS_ROOT="please do it"
+    - mkdir tmp
+    - cd tmp/
+    - ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc build ntpoly
+
+OpenCL:
+  stage: build
+  script:
+    - apt -y install opencl-headers ocl-icd-opencl-dev gobject-introspection python-gi libgirepository1.0-dev
+    - export JHBUILD_RUN_AS_ROOT="would you mind?"
+    - ./Installer.py -y autogen
+    - mkdir tmp
+    - cd tmp/
+    - ../Installer.py -y -f ../rcfiles/ubuntu_OCL.rc build
+
+futile:
+  stage: check
+  script:
+    # We need yaml from python here for the notebook check. Can be removed when
+    # transitioning to python3 with jhbuild.
+    - apt -y install python3-yaml
+    - dpkg -i tmp/bigdft-suite_*.deb
+    - cd tmp/futile
+    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" make check
+
+atlab:
+  stage: check
+  script:
+    - dpkg -i tmp/bigdft-suite_*.deb
+    - cd tmp/atlab
+    - OMP_NUM_THREADS=2 make check
+
+psolver:
+  stage: check
+  script:
+    - dpkg -i tmp/bigdft-suite_*.deb
+    - cd tmp/psolver
+    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" make check
+
+bigdft-cubic:
+  stage: check
+  script:
+    - dpkg -i tmp/bigdft-suite_*.deb
+    - cd tmp/bigdft/tests/DFT/cubic
+# LD_LIBRARY_PATH is for libbabel.so
+    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib CHECK_MODE=short make check
+  artifacts:
+    when: always
+    paths:
+      - tmp/bigdft/tests/DFT/cubic
+
+bigdft-overDFT:
+  stage: check
+  script:
+    - dpkg -i tmp/bigdft-suite_*.deb
+    - cd tmp/bigdft/tests/overDFT
+# LD_LIBRARY_PATH is for libbabel.so
+    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib CHECK_MODE=short make check
+  artifacts:
+    when: always
+    paths:
+      - tmp/bigdft/tests/overDFT
+
+bigdft-linear-minimal:
+  stage: check
+  script:
+    - dpkg -i tmp/bigdft-suite_*.deb
+    - cd tmp/bigdft/tests/DFT/linear
+# LD_LIBRARY_PATH is for libbabel.so
+    - OMPI_MCA_btl_vader_single_copy_mechanism=none OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib CHECK_MODE=custom make check checkonly_that="base periodic surface"
+  artifacts:
+    when: always
+    paths:
+      - tmp/bigdft/tests/DFT/linear
+
+bigdft-linear-multipoles:
+  stage: check
+  script:
+    - dpkg -i tmp/bigdft-suite_*.deb
+    - cd tmp/bigdft/tests/DFT/linear
+# LD_LIBRARY_PATH is for libbabel.so
+    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib CHECK_MODE=custom make check checkonly_that="multipoles H2Omultipoles"
+  artifacts:
+    when: always
+    paths:
+      - tmp/bigdft/tests/DFT/linear
+
+bigdft-linear-extended:
+  stage: check
+  script:
+    - dpkg -i tmp/bigdft-suite_*.deb
+    - cd tmp/bigdft/tests/DFT/linear
+# LD_LIBRARY_PATH is for libbabel.so
+    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib CHECK_MODE=custom make check checkonly_that="directmin cdft rotatesmall verysparse"
+  artifacts:
+    when: always
+    paths:
+      - tmp/bigdft/tests/DFT/linear
+
+
+Sphinx:
+  stage: build
+  before_script:
+    - export DEBIAN_FRONTEND=noninteractive
+    - apt update && apt -y install make python3-setuptools python3-sphinx python3-sphinx-bootstrap-theme python3-numpy python3-matplotlib python3-watchdog python3-sphinx-rtd-theme git
+  script:
+    - export JHBUILD_RUN_AS_ROOT="You won't dare not!"
+    - python3 bundler/jhbuild.py build sphinx-multibuild
+    - PYTHONPATH=$PWD/install/lib/python3.8/site-packages/ sphinx-build doc build
+  artifacts:
+    paths:
+      - "build"
+
+flake8:
+  stage: lint
+  before_script:
+    - apt update && apt -y install flake8
+  script:
+    - flake8 PyBigDFT/BigDFT/*.py --ignore=W291,W504,E121,E123,E126,E226,E24,E704
+  allow_failure: true
+
+pages:
+  stage: deploy
+  only:
+    - tags@l_sim/bigdft-suite
+  before_script:
+    - echo -n
+  script:
+    - mv build ${CI_PROJECT_DIR}/public/
+    - mv tmp/bigdft-suite* ${CI_PROJECT_DIR}/public/
+  artifacts:
+    paths:
+      - public

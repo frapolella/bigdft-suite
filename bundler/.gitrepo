@@ -1,0 +1,12 @@
+; DO NOT EDIT (unless you know what you are doing)
+;
+; This subdirectory is a git "subrepo", and this file is maintained by the
+; git-subrepo command. See https://github.com/git-commands/git-subrepo#readme
+;
+[subrepo]
+	remote = https://gitlab.com/L_Sim/bundler
+	branch = bundler
+	commit = 2b37acf0948995f39bc71dbdeda2e57c5dc72a4b
+	parent = a4694a560d607c215751ec35293b6ecce42af706
+	method = merge
+	cmdver = 0.4.0

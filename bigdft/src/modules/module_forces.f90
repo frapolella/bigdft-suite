@@ -16,7 +16,7 @@ module module_forces
 
     public :: clean_forces
     public :: clean_forces_base
-
+    public :: write_forces
 
 contains
 
@@ -277,5 +277,39 @@ subroutine clean_forces_dft(iproc,astruct,rxyz,fxyz,fnoise)
      !&  write(*,'(2(1x,a,1pe20.12))') 'raw forces:                  maxval=', fmax1, ' fnrm2=', fnrm1
   end if
 END SUBROUTINE clean_forces_dft
+
+!> Print the atomic forces
+subroutine write_forces(astruct,fxyz,label)
+   use module_base
+   use module_atoms
+   use yaml_output
+   implicit none
+   !Arguments
+   type(atomic_structure), intent(in) :: astruct
+   real(gp), dimension(3,astruct%nat), intent(in) :: fxyz !< Atomic forces
+   character(len = *), intent(in), optional :: label
+   !Local variables
+   integer :: iat
+   character(len = *), parameter :: defaultLabel = "Atomic Forces (Ha/Bohr)"
+
+   if (present(label)) then
+      call yaml_sequence_open(label)
+   else
+      call yaml_comment(defaultLabel, hfill = '-')
+      call yaml_sequence_open(defaultLabel)
+   end if
+   do iat=1,astruct%nat
+      call yaml_sequence(advance='no')
+      call yaml_mapping_open(flow=.true.)
+      call yaml_map(trim(astruct%atomnames(astruct%iatype(iat))),fxyz(1:3,iat),fmt='(1pe20.12)')
+      !call yaml_map('AU',fxyz(1:3,iat),fmt='(1pe20.12)')
+      !call yaml_map('eV/A',fxyz(1:3,iat)*Ha_eV/Bohr_Ang,fmt='(1pe9.2)')
+      call yaml_mapping_close(advance='no')
+      call yaml_comment(trim(yaml_toa(iat,fmt='(i4.4)')))
+!      write(*,'(1x,i5,1x,a6,3(1x,1pe12.5))') &
+!      iat,trim(astruct%atomnames(astruct%iatype(iat))),(fxyz(j,iat),j=1,3)
+   end do
+   call yaml_sequence_close()
+END SUBROUTINE write_forces
 
 end module module_forces

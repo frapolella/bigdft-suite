@@ -14,3 +14,11 @@ numerics_check:
   Numerical cube integral 150: 0.15
   Patterns to ignore:
     - Normal loop
+babel:
+  O: 4.e-07
+  Ti: 4.e-07
+  abc: 3.e-07
+  alpha: 3.e-06
+  beta: 3.e-06
+  gamma: 3.e-06
+  cell: 3.e-07

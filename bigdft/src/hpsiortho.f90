@@ -52,9 +52,9 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   integer :: nthread_max,ithread,nthread,irhotot_add,irho_add,ispin,correcth,ishift
   real(gp) :: ehart_ps
   !integer :: ii,jj
-  !$ integer :: omp_get_max_threads,omp_get_thread_num,omp_get_num_threads
+  !!$ integer :: omp_get_max_threads,omp_get_thread_num,omp_get_num_threads
   real(gp) :: compch_sph
-  !$ real(wp), dimension(:), allocatable :: temp,m_norm,temp2 !to be removed
+  !!$ real(wp), dimension(:), allocatable :: temp,m_norm,temp2 !to be removed
   !!! Temporary asd data type. To be moved..
   !!type(asd_data) :: asd
 
@@ -77,7 +77,7 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   ithread=0
   nthread=1
   !control if we have the possibility of using OMP to de-synchronize communication
-  !$ nthread_max=omp_get_max_threads()
+  !!$ nthread_max=omp_get_max_threads()
 
 
   !decide the communication strategy
@@ -87,6 +87,10 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
 
   unblock_comms_pot=mpi_thread_funneled_is_supported .and. unblock_comms=='POT' .and. &
       nthread_max > 1 .and. whilepot .and. .not. GPU%OCLconv
+
+  !seems to be problematic on Archer
+  unblock_comms_den=.false.
+  unblock_comms_pot=.false.
 
   if ((unblock_comms_den .or. unblock_comms_pot) .and. iproc==0) then
      if (unblock_comms_den) call yaml_map('Overlapping communication of','Density')
@@ -115,18 +119,18 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
      !this has always to be done for using OMP parallelization in the
      !projector case
      !if nesting is not supported, a bigdft_nesting routine should not be called
-     !$ if (unblock_comms_den) then
-     !$ call timing(iproc,'UnBlockDen    ','ON')
-     !$ call bigdft_open_nesting(2)
-     !$ end if
-     !print *,'how many threads ?' ,nthread_max
-     !$OMP PARALLEL IF(unblock_comms_den) DEFAULT(shared), PRIVATE(ithread,nthread)
-     !$ ithread=omp_get_thread_num()
-     !$ nthread=omp_get_num_threads() !this should be 2 if active
-     !print *,'hello, I am thread no.',ithread,' out of',nthread,'of iproc', iproc
+     !!$ if (unblock_comms_den) then
+     !!$ call timing(iproc,'UnBlockDen    ','ON')
+     !!$ call bigdft_open_nesting(2)
+     !!$ end if
+     !!print *,'how many threads ?' ,nthread_max
+     !!$OMP PARALLEL IF(unblock_comms_den) DEFAULT(shared), PRIVATE(ithread,nthread)
+     !!$ ithread=omp_get_thread_num()
+     !!$ nthread=omp_get_num_threads() !this should be 2 if active
+     !!print *,'hello, I am thread no.',ithread,' out of',nthread,'of iproc', iproc
      ! thread 0 does mpi communication
      if (ithread == 0) then
-        !$ if (unblock_comms_den) call OMP_SET_NUM_THREADS(1)
+        !!$ if (unblock_comms_den) call OMP_SET_NUM_THREADS(1)
         !communicate density
         !the rho_p pointer, allocated aoutside form the nested region, is by default
         !freed by communicate_density routine in the nested region
@@ -145,20 +149,20 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
      !in case of GPU do not overlap density communication and projectors
      if ((ithread > 0 .or. nthread==1) .and. .not. whilepot .and. .not. GPU%OCLconv) then
         ! Only the remaining threads do computations (if active)
-        !$ if (unblock_comms_den) call OMP_SET_NUM_THREADS(nthread_max-1)
+        !!$ if (unblock_comms_den) call OMP_SET_NUM_THREADS(nthread_max-1)
 
         !nonlocal hamiltonian
-        !$ if (get_verbose_level() > 2 .and. iproc==0 .and. unblock_comms_den)&
-        !$ & print *,'NonLocalHamiltonian with nthread:, out to:' ,omp_get_max_threads(),nthread_max
+        !!$ if (get_verbose_level() > 2 .and. iproc==0 .and. unblock_comms_den)&
+        !!$ & print *,'NonLocalHamiltonian with nthread:, out to:' ,omp_get_max_threads(),nthread_max
         call NonLocalHamiltonianApplication(iproc,atoms,wfn%orbs%npsidim_orbs,wfn%orbs,&
              wfn%Lzd,nlpsp,wfn%psi,wfn%hpsi,energs%eproj,wfn%paw)
      end if
-     !$OMP END PARALLEL !if unblock_comms_den
-     !$ if (unblock_comms_den) then
-     !$ call bigdft_close_nesting(nthread_max)
-     !$ call f_free_ptr(denspot%rho_psi) !now the pointer can be freed
-     !$ call timing(iproc,'UnBlockDen    ','OF')
-     !$ end if
+     !!$OMP END PARALLEL !if unblock_comms_den
+     !!$ if (unblock_comms_den) then
+     !!$ call bigdft_close_nesting(nthread_max)
+     !!$ call f_free_ptr(denspot%rho_psi) !now the pointer can be freed
+     !!$ call timing(iproc,'UnBlockDen    ','OF')
+     !!$ end if
 
      ithread=0
      nthread=1
@@ -434,18 +438,18 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   !this has always to be done for using OMP parallelization in the
   !projector case
   !if nesting is not supported, bigdft_nesting routine should not be called
-  !$ if (unblock_comms_pot) then
-  !$ call timing(iproc,'UnBlockPot    ','ON')
-  !$ call bigdft_open_nesting(2)
-  !$ end if
-  !print *,'how many threads ?' ,nthread_max
-  !$OMP PARALLEL IF (unblock_comms_pot) DEFAULT(shared), PRIVATE(ithread,nthread)
-  !$ ithread=omp_get_thread_num()
-  !$ nthread=omp_get_num_threads() !this should be 2 if active
-  !print *,'hello, I am thread no.',ithread,' out of',nthread,'of iproc', iproc
+  !!$ if (unblock_comms_pot) then
+  !!$ call timing(iproc,'UnBlockPot    ','ON')
+  !!$ call bigdft_open_nesting(2)
+  !!$ end if
+  !!print *,'how many threads ?' ,nthread_max
+  !!$OMP PARALLEL IF (unblock_comms_pot) DEFAULT(shared), PRIVATE(ithread,nthread)
+  !!$ ithread=omp_get_thread_num()
+  !!$ nthread=omp_get_num_threads() !this should be 2 if active
+  !!print *,'hello, I am thread no.',ithread,' out of',nthread,'of iproc', iproc
   ! thread 0 does mpi communication
   if (ithread == 0) then
-     !$ if (unblock_comms_pot) call OMP_SET_NUM_THREADS(1)
+     !!$ if (unblock_comms_pot) call OMP_SET_NUM_THREADS(1)
      call full_local_potential(iproc,nproc,wfn%orbs,wfn%Lzd,linflag,&
           denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work)
      !write(*,*) 'node:', iproc, ', thread:', ithread, 'mpi communication finished!!'
@@ -453,19 +457,19 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
 
   if ((ithread > 0 .or. nthread==1) .and. whilepot .and. .not. GPU%OCLconv) then
      ! Only the remaining threads do computations (if active)
-     !$ if (unblock_comms_pot) call OMP_SET_NUM_THREADS(nthread_max-1)
+     !!$ if (unblock_comms_pot) call OMP_SET_NUM_THREADS(nthread_max-1)
 
      !nonlocal hamiltonian
-     !$ if (get_verbose_level() > 2 .and. iproc==0 .and. unblock_comms_pot)&
-     !$ & call yaml_map('NonLocalHamiltonian with nthread out to',[omp_get_max_threads(),nthread_max])
+     !!$ if (get_verbose_level() > 2 .and. iproc==0 .and. unblock_comms_pot)&
+     !!$ & call yaml_map('NonLocalHamiltonian with nthread out to',[omp_get_max_threads(),nthread_max])
      call NonLocalHamiltonianApplication(iproc,atoms,wfn%orbs%npsidim_orbs,wfn%orbs,&
           wfn%Lzd,nlpsp,wfn%psi,wfn%hpsi,energs%eproj,wfn%paw)
   end if
-  !$OMP END PARALLEL !if unblock_comms_pot
-  !$ if (unblock_comms_pot) then
-  !$ call bigdft_close_nesting(nthread_max)
-  !$ call timing(iproc,'UnBlockPot    ','OF')
-  !$ end if
+  !!$OMP END PARALLEL !if unblock_comms_pot
+  !!$ if (unblock_comms_pot) then
+  !!$ call bigdft_close_nesting(nthread_max)
+  !!$ call timing(iproc,'UnBlockPot    ','OF')
+  !!$ end if
 
   ithread=0
   nthread=1
@@ -1262,25 +1266,6 @@ end subroutine NonLocalHamiltonianApplication
 !!$end subroutine NonLocalHamiltonianApplication_new
 
 
-subroutine inspect_hpsi(orbs,Lzd,hpsi)
-  use module_types
-  use module_defs, only: wp
-  implicit none
-  type(orbitals_data), intent(in) :: orbs
-  type(local_zone_descriptors), intent(in) :: Lzd
-  real(wp), dimension(*), intent(in) :: hpsi
-  !local variables
-  integer :: ispsi,iorb,nvctr,ilr
-  ispsi=1
-  do iorb=1,orbs%norbp
-     ilr=orbs%inWhichLocreg(orbs%isorb+iorb)
-     nvctr=(Lzd%Llr(ilr)%wfd%nvctr_c+7*Lzd%Llr(ilr)%wfd%nvctr_f)*orbs%nspinor
-     print *,'sum for orb',iorb,sum(hpsi(ispsi:ispsi+nvctr-1))
-     ispsi=ispsi+nvctr
-  end do
-end subroutine inspect_hpsi
-
-
 !> routine which puts a barrier to ensure that both local and nonlocal hamiltonians have been applied
 !! in the GPU case puts a barrier to end the overlapped Local and nonlocal applications
 subroutine SynchronizeHamiltonianApplication(nproc,npsidim_orbs,orbs,Lzd,GPU,xc,&
@@ -1440,8 +1425,7 @@ subroutine calculate_energy_and_gradient(iter,iproc,nproc,GPU,ncong,scf_mode,&
   use module_interfaces, only: orthoconstraint, preconditionall2
   use io, only: write_energies
   use yaml_output
-  use communications, only: transpose_v, untranspose_v
-  use communications, only: toglobal_and_transpose
+  use communications, only: transpose_v, untranspose_v, toglobal_and_transpose
   implicit none
   integer, intent(in) :: iproc,nproc,ncong,iter
   type(f_enumerator), intent(in) :: scf_mode
@@ -2421,119 +2405,103 @@ subroutine test_value(ikpt,iorb,ispinor,icomp,val)
 
 END SUBROUTINE test_value
 
-!> Determine the components which were not communicated correctly
-!! works only with the recognizable pattern of test function
-subroutine wrong_components(psival,ikpt,iorb,icomp)
-   use module_base
-  implicit none
-  real(wp), intent(in) :: psival
-  integer, intent(out) :: ikpt,iorb,icomp
-  integer, parameter :: ilog=6
-
-  icomp=nint((psival-real(floor(psival),wp))*10.0_wp**ilog)
-  ikpt=floor(psival)/(10**ilog)
-  iorb=floor(psival)-(ikpt-1)*(10**ilog)
-
-end subroutine wrong_components
-
-
-subroutine debug_hpsi(wfn,at)!,proj_G,paw,nlpspd)
-   use module_base
-   use module_types
-   implicit none
-   !Arguments
-   !type(nonlocal_psp_descriptors), intent(in) :: nlpspd
-   type(DFT_wavefunction), intent(in) :: wfn
-   !type(paw_objects),intent(in) :: paw
-   type(atoms_data), intent(in) :: at
-   !type(gaussian_basis),dimension(at%astruct%ntypes),intent(in)::proj_G !projectors in gaussian basis (for PAW)
-   !Local variables
-   integer :: ispsi_a,ispsi_b,ia,ib,iatype,ispinor
-   integer :: nvctr_c,nvctr_f,nvctr_tot
-   integer :: ncplx,nspinor
-   !integer :: i,istart_j,jlmn,j_shell,j_l,j_m
-   !integer :: mbseg_c,mbseg_f,mbvctr_c,mbvctr_f,istart_ck
-   integer :: ikpt,ispsi_k,iat,ilr,ilr_skip,iorb
-   integer :: isorb,ieorb,ispsi
-   logical :: dosome
-   real(gp),dimension(2) :: scpr
-   real(gp) :: scalprod(2,2)
-   real(dp) :: ddot
-
-   write(*,*)'Calculate <PSI|H|PSI> for debugging'
-
-   nvctr_c=wfn%Lzd%glr%wfd%nvctr_c
-   nvctr_f=wfn%Lzd%glr%wfd%nvctr_f
-   nvctr_tot=nvctr_c+7*nvctr_f
-
-   ikpt=wfn%orbs%iokpt(1)
-
-   ispsi_k=1
-   loop_kpt: do
-
-      call orbs_in_kpt(ikpt,wfn%orbs,isorb,ieorb,nspinor)
-
-      loop_lr: do ilr=1,wfn%Lzd%nlr
-         !do something only if at least one of the orbitals lives in the ilr
-         dosome=.false.
-         do iorb=isorb,ieorb
-            dosome = (wfn%orbs%inwhichlocreg(iorb+wfn%orbs%isorb) == ilr)
-            if (dosome) exit
-         end do
-         if (.not. dosome) cycle loop_lr
-
-      do iat=1,at%astruct%nat
-           iatype=at%astruct%iatype(iat)
-              ispsi=ispsi_k
-            do iorb=isorb,ieorb
-               if (wfn%orbs%inwhichlocreg(iorb+wfn%orbs%isorb) /= ilr) then
-                  !increase ispsi to meet orbital index
-                  ilr_skip=wfn%orbs%inwhichlocreg(iorb+wfn%orbs%isorb)
-                  ispsi=ispsi+(wfn%Lzd%Llr(ilr_skip)%wfd%nvctr_c+7*wfn%Lzd%Llr(ilr_skip)%wfd%nvctr_f)*nspinor
-                  cycle
-               end if
-
-               !call plr_segs_and_vctrs(nlpspd%plr(iat),mbseg_c,mbseg_f,mbvctr_c,mbvctr_f)
-               call ncplx_kpt(wfn%orbs%iokpt(iorb),wfn%orbs,ncplx)
-               !loop over all the components of the wavefunction
-               do ispinor=1,nspinor,ncplx
-                 ispsi_a=ispsi
-                 ispsi_b=ispsi
-                 do ia=1,ncplx
-                    do ib=1,ncplx
-                       scalprod(ia,ib)=ddot(nvctr_tot,wfn%psi(ispsi_a),1,wfn%hpsi(ispsi_b),1)
-                       ispsi_b=ispsi_b+nvctr_tot
-                    end do
-                    ispsi_a=ispsi_a+nvctr_tot
-                 end do
-                 !then define the result
-                 if (ncplx == 1) then
-                    scpr(1)=scalprod(1,1)
-                 else if (ncplx == 2) then
-                    scpr(1)=scalprod(1,1)+scalprod(2,2)
-                    scpr(2)=scalprod(1,2)-scalprod(2,1)
-                 end if
-              write(*,'("<psi|H|psi> for kpt=,",i5," iat=",i5,"=>",2(f15.5,1x))')ikpt,iat,scpr
-                 write(*,*)'ispsi_a','ispsi_b','nvctr_tot',ispsi_a,ispsi_b,nvctr_tot
-               end do !ispinor
-            end do !iorb
-         end do !iat
-      end do loop_lr
-
-      !last k-point has been treated
-      if (ieorb == wfn%orbs%norbp) exit loop_kpt
-
-      ikpt=ikpt+1
-      ispsi_k=ispsi
-
-   end do  loop_kpt !ikpt
-
-   !if (.not. DistProjApply) then !TO BE REMOVED WITH NEW PROJECTOR APPLICATION
-   !   if (istart_ck-1 /= nlpspd%nprojel) &
-   !      &   stop 'incorrect once-and-for-all psp application'
-   !end if
-
-END SUBROUTINE debug_hpsi
+!!$subroutine debug_hpsi(wfn,at)!,proj_G,paw,nlpspd)
+!!$   use module_base
+!!$   use module_types
+!!$   implicit none
+!!$   !Arguments
+!!$   !type(nonlocal_psp_descriptors), intent(in) :: nlpspd
+!!$   type(DFT_wavefunction), intent(in) :: wfn
+!!$   !type(paw_objects),intent(in) :: paw
+!!$   type(atoms_data), intent(in) :: at
+!!$   !type(gaussian_basis),dimension(at%astruct%ntypes),intent(in)::proj_G !projectors in gaussian basis (for PAW)
+!!$   !Local variables
+!!$   integer :: ispsi_a,ispsi_b,ia,ib,iatype,ispinor
+!!$   integer :: nvctr_c,nvctr_f,nvctr_tot
+!!$   integer :: ncplx,nspinor
+!!$   !integer :: i,istart_j,jlmn,j_shell,j_l,j_m
+!!$   !integer :: mbseg_c,mbseg_f,mbvctr_c,mbvctr_f,istart_ck
+!!$   integer :: ikpt,ispsi_k,iat,ilr,ilr_skip,iorb
+!!$   integer :: isorb,ieorb,ispsi
+!!$   logical :: dosome
+!!$   real(gp),dimension(2) :: scpr
+!!$   real(gp) :: scalprod(2,2)
+!!$   real(dp) :: ddot
+!!$
+!!$   write(*,*)'Calculate <PSI|H|PSI> for debugging'
+!!$
+!!$   nvctr_c=wfn%Lzd%glr%wfd%nvctr_c
+!!$   nvctr_f=wfn%Lzd%glr%wfd%nvctr_f
+!!$   nvctr_tot=nvctr_c+7*nvctr_f
+!!$
+!!$   ikpt=wfn%orbs%iokpt(1)
+!!$
+!!$   ispsi_k=1
+!!$   loop_kpt: do
+!!$
+!!$      call orbs_in_kpt(ikpt,wfn%orbs,isorb,ieorb,nspinor)
+!!$
+!!$      loop_lr: do ilr=1,wfn%Lzd%nlr
+!!$         !do something only if at least one of the orbitals lives in the ilr
+!!$         dosome=.false.
+!!$         do iorb=isorb,ieorb
+!!$            dosome = (wfn%orbs%inwhichlocreg(iorb+wfn%orbs%isorb) == ilr)
+!!$            if (dosome) exit
+!!$         end do
+!!$         if (.not. dosome) cycle loop_lr
+!!$
+!!$      do iat=1,at%astruct%nat
+!!$           iatype=at%astruct%iatype(iat)
+!!$              ispsi=ispsi_k
+!!$            do iorb=isorb,ieorb
+!!$               if (wfn%orbs%inwhichlocreg(iorb+wfn%orbs%isorb) /= ilr) then
+!!$                  !increase ispsi to meet orbital index
+!!$                  ilr_skip=wfn%orbs%inwhichlocreg(iorb+wfn%orbs%isorb)
+!!$                  ispsi=ispsi+(wfn%Lzd%Llr(ilr_skip)%wfd%nvctr_c+7*wfn%Lzd%Llr(ilr_skip)%wfd%nvctr_f)*nspinor
+!!$                  cycle
+!!$               end if
+!!$
+!!$               !call plr_segs_and_vctrs(nlpspd%plr(iat),mbseg_c,mbseg_f,mbvctr_c,mbvctr_f)
+!!$               call ncplx_kpt(wfn%orbs%iokpt(iorb),wfn%orbs,ncplx)
+!!$               !loop over all the components of the wavefunction
+!!$               do ispinor=1,nspinor,ncplx
+!!$                 ispsi_a=ispsi
+!!$                 ispsi_b=ispsi
+!!$                 do ia=1,ncplx
+!!$                    do ib=1,ncplx
+!!$                       scalprod(ia,ib)=ddot(nvctr_tot,wfn%psi(ispsi_a),1,wfn%hpsi(ispsi_b),1)
+!!$                       ispsi_b=ispsi_b+nvctr_tot
+!!$                    end do
+!!$                    ispsi_a=ispsi_a+nvctr_tot
+!!$                 end do
+!!$                 !then define the result
+!!$                 if (ncplx == 1) then
+!!$                    scpr(1)=scalprod(1,1)
+!!$                 else if (ncplx == 2) then
+!!$                    scpr(1)=scalprod(1,1)+scalprod(2,2)
+!!$                    scpr(2)=scalprod(1,2)-scalprod(2,1)
+!!$                 end if
+!!$              write(*,'("<psi|H|psi> for kpt=,",i5," iat=",i5,"=>",2(f15.5,1x))')ikpt,iat,scpr
+!!$                 write(*,*)'ispsi_a','ispsi_b','nvctr_tot',ispsi_a,ispsi_b,nvctr_tot
+!!$               end do !ispinor
+!!$            end do !iorb
+!!$         end do !iat
+!!$      end do loop_lr
+!!$
+!!$      !last k-point has been treated
+!!$      if (ieorb == wfn%orbs%norbp) exit loop_kpt
+!!$
+!!$      ikpt=ikpt+1
+!!$      ispsi_k=ispsi
+!!$
+!!$   end do  loop_kpt !ikpt
+!!$
+!!$   !if (.not. DistProjApply) then !TO BE REMOVED WITH NEW PROJECTOR APPLICATION
+!!$   !   if (istart_ck-1 /= nlpspd%nprojel) &
+!!$   !      &   stop 'incorrect once-and-for-all psp application'
+!!$   !end if
+!!$
+!!$END SUBROUTINE debug_hpsi
 
 
 subroutine broadcast_kpt_objects(nproc, nkpts, ndata, data, ikptproc)

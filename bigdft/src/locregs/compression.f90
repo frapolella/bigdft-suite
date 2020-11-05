@@ -201,7 +201,7 @@ contains
 
 !!$    global_=wfd_has_global_shape(wfd) !.false.
 !!$    if(present(global)) global_=global
-    
+
     global_=f_get_option(opt=global,default=wfd_has_global_shape(wfd))
 
     call associate_wfd(wfd,max(1,wfd%nseg_c+wfd%nseg_f),global_)
@@ -213,15 +213,18 @@ contains
     integer, intent(in) :: nsegs
     type(wavefunctions_descriptors), intent(inout) :: wfd
     logical, intent(in) :: global
+    !local variables
+    integer, dimension(2) :: shp
 
+    shp=[2,nsegs]
     if (.not. global) then
        wfd%keyvloc=>f_subptr(wfd%buffer,from=1,size=nsegs)
        wfd%keyvglob=>f_subptr(wfd%buffer,from=nsegs+1,size=nsegs)
-       wfd%keyglob=>f_subptr2(wfd%buffer,from=2*nsegs+1,shape=[2,nsegs])
-       wfd%keygloc=>f_subptr2(wfd%buffer,from=4*nsegs+1,shape=[2,nsegs])
+       wfd%keyglob=>f_subptr2(wfd%buffer,from=2*nsegs+1,shape=shp)
+       wfd%keygloc=>f_subptr2(wfd%buffer,from=4*nsegs+1,shape=shp)
     else
        wfd%keyvglob=>f_subptr(wfd%buffer,from=1,size=nsegs)
-       wfd%keyglob=>f_subptr2(wfd%buffer,from=nsegs+1,shape=[2,nsegs])
+       wfd%keyglob=>f_subptr2(wfd%buffer,from=nsegs+1,shape=shp)
        wfd%keygloc => wfd%keyglob
        wfd%keyvloc => wfd%keyvglob
     end if
@@ -356,7 +359,7 @@ contains
 
   end subroutine wfd_keys_from_buffer
 
-  !> Initialize the wfd_to_wfd descriptor starting from 
+  !> Initialize the wfd_to_wfd descriptor starting from
   !! the descriptors of the localization regions
   subroutine init_tolr(tolr,wfd_lr,wfd_p,keyag_lin_cf,nbsegs_cf)
     use dynamic_memory

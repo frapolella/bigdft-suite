@@ -662,366 +662,6 @@ subroutine gaussian_pswf_basis_for_paw(at,rxyz,G,  &
 END SUBROUTINE gaussian_pswf_basis_for_paw
 
 
-!>   Extract the pseudopotential basis
-!! @warning
-!!   This is not the complete PSP basis set. 
-!!   The radial power term is lacking in the gaussian descriptors should be added if needed
-subroutine gaussian_psp_basis(at,rxyz,G)
-  use module_base
-  use module_types
-  implicit none
-  type(atoms_data), intent(in) :: at
-  real(gp), dimension(3,at%astruct%nat), target, intent(in) :: rxyz
-  type(gaussian_basis), intent(out) :: G  
-  !local variables
-  character(len=*), parameter :: subname='gaussian_psp_basis'
-  integer :: iat,nshell,ityp,iexpo,l,ishell
-
-  G%nat=at%astruct%nat
-  G%rxyz => rxyz
-  G%nshell = f_malloc_ptr(at%astruct%nat,id='G%nshell')
- 
-  G%nshltot=0
-  do iat=1,G%nat
-     ityp=at%astruct%iatype(iat) 
-     nshell=0
-     do l=1,4 
-        if (at%psppar(l,0,ityp) /= 0.0_gp) nshell=nshell+1
-     enddo
-     G%nshell(iat)=nshell
-     G%nshltot=G%nshltot+nshell
-  end do
-
-  G%ndoc = f_malloc_ptr(G%nshltot,id='G%ndoc')
-  G%nam = f_malloc_ptr(G%nshltot,id='G%nam')
-
-  !assign shell IDs and count the number of exponents and coefficients
-  G%ncplx=1
-  G%nexpo=0
-  G%ncoeff=0
-  ishell=0
-  do iat=1,G%nat
-     ityp=at%astruct%iatype(iat)
-     do l=1,4 
-        if (at%psppar(l,0,ityp) /= 0.0_gp) then
-           ishell=ishell+1
-           G%ndoc(ishell)=1
-           G%nam(ishell)=l
-           G%nexpo=G%nexpo+1
-           G%ncoeff=G%ncoeff+2*l-1
-        end if
-     enddo
-  end do
-
-  !allocate and assign the exponents and the coefficients
-  G%xp = f_malloc_ptr((/ G%ncplx, G%nexpo /),id='G%xp')
-  G%psiat = f_malloc_ptr((/ G%ncplx, G%nexpo /),id='G%psiat')
-
-  ishell=0
-  iexpo=0
-  do iat=1,G%nat
-     ityp=at%astruct%iatype(iat)
-     do l=1,4 
-        if (at%psppar(l,0,ityp) /= 0.0_gp) then
-           ishell=ishell+1
-           iexpo=iexpo+1
-           G%psiat(1,iexpo)=1.0_gp
-           G%xp(1,iexpo)=at%psppar(l,0,ityp)
-        end if
-     end do
-  end do
-
-END SUBROUTINE gaussian_psp_basis
-
-
-
-!>
-!!
-!!
-subroutine gaussian_orthogonality(iproc,nproc,norb,norbp,G,coeffs)
-  use module_base
-  use module_types
-  use gaussians
-  implicit none
-  integer, intent(in) :: iproc,nproc,norb,norbp
-  type(gaussian_basis), intent(in) :: G
-  real(wp), dimension(G%ncoeff,norbp), intent(inout) :: coeffs
-  !local variables
-  character(len=*), parameter :: subname='gaussian_orthogonality' 
-  integer :: iorb,i,jproc,info,ierr
-  integer, dimension(:,:), allocatable :: gatherarr
-  real(gp), dimension(:,:), allocatable :: ovrlp,gaupsi,tmp,smat
-
-  ovrlp = f_malloc((/ G%ncoeff, G%ncoeff /),id='ovrlp')
-  gaupsi = f_malloc((/ G%ncoeff, norb /),id='gaupsi')
-  tmp = f_malloc((/ G%ncoeff, norb /),id='tmp')
-  smat = f_malloc((/ norb, norb /),id='smat')
-
-
-  if (nproc > 1) then
-     gatherarr = f_malloc((/ 0.to.nproc-1, 1.to.2 /),id='gatherarr')
-
-     !gather the coefficients in a unique array
-     do jproc=0,nproc-1
-        gatherarr(jproc,1)=G%ncoeff*min(max(norb-jproc*norbp,0),norbp)
-        gatherarr(jproc,2)=G%ncoeff*min(jproc*norbp,norb)
-     end do
-
-     call MPI_ALLGATHERV(coeffs,gatherarr(iproc,1),mpidtypw,gaupsi,gatherarr(0,1),gatherarr(0,2),&
-          mpidtypw,bigdft_mpi%mpi_comm,ierr)
-
-     call f_free(gatherarr)
-  else
-     gaupsi(1:G%ncoeff,1:norb)=coeffs(1:G%ncoeff,1:norb)
-  end if
-
-  !overlap of the basis
-  call gaussian_overlap(G,G,ovrlp)
-
-  call dsymm('L','U',G%ncoeff,norb,1.0_gp,ovrlp(1,1),G%ncoeff,gaupsi(1,1),G%ncoeff,&
-       0.0_gp,tmp(1,1),G%ncoeff)
-
-  call gemm('T','N',norb,norb,G%ncoeff,1.0_gp,gaupsi(1,1),G%ncoeff,tmp(1,1),G%ncoeff,&
-       0.0_wp,smat(1,1),norb)
-  !print overlap matrices
-  if (iproc==0) then
-     do i=1,norb
-        write(*,'(a,i3,i3,30(1pe19.12))')'ovrlp',iproc,i,(smat(i,iorb),iorb=1,norb)
-     end do
-  end if
-
-  !orthogonalise the overlap matrix (from orthon_p)
-  ! Cholesky factorization
-  call potrf( 'L',norb,smat(1,1),norb,info)
-  if (info.ne.0) write(6,*) 'info Cholesky factorization',info
-
-  ! calculate L^{-1}
-  call trtri( 'L','N',norb,smat(1,1),norb,info)
-  if (info.ne.0) write(6,*) 'info L^-1',info
-
-  ! new vectors   
-  call trmm('R','L','T','N',G%ncoeff,norb,1.0_wp,smat(1,1),norb,gaupsi(1,1),G%ncoeff)
-
-  !copy the result in the portion of the array
-  do iorb=1,norbp
-     if (iorb+iproc*norbp <= norb) then
-        do i=1,G%ncoeff
-           coeffs(i,iorb)=gaupsi(i,iorb+iproc*norbp)
-        end do
-     end if
-  end do
-  
-  call f_free(ovrlp)
-  call f_free(tmp)
-  call f_free(smat)
-  call f_free(gaupsi)
-
-END SUBROUTINE gaussian_orthogonality
-
-
-!>   Calculates @f$\int_0^\infty \exp^{-a*x^2} x^l dx@f$
-!!
-!!
-function gauinth(a,l)
-  use module_base
-  implicit none
-  integer, intent(in) :: l
-  real(gp), intent(in) :: a
-  real(gp) :: gauinth
-  !local variables
-  real(gp), parameter :: gammaonehalf=1.772453850905516027298_gp
-  integer :: p
-  real(gp) :: xfac,prefac,tt,sh
-  !build the prefactor
-  prefac=sqrt(a)
-  prefac=1.d0/prefac
-  prefac=prefac**(l+1)
-  p=1-l+2*(l/2)
-  tt=0.5d0*gammaonehalf**p
-  prefac=prefac*tt
-  sh=-0.5d0*real(p,gp)
-  p=l/2
-  tt=xfac(1,p,sh)
-
-  !final result
-  gauinth=prefac*tt
-  
-END FUNCTION gauinth
-
-
-!>
-!!
-!!
-function rfac(is,ie)
-  use module_base
-  implicit none
-  integer, intent(in) :: is,ie
-  real(gp) :: rfac
-  !local variables
-  integer :: i
-  real(gp) :: tt
-  rfac=1.d0
-  do i=is,ie
-     tt=real(i,gp)
-     rfac=rfac*tt
-  end do
-END FUNCTION rfac
-
-
-
-!>   With this function n!=xfac(1,n,0.d0)
-!!
-!!
-function xfac(is,ie,sh)
-  use module_base
-  implicit none
-  integer, intent(in) :: is,ie
-  real(gp), intent(in) :: sh
-  real(gp) :: xfac
-  !local variables
-  integer :: i
-  real(gp) :: tt
-  xfac=1.d0
-  do i=is,ie
-     tt=real(i,gp)+sh
-     xfac=xfac*tt
-  end do
-END FUNCTION xfac
-
-
-
-!End of the interesting part
-!!$
-!!$
-!!$!>   The same function but with integer factorials (valid ONLY if l<=18)
-!!$!!   not a visible improvement in speed with respect to the analogous real
-!!$!!
-!!$!!
-!!$function gauinti(a,c,l)
-!!$  use module_base
-!!$  implicit none
-!!$  integer, intent(in) :: l
-!!$  real(gp), intent(in) :: a,c
-!!$  real(gp) :: gauinti
-!!$  !local variables
-!!$  real(gp), parameter :: gammaonehalf=1.772453850905516027298d0
-!!$  integer :: p,ifac
-!!$  real(gp) :: prefac,xsum,stot,fsum,tt,firstprod
-!!$  !build the prefactor
-!!$  prefac=sqrt(a)
-!!$  prefac=c**l/prefac
-!!$  prefac=gammaonehalf*prefac
-!!$
-!!$  !object in the sum
-!!$  xsum=a*c**2
-!!$  xsum=1.d0/xsum
-!!$
-!!$  !the first term of the sum is one
-!!$  stot=1.d0
-!!$
-!!$  !calculate the sum
-!!$  do p=1,l/4
-!!$     tt=real(ifac(p+1,2*p),gp)
-!!$     fsum=real(ifac(l-2*p+1,l),gp)
-!!$     fsum=fsum/tt
-!!$     tt=firstprod(p)
-!!$     fsum=fsum*tt
-!!$     fsum=fsum*xsum**p
-!!$     stot=stot+fsum
-!!$  end do
-!!$  do p=l/4+1,l/3
-!!$     tt=real(ifac(p+1,l-2*p),gp)
-!!$     fsum=real(ifac(2*p+1,l),gp)
-!!$     fsum=fsum/tt
-!!$     tt=firstprod(p)
-!!$     fsum=fsum*tt
-!!$     fsum=fsum*xsum**p
-!!$     stot=stot+fsum
-!!$  end do
-!!$  do p=l/3+1,l/2
-!!$     tt=real(ifac(l-2*p+1,p),gp)
-!!$     fsum=real(ifac(2*p+1,l),gp)
-!!$     fsum=fsum*tt
-!!$     tt=firstprod(p)
-!!$     fsum=fsum*tt
-!!$     fsum=fsum*xsum**p
-!!$     stot=stot+fsum
-!!$  end do
-!!$
-!!$  !final result
-!!$  gauinti=stot*prefac
-!!$  
-!!$END FUNCTION gauinti
-!!$
-!!$
-!!$
-!!$!>   Valid if p<l/4 AND p/=0
-!!$!!
-!!$!!
-!!$function secondprod1(p,l)
-!!$  use module_base
-!!$  implicit none
-!!$  integer, intent(in) :: p,l
-!!$  real(gp) :: secondprod1
-!!$  !local variables
-!!$  !integer :: i
-!!$  real(gp) :: tt,part1,rfac
-!!$  part1=rfac(p+1,2*p)
-!!$  !divide by the last value
-!!$  part1=real(l,gp)/part1
-!!$  tt=rfac(l-2*p+1,l-1)
-!!$!!!  part1=1.d0
-!!$!!!  do i=p+1,2*p !in the second case the bound must be changed here
-!!$!!!     tt=real(i,gp)
-!!$!!!     part1=part1*tt
-!!$!!!  end do
-!!$  secondprod1=tt*part1
-!!$END FUNCTION secondprod1
-!!$
-!!$
-!!$
-!!$!>   Valid if p>=l/4 AND p<l/3
-!!$!!
-!!$!!
-!!$function secondprod2(p,l)
-!!$  use module_base
-!!$  implicit none
-!!$  integer, intent(in) :: p,l
-!!$  real(gp) :: secondprod2
-!!$  !local variables
-!!$  !integer :: i
-!!$  real(gp) :: tt,part1,rfac
-!!$  part1=rfac(p+1,l-2*p)
-!!$  !divide by the last value
-!!$  part1=real(l,gp)/part1
-!!$  tt=rfac(2*p+1,l-1)
-!!$!!!  part1=1.d0
-!!$!!!  do i=p+1,2*p !in the second case the bound must be changed here
-!!$!!!     tt=real(i,gp)
-!!$!!!     part1=part1*tt
-!!$!!!  end do
-!!$  secondprod2=tt*part1
-!!$END FUNCTION secondprod2
-!!$
-!!$
-!!$
-!!$!>   Integer version of factorial
-!!$!!
-!!$!!
-!!$function ifac(is,ie)
-!!$  implicit none
-!!$  integer, intent(in) :: is,ie
-!!$  integer :: ifac
-!!$  !local variables
-!!$  integer :: i
-!!$  ifac=1
-!!$  do i=is,ie
-!!$     ifac=ifac*i
-!!$  end do
-!!$END FUNCTION ifac
-!!$
-
-
 !>   Calculate the projection of norb wavefunctions on a gaussian basis set
 !!
 !!
@@ -1192,7 +832,260 @@ subroutine dual_gaussian_coefficients(bcell,norbp,G,coeffs)
 
 END SUBROUTINE dual_gaussian_coefficients
 
+!> BigDFT/combine_exponents
+function combine_exponents(sa,sb)
+  use module_base
+  implicit none
+  real(gp), intent(in) :: sa,sb
+  real(gp) :: combine_exponents
+  !local variables
+  real(gp) :: alpha
+  
+  alpha=sa**2
+  alpha=alpha+sb**2
+  alpha=sqrt(1.0_gp/alpha)
+  alpha=sa*alpha
+  combine_exponents=sb*alpha
+  
+end function combine_exponents
 
+!>   Plot all the elements of the gaussian basis for a given diffusion center
+!!   provide also the basis set in which the atomic density is expressed
+!!   attention: it works only when the exponenets are always of the same type
+!!              which is typical of gatom
+!!    no good, they have to be converted shell-by-shell
+subroutine plot_gatom_basis(filename,iat,ngx,G,Gocc,rhocoeff,rhoexpo)
+  use module_base
+  use module_types
+  use gaussians
+  implicit none
+  character(len=*), intent(in) :: filename
+  integer, intent(in) :: iat,ngx
+  type(gaussian_basis), intent(in) :: G
+  real(wp), dimension(:), pointer :: Gocc
+  real(wp), dimension((ngx*(ngx+1))/2), intent(out) :: rhoexpo
+  real(wp), dimension((ngx*(ngx+1))/2,4), intent(out) :: rhocoeff
+  !local variables
+  integer, parameter :: nshell_max=10 !n(c) nterm_max=3
+  real(gp), parameter :: range=3.0_gp !in atomic units
+  integer :: jat,ishell,iexpo,icoeff,isat,ng,l,m,jshell,jexpo,jsat,ig,igrid
+  integer :: kshell,kexpo,jg,kg,ngk,ksat,ngj,jcoeff,irexpo,ngrid_points
+  real(gp) :: hg,x,scalprod,charge,occ,combine_exponents,tt,mexpo
+  real(gp), dimension(nshell_max+1) :: shells
+    
+  open(unit=79,file=filename//'-wfn.dat',status='unknown')
+
+  ishell=0
+  iexpo=1
+  icoeff=1
+  do jat=1,G%nat
+     if (jat == iat) then
+        jshell=ishell
+        jexpo=iexpo
+        !control whether the number of elements of the shell is too large
+        if (G%nshell(jat) > nshell_max) then
+           write(*,*)'ERROR: nshell_max not big enough:',nshell_max,G%nshell(jat)
+           stop
+        end if
+        !calculate the min exponent for the grid mesh
+        mexpo=1.e100_gp
+        do jsat=1,G%nshell(jat)
+           jshell=jshell+1
+           ng=G%ndoc(jshell)
+           do ig=1,ng
+              mexpo=min(mexpo,G%xp(1,jexpo))
+              jexpo=jexpo+1
+           end do 
+           !take the grid spacing as one fifth of the minimum expo
+        !take the grid spacing little enough
+        hg=0.2_gp*mexpo
+        !calculate the number of grid points
+        ngrid_points=nint(range/hg)
+        end do
+        !construct the array of the wavefunctions
+        write(79,'(a,2x,20(8x,i8))')'# l',(G%nam(jsat)-1,jsat=1,G%nshell(jat))
+        !verify whether there are two angular momentum which are equal
+        !and calculate their scalar product
+        jshell=ishell
+        jexpo=iexpo
+        jcoeff=icoeff
+        call f_zero(rhocoeff)
+        do jsat=1,G%nshell(jat)
+           jshell=jshell+1
+           ngj=G%ndoc(jshell)
+           l=G%nam(jshell)
+           !occupation number of this shell (spherical approx)
+           occ=0.0_gp
+           do m=1,2*l-1
+              occ=occ+Gocc(jcoeff+m-1)
+           end do
+           jcoeff=jcoeff+2*l-1
+           kshell=jshell
+           kexpo=jexpo+ngj
+           do ksat=jsat+1,G%nshell(jat)
+              kshell=kshell+1
+              ngk=G%ndoc(kshell)
+              if (G%nam(jshell) == G%nam(kshell)) then
+                 !if it is the case, calculate the scalar product, in units of sqrt(pi)/4
+                 scalprod=0.0_gp
+                 do jg=1,ngj
+                    do kg=1,ngk
+                       tt=combine_exponents(G%xp(1,jexpo+jg-1),G%xp(1,kexpo+kg-1))
+                       scalprod=scalprod+&
+                            G%psiat(1,jexpo+jg-1)*G%psiat(1,kexpo+kg-1)*tt**3
+                    end do
+                 end do
+                 !restore the correct normalisation
+                 scalprod=0.5_gp*sqrt(8.0_gp*atan(1.0_dp))*scalprod
+                 write(*,'(1x,a,i3,a,i3,a,i3,a,1pe15.7)')&
+                      ' Orthogonality of shells: ',jshell,' and ',kshell,&
+                      ' (l=',G%nam(jshell)-1,')=',scalprod
+              end if
+              kexpo=kexpo+ngk
+           end do
+           !define the exponents
+           if (jsat == 1) then
+              irexpo=0
+              do jg=1,ngj
+                 do kg=jg,ngj
+                    irexpo=irexpo+1
+                    rhoexpo(irexpo)=combine_exponents(G%xp(1,jexpo+jg-1),G%xp(1,jexpo+kg-1))
+                 end do
+              end do
+           end if
+           !define the coefficients of the density
+           irexpo=0
+           do jg=1,ngj
+              irexpo=irexpo+1
+              rhocoeff(irexpo,l)=rhocoeff(irexpo,l)+occ*G%psiat(1,jexpo+jg-1)**2
+              do kg=jg+1,ngj
+                 irexpo=irexpo+1
+                 rhocoeff(irexpo,l)=rhocoeff(irexpo,l)+&
+                      2.0_gp*occ*G%psiat(1,jexpo+jg-1)*G%psiat(1,jexpo+kg-1)
+              end do
+           end do
+           jexpo=jexpo+ngj
+        end do
+
+        !total charge
+        charge=0.0_gp
+        do igrid=1,ngrid_points
+           x=hg*real(igrid-1,gp)
+           jshell=ishell
+           jexpo=iexpo
+           jcoeff=icoeff
+           !charge density
+           shells(G%nshell(jat)+1)=0.0_gp
+           !analytic version
+           shells(G%nshell(jat)+2)=0.0_gp
+           do jsat=1,G%nshell(jat)
+              jshell=jshell+1
+              shells(jsat)=0.0_gp
+              ng=G%ndoc(jshell)
+              l=G%nam(jshell)
+              !occupation number of this shell (spherical approx)
+              occ=0.0_gp
+              do m=1,2*l-1
+                 occ=occ+Gocc(jcoeff+m-1)
+              end do
+              do ig=1,ng
+                 shells(jsat)=shells(jsat)+&
+                      G%psiat(1,jexpo)*exp(-0.5_gp/(G%xp(1,jexpo)**2)*x**2)
+                 jexpo=jexpo+1
+              end do
+              if (l>1) shells(jsat)=x**(l-1)*shells(jsat)
+              !calculate the charge density
+              shells(G%nshell(jat)+1)=shells(G%nshell(jat)+1)+occ*shells(jsat)**2
+              jcoeff=jcoeff+2*l-1
+           end do
+           !calculate the density with the analytic version
+           do ig=1,(ngx*(ngx+1))/2
+              shells(G%nshell(jat)+2)=shells(G%nshell(jat)+2)+&
+                   (rhocoeff(ig,1)+x**2*rhocoeff(ig,2)+x**4*rhocoeff(ig,3)+x**6*rhocoeff(ig,4))*&
+                   exp(-0.5_gp/(rhoexpo(ig)**2)*x**2)
+           end do
+
+           !shells(G%nshell(jat)+1)=shells(G%nshell(jat)+1)
+           charge=charge+x**2*shells(G%nshell(jat)+1)
+           !write file
+           write(79,'(20(1x,1pe15.7))')x,(shells(jsat),jsat=1,G%nshell(jat)+2)
+        end do
+        write(*,*)' Total charge density: ',charge*hg
+        !calculation of total charge density in the analytic sense
+        charge=0.0_gp
+        !s-channel
+        do ig=1,(ng*(ng+1))/2
+           charge=charge+rhocoeff(ig,1)*rhoexpo(ig)**3
+        end do
+        !p-channel
+        do ig=1,(ng*(ng+1))/2
+           charge=charge+3.0_gp*rhocoeff(ig,2)*rhoexpo(ig)**5
+        end do
+        !d-channel
+        do ig=1,(ng*(ng+1))/2
+           charge=charge+15.0_gp*rhocoeff(ig,3)*rhoexpo(ig)**7
+        end do
+        !f-channel
+        do ig=1,(ng*(ng+1))/2
+           charge=charge+105.0_gp*rhocoeff(ig,4)*rhoexpo(ig)**9
+        end do
+        !correct normalisation
+        charge=sqrt(2.0_gp*atan(1.0_dp))*charge
+
+        write(*,*)' Total charge density, analytic: ',charge
+     end if
+     do isat=1,G%nshell(jat)
+        !construct the values of the wavefunctions in the grid points
+        ishell=ishell+1
+        ng=G%ndoc(ishell)
+        l=G%nam(ishell)
+        iexpo=iexpo+ng
+!!$        !calculate coefficients for a given shell
+!!$        do m=1,2*l-1
+!!$           print *,jat,'shell',ishell,'occnum',Gocc(icoeff+m-1)
+!!$        end do
+        icoeff=icoeff+2*l-1
+     end do
+  end do
+
+  call gaudim_check(iexpo,icoeff,ishell,G%nexpo,G%ncoeff,G%nshltot)
+
+  close(unit=79)
+
+  !write the coefficients of the density in the gaussian basis
+  !and the corresponding exponents
+  open(unit=79,file=filename//'-rho.gau',status='unknown')
+  write(79,'((1x,i0))')ng
+  do ig=1,(ng*(ng+1))/2
+     write(79,'(5(1x,1pe25.17))')rhoexpo(ig),(rhocoeff(ig,jsat),jsat=1,4)
+  end do
+  close(unit=79)
+
+!!$  !here we can add some plot of a single gaussian
+!!$  hgrid=0.01_gp
+!!$  length=10.0_gp
+!!$  center=0.5_gp*length-0.5_gp*hgrid
+!!$  nsteps=nint(length/hgrid)+1
+!!$  expo=hgrid*1
+!!$  print *,'expo=',expo
+!!$  charge=0.0_gp
+!!$  multipoles=0
+!!$  do i=1,nsteps 
+!!$     x=real(hgrid*i-center,gp)
+!!$     fx=exp(-0.5_gp/(expo**2)*x**2)
+!!$     write(17,*)x,fx
+!!$     charge=charge+fx
+!!$     do j=1,16
+!!$        multipoles(j)=multipoles(j)+fx*x**j
+!!$     end do
+!!$  end do
+!!$  print *,'charge=',charge*hgrid,gauint0(0.5_gp/(expo**2),0)
+!!$  do j=1,16
+!!$     print *,'multipole(',j,')=',multipoles(j)*hgrid,gauint0(0.5_gp/(expo**2),j)
+!!$  end do
+!!$stop
+
+END SUBROUTINE plot_gatom_basis
 
 !>   Calculate the projection of a gaussian for a given eigenspace of spherical harmonics
 !!   centered on a given point and rotated by theta(along z) and phi(along x)

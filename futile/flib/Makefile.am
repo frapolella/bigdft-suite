@@ -28,7 +28,7 @@ override_malloc.o: override_malloc.c
 	$(CC) -I. -I$(top_builddir) $(CFLAGS) @CC_PIC_FLAG@ -c $< -o $@
 
 $(fmalloc_dynamic_library): $(libfmalloc_a_OBJECTS)
-	$(CC) $(CFLAGS) @CC_BUILD_SHARED@ $(LDFLAGS) @CC_RPATH@$(DESTDIR)$(dynlibdir) -Wl,-soname=$(fmalloc_library_soname) -o $@ $(libfmalloc_a_OBJECTS)
+	$(CC) $(CFLAGS) @CC_BUILD_SHARED@ $(LDFLAGS) @CC_RPATH@$(DESTDIR)$(dynlibdir) -Wl,-soname=$(fmalloc_library_soname) -o $@ $(libfmalloc_a_OBJECTS) -ldl
 	@chmod a+x $@
 
 $(fmalloc_library_soname): $(fmalloc_dynamic_library)
@@ -93,7 +93,7 @@ libflib_a_SOURCES = utils.c utils.h utilsadd.c f_plugin.c malloc_repad.c \
 	f_utils.f90 f_refcnts.f90 f_trees.f90 performances.f90 \
 	yaml_output.f90 mem_profiling.f90 dynamic_memory.f90 \
 	razero.f90 getadd.f90 time.f90 f_bibliography.f90 f_iostream.f90 \
-	yaml_parser.c yaml_parse.f90 f_jmp.f90 \
+	yaml_parser.c yaml_parse.f90 f_jmp.f90 f_regtests.f90 \
 	f_input_file.f90 randomData.f90 \
 	f_ternary.f90 f_objects.f90 fpython.f90 f_environment.f90 f_arrays.f90\
 	$(flush_files) $(getarg_files) $(CUDA_PROF) $(SIMGRID_SHARED_SOURCE) $(CUDA_SOURCES)
@@ -102,12 +102,11 @@ DYN_INCLUDES =  deallocate-inc.f90 allocate-inc.f90 \
 	deallocate-c-inc.f90 allocate-c-inc.f90 \
 	deallocate-profile-inc.f90 allocate-profile-inc.f90 \
 	malloc_templates-inc.f90 \
-	deallocate-multiple-inc.f90 deallocate-multiple-inc-ptr.f90 \
+	deallocate-multiple-inc.f90 deallocate-multiple-ptr-inc.f90 \
 	f_memcpy-inc.f90 f_memcpy-base-inc.f90 f_maxdiff-base-inc.f90 \
-	allocate-ptr-inc.f90 f_map-inc.f90 \
-	deallocate-simgrid-inc.f90 allocate-simgrid-inc.f90 \
-        allocate-aligned-inc.f90\
-	allocate-inc-base.f90 allocate-inc-end.f90 allocation-validation-inc.f90
+	allocate-ptr-inc.f90 deallocate-ptr-inc.f90 f_map-inc.f90 \
+	allocate-simgrid-inc.f90 allocate-aligned-inc.f90\
+	allocate-base-inc.f90 allocate-end-inc.f90 allocation-validation-inc.f90
 
 F_MALLOC_INCLUDES = f_malloc-inc.f90 f_malloc-extra-inc.f90 \
 	f_malloc-base-inc.f90 f_malloc-null-inc.f90 \
@@ -121,8 +120,9 @@ YAML_INCLUDES = yaml_map-inc.f90 yaml_map-arr-inc.f90 \
 	yaml_map-mat-inc.f90 yaml_open-inc.f90
 GETADD_INCLUDES = getadd-c-inc.f90
 NOOMP_INCLUDES = remove_omp-inc.f90
+REGTESTS_INCLUDES = compare-scalar-inc.f90 compare-array-inc.f90
 
-EXTRA_DIST = $(DYN_INCLUDES) $(YAML_INCLUDES) $(F_MALLOC_INCLUDES) $(NOOMP_INCLUDES) $(GETADD_INCLUDES)
+EXTRA_DIST = $(DYN_INCLUDES) $(YAML_INCLUDES) $(F_MALLOC_INCLUDES) $(NOOMP_INCLUDES) $(GETADD_INCLUDES) $(REGTESTS_INCLUDES)
 
 # Module files.
 if CAPITALIZE
@@ -150,6 +150,7 @@ modules = YAML_OUTPUT.@MODULE_EXT@ \
 	F_PYTHON.@MODULE_EXT@ \
 	SMPI_SHARED.@MODULE_EXT@ \
 	F_ARRAYS.@MODULE_EXT@ \
+	F_REGTESTS.@MODULE_EXT@ \
 	MODULE_RAZERO.@MODULE_EXT@ $(CUDA_MODS)
 else
 modules = f_enums.@MODULE_EXT@ \
@@ -176,6 +177,7 @@ modules = f_enums.@MODULE_EXT@ \
 	f_jmp.@MODULE_EXT@ \
 	smpi_shared.@MODULE_EXT@ \
 	f_arrays.@MODULE_EXT@ \
+	f_regtests.@MODULE_EXT@ \
 	module_razero.@MODULE_EXT@ $(CUDA_MODS)
 endif
 
@@ -201,6 +203,7 @@ $(modules): $(libflib_a_OBJECTS)
 yaml_output.o : f_utils.o f_enums.o f_bibliography.o $(YAML_INCLUDES)
 yaml_parse.o : yaml_output.o
 f_utils.o: razero.o f_malloc.o
+f_regtests.o: yaml_output.o
 
 f_objects.o: yaml_output.o
 $(NVTX_DEP): $(NOOMP_INCLUDES)

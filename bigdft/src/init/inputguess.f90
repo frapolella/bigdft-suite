@@ -5,7 +5,7 @@
 !!    This file is distributed under the terms of the
 !!    GNU General Public License, see ~/COPYING file
 !!    or http://www.gnu.org/copyleft/gpl.txt .
-!!    For the list of contributors, see ~/AUTHORS 
+!!    For the list of contributors, see ~/AUTHORS
 !> Generate the input guess via the inguess_generator
 subroutine inputguess_gaussian_orbitals(iproc,nproc,at,rxyz,nvirt,nspin,&
       &   orbs,orbse,norbsc_arr,locrad,G,psigau,eks,iversion,mapping,quartic_prefactor)
@@ -40,7 +40,7 @@ subroutine inputguess_gaussian_orbitals(iproc,nproc,at,rxyz,nvirt,nspin,&
    real(kind=8) :: avn
 
    !Generate the input guess via the inguess_generator
-   !here we should allocate the gaussian basis descriptors 
+   !here we should allocate the gaussian basis descriptors
    !the prescriptions can be found in the creation of psp basis
    call readAtomicOrbitals(at,norbe,norbsc,nspin,orbs%nspinor,&
         norbsc_arr,locrad)
@@ -84,7 +84,7 @@ subroutine inputguess_gaussian_orbitals(iproc,nproc,at,rxyz,nvirt,nspin,&
    !!!orbitals descriptor for inguess orbitals
    nspinorfororbse=orbs%nspinor
 
-   !the number of orbitals to be considered is doubled 
+   !the number of orbitals to be considered is doubled
    !in the case of a spin-polarised calculation
    !also for non-collinear case
    !nspin*noncoll is always <= 2
@@ -218,7 +218,7 @@ subroutine readAtomicOrbitals(at,norbe,norbsc,nspin,nspinor,norbsc_arr,locrad)
 
       norbe=norbe+norbat
       !print *,'iat',iat,l,norbe,norbat,nl(:)
-      !calculate the localisation radius for the input orbitals 
+      !calculate the localisation radius for the input orbitals
       !call eleconf(at%nzatom(ity),at%nelpsp(ity),symbol,rcov,rprb,ehomo,&
       !   &   neleconf,nsccode,mxpl,mxchg,amu)
       call atomic_info(at%nzatom(ity),at%nelpsp(ity),ehomo=ehomo)
@@ -287,7 +287,7 @@ subroutine AtomicOrbitals(iproc,at,rxyz,norbe,orbse,norbsc,&
    real(gp), dimension(:,:), allocatable :: atmoments,xp
    real(gp), dimension(:,:,:), allocatable :: psiat
    real(gp), dimension(0:4,0:6) :: psppar
-   type(atoms_iterator) :: itat 
+   type(atoms_iterator) :: itat
 
    !if (iproc == 0 .and. verbose > 1) then
       !write(*,'(1x,a)')'Calculating AIO wavefunctions: '
@@ -365,7 +365,7 @@ subroutine AtomicOrbitals(iproc,at,rxyz,norbe,orbse,norbsc,&
 
 
    !assign shell IDs and count the number of exponents and coefficients
-   !also calculate the wavefunctions 
+   !also calculate the wavefunctions
    G%ncplx=1 !2 only for PAW and projectors
    G%nexpo=0
    G%ncoeff=0
@@ -429,7 +429,7 @@ subroutine AtomicOrbitals(iproc,at,rxyz,norbe,orbse,norbsc,&
          call f_err_throw('Input Guess ishelltmp (' // trim(yaml_toa(ishell)) // ') /= nshell (' &
              & // trim(yaml_toa(G%nshell(iat))) // ')', err_id=BIGDFT_INPUT_VARIABLES_ERROR)
          !write(*,*)'ERROR: ishelltmp <> nshell',ishell,G%nshell(iat)
-         !stop 
+         !stop
       end if
 
       !end of atomic routine
@@ -445,7 +445,7 @@ subroutine AtomicOrbitals(iproc,at,rxyz,norbe,orbse,norbsc,&
          call f_err_throw('Input Guess norbe(' // trim(yaml_toa(norbe)) // ') /= G%ncoeff (' &
              & // trim(yaml_toa(G%ncoeff)) // ')', err_id=BIGDFT_INPUT_VARIABLES_ERROR)
       !write(*,*)'ERROR: norbe /= G%ncoeff',norbe,G%ncoeff
-      !stop 
+      !stop
    end if
 
    call f_zero(gaucoeff)
@@ -550,7 +550,7 @@ subroutine AtomicOrbitals(iproc,at,rxyz,norbe,orbse,norbsc,&
             end do
 
             do ispin=1,nspin
-               !in the new language the semicore orbitals 
+               !in the new language the semicore orbitals
                !should be  if (inl <= nsc(l))
                !the order of the orbitals (iorb,jorb) must put in the beginning
                !the semicore orbitals
@@ -564,7 +564,7 @@ subroutine AtomicOrbitals(iproc,at,rxyz,norbe,orbse,norbsc,&
                end if
 
                do m=1,2*l-1
-                  !each orbital has two electrons in the case of the 
+                  !each orbital has two electrons in the case of the
                   !non-collinear case
                   do icoll=1,noncoll !non-trivial only for nspinor=4
                      iocc=iocc+1
@@ -619,12 +619,12 @@ subroutine AtomicOrbitals(iproc,at,rxyz,norbe,orbse,norbsc,&
                               !otherwise, put a small unbalancing on the orbitals
                                !such that the momentum of the
                                if (orbpol_nc) then
-                                  !in the case of unoccupied orbital, 
+                                  !in the case of unoccupied orbital,
                                   !choose the orthogonal direction
                                   mx=atmoments(1,iat)
                                   my=atmoments(2,iat)
                                   mz=atmoments(3,iat)
- 
+
                                   if (orbse%occup(ikorb) == 0.0_gp) then
                                      mx=-mx
                                      my=-my
@@ -634,7 +634,7 @@ subroutine AtomicOrbitals(iproc,at,rxyz,norbe,orbse,norbsc,&
                                   !mx=atmoments(1,iat)
                                   !my=atmoments(2,iat)
                                   !mz=atmoments(3,iat)
- 
+
                                   !if (orbse%occup(ikorb) == 0.0_gp) then
                                   !   mx=-mx
                                   !   my=-my
@@ -650,7 +650,7 @@ subroutine AtomicOrbitals(iproc,at,rxyz,norbe,orbse,norbsc,&
                                   mz=1.0_gp-2.0_gp*real(icoll-1,gp)!+0.1_gp*(0.5-rm)
                                   !
                                end if
- 
+
 !!!                                 mx=atmoments(1,iat)
 !!!                                 my=atmoments(2,iat)
 !!!                                 mz=atmoments(3,iat)
@@ -661,7 +661,7 @@ subroutine AtomicOrbitals(iproc,at,rxyz,norbe,orbse,norbsc,&
 !!!                                  my=my/mnorm
 !!!                                  mz=mz/mnorm
 !!!                               end if
-!!! 
+!!!
 !!!                                !determine the representation of the spinor
 !!!                                theta=0.5_gp*acos(mz)
 !!!                                if (abs(theta) > 1.e-8) then
@@ -680,15 +680,15 @@ subroutine AtomicOrbitals(iproc,at,rxyz,norbe,orbse,norbsc,&
 !!!                                   mc=0.0_gp
 !!!                                   md=0.0_gp
 !!!                                end if
-!!!                               
+!!!
 
                                ma=0.0_gp;mb=0.0_gp;mc=0.0_gp;md=0.0_gp
-                               if(mz > 0.0_gp) then 
+                               if(mz > 0.0_gp) then
                                   ma=ma+mz
                                else
                                   mc=mc+abs(mz)
                                end if
-                               if(mx > 0.0_gp) then 
+                               if(mx > 0.0_gp) then
                                   ma=ma+fac*mx
                                   mb=mb+fac*mx
                                   mc=mc+fac*mx
@@ -699,7 +699,7 @@ subroutine AtomicOrbitals(iproc,at,rxyz,norbe,orbse,norbsc,&
                                   mc=mc+fac*abs(mx)
                                   md=md+fac*abs(mx)
                                end if
-                               if(my > 0.0_gp) then 
+                               if(my > 0.0_gp) then
                                   ma=ma+fac*my
                                   mb=mb-fac*my
                                   mc=mc+fac*my
@@ -727,7 +727,7 @@ subroutine AtomicOrbitals(iproc,at,rxyz,norbe,orbse,norbsc,&
 
                            !associate to each orbital the reference localisation region
                            !here identified by the atom
-                           iorbtolr(jjorb)=iat 
+                           iorbtolr(jjorb)=iat
                         endif
                      end do
                   end do
@@ -756,7 +756,7 @@ subroutine AtomicOrbitals(iproc,at,rxyz,norbe,orbse,norbsc,&
       call f_err_throw('iexpo <> nexpo ' // trim(yaml_toa(iexpo)) // trim(yaml_toa(G%nexpo)), &
            & err_id=BIGDFT_INPUT_VARIABLES_ERROR)
       !write(*,*)'ERROR: iexpo <> nexpo',iexpo,G%nexpo
-      !stop 
+      !stop
    end if
 
    !print *,'icoeff,ncoeff',icoeff,G%ncoeff
@@ -817,13 +817,13 @@ subroutine atomkin(l,ng,xp,psiat,psiatn,ek)
    gml = 0.0_gp
 
    select case(l)
-   case(0) 
+   case(0)
       gml=0.88622692545275801365_gp
    case(1)
       gml=0.44311346272637900682_gp
    case(2)
       gml=0.66467019408956851024_gp
-   case(3) 
+   case(3)
       gml=1.6616754852239212756_gp
    case default
       call f_err_throw('atomkin, l too big (' // trim(yaml_toa(l)) // ')',err_id=BIGDFT_RUNTIME_ERROR)
@@ -913,7 +913,7 @@ subroutine calc_coeff_inguess(l,m,nterm_max,nterm,lx,ly,lz,fac_arr)
       lx(2)=0 ; ly(2)=2 ; lz(2)=0
       fac_arr(1)=0.5462742152960396_gp
       fac_arr(2)=-0.5462742152960396_gp
-   else if (l.eq.3  .and. m.eq.5) then 
+   else if (l.eq.3  .and. m.eq.5) then
       nterm=3
       lx(1)=2 ; ly(1)=0 ; lz(1)=0
       lx(2)=0 ; ly(2)=2 ; lz(2)=0
@@ -1291,7 +1291,7 @@ subroutine gatom(rcov,rprb,lmax,lpx,noccmax,occup,&
          do j=0,ng
             do i=0,ng
                rhoold(i,j,l+1)=rho(i,j,l+1)
-               rho(i,j,l+1)=0._gp        
+               rho(i,j,l+1)=0._gp
             end do
          end do
       end do
@@ -1377,7 +1377,7 @@ subroutine gatom(rcov,rprb,lmax,lpx,noccmax,occup,&
                if (iorder==2) then
                    ! parabolic potential
                    hh(i,j)=hh(i,j) +&
-                      &   .5_gp*const*sxp**2*(real(l,gp)+.5_gp)*(real(l,gp)+1.5_gp)/rprb**4 
+                      &   .5_gp*const*sxp**2*(real(l,gp)+.5_gp)*(real(l,gp)+1.5_gp)/rprb**4
                else if (iorder==4) then
                    ! quartic potential
                    hh(i,j)=hh(i,j) +&
@@ -1495,7 +1495,7 @@ subroutine gatom(rcov,rprb,lmax,lpx,noccmax,occup,&
          end do
          !        write(6,*) 'eval',l
          !55      format(5(e14.7))
-         !        write(6,55) eval 
+         !        write(6,55) eval
          !        write(6,*) 'diff eval'
          !        write(6,55) (eval(i)-eval(i-1),i=1,ng)
          !        write(6,*) 'evec',l
@@ -1532,7 +1532,7 @@ subroutine gatom(rcov,rprb,lmax,lpx,noccmax,occup,&
          do i=0,ng
             d=xp(i)+xp(j)
             sd=sqrt(d)
-            !call abi_derf_ab(terf, sd*rcov) 
+            !call abi_derf_ab(terf, sd*rcov)
             terf=safe_erf(sd*rcov)
             texp=safe_exp(-d*rcov**2)
 
@@ -1558,8 +1558,8 @@ subroutine gatom(rcov,rprb,lmax,lpx,noccmax,occup,&
 
    ! writing lines suppressed
    !!!        write(66,*)  lmax+1
-   !!!        write(66,*) ' #LINETYPE{1324}' 
-   !!!        write(66,*) ' $' 
+   !!!        write(66,*) ' #LINETYPE{1324}'
+   !!!        write(66,*) ' $'
    !!!  do l=0,lmax
    !!!           write(66,*) ' 161'
    !!!     r=0._gp
@@ -1573,12 +1573,12 @@ subroutine gatom(rcov,rprb,lmax,lpx,noccmax,occup,&
    ! writing lines suppressed
    !!!        write(67,*) min(lmax+1,3)
    !!!        write(67,*) ' #LINETYPE{132}'
-   !!!        write(67,*) ' #TITLE{FOURIER}' 
+   !!!        write(67,*) ' #TITLE{FOURIER}'
    !!!        write(67,*) ' $'
    dr=6.28_gp/rprb/200._gp
    !!!        write(67,*) ' 200'
    rk=0._gp
-   loop_rk1: do 
+   loop_rk1: do
       tt=0._gp
       do i=0,ng
          texp=safe_exp(-.25_gp*rk**2/xp(i))
@@ -1593,7 +1593,7 @@ subroutine gatom(rcov,rprb,lmax,lpx,noccmax,occup,&
    if (lmax.ge.1) then
       !!!           write(67,*) ' 200'
       rk=0._gp
-      loop_rk2: do 
+      loop_rk2: do
          tt=0._gp
          do i=0,ng
             texp=safe_exp(-.25_gp*rk**2/xp(i))
@@ -1608,7 +1608,7 @@ subroutine gatom(rcov,rprb,lmax,lpx,noccmax,occup,&
    if (lmax.ge.2) then
       !!!           write(67,*) ' 200'
       rk=0._gp
-      do 
+      do
          tt=0._gp
          do i=0,ng
             texp=safe_exp(-.25_gp*rk**2/xp(i))
@@ -1637,7 +1637,7 @@ subroutine resid(lmax,lpx,noccmax,rprb,xp,aeval,psi,rho,&
       &   xcgrd(n_int),aeval(noccmax,lmax+1),potgrd(n_int)
    real(gp) :: derf_val
 
-   ! potential on grid 
+   ! potential on grid
    dr=fact*rprb/real(n_int,gp)
    do k=1,n_int
       r=(real(k,gp)-.5_gp)*dr
@@ -1687,7 +1687,7 @@ subroutine resid(lmax,lpx,noccmax,rprb,xp,aeval,psi,rho,&
             ! wavefunction on grid
             r=(real(j,gp)-.5_gp)*dr
             psigrd = wave(ng,ll,xp,psi(0,iocc,ll+1),r)
-            ! kinetic energy        
+            ! kinetic energy
             rkin=0._gp
             do i=0,ng
                rkin=rkin + psi(i,iocc,ll+1) *  (&
@@ -1697,7 +1697,7 @@ subroutine resid(lmax,lpx,noccmax,rprb,xp,aeval,psi,rho,&
             rkin=rkin*r**ll
             ! separable part
             if (ll.le.lpx .and. .not. noproj) then
-               sep =& 
+               sep =&
                (scpr1*hsep(1,ll+1) + scpr2*hsep(2,ll+1) + scpr3*hsep(4,ll+1))&
                   &   *rnrm1*r**ll*safe_exp(-.5_gp*(r/alps(ll+1))**2)   +&
                   &   (scpr1*hsep(2,ll+1) + scpr2*hsep(3,ll+1) + scpr3*hsep(5,ll+1))&
@@ -1912,75 +1912,7 @@ function gamma_restricted(x)
    end if
 END FUNCTION gamma_restricted
 
-
-!  call psitospi0(iproc,nproc,norbe,norbep,&
-!       wfd%nvctr_c,wfd%nvctr_f,nspin,spinsgne,psi)
-subroutine psitospi0(iproc,nproc,norbe,norbep,&
-      &   nvctr_c,nvctr_f,nspin,spinsgne,psi)
-   use module_base
-  use yaml_output
-   implicit none
-   !Arguments
-   integer, intent(in) :: norbe,norbep,iproc,nproc
-   integer, intent(in) :: nvctr_c,nvctr_f
-   integer, intent(in) :: nspin
-   integer, dimension(norbe*nspin), intent(in) :: spinsgne
-   real(kind=8), dimension(nvctr_c+7*nvctr_f,norbep*nspin), intent(inout) :: psi
-   !Local variables
-   character(len=*), parameter :: subname='psitospi0'
-   logical :: myorbital
-   integer :: nvctr
-   integer :: iorb,jorb,i
-   real(kind=8) :: facu,facd
-   real(kind=8), dimension(:,:), allocatable :: psi_o
-   !n(c) integer, dimension(2) :: iorbsc,iorbv
-
-   !initialise the orbital counters
-   !n(c) iorbsc(1)=0
-   !n(c) iorbv(1)=norbsc
-   !used in case of spin-polarisation, ignored otherwise
-   !n(c) iorbsc(2)=norbe
-   !n(c) iorbv(2)=norbsc+norbe
-
-   !if (iproc ==0) write(*,'(1x,a)',advance='no')'Transforming AIO to spinors...'
-   if (iproc ==0) call yaml_map('Transforming AIO to spinors',.true.)
-
-   nvctr=nvctr_c+7*nvctr_f
-   psi_o = f_malloc((/ nvctr, norbep /),id='psi_o')
-
-   do iorb=1,norbep
-      do i=1,nvctr
-         psi_o(i,iorb)=psi(i,iorb)
-      end do
-   end do
-
-   call f_zero(psi)
-
-   do iorb=1,norbe
-      jorb=iorb-iproc*norbep
-      if (myorbital(iorb,nspin*norbe,iproc,nproc)) then
-         if(spinsgne(jorb)>0.0d0) then
-            facu=1.0d0
-            facd=0.0d0
-         else
-            facu=0.0d0
-            facd=1.0d0
-         end if
-         do i=1,nvctr
-            psi(i,iorb*4-3) = facu*psi_o(i,iorb)
-            psi(i,iorb*4-2) = .0d0*psi_o(i,iorb)
-            psi(i,iorb*4-1) = facd*psi_o(i,iorb)
-            psi(i,iorb*4)   = .0d0*psi_o(i,iorb)
-         end do
-      end if
-   end do
-   call f_free(psi_o)
-
-   !if (iproc ==0) write(*,'(1x,a)')'done.'
-
-END SUBROUTINE psitospi0
-
-!> Control whether the occupation number can be rounded by a shell-dependent fraction 
+!> Control whether the occupation number can be rounded by a shell-dependent fraction
 !! denominator
 subroutine write_fraction_string(l,occ,string,nstring)
    use module_base

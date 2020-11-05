@@ -4,11 +4,12 @@ EXTRA_DIST = \
 	yaml_test.ref.yaml \
 	yaml_argparse.ref.yaml \
 	f_allocations.ref.yaml \
-	hooks.ref.yaml
+	hooks.ref.yaml \
+	enum_test.ref.yaml
 
 dynlibdir = $(libdir)
 
-check_PROGRAMS = yaml_test hooks yaml_argparse f_allocations test_plugin
+check_PROGRAMS = yaml_test hooks yaml_argparse f_allocations test_plugin enum_test
 noinst_LIBRARIES = libpong.a
 
 AM_FCFLAGS = -I$(top_builddir)/dicts/ -I../../flib -I../../src @FC_PIC_FLAG@
@@ -36,10 +37,13 @@ yaml_test_SOURCES = yaml_test.f90 \
 	dicts.f90 \
 	dynmem.f90 \
 	yaml_invoice.f90 \
-	utls.f90 \
-	$(DATABASE_SOURCES)
+	utls.f90
+nodist_yaml_test_SOURCES = $(DATABASE_SOURCES)
 
 yaml_test_LDADD = $(flib_libraries)
+
+enum_test_SOURCES = enum.f90
+enum_test_LDADD = $(flib_libraries)
 
 yaml_argparse_SOURCES = yaml_argparse.f90
 yaml_argparse_LDADD = $(flib_libraries)
@@ -55,7 +59,7 @@ libpong_a_SOURCES = pong.f90
 test_plugin_SOURCES = test_plugin.f90
 test_plugin_LDADD = $(flib_libraries) @FC_EXPORTS@
 
-CLEANFILES = *.out.yaml *.report.yaml *.@MODULE_EXT@ memstatus.yaml report_remarks *.err libpong.so citations.bib
+CLEANFILES = *.out.yaml *.report.yaml *.@MODULE_EXT@ memstatus.yaml report_remarks *.err libpong.so citations.bib libfmalloc-1.so
 
 include $(srcdir)/import_database.mk
 
@@ -70,7 +74,7 @@ yaml_test.out.yaml: yaml_test
 	./yaml_test > yaml_test.out.yaml
 
 yaml_test.report.yaml: tols.yaml yaml_test.ref.yaml yaml_test.out.yaml
-	python $(top_builddir)/tests/fldiff_yaml.py --label yaml_test -t $(srcdir)/tols.yaml 	\
+	$(PYTHON) $(top_builddir)/tests/fldiff_yaml.py --label yaml_test -t $(srcdir)/tols.yaml 	\
 		-r $(srcdir)/yaml_test.ref.yaml -d yaml_test.out.yaml --output $@
 
 yaml_argparse.out.yaml: yaml_argparse
@@ -79,20 +83,23 @@ yaml_argparse.out.yaml: yaml_argparse
 	./yaml_argparse -n 100 -d [89,90,90] >> yaml_argparse.out.yaml
 
 yaml_argparse.report.yaml: tols.yaml yaml_argparse.ref.yaml yaml_argparse.out.yaml
-	python $(top_builddir)/tests/fldiff_yaml.py --label yaml_argparse -t $(srcdir)/tols.yaml 	\
+	$(PYTHON) $(top_builddir)/tests/fldiff_yaml.py --label yaml_argparse -t $(srcdir)/tols.yaml 	\
 		-r $(srcdir)/yaml_argparse.ref.yaml -d yaml_argparse.out.yaml --output $@
 
 hooks.report.yaml: tols.yaml hooks.ref.yaml
-	python $(top_builddir)/tests/fldiff_yaml.py --label hooks -t $(srcdir)/tols.yaml 	\
+	$(PYTHON) $(top_builddir)/tests/fldiff_yaml.py --label hooks -t $(srcdir)/tols.yaml 	\
 		-r $(srcdir)/hooks.ref.yaml -d hooks.out.yaml --output $@
+
+libfmalloc-1.so:
+	ln -sf $(top_builddir)/flib/$@
 
 check: yaml_test.report.yaml regtest report
 
 report:
-	@if test $(MAKELEVEL) = 0 ; then python $(top_builddir)/tests/report.py ; fi
+	@if test $(MAKELEVEL) = 0 ; then $(PYTHON) $(top_builddir)/tests/report.py ; fi
 
-regtest: yaml_argparse test_plugin hooks libpong.so
-	python $(top_srcdir)/tests/f_regtest.py --fldiff=$(top_builddir)/tests/fldiff_yaml.py \
+regtest: yaml_argparse test_plugin hooks libpong.so f_allocations libfmalloc-1.so
+	$(PYTHON) $(top_srcdir)/tests/f_regtest.py --fldiff=$(top_builddir)/tests/fldiff_yaml.py \
 	       --tols=$(srcdir)/tols.yaml --srcdir=$(srcdir) \
 	       --exclusive=$(CHECK_ONLY)
 
@@ -105,12 +112,15 @@ define F_REGTEST_INSTRUCTIONS
    - ./yaml_argparse -n 100 -d [89,90,90]
    reference: $(srcdir)/yaml_argparse.ref.yaml
    output: yaml_argparse.out.yaml
-#- f_allocations:
-#   runs:
-#   - ./f_allocations
-#   - $(DESTDIR)$(bindir)/f_memcheck ./f_allocations 2>f_allocations.err
+- f_allocations:
+   runs:
+   - ./f_allocations
+   - $(top_srcdir)/src/f_memcheck ./f_allocations 2>f_allocations.err
 - hooks:
    runs:
    - ./hooks
+- enum_test:
+   runs:
+   - ./enum_test
 endef
 export F_REGTEST_INSTRUCTIONS

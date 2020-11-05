@@ -57,7 +57,11 @@ AC_DEFUN([AX_SIMGRID_SHARED],
   ax_have_simgrid_shared="no"
   AC_ARG_ENABLE(simgrid-shared, AS_HELP_STRING([--enable-simgrid-shared], [Use Simgrid shared allocators for explicitely marked buffers]),
                            ax_have_simgrid_shared=$enableval, ax_have_simgrid_shared="no")
+  AC_MSG_CHECKING([for simgrid shared allocators])
   AC_MSG_RESULT([$ax_have_simgrid_shared])
   AM_CONDITIONAL(USE_SIMGRID_SHARED_ALLOCS, test "$ax_have_simgrid_shared" = "yes")
+  if test "$ax_have_simgrid_shared" = x"yes" ; then
+    AC_DEFINE([HAVE_SIMGRID_SHARED_ALLOCS], [1], [use SIMGRID allocators.])
+  fi
 ])
 

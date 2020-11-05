@@ -48,16 +48,6 @@ subs_static_library = \
 bigdft_deps =
 bigdft_library =
 
-if HAVE_OPENBABEL
-openbabel_dependency = modules/libbabel.so.@BIGDFT_MINOR_VERSION@
-bigdft_deps += -Lmodules -lbabel
-if BUILD_DYNAMIC_LIBS
-bigdft_library += -Lmodules -lbabel
-else
-AM_LDFLAGS = @FC_RPATH@$(DESTDIR)$(dynlibdir)
-endif
-endif
-
 if BUILD_DYNAMIC_LIBS
 bigdft_dynamic_library = libbigdft-1.so.@BIGDFT_MINOR_VERSION@.0.@BIGDFT_MICRO_VERSION@
 bigdft_soname_library = libbigdft-1.so.@BIGDFT_MINOR_VERSION@
@@ -69,10 +59,6 @@ bigdft_dynamic_library =
 bigdft_soname_library =
 bigdft_deps += @LIB_BIGDFT_DEPS@ @LINALG_LIBS@
 bigdft_library += libbigdft-1.a $(bigdft_deps)
-endif
-
-if HAVE_OPENBABEL
-AM_LDFLAGS += @FC_RPATH@$(abs_builddir)/modules
 endif
 
 
@@ -156,7 +142,6 @@ high_level = cluster.f90 \
 
 #objects which can be compiled only with module_base
 low_level = \
-	init/atoms.f90 \
 	init/projectors.f90  \
 	init/kswfn.f90 \
 	init/ionicpot.f90 \
@@ -164,13 +149,11 @@ low_level = \
 	init/gauprod.f90 \
 	init/denspotd.f90 \
 	init/inputguess.f90 \
-	init/rcov.f90 \
 	init/gautowav.f90 \
 	pspconf.f90 \
 	init/locreg_init.f90 \
 	init/sysprop.f90 \
 	init/wavefunctions.f90 \
-	init/gaussians_old.f90 \
 	init/wfn_init.f90 \
 	wfn_opt/precond.f90 \
 	wfn_opt/orthogonality.f90 \
@@ -256,7 +239,7 @@ libbigdft-1.a: $(libmain_a_OBJECTS) tmp-libbigdft/extract.stamp
 	$(AR) $(ARFLAGS) $@ $(libmain_a_OBJECTS) tmp-libbigdft/*.o
 	$(RANLIB) $@
 
-$(bigdft_dynamic_library): $(libmain_a_OBJECTS) tmp-libbigdft/extract.stamp $(openbabel_dependency)
+$(bigdft_dynamic_library): $(libmain_a_OBJECTS) tmp-libbigdft/extract.stamp
 	$(FC) $(FCFLAGS) -shared $(LDFLAGS) $(AM_LDFLAGS) -Wl,-soname=$(bigdft_soname_library) -o $@ $(libmain_a_OBJECTS) tmp-libbigdft/*.o $(bigdft_deps)
 	@chmod a+x $@
 

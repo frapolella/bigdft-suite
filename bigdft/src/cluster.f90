@@ -341,7 +341,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
         !!end do
         tmb_old%linmat = linear_matrices_null()
         tmb_old%collcom = comms_linear_null()
-        call copy_tmbs(iproc, tmb, tmb_old, subname)
+        call copy_tmbs(iproc, KSwfn%orbs, tmb, tmb_old, subname)
         call destroy_DFT_wavefunction(tmb)
         call f_free_ptr(KSwfn%psi)
         call deallocate_locreg_descriptors(KSwfn%Lzd%Glr)
@@ -582,7 +582,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      if (in%lin%scf_mode/=LINEAR_FOE .or. &
          (mod(in%lin%plotBasisFunctions,10) /= WF_FORMAT_NONE) .or. in%lin%diag_end .or. in%output_wf /= ENUM_EMPTY &
           .or. f_int(inputpsi) == INPUT_PSI_DISK_LINEAR .or. mod(in%lin%output_coeff_format,10) /= WF_FORMAT_NONE) then
-        tmb%coeff = f_malloc_ptr((/ tmb%linmat%smat(2)%nfvctr , tmb%orbs%norb /),id='tmb%coeff')
+        tmb%coeff = f_malloc_ptr((/ tmb%linmat%smat(2)%nfvctr, KSwfn%orbs%norbu, in%nspin /),id='tmb%coeff')
      else
         nullify(tmb%coeff)
      end if
@@ -659,6 +659,9 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   if (denspot%c_obj /= 0) then
      call denspot_emit_v_ext(denspot, iproc, nproc)
   end if
+  if (trim(in%local_potential_filename) /= '') then
+     call setRhovFromFile(denspot, in%local_potential_filename, iproc, nproc, KS_POTENTIAL)
+  end if
 
   !ii = 0
   !do i3=1,denspot%dpbox%mesh%ndims(3)
@@ -705,7 +708,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
           inputpsi,input_wf_format,norbv,lzd_old,psi_old,rxyz_old,tmb_old,ref_frags,cdft,&
           locregcenters)
       call f_free_ptr(locregcenters)
-      
+
   else
 
       call input_wf(iproc,nproc,in,GPU,atoms,rxyz,denspot,denspot0,nlpsp,KSwfn,tmb,energs,&
@@ -1303,9 +1306,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
 
         end if
 
-        call deallocate_comms(VTwfn%comms)
-        call deallocate_orbs(VTwfn%orbs)
-
         !in the case of band structure calculation, copy the values of the eigenvectors
         !into a new array to write them afterwards
         if (associated(in%kptv) .and. in%nkptv > 0) then
@@ -1313,6 +1313,9 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
            !increment the value of ikpt
            ikpt=ikpt+in%nkptsv_group(igroup)
         end if
+
+        call deallocate_comms(VTwfn%comms)
+        call deallocate_orbs(VTwfn%orbs)
 
         call f_free_ptr(VTwfn%orbs%eval)
 
@@ -1703,7 +1706,8 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
            !logical flag for the self-consistent potential
            scpot=(( (opt%scf .hasattr. 'MIXING') .and. opt%iter==1 .and. opt%itrep==1) .or. & !mixing to be done
                 (.not. (opt%scf .hasattr. 'MIXING'))) .and. & !direct minimisation
-                .not. (denspot%xc%ixc == XC_NO_HARTREE) ! Need to calculate the scp pot (i.e. Hartree + XC)
+                .not. (denspot%xc%ixc == XC_NO_HARTREE) .and. &
+                opt%scf /= SCF_KIND_FIXED_POTENTIAL ! Need to calculate the scp pot (i.e. Hartree + XC)
            !allocate the potential in the full box
            !temporary, should change the use of flag in full_local_potential2
            linflag = 1
