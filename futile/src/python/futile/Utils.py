@@ -115,7 +115,8 @@ def dict_get(inp, *subfields):
             return val
     return tmp
 
-def sort_lists(sort_by,ascending,*lists):
+
+def sort_lists(sort_by, ascending, *lists):
     """
     Sort lists altogether following the lists indicated by the ``sort_by`` index.
 
@@ -362,6 +363,29 @@ def make_dict(inp):
     return local_input
 
 
+def execute_code_if(condition, code, glob=None, loc=None):
+    """
+    Execute code if condition is true
+
+    Args:
+        condition (bool): if true the code is executed
+        code_if_obj_not_found (str): the code to be evaluated if the object has
+             not been found.
+        globals (dict): the global variables dictionary
+        locals (dict): the local variables dictionary
+
+    Returns:
+         the object returned from the code executed, None otherwise
+    """
+    if not condition:
+        return None
+    if glob is None:
+        glob = globals()
+    if loc is None:
+        loc = locals()
+    return eval(code, glob, loc)
+
+
 def ensure_object(filename, code_if_obj_not_found=None, glob=None, loc=None):
     """
     Identify a pickle file to save a given object on it.
@@ -382,14 +406,17 @@ def ensure_object(filename, code_if_obj_not_found=None, glob=None, loc=None):
     try:
         with open(filename, "rb") as ifile:
             obj = pickle.load(ifile)
-    except:
-        if glob is None:
-            glob = globals()
-        if loc is None:
-            loc = locals()
-        obj = eval(code_if_obj_not_found, glob, loc)
+    except Exception as e:
+        obj = execute_code_if(True, code_if_obj_not_found, glob=glob, loc=loc)
         with open(filename, "wb") as ofile:
                 pickle.dump(obj, ofile)
+    return obj
+
+
+def property_attribute(self, attribute, code_if_not_found):
+    obj = execute_code_if(not hasattr(self, attribute), code_if_not_found)
+    if obj is None:
+        obj = getattr(self, attribute)
     return obj
 
 
