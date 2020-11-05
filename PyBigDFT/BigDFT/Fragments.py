@@ -319,6 +319,24 @@ class Fragment(MutableSequence):
                 break
         return ok
 
+    def serialize(self, name, units='bohr'):
+        """
+        Transform the fragment in a list that can be employed for
+        the construction of dataframes or pandas series.
+
+        Args:
+            name (str): the name of the fragment
+            units (str): the units for the positions
+        Returns:
+            list: the serialized fragment
+        """
+        positions = []
+        for at in self:
+            atdict = {'frag': name}
+            atdict.update(at.serialize(units=units))
+            positions.append(atdict)
+        return positions
+
     @property
     def centroid(self):
         """

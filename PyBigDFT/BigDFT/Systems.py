@@ -212,6 +212,76 @@ class System(MutableMapping):
                 pos.append(atdict)
         return {'units': units, 'positions': pos}
 
+    def serialize(self, order=None, units='bohr'):
+        """
+        Transform the system in a list that can be employed for
+        the construction of dataframes or pandas series.
+        Args:
+            order (list): list of fragments to serialize in order
+            units (str): the units for the positions
+        Returns:
+            list: the serialized system as well as a lookup dictionary
+                that contains the order of the fragment atoms in the series
+        """
+        if order is None:
+            order = self
+        positions = []
+        lookup = {}
+        iat = 0
+        for key in order:
+            frag = self[key]
+            lookup[key] = [iat+i for i in range(len(frag))]
+            iat += len(frag)
+            positions += frag.serialize(name=key, units=units)
+        return positions
+
+    @property
+    def df(self):
+        if not hasattr(self, '_df'):
+            self._df = self.to_dataframe()
+        return self._df
+
+    def to_dataframe(self, **kwargs):
+        """
+        Convert the system into a dataframe, from the
+        `py:meth:~System.serialize` method.
+
+        Args:
+            **kwargs: arguments to be passed to
+                `py:meth:System.serialize` method
+        """
+        from pandas import DataFrame as DF
+        return DF(self.serialize(**kwargs))
+
+    def dataframe_slicing(self, df=None):
+        """
+        Define a dictionaries of two-element lists indicating the slicing
+        (start and end points) of the corresponding fragment in the order
+        provided by the dataframe
+
+        Args:
+            df (Dataframe): associated to the system
+
+        Returns:
+            dict:  dictionary of the slicings of the fragments in the dataframe
+        """
+        if df is None:
+            df = self.df
+        sl = fragment_slicing_from_system_dataframe(df)
+        check_slicing(self, sl)
+        return sl
+
+    @property
+    def PointParticles(self):
+        """
+        Transform the system into a `py:class:~PointParticles.PointParticles`
+        object
+        """
+        from BigDFT.PointParticles import PointParticles as PP
+        if not hasattr(self, '_PP'):
+            self._PP = PP(**point_particle_objects(self.df))
+        return self._PP
+
     @property
     def q0(self):
         """
@@ -446,6 +516,47 @@ class Lattice():
                         if app:
                             transl.append(vect)
         return transl
+
+
+def fragment_slicing_from_system_dataframe(df):
+    """
+    Define the slicing tuple needed to identify the fragment blocks
+    into a system dataframe
+
+    Args:
+        df (Dataframe): the system dataframe
+
+    Returns:
+        dict: dictionary of the slicing obtained in form of  [start,end] list
+    """
+    current = df['frag'][0]
+    slicing = {current: [0]}
+    for i, f in enumerate(df['frag']):
+        if f not in slicing:
+            slicing[current].append(i)
+            slicing[f] = [i]
+            current = f
+    slicing[current].append(i+1)
+    return slicing
+
+
+def check_slicing(system, slicing):
+    """
+    Assert the validity of a system's slicing
+    """
+    for frag, ss in slicing.items():
+        assert len(system[frag]) == (ss[1]-ss[0])
+
+
+def point_particle_objects(df):
+    """
+    Return the dictionary of the point particle quantities from a
+    Systems' dataframe
+    """
+    X = df[['x_coord', 'y_coord', 'z_coord']].to_numpy()
+    P = df[['q1_2', 'q1_0', 'q1_1']].to_numpy()
+    Q = df[['q0_0']].to_numpy()
+    return {'X': X, 'P': P, 'Q': Q}
 
 
 class FragmentView():

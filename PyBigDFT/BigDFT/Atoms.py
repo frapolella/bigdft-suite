@@ -168,6 +168,32 @@ class Atom(MutableMapping):
 
         return return_dict
 
+    def serialize(self, units='bohr'):
+        """
+        Transform the atom in a dictionary that can be employed for
+        the construction of dataframes or pandas series.
+
+        Args:
+            units (str): the units for the positions
+        Returns:
+            dict: the serialized dictionary
+        """
+        xyz = ['x', 'y', 'z']
+        atdict = {}
+        for key, val in self.dict().items():
+            if key == self.sym:
+                atdict['sym'] = self.sym
+                atdict['units'] = units
+                reval = self.get_position(units=units)
+                atdict.update({t+'_coord': reval[i]
+                               for i, t in enumerate(xyz)})
+            elif isinstance(val, list):
+                atdict.update({key+'_'+str(i): t
+                               for i, t in enumerate(val)})
+            else:
+                atdict[key] = val
+        return atdict
+
     @property
     def is_link(self):
         """

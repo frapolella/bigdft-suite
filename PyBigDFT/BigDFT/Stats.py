@@ -45,13 +45,17 @@ class Population():
             if self.feature_labels is None:
                 self.feature_labels = [str(i) for i in range(len(data))]
 
-        sums = [weight*data_, weight*data_**2, weight]
+        sums = safe_moments(data, self.max_moments, weight)
+        # [weight*data_, weight*data_**2, weight]
         self.weights.append(weight)
         if self.cumsums is None:
             self.cumsums = sums
         else:
             for isum in range(self.max_moments+1):
-                self.cumsums[isum] += sums[isum]
+                self.cumsums[isum] = safe_add(self.cumsums[isum],
+                                              safe_multiply_and_pow(sums[isum],
+                                                                    1, 1))
+                # self.cumsums[isum] += sums[isum]
         self.datas.append(data_)
         self.sample_labels.append(
             str(len(self.datas)-1) if label is None else label)
@@ -101,13 +105,97 @@ class Population():
 
     @property
     def mean(self):
-        return self.cumsums[0]/self.full_weight
+        return safe_multiply_and_pow(self.cumsums[0],
+                                     1.0/self.full_weight, 1)
 
     @property
     def std(self):
         from numpy import sqrt, abs  # to avoid rundoff problems
-        return sqrt(abs(self.cumsums[1]/self.full_weight-self.mean**2)) if len(
-                    self.datas) > 1 else 0.0
+        if len(self.datas) > 1:
+            tmp1 = safe_sub(safe_multiply_and_pow(self.cumsums[1],
+                                                  1.0/self.full_weight, 1),
+                            safe_multiply_and_pow(self.mean, 1.0, 2))
+            tmp1 = safe_unary_op(tmp1, abs)
+            tmp1 = safe_unary_op(tmp1, sqrt)
+            return tmp1
+            # sqrt(abs(self.cumsums[1]/self.full_weight-self.mean**2))
+        else:
+            return 0.0
+
+
+def remove_nan(df, transpose=False):
+    df1 = df.dropna(how='all')
+    dft = df1.transpose()
+    df1 = dft.dropna(how='all')
+    if transpose:
+        return df1
+    else:
+        return df1.transpose()
+
+
+def symmetrize_df(df1):
+    """
+    From a dataframe that should be asymmetrix matrix,
+    construct the symmetrized dataframe
+    """
+    import numpy as np
+    from pandas import DataFrame
+    A = df1.values
+    W = np.tril(A) + np.triu(A.T, 1)
+    return DataFrame(W, columns=df1.columns, index=df1.index)
+
+
+def reorder(dft, transpose=False):
+    from BigDFT.IO import reorder_fragments
+    dft1 = dft.reindex(index=reorder_fragments(dft.index))
+    df1 = dft1.transpose()
+    dft1 = df1.reindex(index=reorder_fragments(df1.index))
+    if transpose:
+        return dft1
+    else:
+        return dft1.transpose()
+
+
+def clean_dataframe(df, symmetrize=True):
+    """
+    Symmetrize a dataframe and remove the NaN rows and columns
+
+    Args:
+       df (Dataframe)
+       symmetrize (bool): symmetrize the dataframe if applicable
+    Returns:
+       Dataframe: the cleaned dataframe
+    """
+    dft = remove_nan(df, transpose=True)
+    if symmetrize:
+        dft = symmetrize_df(dft)
+    return reorder(dft, transpose=True)
+
+
+def stacked_dataframe(pop):
+    """
+    Construct a stacked dataframe with all the data of the population
+
+    Warning:
+        Weights are ignored, therefore the average value of such stacked
+        dataframe may be different from the population mean.
+    """
+    from pandas import DataFrame as DF
+    df = DF()
+    for dd, name in zip(pop.datas, pop.sample_labels):
+        df[name] = dd.stack()
+    return df.T
+
+
+def transverse_dataframe(population, target_features, target_samples):
+    """
+    Contruct a transverse dataframe that gathers the data from some target
+    features and samples of a population. This may be useful to show
+    the variability of some data for particular entries
+    """
+    df = stacked_dataframe(population)
+    lookup = [(x, res) for x in target_samples for res in target_features]
+    return df[lookup]
 
 
 def concatenate_populations(populations, extra_labels={}):
@@ -148,6 +236,79 @@ def dump_populations(populations):
         pop.to_file(filename)
         files.append(filename)
     return files
+
+
+def safe_moments(data, order, weight):
+    """
+    Calculate a list of the moments of the distribution
+    """
+    moments = []
+    for pw in range(order):
+        moments.append(safe_multiply_and_pow(data, weight, pw+1))
+    moments.append(weight)
+    return moments
+
+
+def safe_add(a, b):
+    from pandas import DataFrame as DF
+    try:
+        return a - safe_multiply_and_pow(b, -1, 1)
+    except Exception as e:
+        return DF(a) + DF(b)
+
+
+def safe_sub(a, b):
+    return safe_add(a, safe_multiply_and_pow(b, -1, 1))
+
+
+def safe_unary_op(data, op):
+    """
+    Apply the opertaion to the data in a dataframe-compatible way
+    """
+    from pandas import DataFrame as DF
+
+    def _safe_op(x):
+        try:
+            return op(x)
+        except Exception as f:
+            return x
+
+    try:
+        return op(data)
+    except Exception as e:
+        try:
+            return data.apply(_safe_op)
+        except Exception as g:
+            df = DF(data)
+            return df.apply(op)
+
+
+def safe_multiply_and_pow(data, a, pw):
+    """
+    Perform a multiplication and power expansion that is
+    resilient to dataframe that containes sequences that are not
+    floating-point number compatible
+    """
+    return safe_unary_op(data, _transform_pw(float(a), pw))
+
+
+def _atimesx(a, x):
+    if a == 1.0:
+        return x
+    else:
+        return a*x
+
+
+def _axpw(a, pw, x):
+    if pw == 1:
+        return _atimesx(a, x)
+    else:
+        return _atimesx(a, x**pw)
+
+
+def _transform_pw(a=1.0, pw=1):
+    from functools import partial
+    return partial(_axpw, a, pw)
 
 
 class CData():

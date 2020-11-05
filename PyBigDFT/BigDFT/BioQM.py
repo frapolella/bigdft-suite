@@ -1635,6 +1635,7 @@ class BioSystemPopulation(BioSystem):
         self.extra_populations = {}
         self.representative = representative
         self.exclude_representative = exclude_representative
+        self._extra_population('system_dfs', None)
         if to_evaluate is not None:
             for label, func in to_evaluate.items():
                 self._extra_population(label, func)
@@ -1672,14 +1673,18 @@ class BioSystemPopulation(BioSystem):
         for results in dict_sys.values():
             for pop_label, pop in self.populations.items():
                 pop.append(**results[pop_label])
-        self._cached_refragment = {str(c): cb[-1] for c, cb in
-                                   self.chessboard_dict.items()}
+        self._assign_chessboard()
 
     def _extra_population(self, label, func):
         from BigDFT.Stats import Population
         self.populations[label] = Population()
         self.populations_items.append(label)
         self.extra_populations[label] = func
+
+    def _assign_chessboard(self):
+        if self.chessboard_dict is not None:
+            self._cached_refragment = {str(c): cb[-1] for c, cb in
+                                       self.chessboard_dict.items()}
 
     def serialize(self, archive, chessboard_dict=None):
         """
@@ -1747,13 +1752,12 @@ class BioSystemPopulation(BioSystem):
                 # we found the filename
                 sys_dict = [{'filename': join(tmpdir, f)}]
         loaded = cls(systems=sys_dict, representative=0,
-                     fragment_values=[], **kwargs)
+                     fragment_values=[], chessboard_cutoffs=[], **kwargs)
         for f in files:
             if '.json' in f:
                 ff = open(join(tmpdir, f), 'r')
                 loaded.chessboard_dict = json.load(ff)
-                loaded._cached_refragment = {str(c): cb[-1] for c, cb in
-                                             loaded.chessboard_dict.items()}
+                loaded._assign_chessboard()
                 break
 
         pop_data = {f.replace('.npy', ''): Population.load(join(tmpdir, f))
@@ -1836,24 +1840,38 @@ def _data_of_one_system(label, **kwargs):
     results = {}
     # fragment the population
     cbs = kwargs.get('cbs')
-    for cutoff in cbs:
+    cutoffs = list(cbs.keys()) if cbs is not None else []
+    if len(cutoffs) > 0:
+        loosest_coff = sorted(cutoffs, reverse=True)[0]
+        previous_view = cbs[loosest_coff][-1]
+        new_view = clean_view(previous_view, sys)
+        sys_cbs = sys.chessboards(cutoffs, initial_view=new_view)
+    else:
+        sys_cbs = []
+    for cutoff in sys_cbs:
         view = cbs[cutoff][-1]
-        review = update_fragmentation(cutoff, view, sys)
+        review = sys_cbs[cutoff][0]
+        # review = update_fragmentation(cutoff, view, sys)
         cbs[cutoff].append(review)
         if len(view) != len(review):
-            write('The number of fragments has lowered', len(view),
+            write('The number of fragments has been modified', len(view),
                   len(review))
     for pop_label in biopop.populations:
         of = pop_label
         if verbose:
             write('  - ' + str(pop_label))
-        if of in biopop.extra_populations:
+        if of in biopop.extra_populations and of != 'system_dfs':
             array = biopop.extra_populations[of](sys)
         elif of in biopop.dataframe_populations:
             array = getattr(sys, of, 0.0)
         else:
             array = sys.fragment_values(of)
-        data = reorder(array, sys, biopop, mapping=kwargs.get('mapping'))
+        if pop_label == 'system_dfs':
+            order = [frag for frag in biopop.fragment_names if frag in sys]
+            order += [frag for frag in sys if frag not in order]
+            data = sys.to_dataframe(order=order)
+        else:
+            data = reorder(array, sys, biopop, mapping=kwargs.get('mapping'))
         results[pop_label] = dict(data=data, weight=wg, label=label)
     return results
 
