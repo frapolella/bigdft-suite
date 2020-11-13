@@ -90,6 +90,7 @@ class BigASECalculator(Calculator):
         self.log = None
         self.code = calc
         self.parameters = parameters
+        self.rundir = directory
 
     def calculation_required(self, atoms, quantities):
         """
@@ -149,7 +150,7 @@ class BigASECalculator(Calculator):
     def _run_calculation(self):
         self.log = self.code.run(input=self.parameters,
                                  posinp=self._get_posinp(),
-                                 name=self.label, run_dir=self.directory)
+                                 name=self.label, run_dir=self.rundir)
 
 
 def _example():
