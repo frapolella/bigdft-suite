@@ -82,7 +82,6 @@ class BigASECalculator(Calculator):
                  ignore_bad_restart_file=False, directory=".", label=None,
                  atoms=None, **kwargs):
         # Handle parameters
-        self.parameters = parameters
         self.code = calc
 
         self.rundir = directory
@@ -95,6 +94,9 @@ class BigASECalculator(Calculator):
         # Call the Super Method
         Calculator.__init__(self, restart, ignore_bad_restart_file,
                             label, atoms, **kwargs)
+
+        # This needs to be set after super.
+        self.parameters = parameters
 
     def calculation_required(self, atoms, quantities):
         """
