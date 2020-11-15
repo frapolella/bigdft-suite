@@ -617,6 +617,27 @@ class FragmentView():
             self.bond_orders[f].pop(fragid)
 
 
+def select_from_view(view, targets):
+    """
+    Identify the fragments of the view that contain
+    at least one of the targets
+
+    Args:
+        view (dict): if present, identifies the fragments that contain the
+            relevant units
+        targets (list): list of the fragments to search in the view
+    Returns:
+        list: fragments to select
+    """
+    reselect = []
+    for frag in targets:
+        for key, val in view.items():
+            if frag in val and key not in reselect:
+                reselect.append(key)
+                break
+    return reselect
+
+
 def system_from_dict_positions(posinp, units='angstroem'):
     """
     Build a system from a set of positions from a dictionary whose yaml

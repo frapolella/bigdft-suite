@@ -1558,6 +1558,43 @@ def interaction_strengths(fragments, target_fragments, pairwise_bo):
     return BOtot
 
 
+def find_relevant_fragments(sys, data, criteria, columns=None):
+    """
+    Identify the fragments of the system that fulfill the criteria
+    provided by the function in argument
+
+    Args:
+        sys (BigDFT.System): the System to identify
+        data (array, Dataframe, dict): data to take care of. If ana array,
+            it is considered in order of fragment_names.
+            If it is a dataframe or a dict, the name of fragments are the keys.
+        criteria (func): function that can be applied to the data items.
+            The function is applied to each of the data elements and the
+            criteria is assumed to be satisfied
+            if any of the element fulfill the criteria
+        columns (list): the fragment to focus the search to.
+            Useful in the case of a dictionary
+    Returns:
+        list: fragments that fulfill the criteria
+    """
+    from BigDFT.IO import reorder_fragments
+    accepted = []
+    for ikey, key in enumerate(sys.fragment_names):
+        if isinstance(data, dict):
+            if key in data:
+                if columns is None:
+                    columns = data[key].keys()
+                datarr = [data[key][val] for val in columns]
+            else:
+                datarr = []
+        else:  # this assumes that the value is a scalar
+            datarr = [data[ikey]]
+        condition = any(criteria(d) for d in datarr)
+        if condition:
+            accepted.append(key)
+    return reorder_fragments(accepted)
+
+
 def _get_system(system=None, archive=None, filename=None,
                 logfile=None, deepcopy=False, **kwargs):
     from copy import deepcopy as dc

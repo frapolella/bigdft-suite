@@ -827,7 +827,7 @@ class BigDFTool(object):
             kxs = self.derived_quantity(
                       kxsfile, log, ['density_kernel', 'overlap'],
                       generate_kxs)
-        except FileNotFoundError:
+        except IOError as e:
             kxs = self.derived_quantity(
                       kxsfile, log,
                       ['density_kernel_sparse', 'overlap_sparse'],
@@ -883,7 +883,7 @@ class BigDFTool(object):
         try:
             node.validate()
         except AttributeError:
-            raise FileNotFoundError()
+            raise IOError()
 
         return newnode
 
@@ -933,7 +933,7 @@ class BigDFTool(object):
             sinvh = self.derived_quantity(spillfile, log,
                                           ['hamiltonian', 'overlap'],
                                           generate_sinvh)
-        except FileNotFoundError:
+        except IOError as e:
             sinvh = self.derived_quantity(spillfile, log,
                                           ['hamiltonian_sparse',
                                            'overlap_sparse'],
