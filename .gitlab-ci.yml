@@ -1,7 +1,7 @@
 variables:
   SDK_DOCKER_IMAGE: "bigdft/sdk:latest"
 
-image: $SDK_DOCKER_IMAGE
+image: ubuntu:latest # $SDK_DOCKER_IMAGE
 
 stages:
   - build
