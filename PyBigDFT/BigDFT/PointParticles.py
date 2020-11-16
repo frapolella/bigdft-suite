@@ -59,7 +59,7 @@ def electrostatic_energies_matrix(X, Rm1, Q, P):
          This energy is meaningful only for isolated boundary conditions
     """
     def matvec_symmetrized(mat, vec):
-        MV = vec*mat
+        MV = vec*mat.T
         return MV + MV.T
 
     def vecvec_symmetrized(vec1, vec2):
@@ -74,21 +74,17 @@ def electrostatic_energies_matrix(X, Rm1, Q, P):
         D = array([diag(M)])
         # E3 = matvec_symmetrized(M, Q)
         # E3 -= vecvec_symmetrized(Q, D)
-        E3 = Q*M
-        E3 -= Q.dot(D)
+        E3 = Q*M.T
+        E3 -= D.T.dot(Q.T)
         E3 = E3 + E3.T
-        # QM = Q*M
-        # QD = Q.dot(D)
-        # E3 = QM + QM.T - (QD+QD.T)
+        # # QM = Q*M
+        # # QD = Q.dot(D)
+        # # E3 = QM + QM.T - (QD+QD.T)
         E3 += P.dot(P.T)
         E3 = E3*Rm1**3
         E5 = D.T.dot(D)
         E5 += M.T * M
         E5 -= matvec_symmetrized(M, D)
-        # E5 = Rm1**5
-        # E5 *=
-        # E5 -= M.T * M
-        # E5 = 0.0
         E5 = 3.0*E5*Rm1**5
     else:
         E3 = 0.0
