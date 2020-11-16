@@ -46,6 +46,7 @@ Basic:
       - tmp/bigdft
 
 OpenCL:
+  image: $SDK_DOCKER_IMAGE
   stage: build
   script:
     - ./Installer.py -y autogen
@@ -167,6 +168,7 @@ pages:
       - public
 
 ntpoly-build:
+  image: $SDK_DOCKER_IMAGE
   stage: build
   script:
     - export JHBUILD_RUN_AS_ROOT="please do it"
