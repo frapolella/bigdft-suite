@@ -59,7 +59,7 @@ futile:
   script:
     # We need yaml from python here for the notebook check. Can be removed when
     # transitioning to python3 with jhbuild.
-    - conda install -c anaconda pyyaml
+    # - conda install -c anaconda pyyaml
     - dpkg -i tmp/bigdft-suite_*.deb
     - cd tmp/futile
     - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3" make check
