@@ -175,11 +175,11 @@ ntpoly-build:
     - export DEBIAN_FRONTEND=noninteractive
     - apt update && apt -y install autoconf autotools-dev automake git build-essential libblas-dev liblapack-dev curl wget gfortran libyaml-dev python3-numpy python3-yaml libopenmpi-dev python3-setuptools python3-pytest python3-pip cython3 pkg-config nvidia-cuda-toolkit ocl-icd-opencl-dev debhelper fakeroot
     - export JHBUILD_RUN_AS_ROOT="please do it"
-    - ./Installer.py -y autogen
+    - python3 ./Installer.py -y autogen
     - mkdir tmp_nt
     - cd tmp_nt/
-    - ../Installer.py -y -f ../rcfiles/jhbuildrc build -antpoly
-    - ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only bigdft-suite
+    - python3 ../Installer.py -y -f ../rcfiles/jhbuildrc build -antpoly
+    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only bigdft-suite
   artifacts:
     expire_in: 2 hour
     paths:
