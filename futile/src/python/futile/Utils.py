@@ -651,7 +651,7 @@ def create_tarball(filename, files, objects={}):
         arch.add(name=name, arcname=arcname)
     for arcname, string in objects.items():
         tarinfo = tarfile.TarInfo(arcname)
-        tarinfo.size = len(string.buf)
+        tarinfo.size = len(string.getvalue())
         arch.addfile(tarinfo=tarinfo, fileobj=string)
     arch.close()
 
@@ -695,7 +695,7 @@ def serialize_objects(objects, extra_encoder_functions=[]):
     Returns:
        dict: dictionary of key/buffer pairs
     """
-    import StringIO
+    from io import BytesIO
     import json
 
     class CustomEncoder(json.JSONEncoder):
@@ -719,5 +719,5 @@ def serialize_objects(objects, extra_encoder_functions=[]):
                         return spec['func'](obj)
             return json.JSONEncoder.default(self, obj)
 
-    return {key: StringIO.StringIO(json.dumps(obj, cls=CustomEncoder))
+    return {key: BytesIO((json.dumps(obj, cls=CustomEncoder)).encode("utf-8"))
             for key, obj in objects.items()}
