@@ -1,7 +1,8 @@
 variables:
   SDK_DOCKER_IMAGE: "bigdft/sdk:latest"
 
-image: ubuntu:latest # $SDK_DOCKER_IMAGE
+default:
+  image: $SDK_DOCKER_IMAGE #ubuntu:latest
 
 stages:
   - build
@@ -54,37 +55,45 @@ OpenCL:
     - cd tmp/
     - ../Installer.py -y -f ../rcfiles/ubuntu_OCL.rc build
 
+.test_environment_variables: &test_environment_variables
+  - export OMPI_MCA_btl_vader_single_copy_mechanism=none
+  - export OMP_NUM_THREADS=2
+  - export run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe"
+# LD_LIBRARY_PATH is for libbabel.so
+  - export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib
+
+
 futile:
   stage: check
+  before_script:
+    - *test_environment_variables
   script:
-    # We need yaml from python here for the notebook check. Can be removed when
-    # transitioning to python3 with jhbuild.
-    # - conda install -c anaconda pyyaml
-    - dpkg -i tmp/bigdft-suite_*.deb
     - cd tmp/futile
-    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3" make check
+    - make check
 
 atlab:
   stage: check
+  before_script:
+    - *test_environment_variables
   script:
-    - dpkg -i tmp/bigdft-suite_*.deb
     - cd tmp/atlab
-    - OMP_NUM_THREADS=2 make check
+    - make check
 
 psolver:
   stage: check
+  before_script:
+    - *test_environment_variables
   script:
-    - dpkg -i tmp/bigdft-suite_*.deb
     - cd tmp/psolver
-    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3" make check
+    - make check
 
 bigdft-cubic:
   stage: check
+  before_script:
+    - *test_environment_variables
   script:
-    - dpkg -i tmp/bigdft-suite_*.deb
     - cd tmp/bigdft/tests/DFT/cubic
-# LD_LIBRARY_PATH is for libbabel.so
-    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib CHECK_MODE=short make check
+    - CHECK_MODE=short make check
   artifacts:
     when: always
     paths:
@@ -92,11 +101,11 @@ bigdft-cubic:
 
 bigdft-overDFT:
   stage: check
+  before_script:
+    - *test_environment_variables
   script:
-    - dpkg -i tmp/bigdft-suite_*.deb
     - cd tmp/bigdft/tests/overDFT
-# LD_LIBRARY_PATH is for libbabel.so
-    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib CHECK_MODE=short make check
+    - CHECK_MODE=short make check
   artifacts:
     when: always
     paths:
@@ -104,11 +113,11 @@ bigdft-overDFT:
 
 bigdft-linear-minimal:
   stage: check
+  before_script:
+    - *test_environment_variables
   script:
-    - dpkg -i tmp/bigdft-suite_*.deb
     - cd tmp/bigdft/tests/DFT/linear
-# LD_LIBRARY_PATH is for libbabel.so
-    - OMPI_MCA_btl_vader_single_copy_mechanism=none OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib CHECK_MODE=custom make check checkonly_that="base periodic surface"
+    - CHECK_MODE=custom make check checkonly_that="base periodic surface"
   artifacts:
     when: always
     paths:
@@ -116,11 +125,11 @@ bigdft-linear-minimal:
 
 bigdft-linear-multipoles:
   stage: check
+  before_script:
+    - *test_environment_variables
   script:
-    - dpkg -i tmp/bigdft-suite_*.deb
     - cd tmp/bigdft/tests/DFT/linear
-# LD_LIBRARY_PATH is for libbabel.so
-    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib CHECK_MODE=custom make check checkonly_that="multipoles H2Omultipoles"
+    - CHECK_MODE=custom make check checkonly_that="multipoles H2Omultipoles"
   artifacts:
     when: always
     paths:
@@ -128,16 +137,15 @@ bigdft-linear-multipoles:
 
 bigdft-linear-extended:
   stage: check
+  before_script:
+    - *test_environment_variables
   script:
-    - dpkg -i tmp/bigdft-suite_*.deb
     - cd tmp/bigdft/tests/DFT/linear
-# LD_LIBRARY_PATH is for libbabel.so
-    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib CHECK_MODE=custom make check checkonly_that="directmin cdft rotatesmall verysparse"
+    - CHECK_MODE=custom make check checkonly_that="directmin cdft rotatesmall verysparse"
   artifacts:
     when: always
     paths:
       - tmp/bigdft/tests/DFT/linear
-
 
 Sphinx:
   image: $SDK_DOCKER_IMAGE
