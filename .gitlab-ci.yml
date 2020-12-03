@@ -65,6 +65,7 @@ OpenCL:
       - tmp/psolver
       - bigdft
       - tmp/bigdft
+      - tmp/install
 
 
 .test_environment_variables: &test_environment_variables
