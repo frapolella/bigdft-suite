@@ -99,6 +99,40 @@ class Population():
         pop_dict = self.to_dict()
         save(filename, pop_dict)
 
+    def to_excel(self, filename=None, writer=None, sheets=['mean', 'std'],
+                 prefix='', mappable=None):
+        """
+        Dump the population to an excel file.
+
+        Args:
+            filename (str): Name of the file to write the data to
+            writer (pandas.ExcelWriter): the instance of the writer class.
+                Useful to append more sheets to the same excel file
+            sheets (list, str): list of the mehtods that will be written per
+                each of the sheet of the file. It can be also a string, like
+                "all" to write all the data of the population in a separate
+                file
+            prefix (str): prefix of the sheets to be employed
+            mappable (func): a function to be applied to the data before
+                writing them to the file
+        Returns:
+            pandas.ExcelWriter: the instance of the writer needed to create the
+                file.
+        """
+        import pandas as pd
+        if writer is None:
+            writer = pd.ExcelWriter(filename, engine='xlsxwriter')
+        if sheets == 'all':
+            datas = self.datas
+            shn = [prefix + '-' + lb for lb in self.sample_labels]
+        else:
+            datas = [getattr(self, sht) for sht in sheets]
+            shn = [prefix + '-' + sht for sht in sheets]
+        for d, n in zip(datas, shn):
+            df = d if mappable is None else mappable(d)
+            df.to_excel(writer, sheet_name=n)
+        return writer
+
     @property
     def full_weight(self):
         return self.cumsums[self.max_moments]
@@ -263,7 +297,7 @@ def safe_sub(a, b):
 
 def safe_unary_op(data, op):
     """
-    Apply the opertaion to the data in a dataframe-compatible way
+    Apply the operation to the data in a dataframe-compatible way
     """
     from pandas import DataFrame as DF
 
@@ -286,7 +320,7 @@ def safe_unary_op(data, op):
 def safe_multiply_and_pow(data, a, pw):
     """
     Perform a multiplication and power expansion that is
-    resilient to dataframe that containes sequences that are not
+    resilient to dataframes that contain sequences that are not
     floating-point number compatible
     """
     return safe_unary_op(data, _transform_pw(float(a), pw))
@@ -309,6 +343,55 @@ def _axpw(a, pw, x):
 def _transform_pw(a=1.0, pw=1):
     from functools import partial
     return partial(_axpw, a, pw)
+
+
+class ClusterGrammer():
+    """
+    A class that facilitates the use of the clustergrammer objects
+    Args:
+        df (pandas.DataFrame): the dataframe to represent the clustergrammer
+    """
+    def __init__(self, df):
+        import clustergrammer_widget as cw
+        self.df = df
+        self.net = cw.Network(cw.clustergrammer_widget)
+        self.net.load_df(df)
+
+    def categorize(self, axis, cats):
+        """
+        Define categories to be displayed next to the axis elements
+
+        Args:
+            axis (str): 'row' or 'col'
+            cats (dict): label: cats dictionary where cats is a dictionary
+                where each key contains a list of fragments
+        """
+        recats = [{'title': l, 'cats': c} for l, c in cats.items()]
+        self.net.add_cats(axis, recats)
+
+    def represent_only(self, axis, elements):
+        """
+        Represent only the elements that are indicated on the given axis
+
+        Args:
+            axis (str): 'row' of 'col'
+            elements (list): list of the elements to be represented on the
+                given axis
+        """
+        from tempfile import NamedTemporaryFile as tmp
+        # from os import remove
+        import sys
+        # redirect stdout
+        old_stdout = sys.stdout
+        ftmp = tmp()
+        sys.stdout = ftmp
+        self.net.filter_names(axis, elements)
+        sys.stdout = old_stdout
+        # remove(ftmp.name)
+
+    def show(self):
+        self.net.cluster(enrichrgram=True)
+        return self.net.widget()
 
 
 class CData():

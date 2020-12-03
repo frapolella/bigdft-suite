@@ -553,10 +553,17 @@ def point_particle_objects(df):
     Return the dictionary of the point particle quantities from a
     Systems' dataframe
     """
+    from BigDFT.Atoms import nzion
     X = df[['x_coord', 'y_coord', 'z_coord']].to_numpy()
     P = df[['q1_2', 'q1_0', 'q1_1']].to_numpy()
-    Q = df[['q0_0']].to_numpy()
-    return {'X': X, 'P': P, 'Q': Q}
+    # Q = df[['q0_0']].to_numpy()
+    if 'qel_0' not in df:
+        df['zion'] = map(nzion, df['sym'])
+        # we assume net monopole definition
+        df['qel_0'] = df['q0_0'] - df['zion']
+    Q = df[['qel_0']].to_numpy()
+    Z = df[['zion']].to_numpy()
+    return {'X': X, 'P': P, 'Q': Q, 'Z': Z}
 
 
 class FragmentView():

@@ -232,40 +232,48 @@ def load(file=None, stream=None, doc_lists=True, safe_mode=False,
                 ld = [l for l in ld]
     return ld
 
-def dump(data,filename=None,raw=False,tar=False):
+
+def dump(data, filename=None, raw=False, tar=False):
     """Encapsulate the dumping of dictionaries.
 
     This function is useful to dump a dictionary in yaml or json-compliant form.
-    This may be used as an alternative to the usual :py:meth:`yaml.dump <https://pyyaml.org/wiki/PyYAMLDocumentation>` method,
+    This may be used as an alternative to the usual
+    :py:meth:`yaml.dump <https://pyyaml.org/wiki/PyYAMLDocumentation>` method,
     especially when the dictionary to be dump'ed is heavy.
     No particular attention is paid in human readability of the output.
-    The dumped information can then be parsed either from json or yaml interpreter.
+    The dumped information can then be parsed either from json or yaml
+    interpreter.
 
     Arguments:
        data (dict,list): the information to be dumped
-       filename (str): path of the file in which the information will be stored.
+       filename (str): path of the file in which the information will
+          be stored.
           If absent, the information is written on :py:func:`sys.stdout`.
-       raw (bool): if ``True`` the output is in json-style, otherwise it is pre-processed by :py:meth:yaml.dump,
+       raw (bool): if ``True`` the output is in json-style, otherwise it is
+          pre-processed by :py:meth:yaml.dump,
           but ``None`` is passed to ``default_flow_style``.
-       tar (bool): if ``True`` the filename is assumed to be a compressed tarfile.
-          The :py:mod:`tarfile` module is used to create and append information.
+       tar (bool): if ``True`` the filename is assumed to be a compressed
+          tarfile. The :py:mod:`tarfile` module is used to create and
+          append information.
     """
-    todump=str(data) if raw else yaml.safe_dump(data,default_flow_style=None)
+    todump = str(data) if raw else yaml.safe_dump(data,
+                                                  default_flow_style=None)
     if filename:
         if tar:
             import tarfile
             from cStringIO import StringIO
             import time
-            f=tarfile.TarInfo(filename)
-            f.size=len(str(todump))
-            f.mtime=time.time()
-            tar.addfile(f,StringIO(str(todump)))
+            f = tarfile.TarInfo(filename)
+            f.size = len(str(todump))
+            f.mtime = time.time()
+            tar.addfile(f, StringIO(str(todump)))
         else:
-            f=open(filename,'w')
+            f = open(filename, 'w')
             f.write(todump)
     else:
         import sys
         sys.stdout.write(todump)
+
 
 class YamlDB(dict):
     """

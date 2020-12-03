@@ -2028,3 +2028,52 @@ def clean_view(view_orig, superunits):
         if k not in allvals:
             view[k] = [k]
     return view
+
+
+def rename_residue(res):
+    """
+    Rename the residue of the system such that alphabetical order
+    corresponds to sequence order
+
+    Args:
+        res (str): residue of the system, in form "chain-resname:pos"
+    Returns:
+        str: residue in the form "chain-pos:letter"
+    Warning:
+        Only put letters to residues which have letter associated
+    """
+    from Bio.PDB.Polypeptide import three_to_one
+    ch, namepos = res.split('-')
+    name, pos = namepos.split(':')
+    try:
+        letter = three_to_one(name)
+    except Exception as e:
+        letter = name
+    rename = ch+'-'+str(pos).zfill(3)+':'+letter
+    return rename
+
+
+def rename_labels(labels, as_dict=False, from_dict=False,
+                  mappable=rename_residue):
+    """
+    Rename the names of the residues of a BioSystem in order
+    to be compatible with other naming schemes.
+
+    Args:
+        labels (iterable): contains the list of residue to be renamed
+        as_dict (bool): if True, returns a dictionary as a relabel
+        from_dict (bool): if True assumes that the remapping has to be
+           performed also on the labels values.
+        mappable (func): the function that will be applied for renaming
+    Returns:
+        dict, list: dictionary or list of the renamed labels, depending on
+            the arguments.
+    """
+    relabel = [] if not from_dict else {}
+    for label in labels:
+        rename = '+'.join([mappable(res) for res in label.split('+')])
+        if from_dict:
+            relabel[rename] = map(mappable, labels[label])
+        else:
+            relabel.append(rename)
+    return {k: v for k, v in zip(labels, relabel)} if as_dict else relabel

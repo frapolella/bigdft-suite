@@ -183,10 +183,17 @@ class Atom(MutableMapping):
         for key, val in self.dict().items():
             if key == self.sym:
                 atdict['sym'] = self.sym
-                atdict['units'] = units
                 reval = self.get_position(units=units)
                 atdict.update({t+'_coord': reval[i]
                                for i, t in enumerate(xyz)})
+                q_ion = nzion(self.sym)
+                atdict['zion'] = q_ion
+                mchar = self.dict().get('multipole character')
+                if mchar is not None:
+                    q0 = self.dict()['q0'][0]
+                    atdict['qel_0'] = q0 if mchar == 'gross' else q0 - q_ion
+            elif key == 'units':
+                atdict['units'] = units
             elif isinstance(val, list):
                 atdict.update({key+'_'+str(i): t
                                for i, t in enumerate(val)})
