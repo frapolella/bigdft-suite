@@ -89,6 +89,7 @@ atlab:
   before_script:
     - *test_environment_variables
   script:
+    - source tmp/install/bin/futilevars.sh
     - cd tmp/atlab
     - make check
 
