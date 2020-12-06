@@ -100,24 +100,24 @@ OpenCL:
       - tmp/bigdft/tests/${TEST_DIRECTORY}
 
 futile:
-  .extends: .check_library
+  extends: .check_library
   variables:
-    LIB_DIRECTORY=futile
+    LIB_DIRECTORY: futile
 
 atlab:
-  .extends: .check_library
+  extends: .check_library
   variables:
-    LIB_DIRECTORY=atlab
+    LIB_DIRECTORY: atlab
 
 psolver:
-  .extends: .check_library
+  extends: .check_library
   variables:
-    LIB_DIRECTORY=psolver
+    LIB_DIRECTORY: psolver
 
 bigdft-cubic:
-  .extends: .check_directory
+  extends: .check_directory
   variables:
-    TEST_DIRECTORY=DFT/cubic
+    TEST_DIRECTORY: DFT/cubic
   script:
     - CHECK_MODE=short make check
   # stage: check
