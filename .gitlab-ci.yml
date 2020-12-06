@@ -75,43 +75,61 @@ OpenCL:
 # LD_LIBRARY_PATH is for libbabel.so
   - export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib
 
-
-futile:
+.check_library:
   stage: check
   before_script:
     - *test_environment_variables
+    - source tmp/install/bin/bigdftvars.sh
   script:
-    - cd tmp/futile
+    - cd tmp/${LIB_DIRECTORY}
     - make check
-
-atlab:
-  stage: check
-  before_script:
-    - *test_environment_variables
-  script:
-    - source tmp/install/bin/futilevars.sh
-    - cd tmp/atlab
-    - make check
-
-psolver:
-  stage: check
-  before_script:
-    - *test_environment_variables
-  script:
-    - cd tmp/psolver
-    - make check
-
-bigdft-cubic:
-  stage: check
-  before_script:
-    - *test_environment_variables
-  script:
-    - cd tmp/bigdft/tests/DFT/cubic
-    - CHECK_MODE=short make check
   artifacts:
     when: always
     paths:
-      - tmp/bigdft/tests/DFT/cubic
+      - tmp/${LIB_DIRECTORY}/tests
+
+.check_directory:
+  stage: check
+  before_script:
+    - *test_environment_variables
+    - source tmp/install/bin/bigdftvars.sh
+    - cd tmp/bigdft/tests/${TEST_DIRECTORY}
+  artifacts:
+    when: always
+    paths:
+      - tmp/bigdft/tests/${TEST_DIRECTORY}
+
+futile:
+  .extends: .check_library
+  variables:
+    LIB_DIRECTORY=futile
+
+atlab:
+  .extends: .check_library
+  variables:
+    LIB_DIRECTORY=atlab
+
+psolver:
+  .extends: .check_library
+  variables:
+    LIB_DIRECTORY=psolver
+
+bigdft-cubic:
+  .extends: .check_directory
+  variables:
+    TEST_DIRECTORY=DFT/cubic
+  script:
+    - CHECK_MODE=short make check
+  # stage: check
+  # before_script:
+  #   - *test_environment_variables
+  # script:
+  #   - cd tmp/bigdft/tests/DFT/cubic
+  #   - CHECK_MODE=short make check
+  # artifacts:
+  #   when: always
+  #   paths:
+  #     - tmp/bigdft/tests/DFT/cubic
 
 bigdft-overDFT:
   stage: check
