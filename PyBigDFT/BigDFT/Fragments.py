@@ -497,7 +497,7 @@ class Fragment(MutableSequence):
         if units == "degrees":
             angle_value = angle * pi/180
         elif units == "radians":
-	    pass
+            angle_value = angle
         else:
             raise ValueError("Units must be degrees or radians")
 
