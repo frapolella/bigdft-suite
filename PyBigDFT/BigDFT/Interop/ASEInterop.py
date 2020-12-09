@@ -81,20 +81,16 @@ class BigASECalculator(Calculator):
     def __init__(self, parameters, calc, restart=None,
                  ignore_bad_restart_file=False, directory=".", label=None,
                  atoms=None, **kwargs):
-        # Handle parameters
-        self.parameters = parameters
-        self.code = calc
-
-        self.rundir = directory
-        self.label = label
-        self.atoms = atoms
-
-        # Internal data.
-        self.log = None
 
         # Call the Super Method
         Calculator.__init__(self, restart, ignore_bad_restart_file,
                             label, atoms, **kwargs)
+
+        # Internal data.
+        self.log = None
+        self.code = calc
+        self.parameters = parameters
+        self.rundir = directory
 
     def calculation_required(self, atoms, quantities):
         """
