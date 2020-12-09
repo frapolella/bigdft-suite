@@ -983,7 +983,7 @@ def update_purity_and_bo(mapping, purity, bo, charges):
 
 
 def _example():
-    """Example of using fragments"""
+    """Example of using a system"""
     from BigDFT.IO import XYZReader
     from BigDFT.Fragments import Fragment
     from os.path import join
