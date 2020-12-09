@@ -50,6 +50,18 @@ class XTBCalculator(Runner):
 
         # Write out the geometry file
         with open(self._get_inputfilename(), "w") as ofile:
+            if sys.cell is not None:
+                if any([sys.cell[x][x] == float("inf") for x in range(3)]):
+                    raise ValueError("Only 3D periodic or free boundary " +
+                                     "condition is supported")
+                ofile.write("$periodic 3\n")
+                ofile.write("$lattice bohr \n")
+                for i in range(3):
+                    ofile.write("  ")
+                    ofile.write(" ".join([str(sys.cell[i][j])
+                                          for j in range(3)]))
+                    ofile.write("\n")
+
             ofile.write("$coord\n")
             for fragid, frag in sys.items():
                 for at in frag:
@@ -119,6 +131,7 @@ class XTBCalculator(Runner):
 
     def _get_command(self):
         from copy import deepcopy
+        from os.path import exists
 
         command = self.command
         command += " " + self.run_options.get('name', 'input') + ".tmol"
@@ -127,26 +140,42 @@ class XTBCalculator(Runner):
         if self.run_options['dry_run']:
             return command + " --define"
 
+        if self._check_skip():
+            return '''echo "skip"'''
+
         options = deepcopy(self.run_options)
 
         # Adjust the command line with options
         name = self.run_options.get("name", "xtbrun")
         command += " --namespace " + name
 
-        cmd_ops = ["opt", "gfnff", "md", "omd", "hess"]
-        kv_ops = ["alpb", "gbsa", "metadyn", "path", "uhf"]
+        kv_ops = ["opt", "gfnff", "md", "omd", "hess", "gfn"]
+        kv_ops += ["alpb", "chrg", "gbsa", "metadyn", "path", "uhf"]
 
-        for cmd in cmd_ops:
-            if options.get(cmd, False):
-                command += " --"+cmd
-                options.pop(cmd)
         for k in kv_ops:
             if k in options:
-                command += " --"+str(k) + " " + options.pop(k)
+                if isinstance(options[k], bool) and options[k] is True:
+                    command += " --"+str(k)
+                elif not isinstance(options[k], bool):
+                    command += " --"+str(k) + " " + str(options[k])
+                options.pop(k)
 
         command += " > " + self._get_logname(False)
 
         return command
+
+    def _check_skip(self):
+        from os.path import exists, join
+        if not self.run_options["skip"]:
+            return False
+        fpath = join(self.run_dir, self._get_logname(False))
+        if not exists(fpath):
+            return False
+        with open(fpath) as ifile:
+            for line in ifile:
+                if "* finished run on" in line:
+                    return True
+        return False
 
     def _get_logname(self, full):
         from os.path import join
@@ -165,6 +194,8 @@ class XTBCalculator(Runner):
         return join(run_dir, input_file)
 
     def _set_constraints(self, constr, ofile):
+        from itertools import groupby
+        from operator import itemgetter
         clist = []
         i = 1
         for fragid, frag in constr.items():
@@ -173,10 +204,21 @@ class XTBCalculator(Runner):
                     clist.append(i)
                 i += 1
 
+        clist.sort()
+
         if len(clist) > 0:
             ofile.write("$fix\n")
-            ofile.write("  atoms: " + ",".join([str(x) for x in clist]) + "\n")
-            ofile.write("$end\n")
+            ofile.write("  atoms: ")
+            ranges = []
+            # Create ranges from consecutive indices.
+            for k, g in groupby(enumerate(clist), lambda x: x[0]-x[1]):
+                trange = list(map(itemgetter(1), g))
+                if len(trange) == 1:
+                    ranges.append(str(trange[0]))
+                elif len(trange) > 1:
+                    ranges.append(str(trange[0]) + "-" + str(trange[-1]))
+            ofile.write(",".join(ranges))
+            ofile.write("\n$end\n")
 
 
 class XTBLogfile():

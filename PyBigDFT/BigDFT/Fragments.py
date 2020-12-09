@@ -480,14 +480,9 @@ class Fragment(MutableSequence):
         """
         The net charge on a fragment.
         """
-        from BigDFT.Atoms import nzion
         netcharge = self.q0[0] if self.q0 is not None else 0
         for at in self:
-            if "nzion" in at:
-                zcharge = at["nzion"]
-            else:
-                zcharge = nzion(at.sym)
-            netcharge += zcharge
+            netcharge += at.nel
         return netcharge
 
     @property
