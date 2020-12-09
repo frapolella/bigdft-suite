@@ -109,7 +109,7 @@ class InlineVisualizer():
                 gx = gridlist[s][0]
                 gy = gridlist[s][1]
                 viewer = (gx, gy)
-                print(viewer)
+                # print(viewer)
                 self.xyzview.removeAllModels(viewer=viewer)
             else:
                 viewer = (0, 0)
