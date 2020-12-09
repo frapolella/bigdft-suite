@@ -6,111 +6,76 @@ https://open-babel.readthedocs.io/en/latest/UseTheLibrary/Python.html
 """
 
 
-def convert_atom_to_babel(atom):
+def convert_system_to_babel(sys):
     """
-    Given a BigDFT atom, this routine creates the open babel
-    equivalent.
+    Convert a BigDFT system to an open babel molecule.
 
     Args:
-      atom (BigDFT.Atoms.Atom): the atom to convert.
+      frag (BigDFT.Systems.System): the system to convert.
 
     Returns:
-      (openbabel.OBAtom): an open babel atom type.
+      (openbabel.OBMol): an open babel type molecule.
     """
-    from openbabel.openbabel import OBAtom
-    a = OBAtom()
+    from BigDFT.IO import write_pdb
+    from openbabel.openbabel import OBMol, OBConversion
+    # py2 workaround
+    from sys import version_info
+    if version_info[0] < 3:
+        from io import BytesIO as StringIO
+    else:
+        try:
+            from io import StringIO
+        except ImportError:
+            from StringIO import StringIO
 
-    pos = atom.get_position(units="angstroem")
-    a.SetVector(pos[0], pos[1], pos[2])
-    a.SetAtomicNum(atom.atomic_number)
+    # We convert by way of pdb file.
+    conv = OBConversion()
+    conv.SetInFormat("pdb")
 
-    if atom.q0 is not None:
-        a.SetPartialCharge(atom.q0)
+    sval = StringIO()
+    write_pdb(sys, sval)
 
-    return a
+    mol = OBMol()
+    conv.ReadString(mol, sval.getvalue())
+
+    return mol
 
 
-def convert_frag_to_babel(frag):
+def convert_babel_to_system(mol):
     """
     Convert a BigDFT fragment to an open babel molecule.
 
     Args:
       frag (BigDFT.Fragments.Fragment): the fragment to convert.
 
-    Warning:
-      This routine will first look at the connectivity information in a
-      system's conmat member. If it is not present, it will automatically
-      guess the connectivity and bond order using OpenBabel.
-
-      If there is information in conmat, but any of the bonds have a value
-      less than or equal to zero, this will call PerceiveBondOrders and
-      replace all the bond order values with OpenBabel's best guess. If
-      this occurs, a warning will be generated.
-
     Returns:
       (openbabel.OBMol): an open babel type molecule.
     """
-    from openbabel.openbabel import OBMol
-    from warnings import warn
+    from BigDFT.IO import read_mol2
+    from openbabel.openbabel import OBConversion
+    # py2 workaround
+    from sys import version_info
+    if version_info[0] < 3:
+        from io import BytesIO as StringIO
+    else:
+        try:
+            from io import StringIO
+        except ImportError:
+            from StringIO import StringIO
 
-    # Insert the atoms.
-    mol = OBMol()
-    for i, at in enumerate(frag):
-        obat = convert_atom_to_babel(at)
-        obat.SetId(i)
-        mol.AddAtom(obat)
+    conv = OBConversion()
+    conv.SetOutFormat("mol2")
 
-    # Add the bonds.
-    if frag.conmat is not None:  # Use information from BigDFT
-        bolist = []
-        for i in frag.conmat:
-            for j in frag.conmat[i]:
-                if i > j:
-                    mol.AddBond(i+1, j+1, int(frag.conmat[i][j]))
-                    bolist.append(int(frag.conmat[i][j]))
-        for bo in bolist:
-            if bo <= 0:
-                mol.PerceiveBondOrders()
-                warn("Bond orders appears incorrect. "
-                     "Triggering perceive bond orders.")
-                break
-    else:  # Use openbabel to automatically determine bonds.
-        mol.ConnectTheDots()
-        mol.PerceiveBondOrders()
-
-    return mol
+    sval = StringIO(conv.WriteString(mol))
+    return read_mol2(sval)
 
 
-def convert_babel_to_frag(mol):
+def compute_smiles(sys):
     """
-    Convert an openbabel molecule to a BigDFT fragment.
+    Computes the SMILES representation of a given system.
 
     Args:
-      mol (OBMol): the molecule to compute.
-
-    Returns:
-      (BigDFT.Fragments.Fragment): a BigDFT representation of the fragment.
-    """
-    from BigDFT.Atoms import Atom, number_to_symbol
-    from BigDFT.Fragments import Fragment
-
-    frag = Fragment()
-    for i in range(0, mol.NumAtoms()):
-        obat = mol.GetAtomById(i)
-        sym = number_to_symbol(obat.GetAtomicNum())
-        pos = [obat.GetX(), obat.GetY(), obat.GetZ()]
-
-        frag += [Atom({sym: pos, "units": "angstroem"})]
-
-    return frag
-
-
-def compute_fragment_smiles(frag):
-    """
-    Computes the SMILES representation of a given fragment.
-
-    Args:
-      frag (BigDFT.Fragments.Fragment): the fragment to compute the
+      sys (BigDFT.System.Systems): the system to compute the
         representation of.
 
     Return:
@@ -119,7 +84,7 @@ def compute_fragment_smiles(frag):
     from openbabel.openbabel import OBConversion
 
     conv = OBConversion()
-    mol = convert_frag_to_babel(frag)
+    mol = convert_system_to_babel(sys)
     conv.SetOutFormat("SMI")
 
     retstr = conv.WriteString(mol)
@@ -129,12 +94,12 @@ def compute_fragment_smiles(frag):
     return retstr
 
 
-def compute_fragment_fingerprint(frag, fps="fp2"):
+def compute_fingerprint(sys, fps="fp2"):
     """
     Computes the fingerprint for a particular fragment.
 
     Args:
-      frag (BigDFT.Fragments.Fragment): the fragment to compute the
+      sys (BigDFT.Systems.System): the fragment to compute the
         representation of.
       fps (str): the type of finger print to compute.
 
@@ -143,79 +108,62 @@ def compute_fragment_fingerprint(frag, fps="fp2"):
     """
     from pybel import Molecule
 
-    mol = convert_frag_to_babel(frag)
+    mol = convert_system_to_babel(sys)
     pybelmol = Molecule(mol)
 
     return pybelmol.calcfp(fps)
 
 
-def fragment_energy(frag, forcefield="MMFF94"):
-    """
-    Compute the energy of a fragment using an openbabel forcefield.
-
-    Args:
-      frag (BigDFT.Fragments.Fragment): the fragment to compute.
-      forcefield (str): the type of forcefield to use.
-
-    Returns:
-      (float): the energy value computed.
-    """
-    from openbabel.openbabel import OBForceField
-
-    # Setup the forcefield
-    ff = OBForceField.FindForceField(forcefield)
-    mol = convert_frag_to_babel(frag)
-    ff.Setup(mol)
-
-    # Call the energy routine.
-    return ff.Energy()
-
-
-def system_energy(sys, forcefield="MMFF94"):
+def system_energy(sys, forcefield="MMFF94", verbose=False):
     """
     Compute the energy of a system using an openbabel forcefield.
 
     Args:
       frag (BigDFT.Systems.System): the system to compute.
       forcefield (str): the type of forcefield to use.
+      verbose (bool): whether to have openbabel run in verbose mode.
 
     Returns:
       (float): the energy value computed.
     """
-    from BigDFT.Fragments import Fragment
-    # Convert to a fragment
-    fullfrag = Fragment(system=sys)
+    from openbabel.openbabel import OBForceField, OBFF_LOGLVL_LOW
 
-    return fragment_energy(fullfrag, forcefield=forcefield)
+    # Setup the forcefield
+    ff = OBForceField.FindForceField(forcefield)
+    mol = convert_system_to_babel(sys)
+    ff.Setup(mol)
+
+    if verbose:
+        ff.SetLogToStdOut()
+        ff.SetLogLevel(OBFF_LOGLVL_LOW)
+
+    # Call the energy routine.
+    return ff.Energy()
 
 
-def optimize_fragment(frag, forcefield="MMFF94", method="SteepestDescent",
-                      steps=1000, econv=1e-6, constraints=None, verbose=False):
+def optimize_system(sys, forcefield="MMFF94", method="SteepestDescent",
+                    steps=1000, econv=1e-6, verbose=False):
     """
     Optimize the geometry of a given fragment.
 
     Args:
-      frag (BigDFT.Fragments.Fragment): the fragment to optimize.
+      frag (BigDFT.Systems.System): the fragment to optimize.
       forcefield (str): the type of forcefield to use.
-      constraints (list): for each atom, list whether it if frozen or not.
       verbose (bool): if True, the openbabel output will be printed.
 
     Returns:
       (BigDFT.Fragments.Fragment): a new fragment with the optimized positions.
     """
     from openbabel.openbabel import OBForceField, OBFF_LOGLVL_LOW
+    from copy import deepcopy
 
     # Setup the forcefield
     ff = OBForceField.FindForceField(forcefield)
-    mol = convert_frag_to_babel(frag)
+    mol = convert_system_to_babel(sys)
     ff.Setup(mol)
     if verbose:
         ff.SetLogToStdOut()
         ff.SetLogLevel(OBFF_LOGLVL_LOW)
-
-    # Setup the constraints.
-    if constraints:
-        _setup_constraints(ff, constraints)
 
     # Call the optimization routine.
     if method == "SteepestDescent":
@@ -227,37 +175,18 @@ def optimize_fragment(frag, forcefield="MMFF94", method="SteepestDescent",
 
     # Extract out the the positions.
     ff.GetCoordinates(mol)
-    newfrag = convert_babel_to_frag(mol)
+    newsys = convert_babel_to_system(mol)
 
-    return newfrag
-
-
-def optimize_system(sys, forcefield="MMFF94", method="SteepestDescent",
-                    steps=1000, econv=1e-6, verbose=False):
-    """
-    Optimize the geometry of a given system.
-
-    Args:
-      sys (BigDFT.Systems.System): the system to optimize.
-      forcefield (str): the type of forcefield to use.
-      verbose (bool): if True, the openbabel output will be printed.
-
-    Returns:
-      (BigDFT.Systems.System): a new system with the optimized positions.
-    """
-    return _sys_runner(sys, optimize_fragment,
-                       forcefield=forcefield, method=method,
-                       steps=steps, econv=econv, verbose=verbose)
+    return newsys
 
 
-def fragment_molecular_dynamics(frag, steps, temperature, forcefield="MMFF94",
-                                timestep=0.001, constraints=None,
-                                verbose=False):
+def molecular_dynamics(sys, steps, temperature, forcefield="MMFF94",
+                       timestep=0.001, verbose=False):
     """
     Run molecular dynamics on a given fragment..
 
     Args:
-      sys (BigDFT.Systems.System): the fragment to run.
+      sys (BigDFT.Systems.System): the system to run.
       steps (int): the number of MD steps to take.
       temperature (float): temperature in K.
       timestep (float): time step in picoseconds.
@@ -272,44 +201,18 @@ def fragment_molecular_dynamics(frag, steps, temperature, forcefield="MMFF94",
 
     # Setup the calculation
     ff = OBForceField.FindForceField(forcefield)
-    mol = convert_frag_to_babel(frag)
+    mol = convert_system_to_babel(sys)
     ff.Setup(mol)
     if verbose:
         ff.SetLogToStdOut()
         ff.SetLogLevel(OBFF_LOGLVL_LOW)
 
-    # Setup the constraints.
-    if constraints:
-        _setup_constraints(ff, constraints)
-
     ff.MolecularDynamicsTakeNSteps(steps, temperature, timestep)
 
     ff.GetCoordinates(mol)
-    newfrag = convert_babel_to_frag(mol)
+    newsys = convert_babel_to_system(mol)
 
-    return newfrag
-
-
-def system_molecular_dynamics(sys, steps, temperature, timestep=0.001,
-                              forcefield="MMFF94", verbose=False):
-    """
-    Run molecular dynamics on a given system.
-
-    Args:
-      sys (BigDFT.Systems.System): the system to run.
-      steps (int): the number of MD steps to take.
-      temperature (float): temperature in K.
-      timestep (float): time step in picoseconds.
-      forcefield (str): the type of forcefield to use.
-      verbose (bool): if True, the openbabel output will be printed.
-
-    Returns:
-      (BigDFT.Systems.System): a new system with the optimized positions.
-    """
-    return _sys_runner(sys, fragment_molecular_dynamics,
-                       forcefield=forcefield, steps=steps,
-                       temperature=temperature, timestep=timestep,
-                       verbose=verbose)
+    return newsys
 
 
 def _setup_constraints(forcefield, constraints):
@@ -332,41 +235,6 @@ def _setup_constraints(forcefield, constraints):
     forcefield.SetConstraints(constr)
 
 
-def _sys_runner(sys, routine, **kwargs):
-    """
-    This is a generic helper routine that allows us to automatically convert
-    a system to a fragment, run some operation on it, and convert back.
-    """
-    from BigDFT.Fragments import Fragment
-    from copy import deepcopy
-
-    # The system to output
-    outsys = deepcopy(sys)
-
-    # Convert the system to a fragment.
-    fullfrag = Fragment(system=outsys)
-
-    # Setup the constraints
-    constraint_list = []
-    counter = 0
-    for frag in sys.values():
-        for at in frag:
-            constraint_list.append(frag.frozen)
-            counter = counter + 1
-
-    # Optimize
-    optfrag = routine(fullfrag, constraints=constraint_list, **kwargs)
-
-    # Convert back
-    counter = 0
-    for fragid in outsys:
-        for i in range(0, len(outsys[fragid])):
-            outsys[fragid][i] = optfrag[counter]
-            counter = counter + 1
-
-    return outsys
-
-
 def _example():
     """Example of using OpenBabel interoperability"""
     from BigDFT.Systems import System
@@ -382,7 +250,7 @@ def _example():
             sys["FRA:1"] += Fragment([at])
 
     # We can compute the smiles representation.
-    print(compute_fragment_smiles(sys["FRA:1"]))
+    print(compute_smiles(sys))
 
     # The energy.
     print(system_energy(sys, forcefield="UFF"))

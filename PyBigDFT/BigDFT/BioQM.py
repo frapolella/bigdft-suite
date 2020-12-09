@@ -125,7 +125,7 @@ class BioSystemSerialization():
         """
         from futile.Utils import create_tarball, serialize_objects
         # import json
-        import Systems
+        from BigDFT import Systems
 
         def if_system(sys):
             return sys.get_posinp()
