@@ -424,7 +424,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
 !!     if (kernel%cavity%betaV*kernel%IntVol /= 0.0_gp) &
 !!          call yaml_map('Dispersion energy',kernel%cavity%betaV*kernel%IntVol)
 !!     if (energs%cavitation /= 0.0_gp) &
-!!          call yaml_map('Non-eletrostatic energy',energs%cavitation)
+!!          call yaml_map('Non-electrostatic energy',energs%cavitation)
 !!  end if
 
   ecavs=0.0_dp
@@ -440,7 +440,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
     call yaml_map('Repulsion energy',ecavs(EREP_))
     call yaml_map('Dispersion energy',ecavs(EDIS_))
      if (energs%cavitation /= 0.0_gp) &
-           call yaml_map('Non-eletrostatic energy',energs%cavitation)
+           call yaml_map('Non-electrostatic energy',energs%cavitation)
    end if
   end if
 
@@ -555,7 +555,7 @@ subroutine Parallel_GPS(kernel,cudasolver,offset,strten,wrtmsg,rho_dist,use_inpu
   case('PCG')
      if (wrtmsg) then
         call yaml_newline()
-        call yaml_sequence_open('Embedded PSolver, Preconditioned Conjugate Gradient Method')
+        call yaml_sequence_open('Embedded PSolver - Preconditioned Conjugate Gradient Method')
      end if
 
      normb=dot(n1*n23,kernel%w%res(1,1),1,kernel%w%res(1,1),1)

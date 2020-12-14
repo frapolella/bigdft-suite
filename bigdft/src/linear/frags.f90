@@ -1037,20 +1037,20 @@ contains
     isforb=0
     do ifrag=1,input%frag%nfrag
        ifrag_ref=input%frag%frag_index(ifrag)
-
-       nelecfrag=ref_frags(ifrag_ref)%nelec !-input_frag_charge(ifrag)
+       nelecfrag=ref_frags(ifrag_ref)%nelec - input_frag_charge(ifrag)
        ! if number of fragment spins is inconsistent we almost certainly will have crashed before reaching this point
        do ispin=1,input%nspin
           ! need the kernels to be weighted appropriately in the case where mpol /= 0 (also assuming that there are no empty states in play)
-          if (ispin == 1) then
-             spin_fac = 2.0d0 * real(ksorbs%norbu,dp) / ksorbs%norb
-          else
-             spin_fac = 2.0d0 * real(ksorbs%norbd,dp) / ksorbs%norb
-          end if
+          ! LR: this should already be taken into account in the number of electrons
+          !if (ispin == 1) then
+          !   spin_fac = 2.0d0 * real(ksorbs%norbu,dp) / ksorbs%norb
+          !else
+          !   spin_fac = 2.0d0 * real(ksorbs%norbd,dp) / ksorbs%norb
+          !end if
 
           do itmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
              tmb%linmat%kernel_%matrix(isforb+itmb,isforb+itmb,ispin) &
-                  = spin_fac * nelecfrag/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp)
+                  = nelecfrag/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp)
           end do
        end do
 

@@ -2562,11 +2562,11 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb
   ! reformat fragments
   nullify(psi_old)
 
-  !if several fragments do this, otherwise find 3 nearest neighbours (use sort in time.f90) and send rxyz arrays with 4 atoms
+  !if genuine fragment calculation do this, otherwise find 3 nearest neighbours (use sort in time.f90) and send rxyz arrays with 4 atoms
   itoo_big=0
   av_wahba = 0.0d0
   max_wahba = 0.0d0
-  fragment_if: if (input_frag%nfrag>1) then
+  fragment_if: if (frag_calc) then
      ! Find fragment transformations for each fragment, then put in frag_trans array for each orb
      allocate(frag_trans_frag(input_frag%nfrag))
 
@@ -2865,7 +2865,8 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb
 
 
   if (itoo_big > 0 .and. iproc==0) call yaml_warning('Found '//itoo_big//' warning of high Wahba cost functions')
-  if (iproc==0 .and. output_wahba) call yaml_map('Average Wahba cost function value',av_wahba,fmt='(es9.2)')
+  ! if this isn't an actual fragment calculation then we don't have access to the average value
+  if (iproc==0 .and. output_wahba .and. frag_calc) call yaml_map('Average Wahba cost function value',av_wahba,fmt='(es9.2)')
   if (iproc==0) call yaml_map('Maximum Wahba cost function value',max_wahba,fmt='(es9.2)')
 
 
@@ -2970,7 +2971,9 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb
         !!   close(32)
         !!end if
 
-     else
+     end if
+     ! could make this also activated in case of CDFT, for now just do it anyway since there might also be other times when coeffs are needed
+     !if (.not. kernel_restart .or. 
         ! should eventually switch this to using the sparsematrix routines
         ! but need the number of electrons of the fragment which isn't stored in that case
         full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename)//'_coeff.bin'
@@ -2983,7 +2986,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb
         !     full_filename, input%nspin, ref_frags(ifrag_ref)%fbasis%forbs%norb, ref_frags(ifrag_ref)%fbasis%forbs%norb,&
         !     coeff, eval)
         call f_close(unitwf)
-     end if
+     !end if
 
      !isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
   end do

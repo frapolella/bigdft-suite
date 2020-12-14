@@ -25,3 +25,7 @@ module_autogenargs.update({
 'v_sim-dev': '--with-abinit --with-archives --with-openbabel --with-cube --without-strict-cflags'
    
 })
+
+module_cmakeargs.update({
+    'ntpoly': "-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER=mpif90 -DCMAKE_Fortran_FLAGS_RELEASE='-O2 -g -Wall -fbounds-check' -DBUILD_SHARED_LIBS=Yes"
+})

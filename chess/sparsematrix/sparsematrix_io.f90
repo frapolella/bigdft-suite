@@ -328,7 +328,7 @@ module sparsematrix_io
     !> Write a sparse matrix to disk.
     !! ATTENTION: This routine must be called by all MPI tasks due to the fact that the matrix 
     !! is distributed among the matrix taksgroups
-    subroutine write_sparse_matrix(mode, iproc, nproc, comm, smat, mat, filename)
+    subroutine write_sparse_matrix(mode, iproc, nproc, comm, smat, mat, filename, write_matmul)
       use dynamic_memory
       use f_utils
       use sparsematrix, only: gather_matrix_from_taskgroups
@@ -340,6 +340,7 @@ module sparsematrix_io
       type(sparse_matrix),intent(in) :: smat
       type(matrices),intent(in) :: mat
       character(len=*),intent(in) :: filename
+      logical, intent(in) :: write_matmul
 
       ! Local variables
       integer :: iunit, iseg, icol, irow, jorb, ind, ispin
@@ -363,7 +364,7 @@ module sparsematrix_io
                smat%nspin, smat%nfvctr, smat%nseg, smat%nvctr, smat%keyv, smat%keyg, &
                matrix_compr, trim(filename)//'.mpi')
           call f_free(matrix_compr)
-          if (smat%smatmul_initialized) then
+          if (smat%smatmul_initialized .and. write_matmul) then
               !index_dot = index(filename,'.',back=.true.)
               !filename_base = filename(1:index_dot-1)
               !filename_extension = filename(index_dot:)
@@ -417,7 +418,7 @@ module sparsematrix_io
               call f_free(matrix_compr)
 
 
-              if (smat%smatmul_initialized) then
+              if (smat%smatmul_initialized .and. write_matmul) then
                   iunit = 99
                   !index_dot = index(filename,'.',back=.true.)
                   !filename_base = filename(1:index_dot-1)

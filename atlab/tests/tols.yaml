@@ -9,6 +9,7 @@ Keys to ignore:
  - Walltime since initialization
  - Max No. of dictionaries used
  - Number of omp threads
+ - Number of dictionary folders allocated                                                                                                                                                    
 numerics_check:
   Cube integral error 150: 2.4e-06
   Numerical cube integral 150: 0.15

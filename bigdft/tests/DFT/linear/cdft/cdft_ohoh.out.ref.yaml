@@ -27,29 +27,27 @@
    |_____|_____|_____|_____|_____|______                    www.bigdft.org   "
  
  Reference Paper                       : The Journal of Chemical Physics 129, 014109 (2008)
- Version Number                        : 1.8.3
- Timestamp of this run                 : 2019-06-28 18:59:05.236
- Root process Hostname                 : elanor
+ Version Number                        : 1.9.0
+ Timestamp of this run                 : 2020-09-16 10:51:25.310
+ Root process Hostname                 : argon02
  Number of MPI tasks                   :  1
  OpenMP parallelization                :  Yes
- Maximal OpenMP threads per MPI task   :  8
+ Maximal OpenMP threads per MPI task   :  32
   #------------------------------------------------------------------ Code compiling options
  Compilation options:
    Configure arguments:
-     " '--prefix' '/home/genovese/binaries/1.8.4-rc/install' '--disable-Werror' 
-     'FC=mpiifort' 'FCFLAGS=-O2 -qopenmp -I/opt/intel/composer_xe_2015.6.233/mkl/include -g 
-     -C -traceback' '--with-ext-linalg=-L/opt/intel/composer_xe_2015.6.233/mkl/lib/intel64 
-     -lmkl_intel_lp64 -lmkl_core -lmkl_intel_thread -lpthread -lm -lstdc++' 'CC=icc' 
-     'CXX=icpc' 'F77=ifort' 'LDFLAGS=-L/home/genovese/binaries/1.8.4-rc/install/lib ' 
-     'C_INCLUDE_PATH=/home/genovese/binaries/1.8.4-rc/install/include' 
-     'PKG_CONFIG_PATH=/home/genovese/binaries/1.8.4-rc/install/lib/pkgconfig:/home/genovese/b
-     inaries/1.8.4-rc/install/share/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pk
-     gconfig:/usr/share/pkgconfig'"
-   Compilers (CC, FC, CXX)             :  [ icc, mpiifort, icpc ]
+     " '--prefix' '/workspace/lr408/bigdft_gl_laura/Build_intel_omp/install' 
+     '--disable-Werror' 'FC=mpif90' 'FCFLAGS=-O2 -fopenmp -g -fPIC' '--with-ext-linalg=-L 
+     -lmkl_intel_lp64 -lmkl_core -lmkl_sequential -lpthread' 
+     'LDFLAGS=-L/workspace/lr408/bigdft_gl_laura/Build_intel_omp/install/lib ' 
+     'C_INCLUDE_PATH=/workspace/lr408/bigdft_gl_laura/Build_intel_omp/install/include' 
+     'PKG_CONFIG_PATH=/workspace/lr408/bigdft_gl_laura/Build_intel_omp/install/lib/pkgconfig:
+     /workspace/lr408/bigdft_gl_laura/Build_intel_omp/install/share/pkgconfig:/usr/lib/x86_64
+     -linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig'"
+   Compilers (CC, FC, CXX)             :  [ gcc, mpif90, g++ ]
    Compiler flags:
      CFLAGS                            : -g -O2
-     FCFLAGS:
-       -O2 -qopenmp -I/opt/intel/composer_xe_2015.6.233/mkl/include -g -C -traceback
+     FCFLAGS                           : -O2 -fopenmp -g -fPIC
      CXXFLAGS                          : -g -O2
   #------------------------------------------------------------------------ Input parameters
  radical                               : ohoh
@@ -123,6 +121,7 @@
    domain                              : ~ #      Domain to add to the hostname to find the IP
    inguess_geopt                       : 0 #      Input guess to be used during the optimization
    store_index                         : Yes #    Store indices or recalculate them for linear scaling
+   store_overlap_matrices              : Yes #    Store all matrices relating to overlap powers, or recalculate them for linear scaling
    psp_onfly                           : Yes #    Calculate pseudopotential projectors on the fly
    multipole_preserving                : No #     (EXPERIMENTAL) Preserve the multipole moments of the ionic density
    mp_isf                              : 16 #     (EXPERIMENTAL) Interpolating scaling function or lifted dual order for the multipole 
@@ -147,21 +146,25 @@
     #                                              support function convergence
    wf_extent_analysis                  : False #  Perform an analysis of the extent of the support functions (and possibly KS orbitals)
    foe_gap                             : False #  Use the FOE method to calculate the HOMO-LUMO gap at the end of a calculation
+   calculate_forces                    : True #   Whether or not to calculate the forces at the end of a run (cubic and linear)
  lin_general:
    nit: [0, 1] #                                  Number of iteration with low/high accuracy
    rpnrm_cv: [1.0E-009, 5.0E-010] #               Convergence criterion for low/high accuracy
    conf_damping                        : 0.5 #    How the confinement should be decreased, only relevant for hybrid mode; negative -> 
     #                                              automatic
    kernel_restart_mode                 : 1 #      Method for restarting kernel; 0 kernel, 1 coefficients, 2 random, 3 diagonal, 4 
-    #                                              support function weights
+    #                                              support function weights, 5 full kernel, 6 
+    #                                              full coeffs
    hybrid                              : No #     Activate the hybrid mode; if activated, only the low accuracy values will be relevant
    taylor_order                        : 0 #      Order of the Taylor approximation; 0 -> exact
    max_inversion_error                 : 1.d0 #   Linear scaling maximal error of the Taylor approximations to calculate the inverse of 
     #                                              the overlap matrix
    output_wf                           : 0 #      Output basis functions; 0 no output, 1 formatted output, 2 Fortran bin, 3 ETSF
-   output_mat                          : 0 #      Output sparse matrices; 0 no output, 1 formatted sparse, 11 formatted dense, 21 
-    #                                              formatted both
+   output_mat                          : 0
    output_coeff                        : 0 #      Output KS coefficients; 0 no output, 1 formatted output
+   output_multipole_matrices           : True #   If outputting support function matrices, also output the multipole matrices in the 
+    #                                              same format as the other matrices
+   output_matmul                       : False #  If outputting support function matrices, also include the matmul file
    output_fragments                    : 0 #      Output support functions, kernel and coeffs; 0 fragments and full system, 1 
     #                                              fragments only, 2 full system only
    kernel_restart_noise                : 0.0d0 #  Add random noise to kernel or coefficients when restarting
@@ -172,6 +175,8 @@
    cdft_nit                            : 100 #    Number of iterations for CDFT loop over V_c
    cdft_orbital: [0, 0] #                         Which orbital to add/remove charge from in CDFT
    cdft_spin: [1, 1] #                            Which orbital to add/remove charge from in CDFT
+   cdft_type                           : 1 #      Which type of excitation to do
+   cdft_add_w_guess                    : 0.0 #    Add cdft_add_w_guess * W to kernel for CDFT initial guess
    calc_dipole                         : No #     Calculate dipole
    calc_quadrupole                     : No #     Calculate quadrupole
    subspace_diag                       : No #     Diagonalization at the end
@@ -181,6 +186,7 @@
     #                                              written to disk)
    charge_multipoles                   : 0 #      Calculate the atom-centered multipole coefficients; 0 no, 1 old approach Loewdin, 2 
     #                                              new approach Projector
+   check_multipoles                    : True #   Check the multipoles computed by computing the total dipole.
    support_function_multipoles         : False #  Calculate the multipole moments of the support functions
    plot_locreg_grids                   : False #  Plot the scaling function and wavelets grid of each localization region
    calculate_FOE_eigenvalues: [0, -1] #           First and last eigenvalue to be calculated using the FOE procedure
@@ -220,7 +226,8 @@
     #                                              each iteration of the density kernel loop
    nit: [6, 30] #                                 Number of iterations in the (self-consistent) 
     #                                              optimization of the density kernel
-   idsx_coeff: [5, 0] #                           DIIS history for direct mininimization
+   idsx_coeff: [5, 0] #                           DIIS history for direct mininimization - warning, there is 
+    #                                              currently a problem for idsx_coeff/=0
    alphamix                            : 0.5 #    Mixing parameter (low/high accuracy)
    gnrm_cv_coeff: [5.0E-003, 1.0E-003] #          Convergence criterion on the gradient for direct minimization
    rpnrm_cv: [5.0E-06, 1.0E-07] #                 Convergence criterion (change in density/potential) for the kernel 
@@ -292,19 +299,11 @@
       #                                            control kernel
      fscale_ediff_up                   : 1.e-4 #  upper bound for the optimal relative energy difference between the kernel and the 
       #                                            control kernel
-   pexsi:
-     pexsi_npoles                      : 40 #     Number of poles used by PEXSI
-     pexsi_nproc_per_pole              : 1 #      Number of processes used per pole by PEXSI
-     pexsi_mumin                       : -1.0 #   Initial guess for the lower bound of the chemical potential used by PEXSI
-     pexsi_mumax                       : 1.0 #    Initial guess for the upper bound of the chemical potential used by PEXSI
-     pexsi_mu                          : 0.5 #    Initial guess for the  chemical potential used by PEXSI
-     pexsi_temperature                 : 1.e-3 #  Temperature used by PEXSI
-     pexsi_tol_charge                  : 1.e-3 #  Charge tolerance used PEXSI
-     pexsi_np_sym_fact                 : 16 #     Number of tasks for the symbolic factorization used by PEXSI
-     pexsi_DeltaE                      : 10.0 #   Upper bound for the spectral radius of S^-1H (in hartree?) used by PEXSI
-     pexsi_do_inertia_count            : yes #    Decides whether PEXSI should use the inertia count at each iteration
-     pexsi_max_iter                    : 10 #     Maximal number of PEXSI iterations
-     pexsi_verbosity                   : 0 #      Verbosity level of the PEXSI solver
+   ntpoly:
+     threshold_density                 : 0. #     threshold for flushing small matrix values of the density matrix.
+     convergence_density               : 1.e-10 # threshold for convergence of ntpoly purification calculation.
+     threshold_overlap                 : 0. #     threshold for flushing small matrix values of the overlap matrix.
+     convergence_overlap               : 1.e-10 # threshold for convergence of ntpoly overlap inverse calculation.
  psolver:
    kernel:
      screening                         : 0 #      Mu screening parameter
@@ -410,7 +409,7 @@
      Coarse PSP                        : 0.0
      Source                            : Hard-Coded
  posinp:
-    #---------------------------------------------- Atomic positions (by default bohr units)
+    #----------------------------------------- Atomic positions (by default angstroem units)
    units                               : angstroem
    positions:
    - O: [0.0, 0.0, 0.0]
@@ -558,7 +557,7 @@
      verbose                           : Yes #    Verbosity switch
      output                            : none #   Quantities to be plotted after the main solver routine
    MPI tasks                           :  1
-   OpenMP threads per MPI task         :  8
+   OpenMP threads per MPI task         :  32
  Poisson Kernel Creation:
    Boundary Conditions                 : Free
    Memory Requirements per MPI task:
@@ -645,6 +644,20 @@
        Minimal                         :  0
        Maximal                         :  0
        Average                         :  0
+ sparse matmul load balancing naive / optimized:  [  1.00,  1.00 ]
+ Main memory requirements for sparse matrix matrix multiplications (in MB):
+   Matrix sequential:
+     Minimal                           :  0
+     Maximal                           :  0
+     Average                           :  0
+   ivectorindex_new:
+     Minimal                           :  0
+     Maximal                           :  0
+     Average                           :  0
+   onedimindices_new:
+     Minimal                           :  0
+     Maximal                           :  0
+     Average                           :  0
   #------------------------------------------------------------ Sparse matrix initialization
  sparse matmul load balancing naive / optimized:  [  1.00,  1.00 ]
  Main memory requirements for sparse matrix matrix multiplications (in MB):
@@ -677,7 +690,11 @@
      segments                          :  10
      non-zero elements                 :  100
      sparsity in %                     :  0.00
-     sparse matrix multiplication initialized:  No
+     sparse matrix multiplication initialized:  Yes
+     sparse matrix multiplication setup:
+       segments                        :  10
+       non-zero elements               :  100
+       sparsity in %                   :  0.00
      taskgroup summary:
        number of taskgroups            :  1
        taskgroups overview:
@@ -732,7 +749,7 @@
      Maxdiff for untranspose           :  0.00000000000000000E+00
  Ion-Ion interaction energy            :  2.43503129477113E+01
   #---------------------------------------------------------------- Ionic Potential Creation
- Total ionic charge                    : -14.000000003529
+ Total ionic charge                    : -14.000000003530
  Poisson Solver:
    BC                                  : Free
    Box                                 :  [  117,  119,  107 ]
@@ -764,7 +781,7 @@
      Molecule was rotated              :  0
      Wrapping/unwrapping               :  0
    Reading Waves Time:
-   -  {Process:  0, Timing:  [  6.213E+01,  1.049E+01 ]}
+   -  {Process:  0, Timing:  [  8.44E+01,  2.696E+00 ]}
    Max deviation from unity in reorthonormalize_coeff:  2.79E-01
    Mean deviation from unity in reorthonormalize_coeff:  1.30E-01
    calculate S^x:
@@ -783,7 +800,7 @@
      BC                                : Free
      Box                               :  [  117,  119,  107 ]
      MPI tasks                         :  1
- trace(KH)                             :  7.992495410681968
+ trace(KH)                             :  7.992495410671995
  CDFT infos:
    N                                   :  8.000000E+000
    Tr(KW)                              :  7.992495E+000
@@ -816,16 +833,16 @@
  - support function optimization: &it_supfun001
    -  { #-------------------------------------------------------------------------- iter: 1
  reset DIIS history:  No, Hamiltonian Applied:  Yes, 
- Components: {Ekin:  1.64409242844E+01, Epot: -1.95462049938E+01, Enl:  1.41659352998E+00}, 
+ Components: {Ekin:  1.64409242844E+01, Epot: -1.95462049939E+01, Enl:  1.41659352998E+00}, 
    Orthoconstraint:  Yes, 
- Tr(H): {Tr(<phi|H|phi>): -2.87811530326E+00, Tr(S^-1<phi|SH|phi>): -2.87811530326E+00, 
+ Tr(H): {Tr(<phi|H|phi>): -2.87811530333E+00, Tr(S^-1<phi|SH|phi>): -2.87811530333E+00, 
                 rel diff:  0.00E+00}, Preconditioning:  Yes, 
- iter:  1, fnrm:  5.59E-01, Omega: {ENERGY: -3.240734820629929E+01}, D: -3.24E+01, 
+ iter:  1, fnrm:  5.59E-01, Omega: {ENERGY: -3.240734820629074E+01}, D: -3.24E+01, 
                                     D best: -3.24E+01, 
                             exit criterion: net number of iterations}
    -  &final_supfun001  { #-------------------------------------------------------- iter: 1
- Components: {Ekin:  1.64409242844E+01, Epot: -1.95462049938E+01, Enl:  1.41659352998E+00}, 
- nit:  1, fnrm:  5.59E-01, Omega: {ENERGY: -3.240734820629929E+01}, D total:  0.00E+00}
+ Components: {Ekin:  1.64409242844E+01, Epot: -1.95462049939E+01, Enl:  1.41659352998E+00}, 
+ nit:  1, fnrm:  5.59E-01, Omega: {ENERGY: -3.240734820629074E+01}, D total:  0.00E+00}
     #=================================================================== kernel optimization
  - kernel optimization: &it_kernel001_000
    -  #--------------------------------------------------------------------- kernel iter: 1
@@ -837,70 +854,70 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.76E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.66E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -2.481503706733668, method: DminSD, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -2.481503706805498, method: DminSD, 
  iter:  1, fnrm:  1.95E-01, eBS:  0.00000000000000000E+00, D: -2.482E+00, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.62E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.63E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -2.484457071580493, method: DminSD, 
- iter:  2, fnrm:  1.93E-01, eBS: -2.48150370673366805E+00, D: -2.953E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -2.484457071652332, method: DminSD, 
+ iter:  2, fnrm:  1.93E-01, eBS: -2.48150370680549770E+00, D: -2.953E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.49E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.60E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -2.487352074508184, method: DminSD, 
- iter:  3, fnrm:  1.91E-01, eBS: -2.48445707158049300E+00, D: -2.895E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -2.487352074580023, method: DminSD, 
+ iter:  3, fnrm:  1.91E-01, eBS: -2.48445707165233198E+00, D: -2.895E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.35E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.57E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -2.490190122477184, method: DminSD, 
- iter:  4, fnrm:  1.89E-01, eBS: -2.48735207450818407E+00, D: -2.838E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -2.490190122549031, method: DminSD, 
+ iter:  4, fnrm:  1.89E-01, eBS: -2.48735207458002305E+00, D: -2.838E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.22E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.54E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -2.492972583343274, method: DminSD, 
- iter:  5, fnrm:  1.87E-01, eBS: -2.49019012247718363E+00, D: -2.782E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -2.492972583415122, method: DminSD, 
+ iter:  5, fnrm:  1.87E-01, eBS: -2.49019012254903149E+00, D: -2.782E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.09E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.51E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -2.495700787006824, method: DminSD, 
- iter:  6, fnrm:  1.85E-01, eBS: -2.49297258334327410E+00, D: -2.728E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -2.495700787078677, method: DminSD, 
+ iter:  6, fnrm:  1.85E-01, eBS: -2.49297258341512240E+00, D: -2.728E-03, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.894680881575484
+       trace(KH)                       : -2.894680881646884
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  4.27E-15
+         Hamiltonian                   :  6.22E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Coefficients available          :  Yes
-     trace(KH)                         :  7.979601891373203
+     trace(KH)                         :  7.979601891364164
      CDFT: [itc:  1, N:  8.00E+00, Tr(KW):  7.9796E+00, Vc:  5.00E-02, energy:  0.0000E+00]
      Poisson Solver:
        BC                              : Free
@@ -914,70 +931,70 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.79E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.77E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -2.082116545749975, method: DminSD, 
- iter:  1, fnrm:  2.02E-01, eBS: -2.89468088157548387E+00, D:  8.126E-01, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -2.082116545822288, method: DminSD, 
+ iter:  1, fnrm:  2.02E-01, eBS: -2.89468088164688409E+00, D:  8.126E-01, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.65E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.74E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -2.085304753729073, method: DminSD, 
- iter:  2, fnrm:  2.00E-01, eBS: -2.08211654574997507E+00, D: -3.188E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -2.085304753801375, method: DminSD, 
+ iter:  2, fnrm:  2.00E-01, eBS: -2.08211654582228833E+00, D: -3.188E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.51E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.71E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -2.088431934107795, method: DminSD, 
- iter:  3, fnrm:  1.98E-01, eBS: -2.08530475372907276E+00, D: -3.127E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -2.088431934180082, method: DminSD, 
+ iter:  3, fnrm:  1.98E-01, eBS: -2.08530475380137492E+00, D: -3.127E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.38E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.68E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -2.091499588581808, method: DminSD, 
- iter:  4, fnrm:  1.96E-01, eBS: -2.08843193410779460E+00, D: -3.068E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -2.091499588654086, method: DminSD, 
+ iter:  4, fnrm:  1.96E-01, eBS: -2.08843193418008211E+00, D: -3.068E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.25E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.65E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -2.094509174102004, method: DminSD, 
- iter:  5, fnrm:  1.94E-01, eBS: -2.09149958858180840E+00, D: -3.010E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -2.09450917417427, method: DminSD, 
+ iter:  5, fnrm:  1.94E-01, eBS: -2.09149958865408570E+00, D: -3.010E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.12E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.62E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -2.097462104364746, method: DminSD, 
- iter:  6, fnrm:  1.93E-01, eBS: -2.09450917410200388E+00, D: -2.953E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -2.097462104436998, method: DminSD, 
+ iter:  6, fnrm:  1.93E-01, eBS: -2.09450917417427007E+00, D: -2.953E-03, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.895167080567935
+       trace(KH)                       : -2.895167080639299
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  4.27E-15
+         Hamiltonian                   :  6.22E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Coefficients available          :  Yes
-     trace(KH)                         :  7.977049762031884
+     trace(KH)                         :  7.977049762023007
      CDFT: [itc:  2, N:  8.00E+00, Tr(KW):  7.9770E+00, Vc:  1.00E-01, energy:  0.0000E+00]
      Poisson Solver:
        BC                              : Free
@@ -991,77 +1008,77 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  7.65E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.40E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -5.675189077667327, method: DminSD, 
- iter:  1, fnrm:  1.83E-01, eBS: -2.89516708056793526E+00, D: -2.780E+00, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -5.675189079354521, method: DminSD, 
+ iter:  1, fnrm:  1.83E-01, eBS: -2.89516708063929906E+00, D: -2.780E+00, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  7.49E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.36E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -5.677780827163779, method: DminSD, 
- iter:  2, fnrm:  1.81E-01, eBS: -5.67518907766732728E+00, D: -2.592E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -5.677780828851521, method: DminSD, 
+ iter:  2, fnrm:  1.81E-01, eBS: -5.67518907935452077E+00, D: -2.592E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  7.33E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.32E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -5.680302813642163, method: DminSD, 
- iter:  3, fnrm:  1.78E-01, eBS: -5.67778082716377863E+00, D: -2.522E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -5.680302815330423, method: DminSD, 
+ iter:  3, fnrm:  1.78E-01, eBS: -5.67778082885152102E+00, D: -2.522E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  7.18E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.28E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -5.682757354165778, method: DminSD, 
- iter:  4, fnrm:  1.76E-01, eBS: -5.68030281364216272E+00, D: -2.455E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -5.68275735585454, method: DminSD, 
+ iter:  4, fnrm:  1.76E-01, eBS: -5.68030281533042292E+00, D: -2.455E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  7.03E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.24E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -5.685146677314417, method: DminSD, 
- iter:  5, fnrm:  1.73E-01, eBS: -5.68275735416577810E+00, D: -2.389E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -5.685146679003656, method: DminSD, 
+ iter:  5, fnrm:  1.73E-01, eBS: -5.68275735585454012E+00, D: -2.389E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.88E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.21E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -5.687472926648693, method: DminSD, 
- iter:  6, fnrm:  1.71E-01, eBS: -5.68514667731441747E+00, D: -2.326E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -5.687472928338386, method: DminSD, 
+ iter:  6, fnrm:  1.71E-01, eBS: -5.68514667900365644E+00, D: -2.326E-03, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.890464068443795
+       trace(KH)                       : -2.890464068513217
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  4.27E-15
+         Hamiltonian                   :  6.22E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Coefficients available          :  Yes
-     trace(KH)                         :  7.999929015676187
+     trace(KH)                         :  7.999929015676122
      CDFT: [itc:  3, N:  8.00E+00, Tr(KW):  7.9999E+00, Vc: -3.50E-01, energy:  0.0000E+00]
      SCF status: {
- Energies: {EH:  5.63072643140E+01, EXC: -7.80477313934E+00, EvXC: -1.02324916026E+01}, 
+ Energies: {EH:  5.63072643140E+01, EXC: -7.80477313932E+00, EvXC: -1.02324916026E+01}, 
   Total charge:  1.499999869316E+01, 
  Poisson Solver: {BC: Free, Box:  [  117,  119,  107 ], MPI tasks:  1}}
      summary: {kernel method: DMIN, mix entity: DENS, mix hist:  0, conv crit:  5.59E-08, 
- iter:  1, delta:  1.24E-07, energy: -3.24196969714860757E+01, D: -3.242E+01, 
+ iter:  1, delta:  1.24E-07, energy: -3.24196969714756236E+01, D: -3.242E+01, 
           Tr(KW):  7.999929015676E+00}
    -  #--------------------------------------------------------------------- kernel iter: 2
      Kernel update:
@@ -1072,82 +1089,82 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.49E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.13E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -5.66389252454967, method: DminSD, 
- iter:  1, fnrm:  1.66E-01, eBS: -2.89046406844379522E+00, D: -2.773E+00, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -5.663892526236893, method: DminSD, 
+ iter:  1, fnrm:  1.66E-01, eBS: -2.89046406851321747E+00, D: -2.773E+00, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.35E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.10E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -5.666031578296045, method: DminSD, 
- iter:  2, fnrm:  1.64E-01, eBS: -5.66389252454967007E+00, D: -2.139E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -5.666031579983692, method: DminSD, 
+ iter:  2, fnrm:  1.64E-01, eBS: -5.66389252623689288E+00, D: -2.139E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.22E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.07E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -5.668115632292282, method: DminSD, 
- iter:  3, fnrm:  1.62E-01, eBS: -5.66603157829604509E+00, D: -2.084E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -5.668115633980339, method: DminSD, 
+ iter:  3, fnrm:  1.62E-01, eBS: -5.66603157998369156E+00, D: -2.084E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.09E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.04E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -5.670146454950777, method: DminSD, 
- iter:  4, fnrm:  1.60E-01, eBS: -5.66811563229228188E+00, D: -2.031E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -5.670146456639235, method: DminSD, 
+ iter:  4, fnrm:  1.60E-01, eBS: -5.66811563398033869E+00, D: -2.031E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  5.96E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.01E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -5.672125747397918, method: DminSD, 
- iter:  5, fnrm:  1.58E-01, eBS: -5.67014645495077652E+00, D: -1.979E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -5.672125749086756, method: DminSD, 
+ iter:  5, fnrm:  1.58E-01, eBS: -5.67014645663923478E+00, D: -1.979E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  5.83E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  9.84E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -5.674055146208588, method: DminSD, 
- iter:  6, fnrm:  1.56E-01, eBS: -5.67212574739791808E+00, D: -1.929E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -5.674055147897799, method: DminSD, 
+ iter:  6, fnrm:  1.56E-01, eBS: -5.67212574908675649E+00, D: -1.929E-03, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.8746979900836
+       trace(KH)                       : -2.874697990147953
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  4.61E-15
+         Hamiltonian                   :  4.11E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.389E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  8.006645553814154
+     trace(KH)                         :  8.006645553823326
      CDFT: [itc:  1, N:  8.00E+00, Tr(KW):  8.0066E+00, Vc: -3.50E-01, energy: -3.2420E+01]
      alpha                             :  0.11
-     energydiff                        : -9.8408006575070317E-003
+     energydiff                        : -9.8408006554251415E-003
      SCF status: {
  Energies: {Ekin:  1.64409242844E+01, Epot: -1.95298348411E+01, Enl:  1.41659352998E+00, 
-              EH:  5.63342151659E+01,  EXC: -7.80894970146E+00, EvXC: -1.02380121376E+01}, 
+              EH:  5.63342151658E+01,  EXC: -7.80894970145E+00, EvXC: -1.02380121375E+01}, 
     Total charge:  1.499999869195E+01, 
  Poisson Solver: {BC: Free, Box:  [  117,  119,  107 ], MPI tasks:  1}}
      summary: {kernel method: DMIN, mix entity: DENS, mix hist:  0, conv crit:  5.59E-08, 
- iter:  2, delta:  1.73E-07, energy: -3.24295377721435827E+01, D: -9.841E-03, 
-          Tr(KW):  8.006645553814E+00}
+ iter:  2, delta:  1.73E-07, energy: -3.24295377721310487E+01, D: -9.841E-03, 
+          Tr(KW):  8.006645553823E+00}
    -  #--------------------------------------------------------------------- kernel iter: 3
      Kernel update:
        Hamiltonian application required:  Yes
@@ -1157,71 +1174,71 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  5.42E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  9.06E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -5.641207275483618, method: DminSD, 
- iter:  1, fnrm:  1.50E-01, eBS: -2.87469799008360027E+00, D: -2.767E+00, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -5.641207277169334, method: DminSD, 
+ iter:  1, fnrm:  1.50E-01, eBS: -2.87469799014795324E+00, D: -2.767E+00, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  5.30E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  8.82E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -5.64296144703567, method: DminSD, 
- iter:  2, fnrm:  1.49E-01, eBS: -5.64120727548361778E+00, D: -1.754E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -5.642961448721739, method: DminSD, 
+ iter:  2, fnrm:  1.49E-01, eBS: -5.64120727716933423E+00, D: -1.754E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  5.19E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  8.59E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -5.644672788647796, method: DminSD, 
- iter:  3, fnrm:  1.47E-01, eBS: -5.64296144703567037E+00, D: -1.711E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -5.644672790334207, method: DminSD, 
+ iter:  3, fnrm:  1.47E-01, eBS: -5.64296144872173855E+00, D: -1.711E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  5.08E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  8.37E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -5.646342623313023, method: DminSD, 
- iter:  4, fnrm:  1.45E-01, eBS: -5.64467278864779587E+00, D: -1.670E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -5.646342624999756, method: DminSD, 
+ iter:  4, fnrm:  1.45E-01, eBS: -5.64467279033420688E+00, D: -1.670E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.98E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  8.15E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -5.647972224314601, method: DminSD, 
- iter:  5, fnrm:  1.43E-01, eBS: -5.64634262331302317E+00, D: -1.630E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -5.647972226001656, method: DminSD, 
+ iter:  5, fnrm:  1.43E-01, eBS: -5.64634262499975570E+00, D: -1.630E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.87E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  7.94E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -5.649562817293062, method: DminSD, 
- iter:  6, fnrm:  1.41E-01, eBS: -5.64797222431460089E+00, D: -1.591E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -5.649562818980415, method: DminSD, 
+ iter:  6, fnrm:  1.41E-01, eBS: -5.64797222600165583E+00, D: -1.591E-03, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.848047788346362
+       trace(KH)                       : -2.848047788404613
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  3.77E-15
+         Hamiltonian                   :  3.33E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.363E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  8.01281744324093
+     trace(KH)                         :  8.012817443258664
      CDFT: [itc:  1, N:  8.00E+00, Tr(KW):  8.0128E+00, Vc: -3.50E-01, energy: -3.2430E+01]
      Poisson Solver:
        BC                              : Free
@@ -1235,71 +1252,71 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  8.48E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.73E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -8.503132564349201, method: DminSD, 
- iter:  1, fnrm:  2.17E-01, eBS: -2.84804778834636174E+00, D: -5.655E+00, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -8.503132567669162, method: DminSD, 
+ iter:  1, fnrm:  2.17E-01, eBS: -2.84804778840461292E+00, D: -5.655E+00, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  8.34E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.68E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -8.506776208717813, method: DminSD, 
- iter:  2, fnrm:  2.14E-01, eBS: -8.50313256434920106E+00, D: -3.644E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -8.506776212040693, method: DminSD, 
+ iter:  2, fnrm:  2.14E-01, eBS: -8.50313256766916226E+00, D: -3.644E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  8.19E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.63E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -8.510321636018311, method: DminSD, 
- iter:  3, fnrm:  2.11E-01, eBS: -8.50677620871781315E+00, D: -3.545E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -8.510321639344026, method: DminSD, 
+ iter:  3, fnrm:  2.11E-01, eBS: -8.50677621204069290E+00, D: -3.545E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  8.05E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.59E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -8.513773011899936, method: DminSD, 
- iter:  4, fnrm:  2.08E-01, eBS: -8.51032163601831115E+00, D: -3.451E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -8.513773015228413, method: DminSD, 
+ iter:  4, fnrm:  2.08E-01, eBS: -8.51032163934402597E+00, D: -3.451E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  7.91E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.55E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -8.517134294098934, method: DminSD, 
- iter:  5, fnrm:  2.06E-01, eBS: -8.51377301189993574E+00, D: -3.361E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -8.517134297430099, method: DminSD, 
+ iter:  5, fnrm:  2.06E-01, eBS: -8.51377301522841279E+00, D: -3.361E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  7.78E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.51E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -8.520409242848601, method: DminSD, 
- iter:  6, fnrm:  2.03E-01, eBS: -8.51713429409893408E+00, D: -3.275E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -8.520409246182403, method: DminSD, 
+ iter:  6, fnrm:  2.03E-01, eBS: -8.51713429743009875E+00, D: -3.275E-03, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.904695491798414
+       trace(KH)                       : -2.904695491859915
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  4.22E-15
+         Hamiltonian                   :  6.27E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.384E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  8.030956221138124
+     trace(KH)                         :  8.030956221165511
      CDFT: [itc:  2, N:  8.00E+00, Tr(KW):  8.0310E+00, Vc: -6.99E-01, energy: -3.2430E+01]
      Poisson Solver:
        BC                              : Free
@@ -1313,81 +1330,81 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  5.19E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.09E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -3.723899534124894, method: DminSD, 
- iter:  1, fnrm:  1.58E-01, eBS: -2.90469549179841380E+00, D: -8.192E-01, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -3.723899532985127, method: DminSD, 
+ iter:  1, fnrm:  1.58E-01, eBS: -2.90469549185991482E+00, D: -8.192E-01, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  5.08E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.07E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -3.725844202766053, method: DminSD, 
- iter:  2, fnrm:  1.56E-01, eBS: -3.72389953412489394E+00, D: -1.945E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -3.725844201626696, method: DminSD, 
+ iter:  2, fnrm:  1.56E-01, eBS: -3.72389953298512655E+00, D: -1.945E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.97E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.05E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -3.727748448524457, method: DminSD, 
- iter:  3, fnrm:  1.55E-01, eBS: -3.72584420276605321E+00, D: -1.904E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -3.727748447385502, method: DminSD, 
+ iter:  3, fnrm:  1.55E-01, eBS: -3.72584420162669616E+00, D: -1.904E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.87E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.03E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -3.729613232015099, method: DminSD, 
- iter:  4, fnrm:  1.53E-01, eBS: -3.72774844852445675E+00, D: -1.865E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -3.729613230876544, method: DminSD, 
+ iter:  4, fnrm:  1.53E-01, eBS: -3.72774844738550204E+00, D: -1.865E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.76E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.01E-06, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -3.731439488210048, method: DminSD, 
- iter:  5, fnrm:  1.51E-01, eBS: -3.72961323201509920E+00, D: -1.826E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -3.731439487071889, method: DminSD, 
+ iter:  5, fnrm:  1.51E-01, eBS: -3.72961323087654373E+00, D: -1.826E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.66E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  9.86E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -3.733228127166964, method: DminSD, 
- iter:  6, fnrm:  1.50E-01, eBS: -3.73143948821004834E+00, D: -1.789E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -3.733228126029194, method: DminSD, 
+ iter:  6, fnrm:  1.50E-01, eBS: -3.73143948707188899E+00, D: -1.789E-03, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.912715063578243
+       trace(KH)                       : -2.912715063647751
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  4.16E-15
+         Hamiltonian                   :  6.27E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.376E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  7.999544199143925
+     trace(KH)                         :  7.999544199144189
      CDFT: [itc:  3, N:  8.00E+00, Tr(KW):  7.9995E+00, Vc: -1.03E-01, energy: -3.2430E+01]
      alpha                             :  0.11
-     energydiff                        : -1.2410194476935033E-002
+     energydiff                        : -1.2410194479116399E-002
      SCF status: {
- Energies: {Ekin:  1.64409242844E+01, Epot: -1.95462049938E+01, Enl:  1.41659352998E+00, 
-              EH:  5.63072643140E+01,  EXC: -7.80477313934E+00, EvXC: -1.02324916026E+01}, 
+ Energies: {Ekin:  1.64409242844E+01, Epot: -1.95462049939E+01, Enl:  1.41659352998E+00, 
+              EH:  5.63072643140E+01,  EXC: -7.80477313932E+00, EvXC: -1.02324916026E+01}, 
     Total charge:  1.499999869099E+01, 
  Poisson Solver: {BC: Free, Box:  [  117,  119,  107 ], MPI tasks:  1}}
      summary: {kernel method: DMIN, mix entity: DENS, mix hist:  0, conv crit:  5.59E-08, 
- iter:  3, delta:  2.01E-07, energy: -3.24419479666205177E+01, D: -1.241E-02, 
+ iter:  3, delta:  2.01E-07, energy: -3.24419479666101651E+01, D: -1.241E-02, 
           Tr(KW):  7.999544199144E+00}
    -  #--------------------------------------------------------------------- kernel iter: 4
      Kernel update:
@@ -1398,82 +1415,82 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  3.73E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  8.13E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -3.638839397326491, method: DminSD, 
- iter:  1, fnrm:  1.37E-01, eBS: -2.91271506357824261E+00, D: -7.261E-01, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -3.638839396181489, method: DminSD, 
+ iter:  1, fnrm:  1.37E-01, eBS: -2.91271506364775101E+00, D: -7.261E-01, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  3.65E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  7.97E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -3.640303570642792, method: DminSD, 
- iter:  2, fnrm:  1.36E-01, eBS: -3.63883939732649075E+00, D: -1.464E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -3.640303569498155, method: DminSD, 
+ iter:  2, fnrm:  1.36E-01, eBS: -3.63883939618148888E+00, D: -1.464E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  3.58E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  7.82E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -3.641739412719057, method: DminSD, 
- iter:  3, fnrm:  1.34E-01, eBS: -3.64030357064279197E+00, D: -1.436E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -3.641739411574777, method: DminSD, 
+ iter:  3, fnrm:  1.34E-01, eBS: -3.64030356949815515E+00, D: -1.436E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  3.50E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  7.67E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -3.643147556506415, method: DminSD, 
- iter:  4, fnrm:  1.33E-01, eBS: -3.64173941271905743E+00, D: -1.408E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -3.643147555362498, method: DminSD, 
+ iter:  4, fnrm:  1.33E-01, eBS: -3.64173941157477721E+00, D: -1.408E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  3.43E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  7.52E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -3.644528618555512, method: DminSD, 
- iter:  5, fnrm:  1.32E-01, eBS: -3.64314755650641509E+00, D: -1.381E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -3.644528617411946, method: DminSD, 
+ iter:  5, fnrm:  1.32E-01, eBS: -3.64314755536249812E+00, D: -1.381E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  3.36E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  7.38E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -3.645883199497144, method: DminSD, 
- iter:  6, fnrm:  1.30E-01, eBS: -3.64452861855551191E+00, D: -1.355E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -3.645883198353923, method: DminSD, 
+ iter:  6, fnrm:  1.30E-01, eBS: -3.64452861741194623E+00, D: -1.355E-03, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.826028065725088
+       trace(KH)                       : -2.826028065789062
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  3.00E-15
+         Hamiltonian                   :  6.55E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.329E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  7.993129750816515
+     trace(KH)                         :  7.993129750808156
      CDFT: [itc:  1, N:  8.00E+00, Tr(KW):  7.9931E+00, Vc: -1.03E-01, energy: -3.2442E+01]
      alpha                             :  0.11
-     energydiff                        : -7.5377967268153157E-003
+     energydiff                        : -7.5377967288119407E-003
      SCF status: {
- Energies: {Ekin:  1.64409242844E+01, Epot: -1.94853727899E+01, Enl:  1.41659352998E+00, 
-              EH:  5.64065304929E+01,  EXC: -7.82043580582E+00, EvXC: -1.02531956534E+01}, 
+ Energies: {Ekin:  1.64409242844E+01, Epot: -1.94853727900E+01, Enl:  1.41659352998E+00, 
+              EH:  5.64065304929E+01,  EXC: -7.82043580580E+00, EvXC: -1.02531956534E+01}, 
     Total charge:  1.499999869042E+01, 
  Poisson Solver: {BC: Free, Box:  [  117,  119,  107 ], MPI tasks:  1}}
      summary: {kernel method: DMIN, mix entity: DENS, mix hist:  0, conv crit:  5.59E-08, 
- iter:  4, delta:  1.99E-07, energy: -3.24494857633473330E+01, D: -7.538E-03, 
-          Tr(KW):  7.993129750817E+00}
+ iter:  4, delta:  1.99E-07, energy: -3.24494857633389771E+01, D: -7.538E-03, 
+          Tr(KW):  7.993129750808E+00}
    -  #--------------------------------------------------------------------- kernel iter: 5
      Kernel update:
        Hamiltonian application required:  Yes
@@ -1483,71 +1500,71 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  3.01E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  6.69E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -3.616819969662246, method: DminSD, 
- iter:  1, fnrm:  1.25E-01, eBS: -2.82602806572508847E+00, D: -7.908E-01, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -3.616819968520293, method: DminSD, 
+ iter:  1, fnrm:  1.25E-01, eBS: -2.82602806578906218E+00, D: -7.908E-01, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  2.94E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  6.56E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -3.618033378287333, method: DminSD, 
- iter:  2, fnrm:  1.23E-01, eBS: -3.61681996966224606E+00, D: -1.213E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -3.618033377145681, method: DminSD, 
+ iter:  2, fnrm:  1.23E-01, eBS: -3.61681996852029286E+00, D: -1.213E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  2.89E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  6.44E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -3.619224218260348, method: DminSD, 
- iter:  3, fnrm:  1.22E-01, eBS: -3.61803337828733307E+00, D: -1.191E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -3.619224217119003, method: DminSD, 
+ iter:  3, fnrm:  1.22E-01, eBS: -3.61803337714568096E+00, D: -1.191E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  2.83E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  6.32E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -3.620392973517978, method: DminSD, 
- iter:  4, fnrm:  1.21E-01, eBS: -3.61922421826034846E+00, D: -1.169E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -3.620392972376936, method: DminSD, 
+ iter:  4, fnrm:  1.21E-01, eBS: -3.61922421711900277E+00, D: -1.169E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  2.77E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  6.21E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -3.621540115850968, method: DminSD, 
- iter:  5, fnrm:  1.20E-01, eBS: -3.62039297351797806E+00, D: -1.147E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -3.621540114710226, method: DminSD, 
+ iter:  5, fnrm:  1.20E-01, eBS: -3.62039297237693569E+00, D: -1.147E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  2.71E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  6.09E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -3.622666105257818, method: DminSD, 
- iter:  6, fnrm:  1.19E-01, eBS: -3.62154011585096836E+00, D: -1.126E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -3.622666104117364, method: DminSD, 
+ iter:  6, fnrm:  1.19E-01, eBS: -3.62154011471022574E+00, D: -1.126E-03, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.803422401350117
+       trace(KH)                       : -2.80342240141679
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  4.22E-15
+         Hamiltonian                   :  2.66E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.301E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  7.987168651058774
+     trace(KH)                         :  7.987168651042308
      CDFT: [itc:  1, N:  8.00E+00, Tr(KW):  7.9872E+00, Vc: -1.03E-01, energy: -3.2449E+01]
      Poisson Solver:
        BC                              : Free
@@ -1561,82 +1578,82 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.28E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  7.70E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.563756237886555, method: DminSD, 
- iter:  1, fnrm:  1.34E-01, eBS: -2.80342240135011700E+00, D: -1.760E+00, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.56375623554394, method: DminSD, 
+ iter:  1, fnrm:  1.34E-01, eBS: -2.80342240141679033E+00, D: -1.760E+00, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.18E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  7.52E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.565154649409203, method: DminSD, 
- iter:  2, fnrm:  1.33E-01, eBS: -4.56375623788655549E+00, D: -1.398E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.565154647066731, method: DminSD, 
+ iter:  2, fnrm:  1.33E-01, eBS: -4.56375623554394050E+00, D: -1.398E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.09E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  7.35E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.566522192150138, method: DminSD, 
- iter:  3, fnrm:  1.31E-01, eBS: -4.56515464940920346E+00, D: -1.368E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.566522189807819, method: DminSD, 
+ iter:  3, fnrm:  1.31E-01, eBS: -4.56515464706673058E+00, D: -1.368E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.00E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  7.18E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.567859662731713, method: DminSD, 
- iter:  4, fnrm:  1.30E-01, eBS: -4.56652219215013755E+00, D: -1.337E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.567859660389546, method: DminSD, 
+ iter:  4, fnrm:  1.30E-01, eBS: -4.56652218980781921E+00, D: -1.337E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  3.91E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  7.01E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.569167833575532, method: DminSD, 
- iter:  5, fnrm:  1.28E-01, eBS: -4.56785966273171340E+00, D: -1.308E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.569167831233526, method: DminSD, 
+ iter:  5, fnrm:  1.28E-01, eBS: -4.56785966038954605E+00, D: -1.308E-03, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  3.83E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  6.85E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.570447453736118, method: DminSD, 
- iter:  6, fnrm:  1.27E-01, eBS: -4.56916783357553236E+00, D: -1.280E-03, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.570447451394278, method: DminSD, 
+ iter:  6, fnrm:  1.27E-01, eBS: -4.56916783123352577E+00, D: -1.280E-03, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.930987485758466
+       trace(KH)                       : -2.930987485834029
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  4.16E-15
+         Hamiltonian                   :  6.27E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.344E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  7.991909610313114
+     trace(KH)                         :  7.99190961028827
      CDFT: [itc:  2, N:  8.00E+00, Tr(KW):  7.9919E+00, Vc: -2.05E-01, energy: -3.2449E+01]
      alpha                             :  0.11
-     energydiff                        : -1.0734625453402202E-002
+     energydiff                        : -1.0734625457459401E-002
      SCF status: {
- Energies: {Ekin:  1.64409242844E+01, Epot: -1.95462049938E+01, Enl:  1.41659352998E+00, 
-              EH:  5.63072643140E+01,  EXC: -7.80477313934E+00, EvXC: -1.02324916026E+01}, 
+ Energies: {Ekin:  1.64409242844E+01, Epot: -1.95462049939E+01, Enl:  1.41659352998E+00, 
+              EH:  5.63072643140E+01,  EXC: -7.80477313932E+00, EvXC: -1.02324916026E+01}, 
     Total charge:  1.499999868973E+01, 
  Poisson Solver: {BC: Free, Box:  [  117,  119,  107 ], MPI tasks:  1}}
      summary: {kernel method: DMIN, mix entity: DENS, mix hist:  0, conv crit:  5.59E-08, 
- iter:  5, delta:  1.94E-07, energy: -3.24602203888007352E+01, D: -1.073E-02, 
-          Tr(KW):  7.991909610313E+00}
+ iter:  5, delta:  1.94E-07, energy: -3.24602203887964365E+01, D: -1.073E-02, 
+          Tr(KW):  7.991909610288E+00}
    -  #--------------------------------------------------------------------- kernel iter: 6
      Kernel update:
        Hamiltonian application required:  Yes
@@ -1646,82 +1663,82 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  2.58E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  4.61E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.414718114678965, method: DminSD, 
- iter:  1, fnrm:  1.07E-01, eBS: -2.93098748575846590E+00, D: -1.484E+00, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.414718112333235, method: DminSD, 
+ iter:  1, fnrm:  1.07E-01, eBS: -2.93098748583402946E+00, D: -1.484E+00, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  2.53E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  4.51E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.415615580763244, method: DminSD, 
- iter:  2, fnrm:  1.06E-01, eBS: -4.41471811467896469E+00, D: -8.975E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.415615578417536, method: DminSD, 
+ iter:  2, fnrm:  1.06E-01, eBS: -4.41471811233323486E+00, D: -8.975E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  2.48E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  4.42E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.416495588788374, method: DminSD, 
- iter:  3, fnrm:  1.05E-01, eBS: -4.41561558076324356E+00, D: -8.800E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.416495586442684, method: DminSD, 
+ iter:  3, fnrm:  1.05E-01, eBS: -4.41561557841753594E+00, D: -8.800E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  2.43E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  4.33E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.417358541875659, method: DminSD, 
- iter:  4, fnrm:  1.04E-01, eBS: -4.41649558878837389E+00, D: -8.630E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.417358539529998, method: DminSD, 
+ iter:  4, fnrm:  1.04E-01, eBS: -4.41649558644268403E+00, D: -8.630E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  2.38E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  4.24E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.418204831607234, method: DminSD, 
- iter:  5, fnrm:  1.03E-01, eBS: -4.41735854187565913E+00, D: -8.463E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.418204829261606, method: DminSD, 
+ iter:  5, fnrm:  1.03E-01, eBS: -4.41735853952999769E+00, D: -8.463E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  2.33E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  4.16E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.419034838429653, method: DminSD, 
- iter:  6, fnrm:  1.02E-01, eBS: -4.41820483160723398E+00, D: -8.300E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.419034836084068, method: DminSD, 
+ iter:  6, fnrm:  1.02E-01, eBS: -4.41820482926160629E+00, D: -8.300E-04, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.779612498997375
+       trace(KH)                       : -2.779612499072343
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  4.55E-15
+         Hamiltonian                   :  2.19E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.278E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  7.991726181660218
+     trace(KH)                         :  7.991726181619744
      CDFT: [itc:  1, N:  8.00E+00, Tr(KW):  7.9917E+00, Vc: -2.05E-01, energy: -3.2460E+01]
      alpha                             :  0.11
-     energydiff                        : -1.0594806652122202E-003
+     energydiff                        : -1.0594806678341229E-003
      SCF status: {
- Energies: {Ekin:  1.64409242844E+01, Epot: -1.94466560436E+01, Enl:  1.41659352998E+00, 
-              EH:  5.64680117735E+01,  EXC: -7.83059186648E+00, EvXC: -1.02666233218E+01}, 
+ Energies: {Ekin:  1.64409242844E+01, Epot: -1.94466560437E+01, Enl:  1.41659352998E+00, 
+              EH:  5.64680117734E+01,  EXC: -7.83059186647E+00, EvXC: -1.02666233218E+01}, 
     Total charge:  1.499999868948E+01, 
  Poisson Solver: {BC: Free, Box:  [  117,  119,  107 ], MPI tasks:  1}}
      summary: {kernel method: DMIN, mix entity: DENS, mix hist:  0, conv crit:  5.59E-08, 
- iter:  6, delta:  1.66E-07, energy: -3.24612798694659475E+01, D: -1.059E-03, 
-          Tr(KW):  7.991726181660E+00}
+ iter:  6, delta:  1.66E-07, energy: -3.24612798694642706E+01, D: -1.059E-03, 
+          Tr(KW):  7.991726181620E+00}
    -  #--------------------------------------------------------------------- kernel iter: 7
      Kernel update:
        Hamiltonian application required:  Yes
@@ -1731,82 +1748,82 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  2.12E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  3.79E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.396410084557364, method: DminSD, 
- iter:  1, fnrm:  9.83E-02, eBS: -2.77961249899737517E+00, D: -1.617E+00, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.396410082215653, method: DminSD, 
+ iter:  1, fnrm:  9.83E-02, eBS: -2.77961249907234276E+00, D: -1.617E+00, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  2.08E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  3.71E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.397164636110078, method: DminSD, 
- iter:  2, fnrm:  9.73E-02, eBS: -4.39641008455736415E+00, D: -7.546E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.397164633768376, method: DminSD, 
+ iter:  2, fnrm:  9.73E-02, eBS: -4.39641008221565333E+00, D: -7.546E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  2.04E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  3.64E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.397905130353375, method: DminSD, 
- iter:  3, fnrm:  9.64E-02, eBS: -4.39716463611007846E+00, D: -7.405E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.397905128011671, method: DminSD, 
+ iter:  3, fnrm:  9.64E-02, eBS: -4.39716463376837563E+00, D: -7.405E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  2.00E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  3.57E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.398631874849846, method: DminSD, 
- iter:  4, fnrm:  9.55E-02, eBS: -4.39790513035337494E+00, D: -7.267E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.398631872508161, method: DminSD, 
+ iter:  4, fnrm:  9.55E-02, eBS: -4.39790512801167122E+00, D: -7.267E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.96E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  3.50E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.399345168813422, method: DminSD, 
- iter:  5, fnrm:  9.46E-02, eBS: -4.39863187484984586E+00, D: -7.133E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.399345166471745, method: DminSD, 
+ iter:  5, fnrm:  9.46E-02, eBS: -4.39863187250816079E+00, D: -7.133E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.92E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  3.43E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.400045303391945, method: DminSD, 
- iter:  6, fnrm:  9.38E-02, eBS: -4.39934516881342219E+00, D: -7.001E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.400045301050284, method: DminSD, 
+ iter:  6, fnrm:  9.38E-02, eBS: -4.39934516647174512E+00, D: -7.001E-04, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.76064104775702
+       trace(KH)                       : -2.760641047838875
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  3.39E-15
+         Hamiltonian                   :  2.66E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.259E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  7.991638028197078
+     trace(KH)                         :  7.991638028142029
      CDFT: [itc:  1, N:  8.00E+00, Tr(KW):  7.9916E+00, Vc: -2.05E-01, energy: -3.2461E+01]
      alpha                             :  0.11
-     energydiff                        : -4.1368708454285752E-003
+     energydiff                        : -4.1368708481215322E-003
      SCF status: {
- Energies: {Ekin:  1.64409242844E+01, Epot: -1.94315629077E+01, Enl:  1.41659352998E+00, 
-              EH:  5.64924289489E+01,  EXC: -7.83465115987E+00, EvXC: -1.02719914685E+01}, 
+ Energies: {Ekin:  1.64409242844E+01, Epot: -1.94315629078E+01, Enl:  1.41659352998E+00, 
+              EH:  5.64924289488E+01,  EXC: -7.83465115985E+00, EvXC: -1.02719914684E+01}, 
     Total charge:  1.499999868935E+01, 
  Poisson Solver: {BC: Free, Box:  [  117,  119,  107 ], MPI tasks:  1}}
      summary: {kernel method: DMIN, mix entity: DENS, mix hist:  0, conv crit:  5.59E-08, 
- iter:  7, delta:  1.44E-07, energy: -3.24654167403113760E+01, D: -4.137E-03, 
-          Tr(KW):  7.991638028197E+00}
+ iter:  7, delta:  1.44E-07, energy: -3.24654167403123921E+01, D: -4.137E-03, 
+          Tr(KW):  7.991638028142E+00}
    -  #--------------------------------------------------------------------- kernel iter: 8
      Kernel update:
        Hamiltonian application required:  Yes
@@ -1816,82 +1833,82 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.76E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  3.17E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.381704668644566, method: DminSD, 
- iter:  1, fnrm:  9.07E-02, eBS: -2.76064104775701979E+00, D: -1.621E+00, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.381704666306842, method: DminSD, 
+ iter:  1, fnrm:  9.07E-02, eBS: -2.76064104783887521E+00, D: -1.621E+00, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.73E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  3.11E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.382348002800479, method: DminSD, 
- iter:  2, fnrm:  8.99E-02, eBS: -4.38170466864456554E+00, D: -6.433E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.382348000462738, method: DminSD, 
+ iter:  2, fnrm:  8.99E-02, eBS: -4.38170466630684174E+00, D: -6.433E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.69E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  3.05E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.382979809119044, method: DminSD, 
- iter:  3, fnrm:  8.91E-02, eBS: -4.38234800280047931E+00, D: -6.318E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.3829798067813, method: DminSD, 
+ iter:  3, fnrm:  8.91E-02, eBS: -4.38234800046273776E+00, D: -6.318E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.66E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  2.99E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.383600326897879, method: DminSD, 
- iter:  4, fnrm:  8.83E-02, eBS: -4.38297980911904350E+00, D: -6.205E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.383600324560129, method: DminSD, 
+ iter:  4, fnrm:  8.83E-02, eBS: -4.38297980678130017E+00, D: -6.205E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.62E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  2.94E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.384209789311983, method: DminSD, 
- iter:  5, fnrm:  8.75E-02, eBS: -4.38360032689787893E+00, D: -6.095E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.384209786974227, method: DminSD, 
+ iter:  5, fnrm:  8.75E-02, eBS: -4.38360032456012938E+00, D: -6.095E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.59E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  2.88E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.384808423611899, method: DminSD, 
- iter:  6, fnrm:  8.67E-02, eBS: -4.38420978931198313E+00, D: -5.986E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.38480842127414, method: DminSD, 
+ iter:  6, fnrm:  8.67E-02, eBS: -4.38420978697422736E+00, D: -5.986E-04, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.745407325990198
+       trace(KH)                       : -2.74540732607874
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  6.05E-15
+         Hamiltonian                   :  4.33E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.243E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  7.991622633764323
+     trace(KH)                         :  7.99162263369568
      CDFT: [itc:  1, N:  8.00E+00, Tr(KW):  7.9916E+00, Vc: -2.05E-01, energy: -3.2465E+01]
      alpha                             :  0.11
-     energydiff                        : -3.5642038270538023E-003
+     energydiff                        : -3.5642038298391299E-003
      SCF status: {
  Energies: {Ekin:  1.64409242844E+01, Epot: -1.94194033734E+01, Enl:  1.41659352998E+00, 
-              EH:  5.65122944490E+01,  EXC: -7.83795944523E+00, EvXC: -1.02763673284E+01}, 
-    Total charge:  1.499999868933E+01, 
+              EH:  5.65122944489E+01,  EXC: -7.83795944522E+00, EvXC: -1.02763673283E+01}, 
+    Total charge:  1.499999868934E+01, 
  Poisson Solver: {BC: Free, Box:  [  117,  119,  107 ], MPI tasks:  1}}
      summary: {kernel method: DMIN, mix entity: DENS, mix hist:  0, conv crit:  5.59E-08, 
- iter:  8, delta:  1.27E-07, energy: -3.24689809441384298E+01, D: -3.564E-03, 
-          Tr(KW):  7.991622633764E+00}
+ iter:  8, delta:  1.27E-07, energy: -3.24689809441422312E+01, D: -3.564E-03, 
+          Tr(KW):  7.991622633696E+00}
    -  #--------------------------------------------------------------------- kernel iter: 9
      Kernel update:
        Hamiltonian application required:  Yes
@@ -1901,82 +1918,82 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.47E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  2.68E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.369964017598417, method: DminSD, 
- iter:  1, fnrm:  8.42E-02, eBS: -2.74540732599019766E+00, D: -1.625E+00, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.369964015264217, method: DminSD, 
+ iter:  1, fnrm:  8.42E-02, eBS: -2.74540732607874016E+00, D: -1.625E+00, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.45E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  2.64E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.370518952568645, method: DminSD, 
- iter:  2, fnrm:  8.35E-02, eBS: -4.36996401759841735E+00, D: -5.549E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.370518950234427, method: DminSD, 
+ iter:  2, fnrm:  8.35E-02, eBS: -4.36996401526421696E+00, D: -5.549E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.42E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  2.59E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.371064279479685, method: DminSD, 
- iter:  3, fnrm:  8.27E-02, eBS: -4.37051895256864498E+00, D: -5.453E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.37106427714544, method: DminSD, 
+ iter:  3, fnrm:  8.27E-02, eBS: -4.37051895023442682E+00, D: -5.453E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.39E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  2.54E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.371600188177599, method: DminSD, 
- iter:  4, fnrm:  8.20E-02, eBS: -4.37106427947968523E+00, D: -5.359E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.371600185843337, method: DminSD, 
+ iter:  4, fnrm:  8.20E-02, eBS: -4.37106427714543955E+00, D: -5.359E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.36E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  2.50E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.372126863944146, method: DminSD, 
- iter:  5, fnrm:  8.13E-02, eBS: -4.37160018817759877E+00, D: -5.267E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.372126861609875, method: DminSD, 
+ iter:  5, fnrm:  8.13E-02, eBS: -4.37160018584333709E+00, D: -5.267E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.34E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  2.45E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.372644487636513, method: DminSD, 
- iter:  6, fnrm:  8.06E-02, eBS: -4.37212686394414618E+00, D: -5.176E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.372644485302223, method: DminSD, 
+ iter:  6, fnrm:  8.06E-02, eBS: -4.37212686160987474E+00, D: -5.176E-04, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.733234725613017
+       trace(KH)                       : -2.733234725707635
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  3.55E-15
+         Hamiltonian                   :  4.77E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.229E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  7.991664870303992
+     trace(KH)                         :  7.991664870222697
      CDFT: [itc:  1, N:  8.00E+00, Tr(KW):  7.9917E+00, Vc: -2.05E-01, energy: -3.2469E+01]
      alpha                             :  0.11
-     energydiff                        : -3.0961242919929077E-003
+     energydiff                        : -3.0961242944229639E-003
      SCF status: {
  Energies: {Ekin:  1.64409242844E+01, Epot: -1.94096021141E+01, Enl:  1.41659352998E+00, 
-              EH:  5.65284335441E+01,  EXC: -7.84065409201E+00, EvXC: -1.02799323456E+01}, 
+              EH:  5.65284335440E+01,  EXC: -7.84065409199E+00, EvXC: -1.02799323456E+01}, 
     Total charge:  1.499999868940E+01, 
  Poisson Solver: {BC: Free, Box:  [  117,  119,  107 ], MPI tasks:  1}}
      summary: {kernel method: DMIN, mix entity: DENS, mix hist:  0, conv crit:  5.59E-08, 
- iter:  9, delta:  1.13E-07, energy: -3.24720770684304227E+01, D: -3.096E-03, 
-          Tr(KW):  7.991664870304E+00}
+ iter:  9, delta:  1.13E-07, energy: -3.24720770684366542E+01, D: -3.096E-03, 
+          Tr(KW):  7.991664870223E+00}
    -  #-------------------------------------------------------------------- kernel iter: 10
      Kernel update:
        Hamiltonian application required:  Yes
@@ -1986,82 +2003,82 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.24E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  2.30E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.36065632051252, method: DminSD, 
- iter:  1, fnrm:  7.86E-02, eBS: -2.73323472561301717E+00, D: -1.627E+00, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.360656318181295, method: DminSD, 
+ iter:  1, fnrm:  7.86E-02, eBS: -2.73323472570763482E+00, D: -1.627E+00, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.22E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  2.26E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.361139663016679, method: DminSD, 
- iter:  2, fnrm:  7.79E-02, eBS: -4.36065632051252017E+00, D: -4.833E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.361139660685425, method: DminSD, 
+ iter:  2, fnrm:  7.79E-02, eBS: -4.36065631818129518E+00, D: -4.833E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.20E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  2.22E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.361614883198969, method: DminSD, 
- iter:  3, fnrm:  7.72E-02, eBS: -4.36113966301667944E+00, D: -4.752E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.361614880867684, method: DminSD, 
+ iter:  3, fnrm:  7.72E-02, eBS: -4.36113966068542513E+00, D: -4.752E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.17E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  2.19E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.362082134526676, method: DminSD, 
- iter:  4, fnrm:  7.66E-02, eBS: -4.36161488319896851E+00, D: -4.673E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.362082132195363, method: DminSD, 
+ iter:  4, fnrm:  7.66E-02, eBS: -4.36161488086768401E+00, D: -4.673E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.15E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  2.15E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.362541567000502, method: DminSD, 
- iter:  5, fnrm:  7.59E-02, eBS: -4.36208213452667604E+00, D: -4.594E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.362541564669159, method: DminSD, 
+ iter:  5, fnrm:  7.59E-02, eBS: -4.36208213219536312E+00, D: -4.594E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.13E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  2.11E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.362993327254051, method: DminSD, 
- iter:  6, fnrm:  7.53E-02, eBS: -4.36254156700050189E+00, D: -4.518E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.362993324922689, method: DminSD, 
+ iter:  6, fnrm:  7.53E-02, eBS: -4.36254156466915877E+00, D: -4.518E-04, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.723565325904095
+       trace(KH)                       : -2.72356532600409
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  3.89E-15
+         Hamiltonian                   :  2.89E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.217E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  7.991753781928105
+     trace(KH)                         :  7.991753781835006
      CDFT: [itc:  1, N:  8.00E+00, Tr(KW):  7.9918E+00, Vc: -2.05E-01, energy: -3.2472E+01]
      alpha                             :  0.11
-     energydiff                        : -2.7088115042914751E-003
+     energydiff                        : -2.7088115064088925E-003
      SCF status: {
- Energies: {Ekin:  1.64409242844E+01, Epot: -1.94017072770E+01, Enl:  1.41659352998E+00, 
-              EH:  5.65415204454E+01,  EXC: -7.84284578533E+00, EvXC: -1.02828327290E+01}, 
+ Energies: {Ekin:  1.64409242844E+01, Epot: -1.94017072771E+01, Enl:  1.41659352998E+00, 
+              EH:  5.65415204453E+01,  EXC: -7.84284578532E+00, EvXC: -1.02828327290E+01}, 
     Total charge:  1.499999868952E+01, 
  Poisson Solver: {BC: Free, Box:  [  117,  119,  107 ], MPI tasks:  1}}
      summary: {kernel method: DMIN, mix entity: DENS, mix hist:  0, conv crit:  5.59E-08, 
- iter:  10, delta:  1.02E-07, energy: -3.24747858799347142E+01, D: -2.709E-03, 
-           Tr(KW):  7.991753781928E+00}
+ iter:  10, delta:  1.02E-07, energy: -3.24747858799430631E+01, D: -2.709E-03, 
+           Tr(KW):  7.991753781835E+00}
    -  #-------------------------------------------------------------------- kernel iter: 11
      Kernel update:
        Hamiltonian application required:  Yes
@@ -2071,82 +2088,82 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.06E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  2.00E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.353341977524612, method: DminSD, 
- iter:  1, fnrm:  7.36E-02, eBS: -2.72356532590409461E+00, D: -1.630E+00, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.353341975195752, method: DminSD, 
+ iter:  1, fnrm:  7.36E-02, eBS: -2.72356532600409018E+00, D: -1.630E+00, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.04E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.96E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.353766365097687, method: DminSD, 
- iter:  2, fnrm:  7.30E-02, eBS: -4.35334197752461183E+00, D: -4.244E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.353766362768788, method: DminSD, 
+ iter:  2, fnrm:  7.30E-02, eBS: -4.35334197519575206E+00, D: -4.244E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  1.02E-06, 
  Mean deviation from unity in reorthonormalize_coeff:  1.93E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.354183801953899, method: DminSD, 
- iter:  3, fnrm:  7.24E-02, eBS: -4.35376636509768655E+00, D: -4.174E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.354183799624961, method: DminSD, 
+ iter:  3, fnrm:  7.24E-02, eBS: -4.35376636276878770E+00, D: -4.174E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  9.99E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.90E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.354594414347075, method: DminSD, 
- iter:  4, fnrm:  7.18E-02, eBS: -4.35418380195389876E+00, D: -4.106E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.354594412018109, method: DminSD, 
+ iter:  4, fnrm:  7.18E-02, eBS: -4.35418379962496083E+00, D: -4.106E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  9.80E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.87E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.354998325844702, method: DminSD, 
- iter:  5, fnrm:  7.12E-02, eBS: -4.35459441434707539E+00, D: -4.039E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.3549983235157, method: DminSD, 
+ iter:  5, fnrm:  7.12E-02, eBS: -4.35459441201810904E+00, D: -4.039E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  9.61E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.84E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.355395657399767, method: DminSD, 
- iter:  6, fnrm:  7.06E-02, eBS: -4.35499832584470248E+00, D: -3.973E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.355395655070741, method: DminSD, 
+ iter:  6, fnrm:  7.06E-02, eBS: -4.35499832351569971E+00, D: -3.973E-04, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.715941586749395
+       trace(KH)                       : -2.71594158685402
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  4.61E-15
+         Hamiltonian                   :  2.41E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.206E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  7.991880862489155
+     trace(KH)                         :  7.991880862385058
      CDFT: [itc:  1, N:  8.00E+00, Tr(KW):  7.9919E+00, Vc: -2.05E-01, energy: -3.2475E+01]
      alpha                             :  0.11
-     energydiff                        : -2.384424582764666E-003
+     energydiff                        : -2.3844245848323453E-003
      SCF status: {
  Energies: {Ekin:  1.64409242844E+01, Epot: -1.93953607027E+01, Enl:  1.41659352998E+00, 
-              EH:  5.65521044096E+01,  EXC: -7.84462420941E+00, EvXC: -1.02851869535E+01}, 
+              EH:  5.65521044095E+01,  EXC: -7.84462420939E+00, EvXC: -1.02851869535E+01}, 
     Total charge:  1.499999868970E+01, 
  Poisson Solver: {BC: Free, Box:  [  117,  119,  107 ], MPI tasks:  1}}
      summary: {kernel method: DMIN, mix entity: DENS, mix hist:  0, conv crit:  5.59E-08, 
- iter:  11, delta:  9.27E-08, energy: -3.24771703045174789E+01, D: -2.384E-03, 
-           Tr(KW):  7.991880862489E+00}
+ iter:  11, delta:  9.27E-08, energy: -3.24771703045278954E+01, D: -2.384E-03, 
+           Tr(KW):  7.991880862385E+00}
    -  #-------------------------------------------------------------------- kernel iter: 12
      Kernel update:
        Hamiltonian application required:  Yes
@@ -2156,82 +2173,82 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  9.05E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.75E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.347659071819551, method: DminSD, 
- iter:  1, fnrm:  6.92E-02, eBS: -2.71594158674939479E+00, D: -1.632E+00, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.347659069492488, method: DminSD, 
+ iter:  1, fnrm:  6.92E-02, eBS: -2.71594158685401954E+00, D: -1.632E+00, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  8.88E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.72E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.348034190592638, method: DminSD, 
- iter:  2, fnrm:  6.86E-02, eBS: -4.34765907181955136E+00, D: -3.751E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.348034188265533, method: DminSD, 
+ iter:  2, fnrm:  6.86E-02, eBS: -4.34765906949248837E+00, D: -3.751E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  8.71E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.69E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.348403299164552, method: DminSD, 
- iter:  3, fnrm:  6.81E-02, eBS: -4.34803419059263785E+00, D: -3.691E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.348403296837406, method: DminSD, 
+ iter:  3, fnrm:  6.81E-02, eBS: -4.34803418826553312E+00, D: -3.691E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  8.55E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.66E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.348766503065809, method: DminSD, 
- iter:  4, fnrm:  6.75E-02, eBS: -4.34840329916455204E+00, D: -3.632E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.348766500738622, method: DminSD, 
+ iter:  4, fnrm:  6.75E-02, eBS: -4.34840329683740556E+00, D: -3.632E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  8.39E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.64E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.349123905701646, method: DminSD, 
- iter:  5, fnrm:  6.70E-02, eBS: -4.34876650306580892E+00, D: -3.574E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.349123903374426, method: DminSD, 
+ iter:  5, fnrm:  6.70E-02, eBS: -4.34876650073862159E+00, D: -3.574E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  8.23E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.61E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.349475608404902, method: DminSD, 
- iter:  6, fnrm:  6.64E-02, eBS: -4.34912390570164575E+00, D: -3.517E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.349475606077655, method: DminSD, 
+ iter:  6, fnrm:  6.64E-02, eBS: -4.34912390337442645E+00, D: -3.517E-04, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.709989069750294
+       trace(KH)                       : -2.709989069858852
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  5.27E-15
+         Hamiltonian                   :  2.50E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.197E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  7.992039134944799
+     trace(KH)                         :  7.992039134830435
      CDFT: [itc:  1, N:  8.00E+00, Tr(KW):  7.9920E+00, Vc: -2.05E-01, energy: -3.2477E+01]
      alpha                             :  0.11
-     energydiff                        : -2.1096676751994892E-003
+     energydiff                        : -2.1096676770469003E-003
      SCF status: {
- Energies: {Ekin:  1.64409242844E+01, Epot: -1.93902762369E+01, Enl:  1.41659352998E+00, 
-              EH:  5.65606329539E+01,  EXC: -7.84606239235E+00, EvXC: -1.02870914961E+01}, 
+ Energies: {Ekin:  1.64409242844E+01, Epot: -1.93902762370E+01, Enl:  1.41659352998E+00, 
+              EH:  5.65606329538E+01,  EXC: -7.84606239233E+00, EvXC: -1.02870914961E+01}, 
     Total charge:  1.499999868992E+01, 
  Poisson Solver: {BC: Free, Box:  [  117,  119,  107 ], MPI tasks:  1}}
      summary: {kernel method: DMIN, mix entity: DENS, mix hist:  0, conv crit:  5.59E-08, 
- iter:  12, delta:  8.47E-08, energy: -3.24792799721926784E+01, D: -2.110E-03, 
-           Tr(KW):  7.992039134945E+00}
+ iter:  12, delta:  8.47E-08, energy: -3.24792799722049423E+01, D: -2.110E-03, 
+           Tr(KW):  7.992039134830E+00}
    -  #-------------------------------------------------------------------- kernel iter: 13
      Kernel update:
        Hamiltonian application required:  Yes
@@ -2241,82 +2258,82 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  7.78E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.54E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.343310115621297, method: DminSD, 
- iter:  1, fnrm:  6.52E-02, eBS: -2.70998906975029374E+00, D: -1.633E+00, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.343310113295502, method: DminSD, 
+ iter:  1, fnrm:  6.52E-02, eBS: -2.70998906985885224E+00, D: -1.633E+00, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  7.64E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.52E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.343643524226434, method: DminSD, 
- iter:  2, fnrm:  6.47E-02, eBS: -4.34331011562129721E+00, D: -3.334E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.343643521900598, method: DminSD, 
+ iter:  2, fnrm:  6.47E-02, eBS: -4.34331011329550165E+00, D: -3.334E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  7.49E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.49E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.343971690329336, method: DminSD, 
- iter:  3, fnrm:  6.42E-02, eBS: -4.34364352422643396E+00, D: -3.282E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.343971688003457, method: DminSD, 
+ iter:  3, fnrm:  6.42E-02, eBS: -4.34364352190059844E+00, D: -3.282E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  7.35E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.47E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.344294703384676, method: DminSD, 
- iter:  4, fnrm:  6.37E-02, eBS: -4.34397169032933572E+00, D: -3.230E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.344294701058766, method: DminSD, 
+ iter:  4, fnrm:  6.37E-02, eBS: -4.34397168800345668E+00, D: -3.230E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  7.22E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.44E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.344612651131226, method: DminSD, 
- iter:  5, fnrm:  6.32E-02, eBS: -4.34429470338467638E+00, D: -3.179E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.344612648805273, method: DminSD, 
+ iter:  5, fnrm:  6.32E-02, eBS: -4.34429470105876625E+00, D: -3.179E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  7.08E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.42E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.344925619631473, method: DminSD, 
- iter:  6, fnrm:  6.27E-02, eBS: -4.34461265113122597E+00, D: -3.130E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.34492561730548, method: DminSD, 
+ iter:  6, fnrm:  6.27E-02, eBS: -4.34461264880527320E+00, D: -3.130E-04, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.70540143274194
+       trace(KH)                       : -2.705401432853778
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  3.66E-15
+         Hamiltonian                   :  2.55E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.188E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  7.99222265957876
+     trace(KH)                         :  7.992222659454786
      CDFT: [itc:  1, N:  8.00E+00, Tr(KW):  7.9922E+00, Vc: -2.05E-01, energy: -3.2479E+01]
      alpha                             :  0.11
-     energydiff                        : -1.8745921870859661E-003
+     energydiff                        : -1.8745921886846872E-003
      SCF status: {
  Energies: {Ekin:  1.64409242844E+01, Epot: -1.93862236914E+01, Enl:  1.41659352998E+00, 
-              EH:  5.65674712807E+01,  EXC: -7.84722005263E+00, EvXC: -1.02886252540E+01}, 
+              EH:  5.65674712806E+01,  EXC: -7.84722005261E+00, EvXC: -1.02886252539E+01}, 
     Total charge:  1.499999869016E+01, 
  Poisson Solver: {BC: Free, Box:  [  117,  119,  107 ], MPI tasks:  1}}
      summary: {kernel method: DMIN, mix entity: DENS, mix hist:  0, conv crit:  5.59E-08, 
- iter:  13, delta:  7.79E-08, energy: -3.24811545643797643E+01, D: -1.875E-03, 
-           Tr(KW):  7.992222659579E+00}
+ iter:  13, delta:  7.79E-08, energy: -3.24811545643936270E+01, D: -1.875E-03, 
+           Tr(KW):  7.992222659455E+00}
    -  #-------------------------------------------------------------------- kernel iter: 14
      Kernel update:
        Hamiltonian application required:  Yes
@@ -2326,82 +2343,82 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.73E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.37E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.340050651666687, method: DminSD, 
- iter:  1, fnrm:  6.16E-02, eBS: -2.70540143274194023E+00, D: -1.635E+00, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.340050649341838, method: DminSD, 
+ iter:  1, fnrm:  6.16E-02, eBS: -2.70540143285377788E+00, D: -1.635E+00, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.60E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.35E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.340348349474845, method: DminSD, 
- iter:  2, fnrm:  6.11E-02, eBS: -4.34005065166668746E+00, D: -2.977E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.34034834714994, method: DminSD, 
+ iter:  2, fnrm:  6.11E-02, eBS: -4.34005064934183782E+00, D: -2.977E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.48E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.32E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.340641441069444, method: DminSD, 
- iter:  3, fnrm:  6.06E-02, eBS: -4.34034834947484516E+00, D: -2.931E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.3406414387445, method: DminSD, 
+ iter:  3, fnrm:  6.06E-02, eBS: -4.34034834714993956E+00, D: -2.931E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.36E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.30E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.340930003199579, method: DminSD, 
- iter:  4, fnrm:  6.02E-02, eBS: -4.34064144106944383E+00, D: -2.886E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.340930000874592, method: DminSD, 
+ iter:  4, fnrm:  6.02E-02, eBS: -4.34064143874450004E+00, D: -2.886E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.24E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.28E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.341214111202047, method: DminSD, 
- iter:  5, fnrm:  5.97E-02, eBS: -4.34093000319957856E+00, D: -2.841E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.341214108877022, method: DminSD, 
+ iter:  5, fnrm:  5.97E-02, eBS: -4.34093000087459213E+00, D: -2.841E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  6.12E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.26E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.341493839031855, method: DminSD, 
- iter:  6, fnrm:  5.92E-02, eBS: -4.34121411120204659E+00, D: -2.797E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.34149383670679, method: DminSD, 
+ iter:  6, fnrm:  5.92E-02, eBS: -4.34121410887702197E+00, D: -2.797E-04, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.701927883558831
+       trace(KH)                       : -2.701927883673496
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  2.19E-15
+         Hamiltonian                   :  2.50E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.180E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  7.992426269761576
+     trace(KH)                         :  7.992426269628647
      CDFT: [itc:  1, N:  8.00E+00, Tr(KW):  7.9924E+00, Vc: -2.05E-01, energy: -3.2481E+01]
      alpha                             :  0.11
-     energydiff                        : -1.6716888309105116E-003
+     energydiff                        : -1.6716888324594947E-003
      SCF status: {
  Energies: {Ekin:  1.64409242844E+01, Epot: -1.93830168080E+01, Enl:  1.41659352998E+00, 
-              EH:  5.65729180974E+01,  EXC: -7.84814620188E+00, EvXC: -1.02898529820E+01}, 
+              EH:  5.65729180973E+01,  EXC: -7.84814620187E+00, EvXC: -1.02898529819E+01}, 
     Total charge:  1.499999869043E+01, 
  Poisson Solver: {BC: Free, Box:  [  117,  119,  107 ], MPI tasks:  1}}
      summary: {kernel method: DMIN, mix entity: DENS, mix hist:  0, conv crit:  5.59E-08, 
- iter:  14, delta:  7.21E-08, energy: -3.24828262532106748E+01, D: -1.672E-03, 
-           Tr(KW):  7.992426269762E+00}
+ iter:  14, delta:  7.21E-08, energy: -3.24828262532260865E+01, D: -1.672E-03, 
+           Tr(KW):  7.992426269629E+00}
    -  #-------------------------------------------------------------------- kernel iter: 15
      Kernel update:
        Hamiltonian application required:  Yes
@@ -2411,82 +2428,82 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  5.84E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.22E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.337679725114851, method: DminSD, 
- iter:  1, fnrm:  5.83E-02, eBS: -2.70192788355883140E+00, D: -1.636E+00, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.337679722790504, method: DminSD, 
+ iter:  1, fnrm:  5.83E-02, eBS: -2.70192788367349612E+00, D: -1.636E+00, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  5.73E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.20E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.337946550565847, method: DminSD, 
- iter:  2, fnrm:  5.79E-02, eBS: -4.33767972511485134E+00, D: -2.668E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.337946548241462, method: DminSD, 
+ iter:  2, fnrm:  5.79E-02, eBS: -4.33767972279050440E+00, D: -2.668E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  5.62E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.18E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.33820930447244, method: DminSD, 
- iter:  3, fnrm:  5.74E-02, eBS: -4.33794655056584677E+00, D: -2.628E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.338209302148003, method: DminSD, 
+ iter:  3, fnrm:  5.74E-02, eBS: -4.33794654824146164E+00, D: -2.628E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  5.52E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.16E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.338468053356721, method: DminSD, 
- iter:  4, fnrm:  5.70E-02, eBS: -4.33820930447244013E+00, D: -2.587E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.338468051032249, method: DminSD, 
+ iter:  4, fnrm:  5.70E-02, eBS: -4.33820930214800349E+00, D: -2.587E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  5.42E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.15E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.338722862558111, method: DminSD, 
- iter:  5, fnrm:  5.65E-02, eBS: -4.33846805335672059E+00, D: -2.548E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.338722860233594, method: DminSD, 
+ iter:  5, fnrm:  5.65E-02, eBS: -4.33846805103224931E+00, D: -2.548E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  5.32E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.13E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.338973796257292, method: DminSD, 
- iter:  6, fnrm:  5.61E-02, eBS: -4.33872286255811090E+00, D: -2.509E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.338973793932738, method: DminSD, 
+ iter:  6, fnrm:  5.61E-02, eBS: -4.33872286023359433E+00, D: -2.509E-04, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.699362882932571
+       trace(KH)                       : -2.699362883049531
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  3.75E-15
+         Hamiltonian                   :  3.05E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.173E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  7.992645426736469
+     trace(KH)                         :  7.992645426595162
      CDFT: [itc:  1, N:  8.00E+00, Tr(KW):  7.9926E+00, Vc: -2.05E-01, energy: -3.2483E+01]
      alpha                             :  0.11
-     energydiff                        : -1.4952244093535683E-003
+     energydiff                        : -1.49522441104466E-003
      SCF status: {
- Energies: {Ekin:  1.64409242844E+01, Epot: -1.93805041101E+01, Enl:  1.41659352998E+00, 
-              EH:  5.65772183449E+01,  EXC: -7.84888118868E+00, EvXC: -1.02908279912E+01}, 
-    Total charge:  1.499999869071E+01, 
+ Energies: {Ekin:  1.64409242844E+01, Epot: -1.93805041102E+01, Enl:  1.41659352998E+00, 
+              EH:  5.65772183448E+01,  EXC: -7.84888118866E+00, EvXC: -1.02908279911E+01}, 
+    Total charge:  1.499999869072E+01, 
  Poisson Solver: {BC: Free, Box:  [  117,  119,  107 ], MPI tasks:  1}}
      summary: {kernel method: DMIN, mix entity: DENS, mix hist:  0, conv crit:  5.59E-08, 
- iter:  15, delta:  6.70E-08, energy: -3.24843214776200284E+01, D: -1.495E-03, 
-           Tr(KW):  7.992645426736E+00}
+ iter:  15, delta:  6.70E-08, energy: -3.24843214776371312E+01, D: -1.495E-03, 
+           Tr(KW):  7.992645426595E+00}
    -  #-------------------------------------------------------------------- kernel iter: 16
      Kernel update:
        Hamiltonian application required:  Yes
@@ -2496,82 +2513,82 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  5.08E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.09E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.336032032183388, method: DminSD, 
- iter:  1, fnrm:  5.53E-02, eBS: -2.69936288293257132E+00, D: -1.637E+00, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.336032029859211, method: DminSD, 
+ iter:  1, fnrm:  5.53E-02, eBS: -2.69936288304953109E+00, D: -1.637E+00, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.99E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.08E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.336271946017608, method: DminSD, 
- iter:  2, fnrm:  5.49E-02, eBS: -4.33603203218338784E+00, D: -2.399E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.336271943693386, method: DminSD, 
+ iter:  2, fnrm:  5.49E-02, eBS: -4.33603202985921055E+00, D: -2.399E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.90E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.06E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.336508243065516, method: DminSD, 
- iter:  3, fnrm:  5.45E-02, eBS: -4.33627194601760824E+00, D: -2.363E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.336508240741252, method: DminSD, 
+ iter:  3, fnrm:  5.45E-02, eBS: -4.33627194369338564E+00, D: -2.363E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.81E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.04E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.336740981473762, method: DminSD, 
- iter:  4, fnrm:  5.40E-02, eBS: -4.33650824306551641E+00, D: -2.327E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.336740979149464, method: DminSD, 
+ iter:  4, fnrm:  5.40E-02, eBS: -4.33650824074125207E+00, D: -2.327E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.72E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.03E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.336970218383434, method: DminSD, 
- iter:  5, fnrm:  5.36E-02, eBS: -4.33674098147376164E+00, D: -2.292E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.336970216059096, method: DminSD, 
+ iter:  5, fnrm:  5.36E-02, eBS: -4.33674097914946355E+00, D: -2.292E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.63E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  1.01E-07, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.337196009949415, method: DminSD, 
- iter:  6, fnrm:  5.32E-02, eBS: -4.33697021838343399E+00, D: -2.258E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.337196007625036, method: DminSD, 
+ iter:  6, fnrm:  5.32E-02, eBS: -4.33697021605909594E+00, D: -2.258E-04, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.697537769091594
+       trace(KH)                       : -2.697537769210407
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  2.16E-15
+         Hamiltonian                   :  2.64E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.167E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  7.992876135246592
+     trace(KH)                         :  7.992876135097454
      CDFT: [itc:  1, N:  8.00E+00, Tr(KW):  7.9929E+00, Vc: -2.05E-01, energy: -3.2484E+01]
      alpha                             :  0.11
-     energydiff                        : -1.3407643986340645E-003
+     energydiff                        : -1.3407643999840957E-003
      SCF status: {
  Energies: {Ekin:  1.64409242844E+01, Epot: -1.93785618674E+01, Enl:  1.41659352998E+00, 
-              EH:  5.65805733903E+01,  EXC: -7.84945831698E+00, EvXC: -1.02915942866E+01}, 
+              EH:  5.65805733902E+01,  EXC: -7.84945831696E+00, EvXC: -1.02915942866E+01}, 
     Total charge:  1.499999869101E+01, 
  Poisson Solver: {BC: Free, Box:  [  117,  119,  107 ], MPI tasks:  1}}
      summary: {kernel method: DMIN, mix entity: DENS, mix hist:  0, conv crit:  5.59E-08, 
- iter:  16, delta:  6.26E-08, energy: -3.24856622420186625E+01, D: -1.341E-03, 
-           Tr(KW):  7.992876135247E+00}
+ iter:  16, delta:  6.26E-08, energy: -3.24856622420371153E+01, D: -1.341E-03, 
+           Tr(KW):  7.992876135097E+00}
    -  #-------------------------------------------------------------------- kernel iter: 17
      Kernel update:
        Hamiltonian application required:  Yes
@@ -2581,82 +2598,82 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.44E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  9.82E-08, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.334971495759099, method: DminSD, 
- iter:  1, fnrm:  5.25E-02, eBS: -2.69753776909159360E+00, D: -1.637E+00, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.334971493434803, method: DminSD, 
+ iter:  1, fnrm:  5.25E-02, eBS: -2.69753776921040700E+00, D: -1.637E+00, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.36E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  9.67E-08, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.335187785045479, method: DminSD, 
- iter:  2, fnrm:  5.21E-02, eBS: -4.33497149575909901E+00, D: -2.163E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.335187782721141, method: DminSD, 
+ iter:  2, fnrm:  5.21E-02, eBS: -4.33497149343480270E+00, D: -2.163E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.28E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  9.53E-08, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.335400848423618, method: DminSD, 
- iter:  3, fnrm:  5.17E-02, eBS: -4.33518778504547875E+00, D: -2.131E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.335400846099237, method: DminSD, 
+ iter:  3, fnrm:  5.17E-02, eBS: -4.33518778272114069E+00, D: -2.131E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.20E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  9.38E-08, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.33561073707122, method: DminSD, 
- iter:  4, fnrm:  5.13E-02, eBS: -4.33540084842361839E+00, D: -2.099E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.335610734746809, method: DminSD, 
+ iter:  4, fnrm:  5.13E-02, eBS: -4.33540084609923682E+00, D: -2.099E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.12E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  9.25E-08, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.335817501300046, method: DminSD, 
- iter:  5, fnrm:  5.09E-02, eBS: -4.33561073707122002E+00, D: -2.068E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.335817498975593, method: DminSD, 
+ iter:  5, fnrm:  5.09E-02, eBS: -4.33561073474680914E+00, D: -2.068E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  4.05E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  9.11E-08, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.336021190571834, method: DminSD, 
- iter:  6, fnrm:  5.06E-02, eBS: -4.33581750130004551E+00, D: -2.037E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.336021188247346, method: DminSD, 
+ iter:  6, fnrm:  5.06E-02, eBS: -4.33581749897559288E+00, D: -2.037E-04, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.696313971748681
+       trace(KH)                       : -2.696313971868959
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  2.25E-15
+         Hamiltonian                   :  2.11E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.161E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  7.993114889153045
+     trace(KH)                         :  7.993114888996584
      CDFT: [itc:  1, N:  8.00E+00, Tr(KW):  7.9931E+00, Vc: -2.05E-01, energy: -3.2486E+01]
      alpha                             :  0.11
-     energydiff                        : -1.2048308384535744E-003
+     energydiff                        : -1.2048308397396568E-003
      SCF status: {
- Energies: {Ekin:  1.64409242844E+01, Epot: -1.93770886304E+01, Enl:  1.41659352998E+00, 
-              EH:  5.65831491840E+01,  EXC: -7.84990513722E+00, EvXC: -1.02921882724E+01}, 
+ Energies: {Ekin:  1.64409242844E+01, Epot: -1.93770886305E+01, Enl:  1.41659352998E+00, 
+              EH:  5.65831491839E+01,  EXC: -7.84990513721E+00, EvXC: -1.02921882724E+01}, 
     Total charge:  1.499999869131E+01, 
  Poisson Solver: {BC: Free, Box:  [  117,  119,  107 ], MPI tasks:  1}}
      summary: {kernel method: DMIN, mix entity: DENS, mix hist:  0, conv crit:  5.59E-08, 
- iter:  17, delta:  5.86E-08, energy: -3.24868670728571161E+01, D: -1.205E-03, 
-           Tr(KW):  7.993114889153E+00}
+ iter:  17, delta:  5.86E-08, energy: -3.24868670728768549E+01, D: -1.205E-03, 
+           Tr(KW):  7.993114888997E+00}
    -  #-------------------------------------------------------------------- kernel iter: 18
      Kernel update:
        Hamiltonian application required:  Yes
@@ -2666,97 +2683,97 @@
        -  { #------------------------------------------------------------------ it coeff: 1
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  3.89E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  8.85E-08, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.334386024326346, method: DminSD, 
- iter:  1, fnrm:  4.99E-02, eBS: -2.69631397174868059E+00, D: -1.638E+00, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.334386022001675, method: DminSD, 
+ iter:  1, fnrm:  4.99E-02, eBS: -2.69631397186895860E+00, D: -1.638E+00, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 2
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  3.82E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  8.72E-08, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.33458145126516, method: DminSD, 
- iter:  2, fnrm:  4.95E-02, eBS: -4.33438602432634568E+00, D: -1.954E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.334581448940444, method: DminSD, 
+ iter:  2, fnrm:  4.95E-02, eBS: -4.33438602200167455E+00, D: -1.954E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 3
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  3.75E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  8.60E-08, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.334773991298918, method: DminSD, 
- iter:  3, fnrm:  4.91E-02, eBS: -4.33458145126516037E+00, D: -1.925E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.334773988974165, method: DminSD, 
+ iter:  3, fnrm:  4.91E-02, eBS: -4.33458144894044395E+00, D: -1.925E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 4
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  3.68E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  8.47E-08, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.334963689723952, method: DminSD, 
- iter:  4, fnrm:  4.88E-02, eBS: -4.33477399129891783E+00, D: -1.897E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.334963687399161, method: DminSD, 
+ iter:  4, fnrm:  4.88E-02, eBS: -4.33477398897416499E+00, D: -1.897E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 5
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  3.61E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  8.34E-08, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.335150591082963, method: DminSD, 
- iter:  5, fnrm:  4.84E-02, eBS: -4.33496368972395185E+00, D: -1.869E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.335150588758141, method: DminSD, 
+ iter:  5, fnrm:  4.84E-02, eBS: -4.33496368739916083E+00, D: -1.869E-04, 
           alpha:  1.000E-01}
        -  { #------------------------------------------------------------------ it coeff: 6
  communication strategy kernel: ALLREDUCE, 
  calculate S^x: {mode: dense, powers: {x: -1}, order:  0, 
- max / mean error:  [  6.66E-16,  1.53E-16 ]}, 
+ max / mean error:  [  4.44E-16,  9.00E-17 ]}, 
  Max deviation from unity in reorthonormalize_coeff:  3.55E-07, 
  Mean deviation from unity in reorthonormalize_coeff:  8.22E-08, 
  calculate S^x: {mode: dense, powers: {x: -1/2}, order:  0}, 
- communication strategy kernel: ALLREDUCE, trace(KH): -4.335334739178491, method: DminSD, 
- iter:  6, fnrm:  4.81E-02, eBS: -4.33515059108296263E+00, D: -1.841E-04, 
+ communication strategy kernel: ALLREDUCE, trace(KH): -4.335334736853635, method: DminSD, 
+ iter:  6, fnrm:  4.81E-02, eBS: -4.33515058875814052E+00, D: -1.841E-04, 
           alpha:  1.000E-01}
-       trace(KH)                       : -2.695577519160275
+       trace(KH)                       : -2.695577519281665
        Asymmetry of the matrices:
          Overlap                       :  0.00E+00
-         Hamiltonian                   :  2.86E-15
+         Hamiltonian                   :  3.44E-15
          Kernel (possibly symmetrized) :  0.00E+00
        Kohn-Sham residue               :  2.155E-01
        Coefficients available          :  Yes
-     trace(KH)                         :  7.993358631018755
+     trace(KH)                         :  7.993358630855436
      CDFT: [itc:  1, N:  8.00E+00, Tr(KW):  7.9934E+00, Vc: -2.05E-01, energy: -3.2487E+01]
      alpha                             :  0.11
-     energydiff                        : -1.0846570289828605E-003
+     energydiff                        : -1.0846570301907832E-003
      SCF status: {
  Energies: {Ekin:  1.64409242844E+01, Epot: -1.93760009483E+01, Enl:  1.41659352998E+00, 
-              EH:  5.65850827966E+01,  EXC: -7.85024448280E+00, EvXC: -1.02926401210E+01}, 
+              EH:  5.65850827965E+01,  EXC: -7.85024448278E+00, EvXC: -1.02926401210E+01}, 
     Total charge:  1.499999869161E+01, 
  Poisson Solver: {BC: Free, Box:  [  117,  119,  107 ], MPI tasks:  1}}
      summary: {kernel method: DMIN, mix entity: DENS, mix hist:  0, conv crit:  5.59E-08, 
- iter:  18, delta:  5.51E-08, energy: -3.24879517298860989E+01, D: -1.085E-03, 
-           Tr(KW):  7.993358631019E+00}
+ iter:  18, delta:  5.51E-08, energy: -3.24879517299070457E+01, D: -1.085E-03, 
+           Tr(KW):  7.993358630855E+00}
    -  &final_kernel001_001  { #--------------------------------------------------- iter: 18
  summary: {kernel method: DMIN, mix entity: DENS, mix hist:  0, conv crit:  5.59E-08, 
- iter:  18, delta:  5.51E-08, energy: -3.24879517298860989E+01, D: -1.085E-03, 
-           Tr(KW):  7.993358631019E+00}}
+ iter:  18, delta:  5.51E-08, energy: -3.24879517299070457E+01, D: -1.085E-03, 
+           Tr(KW):  7.993358630855E+00}}
     #================================================================= Summary of both steps
    self consistency summary: &it_sc001
    -  {iter:  1, Omega: ENERGY,  #WARNING: support function optimization not converged
  kernel optimization: DIRMIN,  #WARNING: density optimization not converged
- iter high:  1, delta out:  1.030E-06, energy: -3.24879517298860989E+01, D: -3.249E+01}
+ iter high:  1, delta out:  1.030E-06, energy: -3.24879517299070457E+01, D: -3.249E+01}
    calculate S^x:
      mode                              : dense
      powers:
        x                               : 1/2
      order                             :  0
-     max / mean error                  :  [  1.55E-15,  3.52E-16 ]
+     max / mean error                  :  [  9.99E-16,  3.18E-16 ]
    calculate S^x:
      mode                              : dense
      powers:
@@ -2783,9 +2800,9 @@
    self consistency summary:
    -  {iter:  1, 
  Energies: {Ekin:  1.64409242844E+01, Epot: -1.93760009483E+01, Enl:  1.41659352998E+00, 
-              EH:  5.65864876712E+01,  EXC: -7.85049530668E+00, EvXC: -1.02929748779E+01}, 
+              EH:  5.65864876711E+01,  EXC: -7.85049530667E+00, EvXC: -1.02929748779E+01}, 
        iter high:  1,            delta out:  1.030E-06, 
-          energy: -3.24879517298860989E+01,                       D:  0.000E+00,  #FINAL
+          energy: -3.24879517299070457E+01,                       D:  0.000E+00,  #FINAL
  }
  Total charge                          :  1.499999869161E+01
   #---------------------------------------------------------------------- Forces Calculation
@@ -2803,32 +2820,32 @@
  - density optimization not converged
   #-------------------------------------------------------------------- Timing for root process
  Timings for root process:
-   CPU time (s)                        :  416.35
-   Elapsed time (s)                    :  57.87
+   CPU time (s)                        :  681.99
+   Elapsed time (s)                    :  22.55
  BigDFT infocode                       :  0
  Average noise forces: {x: -2.88584349E-02, y: -3.42188115E-01, z:  5.08938900E-02, 
                     total:  3.47153717E-01}
- Clean forces norm (Ha/Bohr): {maxval:  7.839337678146E-01, fnrm2:  1.224159068643E+00}
- Raw forces norm (Ha/Bohr): {maxval:  1.053524506938E+00, fnrm2:  1.468367728652E+00}
+ Clean forces norm (Ha/Bohr): {maxval:  7.839337678210E-01, fnrm2:  1.224159068678E+00}
+ Raw forces norm (Ha/Bohr): {maxval:  1.053524506926E+00, fnrm2:  1.468367728656E+00}
   #-------------------------------------------------------------------- Atomic Forces (Ha/Bohr)
  Atomic Forces (Ha/Bohr):
- -  {O: [-1.497781021919E-01, -7.693857108432E-01,  1.281797074777E-02]} # 0001
- -  {H: [-1.989411114231E-01, -1.744520050985E-01, -1.281797074777E-02]} # 0002
- -  {O: [ 1.891918245332E-01,  5.992876060009E-01,  1.281797074777E-02]} # 0003
- -  {H: [ 1.595273890818E-01,  3.445501099409E-01, -1.281797074777E-02]} # 0004
- Energy (Hartree)                      : -3.24879517298860989E+01
- Force Norm (Hartree/Bohr)             :  1.10641722177642676E+00
+ -  {O: [-1.497781022198E-01, -7.693857108442E-01,  1.281797075257E-02]} # 0001
+ -  {H: [-1.989411114062E-01, -1.744520051101E-01, -1.281797075257E-02]} # 0002
+ -  {O: [ 1.891918245582E-01,  5.992876060259E-01,  1.281797075257E-02]} # 0003
+ -  {H: [ 1.595273890678E-01,  3.445501099284E-01, -1.281797075257E-02]} # 0004
+ Energy (Hartree)                      : -3.24879517299070457E+01
+ Force Norm (Hartree/Bohr)             :  1.10641722179181889E+00
  Memory Consumption Report:
-   Tot. No. of Allocations             :  11255
-   Tot. No. of Deallocations           :  11255
+   Tot. No. of Allocations             :  11319
+   Tot. No. of Deallocations           :  11319
    Remaining Memory (B)                :  0
    Memory occupation:
-     Peak Value (MB)                   :  712.057
+     Peak Value (MB)                   :  714.428
      for the array                     : psirwork
      in the routine                    : communicate_basis_for_density_co
-     Memory Peak of process            : 762.964 MB
- Walltime since initialization         :  00:00:57.996999109
- Max No. of dictionaries used          :  6884 #( 1175 still in use)
+     Memory Peak of process            : 766.772 MB
+ Walltime since initialization         :  00:00:22.731925131
+ Max No. of dictionaries used          :  6952 #( 1159 still in use)
  Number of dictionary folders allocated:  1
   #-------------------- This program used features described in the following reference papers.
   #---------------------- Bibtex version of the citations can be found in file "./log-ohoh.bib"

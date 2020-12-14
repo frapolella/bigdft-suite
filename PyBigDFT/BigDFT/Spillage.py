@@ -20,7 +20,7 @@ class MatrixMetadata:
       matdim (int): the dimension of the matrix.
     """
     def __init__(self, filename):
-        from BigDFT.Atom import Atom
+        from BigDFT.Atoms import Atom
         self.atoms = []
         symbol_lookup = []
         with open(filename, "r") as ifile:
@@ -59,7 +59,7 @@ class MatrixMetadata:
         of a system.
 
         Args:
-          system (Fragments.System): the set of fragments to get the indices
+          system (Systems.System): the set of fragments to get the indices
             of.
 
         Return:
@@ -76,6 +76,16 @@ class MatrixMetadata:
         return frag_indices
 
 
+def _get_csc(filename):
+    from scipy.sparse import csc_matrix
+    from scipy.io import mmread
+
+    if '.mtx' in filename:
+        return csc_matrix(mmread(filename))
+    else:
+        return read_ccs(filename)
+
+
 def serial_compute_puritybase(sfile, dfile):
     """
     This routine computes the matrix K*S using python.
@@ -83,17 +93,70 @@ def serial_compute_puritybase(sfile, dfile):
     You will need this for computing the purity values.
 
     Args:
-     sfile (str): the file name of the overlap matrix. Must be in ccs format
-     dfile (str): the file name of the density kernel. Must be in ccs format
+     sfile (str): the file name of the overlap matrix.
+         Must be in ccs of mtx format.
+     dfile (str): the file name of the density kernel.
+         Must be in ccs of mtx format.
 
     Returns:
       (scipy.sparse.csc, scipy.sparse.csc): K*S
     """
     # Read from file
-    smat = read_ccs(sfile)
-    dmat = read_ccs(dfile)
+    smat = _get_csc(sfile)
+    dmat = _get_csc(dfile)
 
     return dmat.dot(smat)
+
+
+def serial_compute_spillagebase(sfile, hfile):
+    """
+    This routine computes the matrix S^{-1}*H using python.
+
+    You will need this for computing the spillage values.
+
+    Args:
+     sfile (str): the file name of the overlap matrix.
+         Must be in ccs of mtx format.
+     hfile (str): the file name of the hamiltonian.
+         Must be in ccs of mtx format.
+
+    Returns:
+      (scipy.sparse.csc, scipy.sparse.csc): Sinverse * H
+    """
+    # Read from file
+    smat = _get_csc(sfile)
+    hmat = _get_csc(hfile)
+
+    # Invert
+    sinvmat = invert_ccs(smat)
+
+    return sinvmat.dot(hmat)
+
+
+def invert_ccs(mat):
+    """
+    Invert a CSC matrix and restore a sparsity pattern such as it can be
+    written without the need for large files.
+
+    Args:
+       mat (csc_matrix): the sparese matrix to invert
+
+    Returns:
+       csc_matrix: the inverse
+    """
+    from numpy import array, abs
+    from scipy.sparse.linalg import inv
+    # compute the inverse
+    minv = inv(mat)
+    # create the mask
+    mask = array(abs(minv[minv.nonzero()]) < 1e-8)[0]
+    r = minv.nonzero()[0][mask]
+    c = minv.nonzero()[1][mask]
+    # Filter the matrix.
+    minv[r, c] = 0
+    minv = 0.5 * (minv + minv.T)
+    minv.eliminate_zeros()
+    return minv
 
 
 def read_ccs(fname):

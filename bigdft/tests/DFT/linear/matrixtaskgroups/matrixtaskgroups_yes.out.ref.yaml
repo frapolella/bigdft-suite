@@ -245,15 +245,6 @@
      evboundsshrink_nsatur             : 4 #      Maximal number of unsuccessful eigenvalue bounds shrinkings
      fscale_lowerbound                 : 5.e-3 #  Lower bound for the error function decay length
      fscale_upperbound                 : 5.e-2 #  Upper bound for the error function decay length
-   pexsi:
-     pexsi_npoles                      : 40 #     Number of poles used by PEXSI
-     pexsi_mumin                       : -1.0 #   Initial guess for the lower bound of the chemical potential used by PEXSI
-     pexsi_mumax                       : 1.0 #    Initial guess for the upper bound of the chemical potential used by PEXSI
-     pexsi_mu                          : 0.5 #    Initial guess for the  chemical potential used by PEXSI
-     pexsi_temperature                 : 1.e-3 #  Temperature used by PEXSI
-     pexsi_tol_charge                  : 1.e-3 #  Charge tolerance used PEXSI
-     pexsi_np_sym_fact                 : 16 #     Number of tasks for the symbolic factorization used by PEXSI
-     pexsi_DeltaE                      : 10.0 #   Upper bound for the spectral radius of S^-1H (in hartree?) used by PEXSI
  psolver:
    kernel:
      screening                         : 0 #      Mu screening parameter
@@ -1384,7 +1375,7 @@
      support function optimization: &it_supfun000
      -  { #------------------------------------------------------------------------ iter: 1
  reset DIIS history:  No, 
- Calculating wavelets expansion of projectors, found warnings:  429, 
+ Calculating wavelets expansion of projectors. Found warnings:  429, 
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Hamiltonian Applied:  Yes, 
  Components: {Ekin:  1.80555781028E+03, Epot: -5.89568814433E+02, Enl:  2.87850889704E+02}, 
@@ -1398,7 +1389,7 @@
  nit:  1, fnrm:  8.27E-01, Omega: {TRACE:  2.071026346105873E+03}, D total:  0.00E+00}
    Kernel update:
      Hamiltonian application required  :  Yes
-     Calculating wavelets expansion of projectors, found warnings:  429
+     Calculating wavelets expansion of projectors. Found warnings:  429
       #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
      PSP and kinetic Hamiltonian application: recalculated
      calculate overlap matrix          :  Yes
@@ -1609,7 +1600,7 @@
  - support function optimization: &it_supfun001
    -  { #-------------------------------------------------------------------------- iter: 1
  reset DIIS history:  No, 
- Calculating wavelets expansion of projectors, found warnings:  429, 
+ Calculating wavelets expansion of projectors. Found warnings:  429, 
   #WARNING: Projectors too rough: Consider modifying hgrid and/or the localisation radii.
  Hamiltonian Applied:  Yes, 
  Components: {Ekin:  2.07416512237E+03, Epot: -7.41547433055E+02, Enl:  1.44203612387E+02}, 

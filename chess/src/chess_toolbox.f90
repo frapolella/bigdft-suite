@@ -1364,13 +1364,13 @@ program chess_toolbox
                    call f_err_throw('Wrong file extension; must be .txt, but found '//trim(outfile_extension))
                end if
                call write_sparse_matrix('serial_text', iproc, nproc, mpiworld(), &
-                    smat_arr1(1), mat, trim(outfile_base))
+                    smat_arr1(1), mat, trim(outfile_base), .true.)
            case (5)
                if (trim(outfile_extension)/='.mpi') then
                    call f_err_throw('Wrong file extension; must be .mpi, but found '//trim(outfile_extension))
                end if
                call write_sparse_matrix('parallel_mpi-native', iproc, nproc, mpiworld(), &
-                    smat_arr1(1), mat, trim(outfile_base))
+                    smat_arr1(1), mat, trim(outfile_base), .true.)
            end select
        case (3)
            call write_dense_matrix(iproc, nproc, mpiworld(), smat_arr1(1), mat, &
@@ -2060,7 +2060,7 @@ program chess_toolbox
        end if
        !call compress_matrix(iproc, nproc, smat_m, hamiltonian_mat%matrix, hamiltonian_mat%matrix_compr)
        call write_sparse_matrix(matrix_format, iproc, nproc, mpiworld(), &
-            smat_m, hamiltonian_mat, trim(outfile_base))
+            smat_m, hamiltonian_mat, trim(outfile_base), .true.)
 
        !!!! Write the manipulated overlap matrix
        !!!index_dot = index(overlap_manipulated_file,'.',back=.true.)

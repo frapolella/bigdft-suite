@@ -16,12 +16,14 @@ program mpi_check
   use f_utils
   use f_enums
   use test_mpi_wrappers
+  use dynamic_memory
   implicit none
 
   logical :: failed
-  integer :: ntot,ierr,i,iproc,nproc,nspin,nother
+  integer :: ntot,ierr,i,iproc,nproc,nspin,nother,ibuf
   integer, dimension(:,:), allocatable  :: isizes
   real(kind=8), dimension(:), allocatable :: copybuffer,buffer
+  logical(f_byte), dimension(:,:,:), allocatable :: lbuf
 
   call f_lib_initialize()
   call mpiinit()
@@ -34,6 +36,11 @@ program mpi_check
 
   allocate(buffer(ntot),copybuffer(ntot),isizes(nspin,nother))
 
+  lbuf = f_malloc([ntot,1,1],id='ldata')
+
+  do ibuf=1,ntot
+    lbuf(ibuf,1,1) = modulo(ibuf,nproc)==iproc
+  end do
   buffer=1.0d0
   copybuffer=0.d0
   isizes=1
@@ -47,6 +54,11 @@ program mpi_check
 !!$  call MPI_ALLREDUCE(MPI_IN_PLACE,buffer,ntot,&
 !!$       MPI_DOUBLE_PRECISION,MPI_SUM,MPI_COMM_WORLD,ierr)
   call fmpi_allreduce(buffer(1),isizes(nspin,nother),FMPI_SUM)
+
+  call fmpi_allreduce(lbuf,op=FMPI_BOR)
+
+  call f_assert(all(lbuf),'Reduction for the byte array did not went through')
+
   failed=.false.
   do i=1,ntot
      if (abs(copybuffer(i)-buffer(i))>1.d-12 .or. abs(copybuffer(i)-real(nproc,kind=8))> 1.d-12) then
@@ -62,8 +74,10 @@ program mpi_check
 !!$
 !!$  call MPI_FILE_CLOSE(unit,ierr)
 !!$
-  
+
   deallocate(buffer,copybuffer,isizes)
+
+  call f_free(lbuf)
 
   call test_mpi_alltoallv(iproc, nproc,fmpi_comm(),ntot,1)
 
@@ -76,13 +90,15 @@ program mpi_check
   if (iproc==0) call yaml_map('MPI Test succeeded',.true.)
   call MPI_FINALIZE(ierr)
 
+  call f_lib_finalize_noreport()
+
 contains
 
 subroutine f_open_file_mpi(unit,file,status,position,action,binary,comm)
   use yaml_strings, only: f_strcpy
   use dictionaries, only: f_err_throw
   implicit none
-  !> integer of the unit. On entry, it indicates the 
+  !> integer of the unit. On entry, it indicates the
   !! suggested unit number. On exit, it indicates the free unit
   !! which has been used for the file opening
   integer, intent(inout) :: unit
@@ -111,7 +127,7 @@ subroutine f_open_file_mpi(unit,file,status,position,action,binary,comm)
 
   !still not clear what to do in the MPI_COMM_SELF case
   if (onsite) then
-     call f_open_file(unit,file,status,position,action,binary)     
+     call f_open_file(unit,file,status,position,action,binary)
   else
      !we should check if the filename is common to all the processes
      iact=MPI_MODE_RDWR

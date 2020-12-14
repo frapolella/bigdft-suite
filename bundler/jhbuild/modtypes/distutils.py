@@ -80,7 +80,7 @@ class DistutilsModule(Package, DownloadableModule):
         cmd = [self.python, 'setup.py']
         if srcdir != builddir:
             cmd.extend(['build', '--build-base', builddir])
-        cmd.extend(['install', 
+        cmd.extend(['install',
                     '--prefix', buildscript.config.prefix,
                     '--root', destdir])
         buildscript.execute(cmd, cwd = srcdir, extra_env = self.extra_env)
@@ -91,8 +91,7 @@ class DistutilsModule(Package, DownloadableModule):
         buildscript.set_action(_('Cleaning'), self)
         srcdir = self.get_srcdir(buildscript)
         builddir = self.get_builddir(buildscript)
-        python = os.environ.get('PYTHON', 'python')
-        cmd = [python, 'setup.py', 'clean']
+        cmd = [self.python, 'setup.py', 'clean']
         if srcdir != builddir:
             cmd.extend(['--build-base', builddir])
         buildscript.execute(cmd, cwd = srcdir, extra_env = self.extra_env)
@@ -102,11 +101,10 @@ class DistutilsModule(Package, DownloadableModule):
         buildscript.set_action(_('Creating tarball for'), self)
         srcdir = self.get_srcdir(buildscript)
         builddir = self.get_builddir(buildscript)
-        python = os.environ.get('PYTHON', 'python')
-        cmd = [python, 'setup.py', 'sdist']
+        cmd = [self.python, 'setup.py', 'sdist']
         cmd.extend(['--dist-dir', builddir])
         buildscript.execute(cmd, cwd = srcdir, extra_env = self.extra_env)
-  
+
     def xml_tag_and_attrs(self):
         return 'distutils', [('id', 'name', None),
                              ('supports-non-srcdir-builds',
@@ -129,4 +127,3 @@ def parse_distutils(node, config, uri, repositories, default_repo):
     return instance
 
 register_module_type('distutils', parse_distutils)
-
