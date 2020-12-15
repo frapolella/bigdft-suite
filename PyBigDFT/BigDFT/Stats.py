@@ -417,8 +417,35 @@ class ClusterGrammer():
         # remove(ftmp.name)
 
     def show(self):
+        """
+        Display the ClusterGrammer
+        """
         self.net.cluster(enrichrgram=True)
         return self.net.widget()
+
+    def publish(self, name):
+        """
+        Produce a link of the clustergrammer object that is
+        in the public domain
+
+        Args:
+            name (str): name of the file to be created remotely
+        """
+        import requests
+        filename = name+'.tsv'
+        self.net.write_matrix_to_tsv(filename=filename)
+        upload_url = 'http://amp.pharm.mssm.edu/clustergrammer/matrix_upload/'
+        self.req = requests.post(upload_url,
+                                 files={'file': open(filename, 'rb')})
+
+    def publish_link(self):
+        """
+        Returns the URL of the published ClusterGrammer
+
+        Returns:
+            str: URL of the link
+        """
+        return self.req.text
 
 
 class CData():
