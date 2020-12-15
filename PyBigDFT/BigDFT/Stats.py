@@ -393,7 +393,7 @@ class ClusterGrammer():
             cats (dict): label: cats dictionary where cats is a dictionary
                 where each key contains a list of fragments
         """
-        recats = [{'title': l, 'cats': c} for l, c in cats.items()]
+        recats = [{'title': tl, 'cats': c} for tl, c in cats.items()]
         self.net.add_cats(axis, recats)
 
     def represent_only(self, axis, elements):

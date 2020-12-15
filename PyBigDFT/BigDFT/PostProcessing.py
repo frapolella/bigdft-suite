@@ -935,7 +935,7 @@ class BigDFTool(object):
             sinvh = self.derived_quantity(spillfile, log,
                                           ['hamiltonian', 'overlap'],
                                           generate_sinvh)
-        except IOError as e:
+        except IOError:
             sinvh = self.derived_quantity(spillfile, log,
                                           ['hamiltonian_sparse',
                                            'overlap_sparse'],
