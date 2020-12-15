@@ -183,12 +183,20 @@ class Atom(MutableMapping):
                 reval = self.get_position(units=units)
                 atdict.update({t+'_coord': reval[i]
                                for i, t in enumerate(xyz)})
-                q_ion = nzion(self.sym)
-                atdict['zion'] = q_ion
+                q_ion = self.get('nzion')  # nzion(self.sym)
+                if q_ion is not None:
+                    atdict['zion'] = q_ion
                 mchar = self.dict().get('multipole character')
                 if mchar is not None:
                     q0 = self.dict()['q0'][0]
-                    atdict['qel_0'] = q0 if mchar == 'gross' else q0 - q_ion
+                    if q_ion is not None:
+                        if mchar == 'gross':
+                            atdict['qel_0'] = q0
+                        else:
+                            atdict['qel_0'] = q0 - q_ion
+                    else:
+                        if mchar == 'net':
+                            atdict['qel_0'] = q0
             elif key == 'units':
                 atdict['units'] = units
             elif isinstance(val, list):

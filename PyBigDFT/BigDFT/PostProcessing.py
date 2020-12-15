@@ -829,7 +829,7 @@ class BigDFTool(object):
             kxs = self.derived_quantity(
                       kxsfile, log, ['density_kernel', 'overlap'],
                       generate_kxs)
-        except IOError as e:
+        except IOError:
             kxs = self.derived_quantity(
                       kxsfile, log,
                       ['density_kernel_sparse', 'overlap_sparse'],
