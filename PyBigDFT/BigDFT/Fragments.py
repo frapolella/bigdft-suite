@@ -319,6 +319,24 @@ class Fragment(MutableSequence):
                 break
         return ok
 
+    def serialize(self, name, units='bohr'):
+        """
+        Transform the fragment in a list that can be employed for
+        the construction of dataframes or pandas series.
+
+        Args:
+            name (str): the name of the fragment
+            units (str): the units for the positions
+        Returns:
+            list: the serialized fragment
+        """
+        positions = []
+        for at in self:
+            atdict = {'frag': name}
+            atdict.update(at.serialize(units=units))
+            positions.append(atdict)
+        return positions
+
     @property
     def centroid(self):
         """
@@ -462,14 +480,9 @@ class Fragment(MutableSequence):
         """
         The net charge on a fragment.
         """
-        from BigDFT.Atoms import nzion
         netcharge = self.q0[0] if self.q0 is not None else 0
         for at in self:
-            if "nzion" in at:
-                zcharge = at["nzion"]
-            else:
-                zcharge = nzion(at.sym)
-            netcharge += zcharge
+            netcharge += at.nel
         return netcharge
 
     @property
@@ -478,6 +491,58 @@ class Fragment(MutableSequence):
         The number of valence electrons of the atoms of the fragment
         """
         return sum([at.nel for at in self])
+
+    def rotate_on_axis(self, angle, axis, units="radians"):
+        """
+        Rotate a fragment along a specific axis.
+
+        Args:
+          angle (float): angle to rotate along the axis.
+          axis (list): a list of floats defining the vector to rotate along.
+          units (str): either radians or degrees.
+        """
+        from math import pi, cos, sin
+        from numpy import mat, array
+        from numpy.linalg import norm
+        from copy import deepcopy
+
+        # Deal with the units.
+        if units == "degrees":
+            angle_value = angle * pi/180
+        elif units == "radians":
+            angle_value = angle
+        else:
+            raise ValueError("Units must be degrees or radians")
+
+        # Translate back to the origin.
+        centroid = self.centroid
+        self.translate(-1.0 * centroid)
+
+        # Normalize the unit vector.
+        vec = array(axis) / norm(axis)
+
+        # Build the rotation
+        c = cos(angle_value)
+        s = sin(angle_value)
+        t = 1 - c
+        x = vec[0]
+        y = vec[1]
+        z = vec[2]
+
+        rot = mat([
+                   [t*x*x + c,    t*x*y - z*s, t*x*z + y*s],
+                   [t*x*y + z*s,  t*y*y + c,   t*y*z - x*s],
+                   [t*x*z - y*s,  t*y*z + x*s, t*z*z + c]
+                  ])
+
+        # Rotate
+        rt = Rotation(rot)
+        rself = rt.dot(self)
+        for i in range(0, len(self)):
+            self[i] = deepcopy(rself[i])
+
+        # Translate back
+        self.translate(centroid)
 
     def rotate(self, x=None, y=None, z=None, units="radians"):
         """

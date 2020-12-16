@@ -13,6 +13,7 @@
   type(dictionary), pointer :: info
   logical :: c_allocation
   integer(f_kind) :: alignment
+  integer(f_kind) :: aligned_size
   integer :: padding
   ! integer(kind=8) :: ilsize
 

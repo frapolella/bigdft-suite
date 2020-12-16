@@ -442,7 +442,8 @@ def _process_atom(line, include_chain=False):
     ypos = float(line[38:46])
     zpos = float(line[46:54])
 
-    at = Atom({sym: [xpos, ypos, zpos], "name": name, "units": "angstroem"})
+    at = Atom({"sym": sym, "r": [xpos, ypos, zpos], "name": name,
+               "units": "angstroem"})
 
     # Get the atom id for building the lookup table
     atid = int(line[6:11])
@@ -518,13 +519,14 @@ class XYZReader():
         return self.__next__()
 
     def __next__(self):
+        from BigDFT.Atoms import Atom
         line = next(self._handle)
         if self.natoms == len(self.atoms_positions):
             raise StopIteration
         split = line.split()
         sym = split[0]
         position = split[1:4]
-        this_pos = {'sym': sym, 'r': position, "units": self.units}
+        this_pos = Atom({'sym': sym, 'r': position, "units": self.units})
         self.atoms_positions.append(this_pos)
         return this_pos
 

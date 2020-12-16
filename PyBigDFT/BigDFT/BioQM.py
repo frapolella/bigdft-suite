@@ -125,7 +125,7 @@ class BioSystemSerialization():
         """
         from futile.Utils import create_tarball, serialize_objects
         # import json
-        import Systems
+        from BigDFT import Systems
 
         def if_system(sys):
             return sys.get_posinp()
@@ -790,7 +790,7 @@ class BioSystem(System):
     def chessboards(self, cutoffs, initial_view=None):
         """
         Define a coherent group of fragmentations that are provided
-        from the loosest to tightes cutoffs.
+        from the loosest to tightest cutoffs.
         The views of the fragmentations are defined such as the tighest
         cutoffs always contain regrouping of fragments from the loosest
 
@@ -1558,6 +1558,43 @@ def interaction_strengths(fragments, target_fragments, pairwise_bo):
     return BOtot
 
 
+def find_relevant_fragments(sys, data, criteria, columns=None):
+    """
+    Identify the fragments of the system that fulfill the criteria
+    provided by the function in argument
+
+    Args:
+        sys (BigDFT.System): the System to identify
+        data (array, Dataframe, dict): data to take care of. If ana array,
+            it is considered in order of fragment_names.
+            If it is a dataframe or a dict, the name of fragments are the keys.
+        criteria (func): function that can be applied to the data items.
+            The function is applied to each of the data elements and the
+            criteria is assumed to be satisfied
+            if any of the element fulfill the criteria
+        columns (list): the fragment to focus the search to.
+            Useful in the case of a dictionary
+    Returns:
+        list: fragments that fulfill the criteria
+    """
+    from BigDFT.IO import reorder_fragments
+    accepted = []
+    for ikey, key in enumerate(sys.fragment_names):
+        if isinstance(data, dict):
+            if key in data:
+                if columns is None:
+                    columns = data[key].keys()
+                datarr = [data[key][val] for val in columns]
+            else:
+                datarr = []
+        else:  # this assumes that the value is a scalar
+            datarr = [data[ikey]]
+        condition = any(criteria(d) for d in datarr)
+        if condition:
+            accepted.append(key)
+    return reorder_fragments(accepted)
+
+
 def _get_system(system=None, archive=None, filename=None,
                 logfile=None, deepcopy=False, **kwargs):
     from copy import deepcopy as dc
@@ -1605,6 +1642,11 @@ class BioSystemPopulation(BioSystem):
        to_evaluate(dict) : dictionary of functions to be employed to
            evaluate at the creation of a population.
            They must provide a quantity that is related to a system.
+       chessboard_cutoffs (list): list of the cutoffs that will have
+           to be employed for the fragmentation.
+           Use an empty list to deactivate.
+       initial_view (dict): view of the superunits fragmentation that will be
+           employed to the representative in the lowest cutoff
        **kwargs: arguments to be passed at the loading of the system
     """
     def __new__(cls, systems, representative, **kwargs):
@@ -1617,7 +1659,10 @@ class BioSystemPopulation(BioSystem):
     def __init__(self, systems, representative,
                  fragment_values=['charge', 'dipole', 'purity'],
                  to_evaluate=None,
-                 exclude_representative=False, **kwargs):
+                 exclude_representative=False,
+                 chessboard_cutoffs=[0.05, 0.045, 0.04, 0.035, 0.03, 0.025],
+                 initial_view=None,
+                 **kwargs):
         from BigDFT.Stats import Population
         self.populations_items = fragment_values
         self.dataframe_populations = ['bond_orders', 'interactions']
@@ -1627,16 +1672,24 @@ class BioSystemPopulation(BioSystem):
         self.extra_populations = {}
         self.representative = representative
         self.exclude_representative = exclude_representative
+        self._extra_population('system_dfs', None)
         if to_evaluate is not None:
             for label, func in to_evaluate.items():
                 self._extra_population(label, func)
         self.systems = systems
+        if len(chessboard_cutoffs) > 0:
+            self.chessboard_dict = super(
+                BioSystemPopulation, self).chessboards(
+                cutoffs=chessboard_cutoffs, initial_view=initial_view)
+        else:
+            self.chessboard_dict = None
         self._fill_populations(**kwargs)
 
     def _fill_populations(self, **kwargs):
         from futile.Utils import fill_dictionary_in_parallel, kw_pop
         new_kwargs, nthreads = kw_pop('nthreads', 1, **kwargs)
         new_kwargs['biopop'] = self
+        new_kwargs['cbs'] = self.chessboard_dict
         if nthreads == 1:
             dict_sys = {}
             if isinstance(self.systems, dict):
@@ -1657,12 +1710,18 @@ class BioSystemPopulation(BioSystem):
         for results in dict_sys.values():
             for pop_label, pop in self.populations.items():
                 pop.append(**results[pop_label])
+        self._assign_chessboard()
 
     def _extra_population(self, label, func):
         from BigDFT.Stats import Population
         self.populations[label] = Population()
         self.populations_items.append(label)
         self.extra_populations[label] = func
+
+    def _assign_chessboard(self):
+        if self.chessboard_dict is not None:
+            self._cached_refragment = {str(c): cb[-1] for c, cb in
+                                       self.chessboard_dict.items()}
 
     def serialize(self, archive, chessboard_dict=None):
         """
@@ -1675,7 +1734,8 @@ class BioSystemPopulation(BioSystem):
              archive(str): archive to dump the population to
              chessboard_dict (dict): optional dictionary of the fragmentation
                  of the population that has been previously found with
-                 a chessboard algorithm
+                 a chessboard algorithm. If absent, the internal chessboard is
+                 employed
         """
         from BigDFT.Stats import dump_populations
         from futile.Utils import serialize_objects, create_tarball
@@ -1691,7 +1751,9 @@ class BioSystemPopulation(BioSystem):
             serialization.dump(archive)
             files = [archive]
         files += list(dump_populations(self.populations))
-        if chessboard_dict is not None:
+        if chessboard_dict is None:
+            chessboard_dict = self.chessboard_dict
+        if chessboard_dict is not None and len(chessboard_dict) > 0:
             chb_obj = serialize_objects({'chessboard.json': chessboard_dict})
         else:
             chb_obj = {}
@@ -1727,13 +1789,12 @@ class BioSystemPopulation(BioSystem):
                 # we found the filename
                 sys_dict = [{'filename': join(tmpdir, f)}]
         loaded = cls(systems=sys_dict, representative=0,
-                     fragment_values=[], **kwargs)
+                     fragment_values=[], chessboard_cutoffs=[], **kwargs)
         for f in files:
             if '.json' in f:
                 ff = open(join(tmpdir, f), 'r')
-                chessboard_data = json.load(ff)
-                loaded._cached_refragment = {str(c): cb[-1] for c, cb in
-                                             chessboard_data.items()}
+                loaded.chessboard_dict = json.load(ff)
+                loaded._assign_chessboard()
                 break
 
         pop_data = {f.replace('.npy', ''): Population.load(join(tmpdir, f))
@@ -1743,9 +1804,13 @@ class BioSystemPopulation(BioSystem):
         rmtree(tmpdir)
         return loaded
 
+    def _present_as_population(self, method):
+        return hasattr(self, 'populations') and method in self.populations \
+            and len(self.populations[method].datas) > 0
+
     @property
     def purities(self):
-        if hasattr(self, 'populations') and 'purity' in self.populations:
+        if self._present_as_population('purity'):
             pop = self.populations['purity']
             mean = {f: -pop.mean[i] for i, f in enumerate(pop.feature_labels)}
             return mean
@@ -1754,7 +1819,7 @@ class BioSystemPopulation(BioSystem):
 
     @property
     def bond_orders(self):
-        if hasattr(self, 'populations') and 'bond_orders' in self.populations:
+        if self._present_as_population('bond_orders'):
             pop = self.populations['bond_orders']
             return pop.mean
         else:
@@ -1762,7 +1827,7 @@ class BioSystemPopulation(BioSystem):
 
     @property
     def interactions(self):
-        if hasattr(self, 'populations') and 'interactions' in self.populations:
+        if self._present_as_population('interactions'):
             pop = self.populations['interactions']
             return pop.mean
         else:
@@ -1810,19 +1875,60 @@ def _data_of_one_system(label, **kwargs):
         write(str(label) + ':  # weight='+str(wg))
     sys = _get_system(**merge_two_dicts(args, kwargs))
     results = {}
+    # fragment the population
+    cbs = kwargs.get('cbs')
+    cutoffs = list(cbs.keys()) if cbs is not None else []
+    if len(cutoffs) > 0:
+        loosest_coff = sorted(cutoffs, reverse=True)[0]
+        previous_view = cbs[loosest_coff][-1]
+        new_view = clean_view(previous_view, sys)
+        sys_cbs = sys.chessboards(cutoffs, initial_view=new_view)
+    else:
+        sys_cbs = []
+    for cutoff in sys_cbs:
+        view = cbs[cutoff][-1]
+        review = sys_cbs[cutoff][0]
+        # review = update_fragmentation(cutoff, view, sys)
+        cbs[cutoff].append(review)
+        if len(view) != len(review):
+            write('The number of fragments has been modified', len(view),
+                  len(review))
     for pop_label in biopop.populations:
         of = pop_label
         if verbose:
             write('  - ' + str(pop_label))
-        if of in biopop.extra_populations:
+        if of in biopop.extra_populations and of != 'system_dfs':
             array = biopop.extra_populations[of](sys)
         elif of in biopop.dataframe_populations:
             array = getattr(sys, of, 0.0)
         else:
             array = sys.fragment_values(of)
-        data = reorder(array, sys, biopop, mapping=kwargs.get('mapping'))
+        if pop_label == 'system_dfs':
+            order = [frag for frag in biopop.fragment_names if frag in sys]
+            order += [frag for frag in sys if frag not in order]
+            data = sys.to_dataframe(order=order)
+        else:
+            data = reorder(array, sys, biopop, mapping=kwargs.get('mapping'))
         results[pop_label] = dict(data=data, weight=wg, label=label)
     return results
+
+
+def update_fragmentation(cutoff, view_old, sys):
+    """
+    Update the fragmentation views starting from the last element of
+    a list of views
+
+    Args:
+         cutoff (float): the cutoff to employ for the fragmentation
+         view_old (dict): previous view of the system
+         sys (BioSystem): the system employed to update the frament list
+    Returns:
+         dict: new view of the system
+    """
+    view = clean_view(view_old, sys)
+    # erase any previously existing refragmentation
+    sys._cached_refragment = {}
+    return sys.refragment(cutoff, view=view)
 
 
 def reorder(array, of, with_respect_to, switch_chains=None, mapping=None):
@@ -1882,3 +1988,92 @@ def reorder(array, of, with_respect_to, switch_chains=None, mapping=None):
         jfrag = of.fragment_names.index(frag)
         data[ifrag] = newarray[jfrag]
     return data
+
+
+def clean_view(view_orig, superunits):
+    """
+    Define a view of the system that comes from a view of another one.
+    Superunits are cleaned in such a way that no inconsistencies are present
+    in the new view.
+
+    Args:
+       view_orig (dict): the original view we would like to clean
+       superunits (list): list of the new system's superunits
+    Returns:
+       dict: the new view of the system, where combined superunits are
+           joined with the '+' symbol
+    """
+    if view_orig is None:
+        return None
+    view = view_orig.copy()
+    allvals = []
+    for k, val_orig in view_orig.items():
+        val = [v for v in val_orig]
+        for v in val_orig:
+            if v not in superunits:
+                previous_k = '+'.join(val)
+                if k in view:
+                    view.pop(k)
+                else:
+                    view.pop(previous_k)
+                val.remove(v)
+                rek = '+'.join(val)
+                view[rek] = val
+            else:
+                allvals.append(v)
+    for k in view.keys():
+        if len(view[k]) == 0:
+            view.pop(k)
+    for k in superunits:
+        if k not in allvals:
+            view[k] = [k]
+    return view
+
+
+def rename_residue(res):
+    """
+    Rename the residue of the system such that alphabetical order
+    corresponds to sequence order
+
+    Args:
+        res (str): residue of the system, in form "chain-resname:pos"
+    Returns:
+        str: residue in the form "chain-pos:letter"
+    Warning:
+        Only put letters to residues which have letter associated
+    """
+    from Bio.PDB.Polypeptide import three_to_one
+    ch, namepos = res.split('-')
+    name, pos = namepos.split(':')
+    try:
+        letter = three_to_one(name)
+    except Exception:
+        letter = name
+    rename = ch+'-'+str(pos).zfill(3)+':'+letter
+    return rename
+
+
+def rename_labels(labels, as_dict=False, from_dict=False,
+                  mappable=rename_residue):
+    """
+    Rename the names of the residues of a BioSystem in order
+    to be compatible with other naming schemes.
+
+    Args:
+        labels (iterable): contains the list of residue to be renamed
+        as_dict (bool): if True, returns a dictionary as a relabel
+        from_dict (bool): if True assumes that the remapping has to be
+           performed also on the labels values.
+        mappable (func): the function that will be applied for renaming
+    Returns:
+        dict, list: dictionary or list of the renamed labels, depending on
+            the arguments.
+    """
+    relabel = [] if not from_dict else {}
+    for label in labels:
+        rename = '+'.join([mappable(res) for res in label.split('+')])
+        if from_dict:
+            relabel[rename] = map(mappable, labels[label])
+        else:
+            relabel.append(rename)
+    return {k: v for k, v in zip(labels, relabel)} if as_dict else relabel

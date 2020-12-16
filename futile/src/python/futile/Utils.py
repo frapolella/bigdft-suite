@@ -85,31 +85,38 @@ def dict_set(inp, *subfields):
 
 
 def dict_get(inp, *subfields):
-    """Find the value of the provided sequence of keys in the dictionary, if available.
+    """Find the value of the provided sequence of keys in the dictionary,
+    if available.
 
-    Retrieve the value of the dictionary in a sequence of keys if it is available.
-    Otherwise it provides as default value the last item of the sequence ``subfields``.
+    Retrieve the value of the dictionary in a sequence of keys if it is
+    available. Otherwise it provides as default value the last item of the
+    sequence ``subfields``.
 
     Args:
        inp (dict): the top-level dictionary. Unchanged on exit.
-       subfields (str,object): keys, ordered by level, that have to be retrieved from topmost level of ``inp``.
-              The last item correspond to the value to be set.
+       subfields (str,object): keys, ordered by level, that have to be
+           retrieved from topmost level of ``inp``. The last item correspond
+           to the value to be set.
 
     Returns:
-       The value provided by the sequence of subfields if available, otherwise the default value given as the last item of the ``subfields`` sequence.
+       The value provided by the sequence of subfields if available,
+       otherwise the default value given as the last item of the ``subfields``
+       sequence.
 
     """
     if len(subfields) <= 1:
         raise ValueError('invalid subfields, the sequence should be longer than one item as the last one is the value to be given')
-    tmp=inp
-    keys=subfields[:-1]
-    val=subfields[-1]
+    tmp = inp
+    keys = subfields[:-1]
+    val = subfields[-1]
     for key in keys:
-        tmp=tmp.get(key)
-        if tmp is None: return val
+        tmp = tmp.get(key)
+        if tmp is None:
+            return val
     return tmp
 
-def sort_lists(sort_by,ascending,*lists):
+
+def sort_lists(sort_by, ascending, *lists):
     """
     Sort lists altogether following the lists indicated by the ``sort_by`` index.
 
@@ -356,15 +363,32 @@ def make_dict(inp):
     return local_input
 
 
-def ensure_object(filename, code_if_obj_not_found=None, glob=None, loc=None):
+def execute_code_if(condition, code, glob=None, loc=None):
     """
-    Identify a pickle file to save a given object on it.
-    In case this file is present, read the object from it.
-    Otherwise, assume that the object is ready to be dumped and write
-    it in the file.
+    Execute code if condition is true
 
     Args:
-       filename (str): the path of the file in which the object is saved/loaded
+        condition (bool): if true the code is executed
+        code_if_obj_not_found (str): the code to be evaluated if the object has
+             not been found.
+        globals (dict): the global variables dictionary
+        locals (dict): the local variables dictionary
+
+    Returns:
+         the object returned from the code executed, None otherwise
+    """
+    if not condition:
+        return None
+    if glob is None:
+        glob = globals()
+    if loc is None:
+        loc = locals()
+    return eval(code, glob, loc)
+
+
+def ensure_object(filename, code_if_obj_not_found=None, glob=None, loc=None):
+    Otherwise, assume that the object is ready to be dumped and write
+    it in the file.
        code_if_obj_not_found (str): the code to be evaluated if the object has
        not been found.
        globals (dict): the global variables dictionary
@@ -376,14 +400,17 @@ def ensure_object(filename, code_if_obj_not_found=None, glob=None, loc=None):
     try:
         with open(filename, "rb") as ifile:
             obj = pickle.load(ifile)
-    except:
-        if glob is None:
-            glob = globals()
-        if loc is None:
-            loc = locals()
-        obj = eval(code_if_obj_not_found, glob, loc)
+    except Exception as e:
+        obj = execute_code_if(True, code_if_obj_not_found, glob=glob, loc=loc)
         with open(filename, "wb") as ofile:
                 pickle.dump(obj, ofile)
+    return obj
+
+
+def property_attribute(self, attribute, code_if_not_found):
+    obj = execute_code_if(not hasattr(self, attribute), code_if_not_found)
+    if obj is None:
+        obj = getattr(self, attribute)
     return obj
 
 
@@ -645,7 +672,7 @@ def create_tarball(filename, files, objects={}):
         arch.add(name=name, arcname=arcname)
     for arcname, string in objects.items():
         tarinfo = tarfile.TarInfo(arcname)
-        tarinfo.size = len(string.buf)
+        tarinfo.size = len(string.getvalue())
         arch.addfile(tarinfo=tarinfo, fileobj=string)
     arch.close()
 
@@ -689,7 +716,7 @@ def serialize_objects(objects, extra_encoder_functions=[]):
     Returns:
        dict: dictionary of key/buffer pairs
     """
-    import StringIO
+    from io import BytesIO
     import json
 
     class CustomEncoder(json.JSONEncoder):
@@ -713,5 +740,5 @@ def serialize_objects(objects, extra_encoder_functions=[]):
                         return spec['func'](obj)
             return json.JSONEncoder.default(self, obj)
 
-    return {key: StringIO.StringIO(json.dumps(obj, cls=CustomEncoder))
+    return {key: BytesIO((json.dumps(obj, cls=CustomEncoder)).encode("utf-8"))
             for key, obj in objects.items()}
