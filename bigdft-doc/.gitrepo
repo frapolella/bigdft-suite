@@ -6,7 +6,7 @@
 [subrepo]
 	remote = ../bigdft-doc  # git@gitlab.com:l_sim/bigdft-doc.git
 	branch = devel
-	commit = 76ae1d31290c730667462eb125664a887bb8ece7
+	commit = 96401219446d9fb34d1eac30e0bbeb795397a61f
 	method = merge
 	cmdver = 0.4.0
-	parent = 855e992a7b62c8bb2bad1da94e00f0b1ef28b94e
+	parent = 211d49c878d9c1693ca7407cc7c65b8852de47dc
