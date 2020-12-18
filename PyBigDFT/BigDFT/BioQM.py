@@ -125,7 +125,7 @@ class BioSystemSerialization():
         """
         from futile.Utils import create_tarball, serialize_objects
         # import json
-        import Systems
+        from BigDFT import Systems
 
         def if_system(sys):
             return sys.get_posinp()
@@ -2047,7 +2047,7 @@ def rename_residue(res):
     name, pos = namepos.split(':')
     try:
         letter = three_to_one(name)
-    except Exception as e:
+    except Exception:
         letter = name
     rename = ch+'-'+str(pos).zfill(3)+':'+letter
     return rename

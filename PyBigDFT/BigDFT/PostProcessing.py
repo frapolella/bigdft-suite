@@ -307,7 +307,8 @@ class BigDFTool(object):
         return imat.dot(mat).dot(imat)
 
     def compute_fragment_dos(self, frag, log, ks_coeff, eigvals,
-                             frag_indices=None, smat=None):
+                             frag_indices=None, smat=None, assume_pure=False,
+                             **kwargs):
         """
         Compute the partial density of states projected onto a given
         fragment.
@@ -320,14 +321,15 @@ class BigDFTool(object):
             frag_indices (list): list of indices associated with this
               fragment.
             smat (scipy.sparse.csc_matrix): the overlap matrix.
+            assume_pure (bool): an optimization can be performed if we assume
+              the target is pure.
+            kwargs (dict): any extra options to pass to the DoS constructor.
         Returns:
           (BigDFT.DoS.DoS): a density of states object built using the partial
           density of states.
         """
         from BigDFT.Systems import System
         from BigDFT.DoS import DoS
-        from numpy import trace
-
         # Subsystem with just this fragment.
         subsys = System()
         subsys["FRAG:0"] = frag
@@ -338,20 +340,20 @@ class BigDFTool(object):
         if frag_indices is None:
             frag_indices = self.get_frag_indices(subsys, log)["FRAG:0"]
 
-        # Project the matrix KXS on to the fragment.
         subsmat = smat[frag_indices, :]
-        subsmat = subsmat[:, frag_indices]
+        subkmat = ks_coeff[frag_indices, :].T
 
-        # Project the values
         vals = []
-        for i in range(0, len(eigvals)):
-            subcoef = ks_coeff[frag_indices, i:i+1]
-            partial = subcoef.T.dot(subsmat)
-            partial = subcoef.dot(partial)
-            vals.append(trace(partial.todense()))
+        for n in range(len(eigvals)):
+            work = subkmat[n, :].dot(subsmat)
+            if assume_pure:
+                sumval = work[:, frag_indices].dot(ks_coeff[frag_indices, n])
+            else:
+                sumval = work[:, :].dot(ks_coeff[:, n])
+            vals.append(sumval[0, 0])
 
         # Construct the dos object
-        dos = DoS(energies=eigvals, norm=[vals], units='AU')
+        dos = DoS(energies=eigvals, norm=[vals], units='AU', **kwargs)
         return dos
 
     def create_layered_qmmm_system(self, system, target, pairwise_bo, cutoffs,
@@ -827,7 +829,7 @@ class BigDFTool(object):
             kxs = self.derived_quantity(
                       kxsfile, log, ['density_kernel', 'overlap'],
                       generate_kxs)
-        except IOError as e:
+        except IOError:
             kxs = self.derived_quantity(
                       kxsfile, log,
                       ['density_kernel_sparse', 'overlap_sparse'],
@@ -933,7 +935,7 @@ class BigDFTool(object):
             sinvh = self.derived_quantity(spillfile, log,
                                           ['hamiltonian', 'overlap'],
                                           generate_sinvh)
-        except IOError as e:
+        except IOError:
             sinvh = self.derived_quantity(spillfile, log,
                                           ['hamiltonian_sparse',
                                            'overlap_sparse'],
@@ -948,13 +950,14 @@ class BigDFTool(object):
         from os.path import join, isfile
         from BigDFT.Spillage import read_ccs
         from scipy.io import mmread
+        from scipy.sparse import csc_matrix
         # Define the input files.
         data_dir = _get_datadir(log)
 
         # Check for mtx file
         mtxfile = join(data_dir, name+".mtx")
         if isfile(mtxfile):
-            return mmread(mtxfile)
+            return csc_matrix(mmread(mtxfile))
 
         soutfile = join(data_dir, name+".ccs")
 

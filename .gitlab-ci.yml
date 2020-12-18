@@ -184,7 +184,7 @@ Sphinx:
   stage: build
   script:
     - python3 bundler/jhbuild.py build sphinx-multibuild
-    - PYTHONPATH=$PWD/install/lib/python3.7/site-packages/ sphinx-build doc build
+    - PYTHONPATH=$PWD/install/lib/python3.7/site-packages/ sphinx-build bigdft-doc build
   artifacts:
     paths:
       - "build"

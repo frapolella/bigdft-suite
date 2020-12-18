@@ -221,6 +221,33 @@ def stacked_dataframe(pop):
     return df.T
 
 
+def _convert_into_percent(weights):
+    ntot = sum(weights)
+    pcs = [(float(w)/ntot)*100.0 for w in weights]
+    assert abs(sum(pcs) - 100.0) < 1.e-3
+    return pcs
+
+
+def weighted_dataframe(dfs, wgts):
+    """
+    Construct a single dataframe that include the provided weigths.
+    Useful for all the situations where one wants to have a single view
+    of a population which is weighted
+
+    Args:
+        dfs (list): list of dataframes to be weighted
+        wgts(list):  weights to be included, should be of same length of dfs
+    """
+    from pandas import DataFrame
+    from numpy import rint
+    pcs = _convert_into_percent(wgts)
+    df_tot = DataFrame()
+    for df, pc in zip(dfs, pcs):
+        for p in range(int(rint(pc))):
+            df_tot = df_tot.append(df)
+    return df_tot
+
+
 def transverse_dataframe(population, target_features, target_samples):
     """
     Contruct a transverse dataframe that gathers the data from some target
@@ -287,7 +314,7 @@ def safe_add(a, b):
     from pandas import DataFrame as DF
     try:
         return a - safe_multiply_and_pow(b, -1, 1)
-    except Exception as e:
+    except Exception:
         return DF(a) + DF(b)
 
 
@@ -304,15 +331,15 @@ def safe_unary_op(data, op):
     def _safe_op(x):
         try:
             return op(x)
-        except Exception as f:
+        except Exception:
             return x
 
     try:
         return op(data)
-    except Exception as e:
+    except Exception:
         try:
             return data.apply(_safe_op)
-        except Exception as g:
+        except Exception:
             df = DF(data)
             return df.apply(op)
 
@@ -366,10 +393,7 @@ class ClusterGrammer():
             cats (dict): label: cats dictionary where cats is a dictionary
                 where each key contains a list of fragments
         """
-        recats = []
-        for l in sorted(cats.keys()):
-            c = cats[l]
-            recats.append({'title': l, 'cats': c})
+        recats = [{'title': tl, 'cats': c} for tl, c in cats.items()]
         self.net.add_cats(axis, recats)
 
     def represent_only(self, axis, elements):
@@ -393,8 +417,35 @@ class ClusterGrammer():
         # remove(ftmp.name)
 
     def show(self):
+        """
+        Display the ClusterGrammer
+        """
         self.net.cluster(enrichrgram=True)
         return self.net.widget()
+
+    def publish(self, name):
+        """
+        Produce a link of the clustergrammer object that is
+        in the public domain
+
+        Args:
+            name (str): name of the file to be created remotely
+        """
+        import requests
+        filename = name+'.tsv'
+        self.net.write_matrix_to_tsv(filename=filename)
+        upload_url = 'http://amp.pharm.mssm.edu/clustergrammer/matrix_upload/'
+        self.req = requests.post(upload_url,
+                                 files={'file': open(filename, 'rb')})
+
+    def publish_link(self):
+        """
+        Returns the URL of the published ClusterGrammer
+
+        Returns:
+            str: URL of the link
+        """
+        return self.req.text
 
 
 class CData():

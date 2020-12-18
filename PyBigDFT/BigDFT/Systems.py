@@ -21,6 +21,7 @@ class System(MutableMapping):
         self.store = dict()
         self.update(dict(*args, **kwargs))
         self.conmat = None
+        self._cell = None
 
     def dict(self):
         """
@@ -202,6 +203,7 @@ class System(MutableMapping):
         Args:
            units (str): The units of the file. May be "angstroem" or "bohr".
         """
+        from BigDFT.Atoms import AU_to_A
         pos = []
         for fragid, frag in self.items():
             for at in frag:
@@ -210,7 +212,45 @@ class System(MutableMapping):
                 if frag.frozen:
                     atdict["Frozen"] = frag.frozen
                 pos.append(atdict)
-        return {'units': units, 'positions': pos}
+
+        result = {}
+        result["units"] = units
+        result["positions"] = pos
+        if self.cell is not None:
+            if units == "angstroem":
+                result["cell"] = [x*AU_to_A for x in
+                                  [self.cell[0][0], self.cell[1][1],
+                                   self.cell[2][2]]]
+            else:
+                result["cell"] = [self.cell[0][0], self.cell[1][1],
+                                  self.cell[2][2]]
+
+        return result
+
+    @property
+    def cell(self):
+        """
+        The unit cell associated with a periodic system.
+        """
+        return self._cell
+
+    @cell.setter
+    def cell(self, val):
+        if val is None:
+            self._cell = None
+        else:
+            if val[2][2] == float("inf") and not (val[1][1] == float("inf") and
+               val[0][0] == float("inf")):
+                raise ValueError("Boundary condition: ",
+                                 "If z is infinity, x and y must also be.")
+            elif val[0][0] == float("inf") and val[1][1] != float("inf"):
+                raise ValueError("Boundary condition: ",
+                                 "If x is infinity, y must also be.")
+            elif val[0][1] != 0 or val[0][2] != 0 or \
+                    val[1][0] != 0 or val[1][2] != 0 or \
+                    val[2][0] != 0 or val[2][1] != 0:
+                raise ValueError("Non-orthorhombic cells not supported")
+            self._cell = val
 
     def serialize(self, order=None, units='bohr'):
         """
@@ -374,7 +414,10 @@ class System(MutableMapping):
             lookup = self.compute_matching(atlist)
 
         # Assign forces
-        forces = logfile.forces
+        try:
+            forces = logfile.forces
+        except AttributeError:
+            forces = logfile.astruct["forces"]
         for fragid, frag in self.items():
             for i, at in enumerate(frag):
                 idx = lookup[fragid][i]
@@ -433,6 +476,24 @@ class System(MutableMapping):
                            cartoon=cartoon)
         return viz
 
+    def set_electrons_from_log(self, log):
+        """
+        BigDFT uses pseudopotentials, so this will extract from a logfile
+        the number of actual electrons modelled for each atom in the system.
+
+        Args:
+           log (Logfiles.Logfile) : A BigDFT run logfile.
+        """
+        electrons = {}
+        for key in log.log:
+            if "psppar" not in key:
+                continue
+            electrons[key.split(".")[1]] = log.log[key]['No. of Electrons']
+
+        for frag in self.values():
+            for at in frag:
+                at.nel = electrons[at.sym]
+
     def set_logfile_info(self, log):
         """
         Include the information of the logfile in the fragment quantities.
@@ -445,6 +506,7 @@ class System(MutableMapping):
             self.set_atom_multipoles(log)
         if hasattr(log, 'forces'):
             self.set_atom_forces(log)
+        self.set_electrons_from_log(log)
 
     def ase_potential_energy(self, ase_calculator):
         """
@@ -921,7 +983,7 @@ def update_purity_and_bo(mapping, purity, bo, charges):
 
 
 def _example():
-    """Example of using fragments"""
+    """Example of using a system"""
     from BigDFT.IO import XYZReader
     from BigDFT.Fragments import Fragment
     from os.path import join
