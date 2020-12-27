@@ -43,6 +43,7 @@
   <repository type="tarball" name="local" href="./"/>
   <repository type="tarball" name="local-optional" href="./"/>
   <repository type="tarball" name="simtk" href="./openmm/python/"/>
+  <repository type="tarball" name="pyfutile" href="./futile/python/"/>
 
   <include href="gnome.modules"/>
 
@@ -174,6 +175,14 @@
     </dependencies>
   </autotools>
 
+  <distutils id="pyfutile">
+    <branch repo="pyfutile" module="futile-1.8.tar.gz" version="1.8.0"
+       checkoutdir="futile/python"/>
+    <dependencies>
+        <dep package="PyYAML"/>
+    </dependencies>
+  </distutils>
+
   <autotools id="swig" autogen-sh="autogen.sh+configure" >
     <branch repo="swig" module="swig-4.0.1.tar.gz" version="4.0.1"/>
   </autotools>
@@ -191,7 +200,9 @@
     <dependencies>
       <dep package="futile"/>
       <if condition-set="babel">
-        <dep package="openbabel"/>
+        <if condition-unset="no_upstream">
+          <dep package="openbabel"/>
+        </if>
       </if>
     </dependencies>
   </autotools>
@@ -204,7 +215,7 @@
       <if condition-set="ntpoly">
         <if condition-unset="no_upstream">
           <dep package="ntpoly"/>
-	</if>
+        </if>
       </if>
     </dependencies>
     <if condition-set="ntpoly">
@@ -305,7 +316,7 @@
     </dependencies>
   </distutils>
 
-  <cmake id="openmm" use-ninja="no" force-non-srcdir-builds='no'>
+  <cmake id="openmm" use-ninja="no" supports-non-srcdir-builds='no' force-non-srcdir-builds='no'>
     <branch repo="openmm" module="openmm" />
     <dependencies>
       <dep package="doxygen"/>
@@ -317,7 +328,9 @@
     <branch repo="rdkit" module="Release_2020_03_1.tar.gz" version="2020.03.1"
       checkoutdir="rdkit" />
     <dependencies>
+      <dep package="eigen3"/>
       <dep package="swig"/>
+      <dep package="boost"/>
     </dependencies>
     <cmakeargs value="-DPYTHON_EXECUTABLE=python3"/> <!-- -DRDK_INSTALL_INTREE=OFF"/-->
   </cmake>
@@ -366,15 +379,9 @@
     </branch>
   </distutils>
 
-
   <distutils id="PyBigDFT">
     <branch repo="local" module="PyBigDFT-0.1.tar.gz" version="0.1" checkoutdir="PyBigDFT"/>
     <dependencies>
-      <if condition-set="babel">
-        <if condition-unset="no_upstream">
-          <dep package="openbabel"/>
-        </if>
-      </if>
       <if condition-set="bio">
         <if condition-unset="no_upstream">
           <dep package="biopython"/>
@@ -423,9 +430,6 @@
       <if condition-set="babel">
         <dep package="openbabel"/>
       </if>
-      <if condition-set="bio">
-        <dep package="biopython"/>
-      </if>
       <if condition-set="ase">
         <dep package="ase"/>
       </if>
@@ -467,6 +471,15 @@
       <dep package="PyYAML"/>
     </dependencies>
   </metamodule>
+
+  <metamodule id="bigdft-client">
+    <dependencies>
+      <dep package="PyBigDFT"/>
+      <dep package="ase"/>
+      <dep package="pyfutile"/>
+    </dependencies>
+  </metamodule>
+
 
   <metamodule id="spred-suite">
     <dependencies>
