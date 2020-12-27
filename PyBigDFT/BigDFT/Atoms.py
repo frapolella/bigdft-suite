@@ -103,6 +103,13 @@ _atomic_weight = {"H": 1.00794, "D": 2.0141, "He": 4.003,
                   "Hg": 200.592, "Tl": 204.38, "Pb": 207.2, "Bi": 208.98040,
                   "Po": None, "At": None, "Rn": None}
 
+_nzion_default_psp = {"H":  1.0, "D":  1.0, "He": 2.0,
+                      "Li": 1.0, "Be": 2.0, "B":  3.0, "C":  4.0,
+                      "N": 5.0, "O": 6.0, "F":  7.0, "Ne": 8.0,
+                      "Na": 1.0, "Mg": 2.0, "Al": 3.0, "Si": 4.0,
+                      "P":  5.0, "S":  6.0, "Cl": 7.0, "Ar": 8.0,
+                      "Cu": 11.0, "Zn": 12.0, "Br": 7.0}
+
 
 class Atom(MutableMapping):
     """
@@ -227,6 +234,8 @@ class Atom(MutableMapping):
         """
         if "nzion" in self:
             return self["nzion"]
+        elif self.sym in _nzion_default_psp:
+            return _nzion_default_psp[self.sym]
         else:
             raise Exception("Number of electrons not set for this atom",
                             "either explicitly set the nzion key or ",
@@ -427,7 +436,10 @@ def _GetSymbol(atom):
     """
     ks = atom.keys()
     if 'sym' in ks:
-        return atom['sym']
+        sym = atom['sym']
+        if len(sym) == 0:  # fallback in case of no symbol
+            sym = atom['name'][:1]
+        return sym
 
     for k in ks:
         if k.title() in _atomic_number and isinstance(atom[k], list):

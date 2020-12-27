@@ -436,7 +436,9 @@ def _process_atom(line, include_chain=False):
     if "1+" in sym:
         sym = sym.replace("1+", "")
 
-    name = line[12:16].strip()
+    fullname = line[12:16]
+
+    name = fullname.strip()
 
     xpos = float(line[30:38])
     ypos = float(line[38:46])
