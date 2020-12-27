@@ -42,6 +42,7 @@
 
   <repository type="tarball" name="local" href="./"/>
   <repository type="tarball" name="local-optional" href="./"/>
+  <repository type="tarball" name="simtk" href="./openmm/python/"/>
 
   <include href="gnome.modules"/>
 
@@ -292,11 +293,19 @@
   <distutils id="pdbfixer">
     <branch repo="openmm" module="pdbfixer" version="1.6" checkoutdir="pdbfixer" />
     <dependencies>
+      <dep package="simtk"/>
+    </dependencies>
+  </distutils>
+
+  <distutils id="simtk" supports-non-srcdir-builds='no' >
+    <branch repo="simtk" module="simtk-7.5.0.tar.gz"
+            version="7.5.0" checkoutdir="openmm/python"/>
+    <dependencies>
       <dep package="openmm"/>
     </dependencies>
   </distutils>
 
-  <cmake id="openmm" use-ninja="no">
+  <cmake id="openmm" use-ninja="no" force-non-srcdir-builds='no'>
     <branch repo="openmm" module="openmm" />
     <dependencies>
       <dep package="doxygen"/>
@@ -369,6 +378,8 @@
       <if condition-set="bio">
         <if condition-unset="no_upstream">
           <dep package="biopython"/>
+          <dep package="pdbfixer"/>
+          <dep package="rdkit"/>
         </if>
       </if>
       <if condition-set="ase">
