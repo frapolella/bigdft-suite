@@ -33,8 +33,8 @@ Running The Code
    tutorials/Tutorial-CH4.ipynb
    tutorials/Tutorial-CH4_aiida.ipynb
 
-Examining and postpocessing the output
---------------------------------------
+Examining and postprocessing the output
+---------------------------------------
 
  .. toctree::
    :maxdepth: 1
