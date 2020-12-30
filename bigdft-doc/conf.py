@@ -190,7 +190,7 @@ epub_exclude_files = ['search.html']
 
 intersphinx_mapping = {'https://docs.python.org/3/': None}
 
-builddir = os.path.abspath(sys.argv[2])
+builddir = None
 on_rtd = os.environ.get('READTHEDOCS') == 'True'
 if on_rtd:
     intersphinx_mapping['futile'] = ('https://bigdft-suite.readthedocs.io/projects/futile/en/latest/', None)
