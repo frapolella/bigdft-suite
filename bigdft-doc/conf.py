@@ -20,10 +20,10 @@ import os
 import sys
 sourcepath = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, sourcepath)
-print (sys.path)
+suitepath = os.path.abspath(os.path.join(sourcepath, '..'))
 pythonfutilepath = os.path.join(sourcepath, '..', 'futile', 'python')
 sys.path.insert(0, pythonfutilepath)
-
+print (sys.path)
 # -- General configuration ------------------------------------------------
 
 # If your documentation needs a minimal Sphinx version, state it here.
@@ -168,8 +168,6 @@ texinfo_documents = [
      'Miscellaneous'),
 ]
 
-
-
 # -- Options for Epub output ----------------------------------------------
 
 # Bibliographic Dublin Core info.
@@ -192,7 +190,7 @@ epub_exclude_files = ['search.html']
 
 intersphinx_mapping = {'https://docs.python.org/3/': None}
 
-builddir = None
+builddir = os.path.abspath(sys.argv[2])
 on_rtd = os.environ.get('READTHEDOCS') == 'True'
 if on_rtd:
     intersphinx_mapping['futile'] = ('https://bigdft-suite.readthedocs.io/projects/futile/en/latest/', None)
@@ -202,5 +200,7 @@ else:
     import sphinxprebuild as spb
     spb.project_builder('futile', builddir, 'doc', '..').build()
     spb.project_builder('PyBigDFT', builddir, sourcepath='..').build()
+    print(spb.project_tuple('futile'), builddir)
     intersphinx_mapping['futile'] = spb.project_tuple('futile')
+    print(spb.project_tuple('PyBigDFT'))
     intersphinx_mapping['pybigdft'] = spb.project_tuple('PyBigDFT')

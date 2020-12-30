@@ -39,7 +39,7 @@ Examining and postprocessing the output
  .. toctree::
    :maxdepth: 1
 
-   notebooks/Logfile-basics.ipynb
+   tutorials/Logfile-basics.ipynb
    tutorials/Tutorial-ComplexityReduction.ipynb
 
 Interoperability With Other Codes
