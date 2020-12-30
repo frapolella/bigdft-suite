@@ -184,6 +184,7 @@ Sphinx:
   stage: build
   script:
     - python3 bundler/jhbuild.py build sphinx-multibuild
+    - pip3 install guzzle-sphinx-theme
     - PYTHONPATH=$PWD/install/lib/python3.7/site-packages/ sphinx-build bigdft-doc build
   artifacts:
     paths:
