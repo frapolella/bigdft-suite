@@ -18,12 +18,13 @@
 #
 from os import path as p
 import sys
-sourcepath=p.abspath(p.realpath(__file__))
-pybigdftpath=p.dirname(p.dirname(sourcepath))
-bigdftsuitepath=p.dirname(pybigdftpath)
-sys.path.insert(0, p.abspath(p.join(bigdftsuitepath,'futile','src','python')))
+sourcepath = p.abspath(p.realpath(__file__))
+pybigdftpath = p.dirname(p.dirname(sourcepath))
+bigdftsuitepath = p.dirname(pybigdftpath)
+sys.path.insert(0, p.abspath(p.join(bigdftsuitepath, 'futile', 'src',
+                                    'python')))
 sys.path.insert(0, p.abspath(pybigdftpath))
-sys.path.insert(0, p.abspath(p.join(pybigdftpath,'notebooks')))
+sys.path.insert(0, p.abspath(p.join(pybigdftpath, 'notebooks')))
 
 # -- General configuration ------------------------------------------------
 
@@ -35,17 +36,18 @@ sys.path.insert(0, p.abspath(p.join(pybigdftpath,'notebooks')))
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
 # ones.
 extensions = ['sphinx.ext.autodoc',
-    'sphinx.ext.doctest',
-    'sphinx.ext.intersphinx',
-    'sphinx.ext.todo',
-    'sphinx.ext.coverage',
-    #'sphinxcontrib.jinja',
-    'sphinx.ext.mathjax',
-    'sphinx.ext.ifconfig',
-    'sphinx.ext.viewcode',
-    'sphinx.ext.githubpages',
-    'sphinx.ext.napoleon',
-    'sphinx.ext.autosummary','nbsphinx']
+              'sphinx.ext.doctest',
+              'sphinx.ext.intersphinx',
+              'sphinx.ext.todo',
+              'sphinx.ext.coverage',
+              # 'sphinxcontrib.jinja',
+              'sphinx.ext.mathjax',
+              'sphinx.ext.ifconfig',
+              'sphinx.ext.viewcode',
+              'sphinx.ext.githubpages',
+              'sphinx.ext.napoleon',
+              'sphinx.ext.autosummary',
+              'nbsphinx']
 
 import guzzle_sphinx_theme
 
@@ -208,7 +210,7 @@ epub_exclude_files = ['search.html']
 
 
 # Example configuration for intersphinx: refer to the Python standard library.
-intersphinx_mapping = {'https://docs.python.org/': None}
+intersphinx_mapping = {'https://docs.python.org/3': None}
 
 from BigDFT import InputActions as A
 

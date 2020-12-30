@@ -81,10 +81,16 @@
     <branch repo="L_Sim" module="sphinx-fortran" revision="lsim" />
   </distutils>
 
+  <distutils id="lsim-f2py">
+    <branch repo="L_Sim" module="f2py" />
+  </distutils>
+
+
   <distutils id="sphinx-multibuild">
     <branch repo="sphinx" module="sphinx-multibuild" revision="1.2.0" />
     <dependencies>
       <dep package="sphinx-fortran"/>
+      <dep package="lsim-f2py"/>
     </dependencies>
   </distutils>
 

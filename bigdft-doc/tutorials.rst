@@ -33,13 +33,13 @@ Running The Code
    tutorials/Tutorial-CH4.ipynb
    tutorials/Tutorial-CH4_aiida.ipynb
 
-Examining and postpocessing the output
---------------------------------------
+Examining and postprocessing the output
+---------------------------------------
 
  .. toctree::
    :maxdepth: 1
 
-   notebooks/Logfile-basics.ipynb
+   tutorials/Logfile-basics.ipynb
    tutorials/Tutorial-ComplexityReduction.ipynb
 
 Interoperability With Other Codes
