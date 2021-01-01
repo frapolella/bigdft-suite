@@ -79,6 +79,9 @@
 
   <distutils id="sphinx-fortran">
     <branch repo="L_Sim" module="sphinx-fortran" revision="lsim" />
+    <dependencies>
+      <dep package="lsim-f2py"/>
+    </dependencies>
   </distutils>
 
   <distutils id="lsim-f2py">
@@ -88,10 +91,6 @@
 
   <distutils id="sphinx-multibuild">
     <branch repo="sphinx" module="sphinx-multibuild" revision="1.2.0" />
-    <dependencies>
-      <dep package="sphinx-fortran"/>
-      <dep package="lsim-f2py"/>
-    </dependencies>
   </distutils>
 
   <autotools id="libyaml" autogen-sh="autoreconf">
@@ -185,7 +184,10 @@
     <branch repo="pyfutile" module="futile-1.8.tar.gz" version="1.8.0"
        checkoutdir="futile/python"/>
     <dependencies>
-        <dep package="PyYAML"/>
+      <dep package="PyYAML"/>
+      <if condition-set="devdoc">
+        <dep package="sphinx-fortran"/>
+      </if>
     </dependencies>
   </distutils>
 
@@ -480,6 +482,9 @@
 
   <metamodule id="bigdft-client">
     <dependencies>
+      <if condition-set="devdoc">
+        <dep package="sphinx-multibuild"/>
+      </if>
       <dep package="PyBigDFT"/>
       <dep package="ase"/>
       <dep package="pyfutile"/>
