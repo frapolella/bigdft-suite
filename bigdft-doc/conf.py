@@ -97,8 +97,8 @@ todo_include_todos = True
 # a list of builtin themes.
 #
 html_theme = 'sphinx_rtd_theme'
-html_logo = os.path.join('static', 'logo_header.png')
-html_favicon = os.path.join('static', 'logo_header.png')
+html_logo = os.path.join('static', 'logo-bigdft-white.svg')
+html_favicon = os.path.join('static', 'bigdft-logo-reduced.svg')
 
 # Theme options are theme-specific and customize the look and feel of a theme
 # further.  For a list of options available for each theme, see the
@@ -111,6 +111,11 @@ html_favicon = os.path.join('static', 'logo_header.png')
 # so a file named "default.css" will overwrite the builtin "default.css".
 html_static_path = ['static']
 
+# These paths are either relative to html_static_path
+# or fully qualified paths (eg. https://...)
+html_css_files = [
+    'custom.css',
+]
 
 # -- Options for HTMLHelp output ------------------------------------------
 
