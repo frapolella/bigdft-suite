@@ -207,8 +207,8 @@ wrappers/mpi/mpi_config.inc
 c-bindings/Makefile
 src/configure.inc
 src/Makefile
-src/python/Makefile
-src/python/futile/Makefile
+python/Makefile
+python/futile/Makefile
 tests/Makefile
 tests/fft/Makefile
 tests/flib/Makefile

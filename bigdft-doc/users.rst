@@ -39,6 +39,14 @@ We recommend running BigDFT using a jupyter notebook.  Various features have bee
 
 .. _github: https://github.com/luigigenovese/BigDFT-nb
 
+Tutorials
+---------
+
+.. toctree::
+   :maxdepth: 2
+
+   tutorials
+
 .. todo:: add some brief text and a link to explain what a jupyter-notebook is; tips for using notebooks remotely (link to script); how to run without using a notebook, i.e. the key ingredients of a calculation and where to find variables - should be at a very basic level.
 
 Frequently encountered problems

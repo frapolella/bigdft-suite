@@ -207,7 +207,7 @@ epub_copyright = copyright
 epub_exclude_files = ['search.html']
 
 # Example configuration for intersphinx: refer to the Python standard library.
-intersphinx_mapping = {'https://docs.python.org/': None}
+intersphinx_mapping = {'https://docs.python.org/3': None}
 
 dictsdir=os.path.join(futilepath,'dicts')
 
@@ -216,7 +216,7 @@ srcf=[ os.path.abspath(os.path.join(dictsdir,f)) for f in os.listdir(dictsdir)] 
 print('srcf',srcf)
 
 fortran_src= ['dicts/'] #this works for local builds
-#fortran_src= ['../dicts'] 
+#fortran_src= ['../dicts']
 fortran_ext= ['f90']
 
 autosummary_generate = True
