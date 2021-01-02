@@ -198,8 +198,8 @@ flake8:
 
 pages:
   stage: deploy
-  only:
-    - tags@l_sim/bigdft-suite
+  # only:
+  #   - tags@l_sim/bigdft-suite
   before_script:
     - echo -n
   script:
