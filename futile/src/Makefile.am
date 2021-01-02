@@ -15,8 +15,6 @@ else
 memcheck_script =
 endif 
 
-SUBDIRS=python
-
 if HAVE_PYTHON
 if BUILD_DYNAMIC_LIBS
 pymodule = futile.so
