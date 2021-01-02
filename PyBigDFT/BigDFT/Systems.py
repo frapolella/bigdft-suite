@@ -21,6 +21,7 @@ class System(MutableMapping):
         self.store = dict()
         self.update(dict(*args, **kwargs))
         self.conmat = None
+        self._cell = None
 
     def dict(self):
         """
@@ -202,6 +203,7 @@ class System(MutableMapping):
         Args:
            units (str): The units of the file. May be "angstroem" or "bohr".
         """
+        from BigDFT.Atoms import AU_to_A
         pos = []
         for fragid, frag in self.items():
             for at in frag:
@@ -210,7 +212,115 @@ class System(MutableMapping):
                 if frag.frozen:
                     atdict["Frozen"] = frag.frozen
                 pos.append(atdict)
-        return {'units': units, 'positions': pos}
+
+        result = {}
+        result["units"] = units
+        result["positions"] = pos
+        if self.cell is not None:
+            if units == "angstroem":
+                result["cell"] = [x*AU_to_A for x in
+                                  [self.cell[0][0], self.cell[1][1],
+                                   self.cell[2][2]]]
+            else:
+                result["cell"] = [self.cell[0][0], self.cell[1][1],
+                                  self.cell[2][2]]
+
+        return result
+
+    @property
+    def cell(self):
+        """
+        The unit cell associated with a periodic system.
+        """
+        return self._cell
+
+    @cell.setter
+    def cell(self, val):
+        if val is None:
+            self._cell = None
+        else:
+            if val[2][2] == float("inf") and not (val[1][1] == float("inf") and
+               val[0][0] == float("inf")):
+                raise ValueError("Boundary condition: ",
+                                 "If z is infinity, x and y must also be.")
+            elif val[0][0] == float("inf") and val[1][1] != float("inf"):
+                raise ValueError("Boundary condition: ",
+                                 "If x is infinity, y must also be.")
+            elif val[0][1] != 0 or val[0][2] != 0 or \
+                    val[1][0] != 0 or val[1][2] != 0 or \
+                    val[2][0] != 0 or val[2][1] != 0:
+                raise ValueError("Non-orthorhombic cells not supported")
+            self._cell = val
+
+    def serialize(self, order=None, units='bohr'):
+        """
+        Transform the system in a list that can be employed for
+        the construction of dataframes or pandas series.
+        Args:
+            order (list): list of fragments to serialize in order
+            units (str): the units for the positions
+        Returns:
+            list: the serialized system as well as a lookup dictionary
+                that contains the order of the fragment atoms in the series
+        """
+        if order is None:
+            order = self
+        positions = []
+        lookup = {}
+        iat = 0
+        for key in order:
+            frag = self[key]
+            lookup[key] = [iat+i for i in range(len(frag))]
+            iat += len(frag)
+            positions += frag.serialize(name=key, units=units)
+        return positions
+
+    @property
+    def df(self):
+        if not hasattr(self, '_df'):
+            self._df = self.to_dataframe()
+        return self._df
+
+    def to_dataframe(self, **kwargs):
+        """
+        Convert the system into a dataframe, from the
+        `py:meth:~System.serialize` method.
+
+        Args:
+            **kwargs: arguments to be passed to
+                `py:meth:System.serialize` method
+        """
+        from pandas import DataFrame as DF
+        return DF(self.serialize(**kwargs))
+
+    def dataframe_slicing(self, df=None):
+        """
+        Define a dictionaries of two-element lists indicating the slicing
+        (start and end points) of the corresponding fragment in the order
+        provided by the dataframe
+
+        Args:
+            df (Dataframe): associated to the system
+
+        Returns:
+            dict:  dictionary of the slicings of the fragments in the dataframe
+        """
+        if df is None:
+            df = self.df
+        sl = fragment_slicing_from_system_dataframe(df)
+        check_slicing(self, sl)
+        return sl
+
+    @property
+    def PointParticles(self):
+        """
+        Transform the system into a `py:class:~PointParticles.PointParticles`
+        object
+        """
+        from BigDFT.PointParticles import PointParticles as PP
+        if not hasattr(self, '_PP'):
+            self._PP = PP(**point_particle_objects(self.df))
+        return self._PP
 
     @property
     def q0(self):
@@ -304,7 +414,10 @@ class System(MutableMapping):
             lookup = self.compute_matching(atlist)
 
         # Assign forces
-        forces = logfile.forces
+        try:
+            forces = logfile.forces
+        except AttributeError:
+            forces = logfile.astruct["forces"]
         for fragid, frag in self.items():
             for i, at in enumerate(frag):
                 idx = lookup[fragid][i]
@@ -363,6 +476,24 @@ class System(MutableMapping):
                            cartoon=cartoon)
         return viz
 
+    def set_electrons_from_log(self, log):
+        """
+        BigDFT uses pseudopotentials, so this will extract from a logfile
+        the number of actual electrons modelled for each atom in the system.
+
+        Args:
+           log (Logfiles.Logfile) : A BigDFT run logfile.
+        """
+        electrons = {}
+        for key in log.log:
+            if "psppar" not in key:
+                continue
+            electrons[key.split(".")[1]] = log.log[key]['No. of Electrons']
+
+        for frag in self.values():
+            for at in frag:
+                at.nel = electrons[at.sym]
+
     def set_logfile_info(self, log):
         """
         Include the information of the logfile in the fragment quantities.
@@ -375,6 +506,7 @@ class System(MutableMapping):
             self.set_atom_multipoles(log)
         if hasattr(log, 'forces'):
             self.set_atom_forces(log)
+        self.set_electrons_from_log(log)
 
     def ase_potential_energy(self, ase_calculator):
         """
@@ -448,6 +580,54 @@ class Lattice():
         return transl
 
 
+def fragment_slicing_from_system_dataframe(df):
+    """
+    Define the slicing tuple needed to identify the fragment blocks
+    into a system dataframe
+
+    Args:
+        df (Dataframe): the system dataframe
+
+    Returns:
+        dict: dictionary of the slicing obtained in form of  [start,end] list
+    """
+    current = df['frag'][0]
+    slicing = {current: [0]}
+    for i, f in enumerate(df['frag']):
+        if f not in slicing:
+            slicing[current].append(i)
+            slicing[f] = [i]
+            current = f
+    slicing[current].append(i+1)
+    return slicing
+
+
+def check_slicing(system, slicing):
+    """
+    Assert the validity of a system's slicing
+    """
+    for frag, ss in slicing.items():
+        assert len(system[frag]) == (ss[1]-ss[0])
+
+
+def point_particle_objects(df):
+    """
+    Return the dictionary of the point particle quantities from a
+    Systems' dataframe
+    """
+    from BigDFT.Atoms import nzion
+    X = df[['x_coord', 'y_coord', 'z_coord']].to_numpy()
+    P = df[['q1_2', 'q1_0', 'q1_1']].to_numpy()
+    # Q = df[['q0_0']].to_numpy()
+    if 'qel_0' not in df:
+        df['zion'] = map(nzion, df['sym'])
+        # we assume net monopole definition
+        df['qel_0'] = df['q0_0'] - df['zion']
+    Q = df[['qel_0']].to_numpy()
+    Z = df[['zion']].to_numpy()
+    return {'X': X, 'P': P, 'Q': Q, 'Z': Z}
+
+
 class FragmentView():
     """
     The representation of a system in terms of fragments and
@@ -504,6 +684,27 @@ class FragmentView():
 
         for f in self.bond_orders:
             self.bond_orders[f].pop(fragid)
+
+
+def select_from_view(view, targets):
+    """
+    Identify the fragments of the view that contain
+    at least one of the targets
+
+    Args:
+        view (dict): if present, identifies the fragments that contain the
+            relevant units
+        targets (list): list of the fragments to search in the view
+    Returns:
+        list: fragments to select
+    """
+    reselect = []
+    for frag in targets:
+        for key, val in view.items():
+            if frag in val and key not in reselect:
+                reselect.append(key)
+                break
+    return reselect
 
 
 def system_from_dict_positions(posinp, units='angstroem'):
@@ -782,7 +983,7 @@ def update_purity_and_bo(mapping, purity, bo, charges):
 
 
 def _example():
-    """Example of using fragments"""
+    """Example of using a system"""
     from BigDFT.IO import XYZReader
     from BigDFT.Fragments import Fragment
     from os.path import join

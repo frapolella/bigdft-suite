@@ -14,19 +14,6 @@ AU_to_A = 0.52917721092
 MULTIPOLE_ANALYSIS_KEYS = ['q0', 'q1', 'q2', 'sigma', 'multipole character']
 
 
-def nzion(sym):
-    """
-    Returns the charge of the nucleus associated with an atomic symbol.
-
-    Args:
-      sym (str): the atomic symbol of this atom.
-
-    Returns:
-      (float): the charge of that nucleus.
-    """
-    return _nzion[sym]
-
-
 def atomic_number(sym):
     """
     Returns the atomic number associated with the given symbol.
@@ -79,7 +66,15 @@ _atomic_number = {"H": 1, "D": 1, "He": 2,
                   "Y": 39, "Zr": 40, "Nb": 41, "Mo": 42,
                   "Tc": 43, "Ru": 44, "Rh": 45, "Pd": 46,
                   "Ag": 47, "Cd": 48, "In": 49, "Sn": 50,
-                  "Sb": 51, "Te": 52, "I": 53, "Xe": 54}
+                  "Sb": 51, "Te": 52, "I": 53, "Xe": 54,
+                  "Cs": 55, "Ba": 56, "La": 57, "Ce": 58,
+                  "Pr": 59, "Nd": 60, "Pm": 61, "Sm": 62,
+                  "Eu": 63, "Gd": 64, "Tb": 65, "Dy": 56,
+                  "Ho": 67, "Er": 68, "Tm": 69, "Yb": 70,
+                  "Lu": 71, "Hf": 72, "W": 74, "Re": 75,
+                  "Os": 76, "Ir": 77, "Pt": 78, "Au": 79,
+                  "Hg": 80, "Tl": 81, "Pb": 82, "Bi": 83,
+                  "Po": 84, "At": 85, "Rn": 86}
 
 _atomic_weight = {"H": 1.00794, "D": 2.0141, "He": 4.003,
                   "Li": 6.941, "Be": 9.012182, "B": 10.811,
@@ -97,14 +92,23 @@ _atomic_weight = {"H": 1.00794, "D": 2.0141, "He": 4.003,
                   "Nb": 92.90638, "Mo": 95.94, "Tc": 98, "Ru": 101.07,
                   "Rh": 102.90550, "Pd": 106.42, "Ag": 107.8682, "Cd": 112.411,
                   "In": 114.818, "Sn": 118.710, "Sb": 121.760, "Te": 127.60,
-                  "I": 126.90447, "Xe": 131.29}
+                  "I": 126.90447, "Xe": 131.29, "Cs": 132.90545196,
+                  "Ba": 37.327, "La": 138.90547, "Ce": 140.116,
+                  "Pr": 140.90766, "Nd": 144.242, "Pm": None, "Sm": 150.36,
+                  "Eu": 151.964, "Gd": 157.25, "Tb": 158.925354, "Dy": 162.500,
+                  "Ho": 164.930328, "Er": 167.259, "Tm": 168.934218,
+                  "Yb": 173.045, "Lu": 174.9668, "Hf": 178.486,
+                  "Ta": 180.94788, "W": 183.84, "Re": 186.207, "Os": 190.23,
+                  "Ir": 192.217, "Pt": 195.084, "Au": 196.966570,
+                  "Hg": 200.592, "Tl": 204.38, "Pb": 207.2, "Bi": 208.98040,
+                  "Po": None, "At": None, "Rn": None}
 
-_nzion = {"H":  1.0, "D":  1.0, "He": 2.0,
-          "Li": 1.0, "Be": 2.0, "B":  3.0, "C":  4.0,
-          "N": 5.0, "O": 6.0, "F":  7.0, "Ne": 8.0,
-          "Na": 1.0, "Mg": 2.0, "Al": 3.0, "Si": 4.0,
-          "P":  5.0, "S":  6.0, "Cl": 7.0, "Ar": 8.0,
-          "Cu": 11.0, "Zn": 12.0, "Br": 7.0}
+_nzion_default_psp = {"H":  1.0, "D":  1.0, "He": 2.0,
+                      "Li": 1.0, "Be": 2.0, "B":  3.0, "C":  4.0,
+                      "N": 5.0, "O": 6.0, "F":  7.0, "Ne": 8.0,
+                      "Na": 1.0, "Mg": 2.0, "Al": 3.0, "Si": 4.0,
+                      "P":  5.0, "S":  6.0, "Cl": 7.0, "Ar": 8.0,
+                      "Cu": 11.0, "Zn": 12.0, "Br": 7.0}
 
 
 class Atom(MutableMapping):
@@ -168,6 +172,47 @@ class Atom(MutableMapping):
 
         return return_dict
 
+    def serialize(self, units='bohr'):
+        """
+        Transform the atom in a dictionary that can be employed for
+        the construction of dataframes or pandas series.
+
+        Args:
+            units (str): the units for the positions
+        Returns:
+            dict: the serialized dictionary
+        """
+        xyz = ['x', 'y', 'z']
+        atdict = {}
+        for key, val in self.dict().items():
+            if key == self.sym:
+                atdict['sym'] = self.sym
+                reval = self.get_position(units=units)
+                atdict.update({t+'_coord': reval[i]
+                               for i, t in enumerate(xyz)})
+                q_ion = self.get('nzion')  # nzion(self.sym)
+                if q_ion is not None:
+                    atdict['zion'] = q_ion
+                mchar = self.dict().get('multipole character')
+                if mchar is not None:
+                    q0 = self.dict()['q0'][0]
+                    if q_ion is not None:
+                        if mchar == 'gross':
+                            atdict['qel_0'] = q0
+                        else:
+                            atdict['qel_0'] = q0 - q_ion
+                    else:
+                        if mchar == 'net':
+                            atdict['qel_0'] = q0
+            elif key == 'units':
+                atdict['units'] = units
+            elif isinstance(val, list):
+                atdict.update({key+'_'+str(i): t
+                               for i, t in enumerate(val)})
+            else:
+                atdict[key] = val
+        return atdict
+
     @property
     def is_link(self):
         """
@@ -187,7 +232,18 @@ class Atom(MutableMapping):
         """
         The number of electrons in this atom.
         """
-        return nzion(self.sym)
+        if "nzion" in self:
+            return self["nzion"]
+        elif self.sym in _nzion_default_psp:
+            return _nzion_default_psp[self.sym]
+        else:
+            raise Exception("Number of electrons not set for this atom",
+                            "either explicitly set the nzion key or ",
+                            "try something like set_electrons_from_log")
+
+    @nel.setter
+    def nel(self, val):
+        self["nzion"] = val
 
     @property
     def q0(self):
@@ -380,7 +436,10 @@ def _GetSymbol(atom):
     """
     ks = atom.keys()
     if 'sym' in ks:
-        return atom['sym']
+        sym = atom['sym']
+        if len(sym) == 0:  # fallback in case of no symbol
+            sym = atom['name'][:1]
+        return sym
 
     for k in ks:
         if k.title() in _atomic_number and isinstance(atom[k], list):

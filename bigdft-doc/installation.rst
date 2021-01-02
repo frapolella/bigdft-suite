@@ -10,7 +10,7 @@ the build system of BigDFT has been modified. Instead of building the
 code with one single configure line, the code is now built as a suite of
 different packages.
 
-.. figure:: sphinxdocstatic/buildprocedure.png
+.. figure:: static/buildprocedure.png
    :scale: 50 %
    :alt: buildprocedure.png
    :align: left
@@ -97,7 +97,7 @@ of the ``jhbuild.py`` Python file which is at the basis of the
 ``jhbuild`` project mentioned above. There are various actions available in
 addition to the ``build`` command. To know them, just type
 
-.. program-output:: ./Installer.py help
+.. program-output:: ../Installer.py help
    :prompt:
 
 So for example, to build the tarball of bigdft-suite out of a valid
@@ -111,7 +111,7 @@ machine.
 
 Few important informations:
 
--  This script is intendent to provide the **end-user** with a
+-  This script is intended to provide the **end-user** with a
    functional set of executables coming from the suite packages. It has
    to be used to (re-)work on the entire suite, not a single package
    only.

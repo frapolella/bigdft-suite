@@ -45,13 +45,17 @@ class Population():
             if self.feature_labels is None:
                 self.feature_labels = [str(i) for i in range(len(data))]
 
-        sums = [weight*data_, weight*data_**2, weight]
+        sums = safe_moments(data, self.max_moments, weight)
+        # [weight*data_, weight*data_**2, weight]
         self.weights.append(weight)
         if self.cumsums is None:
             self.cumsums = sums
         else:
             for isum in range(self.max_moments+1):
-                self.cumsums[isum] += sums[isum]
+                self.cumsums[isum] = safe_add(self.cumsums[isum],
+                                              safe_multiply_and_pow(sums[isum],
+                                                                    1, 1))
+                # self.cumsums[isum] += sums[isum]
         self.datas.append(data_)
         self.sample_labels.append(
             str(len(self.datas)-1) if label is None else label)
@@ -95,19 +99,164 @@ class Population():
         pop_dict = self.to_dict()
         save(filename, pop_dict)
 
+    def to_excel(self, filename=None, writer=None, sheets=['mean', 'std'],
+                 prefix='', mappable=None):
+        """
+        Dump the population to an excel file.
+
+        Args:
+            filename (str): Name of the file to write the data to
+            writer (pandas.ExcelWriter): the instance of the writer class.
+                Useful to append more sheets to the same excel file
+            sheets (list, str): list of the mehtods that will be written per
+                each of the sheet of the file. It can be also a string, like
+                "all" to write all the data of the population in a separate
+                file
+            prefix (str): prefix of the sheets to be employed
+            mappable (func): a function to be applied to the data before
+                writing them to the file
+        Returns:
+            pandas.ExcelWriter: the instance of the writer needed to create the
+                file.
+        """
+        import pandas as pd
+        if writer is None:
+            writer = pd.ExcelWriter(filename, engine='xlsxwriter')
+        if sheets == 'all':
+            datas = self.datas
+            shn = [prefix + '-' + lb for lb in self.sample_labels]
+        else:
+            datas = [getattr(self, sht) for sht in sheets]
+            shn = [prefix + '-' + sht for sht in sheets]
+        for d, n in zip(datas, shn):
+            df = d if mappable is None else mappable(d)
+            df.to_excel(writer, sheet_name=n)
+        return writer
+
     @property
     def full_weight(self):
         return self.cumsums[self.max_moments]
 
     @property
     def mean(self):
-        return self.cumsums[0]/self.full_weight
+        return safe_multiply_and_pow(self.cumsums[0],
+                                     1.0/self.full_weight, 1)
 
     @property
     def std(self):
         from numpy import sqrt, abs  # to avoid rundoff problems
-        return sqrt(abs(self.cumsums[1]/self.full_weight-self.mean**2)) if len(
-                    self.datas) > 1 else 0.0
+        if len(self.datas) > 1:
+            tmp1 = safe_sub(safe_multiply_and_pow(self.cumsums[1],
+                                                  1.0/self.full_weight, 1),
+                            safe_multiply_and_pow(self.mean, 1.0, 2))
+            tmp1 = safe_unary_op(tmp1, abs)
+            tmp1 = safe_unary_op(tmp1, sqrt)
+            return tmp1
+            # sqrt(abs(self.cumsums[1]/self.full_weight-self.mean**2))
+        else:
+            return 0.0
+
+
+def remove_nan(df, transpose=False):
+    df1 = df.dropna(how='all')
+    dft = df1.transpose()
+    df1 = dft.dropna(how='all')
+    if transpose:
+        return df1
+    else:
+        return df1.transpose()
+
+
+def symmetrize_df(df1):
+    """
+    From a dataframe that should be asymmetrix matrix,
+    construct the symmetrized dataframe
+    """
+    import numpy as np
+    from pandas import DataFrame
+    A = df1.values
+    W = np.tril(A) + np.triu(A.T, 1)
+    return DataFrame(W, columns=df1.columns, index=df1.index)
+
+
+def reorder(dft, transpose=False):
+    from BigDFT.IO import reorder_fragments
+    dft1 = dft.reindex(index=reorder_fragments(dft.index))
+    df1 = dft1.transpose()
+    dft1 = df1.reindex(index=reorder_fragments(df1.index))
+    if transpose:
+        return dft1
+    else:
+        return dft1.transpose()
+
+
+def clean_dataframe(df, symmetrize=True):
+    """
+    Symmetrize a dataframe and remove the NaN rows and columns
+
+    Args:
+       df (Dataframe)
+       symmetrize (bool): symmetrize the dataframe if applicable
+    Returns:
+       Dataframe: the cleaned dataframe
+    """
+    dft = remove_nan(df, transpose=True)
+    if symmetrize:
+        dft = symmetrize_df(dft)
+    return reorder(dft, transpose=True)
+
+
+def stacked_dataframe(pop):
+    """
+    Construct a stacked dataframe with all the data of the population
+
+    Warning:
+        Weights are ignored, therefore the average value of such stacked
+        dataframe may be different from the population mean.
+    """
+    from pandas import DataFrame as DF
+    df = DF()
+    for dd, name in zip(pop.datas, pop.sample_labels):
+        df[name] = dd.stack()
+    return df.T
+
+
+def _convert_into_percent(weights):
+    ntot = sum(weights)
+    pcs = [(float(w)/ntot)*100.0 for w in weights]
+    assert abs(sum(pcs) - 100.0) < 1.e-3
+    return pcs
+
+
+def weighted_dataframe(dfs, wgts):
+    """
+    Construct a single dataframe that include the provided weigths.
+    Useful for all the situations where one wants to have a single view
+    of a population which is weighted
+
+    Args:
+        dfs (list): list of dataframes to be weighted
+        wgts(list):  weights to be included, should be of same length of dfs
+    """
+    from pandas import DataFrame
+    from numpy import rint
+    pcs = _convert_into_percent(wgts)
+    df_tot = DataFrame()
+    for df, pc in zip(dfs, pcs):
+        for p in range(int(rint(pc))):
+            df_tot = df_tot.append(df)
+    return df_tot
+
+
+def transverse_dataframe(population, target_features, target_samples):
+    """
+    Contruct a transverse dataframe that gathers the data from some target
+    features and samples of a population. This may be useful to show
+    the variability of some data for particular entries
+    """
+    df = stacked_dataframe(population)
+    lookup = [(x, res) for x in target_samples for res in target_features]
+    return df[lookup]
 
 
 def concatenate_populations(populations, extra_labels={}):
@@ -148,6 +297,155 @@ def dump_populations(populations):
         pop.to_file(filename)
         files.append(filename)
     return files
+
+
+def safe_moments(data, order, weight):
+    """
+    Calculate a list of the moments of the distribution
+    """
+    moments = []
+    for pw in range(order):
+        moments.append(safe_multiply_and_pow(data, weight, pw+1))
+    moments.append(weight)
+    return moments
+
+
+def safe_add(a, b):
+    from pandas import DataFrame as DF
+    try:
+        return a - safe_multiply_and_pow(b, -1, 1)
+    except Exception:
+        return DF(a) + DF(b)
+
+
+def safe_sub(a, b):
+    return safe_add(a, safe_multiply_and_pow(b, -1, 1))
+
+
+def safe_unary_op(data, op):
+    """
+    Apply the operation to the data in a dataframe-compatible way
+    """
+    from pandas import DataFrame as DF
+
+    def _safe_op(x):
+        try:
+            return op(x)
+        except Exception:
+            return x
+
+    try:
+        return op(data)
+    except Exception:
+        try:
+            return data.apply(_safe_op)
+        except Exception:
+            df = DF(data)
+            return df.apply(op)
+
+
+def safe_multiply_and_pow(data, a, pw):
+    """
+    Perform a multiplication and power expansion that is
+    resilient to dataframes that contain sequences that are not
+    floating-point number compatible
+    """
+    return safe_unary_op(data, _transform_pw(float(a), pw))
+
+
+def _atimesx(a, x):
+    if a == 1.0:
+        return x
+    else:
+        return a*x
+
+
+def _axpw(a, pw, x):
+    if pw == 1:
+        return _atimesx(a, x)
+    else:
+        return _atimesx(a, x**pw)
+
+
+def _transform_pw(a=1.0, pw=1):
+    from functools import partial
+    return partial(_axpw, a, pw)
+
+
+class ClusterGrammer():
+    """
+    A class that facilitates the use of the clustergrammer objects
+    Args:
+        df (pandas.DataFrame): the dataframe to represent the clustergrammer
+    """
+    def __init__(self, df):
+        import clustergrammer_widget as cw
+        self.df = df
+        self.net = cw.Network(cw.clustergrammer_widget)
+        self.net.load_df(df)
+
+    def categorize(self, axis, cats):
+        """
+        Define categories to be displayed next to the axis elements
+
+        Args:
+            axis (str): 'row' or 'col'
+            cats (dict): label: cats dictionary where cats is a dictionary
+                where each key contains a list of fragments
+        """
+        recats = [{'title': tl, 'cats': c} for tl, c in cats.items()]
+        self.net.add_cats(axis, recats)
+
+    def represent_only(self, axis, elements):
+        """
+        Represent only the elements that are indicated on the given axis
+
+        Args:
+            axis (str): 'row' of 'col'
+            elements (list): list of the elements to be represented on the
+                given axis
+        """
+        from tempfile import NamedTemporaryFile as tmp
+        # from os import remove
+        import sys
+        # redirect stdout
+        old_stdout = sys.stdout
+        ftmp = tmp()
+        sys.stdout = ftmp
+        self.net.filter_names(axis, elements)
+        sys.stdout = old_stdout
+        # remove(ftmp.name)
+
+    def show(self):
+        """
+        Display the ClusterGrammer
+        """
+        self.net.cluster(enrichrgram=True)
+        return self.net.widget()
+
+    def publish(self, name):
+        """
+        Produce a link of the clustergrammer object that is
+        in the public domain
+
+        Args:
+            name (str): name of the file to be created remotely
+        """
+        import requests
+        filename = name+'.tsv'
+        self.net.write_matrix_to_tsv(filename=filename)
+        upload_url = 'http://amp.pharm.mssm.edu/clustergrammer/matrix_upload/'
+        self.req = requests.post(upload_url,
+                                 files={'file': open(filename, 'rb')})
+
+    def publish_link(self):
+        """
+        Returns the URL of the published ClusterGrammer
+
+        Returns:
+            str: URL of the link
+        """
+        return self.req.text
 
 
 class CData():

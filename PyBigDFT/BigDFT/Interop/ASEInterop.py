@@ -7,24 +7,39 @@ https://wiki.fysik.dtu.dk/ase/
 from ase.calculators.calculator import Calculator
 
 
-def bigdft_to_ase(frag):
+def bigdft_to_ase(sys):
     """
-    Given a BigDFT fragment, this transforms that fragment into an ASE
+    Given a BigDFT system, this transforms that system into an ASE
     collection of atoms.
 
     Args:
-      frag (BigDFT.Fragments.Fragment): the fragment to convert.
+      frag (BigDFT.Systems.System): the system to convert.
 
     Returns:
       (ase.Atoms): a collection of atoms for ASE.
     """
     from ase import Atom, Atoms
-    atlist = []
-    for at in frag:
-        pos = at.get_position("angstroem")
-        atlist += [Atom(at.sym, (pos[0], pos[1], pos[2]))]
+    from ase.units import Bohr
 
-    return Atoms(atlist)
+    atlist = []
+    for frag in sys.values():
+        for at in frag:
+            pos = at.get_position("angstroem")
+            atlist += [Atom(at.sym, (pos[0], pos[1], pos[2]))]
+
+    cellargs = {}
+    if sys.cell is not None:
+        cellargs["cell"] = []
+        cellargs["pbc"] = []
+
+        for v in sys.cell:
+            if v != float("inf"):
+                cellargs["cell"].append([x*Bohr for x in v])
+                cellargs["pbc"].append(True)
+            else:
+                cellargs["pbc"].append(False)
+
+    return Atoms(atlist, **cellargs)
 
 
 def ase_to_bigdft(mol):
@@ -49,20 +64,20 @@ def ase_to_bigdft(mol):
     return frag
 
 
-def ase_potential_energy(fragment, ase_calculator):
+def ase_potential_energy(sys, ase_calculator):
     """
     Given a ASE calculator, calculates the potential energy
-    of a BigDFT fragment.
+    of a BigDFT System.
 
     Args:
-        fragment (BigDFT.Fragments.Fragment): a BigDFT fragment
+        sys (BigDFT.Systems.System): a BigDFT system
         ase_calculator (ase.calculators.calculator.Calculator): ASE calculator
 
     Returns:
         float: the potential energy, in Hartree
     """
     from ase.units import Hartree, eV
-    asys = bigdft_to_ase(fragment)
+    asys = bigdft_to_ase(sys)
     asys.set_calculator(ase_calculator)
     return asys.get_potential_energy() * eV / Hartree
 
@@ -81,20 +96,16 @@ class BigASECalculator(Calculator):
     def __init__(self, parameters, calc, restart=None,
                  ignore_bad_restart_file=False, directory=".", label=None,
                  atoms=None, **kwargs):
-        # Handle parameters
-        self.parameters = parameters
-        self.code = calc
-
-        self.rundir = directory
-        self.label = label
-        self.atoms = atoms
-
-        # Internal data.
-        self.log = None
 
         # Call the Super Method
         Calculator.__init__(self, restart, ignore_bad_restart_file,
                             label, atoms, **kwargs)
+
+        # Internal data.
+        self.log = None
+        self.code = calc
+        self.parameters = parameters
+        self.rundir = directory
 
     def calculation_required(self, atoms, quantities):
         """
@@ -139,9 +150,18 @@ class BigASECalculator(Calculator):
         Create a BigDFT system from the atoms of this calculator.
         """
         from BigDFT.Systems import System
+        from ase.units import Bohr
 
         sys = System()
         sys["FRAG:0"] = ase_to_bigdft(self.atoms)
+
+        if self.atoms.cell is not None:
+            if any(self.atoms.get_pbc()):
+                if not self.atoms.cell.orthorhombic:
+                    raise ValueError("Only orthorhombic cells are supported.")
+                sys.cell = [[float(x/Bohr) for x in self.atoms.cell[:, 0]],
+                            [float(x/Bohr) for x in self.atoms.cell[:, 1]],
+                            [float(x/Bohr) for x in self.atoms.cell[:, 2]]]
 
         return sys
 
@@ -163,6 +183,7 @@ def _example():
     from BigDFT.Inputfiles import Inputfile
     from BigDFT.Calculators import SystemCalculator
     from BigDFT.Fragments import Fragment
+    from BigDFT.Systems import System
     from ase.calculators.lj import LennardJones
     from ase.units import Hartree
     from ase.optimize import BFGS
@@ -170,17 +191,17 @@ def _example():
     from copy import deepcopy
 
     # Create a system.
+    sys = System()
     reader = XYZReader(join("Database", "XYZs", "Ar.xyz"))
-    frag1 = Fragment(xyzfile=reader)
-    frag2 = deepcopy(frag1)
-    frag2.translate([-2, 0, 0])
-    fsys = frag1 + frag2
+    sys["FRA:1"] = Fragment(xyzfile=reader)
+    sys["FRA:2"] = deepcopy(sys["FRA:1"])
+    sys["FRA:2"].translate([-2, 0, 0])
 
     # Skip straight to the potential energy.
-    print(ase_potential_energy(fsys, LennardJones()))
+    print(ase_potential_energy(sys, LennardJones()))
 
     # Advanced used.
-    asys = bigdft_to_ase(fsys)
+    asys = bigdft_to_ase(sys)
     asys.set_calculator(LennardJones())
     dyn = BFGS(asys)
     dyn.run(fmax=0.05)
@@ -192,7 +213,7 @@ def _example():
     inp.set_hgrid(0.4)
     code = SystemCalculator()
     code.update_global_options()
-    print(ase_potential_energy(fsys, BigASECalculator(inp, code)))
+    print(ase_potential_energy(sys, BigASECalculator(inp, code)))
 
 
 if __name__ == "__main__":

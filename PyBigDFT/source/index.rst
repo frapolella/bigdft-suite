@@ -6,7 +6,7 @@
 Welcome to PyBigDFT's documentation!
 ====================================
 
-This package is a collection of Python Modules that are conceived for pre- and 
+This package is a collection of Python Modules that are conceived for pre- and
 post- processing of BigDFT input and output files. Such modules are supposed to
 enhance the BigDFT experience by high-level approach.
 Also, calculators and workflows are supposed to be created and inspected with
@@ -71,13 +71,6 @@ Interoperability with other chemistry programs
 .. toctree:: BigDFT.Interop.BabelInterop
 
 .. toctree:: BigDFT.Interop.XTBInterop
-
-(Py)BigDFT Tutorial page
-
-.. toctree::
-   :maxdepth: 1
-
-   tutorials
 
 Index of the Package
 ====================
