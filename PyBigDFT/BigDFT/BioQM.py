@@ -1232,7 +1232,7 @@ class BioSystem(System):
         Returns:
            list: in order of the fragment names.
         """
-        from Systems import FragmentView
+        from BigDFT.Systems import FragmentView
         from numpy.linalg import norm
         if criteria is None:
             return None

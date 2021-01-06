@@ -470,7 +470,7 @@ class System(MutableMapping):
         """
         Display the system using the inline visualizer of Py3DMol
         """
-        from Visualization import InlineVisualizer
+        from BigDFT.Visualization import InlineVisualizer
         viz = InlineVisualizer(400, 300)
         viz.display_system(self, colordict=colordict, field_vals=field_vals,
                            cartoon=cartoon)
@@ -615,12 +615,16 @@ def point_particle_objects(df):
     Return the dictionary of the point particle quantities from a
     Systems' dataframe
     """
-    from BigDFT.Atoms import nzion
-    X = df[['x_coord', 'y_coord', 'z_coord']].to_numpy()
+    if 'x_coord' in df:
+        X = df[['x_coord', 'y_coord', 'z_coord']].to_numpy()
+    else:
+        X = df[['r_0', 'r_1', 'r_2']].to_numpy()
     P = df[['q1_2', 'q1_0', 'q1_1']].to_numpy()
     # Q = df[['q0_0']].to_numpy()
     if 'qel_0' not in df:
-        df['zion'] = map(nzion, df['sym'])
+        from BigDFT.Atoms import _nzion_default_psp as nzion
+        from numpy import array
+        df['zion'] = array([nzion[s] for s in df['sym']])
         # we assume net monopole definition
         df['qel_0'] = df['q0_0'] - df['zion']
     Q = df[['qel_0']].to_numpy()

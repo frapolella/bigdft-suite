@@ -9,7 +9,10 @@ class Population():
     @classmethod
     def load(cls, filename):
         from numpy import load
-        pop_dict = load(filename)
+        try:
+            pop_dict = load(filename)
+        except ValueError:
+            pop_dict = load(filename, allow_pickle=True, encoding="latin1")
         items = pop_dict.item()
         pop = cls(labels=items['feature_labels'])
         for d, w, l in zip(items['datas'], items['weights'],
