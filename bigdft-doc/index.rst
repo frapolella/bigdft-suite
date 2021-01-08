@@ -7,8 +7,12 @@ Welcome to BigDFT-suite's documentation!
 ========================================
 
 The `BigDFT-suite` project regroups the packages which are needed
-to install, run and employ the BigDFT code for production calculations.
-
+to install, run and employ the BigDFT code for production calculations. BigDFT
+is a suite of programs that work together to perform Density Functional
+Theory calculations on a wide class of systems. A broad overview of the
+code is available on the `main website <https://www.bigdft.org>`_. The 
+documentation here will guide you from installing the code to using it
+for scientific studies.
 
 Overview of BigDFT
 ------------------
@@ -16,31 +20,53 @@ Overview of BigDFT
 .. toctree::
    :maxdepth: 2
 
-   overview
-
-
-Users' instructions
--------------------
+   overview/functionality
 
 .. toctree::
    :maxdepth: 2
 
-   users
-
-Developers' instructions
-------------------------
+   overview/package
 
 .. toctree::
    :maxdepth: 2
 
-   developers
+   overview/publications
+
+.. toctree::
+   :maxdepth: 2
+
+   overview/license
 
 
+User Instructions
+-----------------
+
+.. toctree::
+   :maxdepth: 2
+
+   users/install
+
+.. toctree::
+   :maxdepth: 2
+
+   users/guide
+
+.. toctree::
+   :maxdepth: 1
+
+   users/api
+
+Developer Instructions
+----------------------
+
+.. toctree::
+   :maxdepth: 2
+
+   devel/developers
 
 
 Example of link  to :ref:`futile:futile_index`, followed by example
 to :ref:`pybigdft:pybigdft_tutorials`, actualized.
-
 
 
 Example of link :py:class:`zipfile.ZipFile` to python class
