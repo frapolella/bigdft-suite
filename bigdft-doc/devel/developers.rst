@@ -6,8 +6,11 @@ packages that **may** be installed independently.
 The :ref:`Installer <installer-script-label>` script has been
 designed for the purpose.
 
+Tips for developers
+===================
+
 How to use git
-==============
+--------------
 
 The repository of bigdft-suite is in gitlab_. For each developer, it is safe to clone its own repository.
 
@@ -25,9 +28,6 @@ Before the merge request, you have to update your **newbranch** branch from the 
 
 Then go to gitlab_ and do a merge-request. Finally do not change your **newbranch** branch because the merge request will be
 affected. In function of the remarks of the reviewer, you change you **newbranch** branch, do a ``git pull origin newbranch`` to propagate the commits. 
-
-Tips for developers
-===================
 
 Choose the correct package in which to insert the developments
 --------------------------------------------------------------
@@ -98,28 +98,16 @@ from `python docstrings <https://devguide.python.org/documenting>`_ the document
 
 The full documentation can be installed in `website <https://readthedocs.org/projects/bigdft-suite>`_.
 
-
-Make a notebook which demonstrates the functionality in PyBigDFT
-----------------------------------------------------------------
-
-For each new high level functionality, you should create a jupyter notebook which demonstrates the new capability.
-The idea is to ensure continuity and to help acquainted users with the new feature.
-Some examples of notebooks can be found on github_.
-
-.. _github: https://github.com/luigigenovese/BigDFT-nb
-
-
-Insert the notebook as a tutorial in the PyBigDFT documentation
----------------------------------------------------------------
-
-Once an appropriate notebook has been written, this should be added to the tutorial directory (``BIGDFT_ROOT/PyBigDFT/source/tutorials``),
-so that the documentation will be automatically generated and available as a tutorial at :ref:`pybigdft:pybigdft_tutorials`.
-Check that this notebook is valid by making ``make check`` (and the package pytest_ with the plugin nbval_).
-
-.. _pytest: https://docs.pytest.org/en/latest/
-.. _nbval: https://nbval.readthedocs.io/en/latest/
-
 Document the API of the high-level routines
 -------------------------------------------
 
 .. todo:: write something here
+
+PyBigDFT Development Concepts
+-----------------------------
+
+.. toctree::
+   :maxdepth: 2
+
+   pybigdft_devel
+
