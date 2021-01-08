@@ -410,6 +410,7 @@ class System(MutableMapping):
             pos = logfile.log["posinp"]
             atlist = []
             for at in pos["positions"]:
+                at["units"] = "angstroem"
                 atlist.append(Atom(at))
             lookup = self.compute_matching(atlist)
 
