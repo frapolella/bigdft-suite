@@ -76,10 +76,10 @@ def ase_potential_energy(sys, ase_calculator):
     Returns:
         float: the potential energy, in Hartree
     """
-    from ase.units import Hartree, eV
+    from ase.units import Hartree
     asys = bigdft_to_ase(sys)
     asys.set_calculator(ase_calculator)
-    return asys.get_potential_energy() * eV / Hartree
+    return asys.get_potential_energy() / Hartree
 
 
 class BigASECalculator(Calculator):
@@ -126,6 +126,7 @@ class BigASECalculator(Calculator):
         https://wiki.fysik.dtu.dk/ase/_modules/ase/calculators/interface.html
         """
         from numpy import array
+        from ase.units import Bohr, Hartree
 
         if self.calculation_required(atoms, quantities=["forces"]):
             self._run_calculation()
@@ -135,15 +136,19 @@ class BigASECalculator(Calculator):
         forces = []
         for at in sys["FRAG:0"]:
             forces.append(at.get_force())
-        return array(forces)
+
+        self.results["forces"] = array(forces) * (Hartree / Bohr)
+        return self.results["forces"]
 
     def get_potential_energy(self, atoms=None, force_consistent=False):
         """
         https://wiki.fysik.dtu.dk/ase/_modules/ase/calculators/interface.html
         """
+        from ase.units import Hartree
         if self.calculation_required(atoms, quantities=["energy"]):
             self._run_calculation()
-        return self.log.energy
+        self.results["energy"] = self.log.energy * Hartree
+        return self.results["energy"]
 
     def _create_system(self):
         """
