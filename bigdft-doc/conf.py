@@ -21,7 +21,7 @@ import sys
 sourcepath = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, sourcepath)
 suitepath = os.path.abspath(os.path.join(sourcepath, '..'))
-pythonfutilepath = os.path.join(sourcepath, '..', 'futile', 'python')
+pythonfutilepath = os.path.join(sourcepath, 'futile', 'python')
 sys.path.insert(0, pythonfutilepath)
 print (sys.path)
 # -- General configuration ------------------------------------------------
@@ -47,7 +47,7 @@ extensions = ['sphinx.ext.autodoc',
               'nbsphinx']
 
 # Add any paths that contain templates here, relative to this directory.
-templates_path = ['sphinxdoctemplates']
+# templates_path = ['sphinxdoctemplates']
 
 # The suffix(es) of source filenames.
 # You can specify multiple suffix as a list of string:
@@ -196,6 +196,15 @@ epub_exclude_files = ['search.html']
 intersphinx_mapping = {'https://docs.python.org/3/': None}
 
 builddir = None
+
+
+def get_project_tuple(package):
+    projectdir = os.path.abspath(os.path.join(suitepath, package, 'build',
+                                              'html'))
+    inventory_path = os.path.join(projectdir, 'objects.inv')
+    return projectdir, inventory_path
+
+
 on_rtd = os.environ.get('READTHEDOCS') == 'True'
 if on_rtd:
     intersphinx_mapping['futile'] = ('https://bigdft-suite.readthedocs.io/projects/futile/en/latest/', None)
@@ -206,6 +215,6 @@ else:
     spb.project_builder('futile', builddir, 'doc', '..').build()
     spb.project_builder('PyBigDFT', builddir, sourcepath='..').build()
     print(spb.project_tuple('futile'), builddir)
-    intersphinx_mapping['futile'] = spb.project_tuple('futile')
+    intersphinx_mapping['futile'] = get_project_tuple('futile')
     print(spb.project_tuple('PyBigDFT'))
-    intersphinx_mapping['pybigdft'] = spb.project_tuple('PyBigDFT')
+    intersphinx_mapping['pybigdft'] = get_project_tuple('PyBigDFT')

@@ -100,10 +100,10 @@ class BigDFTool(object):
         from copy import deepcopy
 
         # Executables
-        self.bigdftroot = environ['BIGDFT_ROOT']
+        self.bigdftroot = environ.get('BIGDFT_ROOT')
         # environ['OMP_NUM_THREADS'] = str(omp)
         if not mpi_run:
-            mpi_run = environ["BIGDFT_MPIRUN"]
+            mpi_run = environ.get("BIGDFT_MPIRUN")
 
         # Load the dictionary that defines all the operations.
         # This path should be easier to specify if you use the python
@@ -117,23 +117,24 @@ class BigDFTool(object):
                     found = True
             except IOError:
                 continue
-        if not found:
+        if not found and self.bigdftroot is not None:
             raise IOError("Couldn't find postprocess.yaml. " +
                           "Check your python path.")
 
         # Create the subroutines of the class from the dictionary
-        for action, spec in db.items():
-            naction = action.replace("_", "-")
-            nspec = deepcopy(spec)
-            cmd = join(self.bigdftroot, nspec["tool"])
-            if nspec["mpi"]:
-                cmd = mpi_run + " " + cmd
-            else:
-                nspec["args"]["mpirun"] = {"default": "" + mpi_run + ""}
-            nspec["args"]["action"] = {"default": "" + naction + ""}
-            my_action = get_python_function(partial(self._invoke_command, cmd),
-                                            action, nspec)
-            setattr(self, action, my_action)
+        if self.bigdftroot is not None:
+            for action, spec in db.items():
+                naction = action.replace("_", "-")
+                nspec = deepcopy(spec)
+                cmd = join(self.bigdftroot, nspec["tool"])
+                if nspec["mpi"]:
+                    cmd = mpi_run + " " + cmd
+                else:
+                    nspec["args"]["mpirun"] = {"default": "" + mpi_run + ""}
+                    nspec["args"]["action"] = {"default": "" + naction + ""}
+                    my_action = get_python_function(
+                        partial(self._invoke_command, cmd), action, nspec)
+                    setattr(self, action, my_action)
 
     def _auto_fragment(self, msys, cutoff, verbose, rand, view, criteria):
         from scipy.spatial import KDTree
