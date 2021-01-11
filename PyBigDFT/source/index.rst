@@ -19,6 +19,7 @@ The documentation of this package is described in
 
    docGeneration
 
+.. _pybigdft_api:
 Module Members
 ==============
 
