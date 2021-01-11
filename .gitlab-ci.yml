@@ -188,6 +188,8 @@ Sphinx:
     - PYTHONPATH=$PWD/install/lib/python3.7/site-packages/ sphinx-build bigdft-doc build
   artifacts:
     paths:
+      - "PyBigDFT"
+      - "futile"
       - "build"
 
 flake8:
