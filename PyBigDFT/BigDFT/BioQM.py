@@ -1721,7 +1721,8 @@ class BioSystemPopulation(BioSystem):
 
     def _assign_chessboard(self):
         if self.chessboard_dict is not None:
-            self._cached_refragment = {str(c): cb[-1] for c, cb in
+            self._cached_refragment = {str(c): clean_view(cb[-1], self)
+                                       for c, cb in
                                        self.chessboard_dict.items()}
 
     def serialize(self, archive, chessboard_dict=None):
@@ -2022,7 +2023,7 @@ def clean_view(view_orig, superunits):
                 view[rek] = val
             else:
                 allvals.append(v)
-    for k in view.keys():
+    for k in list(view.keys()):
         if len(view[k]) == 0:
             view.pop(k)
     for k in superunits:
