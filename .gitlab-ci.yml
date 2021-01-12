@@ -206,8 +206,6 @@ pages:
     - echo -n
   script:
     - mv build ${CI_PROJECT_DIR}/public/
-    - mkdir ${CI_PROJECT_DIR}/public/PyBigDFT
-    - mkdir ${CI_PROJECT_DIR}/public/futile
     - mv PyBigDFT/build ${CI_PROJECT_DIR}/public/PyBigDFT
     - mv futile/build ${CI_PROJECT_DIR}/public/futile
     - mv tmp/bigdft-suite* ${CI_PROJECT_DIR}/public/
