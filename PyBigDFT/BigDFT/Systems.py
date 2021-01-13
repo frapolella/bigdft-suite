@@ -544,6 +544,24 @@ class System(MutableMapping):
 
         return newsys
 
+    def update_positions_from_dict(self, posinp):
+        """
+        Update the atomic positions of a system from a posinp dictionary.
+
+        This method only works if the order of atoms match.
+
+        Args:
+            posinp (dict): a posinp dictionary.
+        """
+        from BigDFT.Atoms import Atom
+        units = posinp.get("units", "angstroem")
+        i = 0
+        for frag in self.values():
+            for at in frag:
+                at2 = Atom(posinp["positions"][i], units=units)
+                at.set_position(at2.get_position())
+                i += 1
+
 
 class Lattice():
     """
