@@ -80,4 +80,4 @@ Lessons and Workflows
 
    /lessons/Gaussian.ipynb
    /lessons/ComplexityReduction.ipynb
-   /lessons/molecular-dynamics-runs-analysis.ipynb
+   /lessons/MolecularDynamics.ipynb
