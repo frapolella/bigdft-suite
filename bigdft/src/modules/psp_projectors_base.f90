@@ -436,7 +436,8 @@ contains
        call allocate_workarrays_projectors(glr%d%n1, glr%d%n2, glr%d%n3, iter%wpr)
     else if (iter%method == PROJECTION_RS_COLLOCATION .or. &
          & iter%method == PROJECTION_MP_COLLOCATION) then
-       iter%proj_tmp = f_malloc_ptr(int(iter%lr%mesh%ndim), id = 'proj_tmp')
+       iter%proj_tmp = f_malloc_ptr(int(iter%lr%mesh%ndim, kind=f_long), &
+            & id = 'proj_tmp')
        call initialize_work_arrays_sumrho(iter%lr, .true., iter%wcol)
     else
        call f_err_throw("Unknown projection method.", &
