@@ -61,6 +61,8 @@ def read_pdb(ifile, include_chain=False, disable_warnings=False):
     """
     from BigDFT.Fragments import Fragment
     from BigDFT.Systems import System
+    from BigDFT.Atoms import AU_to_A
+    from warnings import warn
 
     # First pass read in the atoms.
     sys = System()
@@ -101,6 +103,22 @@ def read_pdb(ifile, include_chain=False, disable_warnings=False):
 
                     sys.conmat[fragid][atnum][(fragid2, atnum2)] = 1.0
 
+            elif line[:6] == "CRYST1":
+                a = float(line[7:15])
+                b = float(line[16:24])
+                c = float(line[25:33])
+                alpha = float(line[34:40])
+                beta = float(line[41:47])
+                gamma = float(line[48:54])
+
+                sys.cell = [[a/AU_to_A, 0, 0],
+                            [0, b/AU_to_A, 0],
+                            [0, 0, c/AU_to_A]]
+
+                if not disable_warnings:
+                    if (alpha != 90 or beta != 90 or gamma != 90):
+                        warn("Cell angles must be 90 degrees", UserWarning)
+
         except IndexError:  # For shorter lines
             continue
 
@@ -115,7 +133,6 @@ def read_pdb(ifile, include_chain=False, disable_warnings=False):
                     sys.conmat[fragid].append({})
 
     if not disable_warnings:
-        from warnings import warn
         if sum([len(x) for x in sys.values()]) == 0:
             warn("Warning: zero atoms found", UserWarning)
 
@@ -152,9 +169,24 @@ def write_pdb(system, ofile):
     """
 
     from BigDFT.Systems import GetFragTuple
+    from BigDFT.Atoms import AU_to_A
 
     outstr = ""
 
+    # Write Cell
+    if system.cell is not None:
+        line = list(" " * 80)
+        line[0:6] = "CRYST1".ljust(6)  # CRYST1
+        pos = ["{:.3f}".format(system.cell[i][i]*AU_to_A) for i in range(3)]
+        line[7:15] = pos[0].rjust(8)  # a (Angstrom)
+        line[16:24] = pos[1].rjust(8)  # b (Angstrom)
+        line[25:33] = pos[2].rjust(8)  # c (Angstrom)
+        line[34:40] = "90".rjust(6)  # alpha (degrees)
+        line[41:47] = "90".rjust(6)  # beta (degrees)
+        line[48:54] = "90".rjust(6)  # gamma (degrees)
+        outstr += "".join(line) + "\n"
+
+    # Write Postions
     idx = 1
     lookup = {}
     reorder = reorder_fragments(system)
@@ -238,7 +270,8 @@ def read_mol2(ifile, disable_warnings=False):
     """
     from BigDFT.Systems import System
     from BigDFT.Fragments import Fragment
-    from BigDFT.Atoms import Atom
+    from BigDFT.Atoms import Atom, AU_to_A
+    from warnings import warn
 
     sys = System()
 
@@ -310,8 +343,30 @@ def read_mol2(ifile, disable_warnings=False):
         if frag1 != frag2 or at1 != at2:
             sys.conmat[frag2][at2][(frag1, at1)] = bo
 
+    # Fourth path reads the unit cell.
+    for start, line in enumerate(lines):
+        if ("@<TRIPOS>CRYSIN" in line):
+            break
+    start += 1
+
+    if start < len(lines):
+        split = lines[start].split()
+        a = float(split[0])
+        b = float(split[1])
+        c = float(split[2])
+        alpha = float(split[3])
+        beta = float(split[4])
+        gamma = float(split[5])
+
+        sys.cell = [[a/AU_to_A, 0, 0],
+                    [0, b/AU_to_A, 0],
+                    [0, 0, c/AU_to_A]]
+
+        if not disable_warnings:
+            if (alpha != 90 or beta != 90 or gamma != 90):
+                warn("Cell angles must be 90 degrees", UserWarning)
+
     if not disable_warnings:
-        from warnings import warn
         if sum([len(x) for x in sys.values()]) == 0:
             warn("Warning: zero atoms found", UserWarning)
         if bowarn:
@@ -332,6 +387,7 @@ def write_mol2(system, ofile):
       (str): a string representation of the file.
     """
     from BigDFT.Systems import GetFragTuple
+    from BigDFT.Atoms import AU_to_A
 
     charges = True
 
@@ -395,10 +451,19 @@ def write_mol2(system, ofile):
     molstr += "****\n"
     molstr += "****\n"
 
-    ofile.write(molstr + "\n" + atomstr + "\n" + bondstr)
+    # Write Cell
+    cellstr = ""
+    if system.cell is not None:
+        cellstr += "@<TRIPOS>CRYSIN\n"
+        pos = ["{:.3f}".format(system.cell[i][i]*AU_to_A) for i in range(3)]
+        cellstr += " ".join(pos)
+        cellstr += " 90 90 90"
+        cellstr += " 1 1\n"
+
+    ofile.write(molstr + "\n" + atomstr + "\n" + bondstr + "\n" + cellstr)
 
 
-def write_xyz(system, ofile, cell=None):
+def write_xyz(system, ofile):
     """
     Write out a system to a file in the xyz format.
 
@@ -409,7 +474,7 @@ def write_xyz(system, ofile, cell=None):
     """
     outstr = ""
     outstr += str(sum([len(x) for x in system.values()])) + " angstroem\n"
-    outstr += _xyz_bc_spec(cell) + "\n"
+    outstr += _xyz_bc_spec(system.cell) + "\n"
 
     for frag in system.values():
         for at in frag:
@@ -513,7 +578,10 @@ class XYZReader():
         elif line[0] == "free":
             self.cell = None
         else:
-            self.cell = [float(x) for x in line[1:]]
+            cell1d = [float(x) for x in line[1:]]
+            self.cell = [[cell1d[0], 0, 0],
+                         [0, cell1d[1], 0],
+                         [0, 0, cell1d[2]]]
 
         return self
 
@@ -622,15 +690,21 @@ def _xyz_bc_spec(cell):
     Return:
      (str): Line of the xyz file specifying the bc
     """
+    from BigDFT.Atoms import AU_to_A
+
     if cell is None:
         return "free"
-    elif cell[1] == 0.0 and cell[2] != 0.0:
-        return "surface " + str(cell[0]) + " 0.0 " + str(cell[2]) + " "
-    elif cell[1] == 0.0 and cell[2] == 0.0:
-        return "wire 0.0 0.0 " + cell[2] + " "
+
+    # 1d cell rep
+    cell1d = [AU_to_A*cell[i][i] for i in range(3)]
+
+    if cell1d[1] == 0.0 and cell1d[2] != 0.0:
+        return "surface " + str(cell1d[0]) + " 0.0 " + str(cell1d[2]) + " "
+    elif cell1d[1] == 0.0 and cell1d[2] == 0.0:
+        return "wire 0.0 0.0 " + cell1d[2] + " "
     else:
-        return "periodic " + str(cell[0]) + " " + str(cell[1]) + \
-               " " + str(cell[2]) + " "
+        return "periodic " + str(cell1d[0]) + " " + str(cell1d[1]) + \
+               " " + str(cell1d[2]) + " "
 
 
 def _example():
