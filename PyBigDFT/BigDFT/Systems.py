@@ -400,19 +400,13 @@ class System(MutableMapping):
         Args:
           logfile (Logfiles.Logfile): logfile with the forces.
         """
-        # We will use the multipoles to help figure out which force value
-        # is associated with which atom
-        try:
-            mp = logfile.electrostatic_multipoles
-            lookup = self.compute_matching(mp["values"])
-        except AttributeError:  # Try getting it from posinp
-            from BigDFT.Atoms import Atom
-            pos = logfile.log["posinp"]
-            atlist = []
-            for at in pos["positions"]:
-                at["units"] = "angstroem"
-                atlist.append(Atom(at))
-            lookup = self.compute_matching(atlist)
+        from BigDFT.Fragments import Fragment
+        posinp = logfile.log.get('posinp')
+        if posinp is not None and not isinstance(posinp, str):
+            atlist = Fragment(posinp=posinp)
+        else:
+            atlist = Fragment(astruct=logfile.astruct)
+        lookup = self.compute_matching(atlist)
 
         # Assign forces
         try:
@@ -425,7 +419,7 @@ class System(MutableMapping):
                 if idx >= 0:
                     at.set_force(list(forces[idx].values())[0])
 
-    def compute_matching(self, atlist, shift=None, check_matching=False):
+    def compute_matching(self, atlist, shift=None, check_matching=True):
         """
         Frequently we are passed a list of atom like objects from which we
         need to extract data and assign it to a system. However, a system
@@ -926,7 +920,7 @@ def copy_bonding_information(sys1, sys2):
     for fragid, frag in sys1.items():
         for at in frag:
             atlist.append(at)
-    matching = sys2.compute_matching(atlist, check_matching=True)
+    matching = sys2.compute_matching(atlist)
     rlookup = {}
     for fragid, frag in matching.items():
         for i, v in enumerate(frag):
