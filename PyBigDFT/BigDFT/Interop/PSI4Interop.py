@@ -140,10 +140,12 @@ class PSI4Calculator(Runner):
         else:
             mol = bigdft_to_psi4(sysA=sys)
 
+        # Set extra options.
         if "psi4_options" in self.run_options:
             set_options(self.run_options["psi4_options"])
         set_output_file(self._get_logname(True), False)
 
+        # Instead of a command, we return a closure.
         if action == "energy":
             def cmd(method, mol):
                 energy(method, molecule=mol)
@@ -181,7 +183,7 @@ class PSI4Calculator(Runner):
         Post processing the calculation.
 
         Returns:
-            (BigDFT.Interop.XTBInterop.XTBLogfile): a representation of the
+            (BigDFT.Interop.PSI4Interop.PSI4Logfile): a representation of the
             logfile.
         """
         try:
