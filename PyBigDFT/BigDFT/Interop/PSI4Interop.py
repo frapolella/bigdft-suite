@@ -91,7 +91,7 @@ class PSI4Calculator(Runner):
 
         # Check Arguments
         try:
-            sys = self.run_options["sys"]
+            self.sys = self.run_options["sys"]
         except KeyError:
             raise ValueError("sys= must be provided as an argument")
 
@@ -117,7 +117,8 @@ class PSI4Calculator(Runner):
         # Check skip
         if self.run_options["skip"]:
             try:
-                log = PSI4Logfile(self._get_logname(True), action, method)
+                log = PSI4Logfile(self.sys, self._get_logname(True),
+                                  action, method)
                 return {"command": None}
             except ValueError:  # invalid logfile, so we can't skip.
                 pass
@@ -126,17 +127,17 @@ class PSI4Calculator(Runner):
 
         # Convert system
         if "sapt" in method:
-            keys = list(sys)
+            keys = list(self.sys)
             if len(keys) != 2:
                 raise ValueError("For SAPT method, your system must be"
                                  " composed of exactly two fragments.")
             sysA = System()
-            sysA[keys[0]] = sys[keys[0]]
+            sysA[keys[0]] = self.sys[keys[0]]
             sysB = System()
-            sysB[keys[1]] = sys[keys[1]]
+            sysB[keys[1]] = self.sys[keys[1]]
             mol = bigdft_to_psi4(sysA=sysA, sysB=sysB)
         else:
-            mol = bigdft_to_psi4(sysA=sys)
+            mol = bigdft_to_psi4(sysA=self.sys)
 
         # Set extra options.
         if "psi4_options" in self.run_options:
@@ -185,7 +186,7 @@ class PSI4Calculator(Runner):
             logfile.
         """
         try:
-            return PSI4Logfile(fname=logname,
+            return PSI4Logfile(self.sys, fname=logname,
                                action=self.run_options["action"],
                                method=self.run_options["method"])
         except IOError:
@@ -223,9 +224,11 @@ class PSI4Logfile(dict):
           optimize, frequency).
         method (str): the scf method used.
     """
-    def __init__(self, fname, action, method):
+    def __init__(self, sys, fname, action, method):
         dict.__init__({})
         self["energy"] = {}
+
+        self.sys = sys
 
         # The logfile, broken up into a list of lines.
         self.log = self._log_to_str(fname)
@@ -235,7 +238,8 @@ class PSI4Logfile(dict):
         elif "energy" in action:
             self._extract_total_energy()
         elif "optimize" in action:
-            self._extract_optimization()
+            self._extract_optimization_energies()
+            self._extract_optimization_geometries()
 
     def _log_to_str(self, fname):
         with open(fname) as ifile:
@@ -250,8 +254,7 @@ class PSI4Logfile(dict):
             raise ValueError("Couldn't find property in logfile: ", goal)
         return offset
 
-    def _extract_optimization(self):
-        # Extract energies
+    def _extract_optimization_energies(self):
         self["max force"] = []
         self["energy"]["optimize"] = []
         offset = self._look_for("==> Optimization Summary <==")
@@ -263,8 +266,13 @@ class PSI4Logfile(dict):
             self["energy"]["optimize"].append(float(split[1]))
         self["energy"]["total"] = self["energy"]["optimize"][-1]
 
-        # Extract positions
-        self["positions"] = []
+    def _extract_optimization_geometries(self):
+        from BigDFT.Systems import System
+        from BigDFT.Fragments import RotoTranslation
+        from copy import deepcopy
+
+        # Read out the posinps
+        posinps = []
         geomcount = 0
         for i in range(len(self.log)):
             line = self.log[i]
@@ -274,16 +282,31 @@ class PSI4Logfile(dict):
                 if geomcount % 2 == 0:
                     continue
                 # Extract
-                geom = {"posinp": {"positions": [], "units": "angstroem"}}
+                geom = {"positions": [], "units": "angstroem"}
                 j = 9
                 while(True):
                     split = self.log[i + j].split()
                     if len(split) == 0:
                         break
                     atom = {split[0].title(): [float(x) for x in split[1:4]]}
-                    geom["posinp"]["positions"].append(atom)
+                    geom["positions"].append(atom)
                     j += 1
-                self["positions"].append(geom)
+                posinps.append(geom)
+
+        # Convert the posinps into first class system objects.
+        self["positions"] = []
+        for pos in posinps:
+            self["positions"].append(deepcopy(self.sys))
+            self["positions"][-1].update_positions_from_dict(pos)
+
+        # PSI4 does rototranslations of the geometry, so we need to undo it.
+        rt = {}
+        for fragid in self.sys:
+            rt[fragid] = RotoTranslation(self["positions"][0][fragid],
+                                         self.sys[fragid])
+        for osys in self["positions"]:
+            for fragid in self.sys:
+                osys[fragid] = rt[fragid].dot(osys[fragid])
 
     def _extract_total_energy(self):
         for line in self.log:
