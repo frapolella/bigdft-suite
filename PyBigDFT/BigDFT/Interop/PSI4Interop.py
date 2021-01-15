@@ -23,7 +23,7 @@ def bigdft_to_psi4(sysA, sysB=None, spinA=0, multiplicityA=1, spinB=0,
         multiplicityB (int): the multiplicity for unpaired electrons.
 
     Returns:
-        (psi4.geometry): the psi4 geometry.
+        (psi4.core.Molecule): the psi4 geometry.
     """
     from BigDFT.IO import write_xyz
     from psi4 import geometry
@@ -64,8 +64,6 @@ class PSI4Calculator(Runner):
 
     PSI4 has a number of different actions, ab initio methods, and basis
     sets. Be sure to specify each of these to the run command.
-
-    https://psicode.org/
     """
     import os
 
@@ -360,7 +358,7 @@ def _example():
     print(log)
 
     # The raw logfile is also available.
-    print(log.log[0])
+    print(log.log[4])
 
     # Geometry optimization.
     log = code.run(sys=fsys, action="optimize", basis="jun-cc-pvdz",
