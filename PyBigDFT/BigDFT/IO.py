@@ -711,13 +711,12 @@ def _example():
     """Test the XYZ Module"""
     from BigDFT.Systems import System
     from BigDFT.Fragments import Fragment
-    from os.path import join
     from os import system
-    file = "Si4.xyz"
+    file = "Si4"
 
     safe_print("First let's try reading an XYZ file.")
     atom_list = []
-    with XYZReader(join("Database", "XYZs", file)) as reader:
+    with XYZReader(file) as reader:
         safe_print(reader.closed)
         for at in reader:
             atom_list.append(at)

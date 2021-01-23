@@ -245,7 +245,7 @@ def _example():
     # Read in a system.
     sys = System()
     sys["FRA:1"] = Fragment()
-    with XYZReader(join("Database", "XYZs", "CH4.xyz")) as ifile:
+    with XYZReader("CH4") as ifile:
         for at in ifile:
             sys["FRA:1"] += Fragment([at])
 

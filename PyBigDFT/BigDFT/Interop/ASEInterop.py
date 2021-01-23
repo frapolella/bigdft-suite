@@ -197,7 +197,7 @@ def _example():
 
     # Create a system.
     sys = System()
-    reader = XYZReader(join("Database", "XYZs", "Ar.xyz"))
+    reader = XYZReader("Ar")
     sys["FRA:1"] = Fragment(xyzfile=reader)
     sys["FRA:2"] = deepcopy(sys["FRA:1"])
     sys["FRA:2"].translate([-2, 0, 0])
@@ -217,8 +217,9 @@ def _example():
     inp.set_xc("PBE")
     inp.set_hgrid(0.4)
     code = SystemCalculator()
-    code.update_global_options()
-    print(ase_potential_energy(sys, BigASECalculator(inp, code)))
+    print(ase_potential_energy(sys, BigASECalculator(inp, code,
+                                                     directory="work",
+                                                     label="ase")))
 
 
 if __name__ == "__main__":

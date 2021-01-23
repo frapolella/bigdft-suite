@@ -16,26 +16,32 @@ API Documentation
 -----------------
 
 When adding new functionality to PyBigDFT, you should document each 
-module according to the `Google Doc String<https://sphinxcontrib-napoleon.readthedocs.io/en/latest/example_google.html>`_
-style. This will ensure that the API is automatically documented.
+module according to the `Google Doc String`_ style. This will ensure that the
+API is automatically documented.
 
+.. _Google Doc String: https://sphinxcontrib-napoleon.readthedocs.io/en/latest/example_google.html
 
-Make a notebook which demonstrates the functionality in PyBigDFT
-----------------------------------------------------------------
+Regression Testing
+------------------
+Each module of PyBigDFT should include an `_example` subroutine which
+demonstrates the functionality of the package. This example should strive
+for as much code coverage as possible. After a new feature has been created,
+and added to the `_example` routine, you can run the regression tests using
+the following command:
 
-For each new high level functionality, you should create a jupyter notebook which demonstrates the new capability.
-The idea is to ensure continuity and to help acquainted users with the new feature.
-Some examples of notebooks can be found on github_.
+.. code:: bash
 
-.. _github: https://github.com/luigigenovese/BigDFT-nb
+    python -m unittest discover -s $PYTHONPATH/BigDFT/ -p "check_examples.py"
 
+This command can be run in any directory after sourcing the BigDFT variables.
+You will want to do this in a dedicated test directory as the results of
+each test are written to files in the current directory. 
 
-Insert the notebook as a tutorial in the PyBigDFT documentation
----------------------------------------------------------------
+Notebook Demonstrations
+-----------------------
 
-Once an appropriate notebook has been written, this should be added to the tutorial directory (``BIGDFT_ROOT/PyBigDFT/source/tutorials``),
-so that the documentation will be automatically generated and available as a tutorial at :ref:`pybigdft:pybigdft_tutorials`.
-Check that this notebook is valid by making ``make check`` (and the package pytest_ with the plugin nbval_).
+Major functionality should be documented as a tutorial or lesson as a Jupyter
+notebook. Once a notebook has been created, you should add it to the
+`bigdft-doc` project.
 
-.. _pytest: https://docs.pytest.org/en/latest/
-.. _nbval: https://nbval.readthedocs.io/en/latest/
+.. todo:: Regression for the notebooks.
