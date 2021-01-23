@@ -1284,7 +1284,7 @@ def _example():
     inp["import"] = "linear"
 
     code = SystemCalculator()
-    code.update_global_options(skip=True)
+    code.update_global_options(verbose=False)
     log = code.run(input=inp, posinp=sys.get_posinp(), run_dir="work")
     sys.set_atom_multipoles(log)
 

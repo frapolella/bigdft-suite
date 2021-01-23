@@ -492,11 +492,10 @@ def _example():
     from BigDFT.Systems import System
     from BigDFT.Fragments import Fragment
     from BigDFT.IO import XYZReader
-    from os.path import join
 
     # Read in a system.
     sys = System()
-    with XYZReader(join("Database", "XYZs", "SiO.xyz")) as ifile:
+    with XYZReader("SiO") as ifile:
         for i, at in enumerate(ifile):
             sys["FRA:"+str(i)] = Fragment([at])
 

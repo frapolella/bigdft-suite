@@ -999,12 +999,11 @@ def _example():
     """Example of using a system"""
     from BigDFT.IO import XYZReader
     from BigDFT.Fragments import Fragment
-    from os.path import join
 
     safe_print("Read in some files for the fragments..")
-    reader = XYZReader(join("Database", "XYZs", "SiO.xyz"))
+    reader = XYZReader("SiO")
     frag1 = Fragment(xyzfile=reader)
-    reader = XYZReader(join("Database", "XYZs", "Si4.xyz"))
+    reader = XYZReader("Si4")
     frag2 = Fragment(xyzfile=reader)
 
     safe_print("Now we move on to testing the system class.")
