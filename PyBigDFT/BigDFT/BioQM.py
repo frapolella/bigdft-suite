@@ -1823,7 +1823,7 @@ class BioSystemPopulation(BioSystem):
     def bond_orders(self):
         if self._present_as_population('bond_orders'):
             pop = self.populations['bond_orders']
-            return pop.mean
+            return pop.mean.to_dict()
         else:
             return super(BioSystemPopulation, self).bond_orders
 
@@ -1831,7 +1831,7 @@ class BioSystemPopulation(BioSystem):
     def interactions(self):
         if self._present_as_population('interactions'):
             pop = self.populations['interactions']
-            return pop.mean
+            return pop.mean.to_dict()
         else:
             return super(BioSystemPopulation, self).interactions
 

@@ -204,6 +204,10 @@ class Atom(MutableMapping):
                     else:
                         if mchar == 'net':
                             atdict['qel_0'] = q0
+            elif key == 'r':
+                fac = AU_to_A if self.dict()['units'] == 'angstroem' else 1.0
+                atdict.update({key+'_'+str(i): t/fac
+                               for i, t in enumerate(val)})
             elif key == 'units':
                 atdict['units'] = units
             elif isinstance(val, list):

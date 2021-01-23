@@ -127,7 +127,7 @@ class Population():
             writer = pd.ExcelWriter(filename, engine='xlsxwriter')
         if sheets == 'all':
             datas = self.datas
-            shn = [prefix + '-' + lb for lb in self.sample_labels]
+            shn = [prefix + '-' + str(lb) for lb in self.sample_labels]
         else:
             datas = [getattr(self, sht) for sht in sheets]
             shn = [prefix + '-' + sht for sht in sheets]

@@ -118,14 +118,17 @@ def dict_get(inp, *subfields):
 
 def sort_lists(sort_by, ascending, *lists):
     """
-    Sort lists altogether following the lists indicated by the ``sort_by`` index.
+    Sort lists altogether following the lists indicated by the ``sort_by``
+    index.
 
     Args:
 
-       sort_by (int):  the index of the list which has to be taken as reference for sorting
+       sort_by (int):  the index of the list which has to be taken as reference
+           for sorting
        ascending (bool): Sort is performed in ascending order if True
 
-       *lists: sequence of lists to be mutually sorted. They have to be of the same length.
+       *lists: sequence of lists to be mutually sorted.
+            They have to be of the same length.
 
     Returns:
        tuple of sorted lists

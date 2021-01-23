@@ -291,7 +291,9 @@ class System(MutableMapping):
                 `py:meth:System.serialize` method
         """
         from pandas import DataFrame as DF
-        return DF(self.serialize(**kwargs))
+        df = DF(self.serialize(**kwargs))
+        validate_dataframe_representation(self, df)
+        return df
 
     def dataframe_slicing(self, df=None):
         """
@@ -631,6 +633,44 @@ def point_particle_objects(df):
     Q = df[['qel_0']].to_numpy()
     Z = df[['zion']].to_numpy()
     return {'X': X, 'P': P, 'Q': Q, 'Z': Z}
+
+
+def _get_coordinate_keys(df):
+    """Keys associated to atom coordinate in system's dataframe.
+    """
+    if 'x_coord' in df:
+        return ['x_coord', 'y_coord', 'z_coord']
+    else:
+        return ['r_0', 'r_1', 'r_2']
+
+
+def validate_dataframe_representation(sys, df):
+    """
+    Control if the units of the positions in the dataframe are in Bohr.
+    Update the coordinate values if this is not so.
+
+    Args:
+        sys (BigDFT.System): System which provides the reference positions
+        df (pandas.DataFrame): system's dataframe
+    """
+    import numpy as np
+    from BigDFT.Atoms import AU_to_A
+    from pandas import DataFrame
+    assert all(df['units'] == 'bohr'), 'Dataframe units should be in Bohr'
+    sl = sys.dataframe_slicing(df)
+    keys = _get_coordinate_keys(df)
+    all_coords = df[keys].to_numpy()
+    for frag in sl:
+        ist, ien = sl[frag]
+        dfarr = all_coords[ist:ien]
+        for at, coords in zip(sys[frag].atoms, dfarr):
+            rxyz = np.array(at.get_position('bohr'))
+            delta = rxyz - coords
+            if np.linalg.norm(delta) > 1.e-3:  # this means angstroem
+                dfarr /= AU_to_A
+                delta = rxyz - coords
+            assert np.linalg.norm(delta) <= 1.e-3, 'Atoms are not equivalent'
+    df.update(DataFrame(all_coords, columns=keys))
 
 
 class FragmentView():
