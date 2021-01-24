@@ -1666,7 +1666,8 @@ class BioSystemPopulation(BioSystem):
                  **kwargs):
         from BigDFT.Stats import Population
         self.populations_items = fragment_values
-        self.dataframe_populations = ['bond_orders', 'interactions']
+        self.dataframe_populations = ['bond_orders', 'interactions',
+                                      'electrostatic_interactions']
         self.populations = {key: Population(labels=self.fragment_names)
                             for key in self.populations_items +
                             self.dataframe_populations}

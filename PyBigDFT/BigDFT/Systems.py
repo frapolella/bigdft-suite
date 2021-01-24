@@ -323,6 +323,12 @@ class System(MutableMapping):
         return self._PP
 
     @property
+    def electrostatic_interactions(self):
+        """Dictionary of the Electrostatic interactions between fragments.
+        """
+        return self.PointParticles.Eel_dict(self.dataframe_slicing())
+
+    @property
     def q0(self):
         """
         Provides the global monopole of the system given as a sum of the
