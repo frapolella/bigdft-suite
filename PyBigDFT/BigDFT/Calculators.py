@@ -377,9 +377,12 @@ class SystemCalculator(Runner):
         # Build the command setting the number of omp threads
         self.command = (
             self._global_options['mpi_run'] + ' ' + executable).strip()
-        safe_print(
-            'Initialize a Calculator with OMP_NUM_THREADS=%s and command %s' %
-            (self._global_options['omp'], self.command))
+
+        if verbose:
+            safe_print(
+                'Initialize a Calculator with OMP_NUM_THREADS=%s '
+                'and command %s' %
+                (self._global_options['omp'], self.command))
 
     def pre_processing(self):
         # def run(self, name='', outdir='', run_name='', input={},

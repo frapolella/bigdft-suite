@@ -325,6 +325,12 @@ class System(MutableMapping):
         return self._PP
 
     @property
+    def electrostatic_interactions(self):
+        """Dictionary of the Electrostatic interactions between fragments.
+        """
+        return self.PointParticles.Eel_dict(self.dataframe_slicing())
+
+    @property
     def q0(self):
         """
         Provides the global monopole of the system given as a sum of the
@@ -402,19 +408,13 @@ class System(MutableMapping):
         Args:
           logfile (Logfiles.Logfile): logfile with the forces.
         """
-        # We will use the multipoles to help figure out which force value
-        # is associated with which atom
-        try:
-            mp = logfile.electrostatic_multipoles
-            lookup = self.compute_matching(mp["values"])
-        except AttributeError:  # Try getting it from posinp
-            from BigDFT.Atoms import Atom
-            pos = logfile.log["posinp"]
-            atlist = []
-            for at in pos["positions"]:
-                at["units"] = "angstroem"
-                atlist.append(Atom(at))
-            lookup = self.compute_matching(atlist)
+        from BigDFT.Fragments import Fragment
+        posinp = logfile.log.get('posinp')
+        if posinp is not None and not isinstance(posinp, str):
+            atlist = Fragment(posinp=posinp)
+        else:
+            atlist = Fragment(astruct=logfile.astruct)
+        lookup = self.compute_matching(atlist)
 
         # Assign forces
         try:
@@ -427,7 +427,7 @@ class System(MutableMapping):
                 if idx >= 0:
                     at.set_force(list(forces[idx].values())[0])
 
-    def compute_matching(self, atlist, shift=None, check_matching=False):
+    def compute_matching(self, atlist, shift=None, check_matching=True):
         """
         Frequently we are passed a list of atom like objects from which we
         need to extract data and assign it to a system. However, a system
@@ -545,6 +545,24 @@ class System(MutableMapping):
             newsys[newfrag] = sum(self[f] for f in fraglist)
 
         return newsys
+
+    def update_positions_from_dict(self, posinp):
+        """
+        Update the atomic positions of a system from a posinp dictionary.
+
+        This method only works if the order of atoms match.
+
+        Args:
+            posinp (dict): a posinp dictionary.
+        """
+        from BigDFT.Atoms import Atom
+        units = posinp.get("units", "angstroem")
+        i = 0
+        for frag in self.values():
+            for at in frag:
+                at2 = Atom(posinp["positions"][i], units=units)
+                at.set_position(at2.get_position())
+                i += 1
 
 
 class Lattice():
@@ -952,7 +970,7 @@ def copy_bonding_information(sys1, sys2):
     for fragid, frag in sys1.items():
         for at in frag:
             atlist.append(at)
-    matching = sys2.compute_matching(atlist, check_matching=True)
+    matching = sys2.compute_matching(atlist)
     rlookup = {}
     for fragid, frag in matching.items():
         for i, v in enumerate(frag):
@@ -1031,12 +1049,11 @@ def _example():
     """Example of using a system"""
     from BigDFT.IO import XYZReader
     from BigDFT.Fragments import Fragment
-    from os.path import join
 
     safe_print("Read in some files for the fragments..")
-    reader = XYZReader(join("Database", "XYZs", "SiO.xyz"))
+    reader = XYZReader("SiO")
     frag1 = Fragment(xyzfile=reader)
-    reader = XYZReader(join("Database", "XYZs", "Si4.xyz"))
+    reader = XYZReader("Si4")
     frag2 = Fragment(xyzfile=reader)
 
     safe_print("Now we move on to testing the system class.")

@@ -2044,10 +2044,12 @@ module io
       write_dense = (11<=iformat .and. iformat<=19) .or. (21<=iformat .and.  iformat<=29)
 
       ! Write out I/O parameters
-      call yaml_mapping_open('Matrix IO')
-      call yaml_map("write_sparse", write_sparse)
-      call yaml_map("write_dense", write_dense)
-      call yaml_map("has_ntpoly", has_ntpoly)
+      if (iproc == 0) then
+         call yaml_mapping_open('Matrix IO')
+         call yaml_map("write_sparse", write_sparse)
+         call yaml_map("write_dense", write_dense)
+         call yaml_map("has_ntpoly", has_ntpoly)
+      end if
 
       unitm=99
       binary=(mod(iformat,10) /= WF_FORMAT_PLAIN)
@@ -2168,7 +2170,9 @@ module io
       end if
 
       ! Close the I/O block of the output file.
-      call yaml_mapping_close()
+      if (iproc == 0) then
+         call yaml_mapping_close()
+      end if
 
       if (calculate_onsite_overlap) then
           ! calculate 'onsite' overlap matrix as well - needs double checking

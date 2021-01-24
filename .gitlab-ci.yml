@@ -179,6 +179,23 @@ bigdft-linear-extended:
     paths:
       - tmp/bigdft/tests/DFT/linear
 
+pybigdft-examples:
+  stage: check
+  before_script:
+    - *test_environment_variables
+    - source tmp/install/bin/bigdftvars.sh
+    - export BIGDFT_MPIRUN="mpirun -np 3"
+  script:
+    - pip uninstall -y scipy
+    - pip install scipy future py3Dmol
+    - mkdir pybigdft-examples
+    - cd pybigdft-examples
+    - python -m unittest discover -s $PYTHONPATH/BigDFT/ -p "check_examples.py" > out.txt
+  artifacts:
+    when: always
+    paths:
+      - pybigdft-examples
+
 Sphinx:
   image: $SDK_DOCKER_IMAGE
   stage: build

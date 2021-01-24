@@ -448,7 +448,7 @@ def _example():
     from copy import deepcopy
 
     # Create a system.
-    reader = XYZReader(join("Database", "XYZs", "Ar.xyz"))
+    reader = XYZReader("Ar")
     fsys = System()
     fsys["FRA:1"] = Fragment(xyzfile=reader)
     fsys["FRA:2"] = deepcopy(fsys["FRA:1"])
@@ -456,7 +456,7 @@ def _example():
 
     # Create a calculator.
     code = XTBCalculator()
-    log = code.run(sys=fsys, name="test")
+    log = code.run(sys=fsys, name="test", run_dir="work")
 
     # Print some values.
     print(log.energy)
@@ -465,7 +465,7 @@ def _example():
     print(log.charges)
 
     # Geometry optimization.
-    log = code.run(sys=fsys, name="opt", opt=True)
+    log = code.run(sys=fsys, name="opt", opt=True, run_dir="work")
     sys2 = log.optimized_geometry
     # this also works
     sys2 = log.opt_traj[-1]
@@ -473,7 +473,7 @@ def _example():
     print(log.opt_fnorm)
 
     # Recompute.
-    log = code.run(sys=sys2, name="opt2")
+    log = code.run(sys=sys2, name="opt2", run_dir="work")
     print(log.energy)
     print(log.gradient_norm)
     print(log.homo_lumo_gap)
@@ -481,7 +481,7 @@ def _example():
     # Molecular dynamics.
     inp = {}
     inp["md"] = {"temp": 300, "time": 2}
-    logmd = code.run(sys=fsys, name="md", omd=True, inp=inp)
+    logmd = code.run(sys=fsys, name="md", omd=True, inp=inp, run_dir="work")
     print(logmd.md_energy)
     print(logmd.md_fnorm)
     sys3 = logmd.md_traj[-1]
