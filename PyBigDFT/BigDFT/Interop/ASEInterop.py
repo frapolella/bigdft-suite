@@ -28,16 +28,17 @@ def bigdft_to_ase(sys):
             atlist += [Atom(at.sym, (pos[0], pos[1], pos[2]))]
 
     cellargs = {}
-    if sys.cell is not None:
+    if sys.cell is not None and sys.cell.get_boundary_condition() != "free":
         cellargs["cell"] = []
         cellargs["pbc"] = []
 
-        for v in sys.cell:
-            if v != float("inf"):
-                cellargs["cell"].append([x*Bohr for x in v])
-                cellargs["pbc"].append(True)
-            else:
+        for i in range(3):
+            if sys.cell[i, i] == float("inf"):
+                cellargs["cell"].append([0, 0, 0])
                 cellargs["pbc"].append(False)
+            else:
+                cellargs["cell"].append([x*Bohr for x in sys.cell[i, :]])
+                cellargs["pbc"].append(True)
 
     return Atoms(atlist, **cellargs)
 
@@ -155,6 +156,7 @@ class BigASECalculator(Calculator):
         Create a BigDFT system from the atoms of this calculator.
         """
         from BigDFT.Systems import System
+        from BigDFT.UnitCells import UnitCell
         from ase.units import Bohr
 
         sys = System()
@@ -164,9 +166,9 @@ class BigASECalculator(Calculator):
             if any(self.atoms.get_pbc()):
                 if not self.atoms.cell.orthorhombic:
                     raise ValueError("Only orthorhombic cells are supported.")
-                sys.cell = [[float(x/Bohr) for x in self.atoms.cell[:, 0]],
-                            [float(x/Bohr) for x in self.atoms.cell[:, 1]],
-                            [float(x/Bohr) for x in self.atoms.cell[:, 2]]]
+                vec = [float(self.atoms.cell[i, i]) if self.atoms.get_pbc()[i]
+                       else float("inf") for i in range(3)]
+                sys.cell = UnitCell(vec, units="angstroem")
 
         return sys
 
@@ -190,6 +192,7 @@ def _example():
     from BigDFT.Fragments import Fragment
     from BigDFT.Systems import System
     from ase.calculators.lj import LennardJones
+    from BigDFT.UnitCells import UnitCell
     from ase.units import Hartree
     from ase.optimize import BFGS
     from os.path import join
@@ -212,14 +215,35 @@ def _example():
     dyn.run(fmax=0.05)
     print(asys.get_potential_energy() / Hartree)
 
+    # Unit cells
+    sys.cell = UnitCell([5, 5, 5], units="bohr")
+    print(ase_potential_energy(sys, LennardJones()))
+    sys.cell = UnitCell([5, float("inf"), 5], units="bohr")
+    print(ase_potential_energy(sys, LennardJones()))
+    sys.cell = UnitCell([float("inf"), float("inf"), 5], units="bohr")
+    print(ase_potential_energy(sys, LennardJones()))
+
     # We can also use BigDFT with ase.
     inp = Inputfile()
     inp.set_xc("PBE")
     inp.set_hgrid(0.4)
-    code = SystemCalculator()
+    code = SystemCalculator(verbose=False)
+    sys.cell = UnitCell()
     print(ase_potential_energy(sys, BigASECalculator(inp, code,
                                                      directory="work",
-                                                     label="ase")))
+                                                     label="ase-free")))
+    sys.cell = UnitCell([5, 5, 5], units="bohr")
+    print(ase_potential_energy(sys, BigASECalculator(inp, code,
+                                                     directory="work",
+                                                     label="ase-periodic")))
+    sys.cell = UnitCell([5, float("inf"), 5], units="bohr")
+    print(ase_potential_energy(sys, BigASECalculator(inp, code,
+                                                     directory="work",
+                                                     label="ase-surface")))
+    sys.cell = UnitCell([float("inf"), float("inf"), 5], units="bohr")
+    print(ase_potential_energy(sys, BigASECalculator(inp, code,
+                                                     directory="work",
+                                                     label="ase-wire")))
 
 
 if __name__ == "__main__":
