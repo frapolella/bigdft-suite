@@ -61,8 +61,8 @@ def read_pdb(ifile, include_chain=False, disable_warnings=False):
     """
     from BigDFT.Fragments import Fragment
     from BigDFT.Systems import System
-    from BigDFT.Atoms import AU_to_A
     from warnings import warn
+    from BigDFT.UnitCells import UnitCell
 
     # First pass read in the atoms.
     sys = System()
@@ -111,9 +111,7 @@ def read_pdb(ifile, include_chain=False, disable_warnings=False):
                 beta = float(line[41:47])
                 gamma = float(line[48:54])
 
-                sys.cell = [[a/AU_to_A, 0, 0],
-                            [0, b/AU_to_A, 0],
-                            [0, 0, c/AU_to_A]]
+                sys.cell = UnitCell([a, b, c], units="angstroem")
 
                 if not disable_warnings:
                     if (alpha != 90 or beta != 90 or gamma != 90):
@@ -169,15 +167,15 @@ def write_pdb(system, ofile):
     """
 
     from BigDFT.Systems import GetFragTuple
-    from BigDFT.Atoms import AU_to_A
 
     outstr = ""
 
     # Write Cell
-    if system.cell is not None:
+    if system.cell.get_boundary_condition() != "free":
         line = list(" " * 80)
         line[0:6] = "CRYST1".ljust(6)  # CRYST1
-        pos = ["{:.3f}".format(system.cell[i][i]*AU_to_A) for i in range(3)]
+        pos = ["{:.3f}".format(x) for x in
+               system.cell.get_posinp(units="angstroem")]
         line[7:15] = pos[0].rjust(8)  # a (Angstrom)
         line[16:24] = pos[1].rjust(8)  # b (Angstrom)
         line[25:33] = pos[2].rjust(8)  # c (Angstrom)
@@ -198,7 +196,7 @@ def write_pdb(system, ofile):
             atom_type = "HETATM"
         for i, at in enumerate(frag):
             pos = [str("{:.3f}".format(x))
-                   for x in at.get_position("angstroem")]
+                   for x in at.get_position("angstroem", cell=system.cell)]
             fragtuple = GetFragTuple(fragid)
             resname = fragtuple[0]
             chres = resname.split('-')
@@ -270,7 +268,8 @@ def read_mol2(ifile, disable_warnings=False):
     """
     from BigDFT.Systems import System
     from BigDFT.Fragments import Fragment
-    from BigDFT.Atoms import Atom, AU_to_A
+    from BigDFT.Atoms import Atom
+    from BigDFT.UnitCells import UnitCell
     from warnings import warn
 
     sys = System()
@@ -358,9 +357,7 @@ def read_mol2(ifile, disable_warnings=False):
         beta = float(split[4])
         gamma = float(split[5])
 
-        sys.cell = [[a/AU_to_A, 0, 0],
-                    [0, b/AU_to_A, 0],
-                    [0, 0, c/AU_to_A]]
+        sys.cell = UnitCell([a, b, c], units="angstroem")
 
         if not disable_warnings:
             if (alpha != 90 or beta != 90 or gamma != 90):
@@ -387,7 +384,6 @@ def write_mol2(system, ofile):
       (str): a string representation of the file.
     """
     from BigDFT.Systems import GetFragTuple
-    from BigDFT.Atoms import AU_to_A
 
     charges = True
 
@@ -397,7 +393,7 @@ def write_mol2(system, ofile):
     for fragid, frag in system.items():
         for i, at in enumerate(frag):
             pos = [str("{:.3f}".format(x))
-                   for x in at.get_position("angstroem")]
+                   for x in at.get_position("angstroem", cell=system.cell)]
             fragtuple = GetFragTuple(fragid)
 
             line = str(idx) + " " + at.sym+str(idx) + " "
@@ -453,9 +449,10 @@ def write_mol2(system, ofile):
 
     # Write Cell
     cellstr = ""
-    if system.cell is not None:
+    if system.cell.get_boundary_condition() != "free":
         cellstr += "@<TRIPOS>CRYSIN\n"
-        pos = ["{:.3f}".format(system.cell[i][i]*AU_to_A) for i in range(3)]
+        pos = ["{:.3f}".format(x) for x in
+               system.cell.get_posinp(units="angstroem")]
         cellstr += " ".join(pos)
         cellstr += " 90 90 90"
         cellstr += " 1 1\n"
@@ -474,11 +471,11 @@ def write_xyz(system, ofile):
     """
     outstr = ""
     outstr += str(sum([len(x) for x in system.values()])) + " angstroem\n"
-    outstr += _xyz_bc_spec(system.cell) + "\n"
+    outstr += system.cell.get_boundary_condition("angstroem") + "\n"
 
     for frag in system.values():
         for at in frag:
-            pos = at.get_position("angstroem")
+            pos = at.get_position("angstroem", cell=system.cell)
             outstr += at.sym + " " + " ".join([str(x) for x in pos]) + "\n"
 
     ofile.write(outstr)
@@ -555,6 +552,8 @@ class XYZReader():
 
     def __enter__(self):
         from os.path import join, abspath, dirname
+        from BigDFT.UnitCells import UnitCell
+
         try:
             self._handle = open(self.filename, "r")
         except IOError as e:  # see if the file is in the database
@@ -564,24 +563,30 @@ class XYZReader():
                 self._handle = open(filename, "r")
             except IOError:  # Raise the error from the original path
                 raise e
+
+        # Read atoms and units.
         line = next(self._handle)
         self.natoms = int(line.split()[0])
         try:
             self.units = line.split()[1]
         except IndexError:
             self.units = "angstroem"
+
+        # Read boundary condition.
         line = next(self._handle).split()
         if len(line) == 0:
-            self.cell = None
-        elif line[0] == "#":  # Comment line
-            self.cell = None
-        elif line[0] == "free":
-            self.cell = None
+            self.cell = UnitCell()
+        elif line[0] == "wire":
+            self.cell = UnitCell([float("inf"), float("inf"),
+                                  float(line[3])], units=self.units)
+        elif line[0] == "surface":
+            self.cell = UnitCell([float(line[1]), float("inf"),
+                                  float(line[3])], units=self.units)
+        elif line[0] == "periodic":
+            self.cell = UnitCell([float(x) for x in line[1:4]],
+                                 units=self.units)
         else:
-            cell1d = [float(x) for x in line[1:]]
-            self.cell = [[cell1d[0], 0, 0],
-                         [0, cell1d[1], 0],
-                         [0, 0, cell1d[2]]]
+            self.cell = UnitCell()
 
         return self
 
@@ -628,14 +633,18 @@ class XYZWriter():
       filename (str): the file to write to.
       natoms (int): how many atoms we will write.
       units (str): the units of the file. Defaults to angstroem.
-      cell (list): the unit cell.
+      cell (BigDFT.UnitCells.UnitCell): the unit cell.
     """
 
     def __init__(self, filename, natoms, units="angstroem", cell=None):
+        from BigDFT.UnitCells import UnitCell
         self.filename = filename
         self.natoms = natoms
         self.units = units
-        self.cell = cell
+        if cell is None:
+            self.cell = UnitCell()
+        else:
+            self.cell = cell
 
     def open(self):
         self.__enter__()
@@ -647,7 +656,7 @@ class XYZWriter():
         self._handle.write("\n")
 
         # The unit cell
-        self._handle.write(_xyz_bc_spec(self.cell))
+        self._handle.write(self.cell.get_boundary_condition(self.units))
         self._handle.write("\n")
 
         return self
@@ -677,41 +686,11 @@ class XYZWriter():
         return self._handle.closed
 
 
-def _xyz_bc_spec(cell):
-    """
-    Defines the specification for expressing the Boundary Conditions starting
-    from a cell vector.
-
-    Args:
-      cell (list): array of the (orthorhombic) cell. Should be 0.0 on
-        directions with free BC. If None is given, the BC are assumed to
-        be Free.
-
-    Return:
-     (str): Line of the xyz file specifying the bc
-    """
-    from BigDFT.Atoms import AU_to_A
-
-    if cell is None:
-        return "free"
-
-    # 1d cell rep
-    cell1d = [AU_to_A*cell[i][i] for i in range(3)]
-
-    if cell1d[1] == 0.0 and cell1d[2] != 0.0:
-        return "surface " + str(cell1d[0]) + " 0.0 " + str(cell1d[2]) + " "
-    elif cell1d[1] == 0.0 and cell1d[2] == 0.0:
-        return "wire 0.0 0.0 " + cell1d[2] + " "
-    else:
-        return "periodic " + str(cell1d[0]) + " " + str(cell1d[1]) + \
-               " " + str(cell1d[2]) + " "
-
-
 def _example():
     """Test the XYZ Module"""
     from BigDFT.Systems import System
     from BigDFT.Fragments import Fragment
-    from os import system
+    from BigDFT.UnitCells import UnitCell
     file = "Si4"
 
     safe_print("First let's try reading an XYZ file.")
@@ -726,27 +705,63 @@ def _example():
 
     safe_print("Now let's try writing an XYZ file.")
     safe_print()
-    with XYZWriter("test.xyz", len(atom_list), cell=reader.cell,
+    with XYZWriter("test.xyz", len(atom_list),
                    units=reader.units) as writer:
         safe_print(writer.closed)
         for at in atom_list:
             writer.write(at)
     safe_print(writer.closed)
-    system("cat test.xyz")
+    safe_print()
+    with open("test.xyz") as ifile:
+        for line in ifile:
+            safe_print(line, end='')
+    safe_print()
+
+    safe_print("Print with various boundary conditions")
+    with XYZWriter("test.xyz", len(atom_list), reader.units,
+                   cell=UnitCell()) as writer:
+        for at in atom_list:
+            writer.write(at)
+    with XYZReader("test.xyz") as ifile:
+        print(ifile.cell.get_boundary_condition())
+
+    with XYZWriter("test.xyz", len(atom_list), reader.units,
+                   cell=UnitCell([5, 5, 5])) as writer:
+        for at in atom_list:
+            writer.write(at)
+    with XYZReader("test.xyz") as ifile:
+        print(ifile.cell.get_boundary_condition())
+
+    with XYZWriter("test.xyz", len(atom_list), reader.units,
+                   cell=UnitCell([5, float("inf"), 5])) as writer:
+        for at in atom_list:
+            writer.write(at)
+    with XYZReader("test.xyz") as ifile:
+        print(ifile.cell.get_boundary_condition())
+
+    with XYZWriter("test.xyz", len(atom_list), reader.units,
+                   cell=UnitCell([float("inf"), float("inf"), 5])) as writer:
+        for at in atom_list:
+            writer.write(at)
+    with XYZReader("test.xyz") as ifile:
+        print(ifile.cell.get_boundary_condition())
     safe_print()
 
     safe_print("Now let's demonstrate the pdb and mol2 writer")
     sys = System()
     sys["FRAG:0"] = Fragment(atom_list)
-
     with open("test.pdb", "w") as ofile:
         write_pdb(sys, ofile)
-    system("cat test.pdb")
+    with open("test.pdb") as ifile:
+        for line in ifile:
+            safe_print(line, end='')
     safe_print()
 
     with open("test.mol2", "w") as ofile:
         write_mol2(sys, ofile)
-    system("cat test.mol2")
+    with open("test.mol2") as ifile:
+        for line in ifile:
+            safe_print(line, end='')
     safe_print()
 
 
