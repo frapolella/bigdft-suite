@@ -18,10 +18,11 @@ class System(MutableMapping):
     """
 
     def __init__(self, *args, **kwargs):
+        from BigDFT.UnitCells import UnitCell
         self.store = dict()
         self.update(dict(*args, **kwargs))
         self.conmat = None
-        self._cell = None
+        self.cell = UnitCell()
 
     def dict(self):
         """
@@ -203,7 +204,6 @@ class System(MutableMapping):
         Args:
            units (str): The units of the file. May be "angstroem" or "bohr".
         """
-        from BigDFT.Atoms import AU_to_A
         pos = []
         for fragid, frag in self.items():
             for at in frag:
@@ -216,41 +216,9 @@ class System(MutableMapping):
         result = {}
         result["units"] = units
         result["positions"] = pos
-        if self.cell is not None:
-            if units == "angstroem":
-                result["cell"] = [x*AU_to_A for x in
-                                  [self.cell[0][0], self.cell[1][1],
-                                   self.cell[2][2]]]
-            else:
-                result["cell"] = [self.cell[0][0], self.cell[1][1],
-                                  self.cell[2][2]]
+        result["cell"] = self.cell.get_posinp(units)
 
         return result
-
-    @property
-    def cell(self):
-        """
-        The unit cell associated with a periodic system.
-        """
-        return self._cell
-
-    @cell.setter
-    def cell(self, val):
-        if val is None:
-            self._cell = None
-        else:
-            if val[2][2] == float("inf") and not (val[1][1] == float("inf") and
-               val[0][0] == float("inf")):
-                raise ValueError("Boundary condition: ",
-                                 "If z is infinity, x and y must also be.")
-            elif val[0][0] == float("inf") and val[1][1] != float("inf"):
-                raise ValueError("Boundary condition: ",
-                                 "If x is infinity, y must also be.")
-            elif val[0][1] != 0 or val[0][2] != 0 or \
-                    val[1][0] != 0 or val[1][2] != 0 or \
-                    val[2][0] != 0 or val[2][1] != 0:
-                raise ValueError("Non-orthorhombic cells not supported")
-            self._cell = val
 
     def serialize(self, order=None, units='bohr'):
         """
@@ -453,7 +421,7 @@ class System(MutableMapping):
         for fragid, frag in self.items():
             mapping[fragid] = []
             for at in frag:
-                atpos = array(at.get_position("bohr"))
+                atpos = array(at.get_position("bohr", cell=self.cell))
                 ndist, nearest = tree.query(atpos)
                 if check_matching and ndist > 0.01:
                     raise ValueError("Unable to match atom" + str(dict(at)))
