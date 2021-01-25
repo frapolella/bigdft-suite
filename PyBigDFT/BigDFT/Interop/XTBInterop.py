@@ -50,15 +50,15 @@ class XTBCalculator(Runner):
 
         # Write out the geometry file
         with open(self._get_inputfilename(), "w") as ofile:
-            if sys.cell is not None:
-                if any([sys.cell[x][x] == float("inf") for x in range(3)]):
+            if sys.cell.get_boundary_condition() != "free":
+                if any([sys.cell[x, x] == float("inf") for x in range(3)]):
                     raise ValueError("Only 3D periodic or free boundary " +
                                      "condition is supported")
                 ofile.write("$periodic 3\n")
                 ofile.write("$lattice bohr \n")
                 for i in range(3):
                     ofile.write("  ")
-                    ofile.write(" ".join([str(sys.cell[i][j])
+                    ofile.write(" ".join([str(sys.cell[i, j])
                                           for j in range(3)]))
                     ofile.write("\n")
 
