@@ -546,6 +546,7 @@ def biosystem_fragmentation(sys, structure):
     """
     from BigDFT.Fragments import Fragment
     from BigDFT.Systems import System
+    from warnings import warn
     # from Atom import Atom
     # newsys = [at for at in sys.get_posinp()['positions']]
     # units = sys.get_posinp()['units']
@@ -556,7 +557,11 @@ def biosystem_fragmentation(sys, structure):
                'chain':
                at.full_id[2] if len(at.full_id[2].lstrip(' ')) > 0 else 'A'}
               for at in structure.get_atoms()]
-    lookup = sys.compute_matching(atlist=mproat)
+    try:
+        lookup = sys.compute_matching(atlist=mproat)
+    except ValueError as e:
+        lookup = sys.compute_matching(atlist=mproat, check_matching=False)
+        warn('Some atoms were not matched' + str(e))
     newsys = System()
     for frag in sys:
         for at, jat in zip(sys[frag], lookup[frag]):
