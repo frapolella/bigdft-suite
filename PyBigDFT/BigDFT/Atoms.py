@@ -215,6 +215,10 @@ class Atom(MutableMapping):
                                for i, t in enumerate(val)})
             else:
                 atdict[key] = val
+            try:
+                atdict["nel"] = self.nel
+            except Exception:
+                atdict["nel"] = None
         return atdict
 
     @property
