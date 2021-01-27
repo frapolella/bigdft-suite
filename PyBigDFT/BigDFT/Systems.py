@@ -259,7 +259,9 @@ class System(MutableMapping):
                 `py:meth:System.serialize` method
         """
         from pandas import DataFrame as DF
-        return DF(self.serialize(**kwargs))
+        df = DF(self.serialize(**kwargs))
+        validate_dataframe_representation(self, df)
+        return df
 
     def dataframe_slicing(self, df=None):
         """
@@ -289,6 +291,12 @@ class System(MutableMapping):
         if not hasattr(self, '_PP'):
             self._PP = PP(**point_particle_objects(self.df))
         return self._PP
+
+    @property
+    def electrostatic_interactions(self):
+        """Dictionary of the Electrostatic interactions between fragments.
+        """
+        return self.PointParticles.Eel_dict(self.dataframe_slicing())
 
     @property
     def q0(self):
@@ -433,7 +441,7 @@ class System(MutableMapping):
         """
         Display the system using the inline visualizer of Py3DMol
         """
-        from Visualization import InlineVisualizer
+        from BigDFT.Visualization import InlineVisualizer
         viz = InlineVisualizer(400, 300)
         viz.display_system(self, colordict=colordict, field_vals=field_vals,
                            cartoon=cartoon)
@@ -596,17 +604,58 @@ def point_particle_objects(df):
     Return the dictionary of the point particle quantities from a
     Systems' dataframe
     """
-    from BigDFT.Atoms import nzion
-    X = df[['x_coord', 'y_coord', 'z_coord']].to_numpy()
+    if 'x_coord' in df:
+        X = df[['x_coord', 'y_coord', 'z_coord']].to_numpy()
+    else:
+        X = df[['r_0', 'r_1', 'r_2']].to_numpy()
     P = df[['q1_2', 'q1_0', 'q1_1']].to_numpy()
-    # Q = df[['q0_0']].to_numpy()
     if 'qel_0' not in df:
-        df['zion'] = map(nzion, df['sym'])
+        from BigDFT.Atoms import _nzion_default_psp as nzion
+        from numpy import array
+        df['zion'] = array([nzion[s] for s in df['sym']])
         # we assume net monopole definition
-        df['qel_0'] = df['q0_0'] - df['zion']
+        df['qel_0'] = df['q0_0'] - df['nel']
     Q = df[['qel_0']].to_numpy()
-    Z = df[['zion']].to_numpy()
+    Z = df[['nel']].to_numpy()
     return {'X': X, 'P': P, 'Q': Q, 'Z': Z}
+
+
+def _get_coordinate_keys(df):
+    """Keys associated to atom coordinate in system's dataframe.
+    """
+    if 'x_coord' in df:
+        return ['x_coord', 'y_coord', 'z_coord']
+    else:
+        return ['r_0', 'r_1', 'r_2']
+
+
+def validate_dataframe_representation(sys, df):
+    """
+    Control if the units of the positions in the dataframe are in Bohr.
+    Update the coordinate values if this is not so.
+
+    Args:
+        sys (BigDFT.System): System which provides the reference positions
+        df (pandas.DataFrame): system's dataframe
+    """
+    import numpy as np
+    from BigDFT.Atoms import AU_to_A
+    from pandas import DataFrame
+    assert all(df['units'] == 'bohr'), 'Dataframe units should be in Bohr'
+    sl = sys.dataframe_slicing(df)
+    keys = _get_coordinate_keys(df)
+    all_coords = df[keys].to_numpy()
+    for frag in sl:
+        ist, ien = sl[frag]
+        dfarr = all_coords[ist:ien]
+        for at, coords in zip(sys[frag].atoms, dfarr):
+            rxyz = np.array(at.get_position('bohr'))
+            delta = rxyz - coords
+            if np.linalg.norm(delta) > 1.e-3:  # this means angstroem
+                dfarr /= AU_to_A
+                delta = rxyz - coords
+            assert np.linalg.norm(delta) <= 1.e-3, 'Atoms are not equivalent'
+    df.update(DataFrame(all_coords, columns=keys))
 
 
 class FragmentView():

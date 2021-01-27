@@ -9,7 +9,10 @@ class Population():
     @classmethod
     def load(cls, filename):
         from numpy import load
-        pop_dict = load(filename)
+        try:
+            pop_dict = load(filename)
+        except ValueError:
+            pop_dict = load(filename, allow_pickle=True, encoding="latin1")
         items = pop_dict.item()
         pop = cls(labels=items['feature_labels'])
         for d, w, l in zip(items['datas'], items['weights'],
@@ -124,7 +127,7 @@ class Population():
             writer = pd.ExcelWriter(filename, engine='xlsxwriter')
         if sheets == 'all':
             datas = self.datas
-            shn = [prefix + '-' + lb for lb in self.sample_labels]
+            shn = [prefix + '-' + str(lb) for lb in self.sample_labels]
         else:
             datas = [getattr(self, sht) for sht in sheets]
             shn = [prefix + '-' + sht for sht in sheets]

@@ -10,7 +10,7 @@ The `BigDFT-suite` project regroups the packages which are needed
 to install, run and employ the BigDFT code for production calculations. BigDFT
 is a suite of programs that work together to perform Density Functional
 Theory calculations on a wide class of systems. A broad overview of the
-code is available on the `main website <https://www.bigdft.org>`_. The 
+code is available on the `main website <https://www.bigdft.org>`_. The
 documentation here will guide you from installing the code to using it
 for scientific studies.
 
@@ -66,7 +66,7 @@ Developer Instructions
 
 
 Example of link  to :ref:`futile:futile_index`, followed by example
-to :ref:`pybigdft:pybigdft_tutorials`, actualized.
+to :ref:`pybigdft:pybigdft_api`, actualized.
 
 
 Example of link :py:class:`zipfile.ZipFile` to python class

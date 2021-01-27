@@ -546,6 +546,7 @@ def biosystem_fragmentation(sys, structure):
     """
     from BigDFT.Fragments import Fragment
     from BigDFT.Systems import System
+    from warnings import warn
     # from Atom import Atom
     # newsys = [at for at in sys.get_posinp()['positions']]
     # units = sys.get_posinp()['units']
@@ -556,7 +557,11 @@ def biosystem_fragmentation(sys, structure):
                'chain':
                at.full_id[2] if len(at.full_id[2].lstrip(' ')) > 0 else 'A'}
               for at in structure.get_atoms()]
-    lookup = sys.compute_matching(atlist=mproat)
+    try:
+        lookup = sys.compute_matching(atlist=mproat)
+    except ValueError as e:
+        lookup = sys.compute_matching(atlist=mproat, check_matching=False)
+        warn('Some atoms were not matched' + str(e))
     newsys = System()
     for frag in sys:
         for at, jat in zip(sys[frag], lookup[frag]):
@@ -1232,7 +1237,7 @@ class BioSystem(System):
         Returns:
            list: in order of the fragment names.
         """
-        from Systems import FragmentView
+        from BigDFT.Systems import FragmentView
         from numpy.linalg import norm
         if criteria is None:
             return None
@@ -1666,7 +1671,8 @@ class BioSystemPopulation(BioSystem):
                  **kwargs):
         from BigDFT.Stats import Population
         self.populations_items = fragment_values
-        self.dataframe_populations = ['bond_orders', 'interactions']
+        self.dataframe_populations = ['bond_orders', 'interactions',
+                                      'electrostatic_interactions']
         self.populations = {key: Population(labels=self.fragment_names)
                             for key in self.populations_items +
                             self.dataframe_populations}
@@ -1721,7 +1727,8 @@ class BioSystemPopulation(BioSystem):
 
     def _assign_chessboard(self):
         if self.chessboard_dict is not None:
-            self._cached_refragment = {str(c): cb[-1] for c, cb in
+            self._cached_refragment = {str(c): clean_view(cb[-1], self)
+                                       for c, cb in
                                        self.chessboard_dict.items()}
 
     def serialize(self, archive, chessboard_dict=None):
@@ -1822,7 +1829,7 @@ class BioSystemPopulation(BioSystem):
     def bond_orders(self):
         if self._present_as_population('bond_orders'):
             pop = self.populations['bond_orders']
-            return pop.mean
+            return pop.mean.to_dict()
         else:
             return super(BioSystemPopulation, self).bond_orders
 
@@ -1830,7 +1837,7 @@ class BioSystemPopulation(BioSystem):
     def interactions(self):
         if self._present_as_population('interactions'):
             pop = self.populations['interactions']
-            return pop.mean
+            return pop.mean.to_dict()
         else:
             return super(BioSystemPopulation, self).interactions
 
@@ -2022,7 +2029,7 @@ def clean_view(view_orig, superunits):
                 view[rek] = val
             else:
                 allvals.append(v)
-    for k in view.keys():
+    for k in list(view.keys()):
         if len(view[k]) == 0:
             view.pop(k)
     for k in superunits:

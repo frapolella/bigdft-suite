@@ -600,7 +600,7 @@ class XYZReader():
             raise StopIteration
         split = line.split()
         sym = split[0]
-        position = split[1:4]
+        position = [float(x) for x in split[1:4]]
         this_pos = Atom({'sym': sym, 'r': position, "units": self.units})
         self.atoms_positions.append(this_pos)
         return this_pos
