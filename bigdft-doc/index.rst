@@ -64,6 +64,12 @@ Developer Instructions
 
    devel/developers
 
+Old Website
+-----------
+
+The documentation is under construction and some content is still available
+from the old website. See the link `old website <https://old.bigdft.org/Wiki/?title=BigDFT_website>`_.
+
 
 Example of link  to :ref:`futile:futile_index`, followed by example
 to :ref:`pybigdft:pybigdft_api`, actualized.
