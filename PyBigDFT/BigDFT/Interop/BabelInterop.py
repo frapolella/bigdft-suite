@@ -5,6 +5,9 @@ various operations on BigDFT molecules.
 https://open-babel.readthedocs.io/en/latest/UseTheLibrary/Python.html
 """
 
+# openbabel's forcefields can have different energy units.
+_energy_conversion = {"kJ/mol": 0.00038, "kcal/mol": 0.0016}
+
 
 def convert_system_to_babel(sys):
     """
@@ -124,7 +127,7 @@ def system_energy(sys, forcefield="MMFF94", verbose=False):
       verbose (bool): whether to have openbabel run in verbose mode.
 
     Returns:
-      (float): the energy value computed.
+      (float): the energy value computed in Hartree.
     """
     from openbabel.openbabel import OBForceField, OBFF_LOGLVL_LOW
 
@@ -138,7 +141,7 @@ def system_energy(sys, forcefield="MMFF94", verbose=False):
         ff.SetLogLevel(OBFF_LOGLVL_LOW)
 
     # Call the energy routine.
-    return ff.Energy()
+    return ff.Energy() * _energy_conversion[ff.GetUnit()]
 
 
 def optimize_system(sys, forcefield="MMFF94", method="SteepestDescent",
@@ -186,7 +189,7 @@ def molecular_dynamics(sys, steps, temperature, forcefield="MMFF94",
     Run molecular dynamics on a given fragment..
 
     Args:
-      sys (BigDFT.Systems.System): the system to run.
+      sys (BigDFT.Systemtems.System): the system to run.
       steps (int): the number of MD steps to take.
       temperature (float): temperature in K.
       timestep (float): time step in picoseconds.
