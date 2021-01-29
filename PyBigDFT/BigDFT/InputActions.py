@@ -409,7 +409,8 @@ def set_electronic_temperature(inp, kT=1.e-3, T=0):
     __set__(inp, 'mix', 'tel', tel)
 
 
-def optimize_geometry(inp, method='FIRE', nsteps=50):
+def optimize_geometry(inp, method='FIRE', nsteps=50, betax=4.0, frac_fluct=1.0,
+                      forcemax=0):
     """
     Optimize the geometry of the system
 
@@ -428,9 +429,18 @@ def optimize_geometry(inp, method='FIRE', nsteps=50):
           * SBFGS:  SQNM minimizer, keyword deprecated, will be replaced by
                     SQNM in future release
           * SQNM:   Stabilized quasi-Newton minimzer
+       betax (float): the step size for the optimization method.
+          This stepsize is system dependent and it has therefore to be
+          determined for each system.
+       frac_fluct (float): Fraction of force fluctuations. Stop if
+          fmax < forces_fluct*frac_fluct.
+       forcemax (float): Max forces criterion when stop.
     """
     __set__(inp, 'geopt', 'method', method)
     __set__(inp, 'geopt', 'ncount_cluster_x', nsteps)
+    __set__(inp, 'geopt', 'betax', betax)
+    __set__(inp, 'geopt', 'frac_fluct', frac_fluct)
+    __set__(inp, 'geopt', 'forcemax', forcemax)
 
 
 def set_xc(inp, xc='PBE'):
