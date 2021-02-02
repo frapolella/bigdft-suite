@@ -109,7 +109,7 @@ class BigDFTool(object):
         # This path should be easier to specify if you use the python
         # egg setup.
         found = False
-        for path in environ["PYTHONPATH"].split(pathsep):
+        for path in environ.get("PYTHONPATH", '').split(pathsep):
             try:
                 with open(join(path, "BigDFT", "Database",
                                "postprocess.yaml")) as ifile:
