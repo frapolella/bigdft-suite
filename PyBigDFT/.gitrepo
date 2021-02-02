@@ -4,9 +4,9 @@
 ; git-subrepo command. See https://github.com/git-commands/git-subrepo#readme
 ;
 [subrepo]
-	remote = ../BigDFT-repositories/PyBigDFT
+	remote = git@gitlab.com:l_sim/pybigdft.git
 	branch = devel
-	commit = d87b5ddf0aec6ec3e53732e7bd20d407501011d1
+	commit = b7d71a0cba8cc687180bc8033457c57cd21109cd
 	method = merge
 	cmdver = 0.4.0
-	parent = b0c824319bd711d91afdce534fe6b5552f9a4f48
+	parent = e8784ccd52334d370ff91e3c7e2ddcec5f3cdf99
