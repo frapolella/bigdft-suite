@@ -81,3 +81,5 @@ Lessons and Workflows
    /lessons/Gaussian.ipynb
    /lessons/ComplexityReduction.ipynb
    /lessons/MolecularDynamics.ipynb
+   /lessons/MachineLearning.ipynb
+
