@@ -236,13 +236,13 @@ subroutine finalize_hartree_results(sumpion,gpu,kernel,pot_ion,m1,m2,m3p,&
 
      if(kernel%stay_on_gpu /= 1) then
        call finalize_reduction_kernel(sumpion,m1,m2*m3p,md1,md2*md3p, kernel%w%work2_GPU,&
-             kernel%w%rho_GPU, kernel%w%pot_ion_GPU, kernel%w%reduc_GPU, eh,1)
+             kernel%w%rho_GPU, kernel%w%pot_ion_GPU, kernel%w%reduc_GPU, kernel%w%ehart_GPU, eh, 1)
        call get_gpu_data(m1*m2*m3p,pot,kernel%w%rho_GPU)
        call synchronize()
      else
        !delay results retrieval to after communications have been finished
        call finalize_reduction_kernel(sumpion,m1,m2*m3p,md1,md2*md3p, kernel%w%work2_GPU, &
-             kernel%w%rho_GPU, kernel%w%pot_ion_GPU, kernel%w%reduc_GPU, kernel%w%ehart_GPU,0)
+             kernel%w%rho_GPU, kernel%w%pot_ion_GPU, kernel%w%reduc_GPU, kernel%w%ehart_GPU, eh, 0)
      end if
 
   else
