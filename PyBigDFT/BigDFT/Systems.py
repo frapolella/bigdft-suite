@@ -419,7 +419,8 @@ class System(MutableMapping):
         from scipy.spatial import KDTree
 
         # Convert everything to pure positions to avoid overhead.
-        poslist = [array(Atom(x).get_position("bohr")) for x in atlist]
+        poslist = [array(Atom(x).get_position("bohr", cell=self.cell))
+                   for x in atlist]
         if shift is not None:
             poslist = [x - array(shift) for x in poslist]
         tree = KDTree(poslist)
