@@ -802,6 +802,7 @@
      default: 4.
      DIIS: 2.
      NEB: 0.5
+     SQNM: 1.0
    history:
      COMMENT: History for DIIS method
      CONDITION:
@@ -1613,7 +1614,7 @@
          23: Wavelet and Interpolating Scaling Function (wavefunction), ETSF file format
      output_mat:
        COMMENT: |
-         Output sparse matrices; 0 no output, 1 formatted sparse, 
+         Output sparse matrices; 0 no output, 1 formatted sparse,
          11 formatted dense, 21 formatted both.
        DESCRIPTION: |
          Indicates how the support function matrices should be written to disk at the end of the run:
@@ -1673,7 +1674,7 @@
           *  2 => Random
           *  3 => Diagonal kernel, i.e. support functions scaled by number of electrons (per fragment)
           *  4 => Support functions weights
-          *  5 => Atomic orbitals, i.e. first perform diagonalization and retain coefficients/kernel 
+          *  5 => Atomic orbitals, i.e. first perform diagonalization and retain coefficients/kernel
           *  6 => Density kernel of full system (for the case where both fragment and full kernel is available)
           *  7 => Coefficients of full system (for the case where both fragment and full kernel is available)
        default: 0
