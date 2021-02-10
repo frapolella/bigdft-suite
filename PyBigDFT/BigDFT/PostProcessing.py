@@ -600,7 +600,6 @@ class BigDFTool(object):
           (dict): a mapping from fragment ids to charges.
         """
         from numpy import trace
-        from BigDFT.Systems import System
 
         if kxs is None:
             kxs = self.get_matrix_kxs(log)
