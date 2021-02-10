@@ -639,6 +639,50 @@ end program test])],
   AC_LANG_POP(Fortran)
 ])
 
+AC_DEFUN([AX_FC_TYPE_MISMATCH],
+[
+  AC_LANG_PUSH(Fortran)
+  AC_REQUIRE([AC_PROG_FC])
+
+  dnl We start with get_command_argument().
+  AC_MSG_CHECKING([for compiling routine with type mismatch in Fortran])
+
+  AC_COMPILE_IFELSE([AC_LANG_SOURCE([
+program test
+  external :: f_loc
+  integer :: arg1
+  character(len = 128) :: arg2
+
+  call f_loc(arg1)
+  call f_loc(arg2)
+
+end program test])],
+  [ax_fc_type_mismatch=""], [ax_fc_type_mismatch="no"])
+  if test x"$ax_fc_type_mismatch" == x"no" ; then
+    FCFLAGS_SVG="$FCFLAGS"
+    FCFLAGS="$FCFLAGS -fallow-argument-mismatch"
+    AC_COMPILE_IFELSE([AC_LANG_SOURCE([
+program test
+  external :: f_loc
+  integer :: arg1
+  character(len = 128) :: arg2
+
+  call f_loc(arg1)
+  call f_loc(arg2)
+
+end program test])],
+    [ax_fc_type_mismatch="-fallow-argument-mismatch"], [ax_fc_type_mismatch="no"])
+    FCFLAGS="$FCFLAGS_SVG"
+  fi
+  AC_MSG_RESULT([$ax_fc_type_mismatch])
+  FCFLAGS="$FCFLAGS $ax_fc_type_mismatch"
+  if test x"$ax_fc_type_mismatch" == x"no" ; then
+    AC_MSG_ERROR([Cannot compile sources with argument mismtach. Fix your compiler.])
+  fi
+
+  AC_LANG_POP(Fortran)
+])
+
 # Define a macro to test module output of the fortran compiler.
 #
 # Copyright (c) 2011-2011 BigDFT Group (Damien Caliste)
