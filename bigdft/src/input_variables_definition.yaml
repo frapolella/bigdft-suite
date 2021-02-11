@@ -1595,15 +1595,14 @@
           * 22 => Wavelet and Interpolating Scaling Function (wavefunction), Fortran binary
           * 23 => Wavelet and Interpolating Scaling Function (wavefunction), ETSF file format
        default: 0
+       text: 1
+       binary: 2
+       ETSF: 3
        EXCLUSIVE:
          0:  None
          1:  Wavelet, Plain text
          2:  Wavelet, Fortran binary
          3:  Wavelet, ETSF file format
-         10: None
-         11: Wavelet and Interpolating Scaling Function, Plain text
-         12: Wavelet and Interpolating Scaling Function, Fortran binary
-         13: Wavelet and Interpolating Scaling Function, ETSF file format
          10: None
          11: Wavelet and Interpolating Scaling Function (density), Plain text
          12: Wavelet and Interpolating Scaling Function (density), Fortran binary
