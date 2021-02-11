@@ -1450,7 +1450,7 @@ void apply_reduction(int n,
   }else{
   gpuErrchk( cudaPeekAtLastError() );
     //for this one the value will be kept on the card, accumulation will be performed later
-    cudaMemcpyAsync(*(Real**)result, d_odata, sizeof(Real), cudaMemcpyDeviceToDevice,stream1);
+    cudaMemcpyAsync(result, d_odata, sizeof(Real), cudaMemcpyDeviceToDevice,stream1);
   }
   gpuErrchk( cudaPeekAtLastError() );
 //  cudaFree(d_odata);
@@ -1483,13 +1483,13 @@ extern "C" void FC_FUNC_(third_reduction_kernel, THIRD_REDUCTION_KERNEL)(int* n1
 }
 
 extern "C" void FC_FUNC_(finalize_reduction_kernel, FINALIZE_REDUCTION_KERNEL)(int* sumpion, int* n1, int* n23,int* m1, int* m23,
-          Real** zf_GPU, Real** rho_GPU, Real** pot_ion_GPU, Real** d_odata, Real* result,int* retrieve) {
+          Real** zf_GPU, Real** rho_GPU, Real** pot_ion_GPU, Real** d_odata, Real** oncard_result, Real* result,int* retrieve) {
 
     int n=(*n1) * (*n23);
 if(!*sumpion)
-    apply_reduction<kern_finalize_and_red, kern1_red>(n, *zf_GPU, *rho_GPU, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, *d_odata, result,*retrieve);
+    apply_reduction<kern_finalize_and_red, kern1_red>(n, *zf_GPU, *rho_GPU, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, *d_odata, *retrieve == 1 ? result : *oncard_result,*retrieve);
 else
-    apply_reduction<kern_finalize_and_red_sumpion, kern1_red>(n, *zf_GPU, *rho_GPU, *pot_ion_GPU, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, *d_odata, result,*retrieve);
+    apply_reduction<kern_finalize_and_red_sumpion, kern1_red>(n, *zf_GPU, *rho_GPU, *pot_ion_GPU, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, *d_odata, *retrieve == 1 ? result : *oncard_result,*retrieve);
 
 }
 
