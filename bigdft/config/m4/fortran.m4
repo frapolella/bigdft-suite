@@ -677,7 +677,7 @@ end program test])],
   AC_MSG_RESULT([$ax_fc_type_mismatch])
   FCFLAGS="$FCFLAGS $ax_fc_type_mismatch"
   if test x"$ax_fc_type_mismatch" == x"no" ; then
-    AC_MSG_ERROR([Cannot compile sources with argument mismtach. Fix your compiler.])
+    AC_MSG_ERROR([Cannot compile sources with argument mismatch. Fix your compiler.])
   fi
 
   AC_LANG_POP(Fortran)
@@ -736,7 +736,7 @@ end module modtest
        AC_MSG_WARN(Unknown module naming scheme for Fortran compiler.)
        ax_fc_mod_capitalize="no"
        ax_fc_mod_ext=""
-    fi  
+    fi
   fi
   AC_MSG_RESULT([$ax_fc_mod_name.$ax_fc_mod_ext])
 ])
@@ -797,7 +797,7 @@ EOF
 
   AC_LANG_PUSH(C)
   AC_REQUIRE([AC_PROG_CC])
-  
+
   LIBS_SVG="$LIBS"
   LIBS="pttest.o $LIBS $FCLIBS"
   AC_FC_FUNC([pt_test])
