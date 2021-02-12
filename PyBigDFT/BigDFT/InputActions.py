@@ -20,21 +20,16 @@ Note:
    used to a dictionary instance or to a BigDFT input files.
    See the example :ref:`input_action_example`.
 
-Note:
+We now list the available methods, in order of category.
 
-   Each of the actions here **must** have default value for the arguments
-   (except the input dictionary ``inp``). This is needed for a good behaviour
-   of the function `remove`.
-
+Basic Setup and common functionalities
+--------------------------------------------
 
 .. autosummary::
 
-   remove
    set_xc
    set_hgrid
    set_rmult
-   set_scf_convergence
-   set_atomic_positions
    set_mesh_sizes
    optimize_geometry
    spin_polarize
@@ -42,31 +37,64 @@ Note:
    charge_and_polarize
    set_symmetry
    apply_electric_field
-   set_random_inputguess
-   write_orbitals_on_disk
-   read_orbitals_from_disk
-   write_density_on_disk
-   calculate_dipole
-   use_gpu_acceleration
-   change_data_directory
-   connect_run_data
    add_empty_scf_orbitals
    extract_virtual_states
    set_electronic_temperature
-   calculate_tddft_coupling_matrix
-   write_support_function_matrices
-   set_external_potential
    set_implicit_solvent
    set_dispersion_correction
-   set_psp_directory
-   set_psp_file
-   load_profile
-   write_support_functions_on_disk
+
+Self-Consistent-Field setup and algorithms
+-------------------------------------------
+
+.. autosummary::
+
+   set_scf_convergence
+   set_random_inputguess
+   set_linear_scaling
+   set_scf_method
    set_kernel_guess
    optimize_kernel
    optimize_coefficients
    optimize_support_functions
 
+Input-Output and restart
+------------------------
+
+.. autosummary::
+
+   write_orbitals_on_disk
+   read_orbitals_from_disk
+   write_density_on_disk
+   change_data_directory
+   connect_run_data
+   write_support_function_matrices
+   write_cubefiles_around_fermi_level
+   write_support_functions_on_disk
+
+
+Setting atomic-based information, other functionalities
+-------------------------------------------------------
+
+.. autosummary::
+
+   set_atomic_positions
+   calculate_dipole
+   use_gpu_acceleration
+   set_orbital_occupancy
+   calculate_tddft_coupling_matrix
+   set_external_potential
+   set_psp_directory
+   set_psp_file
+   load
+   remove
+
+Note:
+
+   Each of the actions here **must** have default value for the arguments
+   (except the input dictionary ``inp``). This is needed for a good behaviour
+   of the function `remove`.
+
+We list here the extended documentation in alphabetic order.
 """
 
 from futile.Utils import dict_set
@@ -461,17 +489,21 @@ def optimize_geometry(inp, method='FIRE', nsteps=50, betax=4.0, frac_fluct=1.0,
     Args:
        nsteps (int): maximum number of atomic steps.
        method (str): Geometry optimizer. Available keys:
+
           * SDCG:   A combination of Steepest Descent and Conjugate Gradient
+
           * VSSD:   Variable Stepsize Steepest Descent method
+
           * LBFGS:  Limited-memory BFGS
+
           * BFGS:   Broyden-Fletcher-Goldfarb-Shanno
-          * PBFGS:  Same as BFGS with an initial Hessian obtained from a force
-                    field
+
+          * PBFGS:  Same as BFGS with an initial Hessian from a force field
+
           * DIIS:   Direct inversion of iterative subspace
-          * FIRE:   Fast Inertial Relaxation Engine as described by Bitzek et
-                    al.
-          * SBFGS:  SQNM minimizer, keyword deprecated, will be replaced by
-                    SQNM in future release
+
+          * FIRE:   Fast Inertial Relaxation Engine, described by Bitzek et al.
+
           * SQNM:   Stabilized quasi-Newton minimzer
        betax (float): the step size for the optimization method.
           This stepsize is system dependent and it has therefore to be
@@ -543,6 +575,7 @@ def set_scf_iterations(inp, nit=[50, 1]):
     if nlen == 0:
         __set__(inp, 'dft', 'itermax', nit)
     __set__(inp, 'lin_general', 'nit', nit)
+
 
 def change_data_directory(inp, name=''):
     """
