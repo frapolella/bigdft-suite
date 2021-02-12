@@ -23,6 +23,7 @@ sys.path.insert(0, sourcepath)
 suitepath = os.path.abspath(os.path.join(sourcepath, '..'))
 pythonfutilepath = os.path.join(sourcepath, 'futile', 'python')
 sys.path.insert(0, pythonfutilepath)
+#sys.path.insert(0, suitepath)
 print (sys.path)
 # -- General configuration ------------------------------------------------
 
@@ -62,6 +63,9 @@ master_doc = 'index'
 project = u'BigDFT-suite'
 copyright = u'2018-%s, BigDFT developers'
 author = u'BigDFT developers'
+
+absolute_intersphinx_path = os.environ.get(
+    'ABSOLUTE_INTERSPHINX_PATH') == 'True'
 
 # The version info for the project you're documenting, acts as replacement for
 # |version| and |release|, also used in various other places throughout the
@@ -201,6 +205,8 @@ builddir = None
 def get_project_tuple(package):
     projectdir = os.path.abspath(os.path.join(suitepath, package, 'build',
                                               'html'))
+    if not absolute_intersphinx_path:
+        projectdir = os.path.relpath(projectdir, os.getcwd())
     inventory_path = os.path.join(projectdir, 'objects.inv')
     return projectdir, inventory_path
 
@@ -214,7 +220,7 @@ else:
     import sphinxprebuild as spb
     spb.project_builder('futile', builddir, 'doc', '..').build()
     spb.project_builder('PyBigDFT', builddir, sourcepath='..').build()
-    print(spb.project_tuple('futile'), builddir)
+    print (get_project_tuple('futile')) #spb.project_tuple('futile'), builddir)
     intersphinx_mapping['futile'] = get_project_tuple('futile')
-    print(spb.project_tuple('PyBigDFT'))
+    print (get_project_tuple('PyBigDFT'))
     intersphinx_mapping['pybigdft'] = get_project_tuple('PyBigDFT')
