@@ -1,3 +1,4 @@
 include BigDFT/Database/XYZs/*.xyz
+include BigDFT/scripts/psppar/*
 include BigDFT/scripts/CIFs/*.cif
 include BigDFT/Database/*.yaml
