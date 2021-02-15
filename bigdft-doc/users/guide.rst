@@ -78,6 +78,9 @@ Lessons and Workflows
  .. toctree::
    :maxdepth: 1
 
-   /lessons/Gaussian.ipynb
-   /lessons/ComplexityReduction.ipynb
+   /lessons/GeometryOptimization.ipynb
    /lessons/MolecularDynamics.ipynb
+   /lessons/ComplexityReduction.ipynb
+   /lessons/Gaussian.ipynb
+   /lessons/MachineLearning.ipynb
+

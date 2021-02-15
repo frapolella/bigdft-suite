@@ -425,6 +425,11 @@ class Graph():
         self.labels = {i: l for i, l in enumerate(frag_labels)
                        if i in self.target_nodes}
 
+        if restrict_to is not None:
+            self.restrict_nodes = [fragkeys.index(f) for f in restrict_to]
+        else:
+            self.restrict_nodes = None
+
         frags = fragkeys
 
         self.edge_weights = []
@@ -456,7 +461,7 @@ class Graph():
 
         """
         from networkx import kamada_kawai_layout, draw_networkx
-        from networkx import draw_networkx_edge_labels
+        from networkx import draw_networkx_edge_labels, draw_networkx_nodes
 
         # Handle optional axis
         if axs is None:
@@ -469,17 +474,29 @@ class Graph():
 
         # Handle kwargs
         args = {"labels": self.labels, "node_size": 800,
-                "font_size": 10, "nodelist": self.target_nodes,
-                "font_family": 'serif', "linewidths": 4,
+                "font_size": 10, "font_family": 'serif', "linewidths": 4,
                 "font_weight": 'bold', "alpha": 0.95,
-                "ax": axs, "node_color": node_color, "edge_color": 'k'}
+                "ax": axs, "edge_color": 'k'}
         args.update(kwargs)
 
         layout = kamada_kawai_layout(self.nw)
 
-        draw_networkx(self.nw, layout, **args)
+        if self.restrict_nodes is not None:
+            node_color = 'r' if colors is None else [
+                colors[i] for i in self.restrict_nodes]
+            draw_networkx_nodes(self.nw, layout, node_shape='s',
+                                node_color=node_color,
+                                nodelist=self.restrict_nodes, **args)
+
+        node_color = 'r' if colors is None else [
+            colors[i] for i in self.target_nodes]
+        draw_networkx(self.nw, layout, node_color=node_color,
+                      nodelist=self.target_nodes, **args)
+
         if edge_labels is not None:
             draw_networkx_edge_labels(self.nw, layout,
+                                      nodelist=self.target_nodes,
+                                      node_color=node_color,
                                       edge_labels=edge_labels, **args)
 
 
@@ -846,8 +863,10 @@ class BioSystem(System):
                 if self.fragment_ids[f] == lb:
                     relb = lb
                     for ch in self.chains_to_residues:
-                        if relb >= len(ch):
-                            relb -= len(ch)
+                        if relb < len(ch):
+                            break
+                        # if relb >= len(ch):
+                        relb -= len(ch)
                     label[f] = str(relb+1)
                 else:
                     label[f] = '   '
@@ -1008,7 +1027,8 @@ class BioSystem(System):
 
         Args:
            target_fragments (list): Id of the fragments to focus on
-           criteria (str): may be 'hamiltonian' of 'bond_order'
+           criteria (str): may be 'hamiltonian', 'electrostatic',
+               or 'bond_order'
 
         Returns:
            array-like: list of the strengths of the interactions of the
@@ -1017,11 +1037,11 @@ class BioSystem(System):
                 to the maximum value of the other interactions in order
                 to avoid scale misbehaviour
         """
-        return interaction_strengths(
-                 self.fragment_names,
-                 target_fragments,
-                 self.bond_orders if criteria == 'bond_order'
-                 else self.interactions)
+        ints = {'bond_order': 'bond_orders',
+                'hamiltonian': 'interactions',
+                'electrostatic': 'electrostatic_interactions'}
+        return interaction_strengths(self.fragment_names, target_fragments,
+                                     getattr(self, ints[criteria]))
 
     def d3PBE_energy(self):
         """
@@ -1089,17 +1109,30 @@ class BioSystem(System):
             ifig += 1
         return fig
 
-    def display_graph(self, restrict_to=None, **kwargs):
+    def display_graph(self, restrict_to=None, bo_cutoff=0.01,
+                      fragment_labels=None, **kwargs):
         """
         Display a graph view of the system
 
         Args:
            restrict_to (list): list of fragmens to which the graph
                  has to be restricted
+           bo_cutoff (float): the limit for a non-negligible chemical link
+           fragment_labels (list, dict): list (in fragment_names order) of the
+               labels of the fragments or dictionary of the fragments which
+               need relabelling
            **kwargs: colordict args
         """
-        G = Graph(self.fragment_names, self.bond_orders, self.fragment_letters,
-                  restrict_to=restrict_to)
+        labels = self.fragment_letters
+        if fragment_labels is not None:
+            if isinstance(fragment_labels, dict):
+                for ifrag, frag in enumerate(self.fragment_names):
+                    if frag in fragment_labels:
+                        labels[ifrag] = fragment_labels[frag]
+            else:
+                labels = fragment_labels
+        G = Graph(self.fragment_names, self.bond_orders, labels,
+                  restrict_to=restrict_to, cutoff=bo_cutoff)
 
         colord = self.colordict(**kwargs)
 
@@ -1444,7 +1477,7 @@ def graph_bond(fraglist, threshold, pairwise_bo, restrict_to=None):
        threshold (float) : the threshold of the cumulative fragment bond order
             that is applied to define the connectivity
        pairwise_bo (dict): list of the fragment BO connections
-       restrict_to (list): list of fragmens to which the graph has to be
+       restrict_to (list): list of fragments to which the graph has to be
             restricted
 
     Returns:
@@ -1558,7 +1591,9 @@ def interaction_strengths(fragments, target_fragments, pairwise_bo):
     BOtot = np.zeros(len(fragments))
     for ipair in lookup:
         frag_i = fragments[ipair]
-        BOtot += np.array([pairwise_bo[frag_i][frag] for frag in fragments])
+        BOtot += np.array(
+            [0.5*(pairwise_bo[frag_i][frag] + pairwise_bo[frag][frag_i])
+             for frag in fragments])
     if len(lookup) > 0:
         BOtot[np.array(lookup)] = np.nan
     return BOtot

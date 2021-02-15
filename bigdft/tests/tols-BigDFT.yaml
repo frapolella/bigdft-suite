@@ -2201,7 +2201,7 @@ multipoles_waterQM:
  Epot: 1.1e-10
  Ekin: 1.1e-10
  EH: 1.1e-10
- EBS: 1.7e-11
+ EBS: 1.8e-11
  EBS higher temperature: 1.8e-11
  Maxdiff for transpose (checksum): 3.e-11
  multiplicator for the confinement: 4.e-11
@@ -2209,8 +2209,9 @@ multipoles_waterQM:
  difference: 1.7e-11
  eF: 1.1e-8
  decay length of error function: 1.1e-5
- trace(KH): 1.7e-11
+ trace(KH): 1.8e-11
  Q matrix: 5
+ D best: 2.e-3
 
 multipoles_waterQMQM:
  Epot: 1.1e-10
