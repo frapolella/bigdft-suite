@@ -4,7 +4,7 @@ Installing BigDFT From Source
 Since BigDFT is made up of a suite of packages, we have provided an installer
 script which manages dependencies and passing configuration options to the
 build systems of each different package. This ``Installer.py`` script is based
-on the ``jbuild`` package.
+on the ``jhbuild`` package.
 
 A standard compilation might look something like this:
 

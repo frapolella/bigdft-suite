@@ -460,8 +460,8 @@ class Graph():
            kwargs (dict): any other argument you wish to pass to networkx.
 
         """
-        from networkx import kamada_kawai_layout, draw_networkx
-        from networkx import draw_networkx_edge_labels, draw_networkx_nodes
+        import networkx as nx
+        from BigDFT.Visualization import contrasting_text_color
 
         # Handle optional axis
         if axs is None:
@@ -479,25 +479,36 @@ class Graph():
                 "ax": axs, "edge_color": 'k'}
         args.update(kwargs)
 
-        layout = kamada_kawai_layout(self.nw)
+        layout = nx.kamada_kawai_layout(self.nw)
 
         if self.restrict_nodes is not None:
             node_color = 'r' if colors is None else [
                 colors[i] for i in self.restrict_nodes]
-            draw_networkx_nodes(self.nw, layout, node_shape='s',
-                                node_color=node_color,
-                                nodelist=self.restrict_nodes, **args)
+            nx.draw_networkx_nodes(self.nw, layout, node_shape='s',
+                                   node_color=node_color,
+                                   nodelist=self.restrict_nodes, **args)
 
         node_color = 'r' if colors is None else [
             colors[i] for i in self.target_nodes]
-        draw_networkx(self.nw, layout, node_color=node_color,
-                      nodelist=self.target_nodes, **args)
+        nx.draw_networkx(self.nw, layout, node_color=node_color,
+                         nodelist=self.target_nodes, with_labels=False, **args)
+        colorgroups = {}
+        for node in self.target_nodes:
+            if colors is not None:
+                color = contrasting_text_color(colors[node])
+            else:
+                color = 'k'
+            colorgroups.setdefault(color, {}).setdefault(node,
+                                                         self.labels[node])
+        for col, colorgroup in colorgroups.items():
+            nx.draw_networkx_labels(self.nw, layout, labels=colorgroup,
+                                    font_color=col)
 
         if edge_labels is not None:
-            draw_networkx_edge_labels(self.nw, layout,
-                                      nodelist=self.target_nodes,
-                                      node_color=node_color,
-                                      edge_labels=edge_labels, **args)
+            nx.draw_networkx_edge_labels(self.nw, layout,
+                                         nodelist=self.target_nodes,
+                                         node_color=node_color,
+                                         edge_labels=edge_labels, **args)
 
 
 def construct_frag_tuple(frag):
@@ -1875,6 +1886,14 @@ class BioSystemPopulation(BioSystem):
             return pop.mean.to_dict()
         else:
             return super(BioSystemPopulation, self).interactions
+
+    def _population_attribute_if_available(self, attribute):
+        if self._present_as_population(attribute):
+            pop = self.populations[attribute]
+            return pop.mean.to_dict()
+        else:
+            return getattr(super(BioSystemPopulation, self), attribute)
+
 
     def fragment_values(self, criteria, view=None):
         if criteria is None:

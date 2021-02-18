@@ -355,13 +355,10 @@ def add_empty_scf_orbitals(inp, norbs=10):
 
 def write_cubefiles_around_fermi_level(inp, nplot=1):
     """
-    Writes the ``nplot`` orbitals around the fermi level in cube format
+    Writes the ``nplot`` orbitals around the fermi level in cube format.
 
     Args:
       nplot (int): the number of orbitals to print around the fermi level.
-
-    Warning:
-       This is presently meaningful only for a empty states calculation.
 
     Warning:
        This would work only for the cubic scaling code at present.

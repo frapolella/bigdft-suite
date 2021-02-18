@@ -487,6 +487,24 @@ def _rgb_to_html(rgb):
     return html_string
 
 
+def contrasting_text_color(hex_str):
+    """
+    Input a string without hash sign of RGB hex digits to compute
+    complementary contrasting color such as for fonts.
+    Function borrowed from
+    https://stackoverflow.com/questions/1855884/\
+        determine-font-color-based-on-background-color
+
+    Args:
+        hex_str (str): the color string in hex.
+    Returns:
+        str: string of the contrasting color, black or white.
+    """
+    (r, g, b) = (hex_str[1:3], hex_str[3:5], hex_str[5:])
+    is_dark = (int(r, 16) * 0.299 + int(g, 16) * 0.587 + int(b, 16) * 0.114)
+    return '#000000' if 1 - is_dark / 255 < 0.5 else '#ffffff'
+
+
 def _example():
     """Visualization Example"""
     from BigDFT.Systems import System
