@@ -25,7 +25,7 @@ include the bigdft executable and libraries. This can be accomplished with:
     source install/bin/bigdftvars.sh
 
 Before running the code, you might want to manually set a few more variables
-manually. The variable ``BIGDFT_MPIRUN`` is the mpirun command you wish to 
+manually. The variable ``BIGDFT_MPIRUN`` is the mpirun command you wish to
 use (i.e. ``mpirun -np 2``). ``OMP_NUM_THREADS`` should also be set if you
 wish to enable multithreading.
 
@@ -62,6 +62,7 @@ Examining and postprocessing the output
    :maxdepth: 1
 
    /tutorials/Logfile-basics.ipynb
+   /tutorials/DoS-Manipulation.ipynb
 
 Interoperability With Other Codes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -83,4 +84,3 @@ Lessons and Workflows
    /lessons/ComplexityReduction.ipynb
    /lessons/Gaussian.ipynb
    /lessons/MachineLearning.ipynb
-

@@ -582,31 +582,28 @@ class Logfile():
             evals.append(BZ.BandArray(
                 ev, ikpt=i+1, kpt=kp['Rc'], kwgt=kp['Wgt']))
         return evals
-    #
 
-    def get_dos(self, label=None, npts=2500, e_min=None, e_max=None):
-        """
-        Get the density of states from the logfile.
+    def get_dos(self, **kwargs):
+        """Get the density of states from the logfile.
 
-        :param label: id of the density of states.
-        :type label: string
-        :param npts: number of points of the DoS curve
-        :type npts: int
-        :param e_min: minimum energy value for the DoS
-        :type e_min: float
-        :param e_max: maximum energy value for the DoS
-        :type e_max: float
-        :returns: Instance of the DoS class
-        :rtype: :class:`BigDFT.DoS.DoS`
+        Fill a `py:class:~BigDFT.DoS.DoS` class object with the information
+        which is stored in this logfile.
+
+        Args:
+            **kwargs: Keyword Arguments of the `py:class:~BigDFT.DoS.DoS`
+                class.
+
+        Returns:
+            BigDFT.DoS.DoS: class instance. Filled with bandarrays and
+               fermi_level.
         """
         from BigDFT import DoS
-        # reload(DoS)
-        lbl = self.label if label is None else label
-        sdos = self.sdos if hasattr(self, 'sdos') else None
-        return DoS.DoS(bandarrays=self.evals, label=lbl, units='AU',
-                       fermi_level=self.fermi_level, npts=npts, sdos=sdos,
-                       e_min=e_min, e_max=e_max)
-    #
+        args = {'label': self.label}
+        if hasattr(self, 'sdos'):
+            args['sdos'] = self.sdos
+        args.update(kwargs)
+        return DoS.DoS(bandarrays=self.evals, units='AU',
+                       fermi_level=self.fermi_level, **kwargs)
 
     def get_brillouin_zone(self):
         """
