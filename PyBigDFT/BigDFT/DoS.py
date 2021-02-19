@@ -6,7 +6,6 @@ such class interpret the information coming from a set of energies and
 represents in this way a curve that smears such energies.
 """
 
-from futile.Utils import write as safe_print
 
 AU_eV = 27.21138386
 
@@ -28,7 +27,6 @@ class DiracSuperposition():
             or a matrix, where each energy have its own weight.
 
     """
-
     def __init__(self, dos, wgts=[1.0]):
         import numpy as np
         self.dos = dos

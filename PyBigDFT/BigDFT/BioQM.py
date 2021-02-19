@@ -1894,7 +1894,6 @@ class BioSystemPopulation(BioSystem):
         else:
             return getattr(super(BioSystemPopulation, self), attribute)
 
-
     def fragment_values(self, criteria, view=None):
         if criteria is None:
             return None

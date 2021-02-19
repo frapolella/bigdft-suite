@@ -202,12 +202,12 @@ Sphinx:
   script:
     - python3 bundler/jhbuild.py --conditions=+devdoc -f rcfiles/jhbuildrc  build bigdft-client
     - pip install guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx
-    - PYTHONPATH=$PWD/install/lib/python3.7/site-packages/ sphinx-build bigdft-doc .
+    - PYTHONPATH=$PWD/install/lib/python3.7/site-packages/ sphinx-build bigdft-doc build
   artifacts:
     paths:
       - "PyBigDFT"
       - "futile"
-      - "."
+      - "build"
 
 flake8:
   stage: lint
@@ -223,7 +223,7 @@ pages:
     - echo -n
   script:
     - mv tmp/bigdft-suite* ${CI_PROJECT_DIR}/public/
-    - mv -r * ${CI_PROJECT_DIR}/public/
+    - mv build ${CI_PROJECT_DIR}/public/
     - mv PyBigDFT ${CI_PROJECT_DIR}/public/PyBigDFT
     - mv futile ${CI_PROJECT_DIR}/public/futile
   artifacts:
