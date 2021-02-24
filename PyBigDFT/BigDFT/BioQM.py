@@ -192,6 +192,9 @@ class Sequence():
             remove_letters (list): list of letter positions that will be
                 removed
         """
+        from BigDFT.Visualization import contrasting_text_color as ctc
+        from matplotlib.colors import to_hex
+
         def formatfun(x):
             return ("{: ^"+str(llen)+"}").format(x)
         # Handle optional axis
@@ -221,11 +224,12 @@ class Sequence():
         ycoord = 100
         removed = False
         for i, letter in enumerate(str(self.sequence)):
+            xct = 0.01 * xcoord
+            yct = 0.01 * ycoord
             if i in remove_letters:
                 if not removed:
                     matargs['bbox'] = {"linewidth": 0, 'fill': False}
-                    axs.text(0.01 * xcoord, 0.01 * ycoord, "-",
-                             **matargs)
+                    axs.text(xct, yct, "-", **matargs)
                     # Update coordinates
                     xcoord += xoffset
                     removed = True
@@ -242,19 +246,32 @@ class Sequence():
 
             if label:
                 matargs["bbox"] = {"fc": lc, "linewidth": 0}
-                axs.text(0.01 * xcoord, 0.01 * ycoord + 0.05, formatfun(""),
-                         **matargs)
-                matargs["bbox"] = {"fc": fc, "linewidth": 0}
-                axs.text(0.01 * xcoord, 0.01 * ycoord - 0.05, formatfun(""),
-                         **matargs)
+                axs.text(xct, yct + 0.05, formatfun(""),  **matargs)
 
                 matargs["bbox"] = {"fill": False, "linewidth": 1,
-                                   "edgecolor": "k"}
-                axs.text(0.01 * xcoord, 0.01 * ycoord, formatfun(label) +
-                         "\n" + formatfun(letter), **matargs)
+                                   "edgecolor": 'k'}
+                matargs['fontdict']['color'] = ctc(to_hex(lc))
+                axs.text(xct, yct, formatfun(label) + "\n" + formatfun(""),
+                         **matargs)
+
+                matargs["bbox"] = {"fc": fc, "linewidth": 0}
+                axs.text(xct, yct - 0.05, formatfun(""),  **matargs)
+
+                matargs["bbox"] = {"fill": False, "linewidth": 1,
+                                   "edgecolor": 'k'}
+                matargs['fontdict']['color'] = ctc(to_hex(fc))
+                axs.text(xct, yct, formatfun("") + "\n" + formatfun(letter),
+                         **matargs)
+
+                # matargs["bbox"] = {"fill": False, "linewidth": 1,
+                #                    "edgecolor": "k"}
+                # axs.text(xct, yct, formatfun(label)+"\n"+formatfun(letter),
+                #          **matargs)
             else:
-                matargs["bbox"] = {"fc": fc, "linewidth": 1, "edgecolor": "k"}
-                axs.text(0.01 * xcoord, 0.01 * ycoord, letter, **matargs)
+                matargs["bbox"] = {"fc": fc, "linewidth": 1,
+                                   "edgecolor": 'k'}
+                matargs['fontdict']['color'] = ctc(to_hex(fc))
+                axs.text(xct, yct, letter, **matargs)
 
             # Update coordinates
             xcoord += xoffset
@@ -443,7 +460,7 @@ class Graph():
         self.edge_weights[wh] = mx
 
     def display(self, colors=None, edge_colorcode='Reds', axs=None,
-                edge_labels=None, **kwargs):
+                edge_labels=None, node_shapes=None, **kwargs):
         """
         Draw the graph in the Kamada Kawai representation.
         Employ colors if present.
@@ -457,6 +474,7 @@ class Graph():
            axs (matplotlib.axis): the axis to draw on (optional)
            edge_labels (dict): a dictionary from tuples of node labels to
              a given label.
+           node_shapes (list): list indicating the shapes of the nodes.
            kwargs (dict): any other argument you wish to pass to networkx.
 
         """
@@ -468,10 +486,6 @@ class Graph():
             import matplotlib.pyplot as plt
             fig, axs = plt.subplots(1, 1, figsize=(18, 12))
 
-        # Setup colors
-        node_color = 'r' if colors is None else [
-            colors[i] for i in self.target_nodes]
-
         # Handle kwargs
         args = {"labels": self.labels, "node_size": 800,
                 "font_size": 10, "font_family": 'serif', "linewidths": 4,
@@ -481,12 +495,21 @@ class Graph():
 
         layout = nx.kamada_kawai_layout(self.nw)
 
-        if self.restrict_nodes is not None:
+        shapegroups = {}
+        if node_shapes is not None:
+            for i, sh in enumerate(node_shapes):
+                if sh is None:
+                    continue
+                shapegroups.setdefault(sh, []).append(i)
+        else:
+            shapegroups['s'] = self.restrict_nodes
+
+        for shape, nodes in shapegroups.items():
             node_color = 'r' if colors is None else [
-                colors[i] for i in self.restrict_nodes]
-            nx.draw_networkx_nodes(self.nw, layout, node_shape='s',
+                colors[i] for i in nodes]
+            nx.draw_networkx_nodes(self.nw, layout, node_shape=shape,
                                    node_color=node_color,
-                                   nodelist=self.restrict_nodes, **args)
+                                   nodelist=nodes, **args)
 
         node_color = 'r' if colors is None else [
             colors[i] for i in self.target_nodes]
@@ -509,6 +532,7 @@ class Graph():
                                          nodelist=self.target_nodes,
                                          node_color=node_color,
                                          edge_labels=edge_labels, **args)
+        return axs
 
 
 def construct_frag_tuple(frag):
@@ -864,7 +888,7 @@ class BioSystem(System):
                 self._fragment_ids[frag] = jfrag + ifrag
         return self._fragment_ids
 
-    def _fragment_labels(self, view=None):
+    def _fragment_labels(self, view=None, sequence_shifts={}):
         label = {}
         if view is None:
             view = {f: [f] for f in self.fragment_names}
@@ -878,7 +902,8 @@ class BioSystem(System):
                             break
                         # if relb >= len(ch):
                         relb -= len(ch)
-                    label[f] = str(relb+1)
+                    chain = ch[0].split('-')[0]
+                    label[f] = str(relb + 1 + sequence_shifts.get(chain, 0))
                 else:
                     label[f] = '   '
         return label
@@ -1030,6 +1055,36 @@ class BioSystem(System):
                      for g in target_fragments]))
         return array(distances)
 
+    def fragment_interaction_and_feedback(self, target, criteria,
+                                          environment=None):
+        """Provides interaction with a target and its feedback.
+
+        This method calculates the fragment interactions between a target
+        and completes the result with the feedback of such interaction that
+        an environmental region provides on such target.
+
+        Args:
+           target (list): Id of the fragments to focus on
+           criteria (str): may be 'hamiltonian', 'electrostatic',
+               or 'bond_order'
+           environment (list): environmental region, separated from the
+               target. If absent, the complementary region of the target is
+               considered.
+
+        Returns:
+           array-like: list of the strengths of the interactions of the
+                fragments wrt to the target fragments. The order of the list
+                is provided in terms of the `fragment_names`.
+                The values of target fragments are associated to the feedback
+                interaction with the environment
+        """
+        from numpy import array
+        interactions, feedback = _interaction_and_feedback(self,
+                                                           target, criteria,
+                                                           environment)
+        return array([f if frag in target else i for i, f, frag in zip(
+                interactions, feedback, self.fragment_names)])
+
     def fragment_interaction_strengths(self, target_fragments,
                                        criteria='hamiltonian'):
         """
@@ -1064,7 +1119,7 @@ class BioSystem(System):
         energy = self.ase_potential_energy(self.d3())
         return energy
 
-    def display_sequences(self, fig=None, labeldict=None, boxcount=None,
+    def display_sequences(self, axs=None, labeldict=None, boxcount=None,
                           with_fragment_labels=False, remove_letters=None,
                           **kwargs):
         """
@@ -1078,8 +1133,7 @@ class BioSystem(System):
                to strings that will be printed on each sequence square.
            colordict (dict) :  the dictionary of the keys,
                and the corresponding colors. Overrides field_vals if present
-           fig (matplotlib.pyplot.Figure): figure on which to put the sequence
-               into
+           axs (list): list of the axis in which to plot the sequences
            with_fragment_labels (bool): a boolean useful to represent the
                fragment numbers. Can be combined with a view to visualize the
                QM fragments. Provides a default labeldict.
@@ -1087,8 +1141,7 @@ class BioSystem(System):
                the display. In elements of the chains.
            **kwargs: arguments to be passed to display of the colordict
         Returns:
-           matplotlib.pyplot.Figure: the figure in which the sequences were
-               displayed
+           list: list of the axis of the sequences
         """
         # import matplotlib.pyplot as plt
         colord = self.colordict(**kwargs)
@@ -1102,6 +1155,7 @@ class BioSystem(System):
         #     fig = plt.figure()
         ifig = 1
         # nrows = len(self.chains)
+        reax = []
         for i, (seq, lookup) in enumerate(zip(self.chains,
                                               self.sequences_to_fragments)):
             colorletters = [colord.get(frag) for frag in lookup]
@@ -1115,25 +1169,42 @@ class BioSystem(System):
                 labelletters = None
             # ax = fig.add_subplot(nrows, 1, ifig)
             # ax =
-            seq.display(colors=colorletters, labels=labelletters,
-                        boxcount=boxcount, remove_letters=remove_chain_letters)
+            ax = None if axs is None else axs[i]
+            reax.append(seq.display(colors=colorletters, labels=labelletters,
+                                    axs=ax, boxcount=boxcount,
+                                    remove_letters=remove_chain_letters))
             ifig += 1
-        return fig
+        return reax
 
     def display_graph(self, restrict_to=None, bo_cutoff=0.01,
-                      fragment_labels=None, **kwargs):
-        """
-        Display a graph view of the system
+                      fragment_labels=None, fragment_shapes=None, ax=None,
+                      **kwargs):
+        """Display a graph view of the system.
+
+        With this routine the fragments of the system are represented
+        as a Graph, connected by the Fragment Bond Order criteria.
+        Graph nodes can be represented as with a color map that is provided
+        in a similar way than the sequence display.
 
         Args:
-           restrict_to (list): list of fragmens to which the graph
-                 has to be restricted
+           restrict_to (list): list of fragments to which the graph
+                 has to be restricted.
            bo_cutoff (float): the limit for a non-negligible chemical link
            fragment_labels (list, dict): list (in fragment_names order) of the
                labels of the fragments or dictionary of the fragments which
-               need relabelling
-           **kwargs: colordict args
+               need relabelling.
+           fragment_shapes (dict): per-fragment dictionary of the shapes to be
+               employed in the graph drawing.
+               Only non-default values are indicated. If absent,
+               the nodes which belong to the `restrict_to` list will
+               be represented  as squares, and the others as circles.
+           ax (matplotlib.pyplot.axes): matplotlib axis
+           **kwargs: colordict arguments.
+
+        Returns:
+            matplotlib.pyplot.axes: the axes of the displayed graph
         """
+        from BigDFT.Systems import FragmentView
         labels = self.fragment_letters
         if fragment_labels is not None:
             if isinstance(fragment_labels, dict):
@@ -1142,12 +1213,35 @@ class BioSystem(System):
                         labels[ifrag] = fragment_labels[frag]
             else:
                 labels = fragment_labels
-        G = Graph(self.fragment_names, self.bond_orders, labels,
-                  restrict_to=restrict_to, cutoff=bo_cutoff)
 
         colord = self.colordict(**kwargs)
 
-        G.display(colors=[colord[i] for i in self.fragment_names])
+        view = kwargs.get('view')
+        if view is None:
+            fragments = self.fragment_names
+            bond_orders = self.bond_orders
+            colors = [colord[i] for i in self.fragment_names]
+            if fragment_shapes is not None:
+                shapes = [fragment_shapes.get(f) for f in self.fragment_names]
+            else:
+                shapes = None
+        else:
+            fw = FragmentView(self.purities, self.bond_orders,
+                              charges={k: f.nel for k, f in self.items()})
+            new_view = fw.refragment(view)
+            fragments = list(new_view.keys())
+            bond_orders = new_view.bond_orders
+            # the first fragment dictate color and shape
+            colors = [colord[view[f][0]] for f in fragments]
+            if fragment_shapes is not None:
+                shapes = [fragment_shapes.get(view[f][0]) for f in fragments]
+            else:
+                shapes = None
+
+        G = Graph(fragments, bond_orders, labels,
+                  restrict_to=restrict_to, cutoff=bo_cutoff)
+
+        return G.display(colors=colors, node_shapes=shapes, axs=ax)
 
     def display(self, cartoon=False, **kwargs):
 
@@ -1243,6 +1337,72 @@ class BioSystem(System):
         else:
             colord = colordict
         return colord
+
+    def labeldict(self, labels={}, shift={}, mappable=None, fmt=None,
+                  view=None, joinchar='+'):
+        """Label the fragments with a recognizable string.
+
+        This function returns a dictionary to label the fragments
+        of the system in a way that can be employed in plots or graphs.
+
+        Args:
+            shift (dict): dictionary of the shifts to be applied to each chain
+                from the first residue ID, with keys corresponding to the ID of
+                the chain to be shifted. Useful for sequence alignment.
+            mappable (func): function that returns a string from a system's
+                fragment name.
+            labels (dict): dictionary of explicit lables to be given to
+                each fragment. Overrides all the other options for the
+                indicated fragments.
+            view (dict): a System fragments' view. If present, fragment names
+                are concatenated unless specified otherwise in `mappable` and
+                `label`.
+            joinchar (str): character to be used to join labels in case of
+                a view.
+            fmt (list): list indicating the characters that concatenate the
+                residue attributes. The list should indicate "ch", "res", and
+                "num" as the chain, residue name and number, respectively.
+                "letter" can also be provided in case this is available.
+
+        Returns:
+            dict: A dictionary of the considered fragments with
+                the corresponding names as strings.
+        """
+        def override_label(frag):
+            if frag in labels:
+                return labels[frag]
+            if mappable is not None:
+                try:
+                    res = mappable(frag)
+                except Exception:
+                    res = None
+                if res is not None:
+                    return res
+            return None
+
+        def local_label(frag):
+            lb = override_label(frag)
+            if lb is not None:
+                return lb
+            ch, res, num = construct_frag_tuple(frag)
+            lett = self.fragment_letters[self.fragment_names.index(frag)]
+            num += shift.get(ch, 0)
+            d = {'ch': ch, 'res': res, 'num': num, 'letter': lett}
+            fmtstr = [str(d.get(item, item)) for item in fmt]
+            return ''.join(fmtstr)
+        if view is None:
+            lbls = {frag: local_label(frag) for frag in self.fragment_names}
+        else:
+            lbls = {}
+            for frag in view:
+                lbl = override_label(frag)
+                if lbl is None:
+                    lbl = joinchar.join([local_label(f) for f in view[frag]])
+            lbls[frag] = lbl
+        return lbls
+
+
+
 
     def _colorcode(self, criteria=None):
         """
@@ -1345,7 +1505,8 @@ class BioSystem(System):
         return plt
 
     def represent(self, errors=None, with3d=False, with_fragment_labels=False,
-                  boxcount=None, remove_letters=None, **kwargs):
+                  boxcount=None, remove_letters=None, labeldict=None,
+                  **kwargs):
         """
         Represent all the data of the systems, both in with the sequence
         and with the scatterplot. Useful only when there is data to be
@@ -1362,7 +1523,7 @@ class BioSystem(System):
         """
         plt = self.fragment_scatterplot(errors=errors, **kwargs)
         self.display_sequences(with_fragment_labels=with_fragment_labels,
-                               boxcount=boxcount,
+                               boxcount=boxcount, labeldict=labeldict,
                                remove_letters=remove_letters,
                                **kwargs)
         if with3d:
@@ -1580,6 +1741,20 @@ def residue_letter(ires, sequences, sequences_to_residues):
         if ires in seq:
             ilett = seq.index(ires)
             return sequences[iseq][ilett]
+
+
+def _interaction_and_feedback(sys, target, criteria, environment=None):
+    from numpy import isnan
+    interactions = sys.fragment_interaction_strengths(target,
+                                                      criteria=criteria)
+    if environment is None:
+        environment = [f for f in sys.fragment_names if f not in target]
+    feedback = sys.fragment_interaction_strengths(environment,
+                                                  criteria=criteria)
+    if environment is None:
+        assert abs(sum(interactions[~isnan(interactions)])-sum(
+            feedback[~isnan(feedback)])) < 1.e-4
+    return interactions, feedback
 
 
 def interaction_strengths(fragments, target_fragments, pairwise_bo):
@@ -1886,6 +2061,11 @@ class BioSystemPopulation(BioSystem):
             return pop.mean.to_dict()
         else:
             return super(BioSystemPopulation, self).interactions
+
+    @property
+    def electrostatic_interactions(self):
+        return self._population_attribute_if_available(
+            'electrostatic_interactions')
 
     def _population_attribute_if_available(self, attribute):
         if self._present_as_population(attribute):

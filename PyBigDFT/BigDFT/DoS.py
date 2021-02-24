@@ -22,8 +22,8 @@ class DiracSuperposition():
        dos (matrix): array containing the density of states per each k-point.
             Should be of shape 2, a list of energies per kpoint
        wgts(float, array, matrix): contains the weights of each of the
-           k-points. Could be a constant, in which case the
-            same weight is applied everywhere, a list (on a k-point basis),
+            k-points. Could be a constant, in which case the same weight is
+            applied everywhere, a list (on a k-point basis),
             or a matrix, where each energy have its own weight.
 
     """
