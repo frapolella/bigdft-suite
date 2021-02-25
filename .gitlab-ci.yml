@@ -222,10 +222,11 @@ pages:
   before_script:
     - echo -n
   script:
+    - mkdir ${CI_PROJECT_DIR}/public
     - mv tmp/bigdft-suite* ${CI_PROJECT_DIR}/public/
     - mv build ${CI_PROJECT_DIR}/public/
-    - mv PyBigDFT ${CI_PROJECT_DIR}/public/PyBigDFT
-    - mv futile ${CI_PROJECT_DIR}/public/futile
+    - mv PyBigDFT ${CI_PROJECT_DIR}/public/
+    - mv futile ${CI_PROJECT_DIR}/public/
   artifacts:
     paths:
       - public

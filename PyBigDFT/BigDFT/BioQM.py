@@ -244,13 +244,17 @@ class Sequence():
             else:
                 lc = fc
 
+            # contrasting colors if needed
+            clc = ctc(to_hex(lc)) if lc != 'none' else 'k'
+            cfc = ctc(to_hex(fc)) if fc != 'none' else 'k'
+
             if label:
                 matargs["bbox"] = {"fc": lc, "linewidth": 0}
                 axs.text(xct, yct + 0.05, formatfun(""),  **matargs)
 
                 matargs["bbox"] = {"fill": False, "linewidth": 1,
                                    "edgecolor": 'k'}
-                matargs['fontdict']['color'] = ctc(to_hex(lc))
+                matargs['fontdict']['color'] = clc
                 axs.text(xct, yct, formatfun(label) + "\n" + formatfun(""),
                          **matargs)
 
@@ -259,7 +263,7 @@ class Sequence():
 
                 matargs["bbox"] = {"fill": False, "linewidth": 1,
                                    "edgecolor": 'k'}
-                matargs['fontdict']['color'] = ctc(to_hex(fc))
+                matargs['fontdict']['color'] = cfc
                 axs.text(xct, yct, formatfun("") + "\n" + formatfun(letter),
                          **matargs)
 
@@ -888,7 +892,7 @@ class BioSystem(System):
                 self._fragment_ids[frag] = jfrag + ifrag
         return self._fragment_ids
 
-    def _fragment_labels(self, view=None, sequence_shifts={}):
+    def _fragment_labels(self, view=None):
         label = {}
         if view is None:
             view = {f: [f] for f in self.fragment_names}
@@ -902,8 +906,7 @@ class BioSystem(System):
                             break
                         # if relb >= len(ch):
                         relb -= len(ch)
-                    chain = ch[0].split('-')[0]
-                    label[f] = str(relb + 1 + sequence_shifts.get(chain, 0))
+                    label[f] = str(relb + 1)
                 else:
                     label[f] = '   '
         return label
@@ -1329,8 +1332,8 @@ class BioSystem(System):
         elif view is not None:
             field_vals = _aggregate_values(keys, field_vals, view)
         if highlight is not None:
-            colord = {
-                frag: 'red' if frag in highlight else 'white' for frag in self}
+            colord = {frag: 'red' if frag in highlight else 'white'
+                      for frag in self}
         elif colordict is None:
             colord = V.get_colordict(keys=keys, field_vals=field_vals,
                                      colorcode=colorcode)
@@ -1400,9 +1403,6 @@ class BioSystem(System):
                     lbl = joinchar.join([local_label(f) for f in view[frag]])
             lbls[frag] = lbl
         return lbls
-
-
-
 
     def _colorcode(self, criteria=None):
         """
