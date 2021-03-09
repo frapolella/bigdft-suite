@@ -513,7 +513,7 @@ subroutine mulliken_charge_population(iproc,nproc,orbs,Gocc,G,coeff,duals)
 END SUBROUTINE mulliken_charge_population
 
 
-subroutine gaussian_pdos(iproc,nproc,dir_output,orbs,G,coeff,duals,) !n(c) Gocc (arg:4)
+subroutine gaussian_pdos(iproc,nproc,dir_output,orbs,G,coeff,duals) !n(c) Gocc (arg:4)
    use module_base
    use module_types
    implicit none
