@@ -793,8 +793,10 @@ contains
     call set(dict // DOMAIN, dummy_str)
     call input_var("inguess_geopt", 0,"0= wavelet input ",dummy_int)
     call set(dict // INGUESS_GEOPT, dummy_int)
-    call input_var("store_index", .true., "Linear scaling: store ", dummy_bool)
+    call input_var("store_index", .true., "Linear scaling: store index", dummy_bool)
     call set(dict // STORE_INDEX, dummy_bool)
+    call input_var("store_overlap_matrices", .true., "Linear scaling: store overlap matrices ", dummy_bool)
+    call set(dict // STORE_OVERLAP_MATRICES, dummy_bool)
     !verbosity of the output
     call input_var("verbosity", 2, "Verbosity of the output 0=low, 2=high",dummy_int)
     call set(dict // VERBOSITY, dummy_int)
@@ -865,6 +867,9 @@ contains
 !!
 !!    call input_var("evboundsshrink_nsatur", 4, "maximal number of unsuccessful eigenvalue bounds shrinkings", dummy_int)
 !!    call set(dict // EVBOUNDSSHRINK_NSATUR, dummy_int)
+
+    call input_var("calculate_forces", .true., "Calculate forces ", dummy_bool)
+    call set(dict // CALCULATE_FORCES, dummy_bool)
 
     call input_var("calculate_gap", .false., "calculate the HOMO LUMO gap", dummy_bool)
     call set(dict // CALCULATE_GAP, dummy_bool)

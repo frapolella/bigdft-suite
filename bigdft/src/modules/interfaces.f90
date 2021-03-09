@@ -498,12 +498,14 @@ module module_interfaces
 
 
       interface
-        subroutine local_analysis(iproc,nproc,hx,hy,hz,at,rxyz,lr,orbs,orbsv,psi,psivirt)
+        subroutine local_analysis(iproc,nproc,dir_output,hx,hy,hz,at,rxyz,lr,&
+          orbs,orbsv,psi,psivirt)
         use module_defs, only: gp,wp
         use module_types
         use locregs
          implicit none
          integer, intent(in) :: iproc,nproc
+         character(len=*), intent(in) :: dir_output
          real(gp), intent(in) :: hx,hy,hz
          type(locreg_descriptors), intent(in) :: lr
          type(orbitals_data), intent(in) :: orbs,orbsv
@@ -896,6 +898,7 @@ module module_interfaces
        interface
          subroutine export_grids(fname, atoms, rxyz, hx, hy, hz, n1, n2, n3, logrid_c, logrid_f)
          use module_defs, only: gp
+         use f_precisions, only: f_byte
          use module_types
          implicit none
          character(len = *), intent(in) :: fname
@@ -903,8 +906,8 @@ module module_interfaces
          real(gp), dimension(3, atoms%astruct%nat), intent(in) :: rxyz
          real(gp), intent(in) :: hx, hy, hz
          integer, intent(in) :: n1, n2, n3
-         logical, dimension(0:n1,0:n2,0:n3), intent(in) :: logrid_c
-         logical, dimension(0:n1,0:n2,0:n3), intent(in), optional :: logrid_f
+         logical(f_byte), dimension(0:n1,0:n2,0:n3), intent(in) :: logrid_c
+         logical(f_byte), dimension(0:n1,0:n2,0:n3), intent(in), optional :: logrid_f
          END SUBROUTINE export_grids
        end interface
 

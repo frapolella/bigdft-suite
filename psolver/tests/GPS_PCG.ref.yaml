@@ -88,7 +88,7 @@
    Box                       :  [  57,  49,  63 ]
    MPI tasks                 :  1
    Integral of the density in the nonvacuum region:  17.84754547547294
-   Embedded PSolver, Preconditioned Conjugate Gradient Method:
+   Embedded PSolver - Preconditioned Conjugate Gradient Method:
    - Iteration quality: {iter:  1, res:  9.07156538984329130E-01}
       #WARNING: Input guess not used due to residual norm >1.0E-002
    - Iteration quality: {iter:  1, res:  2.96236301187453976E-01}
@@ -295,7 +295,7 @@
    Box                       :  [  57,  49,  63 ]
    MPI tasks                 :  1
    Integral of the density in the nonvacuum region:  17.84754547547294
-   Embedded PSolver, Preconditioned Conjugate Gradient Method:
+   Embedded PSolver - Preconditioned Conjugate Gradient Method:
    - Iteration quality: {iter:  1, res:  3.22808364565185180E+00}
       #WARNING: Input guess not used due to residual norm >1.0E-002
    - Iteration quality: {iter:  1, res:  8.15732485680881414E-01}
@@ -444,7 +444,7 @@
    Box                       :  [  60,  78,  70 ]
    MPI tasks                 :  1
    Integral of the density in the nonvacuum region:  341.5704805252817
-   Embedded PSolver, Preconditioned Conjugate Gradient Method:
+   Embedded PSolver - Preconditioned Conjugate Gradient Method:
    - Iteration quality: {iter:  1, res:  5.11611680126580524E+01}
       #WARNING: Input guess not used due to residual norm >1.0E-002
    - Iteration quality: {iter:  1, res:  5.60177875638522451E+01}
@@ -590,7 +590,7 @@
    Box                       :  [  60,  78,  70 ]
    MPI tasks                 :  1
    Integral of the density in the nonvacuum region:  68.46410724088406
-   Embedded PSolver, Preconditioned Conjugate Gradient Method:
+   Embedded PSolver - Preconditioned Conjugate Gradient Method:
    - Iteration quality: {iter:  1, res:  2.93836358619513494E+00}
       #WARNING: Input guess not used due to residual norm >1.0E-002
    - Iteration quality: {iter:  1, res:  6.34359818446617307E+00}
@@ -716,7 +716,7 @@
      Kernel (MB)             :  1.34
      Full Grid Arrays (MB)   :  2.50
  rpoints                     :  327600.0
- Embedded PSolver, Preconditioned Conjugate Gradient Method:
+ Embedded PSolver - Preconditioned Conjugate Gradient Method:
  - Iteration quality: { #_____________________________________________________ Iteration  1
  iter:  1, normr:  5.6018E+01, alpha:  4.6227E-01, beta:  2.0487E+08}
    Inf. Norm difference with reference:

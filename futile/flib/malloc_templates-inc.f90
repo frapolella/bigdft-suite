@@ -72,7 +72,7 @@
 !     iadd=int(0,kind=8)
 !        !write the address of the first element in the address string
 !     if (m%profile .and. track_origins) iadd=loc_arr(array)!call getlongaddress(array,iadd)
-!  
+!
 !     call f_update_database(product(int(m%shape(1:m%rank),kind=8)),kind(array),m%rank,&
 !          iadd,m%array_id,m%routine_id)
 !
@@ -96,7 +96,7 @@
 !  use metadata_interfaces
 !  implicit none
 !  integer, dimension(:), allocatable, intent(inout) :: array
-!  !--'deallocate-profile-inc.f90' 
+!  !--'deallocate-profile-inc.f90'
 !  !local variables
 !  integer :: ierror
 !  !$ logical :: not_omp
@@ -113,7 +113,7 @@
 !  !in particular for what concerns the OMP nesting procedure
 !
 !  !END--'deallocate-profile-inc.f90'
-!  !-- 'deallocate-inc.f90' 
+!  !-- 'deallocate-inc.f90'
 !  !$ if (not_omp) then
 !  call f_timer_interrupt(TCAT_ARRAY_ALLOCATIONS)
 !  !$ end if
@@ -122,7 +122,7 @@
 !  ilsize=product(int(shape(array),kind=8))
 !  !retrieve the address of the first element if the size is not zero
 !  !iadd=int(0,kind=8)
-!  !if (ilsize /= int(0,kind=8)) 
+!  !if (ilsize /= int(0,kind=8))
 !  iadd=loc_arr(array)!call getlongaddress(array,iadd)
 !  !fortran deallocation
 !  deallocate(array,stat=ierror)
@@ -141,7 +141,7 @@
 !  !$ if (not_omp) then
 !  call f_timer_resume()!TCAT_ARRAY_ALLOCATIONS
 !  !$ end if
-!  !END-- 'deallocate-inc.f90' 
+!  !END-- 'deallocate-inc.f90'
 !end subroutine xx_all_free
 
 
@@ -150,7 +150,7 @@ subroutine i1_all(array,m)
   implicit none
   type(malloc_information_all), intent(in) :: m
   integer(kind=4), dimension(:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -160,8 +160,8 @@ subroutine i1_all_free(array)
   use metadata_interfaces, metadata_address => geti1
   implicit none
   integer(kind=4), dimension(:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine i1_all_free
 
 subroutine i2_all(array,m)
@@ -169,7 +169,7 @@ subroutine i2_all(array,m)
   implicit none
   type(malloc_information_all), intent(in) :: m
   integer(kind=4), dimension(:,:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -179,8 +179,8 @@ subroutine i2_all_free(array)
   use metadata_interfaces, metadata_address => geti2
   implicit none
   integer(kind=4), dimension(:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine i2_all_free
 
 subroutine i3_all(array,m)
@@ -188,7 +188,7 @@ subroutine i3_all(array,m)
   implicit none
   type(malloc_information_all), intent(in) :: m
   integer(kind=4), dimension(:,:,:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2),m%lbounds(3):m%ubounds(3)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -198,8 +198,8 @@ subroutine i3_all_free(array)
   use metadata_interfaces, metadata_address => geti3
   implicit none
   integer(kind=4), dimension(:,:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine i3_all_free
 
 subroutine i4_all(array,m)
@@ -207,7 +207,7 @@ subroutine i4_all(array,m)
   implicit none
   type(malloc_information_all), intent(in) :: m
   integer(kind=4), dimension(:,:,:,:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2),&
        m%lbounds(3):m%ubounds(3),m%lbounds(4):m%ubounds(4)+ndebug),stat=ierror)
@@ -218,8 +218,8 @@ subroutine i4_all_free(array)
   use metadata_interfaces, metadata_address => geti4
   implicit none
   integer(kind=4), dimension(:,:,:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine i4_all_free
 
 !!$! long integer arrays
@@ -228,7 +228,7 @@ end subroutine i4_all_free
 !!$  implicit none
 !!$  type(malloc_information_all), intent(in) :: m
 !!$  integer(kind=8), dimension(:), allocatable, intent(inout) :: array
-!!$  include 'allocate-profile-inc.f90' 
+!!$  include 'allocate-profile-inc.f90'
 !!$  !allocate the array
 !!$  allocate(array(m%lbounds(1):m%ubounds(1)+ndebug),stat=ierror)
 !!$  include 'allocate-inc.f90'
@@ -238,8 +238,8 @@ end subroutine i4_all_free
 !!$  use metadata_interfaces, metadata_address => getil1
 !!$  implicit none
 !!$  integer(kind=8), dimension(:), allocatable, intent(inout) :: array
-!!$  include 'deallocate-profile-inc.f90' 
-!!$  include 'deallocate-inc.f90' 
+!!$  include 'deallocate-profile-inc.f90'
+!!$  include 'deallocate-inc.f90'
 !!$end subroutine il1_all_free
 
 subroutine il2_all(array,m)
@@ -247,7 +247,7 @@ subroutine il2_all(array,m)
   implicit none
   type(malloc_information_all), intent(in) :: m
   integer(kind=8), dimension(:,:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -257,8 +257,8 @@ subroutine il2_all_free(array)
   use metadata_interfaces, metadata_address => getil2
   implicit none
   integer(kind=8), dimension(:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine il2_all_free
 
 !character arrays
@@ -267,7 +267,7 @@ subroutine c1_all(array,m)
   implicit none
   type(malloc_information_str_all), intent(in) :: m
   character(len=m%len), dimension(:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   if (f_nan_pad_size > 0) then
      padding=f_nan_pad_size
      call togglepadding(product(int(m%shape(1:m%rank-1),f_long))*&
@@ -284,7 +284,7 @@ subroutine c2_all(array,m)
   implicit none
   type(malloc_information_str_all), intent(in) :: m
   character(len=m%len), dimension(:,:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   if (f_nan_pad_size > 0) then
      padding=f_nan_pad_size
      call togglepadding(product(int(m%shape(1:m%rank-1),f_long))*&
@@ -302,9 +302,9 @@ subroutine c1_all_free(length,array)
   implicit none
   integer, intent(in) :: length !< need to specify length for the declaration below (sometimes fortran runtime error)
   character(len=length), dimension(:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  !include 'deallocate-c-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  !include 'deallocate-c-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine c1_all_free
 
 subroutine c2_all_free(length,array)
@@ -312,49 +312,68 @@ subroutine c2_all_free(length,array)
   implicit none
   integer, intent(in) :: length !< need to specify length for the declaration below (sometimes fortran runtime error)
   character(len=length), dimension(:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  !include 'deallocate-c-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  !include 'deallocate-c-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine c2_all_free
 
-
-subroutine ll1_all(array,m)
+subroutine b1_all(array,m)
   use metadata_interfaces, metadata_address => getl1
   implicit none
   type(malloc_information_all), intent(in) :: m
   logical(f_byte), dimension(:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
-end subroutine ll1_all
+end subroutine b1_all
 
-subroutine ll1_all_free(array)
+subroutine b1_all_free(array)
   use metadata_interfaces, metadata_address => getl1
   implicit none
   logical(f_byte), dimension(:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
-end subroutine ll1_all_free
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
+end subroutine b1_all_free
 
-subroutine ll2_all(array,m)
-  use metadata_interfaces, metadata_address => getl1
+subroutine b2_all(array,m)
+  use metadata_interfaces, metadata_address => getl2
   implicit none
   type(malloc_information_all), intent(in) :: m
   logical(f_byte), dimension(:,:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
-end subroutine ll2_all
+end subroutine b2_all
 
-subroutine ll2_all_free(array)
-  use metadata_interfaces, metadata_address => getl1
+subroutine b2_all_free(array)
+  use metadata_interfaces, metadata_address => getl2
   implicit none
   logical(f_byte), dimension(:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
-end subroutine ll2_all_free
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
+end subroutine b2_all_free
+
+subroutine b3_all(array,m)
+  use metadata_interfaces, metadata_address => getl3
+  implicit none
+  type(malloc_information_all), intent(in) :: m
+  logical(f_byte), dimension(:,:,:), allocatable, intent(inout) :: array
+  include 'allocate-profile-inc.f90'
+  !allocate the array
+  allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2),&
+       m%lbounds(3):m%ubounds(3)+ndebug),stat=ierror)
+  include 'allocate-inc.f90'
+end subroutine b3_all
+
+subroutine b3_all_free(array)
+  use metadata_interfaces, metadata_address => getl3
+  implicit none
+  logical(f_byte), dimension(:,:,:), allocatable, intent(inout) :: array
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
+end subroutine b3_all_free
 
 
 subroutine l1_all(array,m)
@@ -362,7 +381,7 @@ subroutine l1_all(array,m)
   implicit none
   type(malloc_information_all), intent(in) :: m
   logical, dimension(:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -372,17 +391,16 @@ subroutine l1_all_free(array)
   use metadata_interfaces, metadata_address => getl1
   implicit none
   logical, dimension(:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine l1_all_free
-
 
 subroutine l2_all(array,m)
   use metadata_interfaces, metadata_address => getl2
   implicit none
   type(malloc_information_all), intent(in) :: m
   logical, dimension(:,:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -392,8 +410,8 @@ subroutine l2_all_free(array)
   use metadata_interfaces, metadata_address => getl2
   implicit none
   logical, dimension(:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine l2_all_free
 
 subroutine l3_all(array,m)
@@ -401,7 +419,7 @@ subroutine l3_all(array,m)
   implicit none
   type(malloc_information_all), intent(in) :: m
   logical, dimension(:,:,:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2),&
        m%lbounds(3):m%ubounds(3)+ndebug),stat=ierror)
@@ -412,8 +430,8 @@ subroutine l3_all_free(array)
   use metadata_interfaces, metadata_address => getl3
   implicit none
   logical, dimension(:,:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine l3_all_free
 
 subroutine r1_all(array,m)
@@ -421,7 +439,7 @@ subroutine r1_all(array,m)
   implicit none
   type(malloc_information_all), intent(in) :: m
   real, dimension(:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -431,8 +449,8 @@ subroutine r1_all_free(array)
   use metadata_interfaces, metadata_address => getr1
   implicit none
   real, dimension(:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine r1_all_free
 
 subroutine r2_all(array,m)
@@ -440,7 +458,7 @@ subroutine r2_all(array,m)
   implicit none
   type(malloc_information_all), intent(in) :: m
   real, dimension(:,:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
 end subroutine r2_all
@@ -449,8 +467,8 @@ subroutine r2_all_free(array)
   use metadata_interfaces, metadata_address => getr2
   implicit none
   real, dimension(:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine r2_all_free
 
 subroutine r3_all(array,m)
@@ -459,7 +477,7 @@ subroutine r3_all(array,m)
   type(malloc_information_all), intent(in) :: m
   real, dimension(:,:,:), allocatable, intent(inout) :: array
   !local variables
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   allocate(array(m%lbounds(1):m%ubounds(1),&
        m%lbounds(2):m%ubounds(2),m%lbounds(3):m%ubounds(3)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -469,8 +487,8 @@ subroutine r3_all_free(array)
   use metadata_interfaces, metadata_address => getr3
   implicit none
   real, dimension(:,:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine r3_all_free
 
 subroutine r4_all(array,m)
@@ -479,7 +497,7 @@ subroutine r4_all(array,m)
   type(malloc_information_all), intent(in) :: m
   real, dimension(:,:,:,:), allocatable, intent(inout) :: array
   !local variables
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   allocate(array(m%lbounds(1):m%ubounds(1),&
        m%lbounds(2):m%ubounds(2),m%lbounds(3):m%ubounds(3),&
        m%lbounds(4):m%ubounds(4)+ndebug),stat=ierror)
@@ -490,8 +508,8 @@ subroutine r4_all_free(array)
   use metadata_interfaces, metadata_address => getr4
   implicit none
   real, dimension(:,:,:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine r4_all_free
 
 
@@ -500,7 +518,7 @@ subroutine d1_all(array,m)
   implicit none
   type(malloc_information_all), intent(in) :: m
   double precision, dimension(:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -510,8 +528,8 @@ subroutine d1_all_free(array)
   use metadata_interfaces, metadata_address => getdp1
   implicit none
   double precision, dimension(:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine d1_all_free
 
 
@@ -520,7 +538,7 @@ subroutine d2_all(array,m)
   implicit none
   type(malloc_information_all), intent(in) :: m
   double precision, dimension(:,:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
 end subroutine d2_all
@@ -529,8 +547,8 @@ subroutine d2_all_free(array)
   use metadata_interfaces, metadata_address => getdp2
   implicit none
   double precision, dimension(:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine d2_all_free
 
 subroutine d3_all(array,m)
@@ -539,7 +557,7 @@ subroutine d3_all(array,m)
   type(malloc_information_all), intent(in) :: m
   double precision, dimension(:,:,:), allocatable, intent(inout) :: array
   !local variables
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   allocate(array(m%lbounds(1):m%ubounds(1),&
        m%lbounds(2):m%ubounds(2),m%lbounds(3):m%ubounds(3)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -549,8 +567,8 @@ subroutine d3_all_free(array)
   use metadata_interfaces, metadata_address => getdp3
   implicit none
   double precision, dimension(:,:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine d3_all_free
 
 subroutine d4_all(array,m)
@@ -559,7 +577,7 @@ subroutine d4_all(array,m)
   type(malloc_information_all), intent(in) :: m
   double precision, dimension(:,:,:,:), allocatable, intent(inout) :: array
   !local variables
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   allocate(array(m%lbounds(1):m%ubounds(1),&
        m%lbounds(2):m%ubounds(2),m%lbounds(3):m%ubounds(3),&
        m%lbounds(4):m%ubounds(4)+ndebug),stat=ierror)
@@ -570,8 +588,8 @@ subroutine d4_all_free(array)
   use metadata_interfaces, metadata_address => getdp4
   implicit none
   double precision, dimension(:,:,:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine d4_all_free
 
 subroutine d5_all(array,m)
@@ -580,7 +598,7 @@ subroutine d5_all(array,m)
   type(malloc_information_all), intent(in) :: m
   double precision, dimension(:,:,:,:,:), allocatable, intent(inout) :: array
   !local variables
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   allocate(array(m%lbounds(1):m%ubounds(1),&
        m%lbounds(2):m%ubounds(2),m%lbounds(3):m%ubounds(3),&
        m%lbounds(4):m%ubounds(4),m%lbounds(5):m%ubounds(5)+ndebug),stat=ierror)
@@ -591,8 +609,8 @@ subroutine d5_all_free(array)
   use metadata_interfaces, metadata_address => getdp5
   implicit none
   double precision, dimension(:,:,:,:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine d5_all_free
 
 subroutine d6_all(array,m)
@@ -601,7 +619,7 @@ subroutine d6_all(array,m)
   type(malloc_information_all), intent(in) :: m
   double precision, dimension(:,:,:,:,:,:), allocatable, intent(inout) :: array
   !local variables
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   allocate(array(m%lbounds(1):m%ubounds(1),&
        m%lbounds(2):m%ubounds(2),m%lbounds(3):m%ubounds(3),&
        m%lbounds(4):m%ubounds(4),m%lbounds(5):m%ubounds(5),&
@@ -613,8 +631,8 @@ subroutine d6_all_free(array)
   use metadata_interfaces, metadata_address => getdp6
   implicit none
   double precision, dimension(:,:,:,:,:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine d6_all_free
 
 subroutine d7_all(array,m)
@@ -623,7 +641,7 @@ subroutine d7_all(array,m)
   type(malloc_information_all), intent(in) :: m
   double precision, dimension(:,:,:,:,:,:,:), allocatable, intent(inout) :: array
   !local variables
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   allocate(array(m%lbounds(1):m%ubounds(1),&
        m%lbounds(2):m%ubounds(2),m%lbounds(3):m%ubounds(3),&
        m%lbounds(4):m%ubounds(4),m%lbounds(5):m%ubounds(5),&
@@ -635,8 +653,8 @@ subroutine d7_all_free(array)
   use metadata_interfaces, metadata_address => getdp7
   implicit none
   double precision, dimension(:,:,:,:,:,:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine d7_all_free
 
 subroutine li1_all(array,m)
@@ -644,7 +662,7 @@ subroutine li1_all(array,m)
   implicit none
   type(malloc_information_all), intent(in) :: m
   integer(kind=8), dimension(:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -654,8 +672,8 @@ subroutine li1_all_free(array)
   use metadata_interfaces, metadata_address => geti1
   implicit none
   integer(kind=8), dimension(:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine li1_all_free
 
 subroutine li2_all(array,m)
@@ -663,7 +681,7 @@ subroutine li2_all(array,m)
   implicit none
   type(malloc_information_all), intent(in) :: m
   integer(kind=8), dimension(:,:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -673,8 +691,8 @@ subroutine li2_all_free(array)
   use metadata_interfaces, metadata_address => geti2
   implicit none
   integer(kind=8), dimension(:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine li2_all_free
 
 subroutine li3_all(array,m)
@@ -754,7 +772,7 @@ subroutine z2_all(array,m)
   implicit none
   type(malloc_information_all), intent(in) :: m
   double complex, dimension(:,:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
 end subroutine z2_all
@@ -763,8 +781,8 @@ subroutine z2_all_free(array)
   use metadata_interfaces, metadata_address => getz2
   implicit none
   double complex, dimension(:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine z2_all_free
 
 subroutine z3_all(array,m)
@@ -772,7 +790,7 @@ subroutine z3_all(array,m)
   implicit none
   type(malloc_information_all), intent(in) :: m
   double complex, dimension(:,:,:), allocatable, intent(inout) :: array
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2), &
 &                m%lbounds(3):m%ubounds(3)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -782,8 +800,8 @@ subroutine z3_all_free(array)
   use metadata_interfaces, metadata_address => getz3
   implicit none
   double complex, dimension(:,:,:), allocatable, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
-  include 'deallocate-inc.f90' 
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-inc.f90'
 end subroutine z3_all_free
 
 !pointers
@@ -795,10 +813,10 @@ subroutine d1_ptr(array,m)
   double precision :: d
   type(c_ptr) :: p
   !local variables
-  include 'allocate-profile-inc.f90' 
+  include 'allocate-profile-inc.f90'
   include 'allocate-ptr-inc.f90'
   include 'allocate-aligned-inc.f90'
-  include 'allocate-simgrid-inc.f90' 
+  include 'allocate-simgrid-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -808,7 +826,7 @@ subroutine d1_ptr_free(array)
   use metadata_interfaces, metadata_address => getdp1ptr
   implicit none
   double precision, dimension(:), pointer, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
+  include 'deallocate-profile-inc.f90'
   if (.not. associated(array)) return
   include 'deallocate-ptr-inc.f90'
   nullify(array)
@@ -821,7 +839,7 @@ subroutine i1_ptr(array,m)
   integer, dimension(:), pointer, intent(inout) :: array
   !local variables
   include 'allocate-profile-inc.f90'
-  include 'allocate-ptr-inc.f90' 
+  include 'allocate-ptr-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -831,7 +849,7 @@ subroutine i1_ptr_free(array)
   use metadata_interfaces, metadata_address => geti1ptr
   implicit none
   integer, dimension(:), pointer, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
+  include 'deallocate-profile-inc.f90'
   if (.not. associated(array)) return
   include 'deallocate-ptr-inc.f90'
   nullify(array)
@@ -863,7 +881,7 @@ subroutine d2_ptr(array,m)
   include 'allocate-profile-inc.f90'
   include 'allocate-ptr-inc.f90'
   include 'allocate-aligned-inc.f90'
-  include 'allocate-simgrid-inc.f90' 
+  include 'allocate-simgrid-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -873,7 +891,7 @@ subroutine d2_ptr_free(array)
   use metadata_interfaces, metadata_address => getdp2ptr
   implicit none
   double precision, dimension(:,:), pointer, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
+  include 'deallocate-profile-inc.f90'
   if (.not. associated(array)) return
   include 'deallocate-ptr-inc.f90'
   nullify(array)
@@ -885,7 +903,7 @@ subroutine i2_ptr(array,m)
   type(malloc_information_ptr), intent(in) :: m
   integer, dimension(:,:), pointer, intent(inout) :: array
   include 'allocate-profile-inc.f90'
-  include 'allocate-ptr-inc.f90' 
+  include 'allocate-ptr-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -895,7 +913,7 @@ subroutine i2_ptr_free(array)
   use metadata_interfaces, metadata_address => geti2ptr
   implicit none
   integer, dimension(:,:), pointer, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
+  include 'deallocate-profile-inc.f90'
   if (.not. associated(array)) return
   include 'deallocate-ptr-inc.f90'
   nullify(array)
@@ -910,9 +928,9 @@ subroutine d3_ptr(array,m)
   double precision :: d
   type(c_ptr) :: p
   include 'allocate-profile-inc.f90'
-  include 'allocate-ptr-inc.f90' 
+  include 'allocate-ptr-inc.f90'
   include 'allocate-aligned-inc.f90'
-  include 'allocate-simgrid-inc.f90' 
+  include 'allocate-simgrid-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2),&
        m%lbounds(3):m%ubounds(3)+ndebug),stat=ierror)
@@ -923,7 +941,7 @@ subroutine d3_ptr_free(array)
   use metadata_interfaces, metadata_address => getdp3ptr
   implicit none
   double precision, dimension(:,:,:), pointer, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
+  include 'deallocate-profile-inc.f90'
   if (.not. associated(array)) return
   include 'deallocate-ptr-inc.f90'
   nullify(array)
@@ -935,7 +953,7 @@ subroutine i3_ptr(array,m)
   type(malloc_information_ptr), intent(in) :: m
   integer, dimension(:,:,:), pointer, intent(inout) :: array
   include 'allocate-profile-inc.f90'
-  include 'allocate-ptr-inc.f90' 
+  include 'allocate-ptr-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2),&
        m%lbounds(3):m%ubounds(3)+ndebug),stat=ierror)
@@ -946,7 +964,7 @@ subroutine i3_ptr_free(array)
   use metadata_interfaces, metadata_address => geti3ptr
   implicit none
   integer, dimension(:,:,:), pointer, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
+  include 'deallocate-profile-inc.f90'
   if (.not. associated(array)) return
   include 'deallocate-ptr-inc.f90'
   nullify(array)
@@ -958,7 +976,7 @@ subroutine i4_ptr(array,m)
   type(malloc_information_ptr), intent(in) :: m
   integer, dimension(:,:,:,:), pointer, intent(inout) :: array
   include 'allocate-profile-inc.f90'
-  include 'allocate-ptr-inc.f90' 
+  include 'allocate-ptr-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2),&
        m%lbounds(3):m%ubounds(3),m%lbounds(4):m%ubounds(4)+ndebug),stat=ierror)
@@ -969,7 +987,7 @@ subroutine i4_ptr_free(array)
   use metadata_interfaces, metadata_address => geti4ptr
   implicit none
   integer, dimension(:,:,:,:), pointer, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
+  include 'deallocate-profile-inc.f90'
   if (.not. associated(array)) return
   include 'deallocate-ptr-inc.f90'
   nullify(array)
@@ -981,7 +999,7 @@ subroutine li1_ptr(array,m)
   type(malloc_information_ptr), intent(in) :: m
   integer(f_long), dimension(:), pointer, intent(inout) :: array
   include 'allocate-profile-inc.f90'
-  include 'allocate-ptr-inc.f90' 
+  include 'allocate-ptr-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -991,9 +1009,9 @@ subroutine li1_ptr_free(array)
   use metadata_interfaces, metadata_address => getl2ptr
   implicit none
   integer(f_long), dimension(:), pointer, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
+  include 'deallocate-profile-inc.f90'
   if (.not. associated(array)) return
-  include 'deallocate-ptr-inc.f90' 
+  include 'deallocate-ptr-inc.f90'
 end subroutine li1_ptr_free
 
 
@@ -1007,7 +1025,7 @@ subroutine d4_ptr(array,m)
   include 'allocate-profile-inc.f90'
   include 'allocate-ptr-inc.f90'
   include 'allocate-aligned-inc.f90'
-  include 'allocate-simgrid-inc.f90' 
+  include 'allocate-simgrid-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2),&
        m%lbounds(3):m%ubounds(3),m%lbounds(4):m%ubounds(4)+ndebug),stat=ierror)
@@ -1018,7 +1036,7 @@ subroutine d4_ptr_free(array)
   use metadata_interfaces, metadata_address => getdp4ptr
   implicit none
   double precision, dimension(:,:,:,:), pointer, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
+  include 'deallocate-profile-inc.f90'
   if (.not. associated(array)) return
   include 'deallocate-ptr-inc.f90'
   nullify(array)
@@ -1034,7 +1052,7 @@ subroutine d5_ptr(array,m)
   include 'allocate-profile-inc.f90'
   include 'allocate-ptr-inc.f90'
   include 'allocate-aligned-inc.f90'
-  include 'allocate-simgrid-inc.f90' 
+  include 'allocate-simgrid-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2),&
        m%lbounds(3):m%ubounds(3),m%lbounds(4):m%ubounds(4),&
@@ -1046,7 +1064,7 @@ subroutine d5_ptr_free(array)
   use metadata_interfaces, metadata_address => getdp5ptr
   implicit none
   double precision, dimension(:,:,:,:,:), pointer, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
+  include 'deallocate-profile-inc.f90'
   if (.not. associated(array)) return
   include 'deallocate-ptr-inc.f90'
   nullify(array)
@@ -1062,7 +1080,7 @@ subroutine d6_ptr(array,m)
   include 'allocate-profile-inc.f90'
   include 'allocate-ptr-inc.f90'
   include 'allocate-aligned-inc.f90'
-  include 'allocate-simgrid-inc.f90' 
+  include 'allocate-simgrid-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2),&
        m%lbounds(3):m%ubounds(3),m%lbounds(4):m%ubounds(4),&
@@ -1074,7 +1092,7 @@ subroutine d6_ptr_free(array)
   use metadata_interfaces, metadata_address => getdp6ptr
   implicit none
   double precision, dimension(:,:,:,:,:,:), pointer, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
+  include 'deallocate-profile-inc.f90'
   if (.not. associated(array)) return
   include 'deallocate-ptr-inc.f90'
   nullify(array)
@@ -1086,7 +1104,7 @@ subroutine l1_ptr(array,m)
   type(malloc_information_ptr), intent(in) :: m
   logical, dimension(:), pointer, intent(inout) :: array
   include 'allocate-profile-inc.f90'
-  include 'allocate-ptr-inc.f90' 
+  include 'allocate-ptr-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -1096,9 +1114,9 @@ subroutine l1_ptr_free(array)
   use metadata_interfaces, metadata_address => getl2ptr
   implicit none
   logical, dimension(:), pointer, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
+  include 'deallocate-profile-inc.f90'
   if (.not. associated(array)) return
-  include 'deallocate-ptr-inc.f90' 
+  include 'deallocate-ptr-inc.f90'
 end subroutine l1_ptr_free
 
 subroutine l2_ptr(array,m)
@@ -1107,7 +1125,7 @@ subroutine l2_ptr(array,m)
   type(malloc_information_ptr), intent(in) :: m
   logical, dimension(:,:), pointer, intent(inout) :: array
   include 'allocate-profile-inc.f90'
-  include 'allocate-ptr-inc.f90' 
+  include 'allocate-ptr-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -1119,7 +1137,7 @@ subroutine l3_ptr(array,m)
   type(malloc_information_ptr), intent(in) :: m
   logical, dimension(:,:,:), pointer, intent(inout) :: array
   include 'allocate-profile-inc.f90'
-  include 'allocate-ptr-inc.f90' 
+  include 'allocate-ptr-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2),&
        m%lbounds(3):m%ubounds(3)+ndebug),stat=ierror)
@@ -1130,19 +1148,83 @@ subroutine l2_ptr_free(array)
   use metadata_interfaces, metadata_address => getl2ptr
   implicit none
   logical, dimension(:,:), pointer, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
+  include 'deallocate-profile-inc.f90'
   if (.not. associated(array)) return
-  include 'deallocate-ptr-inc.f90' 
+  include 'deallocate-ptr-inc.f90'
 end subroutine l2_ptr_free
 
 subroutine l3_ptr_free(array)
   use metadata_interfaces, metadata_address => getl3ptr
   implicit none
   logical, dimension(:,:,:), pointer, intent(inout) :: array
+  include 'deallocate-profile-inc.f90'
+  if (.not. associated(array)) return
+  include 'deallocate-ptr-inc.f90'
+end subroutine l3_ptr_free
+
+subroutine ll1_ptr(array,m)
+  use metadata_interfaces, metadata_address => getl2ptr
+  implicit none
+  type(malloc_information_ptr), intent(in) :: m
+  logical(f_byte), dimension(:), pointer, intent(inout) :: array
+  include 'allocate-profile-inc.f90'
+  include 'allocate-ptr-inc.f90' 
+  !allocate the array
+  allocate(array(m%lbounds(1):m%ubounds(1)+ndebug),stat=ierror)
+  include 'allocate-inc.f90'
+end subroutine ll1_ptr
+
+subroutine ll1_ptr_free(array)
+  use metadata_interfaces, metadata_address => getl2ptr
+  implicit none
+  logical(f_byte), dimension(:), pointer, intent(inout) :: array
   include 'deallocate-profile-inc.f90' 
   if (.not. associated(array)) return
   include 'deallocate-ptr-inc.f90' 
-end subroutine l3_ptr_free
+end subroutine ll1_ptr_free
+
+subroutine ll2_ptr(array,m)
+  use metadata_interfaces, metadata_address => getl2ptr
+  implicit none
+  type(malloc_information_ptr), intent(in) :: m
+  logical(f_byte), dimension(:,:), pointer, intent(inout) :: array
+  include 'allocate-profile-inc.f90'
+  include 'allocate-ptr-inc.f90' 
+  !allocate the array
+  allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2)+ndebug),stat=ierror)
+  include 'allocate-inc.f90'
+end subroutine ll2_ptr
+
+subroutine ll3_ptr(array,m)
+  use metadata_interfaces, metadata_address => getl3ptr
+  implicit none
+  type(malloc_information_ptr), intent(in) :: m
+  logical(f_byte), dimension(:,:,:), pointer, intent(inout) :: array
+  include 'allocate-profile-inc.f90'
+  include 'allocate-ptr-inc.f90' 
+  !allocate the array
+  allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2),&
+       m%lbounds(3):m%ubounds(3)+ndebug),stat=ierror)
+  include 'allocate-inc.f90'
+end subroutine ll3_ptr
+
+subroutine ll2_ptr_free(array)
+  use metadata_interfaces, metadata_address => getl2ptr
+  implicit none
+  logical(f_byte), dimension(:,:), pointer, intent(inout) :: array
+  include 'deallocate-profile-inc.f90' 
+  if (.not. associated(array)) return
+  include 'deallocate-ptr-inc.f90' 
+end subroutine ll2_ptr_free
+
+subroutine ll3_ptr_free(array)
+  use metadata_interfaces, metadata_address => getl3ptr
+  implicit none
+  logical(f_byte), dimension(:,:,:), pointer, intent(inout) :: array
+  include 'deallocate-profile-inc.f90' 
+  if (.not. associated(array)) return
+  include 'deallocate-ptr-inc.f90' 
+end subroutine ll3_ptr_free
 
 !character arrays
 subroutine c1_ptr(array,m)
@@ -1174,7 +1256,7 @@ subroutine f_free_str_ptr(length,array)
   implicit none
   integer, intent(in) :: length
   character(len=length), dimension(:), pointer, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
+  include 'deallocate-profile-inc.f90'
   if (.not. associated(array)) return
   !include 'deallocate-c-inc.f90'
   include 'deallocate-ptr-inc.f90'
@@ -1188,7 +1270,7 @@ subroutine z1_ptr(array,m)
   double complex, dimension(:), pointer, intent(inout) :: array
   !local variables
   include 'allocate-profile-inc.f90'
-  include 'allocate-ptr-inc.f90' 
+  include 'allocate-ptr-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -1198,7 +1280,7 @@ subroutine z1_ptr_free(array)
   use metadata_interfaces, metadata_address => getz1ptr
   implicit none
   double complex, dimension(:), pointer, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
+  include 'deallocate-profile-inc.f90'
   if (.not. associated(array)) return
   include 'deallocate-ptr-inc.f90'
   nullify(array)
@@ -1211,7 +1293,7 @@ subroutine z2_ptr(array,m)
   double complex, dimension(:,:), pointer, intent(inout) :: array
   !local variables
   include 'allocate-profile-inc.f90'
-  include 'allocate-ptr-inc.f90' 
+  include 'allocate-ptr-inc.f90'
   !allocate the array
   allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2)+ndebug),stat=ierror)
   include 'allocate-inc.f90'
@@ -1221,7 +1303,7 @@ subroutine z2_ptr_free(array)
   use metadata_interfaces, metadata_address => getz1ptr
   implicit none
   double complex, dimension(:,:), pointer, intent(inout) :: array
-  include 'deallocate-profile-inc.f90' 
+  include 'deallocate-profile-inc.f90'
   if (.not. associated(array)) return
   include 'deallocate-ptr-inc.f90'
   nullify(array)

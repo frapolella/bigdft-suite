@@ -17,10 +17,15 @@
   <repository type="tarball" name="simgrid" href="https://framagit.org/simgrid/simgrid/uploads/b086147968e111e7b7d7e27e8c4b11c5/"/>
   <repository type="git" name="simgrid-dev" href="https://framagit.org/"/>
   <repository type="tarball" name="ntpoly" href="https://github.com/william-dawson/NTPoly/archive/"/>
-  <repository type="tarball" name="bigpoly" href="https://github.com/william-dawson/BigPoly/archive/"/>
   <repository type="tarball" name="openbabel" href="https://github.com/openbabel/openbabel/archive/"/>
-  <repository type="tarball" name="eigen3" href="http://bitbucket.org/eigen/eigen/get/"/>
+  <repository type="tarball" name="eigen3" href="https://gitlab.com/libeigen/eigen/-/archive/"/>
+  <repository type="tarball" name="rdkit" href="https://github.com/rdkit/rdkit/archive/"/>
+  <repository type="tarball" name="boost" href="https://dl.bintray.com/boostorg/release/1.72.0/source/"/>
+  <repository type="tarball" name="biopython" href="http://biopython.org/DIST/"/>
+  <repository type="tarball" name="ase" href="https://pypi.org/packages/source/a/ase/"/>
+  <repository type="tarball" name="mpi4py" href="https://bitbucket.org/mpi4py/mpi4py/downloads/mpi4py-3.0.3.tar.gz"/>
   <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/>
+  <repository type="git" name="openmm" href="https://github.com/openmm/" />
   <repository type="git" name="sphinx" href="https://github.com/rowanG077/"/>
   <repository type="git" name="esl" href="https://gitlab.e-cam2020.eu/esl/"/>
   <repository type="git" name="ninja" href="https://github.com/ninja-build/ninja/releases/tag/v1.0.0/"/>
@@ -43,8 +48,13 @@
 
   <repository type="tarball" name="local" href="./"/>
   <repository type="tarball" name="local-optional" href="./"/>
+<<<<<<< HEAD
   <repository type="git" name="spfft" href="https://github.com/eth-cscs/"/>
   <repository type="tarball" name="fftw" href="http://www.fftw.org/"/>
+=======
+  <repository type="tarball" name="simtk" href="./openmm/python/"/>
+  <repository type="tarball" name="pyfutile" href="./futile/python/"/>
+>>>>>>> genovese
 
   <include href="gnome.modules"/>
 
@@ -74,28 +84,24 @@
   </autotools>
 
   <cmake id="ntpoly" use-ninja="no">
-    <branch repo="ntpoly" module="ntpoly-v2.3.tar.gz" version="2.3" checkoutdir="ntpoly"/>
+    <branch repo="ntpoly" module="ntpoly-v2.5.tar.gz" version="2.5" checkoutdir="ntpoly"/>
     <cmakeargs value="-DFORTRAN_ONLY=Yes"/>
-  </cmake>
-
-  <cmake id="bigpoly" use-ninja="no">
-    <branch repo="bigpoly" module="bigpoly-0.6.0.tar.gz" version="0.6.0" checkoutdir="bigpoly"/>
-    <dependencies>
-       <dep package="futile"/>
-       <dep package="ntpoly"/>
-       <dep package="chess"/>
-    </dependencies>
   </cmake>
 
   <distutils id="sphinx-fortran">
     <branch repo="L_Sim" module="sphinx-fortran" revision="lsim" />
+    <dependencies>
+      <dep package="lsim-f2py"/>
+    </dependencies>
   </distutils>
+
+  <distutils id="lsim-f2py">
+    <branch repo="L_Sim" module="f2py" />
+  </distutils>
+
 
   <distutils id="sphinx-multibuild">
     <branch repo="sphinx" module="sphinx-multibuild" revision="1.2.0" />
-    <dependencies>
-      <dep package="sphinx-fortran"/>
-    </dependencies>
   </distutils>
 
   <cmake id="spglib-dev" use-ninja="no">
@@ -174,10 +180,9 @@
     <dependencies>
       <if condition-unset="no_upstream">
          <dep package="libyaml"/>
-      </if>
-      <if condition-set="testing">
-        <dep package="PyYAML"/>
-      </if>
+         <if condition-set="testing">
+           <dep package="PyYAML"/>
+         </if>
       <if condition-set="python">
         <dep package="pygobject"/>
         <dep package="gobject-introspection"/>
@@ -188,8 +193,20 @@
       <if condition-set="devdoc">
         <dep package="sphinx-fortran"/>
       </if>
+    </if>
     </dependencies>
   </autotools>
+
+  <distutils id="pyfutile">
+    <branch repo="pyfutile" module="futile-1.8.tar.gz" version="1.8.0"
+       checkoutdir="futile/python"/>
+    <dependencies>
+      <dep package="PyYAML"/>
+      <if condition-set="devdoc">
+        <dep package="sphinx-fortran"/>
+      </if>
+    </dependencies>
+  </distutils>
 
   <autotools id="swig" autogen-sh="autogen.sh+configure" >
     <branch repo="swig" module="swig-4.0.1.tar.gz" version="4.0.1"/>
@@ -208,7 +225,9 @@
     <dependencies>
       <dep package="futile"/>
       <if condition-set="babel">
-        <dep package="openbabel"/>
+        <if condition-unset="no_upstream">
+          <dep package="openbabel"/>
+        </if>
       </if>
     </dependencies>
   </autotools>
@@ -219,14 +238,19 @@
       <dep package="futile"/>
       <dep package="atlab"/>
       <if condition-set="ntpoly">
-        <dep package="ntpoly"/>
+        <if condition-unset="no_upstream">
+          <dep package="ntpoly"/>
+        </if>
       </if>
     </dependencies>
+    <if condition-set="ntpoly">
+      <autogenargs value="--enable-ntpoly"/>
+    </if>
   </autotools>
 
   <autotools id="bigdft" autogen-sh="autoreconf">
     <!--<branch repo="bigdft" module="bigdft" version="1.7.5"/>-->
-    <branch repo="local" module="bigdft-1.9.0.tar.gz" version="1.9.0" checkoutdir="bigdft"/>
+    <branch repo="local" module="bigdft-1.9.1.tar.gz" version="1.9.1" checkoutdir="bigdft"/>
     <dependencies>
       <dep package="futile"/>
       <dep package="atlab"/>
@@ -246,6 +270,9 @@
         </if>
       </if>
     </dependencies>
+    <if condition-set="ntpoly">
+      <autogenargs value="--enable-ntpoly"/>
+    </if>
   </autotools>
 
   <autotools id="spred" autogen-sh="autoreconf">
@@ -297,37 +324,28 @@
             version="3.3.2">
     <patch file="cmake3.3.2.patch" />
     </branch>
-    <!-- <cmakeargs value="-DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER_ENV_VAR=CC -DCMAKE_CXX_COMPILER_ENV_VAR=CXX -DCMAKE_MAKE_PROGRAM=cat"/> -->
   </autotools>
 
-  <cmake id="cmake-latest" use-ninja="no">
-    <branch repo="cmake-latest" module="cmake-3.18.2.tar.gz"
-            version="3.18.2">
-    </branch>
-    <cmakeargs value="-DCMAKE_USE_OPENSSL=OFF"/>
-  </cmake>
-
-  <cmake id="hdf5" use-ninja="no">
-    <branch repo="hdf5" module="hdf5-1.10.5.tar.bz2"
-            version="1.10"/>
-  </cmake>
-
-  <autotools id="gsl" autogen-sh="autoreconf">
-    <branch repo="gsl" module="gsl-2.6.tar.gz"
-            version="2.6"/>
-  </autotools>
-
-  <autotools id="fftw" autogen-sh="autoreconf">
-    <branch repo="fftw" module="fftw-3.3.8.tar.gz" version="3.3.8"
-            checkoutdir="fftw">
-    </branch>
-  </autotools>
-
-  <cmake id="spfft" use-ninja="no">
-    <branch repo="spfft"  module="SpFFT"
-            checkoutdir="spfft"/>
+  <distutils id="pdbfixer">
+    <branch repo="openmm" module="pdbfixer" version="1.6" checkoutdir="pdbfixer" />
     <dependencies>
-      <dep package="fftw"/>
+      <dep package="simtk"/>
+    </dependencies>
+  </distutils>
+
+  <distutils id="simtk" supports-non-srcdir-builds='no' >
+    <branch repo="simtk" module="simtk-7.5.0.tar.gz"
+            version="7.5.0" checkoutdir="openmm/python"/>
+    <dependencies>
+      <dep package="openmm"/>
+    </dependencies>
+  </distutils>
+
+  <cmake id="openmm" use-ninja="no" supports-non-srcdir-builds='no' force-non-srcdir-builds='no'>
+    <branch repo="openmm" module="openmm" />
+    <dependencies>
+      <dep package="doxygen"/>
+      <dep package="swig"/>
     </dependencies>
   </cmake>
 
@@ -365,17 +383,44 @@
     </branch>
   </distutils>
 
+  <distutils id="biopython">
+    <branch repo="biopython" module="biopython-1.76.tar.gz" version="1.76" checkoutdir="biopython">
+    </branch>
+  </distutils>
+
+  <distutils id="ase">
+    <branch repo="ase" module="ase-3.20.1.tar.gz" version="3.20.1" checkoutdir="ase">
+    </branch>
+  </distutils>
+
+  <distutils id="mpi4py">
+    <branch repo="mpi4py" module="mpi4py-3.0.3.tar.gz" version="3.0.3" checkoutdir="mpi4py">
+    </branch>
+  </distutils>
+
   <distutils id="PyBigDFT">
-    <branch repo="local" module="PyBigDFT-0.1.tar.gz" version="0.1" checkoutdir="PyBigDFT"/>
+    <branch repo="local" module="PyBigDFT-0.9.tar.gz" version="0.9" checkoutdir="PyBigDFT"/>
     <dependencies>
-      <if condition-set="ntpoly">
-        <dep package="ntpoly"/>
-        <dep package="bigpoly"/>
+      <if condition-set="bio">
+        <if condition-unset="no_upstream">
+          <dep package="biopython"/>
+          <dep package="pdbfixer"/>
+          <dep package="rdkit"/>
+        </if>
       </if>
-      <if condition-set="babel">
-        <dep package="openbabel"/>
+      <if condition-set="ase">
+        <if condition-unset="no_upstream">
+          <dep package="ase"/>
+        </if>
       </if>
-      <dep package="PyYAML"/>
+      <if condition-set="mpi4py">
+        <if condition-unset="no_upstream">
+          <dep package="mpi4py"/>
+        </if>
+      </if>
+      <if condition-unset="no_upstream">
+        <dep package="PyYAML"/>
+      </if>
     </dependencies>
   </distutils>
 
@@ -389,10 +434,30 @@
 
   <metamodule id="upstream-suite">
     <dependencies>
-      <dep package="v_sim-dev"/>
-      <dep package="openbabel"/>
+      <if condition-set="vsim">
+        <dep package="v_sim-dev"/>
+      </if>
       <dep package="libxc"/>
+      <dep package="GaIn"/>
       <dep package="PyYAML"/>
+      <if condition-set="simulation">
+        <dep package="simgrid-dev"/>
+      </if>
+      <if condition-set="devdoc">
+        <dep package="sphinx-fortran"/>
+      </if>
+      <if condition-set="babel">
+        <dep package="openbabel"/>
+      </if>
+      <if condition-set="ase">
+        <dep package="ase"/>
+      </if>
+      <if condition-set="mpi4py">
+        <dep package="mpi4py"/>
+      </if>
+      <if condition-set="ntpoly">
+        <dep package="ntpoly"/>
+      </if>
     </dependencies>
   </metamodule>
 
@@ -402,6 +467,14 @@
       <dep type="path" name="intltool-extract"/>
     </systemdependencies>
   </systemmodule>
+
+  <systemmodule id="doxygen">
+    <branch repo="system"/>
+    <systemdependencies>
+      <dep type="path" name="doxygen"/>
+    </systemdependencies>
+  </systemmodule>
+
 
   <systemmodule id="libglu1-mesa-dev">
     <branch repo="system"/>
@@ -417,6 +490,18 @@
       <dep package="PyYAML"/>
     </dependencies>
   </metamodule>
+
+  <metamodule id="bigdft-client">
+    <dependencies>
+      <if condition-set="devdoc">
+        <dep package="sphinx-multibuild"/>
+      </if>
+      <dep package="PyBigDFT"/>
+      <dep package="ase"/>
+      <dep package="pyfutile"/>
+    </dependencies>
+  </metamodule>
+
 
   <metamodule id="spred-suite">
     <dependencies>

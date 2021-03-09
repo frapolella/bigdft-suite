@@ -64,6 +64,7 @@ AX_FC_DEFS()
 AX_FC_F2003()
 AX_FC_OPENMP()
 AX_FC_RPATH()
+AX_FC_TYPE_MISMATCH()
 
 dnl Set if the module name are capitalized or not with the FC compiler.
 AX_FC_MOD()
@@ -216,8 +217,8 @@ wrappers/mpi/mpi_config.inc
 c-bindings/Makefile
 src/configure.inc
 src/Makefile
-src/python/Makefile
-src/python/futile/Makefile
+python/Makefile
+python/futile/Makefile
 tests/Makefile
 tests/fft/Makefile
 tests/flib/Makefile

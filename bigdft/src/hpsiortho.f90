@@ -1114,7 +1114,7 @@ subroutine NonLocalHamiltonianApplication(iproc,at,npsidim_orbs,orbs,&
 
   !used on the on-the-fly projector creation
   if (nwarnings /= 0 .and. iproc == 0) then
-     call yaml_map('Calculating wavelets expansion of projectors, found warnings',nwarnings,fmt='(i0)')
+     call yaml_map('Calculating wavelets expansion of projectors. Found warnings',nwarnings,fmt='(i0)')
      call yaml_newline()
      call yaml_warning('Projectors too rough: Consider modifying hgrid and/or the localisation radii.')
   end if
@@ -1254,7 +1254,7 @@ end subroutine NonLocalHamiltonianApplication
 !!$
 !!$  !used on the on-the-fly projector creation
 !!$  if (prit%nwarnings /= 0 .and. iproc == 0) then
-!!$     call yaml_map('Calculating wavelets expansion of projectors, found warnings',nwarnings,fmt='(i0)')
+!!$     call yaml_map('Calculating wavelets expansion of projectors. Found warnings',nwarnings,fmt='(i0)')
 !!$     call yaml_newline()
 !!$     call yaml_warning('Projectors too rough: Consider modifying hgrid and/or the localisation radii.')
 !!$  end if
@@ -1353,7 +1353,7 @@ subroutine SynchronizeHamiltonianApplication(nproc,npsidim_orbs,orbs,Lzd,GPU,xc,
        energs_work%receivebuf(4) = energs%evsic
    end if
 
-   !define the correct the hartree energy in the case of electrostatic contribution
+   !define the correct hartree energy in the case of electrostatic contribution
    if (energs%eelec /= 0.0_gp) then
       energs%eh=energs%epot-energs%eelec-energs%evxc
    end if

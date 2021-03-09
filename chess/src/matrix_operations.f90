@@ -506,9 +506,9 @@ module matrix_operations
                             call yaml_map('max / mean error',(/max_error,mean_error/),fmt='(es8.2)')
                         else
                             if (ispin==1) then
-                                call yaml_map('spin up, max / mean error',(/max_error,mean_error/),fmt='(es8.2)')
+                                call yaml_map('spin up - max / mean error',(/max_error,mean_error/),fmt='(es8.2)')
                             else if (ispin==2) then
-                                call yaml_map('spin down, max / mean error',(/max_error,mean_error/),fmt='(es8.2)')
+                                call yaml_map('spin down - max / mean error',(/max_error,mean_error/),fmt='(es8.2)')
                             end if
                         end if
                     end if
@@ -1103,9 +1103,9 @@ module matrix_operations
                                 call yaml_map('max / mean error',(/max_error,mean_error/),fmt='(es8.2)')
                             else
                                 if (ispin==1) then
-                                    call yaml_map('spin up, max / mean error',(/max_error,mean_error/),fmt='(es8.2)')
+                                    call yaml_map('spin up - max / mean error',(/max_error,mean_error/),fmt='(es8.2)')
                                 else if (ispin==2) then
-                                    call yaml_map('spin down, max / mean error',(/max_error,mean_error/),fmt='(es8.2)')
+                                    call yaml_map('spin down - max / mean error',(/max_error,mean_error/),fmt='(es8.2)')
                                 end if
                             end if
                         end if

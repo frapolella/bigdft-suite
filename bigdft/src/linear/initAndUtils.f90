@@ -1489,14 +1489,13 @@ subroutine adjust_locregs_and_confinement(iproc, nproc, hx, hy, hz, at, input, &
      !     matname='tmb%linmat%kernel_', mat=tmb%linmat%kernel_)
      tmb%linmat%kernel_%matrix_compr = sparsematrix_malloc_ptr(tmb%linmat%smat(3), &
                     iaction=SPARSE_TASKGROUP,id='tmb%linmat%kernel_%matrix_compr')
-     do i=1,size(tmb%linmat%ovrlppowers_)
-         !call allocate_matrices(tmb%linmat%smat(3), allocate_full=.false., &
-         !     matname='tmb%linmat%ovrlppowers_(i)', mat=tmb%linmat%ovrlppowers_(i))
-         tmb%linmat%ovrlppowers_(i)%matrix_compr = &
-              sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(i)%matrix_comp')
+     if (input%store_overlap_matrices) then
+        do i=1,size(tmb%linmat%ovrlppowers_)
+            tmb%linmat%ovrlppowers_(i)%matrix_compr = &
+                 sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(i)%matrix_comp')
 
-     end do
-
+        end do
+     end if
 
      nullify(tmb%linmat%ks)
      nullify(tmb%linmat%ks_e)

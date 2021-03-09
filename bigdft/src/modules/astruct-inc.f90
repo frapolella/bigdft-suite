@@ -821,6 +821,13 @@ subroutine read_int_positions(iproc,ifile,astruct,comment,energy,fxyz,getLine,di
     units_enum=ATOMIC_UNITS
   end select
 
+  select case(astruct%units)
+  case('angstroem','angstroemd0')
+    units_enum=ANGSTROEM_UNITS
+  case default
+    units_enum=ATOMIC_UNITS
+  end select
+
 !!!  !old format, still here for backward compatibility
 !!!  !admits only simple precision calculation
 !!!  read(line,*,iostat=ierror) rx,ry,rz,tatonam

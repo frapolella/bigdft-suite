@@ -27,14 +27,6 @@
    Iterations with varying temperatures:  4
    Guess for Fermi energy              :  0.0
    Maximal polynomial degree           :  5000
-   PEXSI number of poles               :  40
-   PEXSI mu min                        : -1.0
-   PEXSI mu max                        :  1.0
-   PEXSI mu                            :  0.0
-   PEXSI Delta E                       :  10.0
-   PEXSI temperature                   :  1.0E-003
-   PEXSI charge tolerance              :  1.0E-003
-   PEXSI number of procs for symbolic factorization:  16
    Do a check with cubic scaling (Sca)LAPACK:  Yes
    Minimal eigenvalue to be calculated :  151
    Maximal eigenvalue to be calculated :  156
@@ -59,17 +51,23 @@
    decay length of error function      :  1.00E-02
    degree of polynomial                :  610
    summary: {nit:  12, eF: -1.557617E-01, Tr(K):  3.0100000E+02, D Tr(K):  4.27E-10}
- #        #(15:15:24.797) 16% / [===>                     ] ( 1/6,  1.7 it/s), ETA  2.9s
+ #        
+#(15:15:24.797) 16% / [===>                     ] ( 1/6,  1.7 it/s), ETA  2.9s
    summary: {nit:  9, eF: -1.477347E-01, Tr(K):  3.0300000E+02, D Tr(K):  4.32E-12}
- #        #(15:15:25.234) 33% - [=======>                 ] ( 2/6,  2.0 it/s), ETA  2.0s
+ #        
+#(15:15:25.234) 33% - [=======>                 ] ( 2/6,  2.0 it/s), ETA  2.0s
    summary: {nit:  8, eF: -1.392020E-01, Tr(K):  3.0500000E+02, D Tr(K):  6.58E-09}
- #        #(15:15:25.625) 50% \ [===========>             ] ( 3/6,  2.1 it/s), ETA  1.4s
+ #        
+#(15:15:25.625) 50% \ [===========>             ] ( 3/6,  2.1 it/s), ETA  1.4s
    summary: {nit:  9, eF: -1.036840E-01, Tr(K):  3.0700000E+02, D Tr(K): -1.86E-07}
- #        #(15:15:26.065) 66% | [===============>         ] ( 4/6,  2.2 it/s), ETA  0.9s
+ #        
+#(15:15:26.065) 66% | [===============>         ] ( 4/6,  2.2 it/s), ETA  0.9s
    summary: {nit:  8, eF: -9.447174E-02, Tr(K):  3.0900000E+02, D Tr(K): -1.03E-08}
- #        #(15:15:26.458) 83% / [===================>     ] ( 5/6,  2.2 it/s), ETA  0.4s
+ #        
+#(15:15:26.458) 83% / [===================>     ] ( 5/6,  2.2 it/s), ETA  0.4s
    summary: {nit:  8, eF: -8.191636E-02, Tr(K):  3.1100000E+02, D Tr(K): -6.19E-09}
- #        #(15:15:26.861)100% - [========================>] ( 6/6,  2.3 it/s), Tot  2.6s
+ #        
+#(15:15:26.861)100% - [========================>] ( 6/6,  2.3 it/s), Tot  2.6s
    values:
    -  {ID:  000151, eval: -1.55762E-01}
    -  {ID:  000152, eval: -1.47735E-01}

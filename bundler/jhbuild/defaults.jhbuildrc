@@ -112,7 +112,10 @@ module_autogenargs['PyBigDFT'] = ''
 module_autogenargs['sphinx-fortran'] = ''
 module_autogenargs['sphinx-multibuild'] = ''
 module_autogenargs['spglib'] = ''
+module_cmakeargs['rdkit'] = "-DCMAKE_INSTALL_PREFIX=%(prefix)s -DBoost_IOSTREAMS_LIBRARY:FILEPATH=%(prefix)s/lib -DBoost_SYSTEM_LIBRARY:FILEPATH=%(prefix)s/lib -DBoost_NO_BOOST_CMAKE=TRUE -DBoost_NO_SYSTEM_PATHS=TRUE -DBOOST_ROOT:PATHNAME=%(prefix)s -DBoost_LIBRARY_DIRS:FILEPATH=%(prefix)s/lib " % {"prefix": prefix}
 module_autogenargs['etsf_io'] = "--with-moduledir=%(prefix)s/include " % {"prefix": prefix}
+module_extra_env['simtk'] = {"OPENMM_INCLUDE_PATH": "%(prefix)s/include" % {"prefix": prefix},
+                             "OPENMM_LIB_PATH": "%(prefix)s/lib" % {"prefix": prefix} }
 autogen_packages=['libyaml','GaIn','libxc','chess','bigdft','libABINIT','futile','psolver','spred']
 
 if basic_configuration() is not None:

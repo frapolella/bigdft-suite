@@ -58,6 +58,7 @@ AX_FC_DEFS()
 AX_FC_F2003()
 AX_FC_OPENMP()
 AX_FC_RPATH()
+AX_FC_TYPE_MISMATCH()
 
 dnl Set if the module name are capitalized or not with the FC compiler.
 AX_FC_MOD()

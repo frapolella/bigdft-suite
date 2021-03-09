@@ -18,3 +18,4 @@ mpi_check:
   - Local number of elements
   - All measurements
   - Min/Max/Median
+  - Local number of elements

@@ -41,7 +41,6 @@ program driver_random
   use foe_base, only: foe_data, foe_data_deallocate
   use foe_common, only: init_foe
   use wrapper_MPI
-  use selinv, only: selinv_wrapper
   use utilities, only: calculate_error, median
   use wrapper_linalg
 
@@ -50,7 +49,7 @@ program driver_random
   ! Variables
   integer :: iproc, nproc, iseg, ierr, idum, ii, i, nthread, nit, it, icons
   integer :: nfvctr, nvctr, nbuf_large, nbuf_mult, iwrite, blocksize_diag, blocksize_matmul
-  integer :: ithreshold, icheck, ispec, j, pexsi_np_sym_fact, output_level, profiling_depth
+  integer :: ithreshold, icheck, ispec, j, output_level, profiling_depth
   type(sparse_matrix),dimension(2) :: smat
   type(sparse_matrix_metadata) :: smmd
   real(kind=4) :: tt_real
@@ -168,7 +167,6 @@ program driver_random
       call yaml_map('blocksize_matmul',blocksize_matmul)
       call yaml_map('ScaLAPACK diagonalization algorithm',diag_algorithm)
       call yaml_map('ICE multiplication factor',eval_multiplicator)
-      call yaml_map('PEXSI number of procs for symbolic factorization',pexsi_np_sym_fact)
       call yaml_map('Do a check with cubic scaling (Sca)LAPACK',do_cubic_check)
       call yaml_mapping_close()
       call yaml_map('Accuracy of Chebyshev fit for ICE',accuracy_ice)
@@ -340,7 +338,7 @@ program driver_random
 
   !call write_dense_matrix(iproc, nproc, mpi_comm_world, smat(1), mat2, 'randommatrix.dat', binary=.false.)
   if (write_matrices) then
-      call write_sparse_matrix('serial_text', iproc, nproc, mpi_comm_world, smat(1), mat2, 'randommatrix_sparse')
+      call write_sparse_matrix('serial_text', iproc, nproc, mpi_comm_world, smat(1), mat2, 'randommatrix_sparse', .true.)
   end if
 
   call fmpi_barrier()
@@ -365,11 +363,6 @@ program driver_random
       if (trim(solution_method)=='ICE') then
           call matrix_chebyshev_expansion(iproc, nproc, mpi_comm_world, &
                1, (/expo/), smat(1), smat(2), mat2, mat3(1), ice_obj=ice_obj(it))
-      else if (trim(solution_method)=='SelInv') then
-          if (expo/=-1.0_mp) then
-              call f_err_throw('Selecetd Inversion is only possible for the calculation of the inverse')
-          end if
-          call selinv_wrapper(iproc, nproc, mpi_comm_world, smat(1), smat(2), mat2, pexsi_np_sym_fact, mat3(1))
       else if (trim(solution_method)=='LAPACK') then
           mat2%matrix = sparsematrix_malloc_ptr(smat(1), iaction=DENSE_FULL, id='mat2%matrix')
           mat3(1)%matrix = sparsematrix_malloc_ptr(smat(1), iaction=DENSE_FULL, id='mat3(3)%matrix')
@@ -429,7 +422,7 @@ program driver_random
        gather_routine=gather_timings)
 
   if (write_matrices) then
-      call write_sparse_matrix('serial_text', iproc, nproc, mpi_comm_world, smat(2), mat3(1), 'solutionmatrix_sparse')
+      call write_sparse_matrix('serial_text', iproc, nproc, mpi_comm_world, smat(2), mat3(1), 'solutionmatrix_sparse', .true.)
   end if
 
 
@@ -763,7 +756,6 @@ program driver_random
           diag_algorithm = options//'diag_algorithm'
           eval_multiplicator = options//'eval_multiplicator'
           solution_method = options//'solution_method'
-          pexsi_np_sym_fact = options//'pexsi_np_sym_fact'
           accuracy_ice = options//'accuracy_ice'
           accuracy_penalty = options//'accuracy_penalty'
           nit = options//'nit'
@@ -796,7 +788,6 @@ program driver_random
       call fmpi_bcast(evhigh)
       call fmpi_bcast(diag_algorithm)
       call fmpi_bcast(eval_multiplicator)
-      call fmpi_bcast(pexsi_np_sym_fact)
       call fmpi_bcast(accuracy_ice)
       call fmpi_bcast(accuracy_penalty)
       call fmpi_bcast(nit)
@@ -1017,13 +1008,6 @@ subroutine commandline_options(parser)
        'Indicate which solution method should be used (ICE or SelInv)',&
        'Allowed values' .is. &
        'String'))
-
-  call yaml_cl_parse_option(parser,'pexsi_np_sym_fact','16',&
-       'Indicate the number of tasks used for the symbolic factorization within PEXSI',&
-       help_dict=dict_new('Usage' .is. &
-       'Indicate the number of tasks used for the symbolic factorization within PEXSI',&
-       'Allowed values' .is. &
-       'Integer'))
 
   call yaml_cl_parse_option(parser,'accuracy_ice','1.e-8',&
        'Required accuracy for the Chebyshev fit for ICE',&

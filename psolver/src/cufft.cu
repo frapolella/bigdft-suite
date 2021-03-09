@@ -5,7 +5,7 @@
 #include "cublas_v2.h"
 #include "cuda_runtime_api.h"
 #include "config.h"
- 
+
 #define DOUBLE
 
 #ifdef DOUBLE
@@ -88,7 +88,7 @@ cudaDeviceProp* prop=NULL;
 #define gpuErrchk(ans) { gpuAssert((ans), __FILE__, __LINE__); }
 inline void gpuAssert(cudaError_t code, const char *file, int line, bool abort=true)
 {
-   if (code != cudaSuccess) 
+   if (code != cudaSuccess)
    {
       fprintf(stderr,"GPUassert: %s %s %d\n", cudaGetErrorString(code), file, line);
       if (abort) exit(code);
@@ -100,7 +100,7 @@ inline void gpuAssert(cudaError_t code, const char *file, int line, bool abort=t
 
 inline void __cufftAssert(cufftResult code, const char *file, const int line, bool abort=true)
 {
-   if(code != CUFFT_SUCCESS) 
+   if(code != CUFFT_SUCCESS)
    {
       fprintf(stderr, "cufftAssert : %s %s %d.\n",
       _cufftGetErrorString(code), file, line);
@@ -112,7 +112,7 @@ inline void __cufftAssert(cufftResult code, const char *file, const int line, bo
 
 inline void __cublasAssert(cublasStatus_t code, const char *file, const int line, bool abort=true)
 {
-   if(code !=CUBLAS_STATUS_SUCCESS) 
+   if(code !=CUBLAS_STATUS_SUCCESS)
    {
       fprintf(stderr, "cublasAssert : %s %s %d.\n",
       _cublasGetErrorString(code), file, line);
@@ -280,7 +280,7 @@ __global__ void transpose(Complex *idata, Complex *odata,
 }
 
 // transpose together with spread operation
-__global__ void transpose_spread(Complex *idata, Complex *odata, 
+__global__ void transpose_spread(Complex *idata, Complex *odata,
 	int width, int height, int bign_h)
 {
   __shared__ Complex tile[TILE_DIM][TILE_DIM+1];
@@ -339,7 +339,7 @@ __global__ void spread(Real* src, unsigned int spitch, Real* dst, unsigned int d
 {
    unsigned int bid = blockIdx.y * gridDim.x + blockIdx.x;
    unsigned int tid = threadIdx.x;
- 
+
    Real res = (tid >= spitch) ? src[bid * spitch + tid-spitch] : 0.0;
    if( tid < dpitch) {
 	dst[bid * dpitch + tid] = res;
@@ -687,7 +687,7 @@ extern "C" void cuda_3d_psolver_cufft3d_(int *NX_p, int *NY_p, int *NZ_p,cufftHa
 
    if (geo1==0 && geo2==0 && geo3==0)
      copy <<< nblocks, nthreads, 0, stream1 >>> (NX,NY,NZ, (Real*)dst, (Real*)src);
-   else { 
+   else {
     if (geo2==0) {
        nblocks_s.x=ysize;
        nblocks_s.y=zsize;
@@ -700,7 +700,7 @@ extern "C" void cuda_3d_psolver_cufft3d_(int *NX_p, int *NY_p, int *NZ_p,cufftHa
         dst = tmp;
        }
       nblocks_s.x=zsize;
-      nblocks_s.y=ysize; 
+      nblocks_s.y=ysize;
       spread_i<<<nblocks_s, NX/2, 0, stream1>>>((Real*)dst, NX/2, (Real*)src, NX);
     }
    }
@@ -804,7 +804,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_general, CUDA_3D_PSOLVER_GENERAL)(int *
  Complex* dst = *d_data;
  Complex* src = *d_data2;
 
- // X transform 
+ // X transform
 
    if (geo1==0) {
      src = *d_data;
@@ -859,7 +859,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_general, CUDA_3D_PSOLVER_GENERAL)(int *
 
   // inverse transform
 
-  // Z transform, on entire cube 
+  // Z transform, on entire cube
   if (!(*switch_alg)) {
    cufftErrchk(TransformExec(plan[3], src, dst, CUFFT_INVERSE));
 
@@ -953,7 +953,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_plangeneral, CUDA_3D_PSOLVER_PLANGENERA
               NULL, 1, NX, CUFFT_D2Z, ysize*zsize));
  cufftSetStream(plan, stream1);
 
- // X transform 
+ // X transform
 
    if (geo1==0) {
      src = *d_data;
@@ -1005,7 +1005,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_plangeneral, CUDA_3D_PSOLVER_PLANGENERA
 
   // inverse transform
 
-  // Z transform, on entire cube 
+  // Z transform, on entire cube
    cufftErrchk(TransformExec(plan, src, dst, CUFFT_INVERSE));
 
    grid.x = (zsize*(NX/2+1)+TILE_DIM-1)/TILE_DIM;
@@ -1146,9 +1146,9 @@ struct SharedMemory<double>
 
 
 
-/*actual kernel call for the reduction, that is specialized with 2 template 
+/*actual kernel call for the reduction, that is specialized with 2 template
 subkernels, one for computation, the other for specific reduction part.
-Result is written in g_odata array in GPU memory. So this must be called several 
+Result is written in g_odata array in GPU memory. So this must be called several
 times to actually reduce to a single element.
 */
 template <unsigned int blockSize, bool nIsPow2, comp_and_red_op op1, red_op op2>
@@ -1177,7 +1177,7 @@ reduce_kernel(int n, int reduceOnly, Real* p_GPU, Real* q_GPU, Real* r_GPU, Real
         }
     }else{
 
-        //subsequent calls to the kernel after the first one don't have to perform 
+        //subsequent calls to the kernel after the first one don't have to perform
         // the computations
         op2 (i, p_GPU, q_GPU, r_GPU, x_GPU, z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU, beta_GPU, beta0_GPU, kappa_GPU, g_odata, &mySum);
 
@@ -1222,7 +1222,7 @@ reduce_kernel(int n, int reduceOnly, Real* p_GPU, Real* q_GPU, Real* r_GPU, Real
         // Fetch final intermediate sum from 2nd warp
         if (blockSize >=  64) mySum += sdata[tid + 32];
         // Reduce final warp using shuffle
-        for (int offset = warpSize/2; offset > 0; offset /= 2) 
+        for (int offset = warpSize/2; offset > 0; offset /= 2)
         {
             mySum += __shfl_down(mySum, offset);
         }
@@ -1375,7 +1375,7 @@ unsigned int nextPow2(unsigned int x)
     return ++x;
 }
 
-/*this performs some calculations to chose the size of the blocks we want to use 
+/*this performs some calculations to chose the size of the blocks we want to use
 for reduction, while limiting their number for efficiency purposes, as each kernel
  will handle several elements in this version (see last version of reduction in
 reduction sample code from Nvidia)
@@ -1422,7 +1422,7 @@ void apply_reduction(int n,
     //first reduction
     //cudaDeviceSynchronize();
     reduce_step<op1, op2>(n, threads, blocks, 0,  p_GPU, q_GPU, r_GPU, x_GPU, z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU, beta_GPU, beta0_GPU, kappa_GPU, d_odata);
-  
+
     gpuErrchk( cudaPeekAtLastError() );
 
     int s=blocks;
@@ -1450,7 +1450,7 @@ void apply_reduction(int n,
   }else{
   gpuErrchk( cudaPeekAtLastError() );
     //for this one the value will be kept on the card, accumulation will be performed later
-    cudaMemcpyAsync(*(Real**)result, d_odata, sizeof(Real), cudaMemcpyDeviceToDevice,stream1);
+    cudaMemcpyAsync(result, d_odata, sizeof(Real), cudaMemcpyDeviceToDevice,stream1);
   }
   gpuErrchk( cudaPeekAtLastError() );
 //  cudaFree(d_odata);
@@ -1482,14 +1482,14 @@ extern "C" void FC_FUNC_(third_reduction_kernel, THIRD_REDUCTION_KERNEL)(int* n1
 
 }
 
-extern "C" void FC_FUNC_(finalize_reduction_kernel, THIRD_REDUCTION_KERNEL)(int* sumpion, int* n1, int* n23,int* m1, int* m23,
-          Real** zf_GPU, Real** rho_GPU, Real** pot_ion_GPU, Real** d_odata, Real* result,int* retrieve) {
+extern "C" void FC_FUNC_(finalize_reduction_kernel, FINALIZE_REDUCTION_KERNEL)(int* sumpion, int* n1, int* n23,int* m1, int* m23,
+          Real** zf_GPU, Real** rho_GPU, Real** pot_ion_GPU, Real** d_odata, Real** oncard_result, Real* result,int* retrieve) {
 
     int n=(*n1) * (*n23);
 if(!*sumpion)
-    apply_reduction<kern_finalize_and_red, kern1_red>(n, *zf_GPU, *rho_GPU, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, *d_odata, result,*retrieve);
+    apply_reduction<kern_finalize_and_red, kern1_red>(n, *zf_GPU, *rho_GPU, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, *d_odata, *retrieve == 1 ? result : *oncard_result,*retrieve);
 else
-    apply_reduction<kern_finalize_and_red_sumpion, kern1_red>(n, *zf_GPU, *rho_GPU, *pot_ion_GPU, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, *d_odata, result,*retrieve);
+    apply_reduction<kern_finalize_and_red_sumpion, kern1_red>(n, *zf_GPU, *rho_GPU, *pot_ion_GPU, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, *d_odata, *retrieve == 1 ? result : *oncard_result,*retrieve);
 
 }
 
@@ -1578,4 +1578,3 @@ extern "C" void FC_FUNC_(gpu_accumulate_eexctx,GPU_ACCUMULATE_EEXCTX)(Real** eha
 //  cudaDeviceSynchronize();
  // gpuErrchk( cudaPeekAtLastError() );
 }
-

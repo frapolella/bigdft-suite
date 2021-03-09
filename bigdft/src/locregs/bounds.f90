@@ -563,7 +563,7 @@ module bounds
       type(convolutions_bounds), intent(out) :: bounds
       !Local variables
       character(len=*), parameter :: subname='locreg_bounds'
-      logical, dimension(:,:,:), allocatable :: logrid_c,logrid_f
+      logical(f_byte), dimension(:,:,:), allocatable :: logrid_c,logrid_f
 
       call f_routine(id=subname)
 
@@ -619,7 +619,7 @@ module bounds
       !Arguments
       integer, intent(in) :: n1,n2,n3
       type(wavefunctions_descriptors), intent(in) :: wfd
-      logical, dimension(0:n1,0:n2,0:n3), intent(out) :: logrid_c,logrid_f
+      logical(f_byte), dimension(0:n1,0:n2,0:n3), intent(out) :: logrid_c,logrid_f
       !local variables
       integer :: iseg,j0,j1,ii,i1,i2,i3,i0,nvctr_check,i,n1p1,np
 
@@ -690,7 +690,7 @@ module bounds
     subroutine make_bounds(n1,n2,n3,logrid,ibyz,ibxz,ibxy)
        implicit none
        integer, intent(in) :: n1,n2,n3
-       logical, dimension(0:n1,0:n2,0:n3), intent(in) :: logrid
+       logical(f_byte), dimension(0:n1,0:n2,0:n3), intent(in) :: logrid
        integer, dimension(2,0:n2,0:n3), intent(out) :: ibyz
        integer, dimension(2,0:n1,0:n3), intent(out) :: ibxz
        integer, dimension(2,0:n1,0:n2), intent(out) :: ibxy
@@ -803,7 +803,7 @@ module bounds
       integer,intent(out):: ibxxyy_f(2,2*nfl1-14:2*nfu1+16,2*nfl2-14:2*nfu2+16)
 
       character(len=*), parameter :: subname='make_all_ib'
-      logical,allocatable:: logrid_big(:)
+      logical(f_byte),allocatable:: logrid_big(:)
 
       !    for real space:
       integer,intent(out):: ibyyzz_r(2,-14:2*n2+16,-14:2*n3+16)
@@ -872,7 +872,7 @@ module bounds
       integer,intent(in):: ibxy(2,nfl1:nfu1,nfl2:nfu2)
       integer,intent(inout):: ibzzx(2,-14+2*nfl3:2*nfu3+16,nfl1:nfu1)
       integer,intent(out):: ibyyzz(2,-14+2*nfl2:2*nfu2+16,-14+2*nfl3:2*nfu3+16)
-      logical, intent(inout) :: logrid_big(nfl3:nfu3,2*nfl1-14:2*nfu1+16,2*nfl2-14:2*nfu2+16)! work array
+      logical(f_byte), intent(inout) :: logrid_big(nfl3:nfu3,2*nfl1-14:2*nfu1+16,2*nfl2-14:2*nfu2+16)! work array
       integer :: nt
 
       ! I3,i1,i2 -> i1,i2,i3
@@ -896,7 +896,7 @@ module bounds
       implicit none
       integer, intent(in) :: ndat,nfl,nfu
       integer, intent(in) :: ib(2,ndat)! input
-      logical, intent(out) :: logrid(-14+2*nfl:2*nfu+16,ndat)! output
+      logical(f_byte), intent(out) :: logrid(-14+2*nfl:2*nfu+16,ndat)! output
 
       integer :: l,i
 
@@ -920,7 +920,7 @@ module bounds
       implicit none
       integer, intent(in) :: ml1,mu1,ndat
       integer, intent(out) :: ib(2,ndat)
-      logical, intent(in) :: logrid(ndat,ml1:mu1)
+      logical(f_byte), intent(in) :: logrid(ndat,ml1:mu1)
 
       integer :: i,i1
 
@@ -958,7 +958,7 @@ module bounds
       integer ibyz(2,0:n2,0:n3)! input
       integer ibzxx(2,0:n3,-14:2*n1+16)!output
       integer ibxxyy(2,-14:2*n1+16,-14:2*n2+16)!output
-      logical logrid_big(0:n3,-14:2*n1+16,-14:2*n2+16)! work array
+      logical(f_byte) logrid_big(0:n3,-14:2*n1+16,-14:2*n2+16)! work array
 
       call squares(ibyz,n2,n3)
       ! i1,i2,i3 -> i2,i3,I1
@@ -988,7 +988,7 @@ module bounds
       integer ibyz(  2,nfl2:nfu2,nfl3:nfu3)! input
       integer ibzxx( 2,          nfl3:nfu3,2*nfl1-14:2*nfu1+16)!output
       integer ibxxyy(2,                    2*nfl1-14:2*nfu1+16,2*nfl2-14:2*nfu2+16)!output
-      logical logrid_big(           nfl3:nfu3,2*nfl1-14:2*nfu1+16,2*nfl2-14:2*nfu2+16)! work array
+      logical(f_byte) logrid_big(           nfl3:nfu3,2*nfl1-14:2*nfu1+16,2*nfl2-14:2*nfu2+16)! work array
 
       ! i1,i2,i3 -> i2,i3,I1
       nt=(nfu2-nfl2+1)*(nfu3-nfl3+1)
@@ -1011,7 +1011,7 @@ module bounds
       implicit none
       integer ndat,nfl,nfu,l,i
       integer ib(2,ndat)! input
-      logical logrid(ndat,-14+2*nfl:2*nfu+16)! output
+      logical(f_byte) logrid(ndat,-14+2*nfl:2*nfu+16)! output
 
       logrid=.false.
 
@@ -1034,7 +1034,7 @@ module bounds
       integer i,i1
       integer ml1,mu1,ndat
       integer ib(2,ndat)
-      logical logrid(ml1:mu1,ndat)
+      logical(f_byte) logrid(ml1:mu1,ndat)
 
       !$omp parallel default(shared) private(i,i1)
       !$omp do
@@ -1161,7 +1161,7 @@ module bounds
       type(convolutions_bounds),intent(out):: cbounds
       integer, intent(in) :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
 
-      logical,allocatable,dimension(:,:,:) :: logrid
+      logical(f_byte),allocatable,dimension(:,:,:) :: logrid
       character(len=*), parameter :: subname='make_bounds_per'
       integer :: nseg_c
 
@@ -1213,7 +1213,7 @@ module bounds
       integer,intent(out):: ibxxyy_f(2,0:2*n1+1,0:2*n2+1)
 
       character(len=*), parameter :: subname=' make_all_ib'
-      logical,allocatable:: logrid_big(:)
+      logical(f_byte),allocatable:: logrid_big(:)
 
       logrid_big = f_malloc((2*n1+2)*(2*n2+2)*(2*n3+2),id='logrid_big')
 
@@ -1257,7 +1257,7 @@ module bounds
       integer,intent(out):: ibxy(2,nfl1:nfu1,nfl2:nfu2)
       integer,intent(out):: ibzzx(2,0:2*nfu3+1,nfl1:nfu1)
       integer,intent(out):: ibyyzz(2,0:2*n2+1,0:2*n3+1)
-      logical logrid_big(nfl3:nfu3,0:2*n1+1,0:2*n2+1)! work array
+      logical(f_byte) logrid_big(nfl3:nfu3,0:2*n1+1,0:2*n2+1)! work array
 
       ! I3,i1,i2 -> i1,i2,i3
       nt=(nfu1-nfl1+1)*(nfu2-nfl2+1)
@@ -1280,7 +1280,7 @@ module bounds
       implicit none
       integer ndat,l,i,n,ii
       integer ib(2,ndat)! input
-      logical logrid(0:2*n+1,ndat)! output
+      logical(f_byte) logrid(0:2*n+1,ndat)! output
 
       logrid=.false.
 
@@ -1301,7 +1301,7 @@ module bounds
       integer :: ibyz(  2,nfl2:nfu2,nfl3:nfu3)! input
       integer :: ibzxx( 2,          nfl3:nfu3,0:2*n1+1)!output
       integer :: ibxxyy(2,                    0:2*n1+1,0:2*n2+1)!output
-      logical :: logrid_big(        nfl3:nfu3,0:2*n1+1,0:2*n2+1)! work array
+      logical(f_byte) :: logrid_big(        nfl3:nfu3,0:2*n1+1,0:2*n2+1)! work array
 
       ! i1,i2,i3 -> i2,i3,I1
       nt=(nfu2-nfl2+1)*(nfu3-nfl3+1)
@@ -1324,7 +1324,7 @@ module bounds
       implicit none
       integer ndat,n,l,i,ii
       integer ib(2,ndat)! input
-      logical logrid(ndat,0:2*n+1)! output
+      logical(f_byte) logrid(ndat,0:2*n+1)! output
 
       logrid=.false.
 
@@ -1346,7 +1346,7 @@ module bounds
       integer, intent(in) :: n1,n2,n3
       integer, intent(in) :: mseg_f
       integer, dimension(2,mseg_f), intent(in) :: keyg_f
-      logical,intent(out),dimension(0:n1,0:n2,0:n3)::logrid
+      logical(f_byte),intent(out),dimension(0:n1,0:n2,0:n3)::logrid
       !local variables
       integer :: iseg,j0,j1,ii,i1,i2,i3,i0,i !n(c) jj
 
