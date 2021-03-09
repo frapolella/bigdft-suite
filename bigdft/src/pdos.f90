@@ -516,6 +516,7 @@ END SUBROUTINE mulliken_charge_population
 subroutine gaussian_pdos(iproc,nproc,dir_output,orbs,G,coeff,duals) !n(c) Gocc (arg:4)
    use module_base
    use module_types
+   use yaml_output
    implicit none
    integer, intent(in) :: iproc,nproc
    character(len=*), intent(in) :: dir_output
