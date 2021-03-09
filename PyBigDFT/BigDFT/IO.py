@@ -41,15 +41,19 @@ def _split_malformed_connection(conect):
         return [tmp1, tmp2]
 
 
-def read_pdb(ifile, include_chain=False, disable_warnings=False):
+def read_pdb(ifile, include_chain=False, disable_warnings=False,
+             ignore_connectivity=False, ignore_unit_cell=False):
     """
     Read a system from a PDB file.
 
     Args:
       ifile (TextIOBase): the file to read from.
       disable_warnings (bool): whether to print warnings about possible file
-        issues.
+          issues.
       include_chain (bool): include the chain id if True
+      ignore_connectivity (bool): if True do not store the information about
+          the connectivity matrix.
+      ignore_unit_cell (bool): assumes free boundary conditions if true.
 
     Warning:
        This will read in the connectivity information from the pdb as well.
@@ -88,7 +92,7 @@ def read_pdb(ifile, include_chain=False, disable_warnings=False):
                 # Build the lookup table
                 lookup[atid] = (fragid, len(sys[fragid]) - 1)
 
-            elif line[:6] == "CONECT":
+            elif line[:6] == "CONECT" and not ignore_connectivity:
                 found = True
                 split = _split_line(line, len(lookup))
                 (fragid, atnum) = lookup[int(split[1])]
@@ -103,7 +107,7 @@ def read_pdb(ifile, include_chain=False, disable_warnings=False):
 
                     sys.conmat[fragid][atnum][(fragid2, atnum2)] = 1.0
 
-            elif line[:6] == "CRYST1":
+            elif line[:6] == "CRYST1" and not ignore_unit_cell:
                 a = float(line[7:15])
                 b = float(line[16:24])
                 c = float(line[25:33])
@@ -119,6 +123,9 @@ def read_pdb(ifile, include_chain=False, disable_warnings=False):
 
         except IndexError:  # For shorter lines
             continue
+
+    if ignore_unit_cell:
+        sys.cell = UnitCell()
 
     if not found:
         sys.conmat = None

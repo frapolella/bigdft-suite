@@ -36,6 +36,7 @@ def load(archive, serialization_version=None, options={}):
     # arch.close()
     # load the data
     sys = BioSystem(join(tmpdir, 'posinp.pdb'), **options)
+    sys.set_archive_name(archive)
     sys.set_qm_run(join(tmpdir, 'log.yaml'))
     for version, attrs in BioSystemSerialization.cached_attributes.items():
         if serialization_version is not None:
@@ -100,14 +101,20 @@ class BioSystemSerialization():
                                  'pairwise_BO': 'bond_orders',
                                  'cached_refragment': '_cached_refragment'},
                          '1.1': {'interactions': 'interactions'},
+                         '1.2': {'fragment_quantities':
+                                 '_fragment_quantities'},
                          '2.0': {'atomic_purities': '_atomic_purities',
                                  'atomic_BO': 'atomic_bond_orders',
                                  'atomic_interactions': 'atomic_interactions',
                                  'cached_refragment': '_cached_refragment'}}
 
     def __init__(self, biosys, version=None):
-        self.files = {'posinp.pdb': biosys.structure_file_path,
-                      'log.yaml': biosys.logfile_path}
+        if hasattr(biosys, 'archive'):
+            self.files = {f: {'archive': biosys.archive, 'file': f}
+                          for f in ['posinp.pdb', 'log.yaml']}
+        else:
+            self.files = {'posinp.pdb': biosys.structure_file_path,
+                          'log.yaml': biosys.logfile_path}
 
         self.true_version = version if version is not None else self.version
 
@@ -129,26 +136,6 @@ class BioSystemSerialization():
 
         def if_system(sys):
             return sys.get_posinp()
-
-        # class NumpyEncoder(json.JSONEncoder):
-        #     """ Special json encoder for numpy types and System"""
-        #     def default(self, obj):
-        #         import numpy as np
-        #         import Systems
-        #         if isinstance(obj, (np.int_, np.intc, np.intp, np.int8,
-        #                             np.int16, np.int32, np.int64, np.uint8,
-        #                             np.uint16, np.uint32, np.uint64)):
-        #             return int(obj)
-        #         elif isinstance(obj, (np.float_, np.float16, np.float32,
-        #                               np.float64)):
-        #             return float(obj)
-        #         elif isinstance(obj, (np.ndarray,)):
-        #             return obj.tolist()
-        #         elif isinstance(obj, (set,)):
-        #             return list(obj)
-        #         elif isinstance(obj, (Systems.System,)):
-        #             return obj.get_posinp()
-        #         return json.JSONEncoder.default(self, obj)
 
         dictionaries = {}
         for version, attrs in self.cached_attributes.items():
@@ -313,13 +300,21 @@ def residue_to_chains(chdict, residues):
 
 def chains_to_sequences(chlett):
     from Bio.Seq import Seq
-    from Bio.Alphabet import ProteinAlphabet
+    try:
+        from Bio.Alphabet import ProteinAlphabet
+        noalph = False
+    except ImportError:
+        noalph = True
     seqs = []
     chains_to_residues = []
     for ch in sorted(chlett.keys()):
         chain = chlett[ch]
         strseq = ''.join([chain[i+1][0] for i in range(len(chain))])
-        seqs.append(Sequence(Seq(strseq, alphabet=ProteinAlphabet)))
+        if noalph:
+            seq = Sequence(Seq(strseq))
+        else:
+            seq = Sequence(Seq(strseq, alphabet=ProteinAlphabet))
+        seqs.append(seq)
         chains_to_residues.append([chain[i+1][1] for i in range(len(chain))])
     return seqs, chains_to_residues
 
@@ -491,7 +486,7 @@ class Graph():
             fig, axs = plt.subplots(1, 1, figsize=(18, 12))
 
         # Handle kwargs
-        args = {"labels": self.labels, "node_size": 800,
+        args = {"node_size": 800,  # "labels": self.labels,
                 "font_size": 10, "font_family": 'serif', "linewidths": 4,
                 "font_weight": 'bold', "alpha": 0.95,
                 "ax": axs, "edge_color": 'k'}
@@ -529,7 +524,7 @@ class Graph():
                                                          self.labels[node])
         for col, colorgroup in colorgroups.items():
             nx.draw_networkx_labels(self.nw, layout, labels=colorgroup,
-                                    font_color=col)
+                                    font_color=col, **args)
 
         if edge_labels is not None:
             nx.draw_networkx_edge_labels(self.nw, layout,
@@ -687,9 +682,11 @@ class BioSystem(System):
         structure (Bio.Structure): a system structure that is meant to replace
             the one genrated by the file parser. Useful for corrupted pdb
             files. To be used with `sequence from_fragments`
+        **kwargs: other arguments to be passed to `py:func:~BigDFT.IO.read_pdb`
     """
     def __init__(self, filename, sys=None, structure=None,
-                 sequence_from_fragments=False, disable_warnings=False):
+                 sequence_from_fragments=False, disable_warnings=False,
+                 **kwargs):
         from BigDFT.IO import read_pdb
         from os import path
         import warnings
@@ -709,7 +706,7 @@ class BioSystem(System):
         if sys is None:
             # read pdb from the custom routine
             with open(filename) as ifile:
-                sys = read_pdb(ifile)
+                sys = read_pdb(ifile, **kwargs)
             # reorganize the fragmentation
             newsys = biosystem_fragmentation(sys, self.structure)
         else:
@@ -760,6 +757,20 @@ class BioSystem(System):
         self.unmatched_fragments = [frag for frag, lett in zip(
             self.fragment_names, self.fragment_letters) if lett == 'X' or
             lett == 'None' or lett is None]
+        # : quantities of the fragments
+        self._fragment_quantities = {}
+
+    def set_archive_name(self, archive):
+        """Original archive name.
+
+        Set the name of the original archive from which this biosystem comes
+        from.
+
+        Args:
+             archive (str): archive name
+        """
+        from os import path
+        self.archive = path.abspath(archive)
 
     def set_qm_run(self, log):
         """
@@ -1037,6 +1048,27 @@ class BioSystem(System):
                                  self.atomic_lookup)
         return self._interactions
 
+    def set_fragment_quantities(self, name, data):
+        """Set fragment quantities to the system.
+
+        Include in the biosystem a set of fragment quantities that are
+        associated to the fragments. Such quantities can then be retrieved
+        by the `fragment_values` method.
+
+        Args:
+            name (str): the name of the quantities to invoke
+            data (list, dict): if a list, the quantities in order of
+                `fragment_names`, otherwise a dictionary containing the
+                 per-fragment information
+        """
+        self._fragment_quantities[name] = {}
+        if isinstance(data, dict):
+            for frag in data:
+                self._fragment_quantities[name][frag] = data[frag]
+        else:
+            for frag, dt in zip(self.fragment_names, data):
+                self._fragment_quantities[name][frag] = dt
+
     def fragment_distances(self, target_fragments):
         """
         Calculate the distance between each of the fragment and
@@ -1265,30 +1297,31 @@ class BioSystem(System):
                   for name, fc in colord.items()}
         return cd
 
-    def refragmentation_colordict(self, refrag_keys):
+    def refragmentation_colordict(self, refrag_keys, **kwargs):
         """
         Define a colordict that associates the fragment which go together
         with the same color and put to white all the previously pure fragments.
 
         Args:
            refrag_keys (list): Keys of the refragmented system
+           **kwargs: keyword arguments of the initial colordict
 
         Returns:
            dict: the dictionary of the colors (equal color means same fragment)
         """
-        colordict = self.colordict()
+        # colordict = self.colordict(**kwargs)
         rekeys = {}
         for frag in refrag_keys:
             # if isinstance(frag, tuple):
             if '+' in frag:
                 allfrags = frag.split('+')
-                recolor = colordict[allfrags[0]]
+                # recolor = colordict[allfrags[0]]
                 rekeys[allfrags[0]] = []
                 for refrag in allfrags[1:]:
-                    colordict[refrag] = recolor
+                    # colordict[refrag] = recolor
                     rekeys[allfrags[0]].append(refrag)
-            else:
-                colordict[frag] = 'white'
+            # else:
+            #     colordict[frag] = 'white'
         cc = self.colordict(keys=rekeys.keys())
         for leadfrag in rekeys:
             for refrag in rekeys[leadfrag]:
@@ -1443,10 +1476,19 @@ class BioSystem(System):
         """
         from BigDFT.Systems import FragmentView
         from numpy.linalg import norm
+        from numpy import array
         if criteria is None:
             return None
         field_vals = None
-        if criteria == 'charge':
+        if criteria in self._fragment_quantities:
+            vals = array([self._fragment_quantities[criteria][frag]
+                          for frag in self.fragment_names])
+            if view is None:
+                field_vals = vals
+            else:
+                field_vals = _aggregate_values(self.fragment_names,
+                                               vals, view)
+        elif criteria == 'charge':
             if view is None:
                 field_vals = self.fragment_charges
             else:
@@ -1585,10 +1627,9 @@ class BioSystem(System):
         if closed_shell:
             nelec = float(sum(f.nel for f in self.values()))
             total_elec = round(nelec - charge)
-            if int(total_elec/2)*2 != int(total_elec) and closed_shell:
-                return int(charge+0.5)
-        else:
-            return round(charge) if closed_shell else charge
+            if int(total_elec/2)*2 != int(total_elec):
+                charge += 0.5
+        return round(charge) if closed_shell else charge
 
     def override_fragment_association(self, fragment_names, new_names=None):
         """

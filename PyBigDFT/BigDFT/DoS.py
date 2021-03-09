@@ -58,9 +58,12 @@ class DiracSuperposition():
             wgts (list): array of further weights to be applied, if needed
 
         Returns:
-            tuple: x,y numpy arrays of the curve in the specified range.
+            collections.NamedTuple: x,y numpy arrays of the curve in the
+                specified range.
         """
         from numpy import ones
+        from collections import namedtuple
+        Curve = namedtuple('DoSCurve', 'x y')
         dos_g = 0.0
         idos = 0
         for norm, dos in zip(self.norm, self.dos):
@@ -71,7 +74,7 @@ class DiracSuperposition():
                 norms = ones(len(dos))*norm
             kptcurve = self.peaks(xs, dos, norms, sigma)
             dos_g += kptcurve
-        return xs, dos_g
+        return Curve(x=xs, y=dos_g)
 
     def peak(self, omega, e, sigma):
         """
@@ -342,7 +345,9 @@ class DoS():
 
         Returns:
             collections.OrderedDict: a dicitonary of a `label: (x,y)` items,
-                where x,y are the data to be plotted.
+                where x,y are the data to be plotted. (x,y) is a
+                `py:class:~collections.namedtuple` class instance,
+                as returned from `DiracSuperposition`.
         """
         from collections import OrderedDict
         if range is None:
@@ -395,7 +400,7 @@ class DoS():
             allcv.append(y)
         buf = ''
         for i, e in enumerate(xrg):
-            buf += str(e) + ' '.join(map(str, [d[i] for d in allcv]))
+            buf += str(e) + ' ' + ' '.join(map(str, [d[i] for d in allcv]))
             buf += '\n'
         return buf
 

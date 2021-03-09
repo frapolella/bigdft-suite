@@ -505,10 +505,10 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      end if
 
      ! LR: only allocate if we have enough memory to keep all 3 allocated all the time
-     ! first step: eliminate only S^-1 
+     ! first step: eliminate only S^-1
      do i=1,size(tmb%linmat%ovrlppowers_)
         tmb%linmat%ovrlppowers_(i) = matrices_null()
-        if (in%store_overlap_matrices) then 
+        if (in%store_overlap_matrices) then
             tmb%linmat%ovrlppowers_(i)%matrix_compr = &
                 sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(i)%matrix_compr')
         end if
@@ -1361,7 +1361,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
            VTwfn%orbs%norb=0
            VTwfn%orbs%norbp=0
         end if
-        call local_analysis(iproc,nproc,KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
+        call local_analysis(iproc,nproc,trim(in%dir_output),KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
              atoms,rxyz,KSwfn%Lzd%Glr,KSwfn%orbs,VTwfn%orbs,KSwfn%psi,VTwfn%psi)
      else if (optLoop%itrpmax /= 1 .and. get_verbose_level() >= 2) then
         ! Do a full DOS calculation.

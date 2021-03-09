@@ -251,6 +251,20 @@ class System(MutableMapping):
             positions += frag.serialize(name=key, units=units)
         return positions
 
+    def subsystem(self, fragments):
+        """Extract a subsystem.
+
+        Create a subsystem from a collection of fragments.
+
+        Args:
+            fragments (list): the list of the original fragments which have
+                to be inserted in the new system
+        Returns:
+            System: a new System class instance. The reference fragments are
+                shallow-copied.
+        """
+        return System({frag: self[frag] for frag in fragments})
+
     @property
     def df(self):
         if not hasattr(self, '_df'):
@@ -710,7 +724,6 @@ def _forces_dict(syms, fcs):
     return fd
 
 
-
 def validate_dataframe_representation(sys, df):
     """
     Control if the units of the positions in the dataframe are in Bohr.
@@ -898,6 +911,32 @@ def system_from_log(log, fragmentation=None):
         for fragid in frag_dict:
             frag_system[fragid] = Fragment(frag_dict[fragid])
         return frag_system
+
+
+def system_from_df(df):
+    """System instance from system dataframe.
+
+    Returns a System from a dataframe. Useful to reconstruct a
+    dataframe-serialized system in case one needs to extract quantities of
+    relevance.
+
+    Args:
+        df (pandas.DataFrame): the System Dataframe as returned usually from
+            `py:func:System.df` property.
+
+    Returns:
+        System: the instance derived from the dataframe.
+    """
+    from BigDFT.Systems import System
+    from BigDFT.Fragments import Fragment
+    from BigDFT.Atoms import Atom
+    dft = df.transpose()
+    sys = System()
+    for at in dft:
+        atdict = dft[at].to_dict()
+        frag = atdict.pop('frag')
+        sys.setdefault(frag, Fragment()).append(Atom(atdict))
+    return sys
 
 
 def plot_fragment_information(axs, datadict, colordict=None):

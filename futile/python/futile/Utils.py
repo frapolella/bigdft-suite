@@ -676,9 +676,19 @@ def create_tarball(filename, files, objects={}):
     extension = splitext(filename)[-1].lstrip('.')
     arch = tarfile.open(filename, mode='w:'+extension)
     isdict = isinstance(files, dict)
+    oldtars = {}
     for arcname in files:
+        if isinstance(files[arcname], dict):
+            oldtars.setdefault(files[arcname]['archive'], []).append(
+                files[arcname]['file'])
+            continue
         name = files[arcname] if isdict else arcname
         arch.add(name=name, arcname=arcname)
+    for oldtar in oldtars:
+        oldarch = tarfile.open(oldtar)
+        for member in oldarch.getmembers():
+            if member.name in oldtars[oldtar]:
+                arch.addfile(member, oldarch.extractfile(member.name))
     for arcname, string in objects.items():
         tarinfo = tarfile.TarInfo(arcname)
         tarinfo.size = len(string.getvalue())
