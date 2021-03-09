@@ -241,6 +241,7 @@ module communications_init
       call f_free(weightppp_f)
       if (extra_timing) call cpu_time(tr0)
       call get_switch_indices(iproc, nproc, orbs, lzd, nspin, &
+           collcom%nptsp_c, collcom%nptsp_f, collcom%norb_per_gridpoint_c, collcom%norb_per_gridpoint_f, &
            collcom%ndimpsi_c, collcom%ndimpsi_f, istartend_c, istartend_f, &
            istartp_seg_c, iendp_seg_c, istartp_seg_f, iendp_seg_f, &
            collcom%nsendcounts_c, collcom%nsenddspls_c, collcom%ndimind_c, collcom%nrecvcounts_c, collcom%nrecvdspls_c, &
