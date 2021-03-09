@@ -623,7 +623,7 @@ subroutine gaussian_pdos(iproc,nproc,dir_output,orbs,G,coeff,duals,) !n(c) Gocc 
    !      end if
    !   end do
    !   call yaml_sequence_close()
-   ! end if
+   end if
 
    call f_free(pdos)
 
