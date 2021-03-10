@@ -462,8 +462,10 @@ NLCC: &NLCCs
  Total electronic charge: 1.2e-11
  norm(P): 4.e-9
  GPa: 4.5e-11
+ Keys to ignore:
+   - inputpsiid
 
-NLCC: &NLCCsnew
+NLCC_new: &NLCCsnew
  EH: 5.1e-10
  EXC: 4.7e-9
  Ekin: 1.3e-9
@@ -481,6 +483,8 @@ NLCC: &NLCCsnew
  Exc(rhoc): 3.8e-9
  norm(P): 7
  GPa: 1.6e-10
+ Keys to ignore:
+   - inputpsiid
 
 #deepcopy of the above defined cases
 NLCC_free-O2: *NLCCs
