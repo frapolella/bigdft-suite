@@ -526,7 +526,6 @@ subroutine gaussian_pdos(iproc,nproc,dir_output,orbs,G,coeff,duals) !n(c) Gocc (
    real(wp), dimension(G%ncoeff,orbs%norbp), intent(in) :: coeff,duals
    !local variables
    character(len=*), parameter :: subname='gaussian_pdos'
-   character(len=1024) :: filename
    integer :: icoeff,ierr,iorb,ikpt !n(c) ispin
    integer :: jproc,iunit!,nspin
    real(wp) :: rsum,tnorm
@@ -590,7 +589,7 @@ subroutine gaussian_pdos(iproc,nproc,dir_output,orbs,G,coeff,duals) !n(c) Gocc (
       !    pdos(G%ncoeff+1,iorb)=tnorm-rsum*tnorm/real(G%ncoeff,wp)
       ! end do
       call yaml_map('PDos file',dir_output//'pdos.dat')
-      call f_savetxt(file=trim(filename),data=pdos)
+      call f_savetxt(file=dir_output//'pdos.dat',data=pdos)
       ! call yaml_sequence_open('PDos files',advance='no')
    !    !first spin up, then spin down
    !    if (orbs%nspin == 2) then
