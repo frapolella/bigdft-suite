@@ -70,6 +70,8 @@ module f_precisions
       real(f_double), intent(in) :: a, b
       real(f_double), intent(in), optional :: tol
       logical :: yes
+      !local variables
+      real(f_double) :: tl
 
       tl=epsilon(a)
       if (present(tol)) tl=tol
@@ -83,6 +85,8 @@ module f_precisions
       real(f_double), intent(in) :: a, b
       real(f_double), intent(in), optional :: tol
       logical :: yes
+      !local variables
+      real(f_double) :: tl
 
       tl=epsilon(a)
       if (present(tol)) tl=tol
