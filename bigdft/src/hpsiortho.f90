@@ -1623,6 +1623,7 @@ subroutine hpsitopsi(iproc,nproc,iter,idsx,wfn,&
    use yaml_output
    use communications, only: transpose_v, untranspose_v
    use public_enums, only: PSPCODE_PAW
+   use diis_sd_optimization, only: diis_or_sd
    implicit none
    !Arguments
    integer, intent(in) :: iproc,nproc,idsx,iter

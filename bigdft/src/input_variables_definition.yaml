@@ -1203,6 +1203,14 @@
        The DIIS multiplier used for preconditioning the wavefunctions at constant potential.
      RANGE: [0., 10.]
      default: 2.
+   diis_sd_switch_tolerance:
+     COMMENT: Tolerance to switch between the Steppest Descent and the DIIS
+     DESCRIPTION: |
+       With this parameter we can tailor the behaviour of the SCF optimization cycle between
+       DIIS and Steepest Descent. When the energy increases (up to such tolerance),
+       the code switches between the different algorithms.
+     RANGE: [0., .inf]
+     default: 0
 
 #Self-Interaction Correction
  sic:

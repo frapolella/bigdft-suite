@@ -21,19 +21,9 @@ def load(archive, serialization_version=None, options={}):
     """
     from futile.Utils import unpack_tarball
     from shutil import rmtree
-    from os.path import join  # ,basename
-    # import tempfile
-    # import tarfile
-    # import yaml
+    from os.path import join
     import json
     tmpdir, files = unpack_tarball(archive, tmpdir_prefix='tmp_BioQM_archive_')
-    # # creates the directory
-    # tmpdir = tempfile.mkdtemp(prefix='tmp_BioQM_archive_' +
-    #                           basename(archive) + '_')
-    # # extract the archive
-    # arch = tarfile.open(archive)
-    # arch.extractall(path=tmpdir)
-    # arch.close()
     # load the data
     sys = BioSystem(join(tmpdir, 'posinp.pdb'), **options)
     sys.set_archive_name(archive)
@@ -1906,7 +1896,10 @@ class BioSystemPopulation(BioSystem):
            be evaluated without considering the representative
        fragment_values (list): list of the internal fragment values that can
            be found inside each of the system. Can be left as an empty list
-           to delegate  all the evaluation to the populations.
+           to delegate all the evaluation to the populations.
+       fragment_interactions (list): list of the attributes which correspond
+           to the quantities which are associated to inter-fragment
+           interactions.
        to_evaluate(dict) : dictionary of functions to be employed to
            evaluate at the creation of a population.
            They must provide a quantity that is related to a system.
@@ -1930,11 +1923,12 @@ class BioSystemPopulation(BioSystem):
                  exclude_representative=False,
                  chessboard_cutoffs=[0.05, 0.045, 0.04, 0.035, 0.03, 0.025],
                  initial_view=None,
+                 fragment_interactions=['bond_orders', 'interactions',
+                                        'electrostatic_interactions'],
                  **kwargs):
         from BigDFT.Stats import Population
         self.populations_items = fragment_values
-        self.dataframe_populations = ['bond_orders', 'interactions',
-                                      'electrostatic_interactions']
+        self.dataframe_populations = fragment_interactions
         self.populations = {key: Population(labels=self.fragment_names)
                             for key in self.populations_items +
                             self.dataframe_populations}

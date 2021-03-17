@@ -15,7 +15,7 @@ module f_precisions
 
   !for reals and complex, to be verified if supported
   integer, parameter :: f_simple = selected_real_kind(6, 37) !simple precision specification, to be used for real variables
-  integer, parameter :: f_double = selected_real_kind(15, 307) !double precision for real 
+  integer, parameter :: f_double = selected_real_kind(15, 307) !double precision for real
   integer, parameter :: f_quadruple = selected_real_kind(33, 4931) !parameter indicating the quadrupole precision, if supported by the fortran processor
 
   !for integers to be verified if they are supported, especially long
@@ -62,8 +62,37 @@ module f_precisions
   end interface f_sizeof
 
   private :: set_d,set_i,set_li,sizeof_r,sizeof_d,sizeof_i,sizeof_l,sizeof_li
-  
+
   contains
+
+    elemental pure function gt_with_tol(a,b, tol) result(yes)
+      implicit none
+      real(f_double), intent(in) :: a, b
+      real(f_double), intent(in), optional :: tol
+      logical :: yes
+
+      tl=epsilon(a)
+      if (present(tol)) tl=tol
+
+      yes = a - b > tol
+
+    end function
+
+    elemental pure function eq_with_tol(a,b, tol) result(yes)
+      implicit none
+      real(f_double), intent(in) :: a, b
+      real(f_double), intent(in), optional :: tol
+      logical :: yes
+
+      tl=epsilon(a)
+      if (present(tol)) tl=tol
+
+      yes = abs(a - b) < tol
+
+    end function
+
+
+
 
     !> safe conversion from double to simple, avoid overflow and underflows
     elemental pure function f_simplify(d) result(r)
@@ -121,7 +150,7 @@ module f_precisions
       a(1)=av
       k=int(f_loc(a(2))-f_loc(a(1)))
     end function sizeof_li
-    
+
     function sizeof_l(av) result(k)
       implicit none
       logical, intent(in) :: av
