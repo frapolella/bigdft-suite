@@ -55,7 +55,7 @@ def _version_is_compatible(desired_version, present_version):
     return not not_ok
 
 
-def serialize_biosystem(archive, posinp, logfile, version=None):
+def serialize_biosystem(archive, posinp, logfile, version=None, **kwargs):
     """
     Serialize the biosystem associated to the provided files
 
@@ -64,8 +64,9 @@ def serialize_biosystem(archive, posinp, logfile, version=None):
        posinp (path): pdbfile of the structure
        logfile (path): logfile of the structure
        version(str): version of the serialization
+       ** kwargs: Arguments to be passed to BioSystem instantiation
     """
-    system = BioSystem(posinp)
+    system = BioSystem(posinp, **kwargs)
     system.set_qm_run(logfile)
     if version is not None and _version_is_compatible('2.0', version):
         system.refragment(0.05)  # to create the atomic purities
@@ -1364,7 +1365,7 @@ class BioSystem(System):
             colord = colordict
         return colord
 
-    def labeldict(self, labels={}, shift={}, mappable=None, fmt=None,
+    def labeldict(self, labels={}, shift={}, mappable=None, fmt=['num'],
                   view=None, joinchar='+'):
         """Label the fragments with a recognizable string.
 

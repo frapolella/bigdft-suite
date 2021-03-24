@@ -340,6 +340,8 @@ class Logfile():
         member = kwargs.get("member")
         label = kwargs.get("label")
         dictionary = kwargs.get("dictionary")
+        if arch is not None:
+            self.archive_path
         if arch:
             # An archive is detected
             import tarfile
@@ -795,9 +797,9 @@ class Energies():
 
 
 if __name__ == "__main__":
-    # Create a logfile: should give an error
+    #  Create a logfile: should give an error
     # (ValueError: No log information provided.)
-    from sys import argv # we should use argparse
+    from sys import argv  # we should use argparse
     name = argv[1]
     exclude = argv[2:]
     lf = Logfile(name).create_tar(name+'.tar.gz', exclude=exclude)
