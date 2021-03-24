@@ -77,28 +77,40 @@ def read_polaris_pdb(pdbfile, chain_as_letter=False, slefile=None):
     from BigDFT.Fragments import Fragment
     from BigDFT.Systems import System, GetFragId
     from BigDFT.Atoms import Atom
+    from BigDFT.UnitCells import UnitCell
+    from warnings import warn
     sys = System()
+    sys.cell = UnitCell()
     units = 'angstroem'
+    failed_parsing = []
     with open(pdbfile) as ifile:
             for line in ifile:
                 if 'ATOM' not in line:
                     continue
                 atomline = line.split()
-                if chain_as_letter:
-                    iat, name, frag, lett, ifrag, x, y, z, sn = atomline[1:10]
-                    chain = lett
-                    segname = sn
-                else:
-                    iat, name, frag, ifrag, x, y, z, chlett = atomline[1:9]
-                    chain = chlett[2]
-                    segname = chlett
-                atdict = {str(name[:1]): map(float, [x, y, z]),
+                try:
+                    if chain_as_letter:
+                        iat, name, frag, lett, ifrag, x, y, z, sn = \
+                            atomline[1:10]
+                        chain = lett
+                        segname = sn
+                    else:
+                        iat, name, frag, ifrag, x, y, z, chlett = atomline[1:9]
+                        chain = chlett[2]
+                        segname = chlett
+                except Exception as e:
+                    failed_parsing.append(line)
+                    continue
+                atdict = {str(name[:1]): list(map(float, [x, y, z])),
                           'frag': [chain+'-'+frag, int(ifrag)], 'name': name,
                           'iat': int(iat), 'segname': segname}
                 fragid = GetFragId(atdict, iat)
-                if fragid not in sys:
-                    sys[fragid] = Fragment()
-                sys[fragid].append(Atom(atdict, units=units))
+                sys.setdefault(fragid, Fragment()).append(Atom(atdict,
+                                                               units=units))
+    if len(failed_parsing) > 0:
+        warn("The lines below have not been correctly parsed: " + '\n'.join(
+             failed_parsing), UserWarning)
+
     if slefile is None:
         return sys
     attributes = read_polaris_sle(slefile)
@@ -126,7 +138,7 @@ def split_pdb_trajectory(directory, filename, prefix):
             file exists
         filename (str): the trajectory file name
         prefix (str): the name to be provided to the resulting files.
-           Files are numbered by prefix_0,_1, etc.
+           Files are numbered by `prefix`0,1, etc.
 
     Returns:
         list: list of the files created, including the directory
@@ -148,7 +160,24 @@ def split_pdb_trajectory(directory, filename, prefix):
     return files_to_treat
 
 
-def convert_pdb(filein, fileout, **kwargs):
+def calculate_fragment_charge(cion):
+    """Charge of the counter ions of the fragment.
+
+    Args:
+        cion (~BigDFT.Fragments.Fragment) the counter_ion fragment.
+
+    Returns:
+        int: the charge to be applied once this fragment removed.
+    """
+
+    counter_ions = {'CL': -1, 'NA': 1}
+    chg = 0
+    for at in cion:
+        chg += counter_ions.get(at['name'].upper(), 0)
+    return -chg
+
+
+def convert_pdb(filein, fileout, counter_ion_frag='O-ION:999', **kwargs):
     """
     Call the `func:read_polaris_pdb` function to convert the system, and verify
     that the converted filename is giving the same system.
@@ -156,14 +185,16 @@ def convert_pdb(filein, fileout, **kwargs):
     Args:
         filein (str): input file path
         fileout (str): output file path. Can be identical to filein
+        counter_ion_frag (str): name of the counter ion fragment
         **kwargs: arguments to be passed to `func:read_polaris_pdb`
 
     Returns:
-        tuple: the systems read from filein and fileout, respectively
+        int: the charge of the system with the counterion removed
     """
-    from BigDFT.IO import read_pdb, write_pdb
-    sys1 = read_polaris_pdb(filein, **kwargs)
-    write_pdb(sys1, open(fileout, 'w'))
-    # Verify
-    sys2 = read_pdb(open(fileout))
-    return sys1, sys2
+    from BigDFT.IO import write_pdb
+    sys = read_polaris_pdb(filein, **kwargs)
+    charge = calculate_fragment_charge(sys.pop(counter_ion_frag))
+    ofile = open(fileout, 'w')
+    write_pdb(system=sys, ofile=ofile)
+    ofile.close()
+    return charge

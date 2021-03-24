@@ -12,6 +12,7 @@ subroutine kswfn_free_scf_data(KSwfn, freePsit)
   use module_base
   use module_types
   use memory_profiling
+  use diis_sd_optimization, only: deallocate_diis_objects
   implicit none
   !Arguments
   type(DFT_wavefunction), intent(inout) :: KSwfn

@@ -22,6 +22,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    use yaml_output
    use communications, only: transpose_v, untranspose_v
    use rhopotential, only: full_local_potential
+   use diis_sd_optimization
    implicit none
    !Arguments
    integer, intent(in) :: iproc,nproc,nvirt
@@ -212,7 +213,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    !the allocation with npsidim is not necessary here since DIIS arrays
    !are always calculated in the transpsed form
    call allocate_diis_objects(in%idsx,in%alphadiis,sum(VTwfn%comms%ncntt(0:nproc-1)),&
-      &   VTwfn%orbs%nkptsp,VTwfn%orbs%nspinor,VTwfn%diis)
+      &   VTwfn%orbs%nkptsp,VTwfn%orbs%nspinor,in%diis_sd_switch_tolerance,VTwfn%diis)
    !print *,'check',in%idsx,sum(VTwfn%comms%ncntt(0:nproc-1)),VTwfn%orbs%nkptsp
 
    energs%eKS=1.d10
@@ -955,7 +956,7 @@ subroutine davidson(iproc,nproc,in,at,&
             ispsi=ispsi+nvctrp*orbsv%norb*orbsv%nspinor
          end do
       end if
-      
+
       if(nproc > 1)then
          !sum up the contributions of nproc sets with nvctrp wavelet coefficients each
          call fmpi_allreduce(e(1,1,2),orbsv%norb*orbsv%nkpts,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
@@ -1268,10 +1269,10 @@ subroutine davidson(iproc,nproc,in,at,&
      if (GPU%OCLconv) then
         call free_gpu_OCL(GPU,orbsv,in%nspin)
      end if
-     
+
      !calculate gap
      call calculate_HOMO_LUMO_gap(iproc,orbs,orbsv)
-     
+
      !write the results on the screen
      call write_eigen_objects(iproc,occorbs,nspin,nvirt,in%nplot,&
           Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),at,rxyz,Lzd%Glr,&
@@ -2220,13 +2221,13 @@ subroutine evaluate_completeness_relation(ob_occ,ob_virt,ob_prime,hpsiprime,h2ps
   end do
   if (bigdft_mpi%nproc >1) &
        call fmpi_allreduce(mat,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
-  !substract the projector |psi'_j> -= sum_i |psi_i><psi_i|psi'_j>  
+  !substract the projector |psi'_j> -= sum_i |psi_i><psi_i|psi'_j>
   call subspace_iterator_zip(ob_prime,ob_occ,ssp,sso)
   do while(subspace_next(ssp))
      mat_ptr=>ob_ss_matrix_map(mat,ssp)
      if (bigdft_mpi%iproc == 0) call yaml_map('<psi_i|psi_j>'+spinstr(ssp%ispin,ssp%ob%orbs%nspin),&
           reshape(mat_ptr,[ssp%norb,ssp%norb]),fmt=fmt)
-     
+
      call subspace_update(ssp%ncplx,ssp%nvctr,ssp%norb,&
           ssp%phi_wvl,mat_ptr,sso%phi_wvl)
 
@@ -2245,7 +2246,7 @@ subroutine evaluate_completeness_relation(ob_occ,ob_virt,ob_prime,hpsiprime,h2ps
 !!$  end do
   if (bigdft_mpi%nproc >1) call fmpi_allreduce(mat,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
 
-  !now verify if the orbital differences can be expressed in the 
+  !now verify if the orbital differences can be expressed in the
   !basis of the virtual states of the unperturbed hamiltonian
   call subspace_iterator_zip(ob_prime,ob_virt,ssp,ssv)
   svp=f_malloc(ssp%matrix_zip_size) !to be used for the combined scalar product
@@ -2359,6 +2360,6 @@ subroutine evaluate_completeness_relation(ob_occ,ob_virt,ob_prime,hpsiprime,h2ps
          spinstr='-dw'
       end if
     end function spinstr
-      
+
 
 end subroutine evaluate_completeness_relation

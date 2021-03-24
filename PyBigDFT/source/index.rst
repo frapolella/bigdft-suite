@@ -35,6 +35,9 @@ Analysis of Logfiles and Ground-state related properties
 
 .. toctree:: BigDFT.Logfiles
 
+.. toctree:: DoS
+
+
 Processing of Fragment-related quantities
 
 .. toctree:: BigDFT.Systems

@@ -505,10 +505,10 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      end if
 
      ! LR: only allocate if we have enough memory to keep all 3 allocated all the time
-     ! first step: eliminate only S^-1 
+     ! first step: eliminate only S^-1
      do i=1,size(tmb%linmat%ovrlppowers_)
         tmb%linmat%ovrlppowers_(i) = matrices_null()
-        if (in%store_overlap_matrices) then 
+        if (in%store_overlap_matrices) then
             tmb%linmat%ovrlppowers_(i)%matrix_compr = &
                 sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(i)%matrix_compr')
         end if
@@ -1361,7 +1361,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
            VTwfn%orbs%norb=0
            VTwfn%orbs%norbp=0
         end if
-        call local_analysis(iproc,nproc,KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
+        call local_analysis(iproc,nproc,trim(in%dir_output),KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
              atoms,rxyz,KSwfn%Lzd%Glr,KSwfn%orbs,VTwfn%orbs,KSwfn%psi,VTwfn%psi)
      else if (optLoop%itrpmax /= 1 .and. get_verbose_level() >= 2) then
         ! Do a full DOS calculation.
@@ -1593,6 +1593,7 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
   use module_xc, only: XC_NO_HARTREE
   use yaml_output
   use public_enums
+  use diis_sd_optimization
   implicit none
   real(dp), dimension(6), intent(out) :: xcstr
   integer, intent(in) :: iproc, nproc, idsx
@@ -1625,7 +1626,7 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
 
   ! allocate arrays necessary for DIIS convergence acceleration
   call allocate_diis_objects(idsx,in%alphadiis,sum(KSwfn%comms%ncntt(0:nproc-1)),&
-       KSwfn%orbs%nkptsp,KSwfn%orbs%nspinor,KSwfn%diis)
+       KSwfn%orbs%nkptsp,KSwfn%orbs%nspinor,in%diis_sd_switch_tolerance,KSwfn%diis)
 
   !number of switching betweed DIIS and SD during self-consistent loop
   ndiis_sd_sw=0

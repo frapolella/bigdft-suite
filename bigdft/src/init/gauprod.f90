@@ -5,7 +5,7 @@
 !!    This file is distributed under the terms of the
 !!    GNU General Public License, see ~/COPYING file
 !!    or http://www.gnu.org/copyleft/gpl.txt .
-!!    For the list of contributors, see ~/AUTHORS 
+!!    For the list of contributors, see ~/AUTHORS
 
 
 !> Restart from gaussian functions
@@ -26,7 +26,7 @@ subroutine restart_from_gaussians(iproc,nproc,orbs,Lzd,hx,hy,hz,psi,G,coeffs)
 
   !the atomic positions corresponds to the new values
   !calculate the dual coefficients with the new positions
-  
+
   !call gaussian_orthogonality(iproc,nproc,norb,norbp,G,coeffs)
 
   call dual_gaussian_coefficients(Lzd%Glr%mesh,orbs%norbp,G,coeffs)
@@ -60,7 +60,7 @@ subroutine read_gaussian_information(orbs,G,coeffs,filename, opt_fillrxyz)
   real(gp) :: rx,ry
   real(gp), dimension(4) :: coeff
   logical fillrxyz
-  
+
 
 
   if (present(opt_fillrxyz)) then
@@ -72,7 +72,7 @@ subroutine read_gaussian_information(orbs,G,coeffs,filename, opt_fillrxyz)
   !read the information from a file
   inquire(file=filename,exist=exists)
   if (.not. exists) then
-     !if (iproc == 0) 
+     !if (iproc == 0)
            write(*,'(1x,3a)')&
           'ERROR: The gaussian wavefunctions file "',trim(filename),'" is lacking, exiting...'
      stop
@@ -89,7 +89,7 @@ subroutine read_gaussian_information(orbs,G,coeffs,filename, opt_fillrxyz)
   G%psiat = f_malloc_ptr((/ G%ncplx, G%nexpo /),id='G%psiat')
 
   coeffs = f_malloc_ptr((/ G%ncoeff, orbs%norbp*orbs%nspinor /),id='coeffs')
-  
+
   if(fillrxyz) then
 
      G%rxyz  = f_malloc_ptr((/ 3, G%nat /),id='G%rxyz ')
@@ -119,7 +119,7 @@ subroutine read_gaussian_information(orbs,G,coeffs,filename, opt_fillrxyz)
      end do
   end do
   close(99)
- 
+
 END SUBROUTINE read_gaussian_information
 
 
@@ -145,7 +145,7 @@ subroutine write_gaussian_information(iproc,nproc,orbs,G,coeffs,filename)
 
   if (nproc > 1) then
      gatherarr = f_malloc((/ 0.to.nproc-1, 1.to.2 /),id='gatherarr')
-     
+
      norb_tot=0
      gatherarr(0,1)=G%ncoeff*orbs%norb_par(0,0)*orbs%nspinor
      gatherarr(0,2)=G%ncoeff*norb_tot*orbs%nspinor
@@ -188,7 +188,7 @@ subroutine write_gaussian_information(iproc,nproc,orbs,G,coeffs,filename)
   end if
 
   call f_free(gaupsi)
-  
+
 END SUBROUTINE write_gaussian_information
 
 
@@ -228,7 +228,7 @@ subroutine gaussian_pswf_basis(ng,enlargerprb,iproc,nspin,at,rxyz,G,Gocc, gaenes
   integer, dimension(:,:), allocatable :: norbsc_arr
   real(gp), dimension(:), allocatable :: psiatn,locrad
   real(gp), dimension(:,:), allocatable :: xpt
-  real(gp), dimension(:,:,:), allocatable :: psiat  
+  real(gp), dimension(:,:,:), allocatable :: psiat
 
   !! auxiliary variables used when creating optional arrays for PPD
   real(gp)  :: gaenes_aux(nmax_occ_ao*at%astruct%nat)
@@ -276,7 +276,7 @@ subroutine gaussian_pswf_basis(ng,enlargerprb,iproc,nspin,at,rxyz,G,Gocc, gaenes
 
   !calculate the number of atom types by taking into account the occupation
   iatypex = f_malloc(at%astruct%nat,id='iatypex')
-  
+
   ntypesx=0
   G%nshltot=0
   count_shells: do iat=1,at%astruct%nat
@@ -372,11 +372,11 @@ subroutine gaussian_pswf_basis(ng,enlargerprb,iproc,nspin,at,rxyz,G,Gocc, gaenes
      end do
      if (ishltmp /= G%nshell(iat)) then
         write(*,*)'ERROR: ishelltmp <> nshell',ishell,G%nshell(iat)
-        stop 
+        stop
      end if
   end do
 
-  !up to here the code of this section is identical to the 
+  !up to here the code of this section is identical to the
   !atomic orbitals part in inputguess.f90
 
   !now we have to allocate the array of the "occupation numbers"
@@ -394,7 +394,7 @@ subroutine gaussian_pswf_basis(ng,enlargerprb,iproc,nspin,at,rxyz,G,Gocc, gaenes
      iorbto_m = f_malloc_ptr(G%ncoeff,id='iorbto_m')
      iorbto_ishell = f_malloc_ptr(G%ncoeff,id='iorbto_ishell')
      iorbto_iexpobeg = f_malloc_ptr(G%ncoeff,id='iorbto_iexpobeg')
-     
+
   endif
 
   !allocate and assign the exponents and the coefficients
@@ -415,7 +415,7 @@ subroutine gaussian_pswf_basis(ng,enlargerprb,iproc,nspin,at,rxyz,G,Gocc, gaenes
      iocc=0
      do l=1,size(at%aoig(iat)%nl)
         iocc=iocc+1
-        nlo=nint(at%aoig(iat)%aocc(iocc)) !just to increase the counting 
+        nlo=nint(at%aoig(iat)%aocc(iocc)) !just to increase the counting
         do i=1,at%aoig(iat)%nl(l-1)
            ishell=ishell+1
            ictotpsi=ictotpsi+1
@@ -428,7 +428,7 @@ subroutine gaussian_pswf_basis(ng,enlargerprb,iproc,nspin,at,rxyz,G,Gocc, gaenes
 
            do ispin=1,nspin
               do m=1,2*l-1
-                 !each orbital has two electrons in the case of the 
+                 !each orbital has two electrons in the case of the
                  !non-collinear case
                  do icoll=1,noncoll !non-trivial only for nspinor=4
                     iocc=iocc+1
@@ -437,11 +437,11 @@ subroutine gaussian_pswf_basis(ng,enlargerprb,iproc,nspin,at,rxyz,G,Gocc, gaenes
                     if( present(gaenes)) then
                         gaenes(icoeff)=gaenes_aux( ishell-last_aux+  nmax_occ_ao*(iat-1) )
                         iorbtolr       (icoeff)=iat
-                        iorbto_l       (icoeff)=l        
+                        iorbto_l       (icoeff)=l
                         iorbto_m       (icoeff)=m
                         iorbto_ishell  (icoeff)=ishell
                         iorbto_iexpobeg(icoeff)=iexpo - G%ndoc(ishell)  +1
-                        
+
                     endif
                  end do
                  icoeff=icoeff+1
@@ -454,7 +454,7 @@ subroutine gaussian_pswf_basis(ng,enlargerprb,iproc,nspin,at,rxyz,G,Gocc, gaenes
   end do
   if (iexpo /= G%nexpo) then
      write(*,*)'ERROR: iexpo <> nexpo',iexpo,G%nexpo
-     stop 
+     stop
   end if
 
   call f_free(xpt)
@@ -517,7 +517,7 @@ subroutine gaussian_pswf_basis_for_paw(at,rxyz,G,  &
   end do
 
   !the number of gaussian centers are thus natpaw
-  G%nat= natpaw   
+  G%nat= natpaw
   G%rxyz  = f_malloc_ptr((/ 3, natpaw /),id='G%rxyz ')
 
   natpaw=0
@@ -558,7 +558,7 @@ subroutine gaussian_pswf_basis_for_paw(at,rxyz,G,  &
   ishell=0
   il=0
   do iat=1,at%astruct%nat
-     ityp=at%astruct%iatype(iat) 
+     ityp=at%astruct%iatype(iat)
      if(  at%paw_NofL(ityp).gt.0) then
         il=0
         do jtyp=1,ityp-1
@@ -571,9 +571,9 @@ subroutine gaussian_pswf_basis_for_paw(at,rxyz,G,  &
               G%ndoc(ishell)=at%paw_nofgaussians(il)
 
               if(at%paw_l(il).ge.0) then
-                 G%nam(ishell)= at%paw_l(il) + 1 
+                 G%nam(ishell)= at%paw_l(il) + 1
               else
-                 G%nam(ishell)=  at%paw_l(il)  
+                 G%nam(ishell)=  at%paw_l(il)
               endif
               G%nexpo=G%nexpo+ G%ndoc(ishell)
               G%ncoeff=G%ncoeff + abs(2*G%nam(ishell))   -1
@@ -601,7 +601,7 @@ subroutine gaussian_pswf_basis_for_paw(at,rxyz,G,  &
   icoeff=0
 
   natpaw=0
-  
+
   do iat=1,at%astruct%nat
 
      il=0
@@ -633,20 +633,20 @@ subroutine gaussian_pswf_basis_for_paw(at,rxyz,G,  &
                  iexpo=iexpo+1
                  iexpoat_coeffs =iexpoat_coeffs +1
 
-                 G%psiat(iexpo)=CMPLX(at%paw_Gcoeffs(2*iexpoat_coeffs -1) , at%paw_Gcoeffs(2*iexpoat_coeffs ) ,kind=gp)   
+                 G%psiat(iexpo)=CMPLX(at%paw_Gcoeffs(2*iexpoat_coeffs -1) , at%paw_Gcoeffs(2*iexpoat_coeffs ) ,kind=gp)
 
                  G%expof (iexpo)   =CMPLX(at%paw_Greal(il), at%paw_Gimag( iexpoat_qs+ ig ) , kind=gp)
               enddo
-              
+
 
               l=abs(G%nam(ishell))
               do m=1,2*l-1
                  icoeff=icoeff+1
                  iorbtolr       (icoeff)=natpaw
-                 iorbto_l       (icoeff)=  G%nam(ishell)      
-                 iorbto_paw_nchannels(icoeff)=  at%paw_nofchannels(il)      
+                 iorbto_l       (icoeff)=  G%nam(ishell)
+                 iorbto_paw_nchannels(icoeff)=  at%paw_nofchannels(il)
                  iorbto_m       (icoeff)=m
-                 iorbto_ishell  (icoeff)=ishell         
+                 iorbto_ishell  (icoeff)=ishell
                  iorbto_iexpobeg(icoeff)=iexpo - G%ndoc(ishell)  +1
                  iorbto_imatrixbeg(icoeff) = imatrix
               end do
@@ -682,7 +682,7 @@ subroutine wavelets_to_gaussians(lr,norbp,nspinor,n1,n2,n3,G,thetaphi,hx,hy,hz,w
   real(wp), dimension(G%ncoeff,nspinor,norbp), intent(out) :: coeffs
   !local variables
   integer :: iorb,ispinor
-  
+
   do iorb=1,norbp
      do ispinor=1,nspinor
         call orbital_projection(lr,n1,n2,n3,G%nat,G%rxyz,thetaphi,&
@@ -691,12 +691,12 @@ subroutine wavelets_to_gaussians(lr,norbp,nspinor,n1,n2,n3,G,thetaphi,hx,hy,hz,w
         !print *,'iorb, coeffs',iorb,coeffs(:,1,iorb)
      end do
   end do
-  
+
 END SUBROUTINE wavelets_to_gaussians
 
 
 
-!>   Calculate the projection of a given orbital on a gaussian basis centered on 
+!>   Calculate the projection of a given orbital on a gaussian basis centered on
 !!   a set of points
 !!
 !!
@@ -722,7 +722,7 @@ subroutine orbital_projection(lr,n1,n2,n3,nat,rxyz,thetaphi,nshell,ndoc,nam,xp,p
   real(wp), dimension(ncoeff), intent(out) :: coeffs
   !local variables
   integer :: ishell,iexpo,icoeff,iat,isat,ng,l
-  
+
   ishell=0
   iexpo=1
   icoeff=1
@@ -739,7 +739,7 @@ subroutine orbital_projection(lr,n1,n2,n3,nat,rxyz,thetaphi,nshell,ndoc,nam,xp,p
   end do
 
   call gaudim_check(iexpo,icoeff,ishell,nexpo,ncoeff,nshltot)
-  
+
 END SUBROUTINE orbital_projection
 
 
@@ -771,13 +771,13 @@ subroutine dual_gaussian_coefficients(bcell,norbp,G,coeffs)
   pi = 0
   if (peri(1)) pi = 1
   nj = 0
-  if (peri(1)) nj = -1
+  if (peri(2)) nj = -1
   pj = 0
-  if (peri(1)) pj = 1
+  if (peri(2)) pj = 1
   nk = 0
-  if (peri(1)) nk = -1
+  if (peri(3)) nk = -1
   pk = 0
-  if (peri(1)) pk = 1
+  if (peri(3)) pk = 1
   do i = ni, pi, 1
      do j = nj, pj, 1
         do k = nk, pk, 1
@@ -840,13 +840,13 @@ function combine_exponents(sa,sb)
   real(gp) :: combine_exponents
   !local variables
   real(gp) :: alpha
-  
+
   alpha=sa**2
   alpha=alpha+sb**2
   alpha=sqrt(1.0_gp/alpha)
   alpha=sa*alpha
   combine_exponents=sb*alpha
-  
+
 end function combine_exponents
 
 !>   Plot all the elements of the gaussian basis for a given diffusion center
@@ -872,7 +872,7 @@ subroutine plot_gatom_basis(filename,iat,ngx,G,Gocc,rhocoeff,rhoexpo)
   integer :: kshell,kexpo,jg,kg,ngk,ksat,ngj,jcoeff,irexpo,ngrid_points
   real(gp) :: hg,x,scalprod,charge,occ,combine_exponents,tt,mexpo
   real(gp), dimension(nshell_max+1) :: shells
-    
+
   open(unit=79,file=filename//'-wfn.dat',status='unknown')
 
   ishell=0
@@ -895,7 +895,7 @@ subroutine plot_gatom_basis(filename,iat,ngx,G,Gocc,rhocoeff,rhoexpo)
            do ig=1,ng
               mexpo=min(mexpo,G%xp(1,jexpo))
               jexpo=jexpo+1
-           end do 
+           end do
            !take the grid spacing as one fifth of the minimum expo
         !take the grid spacing little enough
         hg=0.2_gp*mexpo
@@ -1070,7 +1070,7 @@ subroutine plot_gatom_basis(filename,iat,ngx,G,Gocc,rhocoeff,rhoexpo)
 !!$  print *,'expo=',expo
 !!$  charge=0.0_gp
 !!$  multipoles=0
-!!$  do i=1,nsteps 
+!!$  do i=1,nsteps
 !!$     x=real(hgrid*i-center,gp)
 !!$     fx=exp(-0.5_gp/(expo**2)*x**2)
 !!$     write(17,*)x,fx
@@ -1113,7 +1113,7 @@ subroutine lsh_projection(lr,l,ng,xp,psiat,n1,n2,n3,rxyz,thetaphi,hx,hy,hz,&
   integer :: nterm,m
   integer, dimension(nterm_max) :: lx,ly,lz
   real(gp), dimension(nterm_max) :: fac_arr
-  
+
   do m=1,2*l-1
      !for the moment theta and phi are ignored but a new routine should be made
      call calc_coeff_inguess(l,m,nterm_max,nterm,lx,ly,lz,fac_arr)
@@ -1159,12 +1159,12 @@ subroutine lsh_rotation(l,theta,phi,coeffs)
 
   !extract coefficients for the rotation
   call rotation_matrix(l+1,t,p,hrot)
-  
+
   !copy input variables
   do m=1,2*l+1
      incoef(m)=real(coeffs(m),gp)
   end do
-  
+
   !apply rotation matrix
   do m=1,2*l+1
      res=0._gp
@@ -1173,17 +1173,17 @@ subroutine lsh_rotation(l,theta,phi,coeffs)
      end do
      coeffs(m)=real(res,wp)
   end do
-  
+
 END SUBROUTINE lsh_rotation
 
 
 !>   Calculate the scalar product between a sum of gaussians times polynomials and a wavefunction
-!!   @f$\int dx dy dz 
+!!   @f$\int dx dy dz
 !!             \sum_i=1..ntp fac_arr(i) {
-!!                  \sum_j=1..nterm psiat(j) [exp(-r^2/(2*(xp(j)^2)))] 
+!!                  \sum_j=1..nterm psiat(j) [exp(-r^2/(2*(xp(j)^2)))]
 !!                      *((x-rx)^lx(i) *(y-ry)^ly(i) * (z-rz)^lz(i) ))} psi(x,y,z)@f$
 !!   Expressed in Daubechies Basis in the arrays psi_c, psi_f
-subroutine wavetogau(lr,n1,n2,n3,nterm,ntp,lx,ly,lz,fac_arr,xp,psiat,rx,ry,rz,hx,hy,hz, & 
+subroutine wavetogau(lr,n1,n2,n3,nterm,ntp,lx,ly,lz,fac_arr,xp,psiat,rx,ry,rz,hx,hy,hz, &
      nseg_c,mvctr_c,keyg_c,keyv_c,nseg_f,mvctr_f,keyg_f,keyv_f,psi_c,psi_f,overlap)
   use module_base
   use locregs
@@ -1329,7 +1329,7 @@ subroutine rotation_matrix(l,t,p,hrot)
   s2t=sin(2._gp*t)
   c3t=cos(3._gp*t)
   s3t=sin(3._gp*t)
-  
+
   if (l == 1) then
      hrot(1,1)=cp*ct
      hrot(2,1)=ct*sp
@@ -1421,4 +1421,3 @@ subroutine rotation_matrix(l,t,p,hrot)
      stop
   end if
 END SUBROUTINE rotation_matrix
-

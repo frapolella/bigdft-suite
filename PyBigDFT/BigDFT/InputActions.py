@@ -72,16 +72,25 @@ Input-Output and restart
    write_support_functions_on_disk
 
 
-Setting atomic-based information, other functionalities
--------------------------------------------------------
+Post-Processing and other functionalities
+-----------------------------------------
+
+.. autosummary::
+
+   calculate_dipole
+   calculate_pdos
+   calculate_tddft_coupling_matrix
+   calculate_multipoles
+
+
+Setting atomic-based information and other functionalities
+----------------------------------------------------------
 
 .. autosummary::
 
    set_atomic_positions
-   calculate_dipole
    use_gpu_acceleration
    set_orbital_occupancy
-   calculate_tddft_coupling_matrix
    set_external_potential
    set_psp_directory
    set_psp_file
@@ -355,13 +364,10 @@ def add_empty_scf_orbitals(inp, norbs=10):
 
 def write_cubefiles_around_fermi_level(inp, nplot=1):
     """
-    Writes the ``nplot`` orbitals around the fermi level in cube format
+    Writes the ``nplot`` orbitals around the fermi level in cube format.
 
     Args:
       nplot (int): the number of orbitals to print around the fermi level.
-
-    Warning:
-       This is presently meaningful only for a empty states calculation.
 
     Warning:
        This would work only for the cubic scaling code at present.
@@ -816,3 +822,30 @@ def set_orbital_occupancy(inp, avg={}, up={}, down={}, kpoint=1):
         spin_dict = orb_dict(avg)
     occupation_dict = {'K point '+str(kpoint): spin_dict}
     __set__(inp, 'occupation', str(occupation_dict))
+
+
+def calculate_pdos(inp):
+    """Calculate the Partial Density of states.
+
+    Calculate the data needed for Projected DoS on the set of
+    LCAO input wavefunction in
+    the case of the Cubic-Scaling algorithm and onto the Support Functions
+    in the case of the linear scaling.
+    """
+    previous_ipid = inp.get('dft', 'False')
+    if previous_ipid:
+        previous_ipid = inp.get('inputpsiid', 0)
+    if previous_ipid < 100:
+        __set__(inp, 'dft', 'inputpsiid', 10)
+    else:
+        write_support_function_matrices(inp, format='text')
+
+
+def calculate_multipoles(inp, yes=True):
+    """Calculate the multipoles on the atoms based on SF.
+
+    Args:
+        yes (bool): switch off the calculation if False.
+    """
+    __set__(inp, 'lin_general', 'charge_multipoles',
+            'default' if not yes else 11)

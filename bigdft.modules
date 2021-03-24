@@ -394,7 +394,7 @@
         <if condition-unset="no_upstream">
           <dep package="biopython"/>
           <dep package="pdbfixer"/>
-          <dep package="rdkit"/>
+          <dep package="ase"/>
         </if>
       </if>
       <if condition-set="ase">

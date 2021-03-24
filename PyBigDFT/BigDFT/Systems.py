@@ -251,6 +251,20 @@ class System(MutableMapping):
             positions += frag.serialize(name=key, units=units)
         return positions
 
+    def subsystem(self, fragments):
+        """Extract a subsystem.
+
+        Create a subsystem from a collection of fragments.
+
+        Args:
+            fragments (list): the list of the original fragments which have
+                to be inserted in the new system
+        Returns:
+            System: a new System class instance. The reference fragments are
+                shallow-copied.
+        """
+        return System({frag: self[frag] for frag in fragments})
+
     @property
     def df(self):
         if not hasattr(self, '_df'):
@@ -456,6 +470,49 @@ class System(MutableMapping):
                            cartoon=cartoon)
         return viz
 
+    def examine(self):
+        """ Provide quick overview of the system's quality.
+
+        This routine displays information about the coordination numbers
+        and the bond of the system. Useful to understand if some positions
+        of the system need optimization.
+
+        Returns:
+
+            dict: Dictionary of the information about the system
+        """
+        from matplotlib import pyplot as plt
+        import seaborn as sns
+        res = {}
+        res['Number of atoms'] = sum(len(f) for f in self.values())
+        dist = self.PointParticles.R
+        mindist = dist[dist != 0].min()
+        res['Minimum Distance'] = mindist
+        if 'force_0' in self.df:
+            fcs = self.df[['force_0', 'force_1', 'force_2']].to_numpy()
+            nsubplots = 3
+            fd = _forces_dict(self.df['sym'], fcs)
+        else:
+            fcs = None
+            nsubplots = 2
+        fig, axs = plt.subplots(1, nsubplots)
+        axs[0].set_title('Coordination Number')
+        axs[1].set_title('Bonds')
+        for ax, cn in zip(axs[:2],
+                          _coordination_number_dict(self.df['sym'], dist)):
+            sns.violinplot(data=list(cn.values()), ax=ax, cut=0)
+            ax.set_xticklabels(list(cn.keys()))
+        if nsubplots == 3:
+            axs[2].set_title('Forces')
+            sns.violinplot(data=list(fd.values()), ax=axs[2], cut=0)
+            axs[2].set_xticklabels(list(fd.keys()))
+        # Erase the Point Particle Object and the dataframe in the
+        # case the coordinates change
+        del self._PP
+        del self._df
+        res['axs'] = axs
+        return res
+
     def set_electrons_from_log(self, log):
         """
         BigDFT uses pseudopotentials, so this will extract from a logfile
@@ -500,10 +557,13 @@ class System(MutableMapping):
         Returns:
             float: the potential energy, in Hartree
         """
-        from Fragments import Fragment
-        from ASEInterop import ase_potential_energy as asepot
+        from BigDFT.Fragments import Fragment
+        from BigDFT.Systems import System
+        from BigDFT.Interop import ASEInterop
+        bigsys = System()
         bigfrag = Fragment(system=self)
-        return asepot(bigfrag, ase_calculator)
+        bigsys['FULL:0'] = bigfrag
+        return ASEInterop.ase_potential_energy(bigsys, ase_calculator)
 
     def reform_superunits(self, mapping):
         """
@@ -617,14 +677,19 @@ def point_particle_objects(df):
         X = df[['x_coord', 'y_coord', 'z_coord']].to_numpy()
     else:
         X = df[['r_0', 'r_1', 'r_2']].to_numpy()
-    P = df[['q1_2', 'q1_0', 'q1_1']].to_numpy()
-    if 'qel_0' not in df:
+    # The folowing quantities are present only if a run has been performed
+    if 'q1_0' in df:
+        P = df[['q1_2', 'q1_0', 'q1_1']].to_numpy()
+    else:
+        P = None
+    if 'qel_0' not in df and 'q0_0' in df:
         from BigDFT.Atoms import _nzion_default_psp as nzion
         from numpy import array
+        # The line below is potentially not needed
         df['zion'] = array([nzion[s] for s in df['sym']])
         # we assume net monopole definition
         df['qel_0'] = df['q0_0'] - df['nel']
-    Q = df[['qel_0']].to_numpy()
+    Q = df[['qel_0']].to_numpy() if 'qel_0' in df else None
     Z = df[['nel']].to_numpy()
     return {'X': X, 'P': P, 'Q': Q, 'Z': Z}
 
@@ -636,6 +701,27 @@ def _get_coordinate_keys(df):
         return ['x_coord', 'y_coord', 'z_coord']
     else:
         return ['r_0', 'r_1', 'r_2']
+
+
+def _coordination_number_dict(syms, dist):
+    from numpy import count_nonzero
+    cn = {}
+    ds = {}
+    for sym, arr in zip(syms, dist):
+        rearr = arr[arr > 0]
+        md = rearr.min()
+        nc = count_nonzero(rearr < md + 0.1)
+        cn.setdefault(sym, []).append(nc)
+        ds.setdefault(sym, []).append(md)
+    return cn, ds
+
+
+def _forces_dict(syms, fcs):
+    from numpy.linalg import norm
+    fd = {}
+    for sym, f in zip(syms, fcs):
+        fd.setdefault(sym, []).append(norm(f))
+    return fd
 
 
 def validate_dataframe_representation(sys, df):
@@ -825,6 +911,32 @@ def system_from_log(log, fragmentation=None):
         for fragid in frag_dict:
             frag_system[fragid] = Fragment(frag_dict[fragid])
         return frag_system
+
+
+def system_from_df(df):
+    """System instance from system dataframe.
+
+    Returns a System from a dataframe. Useful to reconstruct a
+    dataframe-serialized system in case one needs to extract quantities of
+    relevance.
+
+    Args:
+        df (pandas.DataFrame): the System Dataframe as returned usually from
+            `py:func:System.df` property.
+
+    Returns:
+        System: the instance derived from the dataframe.
+    """
+    from BigDFT.Systems import System
+    from BigDFT.Fragments import Fragment
+    from BigDFT.Atoms import Atom
+    dft = df.transpose()
+    sys = System()
+    for at in dft:
+        atdict = dft[at].to_dict()
+        frag = atdict.pop('frag')
+        sys.setdefault(frag, Fragment()).append(Atom(atdict))
+    return sys
 
 
 def plot_fragment_information(axs, datadict, colordict=None):

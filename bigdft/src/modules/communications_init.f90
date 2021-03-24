@@ -3437,8 +3437,9 @@ module communications_init
       !!$omp end do
       !!$omp end parallel
 
+      call f_assert(iitot==ndimpsi,id='iitot==ndimpsi')
 
-      if(iitot/=ndimpsi) stop 'iitot/=ndimpsi'
+      !if(iitot/=ndimpsi) stop 'iitot/=ndimpsi'
 
       !check
       do jproc=0,nproc-1

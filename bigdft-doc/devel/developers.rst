@@ -16,18 +16,18 @@ The repository of bigdft-suite is in gitlab_. For each developer, it is safe to 
 
 .. _gitlab: https://gitlab.com/l_sim/bigdft-suite
 
-Each developer has its own devel branch which has to be a copy of the bigdft-suite branch (called **main**). 
+Each developer has its own devel branch which has to be a copy of the bigdft-suite branch (called **main**).
 Only the command ``git pull main devel`` will be used to update your **devel** branch.
 It is highly recommended not to develop in your **devel** branch!
 
 For each set of modifications, start a new branch with ``git checkout -B newbranch`` from the **devel** one.
 Then you do your modifications, commits and so on.
 
-Before the merge request, you have to update your **newbranch** branch from the **devel** branch 
+Before the merge request, you have to update your **newbranch** branch from the **devel** branch
 (which will be updated from the main one) with ``git rebase devel`` and solve the conflicts if necessary.
 
 Then go to gitlab_ and do a merge-request. Finally do not change your **newbranch** branch because the merge request will be
-affected. In function of the remarks of the reviewer, you change you **newbranch** branch, do a ``git pull origin newbranch`` to propagate the commits. 
+affected. In function of the remarks of the reviewer, you change you **newbranch** branch, do a ``git pull origin newbranch`` to propagate the commits.
 
 Choose the correct package in which to insert the developments
 --------------------------------------------------------------
@@ -63,6 +63,7 @@ For some inspiration on coding style and strategies, please read:
    :maxdepth: 2
 
    coding_rules
+   input_variables
 
 
 Create a test for the functionality
@@ -72,9 +73,13 @@ Each of the packages has its own continuous integration procedure,  refer to
 it for a suitable implementation.
 
  * ``futile``, ``psolver``: F_REGTEST_INSTRUCTION (to be documented)
- * ``bigdft`` see here_.
+ * ``bigdft`` see following section
 
-.. _here: http://bigdft.org/Wiki/index.php?title=Inserting_a_new_test_in_the_distribution
+ .. toctree::
+    :maxdepth: 2
+
+    test
+
 
 
 Build and improve the BigDFT-suite's documentation
@@ -110,4 +115,3 @@ PyBigDFT Development Concepts
    :maxdepth: 2
 
    pybigdft_devel
-
