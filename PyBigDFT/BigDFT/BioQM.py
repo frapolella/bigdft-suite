@@ -1111,6 +1111,161 @@ class BioSystem(System):
         return array([f if frag in target else i for i, f, frag in zip(
                 interactions, feedback, self.fragment_names)])
 
+    def identify_contact_region(self, target, cutoff_bo=0.001,
+                                cutoff_el=1.e10):
+        """Identify the contact with a target.
+
+        Single out the portion of the target fragments
+        that interacts with the rest of the system.
+
+        Args:
+            target (list): fragments of the target region.
+            cutoff_bo (float): the value of the Fragment Bond Order
+                above which the fragments are considered to be
+                interacting. Typical values range between 0.01 and 1.e-3.
+            cutoff_el (float): cutoff for the electrostatic value (Ha).
+                Fragments whose interaction is larger than such value are also
+                included in the contact region.
+        Returns:
+            tuple: the list of the contact region as well as the value of the
+                bond order
+        """
+        def select_subregion(fragments, interactions, cutoff):
+            from numpy import where, array
+            return list(array(fragments)[where(
+                abs(array(interactions)) > cutoff)[0]])
+
+        combined_bonds = self.fragment_interaction_and_feedback(target,
+                                                                'bond_order')
+        first = select_subregion(self.fragment_names,
+                                 combined_bonds, cutoff_bo)
+        combined_electrostatic = self.fragment_interaction_and_feedback(
+            target, 'electrostatic')
+        second = select_subregion(self.fragment_names, combined_electrostatic,
+                                  cutoff_el)
+        total = first + [s for s in second if s not in first]
+        return total, combined_bonds
+
+    def calculate_contact_regions(self, target, cutoff_bo=0.001,
+                                  cutoff_el=1.e10, name=''):
+        """Identify the contact with a target.
+
+        Single out the portion of the target fragments
+        that interacts with the rest of the system, and store it.
+
+        Args:
+            target (list): fragments of the target region.
+            cutoff_bo (float): the value of the Fragment Bond Order
+                above which the fragments are considered to be
+                interacting. Typical values range between 0.01 and 1.e-3.
+            cutoff_el (float): cutoff for the electrostatic value (kcal/mol).
+                Fragments whose interaction is larger than such value are also
+                included in the contact region.
+            name (str): Name of the region to be stored in the fragment_values.
+        """
+
+        from ase.units import Hartree, kcal, mol
+        factor = Hartree / (kcal/mol)
+        contact, strengths = self.identify_contact_region(target, cutoff_bo,
+                                                          cutoff_el/factor)
+        target_zone = [f for f in contact if f in target]
+        environment_zone = [f for f in contact if f not in target]
+        nm = name + '_' if len(name) > 0 else ''
+        self.set_fragment_quantities(
+            nm+'contact_regions', {f: 1.0 if f in target_zone else (
+                                   -1.0 if f in environment_zone else 0.0)
+                                   for f in self.fragment_names})
+        self.set_fragment_quantities(nm+'contact_bond_orders', strengths)
+
+    def extract_target_contact_and_counter_region(self, name=''):
+        """Extract the contact region in the target and counter-region.
+
+        Args:
+            name (str): name of the stored region to extract
+        """
+        target_zone = []
+        environment_zone = []
+        nm = name + '_' if len(name) > 0 else ''
+        for frag, val in zip(
+                self.fragment_names,
+                self.fragment_values(criteria=nm+'contact_regions')):
+            if val == 1.0:
+                target_zone.append(frag)
+            elif val == -1.0:
+                environment_zone.append(frag)
+        return target_zone, environment_zone
+
+    def calculate_target_interactions(self, target, name='',
+                                      include_dispersion=False, nthreads=1):
+        """Calculate the interaction terms with a target.
+
+        This function stores the fragment quantities associated to the
+        interaction term with a target.
+
+        Args:
+            target (list): list of the fragments of the target region
+            name (str): Name of the region to be stored in the fragment values.
+            include_dispersion (bool): if true, calculate also the dispersion
+               interaction of the target with the environment.
+               The dispersion is only calculated in the contact fragments.
+               Therefore if this value it true it is assumeed that the
+               contact regions have already been calculated and stored.
+            nthreads (int): number of threads for the parallel evaluation
+               of the dispersion
+        """
+        from ase.units import Hartree, kcal, mol
+        factor = Hartree / (kcal/mol)
+        nm = name + '_' if len(name) > 0 else ''
+        interaction = factor*self.fragment_interaction_and_feedback(
+            target, 'hamiltonian')
+        self.set_fragment_quantities(nm+'contact_interactions', interaction)
+
+        electrostatic = factor*self.fragment_interaction_and_feedback(
+            target, 'electrostatic')
+
+        self.set_fragment_quantities(nm+'electrostatic_interactions',
+                                     electrostatic)
+
+        total = interaction + electrostatic
+        if include_dispersion:
+            tgt, env = self.extract_target_contact_and_counter_region(name)
+            disps = self.dispersion_interactions(tgt, env, nthreads=nthreads)
+            dispersion = [disps.get(f, 0.0) for f in self.fragment_names]
+            self.set_fragment_quantities(nm+'dispersion_interactions',
+                                         dispersion)
+            total += dispersion
+
+        self.set_fragment_quantities(nm+'total_interactions',
+                                     total)
+
+    def dispersion_interactions(self, region1, region2, nthreads=1):
+        """Van der Waals interaction strengths.
+
+        Extract the dictionary of the dispersion interactions
+        Between two disjoint regions.
+
+        Args:
+            region1 (list): list of fragments of region 1
+            region2 (list): list of fragments of region 2
+            nthreads (int): number of omp threads to perform the calculation.
+        """
+        from futile.Utils import fill_dictionary_in_parallel
+
+        er1 = self.d3PBE_energy(subsystem=region1)
+        er2 = self.d3PBE_energy(subsystem=region2)
+        allints = {}
+        intsr1 = fill_dictionary_in_parallel(nthreads, region1,
+                                             _three_point_dispersion,
+                                             sys=self, extra=region2,
+                                             Eextra=er2)
+        allints.update(intsr1)
+        intsr2 = fill_dictionary_in_parallel(nthreads, region2,
+                                             _three_point_dispersion,
+                                             sys=self, extra=region1,
+                                             Eextra=er1)
+        allints.update(intsr2)
+        return allints
+
     def fragment_interaction_strengths(self, target_fragments,
                                        criteria='hamiltonian'):
         """
@@ -1135,14 +1290,23 @@ class BioSystem(System):
         return interaction_strengths(self.fragment_names, target_fragments,
                                      getattr(self, ints[criteria]))
 
-    def d3PBE_energy(self):
+    def d3PBE_energy(self, subsystem=None):
         """
-        Full dispersion energy of the system
+        Full dispersion energy of the system, or of a subsystem.
+
+        Args:
+            subsystem (list): fragment to focus on. If absent, the
+                entire system is considered.
 
         Returns:
             float: the d3 PBE energy for the PBE functional, in Hartree
         """
-        energy = self.ase_potential_energy(self.d3())
+        if subsystem is None:
+            sys = self
+        else:
+            sys = self.subsystem(subsystem)
+
+        energy = sys.ase_potential_energy(self.d3())
         return energy
 
     def display_sequences(self, axs=None, labeldict=None, boxcount=None,
@@ -2354,3 +2518,9 @@ def rename_labels(labels, as_dict=False, from_dict=False,
         else:
             relabel.append(rename)
     return {k: v for k, v in zip(labels, relabel)} if as_dict else relabel
+
+
+def _three_point_dispersion(frag, sys, extra, Eextra):
+    e1 = sys.d3PBE_energy(subsystem=[frag])
+    e12 = sys.d3PBE_energy(subsystem=[frag] + extra)
+    return e12 - e1 - Eextra
