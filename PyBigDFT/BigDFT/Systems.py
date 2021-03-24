@@ -18,10 +18,11 @@ class System(MutableMapping):
     """
 
     def __init__(self, *args, **kwargs):
+        from BigDFT.UnitCells import UnitCell
         self.store = dict()
         self.update(dict(*args, **kwargs))
         self.conmat = None
-        self._cell = None
+        self.cell = UnitCell()
 
     def dict(self):
         """
@@ -103,7 +104,8 @@ class System(MutableMapping):
         #     x["q0"][0] for x in ret_dict["values"])
         return ret_dict
 
-    def get_k_nearest_fragments(self, target, k, cutoff=None):
+    def get_k_nearest_fragments(self, target, k, cutoff=None,
+                                return_type='list'):
         """
         Given a fragment id in a system, this computes the nearest fragment.
 
@@ -111,9 +113,11 @@ class System(MutableMapping):
           target (str): the fragment to find the nearest neighbor of.
           k (int): the number of fragments to look for.
           cutoff (float): will only return fragments with a certain cutoff.
-
+          return_type (str): 'list' or 'dict'
         Returns:
-          (list): the ids of the nearest fragments.
+          (list, dict): the ids of the nearest fragments, or their distances
+              as values in the case in which 'dict' is provided in the
+              `return_type` argument
         """
         from scipy.spatial import KDTree
 
@@ -160,14 +164,19 @@ class System(MutableMapping):
 
         # Extract the k smallest values.
         minlist = []
+        mindict = {}
         for i in range(0, k):
             if len(distdict) == 0:
                 break
             key = min(distdict, key=distdict.get)
             minlist.append(key)
+            mindict[key] = distdict[key]
             del distdict[key]
 
-        return minlist
+        if return_type == 'list':
+            return minlist
+        elif return_type == 'dict':
+            return mindict
 
     def get_nearest_fragment(self, target):
         """
@@ -203,7 +212,6 @@ class System(MutableMapping):
         Args:
            units (str): The units of the file. May be "angstroem" or "bohr".
         """
-        from BigDFT.Atoms import AU_to_A
         pos = []
         for fragid, frag in self.items():
             for at in frag:
@@ -216,41 +224,9 @@ class System(MutableMapping):
         result = {}
         result["units"] = units
         result["positions"] = pos
-        if self.cell is not None:
-            if units == "angstroem":
-                result["cell"] = [x*AU_to_A for x in
-                                  [self.cell[0][0], self.cell[1][1],
-                                   self.cell[2][2]]]
-            else:
-                result["cell"] = [self.cell[0][0], self.cell[1][1],
-                                  self.cell[2][2]]
+        result["cell"] = self.cell.get_posinp(units)
 
         return result
-
-    @property
-    def cell(self):
-        """
-        The unit cell associated with a periodic system.
-        """
-        return self._cell
-
-    @cell.setter
-    def cell(self, val):
-        if val is None:
-            self._cell = None
-        else:
-            if val[2][2] == float("inf") and not (val[1][1] == float("inf") and
-               val[0][0] == float("inf")):
-                raise ValueError("Boundary condition: ",
-                                 "If z is infinity, x and y must also be.")
-            elif val[0][0] == float("inf") and val[1][1] != float("inf"):
-                raise ValueError("Boundary condition: ",
-                                 "If x is infinity, y must also be.")
-            elif val[0][1] != 0 or val[0][2] != 0 or \
-                    val[1][0] != 0 or val[1][2] != 0 or \
-                    val[2][0] != 0 or val[2][1] != 0:
-                raise ValueError("Non-orthorhombic cells not supported")
-            self._cell = val
 
     def serialize(self, order=None, units='bohr'):
         """
@@ -275,6 +251,20 @@ class System(MutableMapping):
             positions += frag.serialize(name=key, units=units)
         return positions
 
+    def subsystem(self, fragments):
+        """Extract a subsystem.
+
+        Create a subsystem from a collection of fragments.
+
+        Args:
+            fragments (list): the list of the original fragments which have
+                to be inserted in the new system
+        Returns:
+            System: a new System class instance. The reference fragments are
+                shallow-copied.
+        """
+        return System({frag: self[frag] for frag in fragments})
+
     @property
     def df(self):
         if not hasattr(self, '_df'):
@@ -291,7 +281,9 @@ class System(MutableMapping):
                 `py:meth:System.serialize` method
         """
         from pandas import DataFrame as DF
-        return DF(self.serialize(**kwargs))
+        df = DF(self.serialize(**kwargs))
+        validate_dataframe_representation(self, df)
+        return df
 
     def dataframe_slicing(self, df=None):
         """
@@ -321,6 +313,12 @@ class System(MutableMapping):
         if not hasattr(self, '_PP'):
             self._PP = PP(**point_particle_objects(self.df))
         return self._PP
+
+    @property
+    def electrostatic_interactions(self):
+        """Dictionary of the Electrostatic interactions between fragments.
+        """
+        return self.PointParticles.Eel_dict(self.dataframe_slicing())
 
     @property
     def q0(self):
@@ -400,18 +398,13 @@ class System(MutableMapping):
         Args:
           logfile (Logfiles.Logfile): logfile with the forces.
         """
-        # We will use the multipoles to help figure out which force value
-        # is associated with which atom
-        try:
-            mp = logfile.electrostatic_multipoles
-            lookup = self.compute_matching(mp["values"])
-        except AttributeError:  # Try getting it from posinp
-            from BigDFT.Atoms import Atom
-            pos = logfile.log["posinp"]
-            atlist = []
-            for at in pos["positions"]:
-                atlist.append(Atom(at))
-            lookup = self.compute_matching(atlist)
+        from BigDFT.Fragments import Fragment
+        posinp = logfile.log.get('posinp')
+        if posinp is not None and not isinstance(posinp, str):
+            atlist = Fragment(posinp=posinp)
+        else:
+            atlist = Fragment(astruct=logfile.astruct)
+        lookup = self.compute_matching(atlist)
 
         # Assign forces
         try:
@@ -424,7 +417,7 @@ class System(MutableMapping):
                 if idx >= 0:
                     at.set_force(list(forces[idx].values())[0])
 
-    def compute_matching(self, atlist, shift=None, check_matching=False):
+    def compute_matching(self, atlist, shift=None, check_matching=True):
         """
         Frequently we are passed a list of atom like objects from which we
         need to extract data and assign it to a system. However, a system
@@ -448,7 +441,8 @@ class System(MutableMapping):
         from scipy.spatial import KDTree
 
         # Convert everything to pure positions to avoid overhead.
-        poslist = [array(Atom(x).get_position("bohr")) for x in atlist]
+        poslist = [array(Atom(x).get_position("bohr", cell=self.cell))
+                   for x in atlist]
         if shift is not None:
             poslist = [x - array(shift) for x in poslist]
         tree = KDTree(poslist)
@@ -458,7 +452,7 @@ class System(MutableMapping):
         for fragid, frag in self.items():
             mapping[fragid] = []
             for at in frag:
-                atpos = array(at.get_position("bohr"))
+                atpos = array(at.get_position("bohr", cell=self.cell))
                 ndist, nearest = tree.query(atpos)
                 if check_matching and ndist > 0.01:
                     raise ValueError("Unable to match atom" + str(dict(at)))
@@ -470,11 +464,54 @@ class System(MutableMapping):
         """
         Display the system using the inline visualizer of Py3DMol
         """
-        from Visualization import InlineVisualizer
+        from BigDFT.Visualization import InlineVisualizer
         viz = InlineVisualizer(400, 300)
         viz.display_system(self, colordict=colordict, field_vals=field_vals,
                            cartoon=cartoon)
         return viz
+
+    def examine(self):
+        """ Provide quick overview of the system's quality.
+
+        This routine displays information about the coordination numbers
+        and the bond of the system. Useful to understand if some positions
+        of the system need optimization.
+
+        Returns:
+
+            dict: Dictionary of the information about the system
+        """
+        from matplotlib import pyplot as plt
+        import seaborn as sns
+        res = {}
+        res['Number of atoms'] = sum(len(f) for f in self.values())
+        dist = self.PointParticles.R
+        mindist = dist[dist != 0].min()
+        res['Minimum Distance'] = mindist
+        if 'force_0' in self.df:
+            fcs = self.df[['force_0', 'force_1', 'force_2']].to_numpy()
+            nsubplots = 3
+            fd = _forces_dict(self.df['sym'], fcs)
+        else:
+            fcs = None
+            nsubplots = 2
+        fig, axs = plt.subplots(1, nsubplots)
+        axs[0].set_title('Coordination Number')
+        axs[1].set_title('Bonds')
+        for ax, cn in zip(axs[:2],
+                          _coordination_number_dict(self.df['sym'], dist)):
+            sns.violinplot(data=list(cn.values()), ax=ax, cut=0)
+            ax.set_xticklabels(list(cn.keys()))
+        if nsubplots == 3:
+            axs[2].set_title('Forces')
+            sns.violinplot(data=list(fd.values()), ax=axs[2], cut=0)
+            axs[2].set_xticklabels(list(fd.keys()))
+        # Erase the Point Particle Object and the dataframe in the
+        # case the coordinates change
+        del self._PP
+        del self._df
+        res['axs'] = axs
+        return res
 
     def set_electrons_from_log(self, log):
         """
@@ -520,10 +557,13 @@ class System(MutableMapping):
         Returns:
             float: the potential energy, in Hartree
         """
-        from Fragments import Fragment
-        from ASEInterop import ase_potential_energy as asepot
+        from BigDFT.Fragments import Fragment
+        from BigDFT.Systems import System
+        from BigDFT.Interop import ASEInterop
+        bigsys = System()
         bigfrag = Fragment(system=self)
-        return asepot(bigfrag, ase_calculator)
+        bigsys['FULL:0'] = bigfrag
+        return ASEInterop.ase_potential_energy(bigsys, ase_calculator)
 
     def reform_superunits(self, mapping):
         """
@@ -542,6 +582,24 @@ class System(MutableMapping):
             newsys[newfrag] = sum(self[f] for f in fraglist)
 
         return newsys
+
+    def update_positions_from_dict(self, posinp):
+        """
+        Update the atomic positions of a system from a posinp dictionary.
+
+        This method only works if the order of atoms match.
+
+        Args:
+            posinp (dict): a posinp dictionary.
+        """
+        from BigDFT.Atoms import Atom
+        units = posinp.get("units", "angstroem")
+        i = 0
+        for frag in self.values():
+            for at in frag:
+                at2 = Atom(posinp["positions"][i], units=units)
+                at.set_position(at2.get_position())
+                i += 1
 
 
 class Lattice():
@@ -615,17 +673,84 @@ def point_particle_objects(df):
     Return the dictionary of the point particle quantities from a
     Systems' dataframe
     """
-    from BigDFT.Atoms import nzion
-    X = df[['x_coord', 'y_coord', 'z_coord']].to_numpy()
-    P = df[['q1_2', 'q1_0', 'q1_1']].to_numpy()
-    # Q = df[['q0_0']].to_numpy()
-    if 'qel_0' not in df:
-        df['zion'] = map(nzion, df['sym'])
+    if 'x_coord' in df:
+        X = df[['x_coord', 'y_coord', 'z_coord']].to_numpy()
+    else:
+        X = df[['r_0', 'r_1', 'r_2']].to_numpy()
+    # The folowing quantities are present only if a run has been performed
+    if 'q1_0' in df:
+        P = df[['q1_2', 'q1_0', 'q1_1']].to_numpy()
+    else:
+        P = None
+    if 'qel_0' not in df and 'q0_0' in df:
+        from BigDFT.Atoms import _nzion_default_psp as nzion
+        from numpy import array
+        # The line below is potentially not needed
+        df['zion'] = array([nzion[s] for s in df['sym']])
         # we assume net monopole definition
-        df['qel_0'] = df['q0_0'] - df['zion']
-    Q = df[['qel_0']].to_numpy()
-    Z = df[['zion']].to_numpy()
+        df['qel_0'] = df['q0_0'] - df['nel']
+    Q = df[['qel_0']].to_numpy() if 'qel_0' in df else None
+    Z = df[['nel']].to_numpy()
     return {'X': X, 'P': P, 'Q': Q, 'Z': Z}
+
+
+def _get_coordinate_keys(df):
+    """Keys associated to atom coordinate in system's dataframe.
+    """
+    if 'x_coord' in df:
+        return ['x_coord', 'y_coord', 'z_coord']
+    else:
+        return ['r_0', 'r_1', 'r_2']
+
+
+def _coordination_number_dict(syms, dist):
+    from numpy import count_nonzero
+    cn = {}
+    ds = {}
+    for sym, arr in zip(syms, dist):
+        rearr = arr[arr > 0]
+        md = rearr.min()
+        nc = count_nonzero(rearr < md + 0.1)
+        cn.setdefault(sym, []).append(nc)
+        ds.setdefault(sym, []).append(md)
+    return cn, ds
+
+
+def _forces_dict(syms, fcs):
+    from numpy.linalg import norm
+    fd = {}
+    for sym, f in zip(syms, fcs):
+        fd.setdefault(sym, []).append(norm(f))
+    return fd
+
+
+def validate_dataframe_representation(sys, df):
+    """
+    Control if the units of the positions in the dataframe are in Bohr.
+    Update the coordinate values if this is not so.
+
+    Args:
+        sys (BigDFT.System): System which provides the reference positions
+        df (pandas.DataFrame): system's dataframe
+    """
+    import numpy as np
+    from BigDFT.Atoms import AU_to_A
+    from pandas import DataFrame
+    assert all(df['units'] == 'bohr'), 'Dataframe units should be in Bohr'
+    sl = sys.dataframe_slicing(df)
+    keys = _get_coordinate_keys(df)
+    all_coords = df[keys].to_numpy()
+    for frag in sl:
+        ist, ien = sl[frag]
+        dfarr = all_coords[ist:ien]
+        for at, coords in zip(sys[frag].atoms, dfarr):
+            rxyz = np.array(at.get_position('bohr'))
+            delta = rxyz - coords
+            if np.linalg.norm(delta) > 1.e-3:  # this means angstroem
+                dfarr /= AU_to_A
+                delta = rxyz - coords
+            assert np.linalg.norm(delta) <= 1.e-3, 'Atoms are not equivalent'
+    df.update(DataFrame(all_coords, columns=keys))
 
 
 class FragmentView():
@@ -788,6 +913,32 @@ def system_from_log(log, fragmentation=None):
         return frag_system
 
 
+def system_from_df(df):
+    """System instance from system dataframe.
+
+    Returns a System from a dataframe. Useful to reconstruct a
+    dataframe-serialized system in case one needs to extract quantities of
+    relevance.
+
+    Args:
+        df (pandas.DataFrame): the System Dataframe as returned usually from
+            `py:func:System.df` property.
+
+    Returns:
+        System: the instance derived from the dataframe.
+    """
+    from BigDFT.Systems import System
+    from BigDFT.Fragments import Fragment
+    from BigDFT.Atoms import Atom
+    dft = df.transpose()
+    sys = System()
+    for at in dft:
+        atdict = dft[at].to_dict()
+        frag = atdict.pop('frag')
+        sys.setdefault(frag, Fragment()).append(Atom(atdict))
+    return sys
+
+
 def plot_fragment_information(axs, datadict, colordict=None):
     """
     Often times we want to plot measures related to the different fragments
@@ -907,7 +1058,7 @@ def copy_bonding_information(sys1, sys2):
     for fragid, frag in sys1.items():
         for at in frag:
             atlist.append(at)
-    matching = sys2.compute_matching(atlist, check_matching=True)
+    matching = sys2.compute_matching(atlist)
     rlookup = {}
     for fragid, frag in matching.items():
         for i, v in enumerate(frag):
@@ -986,12 +1137,11 @@ def _example():
     """Example of using a system"""
     from BigDFT.IO import XYZReader
     from BigDFT.Fragments import Fragment
-    from os.path import join
 
     safe_print("Read in some files for the fragments..")
-    reader = XYZReader(join("Database", "XYZs", "SiO.xyz"))
+    reader = XYZReader("SiO")
     frag1 = Fragment(xyzfile=reader)
-    reader = XYZReader(join("Database", "XYZs", "Si4.xyz"))
+    reader = XYZReader("Si4")
     frag2 = Fragment(xyzfile=reader)
 
     safe_print("Now we move on to testing the system class.")

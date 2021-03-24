@@ -156,28 +156,6 @@ def get_logs(files):
     return logs
 
 
-def floatify(scalar):
-    """
-    Useful to make float from strings compatible from fortran
-
-    Args:
-       scalar (str, float): When string representing a float that might be
-         given in fortran notation, otherwise it might be a floating point
-    Returns:
-       float. The value associated to scalar as a floating point number
-
-    Example:
-       >>> # this would be the same with "1.e-4" or with 0.0001
-       >>> floatify('1.d-4')
-       1.e-4
-
-    """
-    if isinstance(scalar, str):
-        return float(scalar.replace('d', 'e').replace('D', 'E'))
-    else:
-        return scalar
-
-
 # This is a tentative function written to extract information from the runs
 def document_quantities(doc, to_extract):
     """
@@ -323,25 +301,29 @@ class Logfile():
     Import a Logfile from a filename in yaml format, a list of filenames,
     an archive (compressed tar file), a dictionary or a list of dictionaries.
 
-    :param args: logfile names to be parsed
-    :type args: strings
-    :param kwargs: keyword arguments
+    Args:
+        *args: sequence of logfiles to be parsed. If it is longer than
+            one item, the logfiles are considered as belonging to the same run.
+        **kwargs: describes how the data can be read. Keywords can be:
 
-       * archive: name of the archive from which retrieve the logfiles
-       * member: name of the logfile within the archive. If absent, all the
-           files of the archive will be considered as args
-       * label: the label of the logfile instance
-       * dictionary: parsed logfile given as a dictionary, serialization of the
-           yaml logfile
+           * archive: name of the archive from which retrieve the logfiles.
 
-    :Example:
+           * member: name of the logfile within the archive. If absent, all the
+               files of the archive will be considered as args.
+
+           * label: the label of the logfile instance
+
+           * dictionary: parsed logfile given as a dictionary,
+               serialization of the yaml logfile
+
+    Example:
        >>> l = Logfile('one.yaml','two.yaml')
        >>> l = Logfile(archive='calc.tgz')
        >>> l = Logfile(archive='calc.tgz',member='one.yaml')
        >>> l = Logfile(dictionary=dict1)
        >>> l = Logfile(dictionary=[dict1, dict2])
 
-    .. todo::
+    Todo:
        Document the automatically generated attributes, perhaps via an inner
        function in futile python module
 
@@ -358,6 +340,8 @@ class Logfile():
         member = kwargs.get("member")
         label = kwargs.get("label")
         dictionary = kwargs.get("dictionary")
+        if arch is not None:
+            self.archive_path
         if arch:
             # An archive is detected
             import tarfile
@@ -445,6 +429,7 @@ class Logfile():
 
     def _initialize_class(self, d):
         import numpy
+        from futile.Utils import floatify
         # : dictionary of the logfile (serialization of yaml format)
         self.log = d
         # here we should initialize different instances of the logfile class
@@ -582,31 +567,28 @@ class Logfile():
             evals.append(BZ.BandArray(
                 ev, ikpt=i+1, kpt=kp['Rc'], kwgt=kp['Wgt']))
         return evals
-    #
 
-    def get_dos(self, label=None, npts=2500, e_min=None, e_max=None):
-        """
-        Get the density of states from the logfile.
+    def get_dos(self, **kwargs):
+        """Get the density of states from the logfile.
 
-        :param label: id of the density of states.
-        :type label: string
-        :param npts: number of points of the DoS curve
-        :type npts: int
-        :param e_min: minimum energy value for the DoS
-        :type e_min: float
-        :param e_max: maximum energy value for the DoS
-        :type e_max: float
-        :returns: Instance of the DoS class
-        :rtype: :class:`BigDFT.DoS.DoS`
+        Fill a `py:class:~BigDFT.DoS.DoS` class object with the information
+        which is stored in this logfile.
+
+        Args:
+            **kwargs: Keyword Arguments of the `py:class:~BigDFT.DoS.DoS`
+                class.
+
+        Returns:
+            BigDFT.DoS.DoS: class instance. Filled with bandarrays and
+               fermi_level.
         """
         from BigDFT import DoS
-        # reload(DoS)
-        lbl = self.label if label is None else label
-        sdos = self.sdos if hasattr(self, 'sdos') else None
-        return DoS.DoS(bandarrays=self.evals, label=lbl, units='AU',
-                       fermi_level=self.fermi_level, npts=npts, sdos=sdos,
-                       e_min=e_min, e_max=e_max)
-    #
+        args = {'label': self.label}
+        if hasattr(self, 'sdos'):
+            args['sdos'] = self.sdos
+        args.update(kwargs)
+        return DoS.DoS(bandarrays=self.evals, units='AU',
+                       fermi_level=self.fermi_level, **kwargs)
 
     def get_brillouin_zone(self):
         """
@@ -815,6 +797,9 @@ class Energies():
 
 
 if __name__ == "__main__":
-    # Create a logfile: should give an error
+    #  Create a logfile: should give an error
     # (ValueError: No log information provided.)
-    lf = Logfile()
+    from sys import argv  # we should use argparse
+    name = argv[1]
+    exclude = argv[2:]
+    lf = Logfile(name).create_tar(name+'.tar.gz', exclude=exclude)

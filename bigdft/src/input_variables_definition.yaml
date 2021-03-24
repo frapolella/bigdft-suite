@@ -802,6 +802,7 @@
      default: 4.
      DIIS: 2.
      NEB: 0.5
+     SQNM: 1.0
    history:
      COMMENT: History for DIIS method
      CONDITION:
@@ -1202,6 +1203,14 @@
        The DIIS multiplier used for preconditioning the wavefunctions at constant potential.
      RANGE: [0., 10.]
      default: 2.
+   diis_sd_switch_tolerance:
+     COMMENT: Tolerance to switch between the Steppest Descent and the DIIS
+     DESCRIPTION: |
+       With this parameter we can tailor the behaviour of the SCF optimization cycle between
+       DIIS and Steepest Descent. When the energy increases (up to such tolerance),
+       the code switches between the different algorithms.
+     RANGE: [0., .inf]
+     default: 0
 
 #Self-Interaction Correction
  sic:
@@ -1595,15 +1604,14 @@
           * 22 => Wavelet and Interpolating Scaling Function (wavefunction), Fortran binary
           * 23 => Wavelet and Interpolating Scaling Function (wavefunction), ETSF file format
        default: 0
+       text: 1
+       binary: 2
+       ETSF: 3
        EXCLUSIVE:
          0:  None
          1:  Wavelet, Plain text
          2:  Wavelet, Fortran binary
          3:  Wavelet, ETSF file format
-         10: None
-         11: Wavelet and Interpolating Scaling Function, Plain text
-         12: Wavelet and Interpolating Scaling Function, Fortran binary
-         13: Wavelet and Interpolating Scaling Function, ETSF file format
          10: None
          11: Wavelet and Interpolating Scaling Function (density), Plain text
          12: Wavelet and Interpolating Scaling Function (density), Fortran binary
@@ -1614,7 +1622,7 @@
          23: Wavelet and Interpolating Scaling Function (wavefunction), ETSF file format
      output_mat:
        COMMENT: |
-         Output sparse matrices; 0 no output, 1 formatted sparse, 
+         Output sparse matrices; 0 no output, 1 formatted sparse,
          11 formatted dense, 21 formatted both.
        DESCRIPTION: |
          Indicates how the support function matrices should be written to disk at the end of the run:
@@ -1674,7 +1682,7 @@
           *  2 => Random
           *  3 => Diagonal kernel, i.e. support functions scaled by number of electrons (per fragment)
           *  4 => Support functions weights
-          *  5 => Atomic orbitals, i.e. first perform diagonalization and retain coefficients/kernel 
+          *  5 => Atomic orbitals, i.e. first perform diagonalization and retain coefficients/kernel
           *  6 => Density kernel of full system (for the case where both fragment and full kernel is available)
           *  7 => Coefficients of full system (for the case where both fragment and full kernel is available)
        default: 0

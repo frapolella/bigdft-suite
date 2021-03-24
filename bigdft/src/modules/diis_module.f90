@@ -12,6 +12,24 @@
 module diis_sd_optimization
   use module_base
 
+  !> Contains the arguments needed for the diis procedure (wavefunctions)
+  type, public :: diis_objects
+     logical :: switchSD    =.false.!< .true. swith to Steepest Descent
+     integer :: idiistol    =0!< Number of iterations when the energy is increasing
+     integer :: mids        =0!< Size of the current DIIS history (or matrix) <= idsx
+     integer :: ids         =0!< Iteration number
+     integer :: idsx        =0!< History of the diis (also if idiistol > idsx switch to SD)
+     real(gp) :: energy_min =0.0_gp!< Minimal energy during the iterated process
+     real(gp) :: energy_old =0.0_gp!< Previous value already fulfilled
+     real(gp) :: energy     =0.0_gp!< Current value of energy
+     real(gp) :: alpha      =0.0_gp!< Mixing coefficient
+     real(gp) :: alpha_max  =1.0_gp!< Maximal value of alpha (step size with SD)
+     real(gp) :: tolerance  =0.0_gp!< Tolerance for the comparison with the minimum energy
+     real(tp), dimension(:), pointer :: psidst => null()        !< History of the given vectors (psi)
+     real(tp), dimension(:), pointer :: hpsidst => null()       !< History of the corresponding hpsi
+     real(tp), dimension(:,:,:,:,:,:), pointer :: ads => null() !< DIIS matrix
+  end type diis_objects
+
   !> Control objects of DIIS procedure
   type, public :: DIIS_ctrl
     logical :: switchSD     !< Switch to Steepest Descent if .true.
@@ -37,18 +55,162 @@ module diis_sd_optimization
   private
 
   public :: diis_set,diis_free,diis_update_psi,diis_update_errors,diis_step
+  public :: allocate_diis_objects, deallocate_diis_objects, diis_or_sd
 
 contains
 
 !!$  function DIIS_ctrl_init() result(ctrl)
-!!$    
+!!$
 !!$  end function DIIS_ctrl_init
+
+  pure function diis_objects_null() result(diis)
+    implicit none
+    type(diis_objects) :: diis
+    call nullify_diis_objects(diis)
+  end function diis_objects_null
+
+  pure subroutine nullify_diis_objects(diis)
+    implicit none
+    type(diis_objects),intent(out) :: diis
+
+    diis%switchSD    =.false.!< .true. swith to Steepest Descent
+    diis%idiistol    =0!< Number of iterations when the energy is increasing
+    diis%mids        =0!< Size of the current DIIS history (or matrix) <= idsx
+    diis%ids         =0!< Iteration number
+    diis%idsx        =0!< History of the diis (also if idiistol > idsx switch to SD)
+    diis%energy_min =0.0_gp!< Minimal energy during the iterated process
+    diis%energy_old =0.0_gp!< Previous value already fulfilled
+    diis%energy     =0.0_gp!< Current value of energy
+    diis%alpha      =0.0_gp!< Mixing coefficient
+    diis%alpha_max  =1.0_gp!< Maximal value of alpha (step size with SD)
+    diis%tolerance  =0.0_gp!< Tolerance for the comparison with the minimum energy
+    nullify(diis%psidst)       !< History of the given vectors (psi)
+    nullify(diis%hpsidst)       !< History of the corresponding hpsi
+    nullify(diis%ads)           !< DIIS matrix
+  end subroutine nullify_diis_objects
+
+  !> Allocate diis objects
+  subroutine allocate_diis_objects(idsx,alphadiis,npsidim,nkptsp,nspinor,tolerance,&
+        diis)
+    implicit none
+    integer, intent(in) :: idsx                !< History of DIIS
+    integer, intent(in) :: npsidim             !< Vector length
+    integer, intent(in) :: nkptsp              !< Number of k points
+    integer, intent(in) :: nspinor             !< Spinor
+    real(gp), intent(in) :: alphadiis          !< Step size for SD
+    real(gp), intent(in) :: tolerance          !< tolerance for comparison
+    type(diis_objects), intent(out) :: diis  !< Diis_objects allocated
+    !local variables
+    integer :: ncplx,ngroup
+
+    !calculate the number of complex components
+    if (nspinor > 1) then
+       ncplx=2
+    else
+       ncplx=1
+    end if
+
+    !always better to allow real combination of the wavefunctions
+    ncplx=1
+
+    !add the possibility of more than one diis group
+    ngroup=1
+
+    call nullify_diis_objects(diis)
+
+    diis%psidst = f_malloc_ptr(int(npsidim, f_long)*idsx,id='diis%psidst')
+    diis%hpsidst = f_malloc_ptr(int(npsidim, f_long)*idsx,id='diis%hpsidst')
+    diis%ads = f_malloc0_ptr([ncplx,idsx+1,idsx+1,ngroup,nkptsp,1],id='diis%ads')
+
+    !initialize scalar variables
+    !diis initialisation variables
+    diis%alpha=alphadiis
+    diis%alpha_max=alphadiis
+    diis%energy=1.d10
+    !minimum value of the energy during the minimisation procedure
+    diis%energy_min=1.d10
+    !previous value already fulfilled
+    diis%energy_old=diis%energy
+    !local variable for the diis history
+    diis%idsx=idsx
+    !logical control variable for switch DIIS-SD
+    diis%switchSD=.false.
+    !tolerance check
+    diis%tolerance=tolerance
+
+  END SUBROUTINE allocate_diis_objects
+
+
+  !> De-Allocate diis objects
+  subroutine deallocate_diis_objects(diis)
+    implicit none
+    type(diis_objects), intent(inout) :: diis !< diis_objects de-allocated
+    !local variables
+
+    call f_free_ptr(diis%psidst)
+    call f_free_ptr(diis%hpsidst)
+    call f_free_ptr(diis%ads)
+
+    call nullify_diis_objects(diis)
+
+  END SUBROUTINE deallocate_diis_objects
+
+  !> Decide to switch between a diis or sd step
+  subroutine diis_or_sd(iproc,idsx,diis)
+    use yaml_output
+    implicit none
+    integer, intent(in) :: iproc,idsx
+    type(diis_objects), intent(inout) :: diis
+
+    !here we should add the DIIS/SD switch
+    !add switch between DIIS and SD
+    if (eq_with_tol(diis%energy, diis%energy_min, tol=diis%tolerance) .and. &
+        .not. diis%switchSD) diis%idiistol=0
+    if (gt_with_tol(diis%energy, diis%energy_min, tol=diis%tolerance) .and. &
+        idsx >0 .and. .not. diis%switchSD) then
+       diis%idiistol=diis%idiistol+1
+    end if
+    if (diis%idiistol > idsx .and. .not. diis%switchSD) then
+       !the energy has not decreasing for too much steps, switching to SD for next steps
+       if (iproc ==0) then
+          call yaml_newline()
+          call yaml_warning('The energy value is growing (delta='//&
+            trim(yaml_toa(diis%energy-diis%energy_min,fmt='(1pe9.2)'))//&
+            ') switch to SD')
+          call yaml_newline()
+       end if
+       diis%switchSD=.true.
+       diis%idsx=0
+       diis%idiistol=0
+    end if
+
+    if (eq_with_tol(diis%energy,diis%energy_min,tol=diis%tolerance) .and. diis%switchSD) then
+       diis%idiistol=diis%idiistol+1
+    end if
+    if (diis%idiistol > idsx .and. diis%switchSD) then
+       !if (diis%idiistol > 10000*idsx .and. diis%switchSD) then
+       !restore the original DIIS
+       if (iproc ==0) then
+          call yaml_newline()
+          !write(*,'(1x,a,1pe9.2)')&
+          !     'WARNING: The energy value is now decreasing again, coming back to DIIS'
+          call yaml_warning('The energy value is now decreasing again, coming back to DIIS')
+          call yaml_newline()
+       end if
+       diis%switchSD=.false.
+       diis%idsx=idsx
+       diis%ids=0
+       diis%idiistol=0
+
+       call f_zero(diis%ads)
+    end if
+
+  END SUBROUTINE diis_or_sd
 
 
   !> Allocate diis objects
   subroutine DIIS_set(idsx,alphaSD,ndim_psi,ngrpp,diis) !n(m)
     use module_base
-    use module_types
     implicit none
     integer, intent(in) :: idsx,ndim_psi,ngrpp
     real(gp), intent(in) :: alphaSD
@@ -79,7 +241,6 @@ contains
   !> De-Allocate diis objects
   subroutine DIIS_free(diis)
     use module_base
-    use module_types
     implicit none
     type(DIIS_obj), intent(inout) :: diis
 
@@ -93,7 +254,7 @@ contains
   !> Fill the DIIS matrices with the error of the previous step
   subroutine DIIS_update_errors(ngrp,isgrp,ngrpp,ncomp_grp,ndim_psi,psi,hpsi,diis)
     use yaml_strings, only: yaml_toa
-    implicit none 
+    implicit none
     integer, intent(in) :: ngrp,isgrp,ngrpp
     integer, intent(in) :: ndim_psi !< should be greater or equal to sum(ncomp_grp(isgrp+1:isgrp+ngrpp)
     integer, dimension(ngrp), intent(in) :: ncomp_grp !< number of components per group
@@ -128,7 +289,7 @@ contains
   !> Fill the psi array with the DIIS combination of previous errors
   subroutine DIIS_update_psi(ngrp,isgrp,ngrpp,ncomp_grp,ndim_psi,psi,diis)
     use yaml_strings, only: yaml_toa
-    implicit none 
+    implicit none
     integer, intent(in) :: ngrp,isgrp,ngrpp
     integer, intent(in) :: ndim_psi !< should be greater or equal to sum(ncomp_grp(isgrp+1:isgrp+ngrpp)
     integer, dimension(ngrp), intent(in) :: ncomp_grp !< number of components per group
@@ -154,11 +315,10 @@ contains
   end subroutine DIIS_update_psi
 
 
-  !> Calculates the DIIS extrapolated solution psit in the ids-th DIIS step 
-  !! using the previous iteration points psidst and the associated error 
+  !> Calculates the DIIS extrapolated solution psit in the ids-th DIIS step
+  !! using the previous iteration points psidst and the associated error
   !! vectors (preconditioned gradients) hpsidst
   subroutine diis_step(iproc,nproc,ngrp,isgrp,ngrpp,igrpproc,ncomp_grp,diis)
-    use module_types
     use yaml_strings, only: yaml_toa
     implicit none
     ! Arguments
@@ -253,7 +413,7 @@ contains
           !enddo
           if (diis%ids > 1) then
              ! solve linear system, supposing it is general. More stable, no need of work array
-             call gesv(min(diis%idsx,diis%ids)+1,1,adsw(1,1),diis%idsx+1,  & 
+             call gesv(min(diis%idsx,diis%ids)+1,1,adsw(1,1),diis%idsx+1,  &
                   ipiv(1),rds(1,igrp),diis%idsx+1,info)
              if (info /= 0) then
                 call f_err_throw('Error in GESV operation, info='//trim(yaml_toa(info))//&
@@ -302,7 +462,7 @@ contains
 !!$    if (verbose >= 10) then
 !!$       call broadcast_kpt_objects(nproc, ngrp, (diis%idsx+1), rds, igrpproc)
 !!$    end if
-    if (iproc == 0) then 
+    if (iproc == 0) then
        call write_diis_weights(1,diis%idsx,1,ngrp,min(diis%idsx,diis%ids),rds)
     endif
 
@@ -312,7 +472,7 @@ contains
 
       subroutine free_and_exit()
         implicit none
-        
+
         call f_free(ipiv)
         call f_free(rds)
         call f_free(adsw)
@@ -322,22 +482,21 @@ contains
 
   END SUBROUTINE diis_step
 
-  
+
 
   !> Temporary routine to test the diis_step procedure
   subroutine DIIS_obj_fill(diis_old,diis)
-    use module_types
     implicit none
     type(diis_objects), intent(in) :: diis_old
     type(DIIS_obj), intent(out) :: diis
-    
+
     !fill the integers
-    diis%ids  =diis_old%ids 
+    diis%ids  =diis_old%ids
     diis%mids =diis_old%mids
     diis%idsx =diis_old%idsx
-    
+
     diis%ads=f_malloc_ptr((/diis%idsx+1,diis%idsx+1,size(diis_old%ads,5)/),id='ads')
-    
+
     call vcopy(product(shape(diis%ads)),diis_old%ads(1,1,1,1,1,1),1,diis%ads(1,1,1),1)
 
     !associate pointers
@@ -348,16 +507,15 @@ contains
 
 
   subroutine DIIS_obj_release(diis,diis_old)
-    use module_types
     implicit none
     type(DIIS_obj), intent(inout) :: diis
     type(diis_objects), intent(inout) :: diis_old
-    
+
     !Fill the integers
-    diis_old%ids  =diis%ids 
+    diis_old%ids  =diis%ids
     diis_old%mids =diis%mids
     diis_old%idsx =diis%idsx
-       
+
     call vcopy(product(shape(diis%ads)),diis%ads(1,1,1),1,diis_old%ads(1,1,1,1,1,1),1)
 
     !Nullify pointers

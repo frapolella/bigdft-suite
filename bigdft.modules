@@ -447,13 +447,13 @@
   </distutils>
 
   <distutils id="PyBigDFT">
-    <branch repo="local" module="PyBigDFT-0.1.tar.gz" version="0.1" checkoutdir="PyBigDFT"/>
+    <branch repo="local" module="PyBigDFT-0.9.tar.gz" version="0.9" checkoutdir="PyBigDFT"/>
     <dependencies>
       <if condition-set="bio">
         <if condition-unset="no_upstream">
           <dep package="biopython"/>
           <dep package="pdbfixer"/>
-          <dep package="rdkit"/>
+          <dep package="ase"/>
         </if>
       </if>
       <if condition-set="ase">

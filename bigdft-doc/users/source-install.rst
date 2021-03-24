@@ -1,100 +1,30 @@
-The BigDFT suite
-================
+Installing BigDFT From Source
+=============================
 
-From version 1.8.0, that can be downloaded either from the provided
-tarball or by having a launchpad account, via
+Since BigDFT is made up of a suite of packages, we have provided an installer
+script which manages dependencies and passing configuration options to the
+build systems of each different package. This ``Installer.py`` script is based
+on the ``jhbuild`` package.
 
-``bzr branch lp:bigdft``
+A standard compilation might look something like this:
 
-the build system of BigDFT has been modified. Instead of building the
-code with one single configure line, the code is now built as a suite of
-different packages.
+.. code:: bash
 
-.. figure:: static/buildprocedure.png
-   :scale: 50 %
-   :alt: buildprocedure.png
-   :align: left
+    git clone https://gitlab.com/l_sim/bigdft-suite.git
+    mkdir build
+    cd build
+    python ../bigdft-suite/Installer.py \
+           -f ../bigdft-suite/rcfiles/ubuntu_OMP.rc autogen
+    python ../bigdft-suite/Installer.py \
+           -f ../bigdft-suite/rcfiles/ubuntu_OMP.rc build
 
-In this scheme we might see how the BigDFT code is separated. This was
-also the same compiling procedure that has been used for the 1.7.x
-versions of the code. The figure describes the interdependencies among
-these packages. Let us describe each of the packages which are depicted
-here. The packages might be separated in *upstream* contributions and
-*native* contributions
-
-Upstream packages
------------------
-
--  ``libyaml``: this library is used to parse the
-   `yaml markup language <http://yaml.org/>`_, that is used in the
-   BigDFT input files;
--  ``PyYaml``: this is a `Python module <https://pyyaml.org/>`_ which makes
-   possible to convert yaml into python objects. This part is mainly
-   used for postprocessing purposes as BigDFT logfile also comes in yaml
-   format;
--  ``libXC``:
-   this `library <http://www.tddft.org/programs/octopus/wiki/index.php/Libxc>`_
-   handles most of the XC functionals that can be invoked from
-   BigDFT runs;
--  ``GaIn``: this library handles analytic integrals of common operators
-   between Gaussian Functions. It does not perform low-level operations
-   and can be linked separately;
-
-Native packages
----------------
-
--  :ref:`futile <futile:futile_index>`:  a library
-   handling most common FORTRAN low-level operations, like memory
-   management, profiling routines, I/O operations. It also supports yaml
-   output and parsing for fortran programs. It also provides wrappers
-   routines to MPI and linear algebra operations. This library is
-   intensively used in BigDFT packages;
--  ``CheSS``: A module for performing Fermi Operator Expansions via
-   Chebyshev Polynomials, released as a separate project on
-   `Launchpad <https://launchpad.net/chess>`_
--  ``psolver``: a flexible real-space Poisson Solver based on
-   Interpolating Scaling Functions. It constitutes a fundamental
-   building block of BigDFT code, and it can also be used separately and
-   linked to other codes. It also internally uses the ``futile`` library
-   for the I/O.
--  ``libABINIT``: this is a subsection of files coming from
-   `ABINIT <http://www.abinit.org>`_ software package, to which
-   BigDFT has been coupled since the early days. It handles different
-   parts like symmetries, ewald corrections, PAW routines, density and
-   potential mixing routines and some MD minimizers. Also some XC
-   functionals, initially natively implemented in the ``ABINIT`` code,
-   are also coded in this library. Also this library uses the ``futile``
-   code, through the (experimental) PAW section.
--  `BigDFT <http://www.bigdft.org>`_: the core routines of this
-   package;
--  ``spred``: a library for structure prediction tools, that is compiled
-   on top of BigDFT routines.
-
-In the previous versions, all these different packages were compiled
-with the same configuration instructions. With the present version, each of
-the code sections described above can be considered as a separate
-package (some more are upcoming), which improves modularity between code
-sections and reduces side-effects. In addition, each package can now be
-compiled with different installation instructions.
-
-We have used a building suite tool based on the
-`Jhbuild <https://wiki.gnome.org/action/show/Projects/Jhbuild?action=show&redirect=Jhbuild>`_,
-which is regularly used by developers of ``gnome`` project. We have
-re-adapted/added some of the functionality of the ``jhbuild`` package to
-meet the needs of our package. Let us now present how the installation
-should work. We have prepared a script, called ``Installer.py``, which
-should take care on the main actions related to BigDFT suite compilation
-and installation. Let us investigate how it works.
-
-.. _installer-script-label:
+Below we will go into detail about the installer script and the rc files
+used to configure the code for your desired platform.
 
 Usage of the ``Installer.py`` script
-====================================
+------------------------------------
 
-As mentioned above the BigDFT suite is compiled by means of instructions
-from the Python script ``Installer.py``. Such script triggers the usage
-of the ``jhbuild.py`` Python file which is at the basis of the
-``jhbuild`` project mentioned above. There are various actions available in
+There are various actions available in the ``Installer.py`` script in
 addition to the ``build`` command. To know them, just type
 
 .. program-output:: ../Installer.py help
@@ -134,23 +64,23 @@ machines.
 
 The principle of this installer is to execute, in a build directory
 different of the source one, instead of the configure script, the
-following command:
+following command::
 
-``<path_to_sources>/Installer.py build -c``
+<path_to_sources>/Installer.py build -c
 
 Let us consider the example of the ``pilipili`` machine (internal L\_Sim
-lab machine). Clearly, environment modules still have to be loaded:
+lab machine). Clearly, environment modules still have to be loaded::
 
-``module load intel/13.0.1 impi/4.1.0.024``
+module load intel/13.0.1 impi/4.1.0.024
 
-Then the installer script can be used with the following command:
+Then the installer script can be used with the following command::
 
 | ``<path_to_sources>/Installer.py build -c 'FCFLAGS=-O2 -openmp' \``
 | ``'--with-ext-linalg=-L/opt/intel/composer_xe_2013.1.117/mkl/lib/intel64 -lmkl_rt -lmkl_scalapack_lp64 -lmkl_blacs_openmpi_lp64 -liomp5 -lm' \``
 | ``'--enable-opencl' 'CC=mpicc' \``
 | ``CFLAGS='-openmp' 'CXX=mpicxx' 'FC=mpifc' 'F77=mpif77' 'FCLIBS= '``
 
-The following message dialog will appear:
+The following message dialog will appear::
 
 | ``Configuration chosen for the Installer:\``
 | `` Hostname: pilipili``
@@ -173,7 +103,7 @@ options passed after the ``-c`` option in the command line. By typing
 As we did not specified the ``-v`` option (type ``./Installer.py help``
 for the available commands and options), the code will be built in
 silent mode (this would correspond to the ``tinderbox`` option of
-JhBuild. You should have the following information in the output:
+JhBuild. You should have the following information in the output::
 
 | ``List of modules to be treated: ['libyaml', 'futile', 'psolver', 'libxc', 'libABINIT', 'GaIn', 'bigdft', 'spred']``
 | ``libyaml : ['checkout', 'configure', 'build', 'install']``
@@ -241,11 +171,11 @@ which are different for each o the packaged of the suite (called modules
 in the ``jhbuild`` spirit). Therefore, to each of the package one must
 associate a configure line. Such information is provided in the
 dictionary ``module_autogenargs`` of jhbuild, and might be specified as
-follows (see e.g. the file ``dynamic.rc``)
+follows (see e.g. the file ``dynamic.rc``)::
 
 ``module_autogenargs['libxc'] = "CC=gcc --enable-shared"``
 
-or, alternatively
+or, alternatively::
 
 ``module_autogenargs.update({'libxc': "CC=gcc --enable-shared"})``
 
@@ -262,7 +192,7 @@ This adds extra features that would otherwise be difficult to implement.
 For example, one might define functions that indicate common
 configuration options, or that retrieve the current working directory to
 define more elaborated configuation lines. For example, in a rcfile we
-may found (see for example the file ``mira.rc`` of the distribution):
+may found (see for example the file ``mira.rc`` of the distribution)::
 
 | ``def fcflags_short():``
 | `` return """'FCFLAGS= -g -O3'"""``
@@ -296,7 +226,7 @@ only interested in some of the packages distributed with BigDFT.
 As an example we will show the compilation of the CheSS package, which
 itself depends on futile. It can be downloaded here:
 `2 <https://launchpad.net/chess>`__ After downloading the tar.gz execute
-the following steps:
+the following steps::
 
 | ``tar -xzvf CheSS-0.1.1.tar.gz``
 | ``cd CheSS-0.1.1``
@@ -304,7 +234,7 @@ the following steps:
 | ``cd Build``
 | ``../Installer.py build chess -d -c FC=``\ \ `` CC=``\ \ `` FCFLAGS=``\ \ `` --with-ext-linalg=``\
 
-A dialogue similar to this one should appear:
+A dialogue similar to this one should appear::
 
 | ``Configuration chosen for the Installer:``
 | ``  Hostname: stephan-Latitude-E7450``
@@ -319,11 +249,11 @@ A dialogue similar to this one should appear:
 | ``Do you want to continue (Y/n)?``
 
 Confirm and wait until the compilation in complete. In order to link now
-another software with CheSS, run the command
+another software with CheSS, run the command::
 
 ``../Installer.py link chess``
 
-which should give you an output similar to this one:
+which should give you an output similar to this one::
 
 | ``--------- Linking line to build with package "chess":``
 | ``  -I/home/stephan/Downloads/CheSS-0.1.1/Build/install/include-L/home/stephan/Downloads/CheSS-0.1.1/Build/install/lib -lCheSS-1 -lfutile-1 -lblacs-openmpi -lblacsF77init-openmpi -llapack -lblas -lyaml -lrt -lfutile-1 -lblacs-openmpi -lblacsF77init-openmpi -llapack -lblas -lyaml -lrt``

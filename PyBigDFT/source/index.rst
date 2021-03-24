@@ -19,6 +19,7 @@ The documentation of this package is described in
 
    docGeneration
 
+.. _pybigdft_api:
 Module Members
 ==============
 
@@ -33,6 +34,9 @@ Input Actions on the BigDFT input file
 Analysis of Logfiles and Ground-state related properties
 
 .. toctree:: BigDFT.Logfiles
+
+.. toctree:: DoS
+
 
 Processing of Fragment-related quantities
 
@@ -71,6 +75,8 @@ Interoperability with other chemistry programs
 .. toctree:: BigDFT.Interop.BabelInterop
 
 .. toctree:: BigDFT.Interop.XTBInterop
+
+.. toctree:: BigDFT.Interop.PSI4Interop
 
 Index of the Package
 ====================

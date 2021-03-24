@@ -46,7 +46,7 @@ class InlineVisualizer():
             visualizing multiple systems on a grid.
           show (bool): you can explicitly defer showing.
         """
-        from BigDFT.IO import write_pdb, write_xyz
+        from BigDFT.IO import write_pdb
         # py2 workaround
         from sys import version_info
         if version_info[0] < 3:
@@ -88,14 +88,10 @@ class InlineVisualizer():
 
             model = ""
             sval = StringIO()
-            if cartoon:
-                write_pdb(system, sval)
-                model += "MODEL " + str(s) + "\n"
-                model += sval.getvalue()
-                model += "ENDMDL\n"
-            else:
-                write_xyz(system, sval)
-                model += sval.getvalue()
+            write_pdb(system, sval)
+            model += "MODEL " + str(s) + "\n"
+            model += sval.getvalue()
+            model += "ENDMDL\n"
 
             # in this case we have only one (combined) system to display
             if gridlist is None:
@@ -127,7 +123,8 @@ class InlineVisualizer():
 
                     if not cartoon:
                         if stick_radius > 0.0:
-                            self.xyzview.addModelsAsFrames(models,
+                            self.xyzview.addModelsAsFrames(models, "pdb",
+                                                           {"keepH": "true"},
                                                            viewer=viewer)
                             self.xyzview.setStyle({'model': -1},
                                                   {"stick":
@@ -135,7 +132,8 @@ class InlineVisualizer():
                                                    'color': this_stick_color}},
                                                   viewer=viewer)
                         else:
-                            self.xyzview.addModelsAsFrames(models,
+                            self.xyzview.addModelsAsFrames(models, "pdb",
+                                                           {"keepH": "true"},
                                                            viewer=viewer)
                             self.xyzview.setStyle({'model': -1},
                                                   {"line": {'color': 'black'}},
@@ -152,9 +150,10 @@ class InlineVisualizer():
                                                   viewer=viewer)
                         else:
 
-                            self.xyzview.addModelsAsFrames(models,
+                            self.xyzview.addModelsAsFrames(models, "pdb",
+                                                           {"keepH": "true"},
                                                            viewer=viewer)
-                            self.xyzview.setStyle({'model': -1, 'serial': i},
+                            self.xyzview.setStyle({'model': -1, 'serial': i+1},
                                                   {"sphere": {'scale': 0.2,
                                                               'color': color}},
                                                   viewer=viewer)
@@ -162,6 +161,7 @@ class InlineVisualizer():
 
             if gridlist is not None:
                 self.xyzview.render()
+        self.display_cell(syslist[0].cell)
 
         # Finish Drawing
         if len(syslist) > 1 and gridlist is None:
@@ -170,6 +170,13 @@ class InlineVisualizer():
 
         if show:
             self.xyzview.show()
+
+    def display_cell(self, cell):
+        if cell is None:
+            return
+        self.xyzview.addUnitCell({"model": -1},
+                                 {"box": {"color": "black"},
+                                 "alabel": "", "blabel": "", "clabel": ""})
 
 
 class VSimVisualizer():
@@ -480,16 +487,33 @@ def _rgb_to_html(rgb):
     return html_string
 
 
+def contrasting_text_color(hex_str):
+    """
+    Input a string without hash sign of RGB hex digits to compute
+    complementary contrasting color such as for fonts.
+    Function borrowed from
+    https://stackoverflow.com/questions/1855884/\
+        determine-font-color-based-on-background-color
+
+    Args:
+        hex_str (str): the color string in hex.
+    Returns:
+        str: string of the contrasting color, black or white.
+    """
+    (r, g, b) = (hex_str[1:3], hex_str[3:5], hex_str[5:])
+    is_dark = (int(r, 16) * 0.299 + int(g, 16) * 0.587 + int(b, 16) * 0.114)
+    return '#000000' if 1 - is_dark / 255 < 0.5 else '#ffffff'
+
+
 def _example():
     """Visualization Example"""
     from BigDFT.Systems import System
     from BigDFT.Fragments import Fragment
     from BigDFT.IO import XYZReader
-    from os.path import join
 
     # Read in a system.
     sys = System()
-    with XYZReader(join("Database", "XYZs", "SiO.xyz")) as ifile:
+    with XYZReader("SiO") as ifile:
         for i, at in enumerate(ifile):
             sys["FRA:"+str(i)] = Fragment([at])
 

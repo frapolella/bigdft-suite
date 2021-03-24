@@ -653,13 +653,11 @@ class Fragment(MutableSequence):
 def _example():
     """Example of using fragments"""
     from BigDFT.IO import XYZReader, XYZWriter
-    from os.path import join
-    from os import system
     from copy import deepcopy
 
     safe_print("Read in an xyz file and build from a list.")
     atom_list = []
-    with XYZReader(join("Database", "XYZs", "SiO.xyz")) as reader:
+    with XYZReader("SiO") as reader:
         for at in reader:
             atom_list.append(at)
     frag1 = Fragment(atomlist=atom_list)
@@ -668,8 +666,8 @@ def _example():
     safe_print("Centroid", frag1.centroid)
     safe_print()
 
-    safe_print("Build from an xyz file directory.")
-    reader = XYZReader(join("Database", "XYZs", "Si4.xyz"))
+    safe_print("Build from an xyz file directly.")
+    reader = XYZReader("Si4")
     frag2 = Fragment(xyzfile=reader)
     for at in frag2:
         safe_print(at.sym, at.get_position())
@@ -687,7 +685,9 @@ def _example():
     with XYZWriter("test.xyz", len(frag3), "angstroem") as writer:
         for at in frag3:
             writer.write(at)
-    system("cat test.xyz")
+    with open("test.xyz") as ifile:
+        for line in ifile:
+            safe_print(line)
     safe_print()
 
     safe_print("We can also extract using the indices")

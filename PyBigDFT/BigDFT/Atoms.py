@@ -204,6 +204,10 @@ class Atom(MutableMapping):
                     else:
                         if mchar == 'net':
                             atdict['qel_0'] = q0
+            elif key == 'r':
+                fac = AU_to_A if self.dict()['units'] == 'angstroem' else 1.0
+                atdict.update({key+'_'+str(i): t/fac
+                               for i, t in enumerate(val)})
             elif key == 'units':
                 atdict['units'] = units
             elif isinstance(val, list):
@@ -211,6 +215,10 @@ class Atom(MutableMapping):
                                for i, t in enumerate(val)})
             else:
                 atdict[key] = val
+            try:
+                atdict["nel"] = self.nel
+            except Exception:
+                atdict["nel"] = None
         return atdict
 
     @property
@@ -326,12 +334,14 @@ class Atom(MutableMapping):
             del self[sym]
             self[v] = val
 
-    def get_position(self, units="bohr"):
+    def get_position(self, units="bohr", cell=None):
         """
         Returns the position of the atom in the desired units.
 
         Args:
           units (str): the units to return the position in. Default is bohr.
+          cell (list): the vectors of the unit cell (3x3). If passed, the
+            minimum image convention is enforced.
 
         Returns:
           An array of position values.
@@ -346,10 +356,14 @@ class Atom(MutableMapping):
         pos = array([float(x) for x in pos])
 
         # Make sure the units are correct
-        if _IsAngstroem(self):
+        if IsAngstroem(self):
             pos /= AU_to_A
-        if _IsAngstroem(units):
+        if IsAngstroem(units):
             pos *= AU_to_A
+
+        # Enforce minimum image convention
+        if cell is not None:
+            pos = cell.minimum_image(pos, units)
 
         return [float(x) for x in pos]
 
@@ -365,9 +379,9 @@ class Atom(MutableMapping):
         from numpy import array
         # Convert the input to the right units.
         pos = array(new_pos)
-        if _IsAngstroem(units):
+        if IsAngstroem(units):
             pos /= AU_to_A
-        if _IsAngstroem(self):
+        if IsAngstroem(self):
             pos *= AU_to_A
         pos = [x for x in pos]
 
@@ -449,12 +463,12 @@ def _GetSymbol(atom):
     raise ValueError
 
 
-def _IsAngstroem(units):
+def IsAngstroem(units):
     """
     Checks if a string or atom has angstroem as its units.
 
     Args:
-      units: either a string, or an ``Atom``.
+      units: either a string, or a (BigDFT.Atoms.Atom).
     """
     if hasattr(units, 'store'):
         check = units.store.get("units")

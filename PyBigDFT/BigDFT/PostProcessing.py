@@ -100,16 +100,16 @@ class BigDFTool(object):
         from copy import deepcopy
 
         # Executables
-        self.bigdftroot = environ['BIGDFT_ROOT']
+        self.bigdftroot = environ.get('BIGDFT_ROOT')
         # environ['OMP_NUM_THREADS'] = str(omp)
         if not mpi_run:
-            mpi_run = environ["BIGDFT_MPIRUN"]
+            mpi_run = environ.get("BIGDFT_MPIRUN")
 
         # Load the dictionary that defines all the operations.
         # This path should be easier to specify if you use the python
         # egg setup.
         found = False
-        for path in environ["PYTHONPATH"].split(pathsep):
+        for path in environ.get("PYTHONPATH", '').split(pathsep):
             try:
                 with open(join(path, "BigDFT", "Database",
                                "postprocess.yaml")) as ifile:
@@ -117,23 +117,24 @@ class BigDFTool(object):
                     found = True
             except IOError:
                 continue
-        if not found:
+        if not found and self.bigdftroot is not None:
             raise IOError("Couldn't find postprocess.yaml. " +
                           "Check your python path.")
 
         # Create the subroutines of the class from the dictionary
-        for action, spec in db.items():
-            naction = action.replace("_", "-")
-            nspec = deepcopy(spec)
-            cmd = join(self.bigdftroot, nspec["tool"])
-            if nspec["mpi"]:
-                cmd = mpi_run + " " + cmd
-            else:
-                nspec["args"]["mpirun"] = {"default": "" + mpi_run + ""}
-            nspec["args"]["action"] = {"default": "" + naction + ""}
-            my_action = get_python_function(partial(self._invoke_command, cmd),
-                                            action, nspec)
-            setattr(self, action, my_action)
+        if self.bigdftroot is not None:
+            for action, spec in db.items():
+                naction = action.replace("_", "-")
+                nspec = deepcopy(spec)
+                cmd = join(self.bigdftroot, nspec["tool"])
+                if nspec["mpi"]:
+                    cmd = mpi_run + " " + cmd
+                else:
+                    nspec["args"]["mpirun"] = {"default": "" + mpi_run + ""}
+                    nspec["args"]["action"] = {"default": "" + naction + ""}
+                    my_action = get_python_function(
+                        partial(self._invoke_command, cmd), action, nspec)
+                    setattr(self, action, my_action)
 
     def _auto_fragment(self, msys, cutoff, verbose, rand, view, criteria):
         from scipy.spatial import KDTree
@@ -582,39 +583,37 @@ class BigDFTool(object):
                                                     csr_matrix(kxs))
         return interaction_energy
 
-    def fragment_population(self, sys, fragid, log, kxs=None):
+    def fragment_population(self, sys, log, frag_indices=None, kxs=None):
         """
         Performs Mulliken population analysis on a fragment, in case charges
         haven't been computed by doing a multipole analysis.
 
         Args:
-          sys (BigDFT.Systems.System): the system containing the fragment
-            of interest
-          frag (str): the fragment to compute the charge of.
+          sys (BigDFT.Systems.System): the system to compute the population of.
           log (BigDFT.Logfiles.Logfile): the log describing a calculation.
+          frag_indices (dict): the matrix indices associated with each
+            fragment.
           kxs (scipy.sparse.csc_matrix): the matrix K*S, which might be already
             computed to reduce I/O time.
 
         Return:
-          (float): the amount of charge on a fragment.
+          (dict): a mapping from fragment ids to charges.
         """
         from numpy import trace
-        from BigDFT.Systems import System
 
         if kxs is None:
             kxs = self.get_matrix_kxs(log)
+        if frag_indices is None:
+            frag_indices = self.get_frag_indices(sys, log)
 
-        # Get the metadata. It's faster if we perform this operation on
-        # a system with just the fragment we're interested in.
-        subsys = System()
-        subsys[fragid] = sys[fragid]
-        frag_indices = self.get_frag_indices(subsys, log)
-        indices = frag_indices[fragid]
+        charges = {}
+        for fragid in sys:
+            smat = kxs[:, frag_indices[fragid]]
+            smat = smat[frag_indices[fragid], :]
+            charges[fragid] = sum(x.nel for x in sys[fragid]) - \
+                trace(smat.todense())
 
-        smat = kxs[:, indices]
-        smat = smat[indices, :]
-
-        return sum(x.nel for x in sys[fragid]) - trace(smat.todense())
+        return charges
 
     def generate_link_atoms(self, fullsys, subsys, distcut=6.0):
         """
@@ -1284,7 +1283,7 @@ def _example():
     inp["import"] = "linear"
 
     code = SystemCalculator()
-    code.update_global_options(skip=True)
+    code.update_global_options(verbose=False)
     log = code.run(input=inp, posinp=sys.get_posinp(), run_dir="work")
     sys.set_atom_multipoles(log)
 
@@ -1302,6 +1301,10 @@ def _example():
 
     # Bond Orders
     bo = btool.fragment_bond_order(sys, sys.keys(), sys.keys(), log)
+
+    # Population values.
+    population = btool.fragment_population(sys, log)
+    print(population)
 
     # These three things define a fragment view.
     view = FragmentView(purity, bo, charges)
