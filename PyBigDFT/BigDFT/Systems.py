@@ -502,6 +502,7 @@ class System(MutableMapping):
                           _coordination_number_dict(self.df['sym'], dist)):
             sns.violinplot(data=list(cn.values()), ax=ax, cut=0)
             ax.set_xticklabels(list(cn.keys()))
+        ax.set_xticklabels(list(cn.keys()), rotation=90)  # override the last
         if nsubplots == 3:
             axs[2].set_title('Forces')
             sns.violinplot(data=list(fd.values()), ax=axs[2], cut=0)
@@ -511,6 +512,7 @@ class System(MutableMapping):
         del self._PP
         del self._df
         res['axs'] = axs
+        fig.tight_layout()
         return res
 
     def set_electrons_from_log(self, log):
@@ -704,15 +706,21 @@ def _get_coordinate_keys(df):
 
 
 def _coordination_number_dict(syms, dist):
-    from numpy import count_nonzero
+    from numpy import count_nonzero, argmin, array
     cn = {}
     ds = {}
+    resyms = array(syms)
     for sym, arr in zip(syms, dist):
         rearr = arr[arr > 0]
+        imin = argmin(rearr)
+        resym = resyms[arr > 0]
+        minsym = resym[imin]
+        k = '-'.join(sorted([sym, minsym]))
         md = rearr.min()
         nc = count_nonzero(rearr < md + 0.1)
         cn.setdefault(sym, []).append(nc)
-        ds.setdefault(sym, []).append(md)
+        # ds.setdefault(sym, []).append(md)
+        ds.setdefault(k, []).append(md)
     return cn, ds
 
 

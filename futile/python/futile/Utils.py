@@ -609,7 +609,7 @@ def ensure_copy(src, dest):
     from os import path, stat
     copied = False
     if path.isfile(dest) and (stat(dest) != stat(src)) or not path.isfile(dest):
-        shutil.copy2(src, os.path.dirname(dest))
+        shutil.copy2(src, path.dirname(dest))
         copied = True
     return copied
 
