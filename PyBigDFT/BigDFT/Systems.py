@@ -489,7 +489,7 @@ class System(MutableMapping):
         mindist = dist[dist != 0].min()
         res['Minimum Distance'] = mindist
         if 'force_0' in self.df:
-            fcs = self.df[['force_0', 'force_1', 'force_2']].to_numpy()
+            fcs = _dataframe_values(self.df[['force_0', 'force_1', 'force_2']])
             nsubplots = 3
             fd = _forces_dict(self.df['sym'], fcs)
         else:
@@ -676,12 +676,12 @@ def point_particle_objects(df):
     Systems' dataframe
     """
     if 'x_coord' in df:
-        X = df[['x_coord', 'y_coord', 'z_coord']].to_numpy()
+        X = _dataframe_values(df[['x_coord', 'y_coord', 'z_coord']])
     else:
-        X = df[['r_0', 'r_1', 'r_2']].to_numpy()
+        X = _dataframe_values(df[['r_0', 'r_1', 'r_2']])
     # The folowing quantities are present only if a run has been performed
     if 'q1_0' in df:
-        P = df[['q1_2', 'q1_0', 'q1_1']].to_numpy()
+        P = _dataframe_values(df[['q1_2', 'q1_0', 'q1_1']])
     else:
         P = None
     if 'qel_0' not in df and 'q0_0' in df:
@@ -691,8 +691,8 @@ def point_particle_objects(df):
         df['zion'] = array([nzion[s] for s in df['sym']])
         # we assume net monopole definition
         df['qel_0'] = df['q0_0'] - df['nel']
-    Q = df[['qel_0']].to_numpy() if 'qel_0' in df else None
-    Z = df[['nel']].to_numpy()
+    Q = _dataframe_values(df[['qel_0']]) if 'qel_0' in df else None
+    Z = _dataframe_values(df[['nel']])
     return {'X': X, 'P': P, 'Q': Q, 'Z': Z}
 
 
@@ -1140,6 +1140,14 @@ def update_purity_and_bo(mapping, purity, bo, charges):
 
     return new_purity, new_bo
 
+
+def _dataframe_values(df):
+    """Wrapper to avoid API problem in case to_numpy() method is missing."""
+    try:
+        values = df.to_numpy()
+    except Exception:
+        values = df.values
+    return values
 
 def _example():
     """Example of using a system"""
