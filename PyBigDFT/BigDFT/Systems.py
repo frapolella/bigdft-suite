@@ -747,7 +747,7 @@ def validate_dataframe_representation(sys, df):
     assert all(df['units'] == 'bohr'), 'Dataframe units should be in Bohr'
     sl = sys.dataframe_slicing(df)
     keys = _get_coordinate_keys(df)
-    all_coords = df[keys].to_numpy()
+    all_coords = _dataframe_values(df[keys])
     for frag in sl:
         ist, ien = sl[frag]
         dfarr = all_coords[ist:ien]

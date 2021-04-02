@@ -1395,7 +1395,7 @@ class BioSystem(System):
             matplotlib.pyplot.axes: the axes of the displayed graph
         """
         from BigDFT.Systems import FragmentView
-        labels = self.fragment_letters
+        labels = [fl for fl in self.fragment_letters]
         if fragment_labels is not None:
             if isinstance(fragment_labels, dict):
                 for ifrag, frag in enumerate(self.fragment_names):
@@ -1668,7 +1668,7 @@ class BioSystem(System):
                         field_vals[self.fragment_names.index(f)] = abs(pv)
         return field_vals
 
-    def fragment_scatterplot(self, errors=None, **kwargs):
+    def fragment_scatterplot(self, errors=None, ax=None, **kwargs):
         """
         Defines the scatterplot to have a look to in order to interpret
         sequence data
@@ -1676,15 +1676,18 @@ class BioSystem(System):
         Args:
            errors (list): the errors of the field_vals in the order
                of fragment_names
-           **kwargs: the same arguments of the `py:meth:colordict` method
+           ax (matplotlib.pyplot.Axes): Axis of the matplotlib instance
+           **kwargs: the same arguments of the `:py:func:colordict` method
 
         Returns:
-           module: reference to the `matplotlib.pyplot` module
+           matplotlib.pyplot.Axes: reference to the axis employed for the plot
         """
         import matplotlib.pyplot as plt
         colors = self.colordict(**kwargs)
         field_vals = kwargs.get('field_vals')
         view = kwargs.get('view')
+        if ax is None:
+            fig, ax = plt.subplots()
         if field_vals is None:
             field_vals = self.fragment_values(criteria=kwargs.get('color_by'),
                                               view=view)
@@ -1693,13 +1696,13 @@ class BioSystem(System):
                                            view)
         for i, (f, p) in enumerate(zip(self.fragment_names, field_vals)):
             j = self.fragment_ids[f]
-            plt.scatter(j, p, color=colors[f])
+            ax.scatter(j, p, color=colors[f])
         if errors is not None:
             for iname, (y, e) in enumerate(zip(field_vals, errors)):
                 x = self.fragment_ids[self.fragment_names[iname]]
-                plt.errorbar(x, y, e, fmt='none', elinewidth=0.5, ecolor='k')
-        plt.xlabel('Fragment ID')
-        return plt
+                ax.errorbar(x, y, e, fmt='none', elinewidth=0.5, ecolor='k')
+        ax.set_xlabel('Fragment ID')
+        return ax
 
     def represent(self, errors=None, with3d=False, with_fragment_labels=False,
                   boxcount=None, remove_letters=None, labeldict=None,
@@ -1716,16 +1719,16 @@ class BioSystem(System):
            **kwargs: the same arguments of the `py:meth:colordict` method
 
         Returns:
-           module: reference to the `matplotlib.pyplot` module
+           list: list fo the axis of the plot
         """
-        plt = self.fragment_scatterplot(errors=errors, **kwargs)
-        self.display_sequences(with_fragment_labels=with_fragment_labels,
-                               boxcount=boxcount, labeldict=labeldict,
-                               remove_letters=remove_letters,
-                               **kwargs)
+        ax = self.fragment_scatterplot(errors=errors, **kwargs)
+        axs = self.display_sequences(with_fragment_labels=with_fragment_labels,
+                                     boxcount=boxcount, labeldict=labeldict,
+                                     remove_letters=remove_letters,
+                                     **kwargs)
         if with3d:
             self.display(**kwargs)
-        return plt
+        return [ax] + axs
 
     def unmatched_frag_info(self):
         """
@@ -2093,6 +2096,8 @@ class BioSystemPopulation(BioSystem):
                  **kwargs):
         from BigDFT.Stats import Population
         self.populations_items = fragment_values
+        # Include further quantities if present in the representative
+        self.populations_items += list(self._fragment_quantities)
         self.dataframe_populations = fragment_interactions
         self.populations = {key: Population(labels=self.fragment_names)
                             for key in self.populations_items +

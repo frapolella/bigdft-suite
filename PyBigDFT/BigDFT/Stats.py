@@ -224,7 +224,7 @@ def stacked_dataframe(pop):
     return df.T
 
 
-def _convert_into_percent(weights):
+def convert_into_percent(weights):
     ntot = sum(weights)
     pcs = [(float(w)/ntot)*100.0 for w in weights]
     assert abs(sum(pcs) - 100.0) < 1.e-3
@@ -243,7 +243,7 @@ def weighted_dataframe(dfs, wgts):
     """
     from pandas import DataFrame
     from numpy import rint
-    pcs = _convert_into_percent(wgts)
+    pcs = convert_into_percent(wgts)
     df_tot = DataFrame()
     for df, pc in zip(dfs, pcs):
         for p in range(int(rint(pc))):
