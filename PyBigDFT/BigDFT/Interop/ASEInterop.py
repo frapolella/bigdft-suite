@@ -108,14 +108,15 @@ class BigASECalculator(Calculator):
         self.parameters = parameters
         self.rundir = directory
 
+        if calc.get_global_option("skip"):
+            raise ValueError("BigDFT Calculator Should Have Skip Off")
+
     def calculation_required(self, atoms, quantities):
         """
         https://wiki.fysik.dtu.dk/ase/_modules/ase/calculators/interface.html
         """
-        from copy import deepcopy
-
         if atoms != self.atoms:
-            self.atoms = deepcopy(atoms)
+            self.atoms = atoms.copy()
             return True
         elif self.log is None:
             return True
@@ -151,13 +152,24 @@ class BigASECalculator(Calculator):
         self.results["energy"] = self.log.energy * Hartree
         return self.results["energy"]
 
+    def get_stress(self, atoms=None):
+        from ase.units import Bohr, Hartree
+        from numpy import zeros
+        if self.calculation_required(atoms, quantities=["stress"]):
+            self._run_calculation()
+        self.results["stress"] = zeros((3, 3))
+        for i in range(3):
+            for j in range(3):
+                self.results["stress"][i, j] = self.log.stress_tensor[i][j]
+        self.results["stress"] *= Hartree / Bohr**3
+        return self.results["stress"]
+
     def _create_system(self):
         """
         Create a BigDFT system from the atoms of this calculator.
         """
         from BigDFT.Systems import System
         from BigDFT.UnitCells import UnitCell
-        from ase.units import Bohr
 
         sys = System()
         sys["FRAG:0"] = ase_to_bigdft(self.atoms)
