@@ -451,6 +451,61 @@ class ClusterGrammer():
         return self.req.text
 
 
+def dataframe_linkage(df):
+    """ Linkage matrix of a Dataframe."""
+    from scipy.cluster import hierarchy as hc
+    return hc.linkage(df.values.T, method='average', metric='correlation')
+
+
+def dataframe_dendrogram(df, **kwargs):
+    """Dendrogram of a clustered dataframe."""
+    from scipy.cluster import hierarchy as hc
+    zaverage = dataframe_linkage(df)
+    names = list(df.columns)
+    hc.dendrogram(zaverage, labels=names, **kwargs)
+    return zaverage, names
+
+
+def cluster_labels(z, names, t):
+    """Labels for each of the clusters obtained from a dendrogram"""
+    from scipy.cluster import hierarchy as hc
+    cl = hc.fcluster(z, t, criterion='distance')
+    data = {}
+    for c, n in zip(cl, names):
+        data.setdefault(c, []).append(n)
+    return data
+
+
+def plot_clusters(z, names, t, ax=None):
+    from numpy import arange
+    from matplotlib import pyplot as plt
+
+    def autolabel(ax, rects):
+        """Attach a text label above each bar  in *rects*,
+           displaying its height.
+        """
+        for rect in rects:
+            height = rect.get_height()
+            ax.annotate('{}'.format(height),
+                        xy=(rect.get_x() + rect.get_width() / 2, height),
+                        xytext=(0, 3),  # 3 points vertical offset
+                        textcoords="offset points",
+                        ha='center', va='bottom')
+    data = cluster_labels(z, names, t)
+    if ax is None:
+        fig, ax = plt.subplots()
+    width = 0.35
+    x = arange(len(data))+1
+    r = ax.bar(x, [len(data[k+1]) for k in range(len(data))], width,
+               label='t: '+str(round(t, 6)) + ', No. of clusters: ' + str(
+               len(data)))
+    # Add some text for labels, title and custom x-axis tick labels, etc.
+    ax.set_ylabel('Number of individuals')
+    ax.set_xticks(x)
+    autolabel(ax, r)
+    return ax
+
+
 class CData():
     """
     A class that facilitates the calls to data clustering algorithms.

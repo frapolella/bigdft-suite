@@ -1243,6 +1243,38 @@ def systems_heatmap(data, restrict_to=None, axs=None, columns=None, **kwargs):
     return im
 
 
+def system_violinplot(system_dict, ax=None, **kwargs):
+    """Represent a violinplot from a dictionary of values.
+
+    Args:
+        system_dict (dict): dictionary mapping the labels
+             to plot with their values.
+        ax (matplotlib.pyplot.axis): the axis to plot on.
+        **kwargs: any other argument to be passed to the violinplot
+    Returns:
+        tuple: the axis of the plot and the object returned from
+            the violinplot.
+    """
+    from matplotlib import pyplot as plt
+
+    def get_keys_and_values(ax, dd):
+        keys = [lb.get_text() for lb in ax.get_xticklabels()]
+        if sum(len(k) for k in keys) == 0:
+            keys = dd.keys()
+        else:
+            keys += [k for k in sorted(dd.keys()) if k not in keys]
+        values = [dd[k] for k in keys]
+        return keys, values
+
+    if ax is None:
+        fig, ax = plt.subplots()
+    keys, values = get_keys_and_values(ax, system_dict)
+    ret = ax.violinplot(values, **kwargs)
+    ax.set_xticks(range(1, len(keys)+1))
+    ax.set_xticklabels(keys, rotation=90)
+    return ax, ret
+
+
 def _example():
     """
     Postprocessing Example

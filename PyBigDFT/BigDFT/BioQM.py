@@ -423,6 +423,7 @@ class Graph():
     def __init__(self, fragkeys, bond_orders, frag_labels, cutoff=0.01,
                  restrict_to=None):
         import numpy as np
+        self.bo_cutoff = cutoff
         self.connectivity_matrix = graph_bond(
             fragkeys, cutoff, bond_orders, restrict_to=restrict_to)
 
@@ -440,31 +441,43 @@ class Graph():
         frags = fragkeys
 
         self.edge_weights = []
-        for i, j in self.nw.edges:  # self.target_edges:
-            wgt = bond_orders[frags[i]][frags[j]] if i != j else -1
+        self.max_weight = 0.0
+        for i, j in self.target_edges:
+            fi = frags[i]
+            fj = frags[j]
+            boij = bond_orders[fi][fj]
+            boji = bond_orders[fj][fi]
+            if i != j:
+                wgt = 0.5*(boij+boji)
+                self.max_weight = max(self.max_weight, wgt)
+            else:
+                wgt = np.nan
             self.edge_weights.append(wgt)
 
         self.edge_weights = np.array(self.edge_weights)
-        wh = np.where(self.edge_weights == -1)
-        mx = np.max(self.edge_weights)
-        self.edge_weights[wh] = mx
 
-    def display(self, colors=None, edge_colorcode='Reds', axs=None,
-                edge_labels=None, node_shapes=None, **kwargs):
+    def display(self, colors=None, axs=None, edge_labels=None,
+                node_shapes=None, edge_colors=None,
+                colorbar_mappable=None, colorbar_label='',
+                **kwargs):
         """
         Draw the graph in the Kamada Kawai representation.
         Employ colors if present.
 
         Args:
            colors (list): the list of the colors that have to be employed for
-              all the graph nodes. If the target nodes are present only the
-              selected nodes are employed
+              all the graph nodes. The list has the size of the full keys list.
+              Only target nodes are employed.
+           colorbar_mappable (matplotlib.colors.ScalarMappable): mappable to be
+              employed to draw a colorbar associated to the node colors.
+           colorbar_label(str): label to be associated to the colorbar
            edge_colors (list): the list of the colors that have to be employed
               for each of the edges of the node
            axs (matplotlib.axis): the axis to draw on (optional)
            edge_labels (dict): a dictionary from tuples of node labels to
              a given label.
-           node_shapes (list): list indicating the shapes of the nodes.
+           node_shapes (list): list indicating the shapes of the nodes,
+               in order of full keys. Only target nodes are used for the shape.
            kwargs (dict): any other argument you wish to pass to networkx.
 
         """
@@ -480,19 +493,26 @@ class Graph():
         args = {"node_size": 800,  # "labels": self.labels,
                 "font_size": 10, "font_family": 'serif', "linewidths": 4,
                 "font_weight": 'bold', "alpha": 0.95,
-                "ax": axs, "edge_color": 'k'}
+                "ax": axs}  # , "edge_color": 'k'}
         args.update(kwargs)
 
         layout = nx.kamada_kawai_layout(self.nw)
 
         shapegroups = {}
+        non_default_shape = []
         if node_shapes is not None:
             for i, sh in enumerate(node_shapes):
-                if sh is None:
+                if sh is None or i not in self.target_nodes:
                     continue
                 shapegroups.setdefault(sh, []).append(i)
+                non_default_shape.append(i)
         else:
             shapegroups['s'] = self.restrict_nodes
+            non_default_shape += [n for n in self.restrict_nodes]
+        default_shape = shapegroups.setdefault('o', [])
+        for n in self.target_nodes:
+            if n not in non_default_shape and n not in default_shape:
+                default_shape.append(n)
 
         for shape, nodes in shapegroups.items():
             node_color = 'r' if colors is None else [
@@ -501,10 +521,18 @@ class Graph():
                                    node_color=node_color,
                                    nodelist=nodes, **args)
 
-        node_color = 'r' if colors is None else [
-            colors[i] for i in self.target_nodes]
-        nx.draw_networkx(self.nw, layout, node_color=node_color,
-                         nodelist=self.target_nodes, with_labels=False, **args)
+        nx.draw_networkx_edges(self.nw, layout,
+                               # nodelist=self.target_nodes,
+                               edgelist=self.target_edges,
+                               edge_color=edge_colors,
+                               width=_edge_width_function(self.edge_weights),
+                               **args)
+
+        # node_color = 'r' if colors is None else [
+        #     colors[i] for i in self.target_nodes]
+        # nx.draw_networkx(self.nw, layout, node_color=node_color,
+        #                  nodelist=self.target_nodes, with_labels=False,
+        #                  **args)
         colorgroups = {}
         for node in self.target_nodes:
             if colors is not None:
@@ -519,9 +547,13 @@ class Graph():
 
         if edge_labels is not None:
             nx.draw_networkx_edge_labels(self.nw, layout,
-                                         nodelist=self.target_nodes,
-                                         node_color=node_color,
                                          edge_labels=edge_labels, **args)
+        # Add legend for edge widths
+        axs.legend(handles=_edge_width_legend(self.bo_cutoff, self.max_weight))
+        if colorbar_mappable is not None:
+            axs.get_figure().colorbar(colorbar_mappable, ax=axs,
+                                      label=colorbar_label,
+                                      pad=0.01, shrink=0.5)
         return axs
 
 
@@ -1368,6 +1400,8 @@ class BioSystem(System):
 
     def display_graph(self, restrict_to=None, bo_cutoff=0.01,
                       fragment_labels=None, fragment_shapes=None, ax=None,
+                      colorbar_label='', edge_labels=None, bond_orders=None,
+                      edge_colordict_kw=None,
                       **kwargs):
         """Display a graph view of the system.
 
@@ -1388,50 +1422,147 @@ class BioSystem(System):
                Only non-default values are indicated. If absent,
                the nodes which belong to the `restrict_to` list will
                be represented  as squares, and the others as circles.
+           edge_labels (dict): dictionary of dictionaries: labels to be
+               written next to the edges, with keys indicating the fragment
+               names.
            ax (matplotlib.pyplot.axes): matplotlib axis
+           colorbar_label(str): label to be associated to the colorbar.
+               If None, no colorbar is drawn.
+           bond_orders (dict-like): dictionary of the bond orders.
+               Spersedes the systems' bond order if present.
+               Not compatible with a view.
+           edge_colordict_kw (dict): dictionary of the keyword arguments
+               of the edge colors. The same syntax of the `colordict` method
+               is allowed, written in terms of the tuple of the fragments.
+               An additional keyword argument, `colordict_special`, is also
+               allowed. This one overrides the arguments provided by the
+               colordict.
            **kwargs: colordict arguments.
 
         Returns:
             matplotlib.pyplot.axes: the axes of the displayed graph
         """
         from BigDFT.Systems import FragmentView
-        labels = [fl for fl in self.fragment_letters]
+        from BigDFT.Visualization import get_colordict
+
+        view = kwargs.get('view')
+
+        colord = self.colordict(**kwargs)
+
+        if view is None:
+            fragments = self.fragment_names
+            if bond_orders is None:
+                bond_orders = self.bond_orders
+            colors = [colord[i] for i in self.fragment_names]
+            # if fragment_shapes is not None:
+            #    shapes = [fragment_shapes.get(f) for f in self.fragment_names]
+            # else:
+            #    shapes = None
+        else:
+            fw = FragmentView(self.purities, self.bond_orders,
+                              charges={k: f.nel for k, f in self.items()})
+            new_view = fw.refragment(view)
+            fragments = list(view.keys())
+            bond_orders = new_view.bond_orders
+            # the first fragment dictate color and shape
+            colors = [colord[view[f][0]] for f in fragments]
+            # if fragment_shapes is not None:
+            #     shapes = [fragment_shapes.get(view[f][0]) for f in fragments]
+            # else:
+            #     shapes = None
+
+        lbdict = self.labeldict(fmt=['ch', '\n', 'letter', 'num'],
+                                view=view, joinchar='\n')
+
+        labels = [lbdict[fl] for fl in fragments]
         if fragment_labels is not None:
             if isinstance(fragment_labels, dict):
-                for ifrag, frag in enumerate(self.fragment_names):
+                for ifrag, frag in enumerate(fragments):
                     if frag in fragment_labels:
                         labels[ifrag] = fragment_labels[frag]
             else:
                 labels = fragment_labels
 
-        colord = self.colordict(**kwargs)
-
-        view = kwargs.get('view')
-        if view is None:
-            fragments = self.fragment_names
-            bond_orders = self.bond_orders
-            colors = [colord[i] for i in self.fragment_names]
-            if fragment_shapes is not None:
-                shapes = [fragment_shapes.get(f) for f in self.fragment_names]
-            else:
-                shapes = None
-        else:
-            fw = FragmentView(self.purities, self.bond_orders,
-                              charges={k: f.nel for k, f in self.items()})
-            new_view = fw.refragment(view)
-            fragments = list(new_view.keys())
-            bond_orders = new_view.bond_orders
-            # the first fragment dictate color and shape
-            colors = [colord[view[f][0]] for f in fragments]
-            if fragment_shapes is not None:
-                shapes = [fragment_shapes.get(view[f][0]) for f in fragments]
-            else:
-                shapes = None
-
         G = Graph(fragments, bond_orders, labels,
                   restrict_to=restrict_to, cutoff=bo_cutoff)
 
-        return G.display(colors=colors, node_shapes=shapes, axs=ax)
+        if fragment_shapes is not None:
+            shapes = []
+            for n in range(len(fragments)):  # G.target_nodes:
+                if view is None:
+                    toget = fragments[n]
+                else:
+                    toget = view[fragments[n]][0]
+                shapes.append(fragment_shapes.get(toget))
+        else:
+            shapes = None
+
+        if edge_labels is not None:
+            edge_labels_tgt = {}
+            for i, j in G.target_edges:
+                fi = fragments[i]
+                fj = fragments[j]
+                lb = edge_labels.get(fi, {}).get(fj)
+                if lb is not None:
+                    edge_labels_tgt[(i, j)] = lb
+        else:
+            edge_labels_tgt = None
+
+        if edge_colordict_kw is not None:
+            edge_cdict = edge_colordict_kw.get('colordict')
+            if edge_cdict is None:
+                edge_kwargs = {}
+                field_vals_tmp = edge_colordict_kw.get('field_vals')
+                edge_kwargs.update(edge_colordict_kw)
+                if field_vals_tmp is None:
+                    edge_kwargs['field_vals'] = G.edge_weights
+                    edge_kwargs['keys'] = G.target_edges
+                elif isinstance(field_vals_tmp, dict):
+                    keys = []
+                    field_vals = []
+                    for i in field_vals_tmp:
+                        for j in field_vals_tmp[i]:
+                            keys.append((i, j))
+                            field_vals.append(field_vals_tmp[i][j])
+                    edge_kwargs['field_vals'] = field_vals
+                    edge_kwargs['keys'] = keys
+                if 'colordict_special' in edge_kwargs:
+                    dd = edge_kwargs.pop('colordict_special')
+                else:
+                    dd = None
+                edge_cdict = get_colordict(**edge_kwargs)
+                if dd is not None:
+                    for i, j in G.target_edges:
+                        newcl = dd.get(fragments[i],
+                                       {}).get(fragments[j],
+                                               dd.get(fragments[j],
+                                                      {}).get(fragments[i]))
+                        if newcl is not None:
+                            edge_cdict[(i, j)] = newcl
+                edge_colors = [edge_cdict.get((i, j), 'k')
+                               for i, j in G.target_edges]
+            else:
+                edge_colors = [edge_cdict.get(fragments[i],
+                                              {}).get(fragments[j],
+                                                      edge_cdict.get(
+                                                      fragments[j],
+                                                      {}).get(fragments[i],
+                                                              'k'))
+                               for i, j in G.target_edges]
+        else:
+            edge_colors = None
+
+        if colorbar_label is not None:
+            mappable = colord.get('__mappable__')
+        else:
+            mappable = None
+        return G.display(colors=colors,
+                         node_shapes=shapes,
+                         colorbar_mappable=mappable,
+                         colorbar_label=colorbar_label,
+                         edge_labels=edge_labels_tgt,
+                         edge_colors=edge_colors,
+                         axs=ax)
 
     def display(self, cartoon=False, **kwargs):
 
@@ -1485,7 +1616,7 @@ class BioSystem(System):
 
     def colordict(self, color_by=None, keys=None, field_vals=None,
                   colordict=None, colorcode='html', highlight=None,
-                  view=None):
+                  view=None, vmin=None, vmax=None):
         """
         Define the colordict to quantify the fragments
         according to the method
@@ -1524,7 +1655,7 @@ class BioSystem(System):
                       for frag in self}
         elif colordict is None:
             colord = V.get_colordict(keys=keys, field_vals=field_vals,
-                                     colorcode=colorcode)
+                                     colorcode=colorcode, vmin=vmin, vmax=vmax)
         else:
             colord = colordict
         return colord
@@ -1589,7 +1720,7 @@ class BioSystem(System):
                 lbl = override_label(frag)
                 if lbl is None:
                     lbl = joinchar.join([local_label(f) for f in view[frag]])
-            lbls[frag] = lbl
+                lbls[frag] = lbl
         return lbls
 
     def _colorcode(self, criteria=None):
@@ -1688,6 +1819,8 @@ class BioSystem(System):
         view = kwargs.get('view')
         if ax is None:
             fig, ax = plt.subplots()
+        else:
+            fig = ax.get_figure()
         if field_vals is None:
             field_vals = self.fragment_values(criteria=kwargs.get('color_by'),
                                               view=view)
@@ -1696,12 +1829,13 @@ class BioSystem(System):
                                            view)
         for i, (f, p) in enumerate(zip(self.fragment_names, field_vals)):
             j = self.fragment_ids[f]
-            ax.scatter(j, p, color=colors[f])
+            im = ax.scatter(j, p, color=colors[f])
         if errors is not None:
             for iname, (y, e) in enumerate(zip(field_vals, errors)):
                 x = self.fragment_ids[self.fragment_names[iname]]
                 ax.errorbar(x, y, e, fmt='none', elinewidth=0.5, ecolor='k')
         ax.set_xlabel('Fragment ID')
+        #fig.colorbar(im)
         return ax
 
     def represent(self, errors=None, with3d=False, with_fragment_labels=False,
@@ -1871,6 +2005,25 @@ def graph_bond(fraglist, threshold, pairwise_bo, restrict_to=None):
             if remainder < threshold:
                 break
     return mat
+
+
+def _edge_width_function(wg):
+    from numpy import log10, clip
+    return 2.75 + 0.75*log10(clip(wg, 0.001, 1.0))
+
+
+def _edge_width_legend(bo_cutoff, max_weight):
+    import matplotlib.lines as mlines
+    allegends = []
+    for boval in ['0.001', '0.01', '0.1', '1']:
+        bov = float(boval)
+        if bov < bo_cutoff or bov > max_weight:
+            continue
+        lw = _edge_width_function(bov)
+        lb = boval if boval != '1' else '$\geq$1'
+        lg = mlines.Line2D([], [], color='k', linewidth=lw, label=lb)
+        allegends.append(lg)
+    return allegends
 
 
 def get_BO_network(connectivity_matrix):
@@ -2151,13 +2304,34 @@ class BioSystemPopulation(BioSystem):
         self.populations_items.append(label)
         self.extra_populations[label] = func
 
+    def examine(self, axs=None, view=None):
+        from BigDFT import Systems as S
+        res = {}
+        res['Number of atoms (representative)'] = sum(len(f)
+                                                      for f in self.values())
+        for df in self.populations['system_dfs'].datas:
+            df_res = S.examine_system_dataframe(df, view=view)
+            k = 'Minimum Distance'
+            if k in df_res:
+                res[k] = min(res.get(k, 1e10), df_res[k])
+            k = 'coord_bonds_forces'
+            cbf = res.setdefault(k, [0, 0, 0])
+            for icn, cn in enumerate(df_res[k]):
+                common_cn = {}
+                for kk, v in cn.items():
+                    common_val = common_cn.setdefault(kk, [])
+                    common_val += v
+                cbf[icn] = common_cn
+        res['axs'] = S._plot_systems_violinplot(res[k], axs)
+        return res
+
     def _assign_chessboard(self):
         if self.chessboard_dict is not None:
             self._cached_refragment = {str(c): clean_view(cb[-1], self)
                                        for c, cb in
                                        self.chessboard_dict.items()}
 
-    def serialize(self, archive, chessboard_dict=None):
+    def serialize(self, archive, chessboard_dict=None, **kwargs):
         """
         Dump the entire population into an archive, containing
         the representative archive, if it is provided as such
@@ -2170,9 +2344,11 @@ class BioSystemPopulation(BioSystem):
                  of the population that has been previously found with
                  a chessboard algorithm. If absent, the internal chessboard is
                  employed
+             **kwargs: arguments to be passed to `BioSystemSerialization`
+                 instantiation in the case of a system.
         """
         from BigDFT.Stats import dump_populations
-        from futile.Utils import serialize_objects, create_tarball
+        from futile.Utils import serialize_objects, create_tarball, kw_pop
         if 'archive' in self.systems[self.representative]:
             files = [self.systems[self.representative]['archive']]
         elif 'filename' in self.systems[self.representative]:
@@ -2180,7 +2356,9 @@ class BioSystemPopulation(BioSystem):
         else:
             self._cached_refragment = {str(c): cb[-1]
                                        for c, cb in chessboard_dict.items()}
-            serialization = BioSystemSerialization(self, version='1.1')
+            new_kw, version = kw_pop('version', '1.1', kwargs)
+            serialization = BioSystemSerialization(self, version=version,
+                                                   **new_kw)
             archive = 'representative.tar.bz2'
             serialization.dump(archive)
             files = [archive]
