@@ -492,7 +492,7 @@ class System(MutableMapping):
         dist = self.PointParticles.R
         try:
             forces = {k: v.get_net_force() for k, v in self.items()}
-        except Exception as e:
+        except Exception:
             forces = None
         res.update(examine_system_dataframe(self.df, dist, view,
                                             fragment_forces=forces))

@@ -266,7 +266,11 @@
           <dep package="v_sim-dev"/>
         </if>
       </if>
+      <if condition-set="sirius">
+        <dep package="sirius"/>
+      </if>
     </dependencies>
+
     <if condition-set="ntpoly">
       <autogenargs value="--enable-ntpoly"/>
     </if>

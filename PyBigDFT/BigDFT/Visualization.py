@@ -39,11 +39,14 @@ class InlineVisualizer():
           syslist (BigDFT.Systems.System): the systems to visualize.
           colordict (dict): a dictionary from fragment ids to hex colors,
              can also be a list of dicts (one for each system) if using a grid.
-          field_vals(list): values of the field to decide colors of the keys
           cartoon (bool): set to True to use the cartoon view. This only works
             if atom names and residues are properly defined.
           gridlist (list): if present, defines the row and column indices for
             visualizing multiple systems on a grid.
+            When gridlist is absent and a list of systems is passed,
+            an animation starts.
+          stick_color (str): a matplotlib colord of the string
+          stick_radius (float): value of the radius of the bonds
           show (bool): you can explicitly defer showing.
         """
         from BigDFT.IO import write_pdb
@@ -58,25 +61,24 @@ class InlineVisualizer():
                 from StringIO import StringIO
 
         colordict = kwargs.get('colordict')
-        field_vals = kwargs.get('field_vals')
         cartoon = kwargs.get('cartoon', False)
-        gridlist = kwargs.get('gridlist', None)
+        gridlist = kwargs.get('gridlist')
         stick_radius = kwargs.get('stick_radius', 0.0)
         stick_color = kwargs.get('stick_color', 'black')
         show = kwargs.get('show', True)
 
-        # Set the default colors
+        # Set the default colors, make them unique per-fragment
         if colordict is None:
             keyset = []
             for system in syslist:
                 keyset += list(system.keys())
             keyset = list(set(keyset))
-            colordict = get_colordict(keyset, field_vals=field_vals)
+            colordict = get_colordict(keyset)
 
         # Draw each system
         models = ""
         for s, system in enumerate(syslist):
-            if type(colordict) is list:
+            if type(colordict) is list:  # LG: this may be misleading
                 this_colordict = colordict[s]
             else:
                 this_colordict = colordict
@@ -102,66 +104,60 @@ class InlineVisualizer():
 
             # If displaying on a grid, remove all existing models
             if gridlist is not None:
-                gx = gridlist[s][0]
-                gy = gridlist[s][1]
-                viewer = (gx, gy)
-                # print(viewer)
+                viewer = tuple(gridlist[s])
                 self.xyzview.removeAllModels(viewer=viewer)
             else:
                 viewer = (0, 0)
+
+            # create the dictionary of options
+            opts = {}
+            if stick_radius > 0.0:
+                opts['edges'] = {"stick": {'radius': stick_radius,
+                                           'color': this_stick_color}}
+            else:
+                opts['edges'] = {"line": {'color': 'black'}}
+            for fragid in system:
+                color = this_colordict.get(fragid)
+                if cartoon:
+                    opt = {"cartoon": {'color': color}}
+                else:
+                    opt = {"sphere": {'scale': 0.2}}
+                    if color is not None:
+                        opt['sphere']['color'] = color
+                opts.setdefault('fragments', {}).setdefault(fragid, opt)
 
             # in the case of a grid we need to display at each iteration
             # otherwise we only display for the final iteration
             if (gridlist is not None) or (gridlist is None and
                                           s == len(syslist) - 1):
+                if not cartoon:
+                    self.xyzview.addModelsAsFrames(models, "pdb",
+                                                   {"keepH": "true"},
+                                                   viewer=viewer)
+                else:
+                    self.xyzview.addModelsAsFrames(models,
+                                                   viewer=viewer)
+
                 i = 0
-                for fragid, frag in syslist[0].items():
-                    if fragid in this_colordict:
-                        color = this_colordict[fragid]
-                    else:
-                        color = 'black'
-
-                    if not cartoon:
-                        if stick_radius > 0.0:
-                            self.xyzview.addModelsAsFrames(models, "pdb",
-                                                           {"keepH": "true"},
-                                                           viewer=viewer)
-                            self.xyzview.setStyle({'model': -1},
-                                                  {"stick":
-                                                  {'radius': stick_radius,
-                                                   'color': this_stick_color}},
-                                                  viewer=viewer)
-                        else:
-                            self.xyzview.addModelsAsFrames(models, "pdb",
-                                                           {"keepH": "true"},
-                                                           viewer=viewer)
-                            self.xyzview.setStyle({'model': -1},
-                                                  {"line": {'color': 'black'}},
-                                                  viewer=viewer)
-
+                for fragid, frag in system.items():
                     for at in frag:
-                        if cartoon:
-                            self.xyzview.addModelsAsFrames(models,
-                                                           viewer=viewer)
-                            self.xyzview.setStyle({'model': -1,
-                                                   'serial': i + 1},
-                                                  {"cartoon":
-                                                  {'color': color}},
-                                                  viewer=viewer)
-                        else:
-
-                            self.xyzview.addModelsAsFrames(models, "pdb",
-                                                           {"keepH": "true"},
-                                                           viewer=viewer)
-                            self.xyzview.setStyle({'model': -1, 'serial': i+1},
-                                                  {"sphere": {'scale': 0.2,
-                                                              'color': color}},
-                                                  viewer=viewer)
+                        self.xyzview.setStyle({'model': -1,
+                                               'serial': i + 1},
+                                              opts['fragments'][fragid],
+                                              viewer=viewer)
                         i += 1
+
+                if 'edges' in opts:
+                    self.xyzview.addModelsAsFrames(models, "pdb",
+                                                   {"keepH": "true"},
+                                                   viewer=viewer)
+                    self.xyzview.setStyle({'model': -1}, opts['edges'],
+                                          viewer=viewer)
 
             if gridlist is not None:
                 self.xyzview.render()
-        self.display_cell(syslist[0].cell)
+        self.display_cell(system.cell)
+        # self.display_cell(syslist[0].cell)
 
         # Finish Drawing
         if len(syslist) > 1 and gridlist is None:
@@ -280,8 +276,7 @@ class VMDGenerator():
                 if i % 32 == 16:
                     c = str(32)
                 else:
-                    c = str(i % 32)
-                fragcolors[s] = c
+                    fragcolors[s] = c
 
         # The header of the script file draws the whole system in black.
         outstr = self._get_default_header(geomfile)
@@ -370,7 +365,7 @@ def truncate_colormap(cmap, compressed_values=None, vmin=0.0, vmax=1.0, N=-1):
 
 
 def get_colordict(keys, field_vals=None, vmin=None, vmax=None,
-                  colorcode='html'):
+                  colorcode='html', center_cmap=None):
     """
     Build a dictionary of colors for each of the keys.
     If the field_dict is provided, order the colors of the keys in terms
@@ -388,6 +383,8 @@ def get_colordict(keys, field_vals=None, vmin=None, vmax=None,
              otherwise it represent the colormap of matplotlib.
              Default is 'seismic' for diverging values
              (field_dict has negative data), otherwise 'Reds'
+        center_cmap (bool): center the colormap to zero.
+             Useful for representing diverging colormaps. Automatic if absent.
     Returns:
         dict: the dictionary of the keys, and the corresponding colors.
             The dictionary contains also special keys arguments
@@ -419,8 +416,9 @@ def get_colordict(keys, field_vals=None, vmin=None, vmax=None,
         mn = np.min(compressed_values)
         if vmin is not None:
             mn = min(mn, vmin)
-        norm = Normalize(vmin=mn, vmax=mx)
-        if center_to_zero:
+        norm = Normalize(vmin=mn,  # if vmin is None else vmin,
+                         vmax=mx)  # if vmax is None else vmax)
+        if center_to_zero and (center_cmap is None or center_cmap):
             shift = min(mn, -mx)
             top = max(mx, -mn)
         else:
