@@ -90,7 +90,7 @@ class InlineVisualizer():
 
             model = ""
             sval = StringIO()
-            write_pdb(system, sval)
+            write_pdb(system, sval, fragment_order=list(system.keys()))
             model += "MODEL " + str(s) + "\n"
             model += sval.getvalue()
             model += "ENDMDL\n"
