@@ -475,7 +475,6 @@ class Fragment(MutableSequence):
             ret_val += array(at.get_force())
         return [float(x) for x in ret_val]
 
-    @property
     def qcharge(self):
         """
         The net charge on a fragment.

@@ -314,7 +314,7 @@ def unique_filename(prefix):
     return prefix + unique_id
 
 
-def file_list(directory, suffix=None, prefix=None, exclude=None,
+def file_list(directory='.', suffix=None, prefix=None, exclude=None,
               include_directory_path=False):
     """
     Return the list of the files inside a given directory
@@ -609,7 +609,7 @@ def ensure_copy(src, dest):
     from os import path, stat
     copied = False
     if path.isfile(dest) and (stat(dest) != stat(src)) or not path.isfile(dest):
-        shutil.copy2(src, os.path.dirname(dest))
+        shutil.copy2(src, path.dirname(dest))
         copied = True
     return copied
 
@@ -754,14 +754,15 @@ def ensure_dir(file_path):
        file_path (str): path of the directory to be created
 
     Returns:
-       bool: True if the directory needed to be created, False if it existed already
+       bool: True if the directory needed to be created,
+           False if it existed already
     """
     import os
     directory = file_path
-    created=False
+    created = False
     if not os.path.exists(directory):
         os.makedirs(directory)
-        created=True
+        created = True
     return created
 
 

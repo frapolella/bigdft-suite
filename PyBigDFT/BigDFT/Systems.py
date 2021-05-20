@@ -470,47 +470,41 @@ class System(MutableMapping):
                            cartoon=cartoon)
         return viz
 
-    def examine(self):
+    def examine(self, axs=None, view=None):
         """ Provide quick overview of the system's quality.
 
         This routine displays information about the coordination numbers
         and the bond of the system. Useful to understand if some positions
         of the system need optimization.
 
-        Returns:
+        Args:
+            axs: list of matplotlib axis in which to plot the information.
+                If the forces are present it should be of size 3.
+            view (dict): a Fragment view of the system in which to represent
+                the fragment forces. If absent, the fragment forces are not
+                represented.
 
+        Returns:
             dict: Dictionary of the information about the system
         """
-        from matplotlib import pyplot as plt
-        import seaborn as sns
         res = {}
         res['Number of atoms'] = sum(len(f) for f in self.values())
         dist = self.PointParticles.R
-        mindist = dist[dist != 0].min()
-        res['Minimum Distance'] = mindist
-        if 'force_0' in self.df:
-            fcs = self.df[['force_0', 'force_1', 'force_2']].to_numpy()
-            nsubplots = 3
-            fd = _forces_dict(self.df['sym'], fcs)
-        else:
-            fcs = None
-            nsubplots = 2
-        fig, axs = plt.subplots(1, nsubplots)
-        axs[0].set_title('Coordination Number')
-        axs[1].set_title('Bonds')
-        for ax, cn in zip(axs[:2],
-                          _coordination_number_dict(self.df['sym'], dist)):
-            sns.violinplot(data=list(cn.values()), ax=ax, cut=0)
-            ax.set_xticklabels(list(cn.keys()))
-        if nsubplots == 3:
-            axs[2].set_title('Forces')
-            sns.violinplot(data=list(fd.values()), ax=axs[2], cut=0)
-            axs[2].set_xticklabels(list(fd.keys()))
+        try:
+            forces = {k: v.get_net_force() for k, v in self.items()}
+        except Exception as e:
+            forces = None
+        res.update(examine_system_dataframe(self.df, dist, view,
+                                            fragment_forces=forces))
         # Erase the Point Particle Object and the dataframe in the
         # case the coordinates change
         del self._PP
         del self._df
-        res['axs'] = axs
+        titles = ['Coordination Number', 'Bonds (AU)']
+        if forces is not None:
+            titles += ['Forces (AU)']
+        res['axs'] = _plot_systems_violinplot(res['coord_bonds_forces'], axs,
+                                              titles)
         return res
 
     def set_electrons_from_log(self, log):
@@ -674,12 +668,12 @@ def point_particle_objects(df):
     Systems' dataframe
     """
     if 'x_coord' in df:
-        X = df[['x_coord', 'y_coord', 'z_coord']].to_numpy()
+        X = _dataframe_values(df[['x_coord', 'y_coord', 'z_coord']])
     else:
-        X = df[['r_0', 'r_1', 'r_2']].to_numpy()
+        X = _dataframe_values(df[['r_0', 'r_1', 'r_2']])
     # The folowing quantities are present only if a run has been performed
     if 'q1_0' in df:
-        P = df[['q1_2', 'q1_0', 'q1_1']].to_numpy()
+        P = _dataframe_values(df[['q1_2', 'q1_0', 'q1_1']])
     else:
         P = None
     if 'qel_0' not in df and 'q0_0' in df:
@@ -688,9 +682,10 @@ def point_particle_objects(df):
         # The line below is potentially not needed
         df['zion'] = array([nzion[s] for s in df['sym']])
         # we assume net monopole definition
-        df['qel_0'] = df['q0_0'] - df['nel']
-    Q = df[['qel_0']].to_numpy() if 'qel_0' in df else None
-    Z = df[['nel']].to_numpy()
+        nzion = df['nel'] if 'nel' in df else df['nzion']
+        df['qel_0'] = df['q0_0'] - nzion
+    Q = _dataframe_values(df[['qel_0']]) if 'qel_0' in df else None
+    Z = _dataframe_values(df[['nel']] if 'nel' in df else df[['nzion']])
     return {'X': X, 'P': P, 'Q': Q, 'Z': Z}
 
 
@@ -704,24 +699,83 @@ def _get_coordinate_keys(df):
 
 
 def _coordination_number_dict(syms, dist):
-    from numpy import count_nonzero
+    from numpy import count_nonzero, argmin, array
     cn = {}
     ds = {}
+    resyms = array(syms)
     for sym, arr in zip(syms, dist):
         rearr = arr[arr > 0]
+        imin = argmin(rearr)
+        resym = resyms[arr > 0]
+        minsym = resym[imin]
+        k = '-'.join(sorted([sym, minsym]))
         md = rearr.min()
         nc = count_nonzero(rearr < md + 0.1)
         cn.setdefault(sym, []).append(nc)
-        ds.setdefault(sym, []).append(md)
-    return cn, ds
+        # ds.setdefault(sym, []).append(md)
+        ds.setdefault(k, []).append(md)
+    return [cn, ds]
 
 
-def _forces_dict(syms, fcs):
+def _forces_dict(syms, fcs, view=None, fragment_forces=None):
     from numpy.linalg import norm
     fd = {}
     for sym, f in zip(syms, fcs):
         fd.setdefault(sym, []).append(norm(f))
+    if view is not None:
+        for sym, list_of_fragments in view.items():
+            for frag in list_of_fragments:
+                fd.setdefault(sym, []).append(norm(fragment_forces[frag]))
     return fd
+
+
+def examine_system_dataframe(df, dist=None, view=None,
+                             fragment_forces=None):
+    from BigDFT.PointParticles import PointParticles as PP
+    res = {}
+    if dist is None:
+        dist = PP(**point_particle_objects(df)).R
+        mindist = dist[dist != 0].min()
+        res['Minimum Distance'] = mindist
+    cns = _coordination_number_dict(df['sym'], dist)
+    if 'force_0' in df:
+        fcs = _dataframe_values(df[['force_0', 'force_1', 'force_2']])
+        if view is None:
+            fd = _forces_dict(df['sym'], fcs)
+        else:
+            if fragment_forces is None:
+                fragment_forces = df_fragment_forces(df)
+            fd = _forces_dict(df['sym'], fcs, view, fragment_forces)
+        cns.append(fd)
+    res['coord_bonds_forces'] = cns
+    return res
+
+
+def df_fragment_forces(df):
+    fragment_forces = {}
+    for sym, frag, fx, fy, fz in df[['sym', 'frag',
+                                     'force_0', 'force_1', 'force_2']].values:
+        ff = fragment_forces.setdefault(frag, [0, 0, 0])
+        ff[0] += fx
+        ff[1] += fy
+        ff[2] += fz
+    return fragment_forces
+
+
+def _plot_systems_violinplot(cns, axs, titles):
+    from matplotlib import pyplot as plt
+    from BigDFT.PostProcessing import system_violinplot
+    nsubplots = len(cns)
+    if axs is None:
+        fig, axs = plt.subplots(1, nsubplots)
+    else:
+        fig = None
+    for ax, cn, title in zip(axs, cns, titles):
+        ax.set_title(title)
+        system_violinplot(cn, ax, widths=1.0)
+    if fig is not None:
+        fig.tight_layout()
+    return axs
 
 
 def validate_dataframe_representation(sys, df):
@@ -739,7 +793,7 @@ def validate_dataframe_representation(sys, df):
     assert all(df['units'] == 'bohr'), 'Dataframe units should be in Bohr'
     sl = sys.dataframe_slicing(df)
     keys = _get_coordinate_keys(df)
-    all_coords = df[keys].to_numpy()
+    all_coords = _dataframe_values(df[keys])
     for frag in sl:
         ist, ien = sl[frag]
         dfarr = all_coords[ist:ien]
@@ -1131,6 +1185,15 @@ def update_purity_and_bo(mapping, purity, bo, charges):
                     new_bo[f1][f2] += bo[o1][o2]
 
     return new_purity, new_bo
+
+
+def _dataframe_values(df):
+    """Wrapper to avoid API problem in case to_numpy() method is missing."""
+    try:
+        values = df.to_numpy()
+    except Exception:
+        values = df.values
+    return values
 
 
 def _example():

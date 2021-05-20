@@ -30,13 +30,19 @@
   <repository type="git" name="esl" href="https://gitlab.e-cam2020.eu/esl/"/>
   <repository type="git" name="ninja" href="https://github.com/ninja-build/ninja/releases/tag/v1.0.0/"/>
   <repository type="tarball" name="spglib" href="https://github.com/atztogo/spglib/archive/"/>
+  <repository type="git" name="spglib-dev" href="https://github.com/spglib/"/>
   <repository type="tarball" name="swig" href="http://prdownloads.sourceforge.net/swig/"/>
   <repository type="git" name="L_Sim" href="https://gitlab.com/l_sim/"/>
-
+  <repository type="tarball" name="gsl" href="http://mirrors.kernel.org/gnu/gsl/"/>
+  <repository type="git" name="sirius" href="https://github.com/electronic-structure/"/>
+  <repository type="tarball" name="hdf5" href="https://support.hdfgroup.org/ftp/HDF5/current/src/"/>
   <repository type="tarball" name="metis"
               href="http://glaros.dtc.umn.edu/gkhome/fetch/sw/parmetis/"/>
   <repository type="tarball" name="cmake-rep"
               href="https://cmake.org/files/v3.3/"/>
+  <repository type="tarball" name="cmake-latest"
+              href="https://github.com/Kitware/CMake/releases/download/v3.18.2/"/>
+
   <repository type="tarball" name="netlib"
               href="http://www.netlib.org/lapack/"/>
 
@@ -44,12 +50,14 @@
   <repository type="tarball" name="local-optional" href="./"/>
   <repository type="tarball" name="simtk" href="./openmm/python/"/>
   <repository type="tarball" name="pyfutile" href="./futile/python/"/>
+  <repository type="git" name="spfft" href="https://github.com/eth-cscs/"/>
+  <repository type="tarball" name="fftw" href="http://www.fftw.org/"/>
 
   <include href="gnome.modules"/>
 
   <autotools id="libxc" check-target="false" autogen-sh="autoreconf">
     <!--<branch repo="libxc" checkoutdir="libxc-2.0.x"/>-->
-    <branch repo="local" module="libxc-2.2.2.tar.gz" version="2.2.2" checkoutdir="libxc">
+    <branch repo="local" module="libxc-4.3.4.tar.gz" version="4.3.4" checkoutdir="libxc">
             <!-- <patch file="libxc-2.0.x.patch" />-->
     </branch>
   </autotools>
@@ -92,6 +100,12 @@
   <distutils id="sphinx-multibuild">
     <branch repo="sphinx" module="sphinx-multibuild" revision="1.2.0" />
   </distutils>
+
+  <cmake id="spglib-dev" use-ninja="no">
+    <branch repo="spglib-dev"  module="spglib"
+            checkoutdir="spglib-dev"/>
+  </cmake>
+
 
   <autotools id="libyaml" autogen-sh="autoreconf">
     <!--<branch repo="libyaml" module="yaml-0.1.4.tar.gz" version="0.1.4"/>-->
@@ -309,6 +323,12 @@
     </branch>
   </autotools>
 
+  <cmake id="cmake-latest" use-ninja="no">
+    <branch repo="cmake-latest" module="cmake-3.18.2.tar.gz"
+            version="3.18.2">
+    </branch>
+    <cmakeargs value="-DCMAKE_USE_OPENSSL=OFF"/>
+  </cmake>
   <distutils id="pdbfixer">
     <branch repo="openmm" module="pdbfixer" version="1.6" checkoutdir="pdbfixer" />
     <dependencies>
@@ -324,7 +344,30 @@
     </dependencies>
   </distutils>
 
-  <cmake id="openmm" use-ninja="no" supports-non-srcdir-builds='no' force-non-srcdir-builds='no'>
+  <cmake id="hdf5" use-ninja="no">
+    <branch repo="hdf5" module="hdf5-1.10.5.tar.bz2"
+            version="1.10"/>
+  </cmake>
+
+  <autotools id="gsl" autogen-sh="autoreconf">
+    <branch repo="gsl" module="gsl-2.6.tar.gz"
+            version="2.6"/>
+  </autotools>
+
+  <autotools id="fftw" autogen-sh="autoreconf">
+    <branch repo="fftw" module="fftw-3.3.8.tar.gz" version="3.3.8"
+            checkoutdir="fftw">
+    </branch>
+  </autotools>
+
+  <cmake id="spfft" use-ninja="no">
+    <branch repo="spfft"  module="SpFFT"
+            checkoutdir="spfft"/>
+    <dependencies>
+      <dep package="fftw"/>
+    </dependencies>
+  </cmake>
+<cmake id="openmm" use-ninja="no" supports-non-srcdir-builds='no' force-non-srcdir-builds='no'>
     <branch repo="openmm" module="openmm" />
     <dependencies>
       <dep package="doxygen"/>
@@ -352,6 +395,22 @@
       checkoutdir="boost" />
   </autotools>
 
+  <cmake id="sirius" use-ninja="no">
+    <branch repo="sirius"  module="SIRIUS"
+            checkoutdir="sirius">
+      <patch file="sirius-pkgconfig.patch" strip="1" />
+    </branch>
+    <dependencies>
+      <if condition-set="oldmachine">
+         <dep package="cmake-latest"/>
+      </if>
+      <dep package="gsl"/>
+      <dep package="libxc"/>
+      <dep package="spglib-dev"/>
+      <dep package="hdf5"/>
+      <dep package="spfft"/>
+    </dependencies>
+  </cmake>
 
   <cmake id="simgrid" use-ninja="no">
     <branch repo="simgrid" module="SimGrid-3.22.tar.gz"
