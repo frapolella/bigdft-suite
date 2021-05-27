@@ -18,20 +18,32 @@ class RemoteRunner():
     class should not be used as is. Instead, you need to inherit from it, and
     define the following function: `make run`.
 
+    A database file is stored locally which keeps tracks of jobs you have
+    submitted. In this way, if you close your notebook/script and re-run it,
+    jobs won't be resubmitted.
+
     url (str): the url you would use to ssh into that remote machine.
     remote_dir (str): the full, absolute path to the work directory on
       the remote machine.
+    database (str): the name of the database file to store locally.
     skip (bool): if true, we perform a lazy calculation.
     submitter (str): the command used for running the calculation (bash, qsub,
       etc).
     """
-    def __init__(self, url, remote_dir, skip=False, submitter="bash"):
+    def __init__(self, url, remote_dir, database, skip=False,
+                 submitter="bash"):
         self.url = url
         self.remote_dir = remote_dir
         self.submitter = submitter
         self.skip = skip
+        self.database_file = database
+        self.database = self._construct_database(database)
+        # Because we will get None if the set is empty.
+        if self.database is None:
+            self.database = []
 
-    def run(self, function, name, run_dir=".", make_script_args={}):
+    def run(self, function, name, force=False, run_dir=".",
+            make_script_args={}, submitter_args=""):
         """
         Run a python function on a remote machine. This will launch
         the job asynchronously.
@@ -40,21 +52,31 @@ class RemoteRunner():
         name (str): a unique name for this job.
         run_dir (str): the name of a scratch directory to work in.
         make_script_args (dict): any extra args that should be passed to the
-        `make_script` command.
+          `make_script` command.
+        submitter_args (str): any extra arguments you want to pass to the
+          submission command.
         """
         from os.path import join
         from os import system
+        from warnings import warn
 
         # Check lazy calculation
         if self.skip:
             if self.is_finished(name, run_dir):
                 return
 
+        # Check the database.
+        if not force:
+            if self._check_database(name):
+                warn(str((name, run_dir)) + " already running", UserWarning)
+                return
+        self._register_database(name)
+
         # Write the files
         self._ensure_dir(run_dir)
         self._serialize(function, name, run_dir)
         self._make_run(name, run_dir)
-        self._make_steps(name, run_dir)
+        self._make_steps(name, run_dir, submitter_args)
 
         scr = self.make_script(name, **make_script_args)
         with open(join(run_dir, name + "-run.sh"), "w") as ofile:
@@ -72,7 +94,8 @@ class RemoteRunner():
         """
         Check if the remote calculation has finished.
 
-        name (str): the name of the calculation that was run.
+        Args:
+            name (str): the name of the calculation that was run.
         """
         from subprocess import check_output, CalledProcessError
         from os.path import join
@@ -83,6 +106,29 @@ class RemoteRunner():
             return True
         except CalledProcessError:
             return False
+
+    def block_all(self, names, run_dir="."):
+        """
+        Block until all of the calculations in a list are completed.
+
+        Args:
+            names (list): a list of calculation names.
+            run_dir (str): the directory the calculations were run in.
+
+        Returns:
+            A dictionary mapping names to results.
+        """
+        from time import sleep
+        results = {}
+        while any([x not in results for x in names]):
+            for n in names:
+                if n in results:
+                    continue
+                if self.is_finished(n, run_dir):
+                    results[n] = self.get_results(n, run_dir)
+            sleep(5.0)
+
+        return results
 
     def get_results(self, name, run_dir="."):
         """
@@ -103,10 +149,40 @@ class RemoteRunner():
         # Sync Back
         system("rsync -auv " + self.url + ":" +
                join(self.remote_dir, run_dir, name + "-result.dill") + " " +
-               run_dir)
+               run_dir + "/")
+
+        # Clear the database
+        self._remove_database_entry(name)
 
         # Read results
         return self._read_results(name, run_dir)
+
+    def _check_database(self, name):
+        if name in self.database:
+            return True
+
+    def _register_database(self, name):
+        self.database.append(name)
+        self._write_database()
+
+    def _construct_database(self, name):
+        from yaml import load, dump, Loader
+        try:
+            with open(name, "r") as ifile:
+                return load(ifile, Loader=Loader)
+        except FileNotFoundError:
+            return []
+
+    def _remove_database_entry(self, name):
+        if name in self.database:
+            self.database.remove(name)
+        self._write_database()
+
+    def _write_database(self):
+        from yaml import dump
+        # Update the file
+        with open(self.database_file, "w") as ofile:
+            dump(self.database, ofile)
 
     def _ensure_dir(self, run_dir):
         from os import mkdir, system
@@ -169,11 +245,12 @@ class RemoteRunner():
         """
         raise NotImplementedError()
 
-    def _make_steps(self, name, run_dir):
+    def _make_steps(self, name, run_dir, submitter_args):
         from os.path import join
         steps = "cd " + self.remote_dir + "\n"
         steps += "cd " + run_dir + "\n"
-        steps += self.submitter + " " + name + "-run.sh\n"
+        steps += self.submitter + " " + submitter_args + " " + \
+                 name + "-run.sh\n"
         with open(join(run_dir, name + "-steps.sh"), "w") as ofile:
             ofile.write(steps)
 
