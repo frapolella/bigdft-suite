@@ -1071,14 +1071,15 @@ module module_interfaces
        end interface
 
         interface
-          subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb,rxyz,&
-               ref_frags,input_frag,frag_calc,kernel_restart,max_nbasis_env,frag_env_mapping,orblist)
+          subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,&
+               iformat,imatformat,at,tmb,rxyz,ref_frags,input_frag,frag_calc,&
+               kernel_restart,max_nbasis_env,frag_env_mapping,orblist)
           use module_defs, only: gp,dp,wp
           use module_types
           use module_fragments
           implicit none
           integer, intent(in) :: iproc, nproc
-          integer, intent(in) :: iformat
+          integer, intent(in) :: iformat, imatformat
           type(atoms_data), intent(in) :: at
           type(DFT_wavefunction), intent(inout) :: tmb
           real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz

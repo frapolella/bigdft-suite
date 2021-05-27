@@ -2372,8 +2372,8 @@ END SUBROUTINE input_wf_diag
 
 !> Determine the input guess wavefunctions
 subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
-     denspot,denspot0,nlpsp,KSwfn,tmb,energs,inputpsi,input_wf_format,norbv,&
-     lzd_old,psi_old,rxyz_old,tmb_old,ref_frags,cdft,&
+     denspot,denspot0,nlpsp,KSwfn,tmb,energs,inputpsi,input_wf_format,&
+     input_mat_format,norbv,lzd_old,psi_old,rxyz_old,tmb_old,ref_frags,cdft,&
      locregcenters)
   use module_base
   use module_types
@@ -2405,11 +2405,11 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   use f_enums
   use coeffs, only: calculate_density_kernel
   use numerics, only: onehalf,pi
-  use io, only: read_coeff_minbasis, read_dense_matrix_local
+  use io, only: read_coeff_minbasis, read_matrix_local
   implicit none
 
   !Arguments
-  integer, intent(in) :: iproc, nproc, input_wf_format
+  integer, intent(in) :: iproc, nproc, input_wf_format, input_mat_format
   type(f_enumerator), intent(in) :: inputpsi
   type(input_variables), intent(in) :: in
   type(GPU_pointers), intent(inout) :: GPU
@@ -3032,8 +3032,10 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      end do
      frag_env_mapping=f_malloc0_ptr((/in%frag%nfrag,max_nbasis_env,3/),id='frag_env_mapping')
 
-     call readmywaves_linear_new(iproc,nproc,trim(in%dir_output),'minBasis',input_wf_format,&
-          atoms,tmb,rxyz,ref_frags,in%frag,in%lin%fragment_calculation,in%lin%kernel_restart_mode==LIN_RESTART_KERNEL,&
+     call readmywaves_linear_new(iproc,nproc,trim(in%dir_output),'minBasis',&
+          input_wf_format,input_mat_format,atoms,tmb,rxyz,ref_frags,&
+          in%frag,in%lin%fragment_calculation,&
+          in%lin%kernel_restart_mode==LIN_RESTART_KERNEL,&
           max_nbasis_env,frag_env_mapping)
 
 
@@ -3184,11 +3186,11 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
 
      else if (in%lin%kernel_restart_mode==LIN_RESTART_FULL_KERNEL) then
         ! LR: should add a check that the file exists...
-        full_filename=trim(in%dir_output)//'density_kernel.bin'
+        full_filename=trim(in%dir_output)//'density_kernel'
         !assume kernel is in binary if tmbs are...
         tmb%linmat%kernel_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(3), DENSE_FULL, id='tmb%linmat%kernel__%matrix')
-        call read_dense_matrix_local(full_filename, input_wf_format == WF_FORMAT_BINARY, in%nspin, &
-             tmb%orbs%norbu, tmb%linmat%kernel_%matrix)
+        call read_matrix_local(full_filename, input_mat_format, in%nspin, &
+             tmb%orbs%norbu, tmb%linmat%kernel_%matrix, bigdft_mpi%mpi_comm)
         call compress_matrix(iproc,nproc,tmb%linmat%smat(3), &
              inmat=tmb%linmat%kernel_%matrix,outmat=tmb%linmat%kernel_%matrix_compr)
         call f_free_ptr(tmb%linmat%kernel_%matrix)
