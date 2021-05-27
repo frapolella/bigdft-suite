@@ -164,6 +164,69 @@ def reorder_fragments(frags):
     return lis
 
 
+def read_xyz(ifile):
+    """
+    Read a system from an xyz file. XYZ files do not contain any information
+    about fragments, so this routine will make each atom its own fragment.
+
+    Args:
+      ifile (TextIOBase): the file to read from.
+
+    Returns:
+      (BigDFT.Systems.System): the system file.
+    """
+    from BigDFT.Systems import System
+    from BigDFT.Fragments import Fragment
+    from BigDFT.Atoms import Atom
+
+    sys = System()
+
+    # Read header
+    natoms, units, sys.cell = _read_xyz_header(ifile)
+
+    # Read each line
+    for i, line in enumerate(ifile):
+        if natoms == i:
+            break
+        split = line.split()
+        sym = split[0]
+        position = [float(x) for x in split[1:4]]
+        at = Atom({'sym': sym, 'r': position, "units": units})
+        sys["ATM:"+str(i)] = Fragment([at])
+
+    return sys
+
+
+def _read_xyz_header(ifile):
+    from BigDFT.UnitCells import UnitCell
+
+    # Read the header line.
+    line = next(ifile)
+    natoms = int(line.split()[0])
+    try:
+        units = line.split()[1]
+    except IndexError:
+        units = "angstroem"
+
+    # Read the boundary condition.
+    line = next(ifile).split()
+    if len(line) == 0:
+        cell = UnitCell()
+    elif line[0] == "wire":
+        cell = UnitCell([float("inf"), float("inf"),
+                        float(line[3])], units=units)
+    elif line[0] == "surface":
+        cell = UnitCell([float(line[1]), float("inf"),
+                        float(line[3])], units=units)
+    elif line[0] == "periodic":
+        cell = UnitCell([float(x) for x in line[1:4]],
+                        units=units)
+    else:
+        cell = UnitCell()
+
+    return natoms, units, cell
+
+
 def write_pdb(system, ofile):
     """
     Write out a system to a string in the pdb format.
@@ -559,7 +622,6 @@ class XYZReader():
 
     def __enter__(self):
         from os.path import join, abspath, dirname
-        from BigDFT.UnitCells import UnitCell
 
         try:
             self._handle = open(self.filename, "r")
@@ -571,29 +633,7 @@ class XYZReader():
             except IOError:  # Raise the error from the original path
                 raise e
 
-        # Read atoms and units.
-        line = next(self._handle)
-        self.natoms = int(line.split()[0])
-        try:
-            self.units = line.split()[1]
-        except IndexError:
-            self.units = "angstroem"
-
-        # Read boundary condition.
-        line = next(self._handle).split()
-        if len(line) == 0:
-            self.cell = UnitCell()
-        elif line[0] == "wire":
-            self.cell = UnitCell([float("inf"), float("inf"),
-                                  float(line[3])], units=self.units)
-        elif line[0] == "surface":
-            self.cell = UnitCell([float(line[1]), float("inf"),
-                                  float(line[3])], units=self.units)
-        elif line[0] == "periodic":
-            self.cell = UnitCell([float(x) for x in line[1:4]],
-                                 units=self.units)
-        else:
-            self.cell = UnitCell()
+        self.natoms, self.units, self.cell = _read_xyz_header(self._handle)
 
         return self
 
