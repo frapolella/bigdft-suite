@@ -162,8 +162,9 @@ class RemoteRunner():
             return True
 
     def _register_database(self, name):
-        self.database.append(name)
-        self._write_database()
+        if name not in self.database:
+            self.database.append(name)
+            self._write_database()
 
     def _construct_database(self, name):
         from yaml import load, dump, Loader
