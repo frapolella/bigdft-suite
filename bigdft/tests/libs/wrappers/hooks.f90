@@ -5,7 +5,7 @@ program test_hooks
   use yaml_output
   use dictionaries
   use module_f_objects
-  implicit none 
+  implicit none
   !input variables
   type(run_objects) :: runObj
   !output variables
@@ -19,11 +19,11 @@ program test_hooks
   call bigdft_init()
 
   call run_objects_type_init()
-  call f_object_signal_connect("run_objects", "init", runInit, 1, sid)
-  call f_object_signal_connect("run_objects", "pre", runPre, 1, sid)
-  call f_object_signal_connect("run_objects", "post", runPost, 2, sid)
-  call f_object_signal_connect("run_objects", "mix", runMix, 3, sid)
-  call f_object_signal_connect("run_objects", "destroy", runDestroy, 1, sid)
+  call f_object_signal_connect("run_objects", "init", runInit,  sid)
+  call f_object_signal_connect("run_objects", "pre", runPre, sid)
+  call f_object_signal_connect("run_objects", "post", runPost, sid)
+  call f_object_signal_connect("run_objects", "mix", runMix,  sid)
+  call f_object_signal_connect("run_objects", "destroy", runDestroy, sid)
 
   call dict_init(run)
   call dict_init(at)

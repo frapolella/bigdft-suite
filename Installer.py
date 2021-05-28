@@ -139,7 +139,7 @@ class BigDFTInstaller():
         import os
         from sys import executable as pythonpath
         self.action=action    #Action to be performed
-        self.conditions = ['testing'] if conditions is None else conditions
+        self.conditions = [] if conditions is None else conditions
         self.package=package  #Package
         self.yes=yes      #Ask a question
         #the position of the script

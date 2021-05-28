@@ -66,7 +66,6 @@ module f_enums
      module procedure enum_get_from_int,enum_get_from_enum,enum_get_from_char
   end interface operator(.getattr.)
 
-
   interface toi
      module procedure int_enum
   end interface toi
@@ -190,7 +189,7 @@ contains
 !!$    end do
   end function enum_has_attribute
 
-  !> used in the assignment. Change the basic enumerator but combine hte attributes of the previous one 
+  !> used in the assignment. Change the basic enumerator but combine hte attributes of the previous one
   !! with the attributes of the present one
   subroutine f_enum_update(dest,src)
     implicit none
@@ -270,7 +269,7 @@ contains
     logical :: ok
     ok = en%id == int
   end function int_is_enum
-  
+
   elemental pure function enum_is_char(en,char) result(ok)
     use yaml_strings, only: operator(.eqv.)
     implicit none

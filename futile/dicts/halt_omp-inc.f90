@@ -12,8 +12,9 @@
 !!    For the list of contributors, see ~/AUTHORS
 
   logical :: in_omp
-  logical, external :: omp_in_parallel,omp_get_nested
-  in_omp=omp_in_parallel() .or. omp_get_nested()
+  logical, external :: omp_in_parallel !,omp_get_nested
+  integer, external :: omp_get_max_active_levels
+  in_omp=omp_in_parallel() .or. omp_get_max_active_levels() > 1 !omp_get_nested()
 
   !!disable everything if we are into a OMP section
   !!timing routines are not thread-safe

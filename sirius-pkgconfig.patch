@@ -1,46 +1,29 @@
-From 5fb577e773c112c1fcebfe5721c3baa72c5a733c Mon Sep 17 00:00:00 2001
-From: Damien Caliste <dcaliste@free.fr>
-Date: Tue, 22 Sep 2020 10:32:03 +0200
-Subject: [PATCH] Add a pkgconfig file.
-
----
- CMakeLists.txt |  4 ++++
- sirius.pc.in   | 11 +++++++++++
- 2 files changed, 15 insertions(+)
- create mode 100644 sirius.pc.in
-
-diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 13a3626a..bcf4bb73 100644
---- a/CMakeLists.txt
-+++ b/CMakeLists.txt
-@@ -226,6 +226,10 @@ install(DIRECTORY "${PROJECT_SOURCE_DIR}/cmake/modules"
+--- sirius/CMakeLists.txt	2021-05-27 11:47:49.266627739 +0000
++++ sirius/CMakeLists.txt	2021-05-27 12:04:13.742971048 +0000
+@@ -266,6 +266,10 @@
          DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/sirius"
          FILES_MATCHING PATTERN "*.cmake")
- 
+
 +# Install a pkgconfig file
 +configure_file(sirius.pc.in ${CMAKE_BINARY_DIR}/sirius.pc @ONLY)
 +install(FILES ${CMAKE_BINARY_DIR}/sirius.pc DESTINATION ${CMAKE_INSTALL_PREFIX}/lib/pkgconfig)
 +
  # sirius library
  add_subdirectory(src)
- 
-diff --git a/sirius.pc.in b/sirius.pc.in
-new file mode 100644
-index 00000000..9420eb7e
---- /dev/null
-+++ b/sirius.pc.in
-@@ -0,1 +1,11 @@
-+prefix=@CMAKE_INSTALL_PREFIX@
-+exec_prefix=@CMAKE_INSTALL_PREFIX@
-+libdir=@CMAKE_INSTALL_PREFIX@/lib
-+includedir=@CMAKE_INSTALL_PREFIX@/include
-+
-+Name: Sirius
-+Description: Somecode doing very interesting things about electronic structure calculations
-+Requires:
-+Version: @PROJECT_VERSION@
-+Libs: -L${libdir} -lsirius
-+Cflags: -I${includedir}/sirius
--- 
-2.25.1
 
+*** sirius/sirius.pc.in	Thu Jan  1 00:00:00 1970
+--- sirius/sirius.pc.in	Thu May 27 11:53:39 2021
+***************
+*** 0 ****
+--- 1,11 ----
++ prefix=@CMAKE_INSTALL_PREFIX@
++ exec_prefix=@CMAKE_INSTALL_PREFIX@
++ libdir=@CMAKE_INSTALL_PREFIX@/lib
++ includedir=@CMAKE_INSTALL_PREFIX@/include
++
++ Name: Sirius
++ Description: Somecode doing very interesting things about electronic structure calculations
++ Requires:
++ Version: @PROJECT_VERSION@
++ Libs: -L${libdir} -lsirius
++ Cflags: -I${includedir}/sirius

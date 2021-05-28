@@ -13,13 +13,12 @@
 !!    For the list of contributors, see ~/AUTHORS
 
   logical :: in_omp
-  logical, external :: omp_get_nested!,omp_in_parallel
-  integer, external :: omp_get_thread_num
-  in_omp=omp_get_thread_num() /=0 
-  if (.not. in_omp) in_omp=omp_get_nested() !in_omp=omp_in_parallel()
+  !logical, external :: omp_get_nested!,omp_in_parallel
+  integer, external :: omp_get_thread_num, omp_get_max_active_levels
+  in_omp=omp_get_thread_num() /=0
+  if (.not. in_omp) in_omp=omp_get_max_active_levels() > 1 !omp_get_nested() !in_omp=omp_in_parallel()
 
 
   !!disable everything if we are into a OMP section
   !!timing routines are not thread-safe
   if(in_omp) return
-  
