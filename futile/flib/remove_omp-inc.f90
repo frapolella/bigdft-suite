@@ -14,9 +14,9 @@
 
   logical :: in_omp
   !logical, external :: omp_get_nested!,omp_in_parallel
-  integer, external :: omp_get_thread_num, omp_get_max_active_levels
+  integer, external :: omp_get_thread_num, omp_get_active_level
   in_omp=omp_get_thread_num() /=0
-  if (.not. in_omp) in_omp=omp_get_max_active_levels() > 1 !omp_get_nested() !in_omp=omp_in_parallel()
+  if (.not. in_omp) in_omp=omp_get_active_level() >= 1 !omp_get_nested() !in_omp=omp_in_parallel()
 
 
   !!disable everything if we are into a OMP section
