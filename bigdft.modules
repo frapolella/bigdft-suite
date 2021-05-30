@@ -267,7 +267,6 @@
           <dep package="sirius"/>
       </if>
     </dependencies>
-
     <if condition-set="ntpoly">
       <autogenargs value="--enable-ntpoly"/>
     </if>

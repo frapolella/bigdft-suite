@@ -164,15 +164,13 @@ def reorder_fragments(frags):
     return lis
 
 
-def write_pdb(system, ofile, fragment_order=None):
+def write_pdb(system, ofile):
     """
     Write out a system to a string in the pdb format.
 
     Args:
       system (BigDFT.Systems.System): the system to write.
       ofile (TextIOBase): the output stream to write to.
-      fragment_order (list): the order of the fragments to write.
-          Useful for drawing.
     """
 
     from BigDFT.Systems import GetFragTuple
@@ -196,10 +194,7 @@ def write_pdb(system, ofile, fragment_order=None):
     # Write Postions
     idx = 1
     lookup = {}
-    if fragment_order is None:
-        reorder = reorder_fragments(system)
-    else:
-        reorder = fragment_order
+    reorder = reorder_fragments(system)
     for fragid in reorder:  # system.items():
         frag = system[fragid]
         if any([x in fragid for x in _standard_residues]):

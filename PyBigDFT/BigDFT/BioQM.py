@@ -456,49 +456,13 @@ class Graph():
 
         self.edge_weights = np.array(self.edge_weights)
 
-    def edge_colordict(self, colordict_special=None, **kwargs):
-        """Get the dict of the edge colors from a colordict kwargs.
-
-        Args:
-           colordict_special(dict): dictionary of the edge colors for which the
-               color has to be overridden.
-           **kwargs: arguments of colordict. If `field_vals` is not provided,
-               the edge_weights are assumed instead.
-        Returns:
-            dict: the dict of edge colors to be passed to `display` argument.
-        """
-        from BigDFT.Visualization import get_colordict
-        edge_cdict = kwargs.get('colordict')
-        if edge_cdict is None:
-            edge_kwargs = {}
-            field_vals_tmp = kwargs.get('field_vals')
-            edge_kwargs.update(kwargs)
-            if field_vals_tmp is None:
-                edge_kwargs['field_vals'] = self.edge_weights
-                edge_kwargs['keys'] = self.target_edges
-            elif isinstance(field_vals_tmp, dict):
-                keys = []
-                field_vals = []
-                for i in field_vals_tmp:
-                    for j in field_vals_tmp[i]:
-                        keys.append((i, j))
-                        field_vals.append(field_vals_tmp[i][j])
-                edge_kwargs['field_vals'] = field_vals
-                edge_kwargs['keys'] = keys
-            else:
-                edge_kwargs['keys'] = self.target_edges
-            edge_cdict = get_colordict(**edge_kwargs)
-        if colordict_special is not None:
-            edge_cdict.update(colordict_special)
-        return edge_cdict
-
     def display(self, colors=None, axs=None, edge_labels=None,
-                node_shapes=None, edge_colors=None, edge_legend=True,
-                colorbar_mappable=None, colorbar_label='', layout=None,
+                node_shapes=None, edge_colors=None,
+                colorbar_mappable=None, colorbar_label='',
                 **kwargs):
         """
-        Draw the graph provided representation.
-        Employ colors if present. Also labels and edges can be represented
+        Draw the graph in the Kamada Kawai representation.
+        Employ colors if present.
 
         Args:
            colors (list): the list of the colors that have to be employed for
@@ -512,11 +476,8 @@ class Graph():
            axs (matplotlib.axis): the axis to draw on (optional)
            edge_labels (dict): a dictionary from tuples of node labels to
              a given label.
-           edge_legend (bool): Draw the legend of the edge widths if True
            node_shapes (list): list indicating the shapes of the nodes,
                in order of full keys. Only target nodes are used for the shape.
-           layout (dict): the layout of the graph. If absent,
-               Kamada-Kawai layout is employed
            kwargs (dict): any other argument you wish to pass to networkx.
 
         """
@@ -535,8 +496,7 @@ class Graph():
                 "ax": axs}  # , "edge_color": 'k'}
         args.update(kwargs)
 
-        if layout is None:
-            layout = nx.kamada_kawai_layout(self.nw)
+        layout = nx.kamada_kawai_layout(self.nw)
 
         shapegroups = {}
         non_default_shape = []
@@ -561,18 +521,18 @@ class Graph():
                                    node_color=node_color,
                                    nodelist=nodes, **args)
 
-        if isinstance(edge_colors, dict):
-            edge_col = [edge_colors.get((i, j), 'k')
-                        for i, j in self.target_edges]
-        else:
-            edge_col = edge_colors
-
         nx.draw_networkx_edges(self.nw, layout,
+                               # nodelist=self.target_nodes,
                                edgelist=self.target_edges,
-                               edge_color=edge_col,
+                               edge_color=edge_colors,
                                width=_edge_width_function(self.edge_weights),
                                **args)
 
+        # node_color = 'r' if colors is None else [
+        #     colors[i] for i in self.target_nodes]
+        # nx.draw_networkx(self.nw, layout, node_color=node_color,
+        #                  nodelist=self.target_nodes, with_labels=False,
+        #                  **args)
         colorgroups = {}
         for node in self.target_nodes:
             if colors is not None:
@@ -589,9 +549,7 @@ class Graph():
             nx.draw_networkx_edge_labels(self.nw, layout,
                                          edge_labels=edge_labels, **args)
         # Add legend for edge widths
-        if edge_legend:
-            axs.legend(handles=_edge_width_legend(self.bo_cutoff,
-                                                  self.max_weight))
+        axs.legend(handles=_edge_width_legend(self.bo_cutoff, self.max_weight))
         if colorbar_mappable is not None:
             axs.get_figure().colorbar(colorbar_mappable, ax=axs,
                                       label=colorbar_label,
@@ -1861,6 +1819,8 @@ class BioSystem(System):
         view = kwargs.get('view')
         if ax is None:
             fig, ax = plt.subplots()
+        # else:
+        #     fig = ax.get_figure()
         if field_vals is None:
             field_vals = self.fragment_values(criteria=kwargs.get('color_by'),
                                               view=view)
@@ -1869,12 +1829,14 @@ class BioSystem(System):
                                            view)
         for i, (f, p) in enumerate(zip(self.fragment_names, field_vals)):
             j = self.fragment_ids[f]
+            # im =
             ax.scatter(j, p, color=colors[f])
         if errors is not None:
             for iname, (y, e) in enumerate(zip(field_vals, errors)):
                 x = self.fragment_ids[self.fragment_names[iname]]
                 ax.errorbar(x, y, e, fmt='none', elinewidth=0.5, ecolor='k')
         ax.set_xlabel('Fragment ID')
+        # fig.colorbar(im)
         return ax
 
     def represent(self, errors=None, with3d=False, with_fragment_labels=False,
@@ -2361,9 +2323,7 @@ class BioSystemPopulation(BioSystem):
                     common_val = common_cn.setdefault(kk, [])
                     common_val += v
                 cbf[icn] = common_cn
-        res['axs'] = S._plot_systems_violinplot(res[k], axs,
-                                                ['Coordination Number',
-                                                 'Bonds (AU)', 'Forces (AU)'])
+        res['axs'] = S._plot_systems_violinplot(res[k], axs)
         return res
 
     def _assign_chessboard(self):

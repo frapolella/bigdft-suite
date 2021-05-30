@@ -480,7 +480,7 @@ class TimeData:
     #print 'category',category
     if category is not None and category != "Unknown": self.inspect_category(category)
   def _barplot_gnuplot(self,data,ids,lookup=None,select_category=None):
-      import gnuplot as Gnuplot
+      import Gnuplot
       import numpy as np
       gpdata=[]
       for cat,dat in data:
@@ -523,11 +523,11 @@ class TimeData:
       Args:
          lookup (list): A list of the items of the `TimeData` instance that will be considered for the histogram
          epsfile (str): Name of the eps file in which the data will be plot
-         aggregate (list): list of tuples of the categories to aggregate, according to the convention
+         aggregate (list): list of tuples of the categories to aggregate, accoding to the convention
               (newkey ,[list of oldkeys]) between the original keys and the desired keys
          select_category (str): Name of the category to be plot, if specified the internal items of the category will be plot.
       """
-      import gnuplot as Gnuplot, numpy as np
+      import Gnuplot,numpy as np
       data=self.collect_categories(self.scf,self.vals)
       dataplot=data[0] if aggregate is None else self._aggregate_names(data[0],aggregate)
       gpdata,names=self._barplot_gnuplot(dataplot,self.ids,lookup,select_category)
