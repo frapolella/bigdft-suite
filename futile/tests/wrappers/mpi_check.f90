@@ -31,6 +31,7 @@ program mpi_check
   nproc=mpisize()
 
   ntot=107
+  !ntot=143
   nspin=2
   nother=10
 

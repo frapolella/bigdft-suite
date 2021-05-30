@@ -31,7 +31,7 @@ contains
     implicit none
     type(SIRIUS_restart_objects), intent(inout) :: sirius_rst
     !check if the object can be freed
-    call f_ref_free(sirius_rst%refcnt)
+    if (f_ref_count(sirius_rst%refcnt) >= 0) call f_ref_free(sirius_rst%refcnt)
   end subroutine free_SIRIUS_restart_objects
 
   subroutine init_SIRIUS_restart_objects(sirius_rst, inputs, atoms, mpi_comm)
@@ -43,7 +43,7 @@ contains
     type(input_variables), intent(in) :: inputs
     type(atoms_data), intent(in) :: atoms
     integer, intent(in) :: mpi_comm
-    
+
     sirius_rst%refcnt = f_ref_new('sirius_rst')
   end subroutine init_SIRIUS_restart_objects
 
@@ -57,5 +57,5 @@ contains
 
     call f_err_throw("SIRIUS is not compiled", err_name = 'BIGDFT_RUNTIME_ERROR')
   END SUBROUTINE sirius_ground_state
-  
+
 end module sirius_mode

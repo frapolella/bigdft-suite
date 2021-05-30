@@ -62,10 +62,10 @@ def addpath_override(oldfunc, *args, **kwargs):
         situation.insert(-1 if i != 0 else 0, val)
 
 
-import jhbuild.environment as env
-old_addpath = env.addpath
-from functools import partial
-env.addpath = partial(addpath_override, old_addpath)
+# import jhbuild.environment as env
+# old_addpath = env.addpath
+# from functools import partial
+# env.addpath = partial(addpath_override, old_addpath)
 
 import jhbuild.main
 jhbuild.main.main(sys.argv[1:])

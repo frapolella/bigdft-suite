@@ -1347,6 +1347,7 @@ contains
     use dictionaries!, only: dictionary, dict_update,dict_copy,dict_free,dict_iter,dict_next
     use yaml_output
     use module_input_dicts, only: create_log_file
+    use f_enums
     implicit none
     type(run_objects), intent(inout) :: runObj
     type(dictionary), pointer :: dict
@@ -1381,16 +1382,22 @@ contains
     end if
     call init_QM_restart_objects(bigdft_mpi%iproc,runObj%inputs,runObj%atoms,&
          runObj%rst)
+
     if (.not. associated(runObj%mm_rst)) then
        allocate(runObj%mm_rst)
        call nullify_MM_restart_objects(runObj%mm_rst)
     end if
     call init_MM_restart_objects(runObj%mm_rst,runObj%inputs,runObj%atoms%astruct,runObj%run_mode)
+
     if (.not. associated(runObj%sirius_rst)) then
-       allocate(runObj%sirius_rst)
-       call nullify_SIRIUS_restart_objects(runObj%sirius_rst)
+      allocate(runObj%sirius_rst)
+      call nullify_SIRIUS_restart_objects(runObj%sirius_rst)
     end if
-    call init_SIRIUS_restart_objects(runObj%sirius_rst, runObj%inputs, runObj%atoms, bigdft_mpi%mpi_comm)
+    if (runObj%run_mode == 'SIRIUS_RUN_MODE') then
+      call init_SIRIUS_restart_objects(runObj%sirius_rst, runObj%inputs, runObj%atoms, bigdft_mpi%mpi_comm)
+    else
+      runObj%sirius_rst%refcnt = f_ref_new('sirius_rst')
+    end if
 
     if (associated(runObj%sections)) then
        do i = 1, size(runObj%sections)
@@ -1432,6 +1439,7 @@ contains
   END SUBROUTINE associate_restart_objects
 
   subroutine init_restart_objects(runObj, iproc, mpi_comm)
+    use f_enums
     implicit none
     type(run_objects), intent(inout) :: runObj
     integer, intent(in) :: iproc, mpi_comm
@@ -1448,7 +1456,11 @@ contains
 
     allocate(runObj%sirius_rst)
     call nullify_sirius_restart_objects(runObj%sirius_rst)
-    call init_SIRIUS_restart_objects(runObj%sirius_rst, runObj%inputs, runObj%atoms, mpi_comm)
+    if (runObj%run_mode == 'SIRIUS_RUN_MODE') then
+      call init_SIRIUS_restart_objects(runObj%sirius_rst, runObj%inputs, runObj%atoms, mpi_comm)
+    else
+      runObj%sirius_rst%refcnt = f_ref_new('sirius_rst')
+    end if
   END SUBROUTINE init_restart_objects
 
 

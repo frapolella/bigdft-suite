@@ -128,11 +128,13 @@ AC_DEFUN([AX_PACKAGE],
   dnl eventually control if the library is statically linked or not
   LIB_$1_DYNAMIC_LIBS="$3"
   dnl Remove -L in detected LIBS to make comparison independant on -Llibdir,
-  dnl good luck.
+  dnl and ignore the pattern glib in the libraries.
+  dnl Good luck.
   ax_libs_alone=""
   for word in $LIB_$1_LIBS ; do
     case $word in
       -L*) ;;
+      -lglib*) ;;
       *) if test -z "$ax_libs_alone" ; then ax_libs_alone=$word; else ax_libs_alone="$ax_libs_alone $word" ; fi ;;
     esac
   done

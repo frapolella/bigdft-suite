@@ -71,6 +71,7 @@ module gaussdaub
     subroutine gaussian_shell_to_daub(Gbasis,iter,factor,idir)
       use gaussians
       use psp_projectors_base
+      use f_arrays
       implicit none
       integer, intent(in) :: idir !<derivative direction
       type(gaussian_basis_new), intent(in) :: Gbasis !<reference gaussian basis
@@ -83,7 +84,8 @@ module gaussdaub
       integer, parameter :: ngau_max=4
       integer :: l,m,n,iex,iey,iez,idir2,nterm,iterm
       real(gp) :: fg_tmp
-      real(gp), dimension(Gbasis%ncplx) :: coeff, expo,gau_ctmp
+      real(gp), dimension(Gbasis%ncplx) :: gau_ctmp !coeff, expo,
+      type(f_scalar) :: coeff, expo
       !here the dimension of the n_gau array has to be inquired
       integer, dimension(2*iter%l-1) :: ng
       integer, dimension(ngau_max*nterm_max,3,2*iter%l-1) :: n_gau
@@ -109,39 +111,39 @@ module gaussdaub
 
       do while (gaussian_iter_next_gaussian(Gbasis, iter, coeff, expo))
 
-         do m=1,2*l-1
-
-            !set the exponents
-            gau_ctmp(1:Gbasis%ncplx)=gau_c(Gbasis%ncplx,expo)
-            fg_tmp=fgamma(Gbasis%ncplx,gau_ctmp(1),l,n)
-
-            if (idir==0) then !normal projector calculation case
-               idir2=1
-               call calc_coeff_proj(l,n,m,nterm_max,nterm,&
-                    n_gau(ng(m)+1,1,m),n_gau(ng(m)+1,2,m),&
-                    n_gau(ng(m)+1,3,m),&
-                    fac_arr)
-               do iterm=1,nterm
-                  factors(:,ng(m)+iterm,m)=factor(:)*fg_tmp*fac_arr(iterm,idir2)
-               end do
-            else !calculation of projector derivative
-               idir2=mod(idir-1,3)+1
-               call calc_coeff_derproj(l,n,m,nterm_max,gau_ctmp(1),&
-                    nterm_arr,lxyz_arr,fac_arr)
-               nterm=nterm_arr(idir2)
-               do iterm=1,nterm
-                  factors(:,ng(m)+iterm,m)=&
-                       factor(:)*fg_tmp*fac_arr(iterm,idir2)
-                  n_gau(ng(m)+iterm,1,m)=lxyz_arr(1,iterm,idir2)+iex
-                  n_gau(ng(m)+iterm,2,m)=lxyz_arr(2,iterm,idir2)+iey
-                  n_gau(ng(m)+iterm,3,m)=lxyz_arr(3,iterm,idir2)+iez
-               end do
-            end if
-            do iterm=1,nterm
-               gau_a(:,ng(m)+iterm,m)=gau_ctmp(:)
-            end do
-            ng(m)=ng(m)+nterm
-         end do
+         ! do m=1,2*l-1
+         !
+         !    !set the exponents
+         !    gau_ctmp(1:Gbasis%ncplx)=gau_c(Gbasis%ncplx,expo)
+         !    fg_tmp=fgamma(Gbasis%ncplx,gau_ctmp(1),l,n)
+         !
+         !    if (idir==0) then !normal projector calculation case
+         !       idir2=1
+         !       call calc_coeff_proj(l,n,m,nterm_max,nterm,&
+         !            n_gau(ng(m)+1,1,m),n_gau(ng(m)+1,2,m),&
+         !            n_gau(ng(m)+1,3,m),&
+         !            fac_arr)
+         !       do iterm=1,nterm
+         !          factors(:,ng(m)+iterm,m)=factor(:)*fg_tmp*fac_arr(iterm,idir2)
+         !       end do
+         !    else !calculation of projector derivative
+         !       idir2=mod(idir-1,3)+1
+         !       call calc_coeff_derproj(l,n,m,nterm_max,gau_ctmp(1),&
+         !            nterm_arr,lxyz_arr,fac_arr)
+         !       nterm=nterm_arr(idir2)
+         !       do iterm=1,nterm
+         !          factors(:,ng(m)+iterm,m)=&
+         !               factor(:)*fg_tmp*fac_arr(iterm,idir2)
+         !          n_gau(ng(m)+iterm,1,m)=lxyz_arr(1,iterm,idir2)+iex
+         !          n_gau(ng(m)+iterm,2,m)=lxyz_arr(2,iterm,idir2)+iey
+         !          n_gau(ng(m)+iterm,3,m)=lxyz_arr(3,iterm,idir2)+iez
+         !       end do
+         !    end if
+         !    do iterm=1,nterm
+         !       gau_a(:,ng(m)+iterm,m)=gau_ctmp(:)
+         !    end do
+         !    ng(m)=ng(m)+nterm
+         ! end do
       end do
 
 !!$      !now fill the components for each of the shell numbers
@@ -156,16 +158,15 @@ module gaussdaub
     end subroutine gaussian_shell_to_daub
 
     pure function gau_c(ncplx,gau_a)
+      use f_arrays
       implicit none
       integer, intent(in) :: ncplx
-      real(gp), dimension(ncplx), intent(in) :: gau_a
+      type(f_scalar), intent(in) :: gau_a
       real(gp), dimension(ncplx) :: gau_c
       !this value can also be inserted as a parameter
-      if (ncplx == 1) then
-         gau_c(1) = 1._gp / sqrt(2._gp * gau_a(1))
-      else
-         gau_c(1) = 1._gp / sqrt(2._gp * gau_a(1))
-         gau_c(2) = gau_a(2)
+      gau_c(1) = 1._gp / sqrt(2._gp * real(gau_a))
+      if (ncplx == 2) then
+         gau_c(2) = imag(gau_a)
       end if
     end function gau_c
 

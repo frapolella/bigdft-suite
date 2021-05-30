@@ -51,6 +51,7 @@
   <repository type="tarball" name="simtk" href="./openmm/python/"/>
   <repository type="tarball" name="pyfutile" href="./futile/python/"/>
   <repository type="git" name="spfft" href="https://github.com/eth-cscs/"/>
+  <repository type="git" name="spla" href="https://github.com/eth-cscs/"/>
   <repository type="tarball" name="fftw" href="http://www.fftw.org/"/>
 
   <include href="gnome.modules"/>
@@ -177,9 +178,7 @@
     <dependencies>
       <if condition-unset="no_upstream">
          <dep package="libyaml"/>
-         <if condition-set="testing">
-           <dep package="PyYAML"/>
-         </if>
+         <dep package="PyYAML"/>
       <if condition-set="python">
         <dep package="pygobject"/>
         <dep package="gobject-introspection"/>
@@ -258,16 +257,14 @@
       </if>
       <dep package="psolver"/>
       <dep package="libABINIT"/>
-      <if condition-set="testing">
-        <dep package="PyBigDFT"/>
-      </if>
+      <dep package="PyBigDFT"/>
       <if condition-set="vsim">
         <if condition-unset="no_upstream">
           <dep package="v_sim-dev"/>
         </if>
       </if>
       <if condition-set="sirius">
-        <dep package="sirius"/>
+          <dep package="sirius"/>
       </if>
     </dependencies>
 
@@ -371,6 +368,12 @@
       <dep package="fftw"/>
     </dependencies>
   </cmake>
+
+  <cmake id="spla" use-ninja="no">
+    <branch repo="spla"  module="spla"
+            checkoutdir="SPLA"/>
+  </cmake>
+
 <cmake id="openmm" use-ninja="no" supports-non-srcdir-builds='no' force-non-srcdir-builds='no'>
     <branch repo="openmm" module="openmm" />
     <dependencies>
@@ -413,6 +416,7 @@
       <dep package="spglib-dev"/>
       <dep package="hdf5"/>
       <dep package="spfft"/>
+      <dep package="spla"/>
     </dependencies>
   </cmake>
 

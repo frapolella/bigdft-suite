@@ -3,13 +3,14 @@ SUBDIRS = xcPSolver \
 	psp \
 	IO-wf \
 	wrappers \
-	overlapgeneral \
 	coordinatetransform \
 	xc
 
+# overlapgeneral
+
 if USE_BLACS
 SUBDIRS += dsygv
-endif 
+endif
 
 if USE_CUDA_GPU
 SUBDIRS += CUDA
@@ -23,7 +24,7 @@ if BUILD_BINDINGS
 SUBDIRS += ftypes
 endif
 
-check_PROGRAMS = PS_Check
+# check_PROGRAMS = PS_Check
 
 AM_FCFLAGS = -I$(top_builddir)/includes -I. @LIBABINIT_INCLUDE@ @LIB_XC_CFLAGS@  @MPI_INCLUDE@
 AM_LDFLAGS = -L$(top_builddir)/src
@@ -42,7 +43,7 @@ CLEANFILES = *.out.yaml *.report.yaml report_remarks *dat fort* log.yaml time.ya
 check:
 	@if test $(MAKELEVEL) = 0 ; then $(MAKE) report ; fi
 
-report: 
+report:
 	python @FUTILE_PYTHONDIR@/report.py
 
 regtest: PS_Check
