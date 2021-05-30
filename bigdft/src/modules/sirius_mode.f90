@@ -38,14 +38,13 @@ contains
     !check if the object can be freed
     if (f_ref_count(sirius_rst%refcnt) < 0) return
     call f_ref_free(sirius_rst%refcnt)
-    if (c_associated(sirius_rst%ctx)) then
-       call sirius_free_handler(sirius_rst%ctx)
-    end if
     if (c_associated(sirius_rst%kpts)) then
        call sirius_free_handler(sirius_rst%kpts)
     end if
-
-    call sirius_finalize(sirius_false)
+    if (c_associated(sirius_rst%ctx)) then
+       call sirius_free_handler(sirius_rst%ctx)
+       call sirius_finalize(sirius_false)
+    end if
   end subroutine free_SIRIUS_restart_objects
 
   subroutine init_SIRIUS_restart_objects(sirius_rst, inputs, atoms, mpi_comm)

@@ -1382,17 +1382,21 @@ contains
     end if
     call init_QM_restart_objects(bigdft_mpi%iproc,runObj%inputs,runObj%atoms,&
          runObj%rst)
+
     if (.not. associated(runObj%mm_rst)) then
        allocate(runObj%mm_rst)
        call nullify_MM_restart_objects(runObj%mm_rst)
     end if
     call init_MM_restart_objects(runObj%mm_rst,runObj%inputs,runObj%atoms%astruct,runObj%run_mode)
+
+    if (.not. associated(runObj%sirius_rst)) then
+      allocate(runObj%sirius_rst)
+      call nullify_SIRIUS_restart_objects(runObj%sirius_rst)
+    end if
     if (runObj%run_mode == 'SIRIUS_RUN_MODE') then
-      if (.not. associated(runObj%sirius_rst)) then
-        allocate(runObj%sirius_rst)
-        call nullify_SIRIUS_restart_objects(runObj%sirius_rst)
-      end if
       call init_SIRIUS_restart_objects(runObj%sirius_rst, runObj%inputs, runObj%atoms, bigdft_mpi%mpi_comm)
+    else
+      runObj%sirius_rst%refcnt = f_ref_new('sirius_rst')
     end if
 
     if (associated(runObj%sections)) then
@@ -1454,6 +1458,8 @@ contains
     call nullify_sirius_restart_objects(runObj%sirius_rst)
     if (runObj%run_mode == 'SIRIUS_RUN_MODE') then
       call init_SIRIUS_restart_objects(runObj%sirius_rst, runObj%inputs, runObj%atoms, mpi_comm)
+    else
+      runObj%sirius_rst%refcnt = f_ref_new('sirius_rst')
     end if
   END SUBROUTINE init_restart_objects
 
