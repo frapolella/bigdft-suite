@@ -463,6 +463,39 @@ def _GetSymbol(atom):
     raise ValueError
 
 
+def load_from_serialized_dict(atdict, preserve_keys=[]):
+    """Load an atom from a dictionary that correspond to the serialization.
+
+    Args:
+        atdict (dict): dictionary of serialized atom.
+        preserve_keys (list): list of the keys which should not be converted
+            internally.
+
+    Returns:
+        Atom: the atom class instance
+    """
+    raw_keys = ['qel_0'] + preserve_keys
+    xyz = ['x', 'y', 'z']
+    newdict = {}
+    reworked_keys = set()
+    for key, val in atdict.items():
+        if '_' not in key or key in raw_keys:
+            newdict[key] = val
+            continue
+        if 'coord' in key:
+            ipos = xyz.index(key.split('_')[0])
+            newkey = 'r'
+        else:
+            newkey, ipos = key.split('_')
+        reworked_keys.add(newkey)
+        newdict.setdefault(newkey, {}).setdefault(int(ipos), val)
+    for key in reworked_keys:
+        newval = [newdict[key][ipos]
+                  for ipos in sorted(list(newdict[key].keys()))]
+        newdict[key] = newval
+    return Atom(newdict)
+
+
 def IsAngstroem(units):
     """
     Checks if a string or atom has angstroem as its units.

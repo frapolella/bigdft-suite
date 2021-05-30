@@ -680,7 +680,7 @@ def point_particle_objects(df):
         from BigDFT.Atoms import _nzion_default_psp as nzion
         from numpy import array
         # The line below is potentially not needed
-        df['zion'] = array([nzion[s] for s in df['sym']])
+        df['nzion'] = array([nzion[s] for s in df['sym']])
         # we assume net monopole definition
         nzion = df['nel'] if 'nel' in df else df['nzion']
         df['qel_0'] = df['q0_0'] - nzion
@@ -983,13 +983,14 @@ def system_from_df(df):
     """
     from BigDFT.Systems import System
     from BigDFT.Fragments import Fragment
-    from BigDFT.Atoms import Atom
+    from BigDFT.Atoms import load_from_serialized_dict
     dft = df.transpose()
     sys = System()
     for at in dft:
         atdict = dft[at].to_dict()
         frag = atdict.pop('frag')
-        sys.setdefault(frag, Fragment()).append(Atom(atdict))
+        at = load_from_serialized_dict(atdict)
+        sys.setdefault(frag, Fragment()).append(at)
     return sys
 
 
