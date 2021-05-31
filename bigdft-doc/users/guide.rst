@@ -54,6 +54,7 @@ Running The Code
    /tutorials/Datasets.ipynb
    /tutorials/CH4.ipynb
    /tutorials/CH4_aiida.ipynb
+   /tutorials/RemoteRunner.ipynb
 
 Examining and postprocessing the output
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

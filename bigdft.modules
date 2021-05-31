@@ -23,6 +23,7 @@
   <repository type="tarball" name="boost" href="https://boostorg.jfrog.io/artifactory/main/release/1.72.0/source/"/>
   <repository type="tarball" name="biopython" href="http://biopython.org/DIST/"/>
   <repository type="tarball" name="ase" href="https://pypi.org/packages/source/a/ase/"/>
+  <repository type="tarball" name="dill" href="https://github.com/uqfoundation/dill/releases/download/dill-0.3.3/"/>
   <repository type="tarball" name="mpi4py" href="https://bitbucket.org/mpi4py/mpi4py/downloads/mpi4py-3.0.3.tar.gz"/>
   <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/>
   <repository type="git" name="openmm" href="https://github.com/openmm/" />
@@ -448,6 +449,11 @@
     </branch>
   </distutils>
 
+  <distutils id="dill">
+    <branch repo="dill" module="dill-0.3.3.tar.gz" version="0.3.3" checkoutdir="dill">
+    </branch>
+  </distutils>
+
   <distutils id="mpi4py">
     <branch repo="mpi4py" module="mpi4py-3.0.3.tar.gz" version="3.0.3" checkoutdir="mpi4py">
     </branch>
@@ -466,6 +472,11 @@
       <if condition-set="ase">
         <if condition-unset="no_upstream">
           <dep package="ase"/>
+        </if>
+      </if>
+      <if condition-set="dill">
+        <if condition-unset="no_upstream">
+          <dep package="dill"/>
         </if>
       </if>
       <if condition-set="mpi4py">
@@ -506,6 +517,9 @@
       </if>
       <if condition-set="ase">
         <dep package="ase"/>
+      </if>
+      <if condition-set="dill">
+        <dep package="dill"/>
       </if>
       <if condition-set="mpi4py">
         <dep package="mpi4py"/>
@@ -553,6 +567,7 @@
       </if>
       <dep package="PyBigDFT"/>
       <dep package="ase"/>
+      <dep package="dill"/>
       <dep package="pyfutile"/>
     </dependencies>
   </metamodule>
