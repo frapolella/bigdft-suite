@@ -164,13 +164,14 @@ def reorder_fragments(frags):
     return lis
 
 
-def read_xyz(ifile):
+def read_xyz(ifile, fragmentation="atomic"):
     """
     Read a system from an xyz file. XYZ files do not contain any information
     about fragments, so this routine will make each atom its own fragment.
 
     Args:
       ifile (TextIOBase): the file to read from.
+      fragmentation (str): either "atomic" or "single".
 
     Returns:
       (BigDFT.Systems.System): the system file.
@@ -194,7 +195,15 @@ def read_xyz(ifile):
         at = Atom({'sym': sym, 'r': position, "units": units})
         sys["ATM:"+str(i)] = Fragment([at])
 
-    return sys
+    if fragmentation == "atomic":
+        return sys
+    elif fragmentation == "single":
+        sys2 = System()
+        sys2["FRA:0"] = sum(sys.values())
+        return sys2
+    else:
+        raise ValueError("Fragmentation must be atomic or single")
+
 
 
 def _read_xyz_header(ifile):
