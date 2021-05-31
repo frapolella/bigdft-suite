@@ -54,7 +54,7 @@ User Instructions
 .. toctree::
    :maxdepth: 1
 
-   users/api
+   PyBigDFT API <https://l_sim.gitlab.io/bigdft-suite/PyBigDFT/build/html/index.html>
 
 Developer Instructions
 ----------------------

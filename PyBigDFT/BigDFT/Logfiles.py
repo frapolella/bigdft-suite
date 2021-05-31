@@ -107,6 +107,9 @@ BUILTIN = {
     'sdos': {PATH: [['SDos files']], GLOBAL: True},
     'support_functions': {PATH: [["Gross support functions moments",
                                   'Multipole coefficients', 'values']]},
+    'stress_tensor': {PATH: [['Stress Tensor',
+                              'Total stress tensor matrix (Ha/Bohr^3)']],
+                      PRINT: "Stress Tensor"},
     'symmetry': {PATH: [['Atomic System Properties', 'Space group']],
                  PRINT: "Symmetry group", GLOBAL: True}}
 
