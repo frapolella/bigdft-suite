@@ -20,7 +20,7 @@
   <repository type="tarball" name="openbabel" href="https://github.com/openbabel/openbabel/archive/"/>
   <repository type="tarball" name="eigen3" href="https://gitlab.com/libeigen/eigen/-/archive/"/>
   <repository type="tarball" name="rdkit" href="https://github.com/rdkit/rdkit/archive/"/>
-  <repository type="tarball" name="boost" href="https://dl.bintray.com/boostorg/release/1.72.0/source/"/>
+  <repository type="tarball" name="boost" href="https://boostorg.jfrog.io/artifactory/main/release/1.72.0/source/"/>
   <repository type="tarball" name="biopython" href="http://biopython.org/DIST/"/>
   <repository type="tarball" name="ase" href="https://pypi.org/packages/source/a/ase/"/>
   <repository type="tarball" name="mpi4py" href="https://bitbucket.org/mpi4py/mpi4py/downloads/mpi4py-3.0.3.tar.gz"/>
