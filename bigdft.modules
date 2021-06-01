@@ -77,7 +77,6 @@
       <dep package="libglu1-mesa-dev"/>
       <if condition-set="python">
         <dep package="pygobject"/>
-        <dep package="gobject-introspection"/>
       </if>
     </dependencies>
   </autotools>
@@ -182,7 +181,6 @@
          <dep package="PyYAML"/>
       <if condition-set="python">
         <dep package="pygobject"/>
-        <dep package="gobject-introspection"/>
       </if>
       <if condition-set="simulation">
         <dep package="simgrid-dev"/>
@@ -265,7 +263,9 @@
         </if>
       </if>
       <if condition-set="sirius">
+        <if condition-unset="no_upstream">
           <dep package="sirius"/>
+        </if>
       </if>
     </dependencies>
     <if condition-set="ntpoly">
@@ -384,13 +384,15 @@
 
   <cmake id="rdkit" use-ninja="no">
     <branch repo="rdkit" module="Release_2020_03_1.tar.gz" version="2020.03.1"
-      checkoutdir="rdkit" />
+      checkoutdir="rdkit">
+    <patch file="rdkit-systems-iostream.patch" strip="1" />
+    </branch>
     <dependencies>
       <dep package="eigen3"/>
       <dep package="swig"/>
-      <dep package="boost"/>
+      <dep package="libboost-dev"/>
     </dependencies>
-    <cmakeargs value="-DPYTHON_EXECUTABLE=python3"/> <!-- -DRDK_INSTALL_INTREE=OFF"/-->
+    <cmakeargs value="-DRDK_INSTALL_INTREE=OFF" />
   </cmake>
 
   <autotools id="boost" autogen-sh="bootstrap.sh"
@@ -467,6 +469,8 @@
           <dep package="biopython"/>
           <dep package="pdbfixer"/>
           <dep package="ase"/>
+          <dep package="rdkit"/>
+          <dep package="openbabel"/>
         </if>
       </if>
       <if condition-set="ase">
@@ -512,8 +516,15 @@
       <if condition-set="devdoc">
         <dep package="sphinx-fortran"/>
       </if>
-      <if condition-set="babel">
+      <if condition-set="bio">
+        <dep package="biopython"/>
+        <dep package="pdbfixer"/>
+        <dep package="ase"/>
+        <dep package="rdkit"/>
         <dep package="openbabel"/>
+      </if>
+      <if condition-set="python">
+        <dep package="pygobject"/>
       </if>
       <if condition-set="ase">
         <dep package="ase"/>
@@ -526,6 +537,9 @@
       </if>
       <if condition-set="ntpoly">
         <dep package="ntpoly"/>
+      </if>
+      <if condition-set="sirius">
+          <dep package="sirius"/>
       </if>
     </dependencies>
   </metamodule>

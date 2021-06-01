@@ -70,4 +70,4 @@ def addpath_override(oldfunc, *args, **kwargs):
 import jhbuild.main
 jhbuild.main.main(sys.argv[1:])
 
-print (jhb_env)
+# print (jhb_env)
