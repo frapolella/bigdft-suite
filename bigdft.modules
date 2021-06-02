@@ -324,23 +324,19 @@
     </branch>
   </autotools>
 
-<<<<<<< HEAD
-=======
   <cmake id="cmake-latest" use-ninja="no">
     <branch repo="cmake-latest" module="cmake-3.18.2.tar.gz"
             version="3.18.2">
     </branch>
     <cmakeargs value="-DCMAKE_USE_OPENSSL=OFF"/>
   </cmake>
->>>>>>> f5b6a812e8ae6da31038376beb300dca552e5e5c
+
   <distutils id="pdbfixer">
     <branch repo="openmm" module="pdbfixer" version="1.6" checkoutdir="pdbfixer" />
     <dependencies>
       <dep package="simtk"/>
     </dependencies>
   </distutils>
-<<<<<<< HEAD
-=======
 
   <distutils id="simtk" supports-non-srcdir-builds='no' >
     <branch repo="simtk" module="simtk-7.5.0.tar.gz"
