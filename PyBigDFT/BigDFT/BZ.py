@@ -26,7 +26,7 @@ def get_ev(ev, keys=None, ikpt=1):
         for k in keys:
             if k in ev:
                 res = ev[k]
-                if not isinstance(res, list):
+                if not isinstance(res, list):  # type(res) != type([]):
                     res = [res]
                 break
     return res

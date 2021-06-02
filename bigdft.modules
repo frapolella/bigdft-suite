@@ -324,18 +324,23 @@
     </branch>
   </autotools>
 
+<<<<<<< HEAD
+=======
   <cmake id="cmake-latest" use-ninja="no">
     <branch repo="cmake-latest" module="cmake-3.18.2.tar.gz"
             version="3.18.2">
     </branch>
     <cmakeargs value="-DCMAKE_USE_OPENSSL=OFF"/>
   </cmake>
+>>>>>>> f5b6a812e8ae6da31038376beb300dca552e5e5c
   <distutils id="pdbfixer">
     <branch repo="openmm" module="pdbfixer" version="1.6" checkoutdir="pdbfixer" />
     <dependencies>
       <dep package="simtk"/>
     </dependencies>
   </distutils>
+<<<<<<< HEAD
+=======
 
   <distutils id="simtk" supports-non-srcdir-builds='no' >
     <branch repo="simtk" module="simtk-7.5.0.tar.gz"
@@ -368,6 +373,7 @@
       <dep package="fftw"/>
     </dependencies>
   </cmake>
+>>>>>>> f5b6a812e8ae6da31038376beb300dca552e5e5c
 
   <cmake id="spla" use-ninja="no">
     <branch repo="spla"  module="spla"
@@ -382,6 +388,8 @@
     </dependencies>
   </cmake>
 
+<<<<<<< HEAD
+=======
   <cmake id="rdkit" use-ninja="no">
     <branch repo="rdkit" module="Release_2020_03_1.tar.gz" version="2020.03.1"
       checkoutdir="rdkit">
@@ -404,6 +412,7 @@
       checkoutdir="boost" />
   </autotools>
 
+>>>>>>> f5b6a812e8ae6da31038376beb300dca552e5e5c
   <cmake id="sirius" use-ninja="no">
     <branch repo="sirius"  module="SIRIUS"
             checkoutdir="sirius">
