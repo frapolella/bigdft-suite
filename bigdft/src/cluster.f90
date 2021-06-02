@@ -1593,6 +1593,7 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
   use module_xc, only: XC_NO_HARTREE
   use yaml_output
   use public_enums
+  use diis_sd_optimization
   implicit none
   real(dp), dimension(6), intent(out) :: xcstr
   integer, intent(in) :: iproc, nproc, idsx
@@ -1625,7 +1626,7 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
 
   ! allocate arrays necessary for DIIS convergence acceleration
   call allocate_diis_objects(idsx,in%alphadiis,sum(KSwfn%comms%ncntt(0:nproc-1)),&
-       KSwfn%orbs%nkptsp,KSwfn%orbs%nspinor,KSwfn%diis)
+       KSwfn%orbs%nkptsp,KSwfn%orbs%nspinor,in%diis_sd_switch_tolerance,KSwfn%diis)
 
   !number of switching betweed DIIS and SD during self-consistent loop
   ndiis_sd_sw=0

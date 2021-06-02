@@ -74,13 +74,15 @@ AC_DEFUN([AX_PACKAGE],
     _AC_LANG_PREFIX[]FLAGS_SVG=$_AC_LANG_PREFIX[]FLAGS
     if test -n "$ax_$1_incdir" ; then
       _AC_LANG_PREFIX[]FLAGS="$_AC_LANG_PREFIX[]FLAGS $ax_$1_incdir"
+    elif test -n "$5" ; then
+      ax_$1_incdir="$ax_$1_incdir $5"
+      _AC_LANG_PREFIX[]FLAGS="$_AC_LANG_PREFIX[]FLAGS $ax_$1_incdir"
     elif test -n "$C_INCLUDE_PATH" ; then
       for path in ${C_INCLUDE_PATH//:/ }; do
         ax_$1_incdir="$ax_$1_incdir -I$path"
       done
       _AC_LANG_PREFIX[]FLAGS="$_AC_LANG_PREFIX[]FLAGS $ax_$1_incdir"
     fi
-    _AC_LANG_PREFIX[]FLAGS="$_AC_LANG_PREFIX[]FLAGS $5"
     AC_COMPILE_IFELSE([AC_LANG_SOURCE($6)], with$1mod=yes, with$1mod=no)
     AC_MSG_RESULT($with$1mod)
 
@@ -126,11 +128,13 @@ AC_DEFUN([AX_PACKAGE],
   dnl eventually control if the library is statically linked or not
   LIB_$1_DYNAMIC_LIBS="$3"
   dnl Remove -L in detected LIBS to make comparison independant on -Llibdir,
-  dnl good luck.
+  dnl and ignore the pattern glib in the libraries.
+  dnl Good luck.
   ax_libs_alone=""
   for word in $LIB_$1_LIBS ; do
     case $word in
       -L*) ;;
+      -lglib*) ;;
       *) if test -z "$ax_libs_alone" ; then ax_libs_alone=$word; else ax_libs_alone="$ax_libs_alone $word" ; fi ;;
     esac
   done

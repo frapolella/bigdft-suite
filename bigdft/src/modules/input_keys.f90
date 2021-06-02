@@ -194,6 +194,7 @@ module module_input_keys
      real(gp) :: frac_fluct,gnrm_sw,alphamix
      real(gp) :: Tel                 !< Electronic temperature for the mixing scheme
      real(gp) :: alphadiis
+     real(gp) :: diis_sd_switch_tolerance
      real(gp) :: rpnrm_cv
      real(gp) :: gnrm_startmix
      integer :: verbosity            !< Verbosity of the output file
@@ -1693,6 +1694,8 @@ contains
              in%run_mode=BAZANT_RUN_MODE
           case('plugin')
              in%run_mode=PLUGIN_RUN_MODE
+          case('sirius')
+             in%run_mode=SIRIUS_RUN_MODE
           end select
        case(ADD_COULOMB_FORCE_KEY)
           in%add_coulomb_force = val
@@ -2188,6 +2191,8 @@ contains
           in%alphamix = val
        case (ALPHADIIS)
           in%alphadiis = val
+        case (DIIS_SD_SWITCH_TOLERANCE)
+           in%diis_sd_switch_tolerance = val
        case DEFAULT
           if (bigdft_mpi%iproc==0) &
                call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
@@ -2612,6 +2617,7 @@ contains
     in%Tel=0.0_gp
     in%occopt=SMEARING_DIST_ERF
     in%alphadiis=2.d0
+    in%diis_sd_switch_tolerance=0.0_gp
 
   END SUBROUTINE mix_input_variables_default
 

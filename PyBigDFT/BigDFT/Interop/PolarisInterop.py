@@ -160,7 +160,24 @@ def split_pdb_trajectory(directory, filename, prefix):
     return files_to_treat
 
 
-def convert_pdb(filein, fileout, **kwargs):
+def calculate_fragment_charge(cion):
+    """Charge of the counter ions of the fragment.
+
+    Args:
+        cion (~BigDFT.Fragments.Fragment) the counter_ion fragment.
+
+    Returns:
+        int: the charge to be applied once this fragment removed.
+    """
+
+    counter_ions = {'CL': -1, 'NA': 1}
+    chg = 0
+    for at in cion:
+        chg += counter_ions.get(at['name'].upper(), 0)
+    return -chg
+
+
+def convert_pdb(filein, fileout, counter_ion_frag='O-ION:999', **kwargs):
     """
     Call the `func:read_polaris_pdb` function to convert the system, and verify
     that the converted filename is giving the same system.
@@ -168,14 +185,16 @@ def convert_pdb(filein, fileout, **kwargs):
     Args:
         filein (str): input file path
         fileout (str): output file path. Can be identical to filein
+        counter_ion_frag (str): name of the counter ion fragment
         **kwargs: arguments to be passed to `func:read_polaris_pdb`
 
     Returns:
-        tuple: the systems read from filein and fileout, respectively
+        int: the charge of the system with the counterion removed
     """
-    from BigDFT.IO import read_pdb, write_pdb
-    sys1 = read_polaris_pdb(filein, **kwargs)
-    write_pdb(sys1, open(fileout, 'w'))
-    # Verify
-    sys2 = read_pdb(open(fileout))
-    return sys1, sys2
+    from BigDFT.IO import write_pdb
+    sys = read_polaris_pdb(filein, **kwargs)
+    charge = calculate_fragment_charge(sys.pop(counter_ion_frag))
+    ofile = open(fileout, 'w')
+    write_pdb(system=sys, ofile=ofile)
+    ofile.close()
+    return charge

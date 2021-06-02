@@ -11,7 +11,7 @@
 !> Initialize the matrices A and B for the dsygv test
 subroutine dsygv_init_matrices(n, A, S)
   implicit none
-  
+
   ! Calling arguments
   integer,intent(in) :: n
   real(kind=8),dimension(n,n),intent(out) :: A, S
@@ -24,7 +24,8 @@ subroutine dsygv_init_matrices(n, A, S)
   do i=1,n
       do j=i,n
           !A(j,i)=dble(j)
-          A(j,i)=dble(builtin_rand(ii))
+          call random_number(A(j,i))
+          !A(j,i)=dble(random_number()) !builtin_rand(ii))
           A(i,j)=A(j,i)
           if(i==j) then
               S(i,j)=1.d0

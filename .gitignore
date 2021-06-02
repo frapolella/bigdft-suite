@@ -150,3 +150,13 @@ mpi4py*
 bigpoly*
 pdbfixer*
 openmm*
+SPLA*
+fftw*
+gsl-2.6*
+hdf5-1.10.5*
+sirius*
+spfft*
+spglib-dev*
+boost*
+Release_2020_03_1.tar.gz
+dill*

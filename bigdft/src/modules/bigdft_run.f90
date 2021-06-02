@@ -22,6 +22,7 @@ module bigdft_run
        bigdft_get_run_properties => dict_get_run_properties,&
        final_positions_filename
   use public_enums
+  use sirius_mode
 
   private
 
@@ -62,6 +63,8 @@ module bigdft_run
      type(QM_restart_objects), pointer    :: rst
      !> datatype describing extra MM information
      type(MM_restart_objects), pointer :: mm_rst
+     !> datatype to store Sirius objects, if any
+     type(SIRIUS_restart_objects), pointer :: sirius_rst
      !> Python hooks to be executed during the run.
      type(dictionary), pointer :: py_hooks
 
@@ -102,7 +105,7 @@ module bigdft_run
   public :: init_state_properties,deallocate_state_properties
   public :: run_objects_free,copy_state_properties
   public :: nullify_run_objects
-  public :: run_objects_associate,bigdft_set_rxyz,section_extract
+  public :: bigdft_set_rxyz,section_extract
   public :: state_properties_set_from_dict,bigdft_get_rxyz_ptr
   public :: run_objects_init,run_objects_update
   public :: bigdft_init,bigdft_command_line_options,bigdft_nruns
@@ -340,8 +343,6 @@ contains
        call free_potential_SW()
     case default
     end select
-
-
   end subroutine free_MM_restart_objects
 
   !> Allocate and nullify restart objects
@@ -607,40 +608,6 @@ contains
     call f_free(data)
   end subroutine broadcast_state_properties
 
-
-  !> Associate to the structure run_objects, the input_variable structure and the atomic positions (atoms_data)
-  subroutine run_objects_associate(runObj, inputs, atoms, rst, mm_rst, rxyz0)
-    use module_base
-    use module_types
-    implicit none
-    type(run_objects), intent(inout) :: runObj
-    type(input_variables), intent(in), target :: inputs
-    type(atoms_data), intent(in), target :: atoms
-    type(QM_restart_objects), intent(in), target :: rst
-    type(MM_restart_objects), intent(in), target :: mm_rst
-    real(gp), intent(inout), optional :: rxyz0 !<fake intent(in)
-
-    !associate only meaningful objects
-    call associate_restart_objects(runObj, rst, mm_rst)
-
-    if (f_ref_count(atoms%refcnt) >= 0) then
-       if (associated(runObj%atoms)) call f_unref(runObj%atoms%refcnt)
-       runObj%atoms  => atoms
-       call f_ref(runObj%atoms%refcnt)
-    end if
-
-    if (f_ref_count(inputs%refcnt) >= 0) then
-       if (associated(runObj%inputs)) call f_unref(runObj%inputs%refcnt)
-       runObj%inputs => inputs
-       call f_ref(runObj%inputs%refcnt)
-       runObj%run_mode => runObj%inputs%run_mode
-    end if
-
-    if (present(rxyz0)) then
-       call bigdft_set_rxyz(runObj,rxyz_add=rxyz0)
-    end if
-
-  END SUBROUTINE run_objects_associate
 
   !> copy the atom position in runObject into a workspace
   !! or retrieve the positions from a file
@@ -941,6 +908,14 @@ contains
           nullify(runObj%mm_rst)
        end if
     end if
+    if (associated(runObj%sirius_rst)) then
+       call f_unref(runObj%sirius_rst%refcnt,count=count)
+       if (count==0) then
+          call free_SIRIUS_restart_objects(runObj%sirius_rst)
+       else
+          nullify(runObj%sirius_rst)
+       end if
+    end if
     if (associated(runObj%atoms)) then
        call f_unref(runObj%atoms%refcnt,count=count)
        if (count==0) then
@@ -1013,6 +988,10 @@ contains
           call free_MM_restart_objects(runObj%mm_rst)
           deallocate(runObj%mm_rst)
        end if
+       if (associated(runObj%sirius_rst)) then
+          call free_SIRIUS_restart_objects(runObj%sirius_rst)
+          deallocate(runObj%sirius_rst)
+       end if
        if (associated(runObj%atoms)) then
           call deallocate_atoms_data(runObj%atoms)
           deallocate(runObj%atoms)
@@ -1078,7 +1057,8 @@ contains
     runObj%run_mode => runObj%inputs%run_mode
     runObj%add_coulomb_force = runObj%inputs%add_coulomb_force
     if (runObj%run_mode == QM_RUN_MODE .or. runObj%run_mode == MULTI_RUN_MODE &
-         & .or. runObj%run_mode == PLUGIN_RUN_MODE) then
+         .or. runObj%run_mode == PLUGIN_RUN_MODE &
+         .or. runObj%run_mode == SIRIUS_RUN_MODE) then
        call f_enum_attr(runObj%run_mode, RUN_MODE_CREATE_DOCUMENT)
     end if
 
@@ -1228,6 +1208,7 @@ contains
     use dictionaries
     use module_f_objects
     use public_keys, only: PY_HOOKS, PLUGINS, SKIP_RUN
+    use f_refcnts
     implicit none
     !> Object for BigDFT run. Has to be initialized by this routine in order to
     !! call bigdft main routine.
@@ -1247,12 +1228,12 @@ contains
     !! which are provided by the informations given by run_dict
     type(run_objects), intent(in), optional :: source
     !local variables
-    logical :: dict_from_files,skip,exists
+    logical :: dict_from_files,skip
     integer :: i, ierr
     character(len=max_field_length) :: radical, posinp_id
     type(signal_ctx) :: sig
     type(dictionary), pointer :: iter
-    character(len = 256) :: mess,filename
+    character(len = 256) :: mess
 
     call f_routine(id='run_objects_init')
 
@@ -1315,9 +1296,9 @@ contains
 
        !decide what to do with restart
        if (present(source)) then
-          call associate_restart_objects(runObj, source%rst, source%mm_rst)
+          call associate_restart_objects(runObj, source)
        else
-          call init_restart_objects(runObj, bigdft_mpi%iproc)
+          call init_restart_objects(runObj, bigdft_mpi%iproc, bigdft_mpi%mpi_comm)
        end if
        ! Start the signaling loop in a thread if necessary.
        if (runObj%inputs%signaling .and. bigdft_mpi%iproc == 0) then
@@ -1332,13 +1313,26 @@ contains
        end if
 
     else if (present(source)) then
-       call run_objects_associate(runObj,&
-            source%inputs,source%atoms,source%rst,source%mm_rst)
+       !associate only meaningful objects
+       call associate_restart_objects(runObj, source)
+
+       if (f_ref_count(source%atoms%refcnt) >= 0) then
+          if (associated(runObj%atoms)) call f_unref(runObj%atoms%refcnt)
+          runObj%atoms => source%atoms
+          call f_ref(runObj%atoms%refcnt)
+       end if
+
+       if (f_ref_count(source%inputs%refcnt) >= 0) then
+          if (associated(runObj%inputs)) call f_unref(runObj%inputs%refcnt)
+          runObj%inputs => source%inputs
+          call f_ref(runObj%inputs%refcnt)
+          runObj%run_mode => runObj%inputs%run_mode
+       end if
     end if
 
     if (associated(runObj%sections)) then
        do i = 1, size(runObj%sections)
-          call init_restart_objects(runObj%sections(i), bigdft_mpi%iproc)
+          call init_restart_objects(runObj%sections(i), bigdft_mpi%iproc, bigdft_mpi%mpi_comm)
        end do
     end if
 
@@ -1353,13 +1347,14 @@ contains
     use dictionaries!, only: dictionary, dict_update,dict_copy,dict_free,dict_iter,dict_next
     use yaml_output
     use module_input_dicts, only: create_log_file
+    use f_enums
     implicit none
     type(run_objects), intent(inout) :: runObj
     type(dictionary), pointer :: dict
     !local variables
     type(dictionary), pointer :: item
     logical :: dict_from_files
-    integer :: i,count
+    integer :: i
 
     if (associated(runObj%user_inputs)) then
        item => dict_iter(dict)
@@ -1387,29 +1382,39 @@ contains
     end if
     call init_QM_restart_objects(bigdft_mpi%iproc,runObj%inputs,runObj%atoms,&
          runObj%rst)
+
     if (.not. associated(runObj%mm_rst)) then
        allocate(runObj%mm_rst)
        call nullify_MM_restart_objects(runObj%mm_rst)
     end if
     call init_MM_restart_objects(runObj%mm_rst,runObj%inputs,runObj%atoms%astruct,runObj%run_mode)
 
+    if (.not. associated(runObj%sirius_rst)) then
+      allocate(runObj%sirius_rst)
+      call nullify_SIRIUS_restart_objects(runObj%sirius_rst)
+    end if
+    if (runObj%run_mode == 'SIRIUS_RUN_MODE') then
+      call init_SIRIUS_restart_objects(runObj%sirius_rst, runObj%inputs, runObj%atoms, bigdft_mpi%mpi_comm)
+    else
+      runObj%sirius_rst%refcnt = f_ref_new('sirius_rst')
+    end if
+
     if (associated(runObj%sections)) then
        do i = 1, size(runObj%sections)
-          call init_restart_objects(runObj%sections(i), bigdft_mpi%iproc)
+          call init_restart_objects(runObj%sections(i), bigdft_mpi%iproc, bigdft_mpi%mpi_comm)
        end do
     end if
   END SUBROUTINE run_objects_update
 
-  subroutine associate_restart_objects(runObj, rst, mm_rst)
+  subroutine associate_restart_objects(runObj, source)
     use f_refcnts
     implicit none
     type(run_objects), intent(inout) :: runObj
-    type(QM_restart_objects), intent(in), target :: rst
-    type(MM_restart_objects), intent(in), target :: mm_rst
+    type(run_objects), intent(in) :: source
 
-    if (f_ref_count(rst%refcnt) >= 0) then
+    if (f_ref_count(source%rst%refcnt) >= 0) then
        if (associated(runObj%rst)) call f_unref(runObj%rst%refcnt)
-       runObj%rst => rst
+       runObj%rst => source%rst
        call f_ref(runObj%rst%refcnt)
        !check the restart coherence
        ! Number of atoms should not change during the calculation
@@ -1420,17 +1425,24 @@ contains
        end if
     end if
 
-    if (f_ref_count(mm_rst%refcnt) >= 0) then
+    if (f_ref_count(source%mm_rst%refcnt) >= 0) then
        if (associated(runObj%mm_rst)) call f_unref(runObj%mm_rst%refcnt)
-       runObj%mm_rst => mm_rst
+       runObj%mm_rst => source%mm_rst
        call f_ref(runObj%mm_rst%refcnt)
+    end if
+
+    if (f_ref_count(source%sirius_rst%refcnt) >= 0) then
+       if (associated(runObj%sirius_rst)) call f_unref(runObj%sirius_rst%refcnt)
+       runObj%sirius_rst => source%sirius_rst
+       call f_ref(runObj%sirius_rst%refcnt)
     end if
   END SUBROUTINE associate_restart_objects
 
-  subroutine init_restart_objects(runObj, iproc)
+  subroutine init_restart_objects(runObj, iproc, mpi_comm)
+    use f_enums
     implicit none
     type(run_objects), intent(inout) :: runObj
-    integer, intent(in) :: iproc
+    integer, intent(in) :: iproc, mpi_comm
 
     ! Allocate persistent structures.
     allocate(runObj%rst)
@@ -1441,6 +1453,14 @@ contains
     allocate(runObj%mm_rst)
     call nullify_MM_restart_objects(runObj%mm_rst)
     call init_MM_restart_objects(runObj%mm_rst,runObj%inputs,runObj%atoms%astruct,runObj%run_mode)
+
+    allocate(runObj%sirius_rst)
+    call nullify_sirius_restart_objects(runObj%sirius_rst)
+    if (runObj%run_mode == 'SIRIUS_RUN_MODE') then
+      call init_SIRIUS_restart_objects(runObj%sirius_rst, runObj%inputs, runObj%atoms, mpi_comm)
+    else
+      runObj%sirius_rst%refcnt = f_ref_new('sirius_rst')
+    end if
   END SUBROUTINE init_restart_objects
 
 
@@ -1978,6 +1998,9 @@ contains
           call f_err_throw('Ask for plugin calculation '//&
                'but no signal connected.',err_name='BIGDFT_RUNTIME_ERROR')
        end if
+    case('SIRIUS_RUN_MODE')
+       call sirius_ground_state(runObj%sirius_rst, outs%energy, outs%fxyz, infocode)
+       if (bigdft_mpi%iproc==0) call yaml_map('SIRIUS infocode',infocode)
     case default
        call f_err_throw('Following method for evaluation of '//&
             'energies and forces is unknown: '+ enum_int(runObj%run_mode)//&

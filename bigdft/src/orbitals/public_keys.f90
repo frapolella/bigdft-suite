@@ -175,6 +175,7 @@ module public_keys
   character(len = *), parameter :: OCCOPT = "occopt"
   character(len = *), parameter :: ALPHAMIX = "alphamix"
   character(len = *), parameter :: ALPHADIIS = "alphadiis"
+  character(len = *), parameter :: DIIS_SD_SWITCH_TOLERANCE = 'diis_sd_switch_tolerance'
   character(len = *), parameter :: LPOTENTIAL = "local_potential"
 
   character(len = *), parameter :: SIC_VARIABLES = "sic"
@@ -411,7 +412,7 @@ module public_enums
 
   integer, parameter :: TDDFT_TDA=-10
   integer, parameter :: TDDFT_FULL=-11
-  
+
   !> Output wf parameters.
   integer, parameter, public :: WF_FORMAT_NONE       = NONE
   integer, parameter, public :: WF_FORMAT_PLAIN      = TEXT
@@ -455,7 +456,7 @@ module public_enums
 
   type(f_enumerator), public :: TDDFT_FULL_ENUM=f_enumerator('full',TDDFT_FULL,null())
   type(f_enumerator), public :: TDDFT_TDA_ENUM=f_enumerator('TDA',TDDFT_TDA,null())
-  
+
   !> enumerators defining the i/o format
   type(f_enumerator), public :: ENUM_TEXT =f_enumerator('TEXT',TEXT,null())
   type(f_enumerator), public :: ENUM_ETSF =f_enumerator('ETSF',ETSF,null())
@@ -467,7 +468,7 @@ module public_enums
   type(f_enumerator), public :: DUMP_COUPLING_MATRIX_FXC_ENUM =f_enumerator('fxc',FXC,null())
   type(f_enumerator), public :: DUMP_COUPLING_MATRIX_SUM_ENUM =f_enumerator('complete',SUM_CONTRIBUTIONS,null())
 
-  
+
   !> enumerators defining the operations
   type(f_enumerator), public :: ENUM_DENSITY =f_enumerator('DENSITY',CHARGE_DENSITY,null())
 
@@ -647,5 +648,7 @@ module public_enums
        & f_enumerator('ALBORZ_RUN_MODE',-986,null())
   type(f_enumerator), parameter, public :: PLUGIN_RUN_MODE             = &
        & f_enumerator('PLUGIN_RUN_MODE',-985,null())
+  type(f_enumerator), parameter, public :: SIRIUS_RUN_MODE             = &
+       & f_enumerator('SIRIUS_RUN_MODE',-984,null())
 
 end module public_enums

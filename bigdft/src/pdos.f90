@@ -513,9 +513,10 @@ subroutine mulliken_charge_population(iproc,nproc,orbs,Gocc,G,coeff,duals)
 END SUBROUTINE mulliken_charge_population
 
 
-subroutine gaussian_pdos(iproc,nproc,dir_output,orbs,G,coeff,duals,) !n(c) Gocc (arg:4)
+subroutine gaussian_pdos(iproc,nproc,dir_output,orbs,G,coeff,duals) !n(c) Gocc (arg:4)
    use module_base
    use module_types
+   use yaml_output
    implicit none
    integer, intent(in) :: iproc,nproc
    character(len=*), intent(in) :: dir_output
@@ -525,7 +526,6 @@ subroutine gaussian_pdos(iproc,nproc,dir_output,orbs,G,coeff,duals,) !n(c) Gocc 
    real(wp), dimension(G%ncoeff,orbs%norbp), intent(in) :: coeff,duals
    !local variables
    character(len=*), parameter :: subname='gaussian_pdos'
-   character(len=1024) :: filename
    integer :: icoeff,ierr,iorb,ikpt !n(c) ispin
    integer :: jproc,iunit!,nspin
    real(wp) :: rsum,tnorm
@@ -589,7 +589,7 @@ subroutine gaussian_pdos(iproc,nproc,dir_output,orbs,G,coeff,duals,) !n(c) Gocc 
       !    pdos(G%ncoeff+1,iorb)=tnorm-rsum*tnorm/real(G%ncoeff,wp)
       ! end do
       call yaml_map('PDos file',dir_output//'pdos.dat')
-      call f_savetxt(file=trim(filename),data=pdos)
+      call f_savetxt(file=dir_output//'pdos.dat',data=pdos)
       ! call yaml_sequence_open('PDos files',advance='no')
    !    !first spin up, then spin down
    !    if (orbs%nspin == 2) then
@@ -623,7 +623,7 @@ subroutine gaussian_pdos(iproc,nproc,dir_output,orbs,G,coeff,duals,) !n(c) Gocc 
    !      end if
    !   end do
    !   call yaml_sequence_close()
-   ! end if
+   end if
 
    call f_free(pdos)
 

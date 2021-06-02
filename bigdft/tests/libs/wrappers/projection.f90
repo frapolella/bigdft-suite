@@ -37,7 +37,7 @@ program projection
   integer :: iproc,qn,ql,nstart,nend,lstart,lend
   !type(workarr_sumrho) :: w
   !real(f_double), dimension(:), allocatable :: projector_real,gaussian
-  !real(f_double), dimension(:), allocatable :: ps,RSps,MPps 
+  !real(f_double), dimension(:), allocatable :: ps,RSps,MPps
   !integer :: ni,nr
 
   ! To run the test:
@@ -47,7 +47,7 @@ program projection
   ql=0
   iproc=0
   call f_lib_initialize()
- 
+
   call bigdft_init_errors()
   call bigdft_init_timing_categories()
 
@@ -97,7 +97,7 @@ program projection
   aproj%rxyz = rxyz
   aproj%normalized = .true.
   aproj%kind = PROJ_DESCRIPTION_GAUSSIAN
-  aproj%gau_cut = UNINITIALIZED(1.0_gp)
+  !aproj%gau_cut = UNINITIALIZED(1.0_gp)
   call init_gaussian_basis(nat, [(lend - lstart + 1) * (nend - nstart + 1)], rxyz, aproj%gbasis)
   do n=nstart,nend
      do l=lstart,lend
@@ -106,12 +106,12 @@ program projection
   end do
 
   call initialize_real_space_conversion(isf_m=16)
-  
+
   call atomic_projector_iter_new(iter, aproj, lr, kpoint)
-  proj = f_malloc0([iter%nc * iter%nproj], id = 'proj')  
+  proj = f_malloc0([iter%nc * iter%nproj], id = 'proj')
   call atomic_projector_iter_set_destination(iter, proj, size(proj), 1)
   call atomic_projector_iter_set_method(iter, PROJECTION_1D_SEPARABLE, lr)
-  
+
   call atomic_projector_iter_new(iterRS, aproj, lr, kpoint)
   projRS = f_malloc0([iter%nc * iter%nproj], id = 'projRS')
   call atomic_projector_iter_set_destination(iterRS, projRS, size(projRS), 1)
@@ -189,13 +189,13 @@ program projection
       !  ! printing of the projectors for debug
       !  call initialize_work_arrays_sumrho(lr,.true.,w)
       !  nr=lr%mesh%ndim
-      !  ps=f_malloc(nr,id='ps') 
+      !  ps=f_malloc(nr,id='ps')
       !  call daub_to_isf(lr,w,psi,ps)
 
-      !  RSps=f_malloc(nr,id='RSps') 
+      !  RSps=f_malloc(nr,id='RSps')
       !  call daub_to_isf(lr,w,RSpsi,RSps)
 
-      !  MPps=f_malloc(nr,id='MPps') 
+      !  MPps=f_malloc(nr,id='MPps')
       !  call daub_to_isf(lr,w,MPpsi,MPps)
 
       !  ni=nr**(1.0_f_double/3.0_f_double)
@@ -211,7 +211,7 @@ program projection
 
       !---------------------------------------------------------------------------------------
       !  ! compare input analytical gaussian and the roundtrip one to the daubechies
-      !  projector_real=f_malloc(lr%mesh%ndim,id='projector_real') 
+      !  projector_real=f_malloc(lr%mesh%ndim,id='projector_real')
       !  call initialize_work_arrays_sumrho(lr,.true.,w)
       !  call daub_to_isf(lr,w,tpsi,projector_real)
       !
@@ -224,16 +224,16 @@ program projection
       !  call f_diff(f_size(gaussian),gaussian,projector_real,maxdiff)
       !
       !  call yaml_map('Maximum difference of the in/out gaussian',maxdiff)
-      
+
       !  call deallocate_work_arrays_sumrho(w)
       !  call f_free(projector_real)
       !  call f_free(gaussian)
       !---------------------------------------------------------------------------------------
-      
+
      if (iproc==0) call yaml_mapping_close()
-   
+
   end do
-  
+
   call atomic_projector_iter_free(iter)
   call atomic_projector_iter_free(iterRS)
   call atomic_projector_iter_free(iterMP)
@@ -247,7 +247,7 @@ program projection
   call gaussian_basis_free(aproj%gbasis)
 
   call finalize_real_space_conversion()
-     
+
   call f_lib_finalize()
 
 end program projection
@@ -265,8 +265,8 @@ end program projection
       integer, intent(in) :: ider !<direction in which to perform the derivative (0 if any)
       integer, intent(in) :: nterm_max !if GTH nterm_max=4 (this value should go in a module)
       real(f_double), dimension(ncplx_g), intent(in) :: coeff !<prefactor of the gaussian
-      real(f_double), dimension(ncplx_g), intent(in) :: expo 
-      real(f_double), dimension(3), intent(in) :: rxyz!,oxyz 
+      real(f_double), dimension(ncplx_g), intent(in) :: expo
+      real(f_double), dimension(3), intent(in) :: rxyz!,oxyz
       type(locreg_descriptors), intent(in) :: lr
       real(f_double), dimension(lr%mesh%ndim), intent(out) :: gaussian
       ! Local variables
@@ -278,7 +278,7 @@ end program projection
       type(box_iterator) :: bit
       !type(f_function), dimension(3) :: funcs
       type(gaussian_real_space) :: g
-      !real(f_double), dimension(3) :: noxyz 
+      !real(f_double), dimension(3) :: noxyz
 
       call get_projector_coeffs(ncplx_g,l,n,ider,nterm_max,coeff,expo,&
            nterms,lxyz,sigma_and_expo,factors)
@@ -294,7 +294,7 @@ end program projection
 !!$
 !!$      bit=box_iter(lr%mesh,origin=noxyz) !use here the real space mesh of the projector locreg
 !!$
-!!$      
+!!$
 !!$
 !!$      do m=1,2*l-1
 !!$         do i=1,3
@@ -318,24 +318,24 @@ subroutine print_vect(n01,n02,n03,uni,dir,psi)
   integer :: i1,i2,i3
 
   select case(dir)
-  case(1) 
+  case(1)
      i3=n03/2
      i2=n02/2
      do i1=1,n01
      write(uni,'(1(1x,I4),1x,e14.7)')i1,psi(i1,i2,i3)
      end do
-  case(2) 
+  case(2)
      i3=n03/2
      i1=n01/2
      do i2=1,n02
      write(uni,'(1(1x,I4),1x,e14.7)')i2,psi(i1,i2,i3)
      end do
-  case(3) 
+  case(3)
      i1=n01/2
      i2=n02/2
      do i3=1,n03
      write(uni,'(1(1x,I4),1x,e14.7)')i3,psi(i1,i2,i3)
      end do
-  end select 
+  end select
 
 end subroutine print_vect
