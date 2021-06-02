@@ -205,7 +205,6 @@ def read_xyz(ifile, fragmentation="atomic"):
         raise ValueError("Fragmentation must be atomic or single")
 
 
-
 def _read_xyz_header(ifile):
     from BigDFT.UnitCells import UnitCell
 

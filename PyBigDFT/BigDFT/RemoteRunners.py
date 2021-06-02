@@ -167,7 +167,7 @@ class RemoteRunner():
             self._write_database()
 
     def _construct_database(self, name):
-        from yaml import load, dump, Loader
+        from yaml import load, Loader
         try:
             with open(name, "r") as ifile:
                 return load(ifile, Loader=Loader)
@@ -251,7 +251,7 @@ class RemoteRunner():
         steps = "cd " + self.remote_dir + "\n"
         steps += "cd " + run_dir + "\n"
         steps += self.submitter + " " + submitter_args + " " + \
-                 name + "-run.sh\n"
+            name + "-run.sh\n"
         with open(join(run_dir, name + "-steps.sh"), "w") as ofile:
             ofile.write(steps)
 
