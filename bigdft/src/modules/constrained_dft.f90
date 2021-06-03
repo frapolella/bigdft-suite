@@ -115,10 +115,10 @@ contains
        ! if only one fragment but a difference then charge both
        if (input_frag%nfrag==1) then
           cdft%nfrag_charged=2
-       else if (cdft%nfrag_charged/=2) then
-          call f_err_throw(&
-               'Error in constrained DFT, two fragments must be charged for transfer integral calculation')
-          return
+       !else if (cdft%nfrag_charged/=2) then
+          !call f_err_throw(&
+          !     'Error in constrained DFT, two fragments must be charged for transfer integral calculation')
+          !return
        end if
     else ! could generalize this later (by summing charges and fragments), but for now keep as simplest scenario
        if (cdft%nfrag_charged/=1) then
@@ -138,9 +138,10 @@ contains
        end if
     end do
 
-    if (input_frag%nfrag==1 .and. transfer_int) then
-       cdft%ifrag_charged(2)=1
-       icharged=icharged+1
+    ! assume that the second charged fragment should be the same as the first
+    if ((input_frag%nfrag==1 .or. cdft%nfrag_charged ==1) .and. transfer_int) then
+       cdft%ifrag_charged(2)=cdft%ifrag_charged(1)
+       cdft%nfrag_charged=2
     end if
 
     if (cdft%nfrag_charged==2) then

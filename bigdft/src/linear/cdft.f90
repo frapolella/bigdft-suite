@@ -464,7 +464,7 @@ subroutine get_proj_mat(cdft_orb, cdft_type, cdft_spin, nfrag_charged, ifrag_cha
               !!   print*,'Overlap between CDFT orb 1-2',hl
               !!end if
            end if
-           if (nfrag_charged==2) then
+           if (nfrag_charged==2 .and. tmb%linmat%smat(1)%nspin == 2) then
               if (ifrag==ifrag_charged(2)) then
                  if (tmb%linmat%smat(1)%nspin == 2) then
                     ispin = cdft_spin(2)

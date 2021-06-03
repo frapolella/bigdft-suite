@@ -1685,7 +1685,7 @@
          4:  Support function weights
          5:  Atomic orbitals
          6:  Full kernel
-         7:  FUll coefficients
+         7:  Full coefficients
        #Here follow some shortcuts
        kernel: 0
        coeff: 1
@@ -1921,7 +1921,7 @@
        default: 5
      fix_basis:
        COMMENT: Fix the support functions if the density change is below this threshold
-       RANGE: [1.e-14,1.e-6]
+       RANGE: [0.0,1.e-6]
        default: 1.e-10
      correction_orthoconstraint:
        COMMENT: Correction for the slight non-orthonormality in the orthoconstraint
@@ -1947,7 +1947,7 @@
          via direct minimization for each iteration of the density kernel loop.
          The first entry is used for the low accuracy part, the second one for the high accuracy part.
          When the hybrid mode is used, only the first entry is taken into account.
-       RANGE: [0,100]
+       RANGE: [0,1000]
        default: [1,1]
      nit:
        COMMENT: Number of iterations in the (self-consistent) optimization of the density kernel
