@@ -369,7 +369,6 @@
       <dep package="fftw"/>
     </dependencies>
   </cmake>
->>>>>>> f5b6a812e8ae6da31038376beb300dca552e5e5c
 
   <cmake id="spla" use-ninja="no">
     <branch repo="spla"  module="spla"
@@ -384,12 +383,10 @@
     </dependencies>
   </cmake>
 
-<<<<<<< HEAD
-=======
   <cmake id="rdkit" use-ninja="no">
     <branch repo="rdkit" module="Release_2020_03_1.tar.gz" version="2020.03.1"
       checkoutdir="rdkit">
-    <patch file="rdkit-systems-iostream.patch" strip="1" />
+    <patch file="cmake-rdkit-systems-iostream.patch" strip="1" />
     </branch>
     <dependencies>
       <dep package="eigen3"/>
@@ -408,7 +405,6 @@
       checkoutdir="boost" />
   </autotools>
 
->>>>>>> f5b6a812e8ae6da31038376beb300dca552e5e5c
   <cmake id="sirius" use-ninja="no">
     <branch repo="sirius"  module="SIRIUS"
             checkoutdir="sirius">
