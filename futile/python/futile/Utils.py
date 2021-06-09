@@ -769,7 +769,7 @@ def ensure_dir(file_path):
 if __name__ == '__main__':
     import os
 
-    #Tests of the find_files function
+    # Tests of the find_files function
     #
     print("Test finding all python files in this directory")
     print(find_files("*py"))
@@ -794,11 +794,11 @@ if __name__ == '__main__':
     fname = 'file.tar.gz'
     if fname in os.popen('ls'):
         os.system('rm '+fname)
-    #os.system('rm '+fname)
+    # os.system('rm '+fname)
     try:
         find_files('*py', archive=fname)
     except Exception as e:
-        #print(dir(e))
+        # print(dir(e))
         print('This raised the following Exception:')
         print(e)
     print()
@@ -830,6 +830,7 @@ def create_tarball(filename, files, objects={}):
     """
     import tarfile
     from os.path import splitext
+    from time import time
     extension = splitext(filename)[-1].lstrip('.')
     arch = tarfile.open(filename, mode='w:'+extension)
     isdict = isinstance(files, dict)
@@ -849,6 +850,7 @@ def create_tarball(filename, files, objects={}):
     for arcname, string in objects.items():
         tarinfo = tarfile.TarInfo(arcname)
         tarinfo.size = len(string.getvalue())
+        tarinfo.mtime = time()
         arch.addfile(tarinfo=tarinfo, fileobj=string)
     arch.close()
 
@@ -896,7 +898,7 @@ def serialize_objects(objects, extra_encoder_functions=[]):
     import json
 
     class CustomEncoder(json.JSONEncoder):
-        """ Special json encoder for numpy types and System"""
+        """ Special json encoder for numpy types, customizable"""
         def default(self, obj):
             import numpy as np
             if isinstance(obj, (np.int_, np.intc, np.intp, np.int8,

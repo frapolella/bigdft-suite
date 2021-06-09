@@ -297,7 +297,6 @@ class RemoteScript(RemoteFunction):
         return [self.runfile]
 
 
-
 class RemoteRunner():
     """
     This class can be used to run python functions on a remote machine. This
