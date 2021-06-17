@@ -825,7 +825,7 @@ def create_tarball(filename, files, objects={}):
            If it is a set, the file will preserve its name in the archive
         objects(dict): dictionary '{arcname: buffer}' of the buffers that
            will have to be serialized in the `arcname` position
-           the buffers are given as `class::StringIO.StringIO` instance,
+           the buffers are given as `class::io.BytesIO` instance,
            following specification of the `func:serialize_objects` function.
     """
     import tarfile
@@ -852,6 +852,7 @@ def create_tarball(filename, files, objects={}):
         tarinfo.size = len(string.getvalue())
         tarinfo.mtime = time()
         arch.addfile(tarinfo=tarinfo, fileobj=string)
+        string.seek(0)  # restore the position for subsequent usage
     arch.close()
 
 

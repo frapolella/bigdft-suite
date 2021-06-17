@@ -122,6 +122,7 @@ class Runner():
 
     def __init__(self, **kwargs):
         import copy
+        super().__init__(**kwargs)  # forward aspecific arguments
         self._global_options = copy.deepcopy(kwargs)
 
     def global_options(self):
@@ -136,8 +137,8 @@ class Runner():
 
     def get_global_option(self, key):
         """
-
-        Get one key in global options
+        Get one key in global options. The key must exist.
+        Useful to force implementation of compulsory options when subclassing.
 
         Args:
            key (string): the global option key
