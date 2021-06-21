@@ -122,6 +122,10 @@ class Runner():
 
     def __init__(self, **kwargs):
         import copy
+        mro = type(self).mro()
+        imro = mro.index(Runner)
+        if not issubclass(object, type(self).mro()[imro + 1]):
+            super().__init__(**kwargs)  # forward aspecific arguments
         self._global_options = copy.deepcopy(kwargs)
 
     def global_options(self):
@@ -136,8 +140,8 @@ class Runner():
 
     def get_global_option(self, key):
         """
-
-        Get one key in global options
+        Get one key in global options. The key must exist.
+        Useful to force implementation of compulsory options when subclassing.
 
         Args:
            key (string): the global option key
@@ -179,13 +183,26 @@ class Runner():
         # First deepcopy from global_options and update from kwargs (warning: a
         # dictionary is not update)
         self.run_options = copy.deepcopy(self._global_options)
-        """ :py:class`dict`: Local options of process_run.
+        """ :py:class`dict`: Complete options of process_run.
          This dictionary can be accessed during the definition of the
          process_run method.
-        It contains all the relevant keys for the definition of the runner.
+         It contains all the relevant keys for the definition of the runner.
         """
 
         self.run_options.update(kwargs)
+
+        # calculate the difference between the global options and local options
+        self.local_options = {}
+        """ :py:class`dict`: Local options of process_run.
+         This dictionary can be accessed during the definition of the
+         process_run method.
+         It contains all the keys which have been overridden
+         for definition of the runner.
+        """
+        for key, value in self.run_options.items():
+            val = self._global_options.get(key)
+            if val != value:
+                self.local_options[key] = value
 
     def run(self, **kwargs):
         """

@@ -404,7 +404,6 @@
       checkoutdir="boost" />
   </autotools>
 
->>>>>>> f5b6a812e8ae6da31038376beb300dca552e5e5c
   <cmake id="sirius" use-ninja="no">
     <branch repo="sirius"  module="SIRIUS"
             checkoutdir="sirius">
