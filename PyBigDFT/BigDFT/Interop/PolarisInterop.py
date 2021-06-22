@@ -258,13 +258,11 @@ class Trajectory():
         from BigDFT.Fragments import Fragment
         from BigDFT.Systems import distance_matrix
         from pandas import DataFrame
-        from copy import deepcopy
         rmsds = {}
         alldists = {}
         sys0 = self.sys0
         if reduced_system:
-            rsys0 = deepcopy(sys0)
-            rsys0 = restrict_sys(rsys0)
+            rsys0 = restrict_sys(sys0)
         else:
             rsys0 = sys0
         frag0 = Fragment(system=sys0)
