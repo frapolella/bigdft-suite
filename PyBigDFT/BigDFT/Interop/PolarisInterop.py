@@ -214,12 +214,14 @@ def reduce_sys(sys):
 def restrict_sys(sys):
     from futile.Utils import unique_filename
     from BigDFT.IO import read_pdb, write_pdb
+    from os import remove
     sys = reduce_sys(sys)
     tmpfile = unique_filename(prefix='tmpcplx_')+'.pdb'
     ofile = open(tmpfile, 'w')
     write_pdb(system=sys, ofile=ofile)
     ofile.close()
     sys = read_pdb(open(tmpfile, 'r'))
+    remove(tmpfile)
     return sys
 
 
@@ -261,6 +263,7 @@ class Trajectory():
         from BigDFT.Systems import distance_matrix
         from pandas import DataFrame, read_csv
         from copy import deepcopy
+        from os.path import basename
         do_d = True
         do_r = True
         if dist_csv is not None:
@@ -271,7 +274,6 @@ class Trajectory():
             do_r = False
         if not do_d and not do_r:
             return alld, allr
-        bar = ProgressBar(nsteps=len(self.trajectory_files))
         rmsds = {}
         alldists = {}
         sys0 = self.sys0
@@ -281,8 +283,8 @@ class Trajectory():
         else:
             rsys0 = sys0
         frag0 = Fragment(system=sys0)
-        for i, f in enumerate(self.trajectory_files):
-            bar.step(i)
+        for i, ff in enumerate(self.trajectory_files):
+            f = basename(ff).replace(self.prefix, '').replace('.pdb', '')
             sys = read_polaris_pdb(pdbfile=f, **kwargs)
             if do_r:
                 frag = Fragment(system=sys)
@@ -291,7 +293,6 @@ class Trajectory():
                 if reduced_system:
                     sys = restrict_sys(sys)
                 alldists[f] = distance_matrix(sys=sys, ref=rsys0)
-        bar.release()
         if do_d:
             alld = DataFrame(alldists)
         if do_r:
@@ -302,9 +303,7 @@ class Trajectory():
         gd = clustering
         tot = []
         for cluster in sorted(gd):
-            snapshots = list(map(str, sorted(
-                [int(n.replace(self.prefix, '').replace('.pdb', ''))
-                 for n in gd[cluster]])))
+            snapshots = list(map(str, sorted([int(n) for n in gd[cluster]])))
             selection = [s for i, s in enumerate(snapshots)
                          if i % ratio == ratio-1]
             tot += selection
