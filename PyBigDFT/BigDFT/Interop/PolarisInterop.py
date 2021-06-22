@@ -193,7 +193,10 @@ def convert_pdb(filein, fileout, counter_ion_frag='O-ION:999', **kwargs):
     """
     from BigDFT.IO import write_pdb
     sys = read_polaris_pdb(filein, **kwargs)
-    charge = calculate_fragment_charge(sys.pop(counter_ion_frag))
+    if counter_ion_frag in sys:
+        charge = calculate_fragment_charge(sys.pop(counter_ion_frag))
+    else:
+        charge = 0
     ofile = open(fileout, 'w')
     write_pdb(system=sys, ofile=ofile)
     ofile.close()
@@ -293,7 +296,7 @@ class Trajectory():
                 if reduced_system:
                     sys = restrict_sys(sys)
                 alldists[f] = distance_matrix(sys=sys, ref=rsys0)
-            print (i, f, sum(len(f) for f in sys.values()))
+            print(i, f, sum(len(f) for f in sys.values()))
         if do_d:
             alld = DataFrame(alldists)
         if do_r:
@@ -337,7 +340,7 @@ def analyze_clustering(z, names, t, rmsds, axs):
     from BigDFT.Stats import plot_clusters
     data = plot_clusters(z, names, t, ax=axs[0])
     df = gather_rmsd(data, rmsds)
-    df.boxplot(by='cluster', ax=axs[1])
+    df.boxplot('rmsd', by='cluster', ax=axs[1])
     return data
 
 
