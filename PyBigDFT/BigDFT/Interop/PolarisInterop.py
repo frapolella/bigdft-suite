@@ -285,7 +285,7 @@ class Trajectory():
         frag0 = Fragment(system=sys0)
         for i, ff in enumerate(self.trajectory_files):
             f = basename(ff).replace(self.prefix, '').replace('.pdb', '')
-            sys = read_polaris_pdb(pdbfile=f, **kwargs)
+            sys = read_polaris_pdb(pdbfile=ff, **kwargs)
             if do_r:
                 frag = Fragment(system=sys)
                 rmsds[f] = [frag.rmsd(reference=frag0)]
