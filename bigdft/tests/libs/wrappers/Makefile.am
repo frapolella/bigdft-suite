@@ -5,7 +5,7 @@ if BUILD_BINDINGS
 SHORT_CHECK = $(chks)
 LONG_CHECK = $(SHORT_CHECK)
 else
-SHORT_CHECK = 
+SHORT_CHECK =
 LONG_CHECK = $(chks)
 endif
 
@@ -14,12 +14,12 @@ include $(srcdir)/../check.mk
 
 SUBDIRS =
 
-check_PROGRAMS = check_wrappers hooks projection kinetic_operator libconv locreg_test
+check_PROGRAMS = check_wrappers locreg_test #libconv
 
 AM_LDFLAGS = -L$(top_builddir)/src
 if BUILD_DYNAMIC_LIBS
 AM_LDFLAGS += -Wl,-rpath=$(abs_top_builddir)/src -Wl,-rpath=$(abs_top_builddir)/src/modules -Wl,-rpath=$(DESTDIR)$(libdir)
-bigdft_library = $(top_builddir)/src/libbigdft-1.so.@BIGDFT_MINOR_VERSION@
+bigdft_library = $(top_builddir)/src/libbigdft-1.so.@BIGDFT_MINOR_VERSION@ @LIB_BIGDFT_DEPS@
 else
 bigdft_library = $(top_builddir)/src/libbigdft-1.a @LIB_BIGDFT_DEPS@
 endif
@@ -42,7 +42,7 @@ projection_LDADD = $(bigdft_library) @LIB_FUTILE_LIBS@ @LIB_PSOLVER_LIBS@
 
 locreg_test_SOURCES = locreg_test.f90 initialization.f90
 locreg_test_FCFLAGS = -I$(top_builddir)/src/locregs -I$(top_builddir)/src/orbitals -I$(top_builddir)/src/modules @LIB_FUTILE_CFLAGS@
-locreg_test_LDADD = $(bigdft_library) @LIB_FUTILE_LIBS@
+locreg_test_LDADD = $(bigdft_library)  # @LIB_FUTILE_LIBS@
 
 
 kinetic_operator_SOURCES = kinetic_operator.f90 initialization.f90
@@ -86,4 +86,4 @@ pywrappers.out.yaml: check_wrappers.py
 	if test -n "$$name" ; then log=log-$$name.yaml ; else log=$$tols.yaml ; fi ;\
 	echo "python @FUTILE_PYTHONDIR@/fldiff_yaml.py -r $< -d $$log -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml --label=$$tols -o $@" ; \
 	python @FUTILE_PYTHONDIR@/fldiff_yaml.py \
-		-r $< -d $$log -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml --label=$$tols -o $@ 
+		-r $< -d $$log -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml --label=$$tols -o $@

@@ -1694,6 +1694,8 @@ contains
              in%run_mode=BAZANT_RUN_MODE
           case('plugin')
              in%run_mode=PLUGIN_RUN_MODE
+          case('sirius')
+             in%run_mode=SIRIUS_RUN_MODE
           end select
        case(ADD_COULOMB_FORCE_KEY)
           in%add_coulomb_force = val

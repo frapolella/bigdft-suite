@@ -53,7 +53,7 @@ contains
     real(gp), intent(in) :: rloc !< rloc of erf function
     integer, intent(in) :: nmoms !< Number of calculated moments
     !Local variables
-    logical, parameter :: multipole_preserving = .true.
+    logical, parameter :: multipole_preserving_par = .true.
     integer, parameter :: mp_isf=16
     !integer, parameter :: nmoms = 7
     real(gp), parameter :: gammaonehalf=1.772453850905516027298_gp ! i.e. sqrt(pi)
@@ -102,7 +102,7 @@ contains
 
     do i=is,ie
        rx(i) =  real(i,gp)*hgrid
-       mp(i) = factor*mp_exp(hgrid,shift,rlocinv2sq,i,0,multipole_preserving)
+       mp(i) = factor*mp_exp(hgrid,shift,rlocinv2sq,i,0,multipole_preserving_par)
        !print *,i,mp(i)
     end do
 
@@ -179,12 +179,12 @@ contains
     use multipole_preserving
     use yaml_output, only: yaml_map,yaml_mapping_open,yaml_mapping_close,yaml_comment
     implicit none
-    !Arguments 
+    !Arguments
     real(gp), intent(in) :: hgrid !< step size of the 3D mesh
     real(gp), intent(in) :: shift !< shift of the grid to delta or delat to grid
     integer, intent(in) :: nmoms !< Number of calculated moments
     !Local variables
-    logical, parameter :: multipole_preserving = .true.
+    logical, parameter :: multipole_preserving_par = .true.
     integer, parameter :: mp_isf=16
     !integer, parameter :: nmoms = 7
     real(gp), parameter :: gammaonehalf=1.772453850905516027298_gp ! i.e. sqrt(pi)

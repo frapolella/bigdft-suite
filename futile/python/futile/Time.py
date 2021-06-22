@@ -346,31 +346,35 @@ class TimeData:
     #if self.vals == 'Percent': axis.set_yticks(np.arange(0,100,10))
     #then add buttons to the plot
     if self.radio is None and not self.static:
-      try:
-          self.radio = RadioButtons(plt.axes([0.0, 0.75, 0.08, 0.11], axisbg='lightgoldenrodyellow'), ('Seconds', 'Percent'),
-                                    active=1 if self.vals=='Percent' else 0)
-      except AttributeError:
-          self.radio = RadioButtons(plt.axes([0.0, 0.75, 0.08, 0.11], facecolor='lightgoldenrodyellow'), ('Seconds', 'Percent'),
-                                    active=1 if self.vals=='Percent' else 0)
-      self.radio.on_clicked(self.replot)
-      tt=axis.get_xticks()
-      routics=[Fig.axis_from_data(fig,axis,(tic-0.45*self.barwidth,self.barwidth)) for tic in tt]
-      unbtics=[Fig.axis_from_data(fig,axis,(tic+0.15*self.barwidth,self.barwidth)) for tic in tt]
-      self.routine_buttons=[]
-      from functools import partial
-      for i,t in enumerate(routics):
-        if self.routines[i] is None: continue
-        but=Button(plt.axes([t[0], 0.0, 0.15*t[1], 0.05]), 'R')
-        but.on_clicked(partial(self.routines_plot,i))
-        self.routine_buttons.append(but)
-      for i,t in enumerate(unbtics):
-        if not self.unbalancings[i]: continue
-        but=Button(plt.axes([t[0], 0.0, 0.15*t[1], 0.05]), 'U')
-        but.on_clicked(partial(self.workload_plot,i))
-        self.routine_buttons.append(but)
-      #fig.canvas.mpl_connect('pick_event',self._onclick_ev)
-      fig.canvas.mpl_connect('button_press_event',
-                             partial(self._onclick_ev,fig,axis))
+        try:
+          self.radio = RadioButtons(plt.axes([0.0, 0.75, 0.08, 0.11],
+                                    axisbg='lightgoldenrodyellow'),
+                                    ('Seconds', 'Percent'),
+                                    active=1 if self.vals == 'Percent' else 0)
+        except:
+          self.radio = RadioButtons(plt.axes([0.0, 0.75, 0.08, 0.11],
+                                    facecolor='lightgoldenrodyellow'),
+                                    ('Seconds', 'Percent'),
+                                    active=1 if self.vals == 'Percent' else 0)
+        self.radio.on_clicked(self.replot)
+        tt=axis.get_xticks()
+        routics=[Fig.axis_from_data(fig,axis,(tic-0.45*self.barwidth,self.barwidth)) for tic in tt]
+        unbtics=[Fig.axis_from_data(fig,axis,(tic+0.15*self.barwidth,self.barwidth)) for tic in tt]
+        self.routine_buttons=[]
+        from functools import partial
+        for i,t in enumerate(routics):
+          if self.routines[i] is None: continue
+          but=Button(plt.axes([t[0], 0.0, 0.15*t[1], 0.05]), 'R')
+          but.on_clicked(partial(self.routines_plot,i))
+          self.routine_buttons.append(but)
+        for i,t in enumerate(unbtics):
+          if not self.unbalancings[i]: continue
+          but=Button(plt.axes([t[0], 0.0, 0.15*t[1], 0.05]), 'U')
+          but.on_clicked(partial(self.workload_plot,i))
+          self.routine_buttons.append(but)
+        #fig.canvas.mpl_connect('pick_event',self._onclick_ev)
+        fig.canvas.mpl_connect('button_press_event',
+                               partial(self._onclick_ev,fig,axis))
     fig.canvas.draw()
 
   def routines_plot(self,index,event=None):

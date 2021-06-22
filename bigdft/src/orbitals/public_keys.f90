@@ -648,5 +648,7 @@ module public_enums
        & f_enumerator('ALBORZ_RUN_MODE',-986,null())
   type(f_enumerator), parameter, public :: PLUGIN_RUN_MODE             = &
        & f_enumerator('PLUGIN_RUN_MODE',-985,null())
+  type(f_enumerator), parameter, public :: SIRIUS_RUN_MODE             = &
+       & f_enumerator('SIRIUS_RUN_MODE',-984,null())
 
 end module public_enums

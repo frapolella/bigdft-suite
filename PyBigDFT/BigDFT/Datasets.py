@@ -4,8 +4,8 @@ This module deals with the handling of series of calculations.
 Classes and functions of this module are meant to simplify the approach to
 ensemble calculations with the code, and to deal with parallel executions of
 multiple instances of the code.
-
 """
+
 
 from BigDFT.Calculators import Runner
 
@@ -20,16 +20,20 @@ def name_from_id(id):
     Returns:
        str: name of the run associated to the dictionary ``id``
     """
-    keys = list(id.keys())
-    keys.sort()
-    name = ''
-    for k in keys:
-        name += k + ':' + str(id[k]) + ','
-    return name.rstrip(',')
+    return ','.join(['='.join([k, str(id[k])]) for k in sorted(id)])
+    # keys = list(id.keys())
+    # keys.sort()
+    # name = ''
+    # for k in keys:
+    #     name += k + '=' + str(id[k]) + ','
+    # ','.join([k+'='+str(i))
+    # return name.rstrip(',')
 
 
 def names_from_id(id):
-    """Hash the id into a list of run names to search with the function id_in_names
+    """
+       Hash the id into a list of run names to search with the
+       function id_in_names
        and add the separator ',' to have the proper value of a key
        (to avoid 0.3 in 0.39)
     """
@@ -149,6 +153,7 @@ class Dataset(Runner):
         return {}
 
     def _run_the_calculations(self, selection=None):
+        from copy import deepcopy
         for c in self.calculators:
             calc = c['calc']
             # we must here differentiate between a taskgroup run and a
@@ -158,7 +163,15 @@ class Dataset(Runner):
                     continue
                 inp = self.runs[r]
                 name = self.names[r]
-                self.results[r] = calc.run(name=name, **inp)
+                local_inp = {k: v
+                             for k, v in self.local_options.items()
+                             if k in inp}
+                if len(local_inp) == 0:
+                    tmp_inp = inp
+                else:
+                    tmp_inp = deepcopy(inp)
+                    tmp_inp.update(local_inp)
+                self.results[r] = calc.run(name=name, **tmp_inp)
 
     def set_postprocessing_function(self, func):
         """Set the callback of run.

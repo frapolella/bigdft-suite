@@ -76,7 +76,7 @@
   <systemmodule id="libboost-dev">
     <branch repo="system" version="1.48"/>
     <systemdependencies>
-      <dep type="c_include" name="boost.h"/>
+      <dep type="c_include" name="boost.hpp"/>
     </systemdependencies>
   </systemmodule>
 

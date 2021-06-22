@@ -1263,11 +1263,12 @@
        alborz: Alireza Ghasemis ALBORZ package
        bmhtf: Born Mayer Huggins Tosi Fumi Potential
        cp2k: CP2K
-       dftbp: DFTP+
+       dftbp: DFTB+
        sw: Stillinger-Weber for Si
        bazant:  Bazant force for Si
        multi: Mixed approach where parts of the system are treated with different methods
        plugin: Use the signaling procedure profided by FUTILE
+       sirius: Run SCF loop using SIRIUS code (FLAPW)
      default: dft
    plugin_id:
      COMMENT: Integer handle identifying the calculator associated to the mode plugin
