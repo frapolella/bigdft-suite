@@ -957,10 +957,6 @@ subroutine epsilon_cavity(atoms,rxyz,pkernel)
   type(atoms_iterator) :: it
   real(gp), dimension(:), allocatable :: radii
   real(gp), dimension(:,:), allocatable :: rxyz_shifted
-  real(gp), dimension(:,:,:), allocatable :: eps,oneoeps,oneosqrteps,corr
-  real(gp), dimension(:,:,:,:), allocatable :: dlogeps
-!!$  real(gp), dimension(:,:,:), allocatable :: epst,oneoepst,oneosqrtepst,corrt
-  real(gp), dimension(:,:,:,:), allocatable :: dlogepst
   !type(cell) :: mesh
   real(dp), dimension(3) :: origin
   integer, parameter :: radii_cav = 3 ! 1 for Pauling, 2 for Bondi, 3 for UFF.
@@ -971,11 +967,6 @@ subroutine epsilon_cavity(atoms,rxyz,pkernel)
 
   radii=f_malloc(atoms%astruct%nat,id='radii')
   !radii_nofact=f_malloc(atoms%astruct%nat,id='radii_nofact')
-  eps=f_malloc(pkernel%mesh%ndims,id='eps')
-  dlogeps=f_malloc([3,pkernel%mesh%ndims(1),pkernel%mesh%ndims(2),pkernel%mesh%ndims(3)],id='dlogeps')
-  oneoeps=f_malloc(pkernel%mesh%ndims,id='oneoeps')
-  oneosqrteps=f_malloc(pkernel%mesh%ndims,id='oneosqrteps')
-  corr=f_malloc(pkernel%mesh%ndims,id='corr')
 
   it=atoms_iter(atoms%astruct)
   !python metod
@@ -1014,11 +1005,6 @@ subroutine epsilon_cavity(atoms,rxyz,pkernel)
   call pkernel_set_epsilon(pkernel,nat=atoms%astruct%nat,rxyz=rxyz_shifted,radii=radii)
   call f_free(rxyz_shifted)
   call f_free(radii)
-  call f_free(eps)
-  call f_free(dlogeps)
-  call f_free(oneoeps)
-  call f_free(oneosqrteps)
-  call f_free(corr)
 end subroutine epsilon_cavity
 
 !> Check the difference of two 3 dimensional vectors

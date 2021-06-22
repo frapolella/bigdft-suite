@@ -198,3 +198,75 @@ def convert_pdb(filein, fileout, counter_ion_frag='O-ION:999', **kwargs):
     write_pdb(system=sys, ofile=ofile)
     ofile.close()
     return charge
+
+
+def reduce_sys(sys):
+    for frag in sys.values():
+        for at in list(range(len(frag)))[::-1]:
+            if frag[at]['segname'][-1] == '1':
+                frag.pop(at)
+    for frag in list(sys.keys()):
+        if len(sys[frag]) == 0:
+            sys.pop(frag)
+    return sys
+
+
+def restrict_sys(sys):
+    from futile.Utils import unique_filename
+    from BigDFT.IO import read_pdb, write_pdb
+    sys = reduce_sys(sys)
+    tmpfile = unique_filename(prefix='tmpcplx_')+'.pdb'
+    ofile = open(tmpfile, 'w')
+    write_pdb(system=sys, ofile=ofile)
+    ofile.close()
+    sys = read_pdb(open(tmpfile, 'r'))
+    return sys
+
+
+class Trajectory():
+    def __init__(self, trajfile):
+        self.trajectory_file = trajfile
+
+    def split_into_files(self, prefix, directory='.', force=False):
+        from futile.Utils import file_list
+        from warnings import warn
+        self.prefix = prefix
+        self.directory = directory
+        previous_list = file_list(directory=self.directory,
+                                  prefix=self.prefix,
+                                  include_directory_path=True)
+        if len(previous_list) > 0 and not force:
+            warn('The trajectory has already been splitted, force to split')
+            self.trajectory_files = previous_list
+        else:
+            self.trajectory_files = split_pdb_trajectory(
+                directory=self.directory, filename=self.trajectory_file,
+                prefix=self.prefix)
+
+    def set_reference_system(self, snapshot=0, **kwargs):
+        if not hasattr(self, 'sys0'):
+            self.sys0 = read_polaris_pdb(
+                pdbfile=self.prefix + str(snapshot) + '.pdb', **kwargs)
+        return self.sys0
+
+    def distances_and_rmsds(self, reduced_system=True, **kwargs):
+        """Dataframe of the RMDSs with the reference system."""
+        from BigDFT.Fragments import Fragment
+        from BigDFT.Systems import distance_matrix
+        from pandas import DataFrame
+        rmsds = {}
+        alldists = {}
+        sys0 = self.sys0
+        if reduced_system:
+            rsys0 = restrict_sys(sys0)
+        else:
+            rsys0 = sys0
+        frag0 = Fragment(system=sys0)
+        for f in self.trajectory_files:
+            sys = read_polaris_pdb(pdbfile=f, **kwargs)
+            frag = Fragment(system=sys)
+            rmsds[f] = [frag.rmsd(reference=frag0)]
+            if reduced_system:
+                sys = restrict_sys(sys)
+            alldists[f] = distance_matrix(sys=sys, ref=rsys0)
+        return DataFrame(alldists), DataFrame(rmsds)

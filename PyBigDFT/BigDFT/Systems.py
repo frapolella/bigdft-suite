@@ -807,6 +807,16 @@ def validate_dataframe_representation(sys, df):
     df.update(DataFrame(all_coords, columns=keys))
 
 
+def distance_matrix(sys, ref):
+    """Calculate a distance descriptor between a system and a reference."""
+    from BigDFT.PointParticles import PointParticles as PP
+    from scipy.spatial import distance as d
+    df = sys.to_dataframe(order=list(ref))
+    pp = PP(**point_particle_objects(df))
+    compactform = d.pdist(pp.X)
+    return compactform
+
+
 class FragmentView():
     """
     The representation of a system in terms of fragments and
