@@ -330,7 +330,6 @@
     </branch>
     <cmakeargs value="-DCMAKE_USE_OPENSSL=OFF"/>
   </cmake>
-
   <distutils id="pdbfixer">
     <branch repo="openmm" module="pdbfixer" version="1.6" checkoutdir="pdbfixer" />
     <dependencies>
@@ -375,7 +374,7 @@
             checkoutdir="SPLA"/>
   </cmake>
 
-<cmake id="openmm" use-ninja="no" supports-non-srcdir-builds='no' force-non-srcdir-builds='no'>
+  <cmake id="openmm" use-ninja="no" supports-non-srcdir-builds='no' force-non-srcdir-builds='no'>
     <branch repo="openmm" module="openmm" />
     <dependencies>
       <dep package="doxygen"/>

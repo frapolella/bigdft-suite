@@ -824,7 +824,7 @@ class RemoteDataset(Dataset):
             self._write_database()
 
     def _construct_database(self, name):
-        from yaml import load, Loader
+        from yaml import load, dump, Loader
         try:
             with open(name, "r") as ifile:
                 return load(ifile, Loader=Loader)
