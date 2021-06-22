@@ -750,7 +750,11 @@ class RemoteDataset(Dataset):
         inp['local_dir'] = basedir
         name = self.names[-1]
         # the arguments have to be substituted before the run call
-        remote_script = RemoteRunner(name=name, **inp)
+        if remote_runner is not None:
+            remote_script = remote_runner
+            remote_script.name = name
+        else:
+            remote_script = RemoteRunner(name=name, **inp)
         self.calculators[-1]['calc'] = remote_script
 
     def pre_processing(self):
