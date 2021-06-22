@@ -250,7 +250,8 @@ class Trajectory():
         from os.path import join
         if not hasattr(self, 'sys0'):
             self.sys0 = read_polaris_pdb(
-                pdbfile=join(self.directory,self.prefix + str(snapshot) + '.pdb'), **kwargs)
+                pdbfile=join(self.directory,
+                             self.prefix + str(snapshot) + '.pdb'), **kwargs)
         return self.sys0
 
     def distances_and_rmsds(self, reduced_system=True, **kwargs):
@@ -258,11 +259,13 @@ class Trajectory():
         from BigDFT.Fragments import Fragment
         from BigDFT.Systems import distance_matrix
         from pandas import DataFrame
+        from copy import deepcopy
         rmsds = {}
         alldists = {}
         sys0 = self.sys0
         if reduced_system:
-            rsys0 = restrict_sys(sys0)
+            rsys0 = deepcopy(sys0)
+            rsys0 = restrict_sys(rsys0)
         else:
             rsys0 = sys0
         frag0 = Fragment(system=sys0)
