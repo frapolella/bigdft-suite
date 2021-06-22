@@ -250,8 +250,7 @@ class Trajectory():
         from os.path import join
         if not hasattr(self, 'sys0'):
             self.sys0 = read_polaris_pdb(
-                pdbfile=join(self.directory,
-                             self.prefix + str(snapshot) + '.pdb'), **kwargs)
+                pdbfile=join(self.directory,self.prefix + str(snapshot) + '.pdb'), **kwargs)
         return self.sys0
 
     def distances_and_rmsds(self, reduced_system=True, **kwargs):
