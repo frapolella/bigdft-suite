@@ -293,6 +293,7 @@ class Trajectory():
                 if reduced_system:
                     sys = restrict_sys(sys)
                 alldists[f] = distance_matrix(sys=sys, ref=rsys0)
+            print (i, f, sum(len(f) for f in sys.values()))
         if do_d:
             alld = DataFrame(alldists)
         if do_r:
@@ -354,6 +355,7 @@ class ProgressBar():
         self.stream.write("[%s]" % (" " * self.toolbar_width))
         self.stream.flush()
         self.stream.write("\b" * (self.toolbar_width+1))  # return after '['
+        self.istep = 0
 
     def step(self, istep):  # should be monotonic
         x = float(istep) / float(self.nsteps) * float(self.toolbar_width)
@@ -366,3 +368,4 @@ class ProgressBar():
 
     def release(self):
         self.stream.write("]\n")  # this ends the progress bar
+        self.istep = 0
