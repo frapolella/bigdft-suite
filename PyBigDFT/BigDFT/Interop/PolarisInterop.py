@@ -228,13 +228,16 @@ class Trajectory():
         self.trajectory_file = trajfile
 
     def split_into_files(self, prefix, directory='.', force=False):
-        from futile.Utils import file_list
+        from futile.Utils import file_list, ensure_dir
+        from os.path import basename
         from warnings import warn
         self.prefix = prefix
         self.directory = directory
+        ensure_dir(self.directory)
         previous_list = file_list(directory=self.directory,
                                   prefix=self.prefix,
-                                  include_directory_path=True)
+                                  include_directory_path=True,
+                                  exclude=basename(self.trajectory_file))
         if len(previous_list) > 0 and not force:
             warn('The trajectory has already been splitted, force to split')
             self.trajectory_files = previous_list
@@ -244,9 +247,10 @@ class Trajectory():
                 prefix=self.prefix)
 
     def set_reference_system(self, snapshot=0, **kwargs):
+        from os.path import join
         if not hasattr(self, 'sys0'):
             self.sys0 = read_polaris_pdb(
-                pdbfile=self.prefix + str(snapshot) + '.pdb', **kwargs)
+                pdbfile=join(self.directory,self.prefix + str(snapshot) + '.pdb'), **kwargs)
         return self.sys0
 
     def distances_and_rmsds(self, reduced_system=True, **kwargs):
