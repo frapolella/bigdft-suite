@@ -254,12 +254,24 @@ class Trajectory():
                              self.prefix + str(snapshot) + '.pdb'), **kwargs)
         return self.sys0
 
-    def distances_and_rmsds(self, reduced_system=True, **kwargs):
+    def set_distances_and_rmsds(self, dist_csv=None, rmsd_csv=None,
+                                reduced_system=True, **kwargs):
         """Dataframe of the RMDSs with the reference system."""
         from BigDFT.Fragments import Fragment
         from BigDFT.Systems import distance_matrix
-        from pandas import DataFrame
+        from pandas import DataFrame, read_csv
         from copy import deepcopy
+        do_d = True
+        do_r = True
+        if dist_csv is not None:
+            alld = read_csv(dist_csv)
+            do_d = False
+        if rmsd_csv is not None:
+            allr = read_csv(rmsd_csv)
+            do_r = False
+        if not do_d and not do_r:
+            return alld, allr
+        bar = ProgressBar(nsteps=len(self.trajectory_files))
         rmsds = {}
         alldists = {}
         sys0 = self.sys0
@@ -269,11 +281,89 @@ class Trajectory():
         else:
             rsys0 = sys0
         frag0 = Fragment(system=sys0)
-        for f in self.trajectory_files:
+        for i, f in enumerate(self.trajectory_files):
+            bar.step(i)
             sys = read_polaris_pdb(pdbfile=f, **kwargs)
-            frag = Fragment(system=sys)
-            rmsds[f] = [frag.rmsd(reference=frag0)]
-            if reduced_system:
-                sys = restrict_sys(sys)
-            alldists[f] = distance_matrix(sys=sys, ref=rsys0)
-        return DataFrame(alldists), DataFrame(rmsds)
+            if do_r:
+                frag = Fragment(system=sys)
+                rmsds[f] = [frag.rmsd(reference=frag0)]
+            if do_d:
+                if reduced_system:
+                    sys = restrict_sys(sys)
+                alldists[f] = distance_matrix(sys=sys, ref=rsys0)
+        bar.release()
+        if do_d:
+            alld = DataFrame(alldists)
+        if do_r:
+            allr = DataFrame(rmsds)
+        return alld, allr
+
+    def select_snapshots(self, clustering, ratio=10):
+        gd = clustering
+        tot = []
+        for cluster in sorted(gd):
+            snapshots = list(map(str, sorted(
+                [int(n.replace(self.prefix, '').replace('.pdb', ''))
+                 for n in gd[cluster]])))
+            selection = [s for i, s in enumerate(snapshots)
+                         if i % ratio == ratio-1]
+            tot += selection
+        return tot
+
+
+def save_linkage_info(alldf, linkage_file, names_file):
+    from scipy.cluster import hierarchy as hc
+    from numpy import savetxt, array
+    zaverage = hc.linkage(alldf.values.T, method='average',
+                          metric='correlation')
+    names = array(list(alldf.columns))
+    savetxt(X=zaverage, fname=linkage_file)
+    savetxt(X=names, fname=names_file, fmt='%s')
+
+
+def gather_rmsd(allclusters, allrmsd):
+    from BigDFT.Atoms import AU_to_A
+    from pandas import DataFrame
+    alldata = {'snapshot': [], 'rmsd': [], 'cluster': []}
+    for c, names in allclusters.items():
+        for n in names:
+            alldata['snapshot'].append(n)
+            alldata['rmsd'].append(AU_to_A*float(allrmsd[n]))
+            alldata['cluster'].append(c)
+    return DataFrame(alldata)
+
+
+def analyze_clustering(z, names, t, rmsds, axs):
+    from BigDFT.Stats import plot_clusters
+    data = plot_clusters(z, names, t, ax=axs[0])
+    df = gather_rmsd(data, rmsds)
+    df.boxplot(by='cluster', ax=axs[1])
+    return data
+
+
+class ProgressBar():
+    from sys import stdout
+
+    def __init__(self, nsteps, width=40, stream=stdout):
+        self.toolbar_width = width
+        self.stream = stream
+        self.nsteps = nsteps
+        self.setup()
+
+    # setup toolbar
+    def setup(self):
+        self.stream.write("[%s]" % (" " * self.toolbar_width))
+        self.stream.flush()
+        self.stream.write("\b" * (self.toolbar_width+1))  # return after '['
+
+    def step(self, istep):  # should be monotonic
+        x = float(istep) / float(self.nsteps) * float(self.toolbar_width)
+        jstep = int(x)
+        for i in range(self.istep, jstep):
+            # update the bar
+            self.stream.write("-")
+            self.stream.flush()
+        self.istep = jstep
+
+    def release(self):
+        self.stream.write("]\n")  # this ends the progress bar
