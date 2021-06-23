@@ -475,12 +475,13 @@ class RemoteJSONFunction(RemoteFunction):
             pscript += "import tarfile\n"
             pscript += "# extract the archive\n"
             pscript += "arch = tarfile.open('" + self.serialized_file + "')\n"
-            pscript += "arch.extractall(path='.')\n"
-            pscript += "files = arch.getnames()\n"
-            pscript += "arch.close()\n"
+            pscript += "#arch.extractall(path='.')\n"
+            # pscript += "files = arch.getnames()\n"
             for arg in self.arguments_serialization.keys():
-                pscript += "with open('" + arg + ".json', 'r') as f:\n"
+                pscript += "#with open('" + arg + ".json', 'r') as f:\n"
+                pscript += "with arch.extractfile('" + arg + ".json') as f:\n"
                 pscript += "    kwargs['" + arg + "'] = json.load(f)\n"
+        pscript += "arch.close()\n"
         pscript += "extra_encoder_functions = []\n"
         for name, func in self.encoder_functions_serialization.items():
             pscript += func['source']
@@ -589,7 +590,8 @@ class RemoteRunner(Runner, RemoteScript):
         function (func): the python function to be serialized.
             The return value of the function should be an object for which
             a relatively light-weight serialization is possible.
-        name (str): the name of the remote function
+        name (str): the name of the remote function. Function name is employed
+            if not provided.
         script (str): The script to be executed provided in string form.
             The result file of the script is assumed to be named
             `<name>-script-result`.
@@ -621,12 +623,14 @@ class RemoteRunner(Runner, RemoteScript):
             which will be substituted in the string representation.
     """
 
-    def __init__(self, function, submitter='bash', name='remotefunction',
+    def __init__(self, function, submitter='bash', name=None,
                  url='localhost', skip=True, asynchronous=True, remote_dir='.',
                  ssh='ssh', rsync='rsync -auv', local_dir='/tmp',
                  script="#!/bin/bash\n", python='python', arguments={},
                  protocol='JSON', extra_encoder_functions=[],
                  required_files=[], **kwargs):
+        if name is None:
+            name = function.__name__
         super().__init__(submitter=submitter, name=name, script=script,
                          result_file=name + '-script-result',
                          url=url, skip=skip, asynchronous=asynchronous,
