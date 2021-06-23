@@ -303,15 +303,16 @@ class Trajectory():
             allr = DataFrame(rmsds)
         return alld, allr
 
-    def select_snapshots(self, clustering, ratio=10):
-        gd = clustering
-        tot = []
-        for cluster in sorted(gd):
-            snapshots = list(map(str, sorted([int(n) for n in gd[cluster]])))
-            selection = [s for i, s in enumerate(snapshots)
-                         if i % ratio == ratio-1]
-            tot += selection
-        return tot
+
+def select_snapshots(clustering, ratio=10):
+    gd = clustering
+    tot = []
+    for cluster in sorted(gd):
+        snapshots = list(map(str, sorted([int(n) for n in gd[cluster]])))
+        selection = [s for i, s in enumerate(snapshots)
+                     if i % ratio == ratio-1]
+        tot += selection
+    return tot
 
 
 def save_linkage_info(alldf, linkage_file, names_file):

@@ -179,14 +179,20 @@
       <if condition-unset="no_upstream">
          <dep package="libyaml"/>
          <dep package="PyYAML"/>
-      <if condition-set="python">
-        <dep package="pygobject"/>
-      </if>
-      <if condition-set="simulation">
+       </if>
+    <if condition-set="simulation">
+      <if condition-unset="no_upstream">
         <dep package="simgrid-dev"/>
+       </if>
+    </if>
+    <if condition-set="python">
+      <if condition-unset="no_upstream">
+      <dep package="pygobject"/>
       </if>
-      <if condition-set="devdoc">
-        <dep package="sphinx-fortran"/>
+    </if>
+    <if condition-set="devdoc">
+      <if condition-unset="no_upstream">
+      <dep package="sphinx-fortran"/>
       </if>
     </if>
     </dependencies>
