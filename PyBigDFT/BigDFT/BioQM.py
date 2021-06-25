@@ -490,9 +490,10 @@ class Graph():
             fig, axs = plt.subplots(1, 1, figsize=(18, 12))
 
         # Handle kwargs
-        args = {"node_size": 800,  # "labels": self.labels,
-                "font_size": 10, "font_family": 'serif', "linewidths": 4,
-                "font_weight": 'bold', "alpha": 0.95,
+        args = {  # "node_size": 800,  # "labels": self.labels,
+                  # "font_size": 10, "font_family": 'serif',
+                  # "font_weight": 'bold',
+                "linewidths": 4, "alpha": 0.95,
                 "ax": axs}  # , "edge_color": 'k'}
         args.update(kwargs)
 
@@ -518,7 +519,7 @@ class Graph():
             node_color = 'r' if colors is None else [
                 colors[i] for i in nodes]
             nx.draw_networkx_nodes(self.nw, layout, node_shape=shape,
-                                   node_color=node_color,
+                                   node_color=node_color, node_size=800,
                                    nodelist=nodes, **args)
 
         nx.draw_networkx_edges(self.nw, layout,
@@ -528,11 +529,6 @@ class Graph():
                                width=_edge_width_function(self.edge_weights),
                                **args)
 
-        # node_color = 'r' if colors is None else [
-        #     colors[i] for i in self.target_nodes]
-        # nx.draw_networkx(self.nw, layout, node_color=node_color,
-        #                  nodelist=self.target_nodes, with_labels=False,
-        #                  **args)
         colorgroups = {}
         for node in self.target_nodes:
             if colors is not None:
@@ -543,11 +539,15 @@ class Graph():
                                                          self.labels[node])
         for col, colorgroup in colorgroups.items():
             nx.draw_networkx_labels(self.nw, layout, labels=colorgroup,
-                                    font_color=col, **args)
+                                    font_color=col, font_size=10,
+                                    font_family='serif', font_weight='bold',
+                                    **args)
 
         if edge_labels is not None:
             nx.draw_networkx_edge_labels(self.nw, layout,
-                                         edge_labels=edge_labels, **args)
+                                         edge_labels=edge_labels, font_size=10,
+                                         font_family='serif',
+                                         font_weight='bold', **args)
         # Add legend for edge widths
         axs.legend(handles=_edge_width_legend(self.bo_cutoff, self.max_weight))
         if colorbar_mappable is not None:
