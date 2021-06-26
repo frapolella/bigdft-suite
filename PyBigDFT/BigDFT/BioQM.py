@@ -492,8 +492,8 @@ class Graph():
         # Handle kwargs
         args = {  # "node_size": 800,  # "labels": self.labels,
                   # "font_size": 10, "font_family": 'serif',
-                  # "font_weight": 'bold',
-                "linewidths": 4, "alpha": 0.95,
+                  # "font_weight": 'bold', "linewidths": 4,
+                "alpha": 0.95,
                 "ax": axs}  # , "edge_color": 'k'}
         args.update(kwargs)
 
@@ -520,7 +520,7 @@ class Graph():
                 colors[i] for i in nodes]
             nx.draw_networkx_nodes(self.nw, layout, node_shape=shape,
                                    node_color=node_color, node_size=800,
-                                   nodelist=nodes, **args)
+                                   nodelist=nodes, linewidths=4,  **args)
 
         nx.draw_networkx_edges(self.nw, layout,
                                # nodelist=self.target_nodes,
