@@ -895,37 +895,37 @@ class RemoteDataset(Dataset):
             self.database.register(name)  # self._register_database(name)
         return {}
 
-    def _check_database(self, name):
-        return name in self.database
-
-    def _register_database(self, name):
-        if name not in self.database:
-            self.database.append(name)
-            self._write_database()
-
-    def _construct_database(self, name):
-        from yaml import load, Loader
-        try:
-            with open(name, "r") as ifile:
-                return load(ifile, Loader=Loader)
-        except FileNotFoundError:
-            return []
-
-    def clean_database(self):
-        """Remove the database information."""
-        for name in list(self.database):
-            self._remove_database_entry(name)
-
-    def _remove_database_entry(self, name):
-        if name in self.database:
-            self.database.remove(name)
-        self._write_database()
-
-    def _write_database(self):
-        from yaml import dump
-        # Update the file
-        with open(self.database_file, "w") as ofile:
-            dump(self.database, ofile)
+    # def _check_database(self, name):
+    #     return name in self.database
+    #
+    # def _register_database(self, name):
+    #     if name not in self.database:
+    #         self.database.append(name)
+    #         self._write_database()
+    #
+    # def _construct_database(self, name):
+    #     from yaml import load, Loader
+    #     try:
+    #         with open(name, "r") as ifile:
+    #             return load(ifile, Loader=Loader)
+    #     except FileNotFoundError:
+    #         return []
+    #
+    # def clean_database(self):
+    #     """Remove the database information."""
+    #     for name in list(self.database):
+    #         self._remove_database_entry(name)
+    #
+    # def _remove_database_entry(self, name):
+    #     if name in self.database:
+    #         self.database.remove(name)
+    #     self._write_database()
+    #
+    # def _write_database(self):
+    #     from yaml import dump
+    #     # Update the file
+    #     with open(self.database_file, "w") as ofile:
+    #         dump(self.database, ofile)
 
 
 class RunsDatabase():
@@ -949,7 +949,7 @@ class RunsDatabase():
     def _write_database(self):
         from yaml import dump
         # Update the file
-        with open(self.database_file, "w") as ofile:
+        with open(self.filename, "w") as ofile:
             dump(self.database, ofile)
 
     def exists(self, name):
