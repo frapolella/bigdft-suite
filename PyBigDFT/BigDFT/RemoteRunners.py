@@ -19,7 +19,7 @@ def _bind_closure(f, **kwargs):
     return lambda: f(**kwargs)
 
 
-def _system(cmd):
+def _system(cmd, asynchronous=False):
     # from os import system
     # if VERBOSE:
     #     print(cmd)
@@ -33,11 +33,12 @@ def _system(cmd):
     # this poorly named parameter was aliased as "text" in version 3.7
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, shell=True,
                             universal_newlines=True)
-    (out, err) = proc.communicate()
-    if VERBOSE:
-        print(out)
-    if err is not None and len(err) > 0:
-        warn(err,  UserWarning)
+    if not asynchronous:
+        (out, err) = proc.communicate()
+        if VERBOSE:
+            print(out)
+        if err is not None and len(err) > 0:
+            warn(err,  UserWarning)
 
 
 def _ensure_dir(run_dir, ssh=None):
@@ -753,9 +754,10 @@ class RemoteRunner(Runner, RemoteScript):
             if self.is_finished(ssh=ssh):
                 return {'status': 'finished_remotely'}
         command = self.call(ssh=ssh)
+        asynchronous = False
         if self.run_options['asynchronous'] and self.no_ssh:
-            command += ' &'
-        _system(command)
+            asynchronous = True  # command += ' &'
+        _system(command, asynchronous=asynchronous)
         return {'status': 'submitted'}
 
     def post_processing(self, files, status):
