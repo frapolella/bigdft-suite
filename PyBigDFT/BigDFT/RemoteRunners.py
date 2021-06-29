@@ -36,7 +36,7 @@ def _system(cmd):
     (out, err) = proc.communicate()
     if VERBOSE:
         print(out)
-    if len(err) > 0:
+    if err is not None and len(err) > 0:
         warn(err,  UserWarning)
 
 
