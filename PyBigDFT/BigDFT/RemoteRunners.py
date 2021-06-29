@@ -698,7 +698,7 @@ class RemoteRunner(Runner, RemoteScript):
                          protocol=protocol, python=python,
                          extra_encoder_functions=extra_encoder_functions,
                          required_files=required_files, function=function,
-                         arguments=arguments,
+                         arguments=arguments, output_files=output_files,
                          **kwargs)
         self.remote_function = self._create_remote_function(
             name, self._global_options)
@@ -708,8 +708,7 @@ class RemoteRunner(Runner, RemoteScript):
         rfargs = {'submitter': options['python'],
                   'name': name + '-function',
                   'function': options['function'],
-                  'required_files': options['required_files'],
-                  'output_files': options['output_files']}
+                  'required_files': options['required_files']}
         protocol = options['protocol']
         if protocol == 'JSON':
             rfargs.update(options['extra_encoder_functions'])
