@@ -20,10 +20,24 @@ def _bind_closure(f, **kwargs):
 
 
 def _system(cmd):
-    from os import system
+    # from os import system
+    # if VERBOSE:
+    #     print(cmd)
+    # system(cmd)
+    import subprocess
+    from warnings import warn
     if VERBOSE:
         print(cmd)
-    system(cmd)
+    # note the use of universal_newlines
+    # in python3, this forces the output to plain text instead of binary.
+    # this poorly named parameter was aliased as "text" in version 3.7
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, shell=True,
+                            universal_newlines=True)
+    (out, err) = proc.communicate()
+    if VERBOSE:
+        print(out)
+    if len(err) > 0:
+        warn(err,  UserWarning)
 
 
 def _ensure_dir(run_dir, ssh=None):
@@ -47,14 +61,18 @@ def _sync_forward(files, rsync, local, url):
             _system(rsync + ' ' + allfiles_src + " " + destdir)
         else:
             _system(rsync + ' ' + allfiles_src + " " + url + ":" + destdir)
-        #
-        # for f in file_list:
-        #     src = join(srcdir, f)
-        #     dest = join(destdir, f)
-        #     if local:
-        #         _system(rsync + ' ' + src + " " + dest)
-        #     else:
-        #         _system(rsync + ' ' + src + " " + url + ":" + dest)
+
+
+def _sync_backward(files, rsync, local, url):
+    from os.path import join
+    for (srcdir, destdir), file_list in files.items():
+        if local:
+            allfiles_src = ' '.join([join(srcdir, f) for f in file_list])
+            _system(rsync + ' ' + allfiles_src + " " + destdir)
+        else:
+            basenames = ','.join(file_list)
+            _system(rsync + ' ' + url + ":" + srcdir + "{" + basenames + '} ' +
+                    destdir)
 
 
 class RemoteFunction():
@@ -84,6 +102,7 @@ class RemoteFunction():
         self.submitter = submitter
         self.appended_functions = []
         self.arguments = kwargs
+        self.output_files = []
         raise NotImplementedError
 
     def _set_arguments(self):
@@ -100,6 +119,26 @@ class RemoteFunction():
     def _read_results(self, run_dir):
         return None
 
+    def files_sent(self, yes):
+        """
+        Mark the relevant files as sent.
+
+        Args:
+            yes (bool): True if the files have been already sent to the
+                remote directory
+        """
+        self.files_have_been_sent = yes
+
+    def files_received(self, yes):
+        """
+        Mark the relevant files as received.
+
+        Args:
+            yes (bool): True if the files have been already received in the
+                remote directory
+        """
+        self.files_have_been_received = yes
+
     def _write_main_runfile(self, pscript, run_dir):
         from os.path import join
         runfile = join(run_dir, self.runfile)
@@ -113,47 +152,32 @@ class RemoteFunction():
             pscript += func.call(remotely=False, remote_cwd=True) + '\n'
         return pscript
 
-    # def _sync_forward(self, src, dest):
-    #     if self.no_ssh:
-    #         _system(self.rsync + ' ' + src + " " + dest)
-    #     else:
-    #         _system(self.rsync + ' ' + src + " " + self.url + ":" + dest)
-
     def _append_further_files_to_send(self):
         initials = []
         for func in self.appended_functions:
-            # initials += func.prepare_files_to_send(
-            #     run_dir=self.local_directory)
             for file_list in func.setup(src=self.local_directory).values():
                 initials += file_list
             self.resultfile = func.resultfile  # override resultfile
         return initials
 
-    def files_sent(self, yes):
-        """
-        Mark the relevant files as sent.
+    def _append_further_files_to_receive(self):
+        initials = []
+        for func in self.appended_functions:
+            initials.append(func.resultfile)  # add the result for info
+            initials += func.output_files
+        return initials
 
-        Args:
-            yes (bool): True if the files have been already sent to the
-                remote directory
-        """
-        self.files_have_been_sent = yes
-
-    def prepare_files_to_send(self, run_dir=None):
+    def prepare_files_to_send(self):
         """List of files that will have to be sent.
 
         This function defines the files which requires to be sent over
         in order to execute remotely the python function.
         Also set the main file to be called and the resultfile.
 
-        Args:
-            run_dir (str): local directory in which the files will be prepared
-
         Returns:
-            list: files which will be sent
+            dict: files which will be sent
         """
-        if run_dir is None:
-            run_dir = self.local_directory
+        run_dir = self.local_directory
         self._set_arguments()
         initials = self._serialize(run_dir)
         pscript = self._make_run(run_dir)
@@ -161,6 +185,21 @@ class RemoteFunction():
         self.main_runfile = self._write_main_runfile(pscript, run_dir)
         initials.append(self.main_runfile)
         self.files_sent(False)
+        return initials + dependencies
+
+    def prepare_files_to_receive(self):
+        """List of files that will have to be received.
+
+        This function defines the files which requires to be get from the url
+        in order to execute remotely the python function.
+
+        Returns:
+            dict: files which will be received
+        """
+        initials = self.output_files
+        dependencies = self._append_further_files_to_receive()
+        initials.append(self.resultfile)
+        self.files_received(False)
         return initials + dependencies
 
     def setup(self, dest='.', src='/tmp/'):
@@ -182,6 +221,9 @@ class RemoteFunction():
         files_to_send = {(self.local_directory, self.remote_directory): [f
                          for f in self.prepare_files_to_send()]}
         self.files_to_send = files_to_send
+        files_to_receive = {(self.remote_directory, self.local_directory): [f
+                            for f in self.prepare_files_to_receive()]}
+        self.resultfiles = files_to_receive
         return files_to_send
 
     def send_files(self, files, url='localhost', rsync='rsync -auv'):
@@ -303,6 +345,14 @@ class RemoteFunction():
         except CalledProcessError:
             return False
 
+    def receive_files(self, files):
+        if hasattr(self, 'files_have_been_received'):
+            if self.files_have_been_received:
+                pass
+        else:
+            _sync_backward(files, self.rsync, self.no_ssh, self.url)
+        self.files_received(True)
+
     def fetch_result(self, remotely=True):
         """Get the results of a calculation locally.
 
@@ -313,18 +363,12 @@ class RemoteFunction():
         Returns:
             The object returned by the original function
         """
-        from os.path import join
-
         if not self.is_finished(remotely=remotely):
             raise ValueError("Calculation not completed yet")
 
-        # Sync Back
-        if self.no_ssh and self.local_directory == self.remote_directory:
-            pass
-        else:
-            _system(self.rsync + ' ' + ('' if self.no_ssh else self.url + ':')
-                    + join(self.remote_directory, self.resultfile) +
-                    " " + self.local_directory + "/")
+        files = self.resultfiles
+        self.receive_files(files)
+
         if len(self.appended_functions) > 0:
             func = self.appended_functions[-1]
         else:
@@ -353,17 +397,21 @@ class RemoteDillFunction(RemoteFunction):
             `python` if the function is a python function, or `bash`.
         required_files (list): list of extra files that may be required for
             the good running of the function.
+        output_files (list): list of the files that the function will produce
+            that are supposed to be retrieved to the host computer.
         **kwargs:  keyword arguments of the function.
             The arguments of the function should be serializable without
             the requirement of too much disk space.
     """
-    def __init__(self, submitter, name, function, required_files=[], **kwargs):
+    def __init__(self, submitter, name, function, required_files=[],
+                 output_files=[], **kwargs):
         self.name = name
         self.submitter = submitter
         self.appended_functions = []
         self.required_files = []
         self.arguments = kwargs
         self.raw_function = function
+        self.output_files = output_files
 
     def _set_arguments(self):
         self.function = _bind_closure(self.raw_function, **self.arguments)
@@ -425,12 +473,14 @@ class RemoteJSONFunction(RemoteFunction):
             non-instrinsic objects as well as non-numpy objects.
         required_files (list): list of extra files that may be required for
             the good running of the function.
+        output_files (list): list of the files that the function will produce
+            that are supposed to be retrieved to the host computer.
         **kwargs:  keyword arguments of the function.
             The arguments of the function should be serializable without
             the requirement of too much disk space.
     """
     def __init__(self, submitter, name, function, extra_encoder_functions=[],
-                 required_files=[], **kwargs):
+                 required_files=[], output_files=[], **kwargs):
         from inspect import getsource
         self.name = name
         self.function = getsource(function)
@@ -446,6 +496,7 @@ class RemoteJSONFunction(RemoteFunction):
         self.submitter = submitter
         self.appended_functions = []
         self.arguments = kwargs
+        self.output_files = output_files
 
     def _set_arguments(self):
         from futile.Utils import serialize_objects
@@ -549,16 +600,20 @@ class RemoteScript(RemoteFunction):
         submitter (str): the interpreter to be invoked. Should be, e.g.
             `bash` if the script is a shell script, or 'qsub' if this is a
             submission script.
+        output_files (list): list of the files that the function will produce
+            that are supposed to be retrieved to the host computer.
         **kwargs:  keyword arguments of the script-script function,
             which will be substituted in the string representation.
     """
-    def __init__(self, submitter, name, script, result_file, **kwargs):
+    def __init__(self, submitter, name, script, result_file, output_files,
+                 **kwargs):
         self.name = name
         self.script = script
         self.submitter = submitter
         self.resultfile = result_file
         self.arguments = kwargs
         self.appended_functions = []
+        self.output_files = output_files
 
     def _set_arguments(self):
         if isinstance(self.script, str):
@@ -616,9 +671,12 @@ class RemoteRunner(Runner, RemoteScript):
             the 'JSON' protocol.
         required_files (list): list of extra files that may be required for
             the good running of the function.
+        output_files (list): list of the files that the function will produce
+            that are supposed to be retrieved to the host computer.
         arguments (dict):  keyword arguments of the function.
             The arguments of the function should be serializable without
-            the requirement of too much disk space.
+            the requirement of too much disk space. Such arguments cannot
+            be named in the same way as the others.
         **kwargs (dict):  Further keyword arguments of the script,
             which will be substituted in the string representation.
     """
@@ -628,7 +686,7 @@ class RemoteRunner(Runner, RemoteScript):
                  ssh='ssh', rsync='rsync -auv', local_dir='/tmp',
                  script="#!/bin/bash\n", python='python', arguments={},
                  protocol='JSON', extra_encoder_functions=[],
-                 required_files=[], **kwargs):
+                 required_files=[], output_files=[], **kwargs):
         if name is None:
             name = function.__name__
         super().__init__(submitter=submitter, name=name, script=script,
@@ -639,7 +697,8 @@ class RemoteRunner(Runner, RemoteScript):
                          protocol=protocol, python=python,
                          extra_encoder_functions=extra_encoder_functions,
                          required_files=required_files, function=function,
-                         arguments=arguments, **kwargs)
+                         arguments=arguments, output_files=output_files,
+                         **kwargs)
         self.remote_function = self._create_remote_function(
             name, self._global_options)
         self.append_function(self.remote_function)
@@ -648,7 +707,8 @@ class RemoteRunner(Runner, RemoteScript):
         rfargs = {'submitter': options['python'],
                   'name': name + '-function',
                   'function': options['function'],
-                  'required_files': options['required_files']}
+                  'required_files': options['required_files'],
+                  'output_files': options['output_files']}
         protocol = options['protocol']
         if protocol == 'JSON':
             rfargs.update(options['extra_encoder_functions'])
@@ -657,11 +717,22 @@ class RemoteRunner(Runner, RemoteScript):
         elif protocol == 'Dill':
             cls = RemoteDillFunction
             pass
-        rfargs.update(options['arguments'])
+        # all the keys of the instantiated class so far are protected.
+        self.protected_arguments = list(rfargs.keys())
+        reargs = self._check_protected_arguments(options['arguments'])
+        rfargs.update(reargs)
         return cls(**rfargs)
 
+    def _check_protected_arguments(self, args):
+        for arg in args:
+            if arg in self.protected_arguments:
+                raise ValueError("Keyword argument '" + arg +
+                                 "' cannot be named this way (name clashing)")
+        return args
+
     def pre_processing(self):
-        self.remote_function.arguments = self.run_options['arguments']
+        reargs = self._check_protected_arguments(self.run_options['arguments'])
+        self.remote_function.arguments = reargs
         if hasattr(self, 'files_to_send'):
             files_to_send = self.files_to_send
         else:
@@ -717,8 +788,9 @@ class RemoteDataset(Dataset):
                  **kwargs):
         Dataset.__init__(self, label=label, run_dir=run_dir, force=force,
                          **kwargs)
-        self.database_file = database_file
-        self.database = self._construct_database(self.database_file)
+        self.database = RunsDatabase(database_file)
+        # self.database_file = database_file
+        # self.database = self._construct_database(self.database_file)
 
     def append_run(self, id, remote_runner=None, **kwargs):
         """Add a remote run into the dataset.
@@ -780,7 +852,7 @@ class RemoteDataset(Dataset):
             # Check the database.
             do_it = True
             if not force:
-                if self._check_database(name):
+                if self.database.exists(name):  # self._check_database(name):
                     run_dir = self.get_global_option('run_dir')
                     warn(str((name, run_dir)) + " already submitted",
                          UserWarning)
@@ -820,7 +892,7 @@ class RemoteDataset(Dataset):
         for irun, name in enumerate(self.names):
             if irun not in self.selection:
                 continue
-            self._register_database(name)
+            self.database.register(name)  # self._register_database(name)
         return {}
 
     def _check_database(self, name):
@@ -832,7 +904,7 @@ class RemoteDataset(Dataset):
             self._write_database()
 
     def _construct_database(self, name):
-        from yaml import load, dump, Loader
+        from yaml import load, Loader
         try:
             with open(name, "r") as ifile:
                 return load(ifile, Loader=Loader)
@@ -856,124 +928,51 @@ class RemoteDataset(Dataset):
             dump(self.database, ofile)
 
 
-# class RemoteRunner():
-#     """
-#     This class can be used to run python functions on a remote machine. This
-#     class should not be used as is. Instead, you need to inherit from it, and
-#     define the following function: `make_script`.
-#
-#     A database file is stored locally which keeps tracks of jobs you have
-#     submitted. In this way, if you close your notebook/script and re-run it,
-#     jobs won't be resubmitted.
-#
-#     url (str): the url you would use to ssh into that remote machine.
-#     remote_dir (str): the full, absolute path to the work directory on
-#       the remote machine.
-#     database (str): the name of the database file to store locally.
-#     skip (bool): if true, we perform a lazy calculation.
-#     submitter (str): the command used for running the calculation (bash, qsub,
-#       etc).
-#     """
-#     ssh = 'ssh '
-#     rsync = 'rsync -auv '
-#
-#     def __init__(self, url, remote_dir, database, skip=False,
-#                  submitter="bash"):
-#         self.url = url
-#         self.remote_dir = remote_dir
-#         self.submitter = submitter
-#         self.skip = skip
-#         self.database_file = database
-#         self.database = self._construct_database(database)
-#         # Because we will get None if the set is empty.
-#         if self.database is None:
-#             self.database = []
-#         if self.url not in ['', 'localhost']:
-#             self.connection_command = self.ssh + self.url
-#             self.rsync_command = self.rsync + self.url + ":"
-#         else:
-#             self.connection_command = ''
-#             self.rsync_command = self.rsync
-#
-#     def run(self, function, kwargs, name, force=False, run_dir=".",
-#             make_script_args={}, submitter_args=""):
-#         """
-#         Run a python function on a remote machine. This will launch
-#         the job asynchronously.
-#
-#         function (function): the function to run.
-#         kwargs (dict): keyword arguments to be passed to the function
-#         name (str): a unique name for this job.
-#         run_dir (str): the name of a scratch directory to work in.
-#         make_script_args (dict): any extra args that should be passed to the
-#           `make_script` command.
-#         submitter_args (str): any extra arguments you want to pass to the
-#           submission command.
-#         """
-#         from os.path import join
-#         from warnings import warn
-#
-#         # Check lazy calculation
-#         if self.skip:
-#             if self.is_finished(name, run_dir):
-#                 return
-#
-#         # Check the database.
-#         if not force:
-#             if self._check_database(name):
-#                 warn(str((name, run_dir)) + " already submitted", UserWarning)
-#                 return
-#
-#         # create the function to bind
-#         bind_function = _bind_closure(f=function, **kwargs)
-#
-#         # Write the files
-#         self._ensure_dir(run_dir)
-#         self._serialize(bind_function, name, run_dir)
-#         self._make_run(name, run_dir)
-#         self._make_steps(name, run_dir, submitter_args)
-#
-#         scr = self.make_script(name, **make_script_args)
-#         with open(join(run_dir, name + "-run.sh"), "w") as ofile:
-#             ofile.write(scr)
-#
-#         # Sync Forward
-#         self._sync_forward(name + "-serialize.dill", run_dir)
-#         self._sync_forward(name + "-run.py", run_dir)
-#         self._sync_forward(name + "-run.sh", run_dir)
-#
-#         # Remote Run
-#         if self.connection_command != '':
-#             self._system("cat " + join(run_dir, name+"-steps.sh") +
-#                          " | " + self.connection_command)
-#         else:
-#             self._system("sh " + join(run_dir, name+"-steps.sh") + ' & ')
-#
-#         # then register database if everything OK
-#         self._register_database(name)
-#
-#     def is_finished(self, name, run_dir="."):
-#         """
-#         Check if the remote calculation has finished.
-#
-#         Args:
-#             name (str): the name of the calculation that was run.
-#         """
-#         from subprocess import check_output, CalledProcessError
-#         from os.path import join
-#
-#         try:
-#             if self.connection_command != '':
-#                 check_output([self.ssh, self.url, "ls",
-#                               join(self.remote_dir, run_dir,
-#                               name + "-result.dill")])
-#             else:
-#                 check_output(["ls", join(self.remote_dir, run_dir,
-#                               name + "-result.dill")])
-#             return True
-#         except CalledProcessError:
-#             return False
-#
+class RunsDatabase():
+    """Contains the list of runs which have been submitted.
+
+    Args:
+        database_file (str): name of the file used to store the data
+    """
+    def __init__(self, database_file):
+        self.filename = database_file
+        self.database = self._construct_database(self.filename)
+
+    def _construct_database(self, name):
+        from yaml import load, Loader
+        try:
+            with open(name, "r") as ifile:
+                return load(ifile, Loader=Loader)
+        except FileNotFoundError:
+            return []
+
+    def _write_database(self):
+        from yaml import dump
+        # Update the file
+        with open(self.database_file, "w") as ofile:
+            dump(self.database, ofile)
+
+    def exists(self, name):
+        """Controls if a name exists in the database."""
+        return name in self.database
+
+    def register(self, name):
+        """Include a name in the database."""
+        if name not in self.database:
+            self.database.append(name)
+            self._write_database()
+
+    def clean(self):
+        """Remove the database information."""
+        for name in list(self.database):
+            self._remove_database_entry(name)
+
+    def _remove_database_entry(self, name):
+        if name in self.database:
+            self.database.remove(name)
+        self._write_database()
+
+
 #     def block_all(self, names, run_dir="."):
 #         """
 #         Block until all of the calculations in a list are completed.
@@ -1023,43 +1022,6 @@ class RemoteDataset(Dataset):
 #         # Read results
 #         return self._read_results(name, run_dir)
 #
-#     def _check_database(self, name):
-#         return name in self.database
-#
-#     def _register_database(self, name):
-#         if name not in self.database:
-#             self.database.append(name)
-#             self._write_database()
-#
-#     def _construct_database(self, name):
-#         from yaml import load, Loader
-#         try:
-#             with open(name, "r") as ifile:
-#                 return load(ifile, Loader=Loader)
-#         except FileNotFoundError:
-#             return []
-#
-#     def clean_database(self):
-#         """Remove the database information."""
-#         for name in list(self.database):
-#             self._remove_database_entry(name)
-#
-#     def _remove_database_entry(self, name):
-#         if name in self.database:
-#             self.database.remove(name)
-#         self._write_database()
-#
-#     def _write_database(self):
-#         from yaml import dump
-#         # Update the file
-#         with open(self.database_file, "w") as ofile:
-#             dump(self.database, ofile)
-#
-#     def _system(self, cmd):
-#         from os import system
-#         print (cmd)
-#         system(cmd)
-#
 #     def _ensure_dir(self, run_dir):
 #         from os import mkdir
 #         from os.path import join
@@ -1073,69 +1035,3 @@ class RemoteDataset(Dataset):
 #         # Ensure remotely
 #         self._system(self.connection_command + " mkdir -p " +
 #                      join(self.remote_dir, run_dir))
-#
-#     def _sync_forward(self, name, run_dir):
-#         from os.path import join
-#         if self.connection_command != '':
-#             self._system(self.rsync + join(run_dir, name) + " " +
-#                          self.url + ":" + join(self.remote_dir, run_dir, name))
-#         else:
-#             self._system(self.rsync + join(run_dir, name) + " " +
-#                          join(self.remote_dir, run_dir, name))
-#
-#     def _serialize(self, function, name, run_dir):
-#         from os.path import join
-#         from dill import dump
-#         with open(join(run_dir, name + "-serialize.dill"), "wb") as ofile:
-#             dump(function, ofile, recurse=False)
-#
-#     def _make_run(self, name, run_dir):
-#         from os.path import join
-#         pscript = "# Run the serialized script\n"
-#         pscript += "from dill import load, dump\n"
-#         pscript += "with open('" + name + "-serialize.dill', \"rb\")"
-#         pscript += " as ifile:\n"
-#         pscript += "    fun = load(ifile)\n"
-#         pscript += "result = fun()\n"
-#         pscript += "with open('" + name + "-result.dill', \"wb\") as ofile:\n"
-#         pscript += "    dump(result, ofile)\n"
-#
-#         with open(join(run_dir, name+"-run.py"), "w") as ofile:
-#             ofile.write(pscript)
-#
-#     def make_script(self, name, **kwargs):
-#         """
-#         This function should be overloaded. In here you need to create a string
-#         which is the set of commands to be run. It should end with a call
-#         to python name-run.py, where name is the name argument above. You
-#         might need to change the name of the python executable, run various
-#
-#         Example:
-#             scr += 'eval "$(conda shell.bash hook)"\n'
-#             scr += "conda activate bigdft\n"
-#             scr += "source ~/binaries/base/install/bin/bigdftvars.sh\n"
-#             scr += "python " + name + "-run.py" + "\n"
-#             return scr
-#
-#         Args:
-#             name (str):
-#         Returns:
-#             (str): a string which is the text of the jobscript to submit.
-#         """
-#         raise NotImplementedError()
-#
-#     def _make_steps(self, name, run_dir, submitter_args):
-#         from os.path import join
-#         steps = "cd " + self.remote_dir + "\n"
-#         steps += "cd " + run_dir + "\n"
-#         steps += self.submitter + " " + submitter_args + " " + \
-#             name + "-run.sh\n"
-#         with open(join(run_dir, name + "-steps.sh"), "w") as ofile:
-#             ofile.write(steps)
-#
-#     def _read_results(self, name, run_dir):
-#         from dill import load
-#         from os.path import join
-#         with open(join(run_dir, name + "-result.dill"), "rb") as ifile:
-#             res = load(ifile)
-#         return res
