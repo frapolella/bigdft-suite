@@ -347,9 +347,9 @@ class RemoteFunction():
             return False
 
     def receive_files(self, files):
-        if hasattr(self, 'files_have_been_received'):
-            if self.files_have_been_received:
-                pass
+        if hasattr(self, 'files_have_been_received') and \
+                self.files_have_been_received:
+            pass
         else:
             _sync_backward(files, self.rsync, self.no_ssh, self.url)
         self.files_received(True)
@@ -698,7 +698,7 @@ class RemoteRunner(Runner, RemoteScript):
                          protocol=protocol, python=python,
                          extra_encoder_functions=extra_encoder_functions,
                          required_files=required_files, function=function,
-                         arguments=arguments, output_files=output_files,
+                         arguments=arguments,
                          **kwargs)
         self.remote_function = self._create_remote_function(
             name, self._global_options)
