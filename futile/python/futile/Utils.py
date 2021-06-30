@@ -195,17 +195,18 @@ def fill_dictionary_in_parallel(nthreads, keys, func, **kwargs):
     Returns:
         dict: the key-> obj dictionary with the obj the return value of func
     """
+    global __rerefunc  # hopefully this name will never be employed
     from multiprocessing import Pool
     import time
     from functools import partial
     refunc = partial(func, **kwargs)
 
-    def rerefunc(x):
+    def __rerefunc(x):
         return refunc(x)
 
     p = Pool(nthreads)
     start = time.time()
-    res = p.map(rerefunc, keys)
+    res = p.map(__rerefunc, keys)
     p.close()
     p.join()
     end = time.time()
