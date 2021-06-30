@@ -199,9 +199,13 @@ def fill_dictionary_in_parallel(nthreads, keys, func, **kwargs):
     import time
     from functools import partial
     refunc = partial(func, **kwargs)
+
+    def rerefunc(x):
+        return refunc(x)
+
     p = Pool(nthreads)
     start = time.time()
-    res = p.map(refunc, keys)
+    res = p.map(rerefunc, keys)
     p.close()
     p.join()
     end = time.time()
@@ -755,14 +759,15 @@ def ensure_dir(file_path):
 
     Returns:
        bool: True if the directory needed to be created,
-           False if it existed already
+           False if it existed already or if an error happened during the
+           creation.
     """
-    import os
-    directory = file_path
-    created = False
-    if not os.path.exists(directory):
-        os.makedirs(directory)
+    from os import mkdir
+    try:
+        mkdir(file_path)
         created = True
+    except FileExistsError:
+        created = False
     return created
 
 
