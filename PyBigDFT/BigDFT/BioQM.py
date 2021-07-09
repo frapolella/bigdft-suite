@@ -1365,18 +1365,20 @@ class BioSystem(System):
         energy = sys.ase_potential_energy(self.d3())
         return energy
 
-    def system_target_interaction_investigation(self, target, nthreads):
+    def system_target_interaction_investigation(self, target, nthreads,
+                                                **kwargs):
         """Identify the different interactions of the system with a target.
 
         Args:
             target (list): the list of the fragments defining the target.
             nthreads (int): number of threads to calculate the vdW correction.
+            **kwargs: arguments of `calculate_contact_regions`
         """
-        contact, strength = self.identify_contact_region(target=target)
-        self.calculate_contact_regions(target=target)
+        self.calculate_contact_regions(target=target, **kwargs)
         self.calculate_target_interactions(target=target,
                                            include_dispersion=True,
-                                           nthreads=nthreads)
+                                           nthreads=nthreads,
+                                           name=kwargs.get('name', ''))
 
     def display_sequences(self, axs=None, labeldict=None, boxcount=None,
                           with_fragment_labels=False, remove_letters=None,
