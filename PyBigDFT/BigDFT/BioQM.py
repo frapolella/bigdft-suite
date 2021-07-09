@@ -695,7 +695,7 @@ class BioSystem(System):
        filename (str): a pdb file with fragment information inside
        sys (System): an initial system, useful for a custom refragmentation.
             If present, overrides the association written in the pdbfile.
-            It is user's responibility to ensure coherency of the total
+            It is user's responsibility to ensure coherency of the total
             number of atoms.
         sequence_from_fragments (bool): method to determine the sequences.
             If True, the sequence are determined by the fragment names.
@@ -782,6 +782,30 @@ class BioSystem(System):
             lett == 'None' or lett is None]
         # : quantities of the fragments
         self._fragment_quantities = {}
+
+    @classmethod
+    def from_sys(cls, system, **kwargs):
+        """
+        Create a BioSystem instance from a previously existing system.
+
+        Args:
+            system (System): the system instance.
+            **kwargs: other arguments that have to be passed to the
+             BioSystem instantiation.
+
+        Returns:
+            BioSystem: a System population instance
+        """
+        from futile.Utils import unique_filename
+        from BigDFT import IO
+        from os import remove
+        tmpfile = unique_filename(prefix='fix_') + '.pdb'
+        ofile = open(tmpfile, 'w')
+        IO.write_pdb(ofile=ofile, system=system)
+        ofile.close()
+        loaded = cls(tmpfile, **kwargs)
+        remove(tmpfile)
+        return loaded
 
     def set_archive_name(self, archive):
         """Original archive name.
@@ -1103,15 +1127,15 @@ class BioSystem(System):
         Returns:
             array-like: list of the distances in the order of fragment_names
         """
-        from BigDFT.Fragments import pairwise_distance
+        # from BigDFT.Fragments import pairwise_distance
         from numpy import array
-
-        distances = []
-        for f in self.fragment_names:
-            distances.append(
-                min([pairwise_distance(self[f], self[g])
-                     for g in target_fragments]))
-        return array(distances)
+        distances = self.distances_from_target(target_fragments)
+        # redist]
+        # for f in self.fragment_names:
+        #     distances.append(
+        #         min([pairwise_distance(self[f], self[g])
+        #              for g in target_fragments]))
+        return array([distances[frag] for frag in self.fragment_names])
 
     def fragment_interaction_and_feedback(self, target, criteria,
                                           environment=None):
@@ -1340,6 +1364,19 @@ class BioSystem(System):
 
         energy = sys.ase_potential_energy(self.d3())
         return energy
+
+    def system_target_interaction_investigation(self, target, nthreads):
+        """Identify the different interactions of the system with a target.
+
+        Args:
+            target (list): the list of the fragments defining the target.
+            nthreads (int): number of threads to calculate the vdW correction.
+        """
+        contact, strength = self.identify_contact_region(target=target)
+        self.calculate_contact_regions(target=target)
+        self.calculate_target_interactions(target=target,
+                                           include_dispersion=True,
+                                           nthreads=nthreads)
 
     def display_sequences(self, axs=None, labeldict=None, boxcount=None,
                           with_fragment_labels=False, remove_letters=None,
@@ -1578,6 +1615,7 @@ class BioSystem(System):
         else:
             new_kw, tt = kw_pop('color_by', None, **kwargs)
             new_kw, tt = kw_pop('field_vals', None, **new_kw)
+            new_kw, tt = kw_pop('colorcode', None, **new_kw)
             fragment_colors = self.colordict(**new_kw)
             cd = {name: (fc, fragment_colors.get(name, 'white'))
                   for name, fc in colord.items()}

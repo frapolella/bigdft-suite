@@ -303,6 +303,32 @@ class System(MutableMapping):
         check_slicing(self, sl)
         return sl
 
+    def distances_from_target(self, target):
+        """
+        Provide the dictionary of the distances from a target.
+
+        Args:
+            target (list): list of the fragments identifying the target.
+
+        Returns:
+            dict: dictionary of the minimum distance from the target per frag.
+                Returns 0 if the fragment belongs to the target.
+        """
+        # from numpy import nan
+        sl = self.dataframe_slicing()
+        target_slicing = atom_slicing(sl, target)
+        dist = self.PointParticles.R[target_slicing]
+        alldist = {}
+        for frag in self:
+            if frag in target:
+                val = 0.0
+            else:
+                frag_slicing = atom_slicing(sl, [frag])
+                dist_restricted = dist[:, frag_slicing]
+                val = min(dist_restricted.flatten())
+            alldist[frag] = val
+        return alldist
+
     @property
     def PointParticles(self):
         """
@@ -641,7 +667,7 @@ def fragment_slicing_from_system_dataframe(df):
         df (Dataframe): the system dataframe
 
     Returns:
-        dict: dictionary of the slicing obtained in form of  [start,end] list
+        dict: dictionary of the slicing obtained in form of [start,end] list
     """
     current = df['frag'][0]
     slicing = {current: [0]}
@@ -660,6 +686,14 @@ def check_slicing(system, slicing):
     """
     for frag, ss in slicing.items():
         assert len(system[frag]) == (ss[1]-ss[0])
+
+
+def atom_slicing(sl, fragments):
+    """Slicing of the atoms of the provided fragment list."""
+    fsl = []
+    for frag in fragments:
+        fsl += list(range(*sl[frag]))
+    return fsl
 
 
 def point_particle_objects(df):
