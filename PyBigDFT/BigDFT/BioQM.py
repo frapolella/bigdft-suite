@@ -1042,8 +1042,8 @@ class BioSystem(System):
         if 'ASE_DFTD3_COMMAND' not in environ:
             environ["ASE_DFTD3_COMMAND"] = join(environ["BIGDFT_ROOT"],
                                                 "dftd3")
-        return DFTD3(xc='pbe', grad=False, damping="bj",
-                     label=unique_filename(prefix='ased3_'))
+        label = unique_filename(prefix='ased3_')
+        return DFTD3(xc='pbe', grad=False, damping="bj", label=label)
 
     @property
     def atomic_bond_orders(self):
@@ -1346,23 +1346,30 @@ class BioSystem(System):
         return interaction_strengths(self.fragment_names, target_fragments,
                                      getattr(self, ints[criteria]))
 
-    def d3PBE_energy(self, subsystem=None):
+    def d3PBE_energy(self, subsystem=None, erase_d3_files=True):
         """
         Full dispersion energy of the system, or of a subsystem.
 
         Args:
             subsystem (list): fragment to focus on. If absent, the
                 entire system is considered.
+            erase_d3_files (bool): If true remove the d3 files
+                once the calculation is completed.
 
         Returns:
-            float: the d3 PBE energy for the PBE functional, in Hartree
+            float: the d3 PBE energy for the PBE functional, in Hartree.
         """
+        from os import remove
         if subsystem is None:
             sys = self
         else:
             sys = self.subsystem(subsystem)
 
-        energy = sys.ase_potential_energy(self.d3())
+        d3calc = self.d3()
+        energy = sys.ase_potential_energy(d3calc)
+        if erase_d3_files:
+            remove(d3calc.label+'.xyz')
+            remove(d3calc.label+'.out')
         return energy
 
     def system_target_interaction_investigation(self, target, nthreads,

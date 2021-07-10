@@ -204,6 +204,9 @@ def fill_dictionary_in_parallel(nthreads, keys, func, **kwargs):
     def __rerefunc(x):
         return refunc(x)
 
+    if nthreads == 1:
+        return {k: __rerefunc(k) for k in keys}
+
     p = Pool(nthreads)
     start = time.time()
     res = p.map(__rerefunc, keys)
@@ -314,8 +317,8 @@ def unique_filename(prefix):
     Returns:
         str: filename
     """
-    from uuid import uuid1
-    unique_id = str(uuid1().hex)
+    from uuid import uuid4
+    unique_id = str(uuid4().hex)
     return prefix + unique_id
 
 

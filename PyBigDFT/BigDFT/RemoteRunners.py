@@ -512,10 +512,10 @@ class RemoteJSONFunction(RemoteFunction):
             return []
         self.serialized_file = self.name + "-files.tar.gz"
         serializedfile = join(run_dir, self.serialized_file)
-        create_tarball(serializedfile, self.required_files,
+        create_tarball(serializedfile, [],
                        {k+'.json': v
                         for k, v in self.arguments_serialization.items()})
-        return [self.serialized_file]
+        return [self.serialized_file] + self.required_files
 
     def _make_run(self, run_dir):
         self.resultfile = self.name + '-result.json'
@@ -762,6 +762,7 @@ class RemoteRunner(Runner, RemoteScript):
     def post_processing(self, files, status):
         if self.run_options['asynchronous']:
             if status == 'finished_locally':
+                print('Data are retrieved from local directory')
                 return self.fetch_result(remotely=False)
         else:
             return self.fetch_result()
