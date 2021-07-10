@@ -2068,7 +2068,7 @@ def _edge_width_legend(bo_cutoff, max_weight):
         if bov < bo_cutoff or bov > max_weight:
             continue
         lw = _edge_width_function(bov)
-        lb = boval if boval != '1' else '$\geq$1'
+        lb = boval if boval != '1' else r'$\geq$1'
         lg = mlines.Line2D([], [], color='k', linewidth=lw, label=lb)
         allegends.append(lg)
     return allegends

@@ -657,6 +657,7 @@ class Fragment(MutableSequence):
         R = RotoTranslation(reference, self)
         return R.J
 
+
 def _example():
     """Example of using fragments"""
     from BigDFT.IO import XYZReader, XYZWriter

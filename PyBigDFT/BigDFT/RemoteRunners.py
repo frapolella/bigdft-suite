@@ -1015,7 +1015,8 @@ class RunsDatabase():
 #
 #         # Sync Back
 #         self._system(self.rsync_command +
-#                      join(self.remote_dir, run_dir, name + "-result.dill") + " " +
+#                      join(self.remote_dir, run_dir, name + "-result.dill") +
+#                      " " +
 #                      run_dir + "/")
 #
 #         # Clear the database
