@@ -1285,7 +1285,11 @@ class BioSystem(System):
         total = interaction + electrostatic
         if include_dispersion:
             tgt, env = self.extract_target_contact_and_counter_region(name)
-            disps = self.dispersion_interactions(tgt, env, nthreads=nthreads)
+            if len(tgt) > 0 and len(env) > 0:
+                disps = self.dispersion_interactions(tgt, env,
+                                                     nthreads=nthreads)
+            else:
+                disps = {}
             dispersion = [disps.get(f, 0.0) for f in self.fragment_names]
             self.set_fragment_quantities(nm+'dispersion_interactions',
                                          dispersion)
