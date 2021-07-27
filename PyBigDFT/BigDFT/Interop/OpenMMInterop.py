@@ -216,14 +216,15 @@ def _remove_extremal_missing_residues(fixer):
             del fixer.missingResidues[key]
 
 
-def fixed_system(pH, mutations=[], system=None, filename=None, pdbid=None,
+def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
                  select_chains=None, remove_extremal_missing_residues=True,
                  custom_fixing_function=None):
     """
     Create a system with the pdbfixer tool.
 
     Args:
-        pH (float): the pH of the environment.
+        pH (float): the pH of the environment. Add missing hydrogens according
+            to this pH if provided.
         mutations (list): the mutation to be applied to the original structure.
             should be a list of two-element lists, the first being the list
             of mutations to be applied to the chain_id, provided by the second.
@@ -269,8 +270,8 @@ def fixed_system(pH, mutations=[], system=None, filename=None, pdbid=None,
     fixer.replaceNonstandardResidues()
     fixer.findMissingAtoms()
     fixer.addMissingAtoms()
-    fixer.addMissingHydrogens(pH)
-
+    if pH is not None:
+        fixer.addMissingHydrogens(pH)
     tmpfile = unique_filename(prefix='fixer_output_') + '.pdb'
     ofile = open(tmpfile, 'w')
     PDBFile.writeFile(fixer.topology, fixer.positions, ofile)
