@@ -98,7 +98,11 @@ subroutine fragment_coeffs_to_kernel(iproc,input,input_frag_charge,ref_frags,tmb
   nelecfrag_tot=0
   do ifrag=1,input%frag%nfrag
      ifrag_ref=input%frag%frag_index(ifrag)
-     nelecfrag_tot=nelecfrag_tot+ref_frags(ifrag_ref)%nelec-input_frag_charge(ifrag)
+     nelecfrag_tot=nelecfrag_tot+ref_frags(ifrag_ref)%nelec
+     ! in the case where we are doing an orbital based constraint, ignore the charge
+     if (input%lin%cdft_orb(1) == 0) then
+         nelecfrag_tot=nelecfrag_tot-input_frag_charge(ifrag)
+     end if
   end do
 
   if (completely_random) then
@@ -128,9 +132,11 @@ subroutine fragment_coeffs_to_kernel(iproc,input,input_frag_charge,ref_frags,tmb
      else if (nelecorbs-nelecfrag_tot==-1.0d0) then
         lincombp=.true.
      else
-        print*,'User should specify which fragments charges are added to/removed from in charged fragment calculation',&
+        print*,'User may wish to specify which fragments charges are added to/removed from in charged fragment calculation',&
              nelecfrag_tot,nelecorbs,ksorbs%norb
-        stop
+
+        ! normalize 
+        !stop
      end if
      if (iproc==0) print*,'Warning, experimental guess for unconstrained charged fragment calculation, proceed with caution',&
              nelecfrag_tot,nelecorbs,ksorbs%norb
@@ -238,7 +244,12 @@ contains
        ! find reference fragment this corresponds to
        ifrag_ref=input%frag%frag_index(ifrag)
        call f_zero(tmb%orbs%norb*tmb%orbs%norb, tmb%coeff(1,1,1))
-       nelecfrag=int(ref_frags(ifrag_ref)%nelec-input_frag_charge(ifrag))
+       ! in the case where we are doing an orbital based constraint, ignore the charge
+       if (input%lin%cdft_orb(1) == 0) then
+           nelecfrag=int(ref_frags(ifrag_ref)%nelec-input_frag_charge(ifrag))
+       else
+           nelecfrag=ref_frags(ifrag_ref)%nelec
+       end if
        do jtmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
           tmb%coeff(jsforb+jtmb,jtmb,1)=1.0d0
           tmb%orbs%occup(jsforb+jtmb)=real(nelecfrag,dp)/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp) !ref_frags(ifrag_ref)%coeff(jtmb,jtmb) !
@@ -979,7 +990,7 @@ subroutine fragment_kernels_to_kernel(iproc,nproc,input,input_frag_charge,ref_fr
   else if (completely_random) then
       call fill_random_kernel()
   else if (diagonal_kernel) then
-     call fill_diagonal_kernel()
+     call fill_diagonal_kernel(.false.)
   end if
 
   if (random .and. (.not. completely_random)) then
@@ -1028,16 +1039,22 @@ contains
 
 
   !assuming neutral/correct charge distribution given
-  subroutine fill_diagonal_kernel()
+  subroutine fill_diagonal_kernel(smear)
     implicit none
 
     integer :: ispin
     real(kind=8) :: spin_fac
+    logical, intent(in) :: smear
 
     isforb=0
     do ifrag=1,input%frag%nfrag
        ifrag_ref=input%frag%frag_index(ifrag)
-       nelecfrag=ref_frags(ifrag_ref)%nelec - input_frag_charge(ifrag)
+       ! in the case where we are doing an orbital based constraint, ignore the charge
+       if (input%lin%cdft_orb(1) == 0) then
+           nelecfrag=ref_frags(ifrag_ref)%nelec - input_frag_charge(ifrag)
+       else
+           nelecfrag=ref_frags(ifrag_ref)%nelec
+       end if
        ! if number of fragment spins is inconsistent we almost certainly will have crashed before reaching this point
        do ispin=1,input%nspin
           ! need the kernels to be weighted appropriately in the case where mpol /= 0 (also assuming that there are no empty states in play)
@@ -1047,10 +1064,21 @@ contains
           !else
           !   spin_fac = 2.0d0 * real(ksorbs%norbd,dp) / ksorbs%norb
           !end if
-
+          !96, 48, 48, 24
+          !print*, ref_frags(ifrag_ref)%fbasis%forbs%norb, ref_frags(ifrag_ref)%fbasis%forbs%norbu, ksorbs%norb, ksorbs%norbu
+          fac = nelecfrag/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp)
+          ! 48, 0.5, 1
+          !print*, nelecfrag, fac, 2.0d0 * real(ksorbs%norbu,dp) / ksorbs%norb
           do itmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
-             tmb%linmat%kernel_%matrix(isforb+itmb,isforb+itmb,ispin) &
-                  = nelecfrag/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp)
+             if (smear) then
+                 tmb%linmat%kernel_%matrix(isforb+itmb,isforb+itmb,ispin) & 
+                          = fac * erfc(real(isforb + itmb - ksorbs%norbu - 0.5d0))
+                 !tmb%linmat%kernel_%matrix(isforb+itmb,isforb+itmb,ispin) &
+                 !     =( 2.0d0 * real(ksorbs%norbu,dp) / ksorbs%norb) * (0.50d0*erfc(real(isforb + itmb - ksorbs%norbu - 0.5d0)))
+                 !print*, itmb, tmb%linmat%kernel_%matrix(isforb+itmb,isforb+itmb,ispin), ( 2.0d0 * real(ksorbs%norbu,dp) / ksorbs%norb) * (0.50d0*erfc(real(isforb + itmb - ksorbs%norbu - 0.5d0)))
+             else
+                 tmb%linmat%kernel_%matrix(isforb+itmb,isforb+itmb,ispin) = fac 
+             end if
           end do
        end do
 
