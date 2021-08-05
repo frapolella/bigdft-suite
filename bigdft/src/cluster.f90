@@ -1205,7 +1205,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
            !WARNING: this is good just because the TDDFT is done with LDA
            call sumrho(denspot%dpbox,KSwfn%orbs,KSwfn%Lzd,&
                 GPU,atoms%astruct%sym,denspot%rhod,denspot%xc,KSwfn%psi,denspot%rho_psi)
-           call communicate_density(denspot%dpbox,KSwfn%orbs%nspin,&
+           call communicate_density(denspot%dpbox, &
                 denspot%rhod,denspot%rho_psi,denspot%rhov,.false.)
            call denspot_set_rhov_status(denspot, ELECTRONIC_DENSITY, -1,iproc,nproc)
 
@@ -2124,7 +2124,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
      nullify(rho_p)
      call sumrho(denspot%dpbox,KSwfn%orbs,KSwfn%Lzd,GPU,atoms%astruct%sym,denspot%rhod,denspot%xc,&
           KSwfn%psi,rho_p)
-     call communicate_density(denspot%dpbox,KSwfn%orbs%nspin,denspot%rhod,rho_p,denspot%rho_work,.false.)
+     call communicate_density(denspot%dpbox,denspot%rhod,rho_p,denspot%rho_work,.false.)
      !Calculate the total density in the case of nspin==2
      if (KSwfn%orbs%nspin==2) then
         call axpy(denspot%dpbox%ndimpot,1.0_dp,denspot%rho_work(1+denspot%dpbox%ndimpot),1,denspot%rho_work(1),1)

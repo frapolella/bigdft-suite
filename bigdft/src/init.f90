@@ -1770,7 +1770,7 @@ subroutine input_wf_disk_paw(iproc, nproc, at, GPU, Lzd, orbs, psig, denspot, nl
   ! Create rho to generate KS potential to generate spsi for later first orthon.
   call sumrho(denspot%dpbox, orbs, Lzd, GPU, at%astruct%sym, denspot%rhod, &
        & denspot%xc, psig, denspot%rho_psi)
-  call communicate_density(denspot%dpbox, orbs%nspin, denspot%rhod,&
+  call communicate_density(denspot%dpbox, denspot%rhod,&
        denspot%rho_psi, denspot%rhov, .false.)
   call denspot_set_rhov_status(denspot, ELECTRONIC_DENSITY, 0, iproc, nproc)
 
@@ -2052,7 +2052,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
      !> Calculate the electronic density
      call sumrho(denspot%dpbox,orbse,Lzde,GPUe,at%astruct%sym,denspot%rhod,denspot%xc,psi,denspot%rho_psi)
 
-     call communicate_density(denspot%dpbox,orbse%nspin,denspot%rhod,denspot%rho_psi,denspot%rhov,.false.)
+     call communicate_density(denspot%dpbox,denspot%rhod,denspot%rho_psi,denspot%rhov,.false.)
      call denspot_set_rhov_status(denspot, ELECTRONIC_DENSITY, 0, iproc, nproc)
 
      !before creating the potential, save the density in the second part
