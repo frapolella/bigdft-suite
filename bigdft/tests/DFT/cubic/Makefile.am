@@ -39,6 +39,7 @@ SHORT_TESTDIRS += C \
 
 LONG_TESTDIRS += $(SHORT_TESTDIRS) \
 	  Li+ \
+	  AgBulk \
 	  H2-spin \
 	  SiH4 \
 	  SiH4-collocation \
@@ -47,6 +48,7 @@ LONG_TESTDIRS += $(SHORT_TESTDIRS) \
 	  H2O-CP2K \
 	  SiBulk \
 	  TiMix \
+	  TiSmear \
 	  Cavity \
 	  ElectField \
 	  ElectronGas \
