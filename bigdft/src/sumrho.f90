@@ -108,11 +108,11 @@ subroutine sumrho(dpbox,orbs,Lzd,GPU,symObj,rhodsc,xc,psi,rho_p,mapping)
    integer :: iorb
    integer,dimension(:),allocatable:: localmapping
 
-   writeout=dpbox%mpi_env%iproc + dpbox%mpi_env%igroup==0 .and. get_verbose_level() >= 1
+   writeout=dpbox%mpi_env%iproc + dpbox%mpi_env%igroup==0
 
    call timing(dpbox%mpi_env%iproc,'Rho_comput    ','ON')
 
-   if (writeout) then
+   if (writeout .and. get_verbose_level() >= 1) then
       call yaml_map('GPU acceleration',GPU%OCLconv)
    end if
 
@@ -135,10 +135,10 @@ subroutine sumrho(dpbox,orbs,Lzd,GPU,symObj,rhodsc,xc,psi,rho_p,mapping)
    !here also one might decide to save the value of psir and of its laplacian 
    if (GPU%OCLconv) then
       call local_partial_density_OCL(orbs,rhodsc%nrhotot,Lzd%Glr,&
-           dpbox%mesh%hgrids(1),dpbox%mesh%hgrids(2),dpbox%mesh%hgrids(3),orbs%nspin,psi,rho_p,GPU)
+           orbs%nspin,psi,rho_p,GPU)
    else if(Lzd%linear) then
        if(.not.present(mapping)) then
-           if(dpbox%mpi_env%iproc + dpbox%mpi_env%igroup==0) then
+           if(writeout) then
               call yaml_newline()
               call yaml_warning('Using fake local mapping array. Check whether this is correct!')
            end if
@@ -149,11 +149,11 @@ subroutine sumrho(dpbox,orbs,Lzd,GPU,symObj,rhodsc,xc,psi,rho_p,mapping)
                localmapping(iorb)=iorb
            end do
            call local_partial_densityLinear(dpbox%mpi_env%nproc,(rhodsc%icomm==1),dpbox%nscatterarr,rhodsc%nrhotot,&
-                Lzd,dpbox%mesh%hgrids(1),dpbox%mesh%hgrids(2),dpbox%mesh%hgrids(3),xc,orbs%nspin,orbs,localmapping,psi,rho_p)
+                Lzd,xc,orbs%nspin,orbs,localmapping,psi,rho_p)
            call f_free(localmapping)
        else
            call local_partial_densityLinear(dpbox%mpi_env%nproc,(rhodsc%icomm==1),dpbox%nscatterarr,rhodsc%nrhotot,&
-                Lzd,dpbox%mesh%hgrids(1),dpbox%mesh%hgrids(2),dpbox%mesh%hgrids(3),xc,orbs%nspin,orbs,mapping,psi,rho_p)
+                Lzd,xc,orbs%nspin,orbs,mapping,psi,rho_p)
        end if
    else
       !initialize the rho array at 10^-20 instead of zero, due to the invcb ABINIT routine
@@ -162,7 +162,7 @@ subroutine sumrho(dpbox,orbs,Lzd,GPU,symObj,rhodsc,xc,psi,rho_p,mapping)
 
       !for each of the orbitals treated by the processor build the partial densities
       call local_partial_density(dpbox%mpi_env%nproc,(rhodsc%icomm==1),dpbox%nscatterarr,&
-           rhodsc%nrhotot,Lzd%Glr,dpbox%mesh%hgrids(1),dpbox%mesh%hgrids(2),dpbox%mesh%hgrids(3),orbs%nspin,orbs,psi,rho_p)
+           rhodsc%nrhotot,Lzd%Glr,orbs%nspin,orbs,psi,rho_p)
 
    end if
 
@@ -374,7 +374,7 @@ end subroutine communicate_density
 !> Here starts the routine for building partial density inside the localisation region
 !! This routine should be treated as a building-block for the linear scaling code
 subroutine local_partial_density(nproc,rsflag,nscatterarr,&
-      &   nrhotot,lr,hxh,hyh,hzh,nspin,orbs,psi,rho_p)
+      &   nrhotot,lr,nspin,orbs,psi,rho_p)
    use module_base
    use module_types
    use module_interfaces, only: partial_density_free
@@ -385,7 +385,6 @@ subroutine local_partial_density(nproc,rsflag,nscatterarr,&
    logical, intent(in) :: rsflag
    integer, intent(in) :: nproc,nrhotot
    integer, intent(in) :: nspin
-   real(gp), intent(in) :: hxh,hyh,hzh
    type(orbitals_data), intent(in) :: orbs
    type(locreg_descriptors), intent(in) :: lr
    integer, dimension(0:nproc-1,4), intent(in) :: nscatterarr !n3d,n3p,i3s+i3xcsh-1,i3xcsh
