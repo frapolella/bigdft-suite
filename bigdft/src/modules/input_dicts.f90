@@ -793,8 +793,10 @@ contains
     call set(dict // DOMAIN, dummy_str)
     call input_var("inguess_geopt", 0,"0= wavelet input ",dummy_int)
     call set(dict // INGUESS_GEOPT, dummy_int)
-    call input_var("store_index", .true., "Linear scaling: store ", dummy_bool)
+    call input_var("store_index", .true., "Linear scaling: store index", dummy_bool)
     call set(dict // STORE_INDEX, dummy_bool)
+    call input_var("store_overlap_matrices", .true., "Linear scaling: store overlap matrices ", dummy_bool)
+    call set(dict // STORE_OVERLAP_MATRICES, dummy_bool)
     !verbosity of the output
     call input_var("verbosity", 2, "Verbosity of the output 0=low, 2=high",dummy_int)
     call set(dict // VERBOSITY, dummy_int)
@@ -865,6 +867,9 @@ contains
 !!
 !!    call input_var("evboundsshrink_nsatur", 4, "maximal number of unsuccessful eigenvalue bounds shrinkings", dummy_int)
 !!    call set(dict // EVBOUNDSSHRINK_NSATUR, dummy_int)
+
+    call input_var("calculate_forces", .true., "Calculate forces ", dummy_bool)
+    call set(dict // CALCULATE_FORCES, dummy_bool)
 
     call input_var("calculate_gap", .false., "calculate the HOMO LUMO gap", dummy_bool)
     call set(dict // CALCULATE_GAP, dummy_bool)
@@ -1009,7 +1014,7 @@ contains
     call input_var(dummy_real,'1.d-13',dict//LIN_KERNEL//RPNRM_CV//1,ranges=(/0.d0,1.d0/),comment=comments)
 
     comments = 'convergence criterion on density to fix TMBS'
-    call input_var(dummy_real,'1.d-10',dict//LIN_BASIS//FIX_BASIS,ranges=(/1.d-14,1.d-6/),comment=comments)
+    call input_var(dummy_real,'1.d-10',dict//LIN_BASIS//FIX_BASIS,ranges=(/0.d0,1.d-6/),comment=comments)
     !call input_var(in%lin%support_functions_converged,'1.d-10',ranges=(/0.d0,1.d0/),comment=comments)
 
     comments='mixing method: 100 (direct minimization), 101 (simple dens mixing), 102 (simple pot mixing), 103 (FOE)'

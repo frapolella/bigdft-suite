@@ -17,10 +17,15 @@
   <repository type="tarball" name="simgrid" href="https://framagit.org/simgrid/simgrid/uploads/b086147968e111e7b7d7e27e8c4b11c5/"/>
   <repository type="git" name="simgrid-dev" href="https://framagit.org/"/>
   <repository type="tarball" name="ntpoly" href="https://github.com/william-dawson/NTPoly/archive/"/>
-  <repository type="tarball" name="bigpoly" href="https://github.com/william-dawson/BigPoly/archive/"/>
   <repository type="tarball" name="openbabel" href="https://github.com/openbabel/openbabel/archive/"/>
   <repository type="tarball" name="eigen3" href="http://bitbucket.org/eigen/eigen/get/"/>
+  <repository type="tarball" name="rdkit" href="https://github.com/rdkit/rdkit/archive/"/>
+  <repository type="tarball" name="boost" href="https://dl.bintray.com/boostorg/release/1.72.0/source/"/>
+  <repository type="tarball" name="biopython" href="http://biopython.org/DIST/"/>
+  <repository type="tarball" name="ase" href="https://files.pythonhosted.org/packages/d9/08/35969da23b641d3dfca46ba7559f651fcfdca81dbbc00b9058c934e75769/"/>
+  <repository type="tarball" name="mpi4py" href="https://bitbucket.org/mpi4py/mpi4py/downloads/mpi4py-3.0.3.tar.gz"/>
   <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/>
+  <repository type="git" name="openmm" href="https://github.com/openmm/" />
   <repository type="git" name="sphinx" href="https://github.com/rowanG077/"/>
   <repository type="git" name="esl" href="https://gitlab.e-cam2020.eu/esl/"/>
   <repository type="git" name="ninja" href="https://github.com/ninja-build/ninja/releases/tag/v1.0.0/"/>
@@ -66,19 +71,12 @@
   </autotools>
 
   <cmake id="ntpoly" use-ninja="no">
-    <branch repo="ntpoly" module="ntpoly-v2.3.tar.gz" version="2.3" checkoutdir="ntpoly"/>
+    <branch repo="ntpoly" module="ntpoly-v2.5.tar.gz" version="2.5" checkoutdir="ntpoly"/>
     <cmakeargs value="-DFORTRAN_ONLY=Yes"/>
   </cmake>
 
-  <cmake id="bigpoly" use-ninja="no">
-    <branch repo="bigpoly" module="bigpoly-0.6.0.tar.gz" version="0.6.0" checkoutdir="bigpoly"/>
-    <dependencies>
-       <dep package="futile"/>
-       <dep package="ntpoly"/>
-       <dep package="chess"/>
-    </dependencies>
-  </cmake>
-
+       <if condition-unset="no_upstream">
+       </if>
   <distutils id="sphinx-fortran">
     <branch repo="L_Sim" module="sphinx-fortran" revision="lsim" />
   </distutils>
@@ -160,10 +158,9 @@
     <dependencies>
       <if condition-unset="no_upstream">
          <dep package="libyaml"/>
-      </if>
-      <if condition-set="testing">
-        <dep package="PyYAML"/>
-      </if>
+         <if condition-set="testing">
+           <dep package="PyYAML"/>
+         </if>
       <if condition-set="python">
         <dep package="pygobject"/>
         <dep package="gobject-introspection"/>
@@ -174,6 +171,7 @@
       <if condition-set="devdoc">
         <dep package="sphinx-fortran"/>
       </if>
+    </if>
     </dependencies>
   </autotools>
 
@@ -208,6 +206,9 @@
         <dep package="ntpoly"/>
       </if>
     </dependencies>
+    <if condition-set="ntpoly">
+      <autogenargs value="--enable-ntpoly"/>
+    </if>
   </autotools>
 
   <autotools id="bigdft" autogen-sh="autoreconf">
@@ -232,6 +233,9 @@
         </if>
       </if>
     </dependencies>
+    <if condition-set="ntpoly">
+      <autogenargs value="--enable-ntpoly"/>
+    </if>
   </autotools>
 
   <autotools id="spred" autogen-sh="autoreconf">
@@ -283,9 +287,33 @@
             version="3.3.2">
     <patch file="cmake3.3.2.patch" />
     </branch>
-    <!-- <cmakeargs value="-DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER_ENV_VAR=CC -DCMAKE_CXX_COMPILER_ENV_VAR=CXX -DCMAKE_MAKE_PROGRAM=cat"/> -->
   </autotools>
 
+  <cmake id="openmm" use-ninja="no">
+    <branch repo="openmm" module="openmm" />
+    <dependencies>
+      <dep package="doxygen"/>
+      <dep package="swig"/>
+    </dependencies>
+  </cmake>
+
+  <cmake id="rdkit" use-ninja="no">
+    <branch repo="rdkit" module="Release_2020_03_1.tar.gz" version="2020.03.1"
+      checkoutdir="rdkit" />
+    <dependencies>
+      <dep package="swig"/>
+    </dependencies>
+    <cmakeargs value="-DPYTHON_EXECUTABLE=python3"/> <!-- -DRDK_INSTALL_INTREE=OFF"/-->
+  </cmake>
+
+  <autotools id="boost" autogen-sh="bootstrap.sh"
+          autogen-template="%(srcdir)s/%(autogen-sh)s --prefix=%(prefix)s --with-libraries=python,serialization"
+          makeargs='|| ./b2 install'
+          supports-non-srcdir-builds='no'
+          force-non-srcdir-builds='no' skip-install='yes'>
+    <branch repo="boost" module="boost_1_72_0.tar.bz2" version="1.72.0"
+      checkoutdir="boost" />
+  </autotools>
 
 
   <cmake id="simgrid" use-ninja="no">
@@ -307,17 +335,48 @@
     </branch>
   </distutils>
 
+  <distutils id="biopython">
+    <branch repo="biopython" module="biopython-1.76.tar.gz" version="1.76" checkoutdir="biopython">
+    </branch>
+  </distutils>
+
+  <distutils id="ase">
+    <branch repo="ase" module="ase-3.17.0.tar.gz" version="3.17" checkoutdir="ase">
+    </branch>
+  </distutils>
+
+  <distutils id="mpi4py">
+    <branch repo="mpi4py" module="mpi4py-3.0.3.tar.gz" version="3.0.3" checkoutdir="mpi4py">
+    </branch>
+  </distutils>
+
+
   <distutils id="PyBigDFT">
     <branch repo="local" module="PyBigDFT-0.1.tar.gz" version="0.1" checkoutdir="PyBigDFT"/>
     <dependencies>
-      <if condition-set="ntpoly">
-        <dep package="ntpoly"/>
-        <dep package="bigpoly"/>
-      </if>
       <if condition-set="babel">
-        <dep package="openbabel"/>
+        <if condition-unset="no_upstream">
+          <dep package="openbabel"/>
+        </if>
       </if>
-      <dep package="PyYAML"/>
+      <if condition-set="bio">
+        <if condition-unset="no_upstream">
+          <dep package="biopython"/>
+        </if>
+      </if>
+      <if condition-set="ase">
+        <if condition-unset="no_upstream">
+          <dep package="ase"/>
+        </if>
+      </if>
+      <if condition-set="mpi4py">
+        <if condition-unset="no_upstream">
+          <dep package="mpi4py"/>
+        </if>
+      </if>
+      <if condition-unset="no_upstream">
+        <dep package="PyYAML"/>
+      </if>
     </dependencies>
   </distutils>
 
@@ -331,10 +390,33 @@
 
   <metamodule id="upstream-suite">
     <dependencies>
-      <dep package="v_sim-dev"/>
-      <dep package="openbabel"/>
+      <if condition-set="vsim">
+        <dep package="v_sim-dev"/>
+      </if>
       <dep package="libxc"/>
+      <dep package="GaIn"/>
       <dep package="PyYAML"/>
+      <if condition-set="simulation">
+        <dep package="simgrid-dev"/>
+      </if>
+      <if condition-set="devdoc">
+        <dep package="sphinx-fortran"/>
+      </if>
+      <if condition-set="babel">
+        <dep package="openbabel"/>
+      </if>
+      <if condition-set="bio">
+        <dep package="biopython"/>
+      </if>
+      <if condition-set="ase">
+        <dep package="ase"/>
+      </if>
+      <if condition-set="mpi4py">
+        <dep package="mpi4py"/>
+      </if>
+      <if condition-set="ntpoly">
+        <dep package="ntpoly"/>
+      </if>
     </dependencies>
   </metamodule>
 
@@ -344,6 +426,14 @@
       <dep type="path" name="intltool-extract"/>
     </systemdependencies>
   </systemmodule>
+
+  <systemmodule id="doxygen">
+    <branch repo="system"/>
+    <systemdependencies>
+      <dep type="path" name="doxygen"/>
+    </systemdependencies>
+  </systemmodule>
+
 
   <systemmodule id="libglu1-mesa-dev">
     <branch repo="system"/>

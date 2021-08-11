@@ -147,7 +147,7 @@ program smatmul
   
   ! Write the original matrix
   !if (iproc==0) call write_sparsematrix('original_bigdft.dat', smat(1), matA)
-  call write_sparse_matrix('serial_text', iproc, nproc, comm, smat(1), matA, 'original_bigdft.dat')
+  call write_sparse_matrix('serial_text', iproc, nproc, comm, smat(1), matA, 'original_bigdft.dat', .true.)
 
   call f_timing_checkpoint(ctr_name='INIT',mpi_comm=comm,nproc=nproc,&
        gather_routine=gather_timings)

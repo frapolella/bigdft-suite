@@ -455,7 +455,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
 
      call init_bigdft_matrices(iproc, nproc, atoms, tmb%orbs, &
           tmb%collcom, tmb%collcom_sr, tmb%ham_descr%collcom, &
-          tmb%lzd, tmb%ham_descr%lzd, in, tmb%linmat)
+          tmb%lzd, tmb%ham_descr%lzd, in, tmb%linmat, in%lin%constrained_dft)
 
 
      if (iproc==0) then
@@ -504,12 +504,14 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
          if (iproc ==0) call yaml_mapping_close()
      end if
 
+     ! LR: only allocate if we have enough memory to keep all 3 allocated all the time
+     ! first step: eliminate only S^-1 
      do i=1,size(tmb%linmat%ovrlppowers_)
-         tmb%linmat%ovrlppowers_(i) = matrices_null()
-         !call allocate_matrices(tmb%linmat%smat(3), allocate_full=.false., &
-         !     matname='tmb%linmat%ovrlppowers_(i)', mat=tmb%linmat%ovrlppowers_(i))
-         tmb%linmat%ovrlppowers_(i)%matrix_compr = &
-             sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(i)%matrix_compr')
+        tmb%linmat%ovrlppowers_(i) = matrices_null()
+        if (in%store_overlap_matrices) then 
+            tmb%linmat%ovrlppowers_(i)%matrix_compr = &
+                sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(i)%matrix_compr')
+        end if
      end do
 
      !call nullify_sparse_matrix(tmb%linmat%inv_ovrlp_large)
@@ -527,15 +529,18 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
 
          if (in%lin%fragment_calculation) then
             if (in%lin%extra_states/=0) then
-               !if (iproc==0)
-               call f_err_throw('ERROR: extra_states must be zero for fragment calculation',&
-                    err_name='BIGDFT_INPUT_VARIABLES_ERROR')
+               if (bigdft_mpi%iproc==0) then
+               !call f_err_throw('ERROR: extra_states must be zero for fragment calculation',&
+               !     err_name='BIGDFT_INPUT_VARIABLES_ERROR')
+                  call yaml_warning('Extra states and fragment calculations may not be compatible')
                !call MPI_ABORT(bigdft_mpi%mpi_comm,10,ierr)
+               end if
             end if
-            extra_states = tmb%orbs%norb - KSwfn%orbs%norb
-         else
-            extra_states = in%lin%extra_states
+            !extra_states = tmb%orbs%norb - KSwfn%orbs%norb
+         !else
+         !   extra_states = in%lin%extra_states
          end if
+         extra_states = in%lin%extra_states
          call init_sparse_matrix_for_KSorbs(iproc, nproc, &
               KSwfn%orbs, in, domain_geocode(atoms%astruct%dom), &
               atoms%astruct%cell_dim, extra_states, tmb%linmat%ks, tmb%linmat%ks_e)
@@ -659,6 +664,9 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   if (denspot%c_obj /= 0) then
      call denspot_emit_v_ext(denspot, iproc, nproc)
   end if
+  if (trim(in%local_potential_filename) /= '') then
+     call setRhovFromFile(denspot, in%local_potential_filename, iproc, nproc, KS_POTENTIAL)
+  end if
 
   !ii = 0
   !do i3=1,denspot%dpbox%mesh%ndims(3)
@@ -690,7 +698,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      select case (in%lin%scf_mode)
      case (LINEAR_MIXPOT_SIMPLE)
         call f_enum_attr(linear_iscf,POT_MIX_ENUM)
-     case (LINEAR_FOE,LINEAR_PEXSI,LINEAR_DIRECT_MINIMIZATION,&
+     case (LINEAR_FOE,LINEAR_NTPOLY,LINEAR_DIRECT_MINIMIZATION,&
           LINEAR_MIXDENS_SIMPLE)
         call f_enum_attr(linear_iscf,DEN_MIX_ENUM)
      case default
@@ -1006,7 +1014,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
           fxyz, fion, fdisp, fpulay, &
           strten, pressure, ewaldstr, xcstr, GPU, denspot, atoms, rxyz, nlpsp, &
           output_denspot, in%dir_output, gridformat, refill_proj, calculate_dipole, calculate_quadrupole, &
-          in%calculate_strten,in%nspin, in%plot_pot_axes)
+          in%calculate_strten,in%nspin, in%plot_pot_axes, in%calculate_forces)
 
      call f_free_ptr(fpulay)
   end if
@@ -1303,9 +1311,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
 
         end if
 
-        call deallocate_comms(VTwfn%comms)
-        call deallocate_orbs(VTwfn%orbs)
-
         !in the case of band structure calculation, copy the values of the eigenvectors
         !into a new array to write them afterwards
         if (associated(in%kptv) .and. in%nkptv > 0) then
@@ -1313,6 +1318,9 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
            !increment the value of ikpt
            ikpt=ikpt+in%nkptsv_group(igroup)
         end if
+
+        call deallocate_comms(VTwfn%comms)
+        call deallocate_orbs(VTwfn%orbs)
 
         call f_free_ptr(VTwfn%orbs%eval)
 
@@ -1703,7 +1711,8 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
            !logical flag for the self-consistent potential
            scpot=(( (opt%scf .hasattr. 'MIXING') .and. opt%iter==1 .and. opt%itrep==1) .or. & !mixing to be done
                 (.not. (opt%scf .hasattr. 'MIXING'))) .and. & !direct minimisation
-                .not. (denspot%xc%ixc == XC_NO_HARTREE) ! Need to calculate the scp pot (i.e. Hartree + XC)
+                .not. (denspot%xc%ixc == XC_NO_HARTREE) .and. &
+                opt%scf /= SCF_KIND_FIXED_POTENTIAL ! Need to calculate the scp pot (i.e. Hartree + XC)
            !allocate the potential in the full box
            !temporary, should change the use of flag in full_local_potential2
            linflag = 1
@@ -2007,7 +2016,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
      & GPU, denspot, atoms, rxyz, nlpsp, &
      & output_denspot, dir_output, gridformat, refill_proj, &
      & calculate_dipole, calculate_quadrupole, calculate_strten,nspin, &
-     & plot_pot_axes)
+     & plot_pot_axes, calc_forces)
   use module_base
   use module_types
   use module_interfaces, only: XC_potential,sumrho,communicate_density
@@ -2031,7 +2040,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
   type(DFT_local_fields), intent(inout) :: denspot
   type(atoms_data), intent(in) :: atoms
   type(DFT_PSP_projectors), intent(inout) :: nlpsp
-  logical, intent(in) :: linear, refill_proj, calculate_dipole, calculate_quadrupole, calculate_strten
+  logical, intent(in) :: linear, refill_proj, calculate_dipole, calculate_quadrupole, calculate_strten, calc_forces
   integer, intent(in) :: iproc, nproc, nspin
   type(f_enumerator), intent(in) :: output_denspot
   character(len = *), intent(in) :: dir_output
@@ -2257,7 +2266,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
      imode = 0
      nsize_psi = (KSwfn%Lzd%Glr%wfd%nvctr_c+7*KSwfn%Lzd%Glr%wfd%nvctr_f)*KSwfn%orbs%nspinor*KSwfn%orbs%norbp
   end if
-  if (.not. KSwfn%paw%usepaw) then
+  if ((.not. KSwfn%paw%usepaw) .and. calc_forces) then
      !to be checked, as the description might change for the linear case
      if (linear) then
         call orbital_basis_associate(ob,orbs=KSwfn%orbs,Lzd=KSwfn%Lzd)

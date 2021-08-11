@@ -236,6 +236,17 @@
      #Here follow two shortcuts for linear
      linear: 100
      linear_restart: 102
+   local_potential:
+     COMMENT: Path to the local potential
+     CONDITION:
+       MASTER_KEY: inputpsiid
+       WHEN:
+       - -1000
+       - -2
+       - -1
+       - 2
+       - 3
+     default: ''
    projection:
      COMMENT: Projector construction method
      DESCRIPTION: |
@@ -621,13 +632,6 @@
        - Yes
      RANGE: [1, 1000]
      default: 1
-   band_structure_filename:
-     COMMENT: Filename given the local potential for band structure calculations
-     CONDITION:
-       MASTER_KEY: bands
-       WHEN:
-       - Yes
-     default: ''
 
 #Geometry Optimisation  and ABINIT Molecular Dynamics parameters
  geopt:
@@ -1126,6 +1130,7 @@
        for values greater than 10, the density is mixed. A recommended option is Pulay mixing
        (7 or 17 for potential or charge mixing, respectively)
      EXCLUSIVE:
+       -2: Non self-consistent direct minization
        -1: Reserved, do not use it.
        0:  Direct minimization
        1:  Get the largest eigenvalue of the SCF cycle
@@ -1422,6 +1427,9 @@
    store_index:
      COMMENT: Store indices or recalculate them for linear scaling
      default: Yes
+   store_overlap_matrices:
+     COMMENT: Store all matrices relating to overlap powers, or recalculate them for linear scaling
+     default: Yes
    psp_onfly:
      COMMENT: Calculate pseudopotential projectors on the fly
      default: Yes
@@ -1518,6 +1526,9 @@
    foe_gap:
      COMMENT: Use the FOE method to calculate the HOMO-LUMO gap at the end of a calculation
      default: False
+   calculate_forces:
+     COMMENT: Whether or not to calculate the forces at the end of a run (cubic and linear)
+     default: True
  lin_general:
      hybrid:
        COMMENT: Activate the hybrid mode; if activated, only the low accuracy values will be relevant
@@ -1601,9 +1612,11 @@
          22: Wavelet and Interpolating Scaling Function (wavefunction), Fortran binary
          23: Wavelet and Interpolating Scaling Function (wavefunction), ETSF file format
      output_mat:
-       COMMENT: Output sparse matrices; 0 no output, 1 formatted sparse, 11 formatted dense, 21 formatted both
+       COMMENT: |
+         Output sparse matrices; 0 no output, 1 formatted sparse, 
+         11 formatted dense, 21 formatted both.
        DESCRIPTION: |
-         Indicates how the support functions should be written to disk at the end of the run:
+         Indicates how the support function matrices should be written to disk at the end of the run:
           *  0 => None
           *  1 => Plain text in sparse format
           * 11 => Plain text in dense format
@@ -1621,17 +1634,24 @@
          2:  Fortran binary sparse
          12: Fortran binary dense
          22: Fortran binary sparse and dense
+         31: Matrix market format text.
          4:  MPI native binary sparse
      output_coeff:
        COMMENT: Output KS coefficients; 0 no output, 1 formatted output
        DESCRIPTION: |
-         Indicates how the support functions should be written to disk at the end of the run:
+         Indicates how the support function coefficients should be written to disk at the end of the run:
           *  0 => None
           *  1 => Plain text
        default: 0
        EXCLUSIVE:
          0:  None
          1:  Plain text
+     output_multipole_matrices:
+       COMMENT: If outputting support function matrices, also output the multipole matrices in the same format as the other matrices
+       default: True
+     output_matmul:
+       COMMENT: If outputting support function matrices, also include the matmul file
+       default: False
      output_fragments:
        COMMENT: Output support functions, kernel and coeffs; 0 fragments and full system, 1 fragments only, 2 full system only
        DESCRIPTION: |
@@ -1645,7 +1665,7 @@
          1:  Fragments only
          2:  Full system only
      kernel_restart_mode:
-       COMMENT: Method for restarting kernel; 0 kernel, 1 coefficients, 2 random, 3 diagonal, 4 support function weights
+       COMMENT: Method for restarting kernel; 0 kernel, 1 coefficients, 2 random, 3 diagonal, 4 support function weights, 5 full kernel, 6 full coeffs
        DESCRIPTION: |
          Indicates how the kernel should be generated for a restart calculation:
           *  0 => Density kernel
@@ -1653,6 +1673,10 @@
           *  2 => Random
           *  3 => Diagonal kernel, i.e. support functions scaled by number of electrons (per fragment)
           *  4 => Support functions weights
+          *  5 => Atomic orbitals, i.e. first perform diagonalization and retain coefficients/kernel 
+          *  6 => Density kernel of full system (for the case where both fragment and full kernel is available)
+          *  7 => Coefficients of full system (for the case where both fragment and full kernel is available)
+          *  8 => Diagonal kernel with smearing
        default: 0
        EXCLUSIVE:
          0:  Density kernel
@@ -1660,12 +1684,20 @@
          2:  Random
          3:  Diagonal kernel
          4:  Support function weights
+         5:  Atomic orbitals
+         6:  Full kernel
+         7:  Full coefficients
+         8:  Diagonal kernel with smearing
        #Here follow some shortcuts
        kernel: 0
        coeff: 1
        random: 2
        diag: 3
        weight: 4
+       ao: 5
+       full_kernel: 6
+       full_coeff: 7
+       smearing: 8
      kernel_restart_noise:
        COMMENT: Add random noise to kernel or coefficients when restarting
        DESCRIPTION: |
@@ -1684,47 +1716,48 @@
          Distance (in bohr) beyond which neighbouring atoms are not included in frag_env.xyz
        RANGE: [0,100]
        default: 12.0d0
-     cdft_lag_mult_init:
-       COMMENT: CDFT initial value for Lagrange multiplier
+     cdft_lag_mult:
+       COMMENT: CDFT value for Lagrange multiplier(s)
        DESCRIPTION: |
-         The sign is no longer set automatically based on the charge to be constrained
+         The value(s) of the Lagrange multiplier - the correct value for the desired charge should be determined from PyBigDFT 
        default: 0.05d0
-       RANGE: [-100.0,100.0]
-     cdft_conv_crit:
-       COMMENT: CDFT convergence threshold for the constrained charge
-       DESCRIPTION: |
-         possible value: 1 positive real number
-       default: 1.e-2
-       RANGE: [1.e-20,1000.0]
-     cdft_nit:
-       COMMENT: Number of iterations for CDFT loop over V_c
-       default: 100
-       RANGE: [1,1000]
+       RANGE: [-1000.0,1000.0]
      cdft_orbital:
        COMMENT: Which orbital to add/remove charge from in CDFT
        DESCRIPTION: |
-         Indicates whether the constraint is spatial or orbital based
-          0 => spatial
-          -1, -2 => HOMO, HOMO-1...
-          1, 2... => LUMO, LUMO+1...
-       default: [0,0]
+         Indicates which orbital(s) to constraint the charge for T-CDFT - note cannot be 0
+          -1,-2 => HOMO, HOMO-1...
+          1,2... => LUMO, LUMO+1...
+       default: [-1,1]
        RANGE: [-1000,1000]
      cdft_spin:
-       COMMENT: Which orbital to add/remove charge from in CDFT
+       COMMENT: Which spin channel(s) for constraint in CDFT
        DESCRIPTION: |
          Indicates whether each constraint is spin up or down
        default: [1,1]
        RANGE: [1,2]
-     cdft_type:
-       COMMENT: Which type of excitation to do
+     constraint_type:
        DESCRIPTION: |
-         Indicates whether singlet/triplet, diag/off-diag
-         1 -> singlet, diag
-         2 -> triplet, diag
-         3 -> singlet, off-diag
-         4 -> triplet, off-diag
-       default: 1
-       RANGE: [1,4]
+         The type of constraint to impose - either spatial, or singlet/triplet in the case of T-CDFT 
+          *  0 => spatial
+          *  1 => singlet
+          *  2 => triplet
+       default: 0
+       EXCLUSIVE:
+         0:  spatial
+         1:  singlet
+         2:  triplet
+       #Here follow some shortcuts
+       spatial: 0
+       singlet: 1
+       triplet: 2
+       COMMENT: Which type of excitation to do
+     cdft_add_w_guess:
+       COMMENT: Add cdft_add_w_guess * W to kernel for CDFT initial guess
+       DESCRIPTION: |
+         possible value: 1 real number
+       default: 0.0
+       RANGE: [-1000.0,1000.0]
      calc_dipole:
        DESCRIPTION: |
          Indicates whether the dipole moment should be calculated after the run or not
@@ -1886,7 +1919,7 @@
        default: 5
      fix_basis:
        COMMENT: Fix the support functions if the density change is below this threshold
-       RANGE: [1.e-14,1.e-6]
+       RANGE: [0.0,1.e-6]
        default: 1.e-10
      correction_orthoconstraint:
        COMMENT: Correction for the slight non-orthonormality in the orthoconstraint
@@ -1912,7 +1945,7 @@
          via direct minimization for each iteration of the density kernel loop.
          The first entry is used for the low accuracy part, the second one for the high accuracy part.
          When the hybrid mode is used, only the first entry is taken into account.
-       RANGE: [0,100]
+       RANGE: [0,1000]
        default: [1,1]
      nit:
        COMMENT: Number of iterations in the (self-consistent) optimization of the density kernel
@@ -1924,7 +1957,7 @@
        default: [5,5]
      # check whether there are different DIIS histories...
      idsx_coeff:
-       COMMENT: DIIS history for direct mininimization
+       COMMENT: DIIS history for direct mininimization - warning, there is currently a problem for idsx_coeff/=0
        default: [0,0]
      idsx:
        COMMENT: Mixing method; 0 -> linear mixing, >=1 -> Pulay mixing
@@ -1967,13 +2000,13 @@
          Indicates the method with which the density kernel is optimized:
          * DIRMIN => direct minimization
          * DIAG => diagonalization with density mixing
+         * NTPOLY => diagonalization using NTPoly.
          * FOE => Fermi Operator Expansion
-         * PEXSI => PEXSI library
        EXCLUSIVE:
          DIRMIN: direct minimization
          DIAG: diagonalization
+         NTPOLY: ntpoly library
          FOE: Fermi Operator Expansion
-         PEXSI: external PEXSI lbrary
        default: DIAG
      mixing_method:
        COMMENT: Quantity to be mixed
@@ -2110,43 +2143,6 @@
  ##       This value will be adjusted automatically if not chosen appropriately.
  ##     RANGE: [1.e-3,5.e-2]
  ##     default: 2.e-2
- ##   pexsi_npoles:
- ##     COMMENT: Number of poles used by PEXSI
- ##     DESCRIPTION: number of poles used by PEXSI to calculate the density kernel from the Hamiltonian and overlap matrices
- ##     default: 40
- ##     RANGE: [20,200]
- ##   pexsi_mumin:
- ##     COMMENT: Initial guess for the lower bound of the chemical potential used by PEXSI
- ##     DESCRIPTION: |
- ##       Initial guesss for the lower bound of the chemical potential (in hartree)
- ##       used by PEXSI, will be adjusted automatically later.
- ##     default: -1.0
- ##     RANGE: [-5.0,5.0]
- ##   pexsi_mumax:
- ##     COMMENT: Initial guess for the upper bound of the chemical potential used by PEXSI
- ##     DESCRIPTION: initial guesss for the upper bound of the chemical potential (in hartree) used by PEXSI, will be adjusted automatically later
- ##     default: 1.0
- ##     RANGE: [-5.0,5.0]
- ##   pexsi_mu:
- ##     COMMENT: Initial guess for the  chemical potential used by PEXSI
- ##     DESCRIPTION: initial guesss for the chemical potential (in hartree) used by PEXSI, will be adjusted automatically later
- ##     default: 0.5
- ##     RANGE: [-5.0,5.0]
- ##   pexsi_temperature:
- ##     COMMENT: Temperature used by PEXSI
- ##     DESCRIPTION: temperature (in atomic units) used by PEXSI
- ##     default: 1.e-3
- ##     RANGE: [0.0,1.0]
- ##   pexsi_tol_charge:
- ##     COMMENT: Charge tolerance used PEXSI
- ##     DESCRIPTION: tolerance on the number of electrons used by PEXSI
- ##     default: 1.e-3
- ##     RANGE: [1.e-10,1.0]
- ##   pexsi_np_sym_fact:
- ##     COMMENT: Number of tasks for the symbolic factorization used by PEXSI
- ##     DESCRIPTION: Number of tasks used for the symbolic factorization within PEXSI. Too large values can apparently decrease the performance
- ##     default: 16
- ##     RANGE: [1,10000]
 ---
 #here starts the document of possible profiles, that have to be evoked with the 'import' keyword
 linear_accurate:
@@ -2412,8 +2408,8 @@ linear:
      eval_range_foe: [-1.0, 1.0]
      fscale: 5.0e-2
  perf:
-   check_sumrho: 1
-   check_overlap: 1
+   check_sumrho: 0
+   check_overlap: 0
    experimental_mode: Yes
    calculate_KS_residue: No
    check_matrix_compression: No
@@ -2431,8 +2427,10 @@ linear:
    rpnrm_cv: 1.0e-11
    output_mat: 1
    output_coeff: 0
+   output_multipole_matrices: False
    charge_multipoles: 11
    check_multipoles: No
+   calc_dipole: True
  lin_basis:
    nit: 8
    idsx: 8 #LG: would'n be better to put, say, 4?
@@ -2449,7 +2447,7 @@ linear:
  lin_kernel:
    nstep: 10
    nit: 6
-   idsx_coeff: [6, 0]
+   idsx_coeff: 0
    idsx: 6
    rpnrm_cv: 1.0e-8
    alphamix: 0.1
@@ -2475,6 +2473,7 @@ linear:
    Fe: {nbasis: 13, rloc: 8.0}
    Cu: {nbasis: 9, rloc: 7.0}
    W:  {nbasis: 9, rloc: 7.5}
+   Zn: {nbasis: 6, rloc: 8.0}
  ig_occupation:
    Fe:
      3s: 2.0
@@ -2492,6 +2491,9 @@ linear:
      6s: 2.0
      5d: 4.0
      6p: 0.0
+   Zn:
+     4s: 2.0
+     3d: 10.0
 
 
 linear_fragments:

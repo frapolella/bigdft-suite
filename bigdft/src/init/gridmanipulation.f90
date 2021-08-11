@@ -17,7 +17,7 @@ subroutine system_size(atoms,rxyz,crmult,frmult,hx,hy,hz,OCLconv,Glr)
    use yaml_strings, only: yaml_toa
    use locregs
    use at_domain
-   use box, only: cell,box_nbox_from_cutoff,cell_new
+   use box, only: cell,box_nbox_from_cutoff,cell_new,box_iter_validate
    use numerics, only: onehalf,pi
    implicit none
    type(atoms_data), intent(inout) :: atoms
@@ -38,7 +38,7 @@ subroutine system_size(atoms,rxyz,crmult,frmult,hx,hy,hz,OCLconv,Glr)
    logical, dimension(3) :: peri
    integer, dimension(3) :: ndims,ndims1
    integer, dimension(2,3) :: nbox,nbox_tmp
-   type(domain) :: dom
+   !type(domain) :: dom
 
    !check the geometry code with the grid spacings
    if (domain_geocode(atoms%astruct%dom) == 'F' .and. (hx/=hy .or. hx/=hz .or. hy/=hz)) then
@@ -269,6 +269,7 @@ subroutine system_size(atoms,rxyz,crmult,frmult,hx,hy,hz,OCLconv,Glr)
    call init_lr(Glr,atoms%astruct%dom,hgridsh,n1,n2,n3,&
         nfl1,nfl2,nfl3,nfu1,nfu2,nfu3,&
         hybrid_flag=.not. OCLconv)
+   call box_iter_validate(Glr%bit)
 
 END SUBROUTINE system_size
 
@@ -319,6 +320,7 @@ END SUBROUTINE correct_grid
 
 subroutine export_grids(fname, atoms, rxyz, hx, hy, hz, n1, n2, n3, logrid_c, logrid_f)
   use module_defs, only: gp
+  use f_precisions, only: f_byte
   use module_types
   use module_base, only: f_err_throw
   use module_atoms, only: write_xyz_bc
@@ -329,8 +331,8 @@ subroutine export_grids(fname, atoms, rxyz, hx, hy, hz, n1, n2, n3, logrid_c, lo
   real(gp), dimension(3, atoms%astruct%nat), intent(in) :: rxyz
   real(gp), intent(in) :: hx, hy, hz
   integer, intent(in) :: n1, n2, n3
-  logical, dimension(0:n1,0:n2,0:n3), intent(in) :: logrid_c
-  logical, dimension(0:n1,0:n2,0:n3), intent(in), optional :: logrid_f
+  logical(f_byte), dimension(0:n1,0:n2,0:n3), intent(in) :: logrid_c
+  logical(f_byte), dimension(0:n1,0:n2,0:n3), intent(in), optional :: logrid_f
 
   integer :: nvctr, iat, i3, i2, i1
 

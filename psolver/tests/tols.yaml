@@ -20,10 +20,10 @@ Default tolerances:
   Expected hartree energy: 1.88e-15
   Integral of the density in the nonvacuum region: 6.06e-15
   minres: 1.e-6
-  monopole: 1e-8
+  monopole: 1.e-8
 #  Energies: 2.1e-10
-  Computed Hartree energy: 6.199115887284279e-09
-  Diff of expected-computed Hartree energy: 6.19e-08
+  Computed Hartree energy: 6.199115887284279e-9
+  Diff of expected-computed Hartree energy: 6.19e-8
   Integral of the density in the nonvacuum region: 3.97e-12
   dipole: 1.00e-10
 Keys to ignore:
@@ -59,43 +59,43 @@ PS_Basics:
     Max diff at: 28.0
     potential integral: 8.00e-11
     Max diff: 6.65e-14
-    dipole: 7.76e-09
+    dipole: 7.76e-9
     Keys to ignore:
       - Max diff at
 GPS_PCG: &PCGref
-  Computed Hartree energy: 4.1e-06
+  Computed Hartree energy: 4.1e-6
   Diff of expected-computed Hartree energy: 4.1e-6
   Integral of the density in the nonvacuum region: 1.50e-10
-  res: 5.5e-06
-  Value: 2.0e-06 
+  res: 5.5e-6
+  Value: 2.0e-6
   dipole: 5.35e-9
-  normr: 3.52e-09
+  normr: 3.52e-9
   offset: 2.18e-10
   Contravariant Metric: 1.4e-15
-  Expected hartree energy: 2.0e-08
+  Expected hartree energy: 2.0e-8
   IntSur sccs cavity: 2.7e-10
   IntSur soft-sphere cavity: 2.1044854747742647e-10
-  IntVol sccs cavity: 2.50e-08
+  IntVol sccs cavity: 2.50e-8
   IntVol soft-sphere cavity: 2.1957191620458616e-10
   Keys to ignore:
     - itermax
 GPS_PI:
   offset: 2.6e-10
-  dipole: 4.35e-09
+  dipole: 4.35e-9
   Contravariant Metric: 1.4e-15
-  Expected hartree energy: 2.0e-08
+  Expected hartree energy: 2.0e-8
 GPS_mPB:
-  offset: 2.81e-06
-  Some values: 2.57e-06
+  offset: 2.81e-6
+  Some values: 2.57e-6
   beta: 0.001
-  dipole: 3.93e-09
-  normr: 6.99e-07
-  Value: 2.59e-06
-  Computed Hartree energy: 6.5e-09
-  Diff of expected-computed Hartree energy: 2.5e-08
+  dipole: 3.93e-9
+  normr: 6.99e-7
+  Value: 2.59e-6
+  Computed Hartree energy: 6.5e-9
+  Diff of expected-computed Hartree energy: 2.5e-8
   Integral of the density in the nonvacuum region: 7.7e-11
   Contravariant Metric: 1.4e-15
-  Expected hartree energy: 2.0e-08
+  Expected hartree energy: 2.0e-8
 Generalized_PSolver: #old values for reference
   itermax: 150.0
   dipole: 4.e-9
@@ -109,8 +109,8 @@ Generalized_PSolver: #old values for reference
   rad_cav: 1.05
   res: 5.0e-6
   beta: 0.0009 
-  normr: 7.9e-07
-  Some values: 2.57e-06
+  normr: 7.9e-7
+  Some values: 2.57e-6
 PS_Check:
   itermax: 150.0
 PS_StressCheck:

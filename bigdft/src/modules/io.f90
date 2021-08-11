@@ -1313,24 +1313,30 @@ module io
          call io_error(trim(error))
       end if
 
-      if (nspin_old /= nspin) then
+      if (nspin_old /= nspin .and. nspin_old == 2) then
          if (iproc == 0) write(error,"(A)") 'error in read coeffs, nspin_old/=nspin'
          call io_error(trim(error))
       end if
 
       ! read the eigenvalues
       if (useFormattedInput) then
-         do ispin=1,nspin
+         do ispin=1,nspin_old
             do iorb=1,nfvctr
                read(unitwf,*,iostat=i_stat) is,iorb_old,eval(iorb+(ispin-1)*nfvctr)
+               if (nspin == 2 .and. nspin_old == 1) then
+                  eval(iorb+nfvctr) = eval(iorb+(ispin-1)*nfvctr)
+               end if
                if (iorb_old /= iorb) stop 'read_coeff_minbasis'
             end do
          end do
       else
-         do ispin=1,nspin
+         do ispin=1,nspin_old
             do iorb=1,nfvctr
                read(unitwf,iostat=i_stat) is,iorb_old,eval(iorb+(ispin-1)*nfvctr)
-              if (iorb_old /= iorb) stop 'read_coeff_minbasis'
+               if (nspin == 2 .and. nspin_old == 1) then
+                  eval(iorb+nfvctr) = eval(iorb+(ispin-1)*nfvctr)
+               end if
+               if (iorb_old /= iorb) stop 'read_coeff_minbasis'
             end do
          end do
          if (i_stat /= 0) stop 'Problem reading the eigenvalues'
@@ -1339,7 +1345,7 @@ module io
       !if (iproc == 0) write(*,*) 'coefficients need NO reformatting'
 
       ! Now read the coefficients
-      do ispin = 1, nspin
+      do ispin = 1, nspin_old
          do i = 1, nfvctr
             do j = 1,nfvctr
                if (useFormattedInput) then
@@ -1349,6 +1355,9 @@ module io
                end if
                if (i_stat /= 0) stop 'Problem reading the coefficients'
                coeff(j,i,ispin) = tt
+               if (nspin == 2 .and. nspin_old == 1) then
+                  coeff(j,i,2) = tt
+               end if
             end do
          end do
       end do
@@ -1935,7 +1944,7 @@ module io
            err_name='BIGDFT_RUNTIME_ERROR')
       !!if (nat_old/=nat) call f_err_throw("Number of atoms incorrect in read_dense_matrix_local", &
       !!     err_name='BIGDFT_RUNTIME_ERROR')
-      if (nspin_old/=nspin) call f_err_throw("Number of spins incorrect in read_dense_matrix_local", &
+      if (nspin_old/=nspin .and. nspin_old==2) call f_err_throw("Number of spins incorrect in read_dense_matrix_local", &
            err_name='BIGDFT_RUNTIME_ERROR')
 
       !!if (read_rxyz) then
@@ -1971,7 +1980,7 @@ module io
       !!       end do
       !!    end do
       !!else
-          do ispin=1,nspin
+          do ispin=1,nspin_old
              do iorb=1,ntmb
                 do jorb=1,ntmb
                    if (.not. binary) then
@@ -1980,6 +1989,9 @@ module io
                    else
                       !!read(iunit) dummy_int,dummy_int,mat(iorb,jorb,ispin),dummy_int,dummy_int
                       read(iunit) dummy_int,dummy_int,mat(iorb,jorb,ispin)
+                   end if
+                   if (nspin_old == 1 .and. nspin == 2) then
+                      mat(iorb,jorb,2) = mat(iorb,jorb,1)
                    end if
                 end do
              end do
@@ -1995,7 +2007,7 @@ module io
 
     !> Write Hamiltonian, overlap and kernel matrices in tmb basis
     subroutine write_linear_matrices(iproc,nproc,comm,imethod_overlap,filename,iformat,tmb,at,rxyz,norder_taylor, &
-               calculate_onsite_overlap, write_SminusonehalfH)
+               calculate_onsite_overlap,write_SminusonehalfH,write_matmul)
       use module_types
       use module_base
       use yaml_output
@@ -2006,6 +2018,9 @@ module io
       use sparsematrix_io, only: write_sparse_matrix, write_sparse_matrix_metadata
       use matrix_operations, only: overlapPowerGeneral
       use sparsematrix_io, only: write_dense_matrix
+      use bigpoly, only : has_ntpoly
+      use bigpoly_io, only : bigpoly_write_matrix_mtx, &
+         bigpoly_write_matrix_binary
       use at_domain, only: domain_geocode
       implicit none
       integer, intent(in) :: iproc,nproc,comm,imethod_overlap,norder_taylor
@@ -2014,7 +2029,7 @@ module io
       type(DFT_wavefunction), intent(inout) :: tmb
       type(atoms_data), intent(in) :: at
       real(gp),dimension(3,at%astruct%nat),intent(in) :: rxyz
-      logical,intent(in) :: calculate_onsite_overlap, write_SminusonehalfH
+      logical,intent(in) :: calculate_onsite_overlap, write_SminusonehalfH, write_matmul
       !local variables
       logical :: binary
       integer :: ispin, iorb, jorb, iat, jat,unitm
@@ -2047,35 +2062,79 @@ module io
       end if
 
       if (write_dense) then
-          call write_dense_matrix(iproc, nproc, comm, tmb%linmat%smat(2), tmb%linmat%ham_, &
-               uncompress=.true., filename=trim(filename//'hamiltonian.bin'), binary=binary)
+          if (.not. has_ntpoly) then
+              call write_dense_matrix(iproc, nproc, comm, tmb%linmat%smat(2), &
+                   tmb%linmat%ham_, uncompress=.true., &
+                   filename=trim(filename//'hamiltonian.bin'), binary=binary)
+          else
+              call bigpoly_write_matrix_binary(tmb%linmat%smat(2), &
+                   tmb%linmat%ham_, trim(filename//'hamiltonian.bmtx'),&
+                   comm)
+          end if
       end if
 
       if (write_sparse) then
-          call write_sparse_matrix(sparse_format, iproc, nproc, bigdft_mpi%mpi_comm, &
-               tmb%linmat%smat(2), tmb%linmat%ham_, trim(filename//'hamiltonian_sparse'))
+          if (.not. has_ntpoly) then
+              call write_sparse_matrix(sparse_format, iproc, nproc, &
+                   bigdft_mpi%mpi_comm, tmb%linmat%smat(2), tmb%linmat%ham_, &
+                   trim(filename//'hamiltonian_sparse'), write_matmul)
+          else
+              call bigpoly_write_matrix_mtx(tmb%linmat%smat(2), &
+                   tmb%linmat%ham_, trim(filename//'hamiltonian_sparse.mtx'), &
+                   comm)
+          end if
       end if
 
 
       if (write_dense) then
-          call write_dense_matrix(iproc, nproc, comm, tmb%linmat%smat(1), tmb%linmat%ovrlp_, &
-               uncompress=.true., filename=trim(filename//'overlap.bin'), binary=binary)
+          if (.not. has_ntpoly) then
+              call write_dense_matrix(iproc, nproc, comm, tmb%linmat%smat(1), &
+                   tmb%linmat%ovrlp_, uncompress=.true., &
+                   filename=trim(filename//'overlap.bin'), binary=binary)
+          else
+              call bigpoly_write_matrix_binary(tmb%linmat%smat(1), &
+                   tmb%linmat%ovrlp_, trim(filename//'overlap.bmtx'), &
+                   comm)
+          end if
       end if
 
       if (write_sparse) then
-          call write_sparse_matrix(sparse_format, iproc, nproc, bigdft_mpi%mpi_comm, &
-               tmb%linmat%smat(1), tmb%linmat%ovrlp_, filename//'overlap_sparse')
+          if (.not. has_ntpoly) then
+              call write_sparse_matrix(sparse_format, iproc, nproc, &
+                   bigdft_mpi%mpi_comm, tmb%linmat%smat(1), tmb%linmat%ovrlp_,&
+                   trim(filename//'overlap_sparse'), write_matmul)
+          else
+              call bigpoly_write_matrix_mtx(tmb%linmat%smat(1), &
+                   tmb%linmat%ovrlp_, trim(filename//'overlap_sparse.mtx'), &
+                   comm)
+          end if
       end if
+
 
 
       if (write_dense) then
-          call write_dense_matrix(iproc, nproc, comm, tmb%linmat%smat(3), tmb%linmat%kernel_, &
-               uncompress=.true., filename=trim(filename//'density_kernel.bin'), binary=binary)
+          if (.not. has_ntpoly) then
+              call write_dense_matrix(iproc, nproc, comm, tmb%linmat%smat(3), &
+                   tmb%linmat%kernel_, uncompress=.true., &
+                   filename=trim(filename//'density_kernel.bin'), binary=binary)
+          else
+              call bigpoly_write_matrix_binary(tmb%linmat%smat(3), &
+                   tmb%linmat%kernel_, &
+                   trim(filename//'density_kernel.bmtx'), comm)
+          end if
       end if
 
       if (write_sparse) then
-          call write_sparse_matrix(sparse_format, iproc, nproc, bigdft_mpi%mpi_comm, &
-               tmb%linmat%smat(3), tmb%linmat%kernel_, filename//'density_kernel_sparse')
+          if (.not. has_ntpoly) then
+              call write_sparse_matrix(sparse_format, iproc, nproc, &
+                   bigdft_mpi%mpi_comm, tmb%linmat%smat(3), &
+                   tmb%linmat%kernel_, &
+                   trim(filename//'density_kernel_sparse'), write_matmul)
+          else
+              call bigpoly_write_matrix_mtx(tmb%linmat%smat(3), &
+                   tmb%linmat%kernel_, &
+                   trim(filename//'density_kernel_sparse.mtx'), comm)
+          end if
       end if
 
 
@@ -2179,14 +2238,32 @@ module io
           call f_free_ptr(ham_large)
           call f_free_ptr(tmp_large)
           if (write_dense) then
-              call write_dense_matrix(iproc, nproc, comm, tmb%linmat%smat(3), SminusonehalfH(1), &
-                   uncompress=.true., filename=trim(filename//'SminusonehalfH.bin'), binary=binary)
+              if (.not. has_ntpoly) then
+                  call write_dense_matrix(iproc, nproc, comm, &
+                       tmb%linmat%smat(3), SminusonehalfH(1), &
+                       uncompress=.true., &
+                       filename=trim(filename//'SminusonehalfH.bin'), &
+                       binary=binary)
+              else
+                  call bigpoly_write_matrix_binary(tmb%linmat%smat(1), &
+                       SminusonehalfH(1), &
+                       trim(filename//'SminusonehalfH.bmtx'), comm)
+              end if
           end if
 
           if (write_sparse) then
-              call write_sparse_matrix(sparse_format, iproc, nproc, bigdft_mpi%mpi_comm, &
-                   tmb%linmat%smat(1), SminusonehalfH(1), filename//'SminusonehalfH_sparse')
+              if (.not. has_ntpoly) then
+                  call write_sparse_matrix(sparse_format, iproc, nproc, &
+                       bigdft_mpi%mpi_comm, tmb%linmat%smat(1), &
+                       SminusonehalfH(1), filename//'SminusonehalfH_sparse', &
+                       write_matmul)
+              else
+                  call bigpoly_write_matrix_mtx(tmb%linmat%smat(1), &
+                       SminusonehalfH(1), &
+                       trim(filename//'SminusonehalfH_sparse.mtx'), comm)
+              end if
           end if
+
           call deallocate_matrices(SminusonehalfH(1))
       end if
 

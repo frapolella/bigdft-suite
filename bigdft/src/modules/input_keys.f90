@@ -120,13 +120,14 @@ module module_input_keys
      integer :: extra_states, order_taylor, mixing_after_inputguess
      !> linear scaling: maximal error of the Taylor approximations to calculate the inverse of the overlap matrix
      real(kind=8) :: max_inversion_error
-     real(kind=8) :: cdft_lag_mult_init !< Initial value for lagrange multiplier
-     real(kind=8) :: cdft_conv_crit     !< Convergence threshold for cdft charge
-     integer :: cdft_nit     !< Number of iterations for loop over Vc in CDFT calculation
+     real(kind=8) :: cdft_lag_mult !< Initial value for lagrange multiplier
      integer,dimension(2) :: cdft_orb !< which orbital (if any) for CDFT constraint
      integer,dimension(2) :: cdft_spin !< which spin for CDFT constraint
-     integer :: cdft_type !< which type of excitation for CDFT
+     integer :: constraint_type !< which type of excitation for CDFT
+     real(kind=8) :: cdft_add_w_guess !< How much of W to add to K for input guess
      logical :: calculate_onsite_overlap
+     logical :: output_multipole_matrices !< Output multipole matrices alongside the support function matrices
+     logical :: output_matmul !< Output sparse matmul file
      integer :: output_mat_format     !< Output Matrices format
      integer :: output_coeff_format   !< Output Coefficients format
      integer :: output_fragments   !< Output fragments/full system/both
@@ -135,11 +136,6 @@ module module_input_keys
      integer :: charge_multipoles !< Calculate the multipoles expansion coefficients of the charge density (0:no, >0:yes)
      logical :: check_multipoles !< Check the atomic multipoles by computing the total dipole moment.
      integer :: kernel_restart_mode !< How to generate the kernel in a restart calculation
-     !integer :: pexsi_npoles !< number of poles used by PEXSI
-     !real(kind=8) :: pexsi_mumin, pexsi_mumax, pexsi_mu !< minimal, maximal and first chemical potential for PEXSI
-     !real(kind=8) :: pexsi_temperature, pexsi_tol_charge !< temperature and tolerance on the number of electrons used by PEXSI
-     !real(kind=8) :: pexsi_DeltaE ! An upper bound for the spectral radius of S^-1H for PEXSI
-     !integer :: pexsi_np_sym_fact !< number of prcos used for the symbolic factorization used by PEXSI
      real(kind=8) :: kernel_restart_noise !< How much noise to add when restarting kernel (or coefficients) in a restart calculation
      logical :: plot_locreg_grids
      integer,dimension(2) :: calculate_FOE_eigenvalues !< First and last eigenvalue to be calculated using the FOE procedure
@@ -201,6 +197,7 @@ module module_input_keys
      integer :: verbosity            !< Verbosity of the output file
      logical :: multipole_preserving !< Preserve multipole for ionic charge (integrated isf)
      integer :: mp_isf               !< Interpolating scaling function order for multipole preserving
+     character(len=100) :: local_potential_filename
 
      !> DFT basic parameters.
      integer :: ixc         !< XC functional Id
@@ -291,7 +288,6 @@ module module_input_keys
      integer :: ngroups_kptv
      integer, dimension(:), pointer :: nkptsv_group
      real(gp), dimension(:,:), pointer :: kptv
-     character(len=100) :: band_structure_filename
 
      ! Orbitals and input occupation.
      integer :: gen_norb, gen_norbu, gen_norbd
@@ -402,6 +398,7 @@ module module_input_keys
      type(linearInputParameters) :: lin    !< Linear scaling data
      type(fragmentInputParameters) :: frag !< Fragment data
      logical :: store_index                !< (LS) Store indices of the sparse matrices or recalculate them
+     logical :: store_overlap_matrices     !< (LS) Store matrices relating to powers of the overlap matrix or recalculate them
      integer :: check_sumrho               !< (LS) Perform a check of sumrho (no check, light check or full check)
      integer :: check_overlap              !< (LS) Perform a check of the overlap calculation
      logical :: experimental_mode          !< (LS) Activate the experimental mode
@@ -475,6 +472,9 @@ module module_input_keys
 
      !> Plot the potential along axes through this point
      integer,dimension(3) :: plot_pot_axes
+
+     !> Calculate forces
+     logical :: calculate_forces
 
   end type input_variables
 
@@ -643,6 +643,7 @@ contains
     use PStypes, only: SETUP_VARIABLES,VERBOSITY
     use vdwcorrection, only: vdwcorrection_warnings
     use at_domain, only: domain_geocode
+    use bigpoly, only: set_bigpoly_parameters, has_ntpoly
     implicit none
     !Arguments
     type(input_variables), intent(out) :: in
@@ -659,13 +660,12 @@ contains
 
     integer, parameter :: pawlcutd = 10, pawlmix = 10, pawnphi = 13, pawntheta = 12, pawxcdev = 1
     integer, parameter :: usepotzero = 0
-    integer :: nsym,unt, xclevel, iat, mpsang, i, n
+    integer :: unt, i, n
     real(gp) :: rloc, projr, rlocmin
     real(gp), dimension(2) :: cfrmults
     !real(gp) :: gsqcut_shp
     !type(external_potential_descriptors) :: ep
     !integer :: impl, l
-    type(xc_info) :: xc
     logical :: free,positions
     character(len=20) :: key
 
@@ -711,6 +711,9 @@ contains
 
     !copy the CheSS dictionary
     call dict_copy(src=dict // CHESS, dest=in%chess_dict)
+    if (has_ntpoly) then
+       call set_bigpoly_parameters(in%chess_dict // NTPOLY)
+    end if
 
     ! Add missing pseudo information.
     projr = dict // PERF_VARIABLES // PROJRAD
@@ -1044,7 +1047,7 @@ contains
     implicit none
     type(dictionary), pointer :: dict,dict_minimal
     !local variables
-    type(dictionary), pointer :: as_is,nested,dict_ps_min,dict_chess_min,tmp,tmpdft,tmppos
+    type(dictionary), pointer :: as_is,nested,dict_ps_min,dict_chess_min,tmp
     character(max_field_length) :: meth
     real(gp) :: dtmax_, betax_
     logical :: free,dftvar
@@ -1199,7 +1202,7 @@ contains
        call yaml_map(POSINP,sourcefile)
     else
        call yaml_mapping_open(POSINP)
-       call input_file_dump(tmp, useronly=userOnly_,msg='Atomic positions (by default bohr units)')
+       call input_file_dump(tmp, useronly=userOnly_,msg='Atomic positions (by default angstroem units)')
        call yaml_mapping_close()
     end if
     nullify(tmp)
@@ -1393,18 +1396,20 @@ contains
     integer, intent(in) :: iscf
     type(f_enumerator), intent(out) :: scf_mode
 
-    !insert the method of mixing
-    scf_mode=f_enumerator('METHOD',modulo(iscf,10),null())
-    !set the enumerator methd
-    if (iscf < 10) then
-       call f_enum_attr(scf_mode,POT_MIX_ENUM)
-    else
-       call f_enum_attr(scf_mode,DEN_MIX_ENUM)
-    end if
     !put the startmix if the mixing has to be done
     if (iscf >  SCF_KIND_DIRECT_MINIMIZATION) then
+       !insert the method of mixing
+       scf_mode=f_enumerator('METHOD',modulo(iscf,10),null())
+       !set the enumerator methd
+       if (iscf < 10) then
+          call f_enum_attr(scf_mode,POT_MIX_ENUM)
+       else
+          call f_enum_attr(scf_mode,DEN_MIX_ENUM)
+       end if
        call f_enum_attr(scf_mode,RSPACE_MIX_ENUM)
        call f_enum_attr(scf_mode,MIX_ENUM)
+    else
+       scf_mode=f_enumerator('METHOD',iscf,null())
     end if
   end subroutine set_scf_mode
 
@@ -1555,23 +1560,23 @@ contains
   end subroutine inputpsiid_set_policy
 
 
-  subroutine set_output_wf(profile,output_wf)
-    implicit none
-    integer, intent(in) :: profile
-    type(f_enumerator), intent(out) :: output_wf
-
-    select case(profile)
-    case(WF_FORMAT_NONE)
-       output_wf=ENUM_EMPTY
-    case(WF_FORMAT_PLAIN)
-       output_wf=ENUM_TEXT
-    case(WF_FORMAT_BINARY)
-       output_wf=ENUM_BINARY
-    case(WF_FORMAT_ETSF)
-       output_wf=ENUM_ETSF
-    end select
-
-  end subroutine set_output_wf
+!!$  subroutine set_output_wf(profile,output_wf)
+!!$    implicit none
+!!$    integer, intent(in) :: profile
+!!$    type(f_enumerator), intent(out) :: output_wf
+!!$
+!!$    select case(profile)
+!!$    case(WF_FORMAT_NONE)
+!!$       output_wf=ENUM_EMPTY
+!!$    case(WF_FORMAT_PLAIN)
+!!$       output_wf=ENUM_TEXT
+!!$    case(WF_FORMAT_BINARY)
+!!$       output_wf=ENUM_BINARY
+!!$    case(WF_FORMAT_ETSF)
+!!$       output_wf=ENUM_ETSF
+!!$    end select
+!!$
+!!$  end subroutine set_output_wf
 
 
   subroutine set_output_wf_from_text(profile,output_wf)
@@ -1792,6 +1797,8 @@ contains
        case (INPUTPSIID)
           ipos=val
           call set_inputpsiid(ipos,in%inputPsiId)
+       case (LPOTENTIAL)
+          in%local_potential_filename = val
        case (PROJECTION)
           str=val
           select case(trim(str))
@@ -1939,6 +1946,8 @@ contains
           end if
        case (STORE_INDEX)
           in%store_index = val
+       case (STORE_OVERLAP_MATRICES)
+          in%store_overlap_matrices = val
        !!case (PDSYEV_BLOCKSIZE)
        !!   !block size for pdsyev/pdsygv, pdgemm (negative -> sequential)
        !!   in%lin%blocksize_pdsyev = val
@@ -2034,6 +2043,9 @@ contains
        case (FOE_GAP)
           ! linear scaling: Use the FOE method to calculate the HOMO-LUMO gap at the end
           in%foe_gap = val
+       case (CALCULATE_FORCES)
+          ! whether or not to calculate the forces
+          in%calculate_forces = val
        case DEFAULT
           if (bigdft_mpi%iproc==0) &
                call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
@@ -2241,6 +2253,10 @@ contains
           in%lin%output_mat_format = val
        case (OUTPUT_COEFF)
           in%lin%output_coeff_format = val
+       case (OUTPUT_MULTIPOLE_MATRICES)
+          in%lin%output_multipole_matrices = val
+       case (OUTPUT_MATMUL)
+          in%lin%output_matmul = val
        case (OUTPUT_FRAGMENTS)
           in%lin%output_fragments = val
        case (KERNEL_RESTART_MODE)
@@ -2251,18 +2267,16 @@ contains
           in%lin%frag_num_neighbours = val
        case (FRAG_NEIGHBOUR_CUTOFF)
           in%lin%frag_neighbour_cutoff = val
-       case (CDFT_LAG_MULT_INIT)
-          in%lin%cdft_lag_mult_init = val
-       case (CDFT_CONV_CRIT)
-          in%lin%cdft_conv_crit = val
-       case (CDFT_NIT)
-          in%lin%cdft_nit = val
+       case (CDFT_LAG_MULT)
+          in%lin%cdft_lag_mult = val
        case (CDFT_ORBITAL)
           in%lin%cdft_orb(1:2) = val
        case (CDFT_SPIN)
           in%lin%cdft_spin(1:2) = val
-       case (CDFT_TYPE)
-          in%lin%cdft_type = val
+       case (CONSTRAINT_TYPE)
+          in%lin%constraint_type = val
+       case (CDFT_ADD_W_GUESS)
+          in%lin%cdft_add_w_guess = val
        case (CALC_DIPOLE)
           in%lin%calc_dipole = val
        case (CALC_QUADRUPOLE)
@@ -2382,8 +2396,8 @@ contains
              in%lin%kernel_mode = KERNELMODE_DIAG
           case('FOE')
              in%lin%kernel_mode = KERNELMODE_FOE
-          case('PEXSI')
-             in%lin%kernel_mode = KERNELMODE_PEXSI
+          case('NTPOLY')
+             in%lin%kernel_mode = KERNELMODE_NTPOLY
           end select
        case (MIXING_METHOD)
           dummy_char = val
@@ -2409,83 +2423,10 @@ contains
           in%lin%delta_pnrm = val
        case (DIAG_START)
           in%lin%diag_start = val
-       !!case (PEXSI_NPOLES)
-       !!   in%lin%pexsi_npoles = val
-       !!case (PEXSI_MUMIN)
-       !!   in%lin%pexsi_mumin = val
-       !!case (PEXSI_MUMAX)
-       !!   in%lin%pexsi_mumax = val
-       !!case (PEXSI_MU)
-       !!   in%lin%pexsi_mu = val
-       !!case (PEXSI_DELTAE)
-       !!   in%lin%pexsi_DeltaE = val
-       !!case (PEXSI_TEMPERATURE)
-       !!   in%lin%pexsi_temperature = val
-       !!case (PEXSI_TOL_CHARGE)
-       !!   in%lin%pexsi_tol_charge = val
-       !!case (PEXSI_NP_SYM_FACT)
-       !!   in%lin%pexsi_np_sym_fact = val
        case DEFAULT
           call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
        end select
        ! the KPT variables ------------------------------------------------------
-    ! The CheSS variables...will be moved later
-    !!case (CHESS)
-    !!   write(*,*) 'trim(dict_key(val)) ',trim(dict_key(val))
-    !!   select case (trim(dict_key(val)))
-    !!   case (EF_INTERPOL_DET)
-    !!      !FOE: if the determinant of the interpolation matrix to find the Fermi energy
-    !!      !is smaller than this value, switch from cubic to linear interpolation.
-    !!      in%lin%ef_interpol_det = val
-    !!   case (EF_INTERPOL_CHARGEDIFF)
-    !!      in%lin%ef_interpol_chargediff = val
-    !!   case (PDSYEV_BLOCKSIZE)
-    !!      !block size for pdsyev/pdsygv, pdgemm (negative -> sequential)
-    !!      in%lin%blocksize_pdsyev = val
-    !!   case (PDGEMM_BLOCKSIZE)
-    !!      in%lin%blocksize_pdgemm = val
-    !!   case (MAXPROC_PDSYEV)
-    !!      !max number of process uses for pdsyev/pdsygv, pdgemm
-    !!      in%lin%nproc_pdsyev = val
-    !!   case (MAXPROC_PDGEMM)
-    !!      in%lin%nproc_pdgemm = val
-    !!   case (EVBOUNDS_NSATUR)
-    !!      ! linear scaling: number of FOE cycles before the eigenvalue bounds are shrinked
-    !!      in%evbounds_nsatur = val
-    !!   case(EVBOUNDSSHRINK_NSATUR)
-    !!      ! linear scaling: maximal number of unsuccessful eigenvalue bounds shrinkings
-    !!      in%evboundsshrink_nsatur = val
-    !!   case (FSCALE_LOWERBOUND)
-    !!      ! linear scaling: lower bound for the error function decay length
-    !!      in%fscale_lowerbound = val
-    !!   case (FSCALE_UPPERBOUND)
-    !!      ! linear scaling: upper bound for the error function decay length
-    !!      in%fscale_upperbound = val
-    !!   case (EVAL_RANGE_FOE)
-    !!      dummy_gp(1:2) = val
-    !!      in%lin%evlow = dummy_gp(1)
-    !!      in%lin%evhigh = dummy_gp(2)
-    !!   case (FSCALE_FOE)
-    !!      in%lin%fscale = val
-    !!   case (PEXSI_NPOLES)
-    !!      in%lin%pexsi_npoles = val
-    !!   case (PEXSI_MUMIN)
-    !!      in%lin%pexsi_mumin = val
-    !!   case (PEXSI_MUMAX)
-    !!      in%lin%pexsi_mumax = val
-    !!   case (PEXSI_MU)
-    !!      in%lin%pexsi_mu = val
-    !!   case (PEXSI_DELTAE)
-    !!      in%lin%pexsi_DeltaE = val
-    !!   case (PEXSI_TEMPERATURE)
-    !!      in%lin%pexsi_temperature = val
-    !!   case (PEXSI_TOL_CHARGE)
-    !!      in%lin%pexsi_tol_charge = val
-    !!   case (PEXSI_NP_SYM_FACT)
-    !!      in%lin%pexsi_np_sym_fact = val
-    !!   case DEFAULT
-    !!      call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
-    !!   end select
     case (KPT_VARIABLES)
     case (LIN_BASIS_PARAMS)
     case (OCCUPATION)
@@ -2645,6 +2586,7 @@ contains
     in%ep = external_potential_descriptors_null()
     nullify(in%multi_pass)
     nullify(in%multi_buf)
+    in%local_potential_filename=''
   END SUBROUTINE default_input_variables
 
 
@@ -2986,8 +2928,8 @@ contains
        end select
     case (KERNELMODE_FOE)
        in%lin%scf_mode = LINEAR_FOE
-    case (KERNELMODE_PEXSI)
-       in%lin%scf_mode = LINEAR_PEXSI
+    case (KERNELMODE_NTPOLY)
+       in%lin%scf_mode = LINEAR_NTPOLY
     case default
        call f_err_throw('wrong value of in%lin%kernel_mode',&
             err_name='BIGDFT_INPUT_VARIABLES_ERROR')
@@ -3159,7 +3101,6 @@ contains
        in%gen_kpt(:, i) = in%gen_kpt(:, i) / alat_(:) * two_pi
     end do
 
-    in%band_structure_filename=''
     lstat = dict // BANDS
     if (lstat) then
        !calculate the number of groups of for the band structure
@@ -3206,9 +3147,8 @@ contains
           in%kptv(:, i) = in%kptv(:, i) / alat_(:) * two_pi
        end do
 
-       if (has_key(dict, BAND_STRUCTURE_FILENAME)) then
-          in%band_structure_filename = dict // BAND_STRUCTURE_FILENAME
-          call f_file_exists(in%band_structure_filename, lstat)
+       if (trim(in%local_potential_filename) /= '') then
+          call f_file_exists(in%local_potential_filename, lstat)
 
           if (lstat) then
              !since a file for the local potential is already given,

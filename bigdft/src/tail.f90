@@ -25,7 +25,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   use compression
   use orbitalbasis
   use psp_projectors
-  use box, only: cell, cell_new
+  use box, only: cell, cell_new, box_iter_validate
   use at_domain
   use numerics, only: onehalf,pi
   implicit none
@@ -56,7 +56,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   type(DFT_PSP_projector_iter) :: psp_it
   type(cell) :: mesh
   type(domain) :: dom
-  logical, dimension(:,:,:), allocatable :: logrid_c,logrid_f
+  logical(f_byte), dimension(:,:,:), allocatable :: logrid_c,logrid_f
   integer, dimension(:,:,:), allocatable :: ibbyz_c,ibbyz_f,ibbxz_c,ibbxz_f,ibbxy_c,ibbxy_f
   real(kind=8), dimension(:,:), allocatable :: wrkallred
   real(kind=8), dimension(:), allocatable, target :: psib,hpsib,psir
@@ -104,6 +104,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   call init_lr(lr,Glr%mesh%dom,0.5*hgrid,nb1,nb2,nb3,&
        Glr%d%nfl1,Glr%d%nfl2,Glr%d%nfl3,Glr%d%nfu1,Glr%d%nfu2,Glr%d%nfu3,&
        .true.,bnds=Glr%bounds)
+  call box_iter_validate(lr%bit)
  
   alatb1=real(nb1,kind=8)*hgrid(1) 
   alatb2=real(nb2,kind=8)*hgrid(1) 
