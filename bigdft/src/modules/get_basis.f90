@@ -1820,19 +1820,19 @@ module get_basis
       !!end if
     
       !experimental
-      if (present(cdft) .and. .false.) then
-         !only correct energy not gradient for now
-         !can give tmb%orbs twice as ksorbs is only used for recalculating the kernel
-         !stop 'MAKE SURE THAT calculate_kernel_and_energy IS CALLED APPRORIATELY:'
-         call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),cdft%weight_matrix, &
-              tmb%linmat%kernel_,cdft%weight_matrix_,trkw,tmb%coeff, &
-              tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%norbu, tmb%orbs%norb, tmb%orbs%occup, .false.)
+      !!if (present(cdft) .and. .false.) then
+      !!   !only correct energy not gradient for now
+      !!   !can give tmb%orbs twice as ksorbs is only used for recalculating the kernel
+      !!   !stop 'MAKE SURE THAT calculate_kernel_and_energy IS CALLED APPRORIATELY:'
+      !!   call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),cdft%weight_matrix, &
+      !!        tmb%linmat%kernel_,cdft%weight_matrix_,trkw,tmb%coeff, &
+      !!        tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%norbu, tmb%orbs%norb, tmb%orbs%occup, .false.)
 
-         !cdft%charge is always constant (as is lagmult in this loop) so could in theory be ignored as in optimize_coeffs
-         trH = trH + cdft%lag_mult*(trkw - cdft%charge)
-         if (iproc==0) print*,'trH,trH+V(trkw-N),V(trkw-N)',trH-cdft%lag_mult*(trkw - cdft%charge),&
-              trH,cdft%lag_mult*(trkw - cdft%charge)
-       end if
+      !!   !cdft%charge is always constant (as is lagmult in this loop) so could in theory be ignored as in optimize_coeffs
+      !!   trH = trH + cdft%lag_mult*(trkw - cdft%charge)
+      !!   if (iproc==0) print*,'trH,trH+V(trkw-N),V(trkw-N)',trH-cdft%lag_mult*(trkw - cdft%charge),&
+      !!        trH,cdft%lag_mult*(trkw - cdft%charge)
+      !!end if
     
     
     

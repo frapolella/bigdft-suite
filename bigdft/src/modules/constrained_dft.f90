@@ -23,12 +23,10 @@ module constrained_dft
      type(sparse_matrix) :: weight_matrix ! matrix elements of the weight function between tmbs
      type(matrices) :: weight_matrix_ ! matrix elements of the weight function between tmbs
      integer :: ndim_dens ! the dimension of the weight function
-     real(gp) :: charge ! defines the value of the charge which is to be constrained
      real(gp) :: lag_mult ! the Lagrange multiplier used to enforce the constraint
      character(len=100) :: method
      integer, dimension(2) :: ifrag_charged ! make it allocatable eventually to allow for more charged fragments and spin
      integer :: nfrag_charged
-     integer :: nit ! number of iterations for loop over V_c - eventually we might always want to make this 1
      real(kind=8),dimension(:),pointer :: psit_c, psit_f ! ground state SFs
   end type cdft_data
 
@@ -41,10 +39,8 @@ contains
     use sparsematrix_base, only: sparse_matrix_null, matrices_null
     implicit none
     type(cdft_data), intent(out) :: cdft
-    cdft%charge=0
     cdft%lag_mult=0.0_gp
     cdft%ndim_dens=0
-    cdft%nit=0
     nullify(cdft%weight_function)
     !call nullify_sparse_matrix(cdft%weight_matrix)
     cdft%weight_matrix = sparse_matrix_null()
@@ -91,14 +87,14 @@ contains
 
   end subroutine cdft_data_allocate
 
-  subroutine cdft_data_init(cdft,input_frag,ndimrho,transfer_int,cdft_lag_mult_init,nit)
+  subroutine cdft_data_init(cdft,input_frag,ndimrho,transfer_int,cdft_lag_mult)
    use fragment_base, only: fragmentInputParameters
     implicit none
     type(cdft_data), intent(inout) :: cdft
     type(fragmentInputParameters), intent(in) :: input_frag
-    integer, intent(in) :: ndimrho, nit
+    integer, intent(in) :: ndimrho
     logical, intent(in) :: transfer_int
-    real(kind=8), intent(in) :: cdft_lag_mult_init
+    real(kind=8), intent(in) :: cdft_lag_mult
 
     integer :: ifrag, icharged
 
@@ -152,24 +148,14 @@ contains
        end if
     end if
 
-    cdft%charge=input_frag%charge(cdft%ifrag_charged(1))
+    !cdft%charge=input_frag%charge(cdft%ifrag_charged(1))
 
     cdft%ndim_dens=ndimrho ! either size of fragment psi (add to fragment structure?), or size of entire simulation cell
 
-    cdft%lag_mult=cdft_lag_mult_init
-    !!take input value but fix sign
-    !if (cdft%charge<0) then
-    !   !cdft%lag_mult=-0.05_gp ! pick some sensible initial value here
-    !   cdft%lag_mult=-abs(cdft_lag_mult_init)
-    !else
-    !  !cdft%lag_mult=0.05_gp ! pick some sensible initial value here
-    !   cdft%lag_mult=abs(cdft_lag_mult_init)
-    !end if
+    cdft%lag_mult=cdft_lag_mult
 
     cdft%method='lowdin'
     !cdft%method='fragment_density'
-
-    cdft%nit=nit
 
   end subroutine cdft_data_init
 
