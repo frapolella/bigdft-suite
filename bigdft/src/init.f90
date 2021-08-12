@@ -1012,7 +1012,7 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
   integer :: order_taylor, FOE_restart !, info_basis_functions
   real(wp), dimension(:,:,:), pointer :: mom_vec_fake
   real(gp) :: max_shift !, fnrm
-  real(gp), dimension(:), pointer :: in_frag_charge
+  !real(gp), dimension(:), pointer :: in_frag_charge
   real(kind=8),dimension(:),allocatable :: psi_old, tmparr
   type(matrices) :: ovrlp_old
   !real(kind=8),dimension(:,:,:),allocatable :: ovrlp_full
@@ -1214,49 +1214,49 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
 
 
      call nullify_cdft_data(cdft)
-     nullify(in_frag_charge)
+     !nullify(in_frag_charge)
      if (input%lin%constrained_dft) then
         call cdft_data_init(cdft,input%frag,KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d,&
-             input%lin%calc_transfer_integrals,input%lin%cdft_lag_mult_init,input%lin%cdft_nit)
-        if (input%lin%calc_transfer_integrals) then
-           in_frag_charge=f_malloc_ptr(input%frag%nfrag,id='in_frag_charge')
-           call vcopy(input%frag%nfrag,input%frag%charge(1),1,in_frag_charge(1),1)
-           ! assume all other fragments neutral, use total system charge to get correct charge for the other fragment
-           in_frag_charge(cdft%ifrag_charged(2))=input%qcharge - in_frag_charge(cdft%ifrag_charged(1))
-           ! want the difference in number of electrons here, rather than explicitly the charge
-           ! actually need this to be more general - perhaps change constraint to be charge rather than number of electrons
-           cdft%charge=ref_frags(input%frag%frag_index(cdft%ifrag_charged(1)))%nelec-in_frag_charge(cdft%ifrag_charged(1))&
-                -(ref_frags(input%frag%frag_index(cdft%ifrag_charged(2)))%nelec-in_frag_charge(cdft%ifrag_charged(2)))
-           !DEBUG
-           if (iproc==0) then
-              print*,'???????????????????????????????????????????????????????'
-              print*,'ifrag_charged1&2,in_frag_charge1&2,qcharge,cdft%charge',cdft%ifrag_charged(1:2),&
-              in_frag_charge(cdft%ifrag_charged(1)),in_frag_charge(cdft%ifrag_charged(2)),input%qcharge,cdft%charge
-              print*,'??',ref_frags(input%frag%frag_index(cdft%ifrag_charged(1)))%nelec,in_frag_charge(cdft%ifrag_charged(1)),&
-                              ref_frags(input%frag%frag_index(cdft%ifrag_charged(2)))%nelec,in_frag_charge(cdft%ifrag_charged(2))
-              print*,'???????????????????????????????????????????????????????'
-           end if
-           !END DEBUG
-        else
-           in_frag_charge=>input%frag%charge
-        end if
-     else
-        in_frag_charge=>input%frag%charge
+             input%lin%calc_transfer_integrals,input%lin%cdft_lag_mult)
+        !if (input%lin%calc_transfer_integrals) then
+        !   in_frag_charge=f_malloc_ptr(input%frag%nfrag,id='in_frag_charge')
+        !   call vcopy(input%frag%nfrag,input%frag%charge(1),1,in_frag_charge(1),1)
+        !   ! assume all other fragments neutral, use total system charge to get correct charge for the other fragment
+        !   in_frag_charge(cdft%ifrag_charged(2))=input%qcharge - in_frag_charge(cdft%ifrag_charged(1))
+        !   ! want the difference in number of electrons here, rather than explicitly the charge
+        !   ! actually need this to be more general - perhaps change constraint to be charge rather than number of electrons
+        !   cdft%charge=ref_frags(input%frag%frag_index(cdft%ifrag_charged(1)))%nelec-in_frag_charge(cdft%ifrag_charged(1))&
+        !        -(ref_frags(input%frag%frag_index(cdft%ifrag_charged(2)))%nelec-in_frag_charge(cdft%ifrag_charged(2)))
+        !   !DEBUG
+        !   if (iproc==0) then
+        !      print*,'???????????????????????????????????????????????????????'
+        !      print*,'ifrag_charged1&2,in_frag_charge1&2,qcharge,cdft%charge',cdft%ifrag_charged(1:2),&
+        !      in_frag_charge(cdft%ifrag_charged(1)),in_frag_charge(cdft%ifrag_charged(2)),input%qcharge,cdft%charge
+        !      print*,'??',ref_frags(input%frag%frag_index(cdft%ifrag_charged(1)))%nelec,in_frag_charge(cdft%ifrag_charged(1)),&
+        !                      ref_frags(input%frag%frag_index(cdft%ifrag_charged(2)))%nelec,in_frag_charge(cdft%ifrag_charged(2))
+        !      print*,'???????????????????????????????????????????????????????'
+        !   end if
+        !   !END DEBUG
+        !else
+        !   in_frag_charge=>input%frag%charge
+        !end if
+     !else
+     !   in_frag_charge=>input%frag%charge
      end if
 
      ! we have to copy the coeffs from the fragment structure to the tmb structure and reconstruct each 'mini' kernel
      ! this is overkill as we are recalculating the kernel anyway - fix at some point
      ! or just put into fragment structure to save recalculating for CDFT
      !PROB JUST KEEP PREVIOUS COEFFS?
-     if (input%lin%fragment_calculation) then
-     !   call fragment_coeffs_to_kernel(iproc,input,in_frag_charge,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
-     !        nstates_max,input%lin%constrained_dft)
-        if (input%lin%calc_transfer_integrals.and.input%lin%constrained_dft) then
-           call f_free_ptr(in_frag_charge)
-        else
-           nullify(in_frag_charge)
-        end if
-     end if
+     !if (input%lin%fragment_calculation) then
+     !!   call fragment_coeffs_to_kernel(iproc,input,in_frag_charge,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
+     !!        nstates_max,input%lin%constrained_dft)
+     !   if (input%lin%calc_transfer_integrals.and.input%lin%constrained_dft) then
+     !      call f_free_ptr(in_frag_charge)
+     !   else
+     !      nullify(in_frag_charge)
+     !   end if
+     !end if
 
           ! Update the kernel
   if (input%lin%scf_mode/=LINEAR_FOE) then
@@ -1481,15 +1481,15 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
      call timing(iproc,'constraineddft','ON')
      if (input%lin%constrained_dft) then
         call cdft_data_allocate(cdft,tmb%linmat%smat(2),tmb%collcom)
-        if (trim(cdft%method)=='fragment_density') then ! fragment density approach
-           if (input%lin%calc_transfer_integrals) stop 'Must use Lowdin for CDFT transfer integral calculations for now'
-           if (input%lin%diag_start) stop 'Diag at start probably not working for fragment_density'
-           cdft%weight_function=f_malloc_ptr(cdft%ndim_dens,id='cdft%weight_function')
-           call calculate_weight_function(input,ref_frags,cdft,&
-                KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d,denspot%rhov,tmb,at,rxyz,denspot)
-           call calculate_weight_matrix_using_density(iproc,nproc,cdft,tmb,at,input,GPU,denspot)
-           call f_free_ptr(cdft%weight_function)
-        else if (trim(cdft%method)=='lowdin') then ! direct weight matrix approach
+        !!if (trim(cdft%method)=='fragment_density') then ! fragment density approach
+        !!   if (input%lin%calc_transfer_integrals) stop 'Must use Lowdin for CDFT transfer integral calculations for now'
+        !!   if (input%lin%diag_start) stop 'Diag at start probably not working for fragment_density'
+        !!   cdft%weight_function=f_malloc_ptr(cdft%ndim_dens,id='cdft%weight_function')
+        !!   call calculate_weight_function(input,ref_frags,cdft,&
+        !!        KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d,denspot%rhov,tmb,at,rxyz,denspot)
+        !!   call calculate_weight_matrix_using_density(iproc,nproc,cdft,tmb,at,input,GPU,denspot)
+        !!   call f_free_ptr(cdft%weight_function)
+        if (trim(cdft%method)=='lowdin') then ! direct weight matrix approach
            call calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,.false.,input%lin%order_taylor,& 
                 .true.,.false.)
            ! debug
@@ -2439,9 +2439,9 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   real(wp), allocatable, dimension(:) :: norm
   !wvl+PAW objects
   type(DFT_PSP_projectors) :: nl
-  logical :: overlap_calculated, perx,pery,perz, rho_negative
+  logical :: overlap_calculated, perx,pery,perz, rho_negative, diag_or_diag_smear
   real(gp) :: displ!,tx,ty,tz,mindist
-  real(gp), dimension(:), pointer :: in_frag_charge
+  !real(gp), dimension(:), pointer :: in_frag_charge
   integer :: infoCoeff, iorb, nstates_max, order_taylor, scf_mode
   integer, dimension(:), allocatable :: npspcode
   real(gp), dimension(:,:,:), allocatable :: coeff_tmp
@@ -3071,34 +3071,34 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
 
      ! CDFT: need to do this here to correct fragment charges in case of constrained transfer integral calculation
      call nullify_cdft_data(cdft)
-     nullify(in_frag_charge)
+     !nullify(in_frag_charge)
      if (in%lin%constrained_dft) then
         call cdft_data_init(cdft,in%frag,KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d,&
-             in%lin%calc_transfer_integrals,in%lin%cdft_lag_mult_init,in%lin%cdft_nit)
-        if (in%lin%calc_transfer_integrals) then
-           in_frag_charge=f_malloc_ptr(in%frag%nfrag,id='in_frag_charge')
-           call vcopy(in%frag%nfrag,in%frag%charge(1),1,in_frag_charge(1),1)
-           ! assume all other fragments neutral, use total system charge to get correct charge for the other fragment
-           in_frag_charge(cdft%ifrag_charged(2))=in%qcharge - in_frag_charge(cdft%ifrag_charged(1))
-           ! want the difference in number of electrons here, rather than explicitly the charge
-           ! actually need this to be more general - perhaps change constraint to be charge rather than number of electrons
-           cdft%charge=ref_frags(in%frag%frag_index(cdft%ifrag_charged(1)))%nelec-in_frag_charge(cdft%ifrag_charged(1))&
-                -(ref_frags(in%frag%frag_index(cdft%ifrag_charged(2)))%nelec-in_frag_charge(cdft%ifrag_charged(2)))
-           !DEBUG
-           !if (iproc==0) then
-           !   print*,'???????????????????????????????????????????????????????'
-           !   print*,'ifrag_charged1&2,in_frag_charge1&2,qcharge,cdft%charge',cdft%ifrag_charged(1:2),&
-           !   in_frag_charge(cdft%ifrag_charged(1)),in_frag_charge(cdft%ifrag_charged(2)),in%qcharge,cdft%charge
-           !   print*,'??',ref_frags(in%frag%frag_index(cdft%ifrag_charged(1)))%nelec,in_frag_charge(cdft%ifrag_charged(1)),&
-           !                   ref_frags(in%frag%frag_index(cdft%ifrag_charged(2)))%nelec,in_frag_charge(cdft%ifrag_charged(2))
-           !   print*,'???????????????????????????????????????????????????????'
-           !end if
-           !END DEBUG
-        else
-           in_frag_charge=>in%frag%charge
-        end if
-     else
-        in_frag_charge=>in%frag%charge
+             in%lin%calc_transfer_integrals,in%lin%cdft_lag_mult)
+        !if (in%lin%calc_transfer_integrals) then
+        !   in_frag_charge=f_malloc_ptr(in%frag%nfrag,id='in_frag_charge')
+        !   call vcopy(in%frag%nfrag,in%frag%charge(1),1,in_frag_charge(1),1)
+        !   ! assume all other fragments neutral, use total system charge to get correct charge for the other fragment
+        !   in_frag_charge(cdft%ifrag_charged(2))=in%qcharge - in_frag_charge(cdft%ifrag_charged(1))
+        !   ! want the difference in number of electrons here, rather than explicitly the charge
+        !   ! actually need this to be more general - perhaps change constraint to be charge rather than number of electrons
+        !   cdft%charge=ref_frags(in%frag%frag_index(cdft%ifrag_charged(1)))%nelec-in_frag_charge(cdft%ifrag_charged(1))&
+        !        -(ref_frags(in%frag%frag_index(cdft%ifrag_charged(2)))%nelec-in_frag_charge(cdft%ifrag_charged(2)))
+        !   !DEBUG
+        !   !if (iproc==0) then
+        !   !   print*,'???????????????????????????????????????????????????????'
+        !   !   print*,'ifrag_charged1&2,in_frag_charge1&2,qcharge,cdft%charge',cdft%ifrag_charged(1:2),&
+        !   !   in_frag_charge(cdft%ifrag_charged(1)),in_frag_charge(cdft%ifrag_charged(2)),in%qcharge,cdft%charge
+        !   !   print*,'??',ref_frags(in%frag%frag_index(cdft%ifrag_charged(1)))%nelec,in_frag_charge(cdft%ifrag_charged(1)),&
+        !   !                   ref_frags(in%frag%frag_index(cdft%ifrag_charged(2)))%nelec,in_frag_charge(cdft%ifrag_charged(2))
+        !   !   print*,'???????????????????????????????????????????????????????'
+        !   !end if
+        !   !END DEBUG
+        !else
+        !   in_frag_charge=>in%frag%charge
+        !end if
+     !else
+     !   in_frag_charge=>in%frag%charge
      end if
 
      ! we have to copy the coeffs from the fragment structure to the tmb structure and reconstruct each 'mini' kernel
@@ -3198,13 +3198,16 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         !currently equivalent to diagonal kernel - all these options need tidying/stabilizing
         !atomic weight option needs figuring out - put in with kernel? just use coeffs for coeffs (and random? -> switch this to kernel too, just need to purify)
         !ADD a check somewhere that diag and kernel only work for FOE
-        if (in%lin%fragment_calculation .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL) then
-           if (in%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL) then
-              call fragment_kernels_to_kernel(iproc,nproc,in,in_frag_charge,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
-                   in%lin%constrained_dft,in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL,max_nbasis_env,&
+        if (in%lin%fragment_calculation .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL .or. &
+               in%lin%kernel_restart_mode==LIN_RESTART_SMEAR) then
+           if (in%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL .or. &
+               in%lin%kernel_restart_mode==LIN_RESTART_SMEAR) then
+              diag_or_diag_smear = (in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL .or. in%lin%kernel_restart_mode==LIN_RESTART_SMEAR)
+              call fragment_kernels_to_kernel(iproc,nproc,in,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
+                   in%lin%constrained_dft,diag_or_diag_smear,in%lin%kernel_restart_mode==LIN_RESTART_SMEAR,max_nbasis_env,&
                    frag_env_mapping,in%lin%kernel_restart_noise)
            else
-              call fragment_coeffs_to_kernel(iproc,in,in_frag_charge,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
+              call fragment_coeffs_to_kernel(iproc,in,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
                    nstates_max,in%lin%constrained_dft,in%lin%kernel_restart_mode,in%lin%kernel_restart_noise)
            end if
 
@@ -3225,15 +3228,16 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
            !call f_free_ptr(tmb%linmat%kernel_%matrix)
            !! end debug
 
-           if (in%lin%calc_transfer_integrals.and.in%lin%constrained_dft) then
-              call f_free_ptr(in_frag_charge)
-           else
-              nullify(in_frag_charge)
-           end if
+           !if (in%lin%calc_transfer_integrals.and.in%lin%constrained_dft) then
+           !   call f_free_ptr(in_frag_charge)
+           !else
+           !   nullify(in_frag_charge)
+           !end if
         else
            ! in this case we're currently not using the diagonal guess
            ! not sure how often it will be useful but should fix this
-           if (in%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL) then
+           if (in%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL .or. & 
+                  in%lin%kernel_restart_mode==LIN_RESTART_SMEAR) then
               ! for now assuming reading was from file in dense format
               tmb%linmat%kernel_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(3),&
                   iaction=DENSE_FULL,id='tmb%linmat%kernel_%matrix')
@@ -3289,7 +3293,8 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      ! use nstates_max - tmb%orbs%occup set in fragment_coeffs_to_kernel
      tmb%can_use_transposed=.false.
      if ((in%lin%diag_start .and. &
-          (in%lin%kernel_restart_mode/=LIN_RESTART_KERNEL .and. in%lin%kernel_restart_mode/=LIN_RESTART_DIAG_KERNEL)) &
+          (in%lin%kernel_restart_mode/=LIN_RESTART_KERNEL .and. in%lin%kernel_restart_mode/=LIN_RESTART_DIAG_KERNEL .or. &
+              in%lin%kernel_restart_mode/=LIN_RESTART_SMEAR)) &
           .or. (in%lin%fragment_calculation .and. in%lin%kernel_restart_mode==LIN_RESTART_TMB_WEIGHT)) then
         ! not worrying about this case as not currently used anyway
         !call reconstruct_kernel(iproc, nproc, in%lin%order_taylor, tmb%orthpar%blocksize_pdsyev, &
@@ -3318,8 +3323,9 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
            tmb%orbs%occup(iorb)=Kswfn%orbs%occup(iorb)
         end do
      else
-        if (in%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL &
-                .or. in%lin%kernel_restart_mode==LIN_RESTART_AO_COEFF .or. in%lin%kernel_restart_mode==LIN_RESTART_FULL_KERNEL) then
+        if (in%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL .or. &
+                 in%lin%kernel_restart_mode==LIN_RESTART_SMEAR .or.&
+                 in%lin%kernel_restart_mode==LIN_RESTART_AO_COEFF .or. in%lin%kernel_restart_mode==LIN_RESTART_FULL_KERNEL) then
            ! purify kernel? - need to do more testing but doesn't seem to be particularly beneficial
            if (.false.) then
               ! Commented as false anyway... Needed since purify_kernel has been moved to the unused directory
@@ -3401,15 +3407,15 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      call timing(iproc,'constraineddft','ON')
      if (in%lin%constrained_dft) then
         call cdft_data_allocate(cdft,tmb%linmat%smat(2),tmb%collcom)
-        if (trim(cdft%method)=='fragment_density') then ! fragment density approach
-           if (in%lin%calc_transfer_integrals) stop 'Must use Lowdin for CDFT transfer integral calculations for now'
-           if (in%lin%diag_start) stop 'Diag at start probably not working for fragment_density'
-           cdft%weight_function=f_malloc_ptr(cdft%ndim_dens,id='cdft%weight_function')
-           call calculate_weight_function(in,ref_frags,cdft,&
-                KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d,denspot%rhov,tmb,atoms,rxyz,denspot)
-           call calculate_weight_matrix_using_density(iproc,nproc,cdft,tmb,atoms,in,GPU,denspot)
-           call f_free_ptr(cdft%weight_function)
-        else if (trim(cdft%method)=='lowdin') then ! direct weight matrix approach
+        !if (trim(cdft%method)=='fragment_density') then ! fragment density approach
+        !   if (in%lin%calc_transfer_integrals) stop 'Must use Lowdin for CDFT transfer integral calculations for now'
+        !   if (in%lin%diag_start) stop 'Diag at start probably not working for fragment_density'
+        !   cdft%weight_function=f_malloc_ptr(cdft%ndim_dens,id='cdft%weight_function')
+        !   call calculate_weight_function(in,ref_frags,cdft,&
+        !        KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d,denspot%rhov,tmb,atoms,rxyz,denspot)
+        !   call calculate_weight_matrix_using_density(iproc,nproc,cdft,tmb,atoms,in,GPU,denspot)
+        !   call f_free_ptr(cdft%weight_function)
+        if (trim(cdft%method)=='lowdin') then ! direct weight matrix approach
            call calculate_weight_matrix_lowdin_wrapper(cdft,tmb,in,ref_frags,overlap_calculated.eqv..false.,&
                 in%lin%order_taylor,.true.,.false.)
            ! debug

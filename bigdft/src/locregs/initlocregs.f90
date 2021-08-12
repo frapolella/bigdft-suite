@@ -63,8 +63,19 @@ subroutine determine_boxbounds_sphere(gperx, gpery, gperz, n1glob, n2glob, n3glo
   ixmin=nl1glob+n1glob
   iymin=nl2glob+n2glob
   izmin=nl3glob+n3glob
-
   cut=locrad**2
+
+  !lr408: not sure this is the safest approach, but if locrad is larger than some value, then just take the glr instead
+  if (locrad > 50.0) then
+     ixmin=0
+     iymin=0
+     izmin=0
+     ixmax=nl1glob+n1glob
+     iymax=nl2glob+n2glob
+     izmax=nl3glob+n3glob
+     return
+  end if
+
   n1p1=n1glob+1
   np=n1p1*(n2glob+1)
   !$omp parallel default(none) &

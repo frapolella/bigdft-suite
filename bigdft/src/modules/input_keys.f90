@@ -120,12 +120,10 @@ module module_input_keys
      integer :: extra_states, order_taylor, mixing_after_inputguess
      !> linear scaling: maximal error of the Taylor approximations to calculate the inverse of the overlap matrix
      real(kind=8) :: max_inversion_error
-     real(kind=8) :: cdft_lag_mult_init !< Initial value for lagrange multiplier
-     real(kind=8) :: cdft_conv_crit     !< Convergence threshold for cdft charge
-     integer :: cdft_nit     !< Number of iterations for loop over Vc in CDFT calculation
+     real(kind=8) :: cdft_lag_mult !< Initial value for lagrange multiplier
      integer,dimension(2) :: cdft_orb !< which orbital (if any) for CDFT constraint
      integer,dimension(2) :: cdft_spin !< which spin for CDFT constraint
-     integer :: cdft_type !< which type of excitation for CDFT
+     integer :: constraint_type !< which type of excitation for CDFT
      real(kind=8) :: cdft_add_w_guess !< How much of W to add to K for input guess
      logical :: calculate_onsite_overlap
      logical :: output_multipole_matrices !< Output multipole matrices alongside the support function matrices
@@ -2274,18 +2272,14 @@ contains
           in%lin%frag_num_neighbours = val
        case (FRAG_NEIGHBOUR_CUTOFF)
           in%lin%frag_neighbour_cutoff = val
-       case (CDFT_LAG_MULT_INIT)
-          in%lin%cdft_lag_mult_init = val
-       case (CDFT_CONV_CRIT)
-          in%lin%cdft_conv_crit = val
-       case (CDFT_NIT)
-          in%lin%cdft_nit = val
+       case (CDFT_LAG_MULT)
+          in%lin%cdft_lag_mult = val
        case (CDFT_ORBITAL)
           in%lin%cdft_orb(1:2) = val
        case (CDFT_SPIN)
           in%lin%cdft_spin(1:2) = val
-       case (CDFT_TYPE)
-          in%lin%cdft_type = val
+       case (CONSTRAINT_TYPE)
+          in%lin%constraint_type = val
        case (CDFT_ADD_W_GUESS)
           in%lin%cdft_add_w_guess = val
        case (CALC_DIPOLE)

@@ -12,12 +12,14 @@
  perf:
    adjust_kernel_iterations: No
    correction_co_contra: No
-   coeff_weight_analysis: Yes
+   coeff_weight_analysis: No
+   FOE_restart: 1
  lin_general:
    nit: [0, 1]
    rpnrm_cv: [1.0E-009, 5.0E-010]
    conf_damping: 0.5
-   kernel_restart_mode: coeff
+   kernel_restart_mode: diag
+   cdft_lag_mult: -0.4
  lin_basis:
    nit: [4, 1]
    idsx: 0
@@ -27,11 +29,10 @@
    nstep: 6
    nit: [6, 30]
    idsx_coeff: [5, 0]
-   alphamix: 0.5
+   alphamix: 0.3
    gnrm_cv_coeff: [5.0E-003, 1.0E-003]
    rpnrm_cv: [5.0E-06, 1.0E-07]
-   linear_method: DIRMIN
-   coeff_scaling_factor: 0.1
+   linear_method: FOE
  lin_basis_params:
    O:
      ao_confinement: 5.0E-003
@@ -62,18 +63,4 @@
    properties:
      format: xyz
      source: ohoh
- chess:
-   lapack:
-    
-    
-    
-    
-   foe:
-     ef_interpol_det: 0.10E-19
-    
-    
-    
-    
-    
-    
      fscale: 5.0E-002

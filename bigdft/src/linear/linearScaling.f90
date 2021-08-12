@@ -118,7 +118,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   real(kind=8), dimension(:), pointer :: hpsit_c, hpsit_f
   real(kind=8),dimension(:,:),pointer :: mp_centers
 
-  real(kind=gp) :: ebs, vgrad_old, vgrad, valpha, vold, vgrad2, vold_tmp, conv_crit_TMB, best_charge_diff, cdft_charge_thresh
+  real(kind=gp) :: ebs, valpha, conv_crit_TMB, best_charge_diff
   real(kind=gp) :: eproj, ekin
   real(kind=gp), allocatable, dimension(:,:,:) :: coeff_tmp
   integer :: jorb, cdft_it, nelec, iat, ityp, norder_taylor, ispin, ishift
@@ -300,23 +300,14 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
 
      call timing(iproc,'linscalinit','OF')
      call timing(iproc,'constraineddft','ON')
-     vgrad_old=ebs-cdft%charge
 
-     !!if (iproc==0) write(*,'(a,4(ES16.6e3,2x))') 'N, Tr(KW), Tr(KW)-N, V*(Tr(KW)-N)',&
-     !!     cdft%charge,ebs,vgrad_old,cdft%lag_mult*vgrad_old
      if (iproc==0) then
          call yaml_mapping_open('CDFT infos')
-         call yaml_map('N',cdft%charge,fmt='(es16.6e3)')
          call yaml_map('Tr(KW)',ebs,fmt='(es16.6e3)')
-         call yaml_map('Tr(KW)-N',vgrad_old,fmt='(es16.6e3)')
-         call yaml_map('V*(Tr(KW)-N)',cdft%lag_mult*vgrad_old,fmt='(es16.6e3)')
          call yaml_mapping_close()
      end if
-     vgrad_old=abs(vgrad_old)
      valpha=0.5_gp
-     !best_charge_diff=vgrad_old
      coeff_tmp=f_malloc((/tmb%orbs%norbu,KSwfn%orbs%norbu,input%nspin/),id='coeff_tmp')
-     cdft_charge_thresh=input%lin%cdft_conv_crit
      call timing(iproc,'constraineddft','OF')
      call timing(iproc,'linscalinit','ON')
   end if
@@ -1102,7 +1093,8 @@ end if
   if (input%coeff_weight_analysis .and. input%lin%fragment_calculation) then ! .and. input%frag%nfrag>1) then
      ! unless we already did a diagonalization, the coeffs will probably be nonsensical in this case, so print a warning
      ! maybe just don't do it in this case?  or do for the whole kernel and not just coeffs?
-     if (input%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or.  input%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL) then
+     if (input%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or.  input%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL &
+        .or. input%lin%kernel_restart_mode==LIN_RESTART_SMEAR) then
         if (iproc==0) call yaml_warning('Output of coeff weight analysis might be nonsensical when restarting from kernel')
      end if
      call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/0,0/), cdft)
@@ -1659,25 +1651,18 @@ end if
                  ! Set the DIIS for the constrained
                  call DIIS_set(30,valpha,1,1,vdiis)
                  call vcopy(KSwfn%orbs%norbu*tmb%orbs%norbu*input%nspin,tmb%coeff(1,1,1),1,coeff_tmp(1,1,1),1)
-                 vold=cdft%lag_mult
 
 
                  ! The self consistency cycle. Here we try to get a self consistent density/potential with the fixed basis.
-                 cdft_loop : do cdft_it=1,cdft%nit
-                    call get_coeff(iproc,nproc,input%lin%scf_mode,KSwfn%orbs,at,rxyz,denspot,GPU,&
-                         infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,&
-                         invert_overlap_matrix,calculate_pspandkin,update_phi,&
-                         calculate_ham,input%lin%extra_states,itout,it_scc,cdft_it,norder_taylor,input%lin%max_inversion_error,&
-                         input%calculate_KS_residue,input%calculate_gap,energs_work,remove_coupling_terms,input%lin%coeff_factor,&
-                         input%tel, input%occopt, .false., input%store_overlap_matrices, &
-                         convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder,cdft, &
-                         hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
-                    call get_lagrange_mult(cdft_it,vgrad)
-                    ! CDFT: exit when W is converged wrt both V and rho
-                    if (abs(vgrad) < cdft_charge_thresh .or. target_function==TARGET_FUNCTION_IS_TRACE) then
-                       exit
-                    end if
-                 end do cdft_loop
+                 call get_coeff(iproc,nproc,input%lin%scf_mode,KSwfn%orbs,at,rxyz,denspot,GPU,&
+                      infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,&
+                      invert_overlap_matrix,calculate_pspandkin,update_phi,&
+                      calculate_ham,input%lin%extra_states,itout,it_scc,cdft_it,norder_taylor,input%lin%max_inversion_error,&
+                      input%calculate_KS_residue,input%calculate_gap,energs_work,remove_coupling_terms,input%lin%coeff_factor,&
+                      input%tel, input%occopt, .false., input%store_overlap_matrices, &
+                      convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder,cdft, &
+                      hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
+                 call print_cdft_info()
                  !SM: Why gather and then deallocate? So I commented it....
                  !call gather_matrix_from_taskgroups_inplace(iproc, nproc, bigdft_mpi%mpi_comm, tmb%linmat%smat(2), weight_matrix_)
                  call deallocate_matrices(weight_matrix_)
@@ -1713,24 +1698,17 @@ end if
                  ! Set the DIIS for the constrained
                  call DIIS_set(30,valpha,1,1,vdiis)
                  call vcopy(KSwfn%orbs%norbu*tmb%orbs%norbu*input%nspin,tmb%coeff(1,1,1),1,coeff_tmp(1,1,1),1)
-                 vold=cdft%lag_mult
 
                  ! The self consistency cycle. Here we try to get a self consistent density/potential with the fixed basis.
-                 cdft_loop1 : do cdft_it=1,cdft%nit
-                    call get_coeff(iproc,nproc,input%lin%scf_mode,KSwfn%orbs,at,rxyz,denspot,GPU,&
-                         infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,&
-                         invert_overlap_matrix,calculate_pspandkin,update_phi,&
-                         calculate_ham,input%lin%extra_states,itout,it_scc,cdft_it,norder_taylor,input%lin%max_inversion_error,&
-                         input%calculate_KS_residue,input%calculate_gap,energs_work,remove_coupling_terms,input%lin%coeff_factor,&
-                         input%tel, input%occopt, .false., input%store_overlap_matrices, &
-                         convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder,cdft, &
-                         hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
-                    call get_lagrange_mult(cdft_it,vgrad)
-                    ! CDFT: exit when W is converged wrt both V and rho
-                    if (abs(vgrad) < cdft_charge_thresh .or. target_function==TARGET_FUNCTION_IS_TRACE) then
-                       exit
-                    end if
-                 end do cdft_loop1
+                 call get_coeff(iproc,nproc,input%lin%scf_mode,KSwfn%orbs,at,rxyz,denspot,GPU,&
+                      infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,&
+                      invert_overlap_matrix,calculate_pspandkin,update_phi,&
+                      calculate_ham,input%lin%extra_states,itout,it_scc,cdft_it,norder_taylor,input%lin%max_inversion_error,&
+                      input%calculate_KS_residue,input%calculate_gap,energs_work,remove_coupling_terms,input%lin%coeff_factor,&
+                      input%tel, input%occopt, .false., input%store_overlap_matrices, &
+                      convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder,cdft, &
+                      hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
+                 call print_cdft_info()
                  !SM: Why gather and then deallocate? So I commented it....
                  !call gather_matrix_from_taskgroups_inplace(iproc, nproc, bigdft_mpi%mpi_comm, tmb%linmat%smat(2), weight_matrix_)
                  call deallocate_matrices(weight_matrix_)
@@ -2517,104 +2495,24 @@ end if
     end subroutine intermediate_forces
 
 
-
-    subroutine get_lagrange_mult(cdft_it, vgrad)
+    ! LR: removed gradient calculation for Vc, kept only the printing of relevant CDFT information
+    subroutine print_cdft_info()
        implicit none
 
-       ! Calling arguments
-       integer, intent(in) :: cdft_it
-       real(kind=gp), intent(out) :: vgrad
+       call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
+            tmb%linmat%kernel_,weight_matrix_,&
+            ebs,tmb%coeff,KSwfn%orbs%norbp, KSwfn%orbs%isorb, KSwfn%orbs%norbu, KSwfn%orbs%norb, KSwfn%orbs%occup,.false.)
 
-      ! local arguments
-      integer, dimension(1) :: iproc_arr, ncomp
+       if (iproc==0) then
+          call yaml_sequence_open('CDFT',flow=.true.)
+          call yaml_map('itc',cdft_it)
+          call yaml_map('Tr(KW)',ebs,fmt='(es14.4)')
+          call yaml_map('Vc',cdft%lag_mult,fmt='(es12.2)')
+          call yaml_map('energy',energy,fmt='(es14.4)')
+          call yaml_sequence_close()
+       end if
 
-
-         ! CDFT: Calculate gradient of V=Tr[Kw]-Nc
-         call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
-              tmb%linmat%kernel_,weight_matrix_,&
-              ebs,tmb%coeff,KSwfn%orbs%norbp, KSwfn%orbs%isorb, KSwfn%orbs%norbu, KSwfn%orbs%norb, KSwfn%orbs%occup,.false.)
-         vgrad=ebs-cdft%charge
-
-         ! CDFT: update V (maximizing E wrt V)
-         ! CDFT: we updated the kernel in get_coeff so 1st deriv of W wrt V becomes Tr[Kw]-Nc as in CONQUEST
-         ! CDFT: 2nd deriv more problematic?
-         ! CDFT: use simplest possible scheme for now
-
-         !if (iproc==0) write(*,*) ''
-         !if (iproc==0) write(*,'(a,I4,2x,6(ES12.4e2,2x),2(ES16.6e2,2x))') &
-         !     'itc, N, Tr(KW), Tr(KW)-N, V*(Tr(KW)-N), V, Vold, EBS, energy',&
-         !     cdft_it,cdft%charge,ebs,vgrad,cdft%lag_mult*vgrad,cdft%lag_mult,vold,energs%ebs,energy
-         if (iproc==0) then
-            call yaml_sequence_open('CDFT',flow=.true.)
-            call yaml_map('itc',cdft_it)
-            call yaml_map('N',cdft%charge,fmt='(es12.2)')
-            call yaml_map('Tr(KW)',ebs,fmt='(es14.4)')
-            !call yaml_map('Tr(KW)-N',vgrad)
-            call yaml_map('Vc',cdft%lag_mult,fmt='(es12.2)')
-            call yaml_map('energy',energy,fmt='(es14.4)')
-            call yaml_sequence_close()
-         end if
-
-         ! CDFT: exit when W is converged wrt both V and rho
-         if (abs(vgrad) < cdft_charge_thresh .or. target_function==TARGET_FUNCTION_IS_TRACE) then
-            return
-         end if
-
-         call timing(iproc,'constraineddft','ON')
-
-         ! assuming density mixing/no mixing not potential mixing
-         call vcopy(max(KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d,1)*input%nspin, &
-              rhopotOld_out(1), 1, rhopotOld(1), 1)
-
-         call vcopy(max(KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d,1)*input%nspin, &
-              rhopotOld_out(1), 1, denspot%rhov(1), 1)
-         call timing(iproc,'constraineddft','OF')
-
-         call updatePotential(input%nspin,denspot,energs)!%eh,energs%exc,energs%evxc)
-
-         call timing(iproc,'constraineddft','ON')
-         ! reset coeffs as well
-         call vcopy(KSwfn%orbs%norbu*tmb%orbs%norbu*input%nspin,coeff_tmp(1,1,1),1,tmb%coeff(1,1,1),1)
-
-         if (.false.) then ! diis
-            vdiis%mids=mod(vdiis%ids,vdiis%idsx)+1
-            vdiis%ids=vdiis%ids+1
-            vold=cdft%lag_mult
-            iproc_arr(1)=0
-            ncomp(1)=1
-            call diis_opt(0,1,1,0,1,iproc_arr,ncomp,1,&
-               cdft%lag_mult,-vgrad,vdiis)
-            !call diis_opt(iproc,nproc,1,0,1,(/iproc/),(/1/),1,&
-            !   cdft%lag_mult,-vgrad,vdiis)
-         else if (.false.) then !sd
-            if (abs(vgrad)<abs(vgrad_old)) then
-               valpha=valpha*1.1d0
-            else
-               valpha=valpha*0.6d0
-            end if
-            vold=cdft%lag_mult
-            cdft%lag_mult=cdft%lag_mult+valpha*vgrad
-         else if (cdft_it==1) then !first step newton
-            vold=cdft%lag_mult
-            !debug:
-            !if (iproc==0) write(*,'(a,I4,2x,6(ES16.6e3,2x))') 'itn, V, Vg',&
-            !     cdft_it,cdft%lag_mult,vgrad
-            cdft%lag_mult=cdft%lag_mult*2.0_gp
-         else ! newton
-            vgrad2=(vgrad-vgrad_old)/(cdft%lag_mult-vold)
-            !debug:
-            !if (iproc==0) write(*,'(a,I4,2x,6(ES16.6e3,2x))') 'itn, V, Vold, Vg, Vgold, Vg2, Vg/Vg2',&
-            !     cdft_it,cdft%lag_mult,vold,vgrad,vgrad_old,vgrad2,vgrad/vgrad2
-            vold_tmp=cdft%lag_mult
-            cdft%lag_mult=vold-vgrad_old/vgrad2
-            vold=vold_tmp
-         end if
-
-         vgrad_old=vgrad
-         call timing(iproc,'constraineddft','OF')
-
-
-    end subroutine get_lagrange_mult
+    end subroutine print_cdft_info
 
 end subroutine linearScaling
 

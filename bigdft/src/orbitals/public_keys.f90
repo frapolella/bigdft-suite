@@ -269,12 +269,10 @@ module public_keys
   character(len=*), parameter :: TAYLOR_ORDER    ='taylor_order'
   character(len=*), parameter :: CALC_DIPOLE     ='calc_dipole'
   character(len=*), parameter :: CALC_QUADRUPOLE ='calc_quadrupole'
-  character(len=*), parameter :: CDFT_LAG_MULT_INIT='cdft_lag_mult_init'
-  character(len=*), parameter :: CDFT_CONV_CRIT  ='cdft_conv_crit'
-  character(len=*), parameter :: CDFT_NIT        ='cdft_nit'
+  character(len=*), parameter :: CDFT_LAG_MULT   ='cdft_lag_mult'
   character(len=*), parameter :: CDFT_ORBITAL    ='cdft_orbital'
   character(len=*), parameter :: CDFT_SPIN       ='cdft_spin'
-  character(len=*), parameter :: CDFT_TYPE       ='cdft_type'
+  character(len=*), parameter :: CONSTRAINT_TYPE ='constraint_type'
   character(len=*), parameter :: CDFT_ADD_W_GUESS ='cdft_add_w_guess'
   character(len=*), parameter :: SUBSPACE_DIAG   ='subspace_diag'
   character(len=*), parameter :: ALPHA_DIIS      ='alpha_diis'
@@ -497,6 +495,7 @@ module public_enums
   integer, parameter, public :: LIN_RESTART_AO_COEFF     = 5  !< Use coefficients/kernel from standard AO input guess
   integer, parameter, public :: LIN_RESTART_FULL_KERNEL  = 6  !< Use kernel from the full system, in the case where both full and fragment kernel is available
   integer, parameter, public :: LIN_RESTART_FULL_COEFF   = 7  !< Use coefficients from the full system, in the case where both full and fragment coefficients are available
+  integer, parameter, public :: LIN_RESTART_SMEAR        = 8  !< Use diagonal kernel but add smearing
 
   !> Variables for fragment output
   integer, parameter, public :: OUTPUT_FRAGMENTS_AND_FULL = 0  !< Output both
