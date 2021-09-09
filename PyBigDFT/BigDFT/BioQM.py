@@ -1479,7 +1479,7 @@ class BioSystem(System):
            colorbar_label(str): label to be associated to the colorbar.
                If None, no colorbar is drawn.
            bond_orders (dict-like): dictionary of the bond orders.
-               Spersedes the systems' bond order if present.
+               Supersedes the systems' bond order if present.
                Not compatible with a view.
            edge_colordict_kw (dict): dictionary of the keyword arguments
                of the edge colors. The same syntax of the `colordict` method

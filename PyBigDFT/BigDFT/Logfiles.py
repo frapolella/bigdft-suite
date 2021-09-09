@@ -343,8 +343,8 @@ class Logfile():
         member = kwargs.get("member")
         label = kwargs.get("label")
         dictionary = kwargs.get("dictionary")
-        if arch is not None:
-            self.archive_path
+        # if arch is not None:
+        #     self.archive_path
         if arch:
             # An archive is detected
             import tarfile
