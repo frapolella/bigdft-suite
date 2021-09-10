@@ -55,12 +55,15 @@ class System(MutableMapping):
 
         other (System): the fragment to compare with
         """
-        ok = True
-        for fr1 in self:
-            ok = ok and self[fr1] == other[fr1]
-            if not ok:
-                break
-        return ok
+        try:
+            if set(list(self)) != set(list(other)):
+                return False
+            for fragid in self:
+                if self[fragid] != other[fragid]:
+                    return False
+        except TypeError:
+            return False
+        return True
 
     @property
     def centroid(self):
