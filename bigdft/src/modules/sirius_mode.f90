@@ -111,7 +111,7 @@ contains
     energy = UNINITIALIZED(energy)
 
     call sirius_context_initialized(sirius_rst%ctx, stat)
-    if (stat) then
+    if (.not. stat) then
        call yaml_warning("SIRIUS context not initialzed.")
        infocode = 1
        return
@@ -123,7 +123,7 @@ contains
     infocode = 0
     call sirius_get_energy(gs, "total", energy)
     ! Forces require Scalapack in Sirius, leave it like that for the moment.
-    call sirius_get_forces(gs, "total", forces)
+    !call sirius_get_forces(gs, "total", forces)
 
     call sirius_free_handler(gs)
   END SUBROUTINE sirius_ground_state
