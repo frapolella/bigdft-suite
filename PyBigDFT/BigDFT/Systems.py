@@ -420,7 +420,7 @@ class System(MutableMapping):
                 if idx >= 0:
                     at.set_force(list(forces[idx].values())[0])
 
-    def compute_matching(self, atlist, shift=None, check_matching=True):
+    def compute_matching(self, atlist, check_matching=True):
         """
         Frequently we are passed a list of atom like objects from which we
         need to extract data and assign it to a system. However, a system
@@ -430,8 +430,6 @@ class System(MutableMapping):
 
         Args:
           atlist (list): a list of atom like objects.
-          shift (list): if the positions in atlist are shifted by some constant
-            vector you can specify that here.
           check_matching (bool): if set to True, this will raise an error
             if we can't match all of the atoms in the system.
 
@@ -444,10 +442,28 @@ class System(MutableMapping):
         from scipy.spatial import KDTree
 
         # Convert everything to pure positions to avoid overhead.
-        poslist = [array(Atom(x).get_position("bohr", cell=self.cell))
-                   for x in atlist]
-        if shift is not None:
-            poslist = [x - array(shift) for x in poslist]
+        lookup = []
+        poslist = []
+        for i, x in enumerate(atlist):
+            lookup.append(i)
+            pos = array(Atom(x).get_position("bohr", cell=self.cell))
+            poslist.append(pos)
+            if self.cell[0, 0] != float("inf"):
+                poslist.append([pos[0] + self.cell[0, 0], pos[1], pos[2]])
+                lookup.append(i)
+                poslist.append([pos[0] - self.cell[0, 0], pos[1], pos[2]])
+                lookup.append(i)
+            if self.cell[1, 1] != float("inf"):
+                poslist.append([pos[0], pos[1] + self.cell[1, 1], pos[2]])
+                lookup.append(i)
+                poslist.append([pos[0], pos[1] - self.cell[1, 1], pos[2]])
+                lookup.append(i)
+            if self.cell[2, 2] != float("inf"):
+                poslist.append([pos[0], pos[1], pos[2] + self.cell[2, 2]])
+                lookup.append(i)
+                poslist.append([pos[0], pos[1], pos[2] - self.cell[2, 2]])
+                lookup.append(i)
+
         tree = KDTree(poslist)
 
         # Seach for the mapping values
@@ -459,7 +475,7 @@ class System(MutableMapping):
                 ndist, nearest = tree.query(atpos)
                 if check_matching and ndist > 0.01:
                     raise ValueError("Unable to match atom" + str(dict(at)))
-                mapping[fragid].append(nearest)
+                mapping[fragid].append(lookup[nearest])
 
         return mapping
 
