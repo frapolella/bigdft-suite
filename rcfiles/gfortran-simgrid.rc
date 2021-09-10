@@ -2,7 +2,7 @@
 #This is a python script which is executed by the build suite 
  
 #Add the condition testing to run tests and includes PyYaml
-conditions.add("testing")
+#conditions.add("testing")
 conditions.add("simulation") #to include simgrid compilation
 #List the module the this rcfile will build
 modules = ['spred',]

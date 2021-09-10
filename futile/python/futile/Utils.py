@@ -195,13 +195,21 @@ def fill_dictionary_in_parallel(nthreads, keys, func, **kwargs):
     Returns:
         dict: the key-> obj dictionary with the obj the return value of func
     """
+    global __rerefunc  # hopefully this name will never be employed
     from multiprocessing import Pool
     import time
     from functools import partial
     refunc = partial(func, **kwargs)
+
+    def __rerefunc(x):
+        return refunc(x)
+
+    if nthreads == 1:
+        return {k: __rerefunc(k) for k in keys}
+
     p = Pool(nthreads)
     start = time.time()
-    res = p.map(refunc, keys)
+    res = p.map(__rerefunc, keys)
     p.close()
     p.join()
     end = time.time()
@@ -309,8 +317,8 @@ def unique_filename(prefix):
     Returns:
         str: filename
     """
-    from uuid import uuid1
-    unique_id = str(uuid1().hex)
+    from uuid import uuid4
+    unique_id = str(uuid4().hex)
     return prefix + unique_id
 
 
@@ -755,14 +763,15 @@ def ensure_dir(file_path):
 
     Returns:
        bool: True if the directory needed to be created,
-           False if it existed already
+           False if it existed already or if an error happened during the
+           creation.
     """
-    import os
-    directory = file_path
-    created = False
-    if not os.path.exists(directory):
-        os.makedirs(directory)
+    from os import mkdir
+    try:
+        mkdir(file_path)
         created = True
+    except FileExistsError:
+        created = False
     return created
 
 

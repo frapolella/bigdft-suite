@@ -5,7 +5,7 @@
 !!    This file is distributed under the terms of the
 !!    GNU General Public License, see ~/COPYING file
 !!    or http://www.gnu.org/copyleft/gpl.txt .
-!!    For the list of contributors, see ~/AUTHORS 
+!!    For the list of contributors, see ~/AUTHORS
 
 
 !> Initialize the objects needed for the computation: basis sets, allocate required space
@@ -36,7 +36,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
   use rhopotential, only: set_cfd_data
   use at_domain, only: domain_geocode
   implicit none
-  integer, intent(in) :: iproc,nproc 
+  integer, intent(in) :: iproc,nproc
   logical, intent(in) :: dry_run, dump
   integer, intent(out) :: input_wf_format, lnpsidim_orbs, lnpsidim_comp
   type(f_enumerator), intent(inout) :: inputpsi
@@ -81,7 +81,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
   !grid spacings of the zone descriptors (not correct, the set is done by system size)
   Lzd=default_lzd()
   !h_input=(/ in%hx, in%hy, in%hz /)
-  !call lzd_set_hgrids(Lzd,h_input) 
+  !call lzd_set_hgrids(Lzd,h_input)
   Lzd%hgrids=(/ in%hx, in%hy, in%hz /) !to be adjusted with the constraints of the box
   ! Create wavefunctions descriptors and allocate them inside the global locreg desc.
   calculate_bounds = .not. (inputpsi .hasattr. 'LINEAR')
@@ -117,7 +117,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
      if (denspot%pkernel%method .hasattr. 'rigid') then
         call epsilon_cavity(atoms,rxyz,denspot%pkernel)
         !allocate cavity, in the case of nonvacuum treatment
-     else if (denspot%pkernel%method /= 'VAC') then 
+     else if (denspot%pkernel%method /= 'VAC') then
           call pkernel_allocate_cavity(denspot%pkernel,&
           vacuum=.not. (denspot%pkernel%method .hasattr. 'sccs'))
 
@@ -143,7 +143,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
   orbs%occup(1:orbs%norb*orbs%nkpts) = in%gen_occup
   if (dump .and. iproc==0) call print_orbitals(orbs, domain_geocode(atoms%astruct%dom))
 
-  ! See if linear scaling should be activated and build the correct Lzd 
+  ! See if linear scaling should be activated and build the correct Lzd
   call check_linear_and_create_Lzd(iproc,nproc,in%linear,Lzd,atoms,orbs,in%nspin,rxyz)
   lzd_lin=default_lzd()
   call nullify_local_zone_descriptors(lzd_lin)
@@ -299,7 +299,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
 
   !allocate communications arrays (allocate it before Projectors because of the definition
   !of iskpts and nkptsp)
-  call orbitals_communicators(iproc,nproc,Lzd%Glr,orbs,comms)  
+  call orbitals_communicators(iproc,nproc,Lzd%Glr,orbs,comms)
   !if (inputpsi == INPUT_PSI_LINEAR_AO .or. inputpsi == INPUT_PSI_DISK_LINEAR &
   !.or. inputpsi == INPUT_PSI_MEMORY_LINEAR) then
   if ((inputpsi .hasattr. 'LINEAR') .and. .not. dry_run) then
@@ -453,7 +453,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
            .or. present_onwhichatom_old .and. .not.present_inwhichlocreg_old) then
            call f_err_throw('inwhichlocreg_old and onwhichatom_old should be present at the same time', &
            & err_name='BIGDFT_INPUT_VARIABLES_ERROR')
-           !stop 
+           !stop
        end if
        if (present_inwhichlocreg_old .and. present_onwhichatom_old) then
            call vcopy(lorbs%norb, onwhichatom_old(1), 1, lorbs%onwhichatom(1), 1)
@@ -467,7 +467,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
                     ii = ii + 1
                     lorbs%inwhichlocreg(iorb)= ii
                  end if
-              end do 
+              end do
            end do
 
            ! LR: not sure if this is the best way to do this but it seems to work...
@@ -825,7 +825,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
        ! for reading for disk this is taken care of automatically
        if (in%lin%fragment_calculation .and. inputpsi /= 'INPUT_PSI_DISK_LINEAR') then
           inwhichlocreg_tmp = f_malloc(lorbs%norb,id='inwhichlocreg_tmp')
-          onwhichatom_tmp = f_malloc(lorbs%norb,id='onwhichatom_tmp') 
+          onwhichatom_tmp = f_malloc(lorbs%norb,id='onwhichatom_tmp')
 
           call vcopy(lorbs%norb,lorbs%inwhichlocreg(1),1,inwhichlocreg_tmp(1),1)
           call vcopy(lorbs%norb,lorbs%onwhichatom(1),1,onwhichatom_tmp(1),1)
@@ -885,7 +885,7 @@ subroutine system_initKernels(verb, iproc, nproc, geocode, in, denspot)
 
   integer, parameter :: ndegree_ip = 16
 
-! deactivate GPU in all cases for this kernel  
+! deactivate GPU in all cases for this kernel
   if (pkernel_seq_is_needed(in,denspot)) &
        call dict_set(in%PS_dict//'setup'//'accel','No')
   denspot%pkernel=pkernel_init(iproc,nproc,in%PS_dict,&
@@ -902,7 +902,7 @@ subroutine system_initKernels(verb, iproc, nproc, geocode, in, denspot)
      denspot%pkernelseq=pkernel_init(0,1,in%PS_dict_seq,&
           !geocode,denspot%dpbox%mesh%ndims,denspot%dpbox%mesh%hgrids)
           denspot%dpbox%mesh%dom,denspot%dpbox%mesh%ndims,denspot%dpbox%mesh%hgrids)
-  else 
+  else
      denspot%pkernelseq = denspot%pkernel
   end if
 
@@ -923,7 +923,7 @@ subroutine system_createKernels(in,denspot, verb)
   else !reassociate it after initialization
      denspot%pkernelseq = denspot%pkernel
   end if
-     
+
 
 END SUBROUTINE system_createKernels
 
@@ -1078,7 +1078,7 @@ subroutine check_accuracy_4d(n01,n02,n03,i,r1,r2)
   integer :: i1,i2,i3,j,i1_max,i2_max,i3_max,jj,unt
   real(kind=8) :: max_val,fact
   character(len=20) :: str
-  
+
   re=f_malloc([3,n01,n02,n03],id='re')
 
       max_val = 0.d0
@@ -1231,9 +1231,9 @@ subroutine calculate_rhocore(at,rxyz,dpbox,rhocore)
         exit
      end if
   end do chk_nlcc
-  
+
   if (.not. donlcc) then
-     !No NLCC needed, nullify the pointer 
+     !No NLCC needed, nullify the pointer
      nullify(rhocore)
      return
   end if
@@ -1245,7 +1245,7 @@ subroutine calculate_rhocore(at,rxyz,dpbox,rhocore)
   do ityp = 1, at%astruct%ntypes
      if (at%npspcode(ityp) == PSPCODE_PAW) then
         !  Create mesh_core object
-        !  since core_mesh_size can be bigger than pawrad%mesh_size, 
+        !  since core_mesh_size can be bigger than pawrad%mesh_size,
         call pawrad_init(core_mesh, mesh_size = at%pawtab(ityp)%core_mesh_size, &
              & mesh_type = at%pawrad(ityp)%mesh_type, &
              & rstep = at%pawrad(ityp)%rstep, &
@@ -1280,10 +1280,10 @@ subroutine calculate_rhocore(at,rxyz,dpbox,rhocore)
      do iat = 1, at%astruct%nat
         if (at%astruct%iatype(iat) /= ityp) cycle
 
-        rx=rxyz(1,iat) 
+        rx=rxyz(1,iat)
         ry=rxyz(2,iat)
         rz=rxyz(3,iat)
-        
+
         if (at%npspcode(ityp) == PSPCODE_PAW) then
            call mkcore_paw_iat(bigdft_mpi%iproc,at,ityp,rx,ry,rz,cutoff,&
                 & dpbox%mesh%hgrids(1),dpbox%mesh%hgrids(2),dpbox%mesh%hgrids(3), &
@@ -1356,7 +1356,7 @@ subroutine read_n_orbitals(iproc, qelec_up, qelec_down, norbe, &
      & atoms, qcharge, nspin, mpol, norbsempty)
   use module_atoms, only: atoms_data
   use ao_inguess, only: charge_and_spol
-  use module_defs, only: gp, BIGDFT_INPUT_VARIABLES_ERROR,BIGDFT_RUNTIME_ERROR  
+  use module_defs, only: gp, BIGDFT_INPUT_VARIABLES_ERROR,BIGDFT_RUNTIME_ERROR
   use dictionaries, only: f_err_throw
   use yaml_strings
   use yaml_output, only: yaml_warning, yaml_comment
@@ -1560,19 +1560,19 @@ END SUBROUTINE nlcc_start_position
 !!!     orbs%norb_par(jproc,0)=0 !size 0 nproc-1
 !!!  end do
 !!!
-!!!  !create an array which indicate which processor has a GPU associated 
+!!!  !create an array which indicate which processor has a GPU associated
 !!!  !from the viewpoint of the BLAS routines (deprecated, not used anymore)
 !!!  if (.not. GPUshare) then
 !!!     allocate(GPU_for_orbs(0:nproc-1),stat=i_stat)
 !!!     call memocc(i_stat,GPU_for_orbs,'GPU_for_orbs',subname)
-!!!     
+!!!
 !!!     if (nproc > 1) then
 !!!        call MPI_ALLGATHER(GPUconv,1,MPI_LOGICAL,GPU_for_orbs(0),1,MPI_LOGICAL,&
 !!!             bigdft_mpi%mpi_comm,ierr)
 !!!     else
 !!!        GPU_for_orbs(0)=GPUconv
 !!!     end if
-!!!     
+!!!
 !!!     i_all=-product(shape(GPU_for_orbs))*kind(GPU_for_orbs)
 !!!     deallocate(GPU_for_orbs,stat=i_stat)
 !!!     call memocc(i_stat,i_all,'GPU_for_orbs',subname)
@@ -1674,7 +1674,7 @@ END SUBROUTINE nlcc_start_position
 !!!  call memocc(i_stat,orbs%occup,'orbs%occup',subname)
 !!!  allocate(orbs%spinsgn(orbs%norb*orbs%nkpts+ndebug),stat=i_stat)
 !!!  call memocc(i_stat,orbs%spinsgn,'orbs%spinsgn',subname)
-!!!  orbs%occup(1:orbs%norb*orbs%nkpts)=1.0_gp 
+!!!  orbs%occup(1:orbs%norb*orbs%nkpts)=1.0_gp
 !!!  do ikpt=1,orbs%nkpts
 !!!     do iorb=1,orbs%norbu
 !!!        orbs%spinsgn(iorb+(ikpt-1)*orbs%norb)=1.0_gp
@@ -1751,7 +1751,7 @@ subroutine kpts_to_procs_via_obj(nproc,nkpts,nobj,nobj_par)
 
   !decide the naive number of objects which should go to each processor.
   robjp=real(nobj,gp)*real(nkpts,gp)/real(nproc,gp)
-  !print *,'hereweare',robjp,nobj   
+  !print *,'hereweare',robjp,nobj
   !maximum number of objects which has to go to each processor per k-point
   nobjp_max_kpt=ceiling(modulo(robjp-epsilon(1.0_gp),real(nobj,gp)))
 
@@ -1776,7 +1776,7 @@ subroutine kpts_to_procs_via_obj(nproc,nkpts,nobj,nobj_par)
   !start separating the objects for the repartition which is suggested by rounding_ratio and nprocs_with_floor
   nobj_par(0:nproc-1,1:nkpts)=0
   !integer repartition
-  if (intrep) then 
+  if (intrep) then
      !strategy for the repartition
      if (nproc >= nkpts) then
         !decide in how many processors a single k-point can be partitioned
@@ -1889,14 +1889,14 @@ subroutine components_kpt_distribution(nproc,nkpts,norb,nvctr,norb_par,nvctr_par
      jsproc=UNINITIALIZED(1)
      jeproc=UNINITIALIZED(1)
      find_start: do jproc=0,nproc-1
-        if(norb_par(jproc,ikpt) > 0) then 
+        if(norb_par(jproc,ikpt) > 0) then
            jsproc=jproc
            exit find_start
         end if
      end do find_start
      if (jsproc == UNINITIALIZED(1)) call f_err_throw('ERROR in kpt assignments',err_id=BIGDFT_RUNTIME_ERROR)
      if(norb_par(jsproc,ikpt) /= norb) then
-        strprc=real(norb_par(jsproc,ikpt),gp)/real(norb,gp)     
+        strprc=real(norb_par(jsproc,ikpt),gp)/real(norb,gp)
      else
         strprc=1.0_gp
      end if
@@ -1916,11 +1916,11 @@ subroutine components_kpt_distribution(nproc,nkpts,norb,nvctr,norb_par,nvctr_par
         jeproc=nproc-1
      end if
      if (jeproc /= jsproc) then
-        endprc=real(norb_par(jeproc,ikpt),gp)/real(norb,gp)     
+        endprc=real(norb_par(jeproc,ikpt),gp)/real(norb,gp)
      else
         endprc=0.0_gp
      end if
-     !if the number of processors is bigger than the number of orbitals this means 
+     !if the number of processors is bigger than the number of orbitals this means
      !that strprc and endprc are not correctly evaluated
      !evaluate the percentage on the number of components
      if (jeproc-jsproc+1 > norb) then
@@ -1936,7 +1936,7 @@ subroutine components_kpt_distribution(nproc,nkpts,norb,nvctr,norb_par,nvctr_par
      !start filling the first processor
      ivctr=min(ceiling(strprc*real(nvctr,gp)-epsilon(1.0_gp)),nvctr)
      nvctr_par(jsproc,ikpt)=ivctr!min(ceiling(strprc*real(nvctr,gp)),nvctr)
-     fill_array: do 
+     fill_array: do
         if (ivctr==nvctr) exit fill_array
         icount=icount+1
         kproc=jsproc+modulo(icount,numproc)
@@ -2002,7 +2002,7 @@ subroutine check_kpt_distributions(nproc,nkpts,norb,ncomp,norb_par,ncomp_par,inf
         !count the total number of components
         norbs=norbs+norb_par(jproc,ikpt)
         ncomps=ncomps+ncomp_par(jproc,ikpt)
-        notcompatible=(ncomp_par(jproc,ikpt) == 0 .neqv. norb_par(jproc,ikpt) == 0) 
+        notcompatible=(ncomp_par(jproc,ikpt) == 0 .neqv. norb_par(jproc,ikpt) == 0)
         !check whether there are only 0 orbitals
         if (notcompatible .and. norb_par(jproc,ikpt)==0) then
            !if the processor is the last one then there should not be other k-points on this processors
@@ -2015,7 +2015,7 @@ subroutine check_kpt_distributions(nproc,nkpts,norb,ncomp,norb_par,ncomp_par,inf
            end if
            if ((isproc < jproc .and. jproc < ieproc) .or. couldbe) notcompatible=.false.
         end if
-        if (notcompatible) then     
+        if (notcompatible) then
            if (info == 0) write(*,*)' ERROR: processor ', jproc,' kpt,',ikpt,&
                 'have components and orbital distributions not compatible'
            info=1

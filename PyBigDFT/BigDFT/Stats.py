@@ -451,16 +451,12 @@ class ClusterGrammer():
         return self.req.text
 
 
-def dataframe_linkage(df):
-    """ Linkage matrix of a Dataframe."""
-    from scipy.cluster import hierarchy as hc
-    return hc.linkage(df.values.T, method='average', metric='correlation')
-
-
-def dataframe_dendrogram(df, **kwargs):
+def dataframe_dendrogram(df, method='average', metric='correlation',
+                         optimal_ordering=False, **kwargs):
     """Dendrogram of a clustered dataframe."""
     from scipy.cluster import hierarchy as hc
-    zaverage = dataframe_linkage(df)
+    zaverage = hc.linkage(df.values.T, method=method, metric=metric,
+                          optimal_ordering=optimal_ordering)
     names = list(df.columns)
     hc.dendrogram(zaverage, labels=names, **kwargs)
     return zaverage, names
@@ -503,7 +499,7 @@ def plot_clusters(z, names, t, ax=None):
     ax.set_ylabel('Number of individuals')
     ax.set_xticks(x)
     autolabel(ax, r)
-    return ax
+    return data
 
 
 class CData():

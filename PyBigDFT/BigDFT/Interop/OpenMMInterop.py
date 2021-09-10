@@ -53,7 +53,7 @@ class OMMSystem(System):
 
     def set_forcefields(self, *ff_list):
         """
-        Define a set of force fields that will be used in the
+        Define a set of force fields that will be used in the geometry ops.
 
         Args:
             *ff_list: list of the force fields to be included,
@@ -130,3 +130,161 @@ class OMMSystem(System):
             name = component_name(f)
             energies[name] = en._value * KcalPerKJ
         return energies
+
+
+def omm_system(sys, *ff_list):
+    """ Instantiate a omm system from a system and a force field.
+
+    Args:
+        *ff_list: list of the force fields to be included,
+            in priority order.
+            Use the :func:py:`get_available_ff_names` to identify the
+            available force fields.
+    Returns:
+        OMMSystem: Instance ready to be optimized.
+    """
+    symm = OMMSystem(sys)
+    symm.set_forcefields(*ff_list)
+    symm.set_integrator()
+    return symm
+
+
+def optimize_system(sys, outfile, *forcefields):
+    """Take a BigDFT system and optimize it according to a set of OMM FFs.
+
+    Args:
+        sys (BigDFT.System): the system to optimize.
+        outfile (str): The file to write the optimized system to.
+        *forcefields: sequence of forcefields to be employed in the
+             optimization.
+
+    Returns:
+        The objects returned by the `py:meth:minimizeEnergy` method of OpenMM.
+    """
+    symm = omm_system(sys, *forcefields)
+    obj = symm.optimize(0)
+    symm.write(outfile)
+    return obj
+
+
+def three_point_energies(sys, subs1, subs2, *forcefields):
+    """Calculate three_point_energies of two portion of a system.
+    Args:
+        sys (BigDFT.System): the system to optimize.
+        subs1 (list): list of fragments composing subsystem 1
+        subs2 (list): list of fragments composing subsystem 2
+        *forcefields: sequence of forcefields to be employed in the
+             optimization.
+
+    Returns:
+        collections.namedtuple: tuple of the three energies, eT, e1, e2.
+    """
+    from collections import namedtuple
+    sys1 = omm_system(sys.subsystem(subs1), *forcefields)
+    e1 = sys1.OMMenergy()
+    sys2 = omm_system(sys.subsystem(subs2), *forcefields)
+    e2 = sys2.OMMenergy()
+    sysT = omm_system(sys, *forcefields)
+    eT = sysT.OMMenergy()
+    ThreePoint = namedtuple('ThreePoint', 'eT e1 e2')
+    return ThreePoint(eT, e1, e2)
+
+
+def get_mutation_name(mut, offset=0):
+    """From a usual mutation notation AXXXB get the PDBfixer-compliant tuple.
+
+    Args:
+        mut (str): Mutation written in the AxxxB format.
+        offset (int): offest to be applied to the ``xxx`` format.
+
+    Returns:
+        str: the mutation name.
+    """
+    from Bio.PDB.Polypeptide import one_to_three
+    wt = mut[0]
+    mt = mut[-1]
+    num = int(mut[1:-1]) - offset
+    return '-'.join([one_to_three(wt), str(num), one_to_three(mt)])
+
+
+def _remove_extremal_missing_residues(fixer):
+    chains = list(fixer.topology.chains())
+    keys = list(fixer.missingResidues.keys())
+    for key in keys:
+        chain = chains[key[0]]
+        if key[1] == 0 or key[1] == len(list(chain.residues())):
+            del fixer.missingResidues[key]
+
+
+def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
+                 select_chains=None, remove_extremal_missing_residues=True,
+                 custom_fixing_function=None):
+    """
+    Create a system with the pdbfixer tool.
+
+    Args:
+        pH (float): the pH of the environment. Add missing hydrogens according
+            to this pH if provided.
+        mutations (list): the mutation to be applied to the original structure.
+            should be a list of two-element lists, the first being the list
+            of mutations to be applied to the chain_id, provided by the second.
+        system (BigDFT.System): the system to be fixed.
+        filename (str): the PDB file from which the system has to be read.
+           If system is provided, this arguments indicate the PDB file in which
+           the system is written.
+        pdbid (str): the id of the PDB database.
+        select_chains (list): if provided indicate the chains to be selected.
+            Useful when pdbid is provided.
+        remove_extremal_missing_residues (bool): if True only the internal
+            missing residues are restored.
+        custom_fixing_function (func): a function that has a `BigDFT.System`
+            as an argument and returns the object to be provided.
+    Returns:
+        BigDFT.BioQM.BioSystem: Fixed system, or returned object of
+            `custom_fixing_function` if present.
+    """
+    from pdbfixer import PDBFixer
+    from simtk.openmm.app import PDBFile
+    from BigDFT import IO, BioQM
+    from os.path import isfile
+    from os import remove
+    from futile.Utils import unique_filename
+
+    if system is not None and not isfile(filename):
+        IO.write_pdb(ofile=open(filename, 'w'), system=system)
+    if filename is not None:
+        fixer = PDBFixer(filename=filename)
+    else:
+        fixer = PDBFixer(pdbid=pdbid)
+    if len(mutations) > 0:
+        for muts in mutations:
+            fixer.applyMutations(*muts)
+    if filename is None:
+        numChains = len(list(fixer.topology.chains()))
+        fixer.removeChains([ch for ch in range(numChains)
+                            if ch not in select_chains])
+    fixer.findMissingResidues()
+    if remove_extremal_missing_residues:
+        _remove_extremal_missing_residues(fixer)
+    fixer.findNonstandardResidues()
+    fixer.replaceNonstandardResidues()
+    fixer.findMissingAtoms()
+    fixer.addMissingAtoms()
+    if pH is not None:
+        fixer.addMissingHydrogens(pH)
+    tmpfile = unique_filename(prefix='fixer_output_') + '.pdb'
+    ofile = open(tmpfile, 'w')
+    PDBFile.writeFile(fixer.topology, fixer.positions, ofile)
+    ofile.close()
+    ofile = open(tmpfile, 'r')
+    sys = IO.read_pdb(ofile, include_chain=True, ignore_connectivity=True,
+                      ignore_unit_cell=True)
+    ofile.close()
+    remove(tmpfile)
+
+    if custom_fixing_function is not None:
+        resys = custom_fixing_function(sys)
+    else:
+        resys = BioQM.BioSystem.from_sys(sys)
+
+    return resys

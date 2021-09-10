@@ -649,6 +649,14 @@ class Fragment(MutableSequence):
                     for t2, bo in t2list.items():
                         self.conmat[lookup[t1]][lookup[t2]] = bo
 
+    def rmsd(self, reference):
+        """
+        Calculate the Reduced Mean Square displacement with a reference
+        fragment.
+        """
+        R = RotoTranslation(reference, self)
+        return R.J
+
 
 def _example():
     """Example of using fragments"""

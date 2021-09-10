@@ -490,9 +490,10 @@ class Graph():
             fig, axs = plt.subplots(1, 1, figsize=(18, 12))
 
         # Handle kwargs
-        args = {"node_size": 800,  # "labels": self.labels,
-                "font_size": 10, "font_family": 'serif', "linewidths": 4,
-                "font_weight": 'bold', "alpha": 0.95,
+        args = {  # "node_size": 800,  # "labels": self.labels,
+                  # "font_size": 10, "font_family": 'serif',
+                  # "font_weight": 'bold', "linewidths": 4,
+                "alpha": 0.95,
                 "ax": axs}  # , "edge_color": 'k'}
         args.update(kwargs)
 
@@ -518,8 +519,8 @@ class Graph():
             node_color = 'r' if colors is None else [
                 colors[i] for i in nodes]
             nx.draw_networkx_nodes(self.nw, layout, node_shape=shape,
-                                   node_color=node_color,
-                                   nodelist=nodes, **args)
+                                   node_color=node_color, node_size=800,
+                                   nodelist=nodes, linewidths=4,  **args)
 
         nx.draw_networkx_edges(self.nw, layout,
                                # nodelist=self.target_nodes,
@@ -528,11 +529,6 @@ class Graph():
                                width=_edge_width_function(self.edge_weights),
                                **args)
 
-        # node_color = 'r' if colors is None else [
-        #     colors[i] for i in self.target_nodes]
-        # nx.draw_networkx(self.nw, layout, node_color=node_color,
-        #                  nodelist=self.target_nodes, with_labels=False,
-        #                  **args)
         colorgroups = {}
         for node in self.target_nodes:
             if colors is not None:
@@ -543,11 +539,15 @@ class Graph():
                                                          self.labels[node])
         for col, colorgroup in colorgroups.items():
             nx.draw_networkx_labels(self.nw, layout, labels=colorgroup,
-                                    font_color=col, **args)
+                                    font_color=col, font_size=10,
+                                    font_family='serif', font_weight='bold',
+                                    **args)
 
         if edge_labels is not None:
             nx.draw_networkx_edge_labels(self.nw, layout,
-                                         edge_labels=edge_labels, **args)
+                                         edge_labels=edge_labels, font_size=10,
+                                         font_family='serif',
+                                         font_weight='bold', **args)
         # Add legend for edge widths
         axs.legend(handles=_edge_width_legend(self.bo_cutoff, self.max_weight))
         if colorbar_mappable is not None:
@@ -695,7 +695,7 @@ class BioSystem(System):
        filename (str): a pdb file with fragment information inside
        sys (System): an initial system, useful for a custom refragmentation.
             If present, overrides the association written in the pdbfile.
-            It is user's responibility to ensure coherency of the total
+            It is user's responsibility to ensure coherency of the total
             number of atoms.
         sequence_from_fragments (bool): method to determine the sequences.
             If True, the sequence are determined by the fragment names.
@@ -782,6 +782,30 @@ class BioSystem(System):
             lett == 'None' or lett is None]
         # : quantities of the fragments
         self._fragment_quantities = {}
+
+    @classmethod
+    def from_sys(cls, system, **kwargs):
+        """
+        Create a BioSystem instance from a previously existing system.
+
+        Args:
+            system (System): the system instance.
+            **kwargs: other arguments that have to be passed to the
+             BioSystem instantiation.
+
+        Returns:
+            BioSystem: a System population instance
+        """
+        from futile.Utils import unique_filename
+        from BigDFT import IO
+        from os import remove
+        tmpfile = unique_filename(prefix='fix_') + '.pdb'
+        ofile = open(tmpfile, 'w')
+        IO.write_pdb(ofile=ofile, system=system)
+        ofile.close()
+        loaded = cls(tmpfile, **kwargs)
+        remove(tmpfile)
+        return loaded
 
     def set_archive_name(self, archive):
         """Original archive name.
@@ -1018,8 +1042,8 @@ class BioSystem(System):
         if 'ASE_DFTD3_COMMAND' not in environ:
             environ["ASE_DFTD3_COMMAND"] = join(environ["BIGDFT_ROOT"],
                                                 "dftd3")
-        return DFTD3(xc='pbe', grad=False, damping="bj",
-                     label=unique_filename(prefix='ased3_'))
+        label = unique_filename(prefix='ased3_')
+        return DFTD3(xc='pbe', grad=False, damping="bj", label=label)
 
     @property
     def atomic_bond_orders(self):
@@ -1103,15 +1127,15 @@ class BioSystem(System):
         Returns:
             array-like: list of the distances in the order of fragment_names
         """
-        from BigDFT.Fragments import pairwise_distance
+        # from BigDFT.Fragments import pairwise_distance
         from numpy import array
-
-        distances = []
-        for f in self.fragment_names:
-            distances.append(
-                min([pairwise_distance(self[f], self[g])
-                     for g in target_fragments]))
-        return array(distances)
+        distances = self.distances_from_target(target_fragments)
+        # redist]
+        # for f in self.fragment_names:
+        #     distances.append(
+        #         min([pairwise_distance(self[f], self[g])
+        #              for g in target_fragments]))
+        return array([distances[frag] for frag in self.fragment_names])
 
     def fragment_interaction_and_feedback(self, target, criteria,
                                           environment=None):
@@ -1261,7 +1285,11 @@ class BioSystem(System):
         total = interaction + electrostatic
         if include_dispersion:
             tgt, env = self.extract_target_contact_and_counter_region(name)
-            disps = self.dispersion_interactions(tgt, env, nthreads=nthreads)
+            if len(tgt) > 0 and len(env) > 0:
+                disps = self.dispersion_interactions(tgt, env,
+                                                     nthreads=nthreads)
+            else:
+                disps = {}
             dispersion = [disps.get(f, 0.0) for f in self.fragment_names]
             self.set_fragment_quantities(nm+'dispersion_interactions',
                                          dispersion)
@@ -1322,24 +1350,46 @@ class BioSystem(System):
         return interaction_strengths(self.fragment_names, target_fragments,
                                      getattr(self, ints[criteria]))
 
-    def d3PBE_energy(self, subsystem=None):
+    def d3PBE_energy(self, subsystem=None, erase_d3_files=True):
         """
         Full dispersion energy of the system, or of a subsystem.
 
         Args:
             subsystem (list): fragment to focus on. If absent, the
                 entire system is considered.
+            erase_d3_files (bool): If true remove the d3 files
+                once the calculation is completed.
 
         Returns:
-            float: the d3 PBE energy for the PBE functional, in Hartree
+            float: the d3 PBE energy for the PBE functional, in Hartree.
         """
+        from os import remove
         if subsystem is None:
             sys = self
         else:
             sys = self.subsystem(subsystem)
 
-        energy = sys.ase_potential_energy(self.d3())
+        d3calc = self.d3()
+        energy = sys.ase_potential_energy(d3calc)
+        if erase_d3_files:
+            remove(d3calc.label+'.xyz')
+            remove(d3calc.label+'.out')
         return energy
+
+    def system_target_interaction_investigation(self, target, nthreads,
+                                                **kwargs):
+        """Identify the different interactions of the system with a target.
+
+        Args:
+            target (list): the list of the fragments defining the target.
+            nthreads (int): number of threads to calculate the vdW correction.
+            **kwargs: arguments of `calculate_contact_regions`
+        """
+        self.calculate_contact_regions(target=target, **kwargs)
+        self.calculate_target_interactions(target=target,
+                                           include_dispersion=True,
+                                           nthreads=nthreads,
+                                           name=kwargs.get('name', ''))
 
     def display_sequences(self, axs=None, labeldict=None, boxcount=None,
                           with_fragment_labels=False, remove_letters=None,
@@ -1429,7 +1479,7 @@ class BioSystem(System):
            colorbar_label(str): label to be associated to the colorbar.
                If None, no colorbar is drawn.
            bond_orders (dict-like): dictionary of the bond orders.
-               Spersedes the systems' bond order if present.
+               Supersedes the systems' bond order if present.
                Not compatible with a view.
            edge_colordict_kw (dict): dictionary of the keyword arguments
                of the edge colors. The same syntax of the `colordict` method
@@ -1578,6 +1628,7 @@ class BioSystem(System):
         else:
             new_kw, tt = kw_pop('color_by', None, **kwargs)
             new_kw, tt = kw_pop('field_vals', None, **new_kw)
+            new_kw, tt = kw_pop('colorcode', None, **new_kw)
             fragment_colors = self.colordict(**new_kw)
             cd = {name: (fc, fragment_colors.get(name, 'white'))
                   for name, fc in colord.items()}
@@ -2021,7 +2072,7 @@ def _edge_width_legend(bo_cutoff, max_weight):
         if bov < bo_cutoff or bov > max_weight:
             continue
         lw = _edge_width_function(bov)
-        lb = boval if boval != '1' else '$\geq$1'
+        lb = boval if boval != '1' else r'$\geq$1'
         lg = mlines.Line2D([], [], color='k', linewidth=lw, label=lb)
         allegends.append(lg)
     return allegends

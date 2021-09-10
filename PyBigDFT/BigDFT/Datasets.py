@@ -20,7 +20,7 @@ def name_from_id(id):
     Returns:
        str: name of the run associated to the dictionary ``id``
     """
-    return ','.join(['='.join([k, str(id[k])]) for k in sorted(id)])
+    return ','.join([':'.join([k, str(id[k])]) for k in sorted(id)])
     # keys = list(id.keys())
     # keys.sort()
     # name = ''
@@ -206,6 +206,7 @@ class Dataset(Runner):
            id (dict): dictionary of the retrieved id. Return a list of the runs
                that have the ``id`` argument inside the provided ``id`` in the
                order provided by :py:meth:`append_run`.
+               If absent, then the entire list of runs is returned.
            attribute (str): if present, provide the attribute of each of the
                results instead of the result object
            run_if_not_present (bool): If the run has not yet been performed
@@ -213,8 +214,8 @@ class Dataset(Runner):
 
         Example:
            >>> study=Dataset()
-           >>> study.append_run(id={'cr': 3},input={'dft':{'rmult':[3,8]}})
-           >>> study.append_run(id={'cr': 4},input={'dft':{'rmult':[4,8]}})
+           >>> study.append_run(id={'cr': 3}, input={'dft':{'rmult':[3,8]}})
+           >>> study.append_run(id={'cr': 4}, input={'dft':{'rmult':[4,8]}})
            >>> study.append_run(id={'cr': 3, 'h': 0.5},
            >>>                  input={'dft':{'hgrids': 0.5, 'rmult':[4,8]}})
            >>> #append other runs if needed
@@ -222,19 +223,24 @@ class Dataset(Runner):
            >>> study.run()
            >>> # returns a list of the energies of first and the third result
            >>> # in this example
-           >>> data=study.fetch_results(id={'cr': 3},attribute='energy')
+           >>> data=study.fetch_results(id={'cr': 3}, attribute='energy')
         """
-        names = names_from_id(id)
-        fetch_indices = []
-        selection_to_run = []
-        for irun, name in enumerate(self.names):
-            # add the separator ',' to have the proper value of a key
-            # (to avoid 0.3 in 0.39)
-            if not all([(n in name+',') for n in names]):
-                continue
-            if run_if_not_present and irun not in self.results:
-                selection_to_run.append(irun)
-            fetch_indices.append(irun)
+        if id is None:
+            selection_to_run = list(range(len(self.names)))
+            fetch_indices = selection_to_run
+        else:
+            names = names_from_id(id)
+            fetch_indices = []
+            selection_to_run = []
+            for irun, name in enumerate(self.names):
+                # add the separator ',' to have the proper value of a key
+                # (to avoid 0.3 in 0.39)
+                if not all([(n in name+',') for n in names]):
+                    continue
+                if run_if_not_present and irun not in self.results:
+                    selection_to_run.append(irun)
+                fetch_indices.append(irun)
+
         if len(selection_to_run) > 0:
             self._run_the_calculations(selection=selection_to_run)
 

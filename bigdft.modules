@@ -179,14 +179,20 @@
       <if condition-unset="no_upstream">
          <dep package="libyaml"/>
          <dep package="PyYAML"/>
-      <if condition-set="python">
-        <dep package="pygobject"/>
-      </if>
-      <if condition-set="simulation">
+       </if>
+    <if condition-set="simulation">
+      <if condition-unset="no_upstream">
         <dep package="simgrid-dev"/>
+       </if>
+    </if>
+    <if condition-set="python">
+      <if condition-unset="no_upstream">
+      <dep package="pygobject"/>
       </if>
-      <if condition-set="devdoc">
-        <dep package="sphinx-fortran"/>
+    </if>
+    <if condition-set="devdoc">
+      <if condition-unset="no_upstream">
+      <dep package="sphinx-fortran"/>
       </if>
     </if>
     </dependencies>
@@ -330,7 +336,6 @@
     </branch>
     <cmakeargs value="-DCMAKE_USE_OPENSSL=OFF"/>
   </cmake>
-
   <distutils id="pdbfixer">
     <branch repo="openmm" module="pdbfixer" version="1.6" checkoutdir="pdbfixer" />
     <dependencies>
@@ -375,7 +380,7 @@
             checkoutdir="SPLA"/>
   </cmake>
 
-<cmake id="openmm" use-ninja="no" supports-non-srcdir-builds='no' force-non-srcdir-builds='no'>
+  <cmake id="openmm" use-ninja="no" supports-non-srcdir-builds='no' force-non-srcdir-builds='no'>
     <branch repo="openmm" module="openmm" />
     <dependencies>
       <dep package="doxygen"/>
