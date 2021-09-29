@@ -19,6 +19,7 @@ module module_input_keys
   use multipole_base, only: external_potential_descriptors
   use dynamic_memory
   use fragment_base
+  use constrained_dft
   use chess_base, only: chess_params
   implicit none
 
@@ -120,10 +121,6 @@ module module_input_keys
      integer :: extra_states, order_taylor, mixing_after_inputguess
      !> linear scaling: maximal error of the Taylor approximations to calculate the inverse of the overlap matrix
      real(kind=8) :: max_inversion_error
-     real(kind=8) :: cdft_lag_mult !< Initial value for lagrange multiplier
-     integer,dimension(2) :: cdft_orb !< which orbital (if any) for CDFT constraint
-     integer,dimension(2) :: cdft_spin !< which spin for CDFT constraint
-     integer :: constraint_type !< which type of excitation for CDFT
      real(kind=8) :: cdft_add_w_guess !< How much of W to add to K for input guess
      logical :: calculate_onsite_overlap
      logical :: output_multipole_matrices !< Output multipole matrices alongside the support function matrices
@@ -398,6 +395,7 @@ module module_input_keys
      ! Linear scaling parameters
      type(linearInputParameters) :: lin    !< Linear scaling data
      type(fragmentInputParameters) :: frag !< Fragment data
+     type(cdft_data) :: cdft !< CDFT data
      logical :: store_index                !< (LS) Store indices of the sparse matrices or recalculate them
      logical :: store_overlap_matrices     !< (LS) Store matrices relating to powers of the overlap matrix or recalculate them
      integer :: check_sumrho               !< (LS) Perform a check of sumrho (no check, light check or full check)
@@ -900,14 +898,21 @@ contains
     !then fill also fragment variables
     in%lin%fragment_calculation=FRAG_VARIABLES .in. dict
     in%lin%calc_transfer_integrals=.false.
-    in%lin%constrained_dft=.false.
     if (in%lin%fragment_calculation) then
-       in%lin%constrained_dft=CONSTRAINED_DFT .in. dict // FRAG_VARIABLES
        found = TRANSFER_INTEGRALS .in. dict // FRAG_VARIABLES
        if (found) in%lin%calc_transfer_integrals=dict//FRAG_VARIABLES//TRANSFER_INTEGRALS
        call frag_from_dict(dict//FRAG_VARIABLES,in%frag)
     else
        call default_fragmentInputParameters(in%frag)
+    end if
+
+    in%lin%constrained_dft=.true. !CDFT_VARIABLES .in. dict
+    if (in%lin%constrained_dft) then
+       !call cdft_from_dict(dict//CDFT_VARIABLES,in%cdft)
+       call cdft_from_dict(in%cdft)
+    !else
+    ! TODO
+    !   call default_CDFTInputParameters(in%cdft)
     end if
 
     ! Process the multipoles for the external potential
@@ -1100,7 +1105,7 @@ contains
 
     !create a shortened dictionary which will be associated to the given run
     !call input_minimal(dict,dict_minimal)
-    as_is =>list_new(.item. FRAG_VARIABLES,.item. IG_OCCUPATION, .item. OCCUPATION)
+    as_is =>list_new(.item. FRAG_VARIABLES,.item. IG_OCCUPATION, .item. OCCUPATION, .item. CDFT_VARIABLES)
 
     nat=0
     if (POSINP .in. dict) then
@@ -2272,14 +2277,6 @@ contains
           in%lin%frag_num_neighbours = val
        case (FRAG_NEIGHBOUR_CUTOFF)
           in%lin%frag_neighbour_cutoff = val
-       case (CDFT_LAG_MULT)
-          in%lin%cdft_lag_mult = val
-       case (CDFT_ORBITAL)
-          in%lin%cdft_orb(1:2) = val
-       case (CDFT_SPIN)
-          in%lin%cdft_spin(1:2) = val
-       case (CONSTRAINT_TYPE)
-          in%lin%constraint_type = val
        case (CDFT_ADD_W_GUESS)
           in%lin%cdft_add_w_guess = val
        case (CALC_DIPOLE)
@@ -2437,6 +2434,7 @@ contains
     case (OCCUPATION)
     case (IG_OCCUPATION)
     case (FRAG_VARIABLES)
+    case (CDFT_VARIABLES)
        !case (RUN_NAME_KEY)
     case DEFAULT
     end select
@@ -2587,7 +2585,7 @@ contains
     nullify(in%frag%label)
     nullify(in%frag%dirname)
     nullify(in%frag%frag_index)
-    nullify(in%frag%charge)
+    !nullify(in%frag%charge)
     in%ep = external_potential_descriptors_null()
     nullify(in%multi_pass)
     nullify(in%multi_buf)

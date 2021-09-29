@@ -17,7 +17,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   use module_interfaces, only: write_eigenvalues_data, &
        & write_orbital_density,inputguessconfinement
   use get_basis, only: getLocalizedBasis, allocate_precond_arrays, deallocate_precond_arrays
-  use get_kernel, only: get_coeff, calculate_gap_FOE, coeff_weight_analysis
+  use get_kernel, only: get_coeff, calculate_gap_FOE !, coeff_weight_analysis
   use yaml_output
   use module_fragments
   use constrained_dft
@@ -118,15 +118,16 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   real(kind=8), dimension(:), pointer :: hpsit_c, hpsit_f
   real(kind=8),dimension(:,:),pointer :: mp_centers
 
-  real(kind=gp) :: ebs, valpha, conv_crit_TMB, best_charge_diff
+  real(kind=gp) :: valpha, conv_crit_TMB, best_charge_diff
+  real(kind=gp), dimension(:), allocatable :: ebs
   real(kind=gp) :: eproj, ekin
   real(kind=gp), allocatable, dimension(:,:,:) :: coeff_tmp
-  integer :: jorb, cdft_it, nelec, iat, ityp, norder_taylor, ispin, ishift
+  integer :: jorb, nelec, iat, ityp, norder_taylor, ispin, ishift
   integer :: dmin_diag_it, dmin_diag_freq, ioffset, nl1, nl2, nl3
   logical :: reorder, rho_negative
   logical :: write_fragments, write_full_system
   real(wp), dimension(:,:,:), pointer :: mom_vec_fake
-  type(matrices) :: weight_matrix_
+  type(matrices), dimension(:), pointer :: weight_matrix_
   real(kind=8) :: sign_of_energy_change
   integer :: nit_energyoscillation, ieval_min, ieval_max
   integer(kind=8) :: nsize
@@ -188,7 +189,6 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   ! needs for the application of the Hamlitonian to all orbitals on that process.
   call allocate_p2pComms_buffer(tmb%comgp)
 
-  cdft_it=0
   pnrm=1.d100
   pnrm_out=1.d100
   energyold=0.d0
@@ -272,38 +272,51 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   !!!write(*,*) 'after 2nd check, sums', sum(tmb%linmat%ovrlp_%matrix_compr), sum(tmb%linmat%kernel_%matrix_compr)
 
 
-  ! CDFT: calculate w_ab here given w(r)
+  ! CDFT: calculate w_ab
   ! CDFT: first check that we aren't updating the basis at any point and we don't have any low acc iterations
   if (input%lin%constrained_dft) then
      !if (nit_lowaccuracy>0 .or. input%lin%nItBasis_highaccuracy>1) then
      !   stop 'Basis cannot be updated for now in constrained DFT calculations and no low accuracy is allowed'
      !end if
 
-     weight_matrix_ = matrices_null()
-     !call allocate_matrices(tmb%linmat%smat(2), allocate_full=.false., matname='weight_matrix_', mat=weight_matrix_)
-     weight_matrix_%matrix_compr = sparsematrix_malloc_ptr(tmb%linmat%smat(2), &
-         iaction=SPARSE_TASKGROUP,id='weight_matrix_%matrix_compr')
+     ebs = f_malloc0(cdft%num_constraints, id='ebs')
 
-     weight_matrix_%matrix_compr=cdft%weight_matrix_%matrix_compr
+     if (iproc==0) then
+         call yaml_mapping_open('CDFT infos')
+     end if
 
-     !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
-     !!call extract_taskgroup_inplace(tmb%linmat%smat(2), weight_matrix_)
-     call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
-          tmb%linmat%kernel_,weight_matrix_,&
-          ebs,tmb%coeff, &
-          KSwfn%orbs%norbp, KSwfn%orbs%isorb, KSwfn%orbs%norbu, KSwfn%orbs%norb, KSwfn%orbs%occup, .false.)
-     !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
-     !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(2), weight_matrix_)
+     do i=1,cdft%num_constraints
+        allocate(weight_matrix_(1))
+        weight_matrix_(1) = matrices_null()
+        !call allocate_matrices(tmb%linmat%smat(2), allocate_full=.false., matname='weight_matrix_', mat=weight_matrix_)
+        weight_matrix_(1)%matrix_compr = sparsematrix_malloc_ptr(tmb%linmat%smat(2), &
+            iaction=SPARSE_TASKGROUP,id='weight_matrix_%matrix_compr')
 
-     !tmb%linmat%denskern_large%matrix_compr = tmb%linmat%kernel_%matrix_compr
-     call deallocate_matrices(weight_matrix_)
+         weight_matrix_(1)%matrix_compr=cdft%constraints(i)%weight_matrix_%matrix_compr
+
+         !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
+         !!call extract_taskgroup_inplace(tmb%linmat%smat(2), weight_matrix_)
+         call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
+              tmb%linmat%kernel_,weight_matrix_(1),ebs(i),tmb%coeff, &
+              KSwfn%orbs%norbp, KSwfn%orbs%isorb, KSwfn%orbs%norbu, KSwfn%orbs%norb, KSwfn%orbs%occup,&
+              .false., .false., .false.)
+         !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
+         !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(2), weight_matrix_)
+         if (iproc==0) then
+             call yaml_mapping_open('Constraint'//trim(yaml_toa(i)),flow=.true.)
+             call yaml_map('Tr(KW)',ebs(i),fmt='(es16.6e3)')
+             call yaml_map('Vc',cdft%constraints(i)%lag_mult,fmt='(es12.2)')
+             call yaml_mapping_close()
+         end if
+   
+        call deallocate_matrices(weight_matrix_(1))
+        deallocate(weight_matrix_)
+     end do
 
      call timing(iproc,'linscalinit','OF')
      call timing(iproc,'constraineddft','ON')
 
      if (iproc==0) then
-         call yaml_mapping_open('CDFT infos')
-         call yaml_map('Tr(KW)',ebs,fmt='(es16.6e3)')
          call yaml_mapping_close()
      end if
      valpha=0.5_gp
@@ -448,7 +461,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                 !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
                 call get_coeff(iproc,nproc,input%lin%scf_mode,KSwfn%orbs,at,rxyz,denspot,GPU,&
                      infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,invert_overlap_matrix,.true.,update_phi,&
-                     .true.,input%lin%extra_states,itout,0,0,norder_taylor,input%lin%max_inversion_error,&
+                     .true.,input%lin%extra_states,itout,0,norder_taylor,input%lin%max_inversion_error,&
                      input%calculate_KS_residue,input%calculate_gap,energs_work,.false.,input%lin%coeff_factor,&
                      input%tel, input%occopt, .false., input%store_overlap_matrices, &
                      convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff, &
@@ -635,19 +648,19 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                call yaml_sequence_close()
            end if
 
-           !update weight matrix following basis optimization (could add check to ensure this is really necessary)
-           !make the choice not to recalculate the weight matrix
-           if (input%lin%constrained_dft .and. .false.) then
-              if (trim(cdft%method)=='fragment_density') then ! fragment density approach
-                 if (input%lin%diag_start) stop 'fragment_density not allowed'
-              else if (trim(cdft%method)=='lowdin') then ! direct weight matrix approach
-                 !should already have overlap matrix so no need to recalculate
-                 call calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,.false.,input%lin%order_taylor,&
-                      .false.,.false.)
-              else
-                 stop 'Error invalid method for calculating CDFT weight matrix'
-              end if
-           end if
+           !!!update weight matrix following basis optimization (could add check to ensure this is really necessary)
+           !!!make the choice not to recalculate the weight matrix
+           !!if (input%lin%constrained_dft .and. .false.) then
+           !!   if (trim(cdft%method)=='fragment_density') then ! fragment density approach
+           !!      if (input%lin%diag_start) stop 'fragment_density not allowed'
+           !!   else if (trim(cdft%method)=='lowdin') then ! direct weight matrix approach
+           !!      !should already have overlap matrix so no need to recalculate
+           !!      call calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,.false.,input%lin%order_taylor,&
+           !!           .false.,.false.)
+           !!   else
+           !!      stop 'Error invalid method for calculating CDFT weight matrix'
+           !!   end if
+           !!end if
 
            tmb%can_use_transposed=.false. !since basis functions have changed...
 
@@ -700,24 +713,9 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
 
     if (iproc==0) then
         call yaml_comment('kernel optimization',hfill='=')
-        !call yaml_sequence(advance='no')
-        !if (input%lin%constrained_dft) then
-        !    call yaml_mapping_open('kernel optimization',label=&
-        !         'it_kernel'//trim(adjustl(yaml_toa(itout,fmt='(i3.3)')))//&
-        !         '_'//trim(adjustl(yaml_toa(cdft_it,fmt='(i3.3)'))))
-        !else
-        !    call yaml_mapping_open('kernel optimization',label=&
-        !         'it_kernel'//trim(adjustl(yaml_toa(itout,fmt='(i3.3)'))))
-        !end if
         call yaml_sequence(advance='no')
-        if (input%lin%constrained_dft) then
-            call yaml_sequence_open('kernel optimization',label=&
-                 'it_kernel'//trim(adjustl(yaml_toa(itout,fmt='(i3.3)')))//&
-                 '_'//trim(adjustl(yaml_toa(cdft_it,fmt='(i3.3)'))))
-        else
-            call yaml_sequence_open('kernel optimization',label=&
+        call yaml_sequence_open('kernel optimization',label=&
                  'it_kernel'//trim(adjustl(yaml_toa(itout,fmt='(i3.3)'))))
-        end if
     end if
     ! @NEW: adjust the convergence criterion for the kernel optimization
     ! The better the support functions are converged, the better the kernel sould be converged
@@ -743,12 +741,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
 
     ! Write the final results
     if (iproc==0) then
-        if (input%lin%constrained_dft) then
-            call yaml_sequence(label='final_kernel'//trim(adjustl(yaml_toa(itout,fmt='(i3.3)')))//&
-                 '_'//trim(adjustl(yaml_toa(cdft_it,fmt='(i3.3)'))),advance='no')
-        else
-            call yaml_sequence(label='final_kernel'//trim(adjustl(yaml_toa(itout,fmt='(i3.3)'))),advance='no')
-        end if
+        call yaml_sequence(label='final_kernel'//trim(adjustl(yaml_toa(itout,fmt='(i3.3)'))),advance='no')
         call yaml_mapping_open(flow=.true.)
         call yaml_comment('iter:'//yaml_toa(it_scc,fmt='(i6)'),hfill='-')
         call printSummary()
@@ -809,6 +802,8 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
 
   end do outerLoop
 
+
+  if (input%lin%constrained_dft) call f_free(ebs)
 
   if (nit_lowaccuracy+nit_highaccuracy>0) call deallocate_work_arrays()
 
@@ -983,7 +978,7 @@ end if
           !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
           call get_coeff(iproc,nproc,LINEAR_MIXDENS_SIMPLE,KSwfn%orbs,at,rxyz,denspot,GPU,&
               infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,update_phi,.true.,.true.,.false.,&
-              .true.,input%lin%extra_states,itout,0,0,norder_taylor,input%lin%max_inversion_error,&
+              .true.,input%lin%extra_states,itout,0,norder_taylor,input%lin%max_inversion_error,&
               input%calculate_KS_residue,input%calculate_gap,energs_work,update_kernel,input%lin%coeff_factor, &
               input%tel, input%occopt, .true., input%store_overlap_matrices)
           !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
@@ -1091,19 +1086,20 @@ end if
 
   ! only do if explicitly activated, but still check for fragment calculation
   if (input%coeff_weight_analysis .and. input%lin%fragment_calculation) then ! .and. input%frag%nfrag>1) then
-     ! unless we already did a diagonalization, the coeffs will probably be nonsensical in this case, so print a warning
-     ! maybe just don't do it in this case?  or do for the whole kernel and not just coeffs?
-     if (input%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or.  input%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL &
-        .or. input%lin%kernel_restart_mode==LIN_RESTART_SMEAR) then
-        if (iproc==0) call yaml_warning('Output of coeff weight analysis might be nonsensical when restarting from kernel')
-     end if
-     call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/0,0/), cdft)
-     if (input%lin%cdft_orb(1) /= 0) then
-        call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/input%lin%cdft_orb(1),0/), cdft)
-        if (input%lin%calc_transfer_integrals) then
-           call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/input%lin%cdft_orb(2),0/), cdft)
-        end if
-     end if
+     call yaml_warning('Coeff weight analysis currently deprecated')
+     !!! unless we already did a diagonalization, the coeffs will probably be nonsensical in this case, so print a warning
+     !!! maybe just don't do it in this case?  or do for the whole kernel and not just coeffs?
+     !!if (input%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or.  input%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL &
+     !!   .or. input%lin%kernel_restart_mode==LIN_RESTART_SMEAR) then
+     !!   if (iproc==0) call yaml_warning('Output of coeff weight analysis might be nonsensical when restarting from kernel')
+     !!end if
+     !!call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/0,0/), cdft)
+     !!if (input%lin%cdft_orb(1) /= 0) then
+     !!   call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/input%lin%cdft_orb(1),0/), cdft)
+     !!   if (input%lin%calc_transfer_integrals) then
+     !!      call coeff_weight_analysis(iproc, nproc, input, KSwfn%orbs, tmb, ref_frags, (/input%lin%cdft_orb(2),0/), cdft)
+     !!   end if
+     !!end if
   end if
 
 
@@ -1634,12 +1630,15 @@ end if
               calculate_ham = .false.
               if (input%lin%constrained_dft) then
                  !Allocate weight matrix which is used in the CDFT loop
-                 weight_matrix_ = matrices_null()
-                 !call allocate_matrices(tmb%linmat%smat(2), allocate_full=.false., matname='weight_matrix_', mat=weight_matrix_)
-                 weight_matrix_%matrix_compr = sparsematrix_malloc_ptr(tmb%linmat%smat(2), &
-                     iaction=SPARSE_FULL,id='weight_matrix_%matrix_compr')
-                 weight_matrix_%matrix_compr=cdft%weight_matrix_%matrix_compr
-                 call extract_taskgroup_inplace(tmb%linmat%smat(2), weight_matrix_)
+                 allocate(weight_matrix_(cdft%num_constraints))
+                 do i=1,cdft%num_constraints
+                    weight_matrix_(i) = matrices_null()
+                    !call allocate_matrices(tmb%linmat%smat(2), allocate_full=.false., matname='weight_matrix_', mat=weight_matrix_)
+                    weight_matrix_(i)%matrix_compr = sparsematrix_malloc_ptr(tmb%linmat%smat(2), &
+                        iaction=SPARSE_FULL,id='weight_matrix_%matrix_compr')
+                    weight_matrix_(i)%matrix_compr=cdft%constraints(i)%weight_matrix_%matrix_compr
+                    call extract_taskgroup_inplace(tmb%linmat%smat(2), weight_matrix_(i))
+                 end do
                  !PB: This resets the DIIS history, effectively breaking DIIS.
                  !PB: What should be done is storing of both constrained and unconstrained matrices,
                  !PB: so we determine the extrapolation coefficients from the constrained and apply them
@@ -1657,7 +1656,7 @@ end if
                  call get_coeff(iproc,nproc,input%lin%scf_mode,KSwfn%orbs,at,rxyz,denspot,GPU,&
                       infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,&
                       invert_overlap_matrix,calculate_pspandkin,update_phi,&
-                      calculate_ham,input%lin%extra_states,itout,it_scc,cdft_it,norder_taylor,input%lin%max_inversion_error,&
+                      calculate_ham,input%lin%extra_states,itout,it_scc,norder_taylor,input%lin%max_inversion_error,&
                       input%calculate_KS_residue,input%calculate_gap,energs_work,remove_coupling_terms,input%lin%coeff_factor,&
                       input%tel, input%occopt, .false., input%store_overlap_matrices, &
                       convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder,cdft, &
@@ -1665,13 +1664,16 @@ end if
                  call print_cdft_info()
                  !SM: Why gather and then deallocate? So I commented it....
                  !call gather_matrix_from_taskgroups_inplace(iproc, nproc, bigdft_mpi%mpi_comm, tmb%linmat%smat(2), weight_matrix_)
-                 call deallocate_matrices(weight_matrix_)
+                 do i=1,cdft%num_constraints
+                    call deallocate_matrices(weight_matrix_(i))
+                 end do 
+                 deallocate(weight_matrix_)
                  call DIIS_free(vdiis)
               else
                  call get_coeff(iproc,nproc,input%lin%scf_mode,KSwfn%orbs,at,rxyz,denspot,GPU,&
                       infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,&
                       invert_overlap_matrix,calculate_pspandkin,update_phi,&
-                      calculate_ham,input%lin%extra_states,itout,it_scc,cdft_it,norder_taylor,input%lin%max_inversion_error,&
+                      calculate_ham,input%lin%extra_states,itout,it_scc,norder_taylor,input%lin%max_inversion_error,&
                       input%calculate_KS_residue,input%calculate_gap,energs_work,remove_coupling_terms,input%lin%coeff_factor,&
                       input%tel, input%occopt, .false., input%store_overlap_matrices, &
                       convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder, &
@@ -1681,12 +1683,15 @@ end if
               calculate_ham = .true.
               if (input%lin%constrained_dft) then
                  !Allocate weight matrix which is used in the CDFT loop
-                 weight_matrix_ = matrices_null()
-                 !call allocate_matrices(tmb%linmat%smat(2), allocate_full=.false., matname='weight_matrix_', mat=weight_matrix_)
-                 weight_matrix_%matrix_compr = sparsematrix_malloc_ptr(tmb%linmat%smat(2), &
-                     iaction=SPARSE_FULL,id='weight_matrix_%matrix_compr')
-                 weight_matrix_%matrix_compr=cdft%weight_matrix_%matrix_compr
-                 call extract_taskgroup_inplace(tmb%linmat%smat(2), weight_matrix_)
+                 allocate(weight_matrix_(cdft%num_constraints))
+                 do i=1,cdft%num_constraints
+                    weight_matrix_(i) = matrices_null()
+                    !call allocate_matrices(tmb%linmat%smat(2), allocate_full=.false., matname='weight_matrix_', mat=weight_matrix_)
+                    weight_matrix_(i)%matrix_compr = sparsematrix_malloc_ptr(tmb%linmat%smat(2), &
+                        iaction=SPARSE_FULL,id='weight_matrix_%matrix_compr')
+                    weight_matrix_(i)%matrix_compr=cdft%constraints(i)%weight_matrix_%matrix_compr
+                    call extract_taskgroup_inplace(tmb%linmat%smat(2), weight_matrix_(i))
+                 end do
                  !PB: This resets the DIIS history, effectively breaking DIIS.
                  !PB: What should be done is storing of both constrained and unconstrained matrices,
                  !PB: so we determine the extrapolation coefficients from the constrained and apply them
@@ -1703,7 +1708,7 @@ end if
                  call get_coeff(iproc,nproc,input%lin%scf_mode,KSwfn%orbs,at,rxyz,denspot,GPU,&
                       infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,&
                       invert_overlap_matrix,calculate_pspandkin,update_phi,&
-                      calculate_ham,input%lin%extra_states,itout,it_scc,cdft_it,norder_taylor,input%lin%max_inversion_error,&
+                      calculate_ham,input%lin%extra_states,itout,it_scc,norder_taylor,input%lin%max_inversion_error,&
                       input%calculate_KS_residue,input%calculate_gap,energs_work,remove_coupling_terms,input%lin%coeff_factor,&
                       input%tel, input%occopt, .false., input%store_overlap_matrices, &
                       convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder,cdft, &
@@ -1711,13 +1716,16 @@ end if
                  call print_cdft_info()
                  !SM: Why gather and then deallocate? So I commented it....
                  !call gather_matrix_from_taskgroups_inplace(iproc, nproc, bigdft_mpi%mpi_comm, tmb%linmat%smat(2), weight_matrix_)
-                 call deallocate_matrices(weight_matrix_)
+                 do i=1,cdft%num_constraints
+                    call deallocate_matrices(weight_matrix_(i))
+                 end do
+                 deallocate(weight_matrix_)
                  call DIIS_free(vdiis)
               else
                  call get_coeff(iproc,nproc,input%lin%scf_mode,KSwfn%orbs,at,rxyz,denspot,GPU,&
                       infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,&
                       invert_overlap_matrix,calculate_pspandkin,update_phi,&
-                      calculate_ham,input%lin%extra_states,itout,it_scc,cdft_it,norder_taylor,input%lin%max_inversion_error,&
+                      calculate_ham,input%lin%extra_states,itout,it_scc,norder_taylor,input%lin%max_inversion_error,&
                       input%calculate_KS_residue,input%calculate_gap,energs_work,remove_coupling_terms,input%lin%coeff_factor,&
                       input%tel, input%occopt, .false., input%store_overlap_matrices, &
                       convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder, &
@@ -2221,7 +2229,11 @@ end if
           call yaml_map('D',energyDiff,fmt='(es10.3)')
 
           if (input%lin%constrained_dft) then
-              call yaml_map('Tr(KW)',ebs,fmt='(es20.12)')
+              do i=1,cdft%num_constraints
+                  call yaml_mapping_open('Constraint'//trim(yaml_toa(i)),flow=.true.)
+                  call yaml_map('Tr(KW)',ebs(i),fmt='(es20.12)')
+                  call yaml_mapping_close()
+              end do
           end if
 
           call yaml_mapping_close()
@@ -2499,15 +2511,24 @@ end if
     subroutine print_cdft_info()
        implicit none
 
-       call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
-            tmb%linmat%kernel_,weight_matrix_,&
-            ebs,tmb%coeff,KSwfn%orbs%norbp, KSwfn%orbs%isorb, KSwfn%orbs%norbu, KSwfn%orbs%norb, KSwfn%orbs%occup,.false.)
-
        if (iproc==0) then
           call yaml_sequence_open('CDFT',flow=.true.)
-          call yaml_map('itc',cdft_it)
-          call yaml_map('Tr(KW)',ebs,fmt='(es14.4)')
-          call yaml_map('Vc',cdft%lag_mult,fmt='(es12.2)')
+       end if
+
+       do i=1,cdft%num_constraints
+          call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
+               tmb%linmat%kernel_,weight_matrix_(i),ebs(i),tmb%coeff,KSwfn%orbs%norbp, KSwfn%orbs%isorb,&
+               KSwfn%orbs%norbu, KSwfn%orbs%norb, KSwfn%orbs%occup,.false.,.false.,.false.)
+
+          if (iproc==0) then
+             call yaml_mapping_open('Constraint'//trim(yaml_toa(i)),flow=.true.)
+             call yaml_map('Tr(KW)',ebs(i),fmt='(es14.4)')
+             call yaml_map('Vc',cdft%constraints(i)%lag_mult,fmt='(es12.2)')
+             call yaml_mapping_close()
+          end if
+       end do
+
+       if (iproc==0) then
           call yaml_map('energy',energy,fmt='(es14.4)')
           call yaml_sequence_close()
        end if

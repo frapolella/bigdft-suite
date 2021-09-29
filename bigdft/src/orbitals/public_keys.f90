@@ -269,10 +269,6 @@ module public_keys
   character(len=*), parameter :: TAYLOR_ORDER    ='taylor_order'
   character(len=*), parameter :: CALC_DIPOLE     ='calc_dipole'
   character(len=*), parameter :: CALC_QUADRUPOLE ='calc_quadrupole'
-  character(len=*), parameter :: CDFT_LAG_MULT   ='cdft_lag_mult'
-  character(len=*), parameter :: CDFT_ORBITAL    ='cdft_orbital'
-  character(len=*), parameter :: CDFT_SPIN       ='cdft_spin'
-  character(len=*), parameter :: CONSTRAINT_TYPE ='constraint_type'
   character(len=*), parameter :: CDFT_ADD_W_GUESS ='cdft_add_w_guess'
   character(len=*), parameter :: SUBSPACE_DIAG   ='subspace_diag'
   character(len=*), parameter :: ALPHA_DIIS      ='alpha_diis'
@@ -290,7 +286,6 @@ module public_keys
   character(len=*), parameter :: RLOC_KERNEL_FOE ='rloc_kernel_foe'
   character(len=*), parameter :: NBASIS          ='nbasis'
   character(len=*), parameter :: TRANSFER_INTEGRALS='transfer_integrals'
-  character(len=*), parameter :: CONSTRAINED_DFT  ='constrained_dft'
   character(len=*), parameter :: FIX_BASIS       ='fix_basis'
   character(len=*), parameter :: CORRECTION_ORTHOCONSTRAINT='correction_orthoconstraint'
   character(len=*), parameter :: ORTHOGONALIZE_AO = 'orthogonalize_ao'
@@ -310,6 +305,7 @@ module public_keys
   character(len=*), parameter :: WF_EXTENT_ANALYSIS='wf_extent_analysis'
   character(len=*), parameter :: CALCULATE_ONSITE_OVERLAP='calculate_onsite_overlap'
   character(len=*), parameter :: DELTA_PNRM='delta_pnrm'
+  character(len=*), parameter :: CDFT_VARIABLES='constrained_dft'
 
   !> Parameters to avoid typos in dictionary keys
   character(len=*), parameter :: ASTRUCT_UNITS = 'units'
@@ -491,11 +487,10 @@ module public_enums
   integer, parameter, public :: LIN_RESTART_COEFF        = 1  !< Use coefficients
   integer, parameter, public :: LIN_RESTART_RANDOM       = 2  !< Use randomized kernel
   integer, parameter, public :: LIN_RESTART_DIAG_KERNEL  = 3  !< Use diagonal kernel scaled by number of electrons
-  integer, parameter, public :: LIN_RESTART_TMB_WEIGHT   = 4  !< Use support function weights
-  integer, parameter, public :: LIN_RESTART_AO_COEFF     = 5  !< Use coefficients/kernel from standard AO input guess
-  integer, parameter, public :: LIN_RESTART_FULL_KERNEL  = 6  !< Use kernel from the full system, in the case where both full and fragment kernel is available
-  integer, parameter, public :: LIN_RESTART_FULL_COEFF   = 7  !< Use coefficients from the full system, in the case where both full and fragment coefficients are available
-  integer, parameter, public :: LIN_RESTART_SMEAR        = 8  !< Use diagonal kernel but add smearing
+  integer, parameter, public :: LIN_RESTART_AO_COEFF     = 4  !< Use coefficients/kernel from standard AO input guess
+  integer, parameter, public :: LIN_RESTART_FULL_KERNEL  = 5  !< Use kernel from the full system, in the case where both full and fragment kernel is available
+  integer, parameter, public :: LIN_RESTART_FULL_COEFF   = 6  !< Use coefficients from the full system, in the case where both full and fragment coefficients are available
+  integer, parameter, public :: LIN_RESTART_SMEAR        = 7  !< Use diagonal kernel but add smearing
 
   !> Variables for fragment output
   integer, parameter, public :: OUTPUT_FRAGMENTS_AND_FULL = 0  !< Output both
@@ -608,6 +603,14 @@ module public_enums
   integer, parameter, public :: PSPCODE_HGH_K = 10
   integer, parameter, public :: PSPCODE_HGH_K_NLCC = 12
   integer, parameter, public :: PSPCODE_PSPIO = 50
+
+  !> Constraint types
+  integer, parameter, public :: SPATIAL = 1
+  integer, parameter, public :: CHARGE_TRANSFER = 2
+  integer, parameter, public :: ELECTRONIC = 3
+  integer, parameter, public :: OPTICAL = 4
+  integer, parameter, public :: SINGLET = 1
+  integer, parameter, public :: TRIPLET = 2
 
   !> Output for run modes
   type(f_enumerator), public :: RUN_MODE_CREATE_DOCUMENT = &

@@ -1070,7 +1070,7 @@ contains
     call input_var(dummy_bool,'F',dict//LIN_GENERAL//SUBSPACE_DIAG,comment=comments)
 
   !fragment calculation and transfer integrals: true or false
-  comments='fragment calculation; calculate transfer_integrals; constrained DFT calculation; extra states to optimize (dmin only)'
+  comments='fragment calculation; calculate transfer_integrals; extra states to optimize (dmin only)'
   !these should becode dummy variables to build dictionary
   !!call input_var(in%lin%fragment_calculation,'F')
   !!call input_var(in%lin%calc_transfer_integrals,'F')
@@ -1268,7 +1268,7 @@ contains
        end if
        call input_var(frag%frag_index(frag_num),'1',ranges=(/0,100000/))
        call input_var(charge,'0.d0',ranges=(/-500.d0,500.d0/),comment=comments)
-       frag%charge(frag_num)=charge
+       !frag%charge(frag_num)=charge
        !call input_var(frag%charge(frag_num),'1',ranges=(/-500,500/),comment=comments)
     end do
 

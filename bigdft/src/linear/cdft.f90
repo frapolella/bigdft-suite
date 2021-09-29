@@ -8,6 +8,8 @@
 !!    For the list of contributors, see ~/AUTHORS
 
 
+
+! THIS COMMENT TO BE UPDATED
 !> CDFT: calculates the weight matrix w_ab via the expression S^1/2PS^1/2, where S is the overlap of the whole system
 !! CDFT: and P is a projector matrix onto the tmbs of the desired fragment
 !! CDFT: for standalone CDFT calculations, assuming one charged fragment, for transfer integrals assuming two fragments
@@ -27,32 +29,19 @@ subroutine calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,calcu
   type(system_fragment), dimension(input%frag%nfrag_ref), intent(in) :: ref_frags
   logical, intent(in) :: first_it, calc_gradient
 
-  integer :: nfrag_charged
+  integer :: i
   !real(kind=gp), dimension(:,:), pointer :: ovrlp_half
   character(len=*),parameter :: subname='calculate_weight_matrix_lowdin'
 
   call f_routine('calculate_weight_matrix_lowdin_wrapper')
 
-  !! wrapper here so we can modify charge and avoid restructuring the code as much whilst still using the routine elsewhere
-  !if ((.not. input%lin%calc_transfer_integrals) .and. (input%lin%cdft_orb(1)==0)) then
-  !   if (input%nspin==1) then
-  !      cdft%charge=ref_frags(input%frag%frag_index(cdft%ifrag_charged(1)))%nelec-input%frag%charge(cdft%ifrag_charged(1))
-  !   else
-  !      ! eventually this should be changed depending on whether up or down, open/closed shell...
-  !      cdft%charge=ref_frags(input%frag%frag_index(cdft%ifrag_charged(1)))%nelec-input%frag%charge(cdft%ifrag_charged(1))
-  !   end if
-  !end if
-
-  if (input%lin%calc_transfer_integrals) then
-     nfrag_charged=2
-  else
-     nfrag_charged=1
-  end if
-
   !ovrlp_half=f_malloc_ptr((/tmb%orbs%norb,tmb%orbs%norb/), id='ovrlp_half')
-  call calculate_weight_matrix_lowdin(cdft%weight_matrix,cdft%weight_matrix_,nfrag_charged,cdft%ifrag_charged,tmb,input%frag,&
-       ref_frags,calculate_overlap_matrix,.true.,meth_overlap,input%lin%cdft_orb,input%lin%cdft_spin,input%lin%constraint_type,&
-       input%lin%cdft_add_w_guess,first_it,cdft%psit_c,cdft%psit_f,calc_gradient)
+  do i=1,cdft%num_constraints
+     call calculate_weight_matrix_lowdin(cdft%constraints(i)%weight_matrix,cdft%constraints(i)%weight_matrix_,&
+          cdft%constraints(i),cdft%input_constraints(i),tmb,input%frag,&
+          ref_frags,calculate_overlap_matrix,.true.,meth_overlap,&
+          input%lin%cdft_add_w_guess,first_it,cdft%psit_c,cdft%psit_f,calc_gradient)
+  end do
   !call f_free_ptr(ovrlp_half)
 
   call f_release_routine()
@@ -60,12 +49,14 @@ subroutine calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,calcu
 end subroutine calculate_weight_matrix_lowdin_wrapper
 
 
-subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_charged,ifrag_charged,tmb,input_frag,&
-     ref_frags,calculate_overlap_matrix,calculate_ovrlp_half,meth_overlap,cdft_orb,cdft_spin,constraint_type,frac_w_guess,&
-     first_it,cdft_psit_c,cdft_psit_f,calc_gradient)
+subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,constraint,input_constraint,tmb,input_frag,&
+                                          ref_frags,calculate_overlap_matrix,calculate_ovrlp_half,meth_overlap,frac_w_guess,&
+                                          first_it,cdft_psit_c,cdft_psit_f,calc_gradient)
   use module_base
   use module_types
   use module_fragments
+  use constrained_dft
+  use public_enums
   use communications_base, only: TRANSPOSE_FULL
   use communications, only: transpose_localized
   use sparsematrix_base, only: matrices, sparse_matrix, sparsematrix_malloc_ptr, &
@@ -82,14 +73,13 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
   type(dft_wavefunction), intent(inout) :: tmb
   logical, intent(in) :: calculate_overlap_matrix, calculate_ovrlp_half
   type(system_fragment), dimension(input_frag%nfrag_ref), intent(in) :: ref_frags
-  integer, intent(in) :: nfrag_charged, meth_overlap
-  integer, dimension(2), intent(in) :: ifrag_charged
-  integer, dimension(2), intent(in) :: cdft_orb, cdft_spin
-  integer, intent(in) :: constraint_type
+  integer, intent(in) :: meth_overlap
   real(kind=gp), intent(in) :: frac_w_guess
   logical, intent(in) :: first_it, calc_gradient
   real(kind=gp), dimension(tmb%collcom%ndimind_c), intent(inout) :: cdft_psit_c
   real(kind=gp), dimension(7*tmb%collcom%ndimind_f), intent(inout) :: cdft_psit_f
+  type(constraint_data), intent(inout) :: constraint
+  type(input_constraint_data), intent(inout) :: input_constraint
   !local variables
   integer :: ifrag,iorb,ifrag_ref,isforb,ierr,cdft_iorb1,cdft_iorb2,jorb,ispin,iiorb,iiorbs
   integer,dimension(1) :: power
@@ -101,10 +91,9 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
 
   call f_routine(id='calculate_weight_matrix_lowdin')
 
-  !if (cdft_orb(1) == 0)
   call allocate_matrices(tmb%linmat%smat(3), allocate_full=.true., matname='inv_ovrlp', mat=inv_ovrlp(1))
  
-  if ((.not. first_it) .and. constraint_type == 0) stop 'Spatial constraint not yet compatible with SF optimization'
+  if ((.not. first_it)) stop 'CDFT not yet compatible with SF optimization'
 
   if (calculate_overlap_matrix .or. first_it) then
      if(.not.tmb%can_use_transposed) then
@@ -123,7 +112,6 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
   ! first iteration, therefore the current SFs belong to the ground state and should be saved
   ! easier to do it here than in cdft_data_init due to the fact that we know we have the transposed form here
   if (first_it) then
-     !if (bigdft_mpi%iproc==0) print*,'saving SFs'
      call vcopy(tmb%collcom%ndimind_c, tmb%psit_c(1), 1, cdft_psit_c(1), 1)
      call vcopy(7*tmb%collcom%ndimind_f, tmb%psit_f(1), 1, cdft_psit_f(1), 1)
   end if
@@ -145,28 +133,22 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
 
  
   if (calculate_ovrlp_half) then
-     if (constraint_type == 0) then
+     if (input_constraint%constraint_type == SPATIAL .or. input_constraint%constraint_type == CHARGE_TRANSFER) then
         ! Maybe not clean here to use twice tmb%linmat%smat(1), but it should not
         ! matter as dense is used
-        !if (cdft_orb(1) == 0) then
-           power(1)=2
-        !else
-        !   power(1)=-2
-        !end if
+        power(1)=2
         call overlapPowerGeneral(bigdft_mpi%iproc, bigdft_mpi%nproc,bigdft_mpi%mpi_comm,&
                 meth_overlap, 1, power, &
                 tmb%orthpar%blocksize_pdsyev, &
                 imode=2, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
                 ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=inv_ovrlp, &
                 check_accur=.false., max_error=max_error, mean_error=mean_error)
-                !check_accur=.true., max_error=max_error, mean_error=mean_error)
      end if
   end if
 
   proj_mat=f_malloc0((/tmb%orbs%norbu,tmb%orbs%norbu,tmb%linmat%smat(1)%nspin/),id='proj_mat')
-  !call f_zero(tmb%orbs%norb**2,proj_mat(1,1))
 
-  call get_proj_mat(cdft_orb, constraint_type, cdft_spin, nfrag_charged, ifrag_charged, input_frag, ref_frags, tmb, proj_mat)
+  call get_proj_mat(constraint, input_constraint, input_frag, ref_frags, tmb, proj_mat)
 
   !!if (bigdft_mpi%iproc==0) then
   !!  write(2728,*) 'proj mat'
@@ -190,7 +172,7 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
          end if
          iiorbs=iiorb-(ispin-1)*tmb%orbs%norbu
 
-         if (constraint_type == 0) then
+         if (input_constraint%constraint_type == SPATIAL .or. input_constraint%constraint_type == CHARGE_TRANSFER) then
             call dgemm('n', 'n', tmb%orbs%norbu, 1, tmb%orbs%norbu, 1.d0, &
                  proj_mat(1,1,ispin), tmb%orbs%norbu, &
                  inv_ovrlp(1)%matrix(1,iiorbs,ispin), tmb%orbs%norbu, &
@@ -210,7 +192,6 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
   if (tmb%orbs%norbp>0) then
      do iorb=1,tmb%orbs%norbp
          iiorb=tmb%orbs%isorb+iorb
-         !if (orbs%spinsgn(iiorb)>0.d0) then
          if (iiorb<=tmb%orbs%norbu) then
              ispin=1
          else
@@ -220,7 +201,7 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
 
          ! calculate full weight matrix
          if (.not. calc_gradient) then
-            if (constraint_type == 0) then
+           if (input_constraint%constraint_type == SPATIAL .or. input_constraint%constraint_type == CHARGE_TRANSFER) then
                call dgemm('t', 'n', tmb%orbs%norbu, 1, tmb%orbs%norbu, 1.d0, &
                     inv_ovrlp(1)%matrix(1,1,ispin), tmb%orbs%norbu, &
                     proj_ovrlp_half(1,iorb), tmb%orbs%norbu, &
@@ -234,10 +215,10 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
 
            ! calculate gradient
            else
-             if (constraint_type == 0) then
+             if (input_constraint%constraint_type == SPATIAL .or. input_constraint%constraint_type == CHARGE_TRANSFER) then
                 stop 'CDFT SF gradient not available for spatial constraint'
              else
-                call vcopy(tmb%orbs%norbu, proj_ovrlp_half(1,iorb),1,weight_matrixp(1,iorb),1)
+                call vcopy(tmb%orbs%norbu, proj_ovrlp_half(1,iorb), 1, weight_matrixp(1,iorb), 1)
              end if
            end if
 
@@ -252,9 +233,6 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
           weight_matrix_%matrix, tmb%orbs%norbu*tmb%orbs%norb_par(:,0), tmb%orbs%norbu*tmb%orbs%isorb_par, &
           mpi_double_precision, bigdft_mpi%mpi_comm, ierr)
   else
-      !if (weight_matrix%nspin/=1) then
-      !    stop 'NEED TO FIX THE SPIN HERE: calculate_weight_matrix_lowdin'
-      !end if
      call vcopy(tmb%orbs%norbu*tmb%orbs%norbu*weight_matrix%nspin,weight_matrixp(1,1),1,weight_matrix_%matrix(1,1,1),1)
   end if
   call f_free(weight_matrixp)
@@ -291,7 +269,6 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
          weight_matrix_%matrix_compr,1,tmb%linmat%kernel_%matrix_compr,1)
   end if
 
-  !if (cdft_orb(1) == 0)
   call deallocate_matrices(inv_ovrlp(1))
   if (calculate_ovrlp_half) call f_free_ptr(tmb%linmat%ovrlp_%matrix)
 
@@ -307,346 +284,144 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
 
 end subroutine calculate_weight_matrix_lowdin
 
-subroutine get_proj_mat(cdft_orb, constraint_type, cdft_spin, nfrag_charged, ifrag_charged, input_frag, ref_frags, tmb, proj_mat)
+
+subroutine get_proj_mat(constraint, input_constraint, input_frag, ref_frags, tmb, proj_mat)
   use module_base
+  use constrained_dft
   use module_types
   use module_fragments
+  use public_enums
   implicit none
+  type(constraint_data), intent(inout) :: constraint
+  type(input_constraint_data), intent(inout) :: input_constraint
   type(fragmentInputParameters),intent(in) :: input_frag
   type(dft_wavefunction), intent(in) :: tmb
   type(system_fragment), dimension(input_frag%nfrag_ref), intent(in) :: ref_frags
-  integer, intent(in) :: nfrag_charged
-  integer, dimension(2), intent(in) :: ifrag_charged
-  integer, dimension(2), intent(in) :: cdft_orb, cdft_spin
-  integer, intent(in) :: constraint_type
   real(kind=gp), dimension(tmb%orbs%norbu,tmb%orbs%norbu,tmb%linmat%smat(1)%nspin), intent(inout) :: proj_mat
 
-  integer :: ifrag, ifrag_ref, isforb, iorb, jorb, ispin, cdft_iorb1, cdft_iorb2
-  real(kind=gp) :: sn
+  integer :: isforb, iorb, jorb, ispin, i, ifrag, ifrag_ref
+  real(kind=gp) :: fac
 
-  ! spatial constraint
-  if (constraint_type == 0) then
-     isforb=0
-     do ifrag=1,input_frag%nfrag
-        ifrag_ref=input_frag%frag_index(ifrag)
-        if (ifrag==ifrag_charged(1)) then
-           !do ispin=1,tmb%linmat%smat(1)%nspin
-              if (tmb%linmat%smat(1)%nspin == 2) then
-                 ispin = cdft_spin(1)
-              else
-                 ispin = 1
-              end if
-              do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
-                 proj_mat(iorb+isforb,iorb+isforb,ispin)=1.0_gp
-              end do
-           !end do
-        end if
-        if (nfrag_charged==2) then
-           if (ifrag==ifrag_charged(2)) then
-              if (tmb%linmat%smat(1)%nspin == 2) then
-                 ispin = cdft_spin(2)
-              else
-                 ispin = 1
-              end if
-              !do ispin=1,tmb%linmat%smat(1)%nspin
-                 do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
-                    proj_mat(iorb+isforb,iorb+isforb,ispin)=-1.0_gp
-                 end do
-              !end do
-           end if
-        end if
-        isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
+
+  select case(input_constraint%constraint_type)
+  case(SPATIAL)
+
+     do i=1,input_constraint%nfrags_spatial
+        ifrag = input_constraint%spatial_frag_constraints(i)%frag
+        ispin = input_constraint%spatial_frag_constraints(i)%spin
+        call get_fragment_isforb(ref_frags,input_frag,ifrag,isforb,ifrag_ref)
+        do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
+           proj_mat(iorb+isforb,iorb+isforb,ispin) = 1.0_gp
+        end do
      end do
 
-  ! orbital constraint
-  else
-     ! find the orbital index for fragment 1
-     call get_cdft_iorb(ifrag_charged(1),cdft_orb(1),cdft_iorb1,input_frag,ref_frags)
-     if (nfrag_charged==2) then
-        call get_cdft_iorb(ifrag_charged(2),cdft_orb(2),cdft_iorb2,input_frag,ref_frags)
-     else
-        cdft_iorb2 = cdft_iorb1
-     end if
+  case(CHARGE_TRANSFER)
 
-     if (constraint_type == 1) then
-        sn = 1.0d0
-     else
-        sn = -1.0d0
-     end if
-
-     isforb=0
-     do ifrag=1,input_frag%nfrag
-        ifrag_ref=input_frag%frag_index(ifrag)
-        if (ifrag==ifrag_charged(1)) then
-           if (tmb%linmat%smat(1)%nspin == 2) then
-              ispin = cdft_spin(1)
-           else
-              ispin = 1
-           end if
-           !!! check that the chosen orbitals are orthonormal - to be moved to a routine, just quick check here for now
-           !!hl = 0.0d0
-           !!hh = 0.0d0
-           !!ll = 0.0d0
-           do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
-              do jorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
-                 proj_mat(iorb+isforb,jorb+isforb,ispin) = ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb1,ispin) &
-                      * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb2,ispin) &
-     		 + ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb1,ispin) &
-                      * ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb2,ispin)
-                 !!! check only valid for one fragment, needs generalizing
-                 !!hh = hh + ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb1,ispin) * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb1,ispin) &
-                 !!     * tmb%linmat%ovrlp_%matrix(iorb,jorb,ispin)
-                 !!ll = ll + ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb2,ispin) * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb2,ispin) &
-                 !!     * tmb%linmat%ovrlp_%matrix(iorb,jorb,ispin)
-                 !!hl = hl + ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb1,ispin) * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb2,ispin) &
-                 !!     * tmb%linmat%ovrlp_%matrix(iorb,jorb,ispin)
-              end do
-           end do
-           !!if (bigdft_mpi%iproc==0) then
-           !!   print*,'Overlap between CDFT orb 1-1',hh
-           !!   print*,'Overlap between CDFT orb 2-2',ll
-           !!   print*,'Overlap between CDFT orb 1-2',hl
-           !!end if
-        end if
-        if (nfrag_charged==2 .and. tmb%linmat%smat(1)%nspin == 2) then
-           if (ifrag==ifrag_charged(2)) then
-              if (tmb%linmat%smat(1)%nspin == 2) then
-                 ispin = cdft_spin(2)
-              else
-                 ispin = 1
-              end if
-              do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
-                 do jorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
-                    proj_mat(iorb+isforb,jorb+isforb,ispin) = proj_mat(iorb+isforb,jorb+isforb,ispin) &
-                         + sn * (ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb1,ispin) &
-                         * ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb2,ispin) &
-     		    + ref_frags(ifrag_ref)%coeff(jorb,cdft_iorb1,ispin) &
-                         * ref_frags(ifrag_ref)%coeff(iorb,cdft_iorb2,ispin))
-                 end do
-              end do
-           end if
-        end if
-        isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
+     do i=1,input_constraint%nfrags_source
+        ifrag = input_constraint%source_frag_constraints(i)%frag
+        ispin = input_constraint%source_frag_constraints(i)%spin
+        call get_fragment_isforb(ref_frags,input_frag,ifrag,isforb,ifrag_ref)
+        do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
+           proj_mat(iorb+isforb,iorb+isforb,ispin) = -0.5_gp
+        end do
      end do
 
-  end if
+     do i=1,input_constraint%nfrags_dest
+        ifrag = input_constraint%dest_frag_constraints(i)%frag
+        ispin = input_constraint%dest_frag_constraints(i)%spin
+        call get_fragment_isforb(ref_frags,input_frag,ifrag,isforb,ifrag_ref)
+        do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
+           proj_mat(iorb+isforb,iorb+isforb,ispin) = -0.5_gp
+        end do
+     end do
+
+  case(ELECTRONIC)
+
+     input_constraint%orbital = f_malloc0_ptr(tmb%orbs%norb,id='input_constraint%orbital')
+     do i=1,input_constraint%nfrags_orbital
+        call get_cdft_orbital(tmb%orbs%norb,input_constraint%orbital,input_constraint%dest_frag_constraints(i),&
+                              input_frag,ref_frags)
+     end do
+
+     ! what to do if nfrags is > 1 and the spins are different? do we just forbid this from happening?
+     ispin = input_constraint%dest_frag_constraints(1)%spin
+     do iorb=1,tmb%orbs%norb
+        proj_mat(iorb,jorb,ispin) = input_constraint%orbital(iorb) * input_constraint%orbital(iorb)
+     end do
+     call f_free_ptr(input_constraint%orbital)
+
+  case(OPTICAL)
+
+     input_constraint%electron = f_malloc0_ptr(tmb%orbs%norb,id='input_constraint%electron')
+     do i=1,input_constraint%nfrags_electron
+        call get_cdft_orbital(tmb%orbs%norb,input_constraint%electron,input_constraint%electron_frag_constraints(i),&
+                              input_frag,ref_frags)
+     end do
+
+     input_constraint%hole = f_malloc0_ptr(tmb%orbs%norb,id='input_constraint%hole')
+     do i=1,input_constraint%nfrags_hole
+        call get_cdft_orbital(tmb%orbs%norb,input_constraint%hole,input_constraint%hole_frag_constraints(i),&
+                              input_frag,ref_frags)
+     end do
+
+     if (input_constraint%excitation_type == TRIPLET) then
+        fac = 0.5d0
+     else
+        fac = 1.0d0
+     end if
+
+     ispin = 1
+     do iorb=1,tmb%orbs%norb
+       do jorb=1,tmb%orbs%norb
+          proj_mat(iorb,jorb,ispin) = fac * (input_constraint%hole(iorb) * input_constraint%electron(jorb) &
+                                             + input_constraint%electron(iorb) * input_constraint%hole(jorb))
+       end do
+     end do
+
+     if (input_constraint%excitation_type == TRIPLET) then
+        ispin = 2
+        do iorb=1,tmb%orbs%norb
+          do jorb=1,tmb%orbs%norb
+             proj_mat(iorb,jorb,ispin) = -0.5d0 * (input_constraint%hole(iorb) * input_constraint%electron(jorb) &
+                                                   + input_constraint%electron(iorb) * input_constraint%hole(jorb))
+          end do
+        end do
+     end if
+     call f_free_ptr(input_constraint%electron)
+     call f_free_ptr(input_constraint%hole)
+
+  end select
+
 end subroutine get_proj_mat
 
 
+subroutine get_cdft_orbital(norb,orbital,input_frag_constraint,input_frag,ref_frags)
+  use module_base
+  use module_types
+  use module_fragments
+  use constrained_dft
+  implicit none
+  integer, intent(in) :: norb
+  real(gp), dimension(norb), intent(inout) :: orbital
+  type(fragment_constraint_components), intent(in) :: input_frag_constraint
+  type(fragmentInputParameters), intent(in) :: input_frag
+  type(system_fragment), dimension(input_frag%nfrag_ref), intent(in) :: ref_frags
+
+  integer :: icomp, isforb, ifrag, ifrag_ref, ispin, ncomp, iorb
+
+  ifrag = input_frag_constraint%frag
+  ispin = input_frag_constraint%spin
+  ncomp = input_frag_constraint%ncomp
+
+  call get_fragment_isforb(ref_frags,input_frag,ifrag,isforb,ifrag_ref)
+  do icomp=1,ncomp
+     do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
+        orbital(isforb + iorb) = orbital(isforb + iorb) + input_frag_constraint%orbital_weights(icomp) &
+                               * ref_frags(ifrag_ref)%coeff(iorb,input_frag_constraint%orbital_indices(icomp), ispin)
+     end do
+  end do
+
+end subroutine get_cdft_orbital
 
 
-subroutine get_cdft_iorb(ifrag,cdft_orb,iorb,input_frag,ref_frags)
-   use module_fragments
-   implicit none
-   integer, intent(in) :: ifrag, cdft_orb
-   integer, intent(out) :: iorb
-   type(fragmentInputParameters),intent(in) :: input_frag
-   type(system_fragment), dimension(input_frag%nfrag_ref), intent(in) :: ref_frags
 
-   integer :: ifrag_ref, ihomo
-
-   ifrag_ref = input_frag%frag_index(ifrag)
-   ihomo = ceiling(ref_frags(ifrag_ref)%nelec/2.0d0)
-   ! HOMO, HOMO-1...
-   if (cdft_orb < 0) then
-      iorb = ihomo + cdft_orb + 1
-   ! LUMO, LUMO+1...
-   else
-      iorb = ihomo + cdft_orb
-   end if
-
-end subroutine get_cdft_iorb
-
-
-
-!!!> CDFT: calculates the weight matrix w_ab given w(r)
-!!!! for the moment putting densities in global box and ignoring parallelization
-!!subroutine calculate_weight_matrix_using_density(iproc,nproc,cdft,tmb,at,input,GPU,denspot)
-!!  use module_base
-!!  use module_types
-!!  use constrained_dft, only: cdft_data
-!!  use module_interfaces, only: LocalHamiltonianApplication
-!!  use module_fragments
-!!  use communications_base, only: TRANSPOSE_FULL
-!!  use communications, only: transpose_localized, start_onesided_communication
-!!  use sparsematrix_base, only : matrices_null, allocate_matrices, deallocate_matrices
-!!  use sparsematrix, only: gather_matrix_from_taskgroups_inplace
-!!  use transposed_operations, only: calculate_overlap_transposed
-!!  use rhopotential, only: full_local_potential
-!!  use locregs_init, only: small_to_large_locreg
-!!  use locreg_operations, only: confpot_data
-!!  implicit none
-!!  integer,intent(in) :: iproc, nproc
-!!  type(cdft_data), intent(inout) :: cdft
-!!  type(atoms_data), intent(in) :: at
-!!  type(input_variables),intent(in) :: input
-!!  type(dft_wavefunction), intent(inout) :: tmb
-!!  type(DFT_local_fields), intent(inout) :: denspot
-!!  type(GPU_pointers),intent(inout) :: GPU
-!!
-!!  !integer :: iorb, jorb
-!!  integer :: jproc
-!!  real(kind=gp),dimension(:),allocatable :: hpsit_c, hpsit_f
-!!  type(confpot_data),dimension(:),allocatable :: confdatarrtmp
-!!  type(energy_terms) :: energs
-!!  character(len=*),parameter :: subname='calculate_weight_matrix_using_density'
-!!  type(matrices) :: weight_
-!!  integer,dimension(:),allocatable :: n3p
-!!
-!!  energs=energy_terms_null()
-!!  call local_potential_dimensions(iproc,tmb%ham_descr%lzd,tmb%orbs,denspot%xc,denspot%dpbox%ngatherarr(0,1))
-!!  n3p = f_malloc(0.to.nproc-1,id='n3p')
-!!  do jproc=0,nproc-1
-!!      n3p(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),1)
-!!  end do
-!!  call start_onesided_communication(bigdft_mpi%iproc,bigdft_mpi%nproc,&
-!!       denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),n3p,cdft%weight_function, &
-!!       tmb%ham_descr%comgp%nrecvbuf,tmb%ham_descr%comgp%recvbuf,tmb%ham_descr%comgp,tmb%ham_descr%lzd)
-!!  call f_free(n3p)
-!!
-!!  allocate(confdatarrtmp(tmb%orbs%norbp))
-!!  call default_confinement_data(confdatarrtmp,tmb%orbs%norbp)
-!!
-!!  call small_to_large_locreg(bigdft_mpi%iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
-!!       tmb%npsidim_orbs, tmb%ham_descr%npsidim_orbs, tmb%lzd, tmb%ham_descr%lzd, &
-!!       tmb%psi, tmb%ham_descr%psi)
-!!
-!!  if (tmb%ham_descr%npsidim_orbs > 0) call f_zero(tmb%ham_descr%npsidim_orbs,tmb%hpsi(1))
-!!
-!!  call full_local_potential(bigdft_mpi%iproc,bigdft_mpi%nproc,tmb%orbs,tmb%ham_descr%lzd,2, &
-!!       denspot%dpbox,denspot%xc,cdft%weight_function,denspot%pot_work,tmb%ham_descr%comgp)
-!!  call LocalHamiltonianApplication(bigdft_mpi%iproc,bigdft_mpi%nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-!!       tmb%ham_descr%lzd,confdatarrtmp,denspot%dpbox%ngatherarr,denspot%pot_work,tmb%ham_descr%psi,tmb%hpsi,&
-!!       energs,input%SIC,GPU,2,denspot%xc,pkernel=denspot%pkernelseq,dpbox=denspot%dpbox,&
-!!       potential=cdft%weight_function,comgp=tmb%ham_descr%comgp)
-!!
-!!  deallocate(confdatarrtmp)
-!!
-!!  print *,'CDFT Ekin,Epot,Eproj,Eh,Exc,Evxc',energs%ekin,energs%epot,energs%eproj,energs%eh,energs%exc,energs%evxc
-!!
-!!  call f_free_ptr(denspot%pot_work)
-!!
-!!
-!!  ! calculate w_ab
-!!  ! Calculate the matrix elements <phi|H|phi>.
-!!  if(.not.tmb%ham_descr%can_use_transposed) then
-!!      !!if(associated(tmb%ham_descr%psit_c)) then
-!!      !!    call f_free_ptr(tmb%ham_descr%psit_c)
-!!      !!end if
-!!      !!if(associated(tmb%ham_descr%psit_f)) then
-!!      !!    call f_free_ptr(tmb%ham_descr%psit_f)
-!!      !!end if
-!!
-!!      !!tmb%ham_descr%psit_c = f_malloc_ptr(tmb%ham_descr%collcom%ndimind_c,id='tmb%ham_descr%psit_c')
-!!      !!tmb%ham_descr%psit_f = f_malloc_ptr(7*tmb%ham_descr%collcom%ndimind_f,id='tmb%ham_descr%psit_f')
-!!      call transpose_localized(bigdft_mpi%iproc,bigdft_mpi%nproc,tmb%ham_descr%npsidim_orbs,tmb%orbs, &
-!!           tmb%ham_descr%collcom,TRANSPOSE_FULL,tmb%ham_descr%psi,tmb%ham_descr%psit_c,tmb%ham_descr%psit_f,tmb%ham_descr%lzd)
-!!      tmb%ham_descr%can_use_transposed=.true.
-!!  end if
-!!
-!!  hpsit_c = f_malloc(tmb%ham_descr%collcom%ndimind_c,id='hpsit_c')
-!!  hpsit_f = f_malloc(7*tmb%ham_descr%collcom%ndimind_f,id='hpsit_f')
-!!  call transpose_localized(bigdft_mpi%iproc,bigdft_mpi%nproc,tmb%ham_descr%npsidim_orbs,tmb%orbs,  &
-!!       tmb%ham_descr%collcom,TRANSPOSE_FULL,tmb%hpsi,hpsit_c,hpsit_f,tmb%ham_descr%lzd)
-!!
-!!  weight_ = matrices_null()
-!!  call allocate_matrices(tmb%linmat%smat(2), allocate_full=.false., &
-!!       matname='weight_', mat=weight_)
-!!
-!!  call calculate_overlap_transposed(bigdft_mpi%iproc,bigdft_mpi%nproc,tmb%orbs,tmb%ham_descr%collcom, &
-!!       tmb%ham_descr%psit_c,hpsit_c,tmb%ham_descr%psit_f, hpsit_f, tmb%linmat%smat(2), tmb%linmat%auxm, weight_)
-!!  call gather_matrix_from_taskgroups_inplace(bigdft_mpi%iproc,bigdft_mpi%nproc, bigdft_mpi%mpi_comm, &
-!!       tmb%linmat%smat(2), weight_)
-!!  ! This can then be deleted if the transition to the new type has been completed.
-!!  cdft%weight_matrix_%matrix_compr=weight_%matrix_compr
-!!  call deallocate_matrices(weight_)
-!!
-!!  call f_free(hpsit_c)
-!!  call f_free(hpsit_f)
-!!
-!!  ! debug
-!!  !allocate(cdft%weight_matrix%matrix(tmb%orbs%norb,tmb%orbs%norb), stat=istat)
-!!  !call memocc(istat, cdft%weight_matrix%matrix, 'cdft%weight_matrix%matrix', subname)
-!!  !call uncompress_matrix(bigdft_mpi%iproc,cdft%weight_matrix)
-!!  !do iorb=1,tmb%orbs%norb
-!!  !   do jorb=1,tmb%orbs%norb
-!!  !      write(87,*) iorb,jorb,cdft%weight_matrix%matrix(iorb,jorb)
-!!  !   end do
-!!  !end do
-!!  !deallocate(cdft%weight_matrix%matrix, stat=istat)
-!!  !call memocc(istat, iall, 'cdft%weight_matrix%matrix', subname)
-!!  ! end debug
-!!
-!!end subroutine calculate_weight_matrix_using_density
-
-
-!!!!> CDFT: calculates the weight function w(r)
-!!!!! for the moment putting densities in global box and ignoring parallelization
-!!!subroutine calculate_weight_function(in,ref_frags,cdft,ndimrho_all_fragments,rho_all_fragments,tmb,atoms,rxyz,denspot)
-!!!  use module_base
-!!!  use module_types
-!!!  use module_fragments
-!!!  use constrained_dft
-!!!  use io, only: plot_density
-!!!  implicit none
-!!!  type(input_variables), intent(in) :: in
-!!!  type(system_fragment), dimension(in%frag%nfrag_ref), intent(inout) :: ref_frags
-!!!  type(cdft_data), intent(inout) :: cdft
-!!!  integer, intent(in) :: ndimrho_all_fragments
-!!!  real(kind=wp),dimension(ndimrho_all_fragments),intent(in) :: rho_all_fragments
-!!!  type(dft_wavefunction), intent(in) :: tmb
-!!!  type(atoms_data), intent(in) :: atoms ! just for plotting
-!!!  real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz ! just for plotting
-!!!  type(DFT_local_fields), intent(in) :: denspot ! just for plotting
-!!!
-!!!  integer :: ifrag, ifrag_charged, ref_frag_charged, iorb_start, ipt
-!!!
-!!!  ! unecessary recalculation here, but needs generalizing anyway
-!!!  iorb_start=1
-!!!  do ifrag=1,in%frag%nfrag
-!!!     if (in%frag%charge(ifrag)/=0) then
-!!!        ifrag_charged=ifrag
-!!!        exit
-!!!     end if
-!!!     iorb_start=iorb_start+ref_frags(in%frag%frag_index(ifrag))%fbasis%forbs%norb
-!!!  end do
-!!!  ref_frag_charged=in%frag%frag_index(ifrag_charged)
-!!!
-!!!  ! check both densities are the same size (for now calculating fragment density in global box)
-!!!  if (ndimrho_all_fragments /= cdft%ndim_dens) stop 'Fragment density dimension does not match global density dimension'
-!!!
-!!!  ! only need to calculate the fragment density for the fragment with a charge (stored in frag%fbasis%density)
-!!!  ! ideally would use already calculated kernel here, but charges could vary so would need an actual fragment
-!!!  ! rather than a reference fragment - could point to original fragment but modify nks...
-!!!  ! also converting input charge to integer which might not be the case
-!!!  call calculate_fragment_density(ref_frags(ref_frag_charged),ndimrho_all_fragments,tmb,iorb_start,&
-!!!       int(in%frag%charge(ifrag_charged)),atoms,rxyz,denspot)
-!!!
-!!!  ! the weight function becomes the fragment density of ifrag_charged divided by the sum of all fragment densities
-!!!  ! using a cutoff of 1.e-6 for fragment density and 1.e-12 for denominator
-!!!  do ipt=1,ndimrho_all_fragments
-!!!      if (denspot%rhov(ipt) >= 1.0e-12) then
-!!!         cdft%weight_function(ipt)=ref_frags(ref_frag_charged)%fbasis%density(ipt)/denspot%rhov(ipt)
-!!!      else
-!!!         cdft%weight_function(ipt)=0.0_gp
-!!!      end if
-!!!  end do
-!!!
-!!!  ! COME BACK TO THIS
-!!!  cdft%charge=ref_frags(ref_frag_charged)%nelec-in%frag%charge(ref_frag_charged)
-!!!
-!!!  ! plot the weight function, fragment density and initial total density (the denominator) to check
-!!!
-!!!  call plot_density(bigdft_mpi%iproc,bigdft_mpi%nproc,'fragment_density.cube', &
-!!!       atoms,rxyz,denspot%pkernel,1,ref_frags(ref_frag_charged)%fbasis%density)
-!!!
-!!!  call plot_density(bigdft_mpi%iproc,bigdft_mpi%nproc,'weight_function.cube', &
-!!!       atoms,rxyz,denspot%pkernel,1,cdft%weight_function)
-!!!
-!!!  call plot_density(bigdft_mpi%iproc,bigdft_mpi%nproc,'initial_density.cube', &
-!!!       atoms,rxyz,denspot%pkernel,1,denspot%rhov)
-!!!
-!!!  ! deallocate fragment density here as we don't need it any more
-!!!  if (associated(ref_frags(ref_frag_charged)%fbasis%density)) call f_free_ptr(ref_frags(ref_frag_charged)%fbasis%density)
-!!!
-!!!end subroutine calculate_weight_function

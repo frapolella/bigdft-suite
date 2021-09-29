@@ -1674,39 +1674,36 @@
          1:  Fragments only
          2:  Full system only
      kernel_restart_mode:
-       COMMENT: Method for restarting kernel; 0 kernel, 1 coefficients, 2 random, 3 diagonal, 4 support function weights, 5 full kernel, 6 full coeffs
+       COMMENT: Method for restarting kernel; 0 kernel, 1 coefficients, 2 random, 3 diagonal, 4 full kernel, 5 full coeffs
        DESCRIPTION: |
          Indicates how the kernel should be generated for a restart calculation:
           *  0 => Density kernel
           *  1 => Coefficients
           *  2 => Random
           *  3 => Diagonal kernel, i.e. support functions scaled by number of electrons (per fragment)
-          *  4 => Support functions weights
-          *  5 => Atomic orbitals, i.e. first perform diagonalization and retain coefficients/kernel
-          *  6 => Density kernel of full system (for the case where both fragment and full kernel is available)
-          *  7 => Coefficients of full system (for the case where both fragment and full kernel is available)
-          *  8 => Diagonal kernel with smearing
+          *  4 => Atomic orbitals, i.e. first perform diagonalization and retain coefficients/kernel
+          *  5 => Density kernel of full system (for the case where both fragment and full kernel is available)
+          *  6 => Coefficients of full system (for the case where both fragment and full kernel is available)
+          *  7 => Diagonal kernel with smearing
        default: 0
        EXCLUSIVE:
          0:  Density kernel
          1:  Coefficients
          2:  Random
          3:  Diagonal kernel
-         4:  Support function weights
-         5:  Atomic orbitals
-         6:  Full kernel
-         7:  Full coefficients
-         8:  Diagonal kernel with smearing
+         4:  Atomic orbitals
+         5:  Full kernel
+         6:  Full coefficients
+         7:  Diagonal kernel with smearing
        #Here follow some shortcuts
        kernel: 0
        coeff: 1
        random: 2
        diag: 3
-       weight: 4
-       ao: 5
-       full_kernel: 6
-       full_coeff: 7
-       smearing: 8
+       ao: 4
+       full_kernel: 5
+       full_coeff: 6
+       smearing: 7
      kernel_restart_noise:
        COMMENT: Add random noise to kernel or coefficients when restarting
        DESCRIPTION: |
@@ -1725,42 +1722,6 @@
          Distance (in bohr) beyond which neighbouring atoms are not included in frag_env.xyz
        RANGE: [0,100]
        default: 12.0d0
-     cdft_lag_mult:
-       COMMENT: CDFT value for Lagrange multiplier(s)
-       DESCRIPTION: |
-         The value(s) of the Lagrange multiplier - the correct value for the desired charge should be determined from PyBigDFT 
-       default: 0.05d0
-       RANGE: [-1000.0,1000.0]
-     cdft_orbital:
-       COMMENT: Which orbital to add/remove charge from in CDFT
-       DESCRIPTION: |
-         Indicates which orbital(s) to constraint the charge for T-CDFT - note cannot be 0
-          -1,-2 => HOMO, HOMO-1...
-          1,2... => LUMO, LUMO+1...
-       default: [-1,1]
-       RANGE: [-1000,1000]
-     cdft_spin:
-       COMMENT: Which spin channel(s) for constraint in CDFT
-       DESCRIPTION: |
-         Indicates whether each constraint is spin up or down
-       default: [1,1]
-       RANGE: [1,2]
-     constraint_type:
-       DESCRIPTION: |
-         The type of constraint to impose - either spatial, or singlet/triplet in the case of T-CDFT 
-          *  0 => spatial
-          *  1 => singlet
-          *  2 => triplet
-       default: 0
-       EXCLUSIVE:
-         0:  spatial
-         1:  singlet
-         2:  triplet
-       #Here follow some shortcuts
-       spatial: 0
-       singlet: 1
-       triplet: 2
-       COMMENT: Which type of excitation to do
      cdft_add_w_guess:
        COMMENT: Add cdft_add_w_guess * W to kernel for CDFT initial guess
        DESCRIPTION: |

@@ -624,7 +624,7 @@ module postprocessing_linear
       !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
       if (.not. frag_coeffs) then
          call get_coeff(iproc, nproc, LINEAR_MIXDENS_SIMPLE, KSwfn%orbs, at, rxyz, denspot, GPU, infoCoeff, &
-              energs, nlpsp, input%SIC, tmb, fnrm, .true., .true., .true., .false., .true., 0, 0, 0, 0, &
+              energs, nlpsp, input%SIC, tmb, fnrm, .true., .true., .true., .false., .true., 0, 0, 0, &
               order_taylor,input%lin%max_inversion_error,&
               input%calculate_KS_residue,input%calculate_gap, energs_work, .false., input%lin%coeff_factor, &
               input%tel, input%occopt, .false., input%store_overlap_matrices)
@@ -679,7 +679,7 @@ module postprocessing_linear
 !!$           coeff_tmp=f_malloc(ndimcoeff, id='coeff_tmp')
 !!$           call vcopy(ndimcoeff,tmb%coeff(1,1),1,coeff_tmp(1,1),1)
            coeff_tmp=f_malloc(src=tmb%coeff, id='coeff_tmp')
-           call fragment_coeffs_to_kernel(iproc,input,input%frag%charge,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
+           call fragment_coeffs_to_kernel(iproc,input,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
                 nstates_max,input%lin%constrained_dft,input%lin%kernel_restart_mode,input%lin%kernel_restart_noise)
       end if
 
@@ -800,7 +800,7 @@ module postprocessing_linear
       tmb%can_use_transposed=.false.
       !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
       call get_coeff(iproc, nproc, LINEAR_MIXDENS_SIMPLE, KSwfn%orbs, at, rxyz, denspot, GPU, infoCoeff, &
-           energs, nlpsp, input%SIC, tmb, fnrm, .true., .true., .true., .false., .true., 0, 0, 0, 0, &
+           energs, nlpsp, input%SIC, tmb, fnrm, .true., .true., .true., .false., .true., 0, 0, 0, &
            order_taylor, input%lin%max_inversion_error, &
            input%calculate_KS_residue, input%calculate_gap, energs_work, .false., input%lin%coeff_factor, &
            input%tel, input%occopt, .false., input%store_overlap_matrices, updatekernel=.false.)

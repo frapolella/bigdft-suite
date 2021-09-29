@@ -48,23 +48,23 @@ subroutine fragment_coeffs_to_kernel(iproc,input,ref_frags,tmb,ksorbs,overlap_ca
   call f_routine(id='fragment_coeffs_to_kernel')
 
   ! need to do this properly/rearrange routines
-  if (cdft) then
-     ! otherwise doesn't make sense
-     if (input%frag%nfrag_ref==2) homo_diff=(ref_frags(1)%eval(ceiling(ref_frags(1)%nelec/2.0_gp))&
-          -ref_frags(2)%eval(ceiling(ref_frags(2)%nelec/2.0_gp)))/2.0d0
+  !!if (cdft) then
+  !!   ! otherwise doesn't make sense
+  !!   if (input%frag%nfrag_ref==2) homo_diff=(ref_frags(1)%eval(ceiling(ref_frags(1)%nelec/2.0_gp))&
+  !!        -ref_frags(2)%eval(ceiling(ref_frags(2)%nelec/2.0_gp)))/2.0d0
 
-     !kind of unfortunate that we have to recreate this information here -
-     !should maybe move the cdft initialization?
-     cdft_charge=input%frag%charge(1)!(cdft%ifrag_charged(1))
-     if (cdft_charge<0) then
-        lag_mult=-abs(input%lin%cdft_lag_mult)
-     else
-        lag_mult=abs(input%lin%cdft_lag_mult)
-     end if
-  else
+  !!   !kind of unfortunate that we have to recreate this information here -
+  !!   !should maybe move the cdft initialization?
+  !!   cdft_charge=input%frag%charge(1)!(cdft%ifrag_charged(1))
+  !!   if (cdft_charge<0) then
+  !!      lag_mult=-abs(input%lin%cdft_lag_mult)
+  !!   else
+  !!      lag_mult=abs(input%lin%cdft_lag_mult)
+  !!   end if
+  !!else
      homo_diff=0.0d0
      lag_mult=0.0d0
-  end if
+  !!end if
 
   ! adding random noise to starting to help with local minima problem
   completely_random=.false. ! completely random start for coeffs
@@ -97,10 +97,10 @@ subroutine fragment_coeffs_to_kernel(iproc,input,ref_frags,tmb,ksorbs,overlap_ca
   do ifrag=1,input%frag%nfrag
      ifrag_ref=input%frag%frag_index(ifrag)
      nelecfrag_tot=nelecfrag_tot+ref_frags(ifrag_ref)%nelec
-     ! in the case where we are doing an orbital based constraint, ignore the charge
-     if (input%lin%cdft_orb(1) == 0) then
-         nelecfrag_tot=nelecfrag_tot !-input_frag_charge(ifrag)
-     end if
+     !!! in the case where we are doing an orbital based constraint, ignore the charge
+     !!if (input%lin%cdft_orb(1) == 0) then
+     !!    nelecfrag_tot=nelecfrag_tot !-input_frag_charge(ifrag)
+     !!end if
   end do
 
   if (completely_random) then
@@ -225,79 +225,79 @@ contains
   end subroutine add_random_noise
 
 
-  !still assuming neutral/correct charge distribution given
-  !might delete this option eventually, as now doing via kernel - unless can think of a way to make this work in direct min case?
-  subroutine set_coeffs_to_tmbs()
-    implicit none
+  !!!still assuming neutral/correct charge distribution given
+  !!!might delete this option eventually, as now doing via kernel - unless can think of a way to make this work in direct min case?
+  !!subroutine set_coeffs_to_tmbs()
+  !!  implicit none
 
-    !real(kind=dp) :: sumo, sumof
-    call f_zero(tmb%orbs%norb*tmb%orbs%norb, tmb%coeff(1,1,1))
+  !!  !real(kind=dp) :: sumo, sumof
+  !!  call f_zero(tmb%orbs%norb*tmb%orbs%norb, tmb%coeff(1,1,1))
 
-    coeff_final=f_malloc0((/tmb%orbs%norb,tmb%orbs%norb/),id='coeff_final')
+  !!  coeff_final=f_malloc0((/tmb%orbs%norb,tmb%orbs%norb/),id='coeff_final')
 
-    jsforb=0
-    !sumo=0.0d0
-    do ifrag=1,input%frag%nfrag
-       !sumof=0.0d0
-       ! find reference fragment this corresponds to
-       ifrag_ref=input%frag%frag_index(ifrag)
-       call f_zero(tmb%orbs%norb*tmb%orbs%norb, tmb%coeff(1,1,1))
-       ! in the case where we are doing an orbital based constraint, ignore the charge
-       if (input%lin%cdft_orb(1) == 0) then
-           nelecfrag=int(ref_frags(ifrag_ref)%nelec) !-input_frag_charge(ifrag))
-       else
-           nelecfrag=ref_frags(ifrag_ref)%nelec
-       end if
-       do jtmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-          tmb%coeff(jsforb+jtmb,jtmb,1)=1.0d0
-          tmb%orbs%occup(jsforb+jtmb)=real(nelecfrag,dp)/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp) !ref_frags(ifrag_ref)%coeff(jtmb,jtmb) !
-          tmb%orbs%eval(jsforb+jtmb)=-0.5d0
-          !sumo=sumo+ref_frags(ifrag_ref)%coeff(jtmb,jtmb)
-          !sumof=sumof+ref_frags(ifrag_ref)%coeff(jtmb,jtmb)
-          !write(*,'(a,6(2x,I4),4(2x,F6.2))') 'iproc,if,ifr,ntmbf,nef,it,n,nw',iproc,ifrag,ifrag_ref,&
-          !     ref_frags(ifrag_ref)%fbasis%forbs%norb,nelecfrag,jtmb,&
-          !     real(nelecfrag,dp)/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp),&
-          !     ref_frags(ifrag_ref)%coeff(jtmb,jtmb),sumof,sumo
-       end do
-       !if (iproc==0) print*,ifrag,ifrag_ref,ref_frags(ifrag_ref)%fbasis%forbs%norb,nelecfrag,&
-       !      real(nelecfrag,dp)/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp),tmb%coeff(jtmb,jtmb)
+  !!  jsforb=0
+  !!  !sumo=0.0d0
+  !!  do ifrag=1,input%frag%nfrag
+  !!     !sumof=0.0d0
+  !!     ! find reference fragment this corresponds to
+  !!     ifrag_ref=input%frag%frag_index(ifrag)
+  !!     call f_zero(tmb%orbs%norb*tmb%orbs%norb, tmb%coeff(1,1,1))
+  !!     ! in the case where we are doing an orbital based constraint, ignore the charge
+  !!     if (input%lin%cdft_orb(1) == 0) then
+  !!         nelecfrag=int(ref_frags(ifrag_ref)%nelec) !-input_frag_charge(ifrag))
+  !!     else
+  !!         nelecfrag=ref_frags(ifrag_ref)%nelec
+  !!     end if
+  !!     do jtmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
+  !!        tmb%coeff(jsforb+jtmb,jtmb,1)=1.0d0
+  !!        tmb%orbs%occup(jsforb+jtmb)=real(nelecfrag,dp)/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp) !ref_frags(ifrag_ref)%coeff(jtmb,jtmb) !
+  !!        tmb%orbs%eval(jsforb+jtmb)=-0.5d0
+  !!        !sumo=sumo+ref_frags(ifrag_ref)%coeff(jtmb,jtmb)
+  !!        !sumof=sumof+ref_frags(ifrag_ref)%coeff(jtmb,jtmb)
+  !!        !write(*,'(a,6(2x,I4),4(2x,F6.2))') 'iproc,if,ifr,ntmbf,nef,it,n,nw',iproc,ifrag,ifrag_ref,&
+  !!        !     ref_frags(ifrag_ref)%fbasis%forbs%norb,nelecfrag,jtmb,&
+  !!        !     real(nelecfrag,dp)/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp),&
+  !!        !     ref_frags(ifrag_ref)%coeff(jtmb,jtmb),sumof,sumo
+  !!     end do
+  !!     !if (iproc==0) print*,ifrag,ifrag_ref,ref_frags(ifrag_ref)%fbasis%forbs%norb,nelecfrag,&
+  !!     !      real(nelecfrag,dp)/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp),tmb%coeff(jtmb,jtmb)
 
-       !ortho_size=ref_frags(ifrag_ref)%fbasis%forbs%norb
-       !tmb%linmat%ovrlp_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(1), &
-       !                           iaction=DENSE_FULL, id='tmb%linmat%ovrlp_%matrix')
-       !call timing(iproc,'kernel_init','OF')
-       !call uncompress_matrix2(iproc, bigdft_mpi%nproc, tmb%linmat%smat(1), &
-       !     tmb%linmat%ovrlp_%matrix_compr, tmb%linmat%ovrlp_%matrix)
-       !call reorthonormalize_coeff(bigdft_mpi%iproc, bigdft_mpi%nproc, ortho_size, &
-       !     tmb%orthpar%blocksize_pdsyev, tmb%orthpar%blocksize_pdgemm, input%lin%order_taylor, &
-       !     tmb%orbs, tmb%linmat%smat(1), tmb%linmat%ks, tmb%linmat%ovrlp_, tmb%coeff, ksorbs)
-       !call timing(iproc,'kernel_init','ON')
-       !call f_free_ptr(tmb%linmat%ovrlp_%matrix)
+  !!     !ortho_size=ref_frags(ifrag_ref)%fbasis%forbs%norb
+  !!     !tmb%linmat%ovrlp_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(1), &
+  !!     !                           iaction=DENSE_FULL, id='tmb%linmat%ovrlp_%matrix')
+  !!     !call timing(iproc,'kernel_init','OF')
+  !!     !call uncompress_matrix2(iproc, bigdft_mpi%nproc, tmb%linmat%smat(1), &
+  !!     !     tmb%linmat%ovrlp_%matrix_compr, tmb%linmat%ovrlp_%matrix)
+  !!     !call reorthonormalize_coeff(bigdft_mpi%iproc, bigdft_mpi%nproc, ortho_size, &
+  !!     !     tmb%orthpar%blocksize_pdsyev, tmb%orthpar%blocksize_pdgemm, input%lin%order_taylor, &
+  !!     !     tmb%orbs, tmb%linmat%smat(1), tmb%linmat%ks, tmb%linmat%ovrlp_, tmb%coeff, ksorbs)
+  !!     !call timing(iproc,'kernel_init','ON')
+  !!     !call f_free_ptr(tmb%linmat%ovrlp_%matrix)
 
-       ! update coeff_final matrix following coeff reorthonormalization
-       do jtmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-          ! renormalize occupations to compensate for charge leaking
-          !tmb%orbs%occup(jsforb+jtmb)=tmb%orbs%occup(jsforb+jtmb)*nelecfrag/sumof
-          do itmb=1,tmb%orbs%norb
-             coeff_final(itmb,jsforb+jtmb,1)=tmb%coeff(itmb,jtmb,1)
-          end do
-       end do
+  !!     ! update coeff_final matrix following coeff reorthonormalization
+  !!     do jtmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
+  !!        ! renormalize occupations to compensate for charge leaking
+  !!        !tmb%orbs%occup(jsforb+jtmb)=tmb%orbs%occup(jsforb+jtmb)*nelecfrag/sumof
+  !!        do itmb=1,tmb%orbs%norb
+  !!           coeff_final(itmb,jsforb+jtmb,1)=tmb%coeff(itmb,jtmb,1)
+  !!        end do
+  !!     end do
 
-       jsforb=jsforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
-    end do
+  !!     jsforb=jsforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
+  !!  end do
 
-    call vcopy(tmb%orbs%norb*tmb%orbs%norb,coeff_final(1,1,1),1,tmb%coeff(1,1,1),1)
-  
-    call f_free(coeff_final)
+  !!  call vcopy(tmb%orbs%norb*tmb%orbs%norb,coeff_final(1,1,1),1,tmb%coeff(1,1,1),1)
+  !!
+  !!  call f_free(coeff_final)
 
-    nstates_max=tmb%orbs%norb
+  !!  nstates_max=tmb%orbs%norb
 
-    if (nstates_max/=ksorbs%norb) then
-       if (bigdft_mpi%iproc==0) print*,'Warning, number of states with non-zero occupation in fragments (',nstates_max,&
-            ') differs from number of KS states (',ksorbs%norb,') - might have convergence problems'
-    end if
+  !!  if (nstates_max/=ksorbs%norb) then
+  !!     if (bigdft_mpi%iproc==0) print*,'Warning, number of states with non-zero occupation in fragments (',nstates_max,&
+  !!          ') differs from number of KS states (',ksorbs%norb,') - might have convergence problems'
+  !!  end if
 
-  end subroutine set_coeffs_to_tmbs
+  !!end subroutine set_coeffs_to_tmbs
 
   ! new simpler version, assuming everything is fully occupied and straightforward
   ! not yet used - needs some thought...

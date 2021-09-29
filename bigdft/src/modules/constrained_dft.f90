@@ -17,49 +17,99 @@ module constrained_dft
 
   private
 
+  ! these two types are only needed to build the weight matrix
+  type, public :: fragment_constraint_components
+    integer :: frag ! fragment which this information is associated to
+    integer :: spin ! should be 1 for optical case
+    ! variables which are relevant for electronic and optical constraints
+    integer :: ncomp ! number of orbitals which contribute
+    integer, dimension(:), pointer :: orbital_indices
+    real(gp), dimension(:), pointer :: orbital_weights
+  end type fragment_constraint_components
+
+  type, public :: input_constraint_data
+     integer :: constraint_type  ! can be spatial, charge_transfer, optical or electronic
+
+     ! electronic
+     integer :: nfrags_orbital
+     type(fragment_constraint_components), dimension(:), pointer :: orbital_frag_constraints
+     real(gp), dimension(:), pointer :: orbital ! orbital in the SF basis
+
+     ! optical
+     integer :: excitation_type ! singlet or triplet
+     integer :: nfrags_electron, nfrags_hole ! this should be 1 in the hole case, unless you want to somehow merge fragments??
+     type(fragment_constraint_components), dimension(:), pointer :: electron_frag_constraints, hole_frag_constraints
+     real(gp), dimension(:), pointer :: hole, electron ! hole and electron orbitals in the SF basis
+ 
+     ! spatial
+     integer :: nfrags_spatial
+     type(fragment_constraint_components), dimension(:), pointer :: spatial_frag_constraints
+
+     ! CT
+     integer :: nfrags_source, nfrags_dest
+     type(fragment_constraint_components), dimension(:), pointer :: source_frag_constraints, dest_frag_constraints
+  end type input_constraint_data
+
+  ! the following two types are the only ones used externally
+  type, public :: constraint_data
+     real(gp) :: lag_mult ! the Lagrange multiplier used to enforce the constraint
+     type(sparse_matrix) :: weight_matrix ! matrix elements of the weight function
+     type(matrices) :: weight_matrix_ ! matrix elements of the weight function
+  end type constraint_data
 
   type, public :: cdft_data
-     real(wp), dimension(:), pointer :: weight_function ! the weight function defining the constraint
-     type(sparse_matrix) :: weight_matrix ! matrix elements of the weight function between tmbs
-     type(matrices) :: weight_matrix_ ! matrix elements of the weight function between tmbs
-     integer :: ndim_dens ! the dimension of the weight function
-     real(gp) :: lag_mult ! the Lagrange multiplier used to enforce the constraint
-     character(len=100) :: method
-     integer, dimension(2) :: ifrag_charged ! make it allocatable eventually to allow for more charged fragments and spin
-     integer :: nfrag_charged
-     real(kind=8),dimension(:),pointer :: psit_c, psit_f ! ground state SFs
+     real(kind=8),dimension(:),pointer :: psit_c, psit_f ! ground state SFs - needed for defining orbital constraint
+     integer :: num_constraints ! the number of constraint objects, which should correspond to the length of constraints
+     type(constraint_data),dimension(:),pointer :: constraints ! the list of constraints to be imposed
+     type(input_constraint_data),dimension(:),pointer :: input_constraints ! the input data associated with the list of constraints to be imposed
   end type cdft_data
 
-  public :: nullify_cdft_data, cdft_data_allocate, cdft_data_free, cdft_data_init
+  public :: cdft_from_dict
+  public :: nullify_cdft_data, cdft_data_free, cdft_data_allocate
 
 contains
 
-
   subroutine nullify_cdft_data(cdft)
-    use sparsematrix_base, only: sparse_matrix_null, matrices_null
     implicit none
     type(cdft_data), intent(out) :: cdft
-    cdft%lag_mult=0.0_gp
-    cdft%ndim_dens=0
-    nullify(cdft%weight_function)
-    !call nullify_sparse_matrix(cdft%weight_matrix)
-    cdft%weight_matrix = sparse_matrix_null()
-    cdft%weight_matrix_ = matrices_null()
+
+    integer :: i
+    
+    nullify(cdft%constraints)
+    nullify(cdft%input_constraints)
+    nullify(cdft%psit_c)
+    nullify(cdft%psit_f)
+    cdft%num_constraints = 0
+
   end subroutine nullify_cdft_data
 
   subroutine cdft_data_free(cdft)
-    use sparsematrix_base, only: deallocate_sparse_matrix, deallocate_matrices
     implicit none
     type(cdft_data), intent(inout) :: cdft
 
     character(len=200), parameter :: subname='cdft_data_free'
+    integer :: i
 
-    !if (associated(cdft%weight_function)) call f_free_ptr(cdft%weight_function)
-    call deallocate_sparse_matrix(cdft%weight_matrix)
-    call deallocate_matrices(cdft%weight_matrix_)
     call f_free_ptr(cdft%psit_c)
     call f_free_ptr(cdft%psit_f)
+    do i=1,cdft%num_constraints
+      call constraint_data_free(cdft%constraints(i))
+      ! to be written:
+      !call input_constraint_data_free(cdft%input_constraints(i))
+    end do
+    do i=1,cdft%num_constraints
+      call nullify_constraint_data(cdft%constraints(i))
+      ! to be written:
+      !call nullify_input_constraint_data(cdft%input_constraints(i))
+    end do
+    if (associated(cdft%constraints)) then
+       deallocate(cdft%constraints)
+    end if
+    if (associated(cdft%input_constraints)) then
+       deallocate(cdft%input_constraints)
+    end if
     call nullify_cdft_data(cdft)
+
   end subroutine cdft_data_free
 
   subroutine cdft_data_allocate(cdft,ham,collcom)
@@ -72,14 +122,12 @@ contains
     type(comms_linear), intent(in) :: collcom
 
     character(len=200), parameter :: subname='cdft_data_allocate'
-    !!integer :: istat
+    integer :: i
 
     call f_routine(id='cdft_data_allocate')
-    !call sparse_copy_pattern(ham, cdft%weight_matrix, bigdft_mpi%iproc, subname)
-    call copy_sparse_matrix(ham, cdft%weight_matrix)
-    !cdft%weight_matrix_%matrix_compr=f_malloc_ptr(cdft%weight_matrix%nvctr,id='cdft%weight_matrix%matrix_compr')
-    cdft%weight_matrix_%matrix_compr=sparsematrix_malloc_ptr(cdft%weight_matrix,iaction=SPARSE_FULL, &
-                                                             id='cdft%weight_matrix%matrix_compr')
+    do i=1,cdft%num_constraints
+      call constraint_data_allocate(cdft%constraints(i),ham)
+    end do
     cdft%psit_c = f_malloc_ptr(collcom%ndimind_c,id='cdft%psit_c')
     cdft%psit_f = f_malloc_ptr(7*collcom%ndimind_f,id='cdft%psit_f')
 
@@ -87,79 +135,235 @@ contains
 
   end subroutine cdft_data_allocate
 
-  subroutine cdft_data_init(cdft,input_frag,ndimrho,transfer_int,cdft_lag_mult)
-   use fragment_base, only: fragmentInputParameters
+  subroutine nullify_constraint_data(constraint)
+    use sparsematrix_base, only: sparse_matrix_null, matrices_null
     implicit none
-    type(cdft_data), intent(inout) :: cdft
-    type(fragmentInputParameters), intent(in) :: input_frag
-    integer, intent(in) :: ndimrho
-    logical, intent(in) :: transfer_int
-    real(kind=8), intent(in) :: cdft_lag_mult
+    type(constraint_data), intent(out) :: constraint
+    constraint%lag_mult = 0.0_gp
+    constraint%weight_matrix = sparse_matrix_null()
+    constraint%weight_matrix_ = matrices_null()
+  end subroutine nullify_constraint_data
 
-    integer :: ifrag, icharged
+  subroutine constraint_data_free(constraint)
+    use sparsematrix_base, only: deallocate_sparse_matrix, deallocate_matrices
+    implicit none
+    type(constraint_data), intent(inout) :: constraint
 
-    ! For non-transfer integral calculation only one fragment should be charged
-    ! For transfer integral calculation two should have charge
-    ! the value is interpreted as the charge difference and so both should have the same charge
-    ! we therefore do a calculation with a +ve difference followed by a -ve difference
-    cdft%nfrag_charged=0
-    do ifrag=1,input_frag%nfrag
-       if (input_frag%charge(ifrag)/=0) cdft%nfrag_charged=cdft%nfrag_charged+1
-    end do
+    character(len=200), parameter :: subname='constraint_data_free'
 
-    if (transfer_int) then
-       ! if only one fragment but a difference then charge both
-       if (input_frag%nfrag==1) then
-          cdft%nfrag_charged=2
-       !else if (cdft%nfrag_charged/=2) then
-          !call f_err_throw(&
-          !     'Error in constrained DFT, two fragments must be charged for transfer integral calculation')
-          !return
-       end if
-    else ! could generalize this later (by summing charges and fragments), but for now keep as simplest scenario
-       if (cdft%nfrag_charged/=1) then
-          call f_err_throw(&
-               'Error in constrained DFT, exactly one fragment must have a non-zero charge value'//&
-               ' unless this is a transfer integral calculation')
-          return
-       end if
-    end if
+    call deallocate_sparse_matrix(constraint%weight_matrix)
+    call deallocate_matrices(constraint%weight_matrix_)
+    call nullify_constraint_data(constraint)
+  end subroutine constraint_data_free
 
-    icharged=1
-    cdft%ifrag_charged=0
-    do ifrag=1,input_frag%nfrag
-       if (input_frag%charge(ifrag)/=0) then
-           cdft%ifrag_charged(icharged)=ifrag
-           icharged=icharged+1
-       end if
-    end do
+  subroutine constraint_data_allocate(constraint,ham)
+    use sparsematrix_base, only: sparse_matrix, sparsematrix_malloc_ptr, &
+         SPARSE_FULL, assignment(=),copy_sparse_matrix
+    implicit none
+    type(constraint_data), intent(inout) :: constraint
+    type(sparse_matrix), intent(in) :: ham
 
-    ! assume that the second charged fragment should be the same as the first
-    if ((input_frag%nfrag==1 .or. cdft%nfrag_charged ==1) .and. transfer_int) then
-       cdft%ifrag_charged(2)=cdft%ifrag_charged(1)
-       cdft%nfrag_charged=2
-    end if
+    character(len=200), parameter :: subname='constraint_data_allocate'
+    !!integer :: istat
 
-    if (cdft%nfrag_charged==2) then
-       if (input_frag%charge(cdft%ifrag_charged(1))/=input_frag%charge(cdft%ifrag_charged(2))) then
-          call f_err_throw('Error in constrained DFT, both fragments should have the same charge, '//& 
-               'which is interpreted as the charge difference between the two')
-          return
-       end if
-    end if
+    call f_routine(id='constraint_data_allocate')
+    !call sparse_copy_pattern(ham, cdft%weight_matrix, bigdft_mpi%iproc, subname)
+    call copy_sparse_matrix(ham, constraint%weight_matrix)
+    !cdft%weight_matrix_%matrix_compr=f_malloc_ptr(cdft%weight_matrix%nvctr,id='cdft%weight_matrix%matrix_compr')
+    constraint%weight_matrix_%matrix_compr=sparsematrix_malloc_ptr(constraint%weight_matrix,iaction=SPARSE_FULL, &
+                                                                   id='constraint%weight_matrix%matrix_compr')
 
-    !cdft%charge=input_frag%charge(cdft%ifrag_charged(1))
+    call f_release_routine()
 
-    cdft%ndim_dens=ndimrho ! either size of fragment psi (add to fragment structure?), or size of entire simulation cell
-
-    cdft%lag_mult=cdft_lag_mult
-
-    cdft%method='lowdin'
-    !cdft%method='fragment_density'
-
-  end subroutine cdft_data_init
+  end subroutine constraint_data_allocate
 
 
+
+  !subroutine cdft_from_dict(dict,cdft)
+  subroutine cdft_from_dict(cdft)
+    use dictionaries
+    implicit none
+    !type(dictionary), pointer :: dict
+    type(cdft_data), intent(out) :: cdft
+    !local variables
+    type(dictionary), pointer :: dict_tmp
+    integer :: iconstraint
+
+    call nullify_cdft_data(cdft)
+
+    ! find out how many elements there are in the dict - should this be size or length?
+    cdft%num_constraints = 1 !dict_len(dict)
+    allocate(cdft%input_constraints(cdft%num_constraints))
+    allocate(cdft%constraints(cdft%num_constraints))
+
+    ! loop over the list of constraints which are present
+    iconstraint = 1
+    !dict_tmp=>dict_iter(dict)
+    !do while(associated(dict_tmp))
+       ! should we also have a nullify input_constraints routine here? or is it enough if we are setting defaults when we read the dict?
+       call input_constraint_from_dict(dict_tmp,cdft%input_constraints(iconstraint),cdft%constraints(iconstraint))
+       !dict_tmp=>dict_next(dict_tmp)
+       !iconstraint = iconstraint + 1
+    !end do
+
+  end subroutine cdft_from_dict
+
+
+  subroutine input_constraint_from_dict(dict,input_constraint,constraint)
+    use dictionaries
+    implicit none
+    type(dictionary), pointer :: dict
+    type(input_constraint_data), intent(out) :: input_constraint
+    type(constraint_data), intent(out) :: constraint
+    !local variables
+    type(dictionary), pointer :: dict_tmp
+    integer :: ifrag
+
+    call nullify_constraint_data(constraint)
+
+    !dict_tmp=>dict_iter(dict)
+    !do while(associated(dict_tmp))
+    !   select case(trim(dict_key(dict_tmp)))
+
+    !   case('Vc')
+           constraint%lag_mult = 100.0 !dict_tmp
+
+    !   case('constraint_type')
+           input_constraint%constraint_type = 4 !dict_tmp
+
+    !   case('excitation_type')
+    !      input_constraint%excitation_type = dict_tmp
+
+    !   case('electron')
+           input_constraint%nfrags_electron = 1 !dict_len(dict_tmp)
+           allocate(input_constraint%electron_frag_constraints(input_constraint%nfrags_electron))
+           ifrag = 1
+    !       dict_tmp=>dict_iter(dict)
+    !       do while(associated(dict_tmp))
+              call fragment_constraint_components_from_dict(dict, input_constraint%electron_frag_constraints(ifrag),25)
+    !          ifrag = ifrag + 1
+    !          dict_tmp=>dict_next(dict_tmp)
+    !       end do
+
+    !   case('hole')
+           input_constraint%nfrags_hole = 1 !dict_len(dict_tmp)
+           allocate(input_constraint%hole_frag_constraints(input_constraint%nfrags_hole))
+           ifrag = 1
+    !       dict_tmp=>dict_iter(dict)
+    !       do while(associated(dict_tmp))
+              call fragment_constraint_components_from_dict(dict, input_constraint%hole_frag_constraints(ifrag),24)
+    !          ifrag = ifrag + 1
+    !          dict_tmp=>dict_next(dict_tmp)
+    !       end do
+
+    !   case('orbital')
+    !       ! should this be 1 or can an electronic excitation have more than one orbital component?
+    !       input_constraint%nfrags_orbital = dict_len(dict_tmp)
+    !       allocate(input_constraint%orbital_frag_constraints(input_constraint%nfrags_orbital))
+    !       ifrag = 1
+    !       dict_tmp=>dict_iter(dict)
+    !       do while(associated(dict_tmp))
+    !          call fragment_constraint_components_from_dict(dict, input_constraint%orbital_frag_constraints(ifrag))
+    !          ifrag = ifrag + 1
+    !          dict_tmp=>dict_next(dict_tmp)
+    !       end do
+
+    !   case('source')
+    !       input_constraint%nfrags_source = dict_len(dict_tmp)
+    !       allocate(input_constraint%source_frag_constraints(input_constraint%nfrags_source))
+    !       ifrag = 1
+    !       dict_tmp=>dict_iter(dict)
+    !       do while(associated(dict_tmp))
+    !          call fragment_constraint_components_from_dict(dict, input_constraint%source_frag_constraints(ifrag))
+    !          ifrag = ifrag + 1
+    !          dict_tmp=>dict_next(dict_tmp)
+    !       end do
+
+    !   case('destination')
+    !       input_constraint%nfrags_dest = dict_len(dict_tmp)
+    !       allocate(input_constraint%dest_frag_constraints(input_constraint%nfrags_dest))
+    !       ifrag = 1
+    !       dict_tmp=>dict_iter(dict)
+    !       do while(associated(dict_tmp))
+    !          call fragment_constraint_components_from_dict(dict, input_constraint%dest_frag_constraints(ifrag))
+    !          ifrag = ifrag + 1
+    !          dict_tmp=>dict_next(dict_tmp)
+    !       end do
+
+    !   case('spatial')
+    !       input_constraint%nfrags_spatial = dict_len(dict_tmp)
+    !       allocate(input_constraint%spatial_frag_constraints(input_constraint%nfrags_spatial))
+
+    !   !case default
+    !       ! do we put an error message here (and in the other routines) in case of invalid input?
+
+    !   end select
+
+    !   dict_tmp=>dict_next(dict_tmp)
+    !end do
+
+
+  end subroutine input_constraint_from_dict
+
+
+  ! probably need to add ref_frags and input_frag to the arguments, otherwise how can we find ihomo?
+  subroutine fragment_constraint_components_from_dict(dict,frag_constraint,tmp_in)
+     use dictionaries
+     implicit none
+     type(dictionary), pointer :: dict
+     type(fragment_constraint_components), intent(out) :: frag_constraint
+integer, intent(in) :: tmp_in
+     !local variables
+     type(dictionary), pointer :: iter, orb_iter
+     integer :: iorb
+     character(len=24) :: orb_str
+  
+     ! example inputs:
+  
+     ! Vc should be positive
+     !constrained_dft:
+     !  - {Vc: 1, constraint_type: optical, excitation_type: singlet, 
+     !     hole: {frag: 1, orbitals: HOMO}, 
+     !     electron: { {frag: 1, orbitals: {LUMO: 0.5, LUMO+1: 0.3}}, {frag: 2, orbitals: {LUMO: 0.1}} }
+  
+     ! spatial seems a silly name, but if we use source or target it's ambiguous as the sign changes
+     ! on the other hand, using source and target it could be mixed up with the CT case 
+     !constrained_dft:
+     !  - {Vc: 0.5, constraint_type: spatial, ???: {frag: 23, spin: 2}}
+     !  - {Vc: 0.5, constraint_type: spatial, ???: {frag: 3, spin: 2}}
+  
+     ! only danger is that if Vc changes sign source and target flip - do we insist Vc should be +ve?
+     !constrained_dft:
+     !  - {Vc: 0.5, constraint_type: charge_transfer,
+     !    source: {frag: 1, spin: 1}, target: {frag: 2, spin: 2}}
+  
+    ! somewhere we should set default values, when/where is the best place to do this?  have a nullify routine, or a different approach?
+    ! if we want to set defaults in an intelligent way, this is where we would need constraint_type
+  
+     !nullify(iter)
+     !do while(iterating(iter,on=dict))
+     !    select case(dict_key(iter))
+     !    case('frag')
+            frag_constraint%frag = 1 !iter
+     !    case('spin')
+            frag_constraint%spin = 1 !iter
+     !    case('orbitals')
+            frag_constraint%ncomp = 1 !dict_size(iter)  ! we could eventually remove this variable and other size-related ones, but keeping for now
+            frag_constraint%orbital_indices = f_malloc_ptr(frag_constraint%ncomp,id='orbital_indices')
+            frag_constraint%orbital_weights = f_malloc_ptr(frag_constraint%ncomp,id='orbital_weights')
+     !       nullify(orb_iter)
+            iorb = 1
+     !       do while(iterating(orb_iter,on=iter))
+     !          orb_str = dict_key(orb_iter)
+     !          read(orb_str,*) 
+frag_constraint%orbital_indices(iorb) = tmp_in
+               frag_constraint%orbital_weights(iorb) = 1.0 !orb_iter
+     !          iorb = iorb + 1
+     !       end do
+     !    end select
+     !end do
+
+  end subroutine fragment_constraint_components_from_dict
 
 
 end module constrained_dft

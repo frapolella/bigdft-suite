@@ -51,7 +51,6 @@ module module_fragments
 
   type, public :: fragment_orbitals
      integer :: norb, nphi
-
   end type fragment_orbitals
 
   !> Defines the minimal information to identify a system building block
@@ -74,7 +73,7 @@ module module_fragments
   !public operator(*)
 
   public :: fragment_null, fragment_free, init_fragments, minimal_orbitals_data_null, fragmentInputParameters
-  public :: calculate_fragment_density, init_minimal_orbitals_data, min_orbs_to_orbs_point
+  public :: calculate_fragment_density, init_minimal_orbitals_data, min_orbs_to_orbs_point, get_fragment_isforb
 
 
 contains
@@ -815,5 +814,30 @@ contains
   !  ! to complete should copy across iatype and atomnames but only using as a check to see how effective trans is
   !
   !end function transform_fragment
+
+
+  ! get the starting SF index associated with a given fragment
+  subroutine get_fragment_isforb(ref_frags,input_frag,ifrag_target,isforb,ifrag_ref)
+    use module_base
+    use module_types
+    implicit none
+    type(fragmentInputParameters),intent(in) :: input_frag
+    type(system_fragment), dimension(input_frag%nfrag_ref), intent(in) :: ref_frags
+    integer, intent(in) :: ifrag_target
+    integer, intent(out) :: isforb, ifrag_ref
+  
+    integer :: ifrag
+  
+    isforb=0
+    do ifrag=1,input_frag%nfrag
+       ifrag_ref=input_frag%frag_index(ifrag)
+       if (ifrag==ifrag_target) exit
+       isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
+    end do
+  
+  end subroutine get_fragment_isforb
+
+
+
 
 end module module_fragments
