@@ -1667,27 +1667,29 @@ class BioSystem(System):
 
     def colordict(self, color_by=None, keys=None, field_vals=None,
                   colordict=None, colorcode='html', highlight=None,
-                  view=None, vmin=None, vmax=None):
+                  view=None, vmin=None, vmax=None, highlight_color='red'):
         """
         Define the colordict to quantify the fragments
-        according to the method
+        according to the method.
 
         Args:
-           keys (list): keys of the fragment names
-           color_by (str): can be 'charge', 'dipole', 'purity'
+           keys (list): keys of the fragment names.
+           color_by (str): can be 'charge', 'dipole', 'purity'.
            field_vals(list) : values of the field to decide
-                 the colors of the keys
+                 the colors of the keys.
            colordict (dict) :  the dictionary of the keys,
                  and the corresponding colors. Overrides field_vals if present
            colorcode (str): the string of the colorcode. can be 'html' or 'rgb'
                 if field_dict is absent, otherwise it represents
                 the colormap of matplotlib.
                 Default is 'seismic' for diverging values
-                (i.e. field_dict has negative data), otherwise 'Reds'
+                (i.e. field_dict has negative data), otherwise 'Reds'.
             highlight (list) : color in red only the fragments which
-                are indicated in the list
+                are indicated in the list.
             view (dict): the fragmentation of the system to aggregate
-                the field_vals to
+                the field_vals to.
+            highlight_color (matplotlib.colors): color to be employed
+                for highlighting.
         """
         from BigDFT import Visualization as V
         if keys is None:
@@ -1702,7 +1704,7 @@ class BioSystem(System):
         elif view is not None:
             field_vals = _aggregate_values(keys, field_vals, view)
         if highlight is not None:
-            colord = {frag: 'red' if frag in highlight else 'white'
+            colord = {frag: highlight_color if frag in highlight else 'white'
                       for frag in self}
         elif colordict is None:
             colord = V.get_colordict(keys=keys, field_vals=field_vals,
