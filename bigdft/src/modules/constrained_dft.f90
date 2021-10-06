@@ -64,7 +64,8 @@ module constrained_dft
      type(input_constraint_data),dimension(:),pointer :: input_constraints ! the input data associated with the list of constraints to be imposed
   end type cdft_data
 
-  public :: cdft_from_dict
+  ! the remaining routines are only used internally
+  public :: cdft_from_dict, input_constraint_data_free
   public :: nullify_cdft_data, cdft_data_free, cdft_data_allocate
 
 contains
@@ -177,10 +178,127 @@ contains
 
   end subroutine constraint_data_allocate
 
+  subroutine nullify_fragment_constraint_components(frag_constraint)
+    implicit none
+    type(fragment_constraint_components), intent(out) :: frag_constraint
 
+    ! set spin and frag to 1, so if they are not specified it should still behave sensibly
+    frag_constraint%spin = 1
+    frag_constraint%frag = 1
+    frag_constraint%ncomp = 0
+    nullify(frag_constraint%orbital_indices)
+    nullify(frag_constraint%orbital_weights)
+
+  end subroutine nullify_fragment_constraint_components
+ 
+  subroutine fragment_constraint_components_free(frag_constraint)
+    implicit none
+    type(fragment_constraint_components), intent(inout) :: frag_constraint
+
+    if (associated(frag_constraint%orbital_weights)) then
+       call f_free_ptr(frag_constraint%orbital_weights)
+    end if
+    if (associated(frag_constraint%orbital_indices)) then
+       call f_free_ptr(frag_constraint%orbital_indices)
+    end if
+    call nullify_fragment_constraint_components(frag_constraint)
+ 
+  end subroutine fragment_constraint_components_free
+
+  subroutine fragment_constraint_components_allocate(frag_constraint)
+    implicit none
+    type(fragment_constraint_components), intent(inout) :: frag_constraint
+
+    frag_constraint%orbital_indices = f_malloc_ptr(frag_constraint%ncomp,id='orbital_indices')
+    frag_constraint%orbital_weights = f_malloc_ptr(frag_constraint%ncomp,id='orbital_weights')
+
+  end subroutine fragment_constraint_components_allocate
+
+  subroutine nullify_input_constraint_data(input_constraint)
+    implicit none
+    type(input_constraint_data), intent(out) :: input_constraint
+
+    input_constraint%constraint_type = 0
+    input_constraint%excitation_type = 0
+    input_constraint%nfrags_orbital = 0
+    input_constraint%nfrags_electron = 0
+    input_constraint%nfrags_hole = 0
+    input_constraint%nfrags_spatial = 0
+    input_constraint%nfrags_source = 0
+    input_constraint%nfrags_dest = 0
+    nullify(input_constraint%orbital_frag_constraints)
+    nullify(input_constraint%orbital)
+    nullify(input_constraint%electron_frag_constraints)
+    nullify(input_constraint%electron)
+    nullify(input_constraint%hole_frag_constraints)
+    nullify(input_constraint%hole)
+    nullify(input_constraint%spatial_frag_constraints)
+    nullify(input_constraint%source_frag_constraints)
+    nullify(input_constraint%dest_frag_constraints)
+
+  end subroutine nullify_input_constraint_data
+ 
+  subroutine input_constraint_data_free(input_constraint)
+    implicit none
+    type(input_constraint_data), intent(inout) :: input_constraint
+    integer :: ifrag
+
+    do ifrag=1,input_constraint%nfrags_orbital
+       call fragment_constraint_components_free(input_constraint%orbital_frag_constraints(ifrag))
+    end do
+    if (associated(input_constraint%orbital_frag_constraints)) then
+       deallocate(input_constraint%orbital_frag_constraints)
+    end if
+    if (associated(input_constraint%orbital)) then
+       call f_free_ptr(input_constraint%orbital)
+    end if
+
+    do ifrag=1,input_constraint%nfrags_electron
+       call fragment_constraint_components_free(input_constraint%electron_frag_constraints(ifrag))
+    end do
+    if (associated(input_constraint%electron_frag_constraints)) then
+       deallocate(input_constraint%electron_frag_constraints)
+    end if
+    if (associated(input_constraint%electron)) then
+       call f_free_ptr(input_constraint%electron)
+    end if
+
+    do ifrag=1,input_constraint%nfrags_hole
+       call fragment_constraint_components_free(input_constraint%hole_frag_constraints(ifrag))
+    end do
+    if (associated(input_constraint%hole_frag_constraints)) then
+       deallocate(input_constraint%hole_frag_constraints)
+    end if
+    if (associated(input_constraint%hole)) then
+       call f_free_ptr(input_constraint%hole)
+    end if
+
+    do ifrag=1,input_constraint%nfrags_spatial
+       call fragment_constraint_components_free(input_constraint%spatial_frag_constraints(ifrag))
+    end do
+    if (associated(input_constraint%spatial_frag_constraints)) then
+       deallocate(input_constraint%spatial_frag_constraints)
+    end if
+
+    do ifrag=1,input_constraint%nfrags_source
+       call fragment_constraint_components_free(input_constraint%source_frag_constraints(ifrag))
+    end do
+    if (associated(input_constraint%source_frag_constraints)) then
+       deallocate(input_constraint%source_frag_constraints)
+    end if
+
+    do ifrag=1,input_constraint%nfrags_dest
+       call fragment_constraint_components_free(input_constraint%dest_frag_constraints(ifrag))
+    end do
+    if (associated(input_constraint%dest_frag_constraints)) then
+       deallocate(input_constraint%dest_frag_constraints)
+    end if
+
+    call nullify_input_constraint_data(input_constraint)
+ 
+  end subroutine input_constraint_data_free
 
   subroutine cdft_from_dict(dict,cdft)
-  !subroutine cdft_from_dict(cdft)
     use dictionaries
     implicit none
     type(dictionary), pointer :: dict
@@ -207,7 +325,6 @@ contains
 
   end subroutine cdft_from_dict
 
-
   subroutine input_constraint_from_dict(dict,input_constraint,constraint)
     use dictionaries
     implicit none
@@ -219,6 +336,7 @@ contains
     integer :: ifrag
 
     call nullify_constraint_data(constraint)
+    call nullify_input_constraint_data(input_constraint)
 
     dict_tmp=>dict_iter(dict)
     do while(associated(dict_tmp))
@@ -300,7 +418,6 @@ contains
 
   end subroutine input_constraint_from_dict
 
-
   subroutine fragment_constraint_components_from_dict(dict,frag_constraint)
      use dictionaries
      implicit none
@@ -310,7 +427,8 @@ contains
      type(dictionary), pointer :: iter, orb_iter
      integer :: iorb
      character(len=24) :: orb_str
-  
+
+     call nullify_fragment_constraint_components(frag_constraint)  
      nullify(iter)
      do while(iterating(iter,on=dict))
          select case(dict_key(iter))
@@ -320,8 +438,7 @@ contains
             frag_constraint%spin = iter
          case('orbitals')
             frag_constraint%ncomp = dict_size(iter)  ! we could eventually remove this variable and other size-related ones, but keeping for now
-            frag_constraint%orbital_indices = f_malloc_ptr(frag_constraint%ncomp,id='orbital_indices')
-            frag_constraint%orbital_weights = f_malloc_ptr(frag_constraint%ncomp,id='orbital_weights')
+            call fragment_constraint_components_allocate(frag_constraint)
             nullify(orb_iter)
             iorb = 1
             do while(iterating(orb_iter,on=iter))
@@ -334,6 +451,5 @@ contains
      end do
 
   end subroutine fragment_constraint_components_from_dict
-
 
 end module constrained_dft
