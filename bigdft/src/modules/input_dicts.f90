@@ -1640,6 +1640,7 @@ contains
          .item. OCCUPATION,&
          .item. IG_OCCUPATION,&
          .item. FRAG_VARIABLES,&
+         .item. CDFT_VARIABLES,&
          .item. MINIMAL_FILE_KEY,&
          .item. F_IMPORT_KEY,&
          .item. PY_HOOKS,&

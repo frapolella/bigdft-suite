@@ -147,7 +147,7 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,constrain
   end if
 
   proj_mat=f_malloc0((/tmb%orbs%norbu,tmb%orbs%norbu,tmb%linmat%smat(1)%nspin/),id='proj_mat')
-
+print*,'proj_mat spin',tmb%linmat%smat(1)%nspin
   call get_proj_mat(constraint, input_constraint, input_frag, ref_frags, tmb, proj_mat)
 
   !!if (bigdft_mpi%iproc==0) then
@@ -354,12 +354,16 @@ subroutine get_proj_mat(constraint, input_constraint, input_frag, ref_frags, tmb
 
      input_constraint%electron = f_malloc0_ptr(tmb%orbs%norb,id='input_constraint%electron')
      do i=1,input_constraint%nfrags_electron
+print*,'optical electron',tmb%orbs%norb,input_constraint%electron_frag_constraints(i)%frag, input_constraint%electron_frag_constraints(i)%spin,&
+ input_constraint%electron_frag_constraints(i)%ncomp
         call get_cdft_orbital(tmb%orbs%norb,input_constraint%electron,input_constraint%electron_frag_constraints(i),&
                               input_frag,ref_frags)
      end do
 
      input_constraint%hole = f_malloc0_ptr(tmb%orbs%norb,id='input_constraint%hole')
      do i=1,input_constraint%nfrags_hole
+print*,'optical hole',tmb%orbs%norb,input_constraint%hole_frag_constraints(i)%frag, input_constraint%hole_frag_constraints(i)%spin,&
+ input_constraint%hole_frag_constraints(i)%ncomp
         call get_cdft_orbital(tmb%orbs%norb,input_constraint%hole,input_constraint%hole_frag_constraints(i),&
                               input_frag,ref_frags)
      end do
@@ -379,6 +383,7 @@ subroutine get_proj_mat(constraint, input_constraint, input_frag, ref_frags, tmb
      end do
 
      if (input_constraint%excitation_type == TRIPLET) then
+print*,'triplet'
         ispin = 2
         do iorb=1,tmb%orbs%norb
           do jorb=1,tmb%orbs%norb
@@ -387,6 +392,7 @@ subroutine get_proj_mat(constraint, input_constraint, input_frag, ref_frags, tmb
           end do
         end do
      end if
+
      call f_free_ptr(input_constraint%electron)
      call f_free_ptr(input_constraint%hole)
 
@@ -408,16 +414,16 @@ subroutine get_cdft_orbital(norb,orbital,input_frag_constraint,input_frag,ref_fr
   type(system_fragment), dimension(input_frag%nfrag_ref), intent(in) :: ref_frags
 
   integer :: icomp, isforb, ifrag, ifrag_ref, ispin, ncomp, iorb
-
+	
   ifrag = input_frag_constraint%frag
   ispin = input_frag_constraint%spin
   ncomp = input_frag_constraint%ncomp
-
   call get_fragment_isforb(ref_frags,input_frag,ifrag,isforb,ifrag_ref)
+print*,'get_cdft_orbital',ifrag,ispin,ncomp,isforb,ifrag,ifrag_ref
   do icomp=1,ncomp
      do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
         orbital(isforb + iorb) = orbital(isforb + iorb) + input_frag_constraint%orbital_weights(icomp) &
-                               * ref_frags(ifrag_ref)%coeff(iorb,input_frag_constraint%orbital_indices(icomp), ispin)
+                               * ref_frags(ifrag_ref)%coeff(iorb, input_frag_constraint%orbital_indices(icomp), ispin)
      end do
   end do
 

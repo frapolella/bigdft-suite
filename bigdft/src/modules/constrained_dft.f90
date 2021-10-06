@@ -179,11 +179,11 @@ contains
 
 
 
-  !subroutine cdft_from_dict(dict,cdft)
-  subroutine cdft_from_dict(cdft)
+  subroutine cdft_from_dict(dict,cdft)
+  !subroutine cdft_from_dict(cdft)
     use dictionaries
     implicit none
-    !type(dictionary), pointer :: dict
+    type(dictionary), pointer :: dict
     type(cdft_data), intent(out) :: cdft
     !local variables
     type(dictionary), pointer :: dict_tmp
@@ -191,20 +191,20 @@ contains
 
     call nullify_cdft_data(cdft)
 
-    ! find out how many elements there are in the dict - should this be size or length?
-    cdft%num_constraints = 1 !dict_len(dict)
+    cdft%num_constraints = dict_len(dict)
     allocate(cdft%input_constraints(cdft%num_constraints))
     allocate(cdft%constraints(cdft%num_constraints))
 
     ! loop over the list of constraints which are present
     iconstraint = 1
-    !dict_tmp=>dict_iter(dict)
-    !do while(associated(dict_tmp))
+    dict_tmp=>dict_iter(dict)
+    do while(associated(dict_tmp))
        ! should we also have a nullify input_constraints routine here? or is it enough if we are setting defaults when we read the dict?
        call input_constraint_from_dict(dict_tmp,cdft%input_constraints(iconstraint),cdft%constraints(iconstraint))
-       !dict_tmp=>dict_next(dict_tmp)
-       !iconstraint = iconstraint + 1
-    !end do
+print*,'cdft_from_dict',cdft%input_constraints(iconstraint)%nfrags_electron,cdft%input_constraints(iconstraint)%nfrags_hole
+       dict_tmp=>dict_next(dict_tmp)
+       iconstraint = iconstraint + 1
+    end do
 
   end subroutine cdft_from_dict
 
@@ -216,103 +216,110 @@ contains
     type(input_constraint_data), intent(out) :: input_constraint
     type(constraint_data), intent(out) :: constraint
     !local variables
-    type(dictionary), pointer :: dict_tmp
+    type(dictionary), pointer :: dict_tmp, dict_tmp2
     integer :: ifrag
 
     call nullify_constraint_data(constraint)
 
-    !dict_tmp=>dict_iter(dict)
-    !do while(associated(dict_tmp))
-    !   select case(trim(dict_key(dict_tmp)))
+    dict_tmp=>dict_iter(dict)
+    do while(associated(dict_tmp))
+       select case(trim(dict_key(dict_tmp)))
 
-    !   case('Vc')
-           constraint%lag_mult = 100.0 !dict_tmp
-
-    !   case('constraint_type')
-           input_constraint%constraint_type = 4 !dict_tmp
-
-    !   case('excitation_type')
-    !      input_constraint%excitation_type = dict_tmp
-
-    !   case('electron')
-           input_constraint%nfrags_electron = 1 !dict_len(dict_tmp)
+       case('Vc')
+           constraint%lag_mult = dict_tmp
+print*,'Vc',constraint%lag_mult
+       case('constraint_type')
+           input_constraint%constraint_type = dict_tmp
+print*,'constraint',input_constraint%constraint_type
+       case('excitation_type')
+          input_constraint%excitation_type = dict_tmp
+print*,'excitation',input_constraint%excitation_type
+       case('electron')
+           input_constraint%nfrags_electron = dict_len(dict_tmp)
+print*,'electron',input_constraint%nfrags_electron
            allocate(input_constraint%electron_frag_constraints(input_constraint%nfrags_electron))
            ifrag = 1
-    !       dict_tmp=>dict_iter(dict)
-    !       do while(associated(dict_tmp))
-              call fragment_constraint_components_from_dict(dict, input_constraint%electron_frag_constraints(ifrag),25)
-    !          ifrag = ifrag + 1
-    !          dict_tmp=>dict_next(dict_tmp)
-    !       end do
+           dict_tmp2=>dict_iter(dict_tmp)
+           do while(associated(dict_tmp2))
+              call fragment_constraint_components_from_dict(dict_tmp2, input_constraint%electron_frag_constraints(ifrag))
+              ifrag = ifrag + 1
+              dict_tmp2=>dict_next(dict_tmp2)
+           end do
 
-    !   case('hole')
-           input_constraint%nfrags_hole = 1 !dict_len(dict_tmp)
+       case('hole')
+           input_constraint%nfrags_hole = dict_len(dict_tmp)
+print*,'hole',input_constraint%nfrags_hole
            allocate(input_constraint%hole_frag_constraints(input_constraint%nfrags_hole))
            ifrag = 1
-    !       dict_tmp=>dict_iter(dict)
-    !       do while(associated(dict_tmp))
-              call fragment_constraint_components_from_dict(dict, input_constraint%hole_frag_constraints(ifrag),24)
-    !          ifrag = ifrag + 1
-    !          dict_tmp=>dict_next(dict_tmp)
-    !       end do
+           dict_tmp2=>dict_iter(dict_tmp)
+           do while(associated(dict_tmp2))
+              call fragment_constraint_components_from_dict(dict_tmp2, input_constraint%hole_frag_constraints(ifrag))
+              ifrag = ifrag + 1
+              dict_tmp2=>dict_next(dict_tmp2)
+           end do
 
-    !   case('orbital')
-    !       ! should this be 1 or can an electronic excitation have more than one orbital component?
-    !       input_constraint%nfrags_orbital = dict_len(dict_tmp)
-    !       allocate(input_constraint%orbital_frag_constraints(input_constraint%nfrags_orbital))
-    !       ifrag = 1
-    !       dict_tmp=>dict_iter(dict)
-    !       do while(associated(dict_tmp))
-    !          call fragment_constraint_components_from_dict(dict, input_constraint%orbital_frag_constraints(ifrag))
-    !          ifrag = ifrag + 1
-    !          dict_tmp=>dict_next(dict_tmp)
-    !       end do
+       case('orbital')
+print*,'orbital'
+           ! should this be 1 or can an electronic excitation have more than one orbital component?
+           input_constraint%nfrags_orbital = dict_len(dict_tmp)
+           allocate(input_constraint%orbital_frag_constraints(input_constraint%nfrags_orbital))
+           ifrag = 1
+           dict_tmp2=>dict_iter(dict_tmp)
+           do while(associated(dict_tmp2))
+              call fragment_constraint_components_from_dict(dict_tmp2, input_constraint%orbital_frag_constraints(ifrag))
+              ifrag = ifrag + 1
+              dict_tmp2=>dict_next(dict_tmp2)
+           end do
 
-    !   case('source')
-    !       input_constraint%nfrags_source = dict_len(dict_tmp)
-    !       allocate(input_constraint%source_frag_constraints(input_constraint%nfrags_source))
-    !       ifrag = 1
-    !       dict_tmp=>dict_iter(dict)
-    !       do while(associated(dict_tmp))
-    !          call fragment_constraint_components_from_dict(dict, input_constraint%source_frag_constraints(ifrag))
-    !          ifrag = ifrag + 1
-    !          dict_tmp=>dict_next(dict_tmp)
-    !       end do
+       case('source')
+print*,'source'
+           input_constraint%nfrags_source = dict_len(dict_tmp)
+           allocate(input_constraint%source_frag_constraints(input_constraint%nfrags_source))
+           ifrag = 1
+           dict_tmp2=>dict_iter(dict_tmp)
+           do while(associated(dict_tmp2))
+              call fragment_constraint_components_from_dict(dict_tmp2, input_constraint%source_frag_constraints(ifrag))
+              ifrag = ifrag + 1
+              dict_tmp2=>dict_next(dict_tmp2)
+           end do
 
-    !   case('destination')
-    !       input_constraint%nfrags_dest = dict_len(dict_tmp)
-    !       allocate(input_constraint%dest_frag_constraints(input_constraint%nfrags_dest))
-    !       ifrag = 1
-    !       dict_tmp=>dict_iter(dict)
-    !       do while(associated(dict_tmp))
-    !          call fragment_constraint_components_from_dict(dict, input_constraint%dest_frag_constraints(ifrag))
-    !          ifrag = ifrag + 1
-    !          dict_tmp=>dict_next(dict_tmp)
-    !       end do
+       case('destination')
+print*,'destination'
+           input_constraint%nfrags_dest = dict_len(dict_tmp)
+           allocate(input_constraint%dest_frag_constraints(input_constraint%nfrags_dest))
+           ifrag = 1
+           dict_tmp2=>dict_iter(dict_tmp)
+           do while(associated(dict_tmp2))
+              call fragment_constraint_components_from_dict(dict_tmp2, input_constraint%dest_frag_constraints(ifrag))
+              ifrag = ifrag + 1
+              dict_tmp2=>dict_next(dict_tmp2)
+           end do
 
-    !   case('spatial')
-    !       input_constraint%nfrags_spatial = dict_len(dict_tmp)
-    !       allocate(input_constraint%spatial_frag_constraints(input_constraint%nfrags_spatial))
+       case('spatial')
+print*,'spatial'
+           input_constraint%nfrags_spatial = dict_len(dict_tmp)
+           allocate(input_constraint%spatial_frag_constraints(input_constraint%nfrags_spatial))
 
-    !   !case default
-    !       ! do we put an error message here (and in the other routines) in case of invalid input?
+       !case default
+           ! do we put an error message here (and in the other routines) in case of invalid input?
+!print*,'???',dict_tmp
 
-    !   end select
+       end select
 
-    !   dict_tmp=>dict_next(dict_tmp)
-    !end do
+       dict_tmp=>dict_next(dict_tmp)
+    end do
 
+print*,'input_constraint_bla',input_constraint%nfrags_electron,input_constraint%nfrags_hole
 
   end subroutine input_constraint_from_dict
 
 
-  ! probably need to add ref_frags and input_frag to the arguments, otherwise how can we find ihomo?
-  subroutine fragment_constraint_components_from_dict(dict,frag_constraint,tmp_in)
+  subroutine fragment_constraint_components_from_dict(dict,frag_constraint) !,tmp_in)
      use dictionaries
      implicit none
      type(dictionary), pointer :: dict
      type(fragment_constraint_components), intent(out) :: frag_constraint
-integer, intent(in) :: tmp_in
+!integer, intent(in) :: tmp_in
      !local variables
      type(dictionary), pointer :: iter, orb_iter
      integer :: iorb
@@ -339,29 +346,35 @@ integer, intent(in) :: tmp_in
   
     ! somewhere we should set default values, when/where is the best place to do this?  have a nullify routine, or a different approach?
     ! if we want to set defaults in an intelligent way, this is where we would need constraint_type
-  
-     !nullify(iter)
-     !do while(iterating(iter,on=dict))
-     !    select case(dict_key(iter))
-     !    case('frag')
-            frag_constraint%frag = 1 !iter
-     !    case('spin')
-            frag_constraint%spin = 1 !iter
-     !    case('orbitals')
-            frag_constraint%ncomp = 1 !dict_size(iter)  ! we could eventually remove this variable and other size-related ones, but keeping for now
+! TODO: check if we enter this routine at all....
+print*,'in fragment_constraint_components_from_dict' 
+     nullify(iter)
+     do while(iterating(iter,on=dict))
+!print*, dict_key(iter), dict_value(iter)
+         select case(dict_key(iter))
+         case('fragment')
+            frag_constraint%frag = iter
+print*,'fragment',frag_constraint%frag
+         case('spin')
+            frag_constraint%spin = iter
+print*,'spin',frag_constraint%spin
+         case('orbitals')
+            frag_constraint%ncomp = dict_size(iter)  ! we could eventually remove this variable and other size-related ones, but keeping for now
+print*,'ncomp',frag_constraint%ncomp
             frag_constraint%orbital_indices = f_malloc_ptr(frag_constraint%ncomp,id='orbital_indices')
             frag_constraint%orbital_weights = f_malloc_ptr(frag_constraint%ncomp,id='orbital_weights')
-     !       nullify(orb_iter)
+            nullify(orb_iter)
             iorb = 1
-     !       do while(iterating(orb_iter,on=iter))
-     !          orb_str = dict_key(orb_iter)
-     !          read(orb_str,*) 
-frag_constraint%orbital_indices(iorb) = tmp_in
-               frag_constraint%orbital_weights(iorb) = 1.0 !orb_iter
-     !          iorb = iorb + 1
-     !       end do
-     !    end select
-     !end do
+            do while(iterating(orb_iter,on=iter))
+               orb_str = dict_key(orb_iter)
+               read(orb_str,*) frag_constraint%orbital_indices(iorb)
+!frag_constraint%orbital_indices(iorb) = tmp_in
+               frag_constraint%orbital_weights(iorb) = orb_iter
+print*,frag_constraint%frag,iorb,frag_constraint%orbital_indices(iorb),frag_constraint%orbital_weights(iorb)
+               iorb = iorb + 1
+            end do
+         end select
+     end do
 
   end subroutine fragment_constraint_components_from_dict
 
