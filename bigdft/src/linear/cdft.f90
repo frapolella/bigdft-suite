@@ -147,7 +147,6 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,constrain
   end if
 
   proj_mat=f_malloc0((/tmb%orbs%norbu,tmb%orbs%norbu,tmb%linmat%smat(1)%nspin/),id='proj_mat')
-print*,'proj_mat spin',tmb%linmat%smat(1)%nspin
   call get_proj_mat(constraint, input_constraint, input_frag, ref_frags, tmb, proj_mat)
 
   !!if (bigdft_mpi%iproc==0) then
@@ -337,34 +336,30 @@ subroutine get_proj_mat(constraint, input_constraint, input_frag, ref_frags, tmb
 
   case(ELECTRONIC)
 
-     input_constraint%orbital = f_malloc0_ptr(tmb%orbs%norb,id='input_constraint%orbital')
+     input_constraint%orbital = f_malloc0_ptr(tmb%orbs%norbu,id='input_constraint%orbital')
      do i=1,input_constraint%nfrags_orbital
-        call get_cdft_orbital(tmb%orbs%norb,input_constraint%orbital,input_constraint%dest_frag_constraints(i),&
+        call get_cdft_orbital(tmb%orbs%norbu,input_constraint%orbital,input_constraint%dest_frag_constraints(i),&
                               input_frag,ref_frags)
      end do
 
      ! what to do if nfrags is > 1 and the spins are different? do we just forbid this from happening?
      ispin = input_constraint%dest_frag_constraints(1)%spin
-     do iorb=1,tmb%orbs%norb
+     do iorb=1,tmb%orbs%norbu
         proj_mat(iorb,jorb,ispin) = input_constraint%orbital(iorb) * input_constraint%orbital(iorb)
      end do
      call f_free_ptr(input_constraint%orbital)
 
   case(OPTICAL)
 
-     input_constraint%electron = f_malloc0_ptr(tmb%orbs%norb,id='input_constraint%electron')
+     input_constraint%electron = f_malloc0_ptr(tmb%orbs%norbu,id='input_constraint%electron')
      do i=1,input_constraint%nfrags_electron
-print*,'optical electron',tmb%orbs%norb,input_constraint%electron_frag_constraints(i)%frag, input_constraint%electron_frag_constraints(i)%spin,&
- input_constraint%electron_frag_constraints(i)%ncomp
-        call get_cdft_orbital(tmb%orbs%norb,input_constraint%electron,input_constraint%electron_frag_constraints(i),&
+        call get_cdft_orbital(tmb%orbs%norbu,input_constraint%electron,input_constraint%electron_frag_constraints(i),&
                               input_frag,ref_frags)
      end do
 
-     input_constraint%hole = f_malloc0_ptr(tmb%orbs%norb,id='input_constraint%hole')
+     input_constraint%hole = f_malloc0_ptr(tmb%orbs%norbu,id='input_constraint%hole')
      do i=1,input_constraint%nfrags_hole
-print*,'optical hole',tmb%orbs%norb,input_constraint%hole_frag_constraints(i)%frag, input_constraint%hole_frag_constraints(i)%spin,&
- input_constraint%hole_frag_constraints(i)%ncomp
-        call get_cdft_orbital(tmb%orbs%norb,input_constraint%hole,input_constraint%hole_frag_constraints(i),&
+        call get_cdft_orbital(tmb%orbs%norbu,input_constraint%hole,input_constraint%hole_frag_constraints(i),&
                               input_frag,ref_frags)
      end do
 
@@ -375,18 +370,17 @@ print*,'optical hole',tmb%orbs%norb,input_constraint%hole_frag_constraints(i)%fr
      end if
 
      ispin = 1
-     do iorb=1,tmb%orbs%norb
-       do jorb=1,tmb%orbs%norb
+     do iorb=1,tmb%orbs%norbu
+       do jorb=1,tmb%orbs%norbu
           proj_mat(iorb,jorb,ispin) = fac * (input_constraint%hole(iorb) * input_constraint%electron(jorb) &
                                              + input_constraint%electron(iorb) * input_constraint%hole(jorb))
        end do
      end do
 
      if (input_constraint%excitation_type == TRIPLET) then
-print*,'triplet'
         ispin = 2
-        do iorb=1,tmb%orbs%norb
-          do jorb=1,tmb%orbs%norb
+        do iorb=1,tmb%orbs%norbu
+          do jorb=1,tmb%orbs%norbu
              proj_mat(iorb,jorb,ispin) = -0.5d0 * (input_constraint%hole(iorb) * input_constraint%electron(jorb) &
                                                    + input_constraint%electron(iorb) * input_constraint%hole(jorb))
           end do
@@ -414,12 +408,11 @@ subroutine get_cdft_orbital(norb,orbital,input_frag_constraint,input_frag,ref_fr
   type(system_fragment), dimension(input_frag%nfrag_ref), intent(in) :: ref_frags
 
   integer :: icomp, isforb, ifrag, ifrag_ref, ispin, ncomp, iorb
-	
+  
   ifrag = input_frag_constraint%frag
   ispin = input_frag_constraint%spin
   ncomp = input_frag_constraint%ncomp
   call get_fragment_isforb(ref_frags,input_frag,ifrag,isforb,ifrag_ref)
-print*,'get_cdft_orbital',ifrag,ispin,ncomp,isforb,ifrag,ifrag_ref
   do icomp=1,ncomp
      do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
         orbital(isforb + iorb) = orbital(isforb + iorb) + input_frag_constraint%orbital_weights(icomp) &

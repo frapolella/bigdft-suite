@@ -905,22 +905,16 @@ contains
     else
        call default_fragmentInputParameters(in%frag)
     end if
-call f_err_open_try()
+
     in%lin%constrained_dft=CDFT_VARIABLES .in. dict
     if (in%lin%constrained_dft) then
        call cdft_from_dict(dict//CDFT_VARIABLES,in%cdft)
        !call cdft_from_dict(in%cdft)
-print*,'after reading in'
-do i=1,in%cdft%num_constraints
-print*,i,in%cdft%constraints(i)%lag_mult,in%cdft%input_constraints(i)%constraint_type,in%cdft%input_constraints(i)%excitation_type,&
- in%cdft%input_constraints(i)%nfrags_electron,in%cdft%input_constraints(i)%nfrags_hole
-end do
     else
     ! TODO
         stop 'To implement default CDFT inputs'
     !   call default_CDFTInputParameters(in%cdft)
     end if
-       call f_err_close_try()
 
     ! Process the multipoles for the external potential
     call multipoles_from_dict(dict//DFT_VARIABLES//EXTERNAL_POTENTIAL, in%ep)

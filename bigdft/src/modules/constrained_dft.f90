@@ -201,7 +201,6 @@ contains
     do while(associated(dict_tmp))
        ! should we also have a nullify input_constraints routine here? or is it enough if we are setting defaults when we read the dict?
        call input_constraint_from_dict(dict_tmp,cdft%input_constraints(iconstraint),cdft%constraints(iconstraint))
-print*,'cdft_from_dict',cdft%input_constraints(iconstraint)%nfrags_electron,cdft%input_constraints(iconstraint)%nfrags_hole
        dict_tmp=>dict_next(dict_tmp)
        iconstraint = iconstraint + 1
     end do
@@ -227,16 +226,12 @@ print*,'cdft_from_dict',cdft%input_constraints(iconstraint)%nfrags_electron,cdft
 
        case('Vc')
            constraint%lag_mult = dict_tmp
-print*,'Vc',constraint%lag_mult
        case('constraint_type')
            input_constraint%constraint_type = dict_tmp
-print*,'constraint',input_constraint%constraint_type
        case('excitation_type')
           input_constraint%excitation_type = dict_tmp
-print*,'excitation',input_constraint%excitation_type
        case('electron')
            input_constraint%nfrags_electron = dict_len(dict_tmp)
-print*,'electron',input_constraint%nfrags_electron
            allocate(input_constraint%electron_frag_constraints(input_constraint%nfrags_electron))
            ifrag = 1
            dict_tmp2=>dict_iter(dict_tmp)
@@ -248,7 +243,6 @@ print*,'electron',input_constraint%nfrags_electron
 
        case('hole')
            input_constraint%nfrags_hole = dict_len(dict_tmp)
-print*,'hole',input_constraint%nfrags_hole
            allocate(input_constraint%hole_frag_constraints(input_constraint%nfrags_hole))
            ifrag = 1
            dict_tmp2=>dict_iter(dict_tmp)
@@ -259,7 +253,6 @@ print*,'hole',input_constraint%nfrags_hole
            end do
 
        case('orbital')
-print*,'orbital'
            ! should this be 1 or can an electronic excitation have more than one orbital component?
            input_constraint%nfrags_orbital = dict_len(dict_tmp)
            allocate(input_constraint%orbital_frag_constraints(input_constraint%nfrags_orbital))
@@ -272,7 +265,6 @@ print*,'orbital'
            end do
 
        case('source')
-print*,'source'
            input_constraint%nfrags_source = dict_len(dict_tmp)
            allocate(input_constraint%source_frag_constraints(input_constraint%nfrags_source))
            ifrag = 1
@@ -284,7 +276,6 @@ print*,'source'
            end do
 
        case('destination')
-print*,'destination'
            input_constraint%nfrags_dest = dict_len(dict_tmp)
            allocate(input_constraint%dest_frag_constraints(input_constraint%nfrags_dest))
            ifrag = 1
@@ -296,71 +287,39 @@ print*,'destination'
            end do
 
        case('spatial')
-print*,'spatial'
            input_constraint%nfrags_spatial = dict_len(dict_tmp)
            allocate(input_constraint%spatial_frag_constraints(input_constraint%nfrags_spatial))
 
        !case default
            ! do we put an error message here (and in the other routines) in case of invalid input?
-!print*,'???',dict_tmp
 
        end select
 
        dict_tmp=>dict_next(dict_tmp)
     end do
 
-print*,'input_constraint_bla',input_constraint%nfrags_electron,input_constraint%nfrags_hole
-
   end subroutine input_constraint_from_dict
 
 
-  subroutine fragment_constraint_components_from_dict(dict,frag_constraint) !,tmp_in)
+  subroutine fragment_constraint_components_from_dict(dict,frag_constraint)
      use dictionaries
      implicit none
      type(dictionary), pointer :: dict
      type(fragment_constraint_components), intent(out) :: frag_constraint
-!integer, intent(in) :: tmp_in
      !local variables
      type(dictionary), pointer :: iter, orb_iter
      integer :: iorb
      character(len=24) :: orb_str
   
-     ! example inputs:
-  
-     ! Vc should be positive
-     !constrained_dft:
-     !  - {Vc: 1, constraint_type: optical, excitation_type: singlet, 
-     !     hole: {frag: 1, orbitals: HOMO}, 
-     !     electron: { {frag: 1, orbitals: {LUMO: 0.5, LUMO+1: 0.3}}, {frag: 2, orbitals: {LUMO: 0.1}} }
-  
-     ! spatial seems a silly name, but if we use source or target it's ambiguous as the sign changes
-     ! on the other hand, using source and target it could be mixed up with the CT case 
-     !constrained_dft:
-     !  - {Vc: 0.5, constraint_type: spatial, ???: {frag: 23, spin: 2}}
-     !  - {Vc: 0.5, constraint_type: spatial, ???: {frag: 3, spin: 2}}
-  
-     ! only danger is that if Vc changes sign source and target flip - do we insist Vc should be +ve?
-     !constrained_dft:
-     !  - {Vc: 0.5, constraint_type: charge_transfer,
-     !    source: {frag: 1, spin: 1}, target: {frag: 2, spin: 2}}
-  
-    ! somewhere we should set default values, when/where is the best place to do this?  have a nullify routine, or a different approach?
-    ! if we want to set defaults in an intelligent way, this is where we would need constraint_type
-! TODO: check if we enter this routine at all....
-print*,'in fragment_constraint_components_from_dict' 
      nullify(iter)
      do while(iterating(iter,on=dict))
-!print*, dict_key(iter), dict_value(iter)
          select case(dict_key(iter))
          case('fragment')
             frag_constraint%frag = iter
-print*,'fragment',frag_constraint%frag
          case('spin')
             frag_constraint%spin = iter
-print*,'spin',frag_constraint%spin
          case('orbitals')
             frag_constraint%ncomp = dict_size(iter)  ! we could eventually remove this variable and other size-related ones, but keeping for now
-print*,'ncomp',frag_constraint%ncomp
             frag_constraint%orbital_indices = f_malloc_ptr(frag_constraint%ncomp,id='orbital_indices')
             frag_constraint%orbital_weights = f_malloc_ptr(frag_constraint%ncomp,id='orbital_weights')
             nullify(orb_iter)
@@ -368,9 +327,7 @@ print*,'ncomp',frag_constraint%ncomp
             do while(iterating(orb_iter,on=iter))
                orb_str = dict_key(orb_iter)
                read(orb_str,*) frag_constraint%orbital_indices(iorb)
-!frag_constraint%orbital_indices(iorb) = tmp_in
                frag_constraint%orbital_weights(iorb) = orb_iter
-print*,frag_constraint%frag,iorb,frag_constraint%orbital_indices(iorb),frag_constraint%orbital_weights(iorb)
                iorb = iorb + 1
             end do
          end select
