@@ -909,11 +909,8 @@ contains
     in%lin%constrained_dft=CDFT_VARIABLES .in. dict
     if (in%lin%constrained_dft) then
        call cdft_from_dict(dict//CDFT_VARIABLES,in%cdft)
-       !call cdft_from_dict(in%cdft)
     else
-    ! TODO
-        stop 'To implement default CDFT inputs'
-    !   call default_CDFTInputParameters(in%cdft)
+       call nullify_cdft_data(in%cdft)
     end if
 
     ! Process the multipoles for the external potential

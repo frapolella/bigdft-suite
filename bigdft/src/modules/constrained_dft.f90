@@ -74,8 +74,6 @@ contains
     implicit none
     type(cdft_data), intent(out) :: cdft
 
-    integer :: i
-    
     nullify(cdft%constraints)
     nullify(cdft%input_constraints)
     nullify(cdft%psit_c)
