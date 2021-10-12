@@ -454,10 +454,11 @@ class Graph():
                 wgt = np.nan
             self.edge_weights.append(wgt)
 
-        self.edge_weights = np.array(self.edge_weights)
+        self.edge_weights = np.abs(np.array(self.edge_weights))
 
     def display(self, colors=None, axs=None, edge_labels=None,
                 node_shapes=None, edge_colors=None,
+                node_edge_colors=None,
                 colorbar_mappable=None, colorbar_label='',
                 **kwargs):
         """
@@ -478,9 +479,25 @@ class Graph():
              a given label.
            node_shapes (list): list indicating the shapes of the nodes,
                in order of full keys. Only target nodes are used for the shape.
+           node_edge_colors (list): the list of the colors that have to be
+              employed for all the graph node borders. Same specs than the
+              colors argument.
            kwargs (dict): any other argument you wish to pass to networkx.
+               Those arguments are arranged in keys, among which
+               ``common``, ``nodes``, ``edges``, ``labels``, ``edge_labels``.
+               Each values of the keys correspond to the arguments which
+               should be passed to the corresponding ``draw_networkx_<>``
+               method.
 
         """
+        def update_arg(key, args, kwargs, **default_kwargs):
+            new_arg = dict(**default_kwargs)
+            new_arg.update(args)
+            extra = kwargs.get(key)
+            if extra is not None:
+                new_arg.update(extra)
+            return new_arg
+
         import networkx as nx
         from BigDFT.Visualization import contrasting_text_color
 
@@ -490,12 +507,26 @@ class Graph():
             fig, axs = plt.subplots(1, 1, figsize=(18, 12))
 
         # Handle kwargs
-        args = {  # "node_size": 800,  # "labels": self.labels,
-                  # "font_size": 10, "font_family": 'serif',
-                  # "font_weight": 'bold', "linewidths": 4,
-                "alpha": 0.95,
-                "ax": axs}  # , "edge_color": 'k'}
-        args.update(kwargs)
+        args = {"alpha": 0.95, "ax": axs}
+        args = update_arg('common', args, kwargs)
+        # args.update(kwargs.get('common'))
+
+        # nodeargs
+        node_args = update_arg('nodes', args, kwargs,
+                               node_size=800, linewidths=4)
+
+        # edgeargs
+        edge_args = update_arg('edges', args, kwargs)
+
+        # labelargs
+        label_args = update_arg('labels', args, kwargs,
+                                font_size=10, font_family='serif',
+                                font_weight='bold')
+
+        # edge_labelargs
+        edge_label_args = update_arg('edge_labels', args, kwargs,
+                                     font_size=10, font_family='serif',
+                                     font_weight='bold')
 
         layout = nx.kamada_kawai_layout(self.nw)
 
@@ -518,16 +549,18 @@ class Graph():
         for shape, nodes in shapegroups.items():
             node_color = 'r' if colors is None else [
                 colors[i] for i in nodes]
+            edgecolors = None if node_edge_colors is None else [
+                 node_edge_colors[i] for i in nodes]
             nx.draw_networkx_nodes(self.nw, layout, node_shape=shape,
-                                   node_color=node_color, node_size=800,
-                                   nodelist=nodes, linewidths=4,  **args)
+                                   node_color=node_color, nodelist=nodes,
+                                   edgecolors=edgecolors, **node_args)
 
         nx.draw_networkx_edges(self.nw, layout,
                                # nodelist=self.target_nodes,
                                edgelist=self.target_edges,
                                edge_color=edge_colors,
                                width=_edge_width_function(self.edge_weights),
-                               **args)
+                               **edge_args)
 
         colorgroups = {}
         for node in self.target_nodes:
@@ -539,15 +572,12 @@ class Graph():
                                                          self.labels[node])
         for col, colorgroup in colorgroups.items():
             nx.draw_networkx_labels(self.nw, layout, labels=colorgroup,
-                                    font_color=col, font_size=10,
-                                    font_family='serif', font_weight='bold',
-                                    **args)
+                                    font_color=col, **label_args)
 
         if edge_labels is not None:
             nx.draw_networkx_edge_labels(self.nw, layout,
-                                         edge_labels=edge_labels, font_size=10,
-                                         font_family='serif',
-                                         font_weight='bold', **args)
+                                         edge_labels=edge_labels,
+                                         **edge_label_args)
         # Add legend for edge widths
         axs.legend(handles=_edge_width_legend(self.bo_cutoff, self.max_weight))
         if colorbar_mappable is not None:
@@ -1451,7 +1481,8 @@ class BioSystem(System):
     def display_graph(self, restrict_to=None, bo_cutoff=0.01,
                       fragment_labels=None, fragment_shapes=None, ax=None,
                       colorbar_label='', edge_labels=None, bond_orders=None,
-                      edge_colordict_kw=None,
+                      edge_colordict_kw=None, node_edge_colordict_kw=None,
+                      display_kwargs={},
                       **kwargs):
         """Display a graph view of the system.
 
@@ -1486,7 +1517,12 @@ class BioSystem(System):
                is allowed, written in terms of the tuple of the fragments.
                An additional keyword argument, `colordict_special`, is also
                allowed. This one overrides the arguments provided by the
-               colordict.
+               colordict for the fragment tuples provided.
+           node_edge_colordict_kw (dict): dictionary of the keyword arguments
+               of the node border colors. The same syntax of the `colordict`
+               method is allowed.
+           display_kwargs (dict): dictionary of the keyword arguments to be
+               passed to `Graph.display` method.
            **kwargs: colordict arguments.
 
         Returns:
@@ -1504,10 +1540,6 @@ class BioSystem(System):
             if bond_orders is None:
                 bond_orders = self.bond_orders
             colors = [colord[i] for i in self.fragment_names]
-            # if fragment_shapes is not None:
-            #    shapes = [fragment_shapes.get(f) for f in self.fragment_names]
-            # else:
-            #    shapes = None
         else:
             fw = FragmentView(self.purities, self.bond_orders,
                               charges={k: f.nel for k, f in self.items()})
@@ -1516,10 +1548,6 @@ class BioSystem(System):
             bond_orders = new_view.bond_orders
             # the first fragment dictate color and shape
             colors = [colord[view[f][0]] for f in fragments]
-            # if fragment_shapes is not None:
-            #     shapes = [fragment_shapes.get(view[f][0]) for f in fragments]
-            # else:
-            #     shapes = None
 
         lbdict = self.labeldict(fmt=['ch', '\n', 'letter', 'num'],
                                 view=view, joinchar='\n')
@@ -1602,6 +1630,16 @@ class BioSystem(System):
         else:
             edge_colors = None
 
+        if node_edge_colordict_kw is not None:
+            necd = self.colordict(**node_edge_colordict_kw)
+            if view is None:
+                node_edge_colors = [necd[i] for i in self.fragment_names]
+            else:
+                # the first fragment dictate color and shape
+                node_edge_colors = [necd[view[f][0]] for f in fragments]
+        else:
+            node_edge_colors = None
+
         if colorbar_label is not None:
             mappable = colord.get('__mappable__')
         else:
@@ -1612,7 +1650,8 @@ class BioSystem(System):
                          colorbar_label=colorbar_label,
                          edge_labels=edge_labels_tgt,
                          edge_colors=edge_colors,
-                         axs=ax)
+                         node_edge_colors=node_edge_colors,
+                         axs=ax, **display_kwargs)
 
     def display(self, cartoon=False, **kwargs):
 

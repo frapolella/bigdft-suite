@@ -7,17 +7,25 @@ def plot_field_vals(record, ax, xlim):
     """Plot all the field data available in the same axis."""
     ist = record.start_index
     for fv in record.field_vals:
+        if fv['errors'] is not None:
+            errors = fv['errors'][xlim[0]-ist:xlim[1]-ist]
+        else:
+            errors = None
         plot_one_field_vals(ax, range(*xlim),
                             fv['values'][xlim[0]-ist:xlim[1]-ist],
-                            label=fv['label'], **fv['kwargs'])
+                            label=fv['label'], errors=errors,
+                            **fv['kwargs'])
 
 
 def plot_one_field_vals(ax, xrange, field_vals, kind='bar', specs={},
-                        **kwargs):
+                        errors=None, **kwargs):
     """Plot the data in the axis with their own specification."""
     import matplotlib.ticker as plticker
     loc = plticker.MultipleLocator(base=5.0)
     getattr(ax, kind)(xrange, field_vals, **kwargs)
+    if errors is not None:
+        ax.errorbar(xrange, field_vals, errors, fmt='none',
+                    elinewidth=0.5, ecolor='k')
     for spec, args in specs.items():
         rearg = args.copy()
         if 'args' in rearg:
@@ -189,6 +197,13 @@ class SequenceRecord():
                     axsd.setdefault(iline+1, []).append(fig.add_subplot(
                         gs[iline+1, jstart:jend]))
                 icursor = jend
+        # include the remaining space to combine with further plots
+        if jend < self.line_length:
+            # ax = fig.add_subplot(gs[iline:, jend:self.line_length])
+            # ax.set_visible(False)
+            ilast = len(axsd) - 1
+            axsd.setdefault(ilast, []).append(
+                gs[iline:, jend:self.line_length])
         self.fig = fig
         self.axsd = axsd
 
@@ -484,7 +499,7 @@ def sys_into_records(sys, features={}, shift={}, chain_labels={},
     return records
 
 
-def display_records(records, *args):
+def display_records(records, *args, **kwargs):
     """Display a stack of records.
 
     Args:
@@ -493,17 +508,28 @@ def display_records(records, *args):
         *args: further lists of objects that will be superimposed
             at the first argument. should have the same number of elements.
             Their labels are ignored in favour of the first.
+        **kwargs:
+            keyword arguments, like:
+
+                records_lookup: list of lists indicating which
+                    record of the first list should be associated to the
+                    records of the others. Put `None` for records which
+                    should not be considered in the comparison.
     Returns:
         list: list of (fig, axsd) tuples, containing the figure and
             the matplotlib axes dictionary employed per sequence.
     """
     figures_and_axes = []
     offsets = {}
+    lookup = kwargs.get('records_lookup', [])
+    if lookup is None:
+        lookup = [list(range(len(newrec))) for newrec in args]
     for irec, (title, record) in enumerate(records.items()):
         offset = len(record.features) + 1.0/record.sequence_level_shrink
         for iarg, newrec in enumerate(args):
-            for jrec, (_, otherrec) in enumerate(newrec.items()):
-                if irec != jrec:
+            for krec, (_, otherrec) in enumerate(newrec.items()):
+                jrec = lookup[iarg][krec]
+                if irec != jrec or jrec is None:
                     continue
                 offsets.setdefault(iarg, {}).setdefault(irec, offset)
                 offset += len(otherrec.features) + \
@@ -513,8 +539,14 @@ def display_records(records, *args):
                              fontdict=dict(fontsize=14, fontweight='bold'))
         figures_and_axes.append((fig, axsd))
     for iarg, newrec in enumerate(args):
-        for irec, ((_, otherrec), (title, record)) in enumerate(
-                zip(newrec.items(), records.items())):
+        for irec, (title, record) in enumerate(records.items()):
+            for krec, (_, otherrec) in enumerate(newrec.items()):
+                jrec = lookup[iarg][krec]
+                found = jrec == irec
+                if found:
+                    break
+            if not found:
+                continue
             otherrec.display(on_top_of=record,
                              level_offset=offsets[iarg][irec])
     return figures_and_axes
