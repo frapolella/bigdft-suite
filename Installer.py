@@ -663,7 +663,7 @@ if __name__ == '__main__':
     parser.option('action',nargs='?',default='help',
                         help='Action to be performed by the Installer.'
                         ' (default: %(default)s)',choices=['help']+[a for a in ACTIONS])
-    parser.option('package',nargs='?',default='spred',
+    parser.option('package',nargs='?',default='bigdft',
                         help='Package to be built by the installer. (default: %(default)s)',
                         choices=CHECKMODULES)
     parser.option('-f','--file',

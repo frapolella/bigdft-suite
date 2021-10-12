@@ -81,6 +81,7 @@ Post-Processing and other functionalities
    calculate_pdos
    calculate_tddft_coupling_matrix
    calculate_multipoles
+   add_cdft_constraint
 
 
 Setting atomic-based information and other functionalities
@@ -849,3 +850,26 @@ def calculate_multipoles(inp, yes=True):
     """
     __set__(inp, 'lin_general', 'charge_multipoles',
             'default' if not yes else 11)
+
+
+def add_cdft_constraint(inp, constraint=None, homo_per_fragment={}):
+    """Include a cdft constraint into the SCF cycle.
+
+    Useful for Linear scaling formalism.
+
+    Args:
+        constraint (BigDFT.CDFT.CDFTConstraint): the instantiated constraint
+        homo_per_fragment (dict):
+            integer representing the orbital id of the homo of any of the
+            fragments included in the constraint.
+    """
+    def conversion_function(frag, orb):
+        homo = homo_per_fragment[frag]
+        lumo = homo + 1
+        iorb = int(eval(orb.replace('HOMO', str(homo)).replace('LUMO',
+                                                               str(lumo))))
+        return iorb
+    constraint_list = inp.get('constrained_dft', [])
+    constraint_list.append(constraint.to_dict(
+        orbital_conversion_function=conversion_function))
+    __set__(inp, 'constrained_dft', constraint_list)

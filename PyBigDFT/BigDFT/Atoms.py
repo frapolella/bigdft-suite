@@ -351,6 +351,8 @@ class Atom(MutableMapping):
         # Grab the position from the store
         if 'r' in self.store:
             pos = self.store['r']
+        elif all([c in self.store for c in ['r_0', 'r_1', 'r_2']]):
+
         else:
             pos = self.store[self.sym]
         pos = array([float(x) for x in pos])
