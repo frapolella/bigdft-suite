@@ -3207,8 +3207,6 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
 
      ! various approaches to generating guess for coeffs/kernel in the case where we didn't perform a diagonalization
      else 
-        !currently equivalent to diagonal kernel - all these options need tidying/stabilizing
-        !atomic weight option needs figuring out - put in with kernel? just use coeffs for coeffs (and random? -> switch this to kernel too, just need to purify)
         !ADD a check somewhere that diag and kernel only work for FOE
         if (in%lin%fragment_calculation .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL .or. &
                in%lin%kernel_restart_mode==LIN_RESTART_SMEAR) then
@@ -3240,12 +3238,6 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
            !end if
            !call f_free_ptr(tmb%linmat%kernel_%matrix)
            !! end debug
-
-           !if (in%lin%calc_transfer_integrals.and.in%lin%constrained_dft) then
-           !   call f_free_ptr(in_frag_charge)
-           !else
-           !   nullify(in_frag_charge)
-           !end if
         else
            ! in this case we're currently not using the diagonal guess
            ! not sure how often it will be useful but should fix this

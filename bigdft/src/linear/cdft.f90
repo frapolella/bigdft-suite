@@ -133,7 +133,7 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,constrain
 
  
   if (calculate_ovrlp_half) then
-     if (input_constraint%constraint_type == SPATIAL .or. input_constraint%constraint_type == CHARGE_TRANSFER) then
+     if (trim(input_constraint%constraint_type) == 'SPATIAL' .or. trim(input_constraint%constraint_type) == 'CHARGE_TRANSFER') then
         ! Maybe not clean here to use twice tmb%linmat%smat(1), but it should not
         ! matter as dense is used
         power(1)=2
@@ -174,7 +174,7 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,constrain
          end if
          iiorbs=iiorb-(ispin-1)*tmb%orbs%norbu
 
-         if (input_constraint%constraint_type == SPATIAL .or. input_constraint%constraint_type == CHARGE_TRANSFER) then
+         if (trim(input_constraint%constraint_type) == 'SPATIAL' .or. trim(input_constraint%constraint_type) == 'CHARGE_TRANSFER') then
             call dgemm('n', 'n', tmb%orbs%norbu, 1, tmb%orbs%norbu, 1.d0, &
                  proj_mat(1,1,ispin), tmb%orbs%norbu, &
                  inv_ovrlp(1)%matrix(1,iiorbs,ispin), tmb%orbs%norbu, &
@@ -203,7 +203,7 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,constrain
 
          ! calculate full weight matrix
          if (.not. calc_gradient) then
-           if (input_constraint%constraint_type == SPATIAL .or. input_constraint%constraint_type == CHARGE_TRANSFER) then
+           if (trim(input_constraint%constraint_type) == 'SPATIAL' .or. trim(input_constraint%constraint_type) == 'CHARGE_TRANSFER') then
                call dgemm('t', 'n', tmb%orbs%norbu, 1, tmb%orbs%norbu, 1.d0, &
                     inv_ovrlp(1)%matrix(1,1,ispin), tmb%orbs%norbu, &
                     proj_ovrlp_half(1,iorb), tmb%orbs%norbu, &
@@ -217,7 +217,7 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,constrain
 
            ! calculate gradient
            else
-             if (input_constraint%constraint_type == SPATIAL .or. input_constraint%constraint_type == CHARGE_TRANSFER) then
+             if (trim(input_constraint%constraint_type) == 'SPATIAL' .or. trim(input_constraint%constraint_type) == 'CHARGE_TRANSFER') then
                 stop 'CDFT SF gradient not available for spatial constraint'
              else
                 call vcopy(tmb%orbs%norbu, proj_ovrlp_half(1,iorb), 1, weight_matrixp(1,iorb), 1)
@@ -305,8 +305,8 @@ subroutine get_proj_mat(constraint, input_constraint, input_frag, ref_frags, tmb
   real(kind=gp) :: fac
 
 
-  select case(input_constraint%constraint_type)
-  case(SPATIAL)
+  select case(trim(input_constraint%constraint_type))
+  case('SPATIAL')
 
      do i=1,input_constraint%nfrags_spatial
         ifrag = input_constraint%spatial_frag_constraints(i)%frag
@@ -317,7 +317,7 @@ subroutine get_proj_mat(constraint, input_constraint, input_frag, ref_frags, tmb
         end do
      end do
 
-  case(CHARGE_TRANSFER)
+  case('CHARGE_TRANSFER')
 
      do i=1,input_constraint%nfrags_source
         ifrag = input_constraint%source_frag_constraints(i)%frag
@@ -337,7 +337,7 @@ subroutine get_proj_mat(constraint, input_constraint, input_frag, ref_frags, tmb
         end do
      end do
 
-  case(ELECTRONIC)
+  case('ELECTRONIC')
 
      input_constraint%orbital = f_malloc0_ptr(tmb%orbs%norbu,id='input_constraint%orbital')
      do i=1,input_constraint%nfrags_orbital
@@ -352,7 +352,7 @@ subroutine get_proj_mat(constraint, input_constraint, input_frag, ref_frags, tmb
      end do
      call f_free_ptr(input_constraint%orbital)
 
-  case(OPTICAL)
+  case('OPTICAL')
 
      input_constraint%electron = f_malloc0_ptr(tmb%orbs%norbu,id='input_constraint%electron')
      do i=1,input_constraint%nfrags_electron
@@ -366,10 +366,13 @@ subroutine get_proj_mat(constraint, input_constraint, input_frag, ref_frags, tmb
                               input_frag,ref_frags)
      end do
 
-     if (input_constraint%excitation_type == TRIPLET) then
+     if (input_constraint%excitation_type == 'TRIPLET') then
         fac = 0.5d0
-     else
+     else if (input_constraint%excitation_type == 'SINGLET') then
         fac = 1.0d0
+     ! should never end up in this case if using PyBigDFT
+     else
+        stop 'Error in excitation_type'
      end if
 
      ispin = 1
@@ -380,7 +383,7 @@ subroutine get_proj_mat(constraint, input_constraint, input_frag, ref_frags, tmb
        end do
      end do
 
-     if (input_constraint%excitation_type == TRIPLET) then
+     if (input_constraint%excitation_type == 'TRIPLET') then
         ispin = 2
         do iorb=1,tmb%orbs%norbu
           do jorb=1,tmb%orbs%norbu

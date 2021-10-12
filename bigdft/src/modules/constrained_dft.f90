@@ -28,7 +28,7 @@ module constrained_dft
   end type fragment_constraint_components
 
   type, public :: input_constraint_data
-     integer :: constraint_type  ! can be spatial, charge_transfer, optical or electronic
+     character(len=16) :: constraint_type  ! can be spatial, charge_transfer, optical or electronic
 
      ! electronic
      integer :: nfrags_orbital
@@ -36,7 +36,7 @@ module constrained_dft
      real(gp), dimension(:), pointer :: orbital ! orbital in the SF basis
 
      ! optical
-     integer :: excitation_type ! singlet or triplet
+     character(len=7) :: excitation_type ! singlet or triplet
      integer :: nfrags_electron, nfrags_hole ! this should be 1 in the hole case, unless you want to somehow merge fragments??
      type(fragment_constraint_components), dimension(:), pointer :: electron_frag_constraints, hole_frag_constraints
      real(gp), dimension(:), pointer :: hole, electron ! hole and electron orbitals in the SF basis
@@ -216,8 +216,8 @@ contains
     implicit none
     type(input_constraint_data), intent(out) :: input_constraint
 
-    input_constraint%constraint_type = 0
-    input_constraint%excitation_type = 0
+    input_constraint%constraint_type = 'NONE'
+    input_constraint%excitation_type = 'NONE'
     input_constraint%nfrags_orbital = 0
     input_constraint%nfrags_electron = 0
     input_constraint%nfrags_hole = 0
