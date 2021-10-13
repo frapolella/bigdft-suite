@@ -829,12 +829,16 @@ class BioSystem(System):
         from futile.Utils import unique_filename
         from BigDFT import IO
         from os import remove
+        attributes = ['_df']
         tmpfile = unique_filename(prefix='fix_') + '.pdb'
         ofile = open(tmpfile, 'w')
         IO.write_pdb(ofile=ofile, system=system)
         ofile.close()
         loaded = cls(tmpfile, **kwargs)
         remove(tmpfile)
+        for attr in attributes:
+            if hasattr(system, attr):
+                setattr(loaded, attr, getattr(system, attr))
         return loaded
 
     def set_archive_name(self, archive):
