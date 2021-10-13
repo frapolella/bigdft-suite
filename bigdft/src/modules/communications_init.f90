@@ -259,8 +259,8 @@ module communications_init
             collcom%isptsp_c(ipt) = collcom%isptsp_c(ipt-1) + collcom%norb_per_gridpoint_c(ipt-1)
       end do
       if (maxval(collcom%isptsp_c)>collcom%ndimind_c) then
-          call f_err_throw(yaml_toa(maxval(collcom%isptsp_c))+'=maxval(collcom%isptsp_c) >&
-               & collcom%ndimind_c='+yaml_toa(collcom%ndimind_c))
+          call f_err_throw(trim(yaml_toa(maxval(collcom%isptsp_c)))//'=maxval(collcom%isptsp_c) >&
+               & collcom%ndimind_c='//trim(yaml_toa(collcom%ndimind_c)))
       end if
 
       collcom%isptsp_f(1) = 0
@@ -268,8 +268,8 @@ module communications_init
             collcom%isptsp_f(ipt) = collcom%isptsp_f(ipt-1) + collcom%norb_per_gridpoint_f(ipt-1)
       end do
       if (maxval(collcom%isptsp_f)>collcom%ndimind_f) then
-          call f_err_throw(yaml_toa(maxval(collcom%isptsp_f))+'=maxval(collcom%isptsp_f) >&
-               & collcom%ndimind_f='+yaml_toa(collcom%ndimind_f))
+          call f_err_throw(trim(yaml_toa(maxval(collcom%isptsp_f)))//'=maxval(collcom%isptsp_f) >&
+               & collcom%ndimind_f='//trim(yaml_toa(collcom%ndimind_f)))
       end if
 
       ! Not used any more, so deallocate...
@@ -668,7 +668,7 @@ module communications_init
       end if
       if (tt/=weight_c_tot_check) then
           !write(*,'(a,2es20.10)') 'tt, weight_c_tot_check', tt, weight_c_tot_check
-          call f_err_throw(yaml_toa(tt)+'=tt /= weight_c_tot_check='+yaml_toa(weight_c_tot_check),&
+          call f_err_throw(trim(yaml_toa(tt))//'=tt /= weight_c_tot_check='//trim(yaml_toa(weight_c_tot_check)),&
            err_name='BIGDFT_RUNTIME_ERROR')
       end if
 
@@ -731,8 +731,8 @@ module communications_init
           end if
           if (sum(weight_per_process_c)/=weight_tot_c) then
               write(*,'(a,2f16.2)') 'sum(weight_per_process_c), weight_tot_c', sum(weight_per_process_c), weight_tot_c
-              call f_err_throw(yaml_toa(sum(weight_per_process_c))+'sum(weight_per_process_c) /=&
-                   &  weight_tot_c='+yaml_toa(weight_tot_c))
+              call f_err_throw(trim(yaml_toa(sum(weight_per_process_c)))//'sum(weight_per_process_c) /=&
+                   &  weight_tot_c='//trim(yaml_toa(weight_tot_c)))
           end if
           if (iproc==0) then
               weight_prev = 0.d0
