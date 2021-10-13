@@ -366,19 +366,10 @@ subroutine get_proj_mat(constraint, input_constraint, input_frag, ref_frags, tmb
                               input_frag,ref_frags)
      end do
 
-     if (input_constraint%excitation_type == 'TRIPLET') then
-        fac = 0.5d0
-     else if (input_constraint%excitation_type == 'SINGLET') then
-        fac = 1.0d0
-     ! should never end up in this case if using PyBigDFT
-     else
-        stop 'Error in excitation_type'
-     end if
-
      ispin = 1
      do iorb=1,tmb%orbs%norbu
        do jorb=1,tmb%orbs%norbu
-          proj_mat(iorb,jorb,ispin) = fac * (input_constraint%hole(iorb) * input_constraint%electron(jorb) &
+          proj_mat(iorb,jorb,ispin) = 0.5d0 * (input_constraint%hole(iorb) * input_constraint%electron(jorb) &
                                              + input_constraint%electron(iorb) * input_constraint%hole(jorb))
        end do
      end do
@@ -420,7 +411,7 @@ subroutine get_cdft_orbital(norb,orbital,input_frag_constraint,input_frag,ref_fr
   ncomp = input_frag_constraint%ncomp
   call get_fragment_isforb(ref_frags,input_frag,ifrag,isforb,ifrag_ref)
   do icomp=1,ncomp
-     do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
+     do iorb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
         orbital(isforb + iorb) = orbital(isforb + iorb) + input_frag_constraint%orbital_weights(icomp) &
                                * ref_frags(ifrag_ref)%coeff(iorb, input_frag_constraint%orbital_indices(icomp), ispin)
      end do
