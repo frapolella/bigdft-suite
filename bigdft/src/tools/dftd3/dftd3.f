@@ -279,7 +279,7 @@ c options
         j=0
         DO
           call getarg(i+j+1,atmp)
-          if (index(atmp,'-').eq.0.and.atmp.ne.'') then
+          if (index(atmp,'-').eq.0.and.atmp.ne.'\0') then
             call elem(atmp,nn)
             if (nn.gt.max_elem.or.nn.lt.1)
      .        call stoprun('Could not recognize min Element')
@@ -295,7 +295,7 @@ c options
         k=0
         DO
           call getarg(i+k+1,atmp)
-          if (index(atmp,'-').eq.0.and.atmp.ne.'') then
+          if (index(atmp,'-').eq.0.and.atmp.ne.'\0') then
             call elem(atmp,nn)
             if (nn.gt.max_elem.or.nn.lt.1)
      .        call stoprun('Could not recognize max Element')
@@ -477,7 +477,7 @@ c output
      .              ''C6(AA)     C8(AA)   C10(AA) [au] '')
      .            ')
           x=0
-          btmp=''
+          btmp='\0'
           do i=1,n
           z=iz(i)
           call getc6(maxc,max_elem,c6ab,mxc,iz(i),iz(i),cn(i),cn(i),c6)
