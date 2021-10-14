@@ -906,7 +906,7 @@ END SUBROUTINE preconditionall_OCL
 
 
 subroutine local_partial_density_OCL(orbs,&
-     nrhotot,lr,hxh,hyh,hzh,nspin,psi,rho_p,GPU)
+     nrhotot,lr,nspin,psi,rho_p,GPU)
   use module_base
   use module_types
   use locregs

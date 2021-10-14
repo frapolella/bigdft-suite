@@ -694,6 +694,10 @@ module fermi_level
          do iorb=1,norbu + norbd
             call get_occupation(occopt,eval((ikpt-1)*norb+iorb),ef,wf0,&
                  f,df)
+            if (iorb > norbu+newnorbd .or. (iorb <= norbu .and. iorb > newnorbu)) then
+               f  = 0.d0
+               df = 0.d0
+            end if
             occup((ikpt-1)*norb+iorb)=full* f
             !if(iproc==0) print*,  eval((ikpt-1)*norb+iorb), occup((ikpt-1)*norb+iorb)
          end do
