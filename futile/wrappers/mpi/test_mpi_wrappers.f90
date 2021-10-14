@@ -14,7 +14,7 @@ module test_mpi_wrappers
   use wrapper_mpi
   use yaml_output
   use f_alltoall
-  use fmpi_types
+  !use fmpi_types
   implicit none
 
   private
