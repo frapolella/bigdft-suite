@@ -641,6 +641,34 @@ class System(MutableMapping):
                 i += 1
 
 
+def lineup_system(sys):
+    """
+    Align the principal axis of inertia of a system along the
+    coordinate axis. Also shift the system such as its centroid is zero.
+
+    Args:
+      (BigDFT.Systems.System): the system to transform.
+
+    Returns:
+      (BigDFT.Systems.System): the transformed system.
+    """
+    from BigDFT.Fragments import lineup_fragment, RotoTranslation
+    from copy import deepcopy
+
+    # Lineup the whole system as if it were one big fragment.
+    frag = sum(sys.values())
+    new_frag = lineup_fragment(frag)
+
+    # Extract the rototranslation.
+    rt = RotoTranslation(frag, new_frag)
+
+    # Apply it to each item in the system.
+    new_sys = deepcopy(sys)
+    for fragid, frag in sys.items():
+        new_sys[fragid] = rt.dot(frag)
+    return new_sys
+
+
 class Lattice():
     """
     Defines the fundamental objects to deal with periodic systems
