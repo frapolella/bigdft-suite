@@ -147,7 +147,8 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   !proprietary interfaces
   interface
      subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
-          denspot,denspot0,nlpsp,KSwfn,tmb,energs,inputpsi,input_wf_format,norbv,&
+          denspot,denspot0,nlpsp,KSwfn,tmb,energs,inputpsi,input_wf_format,&
+          input_mat_format, norbv,&
           lzd_old,psi_old,rxyz_old,tmb_old,ref_frags,cdft,&
           locregcenters)
        use module_defs, only: gp,wp
@@ -156,7 +157,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
        use module_fragments
        use constrained_dft
        implicit none
-       integer, intent(in) :: iproc, nproc, input_wf_format
+       integer, intent(in) :: iproc, nproc, input_wf_format, input_mat_format
        type(f_enumerator), intent(in) :: inputpsi
        type(input_variables), intent(in) :: in
        type(GPU_pointers), intent(inout) :: GPU
@@ -710,14 +711,15 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
           & npulayit=in%lin%mixHist_lowaccuracy)
      tmb%damping_factor_confinement = 1.d0 !will be modified in case of a restart
      call input_wf(iproc,nproc,in,GPU,atoms,rxyz,denspot,denspot0,nlpsp,KSwfn,tmb,energs,&
-          inputpsi,input_wf_format,norbv,lzd_old,psi_old,rxyz_old,tmb_old,ref_frags,cdft,&
-          locregcenters)
+          inputpsi,input_wf_format,in%lin%output_mat_format,norbv,lzd_old,psi_old,&
+          rxyz_old,tmb_old,ref_frags,cdft,locregcenters)
       call f_free_ptr(locregcenters)
 
   else
 
       call input_wf(iproc,nproc,in,GPU,atoms,rxyz,denspot,denspot0,nlpsp,KSwfn,tmb,energs,&
-           inputpsi,input_wf_format,norbv,lzd_old,psi_old,rxyz_old,tmb_old,ref_frags,cdft)
+           inputpsi,input_wf_format,in%lin%output_mat_format,norbv,lzd_old,psi_old,&
+           rxyz_old,tmb_old,ref_frags,cdft)
   end if
 
   nvirt=min(in%nvirt,norbv)

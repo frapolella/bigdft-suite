@@ -26,14 +26,28 @@ module bigpoly_io
   implicit none
   private
 
-  !> Public routines
-  public :: bigpoly_write_matrix_mtx
-  public :: bigpoly_write_matrix_binary
+   !> Public routines
+  public :: bigpoly_read_to_dense
+  public :: bigpoly_write_matrix
 
   contains
 
+    !> Read a matrix from matrix market.
+     subroutine bigpoly_read_to_dense(dense, filename, comm, binary)
+      !> The dense matrix (preallocated)
+      real(8), dimension(:,:) :: dense
+      !> The name of the file to read from.
+      character(len=*), intent(in) :: filename
+      !> The communicator to distribute along.
+      integer, intent(in) :: comm
+      !> True if it's a binary matrix.
+      logical, intent(in) :: binary
+      
+      call f_err_throw('Not properly linked with ntpoly')
+    end subroutine bigpoly_read_to_dense
+
     !> Write a matrix to matrix market.
-    subroutine bigpoly_write_matrix_mtx(inmat, inval, filename, comm)
+    subroutine bigpoly_write_matrix(inmat, inval, filename, comm, binary)
       !> Input CheSS sparse matrix type
       type(sparse_matrix), intent(in):: inmat
       !> Input CheSS matrix of data.
@@ -42,22 +56,10 @@ module bigpoly_io
       character(len=*), intent(in) :: filename
       !> The communicator to distribute along.
       integer, intent(in) :: comm
+      !> True if it's a binary matrix.
+      logical, intent(in) :: binary
 
       call f_err_throw('Not properly linked with ntpoly')
-    end subroutine bigpoly_write_matrix_mtx
-
-    !> Write a matrix to binary.
-    subroutine bigpoly_write_matrix_binary(inmat, inval, filename, comm)
-      !> Input CheSS sparse matrix type
-      type(sparse_matrix), intent(in):: inmat
-      !> Input CheSS matrix of data.
-      type(matrices), intent(in) :: inval
-      !> The name of the file to write to.
-      character(len=*), intent(in) :: filename
-      !> The communicator to distribute along.
-      integer, intent(in) :: comm
-
-      call f_err_throw('Not properly linked with ntpoly')
-    end subroutine bigpoly_write_matrix_binary
+    end subroutine bigpoly_write_matrix
 
 end module bigpoly_io
