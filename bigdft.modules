@@ -22,6 +22,7 @@
   <repository type="tarball" name="rdkit" href="https://github.com/rdkit/rdkit/archive/"/>
   <repository type="tarball" name="boost" href="https://boostorg.jfrog.io/artifactory/main/release/1.72.0/source/"/>
   <repository type="tarball" name="biopython" href="http://biopython.org/DIST/"/>
+  <repository type="tarball" name="dnaviewer" href="https://github.com/Edinburgh-Genome-Foundry/DnaFeaturesViewer/archive/refs/tags/"/>
   <repository type="tarball" name="ase" href="https://pypi.org/packages/source/a/ase/"/>
   <repository type="tarball" name="dill" href="https://github.com/uqfoundation/dill/releases/download/dill-0.3.3/"/>
   <repository type="tarball" name="mpi4py" href="https://bitbucket.org/mpi4py/mpi4py/downloads/mpi4py-3.0.3.tar.gz"/>
@@ -238,16 +239,26 @@
     <dependencies>
       <dep package="futile"/>
       <dep package="atlab"/>
-      <if condition-set="ntpoly">
-        <if condition-unset="no_upstream">
+      <if condition-unset="no_upstream">
           <dep package="ntpoly"/>
-        </if>
       </if>
     </dependencies>
     <if condition-set="ntpoly">
       <autogenargs value="--enable-ntpoly"/>
     </if>
   </autotools>
+
+  <metamodule id="bigdft-core">
+    <dependencies>
+      <dep package="futile"/>
+      <dep package="atlab"/>
+      <dep package="chess"/>
+      <dep package="psolver"/>
+      <dep package="libABINIT"/>
+      <dep package="bigdft"/>
+    </dependencies>
+  </metamodule>
+
 
   <autotools id="bigdft" autogen-sh="autoreconf">
     <!--<branch repo="bigdft" module="bigdft" version="1.7.5"/>-->
@@ -274,9 +285,7 @@
         </if>
       </if>
     </dependencies>
-    <if condition-set="ntpoly">
-      <autogenargs value="--enable-ntpoly"/>
-    </if>
+    <autogenargs value="--enable-ntpoly"/>
   </autotools>
 
   <autotools id="spred" autogen-sh="autoreconf">
@@ -452,6 +461,12 @@
     </branch>
   </distutils>
 
+  <distutils id="dnaviewer">
+    <branch repo="dnaviewer" module="v3.1.0.tar.gz" version="3.1.0" checkoutdir="dnaviewer">
+    </branch>
+  </distutils>
+
+
   <distutils id="ase">
     <branch repo="ase" module="ase-3.20.1.tar.gz" version="3.20.1" checkoutdir="ase">
     </branch>
@@ -475,7 +490,8 @@
           <dep package="biopython"/>
           <dep package="pdbfixer"/>
           <dep package="ase"/>
-          <dep package="rdkit"/>
+          <dep package="dnaviewer"/>
+          <!-- <dep package="rdkit"/> -->
           <dep package="openbabel"/>
         </if>
       </if>
@@ -541,9 +557,7 @@
       <if condition-set="mpi4py">
         <dep package="mpi4py"/>
       </if>
-      <if condition-set="ntpoly">
-        <dep package="ntpoly"/>
-      </if>
+      <dep package="ntpoly"/>
       <if condition-set="sirius">
           <dep package="sirius"/>
       </if>

@@ -1083,6 +1083,7 @@ def system_from_df(df):
     from BigDFT.Atoms import Atom
     dft = df.transpose()
     sys = System()
+    sys._df = df
     for at in dft:
         atdict = dft[at].to_dict()
         frag = atdict.pop('frag')

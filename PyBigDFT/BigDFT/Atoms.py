@@ -348,9 +348,13 @@ class Atom(MutableMapping):
         """
         from numpy import array
 
+        list_pos = ['r_0', 'r_1', 'r_2']
+
         # Grab the position from the store
         if 'r' in self.store:
             pos = self.store['r']
+        elif all([c in self.store for c in list_pos]):
+            pos = [self.store[c] for c in list_pos]
         else:
             pos = self.store[self.sym]
         pos = array([float(x) for x in pos])
