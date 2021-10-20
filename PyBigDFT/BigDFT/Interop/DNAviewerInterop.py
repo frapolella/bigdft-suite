@@ -521,7 +521,7 @@ def display_records(records, *args, **kwargs):
     """
     figures_and_axes = []
     offsets = {}
-    lookup = kwargs.get('records_lookup', [])
+    lookup = kwargs.get('records_lookup')
     if lookup is None:
         lookup = [list(range(len(newrec))) for newrec in args]
     for irec, (title, record) in enumerate(records.items()):
