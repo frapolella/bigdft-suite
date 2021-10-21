@@ -303,6 +303,9 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
          !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
          !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(2), weight_matrix_)
          if (iproc==0) then
+             ! LR: to be changed
+             !call yaml_sequence(flow=.true.,advance='no')
+             !call yaml_mapping_open(flow=.true.)
              call yaml_mapping_open('Constraint'//trim(yaml_toa(i)),flow=.true.)
              call yaml_map('Tr(KW)',ebs(i),fmt='(es16.6e3)')
              call yaml_map('Vc',cdft%constraints(i)%lag_mult,fmt='(es12.2)')
@@ -1078,7 +1081,8 @@ end if
     !      energs, nlpsp, input, norder_taylor,&
     !      energy, energyDiff, energyold, ref_frags,frag_coeffs)
 
-    call local_to_global(iproc, nproc, tmb, KSwfn, at, rxyz, input, ref_frags, frag_coeffs)
+    ! change last argument to .true. if we want to write global SFs only - need to think about what input variable should be
+    call local_to_global(iproc, nproc, tmb, KSwfn, at, rxyz, input, ref_frags, frag_coeffs, input%apply_coeffs)
 
   end if
 

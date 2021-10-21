@@ -224,6 +224,7 @@ module public_keys
   character(len = *), parameter :: CHECK_OVERLAP = "check_overlap"
   character(len = *), parameter :: EXPERIMENTAL_MODE = "experimental_mode"
   character(len = *), parameter :: WRITE_ORBITALS = "orbitals"
+  character(len = *), parameter :: APPLY_COEFFS = "apply_coeffs"
   character(len = *), parameter :: OUTPUTPSIID = "outputpsiid"
   character(len = *), parameter :: DUMP_COUPLING_MATRIX = "coupling_matrix"
   character(len = *), parameter :: EXPLICIT_LOCREGCENTERS = "explicit_locregcenters"

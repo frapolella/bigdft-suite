@@ -535,6 +535,12 @@
        text_with_densities: In addition output wavefunction densities in interpolating scaling functions (cube file)
        text_with_cube: In addition output wavefunctions in interpolating scaling functions (cube file)
        etsf: ETSF file format
+  apply_coeffs:
+    COMMENT: apply the coefficients to the SFs when writing orbitals in LS-BigDFT
+    default: yes
+    DESCRIPTION: |
+      Whether or not to apply the coefficients to the support functions when writing orbitals in a linear scaling calculation.
+      If yes, will output wavefunctions as normal, if no, will instead output support functions in the global localisation region.
   outputpsiid:
     COMMENT: basename of the output wavefunctions files written in the data directory
     default: wavefunction

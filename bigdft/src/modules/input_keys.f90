@@ -384,6 +384,8 @@ module module_input_keys
 
      !>id of the output wavefunctions
      character(len=64) :: outputpsiid
+     !>whether to apply coeffs to SFs when writing orbitals
+     logical :: apply_coeffs
 
      !> dump coupling matrix method
      type(f_enumerator) :: dump_coupling_matrix
@@ -1733,6 +1735,8 @@ contains
           !in%write_orbitals = val
           str=val
           call set_output_wf_from_text(str,in%output_wf)
+       case (APPLY_COEFFS)
+          in%apply_coeffs=val
        case (OUTPUTPSIID)
           in%outputpsiid=val
        case (DUMP_COUPLING_MATRIX)
