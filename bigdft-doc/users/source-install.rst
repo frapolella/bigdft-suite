@@ -24,6 +24,12 @@ used to configure the code for your desired platform.
 Usage of the ``Installer.py`` script
 ------------------------------------
 
+For instructions of a minimal install for Ubuntu see 
+:ref:`minimum install`
+
+If you run into errors during the install process, you may be able to find a 
+solution to your problem on the :ref:`errors and fixes` page.
+
 There are various actions available in the ``Installer.py`` script in
 addition to the ``build`` command. To know them, just type
 
@@ -35,7 +41,7 @@ branch, you may type
 
  ``Installer.py dist bigdft``
 
-You should have eventually a tarfile named ``bigdft-suite.tar.gz`` in
+You should eventually have a tarfile named ``bigdft-suite.tar.gz`` in
 the build tree. Such tarfile may be used to build the suite in another
 machine.
 
@@ -132,7 +138,7 @@ some general options for all modules. A more powerful method is to use a
 ``rcfile`` configuration file which indicates all possible option for
 each module. Some examples are provided in the directory ``rcfiles``.
 For advanced features, the different possible options are detailed in
-`1 <https://developer.gnome.org/jhbuild/stable/config-reference.html>`__.
+`1 <https://gitlab.gnome.org/GNOME/jhbuild>`__.
 
 The default behaviour (no information)
 --------------------------------------
@@ -167,7 +173,7 @@ Manipulating the configuration file
 -----------------------------------
 
 The principle of the configuration file is to provide configure options
-which are different for each o the packaged of the suite (called modules
+which are different for each of the packaged of the suite (called modules
 in the ``jhbuild`` spirit). Therefore, to each of the package one must
 associate a configure line. Such information is provided in the
 dictionary ``module_autogenargs`` of jhbuild, and might be specified as
