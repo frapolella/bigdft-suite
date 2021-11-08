@@ -702,7 +702,7 @@ if __name__ == '__main__':
         print(50*'-')
         print("USAGE: Installer.py <action> <package>")
         print(50*'-')
-		print('Available actions:')
+        print('Available actions:')
         actions=list(ACTIONS.keys())
         actions.sort()
         for a in actions:
