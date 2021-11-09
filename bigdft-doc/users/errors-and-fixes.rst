@@ -1,14 +1,26 @@
-.. _errors and fixes::
+.. _errors and fixes:
 
 Errors and Fixes
 ================
 
-This page is a repository of common errors and their fixes. This is by no means an exhaustive list.
+This page is a repository of common errors and their fixes. 
 
+.. note::
+
+	This page is still under construction, and is by no means an exhaustive list.	
+
+.. raw:: html
+
+   <hr>
+   
 Issues with autogen phase
 -------------------------
 
-Error:
+.. raw:: html
+
+   <hr>
+
+Error: Autoreconf error during futile setup
 
 ``*** Error during phase setup of futile: ########## Error running autoreconf -fi *** [1/1]``
 
@@ -20,16 +32,24 @@ Solution:
 	
 .. note::
 	
-	This may also indicate missing MPI libraries. Try
+	This may also indicate missing MPI libraries. Try:
 	
 	.. code:: bash
 	
 		sudo apt install openmpi-bin
 	
+.. raw:: html
+
+   <hr>
+   
 Issues with build phase
 -----------------------
 
-Error:
+.. raw:: html
+
+   <hr>
+
+Error: Missing C compiler:
 ``configure: error: no acceptable C compiler found in $PATH``
 
 fixed by:
@@ -38,8 +58,11 @@ fixed by:
 
 	sudo apt install build-essential
 	
+.. raw:: html
+
+   <hr>
 	
-Error:
+Error: Could not compile .f90 files:
 
 ``configure: error: Fortran could not compile .f90 files``
 
@@ -49,7 +72,11 @@ Solution:
 
 	sudo apt install gfortran
 	
-Error: 
+.. raw:: html
+
+   <hr>
+   
+Error: Missing linear algebra libraries: 
 
 ``Linear algebra libraries are not available``
 
@@ -61,7 +88,11 @@ Solution:
 
 	sudo apt install libblas-dev liblapack-dev
 	
-Error:
+.. raw:: html
+
+   <hr>
+   
+Error: Missing cmake:
 
 ``*** Error during phase configure of ntpoly: cmake not found *** [5/12]``
 
@@ -80,7 +111,11 @@ Solution:
 	sudo apt install cmake
 	sudo apt install openmpi-bin
 	
-Error:
+.. raw:: html
+
+   <hr>
+   
+Error: Bigdft build phase make issues:
 ```*** Error during phase build of bigdft: ########## Error running make -j 5  *** [12/12]```
 
 This issue was fixed in an earlier release, however, if the following lines are present in the output::
@@ -91,10 +126,18 @@ This issue was fixed in an earlier release, however, if the following lines are 
 
 Try to add ``"LIBS=-ldl -lstdc++"`` to the env_configuration in the rcfile you are using to build.
 
+.. raw:: html
+
+   <hr>
+   
 Issues during usage
 -------------------
 
-Error:
+.. raw:: html
+
+   <hr>
+   
+Error: Missing "python":
 
 ``python not found``
 

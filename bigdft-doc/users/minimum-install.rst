@@ -9,7 +9,7 @@ This install was performed on Ubuntu 20.04 LTS running on WSL2 (Windows Subsyste
 
 	This guide will be valid for regular Ubuntu systems, while also providing support for Users 
 	in a Windows environment. For information on installing WSL2, see the 
-	`Microsoft docs for WSL <https://docs.microsoft.com/en-us/windows/wsl/install>`
+	`Microsoft docs for WSL <https://docs.microsoft.com/en-us/windows/wsl/install>`_
 	
 Install from a Fresh system
 ---------------------------
@@ -23,35 +23,26 @@ Steps
 The following steps will prepare your system for a BigDFT install. This is a minimal list, meaning
 that several of the dependencies for these libraries are also dependencies for BigDFT.
 
-# Update and Upgrade 
-
-  ``sudo apt update && sudo apt upgrade``
+#. ``sudo apt update && sudo apt upgrade``
   
-# Install compilers
-
-  ``sudo apt install build-essential -y``
+#. ``sudo apt install build-essential -y``
   
-# Install linear algebra solvers
+#. ``sudo apt install libblas-dev liblapack-dev -y``
 
-  ``sudo apt install libblas-dev liblapack-dev -y``
+#. ``sudo apt install cmake -y``
 
-# Install cmake
+#. ``sudo apt install openmpi-bin -y``
 
-  ``sudo apt install cmake -y``
-
-# Install mpi libraries
-
-  ``sudo apt install openmpi-bin -y``
   
 .. warning::
 	
-	Ensure that ``python`` launches python 3. This can be done via the command:
+	Ensure that ``python`` launches python 3. This can be done via the command:	``python --version``
 	
-	``python --version``
+	If this is not the case, then python-is-python3 is the easiest way to solve the problem:
 	
-	If this is not the case python-is-python3 is the easiest way to solve the problem:
+	.. code:: bash
 	
-	``sudo apt install python-is-python3 -y``
+		sudo apt install python-is-python3 -y
 	
 Once this is complete you are ready to install BigDFT. Start by following the basic install
 steps on the previous page:
