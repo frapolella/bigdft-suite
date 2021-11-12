@@ -14,13 +14,10 @@ This page is a repository of common errors and their fixes.
    <hr>
    
 Issues with autogen phase
--------------------------
-
-.. raw:: html
-
-   <hr>
+=========================
 
 Error: Autoreconf error during futile setup
+-------------------------------------------
 
 ``*** Error during phase setup of futile: ########## Error running autoreconf -fi *** [1/1]``
 
@@ -43,13 +40,11 @@ Solution:
    <hr>
    
 Issues with build phase
------------------------
-
-.. raw:: html
-
-   <hr>
+=======================
 
 Error: Missing C compiler:
+--------------------------
+
 ``configure: error: no acceptable C compiler found in $PATH``
 
 fixed by:
@@ -62,7 +57,8 @@ fixed by:
 
    <hr>
 	
-Error: Could not compile .f90 files:
+Error: Could not compile .f90 files
+-----------------------------------
 
 ``configure: error: Fortran could not compile .f90 files``
 
@@ -76,7 +72,8 @@ Solution:
 
    <hr>
    
-Error: Missing linear algebra libraries: 
+Error: Missing linear algebra libraries
+---------------------------------------
 
 ``Linear algebra libraries are not available``
 
@@ -92,7 +89,8 @@ Solution:
 
    <hr>
    
-Error: Missing cmake:
+Error: Missing cmake
+--------------------
 
 ``*** Error during phase configure of ntpoly: cmake not found *** [5/12]``
 
@@ -115,7 +113,9 @@ Solution:
 
    <hr>
    
-Error: Bigdft build phase make issues:
+Error: Bigdft build phase make issues
+-------------------------------------
+
 ```*** Error during phase build of bigdft: ########## Error running make -j 5  *** [12/12]```
 
 This issue was fixed in an earlier release, however, if the following lines are present in the output::
@@ -131,13 +131,10 @@ Try to add ``"LIBS=-ldl -lstdc++"`` to the env_configuration in the rcfile you a
    <hr>
    
 Issues during usage
--------------------
-
-.. raw:: html
-
-   <hr>
+===================
    
-Error: Missing "python":
+Error: Missing "python"
+-----------------------
 
 ``python not found``
 
@@ -151,4 +148,4 @@ The simplest solution is to install
 
 	sudo apt install python-is-python3
 	
-and reinstall using ``python Installer.py ...``
+and reinstall using ``python Installer.py <previous commands>``
