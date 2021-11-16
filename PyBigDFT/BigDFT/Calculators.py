@@ -508,13 +508,17 @@ class SystemCalculator(Runner):
                 return Lf.Logfile(logname)
         else:
             # there can be an error file within this folder
-            # if so, print the contents of that, it will be more useful than the fallback error
-            logpath = os.path.split(logname)[0].rstrip('.')  # logpath, sans any spurious '.' from ./ path entities
+            # if so, print the contents of that
+            # it will be more useful than the fallback error
+            #
+            # logpath, sans any spurious '.' from ./ path entities
+            logpath = os.path.split(logname)[0].rstrip('.')
 
             errfile_name = '_scheduler-stderr.txt'
             errfile = logpath + errfile_name
             if os.path.exists(errfile):
-                safe_print(f'Logfile not found.\nContents of error file {errfile_name}:')
+                safe_print(f'Logfile not found.\n'
+                           f'Contents of error file {errfile_name}:')
                 with open(errfile) as o:
                     i = 1
                     for line in o.readlines():
