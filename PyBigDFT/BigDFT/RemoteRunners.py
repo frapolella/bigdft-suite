@@ -3,7 +3,6 @@ This module wraps the classes and functions you will need if you want to run
 PyBigDFT operations on a remote machine.
 """
 
-
 from BigDFT.Calculators import Runner
 from BigDFT.Datasets import Dataset
 
@@ -312,7 +311,7 @@ class RemoteFunction():
             command = ' '.join([ssh, self.url, '"'+command+'"'])
         return command
 
-    def is_finished(self, remotely=True, ssh='ssh'):
+    def is_finished(self, remotely=True, ssh='ssh', anyfile=True):
         """
         Check if the function has been executed.
         This is controlled by the presence of the resultfile of the
@@ -323,28 +322,53 @@ class RemoteFunction():
                 filesystem
             ssh (str): the ssh interpreter to be employed. Use internal value
                 if not provided. Only meaningful if remotely is True.
+            anyfile (bool): determine if any run is finished. Useful if the run
+                in question is asyncronous
         Return:
             bool: True if ready, False otherwise.
         """
         from subprocess import check_output, CalledProcessError
-        from os.path import join
+        from os.path import join, getctime
 
         remotefile = self.resultfile
 
         ssh = getattr(self, 'ssh', ssh)
 
         if remotely:
-            remotefile = join(self.remote_directory, remotefile)
+            root = self.remote_directory
         else:
-            remotefile = join(self.local_directory, remotefile)
+            root = self.local_directory
+
+        remotefile = join(root, remotefile)
+
         try:
+            # check that a remote results file exists
+            # check_output will return a CalledProcessError
+            # in the event that none are present
             if not remotely or self.no_ssh:
                 check_output(["ls", remotefile])
             else:
                 check_output([ssh, self.url, "ls", remotefile])
-            return True
+            # we have a results file, check creation times if we care about
+            # the _current_ run
+            if not anyfile:
+                runfile = join(root, self.runfile)
+
+                # file creation times (unix) of results, and runner
+                res_ctime = getctime(remotefile)
+                run_ctime = getctime(runfile)
+
+                # if the results file was created after the current run file
+                # there is likely a run still in progress, so return false
+                if res_ctime < run_ctime:
+                    return False  # there's a file, but from before this run
+
+                return True  # res file, and from after the last run
+
+            return True  # file, and we care about any run
+
         except CalledProcessError:
-            return False
+            return False  # no file
 
     def receive_files(self, files):
         if hasattr(self, 'files_have_been_received') and \
