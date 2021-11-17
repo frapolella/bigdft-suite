@@ -311,7 +311,8 @@ class RemoteFunction():
             command = ' '.join([ssh, self.url, '"'+command+'"'])
         return command
 
-    def is_finished(self, remotely=True, ssh='ssh', anyfile=True):
+    def is_finished(self, remotely=True, ssh='ssh',
+                    anyfile=True, timeout = 0):
         """
         Check if the function has been executed.
         This is controlled by the presence of the resultfile of the
@@ -324,6 +325,10 @@ class RemoteFunction():
                 if not provided. Only meaningful if remotely is True.
             anyfile (bool): determine if any run is finished. Useful if the run
                 in question is asyncronous
+            timeout (int): maximum number of times is_finished can be called
+                before the check times out, prevents infinite loops.
+                Set to -1 to disable check (Dangerous!)
+                Set to nonzero integer to limit to `timeout` calls.
         Return:
             bool: True if ready, False otherwise.
         """
@@ -335,12 +340,29 @@ class RemoteFunction():
         ssh = getattr(self, 'ssh', ssh)
 
         if remotely:
-            root = self.remote_directory
+            # better to ask forgiveness...
+            try:
+                root = self.remote_directory
+            except AttributeError as E:
+                # no remote file found, probably haven't called run() prior
+                # initiate timeout behaviour if enabled
+                if timeout >= 0:
+                    if not hasattr(self, '_is_finished_timeout'):
+                        # first call, set attribute
+                        self._is_finished_timeout = 0
+
+                    self._is_finished_timeout += 1
+
+                    if self._is_finished_timeout >= timeout:
+                        print('Remote run not found (have we run?)')
+                        raise AttributeError(E)
+
+                return False
         else:
+            # TODO(lbeal) Propogate timeout feature from remote to local?
             root = self.local_directory
 
         remotefile = join(root, remotefile)
-
         try:
             # check that a remote results file exists
             # check_output will return a CalledProcessError
@@ -714,6 +736,7 @@ class RemoteRunner(Runner, RemoteScript):
                  required_files=[], output_files=[], **kwargs):
         if name is None:
             name = function.__name__
+        protocol = protocol.lower()  # remove case sensitivity
         super().__init__(submitter=submitter, name=name, script=script,
                          result_file=name + '-script-result',
                          url=url, skip=skip, asynchronous=asynchronous,
@@ -734,11 +757,11 @@ class RemoteRunner(Runner, RemoteScript):
                   'function': options['function'],
                   'required_files': options['required_files']}
         protocol = options['protocol']
-        if protocol == 'JSON':
+        if protocol == 'json':
             rfargs.update(options['extra_encoder_functions'])
             cls = RemoteJSONFunction
             pass
-        elif protocol == 'Dill':
+        elif protocol == 'dill':
             cls = RemoteDillFunction
             pass
         # all the keys of the instantiated class so far are protected.
