@@ -312,7 +312,7 @@ class RemoteFunction():
         return command
 
     def is_finished(self, remotely=True, ssh='ssh',
-                    anyfile=True, timeout = 0):
+                    anyfile=True, timeout=0):
         """
         Check if the function has been executed.
         This is controlled by the presence of the resultfile of the
