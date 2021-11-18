@@ -26,7 +26,7 @@ def _system(cmd, asynchronous=False):
     import subprocess
     from warnings import warn
     if VERBOSE:
-        print(cmd)
+        print(repr(cmd))
     # note the use of universal_newlines
     # in python3, this forces the output to plain text instead of binary.
     # this poorly named parameter was aliased as "text" in version 3.7
