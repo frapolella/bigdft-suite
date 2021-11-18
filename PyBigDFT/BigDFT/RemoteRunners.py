@@ -333,7 +333,7 @@ class RemoteFunction():
             bool: True if ready, False otherwise.
         """
         from subprocess import check_output, CalledProcessError
-        from os.path import join, getctime
+        from os.path import join, getmtime
 
         remotefile = self.resultfile
 
@@ -371,18 +371,32 @@ class RemoteFunction():
                 check_output(["ls", remotefile])
             else:
                 check_output([ssh, self.url, "ls", remotefile])
-            # we have a results file, check creation times if we care about
+            # we have a results file, check modification times if we care about
             # the _current_ run
             if not anyfile:
                 runfile = join(root, self.runfile)
 
-                # file creation times (unix) of results, and runner
-                res_ctime = getctime(remotefile)
-                run_ctime = getctime(runfile)
+                # need ssh
+                # can stat -c %Y {file} for unix time
 
-                # if the results file was created after the current run file
+                # file modification times (unix) of results, and runner
+                if not remotely or self.no_ssh:
+                    res_mtime = getmtime(remotefile)
+                    run_mtime = getmtime(runfile)
+                else:
+                    # Get the modified time using stat. Returns bytes, so
+                    # may need to also check the encoding. Set to utf-8 for now
+                    res_mtime = check_output(['ssh', self.url, 'stat', '-c',
+                                              '%Y' , remotefile])  # noqa E203
+                    run_mtime = check_output(['ssh', self.url, 'stat', '-c',
+                                              '%Y' , runfile])  # noqa E203
+                    # Decode bytes
+                    res_mtime = int(res_mtime.decode('utf-8'))
+                    run_mtime = int(run_mtime.decode('utf-8'))
+
+                # if the results file was modified after the current run file
                 # there is likely a run still in progress, so return false
-                if res_ctime < run_ctime:
+                if res_mtime < run_mtime:
                     return False  # there's a file, but from before this run
 
                 return True  # res file, and from after the last run
