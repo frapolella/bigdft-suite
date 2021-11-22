@@ -658,6 +658,40 @@ class SystemCalculator(Runner):
             return key
 
 
+class DummyCalculator(Runner):
+    """False calculator for testing RemoteRunner functionality.
+
+    To be used on systems where BigDFT is either not installed, or it is
+    inconvenient to do so. Purely for development and/or testing purposes
+    """
+    import os
+    import shutil
+
+    def __init__(self,
+                 omp=os.environ.get('OMP_NUM_THREADS', '1'),
+                 mpi_run=os.environ.get('BIGDFT_MPIRUN', ''),
+                 dry_run=False, skip=False, verbose=True):
+        # Use the initialization from the Runner class (so all options inside
+        # _global_options)
+        # TODO(lbeal): separate from Runner?
+        Runner.__init__(self, omp=str(omp), mpi_run=mpi_run,
+                        dry_run=dry_run, skip=skip, verbose=verbose)
+
+    def pre_processing(self):
+        """generates run_args
+        not needed for a dummy run"""
+
+        return {}
+
+    def process_run(self, **kwargs):
+
+        return kwargs
+
+    def post_processing(self, **kwargs):
+
+        return None
+
+
 # Test the calculators
 if __name__ == '__main__':
 

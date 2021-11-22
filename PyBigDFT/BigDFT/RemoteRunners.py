@@ -585,57 +585,63 @@ class RemoteJSONFunction(RemoteFunction):
     def _make_run(self, run_dir):
         self.resultfile = self.name + '-result.json'
         self.runfile = self.name + "-run.py"
-        pscript = "kwargs = {}\n"
-        pscript += "import json\n"
+        pscript = ["kwargs = {}\n"]
+        pscript.append("import json\n")
         if self.serialized_file != '':
-            pscript += "# Unpack the argument tarfile if present\n"
-            pscript += "import tarfile\n"
-            pscript += "# extract the archive\n"
-            pscript += "arch = tarfile.open('" + self.serialized_file + "')\n"
-            pscript += "#arch.extractall(path='.')\n"
-            # pscript += "files = arch.getnames()\n"
+            pscript.append("# Unpack the argument tarfile if present\n")
+            pscript.append("import tarfile\n")
+            pscript.append("# extract the archive\n")
+            pscript.append("arch = tarfile.open('" + self.serialized_file +
+                           "')\n")
+            pscript.append("#arch.extractall(path='.')\n")
+            # pscript.append("files = arch.getnames()\n")
             for arg in self.arguments_serialization.keys():
-                pscript += "#with open('" + arg + ".json', 'r') as f:\n"
-                pscript += "with arch.extractfile('" + arg + ".json') as f:\n"
-                pscript += "    kwargs['" + arg + "'] = json.load(f)\n"
-        pscript += "arch.close()\n"
-        pscript += "extra_encoder_functions = []\n"
+                pscript.append("#with open('" + arg + ".json', 'r') as f:\n")
+                pscript.append("with arch.extractfile('" + arg + ".json') as "
+                                                                 "f:\n")
+                pscript.append("    kwargs['" + arg + "'] = json.load(f)\n")
+        pscript.append("arch.close()\n")
+        pscript.append("extra_encoder_functions = []\n")
         for name, func in self.encoder_functions_serialization.items():
-            pscript += func['source']
-            pscript += "extra_encoder_functions.append({'cls'" + name + \
-                ", 'func:'" + func['name'] + "})\n"
-        pscript += "class CustomEncoder(json.JSONEncoder):\n"
-        pscript += "    def default(self, obj):\n"
-        pscript += "        try:\n"
-        pscript += "            import numpy as np\n"
-        pscript += "            nonumpy = False\n"
-        pscript += "        except ImportError:\n"
-        pscript += "            nonumpy = True\n"
-        pscript += "        if not nonumpy:\n"
-        pscript += "            if isinstance(obj, (np.int_, np.intc,\n"
-        pscript += "                                np.intp, np.int8,\n"
-        pscript += "                                np.int16, np.int32,\n"
-        pscript += "                                np.int64, np.uint8,\n"
-        pscript += "                                np.uint16, np.uint32,\n"
-        pscript += "                                np.uint64)):\n"
-        pscript += "                return int(obj)\n"
-        pscript += "            elif isinstance(obj, (np.float_, np.float16,\n"
-        pscript += "                                  np.float32,\n"
-        pscript += "                                  np.float64)):\n"
-        pscript += "                return float(obj)\n"
-        pscript += "            elif isinstance(obj, (np.ndarray,)):\n"
-        pscript += "                return obj.tolist()\n"
-        pscript += "        if isinstance(obj, (set,)):\n"
-        pscript += "            return list(obj)\n"
-        pscript += "        else:\n"
-        pscript += "            for spec in extra_encoder_functions:\n"
-        pscript += "                if isinstance(obj, (spec['cls'],)):\n"
-        pscript += "                    return spec['func'](obj)\n"
-        pscript += "        return json.JSONEncoder.default(self, obj)\n"
-        pscript += self.function
-        pscript += "result = "+self.function_name+"(**kwargs)\n"
-        pscript += "with open(\""+self.resultfile+"\" , \"w\") as ofile:\n"
-        pscript += "    json.dump(result, ofile, cls=CustomEncoder)\n"
+            pscript.append(func['source'])
+            pscript.append("extra_encoder_functions.append({'cls'" + name +
+                           ", 'func:'" + func['name'] + "})\n")
+        pscript.append("class CustomEncoder(json.JSONEncoder):\n")
+        pscript.append("    def default(self, obj):\n")
+        pscript.append("        try:\n")
+        pscript.append("            import numpy as np\n")
+        pscript.append("            nonumpy = False\n")
+        pscript.append("        except ImportError:\n")
+        pscript.append("            nonumpy = True\n")
+        pscript.append("        if not nonumpy:\n")
+        pscript.append("            if isinstance(obj, (np.int_, np.intc,\n")
+        pscript.append("                                np.intp, np.int8,\n")
+        pscript.append("                                np.int16, np.int32,\n")
+        pscript.append("                                np.int64, np.uint8,\n")
+        pscript.append("                                np.uint16, "
+                       "np.uint32,\n")
+        pscript.append("                                np.uint64)):\n")
+        pscript.append("                return int(obj)\n")
+        pscript.append("            elif isinstance(obj, (np.float_, "
+                       "np.float16,\n")
+        pscript.append("                                  np.float32,\n")
+        pscript.append("                                  np.float64)):\n")
+        pscript.append("                return float(obj)\n")
+        pscript.append("            elif isinstance(obj, (np.ndarray,)):\n")
+        pscript.append("                return obj.tolist()\n")
+        pscript.append("        if isinstance(obj, (set,)):\n")
+        pscript.append("            return list(obj)\n")
+        pscript.append("        else:\n")
+        pscript.append("            for spec in extra_encoder_functions:\n")
+        pscript.append("                if isinstance(obj, (spec['cls'],)):\n")
+        pscript.append("                    return spec['func'](obj)\n")
+        pscript.append("        return json.JSONEncoder.default(self, obj)\n")
+        pscript.append(self.function)
+        pscript.append("result = "+self.function_name+"(**kwargs)\n")
+        pscript.append("with open(\""+self.resultfile+"\" , \"w\") as "
+                                                      "ofile:\n")
+        pscript.append("    json.dump(result, ofile, cls=CustomEncoder)\n")
+        pscript = ''.join(pscript)
         return pscript
 
     def _read_results(self, run_dir):
@@ -648,6 +654,18 @@ class RemoteJSONFunction(RemoteFunction):
     def append_function(self, extra_function):
         raise NotImplementedError('Cannot append a function.' +
                                   ' Use a RemoteScript to concatenate')
+
+
+class RemoteAiidaFunction(RemoteFunction):
+    """Pass a function to a remote machine using the AiiDA infrastructure
+
+    """
+
+    def __init__(self, submitter, name, function, extra_encoder_functions=[],
+                 required_files=[], output_files=[], **kwargs):
+
+        raise NotImplementedError('aiida interface not yet implemented, use '
+                                  'JSON or Dill protocol instead')
 
 
 class RemoteScript(RemoteFunction):
@@ -776,13 +794,15 @@ class RemoteRunner(Runner, RemoteScript):
                   'function': options['function'],
                   'required_files': options['required_files']}
         protocol = options['protocol']
+
+        dispatch = {'json': RemoteJSONFunction,
+                    'dill': RemoteDillFunction,
+                    'aiida': RemoteAiidaFunction}
+
+        cls = dispatch[protocol]
         if protocol == 'json':
             rfargs.update(options['extra_encoder_functions'])
-            cls = RemoteJSONFunction
-            pass
-        elif protocol == 'dill':
-            cls = RemoteDillFunction
-            pass
+
         # all the keys of the instantiated class so far are protected.
         self.protected_arguments = list(rfargs.keys())
         reargs = self._check_protected_arguments(options['arguments'])
