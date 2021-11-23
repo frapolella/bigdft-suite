@@ -494,15 +494,16 @@ class RemoteDillFunction(RemoteFunction):
     def _make_run(self, run_dir):
         self.resultfile = self.name + '-result.dill'
         self.runfile = self.name + "-run.py"
-        pscript = "# Run the serialized script\n"
-        pscript += "from dill import load, dump\n"
-        pscript += "with open(\""+self.serialized_file+"\" , \"rb\")"
-        pscript += " as ifile:\n"
-        pscript += "    fun = load(ifile)\n"
-        pscript += "result = fun()\n"
-        pscript += "with open(\""+self.resultfile+"\" , \"wb\") as ofile:\n"
-        pscript += "    dump(result, ofile)\n"
-        return pscript
+        pscript = ["# Run the serialized script\n"]
+        pscript.append("from dill import load, dump\n")
+        pscript.append("with open(\""+self.serialized_file+"\" , \"rb\")")
+        pscript.append(" as ifile:\n")
+        pscript.append("    fun = load(ifile)\n")
+        pscript.append("result = fun()\n")
+        pscript.append("with open(\""+self.resultfile+"\" , "
+                                                      "\"wb\") as ofile:\n")
+        pscript.append("    dump(result, ofile)\n")
+        return ''.join(pscript)
 
     def _read_results(self, run_dir):
         from dill import load
@@ -641,8 +642,7 @@ class RemoteJSONFunction(RemoteFunction):
         pscript.append("with open(\""+self.resultfile+"\" , \"w\") as "
                                                       "ofile:\n")
         pscript.append("    json.dump(result, ofile, cls=CustomEncoder)\n")
-        pscript = ''.join(pscript)
-        return pscript
+        return ''.join(pscript)
 
     def _read_results(self, run_dir):
         from json import load
@@ -663,6 +663,13 @@ class RemoteAiidaFunction(RemoteFunction):
 
     def __init__(self, submitter, name, function, extra_encoder_functions=[],
                  required_files=[], output_files=[], **kwargs):
+        self.name = name
+        self.submitter = submitter
+        self.appended_functions = []
+        self.required_files = []
+        self.arguments = kwargs
+        self.raw_function = function
+        self.output_files = output_files
 
         raise NotImplementedError('aiida interface not yet implemented, use '
                                   'JSON or Dill protocol instead')
@@ -798,6 +805,9 @@ class RemoteRunner(Runner, RemoteScript):
         dispatch = {'json': RemoteJSONFunction,
                     'dill': RemoteDillFunction,
                     'aiida': RemoteAiidaFunction}
+        if protocol not in dispatch:
+            raise ValueError('protocol must be one of',
+                             list(dispatch.keys()))
 
         cls = dispatch[protocol]
         if protocol == 'json':
@@ -807,6 +817,8 @@ class RemoteRunner(Runner, RemoteScript):
         self.protected_arguments = list(rfargs.keys())
         reargs = self._check_protected_arguments(options['arguments'])
         rfargs.update(reargs)
+        print('setup rfargs passed to runner:')
+        print(rfargs)
         return cls(**rfargs)
 
     def _check_protected_arguments(self, args):

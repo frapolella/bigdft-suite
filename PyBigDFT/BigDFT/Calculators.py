@@ -676,20 +676,29 @@ class DummyCalculator(Runner):
         # TODO(lbeal): separate from Runner?
         Runner.__init__(self, omp=str(omp), mpi_run=mpi_run,
                         dry_run=dry_run, skip=skip, verbose=verbose)
+        self.command = ('python dummy.py')
 
     def pre_processing(self):
         """generates run_args
         not needed for a dummy run"""
-
-        return {}
+        # anything returned from here is passed to process_run as args
+        outargs = self._global_options
+        outargs['test'] = True
+        outargs.update(self.run_options)
+        return outargs
 
     def process_run(self, **kwargs):
-
+        # print('process_run')
+        # print(kwargs)
+        kwargs['run'] = True
+        # again, returned object is passed to post_processing as args
         return kwargs
 
     def post_processing(self, **kwargs):
-
-        return None
+        """this is what actually gets returned from Run()"""
+        # print('post processing')
+        # print(kwargs)
+        return kwargs
 
 
 # Test the calculators
