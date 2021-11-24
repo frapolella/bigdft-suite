@@ -3,6 +3,7 @@ This module wraps the classes and functions you will need if you want to run
 PyBigDFT operations on a remote machine.
 """
 
+from BigDFT.AiidaCalculator import AiidaCalculator
 from BigDFT.Calculators import Runner
 from BigDFT.Datasets import Dataset
 
@@ -656,23 +657,67 @@ class RemoteJSONFunction(RemoteFunction):
                                   ' Use a RemoteScript to concatenate')
 
 
-class RemoteAiidaFunction(RemoteFunction):
+class RemoteAiidaFunction(AiidaCalculator):
     """Pass a function to a remote machine using the AiiDA infrastructure
 
     """
 
-    def __init__(self, submitter, name, function, extra_encoder_functions=[],
-                 required_files=[], output_files=[], **kwargs):
+    def __init__(self, name, **kwargs):
         self.name = name
-        self.submitter = submitter
-        self.appended_functions = []
-        self.required_files = []
-        self.arguments = kwargs
-        self.raw_function = function
-        self.output_files = output_files
+        self.remotely = False  # yes, but also no
+        self.resultfile = None
+        self.output_files = []
 
-        raise NotImplementedError('aiida interface not yet implemented, use '
-                                  'JSON or Dill protocol instead')
+        # convert kwargs into args used by AiidaCalculator
+        # TODO(lbeal): find a more elegant way of doing this
+        AiiDA_arg_translate = {'mpi_procs_per_machine':'NMPIVAR',
+                               'omp':'NOMPVAR'}
+        self.AiiDA_args = {'code':'bigdft@localhost'}
+        for a,k in AiiDA_arg_translate.items():
+            if k in kwargs:
+                self.AiiDA_args[a] = kwargs.get(k)
+
+    def setup(self, **kwargs):
+        """Create a remote Aiida Function by passing values to constructor"""
+        print('setup')
+        print(kwargs)
+        super().__init__(**self.AiiDA_args)
+        # a dict containing files to send is expected, return empty dict
+        return {}
+
+    def call(self, **kwargs):
+        """Usuall provides the command to execute the function.
+
+        In this case, calling is handled by AiiDA, so is just a placeholder.
+
+        Args:
+            kwargs: Dummy holder to accept keyword args.
+
+        Returns:
+            str: empty str, calling is handled by aiida
+        """
+
+        return ''
+
+    def pre_processing(self, **kwargs):
+        print('remoteaiida prepro')
+
+        return {}
+
+    def process_run(self, inp):
+        print('run_aiida_function')
+        print(inp)
+        self.run(input=inp)  # call the run method of the aiida calculator
+
+        return {'status': 'submitted'}
+
+    def post_processing(self, **kwargs):
+        print('remoteaiida postpro')
+
+        return {}
+
+    def fetch_result(self):
+        print('remoteaiida fetch')
 
 
 class RemoteScript(RemoteFunction):
@@ -772,21 +817,27 @@ class RemoteRunner(Runner, RemoteScript):
             which will be substituted in the string representation.
     """
 
-    def __init__(self, function, submitter='bash', name=None,
+    def __init__(self, function=None, submitter='bash', name=None,
                  url='localhost', skip=True, asynchronous=True, remote_dir='.',
                  ssh='ssh', rsync='rsync -auv', local_dir='/tmp',
                  script="#!/bin/bash\n", python='python', arguments={},
                  protocol='JSON', extra_encoder_functions=[],
                  required_files=[], output_files=[], **kwargs):
+        self.protocol = protocol.lower()  # remove case sensitivity
+        if function is None:  # function is always AiidaCalculator for aiida
+            if self.protocol != 'aiida':
+                raise ValueError('Function can only be '
+                                 'None for AiiDA based runs')
+            elif name is None:  # set name if none specified
+                name = 'AiiDA-calc'
         if name is None:
             name = function.__name__
-        protocol = protocol.lower()  # remove case sensitivity
         super().__init__(submitter=submitter, name=name, script=script,
                          result_file=name + '-script-result',
                          url=url, skip=skip, asynchronous=asynchronous,
                          remote_dir=remote_dir,
                          ssh=ssh, rsync=rsync, local_dir=local_dir,
-                         protocol=protocol, python=python,
+                         protocol=self.protocol, python=python,
                          extra_encoder_functions=extra_encoder_functions,
                          required_files=required_files, function=function,
                          arguments=arguments, output_files=output_files,
@@ -812,6 +863,11 @@ class RemoteRunner(Runner, RemoteScript):
         cls = dispatch[protocol]
         if protocol == 'json':
             rfargs.update(options['extra_encoder_functions'])
+        if protocol == 'aiida':
+            update = ['NMPIVAR','NOMPVAR']
+            for key in [k for k in update if k in options]:
+                print(f'passed key {key} to remote')
+                rfargs[key] = options[key]
 
         # all the keys of the instantiated class so far are protected.
         self.protected_arguments = list(rfargs.keys())
@@ -842,6 +898,10 @@ class RemoteRunner(Runner, RemoteScript):
         return {key: self.run_options[key] for key in opts}
 
     def process_run(self, files):
+        print('run',self.protocol)
+        if self.protocol == 'aiida':
+            inp = self.local_options.get('input', None)
+            return self.remote_function.process_run(inp)
         if self.run_options['skip']:
             if self.is_finished(remotely=False):
                 return {'status': 'finished_locally'}
