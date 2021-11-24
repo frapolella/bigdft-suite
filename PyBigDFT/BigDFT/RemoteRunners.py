@@ -670,10 +670,11 @@ class RemoteAiidaFunction(AiidaCalculator):
 
         # convert kwargs into args used by AiidaCalculator
         # TODO(lbeal): find a more elegant way of doing this
-        AiiDA_arg_translate = {'mpi_procs_per_machine':'NMPIVAR',
-                               'omp':'NOMPVAR'}
-        self.AiiDA_args = {'code':'bigdft@localhost'}
-        for a,k in AiiDA_arg_translate.items():
+        AiiDA_arg_translate = {'mpi_procs_per_machine': 'NMPIVAR',
+                               'omp': 'NOMPVAR',
+                               }
+        self.AiiDA_args = {'code': 'bigdft@localhost'}
+        for a, k in AiiDA_arg_translate.items():
             if k in kwargs:
                 self.AiiDA_args[a] = kwargs.get(k)
 
@@ -700,7 +701,7 @@ class RemoteAiidaFunction(AiidaCalculator):
         return ''
 
     def process_run(self, **kwargs):
-        inp = kwargs.get('input',None)
+        inp = kwargs.get('input', None)
 
         # because of name mangling this process_run takes priority over
         # the one in AiidaCalculator. Call that one instead if needed
@@ -864,7 +865,7 @@ class RemoteRunner(Runner, RemoteScript):
         if protocol == 'json':
             rfargs.update(options['extra_encoder_functions'])
         if protocol == 'aiida':
-            update = ['NMPIVAR','NOMPVAR']
+            update = ['NMPIVAR', 'NOMPVAR']
             for key in [k for k in update if k in options]:
                 print(f'passed key {key} to remote')
                 rfargs[key] = options[key]
@@ -898,7 +899,7 @@ class RemoteRunner(Runner, RemoteScript):
         return {key: self.run_options[key] for key in opts}
 
     def process_run(self, files):
-        print('run',self.protocol)
+        print('run', self.protocol)
         if self.protocol == 'aiida':
             return self.remote_function.process_run(**self.local_options)
         if self.run_options['skip']:
