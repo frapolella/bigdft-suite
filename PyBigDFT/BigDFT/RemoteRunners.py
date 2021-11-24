@@ -699,14 +699,14 @@ class RemoteAiidaFunction(AiidaCalculator):
 
         return ''
 
-    def pre_processing(self, **kwargs):
-        print('remoteaiida prepro')
+    def process_run(self, **kwargs):
+        inp = kwargs.get('input',None)
 
-        return {}
+        # because of name mangling this process_run takes priority over
+        # the one in AiidaCalculator. Call that one instead if needed
+        if inp is None:
+            return super().process_run(**kwargs)
 
-    def process_run(self, inp):
-        print('run_aiida_function')
-        print(inp)
         self.run(input=inp)  # call the run method of the aiida calculator
 
         return {'status': 'submitted'}
@@ -900,8 +900,7 @@ class RemoteRunner(Runner, RemoteScript):
     def process_run(self, files):
         print('run',self.protocol)
         if self.protocol == 'aiida':
-            inp = self.local_options.get('input', None)
-            return self.remote_function.process_run(inp)
+            return self.remote_function.process_run(**self.local_options)
         if self.run_options['skip']:
             if self.is_finished(remotely=False):
                 return {'status': 'finished_locally'}
