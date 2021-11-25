@@ -9,6 +9,7 @@ from BigDFT.Datasets import Dataset
 
 
 VERBOSE = True
+AIIDA_FLAG = ''
 
 
 def _bind_closure(f, **kwargs):
@@ -430,7 +431,12 @@ class RemoteFunction():
         Returns:
             The object returned by the original function
         """
-        if not self.is_finished(remotely=remotely):
+
+        if self.protocol == 'aiida':
+            # is_finished does not work for an aiida run
+            return self._read_results('')
+
+        elif not self.is_finished(remotely=remotely):
             raise ValueError("Calculation not completed yet")
 
         files = self.resultfiles
@@ -665,7 +671,7 @@ class RemoteAiidaFunction(AiidaCalculator):
     def __init__(self, name, **kwargs):
         self.name = name
         self.remotely = False  # yes, but also no
-        self.resultfile = None
+        self.resultfile = AIIDA_FLAG
         self.output_files = []
 
         # convert kwargs into args used by AiidaCalculator
@@ -687,7 +693,7 @@ class RemoteAiidaFunction(AiidaCalculator):
         return {}
 
     def call(self, **kwargs):
-        """Usuall provides the command to execute the function.
+        """Usually provides the command to execute the function.
 
         In this case, calling is handled by AiiDA, so is just a placeholder.
 
@@ -701,14 +707,14 @@ class RemoteAiidaFunction(AiidaCalculator):
         return ''
 
     def process_run(self, **kwargs):
-        inp = kwargs.get('input', None)
 
         # because of name mangling this process_run takes priority over
         # the one in AiidaCalculator. Call that one instead if needed
+        inp = kwargs.get('input', None)
         if inp is None:
             return super().process_run(**kwargs)
-
-        self.run(input=inp)  # call the run method of the aiida calculator
+        # call the run method of the aiida calculator
+        self._result = self.run(**kwargs)
 
         return {'status': 'submitted'}
 
@@ -717,8 +723,9 @@ class RemoteAiidaFunction(AiidaCalculator):
 
         return {}
 
-    def fetch_result(self):
-        print('remoteaiida fetch')
+    def _read_results(self):
+        # print('remoteaiida read results')
+        return self._result
 
 
 class RemoteScript(RemoteFunction):
@@ -762,6 +769,8 @@ class RemoteScript(RemoteFunction):
             self.script = self.script(**self.arguments)
 
     def _read_results(self, run_dir):
+        if self.protocol == 'aiida':  # dirty deferrence
+            return self.remote_function._read_results()
         from os.path import join
         with open(join(run_dir, self.resultfile), 'rb') as ifile:
             res = [line.decode('utf-8') for line in ifile.readlines()]
