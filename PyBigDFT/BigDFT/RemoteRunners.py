@@ -686,7 +686,7 @@ class RemoteAiidaFunction(AiidaCalculator):
 
     def setup(self, **kwargs):
         """Create a remote Aiida Function by passing values to constructor"""
-        print('setup')
+        print('remoteAiidaFunction setup')
         print(kwargs)
         super().__init__(**self.AiiDA_args)
         # a dict containing files to send is expected, return empty dict
@@ -707,21 +707,17 @@ class RemoteAiidaFunction(AiidaCalculator):
         return ''
 
     def process_run(self, **kwargs):
-
+        print('remoteAiidafn process_run, args',kwargs)
         # because of name mangling this process_run takes priority over
         # the one in AiidaCalculator. Call that one instead if needed
         inp = kwargs.get('input', None)
         if inp is None:
+            print('inp is None')
             return super().process_run(**kwargs)
         # call the run method of the aiida calculator
         self._result = self.run(**kwargs)
 
         return {'status': 'submitted'}
-
-    def post_processing(self, **kwargs):
-        print('remoteaiida postpro')
-
-        return {}
 
     def _read_results(self):
         # print('remoteaiida read results')
@@ -1017,6 +1013,7 @@ class RemoteDataset(Dataset):
         files_to_send = {}
         selection = []
         force = self.run_options['force']
+        print('remoteDataset prepro')
         for irun, (name, calc) in enumerate(zip(self.names, self.calculators)):
             # Check the database.
             do_it = True
