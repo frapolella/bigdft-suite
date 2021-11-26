@@ -707,7 +707,7 @@ class RemoteAiidaFunction(AiidaCalculator):
         return ''
 
     def process_run(self, **kwargs):
-        print('remoteAiidafn process_run, args',kwargs)
+        print('remoteAiidafn process_run, args', kwargs)
         # because of name mangling this process_run takes priority over
         # the one in AiidaCalculator. Call that one instead if needed
         inp = kwargs.get('input', None)
