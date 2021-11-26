@@ -10,6 +10,21 @@ multiple instances of the code.
 from BigDFT.Calculators import Runner
 
 
+def _is_WSL():
+    """Determine if we are running on WSL
+
+    ':' is an illegal character on windows filesystems,
+    determine if the current run is on a Windows Subsystem for Linux and alter
+    the file transfer accordingly
+
+    Returns:
+        bool: Whether we are running in a WSL environment or not
+    """
+
+    import os
+    return 'WSL' in os.uname().release
+
+
 def name_from_id(id):
     """Hash the id into a run name
     Construct the name of the run from the id dictionary
@@ -20,7 +35,8 @@ def name_from_id(id):
     Returns:
        str: name of the run associated to the dictionary ``id``
     """
-    return ','.join([':'.join([k, str(id[k])]) for k in sorted(id)])
+    jchar = '-' if _is_WSL() else ':'
+    return ','.join([jchar.join([k, str(id[k])]) for k in sorted(id)])
     # keys = list(id.keys())
     # keys.sort()
     # name = ''
