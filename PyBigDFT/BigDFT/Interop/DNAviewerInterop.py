@@ -240,6 +240,9 @@ class SequenceRecord():
     # total y buffer
     total_y_buffer = y_extra_buffer*level_height + y_lower_bound
 
+    lb = 0.52
+    rb = 1 - lb
+
     def height(self, ft):
         """Height of the axis for a given number of features. """
         return self.level_height*(ft+self.y_extra_buffer)
@@ -307,13 +310,19 @@ class SequenceRecord():
                 if base:
                     record.plot(ax=ax, plot_sequence=False,
                                 with_ruler=stride == 1,
-                                x_lim=(xlim[0]-0.52, xlim[1]-0.48),
+                                x_lim=(xlim[0]-self.lb, xlim[1]-self.rb),
                                 annotate_inline=False)
                 for ilevel, feats in enumerate(fts):
                     for gft in feats:
                         record.plot_feature(
                             ax, gft,
                             level=ilevel+level_offset)
+                        if iline > 0:
+                            continue
+                        ax.text(xlim[0]-2*self.lb,
+                                (ilevel+level_offset)*self.level_height,
+                                gft.label, ha="right", va="center",
+                                fontdict={'size': 11})
                 record.plot_sequence(
                     ax, location=location,
                     y_offset=(1-level_offset)/self.sequence_level_shrink)
@@ -322,13 +331,13 @@ class SequenceRecord():
                                          total_height/self.level_height - 1.5)
                 if stride == 1:
                     if base:
-                        ax.set_xlim((xlim[0]-0.52, xlim[1]-0.48))
+                        ax.set_xlim((xlim[0]-self.lb, xlim[1]-self.rb))
                     continue
                 ax1 = axsd[stride*line+1][iline]
                 ax1.get_shared_x_axes().join(ax1, ax)
                 plot_field_vals(self, ax1, location)
                 if base:
-                    ax1.set_xlim((xlim[0]-0.52, xlim[1]-0.48))
+                    ax1.set_xlim((xlim[0]-self.lb, xlim[1]-self.rb))
                     ax1.grid(True)
                 if iline > 0:
                     ax1.set_yticklabels([])

@@ -880,11 +880,12 @@ class BioSystem(System):
             [np.linalg.norm(d1) for d1 in self.fragment_dipoles])
         atomic_system = system_from_log(self.logfile,
                                         fragmentation='atomic')
-        rename_mapping = {'ATOM:'+str(i): i for i in range(len(atomic_system))}
+        rename_mapping = {'ATOM:'+str(i): str(i)
+                          for i in range(len(atomic_system))}
         self.atomic_system = atomic_system.rename_fragments(rename_mapping)
         lookup = self.compute_matching(
             [x[0] for x in self.atomic_system.values()])
-        self.atomic_lookup = {x: [z for z in y] for x, y in
+        self.atomic_lookup = {x: [str(z) for z in y] for x, y in
                               lookup.items()}
         self._cached_refragment = {}
 
@@ -2581,7 +2582,8 @@ class BioSystemPopulation(BioSystem):
                                     criteria=kwargs.get('color_by'))['errors']
         if field_vals is None:
             field_vals = self.fragment_values(
-                                 criteria=kwargs.get('color_by'))['field_vals']
+                                 criteria=kwargs.get('color_by'),
+                                 view=kwargs.get('view'))['field_vals']
         return super(BioSystemPopulation, self).fragment_scatterplot(
             field_vals=field_vals, errors=errors, colordict=colors, **kwargs)
 
