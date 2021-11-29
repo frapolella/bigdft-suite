@@ -434,6 +434,7 @@ class RemoteFunction():
 
         if self.protocol == 'aiida':
             # is_finished does not work for an aiida run
+            print('retrieving stored aiida run')
             return self._read_results('')
 
         elif not self.is_finished(remotely=remotely):
@@ -712,8 +713,13 @@ class RemoteAiidaFunction(AiidaCalculator):
             return super().process_run(**kwargs)
         # call the run method of the aiida calculator
         self._result = self.run(**kwargs)
+        print(self._result)
 
         return {'status': 'submitted'}
+
+    def post_processing(self, **kwargs):
+        print('ra postpro')
+        return {}
 
     def _read_results(self):
 
@@ -917,6 +923,12 @@ class RemoteRunner(Runner, RemoteScript):
         return {'status': 'submitted'}
 
     def post_processing(self, files, status):
+        print('rr post_processing')
+        # TODO(lbeal):
+        #  results are being stored, but not returned.
+        #  find way of differentiating between direct run and dataset run here
+        #  and return the results of each RemoteAiidaFunction._result
+        #  this only exists if run() returns ==> use for checking?
         if self.run_options['asynchronous']:
             if status == 'finished_locally':
                 print('Data are retrieved from local directory')
