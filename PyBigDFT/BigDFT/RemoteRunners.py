@@ -686,8 +686,6 @@ class RemoteAiidaFunction(AiidaCalculator):
 
     def setup(self, **kwargs):
         """Create a remote Aiida Function by passing values to constructor"""
-        print('remoteAiidaFunction setup')
-        print(kwargs)
         super().__init__(**self.AiiDA_args)
         # a dict containing files to send is expected, return empty dict
         return {}
@@ -707,12 +705,10 @@ class RemoteAiidaFunction(AiidaCalculator):
         return ''
 
     def process_run(self, **kwargs):
-        print('remoteAiidafn process_run, args', kwargs)
         # because of name mangling this process_run takes priority over
         # the one in AiidaCalculator. Call that one instead if needed
         inp = kwargs.get('input', None)
         if inp is None:
-            print('inp is None')
             return super().process_run(**kwargs)
         # call the run method of the aiida calculator
         self._result = self.run(**kwargs)
@@ -720,7 +716,7 @@ class RemoteAiidaFunction(AiidaCalculator):
         return {'status': 'submitted'}
 
     def _read_results(self):
-        # print('remoteaiida read results')
+
         return self._result
 
 
@@ -879,8 +875,6 @@ class RemoteRunner(Runner, RemoteScript):
         self.protected_arguments = list(rfargs.keys())
         reargs = self._check_protected_arguments(options['arguments'])
         rfargs.update(reargs)
-        print('setup rfargs passed to runner:')
-        print(rfargs)
         return cls(**rfargs)
 
     def _check_protected_arguments(self, args):
@@ -904,7 +898,7 @@ class RemoteRunner(Runner, RemoteScript):
         return {key: self.run_options[key] for key in opts}
 
     def process_run(self, files):
-        print('run', self.protocol)
+        # print('run', self.protocol)
         if self.protocol == 'aiida':
             return self.remote_function.process_run(**self.local_options)
         if self.run_options['skip']:
@@ -980,6 +974,10 @@ class RemoteDataset(Dataset):
         """
         from os.path import join
         # first fill the internal database
+        # 'inp' causes problems with aiida, must translate to 'input'
+        if 'inp' in kwargs['arguments']:
+            vals = kwargs['arguments'].pop('inp')
+            kwargs['arguments']['input'] = vals
         Dataset.append_run(self, id, Runner(), **kwargs)
         # then create the actual remote runner to be included
         inp = self.runs[-1]
@@ -1013,7 +1011,6 @@ class RemoteDataset(Dataset):
         files_to_send = {}
         selection = []
         force = self.run_options['force']
-        print('remoteDataset prepro')
         for irun, (name, calc) in enumerate(zip(self.names, self.calculators)):
             # Check the database.
             do_it = True
@@ -1039,7 +1036,8 @@ class RemoteDataset(Dataset):
         # and mark them as sent.
         for irun, calc in enumerate(self.calculators):
             remote_runner = self.calculators[irun]['calc']
-            if irun > 0:
+            # never if aiida run (aiida handles this), just mark as sent
+            if irun > 0 or remote_runner.protocol == 'aiida':
                 remote_runner.files_sent(True)
             remote_runner.send_files(files_to_send,
                                      url=get_local_run_info(irun, 'url'),

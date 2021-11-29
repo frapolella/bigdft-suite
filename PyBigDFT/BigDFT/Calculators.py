@@ -227,6 +227,11 @@ class Runner():
         from futile.Utils import dict_merge
         self._run_options(**kwargs)
         run_args = self.pre_processing()
+        # required to pass arguments into aiida constructor for metadata
+        # TODO(lbeal): check that this doesn't break functionality in json/dill
+        inp = kwargs.get('arguments', None)
+        if inp is not None:
+            self.local_options = inp
         run_results = self.process_run(**run_args)
         # safe_print('run_args',run_args,'run_results',run_results)
         dict_merge(dest=run_args, src=run_results)
