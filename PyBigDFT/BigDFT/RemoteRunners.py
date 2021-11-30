@@ -28,7 +28,7 @@ def _system(cmd, asynchronous=False):
     import subprocess
     from warnings import warn
     if VERBOSE:
-        print(repr(cmd))
+        print('executing command: ' + repr(cmd))
     # note the use of universal_newlines
     # in python3, this forces the output to plain text instead of binary.
     # this poorly named parameter was aliased as "text" in version 3.7
@@ -341,6 +341,7 @@ class RemoteFunction():
         """
         from subprocess import check_output, CalledProcessError
         from os.path import join, getmtime
+        print('checking for finished run')
 
         remotefile = self.resultfile
 
@@ -706,6 +707,11 @@ class RemoteAiidaFunction(AiidaCalculator):
         return ''
 
     def process_run(self, **kwargs):
+        # don't run if we don't have to
+        # TODO(lbeal): add an alternative "if run_options['skip']:"
+        if hasattr(self, '_result'):
+            return {'status': 'finished_remotely'}
+
         # because of name mangling this process_run takes priority over
         # the one in AiidaCalculator. Call that one instead if needed
         inp = kwargs.get('input', None)

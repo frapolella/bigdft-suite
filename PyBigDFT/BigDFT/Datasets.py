@@ -35,7 +35,7 @@ def name_from_id(id):
     Returns:
        str: name of the run associated to the dictionary ``id``
     """
-    jchar = '-' if _is_WSL() else ':'
+    jchar = '' if _is_WSL() else ':'
     return ','.join([jchar.join([k, str(id[k])]) for k in sorted(id)])
     # keys = list(id.keys())
     # keys.sort()
@@ -169,6 +169,7 @@ class Dataset(Runner):
         return {}
 
     def _run_the_calculations(self, selection=None):
+        print('run_the_calcs')
         from copy import deepcopy
         for c in self.calculators:
             calc = c['calc']
@@ -241,13 +242,8 @@ class Dataset(Runner):
            >>> # in this example
            >>> data=study.fetch_results(id={'cr': 3}, attribute='energy')
         """
-        # TODO(lbeal): check that this is behaving properly in more situations
         if id is None:
-
-            names = list(range(len(self.names)))
-            # select runs that don't have results files
-            selection_to_run = [irun for irun in names
-                                if irun not in self.results]
+            selection_to_run = list(range(len(self.names)))
             fetch_indices = selection_to_run
         else:
             names = names_from_id(id)
