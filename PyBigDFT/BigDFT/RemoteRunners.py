@@ -923,12 +923,8 @@ class RemoteRunner(Runner, RemoteScript):
         return {'status': 'submitted'}
 
     def post_processing(self, files, status):
-        print('rr post_processing')
-        # TODO(lbeal):
-        #  results are being stored, but not returned.
-        #  find way of differentiating between direct run and dataset run here
-        #  and return the results of each RemoteAiidaFunction._result
-        #  this only exists if run() returns ==> use for checking?
+        if self.protocol == 'aiida':
+            return self.remote_function._result
         if self.run_options['asynchronous']:
             if status == 'finished_locally':
                 print('Data are retrieved from local directory')

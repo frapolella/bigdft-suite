@@ -241,8 +241,13 @@ class Dataset(Runner):
            >>> # in this example
            >>> data=study.fetch_results(id={'cr': 3}, attribute='energy')
         """
+        # TODO(lbeal): check that this is behaving properly in more situations
         if id is None:
-            selection_to_run = list(range(len(self.names)))
+
+            names = list(range(len(self.names)))
+            # select runs that don't have results files
+            selection_to_run = [irun for irun in names
+                                if irun not in self.results]
             fetch_indices = selection_to_run
         else:
             names = names_from_id(id)
