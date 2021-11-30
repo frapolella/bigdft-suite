@@ -12,6 +12,23 @@ VERBOSE = True
 AIIDA_FLAG = ''
 
 
+def _find_in_ls(ls_return, target):
+    """Parse the output of a system 'ls', searching for a target file
+
+    ls_return: bytestring return from _system "ls" call in target folder
+    target: target file (path or filename)
+
+    Returns:
+        bool: presence of target file
+    """
+    import os
+    if '/' in target or r'\\' in target:
+        target = os.path.split(target)[-1]
+
+    files = ls_return.decode('utf-8').split('\n')
+    return target in files
+
+
 def _bind_closure(f, **kwargs):
     """
     Given a function and its named arguments, this routine binds that as
@@ -78,8 +95,7 @@ def _sync_backward(files, rsync, local, url):
             # strange. Probably treating the symptom, rather than the illness.
             if srcdir[-1] != '/':
                 srcdir += '/'
-            _system(rsync + ' ' + url + ":" + srcdir + "{" + basenames + '} ' +
-                    destdir)
+            _system(f"{rsync} {url}:{srcdir}{{{basenames}}} {destdir}")
 
 
 class RemoteFunction():
@@ -339,9 +355,9 @@ class RemoteFunction():
         Return:
             bool: True if ready, False otherwise.
         """
-        from subprocess import check_output, CalledProcessError
+        from subprocess import check_output
         from os.path import join, getmtime
-        print('checking for finished run')
+        print('Checking for finished run... ', end='')
 
         remotefile = self.resultfile
 
@@ -364,55 +380,65 @@ class RemoteFunction():
                     if self._is_finished_timeout >= timeout:
                         print('Remote run not found (have we run?)')
                         raise AttributeError(E)
-
+                print('No (No files found)')
                 return False
         else:
             # TODO(lbeal) Propogate timeout feature from remote to local?
             root = self.local_directory
 
         remotefile = join(root, remotefile)
-        try:
-            # check that a remote results file exists
-            # check_output will return a CalledProcessError
-            # in the event that none are present
-            if not remotely or self.no_ssh:
-                check_output(["ls", remotefile])
-            else:
-                check_output([ssh, self.url, "ls", remotefile])
-            # we have a results file, check modification times if we care about
-            # the _current_ run
-            if not anyfile:
-                runfile = join(root, self.runfile)
 
-                # need ssh
-                # can stat -c %Y {file} for unix time
+        # check that a remote results file exists
+        # check_output will return a CalledProcessError
+        # in the event that none are present
+        if not remotely or self.no_ssh:
+            print('locally... ', end='')
+            ret = check_output(["ls", root])
+        else:
+            print('remotely... ', end='')
+            ret = check_output([ssh, self.url, "ls", root])
 
-                # file modification times (unix) of results, and runner
-                if not remotely or self.no_ssh:
-                    res_mtime = getmtime(remotefile)
-                    run_mtime = getmtime(runfile)
-                else:
-                    # Get the modified time using stat. Returns bytes, so
-                    # may need to also check the encoding. Set to utf-8 for now
-                    res_mtime = check_output(['ssh', self.url, 'stat', '-c',
-                                              '%Y' , remotefile])  # noqa E203
-                    run_mtime = check_output(['ssh', self.url, 'stat', '-c',
-                                              '%Y' , runfile])  # noqa E203
-                    # Decode bytes
-                    res_mtime = int(res_mtime.decode('utf-8'))
-                    run_mtime = int(run_mtime.decode('utf-8'))
+        file_present = _find_in_ls(ret, remotefile)
 
-                # if the results file was modified after the current run file
-                # there is likely a run still in progress, so return false
-                if res_mtime < run_mtime:
-                    return False  # there's a file, but from before this run
-
-                return True  # res file, and from after the last run
-
-            return True  # file, and we care about any run
-
-        except CalledProcessError:
+        if not file_present:
+            print('No (No result file)')
             return False  # no file
+
+        # we have a results file, check modification times if we care about
+        # the _current_ run
+        if not anyfile:
+            runfile = join(root, self.runfile)
+
+            # need ssh
+            # can stat -c %Y {file} for unix time
+
+            # file modification times (unix) of results, and runner
+            if not remotely or self.no_ssh:
+                res_mtime = getmtime(remotefile)
+                run_mtime = getmtime(runfile)
+            else:
+                # Get the modified time using stat. Returns bytes, so
+                # may need to also check the encoding. Set to utf-8 for now
+                res_mtime = check_output(['ssh', self.url, 'stat', '-c',
+                                          '%Y' , remotefile])  # noqa E203
+                run_mtime = check_output(['ssh', self.url, 'stat', '-c',
+                                          '%Y' , runfile])  # noqa E203
+                # Decode bytes
+                res_mtime = int(res_mtime.decode('utf-8'))
+                run_mtime = int(run_mtime.decode('utf-8'))
+
+            # if the results file was modified after the current run file
+            # there is likely a run still in progress, so return false
+            if res_mtime < run_mtime:
+
+                print('No (Outdated resultsfile)')
+                return False  # there's a file, but from before this run
+
+            print('Yes (And recent run)')
+            return True  # res file, and from after the last run
+
+        print('Yes (Found a results file)')
+        return True  # file, and we care about any run
 
     def receive_files(self, files):
         if hasattr(self, 'files_have_been_received') and \
@@ -719,13 +745,8 @@ class RemoteAiidaFunction(AiidaCalculator):
             return super().process_run(**kwargs)
         # call the run method of the aiida calculator
         self._result = self.run(**kwargs)
-        print(self._result)
 
         return {'status': 'submitted'}
-
-    def post_processing(self, **kwargs):
-        print('ra postpro')
-        return {}
 
     def _read_results(self):
 
@@ -914,12 +935,14 @@ class RemoteRunner(Runner, RemoteScript):
         if self.protocol == 'aiida':
             return self.remote_function.process_run(**self.local_options)
         if self.run_options['skip']:
-            if self.is_finished(remotely=False):
+            # changed checks to ensure recent files 20211130
+            # TODO(lbeal) verify integrity
+            if self.is_finished(remotely=False, anyfile=False):
                 return {'status': 'finished_locally'}
         self.send_files(files, **self._get_opts(['url', 'rsync']))
         ssh = self.run_options['ssh']
         if self.run_options['skip']:
-            if self.is_finished(ssh=ssh):
+            if self.is_finished(ssh=ssh, anyfile=False):
                 return {'status': 'finished_remotely'}
         command = self.call(ssh=ssh)
         asynchronous = False
@@ -935,6 +958,8 @@ class RemoteRunner(Runner, RemoteScript):
             if status == 'finished_locally':
                 print('Data are retrieved from local directory')
                 return self.fetch_result(remotely=False)
+            elif status == 'finished_remotely':
+                return self.fetch_result(remotely=True)
         else:
             return self.fetch_result()
 

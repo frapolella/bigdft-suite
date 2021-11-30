@@ -169,7 +169,6 @@ class Dataset(Runner):
         return {}
 
     def _run_the_calculations(self, selection=None):
-        print('run_the_calcs')
         from copy import deepcopy
         for c in self.calculators:
             calc = c['calc']
