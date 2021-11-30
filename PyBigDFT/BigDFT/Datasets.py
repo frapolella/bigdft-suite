@@ -211,7 +211,7 @@ class Dataset(Runner):
         else:
             return self.results
 
-    def fetch_results(self, id=None, attribute=None, run_if_not_present=True):
+    def fetch_results(self, id=None, attribute=None, run_if_not_present=False):
         """Retrieve some attribute from some of the results.
 
         Selects out of the results the objects which have in their ``id``
