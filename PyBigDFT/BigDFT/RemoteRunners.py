@@ -987,6 +987,7 @@ class RemoteDataset(Dataset):
         Dataset.__init__(self, label=label, run_dir=run_dir, force=force,
                          **kwargs)
         self.database = RunsDatabase(database_file)
+        self.protocol = kwargs.get('protocol', None)
         # self.database_file = database_file
         # self.database = self._construct_database(self.database_file)
 
@@ -1014,7 +1015,7 @@ class RemoteDataset(Dataset):
         from os.path import join
         # first fill the internal database
         # 'inp' causes problems with aiida, must translate to 'input'
-        if 'inp' in kwargs['arguments']:
+        if 'inp' in kwargs['arguments'] and self.protocol == 'aiida':
             vals = kwargs['arguments'].pop('inp')
             kwargs['arguments']['input'] = vals
         Dataset.append_run(self, id, Runner(), **kwargs)
