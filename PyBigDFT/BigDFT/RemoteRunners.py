@@ -339,7 +339,7 @@ class RemoteFunction():
         return command
 
     def is_finished(self, remotely=True, ssh='ssh',
-                    anyfile=True, timeout=0):
+                    anyfile=True, timeout=0, verbose=True):
         """
         Check if the function has been executed.
         This is controlled by the presence of the resultfile of the
@@ -361,7 +361,8 @@ class RemoteFunction():
         """
         from subprocess import check_output
         from os.path import join, getmtime
-        print('Checking for finished run... ', end='')
+        if verbose:
+            print('Checking for finished run... ', end='')
 
         remotefile = self.resultfile
 
@@ -382,9 +383,11 @@ class RemoteFunction():
                     self._is_finished_timeout += 1
 
                     if self._is_finished_timeout >= timeout:
-                        print('Remote run not found (have we run?)')
+                        if verbose:
+                            print('Remote run not found (have we run?)')
                         raise AttributeError(E)
-                print('No (No files found)')
+                if verbose:
+                    print('No (No files found)')
                 return False
         else:
             # TODO(lbeal) Propogate timeout feature from remote to local?
@@ -396,16 +399,19 @@ class RemoteFunction():
         # check_output will return a CalledProcessError
         # in the event that none are present
         if not remotely or self.no_ssh:
-            print('locally... ', end='')
+            if verbose:
+                print('locally... ', end='')
             ret = check_output(["ls", root])
         else:
-            print('remotely... ', end='')
+            if verbose:
+                print('remotely... ', end='')
             ret = check_output([ssh, self.url, "ls", root])
 
         file_present = _find_in_ls(ret, remotefile)
 
         if not file_present:
-            print('No (No result file)')
+            if verbose:
+                print('No (No result file)')
             return False  # no file
 
         # we have a results file, check modification times if we care about
@@ -435,13 +441,18 @@ class RemoteFunction():
             # there is likely a run still in progress, so return false
             if res_mtime < run_mtime:
 
-                print('No (Outdated resultsfile)')
+                if verbose:
+                    print('No (Outdated resultsfile)')
                 return False  # there's a file, but from before this run
 
-            print('Yes (And recent run)')
+            if verbose:
+                print('Yes (And recent run)')
+            self.status = 'Finished'
             return True  # res file, and from after the last run
 
-        print('Yes (Found a results file)')
+        if verbose:
+            print('Yes (Found a results file)')
+        self.status = 'Finished'
         return True  # file, and we care about any run
 
     def receive_files(self, files):
@@ -887,6 +898,7 @@ class RemoteRunner(Runner, RemoteScript):
         self.remote_function = self._create_remote_function(
             name, self._global_options)
         self.append_function(self.remote_function)
+        self.status = 'Init'
 
     def _create_remote_function(self, name, options):
         rfargs = {'submitter': options['python'],
@@ -957,6 +969,7 @@ class RemoteRunner(Runner, RemoteScript):
         if self.run_options['asynchronous'] and self.no_ssh:
             asynchronous = True  # command += ' &'
         _system(command, asynchronous=asynchronous)
+        self.status = 'submitted'
         return {'status': 'submitted'}
 
     def post_processing(self, files, status):
@@ -1106,6 +1119,14 @@ class RemoteDataset(Dataset):
                 continue
             self.database.register(name)  # self._register_database(name)
         return {}
+
+    def is_finished(self, anyfile=True):
+        """call is_finished on each run and assess state"""
+
+        fin = [run['calc'].is_finished(anyfile=anyfile, verbose=False) for
+               run in self.calculators]
+
+        return all(fin)
 
     # def _check_database(self, name):
     #     return name in self.database
