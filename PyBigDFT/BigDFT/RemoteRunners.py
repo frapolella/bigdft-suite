@@ -3,13 +3,17 @@ This module wraps the classes and functions you will need if you want to run
 PyBigDFT operations on a remote machine.
 """
 
-from BigDFT.AiidaCalculator import AiidaCalculator
+try:
+    from BigDFT.AiidaCalculator import AiidaCalculator
+    AIIDA_FLAG = True
+except ModuleNotFoundError:
+    AIIDA_FLAG = False
+
 from BigDFT.Calculators import Runner
 from BigDFT.Datasets import Dataset
 
 
 VERBOSE = True
-AIIDA_FLAG = ''
 
 
 def _find_in_ls(ls_return, target):
@@ -691,66 +695,69 @@ class RemoteJSONFunction(RemoteFunction):
                                   ' Use a RemoteScript to concatenate')
 
 
-class RemoteAiidaFunction(AiidaCalculator):
-    """Pass a function to a remote machine using the AiiDA infrastructure
+if AIIDA_FLAG:
+    class RemoteAiidaFunction(AiidaCalculator):
+        """Pass a function to a remote machine using the AiiDA infrastructure
 
-    """
-
-    def __init__(self, name, **kwargs):
-        self.name = name
-        self.remotely = False  # yes, but also no
-        self.resultfile = AIIDA_FLAG
-        self.output_files = []
-
-        # convert kwargs into args used by AiidaCalculator
-        # TODO(lbeal): find a more elegant way of doing this
-        AiiDA_arg_translate = {'mpi_procs_per_machine': 'NMPIVAR',
-                               'omp': 'NOMPVAR',
-                               }
-        self.AiiDA_args = {'code': 'bigdft@localhost'}
-        for a, k in AiiDA_arg_translate.items():
-            if k in kwargs:
-                self.AiiDA_args[a] = kwargs.get(k)
-
-    def setup(self, **kwargs):
-        """Create a remote Aiida Function by passing values to constructor"""
-        super().__init__(**self.AiiDA_args)
-        # a dict containing files to send is expected, return empty dict
-        return {}
-
-    def call(self, **kwargs):
-        """Usually provides the command to execute the function.
-
-        In this case, calling is handled by AiiDA, so is just a placeholder.
-
-        Args:
-            kwargs: Dummy holder to accept keyword args.
-
-        Returns:
-            str: empty str, calling is handled by aiida
         """
 
-        return ''
+        def __init__(self, name, **kwargs):
+            self.name = name
+            self.remotely = False  # yes, but also no
+            self.resultfile = AIIDA_FLAG
+            self.output_files = []
 
-    def process_run(self, **kwargs):
-        # don't run if we don't have to
-        # TODO(lbeal): add an alternative "if run_options['skip']:"
-        if hasattr(self, '_result'):
-            return {'status': 'finished_remotely'}
+            # convert kwargs into args used by AiidaCalculator
+            # TODO(lbeal): find a more elegant way of doing this
+            AiiDA_arg_translate = {'mpi_procs_per_machine': 'NMPIVAR',
+                                   'omp': 'NOMPVAR',
+                                   }
+            self.AiiDA_args = {'code': 'bigdft@localhost'}
+            for a, k in AiiDA_arg_translate.items():
+                if k in kwargs:
+                    self.AiiDA_args[a] = kwargs.get(k)
 
-        # because of name mangling this process_run takes priority over
-        # the one in AiidaCalculator. Call that one instead if needed
-        inp = kwargs.get('input', None)
-        if inp is None:
-            return super().process_run(**kwargs)
-        # call the run method of the aiida calculator
-        self._result = self.run(**kwargs)
+        def setup(self, **kwargs):
+            """Create a remote Aiida Function by passing values to constructor
+            """
+            super().__init__(**self.AiiDA_args)
+            # a dict containing files to send is expected, return empty dict
+            return {}
 
-        return {'status': 'submitted'}
+        def call(self, **kwargs):
+            """Usually provides the command to execute the function.
 
-    def _read_results(self):
+            In this case, calling is handled by AiiDA,
+            so is just a placeholder.
 
-        return self._result
+            Args:
+                kwargs: Dummy holder to accept keyword args.
+
+            Returns:
+                str: empty str, calling is handled by aiida
+            """
+
+            return ''
+
+        def process_run(self, **kwargs):
+            # don't run if we don't have to
+            # TODO(lbeal): add an alternative "if run_options['skip']:"
+            if hasattr(self, '_result'):
+                return {'status': 'finished_remotely'}
+
+            # because of name mangling this process_run takes priority over
+            # the one in AiidaCalculator. Call that one instead if needed
+            inp = kwargs.get('input', None)
+            if inp is None:
+                return super().process_run(**kwargs)
+            # call the run method of the aiida calculator
+            self._result = self.run(**kwargs)
+
+            return {'status': 'submitted'}
+
+        def _read_results(self):
+
+            return self._result
 
 
 class RemoteScript(RemoteFunction):
@@ -889,8 +896,9 @@ class RemoteRunner(Runner, RemoteScript):
         protocol = options['protocol']
 
         dispatch = {'json': RemoteJSONFunction,
-                    'dill': RemoteDillFunction,
-                    'aiida': RemoteAiidaFunction}
+                    'dill': RemoteDillFunction}
+        if AIIDA_FLAG:  # if aiida is in the env, add it to the dispatch table
+            dispatch['aiida'] = RemoteAiidaFunction
         if protocol not in dispatch:
             raise ValueError('protocol must be one of',
                              list(dispatch.keys()))
