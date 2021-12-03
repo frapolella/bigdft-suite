@@ -881,7 +881,7 @@ class RemoteRunner(Runner, RemoteScript):
             if self.protocol != 'aiida':
                 raise ValueError('Function can only be '
                                  'None for AiiDA based runs')
-            elif name is None:  # set name if none specified
+            if name is None:  # set name if none specified
                 name = 'AiiDA-calc'
         if name is None:
             name = function.__name__
@@ -957,12 +957,13 @@ class RemoteRunner(Runner, RemoteScript):
         if self.run_options['skip']:
             # changed checks to ensure recent files 20211130
             # TODO(lbeal) verify integrity
-            if self.is_finished(remotely=False, anyfile=False):
+            # decreased base verbosity
+            if self.is_finished(remotely=False, anyfile=False, verbose=False):
                 return {'status': 'finished_locally'}
         self.send_files(files, **self._get_opts(['url', 'rsync']))
         ssh = self.run_options['ssh']
         if self.run_options['skip']:
-            if self.is_finished(ssh=ssh, anyfile=False):
+            if self.is_finished(ssh=ssh, anyfile=False, verbose=False):
                 return {'status': 'finished_remotely'}
         command = self.call(ssh=ssh)
         asynchronous = False
@@ -1048,6 +1049,9 @@ class RemoteDataset(Dataset):
         else:
             basedir = self.get_global_option('run_dir')
         inp['local_dir'] = basedir
+        # for some reason a prior RemoteRunner.run() can add it's own output
+        # file here. Force it to be empty.
+        inp['output_files'] = []
         name = self.names[-1]
         # the arguments have to be substituted before the run call
         if remote_runner is not None:
