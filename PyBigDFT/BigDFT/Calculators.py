@@ -232,7 +232,7 @@ class Runner():
         # TODO(lbeal): check that this doesn't break functionality in json/dill
         inp = kwargs.get('arguments', None)
         if inp is not None:
-            self.local_options = inp
+            self.local_options.update(inp)
         run_results = self.process_run(**run_args)
         # safe_print('run_args',run_args,'run_results',run_results)
         dict_merge(dest=run_args, src=run_results)
