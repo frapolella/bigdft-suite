@@ -343,8 +343,8 @@ class Logfile():
         member = kwargs.get("member")
         label = kwargs.get("label")
         dictionary = kwargs.get("dictionary")
-        if arch is not None:
-            self.archive_path
+        # if arch is not None:
+        #     self.archive_path
         if arch:
             # An archive is detected
             import tarfile
@@ -453,6 +453,7 @@ class Logfile():
             #: Number of k-points, present only if meaningful
             self.nkpt = len(self.kpts)
             if hasattr(self, 'evals'):
+                # self.occupation_numbers =
                 self.evals = self._get_bz(self.evals, self.kpts)
             if hasattr(self, 'forces') and hasattr(self, 'astruct'):
                 self.astruct.update({'forces': self.forces})

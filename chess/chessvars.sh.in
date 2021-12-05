@@ -1,11 +1,11 @@
 echo "While sourcing this script the following environment variable will be set:"
 prefix=@prefix@
 exec_prefix=@exec_prefix@
-sourcefiles="@bindir@/futile_environment.sh" "@bindir@/chess_environment.sh" 
+sourcefiles="@bindir@/futile_environment.sh" "@bindir@/chess_environment.sh"
 for file in $sourcefiles
 do
-sh $file
-eval `sh $file`
+SHELL=$SHELL sh $file
+eval `SHELL=$SHELL sh $file`
 done
 $(return >/dev/null 2>&1)
 if [ "$?" -eq "0" ]

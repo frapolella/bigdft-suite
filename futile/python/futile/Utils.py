@@ -195,13 +195,21 @@ def fill_dictionary_in_parallel(nthreads, keys, func, **kwargs):
     Returns:
         dict: the key-> obj dictionary with the obj the return value of func
     """
+    global __rerefunc  # hopefully this name will never be employed
     from multiprocessing import Pool
     import time
     from functools import partial
     refunc = partial(func, **kwargs)
+
+    def __rerefunc(x):
+        return refunc(x)
+
+    if nthreads == 1:
+        return {k: __rerefunc(k) for k in keys}
+
     p = Pool(nthreads)
     start = time.time()
-    res = p.map(refunc, keys)
+    res = p.map(__rerefunc, keys)
     p.close()
     p.join()
     end = time.time()
@@ -309,8 +317,8 @@ def unique_filename(prefix):
     Returns:
         str: filename
     """
-    from uuid import uuid1
-    unique_id = str(uuid1().hex)
+    from uuid import uuid4
+    unique_id = str(uuid4().hex)
     return prefix + unique_id
 
 
@@ -755,21 +763,22 @@ def ensure_dir(file_path):
 
     Returns:
        bool: True if the directory needed to be created,
-           False if it existed already
+           False if it existed already or if an error happened during the
+           creation.
     """
-    import os
-    directory = file_path
-    created = False
-    if not os.path.exists(directory):
-        os.makedirs(directory)
+    from os import mkdir
+    try:
+        mkdir(file_path)
         created = True
+    except FileExistsError:
+        created = False
     return created
 
 
 if __name__ == '__main__':
     import os
 
-    #Tests of the find_files function
+    # Tests of the find_files function
     #
     print("Test finding all python files in this directory")
     print(find_files("*py"))
@@ -794,11 +803,11 @@ if __name__ == '__main__':
     fname = 'file.tar.gz'
     if fname in os.popen('ls'):
         os.system('rm '+fname)
-    #os.system('rm '+fname)
+    # os.system('rm '+fname)
     try:
         find_files('*py', archive=fname)
     except Exception as e:
-        #print(dir(e))
+        # print(dir(e))
         print('This raised the following Exception:')
         print(e)
     print()
@@ -825,11 +834,12 @@ def create_tarball(filename, files, objects={}):
            If it is a set, the file will preserve its name in the archive
         objects(dict): dictionary '{arcname: buffer}' of the buffers that
            will have to be serialized in the `arcname` position
-           the buffers are given as `class::StringIO.StringIO` instance,
+           the buffers are given as `class::io.BytesIO` instance,
            following specification of the `func:serialize_objects` function.
     """
     import tarfile
     from os.path import splitext
+    from time import time
     extension = splitext(filename)[-1].lstrip('.')
     arch = tarfile.open(filename, mode='w:'+extension)
     isdict = isinstance(files, dict)
@@ -849,7 +859,9 @@ def create_tarball(filename, files, objects={}):
     for arcname, string in objects.items():
         tarinfo = tarfile.TarInfo(arcname)
         tarinfo.size = len(string.getvalue())
+        tarinfo.mtime = time()
         arch.addfile(tarinfo=tarinfo, fileobj=string)
+        string.seek(0)  # restore the position for subsequent usage
     arch.close()
 
 
@@ -896,7 +908,7 @@ def serialize_objects(objects, extra_encoder_functions=[]):
     import json
 
     class CustomEncoder(json.JSONEncoder):
-        """ Special json encoder for numpy types and System"""
+        """ Special json encoder for numpy types, customizable"""
         def default(self, obj):
             import numpy as np
             if isinstance(obj, (np.int_, np.intc, np.intp, np.int8,

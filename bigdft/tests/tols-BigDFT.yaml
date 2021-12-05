@@ -2808,7 +2808,7 @@ C2-chain_wire:
   Residues per orbital: 4.3e-09
   Total electronic charge: 2.4e-11
   EKS: 3.2e-11
-  PV (Ha): 3.44e-11
+  PV (Ha): 3.5e-11
 
 C2-chain_periodic:
   DIIS weights: 1.1e-06
@@ -2821,7 +2821,7 @@ C2-chain_periodic:
   Residues per orbital: 4.3e-09
   Total electronic charge: 2.4e-11
   EKS: 3.2e-11
-  PV (Ha): 3.44e-11
+  PV (Ha): 3.5e-11
 
 counterions:
   EH: 1.1e-10
@@ -3318,3 +3318,8 @@ PSPIO_Li:
   Average noise forces: 2.e-5
   norm(P): 3.e-6
   Spreads of the electronic density (AU): 0.07
+
+Si:
+  Keys to ignore:
+    - pexsi
+  Energy (Hartree): 2.e-11

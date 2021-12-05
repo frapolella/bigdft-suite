@@ -55,12 +55,15 @@ class System(MutableMapping):
 
         other (System): the fragment to compare with
         """
-        ok = True
-        for fr1 in self:
-            ok = ok and self[fr1] == other[fr1]
-            if not ok:
-                break
-        return ok
+        try:
+            if set(list(self)) != set(list(other)):
+                return False
+            for fragid in self:
+                if self[fragid] != other[fragid]:
+                    return False
+        except TypeError:
+            return False
+        return True
 
     @property
     def centroid(self):
@@ -210,21 +213,27 @@ class System(MutableMapping):
         :class:`~BigDFT.Calculators.SystemCalculator` class instance.
 
         Args:
-           units (str): The units of the file. May be "angstroem" or "bohr".
+           units (str): The units of the file.
         """
+        from BigDFT.Atoms import IsReduced
         pos = []
         for fragid, frag in self.items():
             for at in frag:
-                atdict = {at.sym: at.get_position(units)}
+                atdict = {at.sym: at.get_position(units, self.cell)}
                 atdict["frag"] = list(GetFragTuple(fragid))
                 if frag.frozen:
                     atdict["Frozen"] = frag.frozen
                 pos.append(atdict)
 
         result = {}
-        result["units"] = units
         result["positions"] = pos
-        result["cell"] = self.cell.get_posinp(units)
+        if IsReduced(units):
+            result["units"] = "angstroem"
+            result["cell"] = self.cell.get_posinp("angstroem")
+            result["properties"] = {"reduced": "yes"}
+        else:
+            result["units"] = units
+            result["cell"] = self.cell.get_posinp(units)
 
         return result
 
@@ -302,6 +311,32 @@ class System(MutableMapping):
         sl = fragment_slicing_from_system_dataframe(df)
         check_slicing(self, sl)
         return sl
+
+    def distances_from_target(self, target):
+        """
+        Provide the dictionary of the distances from a target.
+
+        Args:
+            target (list): list of the fragments identifying the target.
+
+        Returns:
+            dict: dictionary of the minimum distance from the target per frag.
+                Returns 0 if the fragment belongs to the target.
+        """
+        # from numpy import nan
+        sl = self.dataframe_slicing()
+        target_slicing = atom_slicing(sl, target)
+        dist = self.PointParticles.R[target_slicing]
+        alldist = {}
+        for frag in self:
+            if frag in target:
+                val = 0.0
+            else:
+                frag_slicing = atom_slicing(sl, [frag])
+                dist_restricted = dist[:, frag_slicing]
+                val = min(dist_restricted.flatten())
+            alldist[frag] = val
+        return alldist
 
     @property
     def PointParticles(self):
@@ -417,7 +452,7 @@ class System(MutableMapping):
                 if idx >= 0:
                     at.set_force(list(forces[idx].values())[0])
 
-    def compute_matching(self, atlist, shift=None, check_matching=True):
+    def compute_matching(self, atlist, check_matching=True):
         """
         Frequently we are passed a list of atom like objects from which we
         need to extract data and assign it to a system. However, a system
@@ -427,8 +462,6 @@ class System(MutableMapping):
 
         Args:
           atlist (list): a list of atom like objects.
-          shift (list): if the positions in atlist are shifted by some constant
-            vector you can specify that here.
           check_matching (bool): if set to True, this will raise an error
             if we can't match all of the atoms in the system.
 
@@ -441,10 +474,28 @@ class System(MutableMapping):
         from scipy.spatial import KDTree
 
         # Convert everything to pure positions to avoid overhead.
-        poslist = [array(Atom(x).get_position("bohr", cell=self.cell))
-                   for x in atlist]
-        if shift is not None:
-            poslist = [x - array(shift) for x in poslist]
+        lookup = []
+        poslist = []
+        for i, x in enumerate(atlist):
+            lookup.append(i)
+            pos = array(Atom(x).get_position("bohr", cell=self.cell))
+            poslist.append(pos)
+            if self.cell[0, 0] != float("inf"):
+                poslist.append([pos[0] + self.cell[0, 0], pos[1], pos[2]])
+                lookup.append(i)
+                poslist.append([pos[0] - self.cell[0, 0], pos[1], pos[2]])
+                lookup.append(i)
+            if self.cell[1, 1] != float("inf"):
+                poslist.append([pos[0], pos[1] + self.cell[1, 1], pos[2]])
+                lookup.append(i)
+                poslist.append([pos[0], pos[1] - self.cell[1, 1], pos[2]])
+                lookup.append(i)
+            if self.cell[2, 2] != float("inf"):
+                poslist.append([pos[0], pos[1], pos[2] + self.cell[2, 2]])
+                lookup.append(i)
+                poslist.append([pos[0], pos[1], pos[2] - self.cell[2, 2]])
+                lookup.append(i)
+
         tree = KDTree(poslist)
 
         # Seach for the mapping values
@@ -456,7 +507,7 @@ class System(MutableMapping):
                 ndist, nearest = tree.query(atpos)
                 if check_matching and ndist > 0.01:
                     raise ValueError("Unable to match atom" + str(dict(at)))
-                mapping[fragid].append(nearest)
+                mapping[fragid].append(lookup[nearest])
 
         return mapping
 
@@ -492,7 +543,7 @@ class System(MutableMapping):
         dist = self.PointParticles.R
         try:
             forces = {k: v.get_net_force() for k, v in self.items()}
-        except Exception as e:
+        except Exception:
             forces = None
         res.update(examine_system_dataframe(self.df, dist, view,
                                             fragment_forces=forces))
@@ -596,6 +647,34 @@ class System(MutableMapping):
                 i += 1
 
 
+def lineup_system(sys):
+    """
+    Align the principal axis of inertia of a system along the
+    coordinate axis. Also shift the system such as its centroid is zero.
+
+    Args:
+      (BigDFT.Systems.System): the system to transform.
+
+    Returns:
+      (BigDFT.Systems.System): the transformed system.
+    """
+    from BigDFT.Fragments import lineup_fragment, RotoTranslation
+    from copy import deepcopy
+
+    # Lineup the whole system as if it were one big fragment.
+    frag = sum(sys.values())
+    new_frag = lineup_fragment(frag)
+
+    # Extract the rototranslation.
+    rt = RotoTranslation(frag, new_frag)
+
+    # Apply it to each item in the system.
+    new_sys = deepcopy(sys)
+    for fragid, frag in sys.items():
+        new_sys[fragid] = rt.dot(frag)
+    return new_sys
+
+
 class Lattice():
     """
     Defines the fundamental objects to deal with periodic systems
@@ -641,7 +720,7 @@ def fragment_slicing_from_system_dataframe(df):
         df (Dataframe): the system dataframe
 
     Returns:
-        dict: dictionary of the slicing obtained in form of  [start,end] list
+        dict: dictionary of the slicing obtained in form of [start,end] list
     """
     current = df['frag'][0]
     slicing = {current: [0]}
@@ -660,6 +739,14 @@ def check_slicing(system, slicing):
     """
     for frag, ss in slicing.items():
         assert len(system[frag]) == (ss[1]-ss[0])
+
+
+def atom_slicing(sl, fragments):
+    """Slicing of the atoms of the provided fragment list."""
+    fsl = []
+    for frag in fragments:
+        fsl += list(range(*sl[frag]))
+    return fsl
 
 
 def point_particle_objects(df):
@@ -805,6 +892,16 @@ def validate_dataframe_representation(sys, df):
                 delta = rxyz - coords
             assert np.linalg.norm(delta) <= 1.e-3, 'Atoms are not equivalent'
     df.update(DataFrame(all_coords, columns=keys))
+
+
+def distance_matrix(sys, ref):
+    """Calculate a distance descriptor between a system and a reference."""
+    from BigDFT.PointParticles import PointParticles as PP
+    from scipy.spatial import distance as d
+    df = sys.to_dataframe(order=list(ref))
+    pp = PP(**point_particle_objects(df))
+    compactform = d.pdist(pp.X)
+    return compactform
 
 
 class FragmentView():
@@ -986,6 +1083,7 @@ def system_from_df(df):
     from BigDFT.Atoms import Atom
     dft = df.transpose()
     sys = System()
+    sys._df = df
     for at in dft:
         atdict = dft[at].to_dict()
         frag = atdict.pop('frag')

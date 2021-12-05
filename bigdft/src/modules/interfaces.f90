@@ -165,17 +165,16 @@ module module_interfaces
 
      !starting point for the communication routine of the density
       interface
-        subroutine communicate_density(dpbox,nspin,rhodsc,rho_p,rho,keep_rhop)
+        subroutine communicate_density(dpbox,rhodsc,rho_p,rho,keep_rhop)
         use module_defs, only: gp,dp,wp
       use module_dpbox
       use module_types
       implicit none
       logical, intent(in) :: keep_rhop !< preserves the total density in the rho_p array
-      integer, intent(in) :: nspin
       type(rho_descriptors),intent(in) :: rhodsc
       type(denspot_distribution), intent(in) :: dpbox
       real(dp), dimension(:,:), pointer :: rho_p !< partial density in orbital distribution scheme
-      real(dp), dimension(max(dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%n3d,1),nspin), intent(out) :: rho
+      real(dp), dimension(max(dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%n3d,1),dpbox%nrhodim), intent(out) :: rho
         END SUBROUTINE communicate_density
       end interface
 
@@ -1071,14 +1070,15 @@ module module_interfaces
        end interface
 
         interface
-          subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb,rxyz,&
-               ref_frags,input_frag,frag_calc,kernel_restart,max_nbasis_env,frag_env_mapping,orblist)
+          subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,&
+               iformat,imatformat,at,tmb,rxyz,ref_frags,input_frag,frag_calc,&
+               kernel_restart,max_nbasis_env,frag_env_mapping,orblist)
           use module_defs, only: gp,dp,wp
           use module_types
           use module_fragments
           implicit none
           integer, intent(in) :: iproc, nproc
-          integer, intent(in) :: iformat
+          integer, intent(in) :: iformat, imatformat
           type(atoms_data), intent(in) :: at
           type(DFT_wavefunction), intent(inout) :: tmb
           real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz

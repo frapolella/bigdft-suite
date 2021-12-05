@@ -20,9 +20,11 @@
   <repository type="tarball" name="openbabel" href="https://github.com/openbabel/openbabel/archive/"/>
   <repository type="tarball" name="eigen3" href="https://gitlab.com/libeigen/eigen/-/archive/"/>
   <repository type="tarball" name="rdkit" href="https://github.com/rdkit/rdkit/archive/"/>
-  <repository type="tarball" name="boost" href="https://dl.bintray.com/boostorg/release/1.72.0/source/"/>
+  <repository type="tarball" name="boost" href="https://boostorg.jfrog.io/artifactory/main/release/1.72.0/source/"/>
   <repository type="tarball" name="biopython" href="http://biopython.org/DIST/"/>
+  <repository type="tarball" name="dnaviewer" href="https://github.com/Edinburgh-Genome-Foundry/DnaFeaturesViewer/archive/refs/tags/"/>
   <repository type="tarball" name="ase" href="https://pypi.org/packages/source/a/ase/"/>
+  <repository type="tarball" name="dill" href="https://github.com/uqfoundation/dill/releases/download/dill-0.3.3/"/>
   <repository type="tarball" name="mpi4py" href="https://bitbucket.org/mpi4py/mpi4py/downloads/mpi4py-3.0.3.tar.gz"/>
   <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/>
   <repository type="git" name="openmm" href="https://github.com/openmm/" />
@@ -51,6 +53,7 @@
   <repository type="tarball" name="simtk" href="./openmm/python/"/>
   <repository type="tarball" name="pyfutile" href="./futile/python/"/>
   <repository type="git" name="spfft" href="https://github.com/eth-cscs/"/>
+  <repository type="git" name="spla" href="https://github.com/eth-cscs/"/>
   <repository type="tarball" name="fftw" href="http://www.fftw.org/"/>
 
   <include href="gnome.modules"/>
@@ -75,7 +78,6 @@
       <dep package="libglu1-mesa-dev"/>
       <if condition-set="python">
         <dep package="pygobject"/>
-        <dep package="gobject-introspection"/>
       </if>
     </dependencies>
   </autotools>
@@ -177,18 +179,21 @@
     <dependencies>
       <if condition-unset="no_upstream">
          <dep package="libyaml"/>
-         <if condition-set="testing">
-           <dep package="PyYAML"/>
-         </if>
-      <if condition-set="python">
-        <dep package="pygobject"/>
-        <dep package="gobject-introspection"/>
-      </if>
-      <if condition-set="simulation">
+         <dep package="PyYAML"/>
+       </if>
+    <if condition-set="simulation">
+      <if condition-unset="no_upstream">
         <dep package="simgrid-dev"/>
+       </if>
+    </if>
+    <if condition-set="python">
+      <if condition-unset="no_upstream">
+      <dep package="pygobject"/>
       </if>
-      <if condition-set="devdoc">
-        <dep package="sphinx-fortran"/>
+    </if>
+    <if condition-set="devdoc">
+      <if condition-unset="no_upstream">
+      <dep package="sphinx-fortran"/>
       </if>
     </if>
     </dependencies>
@@ -234,16 +239,26 @@
     <dependencies>
       <dep package="futile"/>
       <dep package="atlab"/>
-      <if condition-set="ntpoly">
-        <if condition-unset="no_upstream">
+      <if condition-unset="no_upstream">
           <dep package="ntpoly"/>
-        </if>
       </if>
     </dependencies>
     <if condition-set="ntpoly">
       <autogenargs value="--enable-ntpoly"/>
     </if>
   </autotools>
+
+  <metamodule id="bigdft-core">
+    <dependencies>
+      <dep package="futile"/>
+      <dep package="atlab"/>
+      <dep package="chess"/>
+      <dep package="psolver"/>
+      <dep package="libABINIT"/>
+      <dep package="bigdft"/>
+    </dependencies>
+  </metamodule>
+
 
   <autotools id="bigdft" autogen-sh="autoreconf">
     <!--<branch repo="bigdft" module="bigdft" version="1.7.5"/>-->
@@ -258,18 +273,19 @@
       </if>
       <dep package="psolver"/>
       <dep package="libABINIT"/>
-      <if condition-set="testing">
-        <dep package="PyBigDFT"/>
-      </if>
+      <dep package="PyBigDFT"/>
       <if condition-set="vsim">
         <if condition-unset="no_upstream">
           <dep package="v_sim-dev"/>
         </if>
       </if>
+      <if condition-set="sirius">
+        <if condition-unset="no_upstream">
+          <dep package="sirius"/>
+        </if>
+      </if>
     </dependencies>
-    <if condition-set="ntpoly">
-      <autogenargs value="--enable-ntpoly"/>
-    </if>
+    <autogenargs value="--enable-ntpoly"/>
   </autotools>
 
   <autotools id="spred" autogen-sh="autoreconf">
@@ -367,7 +383,13 @@
       <dep package="fftw"/>
     </dependencies>
   </cmake>
-<cmake id="openmm" use-ninja="no" supports-non-srcdir-builds='no' force-non-srcdir-builds='no'>
+
+  <cmake id="spla" use-ninja="no">
+    <branch repo="spla"  module="spla"
+            checkoutdir="SPLA"/>
+  </cmake>
+
+  <cmake id="openmm" use-ninja="no" supports-non-srcdir-builds='no' force-non-srcdir-builds='no'>
     <branch repo="openmm" module="openmm" />
     <dependencies>
       <dep package="doxygen"/>
@@ -377,13 +399,15 @@
 
   <cmake id="rdkit" use-ninja="no">
     <branch repo="rdkit" module="Release_2020_03_1.tar.gz" version="2020.03.1"
-      checkoutdir="rdkit" />
+      checkoutdir="rdkit">
+    <patch file="cmake-rdkit-systems-iostream.patch" strip="1" />
+    </branch>
     <dependencies>
       <dep package="eigen3"/>
       <dep package="swig"/>
-      <dep package="boost"/>
+      <dep package="libboost-dev"/>
     </dependencies>
-    <cmakeargs value="-DPYTHON_EXECUTABLE=python3"/> <!-- -DRDK_INSTALL_INTREE=OFF"/-->
+    <cmakeargs value="-DRDK_INSTALL_INTREE=OFF" />
   </cmake>
 
   <autotools id="boost" autogen-sh="bootstrap.sh"
@@ -409,6 +433,7 @@
       <dep package="spglib-dev"/>
       <dep package="hdf5"/>
       <dep package="spfft"/>
+      <dep package="spla"/>
     </dependencies>
   </cmake>
 
@@ -436,8 +461,19 @@
     </branch>
   </distutils>
 
+  <distutils id="dnaviewer">
+    <branch repo="dnaviewer" module="v3.1.0.tar.gz" version="3.1.0" checkoutdir="dnaviewer">
+    </branch>
+  </distutils>
+
+
   <distutils id="ase">
     <branch repo="ase" module="ase-3.20.1.tar.gz" version="3.20.1" checkoutdir="ase">
+    </branch>
+  </distutils>
+
+  <distutils id="dill">
+    <branch repo="dill" module="dill-0.3.3.tar.gz" version="0.3.3" checkoutdir="dill">
     </branch>
   </distutils>
 
@@ -454,11 +490,19 @@
           <dep package="biopython"/>
           <dep package="pdbfixer"/>
           <dep package="ase"/>
+          <dep package="dnaviewer"/>
+          <!-- <dep package="rdkit"/> -->
+          <dep package="openbabel"/>
         </if>
       </if>
       <if condition-set="ase">
         <if condition-unset="no_upstream">
           <dep package="ase"/>
+        </if>
+      </if>
+      <if condition-set="dill">
+        <if condition-unset="no_upstream">
+          <dep package="dill"/>
         </if>
       </if>
       <if condition-set="mpi4py">
@@ -494,17 +538,28 @@
       <if condition-set="devdoc">
         <dep package="sphinx-fortran"/>
       </if>
-      <if condition-set="babel">
+      <if condition-set="bio">
+        <dep package="biopython"/>
+        <dep package="pdbfixer"/>
+        <dep package="ase"/>
+        <dep package="rdkit"/>
         <dep package="openbabel"/>
+      </if>
+      <if condition-set="python">
+        <dep package="pygobject"/>
       </if>
       <if condition-set="ase">
         <dep package="ase"/>
       </if>
+      <if condition-set="dill">
+        <dep package="dill"/>
+      </if>
       <if condition-set="mpi4py">
         <dep package="mpi4py"/>
       </if>
-      <if condition-set="ntpoly">
-        <dep package="ntpoly"/>
+      <dep package="ntpoly"/>
+      <if condition-set="sirius">
+          <dep package="sirius"/>
       </if>
     </dependencies>
   </metamodule>
@@ -546,6 +601,7 @@
       </if>
       <dep package="PyBigDFT"/>
       <dep package="ase"/>
+      <dep package="dill"/>
       <dep package="pyfutile"/>
     </dependencies>
   </metamodule>

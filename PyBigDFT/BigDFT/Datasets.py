@@ -4,8 +4,8 @@ This module deals with the handling of series of calculations.
 Classes and functions of this module are meant to simplify the approach to
 ensemble calculations with the code, and to deal with parallel executions of
 multiple instances of the code.
-
 """
+
 
 from BigDFT.Calculators import Runner
 
@@ -20,16 +20,20 @@ def name_from_id(id):
     Returns:
        str: name of the run associated to the dictionary ``id``
     """
-    keys = list(id.keys())
-    keys.sort()
-    name = ''
-    for k in keys:
-        name += k + ':' + str(id[k]) + ','
-    return name.rstrip(',')
+    return ','.join([':'.join([k, str(id[k])]) for k in sorted(id)])
+    # keys = list(id.keys())
+    # keys.sort()
+    # name = ''
+    # for k in keys:
+    #     name += k + '=' + str(id[k]) + ','
+    # ','.join([k+'='+str(i))
+    # return name.rstrip(',')
 
 
 def names_from_id(id):
-    """Hash the id into a list of run names to search with the function id_in_names
+    """
+       Hash the id into a list of run names to search with the
+       function id_in_names
        and add the separator ',' to have the proper value of a key
        (to avoid 0.3 in 0.39)
     """
@@ -149,6 +153,7 @@ class Dataset(Runner):
         return {}
 
     def _run_the_calculations(self, selection=None):
+        from copy import deepcopy
         for c in self.calculators:
             calc = c['calc']
             # we must here differentiate between a taskgroup run and a
@@ -158,7 +163,15 @@ class Dataset(Runner):
                     continue
                 inp = self.runs[r]
                 name = self.names[r]
-                self.results[r] = calc.run(name=name, **inp)
+                local_inp = {k: v
+                             for k, v in self.local_options.items()
+                             if k in inp}
+                if len(local_inp) == 0:
+                    tmp_inp = inp
+                else:
+                    tmp_inp = deepcopy(inp)
+                    tmp_inp.update(local_inp)
+                self.results[r] = calc.run(name=name, **tmp_inp)
 
     def set_postprocessing_function(self, func):
         """Set the callback of run.
@@ -193,6 +206,7 @@ class Dataset(Runner):
            id (dict): dictionary of the retrieved id. Return a list of the runs
                that have the ``id`` argument inside the provided ``id`` in the
                order provided by :py:meth:`append_run`.
+               If absent, then the entire list of runs is returned.
            attribute (str): if present, provide the attribute of each of the
                results instead of the result object
            run_if_not_present (bool): If the run has not yet been performed
@@ -200,8 +214,8 @@ class Dataset(Runner):
 
         Example:
            >>> study=Dataset()
-           >>> study.append_run(id={'cr': 3},input={'dft':{'rmult':[3,8]}})
-           >>> study.append_run(id={'cr': 4},input={'dft':{'rmult':[4,8]}})
+           >>> study.append_run(id={'cr': 3}, input={'dft':{'rmult':[3,8]}})
+           >>> study.append_run(id={'cr': 4}, input={'dft':{'rmult':[4,8]}})
            >>> study.append_run(id={'cr': 3, 'h': 0.5},
            >>>                  input={'dft':{'hgrids': 0.5, 'rmult':[4,8]}})
            >>> #append other runs if needed
@@ -209,19 +223,24 @@ class Dataset(Runner):
            >>> study.run()
            >>> # returns a list of the energies of first and the third result
            >>> # in this example
-           >>> data=study.fetch_results(id={'cr': 3},attribute='energy')
+           >>> data=study.fetch_results(id={'cr': 3}, attribute='energy')
         """
-        names = names_from_id(id)
-        fetch_indices = []
-        selection_to_run = []
-        for irun, name in enumerate(self.names):
-            # add the separator ',' to have the proper value of a key
-            # (to avoid 0.3 in 0.39)
-            if not all([(n in name+',') for n in names]):
-                continue
-            if run_if_not_present and irun not in self.results:
-                selection_to_run.append(irun)
-            fetch_indices.append(irun)
+        if id is None:
+            selection_to_run = list(range(len(self.names)))
+            fetch_indices = selection_to_run
+        else:
+            names = names_from_id(id)
+            fetch_indices = []
+            selection_to_run = []
+            for irun, name in enumerate(self.names):
+                # add the separator ',' to have the proper value of a key
+                # (to avoid 0.3 in 0.39)
+                if not all([(n in name+',') for n in names]):
+                    continue
+                if run_if_not_present and irun not in self.results:
+                    selection_to_run.append(irun)
+                fetch_indices.append(irun)
+
         if len(selection_to_run) > 0:
             self._run_the_calculations(selection=selection_to_run)
 
