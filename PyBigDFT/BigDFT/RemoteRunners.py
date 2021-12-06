@@ -1111,9 +1111,8 @@ class RemoteDataset(Dataset):
         return {}
 
     def process_run(self):
-        """
-        Run the dataset, by performing explicit run of each of the item of the
-           runs_list.
+        """Run the dataset, by performing explicit run of each of the item of
+        the runs_list.
         """
         self._run_the_calculations(selection=self.selection)
         # Also, update the database informing that
@@ -1124,10 +1123,19 @@ class RemoteDataset(Dataset):
             self.database.register(name)  # self._register_database(name)
         return {}
 
-    def is_finished(self, anyfile=True):
-        """call is_finished on each run and assess state"""
+    def is_finished(self, anyfile=True, verbose=False):
+        """Returns all() of is_finished methods of each runner present
 
-        fin = [run['calc'].is_finished(anyfile=anyfile, verbose=False) for
+        Args:
+            anyfile (bool): Checks for file recency if False
+
+            verbose (bool): Will not print checking status if False
+
+        Returns:
+            bool: True if all runs have completed
+        """
+
+        fin = [run['calc'].is_finished(anyfile=anyfile, verbose=verbose) for
                run in self.calculators]
 
         return all(fin)
@@ -1172,8 +1180,21 @@ class RunsDatabase():
         database_file (str): name of the file used to store the data
     """
     def __init__(self, database_file):
-        self.filename = database_file
+        self.filename = self._ensure_name(database_file)
         self.database = self._construct_database(self.filename)
+
+    def _ensure_name(self, name):
+        """forces the database file to be a .yaml file"""
+        # not a yaml file
+        if not name.endswith('.yaml'):
+            if '.' in name:
+                yamlfile = '.'.join(name.split('.')[:-1]) + '.yaml'
+            else:
+                yamlfile = name + '.yaml'
+        else:
+            yamlfile = name
+
+        return yamlfile
 
     def _construct_database(self, name):
         from yaml import load, Loader
