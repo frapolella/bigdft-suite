@@ -1983,7 +1983,7 @@ class BioSystem(System):
             info['expected'][residue_name(residue)] = {
                  'centroid': list(centroid), 'nat': len(residue),
                  'residue': residue}
-            expected += [{at.element: list(at.coord/AU_to_A)}
+            expected += [{at.element: list(at.coord/AU_to_A), 'units': 'bohr'}
                          for at in residue.get_atoms()]
         found = System()
         for frag in self.unmatched_fragments:
