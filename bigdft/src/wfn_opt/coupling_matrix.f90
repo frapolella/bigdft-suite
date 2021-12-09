@@ -44,9 +44,9 @@ END SUBROUTINE center_of_charge
 !> Calculate the coupling matrix needed for Casida's TDDFT approach
 subroutine calculate_coupling_matrix(iproc,nproc,dir_output,boxit,tddft_approach,nspin,ndimp,orbsocc,orbsvirt,&
      center_of_charge,pkernel,dvxcdrho,psirocc,psivirtr)
-  use module_base
   use module_types
   use Poisson_Solver, except_dp => dp, except_gp => gp
+  use module_base
   use yaml_output
   use box
   use f_harmonics

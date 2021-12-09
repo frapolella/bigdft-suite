@@ -1475,6 +1475,7 @@ contains
   subroutine deallocate_before_exiting
     use communications_base, only: deallocate_comms
     use module_cfd, only: cfd_free
+    use module_base
     use PStypes
     implicit none
     external :: gather_timings

@@ -17,12 +17,12 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
   use wrapper_mpi
   use f_utils
   use module_defs
-  use module_base, only: bigdft_mpi
   use numerics
   use f_enums
   use f_arrays
   use module_types
   use Poisson_Solver, except_dp => dp, except_gp => gp
+  use module_base, only: bigdft_mpi, gp, dp
   use multipole_preserving
   use module_atoms
   use module_forces
@@ -806,7 +806,6 @@ END SUBROUTINE createEffectiveIonicPotential
 subroutine createIonicPotential(iproc,verb,at,rxyz,&
      elecfield,dpbox,pkernel,pot_ion,rho_ion,psoffset)
 
-  use module_base
   use module_types
   use yaml_output
   use m_paw_numeric, only: paw_splint
@@ -817,6 +816,7 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   !  use module_interfaces, only: mp_calculate
   !  use module_interfaces, except_this_one => createIonicPotential
   use Poisson_Solver, except_dp => dp, except_gp => gp
+  use module_base
   use abi_interfaces_numeric, only: abi_derf_ab
   use public_enums, only: PSPCODE_PAW, PSPCODE_PSPIO, PSPCODE_GTH, PSPCODE_HGH, &
        & PSPCODE_HGH_K, PSPCODE_HGH_K_NLCC

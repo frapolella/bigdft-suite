@@ -547,7 +547,7 @@ subroutine Parallel_GPS(kernel,cudasolver,offset,strten,wrtmsg,rho_dist,use_inpu
 !!$              end do
 !!$           end do
            if (kernel%mpi_env%iproc==0) &
-                call yaml_warning('Input guess not used due to residual norm >'+no_ig_minres)
+                call yaml_warning("Input guess not used due to residual norm > "//trim(yaml_toa(no_ig_minres)))
            iinit=DONE
         end if
      end do pi_loop
@@ -628,7 +628,7 @@ subroutine Parallel_GPS(kernel,cudasolver,offset,strten,wrtmsg,rho_dist,use_inpu
        iinit=1
        !call yaml_warning('Input guess not used due to residual norm > 1')
        if (kernel%mpi_env%iproc==0) &
-            call yaml_warning('Input guess not used due to residual norm >'+no_ig_minres)
+            call yaml_warning("Input guess not used due to residual norm > "//trim(yaml_toa(no_ig_minres) ))
       end if
 
      end if
