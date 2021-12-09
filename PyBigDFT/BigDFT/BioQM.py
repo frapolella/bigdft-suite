@@ -657,7 +657,7 @@ def biosystem_fragmentation(sys, structure):
     from BigDFT.Atoms import AU_to_A
     # from Fragments import system_from_dict_positions
     mproat = [{at.element: list(at.coord/AU_to_A), 'atom': at,
-               'frag': residue_name(at.get_parent()),
+               'frag': residue_name(at.get_parent()), 'units': 'bohr',
                'chain':
                at.full_id[2] if len(at.full_id[2].lstrip(' ')) > 0 else 'A'}
               for at in structure.get_atoms()]
