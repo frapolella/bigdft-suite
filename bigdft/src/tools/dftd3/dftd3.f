@@ -279,7 +279,7 @@ c options
         j=0
         DO
           call getarg(i+j+1,atmp)
-          if (index(atmp,'-').eq.0.and.atmp.ne.'\0') then
+          if (index(atmp,'-').eq.0.and.atmp .ne. achar(0)) then
             call elem(atmp,nn)
             if (nn.gt.max_elem.or.nn.lt.1)
      .        call stoprun('Could not recognize min Element')
@@ -295,7 +295,7 @@ c options
         k=0
         DO
           call getarg(i+k+1,atmp)
-          if (index(atmp,'-').eq.0.and.atmp.ne.'\0') then
+          if (index(atmp,'-').eq.0.and.atmp.ne. achar(0)) then
             call elem(atmp,nn)
             if (nn.gt.max_elem.or.nn.lt.1)
      .        call stoprun('Could not recognize max Element')
@@ -477,7 +477,7 @@ c output
      .              ''C6(AA)     C8(AA)   C10(AA) [au] '')
      .            ')
           x=0
-          btmp='\0'
+          btmp=achar(0)
           do i=1,n
           z=iz(i)
           call getc6(maxc,max_elem,c6ab,mxc,iz(i),iz(i),cn(i),cn(i),c6)
@@ -1931,7 +1931,7 @@ c Implemented display of atom ranges instead of whole list of atoms
         write(*,'(i4)',advance='no') grplist(j-1,i)
         dash=0
        endif
-      write(*,*)'\0'
+      write(*,*)achar(0)
       enddo
 
 c old display list code
@@ -3627,7 +3627,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       rewind(ich)
       DO
         read(ich,'(a)',end=200)line
-        if(line.ne.'\0') exit
+        if(line.ne.achar(0)) exit
       ENDDO
 
       call readline(line,floats,strings,cs,cf)
@@ -3661,7 +3661,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
          xyz(2,ncheck)=floats(2)*f
          xyz(3,ncheck)=floats(3)*f
          iat(ncheck)=j
-         if(strings(2).ne.'\0')fix(ncheck)=.true.      !fixes coordinate if any other string than element spec is found
+         if(strings(2).ne.achar(0))fix(ncheck)=.true.      !fixes coordinate if any other string than element spec is found
 c      write(*,321)floats(1:3),strings(1:3),j,fix(ncheck)   !debug printout
 
       ENDDO
@@ -3693,7 +3693,7 @@ c  321 FORMAT(F20.10,F20.10,F20.10,1X,A3,1X,A3,1X,A3,I3,L) !debug output
       open(unit=ich,file=fname)
       n=0
  300  read(ich,'(a)',end=200)line
-      if(line.eq.'\0') goto 300
+      if(line.eq.achar(0)) goto 300
       call readline(line,floats,strings,cs,cf)
       if(cf.eq.1.and.floats(1).gt.0.and.cs.eq.0) then
          f=1./0.52917726d0
@@ -4194,8 +4194,8 @@ c      write(*,*) 'In readfrag:'
 c      write(*,*) 'Line reads: ',line
       n=0
       iout=0
-      str1='\0'
-      str2='\0'
+      str1=achar(0)
+      str2=achar(0)
       nums='0123456789-'
       do i=1,80
 c Check for allowed characters (part of nums) and add to number-string str1.
@@ -4205,13 +4205,13 @@ c If char NOT allowed, its a separator and str1 will be processed
         str1=trim(str1)//line(i:i)
        else
 
-        if(str1.ne.'\0') then
+        if(str1.ne.achar(0)) then
 
 c If str1 is simple number, cast to integer and put in iout. increase n.
          if(index(str1,'-').eq.0) then
           n=n+1
           read(str1,'(I4)') iout(n)
-          str1='\0'
+          str1=achar(0)
 
          endif
 c If str1 contains '-', its treated as a number range.
@@ -4225,19 +4225,19 @@ c Determine beginning number
 c '-' Marks end of beginning number. cast to integer and store in sta
            if(str1(k:k).eq.'-') then
             read(str2,'(I4)') sta
-            str2='\0'
+            str2=achar(0)
            endif
 
           enddo
 c Get the rest, store in sto
           read(str2,'(I4)') sto
-          str2='\0'
+          str2=achar(0)
 c Write all numbers between sta and sto to iout and increase n
           do k=sta,sto
            n=n+1
            iout(n)=k
           enddo
-         str1='\0'
+         str1=achar(0)
          endif
         endif
        endif
@@ -4315,15 +4315,15 @@ c     Input Geometry sanity check (to avoid au/Angtstrom mixups) S.E. 16.3.2012
       character*1 digit
       integer i,ty,cs,cf
 
-      stmp='\0'
+      stmp=achar(0)
       cs=1
       cf=1
-      strings(:)='\0'
+      strings(:)=achar(0)
       do i=1,len(trim(line))
        digit=line(i:i)
        if(digit.ne.' '.and.digit.ne.char(9)) then  !should exclude tabstops and blanks, 9 is ascii code for tab
         stmp=trim(stmp)//trim(digit)
-       elseif(stmp.ne.'\0')then
+       elseif(stmp.ne.achar(0))then
         call checktype(stmp,num,str,ty)      !get type of string, 0=number, 1=character
         if(ty.eq.0) then
          floats(cf)=num
@@ -4335,7 +4335,7 @@ c     Input Geometry sanity check (to avoid au/Angtstrom mixups) S.E. 16.3.2012
           write(*,*)'Problem in checktype, must abort'
           exit
         endif
-        stmp='\0'
+        stmp=achar(0)
        endif
        if(i.eq.len(trim(line))) then  !special case: end of line
         call checktype(stmp,num,str,ty)
@@ -4349,7 +4349,7 @@ c     Input Geometry sanity check (to avoid au/Angtstrom mixups) S.E. 16.3.2012
           write(*,*)'Problem in checktype, must abort'
           exit
         endif
-        stmp='\0'
+        stmp=achar(0)
        endif
       enddo
       cs=cs-1
@@ -4368,7 +4368,7 @@ c     Input Geometry sanity check (to avoid au/Angtstrom mixups) S.E. 16.3.2012
       logical is_num
 
       ty=99
-      str='\0'
+      str=achar(0)
       is_num=.false.
       read(field,'(F20.10)',IOSTAT=e)num !cast string on real and get error code; 0 means success. Will return 0 for Q,E,D
       if(e.eq.0)is_num=.true.
@@ -4382,7 +4382,7 @@ c     Input Geometry sanity check (to avoid au/Angtstrom mixups) S.E. 16.3.2012
        else                       !if integer, add .0 to string; otherwise cast to real does not work
         str=trim(field)//'.0'
         read(str,'(F20.10)')num
-        str='\0'
+        str=achar(0)
         ty=0
        endif
       else
@@ -6967,7 +6967,7 @@ c Implemented display of atom ranges instead of whole list of atoms
         write(*,'(i4)',advance='no') grplist(j-1,i)
         dash=0
        endif
-      write(*,*)'\0'
+      write(*,*)achar(0)
       enddo
 
 c old display list code
@@ -7352,7 +7352,7 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
             exit
          end if
       end do
-      if(i >= lenstr) str='\0'
+      if(i >= lenstr) str=achar(0)
       str=adjustl(str)              ! remove initial spaces
       return
 
