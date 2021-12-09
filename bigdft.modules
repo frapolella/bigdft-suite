@@ -259,10 +259,9 @@
     </dependencies>
   </metamodule>
 
-
   <autotools id="bigdft" autogen-sh="autoreconf">
     <!--<branch repo="bigdft" module="bigdft" version="1.7.5"/>-->
-    <branch repo="local" module="bigdft-1.9.1.tar.gz" version="1.9.1" checkoutdir="bigdft"/>
+    <branch repo="local" module="bigdft-1.9.2.tar.gz" version="1.9.2" checkoutdir="bigdft"/>
     <dependencies>
       <dep package="futile"/>
       <dep package="atlab"/>
@@ -483,7 +482,7 @@
   </distutils>
 
   <distutils id="PyBigDFT">
-    <branch repo="local" module="PyBigDFT-0.9.tar.gz" version="0.9" checkoutdir="PyBigDFT"/>
+    <branch repo="local" module="PyBigDFT-1.0.tar.gz" version="1.0" checkoutdir="PyBigDFT"/>
     <dependencies>
       <if condition-set="bio">
         <if condition-unset="no_upstream">
