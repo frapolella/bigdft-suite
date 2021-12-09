@@ -108,11 +108,11 @@ subroutine sumrho(dpbox,orbs,Lzd,GPU,symObj,rhodsc,xc,psi,rho_p,mapping)
    integer :: iorb
    integer,dimension(:),allocatable:: localmapping
 
-   writeout=dpbox%mpi_env%iproc + dpbox%mpi_env%igroup==0 .and. get_verbose_level() >= 1
+   writeout=dpbox%mpi_env%iproc + dpbox%mpi_env%igroup==0
 
    call timing(dpbox%mpi_env%iproc,'Rho_comput    ','ON')
 
-   if (writeout) then
+   if (writeout .and. get_verbose_level() >= 1) then
       call yaml_map('GPU acceleration',GPU%OCLconv)
    end if
 
@@ -135,10 +135,10 @@ subroutine sumrho(dpbox,orbs,Lzd,GPU,symObj,rhodsc,xc,psi,rho_p,mapping)
    !here also one might decide to save the value of psir and of its laplacian 
    if (GPU%OCLconv) then
       call local_partial_density_OCL(orbs,rhodsc%nrhotot,Lzd%Glr,&
-           dpbox%mesh%hgrids(1),dpbox%mesh%hgrids(2),dpbox%mesh%hgrids(3),orbs%nspin,psi,rho_p,GPU)
+           orbs%nspin,psi,rho_p,GPU)
    else if(Lzd%linear) then
        if(.not.present(mapping)) then
-           if(dpbox%mpi_env%iproc + dpbox%mpi_env%igroup==0) then
+           if(writeout) then
               call yaml_newline()
               call yaml_warning('Using fake local mapping array. Check whether this is correct!')
            end if
@@ -149,11 +149,11 @@ subroutine sumrho(dpbox,orbs,Lzd,GPU,symObj,rhodsc,xc,psi,rho_p,mapping)
                localmapping(iorb)=iorb
            end do
            call local_partial_densityLinear(dpbox%mpi_env%nproc,(rhodsc%icomm==1),dpbox%nscatterarr,rhodsc%nrhotot,&
-                Lzd,dpbox%mesh%hgrids(1),dpbox%mesh%hgrids(2),dpbox%mesh%hgrids(3),xc,orbs%nspin,orbs,localmapping,psi,rho_p)
+                Lzd,xc,orbs%nspin,orbs,localmapping,psi,rho_p)
            call f_free(localmapping)
        else
            call local_partial_densityLinear(dpbox%mpi_env%nproc,(rhodsc%icomm==1),dpbox%nscatterarr,rhodsc%nrhotot,&
-                Lzd,dpbox%mesh%hgrids(1),dpbox%mesh%hgrids(2),dpbox%mesh%hgrids(3),xc,orbs%nspin,orbs,mapping,psi,rho_p)
+                Lzd,xc,orbs%nspin,orbs,mapping,psi,rho_p)
        end if
    else
       !initialize the rho array at 10^-20 instead of zero, due to the invcb ABINIT routine
@@ -162,7 +162,7 @@ subroutine sumrho(dpbox,orbs,Lzd,GPU,symObj,rhodsc,xc,psi,rho_p,mapping)
 
       !for each of the orbitals treated by the processor build the partial densities
       call local_partial_density(dpbox%mpi_env%nproc,(rhodsc%icomm==1),dpbox%nscatterarr,&
-           rhodsc%nrhotot,Lzd%Glr,dpbox%mesh%hgrids(1),dpbox%mesh%hgrids(2),dpbox%mesh%hgrids(3),orbs%nspin,orbs,psi,rho_p)
+           rhodsc%nrhotot,Lzd%Glr,orbs%nspin,orbs,psi,rho_p)
 
    end if
 
@@ -179,18 +179,17 @@ subroutine sumrho(dpbox,orbs,Lzd,GPU,symObj,rhodsc,xc,psi,rho_p,mapping)
  
 
 !> Starting point for the communication routine of the density
-subroutine communicate_density(dpbox,nspin,rhodsc,rho_p,rho,keep_rhop)
+subroutine communicate_density(dpbox,rhodsc,rho_p,rho,keep_rhop)
   use module_base
   use module_dpbox, only: denspot_distribution
   use module_types
   use yaml_output
   implicit none
   logical, intent(in) :: keep_rhop !< preserves the total density in the rho_p array
-  integer, intent(in) :: nspin
   type(denspot_distribution), intent(in) :: dpbox
   type(rho_descriptors),intent(in) :: rhodsc
   real(dp), dimension(:,:), pointer :: rho_p !< partial density in orbital distribution scheme
-  real(dp), dimension(max(dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%n3d,1),nspin), intent(out) :: rho
+  real(dp), dimension(max(dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%n3d,1),dpbox%nrhodim), intent(out) :: rho
   !local variables
   character(len=*), parameter :: subname='communicate_density'
   logical :: dump
@@ -214,7 +213,7 @@ subroutine communicate_density(dpbox,nspin,rhodsc,rho_p,rho,keep_rhop)
      !LDA case (icomm==1)
      if (rhodsc%icomm==1) then
         if (dump) call yaml_map('Rho Commun','RED_SCT')
-        do ispin=1,nspin
+        do ispin=1,dpbox%nrhodim
             !call system_clock(ncount0,ncount_rate,ncount_max)
            call MPI_REDUCE_SCATTER(rho_p(1,ispin),rho(1,ispin),&
                 &   dpbox%ngatherarr(0,3),mpidtypd,MPI_SUM,bigdft_mpi%mpi_comm,ierr)
@@ -227,7 +226,7 @@ subroutine communicate_density(dpbox,nspin,rhodsc,rho_p,rho,keep_rhop)
      else if (rhodsc%icomm==2) then
         if (dump) call yaml_map('Rho Commun','ALLRED (Mix)')
          rhotot_dbl=0.0d0
-         do ispin=1,nspin
+         do ispin=1,dpbox%nrhodim
            do irho=1, dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*rhodsc%nrhotot
              rhotot_dbl=rhotot_dbl+rho_p(irho,ispin)*dpbox%mesh%volume_element!hxh*hyh*hzh
            enddo
@@ -236,9 +235,9 @@ subroutine communicate_density(dpbox,nspin,rhodsc,rho_p,rho,keep_rhop)
 
         !call system_clock(ncount0,ncount_rate,ncount_max)
 
-        sprho_comp = f_malloc((/ rhodsc%sp_size, nspin /),id='sprho_comp')
-        dprho_comp = f_malloc((/ rhodsc%dp_size, nspin /),id='dprho_comp')
-        call compress_rho(rho_p,int(dpbox%mesh%ndim),nspin,rhodsc,sprho_comp,dprho_comp)
+        sprho_comp = f_malloc((/ rhodsc%sp_size, dpbox%nrhodim /),id='sprho_comp')
+        dprho_comp = f_malloc((/ rhodsc%dp_size, dpbox%nrhodim /),id='dprho_comp')
+        call compress_rho(rho_p,int(dpbox%mesh%ndim),dpbox%nrhodim,rhodsc,sprho_comp,dprho_comp)
         !call system_clock(ncount1,ncount_rate,ncount_max)
         !write(*,*) 'TIMING:ARED1',real(ncount1-ncount0)/real(ncount_rate)
         call fmpi_allreduce(sprho_comp,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
@@ -248,7 +247,7 @@ subroutine communicate_density(dpbox,nspin,rhodsc,rho_p,rho,keep_rhop)
 
         i3s=dpbox%nscatterarr(dpbox%mpi_env%iproc,3)-dpbox%nscatterarr(dpbox%mpi_env%iproc,4)
         n3d=dpbox%nscatterarr(dpbox%mpi_env%iproc,1)
-        call uncompress_rho(sprho_comp,dprho_comp,dpbox%mesh%ndims,nspin,rhodsc,rho_p,i3s,n3d)
+        call uncompress_rho(sprho_comp,dprho_comp,dpbox%mesh%ndims,dpbox%nrhodim,rhodsc,rho_p,i3s,n3d)
 
         !call system_clock(ncount3,ncount_rate,ncount_max)
         !write(*,*) 'TIMING:ARED3',real(ncount3-ncount2)/real(ncount_rate)
@@ -260,7 +259,7 @@ subroutine communicate_density(dpbox,nspin,rhodsc,rho_p,rho,keep_rhop)
         !naive communication (unsplitted GGA case) (icomm=0)
      else if (rhodsc%icomm==0) then
         if (dump) call yaml_map('Rho Commun','ALLRED')
-        call fmpi_allreduce(rho_p(1,1),int(dpbox%mesh%ndim)*nspin,&
+        call fmpi_allreduce(rho_p(1,1),int(dpbox%mesh%ndim)*dpbox%nrhodim,&
              &   FMPI_SUM,comm=bigdft_mpi%mpi_comm)
          !call system_clock(ncount1,ncount_rate,ncount_max)
          !write(*,*) 'TIMING:DBL',real(ncount1-ncount0)/real(ncount_rate)
@@ -274,7 +273,7 @@ subroutine communicate_density(dpbox,nspin,rhodsc,rho_p,rho,keep_rhop)
         !the density should meet the poisson solver distribution
         i3s=dpbox%nscatterarr(dpbox%mpi_env%iproc,3)-dpbox%nscatterarr(dpbox%mpi_env%iproc,4)
         n3d=dpbox%nscatterarr(dpbox%mpi_env%iproc,1)
-        do ispin=1,nspin
+        do ispin=1,dpbox%nrhodim
            do i3=1,n3d
               j3=i3+i3s
               j3p=modulo(j3-1,dpbox%mesh%ndims(3))+1
@@ -290,7 +289,7 @@ subroutine communicate_density(dpbox,nspin,rhodsc,rho_p,rho,keep_rhop)
      end if
   else
      call timing(dpbox%mpi_env%iproc,'Rho_comput    ','ON')
-     call vcopy(dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%n3d*nspin,rho_p(1,1),1,&
+     call vcopy(dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%n3d*dpbox%nrhodim,rho_p(1,1),1,&
           rho(1,1),1)
   end if
   !print *,'okhere',dpbox%iproc_world
@@ -305,12 +304,12 @@ subroutine communicate_density(dpbox,nspin,rhodsc,rho_p,rho,keep_rhop)
      itmred=1
   end if
   !use this check also for the magnetic density orientation
-  tmred = f_malloc((/ nspin+1, itmred /),id='tmred')
+  tmred = f_malloc((/ dpbox%nrhodim+1, itmred /),id='tmred')
 
 
 
-  tmred(nspin+1,itmred)=0.0_dp
-  do ispin=1,nspin!n
+  tmred(dpbox%nrhodim+1,itmred)=0.0_dp
+  do ispin=1,dpbox%nrhodim!n
      tmred(ispin,itmred)=0.0_dp
      do i=1,dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%nscatterarr(dpbox%mpi_env%iproc,2)!dpbox%ndimpot!Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*nscatterarr(iproc,2)
         !!        tt=tt+rho(i+i3off,ispin)
@@ -320,7 +319,7 @@ subroutine communicate_density(dpbox,nspin,rhodsc,rho_p,rho,keep_rhop)
         !!           print *,iproc,'error in density construction',rho(i+i3off,ispin)
         !!        end if
      enddo
-     tmred(nspin+1,itmred)=tmred(nspin+1,itmred)+tmred(ispin,itmred)
+     tmred(dpbox%nrhodim+1,itmred)=tmred(dpbox%nrhodim+1,itmred)+tmred(ispin,itmred)
   end do
 
   if (.not. keep_rhop) then
@@ -333,7 +332,7 @@ subroutine communicate_density(dpbox,nspin,rhodsc,rho_p,rho,keep_rhop)
      call timing(dpbox%mpi_env%iproc,'Rho_comput    ','OF')
      call timing(dpbox%mpi_env%iproc,'Rho_commun    ','ON')
      !!     call MPI_REDUCE(tt,charge,1,MPI_DOUBLE_PRECISION,FMPI_SUM,0,bigdft_mpi%mpi_comm,ierr)
-     call MPI_REDUCE(tmred(1,2),tmred(1,1),nspin+1,mpidtypd,MPI_SUM,0,dpbox%mpi_env%mpi_comm,ierr)
+     call MPI_REDUCE(tmred(1,2),tmred(1,1),dpbox%nrhodim+1,mpidtypd,MPI_SUM,0,dpbox%mpi_env%mpi_comm,ierr)
      call timing(dpbox%mpi_env%iproc,'Rho_commun    ','OF')
      call timing(dpbox%mpi_env%iproc,'Rho_comput    ','ON')
   endif
@@ -341,12 +340,12 @@ subroutine communicate_density(dpbox,nspin,rhodsc,rho_p,rho,keep_rhop)
   !call mpi_barrier(bigdft_mpi%mpi_comm,ierr)
   !write the results
   if (dump) then
-     if(nspin==4) then
+     if(dpbox%nrhodim==4) then
         charge=tmred(1,1)
         tt=sqrt(tmred(2,1)**2+tmred(3,1)**2+tmred(4,1)**2)
      else
         charge=0._dp
-        do ispin=1,nspin
+        do ispin=1,dpbox%nrhodim
            charge=charge+tmred(ispin,1)
         end do
      end if
@@ -358,9 +357,9 @@ subroutine communicate_density(dpbox,nspin,rhodsc,rho_p,rho,keep_rhop)
         call yaml_map('Electronic charge changed by rho compression',&
              abs(rhotot_dbl-real(charge,gp)*dpbox%mesh%volume_element),fmt='(1pe21.12)')
      endif
-     if(nspin == 4 .and. tt > 0._dp) then
+     if(dpbox%nrhodim == 4 .and. tt > 0._dp) then
         call yaml_map('Magnetic density orientation',&
-             (/(tmred(ispin,1)/tmred(1,1),ispin=2,nspin)/),fmt='(f10.4)')
+             (/(tmred(ispin,1)/tmred(1,1),ispin=2,dpbox%nrhodim)/),fmt='(f10.4)')
      end if
      call yaml_newline()
   end if
@@ -375,7 +374,7 @@ end subroutine communicate_density
 !> Here starts the routine for building partial density inside the localisation region
 !! This routine should be treated as a building-block for the linear scaling code
 subroutine local_partial_density(nproc,rsflag,nscatterarr,&
-      &   nrhotot,lr,hxh,hyh,hzh,nspin,orbs,psi,rho_p)
+      &   nrhotot,lr,nspin,orbs,psi,rho_p)
    use module_base
    use module_types
    use module_interfaces, only: partial_density_free
@@ -386,7 +385,6 @@ subroutine local_partial_density(nproc,rsflag,nscatterarr,&
    logical, intent(in) :: rsflag
    integer, intent(in) :: nproc,nrhotot
    integer, intent(in) :: nspin
-   real(gp), intent(in) :: hxh,hyh,hzh
    type(orbitals_data), intent(in) :: orbs
    type(locreg_descriptors), intent(in) :: lr
    integer, dimension(0:nproc-1,4), intent(in) :: nscatterarr !n3d,n3p,i3s+i3xcsh-1,i3xcsh

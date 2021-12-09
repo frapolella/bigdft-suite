@@ -61,6 +61,12 @@ class UnitCell:
         """
         Get a string description of the boundary condition (i.e. free,
         surface, wire, periodic)
+
+        Args:
+            units (str): the units to report the cell in.
+
+        Returns:
+            (str): a string description of the boundary condition.
         """
         from BigDFT.Atoms import AU_to_A, IsAngstroem
 
@@ -85,25 +91,38 @@ class UnitCell:
         """
         Create the dictionary representation of the cell that is passed to
         BigDFT.
+
+        Returns:
+            (list): a list of the three values of the unit cell.
         """
-        from BigDFT.Atoms import AU_to_A, IsAngstroem
+        from BigDFT.Atoms import AU_to_A, IsAngstroem, IsBohr
         if IsAngstroem(units):
             return [self[i, i] * AU_to_A for i in range(3)]
-        else:
+        elif IsBohr(units):
             return [self[i, i] for i in range(3)]
+        else:
+            raise ValueError("Posinp units must be bohr or angstroem")
 
     def minimum_image(self, pos, units="bohr"):
         """
         Given a vector of three positions, this wraps those positions inside
         the cell using the minimum image convention.
+
+        Returns:
+            (list): a list of the values of the wrapped position.
         """
-        from BigDFT.Atoms import AU_to_A, IsAngstroem
+        from BigDFT.Atoms import AU_to_A, IsAngstroem, IsReduced, IsBohr
 
         # Match units
         if IsAngstroem(units):
             conversion = 1/AU_to_A
-        else:
+        elif IsReduced(units):
+            return pos
+        elif IsBohr(units):
             conversion = 1
+        else:
+            raise ValueError("Invalid unit: " + units)
+
         bohrpos = [x*conversion for x in pos]
 
         # Adjust position
@@ -117,6 +136,28 @@ class UnitCell:
 
         # Convert back
         return [x/conversion for x in bohrpos]
+
+    def to_cartesian(self, pos):
+        """
+        Convert a vector which is in reduced units to cartesian units.
+
+        Returns:
+            (list): the position in cartesian coordinates.
+        """
+        from numpy import array
+        return array(self.cell).dot(pos)
+
+    def to_reduced(self, pos):
+        """
+        Convert a vector which is in reduced units to cartesian units.
+
+        Returns:
+            (list): the position in reduced coordinates.
+        """
+        from numpy import array
+        from numpy.linalg import solve
+
+        return solve(array(self.cell), pos)
 
 
 def _example():

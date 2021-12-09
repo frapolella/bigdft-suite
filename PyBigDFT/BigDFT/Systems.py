@@ -213,21 +213,27 @@ class System(MutableMapping):
         :class:`~BigDFT.Calculators.SystemCalculator` class instance.
 
         Args:
-           units (str): The units of the file. May be "angstroem" or "bohr".
+           units (str): The units of the file.
         """
+        from BigDFT.Atoms import IsReduced
         pos = []
         for fragid, frag in self.items():
             for at in frag:
-                atdict = {at.sym: at.get_position(units)}
+                atdict = {at.sym: at.get_position(units, self.cell)}
                 atdict["frag"] = list(GetFragTuple(fragid))
                 if frag.frozen:
                     atdict["Frozen"] = frag.frozen
                 pos.append(atdict)
 
         result = {}
-        result["units"] = units
         result["positions"] = pos
-        result["cell"] = self.cell.get_posinp(units)
+        if IsReduced(units):
+            result["units"] = "angstroem"
+            result["cell"] = self.cell.get_posinp("angstroem")
+            result["properties"] = {"reduced": "yes"}
+        else:
+            result["units"] = units
+            result["cell"] = self.cell.get_posinp(units)
 
         return result
 
@@ -639,6 +645,34 @@ class System(MutableMapping):
                 at2 = Atom(posinp["positions"][i], units=units)
                 at.set_position(at2.get_position())
                 i += 1
+
+
+def lineup_system(sys):
+    """
+    Align the principal axis of inertia of a system along the
+    coordinate axis. Also shift the system such as its centroid is zero.
+
+    Args:
+      (BigDFT.Systems.System): the system to transform.
+
+    Returns:
+      (BigDFT.Systems.System): the transformed system.
+    """
+    from BigDFT.Fragments import lineup_fragment, RotoTranslation
+    from copy import deepcopy
+
+    # Lineup the whole system as if it were one big fragment.
+    frag = sum(sys.values())
+    new_frag = lineup_fragment(frag)
+
+    # Extract the rototranslation.
+    rt = RotoTranslation(frag, new_frag)
+
+    # Apply it to each item in the system.
+    new_sys = deepcopy(sys)
+    for fragid, frag in sys.items():
+        new_sys[fragid] = rt.dot(frag)
+    return new_sys
 
 
 class Lattice():

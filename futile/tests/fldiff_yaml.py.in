@@ -514,7 +514,7 @@ except:
 
 # override the default tolerances with the values which are written in the label
 extra_tols = {}
-if args.label is not None and args.label is not '':
+if args.label is not None and args.label != '':
     try:
         extra_tols = orig_tols[args.label]
         # adding new keys to ignore

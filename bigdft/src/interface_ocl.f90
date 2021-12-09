@@ -906,7 +906,7 @@ END SUBROUTINE preconditionall_OCL
 
 
 subroutine local_partial_density_OCL(orbs,&
-     nrhotot,lr,hxh,hyh,hzh,nspin,psi,rho_p,GPU)
+     nrhotot,lr,nspin,psi,rho_p,GPU)
   use module_base
   use module_types
   use locregs
@@ -915,7 +915,6 @@ subroutine local_partial_density_OCL(orbs,&
   integer, intent(in) :: nrhotot
   type(orbitals_data), intent(in) :: orbs
   integer, intent(in) :: nspin
-  real(gp), intent(in) :: hxh,hyh,hzh
   type(locreg_descriptors), intent(in) :: lr
   real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%norbp*orbs%nspinor), intent(in) :: psi
   real(dp), dimension(lr%d%n1i,lr%d%n2i,nrhotot,nspin), intent(inout) :: rho_p
