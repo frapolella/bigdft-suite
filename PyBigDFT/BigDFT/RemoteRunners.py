@@ -42,9 +42,19 @@ def _bind_closure(f, **kwargs):
 
 
 def _system(cmd, asynchronous=False):
+    """Excecute a command on the system, printing stdout
+
+    Args:
+        cmd (str):
+            Command to be executed
+
+        asynchronous (bool):
+            Whether this command is to be executed asynchronously.
+            Main effect is that async commands will not print stdout
+    Returns:
+        None
+    """
     # from os import system
-    # if VERBOSE:
-    #     print(cmd)
     # system(cmd)
     import subprocess
     from warnings import warn
@@ -64,6 +74,7 @@ def _system(cmd, asynchronous=False):
 
 
 def _ensure_dir(run_dir, ssh=None):
+    """ensure a directory exists by attempting to create it"""
     from os import mkdir
     if ssh is None:
         # Ensure locally
@@ -77,6 +88,7 @@ def _ensure_dir(run_dir, ssh=None):
 
 
 def _sync_forward(files, rsync, local, url):
+    """send files 'forward' to the remote directory for running"""
     from os.path import join
     for (srcdir, destdir), file_list in files.items():
         allfiles_src = ' '.join([join(srcdir, f) for f in file_list])
@@ -87,6 +99,7 @@ def _sync_forward(files, rsync, local, url):
 
 
 def _sync_backward(files, rsync, local, url):
+    """pull files 'backward' from remote directory for postprocessing"""
     from os.path import join
     for (srcdir, destdir), file_list in files.items():
         if local:
@@ -435,7 +448,6 @@ class RemoteFunction():
                                           '%Y' , runfile])  # noqa E203
                 # Decode bytes
                 res_mtime = int(res_mtime.decode('utf-8'))
-                run_mtime = int(run_mtime.decode('utf-8'))
 
             # if the results file was modified after the current run file
             # there is likely a run still in progress, so return false
