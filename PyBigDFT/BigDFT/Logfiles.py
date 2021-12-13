@@ -15,7 +15,9 @@ INITIALIZATION = "globals"
 PATH = 'path'
 PRINT = 'print'
 GLOBAL = 'global'
-FLOAT_SCALAR = 'scalar'
+TYPE = 'type'
+FLOAT_SCALAR = 'float'
+MIXED_SCALAR = 'scalar of mixed type'
 
 PRE_POST = [EVAL, SETUP, INITIALIZATION]
 
@@ -26,7 +28,7 @@ BUILTIN = {
     'posinp_file': {PATH: [['posinp', 'properties', 'source', ]],
                     PRINT: "source:", GLOBAL: True},
     'XC_parameter': {PATH: [['dft', 'ixc'], ['DFT parameters:', 'XC ID:']],
-                     PRINT: "ixc:", GLOBAL: True, FLOAT_SCALAR: True},
+                     PRINT: "ixc:", GLOBAL: True, TYPE: MIXED_SCALAR},
     'grid_spacing': {PATH: [["dft", "hgrids"]],
                      PRINT: "hgrids:", GLOBAL: True},
     'spin_polarization': {PATH: [["dft", "nspin"]],
@@ -80,7 +82,7 @@ BUILTIN = {
                  PRINT: "Max val of Forces"},
     'forcemax_cv': {PATH: [['geopt', 'forcemax']],
                     PRINT: 'Convergence criterion on forces',
-                    GLOBAL: True, FLOAT_SCALAR: True},
+                    GLOBAL: True, TYPE: FLOAT_SCALAR},
     'force_fluct': {PATH: [["Geometry", "FORCES norm(Ha/Bohr)", "fluct"]],
                     PRINT: "Threshold fluctuation of Forces"},
     'forces': {PATH: [['Atomic Forces (Ha/Bohr)']]},
@@ -430,9 +432,21 @@ class Logfile():
             return 0  # single point run
     #
 
+    def __toType(self, val, tp = None):
+        from futile.Utils import floatify
+        if tp == FLOAT_SCALAR:
+            return floatify(val)
+        elif tp == MIXED_SCALAR:
+            try:
+                return floatify(val)
+            except ValueError:
+                pass
+        elif tp is not None:
+            raise ValueError("Unsupported type '%s' to convert '%s'." % (tp, val))
+        return val
+
     def _initialize_class(self, d):
         import numpy
-        from futile.Utils import floatify
         # : dictionary of the logfile (serialization of yaml format)
         self.log = d
         # here we should initialize different instances of the logfile class
@@ -440,9 +454,7 @@ class Logfile():
         sublog = document_quantities(self.log, {val: val for val in BUILTIN})
         for att, val in sublog.items():
             if val is not None:
-                val_tmp = floatify(val) if BUILTIN[att].get(
-                    FLOAT_SCALAR) else val
-                setattr(self, att, val_tmp)
+                setattr(self, att, self.__toType(val, BUILTIN[att].get(TYPE)))
             elif hasattr(self, att) and not BUILTIN[att].get(GLOBAL):
                 delattr(self, att)
         # then postprocess the particular cases
@@ -675,10 +687,12 @@ class Logfile():
         #                       self.astruct['positions']]).tolist()},
         #          {'cell':
         #           self.astruct.get('cell', 'Free BC')}]
-        summary = [{'Atom types':
-                    self.log['Atomic System Properties']['Types of atoms']},
-                   {'cell':
-                    self.astruct.get('cell', 'Free BC')}]
+        summary = []
+        if 'Atomic System Properties' in self.log:
+            summary.append({'Atom types':
+                    self.log['Atomic System Properties'].get('Types of atoms', None)})
+        if hasattr(self, 'astruct'):
+            summary.append({'cell': self.astruct.get('cell', 'Free BC')})
         # normal printouts in the document, according to definition
         for field in BUILTIN:
             name = BUILTIN[field].get(PRINT)
