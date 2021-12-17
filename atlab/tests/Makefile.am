@@ -15,7 +15,7 @@ AM_LDFLAGS += @FC_RPATH@$(abs_top_builddir)/src
 endif
 endif
 
-check_PROGRAMS = numerics_check $(babel_prg)
+check_PROGRAMS = numerics_check domain_check $(babel_prg)
 
 check: regtest report
 
@@ -26,6 +26,9 @@ CLEANFILES = *.out.yaml *.report.yaml report_remarks report outfile.xyz OpenBabe
 
 numerics_check_SOURCES = numerics_check.f90
 numerics_check_LDADD = @LIB_ATLAB_LIBS@ @LIB_FUTILE_LIBS@
+
+domain_check_SOURCES = domain.f90
+domain_check_LDADD = @LIB_ATLAB_LIBS@ @LIB_FUTILE_LIBS@
 
 babel_SOURCES = babel.f90
 babel_LDADD = @LIB_ATLAB_LIBS@ @LIB_FUTILE_LIBS@
@@ -42,6 +45,9 @@ define F_REGTEST_INSTRUCTIONS
    runs:
     - cp -f $(srcdir)/domain.yaml $(builddir)
     - ./numerics_check
+- domain_check:
+   runs:
+   - ./domain_check
 if HAVE_OPENBABEL
 - babel:
    runs:
