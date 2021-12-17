@@ -45,7 +45,8 @@ extensions = ['sphinx.ext.autodoc',
 			  'sphinx.ext.githubpages',
 			  'sphinxcontrib.programoutput',
 			  'sphinxfortran.fortran_domain',
-			  'nbsphinx']
+			  'nbsphinx',
+			  'sphinx.ext.coverage']
 
 # Add any paths that contain templates here, relative to this directory.
 # templates_path = ['sphinxdoctemplates']
@@ -209,7 +210,6 @@ def get_project_tuple(package):
 		projectdir = os.path.relpath(projectdir, os.getcwd())
 	inventory_path = os.path.join(projectdir, 'objects.inv')
 	return projectdir, inventory_path
-
 
 on_rtd = os.environ.get('READTHEDOCS') == 'True'
 

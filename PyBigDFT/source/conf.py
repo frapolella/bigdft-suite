@@ -18,6 +18,8 @@
 #
 from os import path as p
 import sys
+import types
+import inspect
 sourcepath = p.dirname(p.abspath(__file__))
 pybigdftpath = p.dirname(sourcepath)
 bigdftsuitepath = p.abspath(p.join(pybigdftpath, '..'))
@@ -25,6 +27,7 @@ sys.path.insert(0, p.abspath(p.join(bigdftsuitepath, 'futile', 'python')))
 sys.path.insert(0, p.abspath(pybigdftpath))
 sys.path.insert(0, p.abspath(p.join(pybigdftpath, 'notebooks')))
 
+print('#' * 72)
 # -- General configuration ------------------------------------------------
 
 # If your documentation needs a minimal Sphinx version, state it here.
@@ -47,6 +50,7 @@ extensions = ['sphinx.ext.autodoc',
               'sphinx.ext.napoleon',
               'sphinx.ext.autosummary',
               'nbsphinx']
+
 
 #import guzzle_sphinx_theme
 
@@ -238,3 +242,196 @@ intersphinx_mapping = {'https://docs.python.org/3': None}
 #
 #    MOCK_MODULES = ['yaml','gi.repository']
 #    sys.modules.update((mod_name, Mock()) for mod_name in MOCK_MODULES)
+
+
+class Coverage:
+    """
+    handler for code coverage to replace shortcomings with sphinx's coverage
+
+
+    Add to conf.py:
+
+
+    def setup(app):
+        coverage_handler = Coverage(app)
+
+    """
+
+    DEBUG = True
+
+    def __init__(self, app, logfile='coverage.txt'):
+
+        import inspect
+        import types
+
+        self._autodoc = False  # don't output if there's no autodoc
+        self._connect_funcs(app)
+
+        self._logpath = self._create_log(logfile)
+        self._sections = {}
+        self._members = {}
+
+        self._current_section = ''
+        self._state = 'init'
+
+        self._n_undoc = 0
+
+    def _connect_funcs(self, app):
+        app.connect('autodoc-skip-member', self.autodoc_skip)
+        app.connect('source-read', self.source_read)
+        app.connect('build-finished', self.finish)
+        app.connect('autodoc-process-signature', self.obj_prepro)
+
+    def autodoc_skip(self, app, what, name, obj, skip, options):
+        self._autodoc = True
+        # start patterns to exclude from autodoc
+        exclude_startswith = ['__',  # catch dunder functions
+                              'test_',  # ignore any tests
+                              ]
+
+        skip_start = any(name.startswith(pattern)
+                         for pattern in exclude_startswith)
+
+        if skip_start:
+            # no point checking for docstring if we're skipping anyway
+            return True
+
+        # need to know if we're at the start of the module
+        mode_module = False
+        if self._current_section == self._sourcefile:
+            mode_module = True
+
+        if self.DEBUG:
+            print('\t', name, what, type(obj), end=' ')
+
+        # for modules we need to be careful of import issues
+        # get the fully qualified text from the typing to determine membership
+        if mode_module:
+            member_listing = str(self._members[name])
+
+            # TODO(lbeal) find a better way to do this
+            # extract full text from the membership info
+            # name just returns final portion and we need the root for imports
+            member_inheritance = member_listing[member_listing.find("'") + 1:
+                                                member_listing.rfind("'")]
+
+            if type(obj) in [types.FunctionType, types.MethodType]:
+                root = member_listing[member_listing.find(' ')+1:
+                                      member_listing.rfind('at')]
+            else:
+                root = member_inheritance.split('.')[0].strip()
+
+            if 'from' in member_inheritance:
+                if self.DEBUG:
+                    print('skipping (External import)')
+                return True
+
+            if root != self._current_section:
+                if self.DEBUG:
+                    print('skipping (Internal import)', root)
+                return True
+
+        # manage undocumented sections
+        empty_doc = True
+        if hasattr(obj, '__doc__'):
+            empty_doc = False
+            docstr = obj.__doc__
+
+            if docstr is None:
+                empty_doc = True
+            if docstr == '':
+                empty_doc = True
+
+        if empty_doc:
+            self._update_log(what, name)
+        elif self.DEBUG:
+            print()
+
+        return empty_doc
+
+    def _create_log(self, logname):
+        import os
+        logpath = os.path.abspath(logname)
+        print('coverage log will be created at ' + logpath)
+
+        return logpath
+
+    def _update_log(self, what, name):
+
+        append = True
+
+        if append:
+            self._sections[self._current_section].append(name)
+            self._n_undoc += 1
+            if self.DEBUG:
+                print('listing', name, 'as undocumented')
+        if self.DEBUG:
+            print()
+
+    def finish(self, app, exception):
+        """Connect to sphinx event `build-finished(app, exception)`"""
+
+        if not self._autodoc:
+            print('coverage not outputting: autodoc was never called'
+                  '(use apidoc to create sourcefiles)')
+            return None
+
+        initial_log_line = 'Undocumented Objects:'
+
+        print('Coverage analysis complete, writing log at ' +
+              self._logpath)
+
+        objects = app.env.domaindata['py']['objects']
+        modules = app.env.domaindata['py']['modules']
+
+        # counts modules as an entity, subtract them from total
+        n_objects = len(objects) - len(modules)
+
+        with open(self._logpath, 'w+') as o:
+            o.write(initial_log_line+'\n')
+            o.write('='*len(initial_log_line) + '\n\n')
+
+            for doc, section in self._sections.items():
+                if len(section) > 0:
+                    o.write(doc + '\n')
+                    o.write('-'*len(doc) + '\n')
+                    for line in section:
+                        o.write(f'- {line}\n')
+                    o.write('\n')
+
+            # add undocumented items to count
+            n_objects += self._n_undoc
+            undoc_pc = 100 - (100 * self._n_undoc / n_objects)
+            o.write('\nCoverage')
+            o.write('\n'+'-'*8)
+            o.write(f'\n{self._n_undoc} undocumented of {n_objects} objects')
+            o.write(f'\n==> {undoc_pc:.2f}% coverage')
+
+    def source_read(self, app, docname, source):
+        # reading a new source file
+        name = docname.split('/')[-1]
+        self._sourcefile = name
+        if self.DEBUG:
+            print()
+            print('new sourcefile', name)
+
+        # useless for coverage, only contains what's documented
+        # print(app.env.domaindata['py']['objects'].keys())
+
+    def obj_prepro(self, app, what, name, obj, options, signature, return_annotation):
+        # print('prepro', name)
+        if self.DEBUG:
+            print('new section,', name)
+        self._current_section = name
+        self._sections[name] = []
+
+        if '.' not in name:
+            print('importing', name)
+            temp = __import__(name)
+            self._members = {item[0]:item[1] for item in inspect.getmembers(temp)}
+
+
+def setup(app):
+    # build coverage stats
+    print('setup coverage testing')
+    Coverage(app)
