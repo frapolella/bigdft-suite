@@ -1,6 +1,4 @@
-    character(len = *), intent(in), optional :: label
-
-    if (any(val /= expected)) then
+    if (.not. ok) then
        if (present(label)) then
           call f_err_throw(label // ": maximum difference of " // yaml_toa(maxval(val - expected)))
        else
