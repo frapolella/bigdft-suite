@@ -57,6 +57,10 @@ extensions = ['sphinx.ext.autodoc',
 #html_theme_path = guzzle_sphinx_theme.html_theme_path()
 #html_theme = 'guzzle_sphinx_theme'
 
+# not actually helping,
+# just bringing one set of skip events for the coverage handler to hook onto
+# autosummary_generate = True
+
 # Register the theme as an extension to generate a sitemap.xml
 # extensions.append("guzzle_sphinx_theme")
 
@@ -248,21 +252,19 @@ class Coverage:
     """
     handler for code coverage to replace shortcomings with sphinx's coverage
 
-
     Add to conf.py:
 
-
     def setup(app):
-        coverage_handler = Coverage(app)
+        Coverage(app)
 
+    Args:
+        app:
+            sphinx-build app, for connections
     """
 
     DEBUG = True
 
     def __init__(self, app, logfile='coverage.txt'):
-
-        import inspect
-        import types
 
         self._autodoc = False  # don't output if there's no autodoc
         self._connect_funcs(app)
@@ -326,7 +328,7 @@ class Coverage:
                     print('skipping (External import)')
                 return True
 
-            if root != self._current_section:
+            elif root != self._current_section:
                 if self.DEBUG:
                     print('skipping (Internal import)', root)
                 return True
