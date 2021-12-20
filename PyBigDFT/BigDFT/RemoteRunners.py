@@ -903,7 +903,7 @@ class RemoteRunner(Runner, RemoteScript):
                  ssh='ssh', rsync='', local_dir='/tmp',
                  script="#!/bin/bash\n", python='python', arguments={},
                  protocol='JSON', extra_encoder_functions=[],
-                 required_files=[], output_files=[], verbose=None, **kwargs):
+                 required_files=[], output_files=[], verbose=True, **kwargs):
         self.protocol = protocol.lower()  # remove case sensitivity
         self.verbose = verbose
         if rsync == '':  # update rsync based on verbosity if not specified
