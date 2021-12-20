@@ -221,7 +221,7 @@ else:
 	# try to run the build for the various subprojects
 	import sphinxprebuild as spb
 	spb.project_builder('futile', builddir, 'doc', '..').build()
-	spb.project_builder('PyBigDFT', builddir, sourcepath='..').build()
+	spb.project_builder('PyBigDFT', builddir, sourcepath='..', extraargs='-a -E').build()
 	print (get_project_tuple('futile')) #spb.project_tuple('futile'), builddir)
 	intersphinx_mapping['futile'] = get_project_tuple('futile')
 	print (get_project_tuple('PyBigDFT'))
