@@ -13,9 +13,6 @@ from BigDFT.Calculators import Runner
 from BigDFT.Datasets import Dataset
 
 
-VERBOSE = True
-
-
 def _find_in_ls(ls_return, target):
     """Parse the output of a system 'ls', searching for a target file
 
@@ -41,14 +38,14 @@ def _bind_closure(f, **kwargs):
     return lambda: f(**kwargs)
 
 
-def _system(cmd, asynchronous=False):
+def _system(cmd, asynchronous=False, verbose=True):
     # from os import system
     # if VERBOSE:
     #     print(cmd)
     # system(cmd)
     import subprocess
     from warnings import warn
-    if VERBOSE:
+    if verbose:
         print('executing command: ' + repr(cmd))
     # note the use of universal_newlines
     # in python3, this forces the output to plain text instead of binary.
@@ -57,10 +54,31 @@ def _system(cmd, asynchronous=False):
                             universal_newlines=True)
     if not asynchronous:
         (out, err) = proc.communicate()
-        if VERBOSE:
+        if verbose:
             print(out)
         if err is not None and len(err) > 0:
             warn(err,  UserWarning)
+
+
+def _ensure_rsync(rsync):
+    """Ensure proper formatting of the rsync command
+
+    Allows for passing as just arguments, or the full rsync -args
+
+    Args:
+        rsync (str):
+            rsync command to be filtered
+
+    Returns:
+        str:
+            cleaned rsync
+    """
+    # ensure proper rsync formatting
+    # TODO(lbeal) incorporate into url class
+    if '-' not in rsync:
+        raise ValueError('rysnc argument issue, pass with "-" '
+                         '(such as "-auv")')
+    return 'rsync -' + rsync.split('-')[-1]
 
 
 def _ensure_dir(run_dir, ssh=None):
@@ -76,22 +94,27 @@ def _ensure_dir(run_dir, ssh=None):
         _system(ssh + " mkdir -p " + run_dir)
 
 
-def _sync_forward(files, rsync, local, url):
+def _sync_forward(files, rsync, local, url, verbose):
     from os.path import join
+    rsync = _ensure_rsync(rsync)
     for (srcdir, destdir), file_list in files.items():
         allfiles_src = ' '.join([join(srcdir, f) for f in file_list])
         if local:
-            _system(rsync + ' ' + allfiles_src + " " + destdir)
+            _system(rsync + ' ' + allfiles_src + " " + destdir,
+                    verbose=verbose)
         else:
-            _system(rsync + ' ' + allfiles_src + " " + url + ":" + destdir)
+            _system(rsync + ' ' + allfiles_src + " " + url + ":" + destdir,
+                    verbose=verbose)
 
 
-def _sync_backward(files, rsync, local, url):
+def _sync_backward(files, rsync, local, url, verbose):
     from os.path import join
+    rsync = _ensure_rsync(rsync)
     for (srcdir, destdir), file_list in files.items():
         if local:
             allfiles_src = ' '.join([join(srcdir, f) for f in file_list])
-            _system(rsync + ' ' + allfiles_src + " " + destdir)
+            _system(rsync + ' ' + allfiles_src + " " + destdir,
+                    verbose=verbose)
         else:
             basenames = ','.join(file_list)
             # TODO(lbeal) there's something deeper going on here, look into it
@@ -99,7 +122,8 @@ def _sync_backward(files, rsync, local, url):
             # strange. Probably treating the symptom, rather than the illness.
             if srcdir[-1] != '/':
                 srcdir += '/'
-            _system(f"{rsync} {url}:{srcdir}{{{basenames}}} {destdir}")
+            _system(f"{rsync} {url}:{srcdir}{{{basenames}}} {destdir}",
+                    verbose=verbose)
 
 
 class RemoteFunction():
@@ -272,7 +296,8 @@ class RemoteFunction():
         if hasattr(self, 'files_have_been_sent') and self.files_have_been_sent:
             pass
         else:
-            _sync_forward(files, self.rsync, self.no_ssh, self.url)
+            _sync_forward(files, self.rsync, self.no_ssh,
+                          self.url, self.verbose)
         self.files_sent(True)
 
     def append_function(self, extra_function):
@@ -339,7 +364,7 @@ class RemoteFunction():
         return command
 
     def is_finished(self, remotely=True, ssh='ssh',
-                    anyfile=True, timeout=0, verbose=True):
+                    anyfile=True, timeout=0, verbose=None):
         """
         Check if the function has been executed.
         This is controlled by the presence of the resultfile of the
@@ -361,6 +386,8 @@ class RemoteFunction():
         """
         from subprocess import check_output
         from os.path import join, getmtime
+        if verbose is None:
+            verbose = self.verbose
         if verbose:
             print('Checking for finished run... ', end='')
 
@@ -460,7 +487,8 @@ class RemoteFunction():
                 self.files_have_been_received:
             pass
         else:
-            _sync_backward(files, self.rsync, self.no_ssh, self.url)
+            _sync_backward(files, self.rsync, self.no_ssh,
+                           self.url, self.verbose)
         self.files_received(True)
 
     def fetch_result(self, remotely=True):
@@ -872,11 +900,17 @@ class RemoteRunner(Runner, RemoteScript):
 
     def __init__(self, function=None, submitter='bash', name=None,
                  url='localhost', skip=True, asynchronous=True, remote_dir='.',
-                 ssh='ssh', rsync='rsync -auv', local_dir='/tmp',
+                 ssh='ssh', rsync='', local_dir='/tmp',
                  script="#!/bin/bash\n", python='python', arguments={},
                  protocol='JSON', extra_encoder_functions=[],
-                 required_files=[], output_files=[], **kwargs):
+                 required_files=[], output_files=[], verbose=None, **kwargs):
         self.protocol = protocol.lower()  # remove case sensitivity
+        self.verbose = verbose
+        if rsync == '':  # update rsync based on verbosity if not specified
+            if verbose is not None and not verbose:
+                rsync = '-auq'
+            else:
+                rsync = '-auv'
         if function is None:  # function is always AiidaCalculator for aiida
             if self.protocol != 'aiida':
                 raise ValueError('Function can only be '
@@ -969,7 +1003,7 @@ class RemoteRunner(Runner, RemoteScript):
         asynchronous = False
         if self.run_options['asynchronous'] and self.no_ssh:
             asynchronous = True  # command += ' &'
-        _system(command, asynchronous=asynchronous)
+        _system(command, asynchronous=asynchronous, verbose=self.verbose)
         self.status = 'submitted'
         return {'status': 'submitted'}
 
