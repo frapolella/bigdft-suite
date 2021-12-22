@@ -262,7 +262,7 @@ class Coverage:
             sphinx-build app, for connections
     """
 
-    DEBUG = True
+    DEBUG = False
 
     def __init__(self, app, logfile='coverage.txt'):
 
@@ -273,7 +273,10 @@ class Coverage:
         self._sections = {}
         self._members = {}
 
+        self.objects = []
+
         self._current_section = ''
+        self._current__file__ = ''
         self._state = 'init'
 
         self._n_undoc = 0
@@ -284,17 +287,21 @@ class Coverage:
         app.connect('build-finished', self.finish)
         app.connect('autodoc-process-signature', self.obj_prepro)
 
-    def autodoc_skip(self, app, what, name, obj, skip, options):
-        self._autodoc = True
-        # start patterns to exclude from autodoc
+    def _eliminate_by_name(self, name):
+        # start patterns to exclude
         exclude_startswith = ['__',  # catch dunder functions
                               'test_',  # ignore any tests
+                              '_',  # private members
                               ]
 
-        skip_start = any(name.startswith(pattern)
-                         for pattern in exclude_startswith)
+        skip = any(name.startswith(pattern) for pattern in exclude_startswith)
 
-        if skip_start:
+        return skip
+
+    def autodoc_skip(self, app, what, name, obj, skip, options):
+        self._autodoc = True
+
+        if self._eliminate_by_name(name):
             # no point checking for docstring if we're skipping anyway
             return True
 
@@ -305,33 +312,6 @@ class Coverage:
 
         if self.DEBUG:
             print('\t', name, what, type(obj), end=' ')
-
-        # for modules we need to be careful of import issues
-        # get the fully qualified text from the typing to determine membership
-        if mode_module:
-            member_listing = str(self._members[name])
-
-            # TODO(lbeal) find a better way to do this
-            # extract full text from the membership info
-            # name just returns final portion and we need the root for imports
-            member_inheritance = member_listing[member_listing.find("'") + 1:
-                                                member_listing.rfind("'")]
-
-            if type(obj) in [types.FunctionType, types.MethodType]:
-                root = member_listing[member_listing.find(' ')+1:
-                                      member_listing.rfind('at')]
-            else:
-                root = member_inheritance.split('.')[0].strip()
-
-            if 'from' in member_inheritance:
-                if self.DEBUG:
-                    print('skipping (External import)')
-                return True
-
-            elif root != self._current_section:
-                if self.DEBUG:
-                    print('skipping (Internal import)', root)
-                return True
 
         # manage undocumented sections
         empty_doc = True
@@ -345,6 +325,9 @@ class Coverage:
                 empty_doc = True
 
         if empty_doc:
+            if self.DEBUG:
+                print(f'no doc for {name}')
+
             self._update_log(what, name)
         elif self.DEBUG:
             print()
@@ -376,38 +359,40 @@ class Coverage:
         if not self._autodoc:
             print('coverage not outputting: autodoc was never called'
                   '(use apidoc to create sourcefiles)')
-            return None
+            # return None
 
         initial_log_line = 'Undocumented Objects:'
 
         print('Coverage analysis complete, writing log at ' +
               self._logpath)
 
-        objects = app.env.domaindata['py']['objects']
-        modules = app.env.domaindata['py']['modules']
+        sphinx_objects = app.env.domaindata['py']['objects'].keys()
+        undoc = sorted(list(set(self.objects) - set(sphinx_objects)))
+        undoc_pc = 100 - 100*len(undoc)/len(self.objects)
 
-        # counts modules as an entity, subtract them from total
-        n_objects = len(objects) - len(modules)
+        if self.DEBUG:
+            print('#'*24 + ' Documented objects:')
+            print(sphinx_objects)
+            print('#'*24 + ' Objects found in source:')
+            print(self.objects)
+            print('#'*24 + ' Undocumented objects:')
+            print(undoc)
+            print('#'*24 + ' Coverage percentage:')
+            print(f'{undoc_pc:.2f}')
 
         with open(self._logpath, 'w+') as o:
+
             o.write(initial_log_line+'\n')
-            o.write('='*len(initial_log_line) + '\n\n')
+            o.write('='*len(initial_log_line)+'\n')
 
-            for doc, section in self._sections.items():
-                if len(section) > 0:
-                    o.write(doc + '\n')
-                    o.write('-'*len(doc) + '\n')
-                    for line in section:
-                        o.write(f'- {line}\n')
-                    o.write('\n')
+            for name in undoc:
+                o.write('\n'+name)
 
-            # add undocumented items to count
-            n_objects += self._n_undoc
-            undoc_pc = 100 - (100 * self._n_undoc / n_objects)
-            o.write('\nCoverage')
-            o.write('\n'+'-'*8)
-            o.write(f'\n{self._n_undoc} undocumented of {n_objects} objects')
-            o.write(f'\n==> {undoc_pc:.2f}% coverage')
+            o.write('\n\n')
+            o.write('Coverage percentage:\n')
+            o.write('--------------------\n')
+            o.write(f'{undoc_pc:.2f}% of discovered objects documented\n')
+            o.write(f'{len(undoc)} items are missing docstrings')
 
     def source_read(self, app, docname, source):
         # reading a new source file
@@ -420,17 +405,80 @@ class Coverage:
         # useless for coverage, only contains what's documented
         # print(app.env.domaindata['py']['objects'].keys())
 
+    def _count_object(self, objname, obj, rootname, depth=0):
+        # recursively count objects for comparison
+        appname = rootname + '.' + objname
+        if self.DEBUG:
+            print('\t'*depth + f'considering {appname}', end='... ')
+        msg = []
+
+        skip = False
+
+        # remove same names as autodoc
+        if self._eliminate_by_name(objname):
+            skip = True
+            msg.append('blacklisted name, ')
+
+        # avoids most imports
+        # if hasattr(obj, '__file__'):
+        #     if obj.__file__ != self._current__file__:
+        #         skip = True
+        #         msg.append('external import, ')
+
+        if hasattr(obj, '__loader__'):
+            if obj.__loader__ != self._current__load__:
+                skip = True
+                msg.append('loader mismatch (external import?), ')
+
+        # skip uncallables (but NOT properties!)
+        if not hasattr(obj, '__call__'):
+            if not hasattr(obj, '__set__'):
+                skip = True
+                msg.append('non callable structure, ')
+
+        if hasattr(obj, '__module__'):
+            if obj.__module__ != self._current_section:
+                skip = True
+                msg.append('module mismatch (local import from '
+                           f'{obj.__module__}), ')
+
+            elif not skip:
+                # also recursively grab members, if we're not already skipping
+                for membername, member in vars(obj).items():
+                    self._count_object(membername, member,
+                                       appname, depth+1)
+
+        # specific debugging
+        # if objname in ['TEST', 'endpoint']:
+        #     print('\nspecified debugging for ', objname)
+        #     print(dir(obj))
+
+        if not skip:
+            self.objects.append(appname)
+            if self.DEBUG:
+                print('appended as', appname)
+        elif self.DEBUG:
+            print(''.join(msg)[:-2] + '. Skipped.')
+
     def obj_prepro(self, app, what, name, obj, options, signature, return_annotation):
-        # print('prepro', name)
         if self.DEBUG:
             print('new section,', name)
         self._current_section = name
         self._sections[name] = []
 
-        if '.' not in name:
-            print('importing', name)
-            temp = __import__(name)
-            self._members = {item[0]:item[1] for item in inspect.getmembers(temp)}
+        self._current__file__ = getattr(obj, '__file__', '')
+        self._current__load__ = getattr(obj, '__loader__', '')
+
+        modname = getattr(obj, '__module__', None)
+        loader = getattr(obj, '__loader__', None)
+
+        # if this object is a module, get its members for comparison
+        if isinstance(obj, types.ModuleType):
+            if self.DEBUG:
+                print('moduletype', name, modname)
+
+            for membername, member in vars(obj).items():
+                self._count_object(membername, member, name, depth=1)
 
 
 def setup(app):
