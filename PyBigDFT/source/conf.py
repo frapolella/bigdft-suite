@@ -266,20 +266,27 @@ class Coverage:
 
     def __init__(self, app, logfile='coverage.txt'):
 
-        self._autodoc = False  # don't output if there's no autodoc
+        # initialise connections with the sphinx builder
         self._connect_funcs(app)
 
+        # logfile to output coverage stats to
         self._logpath = self._create_log(logfile)
-        self._sections = {}
-        self._members = {}
+        self._autodoc = False  # don't output if there's no autodoc
 
+        # custom counted object list
         self.objects = []
 
+        # section tracking
         self._current_section = ''
-        self._current__file__ = ''
-        self._state = 'init'
+        # self._current__file__ = ''
+        self._current__load__ = ''
+        self._sourcefile = ''
 
-        self._n_undoc = 0
+        # exclude patterns
+        self.exclude_startswith = ['__',  # catch dunder functions
+                                   'test_',  # ignore any tests
+                                   '_',  # private members
+                                  ]
 
     def _connect_funcs(self, app):
         app.connect('autodoc-skip-member', self.autodoc_skip)
@@ -288,17 +295,20 @@ class Coverage:
         app.connect('autodoc-process-signature', self.obj_prepro)
 
     def _eliminate_by_name(self, name):
-        # start patterns to exclude
-        exclude_startswith = ['__',  # catch dunder functions
-                              'test_',  # ignore any tests
-                              '_',  # private members
-                              ]
+        """eliminate objects based on their name"""
 
-        skip = any(name.startswith(pattern) for pattern in exclude_startswith)
+        skip = any(name.startswith(pattern) for pattern in
+                   self.exclude_startswith)
 
         return skip
 
     def autodoc_skip(self, app, what, name, obj, skip, options):
+        """Determine whether to skip this object
+
+        Returns:
+            (bool) skip:
+                skip flag passed back to autodoc
+        """
         self._autodoc = True
 
         if self._eliminate_by_name(name):
@@ -328,7 +338,6 @@ class Coverage:
             if self.DEBUG:
                 print(f'no doc for {name}')
 
-            self._update_log(what, name)
         elif self.DEBUG:
             print()
 
@@ -341,25 +350,16 @@ class Coverage:
 
         return logpath
 
-    def _update_log(self, what, name):
-
-        append = True
-
-        if append:
-            self._sections[self._current_section].append(name)
-            self._n_undoc += 1
-            if self.DEBUG:
-                print('listing', name, 'as undocumented')
-        if self.DEBUG:
-            print()
-
     def finish(self, app, exception):
-        """Connect to sphinx event `build-finished(app, exception)`"""
+        """Connect to sphinx event `build-finished(app, exception)`
+
+        Final cleanup, calculation and output of coverage stats
+        """
 
         if not self._autodoc:
             print('coverage not outputting: autodoc was never called'
                   '(use apidoc to create sourcefiles)')
-            # return None
+            return None
 
         initial_log_line = 'Undocumented Objects:'
 
@@ -395,18 +395,28 @@ class Coverage:
             o.write(f'{len(undoc)} items are missing docstrings')
 
     def source_read(self, app, docname, source):
-        # reading a new source file
+        """Hook into sphinx source read function"""
         name = docname.split('/')[-1]
         self._sourcefile = name
         if self.DEBUG:
             print()
             print('new sourcefile', name)
 
-        # useless for coverage, only contains what's documented
-        # print(app.env.domaindata['py']['objects'].keys())
-
     def _count_object(self, objname, obj, rootname, depth=0):
-        # recursively count objects for comparison
+        """recursively count store for comparison
+
+        Args:
+            objname (str):
+                name of the object
+            obj (object):
+                object itself (for recursion and other checks)
+            rootname (str):
+                call path up until now
+            depth:
+                tab indentation for debugging recursion
+        returns:
+            None
+        """
         appname = rootname + '.' + objname
         if self.DEBUG:
             print('\t'*depth + f'considering {appname}', end='... ')
@@ -461,16 +471,16 @@ class Coverage:
             print(''.join(msg)[:-2] + '. Skipped.')
 
     def obj_prepro(self, app, what, name, obj, options, signature, return_annotation):
+        """Hook into sphinx object call and store the object members"""
         if self.DEBUG:
             print('new section,', name)
         self._current_section = name
-        self._sections[name] = []
 
-        self._current__file__ = getattr(obj, '__file__', '')
+        # self._current__file__ = getattr(obj, '__file__', '')
         self._current__load__ = getattr(obj, '__loader__', '')
 
         modname = getattr(obj, '__module__', None)
-        loader = getattr(obj, '__loader__', None)
+        # loader = getattr(obj, '__loader__', None)
 
         # if this object is a module, get its members for comparison
         if isinstance(obj, types.ModuleType):
