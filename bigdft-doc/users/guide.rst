@@ -51,10 +51,10 @@ Running The Code
    /tutorials/N2.ipynb
    /tutorials/N2-solution.ipynb
    /tutorials/CalculatorsExamples.ipynb
-   /tutorials/Datasets.ipynb
    /tutorials/CH4.ipynb
+   /tutorials/Datasets.ipynb
+   /tutorials/RemoteRunner-Tutorial.ipynb
    /tutorials/CH4_aiida.ipynb
-   /tutorials/RemoteRunner.ipynb
 
 Examining and postprocessing the output
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

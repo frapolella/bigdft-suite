@@ -3,12 +3,31 @@ This module wraps the classes and functions you will need if you want to run
 PyBigDFT operations on a remote machine.
 """
 
+try:
+    from BigDFT.AiidaCalculator import AiidaCalculator
+    AIIDA_FLAG = True
+except ModuleNotFoundError:
+    AIIDA_FLAG = False
 
 from BigDFT.Calculators import Runner
 from BigDFT.Datasets import Dataset
 
 
-VERBOSE = True
+def _find_in_ls(ls_return, target):
+    """Parse the output of a system 'ls', searching for a target file
+
+    ls_return: bytestring return from _system "ls" call in target folder
+    target: target file (path or filename)
+
+    Returns:
+        bool: presence of target file
+    """
+    import os
+    if '/' in target or r'\\' in target:
+        target = os.path.split(target)[-1]
+
+    files = ls_return.decode('utf-8').split('\n')
+    return target in files
 
 
 def _bind_closure(f, **kwargs):
@@ -19,15 +38,15 @@ def _bind_closure(f, **kwargs):
     return lambda: f(**kwargs)
 
 
-def _system(cmd, asynchronous=False):
+def _system(cmd, asynchronous=False, verbose=True):
     # from os import system
     # if VERBOSE:
     #     print(cmd)
     # system(cmd)
     import subprocess
     from warnings import warn
-    if VERBOSE:
-        print(cmd)
+    if verbose:
+        print('executing command: ' + repr(cmd))
     # note the use of universal_newlines
     # in python3, this forces the output to plain text instead of binary.
     # this poorly named parameter was aliased as "text" in version 3.7
@@ -35,10 +54,31 @@ def _system(cmd, asynchronous=False):
                             universal_newlines=True)
     if not asynchronous:
         (out, err) = proc.communicate()
-        if VERBOSE:
+        if verbose:
             print(out)
         if err is not None and len(err) > 0:
             warn(err,  UserWarning)
+
+
+def _ensure_rsync(rsync):
+    """Ensure proper formatting of the rsync command
+
+    Allows for passing as just arguments, or the full rsync -args
+
+    Args:
+        rsync (str):
+            rsync command to be filtered
+
+    Returns:
+        str:
+            cleaned rsync
+    """
+    # ensure proper rsync formatting
+    # TODO(lbeal) incorporate into url class
+    if '-' not in rsync:
+        raise ValueError('rysnc argument issue, pass with "-" '
+                         '(such as "-auv")')
+    return 'rsync -' + rsync.split('-')[-1]
 
 
 def _ensure_dir(run_dir, ssh=None):
@@ -54,26 +94,36 @@ def _ensure_dir(run_dir, ssh=None):
         _system(ssh + " mkdir -p " + run_dir)
 
 
-def _sync_forward(files, rsync, local, url):
+def _sync_forward(files, rsync, local, url, verbose):
     from os.path import join
+    rsync = _ensure_rsync(rsync)
     for (srcdir, destdir), file_list in files.items():
         allfiles_src = ' '.join([join(srcdir, f) for f in file_list])
         if local:
-            _system(rsync + ' ' + allfiles_src + " " + destdir)
+            _system(rsync + ' ' + allfiles_src + " " + destdir,
+                    verbose=verbose)
         else:
-            _system(rsync + ' ' + allfiles_src + " " + url + ":" + destdir)
+            _system(rsync + ' ' + allfiles_src + " " + url + ":" + destdir,
+                    verbose=verbose)
 
 
-def _sync_backward(files, rsync, local, url):
+def _sync_backward(files, rsync, local, url, verbose):
     from os.path import join
+    rsync = _ensure_rsync(rsync)
     for (srcdir, destdir), file_list in files.items():
         if local:
             allfiles_src = ' '.join([join(srcdir, f) for f in file_list])
-            _system(rsync + ' ' + allfiles_src + " " + destdir)
+            _system(rsync + ' ' + allfiles_src + " " + destdir,
+                    verbose=verbose)
         else:
             basenames = ','.join(file_list)
-            _system(rsync + ' ' + url + ":" + srcdir + "{" + basenames + '} ' +
-                    destdir)
+            # TODO(lbeal) there's something deeper going on here, look into it
+            # files_to_receive is being triplicated and the missing '/' is
+            # strange. Probably treating the symptom, rather than the illness.
+            if srcdir[-1] != '/':
+                srcdir += '/'
+            _system(f"{rsync} {url}:{srcdir}{{{basenames}}} {destdir}",
+                    verbose=verbose)
 
 
 class RemoteFunction():
@@ -246,7 +296,8 @@ class RemoteFunction():
         if hasattr(self, 'files_have_been_sent') and self.files_have_been_sent:
             pass
         else:
-            _sync_forward(files, self.rsync, self.no_ssh, self.url)
+            _sync_forward(files, self.rsync, self.no_ssh,
+                          self.url, self.verbose)
         self.files_sent(True)
 
     def append_function(self, extra_function):
@@ -312,7 +363,8 @@ class RemoteFunction():
             command = ' '.join([ssh, self.url, '"'+command+'"'])
         return command
 
-    def is_finished(self, remotely=True, ssh='ssh'):
+    def is_finished(self, remotely=True, ssh='ssh',
+                    anyfile=True, timeout=0, verbose=None):
         """
         Check if the function has been executed.
         This is controlled by the presence of the resultfile of the
@@ -323,35 +375,120 @@ class RemoteFunction():
                 filesystem
             ssh (str): the ssh interpreter to be employed. Use internal value
                 if not provided. Only meaningful if remotely is True.
+            anyfile (bool): determine if any run is finished. Useful if the run
+                in question is asyncronous
+            timeout (int): maximum number of times is_finished can be called
+                before the check times out, prevents infinite loops.
+                Set to -1 to disable check (Dangerous!)
+                Set to nonzero integer to limit to `timeout` calls.
         Return:
             bool: True if ready, False otherwise.
         """
-        from subprocess import check_output, CalledProcessError
-        from os.path import join
+        from subprocess import check_output
+        from os.path import join, getmtime
+        if verbose is None:
+            verbose = self.verbose
+        if verbose:
+            print('Checking for finished run... ', end='')
 
         remotefile = self.resultfile
 
         ssh = getattr(self, 'ssh', ssh)
 
         if remotely:
-            remotefile = join(self.remote_directory, remotefile)
+            # better to ask forgiveness...
+            try:
+                root = self.remote_directory
+            except AttributeError as E:
+                # no remote file found, probably haven't called run() prior
+                # initiate timeout behaviour if enabled
+                if timeout >= 0:
+                    if not hasattr(self, '_is_finished_timeout'):
+                        # first call, set attribute
+                        self._is_finished_timeout = 0
+
+                    self._is_finished_timeout += 1
+
+                    if self._is_finished_timeout >= timeout:
+                        if verbose:
+                            print('Remote run not found (have we run?)')
+                        raise AttributeError(E)
+                if verbose:
+                    print('No (No files found)')
+                return False
         else:
-            remotefile = join(self.local_directory, remotefile)
-        try:
+            # TODO(lbeal) Propogate timeout feature from remote to local?
+            root = self.local_directory
+
+        remotefile = join(root, remotefile)
+
+        # check that a remote results file exists
+        # check_output will return a CalledProcessError
+        # in the event that none are present
+        if not remotely or self.no_ssh:
+            if verbose:
+                print('locally... ', end='')
+            ret = check_output(["ls", root])
+        else:
+            if verbose:
+                print('remotely... ', end='')
+            ret = check_output([ssh, self.url, "ls", root])
+
+        file_present = _find_in_ls(ret, remotefile)
+
+        if not file_present:
+            if verbose:
+                print('No (No result file)')
+            return False  # no file
+
+        # we have a results file, check modification times if we care about
+        # the _current_ run
+        if not anyfile:
+            runfile = join(root, self.runfile)
+
+            # need ssh
+            # can stat -c %Y {file} for unix time
+
+            # file modification times (unix) of results, and runner
             if not remotely or self.no_ssh:
-                check_output(["ls", remotefile])
+                res_mtime = getmtime(remotefile)
+                run_mtime = getmtime(runfile)
             else:
-                check_output([ssh, self.url, "ls", remotefile])
-            return True
-        except CalledProcessError:
-            return False
+                # Get the modified time using stat. Returns bytes, so
+                # may need to also check the encoding. Set to utf-8 for now
+                res_mtime = check_output(['ssh', self.url, 'stat', '-c',
+                                          '%Y' , remotefile])  # noqa E203
+                run_mtime = check_output(['ssh', self.url, 'stat', '-c',
+                                          '%Y' , runfile])  # noqa E203
+                # Decode bytes
+                res_mtime = int(res_mtime.decode('utf-8'))
+                run_mtime = int(run_mtime.decode('utf-8'))
+
+            # if the results file was modified after the current run file
+            # there is likely a run still in progress, so return false
+            if res_mtime < run_mtime:
+
+                if verbose:
+                    print('No (Outdated resultsfile)')
+                return False  # there's a file, but from before this run
+
+            if verbose:
+                print('Yes (And recent run)')
+            self.status = 'Finished'
+            return True  # res file, and from after the last run
+
+        if verbose:
+            print('Yes (Found a results file)')
+        self.status = 'Finished'
+        return True  # file, and we care about any run
 
     def receive_files(self, files):
         if hasattr(self, 'files_have_been_received') and \
                 self.files_have_been_received:
             pass
         else:
-            _sync_backward(files, self.rsync, self.no_ssh, self.url)
+            _sync_backward(files, self.rsync, self.no_ssh,
+                           self.url, self.verbose)
         self.files_received(True)
 
     def fetch_result(self, remotely=True):
@@ -364,7 +501,13 @@ class RemoteFunction():
         Returns:
             The object returned by the original function
         """
-        if not self.is_finished(remotely=remotely):
+
+        if self.protocol == 'aiida':
+            # is_finished does not work for an aiida run
+            print('retrieving stored aiida run')
+            return self._read_results('')
+
+        elif not self.is_finished(remotely=remotely):
             raise ValueError("Calculation not completed yet")
 
         files = self.resultfiles
@@ -429,15 +572,16 @@ class RemoteDillFunction(RemoteFunction):
     def _make_run(self, run_dir):
         self.resultfile = self.name + '-result.dill'
         self.runfile = self.name + "-run.py"
-        pscript = "# Run the serialized script\n"
-        pscript += "from dill import load, dump\n"
-        pscript += "with open(\""+self.serialized_file+"\" , \"rb\")"
-        pscript += " as ifile:\n"
-        pscript += "    fun = load(ifile)\n"
-        pscript += "result = fun()\n"
-        pscript += "with open(\""+self.resultfile+"\" , \"wb\") as ofile:\n"
-        pscript += "    dump(result, ofile)\n"
-        return pscript
+        pscript = ["# Run the serialized script\n"]
+        pscript.append("from dill import load, dump\n")
+        pscript.append("with open(\""+self.serialized_file+"\" , \"rb\")")
+        pscript.append(" as ifile:\n")
+        pscript.append("    fun = load(ifile)\n")
+        pscript.append("result = fun()\n")
+        pscript.append("with open(\""+self.resultfile+"\" , "
+                                                      "\"wb\") as ofile:\n")
+        pscript.append("    dump(result, ofile)\n")
+        return ''.join(pscript)
 
     def _read_results(self, run_dir):
         from dill import load
@@ -520,58 +664,63 @@ class RemoteJSONFunction(RemoteFunction):
     def _make_run(self, run_dir):
         self.resultfile = self.name + '-result.json'
         self.runfile = self.name + "-run.py"
-        pscript = "kwargs = {}\n"
-        pscript += "import json\n"
+        pscript = ["kwargs = {}\n"]
+        pscript.append("import json\n")
         if self.serialized_file != '':
-            pscript += "# Unpack the argument tarfile if present\n"
-            pscript += "import tarfile\n"
-            pscript += "# extract the archive\n"
-            pscript += "arch = tarfile.open('" + self.serialized_file + "')\n"
-            pscript += "#arch.extractall(path='.')\n"
-            # pscript += "files = arch.getnames()\n"
+            pscript.append("# Unpack the argument tarfile if present\n")
+            pscript.append("import tarfile\n")
+            pscript.append("# extract the archive\n")
+            pscript.append("arch = tarfile.open('" + self.serialized_file +
+                           "')\n")
+            pscript.append("#arch.extractall(path='.')\n")
+            # pscript.append("files = arch.getnames()\n")
             for arg in self.arguments_serialization.keys():
-                pscript += "#with open('" + arg + ".json', 'r') as f:\n"
-                pscript += "with arch.extractfile('" + arg + ".json') as f:\n"
-                pscript += "    kwargs['" + arg + "'] = json.load(f)\n"
-        pscript += "arch.close()\n"
-        pscript += "extra_encoder_functions = []\n"
+                pscript.append("#with open('" + arg + ".json', 'r') as f:\n")
+                pscript.append("with arch.extractfile('" + arg + ".json') as "
+                                                                 "f:\n")
+                pscript.append("    kwargs['" + arg + "'] = json.load(f)\n")
+        pscript.append("arch.close()\n")
+        pscript.append("extra_encoder_functions = []\n")
         for name, func in self.encoder_functions_serialization.items():
-            pscript += func['source']
-            pscript += "extra_encoder_functions.append({'cls'" + name + \
-                ", 'func:'" + func['name'] + "})\n"
-        pscript += "class CustomEncoder(json.JSONEncoder):\n"
-        pscript += "    def default(self, obj):\n"
-        pscript += "        try:\n"
-        pscript += "            import numpy as np\n"
-        pscript += "            nonumpy = False\n"
-        pscript += "        except ImportError:\n"
-        pscript += "            nonumpy = True\n"
-        pscript += "        if not nonumpy:\n"
-        pscript += "            if isinstance(obj, (np.int_, np.intc,\n"
-        pscript += "                                np.intp, np.int8,\n"
-        pscript += "                                np.int16, np.int32,\n"
-        pscript += "                                np.int64, np.uint8,\n"
-        pscript += "                                np.uint16, np.uint32,\n"
-        pscript += "                                np.uint64)):\n"
-        pscript += "                return int(obj)\n"
-        pscript += "            elif isinstance(obj, (np.float_, np.float16,\n"
-        pscript += "                                  np.float32,\n"
-        pscript += "                                  np.float64)):\n"
-        pscript += "                return float(obj)\n"
-        pscript += "            elif isinstance(obj, (np.ndarray,)):\n"
-        pscript += "                return obj.tolist()\n"
-        pscript += "        if isinstance(obj, (set,)):\n"
-        pscript += "            return list(obj)\n"
-        pscript += "        else:\n"
-        pscript += "            for spec in extra_encoder_functions:\n"
-        pscript += "                if isinstance(obj, (spec['cls'],)):\n"
-        pscript += "                    return spec['func'](obj)\n"
-        pscript += "        return json.JSONEncoder.default(self, obj)\n"
-        pscript += self.function
-        pscript += "result = "+self.function_name+"(**kwargs)\n"
-        pscript += "with open(\""+self.resultfile+"\" , \"w\") as ofile:\n"
-        pscript += "    json.dump(result, ofile, cls=CustomEncoder)\n"
-        return pscript
+            pscript.append(func['source'])
+            pscript.append("extra_encoder_functions.append({'cls'" + name +
+                           ", 'func:'" + func['name'] + "})\n")
+        pscript.append("class CustomEncoder(json.JSONEncoder):\n")
+        pscript.append("    def default(self, obj):\n")
+        pscript.append("        try:\n")
+        pscript.append("            import numpy as np\n")
+        pscript.append("            nonumpy = False\n")
+        pscript.append("        except ImportError:\n")
+        pscript.append("            nonumpy = True\n")
+        pscript.append("        if not nonumpy:\n")
+        pscript.append("            if isinstance(obj, (np.int_, np.intc,\n")
+        pscript.append("                                np.intp, np.int8,\n")
+        pscript.append("                                np.int16, np.int32,\n")
+        pscript.append("                                np.int64, np.uint8,\n")
+        pscript.append("                                np.uint16, "
+                       "np.uint32,\n")
+        pscript.append("                                np.uint64)):\n")
+        pscript.append("                return int(obj)\n")
+        pscript.append("            elif isinstance(obj, (np.float_, "
+                       "np.float16,\n")
+        pscript.append("                                  np.float32,\n")
+        pscript.append("                                  np.float64)):\n")
+        pscript.append("                return float(obj)\n")
+        pscript.append("            elif isinstance(obj, (np.ndarray,)):\n")
+        pscript.append("                return obj.tolist()\n")
+        pscript.append("        if isinstance(obj, (set,)):\n")
+        pscript.append("            return list(obj)\n")
+        pscript.append("        else:\n")
+        pscript.append("            for spec in extra_encoder_functions:\n")
+        pscript.append("                if isinstance(obj, (spec['cls'],)):\n")
+        pscript.append("                    return spec['func'](obj)\n")
+        pscript.append("        return json.JSONEncoder.default(self, obj)\n")
+        pscript.append(self.function)
+        pscript.append("result = "+self.function_name+"(**kwargs)\n")
+        pscript.append("with open(\""+self.resultfile+"\" , \"w\") as "
+                                                      "ofile:\n")
+        pscript.append("    json.dump(result, ofile, cls=CustomEncoder)\n")
+        return ''.join(pscript)
 
     def _read_results(self, run_dir):
         from json import load
@@ -583,6 +732,71 @@ class RemoteJSONFunction(RemoteFunction):
     def append_function(self, extra_function):
         raise NotImplementedError('Cannot append a function.' +
                                   ' Use a RemoteScript to concatenate')
+
+
+if AIIDA_FLAG:
+    class RemoteAiidaFunction(AiidaCalculator):
+        """Pass a function to a remote machine using the AiiDA infrastructure
+
+        """
+
+        def __init__(self, name, **kwargs):
+            self.name = name
+            self.remotely = False  # yes, but also no
+            self.resultfile = AIIDA_FLAG
+            self.output_files = []
+
+            # convert kwargs into args used by AiidaCalculator
+            # TODO(lbeal): find a more elegant way of doing this
+            AiiDA_arg_translate = {'mpi_procs_per_machine': 'NMPIVAR',
+                                   'omp': 'NOMPVAR',
+                                   }
+            self.AiiDA_args = {'code': 'bigdft@localhost'}
+            for a, k in AiiDA_arg_translate.items():
+                if k in kwargs:
+                    self.AiiDA_args[a] = kwargs.get(k)
+
+        def setup(self, **kwargs):
+            """Create a remote Aiida Function by passing values to constructor
+            """
+            super().__init__(**self.AiiDA_args)
+            # a dict containing files to send is expected, return empty dict
+            return {}
+
+        def call(self, **kwargs):
+            """Usually provides the command to execute the function.
+
+            In this case, calling is handled by AiiDA,
+            so is just a placeholder.
+
+            Args:
+                kwargs: Dummy holder to accept keyword args.
+
+            Returns:
+                str: empty str, calling is handled by aiida
+            """
+
+            return ''
+
+        def process_run(self, **kwargs):
+            # don't run if we don't have to
+            # TODO(lbeal): add an alternative "if run_options['skip']:"
+            if hasattr(self, '_result'):
+                return {'status': 'finished_remotely'}
+
+            # because of name mangling this process_run takes priority over
+            # the one in AiidaCalculator. Call that one instead if needed
+            inp = kwargs.get('input', None)
+            if inp is None:
+                return super().process_run(**kwargs)
+            # call the run method of the aiida calculator
+            self._result = self.run(**kwargs)
+
+            return {'status': 'submitted'}
+
+        def _read_results(self):
+
+            return self._result
 
 
 class RemoteScript(RemoteFunction):
@@ -626,6 +840,8 @@ class RemoteScript(RemoteFunction):
             self.script = self.script(**self.arguments)
 
     def _read_results(self, run_dir):
+        if self.protocol == 'aiida':  # dirty deferrence
+            return self.remote_function._read_results()
         from os.path import join
         with open(join(run_dir, self.resultfile), 'rb') as ifile:
             res = [line.decode('utf-8') for line in ifile.readlines()]
@@ -682,12 +898,25 @@ class RemoteRunner(Runner, RemoteScript):
             which will be substituted in the string representation.
     """
 
-    def __init__(self, function, submitter='bash', name=None,
+    def __init__(self, function=None, submitter='bash', name=None,
                  url='localhost', skip=True, asynchronous=True, remote_dir='.',
-                 ssh='ssh', rsync='rsync -auv', local_dir='/tmp',
+                 ssh='ssh', rsync='', local_dir='/tmp',
                  script="#!/bin/bash\n", python='python', arguments={},
                  protocol='JSON', extra_encoder_functions=[],
-                 required_files=[], output_files=[], **kwargs):
+                 required_files=[], output_files=[], verbose=True, **kwargs):
+        self.protocol = protocol.lower()  # remove case sensitivity
+        self.verbose = verbose
+        if rsync == '':  # update rsync based on verbosity if not specified
+            if verbose is not None and not verbose:
+                rsync = '-auq'
+            else:
+                rsync = '-auv'
+        if function is None:  # function is always AiidaCalculator for aiida
+            if self.protocol != 'aiida':
+                raise ValueError('Function can only be '
+                                 'None for AiiDA based runs')
+            if name is None:  # set name if none specified
+                name = 'AiiDA-calc'
         if name is None:
             name = function.__name__
         super().__init__(submitter=submitter, name=name, script=script,
@@ -695,7 +924,7 @@ class RemoteRunner(Runner, RemoteScript):
                          url=url, skip=skip, asynchronous=asynchronous,
                          remote_dir=remote_dir,
                          ssh=ssh, rsync=rsync, local_dir=local_dir,
-                         protocol=protocol, python=python,
+                         protocol=self.protocol, python=python,
                          extra_encoder_functions=extra_encoder_functions,
                          required_files=required_files, function=function,
                          arguments=arguments, output_files=output_files,
@@ -703,6 +932,7 @@ class RemoteRunner(Runner, RemoteScript):
         self.remote_function = self._create_remote_function(
             name, self._global_options)
         self.append_function(self.remote_function)
+        self.status = 'Init'
 
     def _create_remote_function(self, name, options):
         rfargs = {'submitter': options['python'],
@@ -710,13 +940,24 @@ class RemoteRunner(Runner, RemoteScript):
                   'function': options['function'],
                   'required_files': options['required_files']}
         protocol = options['protocol']
-        if protocol == 'JSON':
+
+        dispatch = {'json': RemoteJSONFunction,
+                    'dill': RemoteDillFunction}
+        if AIIDA_FLAG:  # if aiida is in the env, add it to the dispatch table
+            dispatch['aiida'] = RemoteAiidaFunction
+        if protocol not in dispatch:
+            raise ValueError('protocol must be one of',
+                             list(dispatch.keys()))
+
+        cls = dispatch[protocol]
+        if protocol == 'json':
             rfargs.update(options['extra_encoder_functions'])
-            cls = RemoteJSONFunction
-            pass
-        elif protocol == 'Dill':
-            cls = RemoteDillFunction
-            pass
+        if protocol == 'aiida':
+            update = ['NMPIVAR', 'NOMPVAR']
+            for key in [k for k in update if k in options]:
+                print(f'passed key {key} to remote')
+                rfargs[key] = options[key]
+
         # all the keys of the instantiated class so far are protected.
         self.protected_arguments = list(rfargs.keys())
         reargs = self._check_protected_arguments(options['arguments'])
@@ -744,26 +985,37 @@ class RemoteRunner(Runner, RemoteScript):
         return {key: self.run_options[key] for key in opts}
 
     def process_run(self, files):
+        # print('run', self.protocol)
+        if self.protocol == 'aiida':
+            return self.remote_function.process_run(**self.local_options)
         if self.run_options['skip']:
-            if self.is_finished(remotely=False):
+            # changed checks to ensure recent files 20211130
+            # TODO(lbeal) verify integrity
+            # decreased base verbosity
+            if self.is_finished(remotely=False, anyfile=False, verbose=False):
                 return {'status': 'finished_locally'}
         self.send_files(files, **self._get_opts(['url', 'rsync']))
         ssh = self.run_options['ssh']
         if self.run_options['skip']:
-            if self.is_finished(ssh=ssh):
+            if self.is_finished(ssh=ssh, anyfile=False, verbose=False):
                 return {'status': 'finished_remotely'}
         command = self.call(ssh=ssh)
         asynchronous = False
         if self.run_options['asynchronous'] and self.no_ssh:
             asynchronous = True  # command += ' &'
-        _system(command, asynchronous=asynchronous)
+        _system(command, asynchronous=asynchronous, verbose=self.verbose)
+        self.status = 'submitted'
         return {'status': 'submitted'}
 
     def post_processing(self, files, status):
+        if self.protocol == 'aiida':
+            return self.remote_function._result
         if self.run_options['asynchronous']:
             if status == 'finished_locally':
                 print('Data are retrieved from local directory')
                 return self.fetch_result(remotely=False)
+            elif status == 'finished_remotely':
+                return self.fetch_result(remotely=True)
         else:
             return self.fetch_result()
 
@@ -791,6 +1043,7 @@ class RemoteDataset(Dataset):
         Dataset.__init__(self, label=label, run_dir=run_dir, force=force,
                          **kwargs)
         self.database = RunsDatabase(database_file)
+        self.protocol = kwargs.get('protocol', None)
         # self.database_file = database_file
         # self.database = self._construct_database(self.database_file)
 
@@ -817,6 +1070,10 @@ class RemoteDataset(Dataset):
         """
         from os.path import join
         # first fill the internal database
+        # 'inp' causes problems with aiida, must translate to 'input'
+        if 'inp' in kwargs['arguments'] and self.protocol == 'aiida':
+            vals = kwargs['arguments'].pop('inp')
+            kwargs['arguments']['input'] = vals
         Dataset.append_run(self, id, Runner(), **kwargs)
         # then create the actual remote runner to be included
         inp = self.runs[-1]
@@ -826,6 +1083,9 @@ class RemoteDataset(Dataset):
         else:
             basedir = self.get_global_option('run_dir')
         inp['local_dir'] = basedir
+        # for some reason a prior RemoteRunner.run() can add it's own output
+        # file here. Force it to be empty.
+        inp['output_files'] = []
         name = self.names[-1]
         # the arguments have to be substituted before the run call
         if remote_runner is not None:
@@ -875,7 +1135,8 @@ class RemoteDataset(Dataset):
         # and mark them as sent.
         for irun, calc in enumerate(self.calculators):
             remote_runner = self.calculators[irun]['calc']
-            if irun > 0:
+            # never if aiida run (aiida handles this), just mark as sent
+            if irun > 0 or remote_runner.protocol == 'aiida':
                 remote_runner.files_sent(True)
             remote_runner.send_files(files_to_send,
                                      url=get_local_run_info(irun, 'url'),
@@ -884,9 +1145,8 @@ class RemoteDataset(Dataset):
         return {}
 
     def process_run(self):
-        """
-        Run the dataset, by performing explicit run of each of the item of the
-           runs_list.
+        """Run the dataset, by performing explicit run of each of the item of
+        the runs_list.
         """
         self._run_the_calculations(selection=self.selection)
         # Also, update the database informing that
@@ -896,6 +1156,23 @@ class RemoteDataset(Dataset):
                 continue
             self.database.register(name)  # self._register_database(name)
         return {}
+
+    def is_finished(self, anyfile=True, verbose=False):
+        """Returns all() of is_finished methods of each runner present
+
+        Args:
+            anyfile (bool): Checks for file recency if False
+
+            verbose (bool): Will not print checking status if False
+
+        Returns:
+            bool: True if all runs have completed
+        """
+
+        fin = [run['calc'].is_finished(anyfile=anyfile, verbose=verbose) for
+               run in self.calculators]
+
+        return all(fin)
 
     # def _check_database(self, name):
     #     return name in self.database
@@ -937,8 +1214,21 @@ class RunsDatabase():
         database_file (str): name of the file used to store the data
     """
     def __init__(self, database_file):
-        self.filename = database_file
+        self.filename = self._ensure_name(database_file)
         self.database = self._construct_database(self.filename)
+
+    def _ensure_name(self, name):
+        """forces the database file to be a .yaml file"""
+        # not a yaml file
+        if not name.endswith('.yaml'):
+            if '.' in name:
+                yamlfile = '.'.join(name.split('.')[:-1]) + '.yaml'
+            else:
+                yamlfile = name + '.yaml'
+        else:
+            yamlfile = name
+
+        return yamlfile
 
     def _construct_database(self, name):
         from yaml import load, Loader
