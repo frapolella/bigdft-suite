@@ -689,8 +689,9 @@ class Logfile():
         #           self.astruct.get('cell', 'Free BC')}]
         summary = []
         if 'Atomic System Properties' in self.log:
-            summary.append({'Atom types':
-                    self.log['Atomic System Properties'].get('Types of atoms', None)})
+            summary.append(
+                {'Atom types': self.log['Atomic System Properties'].get(
+                    'Types of atoms', None)})
         if hasattr(self, 'astruct'):
             summary.append({'cell': self.astruct.get('cell', 'Free BC')})
         # normal printouts in the document, according to definition
