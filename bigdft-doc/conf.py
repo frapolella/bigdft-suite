@@ -23,7 +23,7 @@ sys.path.insert(0, sourcepath)
 suitepath = os.path.abspath(os.path.join(sourcepath, '..'))
 pythonfutilepath = os.path.join(sourcepath, 'futile', 'python')
 sys.path.insert(0, pythonfutilepath)
-#sys.path.insert(0, suitepath)
+sys.path.insert(0, suitepath)
 print (sys.path)
 # -- General configuration ------------------------------------------------
 
@@ -35,17 +35,17 @@ print (sys.path)
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
 # ones.
 extensions = ['sphinx.ext.autodoc',
-              'sphinx.ext.doctest',
-              'sphinx.ext.intersphinx',
-              'sphinx.ext.todo',
-              'sphinx.ext.coverage',
-              'sphinx.ext.mathjax',
-              'sphinx.ext.ifconfig',
-              'sphinx.ext.viewcode',
-              'sphinx.ext.githubpages',
-              'sphinxcontrib.programoutput',
-              'sphinxfortran.fortran_domain',
-              'nbsphinx']
+			  'sphinx.ext.doctest',
+			  'sphinx.ext.intersphinx',
+			  'sphinx.ext.todo',
+			  'sphinx.ext.coverage',
+			  'sphinx.ext.mathjax',
+			  'sphinx.ext.ifconfig',
+			  'sphinx.ext.viewcode',
+			  'sphinx.ext.githubpages',
+			  'sphinxcontrib.programoutput',
+			  'sphinxfortran.fortran_domain',
+			  'nbsphinx']
 
 # Add any paths that contain templates here, relative to this directory.
 # templates_path = ['sphinxdoctemplates']
@@ -65,7 +65,7 @@ copyright = u'2018-%s, BigDFT developers'
 author = u'BigDFT developers'
 
 absolute_intersphinx_path = os.environ.get(
-    'ABSOLUTE_INTERSPHINX_PATH') == 'True'
+	'ABSOLUTE_INTERSPHINX_PATH') == 'True'
 
 # The version info for the project you're documenting, acts as replacement for
 # |version| and |release|, also used in various other places throughout the
@@ -87,7 +87,7 @@ language = None
 # directories to ignore when looking for source files.
 # This patterns also effect to html_static_path and html_extra_path
 exclude_patterns = ['sphinxdocbuild', 'cmake*', 'ipython', 'Thumbs.db',
-                    '.DS_Store']
+					'.DS_Store']
 
 # The name of the Pygments (syntax highlighting) style to use.
 pygments_style = 'sphinx'
@@ -118,7 +118,7 @@ html_static_path = ['static']
 # These paths are either relative to html_static_path
 # or fully qualified paths (eg. https://...)
 html_css_files = [
-    'custom.css',
+	'custom.css',
 ]
 
 # -- Options for HTMLHelp output ------------------------------------------
@@ -130,29 +130,29 @@ htmlhelp_basename = 'BigDFT-suitedoc'
 # -- Options for LaTeX output ---------------------------------------------
 
 latex_elements = {
-    # The paper size ('letterpaper' or 'a4paper').
-    #
-    # 'papersize': 'letterpaper',
+	# The paper size ('letterpaper' or 'a4paper').
+	#
+	# 'papersize': 'letterpaper',
 
-    # The font size ('10pt', '11pt' or '12pt').
-    #
-    # 'pointsize': '10pt',
+	# The font size ('10pt', '11pt' or '12pt').
+	#
+	# 'pointsize': '10pt',
 
-    # Additional stuff for the LaTeX preamble.
-    #
-    # 'preamble': '',
+	# Additional stuff for the LaTeX preamble.
+	#
+	# 'preamble': '',
 
-    # Latex figure (float) alignment
-    #
-    # 'figure_align': 'htbp',
+	# Latex figure (float) alignment
+	#
+	# 'figure_align': 'htbp',
 }
 
 # Grouping the document tree into LaTeX files. List of tuples
 # (source start file, target name, title,
 #  author, documentclass [howto, manual, or own class]).
 latex_documents = [
-    (master_doc, 'BigDFT-suite.tex', u'BigDFT-suite Documentation',
-     u'BigDFT developers', 'manual'),
+	(master_doc, 'BigDFT-suite.tex', u'BigDFT-suite Documentation',
+	 u'BigDFT developers', 'manual'),
 ]
 
 
@@ -161,8 +161,8 @@ latex_documents = [
 # One entry per manual page. List of tuples
 # (source start file, name, description, authors, manual section).
 man_pages = [
-    (master_doc, 'bigdft-suite', u'BigDFT-suite Documentation',
-     [author], 1)
+	(master_doc, 'bigdft-suite', u'BigDFT-suite Documentation',
+	 [author], 1)
 ]
 
 
@@ -172,9 +172,9 @@ man_pages = [
 # (source start file, target name, title, author,
 #  dir menu entry, description, category)
 texinfo_documents = [
-    (master_doc, 'BigDFT-suite', u'BigDFT-suite Documentation',
-     author, 'BigDFT-suite', 'A DFT suite based on Wavelets.',
-     'Miscellaneous'),
+	(master_doc, 'BigDFT-suite', u'BigDFT-suite Documentation',
+	 author, 'BigDFT-suite', 'A DFT suite based on Wavelets.',
+	 'Miscellaneous'),
 ]
 
 # -- Options for Epub output ----------------------------------------------
@@ -203,24 +203,27 @@ builddir = None
 
 
 def get_project_tuple(package):
-    projectdir = os.path.abspath(os.path.join(suitepath, package, 'build',
-                                              'html'))
-    if not absolute_intersphinx_path:
-        projectdir = os.path.relpath(projectdir, os.getcwd())
-    inventory_path = os.path.join(projectdir, 'objects.inv')
-    return projectdir, inventory_path
+	projectdir = os.path.abspath(os.path.join(suitepath, package, 'build',
+											  'html'))
+	if not absolute_intersphinx_path:
+		projectdir = os.path.relpath(projectdir, os.getcwd())
+	inventory_path = os.path.join(projectdir, 'objects.inv')
+	return projectdir, inventory_path
 
 
 on_rtd = os.environ.get('READTHEDOCS') == 'True'
+
 if on_rtd:
-    intersphinx_mapping['futile'] = ('https://bigdft-suite.readthedocs.io/projects/futile/en/latest/', None)
-    intersphinx_mapping['pybigdft'] = ('https://bigdft-suite.readthedocs.io/projects/PyBigDFT/en/latest/', None)
+	intersphinx_mapping['futile'] = ('https://bigdft-suite.readthedocs.io/projects/futile/en/latest/', None)
+	intersphinx_mapping['pybigdft'] = ('https://bigdft-suite.readthedocs.io/projects/PyBigDFT/en/latest/', None)
 else:
-    # try to run the build for the various subprojects
-    import sphinxprebuild as spb
-    spb.project_builder('futile', builddir, 'doc', '..').build()
-    spb.project_builder('PyBigDFT', builddir, sourcepath='..').build()
-    print (get_project_tuple('futile')) #spb.project_tuple('futile'), builddir)
-    intersphinx_mapping['futile'] = get_project_tuple('futile')
-    print (get_project_tuple('PyBigDFT'))
-    intersphinx_mapping['pybigdft'] = get_project_tuple('PyBigDFT')
+	#build help pages from template
+	# try to run the build for the various subprojects
+	import sphinxprebuild as spb
+	spb.project_builder('futile', builddir, 'doc', '..').build()
+	spb.project_builder('PyBigDFT', builddir, sourcepath='..').build()
+	print (get_project_tuple('futile')) #spb.project_tuple('futile'), builddir)
+	intersphinx_mapping['futile'] = get_project_tuple('futile')
+	print (get_project_tuple('PyBigDFT'))
+	intersphinx_mapping['pybigdft'] = get_project_tuple('PyBigDFT')
+	print(sys.path)
