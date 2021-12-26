@@ -432,7 +432,7 @@ class Logfile():
             return 0  # single point run
     #
 
-    def __toType(self, val, tp = None):
+    def __toType(self, val, tp=None):
         from futile.Utils import floatify
         if tp == FLOAT_SCALAR:
             return floatify(val)
@@ -442,7 +442,8 @@ class Logfile():
             except ValueError:
                 pass
         elif tp is not None:
-            raise ValueError("Unsupported type '%s' to convert '%s'." % (tp, val))
+            raise ValueError("Unsupported type '%s' to convert '%s'." % (tp,
+                                                                         val))
         return val
 
     def _initialize_class(self, d):
