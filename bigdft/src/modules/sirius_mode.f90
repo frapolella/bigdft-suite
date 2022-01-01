@@ -1,6 +1,7 @@
 module sirius_mode
   use iso_c_binding, only: c_ptr
   use f_refcnts, only: f_reference_counter
+  use sirius, only: sirius_context_handler, sirius_kpoint_set_handler
 
   implicit none
 
@@ -10,7 +11,8 @@ module sirius_mode
 
   type, public :: SIRIUS_restart_objects
      type(f_reference_counter) :: refcnt
-     type(c_ptr) :: ctx, kpts
+     type(sirius_context_handler) :: ctx
+     type(sirius_kpoint_set_handler) :: kpts
      integer :: niter
   end type SIRIUS_restart_objects
 
@@ -25,8 +27,8 @@ contains
     implicit none
     type(SIRIUS_restart_objects), intent(out) :: sirius_rst
     call nullify_f_ref(sirius_rst%refcnt)
-    sirius_rst%ctx = c_null_ptr
-    sirius_rst%kpts = c_null_ptr
+    sirius_rst%ctx%handler_ptr_ = c_null_ptr
+    sirius_rst%kpts%handler_ptr_ = c_null_ptr
   end subroutine nullify_SIRIUS_restart_objects
 
   subroutine free_SIRIUS_restart_objects(sirius_rst)
@@ -38,10 +40,10 @@ contains
     !check if the object can be freed
     if (f_ref_count(sirius_rst%refcnt) < 0) return
     call f_ref_free(sirius_rst%refcnt)
-    if (c_associated(sirius_rst%kpts)) then
+    if (c_associated(sirius_rst%kpts%handler_ptr_)) then
        call sirius_free_handler(sirius_rst%kpts)
     end if
-    if (c_associated(sirius_rst%ctx)) then
+    if (c_associated(sirius_rst%ctx%handler_ptr_)) then
        call sirius_free_handler(sirius_rst%ctx)
        call sirius_finalize(sirius_false)
     end if
@@ -106,7 +108,7 @@ contains
     !local variables
     logical :: stat
 
-    type(c_ptr) :: gs
+    type(sirius_ground_state_handler) :: gs
 
     energy = UNINITIALIZED(energy)
 
@@ -123,7 +125,7 @@ contains
     infocode = 0
     call sirius_get_energy(gs, "total", energy)
     ! Forces require Scalapack in Sirius, leave it like that for the moment.
-    !call sirius_get_forces(gs, "total", forces)
+    call sirius_get_forces(gs, "total", forces)
 
     call sirius_free_handler(gs)
   END SUBROUTINE sirius_ground_state
