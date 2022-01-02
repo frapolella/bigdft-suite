@@ -37,3 +37,5 @@ module_cmakeargs['spfft'] = "-DCMAKE_CXX_COMPILER=mpiicpc -DCMAKE_BUILD_TYPE=REL
 module_autogenargs['gsl'] = env_configuration()
 module_autogenargs['hdf5'] = env_configuration() + " --enable-fortran --disable-deprecated-symbols --disable-filters --disable-parallel --with-zlib=no --with-szlib=no" #--disable-shared --enable-static=yes
 module_cmakeargs['sirius'] = "-DUSE_MKL=ON -DMKL_DEF_LIBRARY=${MKLROOT}/lib/intel64"
+
+prefix='/opt/client-upstream'

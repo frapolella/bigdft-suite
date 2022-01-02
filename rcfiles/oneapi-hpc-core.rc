@@ -38,4 +38,5 @@ module_autogenargs['gsl'] = env_configuration()
 module_autogenargs['hdf5'] = env_configuration() + " --enable-fortran --disable-deprecated-symbols --disable-filters --disable-parallel --with-zlib=no --with-szlib=no" #--disable-shared --enable-static=yes
 module_cmakeargs['sirius'] = "-DUSE_MKL=ON -DMKL_DEF_LIBRARY=${MKLROOT}/lib/intel64"
 
-extra_prefixes=['/opt/bigdft/client-upstream/install']
+prefix='/opt/core-upstream'
+extra_prefixes=['/opt/bigdft/client-upstream']

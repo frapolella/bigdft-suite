@@ -19,5 +19,4 @@ env.addpath('LD_LIBRARY_PATH','/opt/intel/oneapi/intelpython/python3.9/lib')
 #we specify the configurations for the modules to customize the options if needed
 autogenargs = env_configuration()
 
-extra_prefixes=["/opt/bigdft/core-upstream/install"]
-
+extra_prefixes=["/opt/core-upstream","/opt/client-upstream"]

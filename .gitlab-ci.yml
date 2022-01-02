@@ -190,7 +190,8 @@ pybigdft-examples:
     - pip install scipy future py3Dmol
     - mkdir pybigdft-examples
     - cd pybigdft-examples
-    - python -m unittest discover -s $PYTHONPATH/BigDFT/ -p "check_examples.py" > out.txt
+    - export FIRST_PYTHONPATH=`echo $PYTHONPATH | sed s/:/\ /g | awk '{print $1}'`
+    - python -m unittest discover -s $FIRST_PYTHONPATH/BigDFT/ -p "check_examples.py" > out.txt
     - py.test --nbval --disable-warnings ../bigdft-doc/tutorials/Systems.ipynb
   artifacts:
     when: always
