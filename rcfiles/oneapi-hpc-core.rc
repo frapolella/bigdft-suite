@@ -39,4 +39,4 @@ module_autogenargs['hdf5'] = env_configuration() + " --enable-fortran --disable-
 module_cmakeargs['sirius'] = "-DUSE_MKL=ON -DMKL_DEF_LIBRARY=${MKLROOT}/lib/intel64"
 
 prefix='/opt/core-upstream'
-extra_prefixes=['/opt/bigdft/client-upstream']
+extra_prefixes=['/opt/client-upstream']
