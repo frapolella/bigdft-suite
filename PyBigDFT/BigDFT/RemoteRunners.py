@@ -986,7 +986,7 @@ class RemoteRunner(Runner, RemoteScript):
         return {key: self.run_options[key] for key in opts}
 
     def process_run(self, files):
-        print('process run. skip:',self.run_options['skip'])
+        print('process run. skip:', self.run_options['skip'])
         if self.protocol == 'aiida':
             return self.remote_function.process_run(**self.local_options)
         if self.run_options['skip']:
@@ -1175,7 +1175,8 @@ class RemoteDataset(Dataset):
         for irun, calc in enumerate(self.calculators):
             if irun in self.selection:
                 fin = fin and \
-                      calc.is_finished(anyfile=anyfile, verbose=verbose)
+                      calc['calc'].is_finished(
+                          anyfile=anyfile, verbose=verbose)
 
         # fin = [run['calc'].is_finished(anyfile=anyfile, verbose=verbose) for
         #        run in self.calculators]
