@@ -448,6 +448,7 @@ class RemoteFunction():
                                           '%Y' , runfile])  # noqa E203
                 # Decode bytes
                 res_mtime = int(res_mtime.decode('utf-8'))
+                run_mtime = int(run_mtime.decode('utf-8'))
 
             # if the results file was modified after the current run file
             # there is likely a run still in progress, so return false
