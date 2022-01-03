@@ -903,14 +903,15 @@ class RemoteRunner(Runner, RemoteScript):
                  ssh='ssh', rsync='', local_dir='/tmp',
                  script="#!/bin/bash\n", python='python', arguments={},
                  protocol='JSON', extra_encoder_functions=[],
-                 required_files=[], output_files=[], verbose=True, **kwargs):
+                 required_files=[], output_files=[], **kwargs):
         self.protocol = protocol.lower()  # remove case sensitivity
-        self.verbose = verbose
+        # get verbose from kwargs, default True
+        self.verbose = kwargs.get('verbose', True)
         if rsync == '':  # update rsync based on verbosity if not specified
-            if verbose is not None and not verbose:
-                rsync = '-auq'
-            else:
+            if self.verbose:
                 rsync = '-auv'
+            else:
+                rsync = '-auq'
         if function is None:  # function is always AiidaCalculator for aiida
             if self.protocol != 'aiida':
                 raise ValueError('Function can only be '
@@ -985,7 +986,7 @@ class RemoteRunner(Runner, RemoteScript):
         return {key: self.run_options[key] for key in opts}
 
     def process_run(self, files):
-        # print('run', self.protocol)
+        print('process run. skip:',self.run_options['skip'])
         if self.protocol == 'aiida':
             return self.remote_function.process_run(**self.local_options)
         if self.run_options['skip']:
@@ -993,11 +994,13 @@ class RemoteRunner(Runner, RemoteScript):
             # TODO(lbeal) verify integrity
             # decreased base verbosity
             if self.is_finished(remotely=False, anyfile=False, verbose=False):
+                self.status = 'finished_locally'
                 return {'status': 'finished_locally'}
         self.send_files(files, **self._get_opts(['url', 'rsync']))
         ssh = self.run_options['ssh']
         if self.run_options['skip']:
             if self.is_finished(ssh=ssh, anyfile=False, verbose=False):
+                self.status = 'finished_remotely'
                 return {'status': 'finished_remotely'}
         command = self.call(ssh=ssh)
         asynchronous = False
@@ -1168,11 +1171,16 @@ class RemoteDataset(Dataset):
         Returns:
             bool: True if all runs have completed
         """
+        fin = True
+        for irun, calc in enumerate(self.calculators):
+            if irun in self.selection:
+                fin = fin and \
+                      calc.is_finished(anyfile=anyfile, verbose=verbose)
 
-        fin = [run['calc'].is_finished(anyfile=anyfile, verbose=verbose) for
-               run in self.calculators]
+        # fin = [run['calc'].is_finished(anyfile=anyfile, verbose=verbose) for
+        #        run in self.calculators]
 
-        return all(fin)
+        return fin
 
     # def _check_database(self, name):
     #     return name in self.database
