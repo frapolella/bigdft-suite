@@ -20,7 +20,7 @@ check_PROGRAMS = numerics_check domain_check $(babel_prg)
 check: regtest report
 
 report:
-	@if test $(MAKELEVEL) = 0 ; then python @FUTILE_PYTHONDIR@/report.py ; fi
+	@if test $(MAKELEVEL) = 0 ; then $(PYTHON) @FUTILE_PYTHONDIR@/report.py ; fi
 
 CLEANFILES = *.out.yaml *.report.yaml report_remarks report outfile.xyz OpenBabel.err
 
