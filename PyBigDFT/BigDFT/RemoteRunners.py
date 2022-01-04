@@ -390,7 +390,6 @@ class RemoteFunction():
             verbose = self.verbose
         if verbose:
             print('Checking for finished run... ', end='')
-
         remotefile = self.resultfile
 
         ssh = getattr(self, 'ssh', ssh)
@@ -986,20 +985,20 @@ class RemoteRunner(Runner, RemoteScript):
         return {key: self.run_options[key] for key in opts}
 
     def process_run(self, files):
-        print('process run. skip:', self.run_options['skip'])
+        # allow passing of anyfile option, default to False
+        anyfile = self.run_options.get('anyfile', False)
         if self.protocol == 'aiida':
             return self.remote_function.process_run(**self.local_options)
         if self.run_options['skip']:
-            # changed checks to ensure recent files 20211130
-            # TODO(lbeal) verify integrity
-            # decreased base verbosity
-            if self.is_finished(remotely=False, anyfile=False, verbose=False):
+            if self.is_finished(remotely=False,
+                                anyfile=anyfile,
+                                verbose=False):
                 self.status = 'finished_locally'
                 return {'status': 'finished_locally'}
         self.send_files(files, **self._get_opts(['url', 'rsync']))
         ssh = self.run_options['ssh']
         if self.run_options['skip']:
-            if self.is_finished(ssh=ssh, anyfile=False, verbose=False):
+            if self.is_finished(ssh=ssh, anyfile=anyfile, verbose=False):
                 self.status = 'finished_remotely'
                 return {'status': 'finished_remotely'}
         command = self.call(ssh=ssh)
