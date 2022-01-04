@@ -308,7 +308,11 @@ class Coverage:
 
         Returns:
             (bool) skip:
+<<<<<<< HEAD
                 skip flag passed back to autodoc. True to skip documentation
+=======
+                skip flag passed back to autodoc
+>>>>>>> 2b075714fedacb1161f4fd21f40848df584f54cc
         """
         self._autodoc = True
 
