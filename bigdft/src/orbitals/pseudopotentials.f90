@@ -601,6 +601,7 @@ contains
       type(io_stream) :: ios
       character(len = max_field_length) :: str
       character(len = 3) :: symbol
+      type(dictionary), pointer :: dict_tmp
 
       if (present(filename)) then
          inquire(file=trim(filename),exist=exists)
@@ -615,7 +616,8 @@ contains
 
       frompspio = .false.
       if (present(filename) .and. has_key(dict, key)) then
-         if (PSP_TYPE .in. dict // key) then
+              dict_tmp => dict // key
+         if (PSP_TYPE .in. dict_tmp) then
             ! Merge file only for supported formats.
             str = dict_value(dict // key // PSP_TYPE)
             frompspio = (trim(str) == "PSPIO")

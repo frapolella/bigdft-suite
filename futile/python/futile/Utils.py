@@ -195,13 +195,21 @@ def fill_dictionary_in_parallel(nthreads, keys, func, **kwargs):
     Returns:
         dict: the key-> obj dictionary with the obj the return value of func
     """
+    global __rerefunc  # hopefully this name will never be employed
     from multiprocessing import Pool
     import time
     from functools import partial
     refunc = partial(func, **kwargs)
+
+    def __rerefunc(x):
+        return refunc(x)
+
+    if nthreads == 1:
+        return {k: __rerefunc(k) for k in keys}
+
     p = Pool(nthreads)
     start = time.time()
-    res = p.map(refunc, keys)
+    res = p.map(__rerefunc, keys)
     p.close()
     p.join()
     end = time.time()
@@ -309,12 +317,12 @@ def unique_filename(prefix):
     Returns:
         str: filename
     """
-    from uuid import uuid1
-    unique_id = str(uuid1().hex)
+    from uuid import uuid4
+    unique_id = str(uuid4().hex)
     return prefix + unique_id
 
 
-def file_list(directory, suffix=None, prefix=None, exclude=None,
+def file_list(directory='.', suffix=None, prefix=None, exclude=None,
               include_directory_path=False):
     """
     Return the list of the files inside a given directory
@@ -351,7 +359,7 @@ def file_list(directory, suffix=None, prefix=None, exclude=None,
 def make_dict(inp):
     """
     Transform the instance ``inp`` into a python dictionary.
-    If inp is already a dictionary, it perfroms a copy.
+    If inp is already a dictionary, it performs a copy.
 
     Args:
        inp (dict): a instance of a Class which inherits from dict
@@ -497,6 +505,28 @@ def option_line_generator(separator='--', **kwargs):
     return command
 
 
+def floatify(scalar):
+    """
+    Useful to make float from strings compatible from fortran
+
+    Args:
+       scalar (str, float): When string representing a float that might be
+         given in fortran notation, otherwise it might be a floating point
+    Returns:
+       float. The value associated to scalar as a floating point number
+
+    Example:
+       >>> # this would be the same with "1.e-4" or with 0.0001
+       >>> floatify('1.d-4')
+       1.e-4
+
+    """
+    if isinstance(scalar, str):
+        return float(scalar.replace('d', 'e').replace('D', 'E'))
+    else:
+        return scalar
+
+
 def kw_pop(*args, **kwargs):
     """
     Treatment of kwargs. Eliminate from kwargs the tuple in args.
@@ -573,7 +603,7 @@ def _find_files_from_archive(re, archive):
 def ensure_copy(src, dest):
     """Copy src into dest.
 
-    Guarantees that the file indicated by ``dest`` is a copy of the file ``src``
+    Guarantees that the file ``dest`` is a copy of the file ``src``.
 
     Args:
       src (str): path of the source file. Should be valid.
@@ -583,12 +613,145 @@ def ensure_copy(src, dest):
       bool: ``True`` if the file needed to be copied, ``False`` if ``src``
          and ``dest`` are identical
     """
-    import shutil, os
+    import shutil
+    from os import path, stat
     copied = False
-    if (os.path.isfile(dest) and os.stat(dest) != os.stat(src)) or not os.path.isfile(dest):
-        shutil.copy2(src, os.path.dirname(dest))
+    if path.isfile(dest) and (stat(dest) != stat(src)) or not path.isfile(dest):
+        shutil.copy2(src, path.dirname(dest))
         copied = True
     return copied
+
+
+def version_is_compatible(desired_version, present_version):
+    """Assess the compatibility of a version id with a reference.
+
+    Args:
+        desired_version (str): the version which is used as the reference,
+            in the format "x.y", "x.y.z", "x.y.z.w", ...
+        present_version (str): the version to be tested against.
+
+    Returns:
+        bool: True if all the version numbers of the present version are
+            of lower number than the desired one.
+    """
+
+    desired = list(map(int, desired_version.split('.')))
+    obtained = list(map(int, present_version.split('.')))
+    not_ok = obtained[0] != desired[0]
+    if not not_ok:
+        not_ok = any([ll < m for ll, m in zip(desired[1:], obtained[1:])])
+    return not not_ok
+
+
+class ObjectSerialization():
+    """Serialization of a class into an archive.
+
+    This class can be employed each time that we would like to identify the
+    minimal set of files needed to instantiate an object.
+    Files and objects are put in an archive that can in this way be used
+    to retrieve and reinstantiate the object.
+
+    Args:
+        obj (object): a instance of the object to be serailized. Necessary
+            in case some attributes of it have to be included in the
+            serialization.
+        version (str): the version of the desired serialization.
+            If absent, the default is considered.
+        files (dict): dictionary of the files to be included.
+            The dictionary should be of the form {<filename>: <abspath>}
+            or rather {<filename>: {'archive':<archive_path>, 'file':<member>}}
+            in which case the file <member> of the archive <archive_path>
+            will be included. The file will be included in the serialization
+            as <filename>.
+    """
+
+    version = '1.0'  #: version of the serialization
+
+    #: This attributes are associated to the class attributes which will be
+    # employed to serialize the object. It should be a dictionary where the
+    # keys are the version employed and the values are the element of the
+    # class to employ
+    cached_attributes = {'1.0': {}}
+
+    def __init__(self, obj=None, files=None, version=None):
+        if files is not None:
+            self.files = files
+
+        self.true_version = version if version is not None else self.version
+
+        for version, attributes in self.cached_attributes.items():
+            if not version_is_compatible(self.true_version, version):
+                continue
+            for attr, trueattr in attributes.items():
+                setattr(self, attr, getattr(obj, trueattr))
+
+    def dump(self, archive, extra_encoder_functions=[]):
+        """
+        Create an archive with the entire set of information of the
+        Serialization. Such a tarfile should be such that the same
+        analysis of the object is possible
+
+        Args:
+            archive (str): path of the archive to serialize the object to.
+            extra_encoder_functions (list): see `:py:func:serialize_objects`.
+        """
+        dictionaries = {}
+        for version, attrs in self.cached_attributes.items():
+            if not version_is_compatible(self.true_version, version):
+                continue
+            dictionaries.update({att+'.json': getattr(self, att)
+                                 for att in attrs})
+
+        objects = serialize_objects(
+            dictionaries, extra_encoder_functions=extra_encoder_functions)
+
+        create_tarball(archive, self.files, objects)
+
+    @classmethod
+    def load(cls, archive, init_function, tmpdir_prefix='',
+             load_functions={}, serialization_version=None, **kwargs):
+        """
+        Create a class instance from a serialized archive.
+
+        Args:
+            archive (str): the path of the archive
+            init_function(func): function that should be called at the
+                class instantiation
+            load_functions (dict): dictionary of load functions per
+                cached attribute. The function signature is the class instance,
+                the files list, and the attribute.
+            serialization_version (str): version of the load
+            tmpdir_prefix (str): prefix to be added to the temporary directory
+            **kwargs: other arguments that have to be passed to the
+            init_function
+
+        Returns:
+            Instance of the class
+        """
+        from futile.Utils import unpack_tarball
+        from shutil import rmtree
+        from os.path import join
+
+        tmpdir, files = unpack_tarball(archive, tmpdir_prefix=tmpdir_prefix)
+
+        allfiles = [join(tmpdir, f) for f in files]
+        loaded = init_function(cls, allfiles, **kwargs)
+        for version, attrs in cls.cached_attributes.items():
+            if serialization_version is not None:
+                desired = serialization_version
+            else:
+                desired = cls.version
+            if not version_is_compatible(desired, version):
+                continue
+            for attr in attrs:
+                value = load_functions.get(attr, lambda x: None)(loaded,
+                                                                 allfiles,
+                                                                 attr)
+                if value is not None:
+                    setattr(loaded, attr, value)
+
+        rmtree(tmpdir)
+        return loaded
 
 
 def ensure_dir(file_path):
@@ -599,21 +762,23 @@ def ensure_dir(file_path):
        file_path (str): path of the directory to be created
 
     Returns:
-       bool: True if the directory needed to be created, False if it existed already
+       bool: True if the directory needed to be created,
+           False if it existed already or if an error happened during the
+           creation.
     """
-    import os
-    directory = file_path
-    created=False
-    if not os.path.exists(directory):
-        os.makedirs(directory)
-        created=True
+    from os import mkdir
+    try:
+        mkdir(file_path)
+        created = True
+    except FileExistsError:
+        created = False
     return created
 
 
 if __name__ == '__main__':
     import os
 
-    #Tests of the find_files function
+    # Tests of the find_files function
     #
     print("Test finding all python files in this directory")
     print(find_files("*py"))
@@ -636,12 +801,13 @@ if __name__ == '__main__':
     #
     print("Test raising an exception because there is no such archive.")
     fname = 'file.tar.gz'
-    if fname in os.popen('ls'): os.system('rm '+fname)
-    #os.system('rm '+fname)
+    if fname in os.popen('ls'):
+        os.system('rm '+fname)
+    # os.system('rm '+fname)
     try:
         find_files('*py', archive=fname)
     except Exception as e:
-        #print(dir(e))
+        # print(dir(e))
         print('This raised the following Exception:')
         print(e)
     print()
@@ -668,21 +834,34 @@ def create_tarball(filename, files, objects={}):
            If it is a set, the file will preserve its name in the archive
         objects(dict): dictionary '{arcname: buffer}' of the buffers that
            will have to be serialized in the `arcname` position
-           the buffers are given as `class::StringIO.StringIO` instance,
+           the buffers are given as `class::io.BytesIO` instance,
            following specification of the `func:serialize_objects` function.
     """
     import tarfile
     from os.path import splitext
+    from time import time
     extension = splitext(filename)[-1].lstrip('.')
     arch = tarfile.open(filename, mode='w:'+extension)
     isdict = isinstance(files, dict)
+    oldtars = {}
     for arcname in files:
+        if isdict and isinstance(files[arcname], dict):
+            oldtars.setdefault(files[arcname]['archive'], []).append(
+                files[arcname]['file'])
+            continue
         name = files[arcname] if isdict else arcname
         arch.add(name=name, arcname=arcname)
+    for oldtar in oldtars:
+        oldarch = tarfile.open(oldtar)
+        for member in oldarch.getmembers():
+            if member.name in oldtars[oldtar]:
+                arch.addfile(member, oldarch.extractfile(member.name))
     for arcname, string in objects.items():
         tarinfo = tarfile.TarInfo(arcname)
         tarinfo.size = len(string.getvalue())
+        tarinfo.mtime = time()
         arch.addfile(tarinfo=tarinfo, fileobj=string)
+        string.seek(0)  # restore the position for subsequent usage
     arch.close()
 
 
@@ -718,7 +897,7 @@ def serialize_objects(objects, extra_encoder_functions=[]):
 
     Args:
        objects(dict): dictionary of key/value pair of objects to be serialized
-       extra_encoder_functions (dict)): dictionary of the format
+       extra_encoder_functions (list)): list of dictionaries of the format
            {'cls': Class, 'func': function} which is employed in the
            serialization
 
@@ -729,7 +908,7 @@ def serialize_objects(objects, extra_encoder_functions=[]):
     import json
 
     class CustomEncoder(json.JSONEncoder):
-        """ Special json encoder for numpy types and System"""
+        """ Special json encoder for numpy types, customizable"""
         def default(self, obj):
             import numpy as np
             if isinstance(obj, (np.int_, np.intc, np.intp, np.int8,

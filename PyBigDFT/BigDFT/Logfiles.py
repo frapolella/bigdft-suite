@@ -15,7 +15,9 @@ INITIALIZATION = "globals"
 PATH = 'path'
 PRINT = 'print'
 GLOBAL = 'global'
-FLOAT_SCALAR = 'scalar'
+TYPE = 'type'
+FLOAT_SCALAR = 'float'
+MIXED_SCALAR = 'scalar of mixed type'
 
 PRE_POST = [EVAL, SETUP, INITIALIZATION]
 
@@ -26,7 +28,7 @@ BUILTIN = {
     'posinp_file': {PATH: [['posinp', 'properties', 'source', ]],
                     PRINT: "source:", GLOBAL: True},
     'XC_parameter': {PATH: [['dft', 'ixc'], ['DFT parameters:', 'XC ID:']],
-                     PRINT: "ixc:", GLOBAL: True, FLOAT_SCALAR: True},
+                     PRINT: "ixc:", GLOBAL: True, TYPE: MIXED_SCALAR},
     'grid_spacing': {PATH: [["dft", "hgrids"]],
                      PRINT: "hgrids:", GLOBAL: True},
     'spin_polarization': {PATH: [["dft", "nspin"]],
@@ -80,7 +82,7 @@ BUILTIN = {
                  PRINT: "Max val of Forces"},
     'forcemax_cv': {PATH: [['geopt', 'forcemax']],
                     PRINT: 'Convergence criterion on forces',
-                    GLOBAL: True, FLOAT_SCALAR: True},
+                    GLOBAL: True, TYPE: FLOAT_SCALAR},
     'force_fluct': {PATH: [["Geometry", "FORCES norm(Ha/Bohr)", "fluct"]],
                     PRINT: "Threshold fluctuation of Forces"},
     'forces': {PATH: [['Atomic Forces (Ha/Bohr)']]},
@@ -107,6 +109,9 @@ BUILTIN = {
     'sdos': {PATH: [['SDos files']], GLOBAL: True},
     'support_functions': {PATH: [["Gross support functions moments",
                                   'Multipole coefficients', 'values']]},
+    'stress_tensor': {PATH: [['Stress Tensor',
+                              'Total stress tensor matrix (Ha/Bohr^3)']],
+                      PRINT: "Stress Tensor"},
     'symmetry': {PATH: [['Atomic System Properties', 'Space group']],
                  PRINT: "Symmetry group", GLOBAL: True}}
 
@@ -154,28 +159,6 @@ def get_logs(files):
     for filename in files:
         logs += YamlIO.load(filename, doc_lists=True, safe_mode=True)
     return logs
-
-
-def floatify(scalar):
-    """
-    Useful to make float from strings compatible from fortran
-
-    Args:
-       scalar (str, float): When string representing a float that might be
-         given in fortran notation, otherwise it might be a floating point
-    Returns:
-       float. The value associated to scalar as a floating point number
-
-    Example:
-       >>> # this would be the same with "1.e-4" or with 0.0001
-       >>> floatify('1.d-4')
-       1.e-4
-
-    """
-    if isinstance(scalar, str):
-        return float(scalar.replace('d', 'e').replace('D', 'E'))
-    else:
-        return scalar
 
 
 # This is a tentative function written to extract information from the runs
@@ -323,25 +306,29 @@ class Logfile():
     Import a Logfile from a filename in yaml format, a list of filenames,
     an archive (compressed tar file), a dictionary or a list of dictionaries.
 
-    :param args: logfile names to be parsed
-    :type args: strings
-    :param kwargs: keyword arguments
+    Args:
+        *args: sequence of logfiles to be parsed. If it is longer than
+            one item, the logfiles are considered as belonging to the same run.
+        **kwargs: describes how the data can be read. Keywords can be:
 
-       * archive: name of the archive from which retrieve the logfiles
-       * member: name of the logfile within the archive. If absent, all the
-           files of the archive will be considered as args
-       * label: the label of the logfile instance
-       * dictionary: parsed logfile given as a dictionary, serialization of the
-           yaml logfile
+           * archive: name of the archive from which retrieve the logfiles.
 
-    :Example:
+           * member: name of the logfile within the archive. If absent, all the
+               files of the archive will be considered as args.
+
+           * label: the label of the logfile instance
+
+           * dictionary: parsed logfile given as a dictionary,
+               serialization of the yaml logfile
+
+    Example:
        >>> l = Logfile('one.yaml','two.yaml')
        >>> l = Logfile(archive='calc.tgz')
        >>> l = Logfile(archive='calc.tgz',member='one.yaml')
        >>> l = Logfile(dictionary=dict1)
        >>> l = Logfile(dictionary=[dict1, dict2])
 
-    .. todo::
+    Todo:
        Document the automatically generated attributes, perhaps via an inner
        function in futile python module
 
@@ -358,6 +345,8 @@ class Logfile():
         member = kwargs.get("member")
         label = kwargs.get("label")
         dictionary = kwargs.get("dictionary")
+        # if arch is not None:
+        #     self.archive_path
         if arch:
             # An archive is detected
             import tarfile
@@ -443,6 +432,20 @@ class Logfile():
             return 0  # single point run
     #
 
+    def __toType(self, val, tp=None):
+        from futile.Utils import floatify
+        if tp == FLOAT_SCALAR:
+            return floatify(val)
+        elif tp == MIXED_SCALAR:
+            try:
+                return floatify(val)
+            except ValueError:
+                pass
+        elif tp is not None:
+            raise ValueError("Unsupported type '%s' to convert '%s'." % (tp,
+                                                                         val))
+        return val
+
     def _initialize_class(self, d):
         import numpy
         # : dictionary of the logfile (serialization of yaml format)
@@ -452,9 +455,7 @@ class Logfile():
         sublog = document_quantities(self.log, {val: val for val in BUILTIN})
         for att, val in sublog.items():
             if val is not None:
-                val_tmp = floatify(val) if BUILTIN[att].get(
-                    FLOAT_SCALAR) else val
-                setattr(self, att, val_tmp)
+                setattr(self, att, self.__toType(val, BUILTIN[att].get(TYPE)))
             elif hasattr(self, att) and not BUILTIN[att].get(GLOBAL):
                 delattr(self, att)
         # then postprocess the particular cases
@@ -465,6 +466,7 @@ class Logfile():
             #: Number of k-points, present only if meaningful
             self.nkpt = len(self.kpts)
             if hasattr(self, 'evals'):
+                # self.occupation_numbers =
                 self.evals = self._get_bz(self.evals, self.kpts)
             if hasattr(self, 'forces') and hasattr(self, 'astruct'):
                 self.astruct.update({'forces': self.forces})
@@ -582,31 +584,28 @@ class Logfile():
             evals.append(BZ.BandArray(
                 ev, ikpt=i+1, kpt=kp['Rc'], kwgt=kp['Wgt']))
         return evals
-    #
 
-    def get_dos(self, label=None, npts=2500, e_min=None, e_max=None):
-        """
-        Get the density of states from the logfile.
+    def get_dos(self, **kwargs):
+        """Get the density of states from the logfile.
 
-        :param label: id of the density of states.
-        :type label: string
-        :param npts: number of points of the DoS curve
-        :type npts: int
-        :param e_min: minimum energy value for the DoS
-        :type e_min: float
-        :param e_max: maximum energy value for the DoS
-        :type e_max: float
-        :returns: Instance of the DoS class
-        :rtype: :class:`BigDFT.DoS.DoS`
+        Fill a `py:class:~BigDFT.DoS.DoS` class object with the information
+        which is stored in this logfile.
+
+        Args:
+            **kwargs: Keyword Arguments of the `py:class:~BigDFT.DoS.DoS`
+                class.
+
+        Returns:
+            BigDFT.DoS.DoS: class instance. Filled with bandarrays and
+               fermi_level.
         """
         from BigDFT import DoS
-        # reload(DoS)
-        lbl = self.label if label is None else label
-        sdos = self.sdos if hasattr(self, 'sdos') else None
-        return DoS.DoS(bandarrays=self.evals, label=lbl, units='AU',
-                       fermi_level=self.fermi_level, npts=npts, sdos=sdos,
-                       e_min=e_min, e_max=e_max)
-    #
+        args = {'label': self.label}
+        if hasattr(self, 'sdos'):
+            args['sdos'] = self.sdos
+        args.update(kwargs)
+        return DoS.DoS(bandarrays=self.evals, units='AU',
+                       fermi_level=self.fermi_level, **kwargs)
 
     def get_brillouin_zone(self):
         """
@@ -689,10 +688,13 @@ class Logfile():
         #                       self.astruct['positions']]).tolist()},
         #          {'cell':
         #           self.astruct.get('cell', 'Free BC')}]
-        summary = [{'Atom types':
-                    self.log['Atomic System Properties']['Types of atoms']},
-                   {'cell':
-                    self.astruct.get('cell', 'Free BC')}]
+        summary = []
+        if 'Atomic System Properties' in self.log:
+            summary.append(
+                {'Atom types': self.log['Atomic System Properties'].get(
+                    'Types of atoms', None)})
+        if hasattr(self, 'astruct'):
+            summary.append({'cell': self.astruct.get('cell', 'Free BC')})
         # normal printouts in the document, according to definition
         for field in BUILTIN:
             name = BUILTIN[field].get(PRINT)
@@ -815,6 +817,9 @@ class Energies():
 
 
 if __name__ == "__main__":
-    # Create a logfile: should give an error
+    #  Create a logfile: should give an error
     # (ValueError: No log information provided.)
-    lf = Logfile()
+    from sys import argv  # we should use argparse
+    name = argv[1]
+    exclude = argv[2:]
+    lf = Logfile(name).create_tar(name+'.tar.gz', exclude=exclude)

@@ -11,12 +11,12 @@
 !> Here starts the routine for building partial density inside the localisation region
 !! This routine should be treated as a building-block for the linear scaling code
 subroutine local_partial_densityLinear(nproc,rsflag,nscatterarr,&
-     nrhotot,Lzd,hxh,hyh,hzh,xc,nspin,orbs,mapping,psi,rho)
-  use module_base
+     nrhotot,Lzd,xc,nspin,orbs,mapping,psi,rho)
   use module_types
   use module_interfaces, only: partial_density_free
   use module_xc
   use Poisson_Solver, except_dp => dp, except_gp => gp
+  use module_base
   use locreg_operations
   use box
   use at_domain, only: domain_geocode,domain_periodic_dims
@@ -25,7 +25,6 @@ subroutine local_partial_densityLinear(nproc,rsflag,nscatterarr,&
   integer, intent(in) :: nproc
   integer,intent(in) :: nrhotot
   integer, intent(in) :: nspin
-  real(gp), intent(in) :: hxh,hyh,hzh
   type(xc_info), intent(in) :: xc
   type(local_zone_descriptors), intent(in) :: Lzd
   type(orbitals_data),intent(in) :: orbs

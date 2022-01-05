@@ -15,7 +15,7 @@ Basic:
   stage: build
   script:
     - export DEBIAN_FRONTEND=noninteractive
-    - apt update && apt -y install autoconf autotools-dev automake git build-essential libblas-dev liblapack-dev curl wget gfortran libyaml-dev python3-numpy python3-yaml libopenmpi-dev python3-setuptools python3-pytest python3-pip cython3 pkg-config nvidia-cuda-toolkit ocl-icd-opencl-dev debhelper fakeroot
+    - apt update && apt -y install autoconf autotools-dev automake git build-essential libblas-dev liblapack-dev curl wget gfortran libyaml-dev python3-numpy python3-yaml libopenmpi-dev python3-setuptools python3-pytest python3-pip cython3 pkg-config nvidia-cuda-toolkit ocl-icd-opencl-dev debhelper fakeroot cmake
     - export JHBUILD_RUN_AS_ROOT="please do it"
     - python3 ./Installer.py -y autogen
     - mkdir tmp
@@ -191,6 +191,7 @@ pybigdft-examples:
     - mkdir pybigdft-examples
     - cd pybigdft-examples
     - python -m unittest discover -s $PYTHONPATH/BigDFT/ -p "check_examples.py" > out.txt
+    - py.test --nbval --disable-warnings ../bigdft-doc/tutorials/Systems.ipynb
   artifacts:
     when: always
     paths:
@@ -202,12 +203,12 @@ Sphinx:
   script:
     - python3 bundler/jhbuild.py --conditions=+devdoc -f rcfiles/jhbuildrc  build bigdft-client
     - pip install guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx
-    - PYTHONPATH=$PWD/install/lib/python3.7/site-packages/ sphinx-build bigdft-doc bigdft-doc/build
+    - PYTHONPATH=$PWD/install/lib/python3.7/site-packages/ sphinx-build bigdft-doc build
   artifacts:
     paths:
       - "PyBigDFT"
       - "futile"
-      - "bigdft-doc"
+      - "build"
 
 flake8:
   stage: lint
@@ -222,7 +223,7 @@ pages:
   before_script:
     - echo -n
   script:
-    - mv bigdft-doc/build ${CI_PROJECT_DIR}/public/
+    - mv build ${CI_PROJECT_DIR}/public/
     - mv PyBigDFT/build ${CI_PROJECT_DIR}/public/PyBigDFT
     - mv futile/build ${CI_PROJECT_DIR}/public/futile
     - mv tmp/bigdft-suite* ${CI_PROJECT_DIR}/public/

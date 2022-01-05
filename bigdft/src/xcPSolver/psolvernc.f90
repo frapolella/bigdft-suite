@@ -25,12 +25,12 @@
 subroutine PSolver(dom,datacode,iproc,nproc,n01,n02,n03,xc,hgrids,&
      rhopot,karray,pot_ion,eh,exc,vxc,offset,sumpion,nspin)!,&
 !     alpha,beta,gamma,quiet) !optional argument
-  use module_base
   use module_types
   use module_xc
   use yaml_output
   use box
   use Poisson_Solver, except_dp => dp, except_gp => gp
+  use module_base
   use module_interfaces, only: xc_energy
   use at_domain, only: domain,domain_geocode
   implicit none

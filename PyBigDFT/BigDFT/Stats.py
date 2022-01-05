@@ -224,7 +224,7 @@ def stacked_dataframe(pop):
     return df.T
 
 
-def _convert_into_percent(weights):
+def convert_into_percent(weights):
     ntot = sum(weights)
     pcs = [(float(w)/ntot)*100.0 for w in weights]
     assert abs(sum(pcs) - 100.0) < 1.e-3
@@ -243,7 +243,7 @@ def weighted_dataframe(dfs, wgts):
     """
     from pandas import DataFrame
     from numpy import rint
-    pcs = _convert_into_percent(wgts)
+    pcs = convert_into_percent(wgts)
     df_tot = DataFrame()
     for df, pc in zip(dfs, pcs):
         for p in range(int(rint(pc))):
@@ -449,6 +449,57 @@ class ClusterGrammer():
             str: URL of the link
         """
         return self.req.text
+
+
+def dataframe_dendrogram(df, method='average', metric='correlation',
+                         optimal_ordering=False, **kwargs):
+    """Dendrogram of a clustered dataframe."""
+    from scipy.cluster import hierarchy as hc
+    zaverage = hc.linkage(df.values.T, method=method, metric=metric,
+                          optimal_ordering=optimal_ordering)
+    names = list(df.columns)
+    hc.dendrogram(zaverage, labels=names, **kwargs)
+    return zaverage, names
+
+
+def cluster_labels(z, names, t):
+    """Labels for each of the clusters obtained from a dendrogram"""
+    from scipy.cluster import hierarchy as hc
+    cl = hc.fcluster(z, t, criterion='distance')
+    data = {}
+    for c, n in zip(cl, names):
+        data.setdefault(c, []).append(n)
+    return data
+
+
+def plot_clusters(z, names, t, ax=None):
+    from numpy import arange
+    from matplotlib import pyplot as plt
+
+    def autolabel(ax, rects):
+        """Attach a text label above each bar  in *rects*,
+           displaying its height.
+        """
+        for rect in rects:
+            height = rect.get_height()
+            ax.annotate('{}'.format(height),
+                        xy=(rect.get_x() + rect.get_width() / 2, height),
+                        xytext=(0, 3),  # 3 points vertical offset
+                        textcoords="offset points",
+                        ha='center', va='bottom')
+    data = cluster_labels(z, names, t)
+    if ax is None:
+        fig, ax = plt.subplots()
+    width = 0.35
+    x = arange(len(data))+1
+    r = ax.bar(x, [len(data[k+1]) for k in range(len(data))], width,
+               label='t: '+str(round(t, 6)) + ', No. of clusters: ' + str(
+               len(data)))
+    # Add some text for labels, title and custom x-axis tick labels, etc.
+    ax.set_ylabel('Number of individuals')
+    ax.set_xticks(x)
+    autolabel(ax, r)
+    return data
 
 
 class CData():

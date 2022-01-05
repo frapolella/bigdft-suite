@@ -4,7 +4,7 @@ Installing BigDFT From Source
 Since BigDFT is made up of a suite of packages, we have provided an installer
 script which manages dependencies and passing configuration options to the
 build systems of each different package. This ``Installer.py`` script is based
-on the ``jbuild`` package.
+on the ``jhbuild`` package.
 
 A standard compilation might look something like this:
 
@@ -24,6 +24,12 @@ used to configure the code for your desired platform.
 Usage of the ``Installer.py`` script
 ------------------------------------
 
+For instructions of a minimal install for Ubuntu see 
+:ref:`minimum install`
+
+If you run into errors during the install process, you may be able to find a 
+solution to your problem on the :ref:`errors and fixes` page.
+
 There are various actions available in the ``Installer.py`` script in
 addition to the ``build`` command. To know them, just type
 
@@ -35,7 +41,7 @@ branch, you may type
 
  ``Installer.py dist bigdft``
 
-You should have eventually a tarfile named ``bigdft-suite.tar.gz`` in
+You should eventually have a tarfile named ``bigdft-suite.tar.gz`` in
 the build tree. Such tarfile may be used to build the suite in another
 machine.
 
@@ -71,29 +77,29 @@ following command::
 Let us consider the example of the ``pilipili`` machine (internal L\_Sim
 lab machine). Clearly, environment modules still have to be loaded::
 
-module load intel/13.0.1 impi/4.1.0.024
+	module load intel/13.0.1 impi/4.1.0.024
 
 Then the installer script can be used with the following command::
 
-| ``<path_to_sources>/Installer.py build -c 'FCFLAGS=-O2 -openmp' \``
-| ``'--with-ext-linalg=-L/opt/intel/composer_xe_2013.1.117/mkl/lib/intel64 -lmkl_rt -lmkl_scalapack_lp64 -lmkl_blacs_openmpi_lp64 -liomp5 -lm' \``
-| ``'--enable-opencl' 'CC=mpicc' \``
-| ``CFLAGS='-openmp' 'CXX=mpicxx' 'FC=mpifc' 'F77=mpif77' 'FCLIBS= '``
+    <path_to_sources>/Installer.py build -c 'FCFLAGS=-O2 -openmp' \
+    '--with-ext-linalg=-L/opt/intel/composer_xe_2013.1.117/mkl/lib/intel64 -lmkl_rt -lmkl_scalapack_lp64 -lmkl_blacs_openmpi_lp64 -liomp5 -lm' \
+    '--enable-opencl' 'CC=mpicc' \
+    CFLAGS='-openmp' 'CXX=mpicxx' 'FC=mpifc' 'F77=mpif77' 'FCLIBS= '
 
 The following message dialog will appear::
 
-| ``Configuration chosen for the Installer:\``
-| `` Hostname: pilipili``
-| `` Source directory: /home/athelas/genovese/work/BigDFT/1.8\``
-| `` Compiling from a branch: True\``
-| `` Build directory: /local/genovese/binaries/1.8-ocl\``
-| `` Action chosen: build\``
-| `` Verbose: False\``
-| `` Jhbuild baseline: <path_to_sources>/jhbuild.py \``
-| `` Configuration options:\``
-| ``   Source: Environment variable 'BIGDFT_CONFIGURE_FLAGS'\``
-| ``   Value: '"FCFLAGS=-O2 -openmp" "--with-ext-linalg=-L/opt/intel/composer_xe_2013.1.117/mkl/lib/intel64 -lmkl_rt -lmkl_scalapack_lp64 -lmkl_blacs_openmpi_lp64 -liomp5 -lm" "--enable-opencl" "CC=mpicc" "CXX=mpicxx" "FC=mpifc" "F77=mpif77" "FCLIBS= " '\``
-| ``Do you want to continue (Y/n)?``
+    Configuration chosen for the Installer:\
+     Hostname: pilipili
+     Source directory: /home/athelas/genovese/work/BigDFT/1.8\
+     Compiling from a branch: True\
+     Build directory: /local/genovese/binaries/1.8-ocl\
+     Action chosen: build\
+     Verbose: False\
+     Jhbuild baseline: <path_to_sources>/jhbuild.py \
+     Configuration options:\
+       Source: Environment variable 'BIGDFT_CONFIGURE_FLAGS'\
+       Value: '"FCFLAGS=-O2 -openmp" "--with-ext-linalg=-L/opt/intel/composer_xe_2013.1.117/mkl/lib/intel64 -lmkl_rt -lmkl_scalapack_lp64 -lmkl_blacs_openmpi_lp64 -liomp5 -lm" "--enable-opencl" "CC=mpicc" "CXX=mpicxx" "FC=mpifc" "F77=mpif77" "FCLIBS= " '\
+    Do you want to continue (Y/n)?
 
 The Installer script has detected the different compilation options. It
 has filled the environment variable ``BIGDFT_CONFIGURE_FLAGS`` with the
@@ -105,15 +111,15 @@ for the available commands and options), the code will be built in
 silent mode (this would correspond to the ``tinderbox`` option of
 JhBuild. You should have the following information in the output::
 
-| ``List of modules to be treated: ['libyaml', 'futile', 'psolver', 'libxc', 'libABINIT', 'GaIn', 'bigdft', 'spred']``
-| ``libyaml : ['checkout', 'configure', 'build', 'install']``
-| ``futile : ['checkout', 'configure', 'build', 'install']``
-| ``psolver : ['checkout', 'configure', 'build', 'install']``
-| ``libxc : ['checkout', 'configure', 'build', 'install']``
-| ``libABINIT : ['checkout', 'configure', 'build', 'install']``
-| ``GaIn : ['checkout', 'configure', 'build', 'install']``
-| ``bigdft : ['checkout', 'configure', 'build', 'install']``
-| ``spred : ['checkout', 'configure', 'build', 'install']``
+    List of modules to be treated: ['libyaml', 'futile', 'psolver', 'libxc', 'libABINIT', 'GaIn', 'bigdft', 'spred']
+    libyaml : ['checkout', 'configure', 'build', 'install']
+    futile : ['checkout', 'configure', 'build', 'install']
+    psolver : ['checkout', 'configure', 'build', 'install']
+    libxc : ['checkout', 'configure', 'build', 'install']
+    libABINIT : ['checkout', 'configure', 'build', 'install']
+    GaIn : ['checkout', 'configure', 'build', 'install']
+    bigdft : ['checkout', 'configure', 'build', 'install']
+    spred : ['checkout', 'configure', 'build', 'install']
 
 Then in the directory named ``buildlogs`` of the build tree you might
 find the ``index.html`` file that contains the status of the
@@ -132,7 +138,7 @@ some general options for all modules. A more powerful method is to use a
 ``rcfile`` configuration file which indicates all possible option for
 each module. Some examples are provided in the directory ``rcfiles``.
 For advanced features, the different possible options are detailed in
-`1 <https://developer.gnome.org/jhbuild/stable/config-reference.html>`__.
+`1 <https://gitlab.gnome.org/GNOME/jhbuild>`__.
 
 The default behaviour (no information)
 --------------------------------------
@@ -167,17 +173,17 @@ Manipulating the configuration file
 -----------------------------------
 
 The principle of the configuration file is to provide configure options
-which are different for each o the packaged of the suite (called modules
+which are different for each of the packaged of the suite (called modules
 in the ``jhbuild`` spirit). Therefore, to each of the package one must
 associate a configure line. Such information is provided in the
 dictionary ``module_autogenargs`` of jhbuild, and might be specified as
 follows (see e.g. the file ``dynamic.rc``)::
 
-``module_autogenargs['libxc'] = "CC=gcc --enable-shared"``
+	module_autogenargs['libxc'] = "CC=gcc --enable-shared"
 
 or, alternatively::
 
-``module_autogenargs.update({'libxc': "CC=gcc --enable-shared"})``
+	module_autogenargs.update({'libxc': "CC=gcc --enable-shared"})
 
 depending on your taste. If the BigDFT suite is compiled from a
 configure line, at the end of the first compilation a ``buildrc`` file
@@ -194,13 +200,13 @@ configuration options, or that retrieve the current working directory to
 define more elaborated configuation lines. For example, in a rcfile we
 may found (see for example the file ``mira.rc`` of the distribution)::
 
-| ``def fcflags_short():``
-| `` return """'FCFLAGS= -g -O3'"""``
-| ``[...]``
-| ``module_autogenargs.update({``
-| ``  'libxc': fcflags_short(),``
-| `` [...]``
-| `` }``
+	def fcflags_short():
+	 return """'FCFLAGS= -g -O3'"""
+	[...]
+	module_autogenargs.update({
+	  'libxc': fcflags_short(),
+	 [...]
+	 }
 
 We here prefer to use return values of functions rather that to define
 extra variables in the script as ``jhbuild`` warns if unknown variable
@@ -228,36 +234,36 @@ itself depends on futile. It can be downloaded here:
 `2 <https://launchpad.net/chess>`__ After downloading the tar.gz execute
 the following steps::
 
-| ``tar -xzvf CheSS-0.1.1.tar.gz``
-| ``cd CheSS-0.1.1``
-| ``mkdir Build``
-| ``cd Build``
-| ``../Installer.py build chess -d -c FC=``\ \ `` CC=``\ \ `` FCFLAGS=``\ \ `` --with-ext-linalg=``\
+	tar -xzvf CheSS-0.1.1.tar.gz
+	cd CheSS-0.1.1
+	mkdir Build
+	cd Build
+	../Installer.py build chess -d -c FC=``\ \ `` CC=``\ \ `` FCFLAGS=``\ \ `` --with-ext-linalg=``\
 
 A dialogue similar to this one should appear::
 
-| ``Configuration chosen for the Installer:``
-| ``  Hostname: stephan-Latitude-E7450``
-| ``  Source directory: /home/stephan/Documents/BigDFT/stablebranch``
-| ``  Compiling from a branch: True``
-| ``  Build directory: /home/stephan/Documents/BigDFT/stablebranch/Build-gnu_debug``
-| ``  Action chosen: dist``
-| ``  Verbose: True``
-| ``  Jhbuild baseline: ../jhbuild.py -f buildrc``
-| ``  Configuration options:``
-| ``    Source: Configuration file '/home/stephan/Documents/BigDFT/stablebranch/Build-gnu_debug/buildrc'``
-| ``Do you want to continue (Y/n)?``
+	Configuration chosen for the Installer:
+	  Hostname: stephan-Latitude-E7450
+	  Source directory: /home/stephan/Documents/BigDFT/stablebranch
+	  Compiling from a branch: True
+	  Build directory: /home/stephan/Documents/BigDFT/stablebranch/Build-gnu_debug
+	  Action chosen: dist
+	  Verbose: True
+	  Jhbuild baseline: ../jhbuild.py -f buildrc
+	  Configuration options:
+	    Source: Configuration file '/home/stephan/Documents/BigDFT/stablebranch/Build-gnu_debug/buildrc'
+	Do you want to continue (Y/n)?
 
 Confirm and wait until the compilation in complete. In order to link now
 another software with CheSS, run the command::
 
-``../Installer.py link chess``
+	../Installer.py link chess
 
 which should give you an output similar to this one::
 
-| ``--------- Linking line to build with package "chess":``
-| ``  -I/home/stephan/Downloads/CheSS-0.1.1/Build/install/include-L/home/stephan/Downloads/CheSS-0.1.1/Build/install/lib -lCheSS-1 -lfutile-1 -lblacs-openmpi -lblacsF77init-openmpi -llapack -lblas -lyaml -lrt -lfutile-1 -lblacs-openmpi -lblacsF77init-openmpi -llapack -lblas -lyaml -lrt``
-| ``--------------------------------------------------``
+ --------- Linking line to build with package "chess":
+ -I/home/stephan/Downloads/CheSS-0.1.1/Build/install/include-L/home/stephan/Downloads/CheSS-0.1.1/Build/install/lib -lCheSS-1 -lfutile-1 -lblacs-openmpi -lblacsF77init-openmpi -llapack -lblas -lyaml -lrt -lfutile-1 -lblacs-openmpi -lblacsF77init-openmpi -llapack -lblas -lyaml -lrt
+ --------------------------------------------------
 
 This is the link line that you can now use in your other software to
 link with CheSS.

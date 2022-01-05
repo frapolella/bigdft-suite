@@ -21,21 +21,12 @@ def load(archive, serialization_version=None, options={}):
     """
     from futile.Utils import unpack_tarball
     from shutil import rmtree
-    from os.path import join  # ,basename
-    # import tempfile
-    # import tarfile
-    # import yaml
+    from os.path import join
     import json
     tmpdir, files = unpack_tarball(archive, tmpdir_prefix='tmp_BioQM_archive_')
-    # # creates the directory
-    # tmpdir = tempfile.mkdtemp(prefix='tmp_BioQM_archive_' +
-    #                           basename(archive) + '_')
-    # # extract the archive
-    # arch = tarfile.open(archive)
-    # arch.extractall(path=tmpdir)
-    # arch.close()
     # load the data
     sys = BioSystem(join(tmpdir, 'posinp.pdb'), **options)
+    sys.set_archive_name(archive)
     sys.set_qm_run(join(tmpdir, 'log.yaml'))
     for version, attrs in BioSystemSerialization.cached_attributes.items():
         if serialization_version is not None:
@@ -64,7 +55,7 @@ def _version_is_compatible(desired_version, present_version):
     return not not_ok
 
 
-def serialize_biosystem(archive, posinp, logfile, version=None):
+def serialize_biosystem(archive, posinp, logfile, version=None, **kwargs):
     """
     Serialize the biosystem associated to the provided files
 
@@ -73,8 +64,9 @@ def serialize_biosystem(archive, posinp, logfile, version=None):
        posinp (path): pdbfile of the structure
        logfile (path): logfile of the structure
        version(str): version of the serialization
+       ** kwargs: Arguments to be passed to BioSystem instantiation
     """
-    system = BioSystem(posinp)
+    system = BioSystem(posinp, **kwargs)
     system.set_qm_run(logfile)
     if version is not None and _version_is_compatible('2.0', version):
         system.refragment(0.05)  # to create the atomic purities
@@ -100,14 +92,20 @@ class BioSystemSerialization():
                                  'pairwise_BO': 'bond_orders',
                                  'cached_refragment': '_cached_refragment'},
                          '1.1': {'interactions': 'interactions'},
+                         '1.2': {'fragment_quantities':
+                                 '_fragment_quantities'},
                          '2.0': {'atomic_purities': '_atomic_purities',
                                  'atomic_BO': 'atomic_bond_orders',
                                  'atomic_interactions': 'atomic_interactions',
                                  'cached_refragment': '_cached_refragment'}}
 
     def __init__(self, biosys, version=None):
-        self.files = {'posinp.pdb': biosys.structure_file_path,
-                      'log.yaml': biosys.logfile_path}
+        if hasattr(biosys, 'archive'):
+            self.files = {f: {'archive': biosys.archive, 'file': f}
+                          for f in ['posinp.pdb', 'log.yaml']}
+        else:
+            self.files = {'posinp.pdb': biosys.structure_file_path,
+                          'log.yaml': biosys.logfile_path}
 
         self.true_version = version if version is not None else self.version
 
@@ -129,26 +127,6 @@ class BioSystemSerialization():
 
         def if_system(sys):
             return sys.get_posinp()
-
-        # class NumpyEncoder(json.JSONEncoder):
-        #     """ Special json encoder for numpy types and System"""
-        #     def default(self, obj):
-        #         import numpy as np
-        #         import Systems
-        #         if isinstance(obj, (np.int_, np.intc, np.intp, np.int8,
-        #                             np.int16, np.int32, np.int64, np.uint8,
-        #                             np.uint16, np.uint32, np.uint64)):
-        #             return int(obj)
-        #         elif isinstance(obj, (np.float_, np.float16, np.float32,
-        #                               np.float64)):
-        #             return float(obj)
-        #         elif isinstance(obj, (np.ndarray,)):
-        #             return obj.tolist()
-        #         elif isinstance(obj, (set,)):
-        #             return list(obj)
-        #         elif isinstance(obj, (Systems.System,)):
-        #             return obj.get_posinp()
-        #         return json.JSONEncoder.default(self, obj)
 
         dictionaries = {}
         for version, attrs in self.cached_attributes.items():
@@ -192,6 +170,9 @@ class Sequence():
             remove_letters (list): list of letter positions that will be
                 removed
         """
+        from BigDFT.Visualization import contrasting_text_color as ctc
+        from matplotlib.colors import to_hex
+
         def formatfun(x):
             return ("{: ^"+str(llen)+"}").format(x)
         # Handle optional axis
@@ -221,11 +202,12 @@ class Sequence():
         ycoord = 100
         removed = False
         for i, letter in enumerate(str(self.sequence)):
+            xct = 0.01 * xcoord
+            yct = 0.01 * ycoord
             if i in remove_letters:
                 if not removed:
                     matargs['bbox'] = {"linewidth": 0, 'fill': False}
-                    axs.text(0.01 * xcoord, 0.01 * ycoord, "-",
-                             **matargs)
+                    axs.text(xct, yct, "-", **matargs)
                     # Update coordinates
                     xcoord += xoffset
                     removed = True
@@ -240,21 +222,38 @@ class Sequence():
             else:
                 lc = fc
 
+            # contrasting colors if needed
+            clc = ctc(to_hex(lc)) if lc != 'none' else 'k'
+            cfc = ctc(to_hex(fc)) if fc != 'none' else 'k'
+
             if label:
                 matargs["bbox"] = {"fc": lc, "linewidth": 0}
-                axs.text(0.01 * xcoord, 0.01 * ycoord + 0.05, formatfun(""),
-                         **matargs)
-                matargs["bbox"] = {"fc": fc, "linewidth": 0}
-                axs.text(0.01 * xcoord, 0.01 * ycoord - 0.05, formatfun(""),
-                         **matargs)
+                axs.text(xct, yct + 0.05, formatfun(""),  **matargs)
 
                 matargs["bbox"] = {"fill": False, "linewidth": 1,
-                                   "edgecolor": "k"}
-                axs.text(0.01 * xcoord, 0.01 * ycoord, formatfun(label) +
-                         "\n" + formatfun(letter), **matargs)
+                                   "edgecolor": 'k'}
+                matargs['fontdict']['color'] = clc
+                axs.text(xct, yct, formatfun(label) + "\n" + formatfun(""),
+                         **matargs)
+
+                matargs["bbox"] = {"fc": fc, "linewidth": 0}
+                axs.text(xct, yct - 0.05, formatfun(""),  **matargs)
+
+                matargs["bbox"] = {"fill": False, "linewidth": 1,
+                                   "edgecolor": 'k'}
+                matargs['fontdict']['color'] = cfc
+                axs.text(xct, yct, formatfun("") + "\n" + formatfun(letter),
+                         **matargs)
+
+                # matargs["bbox"] = {"fill": False, "linewidth": 1,
+                #                    "edgecolor": "k"}
+                # axs.text(xct, yct, formatfun(label)+"\n"+formatfun(letter),
+                #          **matargs)
             else:
-                matargs["bbox"] = {"fc": fc, "linewidth": 1, "edgecolor": "k"}
-                axs.text(0.01 * xcoord, 0.01 * ycoord, letter, **matargs)
+                matargs["bbox"] = {"fc": fc, "linewidth": 1,
+                                   "edgecolor": 'k'}
+                matargs['fontdict']['color'] = ctc(to_hex(fc))
+                axs.text(xct, yct, letter, **matargs)
 
             # Update coordinates
             xcoord += xoffset
@@ -292,13 +291,21 @@ def residue_to_chains(chdict, residues):
 
 def chains_to_sequences(chlett):
     from Bio.Seq import Seq
-    from Bio.Alphabet import ProteinAlphabet
+    try:
+        from Bio.Alphabet import ProteinAlphabet
+        noalph = False
+    except ImportError:
+        noalph = True
     seqs = []
     chains_to_residues = []
     for ch in sorted(chlett.keys()):
         chain = chlett[ch]
         strseq = ''.join([chain[i+1][0] for i in range(len(chain))])
-        seqs.append(Sequence(Seq(strseq, alphabet=ProteinAlphabet)))
+        if noalph:
+            seq = Sequence(Seq(strseq))
+        else:
+            seq = Sequence(Seq(strseq, alphabet=ProteinAlphabet))
+        seqs.append(seq)
         chains_to_residues.append([chain[i+1][1] for i in range(len(chain))])
     return seqs, chains_to_residues
 
@@ -416,6 +423,7 @@ class Graph():
     def __init__(self, fragkeys, bond_orders, frag_labels, cutoff=0.01,
                  restrict_to=None):
         import numpy as np
+        self.bo_cutoff = cutoff
         self.connectivity_matrix = graph_bond(
             fragkeys, cutoff, bond_orders, restrict_to=restrict_to)
 
@@ -433,71 +441,150 @@ class Graph():
         frags = fragkeys
 
         self.edge_weights = []
-        for i, j in self.nw.edges:  # self.target_edges:
-            wgt = bond_orders[frags[i]][frags[j]] if i != j else -1
+        self.max_weight = 0.0
+        for i, j in self.target_edges:
+            fi = frags[i]
+            fj = frags[j]
+            boij = bond_orders[fi][fj]
+            boji = bond_orders[fj][fi]
+            if i != j:
+                wgt = 0.5*(boij+boji)
+                self.max_weight = max(self.max_weight, wgt)
+            else:
+                wgt = np.nan
             self.edge_weights.append(wgt)
 
-        self.edge_weights = np.array(self.edge_weights)
-        wh = np.where(self.edge_weights == -1)
-        mx = np.max(self.edge_weights)
-        self.edge_weights[wh] = mx
+        self.edge_weights = np.abs(np.array(self.edge_weights))
 
-    def display(self, colors=None, edge_colorcode='Reds', axs=None,
-                edge_labels=None, **kwargs):
+    def display(self, colors=None, axs=None, edge_labels=None,
+                node_shapes=None, edge_colors=None,
+                node_edge_colors=None,
+                colorbar_mappable=None, colorbar_label='',
+                **kwargs):
         """
         Draw the graph in the Kamada Kawai representation.
         Employ colors if present.
 
         Args:
            colors (list): the list of the colors that have to be employed for
-              all the graph nodes. If the target nodes are present only the
-              selected nodes are employed
+              all the graph nodes. The list has the size of the full keys list.
+              Only target nodes are employed.
+           colorbar_mappable (matplotlib.colors.ScalarMappable): mappable to be
+              employed to draw a colorbar associated to the node colors.
+           colorbar_label(str): label to be associated to the colorbar
            edge_colors (list): the list of the colors that have to be employed
               for each of the edges of the node
            axs (matplotlib.axis): the axis to draw on (optional)
            edge_labels (dict): a dictionary from tuples of node labels to
              a given label.
+           node_shapes (list): list indicating the shapes of the nodes,
+               in order of full keys. Only target nodes are used for the shape.
+           node_edge_colors (list): the list of the colors that have to be
+              employed for all the graph node borders. Same specs than the
+              colors argument.
            kwargs (dict): any other argument you wish to pass to networkx.
+               Those arguments are arranged in keys, among which
+               ``common``, ``nodes``, ``edges``, ``labels``, ``edge_labels``.
+               Each values of the keys correspond to the arguments which
+               should be passed to the corresponding ``draw_networkx_<>``
+               method.
 
         """
-        from networkx import kamada_kawai_layout, draw_networkx
-        from networkx import draw_networkx_edge_labels, draw_networkx_nodes
+        def update_arg(key, args, kwargs, **default_kwargs):
+            new_arg = dict(**default_kwargs)
+            new_arg.update(args)
+            extra = kwargs.get(key)
+            if extra is not None:
+                new_arg.update(extra)
+            return new_arg
+
+        import networkx as nx
+        from BigDFT.Visualization import contrasting_text_color
 
         # Handle optional axis
         if axs is None:
             import matplotlib.pyplot as plt
             fig, axs = plt.subplots(1, 1, figsize=(18, 12))
 
-        # Setup colors
-        node_color = 'r' if colors is None else [
-            colors[i] for i in self.target_nodes]
-
         # Handle kwargs
-        args = {"labels": self.labels, "node_size": 800,
-                "font_size": 10, "font_family": 'serif', "linewidths": 4,
-                "font_weight": 'bold', "alpha": 0.95,
-                "ax": axs, "edge_color": 'k'}
-        args.update(kwargs)
+        args = {"alpha": 0.95, "ax": axs}
+        args = update_arg('common', args, kwargs)
+        # args.update(kwargs.get('common'))
 
-        layout = kamada_kawai_layout(self.nw)
+        # nodeargs
+        node_args = update_arg('nodes', args, kwargs,
+                               node_size=800, linewidths=4)
 
-        if self.restrict_nodes is not None:
+        # edgeargs
+        edge_args = update_arg('edges', args, kwargs)
+
+        # labelargs
+        label_args = update_arg('labels', args, kwargs,
+                                font_size=10, font_family='serif',
+                                font_weight='bold')
+
+        # edge_labelargs
+        edge_label_args = update_arg('edge_labels', args, kwargs,
+                                     font_size=10, font_family='serif',
+                                     font_weight='bold')
+
+        layout = nx.kamada_kawai_layout(self.nw)
+
+        shapegroups = {}
+        non_default_shape = []
+        if node_shapes is not None:
+            for i, sh in enumerate(node_shapes):
+                if sh is None or i not in self.target_nodes:
+                    continue
+                shapegroups.setdefault(sh, []).append(i)
+                non_default_shape.append(i)
+        else:
+            shapegroups['s'] = self.restrict_nodes
+            non_default_shape += [n for n in self.restrict_nodes]
+        default_shape = shapegroups.setdefault('o', [])
+        for n in self.target_nodes:
+            if n not in non_default_shape and n not in default_shape:
+                default_shape.append(n)
+
+        for shape, nodes in shapegroups.items():
             node_color = 'r' if colors is None else [
-                colors[i] for i in self.restrict_nodes]
-            draw_networkx_nodes(self.nw, layout, node_shape='s',
-                                node_color=node_color,
-                                nodelist=self.restrict_nodes, **args)
+                colors[i] for i in nodes]
+            edgecolors = None if node_edge_colors is None else [
+                 node_edge_colors[i] for i in nodes]
+            nx.draw_networkx_nodes(self.nw, layout, node_shape=shape,
+                                   node_color=node_color, nodelist=nodes,
+                                   edgecolors=edgecolors, **node_args)
 
-        node_color = 'r' if colors is None else [
-            colors[i] for i in self.target_nodes]
-        draw_networkx(self.nw, layout, node_color=node_color,
-                      nodelist=self.target_nodes, **args)
+        nx.draw_networkx_edges(self.nw, layout,
+                               # nodelist=self.target_nodes,
+                               edgelist=self.target_edges,
+                               edge_color=edge_colors,
+                               width=_edge_width_function(self.edge_weights),
+                               **edge_args)
+
+        colorgroups = {}
+        for node in self.target_nodes:
+            if colors is not None:
+                color = contrasting_text_color(colors[node])
+            else:
+                color = 'k'
+            colorgroups.setdefault(color, {}).setdefault(node,
+                                                         self.labels[node])
+        for col, colorgroup in colorgroups.items():
+            nx.draw_networkx_labels(self.nw, layout, labels=colorgroup,
+                                    font_color=col, **label_args)
 
         if edge_labels is not None:
-            draw_networkx_edge_labels(self.nw, layout,
-                                      nodelist=self.target_nodes,
-                                      node_color=node_color,
-                                      edge_labels=edge_labels, **args)
+            nx.draw_networkx_edge_labels(self.nw, layout,
+                                         edge_labels=edge_labels,
+                                         **edge_label_args)
+        # Add legend for edge widths
+        axs.legend(handles=_edge_width_legend(self.bo_cutoff, self.max_weight))
+        if colorbar_mappable is not None:
+            axs.get_figure().colorbar(colorbar_mappable, ax=axs,
+                                      label=colorbar_label,
+                                      pad=0.01, shrink=0.5)
+        return axs
 
 
 def construct_frag_tuple(frag):
@@ -570,7 +657,7 @@ def biosystem_fragmentation(sys, structure):
     from BigDFT.Atoms import AU_to_A
     # from Fragments import system_from_dict_positions
     mproat = [{at.element: list(at.coord/AU_to_A), 'atom': at,
-               'frag': residue_name(at.get_parent()),
+               'frag': residue_name(at.get_parent()), 'units': 'bohr',
                'chain':
                at.full_id[2] if len(at.full_id[2].lstrip(' ')) > 0 else 'A'}
               for at in structure.get_atoms()]
@@ -638,7 +725,7 @@ class BioSystem(System):
        filename (str): a pdb file with fragment information inside
        sys (System): an initial system, useful for a custom refragmentation.
             If present, overrides the association written in the pdbfile.
-            It is user's responibility to ensure coherency of the total
+            It is user's responsibility to ensure coherency of the total
             number of atoms.
         sequence_from_fragments (bool): method to determine the sequences.
             If True, the sequence are determined by the fragment names.
@@ -648,9 +735,11 @@ class BioSystem(System):
         structure (Bio.Structure): a system structure that is meant to replace
             the one genrated by the file parser. Useful for corrupted pdb
             files. To be used with `sequence from_fragments`
+        **kwargs: other arguments to be passed to `py:func:~BigDFT.IO.read_pdb`
     """
     def __init__(self, filename, sys=None, structure=None,
-                 sequence_from_fragments=False, disable_warnings=False):
+                 sequence_from_fragments=False, disable_warnings=False,
+                 **kwargs):
         from BigDFT.IO import read_pdb
         from os import path
         import warnings
@@ -670,7 +759,7 @@ class BioSystem(System):
         if sys is None:
             # read pdb from the custom routine
             with open(filename) as ifile:
-                sys = read_pdb(ifile)
+                sys = read_pdb(ifile, **kwargs)
             # reorganize the fragmentation
             newsys = biosystem_fragmentation(sys, self.structure)
         else:
@@ -721,6 +810,48 @@ class BioSystem(System):
         self.unmatched_fragments = [frag for frag, lett in zip(
             self.fragment_names, self.fragment_letters) if lett == 'X' or
             lett == 'None' or lett is None]
+        # : quantities of the fragments
+        self._fragment_quantities = {}
+
+    @classmethod
+    def from_sys(cls, system, **kwargs):
+        """
+        Create a BioSystem instance from a previously existing system.
+
+        Args:
+            system (System): the system instance.
+            **kwargs: other arguments that have to be passed to the
+             BioSystem instantiation.
+
+        Returns:
+            BioSystem: a System population instance
+        """
+        from futile.Utils import unique_filename
+        from BigDFT import IO
+        from os import remove
+        attributes = ['_df']
+        tmpfile = unique_filename(prefix='fix_') + '.pdb'
+        ofile = open(tmpfile, 'w')
+        IO.write_pdb(ofile=ofile, system=system)
+        ofile.close()
+        loaded = cls(tmpfile, **kwargs)
+        remove(tmpfile)
+        for attr in attributes:
+            if hasattr(system, attr):
+                setattr(loaded, attr, getattr(system, attr))
+        return loaded
+
+    def set_archive_name(self, archive):
+        """Original archive name.
+
+        Set the name of the original archive from which this biosystem comes
+        from.
+
+        Args:
+             archive (str): archive name
+        """
+        from os import path
+        self.archive = path.abspath(archive)
 
     def set_qm_run(self, log):
         """
@@ -749,11 +880,12 @@ class BioSystem(System):
             [np.linalg.norm(d1) for d1 in self.fragment_dipoles])
         atomic_system = system_from_log(self.logfile,
                                         fragmentation='atomic')
-        rename_mapping = {'ATOM:'+str(i): i for i in range(len(atomic_system))}
+        rename_mapping = {'ATOM:'+str(i): str(i)
+                          for i in range(len(atomic_system))}
         self.atomic_system = atomic_system.rename_fragments(rename_mapping)
         lookup = self.compute_matching(
             [x[0] for x in self.atomic_system.values()])
-        self.atomic_lookup = {x: [z for z in y] for x, y in
+        self.atomic_lookup = {x: [str(z) for z in y] for x, y in
                               lookup.items()}
         self._cached_refragment = {}
 
@@ -867,7 +999,7 @@ class BioSystem(System):
                             break
                         # if relb >= len(ch):
                         relb -= len(ch)
-                    label[f] = str(relb+1)
+                    label[f] = str(relb + 1)
                 else:
                     label[f] = '   '
         return label
@@ -945,8 +1077,8 @@ class BioSystem(System):
         if 'ASE_DFTD3_COMMAND' not in environ:
             environ["ASE_DFTD3_COMMAND"] = join(environ["BIGDFT_ROOT"],
                                                 "dftd3")
-        return DFTD3(xc='pbe', grad=False, damping="bj",
-                     label=unique_filename(prefix='ased3_'))
+        label = unique_filename(prefix='ased3_')
+        return DFTD3(xc='pbe', grad=False, damping="bj", label=label)
 
     @property
     def atomic_bond_orders(self):
@@ -998,6 +1130,27 @@ class BioSystem(System):
                                  self.atomic_lookup)
         return self._interactions
 
+    def set_fragment_quantities(self, name, data):
+        """Set fragment quantities to the system.
+
+        Include in the biosystem a set of fragment quantities that are
+        associated to the fragments. Such quantities can then be retrieved
+        by the `fragment_values` method.
+
+        Args:
+            name (str): the name of the quantities to invoke
+            data (list, dict): if a list, the quantities in order of
+                `fragment_names`, otherwise a dictionary containing the
+                 per-fragment information
+        """
+        self._fragment_quantities[name] = {}
+        if isinstance(data, dict):
+            for frag in data:
+                self._fragment_quantities[name][frag] = data[frag]
+        else:
+            for frag, dt in zip(self.fragment_names, data):
+                self._fragment_quantities[name][frag] = dt
+
     def fragment_distances(self, target_fragments):
         """
         Calculate the distance between each of the fragment and
@@ -1009,15 +1162,204 @@ class BioSystem(System):
         Returns:
             array-like: list of the distances in the order of fragment_names
         """
-        from BigDFT.Fragments import pairwise_distance
+        # from BigDFT.Fragments import pairwise_distance
         from numpy import array
+        distances = self.distances_from_target(target_fragments)
+        # redist]
+        # for f in self.fragment_names:
+        #     distances.append(
+        #         min([pairwise_distance(self[f], self[g])
+        #              for g in target_fragments]))
+        return array([distances[frag] for frag in self.fragment_names])
 
-        distances = []
-        for f in self.fragment_names:
-            distances.append(
-                min([pairwise_distance(self[f], self[g])
-                     for g in target_fragments]))
-        return array(distances)
+    def fragment_interaction_and_feedback(self, target, criteria,
+                                          environment=None):
+        """Provides interaction with a target and its feedback.
+
+        This method calculates the fragment interactions between a target
+        and completes the result with the feedback of such interaction that
+        an environmental region provides on such target.
+
+        Args:
+           target (list): Id of the fragments to focus on
+           criteria (str): may be 'hamiltonian', 'electrostatic',
+               or 'bond_order'
+           environment (list): environmental region, separated from the
+               target. If absent, the complementary region of the target is
+               considered.
+
+        Returns:
+           array-like: list of the strengths of the interactions of the
+                fragments wrt to the target fragments. The order of the list
+                is provided in terms of the `fragment_names`.
+                The values of target fragments are associated to the feedback
+                interaction with the environment
+        """
+        from numpy import array
+        interactions, feedback = _interaction_and_feedback(self,
+                                                           target, criteria,
+                                                           environment)
+        return array([f if frag in target else i for i, f, frag in zip(
+                interactions, feedback, self.fragment_names)])
+
+    def identify_contact_region(self, target, cutoff_bo=0.001,
+                                cutoff_el=1.e10):
+        """Identify the contact with a target.
+
+        Single out the portion of the target fragments
+        that interacts with the rest of the system.
+
+        Args:
+            target (list): fragments of the target region.
+            cutoff_bo (float): the value of the Fragment Bond Order
+                above which the fragments are considered to be
+                interacting. Typical values range between 0.01 and 1.e-3.
+            cutoff_el (float): cutoff for the electrostatic value (Ha).
+                Fragments whose interaction is larger than such value are also
+                included in the contact region.
+        Returns:
+            tuple: the list of the contact region as well as the value of the
+                bond order
+        """
+        def select_subregion(fragments, interactions, cutoff):
+            from numpy import where, array
+            return list(array(fragments)[where(
+                abs(array(interactions)) > cutoff)[0]])
+
+        combined_bonds = self.fragment_interaction_and_feedback(target,
+                                                                'bond_order')
+        first = select_subregion(self.fragment_names,
+                                 combined_bonds, cutoff_bo)
+        combined_electrostatic = self.fragment_interaction_and_feedback(
+            target, 'electrostatic')
+        second = select_subregion(self.fragment_names, combined_electrostatic,
+                                  cutoff_el)
+        total = first + [s for s in second if s not in first]
+        return total, combined_bonds
+
+    def calculate_contact_regions(self, target, cutoff_bo=0.001,
+                                  cutoff_el=1.e10, name=''):
+        """Identify the contact with a target.
+
+        Single out the portion of the target fragments
+        that interacts with the rest of the system, and store it.
+
+        Args:
+            target (list): fragments of the target region.
+            cutoff_bo (float): the value of the Fragment Bond Order
+                above which the fragments are considered to be
+                interacting. Typical values range between 0.01 and 1.e-3.
+            cutoff_el (float): cutoff for the electrostatic value (kcal/mol).
+                Fragments whose interaction is larger than such value are also
+                included in the contact region.
+            name (str): Name of the region to be stored in the fragment_values.
+        """
+
+        from ase.units import Hartree, kcal, mol
+        factor = Hartree / (kcal/mol)
+        contact, strengths = self.identify_contact_region(target, cutoff_bo,
+                                                          cutoff_el/factor)
+        target_zone = [f for f in contact if f in target]
+        environment_zone = [f for f in contact if f not in target]
+        nm = name + '_' if len(name) > 0 else ''
+        self.set_fragment_quantities(
+            nm+'contact_regions', {f: 1.0 if f in target_zone else (
+                                   -1.0 if f in environment_zone else 0.0)
+                                   for f in self.fragment_names})
+        self.set_fragment_quantities(nm+'contact_bond_orders', strengths)
+
+    def extract_target_contact_and_counter_region(self, name=''):
+        """Extract the contact region in the target and counter-region.
+
+        Args:
+            name (str): name of the stored region to extract
+        """
+        target_zone = []
+        environment_zone = []
+        nm = name + '_' if len(name) > 0 else ''
+        for frag, val in zip(
+                self.fragment_names,
+                self.fragment_values(criteria=nm+'contact_regions')):
+            if val == 1.0:
+                target_zone.append(frag)
+            elif val == -1.0:
+                environment_zone.append(frag)
+        return target_zone, environment_zone
+
+    def calculate_target_interactions(self, target, name='',
+                                      include_dispersion=False, nthreads=1):
+        """Calculate the interaction terms with a target.
+
+        This function stores the fragment quantities associated to the
+        interaction term with a target.
+
+        Args:
+            target (list): list of the fragments of the target region
+            name (str): Name of the region to be stored in the fragment values.
+            include_dispersion (bool): if true, calculate also the dispersion
+               interaction of the target with the environment.
+               The dispersion is only calculated in the contact fragments.
+               Therefore if this value it true it is assumeed that the
+               contact regions have already been calculated and stored.
+            nthreads (int): number of threads for the parallel evaluation
+               of the dispersion
+        """
+        from ase.units import Hartree, kcal, mol
+        factor = Hartree / (kcal/mol)
+        nm = name + '_' if len(name) > 0 else ''
+        interaction = factor*self.fragment_interaction_and_feedback(
+            target, 'hamiltonian')
+        self.set_fragment_quantities(nm+'contact_interactions', interaction)
+
+        electrostatic = factor*self.fragment_interaction_and_feedback(
+            target, 'electrostatic')
+
+        self.set_fragment_quantities(nm+'electrostatic_interactions',
+                                     electrostatic)
+
+        total = interaction + electrostatic
+        if include_dispersion:
+            tgt, env = self.extract_target_contact_and_counter_region(name)
+            if len(tgt) > 0 and len(env) > 0:
+                disps = self.dispersion_interactions(tgt, env,
+                                                     nthreads=nthreads)
+            else:
+                disps = {}
+            dispersion = [disps.get(f, 0.0) for f in self.fragment_names]
+            self.set_fragment_quantities(nm+'dispersion_interactions',
+                                         dispersion)
+            total += dispersion
+
+        self.set_fragment_quantities(nm+'total_interactions',
+                                     total)
+
+    def dispersion_interactions(self, region1, region2, nthreads=1):
+        """Van der Waals interaction strengths.
+
+        Extract the dictionary of the dispersion interactions
+        Between two disjoint regions.
+
+        Args:
+            region1 (list): list of fragments of region 1
+            region2 (list): list of fragments of region 2
+            nthreads (int): number of omp threads to perform the calculation.
+        """
+        from futile.Utils import fill_dictionary_in_parallel
+
+        er1 = self.d3PBE_energy(subsystem=region1)
+        er2 = self.d3PBE_energy(subsystem=region2)
+        allints = {}
+        intsr1 = fill_dictionary_in_parallel(nthreads, region1,
+                                             _three_point_dispersion,
+                                             sys=self, extra=region2,
+                                             Eextra=er2)
+        allints.update(intsr1)
+        intsr2 = fill_dictionary_in_parallel(nthreads, region2,
+                                             _three_point_dispersion,
+                                             sys=self, extra=region1,
+                                             Eextra=er1)
+        allints.update(intsr2)
+        return allints
 
     def fragment_interaction_strengths(self, target_fragments,
                                        criteria='hamiltonian'):
@@ -1043,17 +1385,48 @@ class BioSystem(System):
         return interaction_strengths(self.fragment_names, target_fragments,
                                      getattr(self, ints[criteria]))
 
-    def d3PBE_energy(self):
+    def d3PBE_energy(self, subsystem=None, erase_d3_files=True):
         """
-        Full dispersion energy of the system
+        Full dispersion energy of the system, or of a subsystem.
+
+        Args:
+            subsystem (list): fragment to focus on. If absent, the
+                entire system is considered.
+            erase_d3_files (bool): If true remove the d3 files
+                once the calculation is completed.
 
         Returns:
-            float: the d3 PBE energy for the PBE functional, in Hartree
+            float: the d3 PBE energy for the PBE functional, in Hartree.
         """
-        energy = self.ase_potential_energy(self.d3())
+        from os import remove
+        if subsystem is None:
+            sys = self
+        else:
+            sys = self.subsystem(subsystem)
+
+        d3calc = self.d3()
+        energy = sys.ase_potential_energy(d3calc)
+        if erase_d3_files:
+            remove(d3calc.label+'.xyz')
+            remove(d3calc.label+'.out')
         return energy
 
-    def display_sequences(self, fig=None, labeldict=None, boxcount=None,
+    def system_target_interaction_investigation(self, target, nthreads,
+                                                **kwargs):
+        """Identify the different interactions of the system with a target.
+
+        Args:
+            target (list): the list of the fragments defining the target.
+            nthreads (int): number of threads to calculate the vdW correction.
+            **kwargs: arguments of `calculate_contact_regions`
+        """
+        self.calculate_contact_regions(target=target, **kwargs)
+        self.calculate_target_interactions(target=target,
+                                           include_dispersion=True,
+                                           nthreads=nthreads,
+                                           name=kwargs.get('name', ''))
+
+    def display_sequences(self, axs=None, labeldict=None, boxcount=None,
                           with_fragment_labels=False, remove_letters=None,
                           **kwargs):
         """
@@ -1067,8 +1440,7 @@ class BioSystem(System):
                to strings that will be printed on each sequence square.
            colordict (dict) :  the dictionary of the keys,
                and the corresponding colors. Overrides field_vals if present
-           fig (matplotlib.pyplot.Figure): figure on which to put the sequence
-               into
+           axs (list): list of the axis in which to plot the sequences
            with_fragment_labels (bool): a boolean useful to represent the
                fragment numbers. Can be combined with a view to visualize the
                QM fragments. Provides a default labeldict.
@@ -1076,8 +1448,7 @@ class BioSystem(System):
                the display. In elements of the chains.
            **kwargs: arguments to be passed to display of the colordict
         Returns:
-           matplotlib.pyplot.Figure: the figure in which the sequences were
-               displayed
+           list: list of the axis of the sequences
         """
         # import matplotlib.pyplot as plt
         colord = self.colordict(**kwargs)
@@ -1091,6 +1462,7 @@ class BioSystem(System):
         #     fig = plt.figure()
         ifig = 1
         # nrows = len(self.chains)
+        reax = []
         for i, (seq, lookup) in enumerate(zip(self.chains,
                                               self.sequences_to_fragments)):
             colorletters = [colord.get(frag) for frag in lookup]
@@ -1104,39 +1476,187 @@ class BioSystem(System):
                 labelletters = None
             # ax = fig.add_subplot(nrows, 1, ifig)
             # ax =
-            seq.display(colors=colorletters, labels=labelletters,
-                        boxcount=boxcount, remove_letters=remove_chain_letters)
+            ax = None if axs is None else axs[i]
+            reax.append(seq.display(colors=colorletters, labels=labelletters,
+                                    axs=ax, boxcount=boxcount,
+                                    remove_letters=remove_chain_letters))
             ifig += 1
-        return fig
+        return reax
 
     def display_graph(self, restrict_to=None, bo_cutoff=0.01,
-                      fragment_labels=None, **kwargs):
-        """
-        Display a graph view of the system
+                      fragment_labels=None, fragment_shapes=None, ax=None,
+                      colorbar_label='', edge_labels=None, bond_orders=None,
+                      edge_colordict_kw=None, node_edge_colordict_kw=None,
+                      display_kwargs={},
+                      **kwargs):
+        """Display a graph view of the system.
+
+        With this routine the fragments of the system are represented
+        as a Graph, connected by the Fragment Bond Order criteria.
+        Graph nodes can be represented as with a color map that is provided
+        in a similar way than the sequence display.
 
         Args:
-           restrict_to (list): list of fragmens to which the graph
-                 has to be restricted
+           restrict_to (list): list of fragments to which the graph
+                 has to be restricted.
            bo_cutoff (float): the limit for a non-negligible chemical link
            fragment_labels (list, dict): list (in fragment_names order) of the
                labels of the fragments or dictionary of the fragments which
-               need relabelling
-           **kwargs: colordict args
+               need relabelling.
+           fragment_shapes (dict): per-fragment dictionary of the shapes to be
+               employed in the graph drawing.
+               Only non-default values are indicated. If absent,
+               the nodes which belong to the `restrict_to` list will
+               be represented  as squares, and the others as circles.
+           edge_labels (dict): dictionary of dictionaries: labels to be
+               written next to the edges, with keys indicating the fragment
+               names.
+           ax (matplotlib.pyplot.axes): matplotlib axis
+           colorbar_label(str): label to be associated to the colorbar.
+               If None, no colorbar is drawn.
+           bond_orders (dict-like): dictionary of the bond orders.
+               Supersedes the systems' bond order if present.
+               Not compatible with a view.
+           edge_colordict_kw (dict): dictionary of the keyword arguments
+               of the edge colors. The same syntax of the `colordict` method
+               is allowed, written in terms of the tuple of the fragments.
+               An additional keyword argument, `colordict_special`, is also
+               allowed. This one overrides the arguments provided by the
+               colordict for the fragment tuples provided.
+           node_edge_colordict_kw (dict): dictionary of the keyword arguments
+               of the node border colors. The same syntax of the `colordict`
+               method is allowed.
+           display_kwargs (dict): dictionary of the keyword arguments to be
+               passed to `Graph.display` method.
+           **kwargs: colordict arguments.
+
+        Returns:
+            matplotlib.pyplot.axes: the axes of the displayed graph
         """
-        labels = self.fragment_letters
+        from BigDFT.Systems import FragmentView
+        from BigDFT.Visualization import get_colordict
+
+        view = kwargs.get('view')
+
+        colord = self.colordict(**kwargs)
+
+        if view is None:
+            fragments = self.fragment_names
+            if bond_orders is None:
+                bond_orders = self.bond_orders
+            colors = [colord[i] for i in self.fragment_names]
+        else:
+            fw = FragmentView(self.purities, self.bond_orders,
+                              charges={k: f.nel for k, f in self.items()})
+            new_view = fw.refragment(view)
+            fragments = list(view.keys())
+            bond_orders = new_view.bond_orders
+            # the first fragment dictate color and shape
+            colors = [colord[view[f][0]] for f in fragments]
+
+        lbdict = self.labeldict(fmt=['ch', '\n', 'letter', 'num'],
+                                view=view, joinchar='\n')
+
+        labels = [lbdict[fl] for fl in fragments]
         if fragment_labels is not None:
             if isinstance(fragment_labels, dict):
-                for ifrag, frag in enumerate(self.fragment_names):
+                for ifrag, frag in enumerate(fragments):
                     if frag in fragment_labels:
                         labels[ifrag] = fragment_labels[frag]
             else:
                 labels = fragment_labels
-        G = Graph(self.fragment_names, self.bond_orders, labels,
+
+        G = Graph(fragments, bond_orders, labels,
                   restrict_to=restrict_to, cutoff=bo_cutoff)
 
-        colord = self.colordict(**kwargs)
+        if fragment_shapes is not None:
+            shapes = []
+            for n in range(len(fragments)):  # G.target_nodes:
+                if view is None:
+                    toget = fragments[n]
+                else:
+                    toget = view[fragments[n]][0]
+                shapes.append(fragment_shapes.get(toget))
+        else:
+            shapes = None
 
-        G.display(colors=[colord[i] for i in self.fragment_names])
+        if edge_labels is not None:
+            edge_labels_tgt = {}
+            for i, j in G.target_edges:
+                fi = fragments[i]
+                fj = fragments[j]
+                lb = edge_labels.get(fi, {}).get(fj)
+                if lb is not None:
+                    edge_labels_tgt[(i, j)] = lb
+        else:
+            edge_labels_tgt = None
+
+        if edge_colordict_kw is not None:
+            edge_cdict = edge_colordict_kw.get('colordict')
+            if edge_cdict is None:
+                edge_kwargs = {}
+                field_vals_tmp = edge_colordict_kw.get('field_vals')
+                edge_kwargs.update(edge_colordict_kw)
+                if field_vals_tmp is None:
+                    edge_kwargs['field_vals'] = G.edge_weights
+                    edge_kwargs['keys'] = G.target_edges
+                elif isinstance(field_vals_tmp, dict):
+                    keys = []
+                    field_vals = []
+                    for i in field_vals_tmp:
+                        for j in field_vals_tmp[i]:
+                            keys.append((i, j))
+                            field_vals.append(field_vals_tmp[i][j])
+                    edge_kwargs['field_vals'] = field_vals
+                    edge_kwargs['keys'] = keys
+                if 'colordict_special' in edge_kwargs:
+                    dd = edge_kwargs.pop('colordict_special')
+                else:
+                    dd = None
+                edge_cdict = get_colordict(**edge_kwargs)
+                if dd is not None:
+                    for i, j in G.target_edges:
+                        newcl = dd.get(fragments[i],
+                                       {}).get(fragments[j],
+                                               dd.get(fragments[j],
+                                                      {}).get(fragments[i]))
+                        if newcl is not None:
+                            edge_cdict[(i, j)] = newcl
+                edge_colors = [edge_cdict.get((i, j), 'k')
+                               for i, j in G.target_edges]
+            else:
+                edge_colors = [edge_cdict.get(fragments[i],
+                                              {}).get(fragments[j],
+                                                      edge_cdict.get(
+                                                      fragments[j],
+                                                      {}).get(fragments[i],
+                                                              'k'))
+                               for i, j in G.target_edges]
+        else:
+            edge_colors = None
+
+        if node_edge_colordict_kw is not None:
+            necd = self.colordict(**node_edge_colordict_kw)
+            if view is None:
+                node_edge_colors = [necd[i] for i in self.fragment_names]
+            else:
+                # the first fragment dictate color and shape
+                node_edge_colors = [necd[view[f][0]] for f in fragments]
+        else:
+            node_edge_colors = None
+
+        if colorbar_label is not None:
+            mappable = colord.get('__mappable__')
+        else:
+            mappable = None
+        return G.display(colors=colors,
+                         node_shapes=shapes,
+                         colorbar_mappable=mappable,
+                         colorbar_label=colorbar_label,
+                         edge_labels=edge_labels_tgt,
+                         edge_colors=edge_colors,
+                         node_edge_colors=node_edge_colors,
+                         axs=ax, **display_kwargs)
 
     def display(self, cartoon=False, **kwargs):
 
@@ -1152,35 +1672,37 @@ class BioSystem(System):
         else:
             new_kw, tt = kw_pop('color_by', None, **kwargs)
             new_kw, tt = kw_pop('field_vals', None, **new_kw)
+            new_kw, tt = kw_pop('colorcode', None, **new_kw)
             fragment_colors = self.colordict(**new_kw)
             cd = {name: (fc, fragment_colors.get(name, 'white'))
                   for name, fc in colord.items()}
         return cd
 
-    def refragmentation_colordict(self, refrag_keys):
+    def refragmentation_colordict(self, refrag_keys, **kwargs):
         """
         Define a colordict that associates the fragment which go together
         with the same color and put to white all the previously pure fragments.
 
         Args:
            refrag_keys (list): Keys of the refragmented system
+           **kwargs: keyword arguments of the initial colordict
 
         Returns:
            dict: the dictionary of the colors (equal color means same fragment)
         """
-        colordict = self.colordict()
+        # colordict = self.colordict(**kwargs)
         rekeys = {}
         for frag in refrag_keys:
             # if isinstance(frag, tuple):
             if '+' in frag:
                 allfrags = frag.split('+')
-                recolor = colordict[allfrags[0]]
+                # recolor = colordict[allfrags[0]]
                 rekeys[allfrags[0]] = []
                 for refrag in allfrags[1:]:
-                    colordict[refrag] = recolor
+                    # colordict[refrag] = recolor
                     rekeys[allfrags[0]].append(refrag)
-            else:
-                colordict[frag] = 'white'
+            # else:
+            #     colordict[frag] = 'white'
         cc = self.colordict(keys=rekeys.keys())
         for leadfrag in rekeys:
             for refrag in rekeys[leadfrag]:
@@ -1189,27 +1711,29 @@ class BioSystem(System):
 
     def colordict(self, color_by=None, keys=None, field_vals=None,
                   colordict=None, colorcode='html', highlight=None,
-                  view=None):
+                  view=None, vmin=None, vmax=None, highlight_color='red'):
         """
         Define the colordict to quantify the fragments
-        according to the method
+        according to the method.
 
         Args:
-           keys (list): keys of the fragment names
-           color_by (str): can be 'charge', 'dipole', 'purity'
+           keys (list): keys of the fragment names.
+           color_by (str): can be 'charge', 'dipole', 'purity'.
            field_vals(list) : values of the field to decide
-                 the colors of the keys
+                 the colors of the keys.
            colordict (dict) :  the dictionary of the keys,
                  and the corresponding colors. Overrides field_vals if present
            colorcode (str): the string of the colorcode. can be 'html' or 'rgb'
                 if field_dict is absent, otherwise it represents
                 the colormap of matplotlib.
                 Default is 'seismic' for diverging values
-                (i.e. field_dict has negative data), otherwise 'Reds'
+                (i.e. field_dict has negative data), otherwise 'Reds'.
             highlight (list) : color in red only the fragments which
-                are indicated in the list
+                are indicated in the list.
             view (dict): the fragmentation of the system to aggregate
-                the field_vals to
+                the field_vals to.
+            highlight_color (matplotlib.colors): color to be employed
+                for highlighting.
         """
         from BigDFT import Visualization as V
         if keys is None:
@@ -1224,14 +1748,77 @@ class BioSystem(System):
         elif view is not None:
             field_vals = _aggregate_values(keys, field_vals, view)
         if highlight is not None:
-            colord = {
-                frag: 'red' if frag in highlight else 'white' for frag in self}
+            colord = {frag: highlight_color if frag in highlight else 'white'
+                      for frag in self}
         elif colordict is None:
             colord = V.get_colordict(keys=keys, field_vals=field_vals,
-                                     colorcode=colorcode)
+                                     colorcode=colorcode, vmin=vmin, vmax=vmax)
         else:
             colord = colordict
         return colord
+
+    def labeldict(self, labels={}, shift={}, mappable=None, fmt=['num'],
+                  view=None, joinchar='+'):
+        """Label the fragments with a recognizable string.
+
+        This function returns a dictionary to label the fragments
+        of the system in a way that can be employed in plots or graphs.
+
+        Args:
+            shift (dict): dictionary of the shifts to be applied to each chain
+                from the first residue ID, with keys corresponding to the ID of
+                the chain to be shifted. Useful for sequence alignment.
+            mappable (func): function that returns a string from a system's
+                fragment name.
+            labels (dict): dictionary of explicit lables to be given to
+                each fragment. Overrides all the other options for the
+                indicated fragments.
+            view (dict): a System fragments' view. If present, fragment names
+                are concatenated unless specified otherwise in `mappable` and
+                `label`.
+            joinchar (str): character to be used to join labels in case of
+                a view.
+            fmt (list): list indicating the characters that concatenate the
+                residue attributes. The list should indicate "ch", "res", and
+                "num" as the chain, residue name and number, respectively.
+                "letter" can also be provided in case this is available.
+
+        Returns:
+            dict: A dictionary of the considered fragments with
+                the corresponding names as strings.
+        """
+        def override_label(frag):
+            if frag in labels:
+                return labels[frag]
+            if mappable is not None:
+                try:
+                    res = mappable(frag)
+                except Exception:
+                    res = None
+                if res is not None:
+                    return res
+            return None
+
+        def local_label(frag):
+            lb = override_label(frag)
+            if lb is not None:
+                return lb
+            ch, res, num = construct_frag_tuple(frag)
+            lett = self.fragment_letters[self.fragment_names.index(frag)]
+            num += shift.get(ch, 0)
+            d = {'ch': ch, 'res': res, 'num': num, 'letter': lett}
+            fmtstr = [str(d.get(item, item)) for item in fmt]
+            return ''.join(fmtstr)
+        if view is None:
+            lbls = {frag: local_label(frag) for frag in self.fragment_names}
+        else:
+            lbls = {}
+            for frag in view:
+                lbl = override_label(frag)
+                if lbl is None:
+                    lbl = joinchar.join([local_label(f) for f in view[frag]])
+                lbls[frag] = lbl
+        return lbls
 
     def _colorcode(self, criteria=None):
         """
@@ -1272,10 +1859,19 @@ class BioSystem(System):
         """
         from BigDFT.Systems import FragmentView
         from numpy.linalg import norm
+        from numpy import array
         if criteria is None:
             return None
         field_vals = None
-        if criteria == 'charge':
+        if criteria in self._fragment_quantities:
+            vals = array([self._fragment_quantities[criteria][frag]
+                          for frag in self.fragment_names])
+            if view is None:
+                field_vals = vals
+            else:
+                field_vals = _aggregate_values(self.fragment_names,
+                                               vals, view)
+        elif criteria == 'charge':
             if view is None:
                 field_vals = self.fragment_charges
             else:
@@ -1300,7 +1896,7 @@ class BioSystem(System):
                         field_vals[self.fragment_names.index(f)] = abs(pv)
         return field_vals
 
-    def fragment_scatterplot(self, errors=None, **kwargs):
+    def fragment_scatterplot(self, errors=None, ax=None, **kwargs):
         """
         Defines the scatterplot to have a look to in order to interpret
         sequence data
@@ -1308,15 +1904,20 @@ class BioSystem(System):
         Args:
            errors (list): the errors of the field_vals in the order
                of fragment_names
-           **kwargs: the same arguments of the `py:meth:colordict` method
+           ax (matplotlib.pyplot.Axes): Axis of the matplotlib instance
+           **kwargs: the same arguments of the `:py:func:colordict` method
 
         Returns:
-           module: reference to the `matplotlib.pyplot` module
+           matplotlib.pyplot.Axes: reference to the axis employed for the plot
         """
         import matplotlib.pyplot as plt
         colors = self.colordict(**kwargs)
         field_vals = kwargs.get('field_vals')
         view = kwargs.get('view')
+        if ax is None:
+            fig, ax = plt.subplots()
+        # else:
+        #     fig = ax.get_figure()
         if field_vals is None:
             field_vals = self.fragment_values(criteria=kwargs.get('color_by'),
                                               view=view)
@@ -1325,16 +1926,19 @@ class BioSystem(System):
                                            view)
         for i, (f, p) in enumerate(zip(self.fragment_names, field_vals)):
             j = self.fragment_ids[f]
-            plt.scatter(j, p, color=colors[f])
+            # im =
+            ax.scatter(j, p, color=colors[f])
         if errors is not None:
             for iname, (y, e) in enumerate(zip(field_vals, errors)):
                 x = self.fragment_ids[self.fragment_names[iname]]
-                plt.errorbar(x, y, e, fmt='none', elinewidth=0.5, ecolor='k')
-        plt.xlabel('Fragment ID')
-        return plt
+                ax.errorbar(x, y, e, fmt='none', elinewidth=0.5, ecolor='k')
+        ax.set_xlabel('Fragment ID')
+        # fig.colorbar(im)
+        return ax
 
     def represent(self, errors=None, with3d=False, with_fragment_labels=False,
-                  boxcount=None, remove_letters=None, **kwargs):
+                  boxcount=None, remove_letters=None, labeldict=None,
+                  **kwargs):
         """
         Represent all the data of the systems, both in with the sequence
         and with the scatterplot. Useful only when there is data to be
@@ -1347,16 +1951,16 @@ class BioSystem(System):
            **kwargs: the same arguments of the `py:meth:colordict` method
 
         Returns:
-           module: reference to the `matplotlib.pyplot` module
+           list: list fo the axis of the plot
         """
-        plt = self.fragment_scatterplot(errors=errors, **kwargs)
-        self.display_sequences(with_fragment_labels=with_fragment_labels,
-                               boxcount=boxcount,
-                               remove_letters=remove_letters,
-                               **kwargs)
+        ax = self.fragment_scatterplot(errors=errors, **kwargs)
+        axs = self.display_sequences(with_fragment_labels=with_fragment_labels,
+                                     boxcount=boxcount, labeldict=labeldict,
+                                     remove_letters=remove_letters,
+                                     **kwargs)
         if with3d:
             self.display(**kwargs)
-        return plt
+        return [ax] + axs
 
     def unmatched_frag_info(self):
         """
@@ -1379,7 +1983,7 @@ class BioSystem(System):
             info['expected'][residue_name(residue)] = {
                  'centroid': list(centroid), 'nat': len(residue),
                  'residue': residue}
-            expected += [{at.element: list(at.coord/AU_to_A)}
+            expected += [{at.element: list(at.coord/AU_to_A), 'units': 'bohr'}
                          for at in residue.get_atoms()]
         found = System()
         for frag in self.unmatched_fragments:
@@ -1413,10 +2017,9 @@ class BioSystem(System):
         if closed_shell:
             nelec = float(sum(f.nel for f in self.values()))
             total_elec = round(nelec - charge)
-            if int(total_elec/2)*2 != int(total_elec) and closed_shell:
-                return int(charge+0.5)
-        else:
-            return round(charge) if closed_shell else charge
+            if int(total_elec/2)*2 != int(total_elec):
+                charge += 0.5
+        return round(charge) if closed_shell else charge
 
     def override_fragment_association(self, fragment_names, new_names=None):
         """
@@ -1502,6 +2105,25 @@ def graph_bond(fraglist, threshold, pairwise_bo, restrict_to=None):
     return mat
 
 
+def _edge_width_function(wg):
+    from numpy import log10, clip
+    return 2.75 + 0.75*log10(clip(wg, 0.001, 1.0))
+
+
+def _edge_width_legend(bo_cutoff, max_weight):
+    import matplotlib.lines as mlines
+    allegends = []
+    for boval in ['0.001', '0.01', '0.1', '1']:
+        bov = float(boval)
+        if bov < bo_cutoff or bov > max_weight:
+            continue
+        lw = _edge_width_function(bov)
+        lb = boval if boval != '1' else r'$\geq$1'
+        lg = mlines.Line2D([], [], color='k', linewidth=lw, label=lb)
+        allegends.append(lg)
+    return allegends
+
+
 def get_BO_network(connectivity_matrix):
     """
     Defines the connectivity matrix of the fragments
@@ -1569,6 +2191,20 @@ def residue_letter(ires, sequences, sequences_to_residues):
         if ires in seq:
             ilett = seq.index(ires)
             return sequences[iseq][ilett]
+
+
+def _interaction_and_feedback(sys, target, criteria, environment=None):
+    from numpy import isnan
+    interactions = sys.fragment_interaction_strengths(target,
+                                                      criteria=criteria)
+    if environment is None:
+        environment = [f for f in sys.fragment_names if f not in target]
+    feedback = sys.fragment_interaction_strengths(environment,
+                                                  criteria=criteria)
+    if environment is None:
+        assert abs(sum(interactions[~isnan(interactions)])-sum(
+            feedback[~isnan(feedback)])) < 1.e-4
+    return interactions, feedback
 
 
 def interaction_strengths(fragments, target_fragments, pairwise_bo):
@@ -1679,7 +2315,10 @@ class BioSystemPopulation(BioSystem):
            be evaluated without considering the representative
        fragment_values (list): list of the internal fragment values that can
            be found inside each of the system. Can be left as an empty list
-           to delegate  all the evaluation to the populations.
+           to delegate all the evaluation to the populations.
+       fragment_interactions (list): list of the attributes which correspond
+           to the quantities which are associated to inter-fragment
+           interactions.
        to_evaluate(dict) : dictionary of functions to be employed to
            evaluate at the creation of a population.
            They must provide a quantity that is related to a system.
@@ -1703,11 +2342,14 @@ class BioSystemPopulation(BioSystem):
                  exclude_representative=False,
                  chessboard_cutoffs=[0.05, 0.045, 0.04, 0.035, 0.03, 0.025],
                  initial_view=None,
+                 fragment_interactions=['bond_orders', 'interactions',
+                                        'electrostatic_interactions'],
                  **kwargs):
         from BigDFT.Stats import Population
         self.populations_items = fragment_values
-        self.dataframe_populations = ['bond_orders', 'interactions',
-                                      'electrostatic_interactions']
+        # Include further quantities if present in the representative
+        self.populations_items += list(self._fragment_quantities)
+        self.dataframe_populations = fragment_interactions
         self.populations = {key: Population(labels=self.fragment_names)
                             for key in self.populations_items +
                             self.dataframe_populations}
@@ -1760,13 +2402,34 @@ class BioSystemPopulation(BioSystem):
         self.populations_items.append(label)
         self.extra_populations[label] = func
 
+    def examine(self, axs=None, view=None):
+        from BigDFT import Systems as S
+        res = {}
+        res['Number of atoms (representative)'] = sum(len(f)
+                                                      for f in self.values())
+        for df in self.populations['system_dfs'].datas:
+            df_res = S.examine_system_dataframe(df, view=view)
+            k = 'Minimum Distance'
+            if k in df_res:
+                res[k] = min(res.get(k, 1e10), df_res[k])
+            k = 'coord_bonds_forces'
+            cbf = res.setdefault(k, [0, 0, 0])
+            for icn, cn in enumerate(df_res[k]):
+                common_cn = {}
+                for kk, v in cn.items():
+                    common_val = common_cn.setdefault(kk, [])
+                    common_val += v
+                cbf[icn] = common_cn
+        res['axs'] = S._plot_systems_violinplot(res[k], axs)
+        return res
+
     def _assign_chessboard(self):
         if self.chessboard_dict is not None:
             self._cached_refragment = {str(c): clean_view(cb[-1], self)
                                        for c, cb in
                                        self.chessboard_dict.items()}
 
-    def serialize(self, archive, chessboard_dict=None):
+    def serialize(self, archive, chessboard_dict=None, **kwargs):
         """
         Dump the entire population into an archive, containing
         the representative archive, if it is provided as such
@@ -1779,9 +2442,11 @@ class BioSystemPopulation(BioSystem):
                  of the population that has been previously found with
                  a chessboard algorithm. If absent, the internal chessboard is
                  employed
+             **kwargs: arguments to be passed to `BioSystemSerialization`
+                 instantiation in the case of a system.
         """
         from BigDFT.Stats import dump_populations
-        from futile.Utils import serialize_objects, create_tarball
+        from futile.Utils import serialize_objects, create_tarball, kw_pop
         if 'archive' in self.systems[self.representative]:
             files = [self.systems[self.representative]['archive']]
         elif 'filename' in self.systems[self.representative]:
@@ -1789,7 +2454,9 @@ class BioSystemPopulation(BioSystem):
         else:
             self._cached_refragment = {str(c): cb[-1]
                                        for c, cb in chessboard_dict.items()}
-            serialization = BioSystemSerialization(self, version='1.1')
+            new_kw, version = kw_pop('version', '1.1', kwargs)
+            serialization = BioSystemSerialization(self, version=version,
+                                                   **new_kw)
             archive = 'representative.tar.bz2'
             serialization.dump(archive)
             files = [archive]
@@ -1876,6 +2543,18 @@ class BioSystemPopulation(BioSystem):
         else:
             return super(BioSystemPopulation, self).interactions
 
+    @property
+    def electrostatic_interactions(self):
+        return self._population_attribute_if_available(
+            'electrostatic_interactions')
+
+    def _population_attribute_if_available(self, attribute):
+        if self._present_as_population(attribute):
+            pop = self.populations[attribute]
+            return pop.mean.to_dict()
+        else:
+            return getattr(super(BioSystemPopulation, self), attribute)
+
     def fragment_values(self, criteria, view=None):
         if criteria is None:
             return None
@@ -1903,7 +2582,8 @@ class BioSystemPopulation(BioSystem):
                                     criteria=kwargs.get('color_by'))['errors']
         if field_vals is None:
             field_vals = self.fragment_values(
-                                 criteria=kwargs.get('color_by'))['field_vals']
+                                 criteria=kwargs.get('color_by'),
+                                 view=kwargs.get('view'))['field_vals']
         return super(BioSystemPopulation, self).fragment_scatterplot(
             field_vals=field_vals, errors=errors, colordict=colors, **kwargs)
 
@@ -2120,3 +2800,9 @@ def rename_labels(labels, as_dict=False, from_dict=False,
         else:
             relabel.append(rename)
     return {k: v for k, v in zip(labels, relabel)} if as_dict else relabel
+
+
+def _three_point_dispersion(frag, sys, extra, Eextra):
+    e1 = sys.d3PBE_energy(subsystem=[frag])
+    e12 = sys.d3PBE_energy(subsystem=[frag] + extra)
+    return e12 - e1 - Eextra

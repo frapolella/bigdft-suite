@@ -1,4 +1,3 @@
-!> @file
 !!  Define the fortran types
 !! @author
 !!    Copyright (C) 2008-2015 BigDFT group (LG)
@@ -35,6 +34,7 @@ module module_types
   use locreg_operations,only: confpot_data
   use module_cfd
   use module_asd
+  use diis_sd_optimization, only: diis_objects
   implicit none
 
   private
@@ -250,25 +250,6 @@ module module_types
     real(kind=8), dimension(:), pointer :: rhopotresHist !< DIIS history of the residue
     real(kind=8), dimension(:,:), pointer :: mat         !< DIIS matrix
   end type mixrhopotDIISParameters
-
-
-  !> Contains the arguments needed for the diis procedure (wavefunctions)
-  type, public :: diis_objects
-     logical :: switchSD    !< .true. swith to Steepest Descent
-     integer :: idiistol    !< Number of iterations when the energy is increasing
-     integer :: mids        !< Size of the current DIIS history (or matrix) <= idsx
-     integer :: ids         !< Iteration number
-     integer :: idsx        !< History of the diis (also if idiistol > idsx switch to SD)
-     real(gp) :: energy_min !< Minimal energy during the iterated process
-     real(gp) :: energy_old !< Previous value already fulfilled
-     real(gp) :: energy     !< Current value of energy
-     real(gp) :: alpha      !< Mixing coefficient
-     real(gp) :: alpha_max  !< Maximal value of alpha (step size with SD)
-     real(tp), dimension(:), pointer :: psidst        !< History of the given vectors (psi)
-     real(tp), dimension(:), pointer :: hpsidst       !< History of the corresponding hpsi
-     real(tp), dimension(:,:,:,:,:,:), pointer :: ads !< DIIS matrix
-  end type diis_objects
-
 
   !> Contains the information needed for the preconditioner
   type, public :: precond_data
@@ -967,17 +948,6 @@ contains
   !  nullify(wfnmd%grad_coeff_old)
   !
   !end subroutine nullify_wfn_metadata
-
-
-  subroutine nullify_diis_objects(diis)
-    implicit none
-    type(diis_objects),intent(inout) :: diis
-
-    nullify(diis%psidst)
-    nullify(diis%hpsidst)
-    nullify(diis%ads)
-
-  end subroutine nullify_diis_objects
 
   pure subroutine nullify_paw_objects(paw)
     implicit none

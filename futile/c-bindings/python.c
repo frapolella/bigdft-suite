@@ -28,7 +28,7 @@ void FC_FUNC_(f_python_initialize, F_PYTHON_INITIALIZE)(int *iproc, int *nproc,
   Py_Initialize();
 
   sys = PyImport_AddModule("sys");
-  p = PyString_FromString(PYTHON_EXECDIR);
+  p = PyUnicode_FromString(PYTHON_EXECDIR);
   path = PyObject_GetAttrString(sys, "path");
   PyList_Append(path, p);
   Py_DECREF(path);

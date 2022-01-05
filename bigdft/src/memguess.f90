@@ -2166,8 +2166,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    do j=1,ntimes
       call tenminustwenty(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*nrhotot*nspinn,pot,nproc)
       call local_partial_density(nproc,rsflag,nscatterarr,&
-           nrhotot,Lzd%Glr,0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,nspin,orbs,&
-           psi,pot)
+           nrhotot,Lzd%Glr,nspin,orbs,psi,pot,.false.,pot,orbs%occup)
    end do
    call nanosec(itsc1)
    !call cpu_time(t1)

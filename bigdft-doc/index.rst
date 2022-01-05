@@ -54,7 +54,7 @@ User Instructions
 .. toctree::
    :maxdepth: 1
 
-   users/api
+   PyBigDFT API <https://l_sim.gitlab.io/bigdft-suite/PyBigDFT/build/html/index.html>
 
 Developer Instructions
 ----------------------
@@ -76,7 +76,7 @@ to :ref:`pybigdft:pybigdft_api`, actualized.
 
 
 Example of link :py:class:`zipfile.ZipFile` to python class
-or to :f:mod:`f/f_precisions` or maybe :py:func:`futile.Utils.find_files` this, or again :py:mod:`BigDFT.Logfiles`. If all these links are not broken, we may reach the following conclusion: *intersphinx* seems to work.
+or to :f:mod:`f/f_precisions` or maybe :py:func:`futile.Utils.find_files` this, or again :py:mod:`BigDFT.Logfiles`. If all these links are functional, we may reach the conclusion that *intersphinx* seems to work.
 
 
 Indices and tables

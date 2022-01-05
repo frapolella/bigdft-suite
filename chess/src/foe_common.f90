@@ -1308,6 +1308,7 @@ module foe_common
       real(kind=mp),intent(out) :: x_max_error, max_error, mean_error
 
       ! Local variables
+      logical :: parallelize_omp
       integer :: isx, iex, i, ipl, n, iimin, iimax, ii, is, np, jproc, ithread, nthread
       real(kind=mp) :: x, xx, val_chebyshev, val_function, xxm1, xxm2, xxx, sigma, tau, error, val_chebyshev1
       real(kind=mp),dimension(:,:),allocatable :: max_errors
@@ -1362,8 +1363,9 @@ module foe_common
       mean_error = 0.d0
       val_chebyshev1 = 0.5d0*coeff(1)
 
+      parallelize_omp = np>1 .and. np*npl>1000
       ithread = 0
-      !$omp parallel if (np>1 .and. np*npl>1000) &
+      !$omp parallel if (parallelize_omp) &
       !$omp default(shared) & ! (none) & !solve the problem of func function
       !!$omp shared(np, is, h, sigma, tau, val_chebyshev1, coeff, npl, mean_error, max_error_arr, x_max_error_arr) &
       !$omp private(i, ii, x, xx, val_chebyshev, xxm2, xxm1, ipl, xxx, val_function, error) &

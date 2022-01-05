@@ -9,6 +9,10 @@ else
   SUBDIRS += linear
 endif
 
+if HAVE_SIRIUS
+  SUBDIRS += sirius
+endif
+
 EXTRA_DIST = \
 	README \
 	inguess.dat

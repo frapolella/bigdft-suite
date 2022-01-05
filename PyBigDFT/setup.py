@@ -6,7 +6,7 @@ import setuptools
 files = ["things/*"]
 
 setup(name="PyBigDFT",
-      version="0.9",
+      version="1.0",
       description="Python module for BigDFT drivers and analysis",
       author="Luigi Genovese",
       author_email="luigi.genovese@cea.fr",
@@ -17,7 +17,7 @@ setup(name="PyBigDFT",
       # setup_requires = ['pytest-runner'],
       tests_require=['nbval'],
       # 'package' package must contain files (see list above)
-      # I called the package 'package' thus cleverly confusing the whole issue...
+      # I called the package 'package' thus cleverly confusing the whole issue
       # This dict maps the package name =to=> directories
       # It says, package *needs* these files.
       # package_data = {'package' : files },
@@ -47,8 +47,6 @@ which are present in this package.
 
     # Specify the Python versions you support here. In particular, ensure
     # that you indicate whether you support Python 2, Python 3 or both.
-    'Programming Language :: Python :: 2',
-    'Programming Language :: Python :: 2.7',
     'Programming Language :: Python :: 3',
     ]
   )

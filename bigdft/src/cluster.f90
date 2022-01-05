@@ -147,7 +147,8 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   !proprietary interfaces
   interface
      subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
-          denspot,denspot0,nlpsp,KSwfn,tmb,energs,inputpsi,input_wf_format,norbv,&
+          denspot,denspot0,nlpsp,KSwfn,tmb,energs,inputpsi,input_wf_format,&
+          input_mat_format, norbv,&
           lzd_old,psi_old,rxyz_old,tmb_old,ref_frags,cdft,&
           locregcenters)
        use module_defs, only: gp,wp
@@ -156,7 +157,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
        use module_fragments
        use constrained_dft
        implicit none
-       integer, intent(in) :: iproc, nproc, input_wf_format
+       integer, intent(in) :: iproc, nproc, input_wf_format, input_mat_format
        type(f_enumerator), intent(in) :: inputpsi
        type(input_variables), intent(in) :: in
        type(GPU_pointers), intent(inout) :: GPU
@@ -505,10 +506,10 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      end if
 
      ! LR: only allocate if we have enough memory to keep all 3 allocated all the time
-     ! first step: eliminate only S^-1 
+     ! first step: eliminate only S^-1
      do i=1,size(tmb%linmat%ovrlppowers_)
         tmb%linmat%ovrlppowers_(i) = matrices_null()
-        if (in%store_overlap_matrices) then 
+        if (in%store_overlap_matrices) then
             tmb%linmat%ovrlppowers_(i)%matrix_compr = &
                 sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='tmb%linmat%ovrlppowers_(i)%matrix_compr')
         end if
@@ -710,14 +711,15 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
           & npulayit=in%lin%mixHist_lowaccuracy)
      tmb%damping_factor_confinement = 1.d0 !will be modified in case of a restart
      call input_wf(iproc,nproc,in,GPU,atoms,rxyz,denspot,denspot0,nlpsp,KSwfn,tmb,energs,&
-          inputpsi,input_wf_format,norbv,lzd_old,psi_old,rxyz_old,tmb_old,ref_frags,cdft,&
-          locregcenters)
+          inputpsi,input_wf_format,in%lin%output_mat_format,norbv,lzd_old,psi_old,&
+          rxyz_old,tmb_old,ref_frags,cdft,locregcenters)
       call f_free_ptr(locregcenters)
 
   else
 
       call input_wf(iproc,nproc,in,GPU,atoms,rxyz,denspot,denspot0,nlpsp,KSwfn,tmb,energs,&
-           inputpsi,input_wf_format,norbv,lzd_old,psi_old,rxyz_old,tmb_old,ref_frags,cdft)
+           inputpsi,input_wf_format,in%lin%output_mat_format,norbv,lzd_old,psi_old,&
+           rxyz_old,tmb_old,ref_frags,cdft)
   end if
 
   nvirt=min(in%nvirt,norbv)
@@ -1205,7 +1207,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
            !WARNING: this is good just because the TDDFT is done with LDA
            call sumrho(denspot%dpbox,KSwfn%orbs,KSwfn%Lzd,&
                 GPU,atoms%astruct%sym,denspot%rhod,denspot%xc,KSwfn%psi,denspot%rho_psi)
-           call communicate_density(denspot%dpbox,KSwfn%orbs%nspin,&
+           call communicate_density(denspot%dpbox, &
                 denspot%rhod,denspot%rho_psi,denspot%rhov,.false.)
            call denspot_set_rhov_status(denspot, ELECTRONIC_DENSITY, -1,iproc,nproc)
 
@@ -1361,7 +1363,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
            VTwfn%orbs%norb=0
            VTwfn%orbs%norbp=0
         end if
-        call local_analysis(iproc,nproc,KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
+        call local_analysis(iproc,nproc,trim(in%dir_output),KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
              atoms,rxyz,KSwfn%Lzd%Glr,KSwfn%orbs,VTwfn%orbs,KSwfn%psi,VTwfn%psi)
      else if (optLoop%itrpmax /= 1 .and. get_verbose_level() >= 2) then
         ! Do a full DOS calculation.
@@ -1475,6 +1477,7 @@ contains
   subroutine deallocate_before_exiting
     use communications_base, only: deallocate_comms
     use module_cfd, only: cfd_free
+    use module_base
     use PStypes
     implicit none
     external :: gather_timings
@@ -1593,6 +1596,7 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
   use module_xc, only: XC_NO_HARTREE
   use yaml_output
   use public_enums
+  use diis_sd_optimization
   implicit none
   real(dp), dimension(6), intent(out) :: xcstr
   integer, intent(in) :: iproc, nproc, idsx
@@ -1625,7 +1629,7 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
 
   ! allocate arrays necessary for DIIS convergence acceleration
   call allocate_diis_objects(idsx,in%alphadiis,sum(KSwfn%comms%ncntt(0:nproc-1)),&
-       KSwfn%orbs%nkptsp,KSwfn%orbs%nspinor,KSwfn%diis)
+       KSwfn%orbs%nkptsp,KSwfn%orbs%nspinor,in%diis_sd_switch_tolerance,KSwfn%diis)
 
   !number of switching betweed DIIS and SD during self-consistent loop
   ndiis_sd_sw=0
@@ -2123,7 +2127,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
      nullify(rho_p)
      call sumrho(denspot%dpbox,KSwfn%orbs,KSwfn%Lzd,GPU,atoms%astruct%sym,denspot%rhod,denspot%xc,&
           KSwfn%psi,rho_p)
-     call communicate_density(denspot%dpbox,KSwfn%orbs%nspin,denspot%rhod,rho_p,denspot%rho_work,.false.)
+     call communicate_density(denspot%dpbox,denspot%rhod,rho_p,denspot%rho_work,.false.)
      !Calculate the total density in the case of nspin==2
      if (KSwfn%orbs%nspin==2) then
         call axpy(denspot%dpbox%ndimpot,1.0_dp,denspot%rho_work(1+denspot%dpbox%ndimpot),1,denspot%rho_work(1),1)

@@ -182,7 +182,7 @@ module rhopotential
           if (odp) then
              if (xc_exctXfac(xc) /= 0.0_gp) then
                 npot=dpbox%mesh%ndim*orbs%nspin+&
-                     &   max(max(dpbox%mesh%ndim*orbs%norbp,dpbox%ngatherarr(0,1)*orbs%norb),1) !part which refers to exact exchange
+                     &   max(max(dpbox%mesh%ndim*orbs%norbp,int(dpbox%ngatherarr(0,1)*orbs%norb, kind=8)),int(1, kind=8)) !part which refers to exact exchange
              else if (dpbox%i3rho_add /= 0 .and. orbs%norbp > 0) then
                 npot=dpbox%mesh%ndim*orbs%nspin+&
                      &   dpbox%mesh%ndim*max(orbs%norbp,orbs%nspin) !part which refers to SIC correction

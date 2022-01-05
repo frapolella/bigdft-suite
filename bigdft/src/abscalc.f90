@@ -1137,6 +1137,7 @@ subroutine abscalc(nproc,iproc,atoms,rxyz,&
    !routine which deallocate the pointers and the arrays before exiting
    subroutine deallocate_before_exiting
      use communications_base, only: deallocate_comms
+     use module_base
      !use locregs, only: deallocate_convolutions_bounds
      implicit none
      external :: gather_timings
@@ -1619,7 +1620,7 @@ subroutine extract_potential_for_spectra(iproc,nproc,at,rhod,dpcom,&
   nullify(rho_p)
   orbse%nspin=nspin
   call sumrho(dpcom,orbse,Lzde,GPU,symObj,rhod,xc,psi,rho_p)
-  call communicate_density(dpcom,orbse%nspin,rhod,rho_p,rhopot,.false.)
+  call communicate_density(dpcom,rhod,rho_p,rhopot,.false.)
   orbse%nspin=nspin_ig
 
   !-- if spectra calculation uses a energy dependent potential

@@ -43,8 +43,8 @@ EXTRA_DIST = $(MPI_INCLUDES)
 mpif.h:
 	touch mpif.h &&\
 	echo "integer, parameter :: MPI_COMM_NULL=2, MPI_COMM_SELF=0, MPI_COMM_WORLD=1" >> mpif.h &&\
-	echo "integer, parameter :: MPI_SUCCESS=0, MPI_SUM=1" >> mpif.h &&\
-	echo "integer, parameter :: MPI_DOUBLE_PRECISION=1, MPI_REAL=1, MPI_INTEGER=1, MPI_INTEGER8=1" >> mpif.h &&\
+	echo "integer, parameter :: MPI_SUCCESS=0, MPI_SUM=1, MPI_BAND = 2" >> mpif.h &&\
+	echo "integer, parameter :: MPI_DOUBLE_PRECISION=1, MPI_REAL=1, MPI_INTEGER=1, MPI_INTEGER8=1, MPI_BYTE=1" >> mpif.h &&\
 	echo "integer, parameter :: MPI_STATUSES_IGNORE=1, MPI_LOGICAL=1" >> mpif.h &&\
 	echo "integer, parameter :: MPI_MIN=1, MPI_MAX=1, MPI_LOR=1, MPI_CHARACTER=1, MPI_REAL8=1" >> mpif.h &&\
 	echo "integer, parameter :: MPI_MAX_PROCESSOR_NAME=10, MPI_STATUS_SIZE=1, MPI_LAND=1" >> mpif.h &&\
@@ -57,7 +57,7 @@ mpif.h:
 	echo "integer, parameter :: MPI_ANY_SOURCE=0, MPI_MODE_CREATE=0, MPI_MODE_WRONLY=0, MPI_ANY_TAG=0" >> mpif.h &&\
 	echo "integer, parameter :: MPI_MODE_NOPUT=0, MPI_MODE_RDONLY=0, MPI_MODE_NOSTORE=0, MPI_MODE_NOCHECK=0" >> mpif.h &&\
 	echo "integer, parameter :: MPI_GROUP_NULL=0, MPI_PROC_NULL=0, MPI_WIN_NULL=0" >> mpif.h &&\
-	echo "integer, parameter :: MPI_IN_PLACE=0" >> mpif.h &&\
+	echo "integer, parameter :: MPI_IN_PLACE=0, MPI_BOR=0" >> mpif.h &&\
 	echo "real(kind=8), external :: mpi_wtime" >> mpif.h
 
 libfmpi_a_SOURCES = scalars.f90 allreduce.f90 alltoall.f90 onesided.f90 allgather.f90 bcast.f90 gather.f90 sendrecv.f90 \

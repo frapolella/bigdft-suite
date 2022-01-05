@@ -51,7 +51,7 @@ if BUILD_DYNAMIC_LIBS
 AM_LDFLAGS += -Wl,-rpath=$(abs_top_builddir)/src
 bigdft_library = $(top_builddir)/src/libbigdft-1.so.@BIGDFT_MINOR_VERSION@
 else
-bigdft_library = $(top_builddir)/src/libbigdft-1.a @LIB_BIGDFT_DEPS@
+bigdft_library = $(top_builddir)/src/libbigdft-1.a  #@LIB_BIGDFT_DEPS@
 endif
 
 # Additional rules for the dev tutorial.
@@ -59,7 +59,7 @@ dev.check: dev-test/toy_model
 
 dev-test/toy_model: $(abs_top_srcdir)/tests/tutorials/dev/toy_model.f90
 	$(FC) -o $@ $(FCFLAGS) $(AM_FCFLAGS) $(abs_top_srcdir)/tests/tutorials/dev/toy_model.f90 \
-			$(AM_LDFLAGS) $(LDFLAGS) $(bigdft_library)
+			$(AM_LDFLAGS) $(LDFLAGS) $(bigdft_library) @LIB_BIGDFT_DEPS@
 
 
 toy_model:

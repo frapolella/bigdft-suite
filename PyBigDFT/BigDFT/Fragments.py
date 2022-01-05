@@ -475,7 +475,6 @@ class Fragment(MutableSequence):
             ret_val += array(at.get_force())
         return [float(x) for x in ret_val]
 
-    @property
     def qcharge(self):
         """
         The net charge on a fragment.
@@ -649,6 +648,14 @@ class Fragment(MutableSequence):
                     self.conmat[lookup[t1]] = {}
                     for t2, bo in t2list.items():
                         self.conmat[lookup[t1]][lookup[t2]] = bo
+
+    def rmsd(self, reference):
+        """
+        Calculate the Reduced Mean Square displacement with a reference
+        fragment.
+        """
+        R = RotoTranslation(reference, self)
+        return R.J
 
 
 def _example():

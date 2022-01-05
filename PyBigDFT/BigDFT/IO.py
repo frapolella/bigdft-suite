@@ -41,15 +41,19 @@ def _split_malformed_connection(conect):
         return [tmp1, tmp2]
 
 
-def read_pdb(ifile, include_chain=False, disable_warnings=False):
+def read_pdb(ifile, include_chain=False, disable_warnings=False,
+             ignore_connectivity=False, ignore_unit_cell=False):
     """
     Read a system from a PDB file.
 
     Args:
       ifile (TextIOBase): the file to read from.
       disable_warnings (bool): whether to print warnings about possible file
-        issues.
+          issues.
       include_chain (bool): include the chain id if True
+      ignore_connectivity (bool): if True do not store the information about
+          the connectivity matrix.
+      ignore_unit_cell (bool): assumes free boundary conditions if true.
 
     Warning:
        This will read in the connectivity information from the pdb as well.
@@ -88,7 +92,7 @@ def read_pdb(ifile, include_chain=False, disable_warnings=False):
                 # Build the lookup table
                 lookup[atid] = (fragid, len(sys[fragid]) - 1)
 
-            elif line[:6] == "CONECT":
+            elif line[:6] == "CONECT" and not ignore_connectivity:
                 found = True
                 split = _split_line(line, len(lookup))
                 (fragid, atnum) = lookup[int(split[1])]
@@ -103,7 +107,7 @@ def read_pdb(ifile, include_chain=False, disable_warnings=False):
 
                     sys.conmat[fragid][atnum][(fragid2, atnum2)] = 1.0
 
-            elif line[:6] == "CRYST1":
+            elif line[:6] == "CRYST1" and not ignore_unit_cell:
                 a = float(line[7:15])
                 b = float(line[16:24])
                 c = float(line[25:33])
@@ -119,6 +123,9 @@ def read_pdb(ifile, include_chain=False, disable_warnings=False):
 
         except IndexError:  # For shorter lines
             continue
+
+    if ignore_unit_cell:
+        sys.cell = UnitCell()
 
     if not found:
         sys.conmat = None
@@ -155,6 +162,77 @@ def reorder_fragments(frags):
         for fr in sorted(chs[ch].keys()):
             lis.append(chs[ch][fr])
     return lis
+
+
+def read_xyz(ifile, fragmentation="atomic"):
+    """
+    Read a system from an xyz file. XYZ files do not contain any information
+    about fragments, so this routine will make each atom its own fragment.
+
+    Args:
+      ifile (TextIOBase): the file to read from.
+      fragmentation (str): either "atomic" or "single".
+
+    Returns:
+      (BigDFT.Systems.System): the system file.
+    """
+    from BigDFT.Systems import System
+    from BigDFT.Fragments import Fragment
+    from BigDFT.Atoms import Atom
+
+    sys = System()
+
+    # Read header
+    natoms, units, sys.cell = _read_xyz_header(ifile)
+
+    # Read each line
+    for i, line in enumerate(ifile):
+        if natoms == i:
+            break
+        split = line.split()
+        sym = split[0]
+        position = [float(x) for x in split[1:4]]
+        at = Atom({'sym': sym, 'r': position, "units": units})
+        sys["ATM:"+str(i)] = Fragment([at])
+
+    if fragmentation == "atomic":
+        return sys
+    elif fragmentation == "single":
+        sys2 = System()
+        sys2["FRA:0"] = sum(sys.values())
+        return sys2
+    else:
+        raise ValueError("Fragmentation must be atomic or single")
+
+
+def _read_xyz_header(ifile):
+    from BigDFT.UnitCells import UnitCell
+
+    # Read the header line.
+    line = next(ifile)
+    natoms = int(line.split()[0])
+    try:
+        units = line.split()[1]
+    except IndexError:
+        units = "angstroem"
+
+    # Read the boundary condition.
+    line = next(ifile).split()
+    if len(line) == 0:
+        cell = UnitCell()
+    elif line[0] == "wire":
+        cell = UnitCell([float("inf"), float("inf"),
+                        float(line[3])], units=units)
+    elif line[0] == "surface":
+        cell = UnitCell([float(line[1]), float("inf"),
+                        float(line[3])], units=units)
+    elif line[0] == "periodic":
+        cell = UnitCell([float(x) for x in line[1:4]],
+                        units=units)
+    else:
+        cell = UnitCell()
+
+    return natoms, units, cell
 
 
 def write_pdb(system, ofile):
@@ -552,7 +630,6 @@ class XYZReader():
 
     def __enter__(self):
         from os.path import join, abspath, dirname
-        from BigDFT.UnitCells import UnitCell
 
         try:
             self._handle = open(self.filename, "r")
@@ -564,29 +641,7 @@ class XYZReader():
             except IOError:  # Raise the error from the original path
                 raise e
 
-        # Read atoms and units.
-        line = next(self._handle)
-        self.natoms = int(line.split()[0])
-        try:
-            self.units = line.split()[1]
-        except IndexError:
-            self.units = "angstroem"
-
-        # Read boundary condition.
-        line = next(self._handle).split()
-        if len(line) == 0:
-            self.cell = UnitCell()
-        elif line[0] == "wire":
-            self.cell = UnitCell([float("inf"), float("inf"),
-                                  float(line[3])], units=self.units)
-        elif line[0] == "surface":
-            self.cell = UnitCell([float(line[1]), float("inf"),
-                                  float(line[3])], units=self.units)
-        elif line[0] == "periodic":
-            self.cell = UnitCell([float(x) for x in line[1:4]],
-                                 units=self.units)
-        else:
-            self.cell = UnitCell()
+        self.natoms, self.units, self.cell = _read_xyz_header(self._handle)
 
         return self
 

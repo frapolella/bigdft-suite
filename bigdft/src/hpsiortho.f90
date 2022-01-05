@@ -132,9 +132,9 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
      if (ithread == 0) then
         !!$ if (unblock_comms_den) call OMP_SET_NUM_THREADS(1)
         !communicate density
-        !the rho_p pointer, allocated aoutside form the nested region, is by default
+        !the rho_p pointer, allocated outside form the nested region, is by default
         !freed by communicate_density routine in the nested region
-        call communicate_density(denspot%dpbox,wfn%orbs%nspin,denspot%rhod,&
+        call communicate_density(denspot%dpbox,denspot%rhod,&
              denspot%rho_psi,denspot%rhov,unblock_comms_den)
         !write(*,*) 'node:', iproc, ', thread:', ithread, 'mpi communication finished!!'
      end if
@@ -1623,6 +1623,7 @@ subroutine hpsitopsi(iproc,nproc,iter,idsx,wfn,&
    use yaml_output
    use communications, only: transpose_v, untranspose_v
    use public_enums, only: PSPCODE_PAW
+   use diis_sd_optimization, only: diis_or_sd
    implicit none
    !Arguments
    integer, intent(in) :: iproc,nproc,idsx,iter

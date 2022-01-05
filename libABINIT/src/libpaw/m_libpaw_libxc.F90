@@ -114,7 +114,6 @@ contains
 !scalars
  integer :: ii,jj,nspden_eff
  character(len=500) :: msg
- type(xc_f90_pointer_t) :: str
 
 ! *************************************************************************
 
@@ -151,17 +150,17 @@ contains
    end select
 
    if (pawxcfuncs(ii)%id == XC_LDA_C_XALPHA) then
-     call xc_f90_lda_c_xalpha_set_par(pawxcfuncs(ii)%conf,zero)
+     call xc_f90_func_set_ext_params(pawxcfuncs(ii)%conf,zero)
    end if
 
    !Dump functional information
    call xc_f90_info_name(pawxcfuncs(ii)%info,msg)
    call wrtout(std_out,msg,'COLL')
    jj = 0
-   call xc_f90_info_refs(pawxcfuncs(ii)%info,jj,str,msg)
+   call xc_f90_info_refs(pawxcfuncs(ii)%info,jj,msg)
    do while (jj >= 0)
      call wrtout(std_out,msg,'COLL')
-     call xc_f90_info_refs(pawxcfuncs(ii)%info,jj,str,msg)
+     call xc_f90_info_refs(pawxcfuncs(ii)%info,jj,msg)
    end do
  end do
 
@@ -606,7 +605,7 @@ end function libpaw_libxc_nspin
    end if
    do i = 1, 2
      if (pawxcfuncs(i)%id == XC_MGGA_X_TB09) then
-       call xc_f90_mgga_x_tb09_set_par(pawxcfuncs(i)%conf, c)
+       call xc_f90_func_set_ext_params(pawxcfuncs(i)%conf, c)
        if (PRESENT(xc_tb09_c)) then
          write(msg, '(2a,f9.6)' ) ch10,&
               &     ' In the functional TB09 c is fixed by the user (xc_tb09_c set in input file) and is equal to ', c
