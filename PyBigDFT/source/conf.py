@@ -290,10 +290,10 @@ class Coverage:
                                    ]
 
     def _connect_funcs(self, app):
-        app.connect('autodoc-skip-member', self.autodoc_skip)
         app.connect('source-read', self.source_read)
-        app.connect('build-finished', self.finish)
+        app.connect('autodoc-skip-member', self.autodoc_skip)
         app.connect('autodoc-process-signature', self.obj_prepro)
+        app.connect('build-finished', self.finish)
 
     def _eliminate_by_name(self, name):
         """eliminate objects based on their name"""
@@ -303,16 +303,33 @@ class Coverage:
 
         return skip
 
+    def obj_prepro(self, app, what, name, obj, options, signature,
+                   return_annotation):
+        """Hook into sphinx object call and store the object members"""
+        if self.DEBUG:
+            print('new section,', name)
+        self._current_section = name
+
+        # self._current__file__ = getattr(obj, '__file__', '')
+        self._current_loader = getattr(obj, '__loader__', '')
+
+        modname = getattr(obj, '__module__', None)
+        # loader = getattr(obj, '__loader__', None)
+
+        # if this object is a module, get its members for comparison
+        if isinstance(obj, types.ModuleType):
+            if self.DEBUG:
+                print('moduletype', name, modname)
+
+            for membername, member in vars(obj).items():
+                self._count_object(membername, member, name, depth=1)
+
     def autodoc_skip(self, app, what, name, obj, skip, options):
         """Determine whether to skip this object
 
         Returns:
             (bool) skip:
-<<<<<<< HEAD
                 skip flag passed back to autodoc. True to skip documentation
-=======
-                skip flag passed back to autodoc
->>>>>>> 2b075714fedacb1161f4fd21f40848df584f54cc
         """
         self._autodoc = True
 
@@ -359,40 +376,6 @@ class Coverage:
         print('coverage log will be created at ' + logpath)
 
         return logpath
-
-    def finish(self, app, exception):
-        """Connect to sphinx event `build-finished(app, exception)`
-
-        Final cleanup, calculation and output of coverage stats
-        """
-
-        if not self._autodoc:
-            print('coverage not outputting: autodoc was never called'
-                  '(use apidoc to create sourcefiles)')
-            return None
-
-        initial_log_line = 'Undocumented Objects:'
-
-        print('Coverage analysis complete, writing log at ' +
-              self._logpath)
-
-        sphinx_objects = list(app.env.domaindata['py']['objects'].keys())
-        undoc = sorted(list(set(self.objects) - set(sphinx_objects)))
-        undoc_pc = 100 - 100 * len(undoc) / len(self.objects)
-
-        if self.DEBUG:
-            print('#' * 24 + ' Documented objects:')
-            print(sphinx_objects)
-            print('#' * 24 + ' Objects found in source:')
-            print(self.objects)
-            print('#' * 24 + ' Undocumented objects:')
-            print(undoc)
-            print('#'*24 + ' Results:')
-        print(f'Code coverage percentage: {undoc_pc:.2f}')
-
-        with open(self._logpath, 'w+') as o:
-            yaml.dump({'Undocumented objects': undoc,
-                       'Coverage Percentage': undoc_pc}, o)
 
     def source_read(self, app, docname, source):
         """Hook into sphinx source read function"""
@@ -458,11 +441,6 @@ class Coverage:
                     self._count_object(membername, member,
                                        appname, depth + 1)
 
-        # specific debugging
-        # if objname in ['TEST', 'endpoint']:
-        #     print('\nspecified debugging for ', objname)
-        #     print(dir(obj))
-
         if not skip:
             self.objects.append(appname)
             if self.DEBUG:
@@ -470,26 +448,39 @@ class Coverage:
         elif self.DEBUG:
             print(''.join(msg)[:-2] + '. Skipped.')
 
-    def obj_prepro(self, app, what, name, obj, options, signature,
-                   return_annotation):
-        """Hook into sphinx object call and store the object members"""
+    def finish(self, app, exception):
+        """Connect to sphinx event `build-finished(app, exception)`
+
+        Final cleanup, calculation and output of coverage stats
+        """
+
+        if not self._autodoc:
+            print('coverage not outputting: autodoc was never called'
+                  '(use apidoc to create sourcefiles)')
+            return None
+
+        initial_log_line = 'Undocumented Objects:'
+
+        print('Coverage analysis complete, writing log at ' +
+              self._logpath)
+
+        sphinx_objects = list(app.env.domaindata['py']['objects'].keys())
+        undoc = sorted(list(set(self.objects) - set(sphinx_objects)))
+        undoc_pc = 100 - 100 * len(undoc) / len(self.objects)
+
         if self.DEBUG:
-            print('new section,', name)
-        self._current_section = name
+            print('#' * 24 + ' Documented objects:')
+            print(sphinx_objects)
+            print('#' * 24 + ' Objects found in source:')
+            print(self.objects)
+            print('#' * 24 + ' Undocumented objects:')
+            print(undoc)
+            print('#'*24 + ' Results:')
+        print(f'Code coverage percentage: {undoc_pc:.2f}')
 
-        # self._current__file__ = getattr(obj, '__file__', '')
-        self._current_loader = getattr(obj, '__loader__', '')
-
-        modname = getattr(obj, '__module__', None)
-        # loader = getattr(obj, '__loader__', None)
-
-        # if this object is a module, get its members for comparison
-        if isinstance(obj, types.ModuleType):
-            if self.DEBUG:
-                print('moduletype', name, modname)
-
-            for membername, member in vars(obj).items():
-                self._count_object(membername, member, name, depth=1)
+        with open(self._logpath, 'w+') as o:
+            yaml.dump({'Undocumented objects': undoc,
+                       'Coverage Percentage': undoc_pc}, o)
 
 
 def setup(app):
