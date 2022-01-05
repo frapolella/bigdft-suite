@@ -211,13 +211,12 @@ Sphinx:
     - pip install guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx
     - PYTHONPATH=$PWD/install/lib/python3.7/site-packages/ sphinx-build bigdft-doc build
     - echo ${CI_PROJECT_DIR}
-    - mv /builds/ljbeal/bigdft-suite/bigdft-doc/coverage.yaml ${CI_PROJECT_DIR}/public/
+    - mv /builds/ljbeal/bigdft-suite/bigdft-doc/coverage.yaml ${CI_PROJECT_DIR}/build/
   artifacts:
     paths:
       - "PyBigDFT"
       - "futile"
       - "build"
-      - "*coverage.yaml"
   coverage: '/percentage.*?:(.*)/'
 
 flake8:
