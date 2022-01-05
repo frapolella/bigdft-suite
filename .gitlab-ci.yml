@@ -130,6 +130,7 @@ bigdft-cubic:
   #   when: always
   #   paths:
   #     - tmp/bigdft/tests/DFT/cubic
+  retry: 1
 
 bigdft-overDFT:
   stage: check
@@ -142,6 +143,7 @@ bigdft-overDFT:
     when: always
     paths:
       - tmp/bigdft/tests/overDFT
+  retry: 1
 
 bigdft-linear-minimal:
   stage: check
@@ -154,6 +156,7 @@ bigdft-linear-minimal:
     when: always
     paths:
       - tmp/bigdft/tests/DFT/linear
+  retry: 1
 
 bigdft-linear-multipoles:
   stage: check
@@ -166,6 +169,7 @@ bigdft-linear-multipoles:
     when: always
     paths:
       - tmp/bigdft/tests/DFT/linear
+  retry: 1
 
 bigdft-linear-extended:
   stage: check
@@ -178,6 +182,7 @@ bigdft-linear-extended:
     when: always
     paths:
       - tmp/bigdft/tests/DFT/linear
+  retry: 1
 
 pybigdft-examples:
   stage: check
@@ -196,6 +201,7 @@ pybigdft-examples:
     when: always
     paths:
       - pybigdft-examples
+  retry: 1
 
 Sphinx:
   image: $SDK_DOCKER_IMAGE
@@ -209,6 +215,8 @@ Sphinx:
       - "PyBigDFT"
       - "futile"
       - "build"
+      - "coverage.yaml"
+  coverage: '/percentage.*?:(.*)/'
 
 flake8:
   stage: lint
@@ -230,6 +238,7 @@ pages:
   artifacts:
     paths:
       - public
+  needs: ["Sphinx"]  # deploy pages after build
 
 ntpoly-build:
   #image: $SDK_DOCKER_IMAGE
