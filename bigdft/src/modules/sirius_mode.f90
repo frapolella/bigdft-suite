@@ -53,21 +53,28 @@ contains
     use module_input_keys
     use module_atoms
     use f_precisions
+    use dynamic_memory
+    use abi_defs_basis
+    use yaml_output, only: yaml_map, yaml_dict_dump
     implicit none
     type(SIRIUS_restart_objects), intent(inout) :: sirius_rst
     type(input_variables), intent(in) :: inputs
     type(atoms_data), intent(in) :: atoms
     integer, intent(in) :: mpi_comm
+    real(f_double), dimension(:,:), pointer :: kpts   !< K points coordinates
+    character(len=4096) :: filename
+    character(:), allocatable :: dict_content
 
     real(f_double), dimension(3) :: a1, a2, a3
-    integer :: iatype, iat
+    integer :: iatype, iat, i, n
 
     sirius_rst%refcnt = f_ref_new('sirius_rst')
 
     call sirius_initialize(sirius_false)
 
     call sirius_create_context(mpi_comm, sirius_rst%ctx)
-    call sirius_import_parameters(sirius_rst%ctx, '{"parameters": {"electronic_structure_method": "full_potential_lapwlo"}}')
+
+    call sirius_import_parameters(sirius_rst%ctx, inputs%sirius_config)
     call sirius_set_parameters(sirius_rst%ctx, iter_solver_tol = inputs%gnrm_cv, &
          verbosity = inputs%verbosity)
     a1 = (/ atoms%astruct%cell_dim(1), 0._f_double, 0._f_double /)
@@ -83,14 +90,20 @@ contains
     end do
     do iat = 1, atoms%astruct%nat
        iatype = atoms%astruct%iatype(iat)
-       call sirius_add_atom(sirius_rst%ctx, atoms%astruct%atomnames(iatype), atoms%astruct%rxyz(1:3, iat))
+       call sirius_add_atom(sirius_rst%ctx, atoms%astruct%atomnames(iatype), &
+                atoms%astruct%rxyz(1:3, iat)/atoms%astruct%cell_dim(1:3))
     end do
     call sirius_initialize_context(sirius_rst%ctx)
 
-    call sirius_create_kset(sirius_rst%ctx, inputs%gen_nkpt, &
-         inputs%gen_kpt(1:, 1:), inputs%gen_wkpt(1:), sirius_false, sirius_rst%kpts)
-    call sirius_initialize_kset(sirius_rst%kpts)
+    kpts = f_malloc_ptr(src_ptr=inputs%gen_kpt,id='kpts')
+    do i = 1, inputs%gen_nkpt, 1
+       kpts(:, i) = inputs%gen_kpt(:, i) * atoms%astruct%cell_dim / two_pi
+    end do
 
+    call sirius_create_kset(sirius_rst%ctx, inputs%gen_nkpt, &
+         kpts(1:, 1:), inputs%gen_wkpt(1:), sirius_false, sirius_rst%kpts)
+    call sirius_initialize_kset(sirius_rst%kpts)
+    call f_free_ptr(kpts)
     sirius_rst%niter = inputs%itermax
   end subroutine init_SIRIUS_restart_objects
 
