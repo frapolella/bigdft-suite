@@ -280,6 +280,7 @@ def find_iterations(log):
     rpnrm = numpy.array(rpnrm)
     return rpnrm
 
+
 def build_tuple(inp):
     """recursively build a tuple from a dict, for hashing
 
@@ -473,7 +474,7 @@ class Logfile():
 
     def __eq__(self, other):
         if not isinstance(other, type(self)):
-            raise NotImplemented
+            return NotImplemented
 
         return self.__hash__() == other.__hash__()
 
