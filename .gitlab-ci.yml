@@ -210,12 +210,14 @@ Sphinx:
     - python3 bundler/jhbuild.py --conditions=+devdoc -f rcfiles/jhbuildrc  build bigdft-client
     - pip install guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx
     - PYTHONPATH=$PWD/install/lib/python3.7/site-packages/ sphinx-build bigdft-doc build
-    - mv ${CI_PROJECT_DIR}/bigdft-doc/coverage.yaml ${CI_PROJECT_DIR}/build/
+    - mkdir ${CI_PROJECT_DIR}/coverage/
+    - mv ${CI_PROJECT_DIR}/bigdft-doc/coverage.yaml ${CI_PROJECT_DIR}/coverage/
   artifacts:
     paths:
       - "PyBigDFT"
       - "futile"
       - "build"
+      - "coverage"
   coverage: '/percentage.*?:(.*)/'
 
 flake8:
