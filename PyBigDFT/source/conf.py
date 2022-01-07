@@ -249,6 +249,111 @@ intersphinx_mapping = {'https://docs.python.org/3': None}
 #    sys.modules.update((mod_name, Mock()) for mod_name in MOCK_MODULES)
 
 
+class DocObject:
+    """Object for storing documentation information
+
+    initialised from the call name (fullname), but provides functionality for
+    assessing the docstring of the object
+    """
+
+    # eliminate objects who's name begins with these
+    exclude_startswith = ['__',
+                          '_',
+                          'test_',
+                           ]
+
+    def __init__(self, fullname):
+
+        self._set_names(fullname)
+
+        self._docstring = ""
+        self._skip = True
+        self._skip_reason = 'state not modified from init'
+        self._validated = False  # used for externally forcing a skip
+
+    def _set_names(self, fullname):
+
+        self._fullname = fullname
+        self._call_structure = fullname.split('.')
+        self._name = self._call_structure[-1]
+
+    def _eliminate_by_name(self):
+        """eliminate objects based on their name"""
+
+        skip = any(self._name.startswith(pattern) for pattern in
+                   self.exclude_startswith)
+
+        return skip
+
+    def validate(self):
+        """validate this object as a geniune non-inherited object"""
+        self._validated = True
+
+    @property
+    def name(self):
+        """final portion of call name (method/func/class name)"""
+        return self._name
+
+    @property
+    def fullname(self):
+        """full callable name of the object
+
+        e.g. module.class.method
+        """
+        return self._fullname
+
+    @property
+    def call_structure(self):
+        return self._call_structure
+
+    @property
+    def docstring(self):
+        """object docstring"""
+        return self._docstring
+
+    @docstring.setter
+    def docstring(self, doc):
+        """set the docstring for the object"""
+
+        if doc is None:
+            self._docstring = ""
+        else:
+            self._docstring = doc
+
+    @property
+    def hasdoc(self):
+        """return true if the docstring is populated
+
+        DOES NOT CONSIDER SKIP FLAGS
+        """
+        return self._docstring != ""
+
+    def _query_skip(self):
+        """determine if this object should be skipped in the documentation"""
+        if not self._validated:
+            self._skip_reason = 'object not validated by prepro'
+            return True
+
+        if self._eliminate_by_name():
+            self._skip_reason = 'blacklisted name'
+            return True
+
+        if self._docstring == 'skip':
+            self._skip_reason = 'skip flag'
+            return True
+
+        self._skip_reason = ''
+        return False
+
+    @property
+    def skip(self):
+        return self._query_skip()
+
+    @skip.setter
+    def skip(self, skip):
+        """override skip flag from external sources"""
+        self._force_skip = True
+
 class Coverage:
     """
     handler for code coverage to replace shortcomings with sphinx's coverage
@@ -275,7 +380,7 @@ class Coverage:
         self._autodoc = False  # don't output if there's no autodoc
 
         # custom counted object list
-        self.objects = []
+        self.objects = {}
 
         # section tracking
         self._current_section = ''
@@ -324,67 +429,6 @@ class Coverage:
             for membername, member in vars(obj).items():
                 self._count_object(membername, member, name, depth=1)
 
-    def autodoc_skip(self, app, what, name, obj, skip, options):
-        """Determine whether to skip this object
-
-        Returns:
-            (bool) skip:
-                skip flag passed back to autodoc. True to skip documentation
-        """
-        self._autodoc = True
-
-        if self._eliminate_by_name(name):
-            # no point checking for docstring if we're skipping anyway
-            return True
-
-        # need to know if we're at the start of the module
-        mode_module = False
-        if self._current_section == self._sourcefile:
-            mode_module = True
-
-        if self.DEBUG:
-            print('\t', name, what, type(obj), end=' ')
-
-        # manage undocumented sections
-        empty_doc = True
-        if hasattr(obj, '__doc__'):
-            empty_doc = False
-            docstr = obj.__doc__
-
-            if docstr is None:
-                empty_doc = True
-            if docstr == '':
-                empty_doc = True
-            if docstr == 'skip':
-                # skip documenting this object
-                # as it still _has_ a docstring, should still be caught
-                # TODO: verify
-                empty_doc = True
-
-        if empty_doc:
-            if self.DEBUG:
-                print(f'no doc for {name}')
-
-        elif self.DEBUG:
-            print()
-
-        return empty_doc
-
-    def _create_log(self, logname):
-        import os
-        logpath = os.path.abspath(logname)
-        print('coverage log will be created at ' + logpath)
-
-        return logpath
-
-    def source_read(self, app, docname, source):
-        """Hook into sphinx source read function"""
-        name = docname.split('/')[-1]
-        self._sourcefile = name
-        if self.DEBUG:
-            print()
-            print('new sourcefile', name)
-
     def _count_object(self, objname, obj, rootname, depth=0):
         """recursively count store for comparison
 
@@ -412,11 +456,10 @@ class Coverage:
             skip = True
             msg.append('blacklisted name, ')
 
-        # avoids most imports
-        # if hasattr(obj, '__file__'):
-        #     if obj.__file__ != self._current__file__:
-        #         skip = True
-        #         msg.append('external import, ')
+        # need special handling for static and classmethods,
+        # sphinx seems to grab the actual decorator rather than the function
+        if hasattr(obj, '__func__'):
+            obj = obj.__func__
 
         if hasattr(obj, '__loader__'):
             if obj.__loader__ != self._current_loader:
@@ -441,12 +484,70 @@ class Coverage:
                     self._count_object(membername, member,
                                        appname, depth + 1)
 
+        docobj = self._object_hook(appname, callsource='count_obj')
+        if hasattr(obj, '__doc__'):
+            docobj.docstring = obj.__doc__
         if not skip:
-            self.objects.append(appname)
+            docobj.validate()
+
+        # if 'pop_global_option' in objname:
+        #     print()
+        #     print('#'*24)
+        #     print(objname)
+        #     print('#'*24)
+
+        if not skip:
             if self.DEBUG:
                 print('appended as', appname)
         elif self.DEBUG:
             print(''.join(msg)[:-2] + '. Skipped.')
+
+    def autodoc_skip(self, app, what, name, obj, skip, options):
+        """Determine whether to skip this object
+
+        Returns:
+            (bool) skip:
+                skip flag passed back to autodoc. True to skip documentation
+        """
+        self._autodoc = True
+        appname = f'{self._current_section}.{name}'
+        docobj = self._object_hook(appname, callsource='autodoc_skip')
+        return not docobj.hasdoc
+
+    def _object_hook(self, fullname, callsource = None):
+        """return a DocObject instance for a documentation member
+
+        Creates the entry if it does not already exist
+
+        Args:
+            fullname (str):
+                full call path to the object
+
+        Returns:
+            DocObject:
+                object instance for storing data
+        """
+        # print(callsource + ' called assessment passed for ' + fullname)
+
+        if fullname not in self.objects:
+            self.objects[fullname] = DocObject(fullname)
+
+        return self.objects[fullname]
+
+    def _create_log(self, logname):
+        import os
+        logpath = os.path.abspath(logname)
+        print('coverage log will be created at ' + logpath)
+
+        return logpath
+
+    def source_read(self, app, docname, source):
+        """Hook into sphinx source read function"""
+        name = docname.split('/')[-1]
+        self._sourcefile = name
+        if self.DEBUG:
+            print()
+            print('new sourcefile', name)
 
     def finish(self, app, exception):
         """Connect to sphinx event `build-finished(app, exception)`
@@ -459,27 +560,23 @@ class Coverage:
                   '(use apidoc to create sourcefiles)')
             return None
 
-        initial_log_line = 'Undocumented Objects:'
+        undoc_objects = []
+        n_obj = 0
+        n_und = 0
+        for name, obj in self.objects.items():
+            print(name, obj.skip, obj.hasdoc, obj._skip_reason)
+            if not obj.skip:
+                n_obj += 1
+                if not obj.hasdoc:
+                    n_und += 1
+                    undoc_objects.append(obj.fullname)
 
-        print('Coverage analysis complete, writing log at ' +
-              self._logpath)
+        undoc_pc = 100 - (100 * n_und / n_obj)
 
-        sphinx_objects = list(app.env.domaindata['py']['objects'].keys())
-        undoc = sorted(list(set(self.objects) - set(sphinx_objects)))
-        undoc_pc = 100 - 100 * len(undoc) / len(self.objects)
-
-        if self.DEBUG:
-            print('#' * 24 + ' Documented objects:')
-            print(sphinx_objects)
-            print('#' * 24 + ' Objects found in source:')
-            print(self.objects)
-            print('#' * 24 + ' Undocumented objects:')
-            print(undoc)
-            print('#'*24 + ' Results:')
         print(f'Code coverage percentage: {undoc_pc:.2f}')
 
         with open(self._logpath, 'w+') as o:
-            yaml.dump({'Undocumented objects': undoc,
+            yaml.dump({'Undocumented objects': sorted(undoc_objects),
                        'Coverage Percentage': undoc_pc}, o)
 
 
