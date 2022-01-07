@@ -269,7 +269,16 @@ class DocObject:
         self._docstring = ""
         self._skip = True
         self._skip_reason = 'state not modified from init'
-        self._validated = False  # used for externally forcing a skip
+        # object must be validated by recursive inspection
+        self._validated = False
+        self._subclasses = []
+
+    def __repr__(self):
+
+        ret = f'documentation object representing {self._fullname}' \
+              f' (has {len(self._subclasses)} subclasses)'
+
+        return ret
 
     def _set_names(self, fullname):
 
@@ -349,10 +358,12 @@ class DocObject:
     def skip(self):
         return self._query_skip()
 
-    @skip.setter
-    def skip(self, skip):
-        """override skip flag from external sources"""
-        self._force_skip = True
+    def add_subclass(self, subclass):
+        self._subclasses.append(subclass)
+
+    @property
+    def subclasses(self):
+        return self._subclasses
 
 class Coverage:
     """
@@ -384,9 +395,9 @@ class Coverage:
 
         # section tracking
         self._current_section = ''
-        # self._current__file__ = ''
         self._current_loader = ''
         self._sourcefile = ''
+        self._subclass_queue = {}
 
         # exclude patterns
         self.exclude_startswith = ['__',  # catch dunder functions
@@ -490,11 +501,32 @@ class Coverage:
         if not skip:
             docobj.validate()
 
+        if hasattr(obj, '__subclasses__'):
+            subclasses = [x.__name__ for x in obj.__subclasses__()]
+            if len(subclasses) > 0:
+                self._subclass_queue[obj] = {'subs':subclasses,
+                                             'sourcename': appname}
+
+        if objname in self._expanded_subclass_list:
+            for o, l in self._subclass_queue.items():
+                if objname in l['subs'] and issubclass(obj, o):
+                    # print(objname, 'is a subclass of', l['sourcename'])
+                    self._subclass_queue[o]['subs'].remove(objname)
+                    self.objects[l['sourcename']].add_subclass(docobj)
+
         if not skip:
             if self.DEBUG:
                 print('appended as', appname)
         elif self.DEBUG:
             print(''.join(msg)[:-2] + '. Skipped.')
+
+    @property
+    def _expanded_subclass_list(self):
+        ret = []
+        for l in self._subclass_queue.values():
+            ret += l['subs']
+
+        return ret
 
     def autodoc_skip(self, app, what, name, obj, skip, options):
         """Determine whether to skip this object
@@ -559,6 +591,8 @@ class Coverage:
         n_und = 0
         for name, obj in self.objects.items():
             # print(name, obj.skip, obj.hasdoc, obj._skip_reason)
+            # if len(obj.subclasses) > 0:
+            #     print(obj)
             if not obj.skip:
                 n_obj += 1
                 if not obj.hasdoc:
@@ -568,6 +602,8 @@ class Coverage:
         undoc_pc = 100 - (100 * n_und / n_obj)
 
         print(f'Code coverage percentage: {undoc_pc:.2f}')
+        print('undocumented objects:')
+        print(sorted(undoc_objects))
 
         with open(self._logpath, 'w+') as o:
             yaml.dump({'Undocumented objects': sorted(undoc_objects),
