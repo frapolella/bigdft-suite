@@ -490,12 +490,6 @@ class Coverage:
         if not skip:
             docobj.validate()
 
-        # if 'pop_global_option' in objname:
-        #     print()
-        #     print('#'*24)
-        #     print(objname)
-        #     print('#'*24)
-
         if not skip:
             if self.DEBUG:
                 print('appended as', appname)
@@ -564,7 +558,7 @@ class Coverage:
         n_obj = 0
         n_und = 0
         for name, obj in self.objects.items():
-            print(name, obj.skip, obj.hasdoc, obj._skip_reason)
+            # print(name, obj.skip, obj.hasdoc, obj._skip_reason)
             if not obj.skip:
                 n_obj += 1
                 if not obj.hasdoc:
