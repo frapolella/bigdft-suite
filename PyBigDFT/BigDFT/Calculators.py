@@ -694,6 +694,7 @@ class DummyCalculator(Runner):
         return outargs
 
     def process_run(self, **kwargs):
+        """skip"""
         # print('process_run')
         # print(kwargs)
         kwargs['run'] = True
