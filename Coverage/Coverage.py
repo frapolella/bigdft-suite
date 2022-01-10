@@ -21,6 +21,7 @@ class DocObject:
 
         self._docstring = ""
         self._skip = True
+        self._skip_flag = False
         self._skip_reason = 'state not modified from init'
         # object must be validated by recursive inspection
         self._validated = False
@@ -101,6 +102,7 @@ class DocObject:
             return True
 
         if self._docstring == 'skip':
+            self._skip_flag = True
             self._skip_reason = 'skip flag'
             return True
 
@@ -110,6 +112,11 @@ class DocObject:
     @property
     def skip(self):
         return self._query_skip()
+
+    @property
+    def skip_flag(self):
+        """object has been force skipped via a skip docstring"""
+        return self._skip_flag
 
     def add_subclass(self, subclass):
         self._subclasses.append(subclass)
@@ -341,6 +348,7 @@ class CoverageHandler:
             return None
 
         undoc_objects = []
+        skipped_objects = []
         n_obj = 0
         n_und = 0
         for name, obj in self.objects.items():
@@ -353,12 +361,21 @@ class CoverageHandler:
                     n_und += 1
                     undoc_objects.append(obj.fullname)
 
+            elif obj.skip_flag:
+                skipped_objects.append(obj.fullname)
+
         undoc_pc = 100 - (100 * n_und / n_obj)
+
+        coverage_breakdown = f'{len(self.objects)}/{len(skipped_objects)}/{len(undoc_objects)}'
 
         print(f'Code coverage percentage: {undoc_pc:.2f}')
         print('undocumented objects:')
         print(sorted(undoc_objects))
+        print('coverage breakdown (total/skip/undoc):', coverage_breakdown)
+        print(f'writing to logfile at {self._logpath}')
 
         with open(self._logpath, 'w+') as o:
-            yaml.dump({'Undocumented objects': sorted(undoc_objects),
-                       'Coverage Percentage': undoc_pc}, o)
+            yaml.dump({'Objects Undocumented': sorted(undoc_objects),
+                       'Objects Skipped': sorted(skipped_objects),
+                       'Coverage Percentage': undoc_pc,
+                       'Coverage Breakdown (total/skip/undoc)': coverage_breakdown}, o)
