@@ -665,7 +665,9 @@ class SystemCalculator(Runner):
 
 
 class DummyCalculator(Runner):
-    """False calculator for testing RemoteRunner functionality.
+    """!skip
+
+    False calculator for testing RemoteRunner functionality.
 
     To be used on systems where BigDFT is either not installed, or it is
     inconvenient to do so. Purely for development and/or testing purposes
@@ -685,8 +687,10 @@ class DummyCalculator(Runner):
         self.command = ('python dummy.py')
 
     def pre_processing(self):
-        """generates run_args
-        not needed for a dummy run"""
+        """!skip
+
+        generates run_args not needed for a dummy run
+        """
         # anything returned from here is passed to process_run as args
         outargs = self._global_options
         outargs['test'] = True
@@ -694,7 +698,11 @@ class DummyCalculator(Runner):
         return outargs
 
     def process_run(self, **kwargs):
-        """skip"""
+        """
+        !skip
+
+        dummy process_run function, simply have to update the 'run' flag
+        """
         # print('process_run')
         # print(kwargs)
         kwargs['run'] = True
@@ -702,7 +710,10 @@ class DummyCalculator(Runner):
         return kwargs
 
     def post_processing(self, **kwargs):
-        """this is what actually gets returned from Run()"""
+        """!skip
+
+        this is what actually gets returned from Run()
+        """
         # print('post processing')
         # print(kwargs)
         return kwargs

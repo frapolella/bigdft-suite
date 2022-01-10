@@ -15,6 +15,9 @@ class DocObject:
                           'test_',
                           ]
 
+    skip_startswith = ['#skip',
+                       '!skip']
+
     def __init__(self, fullname):
 
         self._set_names(fullname)
@@ -76,12 +79,19 @@ class DocObject:
 
     @docstring.setter
     def docstring(self, doc):
-        """set the docstring for the object"""
+        """parse and set the docstring for the object"""
 
         if doc is None:
-            self._docstring = ""
-        else:
-            self._docstring = doc
+            doc = ""
+
+        # make sure the docstring is clean, for checking
+        doc = doc.strip()
+
+        if any([doc.startswith(pattern) for
+                pattern in self.skip_startswith]):
+            self._skip_flag = True
+
+        self._docstring = doc
 
     @property
     def hasdoc(self):
@@ -101,8 +111,7 @@ class DocObject:
             self._skip_reason = 'blacklisted name'
             return True
 
-        if self._docstring == 'skip':
-            self._skip_flag = True
+        if self._skip_flag:
             self._skip_reason = 'skip flag'
             return True
 
