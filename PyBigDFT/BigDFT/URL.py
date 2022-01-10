@@ -1,6 +1,13 @@
 
 class URL:
-    """container to store the connection info for a Remote run"""
+    """container to store the connection info for a Remote run
+
+    Arguments:
+        username (str):
+            username for the remote system
+        hostname (str):
+            host address of the remote system
+    """
 
     def __init__(self,
                  username: str = None,
@@ -14,7 +21,7 @@ class URL:
 
     @classmethod
     def from_string(cls, string):
-        """create a connection from a user@hostname string"""
+        """create a connection from a 'user@hostname' string"""
 
         user = string.split('@')[0]
         host = string.split('@')[1]
