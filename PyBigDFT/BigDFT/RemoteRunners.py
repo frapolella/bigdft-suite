@@ -678,7 +678,7 @@ class RemoteJSONFunction(RemoteFunction):
                 pscript.append("with arch.extractfile('" + arg + ".json') as "
                                                                  "f:\n")
                 pscript.append("    kwargs['" + arg + "'] = json.load(f)\n")
-        pscript.append("arch.close()\n")
+            pscript.append("arch.close()\n")
         pscript.append("extra_encoder_functions = []\n")
         for name, func in self.encoder_functions_serialization.items():
             pscript.append(func['source'])
@@ -933,6 +933,10 @@ class RemoteRunner(Runner, RemoteScript):
             name, self._global_options)
         self.append_function(self.remote_function)
         self.status = 'Init'
+        self.ssh = ssh
+        self.url = self._global_options.get(url)
+        self.no_ssh = self.url in ['localhost', None]
+        self.rsync = self._global_options.get('rsync')
 
     def _create_remote_function(self, name, options):
         rfargs = {'submitter': options['python'],
@@ -986,20 +990,25 @@ class RemoteRunner(Runner, RemoteScript):
 
     def process_run(self, files):
         # allow passing of anyfile option, default to False
-        anyfile = self.run_options.get('anyfile', False)
+        anyfile = self.run_options.get('anyfile', True)
         if self.protocol == 'aiida':
             return self.remote_function.process_run(**self.local_options)
-        if self.run_options['skip']:
+        if self.run_options['skip'] and self.no_ssh:
             if self.is_finished(remotely=False,
                                 anyfile=anyfile,
                                 verbose=False):
                 self.status = 'finished_locally'
+                # touch the files to prevent infinite is_finished() loops
+                rfile = self.local_directory + '/' + self.resultfile
+                _system(f'touch {rfile}')
                 return {'status': 'finished_locally'}
         self.send_files(files, **self._get_opts(['url', 'rsync']))
         ssh = self.run_options['ssh']
         if self.run_options['skip']:
             if self.is_finished(ssh=ssh, anyfile=anyfile, verbose=False):
                 self.status = 'finished_remotely'
+                rfile = self.remote_directory + '/' + self.resultfile
+                _system(f'{self.ssh} {self.url} touch {rfile}')
                 return {'status': 'finished_remotely'}
         command = self.call(ssh=ssh)
         asynchronous = False
