@@ -1,4 +1,11 @@
 
+import subprocess
+
+from warnings import warn
+
+VERBOSE = True
+
+
 class Flags:
     """
     Basic but flexible handler for terminal command flags
@@ -6,9 +13,20 @@ class Flags:
     Arguments:
         initial_flags (str):
             initial base flags to be used and modified if needed
+        prefix (optional, str):
+            the non-argument prefix for these flags (-, --, etc.)
     """
 
-    def __init__(self, initial_flags: str = ''):
+    def __init__(self, initial_flags: str = '', prefix: str = None):
+
+        self._prefix = ''
+        if prefix is None:
+            if '-' in initial_flags:
+                self.prefix = '-'*initial_flags.count('-')
+            else:
+                self.prefix = '-'
+        else:
+            self.prefix = prefix
 
         self.flags = initial_flags
 
@@ -43,7 +61,7 @@ class Flags:
         """Returns the fully qualified flags as a string"""
         if len(self._flags) == 0:
             return ''
-        return '-' + self._flags
+        return self.prefix + self._flags
 
     @flags.setter
     def flags(self, inp):
@@ -53,7 +71,25 @@ class Flags:
             inp (str):
                 new flags to use (will overwrite old ones)
         """
-        self._flags = inp.strip('-')
+
+        for char in set(self.prefix):
+            inp = inp.strip(char)
+        self._flags = inp
+
+    @property
+    def prefix(self):
+        """Returns the - prefix used for these flags"""
+        return self._prefix
+
+    @prefix.setter
+    def prefix(self, prefix):
+        """Sets the new - prefix level
+
+        Arguments:
+            prefix (str):
+                new prefix to preceed flags with
+        """
+        self._prefix = prefix
 
 
 class URL:
@@ -128,11 +164,6 @@ class URL:
         self._conn['port'] = port
 
     @property
-    def rsync(self):
-        return 'rsync ' + self.rsync_flags.flags
-
-
-    @property
     def local(self):
         """attribute dictating if this is a 'local' connection"""
         # use the lack of a hostname to determine
@@ -147,13 +178,91 @@ class URL:
     @property
     def ssh(self):
         """ssh command to used for this connection"""
-        ret = ['ssh']
+        ret = ['ssh ']
         if self.is_tunnel:
             ret.append(f'-p {self._conn["port"]}')
         else:
             ret.append(f'{self._conn["user"]}@')
         ret.append(f'{self._conn["host"]}')
-        return ' '.join(ret)
+        return ''.join(ret)
+
+    def cmd(self, cmd, asynchronous=False):
+        """execute a command on the remote
+
+        Arguments:
+            cmd (str):
+                the command to be executed
+            asynchronous (bool):
+                do not wait for stdout if async
+
+        Returns:
+            (str):
+                stdout if not async, None otherwise
+        """
+        # ensure the command is being executed where we need
+        if not self.local and 'rsync' not in cmd:
+            cmd = f'{self.ssh} {cmd}'
+
+        if VERBOSE:
+            print('executing command: ' + repr(cmd))
+        stdout = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                                  shell=True, text=True)
+        if not asynchronous:
+            ret, err = stdout.communicate()
+            if err is not None:
+                warn(str(err), UserWarning)
+            return str(ret)
+        else:
+            return None
+
+    def rsync(self, files, origin, target=None, push=True):
+        """create rsync "link" between origin and target, pull or push files
+
+        Arguments:
+            files (list):
+                list of filenames to transfer
+            origin (str):
+                origin folder
+            target (str):
+                target folder
+            push (bool):
+                files are to be sent (or received)
+        Returns:
+            (str):
+                the rsync command stdout
+        """
+        # can work without a target, but use same folder name as origin
+        if target is None:
+            target = origin
+        # initial setup with command and flags
+        cmd = ['rsync', self.rsync_flags.flags]
+        # if we're tunnelling, the port has to be specified here
+        # also set up target folder connection address if needed
+        not_local = True
+        if self.is_tunnel:
+            cmd.append(f"'ssh -p {self.port}'")
+
+            target = f'{self.host}:{target}'
+            not_local = False
+        elif not self.local:
+            target = f'{self.user}@{self.host}:{target}'
+            not_local = False
+
+        str = origin if push else target
+        end = target if push else origin
+
+        if not_local or push:
+            for file in files:
+                cmd.append(str + '/' + file)
+        else:
+            temp = [str + '/{']
+            for file in files:
+                temp.append(file + ',')
+            cmd.append(''.join(temp)[:-1] + '}')
+
+        cmd.append(end)
+
+        return self.cmd(' '.join(cmd))
 
 
 if __name__ == '__main__':
@@ -161,11 +270,9 @@ if __name__ == '__main__':
     test = URL(rsync='auv')
 
     test.host = '127.0.0.10'
-    test.port = 1800
+    test.user = 'pi'
 
-    print(test)
-    print(test.ssh)
-    print(test.rsync)
+    print(test.rsync(['test.txt', 'test2.txt'], '/tmp', '/rmt'))
+    print(test.rsync(['test.txt', 'test2.txt'], '/tmp', '/rmt', push=False))
 
-    test.rsync_flags += 'b'
-    print(test.rsync)
+    print(test.cmd('dir'))
