@@ -1,9 +1,8 @@
 
 import subprocess
+import os
 
 from warnings import warn
-
-VERBOSE = True
 
 
 class Flags:
@@ -108,14 +107,16 @@ class URL:
                  user: str = None,
                  host: str = None,
                  port: int = None,
-                 rsync: str = 'auv'):
+                 rsync: str = 'auv',
+                 verbose: bool = False):
 
         # connection details
         self._conn = {'user': user,
                       'host': host,
                       'port': port}
 
-        self.rsync_flags = Flags(rsync)
+        self._rsync_flags = Flags(rsync)
+        self._verbose = verbose
 
     def __repr__(self):
         if self.local:
@@ -127,6 +128,9 @@ class URL:
     @classmethod
     def from_string(cls, string):
         """create a connection from a 'user@hostname' string"""
+
+        if string is None:
+            return cls()
 
         user = string.split('@')[0]
         host = string.split('@')[1]
@@ -176,6 +180,14 @@ class URL:
         return self._conn['port'] is not None
 
     @property
+    def rsync_flags(self):
+        return self._rsync_flags.flags
+
+    @rsync_flags.setter
+    def rsync_flags(self, flags):
+        self._rsync_flags.flags = flags
+
+    @property
     def ssh(self):
         """ssh command to used for this connection"""
         ret = ['ssh ']
@@ -203,7 +215,7 @@ class URL:
         if not self.local and 'rsync' not in cmd:
             cmd = f'{self.ssh} {cmd}'
 
-        if VERBOSE:
+        if self._verbose:
             print('executing command: ' + repr(cmd))
         stdout = subprocess.Popen(cmd, stdout=subprocess.PIPE,
                                   shell=True, text=True)
@@ -235,7 +247,7 @@ class URL:
         if target is None:
             target = origin
         # initial setup with command and flags
-        cmd = ['rsync', self.rsync_flags.flags]
+        cmd = ['rsync', self._rsync_flags.flags]
         # if we're tunnelling, the port has to be specified here
         # also set up target folder connection address if needed
         not_local = True
@@ -264,12 +276,29 @@ class URL:
 
         return self.cmd(' '.join(cmd))
 
+    def ensure_dir(self, dir):
+        """ensure a directory exists by attempting to create it
+
+        Arguments:
+            dir (str):
+                directory to create
+        """
+        if not self.local:
+            try:
+                os.mkdir(dir)
+            except FileExistsError:
+                pass
+        else:
+            self.cmd(f'mkdir -p {dir}')
+
 
 if __name__ == '__main__':
 
-    test = URL(rsync='auv')
+    test = URL(rsync='aux')
 
     test.host = '127.0.0.10'
     test.port = 1800
 
-    print(test.ssh)
+    test.rsync_flags = 'auv'
+
+    print(test.rsync_flags)

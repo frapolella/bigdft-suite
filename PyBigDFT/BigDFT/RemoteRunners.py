@@ -39,107 +39,6 @@ def _bind_closure(f, **kwargs):
     return lambda: f(**kwargs)
 
 
-def _system(cmd, asynchronous=False, verbose=True):
-    """Excecute a command on the system, printing stdout
-
-    Args:
-        cmd (str):
-            Command to be executed
-
-        asynchronous (bool):
-            Whether this command is to be executed asynchronously.
-            Main effect is that async commands will not print stdout
-    Returns:
-        None
-    """
-    # from os import system
-    # system(cmd)
-    import subprocess
-    from warnings import warn
-    if verbose:
-        print('executing command: ' + repr(cmd))
-    # note the use of universal_newlines
-    # in python3, this forces the output to plain text instead of binary.
-    # this poorly named parameter was aliased as "text" in version 3.7
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, shell=True,
-                            universal_newlines=True)
-    if not asynchronous:
-        (out, err) = proc.communicate()
-        if verbose:
-            print(out)
-        if err is not None and len(err) > 0:
-            warn(err,  UserWarning)
-
-
-def _ensure_rsync(rsync):
-    """Ensure proper formatting of the rsync command
-
-    Allows for passing as just arguments, or the full rsync -args
-
-    Args:
-        rsync (str):
-            rsync command to be filtered
-
-    Returns:
-        str:
-            cleaned rsync
-    """
-    # ensure proper rsync formatting
-    # TODO(lbeal) incorporate into url class
-    if '-' not in rsync:
-        raise ValueError('rysnc argument issue, pass with "-" '
-                         '(such as "-auv")')
-    return 'rsync -' + rsync.split('-')[-1]
-
-
-def _ensure_dir(run_dir, ssh=None):
-    """ensure a directory exists by attempting to create it"""
-    from os import mkdir
-    if ssh is None:
-        # Ensure locally
-        try:
-            mkdir(run_dir)
-        except FileExistsError:
-            pass
-    else:
-        # Ensure remotely
-        _system(ssh + " mkdir -p " + run_dir)
-
-
-def _sync_forward(files, rsync, local, url, verbose):
-    """send files 'forward' to the remote directory for running"""
-    from os.path import join
-    rsync = _ensure_rsync(rsync)
-    for (srcdir, destdir), file_list in files.items():
-        allfiles_src = ' '.join([join(srcdir, f) for f in file_list])
-        if local:
-            _system(rsync + ' ' + allfiles_src + " " + destdir,
-                    verbose=verbose)
-        else:
-            _system(rsync + ' ' + allfiles_src + " " + url + ":" + destdir,
-                    verbose=verbose)
-
-
-def _sync_backward(files, rsync, local, url, verbose):
-    """pull files 'backward' from remote directory for postprocessing"""
-    from os.path import join
-    rsync = _ensure_rsync(rsync)
-    for (srcdir, destdir), file_list in files.items():
-        if local:
-            allfiles_src = ' '.join([join(srcdir, f) for f in file_list])
-            _system(rsync + ' ' + allfiles_src + " " + destdir,
-                    verbose=verbose)
-        else:
-            basenames = ','.join(file_list)
-            # TODO(lbeal) there's something deeper going on here, look into it
-            # files_to_receive is being triplicated and the missing '/' is
-            # strange. Probably treating the symptom, rather than the illness.
-            if srcdir[-1] != '/':
-                srcdir += '/'
-            _system(f"{rsync} {url}:{srcdir}{{{basenames}}} {destdir}",
-                    verbose=verbose)
-
-
 class RemoteFunction():
     """Serialize and execute remotely a python function.
 
@@ -220,8 +119,7 @@ class RemoteFunction():
     def _append_further_files_to_send(self):
         initials = []
         for func in self.appended_functions:
-            for file_list in func.setup(src=self.local_directory).values():
-                initials += file_list
+            initials += func.setup(src=self.local_directory)
             self.resultfile = func.resultfile  # override resultfile
         return initials
 
@@ -283,15 +181,13 @@ class RemoteFunction():
         """
         self.local_directory = src
         self.remote_directory = dest
-        files_to_send = {(self.local_directory, self.remote_directory): [f
-                         for f in self.prepare_files_to_send()]}
+        files_to_send = [f for f in self.prepare_files_to_send()]
         self.files_to_send = files_to_send
-        files_to_receive = {(self.remote_directory, self.local_directory): [f
-                            for f in self.prepare_files_to_receive()]}
+        files_to_receive = [f for f in self.prepare_files_to_receive()]
         self.resultfiles = files_to_receive
         return files_to_send
 
-    def send_files(self, files, url='localhost', rsync='rsync -auv'):
+    def send_files(self, files):
         """Send files to the remote filesystem to which the class should run.
 
         With this function, the relevant serialized files should be sent,
@@ -301,17 +197,14 @@ class RemoteFunction():
         Args:
             files(dict): source and destination files to be sent,
                 organized as items of a dictionary.
-            url (str): the remote url to connect to.
-            rsync (str): rsync command to synchronize the serialized result.
         """
-        self.url = str(url)
-        self.no_ssh = url == 'localhost'  # this may need changes for tunnels
-        self.rsync = rsync
+        print(files)
         if hasattr(self, 'files_have_been_sent') and self.files_have_been_sent:
             pass
         else:
-            _sync_forward(files, self.rsync, self.no_ssh,
-                          self.url, self.verbose)
+            self.url.rsync(files,
+                           self.local_directory,
+                           self.remote_directory)
         self.files_sent(True)
 
     def append_function(self, extra_function):
@@ -334,8 +227,7 @@ class RemoteFunction():
                 'Cannot append functions with the same name'
         self.appended_functions.append(extra_function)
 
-    def send_to(self, dest='.', src='/tmp/', url='localhost',
-                rsync='rsync -auv'):
+    def send_to(self, dest='.', src='/tmp/'):
         """Assign the remote filesystem to which the class should run.
 
         With this function, the relevant serialized files should be sent,
@@ -349,13 +241,11 @@ class RemoteFunction():
             src (str): local directory to prepare the IO files to send.
                 The directory should exist and write permission should
                 be granted.
-            url (str): the remote url to connect to.
-            rsync (str): rsync command to synchronize the serialized result.
         """
         files = self.setup(dest=dest, src=src)
-        self.send_files(files, url=url, rsync=rsync)
+        self.send_files(files)
 
-    def call(self, remotely=True, remote_cwd=False, ssh='ssh'):
+    def call(self, remotely=True, remote_cwd=False):
         """Provides the command to execute the function.
 
         Args:
@@ -364,7 +254,6 @@ class RemoteFunction():
             remote_cwd (bool): True if our CWD is already the remote_dir to
                 which the function has been sent. False otherwise.
                 Always assumed as False if remotely is True.
-            ssh (str): the ssh interpreter to be employed.
 
         Returns:
             str: the string command to be executed.
@@ -372,13 +261,10 @@ class RemoteFunction():
         command = self.submitter + ' ' + self.main_runfile
         if remotely or not remote_cwd:
             command = 'cd '+self.remote_directory + ' && ' + command
-        if remotely and not self.no_ssh:
-            self.ssh = ssh
-            command = ' '.join([ssh, self.url, '"'+command+'"'])
         return command
 
-    def is_finished(self, remotely=True, ssh='ssh',
-                    anyfile=True, timeout=0, verbose=None):
+    def is_finished(self, remotely=True, anyfile=True,
+                    timeout=0, verbose=None):
         """
         Check if the function has been executed.
         This is controlled by the presence of the resultfile of the
@@ -387,8 +273,6 @@ class RemoteFunction():
         Args:
             remotely (bool): control the presence of the result on the remote
                 filesystem
-            ssh (str): the ssh interpreter to be employed. Use internal value
-                if not provided. Only meaningful if remotely is True.
             anyfile (bool): determine if any run is finished. Useful if the run
                 in question is asyncronous
             timeout (int): maximum number of times is_finished can be called
@@ -405,8 +289,6 @@ class RemoteFunction():
         if verbose:
             print('Checking for finished run... ', end='')
         remotefile = self.resultfile
-
-        ssh = getattr(self, 'ssh', ssh)
 
         if remotely:
             # better to ask forgiveness...
@@ -438,14 +320,14 @@ class RemoteFunction():
         # check that a remote results file exists
         # check_output will return a CalledProcessError
         # in the event that none are present
-        if not remotely or self.no_ssh:
+        if not remotely or self.url.local:
             if verbose:
                 print('locally... ', end='')
             ret = check_output(["ls", root])
         else:
             if verbose:
                 print('remotely... ', end='')
-            ret = check_output([ssh, self.url, "ls", root])
+            ret = self.url.cmd('ls '+ root)
 
         file_present = _find_in_ls(ret, remotefile)
 
@@ -459,20 +341,15 @@ class RemoteFunction():
         if not anyfile:
             runfile = join(root, self.runfile)
 
-            # need ssh
-            # can stat -c %Y {file} for unix time
-
             # file modification times (unix) of results, and runner
-            if not remotely or self.no_ssh:
+            if not remotely or self.url.local:
                 res_mtime = getmtime(remotefile)
                 run_mtime = getmtime(runfile)
             else:
                 # Get the modified time using stat. Returns bytes, so
                 # may need to also check the encoding. Set to utf-8 for now
-                res_mtime = check_output(['ssh', self.url, 'stat', '-c',
-                                          '%Y' , remotefile])  # noqa E203
-                run_mtime = check_output(['ssh', self.url, 'stat', '-c',
-                                          '%Y' , runfile])  # noqa E203
+                res_mtime = self.url.cmd('stat -c %Y ' + remotefile)
+                res_mtime = self.url.cmd('stat -c %Y ' + runfile)
                 # Decode bytes
                 res_mtime = int(res_mtime.decode('utf-8'))
                 run_mtime = int(run_mtime.decode('utf-8'))
@@ -500,8 +377,10 @@ class RemoteFunction():
                 self.files_have_been_received:
             pass
         else:
-            _sync_backward(files, self.rsync, self.no_ssh,
-                           self.url, self.verbose)
+            self.url.rsync(files,
+                           self.local_directory,
+                           self.remote_directory,
+                           push=False)
         self.files_received(True)
 
     def fetch_result(self, remotely=True):
@@ -883,7 +762,8 @@ class RemoteRunner(Runner, RemoteScript):
         submitter (str): the interpreter to be invoked. Should be, e.g.
             `bash` if the script is a shell script, or `qsub` if this is a
             submission script.
-        url (str): the url you would use to ssh into that remote machine.
+        url (str, URL): either a user@host string
+            or URL() connection class (preferable)
         remote_dir (str): the path to the work directory on the remote machine.
            Should be associated to a writable directory.
         skip (bool): if true, we perform a lazy calculation.
@@ -912,12 +792,17 @@ class RemoteRunner(Runner, RemoteScript):
     """
 
     def __init__(self, function=None, submitter='bash', name=None,
-                 url='localhost', skip=True, asynchronous=True, remote_dir='.',
-                 ssh='ssh', rsync='', local_dir='/tmp',
+                 url=None, skip=True, asynchronous=True, remote_dir='.',
+                 rsync='', local_dir='/tmp',
                  script="#!/bin/bash\n", python='python', arguments={},
                  protocol='JSON', extra_encoder_functions=[],
                  required_files=[], output_files=[], **kwargs):
         self.protocol = protocol.lower()  # remove case sensitivity
+        print(url, type(url))
+        if not isinstance(url, type(URL)):
+            # now require a URL handler for remote operations
+            # create one if needed
+            url = URL.from_string(url)
         # get verbose from kwargs, default True
         self.verbose = kwargs.get('verbose', True)
         if rsync == '':  # update rsync based on verbosity if not specified
@@ -925,6 +810,9 @@ class RemoteRunner(Runner, RemoteScript):
                 rsync = '-auv'
             else:
                 rsync = '-auq'
+        url.rsync_flags = rsync
+        self.url = url
+
         if function is None:  # function is always AiidaCalculator for aiida
             if self.protocol != 'aiida':
                 raise ValueError('Function can only be '
@@ -936,8 +824,7 @@ class RemoteRunner(Runner, RemoteScript):
         super().__init__(submitter=submitter, name=name, script=script,
                          result_file=name + '-script-result',
                          url=url, skip=skip, asynchronous=asynchronous,
-                         remote_dir=remote_dir,
-                         ssh=ssh, rsync=rsync, local_dir=local_dir,
+                         remote_dir=remote_dir, local_dir=local_dir,
                          protocol=self.protocol, python=python,
                          extra_encoder_functions=extra_encoder_functions,
                          required_files=required_files, function=function,
@@ -946,11 +833,6 @@ class RemoteRunner(Runner, RemoteScript):
         self.remote_function = self._create_remote_function(
             name, self._global_options)
         self.append_function(self.remote_function)
-        self.status = 'Init'
-        self.ssh = ssh
-        self.url = self._global_options.get(url)
-        self.no_ssh = self.url in ['localhost', None]
-        self.rsync = self._global_options.get('rsync')
 
     def _create_remote_function(self, name, options):
         rfargs = {'submitter': options['python'],
@@ -1007,28 +889,28 @@ class RemoteRunner(Runner, RemoteScript):
         anyfile = self.run_options.get('anyfile', True)
         if self.protocol == 'aiida':
             return self.remote_function.process_run(**self.local_options)
-        if self.run_options['skip'] and self.no_ssh:
+        if self.run_options['skip'] and self.url.local:
             if self.is_finished(remotely=False,
                                 anyfile=anyfile,
                                 verbose=False):
                 self.status = 'finished_locally'
                 # touch the files to prevent infinite is_finished() loops
                 rfile = self.local_directory + '/' + self.resultfile
-                _system(f'touch {rfile}')
+                self.url.cmd(f'touch {rfile}')
                 return {'status': 'finished_locally'}
-        self.send_files(files, **self._get_opts(['url', 'rsync']))
-        ssh = self.run_options['ssh']
+        self.send_files(files)
         if self.run_options['skip']:
-            if self.is_finished(ssh=ssh, anyfile=anyfile, verbose=False):
+            if self.is_finished(anyfile=anyfile, verbose=False):
                 self.status = 'finished_remotely'
                 rfile = self.remote_directory + '/' + self.resultfile
-                _system(f'{self.ssh} {self.url} touch {rfile}')
+                self.url.cmd(f'touch {rfile}')
                 return {'status': 'finished_remotely'}
-        command = self.call(ssh=ssh)
+        command = self.call()
         asynchronous = False
-        if self.run_options['asynchronous'] and self.no_ssh:
+        if self.run_options['asynchronous'] and self.url.local:
             asynchronous = True  # command += ' &'
-        _system(command, asynchronous=asynchronous, verbose=self.verbose)
+        print(command)
+        self.url.cmd(command, asynchronous=asynchronous)
         self.status = 'submitted'
         return {'status': 'submitted'}
 
@@ -1150,7 +1032,7 @@ class RemoteDataset(Dataset):
                 continue
             remote_runner = calc['calc']
             local_dir = remote_runner.get_global_option('local_dir')
-            _ensure_dir(local_dir)
+            self.url.ensure_dir(local_dir)
             remote_dir = get_info_from_runner(irun, 'remote_dir')
             fs = remote_runner.setup(dest=remote_dir, src=local_dir)
             for srcdest, files in fs.items():
@@ -1163,9 +1045,7 @@ class RemoteDataset(Dataset):
             # never if aiida run (aiida handles this), just mark as sent
             if irun > 0 or remote_runner.protocol == 'aiida':
                 remote_runner.files_sent(True)
-            remote_runner.send_files(files_to_send,
-                                     url=get_local_run_info(irun, 'url'),
-                                     rsync=get_local_run_info(irun, 'rsync'))
+            remote_runner.send_files(files_to_send)
         self.selection = selection
         return {}
 
