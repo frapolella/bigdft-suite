@@ -1,9 +1,7 @@
-    character(len = *), intent(in), optional :: label
-
-    if (val /= expected) then
+    if (.not. ok) then
        if (present(label)) then
-          call f_err_throw(label // ": expected " // yaml_toa(expected) // ", value " // yaml_toa(val))
+          call f_err_throw(label // ": expected " // trim(yaml_toa(expected)) // ", value " // trim(yaml_toa(val)))
        else
-          call f_err_throw("expected " // yaml_toa(expected) // ", value " // yaml_toa(val))
+          call f_err_throw("expected " // trim(yaml_toa(expected)) // ", value " // trim(yaml_toa(val)))
        end if
     end if
