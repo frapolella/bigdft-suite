@@ -130,7 +130,7 @@ def _sync_backward(files, rsync, local, url, verbose):
             _system(rsync + ' ' + allfiles_src + " " + destdir,
                     verbose=verbose)
         else:
-            basenames = ','.join(set(file_list))
+            basenames = ','.join(file_list)
             # TODO(lbeal) there's something deeper going on here, look into it
             # files_to_receive is being triplicated and the missing '/' is
             # strange. Probably treating the symptom, rather than the illness.
