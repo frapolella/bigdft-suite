@@ -126,16 +126,16 @@ class URL:
         return f'URL(user={self.user}, host={self.host})'
 
     @classmethod
-    def from_string(cls, string):
+    def from_string(cls, string, verbose=False):
         """create a connection from a 'user@hostname' string"""
 
         if string is None:
-            return cls()
+            return cls(verbose=verbose)
 
         user = string.split('@')[0]
         host = string.split('@')[1]
 
-        return cls(user=user, host=host)
+        return cls(user=user, host=host, verbose=verbose)
 
     @property
     def user(self):
@@ -166,6 +166,16 @@ class URL:
     def port(self, port):
         """set the port attribute"""
         self._conn['port'] = port
+
+    @property
+    def verbose(self):
+        """attribute for the verbosity"""
+        return self._verbose
+
+    @verbose.setter
+    def verbose(self, verbose):
+        """set the verbosity"""
+        self._verbose = verbose is True
 
     @property
     def local(self):
@@ -213,7 +223,7 @@ class URL:
         """
         # ensure the command is being executed where we need
         if not self.local and 'rsync' not in cmd:
-            cmd = f'{self.ssh} {cmd}'
+            cmd = f'{self.ssh} "{cmd}"'
 
         if self._verbose:
             print('executing command: ' + repr(cmd))
@@ -273,8 +283,9 @@ class URL:
             cmd.append(''.join(temp)[:-1] + '}')
 
         cmd.append(end)
+        cmd = ' '.join(cmd)
 
-        return self.cmd(' '.join(cmd))
+        return self.cmd(cmd)
 
     def ensure_dir(self, dir):
         """ensure a directory exists by attempting to create it

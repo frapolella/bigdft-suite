@@ -27,7 +27,7 @@ def _find_in_ls(ls_return, target):
     if '/' in target or r'\\' in target:
         target = os.path.split(target)[-1]
 
-    files = ls_return.decode('utf-8').split('\n')
+    files = ls_return.split('\n')
     return target in files
 
 
@@ -198,7 +198,6 @@ class RemoteFunction():
             files(dict): source and destination files to be sent,
                 organized as items of a dictionary.
         """
-        print(files)
         if hasattr(self, 'files_have_been_sent') and self.files_have_been_sent:
             pass
         else:
@@ -327,7 +326,7 @@ class RemoteFunction():
         else:
             if verbose:
                 print('remotely... ', end='')
-            ret = self.url.cmd('ls '+ root)
+            ret = self.url.cmd('ls ' + root)
 
         file_present = _find_in_ls(ret, remotefile)
 
@@ -346,13 +345,12 @@ class RemoteFunction():
                 res_mtime = getmtime(remotefile)
                 run_mtime = getmtime(runfile)
             else:
-                # Get the modified time using stat. Returns bytes, so
-                # may need to also check the encoding. Set to utf-8 for now
+                # Get the modified time using stat
                 res_mtime = self.url.cmd('stat -c %Y ' + remotefile)
-                res_mtime = self.url.cmd('stat -c %Y ' + runfile)
-                # Decode bytes
-                res_mtime = int(res_mtime.decode('utf-8'))
-                run_mtime = int(run_mtime.decode('utf-8'))
+                run_mtime = self.url.cmd('stat -c %Y ' + runfile)
+
+                res_mtime = int(res_mtime)
+                run_mtime = int(run_mtime)
 
             # if the results file was modified after the current run file
             # there is likely a run still in progress, so return false
@@ -798,19 +796,23 @@ class RemoteRunner(Runner, RemoteScript):
                  protocol='JSON', extra_encoder_functions=[],
                  required_files=[], output_files=[], **kwargs):
         self.protocol = protocol.lower()  # remove case sensitivity
-        print(url, type(url))
-        if not isinstance(url, type(URL)):
-            # now require a URL handler for remote operations
-            # create one if needed
-            url = URL.from_string(url)
+
         # get verbose from kwargs, default True
         self.verbose = kwargs.get('verbose', True)
+
+        if not isinstance(url, URL):
+            # now require a URL handler for remote operations
+            # create one if needed
+            if self.verbose:
+                print('creating url instance from', url)
+            url = URL.from_string(url, verbose=self.verbose)
         if rsync == '':  # update rsync based on verbosity if not specified
             if self.verbose:
                 rsync = '-auv'
             else:
                 rsync = '-auq'
         url.rsync_flags = rsync
+        url.verbose = self.verbose
         self.url = url
 
         if function is None:  # function is always AiidaCalculator for aiida
@@ -909,7 +911,6 @@ class RemoteRunner(Runner, RemoteScript):
         asynchronous = False
         if self.run_options['asynchronous'] and self.url.local:
             asynchronous = True  # command += ' &'
-        print(command)
         self.url.cmd(command, asynchronous=asynchronous)
         self.status = 'submitted'
         return {'status': 'submitted'}
