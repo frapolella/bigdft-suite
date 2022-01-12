@@ -39,6 +39,18 @@ def _bind_closure(f, **kwargs):
 
 
 def _system(cmd, asynchronous=False, verbose=True):
+    """Excecute a command on the system, printing stdout
+
+    Args:
+        cmd (str):
+            Command to be executed
+
+        asynchronous (bool):
+            Whether this command is to be executed asynchronously.
+            Main effect is that async commands will not print stdout
+    Returns:
+        None
+    """
     # from os import system
     # if VERBOSE:
     #     print(cmd)
@@ -95,6 +107,7 @@ def _ensure_dir(run_dir, ssh=None):
 
 
 def _sync_forward(files, rsync, local, url, verbose):
+    """send files 'forward' to the remote directory for running"""
     from os.path import join
     rsync = _ensure_rsync(rsync)
     for (srcdir, destdir), file_list in files.items():
@@ -108,6 +121,7 @@ def _sync_forward(files, rsync, local, url, verbose):
 
 
 def _sync_backward(files, rsync, local, url, verbose):
+    """pull files 'backward' from remote directory for postprocessing"""
     from os.path import join
     rsync = _ensure_rsync(rsync)
     for (srcdir, destdir), file_list in files.items():
@@ -390,7 +404,6 @@ class RemoteFunction():
             verbose = self.verbose
         if verbose:
             print('Checking for finished run... ', end='')
-
         remotefile = self.resultfile
 
         ssh = getattr(self, 'ssh', ssh)
@@ -679,7 +692,7 @@ class RemoteJSONFunction(RemoteFunction):
                 pscript.append("with arch.extractfile('" + arg + ".json') as "
                                                                  "f:\n")
                 pscript.append("    kwargs['" + arg + "'] = json.load(f)\n")
-        pscript.append("arch.close()\n")
+            pscript.append("arch.close()\n")
         pscript.append("extra_encoder_functions = []\n")
         for name, func in self.encoder_functions_serialization.items():
             pscript.append(func['source'])
@@ -903,14 +916,15 @@ class RemoteRunner(Runner, RemoteScript):
                  ssh='ssh', rsync='', local_dir='/tmp',
                  script="#!/bin/bash\n", python='python', arguments={},
                  protocol='JSON', extra_encoder_functions=[],
-                 required_files=[], output_files=[], verbose=True, **kwargs):
+                 required_files=[], output_files=[], **kwargs):
         self.protocol = protocol.lower()  # remove case sensitivity
-        self.verbose = verbose
+        # get verbose from kwargs, default True
+        self.verbose = kwargs.get('verbose', True)
         if rsync == '':  # update rsync based on verbosity if not specified
-            if verbose is not None and not verbose:
-                rsync = '-auq'
-            else:
+            if self.verbose:
                 rsync = '-auv'
+            else:
+                rsync = '-auq'
         if function is None:  # function is always AiidaCalculator for aiida
             if self.protocol != 'aiida':
                 raise ValueError('Function can only be '
@@ -933,6 +947,10 @@ class RemoteRunner(Runner, RemoteScript):
             name, self._global_options)
         self.append_function(self.remote_function)
         self.status = 'Init'
+        self.ssh = ssh
+        self.url = self._global_options.get(url)
+        self.no_ssh = self.url in ['localhost', None]
+        self.rsync = self._global_options.get('rsync')
 
     def _create_remote_function(self, name, options):
         rfargs = {'submitter': options['python'],
@@ -985,19 +1003,26 @@ class RemoteRunner(Runner, RemoteScript):
         return {key: self.run_options[key] for key in opts}
 
     def process_run(self, files):
-        # print('run', self.protocol)
+        # allow passing of anyfile option, default to False
+        anyfile = self.run_options.get('anyfile', True)
         if self.protocol == 'aiida':
             return self.remote_function.process_run(**self.local_options)
-        if self.run_options['skip']:
-            # changed checks to ensure recent files 20211130
-            # TODO(lbeal) verify integrity
-            # decreased base verbosity
-            if self.is_finished(remotely=False, anyfile=False, verbose=False):
+        if self.run_options['skip'] and self.no_ssh:
+            if self.is_finished(remotely=False,
+                                anyfile=anyfile,
+                                verbose=False):
+                self.status = 'finished_locally'
+                # touch the files to prevent infinite is_finished() loops
+                rfile = self.local_directory + '/' + self.resultfile
+                _system(f'touch {rfile}')
                 return {'status': 'finished_locally'}
         self.send_files(files, **self._get_opts(['url', 'rsync']))
         ssh = self.run_options['ssh']
         if self.run_options['skip']:
-            if self.is_finished(ssh=ssh, anyfile=False, verbose=False):
+            if self.is_finished(ssh=ssh, anyfile=anyfile, verbose=False):
+                self.status = 'finished_remotely'
+                rfile = self.remote_directory + '/' + self.resultfile
+                _system(f'{self.ssh} {self.url} touch {rfile}')
                 return {'status': 'finished_remotely'}
         command = self.call(ssh=ssh)
         asynchronous = False
@@ -1168,11 +1193,17 @@ class RemoteDataset(Dataset):
         Returns:
             bool: True if all runs have completed
         """
+        fin = True
+        for irun, calc in enumerate(self.calculators):
+            if irun in self.selection:
+                fin = fin and \
+                      calc['calc'].is_finished(
+                          anyfile=anyfile, verbose=verbose)
 
-        fin = [run['calc'].is_finished(anyfile=anyfile, verbose=verbose) for
-               run in self.calculators]
+        # fin = [run['calc'].is_finished(anyfile=anyfile, verbose=verbose) for
+        #        run in self.calculators]
 
-        return all(fin)
+        return fin
 
     # def _check_database(self, name):
     #     return name in self.database

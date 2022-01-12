@@ -281,6 +281,29 @@ def find_iterations(log):
     return rpnrm
 
 
+def build_tuple(inp):
+    """recursively build a tuple from a dict, for hashing
+
+    Arguments:
+        inp (dict):
+            input dictionary to be "tuple-ised"
+
+    Returns:
+        tuple    
+    """
+    store = []
+    if isinstance(inp, dict):
+        for k, v in inp.items():
+            if isinstance(v, dict):
+                store.append((k, build_tuple(v)))
+            elif isinstance(v, (set, list, tuple)):
+                store.append((k, tuple(build_tuple(x) for x in v)))
+            else:
+                store.append((k, v))
+
+    return tuple(store)
+
+
 def plot_wfn_convergence(wfn_it, gnrm_cv, label=None):
     """
     Plot the convergence of the wavefunction coming from the find_iterations
@@ -445,6 +468,15 @@ class Logfile():
             raise ValueError("Unsupported type '%s' to convert '%s'." % (tp,
                                                                          val))
         return val
+
+    def __hash__(self):
+        return hash(build_tuple(self.log))
+
+    def __eq__(self, other):
+        if not isinstance(other, type(self)):
+            return NotImplemented
+
+        return self.__hash__() == other.__hash__()
 
     def _initialize_class(self, d):
         import numpy
