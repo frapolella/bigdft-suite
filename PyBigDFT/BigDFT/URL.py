@@ -108,7 +108,7 @@ class URL:
                  user: str = None,
                  host: str = None,
                  port: int = None,
-                 rsync: str = ''):
+                 rsync: str = 'auv'):
 
         # connection details
         self._conn = {'user': user,
@@ -180,10 +180,10 @@ class URL:
         """ssh command to used for this connection"""
         ret = ['ssh ']
         if self.is_tunnel:
-            ret.append(f'-p {self._conn["port"]}')
+            ret.append(f'-p {self.port} ')
         else:
-            ret.append(f'{self._conn["user"]}@')
-        ret.append(f'{self._conn["host"]}')
+            ret.append(f'{self.user}@')
+        ret.append(f'{self.host}')
         return ''.join(ret)
 
     def cmd(self, cmd, asynchronous=False):
@@ -240,7 +240,7 @@ class URL:
         # also set up target folder connection address if needed
         not_local = True
         if self.is_tunnel:
-            cmd.append(f"'ssh -p {self.port}'")
+            cmd.append(f"'-e ssh -p {self.port}'")
 
             target = f'{self.host}:{target}'
             not_local = False
@@ -270,9 +270,6 @@ if __name__ == '__main__':
     test = URL(rsync='auv')
 
     test.host = '127.0.0.10'
-    test.user = 'pi'
+    test.port = 1800
 
-    print(test.rsync(['test.txt', 'test2.txt'], '/tmp', '/rmt'))
-    print(test.rsync(['test.txt', 'test2.txt'], '/tmp', '/rmt', push=False))
-
-    print(test.cmd('dir'))
+    print(test.ssh)
