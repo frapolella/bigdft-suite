@@ -927,7 +927,7 @@ subroutine wtyaml(iunit,energy,rxyz,astruct,wrtforces,forces, &
   use ao_inguess, only: charge_and_spol
   use at_domain, only: domain_geocode
   use public_keys, only: ASTRUCT_UNITS,ASTRUCT_CELL,ASTRUCT_POSITIONS,&
-       ASTRUCT_ATT_IGSPIN,ASTRUCT_ATT_IGCHRG,ASTRUCT_ATT_FROZEN
+       ASTRUCT_ATT_IGSPIN,ASTRUCT_ATT_IGCHRG,ASTRUCT_ATT_FROZEN, ASTRUCT_OFFSET
   implicit none
   !Arguments
   logical, intent(in) :: wrtforces !< True if write the atomic forces
@@ -1047,6 +1047,9 @@ subroutine wtyaml(iunit,energy,rxyz,astruct,wrtforces,forces, &
      end if
   end do
   call yaml_sequence_close(unit = iunit) !positions
+  if (any(shift /= 0.)) then
+     call yaml_map(ASTRUCT_OFFSET, shift, fmt='(1pg12.5)')
+  end if
 
   !Write atomic forces
   if (wrtforces) then

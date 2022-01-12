@@ -4,7 +4,9 @@ module f_regtests
 
   interface compare
      module procedure compare_l, compare_i, compare_f, compare_d, compare_s
+     module procedure compare_dict, compare_dict_d
      module procedure compare_ai, compare_af, compare_ad
+     module procedure compare_ad2
   end interface compare
 
   public :: run, compare, verify
@@ -54,14 +56,9 @@ contains
     implicit none
     logical, intent(in) :: val, expected
     character(len = *), intent(in), optional :: label
-
-    if (val .neqv. expected) then
-       if (present(label)) then
-          call f_err_throw(label // ": expected " // yaml_toa(expected) // ", value " // yaml_toa(val))
-       else
-          call f_err_throw("expected " // yaml_toa(expected) // ", value " // yaml_toa(val))
-       end if
-    end if
+    logical :: ok
+    ok = val .eqv. expected
+    include 'compare-scalar-inc.f90'
   end subroutine compare_l
 
   subroutine compare_i(val, expected, label)
@@ -70,24 +67,43 @@ contains
     use yaml_strings
     implicit none
     integer(f_integer), intent(in) :: val, expected
+    character(len = *), intent(in), optional :: label
+    logical :: ok
+    ok = val /= expected
     include 'compare-scalar-inc.f90'
   end subroutine compare_i
 
-  subroutine compare_f(val, expected, label)
+  subroutine compare_f(val, expected, label, tol)
     use dictionaries
     use f_precisions, only: f_simple
     use yaml_strings
     implicit none
     real(f_simple), intent(in) :: val, expected
+    character(len = *), intent(in), optional :: label
+    real(f_simple), intent(in), optional :: tol
+    logical :: ok
+    if (present(tol)) then
+       ok = abs(val - expected) < tol
+    else
+       ok = val == expected
+    end if
     include 'compare-scalar-inc.f90'
   end subroutine compare_f
 
-  subroutine compare_d(val, expected, label)
+  subroutine compare_d(val, expected, label, tol)
     use dictionaries
     use f_precisions, only: f_double
     use yaml_strings
     implicit none
     real(f_double), intent(in) :: val, expected
+    character(len = *), intent(in), optional :: label
+    real(f_double), intent(in), optional :: tol
+    logical :: ok
+    if (present(tol)) then
+       ok = abs(val - expected) < tol
+    else
+       ok = val == expected
+    end if
     include 'compare-scalar-inc.f90'
   end subroutine compare_d
 
@@ -96,8 +112,39 @@ contains
     use yaml_strings
     implicit none
     character(len = *), intent(in) :: val, expected
+    character(len = *), intent(in), optional :: label
+    logical :: ok
+    ok = val == expected
     include 'compare-scalar-inc.f90'
   end subroutine compare_s
+
+  subroutine compare_dict(dict, expected, label)
+    use dictionaries
+    use yaml_strings
+    implicit none
+    type(dictionary), pointer :: dict
+    character(len = *), intent(in) :: expected
+    character(len = *), intent(in), optional :: label
+    character(len = max_field_length) :: val
+
+    val = dict
+    call compare(val, expected, label)
+  end subroutine compare_dict
+
+  subroutine compare_dict_d(dict, expected, label, tol)
+    use dictionaries
+    use f_precisions, only: f_double, f_long
+    use yaml_strings
+    implicit none
+    type(dictionary), pointer :: dict
+    real(f_double), intent(in) :: expected
+    character(len = *), intent(in), optional :: label
+    real(f_double), intent(in), optional :: tol
+    real(f_double) :: val
+
+    val = dict
+    call compare(val, expected, label, tol)
+  end subroutine compare_dict_d
 
   subroutine compare_ai(val, expected, label)
     use dictionaries
@@ -105,24 +152,60 @@ contains
     use yaml_strings
     implicit none
     integer(f_integer), dimension(:), intent(in) :: val, expected
+    character(len = *), intent(in), optional :: label
+    logical :: ok
+    ok = all(val == expected)
     include 'compare-array-inc.f90'
   end subroutine compare_ai
 
-  subroutine compare_af(val, expected, label)
+  subroutine compare_af(val, expected, label, tol)
     use dictionaries
     use f_precisions, only: f_simple
     use yaml_strings
     implicit none
     real(f_simple), dimension(:), intent(in) :: val, expected
+    character(len = *), intent(in), optional :: label
+    real(f_simple), intent(in), optional :: tol
+    logical :: ok
+    if (present(tol)) then
+       ok = all(abs(val - expected) < tol)
+    else
+       ok = all(val == expected)
+    end if
     include 'compare-array-inc.f90'
   end subroutine compare_af
 
-  subroutine compare_ad(val, expected, label)
+  subroutine compare_ad(val, expected, label, tol)
     use dictionaries
     use f_precisions, only: f_double
     use yaml_strings
     implicit none
     real(f_double), dimension(:), intent(in) :: val, expected
+    character(len = *), intent(in), optional :: label
+    real(f_double), intent(in), optional :: tol
+    logical :: ok
+    if (present(tol)) then
+       ok = all(abs(val - expected) < tol)
+    else
+       ok = all(val == expected)
+    end if
     include 'compare-array-inc.f90'
   end subroutine compare_ad
+
+  subroutine compare_ad2(val, expected, label, tol)
+    use dictionaries
+    use f_precisions, only: f_double
+    use yaml_strings
+    implicit none
+    real(f_double), dimension(:,:), intent(in) :: val, expected
+    character(len = *), intent(in), optional :: label
+    real(f_double), intent(in), optional :: tol
+    logical :: ok
+    if (present(tol)) then
+       ok = all(abs(val - expected) < tol)
+    else
+       ok = all(val == expected)
+    end if
+    include 'compare-array-inc.f90'
+  end subroutine compare_ad2
 end module f_regtests

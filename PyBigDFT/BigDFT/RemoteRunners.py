@@ -14,9 +14,6 @@ from BigDFT.Datasets import Dataset
 from BigDFT.URL import URL
 
 
-VERBOSE = True
-
-
 def _find_in_ls(ls_return, target):
     """Parse the output of a system 'ls', searching for a target file
 
@@ -42,7 +39,7 @@ def _bind_closure(f, **kwargs):
     return lambda: f(**kwargs)
 
 
-def _system(cmd, asynchronous=False):
+def _system(cmd, asynchronous=False, verbose=True):
     """Excecute a command on the system, printing stdout
 
     Args:
@@ -59,7 +56,7 @@ def _system(cmd, asynchronous=False):
     # system(cmd)
     import subprocess
     from warnings import warn
-    if VERBOSE:
+    if verbose:
         print('executing command: ' + repr(cmd))
     # note the use of universal_newlines
     # in python3, this forces the output to plain text instead of binary.
@@ -68,10 +65,31 @@ def _system(cmd, asynchronous=False):
                             universal_newlines=True)
     if not asynchronous:
         (out, err) = proc.communicate()
-        if VERBOSE:
+        if verbose:
             print(out)
         if err is not None and len(err) > 0:
             warn(err,  UserWarning)
+
+
+def _ensure_rsync(rsync):
+    """Ensure proper formatting of the rsync command
+
+    Allows for passing as just arguments, or the full rsync -args
+
+    Args:
+        rsync (str):
+            rsync command to be filtered
+
+    Returns:
+        str:
+            cleaned rsync
+    """
+    # ensure proper rsync formatting
+    # TODO(lbeal) incorporate into url class
+    if '-' not in rsync:
+        raise ValueError('rysnc argument issue, pass with "-" '
+                         '(such as "-auv")')
+    return 'rsync -' + rsync.split('-')[-1]
 
 
 def _ensure_dir(run_dir, ssh=None):
@@ -88,24 +106,29 @@ def _ensure_dir(run_dir, ssh=None):
         _system(ssh + " mkdir -p " + run_dir)
 
 
-def _sync_forward(files, rsync, local, url):
+def _sync_forward(files, rsync, local, url, verbose):
     """send files 'forward' to the remote directory for running"""
     from os.path import join
+    rsync = _ensure_rsync(rsync)
     for (srcdir, destdir), file_list in files.items():
         allfiles_src = ' '.join([join(srcdir, f) for f in file_list])
         if local:
-            _system(f'{rsync} {allfiles_src} {destdir}')
+            _system(rsync + ' ' + allfiles_src + " " + destdir,
+                    verbose=verbose)
         else:
-            _system(f'{rsync} {allfiles_src} {url}:{destdir}')
+            _system(rsync + ' ' + allfiles_src + " " + url + ":" + destdir,
+                    verbose=verbose)
 
 
-def _sync_backward(files, rsync, local, url):
+def _sync_backward(files, rsync, local, url, verbose):
     """pull files 'backward' from remote directory for postprocessing"""
     from os.path import join
+    rsync = _ensure_rsync(rsync)
     for (srcdir, destdir), file_list in files.items():
         if local:
             allfiles_src = ' '.join([join(srcdir, f) for f in file_list])
-            _system(rsync + ' ' + allfiles_src + " " + destdir)
+            _system(rsync + ' ' + allfiles_src + " " + destdir,
+                    verbose=verbose)
         else:
             basenames = ','.join(file_list)
             # TODO(lbeal) there's something deeper going on here, look into it
@@ -113,7 +136,8 @@ def _sync_backward(files, rsync, local, url):
             # strange. Probably treating the symptom, rather than the illness.
             if srcdir[-1] != '/':
                 srcdir += '/'
-            _system(f"{rsync} {url}:{srcdir}{{{basenames}}} {destdir}")
+            _system(f"{rsync} {url}:{srcdir}{{{basenames}}} {destdir}",
+                    verbose=verbose)
 
 
 class RemoteFunction():
@@ -286,7 +310,8 @@ class RemoteFunction():
         if hasattr(self, 'files_have_been_sent') and self.files_have_been_sent:
             pass
         else:
-            _sync_forward(files, self.rsync, self.no_ssh, self.url)
+            _sync_forward(files, self.rsync, self.no_ssh,
+                          self.url, self.verbose)
         self.files_sent(True)
 
     def append_function(self, extra_function):
@@ -353,7 +378,7 @@ class RemoteFunction():
         return command
 
     def is_finished(self, remotely=True, ssh='ssh',
-                    anyfile=True, timeout=0, verbose=True):
+                    anyfile=True, timeout=0, verbose=None):
         """
         Check if the function has been executed.
         This is controlled by the presence of the resultfile of the
@@ -375,9 +400,10 @@ class RemoteFunction():
         """
         from subprocess import check_output
         from os.path import join, getmtime
+        if verbose is None:
+            verbose = self.verbose
         if verbose:
             print('Checking for finished run... ', end='')
-
         remotefile = self.resultfile
 
         ssh = getattr(self, 'ssh', ssh)
@@ -474,7 +500,8 @@ class RemoteFunction():
                 self.files_have_been_received:
             pass
         else:
-            _sync_backward(files, self.rsync, self.no_ssh, self.url)
+            _sync_backward(files, self.rsync, self.no_ssh,
+                           self.url, self.verbose)
         self.files_received(True)
 
     def fetch_result(self, remotely=True):
@@ -665,7 +692,7 @@ class RemoteJSONFunction(RemoteFunction):
                 pscript.append("with arch.extractfile('" + arg + ".json') as "
                                                                  "f:\n")
                 pscript.append("    kwargs['" + arg + "'] = json.load(f)\n")
-        pscript.append("arch.close()\n")
+            pscript.append("arch.close()\n")
         pscript.append("extra_encoder_functions = []\n")
         for name, func in self.encoder_functions_serialization.items():
             pscript.append(func['source'])
@@ -886,16 +913,18 @@ class RemoteRunner(Runner, RemoteScript):
 
     def __init__(self, function=None, submitter='bash', name=None,
                  url='localhost', skip=True, asynchronous=True, remote_dir='.',
-                 ssh='ssh', rsync='rsync -auv', local_dir='/tmp',
+                 ssh='ssh', rsync='', local_dir='/tmp',
                  script="#!/bin/bash\n", python='python', arguments={},
                  protocol='JSON', extra_encoder_functions=[],
                  required_files=[], output_files=[], **kwargs):
         self.protocol = protocol.lower()  # remove case sensitivity
-        if isinstance(url, URL):
-            # detect if the URL passed is internal URL object
-            # just take the string form for now
-            url = str(url)
-        print(url, type(url))
+        # get verbose from kwargs, default True
+        self.verbose = kwargs.get('verbose', True)
+        if rsync == '':  # update rsync based on verbosity if not specified
+            if self.verbose:
+                rsync = '-auv'
+            else:
+                rsync = '-auq'
         if function is None:  # function is always AiidaCalculator for aiida
             if self.protocol != 'aiida':
                 raise ValueError('Function can only be '
@@ -918,6 +947,10 @@ class RemoteRunner(Runner, RemoteScript):
             name, self._global_options)
         self.append_function(self.remote_function)
         self.status = 'Init'
+        self.ssh = ssh
+        self.url = self._global_options.get(url)
+        self.no_ssh = self.url in ['localhost', None]
+        self.rsync = self._global_options.get('rsync')
 
     def _create_remote_function(self, name, options):
         rfargs = {'submitter': options['python'],
@@ -970,25 +1003,32 @@ class RemoteRunner(Runner, RemoteScript):
         return {key: self.run_options[key] for key in opts}
 
     def process_run(self, files):
-        # print('run', self.protocol)
+        # allow passing of anyfile option, default to False
+        anyfile = self.run_options.get('anyfile', True)
         if self.protocol == 'aiida':
             return self.remote_function.process_run(**self.local_options)
-        if self.run_options['skip']:
-            # changed checks to ensure recent files 20211130
-            # TODO(lbeal) verify integrity
-            # decreased base verbosity
-            if self.is_finished(remotely=False, anyfile=False, verbose=False):
+        if self.run_options['skip'] and self.no_ssh:
+            if self.is_finished(remotely=False,
+                                anyfile=anyfile,
+                                verbose=False):
+                self.status = 'finished_locally'
+                # touch the files to prevent infinite is_finished() loops
+                rfile = self.local_directory + '/' + self.resultfile
+                _system(f'touch {rfile}')
                 return {'status': 'finished_locally'}
         self.send_files(files, **self._get_opts(['url', 'rsync']))
         ssh = self.run_options['ssh']
         if self.run_options['skip']:
-            if self.is_finished(ssh=ssh, anyfile=False, verbose=False):
+            if self.is_finished(ssh=ssh, anyfile=anyfile, verbose=False):
+                self.status = 'finished_remotely'
+                rfile = self.remote_directory + '/' + self.resultfile
+                _system(f'{self.ssh} {self.url} touch {rfile}')
                 return {'status': 'finished_remotely'}
         command = self.call(ssh=ssh)
         asynchronous = False
         if self.run_options['asynchronous'] and self.no_ssh:
             asynchronous = True  # command += ' &'
-        _system(command, asynchronous=asynchronous)
+        _system(command, asynchronous=asynchronous, verbose=self.verbose)
         self.status = 'submitted'
         return {'status': 'submitted'}
 
@@ -1153,11 +1193,17 @@ class RemoteDataset(Dataset):
         Returns:
             bool: True if all runs have completed
         """
+        fin = True
+        for irun, calc in enumerate(self.calculators):
+            if irun in self.selection:
+                fin = fin and \
+                      calc['calc'].is_finished(
+                          anyfile=anyfile, verbose=verbose)
 
-        fin = [run['calc'].is_finished(anyfile=anyfile, verbose=verbose) for
-               run in self.calculators]
+        # fin = [run['calc'].is_finished(anyfile=anyfile, verbose=verbose) for
+        #        run in self.calculators]
 
-        return all(fin)
+        return fin
 
     # def _check_database(self, name):
     #     return name in self.database

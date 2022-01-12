@@ -219,10 +219,9 @@
       select case(trim(astruct%units))
       case('angstroem','angstroemd0')
          !if (astruct%units=='angstroem' .or. astruct%units=='angstroemd0') then
-         ! if Angstroem convert to Bohr
-         astruct%cell_dim(1)=alat1d0/Bohr_Ang
-         astruct%cell_dim(2)=alat2d0/Bohr_Ang
-         astruct%cell_dim(3)=alat3d0/Bohr_Ang
+         astruct%cell_dim(1)=alat1d0
+         astruct%cell_dim(2)=alat2d0
+         astruct%cell_dim(3)=alat3d0
       case('atomic','bohr','atomicd0','bohrd0')
          astruct%cell_dim(1)=alat1d0
          astruct%cell_dim(2)=alat2d0
@@ -240,7 +239,8 @@
 
       !bc=geocode_to_bc(astruct%geocode) !should become a variable of astruct
       astruct%dom=domain_new(units=units_enum,bc=bc,&
-            alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,acell=astruct%cell_dim)
+           alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,acell=astruct%cell_dim)
+      astruct%cell_dim = astruct%dom%acell
       peri=domain_periodic_dims(astruct%dom)
 
       call astruct_set_n_atoms(astruct, iat)
@@ -573,14 +573,6 @@ subroutine read_ascii_positions(ifile,filename,astruct,comment,energy,fxyz,getLi
      astruct%cell_dim(3) = real(alat6,gp)
   end if
 
-  !Convert the values of the cell sizes in bohr
-  if (astruct%units=='angstroem' .or. astruct%units=='angstroemd0') then
-     ! if Angstroem convert to Bohr
-     astruct%cell_dim(1) = astruct%cell_dim(1) / Bohr_Ang
-     astruct%cell_dim(2) = astruct%cell_dim(2) / Bohr_Ang
-     astruct%cell_dim(3) = astruct%cell_dim(3) / Bohr_Ang
-  endif
-
   select case(astruct%units)
   case('angstroem','angstroemd0')
      units_enum=ANGSTROEM_UNITS
@@ -591,6 +583,7 @@ subroutine read_ascii_positions(ifile,filename,astruct,comment,energy,fxyz,getLi
   !peri=bc_periodic_dims(geocode_to_bc(astruct%geocode))
   astruct%dom=domain_new(units=units_enum,bc=bc,&
         alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,acell=astruct%cell_dim)
+  astruct%cell_dim = astruct%dom%acell
   peri=domain_periodic_dims(astruct%dom)
 
   call astruct_set_n_atoms(astruct, iat)
@@ -893,10 +886,9 @@ subroutine read_int_positions(iproc,ifile,astruct,comment,energy,fxyz,getLine,di
 
   select case(trim(astruct%units))
   case('angstroem','angstroemd0')
-     ! if Angstroem convert to Bohr
-     astruct%cell_dim(1)=alat1d0/Bohr_Ang
-     astruct%cell_dim(2)=alat2d0/Bohr_Ang
-     astruct%cell_dim(3)=alat3d0/Bohr_Ang
+     astruct%cell_dim(1)=alat1d0
+     astruct%cell_dim(2)=alat2d0
+     astruct%cell_dim(3)=alat3d0
   case('atomic','bohr','atomicd0','bohrd0')
      astruct%cell_dim(1)=alat1d0
      astruct%cell_dim(2)=alat2d0
@@ -914,6 +906,7 @@ subroutine read_int_positions(iproc,ifile,astruct,comment,energy,fxyz,getLine,di
   astruct%dom=domain_new(units=units_enum,bc=bc,&
        alpha_bc=onehalf*pi_param,beta_ac=onehalf*pi_param,&
        gamma_ab=onehalf*pi_param,acell=astruct%cell_dim)
+  astruct%cell_dim = astruct%dom%acell
 
   call astruct_set_n_atoms(astruct, iat)
 

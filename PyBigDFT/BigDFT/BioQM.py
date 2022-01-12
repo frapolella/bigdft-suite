@@ -657,7 +657,7 @@ def biosystem_fragmentation(sys, structure):
     from BigDFT.Atoms import AU_to_A
     # from Fragments import system_from_dict_positions
     mproat = [{at.element: list(at.coord/AU_to_A), 'atom': at,
-               'frag': residue_name(at.get_parent()),
+               'frag': residue_name(at.get_parent()), 'units': 'bohr',
                'chain':
                at.full_id[2] if len(at.full_id[2].lstrip(' ')) > 0 else 'A'}
               for at in structure.get_atoms()]
@@ -880,11 +880,12 @@ class BioSystem(System):
             [np.linalg.norm(d1) for d1 in self.fragment_dipoles])
         atomic_system = system_from_log(self.logfile,
                                         fragmentation='atomic')
-        rename_mapping = {'ATOM:'+str(i): i for i in range(len(atomic_system))}
+        rename_mapping = {'ATOM:'+str(i): str(i)
+                          for i in range(len(atomic_system))}
         self.atomic_system = atomic_system.rename_fragments(rename_mapping)
         lookup = self.compute_matching(
             [x[0] for x in self.atomic_system.values()])
-        self.atomic_lookup = {x: [z for z in y] for x, y in
+        self.atomic_lookup = {x: [str(z) for z in y] for x, y in
                               lookup.items()}
         self._cached_refragment = {}
 
@@ -1982,7 +1983,7 @@ class BioSystem(System):
             info['expected'][residue_name(residue)] = {
                  'centroid': list(centroid), 'nat': len(residue),
                  'residue': residue}
-            expected += [{at.element: list(at.coord/AU_to_A)}
+            expected += [{at.element: list(at.coord/AU_to_A), 'units': 'bohr'}
                          for at in residue.get_atoms()]
         found = System()
         for frag in self.unmatched_fragments:
@@ -2581,7 +2582,8 @@ class BioSystemPopulation(BioSystem):
                                     criteria=kwargs.get('color_by'))['errors']
         if field_vals is None:
             field_vals = self.fragment_values(
-                                 criteria=kwargs.get('color_by'))['field_vals']
+                                 criteria=kwargs.get('color_by'),
+                                 view=kwargs.get('view'))['field_vals']
         return super(BioSystemPopulation, self).fragment_scatterplot(
             field_vals=field_vals, errors=errors, colordict=colors, **kwargs)
 
