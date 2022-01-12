@@ -11,6 +11,7 @@ except ModuleNotFoundError:
 
 from BigDFT.Calculators import Runner
 from BigDFT.Datasets import Dataset
+from BigDFT.URL import URL
 
 
 def _find_in_ls(ls_return, target):
@@ -52,8 +53,6 @@ def _system(cmd, asynchronous=False, verbose=True):
         None
     """
     # from os import system
-    # if VERBOSE:
-    #     print(cmd)
     # system(cmd)
     import subprocess
     from warnings import warn
@@ -94,6 +93,7 @@ def _ensure_rsync(rsync):
 
 
 def _ensure_dir(run_dir, ssh=None):
+    """ensure a directory exists by attempting to create it"""
     from os import mkdir
     if ssh is None:
         # Ensure locally
@@ -113,14 +113,12 @@ def _sync_forward(files, rsync, local, url, verbose):
     for (srcdir, destdir), file_list in files.items():
         allfiles_src = ' '.join(set([join(srcdir, f) for f in file_list]))
         if local:
-            _system(rsync + ' ' + allfiles_src + " " + destdir,
-                    verbose=verbose)
+            _system(f'{rsync} {allfiles_src} {destdir}')
         else:
-            _system(rsync + ' ' + allfiles_src + " " + url + ":" + destdir,
-                    verbose=verbose)
+            _system(f'{rsync} {allfiles_src} {url}:{destdir}')
 
 
-def _sync_backward(files, rsync, local, url, verbose):
+def _sync_backward(files, rsync, local, url):
     """pull files 'backward' from remote directory for postprocessing"""
     from os.path import join
     rsync = _ensure_rsync(rsync)
@@ -304,7 +302,7 @@ class RemoteFunction():
             url (str): the remote url to connect to.
             rsync (str): rsync command to synchronize the serialized result.
         """
-        self.url = url
+        self.url = str(url)
         self.no_ssh = url == 'localhost'  # this may need changes for tunnels
         self.rsync = rsync
         if hasattr(self, 'files_have_been_sent') and self.files_have_been_sent:
@@ -917,7 +915,6 @@ class RemoteRunner(Runner, RemoteScript):
                  script="#!/bin/bash\n", python='python', arguments={},
                  protocol='JSON', extra_encoder_functions=[],
                  required_files=[], output_files=[], **kwargs):
-        self.protocol = protocol.lower()  # remove case sensitivity
         # get verbose from kwargs, default True
         self.verbose = kwargs.get('verbose', True)
         if rsync == '':  # update rsync based on verbosity if not specified
@@ -925,6 +922,12 @@ class RemoteRunner(Runner, RemoteScript):
                 rsync = '-auv'
             else:
                 rsync = '-auq'
+        if isinstance(url, URL):
+            # detect if the URL passed is internal URL object
+            # just take the string form for now
+            url = str(url)
+        print(url, type(url))
+
         if function is None:  # function is always AiidaCalculator for aiida
             if self.protocol != 'aiida':
                 raise ValueError('Function can only be '

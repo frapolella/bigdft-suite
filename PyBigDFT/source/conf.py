@@ -24,7 +24,11 @@ bigdftsuitepath = p.abspath(p.join(pybigdftpath, '..'))
 sys.path.insert(0, p.abspath(p.join(bigdftsuitepath, 'futile', 'python')))
 sys.path.insert(0, p.abspath(pybigdftpath))
 sys.path.insert(0, p.abspath(p.join(pybigdftpath, 'notebooks')))
+sys.path.insert(0, p.abspath(p.join(bigdftsuitepath, 'Coverage')))
 
+from Coverage import CoverageHandler
+
+print('#' * 72)
 # -- General configuration ------------------------------------------------
 
 # If your documentation needs a minimal Sphinx version, state it here.
@@ -48,10 +52,15 @@ extensions = ['sphinx.ext.autodoc',
               'sphinx.ext.autosummary',
               'nbsphinx']
 
+
 #import guzzle_sphinx_theme
 
 #html_theme_path = guzzle_sphinx_theme.html_theme_path()
 #html_theme = 'guzzle_sphinx_theme'
+
+# not actually helping,
+# just bringing one set of skip events for the coverage handler to hook onto
+# autosummary_generate = True
 
 # Register the theme as an extension to generate a sitemap.xml
 # extensions.append("guzzle_sphinx_theme")
@@ -238,3 +247,9 @@ intersphinx_mapping = {'https://docs.python.org/3': None}
 #
 #    MOCK_MODULES = ['yaml','gi.repository']
 #    sys.modules.update((mod_name, Mock()) for mod_name in MOCK_MODULES)
+
+
+def setup(app):
+    # build coverage stats
+    print('setup coverage testing')
+    CoverageHandler(app)

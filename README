@@ -1,5 +1,9 @@
+<<<<<<< HEAD
 ![coverage report](https://gitlab.com/ljbeal/bigdft-suite/badges/docs_update/coverage.svg)
 ![pipeline status](https://gitlab.com/ljbeal/bigdft-suite/badges/docs_update/pipeline.svg)
+=======
+[![coverage report](https://gitlab.com/ljbeal/bigdft-suite/badges/docs_update/coverage.svg)](https://gitlab.com/ljbeal/bigdft-suite/-/commits/docs_update) [![pipeline status](https://gitlab.com/ljbeal/bigdft-suite/badges/docs_update/pipeline.svg)](https://gitlab.com/ljbeal/bigdft-suite/-/commits/docs_update)
+>>>>>>> feature_url_class
 
 BigDFT: electronic structure calculation based on Daubechies wavelets.
 

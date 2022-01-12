@@ -45,7 +45,8 @@ extensions = ['sphinx.ext.autodoc',
 			  'sphinx.ext.githubpages',
 			  'sphinxcontrib.programoutput',
 			  'sphinxfortran.fortran_domain',
-			  'nbsphinx']
+			  'nbsphinx',
+			  'sphinx.ext.coverage']
 
 # Add any paths that contain templates here, relative to this directory.
 # templates_path = ['sphinxdoctemplates']
@@ -210,7 +211,6 @@ def get_project_tuple(package):
 	inventory_path = os.path.join(projectdir, 'objects.inv')
 	return projectdir, inventory_path
 
-
 on_rtd = os.environ.get('READTHEDOCS') == 'True'
 
 if on_rtd:
@@ -221,7 +221,7 @@ else:
 	# try to run the build for the various subprojects
 	import sphinxprebuild as spb
 	spb.project_builder('futile', builddir, 'doc', '..').build()
-	spb.project_builder('PyBigDFT', builddir, sourcepath='..').build()
+	spb.project_builder('PyBigDFT', builddir, sourcepath='..', extraargs='-a -E').build()
 	print (get_project_tuple('futile')) #spb.project_tuple('futile'), builddir)
 	intersphinx_mapping['futile'] = get_project_tuple('futile')
 	print (get_project_tuple('PyBigDFT'))
