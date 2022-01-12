@@ -567,8 +567,6 @@
   <metamodule id="bigdft-client">
     <dependencies>
       <dep package="PyBigDFT"/>
-      <dep package="ase"/>
-      <dep package="dill"/>
       <dep package="pyfutile"/>
     </dependencies>
   </metamodule>
