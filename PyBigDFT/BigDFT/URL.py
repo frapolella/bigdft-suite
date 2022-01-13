@@ -1,4 +1,3 @@
-
 import subprocess
 import os
 
@@ -115,6 +114,8 @@ class URL:
                       'host': host,
                       'port': port}
 
+        self._validation = {}
+
         self._rsync_flags = Flags(rsync)
         self._verbose = verbose
 
@@ -208,7 +209,7 @@ class URL:
         ret.append(f'{self.host}')
         return ''.join(ret)
 
-    def cmd(self, cmd, asynchronous=False):
+    def cmd(self, cmd, asynchronous=False, local=None):
         """execute a command on the remote
 
         Arguments:
@@ -216,26 +217,47 @@ class URL:
                 the command to be executed
             asynchronous (bool):
                 do not wait for stdout if async
+            local (bool):
+                force local or remote execution
 
         Returns:
             (str):
                 stdout if not async, None otherwise
         """
         # ensure the command is being executed where we need
-        if not self.local and 'rsync' not in cmd:
+        if local is not None:
+            if not local and 'rsync' not in cmd:
+                cmd = f'{self.ssh} "{cmd}"'
+
+        elif not self.local and 'rsync' not in cmd:
             cmd = f'{self.ssh} "{cmd}"'
 
         if self._verbose:
             print('executing command: ' + repr(cmd))
-        stdout = subprocess.Popen(cmd, stdout=subprocess.PIPE,
-                                  shell=True, text=True)
+        sub = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                               shell=True, text=True)
         if not asynchronous:
-            ret, err = stdout.communicate()
+            ret, err = sub.communicate()
             if err is not None:
                 warn(str(err), UserWarning)
+            if self.verbose:
+                print('return: ' + ret)
             return str(ret)
         else:
             return None
+
+    def ls(self, target=''):
+        """perform ls command on target
+
+        Arguments:
+            target (str):
+                target entity (folder or file)
+
+        Returns:
+            list:
+                newline split result
+        """
+        return [f for f in self.cmd(f'ls {target}').split('\n') if f != '']
 
     def rsync(self, files, origin, target=None, push=True):
         """create rsync "link" between origin and target, pull or push files
@@ -272,7 +294,9 @@ class URL:
 
         str = origin if push else target
         end = target if push else origin
-
+        if self.verbose:
+            print('sending', files)
+            print(f'from {str} to {end}')
         if not_local or push:
             for file in files:
                 cmd.append(str + '/' + file)
@@ -294,7 +318,7 @@ class URL:
             dir (str):
                 directory to create
         """
-        if not self.local:
+        if self.local:
             try:
                 os.mkdir(dir)
             except FileExistsError:
@@ -302,14 +326,62 @@ class URL:
         else:
             self.cmd(f'mkdir -p {dir}')
 
+    def test_connection(self, root='/'):
+        """
+        Check the connection by testing that we can create directories
+        on the remote and send/receive files
+
+        Arguments:
+            root (str):
+                target root folder
+        """
+        root = os.path.abspath(root)
+        if self.verbose:
+            print(f'testing connection at {root}')
+
+        # directory access
+        prior = self.ls(root)
+        # generate a folder name that doesn't already exist
+        test_folder = 'URL_connection_test'
+        i = 0
+        while test_folder in prior:
+            test_folder = 'URL_connection_test_' + str(i)
+            i += 1
+
+        # if we're not running in root, need folder break
+        # this / will mess with checks, however, so need a new variable
+        if root[-1] != '/':
+            fld = '/' + test_folder
+        else:
+            fld = test_folder
+
+        self.cmd(f'mkdir -p {root}{fld}')
+
+        folder_created = test_folder in self.ls(root)
+        print('success?', folder_created)
+        if folder_created:
+            self.cmd(f'rmdir {root}{fld}')
+        elif root == '/':
+            return self.test_connection(f'/home/{self.user}/')
+
+        if folder_created and root == '/':
+            self._validation['remote_permissions'] = 'root'
+        elif folder_created:
+            self._validation['remote_permissions'] = 'user'
+
+        return self._validation
+
 
 if __name__ == '__main__':
 
+    tunnel = False
     test = URL(rsync='aux')
+    if tunnel:
+        test.host = '127.0.0.10'
+        test.port = 1800
+    else:
+        test.host = '192.168.0.17'
+    test.user = 'pi'
 
-    test.host = '127.0.0.10'
-    test.port = 1800
-
-    test.rsync_flags = 'auv'
-
-    print(test.rsync_flags)
+    print(test)
+    test.test_connection()

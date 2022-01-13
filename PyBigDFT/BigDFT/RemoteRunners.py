@@ -14,6 +14,22 @@ from BigDFT.Datasets import Dataset
 from BigDFT.URL import URL
 
 
+def _ensure_url(url, verbose=False):
+    """make sure the URL is an actual class"""
+
+    if not isinstance(url, URL):
+        # now require a URL handler for remote operations
+        # create one if needed
+        # warnings.DeprecationWarning is ignored by default, just print
+        print('Warning: Explicit url expression is to be deprecated. '
+              'Create a url using BigDFT.URL.')
+        url = URL.from_string(url)
+
+        url.verbose = verbose
+
+    return url
+
+
 def _find_in_ls(ls_return, target):
     """Parse the output of a system 'ls', searching for a target file
 
@@ -355,7 +371,6 @@ class RemoteFunction():
             # if the results file was modified after the current run file
             # there is likely a run still in progress, so return false
             if res_mtime < run_mtime:
-
                 if verbose:
                     print('No (Outdated resultsfile)')
                 return False  # there's a file, but from before this run
@@ -799,20 +814,14 @@ class RemoteRunner(Runner, RemoteScript):
 
         # get verbose from kwargs, default True
         self.verbose = kwargs.get('verbose', True)
+        url = _ensure_url(url, self.verbose)
 
-        if not isinstance(url, URL):
-            # now require a URL handler for remote operations
-            # create one if needed
-            if self.verbose:
-                print('creating url instance from', url)
-            url = URL.from_string(url, verbose=self.verbose)
         if rsync == '':  # update rsync based on verbosity if not specified
             if self.verbose:
                 rsync = '-auv'
             else:
                 rsync = '-auq'
         url.rsync_flags = rsync
-        url.verbose = self.verbose
         self.url = url
 
         if function is None:  # function is always AiidaCalculator for aiida
@@ -889,9 +898,11 @@ class RemoteRunner(Runner, RemoteScript):
     def process_run(self, files):
         # allow passing of anyfile option, default to False
         anyfile = self.run_options.get('anyfile', True)
+        # if force, disable skip
+        force = self.run_options.get('force', False)
         if self.protocol == 'aiida':
             return self.remote_function.process_run(**self.local_options)
-        if self.run_options['skip'] and self.url.local:
+        if self.run_options['skip'] and not force and self.url.local:
             if self.is_finished(remotely=False,
                                 anyfile=anyfile,
                                 verbose=False):
@@ -901,7 +912,7 @@ class RemoteRunner(Runner, RemoteScript):
                 self.url.cmd(f'touch {rfile}')
                 return {'status': 'finished_locally'}
         self.send_files(files)
-        if self.run_options['skip']:
+        if self.run_options['skip'] and not force:
             if self.is_finished(anyfile=anyfile, verbose=False):
                 self.status = 'finished_remotely'
                 rfile = self.remote_directory + '/' + self.resultfile
@@ -952,6 +963,8 @@ class RemoteDataset(Dataset):
                          **kwargs)
         self.database = RunsDatabase(database_file)
         self.protocol = kwargs.get('protocol', None)
+        self.verbose = kwargs.get('verbose', True)
+        self.url = _ensure_url(kwargs.get('url', None), self.verbose)
         # self.database_file = database_file
         # self.database = self._construct_database(self.database_file)
 
@@ -1035,18 +1048,15 @@ class RemoteDataset(Dataset):
             local_dir = remote_runner.get_global_option('local_dir')
             self.url.ensure_dir(local_dir)
             remote_dir = get_info_from_runner(irun, 'remote_dir')
-            fs = remote_runner.setup(dest=remote_dir, src=local_dir)
-            for srcdest, files in fs.items():
-                for f in files:
-                    files_to_send.setdefault(srcdest, []).append(f)
-        # then send the data, by only employing the first runner
-        # and mark them as sent.
+            if remote_dir not in files_to_send:
+                files_to_send[remote_dir] = []
+            files_to_send[remote_dir].extend(remote_runner.setup(
+                dest=remote_dir, src=local_dir))
+        # then send the data and mark them as sent.
+        for remote, files in files_to_send.items():
+            self.url.rsync(files, local_dir, remote)
         for irun, calc in enumerate(self.calculators):
-            remote_runner = self.calculators[irun]['calc']
-            # never if aiida run (aiida handles this), just mark as sent
-            if irun > 0 or remote_runner.protocol == 'aiida':
-                remote_runner.files_sent(True)
-            remote_runner.send_files(files_to_send)
+            self.calculators[irun]['calc'].files_sent(True)
         self.selection = selection
         return {}
 

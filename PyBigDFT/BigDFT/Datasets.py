@@ -261,7 +261,8 @@ class Dataset(Runner):
         # TODO(lbeal) ensure that forcing anyfile=True here is safe
         if len(selection_to_run) > 0:
             self._run_the_calculations(selection=selection_to_run,
-                                       extra_run_args=dict(anyfile=True))
+                                       extra_run_args=dict(anyfile=True,
+                                                           force=False))
         data = []
         for irun in fetch_indices:
             r = self.results[irun]
