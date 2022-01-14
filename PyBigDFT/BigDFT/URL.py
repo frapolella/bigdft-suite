@@ -537,7 +537,7 @@ class URL:
             if root == '/':
                 if verbose:
                     print('\tpermission denied, trying again in user folders')
-                return self._file_create_validation(f'/home/{self.user}/',
+                return self._file_create_validation(f'{os.environ["HOME"]}/',
                                                     local=local,
                                                     verbose=verbose)
             else:
