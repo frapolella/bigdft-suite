@@ -467,11 +467,22 @@ class URL:
             return False
 
         # test rsync for the created folder
-        self.cmd(f'cat > {remote_fld}/test.txt')
-        self.rsync(['test.txt'], local_fld, remote_fld, push=False)
-        self.ls(local_fld, local=True)
+        if local_verbose:
+            print('checking that we can send files')
+        local_test_file = 'test_local.txt'
+        self.cmd(f'cat > {remote_fld}/{local_test_file}', local=True)
+        self.rsync([local_test_file], local_fld, remote_fld)
+        self.ls(remote_fld)
+        success_l = local_test_file in self.ls(f'{local_fld}', local=True)
 
-        success = 'test.txt' in self.ls(f'{local_fld}', local=True)
+        if local_verbose:
+            print('checking that we can receive files')
+        remote_test_file = 'test_remote.txt'
+        self.cmd(f'cat > {remote_fld}/{remote_test_file}')
+        self.rsync([remote_test_file], local_fld, remote_fld, push=False)
+        self.ls(local_fld, local=True)
+        success_r = remote_test_file in self.ls(f'{local_fld}', local=True)
+
         if local_verbose:
             print(f'\tremoving folders: '
                   f'\n\tRemote: {remote_fld}, '
@@ -481,7 +492,7 @@ class URL:
 
         self.verbose = old_verbose
 
-        if success:
+        if success_l and success_r:
             return True
         return False
 
