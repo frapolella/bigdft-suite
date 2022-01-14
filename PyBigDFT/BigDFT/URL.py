@@ -1,3 +1,4 @@
+import random
 import subprocess
 import os
 
@@ -102,11 +103,13 @@ class URL:
             port to connect to for ssh tunnels
     """
 
+    _tunnel_port_range = (1000, 10000)
+
     def __init__(self,
                  user: str = None,
                  host: str = None,
                  port: int = None,
-                 rsync: str = 'auv',
+                 rsync: str = None,
                  verbose: bool = False):
 
         # connection details
@@ -116,7 +119,10 @@ class URL:
 
         self._validation = {}
 
+        if rsync is None:
+            rsync = 'auv'
         self._rsync_flags = Flags(rsync)
+
         self._verbose = verbose
 
     def __repr__(self):
@@ -127,8 +133,23 @@ class URL:
         return f'URL(user={self.user}, host={self.host})'
 
     @classmethod
-    def from_string(cls, string, verbose=False):
-        """create a connection from a 'user@hostname' string"""
+    def from_string(cls,
+                    string: str,
+                    rsync: str = None,
+                    verbose: bool = False):
+        """create a connection from a 'user@hostname' string
+
+        Arguments:
+            string (str):
+                a user@hostname string to create a connection from
+            rsync (str, optional):
+                initial flags for rsync
+            verbose (bool, optional):
+                sets verbosity for connection actions
+
+        Returns:
+            URL
+        """
 
         if string is None:
             return cls(verbose=verbose)
@@ -137,6 +158,75 @@ class URL:
         host = string.split('@')[1]
 
         return cls(user=user, host=host, verbose=verbose)
+
+    @classmethod
+    def from_tunnel(cls,
+                    user: str,
+                    host: str,
+                    port: int = None,
+                    endpoint: str = None,
+                    rsync: str = None,
+                    background: bool = False):
+        """
+        Create a URL instance based on an ssh tunnel, giving the needed command
+
+        Guides the user through tunnel creation
+
+        Arguments:
+            user (str):
+                username for remote host. Optional if already defined
+            host (str):
+                hostname to connect to. Optional if already defined
+            port (int):
+                local port to connect to. Will be assigned if not provided
+            endpoint (str):
+                specify a local tunnel endpoint. Defaults to 127.0.0.10
+            rsync (str):
+                rsync flags to be given to URL, if needed
+            background (bool, optional):
+                whether the process should be placed in the background
+                WARNING: The process _really should_ be killed when not needed
+
+        Returns:
+            URL
+        """
+
+        if user is None:
+            raise ValueError('Please provide a username')
+
+        if host is None:
+            raise ValueError('Please provide a hostname')
+
+        if port is None:
+            # port = random.randint(*URL._tunnel_port_range)
+            port = 1800
+
+        if endpoint is None:
+            endpoint = '127.0.0.10'
+
+        bg = 'f' if background else ''
+
+        tunnelstring = f'ssh {user}@{host} -L ' \
+                       f'{endpoint}:{port}:{host}:22 -{bg}N'
+
+        inputmsg = f"""Use the following command to create the tunnel:
+        \n{tunnelstring}\n
+        \nThen attempt the following command (in a separate terminal if needed)
+        \nssh -p {port} {endpoint} "ls"\n
+        \ncontinue (y/n)? """
+
+        cont = ''
+        timeout = 10
+        count = 0
+        while cont.lower() != 'y':
+            count += 1
+            if count > timeout:
+                raise Exception('tunnel creation failed')
+            cont = input(inputmsg)
+            if cont == 'n':
+                raise Exception('tunnel creation exited')
+
+        return cls(user, endpoint, port, rsync)
 
     @property
     def user(self):
@@ -209,7 +299,7 @@ class URL:
         ret.append(f'{self.host}')
         return ''.join(ret)
 
-    def cmd(self, cmd, asynchronous=False, local=None):
+    def cmd(self, cmd, asynchronous=False, local=None, verbose=None):
         """execute a command on the remote
 
         Arguments:
@@ -219,11 +309,16 @@ class URL:
                 do not wait for stdout if async
             local (bool):
                 force local or remote execution
+            verbose (bool):
+                verbosity override for this execution
 
         Returns:
             (str):
                 stdout if not async, None otherwise
         """
+        if verbose is None:
+            verbose = self.verbose
+
         # ensure the command is being executed where we need
         if local is not None:
             if not local and 'rsync' not in cmd:
@@ -232,7 +327,7 @@ class URL:
         elif not self.local and 'rsync' not in cmd:
             cmd = f'{self.ssh} "{cmd}"'
 
-        if self._verbose:
+        if verbose:
             print('executing command: ' + repr(cmd))
         sub = subprocess.Popen(cmd, stdout=subprocess.PIPE,
                                shell=True, text=True)
@@ -240,7 +335,7 @@ class URL:
             ret, err = sub.communicate()
             if err is not None:
                 warn(str(err), UserWarning)
-            if self.verbose:
+            if verbose:
                 print('return: ' + ret)
             return str(ret)
         else:
@@ -326,7 +421,7 @@ class URL:
         else:
             self.cmd(f'mkdir -p {dir}')
 
-    def test_connection(self, root='/'):
+    def test_connection(self, root='/', verbose=None):
         """
         Check the connection by testing that we can create directories
         on the remote and send/receive files
@@ -334,9 +429,13 @@ class URL:
         Arguments:
             root (str):
                 target root folder
+            verbose (bool):
+                verbosity for this test
         """
+        if verbose is None:
+            verbose = self.verbose
         root = os.path.abspath(root)
-        if self.verbose:
+        if verbose:
             print(f'testing connection at {root}')
 
         # directory access
@@ -355,14 +454,14 @@ class URL:
         else:
             fld = test_folder
 
-        self.cmd(f'mkdir -p {root}{fld}')
+        self.cmd(f'mkdir -p {root}{fld}', verbose=verbose)
 
         folder_created = test_folder in self.ls(root)
         print('success?', folder_created)
         if folder_created:
-            self.cmd(f'rmdir {root}{fld}')
+            self.cmd(f'rmdir {root}{fld}', verbose=verbose)
         elif root == '/':
-            return self.test_connection(f'/home/{self.user}/')
+            return self.test_connection(f'/home/{self.user}/', verbose=verbose)
 
         if folder_created and root == '/':
             self._validation['remote_permissions'] = 'root'

@@ -15,7 +15,17 @@ from BigDFT.URL import URL
 
 
 def _ensure_url(url, verbose=False):
-    """make sure the URL is an actual class"""
+    """make sure the URL is an actual class
+
+    Arguments:
+        url (str, URL):
+            url to be enforced to BigDFT.URL
+
+    Returns:
+        URL
+    """
+    if url is None:
+        return URL()
 
     if not isinstance(url, URL):
         # now require a URL handler for remote operations
