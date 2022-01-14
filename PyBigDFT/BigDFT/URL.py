@@ -502,7 +502,8 @@ class URL:
             if verbose:
                 print(f'{test_folder} already exists ({i}/{timeout})')
             test_folder = 'URL_connection_test_' + str(i)
-        print(f'creating test folder {root}{test_folder}')
+        if verbose:
+            print(f'creating test folder {root}{test_folder}')
 
         # if we're not running in root, need folder break
         # this / will mess with checks, however, so need a new variable
