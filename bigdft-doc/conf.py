@@ -38,15 +38,13 @@ extensions = ['sphinx.ext.autodoc',
 			  'sphinx.ext.doctest',
 			  'sphinx.ext.intersphinx',
 			  'sphinx.ext.todo',
-			  'sphinx.ext.coverage',
 			  'sphinx.ext.mathjax',
 			  'sphinx.ext.ifconfig',
 			  'sphinx.ext.viewcode',
 			  'sphinx.ext.githubpages',
 			  'sphinxcontrib.programoutput',
 			  'sphinxfortran.fortran_domain',
-			  'nbsphinx',
-			  'sphinx.ext.coverage']
+			  'nbsphinx']
 
 # Add any paths that contain templates here, relative to this directory.
 # templates_path = ['sphinxdoctemplates']
@@ -219,6 +217,8 @@ if on_rtd:
 else:
 	#build help pages from template
 	# try to run the build for the various subprojects
+	# apidoc command
+	# sphinx-apidoc -o ./PyBigDFT/source ./PyBigDFT -fe
 	import sphinxprebuild as spb
 	spb.project_builder('futile', builddir, 'doc', '..').build()
 	spb.project_builder('PyBigDFT', builddir, sourcepath='..', extraargs='-a -E').build()
