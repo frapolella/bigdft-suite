@@ -468,6 +468,7 @@ class URL:
 
         # test rsync for the created folder
         if local_verbose:
+            print('\n' + '#'*24)
             print('checking that we can send files')
         local_test_file = 'test_local.txt'
         self.cmd(f'cat > {remote_fld}/{local_test_file}', local=True)
@@ -476,6 +477,7 @@ class URL:
         success_l = local_test_file in self.ls(f'{local_fld}', local=True)
 
         if local_verbose:
+            print('\n' + '#'*24)
             print('checking that we can receive files')
         remote_test_file = 'test_remote.txt'
         self.cmd(f'cat > {remote_fld}/{remote_test_file}')
@@ -484,9 +486,11 @@ class URL:
         success_r = remote_test_file in self.ls(f'{local_fld}', local=True)
 
         if local_verbose:
+            print('\n' + '#'*24)
+            print('cleaning up...')
             print(f'\tremoving folders: '
-                  f'\n\tRemote: {remote_fld}, '
-                  f'\n\tLocal: {local_fld}')
+                  f'\n\tremote: {remote_fld}, '
+                  f'\n\tlocal: {local_fld}')
         self.cmd(f'rm -r {remote_fld}')
         self.cmd(f'rm -r {local_fld}', local=True)
 
