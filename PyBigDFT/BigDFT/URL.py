@@ -1,4 +1,3 @@
-import random
 import subprocess
 import os
 
@@ -21,7 +20,7 @@ class Flags:
         self._prefix = ''
         if prefix is None:
             if '-' in initial_flags:
-                self.prefix = '-'*initial_flags.count('-')
+                self.prefix = '-' * initial_flags.count('-')
             else:
                 self.prefix = '-'
         else:
@@ -341,18 +340,21 @@ class URL:
         else:
             return None
 
-    def ls(self, target=''):
+    def ls(self, target='', local=False):
         """perform ls command on target
 
         Arguments:
             target (str):
                 target entity (folder or file)
+            local (bool):
+                force local or remote search
 
         Returns:
             list:
                 newline split result
         """
-        return [f for f in self.cmd(f'ls {target}').split('\n') if f != '']
+        return [f for f in
+                self.cmd(f'ls {target}', local=local).split('\n') if f != '']
 
     def rsync(self, files, origin, target=None, push=True):
         """create rsync "link" between origin and target, pull or push files
@@ -392,7 +394,7 @@ class URL:
         if self.verbose:
             print('sending', files)
             print(f'from {str} to {end}')
-        if not_local or push:
+        if not_local or push or len(files) == 1:
             for file in files:
                 cmd.append(str + '/' + file)
         else:
@@ -421,31 +423,86 @@ class URL:
         else:
             self.cmd(f'mkdir -p {dir}')
 
-    def test_connection(self, root='/', verbose=None):
+    def test_connection(self, verbose=None):
         """
         Check the connection by testing that we can create directories
-        on the remote and send/receive files
+        on local, remote and send/receive files
+
+        check file creation permissions for remote and local
+        then test that we can create files and rsync them
 
         Arguments:
-            root (str):
-                target root folder
             verbose (bool):
                 verbosity for this test
-        """
-        if verbose is None:
-            verbose = self.verbose
-        root = os.path.abspath(root)
-        if verbose:
-            print(f'testing connection at {root}')
 
+        Returns:
+            (bool):
+                True if test was successful
+        """
+        # override verbosity for these tests
+        # (they can produce a lot of output)
+        old_verbose = self.verbose
+        local_verbose = True
+        if verbose is None:
+            # minimal verbosity, but not off
+            self.verbose = False
+        elif verbose:
+            # fully on
+            self.verbose = True
+        elif not verbose:
+            # fully off
+            self.verbose = False
+            local_verbose = False
+
+        if local_verbose:
+            print('#'*24)
+            print('checking remote permissions')
+        remote_fld = self._file_create_validation('/', False, local_verbose)
+        if local_verbose:
+            print('\n'+'#'*24)
+            print('checking local permissions')
+        local_fld = self._file_create_validation('/', True, local_verbose)
+
+        if remote_fld == '' or local_fld == '':
+            return False
+
+        # test rsync for the created folder
+        self.cmd(f'cat > {remote_fld}/test.txt')
+        self.rsync(['test.txt'], local_fld, remote_fld, push=False)
+        self.ls(local_fld, local=True)
+
+        success = 'test.txt' in self.ls(f'{local_fld}', local=True)
+        if local_verbose:
+            print(f'\tremoving folders: '
+                  f'\n\tRemote: {remote_fld}, '
+                  f'\n\tLocal: {local_fld}')
+        self.cmd(f'rm -r {remote_fld}')
+        self.cmd(f'rm -r {local_fld}', local=True)
+
+        self.verbose = old_verbose
+
+        if success:
+            return True
+        return False
+
+    def _file_create_validation(self, root, local, verbose):
+        # permission that we're updating
+        permission = 'local_permissions' if local else 'remote_permissions'
         # directory access
-        prior = self.ls(root)
+        prior = self.ls(root, local=local)
         # generate a folder name that doesn't already exist
         test_folder = 'URL_connection_test'
         i = 0
+        timeout = 10
         while test_folder in prior:
-            test_folder = 'URL_connection_test_' + str(i)
+            if i > timeout:
+                raise ValueError('could not create folder, '
+                                 f'try cleaning out {root}')
             i += 1
+            if verbose:
+                print(f'{test_folder} already exists ({i}/{timeout})')
+            test_folder = 'URL_connection_test_' + str(i)
+        print(f'creating test folder {root}{test_folder}')
 
         # if we're not running in root, need folder break
         # this / will mess with checks, however, so need a new variable
@@ -453,22 +510,29 @@ class URL:
             fld = '/' + test_folder
         else:
             fld = test_folder
+        self.cmd(f'mkdir -p {root}{fld}', local=local)
 
-        self.cmd(f'mkdir -p {root}{fld}', verbose=verbose)
+        if verbose:
+            print(f'looking for {test_folder} in {root}')
+        folder_created = test_folder in self.ls(root, local=local)
 
-        folder_created = test_folder in self.ls(root)
-        print('success?', folder_created)
-        if folder_created:
-            self.cmd(f'rmdir {root}{fld}', verbose=verbose)
-        elif root == '/':
-            return self.test_connection(f'/home/{self.user}/', verbose=verbose)
-
-        if folder_created and root == '/':
-            self._validation['remote_permissions'] = 'root'
-        elif folder_created:
-            self._validation['remote_permissions'] = 'user'
-
-        return self._validation
+        # if folder not created in root, can we redirect to user folders?
+        if not folder_created:
+            if root == '/':
+                if verbose:
+                    print('\tpermission denied, trying again in user folders')
+                return self._file_create_validation(f'/home/{self.user}/',
+                                                    local=local,
+                                                    verbose=verbose)
+            else:
+                if self.verbose:
+                    print('\tfailure, returning empty string')
+                self._validation[permission] = ''
+                return ''
+        if self.verbose:
+            print(f'success! returning {root}{fld}')
+        self._validation[permission] = 'root' if root == '/' else 'user'
+        return f'{root}{fld}'
 
 
 if __name__ == '__main__':
