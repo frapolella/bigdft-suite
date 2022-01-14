@@ -111,7 +111,7 @@ def _sync_forward(files, rsync, local, url, verbose):
     from os.path import join
     rsync = _ensure_rsync(rsync)
     for (srcdir, destdir), file_list in files.items():
-        allfiles_src = ' '.join([join(srcdir, f) for f in file_list])
+        allfiles_src = ' '.join(set([join(srcdir, f) for f in file_list]))
         if local:
             _system(rsync + ' ' + allfiles_src + " " + destdir,
                     verbose=verbose)
@@ -126,11 +126,11 @@ def _sync_backward(files, rsync, local, url, verbose):
     rsync = _ensure_rsync(rsync)
     for (srcdir, destdir), file_list in files.items():
         if local:
-            allfiles_src = ' '.join([join(srcdir, f) for f in file_list])
+            allfiles_src = ' '.join(set([join(srcdir, f) for f in file_list]))
             _system(rsync + ' ' + allfiles_src + " " + destdir,
                     verbose=verbose)
         else:
-            basenames = ','.join(file_list)
+            basenames = ','.join(set(file_list))
             # TODO(lbeal) there's something deeper going on here, look into it
             # files_to_receive is being triplicated and the missing '/' is
             # strange. Probably treating the symptom, rather than the illness.
@@ -1014,7 +1014,8 @@ class RemoteRunner(Runner, RemoteScript):
                 self.status = 'finished_locally'
                 # touch the files to prevent infinite is_finished() loops
                 rfile = self.local_directory + '/' + self.resultfile
-                _system(f'touch {rfile}')
+                _system(f'touch {rfile}',
+                        verbose=self.verbose)
                 return {'status': 'finished_locally'}
         self.send_files(files, **self._get_opts(['url', 'rsync']))
         ssh = self.run_options['ssh']
@@ -1022,7 +1023,8 @@ class RemoteRunner(Runner, RemoteScript):
             if self.is_finished(ssh=ssh, anyfile=anyfile, verbose=False):
                 self.status = 'finished_remotely'
                 rfile = self.remote_directory + '/' + self.resultfile
-                _system(f'{self.ssh} {self.url} touch {rfile}')
+                _system(f'{self.ssh} {self.url} touch {rfile}',
+                        verbose=self.verbose)
                 return {'status': 'finished_remotely'}
         command = self.call(ssh=ssh)
         asynchronous = False
@@ -1037,7 +1039,8 @@ class RemoteRunner(Runner, RemoteScript):
             return self.remote_function._result
         if self.run_options['asynchronous']:
             if status == 'finished_locally':
-                print('Data are retrieved from local directory')
+                if self.verbose:
+                    print('Data are retrieved from local directory')
                 return self.fetch_result(remotely=False)
             elif status == 'finished_remotely':
                 return self.fetch_result(remotely=True)
