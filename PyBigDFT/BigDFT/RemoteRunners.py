@@ -821,7 +821,6 @@ class RemoteRunner(Runner, RemoteScript):
                  protocol='JSON', extra_encoder_functions=[],
                  required_files=[], output_files=[], **kwargs):
         self.protocol = protocol.lower()  # remove case sensitivity
-
         # get verbose from kwargs, default True
         self.verbose = kwargs.get('verbose', True)
         url = _ensure_url(url, self.verbose)
@@ -941,7 +940,8 @@ class RemoteRunner(Runner, RemoteScript):
             return self.remote_function._result
         if self.run_options['asynchronous']:
             if status == 'finished_locally':
-                print('Data are retrieved from local directory')
+                if self.verbose:
+                    print('Data are retrieved from local directory')
                 return self.fetch_result(remotely=False)
             elif status == 'finished_remotely':
                 return self.fetch_result(remotely=True)

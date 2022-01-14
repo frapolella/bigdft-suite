@@ -333,7 +333,7 @@ class Dataset(Runner):
         return T.TimeData(*time_files)
 
     def wait(self):
-        """skip"""
+        """!skip"""
         from IPython.display import display, clear_output
         from aiida.orm import load_node
         running = len(self.results)
