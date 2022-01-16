@@ -168,7 +168,7 @@ class Dataset(Runner):
         self._run_the_calculations()
         return {}
 
-    def _run_the_calculations(self, selection=None):
+    def _run_the_calculations(self, selection=None, extra_run_args=None):
         from copy import deepcopy
         for c in self.calculators:
             calc = c['calc']
@@ -187,6 +187,8 @@ class Dataset(Runner):
                 else:
                     tmp_inp = deepcopy(inp)
                     tmp_inp.update(local_inp)
+                if extra_run_args is not None:
+                    tmp_inp.update(extra_run_args)
                 self.results[r] = calc.run(name=name, **tmp_inp)
 
     def set_postprocessing_function(self, func):
@@ -256,10 +258,11 @@ class Dataset(Runner):
                 if run_if_not_present and irun not in self.results:
                     selection_to_run.append(irun)
                 fetch_indices.append(irun)
-
+        # TODO(lbeal) ensure that forcing anyfile=True here is safe
         if len(selection_to_run) > 0:
-            self._run_the_calculations(selection=selection_to_run)
-
+            self._run_the_calculations(selection=selection_to_run,
+                                       extra_run_args=dict(anyfile=True,
+                                                           force=False))
         data = []
         for irun in fetch_indices:
             r = self.results[irun]
