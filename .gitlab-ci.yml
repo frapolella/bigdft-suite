@@ -254,7 +254,7 @@ client-build:
     - mkdir tmp_client
     - cd tmp_client/
     - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc build biopython
-    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc build bigdft-client --condition=+ase,+dill
+    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc --conditions=+ase,+dill build bigdft-client 
     - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only bigdft-client
   artifacts:
     expire_in: 2 hour
