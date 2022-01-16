@@ -160,7 +160,9 @@ bigdft-linear-multipoles:
   before_script:
     - *test_environment_variables
     - source tmp_client/install/bin/bigdftvars.sh # employs the PyBigDFT of the client
+    - find / -iname "libifport*
   script:
+    - python3 -m pip install scipy
     - cd tmp/bigdft/tests/DFT/linear
     - CHECK_MODE=custom make check checkonly_that="multipoles H2Omultipoles"
   artifacts:
@@ -254,7 +256,7 @@ client-build:
     - mkdir tmp_client
     - cd tmp_client/
     - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc build biopython
-    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc --conditions=+ase,+dill build bigdft-client 
+    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc --conditions=+ase,+dill build bigdft-client
     - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only bigdft-client
   artifacts:
     expire_in: 2 hour
