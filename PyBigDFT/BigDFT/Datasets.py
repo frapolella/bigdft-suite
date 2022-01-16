@@ -330,6 +330,7 @@ class Dataset(Runner):
         return T.TimeData(*time_files)
 
     def wait(self):
+        """skip"""
         from IPython.display import display, clear_output
         from aiida.orm import load_node
         running = len(self.results)
@@ -348,6 +349,13 @@ class Dataset(Runner):
             display(str(running)+" processes still running")
 
     def get_logfiles(self):
+        """
+        Attempt to obtain the logfiles for completed runs
+
+        Returns:
+            dict:
+                {runname: Logfile}
+        """
         logfiles = {}
         for c in self.results:
             try:

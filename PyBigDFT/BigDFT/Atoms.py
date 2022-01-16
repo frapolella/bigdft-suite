@@ -319,6 +319,13 @@ class Atom(MutableMapping):
 
     @property
     def sym(self):
+        """
+        Return the symbol for this atom
+
+        Returns:
+            (str):
+                the symbol for this atom
+        """
         sym = _GetSymbol(self.store)
         if sym == 'r':
             sym = self.store['sym']

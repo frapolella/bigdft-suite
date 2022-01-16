@@ -39,9 +39,19 @@ def _bind_closure(f, **kwargs):
 
 
 def _system(cmd, asynchronous=False, verbose=True):
+    """Excecute a command on the system, printing stdout
+
+    Args:
+        cmd (str):
+            Command to be executed
+
+        asynchronous (bool):
+            Whether this command is to be executed asynchronously.
+            Main effect is that async commands will not print stdout
+    Returns:
+        None
+    """
     # from os import system
-    # if VERBOSE:
-    #     print(cmd)
     # system(cmd)
     import subprocess
     from warnings import warn
@@ -82,6 +92,7 @@ def _ensure_rsync(rsync):
 
 
 def _ensure_dir(run_dir, ssh=None):
+    """ensure a directory exists by attempting to create it"""
     from os import mkdir
     if ssh is None:
         # Ensure locally
@@ -95,6 +106,7 @@ def _ensure_dir(run_dir, ssh=None):
 
 
 def _sync_forward(files, rsync, local, url, verbose):
+    """send files 'forward' to the remote directory for running"""
     from os.path import join
     rsync = _ensure_rsync(rsync)
     for (srcdir, destdir), file_list in files.items():
@@ -108,6 +120,7 @@ def _sync_forward(files, rsync, local, url, verbose):
 
 
 def _sync_backward(files, rsync, local, url, verbose):
+    """pull files 'backward' from remote directory for postprocessing"""
     from os.path import join
     rsync = _ensure_rsync(rsync)
     for (srcdir, destdir), file_list in files.items():
