@@ -1559,8 +1559,8 @@ contains
 
     call f_release_routine()
 
-    !end of wavefunction minimisation
-    call timing(bigdft_mpi%mpi_comm,'LAST','PR')
+    !end of wavefunction minimisation (for CUBIC only)
+    if (inputpsi .hasattr. 'CUBIC') call timing(bigdft_mpi%mpi_comm,'LAST','PR')
     call dict_init(dict_timing_info)
     if (DoLastRunThings) call f_malloc_dump_status(dict_summary=dict_timing_info)
     call mpi_environment_dict(bigdft_mpi,dict_timing_info)
