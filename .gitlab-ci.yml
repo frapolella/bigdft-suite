@@ -159,9 +159,21 @@ bigdft-linear-multipoles:
   stage: check
   before_script:
     - *test_environment_variables
+    - source tmp_client/install/bin/bigdftvars.sh # employs the PyBigDFT of the client
   script:
     - cd tmp/bigdft/tests/DFT/linear
     - CHECK_MODE=custom make check checkonly_that="multipoles H2Omultipoles"
+  artifacts:
+    when: always
+    paths:
+      - tmp/bigdft/tests/DFT/linear
+
+ntpoly-check:
+  stage: check
+  script:
+    - cd tmp/bigdft/tests/DFT/linear
+# LD_LIBRARY_PATH is for libbabel.so
+    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp/install/lib CHECK_MODE=custom make check checkonly_that="bigpoly"
   artifacts:
     when: always
     paths:
@@ -232,32 +244,21 @@ pages:
     paths:
       - public
 
-ntpoly-build:
-  #image: $SDK_DOCKER_IMAGE
+client-build:
   stage: build
   script:
     - export DEBIAN_FRONTEND=noninteractive
     - apt update && apt -y install autoconf autotools-dev automake git build-essential libblas-dev liblapack-dev curl wget gfortran libyaml-dev python3-numpy python3-yaml libopenmpi-dev python3-setuptools python3-pytest python3-pip cython3 pkg-config nvidia-cuda-toolkit ocl-icd-opencl-dev debhelper fakeroot cmake
     - export JHBUILD_RUN_AS_ROOT="please do it"
-    - python3 ./Installer.py -y autogen
-    - mkdir tmp_nt
-    - cd tmp_nt/
-    - python3 ../Installer.py -y -f ../rcfiles/jhbuildrc build -antpoly
-    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only bigdft-suite
+    - python3 ./Installer.py -y autogen atlab
+    - mkdir tmp_client
+    - cd tmp_client/
+    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc build biopython
+    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc build bigdft-client --condition=+ase,+dill
+    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only bigdft-client
   artifacts:
     expire_in: 2 hour
     paths:
-      - tmp_nt/install
-      - tmp_nt/ntpoly
-      - tmp_nt/bigdft
-
-ntpoly-check:
-  stage: check
-  script:
-    - cd tmp_nt/bigdft/tests/DFT/linear
-# LD_LIBRARY_PATH is for libbabel.so
-    - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp_nt/install/lib CHECK_MODE=custom make check checkonly_that="bigpoly"
-  artifacts:
-    when: always
-    paths:
-      - tmp_nt/bigdft/tests/DFT/linear
+      - tmp_client/install
+      - tmp_client/futile
+      - tmp_client/PyBigDFT
