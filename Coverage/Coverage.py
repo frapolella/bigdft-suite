@@ -317,7 +317,7 @@ class CoverageHandler:
         self._autodoc = True
         appname = f'{self._current_section}.{name}'
         docobj = self._object_hook(appname, callsource='autodoc_skip')
-        print(f'autodoc_skip_member call for {appname}. skip?: {docobj.skip_documentation}')
+        # print(f'autodoc_skip_member call for {appname}. skip?: {docobj.skip_documentation}')
         return docobj.skip_documentation
 
     def _object_hook(self, fullname, callsource = None):
