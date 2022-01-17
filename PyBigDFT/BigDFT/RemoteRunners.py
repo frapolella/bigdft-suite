@@ -396,6 +396,10 @@ class RemoteFunction():
         return True  # file, and we care about any run
 
     def receive_files(self, files):
+        """
+        Fetch files back from the run directory as needed.
+        Mark them as received once done.
+        """
         if hasattr(self, 'files_have_been_received') and \
                 self.files_have_been_received:
             pass
@@ -506,6 +510,7 @@ class RemoteDillFunction(RemoteFunction):
         return res
 
     def append_function(self, extra_function):
+        """!skip"""
         raise NotImplementedError('Cannot append a function.' +
                                   ' Use a RemoteScript to concatenate')
 
@@ -645,6 +650,7 @@ class RemoteJSONFunction(RemoteFunction):
         return res
 
     def append_function(self, extra_function):
+        """!skip"""
         raise NotImplementedError('Cannot append a function.' +
                                   ' Use a RemoteScript to concatenate')
 
@@ -892,6 +898,7 @@ class RemoteRunner(Runner, RemoteScript):
         return args
 
     def pre_processing(self):
+        """Ensure protected arguments, and gather the files to send."""
         reargs = self._check_protected_arguments(self.run_options['arguments'])
         self.remote_function.arguments = reargs
         if hasattr(self, 'files_to_send'):
@@ -905,6 +912,11 @@ class RemoteRunner(Runner, RemoteScript):
         return {key: self.run_options[key] for key in opts}
 
     def process_run(self, files):
+        """
+        Run the calculations.
+
+        Most skip/force/async logic is evaluated here.
+        """
         # allow passing of anyfile option, default to False
         anyfile = self.run_options.get('anyfile', True)
         # if force, disable skip
@@ -936,6 +948,7 @@ class RemoteRunner(Runner, RemoteScript):
         return {'status': 'submitted'}
 
     def post_processing(self, files, status):
+        """Fetch the results for finished runs if async. All runs if not."""
         if self.protocol == 'aiida':
             return self.remote_function._result
         if self.run_options['asynchronous']:
@@ -1027,6 +1040,12 @@ class RemoteDataset(Dataset):
         self.calculators[-1]['calc'] = remote_script
 
     def pre_processing(self):
+        """
+        Setup datasets prior to run. Gather and send data to the runners
+
+        For each appended runner: Register them within the database,
+        collect the files to be sent then send the files to the run directory
+        """
         from warnings import warn
 
         def get_info_from_runner(irun, info):

@@ -5,14 +5,14 @@ from warnings import warn
 
 
 class URL:
-    """container to store the connection info for a Remote run
+    """Container to store the connection info for a Remote run
 
     Arguments:
         user (str):
             username for the remote system
         host (str):
             host address of the remote system
-        port (int/str):
+        port (int, str):
             port to connect to for ssh tunnels
     """
 
@@ -50,18 +50,18 @@ class URL:
                     string: str,
                     rsync: str = None,
                     verbose: bool = False):
-        """create a connection from a 'user@hostname' string
+        """Create a connection from a `user@hostname` string
 
         Arguments:
             string (str):
-                a user@hostname string to create a connection from
+                a `user@hostname` string to create a connection from
             rsync (str, optional):
                 initial flags for rsync
             verbose (bool, optional):
                 sets verbosity for connection actions
 
         Returns:
-            URL
+            BigDFT.URL
         """
 
         if string is None:
@@ -83,25 +83,29 @@ class URL:
         """
         Create a URL instance based on an ssh tunnel, giving the needed command
 
-        Guides the user through tunnel creation
+        Guides the user through tunnel creation, creating the command
+        corresponding to the desired connection details.
 
         Arguments:
             user (str):
-                username for remote host. Optional if already defined
+                username for remote host
             host (str):
-                hostname to connect to. Optional if already defined
+                hostname to connect to
             port (int):
-                local port to connect to. Will be assigned if not provided
+                local port to connect to. Defaults to 1800
             endpoint (str):
-                specify a local tunnel endpoint. Defaults to 127.0.0.10
+                local tunnel endpoint. Defaults to 127.0.0.10
             rsync (str):
                 rsync flags to be given to URL, if needed
             background (bool, optional):
-                whether the process should be placed in the background
-                WARNING: The process should be killed when not needed
+                place the process in the background
+
+                .. warning::
+
+                    The process should be killed when not needed
 
         Returns:
-            URL
+            BigDFT.URL
         """
 
         if user is None:
@@ -195,7 +199,7 @@ class URL:
 
     @property
     def rsync_flags(self):
-        """Returns the flags used during an rsync process"""
+        """Returns the flags used during rsync process"""
         return self._rsync_flags.flags
 
     @rsync_flags.setter
@@ -216,7 +220,7 @@ class URL:
 
     def cmd(self, cmd, asynchronous=False, local=None, verbose=None):
         """
-        Execute a command on the remote
+        Execute a command
 
         Arguments:
             cmd (str):
@@ -259,7 +263,7 @@ class URL:
 
     def ls(self, target='', local=False):
         """
-        Perform ls command on target
+        Perform `ls` command on target
 
         Arguments:
             target (str):
@@ -475,7 +479,7 @@ class Flags:
     """
     Basic but flexible handler for terminal command flags
 
-    Allowing for inplace modification
+    Allows for inplace modification:
 
     >>> f = Flags('abcdd')
     >>> f -= 'd'
