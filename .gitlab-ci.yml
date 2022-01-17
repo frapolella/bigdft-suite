@@ -163,7 +163,6 @@ bigdft-linear-multipoles:
   before_script:
     - *test_environment_variables
     - source tmp_client/install/bin/bigdftvars.sh # employs the PyBigDFT of the client
-    - find / -iname "libifport*"
   script:
     - python3 -m pip install scipy
     - cd tmp/bigdft/tests/DFT/linear
