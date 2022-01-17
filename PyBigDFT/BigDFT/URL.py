@@ -184,7 +184,7 @@ class URL:
                 rsync flags to be given to URL, if needed
             background (bool, optional):
                 whether the process should be placed in the background
-                WARNING: The process _really should_ be killed when not needed
+                WARNING: The process should be killed when not needed
 
         Returns:
             URL
@@ -229,67 +229,69 @@ class URL:
 
     @property
     def user(self):
-        """username attribute"""
+        """Returns the specified username"""
         return self._conn['user']
 
     @user.setter
     def user(self, user):
-        """set the username attribute"""
+        """Sets the username attribute"""
         self._conn['user'] = user
 
     @property
     def host(self):
-        """hostname attribute"""
+        """Returns the specified hostname"""
         return self._conn['host']
 
     @host.setter
     def host(self, host):
-        """set the hostname attribute"""
+        """Sets the hostname attribute"""
         self._conn['host'] = host
 
     @property
     def port(self):
-        """port to connect to for tunnels"""
+        """Returns the specified ssh tunnel port"""
         return self._conn['port']
 
     @port.setter
     def port(self, port):
-        """set the port attribute"""
+        """Sets the port attribute"""
         self._conn['port'] = port
 
     @property
     def verbose(self):
-        """attribute for the verbosity"""
+        """Returns the verbosity setting"""
         return self._verbose
 
     @verbose.setter
     def verbose(self, verbose):
-        """set the verbosity"""
+        """Sets the verbosity"""
         self._verbose = verbose is True
 
     @property
     def local(self):
-        """attribute dictating if this is a 'local' connection"""
+        """Returns True if this connection is local only"""
         # use the lack of a hostname to determine
         # as user and port can be either
         return self._conn['host'] is None
 
     @property
     def is_tunnel(self):
-        """attribute dictating if we intend to connect to an ssh tunnel"""
+        """Returns True if this connection uses an SSH tunnel"""
         return self._conn['port'] is not None
 
     @property
     def rsync_flags(self):
+        """Returns the flags used during an rsync process"""
         return self._rsync_flags.flags
 
     @rsync_flags.setter
     def rsync_flags(self, flags):
+        """Sets the flags for an rsync process"""
         self._rsync_flags.flags = flags
 
     @property
     def ssh(self):
-        """ssh command to used for this connection"""
+        """ssh command to be used for this connection"""
         ret = ['ssh ']
         if self.is_tunnel:
             ret.append(f'-p {self.port} ')
@@ -299,7 +301,8 @@ class URL:
         return ''.join(ret)
 
     def cmd(self, cmd, asynchronous=False, local=None, verbose=None):
-        """execute a command on the remote
+        """
+        Execute a command on the remote
 
         Arguments:
             cmd (str):
@@ -341,7 +344,8 @@ class URL:
             return None
 
     def ls(self, target='', local=False):
-        """perform ls command on target
+        """
+        Perform ls command on target
 
         Arguments:
             target (str):
@@ -357,7 +361,8 @@ class URL:
                 self.cmd(f'ls {target}', local=local).split('\n') if f != '']
 
     def rsync(self, files, origin, target=None, push=True):
-        """create rsync "link" between origin and target, pull or push files
+        """
+        Create rsync "link" between origin and target, pull or push files
 
         Arguments:
             files (list):
@@ -409,7 +414,8 @@ class URL:
         return self.cmd(cmd)
 
     def ensure_dir(self, dir):
-        """ensure a directory exists by attempting to create it
+        """
+        Ensure a directory exists by attempting to create it
 
         Arguments:
             dir (str):
