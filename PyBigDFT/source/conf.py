@@ -225,6 +225,10 @@ add_module_names = False
 # Example configuration for intersphinx: refer to the Python standard library.
 intersphinx_mapping = {'https://docs.python.org/3': None}
 
+autodoc_default_options = {
+    'member-order': 'bysource'
+}
+
 # from BigDFT import InputActions as A
 
 # information about the input actions that can be used and their documentation
@@ -246,7 +250,6 @@ intersphinx_mapping = {'https://docs.python.org/3': None}
 #
 #    MOCK_MODULES = ['yaml','gi.repository']
 #    sys.modules.update((mod_name, Mock()) for mod_name in MOCK_MODULES)
-
 
 def setup(app):
     # build coverage stats

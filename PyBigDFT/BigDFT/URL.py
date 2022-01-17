@@ -4,92 +4,6 @@ import os
 from warnings import warn
 
 
-class Flags:
-    """
-    Basic but flexible handler for terminal command flags
-
-    Arguments:
-        initial_flags (str):
-            initial base flags to be used and modified if needed
-        prefix (optional, str):
-            the non-argument prefix for these flags (-, --, etc.)
-    """
-
-    def __init__(self, initial_flags: str = '', prefix: str = None):
-
-        self._prefix = ''
-        if prefix is None:
-            if '-' in initial_flags:
-                self.prefix = '-' * initial_flags.count('-')
-            else:
-                self.prefix = '-'
-        else:
-            self.prefix = prefix
-
-        self.flags = initial_flags
-
-    def __repr__(self):
-        return f'Flags({self.flags})'
-
-    def __add__(self, other):
-        self._flags = self._flags + other.strip('-')
-
-    def __iadd__(self, other):
-        self.__add__(other)
-        return self
-
-    def __sub__(self, other):
-        """
-        Subtract unique flags in other once.
-
-        >>> f = Flags('aaa')
-        >>> f -= 'a'
-        >>> f.flags
-        >>> '-aa'
-        """
-        for char in ''.join(set(other)):
-            self._flags = self._flags.replace(char, '', 1)
-
-    def __isub__(self, other):
-        self.__sub__(other)
-        return self
-
-    @property
-    def flags(self):
-        """Returns the fully qualified flags as a string"""
-        if len(self._flags) == 0:
-            return ''
-        return self.prefix + self._flags
-
-    @flags.setter
-    def flags(self, inp):
-        """Set the flags to the new input
-
-        Arguments:
-            inp (str):
-                new flags to use (will overwrite old ones)
-        """
-
-        for char in set(self.prefix):
-            inp = inp.strip(char)
-        self._flags = inp
-
-    @property
-    def prefix(self):
-        """Returns the - prefix used for these flags"""
-        return self._prefix
-
-    @prefix.setter
-    def prefix(self, prefix):
-        """Sets the new - prefix level
-
-        Arguments:
-            prefix (str):
-                new prefix to preceed flags with
-        """
-        self._prefix = prefix
-
-
 class URL:
     """container to store the connection info for a Remote run
 
@@ -555,6 +469,92 @@ class URL:
             print(f'success! returning {root}{fld}')
         self._validation[permission] = 'root' if root == '/' else 'user'
         return f'{root}{fld}'
+
+
+class Flags:
+    """
+    Basic but flexible handler for terminal command flags
+
+    Allowing for inplace modification
+
+    >>> f = Flags('abcdd')
+    >>> f -= 'd'
+    >>> f.flags
+    >>> '-abcd'
+
+    Arguments:
+        initial_flags (str):
+            initial base flags to be used and modified if needed
+        prefix (optional, str):
+            the non-argument prefix for these flags (`-`, `--`, etc.)
+    """
+
+    def __init__(self, initial_flags: str = '', prefix: str = None):
+
+        self._prefix = ''
+        if prefix is None:
+            if '-' in initial_flags:
+                self.prefix = '-' * initial_flags.count('-')
+            else:
+                self.prefix = '-'
+        else:
+            self.prefix = prefix
+
+        self.flags = initial_flags
+
+    def __repr__(self):
+        return f'Flags({self.flags})'
+
+    def __add__(self, other):
+        self._flags = self._flags + other.strip('-')
+
+    def __iadd__(self, other):
+        self.__add__(other)
+        return self
+
+    def __sub__(self, other):
+        """Subtract unique flags in other once."""
+        for char in ''.join(set(other)):
+            self._flags = self._flags.replace(char, '', 1)
+
+    def __isub__(self, other):
+        self.__sub__(other)
+        return self
+
+    @property
+    def flags(self):
+        """Returns the fully qualified flags as a string"""
+        if len(self._flags) == 0:
+            return ''
+        return self.prefix + self._flags
+
+    @flags.setter
+    def flags(self, inp):
+        """Set the flags to the new input
+
+        Arguments:
+            inp (str):
+                new flags to use (will overwrite old ones)
+        """
+
+        for char in set(self.prefix):
+            inp = inp.strip(char)
+        self._flags = inp
+
+    @property
+    def prefix(self):
+        """Returns the - prefix used for these flags"""
+        return self._prefix
+
+    @prefix.setter
+    def prefix(self, prefix):
+        """Sets the new - prefix level
+
+        Arguments:
+            prefix (str):
+                new prefix to preceed flags with
+        """
+        self._prefix = prefix
 
 
 if __name__ == '__main__':
