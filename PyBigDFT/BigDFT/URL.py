@@ -363,6 +363,12 @@ class URL:
             (bool):
                 True if test was successful
         """
+        # Note for devs: connection test should still function regardless of
+        # whether we are connected to a remote or not. But there is obviously
+        # no point to checking for remote permissions. For now, return None
+        # from a file validation on remote, if we are forced local. This will
+        # pass the remote_fld == '' check
+
         # override verbosity for these tests
         # (they can produce a lot of output)
         old_verbose = self.verbose
@@ -381,14 +387,23 @@ class URL:
         if local_verbose:
             print('#'*24)
             print('checking remote permissions')
-        remote_fld = self._file_create_validation('/', False, local_verbose)
+        remote_fld = self._file_create_validation(root='/',
+                                                  local=False,
+                                                  verbose=local_verbose)
         if local_verbose:
             print('\n'+'#'*24)
             print('checking local permissions')
-        local_fld = self._file_create_validation('/', True, local_verbose)
+        local_fld = self._file_create_validation(root='/',
+                                                 local=True,
+                                                 verbose=local_verbose)
 
         if remote_fld == '' or local_fld == '':
+            # either the remote or local tests couldn't create folders
             return False
+        elif remote_fld is None and local_fld != '':
+            # we're local only, and that test succeeded
+            self.cmd(f'rm -r {local_fld}', local=True)
+            return True
 
         # test rsync for the created folder
         if local_verbose:
@@ -425,6 +440,10 @@ class URL:
         return False
 
     def _file_create_validation(self, root, local, verbose):
+        if not local and self.local:
+            print('no remote connection found, skipping remote check')
+            # can't test remote permissions if there's no remote
+            return None
         # permission that we're updating
         permission = 'local_permissions' if local else 'remote_permissions'
         # directory access
