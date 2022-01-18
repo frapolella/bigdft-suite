@@ -552,7 +552,7 @@ class RemoteJSONFunction(RemoteFunction):
                                                  getsource(s['func'])}
                                                 for s in
                                                 extra_encoder_functions}
-        self.required_files = []
+        self.required_files = required_files
         self.submitter = submitter
         self.appended_functions = []
         self.arguments = kwargs
@@ -732,7 +732,7 @@ class RemoteScript(RemoteFunction):
             submission script.
         output_files (list): list of the files that the function will produce
             that are supposed to be retrieved to the host computer.
-        **kwargs:  keyword arguments of the script-script function,
+        **kwargs:  keyword arguments of the script/script function,
             which will be substituted in the string representation.
     """
     def __init__(self, submitter, name, script, result_file, output_files,

@@ -169,8 +169,8 @@ class URL:
 
     @classmethod
     def from_tunnel(cls,
-                    user: str,
                     host: str,
+                    user: str = None,
                     port: int = None,
                     endpoint: str = None,
                     rsync: str = None,

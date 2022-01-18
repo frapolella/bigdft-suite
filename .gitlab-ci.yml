@@ -162,6 +162,9 @@ bigdft-linear-multipoles:
   image: ubuntu:latest
   stage: check
   before_script:
+    - export DEBIAN_FRONTEND=noninteractive
+    - apt update && apt -y install autoconf autotools-dev automake git build-essential libblas-dev liblapack-dev curl wget gfortran libyaml-dev python3-numpy python3-yaml libopenmpi-dev python3-setuptools python3-pytest python3-pip cython3 pkg-config nvidia-cuda-toolkit ocl-icd-opencl-dev debhelper fakeroot cmake
+    - python3 -m pip install scipy
     - *test_environment_variables
     - source tmp_client/install/bin/bigdftvars.sh # employs the PyBigDFT of the client
   script:
