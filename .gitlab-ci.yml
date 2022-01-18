@@ -159,12 +159,12 @@ bigdft-linear-minimal:
   retry: 1
 
 bigdft-linear-multipoles:
+  image: ubuntu:latest
   stage: check
   before_script:
     - *test_environment_variables
     - source tmp_client/install/bin/bigdftvars.sh # employs the PyBigDFT of the client
   script:
-    - python3 -m pip install scipy
     - cd tmp/bigdft/tests/DFT/linear
     - CHECK_MODE=custom make check checkonly_that="multipoles H2Omultipoles"
   artifacts:
@@ -257,6 +257,7 @@ pages:
   # needs: ["Basic", "Sphinx"]  # deploy pages after build
 
 client-build:
+  image: ubuntu:latest
   stage: build
   script:
     - export DEBIAN_FRONTEND=noninteractive

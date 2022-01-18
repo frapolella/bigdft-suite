@@ -4,6 +4,14 @@ import os
 from warnings import warn
 
 
+def _userhost(user, host, sep='@'):
+    """skip"""
+    if user is None:
+        return host
+    else:
+        return sep.join(user, host)
+
+
 class Flags:
     """
     Basic but flexible handler for terminal command flags
@@ -153,8 +161,9 @@ class URL:
         if string is None:
             return cls(verbose=verbose)
 
-        user = string.split('@')[0]
-        host = string.split('@')[1]
+        userhost = string.split('@')
+        user = userhost[0] if len(userhost) == 2 else None
+        host = userhost[-1]  # in case the user is not specified
 
         return cls(user=user, host=host, verbose=verbose)
 
@@ -190,8 +199,9 @@ class URL:
             URL
         """
 
-        if user is None:
-            raise ValueError('Please provide a username')
+        # LG: user can be omitted (useful if the info is in ssh config)
+        # if user is None:
+        #     raise ValueError('Please provide a username')
 
         if host is None:
             raise ValueError('Please provide a hostname')
@@ -205,7 +215,9 @@ class URL:
 
         bg = 'f' if background else ''
 
-        tunnelstring = f'ssh {user}@{host} -L ' \
+        userhost = _userhost(user, host)
+
+        tunnelstring = f'ssh {userhost} -L ' \
                        f'{endpoint}:{port}:{host}:22 -{bg}N'
 
         inputmsg = f"""Use the following command to create the tunnel:
@@ -226,6 +238,9 @@ class URL:
                 raise Exception('tunnel creation exited')
 
         return cls(user, endpoint, port, rsync)
+
+    def userhost(self, sep='@'):
+        return _userhost(self.user, self.host, sep)
 
     @property
     def user(self):
@@ -294,8 +309,8 @@ class URL:
         if self.is_tunnel:
             ret.append(f'-p {self.port} ')
         else:
-            ret.append(f'{self.user}@')
-        ret.append(f'{self.host}')
+            userhost = self.userhost()
+            ret.append(f'{userhost} ')
         return ''.join(ret)
 
     def cmd(self, cmd, asynchronous=False, local=None, verbose=None):
@@ -372,6 +387,7 @@ class URL:
             (str):
                 the rsync command stdout
         """
+        from os.path import join
         # can work without a target, but use same folder name as origin
         if target is None:
             target = origin
@@ -386,7 +402,7 @@ class URL:
             target = f'{self.host}:{target}'
             not_local = False
         elif not self.local:
-            target = f'{self.user}@{self.host}:{target}'
+            target = f'{self.userhost()}:{target}'
             not_local = False
 
         str = origin if push else target
@@ -396,9 +412,9 @@ class URL:
             print(f'from {str} to {end}')
         if not_local or push or len(files) == 1:
             for file in files:
-                cmd.append(str + '/' + file)
+                cmd.append(join(str, file))
         else:
-            temp = [str + '/{']
+            temp = [join(str, '{')]
             for file in files:
                 temp.append(file + ',')
             cmd.append(''.join(temp)[:-1] + '}')
@@ -439,6 +455,7 @@ class URL:
             (bool):
                 True if test was successful
         """
+        from os.path import join
         # override verbosity for these tests
         # (they can produce a lot of output)
         old_verbose = self.verbose
@@ -471,16 +488,18 @@ class URL:
             print('\n' + '#'*24)
             print('checking that we can send files')
         local_test_file = 'test_local.txt'
-        self.cmd(f'cat > {remote_fld}/{local_test_file}', local=True)
+        local_abspath = join(local_fld, local_test_file)
+        self.cmd(f'cat > {local_abspath}', local=True)
         self.rsync([local_test_file], local_fld, remote_fld)
         self.ls(remote_fld)
-        success_l = local_test_file in self.ls(f'{local_fld}', local=True)
+        success_l = local_test_file in self.ls(f'{remote_fld}', local=False)
 
         if local_verbose:
             print('\n' + '#'*24)
             print('checking that we can receive files')
         remote_test_file = 'test_remote.txt'
-        self.cmd(f'cat > {remote_fld}/{remote_test_file}')
+        remote_abspath = join(remote_fld, remote_test_file)
+        self.cmd(f'cat > {remote_abspath}')
         self.rsync([remote_test_file], local_fld, remote_fld, push=False)
         self.ls(local_fld, local=True)
         success_r = remote_test_file in self.ls(f'{local_fld}', local=True)
@@ -501,6 +520,7 @@ class URL:
         return False
 
     def _file_create_validation(self, root, local, verbose):
+        from os.path import join
         # permission that we're updating
         permission = 'local_permissions' if local else 'remote_permissions'
         # directory access
@@ -517,16 +537,17 @@ class URL:
             if verbose:
                 print(f'{test_folder} already exists ({i}/{timeout})')
             test_folder = 'URL_connection_test_' + str(i)
+        abspath_folder = join(root, test_folder)
         if verbose:
-            print(f'creating test folder {root}{test_folder}')
+            print(f'creating test folder {abspath_folder}')
 
-        # if we're not running in root, need folder break
-        # this / will mess with checks, however, so need a new variable
-        if root[-1] != '/':
-            fld = '/' + test_folder
-        else:
-            fld = test_folder
-        self.cmd(f'mkdir -p {root}{fld}', local=local)
+        # # if we're not running in root, need folder break
+        # # this / will mess with checks, however, so need a new variable
+        # if root[-1] != '/':
+        #     fld = '/' + test_folder
+        # else:
+        #     fld = test_folder
+        self.cmd(f'mkdir -p {abspath_folder}', local=local)
 
         if verbose:
             print(f'looking for {test_folder} in {root}')
@@ -537,7 +558,11 @@ class URL:
             if root == '/':
                 if verbose:
                     print('\tpermission denied, trying again in user folders')
-                return self._file_create_validation(f'{os.environ["HOME"]}/',
+                if local:
+                    homedir = os.environ['HOME']
+                else:
+                    homedir = self.cmd('echo $HOME').rstrip('\n')
+                return self._file_create_validation(f'{homedir}',
                                                     local=local,
                                                     verbose=verbose)
             else:
@@ -546,9 +571,9 @@ class URL:
                 self._validation[permission] = ''
                 return ''
         if self.verbose:
-            print(f'success! returning {root}{fld}')
+            print(f'success! (local: {local}) returning {abspath_folder}')
         self._validation[permission] = 'root' if root == '/' else 'user'
-        return f'{root}{fld}'
+        return f'{abspath_folder}'
 
 
 if __name__ == '__main__':
