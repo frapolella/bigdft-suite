@@ -6,8 +6,13 @@ ensemble calculations with the code, and to deal with parallel executions of
 multiple instances of the code.
 """
 
-
+import logging
+from BigDFT.LogUtils import format_iterable
 from BigDFT.Calculators import Runner
+
+
+# create and link logger
+module_logger = logging.getLogger(__name__)
 
 
 def _is_WSL():
@@ -22,7 +27,10 @@ def _is_WSL():
     """
 
     import os
-    return 'WSL' in os.uname().release
+    osinfo = os.uname().release
+    WSL = 'WSL' in osinfo
+    module_logger.debug(f'checking for WSL using os release: {osinfo}')
+    return WSL
 
 
 def name_from_id(id):
@@ -80,6 +88,9 @@ class Dataset(Runner):
         """
         Set the dataset ready for appending new runs
         """
+        self._logger = logging.getLogger(__name__ + '.Dataset')
+        self._logger.info(f'initialise a dataset with args: '
+                          f'{format_iterable(locals())}')
         from copy import deepcopy
         newkwargs = deepcopy(kwargs)
         Runner.__init__(self, label=label, run_dir=run_dir, **newkwargs)
@@ -169,6 +180,7 @@ class Dataset(Runner):
         return {}
 
     def _run_the_calculations(self, selection=None, extra_run_args=None):
+        self._logger.info('running all calculations')
         from copy import deepcopy
         for c in self.calculators:
             calc = c['calc']
@@ -202,6 +214,7 @@ class Dataset(Runner):
                The function is called as ``func(self)``.
 
         """
+        self._logger.info(f'setting postprocessing function to {func}')
         self._post_processing_function = func
 
     def post_processing(self, **kwargs):

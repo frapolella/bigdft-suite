@@ -41,6 +41,8 @@ def _ensure_url(url, verbose=False):
         # warnings.DeprecationWarning is ignored by default, just print
         print('Warning: Explicit url expression is to be deprecated. '
               'Create a url using BigDFT.URL.')
+        module_logger.warning('creating url class from string. Explicitly '
+                              'create from BigDFT.URL() to be future-proof.')
         url = URL.from_string(url)
 
         url.verbose = verbose
@@ -98,6 +100,7 @@ class RemoteFunction():
     def __init__(self, submitter, name, **kwargs):
         self._logger = logging.getLogger(__name__ + '.' +
                                          self.__class__.__name__)
+        self._logger.error('baseclass RemoteFunction has been called')
         self.name = name
         self.submitter = submitter
         self.appended_functions = []
@@ -489,6 +492,9 @@ class RemoteDillFunction(RemoteFunction):
     """
     def __init__(self, submitter, name, function, required_files=[],
                  output_files=[], **kwargs):
+        self._logger = logging.getLogger(__name__ + '.' +
+                                         self.__class__.__name__)
+        self._logger.debug(f'{self.__class__.__name__} created')
         self.name = name
         self.submitter = submitter
         self.appended_functions = []
@@ -567,6 +573,9 @@ class RemoteJSONFunction(RemoteFunction):
     """
     def __init__(self, submitter, name, function, extra_encoder_functions=[],
                  required_files=[], output_files=[], **kwargs):
+        self._logger = logging.getLogger(__name__ + '.' +
+                                         self.__class__.__name__)
+        self._logger.debug(f'{self.__class__.__name__} created')
         from inspect import getsource
         self.name = name
         self.function = getsource(function)
@@ -683,6 +692,9 @@ if AIIDA_FLAG:
         """
 
         def __init__(self, name, **kwargs):
+            self._logger = logging.getLogger(__name__ + '.' +
+                                             self.__class__.__name__)
+            self._logger.debug(f'{self.__class__.__name__} created')
             self.name = name
             self.remotely = False  # yes, but also no
             self.resultfile = AIIDA_FLAG
@@ -1019,9 +1031,18 @@ class RemoteDataset(Dataset):
                  **kwargs):
         Dataset.__init__(self, label=label, run_dir=run_dir, force=force,
                          **kwargs)
+        self._logger = logging.getLogger(__name__ + '.RemoteDataset')
+        self._logger.debug(f'creating database at {database_file}')
+
         self.database = RunsDatabase(database_file)
+        self._logger.debug('looking for protocol in args')
         self.protocol = kwargs.get('protocol', None)
+        self._logger.debug(f'{self.protocol}')
+
+        self._logger.debug('looking for verbose in args')
         self.verbose = kwargs.get('verbose', True)
+        self._logger.debug(f'{self.verbose}')
+
         self.url = _ensure_url(kwargs.get('url', None), self.verbose)
         # self.database_file = database_file
         # self.database = self._construct_database(self.database_file)
@@ -1047,6 +1068,8 @@ class RemoteDataset(Dataset):
           ValueError: if the provided id is identical to another previously
              appended run.
         """
+        self._logger.info(f'appending run at id {id} with kwargs '
+                          f'{format_iterable(kwargs)}')
         from os.path import join
         # first fill the internal database
         # 'inp' causes problems with aiida, must translate to 'input'
@@ -1055,6 +1078,7 @@ class RemoteDataset(Dataset):
             kwargs['arguments']['input'] = vals
         Dataset.append_run(self, id, Runner(), **kwargs)
         # then create the actual remote runner to be included
+        self._logger.debug('creating runner for this run')
         inp = self.runs[-1]
         local_dir = inp.get('local_dir')
         if local_dir is not None:
@@ -1068,10 +1092,12 @@ class RemoteDataset(Dataset):
         name = self.names[-1]
         # the arguments have to be substituted before the run call
         if remote_runner is not None:
+            self._logger.debug('pre-specified runner given in args')
             remote_script = remote_runner
             remote_script.name = name
         else:
             remote_script = RemoteRunner(name=name, **inp)
+        self._logger.info(f'added runner {remote_script} with name {name}')
         self.calculators[-1]['calc'] = remote_script
 
     def pre_processing(self):
@@ -1081,6 +1107,7 @@ class RemoteDataset(Dataset):
         For each appended runner: Register them within the database,
         collect the files to be sent then send the files to the run directory
         """
+        self._logger.info('preprocessing datasets')
         from warnings import warn
 
         def get_info_from_runner(irun, info):
@@ -1095,6 +1122,7 @@ class RemoteDataset(Dataset):
         files_to_send = {}
         selection = []
         force = self.run_options['force']
+        self._logger.debug(f'force is set to {force}, commencing itemisation')
         for irun, (name, calc) in enumerate(zip(self.names, self.calculators)):
             # Check the database.
             do_it = True
@@ -1117,6 +1145,9 @@ class RemoteDataset(Dataset):
             files_to_send[remote_dir].extend(remote_runner.setup(
                 dest=remote_dir, src=local_dir))
         # then send the data and mark them as sent.
+        self._logger.info(f'files to send before run: '
+                          f'{format_iterable(files_to_send)}'
+                          'sending with a bulk rsync')
         for remote, files in files_to_send.items():
             self.url.rsync(files, local_dir, remote)
         for irun, calc in enumerate(self.calculators):
@@ -1128,6 +1159,7 @@ class RemoteDataset(Dataset):
         """Run the dataset, by performing explicit run of each of the item of
         the runs_list.
         """
+        self._logger.info('running and registering calcs')
         self._run_the_calculations(selection=self.selection)
         # Also, update the database informing that
         # the data should run by now.
@@ -1148,6 +1180,7 @@ class RemoteDataset(Dataset):
         Returns:
             bool: True if all runs have completed
         """
+        self._logger.info('checking for finished runs')
         fin = True
         for irun, calc in enumerate(self.calculators):
             if irun in self.selection:
@@ -1200,6 +1233,7 @@ class RunsDatabase():
         database_file (str): name of the file used to store the data
     """
     def __init__(self, database_file):
+        self._logger = logging.getLogger(__name__ + '.RunsDatabase')
         self.filename = self._ensure_name(database_file)
         self.database = self._construct_database(self.filename)
 
@@ -1207,16 +1241,21 @@ class RunsDatabase():
         """forces the database file to be a .yaml file"""
         # not a yaml file
         if not name.endswith('.yaml'):
+            self._logger.debug(f'{name} does not end with .yaml: Translating')
             if '.' in name:
+                self._logger.debug('replacing old extension')
                 yamlfile = '.'.join(name.split('.')[:-1]) + '.yaml'
             else:
                 yamlfile = name + '.yaml'
         else:
             yamlfile = name
+        self._logger.info(f'ensuring name of database file {name}: '
+                          f'{yamlfile}')
 
         return yamlfile
 
     def _construct_database(self, name):
+        self._logger.info(f'constructing database at {name}')
         from yaml import load, Loader
         try:
             with open(name, "r") as ifile:
@@ -1225,24 +1264,32 @@ class RunsDatabase():
             return []
 
     def _write_database(self):
+        self._logger.info(f'writing to database at {name}')
         from yaml import dump
         # Update the file
         with open(self.filename, "w") as ofile:
             dump(self.database, ofile)
 
     def exists(self, name):
-        """Controls if a name exists in the database."""
+        """Checks if a name exists in the database."""
+        self._logger.info(f'checking if {name} exists in database')
         return name in self.database
 
     def register(self, name):
         """Include a name in the database."""
-        if name not in self.database:
+        self._logger.info(f'adding {name} to database')
+        if not self.exists(name):
+            self._logger.debug('name does not exist, appending')
             self.database.append(name)
             self._write_database()
+        else:
+            self._logger.debug('name exists already, skipping')
 
     def clean(self):
         """Remove the database information."""
+        self._logger.debug('wiping database...')
         for name in list(self.database):
+            self._logger.debug(f'\tremoving {name}')
             self._remove_database_entry(name)
 
     def _remove_database_entry(self, name):

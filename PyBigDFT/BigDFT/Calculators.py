@@ -161,6 +161,8 @@ class Runner():
             The value of the global options labelled by ``key``
 
         """
+        self._logger.debug(f'requesting global option {key}')
+        self._logger.debug(f'{self._global_options[key]}')
         return self._global_options[key]
 
     def update_global_options(self, **kwargs):
