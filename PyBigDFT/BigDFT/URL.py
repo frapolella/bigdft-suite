@@ -1,27 +1,22 @@
+"""
+The URL handler exists to assist connection to a remote system.
+
+As it also wraps file transfer and command execution systems, even non-remote
+runs should rely on the use of a URL class. This allows RemoteRunners to
+focus on the file and job handling aspects
+"""
+
 import subprocess
-import logging
 import os
 
 from warnings import warn
 
+import logging
+from BigDFT.LogUtils import _format_iterable
 
-# create and link toplevel logger
-loglvl = logging.WARNING
 
-module_logger = logging.getLogger('BigDFT.URL')
-
-file_handler = logging.FileHandler('BigDFT.URL.log')
-
-formatter = logging.Formatter('%(asctime)s - '
-                              '%(levelname)s - '
-                              '%(name)s.%(funcName)s: '
-                              '%(message)s')
-file_handler.setFormatter(formatter)
-
-file_handler.setLevel(loglvl)
-module_logger.setLevel(loglvl)
-module_logger.addHandler(file_handler)
-module_logger.info('#'*24 + ' new module call, creating logger ' + '#'*24)
+# create and link logger
+module_logger = logging.getLogger(__name__)
 
 
 class URL:
@@ -38,14 +33,14 @@ class URL:
 
     _tunnel_port_range = (1000, 10000)
 
-    _logger = logging.getLogger('BigDFT.URL.URL')
-
     def __init__(self,
                  user: str = None,
                  host: str = None,
                  port: int = None,
                  rsync: str = None,
                  verbose: bool = False):
+
+        self._logger = logging.getLogger(__name__ + '.URL')
 
         self._logger.info('creating connection with params: '
                           f'user: {user}, host: {host}, port: {port}')
@@ -65,7 +60,7 @@ class URL:
 
     def __repr__(self):
         if self.local:
-            return 'localhost'
+            return 'URL()'
         if self.is_tunnel:
             return f'URL(host={self.host}, port={self.port})'
         return f'URL(user={self.user}, host={self.host})'
@@ -89,24 +84,24 @@ class URL:
             BigDFT.URL
         """
 
-        URL._logger.info(f'creating URL() from {string}')
+        module_logger.debug(f'creating URL() from {string}')
 
         if string is None or str == '':
-            URL._logger.warning('attempting to create a URL instance '
-                                'from None or empty string. '
-                                'Creating localhost URL')
-            return cls(verbose=verbose)
+            module_logger.warning('attempting to create a URL instance '
+                                  'from None or empty string. '
+                                  'Creating localhost URL')
+            return cls(verbose=verbose, rsync=rsync)
 
         if '@' not in string:
-            URL._logger.error(f'could not split string {string}')
+            module_logger.error(f'could not split string {string}')
             raise ValueError('please provide a user@host string')
 
         user = string.split('@')[0]
         host = string.split('@')[1]
 
-        URL._logger.info(f'string split into {user} and {host}')
+        module_logger.debug(f'string split into {user} and {host}')
 
-        return cls(user=user, host=host, verbose=verbose)
+        return cls(user=user, host=host, verbose=verbose, rsync=rsync)
 
     @classmethod
     def from_tunnel(cls,
@@ -162,8 +157,8 @@ class URL:
         tunnelstring = f'ssh {user}@{host} -L ' \
                        f'{endpoint}:{port}:{host}:22 -{bg}N'
 
-        URL._logger.info('attempting tunnel creation using command '
-                         f'"{tunnelstring}"')
+        module_logger.debug('attempting tunnel creation using command '
+                            f'"{tunnelstring}"')
 
         inputmsg = f"""Use the following command to create the tunnel:
         \n{tunnelstring}\n
@@ -177,15 +172,15 @@ class URL:
         while cont.lower() != 'y':
             count += 1
             if count > timeout:
-                URL._logger.error('tunnel creation exited after timeout')
+                module_logger.error('tunnel creation exited after timeout')
                 raise Exception('tunnel creation failed')
             cont = input(inputmsg)
-            URL._logger.debug(f'user entered: "{repr(cont)}"')
+            module_logger.debug(f'user entered: "{repr(cont)}"')
             if cont == 'n':
-                URL._logger.info('user exited tunnel creation')
+                module_logger.debug('user exited tunnel creation')
                 raise Exception('tunnel creation exited')
 
-        URL._logger.info('attempting to connect to tunnel endpoint')
+        module_logger.debug('attempting to connect to tunnel endpoint')
 
         return cls(user, endpoint, port, rsync)
 
@@ -197,7 +192,7 @@ class URL:
     @user.setter
     def user(self, user):
         """Sets the username attribute"""
-        self._logger.info(f'setting username to {user}')
+        self._logger.debug(f'setting username to {user}')
         self._conn['user'] = user
 
     @property
@@ -208,7 +203,7 @@ class URL:
     @host.setter
     def host(self, host):
         """Sets the hostname attribute"""
-        self._logger.info(f'setting hostname to {host}')
+        self._logger.debug(f'setting hostname to {host}')
         self._conn['host'] = host
 
     @property
@@ -219,7 +214,7 @@ class URL:
     @port.setter
     def port(self, port):
         """Sets the port attribute"""
-        self._logger.info(f'setting port to {port}')
+        self._logger.debug(f'setting port to {port}')
         self._conn['port'] = port
 
     @property
@@ -230,7 +225,7 @@ class URL:
     @verbose.setter
     def verbose(self, verbose):
         """Sets the verbosity"""
-        self._logger.info(f'setting verbosity to {verbose}')
+        self._logger.debug(f'setting verbosity to {verbose}')
         self._verbose = verbose is True
 
     @property
@@ -258,20 +253,20 @@ class URL:
     @property
     def ssh(self):
         """ssh command to be used for this connection"""
-        self._logger.info('generating ssh command')
+        self._logger.debug('generating ssh command')
         ret = ['ssh ']
         if self.is_tunnel:
-            self._logger.info('tunnel connection, adding "-p port"')
+            self._logger.debug('tunnel connection, adding "-p port"')
             ret.append(f'-p {self.port} ')
         elif not self.local:
-            self._logger.info('remote connection, adding host')
+            self._logger.debug('remote connection, adding host')
             ret.append(f'{self.user}@')
         else:
             self._logger.warning('local connection, returning empty ssh')
             return ''
         ret.append(f'{self.host}')
         ssh = ''.join(ret)
-        self._logger.info(f'ssh command: {ssh}')
+        self._logger.debug(f'ssh command: {ssh}')
         return ssh
 
     def cmd(self, cmd, asynchronous=False, local=None, verbose=None):
@@ -292,22 +287,22 @@ class URL:
             (str):
                 stdout if not async, None otherwise
         """
-        self._logger.info(f'executing command {repr(cmd)} '
-                          f'with local verbosity {verbose}')
+        self._logger.debug(f'executing command {repr(cmd)} '
+                           f'with local verbosity {verbose}')
         if verbose is None:
             verbose = self.verbose
-            self._logger.info(f'updating verbose to URL.verbose: {verbose}')
+            self._logger.debug(f'updating verbose to URL.verbose: {verbose}')
 
         # ensure the command is being executed where we need
         if local is not None:
             if not local and 'rsync' not in cmd:
-                self._logger.info('forced remote connection and not rsync, '
-                                  'generating and adding ssh')
+                self._logger.debug('forced remote connection and not rsync, '
+                                   'generating and adding ssh')
                 cmd = f'{self.ssh} "{cmd}"'
 
         elif not self.local and 'rsync' not in cmd:
-            self._logger.info('implicit remote connection and not rsync, '
-                              'generating and adding ssh')
+            self._logger.debug('implicit remote connection and not rsync, '
+                               'generating and adding ssh')
             cmd = f'{self.ssh} "{cmd}"'
 
         if verbose:
@@ -318,13 +313,13 @@ class URL:
         self._logger.debug('done')
         if not asynchronous:
             ret, err = sub.communicate()
-            self._logger.debug(f'returned string: {ret}')
+            ret_log = _format_iterable(ret.split('\n'))
+            self._logger.debug(f'returned string: '
+                               f'{ret_log}')
             if err is not None:
                 self._logger.error(f'command: {repr(cmd)}')
                 self._logger.error(f'returned error: {err}')
                 warn(str(err), UserWarning)
-            else:
-                self._logger.debug(f'returned error: {err}')
             if verbose:
                 print('return: ' + ret)
             return str(ret)
@@ -345,7 +340,7 @@ class URL:
             list:
                 newline split result
         """
-        self._logger.info(f'performing ls on {target}')
+        self._logger.debug(f'performing ls on {target}')
         ls_ret = self.cmd(f'ls {target}', local=local).split('\n')
         self._logger.debug(f'ls result for {target}: {ls_ret}')
 
@@ -368,8 +363,8 @@ class URL:
             (str):
                 the rsync command stdout
         """
-        self._logger.info(f'performing rsync from {origin} to {target} '
-                          f'for {len(files)} files')
+        self._logger.debug(f'performing rsync from {origin} to {target} '
+                           f'for {len(files)} files')
         # can work without a target, but use same folder name as origin
         if target is None:
             self._logger.warning(f'rsync target is None, setting target to '
@@ -388,20 +383,20 @@ class URL:
         elif not self.local:
             target = f'{self.user}@{self.host}:{target}'
             not_local = False
-        self._logger.info(f'target updated to {target}')
+        self._logger.debug(f'target updated to {target}')
 
-        str = origin if push else target
+        srt = origin if push else target
         end = target if push else origin
         self._logger.debug(f'as push is {push}, moving files from '
-                           f'{str} to {end}')
+                           f'{srt} to {end}')
         if self.verbose:
             print('sending', files)
-            print(f'from {str} to {end}')
+            print(f'from {srt} to {end}')
         if not_local or push or len(files) == 1:
             for file in files:
-                cmd.append(str + '/' + file)
+                cmd.append(srt + '/' + file)
         else:
-            temp = [str + '/{']
+            temp = [srt + '/{']
             for file in files:
                 temp.append(file + ',')
             cmd.append(''.join(temp)[:-1] + '}')
@@ -419,9 +414,9 @@ class URL:
             dir (str):
                 directory to create
         """
-        self._logger.info(f'ensuring presence of dir {dir}')
+        self._logger.debug(f'ensuring presence of dir {dir}')
         if self.local:
-            self._logger.info('running locally, use os module')
+            self._logger.debug('running locally, use os module')
             try:
                 os.mkdir(dir)
                 self._logger.debug(f'local creation of {dir} succeeded')
@@ -430,7 +425,7 @@ class URL:
                                    f'already exists')
                 pass
         else:
-            self._logger.info('running on remote, using cmd')
+            self._logger.debug('running on remote, using cmd')
             self.cmd(f'mkdir -p {dir}')
 
     def test_connection(self, verbose=None):
@@ -470,7 +465,8 @@ class URL:
             self.verbose = False
             local_verbose = False
 
-        self._logger.info(f'testing connection with verbosity {local_verbose}')
+        self._logger.debug(f'testing connection with verbosity '
+                           f'{local_verbose}')
 
         if local_verbose:
             print('#'*24)
@@ -502,7 +498,7 @@ class URL:
             return True
 
         # test rsync for the created folder
-        self._logger.info('testing rsync file sending')
+        self._logger.debug('testing rsync file sending')
         if local_verbose:
             print('\n' + '#'*24)
             print('checking that we can send files')
@@ -512,7 +508,7 @@ class URL:
         self.ls(remote_fld)
         success_l = local_test_file in self.ls(f'{local_fld}', local=True)
 
-        self._logger.info('testing rsync file receiving')
+        self._logger.debug('testing rsync file receiving')
         if local_verbose:
             print('\n' + '#'*24)
             print('checking that we can receive files')
@@ -528,13 +524,13 @@ class URL:
             print(f'\tremoving folders: '
                   f'\n\tremote: {remote_fld}, '
                   f'\n\tlocal: {local_fld}')
-        self._logger.info('cleaning up: removing folders:')
-        self._logger.info(f'remote: {remote_fld}')
-        self._logger.info(f'local: {local_fld}')
+        self._logger.debug('cleaning up: removing folders:')
+        self._logger.debug(f'remote: {remote_fld}')
+        self._logger.debug(f'local: {local_fld}')
         self.cmd(f'rm -r {remote_fld}')
         self.cmd(f'rm -r {local_fld}', local=True)
 
-        self._logger.info('setting verbose back to old value')
+        self._logger.debug('setting verbose back to old value')
         self.verbose = old_verbose
 
         if success_l and success_r:
@@ -567,7 +563,7 @@ class URL:
             test_folder = 'URL_connection_test_' + str(i)
         if verbose:
             print(f'creating test folder {root}{test_folder}')
-        self._logger.info(f'test creating test folder {test_folder}')
+        self._logger.debug(f'test creating test folder {test_folder}')
 
         # if we're not running in root, need folder break
         # this / will mess with checks, however, so need a new variable
@@ -579,7 +575,7 @@ class URL:
 
         if verbose:
             print(f'looking for {test_folder} in {root}')
-        self._logger.info(f'checking for folder presence in {root}')
+        self._logger.debug(f'checking for folder presence in {root}')
         folder_created = test_folder in self.ls(root, local=local)
 
         # if folder not created in root, can we redirect to user folders?
@@ -601,7 +597,7 @@ class URL:
                 return ''
         if self.verbose:
             print(f'success! returning {root}{fld}')
-        self._logger.info(f'successful test for {permission}')
+        self._logger.debug(f'successful test for {permission}')
         self._validation[permission] = 'root' if root == '/' else 'user'
         return f'{root}{fld}'
 
@@ -624,12 +620,12 @@ class Flags:
             the non-argument prefix for these flags (`-`, `--`, etc.)
     """
 
-    _logger = logging.getLogger('BigDFT.URL.Flags')
+    _logger = logging.getLogger(__name__ + '.Flags')
 
     def __init__(self, initial_flags: str = '', prefix: str = None):
 
-        self._logger.info(f'creating Flags with initial flags {initial_flags} '
-                          f'and prefix {prefix}')
+        self._logger.debug(f'creating Flags with initial flags '
+                           f'{initial_flags} and prefix {prefix}')
 
         self._prefix = ''
         if prefix is None:
@@ -637,7 +633,7 @@ class Flags:
                 self.prefix = '-' * initial_flags.count('-')
             else:
                 self.prefix = '-'
-            self._logger.info(f'prefix set to {self.prefix}')
+            self._logger.debug(f'prefix set to {self.prefix}')
         else:
             self.prefix = prefix
 
@@ -648,26 +644,26 @@ class Flags:
 
     def __add__(self, other):
         self._flags = self._flags + other.strip('-')
-        self._logger.info(f'adding {other} to flags. '
-                          f'Flags are now {self.flags}')
+        self._logger.debug(f'adding {other} to flags. '
+                           f'Flags are now {self.flags}')
 
     def __iadd__(self, other):
         self.__add__(other)
-        self._logger.info(f'adding {other} to flags inplace. '
-                          f'Flags are now {self.flags}')
+        self._logger.debug(f'adding {other} to flags inplace. '
+                           f'Flags are now {self.flags}')
         return self
 
     def __sub__(self, other):
         """Subtract unique flags in other once."""
         for char in ''.join(set(other)):
             self._flags = self._flags.replace(char, '', 1)
-        self._logger.info(f'subtracting {other} from flags. '
-                          f'Flags are now {self.flags}')
+        self._logger.debug(f'subtracting {other} from flags. '
+                           f'Flags are now {self.flags}')
 
     def __isub__(self, other):
         self.__sub__(other)
-        self._logger.info(f'subtracting {other} from flags inplace. '
-                          f'Flags are now {self.flags}')
+        self._logger.debug(f'subtracting {other} from flags inplace. '
+                           f'Flags are now {self.flags}')
         return self
 
     @property
@@ -685,10 +681,10 @@ class Flags:
             inp (str):
                 new flags to use (will overwrite old ones)
         """
-        self._logger.info(f'setting flags to {inp}')
+        self._logger.debug(f'setting flags to {inp}')
         for char in set(self.prefix):
             inp = inp.strip(char)
-        self._logger.info(f'after cleaning, flags are now: {inp}')
+        self._logger.debug(f'after cleaning, flags are now: {inp}')
         self._flags = inp
 
     @property

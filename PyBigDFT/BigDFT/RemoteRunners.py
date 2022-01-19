@@ -13,6 +13,14 @@ from BigDFT.Calculators import Runner
 from BigDFT.Datasets import Dataset
 from BigDFT.URL import URL
 
+import logging
+from BigDFT.LogUtils import _format_iterable
+import os
+
+
+# create and link logger
+module_logger = logging.getLogger(__name__)
+
 
 def _ensure_url(url, verbose=False):
     """make sure the URL is an actual class
@@ -88,6 +96,8 @@ class RemoteFunction():
             the requirement of too much disk space.
     """
     def __init__(self, submitter, name, **kwargs):
+        self._logger = logging.getLogger(__name__ + '.' +
+                                         self.__class__.__name__)
         self.name = name
         self.submitter = submitter
         self.appended_functions = []
@@ -307,6 +317,11 @@ class RemoteFunction():
         Return:
             bool: True if ready, False otherwise.
         """
+        logstr = ['checking for finished run:']
+        logstr.append(f'remote: {remotely},')
+        logstr.append(f'anyfile: {anyfile},')
+        logstr.append(f'timeout: {timeout}')
+        self._logger.debug(' '.join(logstr))
         from subprocess import check_output
         from os.path import join, getmtime
         if verbose is None:
@@ -314,6 +329,7 @@ class RemoteFunction():
         if verbose:
             print('Checking for finished run... ', end='')
         remotefile = self.resultfile
+        self._logger.debug(f'remotefile (init): {remotefile}')
 
         if remotely:
             # better to ask forgiveness...
@@ -335,12 +351,14 @@ class RemoteFunction():
                         raise AttributeError(E)
                 if verbose:
                     print('No (No files found)')
+                self._logger.info('not finished, nothing found')
                 return False
         else:
             # TODO(lbeal) Propogate timeout feature from remote to local?
             root = self.local_directory
 
         remotefile = join(root, remotefile)
+        self._logger.debug(f'remotefile (path): {remotefile}')
 
         # check that a remote results file exists
         # check_output will return a CalledProcessError
@@ -348,17 +366,19 @@ class RemoteFunction():
         if not remotely or self.url.local:
             if verbose:
                 print('locally... ', end='')
-            ret = check_output(["ls", root])
+            ret = check_output(["ls", root]).decode('utf-8')
         else:
             if verbose:
                 print('remotely... ', end='')
             ret = self.url.cmd('ls ' + root)
+        self._logger.debug(f'ls return from search: \n{str(ret)}')
 
         file_present = _find_in_ls(ret, remotefile)
 
         if not file_present:
             if verbose:
                 print('No (No result file)')
+            self._logger.info('not finished, no results file')
             return False  # no file
 
         # we have a results file, check modification times if we care about
@@ -383,16 +403,17 @@ class RemoteFunction():
             if res_mtime < run_mtime:
                 if verbose:
                     print('No (Outdated resultsfile)')
+                self._logger.info('not finished, file is outdated')
                 return False  # there's a file, but from before this run
 
             if verbose:
                 print('Yes (And recent run)')
-            self.status = 'Finished'
+            self._logger.info('finished, found a file (and is recent)')
             return True  # res file, and from after the last run
 
         if verbose:
             print('Yes (Found a results file)')
-        self.status = 'Finished'
+        self._logger.info('finished, found a file (any valid filename)')
         return True  # file, and we care about any run
 
     def receive_files(self, files):
@@ -821,17 +842,25 @@ class RemoteRunner(Runner, RemoteScript):
     """
 
     def __init__(self, function=None, submitter='bash', name=None,
-                 url=None, skip=True, asynchronous=True, remote_dir='.',
+                 url=None, skip=False, asynchronous=True, remote_dir='.',
                  rsync='', local_dir='/tmp',
                  script="#!/bin/bash\n", python='python', arguments={},
                  protocol='JSON', extra_encoder_functions=[],
                  required_files=[], output_files=[], **kwargs):
+
+        # create logger and log message including init arguments
+        self._logger = logging.getLogger(__name__ + '.RemoteRunner')
+        logstr_exclude = ['self', '__class__']
+        logstr = _format_iterable(locals(), logstr_exclude)
+        self._logger.info('create RemoteRunner with initial args: '+logstr)
+
         self.protocol = protocol.lower()  # remove case sensitivity
         # get verbose from kwargs, default True
         self.verbose = kwargs.get('verbose', True)
         url = _ensure_url(url, self.verbose)
 
         if rsync == '':  # update rsync based on verbosity if not specified
+            self._logger.debug(f'no rsync set, and verbose is {self.verbose}')
             if self.verbose:
                 rsync = '-auv'
             else:
@@ -924,27 +953,33 @@ class RemoteRunner(Runner, RemoteScript):
         if self.protocol == 'aiida':
             return self.remote_function.process_run(**self.local_options)
         if self.run_options['skip'] and not force and self.url.local:
+            self._logger.debug('skip command active, checking '
+                               'for finished run locally')
             if self.is_finished(remotely=False,
                                 anyfile=anyfile,
                                 verbose=False):
-                self.status = 'finished_locally'
                 # touch the files to prevent infinite is_finished() loops
-                rfile = self.local_directory + '/' + self.resultfile
+                rfile = os.path.join(self.local_directory, self.resultfile)
+                self._logger.debug(f'touching file {rfile} to prevent rerun')
                 self.url.cmd(f'touch {rfile}')
                 return {'status': 'finished_locally'}
         self.send_files(files)
         if self.run_options['skip'] and not force:
+            self._logger.debug('skip command active, checking '
+                               'for finished run remotely')
             if self.is_finished(anyfile=anyfile, verbose=False):
-                self.status = 'finished_remotely'
-                rfile = self.remote_directory + '/' + self.resultfile
+                rfile = os.path.join(self.remote_directory, self.resultfile)
+                self._logger.debug(f'touching file {rfile} to prevent rerun')
                 self.url.cmd(f'touch {rfile}')
                 return {'status': 'finished_remotely'}
+        self._logger.debug('beginning run prep')
         command = self.call()
         asynchronous = False
         if self.run_options['asynchronous'] and self.url.local:
             asynchronous = True  # command += ' &'
+        self._logger.debug(f'running calc with command "{command}" and '
+                           f'asynchronous: {asynchronous}')
         self.url.cmd(command, asynchronous=asynchronous)
-        self.status = 'submitted'
         return {'status': 'submitted'}
 
     def post_processing(self, files, status):

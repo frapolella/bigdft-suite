@@ -43,6 +43,13 @@ import os
 from futile.Utils import write as safe_print
 import BigDFT.Logfiles as Lf
 
+import logging
+from BigDFT.LogUtils import _format_iterable
+
+
+# create and link logger
+module_logger = logging.getLogger(__name__)
+
 
 class GIBinding():
     """
@@ -121,10 +128,14 @@ class Runner():
     """
 
     def __init__(self, **kwargs):
+
+        self._logger = logging.getLogger(__name__ + '.Runner')
+        self._logger.info('Runner created')
         import copy
         mro = type(self).mro()
         imro = mro.index(Runner)
         if not issubclass(object, type(self).mro()[imro + 1]):
+            self._logger.info(f'Forwarding args to parent {super()}')
             super().__init__(**kwargs)  # forward aspecific arguments
         self._global_options = copy.deepcopy(kwargs)
 
@@ -227,13 +238,16 @@ class Runner():
         from futile.Utils import dict_merge
         self._run_options(**kwargs)
         run_args = self.pre_processing()
+        self._logger.debug(f'initial run_args: {_format_iterable(run_args)}')
         # safe_print('\ninitial run args',run_args)
         # required to pass arguments into aiida constructor for metadata
         # TODO(lbeal): check that this doesn't break functionality in json/dill
         inp = kwargs.get('arguments', None)
         if inp is not None:
             self.local_options.update(inp)
+        self._logger.debug('calling process_run')
         run_results = self.process_run(**run_args)
+        self._logger.debug(f'run results: {_format_iterable(run_results)}')
         # safe_print('run_args',run_args,'run_results',run_results)
         dict_merge(dest=run_args, src=run_results)
         # safe_print('run_updated, again',run_args)
