@@ -44,7 +44,7 @@ from futile.Utils import write as safe_print
 import BigDFT.Logfiles as Lf
 
 import logging
-from BigDFT.LogUtils import _format_iterable
+from BigDFT.LogUtils import format_iterable
 
 
 # create and link logger
@@ -238,7 +238,7 @@ class Runner():
         from futile.Utils import dict_merge
         self._run_options(**kwargs)
         run_args = self.pre_processing()
-        self._logger.debug(f'initial run_args: {_format_iterable(run_args)}')
+        self._logger.debug(f'initial run_args: {format_iterable(run_args)}')
         # safe_print('\ninitial run args',run_args)
         # required to pass arguments into aiida constructor for metadata
         # TODO(lbeal): check that this doesn't break functionality in json/dill
@@ -247,7 +247,7 @@ class Runner():
             self.local_options.update(inp)
         self._logger.debug('calling process_run')
         run_results = self.process_run(**run_args)
-        self._logger.debug(f'run results: {_format_iterable(run_results)}')
+        self._logger.debug(f'run results: {format_iterable(run_results)}')
         # safe_print('run_args',run_args,'run_results',run_results)
         dict_merge(dest=run_args, src=run_results)
         # safe_print('run_updated, again',run_args)

@@ -14,7 +14,7 @@ from BigDFT.Datasets import Dataset
 from BigDFT.URL import URL
 
 import logging
-from BigDFT.LogUtils import _format_iterable
+from BigDFT.LogUtils import format_iterable
 import os
 
 
@@ -851,7 +851,7 @@ class RemoteRunner(Runner, RemoteScript):
         # create logger and log message including init arguments
         self._logger = logging.getLogger(__name__ + '.RemoteRunner')
         logstr_exclude = ['self', '__class__']
-        logstr = _format_iterable(locals(), logstr_exclude)
+        logstr = format_iterable(locals(), logstr_exclude)
         self._logger.info('create RemoteRunner with initial args: '+logstr)
 
         self.protocol = protocol.lower()  # remove case sensitivity

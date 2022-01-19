@@ -12,7 +12,7 @@ import os
 from warnings import warn
 
 import logging
-from BigDFT.LogUtils import _format_iterable
+from BigDFT.LogUtils import format_iterable
 
 
 # create and link logger
@@ -313,7 +313,7 @@ class URL:
         self._logger.debug('done')
         if not asynchronous:
             ret, err = sub.communicate()
-            ret_log = _format_iterable(ret.split('\n'))
+            ret_log = format_iterable(ret.split('\n'))
             self._logger.debug(f'returned string: '
                                f'{ret_log}')
             if err is not None:

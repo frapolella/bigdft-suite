@@ -25,7 +25,7 @@ def _sanitise_loglvl(levelstr):
         return None
 
 
-def _format_iterable(iterable, exclude=None):
+def format_iterable(iterable, exclude=None):
     """
     Format an iterable (list, tuple, dict) into a logfile safe string
 
