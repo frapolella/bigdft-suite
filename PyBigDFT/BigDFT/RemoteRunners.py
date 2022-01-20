@@ -968,7 +968,8 @@ class RemoteRunner(Runner, RemoteScript):
                 delattr(self, 'files_have_been_received')
 
         self._logger.debug('preprocessing completed with run_args: '
-                           f'{format_iterable(self.remote_function.arguments)}')
+                           f'{format_iterable(self.remote_function.arguments)}'
+                           )
         return {'files': files_to_send}
 
     def _get_opts(self, opts):
