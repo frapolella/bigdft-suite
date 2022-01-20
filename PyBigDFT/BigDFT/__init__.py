@@ -32,6 +32,8 @@ if 'BigDFT_loglvl' in os.environ.keys():
     loglvl = LogUtils._sanitise_loglvl(os.environ['BigDFT_loglvl'])
     module_logger.info(f'setting global log level to env variable '
                        f'{LogUtils.levels[loglvl]} ({loglvl})')
+    print('reading log level from BigDFT_loglvl environment variable: '
+          f'set to {LogUtils.levels[loglvl]} ({loglvl})')
 
 if loglvl is None:
     loglvl = 'WARNING'

@@ -424,14 +424,19 @@ class RemoteFunction():
         Fetch files back from the run directory as needed.
         Mark them as received once done.
         """
+        self._logger.debug('requesting file retreival for files: '
+                           f'{format_iterable(files)}')
         if hasattr(self, 'files_have_been_received') and \
                 self.files_have_been_received:
+            self._logger.debug('files have already been received')
             pass
         else:
+            self._logger.debug('files not found, retreiving...')
             self.url.rsync(files,
                            self.local_directory,
                            self.remote_directory,
                            push=False)
+        self._logger.debug('marking files as received')
         self.files_received(True)
 
     def fetch_result(self, remotely=True):
@@ -444,7 +449,7 @@ class RemoteFunction():
         Returns:
             The object returned by the original function
         """
-
+        self._logger.info(f'fetching results, remotely: {remotely}')
         if self.protocol == 'aiida':
             # is_finished does not work for an aiida run
             print('retrieving stored aiida run')
