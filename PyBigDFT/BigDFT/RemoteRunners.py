@@ -1264,7 +1264,6 @@ class RunsDatabase():
             return []
 
     def _write_database(self):
-        self._logger.info(f'writing to database at {name}')
         from yaml import dump
         # Update the file
         with open(self.filename, "w") as ofile:
