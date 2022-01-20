@@ -3,6 +3,7 @@ Provides utilities for BigDFT logging events
 """
 
 import logging
+from collections.abc import Iterable
 
 
 levels = {'CRITICAL': logging.CRITICAL,
@@ -25,19 +26,27 @@ def _sanitise_loglvl(levelstr):
         return None
 
 
-def format_iterable(iterable, exclude=None):
+def format_iterable(iterable,
+                    exclude=None,
+                    indent: int = 1) -> str:
     """
-    Format an iterable (list, tuple, dict) into a logfile safe string
+    Recursive formatting of an iterable, producing log-safe string
 
     Arguments:
         iterable (list, tuple, set, dict):
             iterable to sort
         exclude (list, optional):
             keys to exclude
+        indent (int, optional):
+            indent level for recursion
     Returns:
         (str):
             newline separated string
     """
+    # can hit empty lists (often in recursion)
+    # output looks nicer if they're output without formatting
+    if len(iterable) == 0:
+        return '\n' + '\t'*indent + f'{iterable}'
 
     if exclude is None:
         exclude = []
@@ -57,12 +66,32 @@ def format_iterable(iterable, exclude=None):
     ret = ''
     if mode == 0:
 
-        ret = '\n'.join([f'\t{a}: {v}' for a, v in iterable.items()
-                        if a not in exclude])
+        ret = []
+        for a, v in iterable.items():
+
+            if a not in exclude:
+                if type(v) in dispatch.keys():
+                    v = format_iterable(iterable=v,
+                                        exclude=exclude,
+                                        indent=indent+1)
+                ret.append('\t'*indent + f'{a}: {v}')
+
+        ret = '\n'.join(ret)
 
     elif mode == 1:
+        exclude.append('')
 
-        ret = '\n'.join([f'\t{v}' for v in iterable if v != ''])
+        ret = []
+        for v in iterable:
+
+            if v not in exclude:
+                if type(v) in dispatch.keys():
+                    v = format_iterable(iterable=v,
+                                        exclude=exclude,
+                                        indent=indent+1)
+                ret.append('\t'*indent + f'{v}')
+
+        ret = '\n'.join(ret)
 
     elif mode == 2:
         return iterable
