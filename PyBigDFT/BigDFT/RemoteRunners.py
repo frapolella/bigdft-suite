@@ -216,7 +216,7 @@ class RemoteFunction():
                 be granted.
 
         Returns:
-            dict: dictionary of {src: dest} files
+            list: list files
         """
         self.local_directory = src
         self.remote_directory = dest
@@ -238,6 +238,7 @@ class RemoteFunction():
                 organized as items of a dictionary.
         """
         if hasattr(self, 'files_have_been_sent') and self.files_have_been_sent:
+            self._logger.debug('files are marked as already sent')
             pass
         else:
             self.url.rsync(files,
@@ -320,7 +321,7 @@ class RemoteFunction():
         Return:
             bool: True if ready, False otherwise.
         """
-        logstr = ['checking for finished run:']
+        logstr = ['### New call: Checking for finished run:']
         logstr.append(f'remote: {remotely},')
         logstr.append(f'anyfile: {anyfile},')
         logstr.append(f'timeout: {timeout}')
@@ -332,7 +333,6 @@ class RemoteFunction():
         if verbose:
             print('Checking for finished run... ', end='')
         remotefile = self.resultfile
-        self._logger.debug(f'remotefile (init): {remotefile}')
 
         if remotely:
             # better to ask forgiveness...
@@ -360,8 +360,8 @@ class RemoteFunction():
             # TODO(lbeal) Propogate timeout feature from remote to local?
             root = self.local_directory
 
+        self._logger.debug(f'checking for {remotefile} in {root}')
         remotefile = join(root, remotefile)
-        self._logger.debug(f'remotefile (path): {remotefile}')
 
         # check that a remote results file exists
         # check_output will return a CalledProcessError
@@ -428,10 +428,10 @@ class RemoteFunction():
                            f'{format_iterable(files)}')
         if hasattr(self, 'files_have_been_received') and \
                 self.files_have_been_received:
-            self._logger.debug('files have already been received')
+            self._logger.debug('files have already been received, skipping...')
             pass
         else:
-            self._logger.debug('files not found, retreiving...')
+            self._logger.debug('files not already local, retreiving...')
             self.url.rsync(files,
                            self.local_directory,
                            self.remote_directory,
@@ -512,6 +512,7 @@ class RemoteDillFunction(RemoteFunction):
         self.function = _bind_closure(self.raw_function, **self.arguments)
 
     def _serialize(self, run_dir):
+        self._logger.debug('serialising a new Dill run')
         from os.path import join
         from dill import dump
         self.serialized_file = self.name + "-serialize.dill"
@@ -521,6 +522,7 @@ class RemoteDillFunction(RemoteFunction):
         return [self.serialized_file] + self.required_files
 
     def _make_run(self, run_dir):
+        self._logger.debug('serialising a new Dill run')
         self.resultfile = self.name + '-result.dill'
         self.runfile = self.name + "-run.py"
         pscript = ["# Run the serialized script\n"]
@@ -604,6 +606,7 @@ class RemoteJSONFunction(RemoteFunction):
             self.arguments, self.extra_encoder_functions)
 
     def _serialize(self, run_dir):
+        self._logger.debug('serialising a new JSON run')
         from os.path import join
         from futile.Utils import create_tarball
         if len(self.required_files) + len(self.arguments_serialization) == 0:
@@ -617,6 +620,7 @@ class RemoteJSONFunction(RemoteFunction):
         return [self.serialized_file] + self.required_files
 
     def _make_run(self, run_dir):
+        self._logger.debug('making a new JSON run')
         self.resultfile = self.name + '-result.json'
         self.runfile = self.name + "-run.py"
         pscript = ["kwargs = {}\n"]
@@ -952,6 +956,19 @@ class RemoteRunner(Runner, RemoteScript):
         else:
             files_to_send = self.setup(dest=self.run_options['remote_dir'],
                                        src=self.run_options['local_dir'])
+
+        if hasattr(self, 'files_have_been_received'):
+            skip = self.remote_function.arguments.get('skip', None)
+            force = self.remote_function.arguments.get('force', None)
+
+            if force or (not skip):
+                self._logger.debug('we are not skipping (or forcing a run), '
+                                   'but files_have_been_received has been set'
+                                   '. Deleting this attribute.')
+                delattr(self, 'files_have_been_received')
+
+        self._logger.debug('preprocessing completed with run_args: '
+                           f'{format_iterable(self.remote_function.arguments)}')
         return {'files': files_to_send}
 
     def _get_opts(self, opts):

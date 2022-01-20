@@ -237,6 +237,8 @@ class Runner():
         when subclassing :class:`Runner`.
 
         """
+        self._logger.info('### New Run with initial args: '
+                          f'{format_iterable(kwargs)}')
         from futile.Utils import dict_merge
         self._run_options(**kwargs)
         run_args = self.pre_processing()
