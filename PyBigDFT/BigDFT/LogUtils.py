@@ -3,7 +3,6 @@ Provides utilities for BigDFT logging events
 """
 
 import logging
-from collections.abc import Iterable
 
 
 levels = {'CRITICAL': logging.CRITICAL,

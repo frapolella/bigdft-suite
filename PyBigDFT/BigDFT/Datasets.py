@@ -188,6 +188,7 @@ class Dataset(Runner):
             # separate run
             for r in c['runs']:
                 if selection is not None and r not in selection:
+                    self._logger.debug(f'{r} not selected, skipping')
                     continue
                 inp = self.runs[r]
                 name = self.names[r]
@@ -256,9 +257,12 @@ class Dataset(Runner):
            >>> # in this example
            >>> data=study.fetch_results(id={'cr': 3}, attribute='energy')
         """
+        self._logger.info('fetching dataset results')
         if id is None:
             selection_to_run = list(range(len(self.names)))
             fetch_indices = selection_to_run
+            self._logger.debug('no id specified, indices are: '
+                               f'{format_iterable(fetch_indices)}')
         else:
             names = names_from_id(id)
             fetch_indices = []
@@ -271,15 +275,27 @@ class Dataset(Runner):
                 if run_if_not_present and irun not in self.results:
                     selection_to_run.append(irun)
                 fetch_indices.append(irun)
+            self._logger.debug(f'specified id: {format_iterable(id)}')
+            self._logger.debug('indices are: '
+                               f'{format_iterable(fetch_indices)}')
         # TODO(lbeal) ensure that forcing anyfile=True here is safe
         if len(selection_to_run) > 0:
             self._run_the_calculations(selection=selection_to_run,
                                        extra_run_args=dict(anyfile=True,
                                                            force=False))
+        self._logger.debug('run section complete, retreiving results...')
         data = []
         for irun in fetch_indices:
+            self._logger.debug(f'...for run {irun}')
             r = self.results[irun]
+            if r is None:
+                self._logger.debug('results returned None, possibly due to '
+                                   'async run. Attempting to call the '
+                                   'individual runner.')
+                r = self.calculators[irun]['calc'].fetch_result()
+
             data.append(r if attribute is None else getattr(r, attribute))
+        self._logger.debug(f'Done. data len: {len(data)}')
         return data
 
     def seek_convergence(self, rtol=1.e-5, atol=1.e-8, selection=None,

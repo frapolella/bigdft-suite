@@ -1152,8 +1152,9 @@ class RemoteDataset(Dataset):
             if not force:
                 if self.database.exists(name):  # self._check_database(name):
                     run_dir = self.get_global_option('run_dir')
-                    warn(str((name, run_dir)) + " already submitted",
-                         UserWarning)
+                    warnmsg = f'({name}, {run_dir}) already submitted'
+                    self._logger.warning(warnmsg)
+                    warn(warnmsg, UserWarning)
                     do_it = False
             if do_it:
                 selection.append(irun)
@@ -1169,7 +1170,7 @@ class RemoteDataset(Dataset):
                 dest=remote_dir, src=local_dir))
         # then send the data and mark them as sent.
         self._logger.info(f'files to send before run: '
-                          f'{format_iterable(files_to_send)}'
+                          f'{format_iterable(files_to_send)} '
                           'sending with a bulk rsync')
         for remote, files in files_to_send.items():
             self.url.rsync(files, local_dir, remote)
