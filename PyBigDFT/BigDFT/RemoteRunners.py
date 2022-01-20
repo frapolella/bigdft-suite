@@ -208,7 +208,7 @@ class RemoteFunction():
         """Create and list the files which have to be sent remotely.
 
         Args:
-            dest (str): remote_directory of the destination filesystem.
+            dest (str): remote_dir of the destination filesystem.
                 The directory should exist and write permission should
                 be granted.
             src (str): local directory to prepare the IO files to send.
@@ -218,8 +218,10 @@ class RemoteFunction():
         Returns:
             list: list files
         """
+        self._logger.debug('RemoteFunction Setup with dest: '
+                           f'{dest}, src: {src}')
         self.local_directory = src
-        self.remote_directory = dest
+        self.remote_dir = dest
         files_to_send = [f for f in self.prepare_files_to_send()]
         self.files_to_send = files_to_send
         files_to_receive = [f for f in self.prepare_files_to_receive()]
@@ -243,7 +245,7 @@ class RemoteFunction():
         else:
             self.url.rsync(files,
                            self.local_directory,
-                           self.remote_directory)
+                           self.remote_dir)
         self.files_sent(True)
 
     def append_function(self, extra_function):
@@ -274,7 +276,7 @@ class RemoteFunction():
         which will then be employed to run the function.
 
         Args:
-            dest (str): remote_directory of the destination filesystem.
+            dest (str): remote_dir of the destination filesystem.
                 The directory should exist and write permission should
                 be granted.
             src (str): local directory to prepare the IO files to send.
@@ -299,7 +301,7 @@ class RemoteFunction():
         """
         command = self.submitter + ' ' + self.main_runfile
         if remotely or not remote_cwd:
-            command = 'cd '+self.remote_directory + ' && ' + command
+            command = 'cd ' + self.remote_dir + ' && ' + command
         return command
 
     def is_finished(self, remotely=True, anyfile=True,
@@ -337,7 +339,7 @@ class RemoteFunction():
         if remotely:
             # better to ask forgiveness...
             try:
-                root = self.remote_directory
+                root = self.remote_dir
             except AttributeError as E:
                 # no remote file found, probably haven't called run() prior
                 # initiate timeout behaviour if enabled
@@ -434,7 +436,7 @@ class RemoteFunction():
             self._logger.debug('files not already local, retreiving...')
             self.url.rsync(files,
                            self.local_directory,
-                           self.remote_directory,
+                           self.remote_dir,
                            push=False)
         self._logger.debug('marking files as received')
         self.files_received(True)
@@ -499,7 +501,8 @@ class RemoteDillFunction(RemoteFunction):
                  output_files=[], **kwargs):
         self._logger = logging.getLogger(__name__ + '.' +
                                          self.__class__.__name__)
-        self._logger.debug(f'{self.__class__.__name__} created')
+        self._logger.debug(f'{self.__class__.__name__} created with locals: '
+                           f'{format_iterable(locals())}')
         self.name = name
         self.submitter = submitter
         self.appended_functions = []
@@ -582,7 +585,8 @@ class RemoteJSONFunction(RemoteFunction):
                  required_files=[], output_files=[], **kwargs):
         self._logger = logging.getLogger(__name__ + '.' +
                                          self.__class__.__name__)
-        self._logger.debug(f'{self.__class__.__name__} created')
+        self._logger.debug(f'{self.__class__.__name__} created with locals: '
+                           f'{format_iterable(locals())}')
         from inspect import getsource
         self.name = name
         self.function = getsource(function)
@@ -888,6 +892,8 @@ class RemoteRunner(Runner, RemoteScript):
                 rsync = '-auq'
         url.rsync_flags = rsync
         self.url = url
+        # make sure we can stage files for a run
+        self.url.ensure_dir(local_dir, force_local=True)
 
         if function is None:  # function is always AiidaCalculator for aiida
             if self.protocol != 'aiida':
@@ -1003,7 +1009,7 @@ class RemoteRunner(Runner, RemoteScript):
             self._logger.debug('skip command active, checking '
                                'for finished run remotely')
             if self.is_finished(anyfile=anyfile, verbose=False):
-                rfile = os.path.join(self.remote_directory, self.resultfile)
+                rfile = os.path.join(self.remote_dir, self.resultfile)
                 self._logger.debug(f'touching file {rfile} to prevent rerun')
                 self.url.cmd(f'touch {rfile}')
                 return {'status': 'finished_remotely'}
@@ -1204,7 +1210,8 @@ class RemoteDataset(Dataset):
         Returns:
             bool: True if all runs have completed
         """
-        self._logger.info('checking for finished runs')
+        self._logger.info('querying the status of each run in the dataset '
+                          f'anyfile: {anyfile}')
         fin = True
         for irun, calc in enumerate(self.calculators):
             if irun in self.selection:
