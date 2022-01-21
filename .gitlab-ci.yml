@@ -242,7 +242,7 @@ pages:
   artifacts:
     paths:
       - public
-  # needs: ["Basic", "Sphinx"]  # deploy pages after build
+  needs: ["Basic", "OpenCL", "ntpoly-build", "Sphinx"]  # deploy pages after build
 
 ntpoly-build:
   #image: $SDK_DOCKER_IMAGE
