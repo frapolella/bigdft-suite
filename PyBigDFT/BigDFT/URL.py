@@ -2,8 +2,8 @@
 The URL handler exists to assist connection to a remote system.
 
 As it also wraps file transfer and command execution systems, even non-remote
-runs should rely on the use of a URL class. This allows RemoteRunners to
-focus on the file and job handling aspects
+runs should rely on the use of a URL class. For developers:
+This allows RemoteRunners to focus on the file and job handling aspects
 """
 
 import subprocess
@@ -20,7 +20,8 @@ module_logger = logging.getLogger(__name__)
 
 
 class URL:
-    """Container to store the connection info for a Remote run
+    """
+    Container to store the connection info for a Remote run
 
     Arguments:
         user (str):
@@ -29,6 +30,58 @@ class URL:
             host address of the remote system
         port (int, str):
             port to connect to for ssh tunnels
+
+    URL can be initialised empty and updated, or produced in a number of ways:
+
+    >>> u = URL()
+    >>> print(u.local)
+    >>> True
+    >>> u.user = 'user'
+    >>> u.host = '192.168.0.0'
+    >>> print(u.local)
+    >>> False
+
+    Initialised with args from the start:
+
+    >>> u = URL(user='user', host='192.168.0.0')
+    >>> print(u.local)
+    >>> False
+
+    Or built from a legacy-style string:
+
+    >>> u = URL.from_string('user@192.168.0.0')
+    >>> print(u.local)
+    >>> False
+
+    A URL instance can also connect to SSH tunnels, simply specify your
+    local endpoint. (URL uses the presence of a port to detect tunnels).
+
+    >>> u = URL(user='user', host='127.0.0.10', port=1000)
+    >>> print(u.local)
+    >>> False
+    >>> print(u.is_tunnel)
+    >>> True
+
+    For support creating a tunnel connection, URL has the ability to assist
+    by providing the commands needed. Though you must provide the address of
+    the tunnel target for this
+
+    >>> u = URL.from_tunnel(user='user', host='192.168.0.0')
+
+    You will then be given two commands to enter on the remote:
+
+    - command 1 sets up the tunnel
+    - command 2 tests the tunnel
+
+    Once this is done, confirm to the tunnel constructor that the tunnel is
+    active with "y" and URL will connect.
+
+    There is also the functionality to test the connection with the remote:
+
+    ``URL.test_connection()``
+
+    This function, when called, will attempt to create folders on both local
+    and remote systems, then test file transfer functionality between them.
     """
 
     _tunnel_port_range = (1000, 10000)
