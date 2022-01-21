@@ -369,7 +369,7 @@ class RemoteFunction():
         if not remotely or self.url.local:
             if verbose:
                 print('locally... ', end='')
-            ret = check_output(["ls", root]).decode('utf-8')
+            ret = self.url.cmd('ls ' + root, local=True)
         else:
             if verbose:
                 print('remotely... ', end='')
