@@ -341,7 +341,8 @@ class URL:
                 stdout if not async, None otherwise
         """
         self._logger.debug(f'executing command {repr(cmd)} '
-                           f'with local verbosity {verbose}')
+                           f'with local verbosity {verbose} '
+                           f'working directory {os.getcwd()}')
         if verbose is None:
             verbose = self.verbose
             self._logger.debug(f'updating verbose to URL.verbose: {verbose}')

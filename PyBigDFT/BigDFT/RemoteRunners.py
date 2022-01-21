@@ -424,6 +424,8 @@ class RemoteFunction():
         Fetch files back from the run directory as needed.
         Mark them as received once done.
         """
+        # cut down the list to unique filenames
+        files = [f for f in set(files)]
         self._logger.debug('requesting file retreival for files: '
                            f'{format_iterable(files)}')
         if hasattr(self, 'files_have_been_received') and \
@@ -557,7 +559,9 @@ class RemoteDillFunction(RemoteFunction):
     def _read_results(self, run_dir):
         from dill import load
         from os.path import join
-        with open(join(run_dir, self.resultfile), "rb") as ifile:
+        rfile = join(run_dir, self.resultfile)
+        self._logger.debug(f'reading results from file {rfile}')
+        with open(rfile, "rb") as ifile:
             res = load(ifile)
         return res
 
@@ -720,7 +724,9 @@ class RemoteJSONFunction(RemoteFunction):
     def _read_results(self, run_dir):
         from json import load
         from os.path import join
-        with open(join(run_dir, self.resultfile), "r") as ifile:
+        rfile = join(run_dir, self.resultfile)
+        self._logger.debug(f'reading results from file {rfile}')
+        with open(rfile, "r") as ifile:
             res = load(ifile)
         return res
 
@@ -988,6 +994,8 @@ class RemoteRunner(Runner, RemoteScript):
         """Ensure protected arguments, and gather the files to send."""
         reargs = self._check_protected_arguments(self.run_options['arguments'])
         self.remote_function.arguments = reargs
+        self.url.ensure_dir(self.run_options['local_dir'], force_local=True)
+        self.url.ensure_dir(self.run_options['remote_dir'])
         if hasattr(self, 'files_to_send'):
             files_to_send = self.files_to_send
         else:
