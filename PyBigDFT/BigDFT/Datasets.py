@@ -297,8 +297,6 @@ class Dataset(Runner):
                                    'async run. Attempting to call the '
                                    'individual runner.')
                 calc = self.calculators[irun]['calc']
-                self._logger.debug(f'calc dir: {format_iterable(dir(calc))}')
-                self._logger.debug(f'remote func dir: {format_iterable(dir(calc.remote_function))}')
                 # ensure the remote_dir and local_dir is propagated to runner
                 if not hasattr(calc, 'remote_directory'):
                     remote_dir = self._global_options.get('remote_dir', None)
@@ -313,8 +311,8 @@ class Dataset(Runner):
                     self._logger.debug(f'update run {irun} local_dir '
                                        f'option to {local_dir}')
                 resultfile = calc.remote_function._make_run('',
-                                                             dry_run = True)
-                self._logger.debug(f'updating calc result file to '
+                                                            dry_run=True)
+                self._logger.debug('updating calc result file to '
                                    f'{resultfile}')
                 calc.resultfile = resultfile
                 if hasattr(calc, 'resultfiles'):
