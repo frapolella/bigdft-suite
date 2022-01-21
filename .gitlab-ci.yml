@@ -163,8 +163,10 @@ bigdft-linear-multipoles:
   before_script:
     - python3 -m pip install scipy
     - *test_environment_variables
-    - export PYTHONPATH=tmp_client/install/lib/python3.7/site-packages
-    # - source tmp_client/install/bin/bigdftvars.sh # employs the PyBigDFT of the client
+    - cd tmp
+    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc build biopython
+    - cd ../
+    - source tmp/install/bin/bigdftvars.sh # employs the PyBigDFT of the client
   script:
     - cd tmp/bigdft/tests/DFT/linear
     - CHECK_MODE=custom make check checkonly_that="multipoles H2Omultipoles"
