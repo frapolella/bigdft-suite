@@ -98,8 +98,7 @@ class RemoteFunction():
             the requirement of too much disk space.
     """
     def __init__(self, submitter, name, **kwargs):
-        self._logger = logging.getLogger(__name__ + '.' +
-                                         self.__class__.__name__)
+        self._logger = logging.getLogger(__name__ + '.' + 'RemoteFunction')
         self._logger.error('baseclass RemoteFunction has been called')
         self.name = name
         self.submitter = submitter
@@ -349,6 +348,7 @@ class RemoteFunction():
                     self._is_finished_timeout += 1
 
                     if self._is_finished_timeout >= timeout:
+                        self._logger.error('is_finished timed out')
                         if verbose:
                             print('Remote run not found (have we run?)')
                         raise AttributeError(E)
@@ -497,9 +497,9 @@ class RemoteDillFunction(RemoteFunction):
     """
     def __init__(self, submitter, name, function, required_files=[],
                  output_files=[], **kwargs):
-        self._logger = logging.getLogger(__name__ + '.' +
-                                         self.__class__.__name__)
-        self._logger.debug(f'{self.__class__.__name__} created')
+        self._logger = logging.getLogger(__name__ + '.' + 'RemoteDillFunction')
+        self._logger.debug(f'{self.__class__.__name__} created with locals: '
+                           f'{format_iterable(locals())}')
         self.name = name
         self.submitter = submitter
         self.appended_functions = []
@@ -521,10 +521,28 @@ class RemoteDillFunction(RemoteFunction):
             dump(self.function, ofile, recurse=False)
         return [self.serialized_file] + self.required_files
 
-    def _make_run(self, run_dir):
-        self._logger.debug('serialising a new Dill run')
+    def _make_run(self, run_dir, dry_run=False):
+        """
+        Build the setup script for this run
+
+        Arguments:
+            run_dir (str):
+                run directory
+            dry_run (bool):
+                create attributes only
+
+        Returns:
+            str:
+                setup script to produce the correct files on the remote.
+                resultfile name if dry_run
+        """
         self.resultfile = self.name + '-result.dill'
         self.runfile = self.name + "-run.py"
+        self._logger.debug('making a new dill run. '
+                           f'resultfile: {self.resultfile}, '
+                           f'runfile: {self.runfile}')
+        if dry_run:
+            return self.resultfile
         pscript = ["# Run the serialized script\n"]
         pscript.append("from dill import load, dump\n")
         pscript.append("with open(\""+self.serialized_file+"\" , \"rb\")")
@@ -580,9 +598,9 @@ class RemoteJSONFunction(RemoteFunction):
     """
     def __init__(self, submitter, name, function, extra_encoder_functions=[],
                  required_files=[], output_files=[], **kwargs):
-        self._logger = logging.getLogger(__name__ + '.' +
-                                         self.__class__.__name__)
-        self._logger.debug(f'{self.__class__.__name__} created')
+        self._logger = logging.getLogger(__name__ + '.' + 'RemoteJSONFunction')
+        self._logger.debug(f'{self.__class__.__name__} created with locals: '
+                           f'{format_iterable(locals())}')
         from inspect import getsource
         self.name = name
         self.function = getsource(function)
@@ -619,12 +637,30 @@ class RemoteJSONFunction(RemoteFunction):
                         for k, v in self.arguments_serialization.items()})
         return [self.serialized_file] + self.required_files
 
-    def _make_run(self, run_dir):
-        self._logger.debug('making a new JSON run')
+    def _make_run(self, run_dir, dry_run=False):
+        """
+        Build the setup script for this run
+
+        Arguments:
+            run_dir (str):
+                run directory
+            dry_run (bool):
+                create attributes only
+
+        Returns:
+            str:
+                setup script to produce the correct files on the remote.
+                 resultfile name if dry_run
+        """
         self.resultfile = self.name + '-result.json'
         self.runfile = self.name + "-run.py"
+        self._logger.debug('making a new JSON run. '
+                           f'resultfile: {self.resultfile}, '
+                           f'runfile: {self.runfile}')
         pscript = ["kwargs = {}\n"]
         pscript.append("import json\n")
+        if dry_run:
+            return self.resultfile
         if self.serialized_file != '':
             pscript.append("# Unpack the argument tarfile if present\n")
             pscript.append("import tarfile\n")
@@ -702,7 +738,7 @@ if AIIDA_FLAG:
 
         def __init__(self, name, **kwargs):
             self._logger = logging.getLogger(__name__ + '.' +
-                                             self.__class__.__name__)
+                                             'RemoteAiidaFunction')
             self._logger.debug(f'{self.__class__.__name__} created')
             self.name = name
             self.remotely = False  # yes, but also no
@@ -829,7 +865,7 @@ class RemoteRunner(Runner, RemoteScript):
             if not provided.
         script (str): The script to be executed provided in string form.
             The result file of the script is assumed to be named
-            `<name>-script-result`.
+            `<name>-function-result`.
         submitter (str): the interpreter to be invoked. Should be, e.g.
             `bash` if the script is a shell script, or `qsub` if this is a
             submission script.
@@ -898,7 +934,7 @@ class RemoteRunner(Runner, RemoteScript):
         if name is None:
             name = function.__name__
         super().__init__(submitter=submitter, name=name, script=script,
-                         result_file=name + '-script-result',
+                         result_file=name + '-function-result',
                          url=url, skip=skip, asynchronous=asynchronous,
                          remote_dir=remote_dir, local_dir=local_dir,
                          protocol=self.protocol, python=python,
@@ -911,6 +947,7 @@ class RemoteRunner(Runner, RemoteScript):
         self.append_function(self.remote_function)
 
     def _create_remote_function(self, name, options):
+        self._logger.debug('creating the remote function')
         rfargs = {'submitter': options['python'],
                   'name': name + '-function',
                   'function': options['function'],

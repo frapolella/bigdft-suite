@@ -135,7 +135,8 @@ class Runner():
         mro = type(self).mro()
         imro = mro.index(Runner)
         if not issubclass(object, type(self).mro()[imro + 1]):
-            self._logger.info(f'Forwarding args to parent {super()}')
+            self._logger.info(f'Forwarding args to parent {super()} args: '
+                              f'{format_iterable(kwargs)}')
             super().__init__(**kwargs)  # forward aspecific arguments
         self._global_options = copy.deepcopy(kwargs)
 

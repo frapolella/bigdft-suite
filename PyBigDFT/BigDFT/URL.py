@@ -406,16 +406,18 @@ class URL:
         self._logger.debug(f'rsync command produced: {cmd}')
         return self.cmd(cmd)
 
-    def ensure_dir(self, dir):
+    def ensure_dir(self, dir, force_local=False):
         """
         Ensure a directory exists by attempting to create it
 
         Arguments:
             dir (str):
                 directory to create
+            force_local (bool):
+                force a local run
         """
         self._logger.debug(f'ensuring presence of dir {dir}')
-        if self.local:
+        if self.local or force_local:
             self._logger.debug('running locally, use os module')
             try:
                 os.mkdir(dir)

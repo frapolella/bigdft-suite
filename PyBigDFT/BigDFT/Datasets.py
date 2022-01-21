@@ -29,7 +29,8 @@ def _is_WSL():
     import os
     osinfo = os.uname().release
     WSL = 'WSL' in osinfo
-    module_logger.debug(f'checking for WSL using os release: {osinfo}')
+    module_logger.debug(f'checking for WSL using os release: {osinfo}: '
+                        f'{WSL}')
     return WSL
 
 
@@ -259,8 +260,11 @@ class Dataset(Runner):
         """
         self._logger.info('fetching dataset results')
         if id is None:
-            selection_to_run = list(range(len(self.names)))
-            fetch_indices = selection_to_run
+            fetch_indices = list(range(len(self.names)))
+            if run_if_not_present:
+                selection_to_run = fetch_indices
+            else:
+                selection_to_run = []
             self._logger.debug('no id specified, indices are: '
                                f'{format_iterable(fetch_indices)}')
         else:
@@ -287,12 +291,38 @@ class Dataset(Runner):
         data = []
         for irun in fetch_indices:
             self._logger.debug(f'...for run {irun}')
-            r = self.results[irun]
+            r = self.results.get(irun, None)
             if r is None:
                 self._logger.debug('results returned None, possibly due to '
                                    'async run. Attempting to call the '
                                    'individual runner.')
-                r = self.calculators[irun]['calc'].fetch_result()
+                calc = self.calculators[irun]['calc']
+                self._logger.debug(f'calc dir: {format_iterable(dir(calc))}')
+                self._logger.debug(f'remote func dir: {format_iterable(dir(calc.remote_function))}')
+                # ensure the remote_dir and local_dir is propagated to runner
+                if not hasattr(calc, 'remote_directory'):
+                    remote_dir = self._global_options.get('remote_dir', None)
+                    calc.remote_directory = remote_dir
+                    self._logger.debug(f'update run {irun} remote_dir '
+                                       f'option to {remote_dir}')
+                if not hasattr(calc, 'local_directory'):
+                    local_dir = self._global_options.get('local_dir', None)
+                    if local_dir is None:
+                        local_dir = self._global_options.get('run_dir', None)
+                    calc.local_directory = local_dir
+                    self._logger.debug(f'update run {irun} local_dir '
+                                       f'option to {local_dir}')
+                resultfile = calc.remote_function._make_run('',
+                                                             dry_run = True)
+                self._logger.debug(f'updating calc result file to '
+                                   f'{resultfile}')
+                calc.resultfile = resultfile
+                if hasattr(calc, 'resultfiles'):
+                    calc.resultfiles.append(resultfile)
+                else:
+                    calc.resultfiles = [resultfile]
+
+                r = calc.fetch_result()
 
             data.append(r if attribute is None else getattr(r, attribute))
         self._logger.debug(f'Done. data len: {len(data)}')
