@@ -294,7 +294,7 @@ class RemoteFunction():
         Advanced arguments such as ``anyfile`` and ``timeout`` can greatly
         enhance the capabilities of these checks.
 
-        ###Anyfile
+        Anyfile
 
         The ``anyfile`` argument states whether ``is_finished()`` cares about
         *any* file that matches the resultfile name for the run, or should
@@ -304,7 +304,7 @@ class RemoteFunction():
         that get returned from the remote are due to a recent run, and not one
         that has been run previously and the files have not been cleaned up.
 
-        ###Timeout
+        Timeout
 
         If is_finished is called before a run is created, it will raise a
         ValueError stating so.
@@ -319,7 +319,7 @@ class RemoteFunction():
         and it starting. This will, however, cause an infinite loop if the
         job fails to create a run for another reason.
 
-        ###Final Notes
+        Final Notes
 
         Verbosity can be explicity set for each call, allowing a run where
         the global verbosity is False to provide info on the run states, or

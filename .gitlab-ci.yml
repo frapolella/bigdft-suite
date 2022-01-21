@@ -197,12 +197,26 @@ pybigdft-examples:
     - cd pybigdft-examples
     - python -m unittest discover -s $PYTHONPATH/BigDFT/ -p "check_examples.py" > out.txt
     - py.test --nbval --disable-warnings ../bigdft-doc/tutorials/Systems.ipynb
+  artifacts:
+    when: always
+    paths:
+      - pybigdft-examples
+  retry: 1
+
+pybigdft-nbtests:
+  stage: check
+  before_script:
+    - *test_environment_variables
+    - source tmp/install/bin/bigdftvars.sh
+    - export BIGDFT_MPIRUN="mpirun -np 3"
+  script:
     - py.test --nbval-lax --disable-warnings ../PyBigDFT/Tests
   artifacts:
     when: always
     paths:
       - pybigdft-examples
   retry: 1
+  needs: [pybigdft-examples]
 
 Sphinx:
   image: $SDK_DOCKER_IMAGE
