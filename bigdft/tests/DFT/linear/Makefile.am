@@ -166,8 +166,8 @@ multipoles_waterQMQM.out.pre-in: multipoles_waterQM.out.out
 multipoles_waterQM.out.post-out:
 	$(PYTHON) prepare_QMQM.py
 
-multipoles_periodic.out.post-out:
-	$(PYTHON) get_purities_and_charges.py log-periodic.yaml >> log-periodic.yaml
+# multipoles_periodic.out.post-out:
+# 	$(PYTHON) get_purities_and_charges.py log-periodic.yaml >> log-periodic.yaml
 
 cleanup.out.post-out:
 	$(abs_top_builddir)/src/bigdft-tool \
