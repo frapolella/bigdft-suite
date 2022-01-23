@@ -244,7 +244,7 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
             `custom_fixing_function` if present.
     """
     from pdbfixer import PDBFixer
-    from openmm.openmm.app import PDBFile
+    from openmm.app import PDBFile
     from BigDFT import IO, BioQM
     from os.path import isfile
     from os import remove
