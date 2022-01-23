@@ -275,6 +275,7 @@ module module_input_keys
      integer ::  nsteps
      character(len=100) :: extraOrbital
      character(len=max_field_length) :: nab_options
+     character(len=max_field_length) :: sirius_config
      character(len=1000) :: xabs_res_prefix
 
      !> Frequencies calculations (finite difference)
@@ -1716,6 +1717,9 @@ contains
        case(SECTIONS)
        case(SECTION_BUFFER)
        case(SECTION_PASSIVATION)
+       case(SIRIUS_CONFIG)
+          in%sirius_config=val
+          print *, in%sirius_config
        case DEFAULT
           if (bigdft_mpi%iproc==0) &
                call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
@@ -2547,6 +2551,7 @@ contains
     nullify(in%PS_dict_seq)
     nullify(in%chess_dict)
     nullify(in%at_gamma)
+    call f_zero(in%sirius_config)
     call f_zero(in%calculate_strten)
     call f_zero(in%calculate_magnetic_torque)
     call f_zero(in%do_spin_dynamics)
