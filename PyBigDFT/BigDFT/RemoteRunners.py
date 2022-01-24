@@ -930,7 +930,6 @@ class RemoteRunner(Runner, RemoteScript):
                 # touch the files to prevent infinite is_finished() loops
                 rfile = self.local_directory + '/' + self.resultfile
                 self.url.cmd(f'touch {rfile}')
-                        verbose=self.verbose)
                 return {'status': 'finished_locally'}
         self.send_files(files)
         if self.run_options['skip'] and not force:
@@ -938,7 +937,6 @@ class RemoteRunner(Runner, RemoteScript):
                 self.status = 'finished_remotely'
                 rfile = self.remote_directory + '/' + self.resultfile
                 self.url.cmd(f'touch {rfile}')
-                        verbose=self.verbose)
                 return {'status': 'finished_remotely'}
         command = self.call()
         asynchronous = False
