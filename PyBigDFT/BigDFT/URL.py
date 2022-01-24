@@ -205,9 +205,9 @@ class URL:
         remote server.
 
         For example, to connect to our ``192.168.0.0`` server, the connection
-        details for a standard ssh are required variables. You can optionally
-        specify the tunnel *endpoint*: The "local" IP address and port of the
-        tunnel.
+        details for a standard ``ssh`` are required variables. You can
+        optionally specify the tunnel *endpoint*: The "local" IP address and
+        port of the tunnel.
 
         When creating a tunnel, you will be given two commands:
 
@@ -216,7 +216,7 @@ class URL:
 
         The tunnel creation command will look similar to this:
 
-        ``ssh user@192.168.0.0 -L 1000:127.0.0.10:192.168.0.0:22 -N```
+        ``ssh user@192.168.0.0 -L 1000:127.0.0.10:192.168.0.0:22 -N``
 
         Whereas the test command will be a simple ssh "ls" command to ensure
         that the tunnel is operational and allows info transfer.

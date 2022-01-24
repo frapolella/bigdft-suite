@@ -3,7 +3,14 @@ This module wraps the classes and functions you will need if you want to run
 PyBigDFT operations on a remote machine.
 """
 
-from BigDFT.RemoteRunnerUtils import *
+try:
+    from BigDFT.AiidaCalculator import AiidaCalculator  # noqa F401
+    AIIDA_FLAG = True
+    from BigDFT.RemoteRunnerUtils import RemoteAiidaFunction
+except ModuleNotFoundError:
+    AIIDA_FLAG = False
+from BigDFT.RemoteRunnerUtils import RemoteScript, \
+    RemoteJSONFunction, RemoteDillFunction
 from BigDFT.Calculators import Runner
 from BigDFT.Datasets import Dataset
 from BigDFT.URL import URL

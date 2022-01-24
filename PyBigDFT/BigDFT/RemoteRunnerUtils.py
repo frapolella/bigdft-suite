@@ -7,7 +7,6 @@ except ModuleNotFoundError:
 
 import logging
 from BigDFT.LogUtils import format_iterable
-import os
 
 
 # create and link logger
@@ -333,7 +332,6 @@ class RemoteFunction():
         logstr.append(f'anyfile: {anyfile},')
         logstr.append(f'timeout: {timeout}')
         self._logger.debug(' '.join(logstr))
-        from subprocess import check_output
         from os.path import join, getmtime
         if verbose is None:
             verbose = self.verbose
