@@ -210,8 +210,14 @@ pybigdft-nbtests:
     - source tmp/install/bin/bigdftvars.sh
   script:
     - cd ${CI_PROJECT_DIR}/PyBigDFT/Tests
+    - mkdir log
     - py.test --nbval-lax --disable-warnings .
+    - mv ${CI_PROJECT_DIR}/PyBigDFT/BigDFT.log .
   retry: 1
+  artifacts:
+    when: always
+    paths:
+      - ./BigDFT_log.yaml
 
 Sphinx:
   image: $SDK_DOCKER_IMAGE

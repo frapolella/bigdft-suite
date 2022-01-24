@@ -7,7 +7,7 @@ import BigDFT.LogUtils as LogUtils
 filepath = os.path.abspath(__file__)
 pybigdftpath = os.path.abspath(os.path.join(filepath, '../..'))
 
-logpath = os.path.abspath(os.path.join(pybigdftpath, './') + 'BigDFT.yaml')
+logpath = os.path.abspath(os.path.join(pybigdftpath, './') + 'BigDFT_log.yaml')
 
 # create logger, file handler and formatter
 module_logger = logging.getLogger(__name__)
