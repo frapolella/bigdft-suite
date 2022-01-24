@@ -207,12 +207,11 @@ pybigdft-nbtests:
   stage: check
   before_script:
     - *test_environment_variables
+    - source tmp/install/bin/bigdftvars.sh
   script:
     - cd ${CI_PROJECT_DIR}/PyBigDFT/Tests
-    - echo ls
     - py.test --nbval-lax --disable-warnings .
   retry: 1
-  needs: [pybigdft-examples]
 
 Sphinx:
   image: $SDK_DOCKER_IMAGE
