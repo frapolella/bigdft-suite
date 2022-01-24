@@ -209,7 +209,8 @@ pybigdft-nbtests:
     - *test_environment_variables
   script:
     - cd ${CI_PROJECT_DIR}/PyBigDFT/Tests
-    - py.test --nbval-lax --disable-warnings ../PyBigDFT/Tests
+    - echo ls
+    - py.test --nbval-lax --disable-warnings .
   retry: 1
   needs: [pybigdft-examples]
 
