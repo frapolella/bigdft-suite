@@ -31,7 +31,12 @@ class URL:
         port (int, str):
             port to connect to for ssh tunnels
 
-    URL can be initialised empty and updated, or produced in a number of ways:
+    The following examples should give you an idea of basic usage of the URL
+    module. Lets assume we have a remote server we want to run on, with IP
+    address ``192.168.0.0``, and we have access via user ``user``
+
+    URL can be initialised empty then updated with connection details, or
+    produced in a number of ways:
 
     >>> u = URL()
     >>> print(u.local)
@@ -47,14 +52,14 @@ class URL:
     >>> print(u.local)
     >>> False
 
-    Or built from a legacy-style string:
+    Or built from a "legacy" style string:
 
     >>> u = URL.from_string('user@192.168.0.0')
     >>> print(u.local)
     >>> False
 
-    A URL instance can also connect to SSH tunnels, simply specify your
-    local endpoint. (URL uses the presence of a port to detect tunnels).
+    A URL instance can also connect to an existing SSH tunnel, simply specify
+    your local endpoint. (URL uses the presence of a port to detect tunnels).
 
     >>> u = URL(user='user', host='127.0.0.10', port=1000)
     >>> print(u.local)
@@ -76,12 +81,16 @@ class URL:
     Once this is done, confirm to the tunnel constructor that the tunnel is
     active with "y" and URL will connect.
 
+    See URL.from_tunnel() for more details.
+
     There is also the functionality to test the connection with the remote:
 
     ``URL.test_connection()``
 
     This function, when called, will attempt to create folders on both local
     and remote systems, then test file transfer functionality between them.
+
+    Further details of attributes and methods are below:
     """
 
     _tunnel_port_range = (1000, 10000)
@@ -134,7 +143,7 @@ class URL:
                 sets verbosity for connection actions
 
         Returns:
-            BigDFT.URL
+            URL
         """
 
         module_logger.debug(f'creating URL() from {string}')
@@ -175,21 +184,46 @@ class URL:
                 username for remote host
             host (str):
                 hostname to connect to
-            port (int):
-                local port to connect to. Defaults to 1800
-            endpoint (str):
-                local tunnel endpoint. Defaults to 127.0.0.10
-            rsync (str):
+            port (int, optional):
+                local port to connect to. Defaults to ``1800``
+            endpoint (str, optional):
+                local tunnel endpoint. Defaults to ``127.0.0.10``
+            rsync (str, optional):
                 rsync flags to be given to URL, if needed
             background (bool, optional):
                 place the process in the background
 
                 .. warning::
 
-                    The process should be killed when not needed
+                    The process should be killed when not needed if placed
+                    in the background
 
         Returns:
-            BigDFT.URL
+            URL
+
+        When creating a tunnel connection you must specify the address of the
+        remote server.
+
+        For example, to connect to our ``192.168.0.0`` server, the connection
+        details for a standard ssh are required variables. You can optionally
+        specify the tunnel *endpoint*: The "local" IP address and port of the
+        tunnel.
+
+        When creating a tunnel, you will be given two commands:
+
+        - tunnel creation command
+        - tunnel test command
+
+        The tunnel creation command will look similar to this:
+
+        ``ssh user@192.168.0.0 -L 1000:127.0.0.10:192.168.0.0:22 -N```
+
+        Whereas the test command will be a simple ssh "ls" command to ensure
+        that the tunnel is operational and allows info transfer.
+
+        ``ssh -p 1000 127.0.0.10 "ls"``
+
+        Assuming everything works, enter ``y`` to continue.
         """
 
         if user is None:
@@ -337,7 +371,7 @@ class URL:
                 verbosity override for this execution
 
         Returns:
-            (str):
+            str:
                 stdout if not async, None otherwise
         """
         self._logger.debug(f'executing command {repr(cmd)} '
@@ -414,7 +448,7 @@ class URL:
             push (bool):
                 files are to be sent (or received)
         Returns:
-            (str):
+            str:
                 the rsync command stdout
         """
         self._logger.debug(f'performing rsync from {origin} to {target} '
@@ -497,7 +531,7 @@ class URL:
                 verbosity for this test
 
         Returns:
-            (bool):
+            bool:
                 True if test was successful
         """
         # Note for devs: connection test should still function regardless of
