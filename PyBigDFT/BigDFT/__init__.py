@@ -7,7 +7,7 @@ import BigDFT.LogUtils as LogUtils
 filepath = os.path.abspath(__file__)
 pybigdftpath = os.path.abspath(os.path.join(filepath, '../..'))
 
-logpath = os.path.abspath(os.path.join(pybigdftpath, './') + 'BigDFT.log')
+logpath = os.path.abspath(os.path.join(pybigdftpath, './') + 'BigDFT.yaml')
 
 # create logger, file handler and formatter
 module_logger = logging.getLogger(__name__)
@@ -16,7 +16,8 @@ file_handler = logging.FileHandler(logpath)
 formatter = logging.Formatter('%(asctime)s - '
                               '%(levelname)s - '
                               '%(name)s.%(funcName)s: '
-                              '%(message)s')
+                              '%(message)s',
+                              datefmt='%Y-%m-%d %H-%M-%S')
 
 # connect it all together and initialise
 file_handler.setFormatter(formatter)
