@@ -213,11 +213,12 @@ pybigdft-nbtests:
     - mkdir log
     - py.test --nbval-lax --disable-warnings .
     - mv ${CI_PROJECT_DIR}/PyBigDFT/BigDFT.log .
-  retry: 1
+#  retry: 1
   artifacts:
     when: always
     paths:
-      - ./BigDFT_log.yaml
+      - ../BigDFT_log.yaml
+  timeout: 2 hours
 
 Sphinx:
   image: $SDK_DOCKER_IMAGE
