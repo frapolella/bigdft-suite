@@ -207,14 +207,9 @@ pybigdft-nbtests:
   stage: check
   before_script:
     - *test_environment_variables
-    - source tmp/install/bin/bigdftvars.sh
-    - export BIGDFT_MPIRUN="mpirun -np 3"
   script:
+    - cd ${CI_PROJECT_DIR}/PyBigDFT/Tests
     - py.test --nbval-lax --disable-warnings ../PyBigDFT/Tests
-  artifacts:
-    when: always
-    paths:
-      - pybigdft-examples
   retry: 1
   needs: [pybigdft-examples]
 
