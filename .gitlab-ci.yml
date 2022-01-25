@@ -219,6 +219,7 @@ pybigdft-nbtests:
   artifacts:
     when: always
     paths:
+      - BigDFT_log.yaml
       - "Tests"
       - $BigDFT_logpath  # perhaps this will grab the file
 
