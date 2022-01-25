@@ -352,7 +352,7 @@ class Atom(MutableMapping):
         if 'r' in self.store:
             pos = self.store['r']
         elif all([c in self.store for c in ['r_0', 'r_1', 'r_2']]):
-
+            pass
         else:
             pos = self.store[self.sym]
         pos = array([float(x) for x in pos])

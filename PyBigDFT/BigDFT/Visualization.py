@@ -115,7 +115,11 @@ class InlineVisualizer():
             if (gridlist is not None) or (gridlist is None and
                                           s == len(syslist) - 1):
                 i = 0
-                for fragid, frag in syslist[0].items():
+                #LR: this is not guaranteed to be in the correct order
+                #for fragid, frag in syslist[0].items():
+                reorder = reorder_fragments(syslist[0])
+                for fragid in reorder:
+                    frag = syslist[0][fragid] 
                     if fragid in this_colordict:
                         color = this_colordict[fragid]
                     else:
@@ -572,3 +576,28 @@ def _example():
 
 if __name__ == "__main__":
     _example()
+
+
+
+# THIS SHOULD NOT BE DUPLICATED HERE, TEMPORARY FIX
+
+def reorder_fragments(frags):
+    chs = {}
+    for frag in frags:
+        chres, num = frag.split(':')
+        if "-" in chres:
+            ch, res = chres.split('-')
+        else:
+            ch = 'A'
+        subch = chs.setdefault(ch, {})
+        if int(num) in subch:
+            return frags  # reordering not possible - incoherent fragments
+        else:
+            subch[int(num)] = frag
+    lis = []
+    for ch in sorted(chs.keys()):
+        for fr in sorted(chs[ch].keys()):
+            lis.append(chs[ch][fr])
+    return lis
+
+

@@ -322,10 +322,13 @@ class DoS():
 
         # reassign windowing
         self.emin = max(
-            em, getattr(self, 'emin', -1.e100) if e_min is None else e_min)
+            em, getattr(self, 'emin', -1.e100)) if e_min is None else e_min
         self.emax = min(
-            eM, getattr(self, 'emax', 1.e100) if e_max is None else e_max)
-        self.deltae = min(demin, getattr(self, 'deltae', 1.e100))
+            eM, getattr(self, 'emax', 1.e100)) if e_max is None else e_max
+        # the problem is deltae is already set to something small based on the defaults, so our explicit value is overwritten
+        #self.deltae = min(demin, getattr(self, 'deltae', 1.e100))
+        # changed this to the below which should be ok for setting deltae explicitly, but not for npts
+        self.deltae = deltae if deltae is not None else min(demin, getattr(self, 'deltae', 1.e100))
         self.npts = npts
         self.range = np.arange(self.emin, self.emax, self.deltae)
 
