@@ -211,7 +211,7 @@ pybigdft-nbtests:
   script:
     - cd ${CI_PROJECT_DIR}/PyBigDFT/Tests
     - mkdir log
-    - py.test --nbval-lax --disable-warnings .
+    - pytest --nbval-lax --disable-warnings .
 #  retry: 1
   artifacts:
     when: always
