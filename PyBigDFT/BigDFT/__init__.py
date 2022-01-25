@@ -4,10 +4,19 @@ import os
 import BigDFT.LogUtils as LogUtils
 
 # determine log path
-filepath = os.path.abspath(__file__)
-pybigdftpath = os.path.abspath(os.path.join(filepath, '../..'))
+manualpath = False
+if 'BigDFT_logpath' in os.environ.keys():
+    logpath = os.path.abspath(os.environ['BigDFT_logpath'])
+    manualpath = True
+else:
+    filepath = os.path.abspath(__file__)
+    pybigdftpath = os.path.abspath(os.path.join(filepath, '../..'))
 
-logpath = os.path.abspath(os.path.join(pybigdftpath, './') + 'BigDFT_log.yaml')
+    logpath = os.path.abspath(pybigdftpath)
+
+logpath = os.path.join(logpath, 'BigDFT_log.yaml')
+if manualpath:
+    print(f'accessing logfile at {logpath}')
 
 # create logger, file handler and formatter
 module_logger = logging.getLogger(__name__)
