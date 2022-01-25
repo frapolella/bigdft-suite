@@ -214,7 +214,7 @@ pybigdft-nbtests:
     - cd ${CI_PROJECT_DIR}/PyBigDFT/Tests
     - echo "$BigDFT_loglvl"
     - echo "$BigDFT_logpath"
-    - pytest --nbval-lax --disable-warnings .
+    - pytest --nbval-lax --disable-warnings --ignore=_ignore .
     - ls
   artifacts:
     when: always
