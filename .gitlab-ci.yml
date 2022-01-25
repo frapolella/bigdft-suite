@@ -210,12 +210,14 @@ pybigdft-nbtests:
     - source tmp/install/bin/bigdftvars.sh
   script:
     - cd ${CI_PROJECT_DIR}/PyBigDFT/Tests
+    - export BigDFT_loglvl="debug"
+    - export BigDFT_logpath=${CI_PROJECT_DIR}/PyBigDFT/Tests
     - pytest --nbval-lax --disable-warnings .
 #  retry: 1
   artifacts:
     when: always
     paths:
-      - BigDFT_log.yaml
+      - Tests
   timeout: 2 hours
 
 Sphinx:
