@@ -155,7 +155,6 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   real(kind=8), dimension(:,:), allocatable :: ovrlp_fullp
   real(kind=8) :: max_deviation, mean_deviation, max_deviation_p, mean_deviation_p
 !!$ real(kind=8) :: tt1,tt2, tot_occ, r2, q, occ, mean_error
-
   !integer :: ind, ilr, iorbp, iiorb, indg, npsidim_global
   !real(kind=gp), allocatable, dimension(:) :: gpsi, psit_large_c, psit_large_f, kpsit_c, kpsit_f, kpsi, kpsi_small
   !real(kind=gp), pointer, dimension(:) :: gpsi_all, gpsi_virt
@@ -960,10 +959,10 @@ end if
       !!else if(input%lin%diag_end .or. mod(input%lin%output_coeff_format,10) /= WF_FORMAT_NONE) then
       !print *,'CONDITIONS',mod(input%lin%plotBasisFunctions,10) /= WF_FORMAT_NONE,&
       !input%lin%diag_end ,mod(input%lin%output_coeff_format,10) /= WF_FORMAT_NONE
-  if (mod(input%lin%plotBasisFunctions,10) /= WF_FORMAT_NONE .or. &
+  if ((.not. input%lin%constrained_dft) .and. (mod(input%lin%plotBasisFunctions,10) /= WF_FORMAT_NONE .or. &
       input%lin%diag_end .or. mod(input%lin%output_coeff_format,10) /= WF_FORMAT_NONE .or. &
       input%lin%scf_mode==LINEAR_MIXPOT_SIMPLE.or.input%lin%scf_mode==LINEAR_MIXDENS_SIMPLE .or. &
-      input%output_wf /= ENUM_EMPTY ) then
+      input%output_wf /= ENUM_EMPTY)) then
 
           ! setting this variable to avoid code repetition later
           output_eigenvalues = .true.
