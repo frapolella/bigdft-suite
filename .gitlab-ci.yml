@@ -208,17 +208,19 @@ pybigdft-nbtests:
   before_script:
     - *test_environment_variables
     - source tmp/install/bin/bigdftvars.sh
-  script:
-    - cd ${CI_PROJECT_DIR}/PyBigDFT/Tests
     - export BigDFT_loglvl="debug"
     - export BigDFT_logpath=${CI_PROJECT_DIR}/PyBigDFT/Tests
+  script:
+    - cd ${CI_PROJECT_DIR}/PyBigDFT/Tests
+    - echo "$BigDFT_loglvl"
+    - echo "$BigDFT_logpath"
     - pytest --nbval-lax --disable-warnings .
-#  retry: 1
+    - ls
   artifacts:
     when: always
     paths:
-      - Tests
-  timeout: 2 hours
+      - "Tests"
+      - $BigDFT_logpath  # perhaps this will grab the file
 
 Sphinx:
   image: $SDK_DOCKER_IMAGE
