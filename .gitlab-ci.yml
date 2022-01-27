@@ -209,18 +209,18 @@ pybigdft-nbtests:
     - *test_environment_variables
     - source tmp/install/bin/bigdftvars.sh
     - export BigDFT_loglvl="debug"
-    - export BigDFT_logpath=${CI_PROJECT_DIR}/PyBigDFT/Tests
+    - export BigDFT_logpath=${CI_PROJECT_DIR}/tmp_tests
   script:
-    - cd ${CI_PROJECT_DIR}/PyBigDFT/Tests
-    - mkdir log
+    - mkdir tmp_tests
+    - cd tmp_tests
     - echo $BigDFT_loglvl
     - echo $BigDFT_logpath
-    - pytest --nbval-lax --disable-warnings --ignore=_ignore .
-    - mv BigDFT_log.yaml ./log
+    - pytest --nbval-lax --disable-warnings --ignore=_ignore ${CI_PROJECT_DIR}/PyBigDFT/Tests/
+    - ls
   artifacts:
     when: always
     paths:
-      - log
+      - tmp_tests
 
 Sphinx:
   image: $SDK_DOCKER_IMAGE
