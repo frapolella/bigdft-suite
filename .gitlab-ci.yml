@@ -212,16 +212,15 @@ pybigdft-nbtests:
     - export BigDFT_logpath=${CI_PROJECT_DIR}/PyBigDFT/Tests
   script:
     - cd ${CI_PROJECT_DIR}/PyBigDFT/Tests
-    - echo "$BigDFT_loglvl"
-    - echo "$BigDFT_logpath"
+    - mkdir log
+    - echo $BigDFT_loglvl
+    - echo $BigDFT_logpath
     - pytest --nbval-lax --disable-warnings --ignore=_ignore .
-    - ls
+    - mv BigDFT_log.yaml ./log
   artifacts:
     when: always
     paths:
-      - BigDFT_log.yaml
-      - "Tests"
-      - $BigDFT_logpath  # perhaps this will grab the file
+      - log
 
 Sphinx:
   image: $SDK_DOCKER_IMAGE
