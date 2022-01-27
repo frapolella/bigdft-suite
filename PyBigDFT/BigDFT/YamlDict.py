@@ -100,7 +100,14 @@ class YamlDict(MutableMapping):
 
     def read(self):
         """
-        Read the yaml file into the internal dict
+        Read the yaml file into the internal dict.
+
+        Shouldn't be necessary for the user to call this method, but can be
+        done so in order to force an update or for debugging
+
+        Returns:
+            dict:
+                loaded dict as stored internally
         """
         if os.path.isfile(self._fpath):
             with open(self._fpath, 'r') as o:
@@ -109,9 +116,18 @@ class YamlDict(MutableMapping):
             if self._store is None:
                 self._store = {}
 
+        return self._store
+
     def write(self):
         """
-        Export the internal dict to yaml file
+        Export the internal dict to yaml file.
+
+        Shouldn't be necessary for the user to call this method, but can be
+        done so in order to force an update or for debugging
+
+        Returns:
+            dict:
+                internal dict as written
         """
         with open(self._fpath, 'w+') as o:
             if len(self._store) != 0:
@@ -119,6 +135,15 @@ class YamlDict(MutableMapping):
             else:
                 o.write('')
 
+        return self._store
+
     @property
     def dict(self):
+        """
+        Return the internal dict
+
+        Returns:
+            dict:
+                internal dict
+        """
         return self._store
