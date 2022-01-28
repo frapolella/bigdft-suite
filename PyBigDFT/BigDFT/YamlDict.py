@@ -178,4 +178,4 @@ class YamlDict(MutableMapping):
             dict:
                 internal dict
         """
-        return self._store
+        return self.read()
