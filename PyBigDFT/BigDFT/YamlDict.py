@@ -21,6 +21,28 @@ filename will share values:
 >>> b = YamlDict(fname = 'test.yaml')
 >>> print(b.dict)
 >>> {'key': 'value'}
+
+Additionally, a YamlDict initialised on top of a file with data in it will add
+any initial data to that file
+
+>>> a = YamlDict({'firstval': 1}, fname='merge.yaml')
+>>> b = YamlDict({'secondval': 2}, fname='merge.yaml')
+>>> print(b.dict)
+>>> {'firstval': 1, 'secondval': 2}
+
+Unless you pass ``overwrite=True``, in which case the new YamlDict will be
+enforced to the state at initialisation:
+
+>>> c = YamlDict(fname='merge.yaml', overwrite=True)
+>>> print(c.dict)
+>>> {}
+>>> d = YamlDict({'newval': 'val'}, fname='merge.yaml', overwrite=True)
+>>> print(d.dict)
+>>> {'newval': 'val'}
+
+YamlDict also has inbuilt name validation. Any fname passed will be coverted
+to an os.path.abspath string, and the filetype enforced to ``.yaml``
+(or ``.yml``)
 """
 
 import os
@@ -37,16 +59,26 @@ class YamlDict(MutableMapping):
             initial dict to start with
         fname (str, optional):
             filename for the database
+        overwrite (bool, optional):
+            overwrite file with initial, or empty dict
     """
-    def __init__(self, initial: dict = None, fname: str = 'database.yaml'):
+    def __init__(self, initial: dict = None,
+                 fname: str = 'database.yaml',
+                 overwrite: bool = False):
 
         self._fpath = self._validate_name(fname)
 
-        if initial is None:
-            self.read()
-        else:
-            self._store = dict(initial)
-            self.write()
+        self.read()  # initially read the file
+
+        if overwrite:
+            if initial is not None:
+                self._store = dict(initial)
+            else:
+                self._store = {}
+        elif initial is not None:
+            self._store.update(dict(initial))
+
+        self.write()
 
     def __getitem__(self, key):
         self.read()
