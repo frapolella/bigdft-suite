@@ -1,6 +1,26 @@
 """
 YamlDict is a simple DictType MutableMapping object that mirrors its state
 to a YAML compliant file
+
+YamlDict behaves in most ways like a standard dictionary, with the added
+effect that all changes are mirrored to a YAML file at fname.
+
+Initialise either with a dict, or initialise empty and assign just as with
+a standard dict:
+
+>>> a = YamlDict({'key': 'value'})
+>>> b = YamlDict()
+>>> b['key'] = 'value'
+>>> print(a == b)
+>>> True
+
+Because all changes are synced to file, YamlDicts initialised to the same
+filename will share values:
+
+>>> a = YamlDict({'key': 'value'}, fname = 'test.yaml')
+>>> b = YamlDict(fname = 'test.yaml')
+>>> print(b.dict)
+>>> {'key': 'value'}
 """
 
 import os
@@ -17,26 +37,6 @@ class YamlDict(MutableMapping):
             initial dict to start with
         fname (str, optional):
             filename for the database
-
-    YamlDict behaves in most ways like a standard dictionary, with the added
-    effect that all changes are mirrored to a YAML file at fname.
-
-    Initialise either with a dict, or initialise empty and assign just as with
-    a standard dict:
-
-    >>> a = YamlDict({'key': 'value'})
-    >>> b = YamlDict()
-    >>> b['key'] = 'value'
-    >>> print(a == b)
-    >>> True
-
-    Because all changes are synced to file, YamlDicts initialised to the same
-    filename will share values:
-
-    >>> a = YamlDict({'key': 'value'}, fname = 'test.yaml')
-    >>> b = YamlDict(fname = 'test.yaml')
-    >>> print(b.dict)
-    >>> {'key': 'value'}
     """
     def __init__(self, initial: dict = None, fname: str = 'database.yaml'):
 
