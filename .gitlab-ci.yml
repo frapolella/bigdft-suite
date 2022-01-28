@@ -211,6 +211,10 @@ pybigdft-nbtests:
     - export BigDFT_loglvl="debug"
     - export BigDFT_logpath=${CI_PROJECT_DIR}/tmp_tests
     - apt-get update && apt-get install rsync --no-install-recommends -y
+    - mkdir send  # test that rsync is working
+    - mkdir recv
+    - touch ./send/test
+    - rsync -auv ./send/test ./recv
   script:
     - mkdir tmp_tests
     - cd tmp_tests

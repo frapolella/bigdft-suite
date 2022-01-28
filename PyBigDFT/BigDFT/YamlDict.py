@@ -81,12 +81,10 @@ class YamlDict(MutableMapping):
         self.write()
 
     def __getitem__(self, key):
-        print(f'getting {key}')
         self.read()
         return self._store[key]
 
     def __setitem__(self, key, val):
-        print(f'setting {key} to {val}')
         self._store[key] = val
         self.write()
 
@@ -184,3 +182,13 @@ class YamlDict(MutableMapping):
                 internal dict
         """
         return self.read()
+
+
+class YamlChild(YamlDict):
+
+    def __init__(self, initial):
+
+        super().__init__(initial)
+
+    def write(self):
+        super().write()
