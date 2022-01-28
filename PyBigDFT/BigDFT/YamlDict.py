@@ -43,6 +43,16 @@ enforced to the state at initialisation:
 YamlDict also has inbuilt name validation. Any fname passed will be converted
 to an ``os.path.abspath`` string, and the filetype enforced to ``.yaml``
 (or ``.yml``)
+
+.. note::
+
+    Nested objects can currently pose problems if they are being dynamically
+    updated, as shown here:
+
+    >>> test = YamlDict({'a': {'b': 2}})
+    >>> test['a']['b'] = 10
+    >>> print(test.dict)
+    >>> {'a': {'b': 2}}
 """
 
 import os
@@ -70,13 +80,13 @@ class YamlDict(MutableMapping):
 
         self.read()  # initially read the file
 
+        if initial is None:
+            initial = {}
+
         if overwrite:
-            if initial is not None:
-                self._store = dict(initial)
-            else:
-                self._store = {}
-        elif initial is not None:
-            self._store.update(dict(initial))
+            self._store = initial
+        else:
+            self._store.update(initial)
 
         self.write()
 
@@ -182,13 +192,3 @@ class YamlDict(MutableMapping):
                 internal dict
         """
         return self.read()
-
-
-class YamlChild(YamlDict):
-
-    def __init__(self, initial):
-
-        super().__init__(initial)
-
-    def write(self):
-        super().write()
