@@ -210,18 +210,12 @@ pybigdft-nbtests:
     - source tmp/install/bin/bigdftvars.sh
     - export BigDFT_loglvl="debug"
     - export BigDFT_logpath=${CI_PROJECT_DIR}/tmp_tests
-    - apt-get update && apt-get upgrade -y && apt-get install rsync --no-install-recommends -y
-#    - mkdir send  # test that rsync is working
-#    - mkdir recv
-#    - touch ./send/test
-#    - rsync -auv ./send/test ./recv
   script:
     - mkdir tmp_tests
     - cd tmp_tests
     - echo $BigDFT_loglvl
     - echo $BigDFT_logpath
     - pytest --nbval-lax --disable-warnings --ignore=_ignore ${CI_PROJECT_DIR}/PyBigDFT/Tests/
-    - ls
   artifacts:
     when: always
     paths:
