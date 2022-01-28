@@ -40,8 +40,8 @@ enforced to the state at initialisation:
 >>> print(d.dict)
 >>> {'newval': 'val'}
 
-YamlDict also has inbuilt name validation. Any fname passed will be coverted
-to an os.path.abspath string, and the filetype enforced to ``.yaml``
+YamlDict also has inbuilt name validation. Any fname passed will be converted
+to an ``os.path.abspath`` string, and the filetype enforced to ``.yaml``
 (or ``.yml``)
 """
 
@@ -147,6 +147,9 @@ class YamlDict(MutableMapping):
 
             if self._store is None:
                 self._store = {}
+        else:
+            self._store = {}
+            self.write()
 
         return self._store
 
