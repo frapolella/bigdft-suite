@@ -95,6 +95,9 @@ class URL:
 
     _tunnel_port_range = (1000, 10000)
 
+    _rsync_cp_fallback = 'cp fallback'
+    _rsync_not_available_msg = 'no file transfer available'
+
     def __init__(self,
                  user: str = None,
                  host: str = None,
@@ -277,7 +280,7 @@ class URL:
         return self._conn['user']
 
     @user.setter
-    def user(self, user):
+    def user(self, user: str):
         """Sets the username attribute"""
         self._logger.debug(f'setting username to {user}')
         self._conn['user'] = user
@@ -288,7 +291,7 @@ class URL:
         return self._conn['host']
 
     @host.setter
-    def host(self, host):
+    def host(self, host: str):
         """Sets the hostname attribute"""
         self._logger.debug(f'setting hostname to {host}')
         self._conn['host'] = host
@@ -299,7 +302,7 @@ class URL:
         return self._conn['port']
 
     @port.setter
-    def port(self, port):
+    def port(self, port: int):
         """Sets the port attribute"""
         self._logger.debug(f'setting port to {port}')
         self._conn['port'] = port
@@ -310,7 +313,7 @@ class URL:
         return self._verbose
 
     @verbose.setter
-    def verbose(self, verbose):
+    def verbose(self, verbose: bool):
         """Sets the verbosity"""
         self._logger.debug(f'setting verbosity to {verbose}')
         self._verbose = verbose is True
@@ -333,12 +336,38 @@ class URL:
         return self._rsync_flags.flags
 
     @rsync_flags.setter
-    def rsync_flags(self, flags):
+    def rsync_flags(self, flags: str):
         """Sets the flags for an rsync process"""
         self._rsync_flags.flags = flags
 
     @property
-    def ssh(self):
+    def permissions(self):
+        """
+        Displays the available permissions for this URL
+
+        Dictates whether files can be created in root, or only in the user
+        directories
+
+        .. note::
+            This property will test the connection if no permissions can be
+            found
+
+        Returns:
+            dict:
+                permissions
+        """
+        perms = ['local_permissions', 'remote_permissions']
+        self._logger.debug(f'searching for permissions in {perms}')
+        if not any([p in self._validation.keys() for p in perms]):
+            self._logger.warning(f'no permissions found in validation dict: '
+                                 f'{format_iterable(self._validation)}')
+            self.test_connection(verbose=False)
+
+        ret = {k: v for k, v in self._validation.items() if k in perms}
+        return ret
+
+    @property
+    def ssh(self) -> str:
         """ssh command to be used for this connection"""
         self._logger.debug('generating ssh command')
         ret = ['ssh ']
@@ -356,33 +385,42 @@ class URL:
         self._logger.debug(f'ssh command: {ssh}')
         return ssh
 
-    def cmd(self, cmd, asynchronous=False, local=None, verbose=None):
+    def cmd(self,
+            cmd: str,
+            asynchronous: bool = False,
+            local: bool = None,
+            verbose: bool = None,
+            suppress_warn: bool = False) -> str:
         """
         Execute a command
 
         Arguments:
             cmd (str):
                 the command to be executed
-            asynchronous (bool):
+            asynchronous (bool, optional):
                 do not wait for stdout if async
-            local (bool):
+            local (bool, optional):
                 force local or remote execution
-            verbose (bool):
+            verbose (bool, optional):
                 verbosity override for this execution
+            suppress_warn (bool, optional):
+                suppress warnings
 
         Returns:
             str:
                 stdout if not async, None otherwise
         """
         self._logger.debug(f'executing command {repr(cmd)} '
-                           f'with local verbosity {verbose} '
-                           f'working directory {os.getcwd()}')
+                           f'with forced local verbosity {verbose} '
+                           f'in working directory {os.getcwd()}')
         if verbose is None:
             verbose = self.verbose
             self._logger.debug(f'updating verbose to URL.verbose: {verbose}')
 
         # ensure the command is being executed where we need
-        if local is not None:
+        # disable if local only, this will result in a "command", which doesn't
+        # run
+        if not self.local and local is not None:
             if not local and 'rsync' not in cmd:
                 self._logger.debug('forced remote connection and not rsync, '
                                    'generating and adding ssh')
@@ -392,29 +430,38 @@ class URL:
             self._logger.debug('implicit remote connection and not rsync, '
                                'generating and adding ssh')
             cmd = f'{self.ssh} "{cmd}"'
-
+        # TODO(lbeal) add protection against "rm -r *" commands
         if verbose:
             print('executing command: ' + repr(cmd))
         self._logger.debug(f'sending command {repr(cmd)}')
-        sub = subprocess.Popen(cmd, stdout=subprocess.PIPE,
-                               shell=True, text=True)
+        # {brace expansion} needs '/bin/bash' in some cases (seen with cp)
+        # https://stackoverflow.com/a/22660171
+        sub = subprocess.Popen(cmd,
+                               stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE,
+                               shell=True,
+                               text=True,
+                               executable='/bin/bash')
         self._logger.debug('done')
         if not asynchronous:
             ret, err = sub.communicate()
             ret_log = format_iterable(ret.split('\n'))
             self._logger.debug(f'returned string: '
                                f'{ret_log}')
-            if err is not None:
+            if err is not None and err != '':
                 self._logger.error(f'command: {repr(cmd)}')
                 self._logger.error(f'returned error: {err}')
-                warn(str(err), UserWarning)
+                if not suppress_warn:
+                    warn(str(err), UserWarning)
             if verbose:
                 print('return: ' + ret)
             return str(ret)
         else:
             return None
 
-    def ls(self, target='', local=False):
+    def ls(self,
+           target: str = './',
+           local: bool = False) -> list:
         """
         Perform `ls` command on target
 
@@ -434,7 +481,12 @@ class URL:
 
         return [f for f in ls_ret if f != '']
 
-    def rsync(self, files, origin, target=None, push=True):
+    def rsync(self,
+              files: list,
+              origin: str,
+              target: str = None,
+              push: bool = True,
+              dry_run: bool = False):
         """
         Create rsync "link" between origin and target, pull or push files
 
@@ -447,9 +499,11 @@ class URL:
                 target folder
             push (bool):
                 files are to be sent (or received)
+            dry_run (bool):
+                don't send the command if True
         Returns:
             str:
-                the rsync command stdout
+                the rsync command stdout or the command if dry_run
         """
         self._logger.debug(f'performing rsync from {origin} to {target} '
                            f'for {len(files)} files')
@@ -458,19 +512,30 @@ class URL:
             self._logger.warning(f'rsync target is None, setting target to '
                                  f'origin ({origin}')
             target = origin
+        # check if we're using 'cp' as a fallback (rsync not available)
+        cp_fallback = False
+        if hasattr(self, '_validation'):
+            rsync = self._validation.get('rsync', 'rsync')
+            if rsync == self._rsync_cp_fallback:
+                self._logger.warning('rsync not available, but cp_fallback is '
+                                     'set. Replacing rsync calls with cp')
+                cp_fallback = True
+
         # initial setup with command and flags
         cmd = ['rsync', self._rsync_flags.flags]
+        if cp_fallback:  # override base command if cp_fallback
+            cmd = ['cp']
         # if we're tunnelling, the port has to be specified here
         # also set up target folder connection address if needed
-        not_local = True
+        remote = True
         if self.is_tunnel:
             cmd.append(f"'-e ssh -p {self.port}'")
 
             target = f'{self.host}:{target}'
-            not_local = False
+            remote = False  # we're connecting to a "local" tunnel endpoint
         elif not self.local:
             target = f'{self.user}@{self.host}:{target}'
-            not_local = False
+            remote = False  # pure local
         self._logger.debug(f'target updated to {target}')
 
         srt = origin if push else target
@@ -480,21 +545,31 @@ class URL:
         if self.verbose:
             print('sending', files)
             print(f'from {srt} to {end}')
-        if not_local or push or len(files) == 1:
-            for file in files:
-                cmd.append(srt + '/' + file)
-        else:
+        # wrap files into a {container} where possible
+        # for this syntax to be valid we must be transferring >1 files
+        pack_braces = True
+        if len(files) <= 1:
+            pack_braces = False
+
+        if pack_braces:
             temp = [srt + '/{']
             for file in files:
                 temp.append(file + ',')
             cmd.append(''.join(temp)[:-1] + '}')
+        else:
+            for file in files:
+                cmd.append(srt + '/' + file)
 
         cmd.append(end)
         cmd = ' '.join(cmd)
         self._logger.debug(f'rsync command produced: {cmd}')
+        if dry_run:
+            return cmd
         return self.cmd(cmd)
 
-    def ensure_dir(self, dir, force_local=False):
+    def ensure_dir(self,
+                   dir: str,
+                   force_local: bool = False):
         """
         Ensure a directory exists by attempting to create it
 
@@ -518,7 +593,8 @@ class URL:
             self._logger.debug('running on remote, using cmd')
             self.cmd(f'mkdir -p {dir}')
 
-    def test_connection(self, verbose=None):
+    def test_connection(self,
+                        verbose: bool = None) -> bool:
         """
         Check the connection by testing that we can create directories
         on local, remote and send/receive files
@@ -534,12 +610,7 @@ class URL:
             bool:
                 True if test was successful
         """
-        # Note for devs: connection test should still function regardless of
-        # whether we are connected to a remote or not. But there is obviously
-        # no point to checking for remote permissions. For now, return None
-        # from a file validation on remote, if we are forced local. This will
-        # pass the remote_fld == '' check
-
+        self._validation = {}
         # override verbosity for these tests
         # (they can produce a lot of output)
         old_verbose = self.verbose
@@ -558,13 +629,7 @@ class URL:
         self._logger.debug(f'testing connection with verbosity '
                            f'{local_verbose}')
 
-        if local_verbose:
-            print('#'*24)
-            print('checking remote permissions')
-        remote_fld = self._file_create_validation(root='/',
-                                                  local=False,
-                                                  verbose=local_verbose)
-        self._logger.debug(f'folder returned from remote: {remote_fld}')
+        # test local folder creation
         if local_verbose:
             print('\n'+'#'*24)
             print('checking local permissions')
@@ -572,41 +637,33 @@ class URL:
                                                  local=True,
                                                  verbose=local_verbose)
         self._logger.debug(f'folder returned from local: {local_fld}')
-
-        if remote_fld == '' or local_fld == '':
-            self._logger.warning('system could not create folder')
-            self._logger.warning(f'remote returned: {remote_fld}')
-            self._logger.warning(f'local returned: {local_fld}')
-            # either the remote or local tests couldn't create folders
+        if local_fld == '':
+            self._logger.warning('system could not create local folder')
             return False
-        elif remote_fld is None and local_fld != '':
-            # we're local only, and that test succeeded
-            self._logger.warning('system is local only, returning true due to '
-                                 'local success')
-            self._logger.warning(f'local returned: {local_fld}')
-            self.cmd(f'rm -r {local_fld}', local=True)
-            return True
+        # test remote folder creation
+        if local_verbose:
+            print('#'*24)
+            print('checking remote permissions')
+        remote_fld = self._file_create_validation(root='/',
+                                                  local=False,
+                                                  verbose=local_verbose)
+        self._logger.debug(f'folder returned from remote: {remote_fld}')
+        if remote_fld == '':
+            self._logger.warning('system could not create remote folder')
+            return False
 
         # test rsync for the created folder
         self._logger.debug('testing rsync file sending')
-        if local_verbose:
-            print('\n' + '#'*24)
-            print('checking that we can send files')
-        local_test_file = 'test_local.txt'
-        self.cmd(f'cat > {remote_fld}/{local_test_file}', local=True)
-        self.rsync([local_test_file], local_fld, remote_fld)
-        self.ls(remote_fld)
-        success_l = local_test_file in self.ls(f'{local_fld}', local=True)
+        success_l = self._file_transfer_validation(local_fld,
+                                                   remote_fld,
+                                                   True,
+                                                   local_verbose)
 
         self._logger.debug('testing rsync file receiving')
-        if local_verbose:
-            print('\n' + '#'*24)
-            print('checking that we can receive files')
-        remote_test_file = 'test_remote.txt'
-        self.cmd(f'cat > {remote_fld}/{remote_test_file}')
-        self.rsync([remote_test_file], local_fld, remote_fld, push=False)
-        self.ls(local_fld, local=True)
-        success_r = remote_test_file in self.ls(f'{local_fld}', local=True)
+        success_r = self._file_transfer_validation(local_fld,
+                                                   remote_fld,
+                                                   False,
+                                                   local_verbose)
 
         if local_verbose:
             print('\n' + '#'*24)
@@ -615,8 +672,8 @@ class URL:
                   f'\n\tremote: {remote_fld}, '
                   f'\n\tlocal: {local_fld}')
         self._logger.debug('cleaning up: removing folders:')
-        self._logger.debug(f'remote: {remote_fld}')
-        self._logger.debug(f'local: {local_fld}')
+        self._logger.debug(f'\tremote: {remote_fld}')
+        self._logger.debug(f'\tlocal: {local_fld}')
         self.cmd(f'rm -r {remote_fld}')
         self.cmd(f'rm -r {local_fld}', local=True)
 
@@ -629,10 +686,10 @@ class URL:
 
     def _file_create_validation(self, root, local, verbose):
         if not local and self.local:
-            self._logger.warning('system is local only, returning None for '
-                                 'connection test file creation')
+            self._logger.warning('system is local only, forcing local for '
+                                 'remote connection test file creation')
             # can't test remote permissions if there's no remote
-            return None
+            local = True
         # permission that we're updating
         permission = 'local_permissions' if local else 'remote_permissions'
         # directory access
@@ -661,7 +718,7 @@ class URL:
             fld = '/' + test_folder
         else:
             fld = test_folder
-        self.cmd(f'mkdir -p {root}{fld}', local=local)
+        self.cmd(f'mkdir -p {root}{fld}', local=local, suppress_warn=True)
 
         if verbose:
             print(f'looking for {test_folder} in {root}')
@@ -690,6 +747,52 @@ class URL:
         self._logger.debug(f'successful test for {permission}')
         self._validation[permission] = 'root' if root == '/' else 'user'
         return f'{root}{fld}'
+
+    def _file_transfer_validation(self,
+                                  local_fld,
+                                  remote_fld,
+                                  push,
+                                  local_verbose):
+
+        self._logger.debug(f'file transfer validation with local {local_fld}, '
+                           f'remote {remote_fld}. push = {push}')
+
+        dirn = 'push' if push else 'pull'
+        if local_verbose:
+            print('\n' + '#'*24)
+            print(f'checking that we can {dirn} files')
+
+        test_file = f'testfile_{dirn}'
+        start_fld = local_fld if push else remote_fld
+        dest_fld = remote_fld if push else local_fld
+
+        self._logger.debug(f'{test_file} from {start_fld} to {dest_fld}')
+
+        self.cmd(f'touch {start_fld}/{test_file}', local=push)
+        self.rsync([test_file], local_fld, remote_fld, push=push)
+
+        success = test_file in self.ls(f'{dest_fld}', local=not push)
+
+        if success:
+            self._validation['rsync'] = 'rsync'
+        elif self.local:
+            # if we're local only, can use 'cp' as a fallback
+            self._logger.warning('rysnc test failed, testing cp as a fallback')
+            self.cmd(f'cp {start_fld}/{test_file} {dest_fld}', local=True)
+
+            success = test_file in self.ls(f'{dest_fld}', local=True)
+
+            if success:
+                self._logger.warning('cp succeeded. Using for now (THIS '
+                                     'SHOULD BE FIXED)')
+                self._validation['rsync'] = self._rsync_cp_fallback
+            else:
+                self._logger.warning('cp also failed, check permissions and '
+                                     'commands passed')
+        if not success:
+            self._validation['rsync'] = self._rsync_not_available_msg
+
+        return success
 
 
 class Flags:
