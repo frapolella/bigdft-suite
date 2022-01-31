@@ -784,7 +784,7 @@ class URL:
 
             if success:
                 self._logger.warning('cp succeeded. Using for now (THIS '
-                                     'SHOULD BE FIXED)')
+                                     'SHOULD BE TREATED AS AN ISSUE)')
                 self._validation['rsync'] = self._rsync_cp_fallback
             else:
                 self._logger.warning('cp also failed, check permissions and '
