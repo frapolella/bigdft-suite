@@ -516,6 +516,8 @@ class URL:
         cp_fallback = False
         if hasattr(self, '_validation'):
             rsync = self._validation.get('rsync', 'rsync')
+            self._logger.debug(f'validation currently: '
+                               f'{format_iterable(self._validation)}')
             if rsync == self._rsync_cp_fallback:
                 self._logger.warning('rsync not available, but cp_fallback is '
                                      'set. Replacing rsync calls with cp')
