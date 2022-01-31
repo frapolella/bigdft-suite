@@ -174,7 +174,8 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,constrain
          end if
          iiorbs=iiorb-(ispin-1)*tmb%orbs%norbu
 
-         if (trim(input_constraint%constraint_type) == 'SPATIAL' .or. trim(input_constraint%constraint_type) == 'CHARGE_TRANSFER') then
+         if (trim(input_constraint%constraint_type) == 'SPATIAL' .or. & 
+                   trim(input_constraint%constraint_type) == 'CHARGE_TRANSFER') then
             call dgemm('n', 'n', tmb%orbs%norbu, 1, tmb%orbs%norbu, 1.d0, &
                  proj_mat(1,1,ispin), tmb%orbs%norbu, &
                  inv_ovrlp(1)%matrix(1,iiorbs,ispin), tmb%orbs%norbu, &
@@ -203,7 +204,8 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,constrain
 
          ! calculate full weight matrix
          if (.not. calc_gradient) then
-           if (trim(input_constraint%constraint_type) == 'SPATIAL' .or. trim(input_constraint%constraint_type) == 'CHARGE_TRANSFER') then
+           if (trim(input_constraint%constraint_type) == 'SPATIAL' .or.&
+                    trim(input_constraint%constraint_type) == 'CHARGE_TRANSFER') then
                call dgemm('t', 'n', tmb%orbs%norbu, 1, tmb%orbs%norbu, 1.d0, &
                     inv_ovrlp(1)%matrix(1,1,ispin), tmb%orbs%norbu, &
                     proj_ovrlp_half(1,iorb), tmb%orbs%norbu, &
@@ -217,7 +219,8 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,constrain
 
            ! calculate gradient
            else
-             if (trim(input_constraint%constraint_type) == 'SPATIAL' .or. trim(input_constraint%constraint_type) == 'CHARGE_TRANSFER') then
+             if (trim(input_constraint%constraint_type) == 'SPATIAL' .or.&
+                     trim(input_constraint%constraint_type) == 'CHARGE_TRANSFER') then
                 stop 'CDFT SF gradient not available for spatial constraint'
              else
                 call vcopy(tmb%orbs%norbu, proj_ovrlp_half(1,iorb), 1, weight_matrixp(1,iorb), 1)
