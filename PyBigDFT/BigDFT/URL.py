@@ -415,7 +415,7 @@ class URL:
                            f'in working directory {os.getcwd()}')
         if verbose is None:
             verbose = self.verbose
-            self._logger.debug(f'updating verbose to URL.verbose: {verbose}')
+            self._logger.debug(f'updating verbose to URL.verbose ({verbose})')
 
         # ensure the command is being executed where we need
         # disable if local only, this will result in a "command", which doesn't
@@ -449,8 +449,8 @@ class URL:
             self._logger.debug(f'returned string: '
                                f'{ret_log}')
             if err is not None and err != '':
-                self._logger.error(f'command: {repr(cmd)}')
-                self._logger.error(f'returned error: {err}')
+                self._logger.warning(f'command: {repr(cmd)}')
+                self._logger.warning(f'returned error: {err}')
                 if not suppress_warn:
                     warn(str(err), UserWarning)
             if verbose:
@@ -529,15 +529,12 @@ class URL:
             cmd = ['cp']
         # if we're tunnelling, the port has to be specified here
         # also set up target folder connection address if needed
-        remote = True
         if self.is_tunnel:
             cmd.append(f"'-e ssh -p {self.port}'")
 
             target = f'{self.host}:{target}'
-            remote = False  # we're connecting to a "local" tunnel endpoint
         elif not self.local:
             target = f'{self.user}@{self.host}:{target}'
-            remote = False  # pure local
         self._logger.debug(f'target updated to {target}')
 
         srt = origin if push else target
@@ -682,6 +679,9 @@ class URL:
         self._logger.debug('setting verbose back to old value')
         self.verbose = old_verbose
 
+        self._logger.info('connection test completed, validation is now: '
+                          f'{format_iterable(self._validation)}')
+
         if success_l and success_r:
             return True
         return False
@@ -776,7 +776,10 @@ class URL:
         success = test_file in self.ls(f'{dest_fld}', local=not push)
 
         if success:
-            self._validation['rsync'] = 'rsync'
+            # repeated tests will use the fallback if enabled. So make sure
+            # it does not get set back to rsync here if that is the case
+            # use a get on the validation dict, defaulting back to 'rsync'
+            self._validation['rsync'] = self._validation.get('rsync', 'rsync')
         elif self.local:
             # if we're local only, can use 'cp' as a fallback
             self._logger.warning('rysnc test failed, testing cp as a fallback')
