@@ -447,9 +447,10 @@ class RemoteDataset(Dataset):
             else:
                 continue
             remote_runner = calc['calc']
-            local_dir = remote_runner.get_global_option('local_dir')
-            self.url.ensure_dir(local_dir)
             remote_dir = get_info_from_runner(irun, 'remote_dir')
+            local_dir = get_info_from_runner(irun, 'local_dir')
+            self.url.ensure_dir(remote_dir)
+            self.url.ensure_dir(local_dir)
             if remote_dir not in files_to_send:
                 files_to_send[remote_dir] = []
             files_to_send[remote_dir].extend(remote_runner.setup(

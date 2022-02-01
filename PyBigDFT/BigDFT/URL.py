@@ -585,8 +585,7 @@ class URL:
                 os.mkdir(dir)
                 self._logger.debug(f'local creation of {dir} succeeded')
             except FileExistsError:
-                self._logger.debug(f'ensure dir of {dir} failed, '
-                                   f'already exists')
+                self._logger.debug(f'ensure dir of {dir} (already exists)')
                 pass
         else:
             self._logger.debug('running on remote, using cmd')
