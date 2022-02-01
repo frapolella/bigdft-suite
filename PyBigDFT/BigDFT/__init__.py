@@ -33,21 +33,25 @@ file_handler.setFormatter(formatter)
 module_logger.addHandler(file_handler)
 
 # log level setting
-module_logger.setLevel(LogUtils.levels['INFO'])
-module_logger.info('#'*24 + ' new module call, creating logger ' + '#'*24)
+# module_logger.setLevel(LogUtils.levels['INFO'])  # keep log empty
 
 # extract log level from os.environ dict, if possible
 loglvl = None
+loglvl_from_env = False
 if 'BigDFT_loglvl' in os.environ.keys():
     loglvl = LogUtils._sanitise_loglvl(os.environ['BigDFT_loglvl'])
+    loglvl_from_env = True
+else:
+    loglvl = 'WARNING'
+
+module_logger.setLevel(LogUtils.levels[loglvl])
+module_logger.info('#'*24 + ' new module call, creating logger ' + '#'*24)
+
+if loglvl_from_env:
     module_logger.info(f'setting global log level to env variable '
                        f'{LogUtils.levels[loglvl]} ({loglvl})')
     print('reading log level from BigDFT_loglvl environment variable: '
           f'set to {LogUtils.levels[loglvl]} ({loglvl})')
-
-if loglvl is None:
-    loglvl = 'WARNING'
+else:
     module_logger.info(f'setting global log level to default '
                        f'{LogUtils.levels[loglvl]} ({loglvl})')
-
-module_logger.setLevel(LogUtils.levels[loglvl])
