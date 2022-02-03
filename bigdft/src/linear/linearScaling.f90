@@ -448,8 +448,9 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
              ! being different for low and high accuracy.
              update_phi=.true.
              tmb%can_use_transposed=.false.   !check if this is set properly!
-             ! NB nothing is written to screen for this get_coeff
-             if (.not. input%lin%constrained_dft) then
+             ! NB nothing is written to screen for this get_coeff (LR - not true, it writes stuff internally???)
+             ! also skip this in a restart, as we may not always want to modify the kernel - to be checked for side effects
+             if (.not. input%lin%constrained_dft .and. input%inputPsiId /= 'INPUT_PSI_DISK_LINEAR') then !nit_scc > 0) then
                 ! Check whether the overlap matrix must be calculated and inverted (otherwise it has already been done)
                 !!calculate_overlap = ((update_phi .and. .not.input%correction_co_contra) .or. cur_it_highaccuracy==1)
                 !!invert_overlap_matrix = ((input%method_updatekernel/=UPDATE_BY_FOE .and. &
@@ -1609,6 +1610,14 @@ end if
        ! This is necessary only once, since later only the potential contribution changes.
        calculate_pspandkin = update_phi
 
+       ! special restart case where we don't enter the loop, but nonetheless want to calculate the total energy
+       if (nit_scc == 0) then
+           energy=energs%ebs-energs%eh+energs%exc-energs%evxc-energs%eexctX+energs%eion+energs%edisp-energs%eTS
+           !if(iproc==0) write(*,'(a,9es14.6)') 'energs', &
+           !    energs%ebs, energs%ekin, energs%epot, energs%eproj, energs%ekin+energs%epot+energs%eproj, &
+           !         energs%eh, energs%exc, energs%evxc, energs%eion
+       end if          
+           
        kernel_loop : do it_scc=1,nit_scc
            dmin_diag_it=dmin_diag_it+1
            ! If the hamiltonian is available do not recalculate it
@@ -1780,7 +1789,8 @@ end if
            ! CDFT: this is the real energy here as we subtracted the constraint term from the Hamiltonian before calculating ebs
            ! Calculate the total energy.
            !if(iproc==0) write(*,'(a,9es14.6)') 'energs', &
-           !    energs%ebs,energs%ekin, energs%epot, energs%eh,energs%exc,energs%evxc,energs%eexctX,energs%eion,energs%edisp
+           !    energs%ebs, energs%ekin, energs%epot, energs%eproj, energs%ekin+energs%epot+energs%eproj, &
+           !         energs%eh, energs%exc, energs%evxc, energs%eion
            energy=energs%ebs-energs%eh+energs%exc-energs%evxc-energs%eexctX+energs%eion+energs%edisp-energs%eTS
            energyDiff=energy-energyold
            energyold=energy
