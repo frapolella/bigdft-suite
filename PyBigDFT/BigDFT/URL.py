@@ -305,6 +305,8 @@ class URL:
     @property
     def ssh(self):
         """ssh command to used for this connection"""
+        if self.local:
+            return ''
         ret = ['ssh ']
         if self.is_tunnel:
             ret.append(f'-p {self.port} ')
@@ -351,6 +353,8 @@ class URL:
                 warn(str(err), UserWarning)
             if verbose:
                 print('return: ' + ret)
+            if hasattr(ret, 'decode'):
+                ret = ret.decode('utf-8')
             return str(ret)
         else:
             return None
@@ -430,6 +434,8 @@ class URL:
         Arguments:
             dir (str):
                 directory to create
+
+        Warning: Duplicate of futile.Utils.ensure_dir
         """
         if self.local:
             try:

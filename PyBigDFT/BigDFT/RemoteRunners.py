@@ -62,7 +62,7 @@ def _find_in_ls(ls_return, target):
     import os
     if '/' in target or r'\\' in target:
         target = os.path.split(target)[-1]
-
+        
     files = ls_return.split('\n')
     return target in files
 
@@ -359,6 +359,8 @@ class RemoteFunction():
             if verbose:
                 print('locally... ', end='')
             ret = check_output(["ls", root])
+            if hasattr(ret, 'decode'):
+                ret = ret.decode('utf-8')
         else:
             if verbose:
                 print('remotely... ', end='')
@@ -1208,7 +1210,7 @@ class RunsDatabase():
         self._write_database()
 
 
-def computer_runner(func, submission_script, url, **kwargs):
+def computer_runner(func, submission_script, url=None, **kwargs):
     """Create a runner based on a computer information.
 
     A function is transformed into a remote runner from the specification
@@ -1218,12 +1220,16 @@ def computer_runner(func, submission_script, url, **kwargs):
         func (func): function to be transformed
         submission_script (CallableAttrDict): specification dictionary of the
             computer. Should contain the attribute ``submitter``.
-        url (BigDFT.URL.URL): The url of the computer
+        url (BigDFT.URL.URL): The url of the computer. Instantiate local
         **kwargs: arguments of the RemoteRunner
+
+    Returns:
+        RemoteRunner: a new remote runner ready for the computer.
     """
-    from BigDFT.RemoteRunners import RemoteRunner as R
-    return R(func, submitter=submission_script.submitter, url=url,
-             script=submission_script(), **kwargs)
+    from BigDFT.URL import URL
+    return RemoteRunner(func, submitter=submission_script.submitter,
+                        url=url if url is not None else URL(),
+                        script=submission_script(), **kwargs)
 
 
 #     def block_all(self, names, run_dir="."):
