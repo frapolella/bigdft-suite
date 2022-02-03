@@ -220,6 +220,7 @@ pybigdft-nbtests:
     when: always
     paths:
       - tmp_tests
+  retry: 2  # remoterunner tests can run for variable times, producing differing outputs. This will trigger a false negative
 
 Sphinx:
   image: $SDK_DOCKER_IMAGE
