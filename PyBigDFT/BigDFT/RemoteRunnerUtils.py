@@ -259,9 +259,11 @@ class RemoteFunction():
         Returns:
             str: the string command to be executed.
         """
-        command = self.submitter + ' ' + self.main_runfile
+        # touch the file to ensure that the run (modification) time is accurate
+        command = f'touch {self.main_runfile} && {self.submitter} ' \
+                  f'{self.main_runfile}'
         if remotely or not remote_cwd:
-            command = 'cd '+self.remote_directory + ' && ' + command
+            command = f'cd {self.remote_directory} && {command}'
         return command
 
     def is_finished(self, remotely=True, anyfile=True,
@@ -281,6 +283,8 @@ class RemoteFunction():
                 before the check times out, prevents infinite loops.
                 Set to -1 to disable check (Dangerous!)
                 Set to nonzero integer to limit to `timeout` calls.
+            verbose (bool):
+                local verbosity for this check
         Return:
             bool: True if ready, False otherwise.
 
@@ -327,10 +331,10 @@ class RemoteFunction():
         Remotely can also be given, to force a run to check only locally (or
         remotely)
         """
-        logstr = ['### New call: Checking for finished run:']
-        logstr.append(f'remote: {remotely},')
-        logstr.append(f'anyfile: {anyfile},')
-        logstr.append(f'timeout: {timeout}')
+        logstr = ['### New call: Checking for finished run:',
+                  f'remote: {remotely},',
+                  f'anyfile: {anyfile},',
+                  f'timeout: {timeout}']
         self._logger.debug(' '.join(logstr))
         from os.path import join, getmtime
         if verbose is None:
@@ -344,26 +348,11 @@ class RemoteFunction():
             try:
                 root = self.remote_directory
             except AttributeError as E:
-                # no remote file found, probably haven't called run() prior
-                # initiate timeout behaviour if enabled
-                if timeout >= 0:
-                    if not hasattr(self, '_is_finished_timeout'):
-                        # first call, set attribute
-                        self._is_finished_timeout = 0
-
-                    self._is_finished_timeout += 1
-
-                    if self._is_finished_timeout >= timeout:
-                        self._logger.error('is_finished timed out')
-                        if verbose:
-                            print('Remote run not found (have we run?)')
-                        raise AttributeError(E)
                 if verbose:
                     print('No (No files found)')
                 self._logger.info('not finished, nothing found')
                 return False
         else:
-            # TODO(lbeal) Propogate timeout feature from remote to local?
             root = self.local_directory
 
         self._logger.debug(f'checking for {remotefile} in {root}')
@@ -406,6 +395,10 @@ class RemoteFunction():
 
                 res_mtime = int(res_mtime)
                 run_mtime = int(run_mtime)
+
+            self._logger.debug('found file with stats:\n'
+                               f'\tresult time {res_mtime}\n'
+                               f'\trun time:   {run_mtime}')
 
             # if the results file was modified after the current run file
             # there is likely a run still in progress, so return false
@@ -503,8 +496,14 @@ class RemoteDillFunction(RemoteFunction):
             The arguments of the function should be serializable without
             the requirement of too much disk space.
     """
-    def __init__(self, submitter, name, function, required_files=[],
-                 output_files=[], **kwargs):
+    def __init__(self, submitter, name, function, required_files=None,
+                 output_files=None, **kwargs):
+
+        if output_files is None:
+            output_files = []
+        if required_files is None:
+            required_files = []
+
         self._logger = logging.getLogger(__name__ + '.' + 'RemoteDillFunction')
         self._logger.debug(f'{self.__class__.__name__} created with locals: '
                            f'{format_iterable(locals())}')
@@ -606,8 +605,16 @@ class RemoteJSONFunction(RemoteFunction):
             The arguments of the function should be serializable without
             the requirement of too much disk space.
     """
-    def __init__(self, submitter, name, function, extra_encoder_functions=[],
-                 required_files=[], output_files=[], **kwargs):
+    def __init__(self, submitter, name, function, extra_encoder_functions=None,
+                 required_files=None, output_files=None, **kwargs):
+
+        if required_files is None:
+            required_files = []
+        if output_files is None:
+            output_files = []
+        if extra_encoder_functions is None:
+            extra_encoder_functions = []
+
         self._logger = logging.getLogger(__name__ + '.' + 'RemoteJSONFunction')
         self._logger.debug(f'{self.__class__.__name__} created with locals: '
                            f'{format_iterable(locals())}')
