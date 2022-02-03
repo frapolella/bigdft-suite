@@ -440,7 +440,7 @@ class RemoteFunction:
 
         # raise an error if needed
         if lim >= 0:
-            if self._is_finished_calls >= lim :
+            if self._is_finished_calls >= lim:
                 self._logger.warning('is_finished timed out with calls '
                                      f'{self._is_finished_calls}')
                 raise ValueError('is_finished timed out')

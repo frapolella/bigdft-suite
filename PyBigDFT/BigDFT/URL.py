@@ -4,6 +4,67 @@ The URL handler exists to assist connection to a remote system.
 As it also wraps file transfer and command execution systems, even non-remote
 runs should rely on the use of a URL class. For developers:
 This allows RemoteRunners to focus on the file and job handling aspects
+
+The following examples should give you an idea of basic usage of the URL
+module. Lets assume we have a remote server we want to run on, with IP
+address ``192.168.0.0``, and we have access via user ``user``
+
+URL can be initialised empty then updated with connection details, or
+produced in a number of ways:
+
+>>> u = URL()
+>>> print(u.local)
+>>> True
+>>> u.user = 'user'
+>>> u.host = '192.168.0.0'
+>>> print(u.local)
+>>> False
+
+Initialised with args from the start:
+
+>>> u = URL(user='user', host='192.168.0.0')
+>>> print(u.local)
+>>> False
+
+Or built from a "legacy" style string:
+
+>>> u = URL.from_string('user@192.168.0.0')
+>>> print(u.local)
+>>> False
+
+A URL instance can also connect to an existing SSH tunnel, simply specify
+your local endpoint. (URL uses the presence of a port to detect tunnels).
+
+>>> u = URL(user='user', host='127.0.0.10', port=1000)
+>>> print(u.local)
+>>> False
+>>> print(u.is_tunnel)
+>>> True
+
+For support creating a tunnel connection, URL has the ability to assist
+by providing the commands needed. Though you must provide the address of
+the tunnel target for this
+
+>>> u = URL.from_tunnel(user='user', host='192.168.0.0')
+
+You will then be given two commands to enter on the remote:
+
+- command 1 sets up the tunnel
+- command 2 tests the tunnel
+
+Once this is done, confirm to the tunnel constructor that the tunnel is
+active with "y" and URL will connect.
+
+See URL.from_tunnel() for more details.
+
+There is also the functionality to test the connection with the remote:
+
+``URL.test_connection()``
+
+This function, when called, will attempt to create folders on both local
+and remote systems, then test file transfer functionality between them.
+
+Further details of attributes and methods are below:
 """
 
 import subprocess
@@ -30,67 +91,6 @@ class URL:
             host address of the remote system
         port (int, str):
             port to connect to for ssh tunnels
-
-    The following examples should give you an idea of basic usage of the URL
-    module. Lets assume we have a remote server we want to run on, with IP
-    address ``192.168.0.0``, and we have access via user ``user``
-
-    URL can be initialised empty then updated with connection details, or
-    produced in a number of ways:
-
-    >>> u = URL()
-    >>> print(u.local)
-    >>> True
-    >>> u.user = 'user'
-    >>> u.host = '192.168.0.0'
-    >>> print(u.local)
-    >>> False
-
-    Initialised with args from the start:
-
-    >>> u = URL(user='user', host='192.168.0.0')
-    >>> print(u.local)
-    >>> False
-
-    Or built from a "legacy" style string:
-
-    >>> u = URL.from_string('user@192.168.0.0')
-    >>> print(u.local)
-    >>> False
-
-    A URL instance can also connect to an existing SSH tunnel, simply specify
-    your local endpoint. (URL uses the presence of a port to detect tunnels).
-
-    >>> u = URL(user='user', host='127.0.0.10', port=1000)
-    >>> print(u.local)
-    >>> False
-    >>> print(u.is_tunnel)
-    >>> True
-
-    For support creating a tunnel connection, URL has the ability to assist
-    by providing the commands needed. Though you must provide the address of
-    the tunnel target for this
-
-    >>> u = URL.from_tunnel(user='user', host='192.168.0.0')
-
-    You will then be given two commands to enter on the remote:
-
-    - command 1 sets up the tunnel
-    - command 2 tests the tunnel
-
-    Once this is done, confirm to the tunnel constructor that the tunnel is
-    active with "y" and URL will connect.
-
-    See URL.from_tunnel() for more details.
-
-    There is also the functionality to test the connection with the remote:
-
-    ``URL.test_connection()``
-
-    This function, when called, will attempt to create folders on both local
-    and remote systems, then test file transfer functionality between them.
-
-    Further details of attributes and methods are below:
     """
 
     _tunnel_port_range = (1000, 10000)
@@ -122,6 +122,8 @@ class URL:
         self._rsync_flags = Flags(rsync)
 
         self._verbose = verbose
+
+        self.utils = URLUtils(self)
 
     def __repr__(self):
         if self.local:
@@ -804,6 +806,72 @@ class URL:
             self._validation['rsync'] = self._rsync_not_available_msg
 
         return success
+
+
+class URLUtils:
+    """
+    Extra functions to go with the URL class, called via URL.utils
+
+    As it requires a parent `URL` to function, and is instantiated with a
+    `URL`, there is little to no purpose to using this class exclusively
+
+    Arguments:
+        parent (URL):
+            parent class to provide utils to
+    """
+    def __init__(self, parent: URL):
+
+        self._logger = logging.getLogger(__name__ + '.URLUtils')
+        self._logger.info(f'creating a utils extension to parent: {parent}')
+
+        self._parent = parent
+
+    def search_folder(self, files: list, folder: str):
+        """
+        Search `folder` for `files`, returning a boolean presence dict
+
+        Arguments:
+            files (list):
+                list of filenames to check for. Optionally, a string for a
+                single file
+            folder (str):
+                folder to scan
+        Returns (dict):
+            {file: present} dictionary
+        """
+        fpath = os.path.abspath(folder)
+        scan = [os.path.basename(f) for f in
+                self._parent.cmd(f'ls {fpath}').split('\n')]
+
+        self._logger.debug(f'scanning folder {folder}. '
+                           f'Convert to abspath {fpath}')
+        self._logger.debug(f'searching for files: {format_iterable(files)}')
+        self._logger.debug(f'scan sees: {format_iterable(scan)}')
+
+        if isinstance(files, str):
+            self._logger.info('files is a string, running in singular mode')
+
+            ret = {files: os.path.basename(files) in scan}
+
+        else:
+            ret = {}
+            for file in files:
+                fname = os.path.basename(file)
+                ret[file] = fname in scan
+
+        return ret
+
+    def touch(self, file):
+        """
+        perform unix `touch`, creating or updating `file`
+
+        Arguments:
+            file (str):
+                filename or path to file
+        """
+
+        fname = os.path.abspath(file)
+        self._parent.cmd(f'touch {fname}')
 
 
 class Flags:
