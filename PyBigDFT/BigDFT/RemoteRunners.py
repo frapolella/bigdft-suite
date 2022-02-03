@@ -490,13 +490,17 @@ class RemoteDataset(Dataset):
             self.database.register(name)  # self._register_database(name)
         return {}
 
-    def is_finished(self, anyfile=True, verbose=False):
+    def is_finished(self, anyfile=True, verbose=False, timeout=-1):
         """Returns all() of is_finished methods of each runner present
 
         Args:
-            anyfile (bool): Checks for file recency if False
-
-            verbose (bool): Will not print checking status if False
+            anyfile (bool):
+                Checks for file recency if False
+            verbose (bool):
+                Will not print checking status if False
+            timeout (int):
+                Number of times each is_finished call can fail before raising
+                an error. -1 to disable (Default)
 
         Returns:
             bool: True if all runs have completed
@@ -507,7 +511,9 @@ class RemoteDataset(Dataset):
             if irun in self.selection:
                 fin = fin and \
                       calc['calc'].is_finished(
-                          anyfile=anyfile, verbose=verbose)
+                          anyfile=anyfile,
+                          verbose=verbose,
+                          timeout=timeout)
 
         # fin = [run['calc'].is_finished(anyfile=anyfile, verbose=verbose) for
         #        run in self.calculators]

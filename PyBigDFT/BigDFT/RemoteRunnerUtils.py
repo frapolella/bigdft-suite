@@ -38,7 +38,7 @@ def _bind_closure(f, **kwargs):
     return lambda: f(**kwargs)
 
 
-class RemoteFunction():
+class RemoteFunction:
     """Serialize and execute remotely a python function.
 
     With this class we serilize and execute a python function
@@ -267,7 +267,7 @@ class RemoteFunction():
         return command
 
     def is_finished(self, remotely=True, anyfile=True,
-                    timeout=0, verbose=None):
+                    timeout=-1, verbose=None):
         """
         Check if the function has been executed.
 
@@ -281,8 +281,8 @@ class RemoteFunction():
                 in question is asyncronous
             timeout (int): maximum number of times is_finished can be called
                 before the check times out, prevents infinite loops.
-                Set to -1 to disable check (Dangerous!)
-                Set to nonzero integer to limit to `timeout` calls.
+                Set to -1 to disable check
+                Set to integer to limit to `timeout` calls.
             verbose (bool):
                 local verbosity for this check
         Return:
@@ -309,18 +309,10 @@ class RemoteFunction():
 
         Timeout
 
-        If is_finished is called before a run is created, it will raise a
-        ValueError stating so.
-
         The ``timeout`` argument will allow is_finished to fail ``timeout``
         times before returning false. This can be useful for ensuring that
         a ``while not run.is_finished`` loop does not run forever, but still
         has allowance for waiting for a run to start.
-
-        Setting ``timeout=-1`` will disable the check and allow indefinite
-        waiting in the case of exteremely high latency between sending a job
-        and it starting. This will, however, cause an infinite loop if the
-        job fails to create a run for another reason.
 
         Final Notes
 
@@ -343,11 +335,14 @@ class RemoteFunction():
             print('Checking for finished run... ', end='')
         remotefile = self.resultfile
 
+        if timeout >= 0:
+            self._is_finished_timeout = timeout
+
         if remotely:
             # better to ask forgiveness...
             try:
                 root = self.remote_directory
-            except AttributeError as E:
+            except AttributeError:
                 if verbose:
                     print('No (No files found)')
                 self._logger.info('not finished, nothing found')
@@ -377,7 +372,7 @@ class RemoteFunction():
             if verbose:
                 print('No (No result file)')
             self._logger.info('not finished, no results file')
-            return False  # no file
+            return self._is_finished_finalise(False)  # no file
 
         # we have a results file, check modification times if we care about
         # the _current_ run
@@ -406,17 +401,57 @@ class RemoteFunction():
                 if verbose:
                     print('No (Outdated resultsfile)')
                 self._logger.info('not finished, file is outdated')
-                return False  # there's a file, but from before this run
+                # there's a file, but from before this run
+                return self._is_finished_finalise(False)
 
             if verbose:
                 print('Yes (And recent run)')
             self._logger.info('finished, found a file (and is recent)')
-            return True  # res file, and from after the last run
+            # res file, and from after the last run
+            return self._is_finished_finalise(True)
 
         if verbose:
             print('Yes (Found a results file)')
         self._logger.info('finished, found a file (any valid filename)')
-        return True  # file, and we care about any run
+        # file, and we care about any run
+        return self._is_finished_finalise(True)
+
+    def _is_finished_finalise(self, fin):
+        """
+        called by is_finished before a return to ensure that the `timeout`
+        argument is respected
+        """
+        # set up or retrieve the timeout limit
+        if hasattr(self, '_is_finished_timeout'):
+            lim = self._is_finished_timeout
+            self._logger.debug(f'_is_finished_timeout is set to {lim}')
+        else:
+            self._logger.debug('creating new timeout attribute with val -1')
+            lim = -1
+
+        # set up or increment the calls counter
+        if not hasattr(self, '_is_finished_calls'):
+            self._logger.debug('creating new calls attribute with val 1')
+            self._is_finished_calls = 1
+        else:
+            self._is_finished_calls += 1
+            self._logger.debug('_is_finished_calls is now '
+                               f'{self._is_finished_calls}')
+
+        # raise an error if needed
+        if lim >= 0:
+            if self._is_finished_calls >= lim :
+                self._logger.warning('is_finished timed out with calls '
+                                     f'{self._is_finished_calls}')
+                raise ValueError('is_finished timed out')
+
+        # reset if we're exiting
+        if fin:
+            # disable timeout after a successful run
+            self._is_finished_timeout = -1
+            self._is_finished_calls = 0
+
+        return fin
 
     def receive_files(self, files):
         """
