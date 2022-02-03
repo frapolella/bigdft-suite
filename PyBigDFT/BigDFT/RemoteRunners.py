@@ -148,9 +148,18 @@ class RemoteRunner(Runner, RemoteScript):
     def __init__(self, function=None, submitter='bash', name=None,
                  url=None, skip=False, asynchronous=True, remote_dir='.',
                  rsync='', local_dir='/tmp',
-                 script="#!/bin/bash\n", python='python', arguments={},
-                 protocol='JSON', extra_encoder_functions=[],
-                 required_files=[], output_files=[], **kwargs):
+                 script="#!/bin/bash\n", python='python', arguments=None,
+                 protocol='JSON', extra_encoder_functions=None,
+                 required_files=None, output_files=None, **kwargs):
+
+        if arguments is None:
+            arguments = {}
+        if output_files is None:
+            output_files = []
+        if required_files is None:
+            required_files = []
+        if extra_encoder_functions is None:
+            extra_encoder_functions = []
 
         # create logger and log message including init arguments
         self._logger = logging.getLogger(__name__ + '.RemoteRunner')
