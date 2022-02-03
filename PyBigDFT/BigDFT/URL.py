@@ -182,6 +182,13 @@ class URL:
         Guides the user through tunnel creation, creating the command
         corresponding to the desired connection details.
 
+        .. note::
+
+            It is advised to research and set up the tunnel yourself for your
+            environment, as this method does not adapt per use case. Therefore
+            the provided commands may set up an incorrect (or nonfunctional)
+            tunnel.
+
         Arguments:
             user (str):
                 username for remote host
