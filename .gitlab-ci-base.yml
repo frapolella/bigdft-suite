@@ -9,6 +9,7 @@ image: ubuntu:latest
 .environment_variables: &environment_variables
   - export DEBIAN_FRONTEND=noninteractive
   - export OMPI_MCA_btl_vader_single_copy_mechanism=none
+  - export PYTHON=python3
 
 .before_script_include:
   - *environment_variables

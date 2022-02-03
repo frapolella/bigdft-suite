@@ -76,6 +76,7 @@ OpenCL:
   - export run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe"
 # LD_LIBRARY_PATH is for libbabel.so
   - export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib
+  - export PYTHON=python3
 
 .check_library:
   stage: check
@@ -204,7 +205,7 @@ pybigdft-examples:
     - mkdir pybigdft-examples
     - cd pybigdft-examples
     - export SECOND_PYTHONPATH=`echo $PYTHONPATH | sed s/:/\ /g | awk '{print $2}'`
-    - python -m unittest discover -s $SECOND_PYTHONPATH/BigDFT/ -p "check_examples.py" | tee out.txt
+    - python3 -m unittest discover -s $SECOND_PYTHONPATH/BigDFT/ -p "check_examples.py" | tee out.txt
   artifacts:
     when: always
     paths:
