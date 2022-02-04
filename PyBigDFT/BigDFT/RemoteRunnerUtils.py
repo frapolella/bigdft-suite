@@ -903,3 +903,20 @@ class RemoteScript(RemoteFunction):
     def _make_run(self, run_dir):
         self.runfile = self.name + "-run.sh"
         return self.script
+
+
+class CallableAttrDict(dict):
+    """
+    Dict-form structure where the contents are accessible as attributes
+
+    >>> d = CallableAttrDict({'a': 1})
+    >>> print(d.a)
+    >>> 1
+    """
+    def __init__(self, *args, **kwargs):
+        super(CallableAttrDict, self).__init__(*args, **kwargs)
+        self.__dict__ = self
+
+    def __call__(self, **kwargs):
+        self.update(kwargs)
+        return str(self)
