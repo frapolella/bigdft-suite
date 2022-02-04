@@ -101,6 +101,15 @@ class DocObject:
         """
         return self._docstring != ""
 
+    @property
+    def skip_documentation(self):
+        """true if we want to skip documenting this object"""
+
+        skip_doc = not self.hasdoc
+        skip_name = self._eliminate_by_name()
+
+        return skip_doc or skip_name
+
     def _query_skip(self):
         """determine if this object should be skipped in the documentation"""
         if not self._validated:
@@ -308,7 +317,8 @@ class CoverageHandler:
         self._autodoc = True
         appname = f'{self._current_section}.{name}'
         docobj = self._object_hook(appname, callsource='autodoc_skip')
-        return not docobj.hasdoc
+        # print(f'autodoc_skip_member call for {appname}. skip?: {docobj.skip_documentation}')
+        return docobj.skip_documentation
 
     def _object_hook(self, fullname, callsource = None):
         """return a DocObject instance for a documentation member
