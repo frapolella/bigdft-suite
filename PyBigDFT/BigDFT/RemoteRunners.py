@@ -62,7 +62,7 @@ def _find_in_ls(ls_return, target):
     import os
     if '/' in target or r'\\' in target:
         target = os.path.split(target)[-1]
-        
+
     files = ls_return.split('\n')
     return target in files
 
