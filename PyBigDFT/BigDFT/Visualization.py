@@ -46,7 +46,7 @@ class InlineVisualizer():
             visualizing multiple systems on a grid.
           show (bool): you can explicitly defer showing.
         """
-        from BigDFT.IO import write_pdb
+        from BigDFT.IO import write_pdb, reorder_fragments
         # py2 workaround
         from sys import version_info
         if version_info[0] < 3:
@@ -115,7 +115,8 @@ class InlineVisualizer():
             if (gridlist is not None) or (gridlist is None and
                                           s == len(syslist) - 1):
                 i = 0
-                for fragid, frag in syslist[0].items():
+                for fragid in reorder_fragments(syslist[0]):
+                    frag = syslist[0][fragid]
                     if fragid in this_colordict:
                         color = this_colordict[fragid]
                     else:

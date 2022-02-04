@@ -9,6 +9,7 @@ The following examples should give you an idea of basic usage of the URL
 module. Lets assume we have a remote server we want to run on, with IP
 address ``192.168.0.0``, and we have access via user ``user``
 
+
 URL can be initialised empty then updated with connection details, or
 produced in a number of ways:
 
@@ -78,6 +79,14 @@ from BigDFT.LogUtils import format_iterable
 
 # create and link logger
 module_logger = logging.getLogger(__name__)
+
+
+def _userhost(user, host, sep='@'):
+    """skip"""
+    if user is None:
+        return host
+    else:
+        return sep.join((user, host))
 
 
 class URL:
@@ -163,8 +172,9 @@ class URL:
             module_logger.error(f'could not split string {string}')
             raise ValueError('please provide a user@host string')
 
-        user = string.split('@')[0]
-        host = string.split('@')[1]
+        userhost = string.split('@')
+        user = userhost[0] if len(userhost) == 2 else None
+        host = userhost[-1]  # in case the user is not specified
 
         module_logger.debug(f'string split into {user} and {host}')
 
@@ -172,8 +182,8 @@ class URL:
 
     @classmethod
     def from_tunnel(cls,
-                    user: str,
                     host: str,
+                    user: str = None,
                     port: int = None,
                     endpoint: str = None,
                     rsync: str = None,
@@ -238,8 +248,9 @@ class URL:
         Assuming everything works, enter ``y`` to continue.
         """
 
-        if user is None:
-            raise ValueError('Please provide a username')
+        # LG: user can be omitted (useful if the info is in ssh config)
+        # if user is None:
+        #     raise ValueError('Please provide a username')
 
         if host is None:
             raise ValueError('Please provide a hostname')
@@ -253,7 +264,9 @@ class URL:
 
         bg = 'f' if background else ''
 
-        tunnelstring = f'ssh {user}@{host} -L ' \
+        userhost = _userhost(user, host)
+
+        tunnelstring = f'ssh {userhost} -L ' \
                        f'{endpoint}:{port}:{host}:22 -{bg}N'
 
         module_logger.debug('attempting tunnel creation using command '
@@ -282,6 +295,9 @@ class URL:
         module_logger.debug('attempting to connect to tunnel endpoint')
 
         return cls(user, endpoint, port, rsync)
+
+    def userhost(self, sep='@'):
+        return _userhost(self.user, self.host, sep)
 
     @property
     def user(self):
@@ -385,11 +401,10 @@ class URL:
             ret.append(f'-p {self.port} ')
         elif not self.local:
             self._logger.debug('remote connection, adding host')
-            ret.append(f'{self.user}@')
+            ret.append(f'{self.userhost()}')
         else:
             self._logger.warning('local connection, returning empty ssh')
             return ''
-        ret.append(f'{self.host}')
         ssh = ''.join(ret)
         self._logger.debug(f'ssh command: {ssh}')
         return ssh
@@ -543,7 +558,8 @@ class URL:
 
             target = f'{self.host}:{target}'
         elif not self.local:
-            target = f'{self.user}@{self.host}:{target}'
+            target = f'{self.userhost()}:{target}'
+
         self._logger.debug(f'target updated to {target}')
 
         srt = origin if push else target
@@ -555,18 +571,14 @@ class URL:
             print(f'from {srt} to {end}')
         # wrap files into a {container} where possible
         # for this syntax to be valid we must be transferring >1 files
-        pack_braces = True
         if len(files) <= 1:
-            pack_braces = False
-
-        if pack_braces:
-            temp = [srt + '/{']
+            for file in files:
+                cmd.append(os.path.join(srt, file))
+        else:
+            temp = [os.path.join(srt, '{')]
             for file in files:
                 temp.append(file + ',')
             cmd.append(''.join(temp)[:-1] + '}')
-        else:
-            for file in files:
-                cmd.append(srt + '/' + file)
 
         cmd.append(end)
         cmd = ' '.join(cmd)
@@ -718,17 +730,15 @@ class URL:
             if verbose:
                 print(f'{test_folder} already exists ({i}/{timeout})')
             test_folder = 'URL_connection_test_' + str(i)
+        abspath_folder = os.path.join(root, test_folder)
         if verbose:
-            print(f'creating test folder {root}{test_folder}')
-        self._logger.debug(f'test creating test folder {test_folder}')
+            print(f'creating test folder {abspath_folder}')
+        self._logger.debug(f'test creating test folder {abspath_folder}')
 
         # if we're not running in root, need folder break
         # this / will mess with checks, however, so need a new variable
-        if root[-1] != '/':
-            fld = '/' + test_folder
-        else:
-            fld = test_folder
-        self.cmd(f'mkdir -p {root}{fld}', local=local, suppress_warn=True)
+        self.cmd(f'mkdir -p {abspath_folder}', local=local,
+                 suppress_warn=True)
 
         if verbose:
             print(f'looking for {test_folder} in {root}')
@@ -742,7 +752,11 @@ class URL:
                     print('\tpermission denied, trying again in user folders')
                 self._logger.debug("permission denied but we're in root, "
                                    "so move to home directory and try again")
-                return self._file_create_validation(f'{os.environ["HOME"]}/',
+                if local:
+                    homedir = os.environ['HOME']
+                else:
+                    homedir = self.cmd('echo $HOME').rstrip('\n')
+                return self._file_create_validation(f'{homedir}',
                                                     local=local,
                                                     verbose=verbose)
             else:
@@ -753,10 +767,10 @@ class URL:
                 self._validation[permission] = ''
                 return ''
         if self.verbose:
-            print(f'success! returning {root}{fld}')
+            print(f'success! (local: {local}) returning {abspath_folder}')
         self._logger.debug(f'successful test for {permission}')
         self._validation[permission] = 'root' if root == '/' else 'user'
-        return f'{root}{fld}'
+        return f'{abspath_folder}'
 
     def _file_transfer_validation(self,
                                   local_fld,
@@ -826,7 +840,7 @@ class URLUtils:
 
         self._parent = parent
 
-    def search_folder(self, files: list, folder: str):
+    def search_folder(self, files: list, folder: str, local: bool = False):
         """
         Search `folder` for `files`, returning a boolean presence dict
 
@@ -836,16 +850,22 @@ class URLUtils:
                 single file
             folder (str):
                 folder to scan
+            local (bool):
+                perform the scan locally (or remotely)
         Returns (dict):
             {file: present} dictionary
         """
         fpath = os.path.abspath(folder)
-        scan = [os.path.basename(f) for f in
-                self._parent.cmd(f'ls {fpath}').split('\n')]
 
         self._logger.debug(f'scanning folder {folder}. '
                            f'Convert to abspath {fpath}')
         self._logger.debug(f'searching for files: {format_iterable(files)}')
+
+        ls_return = self._parent.cmd(f'ls {fpath}', local=local)
+
+        scan = [os.path.basename(f) for f in
+                ls_return.split('\n')]
+
         self._logger.debug(f'scan sees: {format_iterable(scan)}')
 
         if isinstance(files, str):
@@ -861,17 +881,55 @@ class URLUtils:
 
         return ret
 
-    def touch(self, file):
+    def touch(self, file: str, local: bool = False):
         """
         perform unix `touch`, creating or updating `file`
 
         Arguments:
             file (str):
                 filename or path to file
+            local (bool):
+                force local (or remote) execution
         """
-
+        self._logger.debug(f'utils touch on file {file}')
         fname = os.path.abspath(file)
-        self._parent.cmd(f'touch {fname}')
+        self._parent.cmd(f'touch {fname}', local=local)
+
+    def mkdir(self, file, local=False):
+        """
+        perform unix `mkdir -p`, creating a folder structure
+
+        Arguments:
+            file (str):
+                name or path to folder
+            local (bool):
+                force local (or remote) execution
+        """
+        self._logger.debug(f'utils mkdir on path {file}')
+        fname = os.path.abspath(file)
+        print(f'making dir {fname}')
+        self._parent.cmd(f'mkdir -p {fname}', local=local)
+
+    def ls(self, file: str, as_list: bool = True, local: bool = False):
+        """
+        perform unix `mkdir -p`, creating a folder structure
+
+        Arguments:
+            file (str):
+                name or path to folder
+            as_list (bool):
+                convert to a list format
+            local (bool):
+                force local (or remote) execution
+        """
+        self._logger.debug(f'utils ls on path {file}')
+        fname = os.path.abspath(file)
+
+        ret = self._parent.cmd(f'ls {fname}', local=local)
+
+        if as_list:
+            ret = [f for f in ret.split('\n') if f != '']
+        return ret
 
 
 class Flags:

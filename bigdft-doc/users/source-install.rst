@@ -24,10 +24,10 @@ used to configure the code for your desired platform.
 Usage of the ``Installer.py`` script
 ------------------------------------
 
-For instructions of a minimal install for Ubuntu see 
+For instructions of a minimal install for Ubuntu see
 :ref:`minimum install`
 
-If you run into errors during the install process, you may be able to find a 
+If you run into errors during the install process, you may be able to find a
 solution to your problem on the :ref:`errors and fixes` page.
 
 There are various actions available in the ``Installer.py`` script in
@@ -215,8 +215,8 @@ names are found in the configuration file.
 Building the executables
 ========================
 
-There are some practical `examples of compilations on different
-architectures <examples of compilations on different architectures>`__
+There are some practical examples of compilations on different
+architectures in the `rcfiles` directory of the package suite
 where you might find useful information on how the code has been
 compiled on different platforms and for different options.
 
@@ -224,7 +224,7 @@ compiled on different platforms and for different options.
 Linking external software with BigDFT packages
 ==============================================
 
-From version 1.8.0 on the build system of BigDFT is "generic" in the
+Since version 1.8.0 the build system of BigDFT is "generic" in the
 sense that it does not only allow the compilation of the main BigDFT
 software, but also of various sub-packages. This is useful if one is
 only interested in some of the packages distributed with BigDFT.
@@ -265,7 +265,6 @@ which should give you an output similar to this one::
  -I/home/stephan/Downloads/CheSS-0.1.1/Build/install/include-L/home/stephan/Downloads/CheSS-0.1.1/Build/install/lib -lCheSS-1 -lfutile-1 -lblacs-openmpi -lblacsF77init-openmpi -llapack -lblas -lyaml -lrt -lfutile-1 -lblacs-openmpi -lblacsF77init-openmpi -llapack -lblas -lyaml -lrt
  --------------------------------------------------
 
-This is the link line that you can now use in your other software to
 link with CheSS.
 
 The BigDFT Installer class

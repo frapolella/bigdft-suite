@@ -24,6 +24,23 @@ import os
 module_logger = logging.getLogger(__name__)
 
 
+class CallableAttrDict(dict):
+    """
+    Dict-form structure where the contents are accessible as attributes
+
+    >>> d = CallableAttrDict({'a': 1})
+    >>> print(d.a)
+    >>> 1
+    """
+    def __init__(self, *args, **kwargs):
+        super(CallableAttrDict, self).__init__(*args, **kwargs)
+        self.__dict__ = self
+
+    def __call__(self, **kwargs):
+        self.update(kwargs)
+        return str(self)
+
+
 def _ensure_url(url, verbose=False):
     """make sure the URL is an actual class
 
@@ -622,6 +639,24 @@ class RunsDatabase():
         if name in self.database:
             self.database.remove(name)
         self._write_database()
+
+
+def computer_runner(func, submission_script, url, **kwargs):
+    """Create a runner based on a computer information.
+
+    A function is transformed into a remote runner from the specification
+    of a computer.
+
+    Args:
+        func (func): function to be transformed
+        submission_script (CallableAttrDict): specification dictionary of the
+            computer. Should contain the attribute ``submitter``.
+        url (BigDFT.URL.URL): The url of the computer
+        **kwargs: arguments of the RemoteRunner
+    """
+    from BigDFT.RemoteRunners import RemoteRunner as R
+    return R(func, submitter=submission_script.submitter, url=url,
+             script=submission_script(), **kwargs)
 
 
 #     def block_all(self, names, run_dir="."):

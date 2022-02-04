@@ -841,6 +841,26 @@ class BioSystem(System):
                 setattr(loaded, attr, getattr(system, attr))
         return loaded
 
+    @classmethod
+    def from_logfile(cls, logfile, **kwargs):
+        """
+        Create a BioSystem instance from the information in a logfile.
+
+        Args:
+            logfile (str): path of the logfile.
+            **kwargs: other arguments that have to be passed to the
+             BioSystem instantiation.
+
+        Returns:
+            BioSystem: a System population instance
+        """
+        from BigDFT import Systems, Logfiles
+        log = Logfiles.Logfile(logfile)
+        sys = Systems.system_from_log(log)
+        loaded = cls.from_sys(sys, **kwargs)
+        loaded.set_qm_run(logfile)
+        return loaded
+
     def set_archive_name(self, archive):
         """Original archive name.
 
@@ -1030,7 +1050,8 @@ class BioSystem(System):
         """
         Define the quality of the fragmentation that is provided in the system
         """
-        return [abs(self.purities[frag]) for frag in self.fragment_names]
+        from numpy import array as a
+        return a([abs(self.purities[frag]) for frag in self.fragment_names])
 
     @property
     def ks_matrix(self):
@@ -1083,7 +1104,7 @@ class BioSystem(System):
     @property
     def atomic_bond_orders(self):
         if not hasattr(self, '_atomic_BO'):
-            atoms = [i for i in range(len(self.atomic_system))]
+            atoms = [str(i) for i in range(len(self.atomic_system))]
             self._atomic_BO = self.bigdft_tool.fragment_bond_order(
                        self.atomic_system, atoms, atoms,
                        self.logfile, kxs=self.ks_matrix,
