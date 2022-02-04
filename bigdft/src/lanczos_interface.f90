@@ -162,7 +162,7 @@ contains
     EP_norb=0
     EP_doorthoocc=.false.
 
-    EP_norma2_initialized_state = f_malloc_ptr(ha%orbs%norbp,id='EP_norma2_initialized_state')
+    EP_norma2_initialized_state = f_malloc_ptr(int(ha%orbs%norbp),id='EP_norma2_initialized_state')
 
     !added for nullification of the pointers in the lanczos_base module
     nullify(Qvect,dumQvect)
@@ -1665,7 +1665,7 @@ contains
     end if
 
 
-    orbs%eval = f_malloc_ptr(orbs%norb,id='orbs%eval')
+    orbs%eval = f_malloc_ptr(int(orbs%norb),id='orbs%eval')
     orbs%occup(1:orbs%norb)=1.0_gp
     orbs%spinsgn(1:orbs%norb)=1.0_gp
     orbs%eval(1:orbs%norb)=1.0_gp
@@ -2060,7 +2060,7 @@ contains
             &   'GPU data allocated'
     end if
 
-    orbs%eval = f_malloc_ptr(orbs%norb,id='orbs%eval')
+    orbs%eval = f_malloc_ptr(int(orbs%norb),id='orbs%eval')
 
     orbs%occup(1:orbs%norb)=1.0_gp
     orbs%spinsgn(1:orbs%norb)=1.0_gp
