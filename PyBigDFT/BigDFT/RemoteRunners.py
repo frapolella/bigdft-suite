@@ -632,9 +632,11 @@ def computer_runner(func, submission_script, url, **kwargs):
 
     Args:
         func (func): function to be transformed
-        submission_script (PyBigDFT.BigDFT.RemoteRunnerUtils.CallableAttrDict): specification dictionary of the
-            computer. Should contain the attribute ``submitter``.
-        url (BigDFT.URL.URL): The url of the computer
+        submission_script (PyBigDFT.BigDFT.RemoteRunnerUtils.CallableAttrDict):
+            specification dictionary of the computer. Should contain the
+            attribute ``submitter``.
+        url (BigDFT.URL.URL):
+            The url of the computer
         **kwargs: arguments of the RemoteRunner
     """
     from BigDFT.RemoteRunners import RemoteRunner as R
