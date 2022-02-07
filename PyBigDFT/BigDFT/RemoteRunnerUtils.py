@@ -920,4 +920,3 @@ class CallableAttrDict(dict):
     def __call__(self, **kwargs):
         self.update(kwargs)
         return str(self)
-    
