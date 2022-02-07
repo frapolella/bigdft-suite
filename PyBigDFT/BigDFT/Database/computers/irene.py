@@ -6,6 +6,7 @@ irene_spec = """
 jobname: NAME
 mpi: MPI
 omp: OMP
+cores_per_node: 128
 time: TIME
 project: gen12049
 filesystem: work,scratch
