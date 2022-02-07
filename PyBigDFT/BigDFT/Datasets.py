@@ -6,8 +6,13 @@ ensemble calculations with the code, and to deal with parallel executions of
 multiple instances of the code.
 """
 
-
+import logging
+from BigDFT.LogUtils import format_iterable
 from BigDFT.Calculators import Runner
+
+
+# create and link logger
+module_logger = logging.getLogger(__name__)
 
 
 def _is_WSL():
@@ -22,7 +27,11 @@ def _is_WSL():
     """
 
     import os
-    return 'WSL' in os.uname().release
+    osinfo = os.uname().release
+    WSL = 'WSL' in osinfo
+    module_logger.debug(f'checking for WSL using os release: {osinfo}: '
+                        f'{WSL}')
+    return WSL
 
 
 def name_from_id(id):
@@ -80,6 +89,9 @@ class Dataset(Runner):
         """
         Set the dataset ready for appending new runs
         """
+        self._logger = logging.getLogger(__name__ + '.Dataset')
+        self._logger.info(f'initialise a dataset with args: '
+                          f'{format_iterable(locals())}')
         from copy import deepcopy
         newkwargs = deepcopy(kwargs)
         Runner.__init__(self, label=label, run_dir=run_dir, **newkwargs)
@@ -169,6 +181,7 @@ class Dataset(Runner):
         return {}
 
     def _run_the_calculations(self, selection=None, extra_run_args=None):
+        self._logger.info('running all calculations')
         from copy import deepcopy
         for c in self.calculators:
             calc = c['calc']
@@ -176,6 +189,7 @@ class Dataset(Runner):
             # separate run
             for r in c['runs']:
                 if selection is not None and r not in selection:
+                    self._logger.debug(f'{r} not selected, skipping')
                     continue
                 inp = self.runs[r]
                 name = self.names[r]
@@ -202,6 +216,7 @@ class Dataset(Runner):
                The function is called as ``func(self)``.
 
         """
+        self._logger.info(f'setting postprocessing function to {func}')
         self._post_processing_function = func
 
     def post_processing(self, **kwargs):
@@ -243,9 +258,15 @@ class Dataset(Runner):
            >>> # in this example
            >>> data=study.fetch_results(id={'cr': 3}, attribute='energy')
         """
+        self._logger.info('fetching dataset results')
         if id is None:
-            selection_to_run = list(range(len(self.names)))
-            fetch_indices = selection_to_run
+            fetch_indices = list(range(len(self.names)))
+            if run_if_not_present:
+                selection_to_run = fetch_indices
+            else:
+                selection_to_run = []
+            self._logger.debug('no id specified, indices are: '
+                               f'{format_iterable(fetch_indices)}')
         else:
             names = names_from_id(id)
             fetch_indices = []
@@ -258,15 +279,51 @@ class Dataset(Runner):
                 if run_if_not_present and irun not in self.results:
                     selection_to_run.append(irun)
                 fetch_indices.append(irun)
+            self._logger.debug(f'specified id: {format_iterable(id)}')
+            self._logger.debug('indices are: '
+                               f'{format_iterable(fetch_indices)}')
         # TODO(lbeal) ensure that forcing anyfile=True here is safe
         if len(selection_to_run) > 0:
             self._run_the_calculations(selection=selection_to_run,
                                        extra_run_args=dict(anyfile=True,
                                                            force=False))
+        self._logger.debug('run section complete, retreiving results...')
         data = []
         for irun in fetch_indices:
-            r = self.results[irun]
+            self._logger.debug(f'...for run {irun}')
+            r = self.results.get(irun, None)
+            if r is None:
+                self._logger.debug('results returned None, possibly due to '
+                                   'async run. Attempting to call the '
+                                   'individual runner.')
+                calc = self.calculators[irun]['calc']
+                # ensure the remote_dir and local_dir is propagated to runner
+                if not hasattr(calc, 'remote_directory'):
+                    remote_dir = self._global_options.get('remote_dir', None)
+                    calc.remote_directory = remote_dir
+                    self._logger.debug(f'update run {irun} remote_dir '
+                                       f'option to {remote_dir}')
+                if not hasattr(calc, 'local_directory'):
+                    local_dir = self._global_options.get('local_dir', None)
+                    if local_dir is None:
+                        local_dir = self._global_options.get('run_dir', None)
+                    calc.local_directory = local_dir
+                    self._logger.debug(f'update run {irun} local_dir '
+                                       f'option to {local_dir}')
+                resultfile = calc.remote_function._make_run('',
+                                                            dry_run=True)
+                self._logger.debug('updating calc result file to '
+                                   f'{resultfile}')
+                calc.resultfile = resultfile
+                if hasattr(calc, 'resultfiles'):
+                    calc.resultfiles.append(resultfile)
+                else:
+                    calc.resultfiles = [resultfile]
+
+                r = calc.fetch_result()
+
             data.append(r if attribute is None else getattr(r, attribute))
+        self._logger.debug(f'Done. data len: {len(data)}')
         return data
 
     def seek_convergence(self, rtol=1.e-5, atol=1.e-8, selection=None,
@@ -333,7 +390,7 @@ class Dataset(Runner):
         return T.TimeData(*time_files)
 
     def wait(self):
-        """skip"""
+        """!skip"""
         from IPython.display import display, clear_output
         from aiida.orm import load_node
         running = len(self.results)
