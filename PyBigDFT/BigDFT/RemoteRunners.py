@@ -52,8 +52,6 @@ def _ensure_url(url, verbose=False):
     return url
 
 
-            if hasattr(ret, 'decode'):
-                ret = ret.decode('utf-8')
 class RemoteRunner(Runner, RemoteScript):
     """
     This class can be used to run python functions on a remote machine. This
