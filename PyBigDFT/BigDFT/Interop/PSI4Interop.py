@@ -371,23 +371,6 @@ class PSI4Logfile(dict):
         _check_vals()
         self["energy"][method] = vals
 
-        # Extract special recipe version
-        vals = {}
-        for line in self.log:
-            if "Total sSAPT0" in line:
-                vals["total"] = float(line.split()[2]) / 1000.0
-            if "Exchange sSAPT0" in line:
-                vals["exchange"] = float(line.split()[2]) / 1000.0
-            if "Induction sSAPT0" in line:
-                vals["induction"] = float(line.split()[2]) / 1000.0
-            if "Dispersion sSAPT0" in line:
-                vals["dispersion"] = float(line.split()[2]) / 1000.0
-            if "Electrostatics sSAPT0" in line:
-                vals["electrostatics"] = float(line.split()[2]) / 1000.0
-
-        _check_vals()
-        self["energy"]["sSAPT0"] = vals
-
 
 def _example():
     """Example of using PSI4 interoperability"""

@@ -46,7 +46,7 @@ class InlineVisualizer():
             visualizing multiple systems on a grid.
           show (bool): you can explicitly defer showing.
         """
-        from BigDFT.IO import write_pdb
+        from BigDFT.IO import write_pdb, reorder_fragments
         # py2 workaround
         from sys import version_info
         if version_info[0] < 3:
@@ -115,7 +115,8 @@ class InlineVisualizer():
             if (gridlist is not None) or (gridlist is None and
                                           s == len(syslist) - 1):
                 i = 0
-                for fragid, frag in syslist[0].items():
+                for fragid in reorder_fragments(syslist[0]):
+                    frag = syslist[0][fragid]
                     if fragid in this_colordict:
                         color = this_colordict[fragid]
                     else:
@@ -531,7 +532,7 @@ def _rgb_to_html(rgb):
     return html_string
 
 
-def contrasting_text_color(hex_str):
+def contrasting_text_color(hstr):
     """
     Input a string without hash sign of RGB hex digits to compute
     complementary contrasting color such as for fonts.
@@ -540,10 +541,12 @@ def contrasting_text_color(hex_str):
         determine-font-color-based-on-background-color
 
     Args:
-        hex_str (str): the color string in hex.
+        hstr (str): the color string, preferably in hex.
     Returns:
         str: string of the contrasting color, black or white.
     """
+    from matplotlib.colors import to_hex
+    hex_str = to_hex(hstr)
     (r, g, b) = (hex_str[1:3], hex_str[3:5], hex_str[5:])
     is_dark = (int(r, 16) * 0.299 + int(g, 16) * 0.587 + int(b, 16) * 0.114)
     return '#000000' if 1 - is_dark / 255 < 0.5 else '#ffffff'

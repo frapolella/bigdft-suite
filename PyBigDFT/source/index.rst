@@ -20,22 +20,23 @@ The documentation of this package is described in
    docGeneration
 
 .. _pybigdft_api:
+
 Module Members
 ==============
 
 Input file representation  and usage from Python
 
-.. toctree:: inputfiles
+.. toctree:: BigDFT.Inputfiles
 
 Input Actions on the BigDFT input file
 
-.. toctree:: inputactions
+.. toctree:: BigDFT.InputActions
 
 Analysis of Logfiles and Ground-state related properties
 
 .. toctree:: BigDFT.Logfiles
 
-.. toctree:: DoS
+.. toctree:: BigDFT.DoS
 
 
 Processing of Fragment-related quantities
@@ -50,7 +51,7 @@ Processing of Fragment-related quantities
 
 Processing of Linear Response Calculations and excitations
 
-.. toctree:: LR
+.. toctree:: BigDFT.LRTDDFT
 
 Calculators to be used with BigDFT package to trigger runs of the code
 
@@ -62,7 +63,7 @@ Organize runs and analyze output in a dataset
 
 .. toctree:: BigDFT.Visualization
 
-.. toctree:: datasets
+.. toctree:: BigDFT.Datasets
 
 Tools for the analysis of Biological systems
 

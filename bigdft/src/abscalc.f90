@@ -1137,6 +1137,7 @@ subroutine abscalc(nproc,iproc,atoms,rxyz,&
    !routine which deallocate the pointers and the arrays before exiting
    subroutine deallocate_before_exiting
      use communications_base, only: deallocate_comms
+     use module_base
      !use locregs, only: deallocate_convolutions_bounds
      implicit none
      external :: gather_timings

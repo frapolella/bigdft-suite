@@ -21,3 +21,5 @@ Install from Source
    :maxdepth: 2
 
    source-install
+   minimum-install
+   errors-and-fixes

@@ -2,7 +2,7 @@
 This module contains some wrappers for using OpenMM to perform
 various operations on BigDFT molecules.
 
-https://simtk.org/api_docs/openmm/api6_0/python/index.html
+http://docs.openmm.org/development/api-python/index.html
 """
 
 from BigDFT.Systems import System
@@ -33,8 +33,8 @@ class OMMSystem(System):
         filename (str): name of the PDB file to instantiate the system
     """
     def __init__(self, system=None, filename=None):
-        from simtk.openmm.app.pdbfile import PDBFile
-        from simtk.openmm import app
+        from openmm.app.pdbfile import PDBFile
+        from openmm import app
         from BigDFT.IO import read_pdb, write_pdb
         from tempfile import NamedTemporaryFile as tmp
         if filename is not None:
@@ -61,12 +61,12 @@ class OMMSystem(System):
                 Use the :func:py:`get_available_ff_names` to identify the
                 available force fields
         """
-        from simtk.openmm import app
+        from openmm import app
         self.forcefield = app.ForceField(*ff_list)
 
     @property
     def OMMsystem(self):
-        from simtk.openmm import app
+        from openmm import app
         if not hasattr(self, '_system'):
             self._system = self.forcefield.createSystem(
                 self.modeller.topology, nonbondedMethod=app.NoCutoff,
@@ -74,15 +74,15 @@ class OMMSystem(System):
         return self._system
 
     def set_integrator(self, T=298.15):
-        from simtk import unit as u
-        import simtk.openmm as mm
+        from openmm import unit as u
+        import openmm.openmm as mm
         temperature = T * u.kelvin
         self.integrator = mm.LangevinIntegrator(
             temperature, 1 / u.picosecond,  0.0005 * u.picoseconds)
 
     @property
     def OMMsimulation(self):
-        from simtk.openmm import app
+        from openmm import app
         if not hasattr(self, '_simulation'):
             self._simulation = app.Simulation(self.modeller.topology,
                                               self.OMMsystem, self.integrator)
@@ -90,7 +90,7 @@ class OMMSystem(System):
         return self._simulation
 
     def OMMenergy(self, units='kcal/mol'):
-        from simtk.openmm import KcalPerKJ
+        from openmm.openmm import KcalPerKJ
         energy = self.OMMsimulation.context.getState(
              getEnergy=True).getPotentialEnergy()
         return energy._value * KcalPerKJ
@@ -101,7 +101,7 @@ class OMMSystem(System):
             getPositions=True).getPositions()
 
     def write(self, ofile):
-        from simtk.openmm import app
+        from openmm import app
         app.PDBFile.writeFile(self.OMMsimulation.topology, self.OMMposition,
                               open(ofile, 'w'))
 
@@ -118,7 +118,7 @@ class OMMSystem(System):
         return forcegroups
 
     def get_energies(self):
-        from simtk.openmm import KcalPerKJ
+        from openmm.openmm import KcalPerKJ
 
         def component_name(k):
             return str(k).split('.')[-1].split(';')[0].lstrip('"')
@@ -244,7 +244,7 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
             `custom_fixing_function` if present.
     """
     from pdbfixer import PDBFixer
-    from simtk.openmm.app import PDBFile
+    from openmm.app import PDBFile
     from BigDFT import IO, BioQM
     from os.path import isfile
     from os import remove

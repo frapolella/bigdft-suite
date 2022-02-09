@@ -165,6 +165,7 @@ module public_keys
   character(len = *), parameter :: SECTION_BUFFER = "section_buffer"
   character(len = *), parameter :: SECTION_PASSIVATION = "section_passivation"
   character(len = *), parameter :: NAB_OPTIONS = "nab_options"
+  character(len = *), parameter :: SIRIUS_CONFIG = "sirius_config"
 
   character(len = *), parameter :: MIX_VARIABLES = "mix"
   character(len = *), parameter :: ISCF = "iscf"
@@ -317,6 +318,7 @@ module public_keys
   character(len=*), parameter :: ASTRUCT_UNITS = 'units'
   character(len=*), parameter :: ASTRUCT_CELL = 'cell'
   character(len=*), parameter :: ASTRUCT_POSITIONS = 'positions'
+  character(len=*), parameter :: ASTRUCT_OFFSET = 'position offset'
   character(len=*), parameter :: ASTRUCT_PROPERTIES = 'properties'
   character(len=*), parameter :: ASTRUCT_ATT_FROZEN = 'Frozen'
   character(len=*), parameter :: ASTRUCT_REDUCED = 'reduced'

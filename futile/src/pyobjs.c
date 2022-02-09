@@ -30,7 +30,7 @@ static PyMethodDef f_py_argflags_methods[] = {
 
 static void f_py_argflags_dealloc(FPyArgFlags *self)
 {
-  self->ob_type->tp_free((PyObject*)self);
+  Py_TYPE(self)->tp_free((PyObject*)self);
 }
 
 static PyObject* f_py_argflags_new(PyTypeObject *type, PyObject *args, PyObject *kwds)
@@ -240,7 +240,7 @@ static PyMethodDef f_py_method_methods[] = {
 static void f_py_method_dealloc(FPyMethod *self)
 {
   Py_XDECREF(self->self);
-  self->ob_type->tp_free((PyObject*)self);
+  Py_TYPE(self)->tp_free((PyObject*)self);
 }
 
 static PyObject* f_py_method_new_from_meth(PyTypeObject *type,
@@ -582,7 +582,7 @@ static void f_py_object_dealloc(FPyObject *self)
     }
     
   Py_XDECREF(self->obj_id);
-  self->ob_type->tp_free((PyObject*)self);
+  Py_TYPE(self)->tp_free((PyObject*)self);
 }
 
 static PyObject* f_py_object_new(PyTypeObject *type, PyObject *args, PyObject *kwds)
@@ -591,7 +591,7 @@ static PyObject* f_py_object_new(PyTypeObject *type, PyObject *args, PyObject *k
 
   self = (FPyObject*)type->tp_alloc(type, 0);
   if (self != NULL) {
-    self->obj_id = PyString_FromString("");
+    self->obj_id = PyUnicode_FromString("");
     if (self->obj_id == NULL)
       {
         Py_DECREF(self);

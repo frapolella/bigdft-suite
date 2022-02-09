@@ -38,8 +38,6 @@
   <repository type="tarball" name="gsl" href="http://mirrors.kernel.org/gnu/gsl/"/>
   <repository type="git" name="sirius" href="https://github.com/electronic-structure/"/>
   <repository type="tarball" name="hdf5" href="https://support.hdfgroup.org/ftp/HDF5/current/src/"/>
-  <repository type="tarball" name="metis"
-              href="http://glaros.dtc.umn.edu/gkhome/fetch/sw/parmetis/"/>
   <repository type="tarball" name="cmake-rep"
               href="https://cmake.org/files/v3.3/"/>
   <repository type="tarball" name="cmake-latest"
@@ -59,9 +57,7 @@
   <include href="gnome.modules"/>
 
   <autotools id="libxc" check-target="false" autogen-sh="autoreconf">
-    <!--<branch repo="libxc" checkoutdir="libxc-2.0.x"/>-->
     <branch repo="local" module="libxc-4.3.4.tar.gz" version="4.3.4" checkoutdir="libxc">
-            <!-- <patch file="libxc-2.0.x.patch" />-->
     </branch>
   </autotools>
 
@@ -98,7 +94,6 @@
     <branch repo="L_Sim" module="f2py" />
   </distutils>
 
-
   <distutils id="sphinx-multibuild">
     <branch repo="sphinx" module="sphinx-multibuild" revision="1.2.0" />
   </distutils>
@@ -108,10 +103,8 @@
             checkoutdir="spglib-dev"/>
   </cmake>
 
-
   <autotools id="libyaml" autogen-sh="autoreconf">
-    <!--<branch repo="libyaml" module="yaml-0.1.4.tar.gz" version="0.1.4"/>-->
-    <branch repo="local" module="yaml-0.1.6.tar.gz" version="0.1.6" checkoutdir="yaml" >
+    <branch repo="local" module="yaml-0.2.5.tar.gz" version="0.2.5" checkoutdir="yaml" >
       <patch file="yaml-doxygen.patch" />
       <patch file="yaml-doxygen-in.patch" />
     </branch>
@@ -128,7 +121,7 @@
       <dep package="eigen3"/>
       <if condition-set="oldmachine">
         <dep package="swig"/>
-        <dep package="cmake-local"/>
+        <dep package="cmake-latest"/>
       </if>
     </dependencies>
   </cmake>
@@ -147,10 +140,7 @@
   </autotools>
 
   <distutils id="PyYAML">
-    <!--<branch repo="libyaml" module="PyYAML-3.10.tar.gz" version="3.10"/>-->
-    <!--<branch repo="local" module="PyYAML-3.11.tar.gz" version="3.11" checkoutdir="PyYAML"/>-->
-    <branch repo="local" module="PyYAML-5.1.2.tar.gz" version="5.1.2" checkoutdir="PyYAML"/>
-    <!--<branch repo="pyyaml"  module="pyyaml" checkoutdir="PyYAML"/>-->
+    <branch repo="local" module="PyYAML-5.3.1.tar.gz" version="5.3.1" checkoutdir="PyYAML"/>
     <dependencies>
       <dep package="libyaml"/>
       <!--<dep package="cython"/>-->
@@ -159,7 +149,6 @@
 
   <autotools id="libABINIT" check-target="false" autogen-sh="autoreconf">
     <branch repo="local" module="libABINIT-6.8+12.tar.gz" version="6.8+12" checkoutdir="libABINIT">
-      <!-- <patch file="libABINIT.patch" /> -->
     </branch>
     <dependencies>
       <dep package="futile"/>
@@ -180,22 +169,8 @@
       <if condition-unset="no_upstream">
          <dep package="libyaml"/>
          <dep package="PyYAML"/>
+         <dep package="futile-plugins"/>
        </if>
-    <if condition-set="simulation">
-      <if condition-unset="no_upstream">
-        <dep package="simgrid-dev"/>
-       </if>
-    </if>
-    <if condition-set="python">
-      <if condition-unset="no_upstream">
-      <dep package="pygobject"/>
-      </if>
-    </if>
-    <if condition-set="devdoc">
-      <if condition-unset="no_upstream">
-      <dep package="sphinx-fortran"/>
-      </if>
-    </if>
     </dependencies>
   </autotools>
 
@@ -203,15 +178,20 @@
     <branch repo="pyfutile" module="futile-1.8.tar.gz" version="1.8.0"
        checkoutdir="futile/python"/>
     <dependencies>
-      <dep package="PyYAML"/>
-      <if condition-set="devdoc">
-        <dep package="sphinx-fortran"/>
+      <if condition-unset="no_upstream">
+        <dep package="PyYAML"/>
+        <if condition-set="devdoc">
+          <dep package="sphinx-fortran"/>
+        </if>
       </if>
     </dependencies>
   </distutils>
 
   <autotools id="swig" autogen-sh="autogen.sh+configure" >
     <branch repo="swig" module="swig-4.0.1.tar.gz" version="4.0.1"/>
+    <dependencies>
+      <dep package="doxygen"/>
+    </dependencies>
   </autotools>
 
   <autotools id="psolver" autogen-sh="autoreconf">
@@ -243,47 +223,21 @@
           <dep package="ntpoly"/>
       </if>
     </dependencies>
-    <if condition-set="ntpoly">
-      <autogenargs value="--enable-ntpoly"/>
-    </if>
+    <autogenargs value="--enable-ntpoly"/>
   </autotools>
 
-  <metamodule id="bigdft-core">
-    <dependencies>
-      <dep package="futile"/>
-      <dep package="atlab"/>
-      <dep package="chess"/>
-      <dep package="psolver"/>
-      <dep package="libABINIT"/>
-      <dep package="bigdft"/>
-    </dependencies>
-  </metamodule>
-
-
   <autotools id="bigdft" autogen-sh="autoreconf">
-    <!--<branch repo="bigdft" module="bigdft" version="1.7.5"/>-->
-    <branch repo="local" module="bigdft-1.9.1.tar.gz" version="1.9.1" checkoutdir="bigdft"/>
+    <branch repo="local" module="bigdft-1.9.2.tar.gz" version="1.9.2" checkoutdir="bigdft"/>
     <dependencies>
       <dep package="futile"/>
       <dep package="atlab"/>
       <dep package="chess"/>
       <if condition-unset="no_upstream">
-         <dep package="libxc"/>
-         <dep package="GaIn"/>
+         <dep package="core-upstream-suite"/>
       </if>
       <dep package="psolver"/>
       <dep package="libABINIT"/>
       <dep package="PyBigDFT"/>
-      <if condition-set="vsim">
-        <if condition-unset="no_upstream">
-          <dep package="v_sim-dev"/>
-        </if>
-      </if>
-      <if condition-set="sirius">
-        <if condition-unset="no_upstream">
-          <dep package="sirius"/>
-        </if>
-      </if>
     </dependencies>
     <autogenargs value="--enable-ntpoly"/>
   </autotools>
@@ -298,7 +252,6 @@
   </autotools>
 
   <autotools id="pseudo" autogen-sh="autoreconf">
-    <!--<branch repo="bigdft" module="pseudo" version="1.7.5"/>-->
     <branch repo="local" module="pseudo-1.7.5.tar.gz" version="1.7.5" checkoutdir="pseudo"/>
     <dependencies>
       <dep package="libxc"/>
@@ -343,8 +296,14 @@
     <branch repo="cmake-latest" module="cmake-3.18.2.tar.gz"
             version="3.18.2">
     </branch>
+    <dependencies>
+      <if condition-set="veryoldmachine">
+         <dep package="cmake-local"/>
+      </if>
+    </dependencies>
     <cmakeargs value="-DCMAKE_USE_OPENSSL=OFF"/>
   </cmake>
+
   <distutils id="pdbfixer">
     <branch repo="openmm" module="pdbfixer" version="1.6" checkoutdir="pdbfixer" />
     <dependencies>
@@ -392,8 +351,10 @@
   <cmake id="openmm" use-ninja="no" supports-non-srcdir-builds='no' force-non-srcdir-builds='no'>
     <branch repo="openmm" module="openmm" />
     <dependencies>
-      <dep package="doxygen"/>
       <dep package="swig"/>
+      <if condition-set="oldmachine">
+         <dep package="cmake-latest"/>
+      </if>
     </dependencies>
   </cmake>
 
@@ -405,14 +366,16 @@
     <dependencies>
       <dep package="eigen3"/>
       <dep package="swig"/>
-      <dep package="libboost-dev"/>
+      <if condition-set="boost">
+         <dep package="boost"/>
+      </if>
     </dependencies>
     <cmakeargs value="-DRDK_INSTALL_INTREE=OFF" />
   </cmake>
 
   <autotools id="boost" autogen-sh="bootstrap.sh"
-          autogen-template="%(srcdir)s/%(autogen-sh)s --prefix=%(prefix)s --with-libraries=python,serialization"
-          makeargs='|| ./b2 install'
+          autogen-template="%(srcdir)s/%(autogen-sh)s --prefix=%(prefix)s --with-libraries=python,serialization --with-python=$PYTHON --without-icu"
+          makeargs='|| ./b2 install threading=multi variant=release link=shared stage --with-regex --disable-icu --with-thread --with-serialization --with-iostreams --with-python --with-system --with-test -q'
           supports-non-srcdir-builds='no'
           force-non-srcdir-builds='no' skip-install='yes'>
     <branch repo="boost" module="boost_1_72_0.tar.bz2" version="1.72.0"
@@ -466,7 +429,6 @@
     </branch>
   </distutils>
 
-
   <distutils id="ase">
     <branch repo="ase" module="ase-3.20.1.tar.gz" version="3.20.1" checkoutdir="ase">
     </branch>
@@ -483,70 +445,28 @@
   </distutils>
 
   <distutils id="PyBigDFT">
-    <branch repo="local" module="PyBigDFT-0.9.tar.gz" version="0.9" checkoutdir="PyBigDFT"/>
+    <branch repo="local" module="PyBigDFT-1.0.tar.gz" version="1.0" checkoutdir="PyBigDFT"/>
     <dependencies>
-      <if condition-set="bio">
-        <if condition-unset="no_upstream">
-          <dep package="biopython"/>
-          <dep package="pdbfixer"/>
-          <dep package="ase"/>
-          <dep package="dnaviewer"/>
-          <!-- <dep package="rdkit"/> -->
-          <dep package="openbabel"/>
-        </if>
-      </if>
-      <if condition-set="ase">
-        <if condition-unset="no_upstream">
-          <dep package="ase"/>
-        </if>
-      </if>
-      <if condition-set="dill">
-        <if condition-unset="no_upstream">
-          <dep package="dill"/>
-        </if>
-      </if>
-      <if condition-set="mpi4py">
-        <if condition-unset="no_upstream">
-          <dep package="mpi4py"/>
-        </if>
-      </if>
       <if condition-unset="no_upstream">
-        <dep package="PyYAML"/>
+        <dep package="client-upstream-suite"/>
       </if>
     </dependencies>
   </distutils>
 
-  <makesys id="parmetis">
-    <branch repo="metis" module="parmetis-4.0.2.tar.gz"
-            version="4.0.2"/>
-<!--    <dependencies>
-      <dep package="cmake-dev"/>
-    </dependencies> -->
-  </makesys>
-
-  <metamodule id="upstream-suite">
+  <metamodule id="client-bio-plugins">
     <dependencies>
-      <if condition-set="vsim">
-        <dep package="v_sim-dev"/>
-      </if>
-      <dep package="libxc"/>
-      <dep package="GaIn"/>
-      <dep package="PyYAML"/>
-      <if condition-set="simulation">
-        <dep package="simgrid-dev"/>
-      </if>
+      <dep package="biopython"/>
+      <dep package="pdbfixer"/>
+      <dep package="rdkit"/>
+      <dep package="dnaviewer"/>
+      <dep package="openbabel"/>
+    </dependencies>
+  </metamodule>
+
+  <metamodule id="client-plugins">
+    <dependencies>
       <if condition-set="devdoc">
-        <dep package="sphinx-fortran"/>
-      </if>
-      <if condition-set="bio">
-        <dep package="biopython"/>
-        <dep package="pdbfixer"/>
-        <dep package="ase"/>
-        <dep package="rdkit"/>
-        <dep package="openbabel"/>
-      </if>
-      <if condition-set="python">
-        <dep package="pygobject"/>
+        <dep package="sphinx-multibuild"/>
       </if>
       <if condition-set="ase">
         <dep package="ase"/>
@@ -554,13 +474,60 @@
       <if condition-set="dill">
         <dep package="dill"/>
       </if>
-      <if condition-set="mpi4py">
-        <dep package="mpi4py"/>
+      <if condition-set="bio">
+        <dep package="client-bio-plugins"/>
       </if>
-      <dep package="ntpoly"/>
+    </dependencies>
+  </metamodule>
+
+  <metamodule id="client-upstream-suite">
+    <dependencies>
+      <dep package="PyYAML"/>
+      <dep package="client-plugins"/>
+    </dependencies>
+  </metamodule>
+
+  <metamodule id="bigdft-plugins">
+    <dependencies>
+      <dep package="futile-plugins"/>
+      <if condition-set="vsim">
+        <dep package="v_sim-dev"/>
+      </if>
       <if condition-set="sirius">
-          <dep package="sirius"/>
+        <dep package="sirius"/>
       </if>
+    </dependencies>
+  </metamodule>
+
+  <metamodule id="futile-plugins">
+    <dependencies>
+      <if condition-set="simulation">
+        <dep package="simgrid-dev"/>
+      </if>
+      <if condition-set="devdoc">
+        <dep package="sphinx-fortran"/>
+      </if>
+      <if condition-set="python">
+        <dep package="pygobject"/>
+      </if>
+    </dependencies>
+  </metamodule>
+
+  <metamodule id="upstream-suite">
+    <dependencies>
+      <dep package="client-upstream-suite"/>
+      <dep package="core-upstream-suite"/>
+    </dependencies>
+  </metamodule>
+
+  <metamodule id="core-upstream-suite">
+    <dependencies>
+      <if condition-unset="sirius">
+        <dep package="libxc"/>
+      </if>
+      <dep package="GaIn"/>
+      <dep package="ntpoly"/>
+      <dep package="bigdft-plugins"/>
     </dependencies>
   </metamodule>
 
@@ -578,7 +545,6 @@
     </systemdependencies>
   </systemmodule>
 
-
   <systemmodule id="libglu1-mesa-dev">
     <branch repo="system"/>
     <systemdependencies>
@@ -589,23 +555,21 @@
   <metamodule id="bigdft-suite">
     <dependencies>
       <dep package="bigdft"/>
-      <dep package="PyBigDFT"/>
-      <dep package="PyYAML"/>
+    </dependencies>
+  </metamodule>
+
+  <metamodule id="sirius-suite">
+    <dependencies>
+      <dep package="sirius"/>
     </dependencies>
   </metamodule>
 
   <metamodule id="bigdft-client">
     <dependencies>
-      <if condition-set="devdoc">
-        <dep package="sphinx-multibuild"/>
-      </if>
       <dep package="PyBigDFT"/>
-      <dep package="ase"/>
-      <dep package="dill"/>
       <dep package="pyfutile"/>
     </dependencies>
   </metamodule>
-
 
   <metamodule id="spred-suite">
     <dependencies>

@@ -1,6 +1,7 @@
 module sirius_mode
   use iso_c_binding, only: c_ptr
   use f_refcnts, only: f_reference_counter
+  use sirius, only: sirius_context_handler, sirius_kpoint_set_handler
 
   implicit none
 
@@ -10,7 +11,8 @@ module sirius_mode
 
   type, public :: SIRIUS_restart_objects
      type(f_reference_counter) :: refcnt
-     type(c_ptr) :: ctx, kpts
+     type(sirius_context_handler) :: ctx
+     type(sirius_kpoint_set_handler) :: kpts
      integer :: niter
   end type SIRIUS_restart_objects
 
@@ -25,8 +27,8 @@ contains
     implicit none
     type(SIRIUS_restart_objects), intent(out) :: sirius_rst
     call nullify_f_ref(sirius_rst%refcnt)
-    sirius_rst%ctx = c_null_ptr
-    sirius_rst%kpts = c_null_ptr
+    sirius_rst%ctx%handler_ptr_ = c_null_ptr
+    sirius_rst%kpts%handler_ptr_ = c_null_ptr
   end subroutine nullify_SIRIUS_restart_objects
 
   subroutine free_SIRIUS_restart_objects(sirius_rst)
@@ -38,10 +40,10 @@ contains
     !check if the object can be freed
     if (f_ref_count(sirius_rst%refcnt) < 0) return
     call f_ref_free(sirius_rst%refcnt)
-    if (c_associated(sirius_rst%kpts)) then
+    if (c_associated(sirius_rst%kpts%handler_ptr_)) then
        call sirius_free_handler(sirius_rst%kpts)
     end if
-    if (c_associated(sirius_rst%ctx)) then
+    if (c_associated(sirius_rst%ctx%handler_ptr_)) then
        call sirius_free_handler(sirius_rst%ctx)
        call sirius_finalize(sirius_false)
     end if
@@ -53,21 +55,28 @@ contains
     use module_input_keys
     use module_atoms
     use f_precisions
+    use dynamic_memory
+    use abi_defs_basis
+    use yaml_output, only: yaml_map, yaml_dict_dump
     implicit none
     type(SIRIUS_restart_objects), intent(inout) :: sirius_rst
     type(input_variables), intent(in) :: inputs
     type(atoms_data), intent(in) :: atoms
     integer, intent(in) :: mpi_comm
+    real(f_double), dimension(:,:), pointer :: kpts   !< K points coordinates
+    character(len=4096) :: filename
+    character(:), allocatable :: dict_content
 
     real(f_double), dimension(3) :: a1, a2, a3
-    integer :: iatype, iat
+    integer :: iatype, iat, i, n
 
     sirius_rst%refcnt = f_ref_new('sirius_rst')
 
     call sirius_initialize(sirius_false)
 
     call sirius_create_context(mpi_comm, sirius_rst%ctx)
-    call sirius_import_parameters(sirius_rst%ctx, '{"parameters": {"electronic_structure_method": "full_potential_lapwlo"}}')
+
+    call sirius_import_parameters(sirius_rst%ctx, inputs%sirius_config)
     call sirius_set_parameters(sirius_rst%ctx, iter_solver_tol = inputs%gnrm_cv, &
          verbosity = inputs%verbosity)
     a1 = (/ atoms%astruct%cell_dim(1), 0._f_double, 0._f_double /)
@@ -83,14 +92,20 @@ contains
     end do
     do iat = 1, atoms%astruct%nat
        iatype = atoms%astruct%iatype(iat)
-       call sirius_add_atom(sirius_rst%ctx, atoms%astruct%atomnames(iatype), atoms%astruct%rxyz(1:3, iat))
+       call sirius_add_atom(sirius_rst%ctx, atoms%astruct%atomnames(iatype), &
+                atoms%astruct%rxyz(1:3, iat)/atoms%astruct%cell_dim(1:3))
     end do
     call sirius_initialize_context(sirius_rst%ctx)
 
-    call sirius_create_kset(sirius_rst%ctx, inputs%gen_nkpt, &
-         inputs%gen_kpt(1:, 1:), inputs%gen_wkpt(1:), sirius_false, sirius_rst%kpts)
-    call sirius_initialize_kset(sirius_rst%kpts)
+    kpts = f_malloc_ptr(src_ptr=inputs%gen_kpt,id='kpts')
+    do i = 1, inputs%gen_nkpt, 1
+       kpts(:, i) = inputs%gen_kpt(:, i) * atoms%astruct%cell_dim / two_pi
+    end do
 
+    call sirius_create_kset(sirius_rst%ctx, inputs%gen_nkpt, &
+         kpts(1:, 1:), inputs%gen_wkpt(1:), sirius_false, sirius_rst%kpts)
+    call sirius_initialize_kset(sirius_rst%kpts)
+    call f_free_ptr(kpts)
     sirius_rst%niter = inputs%itermax
   end subroutine init_SIRIUS_restart_objects
 
@@ -106,7 +121,7 @@ contains
     !local variables
     logical :: stat
 
-    type(c_ptr) :: gs
+    type(sirius_ground_state_handler) :: gs
 
     energy = UNINITIALIZED(energy)
 
@@ -123,7 +138,7 @@ contains
     infocode = 0
     call sirius_get_energy(gs, "total", energy)
     ! Forces require Scalapack in Sirius, leave it like that for the moment.
-    !call sirius_get_forces(gs, "total", forces)
+    call sirius_get_forces(gs, "total", forces)
 
     call sirius_free_handler(gs)
   END SUBROUTINE sirius_ground_state

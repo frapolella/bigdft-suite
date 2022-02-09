@@ -13,7 +13,7 @@
    File exist                          : domain.yaml
    Domain:
      filename                          : domain_ortho_fbc.yaml
-     units                             :  0
+     user units                        : atomic
      orthorhombic                      :  Yes
      bc                                :  [  0,  0,  0 ]
      angrad: [ 1.570796326794897,  1.570796326794897,  1.570796326794897]
@@ -37,7 +37,7 @@
      detgd                             :  1.0
    Domain:
      filename                          : domain_ortho_wbc.yaml
-     units                             :  0
+     user units                        : atomic
      orthorhombic                      :  Yes
      bc                                :  [  0,  0,  1 ]
      angrad: [ 1.570796326794897,  1.570796326794897,  1.570796326794897]
@@ -61,7 +61,7 @@
      detgd                             :  1.0
    Domain:
      filename                          : domain_ortho_sbc.yaml
-     units                             :  0
+     user units                        : atomic
      orthorhombic                      :  Yes
      bc                                :  [  1,  0,  1 ]
      angrad: [ 1.570796326794897,  1.570796326794897,  1.570796326794897]
@@ -85,7 +85,7 @@
      detgd                             :  1.0
    Domain:
      filename                          : domain_ortho_pbc.yaml
-     units                             :  0
+     user units                        : atomic
      orthorhombic                      :  Yes
      bc                                :  [  1,  1,  1 ]
      angrad: [ 1.570796326794897,  1.570796326794897,  1.570796326794897]
@@ -109,7 +109,7 @@
      detgd                             :  1.0
    Domain:
      filename                          : domain_noortho_90_90_74.yaml
-     units                             :  0
+     user units                        : atomic
      orthorhombic                      :  No
      bc                                :  [  1,  1,  1 ]
      angrad: [ 1.570796326794897,  1.570796326794897,  1.291543646475804]
@@ -133,7 +133,7 @@
      detgd                             :  0.924024048078213
    Domain:
      filename                          : domain_noortho_90_64_90.yaml
-     units                             :  0
+     user units                        : atomic
      orthorhombic                      :  No
      bc                                :  [  1,  1,  1 ]
      angrad: [ 1.570796326794897,  1.117010721276371,  1.570796326794897]
@@ -157,7 +157,7 @@
      detgd                             :  0.8078307376628291
    Domain:
      filename                          : domain_noortho_43_90_90.yaml
-     units                             :  0
+     user units                        : atomic
      orthorhombic                      :  No
      bc                                :  [  1,  1,  1 ]
      angrad: [ 0.7504915783575616,  1.570796326794897,  1.570796326794897]
@@ -181,7 +181,7 @@
      detgd                             :  0.4651217631279372
    Domain:
      filename                          : domain_noortho_90_85_52.yaml
-     units                             :  0
+     user units                        : atomic
      orthorhombic                      :  No
      bc                                :  [  1,  1,  1 ]
      angrad: [ 1.570796326794897,  1.48352986419518,  0.9075712110370513]
@@ -205,7 +205,7 @@
      detgd                             :  0.613364824305938
    Domain:
      filename                          : domain_noortho_49_90_67.yaml
-     units                             :  0
+     user units                        : atomic
      orthorhombic                      :  No
      bc                                :  [  1,  1,  1 ]
      angrad: [ 0.8552113334772214,  1.570796326794897,  1.169370598836201]
@@ -229,7 +229,7 @@
      detgd                             :  0.4169157357095316
    Domain:
      filename                          : domain_noortho_49_85_90.yaml
-     units                             :  0
+     user units                        : atomic
      orthorhombic                      :  No
      bc                                :  [  1,  1,  1 ]
      angrad: [ 0.7853981633974483,  1.48352986419518,  1.570796326794897]
@@ -253,7 +253,7 @@
      detgd                             :  0.4924038765061039
    Domain:
      filename                          : domain_noortho_120_80_55.yaml
-     units                             :  0
+     user units                        : atomic
      orthorhombic                      :  No
      bc                                :  [  1,  1,  1 ]
      angrad: [ 2.094395102393195,  1.396263401595464,  0.9599310885968813]
@@ -277,7 +277,7 @@
      detgd                             :  0.2912558791307375
    Domain:
      filename                          : domain_noortho_surface.yaml
-     units                             :  0
+     user units                        : atomic
      orthorhombic                      :  No
      bc                                :  [  1,  0,  1 ]
      angrad: [ 1.570796326794897,  1.117010721276371,  1.570796326794897]
@@ -301,19 +301,19 @@
      detgd                             :  0.8078307376628292
    Domain:
      filename                          : domain_abc.yaml
-     units                             :  1
+     user units                        : angstroem
      orthorhombic                      :  No
      bc                                :  [  1,  1,  1 ]
      angrad: [ 1.570796326794897,  1.221730476396031,  0.6981317007977319]
      abc:
-     -  [ 5.46872796,  0.0,  0.0]
-     -  [ 4.189288664687385,  3.515230573434344,  0.0]
-     -  [ 1.870415120688292, -2.229073939722805,  4.630309076944543]
+     -  [ 10.3343980941514,  0.0,  0.0]
+     -  [ 7.916608233004034,  6.642823048488703,  0.0]
+     -  [ 3.534572317346178, -4.212339257481351,  8.750016027512839]
      uabc:
      -  [ 1.0,  0.0,  0.0]
      -  [ 0.766044443118978,  0.6427876096865393,  0.0]
-     -  [ 0.3420201433256687, -0.4076037345479523,  0.8466885006553777]
-     acell                             :  [  5.46872796,  5.46872796,  5.468727960000001 ]
+     -  [ 0.3420201433256687, -0.4076037345479523,  0.8466885006553776]
+     acell: [ 10.3343980941514,  10.3343980941514,  10.3343980941514]
      gd:
      -  [ 1.0,  0.766044443118978,  0.3420201433256686]
      -  [ 0.766044443118978,  1.0,  0.0]
@@ -325,19 +325,19 @@
      detgd                             :  0.296198132726024
    Domain:
      filename                          : domain_abc_from_ang_ace.yaml
-     units                             :  1
+     user units                        : angstroem
      orthorhombic                      :  No
      bc                                :  [  1,  1,  1 ]
      angrad: [ 1.570796326794897,  1.221730476396031,  0.6981317007977319]
      abc:
-     -  [ 5.46872796,  0.0,  0.0]
-     -  [ 4.189288664687385,  3.515230573434345,  0.0]
-     -  [ 1.870415120688293, -2.229073939722805,  4.630309076944543]
+     -  [ 10.3343980941514,  0.0,  0.0]
+     -  [ 7.916608233004034,  6.642823048488704,  0.0]
+     -  [ 3.53457231734618, -4.212339257481352,  8.750016027512839]
      uabc:
      -  [ 1.0,  0.0,  0.0]
      -  [ 0.766044443118978,  0.6427876096865394,  0.0]
-     -  [ 0.3420201433256688, -0.4076037345479524,  0.8466885006553777]
-     acell                             :  [  5.46872796,  5.46872796,  5.468727960000001 ]
+     -  [ 0.3420201433256688, -0.4076037345479524,  0.8466885006553776]
+     acell: [ 10.3343980941514,  10.3343980941514,  10.3343980941514]
      gd:
      -  [ 1.0,  0.766044443118978,  0.3420201433256688]
      -  [ 0.766044443118978,  1.0,  0.0]
@@ -347,11 +347,11 @@
      -  [-2.586256827714544,  2.981187671349242,  0.8845519308919179]
      -  [-1.154700538379252,  0.8845519308919179,  1.394930843634699]
      detgd                             :  0.2961981327260239
- Normal loop, seq (ns)                 :  259604962
- Normal loop, omp (ns)                 :  274281970
- Normal loop, itr (ns)                 :  738511332
- Normal loop, iom (ns)                 :  770889657
- Normal loop, mpi (ns)                 :  770889657
+ Normal loop, seq (ns)                 :  133811036
+ Normal loop, omp (ns)                 :  133523863
+ Normal loop, itr (ns)                 :  482035890
+ Normal loop, iom (ns)                 :  402457889
+ Normal loop, mpi (ns)                 :  402457889
  Check of functions distance, closest_r, rxyz_ortho:
    Cell orthorhombic                   :  Yes
    Cell ndims                          :  [  70,  70,  70 ]
@@ -360,6 +360,9 @@
    Cell angles rad: [ 1.570796326794897,  1.570796326794897,  1.570796326794897]
    Cell periodity (FREE=0,PERIODIC=1)  :  [  0,  0,  0 ]
    Volume element                      :  1.0
+   det_3x3(mesh%dom%uabc)              :  1.0
+   Volume product(acell)*det_3x3(mesh%dom%uabc):  343000.0
+   Volume from domain_volume           :  343000.0
    Contravariant matrix:
    -  [ 1.0,  0.0,  0.0]
    -  [ 0.0,  1.0,  0.0]
@@ -475,6 +478,9 @@
    Cell angles rad: [ 1.570796326794897,  1.570796326794897,  1.570796326794897]
    Cell periodity (FREE=0,PERIODIC=1)  :  [  1,  0,  1 ]
    Volume element                      :  1.0
+   det_3x3(mesh%dom%uabc)              :  1.0
+   Volume product(acell)*det_3x3(mesh%dom%uabc):  343000.0
+   Volume from domain_volume           :  343000.0
    Contravariant matrix:
    -  [ 1.0,  0.0,  0.0]
    -  [ 0.0,  1.0,  0.0]
@@ -590,6 +596,9 @@
    Cell angles rad: [ 1.570796326794897,  1.570796326794897,  1.570796326794897]
    Cell periodity (FREE=0,PERIODIC=1)  :  [  1,  1,  1 ]
    Volume element                      :  1.0
+   det_3x3(mesh%dom%uabc)              :  1.0
+   Volume product(acell)*det_3x3(mesh%dom%uabc):  343000.0
+   Volume from domain_volume           :  343000.0
    Contravariant matrix:
    -  [ 1.0,  0.0,  0.0]
    -  [ 0.0,  1.0,  0.0]
@@ -737,6 +746,9 @@
    Cell angles rad: [ 1.570796326794897,  1.221730476396031,  1.570796326794897]
    Cell periodity (FREE=0,PERIODIC=1)  :  [  1,  0,  1 ]
    Volume element                      :  0.9396926207859083
+   det_3x3(mesh%dom%uabc)              :  0.9396926207859083
+   Volume product(acell)*det_3x3(mesh%dom%uabc):  322314.5689295665
+   Volume from domain_volume           :  322314.5689295665
    Contravariant matrix:
    -  [ 1.132474331431794,  0.0, -0.3873290331489433]
    -  [ 0.0,  1.0,  0.0]
@@ -852,6 +864,9 @@
    Cell angles rad: [ 1.396263401595464,  1.396263401595464,  1.396263401595464]
    Cell periodity (FREE=0,PERIODIC=1)  :  [  1,  1,  1 ]
    Volume element                      :  0.9591721418386057
+   det_3x3(mesh%dom%uabc)              :  0.9591721418386057
+   Volume product(acell)*det_3x3(mesh%dom%uabc):  328996.0446506417
+   Volume from domain_volume           :  328996.0446506417
    Contravariant matrix:
    -  [ 1.054167941476588, -0.1559703712540147, -0.1559703712540147]
    -  [-0.1559703712540147,  1.054167941476588, -0.1559703712540147]
@@ -967,6 +982,9 @@
    Cell angles rad: [ 1.047197551196598,  0.8726646259971648,  1.570796326794897]
    Cell periodity (FREE=0,PERIODIC=1)  :  [  1,  1,  1 ]
    Volume element                      :  0.5803654786713843
+   det_3x3(mesh%dom%uabc)              :  0.5803654786713843
+   Volume product(acell)*det_3x3(mesh%dom%uabc):  199065.3591842848
+   Volume from domain_volume           :  199065.3591842848
    Contravariant matrix:
    -  [ 2.226681596905677,  0.9541888941386714, -1.908377788277343]
    -  [ 0.9541888941386714,  1.74222719896856, -1.484454397937119]
@@ -1115,6 +1133,9 @@
    Cell angles rad: [ 1.047197551196598,  0.8726646259971648,  1.570796326794897]
    Cell periodity (FREE=0,PERIODIC=1)  :  [  0,  0,  0 ]
    Volume element                      :  0.5803654786713843
+   det_3x3(mesh%dom%uabc)              :  0.5803654786713843
+   Volume product(acell)*det_3x3(mesh%dom%uabc):  199065.3591842848
+   Volume from domain_volume           :  199065.3591842848
    Contravariant matrix:
    -  [ 2.226681596905677,  0.9541888941386714, -1.908377788277343]
    -  [ 0.9541888941386714,  1.74222719896856, -1.484454397937119]
@@ -1263,6 +1284,9 @@
    Cell angles rad: [ 1.047197551196598,  0.8726646259971648,  1.570796326794897]
    Cell periodity (FREE=0,PERIODIC=1)  :  [  1,  0,  1 ]
    Volume element                      :  0.5803654786713843
+   det_3x3(mesh%dom%uabc)              :  0.5803654786713843
+   Volume product(acell)*det_3x3(mesh%dom%uabc):  199065.3591842848
+   Volume from domain_volume           :  199065.3591842848
    Contravariant matrix:
    -  [ 2.226681596905677,  0.9541888941386714, -1.908377788277343]
    -  [ 0.9541888941386714,  1.74222719896856, -1.484454397937119]
@@ -1411,6 +1435,9 @@
    Cell angles rad: [ 1.047197551196598,  0.8726646259971648,  1.570796326794897]
    Cell periodity (FREE=0,PERIODIC=1)  :  [  0,  0,  1 ]
    Volume element                      :  0.5803654786713843
+   det_3x3(mesh%dom%uabc)              :  0.5803654786713843
+   Volume product(acell)*det_3x3(mesh%dom%uabc):  199065.3591842848
+   Volume from domain_volume           :  199065.3591842848
    Contravariant matrix:
    -  [ 2.226681596905677,  0.9541888941386714, -1.908377788277343]
    -  [ 0.9541888941386714,  1.74222719896856, -1.484454397937119]
@@ -1559,6 +1586,9 @@
    Cell angles rad: [ 0.3490658503988659,  0.4363323129985824,  0.5235987755982988]
    Cell periodity (FREE=0,PERIODIC=1)  :  [  1,  1,  1 ]
    Volume element                      :  0.1438274137842181
+   det_3x3(mesh%dom%uabc)              :  0.1438274137842181
+   Volume product(acell)*det_3x3(mesh%dom%uabc):  485417.5215217362
+   Volume from domain_volume           :  485417.5215217362
    Contravariant matrix:
    -  [ 5.654836163027236, -0.694887283070669, -4.472041596788556]
    -  [-0.694887283070669,  8.634022502202059, -7.483545477259078]
@@ -1667,14 +1697,14 @@
      Maximum difference between closest_r and square_gd:  7.1054273576010019E-014
      Numerical box cutoff integral     :  222211.1968854102
  Memory Consumption Report:
-   Tot. No. of Allocations             :  131
-   Tot. No. of Deallocations           :  131
+   Tot. No. of Allocations             :  3
+   Tot. No. of Deallocations           :  3
    Remaining Memory (B)                :  0
    Memory occupation:
-     Peak Value (MB)                   :  1261.715
-     for the array                     : lxyz
+     Peak Value (MB)                   :  1235.962
+     for the array                     : v2
      in the routine                    : Main_program
-     Memory Peak of process            : 1302.052 MB
- Walltime since initialization         :  00:00:37.900056992
+     Memory Peak of process            : 1282.272 MB
+ Walltime since initialization         :  00:00:17.381095721
  Max No. of dictionaries used          :  331 #( 170 still in use)
  Number of dictionary folders allocated:  1

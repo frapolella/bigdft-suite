@@ -1,7 +1,9 @@
-SHORT_TESTDIRS = Si
+SHORT_TESTDIRS = Si \
+		 Si_pseudo
 LONG_TESTDIRS = $(SHORT_TESTDIRS)
 
 Si.psp: Si/Si.json
+Si_pseudo.psp: Si_pseudo/Si.json
 
 EXTRA_DIST =
 

@@ -192,6 +192,7 @@ module multipole
       use at_domain, only: domain_periodic_dims
       use gaussians
       use module_atoms, only: atomic_cores_charge_density
+      use module_base, only: dp
       implicit none
 
       ! Calling arguments
