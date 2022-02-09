@@ -5,6 +5,7 @@ except ModuleNotFoundError:
     AIIDA_FLAG = False
 
 
+import os
 import logging
 from BigDFT.LogUtils import format_iterable
 
@@ -107,15 +108,19 @@ class RemoteFunction:
     def _write_main_runfile(self, pscript, run_dir):
         from os.path import join
         runfile = join(run_dir, self.runfile)
+        self._logger.debug(f'writing main runfile at {os.path.abspath(runfile)}')
         with open(runfile, "w") as ofile:
             ofile.write(pscript + '\n' + self._append_further_lines())
         return self.runfile
 
     def _append_further_lines(self):
-        pscript = ''
+        pscript = []
         for func in self.appended_functions:
-            pscript += func.call(remotely=False, remote_cwd=True) + '\n'
-        return pscript
+            extra = func.call(remotely=False, remote_cwd=True)
+            pscript.append(extra)
+        self._logger.debug('appending extra lines to runfile: '
+                           f'{format_iterable(pscript)}')
+        return '\n'.join(pscript)
 
     def _append_further_files_to_send(self):
         initials = []
@@ -141,6 +146,7 @@ class RemoteFunction:
         Returns:
             dict: files which will be sent
         """
+        self._logger.debug('preparing files to send')
         run_dir = self.local_directory
         self._set_arguments()
         initials = self._serialize(run_dir)
@@ -149,6 +155,8 @@ class RemoteFunction:
         self.main_runfile = self._write_main_runfile(pscript, run_dir)
         initials.append(self.main_runfile)
         self.files_sent(False)
+        self._logger.debug(f'initials: {format_iterable(initials)}')
+        self._logger.debug(f'dependencies: {format_iterable(dependencies)}')
         return initials + dependencies
 
     def prepare_files_to_receive(self):
@@ -875,6 +883,9 @@ class RemoteScript(RemoteFunction):
     """
     def __init__(self, submitter, name, script, result_file, output_files,
                  **kwargs):
+        self._logger = logging.getLogger(__name__ + '.' + 'RemoteScript')
+        self._logger.info(f'RemoteScript initialised with script: \n{script}')
+        self._logger.debug(f'arguments to replace: {format_iterable(kwargs)}')
         self.name = name
         self.script = script
         self.submitter = submitter
@@ -883,12 +894,52 @@ class RemoteScript(RemoteFunction):
         self.appended_functions = []
         self.output_files = output_files
 
+    def rreplace(self,
+                 string: str,
+                 target: str,
+                 what: str,
+                 count: int = 1):
+        """
+        Replace the last ``count`` occurences of ``target`` with ``what``
+
+        Arguments:
+            string (str):
+                string to replace in
+            target (str):
+                Replacement target
+            what (str):
+                Replacement result
+            count (int, optional):
+                Similar to str.replace(count). Replaces this many targets max.
+                Defaults to 1
+
+        Returns:
+            str:
+                replaced string
+        """
+        gnirts = string[::-1]
+        tegrat = target[::-1]
+        tahw = what[::-1]
+
+        ret = gnirts.replace(tegrat, tahw, count)[::-1]
+        self._logger.debug(f'rreplaced {target} with {what} {count} times in '
+                           f'\n\t{string}'
+                           f'\n\tResulting in:'
+                           f'\n\t{ret}')
+        return ret
+
+
     def _set_arguments(self):
+        self._logger.debug('setting arguments for script')
         if isinstance(self.script, str):
-            scr = self.script
-            for key, value in self.arguments.items():
-                scr = scr.replace(key, str(value))
-            self.script = scr
+            new = []
+            for line in self.script.split('\n'):
+                temp = line
+                for key, value in self.arguments.items():
+                    if key in line:
+                        temp = self.rreplace(temp, key, str(value))
+                new.append(temp)
+            self.script = '\n'.join(new)
         else:
             self.script = self.script(**self.arguments)
 
@@ -901,6 +952,7 @@ class RemoteScript(RemoteFunction):
         return res
 
     def _make_run(self, run_dir):
+        self._logger.debug('RemoteScript _make_run')
         self.runfile = self.name + "-run.sh"
         return self.script
 
