@@ -108,7 +108,8 @@ class RemoteFunction:
     def _write_main_runfile(self, pscript, run_dir):
         from os.path import join
         runfile = join(run_dir, self.runfile)
-        self._logger.debug(f'writing main runfile at {os.path.abspath(runfile)}')
+        self._logger.debug('writing main runfile at '
+                           f'{os.path.abspath(runfile)}')
         with open(runfile, "w") as ofile:
             ofile.write(pscript + '\n' + self._append_further_lines())
         return self.runfile
@@ -928,7 +929,6 @@ class RemoteScript(RemoteFunction):
                            f'\n\t{ret}')
         return ret
 
-
     def _set_arguments(self):
         self._logger.debug('setting arguments for script')
         if isinstance(self.script, str):
@@ -937,7 +937,7 @@ class RemoteScript(RemoteFunction):
                 temp = line
                 for key, value in self.arguments.items():
                     if key in line:
-                        temp = self.rreplace(temp, key, str(value))
+                        temp = self.rreplace(temp, ' ' + key, str(value))
                 new.append(temp)
             self.script = '\n'.join(new)
         else:

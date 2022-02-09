@@ -10,7 +10,6 @@ mpi: MPI
 omp: OMP
 time: TIME
 project: e572
-prefix: '/work/e572/e572'
 qos: standard
 partition: standard
 modules:
@@ -24,7 +23,7 @@ class Archer2ScriptPrologue(CallableAttrDict):
         shebang = "#!/bin/bash"
         pragma = "#SBATCH"
         options = [('--job-name', self.jobname),
-                   ('--nodes', self.mpi), # TODO check the order
+                   ('--nodes', self.mpi),  # TODO check the order
                    ('--cpus-per-task', self.omp),
                    ('--time', self.time),
                    ('--account', self.project),
@@ -40,12 +39,12 @@ class Archer2ScriptPrologue(CallableAttrDict):
 class Archer2Script(CallableAttrDict):
     def __str__(self):
         prologue = Archer2ScriptPrologue(self)
-        text = '\n'.join([f'export PREFIX={str(self.prefix)}/{os.environ["USER"]}'] +
-                         ['module load '+str(mod) for mod in self.modules] +
-                         ['export OMP_NUM_THREADS='+str(self.omp)])
-        text += """
-source $PREFIX/build/install/bin/bigdftvars.sh
-export PYTHONPATH=$PREFIX/lib/python3.8.5/site-packages:$PYTHONPATH
+        sourcepath = f'/work/{self.project}/{self.project}/' \
+                     f'{os.environ["USER"]}/build/bigdft/bigdftvars.sh'
+        text = '\n'.join(['module load ' + str(mod) for mod in self.modules] +
+                         ['export OMP_NUM_THREADS=' + str(self.omp)])
+        text += f"""
+source {sourcepath}
 export FUTILE_PROFILING_DEPTH=0
 """
         return '\n'.join([prologue(), text])
@@ -54,4 +53,3 @@ export FUTILE_PROFILING_DEPTH=0
 submission_script = Archer2Script(yaml.load(archer2_spec, Loader=yaml.Loader))
 
 url = URL()
-    
