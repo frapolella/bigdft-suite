@@ -1,5 +1,5 @@
 import yaml
-from BigDFT.RemoteRunners import CallableAttrDict
+from BigDFT.RemoteRunnerUtils import CallableAttrDict
 
 spec = """
 jobname: NAME

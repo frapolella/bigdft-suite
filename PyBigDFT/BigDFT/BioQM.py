@@ -813,31 +813,35 @@ class BioSystem(System):
         self._fragment_quantities = {}
 
     @classmethod
-    def from_sys(cls, system, **kwargs):
+    def from_sys(cls, system, attributes={}, **kwargs):
         """
         Create a BioSystem instance from a previously existing system.
 
         Args:
             system (System): the system instance.
+            attributes (dict): attributes of the Biosystem that will be
+                set from the user.
             **kwargs: other arguments that have to be passed to the
              BioSystem instantiation.
 
         Returns:
-            BioSystem: a System population instance
+            BioSystem: a BioSystem instance
         """
         from futile.Utils import unique_filename
         from BigDFT import IO
         from os import remove
-        attributes = ['_df']
+        attrs = ['_df'] + list(attributes)
         tmpfile = unique_filename(prefix='fix_') + '.pdb'
         ofile = open(tmpfile, 'w')
         IO.write_pdb(ofile=ofile, system=system)
         ofile.close()
         loaded = cls(tmpfile, **kwargs)
         remove(tmpfile)
-        for attr in attributes:
+        for attr in attrs:
             if hasattr(system, attr):
                 setattr(loaded, attr, getattr(system, attr))
+            if attr in attributes:
+                setattr(loaded, attr, attributes[attr])
         return loaded
 
     @classmethod

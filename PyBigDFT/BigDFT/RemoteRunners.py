@@ -392,7 +392,7 @@ class RemoteDataset(Dataset):
         from os.path import join
         # first fill the internal database
         # 'inp' causes problems with aiida, must translate to 'input'
-        if 'inp' in kwargs['arguments'] and self.protocol == 'aiida':
+        if 'inp' in kwargs.get('arguments', {}) and self.protocol == 'aiida':
             vals = kwargs['arguments'].pop('inp')
             kwargs['arguments']['input'] = vals
         Dataset.append_run(self, id, Runner(), **kwargs)
@@ -646,68 +646,3 @@ def computer_runner(func, submission_script, url=None, **kwargs):
     return RemoteRunner(func, submitter=submission_script.submitter,
                         url=url if url is not None else URL(),
                         script=submission_script(), **kwargs)
-
-
-#     def block_all(self, names, run_dir="."):
-#         """
-#         Block until all of the calculations in a list are completed.
-#
-#         Args:
-#             names (list): a list of calculation names.
-#             run_dir (str): the directory the calculations were run in.
-#
-#         Returns:
-#             A dictionary mapping names to results.
-#         """
-#         from time import sleep
-#         results = {}
-#         while any([x not in results for x in names]):
-#             for n in names:
-#                 if n in results:
-#                     continue
-#                 if self.is_finished(n, run_dir):
-#                     results[n] = self.get_results(n, run_dir)
-#             sleep(5.0)
-#
-#         return results
-#
-#     def get_results(self, name, run_dir="."):
-#         """
-#         Get the results of a calculation locally.
-#
-#         name (str): the name of the calculation that was run.
-#         run_dir (str): the work directory.
-#
-#         Returns:
-#           Whatever object that was created remotely.
-#         """
-#         from os.path import join
-#
-#         if not self.is_finished(name, run_dir):
-#             raise ValueError("Calculation not completed yet")
-#
-#         # Sync Back
-#         self._system(self.rsync_command +
-#                      join(self.remote_dir, run_dir, name + "-result.dill") +
-#                      " " +
-#                      run_dir + "/")
-#
-#         # Clear the database
-#         # self._remove_database_entry(name)
-#
-#         # Read results
-#         return self._read_results(name, run_dir)
-#
-#     def _ensure_dir(self, run_dir):
-#         from os import mkdir
-#         from os.path import join
-#
-#         # Ensure locally
-#         try:
-#             mkdir(run_dir)
-#         except FileExistsError:
-#             pass
-#
-#         # Ensure remotely
-#         self._system(self.connection_command + " mkdir -p " +
-#                      join(self.remote_dir, run_dir))

@@ -664,7 +664,7 @@ class RemoteJSONFunction(RemoteFunction):
                                                  getsource(s['func'])}
                                                 for s in
                                                 extra_encoder_functions}
-        self.required_files = []
+        self.required_files = required_files
         self.submitter = submitter
         self.appended_functions = []
         self.arguments = kwargs
