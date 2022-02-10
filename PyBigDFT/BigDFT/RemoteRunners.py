@@ -648,7 +648,7 @@ def computer_runner(func, submission_script, url, **kwargs):
             _logger.warning(errmsg)
             raise ValueError(errmsg)
     else:
-        _logger.warning(f'submission_script is missing a validation method!')
+        _logger.warning('submission_script is missing a validation method!')
     from BigDFT.RemoteRunners import RemoteRunner as R
     return R(func, submitter=submission_script.submitter, url=url,
              script=submission_script(), **kwargs)
