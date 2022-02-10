@@ -15,7 +15,7 @@ Basic:
   stage: build
   script:
     - export DEBIAN_FRONTEND=noninteractive
-    - apt update && apt -y install autoconf autotools-dev automake git build-essential libblas-dev liblapack-dev curl wget gfortran libyaml-dev python3-numpy python3-yaml libopenmpi-dev python3-setuptools python3-pytest python3-pip cython3 pkg-config nvidia-cuda-toolkit ocl-icd-opencl-dev debhelper fakeroot cmake
+    - apt update && apt -y install autoconf autotools-dev automake git build-essential libblas-dev liblapack-dev curl wget gfortran libyaml-dev python3-numpy python3-yaml libopenmpi-dev python3-setuptools python3-pytest python3-pip cython3 pkg-config nvidia-cuda-toolkit ocl-icd-opencl-dev debhelper fakeroot cmake rsync
     - export JHBUILD_RUN_AS_ROOT="please do it"
     - python3 ./Installer.py -y autogen
     - mkdir tmp
@@ -220,12 +220,32 @@ pybigdft-examples:
       - pybigdft-examples
   retry: 1
 
+pybigdft-nbtests:
+  stage: check
+  before_script:
+    - *test_environment_variables
+    - source tmp/install/bin/bigdftvars.sh
+    - export BigDFT_loglvl="debug"
+    - export BigDFT_logpath=${CI_PROJECT_DIR}/tmp_tests
+  script:
+    - mkdir tmp_tests
+    - cd tmp_tests
+    - echo $BigDFT_loglvl
+    - echo $BigDFT_logpath
+    - pytest --nbval-lax --disable-warnings --ignore=_ignore ${CI_PROJECT_DIR}/PyBigDFT/Tests/
+  artifacts:
+    when: always
+    paths:
+      - tmp_tests
+  retry: 2  # remoterunner tests can run for variable times, producing differing outputs. This will trigger a false negative
+
 Sphinx:
   image: $SDK_DOCKER_IMAGE
   stage: build
   script:
     - python3 bundler/jhbuild.py --conditions=+devdoc -f rcfiles/jhbuildrc  build bigdft-client
     - pip install guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx
+    - sphinx-apidoc -fe -t ${CI_PROJECT_DIR}/PyBigDFT/source/templates -o ${CI_PROJECT_DIR}/PyBigDFT/source ${CI_PROJECT_DIR}/PyBigDFT/ *AiidaCalc* *setup.py
     - PYTHONPATH=$PWD/install/lib/python3.7/site-packages/ sphinx-build bigdft-doc build
     - mkdir ${CI_PROJECT_DIR}/coverage/
     - mv ${CI_PROJECT_DIR}/bigdft-doc/coverage.yaml ${CI_PROJECT_DIR}/coverage/
@@ -257,14 +277,14 @@ pages:
   artifacts:
     paths:
       - public
-  # needs: ["Basic", "Sphinx"]  # deploy pages after build
+  needs: ["Basic", "OpenCL", "Sphinx"]  # deploy pages after build
 
 client-build:
   image: ubuntu:latest
   stage: build
   script:
     - export DEBIAN_FRONTEND=noninteractive
-    - apt update && apt -y install autoconf autotools-dev automake git build-essential libblas-dev liblapack-dev curl wget gfortran libyaml-dev python3-numpy python3-yaml libopenmpi-dev python3-setuptools python3-pytest python3-pip cython3 pkg-config nvidia-cuda-toolkit ocl-icd-opencl-dev debhelper fakeroot cmake
+    - apt update && apt -y install autoconf autotools-dev automake git build-essential libblas-dev liblapack-dev curl wget gfortran libyaml-dev python3-numpy python3-yaml libopenmpi-dev python3-setuptools python3-pytest python3-pip cython3 pkg-config nvidia-cuda-toolkit ocl-icd-opencl-dev debhelper fakeroot cmake rsync
     - export JHBUILD_RUN_AS_ROOT="please do it"
     - python3 ./Installer.py -y autogen atlab
     - mkdir tmp_client

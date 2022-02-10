@@ -1,6 +1,3 @@
-![coverage report](https://gitlab.com/ljbeal/bigdft-suite/badges/docs_update/coverage.svg)
-![pipeline status](https://gitlab.com/ljbeal/bigdft-suite/badges/docs_update/pipeline.svg)
-
 BigDFT: electronic structure calculation based on Daubechies wavelets.
 
 bigdft-suite is a set of different packages to run bigdft.

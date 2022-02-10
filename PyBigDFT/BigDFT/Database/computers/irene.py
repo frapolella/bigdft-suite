@@ -1,11 +1,12 @@
 import yaml
-from BigDFT.RemoteRunners import CallableAttrDict
+from BigDFT.RemoteRunnerUtils import CallableAttrDict
 from BigDFT.URL import URL
 
 irene_spec = """
 jobname: NAME
 mpi: MPI
 omp: OMP
+cores_per_node: 128
 time: TIME
 project: gen12049
 filesystem: work,scratch

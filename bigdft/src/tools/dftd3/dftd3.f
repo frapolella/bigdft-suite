@@ -259,7 +259,7 @@ c get coord filename
       ex=.false.
       ipot=0
 c options
-      do i=1,iargc()
+      do i=1,command_argument_count()
       call getarg(i,ftmp)
       if(index(ftmp,'-h')      .ne.0) call printoptions
       if(index(ftmp,'-grad'   ).ne.0) grad=.true.
@@ -758,7 +758,7 @@ cccccccccccccccccccccccccc
 c check if gdisp yields same energy as edisp
       dum=abs((disp-gdsp)/disp)
 !if this check gives compiler errors, replace is with a different NaN check
-      if (ISNAN(dum)) call stoprun('internal NaN-error')
+      if (dum /= dum) call stoprun('internal NaN-error')
 !      if (dum/=dum) call stoprun('internal NaN-error')
       if(dum.gt.1.d-8) then
          write(*,*) disp,gdsp

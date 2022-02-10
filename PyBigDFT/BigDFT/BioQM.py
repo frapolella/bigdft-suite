@@ -556,7 +556,6 @@ class Graph():
                                    edgecolors=edgecolors, **node_args)
 
         nx.draw_networkx_edges(self.nw, layout,
-                               # nodelist=self.target_nodes,
                                edgelist=self.target_edges,
                                edge_color=edge_colors,
                                width=_edge_width_function(self.edge_weights),
@@ -814,31 +813,35 @@ class BioSystem(System):
         self._fragment_quantities = {}
 
     @classmethod
-    def from_sys(cls, system, **kwargs):
+    def from_sys(cls, system, attributes={}, **kwargs):
         """
         Create a BioSystem instance from a previously existing system.
 
         Args:
             system (System): the system instance.
+            attributes (dict): attributes of the Biosystem that will be
+                set from the user.
             **kwargs: other arguments that have to be passed to the
              BioSystem instantiation.
 
         Returns:
-            BioSystem: a System population instance
+            BioSystem: a BioSystem instance
         """
         from futile.Utils import unique_filename
         from BigDFT import IO
         from os import remove
-        attributes = ['_df']
+        attrs = ['_df'] + list(attributes)
         tmpfile = unique_filename(prefix='fix_') + '.pdb'
         ofile = open(tmpfile, 'w')
         IO.write_pdb(ofile=ofile, system=system)
         ofile.close()
         loaded = cls(tmpfile, **kwargs)
         remove(tmpfile)
-        for attr in attributes:
+        for attr in attrs:
             if hasattr(system, attr):
                 setattr(loaded, attr, getattr(system, attr))
+            if attr in attributes:
+                setattr(loaded, attr, attributes[attr])
         return loaded
 
     @classmethod
@@ -1435,7 +1438,6 @@ class BioSystem(System):
     def system_target_interaction_investigation(self, target, nthreads,
                                                 **kwargs):
         """Identify the different interactions of the system with a target.
-
         Args:
             target (list): the list of the fragments defining the target.
             nthreads (int): number of threads to calculate the vdW correction.
@@ -1556,6 +1558,7 @@ class BioSystem(System):
         """
         from BigDFT.Systems import FragmentView
         from BigDFT.Visualization import get_colordict
+        import networkx as nx
 
         view = kwargs.get('view')
 
@@ -1589,6 +1592,12 @@ class BioSystem(System):
 
         G = Graph(fragments, bond_orders, labels,
                   restrict_to=restrict_to, cutoff=bo_cutoff)
+
+        # remove self_edges
+        if hasattr(G, 'selfloop_edges'):
+            G.nw.remove_edges_from(G.nw.selfloop_edges())
+        else:
+            G.nw.remove_edges_from(nx.selfloop_edges(G.nw))
 
         if fragment_shapes is not None:
             shapes = []
@@ -2675,7 +2684,7 @@ def update_fragmentation(cutoff, view_old, sys):
     return sys.refragment(cutoff, view=view)
 
 
-def reorder(array, of, with_respect_to, switch_chains=None, mapping=None):
+def reorder(array, of, with_respect_to, mapping=None):
     """
     Reorder an array of data of systems in such a way that it can be applied
     to characterize another one.
@@ -2686,8 +2695,6 @@ def reorder(array, of, with_respect_to, switch_chains=None, mapping=None):
             coming from interactions or bond orders.
         of (BioSystem): the system associated to the original data
         with_respect_to (BioSystem): the system to which reorder the data
-        switch_chains (dict): mapping of the chains of the old system with
-           respect to the new.
         mapping (dict): dictionary of the view that decomposes the fragments of
            ``with_respect_to`` in terms of the fragment of ``of`` in case of
            multiple elements in the values, an aggregation is considered.
@@ -2701,14 +2708,15 @@ def reorder(array, of, with_respect_to, switch_chains=None, mapping=None):
     from numpy import ones, nan
     from BigDFT.PostProcessing import superunits_quadratic_quantities
     if isinstance(array, dict):
+        ks = ['field_vals', 'errors']
+        if all([k in array for k in ks]):
+            newdata = {}
+            for k in ks:
+                newdata[k] = reorder(array[k], of, with_respect_to, mapping)
         if mapping is not None:
             newdata = superunits_quadratic_quantities(array, mapping)
         else:
             newdata = array
-            # newdata = {}
-            # for frag in with_respect_to.fragment_names:
-            #     newdata[frag] = {f: array[frag].get(f, 0)
-            #                      for f in with_respect_to.fragment_names}
         return newdata
     data = ones(len(with_respect_to.fragment_names))*nan
     if mapping is not None:
@@ -2716,17 +2724,7 @@ def reorder(array, of, with_respect_to, switch_chains=None, mapping=None):
     else:
         newarray = array
     for ifrag, frag_orig in enumerate(with_respect_to.fragment_names):
-        if switch_chains is None:
-            frag = frag_orig
-        else:
-            frag = None
-            for ch_o, ch_n in switch_chains.items():
-                if ch_o not in frag_orig:
-                    continue
-                frag = frag_orig.replace(ch_o+'-', ch_n+'-')
-                break
-            if frag is None:
-                frag = frag_orig
+        frag = frag_orig
         if frag not in of.fragment_names:
             continue
         jfrag = of.fragment_names.index(frag)

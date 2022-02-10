@@ -16,5 +16,5 @@
     call c_f_pointer(p, array, int(m%shape(1:m%rank)))
     ierror=0
     include 'allocate-inc.f90'
-    return 
+    return
   end if
