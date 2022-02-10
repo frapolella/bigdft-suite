@@ -639,6 +639,16 @@ def computer_runner(func, submission_script, url, **kwargs):
             The url of the computer
         **kwargs: arguments of the RemoteRunner
     """
+    _logger = logging.getLogger(__name__ + '.computer_runner')
+    if hasattr(submission_script, 'valid'):
+        if not submission_script.valid:
+            missing = submission_script.missing
+            errmsg = 'submission_script is missing required ' \
+                     f'arguments: {format_iterable(missing)}'
+            _logger.warning(errmsg)
+            raise ValueError(errmsg)
+    else:
+        _logger.warning(f'submission_script is missing a validation method!')
     from BigDFT.RemoteRunners import RemoteRunner as R
     return R(func, submitter=submission_script.submitter, url=url,
              script=submission_script(), **kwargs)
