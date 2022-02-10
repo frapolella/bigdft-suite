@@ -407,7 +407,7 @@ class RemoteDataset(Dataset):
         inp['local_dir'] = basedir
         # for some reason a prior RemoteRunner.run() can add it's own output
         # file here. Force it to be empty.
-        inp['output_files'] = []
+        # inp['output_files'] = []
         name = self.names[-1]
         # the arguments have to be substituted before the run call
         if remote_runner is not None:
@@ -519,38 +519,6 @@ class RemoteDataset(Dataset):
         #        run in self.calculators]
 
         return fin
-
-    # def _check_database(self, name):
-    #     return name in self.database
-    #
-    # def _register_database(self, name):
-    #     if name not in self.database:
-    #         self.database.append(name)
-    #         self._write_database()
-    #
-    # def _construct_database(self, name):
-    #     from yaml import load, Loader
-    #     try:
-    #         with open(name, "r") as ifile:
-    #             return load(ifile, Loader=Loader)
-    #     except FileNotFoundError:
-    #         return []
-    #
-    # def clean_database(self):
-    #     """Remove the database information."""
-    #     for name in list(self.database):
-    #         self._remove_database_entry(name)
-    #
-    # def _remove_database_entry(self, name):
-    #     if name in self.database:
-    #         self.database.remove(name)
-    #     self._write_database()
-    #
-    # def _write_database(self):
-    #     from yaml import dump
-    #     # Update the file
-    #     with open(self.database_file, "w") as ofile:
-    #         dump(self.database, ofile)
 
 
 class RunsDatabase():
