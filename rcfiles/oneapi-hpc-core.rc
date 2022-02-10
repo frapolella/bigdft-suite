@@ -25,7 +25,8 @@ autogenargs = env_configuration()
 
 module_autogenargs.update({
 'biopython': "", 'simtk': "", 'pdbfixer': "", 'ase': "", 'dill': "", 'libffi': "CC=gcc",
-'gobject-introspection': "PYTHON=python3", 'dnaviewer': "", 'lsim-f2py': ""
+'gobject-introspection': "PYTHON=python3", 'dnaviewer': "", 'lsim-f2py': "",
+'pygobject':""
 })
 
 module_cmakeargs.update({
