@@ -624,23 +624,30 @@ class RunsDatabase():
         self._write_database()
 
 
-def computer_runner(func, submission_script, url, **kwargs):
+def computer_runner(func,
+                    submission_script,
+                    url,
+                    validate: bool = True,
+                    **kwargs):
     """Create a runner based on a computer information.
 
     A function is transformed into a remote runner from the specification
     of a computer.
 
     Args:
-        func (func): function to be transformed
+        func (func):
+            function to be transformed
         submission_script (PyBigDFT.BigDFT.RemoteRunnerUtils.CallableAttrDict):
             specification dictionary of the computer. Should contain the
             attribute ``submitter``.
         url (BigDFT.URL.URL):
             The url of the computer
+        validate (bool, optional):
+            Validate input parameters if True
         **kwargs: arguments of the RemoteRunner
     """
     _logger = logging.getLogger(__name__ + '.computer_runner')
-    if hasattr(submission_script, 'valid'):
+    if hasattr(submission_script, 'valid') and validate:
         if not submission_script.valid:
             missing = submission_script.missing
             errmsg = 'submission_script is missing required ' \
