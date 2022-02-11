@@ -100,4 +100,5 @@ old_addpath = env.addpath
 env.addpath = partial(addpath_override, old_addpath)
 jhbuild.main.main(sys.argv[1:])
 
+#this part should cmbine the pre-existing bigdftvars with the new variables
 create_environment_script(jhb_env)

@@ -442,11 +442,13 @@ class RemoteDataset(Dataset):
         selection = []
         force = self.run_options['force']
         self._logger.debug(f'force is set to {force}, commencing itemisation')
+        remote_dirs = set()
+        local_dirs = set()
         for irun, (name, calc) in enumerate(zip(self.names, self.calculators)):
             # Check the database.
             do_it = True
             if not force:
-                if self.database.exists(name):  # self._check_database(name):
+                if self.database.exists(name):
                     run_dir = self.get_global_option('run_dir')
                     warnmsg = f'({name}, {run_dir}) already submitted'
                     self._logger.warning(warnmsg)
@@ -459,12 +461,18 @@ class RemoteDataset(Dataset):
             remote_runner = calc['calc']
             remote_dir = get_info_from_runner(irun, 'remote_dir')
             local_dir = get_info_from_runner(irun, 'local_dir')
-            self.url.ensure_dir(remote_dir)
-            self.url.ensure_dir(local_dir)
+            remote_dirs.add(remote_dir)
+            local_dirs.add(local_dir)
             if remote_dir not in files_to_send:
                 files_to_send[remote_dir] = []
             files_to_send[remote_dir].extend(remote_runner.setup(
                 dest=remote_dir, src=local_dir))
+        # ensure the remote and local_directories
+        for remote_dir in remote_dirs:
+            self.url.ensure_dir(remote_dir)
+        for local_dir in local_dirs:
+            self.url.ensure_dir(local_dir, force_local=True)
+
         # then send the data and mark them as sent.
         self._logger.info(f'files to send before run: '
                           f'{format_iterable(files_to_send)} '
@@ -487,7 +495,7 @@ class RemoteDataset(Dataset):
         for irun, name in enumerate(self.names):
             if irun not in self.selection:
                 continue
-            self.database.register(name)  # self._register_database(name)
+            self.database.register(name)
         return {}
 
     def is_finished(self, anyfile=True, verbose=False, timeout=-1):
