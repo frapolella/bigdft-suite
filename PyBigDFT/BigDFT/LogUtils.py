@@ -117,10 +117,6 @@ class LogHandler:
         self.level = self._setval(level, 'logging level',
                                   'WARNING', 'loglvl')
 
-        if self.overwrite:
-            with open(self.path, 'w+') as o:
-                o.write('')
-
         self._logger.info('#' * 12 + ' creating new logger ' + '#' * 12)
 
     def _setval(self,
