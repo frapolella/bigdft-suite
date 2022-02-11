@@ -44,7 +44,7 @@ def name_from_id(id):
     Returns:
        str: name of the run associated to the dictionary ``id``
     """
-    jchar = '' if _is_WSL() else ':'
+    jchar = '='  # '' if _is_WSL() else ':'
     return ','.join([jchar.join([k, str(id[k])]) for k in sorted(id)])
     # keys = list(id.keys())
     # keys.sort()
