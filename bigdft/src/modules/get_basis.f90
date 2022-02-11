@@ -1089,7 +1089,7 @@ module get_basis
           hpsi_small = f_malloc_ptr(max(tmb%npsidim_orbs, tmb%npsidim_comp),id='hpsi_small')
           lhphiold = f_malloc_ptr(max(tmb%npsidim_orbs, tmb%npsidim_comp),id='lhphiold')
           lphiold = f_malloc_ptr(size(tmb%psi),id='lphiold')
-          hpsit_c = f_malloc_ptr(tmb%ham_descr%collcom%ndimind_c,id='hpsit_c')
+          hpsit_c = f_malloc_ptr(1*tmb%ham_descr%collcom%ndimind_c,id='hpsit_c')
           hpsit_f = f_malloc_ptr(7*tmb%ham_descr%collcom%ndimind_f,id='hpsit_f')
           hpsit_c_tmp = f_malloc(tmb%ham_descr%collcom%ndimind_c,id='hpsit_c_tmp')
           hpsit_f_tmp = f_malloc(7*tmb%ham_descr%collcom%ndimind_f,id='hpsit_f_tmp')
@@ -1634,7 +1634,7 @@ module get_basis
           !!end do
       !!end if
     
-      hpsittmp_c = f_malloc_ptr(tmb%ham_descr%collcom%ndimind_c,id='hpsittmp_c')
+      hpsittmp_c = f_malloc_ptr(1*tmb%ham_descr%collcom%ndimind_c,id='hpsittmp_c')
       hpsittmp_f = f_malloc_ptr(7*tmb%ham_descr%collcom%ndimind_f,id='hpsittmp_f')
     
       if(target_function==TARGET_FUNCTION_IS_ENERGY .or. &

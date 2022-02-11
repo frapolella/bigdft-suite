@@ -479,6 +479,8 @@ class URL:
                     warn(str(err), UserWarning)
             if verbose:
                 print('return: ' + ret)
+            if hasattr(ret, 'decode'):
+                ret = ret.decode('utf-8')
             return str(ret)
         else:
             return None
@@ -598,6 +600,8 @@ class URL:
                 directory to create
             force_local (bool):
                 force a local run
+
+        Warning: Duplicate of futile.Utils.ensure_dir
         """
         self._logger.debug(f'ensuring presence of dir {dir}')
         if self.local or force_local:

@@ -545,7 +545,7 @@ call f_free(weight)
    call f_zero(aligned_ptr)
    call inspect_pointer(aligned_ptr,'aligned subpointer')
 
-   call f_free_ptr(aligned_ptr)
+   call f_free_ptr(aligned_ptr,cptr=.true.)
 
    call f_release_routine()
 

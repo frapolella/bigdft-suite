@@ -392,7 +392,7 @@ class RemoteDataset(Dataset):
         from os.path import join
         # first fill the internal database
         # 'inp' causes problems with aiida, must translate to 'input'
-        if 'inp' in kwargs['arguments'] and self.protocol == 'aiida':
+        if 'inp' in kwargs.get('arguments', {}) and self.protocol == 'aiida':
             vals = kwargs['arguments'].pop('inp')
             kwargs['arguments']['input'] = vals
         Dataset.append_run(self, id, Runner(), **kwargs)
@@ -407,7 +407,7 @@ class RemoteDataset(Dataset):
         inp['local_dir'] = basedir
         # for some reason a prior RemoteRunner.run() can add it's own output
         # file here. Force it to be empty.
-        inp['output_files'] = []
+        # inp['output_files'] = []
         name = self.names[-1]
         # the arguments have to be substituted before the run call
         if remote_runner is not None:
@@ -520,38 +520,6 @@ class RemoteDataset(Dataset):
 
         return fin
 
-    # def _check_database(self, name):
-    #     return name in self.database
-    #
-    # def _register_database(self, name):
-    #     if name not in self.database:
-    #         self.database.append(name)
-    #         self._write_database()
-    #
-    # def _construct_database(self, name):
-    #     from yaml import load, Loader
-    #     try:
-    #         with open(name, "r") as ifile:
-    #             return load(ifile, Loader=Loader)
-    #     except FileNotFoundError:
-    #         return []
-    #
-    # def clean_database(self):
-    #     """Remove the database information."""
-    #     for name in list(self.database):
-    #         self._remove_database_entry(name)
-    #
-    # def _remove_database_entry(self, name):
-    #     if name in self.database:
-    #         self.database.remove(name)
-    #     self._write_database()
-    #
-    # def _write_database(self):
-    #     from yaml import dump
-    #     # Update the file
-    #     with open(self.database_file, "w") as ofile:
-    #         dump(self.database, ofile)
-
 
 class RunsDatabase():
     """Contains the list of runs which have been submitted.
@@ -626,7 +594,7 @@ class RunsDatabase():
 
 def computer_runner(func,
                     submission_script,
-                    url,
+                    url=None,
                     validate: bool = True,
                     **kwargs):
     """Create a runner based on a computer information.
@@ -645,6 +613,9 @@ def computer_runner(func,
         validate (bool, optional):
             Validate input parameters if True
         **kwargs: arguments of the RemoteRunner
+
+    Returns:
+        RemoteRunner: a new remote runner ready for the computer.
     """
     _logger = logging.getLogger(__name__ + '.computer_runner')
     if hasattr(submission_script, 'valid') and validate:
@@ -656,6 +627,10 @@ def computer_runner(func,
             raise ValueError(errmsg)
     else:
         _logger.warning('submission_script is missing a validation method!')
+    if url is None:
+        from BigDFT.URL import URL
+        url = URL()
+
     from BigDFT.RemoteRunners import RemoteRunner as R
     return R(func, submitter=submission_script.submitter, url=url,
              script=submission_script(), **kwargs)

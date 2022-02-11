@@ -18,7 +18,7 @@ module dynamic_memory_base
   use f_precisions
   use yaml_parse, only: yaml_load
   use yaml_output, only: yaml_map
-  use f_utils, only: f_time,f_zero,f_sizeof
+  use f_utils, only: f_time,f_zero,f_sizeof,f_get_option
   use iso_c_binding
   use smpi_shared
   use f_environment
@@ -645,7 +645,7 @@ contains
     !! Used to store the address in the dictionary.
     !! If this argument is zero, only the memory is updated
     !! Otherwise the dictionary is created and stored
-    integer(kind=8), intent(in) :: address
+    integer(f_address), intent(in) :: address
     !> Id of the array
     character(len=*), intent(in) :: id
     !> Id of the allocating routine
