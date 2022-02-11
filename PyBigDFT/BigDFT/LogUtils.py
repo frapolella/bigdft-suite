@@ -103,8 +103,8 @@ class LogHandler:
                  level: str = None,
                  overwrite: bool = None):
 
-        self._logger = logging.getLogger(__name__)
-        self._external = logging.getLogger(__name__ + '.EXTERNAL')
+        self._logger = logging.getLogger('BigDFT')
+        self._external = logging.getLogger('BigDFT.EXTERNAL')
         self._external.setLevel(10)  # always log external calls
 
         self._path = 'default_log.yaml'
