@@ -168,7 +168,15 @@ class LogHandler:
         """
         Set the current log path
         """
-        self._path = os.path.abspath(file)
+        newpath = os.path.abspath(file)
+        if '.yaml' not in newpath:
+            newpath = os.path.join(newpath, 'BigDFT_log.yaml')
+        for item in os.path.split(newpath)[:-1]:
+            path_to_dir = os.path.isdir(os.path.abspath(item))
+            if not path_to_dir:
+                os.mkdir(os.path.abspath(item))
+
+        self._path = newpath
 
         self._update_handlers()
 
