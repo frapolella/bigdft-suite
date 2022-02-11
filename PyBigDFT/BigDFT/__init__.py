@@ -1,4 +1,3 @@
-import logging
 import os
 
 import BigDFT.LogUtils as LogUtils
