@@ -26,12 +26,14 @@ max_per_node: 128
 omp_thread_limit: -1  # set +ve to limit the OMP threading
 """
 
+
 def safe_divide(a, b):
     """
     always-fit division. Rounds up after division, always returns > 1
     """
     r = math.ceil(a / b)
     return max(r, 1)
+
 
 class Archer2ScriptPrologue(CallableAttrDict):    
     def __str__(self):
