@@ -2,27 +2,9 @@
 Provides utilities for BigDFT logging events
 """
 
+import BigDFT
 import logging
-
-
-levels = {'CRITICAL': logging.CRITICAL,
-          'ERROR': logging.ERROR,
-          'WARNING': logging.WARNING,
-          'INFO': logging.INFO,
-          'DEBUG': logging.DEBUG}
-
-
-def _sanitise_loglvl(levelstr):
-    """
-    Clean the environment variable log level
-
-    $EXPORT BigDFT_loglvl = LEVEL
-    to change
-    """
-    if levelstr.upper() in levels.keys():
-        return levelstr.upper()
-    else:
-        return None
+import os
 
 
 def format_iterable(iterable,
@@ -45,7 +27,7 @@ def format_iterable(iterable,
     # can hit empty lists (often in recursion)
     # output looks nicer if they're output without formatting
     if len(iterable) == 0:
-        return '\n' + '\t'*indent + f'{iterable}'
+        return '\n' + '\t' * indent + f'{iterable}'
 
     if exclude is None:
         exclude = []
@@ -72,8 +54,8 @@ def format_iterable(iterable,
                 if type(v) in dispatch.keys():
                     v = format_iterable(iterable=v,
                                         exclude=exclude,
-                                        indent=indent+1)
-                ret.append('\t'*indent + f'{a}: {v}')
+                                        indent=indent + 1)
+                ret.append('\t' * indent + f'{a}: {v}')
 
         ret = '\n'.join(ret)
 
@@ -87,8 +69,8 @@ def format_iterable(iterable,
                 if type(v) in dispatch.keys():
                     v = format_iterable(iterable=v,
                                         exclude=exclude,
-                                        indent=indent+1)
-                ret.append('\t'*indent + f'{v}')
+                                        indent=indent + 1)
+                ret.append('\t' * indent + f'{v}')
 
         ret = '\n'.join(ret)
 
@@ -96,3 +78,161 @@ def format_iterable(iterable,
         return iterable
 
     return '\n' + ret
+
+
+class LogHandler:
+    """
+    Log handler for PyBigDFT events
+
+    Arguments:
+        file (str):
+            Filename or absolute filepath
+        level (str):
+            String format of logging level: `debug`, `info`, ...
+        overwrite (bool):
+            Overwrites the log file at instantiation. Appends, otherwise
+    """
+
+    _levels = {'CRITICAL': logging.CRITICAL,
+               'ERROR': logging.ERROR,
+               'WARNING': logging.WARNING,
+               'INFO': logging.INFO,
+               'DEBUG': logging.DEBUG}
+
+    def __init__(self,
+                 file: str = None,
+                 level: str = None,
+                 overwrite: bool = None):
+
+        self._logger = logging.getLogger('BigDFT')
+        self._external = logging.getLogger('BigDFT.EXTERNAL')
+        self._external.setLevel(10)  # always log external calls
+
+        self._path = 'default_log.yaml'
+        self._mode = 'a'
+
+        self.overwrite = self._setval(overwrite, 'overwrite',
+                                      False, 'overwrite')
+        self.path = self._setval(file, 'file path',
+                                 os.path.join(BigDFT.pythonpath,
+                                              'BigDFT_log.yaml'), 'logpath')
+        self.level = self._setval(level, 'logging level',
+                                  'WARNING', 'loglvl')
+
+        self._logger.info('#' * 12 + ' creating new logger ' + '#' * 12)
+
+    def _setval(self,
+                value,
+                name,
+                default=None,
+                environment_suffix=None):
+        """
+        Set value to inp, in a prioritised order
+        """
+        envkey = f'BigDFT_{environment_suffix}'
+        if value is not None:
+            print(f'manually set {name} to {value}')
+            return value
+        elif environment_suffix is not None and envkey in os.environ.keys():
+            value = os.environ[envkey]
+            print(f'{name} set to {value} from environment variables')
+            return value
+        else:
+            return default
+
+    @property
+    def level(self):
+        """
+        Return the string format of the current logging level
+        """
+        return self._level
+
+    @level.setter
+    def level(self, level):
+        level = level.upper()
+        if level not in LogHandler._levels.keys():
+            raise ValueError('log level must be one of '
+                             f'{list(LogHandler._levels.keys())}')
+        self._logger.setLevel(LogHandler._levels[level])
+        self._level = level
+
+    @property
+    def path(self):
+        """
+        Return the current log path
+        """
+        return self._path
+
+    @path.setter
+    def path(self, file):
+        """
+        Set the current log path
+        """
+        newpath = os.path.abspath(file)
+        if '.yaml' not in newpath:
+            newpath = os.path.join(newpath, 'BigDFT_log.yaml')
+        for item in os.path.split(newpath)[:-1]:
+            path_to_dir = os.path.isdir(os.path.abspath(item))
+            if not path_to_dir:
+                os.mkdir(os.path.abspath(item))
+
+        self._path = newpath
+
+        self._update_handlers()
+
+    @property
+    def overwrite(self):
+        """
+        Returns True if this logging session is set to overwrite the logfile
+        """
+        return self._mode == 'w'
+
+    @overwrite.setter
+    def overwrite(self, mode):
+        """
+        Sets the log write mode. Must be called prior to any logging events.
+        """
+        if mode not in [True, False]:
+            raise ValueError(f'non boolean value: {type(mode)}')
+        if mode:
+            self._mode = 'w'
+        else:
+            self._mode = 'a'
+
+        self._update_handlers()
+
+    def _update_handlers(self):
+        """
+        refresh handlers attached to the logger
+        """
+        for handler in self._logger.handlers:
+            self._logger.removeHandler(handler)
+        file_handler = logging.FileHandler(self._path, mode=self._mode)
+        formatter = logging.Formatter('%(asctime)s - '
+                                      '%(levelname)s - '
+                                      '%(name)s.%(funcName)s: '
+                                      '%(message)s',
+                                      datefmt='%Y-%m-%d %H-%M-%S')
+
+        file_handler.setFormatter(formatter)
+        self._logger.addHandler(file_handler)
+
+    def debug(self, *args, **kwargs):
+        """Direct passthrough for `debug` logging method"""
+        self._external.debug(*args, **kwargs)
+
+    def info(self, *args, **kwargs):
+        """Direct passthrough for `info` logging method"""
+        self._external.info(*args, **kwargs)
+
+    def warning(self, *args, **kwargs):
+        """Direct passthrough for `warning` logging method"""
+        self._external.warning(*args, **kwargs)
+
+    def error(self, *args, **kwargs):
+        """Direct passthrough for `error` logging method"""
+        self._external.error(*args, **kwargs)
+
+    def critical(self, *args, **kwargs):
+        """Direct passthrough for `critical` logging method"""
+        self._external.critical(*args, **kwargs)

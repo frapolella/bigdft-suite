@@ -627,25 +627,45 @@ class RunsDatabase():
         self._write_database()
 
 
-def computer_runner(func, submission_script, url=None, **kwargs):
+def computer_runner(func,
+                    submission_script,
+                    url=None,
+                    validate: bool = True,
+                    **kwargs):
     """Create a runner based on a computer information.
 
     A function is transformed into a remote runner from the specification
     of a computer.
 
     Args:
-        func (func): function to be transformed
+        func (func):
+            function to be transformed
         submission_script (PyBigDFT.BigDFT.RemoteRunnerUtils.CallableAttrDict):
             specification dictionary of the computer. Should contain the
             attribute ``submitter``.
         url (BigDFT.URL.URL):
             The url of the computer
+        validate (bool, optional):
+            Validate input parameters if True
         **kwargs: arguments of the RemoteRunner
 
     Returns:
         RemoteRunner: a new remote runner ready for the computer.
     """
-    from BigDFT.URL import URL
-    return RemoteRunner(func, submitter=submission_script.submitter,
-                        url=url if url is not None else URL(),
-                        script=submission_script(), **kwargs)
+    _logger = logging.getLogger(__name__ + '.computer_runner')
+    if hasattr(submission_script, 'valid') and validate:
+        if not submission_script.valid:
+            missing = submission_script.missing
+            errmsg = 'submission_script is missing required ' \
+                     f'arguments: {format_iterable(missing)}'
+            _logger.warning(errmsg)
+            raise ValueError(errmsg)
+    else:
+        _logger.warning('submission_script is missing a validation method!')
+    if url is None:
+        from BigDFT.URL import URL
+        url = URL()
+
+    from BigDFT.RemoteRunners import RemoteRunner as R
+    return R(func, submitter=submission_script.submitter, url=url,
+             script=submission_script(), **kwargs)
