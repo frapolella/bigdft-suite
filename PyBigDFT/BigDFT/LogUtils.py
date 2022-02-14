@@ -2,6 +2,7 @@
 Provides utilities for BigDFT logging events
 """
 
+import BigDFT
 import logging
 import os
 
@@ -113,7 +114,8 @@ class LogHandler:
         self.overwrite = self._setval(overwrite, 'overwrite',
                                       False, 'overwrite')
         self.path = self._setval(file, 'file path',
-                                 'BigDFT_log.yaml', 'logpath')
+                                 os.path.join(BigDFT.pythonpath,
+                                              'BigDFT_log.yaml'), 'logpath')
         self.level = self._setval(level, 'logging level',
                                   'WARNING', 'loglvl')
 
@@ -166,7 +168,15 @@ class LogHandler:
         """
         Set the current log path
         """
-        self._path = os.path.abspath(file)
+        newpath = os.path.abspath(file)
+        if '.yaml' not in newpath:
+            newpath = os.path.join(newpath, 'BigDFT_log.yaml')
+        for item in os.path.split(newpath)[:-1]:
+            path_to_dir = os.path.isdir(os.path.abspath(item))
+            if not path_to_dir:
+                os.mkdir(os.path.abspath(item))
+
+        self._path = newpath
 
         self._update_handlers()
 
