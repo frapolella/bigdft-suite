@@ -1,5 +1,5 @@
 import os
-
+import math
 import yaml
 import logging
 from BigDFT.RemoteRunnerUtils import CallableAttrDict
@@ -22,16 +22,36 @@ partition: standard
 modules:
    - cray-python
 submitter: sbatch
+max_per_node: 128
+omp_thread_limit: -1  # set +ve to limit the OMP threading
 """
 
 
-class Archer2ScriptPrologue(CallableAttrDict):
+def safe_divide(a, b):
+    """
+    always-fit division. Rounds up after division, always returns > 1
+    """
+    r = math.ceil(a / b)
+    return max(r, 1)
+
+
+class Archer2ScriptPrologue(CallableAttrDict):    
     def __str__(self):
+        
+        if self.max_per_node > 128:
+            raise ValueError('max_per_node is greater than the number ' 
+                             'of physical cores available (128)')
+        
+        nodes = safe_divide(self.omp * self.mpi, self.max_per_node)
+        omp = self.omp
+        tpn = safe_divide(self.mpi, nodes)
+        
         shebang = "#!/bin/bash"
         pragma = "#SBATCH"
         options = [('--job-name', self.name),
-                   ('--nodes', self.mpi),  # TODO check the order
-                   ('--cpus-per-task', self.omp),
+                   ('--nodes', nodes),
+                   ('--cpus-per-task', omp),
+                   ('--tasks-per-node', tpn),
                    ('--time', self.time),
                    ('--account', self.project),
                    ('--qos', self.qos),
@@ -46,11 +66,15 @@ class Archer2ScriptPrologue(CallableAttrDict):
 class Archer2Script(CallableAttrDict):
     _logger = logging.getLogger(__name__ + '.Archer2Script')
     def __str__(self):
+        
+        tlim = self.omp_thread_limit
+        threads = tlim if tlim > 0 else self.omp
+        
         prologue = Archer2ScriptPrologue(self)
         sourcepath = f'/work/{self.project}/{self.project}/' \
                      f'{os.environ["USER"]}/build/bigdft/bigdftvars.sh'
         text = '\n'.join(['module load ' + str(mod) for mod in self.modules] +
-                         ['export OMP_NUM_THREADS=' + str(self.omp)])
+                         ['export OMP_NUM_THREADS=' + str(threads)])
         text += f"""
 source {sourcepath}
 export FUTILE_PROFILING_DEPTH=0
