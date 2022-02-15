@@ -472,6 +472,11 @@ class RemoteDataset(Dataset):
             remote_runner = calc['calc']
             remote_dir = get_info_from_runner(irun, 'remote_dir')
             local_dir = get_info_from_runner(irun, 'local_dir')
+            # ensure the remote and local_directories
+            if remote_dir not in remote_dirs:
+                self.url.ensure_dir(remote_dir)
+            if local_dir not in local_dirs:
+                self.url.ensure_dir(local_dir, force_local=True)
             remote_dirs.add(remote_dir)
             local_dirs.add(local_dir)
             if remote_dir not in files_to_send:
@@ -479,11 +484,6 @@ class RemoteDataset(Dataset):
             files_to_send[remote_dir].extend(remote_runner.setup(
                 dest=remote_dir, src=local_dir))
             remote_runner.directories_created(True)
-        # ensure the remote and local_directories
-        for remote_dir in remote_dirs:
-            self.url.ensure_dir(remote_dir)
-        for local_dir in local_dirs:
-            self.url.ensure_dir(local_dir, force_local=True)
 
         # then send the data and mark them as sent.
         self._logger.info(f'files to send before run: '
@@ -541,7 +541,7 @@ class RemoteDataset(Dataset):
 def submit_remote_script(dataset):
     from BigDFT.RemoteRunnerUtils import RemoteScript
     commands = '\n'.join([dataset.results[r] for r in dataset.selection])
-    filename = dataset.get_global_option('label') + '-script.sh'
+    filename = dataset.get_global_option('label') + '-script'
     run_dir = dataset.get_global_option('run_dir')
     allcmds = RemoteScript(
         'bash',

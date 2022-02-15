@@ -2,7 +2,6 @@
 Provides utilities for BigDFT logging events
 """
 
-import BigDFT
 import logging
 import os
 
