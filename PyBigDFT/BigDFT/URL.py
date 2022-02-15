@@ -859,7 +859,7 @@ class URLUtils:
         Returns (dict):
             {file: present} dictionary
         """
-        fpath = os.path.abspath(folder)
+        fpath = folder  # os.path.abspath(folder) # not locally available
 
         self._logger.debug(f'scanning folder {folder}. '
                            f'Convert to abspath {fpath}')
