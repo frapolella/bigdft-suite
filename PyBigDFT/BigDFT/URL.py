@@ -916,7 +916,7 @@ class URLUtils:
 
     def ls(self, file: str, as_list: bool = True, local: bool = False):
         """
-        perform unix `mkdir -p`, creating a folder structure
+        Identify the files present on the directory
 
         Arguments:
             file (str):

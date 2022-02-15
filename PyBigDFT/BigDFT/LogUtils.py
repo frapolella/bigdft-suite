@@ -108,16 +108,15 @@ class LogHandler:
         self._external = logging.getLogger('BigDFT.EXTERNAL')
         self._external.setLevel(10)  # always log external calls
 
-        self._path = 'default_log.yaml'
+        self._path = None
         self._mode = 'a'
-
-        self.overwrite = self._setval(overwrite, 'overwrite',
-                                      False, 'overwrite')
         self.path = self._setval(file, 'file path',
-                                 os.path.join(BigDFT.pythonpath,
+                                 os.path.join(os.getcwd(),
                                               'BigDFT_log.yaml'), 'logpath')
         self.level = self._setval(level, 'logging level',
                                   'WARNING', 'loglvl')
+        self.overwrite = self._setval(overwrite, 'overwrite',
+                                      False, 'overwrite')
 
         self._logger.info('#' * 12 + ' creating new logger ' + '#' * 12)
 
@@ -138,6 +137,7 @@ class LogHandler:
             print(f'{name} set to {value} from environment variables')
             return value
         else:
+            print(f'{name} set to default value of {default}')
             return default
 
     @property
