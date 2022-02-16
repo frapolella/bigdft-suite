@@ -528,8 +528,22 @@ class RemoteDataset(Dataset):
         """
         self._logger.info('checking for finished runs')
         fin = True
+        results = {}
         for irun, calc in enumerate(self.calculators):
             if irun in self.selection:
+                # directory to search the data into
+                results.setdefault(irun, {}).setdefault(
+                    'local', calc['calc'].local_directory)
+                try:
+                    results[irun]['remote'] = calc['calc'].remote_directory
+                except AttributeError:
+                    pass
+
+                # main resultfile
+                results[irun]['resultfile'] = calc['calc'].resultfile
+                # all resultfiles
+                results[irun]['resultfiles'] = calc['calc'].resultfiles
+
                 fin = fin and \
                       calc['calc'].is_finished(
                           anyfile=anyfile,

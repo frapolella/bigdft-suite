@@ -865,10 +865,9 @@ class URLUtils:
                            f'Convert to abspath {fpath}')
         self._logger.debug(f'searching for files: {format_iterable(files)}')
 
-        ls_return = self._parent.cmd(f'ls {fpath}', local=local)
+        ls_return = self.ls(fpath, local=local, as_list=True)
 
-        scan = [os.path.basename(f) for f in
-                ls_return.split('\n')]
+        scan = [os.path.basename(f) for f in ls_return]
 
         self._logger.debug(f'scan sees: {format_iterable(scan)}')
 
@@ -920,14 +919,14 @@ class URLUtils:
 
         Arguments:
             file (str):
-                name or path to folder
+                name or path to folder.
             as_list (bool):
                 convert to a list format
             local (bool):
                 force local (or remote) execution
         """
         self._logger.debug(f'utils ls on path {file}')
-        fname = os.path.abspath(file)
+        fname = os.path.abspath(file) if local else file
 
         ret = self._parent.cmd(f'ls {fname}', local=local)
 
