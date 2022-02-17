@@ -35,17 +35,16 @@ def safe_divide(a, b):
     return max(r, 1)
 
 
-class Archer2ScriptPrologue(CallableAttrDict):    
+class Archer2ScriptPrologue(CallableAttrDict):
     def __str__(self):
-        
         if self.max_per_node > 128:
-            raise ValueError('max_per_node is greater than the number ' 
+            raise ValueError('max_per_node is greater than the number '
                              'of physical cores available (128)')
-        
+
         nodes = safe_divide(self.omp * self.mpi, self.max_per_node)
         omp = self.omp
         tpn = safe_divide(self.mpi, nodes)
-        
+
         shebang = "#!/bin/bash"
         pragma = "#SBATCH"
         options = [('--job-name', self.name),
@@ -65,11 +64,11 @@ class Archer2ScriptPrologue(CallableAttrDict):
 
 class Archer2Script(CallableAttrDict):
     _logger = logging.getLogger(__name__ + '.Archer2Script')
+
     def __str__(self):
-        
         tlim = self.omp_thread_limit
         threads = tlim if tlim > 0 else self.omp
-        
+
         prologue = Archer2ScriptPrologue(self)
         sourcepath = f'/work/{self.project}/{self.project}/' \
                      f'{os.environ["USER"]}/build/bigdft/bigdftvars.sh'
@@ -77,20 +76,21 @@ class Archer2Script(CallableAttrDict):
                          ['export OMP_NUM_THREADS=' + str(threads)])
         text += f"""
 source {sourcepath}
+export BIGDFT_MPIRUN='srun --hint=nomultithread --distribution=block:block'
 export FUTILE_PROFILING_DEPTH=0
 """
         return '\n'.join([prologue(), text])
-    
+
     @property
     def missing(self):
         """
         return non-updated arguments
         """
         missing = [k for k, v in self.items() if v == str(filler)]
-            
+
         Archer2Script._logger.debug(f'missing arguments: {missing}')
         return missing
-    
+
     @property
     def valid(self):
         valid = len(self.missing) == 0
