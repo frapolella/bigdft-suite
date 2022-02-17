@@ -15,9 +15,10 @@ archer2_spec = f"""
 name: {filler}
 mpi: {filler}
 omp: {filler}
+number_of_nodes: {filler}
 time: {filler}
 project: {filler}
-sourcepath: {filler},
+sourcepath: {filler}
 qos: standard
 partition: standard
 modules:
@@ -38,11 +39,15 @@ def safe_divide(a, b):
 
 class Archer2ScriptPrologue(CallableAttrDict):
     def __str__(self):
+
         if self.max_per_node > 128:
             raise ValueError('max_per_node is greater than the number '
                              'of physical cores available (128)')
 
-        nodes = safe_divide(self.omp * self.mpi, self.max_per_node)
+        if self.number_of_nodes == filler:
+            nodes = safe_divide(self.omp * self.mpi, self.max_per_node)
+        else:
+            nodes = self.number_of_nodes
         omp = self.omp
         tpn = safe_divide(self.mpi, nodes)
 
