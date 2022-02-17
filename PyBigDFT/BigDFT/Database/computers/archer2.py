@@ -17,6 +17,7 @@ mpi: {filler}
 omp: {filler}
 time: {filler}
 project: {filler}
+sourcepath: {filler},
 qos: standard
 partition: standard
 modules:
@@ -66,12 +67,17 @@ class Archer2Script(CallableAttrDict):
     _logger = logging.getLogger(__name__ + '.Archer2Script')
 
     def __str__(self):
+
         tlim = self.omp_thread_limit
         threads = tlim if tlim > 0 else self.omp
 
         prologue = Archer2ScriptPrologue(self)
-        sourcepath = f'/work/{self.project}/{self.project}/' \
-                     f'{os.environ["USER"]}/build/bigdft/bigdftvars.sh'
+
+        if self.sourcepath == filler:
+            sourcepath = f'/work/{self.project}/{self.project}/' \
+                         f'{os.environ["USER"]}/build/bigdft/bigdftvars.sh'
+        else:
+            sourcepath = self.sourcepath
         text = '\n'.join(['module load ' + str(mod) for mod in self.modules] +
                          ['export OMP_NUM_THREADS=' + str(threads)])
         text += f"""
