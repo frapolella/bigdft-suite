@@ -23,6 +23,7 @@ qos: standard
 partition: standard
 modules:
    - cray-python
+   - mkl
 submitter: sbatch
 max_per_node: 128
 omp_thread_limit: -1  # set +ve to limit the OMP threading
