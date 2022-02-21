@@ -104,6 +104,15 @@ class RemoteFunction:
         """
         self.files_have_been_received = yes
 
+    def directories_created(self, yes):
+        """
+        Mark the relevant directories as created.
+
+        Args:
+            yes (bool): True if the directories have been tested as present.
+        """
+        self.directories_ensured = yes
+
     def _write_main_runfile(self, pscript, run_dir):
         from os.path import join
         runfile = join(run_dir, self.runfile)

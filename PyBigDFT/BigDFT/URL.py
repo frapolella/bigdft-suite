@@ -859,16 +859,15 @@ class URLUtils:
         Returns (dict):
             {file: present} dictionary
         """
-        fpath = os.path.abspath(folder)
+        fpath = folder  # os.path.abspath(folder) # not locally available
 
         self._logger.debug(f'scanning folder {folder}. '
                            f'Convert to abspath {fpath}')
         self._logger.debug(f'searching for files: {format_iterable(files)}')
 
-        ls_return = self._parent.cmd(f'ls {fpath}', local=local)
+        ls_return = self.ls(fpath, local=local, as_list=True)
 
-        scan = [os.path.basename(f) for f in
-                ls_return.split('\n')]
+        scan = [os.path.basename(f) for f in ls_return]
 
         self._logger.debug(f'scan sees: {format_iterable(scan)}')
 
@@ -916,18 +915,18 @@ class URLUtils:
 
     def ls(self, file: str, as_list: bool = True, local: bool = False):
         """
-        perform unix `mkdir -p`, creating a folder structure
+        Identify the files present on the directory
 
         Arguments:
             file (str):
-                name or path to folder
+                name or path to folder.
             as_list (bool):
                 convert to a list format
             local (bool):
                 force local (or remote) execution
         """
         self._logger.debug(f'utils ls on path {file}')
-        fname = os.path.abspath(file)
+        fname = os.path.abspath(file) if local else file
 
         ret = self._parent.cmd(f'ls {fname}', local=local)
 
