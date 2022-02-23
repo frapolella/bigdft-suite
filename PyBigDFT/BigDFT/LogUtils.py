@@ -90,6 +90,17 @@ class LogHandler:
             String format of logging level: `debug`, `info`, ...
         overwrite (bool):
             Overwrites the log file at instantiation. Appends, otherwise
+
+    This class allows updating of the logging features, and explicit log
+    messages for debugging.
+
+    Before any BigDFT modules are imported, you have the opportunity to hook
+    into the logger and change options:
+
+    >>> import BigDFT
+    >>> BigDFT.Logger.level = 'debug'  # set the log level to DEBUG
+    >>> BigDFT.Logger.overwrite = True  # force a new file each time
+    >>> BigDFT.Logger.path = './logs'  # place the log in a dir named 'log'
     """
 
     _levels = {'CRITICAL': logging.CRITICAL,
@@ -136,7 +147,7 @@ class LogHandler:
             print(f'{name} set to {value} from environment variables')
             return value
         else:
-            print(f'{name} set to default value of {default}')
+            # print(f'{name} set to default value of {default}')
             return default
 
     @property

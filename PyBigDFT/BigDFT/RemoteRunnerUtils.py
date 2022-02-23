@@ -884,6 +884,9 @@ class RemoteScript(RemoteFunction):
     """
     def __init__(self, submitter, name, script, result_file, output_files,
                  **kwargs):
+        self._logger = logging.getLogger(__name__ + '.RemoteScript')
+        self._logger.debug(f'{self.__class__.__name__} created with locals: '
+                           f'{format_iterable(locals())}')
         self.name = name
         self.script = script
         self.submitter = submitter
@@ -911,6 +914,8 @@ class RemoteScript(RemoteFunction):
 
     def _make_run(self, run_dir):
         self.runfile = self.name + "-run.sh"
+        self._logger.info(f'making run with runfile {self.runfile}, and '
+                          f'script: \n{self.script}')
         return self.script
 
 

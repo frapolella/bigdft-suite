@@ -648,10 +648,11 @@ class RemoteDataset(Dataset):
 
 
 def submit_remote_script(dataset):
-    from BigDFT.RemoteRunnerUtils import RemoteScript
+    _logger = logging.getLogger(__name__ + '.submit_remote_script')
     if len(dataset.selection) == 0:
         return dataset.results
     commands = '\n'.join([dataset.results[r] for r in dataset.selection])
+    _logger.info(f'remote script commands are: \n{commands}')
     filename = dataset.get_global_option('label') + '-script'
     run_dir = dataset.get_global_option('run_dir')
     allcmds = RemoteScript(
@@ -660,7 +661,9 @@ def submit_remote_script(dataset):
         script=commands, result_file=filename, output_files=[])
     files_to_send = allcmds.setup(dest='.', src=run_dir)
     dataset.url.rsync(files_to_send, run_dir, '.')
-    dataset.url.cmd(allcmds.call(), asynchronous=True)
+    callcmd = allcmds.call()
+    _logger.info(f'submitting remote script with cmd: {callcmd}')
+    dataset.url.cmd(callcmd, asynchronous=True)
     # nullify the results for the part which has not been submitted
     for r in dataset.selection:
         dataset.results[r] = None
