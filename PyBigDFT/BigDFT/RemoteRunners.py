@@ -545,7 +545,7 @@ class RemoteDataset(Dataset):
                 results[irun]['resultfiles'] = calc['calc'].resultfiles
 
                 fin = fin and \
-                      calc['calc'].is_finished(
+                    calc['calc'].is_finished(
                           anyfile=anyfile,
                           verbose=verbose,
                           timeout=timeout)
