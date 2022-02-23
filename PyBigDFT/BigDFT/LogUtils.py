@@ -147,7 +147,7 @@ class LogHandler:
             print(f'{name} set to {value} from environment variables')
             return value
         else:
-            print(f'{name} set to default value of {default}')
+            # print(f'{name} set to default value of {default}')
             return default
 
     @property
