@@ -1186,14 +1186,8 @@ class BioSystem(System):
         Returns:
             array-like: list of the distances in the order of fragment_names
         """
-        # from BigDFT.Fragments import pairwise_distance
         from numpy import array
         distances = self.distances_from_target(target_fragments)
-        # redist]
-        # for f in self.fragment_names:
-        #     distances.append(
-        #         min([pairwise_distance(self[f], self[g])
-        #              for g in target_fragments]))
         return array([distances[frag] for frag in self.fragment_names])
 
     def fragment_interaction_and_feedback(self, target, criteria,
@@ -1349,7 +1343,8 @@ class BioSystem(System):
                                                      nthreads=nthreads)
             else:
                 disps = {}
-            dispersion = [disps.get(f, 0.0) for f in self.fragment_names]
+            dispersion = [factor*disps.get(f, 0.0)  # bug of ASE solved now
+                          for f in self.fragment_names]
             self.set_fragment_quantities(nm+'dispersion_interactions',
                                          dispersion)
             total += dispersion
@@ -1423,6 +1418,9 @@ class BioSystem(System):
             float: the d3 PBE energy for the PBE functional, in Hartree.
         """
         from os import remove
+        import resource  # D3 needs unlimited stack to work properly
+        resource.setrlimit(resource.RLIMIT_STACK,
+                           (resource.RLIM_INFINITY, resource.RLIM_INFINITY))
         if subsystem is None:
             sys = self
         else:
@@ -2477,27 +2475,48 @@ class BioSystemPopulation(BioSystem):
         """
         from BigDFT.Stats import dump_populations
         from futile.Utils import serialize_objects, create_tarball, kw_pop
-        if 'archive' in self.systems[self.representative]:
-            files = [self.systems[self.representative]['archive']]
-        elif 'filename' in self.systems[self.representative]:
-            files = [self.systems[self.representative]['filename']]
+        from os.path import isfile
+        repr_dict = self.systems[self.representative]
+
+        if 'archive' in repr_dict:
+            if isfile(repr_dict['archive']):
+                files = [repr_dict['archive']]
+            else:
+                sys_archive = repr_dict['archive']
+                files = {sys_archive: {'archive': self.archive,
+                                       'file': sys_archive}}
+        elif 'filename' in repr_dict:
+            if isfile(repr_dict['filename']):
+                files = [repr_dict['filename']]
+            else:
+                filename = repr_dict['filename']
+                files = {filename: {'archive': self.archive,
+                                    'file': filename}}
         else:
-            self._cached_refragment = {str(c): cb[-1]
-                                       for c, cb in chessboard_dict.items()}
-            new_kw, version = kw_pop('version', '1.1', kwargs)
+            if not hasattr(self, '_cached_refragment') and \
+                    chessboard_dict is not None:
+                self._cached_refragment = {str(c): cb[-1] for c, cb in
+                                           chessboard_dict.items()}
+            new_kw, version = kw_pop('version', '1.1', **kwargs)
+            archive = 'representative.tar.bz2'
+
             serialization = BioSystemSerialization(self, version=version,
                                                    **new_kw)
-            archive = 'representative.tar.bz2'
             serialization.dump(archive)
             files = [archive]
-        files += list(dump_populations(self.populations))
+        popfiles = dump_populations(self.populations)
+        if isinstance(files, list):
+            files += list(popfiles)
+            files = set(files)
+        else:
+            files.update({f: f for f in popfiles})
         if chessboard_dict is None:
             chessboard_dict = self.chessboard_dict
         if chessboard_dict is not None and len(chessboard_dict) > 0:
             chb_obj = serialize_objects({'chessboard.json': chessboard_dict})
         else:
             chb_obj = {}
-        create_tarball(archive, set(files), chb_obj)
+        create_tarball(archive, files, chb_obj)
 
     @classmethod
     def load(cls, archive, **kwargs):
@@ -2530,6 +2549,12 @@ class BioSystemPopulation(BioSystem):
                 sys_dict = [{'filename': join(tmpdir, f)}]
         loaded = cls(systems=sys_dict, representative=0,
                      fragment_values=[], chessboard_cutoffs=[], **kwargs)
+        # restore the file name without the tmpdir for future reserialization
+        for k in list(loaded.systems[loaded.representative]):
+            f = loaded.systems[loaded.representative][k].replace(tmpdir, '')
+            if f.startswith('/'):
+                f = f[1:]
+            loaded.systems[loaded.representative][k] = f
         for f in files:
             if '.json' in f:
                 ff = open(join(tmpdir, f), 'r')
@@ -2540,7 +2565,7 @@ class BioSystemPopulation(BioSystem):
         pop_data = {f.replace('.npy', ''): Population.load(join(tmpdir, f))
                     for f in files if '.npy' in f}
         loaded.populations = pop_data
-
+        loaded.set_archive_name(archive)
         rmtree(tmpdir)
         return loaded
 
@@ -2596,6 +2621,7 @@ class BioSystemPopulation(BioSystem):
         return {'field_vals': field_vals, 'errors': errors}
 
     def colordict(self, field_vals=None, **kwargs):
+        from numpy import array
         if field_vals is None:
             field_vals = self.fragment_values(criteria=kwargs.get('color_by'))
             if field_vals is not None:
@@ -2603,7 +2629,7 @@ class BioSystemPopulation(BioSystem):
         elif isinstance(field_vals, dict) and 'field_vals' in field_vals:
             field_vals = field_vals['field_vals']
         return super(BioSystemPopulation, self).colordict(
-            field_vals=field_vals, **kwargs)
+            field_vals=array(field_vals).flatten(), **kwargs)
 
     def fragment_scatterplot(self, field_vals=None, errors=None, **kwargs):
         colors = self.colordict(field_vals=field_vals, **kwargs)

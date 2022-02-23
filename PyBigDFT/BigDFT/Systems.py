@@ -772,10 +772,11 @@ def point_particle_objects(df):
         # The line below is potentially not needed
         df['zion'] = array([nzion[s] for s in df['sym']])
         # we assume net monopole definition
-        nzion = df['nel'] if 'nel' in df else df['nzion']
+        nzion = df['nel'] if 'nel' in df else df.get('nzion', df.get('zion'))
         df['qel_0'] = df['q0_0'] - nzion
     Q = _dataframe_values(df[['qel_0']]) if 'qel_0' in df else None
-    Z = _dataframe_values(df[['nel']] if 'nel' in df else df[['nzion']])
+    Z = _dataframe_values(df[['nel']] if 'nel' in df else
+                          (df[['nzion']] if 'nzion' in df else df[['zion']]))
     return {'X': X, 'P': P, 'Q': Q, 'Z': Z}
 
 

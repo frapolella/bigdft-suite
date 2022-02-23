@@ -17,12 +17,40 @@ def plot_field_vals(record, ax, xlim):
                             **fv['kwargs'])
 
 
+def violinplot_color(violin):
+    return violin["bodies"][0].get_facecolor().flatten()
+
+
+def violinplot_label(violin, label):
+    import matplotlib.patches as mpatches
+    color = violinplot_color(violin)
+    return (mpatches.Patch(color=color, label=label), label)
+
+
+def add_patch(ax, patch):
+    handles, labels = ax.get_legend_handles_labels()
+    handle, label = patch
+    handles.append(handle)
+    labels.append(label)
+    return dict(handles=handles, labels=labels)
+
+
 def plot_one_field_vals(ax, xrange, field_vals, kind='bar', specs={},
                         errors=None, **kwargs):
     """Plot the data in the axis with their own specification."""
     import matplotlib.ticker as plticker
+    from futile.Utils import kw_pop
+    if kind in ['violinplot']:  # unsupported label keyword
+        new_kw, tlb = kw_pop('label', None, **kwargs)
+        vp = getattr(ax, kind)(list(field_vals), positions=xrange, **new_kw)
+        ax.scatter(xrange, field_vals.mean(axis=1),
+                   color=violinplot_color(vp), label=tlb, marker='_')
+        # vpl = violinplot_label(vp, tlb)
+        # specs.setdefault('legend', {}).update(add_patch(ax, vpl))
+    else:
+        getattr(ax, kind)(xrange, field_vals, **kwargs)
     loc = plticker.MultipleLocator(base=5.0)
-    getattr(ax, kind)(xrange, field_vals, **kwargs)
+
     if errors is not None:
         ax.errorbar(xrange, field_vals, errors, fmt='none',
                     elinewidth=0.5, ecolor='k')
@@ -33,6 +61,7 @@ def plot_one_field_vals(ax, xrange, field_vals, kind='bar', specs={},
         else:
             arg = []
         getattr(ax, spec)(*arg, **rearg)
+
         ax.xaxis.tick_top()
         ax.xaxis.set_major_locator(loc)
 
