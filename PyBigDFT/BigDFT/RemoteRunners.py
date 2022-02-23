@@ -605,6 +605,47 @@ class RemoteDataset(Dataset):
         self.url.verbose = previous_verbosity
         return fin
 
+    def fetch_results(self, id=None):
+        """Retrieve some attribute from some of the results.
+
+        Selects out of the results the objects which have in their ``id``
+        at least the dictionary specified as input. May return an attribute
+        of each result if needed.
+
+        Args:
+           id (dict): dictionary of the retrieved id. Return a list of the
+               runs
+               that have the ``id`` argument inside the provided ``id`` in
+               the
+               order provided by :py:meth:`append_run`.
+               If absent, then the entire list of runs is returned.
+        """
+        from BigDFT.Datasets import names_from_id
+        self._logger.info('fetching dataset results')
+        if not hasattr(self, 'transfers'):
+            self.is_finished(verbose=True)
+        if id is None:
+            fetch_indices = list(range(len(self.names)))
+            self._logger.debug('no id specified, indices are: '
+                               f'{format_iterable(fetch_indices)}')
+        else:
+            names = names_from_id(id)
+            fetch_indices = []
+            for irun, name in enumerate(self.names):
+                # add the separator ',' to have the proper value of a key
+                # (to avoid 0.3 in 0.39)
+                if not all([(n in name+'__') for n in names]):
+                    continue
+                fetch_indices.append(irun)
+            self._logger.debug(f'specified id: {format_iterable(id)}')
+            self._logger.debug('indices are: '
+                               f'{format_iterable(fetch_indices)}')
+        self._logger.debug('retreiving results...')
+        if len([irun for irun in fetch_indices
+                if irun in self.to_transfer]) > 0:
+            self._issue_data_transfer()
+
+
 
 def submit_remote_script(dataset):
     from BigDFT.RemoteRunnerUtils import RemoteScript

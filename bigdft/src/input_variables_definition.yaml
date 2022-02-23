@@ -2491,6 +2491,7 @@ linear:
    Cu: {nbasis: 9, rloc: 7.0}
    W:  {nbasis: 9, rloc: 7.5}
    Zn: {nbasis: 6, rloc: 8.0}
+   Ca: {nbasis: 5, rloc: 7.5}
  ig_occupation:
    Fe:
      3s: 2.0
