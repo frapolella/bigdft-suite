@@ -302,45 +302,45 @@ class URL:
 
     @property
     def user(self):
-        """Returns the specified username"""
+        """Attribute for the 'user' connection parameter"""
         return self._conn['user']
 
     @user.setter
     def user(self, user: str):
-        """Sets the username attribute"""
         self._logger.debug(f'setting username to {user}')
         self._conn['user'] = user
 
     @property
     def host(self):
-        """Returns the specified hostname"""
+        """Attribute for the 'host' connection parameter"""
         return self._conn['host']
 
     @host.setter
     def host(self, host: str):
-        """Sets the hostname attribute"""
         self._logger.debug(f'setting hostname to {host}')
         self._conn['host'] = host
 
     @property
     def port(self):
-        """Returns the specified ssh tunnel port"""
+        """
+        Attribute for the 'port' connection parameter
+
+        Used to detect presence of an SSH tunnel
+        """
         return self._conn['port']
 
     @port.setter
     def port(self, port: int):
-        """Sets the port attribute"""
         self._logger.debug(f'setting port to {port}')
         self._conn['port'] = port
 
     @property
     def verbose(self):
-        """Returns the verbosity setting"""
+        """Attribute determining the verbosity of operations"""
         return self._verbose
 
     @verbose.setter
     def verbose(self, verbose: bool):
-        """Sets the verbosity"""
         self._logger.debug(f'setting verbosity to {verbose}')
         self._verbose = verbose is True
 
@@ -358,12 +358,17 @@ class URL:
 
     @property
     def rsync_flags(self):
-        """Returns the flags used during rsync process"""
+        """
+        Attribute determining the flags used for any rsync process
+
+        .. note::
+            These flags will be ignored if `rsync` is not available (`cp` is
+            used as a fallback in this case)
+        """
         return self._rsync_flags.flags
 
     @rsync_flags.setter
     def rsync_flags(self, flags: str):
-        """Sets the flags for an rsync process"""
         self._rsync_flags.flags = flags
 
     @property
@@ -1023,17 +1028,16 @@ class Flags:
 
     @property
     def prefix(self):
-        """Returns the - prefix used for these flags"""
+        """
+        Attribute determining the - prefix used for these flags
+
+        For example, a flag with a prefix of `-` will be added as `-flag`
+        Change the prefix to `--` to be passed as `--flag`, and so on
+        """
         return self._prefix
 
     @prefix.setter
     def prefix(self, prefix):
-        """Sets the new - prefix level
-
-        Arguments:
-            prefix (str):
-                new prefix to precede flags with
-        """
         self._prefix = prefix
 
 
