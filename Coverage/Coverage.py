@@ -1,5 +1,27 @@
+import logging
 import types
 import yaml
+import os
+
+from BigDFT.LogUtils import format_iterable
+
+logpath = os.path.join(os.getcwd(), 'coverage_log.yaml')
+print(f'creating log at {logpath}')
+
+logger = logging.getLogger(__name__)
+logger.setLevel(10)
+
+file_handler = logging.FileHandler(logpath, mode='w')
+formatter = logging.Formatter('%(asctime)s - '
+                              '%(levelname)s - '
+                              '%(name)s.%(funcName)s: '
+                              '%(message)s',
+                              datefmt='%Y-%m-%d %H-%M-%S')
+
+file_handler.setFormatter(formatter)
+logger.addHandler(file_handler)
+
+logger.info('logger created')
 
 
 class DocObject:
@@ -18,6 +40,10 @@ class DocObject:
     skip_startswith = ['#skip',
                        '!skip']
 
+    skip_reasons = {'blacklisted': 'blacklisted name',
+                    'skip flag': 'skip flag set',
+                    'parent flag': 'parent is forced skipped'}
+
     def __init__(self, fullname):
 
         self._set_names(fullname)
@@ -29,6 +55,8 @@ class DocObject:
         # object must be validated by recursive inspection
         self._validated = False
         self._subclasses = []
+
+        self.parent_skip = False  # allow override skipping of child objects
 
     def __repr__(self):
 
@@ -52,7 +80,7 @@ class DocObject:
         return skip
 
     def validate(self):
-        """validate this object as a geniune non-inherited object"""
+        """validate this object as a genuine non-inherited object"""
         self._validated = True
 
     @property
@@ -117,11 +145,15 @@ class DocObject:
             return True
 
         if self._eliminate_by_name():
-            self._skip_reason = 'blacklisted name'
+            self._skip_reason = DocObject.skip_reasons['blacklisted']
             return True
 
         if self._skip_flag:
-            self._skip_reason = 'skip flag'
+            self._skip_reason = DocObject.skip_reasons['skip flag']
+            return True
+
+        if self.parent_skip:
+            self._skip_reason = DocObject.skip_reasons['parent flag']
             return True
 
         self._skip_reason = ''
@@ -130,6 +162,10 @@ class DocObject:
     @property
     def skip(self):
         return self._query_skip()
+
+    @property
+    def skip_reason(self):
+        return self._skip_reason
 
     @property
     def skip_flag(self):
@@ -158,9 +194,10 @@ class CoverageHandler:
             sphinx-build app, for connections
     """
 
-    DEBUG = False
-
     def __init__(self, app, logfile='coverage.yaml'):
+
+        self._logger = logging.getLogger(__name__ + '.CoverageHandler')
+        self._logger.info('created handler logger')
 
         # initialise connections with the sphinx builder
         self._connect_funcs(app)
@@ -171,6 +208,7 @@ class CoverageHandler:
 
         # custom counted object list
         self.objects = {}
+        self._skipped_names = []
 
         # section tracking
         self._current_section = ''
@@ -196,13 +234,16 @@ class CoverageHandler:
         skip = any(name.startswith(pattern) for pattern in
                    self.exclude_startswith)
 
+        # msg = '    ' if skip else 'not '
+        # msg += f'eliminating based on start: "{name}"'
+        # self._logger.debug(msg)
+
         return skip
 
     def obj_prepro(self, app, what, name, obj, options, signature,
                    return_annotation):
         """Hook into sphinx object call and store the object members"""
-        if self.DEBUG:
-            print('new section,', name)
+        self._logger.debug(f'new section, {name}')
         self._current_section = name
 
         # self._current__file__ = getattr(obj, '__file__', '')
@@ -213,8 +254,7 @@ class CoverageHandler:
 
         # if this object is a module, get its members for comparison
         if isinstance(obj, types.ModuleType):
-            if self.DEBUG:
-                print('moduletype', name, modname)
+            self._logger.debug(f'moduletype {name} {modname}')
 
             for membername, member in vars(obj).items():
                 self._count_object(membername, member, name, depth=1)
@@ -235,13 +275,12 @@ class CoverageHandler:
             None
         """
         appname = rootname + '.' + objname
-        if self.DEBUG:
-            print('\t' * depth + f'considering {appname}', end='... ')
+        self._logger.debug('\t' * depth + f'considering {appname}')
         msg = []
 
         skip = False
 
-        # remove same names as autodoc
+        # remove same names as autodoc, prevents mismatching
         if self._eliminate_by_name(objname):
             skip = True
             msg.append('blacklisted name, ')
@@ -275,6 +314,13 @@ class CoverageHandler:
                                        appname, depth + 1)
 
         docobj = self._object_hook(appname, callsource='count_obj')
+
+        if any(x in appname for x in self._skipped_names):
+            self._logger.info(f'parent is skipped: skipping {appname}')
+            msg.append('parent skipped (also skipping), ')
+
+            docobj.parent_skip = True
+
         if hasattr(obj, '__doc__'):
             docobj.docstring = obj.__doc__
         if not skip:
@@ -283,7 +329,7 @@ class CoverageHandler:
         if hasattr(obj, '__subclasses__'):
             subclasses = [x.__name__ for x in obj.__subclasses__()]
             if len(subclasses) > 0:
-                self._subclass_queue[obj] = {'subs':subclasses,
+                self._subclass_queue[obj] = {'subs': subclasses,
                                              'sourcename': appname}
 
         if objname in self._expanded_subclass_list:
@@ -294,10 +340,13 @@ class CoverageHandler:
                     self.objects[l['sourcename']].add_subclass(docobj)
 
         if not skip:
-            if self.DEBUG:
-                print('appended as', appname)
-        elif self.DEBUG:
-            print(''.join(msg)[:-2] + '. Skipped.')
+            self._logger.debug(f'appended as {appname}')
+        else:
+            self._logger.debug(''.join(msg)[:-2] + '. Skipped.')
+
+        if docobj.skip_flag:
+            self._skipped_names.append(appname)
+
 
     @property
     def _expanded_subclass_list(self):
@@ -320,7 +369,7 @@ class CoverageHandler:
         # print(f'autodoc_skip_member call for {appname}. skip?: {docobj.skip_documentation}')
         return docobj.skip_documentation
 
-    def _object_hook(self, fullname, callsource = None):
+    def _object_hook(self, fullname, callsource=None):
         """return a DocObject instance for a documentation member
 
         Creates the entry if it does not already exist
@@ -351,9 +400,7 @@ class CoverageHandler:
         """Hook into sphinx source read function"""
         name = docname.split('/')[-1]
         self._sourcefile = name
-        if self.DEBUG:
-            print()
-            print('new sourcefile', name)
+        self._logger.debug(f'new sourcefile {name}')
 
     def finish(self, app, exception):
         """Connect to sphinx event `build-finished(app, exception)`
@@ -368,6 +415,8 @@ class CoverageHandler:
 
         undoc_objects = []
         skipped_objects = []
+        skipped_children = []
+
         n_obj = 0
         n_und = 0
         for name, obj in self.objects.items():
@@ -376,16 +425,22 @@ class CoverageHandler:
             #     print(obj)
             if not obj.skip:
                 n_obj += 1
-                if not obj.hasdoc:
+                if not obj.hasdoc and obj.skip_reason \
+                        != DocObject.skip_reasons['parent flag']:
                     n_und += 1
                     undoc_objects.append(obj.fullname)
 
             elif obj.skip_flag:
                 skipped_objects.append(obj.fullname)
 
+            elif obj.skip_reason == DocObject.skip_reasons['parent flag']:
+                skipped_children.append(obj.fullname)
+
         undoc_pc = 100 - (100 * n_und / n_obj)
 
         coverage_breakdown = f'{len(self.objects)}/{len(skipped_objects)}/{len(undoc_objects)}'
+
+        self._logger.info(f'skipped list: {format_iterable(self._skipped_names)}')
 
         print(f'Code coverage percentage: {undoc_pc:.2f}')
         print('undocumented objects:')
@@ -394,7 +449,8 @@ class CoverageHandler:
         print(f'writing to logfile at {self._logpath}')
 
         with open(self._logpath, 'w+') as o:
-            yaml.dump({'Objects Undocumented': sorted(undoc_objects),
-                       'Objects Skipped': sorted(skipped_objects),
-                       'Coverage Percentage': undoc_pc,
-                       'Coverage Breakdown (total/skip/undoc)': coverage_breakdown}, o)
+            yaml.dump({'1.3 - Objects Undocumented': sorted(undoc_objects),
+                       '2.1 - Objects Skipped': sorted(skipped_objects),
+                       '2.2 - Extra Objects Skipped': sorted(skipped_children),
+                       '1.1 - Coverage Percentage': undoc_pc,
+                       '1.2 - Coverage Breakdown (total/skip/undoc)': coverage_breakdown}, o)
