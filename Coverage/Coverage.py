@@ -438,7 +438,7 @@ class CoverageHandler:
 
         undoc_pc = 100 - (100 * n_und / n_obj)
 
-        coverage_breakdown = f'{len(self.objects)}/{len(skipped_objects)}/{len(undoc_objects)}'
+        coverage_breakdown = f'{len(self.objects)}/{len(skipped_objects)} (+{len(skipped_children)})/{len(undoc_objects)}'
 
         self._logger.info(f'skipped list: {format_iterable(self._skipped_names)}')
 
