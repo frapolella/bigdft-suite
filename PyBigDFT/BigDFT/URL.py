@@ -82,7 +82,7 @@ module_logger = logging.getLogger(__name__)
 
 
 def _userhost(user, host, sep='@'):
-    """skip"""
+    """!skip"""
     if user is None:
         return host
     else:
@@ -297,6 +297,7 @@ class URL:
         return cls(user, endpoint, port, rsync)
 
     def userhost(self, sep='@'):
+        """Return a userhost string, allowing for user to be empty"""
         return _userhost(self.user, self.host, sep)
 
     @property

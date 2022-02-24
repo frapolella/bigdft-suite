@@ -553,6 +553,10 @@ class RemoteDataset(Dataset):
 
 
 def submit_remote_script(dataset):
+    """
+    Retreive and submit dataset script, allowing for distributed jobs on the
+    remote host.
+    """
     _logger = logging.getLogger(__name__ + '.submit_remote_script')
     commands = '\n'.join([dataset.results[r] for r in dataset.selection])
     _logger.info(f'remote script commands are: \n{commands}')
