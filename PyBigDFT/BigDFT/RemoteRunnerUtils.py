@@ -501,6 +501,7 @@ class RemoteFunction:
             return self._read_results('')
 
         elif not self.is_finished(remotely=remotely):
+            self._logger.warning('Calculation not completed yet')
             raise ValueError("Calculation not completed yet")
 
         files = self.resultfiles
