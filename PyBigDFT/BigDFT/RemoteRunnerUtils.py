@@ -793,7 +793,6 @@ class RemoteJSONFunction(RemoteFunction):
                                   ' Use a RemoteScript to concatenate')
 
 
-<<<<<<< Updated upstream
 if AIIDA_FLAG:
     class RemoteAiidaFunction(AiidaCalculator):
         """Pass a function to a remote machine using the AiiDA infrastructure
@@ -860,35 +859,6 @@ if AIIDA_FLAG:
         def _read_results(self):
 
             return self._result
-=======
-class RemoteAiidaFunction(RemoteFunction):
-    """
-    Wrapper class to encapsulate a function for an AiiDA run
-
-    To run a generic function via AiiDA, it should be decorated with the
-    `@calcfunction` decorator, and arguments and returns translated into
-    a flavour tha AiiDA can understand
-    """
-    def __init__(self, function, **kwargs):
-
-        self._logger = logging.getLogger(__name__ + '.RemoteAiidaFunction')
-
-        try:
-            from BigDFT.AiidaNode import AiidaNode
-            from aiida import load_profile
-
-            self._profile = load_profile()
-        except ImportError:
-            errmsg = 'Could not import AiiDA structures!'
-            self._logger.critical(errmsg)
-            raise RuntimeError(errmsg)
-
-        self._node = AiidaNode(function)
-
-    @property
-    def node(self):
-        return self._node
->>>>>>> Stashed changes
 
 
 class RemoteScript(RemoteFunction):
