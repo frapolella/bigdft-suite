@@ -461,9 +461,12 @@ class URL:
                                'generating and adding ssh')
             cmd = f'{self.ssh} "{cmd}"'
         # TODO(lbeal) add protection against "rm -r *" commands
+        logmsg = f'sending command {repr(cmd)}'
+        if asynchronous:
+            logmsg = 'asynchronously ' + logmsg
         if verbose:
-            print('executing command: ' + repr(cmd))
-        self._logger.debug(f'sending command {repr(cmd)}')
+            print(logmsg)
+        self._logger.debug(logmsg)
         # {brace expansion} needs '/bin/bash' in some cases (seen with cp)
         # https://stackoverflow.com/a/22660171
         sub = subprocess.Popen(cmd,
