@@ -440,9 +440,6 @@ class URL:
             str:
                 stdout if not async, None otherwise
         """
-        self._logger.debug(f'executing command {repr(cmd)} '
-                           f'with forced local verbosity {verbose} '
-                           f'in working directory {os.getcwd()}')
         if verbose is None:
             verbose = self.verbose
             self._logger.debug(f'updating verbose to URL.verbose ({verbose})')
@@ -464,9 +461,11 @@ class URL:
         logmsg = f'sending command {repr(cmd)}'
         if asynchronous:
             logmsg = 'asynchronously ' + logmsg
+        self._logger.debug(logmsg +
+                           f' with forced local verbosity {verbose} '
+                           f'in working directory {os.getcwd()}')
         if verbose:
             print(logmsg)
-        self._logger.debug(logmsg)
         # {brace expansion} needs '/bin/bash' in some cases (seen with cp)
         # https://stackoverflow.com/a/22660171
         sub = subprocess.Popen(cmd,
