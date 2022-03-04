@@ -224,7 +224,7 @@ pybigdft-nbtests:
   stage: check
   before_script:
     - *test_environment_variables
-    - source tmp/install/bin/bigdftvars.sh
+    - source tmp_client/install/bin/bigdftvars.sh
     - export BigDFT_loglvl="debug"
     - export BigDFT_logpath=${CI_PROJECT_DIR}/tmp_tests
   script:
