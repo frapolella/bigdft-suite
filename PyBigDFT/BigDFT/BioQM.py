@@ -2448,7 +2448,8 @@ class BioSystemPopulation(BioSystem):
                     common_val = common_cn.setdefault(kk, [])
                     common_val += v
                 cbf[icn] = common_cn
-        res['axs'] = S._plot_systems_violinplot(res[k], axs)
+        titles = ['Coordination Number', 'Bonds (AU)', 'Forces (AU)']
+        res['axs'] = S._plot_systems_violinplot(res[k], axs, titles)
         return res
 
     def _assign_chessboard(self):

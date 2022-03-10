@@ -645,6 +645,7 @@ class RemoteDataset(Dataset):
                 if irun in self.to_transfer]) > 0:
             self._issue_data_transfer()
 
+        # then get the results of the indices to be fetched
 
 
 def submit_remote_script(dataset):

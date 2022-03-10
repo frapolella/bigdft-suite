@@ -246,11 +246,11 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
         convert_from_charmm_format (bool): Accept the PDB format which is
             usually provided as the output of charmm-gui.
             The chain id is provided as the last letter of each line.
-            
-    Warning: 
+
+    Warning:
         (From OpenMM documentation)
-        When keepIds=True, it is up to the caller to make sure these are 
-        valid IDs that satisfy the requirements of the PDB format. 
+        When keepIds=True, it is up to the caller to make sure these are
+        valid IDs that satisfy the requirements of the PDB format.
         Otherwise, the output file will be invalid.
 
     Returns:
@@ -323,4 +323,3 @@ def _include_charmm_chains(filein,fileout):
         ofile.write(oline)
     ofile.close()
     ifile.close()
-
