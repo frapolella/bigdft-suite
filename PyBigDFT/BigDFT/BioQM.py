@@ -1286,11 +1286,14 @@ class BioSystem(System):
                                    for f in self.fragment_names})
         self.set_fragment_quantities(nm+'contact_bond_orders', strengths)
 
-    def extract_target_contact_and_counter_region(self, name=''):
+    def extract_target_contact_and_counter_region(self, name='',
+                                                  environment=None):
         """Extract the contact region in the target and counter-region.
 
         Args:
             name (str): name of the stored region to extract
+            environment (list): fragment belonging to the environmental region.
+                The entire complementary region will be considered if absent.
         """
         target_zone = []
         environment_zone = []
@@ -1301,11 +1304,13 @@ class BioSystem(System):
             if val == 1.0:
                 target_zone.append(frag)
             elif val == -1.0:
-                environment_zone.append(frag)
+                if environment is None or frag in environment:
+                    environment_zone.append(frag)
         return target_zone, environment_zone
 
     def calculate_target_interactions(self, target, name='',
-                                      include_dispersion=False, nthreads=1):
+                                      include_dispersion=False, nthreads=1,
+                                      environment=None):
         """Calculate the interaction terms with a target.
 
         This function stores the fragment quantities associated to the
@@ -1321,23 +1326,27 @@ class BioSystem(System):
                contact regions have already been calculated and stored.
             nthreads (int): number of threads for the parallel evaluation
                of the dispersion
+            environment (list): fragments which correspond to the environment
+               region to be considered for the target. If absent,
+               the complementary region will be considered.
         """
         from ase.units import Hartree, kcal, mol
         factor = Hartree / (kcal/mol)
         nm = name + '_' if len(name) > 0 else ''
         interaction = factor*self.fragment_interaction_and_feedback(
-            target, 'hamiltonian')
+            target, 'hamiltonian', environment)
         self.set_fragment_quantities(nm+'contact_interactions', interaction)
 
         electrostatic = factor*self.fragment_interaction_and_feedback(
-            target, 'electrostatic')
+            target, 'electrostatic', environment)
 
         self.set_fragment_quantities(nm+'electrostatic_interactions',
                                      electrostatic)
 
         total = interaction + electrostatic
         if include_dispersion:
-            tgt, env = self.extract_target_contact_and_counter_region(name)
+            tgt, env = self.extract_target_contact_and_counter_region(
+                name, environment)
             if len(tgt) > 0 and len(env) > 0:
                 disps = self.dispersion_interactions(tgt, env,
                                                      nthreads=nthreads)
@@ -1434,11 +1443,15 @@ class BioSystem(System):
         return energy
 
     def system_target_interaction_investigation(self, target, nthreads,
+                                                environment=None,
                                                 **kwargs):
         """Identify the different interactions of the system with a target.
         Args:
             target (list): the list of the fragments defining the target.
             nthreads (int): number of threads to calculate the vdW correction.
+            environment (list): fragments which will be considered in the
+                environmental region. If absent the complementary region of
+                the target will be considered.
             **kwargs: arguments of `calculate_contact_regions`
         """
         self.calculate_contact_regions(target=target, **kwargs)

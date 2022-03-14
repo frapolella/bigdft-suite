@@ -646,6 +646,11 @@ class RemoteDataset(Dataset):
             self._issue_data_transfer()
 
         # then get the results of the indices to be fetched
+        data = []
+        for irun in fetch_indices:
+            calc = self.calculators[irun]['calc']
+            data.append(calc.fetch_result(remotely=False))
+        return data
 
 
 def submit_remote_script(dataset):
