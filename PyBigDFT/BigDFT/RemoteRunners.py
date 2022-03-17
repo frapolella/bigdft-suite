@@ -534,7 +534,7 @@ class RemoteDataset(Dataset):
                             dd, local=place == 'local')
                     # get the files that are present
                     resultfiles = calc['calc'].resultfiles
-                    print (irun,dd,calc['calc'].resultfile)
+                    # print (irun,dd,calc['calc'].resultfile)
                     results.setdefault(irun, {}).setdefault(
                         place, (dd, set([f for f in resultfiles
                                          if f in files_list[place][dd]])))
@@ -559,7 +559,6 @@ class RemoteDataset(Dataset):
         else:
             self.to_transfer = set(to_transfer)
 
-        print (results)
         # detect the presence of the result in the local directory
         ready = {irun: self.calculators[irun]['calc'].resultfile in
                  results[irun].get('remote', (None, None))[1]
@@ -568,7 +567,7 @@ class RemoteDataset(Dataset):
         return ready
 
     def _issue_data_transfer(self):
-        for (remote, local), flist in self.transfers:
+        for (remote, local), flist in self.transfers.items():
             self.url.rsync(flist, local, remote)
         self.transfers = {}
         getattr(self, 'transferred', set()).union(self.to_transfer)
@@ -641,14 +640,15 @@ class RemoteDataset(Dataset):
             self._logger.debug('indices are: '
                                f'{format_iterable(fetch_indices)}')
         self._logger.debug('retreiving results...')
-        if len([irun for irun in fetch_indices
-                if irun in self.to_transfer]) > 0:
+        if hasattr(self, 'to_transfer') and len(
+             [irun for irun in fetch_indices if irun in self.to_transfer]) > 0:
             self._issue_data_transfer()
 
         # then get the results of the indices to be fetched
         data = []
         for irun in fetch_indices:
             calc = self.calculators[irun]['calc']
+            calc.files_received(True)
             data.append(calc.fetch_result(remotely=False))
         return data
 

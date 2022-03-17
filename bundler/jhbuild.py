@@ -55,7 +55,7 @@ def addpath_override(oldfunc, *args, **kwargs):
     import os
     oldenv = os.environ.get(variable, '').split(os.pathsep)
     jhbvalues = jhb_env.get(variable, [])
-    # print oldenv, jhbvalues, variable
+    # print (oldenv, jhbvalues, variable)
     oldfunc(*args, **kwargs)
     newenv = {i: val
               for i, val in enumerate(os.environ[variable].split(os.pathsep))}
@@ -92,8 +92,8 @@ def read_environment_vars(ifile):
         else:
             continue
         val = line.split(sep)[-1].split(pathsep)
-        var = line.split(' ')[1]
-        oldenv[var] = val
+        var = line.split(' ')[1].split(sep)[0]
+        oldenv[var] = [v.rstrip('\n') for v in val if '$'+var not in v]
     return oldenv
 
 
@@ -113,6 +113,8 @@ def create_environment_script(env):
     for k, v in env.items():
         bigdft_env[k] = v + [vv for vv in oldenv.get(k, []) if vv not in v] + \
             ['$'+k]
+    for k in [var for var in oldenv if var not in bigdft_env]:
+        bigdft_env[k] = oldenv[k] + ['$'+k]
     ofile = open(filename, 'w')
     ofile.write(create_environment_vars(bigdft_env))
     ofile.close()
