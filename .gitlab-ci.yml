@@ -236,7 +236,8 @@ pybigdft-nbtests:
   artifacts:
     when: always
     paths:
-      - tmp_tests
+      - tmp_tests*
+      - tmp_tests/*
   needs: [client-build]
 
 Sphinx:
