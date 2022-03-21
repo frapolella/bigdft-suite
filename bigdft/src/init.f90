@@ -3044,7 +3044,6 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      if (in%lin%kernel_restart_mode==LIN_RESTART_COEFF .or. in%lin%calc_transfer_integrals .or. in%lin%constrained_dft) then
         read_coeffs = .true.
      end if 
-     if (in%lin%kernel_restart_mode==LIN_RESTART_KERNEL) then
      call readmywaves_linear_new(iproc,nproc,trim(in%dir_output),'minBasis',&
           input_wf_format,input_mat_format,atoms,tmb,rxyz,ref_frags,&
           in%frag,in%lin%fragment_calculation,&
