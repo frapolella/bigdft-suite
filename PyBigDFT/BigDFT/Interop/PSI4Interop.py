@@ -7,8 +7,8 @@ from BigDFT.Calculators import Runner
 from futile.Utils import write as safe_print
 
 
-def bigdft_to_psi4(sysA, sysB=None, spinA=0, multiplicityA=1, spinB=0,
-                   multiplicityB=1):
+def bigdft_to_psi4(sysA, sysB=None, chargeA=0, multiplicityA=None, chargeB=0,
+                   multiplicityB=None):
     """
     Create a PSI4 dimer molecule which can be used for SAPT.
 
@@ -17,8 +17,8 @@ def bigdft_to_psi4(sysA, sysB=None, spinA=0, multiplicityA=1, spinB=0,
     Args:
         sysA (BigDFT.Systems.System): the first molecule.
         sysB (BigDFT.Systems.System): the second molecule (optional).
-        spinA (int): the spin of the first molecule.
-        spinB (int): the spin of the second molecule.
+        chargeA (int): the charge of the first molecule.
+        chargeB (int): the charge of the second molecule.
         multiplicityA (int): the multiplicity for unpaired electrons.
         multiplicityB (int): the multiplicity for unpaired electrons.
 
@@ -37,16 +37,38 @@ def bigdft_to_psi4(sysA, sysB=None, spinA=0, multiplicityA=1, spinB=0,
         except ImportError:
             from StringIO import StringIO
 
+    # Figure out the multiplicity if not specified
+    if multiplicityA is None:
+        nel = 0
+        for frag in sysA.values():
+            nel += sum([x.atomic_number for x in frag])
+        nel += chargeA
+        if nel % 2 != 0:
+            multiplicityA = 2
+        else:
+            multiplicityA = 1
+
+        pass
+    if sysB is not None and multiplicityB is None:
+        nel = 0
+        for frag in sysB.values():
+            nel += sum([x.atomic_number for x in frag])
+        nel += chargeB
+        if nel % 2 != 0:
+            multiplicityB = 2
+        else:
+            multiplicityB = 1
+
     # Create the right string representations
     strA = StringIO()
     write_xyz(sysA, strA)
-    xyzA = str(spinA) + " " + str(multiplicityA) + "\n"
+    xyzA = str(chargeA) + " " + str(multiplicityA) + "\n"
     xyzA += "\n".join(strA.getvalue().split("\n")[2:])
 
     if sysB is not None:
         strB = StringIO()
         write_xyz(sysB, strB)
-        xyzB = str(spinB) + " " + str(multiplicityB) + "\n"
+        xyzB = str(chargeB) + " " + str(multiplicityB) + "\n"
         xyzB += "\n".join(strB.getvalue().split("\n")[2:])
 
     if sysB is None:
@@ -111,6 +133,11 @@ class PSI4Calculator(Runner):
         except KeyError:
             raise ValueError("You must specify a basis=")
 
+        chargeA = self.run_options.get("chargeA", 0)
+        chargeB = self.run_options.get("chargeB", 0)
+        multiplicityA = self.run_options.get("multiplicityA", None)
+        multiplicityB = self.run_options.get("multiplicityB", None)
+
         # Run directory
         self._ensure_run_directory()
 
@@ -135,9 +162,13 @@ class PSI4Calculator(Runner):
             sysA[keys[0]] = self.sys[keys[0]]
             sysB = System()
             sysB[keys[1]] = self.sys[keys[1]]
-            mol = bigdft_to_psi4(sysA=sysA, sysB=sysB)
+            mol = bigdft_to_psi4(sysA=sysA, sysB=sysB, 
+                                 chargeA=chargeA, chargeB=chargeB,
+                                 multiplicityA=multiplicityA,
+                                 multiplicityB=multiplicityB)
         else:
-            mol = bigdft_to_psi4(sysA=self.sys)
+            mol = bigdft_to_psi4(sysA=self.sys, chargeA=chargeA,
+                                 multiplicityA=multiplicityA)
 
         # Set extra options.
         if "psi4_options" in self.run_options:
@@ -339,23 +370,6 @@ class PSI4Logfile(dict):
 
         _check_vals()
         self["energy"][method] = vals
-
-        # Extract special recipe version
-        vals = {}
-        for line in self.log:
-            if "Total sSAPT0" in line:
-                vals["total"] = float(line.split()[2]) / 1000.0
-            if "Exchange sSAPT0" in line:
-                vals["exchange"] = float(line.split()[2]) / 1000.0
-            if "Induction sSAPT0" in line:
-                vals["induction"] = float(line.split()[2]) / 1000.0
-            if "Dispersion sSAPT0" in line:
-                vals["dispersion"] = float(line.split()[2]) / 1000.0
-            if "Electrostatics sSAPT0" in line:
-                vals["electrostatics"] = float(line.split()[2]) / 1000.0
-
-        _check_vals()
-        self["energy"]["sSAPT0"] = vals
 
 
 def _example():

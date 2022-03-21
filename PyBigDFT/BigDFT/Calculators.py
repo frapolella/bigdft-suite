@@ -43,6 +43,13 @@ import os
 from futile.Utils import write as safe_print
 import BigDFT.Logfiles as Lf
 
+import logging
+from BigDFT.LogUtils import format_iterable
+
+
+# create and link logger
+module_logger = logging.getLogger(__name__)
+
 
 class GIBinding():
     """
@@ -121,10 +128,15 @@ class Runner():
     """
 
     def __init__(self, **kwargs):
+
+        self._logger = logging.getLogger(__name__ + '.Runner')
+        self._logger.info('Runner created')
         import copy
         mro = type(self).mro()
         imro = mro.index(Runner)
         if not issubclass(object, type(self).mro()[imro + 1]):
+            self._logger.info(f'Forwarding args to parent {super()} args: '
+                              f'{format_iterable(kwargs)}')
             super().__init__(**kwargs)  # forward aspecific arguments
         self._global_options = copy.deepcopy(kwargs)
 
@@ -150,6 +162,8 @@ class Runner():
             The value of the global options labelled by ``key``
 
         """
+        self._logger.debug(f'requesting global option {key}')
+        self._logger.debug(f'{self._global_options[key]}')
         return self._global_options[key]
 
     def update_global_options(self, **kwargs):
@@ -224,10 +238,21 @@ class Runner():
         when subclassing :class:`Runner`.
 
         """
+        self._logger.info('### New Run with initial args: '
+                          f'{format_iterable(kwargs)}')
         from futile.Utils import dict_merge
         self._run_options(**kwargs)
         run_args = self.pre_processing()
+        self._logger.debug(f'initial run_args: {format_iterable(run_args)}')
+        # safe_print('\ninitial run args',run_args)
+        # required to pass arguments into aiida constructor for metadata
+        # TODO(lbeal): check that this doesn't break functionality in json/dill
+        inp = kwargs.get('arguments', None)
+        if inp is not None:
+            self.local_options.update(inp)
+        self._logger.debug('calling process_run')
         run_results = self.process_run(**run_args)
+        self._logger.debug(f'run results: {format_iterable(run_results)}')
         # safe_print('run_args',run_args,'run_results',run_results)
         dict_merge(dest=run_args, src=run_results)
         # safe_print('run_updated, again',run_args)
@@ -507,7 +532,24 @@ class SystemCalculator(Runner):
             else:
                 return Lf.Logfile(logname)
         else:
-            raise ValueError("The logfile (", logname, ") does not exist.")
+            # there can be an error file within this folder
+            # if so, print the contents of that
+            # it will be more useful than the fallback error
+            #
+            # logpath, sans any spurious '.' from ./ path entities
+            logpath = os.path.split(logname)[0].rstrip('.')
+
+            errfile_name = '_scheduler-stderr.txt'
+            errfile = logpath + errfile_name
+            if os.path.exists(errfile):
+                safe_print(f'Logfile not found.\n'
+                           f'Contents of error file {errfile_name}:')
+                with open(errfile) as o:
+                    i = 1
+                    for line in o.readlines():
+                        safe_print(f' {i}: {line}')
+                        i += 1
+            raise ValueError(f'The logfile {logname} does not exist.')
 
     def _get_command(self):
         name = self.run_options.get('name', '')
@@ -639,6 +681,61 @@ class SystemCalculator(Runner):
             if 'Additional Info' in key:
                 continue
             return key
+
+
+class DummyCalculator(Runner):
+    """!skip
+
+    False calculator for testing RemoteRunner functionality.
+
+    To be used on systems where BigDFT is either not installed, or it is
+    inconvenient to do so. Purely for development and/or testing purposes
+    """
+    import os
+    import shutil
+
+    def __init__(self,
+                 omp=os.environ.get('OMP_NUM_THREADS', '1'),
+                 mpi_run=os.environ.get('BIGDFT_MPIRUN', ''),
+                 dry_run=False, skip=False, verbose=True):
+        # Use the initialization from the Runner class (so all options inside
+        # _global_options)
+        # TODO(lbeal): separate from Runner?
+        Runner.__init__(self, omp=str(omp), mpi_run=mpi_run,
+                        dry_run=dry_run, skip=skip, verbose=verbose)
+        self.command = ('python dummy.py')
+
+    def pre_processing(self):
+        """!skip
+
+        generates run_args not needed for a dummy run
+        """
+        # anything returned from here is passed to process_run as args
+        outargs = self._global_options
+        outargs['test'] = True
+        outargs.update(self.run_options)
+        return outargs
+
+    def process_run(self, **kwargs):
+        """
+        !skip
+
+        dummy process_run function, simply have to update the 'run' flag
+        """
+        # print('process_run')
+        # print(kwargs)
+        kwargs['run'] = True
+        # again, returned object is passed to post_processing as args
+        return kwargs
+
+    def post_processing(self, **kwargs):
+        """!skip
+
+        this is what actually gets returned from Run()
+        """
+        # print('post processing')
+        # print(kwargs)
+        return kwargs
 
 
 # Test the calculators

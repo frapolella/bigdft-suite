@@ -95,6 +95,7 @@ Setting atomic-based information and other functionalities
    set_external_potential
    set_psp_directory
    set_psp_file
+   set_psp_nlcc
    load
    remove
 
@@ -735,6 +736,15 @@ def set_psp_directory(inp, directory='.'):
     for psp in file_list(directory, prefix='psppar',
                          include_directory_path=True):
         set_psp_file(inp, filename=psp)
+
+
+def set_psp_nlcc(inp):
+    """
+    Employed the built in Non Linear Core Correction (NLCC) pseudopotentials.
+    """
+    from os.path import join, abspath, dirname
+    path = abspath(join(dirname(__file__), "Database", "psppar", "SS"))
+    set_psp_directory(inp, path)
 
 
 def load(inp, profile='', profiles=[]):

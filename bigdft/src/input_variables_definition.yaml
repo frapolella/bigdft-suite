@@ -1331,6 +1331,12 @@
      CONDITION:
        MASTER_KEY: method
        WHEN: [sw]
+   sirius_config:
+     COMMENT: Dictionary to pass as sirius configuration (file path or full json dict wrapped in a string)
+     default: '{\"parameters\": {\"electronic_structure_method\": \"full_potential_lapwlo\"}}'
+     CONDITION:
+       MASTER_KEY: method
+       WHEN: [sirius]
 
 #Performance parameters
  perf:

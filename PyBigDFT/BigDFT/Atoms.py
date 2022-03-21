@@ -319,6 +319,13 @@ class Atom(MutableMapping):
 
     @property
     def sym(self):
+        """
+        Return the symbol for this atom
+
+        Returns:
+            (str):
+                the symbol for this atom
+        """
         sym = _GetSymbol(self.store)
         if sym == 'r':
             sym = self.store['sym']
@@ -340,7 +347,7 @@ class Atom(MutableMapping):
 
         Args:
           units (str): the units to return the position in. Default is bohr.
-          cell (list): the vectors of the unit cell (3x3). If passed, the
+          cell (BigDFT.UnitsCell.UnitCell): the unit cell. If passed, the
             minimum image convention is enforced.
 
         Returns:
@@ -348,24 +355,44 @@ class Atom(MutableMapping):
         """
         from numpy import array
 
+        list_pos = ['r_0', 'r_1', 'r_2']
+
         # Grab the position from the store
         if 'r' in self.store:
             pos = self.store['r']
-        elif all([c in self.store for c in ['r_0', 'r_1', 'r_2']]):
-            pass
+        elif all([c in self.store for c in list_pos]):
+            pos = [self.store[c] for c in list_pos]
         else:
             pos = self.store[self.sym]
         pos = array([float(x) for x in pos])
 
-        # Make sure the units are correct
-        if IsAngstroem(self):
+        # Early exit if both desired and base units are reduced.
+        if IsReduced(self) and IsReduced(units):
+            return [float(x) for x in pos]
+
+        # Reduced units requires a unit cell.
+        if IsReduced(self) and cell is None:
+            raise ValueError("Reduced units require a unit cell")
+
+        # Convert the position to bohr.
+        if IsReduced(self):
+            pos = cell.to_cartesian(pos)
+        elif IsAngstroem(self):
             pos /= AU_to_A
-        if IsAngstroem(units):
-            pos *= AU_to_A
+        elif not IsBohr(self):
+            raise ValueError("Invalid unit stored in atom")
 
         # Enforce minimum image convention
         if cell is not None:
-            pos = cell.minimum_image(pos, units)
+            pos = array(cell.minimum_image(pos, "bohr"))
+
+        # Convert the position from bohr to the target units.
+        if IsReduced(units):
+            pos = cell.to_reduced(pos)
+        elif IsAngstroem(units):
+            pos *= AU_to_A
+        elif not IsBohr(units):
+            raise ValueError("Invalid Unit: " + units)
 
         return [float(x) for x in pos]
 
@@ -383,8 +410,10 @@ class Atom(MutableMapping):
         pos = array(new_pos)
         if IsAngstroem(units):
             pos /= AU_to_A
-        if IsAngstroem(self):
+        elif IsAngstroem(self):
             pos *= AU_to_A
+        elif not IsBohr(self):
+            raise ValueError("Invalid unit stored in atom")
         pos = [x for x in pos]
 
         # Insert
@@ -465,12 +494,12 @@ def _GetSymbol(atom):
     raise ValueError
 
 
-def IsAngstroem(units):
+def IsReduced(units):
     """
-    Checks if a string or atom has angstroem as its units.
+    Checks if a string or atom has reduced as its units.
 
     Args:
-      units: either a string, or a (BigDFT.Atoms.Atom).
+      units: either a string or a (BigDFT.Atoms.Atom)
     """
     if hasattr(units, 'store'):
         check = units.store.get("units")
@@ -478,7 +507,39 @@ def IsAngstroem(units):
             return False
     else:
         check = units
-    return check == "angstroem" or check == "angstroemd0"
+    return check == "reduced"
+
+
+def IsAngstroem(units):
+    """
+    Checks if a string or atom has angstroem as its units.
+
+    Args:
+      units: either a string or a (BigDFT.Atoms.Atom).
+    """
+    if hasattr(units, 'store'):
+        check = units.store.get("units")
+        if not check:
+            return False
+    else:
+        check = units
+    return check in ["angstroem", "angstroemd0", "atomic", "atomicd0"]
+
+
+def IsBohr(units):
+    """
+    Checks if a string or atom has bohr as its units.
+
+    Args:
+      units: either a string or a (BigDFT.Atoms.Atom).
+    """
+    if hasattr(units, 'store'):
+        check = units.store.get("units")
+        if not check:
+            return False
+    else:
+        check = units
+    return check in ["bohr", "bohrd0"]
 
 
 def _example():

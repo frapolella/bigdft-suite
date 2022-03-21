@@ -15,12 +15,12 @@ libbigpoly_a_SOURCES = $(mod_src)
 
 # Module files.
 if CAPITALIZE
-modules = BIGPOLY.@MODULE_EXT \
-          BIGPOLY_IO.@MODULE_EXT \
-          BIGPOLY_SOLVERS.@MODULE_EXT
+modules = BIGPOLY.@MODULE_EXT@ \
+          BIGPOLY_IO.@MODULE_EXT@ \
+          BIGPOLY_SOLVERS.@MODULE_EXT@
 else
 modules = bigpoly.@MODULE_EXT@ \
-		  bigpoly_io.@MODULE_EXT@ \
+	  bigpoly_io.@MODULE_EXT@ \
           bigpoly_solvers.@MODULE_EXT@
 endif
 

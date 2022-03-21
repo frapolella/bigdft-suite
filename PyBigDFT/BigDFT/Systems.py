@@ -55,12 +55,15 @@ class System(MutableMapping):
 
         other (System): the fragment to compare with
         """
-        ok = True
-        for fr1 in self:
-            ok = ok and self[fr1] == other[fr1]
-            if not ok:
-                break
-        return ok
+        try:
+            if set(list(self)) != set(list(other)):
+                return False
+            for fragid in self:
+                if self[fragid] != other[fragid]:
+                    return False
+        except TypeError:
+            return False
+        return True
 
     @property
     def centroid(self):
@@ -210,21 +213,27 @@ class System(MutableMapping):
         :class:`~BigDFT.Calculators.SystemCalculator` class instance.
 
         Args:
-           units (str): The units of the file. May be "angstroem" or "bohr".
+           units (str): The units of the file.
         """
+        from BigDFT.Atoms import IsReduced
         pos = []
         for fragid, frag in self.items():
             for at in frag:
-                atdict = {at.sym: at.get_position(units)}
+                atdict = {at.sym: at.get_position(units, self.cell)}
                 atdict["frag"] = list(GetFragTuple(fragid))
                 if frag.frozen:
                     atdict["Frozen"] = frag.frozen
                 pos.append(atdict)
 
         result = {}
-        result["units"] = units
         result["positions"] = pos
-        result["cell"] = self.cell.get_posinp(units)
+        if IsReduced(units):
+            result["units"] = "angstroem"
+            result["cell"] = self.cell.get_posinp("angstroem")
+            result["properties"] = {"reduced": "yes"}
+        else:
+            result["units"] = units
+            result["cell"] = self.cell.get_posinp(units)
 
         return result
 
@@ -443,7 +452,7 @@ class System(MutableMapping):
                 if idx >= 0:
                     at.set_force(list(forces[idx].values())[0])
 
-    def compute_matching(self, atlist, shift=None, check_matching=True):
+    def compute_matching(self, atlist, check_matching=True):
         """
         Frequently we are passed a list of atom like objects from which we
         need to extract data and assign it to a system. However, a system
@@ -453,8 +462,6 @@ class System(MutableMapping):
 
         Args:
           atlist (list): a list of atom like objects.
-          shift (list): if the positions in atlist are shifted by some constant
-            vector you can specify that here.
           check_matching (bool): if set to True, this will raise an error
             if we can't match all of the atoms in the system.
 
@@ -467,10 +474,28 @@ class System(MutableMapping):
         from scipy.spatial import KDTree
 
         # Convert everything to pure positions to avoid overhead.
-        poslist = [array(Atom(x).get_position("bohr", cell=self.cell))
-                   for x in atlist]
-        if shift is not None:
-            poslist = [x - array(shift) for x in poslist]
+        lookup = []
+        poslist = []
+        for i, x in enumerate(atlist):
+            lookup.append(i)
+            pos = array(Atom(x).get_position("bohr", cell=self.cell))
+            poslist.append(pos)
+            if self.cell[0, 0] != float("inf"):
+                poslist.append([pos[0] + self.cell[0, 0], pos[1], pos[2]])
+                lookup.append(i)
+                poslist.append([pos[0] - self.cell[0, 0], pos[1], pos[2]])
+                lookup.append(i)
+            if self.cell[1, 1] != float("inf"):
+                poslist.append([pos[0], pos[1] + self.cell[1, 1], pos[2]])
+                lookup.append(i)
+                poslist.append([pos[0], pos[1] - self.cell[1, 1], pos[2]])
+                lookup.append(i)
+            if self.cell[2, 2] != float("inf"):
+                poslist.append([pos[0], pos[1], pos[2] + self.cell[2, 2]])
+                lookup.append(i)
+                poslist.append([pos[0], pos[1], pos[2] - self.cell[2, 2]])
+                lookup.append(i)
+
         tree = KDTree(poslist)
 
         # Seach for the mapping values
@@ -482,7 +507,7 @@ class System(MutableMapping):
                 ndist, nearest = tree.query(atpos)
                 if check_matching and ndist > 0.01:
                     raise ValueError("Unable to match atom" + str(dict(at)))
-                mapping[fragid].append(nearest)
+                mapping[fragid].append(lookup[nearest])
 
         return mapping
 
@@ -545,7 +570,10 @@ class System(MutableMapping):
         for key in log.log:
             if "psppar" not in key:
                 continue
-            electrons[key.split(".")[1]] = log.log[key]['No. of Electrons']
+            try:
+                electrons[key.split(".")[1]] = log.log[key]['No. of Electrons']
+            except TypeError:  # unused pseudopotentials still written
+                pass
 
         for frag in self.values():
             for at in frag:
@@ -620,6 +648,34 @@ class System(MutableMapping):
                 at2 = Atom(posinp["positions"][i], units=units)
                 at.set_position(at2.get_position())
                 i += 1
+
+
+def lineup_system(sys):
+    """
+    Align the principal axis of inertia of a system along the
+    coordinate axis. Also shift the system such as its centroid is zero.
+
+    Args:
+      (BigDFT.Systems.System): the system to transform.
+
+    Returns:
+      (BigDFT.Systems.System): the transformed system.
+    """
+    from BigDFT.Fragments import lineup_fragment, RotoTranslation
+    from copy import deepcopy
+
+    # Lineup the whole system as if it were one big fragment.
+    frag = sum(sys.values())
+    new_frag = lineup_fragment(frag)
+
+    # Extract the rototranslation.
+    rt = RotoTranslation(frag, new_frag)
+
+    # Apply it to each item in the system.
+    new_sys = deepcopy(sys)
+    for fragid, frag in sys.items():
+        new_sys[fragid] = rt.dot(frag)
+    return new_sys
 
 
 class Lattice():
@@ -961,8 +1017,8 @@ def system_from_log(log, fragmentation=None):
     variable.
 
     Args:
-       log (Logfile): the logfile of the QM run. In general must have been done
-           with Linear Scaling formalism.
+       log (Logfile): the logfile of the QM run. In general the execution
+           should be performed with Linear Scaling formalism.
        fragmentation (str): the scheme to be used for the fragmentation in the
            case if not provided internally by the logfile.
            The possible values are ``atomic`` and ``full``, in which case the
@@ -1030,6 +1086,7 @@ def system_from_df(df):
     from BigDFT.Atoms import Atom
     dft = df.transpose()
     sys = System()
+    sys._df = df
     for at in dft:
         atdict = dft[at].to_dict()
         frag = atdict.pop('frag')

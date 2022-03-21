@@ -270,6 +270,7 @@ module module_input_keys
      integer ::  nsteps
      character(len=100) :: extraOrbital
      character(len=max_field_length) :: nab_options
+     character(len=max_field_length) :: sirius_config
      character(len=1000) :: xabs_res_prefix
 
      !> Frequencies calculations (finite difference)
@@ -657,7 +658,7 @@ contains
     real(gp) :: qelec_up, qelec_down
     character(len = max_field_length) :: msg,filename,run_id,input_id,posinp_id,outdir
     !  type(f_dict) :: dict
-    type(dictionary), pointer :: dict_minimal, var, lvl, types, iter
+    type(dictionary), pointer :: dict_minimal, var, lvl, types, iter, tmp
 
     integer, parameter :: pawlcutd = 10, pawlmix = 10, pawnphi = 13, pawntheta = 12, pawxcdev = 1
     integer, parameter :: usepotzero = 0
@@ -920,14 +921,15 @@ contains
     ! Check whether the multipole centers shall be determined automatically (i.e. taking the atoms)
     ! or whether they are provided manually.
     in%mp_centers_auto = .true.
-    if (CENTERS_AUTO .in. dict//LIN_GENERAL//MULTIPOLE_CENTERS) then
+    tmp => dict//LIN_GENERAL//MULTIPOLE_CENTERS 
+    if (CENTERS_AUTO .in. tmp) then
         in%mp_centers_auto = dict//LIN_GENERAL//MULTIPOLE_CENTERS//CENTERS_AUTO
     end if
     if (in%mp_centers_auto) then
         nullify(in%mp_centers)
     else
         ! Specify the centers manually
-        if (.not. ('positions' .in. dict//LIN_GENERAL//MULTIPOLE_CENTERS)) then
+        if (.not. ('positions' .in. tmp)) then
             call f_err_throw('No multipole centers are provided')
         end if
         n = dict_len(dict//LIN_GENERAL//MULTIPOLE_CENTERS//'positions')
@@ -1718,6 +1720,9 @@ contains
        case(SECTIONS)
        case(SECTION_BUFFER)
        case(SECTION_PASSIVATION)
+       case(SIRIUS_CONFIG)
+          in%sirius_config=val
+          print *, in%sirius_config
        case DEFAULT
           if (bigdft_mpi%iproc==0) &
                call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
@@ -2540,6 +2545,7 @@ contains
     nullify(in%PS_dict_seq)
     nullify(in%chess_dict)
     nullify(in%at_gamma)
+    call f_zero(in%sirius_config)
     call f_zero(in%calculate_strten)
     call f_zero(in%calculate_magnetic_torque)
     call f_zero(in%do_spin_dynamics)

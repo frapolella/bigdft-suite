@@ -22,7 +22,6 @@
 !> Basic routines for using bigpoly.
 module bigpoly
   use futile
-  use processgridmodule, only : constructprocessgrid, destructprocessgrid
   use sparsematrix_timing
   implicit none
   private

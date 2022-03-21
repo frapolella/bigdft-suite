@@ -22,21 +22,71 @@
 !> Basic routines for i/o based on ntpoly.
 module bigpoly_io
   use futile
+  use dmatrixmodule, only : matrix_ldr, constructmatrixdfroms, destructmatrix
   use processgridmodule, only : constructprocessgrid, destructprocessgrid
-  use psmatrixmodule, only : matrix_ps, writematrixtomatrixmarket, &
-     writematrixtobinary, destructmatrix
+  use psmatrixmodule, only : matrix_ps, constructmatrixfrommatrixmarket, &
+     constructmatrixfrombinary, gathermatrixtoprocess, &
+     writematrixtomatrixmarket, writematrixtobinary, destructmatrix
+  use smatrixmodule, only : matrix_lsr, destructmatrix
   use sparsematrix_base, only : sparse_matrix, matrices
   implicit none
   private
 
   !> Public routines
-  public :: bigpoly_write_matrix_mtx
-  public :: bigpoly_write_matrix_binary
+  public :: bigpoly_read_to_dense
+  public :: bigpoly_write_matrix
 
   contains
 
+    !> Read a matrix to a dense local array.
+    subroutine bigpoly_read_to_dense(dense, filename, comm, binary)
+      !> The dense matrix (preallocated)
+      real(8), dimension(:,:) :: dense
+      !> The name of the file to read from.
+      character(len=*), intent(in) :: filename
+      !> The communicator to distribute along.
+      integer, intent(in) :: comm
+      !> True if it's a binary matrix.
+      logical, intent(in) :: binary
+      ! Local variables
+      type(matrix_ps) :: ntinmat
+      type(matrix_lsr) :: local_sparse
+      type(matrix_ldr) :: local_dense
+
+      ! Create the process grid
+      call constructprocessgrid(comm)
+
+      ! Read NTPoly
+      if (binary) then
+         call constructmatrixfrombinary(ntinmat, filename)
+      else
+         call constructmatrixfrommatrixmarket(ntinmat, filename)
+      end if
+
+      ! Check that the sizes match.
+      if (size(dense, 1) /= ntinmat%actual_matrix_dimension .or. &
+          size(dense, 2) /= ntinmat%actual_matrix_dimension) then
+         call f_err_throw('Saved file has the wrong dimension.')
+      end if
+
+
+      ! Convert to a dense local matrix
+      call gathermatrixtoprocess(ntinmat, local_sparse)
+      call constructmatrixdfroms(local_sparse, local_dense)
+
+      ! Extract
+      dense = local_dense%data
+
+      ! Cleanup
+      call destructmatrix(ntinmat)
+      call destructmatrix(local_sparse)
+      call destructmatrix(local_dense)
+
+      call destructprocessgrid()
+    end subroutine bigpoly_read_to_dense
+
     !> Write a matrix to matrix market.
-    subroutine bigpoly_write_matrix_mtx(inmat, inval, filename, comm)
+    subroutine bigpoly_write_matrix(inmat, inval, filename, comm, binary)
       !> Input CheSS sparse matrix type
       type(sparse_matrix), intent(in):: inmat
       !> Input CheSS matrix of data.
@@ -45,6 +95,8 @@ module bigpoly_io
       character(len=*), intent(in) :: filename
       !> The communicator to distribute along.
       integer, intent(in) :: comm
+      !> True if it's a binary matrix.
+      logical, intent(in) :: binary
       ! Local variables
       type(matrix_ps) :: ntinmat
 
@@ -57,44 +109,17 @@ module bigpoly_io
       call chess_to_ntpoly(inmat, inval, ntinmat)
 
       ! Write
-      call writematrixtomatrixmarket(ntinmat, filename)
+      if (binary) then
+         call writematrixtobinary(ntinmat, filename)
+      else
+         call writematrixtomatrixmarket(ntinmat, filename)
+      end if
 
       ! Cleanup
       call destructmatrix(ntinmat)
       call destructprocessgrid()
 
       call f_release_routine()
-    end subroutine bigpoly_write_matrix_mtx
-
-    !> Write a matrix to binary.
-    subroutine bigpoly_write_matrix_binary(inmat, inval, filename, comm)
-      !> Input CheSS sparse matrix type
-      type(sparse_matrix), intent(in):: inmat
-      !> Input CheSS matrix of data.
-      type(matrices), intent(in) :: inval
-      !> The name of the file to write to.
-      character(len=*), intent(in) :: filename
-      !> The communicator to distribute along.
-      integer, intent(in) :: comm
-      ! Local variables
-      type(matrix_ps) :: ntinmat
-
-      call f_routine(id='write_matrix_mtx')
-
-      ! Create the process grid
-      call constructprocessgrid(comm)
-
-      ! Conversion of input matrix.
-      call chess_to_ntpoly(inmat, inval, ntinmat)
-
-      ! Write
-      call writematrixtobinary(ntinmat, filename)
-
-      ! Cleanup
-      call destructmatrix(ntinmat)
-      call destructprocessgrid()
-
-      call f_release_routine()
-    end subroutine bigpoly_write_matrix_binary
+    end subroutine bigpoly_write_matrix
 
 end module bigpoly_io

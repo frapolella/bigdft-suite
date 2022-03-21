@@ -24,7 +24,7 @@ def fetch_inventory(uri):
     return intersphinx.fetch_inventory(MockApp(), '', uri)
 
 
-def project_builder(project,builddir=None,docdir='source',sourcepath='.'):
+def project_builder(project,builddir=None,docdir='source',sourcepath='.', extraargs=''):
     """
     Build the project indicated by the input.
     A temporary directory is created next to the source directory
@@ -36,8 +36,11 @@ def project_builder(project,builddir=None,docdir='source',sourcepath='.'):
     source=p.join(projpath,docdir)
     tmp=p.join(projpath,'tmp')
     build=p.join(projpath,'build') if builddir is None else customized_builddir(project,builddir)
-    print('Creating builder for package: ',project)
-    # Instantiate multi builder. The last two params are optional.
+    # Instantiate multi builder. The last three params are optional.
+    # extend args with extraargs
+    args = ["-M", "html"] + ['-' + a.strip() for a in extraargs.split('-') if a != '']
+    args.extend(["-c", source])
+    print('Creating builder for package: ',project,'with args', args)
     return SphinxMultiBuilder(# input directories
         [source],
         # Temp directory where symlinks are placed.
@@ -46,7 +49,7 @@ def project_builder(project,builddir=None,docdir='source',sourcepath='.'):
         build,
         # Sphinx arguments, this doesn't include the in-
         # and output directory and filenames argments.
-        ["-M", "html", "-c", source],
+        args,
         # Specific files to build(optional).
         #["index.rst"],
         # Callback that will be called when symlinking

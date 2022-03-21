@@ -810,6 +810,8 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
 
   if (nit_lowaccuracy+nit_highaccuracy>0) call deallocate_work_arrays()
 
+  call timing(bigdft_mpi%mpi_comm,'WFN_OPT','PR')
+  call timing(bigdft_mpi%mpi_comm,'LAST','PR')
 
   if (input%wf_extent_analysis) then
       ioffset_isf = f_malloc((/3,tmb%orbs%norbp/),id='ioffset_isf')
@@ -1556,8 +1558,6 @@ end if
 
   call deallocate_local_arrays()
   call f_release_routine()
-
-  call timing(bigdft_mpi%mpi_comm,'WFN_OPT','PR')
 
   contains
 

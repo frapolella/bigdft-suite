@@ -116,7 +116,7 @@ module_cmakeargs['rdkit'] = "-DCMAKE_INSTALL_PREFIX=%(prefix)s -DBoost_IOSTREAMS
 module_autogenargs['etsf_io'] = "--with-moduledir=%(prefix)s/include " % {"prefix": prefix}
 module_extra_env['simtk'] = {"OPENMM_INCLUDE_PATH": "%(prefix)s/include" % {"prefix": prefix},
                              "OPENMM_LIB_PATH": "%(prefix)s/lib" % {"prefix": prefix} }
-autogen_packages=['libyaml','GaIn','libxc','chess','bigdft','libABINIT','futile','psolver','spred']
+autogen_packages=['libyaml','GaIn','libxc','chess','bigdft','libABINIT','futile','psolver','spred','atlab']
 
 if basic_configuration() is not None:
     for pkg in autogen_packages:

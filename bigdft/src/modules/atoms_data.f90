@@ -1417,7 +1417,8 @@ contains
        ! Default, store nothing
     end select Units
     if (ASTRUCT_PROPERTIES .in. dict) then
-       if (ASTRUCT_REDUCED .in. dict // ASTRUCT_PROPERTIES) &
+            tmp => dict // ASTRUCT_PROPERTIES
+       if (ASTRUCT_REDUCED .in. tmp) &
             & call dict_remove(dict // ASTRUCT_PROPERTIES, ASTRUCT_REDUCED)
     end if
     if (associated(astruct%properties)) then
@@ -1915,7 +1916,6 @@ contains
   subroutine astruct_set_from_dict(dict, astruct, comment)
     use module_base, only: bigdft_mpi
     use module_defs, only: gp,  UNINITIALIZED
-    use numerics, only: Bohr_Ang
     use dynamic_memory
     use dictionaries
     use yaml_output, only: yaml_warning
@@ -1930,95 +1930,44 @@ contains
     character(len = 1024), intent(out), optional :: comment !< Extra comment retrieved from the file if present
     !local variables
     character(len=*), parameter :: subname='astruct_set_from_dict'
-      logical :: reduced
+    logical :: reduced
     type(dictionary), pointer :: pos, at, types
     character(len = max_field_length) :: str
-    integer :: iat, ityp, units, igspin, igchrg, ntyp
+    integer :: iat, ityp, igspin, igchrg, ntyp
+    real(gp), dimension(3) :: offset
 
     call f_routine(id='astruct_set_from_dict')
 
     call nullify_atomic_structure(astruct)
-    astruct%nat = -1
+
     if (present(comment)) write(comment, "(A)") " "
-      reduced=.false.
-      if (ASTRUCT_PROPERTIES .in. dict) then
-         pos => dict // ASTRUCT_PROPERTIES
-         if (("info" .in. pos) .and. present(comment)) comment = pos // "info"
-         if ("format" .in. pos) then
-            astruct%inputfile_format = pos // "format"
-       else
-            if (bigdft_mpi%iproc==0) &
-                 call yaml_warning('Format not specified in the posinp dictionary, assuming yaml')
-            astruct%inputfile_format='yaml'
-       end if
-         if ("source" .in. pos) astruct%source = pos // "source"
-         call dict_copy(astruct%properties, pos)
-         reduced = pos .get. ASTRUCT_REDUCED
-      else
-         if (bigdft_mpi%iproc==0) &
-              call yaml_warning('Format not specified in the posinp dictionary, assuming yaml')
-         astruct%inputfile_format='yaml'
+
+    reduced=.false.
+    if (ASTRUCT_PROPERTIES .in. dict) then
+       pos => dict // ASTRUCT_PROPERTIES
+       if (("info" .in. pos) .and. present(comment)) comment = pos // "info"
+       if ("format" .in. pos) astruct%inputfile_format = pos // "format"
+       if ("source" .in. pos) astruct%source = pos // "source"
+       call dict_copy(astruct%properties, pos)
+       reduced = pos .get. ASTRUCT_REDUCED
+    end if
+    if (len(astruct%inputfile_format) == 0) then
+       if (bigdft_mpi%iproc==0) &
+            call yaml_warning('Format not specified in the posinp dictionary, assuming yaml')
+       astruct%inputfile_format='yaml'
     end if
 
-      call domain_set_from_dict(dict,astruct%dom)
+    call domain_set_from_dict(dict,astruct%dom)
 
-      ! Temporary assignation before removal - WARNING, reduced coordinates have to be still defined
-      units = astruct%dom%units
-      if (reduced) units=2 !LG: oh my god an explicit number here...
-      astruct%cell_dim=astruct%dom%acell   ! to be checked
-      astruct%geocode=domain_geocode(astruct%dom)
-      astruct%units=dict_get(dict,ASTRUCT_UNITS,default='bohr')
-
-      !units = 0
-      !write(astruct%units, "(A)") "bohr"
-      !if (has_key(dict, ASTRUCT_UNITS)) astruct%units = dict // ASTRUCT_UNITS
-!!$      select case(trim(astruct%units))
-!!$      case('atomic','atomicd0','bohr','bohrd0')
-!!$         units = 0
-!!$      case('angstroem','angstroemd0')
-!!$         units = 1
-!!$      case('reduced')
-!!$         units = 2 !LG: it comes from here...
-!!$         call f_err_throw('Error, reduced units convention has changed, it should be indicated in '//&
-!!$              ASTRUCT_PROPERTIES//' now',&
-!!$              err_name='BIGDFT_RUNTIME_ERROR')
-!!$      end select
-
-!!$      ! The cell
-!!$      astruct%cell_dim = 0.0_gp
-!!$      if (.not. has_key(dict, ASTRUCT_CELL)) then
-!!$         astruct%geocode = 'F'
-!!$      else
-!!$         astruct%geocode = 'P'
-!!$         ! z
-!!$         astruct%cell_dim(3) = dict // ASTRUCT_CELL // 2
-!!$         ! y
-!!$         str = dict // ASTRUCT_CELL // 1
-!!$         if (trim(str) == ".inf") then
-!!$            astruct%geocode = 'S'
-!!$         else
-!!$            astruct%cell_dim(2) = dict // ASTRUCT_CELL // 1
-!!$         end if
-!!$         ! x
-!!$         str = dict // ASTRUCT_CELL // 0
-!!$         if (trim(str) == ".inf") then
-!!$            astruct%geocode = 'W'
-!!$         else
-!!$            astruct%cell_dim(1) = dict // ASTRUCT_CELL // 0
-!!$         end if
-!!$      end if
-
-      if (astruct%dom%units == ANGSTROEM_UNITS) then
-         astruct%cell_dim = astruct%cell_dim / Bohr_Ang
-         astruct%dom%acell = astruct%dom%acell / Bohr_Ang
-         astruct%dom%abc = astruct%dom%abc / Bohr_Ang
-      end if
+    ! Temporary assignation before removal
+    astruct%cell_dim=astruct%dom%acell   ! to be checked
+    astruct%geocode=domain_geocode(astruct%dom)
+    astruct%units=dict_get(dict,ASTRUCT_UNITS,default='bohr')
 
     ! The types
     call astruct_dict_get_types(dict, types)
     ntyp = max(dict_size(types),0) !if types is nullified ntyp=-1
     call astruct_set_n_types(astruct, ntyp)
-    ! astruct%atomnames = dict_keys(types)
     ityp = 1
     at => dict_iter(types)
     do while (associated(at))
@@ -2027,6 +1976,10 @@ contains
        at => dict_next(at)
     end do
     ! The atoms
+    if (ASTRUCT_OFFSET .in. dict) then
+       astruct%shift = dict // ASTRUCT_OFFSET
+       call to_unit(astruct%shift, domain_user_units(astruct%dom), ATOMIC_UNITS)
+    end if
     if (ASTRUCT_POSITIONS .in. dict) then
        pos => dict // ASTRUCT_POSITIONS
        call astruct_set_n_atoms(astruct, dict_len(pos))
@@ -2040,38 +1993,23 @@ contains
                & ixyz_add = astruct%ixyz_int(1,iat), rxyz_int_add = astruct%rxyz_int(1,iat))
           astruct%iatype(iat) = types // str
           astruct%input_polarization(iat) = 1000 * igchrg + sign(1, igchrg) * 100 + igspin
-
-          if (units == 1) then
-             astruct%rxyz(1,iat) = astruct%rxyz(1,iat) / Bohr_Ang
-             astruct%rxyz(2,iat) = astruct%rxyz(2,iat) / Bohr_Ang
-             astruct%rxyz(3,iat) = astruct%rxyz(3,iat) / Bohr_Ang
-          endif
-          if (units == 2) then !add treatment for reduced coordinates
-             if (astruct%cell_dim(1) > 0.) astruct%rxyz(1,iat)=&
-                  modulo(astruct%rxyz(1,iat),1.0_gp) * astruct%cell_dim(1)
-             if (astruct%cell_dim(2) > 0.) astruct%rxyz(2,iat)=&
-                  modulo(astruct%rxyz(2,iat),1.0_gp) * astruct%cell_dim(2)
-             if (astruct%cell_dim(3) > 0.) astruct%rxyz(3,iat)=&
-                  modulo(astruct%rxyz(3,iat),1.0_gp) * astruct%cell_dim(3)
-          !else if (astruct%geocode == 'P') then
-          else if (domain_geocode(astruct%dom) == 'P') then
-             astruct%rxyz(1,iat)=modulo(astruct%rxyz(1,iat),astruct%cell_dim(1))
-             astruct%rxyz(2,iat)=modulo(astruct%rxyz(2,iat),astruct%cell_dim(2))
-             astruct%rxyz(3,iat)=modulo(astruct%rxyz(3,iat),astruct%cell_dim(3))
-          else if (domain_geocode(astruct%dom) == 'S') then
-             astruct%rxyz(1,iat)=modulo(astruct%rxyz(1,iat),astruct%cell_dim(1))
-             astruct%rxyz(3,iat)=modulo(astruct%rxyz(3,iat),astruct%cell_dim(3))
-          else if (domain_geocode(astruct%dom) == 'W') then
-             astruct%rxyz(3,iat)=modulo(astruct%rxyz(3,iat),astruct%cell_dim(3))
+          if (reduced) then
+             where (astruct%dom%acell > 0.)
+                astruct%rxyz(:, iat) = astruct%rxyz(:, iat) * astruct%dom%acell
+             end where
+          else
+             call to_unit(astruct%rxyz(:, iat), domain_user_units(astruct%dom), ATOMIC_UNITS)
           end if
+          astruct%rxyz(:, iat) = astruct%rxyz(:, iat) + astruct%shift
 
-          ! Copy attributes, except the coordinates.
+          ! Copy node attributes, except the coordinates.
           call dict_copy(astruct%attributes(iat)%d, at)
           call dict_remove(astruct%attributes(iat)%d, &
                & trim(astruct%atomnames(astruct%iatype(iat))))
 
           at => dict_next(at)
        end do
+       call domain_fold_into(astruct%dom, astruct%rxyz)
     else
        call astruct_set_n_atoms(astruct,0)
     end if

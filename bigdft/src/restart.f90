@@ -2301,15 +2301,16 @@ END SUBROUTINE tmb_overlap_onsite
 
 !> Reads wavefunction from file and transforms it properly if hgrid or size of simulation cell
 !! have changed
-subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb,rxyz,&
-       ref_frags,input_frag,frag_calc,read_kernel,read_coeffs,max_nbasis_env,frag_env_mapping,orblist)
+subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
+       imatformat,at,tmb,rxyz,ref_frags,input_frag,frag_calc,read_kernel,read_coeffs,&
+       max_nbasis_env,frag_env_mapping,orblist)
   use module_base
   use module_types
   use yaml_output
   use module_fragments
   !use internal_io
   use module_interfaces, only: open_filename_of_iorb, reformat_supportfunctions, plot_wf
-  use io, only: read_coeff_minbasis, io_read_descr_linear, read_psig, io_error, read_dense_matrix_local
+  use io, only: read_coeff_minbasis, io_read_descr_linear, read_psig, io_error, read_matrix_local
   use locreg_operations, only: lpsi_to_global2
   use public_enums
   use rototranslations
@@ -2318,7 +2319,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb
   use at_domain, only: domain,change_domain_BC,domain_geocode
   implicit none
   integer, intent(in) :: iproc, nproc
-  integer, intent(in) :: iformat
+  integer, intent(in) :: iformat, imatformat
   type(atoms_data), intent(in) :: at
   type(DFT_wavefunction), intent(inout) :: tmb
   real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
@@ -2939,25 +2940,24 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb
 
      ! read coeffs/kernel
      if (read_kernel) then
-        full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//'density_kernel.bin'
+        full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//'density_kernel'
         !should fragments have some knowledge of spin?
         !assume kernel is in binary if tmbs are...
         binary=(iformat == WF_FORMAT_BINARY)
-        !!call read_dense_matrix_local(full_filename, binary, tmb%orbs%nspinor, ref_frags(ifrag_ref)%fbasis%forbs%norb, &
-        !!     ref_frags(ifrag_ref)%kernel, ref_frags(ifrag_ref)%astruct_frg%nat)
-        call read_dense_matrix_local(full_filename, binary, ref_frags(ifrag_ref)%fbasis%forbs%nspin, &
-             ref_frags(ifrag_ref)%fbasis%forbs%norbu, ref_frags(ifrag_ref)%kernel)
+        call read_matrix_local(full_filename, imatformat, &
+             ref_frags(ifrag_ref)%fbasis%forbs%nspin, &
+             ref_frags(ifrag_ref)%fbasis%forbs%norbu, &
+             ref_frags(ifrag_ref)%kernel, bigdft_mpi%mpi_comm)
 
 
         if (ref_frags(ifrag_ref)%nbasis_env/=0) then
-           full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//'density_kernel_env.bin'
+           full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//'density_kernel_env'
            !should fragments have some knowledge of spin?
            !assume kernel is in binary if tmbs are...
            binary=(iformat == WF_FORMAT_BINARY)
-           !!call read_dense_matrix_local(full_filename, binary, tmb%orbs%nspinor, ref_frags(ifrag_ref)%nbasis_env, &
-           !!     ref_frags(ifrag_ref)%kernel_env, ref_frags(ifrag_ref)%astruct_env%nat)
-           call read_dense_matrix_local(full_filename, binary, tmb%orbs%nspinor, ref_frags(ifrag_ref)%nbasis_env, &
-                ref_frags(ifrag_ref)%kernel_env)
+           call read_matrix_local(full_filename, imatformat, &
+                tmb%orbs%nspinor, ref_frags(ifrag_ref)%nbasis_env, &
+                ref_frags(ifrag_ref)%kernel_env, bigdft_mpi%mpi_comm)
         end if
 
         !!if (iproc==0) then

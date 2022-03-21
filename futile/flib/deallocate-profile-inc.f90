@@ -7,8 +7,9 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 
-
- !local variables
+  logical, intent(in), optional :: cptr
+  !local variables
+  logical :: c_free
   integer :: ierror
   ! logical :: use_global
   integer(kind=8) :: ilsize

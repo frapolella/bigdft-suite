@@ -44,9 +44,9 @@ END SUBROUTINE center_of_charge
 !> Calculate the coupling matrix needed for Casida's TDDFT approach
 subroutine calculate_coupling_matrix(iproc,nproc,dir_output,boxit,tddft_approach,nspin,ndimp,orbsocc,orbsvirt,&
      center_of_charge,pkernel,dvxcdrho,psirocc,psivirtr)
-  use module_base
   use module_types
   use Poisson_Solver, except_dp => dp, except_gp => gp
+  use module_base
   use yaml_output
   use box
   use f_harmonics
@@ -63,7 +63,7 @@ subroutine calculate_coupling_matrix(iproc,nproc,dir_output,boxit,tddft_approach
   type(box_iterator) :: boxit
   !local variables
   integer, parameter :: ALPHA_=2,P_=1,SPIN_=3
-  logical :: do_rpa,do_fxc
+  logical :: do_rpa,do_fxc,parallelize_omp
   integer :: imulti,jmulti,spinindex,ialpha,ip,ibeta,iq,ispin,jspin,ntda
   integer :: nmulti,ndipoles,iap,ibq,nalphap,istep
   real(wp) :: eap,ebq,krpa,kfxc,q,rho_bq,kfxc_od
@@ -135,8 +135,9 @@ subroutine calculate_coupling_matrix(iproc,nproc,dir_output,boxit,tddft_approach
           call Electrostatic_Solver(pkernel,v_ias)
        end if
 
+       !$ parallelize_omp = iap>=6*nthreads .and. nthreads>1
        !now we have to calculate the corresponding element of the RPA part of the coupling matrix
-       !$omp parallel do if (iap>=6*nthreads .and. nthreads>1) default(none) &
+       !$omp parallel do if (parallelize_omp) default(none) &
        !$omp shared(transitions,orbsvirt,orbsocc,ispin,iap,psirocc,psivirtr)&
        !$omp shared(v_ias,rho_ias,dvxcdrho,K,Kaux,nspin,tddft_approach,eap,do_rpa,do_fxc)&
        !$omp private(ibq,ibeta,iq,jspin,ebq,spinindex,krpa,kfxc,kfxc_od,rho_bq)&

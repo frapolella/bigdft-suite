@@ -46,7 +46,7 @@ EXTRA_TESTDIRS = reformatcomplete \
 EXTRALONG_TESTDIRS = largesystems
 
 
-EXTRA_DIST = 
+EXTRA_DIST =
 
 # Give here the pseudo-potentials used by each test.
 base.psp: HGH/psppar.C extra/psppar.H
@@ -56,26 +56,26 @@ Locreg.psp : HGH-K/psppar.H HGH-K/psppar.Si
 #extra dependencies between tests in the same directory
 restartdisk_read.out.out : restartdisk_charge.out.out
 
-restartdisk_charge.out.post-out: 
+restartdisk_charge.out.post-out:
 	rm -rf data-read
 	mv -f data-charge data-read
 
 reformat_read.out.out : reformat_write.out.out
 
-reformat_write.out.post-out: 
+reformat_write.out.post-out:
 	rm -rf data-read
 	mv -f data-write data-read
 
 deltascf_read_charge.out.out : deltascf_write_neut.out.out
 
-deltascf_write_neut.out.post-out: 
+deltascf_write_neut.out.post-out:
 	rm -rf data-read_charge
 	mv -f data-write_neut data-read_charge
 
 rotatesmall_read1.out.out : rotatesmall_write.out.out
 rotatesmall_read2.out.out : rotatesmall_write.out.out
 
-rotatesmall_write.out.post-out: 
+rotatesmall_write.out.post-out:
 	rm -rf data-read1/data-sih3
 	mkdir -p data-read1
 	cp -rf data-write data-read1/data-sih3
@@ -88,7 +88,7 @@ rotatesmall_write.out.post-out:
 rotate_read1.out.out : rotate_write.out.out
 rotate_read2.out.out : rotate_write.out.out
 
-rotate_write.out.post-out: 
+rotate_write.out.post-out:
 	rm -rf data-read1/data-benzene
 	mkdir -p data-read1
 	cp -rf data-write data-read1/data-benzene
@@ -102,16 +102,16 @@ cdft_ohohfoe.out.out : cdft_ohoh.out.out
 cdft_ohoh.out.out : cdft_oh-.out.out
 cdft_oh-.out.out : cdft_oh-a.out.out
 
-cdft_ohoh.out.post-out: 
+cdft_ohoh.out.post-out:
 	cp -rf data-ohoh data-ohohfoe
 
-cdft_oh-a.out.post-out: 
+cdft_oh-a.out.post-out:
 	rm -rf data-ohoh/data-oh-a
 	mkdir -p data-ohoh
 	mv -f data-oh-a data-ohoh/data-oh-a
 	cp -f oh-a.xyz data-ohoh/oh-a.xyz
 
-cdft_oh-.out.post-out: 
+cdft_oh-.out.post-out:
 	rm -rf data-ohoh/data-oh-
 	mv -f data-oh- data-ohoh/data-oh-
 	cp -f oh-.xyz data-ohoh/oh-.xyz
@@ -128,7 +128,7 @@ extendedfrags_nofrags.out.post-out:
 	cp c.xyz data-write/c2.xyz
 	cat data-nofrags/overlap_onsite.bin >> extendedfrags_nofrags.out.out
 
-extendedfrags_write.out.post-out: 
+extendedfrags_write.out.post-out:
 	rm -rf data-read
 	cp -rf data-write data-read
 	rm -rf data-readrotated
@@ -139,17 +139,17 @@ reformatcomplete_read36.out.out : reformatcomplete_read45.out.out
 reformatcomplete_read45.out.out : reformatcomplete_read35.out.out
 reformatcomplete_read35.out.out : reformatcomplete_write.out.out
 
-reformatcomplete_read45.out.post-out: 
+reformatcomplete_read45.out.post-out:
 	rm -rf data-read36/data-h2o
 	mkdir -p data-read36
 	mv -f data-read45/data-h2o data-read36/data-h2o
 	cp -f write.xyz data-read36/h2o.xyz
-reformatcomplete_read35.out.post-out: 
+reformatcomplete_read35.out.post-out:
 	rm -rf data-read45/data-h2o
 	mkdir -p data-read45
 	mv -f data-read35/data-h2o data-read45/data-h2o
 	cp -f write.xyz data-read45/h2o.xyz
-reformatcomplete_write.out.post-out: 
+reformatcomplete_write.out.post-out:
 	rm -rf data-read35/data-h2o
 	mkdir -p data-read35
 	mv -f data-write data-read35/data-h2o
@@ -166,59 +166,8 @@ multipoles_waterQMQM.out.pre-in: multipoles_waterQM.out.out
 multipoles_waterQM.out.post-out:
 	$(PYTHON) prepare_QMQM.py
 
-multipoles_periodic.out.post-out:
-	$(abs_top_builddir)/src/bigdft-tool \
-	  --action=multipole-analysis \
-	  --method=mulliken \
-	  --matrix_basis=realspace \
-	  --mpirun='$(run_parallel)' \
-	  --metadata_file=data-periodic/sparsematrix_metadata.dat \
-	  --kernel_file=data-periodic/density_kernel_sparse.txt \
-	  --hamiltonian_file=data-periodic/hamiltonian_sparse.txt \
-	  --overlap_file=data-periodic/overlap_sparse.txt \
-	  --kernel_matmul_file=data-periodic/density_kernel_sparse_matmul.txt \
-	  --multipole_matrix_0_0=data-periodic/mpmat_0_0.txt \
-	  --multipole_matrix_1_0=data-periodic/mpmat_1_-1.txt \
-	  --multipole_matrix_1_1=data-periodic/mpmat_1_0.txt \
-	  --multipole_matrix_1_2=data-periodic/mpmat_1_1.txt \
-	  --multipole_matrix_2_0=data-periodic/mpmat_2_-2.txt \
-	  --multipole_matrix_2_1=data-periodic/mpmat_2_-1.txt \
-	  --multipole_matrix_2_2=data-periodic/mpmat_2_0.txt \
-	  --multipole_matrix_2_3=data-periodic/mpmat_2_1.txt \
-	  --multipole_matrix_2_4=data-periodic/mpmat_2_2.txt \
-	  > test-multipoles_periodic-MP.out.yaml
-	$(abs_top_builddir)/src/bigdft-tool \
-      --action='solve-eigensystem' \
-      --mpirun='$(run_parallel)' \
-      --matrix_format='serial_text' \
-      --metadata_file='data-periodic/sparsematrix_metadata.dat' \
-      --hamiltonian_file='data-periodic/hamiltonian_sparse.txt' \
-      --overlap_file='data-periodic/overlap_sparse.txt' \
-      --eval_file='data-periodic/evals.txt' \
-      --coeff_file='data-periodic/coeffs.txt' \
-	  >> log-periodic.yaml
-	$(abs_top_builddir)/src/bigdft-tool \
-	  --action='fragment-multipoles' \
-	  --mpirun='$(run_parallel)' \
-	  --matrix_format='serial_text' \
-      --metadata_file=data-periodic/sparsematrix_metadata.dat \
-      --kernel_file=data-periodic/density_kernel_sparse.txt \
-      --kernel_matmul_file=data-periodic/density_kernel_sparse_matmul.txt \
-      --hamiltonian_file=data-periodic/hamiltonian_sparse.txt \
-      --overlap_file=data-periodic/overlap_sparse.txt \
-      --multipole_matrix_0_0=data-periodic/mpmat_0_0.txt \
-      --multipole_matrix_1_0=data-periodic/mpmat_1_-1.txt \
-      --multipole_matrix_1_1=data-periodic/mpmat_1_0.txt \
-      --multipole_matrix_1_2=data-periodic/mpmat_1_1.txt \
-      --multipole_matrix_2_0=data-periodic/mpmat_2_-2.txt \
-      --multipole_matrix_2_1=data-periodic/mpmat_2_-1.txt \
-      --multipole_matrix_2_2=data-periodic/mpmat_2_0.txt \
-      --multipole_matrix_2_3=data-periodic/mpmat_2_1.txt \
-      --multipole_matrix_2_4=data-periodic/mpmat_2_2.txt \
-	  --coeff_file=data-periodic/coeffs.txt \
-	  --fragment_file=frag.yaml \
-	  --orbital_file=orbital.yaml \
-	  --log_file log-periodic.yaml
+# multipoles_periodic.out.post-out:
+# 	$(PYTHON) get_purities_and_charges.py log-periodic.yaml >> log-periodic.yaml
 
 cleanup.out.post-out:
 	$(abs_top_builddir)/src/bigdft-tool \
@@ -284,7 +233,7 @@ cleanup.out.post-out:
 	  --coeff_file=data/coeffs.mpi \
 	  >> log.yaml
 
-#matrixtaskgroups_yes.out.post-out: 
+#matrixtaskgroups_yes.out.post-out:
 #	$(abs_top_builddir)/src/bigdft-tool --action=calculate-selected-eigenvalues \
 #		                                --mpirun='$(run_parallel)' \
 #										--metadata_file=data-yes/sparsematrix_metadata.bin \
@@ -297,7 +246,7 @@ cleanup.out.post-out:
 #	@export PYTHONPATH=${PYTHONPATH} ; \
 #	export LD_LIBRARY_PATH=${LD_LIBRARY_PATH} ; \
 #	python $(abs_top_srcdir)/tests/fldiff_yaml.py \
-#	-r $< -d test-evals.out.yaml -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml --label=test-evals -o $@ 
+#	-r $< -d test-evals.out.yaml -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml --label=test-evals -o $@
 
 
 # Define the precision for specific directories.
@@ -344,6 +293,6 @@ cleanup.out.post-out:
 	tols=`basename $< .out.ref.yaml` ;\
 	if test -n "$$name" ; then log=log-$$name.yaml ; else log=log.yaml ; fi ;\
 	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff_yaml.py \
-		-r $< -d $$log -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml --label=$$tols -o $@ 
+		-r $< -d $$log -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml --label=$$tols -o $@
 
 include $(srcdir)/../../check.mk
