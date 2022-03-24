@@ -14,32 +14,6 @@ AU_to_A = 0.52917721092
 MULTIPOLE_ANALYSIS_KEYS = ['q0', 'q1', 'q2', 'sigma', 'multipole character']
 
 
-def atomic_number(sym):
-    """
-    Returns the atomic number associated with the given symbol.
-
-    Args:
-      sym (str): the atomic symbol of this atom.
-
-    Returns:
-      (int): the atomic number
-    """
-    return _atomic_number[sym]
-
-
-def atomic_weight(sym):
-    """
-    Returns the weight number associated with the given symbol.
-
-    Args:
-      sym (str): the atomic weight of this atom.
-
-    Returns:
-      (int): the atomic weight
-    """
-    return _atomic_weight[sym]
-
-
 def number_to_symbol(number):
     """
     Returns the symbol of atoms with a given atomic number.
@@ -138,14 +112,14 @@ class Atom(MutableMapping):
         """
         The atomic number of this atom.
         """
-        return atomic_number(self.sym)
+        return _atomic_number[self.sym]
 
     @property
     def atomic_weight(self):
         """
         The atomic number of this atom.
         """
-        return atomic_weight(self.sym)
+        return _atomic_weight[self.sym]
 
     def dict(self):
         """
@@ -462,7 +436,7 @@ class Atom(MutableMapping):
             pos1 = array(self.get_position())
             pos2 = array(othercomp.get_position())
         except ValueError:  # Handle case of reduced positions
-            if self["units"] == "reduced" and other["units"] == "reduced":
+            if IsReduced(self) and IsReduced(other):
                 pos1 = array(self._get_raw_position())
                 pos2 = array(othercomp._get_raw_position())
 
