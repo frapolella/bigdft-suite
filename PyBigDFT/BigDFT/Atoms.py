@@ -341,6 +341,23 @@ class Atom(MutableMapping):
             del self[sym]
             self[v] = val
 
+    def _get_raw_position(self):
+        """
+        Pull out the actual position value, ignoring units.
+        """
+        from numpy import array
+
+        list_pos = ['r_0', 'r_1', 'r_2']
+
+        # Grab the position from the store
+        if 'r' in self.store:
+            pos = self.store['r']
+        elif all([c in self.store for c in list_pos]):
+            pos = [self.store[c] for c in list_pos]
+        else:
+            pos = self.store[self.sym]
+        return array([float(x) for x in pos])
+
     def get_position(self, units="bohr", cell=None):
         """
         Returns the position of the atom in the desired units.
@@ -355,16 +372,7 @@ class Atom(MutableMapping):
         """
         from numpy import array
 
-        list_pos = ['r_0', 'r_1', 'r_2']
-
-        # Grab the position from the store
-        if 'r' in self.store:
-            pos = self.store['r']
-        elif all([c in self.store for c in list_pos]):
-            pos = [self.store[c] for c in list_pos]
-        else:
-            pos = self.store[self.sym]
-        pos = array([float(x) for x in pos])
+        pos = self._get_raw_position()
 
         # Early exit if both desired and base units are reduced.
         if IsReduced(self) and IsReduced(units):
@@ -405,23 +413,11 @@ class Atom(MutableMapping):
           units(str): the units of the new position being passed. Default is
             bohr.
         """
-        from numpy import array
-        # Convert the input to the right units.
-        pos = array(new_pos)
-        if IsAngstroem(units):
-            pos /= AU_to_A
-        elif IsAngstroem(self):
-            pos *= AU_to_A
-        elif not IsBohr(self):
-            raise ValueError("Invalid unit stored in atom")
-        pos = [x for x in pos]
-
-        # Insert
         if 'r' in self.store:
-            self.store['r'] = pos
+            self.store['r'] = new_pos
         else:
-            self.store[self.sym] = pos
-        pass
+            self.store[self.sym] = new_pos
+        self.store["units"] = units
 
     def __getitem__(self, key):
         return self.store[self.__keytransform__(key)]
@@ -462,8 +458,13 @@ class Atom(MutableMapping):
             return False
 
         # Compare position
-        pos1 = array(self.get_position())
-        pos2 = array(othercomp.get_position())
+        try:
+            pos1 = array(self.get_position())
+            pos2 = array(othercomp.get_position())
+        except ValueError:  # Handle case of reduced positions
+            if self["units"] == "reduced" and other["units"] == "reduced":
+                pos1 = array(self._get_raw_position())
+                pos2 = array(othercomp._get_raw_position())
 
         return norm(pos1 - pos2) < 1e-3
 
