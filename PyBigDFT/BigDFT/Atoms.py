@@ -1,7 +1,7 @@
-'''
+"""
 This module defines the atom class, which is a class which contains very
 general descriptions of a single atom.
-'''
+"""
 try:
     from collections.abc import MutableMapping
 except ImportError:
@@ -208,6 +208,20 @@ class Atom(MutableMapping):
     @is_link.setter
     def is_link(self, v):
         self["link_atom"] = v
+
+    @property
+    def is_ghost(self):
+        """
+        Whether or not this atom is a ghost atom or not.
+        """
+        try:
+            return self["ghost"]
+        except KeyError:
+            return False
+
+    @is_ghost.setter
+    def is_ghost(self, v):
+        self["ghost"] = v
 
     @property
     def nel(self):
