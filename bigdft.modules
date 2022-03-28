@@ -81,9 +81,11 @@
   <cmake id="ntpoly" use-ninja="no">
     <branch repo="ntpoly" module="ntpoly-v2.5.tar.gz" version="2.5" checkoutdir="ntpoly"/>
     <cmakeargs value="-DFORTRAN_ONLY=Yes"/>
+    <dependencies>
     <if condition-set="oldmachine">
        <dep package="cmake-latest"/>
     </if>
+    </dependencies>
   </cmake>
 
   <distutils id="sphinx-fortran">
@@ -104,6 +106,11 @@
   <cmake id="spglib-dev" use-ninja="no">
     <branch repo="spglib-dev"  module="spglib"
             checkoutdir="spglib-dev"/>
+    <dependencies>
+      <if condition-set="oldmachine">
+        <dep package="cmake-latest"/>
+      </if>
+    </dependencies>
   </cmake>
 
   <autotools id="libyaml" autogen-sh="autoreconf">
@@ -343,12 +350,20 @@
             checkoutdir="spfft"/>
     <dependencies>
       <dep package="fftw"/>
+      <if condition-set="oldmachine">
+        <dep package="cmake-latest"/>
+      </if>    
     </dependencies>
   </cmake>
 
   <cmake id="spla" use-ninja="no">
     <branch repo="spla"  module="spla"
             checkoutdir="SPLA"/>
+    <dependencies>
+      <if condition-set="oldmachine">
+        <dep package="cmake-latest"/>
+      </if>
+    </dependencies>
   </cmake>
 
   <cmake id="openmm" use-ninja="no" supports-non-srcdir-builds='no' force-non-srcdir-builds='no'>
