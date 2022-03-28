@@ -25,3 +25,6 @@ module_cmakeargs.update({
 #we specify the configurations for the modules to customize the options if needed
 autogenargs = env_configuration()
 module_autogenargs['libxc'] = "FC=mpiifort FCFLAGS=-O2"
+module_cmakeargs.update({
+    'ntpoly': "-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER='mpiifort' -DCMAKE_Fortran_FLAGS_RELEASE='-O2 -g -qopenmp -fPIC' -DBUILD_SHARED_LIBS=Yes"
+    })
