@@ -231,9 +231,11 @@
 
 
 subroutine draw_locregs(nlr,hx,hy,hz,Llr)
-  use module_base
+  use module_precisions
   use locregs
   use bounds, only: wfd_to_logrids
+  use module_bigdft_arrays
+  use f_precisions, only: f_byte
   implicit none
   integer, intent(in) :: nlr
   real(gp), intent(in) :: hx,hy,hz

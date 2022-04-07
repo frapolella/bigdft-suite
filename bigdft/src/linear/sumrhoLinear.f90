@@ -16,10 +16,12 @@ subroutine local_partial_densityLinear(nproc,rsflag,nscatterarr,&
   use module_interfaces, only: partial_density_free
   use module_xc
   use Poisson_Solver, except_dp => dp, except_gp => gp
-  use module_base
+  use module_precisions
+  use f_precisions, only: f_long
   use locreg_operations
   use box
   use at_domain, only: domain_geocode,domain_periodic_dims
+  use module_bigdft_arrays
   implicit none
   logical, intent(in) :: rsflag
   integer, intent(in) :: nproc
@@ -405,8 +407,9 @@ END SUBROUTINE local_partial_densityLinear
 
 
 subroutine check_negative_rho(nspin,ndimrho, rho, rho_negative)
-  use module_base
-  use dynamic_memory
+  use module_bigdft_arrays
+  use module_bigdft_mpi
+  use module_bigdft_profiling
   implicit none
 
   ! Calling arguments

@@ -1,6 +1,6 @@
 !> Module defining the parameters for the Stillinger-Weber potential.
 module SWpotential
-  use module_defs, only: gp
+  use module_precisions
   implicit none
 
   private
@@ -137,13 +137,12 @@ contains
   !> subroutine to compute forces and energies using Stillinger-Weber potential
   subroutine SWcalcforce(astruct, rxyz, fxyz, pot_energy, infocode)
     use numerics, only: Bohr_Ang, pi, eV_Ha
-    use module_defs, only: gp
     use module_atoms, only: atomic_structure, atomic_neighbours, &
          & astruct_neighbours_next, astruct_neighbours_iter, &
          & deallocate_atomic_neighbours
-    use dynamic_memory
+    use module_bigdft_arrays
     use f_utils
-    use module_base, only: f_err_throw
+    use module_bigdft_errors
     use at_domain, only: domain_periodic_dims,domain_geocode
 
     implicit none

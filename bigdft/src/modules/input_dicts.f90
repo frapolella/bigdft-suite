@@ -231,10 +231,11 @@ contains
 
 
   subroutine read_dft_from_text_format(iproc,dict,filename)
-    use module_base
+    use module_precisions
     use module_input
     use public_keys
     use dictionaries
+    use module_bigdft_mpi
     !  use yaml_output
     implicit none
     type(dictionary), pointer :: dict
@@ -347,7 +348,7 @@ contains
   !> Read the input variables needed for the geometry optmization
   !! Every argument should be considered as mandatory
   subroutine read_geopt_from_text_format(iproc,dict,filename)
-    use module_base
+    use module_precisions
     use module_input
     use public_keys
     use dictionaries
@@ -449,7 +450,7 @@ contains
   !> Read the input variables needed for MD
   !! Every argument should be considered as mandatory
   subroutine read_md_from_text_format(iproc,dict,filename)
-    use module_base
+    use module_precisions
     use module_input
     use public_keys
     use dictionaries
@@ -495,7 +496,7 @@ contains
   !> Read the input variables needed for the geometry optmization
   !!    Every argument should be considered as mandatory
   subroutine read_mix_from_text_format(iproc,dict,filename)
-    use module_base
+    use module_precisions
     use module_input
     use public_keys
     use dictionaries
@@ -612,7 +613,7 @@ contains
   END SUBROUTINE read_tddft_from_text_format
 
   subroutine read_kpt_from_text_format(iproc,dict,filename)
-    use module_base
+    use module_precisions
     use dictionaries
     use module_input
     use public_keys
@@ -915,7 +916,7 @@ contains
   !> Read the linear input variables
   subroutine read_lin_and_frag_from_text_format(iproc,dict,run_name)
     use dictionaries, dict_set => set
-    use module_defs, only: gp
+    use module_precisions
     use module_input
     use public_keys
     implicit none
@@ -1127,7 +1128,7 @@ contains
 
 
   subroutine read_neb_from_text_format(iproc,dict,filename)
-    use module_base
+    use module_precisions
     use module_input
     use public_keys
     use dictionaries
@@ -1188,8 +1189,8 @@ contains
 
   !> Read fragment input parameters
   subroutine fragment_input_variables_from_text_format(iproc,dump,filename,shouldexist,dict)
-    use module_base, only : f_err_throw
-    use module_defs, only: gp, BIGDFT_INPUT_VARIABLES_ERROR
+    use module_precisions
+    use module_bigdft_errors, only: BIGDFT_INPUT_VARIABLES_ERROR
     use fragment_base
     use module_input
     use dictionaries
@@ -1420,10 +1421,13 @@ contains
   !! This dictionary is constructed from a updated version of the input variables dictionary
   !! following the input files as defined by the user
   subroutine read_input_dict_from_files(radical,mpi_env,dict)
-    use module_base
+    use dictionaries
     !use module_input_dicts, only: merge_input_file_to_dict
     use input_old_text_format
     use yaml_output
+    use module_bigdft_mpi
+    use module_bigdft_arrays
+    use module_bigdft_profiling
     implicit none
     character(len = *), intent(in) :: radical    !< The name of the run. use "input" if empty
     type(mpi_environment), intent(in) :: mpi_env !< The environment where the variables have to be updated
@@ -1579,7 +1583,7 @@ contains
 
   function run_id_toa()
     use yaml_strings, only: yaml_toa
-    use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
     implicit none
     character(len=20) :: run_id_toa
 
@@ -1598,8 +1602,8 @@ contains
     use dictionaries
     use yaml_output
     use yaml_strings, only: operator(.eqv.)
-    use module_defs, only: BIGDFT_INPUT_VARIABLES_ERROR
-    use module_base, only: bigdft_mpi
+    use module_bigdft_errors, only: BIGDFT_INPUT_VARIABLES_ERROR
+    use module_bigdft_mpi
     use public_keys, only: POSINP, PERF_VARIABLES, DFT_VARIABLES, KPT_VARIABLES, &
          & GEOPT_VARIABLES, MD_VARIABLES, MIX_VARIABLES, SIC_VARIABLES, TDDFT_VARIABLES, LIN_GENERAL, &
          & LIN_BASIS, LIN_KERNEL, LIN_BASIS_PARAMS, OCCUPATION, IG_OCCUPATION, FRAG_VARIABLES, &
@@ -1708,10 +1712,10 @@ contains
 
 
   subroutine create_log_file(dict,dict_from_files,skip)
-    use module_base, enum_int => f_int
-    use yaml_strings
-    use yaml_output
+    use module_bigdft_output
     use dictionaries
+    use module_bigdft_mpi
+    use f_utils
     implicit none
     type(dictionary), pointer :: dict
     logical, intent(out) :: dict_from_files !< Identifies if the dictionary comes from files
@@ -1851,7 +1855,7 @@ contains
     use f_utils
     use yaml_strings
     use yaml_output, only: yaml_map
-    use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
     implicit none
     character(len=*), intent(in) :: id
 !    character(len = max_field_length), intent(in) :: outdir
@@ -1882,10 +1886,14 @@ contains
   !> Routine to read YAML input files and create input dictionary.
   !! Update the input dictionary with the result of yaml_parse
   subroutine merge_input_file_to_dict(dict, fname, mpi_env,document_id)
-    use module_base
+    use dictionaries
     !use yaml_output, only :yaml_map
     use yaml_parse, only: yaml_parse_from_char_array
     use yaml_output
+    use module_bigdft_mpi
+    use module_bigdft_arrays
+    use module_bigdft_profiling
+    use module_bigdft_errors
     implicit none
     !Arguments
     type(dictionary), pointer :: dict            !< Dictionary of the input files. Should be initialized on entry
@@ -2003,11 +2011,12 @@ contains
   !!     Orbital 1: 0
   subroutine occupation_set_from_dict(dict, key, norbu, norbd, occup, &
        & nkpts, nspin, norbsempty, qelec_up, qelec_down, norb_max)
-    use module_defs, only: gp, BIGDFT_INPUT_VARIABLES_ERROR, BIGDFT_INPUT_FILE_ERROR
-    use module_base, only : f_err_throw
-    use dynamic_memory
-    use yaml_strings, only: yaml_toa
-    use yaml_output
+    use module_bigdft_errors, only: BIGDFT_INPUT_VARIABLES_ERROR, BIGDFT_INPUT_FILE_ERROR
+    use module_precisions
+    use dictionaries
+    use module_bigdft_arrays
+    use module_bigdft_profiling
+    use module_bigdft_output
     implicit none
     !Arguments
     type(dictionary), pointer :: dict
@@ -2141,7 +2150,7 @@ contains
 
 
     subroutine count_for_kpt(occ)
-      use module_defs, only: BIGDFT_INPUT_VARIABLES_ERROR
+      use module_bigdft_errors, only: BIGDFT_INPUT_VARIABLES_ERROR
       implicit none
       type(dictionary), pointer :: occ
 
@@ -2216,7 +2225,7 @@ contains
 
 
   subroutine occupation_data_file_merge_to_dict(dict, key, filename)
-    use module_defs, only: gp, UNINITIALIZED, BIGDFT_INPUT_VARIABLES_ERROR
+    use module_bigdft_errors, only: BIGDFT_INPUT_VARIABLES_ERROR
     use yaml_output
     use yaml_strings, only: yaml_toa
     implicit none
@@ -2307,7 +2316,7 @@ contains
 
   subroutine neb_set_from_dict(dict, opt, climbing_, imax, nimg_, &
        & cv, tol, ds_, kmin, kmax, temp_, damp_, meth)
-    use module_defs, only: gp
+    use module_precisions
     !use module_input_keys
     use public_keys
     use yaml_output

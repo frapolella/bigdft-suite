@@ -1,5 +1,7 @@
 subroutine denspot_full_density(denspot, rho_full, iproc, new)
-  use module_base
+  use module_precisions
+  use module_bigdft_mpi
+  use module_bigdft_arrays
   use module_types
   use memory_profiling
   implicit none
@@ -48,7 +50,8 @@ END SUBROUTINE denspot_full_density
 
 
 subroutine denspot_full_v_ext(denspot, pot_full, iproc, new)
-  use module_base
+  use module_precisions
+  use module_bigdft_mpi
   use module_types
   use memory_profiling
   implicit none
@@ -81,7 +84,10 @@ END SUBROUTINE denspot_full_v_ext
 
 
 subroutine denspot_emit_rhov(denspot, iter, iproc, nproc)
-  use module_base
+  use module_precisions
+  use module_bigdft_mpi
+  use module_bigdft_profiling
+  use module_bigdft_arrays
   use module_types
   implicit none
   type(DFT_local_fields), intent(in) :: denspot
@@ -94,7 +100,7 @@ subroutine denspot_emit_rhov(denspot, iter, iproc, nproc)
   real(gp), pointer :: full_dummy(:)
   interface
      subroutine denspot_full_density(denspot, rho_full, iproc, new)
-       use module_defs, only: gp
+       use module_precisions
        use module_types
        implicit none
        type(DFT_local_fields), intent(in) :: denspot
@@ -134,7 +140,10 @@ subroutine denspot_emit_rhov(denspot, iter, iproc, nproc)
 END SUBROUTINE denspot_emit_rhov
 
 subroutine denspot_emit_v_ext(denspot, iproc, nproc)
-  use module_base
+  use module_precisions
+  use module_bigdft_mpi
+  use module_bigdft_profiling
+  use module_bigdft_arrays
   use module_types
   implicit none
   !Arguments
@@ -148,7 +157,7 @@ subroutine denspot_emit_v_ext(denspot, iproc, nproc)
   real(gp), pointer :: full_dummy(:)
   interface
      subroutine denspot_full_v_ext(denspot, pot_full, iproc, new)
-       use module_defs, only: gp
+       use module_precisions
        use module_types
        implicit none
        type(DFT_local_fields), intent(in) :: denspot

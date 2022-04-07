@@ -1,5 +1,4 @@
 module sparsematrix_wrappers
-  use module_base
   use sparsematrix_base
   implicit none
 
@@ -17,6 +16,10 @@ module sparsematrix_wrappers
       use module_types, only: orbitals_data, local_zone_descriptors, atomic_structure
       use sparsematrix_init, only: init_sparse_matrix
       use at_domain, only: domain_geocode
+      use module_bigdft_errors
+      use module_bigdft_mpi
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -94,7 +97,8 @@ module sparsematrix_wrappers
 
     subroutine check_kernel_cutoff(iproc, orbs, atoms, hamapp_radius_incr, lzd, only_check)
       use module_types
-      use yaml_output
+      use module_bigdft_errors
+      use module_bigdft_output
       implicit none
 
       ! Calling arguments
@@ -184,6 +188,8 @@ module sparsematrix_wrappers
     subroutine determine_sparsity_pattern(iproc, nproc, orbs, lzd, nnonzero, nonzero)
           use module_types
           use locregs, only: check_overlap_cubic_periodic,check_overlap_from_descriptors_periodic
+          use module_bigdft_arrays
+          use module_bigdft_profiling
           implicit none
           ! Calling arguments
           integer, intent(in) :: iproc, nproc
@@ -313,6 +319,9 @@ module sparsematrix_wrappers
       use module_interfaces, only: orbitals_descriptors
       use public_enums
       use sparsematrix_init, only: init_sparse_matrix
+      use module_bigdft_arrays
+      use module_bigdft_mpi
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -418,6 +427,9 @@ module sparsematrix_wrappers
       use module_types
       use sparsematrix_init, only: matrixindex_in_compressed
       use at_domain, only: domain_periodic_dims
+      use module_bigdft_arrays
+      use module_bigdft_mpi
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments

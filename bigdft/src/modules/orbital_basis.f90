@@ -8,7 +8,7 @@
 !!    For the list of contributors, see ~/AUTHORS
 !> Datatypes for localization regions descriptors
 module orbitalbasis
-  use module_defs, only: gp,wp
+  use module_precisions
   use locregs
   use f_enums
   use module_types, only: orbitals_data,local_zone_descriptors
@@ -161,7 +161,7 @@ contains
   !! iterator as some of them has to be set by the 'next' functions
   !pure 
   subroutine nullify_ket(k)
-    use module_defs, only: UNINITIALIZED
+    use f_precisions, only: UNINITIALIZED
     use locreg_operations, only: nullify_confpot_data
     use yaml_output, only: yaml_mapping_close
     implicit none
@@ -497,7 +497,7 @@ contains
 
   function ob_ket_map(ob_ptr,it,ispinor,ncplx)
     use f_precisions, only: f_address,f_loc
-    use dynamic_memory, only: f_subptr
+    use module_bigdft_arrays, only: f_subptr
     implicit none
     real(wp), dimension(:), target :: ob_ptr !<coming from orbital_basis
     type(ket), intent(in) :: it
@@ -526,7 +526,7 @@ contains
   end function ob_subket_ptr
 
   function suborbital_(orb_ptr,lr,ispinor,ncplx) result(k)
-    use dynamic_memory
+    use module_bigdft_arrays
     implicit none
     real(wp), dimension(:), intent(in), target :: orb_ptr !<coming from orbital_basis
     type(locreg_descriptors), intent(in) :: lr
@@ -642,7 +642,7 @@ contains
   end function subspace_is_valid
 
   function ob_ss_psi_map(psi,ss) result(psi_ptr)
-    use dynamic_memory, only: f_subptr
+    use module_bigdft_arrays, only: f_subptr
     implicit none
     real(wp), dimension(:), intent(in), target :: psi
     type(subspace), intent(in) :: ss
@@ -654,7 +654,7 @@ contains
 
   !>map the matrix pointer at the correct point
   function ob_ss_matrix_map(mat,ss,ss2) result(ptr)
-    use dynamic_memory, only: f_subptr
+    use module_bigdft_arrays, only: f_subptr
     implicit none
     real(wp), dimension(:), target, intent(in) :: mat
     type(subspace), intent(in) :: ss
@@ -701,8 +701,8 @@ contains
 
   !pure 
   subroutine increment_subspace(it)
-    use module_base, only: bigdft_mpi
-    use dynamic_memory, only: f_subptr
+    use module_bigdft_mpi
+    use module_bigdft_arrays, only: f_subptr
     implicit none
     type(subspace), intent(inout) :: it
     !local variables
@@ -761,7 +761,7 @@ contains
     use module_xc, only: xc_info, xc_exctXfac
     use locreg_operations, only: workarr_locham,psir_to_vpsi, isf_to_daub_kinetic
     use Poisson_Solver, only: coulomb_operator
-    use dynamic_memory, only : f_memcpy
+    use module_bigdft_arrays, only : f_memcpy
     use wrapper_linalg, only: axpy
     implicit none
     type(ket), intent(in) :: psi
@@ -859,7 +859,8 @@ contains
 
   subroutine precondition_ket(ncong,confdata,ncplx,hgrids,kpoint,lr,eval,eval_zero,hpsi,scpr,&
        lin_prec_conv_work,lin_prec_work)
-    use module_base,only: bigdft_mpi,nrm2
+    use module_bigdft_mpi
+    use wrapper_linalg, only: nrm2
     use locreg_operations, only: workarrays_quartic_convolutions,workarr_precond
     use at_domain, only: domain_geocode
     implicit none
@@ -936,8 +937,10 @@ contains
 
   subroutine orbital_basis_associate(ob,orbs,Lzd,Glr,comms,confdatarr,&
        nspin,phis_wvl,id)
-    use dynamic_memory
+    use module_bigdft_arrays
     use f_precisions
+    use module_bigdft_errors
+    use module_bigdft_profiling
     implicit none
     type(orbital_basis), intent(inout) :: ob
     integer, intent(in), optional :: nspin
@@ -1009,9 +1012,8 @@ contains
   end subroutine orbital_basis_associate
 
   subroutine orbital_basis_release(ob)
-    use module_base, only: bigdft_mpi
-    use dynamic_memory
-    use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
+    use module_bigdft_arrays
     use f_precisions
     implicit none
     type(orbital_basis), intent(inout) :: ob
@@ -1034,8 +1036,9 @@ contains
 
   !ensure that the wavefunction is transposed
   subroutine ob_transpose(ob,psi)
-    use module_base
     use communications, only: transpose_v
+    use module_bigdft_mpi
+    use module_bigdft_arrays
     implicit none
     type(orbital_basis), intent(inout) :: ob
     real(wp), dimension(:), target, optional :: psi
@@ -1084,7 +1087,8 @@ contains
 
   !ensure that the wavefunction is transposed
   subroutine ob_untranspose(ob)
-    use module_base
+    use module_bigdft_arrays
+    use module_bigdft_mpi
     use communications, only: untranspose_v
     implicit none
     type(orbital_basis), intent(inout) :: ob
@@ -1350,8 +1354,8 @@ contains
   !> verify that the iterator performs the same operations of the (nested) loops
   subroutine probe_iterator(ob)
     use yaml_strings
-    use dynamic_memory
-    use module_base, only: bigdft_mpi
+    use module_bigdft_arrays
+    use module_bigdft_mpi
     implicit none
     type(orbital_basis), intent(in) :: ob
     type(ket) :: it

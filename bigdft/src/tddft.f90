@@ -11,10 +11,12 @@
 !> Calculate the coupling matrix for the TD-DFT a la Casida
 subroutine tddft_casida(iproc,nproc,dir_output,atoms,rxyz,n3p,n3parr,Glr,tddft_approach,orbs,&
      orbsv,fxc,pkernelseq,psi,psiv,exc_fac,bitp)
-  use module_base
+  use module_precisions
   use module_types
   use locregs
   use box
+  use module_bigdft_arrays
+  use f_enums
   implicit none
   integer, intent(in) :: iproc,nproc,n3p!,i3s
 !  real(gp), intent(in) :: hxh,hyh,hzh

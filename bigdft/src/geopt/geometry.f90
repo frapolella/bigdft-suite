@@ -43,11 +43,12 @@ END SUBROUTINE geopt_set_verbosity
 
 !> Geometry optimization
 subroutine geopt(runObj,outs,nproc,iproc,ncount_bigdft)
-  use module_base
+  use module_bigdft_profiling
   use bigdft_run
-  use yaml_output
+  use module_bigdft_output
   use minpar
   use module_f_objects
+  use module_bigdft_errors
   implicit none
   !Arguments
   type(run_objects), intent(inout) :: runObj
@@ -198,7 +199,7 @@ END SUBROUTINE geopt
 
 !> Generic convcheck
 subroutine geopt_conditional(outs, it, fluct, frac_fluct, forcemax, check)
-  use module_base, only: gp
+  use module_precisions
   use bigdft_run
   use module_f_objects
   implicit none
@@ -226,7 +227,7 @@ end subroutine geopt_conditional
 
 !> Loop mode
 subroutine loop(runObj,outs,nproc,iproc,ncount_bigdft,fail)
-  use module_base
+  use module_precisions
   use bigdft_run
   use yaml_output
   use module_input_keys, only: inputpsiid_set_policy
@@ -287,10 +288,12 @@ END SUBROUTINE loop
 
 !> Molecular Dynamics
 subroutine ab6md(runObj,outs,nproc,iproc,ncount_bigdft,fail)
-  use module_base
+  use module_precisions
+  use module_bigdft_profiling
   use bigdft_run
   use scfloop_API
   use m_ab6_moldyn, only: abi_moldyn
+  use module_bigdft_arrays
 !  use module_interfaces, only: memocc
   implicit none
   !Arguments
@@ -393,7 +396,8 @@ END SUBROUTINE ab6md
 !> MODIFIED version for refined time limit on restart of global.f90.
 !! Only difference: Calls routine CPUtime(tt)
 subroutine timeleft(tt)
-  use module_base
+  use module_precisions
+  use f_utils
   implicit none
   real(gp), intent(out) :: tt
   !local variables
@@ -412,7 +416,7 @@ END SUBROUTINE timeleft
 
 
 subroutine convcheck(fmax,fluctfrac_fluct,forcemax,check) !n(c) fnrm (arg:1)
-  use module_base
+  use module_precisions
   implicit none
   real(gp), intent(in):: fmax, fluctfrac_fluct,forcemax !n(c) fnrm
 !  logical, intent(out)::check
@@ -430,7 +434,8 @@ END SUBROUTINE convcheck
 
 
 subroutine fnrmandforcemax(ff,fnrm,fmax,nat)
-  use module_base
+  use module_precisions
+  use wrapper_linalg
   implicit none
   integer, intent(in) :: nat
   real(gp), intent(in):: ff(3,nat)
@@ -452,7 +457,7 @@ subroutine fnrmandforcemax(ff,fnrm,fmax,nat)
 END SUBROUTINE fnrmandforcemax
 
 subroutine updatefluctsum(fnoise,fluct) !n(c) nat (arg:1)
-  use module_base
+  use module_precisions
   use module_types
   implicit none
   !n(c) integer, intent(in) :: nat
@@ -470,7 +475,7 @@ END SUBROUTINE updatefluctsum
 
 !> Should we evaluate the translational force also with blocked atoms?
 subroutine transforce(at,fxyz,sumx,sumy,sumz)
-  use module_base
+  use module_precisions
   use module_types
   implicit none
   type(atoms_data), intent(in) :: at
@@ -496,8 +501,12 @@ END SUBROUTINE transforce
 !! Adaptations to BigDFT by D. Caliste.
 !! WARNING: strten not minimized here
 subroutine rundiis(runObj,outs,nproc,iproc,ncount_bigdft,fail)
-  use module_base
+  use module_precisions
   use bigdft_run
+  use wrapper_linalg
+  use module_bigdft_arrays
+  use f_trees
+  use yaml_strings
   implicit none
   !Arguments
   integer, intent(in) :: nproc,iproc
@@ -681,12 +690,14 @@ END SUBROUTINE rundiis
 !! Suggestion for maximal timestep as tmax=2*pi*sqrt(alphaVSSD)*1.2d-1
 !! Choose the initial timestep as tinit=tmax*0.5d0
 subroutine fire(runObj,outs,nproc,iproc,ncount_bigdft,fail)
-  use module_base
+  use module_precisions
   use bigdft_run
   use module_atoms
   use minpar
-  use yaml_output
+  use module_bigdft_output
   use communications_base
+  use module_bigdft_arrays
+  use f_trees
   use dictionaries
 
   implicit none
@@ -907,8 +918,9 @@ END SUBROUTINE fire
 
 !> Display geometry quantities
 subroutine geometry_output(method,ncount_bigdft,it,fmax,fnrm,fluct,extra_tree)
-   use module_base
+   use module_precisions
    use yaml_output
+   use f_trees
    implicit none
    character(len=*), intent(in) :: method !<description of the geometry
    integer, intent(in) :: ncount_bigdft !<number of external calls
@@ -934,10 +946,12 @@ end subroutine geometry_output
 !************************************************************************************
 !Socket communication
 subroutine f2fslave(runObj,outs,nproc,iproc,ncount_bigdft,fail)
-  use module_base
   use bigdft_run
   use yaml_output
   use communications_base
+  use module_bigdft_mpi
+  use module_bigdft_errors
+  use module_bigdft_arrays
   use f90sockets, only: open_socket, writebuffer, readbuffer
   implicit none
   integer, intent(in) :: nproc,iproc

@@ -12,8 +12,9 @@
 
 !> Display the logo of BigDFT subroutine print_logo()
 subroutine print_logo()
-  use module_base
   use yaml_output
+  use module_bigdft_mpi
+  use module_bigdft_config
   implicit none
   integer :: namelen,ierr
   character(len=MPI_MAX_PROCESSOR_NAME) :: nodename_local
@@ -109,9 +110,10 @@ end subroutine print_configure_options
 
 !> Write the eigenvalues-related information
 subroutine write_eigenvalues_data(etol,orbs,mom_vec)
-  use module_base
+  use module_precisions
   use module_types
-  use yaml_output
+  use module_bigdft_output
+  use f_precisions, only: UNINITIALIZED
   implicit none
   real(gp), intent(in) :: etol
   type(orbitals_data), intent(in) :: orbs
@@ -335,8 +337,9 @@ END SUBROUTINE write_eigenvalues_data
 
 !> Write orbital information with NO advance
 subroutine write_orbital_data(eval,occup,spinsign,ikpt,mx,my,mz)
-  use module_base
+  use module_precisions
   use yaml_output
+  use f_precisions, only: UNINITIALIZED
   implicit none
   integer, intent(in) :: ikpt !< k-point id
   real(gp), intent(in) :: eval !< orbital energy
@@ -380,8 +383,8 @@ END SUBROUTINE write_orbital_data
 
 !> Write DIIS weights
 subroutine write_diis_weights(ncplx,idsx,ngroup,nkpts,itdiis,rds)
-  use module_base
-  use yaml_output
+  use module_precisions
+  use module_bigdft_output
   implicit none
   integer, intent(in) :: ncplx,idsx,ngroup,nkpts,itdiis
   real(tp), dimension(ncplx,idsx+1,ngroup,nkpts), intent(in) :: rds
@@ -439,8 +442,8 @@ END SUBROUTINE write_diis_weights
 
 !> Print gnrms (residue per orbital)
 subroutine write_gnrms(nkpts,norb,gnrms)
-  use module_base
-  use yaml_output
+  use module_precisions
+  use module_bigdft_output
   implicit none
   integer, intent(in) :: norb,nkpts
   real(wp), dimension(norb,nkpts), intent(in) :: gnrms
@@ -465,8 +468,8 @@ END SUBROUTINE write_gnrms
 
 !> Write stress tensor matrix
 subroutine write_strten_info(fullinfo,strten,volume,pressure,message)
-  use module_base
-  use yaml_output
+  use module_precisions
+  use module_bigdft_output
   implicit none
   logical, intent(in) :: fullinfo
   real(gp), intent(in) :: volume,pressure
@@ -563,13 +566,13 @@ end subroutine write_atomic_density_matrix
 !! Performs also some cross-checks with other variables
 !! The pointers in atoms structure have to be associated or nullified.
 subroutine print_atomic_variables(atoms, hmax, ixc)
-  use module_base
+  use module_precisions
   use module_types
   use public_enums, only: RADII_SOURCE,PSPCODE_HGH,PSPCODE_HGH_K,PSPCODE_HGH_K_NLCC,&
        PSPCODE_PAW,PSPCODE_GTH, PSPCODE_PSPIO
   use public_keys, only: COEFF_KEY
   use module_xc
-  use yaml_output
+  use module_bigdft_output
   implicit none
   type(atoms_data), intent(in) :: atoms
   real(gp), intent(in) :: hmax
@@ -877,12 +880,11 @@ END SUBROUTINE print_memory_estimation
 
 !> Display information about the box and the grid
 subroutine print_atoms_and_grid(Glr, atoms, rxyz, hx, hy, hz)
-  use module_defs
-  use numerics, only: Bohr_Ang
+  use module_precisions
   use module_types
-  use yaml_output
-  use yaml_strings
+  use module_bigdft_output
   use locregs
+  use f_precisions, only: UNINITIALIZED
   implicit none
   !Arguments
   type(atoms_data), intent(in) :: atoms
@@ -919,10 +921,10 @@ END SUBROUTINE print_atoms_and_grid
 !> Write atomic file in yaml format
 subroutine wtyaml(iunit,energy,rxyz,astruct,wrtforces,forces, &
      & wrtlog, shift, hgrids)
-  use module_base, only: f_err_throw,Bohr_Ang
-  use module_defs, only: gp, UNINITIALIZED
-  use yaml_output
-  use yaml_strings
+  use module_precisions
+  use module_bigdft_errors
+  use f_precisions, only: UNINITIALIZED
+  use module_bigdft_output
   use module_atoms, only: atomic_structure,frozen_itof
   use ao_inguess, only: charge_and_spol
   use at_domain, only: domain_geocode
@@ -1130,7 +1132,7 @@ subroutine print_wfd(wfd)
 END SUBROUTINE print_wfd
 
 subroutine print_nlpsp(nlpsp)
-  use module_defs, only: gp
+  use module_precisions
   use module_types, only: DFT_PSP_projectors
   use yaml_output
   implicit none
@@ -1185,9 +1187,8 @@ END SUBROUTINE print_nlpsp
 !> Display information about the electronic orbitals
 subroutine print_orbitals(orbs, geocode)
   use module_types, only: orbitals_data
-  use module_defs, only: gp
-  use yaml_output
-  use yaml_strings
+  use module_precisions
+  use module_bigdft_output
   implicit none
   type(orbitals_data), intent(in) :: orbs
   character(len = 1), intent(in) :: geocode

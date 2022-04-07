@@ -7,7 +7,7 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 module module_cfd
-   use module_base
+   use module_precisions
    implicit none
 
    private
@@ -96,6 +96,7 @@ contains
    end subroutine nullify_cfd_data
 
    subroutine cfd_free(cfd)
+      use module_bigdft_arrays
       implicit none
       type(cfd_data), intent(inout) :: cfd
 
@@ -115,6 +116,7 @@ contains
    end subroutine cfd_free
 
    subroutine cfd_allocate(cfd,nat)
+      use module_bigdft_arrays
       implicit none
       integer, intent(in) :: nat
       type(cfd_data), intent(inout) :: cfd
@@ -146,6 +148,7 @@ contains
    !!$  end function cfd_get_centers_ptr
 
    subroutine cfd_set_centers(cfd,rxyz)
+      use module_bigdft_arrays
       implicit none
       type(cfd_data), intent(inout) :: cfd
       real(gp), dimension(3,cfd%nat), intent(in) :: rxyz
@@ -194,6 +197,7 @@ contains
    !
    subroutine cfd_field(cfd,iproc)
      use yaml_output
+     use yaml_strings
       !
       implicit none
       !

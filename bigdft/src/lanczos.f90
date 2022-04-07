@@ -9,7 +9,8 @@
 
 
 subroutine dirac_hara (rho, E , V)
-   use module_base
+   use module_precisions
+   use numerics
 
    implicit none
 
@@ -59,7 +60,8 @@ END SUBROUTINE dirac_hara
 
 function GetBottom(atoms,nspin)
 
-   use module_base
+   use module_precisions
+   use module_bigdft_arrays
    use ao_inguess, only: &
         iguess_generator,ao_nspin_ig,nmax_occ_ao
    use module_types

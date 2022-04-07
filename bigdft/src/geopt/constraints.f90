@@ -22,7 +22,8 @@ module constraints
 
 
       subroutine read_constraints(ndim,natoms,cvdata)
-        use module_base    !to use constants
+        use module_bigdft_arrays
+        use numerics
         implicit none
         integer , intent(in) :: ndim
         integer , intent(in) :: natoms
@@ -87,7 +88,7 @@ module constraints
 ! ---------
 
       subroutine  deallocate_cvdata(cvdata)
-      use module_base
+      use module_bigdft_arrays
       implicit none
       type(cons_data), intent(inout) :: cvdata
 
@@ -768,8 +769,8 @@ end module  !_____________________________________
 
 !----------------------------------------------------------------------------------------------------------------------------
    subroutine shake(ndim,natoms,dt,amass,rxyz,drxyz0,cvdata)
-      use module_base
       use constraints
+      use module_bigdft_arrays
 
 
       implicit none 
@@ -885,8 +886,8 @@ end module  !_____________________________________
 !------------------------------------------------------------
 
       subroutine  rattle(ndim,natoms,dt,amass,fxyz,drxyz,rxyz,vxyz,cvdata) 
-      use module_base
       use constraints
+      use module_bigdft_arrays
       implicit none
           type(cons_data),intent(inout)  ::  cvdata
 !         integer,intent(inout)           ::  istep

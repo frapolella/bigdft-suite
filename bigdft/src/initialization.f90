@@ -10,10 +10,11 @@
 
 !> Initialization of acceleration (OpenCL)
 subroutine init_material_acceleration(iproc,matacc,GPU)
-  use module_base
+  use module_bigdft_mpi
   use module_types
   use yaml_output
   use module_input_keys, only: material_acceleration
+  use wrapper_linalg, only: GPUblas
   implicit none
   integer, intent(in):: iproc
   type(material_acceleration), intent(in) :: matacc
@@ -106,7 +107,6 @@ END SUBROUTINE init_material_acceleration
 
 
 subroutine release_material_acceleration(GPU)
-  use module_base
   use module_types
   implicit none
   type(GPU_pointers), intent(inout) :: GPU
@@ -121,9 +121,10 @@ END SUBROUTINE release_material_acceleration
 
 !> Give the number of MPI processes per node (nproc_node) and before iproc (iproc_node)
 subroutine processor_id_per_node(iproc,nproc,iproc_node,nproc_node)
-  use module_base
+  use module_bigdft_profiling
+  use module_bigdft_mpi
   use module_types
-  use dynamic_memory
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: iproc, nproc
   integer, intent(out) :: iproc_node, nproc_node

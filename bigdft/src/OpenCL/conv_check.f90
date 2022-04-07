@@ -11,8 +11,9 @@
 
 !> Program test for the convolution in GPU (OpenCL version)
 program conv_check_ocl
-  use yaml_output
-   use module_base
+   use yaml_output
+   use module_precisions
+   use module_bigdft_arrays
    implicit none
    integer  :: n1,n2,n3,n1bis,n2bis,n3bis
    real(gp) :: hx,r2,sigma2,x,maxdiff,arg !n(c) hy,hz

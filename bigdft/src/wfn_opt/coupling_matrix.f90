@@ -7,7 +7,7 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 subroutine center_of_charge(at,rxyz,cc)
-  use module_base
+  use module_precisions
   use module_types
   implicit none
   type(atoms_data), intent(in) :: at
@@ -46,10 +46,15 @@ subroutine calculate_coupling_matrix(iproc,nproc,dir_output,boxit,tddft_approach
      center_of_charge,pkernel,dvxcdrho,psirocc,psivirtr)
   use module_types
   use Poisson_Solver, except_dp => dp, except_gp => gp
-  use module_base
+  use module_precisions
   use yaml_output
   use box
   use f_harmonics
+  use module_bigdft_arrays
+  use f_utils
+  use f_enums
+  use module_bigdft_mpi
+  use module_bigdft_profiling
   implicit none
   type(f_enumerator), intent(in) :: tddft_approach
   character(len=*), intent(in) :: dir_output
@@ -336,12 +341,17 @@ end subroutine calculate_coupling_matrix
 !> Calculate the coupling matrix needed for Casida's TDDFT approach
 subroutine coupling_matrix_prelim(iproc,nproc,geocode,tddft_approach,nspin,lr,orbsocc,orbsvirt,i3s,n3p,&
      hxh,hyh,hzh,chargec,pkernel,dvxcdrho,psirocc,psivirtr,exc_fac)
-  use module_base
+  use module_precisions
   use module_types
   use Poisson_Solver, except_dp => dp, except_gp => gp
-  use yaml_output
+  use module_bigdft_output
+  use module_bigdft_mpi
   use bounds, only: ext_buffers
   use locregs
+  use module_bigdft_arrays
+  use wrapper_linalg
+  use f_utils
+  use module_bigdft_profiling
   implicit none
   character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
   character(len=4), intent(in) :: tddft_approach

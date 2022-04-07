@@ -37,7 +37,7 @@
 !*************************************************************************
 !
 module module_morse_bulk
-    use module_base
+    use module_precisions
     implicit none
 
     !default private
@@ -61,8 +61,11 @@ module module_morse_bulk
     public init_morse_slab
     contains 
 subroutine init_morse_slab(paramset,paramfile,geocode,units)
-    use module_base
     use yaml_output
+    use module_bigdft_errors
+    use module_bigdft_mpi
+    use numerics
+    use f_utils
     implicit none
     !parameters
     character(len=*), intent(in) :: paramset
@@ -149,8 +152,10 @@ subroutine init_morse_slab(paramset,paramfile,geocode,units)
     endif
 end subroutine init_morse_slab
 subroutine init_morse_bulk(paramset,paramfile,geocode)
-    use module_base
+    use module_bigdft_errors
+    use module_bigdft_mpi
     use yaml_output
+    use numerics
     implicit none
     !parameters
     character(len=*), intent(in) :: paramset
@@ -203,7 +208,7 @@ subroutine init_morse_bulk(paramset,paramfile,geocode)
     endif
 end subroutine init_morse_bulk
 subroutine morse_slab_wrapper(nat,alat,rxyz, fxyz, epot)
-    use module_base
+    use module_bigdft_errors
     implicit none 
     !parameter
     integer, intent(in) :: nat
@@ -223,7 +228,7 @@ subroutine morse_slab_wrapper(nat,alat,rxyz, fxyz, epot)
        alat_int, use_cutoff, rcut)
 end subroutine morse_slab_wrapper
 subroutine morse_bulk_wrapper(nat,alat,rxyz, fxyz, epot)
-    use module_base
+    use module_bigdft_errors
     implicit none 
     !parameter
     integer, intent(in) :: nat
