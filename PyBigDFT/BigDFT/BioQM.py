@@ -912,16 +912,18 @@ class BioSystem(System):
                               lookup.items()}
         self._cached_refragment = {}
 
-    def refragment(self, cutoff=0.05, view=None):
+    def refragment(self, cutoff=0.05, view=None, groups=[]):
         """
         Identify the system's fragmentation and represent it in terms of the
         systems' residues.
         Employs the user defined cutoff to find the correct fragmentation
 
         Args:
-            cutoff (float): cutoff employed for the refragmentation
+            cutoff (float): cutoff employed for the refragmentation.
             view (dict): the view to be imposed as a starting
-                fragmentation in the system
+                fragmentation in the system.
+            groups (list): list of groups of the fragments view that
+                will be employed as an initial guess for the fragmentation.
         """
         from BigDFT import Systems
 
@@ -937,34 +939,62 @@ class BioSystem(System):
             else:
                 remapping = data
             return remapping
-        fw = Systems.FragmentView(self.purities, self.bond_orders,
-                                  charges={k: f.nel for k, f in self.items()})
-        if view is None:
-            new_view = fw
-            sys = Systems.System(self)
+
+        auto_fragment_kw = dict(cutoff=cutoff, verbose=True,
+                                criteria="bondorder")
+
+        review = {} if view is None else view.copy()
+        for gr in groups:
+            if view is None:
+                nw = {f: [f] for f in gr}
+            else:
+                nw = {}
+                for f in gr:
+                    nw[f] = view[f]
+                    review.pop(f)
+
+            review.update(self.auto_fragment(self.bigdft_tool, self.purities,
+                                             self.bond_orders, nw,
+                                             **auto_fragment_kw))
+
+        if view is None and len(review) == 0:
+            review = view
         else:
-            new_view = fw.refragment(view)
-            sys = self.reform_superunits(view)
-        remapping = self.bigdft_tool.auto_fragment(sys, new_view, cutoff,
-                                                   verbose=True,
-                                                   criteria="bondorder")
-        # the mapping has to be reworked in terms of a view
-        # to prevent renaming of the original fragments
-        if view is not None:
-            remap = {}
-            for frag, lst in remapping.items():
-                if frag in view and lst == view[frag]:
-                    remap[frag] = lst
-                    continue
-                remap[frag] = []
-                for orig_frag in view:
-                    if all(f in frag.split('+') for f in orig_frag.split('+')):
-                        remap[frag] += view[orig_frag]
-            remapping = remap
+            review = clean_view(review, self)
+
+        remapping = self.auto_fragment(self.bigdft_tool, self.purities,
+                                       self.bond_orders, review,
+                                       **auto_fragment_kw)
+
+        # fw = Systems.FragmentView(self.purities, self.bond_orders,
+        #                          charges={k: f.nel for k, f in self.items()})
+        # if view is None:
+        #     new_view = fw
+        #     sys = Systems.System(self)
+        # else:
+        #     new_view = fw.refragment(view)
+        #     sys = self.reform_superunits(view)
+        # remapping = self.bigdft_tool.auto_fragment(sys, new_view, cutoff,
+        #                                            verbose=True,
+        #                                            criteria="bondorder")
+        # # the mapping has to be reworked in terms of a view
+        # # to prevent renaming of the original fragments
+        # if view is not None:
+        #     remap = {}
+        #     for frag, lst in remapping.items():
+        #         if frag in view and lst == view[frag]:
+        #             remap[frag] = lst
+        #             continue
+        #         remap[frag] = []
+        #         for orig_frag in view:
+        #             if all(f in frag.split('+')
+        #                    for f in orig_frag.split('+')):
+        #                 remap[frag] += view[orig_frag]
+        #     remapping = remap
         self._cached_refragment[str(cutoff)] = remapping
         return remapping
 
-    def chessboards(self, cutoffs, initial_view=None):
+    def chessboards(self, cutoffs, initial_view=None, initial_groups=[]):
         """
         Define a coherent group of fragmentations that are provided
         from the loosest to tightest cutoffs.
@@ -973,9 +1003,11 @@ class BioSystem(System):
 
         Args:
             cutoffs (list): list of floating point numbers of the desired
-                cutoffs values
+                cutoffs values.
             initial_view (dict): mapping of the initial fragmentation that will
-                be imposed strating from the loosest cutoff
+                be imposed strating from the loosest cutoff.
+            initial_groups (list): groups of the initial view which will
+                be first considered for fragmentation.
         Returns:
             dict: dictionary of the view. the values of the dictionary are
                 length-1 lists such that subsequent views (for instance found
@@ -984,9 +1016,21 @@ class BioSystem(System):
         coff = sorted(cutoffs, reverse=True)
         cb = {}
         current_view = None if initial_view is None else initial_view.copy()
+        current_groups = initial_groups
         self._cached_refragment = {}  # remove the caching for refragmenting
         for c in coff:
-            current_view = self.refragment(c, view=current_view)
+            current_view = self.refragment(c, view=current_view,
+                                           groups=current_groups)
+            # preserve the group association as most as possible
+            new_groups = []
+            for gr in current_groups:
+                new_gr = []
+                for frag, fragl in current_view.items():
+                    if all(f in fragl for f in gr):
+                        new_gr.append(frag)
+                if len(new_gr) > 0:
+                    new_groups.append(new_gr)
+            current_groups = new_groups
             cb[c] = [current_view]
         return cb
 
@@ -1216,11 +1260,14 @@ class BioSystem(System):
                 interaction with the environment
         """
         from numpy import array
+        from BigDFT.Systems import flatten_from_view
         interactions, feedback = _interaction_and_feedback(self,
                                                            target, criteria,
                                                            environment, view)
-        return array([f if frag in target else i for i, f, frag in zip(
-                interactions, feedback, self.fragment_names)])
+        flattened_target = flatten_from_view(target, view)
+        return array([f if frag in flattened_target else i
+                      for i, f, frag in zip(interactions, feedback,
+                                            self.fragment_names)])
 
     def identify_contact_region(self, target, cutoff_bo=0.001,
                                 cutoff_el=1.e10, view=None):
@@ -1279,12 +1326,14 @@ class BioSystem(System):
         """
 
         from ase.units import Hartree, kcal, mol
+        from BigDFT.Systems import flatten_from_view
         factor = Hartree / (kcal/mol)
         contact, strengths = self.identify_contact_region(target, cutoff_bo,
                                                           cutoff_el/factor,
                                                           view=view)
-        target_zone = [f for f in contact if f in target]
-        environment_zone = [f for f in contact if f not in target]
+        flattened_target = flatten_from_view(target, view)
+        target_zone = [f for f in contact if f in flattened_target]
+        environment_zone = [f for f in contact if f not in flattened_target]
         nm = name + '_' if len(name) > 0 else ''
         self.set_fragment_quantities(
             nm+'contact_regions', {f: 1.0 if f in target_zone else (
@@ -1388,8 +1437,9 @@ class BioSystem(System):
                 return region
             review = []
             for frag in view:
-                review.append('+'.join([su for su in view[frag]
-                                        if su in region]))
+                subfrag = [su for su in view[frag] if su in region]
+                if len(subfrag) > 0:
+                    review.append('+'.join(subfrag))
             return review
 
         def distribute_results(dd):
@@ -1402,7 +1452,6 @@ class BioSystem(System):
         er1 = self.d3PBE_energy(subsystem=region1)
         er2 = self.d3PBE_energy(subsystem=region2)
         allints = {}
-        print (regroup_region(region1, view), 'regrouped')
         intsr1 = fill_dictionary_in_parallel(nthreads,
                                              regroup_region(region1, view),
                                              _three_point_dispersion,

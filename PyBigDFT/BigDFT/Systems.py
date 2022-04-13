@@ -649,6 +649,66 @@ class System(MutableMapping):
                 at.set_position(at2.get_position())
                 i += 1
 
+    def fragment_view(self, purities, bond_orders, view=None):
+        """Returns the fragment view of the system, according to a mapping.
+
+        Args:
+            view (dict): Mapping of the fragments to be taken initially.
+            btool (BigDFT.PostProcessing.BigDFTool): Postprocessing class.
+            purities (dict): purities of the fragments.
+            bond_orders(dict): fragment bond orders.
+
+            **kwargs: keyword arguments of
+                `~py:func:BigDFT.PostProcessing.auto_fragment` method.
+
+        Returns:
+            FragmentView: the system fragment view
+        """
+        fw = FragmentView(purities, bond_orders,
+                          charges={k: f.nel for k, f in self.items()})
+        if view is None:
+            new_fw = fw
+        else:
+            new_fw = fw.refragment(view)
+        return new_fw
+
+    def auto_fragment(self, btool, purities, bond_orders, view=None, **kwargs):
+        """Calculates an automatic fragmentation of the system.
+
+        Args:
+            view (dict): Mapping of the fragments to be taken initially.
+            btool (BigDFT.PostProcessing.BigDFTool): Postprocessing class.
+            purities (dict): purities of the fragments.
+            bond_orders(dict): fragment bond orders.
+
+            **kwargs: keyword arguments of
+                `~py:func:BigDFT.PostProcessing.auto_fragment` method.
+
+        Returns:
+            dict:  the new fragmentation obtained, provided as a mapping.
+
+        """
+        new_view = self.fragment_view(purities, bond_orders, view=view)
+        if view is None:
+            sys = System(self)
+        else:
+            sys = self.reform_superunits(view)
+        remapping = btool.auto_fragment(sys, new_view, **kwargs)
+        # the mapping has to be reworked in terms of a view
+        # to prevent renaming of the original fragments
+        if view is not None:
+            remap = {}
+            for frag, lst in remapping.items():
+                if frag in view and lst == view[frag]:
+                    remap[frag] = lst
+                    continue
+                remap[frag] = []
+                for orig_frag in view:
+                    if all(f in frag.split('+') for f in orig_frag.split('+')):
+                        remap[frag] += view[orig_frag]
+            remapping = remap
+        return remapping
+
 
 def lineup_system(sys):
     """
@@ -985,6 +1045,17 @@ def select_from_view(view, targets):
                 reselect.append(key)
                 break
     return reselect
+
+
+def flatten_from_view(target, view):
+    """Include all the fragments of the view which define target."""
+    if view is None:
+        flattened_target = target
+    else:
+        flattened_target = []
+        for t in target:
+            flattened_target += view[t]
+    return flattened_target
 
 
 def system_from_dict_positions(posinp, units='angstroem'):
