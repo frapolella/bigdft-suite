@@ -12,8 +12,9 @@
 !! and shifts the atoms such that their position is the most symmetric possible wrt the simulation cell.
 !! Assign these values to the global localisation region descriptor.
 subroutine system_size(atoms,rxyz,crmult,frmult,hx,hy,hz,OCLconv,Glr)
-   use module_base
+   use module_precisions
    use module_types
+   use module_bigdft_errors
    use yaml_strings, only: yaml_toa
    use locregs
    use at_domain
@@ -277,7 +278,7 @@ END SUBROUTINE system_size
 !> Here the dimensions should be corrected in order to 
 !! allow the fft for the preconditioner and for Poisson Solver
 subroutine correct_grid(a,h,n)
-   use module_base
+   use module_precisions
    use Poisson_Solver, except_dp => dp, except_gp => gp
    implicit none
    real(gp), intent(in) :: a
@@ -319,10 +320,10 @@ subroutine correct_grid(a,h,n)
 END SUBROUTINE correct_grid
 
 subroutine export_grids(fname, atoms, rxyz, hx, hy, hz, n1, n2, n3, logrid_c, logrid_f)
-  use module_defs, only: gp
+  use module_precisions
   use f_precisions, only: f_byte
   use module_types
-  use module_base, only: f_err_throw
+  use module_bigdft_errors
   use module_atoms, only: write_xyz_bc
   use at_domain, only: domain_geocode
   implicit none

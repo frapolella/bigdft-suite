@@ -14,20 +14,26 @@
 subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,&
      nlpsp,linflag,unblock_comms,GPU,wfn,&
      energs,rpnrm,xcstr)
-  use module_base
+  use module_precisions
+  use f_enums
+  use module_bigdft_mpi
+  use module_bigdft_errors
   use module_types
   use module_interfaces, only: LocalHamiltonianApplication, SynchronizeHamiltonianApplication, &
        & XC_potential, communicate_density, free_full_potential, sumrho
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use module_mixing
-  use yaml_output
+  use module_bigdft_output
   use rhopotential, only: full_local_potential
   use public_enums
   use rhopotential, only: updatePotential,exchange_and_correlation
   use module_cfd, only: cfd_dump_info, cfd_field, cfd_is_converged
-  use f_enums, only: toi
   use module_asd, only: asd_data, asd_wrapper, asd
   use at_domain, only: domain_volume
+  use f_precisions, only: UNINITIALIZED
+  use module_bigdft_arrays
+  use wrapper_linalg
+  use module_bigdft_profiling
   !
   implicit none
   !Arguments
@@ -542,13 +548,16 @@ end subroutine psitohpsi
 subroutine FullHamiltonianApplication(iproc,nproc,at,orbs,&
      Lzd,nlpsp,confdatarr,ngatherarr,pot,psi,hpsi,paw,&
      energs,SIC,GPU,xc,pkernel,orbsocc,psirocc)
-  use module_base
+  use module_precisions
   use module_types
   use module_interfaces, only: LocalHamiltonianApplication, SynchronizeHamiltonianApplication
   use module_xc
   use public_enums, only: PSPCODE_PAW
   use yaml_output
   use locreg_operations, only: confpot_data
+  use module_bigdft_profiling
+  use module_bigdft_arrays
+  use module_bigdft_errors
   implicit none
   !Arguments
   integer, intent(in) :: iproc,nproc
@@ -620,16 +629,22 @@ END SUBROUTINE FullHamiltonianApplication
 subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
      Lzd,confdatarr,ngatherarr,pot,psi,hpsi,&
      energs,SIC,GPU,PotOrKin,xc,pkernel,orbsocc,psirocc,dpbox,potential,comgp,hpsi_noconf,econf)
-  use module_base
+  use module_precisions
   use module_dpbox, only: denspot_distribution
   use module_types
   use module_xc
   use module_interfaces, only: NK_SIC_potential, psi_to_vlocpsi
   use orbitalbasis
-  use yaml_output
+  use module_bigdft_output
   use communications_base, only: p2pComms
   use locreg_operations
   use overlap_point_to_point
+  use f_precisions, only: f_double, UNINITIALIZED
+  use module_bigdft_mpi
+  use module_bigdft_errors
+  use module_bigdft_arrays
+  use module_bigdft_profiling
+  use f_enums
   implicit none
   !logical, intent(in) :: onlypot !< if true, only the potential operator is applied
   integer, intent(in) :: PotOrKin
@@ -1043,13 +1058,15 @@ end subroutine fill_nobj_par_for_OP2P
 
 subroutine NonLocalHamiltonianApplication(iproc,at,npsidim_orbs,orbs,&
      Lzd,nl,psi,hpsi,eproj_sum,paw)
-  use module_base
+  use module_precisions
   use module_types
   use yaml_output
   use psp_projectors
   use module_atoms
   use orbitalbasis
   use ao_inguess, only: lmax_ao
+  use module_bigdft_profiling
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: iproc, npsidim_orbs
   type(atoms_data), intent(in) :: at
@@ -1270,9 +1287,13 @@ end subroutine NonLocalHamiltonianApplication
 !! in the GPU case puts a barrier to end the overlapped Local and nonlocal applications
 subroutine SynchronizeHamiltonianApplication(nproc,npsidim_orbs,orbs,Lzd,GPU,xc,&
      hpsi,energs,energs_work)
-   use module_base
+   use module_precisions
    use module_types
    use module_xc
+   use module_bigdft_mpi
+   use module_bigdft_profiling
+   use module_bigdft_arrays
+   use wrapper_linalg
    implicit none
    integer, intent(in) :: nproc,npsidim_orbs
    type(orbitals_data), intent(in) :: orbs
@@ -1364,7 +1385,9 @@ END SUBROUTINE SynchronizeHamiltonianApplication
 
 !> Nullify potential (pot)
 subroutine free_full_potential(nproc,flag,xc,pot)
-   use module_base
+   use module_precisions
+   use module_bigdft_profiling
+   use module_bigdft_arrays
    use module_xc
    implicit none
    integer, intent(in) :: nproc, flag
@@ -1388,7 +1411,7 @@ END SUBROUTINE free_full_potential
 
 !> Calculate total energies from the energy terms
 subroutine total_energies(energs, iter, iproc)
-  use module_base
+  use module_bigdft_profiling
   use module_types
   implicit none
   type(energy_terms), intent(inout) :: energs
@@ -1420,12 +1443,16 @@ end subroutine total_energies
 !! is put in hpsi accordingly to the functional
 subroutine calculate_energy_and_gradient(iter,iproc,nproc,GPU,ncong,scf_mode,&
      energs,wfn,gnrm,gnrm_zero)
-  use module_base
+  use module_precisions
   use module_types
   use module_interfaces, only: orthoconstraint, preconditionall2
   use io, only: write_energies
-  use yaml_output
+  use module_bigdft_output
   use communications, only: transpose_v, untranspose_v, toglobal_and_transpose
+  use f_enums
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
   integer, intent(in) :: iproc,nproc,ncong,iter
   type(f_enumerator), intent(in) :: scf_mode
@@ -1617,10 +1644,13 @@ END SUBROUTINE calculate_energy_and_gradient
 !! (transposition, orthonormalisation, inverse transposition)
 subroutine hpsitopsi(iproc,nproc,iter,idsx,wfn,&
    at,nlpsp,eproj_sum)
-   use module_base
+   use module_precisions
+   use module_bigdft_errors
+   use module_bigdft_profiling
+   use module_bigdft_arrays
    use module_types
    use module_interfaces, only: orthogonalize
-   use yaml_output
+   use module_bigdft_output
    use communications, only: transpose_v, untranspose_v
    use public_enums, only: PSPCODE_PAW
    use diis_sd_optimization, only: diis_or_sd
@@ -1776,11 +1806,13 @@ END SUBROUTINE hpsitopsi
 
 !>   First orthonormalisation
 subroutine first_orthon(iproc,nproc,orbs,lzd,comms,psi,hpsi,psit,orthpar,paw)
-   use module_base
+   use module_precisions
    use module_types
    use module_interfaces, only: orthogonalize
    use communications_base, only: comms_cubic
    use communications, only: transpose_v, untranspose_v
+   use module_bigdft_arrays
+   use module_bigdft_profiling
    implicit none
    integer, intent(in) :: iproc,nproc
    type(orbitals_data), intent(in) :: orbs
@@ -1856,9 +1888,11 @@ END SUBROUTINE first_orthon
 
 !>   Transform to KS orbitals and deallocate hpsi wavefunction (and also psit in parallel)
 subroutine last_orthon(iproc,nproc,iter,wfn,evsum,opt_keeppsit)
-   use module_base
+   use module_precisions
    use module_types
    use communications, only: transpose_v, untranspose_v
+   use module_bigdft_profiling
+   use module_bigdft_arrays
    implicit none
    integer, intent(in) :: iproc,nproc,iter
    real(wp), intent(out) :: evsum
@@ -1910,9 +1944,11 @@ subroutine last_orthon(iproc,nproc,iter,wfn,evsum,opt_keeppsit)
 END SUBROUTINE last_orthon
 
 subroutine eigensystem_info(iproc,nproc,tolerance,nvctr,orbs,psi)
-  use module_base
+  use module_precisions
   use module_types
   use module_interfaces, only: write_eigenvalues_data
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
   integer, intent(in) :: iproc,nproc,nvctr
   real(gp), intent(in) :: tolerance !< threshold to classify degenerate eigenvalues
@@ -1957,10 +1993,10 @@ end subroutine eigensystem_info
 
 !> find the gap once the fermi level has been found
  subroutine orbs_get_gap(orbs,ikpt_homo,ikpt_lumo,ispin_homo,ispin_lumo,homo,lumo,occup_lumo)
-   use module_base
-   use module_defs, only: gp
+   use module_bigdft_errors
+   use module_precisions
    use module_types, only: orbitals_data
-   use dictionaries, only: f_err_throw
+   use module_bigdft_profiling
    implicit none
    integer, intent(out) :: ikpt_lumo,ikpt_homo,ispin_homo,ispin_lumo
    real(gp), intent(out) :: homo,lumo,occup_lumo
@@ -2105,8 +2141,12 @@ end subroutine eigensystem_info
 
 !>   Calculate magnetic moments
 subroutine calc_moments(iproc,nproc,norb,norb_par,nvctr,nspinor,psi,mom_vec)
-   use module_base
+   use module_precisions
    use module_types
+   use module_bigdft_mpi
+   use module_bigdft_arrays
+   use wrapper_linalg
+   use module_bigdft_profiling
    implicit none
    integer, intent(in) :: iproc,nproc,norb,nvctr,nspinor
    integer, dimension(0:nproc-1), intent(in) :: norb_par
@@ -2169,11 +2209,14 @@ END SUBROUTINE calc_moments
 
 !> Check communications (transpose and untranspose orbitals)
 subroutine check_communications(iproc,nproc,orbs,lzd,comms)
-   use module_base
+   use module_precisions
    use module_types
    use yaml_output
    use communications_base, only: comms_cubic
    use communications, only: transpose_v, untranspose_v
+   use module_bigdft_mpi
+   use module_bigdft_arrays
+   use module_bigdft_profiling
    implicit none
    integer, intent(in) :: iproc,nproc
    type(orbitals_data), intent(in) :: orbs
@@ -2383,7 +2426,7 @@ END SUBROUTINE check_communications
 
 !> define a value for the wavefunction which is dependent of the indices
 subroutine test_value(ikpt,iorb,ispinor,icomp,val)
-   use module_base
+   use module_precisions
    implicit none
    integer, intent(in) :: ikpt,icomp,iorb,ispinor
    real(wp), intent(out) :: val
@@ -2506,7 +2549,8 @@ END SUBROUTINE test_value
 
 
 subroutine broadcast_kpt_objects(nproc, nkpts, ndata, data, ikptproc)
-   use module_base
+   use module_precisions
+   use module_bigdft_mpi
    use module_types
    implicit none
    integer, intent(in) :: nproc, nkpts, ndata
@@ -2852,15 +2896,20 @@ END SUBROUTINE broadcast_kpt_objects
 
 
 subroutine integral_equation(iproc,nproc,atoms,wfn,ngatherarr,local_potential,GPU,xc,nlpsp,rxyz,paw)
-  use module_base
+  use module_precisions
+  use dictionaries
   use module_types
   use module_xc
   use module_interfaces, only: LocalHamiltonianApplication, plot_wf
   use Poisson_Solver, except_dp => dp, except_gp => gp
-  use yaml_output
+  use module_bigdft_output
   use yaml_parse, only: yaml_load
   use locreg_operations
   use at_domain, only: domain_geocode
+  use wrapper_linalg
+  use module_bigdft_arrays
+  use numerics
+  use module_bigdft_profiling
   implicit none
   integer, intent(in) :: iproc,nproc
   type(atoms_data), intent(in) :: atoms
@@ -2965,20 +3014,20 @@ end subroutine integral_equation
 
 !> Compute the Dij coefficients from the current KS potential.
 subroutine paw_compute_dij(paw, at, denspot, vxc, e_paw, e_pawdc, compch_sph)
-  use module_base, only: bigdft_mpi, f_err_throw
-  use module_types, only: paw_objects, atoms_data, DFT_local_fields, &
-       & TCAT_PAW_DIJ, TCAT_LIBPAW
+  use module_bigdft_mpi
+  use module_bigdft_errors
+  use module_types, only: paw_objects, atoms_data, DFT_local_fields
+  use module_bigdft_profiling
   use public_enums, only: KS_POTENTIAL
-  use module_defs, only: gp
+  use module_precisions
   use numerics, only: Ha_eV
   use m_paw_an, only: paw_an_reset_flags
   use m_paw_ij, only: paw_ij_reset_flags
   use m_pawdij, only: pawdij
   use abi_defs_basis, only: tol14
   use abi_interfaces_add_libpaw, only: abi_pawdenpot
-  use dynamic_memory
+  use module_bigdft_arrays
   use f_utils
-  use time_profiling
   use yaml_output
   use module_xc, only: xc_isgga
   implicit none
@@ -3062,15 +3111,16 @@ end subroutine paw_compute_dij
 !> Compute the PAW quantities rhoij (augmentation occupancies)
 !  Remember:for each atom, rho_ij=Sum_{n,k} {occ(n,k)*<Cnk|p_i><p_j|Cnk>}
 subroutine paw_compute_rhoij(paw, orbs, atoms)
-  use module_base, only: bigdft_mpi, gp
-  use module_types, only: orbitals_data, paw_objects, atoms_data, TCAT_LIBPAW
+  use module_precisions
+  use module_bigdft_mpi
+  use module_types, only: orbitals_data, paw_objects, atoms_data
+  use module_bigdft_profiling
   use m_pawrhoij, only: pawrhoij_type, pawrhoij_init_unpacked, pawrhoij_mpisum_unpacked, &
        & pawrhoij_free, symrhoij, pawrhoij_free_unpacked
   use abi_defs_basis, only: AB7_NO_ERROR
   use m_ab6_symmetry
   use abi_interfaces_numeric, only: abi_mati3inv
-  use dynamic_memory
-  use time_profiling
+  use module_bigdft_arrays
   use abi_interfaces_add_libpaw, only: abi_pawaccrhoij
   implicit none
   type(paw_objects), intent(inout) :: paw
@@ -3191,16 +3241,15 @@ subroutine paw_compute_rhoij(paw, orbs, atoms)
 END SUBROUTINE paw_compute_rhoij
 
 subroutine paw_update_rho(paw, denspot, atoms)
-  use module_defs, only: gp, dp
-  use module_base, only: bigdft_mpi
-  use module_types, only: paw_objects, DFT_local_fields, TCAT_LIBPAW, TCAT_PAW_RHOIJ
+  use module_precisions
+  use module_bigdft_mpi
+  use module_bigdft_profiling
+  use module_types, only: paw_objects, DFT_local_fields
   use public_enums, only: ELECTRONIC_DENSITY
   use module_atoms
   use yaml_output
   use abi_interfaces_add_libpaw, only: abi_pawmknhat
-  use dynamic_memory
-  use time_profiling
-  use wrapper_MPI
+  use module_bigdft_arrays
   use wrapper_linalg
   implicit none
   type(paw_objects), intent(inout) :: paw

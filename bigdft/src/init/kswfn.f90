@@ -9,10 +9,10 @@
 
 
 subroutine kswfn_free_scf_data(KSwfn, freePsit)
-  use module_base
   use module_types
   use memory_profiling
   use diis_sd_optimization, only: deallocate_diis_objects
+  use module_bigdft_arrays
   implicit none
   !Arguments
   type(DFT_wavefunction), intent(inout) :: KSwfn
@@ -32,7 +32,7 @@ end subroutine kswfn_free_scf_data
 
 subroutine kswfn_init_comm(wfn, dpbox, iproc, nproc, nspin, imethod_overlap)
   use module_dpbox, only: denspot_distribution
-  use module_base
+  use module_bigdft_profiling
   use module_types
   !use module_interfaces, except_this_one => kswfn_init_comm
   use communications_base, only: comms_linear_null

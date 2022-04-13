@@ -245,8 +245,13 @@ class RemoteRunner(Runner, RemoteScript):
         """Ensure protected arguments, and gather the files to send."""
         reargs = self._check_protected_arguments(self.run_options['arguments'])
         self.remote_function.arguments = reargs
-        self.url.ensure_dir(self.run_options['local_dir'], force_local=True)
-        self.url.ensure_dir(self.run_options['remote_dir'])
+        if hasattr(self, 'directories_ensured') and self.directories_ensured:
+            pass
+        else:
+            self.url.ensure_dir(self.run_options['local_dir'],
+                                force_local=True)
+            self.url.ensure_dir(self.run_options['remote_dir'])
+            self.directories_created(True)
         if hasattr(self, 'files_to_send'):
             files_to_send = self.files_to_send
         else:
@@ -305,18 +310,25 @@ class RemoteRunner(Runner, RemoteScript):
                 return {'status': 'finished_remotely'}
         self._logger.debug('beginning run prep')
         command = self.call()
-        asynchronous = False
-        if self.run_options['asynchronous'] and self.url.local:
-            asynchronous = True  # command += ' &'
-        self._logger.debug(f'running calc with command "{command}" and '
-                           f'asynchronous: {asynchronous}')
-        self.url.cmd(command, asynchronous=asynchronous)
-        return {'status': 'submitted'}
+        run_command = not self.run_options.get('get_command', False)
+        if run_command:
+            asynchronous = False
+            if self.run_options['asynchronous'] and self.url.local:
+                asynchronous = True  # command += ' &'
+            self._logger.debug(f'running calc with command "{command}" and '
+                               f'asynchronous: {asynchronous}')
+            self.url.cmd(command, asynchronous=asynchronous)
+            return {'status': 'submitted'}
+        else:
+            return {'status': 'lazy='+command}
 
     def post_processing(self, files, status):
         """Fetch the results for finished runs if async. All runs if not."""
         if self.protocol == 'aiida':
             return self.remote_function._result
+        # retrieve the command only if the run is declared as lazy
+        if status.startswith('lazy='):
+            return '='.join(status.split('=')[1:])
         if self.run_options['asynchronous']:
             if status == 'finished_locally':
                 if self.verbose:
@@ -354,17 +366,15 @@ class RemoteDataset(Dataset):
         self._logger.debug(f'creating database at {database_file}')
 
         self.database = RunsDatabase(database_file)
-        self._logger.debug('looking for protocol in args')
-        self.protocol = kwargs.get('protocol', None)
-        self._logger.debug(f'{self.protocol}')
 
-        self._logger.debug('looking for verbose in args')
+        self.protocol = kwargs.get('protocol', None)
+        self._logger.debug(f'protocol {self.protocol} taken from kwargs')
+
         self.verbose = kwargs.get('verbose', True)
-        self._logger.debug(f'{self.verbose}')
+        self._logger.debug(f'verbose {self.verbose} taken from kwargs')
 
         self.url = _ensure_url(kwargs.get('url', None), self.verbose)
-        # self.database_file = database_file
-        # self.database = self._construct_database(self.database_file)
+        self.set_postprocessing_function(submit_remote_script)
 
     def append_run(self, id, remote_runner=None, **kwargs):
         """Add a remote run into the dataset.
@@ -412,6 +422,20 @@ class RemoteDataset(Dataset):
         # the arguments have to be substituted before the run call
         if remote_runner is not None:
             self._logger.debug('pre-specified runner given in args')
+            # need to overwrite any runner arguments given to the dataset
+            # however if the protocol is mismatched, the runner will already
+            # be incorrectly created, so raise a ValueError
+            dataset_protocol = self.get_global_option('protocol')
+
+            if dataset_protocol != remote_runner.get_global_option('protocol'):
+                raise ValueError('Protocol mismatch between runner and '
+                                 f'dataset! For a {dataset_protocol} run, '
+                                 f'pass protocol="{dataset_protocol}" to the '
+                                 'runner creation, not the RemoteDataset')
+
+            dataset_global_options = self.global_options()
+
+            remote_runner.update_global_options(**dataset_global_options)
             remote_script = remote_runner
             remote_script.name = name
         else:
@@ -442,11 +466,13 @@ class RemoteDataset(Dataset):
         selection = []
         force = self.run_options['force']
         self._logger.debug(f'force is set to {force}, commencing itemisation')
+        remote_dirs = set()
+        local_dirs = set()
         for irun, (name, calc) in enumerate(zip(self.names, self.calculators)):
             # Check the database.
             do_it = True
             if not force:
-                if self.database.exists(name):  # self._check_database(name):
+                if self.database.exists(name):
                     run_dir = self.get_global_option('run_dir')
                     warnmsg = f'({name}, {run_dir}) already submitted'
                     self._logger.warning(warnmsg)
@@ -459,12 +485,19 @@ class RemoteDataset(Dataset):
             remote_runner = calc['calc']
             remote_dir = get_info_from_runner(irun, 'remote_dir')
             local_dir = get_info_from_runner(irun, 'local_dir')
-            self.url.ensure_dir(remote_dir)
-            self.url.ensure_dir(local_dir)
+            # ensure the remote and local_directories
+            if remote_dir not in remote_dirs:
+                self.url.ensure_dir(remote_dir)
+            if local_dir not in local_dirs:
+                self.url.ensure_dir(local_dir, force_local=True)
+            remote_dirs.add(remote_dir)
+            local_dirs.add(local_dir)
             if remote_dir not in files_to_send:
                 files_to_send[remote_dir] = []
             files_to_send[remote_dir].extend(remote_runner.setup(
                 dest=remote_dir, src=local_dir))
+            remote_runner.directories_created(True)
+
         # then send the data and mark them as sent.
         self._logger.info(f'files to send before run: '
                           f'{format_iterable(files_to_send)} '
@@ -481,13 +514,14 @@ class RemoteDataset(Dataset):
         the runs_list.
         """
         self._logger.info('running and registering calcs')
-        self._run_the_calculations(selection=self.selection)
+        self._run_the_calculations(selection=self.selection,
+                                   extra_run_args={'get_command': True})
         # Also, update the database informing that
         # the data should run by now.
         for irun, name in enumerate(self.names):
             if irun not in self.selection:
                 continue
-            self.database.register(name)  # self._register_database(name)
+            self.database.register(name)
         return {}
 
     def is_finished(self, anyfile=True, verbose=False, timeout=-1):
@@ -507,18 +541,53 @@ class RemoteDataset(Dataset):
         """
         self._logger.info('checking for finished runs')
         fin = True
+        results = {}
         for irun, calc in enumerate(self.calculators):
             if irun in self.selection:
+                # directory to search the data into
+                results.setdefault(irun, {}).setdefault(
+                    'local', calc['calc'].local_directory)
+                try:
+                    results[irun]['remote'] = calc['calc'].remote_directory
+                except AttributeError:
+                    pass
+
+                # main resultfile
+                results[irun]['resultfile'] = calc['calc'].resultfile
+                # all resultfiles
+                results[irun]['resultfiles'] = calc['calc'].resultfiles
+
                 fin = fin and \
-                      calc['calc'].is_finished(
+                    calc['calc'].is_finished(
                           anyfile=anyfile,
                           verbose=verbose,
                           timeout=timeout)
-
-        # fin = [run['calc'].is_finished(anyfile=anyfile, verbose=verbose) for
-        #        run in self.calculators]
-
         return fin
+
+
+def submit_remote_script(dataset):
+    """
+    Retreive and submit dataset script, allowing for distributed jobs on the
+    remote host.
+    """
+    _logger = logging.getLogger(__name__ + '.submit_remote_script')
+    commands = '\n'.join([dataset.results[r] for r in dataset.selection])
+    _logger.info(f'remote script commands are: \n{commands}')
+    filename = dataset.get_global_option('label') + '-script'
+    run_dir = dataset.get_global_option('run_dir')
+    allcmds = RemoteScript(
+        'bash',
+        name=filename,
+        script=commands, result_file=filename, output_files=[])
+    files_to_send = allcmds.setup(dest='.', src=run_dir)
+    dataset.url.rsync(files_to_send, run_dir, '.')
+    callcmd = allcmds.call()
+    _logger.info(f'submitting remote script with cmd: {callcmd}')
+    dataset.url.cmd(callcmd, asynchronous=True)
+    # nullify the results for the part which has not been submitted
+    for r in dataset.selection:
+        dataset.results[r] = None
+    return dataset.results
 
 
 class RunsDatabase():
@@ -592,25 +661,45 @@ class RunsDatabase():
         self._write_database()
 
 
-def computer_runner(func, submission_script, url=None, **kwargs):
+def computer_runner(func,
+                    submission_script,
+                    url=None,
+                    validate: bool = True,
+                    **kwargs):
     """Create a runner based on a computer information.
 
     A function is transformed into a remote runner from the specification
     of a computer.
 
     Args:
-        func (func): function to be transformed
+        func (func):
+            function to be transformed
         submission_script (PyBigDFT.BigDFT.RemoteRunnerUtils.CallableAttrDict):
             specification dictionary of the computer. Should contain the
             attribute ``submitter``.
         url (BigDFT.URL.URL):
             The url of the computer
+        validate (bool, optional):
+            Validate input parameters if True
         **kwargs: arguments of the RemoteRunner
 
     Returns:
         RemoteRunner: a new remote runner ready for the computer.
     """
-    from BigDFT.URL import URL
-    return RemoteRunner(func, submitter=submission_script.submitter,
-                        url=url if url is not None else URL(),
-                        script=submission_script(), **kwargs)
+    _logger = logging.getLogger(__name__ + '.computer_runner')
+    if hasattr(submission_script, 'valid') and validate:
+        if not submission_script.valid:
+            missing = submission_script.missing
+            errmsg = 'submission_script is missing required ' \
+                     f'arguments: {format_iterable(missing)}'
+            _logger.warning(errmsg)
+            raise ValueError(errmsg)
+    else:
+        _logger.warning('submission_script is missing a validation method!')
+    if url is None:
+        from BigDFT.URL import URL
+        url = URL()
+
+    from BigDFT.RemoteRunners import RemoteRunner as R
+    return R(func, submitter=submission_script.submitter, url=url,
+             script=submission_script(), **kwargs)

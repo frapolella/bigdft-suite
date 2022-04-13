@@ -1,5 +1,6 @@
 subroutine kswfn_emit_psi(Wfn, iter, psi_or_hpsi, iproc, nproc)
-  use module_base
+  use module_bigdft_profiling
+  use module_bigdft_mpi
   use module_types
   implicit none
   type(DFT_wavefunction), intent(in) :: Wfn
@@ -53,7 +54,7 @@ subroutine kswfn_emit_psi(Wfn, iter, psi_or_hpsi, iproc, nproc)
 END SUBROUTINE kswfn_emit_psi
 
 subroutine kswfn_mpi_copy(psic, jproc, psiStart, psiSize)
-  use module_base
+  use module_bigdft_mpi
   use module_types
   implicit none
   integer, intent(in) :: psiSize, jproc, psiStart
@@ -72,7 +73,7 @@ subroutine kswfn_mpi_copy(psic, jproc, psiStart, psiSize)
 END SUBROUTINE kswfn_mpi_copy
 
 subroutine kswfn_emit_lzd(Wfn, iproc, nproc)
-  use module_base
+  use module_bigdft_profiling
   use module_types
   implicit none
   type(DFT_wavefunction), intent(in) :: Wfn

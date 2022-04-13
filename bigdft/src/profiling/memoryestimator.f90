@@ -11,7 +11,6 @@
 !> Estimation of the used memory
 subroutine MemoryEstimator(nproc,idsx,lr,norb,nspinor,nkpt,nprojel,nspin,itrpmax,iscf,mem)
 
-  use module_base
   use module_types
   use Poisson_Solver
   use locreg_operations, only: memspace_work_arrays_sumrho,memspace_work_arrays_locham
@@ -140,45 +139,4 @@ subroutine MemoryEstimator(nproc,idsx,lr,norb,nspinor,nkpt,nprojel,nspin,itrpmax
   mem%peak=max(mem%kernel,mem%density,mem%psolver,mem%ham+mem%submat)
 
 END SUBROUTINE MemoryEstimator
-
-!> old timing routine, should disappear as soon as the f_timing routine is called
-subroutine timing(comm,category,action)
-  use dictionaries, only: max_field_length,f_err_raise
-  use yaml_strings, only: yaml_toa
-  use module_types, only: find_category
-  use time_profiling
-  use wrapper_MPI
-  implicit none
-  !Variables
-  integer, intent(in) :: comm
-  character(len=*), intent(in) :: category
-  character(len=2), intent(in) :: action  
-  !Local variables
-  integer :: cat_id,ierr
-  character(len=max_field_length) :: cattmp
-  external :: gather_timings
-  !this is to ensure that timing routines have been properly called
-  !call check_initialization()
-
-  !modification of the timing to see if it works
-  select case(action)
-  case('PR')
-     !here iproc is the communicator
-     call f_timing_checkpoint(ctr_name=category,mpi_comm=comm,nproc=mpisize(comm),&
-          gather_routine=gather_timings)
-  case default
-     !find category in the old scheme
-     call find_category(category,cat_id)
-
-     if (cat_id /= TIMING_UNINITIALIZED) then
-        call get_category_name(cat_id,cattmp)
-        if (f_err_raise(trim(cattmp)/=trim(category),'Error in category '//&
-             trim(yaml_toa(cat_id))//' (name='//trim(category)//' ), found '//&
-             trim(cattmp)//' instead',err_name='BIGDFT_RUNTIME_ERROR')) return
-        
-        call f_timing(cat_id,action)
-     end if
-  end select
-
-END SUBROUTINE timing
 

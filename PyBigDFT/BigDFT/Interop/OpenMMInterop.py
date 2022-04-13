@@ -218,7 +218,8 @@ def _remove_extremal_missing_residues(fixer):
 
 def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
                  select_chains=None, remove_extremal_missing_residues=True,
-                 custom_fixing_function=None):
+                 custom_fixing_function=None, add_missing_residues=True,
+                 keepIds=False, convert_from_charmm_format=False):
     """
     Create a system with the pdbfixer tool.
 
@@ -239,6 +240,19 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
             missing residues are restored.
         custom_fixing_function (func): a function that has a `BigDFT.System`
             as an argument and returns the object to be provided.
+        add_missing_residues (bool): include missing residues if true.
+        keepIds (bool): If True, keep the residue and chain IDs specified
+            in the Topology rather than generating new ones.
+        convert_from_charmm_format (bool): Accept the PDB format which is
+            usually provided as the output of charmm-gui.
+            The chain id is provided as the last letter of each line.
+            
+    Warning: 
+        (From OpenMM documentation)
+        When keepIds=True, it is up to the caller to make sure these are 
+        valid IDs that satisfy the requirements of the PDB format. 
+        Otherwise, the output file will be invalid.
+
     Returns:
         BigDFT.BioQM.BioSystem: Fixed system, or returned object of
             `custom_fixing_function` if present.
@@ -253,7 +267,13 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
     if system is not None and not isfile(filename):
         IO.write_pdb(ofile=open(filename, 'w'), system=system)
     if filename is not None:
-        fixer = PDBFixer(filename=filename)
+        if convert_from_charmm_format:
+            fileout = unique_filename(prefix='charmm_conversion_') + '.pdb'
+            _include_charmm_chains(filename, fileout)
+            fixer = PDBFixer(filename=fileout)
+            remove(fileout)
+        else:
+            fixer = PDBFixer(filename=filename)
     else:
         fixer = PDBFixer(pdbid=pdbid)
     if len(mutations) > 0:
@@ -269,12 +289,14 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
     fixer.findNonstandardResidues()
     fixer.replaceNonstandardResidues()
     fixer.findMissingAtoms()
-    fixer.addMissingAtoms()
+    if add_missing_residues:
+        fixer.addMissingAtoms()
     if pH is not None:
         fixer.addMissingHydrogens(pH)
     tmpfile = unique_filename(prefix='fixer_output_') + '.pdb'
     ofile = open(tmpfile, 'w')
-    PDBFile.writeFile(fixer.topology, fixer.positions, ofile)
+    PDBFile.writeFile(fixer.topology, fixer.positions, ofile,
+                      keepIds=keepIds)
     ofile.close()
     ofile = open(tmpfile, 'r')
     sys = IO.read_pdb(ofile, include_chain=True, ignore_connectivity=True,
@@ -288,3 +310,17 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
         resys = BioQM.BioSystem.from_sys(sys)
 
     return resys
+
+
+def _include_charmm_chains(filein,fileout):
+    """Set the chains as they are specified in charmm."""
+    ifile=open(filein,'r')
+    ofile=open(fileout,'w')
+    for iline in ifile.readlines():
+        oline=iline
+        if 'PRO' == iline[72:75]:
+            oline=iline[:21] + iline[75] + iline[22:]
+        ofile.write(oline)
+    ofile.close()
+    ifile.close()
+

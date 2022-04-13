@@ -10,7 +10,6 @@ module module_alborz
   contains
 
   subroutine initialize_alborz(nat,astruct)
-    use module_base
     use yaml_output
     use module_atoms
     use at_domain, only: domain_geocode
@@ -51,7 +50,7 @@ module module_alborz
   end subroutine finalize_alborz
 
   subroutine call_to_alborz_get(nat,cell,xcart,fcart,energy,strten)
-    use module_base
+    use module_precisions
       implicit none
       integer, intent(in):: nat
       real(8), intent(in) :: cell(3)

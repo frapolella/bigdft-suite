@@ -12,13 +12,16 @@
 !! Calculates also the bounds arrays needed for convolutions
 !! Refers this information to the global localisation region descriptor
 subroutine createWavefunctionsDescriptors(iproc,hx,hy,hz,atoms,rxyz,&
-           crmult,frmult,calculate_bounds,Glr,output_denspot)
-  use module_base
+     crmult,frmult,calculate_bounds,Glr,output_denspot)
+  use module_precisions
+  use f_precisions, only: f_byte
+  use module_bigdft_profiling
   use module_types
   use yaml_output
   use module_interfaces, only: export_grids
   use locregs
   use at_domain, only: domain_geocode
+  use module_bigdft_arrays
   implicit none
   !Arguments
   type(atoms_data), intent(in) :: atoms
@@ -92,11 +95,13 @@ END SUBROUTINE createWavefunctionsDescriptors
 
 !> Calculate wavelet descriptors from the the grids
 subroutine wfd_from_grids(logrid_c, logrid_f, calculate_bounds, Glr)
-  use module_base
+  use f_precisions, only: f_byte
    use locregs
    use bounds, only: make_bounds, make_all_ib, make_bounds_per, make_all_ib_per
    use locregs
    use at_domain, only: domain_geocode
+   use module_bigdft_arrays
+   use module_bigdft_errors
    !use yaml_output
    implicit none
    !Arguments
@@ -225,7 +230,8 @@ END SUBROUTINE wfd_from_grids
 subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
      cpmult,fpmult,method,dry_run,nl,&
      init_projectors_completely)
-  use module_base
+  use module_precisions
+  use f_precisions, only: f_byte
   use psp_projectors_base
   use psp_projectors, only: locreg_for_atomic_projector
   use module_types
@@ -239,6 +245,12 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   use f_ternary
   use pspiof_m, only: pspiof_pspdata_get_projector, pspiof_pspdata_get_n_projectors
   use yaml_output, only: yaml_warning
+  use f_enums
+  use module_bigdft_mpi
+  use module_bigdft_errors
+  use module_bigdft_config
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
   real(gp), intent(in) :: cpmult,fpmult
   type(f_enumerator), intent(in) :: method
@@ -352,7 +364,7 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   ! Store other non atomic lr here.
 
   !put the locreg storage in a buffer
-  call gather_locreg_storage(lr_storage)
+  call gather_locreg_storage(lr_storage, bigdft_mpi%nproc, bigdft_mpi%mpi_comm)
 
   ! Distribute the data to all process, using an allreduce
   nbseg_dim=0
@@ -403,13 +415,11 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   !control the strategy to be applied following the memory limit
   !if the projectors takes too much memory allocate only one atom at the same time
   !control the memory of the projectors expressed in GB
-  if (memorylimit /= 0.e0 .and. .not. DistProjApply .and. &
+  if (memorylimit /= 0.e0 .and. .not. nl%on_the_fly .and. &
        real(nel_tot,kind=4) > memorylimit*134217728.0e0) then
-     DistProjApply = .true.
+     nl%on_the_fly = .true.
   end if
 
-  !assign the distprojapply value to the structure
-  nl%on_the_fly = DistProjApply
   if (.not. nl%on_the_fly) nl%nprojel = nel_tot
   !Compute the multiplying coefficient for nprojel in case of imaginary k points.
   !activate the complex projector if there are kpoints
@@ -478,9 +488,9 @@ END SUBROUTINE createProjectorsArrays
 !!$END SUBROUTINE initRhoPot
 
 subroutine input_wf_empty(nproc, psi, hpsi, psit, orbs)
+  use module_precisions
   use module_types
-  use module_defs
-  use dynamic_memory
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: nproc
   type(orbitals_data), intent(in) :: orbs
@@ -502,9 +512,10 @@ END SUBROUTINE input_wf_empty
 !> Random initialisation of the wavefunctions
 !! The initialization of only the scaling function coefficients should be considered
 subroutine input_wf_random(psi, orbs)
-  use module_base, only: wp,f_zero
+  use module_precisions
   use module_types
   use f_random!, only: builtin_rand
+  use module_bigdft_arrays
   implicit none
 
   type(orbitals_data), intent(inout) :: orbs
@@ -549,8 +560,10 @@ END SUBROUTINE input_wf_random
 !> Initialisation of the wavefunctions via import gaussians from CP2K
 subroutine input_wf_cp2k(iproc, nproc, nspin, atoms, rxyz, Lzd, &
            & psi, orbs)
-  use module_base
+  use module_precisions
+  use module_bigdft_errors
   use module_types
+  use module_bigdft_arrays
   use yaml_output
   use gaussians, only: deallocate_gwf
   use module_interfaces, only: parse_cp2k_files
@@ -598,7 +611,7 @@ END SUBROUTINE input_wf_cp2k
 
 subroutine input_wf_memory_history_2(iproc,nproc,orbs,atoms,comms,wfn_history,istep_history, &
                                      oldpsis,rxyz,Lzd,psi)
-use module_base
+use module_precisions
 use module_types
 use yaml_output
 !!$use bigdft_run
@@ -607,6 +620,7 @@ use yaml_output
 !!$use communications_base, only: comms_cubic
 !TODO wfn_extap could be a general wfn extrapolation utility routine
 use wfn_extrap
+use module_bigdft_profiling
 
   implicit none
   integer, intent(in) :: iproc,nproc,wfn_history
@@ -922,10 +936,11 @@ end subroutine input_wf_memory_history_2
 subroutine input_wf_memory(iproc, atoms, &
      & rxyz_old, hx_old, hy_old, hz_old, d_old, wfd_old, psi_old, &
      & rxyz, lzd, psi, orbs)
-  use module_base, only: gp,wp,f_free_ptr
+  use module_precisions
   use module_types
   use compression
   use locregs
+  use module_bigdft_arrays
   implicit none
 
   integer, intent(in) :: iproc
@@ -954,7 +969,7 @@ END SUBROUTINE input_wf_memory
 subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, input, &
            rxyz_old, rxyz, denspot0, energs, nlpsp, GPU, ref_frags, cdft)
 
-  use module_base
+  use module_precisions
   use module_types
   use module_interfaces, only: inputguessConfinement, reformat_supportfunctions
   use get_kernel, only: reconstruct_kernel, renormalize_kernel
@@ -976,6 +991,9 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
   use public_enums
   use orthonormalization, only : orthonormalizeLocalized, iterative_orthonormalization
   use at_domain, only: domain_volume
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
 
   ! Calling arguments
@@ -1631,12 +1649,15 @@ END SUBROUTINE input_memory_linear
 !! Read the wavefunctions from the directory dir_output (<outdir>/data-<name>)
 subroutine input_wf_disk(iproc, nproc, input_wf_format, d, hx, hy, hz, &
      in, atoms, rxyz, GPU, Lzd, wfd, orbs, psi, denspot, nlpsp, paw)
-  use module_base
+  use module_precisions
   use module_types
   use module_interfaces, only: readmywaves
   use public_enums
   use compression
   use locregs
+  use module_bigdft_mpi
+  use f_enums
+  use module_bigdft_arrays
   implicit none
 
   integer, intent(in) :: iproc, nproc, input_wf_format
@@ -1695,13 +1716,13 @@ END SUBROUTINE input_wf_disk
 
 !> Input wavefunctions from disk (paw version)
 subroutine input_wf_disk_pw(filename, iproc, nproc, at, rxyz, GPU, Lzd, orbs, psig, denspot, nlpsp, paw)
-  use module_defs, only: gp, wp
+  use module_precisions
   use module_types, only: orbitals_data, paw_objects, DFT_local_fields, &
        & GPU_pointers, local_zone_descriptors, energy_terms, energy_terms_null
   use psp_projectors_base, only: DFT_PSP_projectors
   use module_atoms
   use module_interfaces, only: read_pw_waves
-  use dynamic_memory
+  use module_bigdft_arrays
 
   implicit none
 
@@ -1740,14 +1761,14 @@ END SUBROUTINE input_wf_disk_pw
 
 
 subroutine input_wf_disk_paw(iproc, nproc, at, GPU, Lzd, orbs, psig, denspot, nlpsp, paw)
-  use module_defs, only: gp, wp
+  use module_precisions
   use module_types, only: orbitals_data, paw_objects, DFT_local_fields, &
        & GPU_pointers, local_zone_descriptors, energy_terms, energy_terms_null
   use public_enums, only: ELECTRONIC_DENSITY, KS_POTENTIAL
   use psp_projectors_base, only: DFT_PSP_projectors
   use module_atoms
   use m_pawrhoij, only: pawrhoij_type, pawrhoij_init_unpacked, pawrhoij_free_unpacked, pawrhoij_unpack
-  use dynamic_memory
+  use module_bigdft_arrays
   use module_interfaces, only: communicate_density, sumrho
   use rhopotential, only: updatePotential
   use f_utils, only: f_zero
@@ -1808,7 +1829,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   ! Each processors write its initial wavefunctions into the wavefunction file
   ! The files are then read by readwave
   ! @todo pass GPU to be a local variable of this routine (initialized and freed here)
-  use module_base
+  use module_precisions
   use module_interfaces, only: FullHamiltonianApplication, LDiagHam, &
        & communicate_density, free_full_potential, inputguess_gaussian_orbitals, &
        & sumrho
@@ -1816,7 +1837,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   use module_types
   use module_xc, only: XC_NO_HARTREE
   use Poisson_Solver, except_dp => dp, except_gp => gp
-  use yaml_output
+  use module_bigdft_output
   use gaussians
   use communications_base, only: comms_cubic
   use communications_init, only: orbitals_communicators
@@ -1827,6 +1848,9 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   use psp_projectors, only: update_nlpsp
   use locreg_operations, only: confpot_data
   use at_domain, only: domain_geocode
+  use f_enums
+  use f_precisions, only: UNINITIALIZED
+  use module_bigdft_arrays
   implicit none
   !Arguments
   integer, intent(in) :: iproc,nproc,ixc
@@ -2375,7 +2399,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      denspot,denspot0,nlpsp,KSwfn,tmb,energs,inputpsi,input_wf_format,&
      input_mat_format,norbv,lzd_old,psi_old,rxyz_old,tmb_old,ref_frags,cdft,&
      locregcenters)
-  use module_base
+  use module_precisions
   use module_types
   use get_kernel, only: reconstruct_kernel, reorthonormalize_coeff
   use module_interfaces, only: inputguessConfinement, &
@@ -2385,7 +2409,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   use module_xc, only: XC_NO_HARTREE
   use module_fragments
   use constrained_dft
-  use dynamic_memory
+  use module_bigdft_arrays
   use yaml_output
   use gaussians, only: gaussian_basis
   use sparsematrix_base, only: sparse_matrix, &
@@ -2406,6 +2430,10 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   use coeffs, only: calculate_density_kernel
   use numerics, only: onehalf,pi
   use io, only: read_coeff_minbasis, read_matrix_local
+  use module_bigdft_mpi
+  use module_bigdft_errors
+  use module_bigdft_profiling
+  use f_utils
   implicit none
 
   !Arguments
@@ -2467,7 +2495,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   interface
      subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, input, &
           rxyz_old, rxyz, denspot0, energs, nlpsp, GPU, ref_frags, cdft)
-       use module_defs, only: gp,dp,wp
+       use module_precisions
        use module_types, only: DFT_wavefunction,DFT_local_fields,input_variables,&
             energy_terms,Dft_psp_projectors,GPU_pointers,atoms_data
        use module_fragments, only: system_fragment
@@ -2490,7 +2518,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   end interface
   interface
      subroutine input_wf_empty(nproc, psi, hpsi, psit, orbs)
-       use module_defs, only: wp
+       use module_precisions
        use module_types
        use locregs
        implicit none
@@ -2502,7 +2530,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   end interface
   interface
      subroutine input_wf_random(psi, orbs)
-       use module_defs, only: wp
+       use module_precisions
        use module_types
        implicit none
        type(orbitals_data), intent(inout) :: orbs
@@ -2512,7 +2540,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   interface
      subroutine input_wf_cp2k(iproc, nproc, nspin, atoms, rxyz, Lzd, &
           & psi, orbs)
-       use module_defs, only: wp,gp
+       use module_precisions
        use module_types
        implicit none
        integer, intent(in) :: iproc, nproc, nspin
@@ -2527,7 +2555,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      subroutine input_wf_memory(iproc, atoms, &
           & rxyz_old, hx_old, hy_old, hz_old, d_old, wfd_old, psi_old, &
           & rxyz, lzd, psi, orbs)
-       use module_defs, only: gp,wp
+       use module_precisions
        use module_types
        use compression
        use locregs
@@ -2546,7 +2574,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   interface
      subroutine input_wf_disk(iproc, nproc, input_wf_format, d, hx, hy, hz, &
           in, atoms, rxyz, GPU, Lzd, wfd, orbs, psi, denspot, nlpsp, paw)
-       use module_base
+       use module_precisions
        use module_types
        use compression
        use locregs
@@ -2576,7 +2604,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
        ! Each processors write its initial wavefunctions into the wavefunction file
        ! The files are then read by readwave
        ! @todo pass GPU to be a local variable of this routine (initialized and freed here)
-       use module_defs, only: gp,dp,wp
+       use module_precisions
        use module_types
        use gaussians
        use communications_base, only: comms_cubic
@@ -2603,7 +2631,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   end interface
   interface
      subroutine first_orthon(iproc,nproc,orbs,lzd,comms,psi,hpsi,psit,orthpar,paw)
-       use module_defs, only: wp
+       use module_precisions
        use module_types
        use communications_base, only: comms_cubic
        implicit none
@@ -2620,7 +2648,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      subroutine input_wf_memory_new(nproc,iproc, atoms, &
           rxyz_old, hx_old, hy_old, hz_old, psi_old,lzd_old, &
           rxyz,psi,orbs,lzd)
-       use module_defs
+       use module_precisions
        use module_types
        implicit none
        integer, intent(in) :: iproc,nproc
@@ -2698,7 +2726,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   norbv=abs(in%norbv)
 
   ! INPUT WAVEFUNCTIONS, added also random input guess
-  select case(f_int(inputpsi))
+  select case(toi(inputpsi))
 
   case(INPUT_PSI_EMPTY)
      if (iproc == 0) then
@@ -3536,7 +3564,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   end select
 
   !Save the previous potential if the rho_work is associated
-  if (denspot%rhov_is==KS_POTENTIAL .and. f_int(in%scf)==SCF_KIND_GENERALIZED_DIRMIN) then
+  if (denspot%rhov_is==KS_POTENTIAL .and. toi(in%scf)==SCF_KIND_GENERALIZED_DIRMIN) then
      if (associated(denspot%rho_work)) then
         call f_err_throw('The reference potential should be empty to correct the hamiltonian!',&
              err_name='BIGDFT_RUNTIME_ERROR')
@@ -3630,7 +3658,7 @@ END SUBROUTINE input_wf
 !> Check for the input psi (wavefunctions)
 subroutine input_check_psi_id(inputpsi, input_wf_format, dir_output, orbs, lorbs, iproc, nproc, nfrag, &
                               & frag_calc, frag_dir, ref_frags)
-  use module_base
+  use module_precisions
   use module_types
   use yaml_output
   use module_fragments
@@ -3639,6 +3667,7 @@ subroutine input_check_psi_id(inputpsi, input_wf_format, dir_output, orbs, lorbs
   use public_enums
   use f_enums
   use module_input_keys, only: inputpsiid_set_policy
+  use module_bigdft_arrays
   implicit none
   integer, intent(out) :: input_wf_format         !< (out) Format of WF
   type(f_enumerator), intent(inout) :: inputpsi   !< (in) indicate how check input psi, (out) give how to build psi
@@ -3720,11 +3749,14 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
            rxyz_old, hx_old, hy_old, hz_old, psi_old,lzd_old, &
            rxyz,psi,orbs,lzd)
 
-  use module_base
+  use module_precisions
   use ao_inguess, only: atomic_info
   use module_types
   use locreg_operations
   use at_domain, only: domain_geocode
+  use module_bigdft_arrays
+  use module_bigdft_mpi
+  use module_bigdft_profiling
   implicit none
 
   !Global Variables

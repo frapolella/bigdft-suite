@@ -13,9 +13,7 @@ dynlib_DATA         = $(bigdft_dynamic_library)
 
 # Sub-directories.
 # ---------------
-SUBDIRS = \
-	locregs \
-	orbitals \
+SUBDIRS = helpers \
 	modules \
 	xcPSolver \
 	$(sub_dirs_libconfig) \
@@ -36,10 +34,10 @@ EXTRA_DIST = \
 noinst_LIBRARIES = libmain.a libabscalc.a
 # put all subs
 subs_static_library = \
+	$(top_builddir)/liborbs/src/liborbs.a \
+	helpers/libhelpers.a \
 	modules/libmodules.a \
 	CUDA/libCUDA.a \
-	locregs/liblocregs.a \
-	orbitals/liborbitals.a \
 	geopt/libgeopt.a \
 	xcPSolver/libxcPSolver.a \
 	OpenCL/libOpenCL.a \
@@ -171,7 +169,6 @@ low_level = \
 	wavelib/scalprod.f90 \
 	wavelib/plotting.f90 \
 	wavelib/i-o.f90 \
-	wavelib/un-compress.f90 \
 	wavelib/gauss_to_daub.f90 \
 	$(etsf_files) \
 	profiling/memoryestimator.f90 \
@@ -202,6 +199,8 @@ libmain_a_SOURCES = \
 	$(c_level) \
 	$(low_level) \
 	$(high_level)
+
+$(libmain_a_OBJECTS): modules/libmodules.a
 
 libabscalc_a_SOURCES = \
 	lanczos_base.f90 \

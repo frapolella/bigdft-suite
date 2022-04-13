@@ -55,7 +55,7 @@ contains
     use module_input_keys
     use module_atoms
     use f_precisions
-    use dynamic_memory
+    use module_bigdft_arrays
     use abi_defs_basis
     use yaml_output, only: yaml_map, yaml_dict_dump
     implicit none
@@ -111,7 +111,8 @@ contains
 
   subroutine sirius_ground_state(sirius_rst, energy, forces, infocode)
     use sirius
-    use module_defs, only: gp, UNINITIALIZED
+    use module_precisions
+    use f_precisions, only: UNINITIALIZED
     use yaml_output
     implicit none
     type(SIRIUS_restart_objects), intent(inout) :: sirius_rst

@@ -168,7 +168,7 @@ END SUBROUTINE close_file
 
 
 subroutine deallocate_double_1D(array)
-  use dynamic_memory, only: f_free_ptr
+  use module_bigdft_arrays, only: f_free_ptr
   implicit none
 
   double precision, dimension(:), pointer :: array
@@ -179,7 +179,7 @@ end subroutine deallocate_double_1D
 
 
 subroutine deallocate_double_2D(array)
-  use dynamic_memory, only: f_free_ptr
+  use module_bigdft_arrays, only: f_free_ptr
   implicit none
 
   double precision, dimension(:,:), pointer :: array
@@ -348,7 +348,7 @@ END SUBROUTINE glr_set_wfd_dims
 
 subroutine glr_set_wave_descriptors(iproc,hx,hy,hz,atoms,rxyz,&
       &   crmult,frmult,Glr)
-   use module_base, only: gp
+   use module_precisions
    use module_types
    use locregs
    use module_interfaces, only: createWavefunctionsDescriptors
@@ -488,7 +488,7 @@ END SUBROUTINE lzd_empty
 
 
 subroutine lzd_get_hgrids(Lzd, hgrids)
-  use module_base
+  use module_precisions
   use module_types
   implicit none
   type(local_zone_descriptors), intent(in) :: Lzd
@@ -499,7 +499,6 @@ END SUBROUTINE lzd_get_hgrids
 
 
 subroutine lzd_get_llr(Lzd, i, llr)
-  use module_base
   use module_types
   use locregs
   implicit none
@@ -562,7 +561,7 @@ END SUBROUTINE inputs_get_output
 subroutine inputs_get_dft(in, hx, hy, hz, crmult, frmult, ixc, qcharge, efield, nspin, mpol, &
      & gnrm, itermax, nrepmax, ncong, idsx, dispcorr, inpsi, outpsi, outgrid, &
      & rbuf, ncongt, davidson, nvirt, nplottedvirt, sym, last_run)
-  use module_defs, only: gp
+  use module_precisions
   use module_types
   implicit none
   type(input_variables), intent(in) :: in
@@ -606,7 +605,7 @@ END SUBROUTINE inputs_get_dft
 
 subroutine inputs_get_mix(in, iscf, itrpmax, norbsempty, occopt, alphamix, rpnrm_cv, &
      & gnrm_startmix, Tel, alphadiis)
-  use module_defs, only: gp
+  use module_precisions
   use module_types
   use module_input_keys, only: set_iscf
   
@@ -630,7 +629,7 @@ END SUBROUTINE inputs_get_mix
 
 subroutine inputs_get_geopt(in, geopt_approach, ncount_cluster_x, frac_fluct, forcemax, &
      & randdis, betax, history, ionmov, dtion, strtarget, qmass)
-  use module_defs, only: gp
+  use module_precisions
   use module_types
   implicit none
   type(input_variables), intent(in) :: in
@@ -749,8 +748,6 @@ END SUBROUTINE orbs_empty
 
 
 subroutine orbs_comm_new(comms)
-  use module_base
-  use module_types
   use communications_base, only: comms_cubic
 !  use module_interfaces
   implicit none
@@ -762,7 +759,6 @@ end subroutine orbs_comm_new
 
 
 subroutine orbs_comm_init(comms, orbs, lr, iproc, nproc)
-  use module_base
   use module_types
   use communications_base, only: comms_cubic
   use communications_init, only: orbitals_communicators
@@ -778,8 +774,6 @@ end subroutine orbs_comm_init
 
 
 subroutine orbs_comm_free(comms)
-  use module_base
-  use module_types
   use communications_base, only: comms_cubic
 !  use module_interfaces
   implicit none
@@ -790,8 +784,6 @@ end subroutine orbs_comm_free
 
 
 subroutine orbs_comm_empty(comms)
-  use module_base
-  use module_types
   use communications_base, only: comms_cubic, deallocate_comms
 !  use module_interfaces
   implicit none
@@ -826,7 +818,7 @@ END SUBROUTINE orbs_get_dimensions
 
 
 subroutine orbs_get_eval(orbs, eval)
-  use module_defs, only: wp
+  use module_precisions
   use module_types
   implicit none
   type(orbitals_data) :: orbs
@@ -837,7 +829,7 @@ END SUBROUTINE orbs_get_eval
 
 
 subroutine orbs_get_occup(orbs, occup)
-  use module_defs, only: gp
+  use module_precisions
   use module_types
   implicit none
   type(orbitals_data) :: orbs
@@ -848,7 +840,7 @@ END SUBROUTINE orbs_get_occup
 
 
 subroutine orbs_get_kpts(orbs, kpts)
-  use module_defs, only: gp
+  use module_precisions
   use module_types
   implicit none
   type(orbitals_data) :: orbs
@@ -859,7 +851,7 @@ END SUBROUTINE orbs_get_kpts
 
 
 subroutine orbs_get_kwgts(orbs, kwgts)
-  use module_defs, only: gp
+  use module_precisions
   use module_types
   implicit none
   type(orbitals_data) :: orbs
@@ -985,11 +977,11 @@ END SUBROUTINE localfields_get_data
 
 
 subroutine localfields_free(denspotd, fion, fdisp)
-  use module_base
+  use module_precisions
   use module_dpbox, only: dpbox_free
   use module_types
   use Poisson_Solver, except_dp => dp, except_gp => gp
-  use memory_profiling
+  use module_bigdft_arrays
   implicit none
   type(DFT_local_fields), pointer :: denspotd
   real(gp), dimension(:,:), pointer :: fion, fdisp
@@ -1021,7 +1013,7 @@ END SUBROUTINE localfields_free
 
 
 subroutine localfields_copy_metadata(denspot, rhov_is, hgrid, ni, psoffset)
-  use module_defs, only: gp,dp
+  use module_precisions
   use module_types
   implicit none
   type(DFT_local_fields), intent(in) :: denspot
@@ -1037,7 +1029,7 @@ END SUBROUTINE localfields_copy_metadata
 
 
 subroutine localfields_get_rhov(denspot, rhov)
-  use module_defs, only: dp
+  use module_precisions
   use module_types
   implicit none
   type(DFT_local_fields), intent(in) :: denspot
@@ -1048,7 +1040,7 @@ END SUBROUTINE localfields_get_rhov
 
 
 subroutine localfields_get_v_ext(denspot, v_ext)
-  use module_defs, only: wp
+  use module_precisions
   use module_types
   implicit none
   type(DFT_local_fields), intent(in) :: denspot
@@ -1059,7 +1051,7 @@ END SUBROUTINE localfields_get_v_ext
 
 
 subroutine localfields_get_v_xc(denspot, v_xc)
-  use module_defs, only: wp
+  use module_precisions
   use module_types
   implicit none
   type(DFT_local_fields), intent(in) :: denspot
@@ -1090,7 +1082,7 @@ END SUBROUTINE localfields_get_pkernelseq
 
 
 subroutine localfields_get_rho_work(denspot, rho)
-  use module_defs, only: dp
+  use module_precisions
   use module_types
   implicit none
   type(DFT_local_fields), intent(in) :: denspot
@@ -1101,7 +1093,7 @@ END SUBROUTINE localfields_get_rho_work
 
 
 subroutine localfields_get_pot_work(denspot, pot)
-  use module_defs, only: dp
+  use module_precisions
   use module_types
   implicit none
   type(DFT_local_fields), intent(in) :: denspot
@@ -1178,9 +1170,8 @@ end subroutine wf_get_data
 
 
 subroutine wf_empty(wf)
-  use module_base, only: f_free_ptr
   use module_types
-  use memory_profiling
+  use module_bigdft_arrays
   implicit none
   type(DFT_wavefunction), intent(inout) :: wf
 
@@ -1222,7 +1213,7 @@ end subroutine wf_get_psi
 
 
 subroutine wf_get_psi_size(psi, psiSize)
-  use module_defs, only: wp
+  use module_precisions
   use module_types
   implicit none
   real(wp), dimension(:), pointer :: psi
@@ -1233,7 +1224,8 @@ end subroutine wf_get_psi_size
 
 
 subroutine wf_iorbp_to_psi(psir, psi, lr)
-  use module_base, only: wp,f_zero
+  use module_precisions
+  use module_bigdft_arrays
   use locregs
   use locreg_operations
   use at_domain, only: domain_geocode
@@ -1322,7 +1314,7 @@ subroutine state_properties_delete(outs)
 END SUBROUTINE state_properties_delete
 
 subroutine state_properties_get(outs, energs, fxyz, fdim, fnoise, pressure, strten, etot)
-  use module_defs, only: gp
+  use module_precisions
   use module_types, only: energy_terms
   use bigdft_run
   implicit none
@@ -1365,7 +1357,7 @@ END SUBROUTINE state_properties_c_obj
 
 subroutine energs_copy_data(energs, eh, exc, evxc, eion, edisp, ekin, epot, &
      & eproj, eexctX, ebs, eKS, trH, evsum, evsic)
-  use module_defs, only: gp
+  use module_precisions
   use module_types
   implicit none
   type(energy_terms), intent(in) :: energs
@@ -1410,7 +1402,7 @@ END SUBROUTINE optloop_free
 
 subroutine optloop_copy_data(optloop, gnrm_cv, rpnrm_cv, gnrm_startmix, gnrm, rpnrm, &
      &  itrpmax, nrepmax, itermax, itrp, itrep, iter, iscf, infocode)
-  use module_defs, only: gp
+  use module_precisions
   use module_types
   use module_input_keys, only: set_iscf
   implicit none
@@ -1438,7 +1430,7 @@ END SUBROUTINE optloop_copy_data
 
 subroutine optloop_sync_data(optloop, gnrm_cv, rpnrm_cv, gnrm_startmix, gnrm, rpnrm, &
      &  itrpmax, nrepmax, itermax, itrp, itrep, iter, iscf, infocode)
-  use module_defs, only: gp
+  use module_precisions
   use module_types
   use module_input_keys, only: set_scf_mode
   implicit none
@@ -1476,7 +1468,8 @@ END SUBROUTINE optloop_emit_done
 
 
 subroutine optloop_emit_iter(optloop, id, energs, iproc, nproc)
-  use module_base
+  use module_bigdft_profiling
+  use module_bigdft_mpi
   use module_types
   implicit none
   type(DFT_optimization_loop), intent(inout) :: optloop
@@ -1518,9 +1511,10 @@ END SUBROUTINE optloop_emit_iter
 
 
 subroutine optloop_bcast(optloop, iproc)
-  use module_base
+  use module_precisions
   use module_types
   use module_input_keys, only: set_iscf,set_scf_mode
+  use module_bigdft_mpi
   implicit none
   type(DFT_optimization_loop), intent(inout) :: optloop
   integer, intent(in) :: iproc
@@ -1638,10 +1632,10 @@ END SUBROUTINE run_objects_get
 subroutine run_objects_dump_to_file(iostat, dict, fname, userOnly,ln)
   use dictionaries, only: dictionary
   use module_input_keys, only: input_keys_dump
-  use module_defs, only: UNINITIALIZED, gp
-  use yaml_output
+  use module_precisions
+  use f_precisions, only: UNINITIALIZED
+  use module_bigdft_output
   use f_utils, only: f_get_free_unit
-  use yaml_strings, only: f_strcpy
   implicit none
   integer, intent(in) :: ln
   integer, intent(out) :: iostat
@@ -1718,7 +1712,7 @@ subroutine run_objects_nullify_volatile(runObj)
   use public_enums
   use bigdft_run, only: run_objects
   use yaml_output, only: yaml_sequence_close
-  use module_base, only: bigdft_mpi
+  use module_bigdft_mpi
   implicit none
   type(run_objects), intent(inout) :: runObj
 
@@ -2032,7 +2026,7 @@ subroutine glr_get_psi_size(glr, psisize)
 END SUBROUTINE glr_get_psi_size
 
 subroutine bigdft_init_mpi_force(igroup, ngroup)
-  use BigDFT_API
+  use module_bigdft_mpi
   implicit none
   integer, intent(in) :: igroup, ngroup
 
@@ -2040,3 +2034,24 @@ subroutine bigdft_init_mpi_force(igroup, ngroup)
   if (ngroup >= 0) bigdft_mpi%ngroup = ngroup
 END SUBROUTINE bigdft_init_mpi_force
 
+subroutine bigdft_mpi_init(ierr)
+  use module_bigdft_mpi, only: init => bigdft_mpi_init, bigdft_mpi, MPI_SUCCESS
+  use module_bigdft_arrays
+  use module_bigdft_errors
+  use module_bigdft_profiling
+  use sparsematrix_base
+  implicit none
+  integer, intent(out) :: ierr
+
+  integer, dimension(4) :: mpi_info
+
+  call sparsematrix_init_errors()
+  call bigdft_init_errors()
+  call bigdft_init_timing_categories()
+
+  call init(mpi_info, 0, ierr)
+  if (ierr == MPI_SUCCESS) then
+     !set the memory limit for the allocation library
+     call f_malloc_set_status(iproc=bigdft_mpi%iproc)
+  end if
+end subroutine bigdft_mpi_init

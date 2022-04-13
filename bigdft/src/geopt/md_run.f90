@@ -9,8 +9,8 @@
 !FIXME: get number of SCF cycles and total CPU time for each SCF
 subroutine md(run_md,outs,nproc,iproc)
 
-   use module_base
-   use bigdft_run
+  use bigdft_run
+  use module_bigdft_profiling
 
   IMPLICIT NONE
   TYPE(run_objects), intent(inout) :: run_md
@@ -30,12 +30,13 @@ END subroutine md
 subroutine bomd(run_md,outs,nproc,iproc)
   !use nose_hoover_chains_data
   use nose_hoover_chains
-  use module_base
   use bigdft_run
   use yaml_output
 !NNdbg
    use module_types
    use constraints
+   use module_bigdft_arrays
+   use module_bigdft_profiling
   implicit none
 !
   TYPE(run_objects), intent(inout) :: run_md
@@ -244,7 +245,7 @@ end subroutine bomd
 !>Initialize velocities for MD using Box-Muller Sampling
 SUBROUTINE init_velocities(natoms,ndim,ndof,amass,T0ions,rxyz,vxyz,eke)
   use numerics, only: pi,au_to_k => Ha_K
-  use dynamic_memory, only: f_release_routine,f_routine
+  use module_bigdft_profiling
   use f_random!, only: builtin_rand
   IMPLICIT NONE
   INTEGER, INTENT(IN):: natoms, ndof, ndim
@@ -468,6 +469,7 @@ SUBROUTINE restart_md(control,iproc,restart_pos,restart_vel,restart_nose,natoms,
   use f_utils
   use nose_hoover_chains
   use yaml_output
+  use module_bigdft_errors
   implicit none
   integer :: istep, natoms, iproc
   real(kind=8) :: rxyz(3,*), vxyz(3,*)
@@ -570,7 +572,7 @@ SUBROUTINE restart_md(control,iproc,restart_pos,restart_vel,restart_nose,natoms,
   end select
 END SUBROUTINE restart_md
 subroutine moment_of_inertia2(nat,amass,rat,teneria,evaleria)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: nat
   real(gp), dimension(nat), intent(in) :: amass
@@ -607,7 +609,8 @@ END SUBROUTINE moment_of_inertia2
 
 subroutine remove_ang_momentum(nat,amass,rat0,vel)
 !modified elim_torque_reza subroutine for MD
-  use module_base
+  use module_precisions
+  use wrapper_linalg
   implicit none
   integer, intent(in) :: nat
   real(gp), dimension(nat), intent(in) :: amass

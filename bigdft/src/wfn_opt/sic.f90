@@ -12,7 +12,8 @@
 !! Perdew-Zunger prescription (Phys. Rev. B 23, 10, 5048 (1981))
 subroutine PZ_SIC_potential(nspin,nspinor,hfac,spinval,lr,xc,&
      hgridsh,pkernel,psir,vpsir,eSICi,eSIC_DCi)
-  use module_base
+  use module_precisions
+  use module_bigdft_arrays
   use module_types
   use module_interfaces, only: XC_potential, apply_potential, partial_density_free
   use Poisson_Solver, except_dp => dp, except_gp => gp
@@ -20,6 +21,8 @@ subroutine PZ_SIC_potential(nspin,nspinor,hfac,spinval,lr,xc,&
   use locreg_operations
   use locregs
   use at_domain, only: domain_geocode,domain_periodic_dims
+  use module_bigdft_mpi
+  use wrapper_linalg
   implicit none
   integer, intent(in) :: nspinor,nspin
   real(gp), intent(in) :: hfac,spinval
@@ -221,7 +224,7 @@ end subroutine PZ_SIC_potential
 !! @ param poti the density in the input, the orbital-wise potential in the output
 !!              unless wxdsave is present. In this case poti in unchanged on exit
 subroutine NK_SIC_potential(lr,orbs,xc,fref,hgrids,pkernel,psi,poti,eSIC_DC,potandrho,wxdsave)
-  use module_base
+  use module_precisions
   use module_types
   use module_xc
   use module_interfaces, only: XC_potential
@@ -229,6 +232,9 @@ subroutine NK_SIC_potential(lr,orbs,xc,fref,hgrids,pkernel,psi,poti,eSIC_DC,pota
   use locreg_operations
   use locregs
   use at_domain, only: domain_geocode
+  use module_bigdft_mpi
+  use wrapper_linalg
+  use module_bigdft_arrays
   implicit none
   real(gp), intent(in) :: fref
   type(locreg_descriptors), intent(in) :: lr
@@ -542,7 +548,7 @@ end subroutine NK_SIC_potential
 !! Accumulate the result in rhoi, which has to be previously initialized
 !! It squares complex and spinorial wavefunctions in the proper way
 subroutine psir_to_rhoi(fi,spinval,nspinrho,nspinor,lr,psir,rhoi)
-  use module_base
+  use module_precisions
   use module_types
   use module_interfaces, only: partial_density_free
   use locregs

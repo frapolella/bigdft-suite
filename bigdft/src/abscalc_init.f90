@@ -14,6 +14,7 @@ subroutine fillPcProjOnTheFly(PPD, Glr, iat, at, hx,hy,hz,startjorb,ecut_pc,   i
   use locregs, only: allocate_wfd,deallocate_wfd,locreg_descriptors
   use module_abscalc
   use yaml_output
+  use module_bigdft_arrays
   implicit none
   type(pcproj_data_type),  intent(in) ::PPD
   type(locreg_descriptors),  intent(in):: Glr
@@ -103,6 +104,7 @@ subroutine fillPawProjOnTheFly(PAWD, Glr, iat,  hx,hy,hz,kx,ky,kz,startjorb,   i
   use locregs, only: allocate_wfd,deallocate_wfd,locreg_descriptors
   use module_abscalc
   use yaml_output
+  use module_bigdft_arrays
   implicit none
   type(pawproj_data_type),  intent(in) ::PAWD
   type(locreg_descriptors),  intent(in):: Glr
@@ -205,6 +207,8 @@ subroutine createPcProjectorsArrays(iproc,nproc,n1,n2,n3,rxyz,at,orbs,&
   use gaussians, only: deallocate_gwf
   use psp_projectors, only: bounds_to_plr_limits
   use psp_projectors_base
+  use f_precisions, only: f_byte
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: iproc,nproc,n1,n2,n3
   real(gp), intent(in) :: cpmult,fpmult,hx,hy,hz
@@ -473,6 +477,7 @@ END SUBROUTINE createPcProjectorsArrays
 subroutine createPawProjectorsArrays(iproc,n1,n2,n3,rxyz,at,orbs,&
      cpmult,fpmult,hx,hy,hz, &
      PAWD, Glr)
+  use module_bigdft_arrays
   use module_interfaces, only: gaussian_pswf_basis_for_paw
   !use module_base
   use module_types
@@ -481,6 +486,7 @@ subroutine createPawProjectorsArrays(iproc,n1,n2,n3,rxyz,at,orbs,&
   use psp_projectors, only: bounds_to_plr_limits
   use module_abscalc
   use at_domain, only: domain_geocode
+  use f_precisions, only: f_byte
   implicit none
   integer, intent(in) :: iproc,n1,n2,n3
   real(gp), intent(in) :: cpmult,fpmult,hx,hy,hz
@@ -700,7 +706,7 @@ END SUBROUTINE createPawProjectorsArrays
 !> Localize the projectors for pseudopotential calculations
 subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
      logrid,at,orbs,nl)
-  use module_base
+  use module_precisions
   use module_types, only: atoms_data,orbitals_data
   use yaml_output
   use box
@@ -711,6 +717,10 @@ subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
   use sparsematrix_init, only: distribute_on_tasks
   use locregs, only: init_lr
   use at_domain, only: domain_geocode,domain,change_domain_BC
+  use module_bigdft_arrays
+  use module_bigdft_profiling
+  use module_bigdft_mpi
+  use module_bigdft_config
   implicit none
   integer, intent(in) :: iproc,nproc
   real(gp), intent(in) :: cpmult,fpmult
@@ -898,13 +908,10 @@ subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
   !control the strategy to be applied following the memory limit
   !if the projectors takes too much memory allocate only one atom at the same time
   !control the memory of the projectors expressed in GB
-  if (memorylimit /= 0.e0 .and. .not. DistProjApply .and. &
+  if (memorylimit /= 0.e0 .and. .not. nl%on_the_fly .and. &
        real(istart-1,kind=4) > memorylimit*134217728.0e0) then
-     DistProjApply =.true.
+     nl%on_the_fly =.true.
   end if
-
-  !assign the distprojapply value to the structure
-  nl%on_the_fly=DistProjApply
 
   !calculate the fraction of the projector array used for allocate zero values
   !control the hardest and the softest gaussian
@@ -1000,6 +1007,7 @@ subroutine localize_projectors_paw(iproc,n1,n2,n3,hx,hy,hz,cpmult,fpmult,rxyz,&
   use at_domain
   use psp_projectors, only: pregion_size, bounds_to_plr_limits
   use numerics, only: onehalf,pi
+  use f_precisions, only: f_byte
   implicit none
   integer, intent(in) :: iproc,n1,n2,n3
   real(gp), intent(in) :: cpmult,fpmult,hx,hy,hz

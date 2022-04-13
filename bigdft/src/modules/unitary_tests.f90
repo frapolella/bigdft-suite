@@ -10,7 +10,6 @@
 
 !> Module containing unitary tests for the potential and density communications
 module unitary_tests
-  use module_base
   implicit none
 
   private
@@ -26,12 +25,14 @@ module unitary_tests
 
     !> Perform the communication needed for the potential and verify that the results is as expected
     subroutine check_communication_potential(iproc,nproc,denspot,tmb)
-      use module_base
+      use module_precisions
       use module_types
       use yaml_output
-      use dictionaries, only: f_err_throw
+      use module_bigdft_errors
       use communications, only: start_onesided_communication
       use rhopotential, only: full_local_potential, extract_potential
+      use module_bigdft_arrays
+      use module_bigdft_mpi
       implicit none
       integer,intent(in) :: iproc,nproc
       type(DFT_wavefunction), intent(inout) :: tmb
@@ -218,9 +219,9 @@ module unitary_tests
 
     subroutine check_communication_sumrho(iproc, nproc, orbs, lzd, &
                collcom_sr, denspot, denskern, aux, denskern_, check_sumrho)
-      use dynamic_memory
-      use wrapper_mpi
-      use module_base, only: bigdft_mpi
+      use module_bigdft_arrays
+      use module_bigdft_mpi
+      use module_bigdft_errors
       use module_types
       use yaml_output
       use bounds, only: check_whether_bounds_overlap
@@ -228,6 +229,7 @@ module unitary_tests
       use sparsematrix_base, only: sparse_matrix, matrices
       use sparsematrix_init, only: matrixindex_in_compressed
       use rhopotential, only: sumrho_for_TMBs
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -856,7 +858,7 @@ module unitary_tests
 
 
     subroutine check_communications_locreg(iproc,nproc,orbs,nspin,Lzd,collcom,smat,aux,mat,npsidim_orbs,npsidim_comp,check_overlap)
-       use module_base!, only: wp, bigdft_mpi, FMPI_SUM, FMPI_MAX, fmpi_allreduce
+       use module_precisions
        use module_types, only: orbitals_data, local_zone_descriptors, linear_matrices, linmat_auxiliary
        use yaml_output
        use communications_base, only: comms_linear, TRANSPOSE_FULL
@@ -866,7 +868,10 @@ module unitary_tests
        use transposed_operations, only: calculate_overlap_transposed
        use locregs, only: check_overlap_cubic_periodic
        use locreg_operations, only: Lpsi_to_global2
-       !use dynamic_memory
+       use module_bigdft_mpi
+       use module_bigdft_errors
+       use module_bigdft_arrays
+       use module_bigdft_profiling
        implicit none
        integer, intent(in) :: iproc,nproc,nspin,check_overlap
        type(orbitals_data), intent(in) :: orbs
@@ -1241,7 +1246,7 @@ module unitary_tests
 
        !> define a value for the wavefunction which is dependent of the indices
        subroutine test_value_locreg(ikpt,iorb,ispinor,icomp,val)
-         use module_base
+         use module_precisions
          implicit none
          integer, intent(in) :: ikpt,icomp,iorb,ispinor
          real(wp), intent(out) :: val
@@ -1259,7 +1264,7 @@ module unitary_tests
        !>determine the components which were not communicated correctly
        !! works only with the recognizable pattern of test function
        subroutine wrong_components_locreg(psival,ikpt,iorb,icomp)
-         use module_base
+         use module_precisions
          implicit none
          real(wp), intent(in) :: psival
          integer, intent(out) :: ikpt,iorb,icomp

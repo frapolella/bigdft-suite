@@ -10,9 +10,10 @@
 
 !> Restart from gaussian functions
 subroutine restart_from_gaussians(iproc,nproc,orbs,Lzd,hx,hy,hz,psi,G,coeffs)
-  use module_base
+  use module_precisions
   use module_types
   use gaussians, only: gaussian_basis, deallocate_gwf
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: iproc,nproc
   real(gp), intent(in) :: hx,hy,hz
@@ -45,8 +46,9 @@ END SUBROUTINE restart_from_gaussians
 
 !> Read information for gaussian basis set (from CP2K) or for restarting
 subroutine read_gaussian_information(orbs,G,coeffs,filename, opt_fillrxyz)
-  use module_base
+  use module_precisions
   use module_types
+  use module_bigdft_arrays
   implicit none
   character(len=*), intent(in) :: filename
   type(orbitals_data), intent(inout) :: orbs
@@ -126,8 +128,10 @@ END SUBROUTINE read_gaussian_information
 
 !>   Write gaussian informatio for another program or for restarting
 subroutine write_gaussian_information(iproc,nproc,orbs,G,coeffs,filename)
-  use module_base
+  use module_precisions
   use module_types
+  use module_bigdft_arrays
+  use module_bigdft_mpi
   implicit none
   character(len=*), intent(in) :: filename
   integer, intent(in) :: iproc,nproc
@@ -195,10 +199,11 @@ END SUBROUTINE write_gaussian_information
 !> Create gaussian structure from input guess pseudo wavefunctions
 subroutine gaussian_pswf_basis(ng,enlargerprb,iproc,nspin,at,rxyz,G,Gocc, gaenes, &
      iorbtolr,iorbto_l, iorbto_m,  iorbto_ishell,iorbto_iexpobeg)
-  use module_base
+  use module_precisions
   use ao_inguess, only: iguess_generator,print_eleconf,ao_nspin_ig,nmax_occ_ao
   use module_types
-  use yaml_output
+  use module_bigdft_output
+  use module_bigdft_arrays
   implicit none
   logical, intent(in) :: enlargerprb
   integer, intent(in) :: iproc,nspin,ng
@@ -469,8 +474,9 @@ END SUBROUTINE gaussian_pswf_basis
 !> Create gaussian structure from ptildes   _for_paw
 subroutine gaussian_pswf_basis_for_paw(at,rxyz,G,  &
      iorbtolr,iorbto_l, iorbto_m,  iorbto_ishell,iorbto_iexpobeg, iorbto_paw_nchannels, iorbto_imatrixbeg )
-  use module_base
+  use module_precisions
   use module_types
+  use module_bigdft_arrays
   implicit none
   type(atoms_data), intent(in) :: at
   real(gp), dimension(3,at%astruct%nat), target, intent(in) :: rxyz
@@ -666,7 +672,7 @@ END SUBROUTINE gaussian_pswf_basis_for_paw
 !!
 !!
 subroutine wavelets_to_gaussians(lr,norbp,nspinor,n1,n2,n3,G,thetaphi,hx,hy,hz,wfd,psi,coeffs)
-  use module_base
+  use module_precisions
   use module_types
   use compression
   use locregs
@@ -702,7 +708,7 @@ END SUBROUTINE wavelets_to_gaussians
 !!
 subroutine orbital_projection(lr,n1,n2,n3,nat,rxyz,thetaphi,nshell,ndoc,nam,xp,psiat,&
      nshltot,nexpo,ncoeff,hx,hy,hz,wfd,psi,coeffs)
-  use module_base
+  use module_precisions
   use module_types
   use gaussians
   use compression
@@ -744,9 +750,9 @@ END SUBROUTINE orbital_projection
 
 
 subroutine dual_gaussian_coefficients(bcell,norbp,G,coeffs)
-  use module_base, except => pi
+  use module_precisions
   use gaussians
-  use dynamic_memory
+  use module_bigdft_arrays
   use box
   use at_domain, only: domain_periodic_dims
   implicit none
@@ -834,7 +840,7 @@ END SUBROUTINE dual_gaussian_coefficients
 
 !> BigDFT/combine_exponents
 function combine_exponents(sa,sb)
-  use module_base
+  use module_precisions
   implicit none
   real(gp), intent(in) :: sa,sb
   real(gp) :: combine_exponents
@@ -855,9 +861,10 @@ end function combine_exponents
 !!              which is typical of gatom
 !!    no good, they have to be converted shell-by-shell
 subroutine plot_gatom_basis(filename,iat,ngx,G,Gocc,rhocoeff,rhoexpo)
-  use module_base
+  use module_precisions
   use module_types
   use gaussians
+  use module_bigdft_arrays
   implicit none
   character(len=*), intent(in) :: filename
   integer, intent(in) :: iat,ngx
@@ -1093,7 +1100,7 @@ END SUBROUTINE plot_gatom_basis
 !!
 subroutine lsh_projection(lr,l,ng,xp,psiat,n1,n2,n3,rxyz,thetaphi,hx,hy,hz,&
      wfd,psi,coeffs)
-  use module_base
+  use module_precisions
   use module_types
   use compression
   use locregs
@@ -1136,7 +1143,7 @@ END SUBROUTINE lsh_projection
 
 !>
 subroutine lsh_rotation(l,theta,phi,coeffs)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: l !beware the change in notation
   real(gp), intent(in) :: theta,phi
@@ -1185,7 +1192,8 @@ END SUBROUTINE lsh_rotation
 !!   Expressed in Daubechies Basis in the arrays psi_c, psi_f
 subroutine wavetogau(lr,n1,n2,n3,nterm,ntp,lx,ly,lz,fac_arr,xp,psiat,rx,ry,rz,hx,hy,hz, &
      nseg_c,mvctr_c,keyg_c,keyv_c,nseg_f,mvctr_f,keyg_f,keyv_f,psi_c,psi_f,overlap)
-  use module_base
+  use module_precisions
+  use module_bigdft_arrays
   use locregs
   use at_domain, only: domain_periodic_dims
   implicit none
@@ -1308,7 +1316,7 @@ END SUBROUTINE wavetogau
 
 !>   Coefficients of the rotation matrix
 subroutine rotation_matrix(l,t,p,hrot)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: l
   real(gp), intent(in) :: t,p

@@ -1,8 +1,8 @@
 subroutine multi_mode_state(runObj, outs, infocode)
   use module_atoms, only: atomic_structure, deallocate_atomic_structure, astruct_dump_to_file
   use bigdft_run
-  use dynamic_memory
-  use module_defs, only: gp
+  use module_bigdft_arrays
+  use module_precisions
   use dictionaries
   use module_f_objects
   implicit none

@@ -57,7 +57,7 @@ end subroutine deallocate_Lzd_except_Glr
 
 
 subroutine deallocate_orbitals_data(orbs)
-  use module_base, only: f_free_ptr
+  use module_bigdft_arrays
   use module_types
   implicit none
   
@@ -83,7 +83,7 @@ end subroutine deallocate_orbitals_data
 
 
 subroutine deallocate_comms_cubic(comms)
-  use module_base
+  use module_bigdft_arrays
   use communications_base, only: comms_cubic
   implicit none
   

@@ -20,13 +20,17 @@
 !!    Date: Jun 2016:  This program was modified and updated by Deb Sankar De
 program test_forces
 
-   use module_base
+   use module_precisions
+   use module_bigdft_arrays
    use bigdft_run
    !use public_enums, only: SPHERICAL!LINEAR_VERSION
    !use module_interfaces
    !use m_ab6_symmetry
-   use yaml_output
+   use dictionaries
+   use module_bigdft_output
+   use module_bigdft_mpi
    use f_random
+   use numerics
    use module_forces
    use module_input_keys, only: print_general_parameters
    implicit none

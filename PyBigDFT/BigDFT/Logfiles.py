@@ -844,6 +844,12 @@ class Energies():
 
     @property
     def to_dict(self):
+        """
+        Generate dictionary of log file attributes
+
+        Returns:
+            dict: log attributes
+        """
         dd = {key: getattr(self, key) for key in self.dict_keys}
         return dd
 

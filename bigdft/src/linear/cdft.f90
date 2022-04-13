@@ -14,7 +14,7 @@
 !! CDFT: where we constrain the difference - should later generalize this
 subroutine calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,calculate_overlap_matrix,meth_overlap,&
      first_it,calc_gradient)
-  use module_base
+  use module_bigdft_profiling
   use module_types
   use module_fragments
   use constrained_dft
@@ -63,7 +63,7 @@ end subroutine calculate_weight_matrix_lowdin_wrapper
 subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_charged,ifrag_charged,tmb,input_frag,&
      ref_frags,calculate_overlap_matrix,calculate_ovrlp_half,meth_overlap,cdft_orb,cdft_spin,cdft_type,frac_w_guess,&
      first_it,cdft_psit_c,cdft_psit_f,calc_gradient)
-  use module_base
+  use module_precisions
   use module_types
   use module_fragments
   use communications_base, only: TRANSPOSE_FULL
@@ -75,6 +75,9 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
                           gather_matrix_from_taskgroups_inplace, uncompress_matrix2
   use transposed_operations, only: calculate_overlap_transposed
   use matrix_operations, only: overlapPowerGeneral
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
   type(sparse_matrix), intent(in) :: weight_matrix
   type(matrices), intent(inout) :: weight_matrix_
@@ -308,7 +311,7 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_cha
 end subroutine calculate_weight_matrix_lowdin
 
 subroutine get_proj_mat(cdft_orb, cdft_type, cdft_spin, nfrag_charged, ifrag_charged, input_frag, ref_frags, tmb, proj_mat)
-  use module_base
+  use module_precisions
   use module_types
   use module_fragments
   implicit none
@@ -520,7 +523,7 @@ end subroutine get_cdft_iorb
 !> CDFT: calculates the weight matrix w_ab given w(r)
 !! for the moment putting densities in global box and ignoring parallelization
 subroutine calculate_weight_matrix_using_density(iproc,nproc,cdft,tmb,at,input,GPU,denspot)
-  use module_base
+  use module_precisions
   use module_types
   use constrained_dft, only: cdft_data
   use module_interfaces, only: LocalHamiltonianApplication
@@ -533,6 +536,8 @@ subroutine calculate_weight_matrix_using_density(iproc,nproc,cdft,tmb,at,input,G
   use rhopotential, only: full_local_potential
   use locregs_init, only: small_to_large_locreg
   use locreg_operations, only: confpot_data
+  use module_bigdft_mpi
+  use module_bigdft_arrays
   implicit none
   integer,intent(in) :: iproc, nproc
   type(cdft_data), intent(inout) :: cdft
@@ -641,11 +646,13 @@ end subroutine calculate_weight_matrix_using_density
 !> CDFT: calculates the weight function w(r)
 !! for the moment putting densities in global box and ignoring parallelization
 subroutine calculate_weight_function(in,ref_frags,cdft,ndimrho_all_fragments,rho_all_fragments,tmb,atoms,rxyz,denspot)
-  use module_base
+  use module_precisions
   use module_types
   use module_fragments
   use constrained_dft
   use io, only: plot_density
+  use module_bigdft_mpi
+  use module_bigdft_arrays
   implicit none
   type(input_variables), intent(in) :: in
   type(system_fragment), dimension(in%frag%nfrag_ref), intent(inout) :: ref_frags

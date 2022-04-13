@@ -335,13 +335,14 @@ config/Doxyfile
 utils/Makefile
 utils/PSPfiles/Makefile
 doc/Makefile
+liborbs/Makefile
+liborbs/src/Makefile
 src/bigdft-tool
 src/Makefile
+src/helpers/Makefile
+src/helpers/configure.inc
 src/modules/Makefile
 src/modules/configure.c
-src/locregs/Makefile
-src/locregs/configure.inc
-src/orbitals/Makefile
 src/xcPSolver/Makefile
 src/CUDA/Makefile
 src/OpenCL/Makefile

@@ -722,7 +722,12 @@ def set_psp_file(inp, filename=None, element=None):
     """
     if element is None:
         element = filename.split('.')[-1]
-    __set__(inp, 'psppar.'+element, filename)
+    # convert the file into a yaml-string which will be read by the code
+    psp_per_line = []
+    with open(filename) as pspfile:
+        for line in pspfile.readlines():
+            psp_per_line += [line]
+    __set__(inp, 'psppar.'+element, ''.join(psp_per_line))
 
 
 def set_psp_directory(inp, directory='.'):

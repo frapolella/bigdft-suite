@@ -10,9 +10,11 @@
 
 !> Control the accuracy of the expansion in gaussian
 subroutine check_gaussian_expansion(iproc,nproc,orbs,Lzd,psi,G,coeffs)
-  use module_base
+  use module_precisions
+  use module_bigdft_mpi
   use module_types
   use yaml_output
+  use module_bigdft_arrays
   implicit none
   !Arguments
   integer, intent(in) :: iproc,nproc
@@ -67,10 +69,11 @@ END SUBROUTINE check_gaussian_expansion
 !> Parse the output of CP2K to read the basis set information
 subroutine parse_cp2k_files(iproc,basisfile,orbitalfile,nat,ntypes,orbs,iatype,rxyz,&
      CP2K,wfn_cp2k)
-  use module_base
+  use module_precisions
   use module_types, only: orbitals_data, gaussian_basis
   use gaussians
-  use yaml_output
+  use module_bigdft_output
+  use module_bigdft_arrays
   implicit none
   character(len=*), intent(in) :: basisfile,orbitalfile
   integer, intent(in) :: iproc,nat,ntypes
@@ -396,10 +399,10 @@ END SUBROUTINE parse_cp2k_files
 
 
 subroutine gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,wfn_gau,psi)
-  use module_base
+  use module_precisions
   use module_types
-  use yaml_output
-  !use wrapper_MPI, only: mpireduce to be written yet
+  use module_bigdft_output
+  use module_bigdft_mpi
   implicit none
   integer, intent(in) :: iproc,nproc
   type(local_zone_descriptors), intent(in) :: Lzd
@@ -480,12 +483,13 @@ END SUBROUTINE gaussians_to_wavelets_new
 
 !> routine with lookup array on the Gaussians
 subroutine gaussians_to_wavelets_mask(ob,hgrids,G,wfn_gau,mask)
-  use module_base
+  use module_precisions
   use module_types
   use orbitalbasis
   use yaml_output
   use f_ternary !to test
-  !use wrapper_MPI, only: mpireduce to be written yet
+  use module_bigdft_mpi
+  use module_bigdft_output
   implicit none
   real(gp), dimension(3), intent(in) :: hgrids
   type(orbital_basis), intent(in) :: ob
@@ -551,12 +555,13 @@ END SUBROUTINE gaussians_to_wavelets_mask
 
 
 subroutine gaussians_to_wavelets_orb(ncplx,lr,hx,hy,hz,kx,ky,kz,G,wfn_gau,psi)
-  use module_base
+  use module_precisions
   use module_types
   use gaussians
   use locregs
   use f_arrays
   use at_domain, only: domain_periodic_dims
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: ncplx
   real(gp), intent(in) :: hx,hy,hz,kx,ky,kz
@@ -687,11 +692,12 @@ END SUBROUTINE gaussians_to_wavelets_orb
 
 
 subroutine gaussians_c_to_wavelets_orb(ncplx,lr,hx,hy,hz,kx,ky,kz,G,wfn_gau,psi, cutoff)
-  use module_base
+  use module_precisions
   use module_types
   use gaussians
   use locregs
   use at_domain, only: domain_periodic_dims
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: ncplx
   real(gp), intent(in) :: hx,hy,hz,kx,ky,kz
@@ -851,9 +857,9 @@ END SUBROUTINE gaussians_c_to_wavelets_orb
 !> Accumulate 3d wavefunction in complex form from a tensor produc decomposition
 !! universal routine which should be used for all gautowav operations
 subroutine wfn_from_tensprod(lr,ncplx,nterm,wx,wy,wz,psi)
-  use module_base
+  use module_precisions
   use module_types
-  use yaml_output
+  use module_bigdft_output
   use locregs
   implicit none
   integer, intent(in) :: ncplx,nterm
@@ -1044,7 +1050,7 @@ contains
 
   !> Real part of the complex product
   pure function re_cmplx_prod(a,b,c)
-    use module_base, only: wp
+    use module_precisions
     implicit none
     real(wp), dimension(2), intent(in) :: a,b,c
     real(wp) :: re_cmplx_prod
@@ -1059,7 +1065,7 @@ contains
 
   !> Imaginary part of the complex product
   pure function im_cmplx_prod(a,b,c)
-    use module_base, only: wp
+    use module_precisions
     implicit none
     real(wp), dimension(2), intent(in) :: a,b,c
     real(wp) :: im_cmplx_prod
@@ -1078,9 +1084,9 @@ END SUBROUTINE wfn_from_tensprod
 !> Accumulate 3d projector in real form from a tensor produc decomposition
 !! using complex gaussians
 subroutine wfn_from_tensprod_cossin(lr,ncplx,  cossinfacts ,nterm,wx,wy,wz,psi)
-  use module_base
+  use module_precisions
   use module_types
-  use yaml_output
+  use module_bigdft_output
   use locregs
   implicit none
   integer, intent(in) :: nterm, ncplx
@@ -1364,7 +1370,7 @@ contains
 
   !> Real part of the complex product
   pure function re_cmplx_prod(a,b,c)
-    use module_base, only: wp
+    use module_precisions
     implicit none
     real(wp), dimension(2), intent(in) :: a,b,c
     real(wp) :: re_cmplx_prod
@@ -1379,7 +1385,7 @@ contains
 
   !> Imaginary part of the complex product
   pure function im_cmplx_prod(a,b,c)
-    use module_base, only: wp
+    use module_precisions
     implicit none
     real(wp), dimension(2), intent(in) :: a,b,c
     real(wp) :: im_cmplx_prod
@@ -1393,7 +1399,7 @@ contains
 
 
   pure function re_re_cmplx_prod(a,b,c)
-    use module_base
+    use module_precisions
     implicit none
     real(wp), dimension(2,2), intent(in) :: a,b,c
     real(wp) :: re_re_cmplx_prod
@@ -1407,7 +1413,7 @@ contains
 
 
   pure function im_re_cmplx_prod(a,b,c)
-    use module_base
+    use module_precisions
     implicit none
     real(wp), dimension(2,2), intent(in) :: a,b,c
     real(wp) :: im_re_cmplx_prod
@@ -1422,7 +1428,7 @@ contains
 
 
   pure function re_im_cmplx_prod(a,b,c)
-    use module_base
+    use module_precisions
     implicit none
     real(wp), dimension(2,2), intent(in) :: a,b,c
     real(wp) :: re_im_cmplx_prod
@@ -1437,7 +1443,7 @@ contains
 
 
   pure function im_im_cmplx_prod(a,b,c)
-    use module_base
+    use module_precisions
     implicit none
     real(wp), dimension(2,2), intent(in) :: a,b,c
     real(wp) :: im_im_cmplx_prod
@@ -1454,7 +1460,6 @@ END SUBROUTINE wfn_from_tensprod_cossin
 
 
 subroutine segments_to_grid(keyv,keyg,grid,i0,i1,i2,i3,jj)
-  use module_base
   use module_types
   use locregs
   implicit none

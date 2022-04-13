@@ -11,14 +11,16 @@
 !> Calculate the exact exchange potential
 subroutine exact_exchange_potential(iproc,nproc,xc,nspin,lr,orbs,n3parr,n3p,&
      hxh,hyh,hzh,pkernel,psi,psir,eexctX)
-  use module_base
+  use module_precisions
   use module_types
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use module_xc
-  use yaml_output
+  use module_bigdft_output
   use locreg_operations
   use locregs
   use at_domain, only: domain_geocode
+  use module_bigdft_mpi
+  use module_bigdft_arrays
   implicit none
 !!$  character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode             !< Determine Boundary conditions
   integer, intent(in) :: iproc,nproc                  !< MPI information
@@ -330,11 +332,13 @@ END SUBROUTINE exact_exchange_potential
 
 
 subroutine prepare_psirocc(iproc,nproc,lr,orbsocc,n3p,n3parr,psiocc,psirocc)
-  use module_base
+  use module_precisions
   use module_types
   use locreg_operations
   use locregs
   use at_domain, only: domain_geocode
+  use module_bigdft_mpi
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: iproc,nproc,n3p
   type(locreg_descriptors), intent(in) :: lr
@@ -441,13 +445,15 @@ END SUBROUTINE prepare_psirocc
 !! both sets of orbitals are to be 
 subroutine exact_exchange_potential_virt(iproc,nproc,nspin,lr,orbsocc,orbsvirt,n3parr,n3p,&
      hxh,hyh,hzh,pkernel,psirocc,psivirt,psirvirt)
-  use module_base
+  use module_precisions
   use module_types
   use Poisson_Solver, except_dp => dp, except_gp => gp
-  use yaml_output
+  use module_bigdft_output
   use locreg_operations
   use locregs
   use at_domain, only: domain_geocode
+  use module_bigdft_arrays
+  use module_bigdft_mpi
   implicit none
 !!$  character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
   integer, intent(in) :: iproc,nproc,n3p,nspin

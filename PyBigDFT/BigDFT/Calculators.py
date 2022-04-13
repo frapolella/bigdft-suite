@@ -173,6 +173,7 @@ class Runner():
         Args:
            **kwargs: arguments to be updated in the global options
         """
+        self._logger.debug('updating global options')
         self._global_options.update(kwargs)
 
     def pop_global_option(self, key):
@@ -185,6 +186,7 @@ class Runner():
         Returns:
            The value of the global option
         """
+        self._logger.debug(f'popping global option at key "{key}"')
         self._global_options.pop(key)
 
     def _run_options(self, **kwargs):
