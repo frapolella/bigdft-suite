@@ -7,7 +7,7 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 module module_asd
-   use module_base
+   use module_precisions
    !use abSpinlib
    implicit none
 

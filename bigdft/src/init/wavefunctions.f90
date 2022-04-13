@@ -13,9 +13,14 @@
 !! @param basedist   optional argument indicating the base orbitals distribution to start from
 subroutine orbitals_descriptors(iproc,nproc,norb,norbu,norbd,nspin,nspinor,nkpt,kpt,wkpt,&
      orbs,linear_partition,basedist,basedistu,basedistd)
-  use module_base
+  use module_precisions
+  use module_bigdft_profiling
+  use module_bigdft_errors
+  use module_bigdft_mpi
   use module_types
   use public_enums
+  use module_bigdft_arrays
+  use f_precisions, only: UNINITIALIZED
   implicit none
   integer, intent(in) :: linear_partition !< repartition mode for the linear scaling version
   integer, intent(in) :: iproc,nproc,norb,norbu,norbd,nkpt,nspin
@@ -304,7 +309,6 @@ subroutine orbitals_descriptors(iproc,nproc,norb,norbu,norbd,nspin,nspinor,nkpt,
 END SUBROUTINE orbitals_descriptors
 
 subroutine repartitionOrbitals2(iproc, nproc, norb, norb_par, norbp, isorb)
-  use module_base
   implicit none
   
   ! Calling arguments
@@ -339,7 +343,7 @@ end subroutine repartitionOrbitals2
 
 
 subroutine repartition_orbitals_optimal(iproc, nproc, norb_par_ref, norb_par, norbp, isorb)
-  use module_base
+  use module_bigdft_arrays
   implicit none
   
   ! Calling arguments

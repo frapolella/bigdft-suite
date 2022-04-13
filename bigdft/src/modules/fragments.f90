@@ -10,9 +10,9 @@
  
 !> Module which defines some important structures and methods to manipulate embedding systems
 module module_fragments
-  use module_base, only: gp,wp,bigdft_mpi,dp
+  use module_precisions
   use module_types
-  use dynamic_memory
+  use module_bigdft_arrays
   use module_atoms
   use module_input_keys, only: input_variables
   use fragment_base, only: fragmentInputParameters
@@ -84,6 +84,7 @@ contains
   !! initializes reference fragments (already nullified), if it isn't a fragment calculation sets to appropriate dummy values
   !! ignoring environment for now
   subroutine init_fragments(in,orbs,astruct,ref_frags)
+    use module_bigdft_profiling
     implicit none
     type(input_variables), intent(in) :: in
     type(orbitals_data), intent(in) :: orbs ! orbitals of full system, needed to set 'dummy' values
@@ -132,6 +133,8 @@ contains
   !> Initializes all of fragment except lzd using the fragment posinp and tmb files
   subroutine init_fragment_from_file(frag,frag_name,input,astruct) ! switch this to pure if possible
     !use module_interfaces
+    use module_bigdft_mpi
+    use module_bigdft_profiling
     implicit none
     type(system_fragment), intent(inout) :: frag
     character(len=*), intent(in) :: frag_name
@@ -274,7 +277,6 @@ contains
   !   integer, dimension(:,:), pointer :: norb_par
   !> Just initializing norb for now, come back and do the rest later
   subroutine init_minimal_orbitals_data(iproc, nproc, nspinor, input, astruct, forbs, astruct_full)
-    use module_base
     implicit none
   
     ! Calling arguments
@@ -490,6 +492,8 @@ contains
 
   subroutine calculate_fragment_density(frag,ndimrho,tmb,iorb_start,charge,atoms,rxyz,denspot)
     use locreg_operations, only: Lpsi_to_global2,workarr_sumrho,initialize_work_arrays_sumrho,deallocate_work_arrays_sumrho
+    use module_bigdft_mpi
+    use module_bigdft_profiling
     implicit none
     type(system_fragment), intent(inout) :: frag
     integer, intent(in) :: ndimrho ! add to fragment structure?
@@ -766,6 +770,7 @@ contains
 
 
   subroutine fragment_allocate(frag)
+    use module_bigdft_profiling
     implicit none
     type(system_fragment), intent(inout) :: frag
 

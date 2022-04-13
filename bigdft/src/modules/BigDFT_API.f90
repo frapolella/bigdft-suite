@@ -11,7 +11,6 @@
 !>  Module which contains all information about types (data structures) and interfaces
 module BigDFT_API
   use module_interfaces
-  use module_base
   use module_types
   use module_xc
   use module_atoms

@@ -9,10 +9,11 @@
 
 
 subroutine init_foe_wrapper(iproc, nproc, input, orbs_KS, tmprtr, foe_obj)
-  use module_base
   use foe_base, only: foe_data
   use foe_common, only: init_foe
   use module_types, only: input_variables, orbitals_data
+  use module_bigdft_profiling
+  use module_bigdft_errors
   implicit none
   ! Calling arguments
   integer, intent(in) :: iproc, nproc
@@ -61,13 +62,14 @@ end subroutine init_foe_wrapper
 
 !> See if linear scaling should be activated and build the correct Lzd 
 subroutine check_linear_and_create_Lzd(iproc,nproc,linType,Lzd,atoms,orbs,nspin,rxyz)
-  use module_base
+  use module_precisions
   use module_types
   use module_xc
   use ao_inguess, only: atomic_info
   use locregs, only: locreg_null,copy_locreg_descriptors
   use public_enums
   use locregs_init, only: check_linear_inputguess,initlocregs
+  use module_bigdft_arrays
   implicit none
 
   integer, intent(in) :: iproc,nproc,nspin
@@ -200,14 +202,16 @@ end subroutine check_linear_and_create_Lzd
 
 
 subroutine create_LzdLIG(iproc,nproc,nspin,linearmode,hx,hy,hz,Glr,atoms,orbs,rxyz,nl,Lzd)
-  use module_base
+  use module_precisions
   use module_types
   use module_xc
   use ao_inguess, only: atomic_info
   use locregs, only: locreg_null,copy_locreg_descriptors,locreg_descriptors
   use public_enums
   use locregs_init, only: check_linear_inputguess,initLocregs
-  use psp_projectors, only: update_nlpsp  
+  use psp_projectors, only: update_nlpsp
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
 
   integer, intent(in) :: iproc,nproc,nspin
@@ -367,11 +371,12 @@ end subroutine create_LzdLIG
 !> Initialize the orbitals date for the linear version.
 subroutine init_orbitals_data_for_linear(iproc, nproc, nspinor, input, astruct, rxyz, lorbs, &
            norb_par_ref, norbu_par_ref, norbd_par_ref)
-  use module_base
   use module_types
   use module_interfaces, only: orbitals_descriptors
   use public_enums
   use locregs_init, only: assign_to_atoms_and_locregs
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
 
   ! Calling arguments
@@ -508,9 +513,11 @@ end subroutine init_orbitals_data_for_linear
 
 ! initializes locrad and locregcenter
 subroutine lzd_init_llr(iproc, nproc, input, astruct, rxyz, orbs, lzd)
-  use module_base
   use module_types
   use locregs, only: locreg_null
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
 
   ! Calling arguments
@@ -582,7 +589,6 @@ end subroutine lzd_init_llr
 subroutine update_locreg(iproc, nproc, nlr, locrad, locrad_kernel, locrad_mult, locregCenter, glr_tmp, &
            useDerivativeBasisFunctions, nscatterarr, hx, hy, hz, astruct, input, &
            orbs_KS, orbs, lzd, npsidim_orbs, npsidim_comp, lbcomgp, lbcollcom, lfoe, lice, lbcollcom_sr)
-  use module_base
   use module_types
   use communications_base, only: p2pComms, comms_linear_null, p2pComms_null, allocate_p2pComms_buffer
   use communications_init, only: init_comms_linear, init_comms_linear_sumrho, &
@@ -592,6 +598,8 @@ subroutine update_locreg(iproc, nproc, nlr, locrad, locrad_kernel, locrad_mult, 
   use locregs, only: locreg_null,copy_locreg_descriptors,locreg_descriptors
   use locregs_init, only: initLocregs
   use yaml_output
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
 
   ! Calling arguments
@@ -718,7 +726,7 @@ end subroutine update_locreg
 
 
 subroutine update_ldiis_arrays(tmb, subname, ldiis)
-  use module_base
+  use module_bigdft_arrays
   use module_types
   implicit none
 
@@ -746,7 +754,7 @@ end subroutine update_ldiis_arrays
 
 
 subroutine allocate_auxiliary_basis_function(npsidim, subname, lphi, lhphi)
-  use module_base
+  use module_bigdft_arrays
   implicit none
 
   ! Calling arguments
@@ -764,7 +772,7 @@ end subroutine allocate_auxiliary_basis_function
 
 
 subroutine deallocate_auxiliary_basis_function(subname, lphi, lhphi)
-  use module_base
+  use module_bigdft_arrays
   implicit none
 
   ! Calling arguments
@@ -778,7 +786,6 @@ end subroutine deallocate_auxiliary_basis_function
 
 
 subroutine destroy_new_locregs(iproc, nproc, tmb)
-  use module_base
   use module_types
   use communications_base, only: deallocate_comms_linear, deallocate_p2pComms
   use communications, only: synchronize_onesided_communication
@@ -805,7 +812,7 @@ end subroutine destroy_new_locregs
 
 
 subroutine destroy_DFT_wavefunction(wfn)
-  use module_base
+  use module_bigdft_arrays
   use module_types
   use communications_base, only: deallocate_comms_linear, deallocate_p2pComms
   use sparsematrix_base, only: deallocate_sparse_matrix, deallocate_matrices, &
@@ -873,8 +880,10 @@ end subroutine destroy_DFT_wavefunction
 
 
 subroutine update_wavefunctions_size(lzd,npsidim_orbs,npsidim_comp,orbs,iproc,nproc)
-  use module_base
   use module_types
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
 
   ! Calling arguments
@@ -932,10 +941,12 @@ end subroutine update_wavefunctions_size
 
 
 subroutine create_large_tmbs(iproc, nproc, KSwfn, tmb, denspot,nlpsp,input, at, rxyz, lowaccur_converged)
-  use module_base
+  use module_precisions
+  use module_bigdft_arrays
   use module_types
   use module_interfaces, only: allocate_auxiliary_basis_function, update_locreg
   use psp_projectors, only: update_nlpsp
+  use module_bigdft_profiling
   implicit none
 
   ! Calling arguments
@@ -1042,7 +1053,7 @@ end subroutine update_lrmask_array
 subroutine set_optimization_variables(input, at, lorbs, nlr, onwhichatom, confdatarr, &
      convCritMix, lowaccur_converged, nit_scc, mix_hist, alpha_mix, locrad, target_function, nit_basis, &
      convcrit_dmin, nitdmin, conv_crit_TMB)
-  use module_base
+  use module_bigdft_arrays
   use module_types
   use yaml_output
   use public_enums
@@ -1195,7 +1206,7 @@ end subroutine set_optimization_variables
 subroutine adjust_locregs_and_confinement(iproc, nproc, hx, hy, hz, at, input, &
            rxyz, KSwfn, tmb, denspot, nlpsp,ldiis, locreg_increased, lowaccur_converged, &
            matmul_optimize_load_balancing, locrad)
-  use module_base
+  use module_precisions
   use module_types
   use yaml_output
   use communications_base, only: deallocate_comms_linear, deallocate_p2pComms
@@ -1210,6 +1221,9 @@ subroutine adjust_locregs_and_confinement(iproc, nproc, hx, hy, hz, at, input, &
   use locregs_init, only: small_to_large_locreg
   use module_interfaces, only: deallocate_auxiliary_basis_function, update_locreg
   use at_domain, only: domain_geocode
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
 
   ! Calling argument
@@ -1522,7 +1536,6 @@ end subroutine adjust_locregs_and_confinement
 
 
 subroutine adjust_DIIS_for_high_accuracy(input, denspot, lowaccur_converged, ldiis_coeff_hist, ldiis_coeff_changed)
-  use module_base
   use module_types
   use public_enums
   implicit none
@@ -1555,7 +1568,6 @@ end subroutine adjust_DIIS_for_high_accuracy
 
 subroutine check_whether_lowaccuracy_converged(itout, nit_lowaccuracy, lowaccuracy_convcrit, &
      lowaccur_converged, pnrm_out)
-  use module_base
   use module_types
   implicit none
 
@@ -1579,7 +1591,7 @@ end subroutine check_whether_lowaccuracy_converged
 subroutine set_variables_for_hybrid(iproc, nlr, input, at, orbs, lowaccur_converged, damping_factor, confdatarr, &
            target_function, nit_basis, nit_scc, mix_hist, locrad, alpha_mix, convCritMix, &
            conv_crit_TMB)
-  use module_base
+  use module_bigdft_arrays
   use module_types
   use yaml_output
   use public_enums
@@ -1719,10 +1731,11 @@ end subroutine set_variables_for_hybrid
 
 
 subroutine set_confdatarr(input, at, lorbs, onwhichatom, potential_prefac, locrad, text, add_sequence, confdatarr)
-  use module_base
+  use module_bigdft_arrays
   use module_types
   use yaml_output
   use locreg_operations, only: confpot_data
+  use module_bigdft_mpi
   implicit none
 
   ! Calling arguments

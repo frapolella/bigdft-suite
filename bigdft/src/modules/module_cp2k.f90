@@ -15,7 +15,6 @@
 !*************************************************************************
 !
 module module_cp2k
-    use module_base
     implicit none
 
     !default private
@@ -32,8 +31,9 @@ module module_cp2k
 
     contains 
 subroutine init_cp2k(paramfile,geocodeIn)
-    use module_base
     use yaml_output
+    use module_bigdft_mpi
+    use module_bigdft_errors
     implicit none
     !parameters
     character(len=*), intent(in) :: paramfile
@@ -63,7 +63,8 @@ subroutine init_cp2k(paramfile,geocodeIn)
     endif
 end subroutine init_cp2k
 subroutine finalize_cp2k()
-    use module_base
+    use module_bigdft_mpi
+    use module_bigdft_errors
     use yaml_output
     implicit none
     !parameters
@@ -79,7 +80,8 @@ subroutine finalize_cp2k()
 end subroutine
 subroutine cp2k_energy_forces(nat,alat,rxyz, fxyz, epot,istat)
     !receives and returns atomic units
-    use module_base
+    use module_precisions
+    use module_bigdft_errors
     implicit none 
     !parameter
     integer, intent(in) :: nat

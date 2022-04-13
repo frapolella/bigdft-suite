@@ -30,7 +30,7 @@
 subroutine gauss_to_daub(hgrid,factor,gau_cen,gau_a,n_gau,&!no err, errsuc
      nmax,n_left,n_right,c,err_norm,&                      !no err_wav. nmax instead of n_intvx
      ww,nwork,periodic)                         !added work arrays ww with dimension nwork
-  use module_base
+  use module_precisions
   implicit none
   logical, intent(in) :: periodic
   integer, intent(in) :: n_gau,nmax,nwork
@@ -120,6 +120,7 @@ contains
   !! All this is done assuming nonperiodic boundary conditions
   !! but will also work in the periodic case if the tails are folded
   subroutine gauss_to_scf
+    use numerics
     n_left=lefts(0)
     n_right=rights(0)
     length=n_right-n_left+1
@@ -451,8 +452,10 @@ subroutine gauss_to_daub_k(hgrid,kval,ncplx_w,ncplx_k,&
      factor,gau_cen,gau_a,n_gau,&!no err, errsuc
      nstart,nmax,n_left,n_right,c,& 
      ww,nwork,periodic,gau_cut)      !added work arrays ww with dimension nwork
-  use module_base
+  use module_precisions
   use f_arrays
+  use module_bigdft_arrays
+  use wrapper_linalg
   !use gaussians, only: mp_exp
   implicit none
   logical, intent(in) :: periodic
@@ -637,7 +640,7 @@ contains
 
   ! Called when ncplx_w = 1
   subroutine gauss_to_scf_1
-
+    use numerics
     !loop for each complex component
        !calculate the expansion coefficients at level 4, positions shifted by 16*i0 
        !corrected for avoiding 0**0 problem
@@ -682,7 +685,7 @@ contains
 
   ! Called when ncplx_k = 2 and ncplx_g = 1
   subroutine gauss_to_scf_2
-
+    use numerics
     !loop for each complex component
     !calculate the expansion coefficients at level 4, positions shifted by 16*i0 
     !corrected for avoiding 0**0 problem
@@ -725,7 +728,7 @@ contains
   ! Called when ncplx_k = 1 and ncplx_g = 2
   ! no k-points + complex Gaussians
   subroutine gauss_to_scf_3
-
+    use numerics
     if (n_gau == 0) then
        do i=leftx,rightx
           x=real(i-i0*16,gp)*h
@@ -765,7 +768,7 @@ contains
 
   ! Called when ncplx_k = 2 and ncplx_g = 2
   subroutine gauss_to_scf_4
-
+    use numerics
     if (n_gau == 0) then
        do i=leftx,rightx
           x=real(i-i0*16,gp)*h
@@ -974,7 +977,7 @@ subroutine gauss_c_to_daub_k(hgrid,kval,ncplx,gau_bf,ncs_s,factor , &
      gau_cen,gau_a, n_gau,&!no err, errsuc
      nmax,n_left,n_right,c,& 
      ww,nwork,periodic, hcutoff)      !added work arrays ww with dimension nwork
-  use module_base
+  use module_precisions
   implicit none
   logical, intent(in) :: periodic
   integer, intent(in) :: n_gau,nmax,nwork,ncs_s,ncplx
@@ -1063,6 +1066,7 @@ subroutine gauss_c_to_daub_k(hgrid,kval,ncplx,gau_bf,ncs_s,factor , &
 contains
 
   subroutine gauss_c_to_scf
+    use numerics
     ! Once the bounds LEFTS(0) and RIGHTS(0) of the expansion coefficient array
     ! are fixed, we get the expansion coefficients in the usual way:
     ! get them on the finest grid by quadrature
@@ -1238,7 +1242,7 @@ END SUBROUTINE gauss_c_to_daub_k
 
 !> APPLYING THE MAGIC FILTER ("SHRINK") 
 subroutine apply_w(cx,c,leftx,rightx,left,right,h)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: leftx,rightx,left,right
   real(gp), intent(in) :: h
@@ -1291,7 +1295,7 @@ END SUBROUTINE apply_w
 
 !> FORWARD WAVELET TRANSFORM WITHOUT WAVELETS ("SHRINK")
 subroutine forward_c(c,c_1,left,right,left_1,right_1)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: left,right,left_1,right_1
   real(wp), dimension(left:right), intent(in) :: c
@@ -1318,7 +1322,7 @@ END SUBROUTINE forward_c
 
 !>  CONVENTIONAL FORWARD WAVELET TRANSFORM ("SHRINK")
 subroutine forward(c,cd_1,left,right,left_1,right_1)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: left,right,left_1,right_1
   real(wp), dimension(left:right), intent(in) :: c

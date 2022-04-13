@@ -11,7 +11,8 @@
 
 !>    Test the hamiltonian operation for GPU and compare with CPU
 program GPUham
-  use module_base
+  use module_precisions
+  use module_bigdft_arrays
   use iso_c_binding 
 
   implicit none

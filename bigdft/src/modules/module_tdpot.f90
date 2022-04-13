@@ -16,8 +16,9 @@ module module_tdpot
 contains
 !=====================================================================
 subroutine init_tdpot(paramset,paramfile,units)
-    use module_base
     use yaml_output
+    use module_bigdft_errors
+    use module_bigdft_mpi
     implicit none
     !parameters
     character(len=*), intent(in) :: paramset
@@ -47,9 +48,9 @@ subroutine init_tdpot(paramset,paramfile,units)
 end subroutine
 !=====================================================================
 subroutine tdpot(nat,rxyz,fxyz,epot)
-    use module_base
-    use module_defs, only: gp
+    use module_precisions
     use yaml_output
+    use module_bigdft_errors
     !energy and forces for Lennard Jones potential
     !input: nat: number of atoms
     !       rxyz: positions of atoms

@@ -9,11 +9,8 @@
 !> Module using the libABINIT routine for the potential or density mixing
 module module_mixing
 
-  !use dynamic_memory
   use abi_defs_basis
   use public_enums
-  !use wrapper_MPI
-  use module_base, dp_fake=>dp
 
   implicit none
 
@@ -104,6 +101,7 @@ contains
 
   subroutine ab7_mixing_new(mix, iscf, kind, space, nfft, nspden, &
        & npawmix, errid, errmess, npulayit, useprec)
+    use module_bigdft_arrays
     implicit none
 
     type(ab7_mixing_object), intent(out) :: mix
@@ -310,6 +308,7 @@ contains
 
 
   subroutine ab7_mixing_eval_allocate(mix, istep)
+    use module_bigdft_arrays
 
     implicit none
 
@@ -353,6 +352,7 @@ contains
   end subroutine ab7_mixing_eval_allocate
 
   subroutine ab7_mixing_eval_deallocate(mix)
+    use module_bigdft_arrays
 
     implicit none
 
@@ -392,6 +392,8 @@ contains
     !Do not modify the following lines by hand.
     use abi_interfaces_mixing
     !End of the abilint section
+    use module_bigdft_arrays
+    use module_bigdft_profiling
 
     implicit none
 
@@ -585,6 +587,7 @@ contains
 
 
   subroutine ab7_mixing_deallocate(mix)
+    use module_bigdft_arrays
 
     implicit none
 
@@ -646,7 +649,7 @@ contains
   function fnrm_denpot(x,cplex,nfft,nspden,opt_denpot,user_data)
 !    use m_ab7_mixing, only: AB7_MIXING_DENSITY
     !use wrapper_MPI, only: mpirank,mpiallred,MPI_SUM
-    !use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
     implicit none
     !Arguments
     integer, intent(in) :: cplex,nfft,nspden,opt_denpot
@@ -704,7 +707,7 @@ contains
   function fdot_denpot(x,y,cplex,nfft,nspden,opt_denpot,user_data)
 !    use m_ab7_mixing
 !    use wrapper_MPI, only: mpirank,fmpi_allreduce
-    !use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
     implicit none
     integer, intent(in) :: cplex,nfft,nspden,opt_denpot
     double precision, intent(in) :: x(*), y(*)
@@ -783,7 +786,7 @@ contains
 
   function fnrm_denpot_forlinear(x,cplex,nfft,nspden,opt_denpot,user_data)
 !    use wrapper_MPI, only: mpirank,fmpi_allreduce,mpi_sum
-!    use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
     implicit none
     !Arguments
     integer, intent(in) :: cplex,nfft,nspden,opt_denpot
@@ -848,7 +851,7 @@ contains
 
   function fdot_denpot_forlinear(x,y,cplex,nfft,nspden,opt_denpot,user_data)
 !    use wrapper_MPI, only: mpirank,fmpi_allreduce
-    !use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
     implicit none
     integer, intent(in) :: cplex,nfft,nspden,opt_denpot
     double precision, intent(in) :: x(*), y(*)

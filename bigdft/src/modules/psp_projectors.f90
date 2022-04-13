@@ -10,7 +10,8 @@
 
 !> Module defining datatypes of the projectors as well as constructors and destructors
 module psp_projectors
-  use module_base
+  use module_precisions
+  use module_bigdft_arrays
   use gaussians
   use locregs
   use psp_projectors_base
@@ -92,6 +93,7 @@ contains
     !use module_base, only: gp
     use box
     use at_domain, only: domain_periodic_dims
+    use module_bigdft_errors
     implicit none
     type(cell), intent(in) :: mesh
     real(gp), intent(in) :: rmult,radius
@@ -203,6 +205,7 @@ contains
     use box
     use compression
     use at_domain, only: domain_geocode,domain,change_domain_BC
+    use f_precisions
     implicit none
     type(atomic_projectors), intent(in) :: atproj
     type(cell), intent(in) :: gmesh
@@ -334,6 +337,7 @@ contains
   subroutine update_nlpsp(nl,nlr,lrs,Glr,lr_mask)
     use locreg_operations
     use compression
+    use module_bigdft_profiling
     implicit none
     integer, intent(in) :: nlr
     type(locreg_descriptors), intent(in) :: Glr
@@ -512,6 +516,8 @@ contains
   end function DFT_PSP_projectors_iter_next
 
   subroutine DFT_PSP_projectors_iter_ensure(iter, kpt, idir, nwarnings, glr)
+    use module_bigdft_errors
+    use f_enums
     implicit none
     type(DFT_PSP_projector_iter), intent(inout) :: iter
     real(gp), dimension(3) :: kpt
@@ -716,8 +722,8 @@ end module psp_projectors
 
 !> calculate the density matrix of the system from the scalar product with the projectors
 subroutine cproj_to_gamma(aproj,n_w,mproj,lmax,ncplx,cproj,factor,iagamma,gamma_mmp)
-  use module_defs, only: wp
-  use module_base, only: f_err_raise
+  use module_precisions
+  use module_bigdft_errors
   use gaussians
   use psp_projectors_base, only: atomic_projectors, PROJ_DESCRIPTION_GAUSSIAN
   implicit none
@@ -751,7 +757,7 @@ end subroutine cproj_to_gamma
 !>calculate the density matrix for a atomic contribution
 !!from the values of scalprod calculated in the code
 subroutine atomic_PSP_density_matrix_update(transp,lmax,l,ncplx,n_w,sp,fac,gamma_mmp)
-  use module_defs, only: wp,gp
+  use module_precisions
   use yaml_strings
   implicit none
   !> scalprod coefficients are <p_i | psi> ('N') or <psi | p_i> ('C'),

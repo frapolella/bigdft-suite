@@ -27,8 +27,8 @@
 !! Waals energy correction as a sum of damped London potentials.
 module vdwcorrection
 
-  use module_base, only: gp,f_malloc,f_malloc0,f_free,f_malloc_ptr,f_malloc0_ptr,f_free_ptr,assignment(=), &
-                         f_routine, f_release_routine
+  use module_precisions
+  use module_bigdft_arrays
 
   implicit none
 
@@ -965,6 +965,7 @@ contains
   subroutine vdwcorrection_calculate_energy(dispersion_energy,rxyz,atoms,dispersion)!,iproc)
 
     use module_atoms
+    use module_bigdft_profiling
 
     implicit none
 
@@ -1084,6 +1085,7 @@ contains
   SUBROUTINE vdwcorrection_calculate_forces(vdw_forces,rxyz,atoms,dispersion) 
 
     use module_atoms
+    use module_bigdft_profiling
 
     implicit none
 

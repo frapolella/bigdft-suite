@@ -10,7 +10,7 @@
 
 !> Module handling DIIS (Direct Inversion in the Iterative Subspace) and SD (Steepest Descent) optimization
 module diis_sd_optimization
-  use module_base
+  use module_precisions
 
   !> Contains the arguments needed for the diis procedure (wavefunctions)
   type, public :: diis_objects
@@ -91,7 +91,9 @@ contains
 
   !> Allocate diis objects
   subroutine allocate_diis_objects(idsx,alphadiis,npsidim,nkptsp,nspinor,tolerance,&
-        diis)
+       diis)
+    use module_bigdft_arrays
+    use f_precisions
     implicit none
     integer, intent(in) :: idsx                !< History of DIIS
     integer, intent(in) :: npsidim             !< Vector length
@@ -143,6 +145,7 @@ contains
 
   !> De-Allocate diis objects
   subroutine deallocate_diis_objects(diis)
+    use module_bigdft_arrays
     implicit none
     type(diis_objects), intent(inout) :: diis !< diis_objects de-allocated
     !local variables
@@ -158,6 +161,9 @@ contains
   !> Decide to switch between a diis or sd step
   subroutine diis_or_sd(iproc,idsx,diis)
     use yaml_output
+    use f_precisions
+    use yaml_strings
+    use module_bigdft_arrays
     implicit none
     integer, intent(in) :: iproc,idsx
     type(diis_objects), intent(inout) :: diis
@@ -210,7 +216,7 @@ contains
 
   !> Allocate diis objects
   subroutine DIIS_set(idsx,alphaSD,ndim_psi,ngrpp,diis) !n(m)
-    use module_base
+    use module_bigdft_arrays
     implicit none
     integer, intent(in) :: idsx,ndim_psi,ngrpp
     real(gp), intent(in) :: alphaSD
@@ -240,7 +246,7 @@ contains
 
   !> De-Allocate diis objects
   subroutine DIIS_free(diis)
-    use module_base
+    use module_bigdft_arrays
     implicit none
     type(DIIS_obj), intent(inout) :: diis
 
@@ -253,7 +259,8 @@ contains
 
   !> Fill the DIIS matrices with the error of the previous step
   subroutine DIIS_update_errors(ngrp,isgrp,ngrpp,ncomp_grp,ndim_psi,psi,hpsi,diis)
-    use yaml_strings, only: yaml_toa
+    use module_bigdft_errors
+    use module_bigdft_arrays
     implicit none
     integer, intent(in) :: ngrp,isgrp,ngrpp
     integer, intent(in) :: ndim_psi !< should be greater or equal to sum(ncomp_grp(isgrp+1:isgrp+ngrpp)
@@ -288,7 +295,7 @@ contains
 
   !> Fill the psi array with the DIIS combination of previous errors
   subroutine DIIS_update_psi(ngrp,isgrp,ngrpp,ncomp_grp,ndim_psi,psi,diis)
-    use yaml_strings, only: yaml_toa
+    use wrapper_linalg
     implicit none
     integer, intent(in) :: ngrp,isgrp,ngrpp
     integer, intent(in) :: ndim_psi !< should be greater or equal to sum(ncomp_grp(isgrp+1:isgrp+ngrpp)
@@ -319,7 +326,11 @@ contains
   !! using the previous iteration points psidst and the associated error
   !! vectors (preconditioned gradients) hpsidst
   subroutine diis_step(iproc,nproc,ngrp,isgrp,ngrpp,igrpproc,ncomp_grp,diis)
-    use yaml_strings, only: yaml_toa
+    use module_bigdft_mpi
+    use module_bigdft_errors
+    use module_bigdft_arrays
+    use module_bigdft_profiling
+    use wrapper_linalg
     implicit none
     ! Arguments
     integer, intent(in) :: nproc,iproc,ngrp,isgrp,ngrpp
@@ -486,6 +497,7 @@ contains
 
   !> Temporary routine to test the diis_step procedure
   subroutine DIIS_obj_fill(diis_old,diis)
+    use module_bigdft_arrays
     implicit none
     type(diis_objects), intent(in) :: diis_old
     type(DIIS_obj), intent(out) :: diis
@@ -507,6 +519,7 @@ contains
 
 
   subroutine DIIS_obj_release(diis,diis_old)
+    use module_bigdft_arrays
     implicit none
     type(DIIS_obj), intent(inout) :: diis
     type(diis_objects), intent(inout) :: diis_old
@@ -530,7 +543,7 @@ end module diis_sd_optimization
 
 
 subroutine diis_opt(iproc,nproc,ngrp,isgrp,ngrpp,igrpproc,ncomp_grp,ndim_psi,psi,hpsi,diis)
-    use module_defs, only: wp
+    use module_precisions
     use diis_sd_optimization
     implicit none
     ! Arguments

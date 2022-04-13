@@ -28,7 +28,7 @@ module rhopotential
     !> Calculates the KS potential and energy
     subroutine updatePotential(nspin,denspot,energs)!ehart,eexcu,vexcu)
 
-    use module_base
+    use module_precisions
     use module_types
     use module_interfaces, only: XC_potential
     use public_enums, only: ELECTRONIC_DENSITY, KS_POTENTIAL
@@ -36,7 +36,11 @@ module rhopotential
     use yaml_output
     !use box
     use PSbox
+    use f_enums
     use at_domain, only: domain_geocode
+    use module_bigdft_arrays
+    use wrapper_linalg
+    use module_bigdft_profiling
     implicit none
 
     ! Calling arguments
@@ -132,13 +136,17 @@ module rhopotential
       !ndimpot,mesh%ndim,nspin,&
       !   ndimrhopot,i3rho_add,orbs,&
       !   Lzd,iflag,ngatherarr,potential,pot,comgp)
-       use module_base
+       use module_precisions
        use module_types
        use module_xc
        use communications_base, only: p2pComms
        use communications, only: synchronize_onesided_communication
        use locreg_operations, only: global_to_local
        use module_dpbox, only: denspot_distribution
+       use module_bigdft_arrays
+       use module_bigdft_mpi
+       use module_bigdft_errors
+       use module_bigdft_profiling
        implicit none
        !Arguments
        integer, intent(in) :: iproc,nproc,iflag!,nspin,ndimpot,ndimgrid
@@ -410,14 +418,13 @@ module rhopotential
 
     subroutine sumrho_for_TMBs(iproc, nproc, hx, hy, hz, collcom_sr, denskern, aux, denskern_, ndimrho, rho, &
             rho_negative, print_results)
-      use dynamic_memory
-      use wrapper_mpi
+      use module_bigdft_arrays
       use wrapper_linalg
-      use module_defs
-      use module_base, only: bigdft_mpi
+      use module_bigdft_mpi
       use yaml_output
       use sparsematrix_base, only: sparse_matrix, matrices
       use module_types, only: linmat_auxiliary, comms_linear
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -504,7 +511,7 @@ module rhopotential
               ii=collcom_sr%norb_per_gridpoint_c(ipt)
 
               i0=collcom_sr%isptsp_c(ipt)+ishift
-              tt=1.e-20_dp
+              tt=1.d-20
               do i=1,ii
                   iiorb=collcom_sr%indexrecvorbital_c(i0+i) - iorb_shift
                   ia = iiorb-aux%mat_ind_compr2(iiorb)%offset_compr
@@ -513,7 +520,7 @@ module rhopotential
                   ind = aux%mat_ind_compr2(iiorb)%section(ib)%ind_compr(iiorb)
                   ind=ind+ishift_mat-denskern%isvctrp_tg
                   tt=tt+denskern_%matrix_compr(ind)*tt1*tt1
-                  tt2=2.0_dp*tt1
+                  tt2=2.0d0*tt1
                   do j=i+1,ii
                       jjorb=collcom_sr%indexrecvorbital_c(i0+j) - iorb_shift
                       ia = jjorb-aux%mat_ind_compr2(iiorb)%offset_compr
@@ -563,6 +570,7 @@ module rhopotential
       contains
 
         subroutine communicate_density_for_TMBs()
+          use module_bigdft_profiling
           implicit none
           real(kind=8),dimension(2) :: reducearr
 
@@ -689,7 +697,7 @@ module rhopotential
     subroutine corrections_for_negative_charge(iproc, nproc, at, denspot)
       use module_types
       use yaml_output
-      use dynamic_memory
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -709,8 +717,8 @@ module rhopotential
 
     !> Set negative entries to zero
     subroutine clean_rho(iproc, nproc, npt, rho)
-      use module_base
       use yaml_output
+      use module_bigdft_mpi
       implicit none
 
       ! Calling arguments
@@ -769,7 +777,6 @@ module rhopotential
 
 
     subroutine extract_potential(ispin, ilr, size_lpot, lzd, pot, comgp)
-      use module_base
       use module_types
       use locreg_operations, only: global_to_local_parallel
       implicit none
@@ -836,7 +843,8 @@ module rhopotential
           rho,exc,vxc,nspin,rhocore,rhohat,potxc,xcstr,dvxcdrho)
        use module_dpbox
        use module_xc
-       use module_base
+       use module_precisions
+       use module_bigdft_arrays
        implicit none
        integer, intent(in) :: nspin !< Value of the spin-polarisation
        type(xc_info), intent(in) :: xcObj
@@ -884,7 +892,7 @@ module rhopotential
 
      subroutine exchange_and_correlation_collinear(xcObj,dpbox,&
           rho,exc,vxc,nspin,rhocore,rhohat,potxc,xcstr,dvxcdrho)
-       use module_base
+       use module_precisions
        use box
        use at_domain, only: domain_geocode
        use module_dpbox
@@ -892,9 +900,13 @@ module rhopotential
        !Idem
        use module_interfaces, only: calc_gradient
        use module_xc
-       use module_types, only: TCAT_EXCHANGECORR
+       use module_bigdft_profiling
        use abi_interfaces_xc_lowlevel, only: abi_mkdenpos
        use f_ternary
+       use module_bigdft_mpi
+       use module_bigdft_profiling
+       use wrapper_linalg
+       use module_bigdft_arrays
        implicit none
        integer, intent(in) :: nspin !< Value of the spin-polarisation
        type(xc_info), intent(in) :: xcObj
@@ -1153,11 +1165,11 @@ module rhopotential
      END SUBROUTINE exchange_and_correlation_collinear
 
      subroutine set_cfd_data(cfd,mesh,astruct,rxyz)
-       use module_defs, only: gp
+       use module_precisions
        use module_cfd
        use box
        use module_atoms
-       use dynamic_memory
+       use module_bigdft_arrays
        use yaml_output
        use at_domain, only: distance
        implicit none

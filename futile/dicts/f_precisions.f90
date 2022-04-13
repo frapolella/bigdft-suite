@@ -63,6 +63,12 @@ module f_precisions
 
   private :: set_d,set_i,set_li,sizeof_r,sizeof_d,sizeof_i,sizeof_l,sizeof_li
 
+  interface UNINITIALIZED
+     module procedure uninitialized_dbl,uninitialized_int,uninitialized_real,uninitialized_long, uninitialized_logical
+  end interface
+
+  private :: uninitialized_dbl, uninitialized_int, uninitialized_real, uninitialized_long, uninitialized_logical
+
   contains
 
     elemental pure function gt_with_tol(a,b, tol) result(yes)
@@ -211,6 +217,50 @@ module f_precisions
       end select
     end subroutine set_li
 
+    pure function uninitialized_int(one) 
+      implicit none
+      integer(kind = 4), intent(in) :: one
+      integer(kind = 4) :: uninitialized_int
+      integer :: foo
+      foo = kind(one)
+      uninitialized_int=-123456789
+    end function uninitialized_int
+
+    pure function uninitialized_long(one) 
+      implicit none
+      integer(kind = 8), intent(in) :: one
+      integer(kind = 8) :: uninitialized_long
+      integer :: foo
+      foo = kind(one)
+      uninitialized_long=-123456789
+    end function uninitialized_long
+
+    pure function uninitialized_real(one) 
+      implicit none
+      real(kind=4), intent(in) :: one
+      real(kind=4) :: uninitialized_real
+      integer :: foo
+      foo = kind(one)
+      uninitialized_real=-123456789.e0
+    end function uninitialized_real
+
+    pure function uninitialized_dbl(one) 
+      implicit none
+      real(kind=8), intent(in) :: one
+      real(kind=8) :: uninitialized_dbl
+      integer :: foo
+      foo = kind(one)
+      uninitialized_dbl=-123456789.d0
+    end function uninitialized_dbl
+
+    pure function uninitialized_logical(one) 
+      implicit none
+      logical, intent(in) :: one
+      logical :: uninitialized_logical
+      integer :: foo
+      foo = kind(one)
+      uninitialized_logical=.false.
+    end function uninitialized_logical
 
 end module f_precisions
 

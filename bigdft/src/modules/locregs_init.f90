@@ -30,7 +30,7 @@ module locregs_init
       use module_interfaces
       use locregs
       use module_atoms
-      use module_defs, only: gp
+      use module_precisions, only: gp
       implicit none
       type(locreg_descriptors), intent(out) :: lr
       integer, intent(in) :: iproc
@@ -54,8 +54,10 @@ module locregs_init
 
     ! lzd%llr already allocated, locregcenter and locrad already filled - could tidy this!
     subroutine initLocregs(iproc, nproc, lzd, hx, hy, hz, rxyz,locrad, orbs, Glr, locregShape, lborbs)
-      use module_base
+      use module_precisions
       use module_types
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -141,9 +143,11 @@ module locregs_init
     subroutine small_to_large_locreg(iproc, norb, norbp, isorb, in_which_locreg, &
                npsidim_orbs_small, npsidim_orbs_large, lzdsmall, lzdlarge, &
                phismall, philarge, to_global)
-      use module_base
+      use module_precisions
       use module_types, only: orbitals_data, local_zone_descriptors
       use locreg_operations, only: lpsi_to_global2
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -205,11 +209,14 @@ module locregs_init
 
     subroutine determine_locregSphere_parallel(iproc,nproc,nlr,hx,hy,hz,orbs,Glr,Llr,calculateBounds,llr_on_all_mpi)!,outofzone)
     
-      use module_base
+      use module_bigdft_mpi
+      use module_precisions
       use module_types
+      use module_bigdft_arrays
       !use module_interfaces, except_this_one => determine_locregSphere_parallel
       use communications, only: communicate_locreg_descriptors_keys
       use at_domain, only: domain_geocode,domain_periodic_dims
+      use module_bigdft_profiling
       implicit none
       integer, intent(in) :: iproc,nproc
       integer, intent(in) :: nlr
@@ -312,7 +319,7 @@ module locregs_init
 
          
          ! Communicate those parts of the locregs that all processes need.
-         call communicate_locreg_descriptors_basics(iproc, nproc, nlr, rootarr, llr)!orbs, llr)
+         call communicate_locreg_descriptors_basics(iproc, nproc, nlr, rootarr, llr, bigdft_mpi%mpi_comm)!orbs, llr)
     
 !!$         ! SM: Seems not to be necessary to be called again
 !!$         do ilr=1,nlr
@@ -366,7 +373,7 @@ module locregs_init
     !> Determine a set of localisation regions from the centers and the radii.
     !! cut in cubes the global reference system
     subroutine determine_locreg_parallel(iproc,nproc,nlr,cxyz,locrad,hx,hy,hz,Glr,Llr,orbs,calculateBounds)!,outofzone)
-      use module_base
+      use module_precisions
       use module_types
       use box
       use at_domain, only: domain_geocode
@@ -459,8 +466,12 @@ module locregs_init
 
     subroutine assign_to_atoms_and_locregs(iproc, nproc, norb, nat, nspin, norb_per_atom, rxyz, &
          on_which_atom, in_which_locreg)
-      use module_base
+      use module_precisions
+      use module_bigdft_mpi
+      use module_bigdft_errors
       use sort, only: QsortC
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
 
       integer,intent(in):: nat,iproc,nproc,nspin,norb
@@ -744,7 +755,7 @@ module locregs_init
     !> Determine a set of localisation regions from the centers and the radii.
     !! cut in cubes the global reference system
     subroutine check_linear_inputguess(iproc,nlr,cxyz,locrad,hx,hy,hz,Glr,linear)
-      use module_base
+      use module_precisions
       use module_types
       use box
       use at_domain, only: domain_geocode

@@ -10,7 +10,7 @@
 
 !> Currently incomplete - need to add comms arrays etc
 subroutine copy_tmbs(iproc, orbs, tmbin, tmbout, subname)
-  use module_base
+  use module_bigdft_profiling
   use module_types
   use module_interfaces, only: copy_old_coefficients, copy_old_supportfunctions
   implicit none
@@ -68,8 +68,8 @@ subroutine copy_tmbs(iproc, orbs, tmbin, tmbout, subname)
 end subroutine copy_tmbs
 
 subroutine copy_orbitals_data(orbsin, orbsout, subname)
-use module_base
 use module_types, only: orbitals_data
+use module_bigdft_arrays
 
 implicit none
 
@@ -485,7 +485,7 @@ end subroutine copy_linear_matrices
 
 subroutine copy_comms_linear(comms_in, comms_out)
   use communications_base, only: comms_linear
-  use dynamic_memory
+  use module_bigdft_arrays
   implicit none
 
   ! Calling arguments
@@ -572,7 +572,7 @@ end subroutine copy_comms_linear
 
 
 subroutine copy_linmat_auxiliary(aux_in, aux_out)
-  use dynamic_memory
+  use module_bigdft_arrays
   use module_types, only: linmat_auxiliary, matrixindex_in_compressed_fortransposed2_null
   implicit none
   type(linmat_auxiliary),intent(in) :: aux_in
@@ -591,7 +591,7 @@ end subroutine copy_linmat_auxiliary
 
 
 subroutine copy_matrixindex_in_compressed_fortransposed2(mat_ind_compr2_in, mat_ind_compr2_out)
-  use dynamic_memory
+  use module_bigdft_arrays
   use module_types, only: matrixindex_in_compressed_fortransposed2
   implicit none
   type(matrixindex_in_compressed_fortransposed2),intent(in) :: mat_ind_compr2_in

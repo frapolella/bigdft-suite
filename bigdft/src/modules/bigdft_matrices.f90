@@ -13,12 +13,13 @@ module bigdft_matrices
 
     subroutine check_local_matrix_extents(iproc, nproc, collcom, collcom_sr, orbs, &
                smmd, smat, aux, ind_min, ind_max)
-          use module_base
           use sparsematrix_base, only: sparse_matrix, sparse_matrix_metadata
           use sparsematrix_init, only: get_sparsematrix_local_rows_columns, &
                                        check_projector_charge_analysis
           use communications_base, only: comms_linear
           use module_types, only: linmat_auxiliary, orbitals_data
+          use module_bigdft_arrays
+          use module_bigdft_profiling
           implicit none
     
           ! Caling arguments
@@ -319,11 +320,12 @@ module bigdft_matrices
 
     subroutine init_matrixindex_in_compressed_fortransposed(iproc, nproc, collcom, collcom_shamop, &
                collcom_sr, sparsemat, aux)
-      use module_base
       use sparsematrix_base, only: sparse_matrix
       use communications_base, only: comms_linear
       use sparsematrix_init, only: matrixindex_in_compressed
       use module_types, only: linmat_auxiliary, matrixindex_in_compressed_fortransposed2_null, linmat_auxiliary_null
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
       
       ! Calling arguments
@@ -570,13 +572,15 @@ module bigdft_matrices
 
     subroutine init_bigdft_matrices(iproc, nproc, atoms, orbs, &
                collcom_s, collcom_s_sr, collcom_m, lzd_s, lzd_m, in, linmat, ham_as_kernel)
-      use module_base
       use module_types
       use sparsematrix_wrappers, only: init_sparse_matrix_wrapper, check_kernel_cutoff
       use sparsematrix_init, only: sparse_matrix_metadata_init, init_matrix_taskgroups_wrapper
       use yaml_output
       use sparsematrix_memory, only: sparse_matrix_null
       use at_domain, only: domain_geocode
+      use module_bigdft_arrays
+      use module_bigdft_mpi
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments

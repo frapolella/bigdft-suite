@@ -17,7 +17,6 @@
 !> Module which defines all basic operations to handle input variables
 module module_input
 
-   use module_base
    use yaml_strings, only: read_fraction_string,operator(.eqv.)
    implicit none
    private
@@ -65,6 +64,7 @@ contains
 
    subroutine input_set_file(iproc, dump, filename, exists,comment_file_usage)
      use wrapper_MPI, only: fmpi_bcast
+     use module_bigdft_mpi
      implicit none
      
       integer, intent(in) :: iproc
@@ -205,6 +205,7 @@ contains
 
 
    subroutine input_free(dump)
+      use module_bigdft_mpi
       implicit none
       logical, intent(in), optional :: dump
       !Local variables
@@ -265,6 +266,7 @@ contains
 
 
    subroutine leave()
+      use module_bigdft_mpi
       implicit none
       !local variables
       integer :: ierr
@@ -412,6 +414,7 @@ contains
 
    !> Routines for compulsory file
    subroutine var_double_compulsory(var,default,dict,ranges,exclusive,comment,input_iostat)
+      use dictionaries
       implicit none
       character(len=*), intent(in) :: default
       real(kind=8), intent(out) :: var
@@ -512,13 +515,15 @@ contains
       end if
 
       if (present(dict)) then
-         if (associated(dict)) call dict_set(dict,var) !for the moment the format is the default one
+         if (associated(dict)) call set(dict,var) !for the moment the format is the default one
       end if
 
     END SUBROUTINE var_double_compulsory
 
 
    subroutine var_real_compulsory(var,default,dict,ranges,exclusive,comment,input_iostat)
+      use dictionaries
+      use module_precisions
       implicit none
       character(len=*), intent(in) :: default
       real(kind=4), intent(out) :: var
@@ -621,13 +626,14 @@ contains
       end if   
 
       if (present(dict)) then
-         if (associated(dict)) call dict_set(dict,var) !for the moment the format is the default one
+         if (associated(dict)) call set(dict,var) !for the moment the format is the default one
       end if
 
    END SUBROUTINE var_real_compulsory
 
 
    subroutine var_int_compulsory(var,default,dict,ranges,exclusive,comment,input_iostat)
+      use dictionaries
       implicit none
       character(len=*), intent(in) :: default
       integer, intent(out) :: var
@@ -728,13 +734,14 @@ contains
       end if   
 
       if (present(dict)) then
-         if (associated(dict)) call dict_set(dict,var) !for the moment the format is the default one
+         if (associated(dict)) call set(dict,var) !for the moment the format is the default one
       end if
       
    END SUBROUTINE var_int_compulsory
 
 
    subroutine var_char_compulsory(var,default,dict,exclusive,comment,input_iostat)
+      use dictionaries
       implicit none
       character(len=*), intent(in) :: default
       character(len=*), intent(out) :: var
@@ -818,13 +825,14 @@ contains
       end if   
 
       if (present(dict)) then
-         if (associated(dict)) call dict_set(dict,var) !for the moment the format is the default one
+         if (associated(dict)) call set(dict,var) !for the moment the format is the default one
       end if
 
    END SUBROUTINE var_char_compulsory
 
 
    subroutine var_logical_compulsory(var,default,dict,comment,input_iostat)
+      use dictionaries
       implicit none
       character(len=*), intent(in) :: default
       logical, intent(out) :: var
@@ -870,7 +878,7 @@ contains
       end if   
       
       if (present(dict)) then
-         if (associated(dict)) call dict_set(dict,var) !for the moment the format is the default one
+         if (associated(dict)) call set(dict,var) !for the moment the format is the default one
       end if
 
    END SUBROUTINE var_logical_compulsory
@@ -878,7 +886,8 @@ contains
 
    !> Routines for non-compulsory file (input.perf)
    subroutine var_character(name, default, description, var)
-     use yaml_strings, only : buffer_string
+      use yaml_strings, only : buffer_string
+      use module_bigdft_mpi
       character(len = *), intent(in) :: name
       character(len = *), intent(in) :: default
       character(len = *), intent(in) :: description
@@ -960,6 +969,7 @@ contains
 
 
    subroutine var_integer(name, default, description, var)
+      use module_bigdft_mpi
       character(len = *), intent(in) :: name
       integer, intent(in) :: default
       character(len = *), intent(in) :: description
@@ -986,7 +996,8 @@ contains
 
 
    subroutine var_integer_array(name, default, description, var)
-     use yaml_strings, only: buffer_string,yaml_toa
+      use yaml_strings, only: buffer_string,yaml_toa
+      use module_bigdft_mpi
       character(len = *), intent(in) :: name
       integer, intent(in) :: default(:)
       character(len = *), intent(in) :: description
@@ -1027,6 +1038,8 @@ contains
 
 
    subroutine var_double(name, default, description, var)
+      use module_bigdft_mpi
+      implicit none
       character(len = *), intent(in) :: name
       double precision, intent(in) :: default
       character(len = *), intent(in) :: description
@@ -1052,7 +1065,9 @@ contains
 
 
    subroutine var_keyword(name, length, default, list, description, var)
-     use yaml_strings, only: buffer_string
+      use yaml_strings, only: buffer_string
+      use module_bigdft_mpi
+      implicit none
       character(len = *), intent(in) :: name
       integer, intent(in) :: length
       character(len = length), intent(in) :: default
@@ -1116,6 +1131,8 @@ contains
 
 
    subroutine var_ids(name, default, list, description, var)
+      use module_bigdft_mpi
+      implicit none
       character(len = *), intent(in) :: name
       integer, intent(in) :: default
       integer, intent(in) :: list(:)

@@ -9,7 +9,7 @@
 
 !> Wrapper for simplifying the call
 subroutine wscal_wrap(mvctr_c,mvctr_f,scal,psi)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: mvctr_c,mvctr_f
   real(wp), intent(in) :: scal
@@ -27,7 +27,7 @@ END SUBROUTINE wscal_wrap
 !> Multiplies a wavefunction psi_c,psi_f (in vector form) with a scalar (scal)
 ! dscal can aldso be used
 subroutine wscal(mvctr_c,mvctr_f,scal,psi_c,psi_f)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: mvctr_c,mvctr_f
   real(wp), intent(in) :: scal
@@ -63,7 +63,7 @@ END SUBROUTINE wscal
 
 !> Wrapper for simplifying the call
 subroutine wscalv_wrap(mvctr_c,mvctr_f,scal,psi)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: mvctr_c,mvctr_f
   real(wp), dimension(0:3), intent(in) :: scal
@@ -80,7 +80,7 @@ END SUBROUTINE wscalv_wrap
 
 !> Multiplies a wavefunction psi_c,psi_f (in vector form) with a scaling vector (scal)
 subroutine wscalv(mvctr_c,mvctr_f,scal,psi_c,psi_f)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: mvctr_c,mvctr_f
   real(wp), dimension(0:3), intent(in) :: scal
@@ -116,7 +116,7 @@ END SUBROUTINE wscalv
 
 !> Initializes a wavefunction to zero
 subroutine wzero(mvctr_c,mvctr_f,psi_c,psi_f)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: mvctr_c,mvctr_f
   real(wp), dimension(mvctr_c), intent(out) :: psi_c
@@ -152,7 +152,7 @@ END SUBROUTINE wzero
 !! if the wavefunctions are complex, so should be also the projectors
 subroutine wpdot_wrap1(ncplx,mavctr_c,mavctr_f,maseg_c,maseg_f,keyav,keyag,apsi,  &
      mbvctr_c,mbvctr_f,mbseg_c,mbseg_f,keybv,keybg,bpsi,scpr,proj_count)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,maseg_c,maseg_f,proj_count
   integer, intent(in) :: ncplx,mbvctr_c,mbvctr_f,mbseg_c,mbseg_f
@@ -370,7 +370,7 @@ subroutine wpdot_4(  &
      bpsi1,bpsi2,bpsi3,bpsi4,bpsi_f1,bpsi_f2,bpsi_f3,bpsi_f4, &
      scpr,proj_count)
 
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,maseg_c,maseg_f,mbvctr_c,mbvctr_f,mbseg_c,mbseg_f
   integer, intent(in) :: proj_count
@@ -589,7 +589,7 @@ subroutine wpdot_5(  &
      bpsi1,bpsi2,bpsi3,bpsi4,bpsi5,bpsi_f1,bpsi_f2,bpsi_f3,bpsi_f4,bpsi_f5, &
      scpr,proj_count)
 
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,maseg_c,maseg_f,mbvctr_c,mbvctr_f,mbseg_c,mbseg_f
   integer, intent(in) :: proj_count
@@ -814,7 +814,7 @@ subroutine wpdot_8(  &
      bpsi_f1,bpsi_f2,bpsi_f3,bpsi_f4,bpsi_f5,bpsi_f6,bpsi_f7,bpsi_f8, &
      scpr,proj_count)
 
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,maseg_c,maseg_f,mbvctr_c,mbvctr_f,mbseg_c,mbseg_f
   integer, intent(in) :: proj_count
@@ -1072,7 +1072,7 @@ subroutine wpdot_13(  &
      bpsi_f12,bpsi_f13, &
      scpr,proj_count)
 
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,maseg_c,maseg_f,mbvctr_c,mbvctr_f,mbseg_c,mbseg_f
   integer, intent(in) :: proj_count
@@ -1376,7 +1376,7 @@ subroutine wpdot_14(  &
      bpsi_f12,bpsi_f13,bpsi_f14, &
      scpr,proj_count)
 
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,maseg_c,maseg_f,mbvctr_c,mbvctr_f,mbseg_c,mbseg_f
   integer, intent(in) :: proj_count
@@ -1690,7 +1690,7 @@ subroutine wpdot_18(  &
      bpsi_f17,bpsi_f18, &
      scpr,proj_count)
 
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,maseg_c,maseg_f,mbvctr_c,mbvctr_f,mbseg_c,mbseg_f
   integer, intent(in) :: proj_count
@@ -2044,7 +2044,7 @@ subroutine wpdot_19(  &
      bpsi_f17,bpsi_f18,bpsi_f19, &
      scpr,proj_count)
 
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,maseg_c,maseg_f,mbvctr_c,mbvctr_f,mbseg_c,mbseg_f
   integer, intent(in) :: proj_count
@@ -2407,7 +2407,7 @@ subroutine wpdot_20(  &
      bpsi_f17,bpsi_f18,bpsi_f19,bpsi_f20, &
      scpr,proj_count)
 
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,maseg_c,maseg_f,mbvctr_c,mbvctr_f,mbseg_c,mbseg_f
   integer, intent(in) :: proj_count
@@ -2779,7 +2779,7 @@ subroutine wpdot_22(  &
      bpsi_f15,bpsi_f16,bpsi_f17,bpsi_f18,bpsi_f19,bpsi_f20,bpsi_f21,bpsi_f22, &
      scpr,proj_count)
 
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,maseg_c,maseg_f,mbvctr_c,mbvctr_f,mbseg_c,mbseg_f
   integer, intent(in) :: proj_count
@@ -3167,7 +3167,7 @@ END SUBROUTINE wpdot_22
 !! if the wavefunctions are complex, so should be also the projectors
 subroutine wpdot_wrap(ncplx,mavctr_c,mavctr_f,maseg_c,maseg_f,keyav,keyag,apsi,  &
      mbvctr_c,mbvctr_f,mbseg_c,mbseg_f,keybv,keybg,bpsi,scpr)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,maseg_c,maseg_f
   integer, intent(in) :: ncplx,mbvctr_c,mbvctr_f,mbseg_c,mbseg_f
@@ -3222,7 +3222,7 @@ END SUBROUTINE wpdot_wrap
 subroutine wpdot(  &
      mavctr_c,mavctr_f,maseg_c,maseg_f,keyav_c,keyav_f,keyag_c,keyag_f,apsi_c,apsi_f,  &
      mbvctr_c,mbvctr_f,mbseg_c,mbseg_f,keybv_c,keybv_f,keybg_c,keybg_f,bpsi_c,bpsi_f,scpr)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,maseg_c,maseg_f,mbvctr_c,mbvctr_f,mbseg_c,mbseg_f
   integer, dimension(maseg_c), intent(in) :: keyav_c
@@ -3510,7 +3510,7 @@ END SUBROUTINE wpdot
 !!    if the a function is complex, so should be the b function
 subroutine waxpy_wrap(ncplx,scpr,mbvctr_c,mbvctr_f,mbseg_c,mbseg_f,keybv,keybg,bpsi,&
      mavctr_c,mavctr_f,maseg_c,maseg_f,keyav,keyag,apsi)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,maseg_c,maseg_f
   integer, intent(in) :: ncplx,mbvctr_c,mbvctr_f,mbseg_c,mbseg_f
@@ -3593,7 +3593,7 @@ END SUBROUTINE waxpy_wrap
 subroutine waxpy(  & 
      scpr,mbvctr_c,mbvctr_f,mbseg_c,mbseg_f,keybv_c,keybv_f,keybg_c,keybg_f,bpsi_c,bpsi_f, & 
      mavctr_c,mavctr_f,maseg_c,maseg_f,keyav_c,keyav_f,keyag_c,keyag_f,apsi_c,apsi_f)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,maseg_c,maseg_f,mbvctr_c,mbvctr_f,mbseg_c,mbseg_f
   real(dp), intent(in) :: scpr

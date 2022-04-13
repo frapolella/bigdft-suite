@@ -11,7 +11,7 @@
 !> Hits the input array x with the kernel
 !! @f$((-1/2\Delta+C)_{ij})^{-1}@f$
 subroutine hit_with_kernel_slab(x,zx,kern_k1,kern_k3,n1,n2,n3,c,hgrid)
-  use module_base
+  use module_precisions
   implicit none
   integer,intent(in)::n1,n2,n3
   real(gp),intent(in)::kern_k1(0:n1)
@@ -63,7 +63,7 @@ END SUBROUTINE hit_with_kernel_slab
 
 
 subroutine forward_fft(n1,n2,n3,nd1,nd3,x,zx,ntrig,trig)
-  use module_base
+  use module_precisions
   implicit none
   integer,intent(in)::n1,n2,n3,nd1,nd3,ntrig
   real(wp),intent(in)::x(0:n1,0:n2,0:n3)
@@ -103,7 +103,7 @@ END SUBROUTINE forward_fft
 
 
 subroutine backward_fft(n1,n2,n3,nd1,nd3,x,zx,ntrig,trig)
-  use module_base
+  use module_precisions
   implicit none
   integer,intent(in)::n1,n2,n3,nd1,nd3,ntrig
   real(wp),intent(inout)::x(0:n1,0:n2,0:n3)! input and output

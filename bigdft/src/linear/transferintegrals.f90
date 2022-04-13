@@ -268,12 +268,14 @@
 ! also have already uncompressed and recompressed ovrlp, so could change this
 subroutine calc_transfer_integral(iproc,nproc,nstates,orbs,ham,ham_mat,ovrlp,ovrlp_mat,&
            homo_coeffs1,homo_coeffs2,homo_ham,homo_ovrlp)
-  use module_base
+  use module_precisions
   use module_types
   use yaml_output
   use module_fragments
   !use internal_io
   use sparsematrix_base, only: sparse_matrix
+  use module_bigdft_mpi
+  use module_bigdft_arrays
   implicit none
 
   integer, intent(in) :: iproc, nproc, nstates
@@ -342,9 +344,10 @@ end subroutine calc_transfer_integral
 ! occs are for neutral reference fragments...
 subroutine calc_site_energies_transfer_integrals(iproc,nproc,meth_overlap,input_frag,&
            ref_frags,orbs,ham,ham_mat,ovrlp,ovrlp_mat,KS_overlap)
-  use module_base
+  use module_precisions
   use module_types
-  use yaml_output
+  use module_bigdft_output
+  use module_bigdft_mpi
   use get_kernel, only: reorthonormalize_coeff
   use module_fragments
   !use internal_io
@@ -352,6 +355,8 @@ subroutine calc_site_energies_transfer_integrals(iproc,nproc,meth_overlap,input_
   use sparsematrix_base, only: sparse_matrix, matrices, sparsematrix_malloc_ptr, &
                                DENSE_FULL, assignment(=)
   use sparsematrix, only: uncompress_matrix, uncompress_matrix2
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
 
   integer, intent(in) :: iproc, nproc, meth_overlap

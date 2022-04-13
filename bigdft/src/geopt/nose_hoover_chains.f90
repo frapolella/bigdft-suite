@@ -8,7 +8,6 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 MODULE Nose_Hoover_Chains
-  use module_base
   implicit none
 
   type, public :: NHC_data
@@ -38,6 +37,7 @@ CONTAINS
   end subroutine nullify_NHC_data
 
   subroutine initialize_NHC_data(nhc,nhchain,nhnc,nsuzuki,nmultint,nosefrq)
+    use module_bigdft_errors
     implicit none
     logical, intent(in)  :: nhchain !<Nose Hoover Chain thermostat 
     INTEGER, intent(in)  :: nhnc, nmultint, nsuzuki
@@ -60,6 +60,7 @@ CONTAINS
   end subroutine initialize_NHC_data
 
   subroutine finalize_NHC_data(nhc)
+    use module_bigdft_arrays
     implicit none
     type(NHC_data), intent(inout) :: nhc
     call f_free_ptr(nhc%eta)
@@ -81,6 +82,7 @@ CONTAINS
   subroutine nose_init(natoms,ndof,dt,T0ions,amass,vxyz,nhc)
     use numerics, only: au_to_k=>Ha_K, pi, cubroot => onethird
     use f_random!, only: builtin_rand
+    use module_bigdft_arrays
     
     implicit none 
     integer :: NATOMS,NDOF
@@ -114,7 +116,7 @@ CONTAINS
 
     !   ** To a.u **
     kt  = T0ions / au_to_k
-    fkt = kt * REAL(dof,gp)
+    fkt = kt * REAL(dof,8)
     
     !   ** Nose freq. in a.u **
     nhc%nosefrq = nhc%nosefrq * cmi_to_au
@@ -150,9 +152,9 @@ CONTAINS
        nhc%dtys(1) = 1.d0 / ( 2.d0 - 2.d0**cubroot )
        nhc%dtys(2) = 1.d0 - 2.d0 * nhc%dtys(1)
        nhc%dtys(3) = nhc%dtys(1)
-       nhc%dtys(1) = nhc%dtys(1) * dt  / real(nhc%nmultint,gp) 
-       nhc%dtys(2) = nhc%dtys(2) * dt  / real(nhc%nmultint,gp)
-       nhc%dtys(3) = nhc%dtys(3) * dt  / real(nhc%nmultint,gp)
+       nhc%dtys(1) = nhc%dtys(1) * dt  / real(nhc%nmultint,8) 
+       nhc%dtys(2) = nhc%dtys(2) * dt  / real(nhc%nmultint,8)
+       nhc%dtys(3) = nhc%dtys(3) * dt  / real(nhc%nmultint,8)
        nhc%dtys(4) = 0.d0
        nhc%dtys(5) = 0.d0
        nhc%dtys(6) = 0.d0
@@ -160,8 +162,8 @@ CONTAINS
     ELSE IF(nhc%nsuzuki == 5)THEN
        nhc%dtys(1) = 1.d0 / ( 4.d0 - 4.d0**cubroot )
        nhc%dtys(3) = 1.d0 - 4.d0 * nhc%dtys(1)
-       nhc%dtys(1) = nhc%dtys(1) * dt  / real(nhc%nmultint,gp)
-       nhc%dtys(3) = nhc%dtys(3) * dt  / real(nhc%nmultint,gp)
+       nhc%dtys(1) = nhc%dtys(1) * dt  / real(nhc%nmultint,8)
+       nhc%dtys(3) = nhc%dtys(3) * dt  / real(nhc%nmultint,8)
        nhc%dtys(2) = nhc%dtys(1)
        nhc%dtys(4) = nhc%dtys(1)
        nhc%dtys(5) = nhc%dtys(1)
@@ -172,13 +174,13 @@ CONTAINS
        wys2    =  0.235573213359357D0
        wys3    = -0.117767998417887D1
        wys4    =  1.d0 - 2.d0 * (wys1 + wys2 + wys3 )
-       nhc%dtys(1) =  wys3 * dt  / real(nhc%nmultint,gp)
-       nhc%dtys(2) =  wys2 * dt  / real(nhc%nmultint,gp)       
-       nhc%dtys(3) =  wys1 * dt  / real(nhc%nmultint,gp)
-       nhc%dtys(4) =  wys4 * dt  / real(nhc%nmultint,gp)
-       nhc%dtys(5) =  wys1 * dt  / real(nhc%nmultint,gp)
-       nhc%dtys(6) =  wys2 * dt  / real(nhc%nmultint,gp)
-       nhc%dtys(7) =  wys3 * dt  / real(nhc%nmultint,gp)
+       nhc%dtys(1) =  wys3 * dt  / real(nhc%nmultint,8)
+       nhc%dtys(2) =  wys2 * dt  / real(nhc%nmultint,8)       
+       nhc%dtys(3) =  wys1 * dt  / real(nhc%nmultint,8)
+       nhc%dtys(4) =  wys4 * dt  / real(nhc%nmultint,8)
+       nhc%dtys(5) =  wys1 * dt  / real(nhc%nmultint,8)
+       nhc%dtys(6) =  wys2 * dt  / real(nhc%nmultint,8)
+       nhc%dtys(7) =  wys3 * dt  / real(nhc%nmultint,8)
     END IF
     
     RETURN
@@ -204,7 +206,7 @@ CONTAINS
     DOF = ndof
     !
     kt  = T0ions / au_to_k
-    fkt = kt * real(dof,gp)
+    fkt = kt * real(dof,8)
 
     scal = 1.d0
 
@@ -292,7 +294,7 @@ CONTAINS
 
     dof = ndof
     kt  = T0ions / au_to_k 
-    fkt = kt * real(dof,gp)
+    fkt = kt * real(dof,8)
     !
     nhc%enose = 0.D0
     !
