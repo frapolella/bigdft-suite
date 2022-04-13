@@ -2627,6 +2627,7 @@ module communications_init
                indexrecvbuf_c, indexrecvbuf_f, &
                i3min_c, i3max_c, weight_c, i3min_f, i3max_f, weight_f, gridpoint_start_c, gridpoint_start_f)
       use module_types
+      use module_bigdft_arrays, only: f_zero
       implicit none
 
       ! Calling arguments
