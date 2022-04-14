@@ -9,7 +9,7 @@
 
 !> Module fo minimum hopping guided path search method
 module module_mhgpstool
-    use module_base
+    use module_precisions
     use module_atoms, only: atomic_structure
     use module_userinput, only: userinput
     implicit none
@@ -67,7 +67,7 @@ module module_mhgpstool
     contains
 !=====================================================================
 subroutine add_sadneighb(snghb,ileft,iright,ipair,fminL,fminR)
-    use module_base
+    use module_bigdft_arrays
     implicit none
     !parameters
     type(sadneighb), intent(inout) :: snghb
@@ -139,9 +139,9 @@ subroutine add_sadneighb(snghb,ileft,iright,ipair,fminL,fminR)
 end subroutine
 !=====================================================================
 subroutine init_mhgpstool_data(nat,spredinputs,nfolder,nsad,mdat)
-    use module_base
     use SPREDtypes
     use module_fingerprints
+    use module_bigdft_arrays
     implicit none
     !parameters
     integer, intent(in) :: nat
@@ -197,6 +197,7 @@ end subroutine init_mhgpstool_data
 !=====================================================================
 subroutine finalize_mhgpstool_data(mdat)
     use module_atoms, only: deallocate_atomic_structure
+    use module_bigdft_arrays
     implicit none
     !parameters
     type(mhgpstool_data), intent(inout) :: mdat
@@ -225,7 +226,8 @@ subroutine finalize_mhgpstool_data(mdat)
 end subroutine finalize_mhgpstool_data
 !=====================================================================
 subroutine read_folders(nfolder,folders)
-    use module_base
+    use module_bigdft_arrays
+    use f_utils
     implicit none
     !parameters
     integer, intent(out) :: nfolder
@@ -290,12 +292,13 @@ subroutine count_saddle_points(nfolder,folders,nsad)
 end subroutine count_saddle_points
 
 subroutine identMHminMHGPSmin(MHminPath,spredinputs,mdat,mn)
-    use module_base
+    use module_precisions
     use SPREDtypes
     use yaml_output
     use module_atoms, only: set_astruct_from_file,&
                             deallocate_atomic_structure
     use module_fingerprints
+    use module_bigdft_errors
 !identifies minima from MH database with minima from mhgps database
     implicit none
     !parameters
@@ -351,8 +354,9 @@ write(*,'(i6.6,1x,a,1x,i6.6)')imin,'-->',mn(mdat%minnumber(kid))
 end subroutine
 !=====================================================================
 subroutine read_and_merge_data(spredinputs,folders,nsad,mdat)
-    use module_base
-    use yaml_output
+    use module_precisions
+    use module_bigdft_output
+    use module_bigdft_errors
     use module_atoms, only: set_astruct_from_file,&
                             deallocate_atomic_structure
     use module_fingerprints
@@ -509,8 +513,9 @@ end subroutine read_and_merge_data
 
 subroutine write_data(spredinputs,mdat)
     use yaml_output
-    use module_base
     use SPREDtypes
+    use f_utils
+    use module_bigdft_arrays
     implicit none
     !parameters
     type(SPRED_inputs), intent(in) :: spredinputs
@@ -635,7 +640,7 @@ end subroutine write_data
 !=====================================================================
 subroutine identical(spredinputs,cf,mdat,ndattot,ndat,nid,epot,fp,en_arr,fp_arr,en_delta,&
                     fp_delta,lnew,kid,k_epot)
-    use module_base
+    use module_precisions
     use yaml_output
     use module_fingerprints
     use SPREDtypes
@@ -703,7 +708,6 @@ subroutine identical(spredinputs,cf,mdat,ndattot,ndat,nid,epot,fp,en_arr,fp_arr,
 end subroutine identical
 !=====================================================================
 subroutine add_neighbors(mdat,kid,neighb1,neighb2,fminL,fminR)
-    use module_base
     implicit none
     !parameters
     type(mhgpstool_data), intent(inout) :: mdat
@@ -753,7 +757,7 @@ end subroutine add_neighbors
 !=====================================================================
 subroutine insert_sad(mdat,k_epot,epot,fp,neighb1,neighb2,fsad,fminL,fminR)
     !insert at k_epot+1
-    use module_base
+    use module_precisions
     implicit none
     !parameters
     type(mhgpstool_data), intent(inout) :: mdat
@@ -797,7 +801,7 @@ end subroutine insert_sad
 !=====================================================================
 subroutine insert_min(mdat,k_epot,epot,fp,path)
     !insert at k_epot+1
-    use module_base
+    use module_precisions
     implicit none
     !parameters
     type(mhgpstool_data), intent(inout) :: mdat
@@ -846,7 +850,7 @@ end subroutine
 !> C x is in interval [xx(jlo),xx(jlow+1)
 ![ ; xx(0)=-Infinity ; xx(n+1) = Infinity
 subroutine hunt_mt(xx,n,x,jlo)
-  use module_base
+  use module_precisions
   implicit none
   !Arguments
   integer :: jlo,n

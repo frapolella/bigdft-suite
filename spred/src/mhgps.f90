@@ -8,7 +8,9 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 program mhgps
-    use module_base
+    use module_precisions
+    use module_bigdft_arrays
+    use module_bigdft_mpi
     use module_types
     use module_interfaces
     use module_input_dicts
@@ -37,6 +39,8 @@ program mhgps
     use bigdft_run
     use SPREDtypes
     use f_random!, only: builtin_rand
+    use dictionaries
+    use f_utils
     implicit none
     integer                   :: u
     integer                   :: istat

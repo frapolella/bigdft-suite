@@ -30,7 +30,8 @@ module module_io
 contains
 !=====================================================================
 subroutine get_first_struct_file(mhgpsst,filename)
-    use module_base
+    use module_bigdft_errors
+    use f_utils
     use module_mhgps_state
     implicit none
     !parameter
@@ -62,9 +63,10 @@ subroutine get_first_struct_file(mhgpsst,filename)
 end subroutine
 !=====================================================================
 subroutine read_restart(mhgpsst,runObj)
-    use module_base
     use bigdft_run
     use module_mhgps_state
+    use module_bigdft_arrays
+    use f_utils
     implicit none
     !parameters
     type(mhgps_state), intent(inout) :: mhgpsst
@@ -116,10 +118,10 @@ subroutine read_restart(mhgpsst,runObj)
 end subroutine read_restart
 !=====================================================================
 subroutine write_restart(mhgpsst,runObj,cobj,writeJobList)
-    use module_base
     use bigdft_run
     use module_mhgps_state
     use module_connect_object
+    use f_utils
     implicit none
     type(mhgps_state), intent(inout)              :: mhgpsst
     type(run_objects), intent(in)     :: runObj
@@ -159,11 +161,11 @@ subroutine write_restart(mhgpsst,runObj,cobj,writeJobList)
 end subroutine write_restart
 !=====================================================================
 subroutine write_jobs(mhgpsst,runObj,cobj)
-    use module_base
     use bigdft_run
     use module_atoms, only: astruct_dump_to_file
     use module_mhgps_state
     use module_connect_object
+    use f_utils
     implicit none
     !parameters
     type(mhgps_state), intent(inout) :: mhgpsst
@@ -221,9 +223,11 @@ end subroutine write_jobs
 subroutine read_jobs(uinp,mhgpsst)
     !reads jobs from file or from available xyz/ascii files.
     !job file is limited to 999 lines
-    use module_base
     use module_userinput, only: userinput
     use module_mhgps_state
+    use module_bigdft_mpi
+    use module_bigdft_errors
+    use f_utils
     implicit none
     !parameters
     type(userinput), intent(in) :: uinp
@@ -338,7 +342,7 @@ subroutine read_jobs(uinp,mhgpsst)
 end subroutine
 !=====================================================================
 subroutine check_struct_file_exists(filename,exists)
-    use module_base
+    use module_bigdft_errors
     implicit none
     !parameter
     character(len=*), intent(in) :: filename
@@ -382,12 +386,14 @@ subroutine check_struct_file_exists(filename,exists)
 end subroutine
 !=====================================================================
 subroutine read_mode(mhgpsst,nat,filename,minmode)
-    use module_base
+    use module_precisions
     use module_types
     use module_atoms, only: atomic_structure,&
                             deallocate_atomic_structure,&
                             read_atomic_file=>set_astruct_from_file
     use module_mhgps_state
+    use wrapper_linalg
+    use module_bigdft_errors
     implicit none
     !parameters
     type(mhgps_state), intent(in) :: mhgpsst
@@ -415,7 +421,7 @@ subroutine read_mode(mhgpsst,nat,filename,minmode)
 end subroutine
 !=====================================================================
 subroutine write_mode(runObj,outs,filename,minmode,rotforce)
-    use module_base, only: gp
+    use module_precisions
     use module_types
     use module_atoms, only: astruct_dump_to_file
     use bigdft_run
