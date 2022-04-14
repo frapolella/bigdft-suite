@@ -10,7 +10,7 @@
 
 !> Forward wavelet transform, analysis, periodic
 subroutine ana_rot_per_old(right,nt,c,cd_1)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use dynamic_memory
   implicit none
   integer, intent(in) :: right,nt
@@ -193,7 +193,7 @@ END SUBROUTINE ana_rot_per_old
 
 !> Backward wavelet transform, synthesis, periodic
 subroutine syn_rot_per_old(right1,nt,cd,c1)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use dynamic_memory
   implicit none
   integer, intent(in) :: right1,nt

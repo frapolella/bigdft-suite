@@ -9,7 +9,7 @@
 
 !> Wrapper
 subroutine wnrm_wrap(ncplx,mvctr_c,mvctr_f,psi,scpr)
-  use f_precisions, only: wp => f_double, dp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: mvctr_c,mvctr_f,ncplx
   real(wp), dimension((mvctr_c+7*mvctr_f)*ncplx), intent(in) :: psi
@@ -34,7 +34,7 @@ END SUBROUTINE wnrm_wrap
 !> Calculates the norm SQUARED (scpr) of a wavefunction (in vector form)
 !! given the distribution of the data also dnrm2 or ddot can be called
 subroutine wnrm(mvctr_c,mvctr_f,psi_c,psi_f,scpr)
-  use f_precisions, only: wp => f_double, dp => f_double
+  use liborbs_precisions
   implicit none
   !Arguments
   integer, intent(in) :: mvctr_c,mvctr_f
@@ -103,7 +103,7 @@ subroutine wpdot_keys(  &
      mavctr_c,mavctr_f,maseg_c,maseg_f,keyav_c,keyav_f,keyag_c,keyag_f,apsi_c,apsi_f,&
      mbvctr_c,mbvctr_f,mbseg_c,mbseg_f,keybv_c,keybv_f,keybg_c,keybg_f,bpsi_c,bpsi_f,&
      scpr)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
 
   real(wp), dimension(mavctr_c), intent(in) :: apsi_c
@@ -319,7 +319,7 @@ subroutine wpdot_keys_pack(  &
      mavctr_c,mavctr_f,maseg_c,maseg_f,keyav_c,keyav_f,keyag_c,keyag_f,apsi_c,apsi_f,  &
      mbvctr_c,mbvctr_f,mbseg_c,mbseg_f,keybv_c,keybv_f,keybg_c,keybg_f,bpsi_c,bpsi_f,&
      apack_c,apack_f,scpr)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   real(wp), dimension(mavctr_c), intent(in) :: apsi_c
   real(wp), dimension(7,mavctr_f), intent(in) :: apsi_f
@@ -546,7 +546,7 @@ subroutine waxpy_keys_unpack(  &
      mavctr_c,mavctr_f,maseg_c,maseg_f,keyav_c,keyav_f,keyag_c,keyag_f,apsi_c,apsi_f,  &
      mbvctr_c,mbvctr_f,mbseg_c,mbseg_f,keybv_c,keybv_f,keybg_c,keybg_f,bpsi_c,bpsi_f,&
      apack_c,apack_f,scpr)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   real(wp), dimension(mavctr_c), intent(inout) :: apsi_c
   real(wp), dimension(7,mavctr_f), intent(inout) :: apsi_f
@@ -751,7 +751,7 @@ subroutine wpdot_mask_pack(  &
      mavctr_c,mavctr_f,mseg_c,mseg_f,amask_c,amask_f,apsi_c,apsi_f,  &
      mbvctr_c,mbvctr_f,bpsi_c,bpsi_f,&
      apack_c,apack_f,scpr)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,mseg_c,mseg_f,mbvctr_c,mbvctr_f
   integer, dimension(3,mseg_c), intent(in) :: amask_c
@@ -823,7 +823,7 @@ subroutine wpdot_mask(  &
      mavctr_c,mavctr_f,mseg_c,mseg_f,amask_c,amask_f,apsi_c,apsi_f,  &
      mbvctr_c,mbvctr_f,bpsi_c,bpsi_f,&
      scpr)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,mseg_c,mseg_f,mbvctr_c,mbvctr_f
   integer, dimension(3,mseg_c), intent(in) :: amask_c
@@ -892,7 +892,7 @@ END SUBROUTINE wpdot_mask
 subroutine waxpy_mask(  &
      mavctr_c,mavctr_f,mseg_c,mseg_f,amask_c,amask_f,apsi_c,apsi_f,  &
      mbvctr_c,mbvctr_f,bpsi_c,bpsi_f,scpr)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,mseg_c,mseg_f,mbvctr_c,mbvctr_f
   real(wp), intent(in) :: scpr
@@ -954,7 +954,7 @@ subroutine waxpy_mask_unpack(  &
      mavctr_c,mavctr_f,mseg_c,mseg_f,amask_c,amask_f,apack_c,apack_f,&
      apsi_c,apsi_f, &
      mbvctr_c,mbvctr_f,bpsi_c,bpsi_f,scpr)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,mseg_c,mseg_f,mbvctr_c,mbvctr_f
   real(wp), intent(in) :: scpr

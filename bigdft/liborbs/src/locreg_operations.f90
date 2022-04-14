@@ -9,7 +9,7 @@
 
 !> Module for the local region operations on orbitals
 module locreg_operations
-  use f_precisions, gp => f_double, wp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use locregs
   use f_enums

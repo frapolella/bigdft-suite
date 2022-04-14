@@ -7,7 +7,7 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
-  use f_precisions, gp => f_double, wp => f_double
+  use liborbs_precisions
   use locregs, only: locreg_descriptors
   use locreg_operations, only: workarr_locham
   use at_domain, only: domain_geocode
@@ -362,7 +362,7 @@ END SUBROUTINE psi_to_tpsi
 !! The size of the data is forced to shrink
 !! The input array y is not overwritten
 subroutine comb_shrink_hyb(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,w1,w2,y,xc,xf,sb)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use bounds, only: shrink_bounds
   implicit none
   type(shrink_bounds),intent(in):: sb
@@ -397,7 +397,7 @@ END SUBROUTINE comb_shrink_hyb
 
 subroutine comb_grow_all_hybrid(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,nw1,nw2&
      ,w1,w2,xc,xf,y,gb)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use bounds, only: grow_bounds
   implicit none
   type(grow_bounds),intent(in):: gb

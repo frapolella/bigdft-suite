@@ -8,7 +8,7 @@
 !!    For the list of contributors, see ~/AUTHORS
 !> Datatypes for localization regions descriptors
 module locregs
-  use f_precisions, gp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use box, only: cell,box_iterator
   use compression
@@ -163,6 +163,7 @@ contains
   end subroutine nullify_lr_pointers
 
   function lr_ptr_sizeof(array)
+    use f_precisions, only: f_loc
     implicit none
     type(locregs_ptr), dimension(:), intent(in) :: array
     integer :: lr_ptr_sizeof
@@ -178,6 +179,7 @@ contains
 
   subroutine allocate_locregs_ptr(array,m)
     use dynamic_memory
+    use f_precisions, only: f_long, f_loc
     implicit none
     type(locregs_ptr), dimension(:), pointer, intent(inout) :: array
     type(malloc_information_ptr), intent(in) :: m
@@ -199,6 +201,7 @@ contains
   end subroutine allocate_locregs_ptr
 
   subroutine locregs_ptr_free(array)
+    use f_precisions, only: f_long, f_loc
     implicit none
     type(locregs_ptr), dimension(:), pointer, intent(inout) :: array
     !local variables
@@ -576,6 +579,7 @@ contains
 
   subroutine extract_lr(lr_storage,ilr,lr,bounds)
     use dictionaries, only: f_err_throw
+    use f_precisions, only: f_long
     implicit none
     type(locreg_storage), intent(in) :: lr_storage
     integer, intent(in) :: ilr

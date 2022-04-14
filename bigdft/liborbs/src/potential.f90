@@ -12,7 +12,7 @@
 !! Support the adding of a confining potential and the localisation region of the potential
 subroutine apply_potential_lr_conf_noconf(n1i,n2i,n3i,n1ip,n2ip,n3ip,ishift,n2,n3,&
      nspinor,npot,psir,pot,epot,confdata,ibyyzz_r,psir_noconf,econf)
-  use f_precisions, only: wp => f_double, gp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use dictionaries, only: f_err_raise
   use locreg_operations, only: confpot_data
@@ -202,7 +202,7 @@ END SUBROUTINE apply_potential_lr_conf_noconf
 !! Support the adding of a confining potential and the localisation region of the potential
 subroutine apply_potential_lr_conf(n1i,n2i,n3i,n1ip,n2ip,n3ip,ishift,n2,n3,&
      nspinor,npot,psir,pot,epot,confdata,ibyyzz_r)
-  use f_precisions, only: wp => f_double, gp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use dictionaries, only: f_err_raise 
   use locreg_operations, only: confpot_data
@@ -359,7 +359,7 @@ END SUBROUTINE apply_potential_lr_conf
 !> Routine for applying the local potential
 !! Support the adding of a confining potential and the localisation region of the potential
 subroutine apply_potential_lr_conf_nobounds(n1i,n2i,n3i,n1ip,n2ip,n3ip,ishift,n2,n3,nspinor,npot,psir,pot,epot,confdata)
-  use f_precisions, only: wp => f_double, gp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use locreg_operations, only: confpot_data
   implicit none
@@ -846,7 +846,7 @@ END SUBROUTINE apply_potential_lr_conf_nobounds
 !>   routine for applying the local potential
 !! Support the adding of a confining potential and the localisation region of the potential
 subroutine apply_potential_lr_nobounds(n1i,n2i,n3i,n1ip,n2ip,n3ip,ishift,n2,n3,nspinor,npot,psir,pot,epot)
-  use f_precisions, only: wp => f_double, gp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use locreg_operations, only: confpot_data
   implicit none
@@ -1044,7 +1044,7 @@ END SUBROUTINE apply_potential_lr_nobounds
 !>   routine for applying the local potential
 !! Support the adding of a confining potential and the localisation region of the potential
 subroutine apply_potential_lr_bounds(n1i,n2i,n3i,n1ip,n2ip,n3ip,ishift,n2,n3,nspinor,npot,psir,pot,epot,ibyyzz_r)
-  use f_precisions, only: wp => f_double, gp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use locreg_operations,  only: confpot_data
   implicit none

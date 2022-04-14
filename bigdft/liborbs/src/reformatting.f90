@@ -12,7 +12,7 @@
 
 !> Module handling the rotation and trasnlation of a scalar field as wavefunctions
 module reformatting
-  use f_precisions, only: gp => f_double
+  use liborbs_precisions
   use f_enums
   implicit none
   
@@ -369,7 +369,7 @@ contains
        n,&
        !centre_old,centre_new,da,&
        frag_trans,psi,psirold,tag)
-    use f_precisions, only: wp => f_double
+    use liborbs_precisions
     use locregs
     use rototranslations
     !use yaml_output
@@ -600,7 +600,7 @@ contains
   
   subroutine apply_rototranslation(rt,hr,mesh_src,mesh_dest,&
        centre_src,centre_dest,da,psi_src,psi_dest)
-    use f_precisions, only: wp => f_double, gp => f_double
+    use liborbs_precisions
     use bounds, only: locreg_mesh_shape
     use box
     use rototranslations
@@ -955,7 +955,7 @@ contains
        !newz,cost,sint,onemc,&
        iorder,hgrids_old,ndims_old,f_old,&
        hgrids_new,ndims_new,f_new)
-    use f_precisions, only: gp => f_double
+    use liborbs_precisions
     use dynamic_memory
 !    use yaml_output
     implicit none
@@ -1265,7 +1265,7 @@ contains
     
     pure subroutine shift_and_start(ntr,istep,i2,i3,j1,j2,j3,&
          dt,istart,ms,me,alpha)
-      use f_precisions, only: gp => f_double
+      use liborbs_precisions
       implicit none
       integer, intent(in) :: ntr !< id of the dimension to be transformed
       integer, intent(in) :: istep,i2,i3
@@ -1564,7 +1564,7 @@ contains
   end function convolve
 
   pure subroutine define_filter(dt,nrange,nphi,phi,shf)
-    use f_precisions, only: gp => f_double
+    use liborbs_precisions
     implicit none
     integer, intent(in) :: nphi !< number of sampling points of the ISF function (multiple of nrange)
     integer, intent(in) :: nrange !< extension of the ISF domain in dimensionless units (even number)

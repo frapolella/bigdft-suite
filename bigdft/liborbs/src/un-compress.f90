@@ -13,7 +13,7 @@ subroutine compress_plain(n1,n2,nl1,nu1,nl2,nu2,nl3,nu3, &
      mseg_c,mvctr_c,keyg_c,keyv_c,  & 
      mseg_f,mvctr_f,keyg_f,keyv_f,  & 
      psig,psi_c,psi_f)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,nl1,nu1,nl2,nu2,nl3,nu3
   integer, intent(in) :: mseg_c,mvctr_c,mseg_f,mvctr_f
@@ -85,7 +85,7 @@ END SUBROUTINE compress_plain
 subroutine uncompress(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psi_c,psi_f,psig)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use f_utils, only: f_zero
   implicit none
@@ -212,7 +212,7 @@ subroutine uncompress_forstandard_short(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, 
      mseg_c,mvctr_c,keyg_c,keyv_c,  & 
      mseg_f,mvctr_f,keyg_f,keyv_f,  & 
      scal,psi_c,psi_f,psig_c,psig_f)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,mseg_c,mvctr_c,mseg_f,mvctr_f
   integer, dimension(mseg_c), intent(in) :: keyv_c
@@ -290,7 +290,7 @@ subroutine uncompress_forstandard(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,  &
      mseg_f,mvctr_f,keyg_f,keyv_f,  & 
      scal,psi_c,psi_f,psig_c,psig_f,&
      x_f1,x_f2,x_f3)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,mseg_c,mvctr_c,mseg_f,mvctr_f
   integer, dimension(mseg_c), intent(in) :: keyv_c
@@ -365,7 +365,7 @@ END SUBROUTINE uncompress_forstandard
 subroutine uncompress_f(n1,n2,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,  & 
      mseg_f,mvctr_f,keyg_f,keyv_f,  & 
      scal,psi_f,psig_f)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,mseg_f,mvctr_f
   integer, dimension(mseg_f), intent(in) :: keyv_f
@@ -404,7 +404,7 @@ END SUBROUTINE uncompress_f
 subroutine compress_f(n1,n2,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,  & 
      mseg_f,mvctr_f,keyg_f,keyv_f,  & 
      scal,psig_f,psi_f)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,mseg_f,mvctr_f
   integer, dimension(mseg_f), intent(in) :: keyv_f
@@ -445,7 +445,7 @@ subroutine compress_forstandard(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,  &
      mseg_c,mvctr_c,keyg_c,keyv_c,  & 
      mseg_f,mvctr_f,keyg_f,keyv_f,  & 
      scal,psig_c,psig_f,psi_c,psi_f)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use dynamic_memory
   implicit none
   integer, intent(in) :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,mseg_c,mvctr_c,mseg_f,mvctr_f
@@ -518,7 +518,7 @@ END SUBROUTINE compress_forstandard
 subroutine compress_per(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psifscf,psi_c,psi_f,psig)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
   integer, dimension(nseg_c), intent(in) :: keyv_c
@@ -589,7 +589,7 @@ END SUBROUTINE compress_per
 subroutine compress_per_scal(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psifscf,psi_c,psi_f,psig,scal)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
   integer, dimension(nseg_c), intent(in) :: keyv_c
@@ -659,7 +659,7 @@ END SUBROUTINE compress_per_scal
 subroutine compress_scal(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psifscf,psi_c,psi_f,scal)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
   integer, dimension(nseg_c), intent(in) :: keyv_c
@@ -728,7 +728,7 @@ END SUBROUTINE compress_scal
 subroutine uncompress_scal(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psi_c,psi_f,psifscf,scal)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use f_utils, only: f_zero
   implicit none
@@ -805,7 +805,7 @@ END SUBROUTINE uncompress_scal
 subroutine uncompress_per_scal(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psi_c,psi_f,psifscf,psig,scal)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use f_utils, only: f_zero
   implicit none
@@ -884,7 +884,7 @@ END SUBROUTINE uncompress_per_scal
 subroutine uncompress_per(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psi_c,psi_f,psifscf,psig)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use f_utils, only: f_zero
   implicit none
@@ -962,7 +962,7 @@ END SUBROUTINE uncompress_per
 subroutine uncompress_sd_scal(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psi_c,psi_f,psig,scal)
-  use f_precisions, only: wp => f_double, gp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use f_utils, only: f_zero
   implicit none
@@ -1034,7 +1034,7 @@ END SUBROUTINE uncompress_sd_scal
 subroutine compress_sd_scal(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psig,psi_c,psi_f,scal)
-  use f_precisions, only: wp => f_double, gp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
   integer, dimension(nseg_c), intent(in) :: keyv_c
@@ -1102,7 +1102,7 @@ END SUBROUTINE compress_sd_scal
 subroutine uncompress_sd(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psi_c,psi_f,psig)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use f_utils, only: f_zero
   implicit none
@@ -1174,7 +1174,7 @@ END SUBROUTINE uncompress_sd
 subroutine compress_sd(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psig,psi_c,psi_f)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
   integer, dimension(nseg_c), intent(in) :: keyv_c
@@ -1237,7 +1237,7 @@ END SUBROUTINE compress_sd
 
 
 subroutine uncompress_c(hpsi,x_c,keyg_c,keyv_c,nseg_c,nvctr_c,n1,n2,n3)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use f_utils, only: f_zero
   implicit none
@@ -1279,7 +1279,7 @@ END SUBROUTINE uncompress_c
 
 
 subroutine compress_c(hpsi,y_c,keyg_c,keyv_c,nseg_c,nvctr_c,n1,n2,n3)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   integer, intent(in) :: nseg_c,nvctr_c
@@ -1318,7 +1318,7 @@ END SUBROUTINE compress_c
 subroutine compress_slab_scal(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psifscf,psi_c,psi_f,psig,scal)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
   integer, dimension(nseg_c), intent(in) :: keyv_c
@@ -1383,7 +1383,7 @@ END SUBROUTINE compress_slab_scal
 subroutine uncompress_slab_scal(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psi_c,psi_f,psifscf,psig,scal)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use f_utils, only: f_zero
   implicit none
@@ -1452,7 +1452,7 @@ END SUBROUTINE uncompress_slab_scal
 subroutine compress_wire_scal(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psifscf,psi_c,psi_f,psig,scal)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
   integer, dimension(nseg_c), intent(in) :: keyv_c
@@ -1517,7 +1517,7 @@ END SUBROUTINE compress_wire_scal
 subroutine uncompress_wire_scal(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psi_c,psi_f,psifscf,psig,scal)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use f_utils, only: f_zero
   implicit none
@@ -1586,7 +1586,7 @@ END SUBROUTINE uncompress_wire_scal
 subroutine compress_slab(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psifscf,psi_c,psi_f,psig)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
   integer, dimension(nseg_c), intent(in) :: keyv_c
@@ -1650,7 +1650,7 @@ END SUBROUTINE compress_slab
 subroutine uncompress_slab(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psi_c,psi_f,psifscf,psig)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use f_utils, only: f_zero
   implicit none
@@ -1717,7 +1717,7 @@ END SUBROUTINE uncompress_slab
 subroutine uncompress_wire(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psi_c,psi_f,psifscf,psig)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use f_utils, only: f_zero
   implicit none
@@ -1785,7 +1785,7 @@ END SUBROUTINE uncompress_wire
 subroutine compress_per_f(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      y_c,y_f,psi_c,psi_f,min1,min2,min3,max1,max2,max3)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
   integer, intent(in) :: min1,min2,min3,max1,max2,max3
@@ -1848,7 +1848,7 @@ END SUBROUTINE compress_per_f
 subroutine uncompress_per_f(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psi_c,psi_f,x_c,x_f,x_f1,x_f2,x_f3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
   integer, intent(in) :: nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
@@ -1925,7 +1925,7 @@ END SUBROUTINE uncompress_per_f
 subroutine uncompress_per_f_short(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
      nseg_f,nvctr_f,keyg_f,keyv_f,  & 
      psi_c,psi_f,x_c,x_f,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
   integer, intent(in) :: nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
@@ -1990,7 +1990,7 @@ END SUBROUTINE uncompress_per_f_short
 !! note that psig should be put to zero outside segment regions
 subroutine uncompress_standard_scal(grid,wfd,scal,keyv_c,keyv_f,keyg_c,keyg_f,&
      psi_c,psi_f,psig_c,psig_f)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use compression
   use locregs
   implicit none
@@ -2057,7 +2057,7 @@ END SUBROUTINE uncompress_standard_scal
 
 subroutine compress_standard_scal(grid,wfd,scal,keyv_c,keyv_f,keyg_c,keyg_f,&
      psig_c,psig_f,psi_c,psi_f)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use compression
   use locregs
   implicit none
@@ -2128,7 +2128,7 @@ end subroutine compress_standard_scal
 subroutine compress_and_accumulate_standard(grid,wfd,&
      keyv_c,keyv_f,keyg_c,keyg_f,&
      psig_c,psig_f,psi_c,psi_f)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use compression
   use locregs
   implicit none
@@ -2197,7 +2197,7 @@ end subroutine compress_and_accumulate_standard
 subroutine compress_and_accumulate_mixed(grid,wfd,&
      keyv_c,keyv_f,keyg_c,keyg_f,&
      psig,psi_c,psi_f)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use compression
   use locregs
   implicit none

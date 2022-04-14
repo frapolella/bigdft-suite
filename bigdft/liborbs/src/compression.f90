@@ -8,7 +8,7 @@
 !!    For the list of contributors, see ~/AUTHORS
 !> Datatypes for wavefunction descriptors
 module compression
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
 
   private

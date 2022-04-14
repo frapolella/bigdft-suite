@@ -9,7 +9,7 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 module rototranslations
-  use f_precisions, only: gp => f_double
+  use liborbs_precisions
   implicit none
   
   private

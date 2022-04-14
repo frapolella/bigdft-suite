@@ -15,7 +15,7 @@
 !!   then adds the result to y.
 !!   The size of the data is allowed to grow
 subroutine  comb_rot_grow_ib_3(n1,n2,n3,nfl3,nfu3,x,y,ibxxyy)
-   use f_precisions, only: wp => f_double
+   use liborbs_precisions
    implicit none
    integer,intent(in) :: nfl3,nfu3,n1,n2,n3
    integer,intent(in)::ibxxyy(2,   0:2*n1+1,0:2*n2+1)
@@ -73,7 +73,7 @@ END SUBROUTINE comb_rot_grow_ib_3
 !!   then convolves with magic filter
 !!   the size of the data is allowed to grow
 subroutine comb_rot_grow_ib_2(n1,n2,nfl2,nfu2,nfl3,nfu3,x,y,ibzxx,ibxxyy)
-use f_precisions, only: wp => f_double
+use liborbs_precisions
 implicit none
 integer,intent(in) :: n1,n2
 integer, intent(in) :: nfl2,nfu2,nfl3,nfu3
@@ -150,7 +150,7 @@ END SUBROUTINE comb_rot_grow_ib_2
 !!   then convolves with magic filter
 !!   the size of the data is allowed to grow
 subroutine comb_rot_grow_ib_1(n1,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,x,y,ibyz,ibzxx)
-use f_precisions, only: wp => f_double
+use liborbs_precisions
 implicit none
 integer, intent(in) :: n1,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
 integer,intent(in)::ibyz(2     ,nfl2:nfu2,nfl3:nfu3)
@@ -248,7 +248,7 @@ END SUBROUTINE comb_rot_grow_ib_1
 !! then adds the result to y.
 !! The size of the data is allowed to grow
 subroutine comb_rot_grow(n1,ndat,x,y)
-use f_precisions, only: wp => f_double
+use liborbs_precisions
 implicit none
 integer,intent(in) :: n1,ndat
 real(wp), dimension(0:n1,ndat), intent(in) :: x
@@ -353,7 +353,7 @@ END SUBROUTINE comb_rot_grow
 !! Applies the magic filter transposed, then analysis wavelet transformation.
 !! The size of the data is forced to shrink
 subroutine comb_rot_shrink_hyb_1_ib(ndat,n1,nfl1,nfu1,x,y,ib)
-use f_precisions, only: wp => f_double
+use liborbs_precisions
 implicit none
 integer, intent(in) :: ndat,nfl1,nfu1,n1
 integer,intent(in)::ib(2,ndat)
@@ -393,7 +393,7 @@ END SUBROUTINE comb_rot_shrink_hyb_1_ib
 !! Applies the magic filter transposed, then analysis wavelet transformation.
 !! The size of the data is forced to shrink
 subroutine comb_rot_shrink_hyb_2_ib(ndat,x,y,nfl,nfu,n1,ib)
-use f_precisions, only: wp => f_double
+use liborbs_precisions
 implicit none
 integer, parameter:: lowfil2=-14,lupfil2=16
 integer, intent(in) :: ndat,nfl,nfu,n1
@@ -441,7 +441,7 @@ END SUBROUTINE comb_rot_shrink_hyb_2_ib
 !! Applies the magic filter transposed, then analysis wavelet transformation.
 !! The size of the data is forced to shrink
 subroutine comb_rot_shrink_hyb_3_ib(ndat,x,y,nfl,nfu,n1,ib)
-use f_precisions, only: wp => f_double
+use liborbs_precisions
 implicit none
 integer, parameter :: lowfil2=-14,lupfil2=16
 integer, intent(in) :: ndat,nfl,nfu,n1
@@ -497,7 +497,7 @@ END SUBROUTINE comb_rot_shrink_hyb_3_ib
 !! Applies the magic filter transposed, then analysis wavelet transformation.
 !! The size of the data is forced to shrink
 subroutine comb_rot_shrink_hyb(ndat,x,y,n1)
-use f_precisions, only: wp => f_double
+use liborbs_precisions
 implicit none
 integer, parameter :: lowfil2=-14,lupfil2=16
 integer, intent(in) :: ndat,n1

@@ -28,6 +28,7 @@ CONV_SOURCES = combined_shrink_simple.f90 \
 endif
 
 liborbs_a_SOURCES = $(CONV_SOURCES) \
+	precisions.f90 \
 	growshrink.f90 \
 	growshrink_hyb_common.f90 \
 	conv_per_common.f90 \
@@ -69,7 +70,7 @@ liborbs_deps += @LIB_BIGDFT_DEPS@ @LINALG_LIBS@
 liborbs_library += liborbs.a $(liborbs_deps)
 endif
 
-EXTRA_DIST = scalar_product-inc.f90 wpdot-inc.f90
+EXTRA_DIST = scalar_product-inc.f90 wpdot-inc.f90 v.inc v_long.inc v_17.inc
 
 # Module files.
 if CAPITALIZE
@@ -99,22 +100,47 @@ AM_FCFLAGS = -I. -I$(srcdir) @LIB_ATLAB_CFLAGS@ @LIB_FUTILE_CFLAGS@
 
 test_LDADD = $(liborbs_library)
 
-EXTRA_DIST = v.inc v_long.inc v_17.inc
-
 #dependencies
 locregs.o: compression.o bounds.o
 reformatting.o: locreg_operations.o
 bounds.o: compression.o
-locreg_operations.o: locregs.o
-locregs_basics.o: bounds.o locreg_operations.o locregs.o compression.o
-daubisf.o: locregs.o locreg_operations.o
+locreg_operations.o: locregs.o precisions.o
+locregs_basics.o: bounds.o locreg_operations.o locregs.o compression.o precisions.o
+daubisf.o: locregs.o locreg_operations.o precisions.o
 test.o: locregs.o
-rototranslations.o:
-initlocregs.o: locregs.o
-reformatting.o: bounds.o locreg_operations.o locregs.o rototranslations.o
-locregs.o: bounds.o compression.o
-potential.o: locreg_operations.o
-un-compress.o: locregs.o compression.o
+rototranslations.o: precisions.o
+initlocregs.o: locregs.o precisions.o
+reformatting.o: bounds.o locreg_operations.o locregs.o rototranslations.o precisions.o
+locregs.o: bounds.o compression.o precisions.o
+potential.o: locreg_operations.o precisions.o
+compression.o: precisions.o
+un-compress.o: locregs.o compression.o precisions.o
+scalar_product.o: precisions.o
+
+convolut_new_per.o: precisions.o
+combined_shrink_optim.o: precisions.o
+convolut_optim_slab.o: precisions.o
+growshrink_hyb_common.o: precisions.o
+convolut_simple_slab.o: precisions.o
+growshrink_hyb_simple.o: precisions.o
+conv_per_optim.o: precisions.o
+combined_shrink_simple.o: precisions.o
+combined_grow_optim.o: precisions.o
+convolut_simple_per.o: precisions.o
+convolut_common_per.o: precisions.o
+convolut_optim_per.o: precisions.o
+convolut_ib_simple.o: precisions.o
+conv_per_common.o: precisions.o
+convolut_simple_slab_k.o: precisions.o
+conv_per_simple.o: precisions.o
+growshrink.o: precisions.o
+convolut_common_slab.o: precisions.o
+combined_grow_simple.o: precisions.o
+convolut_simple_per_k.o: precisions.o
+growshrink_hyb_optim.o: precisions.o
+convolut_common_wire.o: precisions.o
+convolut_ib_optim.o: precisions.o
+
 $(modules): $(liborbs_a_OBJECTS)
 
 #liblocregs.a: $(liblocregs_a_OBJECTS) insmod

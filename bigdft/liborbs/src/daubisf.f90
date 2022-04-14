@@ -11,7 +11,7 @@
 !! the Magic Filter operation
 !! do this for a single component (spinorial and/or complex)
 subroutine daub_to_isf(lr,w,psi,psir)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use locregs
   use locreg_operations
   use at_domain, only: domain_geocode
@@ -116,7 +116,7 @@ END SUBROUTINE daub_to_isf
 !!  - the psir is destroyed for some BCs (slab and periodic)
 !!  - psi must already be initialized (to zero) before entering this routine
 subroutine isf_to_daub(lr,w,psir,psi)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use locregs
   use locreg_operations
@@ -214,7 +214,7 @@ subroutine isf_to_daub(lr,w,psir,psi)
 END SUBROUTINE isf_to_daub
 
 subroutine daub_to_isf_locham(nspinor,lr,w,psi,psir)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use locregs
   use locreg_operations
   use at_domain, only: domain_geocode

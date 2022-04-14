@@ -1698,7 +1698,7 @@ END SUBROUTINE segkeys
 !! i1,i2,i3 is the center of a scaling function/wavelet
 subroutine fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,  &
      &   ntypes,iatype,rxyz,radii,rmult,logrid,mpi_env)
-  use f_precisions, only: gp => f_double, f_byte
+  use liborbs_precisions
   use dynamic_memory
   use sparsematrix_init, only: distribute_on_tasks
   use box
@@ -1957,7 +1957,8 @@ END SUBROUTINE fill_logrid
 !> Tick .true. inside the sphere of radius rad and center rxyz0.
 !! Used to build up the localization regions around each atoms.
 subroutine fill_logrid_with_spheres(bit,rxyz0,rad,logrid)
-  use f_precisions, only: f_byte, gp => f_double
+  use liborbs_precisions
+  use f_precisions, only: f_byte
   use box
   use at_domain, only: square_gd
   implicit none
