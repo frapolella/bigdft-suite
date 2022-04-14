@@ -16,7 +16,6 @@ dynlib_DATA         = $(bigdft_dynamic_library)
 SUBDIRS = helpers \
 	modules \
 	xcPSolver \
-	$(sub_dirs_libconfig) \
 	CUDA \
 	OpenCL \
 	bindings \
@@ -76,12 +75,6 @@ endif
 
 # Additional sources.
 # ------------------
-if HAVE_LIBCONFIG
-sub_dirs_libconfig=convolutions-c
-else
-sub_dirs_libconfig=
-endif
-
 if HAVE_ETSF_IO
 etsf_files = wavelib/i-o-etsf.f90
 else

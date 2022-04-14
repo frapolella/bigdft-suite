@@ -51,6 +51,12 @@ liborbs_a_SOURCES = $(CONV_SOURCES) \
 	initlocregs.f90 \
 	reformatting.f90
 
+if HAVE_LIBCONFIG
+SUBDIRS=convolutions-c
+else
+SUBDIRS=
+endif
+
 test_SOURCES = test.f90
 
 liborbs_deps =
