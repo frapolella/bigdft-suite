@@ -152,14 +152,8 @@ low_level = \
 	wfn_opt/applyh.f90 \
 	wfn_opt/exctX.f90 \
 	wfn_opt/sic.f90 \
-	wfn_opt/precond_per_optim.f90 \
-	wfn_opt/precond_hyb.f90 \
-	wfn_opt/precond_slab.f90 \
-	wfn_opt/kernel_per_optim.f90 \
-	wfn_opt/kernel_slab_simple.f90 \
 	wfn_opt/coupling_matrix.f90 \
 	wavelib/transwaves.f90 \
-	wavelib/scalprod.f90 \
 	wavelib/plotting.f90 \
 	wavelib/i-o.f90 \
 	wavelib/gauss_to_daub.f90 \

@@ -6,6 +6,7 @@
 dynlibdir           = $(libdir)
 lib_LIBRARIES       = liborbs.a
 module_DATA         = $(modules)
+noinst_DATA         = insmod
 dynlib_DATA         = $(liborbs_dyn)
 noinst_PROGRAMS     = test
 
@@ -49,12 +50,18 @@ liborbs_a_SOURCES = $(CONV_SOURCES) \
 	scalar_product.f90 \
 	rototranslations.f90 \
 	initlocregs.f90 \
-	reformatting.f90
+	reformatting.f90 \
+	kernel_per_optim.f90 \
+	kernel_slab_simple.f90 \
+	precond_hyb.f90 \
+	precond_slab.f90 \
+	precond_per_optim.f90 \
+	i-o.f90 \
+	scalprod.f90 \
+	precond.f90
 
 if HAVE_LIBCONFIG
 SUBDIRS=convolutions-c
-else
-SUBDIRS=
 endif
 
 test_SOURCES = test.f90
@@ -108,7 +115,7 @@ test_LDADD = $(liborbs_library)
 
 #dependencies
 locregs.o: compression.o bounds.o
-reformatting.o: locreg_operations.o
+reformatting.o: locregs.o locreg_operations.o
 bounds.o: compression.o
 locreg_operations.o: locregs.o precisions.o
 locregs_basics.o: bounds.o locreg_operations.o locregs.o compression.o precisions.o
@@ -147,15 +154,19 @@ growshrink_hyb_optim.o: precisions.o
 convolut_common_wire.o: precisions.o
 convolut_ib_optim.o: precisions.o
 
+kernel_per_optim.o: precisions.o
+kernel_slab_simple.o: precisions.o
+precond_hyb.o: precisions.o
+precond_slab.o: precisions.o
+precond_per_optim.o: precisions.o
+precond.o: precisions.o locregs.o locreg_operations.o
+i-o.o: precisions.o bounds.o compression.o
+scalprod.o: precisions.o
+
 $(modules): $(liborbs_a_OBJECTS)
 
-#liblocregs.a: $(liblocregs_a_OBJECTS) insmod
-
 # Copy modules in a common include directory.
-all: all-am insmod
-install: install-am insmod
-check: check-am insmod
-insmod: $(liborbs_a_OBJECTS)
+insmod: $(modules)
 	test -e "$(top_builddir)/includes" || $(INSTALL) -d -m 755 $(top_builddir)/includes
 	for mod in "$(modules)" ; do \
 	  $(INSTALL) -m 644  $$mod $(top_builddir)/includes ; \

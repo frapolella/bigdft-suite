@@ -266,7 +266,7 @@ displ=0.0_gp
 
 !write(100+iproc,*) 'norm psigold ',dnrm2(8*(n1_old+1)*(n2_old+1)*(n3_old+1),psigold,1)
 
-        call reformatonewave(displ,wfd,at,hx_old,hy_old,hz_old, & !n(m)
+        call reformatonewave(displ,wfd,at%astruct%nat,at%astruct%dom,hx_old,hy_old,hz_old, & !n(m)
              n1_old,n2_old,n3_old,rxyz_old,psigold,hx,hy,hz,&
              n1,n2,n3,rxyz,psifscf,psi(1,iorb))
 
