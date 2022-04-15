@@ -11,7 +11,7 @@ subroutine createDerivativeBasis(n1,n2,n3, &
      hgrid,ibyz_c,ibxz_c,ibxy_c,ibyz_f,ibxz_f,ibxy_f,&
      w_c, w_f, w_f1, w_f2, w_f3, x_c, x_f, y_c, y_f, z_c, z_f)
      
-  use module_precisions
+  use liborbs_precisions
   use filterModule
   implicit none
 
@@ -448,7 +448,7 @@ END SUBROUTINE createDerivativeBasis
 subroutine createDerivativeX(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,  &
      hgrid,ibyz_c,ibyz_f,w_c, w_f, w_f1, x_c, x_f)
 
-  use module_precisions
+  use liborbs_precisions
   use filterModule
   implicit none
 
@@ -623,7 +623,7 @@ END SUBROUTINE createDerivativeX
 subroutine createDerivativeY(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,  &
      hgrid,ibxz_c,ibxz_f,w_c, w_f, w_f2, y_c, y_f)
 
-  use module_precisions
+  use liborbs_precisions
   use filterModule
   implicit none
 
@@ -799,7 +799,7 @@ END SUBROUTINE createDerivativeY
 subroutine createDerivativeZ(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,  &
      hgrid,ibxy_c,ibxy_f,w_c, w_f, w_f3, z_c, z_f)
 
-  use module_precisions
+  use liborbs_precisions
   use filterModule
   implicit none
 
@@ -1165,9 +1165,9 @@ subroutine uncompress_for_quartic_convolutions(n1, n2, n3, nfl1, nfu1, nfl2, nfu
      mseg_f, mvctr_f, keyg_f, keyv_f,  & 
      scal, psi_c, psi_f, &
      work)
-  use module_precisions
+  use liborbs_precisions
   use locreg_operations
-  use module_bigdft_profiling
+  use dynamic_memory
   implicit none
   integer,intent(in) :: n1, n2, n3, nfl1, nfu1, nfl2, nfu2, nfl3, nfu3, mseg_c, mvctr_c, mseg_f, mvctr_f
   integer,dimension(mseg_c),intent(in) :: keyv_c

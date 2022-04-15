@@ -20,7 +20,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   use psp_projectors_base
   use gaussians, only: gaussian_basis
   use public_enums
-  use bounds, only: make_bounds, make_all_ib
+  use bounds
   use locregs
   use compression
   use orbitalbasis
@@ -53,7 +53,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   character(len=*), parameter :: subname='CalculateTailCorrection'
   integer :: iseg,i0,j0,i1,j1,i2,i3,ii,iat,iorb,npt,ipt,i,ierr,nbuf,ispin
   integer :: nb1,nb2,nb3,nbfl1,nbfu1,nbfl2,nbfu2,nbfl3,nbfu3
-  integer :: n1,n2,n3,nsegb_c,nsegb_f,nvctrb_c,nvctrb_f
+  integer :: n1,n2,n3
   real(kind=8) :: alatb1,alatb2,alatb3,ekin,epot,eproj,tt,cprecr,sum_tail !n(c) eproj1 epot1,ekin1
   type(orbitals_data), target :: orbsb
   type(orbital_basis), target :: ob
@@ -66,18 +66,8 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   real(kind=8), dimension(:,:), allocatable :: wrkallred
   real(kind=8), dimension(:), allocatable, target :: psib,hpsib,psir
   real(kind=8), dimension(:,:), pointer :: txyz
-
-  !for shrink:
-  integer, allocatable, dimension(:,:,:) :: ibbzzx_c,ibbyyzz_c
-  integer, allocatable, dimension(:,:,:) :: ibbxy_ff,ibbzzx_f,ibbyyzz_f
-
-  !for grow:
-  integer, allocatable, dimension(:,:,:) :: ibbzxx_c,ibbxxyy_c
-  integer, allocatable, dimension(:,:,:) :: ibbyz_ff,ibbzxx_f,ibbxxyy_f
-
-  !real space border:
-  integer, allocatable, dimension(:,:,:) :: ibbyyzz_r 
-
+  type(convolutions_bounds) :: bounds
+  
   integer nw1,nw2, nwarnings
 
   real(kind=8), dimension(:,:,:), allocatable::x_c!input 
@@ -161,81 +151,38 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   ! determine localization region for all orbitals, but do not yet fill the descriptor arrays
   logrid_c = f_malloc((/ 0.to.nb1, 0.to.nb2, 0.to.nb3 /),id='logrid_c')
   logrid_f = f_malloc((/ 0.to.nb1, 0.to.nb2, 0.to.nb3 /),id='logrid_f')
-  ibbyz_c = f_malloc((/ 1.to.2, 0.to.nb2, 0.to.nb3 /),id='ibbyz_c')
-  ibbxz_c = f_malloc((/ 1.to.2, 0.to.nb1, 0.to.nb3 /),id='ibbxz_c')
-  ibbxy_c = f_malloc((/ 1.to.2, 0.to.nb1, 0.to.nb2 /),id='ibbxy_c')
-  ibbyz_f = f_malloc((/ 1.to.2, 0.to.nb2, 0.to.nb3 /),id='ibbyz_f')
-  ibbxz_f = f_malloc((/ 1.to.2, 0.to.nb1, 0.to.nb3 /),id='ibbxz_f')
-  ibbxy_f = f_malloc((/ 1.to.2, 0.to.nb1, 0.to.nb2 /),id='ibbxy_f')
 
-  !   allocate for grow
-  ibbzxx_c = f_malloc((/ 1.to.2, 0.to.nb3, -14.to.2*nb1+16 /),id='ibbzxx_c')
-  ibbxxyy_c = f_malloc((/ 1.to.2, -14.to.2*nb1+16, -14.to.2*nb2+16 /),id='ibbxxyy_c')
-  ibbyz_ff = f_malloc((/ 1.to.2, 0.to.nb2, 0.to.nb3 /),id='ibbyz_ff')
-  ibbzxx_f = f_malloc((/ 1.to.2, 0.to.nb3, -14.to.2*nb1+16 /),id='ibbzxx_f')
-  ibbxxyy_f = f_malloc((/ 1.to.2, -14.to.2*nb1+16, -14.to.2*nb2+16 /),id='ibbxxyy_f')
-
-  !allocate for shrink
-  ibbzzx_c = f_malloc((/ 1.to.2, -14.to.2*nb3+16, 0.to.nb1 /),id='ibbzzx_c')
-  ibbyyzz_c = f_malloc((/ 1.to.2, -14.to.2*nb2+16, -14.to.2*nb3+16 /),id='ibbyyzz_c')
-  ibbxy_ff = f_malloc((/ 1.to.2, 0.to.nb1, 0.to.nb2 /),id='ibbxy_ff')
-  ibbzzx_f = f_malloc((/ 1.to.2, -14.to.2*nb3+16, 0.to.nb1 /),id='ibbzzx_f')
-  ibbyyzz_f = f_malloc((/ 1.to.2, -14.to.2*nb2+16, -14.to.2*nb3+16 /),id='ibbyyzz_f')
-
-  !allocate for real space
-  ibbyyzz_r = f_malloc((/ 1.to.2, -14.to.2*nb2+16, -14.to.2*nb3+16 /),id='ibbyyzz_r')
-
-  ! coarse grid quantities
-  !mesh = cell_new('F', [nb1+1, nb2+1, nb3+1], hgrid)
-  !dom=domain_new(units=ATOMIC_UNITS,bc=geocode_to_bc_enum('F'),&
-  !          alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,acell=[nb1+1, nb2+1, nb3+1]*hgrid)
-  !mesh=cell_new(dom,[nb1+1, nb2+1, nb3+1],hgrid)
   if (domain_geocode(at%astruct%dom) /= 'F') call f_err_throw('Geocode has to be F to set mesh here',&
        err_name='BIGDFT_RUNTIME_ERROR')
   mesh=cell_new(at%astruct%dom,[nb1+1, nb2+1, nb3+1],hgrid)
 
   call fill_logrid(mesh,0,nb1,0,nb2,0,nb3,nbuf,at%astruct%nat,at%astruct%ntypes,at%astruct%iatype,txyz, & 
        at%radii_cf(1,1),crmult,logrid_c)
-  call num_segkeys(nb1,nb2,nb3,0,nb1,0,nb2,0,nb3,logrid_c,nsegb_c,nvctrb_c)
-  lr%wfd%nseg_c = nsegb_c
-  lr%wfd%nvctr_c = nvctrb_c
-
-  if (iproc == 0) then
-     call yaml_mapping_open('Coarse resolution grid',flow=.true.)
-     call yaml_map('Segments',nsegb_c)
-     call yaml_map('Points',nvctrb_c)
-     call yaml_mapping_close()
-     !write(*,'(2(1x,a,i10))') &
-     !     'Coarse resolution grid: Number of segments= ',nsegb_c,'points=',nvctrb_c
-     !write(*,'(1x,a,2(1x,i10))') 'BIG: orbitals have coarse segment, elements',nsegb_c,nvctrb_c
-  end if
-  call make_bounds(nb1,nb2,nb3,logrid_c,ibbyz_c,ibbxz_c,ibbxy_c)
-
-  ! fine grid quantities
   call fill_logrid(mesh,0,nb1,0,nb2,0,nb3,0,at%astruct%nat,at%astruct%ntypes,at%astruct%iatype,txyz, & 
        at%radii_cf(1,2),frmult,logrid_f)
-  call num_segkeys(nb1,nb2,nb3,0,nb1,0,nb2,0,nb3,logrid_f,nsegb_f,nvctrb_f)
-  lr%wfd%nseg_f = nsegb_f
-  lr%wfd%nvctr_f = nvctrb_f
-  if (iproc == 0) then
-     !Bug in yaml_output solved
-     call yaml_mapping_open('Fine resolution grid',flow=.true.)
-     call yaml_map('Segments',nsegb_f)
-     call yaml_map('Points',nvctrb_f)
-     call yaml_mapping_close()
-     !write(*,'(2(1x,a,i10))') &
-     !     '  Fine resolution grid: Number of segments= ',nsegb_f,'points=',nvctrb_f
-     !write(*,'(1x,a,2(1x,i10))') 'BIG: orbitals have fine   segment, elements',nsegb_f,7*nvctrb_f
-  end if
-  call make_bounds(nb1,nb2,nb3,logrid_f,ibbyz_f,ibbxz_f,ibbxy_f)
 
-! Create the file grid.xyz to visualize the grid of functions
+  call init_from_grids(lr%wfd, nb1, nb2, nb3, logrid_c, logrid_f)
+  
+  if (iproc == 0) then
+     call yaml_mapping_open('Coarse resolution grid',flow=.true.)
+     call yaml_map('Segments',lr%wfd%nseg_c)
+     call yaml_map('Points',lr%wfd%nvctr_c)
+     call yaml_mapping_close()
+     call yaml_mapping_open('Fine resolution grid',flow=.true.)
+     call yaml_map('Segments',lr%wfd%nseg_f)
+     call yaml_map('Points',lr%wfd%nvctr_f)
+     call yaml_mapping_close()
+  end if
+
+  call locreg_bounds_from_grids(nb1,nb2,nb3, nbfl1,nbfu1,nbfl2,nbfu2,nbfl3,nbfu3, logrid_c, logrid_f, bounds)
+
+  ! Create the file grid.xyz to visualize the grid of functions
   if (iproc ==0 .and. output_denspot) then
      call yaml_comment('Writing the file describing the new atomic positions of the effective system')
      !write(*,'(1x,a)')&
      !     'Writing the file describing the new atomic positions of the effective system'
      open(unit=22,file='grid_tail.xyz',status='unknown') !here the output directory can be passed
-     write(22,*) nvctrb_c+nvctrb_f,' atomic' 
+     write(22,*) lr%wfd%nvctr_c+lr%wfd%nvctr_f,' atomic' 
      write(22,*)'complete simulation grid for the tail correction'
      do iat=1,at%astruct%nat
         write(22,'(a6,2x,3(1x,e12.5),3x)') &
@@ -262,20 +209,6 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
      close(22)
   endif
 
-  call make_all_ib(nb1,nb2,nb3,nbfl1,nbfu1,nbfl2,nbfu2,nbfl3,nbfu3,&
-       ibbxy_c,ibbzzx_c,ibbyyzz_c,ibbxy_f,ibbxy_ff,ibbzzx_f,ibbyyzz_f,&
-       ibbyz_c,ibbzxx_c,ibbxxyy_c,ibbyz_f,ibbyz_ff,ibbzxx_f,ibbxxyy_f,ibbyyzz_r)
-
-  ! now fill the wavefunction descriptor arrays
-  call allocate_wfd(lr%wfd)
-  ! coarse grid quantities
-  call segkeys(nb1,nb2,nb3,0,nb1,0,nb2,0,nb3,logrid_c,nsegb_c,&
-       & lr%wfd%keyglob(1,1),lr%wfd%keyvglob(1))
-
-  ! fine grid quantities
-  call segkeys(nb1,nb2,nb3,0,nb1,0,nb2,0,nb3,logrid_f,nsegb_f,&
-       & lr%wfd%keyglob(1,lr%wfd%nseg_c+1),lr%wfd%keyvglob(lr%wfd%nseg_c+1))
-
   call f_free(logrid_c)
   call f_free(logrid_f)
 
@@ -283,15 +216,16 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   ! allocations for arrays holding the wavefunction
   !if (iproc == 0) &
   !     write(*,'(1x,a,i0)') 'Allocate words for psib and hpsib ',2*(nvctrb_c+7*nvctrb_f)
-  psib = f_malloc(nvctrb_c+7*nvctrb_f,id='psib')
-  hpsib = f_malloc(nvctrb_c+7*nvctrb_f,id='hpsib')
+  psib = f_malloc(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,id='psib')
+  hpsib = f_malloc(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,id='hpsib')
   !if (iproc == 0) write(*,*) 'Allocation done'
 
   ! work arrays applylocpotkin
   psir = f_malloc0((2*nb1+31)*(2*nb2+31)*(2*nb3+31),id='psir')
 
   if (iproc == 0) then
-     call yaml_map('Wavefunction memory occupation in the extended grid (Bytes):',(nvctrb_c+7*nvctrb_f)*8)
+     call yaml_map('Wavefunction memory occupation in the extended grid (Bytes):', &
+          (lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*8)
      call yaml_comment('Calculating tail corrections, orbitals are processed separately')
      !write(*,'(1x,a,i0)') &
      !     'Wavefunction memory occupation in the extended grid (Bytes): ',&
@@ -343,9 +277,9 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
         & Glr%wfd%nseg_c,Glr%wfd%nvctr_c,Glr%wfd%keygloc,Glr%wfd%keyvloc,&
         & Glr%wfd%nseg_f,Glr%wfd%nvctr_f,Glr%wfd%keygloc(1,Glr%wfd%nseg_c+1),Glr%wfd%keyvloc(Glr%wfd%nseg_c+1),  &
         & lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%keyglob,lr%wfd%keyvglob,&
-        & lr%wfd%nseg_f,lr%wfd%nvctr_f,lr%wfd%keyglob(1,nsegb_c+1),lr%wfd%keyvglob(nsegb_c+1),&
+        & lr%wfd%nseg_f,lr%wfd%nvctr_f,lr%wfd%keyglob(1,lr%wfd%nseg_c+1),lr%wfd%keyvglob(lr%wfd%nseg_c+1),&
         & nbuf,psi(1,iorb),psi(Glr%wfd%nvctr_c+1,iorb),  & 
-        & x_c,x_f,psib(1),psib(nvctrb_c+1))
+        & x_c,x_f,psib(1),psib(lr%wfd%nvctr_c+1))
 
      !write(*,*) 'transform_fortail finished',iproc,iorb
 
@@ -360,10 +294,10 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
      psi_it%phi_wvl => psib
      psi_it%ispin = ispin
      psi_it%ispsi = 1
-     psi_it%nphidim = nvctrb_c+7*nvctrb_f
+     psi_it%nphidim = lr%wfd%nvctr_c+7*lr%wfd%nvctr_f
      psi_it%ob => ob
      ob%orbs => orbsb
-     orbsb%npsidim_orbs = nvctrb_c+7*nvctrb_f
+     orbsb%npsidim_orbs = lr%wfd%nvctr_c+7*lr%wfd%nvctr_f
        
      npt=2
      tail_adding: do ipt=1,npt
@@ -375,11 +309,15 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
         call applylocpotkinone(nb1,nb2,nb3,nbfl1,nbfu1,nbfl2,nbfu2,nbfl3,nbfu3,nbuf, &
              hgrid,lr%wfd%nseg_c,lr%wfd%nseg_f,lr%wfd%nvctr_c,lr%wfd%nvctr_f, &
              lr%wfd%keyglob,lr%wfd%keyvglob, &
-             ibbyz_c,ibbxz_c,ibbxy_c,ibbyz_f,ibbxz_f,ibbxy_f,y_c,y_f,psir, &
+             bounds%kb%ibyz_c,bounds%kb%ibxz_c,bounds%kb%ibxy_c, &
+             bounds%kb%ibyz_f,bounds%kb%ibxz_f,bounds%kb%ibxy_f,y_c,y_f,psir, &
              psib,pot(1,1,1,ispin),hpsib,epot,ekin, &
              x_c,x_f1,x_f2,x_f3,x_f,w1,w2,&
-             ibbzzx_c,ibbyyzz_c,ibbxy_ff,ibbzzx_f,ibbyyzz_f,&
-             ibbzxx_c,ibbxxyy_c,ibbyz_ff,ibbzxx_f,ibbxxyy_f,nw1,nw2,ibbyyzz_r,1,1)
+             bounds%sb%ibzzx_c,bounds%sb%ibyyzz_c, &
+             bounds%sb%ibxy_ff,bounds%sb%ibzzx_f,bounds%sb%ibyyzz_f,&
+             bounds%gb%ibzxx_c,bounds%gb%ibxxyy_c, &
+             bounds%gb%ibyz_ff,bounds%gb%ibzxx_f,bounds%gb%ibxxyy_f,&
+             nw1,nw2,bounds%ibyyzz_r,1,1)
         !write(*,'(a,3i3,2f12.8)') 'applylocpotkinone finished',iproc,iorb,ipt,epot,ekin
 
         eproj=0.0d0
@@ -391,7 +329,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
 
         !calculate residue for the single orbital
         tt=0.d0
-        do i=1,nvctrb_c+7*nvctrb_f
+        do i=1,lr%wfd%nvctr_c+7*lr%wfd%nvctr_f
            hpsib(i)=hpsib(i)-orbs%eval(iorb+orbs%isorb)*psib(i)
            tt=tt+hpsib(i)**2
         enddo
@@ -403,14 +341,15 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
         cprecr=-orbs%eval(iorb+orbs%isorb)
         call precong(nb1,nb2,nb3,nbfl1,nbfu1,nbfl2,nbfu2,nbfl3,nbfu3, &
              lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,lr%wfd%nvctr_f,&
-             lr%wfd%keyglob,lr%wfd%keyvglob, &
-             ncongt,cprecr,hgrid(1),ibbyz_c,ibbxz_c,ibbxy_c,ibbyz_f,ibbxz_f,ibbxy_f,hpsib)
+             lr%wfd%keyglob,lr%wfd%keyvglob,ncongt,cprecr,hgrid(1),&
+             bounds%kb%ibyz_c,bounds%kb%ibxz_c,bounds%kb%ibxy_c,&
+             bounds%kb%ibyz_f,bounds%kb%ibxz_f,bounds%kb%ibxy_f,hpsib)
         !call plot_wf(10,nb1,nb2,nb3,hgrid,nsegb_c,nvctrb_c,keyg,keyv,nsegb_f,nvctrb_f,  & 
         !      txyz(1,1),txyz(2,1),txyz(3,1),psib)
 
         ! add tail to the bulk wavefunction
         sum_tail=0.d0
-        do i=1,nvctrb_c+7*nvctrb_f
+        do i=1,lr%wfd%nvctr_c+7*lr%wfd%nvctr_f
            psib(i)=psib(i)-hpsib(i)
            sum_tail=sum_tail+psib(i)**2
         enddo
@@ -427,7 +366,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
         !      txyz(1,1),txyz(2,1),txyz(3,1),psib)
 
         sum_tail=1.d0/sum_tail
-        do i=1,nvctrb_c+7*nvctrb_f
+        do i=1,lr%wfd%nvctr_c+7*lr%wfd%nvctr_f
            psib(i)=psib(i)*sum_tail
         enddo
 
@@ -446,9 +385,6 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
      eproj_sum=eproj_sum+eproj*orbs%occup(iorb+orbs%isorb)
   end do
 
-  if (iproc == 0) then
-     !write(*,'(1x,a)')'done.'
-  end if
   call deallocate_orbs(orbsb)
 
   call f_free_ptr(txyz)
@@ -458,12 +394,6 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
 
   call deallocate_wfd(lr%wfd)
 
-  call f_free(ibbyz_c)
-  call f_free(ibbxz_c)
-  call f_free(ibbxy_c)
-  call f_free(ibbyz_f)
-  call f_free(ibbxz_f)
-  call f_free(ibbxy_f)
   call f_free(x_c)
   call f_free(y_c)
   call f_free(w1)
@@ -473,17 +403,8 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   call f_free(x_f3)
   call f_free(x_f)
   call f_free(y_f)
-  call f_free(ibbzzx_c)
-  call f_free(ibbyyzz_c)
-  call f_free(ibbxy_ff)
-  call f_free(ibbzzx_f)
-  call f_free(ibbyyzz_f)
-  call f_free(ibbzxx_c)
-  call f_free(ibbxxyy_c)
-  call f_free(ibbyz_ff)
-  call f_free(ibbzxx_f)
-  call f_free(ibbxxyy_f)
-  call f_free(ibbyyzz_r)
+
+  call deallocate_convolutions_bounds(bounds)
 
   if (nproc > 1) then
      !if (iproc == 0) then

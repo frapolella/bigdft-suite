@@ -23,9 +23,9 @@ subroutine ConvolQuartic4(iproc, nproc, n1, n2, n3, nfl1, nfu1, nfl2, nfu2, nfl3
 !           ceff0_2, ceff1_2, ceff2_2, ceff3_2, eeff0_2, eeff1_2, eeff2_2, eeff3_2, & 
            y_c, y_f)
 
-  use module_precisions
-  use module_bigdft_arrays
-  use module_bigdft_profiling
+  use liborbs_precisions
+  use dynamic_memory
+  use f_utils
   implicit none
   
   integer,parameter:: lb=-14 !< The lower bound for the filters.

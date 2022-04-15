@@ -160,10 +160,7 @@ low_level = \
 	$(etsf_files) \
 	profiling/memoryestimator.f90 \
 	linear/cleanup.f90 \
-	linear/filterModule.f90 \
 	linear/misc.f90 \
-	linear/convolutions_aux.f90 \
-	linear/convolutions.f90 \
 	linear/locReg_orbitals.f90 \
 	linear/linearScaling.f90 \
 	linear/initAndUtils.f90 \

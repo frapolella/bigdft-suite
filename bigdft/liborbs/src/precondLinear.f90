@@ -16,11 +16,10 @@ subroutine solvePrecondEquation(iproc,nproc,lr,ncplx,ncong,cprecr,&
      hx,hy,hz,kx,ky,kz,x,  rxyzParab, potentialPrefac, confPotOrder, &
      work_conv, w)
 
-  use module_precisions
+  use liborbs_precisions
   use locregs
   use locreg_operations
-  use module_bigdft_arrays
-  use module_bigdft_profiling
+  use dynamic_memory
   use wrapper_linalg
 
   implicit none
@@ -136,12 +135,11 @@ END SUBROUTINE solvePrecondEquation
 
 subroutine differentiateBetweenBoundaryConditions(iproc,nproc,ncplx,lr,hx,hy,hz,kx,ky,kz,&
      cprecr,x,y,w,scal, rxyzParab, parabPrefac, confPotOrder, work_conv)! y:=Ax
-  use module_precisions
+  use liborbs_precisions
   use locregs
   use locreg_operations
   use at_domain, only: domain_geocode
-  use module_bigdft_arrays
-  use module_bigdft_profiling
+  use dynamic_memory
   implicit none
   integer, intent(in) :: iproc,nproc,ncplx
   real(gp), intent(in) :: hx,hy,hz,cprecr,kx,ky,kz
@@ -255,10 +253,10 @@ subroutine applyOperator(iproc,nproc,n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, ns1
      rxyzParab, parabPrefac, confPotOrder, &
      xpsig_c,xpsig_f,ypsig_c,ypsig_f,x_f1,x_f2,x_f3, work_conv)
 
-  use module_precisions
+  use liborbs_precisions
+  use liborbs_profiling
   use locreg_operations
-  use module_bigdft_arrays
-  use module_bigdft_profiling
+  use dynamic_memory
 
   implicit none
   integer, intent(in) :: iproc, nproc, n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, ns1, ns2, ns3
@@ -304,7 +302,7 @@ subroutine applyOperator(iproc,nproc,n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, ns1
 
   ! Apply the  following operators to the wavefunctions: kinetic energy + cprec*Id + r^4.
   if(confPotOrder==4) then
-     call timing(iproc,'convolQuartic ','ON')
+      call f_timing(CONVOL_QUARTIC_CAT(),'ON')
       call ConvolQuartic4(iproc, nproc, n1, n2, n3, nfl1, nfu1, nfl2, nfu2, nfl3, nfu3, &
            hx, hy, hz, ns1, ns2, ns3, ibyz_c, ibxz_c, ibxy_c, ibyz_f, ibxz_f, ibxy_f, &
            rxyzParab, parabPrefac, .true., cprecr, max(n1,n2,n3), &
@@ -329,7 +327,7 @@ subroutine applyOperator(iproc,nproc,n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, ns1
 !           work_conv%ceff0_2, work_conv%ceff1_2, work_conv%ceff2_2, work_conv%ceff3_2, &
 !           work_conv%eeff0_2, work_conv%eeff1_2, work_conv%eeff2_2, work_conv%eeff3_2, & 
            work_conv%y_c, work_conv%y_f)
-      call timing(iproc,'convolQuartic ','OF')
+      call f_timing(CONVOL_QUARTIC_CAT(),'OF')
   else if(confPotOrder==6) then
 
       stop 'sextic potential deprecated'

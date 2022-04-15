@@ -9,7 +9,7 @@ module module_bigdft_profiling
   !> Timing categories
   character(len=*), parameter, private :: tgrp_pot='Potential'
   integer, save :: TCAT_EXCHANGECORR=TIMING_UNINITIALIZED
-  integer, parameter, private :: ncls_max=6,ncat_bigdft=158   ! define timimg categories and classes
+  integer, parameter, private :: ncls_max=6,ncat_bigdft=157   ! define timimg categories and classes
   character(len=*), parameter, private :: tgrp_paw='PAW'
   character(len=*), parameter, private :: tgrp_io='IO'
   integer, save :: TCAT_LIBPAW    = TIMING_UNINITIALIZED
@@ -77,7 +77,6 @@ module module_bigdft_profiling
        'lovrlp^-1/2com','Linear Algebra' ,'exact or appr ' ,  &
        'lovrlp^-1/2par','Linear Algebra' ,'exact or appr ' ,  &
        'build_lincomb ','Linear Algebra' ,'many daxpy    ' ,  &
-       'convolQuartic ','Convolutions  ' ,'No OpenCL     ' ,  &
        'p2pSumrho_wait','Communications' ,'mpi_test/wait ' ,  &
        'sumrho_TMB    ','Other         ' ,'port to GPU?  ' ,  &
        'TMB_kernel    ','Linear Algebra' ,'dgemm         ' ,  &

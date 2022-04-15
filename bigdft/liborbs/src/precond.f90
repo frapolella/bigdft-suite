@@ -666,3 +666,384 @@ subroutine precong(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
   call f_free(x_f3)
      
 END SUBROUTINE precong
+
+subroutine precondition_preconditioner(lr,ncplx,hx,hy,hz,scal,cprecr,w,x,b)
+  use liborbs_precisions
+  use locregs
+  use locreg_operations
+  use at_domain, only: domain_geocode
+  use dynamic_memory
+  use f_utils
+  use wrapper_linalg
+  implicit none
+  integer, intent(in) :: ncplx
+  real(gp), intent(in) :: hx,hy,hz,cprecr
+  type(locreg_descriptors), intent(in) :: lr
+  type(workarr_precond), intent(inout) :: w
+  real(gp), dimension(0:7), intent(out) :: scal
+  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx), intent(inout) ::  x
+  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx), intent(out) ::  b
+  !local variables
+  logical, parameter :: inguess_on=.true.
+  !       wavelet and scaling function second derivative filters
+  real(wp), parameter :: b2=24.8758460293923314_wp, a2=3.55369228991319019_wp
+  integer :: nd1,nd2,nd3,idx
+  integer :: n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd3b 
+  real(gp) :: fac
+  real(wp) :: fac_h,h0,h1,h2,h3
+
+  call f_routine(id='precondition_preconditioner')
+    
+!!$  if (lr%geocode == 'F') then
+  if (domain_geocode(lr%mesh%dom) == 'F') then
+     !using hx instead of hgrid for isolated bc
+     fac_h=1.0_wp/real(hx,wp)**2
+     h0=    1.5_wp*a2*fac_h
+     h1=(a2+b2*.5_wp)*fac_h
+     h2=(a2*.5_wp+b2)*fac_h
+     h3=    1.5_wp*b2*fac_h
+
+     scal(0)=sqrt(1.0_wp/(h0+cprecr)) 
+     scal(1)=sqrt(1.0_wp/(h1+cprecr)) 
+     scal(2)=sqrt(1.0_wp/(h2+cprecr)) 
+     scal(3)=sqrt(1.0_wp/(h3+cprecr))
+
+     do idx=1,ncplx
+        if (inguess_on) then
+           !the right hand side is temporarily stored in the rpsi array
+           !rpsi=hpsi           
+           call vcopy(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,x(1,idx),1,b(1,idx),1) 
+           !          and preconditioned with d^{-1/2} as usual:
+           call wscalv_wrap(lr%wfd%nvctr_c,lr%wfd%nvctr_f,scal,b(1,idx))
+           !hpsi is now diagonally preconditioned with alexey's old preconditioner;
+           !inside the diagonal preconditioner a factor of d^{1/2} was added
+           !to make the overall factor d^{-1/2} again
+
+           call prec_diag(lr%d%n1,lr%d%n2,lr%d%n3,hx,lr%wfd%nseg_c,&
+                lr%wfd%nvctr_c,lr%wfd%nvctr_f,&
+                lr%wfd%keygloc,lr%wfd%keyvloc,&
+                x(1,idx),x(lr%wfd%nvctr_c+min(1,lr%wfd%nvctr_f),idx),cprecr,scal,a2,b2)
+
+        else
+           !assume as input guess x=y
+           !hpsi is preconditioned with d^{-1/2} as usual
+           call wscalv_wrap(lr%wfd%nvctr_c,lr%wfd%nvctr_f,scal,x(1,idx))
+
+           !b=x
+           call vcopy(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,x(1,idx),1,b(1,idx),1) 
+        endif
+     end do
+
+     !initalize to zero the work arrays, probably not needed
+     call f_zero(w%x_f1)
+     call f_zero(w%x_f2)
+     call f_zero(w%x_f3)
+     call f_zero(w%xpsig_c)
+     call f_zero(w%xpsig_f)
+     call f_zero(w%ypsig_c)
+     call f_zero(w%ypsig_f)
+
+!!$  else if (lr%geocode == 'P') then
+  else if (domain_geocode(lr%mesh%dom) == 'P') then
+
+     call dimensions_fft(lr%d%n1,lr%d%n2,lr%d%n3,&
+          nd1,nd2,nd3,n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd3b)
+
+     if (ncplx /=2 .and. .not. lr%hybrid_on) then
+        call prepare_sdc(lr%d%n1,lr%d%n2,lr%d%n3,&
+          w%modul1,w%modul2,w%modul3,w%af,w%bf,w%cf,w%ef,hx,hy,hz)
+     end if
+     !	initializes the wavelet scaling coefficients	
+     call wscal_init_per(scal,hx,hy,hz,cprecr)
+
+     if (lr%hybrid_on) then
+        do idx=1,ncplx
+           !b=x
+           call vcopy(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,x(1,idx),1,b(1,idx),1) 
+           
+           call prec_fft_fast(lr%d%n1,lr%d%n2,lr%d%n3,&
+                lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,lr%wfd%nvctr_f,&
+                lr%wfd%keygloc,lr%wfd%keyvloc, &
+                cprecr,hx,hy,hz,x(1,idx),&
+                w%kern_k1,w%kern_k2,w%kern_k3,w%z1,w%z3,w%x_c,&
+                nd1,nd2,nd3,n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b)
+        end do
+     else
+        ! Array sizes for the real-to-complex FFT: note that n1(there)=n1(here)+1
+        ! and the same for lr%d%n2,n3.
+
+        do idx=1,ncplx
+           !	scale the r.h.s. that is also the scaled input guess :
+           !	b'=D^{-1/2}b
+           call wscal_per_self(lr%wfd%nvctr_c,lr%wfd%nvctr_f,scal,&
+                x(1,idx),x(lr%wfd%nvctr_c+1,idx))
+           !b=x
+           call vcopy(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,x(1,idx),1,b(1,idx),1) 
+
+           !	compute the input guess x via a Fourier transform in a cubic box.
+           !	Arrays psifscf and ww serve as work arrays for the Fourier
+           fac=1.0_gp/scal(0)**2
+           call prec_fft_c(lr%d%n1,lr%d%n2,lr%d%n3,lr%wfd%nseg_c,&
+                lr%wfd%nvctr_c,lr%wfd%nseg_f,lr%wfd%nvctr_f,&
+                lr%wfd%keygloc,lr%wfd%keyvloc, &
+                cprecr,hx,hy,hz,x(1,idx),&
+                w%psifscf(1),w%psifscf(lr%d%n1+2),&
+                w%psifscf(lr%d%n1+lr%d%n2+3),w%ww(1),w%ww(nd1b*nd2*nd3*4+1),&
+                w%ww(nd1b*nd2*nd3*4+nd1*nd2*nd3f*4+1),&
+                nd1,nd2,nd3,n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b,fac)
+        end do
+     end if
+
+
+!!$  else if (lr%geocode == 'S') then
+  else if (domain_geocode(lr%mesh%dom) == 'S') then
+
+     if (ncplx == 1) then
+        call prepare_sdc_slab(lr%d%n1,lr%d%n3,w%modul1,w%modul3,&
+          w%af,w%bf,w%cf,w%ef,hx,hy,hz)
+     end if
+    
+     !	initializes the wavelet scaling coefficients	
+     call wscal_init_per(scal,hx,hy,hz,cprecr)
+    
+     do idx=1,ncplx
+
+        !recently added
+        !	scale the r.h.s. that is also the scaled input guess :
+        !	b'=D^{-1/2}b
+        call wscal_per_self(lr%wfd%nvctr_c,lr%wfd%nvctr_f,scal,&
+             x(1,idx),x(lr%wfd%nvctr_c+1,idx))
+        !end of that
+
+        !b=x
+        call vcopy(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,x(1,idx),1,b(1,idx),1) 
+        
+        !	compute the input guess x via a Fourier transform in a cubic box.
+        !	Arrays psifscf and ww serve as work arrays for the Fourier
+        call prec_fft_slab_fast(lr%d%n1,lr%d%n2,lr%d%n3,lr%wfd%nseg_c,lr%wfd%nvctr_c,&
+             lr%wfd%nseg_f,lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
+             cprecr,hx,hy,hz,x(1,idx),&
+             w%psifscf(1),w%psifscf(lr%d%n1+2),w%ww(1),&
+             w%ww(2*((lr%d%n1+1)/2+1)*(lr%d%n2+1)*(lr%d%n3+1)+1))
+
+        !we will probably have to rescale x by fac=1.0_gp/scal(0)**2
+        call dscal(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,1.0_gp/scal(0)**2,x(1,idx),1)
+        
+     end do
+
+  else if (domain_geocode(lr%mesh%dom) == 'W') then
+
+     if (ncplx == 1) then
+        call prepare_sdc_wire(lr%d%n3,w%modul3,w%af,w%bf,w%cf,w%ef,hx,hy,hz)
+     end if
+    
+     !	initializes the wavelet scaling coefficients	
+     call wscal_init_per(scal,hx,hy,hz,cprecr)
+    
+     do idx=1,ncplx
+
+        !recently added
+        !	scale the r.h.s. that is also the scaled input guess :
+        !	b'=D^{-1/2}b
+        call wscal_per_self(lr%wfd%nvctr_c,lr%wfd%nvctr_f,scal,&
+             x(1,idx),x(lr%wfd%nvctr_c+1,idx))
+        !end of that
+
+        !b=x
+        call vcopy(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,x(1,idx),1,b(1,idx),1) 
+        
+        !	compute the input guess x via a Fourier transform in a cubic box.
+        !	Arrays psifscf and ww serve as work arrays for the Fourier
+        call prec_fft_wire_fast(lr%d%n1,lr%d%n2,lr%d%n3,lr%wfd%nseg_c,lr%wfd%nvctr_c,&
+             lr%wfd%nseg_f,lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
+             cprecr,hx,hy,hz,x(1,idx),&
+             !w%psifscf(1),w%psifscf(lr%d%n1+2),w%ww(1),&  ! here consistency
+             !has to be checked wrt subroutine prec_fft_wire_fast (kern_k1 was
+             !removed as input wrt the original slab subroutine)
+             w%psifscf(1),w%ww(1),&
+             w%ww(2*((lr%d%n1+1)/2+1)*(lr%d%n2+1)*(lr%d%n3+1)+1))
+
+        !we will probably have to rescale x by fac=1.0_gp/scal(0)**2
+        call dscal(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,1.0_gp/scal(0)**2,x(1,idx),1)
+        
+     end do
+  end if
+
+  call f_release_routine()
+  
+END SUBROUTINE precondition_preconditioner
+
+!> Routine used for the k-points, eventually to be used for all cases
+subroutine precondition_residue(lr,ncplx,ncong,cprecr,&
+     hx,hy,hz,kx,ky,kz,x)
+  use liborbs_precisions
+  use locregs
+  use locreg_operations
+  use dynamic_memory
+  use wrapper_linalg
+  ! Solves (KE+cprecr*I)*xx=yy by conjugate gradient method
+  ! x is the right hand side on input and the solution on output
+  implicit none
+  integer, intent(in) :: ncong,ncplx
+  real(gp), intent(in) :: hx,hy,hz,cprecr,kx,ky,kz
+  type(locreg_descriptors), intent(in) :: lr
+  real(wp), dimension((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*ncplx), intent(inout) :: x
+  ! local variables
+  character(len=*), parameter :: subname='precondition_residue'
+  real(gp), dimension(0:7) :: scal
+  real(wp) :: rmr_old,rmr_new,alpha,beta
+  integer :: icong
+  type(workarr_precond) :: w
+  real(wp), dimension(:), allocatable :: b,r,d
+
+  !arrays for the CG procedure
+  b = f_malloc(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),id='b')
+  r = f_malloc(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),id='r')
+  d = f_malloc(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),id='d')
+
+!!$  call allocate_work_arrays(lr%geocode,lr%hybrid_on,ncplx,lr%d,w)
+  call allocate_work_arrays(lr%mesh,lr%hybrid_on,ncplx,lr%d,w)
+
+  call precondition_preconditioner(lr,ncplx,hx,hy,hz,scal,cprecr,w,x,b)
+
+  call precond_locham(ncplx,lr,hx,hy,hz,kx,ky,kz,cprecr,x,d,w,scal)
+
+  rmr_new=dot(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),d(1),1,d(1),1)
+  !write(*,*)'debug1',rmr_new
+
+  !this operation should be rewritten in a better way
+  r=b-d ! r=b-Ax
+
+!!$  call calculate_rmr_new(lr%geocode,lr%hybrid_on,ncplx,lr%wfd,scal,r,d,rmr_new)
+  call calculate_rmr_new(lr%mesh,lr%hybrid_on,ncplx,lr%wfd,scal,r,d,rmr_new)
+  !stands for
+  !d=r
+  !rmr_new=dot_product(r,r)
+
+
+  do icong=1,ncong 
+!     write(*,*)'hello',icong,rmr_new
+
+     call precond_locham(ncplx,lr,hx,hy,hz,kx,ky,kz,cprecr,d,b,w,scal)! b:=Ad
+
+     !in the complex case these objects are to be supposed real
+     alpha=rmr_new/dot(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),d(1),1,b(1),1)
+
+     call axpy(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),alpha,d(1),1,x(1),1)
+     call axpy(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),-alpha,b(1),1,r(1),1)
+
+     if (icong==ncong) exit
+
+     rmr_old=rmr_new
+
+!!$     call calculate_rmr_new(lr%geocode,lr%hybrid_on,ncplx,lr%wfd,scal,r,b,rmr_new)
+     call calculate_rmr_new(lr%mesh,lr%hybrid_on,ncplx,lr%wfd,scal,r,b,rmr_new)
+
+     beta=rmr_new/rmr_old
+!print *,'beta.icong',icong,beta
+     d=b+beta*d
+    
+  enddo
+
+!!$  call finalise_precond_residue(lr%geocode,lr%hybrid_on,ncplx,lr%wfd,scal,x)
+  call finalise_precond_residue(lr%mesh,lr%hybrid_on,ncplx,lr%wfd,scal,x)
+
+  !write(*,*)'debug2',dot(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),x(1),1,x(1),1)
+
+
+  call f_free(b)
+  call f_free(r)
+  call f_free(d)
+
+!!$  call deallocate_work_arrays(lr%geocode,lr%hybrid_on,ncplx,w)
+  call deallocate_work_arrays(lr%mesh,lr%hybrid_on,ncplx,w)
+
+END SUBROUTINE precondition_residue
+
+
+subroutine finalise_precond_residue(mesh,hybrid_on,ncplx,wfd,scal,x)
+  use liborbs_precisions
+  use compression
+  use box, only: cell
+  use at_domain, only: domain_geocode
+  use dynamic_memory
+  implicit none
+!!$  character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
+  type(cell), intent(in) :: mesh
+  logical, intent(in) :: hybrid_on
+  integer, intent(in) :: ncplx
+  type(wavefunctions_descriptors), intent(in) :: wfd
+  real(gp), dimension(0:7), intent(in) :: scal
+  real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f,ncplx), intent(inout) :: x
+  !local variables
+  integer :: idx
+
+  call f_routine(id='finalise_precond_residue')
+
+!!$  if (geocode == 'F') then
+  if (domain_geocode(mesh%dom) == 'F') then
+     do idx=1,ncplx
+        call wscalv_wrap(wfd%nvctr_c,wfd%nvctr_f,scal,x(1,idx))
+     end do
+!!$  else if ((geocode == 'P' .and. .not. hybrid_on) .or. geocode == 'S') then
+  else if ((domain_geocode(mesh%dom) == 'P' .and. .not. hybrid_on) .or. domain_geocode(mesh%dom) == 'S' &
+             .or. domain_geocode(mesh%dom) == 'W' ) then
+     do idx=1,ncplx
+        ! x=D^{-1/2}x'
+        call wscal_per_self(wfd%nvctr_c,wfd%nvctr_f,scal,x(1,idx),&
+             x(wfd%nvctr_c+min(1,wfd%nvctr_f),idx))
+        !	write(30,*) x
+        !	stop
+     end do
+  else
+  end if
+
+  call f_release_routine()
+
+END SUBROUTINE finalise_precond_residue
+
+
+subroutine calculate_rmr_new(mesh,hybrid_on,ncplx,wfd,scal,r,b,rmr_new)
+  use liborbs_precisions
+  use compression
+  use box, only: cell
+  use at_domain, only: domain_geocode
+  use dynamic_memory
+  use wrapper_linalg
+  implicit none
+!!$  character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
+  type(cell), intent(in) :: mesh
+  logical, intent(in) :: hybrid_on
+  integer, intent(in) :: ncplx
+  type(wavefunctions_descriptors), intent(in) :: wfd
+  real(gp), dimension(0:7), intent(in) :: scal
+  real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f,ncplx), intent(in) :: r
+  real(wp), intent(out) :: rmr_new
+  real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f,ncplx), intent(out) :: b
+  !local variables
+  logical :: noscal
+  integer :: idx
+
+  call f_routine(id='calculate_rmr_new')
+
+!!$  noscal = ((geocode == 'P' .and. .not. hybrid_on) .or. &
+!!$      geocode == 'F' .or. geocode == 'S')
+  noscal = ((domain_geocode(mesh%dom) == 'P' .and. .not. hybrid_on) .or. &
+       domain_geocode(mesh%dom) == 'F' .or. domain_geocode(mesh%dom) == 'S'.or. &
+               domain_geocode(mesh%dom) == 'W' )
+
+  if (noscal) then
+     call vcopy(ncplx*(wfd%nvctr_c+7*wfd%nvctr_f),r(1,1),1,b(1,1),1) 
+     rmr_new=dot(ncplx*(wfd%nvctr_c+7*wfd%nvctr_f),r(1,1),1,r(1,1),1)
+  else 
+     do idx=1,ncplx
+        call wscal_per(wfd%nvctr_c,wfd%nvctr_f,scal,r(1,idx),&
+             r(wfd%nvctr_c+min(1,wfd%nvctr_f),idx),&
+             b(1,idx),b(wfd%nvctr_c+min(1,wfd%nvctr_f),idx))
+     end do
+     rmr_new=dot(ncplx*(wfd%nvctr_c+7*wfd%nvctr_f),r(1,1),1,b(1,1),1)
+  end if
+
+  call f_release_routine()
+
+END SUBROUTINE calculate_rmr_new

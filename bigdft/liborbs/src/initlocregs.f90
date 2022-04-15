@@ -1,6 +1,6 @@
 !> @file
 !! Basic operations relative to the localization region iniitalization.
-!! All these routines are appelled from the module locregs_init, they are not used from outside
+!! All these routines are called from the module locregs_init, they are not used from outside
 !! @author
 !!    Copyright (C) 2017-2017 BigDFT group
 !!    This file is distributed under the terms of the

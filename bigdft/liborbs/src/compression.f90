@@ -53,6 +53,7 @@ module compression
   public :: wfd_to_wfd_skip,free_tolr_ptr,init_tolr,wnrm2
   public :: nullify_wfd_pointers,broadcast_wfd_keys
   public :: wfd_keys_from_buffer
+  public :: init_from_grids
 
 contains
 
@@ -881,5 +882,34 @@ contains
 
   end subroutine full_coefficients
 
+  subroutine init_from_grids(wfd, n1, n2, n3, logrid_c, logrid_f, global)
+    use f_precisions, only: f_byte
+    implicit none
+    type(wavefunctions_descriptors), intent(out) :: wfd
+    integer, intent(in) :: n1, n2, n3
+    logical(f_byte), dimension(0:n1,0:n2,0:n3), intent(in) :: logrid_c,logrid_f
+    logical, intent(in), optional :: global
+    
+    ! Do the coarse region.
+    call num_segkeys(n1,n2,n3,0,n1,0,n2,0,n3,logrid_c,wfd%nseg_c,wfd%nvctr_c)
+    if (wfd%nseg_c == 0) return
+
+    ! Do the fine region.
+    call num_segkeys(n1,n2,n3,0,n1,0,n2,0,n3,logrid_f,wfd%nseg_f,wfd%nvctr_f)
+
+    ! allocations for arrays holding the wavefunctions and their data descriptors
+    call allocate_wfd(wfd, global)
+
+    ! now fill the wavefunction descriptor arrays
+    ! coarse grid quantities
+    call segkeys(n1,n2,n3,0,n1,0,n2,0,n3,logrid_c,wfd%nseg_c, &
+         wfd%keyglob(1,1), wfd%keyvglob(1))
+    ! fine grid quantities
+    if (wfd%nseg_f > 0) then
+       call segkeys(n1,n2,n3,0,n1,0,n2,0,n3,logrid_f,wfd%nseg_f, &
+            & wfd%keyglob(1,wfd%nseg_c+1), wfd%keyvglob(wfd%nseg_c+1))
+    end if
+
+  end subroutine init_from_grids
 
 end module compression
