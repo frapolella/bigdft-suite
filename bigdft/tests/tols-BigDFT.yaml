@@ -82,6 +82,8 @@ Keys to ignore:
  - Parallel environment
  - cdft_lag_mult_init
  - cdft_conv_crit
+ - cdft_nit
+ - cdft_orbital
  #- adjustment required
  #- new value
  #- avg pot difference (actual/min)
