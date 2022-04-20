@@ -80,6 +80,8 @@ Keys to ignore:
  - profiling_depth
  - Load unbalancing
  - Parallel environment
+ - cdft_lag_mult_init
+ - cdft_conv_crit
  #- adjustment required
  #- new value
  #- avg pot difference (actual/min)
