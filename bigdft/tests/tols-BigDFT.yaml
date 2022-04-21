@@ -85,6 +85,7 @@ Keys to ignore:
  - cdft_nit
  - cdft_orbital
  - cdft_spin
+ - cdft_type
  #- adjustment required
  #- new value
  #- avg pot difference (actual/min)

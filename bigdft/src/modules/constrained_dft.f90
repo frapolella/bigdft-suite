@@ -405,6 +405,13 @@ contains
        case('spatial')
            input_constraint%nfrags_spatial = dict_len(dict_tmp)
            allocate(input_constraint%spatial_frag_constraints(input_constraint%nfrags_spatial))
+           ifrag = 1
+           dict_tmp2=>dict_iter(dict_tmp)
+           do while(associated(dict_tmp2))
+              call fragment_constraint_components_from_dict(dict_tmp2, input_constraint%spatial_frag_constraints(ifrag))
+              ifrag = ifrag + 1
+              dict_tmp2=>dict_next(dict_tmp2)
+           end do
 
        !case default
            ! do we put an error message here (and in the other routines) in case of invalid input?
