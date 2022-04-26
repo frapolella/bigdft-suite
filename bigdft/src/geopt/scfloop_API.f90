@@ -13,7 +13,6 @@
 module scfloop_API
 
   use bigdft_run, only: run_objects
-!!$  use module_base
 !!$  use module_types
   implicit none
 
@@ -55,7 +54,7 @@ contains
   END SUBROUTINE scfloop_init
 
   function ab6log() result(suffix)
-    use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
     use yaml_strings, only: yaml_toa,f_strcpy
     implicit none
     character(len=32) :: suffix
@@ -68,7 +67,7 @@ contains
   end function ab6log
 
   function ab6out() result(suffix)
-    use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
     use yaml_strings, only: yaml_toa,f_strcpy
     implicit none
     character(len=32) :: suffix
@@ -100,12 +99,13 @@ end module scfloop_API
 
 subroutine scfloop_main(acell, epot, fcart, grad, itime, me, natom, rprimd, xred)
   use scfloop_API
-  use module_base
+  use module_precisions
   use bigdft_run
   use yaml_output
   use module_input_keys, only: inputpsiid_set_policy
   use public_enums, only: ENUM_MEMORY
   use at_domain, only: domain_periodic_dims
+  use module_bigdft_arrays
   implicit none
 
   integer, intent(in) :: natom, itime, me
@@ -186,9 +186,9 @@ END SUBROUTINE scfloop_main
 
 subroutine scfloop_output(acell, epot, ekin, fred, itime, me, natom, rprimd, vel, xred)
   use scfloop_API
-  use module_base
-  !use module_types
+  use module_precisions
   use module_atoms, only: astruct_dump_to_file
+  use module_bigdft_arrays
 
   implicit none
 
@@ -246,9 +246,12 @@ END SUBROUTINE scfloop_output
 !>    Read atomic positions
 subroutine read_velocities(iproc,filename,atoms,vxyz)
   use scfloop_API
-  use module_base
+  use module_precisions
+  use module_bigdft_arrays
   use module_types
   use at_domain, only: domain_geocode
+  use f_utils
+  use numerics
   implicit none
   character(len=*), intent(in) :: filename
   integer, intent(in) :: iproc
@@ -349,10 +352,11 @@ subroutine read_velocities(iproc,filename,atoms,vxyz)
 END SUBROUTINE read_velocities
 
 subroutine wtvel(filename,vxyz,atoms,comment)
-  use module_base
+  use module_precisions
   use module_types
   use module_atoms, only: write_xyz_bc
   use at_domain, only: domain_geocode
+  use numerics
   implicit none
   character(len=*), intent(in) :: filename,comment
   type(atoms_data), intent(in) :: atoms

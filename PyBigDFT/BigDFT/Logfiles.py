@@ -289,7 +289,7 @@ def build_tuple(inp):
             input dictionary to be "tuple-ised"
 
     Returns:
-        tuple    
+        tuple
     """
     store = []
     if isinstance(inp, dict):
@@ -654,7 +654,7 @@ class Logfile():
         mesh = self.kpt_mesh  # : K-points grid
         if isinstance(mesh, int):
             mesh = [mesh, ]*3
-        if self.astruct['cell'][1] == float('inf'):
+        if self.astruct['Cell'][1] == float('inf'):
             mesh[1] = 1
         return BZ.BrillouinZone(self.astruct, mesh, self.evals,
                                 self.fermi_level)
@@ -736,7 +736,7 @@ class Logfile():
                 continue
             summary.append({name: getattr(self, field)})
         if hasattr(self, 'evals'):
-            nspin = self.log['dft']['nspin']
+            nspin = self.log.get('dft', {}).get('nspin', 0)
             if nspin == 4:
                 nspin = 1
             cmt = (' per k-point' if hasattr(self, 'kpts') else '')
@@ -844,6 +844,12 @@ class Energies():
 
     @property
     def to_dict(self):
+        """
+        Generate dictionary of log file attributes
+
+        Returns:
+            dict: log attributes
+        """
         dd = {key: getattr(self, key) for key in self.dict_keys}
         return dd
 

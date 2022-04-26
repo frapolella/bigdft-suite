@@ -232,7 +232,8 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
         system (BigDFT.System): the system to be fixed.
         filename (str): the PDB file from which the system has to be read.
            If system is provided, this arguments indicate the PDB file in which
-           the system is written.
+           the system is written, *prior* to fixing. After fixing, such file
+           may have to be overwritten.
         pdbid (str): the id of the PDB database.
         select_chains (list): if provided indicate the chains to be selected.
             Useful when pdbid is provided.
@@ -292,7 +293,9 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
     if add_missing_residues:
         fixer.addMissingAtoms()
     if pH is not None:
-        fixer.addMissingHydrogens(pH)
+        # fixer.addMissingHydrogens(pH)
+        variants = protonation_states(fixer, pH, **kwargs)
+        print(variants)
     tmpfile = unique_filename(prefix='fixer_output_') + '.pdb'
     ofile = open(tmpfile, 'w')
     PDBFile.writeFile(fixer.topology, fixer.positions, ofile,
@@ -323,3 +326,12 @@ def _include_charmm_chains(filein,fileout):
         ofile.write(oline)
     ofile.close()
     ifile.close()
+
+
+def protonation_states(fixer, pH, **kwargs):
+    import openmm.app as app
+    modeller = app.Modeller(fixer.topology, fixer.positions)
+    variants = modeller.addHydrogens(pH=pH, **kwargs)
+    fixer.topology = modeller.topology
+    fixer.positions = modeller.positions
+    return variants

@@ -13,10 +13,13 @@
 !! and coordinates used/obtained at the last accepted iteration step
 subroutine sqnm(runObj,outsIO,nproc,iproc,verbosity,ncount_bigdft,fail)
 !subroutine geopt(nat,wpos,etot,fout,fnrmtol,count,count_sd,displr)
-   use module_base
+   use module_precisions
    use bigdft_run!module_types
-   use yaml_output
+   use module_bigdft_output
    use module_sqn, only: modify_gradient, getSubSpaceEvecEval, findbonds
+   use f_trees
+   use wrapper_linalg
+   use module_bigdft_arrays
    implicit none
    !parameter
    integer, intent(in)                    :: nproc
@@ -543,9 +546,10 @@ subroutine sqnm(runObj,outsIO,nproc,iproc,verbosity,ncount_bigdft,fail)
 end subroutine
 subroutine minenergyandforces(iproc,nproc,eeval,imode,runObj,outs,nat,rat,fat,fstretch,&
            fxyzraw,epot,iconnect,nbond_,wold,alpha_stretch0,alpha_stretch,infocode)
-    use module_base
+    use module_precisions
     use bigdft_run!module_types
     use module_sqn
+    use module_bigdft_arrays
     implicit none
     !parameter
     integer, intent(in)           :: iproc,nproc,imode
@@ -584,7 +588,7 @@ subroutine minenergyandforces(iproc,nproc,eeval,imode,runObj,outs,nat,rat,fat,fs
 
 end subroutine minenergyandforces
 subroutine give_rcov_sqnm(iproc,atoms,nat,rcov)
-  use module_base, only: gp
+  use module_precisions
   use module_types
   use yaml_output
   implicit none

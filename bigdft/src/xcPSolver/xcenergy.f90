@@ -12,7 +12,7 @@
 subroutine calc_rhocore_iat(dpbox,iproc,atoms,ityp,rx,ry,rz,cutoff,hxh,hyh,hzh,&
      n1i,n2i,n3i,i3s,n3d,charge,rhocore)
   use module_dpbox, only: denspot_distribution
-  use module_defs, only: gp,dp,wp
+  use module_precisions
   use module_types
   use yaml_output
   use bounds, only: ext_buffers
@@ -239,7 +239,7 @@ END SUBROUTINE calc_rhocore_iat
 subroutine nlcc_gaussian_set(g,at,ilcc)
   use gaussians
   use module_types
-  use module_defs, only: gp
+  use module_precisions
   implicit none
   integer, intent(in) :: ilcc
   type(atoms_data), intent(in) :: at
@@ -264,10 +264,11 @@ end subroutine nlcc_gaussian_set
 !> Accumulate the contribution of atom iat to core density for PAW atoms.
 subroutine mkcore_paw_iat(iproc,atoms,ityp,rx,ry,rz,cutoff,hxh,hyh,hzh,&
      n1i,n2i,n3i,i3s,n3d,core_mesh,rhocore, ncmax, ifftsph, rr, rcart, raux)
-  use module_defs, only: dp, gp, pi_param
+  use module_precisions
+  use numerics, only: pi_param => pi
   use module_dpbox, only: denspot_distribution
   use module_atoms
-  use dynamic_memory
+  use module_bigdft_arrays
   use dictionaries, only: f_err_raise
   use f_utils
   use at_domain, only: domain_periodic_dims
@@ -427,14 +428,17 @@ end subroutine mkcore_paw_iat
 !!    to 10^-20 and not to zero.
 subroutine XC_potential(geocode,datacode,iproc,nproc,mpi_comm,n01,n02,n03,xcObj,hgrids,&
      rho,exc,vxc,nspin,rhocore,rhohat,potxc,xcstr,dvxcdrho)
-  use module_base
+  use module_precisions
   !Rename dp into except_dp in order to avoid conflict with the definitions provided by module_base
   use Poisson_Solver, except_dp => dp, except_gp => gp
   !Idem
   use module_interfaces, only: calc_gradient
   use module_xc
-  use module_types, only: TCAT_EXCHANGECORR
+  use module_bigdft_profiling
+  use module_bigdft_mpi
   use abi_interfaces_xc_lowlevel, only: abi_mkdenpos
+  use module_bigdft_arrays
+  use wrapper_linalg
   implicit none
   character(len=1), intent(in) :: geocode  !< @copydoc poisson_solver::doc::geocode
   character(len=1), intent(in) :: datacode !< @copydoc poisson_solver::doc::datacode
@@ -974,10 +978,11 @@ END SUBROUTINE XC_potential
 subroutine xc_energy(geocode,m1,m3,md1,md2,md3,nxc,nwb,nxt,nwbl,nwbr,&
      nxcl,nxcr,xc,hx,hy,hz,rhopot,pot_ion,sumpion,zf,zfionxc,exc,vxc,nproc,nspden)
 
-  use module_base
+  use module_precisions
   use module_xc
   use abi_interfaces_xc_lowlevel, only: abi_drivexc,abi_size_dvxc
   use module_interfaces, only: calc_gradient
+  use module_bigdft_arrays
 
   implicit none
 
@@ -1389,7 +1394,9 @@ END SUBROUTINE xc_energy
 !! arguments.
 subroutine vxcpostprocessing(geocode,n01,n02,n03,n3eff,wbl,wbr,nspden,nvxcdgr,&
 gradient,hx,hy,hz,dvxcdgr,wb_vxc,wbstr)
-  use module_base
+  use module_precisions
+  use module_bigdft_profiling
+  use module_bigdft_arrays
   implicit none
   character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
   integer, intent(in) :: n01,n02,n03,n3eff,wbl,wbr,nspden,nvxcdgr
@@ -1492,7 +1499,7 @@ gradient,hx,hy,hz,dvxcdgr,wb_vxc,wbstr)
 END SUBROUTINE vxcpostprocessing
 
 subroutine wb_stress(n1,n2,n3,n3eff,wbl,nsp,f_i,gradient,wbstr)
- use module_base
+ use module_precisions
  implicit none
   integer, intent(in) :: n1,n2,n3,nsp,n3eff,wbl
   real(dp), dimension(n1,n2,n3,3,nsp) :: f_i
@@ -1528,7 +1535,7 @@ if (nsp==1) wbstr=wbstr*2._gp
 end subroutine wb_stress
 
 subroutine calc_rhocstr(rhocstr,nxc,nxt,m1,m3,i3xcsh_fake,nspin,potxc,rhocore)
- use module_base
+ use module_precisions
  implicit none
  real(dp),dimension(6),intent(out) :: rhocstr
  integer,intent(in) :: nxc,nxt,m1,m3,i3xcsh_fake,nspin

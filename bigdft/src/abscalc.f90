@@ -10,12 +10,15 @@
 !>  Main program for XANES calculation (absorption calculation)
 program abscalc_main
 
-   use module_base
+   use module_precisions
+   use module_bigdft_mpi
+   use module_bigdft_arrays
+   use dictionaries
    use bigdft_run!module_types
 !!$   use module_interfaces
 !!$   use m_ab6_symmetry
    !  use minimization, only: parameterminimization
-   use yaml_output
+   use module_bigdft_output
    implicit none
    character(len=*), parameter :: subname='abscalc_main'
    integer :: iproc,nproc,ierr,infocode
@@ -96,11 +99,17 @@ END PROGRAM abscalc_main
 
 !> Routines to use abscalc as a blackbox
 subroutine call_abscalc(nproc,iproc,runObj,energy,fxyz,infocode)
-   use module_base
+   use module_precisions
+   use module_bigdft_profiling
+   use module_bigdft_mpi
+   use module_bigdft_output
+   use module_bigdft_errors
+   use module_bigdft_arrays
    use locregs, only: deallocate_locreg_descriptors
    use module_types, only: input_variables,atoms_data
    use bigdft_run
    use module_atoms, only: astruct_dump_to_file
+   use f_enums
    implicit none
    !Arguments
    integer, intent(in) :: iproc,nproc
@@ -174,16 +183,18 @@ subroutine abscalc(nproc,iproc,atoms,rxyz,&
    use communications_init, only: orbitals_communicators
    use ao_inguess, only: set_aocc_from_string
    use gaussians, only: gaussian_basis
-   use yaml_output, only: yaml_warning
-   use yaml_strings, only: yaml_toa
+   use module_bigdft_output
    use psp_projectors_base, only: free_DFT_PSP_projectors
    use public_enums, only: LINEAR_PARTITION_NONE
    use module_input_keys, only: print_dft_parameters
+   use module_bigdft_arrays
+   use module_bigdft_profiling
+   use module_bigdft_mpi
    use IObox
    use orbitalbasis
    use io, only: plot_density
    use locregs_init, only: lr_set
-   use f_enums, only: toi
+   use f_enums
    use at_domain, only: domain_geocode
    implicit none
    integer, intent(in) :: nproc,iproc
@@ -302,7 +313,7 @@ subroutine abscalc(nproc,iproc,atoms,rxyz,&
            orbs,nvirt,comms,Lzd,hx,hy,hz,rxyz,rhopot,rhocore,pot_ion,&
            nlpsp,pkernel,ixc,psi,G,&
            nspin,potshortcut,symObj,GPU,input)
-        use module_defs, only: gp,dp,wp
+        use module_precisions
         use module_types
         use communications_base, only: comms_cubic
         use module_dpbox
@@ -539,7 +550,7 @@ subroutine abscalc(nproc,iproc,atoms,rxyz,&
       stop 'should not enter here'
       ! Calculate all pc_projectors, or allocate array for on-the-fly calculation
       call timing(iproc,'CrtPcProjects ','ON')
-      PPD%DistProjApply  =  DistProjApply
+      PPD%DistProjApply  = nlpsp%on_the_fly
       ! the following routine calls  localize_projectors again
       ! but this should be in coherence with the previous call for psp projectos
       call createPcProjectorsArrays(iproc,nproc,n1,n2,n3,rxyz,atoms,orbs,&
@@ -1137,7 +1148,8 @@ subroutine abscalc(nproc,iproc,atoms,rxyz,&
    !routine which deallocate the pointers and the arrays before exiting
    subroutine deallocate_before_exiting
      use communications_base, only: deallocate_comms
-     use module_base
+     use module_bigdft_arrays
+     use module_bigdft_mpi
      !use locregs, only: deallocate_convolutions_bounds
      implicit none
      external :: gather_timings
@@ -1218,8 +1230,8 @@ END SUBROUTINE abscalc
 !> Read the input variables needed for the ABSCALC
 !! Every argument should be considered as mandatory
 subroutine abscalc_input_variables(iproc,filename,in)
-  use module_base
   use module_types
+  use module_bigdft_arrays
   implicit none
   !Arguments
   type(input_variables), intent(inout) :: in
@@ -1362,7 +1374,8 @@ END SUBROUTINE zero4b2B
 
 
 subroutine scaling_function4b2B(itype,nd,nrange,a,x)
-   use module_base
+   use module_bigdft_errors
+   use module_bigdft_arrays
    implicit none
    !Arguments
    !Type of interpolating functions
@@ -1447,7 +1460,8 @@ END SUBROUTINE scaling_function4b2B
 
 
 subroutine read_potfile4b2B(filename,n1i,n2i,n3i, rho, alat1, alat2, alat3)
-   use module_base
+   use module_precisions
+   use module_bigdft_arrays
    implicit none
    character(len=*), intent(in) :: filename
    integer, intent(out) :: n1i,n2i,n3i
@@ -1496,7 +1510,7 @@ subroutine extract_potential_for_spectra(iproc,nproc,at,rhod,dpcom,&
      orbs,nvirt,comms,Lzd,hx,hy,hz,rxyz,rhopot,rhocore,pot_ion,&
      nlpsp,pkernel,ixc,psi,G,&
      nspin,potshortcut,symObj,GPU,input)
-   use module_base
+   use module_precisions
    use module_interfaces, only: XC_potential, communicate_density, inputguess_gaussian_orbitals, sumrho
    use module_dpbox, only: denspot_distribution
    use module_types
@@ -1508,6 +1522,10 @@ subroutine extract_potential_for_spectra(iproc,nproc,at,rhod,dpcom,&
    use psp_projectors, only: update_nlpsp
    use io, only: plot_density
    use at_domain, only: domain_geocode
+   use module_bigdft_errors
+   use module_bigdft_arrays
+   use module_bigdft_mpi
+   use wrapper_linalg
    implicit none
    !Arguments
    integer, intent(in) :: iproc,nproc,ixc

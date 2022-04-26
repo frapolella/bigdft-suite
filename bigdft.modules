@@ -150,7 +150,7 @@
   </autotools>
 
   <distutils id="PyYAML">
-    <branch repo="local" module="PyYAML-5.3.1.tar.gz" version="5.3.1" checkoutdir="PyYAML"/>
+    <branch repo="local" module="pyyaml-6.0.tar.gz" version="6.0" checkoutdir="PyYAML"/>
     <dependencies>
       <dep package="libyaml"/>
       <!--<dep package="cython"/>-->

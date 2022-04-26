@@ -8,7 +8,8 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 MODULE wfn_extrap
-use module_base
+use module_precisions
+use module_bigdft_arrays
 use module_types
 use yaml_output
 use bigdft_run
@@ -23,7 +24,7 @@ CONTAINS
 !> Rotate psi_in wavefunction by using the overlap (ovrlp) with the ref. basis 
 SUBROUTINE rotate_wavefunction(orbs,comms,lzd,nproc,iproc,nspin,norbTot,ndim_ovrlp, &
                                ovrlp,alpha,psi_in,psi_out)
-
+use wrapper_linalg
 integer :: nproc
 type(orbitals_data), intent(in) :: orbs
 type(local_zone_descriptors) :: lzd
@@ -148,6 +149,7 @@ call f_free(psi_out2)
 END SUBROUTINE rotate_wavefunction
 
 SUBROUTINE extrapolation_coeff(istep,wfn_history,cc)
+  use module_bigdft_errors
   integer :: istep, wfn_history
   real(wp), dimension(0:5), intent(out) :: cc
 
@@ -317,7 +319,9 @@ END SUBROUTINE myOverlap
 !NOTE: this routine is not used at the moment
 subroutine Overlap_PsiPsi(iproc,nproc,nspin,norbIn,orbs,comms,&
      psi,ndim_ovrlp,ovrlp,norbTot,block1,ispinIn)
-
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use wrapper_linalg
 !  use module_base
 !  use module_types
 !  implicit none
@@ -422,7 +426,9 @@ END SUBROUTINE Overlap_PsiPsi
 !ovrlp=<Phit|Psit> Note: phi and psi have to be transposed
 subroutine Overlap_PhiPsi(iproc,nproc,nspin,norbIn,orbs,comms,&
      phi,psi,ndim_ovrlp,ovrlp,norbTot,block1,ispinIn)
-
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use wrapper_linalg
 !  use module_base
 !  use module_types
 !  use communications_base, only: comms_cubic
@@ -552,7 +558,7 @@ END SUBROUTINE myOverlap2
 
 !> Normalize psi
 SUBROUTINE normalize_wavefunction(orbs,comms,lzd,nproc,iproc,psi)
-
+use wrapper_linalg
 integer :: nproc
 type(orbitals_data), intent(in) :: orbs
 type(local_zone_descriptors) :: lzd

@@ -11,13 +11,13 @@
 !> Define all static strings to store input variables
 module module_input_keys
   use dictionaries
-  use module_defs, only: gp
+  use module_precisions
   use f_refcnts
   use f_enums
   use public_keys
   use public_enums
   use multipole_base, only: external_potential_descriptors
-  use dynamic_memory
+  use module_bigdft_arrays
   use fragment_base
   use chess_base, only: chess_params
   implicit none
@@ -354,6 +354,7 @@ module module_input_keys
 
      ! Performance variables from input.perf
      logical :: debug      !< Debug option (used by memocc)
+     logical :: distProjApply !< Apply PSP on the fly
      integer :: ncache_fft !< Cache size for FFT
      !integer :: profiling_depth
      real(gp) :: projrad   !< Coarse radius of the projectors in units of the maxrad
@@ -550,7 +551,8 @@ contains
   !> Allocate and initialize the variables 'parameters', 'params' and 'parsed_parameters'/
   subroutine input_keys_init()
     !use yaml_output
-    use dynamic_memory
+    use module_bigdft_arrays
+    use module_bigdft_profiling
     use yaml_parse
     use f_bibliography
     !use f_precisions, only: f_integer
@@ -623,27 +625,25 @@ contains
   !! contained in the dictionary dict
   !! the dictionary should be completed to fill all the information
   subroutine inputs_from_dict(in, atoms, dict)
-    use module_defs, only: DistProjApply,pi_param
-    use module_base, only: bigdft_mpi
-    use yaml_output
+    use numerics, only: pi_param => pi
+    use module_bigdft_mpi
+    use module_bigdft_output
     use dictionaries
     use module_input_dicts
-    use dynamic_memory
-    use f_utils, only: f_zero
+    use module_bigdft_arrays
+    use module_bigdft_profiling
     use f_input_file, only: input_keys_get_profile
     use module_xc
     !  use input_old_text_format, only: dict_from_frag
     use module_atoms!, only: atoms_data,atoms_data_null,atomic_data_set_from_dict,&
     ! check_atoms_positions,psp_set_from_dict,astruct_set_from_dict
     use pseudopotentials, only: psp_set_from_dict,psp_dict_fill_all
-    use yaml_strings
     use ao_inguess, only: lmax_ao
     use m_ab6_symmetry, only: symmetry_get_n_sym
     use multipole_base, only: external_potential_descriptors, multipoles_from_dict, lmax
     use public_enums
     use fragment_base
     use f_utils, only: f_get_free_unit
-    use wrapper_MPI, only: fmpi_barrier
     use PStypes, only: SETUP_VARIABLES,VERBOSITY
     use vdwcorrection, only: vdwcorrection_warnings
     use at_domain, only: domain_geocode
@@ -848,10 +848,10 @@ contains
     if (in%gen_nkpt > 1 .and. (in%inputpsiid .hasattr. 'GAUSSIAN')) then
        call f_err_throw('Gaussian projection is not implemented with k-point support',err_name='BIGDFT_INPUT_VARIABLES_ERROR')
     end if
-    if (in%inputpsiid .hasattr. 'LINEAR') DistProjApply=.true.
+    if (in%inputpsiid .hasattr. 'LINEAR') in%distProjApply=.true.
     if(in%linear /= INPUT_IG_OFF .and. in%linear /= INPUT_IG_LIG) then
        !only on the fly calculation
-       DistProjApply=.true.
+       in%distProjApply=.true.
     end if
 
     !if other steps are supposed to be done leave the last_run to minus one
@@ -981,7 +981,7 @@ contains
   !> Check the directory of data (create if not present)
   subroutine check_for_data_writing_directory(iproc,in)
     use yaml_output
-    use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
     use f_utils, only: f_zero,f_mkdir
     use wrapper_MPI, only: fmpi_bcast
     use yaml_strings, only: f_strcpy
@@ -1038,12 +1038,13 @@ contains
 
   !> Fill all the input keys into dict
   subroutine input_keys_fill_all(dict,dict_minimal)
-    use dynamic_memory
-    use module_defs, only: gp, pi_param
+    use module_bigdft_arrays
+    use module_bigdft_profiling
+    use numerics, only: pi_param => pi
     use f_input_file
     use public_keys
     use yaml_strings, only: operator(.eqv.)
-    use yaml_output
+    use module_bigdft_errors
     use dictionaries
     use PStypes, only: PS_input_dict
     use chess_base, only: chess_input_dict
@@ -1164,10 +1165,10 @@ contains
   !! Should dump only the keys relative to the input variables and
   !! print out warnings for the ignored keys
   subroutine input_keys_dump(dict, userOnly)
-    use yaml_strings, only: f_strcpy
-    use yaml_output
+    use module_bigdft_output
     use f_input_file, only: input_file_dump
-    use dynamic_memory
+    use module_bigdft_arrays
+    use module_bigdft_profiling
     use public_keys, only: POSINP,ASTRUCT_PROPERTIES,ASTRUCT_POSITIONS
 
     implicit none
@@ -1633,13 +1634,12 @@ contains
 
   !> Set the dictionary from the input variables
   subroutine input_set_dict(in, level, val)
-    use module_defs, only: DistProjApply, gp
     use wrapper_linalg, only: GPUblas
     use public_enums
-    use dynamic_memory
+    use module_bigdft_arrays
     use yaml_output, only: yaml_warning
     use yaml_strings, only: operator(.eqv.),is_atoi
-    use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
     use psp_projectors_base, only: PROJECTION_1D_SEPARABLE, &
          & PROJECTION_RS_COLLOCATION, PROJECTION_MP_COLLOCATION
     implicit none
@@ -1920,7 +1920,7 @@ contains
        case (BLAS)
           GPUblas = val !!@TODO to relocate
        case (PSP_ONFLY)
-          DistProjApply = val
+          in%distProjApply = val
        case (MULTIPOLE_PRESERVING)
           in%multipole_preserving = val
        case (MP_ISF)
@@ -2493,7 +2493,7 @@ contains
   !> Creation of the log file (by default log.yaml)
   !! Free all dynamically allocated memory from the kpt input file.
   subroutine free_kpt_variables(in)
-    use dynamic_memory
+    use module_bigdft_arrays
     implicit none
     type(input_variables), intent(inout) :: in
     character(len=*), parameter :: subname='free_kpt_variables'
@@ -2511,7 +2511,7 @@ contains
 
   !>  Free all dynamically allocated memory from the geopt input file.
   subroutine free_geopt_variables(in)
-    use dynamic_memory
+    use module_bigdft_arrays
     implicit none
     type(input_variables), intent(inout) :: in
     character(len=*), parameter :: subname='free_geopt_variables'
@@ -2522,8 +2522,8 @@ contains
 
   !> Set default values for input variables
   subroutine default_input_variables(in)
-    use module_base
     use multipole_base, only: external_potential_descriptors_null
+    use f_precisions, only: UNINITIALIZED
     implicit none
 
     type(input_variables), intent(inout) :: in
@@ -2630,7 +2630,7 @@ contains
 
   !> Assign default values for GEOPT variables
   subroutine geopt_input_variables_default(in)
-    use module_defs, only: UNINITIALIZED
+    use f_precisions, only: UNINITIALIZED
     implicit none
     type(input_variables), intent(inout) :: in
 
@@ -2662,7 +2662,7 @@ contains
 
   !> Assign default values for MD variables
   subroutine md_input_variables_default(in)
-    use module_defs, only: UNINITIALIZED
+    use f_precisions, only: UNINITIALIZED
     implicit none
     type(input_variables), intent(inout) :: in
 
@@ -2703,7 +2703,7 @@ contains
 
   !>  Free all dynamically allocated memory from the input variable structure.
   subroutine free_input_variables(in)
-    use dynamic_memory, only: f_free_ptr
+    use module_bigdft_arrays, only: f_free_ptr
     use multipole_base, only: deallocate_external_potential_descriptors
     implicit none
     type(input_variables), intent(inout) :: in
@@ -2763,7 +2763,7 @@ contains
 
   subroutine allocate_extra_lin_arrays(lin,nspin,astruct)
     use module_atoms, only: atomic_structure
-    use dynamic_memory
+    use module_bigdft_arrays
     use yaml_strings, only: yaml_toa
     implicit none
     integer,intent(in) :: nspin
@@ -2808,6 +2808,7 @@ contains
 
 
   subroutine allocateBasicArraysInputLin(lin, ntypes)
+    use module_bigdft_profiling
     implicit none
 
     ! Calling arguments
@@ -2833,6 +2834,7 @@ contains
   end subroutine allocateBasicArraysInputLin
 
   subroutine deallocateBasicArraysInput(lin)
+    use module_bigdft_profiling
     implicit none
 
     ! Calling arguments
@@ -2863,7 +2865,9 @@ contains
     use module_atoms, only: atomic_structure
     use yaml_strings, only: operator(.eqv.)
     use yaml_output
-    use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
+    use module_bigdft_profiling
+    use module_bigdft_errors
     use at_domain, only: domain_geocode
     implicit none
     type(input_variables), intent(inout) :: in
@@ -2963,14 +2967,16 @@ contains
 
   !> Analyse the kpt input and calculates k points if needed
   subroutine kpt_input_analyse(iproc, in, dict, sym, geocode, alat)
-    use module_base
     use module_atoms, only: symmetry_data
     use abi_defs_basis
     use m_ab6_kpoints
-    use yaml_output
+    use module_bigdft_output
+    use module_bigdft_profiling
     use public_keys
     use f_utils
+    use dictionaries
     use at_domain, only: bc_periodic_dims,geocode_to_bc
+    use yaml_strings, only: operator(.eqv.)
     implicit none
     !Arguments
     integer, intent(in) :: iproc

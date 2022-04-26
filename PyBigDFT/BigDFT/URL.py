@@ -72,6 +72,7 @@ import subprocess
 import os
 
 from warnings import warn
+from datetime import datetime
 
 import logging
 from BigDFT.LogUtils import format_iterable
@@ -82,7 +83,7 @@ module_logger = logging.getLogger(__name__)
 
 
 def _userhost(user, host, sep='@'):
-    """skip"""
+    """!skip"""
     if user is None:
         return host
     else:
@@ -124,7 +125,8 @@ class URL:
                       'host': host,
                       'port': port}
 
-        self._validation = {}
+        self._permissions = {}
+        self._cmd_count = 0
 
         if rsync is None:
             rsync = 'auv'
@@ -297,49 +299,50 @@ class URL:
         return cls(user, endpoint, port, rsync)
 
     def userhost(self, sep='@'):
+        """Return a userhost string, allowing for user to be empty"""
         return _userhost(self.user, self.host, sep)
 
     @property
     def user(self):
-        """Returns the specified username"""
+        """Attribute for the 'user' connection parameter"""
         return self._conn['user']
 
     @user.setter
     def user(self, user: str):
-        """Sets the username attribute"""
         self._logger.debug(f'setting username to {user}')
         self._conn['user'] = user
 
     @property
     def host(self):
-        """Returns the specified hostname"""
+        """Attribute for the 'host' connection parameter"""
         return self._conn['host']
 
     @host.setter
     def host(self, host: str):
-        """Sets the hostname attribute"""
         self._logger.debug(f'setting hostname to {host}')
         self._conn['host'] = host
 
     @property
     def port(self):
-        """Returns the specified ssh tunnel port"""
+        """
+        Attribute for the 'port' connection parameter
+
+        Used to detect presence of an SSH tunnel
+        """
         return self._conn['port']
 
     @port.setter
     def port(self, port: int):
-        """Sets the port attribute"""
         self._logger.debug(f'setting port to {port}')
         self._conn['port'] = port
 
     @property
     def verbose(self):
-        """Returns the verbosity setting"""
+        """Attribute determining the verbosity of operations"""
         return self._verbose
 
     @verbose.setter
     def verbose(self, verbose: bool):
-        """Sets the verbosity"""
         self._logger.debug(f'setting verbosity to {verbose}')
         self._verbose = verbose is True
 
@@ -357,12 +360,17 @@ class URL:
 
     @property
     def rsync_flags(self):
-        """Returns the flags used during rsync process"""
+        """
+        Attribute determining the flags used for any rsync process
+
+        .. note::
+            These flags will be ignored if `rsync` is not available (`cp` is
+            used as a fallback in this case)
+        """
         return self._rsync_flags.flags
 
     @rsync_flags.setter
     def rsync_flags(self, flags: str):
-        """Sets the flags for an rsync process"""
         self._rsync_flags.flags = flags
 
     @property
@@ -381,15 +389,10 @@ class URL:
             dict:
                 permissions
         """
-        perms = ['local_permissions', 'remote_permissions']
-        self._logger.debug(f'searching for permissions in {perms}')
-        if not any([p in self._validation.keys() for p in perms]):
-            self._logger.warning(f'no permissions found in validation dict: '
-                                 f'{format_iterable(self._validation)}')
-            self.test_connection(verbose=False)
+        if len(self._permissions) == 0:
+            self.test_connection()
 
-        ret = {k: v for k, v in self._validation.items() if k in perms}
-        return ret
+        return self._permissions
 
     @property
     def ssh(self) -> str:
@@ -414,7 +417,8 @@ class URL:
             asynchronous: bool = False,
             local: bool = None,
             verbose: bool = None,
-            suppress_warn: bool = False) -> str:
+            suppress_warn: bool = False,
+            return_error: bool = False) -> str:
         """
         Execute a command
 
@@ -429,35 +433,38 @@ class URL:
                 verbosity override for this execution
             suppress_warn (bool, optional):
                 suppress warnings
+            return_error (bool, optional):
+                prefer returning a raised error over stdout
 
         Returns:
             str:
                 stdout if not async, None otherwise
         """
-        self._logger.debug(f'executing command {repr(cmd)} '
-                           f'with forced local verbosity {verbose} '
-                           f'in working directory {os.getcwd()}')
         if verbose is None:
             verbose = self.verbose
-            self._logger.debug(f'updating verbose to URL.verbose ({verbose})')
+
+        self._logger.info(f'sending command {repr(cmd)}')
+        self._logger.debug(f'async: {asynchronous}, '
+                           f'local: {local}, '
+                           f'verbose: {verbose}, '
+                           f'suppress warns: {suppress_warn}, '
+                           f'prefer error return: {return_error}')
 
         # ensure the command is being executed where we need
         # disable if local only, this will result in a "command", which doesn't
         # run
         if not self.local and local is not None:
-            if not local and 'rsync' not in cmd:
+            if not local and not cmd.startswith('rsync'):
                 self._logger.debug('forced remote connection and not rsync, '
                                    'generating and adding ssh')
-                cmd = f'{self.ssh} "{cmd}"'
+                cmd = f"{self.ssh} '{cmd}'"
 
-        elif not self.local and 'rsync' not in cmd:
+        elif not self.local and not cmd.startswith('rsync'):
             self._logger.debug('implicit remote connection and not rsync, '
                                'generating and adding ssh')
             cmd = f'{self.ssh} "{cmd}"'
         # TODO(lbeal) add protection against "rm -r *" commands
-        if verbose:
-            print('executing command: ' + repr(cmd))
-        self._logger.debug(f'sending command {repr(cmd)}')
+
         # {brace expansion} needs '/bin/bash' in some cases (seen with cp)
         # https://stackoverflow.com/a/22660171
         sub = subprocess.Popen(cmd,
@@ -467,6 +474,7 @@ class URL:
                                text=True,
                                executable='/bin/bash')
         self._logger.debug('done')
+        self._cmd_count += 1
         if not asynchronous:
             ret, err = sub.communicate()
             ret_log = format_iterable(ret.split('\n'))
@@ -475,7 +483,9 @@ class URL:
             if err is not None and err != '':
                 self._logger.warning(f'command: {repr(cmd)}')
                 self._logger.warning(f'returned error: {err}')
-                if not suppress_warn:
+                if return_error:
+                    return err
+                elif not suppress_warn:
                     warn(str(err), UserWarning)
             if verbose:
                 print('return: ' + ret)
@@ -540,10 +550,10 @@ class URL:
             target = origin
         # check if we're using 'cp' as a fallback (rsync not available)
         cp_fallback = False
-        if hasattr(self, '_validation'):
-            rsync = self._validation.get('rsync', 'rsync')
+        if hasattr(self, '_permissions'):
+            rsync = self._permissions.get('rsync', 'rsync')
             self._logger.debug(f'validation currently: '
-                               f'{format_iterable(self._validation)}')
+                               f'{format_iterable(self._permissions)}')
             if rsync == self._rsync_cp_fallback:
                 self._logger.warning('rsync not available, but cp_fallback is '
                                      'set. Replacing rsync calls with cp')
@@ -604,26 +614,21 @@ class URL:
         Warning: Duplicate of futile.Utils.ensure_dir
         """
         self._logger.debug(f'ensuring presence of dir {dir}')
-        if self.local or force_local:
-            self._logger.debug('running locally, use os module')
-            try:
-                os.mkdir(dir)
-                self._logger.debug(f'local creation of {dir} succeeded')
-            except FileExistsError:
-                self._logger.debug(f'ensure dir of {dir} (already exists)')
-                pass
+        if force_local:
+            self.cmd(f'mkdir -p {dir}', local=True)
         else:
-            self._logger.debug('running on remote, using cmd')
             self.cmd(f'mkdir -p {dir}')
 
     def test_connection(self,
                         verbose: bool = None) -> bool:
         """
-        Check the connection by testing that we can create directories
-        on local, remote and send/receive files
-
-        check file creation permissions for remote and local
-        then test that we can create files and rsync them
+        Run a connection test suite:
+        - Folder creation
+            - locally
+            - remotely
+        - rsync files
+            - push
+            - pull
 
         Arguments:
             verbose (bool):
@@ -633,7 +638,7 @@ class URL:
             bool:
                 True if test was successful
         """
-        self._validation = {}
+        start_cmd_count = self._cmd_count
         # override verbosity for these tests
         # (they can produce a lot of output)
         old_verbose = self.verbose
@@ -652,147 +657,164 @@ class URL:
         self._logger.debug(f'testing connection with verbosity '
                            f'{local_verbose}')
 
+        t_start = datetime.now()
         # test local folder creation
-        if local_verbose:
-            print('\n'+'#'*24)
-            print('checking local permissions')
         local_fld = self._file_create_validation(root='/',
                                                  local=True,
                                                  verbose=local_verbose)
-        self._logger.debug(f'folder returned from local: {local_fld}')
-        if local_fld == '':
-            self._logger.warning('system could not create local folder')
-            return False
+
         # test remote folder creation
-        if local_verbose:
-            print('#'*24)
-            print('checking remote permissions')
         remote_fld = self._file_create_validation(root='/',
                                                   local=False,
                                                   verbose=local_verbose)
-        self._logger.debug(f'folder returned from remote: {remote_fld}')
-        if remote_fld == '':
-            self._logger.warning('system could not create remote folder')
-            return False
 
-        # test rsync for the created folder
+        # test rsync
         self._logger.debug('testing rsync file sending')
-        success_l = self._file_transfer_validation(local_fld,
-                                                   remote_fld,
-                                                   True,
-                                                   local_verbose)
+        success_l = self._file_transfer_validation(push=True,
+                                                   local_verbose=local_verbose)
 
         self._logger.debug('testing rsync file receiving')
-        success_r = self._file_transfer_validation(local_fld,
-                                                   remote_fld,
-                                                   False,
-                                                   local_verbose)
+        success_r = self._file_transfer_validation(push=False,
+                                                   local_verbose=local_verbose)
 
-        if local_verbose:
-            print('\n' + '#'*24)
-            print('cleaning up...')
-            print(f'\tremoving folders: '
-                  f'\n\tremote: {remote_fld}, '
-                  f'\n\tlocal: {local_fld}')
-        self._logger.debug('cleaning up: removing folders:')
-        self._logger.debug(f'\tremote: {remote_fld}')
-        self._logger.debug(f'\tlocal: {local_fld}')
-        self.cmd(f'rm -r {remote_fld}')
-        self.cmd(f'rm -r {local_fld}', local=True)
+        t_end = datetime.now()
+        dt = (t_end - t_start).total_seconds()
 
         self._logger.debug('setting verbose back to old value')
         self.verbose = old_verbose
 
         self._logger.info('connection test completed, validation is now: '
-                          f'{format_iterable(self._validation)}')
+                          f'{format_iterable(self._permissions)}')
 
-        if success_l and success_r:
+        deltacmd = self._cmd_count - start_cmd_count
+        t_avg = dt/deltacmd
+        msg = f'used {deltacmd} cmd calls for this test, ' \
+              f'taking {dt:.2f} seconds (averaging {t_avg:.2f}s per call)'
+        if local_verbose:
+            print(msg)
+        self._logger.info(msg)
+
+        self._permissions['latency'] = t_avg
+
+        if all((local_fld, remote_fld, success_l, success_r)):
             return True
         return False
 
-    def _file_create_validation(self, root, local, verbose):
+    def _create_unique_folder(self, name, local, verbose):
+        """
+        given an prospective absolute path, ensure the final leaf folder is
+        unique
+
+        Arguments:
+            name (str):
+                absolute path to intended folder
+            local (bool):
+                perform locally or not
+            verbose (bool):
+                verbosity for this test
+        """
+        self._logger.info(f'ensuring a unique name for {name}')
+        root, base = os.path.split(name)
+        self._logger.debug(f'running with root path {root}')
+        # directory access
+        prior = self.ls(root, local=local)
+
+        uniq = base
+
+        i = 0
+        timeout = 10
+        while uniq in prior:
+            if i > timeout:
+                raise ValueError('could not create folder, '
+                                 f'try cleaning out {root}')
+            i += 1
+            self._logger.warning(f"can't create test folder {uniq}: "
+                                 "already exists")
+            if verbose:
+                print(f'{uniq} already exists ({i}/{timeout})')
+            uniq = f'{base}_{i}'
+
+        return os.path.join(root, uniq)
+
+    def _file_create_validation(self, root, local, verbose, repeat=False):
         if not local and self.local:
             self._logger.warning('system is local only, forcing local for '
                                  'remote connection test file creation')
             # can't test remote permissions if there's no remote
             local = True
-        # permission that we're updating
-        permission = 'local_permissions' if local else 'remote_permissions'
-        # directory access
-        prior = self.ls(root, local=local)
+        if verbose and not repeat:
+            border = '#'*8
+            runtype = 'local' if local else 'remote'
+            print(f'\n{border} {runtype} permissions {border}')
         # generate a folder name that doesn't already exist
-        test_folder = 'URL_connection_test'
-        i = 0
-        timeout = 10
-        while test_folder in prior:
-            if i > timeout:
-                raise ValueError('could not create folder, '
-                                 f'try cleaning out {root}')
-            i += 1
-            self._logger.warning(f"can't create test folder {test_folder}: "
-                                 "already exists")
-            if verbose:
-                print(f'{test_folder} already exists ({i}/{timeout})')
-            test_folder = 'URL_connection_test_' + str(i)
-        abspath_folder = os.path.join(root, test_folder)
-        if verbose:
-            print(f'creating test folder {abspath_folder}')
-        self._logger.debug(f'test creating test folder {abspath_folder}')
+        test_folder = os.path.join(root, 'URL_connection_test')
 
-        # if we're not running in root, need folder break
-        # this / will mess with checks, however, so need a new variable
-        self.cmd(f'mkdir -p {abspath_folder}', local=local,
-                 suppress_warn=True)
+        test_folder = self._create_unique_folder(test_folder,
+                                                 local=local,
+                                                 verbose=verbose)
 
         if verbose:
-            print(f'looking for {test_folder} in {root}')
-        self._logger.debug(f'checking for folder presence in {root}')
-        folder_created = test_folder in self.ls(root, local=local)
+            print(f'creating test folder {test_folder}')
+        self._logger.debug(f'test creating test folder {test_folder}')
 
-        # if folder not created in root, can we redirect to user folders?
-        if not folder_created:
+        ret = self.cmd(f'mkdir -p {test_folder}',
+                       local=local,
+                       suppress_warn=True,
+                       return_error=True)
+
+        if 'cannot create directory' in ret:
             if root == '/':
+                # try again in user folder
+                newroot = self.cmd('echo $HOME', local=local).rstrip('\n')
                 if verbose:
-                    print('\tpermission denied, trying again in user folders')
-                self._logger.debug("permission denied but we're in root, "
-                                   "so move to home directory and try again")
-                if local:
-                    homedir = os.environ['HOME']
-                else:
-                    homedir = self.cmd('echo $HOME').rstrip('\n')
-                return self._file_create_validation(f'{homedir}',
+                    print(f'\tpermission denied, trying again in {newroot}')
+                self._logger.info(f'trying again with root {newroot}')
+                return self._file_create_validation(root=newroot,
                                                     local=local,
-                                                    verbose=verbose)
-            else:
-                if self.verbose:
-                    print('\tfailure, returning empty string')
-                self._logger.warning('folder permission denied when testing '
-                                     f'{permission}')
-                self._validation[permission] = ''
-                return ''
-        if self.verbose:
-            print(f'success! (local: {local}) returning {abspath_folder}')
-        self._logger.debug(f'successful test for {permission}')
-        self._validation[permission] = 'root' if root == '/' else 'user'
-        return f'{abspath_folder}'
+                                                    verbose=verbose,
+                                                    repeat=True)
+            return False
+        if verbose:
+            print('\tsuccess, cleaning up')
+
+        self._logger.info(f'test successful, removing folder {test_folder}')
+        self.cmd(f'rm -r {test_folder}', local=local)
+
+        perm = 'local_root' if local else 'remote_root'
+
+        self._permissions[perm] = root
+
+        return True
 
     def _file_transfer_validation(self,
-                                  local_fld,
-                                  remote_fld,
                                   push,
                                   local_verbose):
 
+        lroot = self.permissions['local_root']
+        rroot = self.permissions.get('remote_root',
+                                     self.permissions['local_root'])
+
+        local_fld = os.path.join(lroot,
+                                 'rsync_test_local')
+        remote_fld = os.path.join(rroot,
+                                  'rsync_test_remote')
+
         self._logger.debug(f'file transfer validation with local {local_fld}, '
-                           f'remote {remote_fld}. push = {push}')
+                           f'remote {remote_fld}, push = {push}')
+
+        self.ensure_dir(local_fld, force_local=True)
+        self.ensure_dir(remote_fld, force_local=False)
 
         dirn = 'push' if push else 'pull'
         if local_verbose:
-            print('\n' + '#'*24)
-            print(f'checking that we can {dirn} files')
+            border = '#'*8
+            print(f'\n{border} file {dirn} test {border}')
 
         test_file = f'testfile_{dirn}'
         start_fld = local_fld if push else remote_fld
         dest_fld = remote_fld if push else local_fld
+        if local_verbose:
+            print(f'test {dirn} {test_file} from {start_fld} to {local_fld}')
 
         self._logger.debug(f'{test_file} from {start_fld} to {dest_fld}')
 
@@ -805,8 +827,14 @@ class URL:
             # repeated tests will use the fallback if enabled. So make sure
             # it does not get set back to rsync here if that is the case
             # use a get on the validation dict, defaulting back to 'rsync'
-            self._validation['rsync'] = self._validation.get('rsync', 'rsync')
+            self._permissions['rsync'] = self._permissions.get('rsync',
+                                                               'rsync')
+            if local_verbose:
+                print('\tsuccess, cleaning up')
+
         elif self.local:
+            if local_verbose:
+                print('\trysnc failed but we are running locally, testing cp')
             # if we're local only, can use 'cp' as a fallback
             self._logger.warning('rysnc test failed, testing cp as a fallback')
             self.cmd(f'cp {start_fld}/{test_file} {dest_fld}', local=True)
@@ -814,14 +842,22 @@ class URL:
             success = test_file in self.ls(f'{dest_fld}', local=True)
 
             if success:
+                if local_verbose:
+                    print('\tsuccess with cp, cleaning up'
+                          '\n\tit should be investigated why rsync is not '
+                          'working')
                 self._logger.warning('cp succeeded. Using for now (THIS '
                                      'SHOULD BE TREATED AS AN ISSUE)')
-                self._validation['rsync'] = self._rsync_cp_fallback
+                self._permissions['rsync'] = self._rsync_cp_fallback
             else:
+                print('\tfailure, attempting to clean up')
                 self._logger.warning('cp also failed, check permissions and '
                                      'commands passed')
         if not success:
-            self._validation['rsync'] = self._rsync_not_available_msg
+            self._permissions['rsync'] = self._rsync_not_available_msg
+
+        self.cmd(f'rm -r {local_fld}', local=True)
+        self.cmd(f'rm -r {remote_fld}', local=False)
 
         return success
 
@@ -1022,17 +1058,16 @@ class Flags:
 
     @property
     def prefix(self):
-        """Returns the - prefix used for these flags"""
+        """
+        Attribute determining the - prefix used for these flags
+
+        For example, a flag with a prefix of `-` will be added as `-flag`
+        Change the prefix to `--` to be passed as `--flag`, and so on
+        """
         return self._prefix
 
     @prefix.setter
     def prefix(self, prefix):
-        """Sets the new - prefix level
-
-        Arguments:
-            prefix (str):
-                new prefix to precede flags with
-        """
         self._prefix = prefix
 
 

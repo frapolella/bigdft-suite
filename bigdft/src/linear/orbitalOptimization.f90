@@ -10,8 +10,11 @@
 
 subroutine optimizeDIIS(iproc, nproc, npsidim, orbs, nspin, lzd, hphi, phi, ldiis, one_diis_mat)
 
-  use module_base
+  use module_bigdft_profiling
+  use module_bigdft_mpi
+  use module_bigdft_errors
   use module_types
+  use module_bigdft_arrays
   implicit none
 
   ! Calling arguments
@@ -313,7 +316,7 @@ end subroutine optimizeDIIS
 
 
 subroutine initializeDIIS(isx, lzd, orbs, ldiis)
-use module_base
+use module_bigdft_arrays
 use module_types
 implicit none
 
@@ -358,7 +361,7 @@ end subroutine initializeDIIS
 
 
 subroutine deallocateDIIS(ldiis)
-use module_base
+use module_bigdft_arrays
 use module_types
 implicit none
 

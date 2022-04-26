@@ -83,11 +83,12 @@
 
 !> Calculates the charge density by summing the square of all orbitals
 subroutine sumrho(dpbox,orbs,Lzd,GPU,symObj,rhodsc,xc,psi,rho_p,mapping)
-   use module_base
+   use module_precisions
    use module_dpbox, only: denspot_distribution
    use module_types
    use module_xc
-   use yaml_output
+   use module_bigdft_output
+   use module_bigdft_arrays
    implicit none
    !Arguments
    type(denspot_distribution), intent(in) :: dpbox
@@ -180,10 +181,12 @@ subroutine sumrho(dpbox,orbs,Lzd,GPU,symObj,rhodsc,xc,psi,rho_p,mapping)
 
 !> Starting point for the communication routine of the density
 subroutine communicate_density(dpbox,rhodsc,rho_p,rho,keep_rhop)
-  use module_base
+  use module_precisions
+  use module_bigdft_mpi
   use module_dpbox, only: denspot_distribution
   use module_types
-  use yaml_output
+  use module_bigdft_output
+  use module_bigdft_arrays
   implicit none
   logical, intent(in) :: keep_rhop !< preserves the total density in the rho_p array
   type(denspot_distribution), intent(in) :: dpbox
@@ -375,12 +378,13 @@ end subroutine communicate_density
 !! This routine should be treated as a building-block for the linear scaling code
 subroutine local_partial_density(nproc,rsflag,nscatterarr,&
       &   nrhotot,lr,nspin,orbs,psi,rho_p)
-   use module_base
+   use module_precisions
    use module_types
    use module_interfaces, only: partial_density_free
    use locreg_operations
    use locregs
    use at_domain, only: domain_geocode
+   use module_bigdft_arrays
    implicit none
    logical, intent(in) :: rsflag
    integer, intent(in) :: nproc,nrhotot
@@ -469,9 +473,9 @@ END SUBROUTINE local_partial_density
 
 subroutine partial_density(rsflag,nproc,n1i,n2i,n3i,npsir,nspinn,nrhotot,&
       &   hfac,nscatterarr,spinsgn,psir,rho_p)
-   use module_base
+   use module_precisions
    use module_types
-   use yaml_output
+   use module_bigdft_output
    implicit none
    logical, intent(in) :: rsflag
    integer, intent(in) :: nproc,n1i,n2i,n3i,nrhotot,nspinn,npsir
@@ -577,9 +581,9 @@ END SUBROUTINE partial_density
 subroutine partial_density_free(rsflag,nproc,n1i,n2i,n3i,npsir,nspinn,nrhotot,&
       &   hfac,nscatterarr,spinsgn,psir,rho_p,&
       &   ibyyzz_r) 
-   use module_base
+   use module_precisions
    use module_types
-   use yaml_output
+   use module_bigdft_output
    implicit none
    logical, intent(in) :: rsflag
    integer, intent(in) :: nproc,n1i,n2i,n3i,nrhotot,nspinn,npsir
@@ -695,12 +699,13 @@ END SUBROUTINE partial_density_free
 !> Symmetrise the density using the symmetry operation
 subroutine symmetrise_density(iproc,nproc,mesh,n1i,n2i,n3i,nspin,rho,& !n(c) nscatterarr (arg:6)
      sym)
-  use module_base!, only: gp,dp,wp,ndebug,memocc
+  use module_precisions
   use module_types
   use m_ab6_symmetry
   use yaml_output, only: yaml_warning
   use box, only: cell
   use at_domain, only: domain_geocode
+  use module_bigdft_arrays
   implicit none
   !Arguments
   integer, intent(in) :: iproc,nproc,nspin, n1i, n2i, n3i
@@ -928,8 +933,8 @@ END SUBROUTINE symmetrise_density
 
 !> Compress the electronic density
 subroutine compress_rho(rho_p,ndimgrid,nspin,rhodsc,sprho_comp,dprho_comp)
-  use module_defs
-  use f_precisions
+  use module_precisions
+  use f_precisions, only: f_simple, f_simplify
   use module_types
    implicit none
    type(rho_descriptors),intent(in) :: rhodsc
@@ -966,7 +971,7 @@ END SUBROUTINE compress_rho
 
 !> Restore the necessary rho planes for using in GGA
 subroutine uncompress_rho(sprho_comp,dprho_comp,ndims,nspin,rhodsc,rho_uncomp,i3s,n3d)
-   use module_base
+   use module_precisions
    use module_types
    implicit none
    integer,intent(in) :: nspin,i3s,n3d
@@ -1023,9 +1028,10 @@ END SUBROUTINE uncompress_rho
 
 subroutine rho_segkey(iproc,at,rxyz,crmult,frmult,&
       &   n1i,n2i,n3i,hxh,hyh,hzh,nspin,rhodsc,iprint)
-   use module_base
+   use module_precisions
    use module_types
-  use at_domain, only: domain_geocode
+   use at_domain, only: domain_geocode
+   use module_bigdft_arrays
    implicit none
    integer,intent(in) :: n1i,n2i,n3i,iproc,nspin
    type(atoms_data), intent(in) :: at
@@ -1390,7 +1396,7 @@ END SUBROUTINE gridcorrection
 
 subroutine get_boxbound(at,rxyz,crmult,frmult,hxh,hyh,hzh,spadd,dpmult,&
       &   n1i,n2i,n3i,corx,cory,corz,i1min,i1max,i2min,i2max,i3min,i3max)
-   use module_base
+   use module_precisions
    use module_types
    implicit none
    real(gp),intent(in) :: dpmult,spadd
@@ -1463,7 +1469,7 @@ subroutine get_atbound(iat,at,rxyz,crmult,frmult,hxh,hyh,hzh,&
       &   spadd,dpmult,n1i,n2i,n3i,corx,cory,corz,&
       &   i1cmin,i1cmax,i2cmin,i2cmax,i3cmin,i3cmax,&
       &   i1fmin,i1fmax,i2fmin,i2fmax,i3fmin,i3fmax)
-   use module_base
+   use module_precisions
    use module_types
    implicit none
    real(gp),intent(in) :: dpmult,spadd

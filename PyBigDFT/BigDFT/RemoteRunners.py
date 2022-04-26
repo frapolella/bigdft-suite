@@ -366,13 +366,12 @@ class RemoteDataset(Dataset):
         self._logger.debug(f'creating database at {database_file}')
 
         self.database = RunsDatabase(database_file)
-        self._logger.debug('looking for protocol in args')
-        self.protocol = kwargs.get('protocol', None)
-        self._logger.debug(f'{self.protocol}')
 
-        self._logger.debug('looking for verbose in args')
+        self.protocol = kwargs.get('protocol', None)
+        self._logger.debug(f'protocol {self.protocol} taken from kwargs')
+
         self.verbose = kwargs.get('verbose', True)
-        self._logger.debug(f'{self.verbose}')
+        self._logger.debug(f'verbose {self.verbose} taken from kwargs')
 
         self.url = _ensure_url(kwargs.get('url', None), self.verbose)
         self.set_postprocessing_function(submit_remote_script)
@@ -423,6 +422,20 @@ class RemoteDataset(Dataset):
         # the arguments have to be substituted before the run call
         if remote_runner is not None:
             self._logger.debug('pre-specified runner given in args')
+            # need to overwrite any runner arguments given to the dataset
+            # however if the protocol is mismatched, the runner will already
+            # be incorrectly created, so raise a ValueError
+            dataset_protocol = self.get_global_option('protocol')
+
+            if dataset_protocol != remote_runner.get_global_option('protocol'):
+                raise ValueError('Protocol mismatch between runner and '
+                                 f'dataset! For a {dataset_protocol} run, '
+                                 f'pass protocol="{dataset_protocol}" to the '
+                                 'runner creation, not the RemoteDataset')
+
+            dataset_global_options = self.global_options()
+
+            remote_runner.update_global_options(**dataset_global_options)
             remote_script = remote_runner
             remote_script.name = name
         else:
@@ -654,6 +667,10 @@ class RemoteDataset(Dataset):
 
 
 def submit_remote_script(dataset):
+    """
+    Retreive and submit dataset script, allowing for distributed jobs on the
+    remote host.
+    """
     _logger = logging.getLogger(__name__ + '.submit_remote_script')
     if len(dataset.selection) == 0:
         return dataset.results

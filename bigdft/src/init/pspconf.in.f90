@@ -10,7 +10,7 @@
 !> Routine containing the data for the builtin pseudopotentials
 !! The file pspconf.f90 is generated from the file pspconf.in.f90.
 subroutine psp_from_data(symbol, nzatom, nelpsp, npspcode, ixc, psppar, exists)
-  use module_base
+  use module_precisions
   use module_xc
   implicit none
   

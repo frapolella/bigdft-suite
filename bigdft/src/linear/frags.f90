@@ -2,7 +2,7 @@
 subroutine fragment_coeffs_to_kernel(iproc,input,input_frag_charge,ref_frags,tmb,ksorbs,overlap_calculated,&
   nstates_max,cdft,restart_mode,rmax)
   use yaml_output
-  use module_base
+  use module_precisions
   use module_types
   use get_kernel, only: reorthonormalize_coeff
   use module_fragments
@@ -14,6 +14,9 @@ subroutine fragment_coeffs_to_kernel(iproc,input,input_frag_charge,ref_frags,tmb
   use transposed_operations, only: calculate_overlap_transposed
   use module_interfaces, only: write_eigenvalues_data
   use public_enums
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
   type(DFT_wavefunction), intent(inout) :: tmb
   type(input_variables), intent(in) :: input
@@ -224,6 +227,7 @@ contains
   !still assuming neutral/correct charge distribution given
   !might delete this option eventually, as now doing via kernel - unless can think of a way to make this work in direct min case?
   subroutine set_coeffs_to_tmbs()
+    use module_bigdft_arrays
     implicit none
 
     !real(kind=dp) :: sumo, sumof
@@ -418,6 +422,7 @@ contains
 
   ! STILL TO BE FIXED FOR SPIN - half way there...
   subroutine fill_occupied_coeffs()
+    use module_bigdft_arrays
     implicit none
 
     integer :: ispin
@@ -706,6 +711,7 @@ contains
   subroutine reorder_and_print_coeffs()
     use module_interfaces, only: write_eigenvalues_data
     use get_kernel, only: order_coeffs_by_energy
+    use module_bigdft_arrays
     implicit none
 
     !!print*,'nstates_max:',nstates_max,ksorbs%norb,tmb%orbs%norb
@@ -808,7 +814,7 @@ end subroutine fragment_coeffs_to_kernel
 subroutine fragment_kernels_to_kernel(iproc,nproc,input,input_frag_charge,ref_frags,tmb,ksorbs,&
   overlap_calculated,cdft,diagonal_kernel,max_nbasis_env,frag_env_mapping,rmax)
   use yaml_output
-  use module_base
+  use module_precisions
   use module_types
   use module_fragments
   use communications_base, only: TRANSPOSE_FULL
@@ -817,6 +823,9 @@ subroutine fragment_kernels_to_kernel(iproc,nproc,input,input_frag_charge,ref_fr
   use sparsematrix, only: uncompress_matrix, gather_matrix_from_taskgroups_inplace, &
                           uncompress_matrix2, compress_matrix
   use transposed_operations, only: calculate_overlap_transposed
+  use module_bigdft_profiling
+  use module_bigdft_mpi
+  use module_bigdft_arrays
   implicit none
   type(DFT_wavefunction), intent(inout) :: tmb
   type(input_variables), intent(in) :: input
@@ -1102,6 +1111,7 @@ contains
   end subroutine fill_kernel_from_frag_env
 
   subroutine fill_kernel_from_fragments()
+    use module_bigdft_arrays
     implicit none
 
     integer :: ispin

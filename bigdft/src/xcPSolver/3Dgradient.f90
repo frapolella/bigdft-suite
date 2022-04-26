@@ -24,7 +24,7 @@
 subroutine wb_correction(geocode,n1,n2,n3,n3grad,wbl,wbr,f_i,hx,hy,hz,nspden,&
      wb_vxc)
   use Poisson_Solver, only: dp
-  use module_base, only: f_err_throw
+  use module_bigdft_errors
   use at_domain, only: bc_periodic_dims,geocode_to_bc
  implicit none
  !Arguments
@@ -569,12 +569,11 @@ END SUBROUTINE wb_correction
 !!           The rest of the array is defined for later use in the wb postprocessing routine.
 subroutine calc_gradient(geocode,n1,n2,n3,n3grad,deltaleft,deltaright,rhoinp,nspden,hx,hy,hz,&
      gradient,rhocore)
-  use module_defs, only: wp
-  use Poisson_Solver, only: dp
+  use module_precisions
   use memory_profiling
   use wrapper_linalg
-  use dynamic_memory
-  use module_base, only: f_err_throw
+  use module_bigdft_arrays
+  use module_bigdft_errors
   use at_domain, only: bc_periodic_dims,geocode_to_bc
  implicit none
  !Arguments

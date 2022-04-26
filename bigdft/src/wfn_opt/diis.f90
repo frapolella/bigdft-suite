@@ -383,10 +383,15 @@
 !> Mix the electronic density or the potential using DIIS
 subroutine mix_rhopot(iproc,nproc,npoints,alphamix,mix,rhopot,istep,&
      & n1,n2,n3,ucvol,rpnrm,nscatterarr)
-  use module_base
+  use module_precisions
+  use module_bigdft_profiling
+  use module_bigdft_mpi
+  use module_bigdft_errors
   use module_types
   use abi_defs_basis, only: AB7_NO_ERROR
   use module_mixing
+  use module_bigdft_arrays
+  use wrapper_linalg
   implicit none
   integer, intent(in) :: npoints, istep, n1, n2, n3, nproc, iproc
   real(gp), intent(in) :: alphamix, ucvol
@@ -463,11 +468,13 @@ END SUBROUTINE mix_rhopot
 
 !> Do simply the DIIS or SD scheme for orbitals (psi) depending only on diis%idsx > 0
 subroutine psimix(iproc,nproc,ndim_psi,orbs,comms,diis,hpsit,psit)
-  use module_base
+  use module_precisions
   use module_types
-  use yaml_output
+  use module_bigdft_output
   use diis_sd_optimization
   use communications_base, only: comms_cubic
+  use f_precisions
+  use wrapper_linalg
   implicit none
   integer, intent(in) :: iproc,nproc,ndim_psi
   type(orbitals_data), intent(in) :: orbs
@@ -572,10 +579,14 @@ END SUBROUTINE psimix
 !! using the previous iteration points psidst and the associated error
 !! vectors (preconditioned gradients) hpsidst
 subroutine diisstp(iproc,nproc,orbs,comms,diis)
-  use module_base
+  use module_precisions
   use module_types
   use diis_sd_optimization
   use communications_base, only: comms_cubic
+  use module_bigdft_arrays
+  use f_precisions
+  use wrapper_linalg
+  use module_bigdft_mpi
   implicit none
 ! Arguments
   integer, intent(in) :: nproc,iproc

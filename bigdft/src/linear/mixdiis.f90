@@ -10,7 +10,9 @@
 
 subroutine mixPotential(iproc, nproc, n3d, n3p, Glr, input, alphaMix, rhopotOld, ioffset, rhopot, pnrm)
 
-  use module_base
+  use module_precisions
+  use module_bigdft_profiling
+  use module_bigdft_mpi
   use module_types
   use locregs
   implicit none
@@ -61,10 +63,10 @@ end subroutine mixPotential
 
 subroutine mix_main(iproc, nproc, mix_mode, mixHist, input, glr, alpha_mix, &
            denspot, mixdiis, rhopotold, pnrm)
-  use module_base
   use module_types
   use public_enums
   use locregs
+  use module_bigdft_arrays
   implicit none
   
   ! Calling arguments
@@ -110,10 +112,11 @@ end subroutine mix_main
 
 subroutine mixrhopotDIIS(iproc, nproc, n3d, n3p, glr, input, rhopot, rhopotold, mixdiis, alphaMix, ioffset, mixMeth, pnrm, xc)
 
-  use module_base
   use module_types
   use module_xc
   use locregs
+  use module_bigdft_mpi
+  use module_bigdft_arrays
   implicit none
 
   ! Calling arguments
@@ -289,8 +292,9 @@ end subroutine mixrhopotDIIS
 
 
 subroutine initializeMixrhopotDIIS(isx, ndim, mixdiis)
-use module_base
+use module_bigdft_profiling
 use module_types
+use module_bigdft_arrays
 implicit none
 
 ! Calling arguments
@@ -317,8 +321,9 @@ end subroutine initializeMixrhopotDIIS
 
 
 subroutine deallocateMixrhopotDIIS(mixdiis)
-use module_base
+use module_bigdft_profiling
 use module_types
+use module_bigdft_arrays
 implicit none
 
 ! Calling arguments

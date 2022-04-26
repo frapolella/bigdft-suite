@@ -49,7 +49,7 @@ contains
 
   subroutine sirius_ground_state(sirius_rst, energy, forces, infocode)
     use dictionaries, only: f_err_throw
-    use module_defs
+    use module_precisions
     type(SIRIUS_restart_objects), intent(inout) :: sirius_rst
     real(gp), intent(out) :: energy
     real(gp), dimension(:,:), intent(out) :: forces

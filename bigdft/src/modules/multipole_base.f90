@@ -8,7 +8,8 @@
 !!    For the list of contributors, see ~/AUTHORS 
 
 module multipole_base
-  use module_base
+  use module_precisions
+  use dictionaries
   implicit none
 
   private
@@ -81,6 +82,7 @@ module multipole_base
 
 
     subroutine deallocate_multipole(mp)
+      use module_bigdft_arrays
       implicit none
       type(multipole),intent(inout) :: mp
       call f_free_ptr(mp%q)
@@ -110,9 +112,10 @@ module multipole_base
     end subroutine deallocate_external_potential_descriptors
 
     subroutine multipoles_from_dict(dict, ep)
-      use yaml_output
+      use module_bigdft_errors
       use numerics, only: Bohr_Ang
       use f_precisions, only: db => f_double
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments

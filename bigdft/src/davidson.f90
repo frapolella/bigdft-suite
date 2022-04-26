@@ -12,7 +12,7 @@
 !!  for a given hamiltonian
 subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
      pkernel,dpcom,xc,GPU,KSwfn,VTwfn)
-   use module_base
+   use module_precisions
    use module_dpbox, only: denspot_distribution
    use module_types
    use module_interfaces, only: FullHamiltonianApplication, free_full_potential, &
@@ -23,6 +23,11 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    use communications, only: transpose_v, untranspose_v
    use rhopotential, only: full_local_potential
    use diis_sd_optimization
+   use module_bigdft_mpi
+   use module_bigdft_output
+   use module_bigdft_arrays
+   use module_bigdft_profiling
+   use f_precisions, only: UNINITIALIZED
    implicit none
    !Arguments
    integer, intent(in) :: iproc,nproc,nvirt
@@ -400,7 +405,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
 subroutine davidson(iproc,nproc,in,at,&
      & orbs,orbsv,nvirt,Lzd,comms,commsv,&
      & rxyz,rhopot,nlpsp,pkernel,psi,v,dpcom,xc,GPU)
-   use module_base
+   use module_precisions
    use module_dpbox, only: denspot_distribution
    use module_types
    use module_interfaces, only: FullHamiltonianApplication, free_full_potential, &
@@ -411,6 +416,11 @@ subroutine davidson(iproc,nproc,in,at,&
    use communications, only: transpose_v, untranspose_v
    use rhopotential, only: full_local_potential
    use locreg_operations, only: confpot_data
+   use module_bigdft_mpi
+   use module_bigdft_arrays
+   use wrapper_linalg
+   use module_bigdft_output
+   use f_precisions, only: UNINITIALIZED
    implicit none
    !Arguments
    integer, intent(in) :: iproc,nproc
@@ -1284,7 +1294,8 @@ END SUBROUTINE davidson
 
 !>   Generate upper triangular matrix in the subspace of Davidson algorithm
 subroutine Davidson_subspace_hamovr(norb,nspinor,ncplx,nvctrp,hamovr,v,g,hv,hg)
-   use module_base
+   use module_precisions
+   use wrapper_linalg
    implicit none
    integer, intent(in) :: norb,nvctrp,nspinor,ncplx
    real(wp), dimension(nspinor*nvctrp*norb), intent(in) :: v,g,hv,hg
@@ -1402,7 +1413,8 @@ END SUBROUTINE Davidson_subspace_hamovr
 
 
 subroutine update_psivirt(norb,nspinor,ncplx,nvctrp,hamovr,v,g,work)
-   use module_base
+   use module_precisions
+   use wrapper_linalg
    implicit none
    integer, intent(in) :: norb,nvctrp,nspinor,ncplx
    real(wp), dimension(nspinor*nvctrp*norb), intent(in) :: g
@@ -1453,7 +1465,7 @@ END SUBROUTINE update_psivirt
 
 
 subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nspin,psivirt,npsidim)
-   use module_base
+   use module_precisions
    use module_types
    use module_interfaces, only: gaussian_pswf_basis,filename_of_iorb,open_filename_of_iorb
    use gaussians, only: gaussian_basis, deallocate_gwf, gaussian_overlap
@@ -1463,6 +1475,9 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    use box
    use bounds
    use yaml_output !debug
+   use module_bigdft_mpi
+   use module_bigdft_arrays
+   use f_utils
    implicit none
    character(len=*), intent(in) :: filerad
    integer, intent(in) :: iproc,nproc,nspin,npsidim
@@ -1778,7 +1793,7 @@ END SUBROUTINE psivirt_from_gaussians
 
 !>add small pseudo random noise to the initial function
 subroutine randomize(ncplx,jorb,ntot,lr,psi)
-  use module_defs, only: wp
+  use module_precisions
   use numerics, only: twopi
   use locregs, only: locreg_descriptors
   implicit none
@@ -1818,9 +1833,9 @@ end subroutine randomize
 !> Write eigenvalues and related quantities
 !! @todo: must add the writing directory to the files
 subroutine write_eigen_objects(iproc,occorbs,nspin,nvirt,nplot,hx,hy,hz,at,rxyz,lr,orbs,orbsv,psi,psivirt)!,output_wf_format)
-   use module_base
+   use module_precisions
    use module_types
-   use yaml_output
+   use module_bigdft_output
    use locregs
    implicit none
    logical, intent(in) :: occorbs
@@ -1983,7 +1998,7 @@ END SUBROUTINE write_eigen_objects
 !Occupied orbitals are only plotted when nplot>nvirt,
 !otherwise a comment is given in the out file.
 subroutine dump_eigenfunctions(dir_output,nplot,at,hgrids,lr,orbs,orbsv,rxyz,psi,psivirt)
-  use module_base, only: gp,wp
+  use module_precisions
   use locregs, only: locreg_descriptors
   use module_types, only: atoms_data,orbitals_data
   use module_interfaces, only: plot_wf
@@ -2043,9 +2058,10 @@ end subroutine dump_eigenfunctions
 
 !> Calculate the gap and fill the value in the orbs structure
 subroutine calculate_HOMO_LUMO_gap(iproc,orbs,orbsv)
-   use module_base
+   use module_precisions
    use module_types
    use yaml_output
+   use f_precisions, only: UNINITIALIZED
    implicit none
    integer, intent(in) :: iproc
    type(orbitals_data), intent(in) :: orbsv
@@ -2088,7 +2104,7 @@ END SUBROUTINE calculate_HOMO_LUMO_gap
 !> Add a potential to the local potential which has the function of confining the
 !! Solutions to a given value
 subroutine add_confining_potential(n1i,n2i,n3i,nspin,eps,dencutoff,rpow,pot,rho)
-   use module_base
+   use module_precisions
    use bounds, only: ext_buffers
    implicit none
    integer, intent(in) :: n1i,n2i,n3i,nspin
@@ -2185,8 +2201,12 @@ END SUBROUTINE add_confining_potential
 
 subroutine evaluate_completeness_relation(ob_occ,ob_virt,ob_prime,hpsiprime,h2psiprime)
   use orbitalbasis
-  use module_base
+  use module_precisions
   use yaml_output
+  use module_bigdft_arrays
+  use module_bigdft_mpi
+  use module_bigdft_output
+  use module_bigdft_profiling
   implicit none
   type(orbital_basis), intent(inout) :: ob_occ !< occupied subspace
   type(orbital_basis), intent(inout) :: ob_virt !< virtual subspace

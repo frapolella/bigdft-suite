@@ -11,7 +11,10 @@
 !> Program to construct the Wannier functions
 program WaCo
 
-   use module_base
+   use module_precisions
+   use module_bigdft_arrays
+   use module_bigdft_mpi
+   use module_bigdft_profiling
    use module_types
    use module_interfaces
    use Poisson_Solver, except_dp => dp, except_gp => gp
@@ -30,6 +33,7 @@ program WaCo
         initialize_work_arrays_sumrho,deallocate_work_arrays_sumrho
    use locregs_init, only: lr_set
    use box, only: distance
+   use dictionaries
    implicit none
    character :: filetype*4,outputype*4
    type(locreg_descriptors) :: Glr
@@ -1215,7 +1219,7 @@ end program Waco
 
 subroutine Waco_input_variables(iproc,filename,nband,nwann,bondAna,Stereo,hamilAna,WannCon,filetype,nwannCon,refpos,units,&
            sprdfact,sprddiff,enediff,iformat,linear,nbandmB,sprdmult)
-   use module_base
+   use module_precisions
    use module_types
    use module_input
    implicit none
@@ -1268,7 +1272,6 @@ subroutine Waco_input_variables(iproc,filename,nband,nwann,bondAna,Stereo,hamilA
 end subroutine Waco_input_variables
 
 subroutine read_input_waco(filename,nwannCon,Constlist,linear,nbandmB,bandlist)
-  use module_base
   implicit none
   character(len=*), intent(in) :: filename
   logical, intent(in) :: linear
@@ -1500,7 +1503,7 @@ end subroutine read_inter_header
 
 
 subroutine read_umn(iproc,nwann,nband,seedname,umn)
-  use module_defs, only: gp
+   use module_precisions
    use module_types
    use yaml_output
    use yaml_strings
@@ -1572,7 +1575,7 @@ end subroutine read_umn
 
 
 subroutine read_centers(iproc,nwann,plotwann,natom,seedname,wann_list,cxyz,rxyz_wann,readsprd,sprd)
-  use module_defs, only :gp
+   use module_precisions
    use module_types
    use yaml_output
    implicit none
@@ -1682,7 +1685,7 @@ end subroutine read_nrpts_hamiltonian
 
 
 subroutine read_hamiltonian(iproc,nrpts,nwann,seedname,ham)
-  use module_defs, only :gp
+   use module_precisions
    use module_types
    use yaml_output
    implicit none
@@ -1732,7 +1735,7 @@ subroutine read_hamiltonian(iproc,nrpts,nwann,seedname,ham)
 end subroutine read_hamiltonian
 
 subroutine write_wannier_cube(jfile,filename,atoms,Glr,input,rxyz,wannr)
-   use module_defs, only: gp,dp
+   use module_precisions
    use f_utils
    use module_types
    use bounds, only: ext_buffers
@@ -1803,6 +1806,8 @@ end subroutine write_wannier_cube
 subroutine scalar_kmeans_diffIG(iproc,nIG,crit,nel,vect,string,nbuf,buf)
   use BigDFT_API
   use yaml_output
+  use module_precisions
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: nel,nIG,iproc
   real(kind=8),intent(in) :: crit
@@ -1927,7 +1932,7 @@ subroutine scalar_kmeans_diffIG(iproc,nIG,crit,nel,vect,string,nbuf,buf)
 end subroutine scalar_kmeans_diffIG
 
 subroutine init_random_seed(shuffler)
-  use dynamic_memory
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: shuffler
   integer :: i, n, clock
@@ -1945,8 +1950,10 @@ subroutine init_random_seed(shuffler)
 end subroutine init_random_seed
 
 subroutine stereographic_projection(mode,natom, rxyz, refpos, CM, rad, proj, normal, dcp)
+   use module_precisions
    use BigDFT_API
    use Poisson_Solver, except_dp => dp, except_gp => gp
+   use module_bigdft_arrays
    implicit none
    integer, intent(in) :: mode        ! 0= atomic projection, 1=wannier projection
    integer, intent(in) :: natom
@@ -2121,7 +2128,7 @@ subroutine stereographic_projection(mode,natom, rxyz, refpos, CM, rad, proj, nor
 end subroutine stereographic_projection
 
 subroutine write_stereographic_projection(unitnumb, filename, atoms, proj, NeglectPoint)
-  use module_defs, only: gp
+   use module_precisions
    use module_types
    implicit none
    integer, intent(in) :: unitnumb
@@ -2154,7 +2161,7 @@ subroutine write_stereographic_projection(unitnumb, filename, atoms, proj, Negle
 end subroutine write_stereographic_projection
 
 subroutine shift_stereographic_projection(nwann,wannr,natom,rxyz)
-  use module_defs, only: gp
+   use module_precisions
    use module_types
    implicit none
 
@@ -2185,7 +2192,7 @@ end do
 end subroutine shift_stereographic_projection
 
 subroutine build_stereographic_graph_facets(natoms,nsurf, mcenters,maxbond,rxyz,ncenters,Zatoms,nfacets,facets,vertex)
-   use module_defs, only: gp,dp
+   use module_precisions
    use module_types
    implicit none
    integer, intent(in) :: natoms, nsurf,mcenters
@@ -2227,7 +2234,7 @@ subroutine build_stereographic_graph_facets(natoms,nsurf, mcenters,maxbond,rxyz,
 end subroutine build_stereographic_graph_facets
 
 subroutine output_stereographic_graph(natoms,mcenters,proj,projC,nsurf,ncenters,Zatoms,npoly,poly,vertex,normal,NeglectPoint) 
-  use module_defs, only: gp,dp
+   use module_precisions
    use module_types
    implicit none
    integer, intent(in) :: natoms, mcenters, nsurf, NeglectPoint
@@ -2358,7 +2365,7 @@ subroutine output_stereographic_graph(natoms,mcenters,proj,projC,nsurf,ncenters,
 end subroutine output_stereographic_graph
 
 subroutine wannier_dos(filename,nrpts,nwann,ntypes,wtypes,diag)
-  use module_defs, only :gp,dp
+use module_precisions
 use module_types
 implicit none
 character(len=*), intent(in) :: filename
@@ -2436,7 +2443,7 @@ end subroutine wannier_dos
 
 
 subroutine wannier_projected_dos(filename,nrpts,nwann,norb,umn,eigen)
-  use module_defs, only: gp,dp
+use module_precisions
 use module_types
 implicit none
 character(len=*), intent(in) :: filename
@@ -2521,7 +2528,7 @@ end subroutine wannier_projected_dos
 
 
 subroutine read_eigenvalues(filename,norb,nkpt,eigen)
-  use module_defs, only :gp
+use module_precisions
 use module_types
 implicit none
 character(len=*), intent(in) :: filename
@@ -2573,7 +2580,7 @@ close(unit=22)
 end subroutine read_amn_header
 
 subroutine read_amn(filename,amn,nproj,nband,nkpt)
-  use module_defs, only :gp
+use module_precisions
 use module_types
 implicit none
 character(len=*),intent(in) :: filename
@@ -2676,8 +2683,10 @@ END SUBROUTINE read_proj
 
 
 subroutine character_list(nwann,nproj,tmatrix,plotwann,wann_list,l,mr)
+   use module_precisions
    use BigDFT_API
    use module_types
+   use module_bigdft_arrays
    implicit none
    ! I/O variables
    integer, intent(in) :: nwann, nproj,plotwann

@@ -9,7 +9,7 @@
 
 !> Main program to calculate electronic structure
 program BigDFT
-  use module_base
+  use dictionaries
   use bigdft_run
   use public_keys, only: SKIP_RUN
   implicit none

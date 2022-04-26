@@ -169,15 +169,12 @@ class LogHandler:
     @property
     def path(self):
         """
-        Return the current log path
+        Attribute determining the current log path
         """
         return self._path
 
     @path.setter
     def path(self, file):
-        """
-        Set the current log path
-        """
         newpath = os.path.abspath(file)
         if '.yaml' not in newpath:
             newpath = os.path.join(newpath, 'BigDFT_log.yaml')
@@ -193,15 +190,14 @@ class LogHandler:
     @property
     def overwrite(self):
         """
-        Returns True if this logging session is set to overwrite the logfile
+        Attribute determining the write mode of the logfiles
+
+        Set True before any logging is done to utilise a new file
         """
         return self._mode == 'w'
 
     @overwrite.setter
     def overwrite(self, mode):
-        """
-        Sets the log write mode. Must be called prior to any logging events.
-        """
         if mode not in [True, False]:
             raise ValueError(f'non boolean value: {type(mode)}')
         if mode:

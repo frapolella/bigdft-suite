@@ -17,7 +17,7 @@ module module_interfaces
       interface
         subroutine copy_old_wavefunctions(nproc,orbs,psi,&
             &   wfd_old,psi_old)
-        use module_defs, only: wp
+        use module_precisions, only: wp
         use module_types
         use compression
          implicit none
@@ -32,7 +32,7 @@ module module_interfaces
       interface
         subroutine orbitals_descriptors(iproc,nproc,norb,norbu,norbd,nspin,nspinor, &
                  nkpt,kpt,wkpt,orbs,linear_partition,basedist,basedistu,basedistd)
-         use module_defs, only: gp
+         use module_precisions, only: gp
          use module_types
          implicit none
          integer, intent(in) :: linear_partition !< repartition mode for the linear scaling version
@@ -51,7 +51,7 @@ module module_interfaces
       interface
         subroutine createWavefunctionsDescriptors(iproc,hx,hy,hz,atoms,rxyz,&
            &   crmult,frmult,calculate_bounds,Glr,output_denspot)
-       use module_defs, only: gp
+       use module_precisions, only: gp
        use module_types
        use locregs
         implicit none
@@ -93,7 +93,7 @@ module module_interfaces
          subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
           & rxyz,eion,fion,dispersion,edisp,fdisp,ewaldstr,&
           & pot_ion,pkernel,psoffset)
-       use module_defs, only: gp,dp
+       use module_precisions, only: gp,dp
        use module_dpbox
        use module_types
        implicit none
@@ -143,7 +143,7 @@ module module_interfaces
 
       interface
         subroutine sumrho(dpbox,orbs,Lzd,GPU,symObj,rhodsc,xc,psi,rho_p,mapping)
-      use module_defs, only: wp,gp,dp
+      use module_precisions, only: wp,gp,dp
       use module_atoms, only: symmetry_data
       use module_dpbox
       use module_types
@@ -166,7 +166,7 @@ module module_interfaces
      !starting point for the communication routine of the density
       interface
         subroutine communicate_density(dpbox,rhodsc,rho_p,rho,keep_rhop)
-        use module_defs, only: gp,dp,wp
+        use module_precisions, only: gp,dp,wp
       use module_dpbox
       use module_types
       implicit none
@@ -183,7 +183,7 @@ module module_interfaces
          subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
           Lzd,confdatarr,ngatherarr,pot,psi,hpsi,&
           energs,SIC,GPU,PotOrKin,xc,pkernel,orbsocc,psirocc,dpbox,potential,comgp,hpsi_noconf,econf)
-         use module_defs, only: gp,dp,wp
+         use module_precisions, only: gp,dp,wp
        use module_dpbox
        use module_types
        use module_xc
@@ -219,7 +219,7 @@ module module_interfaces
       interface
         subroutine SynchronizeHamiltonianApplication(nproc,npsidim_orbs,orbs,Lzd,GPU,xc,hpsi,&
            energs,energs_work)
-        use module_defs, only: gp,wp
+        use module_precisions, only: gp,wp
         use module_types
         use module_xc
         implicit none
@@ -238,7 +238,7 @@ module module_interfaces
       interface
         subroutine hpsitopsi(iproc,nproc,iter,idsx,wfn,&
            at,nlpsp,eproj_sum)
-        use module_defs, only: gp
+        use module_precisions, only: gp
          use module_types
          implicit none
          integer, intent(in) :: iproc,nproc,idsx,iter
@@ -251,7 +251,7 @@ module module_interfaces
 
       interface
         subroutine last_orthon(iproc,nproc,iter,wfn,evsum,opt_keeppsit)
-        use module_defs, only: gp,dp,wp
+        use module_precisions, only: gp,dp,wp
         use module_types
         implicit none
         integer, intent(in) :: iproc,nproc,iter
@@ -264,7 +264,7 @@ module module_interfaces
       interface
         subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,confdatarr,gnrm,gnrm_zero, &
                  linear_precond_convol_workarrays, linear_precond_workarrays)
-        use module_defs, only: gp,dp,wp
+        use module_precisions, only: gp,dp,wp
         use module_types
         use locreg_operations, only: workarrays_quartic_convolutions,workarr_precond,confpot_data
         implicit none
@@ -283,7 +283,7 @@ module module_interfaces
       interface
         subroutine partial_density_free(rsflag,nproc,n1i,n2i,n3i,npsir,nspinn,nrhotot,&
             &   hfac,nscatterarr,spinsgn,psir,rho_p,ibyyzz_r) !ex-optional argument
-         use module_defs, only: gp,dp,wp
+         use module_precisions, only: gp,dp,wp
          implicit none
          logical, intent(in) :: rsflag
          integer, intent(in) :: nproc,n1i,n2i,n3i,nrhotot,nspinn,npsir
@@ -298,7 +298,7 @@ module module_interfaces
       interface
         subroutine parse_cp2k_files(iproc,basisfile,orbitalfile,nat,ntypes,orbs,iatype,rxyz,&
             &   CP2K,wfn_cp2k)
-         use module_defs, only: gp, wp
+         use module_precisions, only: gp, wp
          use module_types, only: orbitals_data, gaussian_basis
          implicit none
          character(len=*), intent(in) :: basisfile,orbitalfile
@@ -313,7 +313,7 @@ module module_interfaces
 
       interface
         subroutine read_gaussian_information(orbs,G,coeffs,filename, opt_fillrxyz)
-          use module_defs, only: wp
+          use module_precisions, only: wp
          use module_types
          implicit none
          character(len=*), intent(in) :: filename
@@ -326,7 +326,7 @@ module module_interfaces
 
       interface
         subroutine restart_from_gaussians(iproc,nproc,orbs,Lzd,hx,hy,hz,psi,G,coeffs)
-        use module_defs, only: gp,wp
+        use module_precisions, only: gp,wp
          use module_types
          implicit none
          integer, intent(in) :: iproc,nproc
@@ -342,7 +342,7 @@ module module_interfaces
       interface
         subroutine inputguess_gaussian_orbitals(iproc,nproc,at,rxyz,nvirt,nspin,&
             orbs,orbse,norbsc_arr,locrad,G,psigau,eks,iversion,mapping,quartic_prefactor)
-        use module_defs, only: gp,wp
+        use module_precisions, only: gp,wp
          use module_types
          implicit none
          integer, intent(in) :: iproc,nproc,nspin
@@ -367,7 +367,7 @@ module module_interfaces
        subroutine inputguess_gaussian_orbitals_forLinear(iproc,nproc,norb,at,rxyz,nvirt,nspin,&
           nlr, norbsPerAt, mapping, &
           orbs,orbse,norbsc_arr,locrad,G,psigau,eks,quartic_prefactor)
-       use module_defs, only: gp,dp,wp
+       use module_precisions, only: gp,dp,wp
        use module_types
        implicit none
        integer, intent(in) :: iproc,nproc,nspin,nlr,norb
@@ -390,7 +390,7 @@ module module_interfaces
      interface
        subroutine AtomicOrbitals(iproc,at,rxyz,norbe,orbse,norbsc,&
           nspin,eks,G,gaucoeff,iorbtolr,mapping,quartic_prefactor)
-       use module_defs, only: gp,dp,wp
+       use module_precisions, only: gp,dp,wp
        use module_types
        implicit none
        integer, intent(in) :: norbe,iproc
@@ -411,7 +411,7 @@ module module_interfaces
       interface
         subroutine apply_potential(n1,n2,n3,nl1,nl2,nl3,nbuf,nspinor,npot,psir,pot,epot,&
             &   ibyyzz_r) !optional
-         use module_defs, only: gp,dp,wp
+         use module_precisions, only: gp,dp,wp
          implicit none
          integer, intent(in) :: n1,n2,n3,nl1,nl2,nl3,nbuf,nspinor,npot
          real(wp), dimension(-nl1:2*n1+2+nl1,-nl2:2*n2+2+nl2,-nl3:2*n3+2+nl3,nspinor), intent(inout) :: psir
@@ -424,7 +424,7 @@ module module_interfaces
 
       interface
         subroutine read_pw_waves(filename, iproc, nproc, at, rxyz, Glr, orbs, psig, rhoij)
-        use module_defs, only: gp, wp
+        use module_precisions, only: gp, wp
         use module_atoms
         use locregs
         use module_types
@@ -441,7 +441,7 @@ module module_interfaces
       end interface
       interface
         subroutine read_potfile4b2B(filename,n1i,n2i,n3i, rho, alat1, alat2, alat3)
-         use module_defs, only: gp,dp,wp
+         use module_precisions, only: gp,dp,wp
          implicit none
          character(len=*), intent(in) :: filename
          integer, intent(out) :: n1i,n2i,n3i
@@ -454,7 +454,7 @@ module module_interfaces
       interface
         subroutine gaussian_pswf_basis(ng,enlargerprb,iproc,nspin,at,rxyz,G,Gocc, gaenes, &
             &   iorbtolr,iorbto_l, iorbto_m,  iorbto_ishell,iorbto_iexpobeg )
-        use module_defs, only: gp,wp
+        use module_precisions, only: gp,wp
          use module_types
          implicit none
          logical, intent(in) :: enlargerprb
@@ -476,7 +476,7 @@ module module_interfaces
         subroutine gaussian_pswf_basis_for_paw(at,rxyz,G,  &
             &   iorbtolr,iorbto_l, iorbto_m,  iorbto_ishell,iorbto_iexpobeg, iorbto_paw_nchannels,&
          iorbto_imatrixbeg )
-         use module_defs, only: gp,dp,wp
+         use module_precisions, only: gp,dp,wp
          use module_types
          implicit none
          type(atoms_data), intent(in) :: at
@@ -499,7 +499,7 @@ module module_interfaces
       interface
         subroutine local_analysis(iproc,nproc,dir_output,hx,hy,hz,at,rxyz,lr,&
           orbs,orbsv,psi,psivirt)
-        use module_defs, only: gp,wp
+        use module_precisions, only: gp,wp
         use module_types
         use locregs
          implicit none
@@ -516,7 +516,7 @@ module module_interfaces
 
       interface
         subroutine plot_gatom_basis(filename,iat,ngx,G,Gocc,rhocoeff,rhoexpo)
-        use module_defs, only: wp
+        use module_precisions, only: wp
          use module_types
          implicit none
          character(len=*), intent(in) :: filename
@@ -530,7 +530,7 @@ module module_interfaces
 
       interface
         subroutine calculate_rhocore(at,rxyz,dpbox,rhocore)
-        use module_defs, only: gp,dp,wp
+        use module_precisions, only: gp,dp,wp
         use module_atoms, only: atoms_data
         use module_dpbox, only: denspot_distribution
         implicit none
@@ -544,7 +544,7 @@ module module_interfaces
       interface
         subroutine XC_potential(geocode,datacode,iproc,nproc,mpi_comm,n01,n02,n03,xc,hgrids,&
            rho,exc,vxc,nspin,rhocore,rhohat,potxc,xcstr,dvxcdrho)
-        use module_defs, only: gp,dp,wp
+        use module_precisions, only: gp,dp,wp
         use module_xc
         implicit none
         character(len=1), intent(in) :: geocode  !< @copydoc poisson_solver::doc::geocode
@@ -565,7 +565,7 @@ module module_interfaces
       interface
         subroutine xc_energy(geocode,m1,m3,md1,md2,md3,nxc,nwb,nxt,nwbl,nwbr,&
            nxcl,nxcr,xc,hx,hy,hz,rhopot,pot_ion,sumpion,zf,zfionxc,exc,vxc,nproc,nspden)
-        use module_defs, only: gp,dp,wp
+        use module_precisions, only: gp,dp,wp
         use module_xc
         use abi_interfaces_xc_lowlevel, only: abi_drivexc,abi_size_dvxc
         implicit none
@@ -585,7 +585,7 @@ module module_interfaces
 
       interface
         subroutine write_eigenvalues_data(etol,orbs,mom_vec)
-        use module_defs, only: gp,dp,wp
+        use module_precisions, only: gp,dp,wp
         use module_types
         implicit none
         real(gp), intent(in) :: etol
@@ -596,7 +596,7 @@ module module_interfaces
 
       interface
         subroutine write_eigen_objects(iproc,occorbs,nspin,nvirt,nplot,hx,hy,hz,at,rxyz,lr,orbs,orbsv,psi,psivirt)
-        use module_defs, only: gp,wp
+        use module_precisions, only: gp,wp
         use module_types
         use locregs
          implicit none
@@ -613,7 +613,7 @@ module module_interfaces
 
       interface
         subroutine free_full_potential(nproc,flag,xc,pot)
-         use module_defs, only: gp,dp,wp
+         use module_precisions, only: gp,dp,wp
          use module_xc
          implicit none
          integer, intent(in) :: nproc,flag
@@ -625,7 +625,7 @@ module module_interfaces
       interface
         subroutine orthoconstraint(iproc,nproc,orbs,comms,symm,tr_min,&
             psi,hpsi,scprsum,spsi) !n(c) wfd (arg:5)
-        use module_defs, only: gp,dp,wp
+        use module_precisions, only: gp,dp,wp
         use module_types
         use communications_base, only: comms_cubic
         implicit none
@@ -647,7 +647,7 @@ module module_interfaces
         subroutine constrained_davidson(iproc,nproc,in,at,&
            orbs,orbsv,nvirt,Lzd,comms,commsv,&
            hx,hy,hz,rxyz,rhopot,psi,v,dpbox,xc,GPU)
-        use module_defs, only: gp,dp,wp
+        use module_precisions, only: gp,dp,wp
         use module_dpbox
         use module_types
         use communications_base, only: comms_cubic
@@ -674,7 +674,7 @@ module module_interfaces
 
       interface
         subroutine NK_SIC_potential(lr,orbs,xc,fref,hgrids,pkernel,psi,poti,eSIC_DC,potandrho,wxdsave)
-        use module_defs, only: gp,wp,dp
+        use module_precisions, only: gp,wp,dp
         use module_types
         use module_xc
         use locregs
@@ -697,7 +697,7 @@ module module_interfaces
       interface
         subroutine readmywaves(iproc,filename,iformat,orbs,n1,n2,n3,hx,hy,hz,at,rxyz_old,rxyz,  &
          wfd,psi,orblist,pawrhoij)
-         use module_defs, only: gp,dp,wp
+         use module_precisions, only: gp,dp,wp
          use module_types
          use compression
          use m_pawrhoij
@@ -718,7 +718,7 @@ module module_interfaces
 
       interface
         subroutine open_filename_of_iorb(unitfile,lbin,filename,orbs,iorb,ispinor,iorb_out,iorb_shift,iiorb)
-         use module_defs, only: gp,dp,wp
+         use module_precisions, only: gp,dp,wp
          use module_types
          implicit none
          character(len=*), intent(in) :: filename
@@ -733,7 +733,7 @@ module module_interfaces
 
       interface
         subroutine filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out,iorb_shift,iiorb)
-         use module_defs, only: gp,dp,wp
+         use module_precisions, only: gp,dp,wp
          use module_types
          implicit none
          character(len=*), intent(in) :: filename
@@ -748,7 +748,7 @@ module module_interfaces
 
       interface
         subroutine verify_file_presence(filerad,orbs,iformat,nproc)
-        use module_defs, only: gp,dp,wp
+        use module_precisions, only: gp,dp,wp
         use module_types
         implicit none
         integer, intent(in) :: nproc
@@ -761,7 +761,7 @@ module module_interfaces
       interface
         subroutine readwavetoisf(lstat, filename, formatted, hx, hy, hz, &
            & n1, n2, n3, nspinor, psiscf)
-        use module_defs, only: gp,dp,wp
+        use module_precisions, only: gp,dp,wp
         use module_types
         implicit none
         character(len = *), intent(in) :: filename
@@ -775,7 +775,7 @@ module module_interfaces
       interface
         subroutine readwavetoisf_etsf(lstat, filename, iorbp, hx, hy, hz, &
            & n1, n2, n3, nspinor, psiscf)
-        use module_defs, only: gp,dp,wp
+        use module_precisions, only: gp,dp,wp
         use module_types
         implicit none
         character(len = *), intent(in) :: filename
@@ -790,7 +790,7 @@ module module_interfaces
       interface
         subroutine read_wave_to_isf(lstat, filename, ln, iorbp, hx, hy, hz, &
            & n1, n2, n3, nspinor, psiscf)
-        use module_defs, only: gp,dp,wp
+        use module_precisions, only: gp,dp,wp
         use module_types
         implicit none
         integer, intent(in) :: ln
@@ -804,7 +804,7 @@ module module_interfaces
       end interface
       interface
         subroutine free_wave_to_isf(psiscf)
-        use module_defs, only: gp,dp,wp
+        use module_precisions, only: gp,dp,wp
         implicit none
         real(wp), dimension(:,:,:,:), pointer :: psiscf
         END SUBROUTINE free_wave_to_isf
@@ -817,7 +817,7 @@ module module_interfaces
       ! Input wavefunctions are found by a diagonalization in a minimal basis set
       ! Each processors write its initial wavefunctions into the wavefunction file
       ! The files are then read by readwave
-      use module_defs, only: gp,dp,wp
+      use module_precisions, only: gp,dp,wp
       use module_types
       implicit none
       !Arguments
@@ -841,7 +841,7 @@ module module_interfaces
        subroutine LDiagHam(iproc,nproc,natsc,nspin,orbs,Lzd,Lzde,comms,&
           psi,hpsi,psit,orthpar,mixing,Tel,occopt,& !mandatory
           orbse,commse,etol,norbsc_arr) !optional
-       use module_defs, only: gp,dp,wp
+       use module_precisions, only: gp,dp,wp
        use module_types
        use communications_base, only: comms_cubic
        implicit none
@@ -865,7 +865,7 @@ module module_interfaces
        subroutine FullHamiltonianApplication(iproc,nproc,at,orbs,&
           Lzd,nlpsp,confdatarr,ngatherarr,Lpot,psi,hpsi,paw,&
           energs,SIC,GPU,xc,pkernel,orbsocc,psirocc)
-       use module_defs, only: gp,dp,wp
+       use module_precisions, only: gp,dp,wp
        use module_types
        use module_xc
        use gaussians, only: gaussian_basis
@@ -896,7 +896,7 @@ module module_interfaces
 
        interface
          subroutine export_grids(fname, atoms, rxyz, hx, hy, hz, n1, n2, n3, logrid_c, logrid_f)
-         use module_defs, only: gp
+         use module_precisions, only: gp
          use f_precisions, only: f_byte
          use module_types
          implicit none
@@ -916,7 +916,7 @@ module module_interfaces
             orbs,lnpsidim_orbs,lnpsidim_comp,lorbs,Lzd,Lzd_lin,nlpsp,comms,&
             ref_frags, denspot, locregcenters, inwhichlocreg_old, onwhichatom_old, &
             norb_par_ref, norbu_par_ref, norbd_par_ref,output_grid)
-         use module_defs, only: gp,dp,wp
+         use module_precisions, only: gp,dp,wp
          use f_enums, only: f_enumerator
          use module_types
          use module_fragments
@@ -967,7 +967,7 @@ module module_interfaces
        interface
          subroutine calc_gradient(geocode,n1,n2,n3,n3grad,deltaleft,deltaright,rhoinp,nspden,hx,hy,hz,&
             gradient,rhocore)
-         use module_defs, only: gp,dp,wp
+         use module_precisions, only: gp,dp,wp
          implicit none
          !Arguments
          character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
@@ -984,7 +984,7 @@ module module_interfaces
          subroutine update_locreg(iproc, nproc, nlr, locrad, locrad_kernel, locrad_mult, locregCenter, glr_tmp, &
                   useDerivativeBasisFunctions, nscatterarr, hx, hy, hz, astruct, input, &
                   orbs_KS, orbs, lzd, npsidim_orbs, npsidim_comp, lbcomgp, lbcollcom, lfoe, lice, lbcollcom_sr)
-         use module_defs, only: gp,dp,wp
+         use module_precisions, only: gp,dp,wp
          use module_types
          use foe_base, only: foe_data
          use communications_base, only: p2pComms
@@ -1013,7 +1013,7 @@ module module_interfaces
        interface
          subroutine init_orbitals_data_for_linear(iproc, nproc, nspinor, input, astruct, rxyz, lorbs, &
            norb_par_ref, norbu_par_ref, norbd_par_ref)
-         use module_defs, only: gp,dp,wp
+         use module_precisions, only: gp,dp,wp
          use module_types
          implicit none
          integer,intent(in):: iproc, nproc, nspinor
@@ -1028,7 +1028,7 @@ module module_interfaces
        interface
          subroutine psi_to_vlocpsi(iproc,npsidim_orbs,orbs,Lzd,&
             ipotmethod,confdatarr,pot,psi,vpsi,pkernel,xc,alphaSIC,epot_sum,evSIC,comgp,vpsi_noconf,econf_sum)
-         use module_defs, only: gp,dp,wp
+         use module_precisions, only: gp,dp,wp
          use module_types
          use module_xc
          use locreg_operations, only: confpot_data
@@ -1053,7 +1053,7 @@ module module_interfaces
        interface
          subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,Lzd,&
               iformat,dir_output,filename,ref_frags,orblist)
-         use module_defs, only: gp,dp,wp
+         use module_precisions, only: gp,dp,wp
          use module_types
          use module_fragments
          implicit none
@@ -1073,7 +1073,7 @@ module module_interfaces
           subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,&
                iformat,imatformat,at,tmb,rxyz,ref_frags,input_frag,frag_calc,&
                kernel_restart,max_nbasis_env,frag_env_mapping,orblist)
-          use module_defs, only: gp,dp,wp
+          use module_precisions, only: gp,dp,wp
           use module_types
           use module_fragments
           implicit none
@@ -1095,7 +1095,7 @@ module module_interfaces
 
         interface
           subroutine allocate_auxiliary_basis_function(npsidim, subname, lphi, lhphi)
-          use module_defs, only: gp,dp,wp
+          use module_precisions, only: gp,dp,wp
           implicit none
           integer,intent(in):: npsidim
           real(8),dimension(:),pointer,intent(out):: lphi, lhphi
@@ -1105,7 +1105,7 @@ module module_interfaces
 
         interface
           subroutine deallocate_auxiliary_basis_function(subname, lphi, lhphi)
-          use module_defs, only: gp,dp,wp
+          use module_precisions, only: gp,dp,wp
           implicit none
           real(8),dimension(:),pointer:: lphi, lhphi
           character(len=*),intent(in):: subname
@@ -1128,7 +1128,7 @@ module module_interfaces
           subroutine cholesky(iproc, nspin,norbIn, psi, &
           orbs, comms, ndim_ovrlp, ovrlp, norbTot, block1, &
           ispinIn, paw)
-          !use module_defs, only: gp,dp,wp
+          !use module_precisions, only: gp,dp,wp
           use module_types
           use communications_base, only: comms_cubic
           implicit none
@@ -1147,7 +1147,7 @@ module module_interfaces
         interface
           subroutine gsChol(iproc, nproc, psi, orthpar, nspinor,&
           orbs, nspin,ndim_ovrlp,norbArr,comms,paw)
-          use module_defs, only: wp
+          use module_precisions, only: wp
           use module_types
           use communications_base, only: comms_cubic
           implicit none
@@ -1166,7 +1166,7 @@ module module_interfaces
         interface
           subroutine loewdin(iproc, norbIn, block1, ispinIn,&
           orbs, comms, nspin, psit, ovrlp, ndim_ovrlp, norbTot, paw)
-          !use module_defs, only: gp,dp,wp
+          !use module_precisions, only: gp,dp,wp
           use module_types
           use communications_base, only: comms_cubic
           implicit none
@@ -1184,7 +1184,7 @@ module module_interfaces
         interface
           subroutine gramschmidt(iproc, norbIn, psit, ndim_ovrlp, ovrlp, orbs, nspin,&
           nspinor, comms, norbTot, block1, block2, ispinIn,paw)
-          use module_defs, only: wp !module_base
+          use module_precisions, only: wp !module_base
           use module_types
           use communications_base, only: comms_cubic
           implicit none
@@ -1202,7 +1202,7 @@ module module_interfaces
 
         interface
           subroutine orthogonalize(iproc,nproc,orbs,comms,psi,orthpar,paw)
-          use module_defs, only: wp
+          use module_precisions, only: wp
           use module_types
           use communications_base, only: comms_cubic
           implicit none
@@ -1217,7 +1217,7 @@ module module_interfaces
 
   interface
      subroutine copy_old_supportfunctions(iproc,orbs,lzd,phi,lzd_old,phi_old)
-       use module_defs, only: gp,dp,wp
+       use module_precisions, only: gp,dp,wp
        use module_types
        implicit none
        integer,intent(in) :: iproc
@@ -1230,7 +1230,7 @@ module module_interfaces
 
   interface
      subroutine copy_old_coefficients(norbu_tmb, nfvctr, nspin, coeff, coeff_old)
-       use module_defs, only: gp,dp,wp
+       use module_precisions, only: gp,dp,wp
        implicit none
        integer,intent(in):: norbu_tmb, nfvctr, nspin
        real(8),dimension(:,:,:),pointer:: coeff, coeff_old
@@ -1239,7 +1239,7 @@ module module_interfaces
 
   interface
      subroutine copy_old_inwhichlocreg(norb_tmb, inwhichlocreg, inwhichlocreg_old, onwhichatom, onwhichatom_old)
-       use module_defs, only: gp,dp,wp
+       use module_precisions, only: gp,dp,wp
        implicit none
        integer,intent(in):: norb_tmb
        integer,dimension(:),pointer:: inwhichlocreg, inwhichlocreg_old, onwhichatom, onwhichatom_old
@@ -1249,7 +1249,7 @@ module module_interfaces
   interface
      subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivatives,tmb,ndim_old,lzd_old,&
           frag_trans,psi_old,input_dir,input_frag,ref_frags,max_shift,phi_array_old)
-       use module_defs, only: gp,dp,wp
+       use module_precisions, only: gp,dp,wp
        use module_types
        use module_fragments
        use rototranslations, only: rototranslation
@@ -1273,7 +1273,7 @@ module module_interfaces
 
   interface
      subroutine integral_equation(iproc,nproc,atoms,wfn,ngatherarr,local_potential,GPU,xc,nlpsp,rxyz,paw)
-       use module_defs, only: gp,dp,wp
+       use module_precisions, only: gp,dp,wp
        use module_types
        use module_xc
        implicit none
@@ -1323,7 +1323,7 @@ module module_interfaces
   interface
      subroutine plot_wf(units_provided,orbname,nexpo,at,factor,lr,hgrids,rxyz,psi, &
           unit0_, unitx_, unity_, unitz_)
-       use module_defs, only: gp,dp,wp
+       use module_precisions, only: gp,dp,wp
        use locregs, only: locreg_descriptors
        use module_types, only: atoms_data
        implicit none
@@ -1343,7 +1343,7 @@ module module_interfaces
   interface
      subroutine write_orbital_density(iproc, transform_to_global, iformat, &
           filename, npsidim, psi, orbs, lzd_g, at, rxyz, dens, iorb_shift, lzd_l, in_which_locreg)
-       use module_defs, only: gp,dp,wp
+       use module_precisions, only: gp,dp,wp
        use module_types
        implicit none
        logical,intent(in) :: transform_to_global

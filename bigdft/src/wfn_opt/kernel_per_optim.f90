@@ -17,7 +17,7 @@ subroutine hit_with_kernel_fac(x,z1,z3,kern_k1,kern_k2,kern_k3,n1,n2,n3,nd1,nd2,
      n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b,c,fac)
   ! hits the input array x with the kernel
   ! @f$ ((-1/2\Delta+C)_{ij})^{-1} @f$
-  use module_base
+  use module_precisions
   implicit none
   integer,intent(in) :: n1,n2,n3,nd1,nd2,nd3
   integer,intent(in) :: n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b
@@ -103,7 +103,8 @@ END SUBROUTINE hit_with_kernel_fac
 !>  Hits the input array x with the kernel @f$((-1/2\Delta+C)_{ij})^{-1}@f$
 subroutine hit_with_kernel(x,z1,z3,kern_k1,kern_k2,kern_k3,n1,n2,n3,nd1,nd2,nd3,&
   n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b,c)
-  use module_base
+  use module_precisions
+  use module_bigdft_arrays
   implicit none
 ! Arguments
   integer,intent(in) :: n1,n2,n3,nd1,nd2,nd3
@@ -200,7 +201,8 @@ END SUBROUTINE hit_with_kernel
 !! and then fourier transform it to momentum space
 subroutine make_kernel(n1,hgrid,kern)
   use module_fft_sg
-  use module_base
+  use module_precisions
+  use module_bigdft_errors
   implicit none
   integer,intent(in)::n1
   real(gp),intent(in)::hgrid

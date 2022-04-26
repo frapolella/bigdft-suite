@@ -10,7 +10,7 @@
 
 !> module for XANES calculation
 module esatto
-  use module_base
+  use module_precisions
   use module_interfaces
   implicit none
 

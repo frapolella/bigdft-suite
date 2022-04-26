@@ -377,6 +377,9 @@ class Dataset(Runner):
                           ' or change tolerance values')
 
     def get_times(self):
+        """
+        Return the TimeData from the time-*.yaml files in the run_dir
+        """
         from os import path as p
         from futile import Time as T
         time_files = {}
