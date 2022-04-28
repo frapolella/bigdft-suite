@@ -21,7 +21,7 @@ module postprocessing_linear
     subroutine loewdin_charge_analysis(iproc,tmb,atoms,denspot, &
                calculate_overlap_matrix,calculate_ovrlp_half,meth_overlap,blocksize,&
                ntheta, istheta, theta)
-      use module_base
+      use module_precisions
       use module_types
       !use module_interfaces
       use communications_base, only: TRANSPOSE_FULL
@@ -34,6 +34,9 @@ module postprocessing_linear
       use transposed_operations, only: calculate_overlap_transposed
       use matrix_operations, only: overlapPowerGeneral
       use yaml_output
+      use module_bigdft_mpi
+      use module_bigdft_errors
+      use module_bigdft_profiling
       implicit none
       integer,intent(in) :: iproc, blocksize
       type(dft_wavefunction),intent(inout) :: tmb
@@ -158,7 +161,6 @@ module postprocessing_linear
     subroutine loewdin_charge_analysis_core(method, iproc, nproc, norb, norbp, isorb, &
                norb_par, isorb_par, meth_overlap, blocksize, smmd, smats, smatl, atoms, kernel, ovrlp, &
                ntheta, istheta, theta)
-      use module_base
       use module_types
       use sparsematrix_base, only: sparse_matrix, matrices, &
                                    assignment(=), sparsematrix_malloc0, sparsematrix_malloc_ptr, &
@@ -171,6 +173,10 @@ module postprocessing_linear
       use matrix_operations, only: overlapPowerGeneral
       use io, only: write_partial_charges
       use yaml_output
+      use module_bigdft_mpi
+      use module_bigdft_errors
+      use module_bigdft_profiling
+      use module_bigdft_arrays
       implicit none
       ! Calling arguments
       integer,intent(in) :: method, iproc, nproc, norb, norbp, isorb, meth_overlap, blocksize
@@ -399,7 +405,6 @@ module postprocessing_linear
 
 
     subroutine calculate_dipole(iproc, atoms, charge_per_atom)
-      use module_base
       use module_types
       use yaml_output
       ! Calling arguments
@@ -410,7 +415,7 @@ module postprocessing_linear
       integer :: iat
       real(kind=8),dimension(3) :: dipole
 
-      dipole(1:3) = 0._gp
+      dipole(1:3) = 0.d0
       do iat=1,atoms%astruct%nat
           dipole(1:3) = dipole(1:3) + &
                             (atoms%nelpsp(atoms%astruct%iatype(iat))-charge_per_atom(iat))*atoms%astruct%rxyz(1:3,iat)
@@ -424,9 +429,8 @@ module postprocessing_linear
 
 
     subroutine calculate_quadropole(iproc, atoms, charge_per_atom)
-      use module_base
       use module_types
-      use yaml_output
+      use module_bigdft_output
       ! Calling arguments
       integer,intent(in) :: iproc
       type(atoms_data),intent(in) :: atoms
@@ -460,7 +464,7 @@ module postprocessing_linear
       charge_center_charge=charge_center_charge/qtot
 
 
-      quadropole_cores(1:3,1:3)=0._gp
+      quadropole_cores(1:3,1:3)=0.d0
       do iat=1,atoms%astruct%nat
          q=atoms%nelpsp(atoms%astruct%iatype(iat))
          do i=1,3
@@ -481,7 +485,7 @@ module postprocessing_linear
       end do
 
 
-      quadropole_elec(1:3,1:3)=0._gp
+      quadropole_elec(1:3,1:3)=0.d0
       do iat=1,atoms%astruct%nat
          q=-charge_per_atom(iat)
          do i=1,3
@@ -536,7 +540,7 @@ module postprocessing_linear
     subroutine build_ks_orbitals(iproc, nproc, tmb, KSwfn, at, rxyz, denspot, GPU, &
                energs, nlpsp, input, order_taylor, &
                energy, energyDiff, energyold, ref_frags, frag_coeffs)
-      use module_base
+      use module_precisions
       use module_types
       use module_interfaces, only: write_eigenvalues_data, write_orbital_density
       use get_kernel, only: get_coeff
@@ -550,7 +554,9 @@ module postprocessing_linear
       use locregs_init, only: small_to_large_locreg
       use module_fragments
       use io, only: writemywaves
-      use f_enums, only: toi
+      use f_enums, only: toi, operator(.hasattr.)
+      use module_bigdft_mpi
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments
@@ -822,18 +828,22 @@ module postprocessing_linear
 
     subroutine build_ks_orbitals_postprocessing(iproc, nproc, comm, ntmb, istart_ks, iend_ks, nspin, nspinor, &
                nkpt, kpt, wkpt, in_which_locreg, at, lzd, rxyz, npsidim_orbs, psi, coeff)
-      use module_base
+      use module_precisions
       use module_types
       use module_interfaces, only: write_eigenvalues_data, write_orbital_density
       use communications_base, only: comms_cubic, comms_cubic_null
       use communications_init, only: orbitals_communicators
       use communications, only: transpose_v, untranspose_v
       use locregs_init, only: small_to_large_locreg
-      use yaml_output
+      use module_bigdft_output
       ! It's very bad practice to oblige the use of module_interfaces.
       ! If it is not done, it crashes with segfault due to the optional arguments
       use module_interfaces, only: orbitals_descriptors
       use io, only: writemywaves
+      use module_bigdft_arrays
+      use wrapper_linalg
+      use module_bigdft_mpi
+      use module_bigdft_errors
       implicit none
 
       ! Calling arguments
@@ -1018,7 +1028,7 @@ module postprocessing_linear
     end subroutine build_ks_orbitals_postprocessing
 
     subroutine local_to_global(iproc, nproc, tmb, KSwfn, at, rxyz, input, ref_frags, frag_coeffs, apply_coeffs)
-      use module_base
+      use module_precisions
       use module_types
       use module_interfaces, only: write_eigenvalues_data, write_orbital_density
       use get_kernel, only: get_coeff
@@ -1029,7 +1039,8 @@ module postprocessing_linear
       use locregs_init, only: small_to_large_locreg
       use module_fragments
       use io, only: writemywaves
-      use f_enums, only: toi
+      use f_enums, only: toi, operator(.hasattr.)
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments

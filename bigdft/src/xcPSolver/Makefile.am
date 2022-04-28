@@ -7,3 +7,5 @@ libxcPSolver_a_SOURCES = xcenergy.f90 \
 	psolvernc.f90
 
 AM_FCFLAGS = -I$(top_builddir)/includes @LIBABINIT_INCLUDE@ @LIB_XC_CFLAGS@ @MPI_INCLUDE@
+
+$(libxcPSolver_a_OBJECTS): ../modules/libmodules.a

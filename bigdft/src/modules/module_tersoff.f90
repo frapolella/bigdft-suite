@@ -7,7 +7,7 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 module module_tersoff
-  use module_base
+  use module_precisions
   implicit none
 
   private
@@ -25,7 +25,7 @@ module module_tersoff
 
 contains
 subroutine init_tersoff(nat,astruct,paramset,paramfile,geocode)
-use module_base
+use module_bigdft_errors
 use yaml_output
 use module_atoms
 implicit none
@@ -66,7 +66,7 @@ end subroutine
 !        subroutine energyandforces_per(nat,latvec,rxyz,fxyz,stress,pressure,etot,count)
 !subroutine tersoff(nat,latvec_bohr,rxyz,fxyz,strten,etot)
 subroutine tersoff(nat,cell,rxyzIN,fxyz,strten,etot)
-use module_base
+  use numerics
         implicit none
         integer, intent(in) :: nat
 !        integer   :: iat
@@ -1252,7 +1252,6 @@ end subroutine check_rep
  !> This subroutine will transform back all atoms into the periodic cell
  !! defined by the 3 lattice vectors in latvec=[v1.v2.v3]
  subroutine backtocell(nat,latvec,rxyz_red)
- use module_base
  implicit none
  integer:: nat,i,iat,j
  real(gp) :: latvec(3,3), rxyz_red(3,nat), rxyz(3,nat), crossp(3),a(3),b(3), nvec(3,3), dist(6),eps,count
@@ -1269,7 +1268,6 @@ end subroutine check_rep
 
 
 subroutine getvol(latvec,vol)
- use module_base
     implicit none
     real(gp):: latvec(3,3),v(3,3),vol
      v=latvec
@@ -1281,7 +1279,6 @@ end subroutine getvol
 !> This subroutine will transform back all atoms into the periodic cell
 !! defined by the 3 lattice vectors in latvec=[v1.v2.v3]
 subroutine backtocell_cart(nat,latvec,rxyz)
- use module_base
  implicit none
  !Arguments
  integer:: nat
@@ -1305,7 +1302,6 @@ end subroutine backtocell_cart
 
 !> This subrouine will convert the internal coordinates into cartesian coordinates
 subroutine rxyz_cart2int(latvec,rxyzint,rxyzcart,nat)
- use module_base
  implicit none
  real(gp):: rxyzint(3,nat), rxyzcart(3,nat),latvec(3,3),latvecinv(3,3)
  integer:: nat,iat
@@ -1317,7 +1313,6 @@ subroutine rxyz_cart2int(latvec,rxyzint,rxyzcart,nat)
 
 
  subroutine invertmat(mat,matinv,n)
- use module_base
  implicit none
  real(gp),intent(in) :: mat(n,n)
  integer               :: n
@@ -1368,7 +1363,6 @@ subroutine rxyz_cart2int(latvec,rxyzint,rxyzcart,nat)
 
  !> Will calculate the normalized normal vector to the 3 planes of the cell
  subroutine nveclatvec(latvec,nvec)
- use module_base
  implicit none
  real(gp), intent(in) :: latvec(3,3)
  real(gp), intent(out):: nvec(3,3)

@@ -12,7 +12,6 @@
 !*************************************************************************
 !
 module module_dftbp
-    use module_base
     implicit none
 
     !default private
@@ -23,7 +22,7 @@ module module_dftbp
     contains 
 subroutine dftbp_energy_forces(policy,nat,alat,astruct,geocode,rxyz, fxyz,strten,epot,istat)
     !receives and returns atomic units
-    use module_base
+    use module_precisions
     use module_types
     implicit none 
     !parameter
@@ -59,7 +58,9 @@ subroutine dftbp_energy_forces(policy,nat,alat,astruct,geocode,rxyz, fxyz,strten
 end subroutine dftbp_energy_forces
 
 subroutine get_results(nat,geocode,fxyz,strten,epot)
-    use module_base
+    use module_precisions
+    use module_bigdft_errors
+    use f_utils
     implicit none
     !parameters
     integer, intent(in) :: nat
@@ -124,9 +125,12 @@ subroutine run_dftb()
 end subroutine
 
 subroutine create_input_files(policy,nat,cell,astruct,geocode,rxyz)
-    use module_base
+    use module_precisions
     use yaml_output
     use module_types, only: atomic_structure
+    use module_bigdft_errors
+    use numerics
+    use f_utils
     !parameter
     integer, intent(in) :: policy
     integer, intent(in) :: nat

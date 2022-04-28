@@ -13,61 +13,9 @@
 !!    For the list of contributors, see ~/AUTHORS
 
 
-subroutine bigdft_mpi_init(ierr)
-  use wrapper_mpi, only: wmpi_init_thread,MPI_SUCCESS
-  use module_types, only: bigdft_init_errors,bigdft_init_timing_categories
-  use sparsematrix_base
-  implicit none
-  integer, intent(out) :: ierr
-
-  call wmpi_init_thread(ierr)
-
-  if (ierr == MPI_SUCCESS) then
-     call bigdft_init_errors()
-     call sparsematrix_init_errors()
-     call bigdft_init_timing_categories()
-  end if
-end subroutine bigdft_mpi_init
-
-
-subroutine bigdft_init_mpi_env(mpi_info,mpi_groupsize, ierr)
-  use BigDFT_API
-  implicit none
-  
-  integer, dimension(4), intent(out) :: mpi_info
-  integer, intent(in) :: mpi_groupsize
-  integer, intent(out) :: ierr
-  !local variables
-  integer :: iproc,nproc,ngroup_size
-
-  !here wrappers for MPI should be used
-  call MPI_COMM_RANK(MPI_COMM_WORLD,iproc,ierr)
-  call MPI_COMM_SIZE(MPI_COMM_WORLD,nproc,ierr)
-  if (ierr /= MPI_SUCCESS) return
-
-  !set the memory limit for the allocation library
-  call f_malloc_set_status(iproc=iproc)
-
-  !if the taskgroup size is not a divisor of nproc do not create taskgroups
-  ngroup_size=nproc
-  if (nproc >1 .and. mpi_groupsize > 0 .and. mpi_groupsize < nproc) then
-     !nest this check because if mpi_groupsize is zero mod(X,0) will crash
-     if (mod(nproc,mpi_groupsize)==0) then
-       ngroup_size=mpi_groupsize
-     end if
-  end if
-
-  call mpi_environment_set(bigdft_mpi,iproc,nproc,MPI_COMM_WORLD,ngroup_size)
-
-  !final values
-  mpi_info(1)=bigdft_mpi%iproc
-  mpi_info(2)=bigdft_mpi%nproc
-  mpi_info(3)=bigdft_mpi%igroup
-  mpi_info(4)=bigdft_mpi%ngroup
-end subroutine bigdft_init_mpi_env
-
 subroutine bigdft_finalize(ierr)
   use BigDFT_API
+  use module_bigdft_mpi
   implicit none
   integer, intent(out) :: ierr
 
@@ -75,14 +23,7 @@ subroutine bigdft_finalize(ierr)
 
   call bigdft_python_finalize()
 
-  !here a routine to free the environment should be called
-  call fmpi_barrier() !over comm world
-  !call MPI_BARRIER(MPI_COMM_WORLD,ierr)
-  call release_mpi_environment(bigdft_mpi)
-  !wait all processes before finalisation
-  call fmpi_barrier() !over comm world
-  call mpifinalize()
-
+  call bigdft_mpi_release()
 end subroutine bigdft_finalize
 
 
@@ -99,8 +40,11 @@ end function bigdft_error_ret
 
 !> Abort bigdft program
 subroutine bigdft_severe_abort()
-  use module_base
-  use yaml_output, only: yaml_comment,yaml_flush_document
+  use module_bigdft_output
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use module_bigdft_profiling
+  use f_utils
   implicit none
   integer :: ierr
   !local variables

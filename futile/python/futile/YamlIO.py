@@ -1,25 +1,28 @@
 import yaml
 from futile.Utils import write
 
-#function which removes from a set of lines the yaml_fields contained in the to_remove list
-def clean_logfile(logfile_lines,to_remove):
+
+# function which removes from a set of lines the yaml_fields contained in the
+# to_remove list
+def clean_logfile(logfile_lines, to_remove):
   """Remove yaml fields from a list of lines.
 
   Removes from a set of lines the yaml_fields contained in the to_remove list.
 
   Arguments:
-      logfile_lines (list): list of the lines of the logfile. Generated from a file by e.g. :py:meth:`~io.IOBase.readlines`.
+      logfile_lines (list): list of the lines of the logfile.
+      Generated from a file by e.g. :py:meth:`~io.IOBase.readlines`.
       to_remove (list): list of keys to remove from logfile_lines
 
   Returns:
       list of lines where the removed keys have as values the `"<folded>"` string
   """
-  line_rev=logfile_lines #list of the lines of the logfile
+  line_rev = logfile_lines #list of the lines of the logfile
   #loop in the reversed from (such as to parse by blocks)
-  extra_lines=20 #internal variable to be customized
+  extra_lines = 20 #internal variable to be customized
   line_rev.reverse()
   #clean the log
-  cleaned_logfile=[]
+  cleaned_logfile = []
   removed=[]
   #for line in line_rev: #line_iter:
   while len(line_rev) >0:
@@ -236,7 +239,7 @@ def load(file=None, stream=None, doc_lists=True, safe_mode=False,
 def dump(data, filename=None, raw=False, tar=False):
     """Encapsulate the dumping of dictionaries.
 
-    This function is useful to dump a dictionary in yaml or json-compliant form.
+    This function is useful to dump a dictionary in yaml or json form.
     This may be used as an alternative to the usual
     :py:meth:`yaml.dump <https://pyyaml.org/wiki/PyYAMLDocumentation>` method,
     especially when the dictionary to be dump'ed is heavy.

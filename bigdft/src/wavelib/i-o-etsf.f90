@@ -48,7 +48,7 @@ module internal_etsf
      use etsf_io_file
      use etsf_io_tools
      use dictionaries
-     use dynamic_memory
+     use module_bigdft_arrays
      implicit none
      integer, intent(in) :: ncid
      type(atomic_structure), intent(out) :: astruct
@@ -106,7 +106,9 @@ module internal_etsf
 
    subroutine etsf_read_descr(ncid, orbsd, n1_old, n2_old, n3_old, hx_old, hy_old, hz_old, &
          &   lstat, error, nvctr_old, nvctr_c_old, nvctr_f_old, rxyz_old, nat)
-      use module_base
+      use module_precisions
+      use module_bigdft_arrays
+      use module_bigdft_mpi
       use module_types
       use etsf_io_low_level
       use etsf_io
@@ -238,9 +240,9 @@ module internal_etsf
    END SUBROUTINE etsf_read_descr
 
    subroutine etsf_gcoordToLocreg(n1, n2, n3, nvctr_c, nvctr, gcoord, lr)
-      use module_defs
+      use f_precisions
       use module_types
-      use dynamic_memory
+      use module_bigdft_arrays
 
       implicit none
 
@@ -314,7 +316,6 @@ module internal_etsf
    END SUBROUTINE etsf_gcoordToLocreg
 
    subroutine etsf_orbsToStartCount(start, count, iorbp, orbs)
-      use module_base
       use module_types
 
       implicit none
@@ -350,7 +351,7 @@ END MODULE internal_etsf
 !> Read a ETSF (NETCDF) file containing wavefunctions.
 !! Only import the given iorbp (processor-related number), in a compress form.
 subroutine read_psi_compress_etsf(ncid, iorbp, orbs, nvctr, wfd, psi, lstat, error)
-   use module_base
+   use module_precisions
    use module_types
    use etsf_io_low_level
    use internal_etsf
@@ -407,8 +408,8 @@ END SUBROUTINE read_psi_compress_etsf
 !>   Read a ETSF (NETCDF) file containing wavefunctions.
 !!    Only import the given iorbp (processor-related number), in a grid form.
 subroutine read_psi_full_etsf(ncid, iorbp, orbs, n1, n2, n3, &
-      &   nvctr_c, nvctr, gcoord, psig, lstat, error)
-   use module_base
+     &   nvctr_c, nvctr, gcoord, psig, lstat, error)
+   use module_precisions
    use module_types
    use etsf_io_low_level
    use internal_etsf
@@ -462,7 +463,8 @@ END SUBROUTINE read_psi_full_etsf
 
 subroutine read_waves_from_list_etsf(iproc,filename,n1,n2,n3,hx,hy,hz,at,rxyz_old,rxyz, & 
       &   wfd,psi,norb,nspinor,iorbparr,isorb,eval)
-   use module_base
+   use module_precisions
+   use module_bigdft_arrays
    use module_types
    use etsf_io_low_level
    use etsf_io
@@ -609,7 +611,8 @@ subroutine read_waves_from_list_etsf(iproc,filename,n1,n2,n3,hx,hy,hz,at,rxyz_ol
 END SUBROUTINE read_waves_from_list_etsf
 
 subroutine readwavedescr_etsf(lstat, filename, norbu, norbd, nkpt, nspinor)
-   use module_base
+   use module_precisions
+   use module_bigdft_arrays
    use module_types
    use etsf_io_low_level
    use etsf_io_file
@@ -663,7 +666,8 @@ END SUBROUTINE readwavedescr_etsf
 
 subroutine readwavetoisf_etsf(lstat, filename, iorbp, hx, hy, hz, &
       &   n1, n2, n3, nspinor, psiscf)
-   use module_base
+   use module_precisions
+   use module_bigdft_arrays
    use module_types
    use etsf_io_low_level
    use etsf_io
@@ -777,7 +781,7 @@ END SUBROUTINE readwavetoisf_etsf
 !!   each wavelet.
 subroutine read_waves_etsf(iproc,filename,orbs,n1,n2,n3,hx,hy,hz,at,rxyz_old,rxyz,  & 
       &   wfd,psi)
-   use module_base
+   use module_precisions
    use module_types
 
    implicit none
@@ -802,7 +806,7 @@ END SUBROUTINE read_waves_etsf
 
 subroutine read_one_wave_etsf(iproc,filename,iorbp,isorb,nspinor,n1,n2,n3,&
       &   hx,hy,hz,at,rxyz_old,rxyz,wfd,psi,eval)
-   use module_base
+   use module_precisions
    use module_types
    implicit none
    integer, intent(in) :: iorbp,iproc,n1,n2,n3,nspinor,isorb
@@ -827,7 +831,7 @@ subroutine read_one_wave_etsf(iproc,filename,iorbp,isorb,nspinor,n1,n2,n3,&
 END SUBROUTINE read_one_wave_etsf
 
 subroutine write_psi_compress_etsf(ncid, iorbp, orbs, nvctr, wfd, psi)
-   use module_base
+   use module_precisions
    use module_types
    use etsf_io_low_level
    use internal_etsf
@@ -894,7 +898,9 @@ END SUBROUTINE write_psi_compress_etsf
 !!   each wavelet.
 subroutine write_waves_etsf(iproc,filename,orbs,n1,n2,n3,hx,hy,hz,at,rxyz,wfd,psi)
    use module_types
-   use module_base
+   use module_precisions
+   use module_bigdft_arrays
+   use module_bigdft_mpi
 
    use etsf_io_low_level
    use etsf_io
@@ -1242,14 +1248,15 @@ END SUBROUTINE write_waves_etsf
 
 subroutine read_pw_waves(filename, iproc, nproc, at, rxyz, Glr, orbs, psig, rhoij)
   use internal_etsf, only: etsf_read_astruct
-  use module_defs, only: gp, wp, pi_param
+  use module_precisions
+  use numerics, only: pi_param => pi
   use module_types, only: orbitals_data
   use locreg_operations
   use module_atoms
   use locregs
   use etsf_io_low_level
   use etsf_io
-  use dynamic_memory
+  use module_bigdft_arrays
   use f_utils
   use dictionaries
   use yaml_strings, only: yaml_toa
@@ -1538,7 +1545,7 @@ end subroutine read_pw_waves
 !! SOURCE
 
 subroutine sphere(cg,ndat,npw,cfft,n1,n2,n3,n4,n5,n6,kg_k,istwf_k,iflag,me_g0,shiftg,symm,xnorm)
-  use module_defs, only: dp
+  use module_precisions
  implicit none
 
 !Arguments ------------------------------------

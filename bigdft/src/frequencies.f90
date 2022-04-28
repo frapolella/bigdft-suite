@@ -18,13 +18,18 @@
 !! Use a file 'frequencies.res' to restart calculations.
 program frequencies
 
-   use module_base
+   use module_precisions
 !!$   use module_types
 !!$   use module_interfaces
 !!$   use m_ab6_symmetry
-   use yaml_output
    use bigdft_run
-   use dictionaries, only: f_err_throw
+   use module_bigdft_output
+   use module_bigdft_errors
+   use module_bigdft_mpi
+   use module_bigdft_arrays
+   use module_bigdft_profiling
+   use dictionaries
+   use numerics
    use abi_interfaces_numeric, only: abi_sort_dp
    use module_Atoms, only: move_this_coordinate
    use at_domain, only: domain_periodic_dims
@@ -741,7 +746,7 @@ contains
    !> Integrate forces (not used)
    subroutine integrate_forces(iproc,n_moves) !n(c) energies,forces (arg:2,3)
 
-      use module_base
+     use module_bigdft_arrays
 
       implicit none
       !Arguments
@@ -786,7 +791,7 @@ END PROGRAM frequencies
 !> Read the input variables needed for the frequencies calculation.
 !! Every argument should be considered as mandatory.
 subroutine frequencies_input_variables_new(iproc,dump,filename,in)
-  use module_base
+  use module_precisions
   use module_types
   use module_input
   implicit none

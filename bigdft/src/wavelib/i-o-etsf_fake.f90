@@ -12,7 +12,7 @@
 !> Read wavefunctions using ETSF format
 subroutine read_waves_etsf(iproc,filename,orbs,n1,n2,n3,hx,hy,hz,at,rxyz_old,rxyz,  & 
      wfd,psi)
-  use module_defs, only: wp,gp,dp
+  use module_precisions
   use module_types
   use compression
   implicit none
@@ -192,7 +192,7 @@ END SUBROUTINE readwavedescr_etsf
 
 
 subroutine read_pw_waves(filename, iproc, nproc, at, rxyz, Glr, orbs, psig, rhoij)
-  use module_defs, only: gp, wp
+  use module_precisions
   use module_atoms
   use locregs
   use module_types

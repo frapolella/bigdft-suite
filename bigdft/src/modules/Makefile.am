@@ -34,6 +34,11 @@ sirius_sources = sirius_fake.f90
 endif
 
 libmodules_a_SOURCES = ab7_mixing.f90 \
+	gaussians.f90 \
+	ao_inguess.f90 \
+	pseudopotentials.f90 \
+	precondLinear.f90 \
+	rcov.f90 \
 	dpbox.f90 \
 	psp_projectors.f90 \
 	psp_projectors_base.f90 \
@@ -96,6 +101,9 @@ libmodules_a_SOURCES = ab7_mixing.f90 \
 # Modules
 if CAPITALIZE
 modules = MODULE_TYPES.@MODULE_EXT@ \
+	GAUSSIANS.@MODULE_EXT@ \
+	AO_INGUESS.@MODULE_EXT@ \
+	PSEUDOPOTENTIALS.@MODULE_EXT@ \
 	MODULE_MIXING.@MODULE_EXT@ \
 	MODULE_INTERFACES.@MODULE_EXT@ \
 	MODULE_INPUT.@MODULE_EXT@ \
@@ -152,6 +160,9 @@ modules = MODULE_TYPES.@MODULE_EXT@ \
 	SIRIUS_MODE.@MODULE_EXT@
 else
 modules = module_types.@MODULE_EXT@ \
+	gaussians.@MODULE_EXT@ \
+	ao_inguess.@MODULE_EXT@ \
+	pseudopotentials.@MODULE_EXT@\
 	module_mixing.@MODULE_EXT@ \
 	module_interfaces.@MODULE_EXT@ \
 	module_input.@MODULE_EXT@ \
@@ -209,10 +220,23 @@ modules = module_types.@MODULE_EXT@ \
 	sirius_mode.@MODULE_EXT@
 endif
 
+if HAVE_PSPIO
+else
+libmodules_a_SOURCES += pspio_fake.f90
+pspio_deps = pspio_fake.o
+if CAPITALIZE
+modules += PSPIOF_M.@MODULE_EXT@
+else
+modules += pspiof_m.@MODULE_EXT@
+endif
+endif
+
+
 ATOMS_INCLUDES = astruct-inc.f90
 COMMS_INCLUDES = transpose-inc.f90
+AO_INCLUDES = eleconf-inc.f90 
 
-EXTRA_DIST = $(ATOMS_INCLUDES) $(COMMS_INCLUDES)
+EXTRA_DIST = $(ATOMS_INCLUDES) $(COMMS_INCLUDES) $(AO_INCLUDES)
 CLEANFILES = *.@MODULE_EXT@
 
 AM_FCFLAGS = -I. -I$(srcdir) -I$(top_builddir)/includes @MPI_INCLUDE@ @LIBABINIT_INCLUDE@ @LIB_XC_CFLAGS@ @LIB_FUTILE_CFLAGS@ @LIB_SIRIUS_CFLAGS@
@@ -226,6 +250,10 @@ $(modules): $(libmodules_a_OBJECTS)
 #multipole_base.o: base.o
 #fragment_base.o: public_keys.o
 
+$(libmodules_a_OBJECTS): ../helpers/libhelpers.a
+
+ao_inguess.o: $(AO_INCLUDES)
+pseudopotentials.o: ao_inguess.o $(pspio_deps)
 input.o: fragment_base.o
 input_dicts.o: fragment_base.o input.o
 atoms_data.o: $(ATOMS_INCLUDES) internal_coordinates.o input_dicts.o multipole_base.o
@@ -238,7 +266,7 @@ BigDFT_API.o: types.o interfaces.o atoms_data.o input_dicts.o psp_projectors.o c
 vdwcorrection.o: atoms_data.o
 private_api.o: types.o interfaces.o
 fragments.o: input_keys.o types.o fragment_base.o
-#psp_projectors_base.o:  gaussians.o
+psp_projectors_base.o:  gaussians.o
 psp_projectors.o: locregs_init.o psp_projectors_base.o atoms_data.o orbital_basis.o
 #communications_base.o: base.o
 #dpbox.o: base.o bounds.o

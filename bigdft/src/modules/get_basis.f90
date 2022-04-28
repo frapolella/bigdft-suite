@@ -26,8 +26,11 @@ module get_basis
       !   Calculates the localized basis functions phi. These basis functions are obtained by adding a
       !   quartic potential centered on the atoms to the ordinary Hamiltonian. The eigenfunctions are then
       !   determined by minimizing the trace until the gradient norm is below the convergence criterion.
-      use module_base
+      use module_precisions
       use module_types
+      use module_bigdft_profiling
+      use module_bigdft_mpi
+      use module_bigdft_errors
       use yaml_output
       use get_kernel, only: renormalize_kernel
       use module_interfaces, only: LocalHamiltonianApplication, SynchronizeHamiltonianApplication
@@ -49,6 +52,7 @@ module get_basis
       use locreg_operations
       use locregs_init, only: small_to_large_locreg
       use coeffs, only: calculate_density_kernel
+      use module_bigdft_arrays
       !  use Poisson_Solver
       !use allocModule
       implicit none
@@ -1189,8 +1193,9 @@ module get_basis
 
 
     subroutine improveOrbitals(iproc, nproc, tmb, nspin, ldiis, alpha, gradient, one_diis_mat)
-      use module_base
+      use module_precisions
       use module_types
+      use module_bigdft_profiling
       implicit none
       
       ! Calling arguments
@@ -1235,9 +1240,9 @@ module get_basis
 
 
     subroutine DIISorSD(iproc, it, trH, tmbopt, ldiis, alpha, alphaDIIS, lphioldopt, trH_ref, kernel_best, complete_reset)
-      use module_base
       use module_types
       use yaml_output
+      use module_bigdft_arrays
       implicit none
       
       ! Calling arguments
@@ -1418,7 +1423,8 @@ module get_basis
 
     !> Estimate the energy change, given by the product of the force and the "displacement" .
     subroutine estimate_energy_change(npsidim_orbs, orbs, lzd, nspin, psidiff, hpsi_noprecond, delta_energy)
-      use module_base
+      use module_bigdft_profiling
+      use module_bigdft_mpi
       use module_types
       implicit none
     
@@ -1461,7 +1467,7 @@ module get_basis
 
 
     subroutine allocate_precond_arrays(orbs, lzd, confdatarr, precond_convol_workarrays, precond_workarrays)
-      use module_base, only: gp
+      use module_precisions
       use module_types
       use locreg_operations
       implicit none
@@ -1505,7 +1511,7 @@ module get_basis
     
     
     subroutine deallocate_precond_arrays(orbs, lzd, precond_convol_workarrays, precond_workarrays)
-      use module_base, only: gp
+      use module_precisions
       use module_types
       use locreg_operations
       implicit none
@@ -1549,8 +1555,10 @@ module get_basis
                hpsi_noprecond, norder_taylor, max_inversion_error, precond_convol_workarrays, precond_workarrays,&
                wt_hphi, wt_philarge, &
                cdft, input_frag, ref_frags)
-      use module_base
+      use module_precisions
       use module_types
+      use module_bigdft_profiling
+      use module_bigdft_mpi
       use yaml_output
       use module_interfaces, only: preconditionall2
       use communications_base, only: work_transpose, TRANSPOSE_FULL, TRANSPOSE_GATHER
@@ -1567,6 +1575,8 @@ module get_basis
       use orthonormalization, only: orthoconstraintNonorthogonal
       use locreg_operations
       use coeffs, only: calculate_kernel_and_energy
+      use module_bigdft_arrays
+      use wrapper_linalg
       implicit none
     
       ! Calling arguments
@@ -2195,7 +2205,8 @@ module get_basis
     subroutine hpsitopsi_linear(iproc, nproc, it, ldiis, tmb, at, do_iterative_orthonormalization, sf_per_type, &
                lphiold, alpha, trH, alpha_mean, alpha_max, alphaDIIS, hpsi_small, ortho, psidiff, &
                experimental_mode, order_taylor, max_inversion_error, trH_ref, kernel_best, complete_reset)
-      use module_base
+      use module_bigdft_profiling
+      use module_bigdft_arrays
       use module_types
       use yaml_output
       use orthonormalization, only: orthonormalizeLocalized, iterative_orthonormalization
@@ -2323,7 +2334,7 @@ module get_basis
     
     
     subroutine build_gradient(iproc, nproc, tmb, target_function, hpsit_c, hpsit_f, hpsittmp_c, hpsittmp_f)
-      use module_base
+      use module_bigdft_profiling
       use module_types
       use sparsematrix_base, only: sparsematrix_malloc_ptr, assignment(=), &
                                    sparsematrix_malloc, SPARSE_TASKGROUP
@@ -2332,6 +2343,7 @@ module get_basis
       use communications, only: transpose_localized
       use transposed_operations, only: build_linear_combination_transposed
       use public_enums
+      use module_bigdft_arrays
       implicit none
     
       ! Calling arguments
@@ -2511,7 +2523,7 @@ module get_basis
 
     subroutine large_to_small_locreg(iproc, npsidim_orbs_small, npsidim_orbs_large, lzdsmall, lzdlarge, &
            orbs, philarge, phismall)
-      use module_base
+      use module_bigdft_profiling
       use module_types
       use locreg_operations, only: psi_to_locreg2
       implicit none

@@ -1,40 +1,34 @@
-def local_scr(nodes, ppn, omp, bigdft_prefix, **kwargs):
-    top = "#!/bin/sh\n"
-    top += '#PJM -L "node=' + str(nodes) + '"\n'
-    top += '#PJM -L "rscunit=rscunit_ft01"\n'
-    if nodes <= 384:
-      top += '#PJM -L "rscgrp=small"\n'
-    else:
-      top += '#PJM -L "rscgrp=large"\n'
-    top += '#PJM -L "elapse=1:00:00"\n'
-    top += '#PJM --mpi "max-proc-per-node=4"\n'
+from BigDFT.RemoteRunnerUtils import CallableAttrDict
+from BigDFT.URL import URL
 
-    name = kwargs["arguments"]["sys_name"]
+
+class FugakuScript(CallableAttrDict):
+    def __str__(self):
+        ppn = int(self.mpi/self.number_of_nodes)
+
+        top = "#!/bin/sh\n"
+        top += '#PJM -L "node=' + str(self.number_of_nodes) + '"\n'
+        top += '#PJM -L "rscunit=rscunit_ft01"\n'
+        if self.number_of_nodes <= 384:
+            top += '#PJM -L "rscgrp=small"\n'
+        else:
+            top += '#PJM -L "rscgrp=large"\n'
+        top += '#PJM -L "elapse=' + str(self.time) + '"\n'
+        top += '#PJM --mpi "max-proc-per-node=' + str(ppn) + '"\n'
+
+        middle = 'export FUTILE_PROFILING_DEPTH=0\n'
+        middle += 'module load Python3-CN\n'
+        middle += 'export FLIB_CNTL_BARRIER_ERR=FALSE\n'
+        middle += "source " + self.prefix + "/bin/bigdftvars.sh\n"
+        middle += 'export BIGDFT_MPIRUN="mpiexec -std ' + \
+                  self.jobname + '.txt"\n'
+        middle += "export OMP_NUM_THREADS=" + str(self.omp) + "\n"    
+
+        return top + middle
+
     
-    middle = 'export FUTILE_PROFILING_DEPTH=0\n'
-    middle += 'module load Python3-CN\n'
-    middle += 'export FLIB_CNTL_BARRIER_ERR=FALSE\n'
-    middle += "source " + bigdft_prefix + "/bin/bigdftvars.sh\n"
-    middle += 'export BIGDFT_MPIRUN="mpiexec -std ' + name + '.txt"\n'
-    middle += "export OMP_NUM_THREADS=" + str(omp) + "\n"    
-    
-    return top + middle
+submission_script = FugakuScript()
+submission_script.prefix = "/home/hp200179/u00771/binaries/bds/install"
+submission_script.submitter = "pjsub"
 
-BIGDFT_PREFIX='/home/hp200179/u00771/binaries/louis/install' 
-
-runner_args = {}
-runner_args["script"] = local_scr
-runner_args["skip"] = True
-runner_args["verbose"] = False
-runner_args["protocol"] = "Dill"
-
-runner_args["remote_dir"] = "/home/hp200179/u00771/runs/remote/benchmark" 
-runner_args["local_dir"] = "local_work"
-runner_args["url"] = "u00771@fugaku.r-ccs.riken.jp"
-runner_args["submitter"] = "pjsub"
-runner_args["python"] = "python3"
-
-# Script specifics
-runner_args["ppn"] = 4
-runner_args["omp"] = 12
-runner_args["bigdft_prefix"] = BIGDFT_PREFIX
+url = URL(host="fugaku.r-ccs.riken.jp")

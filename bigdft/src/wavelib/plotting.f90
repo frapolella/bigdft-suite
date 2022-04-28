@@ -8,9 +8,11 @@
 !!    For the list of contributors, see ~/AUTHORS 
 subroutine plot_density_cube_old(filename,iproc,nproc,n1,n2,n3,n1i,n2i,n3i,n3p,nspin,&
      hxh,hyh,hzh,at,rxyz,ngatherarr,rho)
-  use module_base
+  use module_precisions
   use module_types
   use at_domain, only: domain_geocode
+  use module_bigdft_mpi
+  use module_bigdft_arrays
   implicit none
   character(len=*), intent(in) :: filename
   integer, intent(in) :: iproc,n1i,n2i,n3i,n3p,n1,n2,n3,nspin,nproc
@@ -170,8 +172,9 @@ END SUBROUTINE plot_density_cube_old
 
 
 subroutine read_density_cube_old(filename, n1i,n2i,n3i, nspin, hxh,hyh,hzh, nat, rxyz,  rho)
-  use module_base
+  use module_precisions
   use module_types
+  use module_bigdft_arrays
   implicit none
   character(len=*), intent(in) :: filename
   integer, intent(out) ::  n1i,n2i,n3i
@@ -269,12 +272,14 @@ END SUBROUTINE read_density_cube_old
 !> the API of this function has to be modified to make it readable
 subroutine plot_wf(units_provided,orbname,nexpo,at,factor,lr,hgrids,rxyz,psi, &
            unit0_, unitx_, unity_, unitz_)
-  use module_base
+  use module_precisions
   use locregs, only: locreg_descriptors
   use module_types, only: atoms_data
   use locreg_operations
   use IObox, only: dump_field
   use at_domain, only: domain_geocode
+  use module_bigdft_arrays
+  use module_bigdft_errors
   implicit none
   !Arguments
   logical,intent(in) :: units_provided

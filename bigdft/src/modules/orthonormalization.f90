@@ -18,12 +18,14 @@ module orthonormalization
     !> extract the overlap matrix from two compressed functions
     !this is a quick wrapper to be used whan memory allocation of work arrays is not to be optimized
     subroutine overlap_matrix(phi1,nphi,lzd,orbs,collcom,smat,aux,matrix,phi2)
-      use module_base
+      use module_precisions
       use module_types, only: orbitals_data,local_zone_descriptors, linmat_auxiliary
       use sparsematrix_base, only: sparse_matrix,matrices
       use transposed_operations, only: calculate_overlap_transposed
       use communications_base, only: TRANSPOSE_FULL,comms_linear
       use communications, only: transpose_localized
+      use module_bigdft_arrays
+      use module_bigdft_mpi
       implicit none
       integer, intent(in) :: nphi
       type(orbitals_data),intent(in) :: orbs
@@ -79,7 +81,6 @@ module orthonormalization
                orbs, lzd, ovrlp, ovrlp_aux, inv_ovrlp_half, inv_ovrlp_half_aux, &
                collcom, orthpar, lphi, psit_c, psit_f, can_use_transposed, &
                ice_obj)
-      use module_base
       use module_types
       use communications_base, only: TRANSPOSE_FULL
       use communications, only: transpose_localized, untranspose_localized
@@ -92,6 +93,9 @@ module orthonormalization
                                    calculate_S_minus_one_half_onsite
       use foe_base, only: foe_data
       use yaml_output
+      use module_bigdft_arrays
+      use module_bigdft_mpi
+      use module_bigdft_profiling
       implicit none
     
       ! Calling arguments
@@ -238,11 +242,11 @@ module orthonormalization
 
     !> Orthogonalization where the "additional" support functions are handled separately
     subroutine iterative_orthonormalization(iproc, nproc, verbosity, iorder, at, nspin, sf_per_type, tmb)
-      use module_base
       use module_types, only: DFT_wavefunction
       use module_atoms, only: atoms_data
       use ao_inguess, only: aoig_data, aoig_data_null, aoig_set
       use yaml_output
+      use module_bigdft_arrays
       implicit none
     
       ! Calling arguments
@@ -327,7 +331,6 @@ module orthonormalization
     subroutine orthonormalize_subset(iproc, nproc, verbosity, methTransformOverlap, npsidim_orbs, &
                orbs, at, minorbs_type, maxorbs_type, lzd, ovrlp, ovrlp_aux, inv_ovrlp_half, inv_ovrlp_half_aux, &
                collcom, orthpar, lphi, psit_c, psit_f, can_use_transposed)
-      use module_base
       use module_types
       !use module_interfaces
       use communications_base, only: TRANSPOSE_FULL
@@ -341,6 +344,9 @@ module orthonormalization
                                        normalize_transposed
       use matrix_operations, only: overlapPowerGeneral, overlap_power_minus_one_half_parallel
       use yaml_output
+      use module_bigdft_arrays
+      use module_bigdft_mpi
+      use module_bigdft_profiling
       implicit none
     
       ! Calling arguments
@@ -566,7 +572,6 @@ module orthonormalization
                hpsit_c, hpsit_f, hpsit_c_orig, hpsit_f_orig, &
                can_use_transposed, overlap_calculated, inverse_allocated, calculate_inverse, norder_taylor, max_inversion_error, &
                npsidim_orbs_small, lzd_small, hpsi_noprecond, wt_philarge, wt_hphi, trH_direct)
-      use module_base
       use module_types
       use yaml_output
       use communications_base, only: work_transpose, TRANSPOSE_POST, TRANSPOSE_FULL, TRANSPOSE_GATHER
@@ -584,6 +589,9 @@ module orthonormalization
       use transposed_operations, only: calculate_overlap_transposed, build_linear_combination_transposed
       use matrix_operations, only: overlapPowerGeneral, check_taylor_order
       use foe_base, only: foe_data
+      use module_bigdft_arrays
+      use module_bigdft_mpi
+      use module_bigdft_profiling
       implicit none
     
       ! Calling arguments
@@ -910,9 +918,11 @@ module orthonormalization
 
 
     subroutine gramschmidt_coeff_trans(iproc,nproc,norbu,norb,basis_orbs,basis_overlap,basis_overlap_mat,coeff)
-      use module_base
       use module_types
       use sparsematrix_base, only: sparse_matrix, matrices
+      use module_bigdft_arrays
+      use module_bigdft_mpi
+      use module_bigdft_profiling
       implicit none
     
       integer, intent(in) :: iproc, nproc, norbu, norb
@@ -1082,7 +1092,6 @@ module orthonormalization
     subroutine gramschmidt_subset(iproc, nproc, verbosity, methTransformOverlap, npsidim_orbs, &
                orbs, at, minorbs_type, maxorbs_type, lzd, ovrlp, ovrlp_aux, inv_ovrlp_half, collcom, orthpar, &
                lphi, psit_c, psit_f, can_use_transposed)
-      use module_base
       use module_types
       !use module_interfaces, exceptThisOne => gramschmidt_subset
       use communications_base, only: TRANSPOSE_FULL
@@ -1093,6 +1102,8 @@ module orthonormalization
       use sparsematrix, only: gather_matrix_from_taskgroups_inplace
       use transposed_operations, only: calculate_overlap_transposed, build_linear_combination_transposed
       use yaml_output
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
     
       ! Calling arguments

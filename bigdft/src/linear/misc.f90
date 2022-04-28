@@ -12,12 +12,14 @@
 !! This routine can also be used to print the "support functions densities".
 subroutine write_orbital_density(iproc, transform_to_global, iformat, &
            filename, npsidim, psi, orbs, lzd_g, at, rxyz, dens, iorb_shift, lzd_l, in_which_locreg)
-  use module_base
   use module_types
   !use module_interface2, except_this_one => write_orbital_density
   use locreg_operations, only: lpsi_to_global2
   use public_enums
   use locregs, only: ensure_locreg_bounds
+  use module_bigdft_arrays
+  use module_bigdft_errors
+  use module_bigdft_profiling
   implicit none
 
   ! Calling arguments
@@ -157,7 +159,6 @@ end subroutine write_orbital_density
 
 
 subroutine plot_one_orbdens(lr, at, orbs, rxyz, hgrids, filename, iorb, iorb_shift, ispinor, binary, psi_g, dens)
-  use module_base
   use module_types
   use module_interfaces, only: filename_of_iorb, plot_wf
   use locregs
@@ -218,9 +219,9 @@ end subroutine plot_one_orbdens
 
 !> Plots the orbitals
 subroutine plotOrbitals(iproc, tmb, phi, nat, rxyz, hxh, hyh, hzh, it, basename)
-   use module_base
    use module_types
    use locreg_operations
+   use module_bigdft_arrays
    implicit none
 
    ! Calling arguments
@@ -768,9 +769,11 @@ end subroutine plotOrbitals
 
 
 subroutine local_potential_dimensions(iproc,Lzd,orbs,xc,ndimfirstproc)
-  use module_base
+  use module_precisions
+  use module_bigdft_profiling
   use module_types
   use module_xc
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: iproc, ndimfirstproc
   type(local_zone_descriptors), intent(inout) :: Lzd
@@ -875,9 +878,8 @@ end subroutine local_potential_dimensions
 
 
 subroutine print_orbital_distribution(iproc, nproc, orbs)
-use module_base
 use module_types
-use yaml_output
+use module_bigdft_output
 implicit none
 
 integer, intent(in) :: iproc, nproc
@@ -978,7 +980,6 @@ end subroutine print_orbital_distribution
 
 
 subroutine cut_at_boundaries(cut, tmb)
-  use module_base
   use module_types
   implicit none
 
@@ -1138,10 +1139,12 @@ end subroutine charge_center
 
 
 subroutine analyze_wavefunctions(output, region, lzd, orbs, npsidim, psi, ioffset)
-  use module_base
   use module_types
-  use yaml_output
+  use module_bigdft_output
+  use module_bigdft_errors
+  use module_bigdft_mpi
   use locregs, only: ensure_locreg_bounds
+  use module_bigdft_arrays
   implicit none
 
   ! Calling arguments
@@ -1215,11 +1218,12 @@ end subroutine analyze_wavefunctions
 
 
 subroutine analyze_one_wavefunction(lr, hgrids, npsidim, psi, ioffset, center, sigma)
-  use module_base
+  use module_precisions
   use module_types
   use locreg_operations
   use locregs
   use at_domain, only: domain_geocode
+  use module_bigdft_arrays
   implicit none
 
   ! Calling arguments
@@ -1303,11 +1307,15 @@ end subroutine analyze_one_wavefunction
 !! WARNING: This routine must not be called in parallel
 !! WARNING: This routine is not tested with spin polarization
 subroutine analyze_kernel(ntmb, norb, nat, coeff, kernel, rxyz, on_which_atom)
-  use module_base
+  use module_bigdft_profiling
+  use module_bigdft_mpi
+  use module_bigdft_output
+  use module_bigdft_errors
   use module_types
   use sparsematrix_base, only: matrices, matrices_null, allocate_matrices, &
                                deallocate_matrices
-  use yaml_output
+  use wrapper_linalg
+  use module_bigdft_arrays
   implicit none
   ! Calling arguments
   integer,intent(in) :: ntmb, norb, nat

@@ -10,10 +10,13 @@
 
 !> Program test for the convolution in GPU
 program conv_check_fft
-  use module_base
+  use module_precisions
+  use module_bigdft_arrays
   use Poisson_Solver, only: H_potential, coulomb_operator, pkernel_free, pkernel_init, pkernel_set
   use at_domain
   use numerics, only: onehalf,pi
+  use dictionaries
+  use yaml_parse
   implicit none
   integer  :: n1,n2,n3 !n(c) n1bis,n2bis,n3bis
   real(gp) :: hx,r2,sigma2,x,y,z,maxdiff,arg !n(c) epot,hy,hz
@@ -317,10 +320,10 @@ program conv_check_fft
 
 
 
-   call pkernel_free(pkernel,subname)
+   call pkernel_free(pkernel)
   call f_free(rhopot)
   call f_free(rhopot2)
-   call pkernel_free(pkernel2,subname)
+   call pkernel_free(pkernel2)
 
 
   call print_event_list(context)
@@ -542,7 +545,7 @@ contains
   end subroutine compare_1D_results
 
   subroutine transpose_kernel_forGPU(geocode,n01,n02,n03,pkernel,pkernel2)
-    use module_base
+    use module_precisions
     use Poisson_Solver, only: P_FFT_dimensions, S_FFT_dimensions, F_FFT_dimensions
     implicit none
     integer, intent(in) :: n01,n02,n03

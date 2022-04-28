@@ -16,7 +16,7 @@
 !! CDFT: where we constrain the difference - should later generalize this
 subroutine calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,calculate_overlap_matrix,meth_overlap,&
      first_it,calc_gradient)
-  use module_base
+  use module_bigdft_profiling
   use module_types
   use module_fragments
   use constrained_dft
@@ -52,7 +52,7 @@ end subroutine calculate_weight_matrix_lowdin_wrapper
 subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,constraint,input_constraint,tmb,input_frag,&
                                           ref_frags,calculate_overlap_matrix,calculate_ovrlp_half,meth_overlap,frac_w_guess,&
                                           first_it,cdft_psit_c,cdft_psit_f,calc_gradient)
-  use module_base
+  use module_precisions
   use module_types
   use module_fragments
   use constrained_dft
@@ -66,6 +66,9 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,constrain
                           gather_matrix_from_taskgroups_inplace, uncompress_matrix2
   use transposed_operations, only: calculate_overlap_transposed
   use matrix_operations, only: overlapPowerGeneral
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
   type(sparse_matrix), intent(in) :: weight_matrix
   type(matrices), intent(inout) :: weight_matrix_
@@ -291,7 +294,7 @@ end subroutine calculate_weight_matrix_lowdin
 
 
 subroutine get_proj_mat(constraint, input_constraint, input_frag, ref_frags, tmb, proj_mat)
-  use module_base
+  use module_precisions
   use constrained_dft
   use module_types
   use module_fragments
@@ -396,10 +399,12 @@ end subroutine get_proj_mat
 
 
 subroutine get_cdft_orbital(norb,orbital,input_frag_constraint,input_frag,ref_frags)
-  use module_base
+  use module_precisions
   use module_types
   use module_fragments
   use constrained_dft
+  use module_bigdft_mpi
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: norb
   real(gp), dimension(norb), intent(inout) :: orbital

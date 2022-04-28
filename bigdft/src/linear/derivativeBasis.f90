@@ -10,7 +10,6 @@
 
 !> Calculate all derviative for the support functions
 subroutine get_derivative_supportfunctions(ndim, hgrid, lzd, lorbs, phi, phid)
-  use module_base
   use module_types
   implicit none
   
@@ -41,7 +40,6 @@ end subroutine get_derivative_supportfunctions
 
 
 subroutine get_one_derivative_supportfunction(ilr,hgrid,lzd,phi,phid)
-   use module_base
    use module_types
    implicit none
    
@@ -120,7 +118,7 @@ subroutine get_one_derivative_supportfunction(ilr,hgrid,lzd,phi,phid)
 contains
 
   subroutine allocateWorkarrays()
-  
+    use module_bigdft_arrays
     ! THIS IS COPIED FROM allocate_work_arrays. Works only for free boundary.
     nf=(lzd%llr(ilr)%d%nfu1-lzd%llr(ilr)%d%nfl1+1)*(lzd%llr(ilr)%d%nfu2-lzd%llr(ilr)%d%nfl2+1)* &
        (lzd%llr(ilr)%d%nfu3-lzd%llr(ilr)%d%nfl3+1)
@@ -159,7 +157,7 @@ contains
 
 
   subroutine deallocateWorkarrays
-
+    use module_bigdft_arrays
     call f_free(w_c)
     call f_free(w_f)
     call f_free(w_f1)
@@ -436,7 +434,7 @@ end subroutine get_one_derivative_supportfunction
 
 
 subroutine get_derivative(idir, ndim, hgrid, orbs, lzd, phi, phider)
-  use module_base
+  use module_bigdft_arrays
   use module_types
   implicit none
   

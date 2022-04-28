@@ -17,7 +17,7 @@ module module_sqn
 contains
 
 subroutine modify_gradient(nat,ndim,rrr,eval,res,fxyz,alpha,dd)
-    use module_base
+    use module_precisions
     implicit none
     !parameters
     integer, intent(in) :: nat
@@ -75,8 +75,9 @@ end subroutine
 subroutine getSubSpaceEvecEval(label,iproc,verbosity,nat,nhist,nhistx&
                               ,ndim,cutoffratio,lwork,work,idx,rxyz,&
                               fxyz,aa,rr,ff,rrr,fff,eval,res,success)
-    use module_base
+    use module_precisions
     use yaml_output
+    use yaml_strings
     !hard-coded parameters:
     !threshold for linear dependency:
     !if (eval(idim)/eval(nhist).gt.1.e-4_gp) then
@@ -244,8 +245,9 @@ end subroutine
 subroutine findbonds(label,iproc,verbosity,nat,rcov,pos,nbond,&
                     iconnect)
 !has to be called before findsad (if operating in biomolecule mode)
-    use module_base
+    use module_precisions
     use yaml_output
+    use module_bigdft_errors
     implicit none
     !parameters
     integer, intent(in) :: iproc,verbosity,nat
@@ -282,7 +284,7 @@ end subroutine
 
 subroutine projectbond(nat,nbond,rat,fat,fstretch,iconnect,wold,&
                         alpha_stretch0,alpha_stretch)
-    use module_base, only: gp
+    use module_precisions
     implicit none
     integer, intent(in) :: nat
     integer, intent(in) :: nbond

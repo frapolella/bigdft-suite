@@ -11,8 +11,9 @@
 !> assignToLocreg does not take into account the Kpts yet !!
 !! @warning assignToLocreg does not take into account the Kpts yet !!
 subroutine assignToLocreg(iproc,nproc,nspinor,nspin,atoms,orbs,Lzd)
-  use module_base
   use module_types
+  use module_bigdft_arrays
+  use module_bigdft_mpi
   !use ao_inguess, only: count_atomic_shells, ao_nspin_ig
   implicit none
 

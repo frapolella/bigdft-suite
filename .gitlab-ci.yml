@@ -224,7 +224,7 @@ pybigdft-nbtests:
   stage: check
   before_script:
     - *test_environment_variables
-    - source tmp/install/bin/bigdftvars.sh
+    - source tmp_client/install/bin/bigdftvars.sh
     - export BigDFT_loglvl="debug"
     - export BigDFT_logpath=${CI_PROJECT_DIR}/tmp_tests
   script:
@@ -236,8 +236,9 @@ pybigdft-nbtests:
   artifacts:
     when: always
     paths:
-      - tmp_tests
-  retry: 2  # remoterunner tests can run for variable times, producing differing outputs. This will trigger a false negative
+      - tmp_tests*
+      - tmp_tests/*
+  needs: [client-build]
 
 Sphinx:
   image: $SDK_DOCKER_IMAGE

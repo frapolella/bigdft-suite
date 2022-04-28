@@ -10,10 +10,11 @@
 
 !> Calls the preconditioner for each orbital treated by the processor
 subroutine preconditionall(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero)
-  use module_base
+  use module_precisions
   use module_types
   use locregs
   use at_domain, only: domain_geocode
+  use wrapper_linalg
   implicit none
   integer, intent(in) :: ncong
   real(gp), intent(in) :: hx,hy,hz
@@ -210,13 +211,18 @@ END SUBROUTINE preconditionall
 !> Generalized for the Linearscaling code
 subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,confdatarr,gnrm,gnrm_zero,&
                             linear_precond_convol_workarrays, linear_precond_workarrays)
-  use module_base
+  use module_precisions
   use module_types
   use Poisson_Solver, except_dp => dp, except_gp => gp
-  use yaml_output
+  use module_bigdft_output
   use locregs
   use locreg_operations
   use at_domain, only: domain_geocode
+  use module_bigdft_mpi
+  use module_bigdft_errors
+  use module_bigdft_arrays
+  use module_bigdft_profiling
+  use wrapper_linalg
   implicit none
   integer, intent(in) :: iproc,nproc,ncong,npsidim
   real(gp), intent(in) :: hx,hy,hz
@@ -470,7 +476,7 @@ END SUBROUTINE preconditionall2
 
 ! > This function has been created also for the GPU-ported routines
 subroutine cprecr_from_eval(mesh,eval_zero,eval,cprecr)
-  use module_base
+  use module_precisions
   use box, only: cell
   use at_domain, only: domain_geocode
   implicit none
@@ -500,9 +506,11 @@ END SUBROUTINE cprecr_from_eval
 !> Routine used for the k-points, eventually to be used for all cases
 subroutine precondition_residue(lr,ncplx,ncong,cprecr,&
      hx,hy,hz,kx,ky,kz,x)
-  use module_base
+  use module_precisions
   use locregs
   use locreg_operations
+  use module_bigdft_arrays
+  use wrapper_linalg
   ! Solves (KE+cprecr*I)*xx=yy by conjugate gradient method
   ! x is the right hand side on input and the solution on output
   implicit none
@@ -584,11 +592,12 @@ END SUBROUTINE precondition_residue
 
 
 subroutine finalise_precond_residue(mesh,hybrid_on,ncplx,wfd,scal,x)
-  use module_base
+  use module_precisions
   use module_types
   use compression
   use box, only: cell
   use at_domain, only: domain_geocode
+  use module_bigdft_profiling
   implicit none
 !!$  character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
   type(cell), intent(in) :: mesh
@@ -626,11 +635,14 @@ END SUBROUTINE finalise_precond_residue
 
 
 subroutine calculate_rmr_new(mesh,hybrid_on,ncplx,wfd,scal,r,b,rmr_new)
-  use module_base
+  use module_precisions
   use module_types
   use compression
   use box, only: cell
   use at_domain, only: domain_geocode
+  use module_bigdft_profiling
+  use module_bigdft_arrays
+  use wrapper_linalg
   implicit none
 !!$  character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
   type(cell), intent(in) :: mesh
@@ -671,10 +683,12 @@ END SUBROUTINE calculate_rmr_new
 
 
 subroutine precondition_preconditioner(lr,ncplx,hx,hy,hz,scal,cprecr,w,x,b)
-  use module_base
+  use module_precisions
   use locregs
   use locreg_operations
   use at_domain, only: domain_geocode
+  use module_bigdft_profiling
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: ncplx
   real(gp), intent(in) :: hx,hy,hz,cprecr
@@ -876,7 +890,7 @@ END SUBROUTINE precondition_preconditioner
 
 subroutine precond_locham(ncplx,lr,hx,hy,hz,kx,ky,kz,&
      cprecr,x,y,w,scal)! y:=Ax
-  use module_base
+  use module_precisions
   use locregs
   use locreg_operations
   use at_domain, only: domain_geocode
@@ -1004,7 +1018,7 @@ subroutine calc_grad_reza(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
      scal,cprecr,hgrid,ibyz_c,ibxz_c,ibxy_c,ibyz_f,ibxz_f,ibxy_f,&
      xpsi_c,xpsi_f,ypsi_c,ypsi_f,&
      xpsig_c,xpsig_f,ypsig_c,ypsig_f,x_f1,x_f2,x_f3)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
   integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
@@ -1049,7 +1063,9 @@ END SUBROUTINE calc_grad_reza
 
 subroutine prec_diag(n1,n2,n3,hgrid,nseg_c,nvctr_c,nvctr_f,&
      keyg_c,keyv_c,hpsi_c,hpsi_f,c,scal,a2,b2)
-  use module_base
+  use module_precisions
+  use module_bigdft_profiling
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nvctr_f
   real(wp), intent(in) :: c,a2,b2
@@ -1181,7 +1197,7 @@ END SUBROUTINE prec_diag
 
 
 subroutine precond_proper(nd1,nd2,nd3,x,num_trans,n1,n2,n3,h0,h1,h2,h3,eps)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: nd1,nd2,nd3,num_trans
   integer, intent(inout) :: n1,n2,n3
@@ -1302,7 +1318,8 @@ END SUBROUTINE precond_proper
 subroutine precong(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
      nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
      ncong,cprecr,hgrid,ibyz_c,ibxz_c,ibxy_c,ibyz_f,ibxz_f,ibxy_f,hpsi)
-  use module_base
+  use module_precisions
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
   integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f,ncong

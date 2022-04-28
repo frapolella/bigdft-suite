@@ -41,7 +41,8 @@ END SUBROUTINE init_acceleration_OCL
 
 
 subroutine allocate_data_OCL(n1,n2,n3,mesh_coarse,nspin,wfd,orbs,GPU)
-  use module_base
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   use module_types
   use compression
   use box, only: cell
@@ -194,7 +195,7 @@ END SUBROUTINE allocate_data_OCL
 
 
 subroutine free_gpu_OCL(GPU,orbs,nspin)
-  use module_base
+  use module_bigdft_arrays
   use module_types
   implicit none
   integer, intent(in) :: nspin
@@ -269,7 +270,7 @@ END SUBROUTINE free_gpu_OCL
 
 
 subroutine daub_to_isf_OCL(lr,psi,psi_r,GPU)
-  use module_base
+  use module_precisions
   use module_types
   use locregs
   use at_domain, only: domain_periodic_dims
@@ -329,7 +330,7 @@ END SUBROUTINE daub_to_isf_OCL
 
 
 subroutine isf_to_daub_OCL(lr,psi_r,psi,GPU)
-  use module_base
+  use module_precisions
   use module_types
   use locregs
   use at_domain, only: domain_periodic_dims
@@ -390,7 +391,7 @@ END SUBROUTINE isf_to_daub_OCL
 
 subroutine local_hamiltonian_OCL(orbs,lr,hx,hy,hz,&
      nspin,pot,psi,hpsi,ekin_sum,epot_sum,GPU)
-  use module_base
+  use module_precisions
   use module_types
   use locregs
   use at_domain, only: domain_periodic_dims
@@ -587,7 +588,7 @@ END SUBROUTINE local_hamiltonian_OCL
 
 
 subroutine finish_hamiltonian_OCL(orbs,ekin_sum,epot_sum,GPU)
-  use module_base
+  use module_precisions
   use module_types
   implicit none
   type(orbitals_data), intent(in) :: orbs
@@ -620,7 +621,9 @@ END SUBROUTINE finish_hamiltonian_OCL
 
 
 subroutine preconditionall_OCL(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero,GPU)
-  use module_base
+  use module_precisions
+  use module_bigdft_profiling
+  use module_bigdft_arrays
   use module_types
   use locreg_operations, only: workarr_precond,allocate_work_arrays,deallocate_work_arrays
   use locregs
@@ -907,7 +910,7 @@ END SUBROUTINE preconditionall_OCL
 
 subroutine local_partial_density_OCL(orbs,&
      nrhotot,lr,nspin,psi,rho_p,GPU)
-  use module_base
+  use module_precisions
   use module_types
   use locregs
   use at_domain, only: domain_periodic_dims

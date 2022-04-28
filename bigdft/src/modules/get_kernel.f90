@@ -21,12 +21,13 @@ module get_kernel
         calculate_KS_residue,calculate_gap,energs_work,remove_coupling_terms,factor,tel,occopt,&
         full_coeffs, store_overlap_matrices, &
         convcrit_dmin,nitdmin,curvefit_dmin,ldiis_coeff,reorder,cdft,updatekernel,hphi_pspandkin,eproj,ekin)
-      use module_base
+      use module_precisions
       use module_types
       use module_interfaces, only: LocalHamiltonianApplication, SynchronizeHamiltonianApplication
       use Poisson_Solver, except_dp => dp, except_gp => gp
       use diis_sd_optimization
       use yaml_output
+      use module_bigdft_mpi
       use communications_base, only: TRANSPOSE_FULL
       use communications, only: transpose_localized, start_onesided_communication, communicate_basis_for_density_collective
       use constrained_dft
@@ -50,6 +51,9 @@ module get_kernel
       use locreg_operations, only: confpot_data
       use foe_base, only: foe_data_get_real
       use coeffs, only: get_coeffs_diagonalization, calculate_kernel_and_energy
+      use module_bigdft_arrays
+      use module_bigdft_errors
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -602,9 +606,11 @@ module get_kernel
 
 
     subroutine reconstruct_kernel(iproc, nproc, inversion_method, blocksize_dsyev, blocksize_pdgemm, &
-               orbs, tmb, overlap_calculated)
-      use module_base
+         orbs, tmb, overlap_calculated)
       use module_types
+      use module_bigdft_profiling
+      use module_bigdft_arrays
+      use module_bigdft_mpi
       use communications_base, only: TRANSPOSE_FULL
       use communications, only: transpose_localized
       use sparsematrix_base, only: sparsematrix_malloc_ptr, DENSE_FULL, assignment(=)
@@ -684,13 +690,15 @@ module get_kernel
     !> Passing sparse ovrlp, but for now assuming ovrlp%matrix will be allocated and filled if using dense
     subroutine reorthonormalize_coeff(iproc, nproc, norb, blocksize_dsyev, blocksize_pdgemm, inversion_method, basis_orbs, &
                basis_overlap, KS_overlap, basis_overlap_mat, coeff, orbs)
-      use module_base
+      use module_bigdft_profiling
+      use module_bigdft_mpi
       use module_types
       use sparsematrix_base, only: sparse_matrix, matrices, matrices_null, &
            deallocate_matrices
       use yaml_output, only: yaml_newline, yaml_map, yaml_warning
       use matrix_operations, only: overlapPowerGeneral, overlap_minus_one_half_serial, deviation_from_unity_parallel
       use orthonormalization, only: gramschmidt_coeff_trans
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments
@@ -1148,7 +1156,6 @@ module get_kernel
 
     subroutine renormalize_kernel(iproc, nproc, order_taylor, max_inversion_error, tmb, ovrlp,&
            store_overlap_matrices)
-      use module_base
       use module_types
       use sparsematrix_base, only: sparsematrix_malloc_ptr, sparsematrix_malloc, assignment(=), &
                                    SPARSE_FULL, DENSE_FULL, DENSE_MATMUL, SPARSEMM_SEQ, &
@@ -1157,6 +1164,9 @@ module get_kernel
       use sparsematrix, only: uncompress_matrix
       use matrix_operations, only: overlapPowerGeneral, check_taylor_order
       use foe_common, only: retransform_ext
+      use module_bigdft_profiling
+      use module_bigdft_mpi
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments
@@ -1263,7 +1273,6 @@ module get_kernel
 
 
     subroutine calculate_gap_FOE(iproc, nproc, input, orbs_KS, tmb)
-      use module_base
       use module_types
       use foe_base, only: foe_data, foe_data_null, foe_data_get_real, foe_data_set_real, &
                           foe_data_deallocate, copy_foe_data
@@ -1273,6 +1282,10 @@ module get_kernel
                                    SPARSE_TASKGROUP, assignment(=)
       use yaml_output
       use public_enums
+      use module_bigdft_arrays
+      use numerics
+      use module_bigdft_mpi
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -1529,8 +1542,10 @@ module get_kernel
 
 
     subroutine get_KS_residue(iproc, nproc, tmb, KSorbs, hpsit_c, hpsit_f, KSres)
-      use module_base
+      use module_bigdft_arrays
       use module_types
+      use module_bigdft_mpi
+      use module_bigdft_profiling
       use sparsematrix_base, only: sparse_matrix, sparse_matrix_null, deallocate_sparse_matrix, &
                                    matrices_null, allocate_matrices, deallocate_matrices, &
                                    sparsematrix_malloc_ptr, DENSE_FULL, assignment(=)
@@ -1724,13 +1739,16 @@ module get_kernel
     !!  reducing the effective number of degrees of freedom.
     subroutine optimize_coeffs(iproc, nproc, orbs, tmb, ldiis_coeff, fnrm, fnrm_crit, itmax, energy, sd_fit_curve, &
         factor, itout, it_scc, order_taylor, max_inversion_error, reorder, num_extra)
-      use module_base
+      use module_precisions
       use module_types
+      use module_bigdft_arrays
       !use module_interfaces, fake_name => optimize_coeffs
       use diis_sd_optimization
-      use yaml_output
+      use module_bigdft_output
+      use module_bigdft_mpi
       use sparsematrix, only: gather_matrix_from_taskgroups_inplace, extract_taskgroup_inplace
       use coeffs, only: calculate_kernel_and_energy
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -2131,6 +2149,8 @@ module get_kernel
     !!  type(system_fragment), dimension(input%frag%nfrag_ref), intent(in) :: ref_frags
     !!  integer, dimension(2), intent(in) :: cdft_orb
     !!  type(cdft_data), intent(inout) :: cdft
+      use module_bigdft_mpi
+      use module_bigdft_arrays
 
     !!  integer :: iorb, istat, iall, ifrag, ispin, iiorb, iorbs, nfrag_charged
     !!  integer, dimension(2) :: ifrag_charged
@@ -2380,8 +2400,10 @@ module get_kernel
 
 
     subroutine calculate_coeffMatcoeff(nproc,matrix,basis_orbs,ksorbs,coeff,mat_coeff)
-      use module_base
       use module_types
+      use module_bigdft_profiling
+      use module_bigdft_mpi
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments
@@ -2417,9 +2439,11 @@ module get_kernel
 
     !> Same as above but only calculating diagonal elements
     subroutine calculate_coeffMatcoeff_diag(matrix,basis_orbs,ksorbs,coeff,mat_coeff_diag)
-      use module_base
       use module_types
-      use yaml_output
+      use module_bigdft_profiling
+      use module_bigdft_mpi
+      use module_bigdft_output
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments
@@ -2504,8 +2528,8 @@ module get_kernel
     !> not really fragment related so prob should be moved - reorders coeffs by eval
       ! output ipiv in case want to use it for something else
       subroutine order_coeffs_by_energy(nstate,ntmb,coeff,eval,ipiv)
-      use module_base
-      use module_types
+      use module_precisions
+      use module_bigdft_arrays
       implicit none
       integer, intent(in) :: nstate, ntmb
       real(kind=gp), dimension(ntmb,nstate), intent(inout) :: coeff
@@ -2730,10 +2754,13 @@ module get_kernel
 
 
     subroutine find_alpha_sd(iproc,nproc,alpha,tmb,orbs,coeffp,grad,energy0,fnrm,pred_e,taylor_order)
-      use module_base
+      use module_precisions
       use module_types
+      use module_bigdft_profiling
+      use module_bigdft_mpi
       use sparsematrix, only: gather_matrix_from_taskgroups_inplace, extract_taskgroup_inplace
       use coeffs, only: calculate_kernel_and_energy
+      use module_bigdft_arrays
       implicit none
       integer, intent(in) :: iproc, nproc, taylor_order
       real(kind=gp), intent(inout) :: alpha
@@ -2813,7 +2840,7 @@ module get_kernel
     !> calculate grad_cov_i^a = f_i (I_ab - S_ag K^gb) H_bg c_i^d
     !! then grad=S^-1grad_cov
     subroutine calculate_coeff_gradient(iproc,nproc,tmb,order_taylor,max_inversion_error,KSorbs,grad_cov,grad)
-      use module_base
+      use module_precisions
       use module_types
       use sparsematrix_base, only: matrices, sparsematrix_malloc_ptr, DENSE_FULL, assignment(=), &
                                    matrices_null, allocate_matrices, deallocate_matrices
@@ -2821,6 +2848,9 @@ module get_kernel
       use matrix_operations, only: overlapPowerGeneral, check_taylor_order
       use parallel_linalg, only: dgesv_parallel
       use coeffs, only: calculate_density_kernel
+      use module_bigdft_profiling
+      use module_bigdft_mpi
+      use module_bigdft_arrays
       implicit none
 
       integer, intent(in) :: iproc, nproc
@@ -3420,8 +3450,7 @@ module get_kernel
 
 
     subroutine precondition_gradient_coeff(ntmb, norb, ham, ovrlp, grad)
-      use module_base
-      use module_types
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments
@@ -3475,7 +3504,6 @@ module get_kernel
 
 
     subroutine initialize_DIIS_coeff(isx, ldiis)
-      use module_base
       use module_types
       implicit none
 
@@ -3497,8 +3525,8 @@ module get_kernel
 
 
     subroutine allocate_DIIS_coeff(tmb, ldiis)
-      use module_base
       use module_types
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments

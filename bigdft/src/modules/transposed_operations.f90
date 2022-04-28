@@ -14,12 +14,14 @@ module transposed_operations
 
     subroutine calculate_overlap_transposed(iproc, nproc, orbs, collcom, &
                psit_c1, psit_c2, psit_f1, psit_f2, smat, aux, ovrlp)
-      use module_base
       use module_types, only: orbitals_data
       use communications_base, only: comms_linear
       use sparsematrix_base, only: sparse_matrix, matrices
       use sparsematrix, only: synchronize_matrix_taskgroups
       use module_types, only: linmat_auxiliary
+      use module_bigdft_arrays
+      use module_bigdft_mpi
+      use module_bigdft_profiling
       implicit none
       
       ! Calling arguments
@@ -628,11 +630,13 @@ module transposed_operations
     
     
     subroutine normalize_transposed(iproc, nproc, orbs, nspin, collcom, psit_c, psit_f, norm)
-      use module_base
       use module_types, only: orbitals_data
       use communications_base, only: comms_linear
       use yaml_output
-      use yaml_output
+      use yaml_strings
+      use module_bigdft_arrays
+      use module_bigdft_mpi
+      use wrapper_linalg
       implicit none
       
       ! Calling arguments
@@ -781,10 +785,11 @@ module transposed_operations
     
     subroutine build_linear_combination_transposed(collcom, sparsemat, aux, mat, psitwork_c, psitwork_f, &
          reset, psit_c, psit_f, iproc)
-      use module_base
       use communications_base, only: comms_linear
       use sparsematrix_base, only: sparse_matrix, matrices
       use module_types, only: linmat_auxiliary
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
       
       ! Calling arguments

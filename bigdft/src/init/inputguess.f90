@@ -9,11 +9,13 @@
 !> Generate the input guess via the inguess_generator
 subroutine inputguess_gaussian_orbitals(iproc,nproc,at,rxyz,nvirt,nspin,&
       &   orbs,orbse,norbsc_arr,locrad,G,psigau,eks,iversion,mapping,quartic_prefactor)
-   use module_base
+   use module_precisions
    use module_types
    use module_interfaces, only: AtomicOrbitals, orbitals_descriptors
-   use yaml_output
+   use module_bigdft_output
+   use module_bigdft_errors
    use public_enums
+   use module_bigdft_arrays
    implicit none
    integer, intent(in) :: iproc,nproc,nspin
    integer, intent(inout) :: nvirt
@@ -180,7 +182,7 @@ END SUBROUTINE inputguess_gaussian_orbitals
 
 !> Read atomic orbitals
 subroutine readAtomicOrbitals(at,norbe,norbsc,nspin,nspinor,norbsc_arr,locrad)
-   use module_base, only: gp
+   use module_precisions
    use ao_inguess, only: atomic_info,ao_nspin_ig,count_atomic_shells
    use module_types
    implicit none
@@ -248,12 +250,15 @@ END SUBROUTINE readAtomicOrbitals
 !> Generate atomic orbitals
 subroutine AtomicOrbitals(iproc,at,rxyz,norbe,orbse,norbsc,&
       &   nspin,eks,G,gaucoeff,iorbtolr,mapping,quartic_prefactor)
-   use module_base
+   use module_precisions
    use ao_inguess, only: iguess_generator,print_eleconf,ao_nspin_ig,count_atomic_shells,&
         nmax_occ => nmax_occ_ao
    use module_types
-   use yaml_output
+   use module_bigdft_output
    use module_atoms
+   use module_bigdft_errors
+   use dictionaries
+   use module_bigdft_arrays
    implicit none
    integer, intent(in) :: norbe,iproc
    integer, intent(in) :: norbsc,nspin
@@ -801,9 +806,8 @@ END SUBROUTINE AtomicOrbitals
 !> Calculates the kinetic energy of an atomic wavefunction expressed in Gaussians
 !! the output psiatn is a normalized version of psiat
 subroutine atomkin(l,ng,xp,psiat,psiatn,ek)
-   use module_base
-   !use module_types, only: f_err_throw, BIGDFT_RUNTIME_ERROR
-   use yaml_strings, only: yaml_toa
+   use module_precisions
+   use module_bigdft_errors
    implicit none
    integer, intent(in) :: l,ng
    real(gp), dimension(ng), intent(in) :: xp,psiat
@@ -869,8 +873,8 @@ END SUBROUTINE atomkin
 
 
 subroutine calc_coeff_inguess(l,m,nterm_max,nterm,lx,ly,lz,fac_arr)
-   use module_base
-   use yaml_strings, only: yaml_toa
+   use module_precisions
+   use module_bigdft_errors
    implicit none
    integer, intent(in) :: l,m,nterm_max
    integer, intent(out) :: nterm
@@ -1193,7 +1197,9 @@ END SUBROUTINE calc_coeff_inguess
 subroutine gatom(rcov,rprb,lmax,lpx,noccmax,occup,&
       &   zion,alpz,gpot,alpl,hsep,alps,ngv,ngc,nlccpar,vh,xp,rmt,fact,nintp,&
       &   aeval,ng,psi,res,chrg,iorder)
-   use module_base, only: gp,f_err_throw,BIGDFT_RUNTIME_ERROR,safe_exp,safe_erf
+   use module_precisions
+   use module_bigdft_errors
+   use numerics
    use yaml_strings, only: yaml_toa
    use abi_interfaces_numeric, only: abi_derf_ab
    implicit none
@@ -1627,7 +1633,8 @@ END SUBROUTINE gatom
 subroutine resid(lmax,lpx,noccmax,rprb,xp,aeval,psi,rho,&
       &   ng,res,zion,alpz,alpl,gpot,pp1,pp2,pp3,alps,hsep,fact,n_int,&
       &   potgrd,xcgrd,noproj)
-   use module_base, only: gp,safe_exp
+   use module_precisions
+   use numerics
    use abi_interfaces_numeric, only: abi_derf_ab
    implicit real(gp) (a-h,o-z)
    logical :: noproj
@@ -1725,7 +1732,9 @@ END SUBROUTINE resid
 
 
 subroutine crtvh(ng,lmax,xp,vh,rprb,fact,n_int,rmt)
-   use module_base, only: gp,f_err_throw,BIGDFT_RUNTIME_ERROR,safe_exp
+   use module_precisions
+   use module_bigdft_errors
+   use numerics
    use yaml_strings, only: yaml_toa
    implicit none
    !implicit real(gp) (a-h,o-z)
@@ -1820,7 +1829,8 @@ END SUBROUTINE crtvh
 
 
 function wave(ng,ll,xp,psi,r)
-   use module_base, only: gp,safe_exp
+   use module_precisions
+   use numerics
    implicit none
    !Arguments
    integer, intent(in) :: ll,ng
@@ -1844,7 +1854,7 @@ END FUNCTION wave
 !!
 !!
 function emuxc(rho)
-   use module_base, only: gp
+   use module_precisions, only: gp
    implicit none
    real(gp), intent(in) :: rho
    real(gp) :: emuxc
@@ -1882,8 +1892,8 @@ END FUNCTION emuxc
 
 !> Restricted version of the Gamma function
 function gamma_restricted(x)
-   use module_base, only: gp,f_err_throw,BIGDFT_RUNTIME_ERROR
-   use yaml_strings, only: yaml_toa
+   use module_precisions
+   use module_bigdft_errors
    implicit none
    !Arguments
    real(gp), intent(in) :: x
@@ -1915,7 +1925,7 @@ END FUNCTION gamma_restricted
 !> Control whether the occupation number can be rounded by a shell-dependent fraction
 !! denominator
 subroutine write_fraction_string(l,occ,string,nstring)
-   use module_base
+   use module_precisions
    implicit none
    integer, intent(in) :: l
    real(gp), intent(in) :: occ

@@ -7,7 +7,7 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 module module_BornMayerHugginsTosiFumi
-    use module_base, qp => dp !substitute with qp => quadruple is quadruple precision is needed
+    use module_precisions, qp => dp !substitute with qp => quadruple is quadruple precision is needed
     implicit none
     integer, save ::ntypinter
     real(gp), save ::hsp
@@ -24,7 +24,8 @@ module module_BornMayerHugginsTosiFumi
 
 contains
 subroutine allocateshrtrngpotentialcoeffarrays(ntypat,nsp)
-! parameters are read in from file 'parameters.dat'
+  ! parameters are read in from file 'parameters.dat'
+    use module_bigdft_arrays
     implicit none
     integer, intent(in) :: ntypat
     integer::istat,nsp
@@ -40,6 +41,7 @@ subroutine allocateshrtrngpotentialcoeffarrays(ntypat,nsp)
     typinteraction = f_malloc((/1 .to. ntypat, 1 .to. ntypat/),id='typinteraction')
 end subroutine allocateshrtrngpotentialcoeffarrays
 subroutine deallocateshrtrngpotentialcoeffarrays
+    use module_bigdft_arrays
     implicit none
     integer::istat
     call f_free(aaa) 
@@ -55,17 +57,17 @@ subroutine deallocateshrtrngpotentialcoeffarrays
 end subroutine deallocateshrtrngpotentialcoeffarrays
 
 subroutine finalize_bmhtf()
-    use module_base
-    use yaml_output
+    use module_bigdft_arrays
     implicit none
     call f_free(typat)
     call deallocateshrtrngpotentialcoeffarrays
 end subroutine
 
 subroutine init_bmhtf(nat,astruct,paramset,paramfile,geocode)
-    use module_base
     use yaml_output
     use module_atoms
+    use module_bigdft_arrays
+    use module_bigdft_errors
     implicit none
     !parameter
     integer, intent(in) :: nat
@@ -335,7 +337,7 @@ end subroutine init_bmhtf
 subroutine energyandforces_bmhtf(nat,rat,fat,epot)
 ! calculates the  Fumi-Tosi-Born-Meyer potential and forces in a spline representation
 ! THe array fps holds the spline coefficeints for the energy and fdsp for the forces
-    use module_base
+    use module_bigdft_errors
     implicit none
     integer::itypinter
     real(gp)::a2,a3,a4,a5,rinv2,rinv6,rinv8,rinv10,rinvqq,rinv28,rinv30
@@ -473,7 +475,6 @@ end function funcsecder
 !*******************************************************************************
 !*******************************************************************************
 subroutine spline_bm(fdsp,fsp,nsp,rco1,rco2,a2,a3,a4,a5,a6,hsp)
-    use module_base
     !computes the spline coefficients for forces and energy,
     !         intermediate results are calculated in quadruple precision
     !nsp                ---->  number of spline nodes

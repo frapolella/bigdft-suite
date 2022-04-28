@@ -11,13 +11,15 @@
 !> Reformat one wavefunction
 subroutine reformatonewave(displ,wfd,at,hx_old,hy_old,hz_old,n1_old,n2_old,n3_old,& !n(c) iproc (arg:1)
      rxyz_old,psigold,hx,hy,hz,n1,n2,n3,rxyz,psifscf,psi)
-  use module_base
+  use module_precisions
   use module_types
   use box
   use at_domain
   use bounds, only: ext_buffers_coarse
   use compression
   use numerics, only: onehalf,pi
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
   integer, intent(in) :: n1_old,n2_old,n3_old,n1,n2,n3  !n(c) iproc
   real(gp), intent(in) :: hx,hy,hz,displ,hx_old,hy_old,hz_old
@@ -277,7 +279,7 @@ END SUBROUTINE reformatonewave
 !> Calculates the minimum difference between two coordinates
 !! knowing that there could have been a modulo operation
 function mindist(periodic,alat,r,r_old)
-  use module_base
+  use module_precisions
   implicit none
   logical, intent(in) :: periodic
   real(gp), intent(in) :: r,r_old,alat
@@ -309,14 +311,16 @@ end function mindist
 !> Read one wavefunction
 subroutine readonewave(unitwf,useFormattedInput,iorb,iproc,n1,n2,n3,&
      & hx,hy,hz,at,wfd,rxyz_old,rxyz,psi,eval,psifscf)
-  use module_base
+  use module_precisions
   use module_types
   use io, only: io_read_descr, io_error, read_psi_compress
-  use yaml_output
+  use module_bigdft_output
   use box
   use at_domain
   use compression
   use numerics, only: onehalf,pi
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
   logical, intent(in) :: useFormattedInput
   integer, intent(in) :: unitwf,iorb,iproc,n1,n2,n3
@@ -420,7 +424,6 @@ subroutine readonewave(unitwf,useFormattedInput,iorb,iproc,n1,n2,n3,&
 END SUBROUTINE readonewave
 
 subroutine readwavedescr(lstat, filename, iorb, ispin, ikpt, ispinor, nspinor, fileRI)
-  use module_base
   use module_types
 
   implicit none
@@ -477,7 +480,7 @@ END SUBROUTINE readwavedescr
 
 !> Given a translation vector, find the inverse one
 subroutine find_inverse(nin,iout,t0_field,t0_l,k1)
-  use module_base
+  use module_precisions
   use yaml_output
   implicit none
   integer, intent(in) :: iout                      !< Point of the new grid from which the inverse has to be found
@@ -541,8 +544,9 @@ end subroutine find_inverse
 subroutine field_rototranslation3D_interpolation(da,newz,centre_old,centre_new,&
      sint,cost,onemc,hgrids_old,ndims_old,f_old,&
      hgrids_new,ndims_new,f_new)
-  use module_base
+  use module_precisions
   use yaml_output
+  use module_bigdft_profiling
   implicit none
   real(gp), intent(in) :: sint,cost,onemc !< rotation wrt newzeta vector
   real(gp), dimension(3), intent(in) :: da !<coordinates of rigid shift vector
@@ -579,6 +583,7 @@ subroutine field_rototranslation3D_interpolation(da,newz,centre_old,centre_new,&
 contains
 
   function interpolate(dt,aijk)
+    use module_bigdft_errors
     implicit none
     real(gp), dimension(3), intent(in) :: dt
     real(gp), dimension(0:2,0:2,0:2), intent(inout) :: aijk
@@ -617,10 +622,7 @@ contains
     !here the linear system has to be solved to find the coefficients aijk
     !some pragma has to be passed to MKL to ensure a monothread execution
     call dgesv(27,1,bijk,27,ipiv,aijk,27,info)
-    if (info /=0) then
-       print *,'error', info, dt
-       call f_err_severe()
-    end if
+    if (f_err_raise(info /= 0, "interpolation failure")) return
     interpolate=aijk(0,0,0)
 
   end function interpolate
@@ -687,7 +689,7 @@ contains
   end subroutine shift_and_start
 
   pure function coord(u,C,S,onemc,x,y,z)
-    use module_base, only: gp
+    use module_precisions
     implicit none
     real(gp), intent(in) :: C,S,onemc !<trigonometric functions of the theta angle
     real(gp), intent(in) :: x,y,z !<coordinates to be used for the mapping

@@ -11,6 +11,8 @@
 !> Module defining the interfaces for routines which handle diagonalization
 module lanczos_interface
   !use module_base
+  use module_precisions
+  use f_precisions, only: f_byte
   use module_types
   use module_xc, only : xc_info
   use module_abscalc
@@ -121,6 +123,7 @@ contains
 
 
   subroutine EP_inizializza(ha_actual)
+    use module_bigdft_arrays
     implicit none
     !Arguments
     type(lanczos_args), target :: ha_actual
@@ -171,6 +174,7 @@ contains
 
 
   subroutine EP_mat_mult( m,k ,  EV   ) ! usare i dumvectors a partire da -1
+    use wrapper_linalg
     implicit none
     !Arguments
     integer , intent(in):: m,k
@@ -197,6 +201,7 @@ contains
   !> Allocate the wavefunctions in the transposed form, for lanczos
   subroutine EP_free(iproc)
     use yaml_output
+    use module_bigdft_arrays
     implicit none
     integer, intent(in) :: iproc
 
@@ -218,6 +223,7 @@ contains
 
 
   subroutine  EP_allocate_for_eigenprob(nsteps)
+    use module_bigdft_arrays
     implicit none
 
     !Arguments
@@ -238,6 +244,7 @@ contains
   END SUBROUTINE EP_allocate_for_eigenprob
 
   subroutine EP_make_dummy_vectors(nd)
+    use module_bigdft_arrays
     implicit none
     integer, intent(in):: nd
 
@@ -249,6 +256,7 @@ contains
   END SUBROUTINE EP_make_dummy_vectors
 
   subroutine EP_store_occupied_orbitals( norb, Occ_psit )
+    use module_bigdft_arrays
     implicit none
     integer, intent(in) :: norb
     real(wp), dimension(:), pointer :: Occ_psit
@@ -286,6 +294,8 @@ contains
   END SUBROUTINE EP_multbyfact
 
   subroutine EP_normalizza_interno(Q)
+    use wrapper_linalg
+    use module_bigdft_mpi
     implicit none
     !Arguments
     real(wp) :: Q(EP_dim)
@@ -307,6 +317,7 @@ contains
   END SUBROUTINE EP_normalizza_interno
 
   subroutine EP_multbyfact_interno(Q, fact)
+    use wrapper_linalg
     implicit none
     !Arguments
     real(wp) :: Q
@@ -317,6 +328,7 @@ contains
   END SUBROUTINE EP_multbyfact_interno
 
   subroutine EP_copy(i,j)
+    use module_bigdft_arrays
     implicit none
     !Arguments
     integer, intent(in) :: i,j
@@ -358,6 +370,8 @@ contains
   END SUBROUTINE EP_scalare_multik
 
   subroutine EP_scalare_interna_multik(a,b, scalari)
+    use module_bigdft_mpi
+    use module_bigdft_arrays
     implicit none
     !Arguments
     real(wp), intent(in):: a(*),b(*)
@@ -424,6 +438,8 @@ contains
 
 
   real(kind=8) function EP_scalare_interna(a,b)
+    use wrapper_linalg
+    use module_bigdft_mpi
     implicit none
     !Arguments
     real(kind=8), intent(in):: a,b
@@ -485,6 +501,7 @@ contains
 
   subroutine EP_initialize_start()
     use communications, only: transpose_v
+    use module_bigdft_arrays
     !Local variables
     integer :: i
 
@@ -587,6 +604,8 @@ contains
 
 
   subroutine EP_GramSchmidt_interna(Q,n)
+    use module_bigdft_mpi
+    use wrapper_linalg
     implicit none
     !Arguments
     integer, intent(in) :: n
@@ -829,6 +848,9 @@ contains
     use communications, only: transpose_v, untranspose_v
     use locreg_operations
     use at_domain, only: domain_geocode
+    use module_bigdft_errors
+    use module_bigdft_arrays
+    use wrapper_linalg
     !Arguments
     implicit none
     integer, intent(in) :: p,i
@@ -986,6 +1008,8 @@ contains
     use gaussians, only: gaussian_basis
     use communications, only: transpose_v, untranspose_v
     use locreg_operations, only: confpot_data
+    use module_bigdft_arrays
+    use wrapper_linalg
     !Arguments
     implicit none
     integer, intent(in) :: p,i
@@ -1085,6 +1109,7 @@ contains
     use module_interfaces, only: FullHamiltonianApplication
     use communications, only: transpose_v, untranspose_v
     use locreg_operations, only: confpot_data
+    use wrapper_linalg
     !Arguments
     implicit none
     integer, intent(in) :: p,i
@@ -1184,6 +1209,7 @@ contains
 
   subroutine EP_ApplySinv(p,i)
     use communications, only: transpose_v, untranspose_v
+    use module_bigdft_arrays
     !Arguments
     implicit none
     integer, intent(in) :: p,i
@@ -1251,6 +1277,7 @@ contains
 
   subroutine EP_ApplyS(p,i)
     use communications, only: transpose_v, untranspose_v
+    use module_bigdft_arrays
     !Arguments
     implicit none
     integer, intent(in) :: p,i
@@ -1314,6 +1341,7 @@ contains
 
 
   subroutine EP_add_from_vect_with_fact(p,i, fact)
+    use wrapper_linalg
     implicit none
     !Arguments
     integer, intent(in) :: p,i
@@ -1486,6 +1514,9 @@ contains
 
   subroutine lowpass_projector(n1,n2,n3,nvctr,psi)
     !use module_base
+    use module_precisions
+    use module_bigdft_arrays
+    use module_bigdft_mpi
     implicit none
     integer, intent(in) :: nvctr,n1,n2,n3
     real(wp), dimension(nvctr), intent(inout) :: psi
@@ -1629,6 +1660,7 @@ contains
     use communications_init, only: orbitals_communicators
     use communications_base, only: deallocate_comms
     use rhopotential, only: full_local_potential
+    use module_bigdft_arrays
     implicit none
     integer, intent(in) :: iproc,nproc,nspin
     real(gp), intent(in) :: hx,hy,hz
@@ -1776,6 +1808,8 @@ contains
     use communications_init, only: orbitals_communicators
     use communications_base, only: deallocate_comms
     use rhopotential, only: full_local_potential
+    use module_bigdft_arrays
+    use numerics
 
     implicit none
     integer  :: iproc,nproc,nspin
@@ -2012,6 +2046,7 @@ contains
     use module_interfaces, only: free_full_potential
     use communications_init, only: orbitals_communicators
     use rhopotential, only: full_local_potential
+    use module_bigdft_arrays
 
     implicit none
 

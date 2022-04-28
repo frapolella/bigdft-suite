@@ -1,5 +1,6 @@
 module psp_projectors_base
-  use module_base
+  use module_precisions
+  use f_enums
   use gaussians
   use locregs
   use compression
@@ -165,7 +166,7 @@ contains
   end function nonlocal_psp_descriptors_null
 
   pure subroutine nullify_nonlocal_psp_descriptors(pspd)
-    use module_defs, only: UNINITIALIZED
+    use f_precisions, only: UNINITIALIZED
     implicit none
     type(nonlocal_psp_descriptors), intent(out) :: pspd
     pspd%nlr=0
@@ -182,7 +183,7 @@ contains
   end function atomic_projectors_null
 
   pure subroutine nullify_atomic_projectors(ap)
-    use module_defs, only: UNINITIALIZED
+    use f_precisions, only: UNINITIALIZED
     implicit none
     type(atomic_projectors), intent(out) :: ap
     ap%iat=0
@@ -257,6 +258,7 @@ contains
 
   !destructors
   subroutine deallocate_nonlocal_psp_descriptors(pspd)
+    use module_bigdft_arrays
     implicit none
     type(nonlocal_psp_descriptors), intent(inout) :: pspd
     !local variables
@@ -282,6 +284,7 @@ contains
 
   subroutine deallocate_atomic_projectors(ap)
     use pspiof_m, only: pspiof_projector_free
+    use module_bigdft_arrays
     implicit none
     type(atomic_projectors), intent(inout) :: ap
     integer :: i
@@ -310,6 +313,7 @@ contains
   end subroutine free_atomic_projectors_ptr
 
   subroutine deallocate_daubechies_projectors(projs)
+    use module_bigdft_arrays
     implicit none
     type(daubechies_projectors), intent(inout) :: projs
 
@@ -342,6 +346,7 @@ contains
   end subroutine free_daubechies_projectors_ptr
 
   subroutine deallocate_DFT_PSP_projectors(nl)
+    use module_bigdft_arrays
     implicit none
     type(DFT_PSP_projectors), intent(inout) :: nl
 
@@ -415,6 +420,9 @@ contains
   end subroutine atomic_projector_iter_set_destination
 
   subroutine atomic_projector_iter_set_method(iter, method, glr)
+    use module_bigdft_arrays
+    use f_precisions
+    use dictionaries
     implicit none
     type(atomic_projector_iter), intent(inout) :: iter
     type(f_enumerator), intent(in) :: method
@@ -446,6 +454,7 @@ contains
   end subroutine atomic_projector_iter_set_method
 
   subroutine atomic_projector_iter_free(iter)
+    use module_bigdft_arrays
     implicit none
     type(atomic_projector_iter), intent(inout) :: iter
 
@@ -455,6 +464,7 @@ contains
   end subroutine atomic_projector_iter_free
 
   subroutine atomic_projector_iter_start(iter)
+    use dictionaries
     implicit none
     type(atomic_projector_iter), intent(inout) :: iter
 
@@ -476,6 +486,8 @@ contains
   function atomic_projector_iter_next(iter) result(next)
     use pspiof_m, only: pspiof_qn_t, pspiof_qn_get_l, pspiof_qn_get_n, &
          & pspiof_projector_get_qn
+    use dictionaries
+    use module_bigdft_arrays
     implicit none
     type(atomic_projector_iter), intent(inout) :: iter
     type(pspiof_qn_t) :: qn
@@ -527,6 +539,7 @@ contains
   end function atomic_projector_iter_next
 
   function atomic_projector_iter_wnrm2(iter, m) result(nrm2)
+    use dictionaries
     implicit none
     type(atomic_projector_iter), intent(in) :: iter
     integer, intent(in) :: m
@@ -543,6 +556,9 @@ contains
     use yaml_output, only: yaml_warning
     use yaml_strings, only: yaml_toa
     use compression, only: wnrm2
+    use module_bigdft_mpi
+    use f_precisions, only: UNINITIALIZED
+    use dictionaries
     implicit none
     type(atomic_projector_iter), intent(inout) :: iter
     integer, intent(in) :: ider
@@ -634,6 +650,7 @@ contains
   end subroutine atomic_projectors_set_position
 
   subroutine psp_update_positions(nlpsp, lr, lr0, rxyz)
+    use module_bigdft_arrays
     implicit none
     type(DFT_PSP_projectors), intent(inout) :: nlpsp
     type(locreg_descriptors), intent(in) :: lr, lr0
@@ -691,6 +708,9 @@ contains
     use pspiof_m, only: pspiof_pspdata_t, pspiof_pspdata_get_n_projectors, &
          & pspiof_pspdata_get_projector, pspiof_projector_copy, PSPIO_SUCCESS, &
          & pspiof_projector_eval
+    use module_bigdft_arrays
+    use dictionaries
+    use yaml_strings
     implicit none
     type(atomic_projectors), intent(inout) :: aproj
     type(pspiof_pspdata_t), intent(in) :: pspio
@@ -734,7 +754,7 @@ contains
     integer, intent(in) :: n !< quantum number
     integer, intent(in) :: ncplx_p !< 2 if the projector is supposed to be complex, 1 otherwise
     real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx_p, 2 * l - 1), intent(out) :: psi
-    real(f_double), dimension(lr%mesh%ndim), intent(inout) :: projector_real
+    real(wp), dimension(lr%mesh%ndim), intent(inout) :: projector_real
     type(workarr_sumrho), intent(inout) :: w
     integer, intent(in), optional :: mp_order
 
@@ -786,6 +806,7 @@ contains
     use m_pawrad
     use m_pawtab
     use m_paw_numeric
+    use module_bigdft_arrays
     implicit none
     type(atomic_projectors), intent(inout) :: aproj
     type(pawrad_type), intent(in), target :: pawrad
@@ -829,6 +850,7 @@ contains
     use m_paw_numeric
     use f_utils, only: f_zero
     use gaussians, only: ylm_coefficients, ylm_coefficients_new
+    use module_bigdft_arrays
     implicit none
     type(pawrad_type), intent(in) :: pawrad
     real(dp), dimension(pawrad%mesh_size), intent(in) :: tproj
@@ -839,7 +861,7 @@ contains
     integer, intent(in) :: l !< angular momentum
     integer, intent(in) :: ncplx_p !< 2 if the projector is supposed to be complex, 1 otherwise
     real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx_p, 2 * l - 1), intent(out) :: psi
-    real(f_double), dimension(lr%mesh%ndim), intent(inout) :: projector_real
+    real(wp), dimension(lr%mesh%ndim), intent(inout) :: projector_real
     type(workarr_sumrho), intent(inout) :: w
     integer, intent(in), optional :: mp_order
 

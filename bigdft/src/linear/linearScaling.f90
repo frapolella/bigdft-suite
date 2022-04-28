@@ -12,7 +12,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
            energs,energy,fpulay,infocode,ref_frags,cdft, &
            fdisp, fion)
 
-  use module_base
+  use module_precisions
   use module_types
   use module_interfaces, only: write_eigenvalues_data, &
        & write_orbital_density,inputguessconfinement
@@ -64,6 +64,12 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   use foe, only: calculate_entropy_term
   use foe_base, only: foe_data_get_real
   use locregs, only: get_isf_offset
+  use module_bigdft_mpi
+  use module_bigdft_errors
+  use module_bigdft_arrays
+  use module_bigdft_profiling
+  use f_utils
+  use f_enums
   implicit none
 
   ! Calling arguments
@@ -1590,6 +1596,7 @@ end if
     !SM: Must be cleaned up a lot!
     subroutine scf_kernel(nit_scc, remove_coupling_terms, update_phi)
        use module_interfaces, only: write_eigenvalues_data
+       use module_bigdft_profiling
        use at_domain, only: domain_volume
        implicit none
 
@@ -2424,6 +2431,7 @@ end if
 
     subroutine intermediate_forces()
       use module_forces, only: clean_forces, write_forces
+      use wrapper_linalg
       implicit none
       ! Local variables
       real(kind=8) :: eh_tmp, exc_tmp, evxc_tmp, eexctX_tmp
@@ -2554,13 +2562,15 @@ end subroutine linearScaling
 
 !note that this isn't 'correct' for fake fragment case
 subroutine output_fragment_rotations(iproc,nat,rxyz,iformat,filename,input_frag,ref_frags)
-  use module_base
+  use module_precisions
   use module_types
-  use yaml_output
+  use module_bigdft_output
   use module_fragments
   !use internal_io
   use public_enums
   use rototranslations
+  use module_bigdft_arrays
+  use f_utils
   implicit none
 
   integer, intent(in) :: iproc, iformat, nat
@@ -2673,11 +2683,13 @@ end subroutine output_fragment_rotations
 !> Check the relative weight which the support functions have at the
 !! boundaries of the localization regions.
 subroutine get_boundary_weight(iproc, nproc, orbs, lzd, atoms, crmult, nsize_psi, psi, crit)
-  use module_base
   use module_types, only: orbitals_data, local_zone_descriptors
   use module_atoms, only: atoms_data
-  use yaml_output
-  use dynamic_memory
+  use module_bigdft_output
+  use module_bigdft_errors
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   use locreg_operations, only: boundary_weight
   implicit none
 

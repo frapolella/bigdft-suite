@@ -44,7 +44,7 @@ def name_from_id(id):
     Returns:
        str: name of the run associated to the dictionary ``id``
     """
-    jchar = '' if _is_WSL() else ':'
+    jchar = '__'  # '' if _is_WSL() else ':'
     return ','.join([jchar.join([k, str(id[k])]) for k in sorted(id)])
     # keys = list(id.keys())
     # keys.sort()
@@ -377,6 +377,9 @@ class Dataset(Runner):
                           ' or change tolerance values')
 
     def get_times(self):
+        """
+        Return the TimeData from the time-*.yaml files in the run_dir
+        """
         from os import path as p
         from futile import Time as T
         time_files = {}

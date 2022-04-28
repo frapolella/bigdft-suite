@@ -189,7 +189,7 @@ contains
 
   !> Allocate the arrays for the input related to the fragment
   subroutine allocateInputFragArrays(input_frag)
-    use dynamic_memory
+    use module_bigdft_arrays
     implicit none
 
     ! Calling arguments
@@ -215,7 +215,7 @@ contains
 
   !> Deallocate the arrays related to the input for the fragments
   subroutine deallocateInputFragArrays(input_frag)
-    use dynamic_memory
+    use module_bigdft_arrays
     implicit none
 
     ! Calling arguments

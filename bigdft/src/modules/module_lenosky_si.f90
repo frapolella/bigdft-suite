@@ -13,7 +13,7 @@
 
 !> Module defining quantities for Lensoky Si potential
 module module_lenosky_si
-use module_defs, only:gp
+use module_precisions
 private
 
 public lenosky_si_shift,lenosky_si
@@ -24,9 +24,11 @@ real(gp), save :: alat_int(3)
 
 contains
 
-subroutine init_lensic(paramset,paramfile,geocode,units)
-    use module_base
+  subroutine init_lensic(paramset,paramfile,geocode,units)
+    use module_bigdft_errors
     use yaml_output
+    use numerics
+    use f_utils
     implicit none
     !parameters
     character(len=*), intent(in) :: paramset
@@ -112,7 +114,7 @@ subroutine lenosky_si(nat,alat,rat,fat,epot)
 end subroutine lenosky_si
 
 subroutine lenosky_si_shift(nat,rat,fat,epot)
-    use module_base
+    use module_bigdft_errors
     implicit none
     integer::nat,iat
     real(8), intent(in)::rat(3,nat)
@@ -143,7 +145,7 @@ end subroutine lenosky_si_shift
 
 
     subroutine lenosky(nat,alat,rxyz0,fxyz,ener,coord,ener_var,coord_var,count)
-    use module_defs, only:gp
+    use module_precisions
 !     Evaluates the LENOSKY silicon potential with linear scaling
 !     If publishable results are obtained with this program, citing the
 !     following 2 references is very much appreciated:
@@ -822,7 +824,7 @@ end subroutine lenosky_si_shift
 
         subroutine subfeniat_l(iat1,iat2,nat,lsta,lstb,rel,tener,tener2, &
                tcoord,tcoord2,nnbrx,txyz,f2ij,npjx,f3ij,npjkx,f3ik,istop)
-        use module_defs, only: gp
+        use module_precisions
 ! for a subset of atoms iat1 to iat2 the routine calculates the (partial) forces
 ! txyz acting on these atoms as well as on the atoms (jat, kat) interacting
 ! with them and their contribution to the energy (tener).
@@ -1234,7 +1236,7 @@ end subroutine lenosky_si_shift
 
         subroutine sublstiat_l(iat,nn,ncx,ll1,ll2,ll3,l1,l2,l3,myspace, &
                    rxyz,icell,lstb,lay,rel,cut2,indlst)
-        use module_defs, only: gp
+        use module_precisions
 ! finds the neighbours of atom iat (specified by lsta and lstb) and and
 ! the relative position rel of iat with respect to these neighbours
         implicit real(gp) (a-h,o-z)
@@ -1271,7 +1273,7 @@ end subroutine lenosky_si_shift
 
 
         subroutine splint(ya,y2a,tmin,tmax,hsixth,h2sixth,hi,n,x,y,yp)
-        use module_defs, only: gp
+        use module_precisions
         implicit none
         !implicit real(gp) (a-h,o-z)
         !Arguments
