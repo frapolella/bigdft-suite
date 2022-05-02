@@ -30,8 +30,8 @@ subroutine mhgpsenergyandforces(mhgpsst,runObj,outs,rxyz,fxyz,epot,infocode)
     !use yaml_output
     use module_mhgps_state
     use bigdft_run
-    use module_defs, only: gp
-    use module_base, only: bigdft_mpi
+    use module_precisions
+    use module_bigdft_mpi
     use dynamic_memory
     use yaml_output, only: yaml_warning
     implicit none

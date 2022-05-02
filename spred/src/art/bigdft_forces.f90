@@ -15,7 +15,7 @@
 !> Module which contains information for BigDFT run inside ART
 module bigdft_forces
 
-   use module_defs, only : gp
+   use module_precisions
    use bigdft_run   
    use module_atoms
    use module_interfaces
@@ -126,7 +126,7 @@ module bigdft_forces
    subroutine bigdft_init_art( nat, me_, nproc_, my_gnrm,passivate,total_nb_atoms )
      use dictionaries
      use module_input_dicts
-     use module_base, only: bigdft_mpi
+     use module_bigdft_mpi
      use module_atoms, only: read_atomic_file=>set_astruct_from_file
       implicit none
 
@@ -186,10 +186,12 @@ module bigdft_forces
    !! Useful for QM/MM implementation of BigDFT-ART
    !! @author Written by Laurent K Beland 2011 UdeM
    subroutine initialize_atomic_file(iproc,astruct,rxyz)
-     use module_base
+     use module_precisions
+     use module_bigdft_mpi
      use m_ab6_symmetry
      use yaml_output
      use module_atoms
+     use numerics
      implicit none
      integer, intent(in) :: iproc
      type(atomic_structure), intent(inout) :: astruct
@@ -275,8 +277,9 @@ module bigdft_forces
    !> ART calcforce_bigdft
    !! Calculation of forces
    subroutine calcforce_bigdft( posa, forca, boxl, energy, evalf_number, conv )
-     use bigdft_run
-     use module_base
+      use bigdft_run
+      use module_bigdft_mpi
+      use numerics
       implicit none
 
       !Arguments
@@ -375,8 +378,9 @@ module bigdft_forces
 
    !> Minimise geometry
    subroutine mingeo( posa, forca, boxl, evalf_number, total_energy, success )
-     use module_base
-     use bigdft_run
+      use bigdft_run
+      use module_bigdft_mpi
+      use numerics
       implicit none
 
       !Arguments
@@ -506,7 +510,9 @@ module bigdft_forces
 
    subroutine copy_atoms_object(atoms1,atoms2,rxyz,nat,total_nb_atoms,posquant)
       use module_types
-      use module_base
+      use module_precisions
+      use module_bigdft_arrays
+      use numerics
       implicit none
 
 
@@ -580,8 +586,8 @@ module bigdft_forces
    !Modifications could be made to passivate the sides as well
    subroutine prepare_quantum_atoms_Si(atoms,posquant,nat)
       use module_types
-      use module_base
       use defs
+      use module_bigdft_arrays
       implicit none
 
       type(atoms_data),intent(inout) :: atoms
@@ -686,8 +692,10 @@ module bigdft_forces
 
 
    subroutine check_force_clean_wf( posa, boxl, evalf_number, total_energy, success )
-     use bigdft_run
-     use module_base
+      use bigdft_run
+      use module_precisions
+      use module_bigdft_mpi
+      use numerics
       implicit none
 
       real(kind=8), intent(inout), dimension(3*atoms_all%astruct%nat) :: posa

@@ -9,7 +9,7 @@ module module_misc
 
 !=====================================================================
 logical function almostequal( x, y, ulp )
-    use module_base
+    use module_precisions
     real(gp), intent(in) :: x
     real(gp), intent(in) :: y
     integer, intent(in) :: ulp

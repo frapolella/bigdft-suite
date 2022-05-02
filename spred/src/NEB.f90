@@ -38,7 +38,7 @@
 
 !> Module for NEB calculations
 MODULE NEB_routines
-  use module_defs
+  use module_precisions
   use numerics, only: Ha_eV,Bohr_Ang
   use module_types
   use module_images
@@ -46,7 +46,7 @@ MODULE NEB_routines
   use module_atoms, only: astruct_dump_to_file
   use dictionaries
   use wrapper_mpi
-  use module_base, only: bigdft_mpi,f_system
+  use module_bigdft_mpi
 
   IMPLICIT NONE
 
@@ -68,7 +68,7 @@ MODULE NEB_routines
   CONTAINS
 
     subroutine read_neb_namelist(dict,filename)
-      use module_base
+      use module_precisions
       use public_keys
       implicit none
       character(len=*), intent(in) :: filename
@@ -158,6 +158,7 @@ MODULE NEB_routines
            astruct_nullify => nullify_atomic_structure
       use bigdft_run
       use public_keys, only: POSINP
+      use module_bigdft_errors
 
       IMPLICIT NONE
 
@@ -333,9 +334,9 @@ MODULE NEB_routines
 
 
     SUBROUTINE search_MEP(options)
-      use yaml_output
-      use yaml_strings, only: yaml_toa
+      use module_bigdft_output
       use bigdft_run
+      use f_precisions, only: UNINITIALIZED
 
       IMPLICIT NONE
 
@@ -434,6 +435,7 @@ MODULE NEB_routines
 
     subroutine PES_internal( imgs, flag_optim, flag_restart, iteration )
       use yaml_output
+      use f_precisions, only: UNINITIALIZED
       implicit none
       type(run_image), dimension(:), intent(inout) :: imgs
       integer, intent(in) :: iteration
@@ -470,7 +472,7 @@ MODULE NEB_routines
     END SUBROUTINE PES_internal
 
     SUBROUTINE PES_IO( imgs, flag , stat )
-
+      use f_utils
       IMPLICIT NONE
 
       type(run_image), dimension(:), intent(inout) :: imgs

@@ -14,7 +14,7 @@
 
 !> Module implementing the connection algorithm(s)
 module module_connect
-    use module_base
+    use module_precisions
     use module_interfaces
     use module_connect_object
     use module_io
@@ -40,7 +40,7 @@ recursive subroutine connect_recursively(spredinputs,mhgpsst,fsw,uinp,runObj,out
                      ener2,fp1,fp2,cobj,connected)
     !if called from outside recursion, connected has to be set 
     !to .true. and nsad=0
-    use module_base
+    use module_precisions
     use module_atoms, only: astruct_dump_to_file
     use module_connect_object
     use module_userinput
@@ -48,12 +48,14 @@ recursive subroutine connect_recursively(spredinputs,mhgpsst,fsw,uinp,runObj,out
     use module_ls_rmsd
     use module_fingerprints
     use module_minimizers
-    use yaml_output
+    use module_bigdft_output
     use module_saddle
     use module_freezingstring
     use module_energyandforces
     use bigdft_run
     use SPREDtypes
+    use wrapper_linalg
+    use module_bigdft_errors
     implicit none
     !parameters
     type(SPRED_inputs), intent(in)        :: spredinputs
@@ -547,7 +549,7 @@ subroutine connect(spredinputs,mhgpsst,fsw,uinp,runObj,outs,rcov,&
 !      (search for "if(bigdft_get_geocode(runObj)=='F')then".
 !      It would be desirable if those checks were available for
 !      periodic BC, too.
-    use module_base
+    use module_precisions
     use module_atoms, only: astruct_dump_to_file
     use module_connect_object
     use module_io
@@ -556,12 +558,14 @@ subroutine connect(spredinputs,mhgpsst,fsw,uinp,runObj,outs,rcov,&
     use module_ls_rmsd
     use module_fingerprints
     use module_minimizers
-    use yaml_output
+    use module_bigdft_output
     use module_saddle
     use module_freezingstring
     use module_energyandforces
     use bigdft_run
     use SPREDtypes
+    use wrapper_linalg
+    use module_bigdft_errors
     implicit none
     !parameters
     type(SPRED_inputs), intent(in) :: spredinputs
@@ -1488,7 +1492,7 @@ end subroutine
 !! transition states between different premuational variants of the 
 !! same structures are computed
 function previously_connected(mhgpsst,uinp,runObj,rxyz1,rxyz2)
-    use module_base
+    use module_precisions
     use bigdft_run, only: run_objects
     use module_mhgps_state
     use module_userinput
@@ -1560,10 +1564,11 @@ end function
 subroutine  addToPreviouslyconnected(mhgpsst,uinp,runObj,rxyz1,rxyz2)
 !adds a new pair of configurations to the list of previously
 !connected configurations
-    use module_base
+    use module_precisions
     use bigdft_run, only: run_objects
     use module_mhgps_state
     use module_userinput
+    use module_bigdft_arrays
     implicit none
     !parameters
     type(mhgps_state), intent(inout) :: mhgpsst
@@ -1606,7 +1611,7 @@ if(mhgpsst%iproc==0)write(*,*)'prevresize '
 end subroutine
 !=====================================================================
 function rmsd_equal(iproc,nat,rxyz1,rxyz2)
-    use module_base
+    use module_precisions
     use module_ls_rmsd
     implicit none
     !parameter
@@ -1627,7 +1632,7 @@ if(iproc==0)write(*,*)'rmsd ',rr
 end function rmsd_equal
 !=====================================================================
 subroutine pushoff(uinp,nat,saddle,minmode,left,right)
-    use module_base
+    use module_precisions
     use module_userinput
     use module_misc
     implicit none
@@ -1649,7 +1654,7 @@ subroutine pushoff(uinp,nat,saddle,minmode,left,right)
 end subroutine
 !=====================================================================
 subroutine pushoffsingle(uinp,nat,saddle,minmode,scl,pushed)
-    use module_base, only: gp
+    use module_precisions, only: gp
     use module_misc
     use module_userinput
     implicit none
@@ -1699,7 +1704,7 @@ subroutine pushoffsingle(uinp,nat,saddle,minmode,scl,pushed)
 end subroutine
 !=====================================================================
 subroutine pushoff_assym(uinp,nat,saddle,minmode,scll,sclr,left,right)
-    use module_base
+    use module_precisions
     use module_userinput
     use module_misc
     implicit none
@@ -1720,7 +1725,7 @@ subroutine pushoff_assym(uinp,nat,saddle,minmode,scll,sclr,left,right)
 end subroutine
 !=====================================================================
 subroutine write_todo(mhgpsst,runObj,outs,left,right,eleft,eright)
-    use module_defs, only: gp
+    use module_precisions
     use module_atoms, only: astruct_dump_to_file
     use bigdft_run, only: bigdft_get_astruct_ptr, run_objects,&
                           state_properties
@@ -1751,7 +1756,7 @@ subroutine write_todo(mhgpsst,runObj,outs,left,right,eleft,eright)
   end subroutine write_todo
 !=====================================================================
 subroutine write_todoList(uinp,mhgpsst,runObj,cobj)
-    use module_base, only: gp
+    use module_precisions, only: gp
     use module_userinput
     use module_atoms, only: atomic_structure,&
                             deallocate_atomic_structure,&
@@ -1813,7 +1818,7 @@ end subroutine
 subroutine pushoff_and_relax_bothSides(spredinputs,uinp,mhgpsst,runObj,outs,rcov,&
            rxyz_sad,ener_sad,fp_sad,minmode,rxyz_minL,fxyz_minL,&
            ener_minL,fp_minL,rxyz_minR,fxyz_minR,ener_minR,fp_minR,istat)
-    use module_base
+    use module_precisions
     use yaml_output
     use module_atoms, only: astruct_dump_to_file
     use bigdft_run, only: run_objects,&
@@ -1879,8 +1884,8 @@ end subroutine pushoff_and_relax_bothSides
 subroutine pushoff_and_relax_oneSide(spredinputs,uinp,mhgpsst,runObj,outs,rcov,scl,&
            rxyz_sad,ener_sad,fp_sad,minmode,rxyz_min,fxyz_min,&
            ener_min,fp_min,istat)
-    use module_base
-    use yaml_output
+    use module_precisions
+    use module_bigdft_output
     use module_atoms, only: astruct_dump_to_file
     use bigdft_run, only: run_objects, bigdft_get_astruct_ptr,&
                           state_properties, bigdft_get_geocode,&
