@@ -9,28 +9,38 @@
 #
 AC_DEFUN([AX_FLIB],
 [dnl test for flib
-AX_PACKAGE([FUTILE],[1.8],[-lfutile-1],[-lyaml -lrt],[],
+  AC_REQUIRE([AX_LINALG])
+
+AX_PACKAGE([FUTILE],[1.8],[-lfutile-1],[-lyaml -lrt $LINALG_LIBS],[],
  	     [program main
      use yaml_parse
      use yaml_output
      use f_utils
      use dynamic_memory
      use dictionaries
+     use wrapper_linalg
+
+     real :: y
    
      call yaml_map("toto","titi")
+     call axpy(2, 1., 1., 1, y, 1)
    end program],
  	[call f_lib_initialize()
 ])
 if test $ax_have_FUTILE != "yes" ; then
-AX_PACKAGE([FUTILE],[1.8],[-lfutile-1],[-lyaml],[],
+AX_PACKAGE([FUTILE],[1.8],[-lfutile-1],[-lyaml $LINALG_LIBS],[],
  	     [program main
      use yaml_parse
      use yaml_output
      use f_utils
      use dynamic_memory
      use dictionaries
+     use wrapper_linalg
+
+     real :: y
    
      call yaml_map("toto","titi")
+     call axpy(2, 1., 1., 1, y, 1)
    end program],
  	[call f_lib_initialize()
 ])

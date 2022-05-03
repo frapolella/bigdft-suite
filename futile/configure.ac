@@ -239,6 +239,7 @@ Basics:
   Fortran77 flags:           $FFLAGS
   Linker flags:              $LDFLAGS
   Linked libraries:          $LIBS_EXT_DEPS $LIBS
+  Futile link line:          $LIB_FUTILE_LIBS
 
 Build:
   Dynamic library:           $ax_build_dynamic
@@ -255,6 +256,9 @@ Options:
   With libyaml:              $ax_have_yaml
    | C flags:                $LIB_YAML_CFLAGS
    | linked libraries:       $LIB_YAML_LIBS
+  With linalg:
+   | C flags:                $LINALG_CFLAGS
+   | linked libraries:       $LINALG_LIBS
 
 Installation paths:
   Source code location:      ${srcdir}
@@ -264,6 +268,7 @@ Installation paths:
   Static libraries:          $libdir
   Fortran modules:           $moduledir
   Documentation:             $docdir
+  Python:                    $pythondir
 "
 
 if test x"$ac_use_mpi" = x"warn" -o x"$withscalapack" = x"warn" ; then

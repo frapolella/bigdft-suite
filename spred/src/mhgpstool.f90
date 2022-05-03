@@ -7,7 +7,9 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 program mhgpstool
-    use module_base
+    use module_precisions
+    use module_bigdft_mpi
+    use module_bigdft_arrays
     use module_types
     use module_interfaces
     use yaml_output

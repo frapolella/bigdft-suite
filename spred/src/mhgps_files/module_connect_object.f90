@@ -16,7 +16,7 @@
 !! Is in own routine, because module_io also needs it,
 !! and module_connect uses module_io.
 module module_connect_object
-    use module_base
+    use module_precisions
     use module_interfaces
     implicit none
     

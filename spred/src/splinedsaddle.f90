@@ -11,10 +11,10 @@
 !>  Program splined_saddle: Methot determine the saddle point
 program splined_saddle
 
-  use module_defs
+  use module_precisions
   !use dictionaries_base
   use dictionaries
-  use module_base, only: bigdft_mpi
+  use module_bigdft_mpi
   use module_forces
   use dynamic_memory
   use bigdft_run
@@ -246,7 +246,7 @@ end module modulesplinedsaddle
 
 subroutine givemesaddle(epot_sp,ratsp,fatsp,ifile,nproc,iproc,run_opt,ncount_bigdft)
  ! use dictionaries
-    use module_base
+    use module_precisions
     use module_types
     !use module_input_keys, only:DFT_VARIABLES, KPT_VARIABLES
     use minimization_sp, only:parameterminimization_sp  !Reza
@@ -255,6 +255,9 @@ subroutine givemesaddle(epot_sp,ratsp,fatsp,ifile,nproc,iproc,run_opt,ncount_big
     use module_atoms, only: deallocate_atoms_data,astruct_dump_to_file,&
          move_this_coordinate
     use bigdft_run
+    use dictionaries
+    use module_bigdft_arrays
+    use wrapper_linalg
     implicit none
     integer, intent(in) :: nproc,iproc
     type(run_objects), intent(inout) :: run_opt
@@ -585,11 +588,12 @@ end subroutine change_np
 
 
 subroutine improvepeak(n,nr,np,x,outends,pnow,nproc,iproc,ll_runObj,ncount_bigdft)
-    use module_base
     use module_types
     use modulesplinedsaddle, only:parametersplinedsaddle
     use bigdft_run
     use module_atoms, only: move_this_coordinate
+    use module_bigdft_arrays
+    use wrapper_linalg
     !use energyandforces, only:calenergyforces
     implicit none
     integer :: n,nr,np,i,ip,npv,nproc,iproc,mp,lp,iat,ixyz,iter,ncount_bigdft,infocode
@@ -691,11 +695,11 @@ end subroutine improvepeak
 
 
 subroutine pickbestanchors2(n,np,x,outends,pnow,nproc,iproc,ll_runObj,ncount_bigdft)
-    use module_base
     use module_types
     use modulesplinedsaddle, only:parametersplinedsaddle
     use bigdft_run
     use module_atoms, only: move_this_coordinate
+    use module_bigdft_arrays
     !use energyandforces, only:calenergyforces
     implicit none
     integer :: n,np,i,ip,npv,nproc,iproc,mp,ncount_bigdft,ixyz,iat,icycle,ncycle
@@ -836,11 +840,11 @@ end subroutine pickbestanchors2
 
 subroutine pickbestanchors(n,np,x,outends,pnow,nproc,iproc,ll_runObj,&
      ncount_bigdft)
-    use module_base
     use module_types
     use modulesplinedsaddle, only:parametersplinedsaddle
     use bigdft_run
     use module_atoms, only: move_this_coordinate
+    use module_bigdft_arrays
     !use energyandforces, only:calenergyforces
     implicit none
     integer :: n,np,i,ip,npv,nproc,iproc,mp,ncount_bigdft,ixyz,iat
@@ -1054,11 +1058,12 @@ end subroutine readinputsplsad
 
 
 subroutine neb(n,nr,np,x,parmin,pnow,nproc,iproc,ll_runObj,ncount_bigdft)
-    use module_base
     use module_types
     use minimization_sp, only:parameterminimization_sp
     use modulesplinedsaddle, only:parametersplinedsaddle
     use bigdft_run
+    use module_bigdft_arrays
+    use wrapper_linalg
     implicit none
     integer, intent(in) :: nproc,iproc
     !type(atoms_data), intent(inout) :: atoms
@@ -1390,11 +1395,11 @@ end subroutine calmaxforcecomponentanchors
 
 
 subroutine nebforce(n,np,x,outs,fnrmtot,pnow,nproc,iproc,ll_runObj,ncount_bigdft)
-    use module_base
     use module_types
     use modulesplinedsaddle, only:parametersplinedsaddle
     use bigdft_run
     use module_atoms, only: move_this_coordinate
+    use module_bigdft_arrays
     implicit none
     integer, intent(in) :: nproc,iproc
 !!$    type(atoms_data), intent(inout) :: atoms
@@ -1492,11 +1497,11 @@ end subroutine nebforce
 
 subroutine splinedsaddle(n,nr,np,x,etmax,f,xtmax,parmin,outends,pnow,nproc, &
     iproc,runObj,ll_runObj,ncount_bigdft,fatsp)
-    use module_base
     use module_types
     use minimization_sp, only:parameterminimization_sp
     use modulesplinedsaddle, only:parametersplinedsaddle
     use bigdft_run
+    use module_bigdft_arrays
     implicit none
     integer, intent(in) :: nproc,iproc
 !!$    type(atoms_data), intent(inout) :: atoms
@@ -2144,7 +2149,7 @@ end subroutine testparmin
 
 
 subroutine perpendicularforce(n,np,x,f,pnow,nproc,iproc,ll_runObj,ncount_bigdft)
-    use module_base
+    use module_bigdft_arrays
     use module_types
     use modulesplinedsaddle, only:parametersplinedsaddle
     use bigdft_run
@@ -2217,7 +2222,7 @@ end subroutine perpendicularforce
 
 subroutine calvmaxanchorforces(istep,n,np,x,xold,outends,etmax,f,xtmax,pnow,pold,ftmax, &
     nproc,iproc,runObj,ll_runObj,ncount_bigdft)
-    use module_base
+    use module_bigdft_arrays
     use module_types
     use minimization_sp, only:parameterminimization_sp
     use modulesplinedsaddle, only:parametersplinedsaddle
@@ -2407,7 +2412,6 @@ end subroutine checkpathway
 
 
 subroutine caltmax2(istep,n,np,x,xold,outends,epot,xt,ft,pnow,pold,nproc,iproc,ll_runObj,ncount_bigdft)
-    use module_base
     use module_types
     use modulesplinedsaddle, only:parametersplinedsaddle
     use bigdft_run
@@ -2902,11 +2906,12 @@ end subroutine calvquintic
 
 
 subroutine fill_ex_exd(istep,n,np,x,outends,npv,pnow,pold,xt,ft,nproc,iproc,ll_runObj,ncount_bigdft)
-    use module_base
+    use module_bigdft_arrays
     use module_types
     use modulesplinedsaddle, only:parametersplinedsaddle
     use bigdft_run
     use module_atoms, only: move_this_coordinate
+    use wrapper_linalg
     implicit none
     integer, intent(in) :: nproc,iproc
 !!$    type(atoms_data), intent(inout) :: atoms
@@ -3770,7 +3775,7 @@ end subroutine calindex
 
 
 subroutine prepdd(astruct,n,np,x,e1,e2,h,s,mp,tmax,dd)
-  use module_base
+  use module_bigdft_arrays
   !use module_types
   use module_atoms, only: atomic_structure,move_this_coordinate
     implicit none
@@ -4007,7 +4012,7 @@ end subroutine prepcd1cd2
 
 
 subroutine func(tt,epot,ett,n,np,x,pnow,mp,xt,ft,nproc,iproc,ll_runObj,ncount_bigdft)
-    use module_base
+    use module_bigdft_arrays
     use module_types
     use modulesplinedsaddle, only:parametersplinedsaddle
     use bigdft_run
@@ -4326,7 +4331,7 @@ end subroutine checkconvergence
 !all the shift are inserted into the box if there are periodic directions
 !if the atom are frozen they are not moved
 subroutine atomic_copycoord(atoms,xyzi,xyzo)
-  use module_defs, only: gp
+  use module_precisions
   use module_atoms, only: atoms_data,move_this_coordinate
   implicit none
   type(atoms_data), intent(in) :: atoms
@@ -4602,8 +4607,8 @@ end subroutine sdminimum
 
 
 subroutine diisminimum(iproc,n,nr,x,epot,f,parmin,nwork,work)
-    use module_base
     use minimization_sp, only:parameterminimization_sp
+    use wrapper_linalg
     implicit none
     integer::n,nr,nwork,i,info,id,jd,iproc
     real(kind=8)::x(n),f(n),epot,work(nwork),fnrm,dnrm2,ddot,fmax,calmaxforcecomponent_ss
@@ -4725,7 +4730,7 @@ end function calnorm_ss
 
 
 subroutine writepathway(n,np,x,filename,astruct)
-  use module_base
+  use module_bigdft_arrays
   !use module_types
   use module_atoms, only: atomic_structure,move_this_coordinate
     implicit none
@@ -4799,7 +4804,7 @@ subroutine writepathway(n,np,x,filename,astruct)
                    !suffix=' '
                 end if
                 if(astruct%units=='angstroemd0' .or. astruct%units=='angstroem') then
-                    xyz(1:3)=xt(i-2:i)*0.5291772108_gp !non-BigDFT
+                    xyz(1:3)=xt(i-2:i)*0.5291772108d0 !non-BigDFT
                 else
                     xyz(1:3)=xt(i-2:i)
                 endif
@@ -4820,7 +4825,7 @@ end subroutine writepathway
 
 
 subroutine writeanchorpoints(n,np,x,filename,astruct)
-  use module_defs, only: gp
+    use module_precisions
     use module_atoms, only: atomic_structure
     implicit none
     integer::n,np,iat
@@ -4865,7 +4870,7 @@ end subroutine writeanchorpoints
 
 !> read routine from anchorpoints proprietary format
 subroutine readanchorpoints(n,np,x,filename,units)
-  use module_defs, only: gp
+    use module_precisions
     use module_types
     implicit none
     integer::n,np,ip,i !n(c) iat
@@ -4940,7 +4945,6 @@ end subroutine initializepoints
 
 !debug mode desactivated, should be inserted in f_malloc functionalities
 subroutine dmemocc(n1,n2,v,chv)
-    use module_base
     implicit none
     integer::n1,n2,i
     real(kind=8)::v(n2)
@@ -4959,7 +4963,6 @@ end subroutine dmemocc
 
 
 subroutine imemocc(n1,n2,v,chv)
-    use module_base
     implicit none
     !Arguments
     integer :: n1,n2,i,v(n2)
