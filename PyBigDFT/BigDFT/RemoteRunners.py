@@ -366,12 +366,13 @@ class RemoteDataset(Dataset):
         self._logger.debug(f'creating database at {database_file}')
 
         self.database = RunsDatabase(database_file)
-
+        self._logger.debug('looking for protocol in args')
         self.protocol = kwargs.get('protocol', None)
-        self._logger.debug(f'protocol {self.protocol} taken from kwargs')
+        self._logger.debug(f'{self.protocol}')
 
+        self._logger.debug('looking for verbose in args')
         self.verbose = kwargs.get('verbose', True)
-        self._logger.debug(f'verbose {self.verbose} taken from kwargs')
+        self._logger.debug(f'{self.verbose}')
 
         self.url = _ensure_url(kwargs.get('url', None), self.verbose)
         self.set_postprocessing_function(submit_remote_script)
@@ -422,20 +423,6 @@ class RemoteDataset(Dataset):
         # the arguments have to be substituted before the run call
         if remote_runner is not None:
             self._logger.debug('pre-specified runner given in args')
-            # need to overwrite any runner arguments given to the dataset
-            # however if the protocol is mismatched, the runner will already
-            # be incorrectly created, so raise a ValueError
-            dataset_protocol = self.get_global_option('protocol')
-
-            if dataset_protocol != remote_runner.get_global_option('protocol'):
-                raise ValueError('Protocol mismatch between runner and '
-                                 f'dataset! For a {dataset_protocol} run, '
-                                 f'pass protocol="{dataset_protocol}" to the '
-                                 'runner creation, not the RemoteDataset')
-
-            dataset_global_options = self.global_options()
-
-            remote_runner.update_global_options(**dataset_global_options)
             remote_script = remote_runner
             remote_script.name = name
         else:
@@ -548,10 +535,16 @@ class RemoteDataset(Dataset):
                     # get the files that are present
                     resultfiles = calc['calc'].resultfiles
                     # print (irun,dd,calc['calc'].resultfile)
+                    self._logger.info(f'files list for {place} in dir {dd}')
+                    self._logger.info(f'{files_list[place][dd]}')
+                    self._logger.info(f'resultfiles: {resultfiles}')
                     results.setdefault(irun, {}).setdefault(
-                        place, (dd, set([f for f in resultfiles
-                                         if f in files_list[place][dd]])))
+                        place, (dd, set(
+                            [f for f in resultfiles
+                             if place == 'remote' or f in files_list[place][dd]
+                             ])))
 
+        self._logger.info(f'list of resultfiles: {results}')
         # organize the pool of transfers which may be required
         transfers = {}
         to_transfer = []
@@ -562,11 +555,12 @@ class RemoteDataset(Dataset):
             local = res['local'][0]
             flist = [f for f in res['remote'][1]
                      if f not in res['local'][1] or retrieve_nonetheless]
+            self._logger.info(f'irun: {irun} flist: {flist}')
             if len(flist) > 0:
-                transfers.setdefault((remote, local), set()).union(flist)
+                transfers.setdefault((remote, local), []).extend(flist)
                 to_transfer.append(irun)
 
-        self.transfers = transfers
+        self.transfers = {k: set(v) for k, v in transfers.items()}
         if hasattr(self, 'to_transfer'):
             self.to_transfer.union(set(to_transfer))
         else:
@@ -576,12 +570,12 @@ class RemoteDataset(Dataset):
         ready = {irun: self.calculators[irun]['calc'].resultfile in
                  results[irun].get('remote', (None, None))[1]
                  for irun in results}
-
+        self._logger.info(f'transfers to be issued: {self.transfers}')
         return ready
 
     def _issue_data_transfer(self):
         for (remote, local), flist in self.transfers.items():
-            self.url.rsync(flist, local, remote)
+            self.url.rsync(flist, remote, local)
         self.transfers = {}
         getattr(self, 'transferred', set()).union(self.to_transfer)
         delattr(self, 'to_transfer')
@@ -667,10 +661,6 @@ class RemoteDataset(Dataset):
 
 
 def submit_remote_script(dataset):
-    """
-    Retreive and submit dataset script, allowing for distributed jobs on the
-    remote host.
-    """
     _logger = logging.getLogger(__name__ + '.submit_remote_script')
     if len(dataset.selection) == 0:
         return dataset.results
