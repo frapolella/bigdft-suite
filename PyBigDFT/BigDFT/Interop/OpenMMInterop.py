@@ -219,7 +219,7 @@ def _remove_extremal_missing_residues(fixer):
 def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
                  select_chains=None, remove_extremal_missing_residues=True,
                  custom_fixing_function=None, add_missing_residues=True,
-                 keepIds=False, convert_from_charmm_format=False):
+                 keepIds=False, convert_from_charmm_format=False, **kwargs):
     """
     Create a system with the pdbfixer tool.
 
