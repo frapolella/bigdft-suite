@@ -239,6 +239,7 @@ pybigdft-nbtests:
     paths:
       - tmp_tests*
       - tmp_tests/*
+      - tmp/PyBigDFT/Tests
   needs: [client-build]
 
 Sphinx:
