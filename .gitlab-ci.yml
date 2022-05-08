@@ -218,6 +218,7 @@ pybigdft-examples:
     when: always
     paths:
       - pybigdft-examples
+      - tmp/PyBigDFT/Tests
   retry: 1
 
 pybigdft-nbtests:

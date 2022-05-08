@@ -336,12 +336,15 @@ class Atom(MutableMapping):
         from numpy import array
 
         list_pos = ['r_0', 'r_1', 'r_2']
+        list_pos_deprecated = ['x_coord', 'y_coord', 'z_coord']
 
         # Grab the position from the store
         if 'r' in self.store:
             pos = self.store['r']
         elif all([c in self.store for c in list_pos]):
             pos = [self.store[c] for c in list_pos]
+        elif all([c in self.store for c in list_pos_deprecated]):
+            pos = [self.store[c] for c in list_pos_deprecated]
         else:
             pos = self.store[self.sym]
         return array([float(x) for x in pos])
@@ -361,9 +364,6 @@ class Atom(MutableMapping):
         from numpy import array
 
         pos = self._get_raw_position()
-        list_pos_deprecated = ['x_coord', 'y_coord', 'z_coord']
-        elif all([c in self.store for c in list_pos_deprecated]):
-            pos = [self.store[c] for c in list_pos_deprecated]
 
         # Early exit if both desired and base units are reduced.
         if IsReduced(self) and IsReduced(units):
