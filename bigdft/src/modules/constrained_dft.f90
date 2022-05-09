@@ -160,6 +160,7 @@ contains
   subroutine constraint_data_allocate(constraint,ham)
     use sparsematrix_base, only: sparse_matrix, sparsematrix_malloc_ptr, &
          SPARSE_FULL, assignment(=),copy_sparse_matrix
+    use module_bigdft_profiling
     implicit none
     type(constraint_data), intent(inout) :: constraint
     type(sparse_matrix), intent(in) :: ham

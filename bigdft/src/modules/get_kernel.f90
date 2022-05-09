@@ -2149,8 +2149,6 @@ module get_kernel
     !!  type(system_fragment), dimension(input%frag%nfrag_ref), intent(in) :: ref_frags
     !!  integer, dimension(2), intent(in) :: cdft_orb
     !!  type(cdft_data), intent(inout) :: cdft
-      use module_bigdft_mpi
-      use module_bigdft_arrays
 
     !!  integer :: iorb, istat, iall, ifrag, ispin, iiorb, iorbs, nfrag_charged
     !!  integer, dimension(2) :: ifrag_charged

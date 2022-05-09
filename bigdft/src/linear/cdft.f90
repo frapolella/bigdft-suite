@@ -299,6 +299,7 @@ subroutine get_proj_mat(constraint, input_constraint, input_frag, ref_frags, tmb
   use module_types
   use module_fragments
   use public_enums
+  use module_bigdft_arrays
   implicit none
   type(constraint_data), intent(inout) :: constraint
   type(input_constraint_data), intent(inout) :: input_constraint

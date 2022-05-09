@@ -823,7 +823,6 @@ contains
 
   ! get the starting SF index associated with a given fragment
   subroutine get_fragment_isforb(ref_frags,input_frag,ifrag_target,isforb,ifrag_ref)
-    use module_base
     use module_types
     implicit none
     type(fragmentInputParameters),intent(in) :: input_frag
