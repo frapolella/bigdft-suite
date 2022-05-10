@@ -38,7 +38,7 @@ def astruct_to_cell(astruct):
     the cell structure as needed from spglib
     """
     import numpy
-    celltmp = [a if a != float('inf') else 1.0 for a in astruct['Cell']]
+    celltmp = [a if a != float('inf') else 1.0 for a in astruct['cell']]
     lattice = numpy.diag(celltmp)
     pos = [[a/b if b != float('inf') else 0.0
             for a, b in zip(list(at.values())[0], celltmp)]
@@ -168,7 +168,7 @@ class BrillouinZone():
         # then define the pathes and special points
         import ase.dft.kpoints as ase
         # we should adapt the 'cubic'
-        cell_tmp = astruct['Cell']
+        cell_tmp = astruct['cell']
         # print 'cell',
         #        cell_tmp,numpy.allclose(cell_tmp,[cell_tmp[0],]*len(cell_tmp))
         if numpy.allclose(cell_tmp, [cell_tmp[0], ]*len(cell_tmp)):
