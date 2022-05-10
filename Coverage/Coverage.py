@@ -222,6 +222,8 @@ class CoverageHandler:
                                    '_',  # private members
                                    ]
 
+        self.always_include = ['_example']  # don't skip _example functions
+
     def _connect_funcs(self, app):
         app.connect('source-read', self.source_read)
         app.connect('autodoc-skip-member', self.autodoc_skip)
@@ -230,6 +232,11 @@ class CoverageHandler:
 
     def _eliminate_by_name(self, name):
         """eliminate objects based on their name"""
+
+        # always include these patterns
+        if any(name.startswith(pattern) for pattern in
+               self.always_include):
+            return False
 
         skip = any(name.startswith(pattern) for pattern in
                    self.exclude_startswith)
