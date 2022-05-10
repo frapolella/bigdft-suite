@@ -25,7 +25,7 @@ contains
 subroutine minimize(mhgpsst,uinp,runObj,outs,rcov,&
            rxyzio,fxyzio,energyio,energycounter,converged,&
            writePostfix)
-    use module_base
+    use module_precisions
     use module_userinput
     use module_mhgps_state
     use bigdft_run, only: run_objects, state_properties
@@ -63,7 +63,7 @@ subroutine minimizer_sqnm(mhgpsst,uinp,runObj,outs,rcov,&
            rxyzio,fxyzio,energyio,energycounter,converged,&
            writePostfix)
 
-   use module_base!, except_this_one=> int
+   use module_precisions
    !use module_types
    use yaml_output
    use module_sqn
@@ -72,6 +72,8 @@ subroutine minimizer_sqnm(mhgpsst,uinp,runObj,outs,rcov,&
    use module_userinput
    use module_atoms, only: astruct_dump_to_file
    use bigdft_run
+   use wrapper_linalg
+   use module_bigdft_arrays
    implicit none
    !parameter
    type(mhgps_state)                  :: mhgpsst
@@ -598,7 +600,7 @@ endif
 
 subroutine minenergyandforces(mhgpsst,eeval,imode,runObj,outs,rat,fat,fstretch,&
            fxyzraw,epot,iconnect,nbond_,wold,alpha_stretch0,alpha_stretch,infocode)
-    use module_defs, only: gp
+    use module_precisions
     use module_energyandforces
     use module_sqn
     use bigdft_run, only: run_objects, state_properties

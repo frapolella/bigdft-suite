@@ -7,10 +7,13 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 subroutine spatially_resolved_dos(ob,output_dir)
-  use module_base
+  use module_precisions
+  use module_bigdft_errors
   use orbitalbasis
   use locreg_operations
   use box, only: box_iterator
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
   character(len=*), intent(in) :: output_dir
   type(orbital_basis), intent(inout) :: ob
@@ -86,7 +89,7 @@ end subroutine spatially_resolved_dos
 subroutine calculate_sdos(nspinor,boxit,psi,&!hpsi,&
      epsx,epsy,epsz)
   use box
-  use module_defs
+  use module_precisions
   use f_utils, only: f_zero
   implicit none
   type(box_iterator) :: boxit
@@ -121,9 +124,11 @@ subroutine calculate_sdos(nspinor,boxit,psi,&!hpsi,&
 end subroutine calculate_sdos
 
 subroutine write_sdos(bit,norbp,norb,epsx,epsy,epsz,output_dir)
-  use module_base
+  use module_precisions
+  use module_bigdft_mpi
   use box
-  use yaml_output
+  use module_bigdft_output
+  use module_bigdft_arrays
   implicit none
   type(box_iterator) :: bit
   character(len=*), intent(in) :: output_dir
@@ -179,7 +184,7 @@ subroutine write_sdos(bit,norbp,norb,epsx,epsy,epsz,output_dir)
 end subroutine write_sdos
 
 subroutine dump_sdos_line(unt,i,ni,norb,epsi)
-  use module_defs, only: wp
+  use module_precisions
   implicit none
   integer, intent(in) :: unt,i,ni,norb
   real(wp), dimension(ni,norb), intent(in) :: epsi
@@ -196,11 +201,12 @@ end subroutine dump_sdos_line
 !> Perform all the projection associated to local variables
 subroutine local_analysis(iproc,nproc,dir_output,hx,hy,hz,at,rxyz,lr,&
   orbs,orbsv,psi,psivirt)
-   use module_base
+   use module_precisions
    use module_types
    use module_interfaces, only: gaussian_pswf_basis
    use gaussians, only: deallocate_gwf
    use locregs
+   use module_bigdft_arrays
    implicit none
    integer, intent(in) :: iproc,nproc
    character(len=*), intent(in) :: dir_output
@@ -300,10 +306,13 @@ END SUBROUTINE local_analysis
 
 !> Calculate Mulliken charge population
 subroutine mulliken_charge_population(iproc,nproc,orbs,Gocc,G,coeff,duals)
-  use module_base
+  use module_precisions
   use module_types
   use gaussians
   use yaml_output
+  use module_bigdft_mpi
+  use wrapper_linalg
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: iproc,nproc
   type(orbitals_data), intent(in) :: orbs
@@ -514,9 +523,12 @@ END SUBROUTINE mulliken_charge_population
 
 
 subroutine gaussian_pdos(iproc,nproc,dir_output,orbs,G,coeff,duals) !n(c) Gocc (arg:4)
-   use module_base
+   use module_precisions
+   use module_bigdft_mpi
    use module_types
    use yaml_output
+   use module_bigdft_arrays
+   use f_utils
    implicit none
    integer, intent(in) :: iproc,nproc
    character(len=*), intent(in) :: dir_output
@@ -701,9 +713,10 @@ END SUBROUTINE shell_name
 
 !> Perform a total DOS output.
 subroutine global_analysis(orbs,wf,occopt,filename)
-   use module_base
+   use module_precisions
    use module_types
    !use public_enums
+   use numerics
    use fermi_level, only: SMEARING_DIST_FERMI
    implicit none
    type(orbitals_data), intent(in) :: orbs

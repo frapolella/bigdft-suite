@@ -10,7 +10,9 @@
 
 !>  Program test for the convolution in GPU
 program conv_check
-  use module_base
+  use module_precisions
+  use module_bigdft_arrays
+  use module_bigdft_mpi
   implicit none
   integer  :: n1,n2,n3,n1bis,n2bis,n3bis
   integer :: iproc,nproc,ierr
@@ -722,7 +724,7 @@ contains
 
  
 subroutine convrot_n_per_simple(n1,ndat,x,y)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: n1,ndat
   real(wp), dimension(0:(n1-1),ndat), intent(in) :: x
@@ -765,7 +767,7 @@ subroutine convrot_n_per_simple(n1,ndat,x,y)
 END SUBROUTINE convrot_n_per_simple
 
 subroutine convrot_n_per_3d_simple_transpose(n1,n2,n3,x,y,tmp)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   real(wp), dimension(n1*n2*n3), intent(in) :: x
@@ -778,7 +780,7 @@ subroutine convrot_n_per_3d_simple_transpose(n1,n2,n3,x,y,tmp)
 END SUBROUTINE convrot_n_per_3d_simple_transpose
 
 subroutine convrot_n_per_3d_transpose(n1,n2,n3,x,y,tmp)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   real(wp), dimension(n1*n2*n3), intent(in) :: x
@@ -791,7 +793,7 @@ subroutine convrot_n_per_3d_transpose(n1,n2,n3,x,y,tmp)
 END SUBROUTINE convrot_n_per_3d_transpose
 
 subroutine convrot_n_per_3d_simple(n1,n2,n3,x,y,tmp)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   real(wp), dimension(0:n1-1,0:n2-1,0:n3-1), intent(in) :: x
@@ -862,7 +864,7 @@ subroutine convrot_n_per_3d_simple(n1,n2,n3,x,y,tmp)
 END SUBROUTINE convrot_n_per_3d_simple
 
 subroutine convrot_n_per_3d_sse(n1,n2,n3,x,y,tmp)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   real(wp), dimension(n1*n2*n3), intent(in) :: x
@@ -875,7 +877,7 @@ subroutine convrot_n_per_3d_sse(n1,n2,n3,x,y,tmp)
 END SUBROUTINE convrot_n_per_3d_sse
 
 subroutine convrot_t_per_3d_sse(n1,n2,n3,x,y,tmp)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   real(wp), dimension(n1*n2*n3), intent(in) :: x
@@ -889,7 +891,7 @@ end subroutine convrot_t_per_3d_sse
 
 
 subroutine convrot_n_per_3d(n1,n2,n3,x,y,tmp)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   real(wp), dimension(0:n1-1,0:n2-1,0:n3-1), intent(in) :: x

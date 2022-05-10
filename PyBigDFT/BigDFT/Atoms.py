@@ -1,7 +1,7 @@
-'''
+"""
 This module defines the atom class, which is a class which contains very
 general descriptions of a single atom.
-'''
+"""
 try:
     from collections.abc import MutableMapping
 except ImportError:
@@ -12,32 +12,6 @@ from futile.Utils import write as safe_print
 AU_to_A = 0.52917721092
 #: A list of valid keys for describing a multipole.
 MULTIPOLE_ANALYSIS_KEYS = ['q0', 'q1', 'q2', 'sigma', 'multipole character']
-
-
-def atomic_number(sym):
-    """
-    Returns the atomic number associated with the given symbol.
-
-    Args:
-      sym (str): the atomic symbol of this atom.
-
-    Returns:
-      (int): the atomic number
-    """
-    return _atomic_number[sym]
-
-
-def atomic_weight(sym):
-    """
-    Returns the weight number associated with the given symbol.
-
-    Args:
-      sym (str): the atomic weight of this atom.
-
-    Returns:
-      (int): the atomic weight
-    """
-    return _atomic_weight[sym]
 
 
 def number_to_symbol(number):
@@ -138,14 +112,14 @@ class Atom(MutableMapping):
         """
         The atomic number of this atom.
         """
-        return atomic_number(self.sym)
+        return _atomic_number[self.sym]
 
     @property
     def atomic_weight(self):
         """
         The atomic number of this atom.
         """
-        return atomic_weight(self.sym)
+        return _atomic_weight[self.sym]
 
     def dict(self):
         """
@@ -184,18 +158,18 @@ class Atom(MutableMapping):
         """
         xyz = ['x', 'y', 'z']
         atdict = {}
-        for key, val in self.dict().items():
+        for key, val in self.items():
             if key == self.sym:
                 atdict['sym'] = self.sym
                 reval = self.get_position(units=units)
                 atdict.update({t+'_coord': reval[i]
                                for i, t in enumerate(xyz)})
-                q_ion = self.get('nzion')  # nzion(self.sym)
+                q_ion = self.get('nzion')
                 if q_ion is not None:
                     atdict['zion'] = q_ion
-                mchar = self.dict().get('multipole character')
+                mchar = self.get('multipole character')
                 if mchar is not None:
-                    q0 = self.dict()['q0'][0]
+                    q0 = self['q0'][0]
                     if q_ion is not None:
                         if mchar == 'gross':
                             atdict['qel_0'] = q0
@@ -205,9 +179,9 @@ class Atom(MutableMapping):
                         if mchar == 'net':
                             atdict['qel_0'] = q0
             elif key == 'r':
-                fac = AU_to_A if self.dict()['units'] == 'angstroem' else 1.0
-                atdict.update({key+'_'+str(i): t/fac
-                               for i, t in enumerate(val)})
+                reval = self.get_position(units=units)
+                atdict.update({key+'_'+str(i): t
+                               for i, t in enumerate(reval)})
             elif key == 'units':
                 atdict['units'] = units
             elif isinstance(val, list):
@@ -234,6 +208,20 @@ class Atom(MutableMapping):
     @is_link.setter
     def is_link(self, v):
         self["link_atom"] = v
+
+    @property
+    def is_ghost(self):
+        """
+        Whether or not this atom is a ghost atom or not.
+        """
+        try:
+            return self["ghost"]
+        except KeyError:
+            return False
+
+    @is_ghost.setter
+    def is_ghost(self, v):
+        self["ghost"] = v
 
     @property
     def nel(self):
@@ -341,6 +329,23 @@ class Atom(MutableMapping):
             del self[sym]
             self[v] = val
 
+    def _get_raw_position(self):
+        """
+        Pull out the actual position value, ignoring units.
+        """
+        from numpy import array
+
+        list_pos = ['r_0', 'r_1', 'r_2']
+
+        # Grab the position from the store
+        if 'r' in self.store:
+            pos = self.store['r']
+        elif all([c in self.store for c in list_pos]):
+            pos = [self.store[c] for c in list_pos]
+        else:
+            pos = self.store[self.sym]
+        return array([float(x) for x in pos])
+
     def get_position(self, units="bohr", cell=None):
         """
         Returns the position of the atom in the desired units.
@@ -355,16 +360,7 @@ class Atom(MutableMapping):
         """
         from numpy import array
 
-        list_pos = ['r_0', 'r_1', 'r_2']
-
-        # Grab the position from the store
-        if 'r' in self.store:
-            pos = self.store['r']
-        elif all([c in self.store for c in list_pos]):
-            pos = [self.store[c] for c in list_pos]
-        else:
-            pos = self.store[self.sym]
-        pos = array([float(x) for x in pos])
+        pos = self._get_raw_position()
 
         # Early exit if both desired and base units are reduced.
         if IsReduced(self) and IsReduced(units):
@@ -405,23 +401,11 @@ class Atom(MutableMapping):
           units(str): the units of the new position being passed. Default is
             bohr.
         """
-        from numpy import array
-        # Convert the input to the right units.
-        pos = array(new_pos)
-        if IsAngstroem(units):
-            pos /= AU_to_A
-        elif IsAngstroem(self):
-            pos *= AU_to_A
-        elif not IsBohr(self):
-            raise ValueError("Invalid unit stored in atom")
-        pos = [x for x in pos]
-
-        # Insert
         if 'r' in self.store:
-            self.store['r'] = pos
+            self.store['r'] = new_pos
         else:
-            self.store[self.sym] = pos
-        pass
+            self.store[self.sym] = new_pos
+        self.store["units"] = units
 
     def __getitem__(self, key):
         return self.store[self.__keytransform__(key)]
@@ -462,8 +446,13 @@ class Atom(MutableMapping):
             return False
 
         # Compare position
-        pos1 = array(self.get_position())
-        pos2 = array(othercomp.get_position())
+        try:
+            pos1 = array(self.get_position())
+            pos2 = array(othercomp.get_position())
+        except ValueError:  # Handle case of reduced positions
+            if IsReduced(self) and IsReduced(other):
+                pos1 = array(self._get_raw_position())
+                pos2 = array(othercomp._get_raw_position())
 
         return norm(pos1 - pos2) < 1e-3
 

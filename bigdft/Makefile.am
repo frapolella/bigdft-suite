@@ -16,7 +16,7 @@ dist_bin_SCRIPTS = bigdftvars.sh bigdft_environment.sh
 pkgconfigdir = $(libdir)/pkgconfig
 pkgconfig_DATA = bigdft.pc
 
-SUBDIRS = src
+SUBDIRS = liborbs src
 
 if BUILD_DYNAMIC_LIBS
 SUBDIRS += plugins

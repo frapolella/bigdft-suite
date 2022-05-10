@@ -12,10 +12,14 @@
 !! of processors
 program utilities
 
-   use module_base
-   use yaml_output
+   use module_precisions
+   use module_bigdft_arrays
+   use module_bigdft_output
+   use module_bigdft_errors
+   use module_bigdft_mpi
+   use module_bigdft_profiling
    use module_types, only: local_zone_descriptors, local_zone_descriptors_null
-   use module_types, only: bigdft_init_errors, bigdft_init_timing_categories, orbitals_data
+   use module_types, only: orbitals_data
    use public_enums, only: LINEAR_PARTITION_NONE
    use module_atoms, only: atoms_data, atoms_data_null, deallocate_atoms_data
    use sparsematrix_base, only: sparse_matrix, matrices, matrices_null, assignment(=), &
@@ -51,6 +55,8 @@ program utilities
    use box, only: cell_new
    use at_domain
    use numerics, only: onehalf,pi
+   use dictionaries
+   use f_utils
    implicit none
    external :: gather_timings
    character(len=*), parameter :: subname='utilities'
@@ -1120,7 +1126,7 @@ program utilities
 !!$    !! SM: This routine should go to a module
 !!$    subroutine build_dict_info(dict_info)
 !!$      use wrapper_MPI
-!!$      use dynamic_memory
+!!$      use module_bigdft_arrays
 !!$      use dictionaries
 !!$      implicit none
 !!$

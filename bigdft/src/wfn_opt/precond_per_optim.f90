@@ -12,7 +12,8 @@
 !!   x is the right hand side on input and the solution on output
 subroutine precong_per(n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
      ncong,cprecr,hx,hy,hz,x)
-  use module_base
+  use module_precisions
+  use wrapper_linalg
   implicit none
   integer, intent(in) :: n1,n2,n3,ncong
   integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
@@ -100,6 +101,7 @@ subroutine precong_per(n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
 contains
 
   subroutine allocate_all
+    use module_bigdft_arrays
     modul1 = f_malloc(lowfil.to.n1+lupfil,id='modul1')
     modul2 = f_malloc(lowfil.to.n2+lupfil,id='modul2')
     modul3 = f_malloc(lowfil.to.n3+lupfil,id='modul3')
@@ -115,7 +117,7 @@ contains
   END SUBROUTINE allocate_all
 
   subroutine deallocate_all
-
+    use module_bigdft_arrays
     call f_free(modul1)
     call f_free(modul2)
     call f_free(modul3)
@@ -141,7 +143,7 @@ subroutine prec_fft_c(n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
      cprecr,hx,hy,hz,hpsi,&
      kern_k1,kern_k2,kern_k3,z1,z3,x_c,&
      nd1,nd2,nd3,n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b,fac)
-  use module_base
+  use module_precisions
   implicit none 
   integer, intent(in) :: n1,n2,n3
   integer,intent(in) :: nd1,nd2,nd3
@@ -179,7 +181,7 @@ subroutine prec_fft_fast(n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
      cprecr,hx,hy,hz,hpsi,&
      kern_k1,kern_k2,kern_k3,z1,z3,x_c,&
      nd1,nd2,nd3,n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b)
-  use module_base
+  use module_precisions
   implicit none 
   integer, intent(in) :: n1,n2,n3
   integer,intent(in)::nd1,nd2,nd3
@@ -219,7 +221,8 @@ END SUBROUTINE prec_fft_fast
 subroutine prec_fft(n1,n2,n3, &
      nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
      cprecr,hx,hy,hz,hpsi)
-  use module_base
+  use module_precisions
+  use module_bigdft_arrays
   implicit none 
   integer, intent(in) :: n1,n2,n3
   integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
@@ -288,7 +291,7 @@ END SUBROUTINE prec_fft
 subroutine apply_hp(n1,n2,n3, &
      nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
      cprecr,hx,hy,hz,x,y,psifscf,ww)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
@@ -321,7 +324,7 @@ END SUBROUTINE apply_hp
 subroutine apply_hp_slab_k(n1,n2,n3, &
      nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
      cprecr,hx,hy,hz,kx,ky,kz,x,y,psifscf,ww,scal)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
@@ -374,7 +377,7 @@ END SUBROUTINE apply_hp_slab_k
 subroutine apply_hp_wire_k(n1,n2,n3, &
      nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
      cprecr,hx,hy,hz,kx,ky,kz,x,y,psifscf,ww,scal)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
@@ -426,7 +429,7 @@ END SUBROUTINE apply_hp_wire_k
 subroutine apply_hp_wire_sd(n1,n2,n3, &
      nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
      cprecr,x,y,psifscf,ww,modul3,a,b,c,e)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
@@ -463,7 +466,7 @@ END SUBROUTINE apply_hp_wire_sd
 subroutine apply_hp_wire_sd_scal(n1,n2,n3, &
      nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
      cprecr,x,y,psifscf,ww,modul3,a,b,c,e,scal)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
@@ -501,7 +504,7 @@ END SUBROUTINE apply_hp_wire_sd_scal
 subroutine apply_hp_per_k(n1,n2,n3, &
      nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
      cprecr,hx,hy,hz,k1,k2,k3,x,y,psifscf,ww,scal)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
@@ -550,7 +553,7 @@ END SUBROUTINE apply_hp_per_k
 
 !> multiplies a wavefunction psi_c,psi_f (in vector form) with a scaling vector (scal)
 subroutine wscal_f(mvctr_f,psi_f,hx,hy,hz,c)
-  use module_base
+  use module_precisions
   implicit none
   integer,intent(in)::mvctr_f
   real(gp),intent(in)::c,hx,hy,hz
@@ -589,7 +592,7 @@ END SUBROUTINE wscal_f
 
 !> multiplies a wavefunction psi_c,psi_f (in vector form) with a scaling vector (scal)
 subroutine wscal_per_self(mvctr_c,mvctr_f,scal,psi_c,psi_f)
-  use module_base
+  use module_precisions
   implicit none
   integer,intent(in)::mvctr_c,mvctr_f
   real(gp),intent(in)::scal(0:7)
@@ -616,7 +619,7 @@ END SUBROUTINE wscal_per_self
 
 !> multiplies a wavefunction psi_c,psi_f (in vector form) with a scaling vector (scal)
 subroutine wscal_per(mvctr_c,mvctr_f,scal,psi_c_in,psi_f_in,psi_c_out,psi_f_out)
-  use module_base
+  use module_precisions
   implicit none
   integer,intent(in)::mvctr_c,mvctr_f
   real(gp),intent(in)::scal(0:7)
@@ -644,7 +647,7 @@ END SUBROUTINE wscal_per
 
 !> initialization for the array scal in the subroutine wscal_per  
 subroutine wscal_init_per(scal,hx,hy,hz,c)
-  use module_base
+  use module_precisions
   implicit none
   real(wp), intent(in) :: c,hx,hy,hz
   real(wp), dimension(0:7), intent(out) :: scal

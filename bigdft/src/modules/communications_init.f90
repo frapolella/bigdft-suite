@@ -25,8 +25,11 @@ module communications_init
   contains
 
     subroutine init_comms_linear(iproc, nproc, imethod_overlap, npsidim_orbs, orbs, lzd, nspin, collcom)
-      use module_base
       use module_types
+      use module_bigdft_mpi
+      use module_bigdft_arrays
+      use module_bigdft_errors
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -294,13 +297,13 @@ module communications_init
     subroutine get_weights(iproc, nproc, orbs, lzd, i3s, n3p, i3start, i3end, j3start, j3end, &
                weightloc_c, weightloc_f, window_c, window_f, weightppp_c, weightppp_f, &
                weight_c_tot_check, weight_f_tot_check)
-      use dynamic_memory
-      use dictionaries
+      use module_bigdft_arrays
       use module_types
-      use wrapper_mpi
       use wrapper_linalg
-      use module_base, only: bigdft_mpi
-      use yaml_output, only: yaml_map
+      use module_bigdft_mpi
+      use module_bigdft_errors
+      use module_bigdft_profiling
+      use module_bigdft_output
       use bounds, only: get_extent_of_overlap
       use sparsematrix_init, only: distribute_on_threads
       implicit none
@@ -620,8 +623,11 @@ module communications_init
                weightppp_c, weightppp_f, weight_tot_c, weight_tot_f, &
                istartend_c, istartend_f, istartp_seg_c, iendp_seg_c, istartp_seg_f, iendp_seg_f, &
                weightp_c, weightp_f, nptsp_c, nptsp_f, nvalp_c, nvalp_f)
-      use module_base
       use module_types
+      use module_bigdft_mpi
+      use module_bigdft_errors
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -1580,8 +1586,9 @@ module communications_init
 !!    end subroutine assign_weight_to_process_find_end_point
 
     subroutine get_index_in_global2(lr, ii3min, ii3max, jj3min, index_in_global_c, index_in_global_f)
-    use module_base
     use locregs
+    use module_bigdft_arrays
+    use module_bigdft_profiling
     implicit none
 
     ! Calling arguments
@@ -1653,10 +1660,9 @@ module communications_init
                istartend_c, istartend_f, ii3min, ii3max, jj3min, index_in_global_c, index_in_global_f, &
                nvalp_c, nvalp_f,  nsendcounts_c, nsenddspls_c, nrecvcounts_c, nrecvdspls_c, &
                nsendcounts_f, nsenddspls_f, nrecvcounts_f, nrecvdspls_f)
-      use dynamic_memory
-      use dictionaries
-      use wrapper_mpi
-      use module_base, only: bigdft_mpi
+      use module_bigdft_arrays
+      use module_bigdft_mpi
+      use module_bigdft_profiling
 
       use module_types
       implicit none
@@ -1854,8 +1860,11 @@ module communications_init
                istartp_seg_c, iendp_seg_c, istartp_seg_f, iendp_seg_f, &
                weightp_c, weightp_f, nptsp_c, nptsp_f, &
                norb_per_gridpoint_c, norb_per_gridpoint_f)
-      use module_base
       use module_types
+      use module_bigdft_mpi
+      use module_bigdft_errors
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -2120,8 +2129,11 @@ module communications_init
                ii3min, ii3max, jj3min, index_in_global_c, index_in_global_f, &
                weightp_c, weightp_f,  isendbuf_c, irecvbuf_c, isendbuf_f, irecvbuf_f, &
                indexrecvorbital_c, iextract_c, iexpand_c, indexrecvorbital_f, iextract_f, iexpand_f)
-      use module_base
+      use module_bigdft_mpi
+      use module_bigdft_errors
       use module_types
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -2566,7 +2578,6 @@ module communications_init
 
 
     subroutine get_reverse_indices(n, indices, reverse_indices)
-      use module_base
       implicit none
 
       ! Calling arguments
@@ -2615,8 +2626,8 @@ module communications_init
     subroutine get_gridpoint_start(iproc, nproc, lzd, ndimind_c, nrecvcounts_c, ndimind_f, nrecvcounts_f, &
                indexrecvbuf_c, indexrecvbuf_f, &
                i3min_c, i3max_c, weight_c, i3min_f, i3max_f, weight_f, gridpoint_start_c, gridpoint_start_f)
-      use module_base
       use module_types
+      use module_bigdft_arrays, only: f_zero
       implicit none
 
       ! Calling arguments
@@ -2716,8 +2727,9 @@ module communications_init
 
     !> The sumrho routines
     subroutine init_comms_linear_sumrho(iproc, nproc, lzd, orbs, nspin, nscatterarr, collcom_sr)
-      use module_base
       use module_types
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -2812,11 +2824,10 @@ module communications_init
 
     subroutine get_weights_sumrho(iproc, nproc, orbs, lzd, nscatterarr, &
                weight_tot, weight_ideal, weights_per_slice, weights_per_zpoint)
-      use dynamic_memory
-      use dictionaries
-      use wrapper_mpi
+      use module_bigdft_arrays
       use f_utils
-      use module_base, only: bigdft_mpi
+      use module_bigdft_mpi
+      use module_bigdft_profiling
 
 
       use module_types
@@ -2931,9 +2942,12 @@ module communications_init
 
     subroutine assign_weight_to_process_sumrho(iproc, nproc, weight_tot, weight_ideal, weights_per_slice, &
                lzd, orbs, nscatterarr, istartend, nptsp)
-      use module_base
       use module_types
+      use module_bigdft_mpi
+      use module_bigdft_errors
       use bounds, only: check_whether_bounds_overlap
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -3085,10 +3099,11 @@ module communications_init
 
     subroutine determine_num_orbs_per_gridpoint_sumrho(iproc, nproc, nptsp, lzd, orbs, &
                istartend, weight_tot, weights_per_zpoint, norb_per_gridpoint)
-      use dynamic_memory
+      use module_bigdft_arrays
       use f_utils
       use wrapper_mpi
-      use module_base, only: bigdft_mpi
+      use module_bigdft_mpi
+      use module_bigdft_errors
       use module_types
       use bounds, only: check_whether_bounds_overlap
       use yaml_output
@@ -3202,11 +3217,11 @@ module communications_init
     subroutine determine_communication_arrays_sumrho(iproc, nproc, nptsp, lzd, orbs, &
                istartend, nsendcounts, nsenddspls, nrecvcounts, &
                nrecvdspls, ndimpsi)
-      use dynamic_memory
+      use module_bigdft_arrays
       use dictionaries
       use wrapper_mpi
       use f_utils
-      use module_base, only: bigdft_mpi
+      use module_bigdft_mpi
       use yaml_strings, only: yaml_toa
       use module_types
       implicit none
@@ -3344,9 +3359,12 @@ module communications_init
     subroutine get_switch_indices_sumrho(iproc, nproc, nptsp, ndimpsi, ndimind, lzd, orbs, nspin, istartend, &
                norb_per_gridpoint, nsendcounts, nsenddspls, nrecvcounts, nrecvdspls, &
                isendbuf, iextract, iexpand, indexrecvorbital)
-      use module_base
       use module_types
-      use wrapper_mpi
+      use module_bigdft_mpi
+      use module_bigdft_arrays
+      use module_bigdft_errors
+      use module_bigdft_profiling
+      use f_utils
       implicit none
 
       ! Calling arguments
@@ -3617,7 +3635,6 @@ module communications_init
     subroutine communication_arrays_repartitionrho(iproc, nproc, lzd, nscatterarr, istartend, &
                nsendcounts_repartitionrho, nsenddspls_repartitionrho, &
                nrecvcounts_repartitionrho, nrecvdspls_repartitionrho)
-      use module_base
       use module_types
       implicit none
 
@@ -3672,9 +3689,10 @@ module communications_init
 
     subroutine communication_arrays_repartitionrho_general(iproc, nproc, lzd, nscatterarr, istartend, &
                ncomms_repartitionrho, commarr_repartitionrho)
-      use module_base
       use module_types
       use bounds, only: get_extent_of_overlap
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -3903,10 +3921,12 @@ module communications_init
 
     !> Potential communication
     subroutine initialize_communication_potential(iproc, nproc, nscatterarr, orbs, lzd, nspin, comgp)
-      use module_base
       use module_types
       use communications_base, only: p2pComms_null, bgq
       use bounds, only: get_extent_of_overlap, check_whether_bounds_overlap
+      use module_bigdft_mpi
+      use module_bigdft_errors
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments
@@ -4447,9 +4467,13 @@ module communications_init
     !!    - each wavefunction is equally distributed in its transposed form
     !!    - this holds for each k-point, which regroups different processors
     subroutine orbitals_communicators(iproc,nproc,lr,orbs,comms,basedist)
-      use module_base
       use module_types
+      use module_bigdft_mpi
+      use module_bigdft_errors
       use locregs
+      use module_bigdft_arrays
+      use module_bigdft_output
+      use module_bigdft_profiling
       implicit none
       integer, intent(in) :: iproc,nproc
       type(locreg_descriptors), intent(in) :: lr
@@ -4783,10 +4807,11 @@ module communications_init
 
     subroutine communicate_weights(iproc, nproc, i3start, j3start, j3end, n1, n2, n3, n3p, &
                i3startend, weightloc, weightppp, window)
-      use dynamic_memory
-      use wrapper_mpi
+      use module_bigdft_arrays
+      use module_bigdft_mpi
       use wrapper_linalg
       use bounds, only: get_extent_of_overlap
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -4844,8 +4869,7 @@ module communications_init
 
 
     subroutine write_memory_requirements_collcom(iproc, nproc, comm, message, comms)
-      use module_base, only: bigdft_mpi
-      use wrapper_mpi
+      use module_bigdft_mpi
       use yaml_output
       implicit none
 

@@ -10,9 +10,9 @@
 
 !> Module to perform constrained DFT calculations
 module constrained_dft
-  use module_base
+  use module_precisions
   use sparsematrix_base, only: sparse_matrix, matrices
-  use dynamic_memory
+  use module_bigdft_arrays
   implicit none
 
   private
@@ -70,6 +70,7 @@ contains
     use sparsematrix_base, only: sparse_matrix, sparsematrix_malloc_ptr, &
          SPARSE_FULL, assignment(=),copy_sparse_matrix
     use communications_base, only: comms_linear
+    use module_bigdft_profiling
     implicit none
     type(cdft_data), intent(inout) :: cdft
     type(sparse_matrix), intent(in) :: ham
@@ -92,7 +93,8 @@ contains
   end subroutine cdft_data_allocate
 
   subroutine cdft_data_init(cdft,input_frag,ndimrho,transfer_int,cdft_lag_mult_init,nit)
-   use fragment_base, only: fragmentInputParameters
+    use fragment_base, only: fragmentInputParameters
+    use module_bigdft_errors
     implicit none
     type(cdft_data), intent(inout) :: cdft
     type(fragmentInputParameters), intent(in) :: input_frag

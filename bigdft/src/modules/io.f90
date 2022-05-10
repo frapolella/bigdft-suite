@@ -37,9 +37,8 @@ module io
 
     function io_files_exists(directory,radical,orbs) result(yes)
       use module_interfaces, only: verify_file_presence
-      use yaml_strings
-      use module_base, only: bigdft_mpi
-      use f_utils
+      use module_bigdft_output
+      use module_bigdft_mpi
       use module_types, only: orbitals_data
       implicit none
       character(len=*), intent(in) :: directory,radical
@@ -62,8 +61,9 @@ module io
     !> Write all my wavefunctions in files by calling writeonewave
     subroutine writemywaves_linear(iproc,filename,iformat,npsidim,Lzd,orbs,nelec,at,rxyz,psi,nfvctr,coeff)
       use module_types
-      use module_base
-      use yaml_output
+      use module_precisions
+      use module_bigdft_output
+      use module_bigdft_errors
       use module_interfaces, only: open_filename_of_iorb
       implicit none
       integer, intent(in) :: iproc,iformat,npsidim,nelec,nfvctr
@@ -176,13 +176,16 @@ module io
          num_neighbours,neighbour_cutoff)
       use module_types
       use module_atoms, only: astruct_dump_to_file, deallocate_atomic_structure, nullify_atomic_structure
-      use module_base
+      use module_precisions
       use module_fragments
-      use yaml_output
       use module_interfaces, only: open_filename_of_iorb
       use sparsematrix_base, only: sparsematrix_malloc_ptr, assignment(=), DENSE_FULL, &
            matrices_null, allocate_matrices, deallocate_matrices
       use sparsematrix, only: uncompress_matrix2
+      use module_bigdft_mpi
+      use module_bigdft_output
+      use module_bigdft_errors
+      use module_bigdft_arrays
       !use matrix_operations, only: overlapPowerGeneral, check_taylor_order
       implicit none
       integer, intent(in) :: iproc,iformat,npsidim,nelec
@@ -696,10 +699,12 @@ module io
       use module_fragments
       use module_types
       use module_atoms, only: deallocate_atomic_structure, nullify_atomic_structure, set_astruct_from_file
-      use module_base
+      use module_precisions
+      use module_bigdft_mpi
       use yaml_strings, only: f_strcpy
       use rototranslations, only: frag_center
       use at_domain, only: domain_periodic_dims
+      use module_bigdft_arrays
       implicit none
       integer, intent(in) :: num_neighbours
       type(atoms_data), intent(in) :: at
@@ -1040,8 +1045,9 @@ module io
          locrad,confPotOrder,confPotprefac,nat,rxyz, nseg_c,nvctr_c,keygloc_c,keyglob_c,keyvloc_c,keyvglob_c,  &
          nseg_f,nvctr_f,keygloc_f,keyglob_f,keyvloc_f,keyvglob_f, &
          psi_c,psi_f,eval,onwhichatom)
-      use module_base
-      use yaml_output
+      use module_precisions
+      use module_bigdft_mpi
+      use module_bigdft_output
       implicit none
       logical, intent(in) :: useFormattedOutput
       integer, intent(in) :: unitwf,iorb,n1,n2,n3,ns1,ns2,ns3,nat,nseg_c,nvctr_c,nseg_f,nvctr_f,confPotOrder
@@ -1159,7 +1165,7 @@ module io
 
 
     subroutine read_linear_matrix_dense(iunit, ntmb, nat, matrix, rxyz, on_which_atom)
-      use module_base
+      use module_bigdft_errors
       implicit none
 
       ! Calling arguments
@@ -1213,7 +1219,7 @@ module io
 
     subroutine io_read_descr_coeff(unitwf, formatted, norb_old, ntmb_old, nspin_old, &
            & lstat, error, nat, rxyz_old)
-        use module_base
+        use module_precisions
         use module_types
         !use internal_io
         implicit none
@@ -1284,7 +1290,7 @@ module io
 
 
     subroutine read_coeff_minbasis(unitwf,useFormattedInput,iproc,ntmb,norb_old,nfvctr,nspin,coeff,eval,nat,rxyz_old)
-      use module_base
+      use module_precisions
       use module_types
       !use internal_io
       use yaml_output
@@ -1455,7 +1461,7 @@ module io
 !!$           & nvctr_c, nvctr_f, nseg_c, nseg_f, &
 !!$           & keygloc, keyglob, keyvloc, keyvglob, &
            & nat, rxyz_old)
-        use module_base
+        use module_precisions
         use compression
         implicit none
 
@@ -1614,7 +1620,7 @@ module io
 
 
     subroutine io_error(error)
-      use module_base, only: bigdft_mpi
+      use module_bigdft_mpi
 
       implicit none
 
@@ -1627,8 +1633,6 @@ module io
 
 
     subroutine io_warning(error)
-      use module_defs
-
       implicit none
 
       character(len = *), intent(in) :: error
@@ -1640,7 +1644,7 @@ module io
     !> Read the input/output descriptors (for a wavefunction for instance)
     subroutine io_read_descr(unitwf, formatted, iorb_old, eval, n1_old, n2_old, n3_old, &
          & hx_old, hy_old, hz_old, lstat, error, nvctr_c_old, nvctr_f_old, rxyz_old, nat)
-      use module_base
+      use module_precisions
       use module_types
 
       implicit none
@@ -1732,7 +1736,7 @@ module io
     END SUBROUTINE io_read_descr
 
     subroutine read_psi_compress(unitwf, formatted, nvctr_c, nvctr_f, psi, lstat, error, gcoord_c, gcoord_f)
-      use module_base
+      use module_precisions
       use module_types
 
       implicit none
@@ -1811,8 +1815,9 @@ module io
 
 
     subroutine read_psig(unitwf, formatted, nvctr_c, nvctr_f, n1, n2, n3, psig, lstat, error)
-      use module_base
+      use module_precisions
       use module_types
+      use module_bigdft_arrays
 
       implicit none
 
@@ -1890,10 +1895,13 @@ module io
     !differs in behaviour though as assumes all matrices are alrady allocated 
     ! to correct size - think more about whether this is the best approach...
     subroutine read_matrix_local(filename, iformat, nspin, ntmb, mat, comm)
-      use module_base
+      use module_bigdft_errors
       use module_types
+      use f_utils
+      use module_bigdft_arrays
       use bigpoly, only : has_ntpoly
       use bigpoly_io, only : bigpoly_read_to_dense
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -1972,8 +1980,7 @@ module io
                filename, iformat, tmb, at, rxyz, norder_taylor, &
                calculate_onsite_overlap, write_cr2_matrices, write_matmul)
       use module_types
-      use module_base
-      use yaml_output
+      use module_precisions
       use bigpoly, only : has_ntpoly
       use sparsematrix_base, only: sparsematrix_malloc_ptr, sparsematrix_malloc0_ptr, matrices_null, &
                                    DENSE_FULL, SPARSE_TASKGROUP, assignment(=), &
@@ -1982,6 +1989,10 @@ module io
       use sparsematrix_io, only: write_sparse_matrix_metadata
       use matrix_operations, only: overlapPowerGeneral
       use at_domain, only: domain_geocode
+      use module_bigdft_mpi
+      use module_bigdft_output
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
       integer, intent(in) :: iproc,nproc,comm,imethod_overlap,norder_taylor
       integer,intent(in) :: iformat !< 1: plain sparse, 11: plain dense, 21: plain both (later extend to other than plain formats...)
@@ -2226,11 +2237,12 @@ module io
     subroutine write_linear_selector(iproc, nproc, comm, binary, &
                write_dense, write_sparse, write_matmul, iformat, &
                smat, mat, filename, matname)
-      use module_base
       use sparsematrix_base, only : matrices, sparse_matrix
       use sparsematrix_io, only: write_dense_matrix, write_sparse_matrix
       use bigpoly_io, only : bigpoly_write_matrix
       use bigpoly, only : has_ntpoly
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
       integer, intent(in) :: iproc,nproc,comm
       logical, intent(in) :: binary, write_dense, write_sparse, write_matmul
@@ -2268,8 +2280,9 @@ module io
 
     subroutine writeLinearCoefficients(unitwf,useFormattedOutput,nat,rxyz,&
                ntmb,nelec,nfvctr,nspin,coeff,eval)
-      use module_base
-      use yaml_output
+      use module_precisions
+      use module_bigdft_mpi
+      use module_bigdft_output
       implicit none
       logical, intent(in) :: useFormattedOutput
       integer, intent(in) :: unitwf,nat,ntmb,nelec,nfvctr,nspin
@@ -2343,9 +2356,8 @@ module io
 
 
     subroutine write_partial_charges(atoms, charge_per_atom, write_gnuplot)
-      use module_base
       use module_types
-      use yaml_output
+      use module_bigdft_output
       ! Calling arguments
       type(atoms_data),intent(in) :: atoms
       real(kind=8),dimension(atoms%astruct%nat),intent(in) :: charge_per_atom
@@ -2453,12 +2465,13 @@ module io
 
 
     subroutine plot_density(iproc,nproc,filename,at,rxyz,kernel,nspin,rho,ixyz0)
-      use module_defs, only: gp,dp
-      use module_base
+      use module_precisions
       use PStypes, only: coulomb_operator
       use IObox, only: dump_field
       use PSbox, only: PS_gather
       use module_atoms, only: atoms_data
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
       integer, intent(in) :: iproc,nproc,nspin
       type(atoms_data), intent(in) :: at
@@ -2491,12 +2504,15 @@ module io
 
 
     subroutine plot_locreg_grids(iproc, nspinor, nspin, orbitalNumber, llr, glr, atoms, rxyz, hx, hy, hz)
-      use module_base
       use module_types
+      use module_precisions
       use locregs
       use locreg_operations, only: lpsi_to_global2
       use module_atoms, only: write_xyz_bc
       use at_domain, only: domain_geocode
+      use f_utils
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -2609,9 +2625,10 @@ module io
 
     !> Write the energies for a given iteration
     subroutine write_energies(iter,energs,gnrm,gnrm_zero,comment,scf_mode,only_energies,label)
-      use module_base
+      use module_precisions
       use module_types
-      use yaml_output
+      use module_bigdft_output
+      use f_enums
       implicit none
       !Arguments
       integer, intent(in) :: iter !< Iteration Id
@@ -2722,7 +2739,7 @@ module io
 
 
    subroutine get_sparse_matrix_format(iformat, sparse_format)
-     use dictionaries, only: f_err_throw !module_base
+     use module_bigdft_errors
      implicit none
      integer,intent(in) :: iformat
      character(len=*),intent(out) :: sparse_format
@@ -2741,8 +2758,9 @@ module io
         nseg_c,nvctr_c,keyg_c,keyv_c,  &
         nseg_f,nvctr_f,keyg_f,keyv_f, &
         psi_c,psi_f,eval)
-     use module_base
-     use yaml_output
+     use module_precisions
+     use module_bigdft_output
+     use module_bigdft_mpi
      implicit none
      logical, intent(in) :: useFormattedOutput
      integer, intent(in) :: unitwf,iorb,n1,n2,n3,nat,nseg_c,nvctr_c,nseg_f,nvctr_f
@@ -2857,8 +2875,8 @@ module io
    !> Write all my wavefunctions in files by calling writeonewave
    subroutine writemywaves(iproc,filename,iformat,orbs,n1,n2,n3,hx,hy,hz,at,rxyz,wfd,psi,iorb_shift,paw)
      use module_types
-     use module_base
-     use yaml_output
+     use module_precisions
+     use module_bigdft_output
      use module_interfaces, only: open_filename_of_iorb
      use public_enums
      use compression

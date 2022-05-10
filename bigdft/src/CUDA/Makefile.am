@@ -53,7 +53,7 @@ bigdft_library = $(top_builddir)/src/libbigdft-1.a @LIB_BIGDFT_DEPS@
 endif
 
 conv_check_SOURCES = conv_check.f90 timing.c
-conv_check_LDADD = $(bigdft_library)
+conv_check_LDADD = $(bigdft_library) @LIB_FUTILE_LIBS@
 
 #GPUham_SOURCES = GPUham.f90 ../profiling/memory.f90 ../modules/base.F90 $(mpi_source)
 #GPUham_LDFLAGS =

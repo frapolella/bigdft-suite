@@ -18,7 +18,8 @@ contains
 
    !> Reza's routine for finite difference hessian
    subroutine cal_hessian_fd(mhgpsst,runObj,outs,pos,hess,nfree)
-      use module_base, only: gp, f_malloc, f_free, assignment(=)
+      use module_precisions
+      use module_bigdft_arrays
       use module_energyandforces, only: mhgpsenergyandforces
       use bigdft_run, only: run_objects, state_properties
       use module_mhgps_state

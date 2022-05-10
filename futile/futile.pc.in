@@ -3,9 +3,10 @@ exec_prefix=@exec_prefix@
 libdir=@libdir@
 includedir=@includedir@
 linalglibs=@LINALG_LIBS@
+PYTHON_PREFIX=@PYTHON_PREFIX@
 pythondir=@pythondir@
 
-Name: libfutile
+Name: futile
 Description: library for Fortran utilities.
 Requires: @GLIB_PKG@
 Version: @VERSION@

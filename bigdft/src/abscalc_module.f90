@@ -7,7 +7,7 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS 
 module module_abscalc
-  use module_base
+  use module_precisions
   use module_types
   use psp_projectors_base, only: free_DFT_PSP_projectors
   use gaussians, only: deallocate_gwf
@@ -104,7 +104,7 @@ module module_abscalc
           aeval,ng,psi,res,chrg,&
           &   Nsol, Labs, Ngrid,Ngrid_box, Egrid,  rgrid , psigrid, Npaw, PAWpatch, &
           psipsigrid)
-       use module_defs, only: gp
+       use module_precisions
 
        implicit real(gp) (a-h,o-z)
        logical :: noproj, readytoexit
@@ -146,7 +146,7 @@ module module_abscalc
           &   psi, aeval, occup, psp_modifier, &
           Nsol, Labs, Ngrid,Ngrid_box, Egrid,  rgrid , psigrid, Npaw,  PAWpatch , psipsigrid )
 
-       use module_defs, only: gp
+       use module_precisions
        implicit none
        integer, intent(in) :: iproc,izatom,ielpsp,ng,npspcode,noccmax, lmax, Nsol, labs, Ngrid,  Ngrid_box
        real(gp), dimension(0:4,0:6), intent(in) :: psppar
@@ -197,7 +197,7 @@ contains
   
 
   subroutine deallocate_pawproj_data(pawproj_data)
-    use module_base
+    use module_bigdft_arrays
     implicit none
     type(pawproj_data_type), intent(inout) :: pawproj_data
 
@@ -218,7 +218,7 @@ contains
 
   !> deallocate_pcproj_data
   subroutine deallocate_pcproj_data(pcproj_data)
-    use module_base
+    use module_bigdft_arrays
     implicit none
     type(pcproj_data_type), intent(inout) :: pcproj_data
     
@@ -239,7 +239,7 @@ contains
   subroutine applyPAWprojectors(orbs,at,&
        &   hx,hy,hz,Glr,PAWD,psi,hpsi,  paw_matrix, dosuperposition , &
        &   sup_iatom, sup_l, sup_arraym)
-    use module_base
+    use module_precisions
     use module_types
     use locregs
     use at_domain, only: domain_geocode
@@ -517,7 +517,7 @@ contains
   subroutine applyPCprojectors(orbs,at,&
        &   hx,hy,hz,Glr,PPD,psi,hpsi, dotest)
 
-    use module_base
+    use module_precisions
     use module_types
     use locregs
     implicit none
@@ -717,7 +717,7 @@ end module module_abscalc
 subroutine applyprojector(ncplx,l,i,psppar,npspcode,&
      nvctr_c,nvctr_f,nseg_c,nseg_f,keyv,keyg,&
      mbvctr_c,mbvctr_f,mbseg_c,mbseg_f,keyv_p,keyg_p,proj,psi,hpsi,eproj)
-  use module_base, only: gp,wp,dp
+  use module_precisions
   use public_enums, only: PSPCODE_GTH, PSPCODE_HGH, PSPCODE_HGH_K, PSPCODE_HGH_K_NLCC, PSPCODE_PAW
   implicit none
   integer, intent(in) :: i,l,npspcode,ncplx

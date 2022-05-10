@@ -10,10 +10,14 @@
 
 !>  Conjugate gradient method
 subroutine conjgrad(runObj,outs,nproc,iproc,ncount_bigdft)
-  use module_base
+  use module_precisions
   use bigdft_run!module_types
   use minpar
   use yaml_output
+  use f_trees
+  use module_bigdft_mpi
+  use wrapper_linalg
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: nproc,iproc
   integer, intent(inout) :: ncount_bigdft
@@ -307,7 +311,6 @@ subroutine conjgrad(runObj,outs,nproc,iproc,ncount_bigdft)
 contains
 
   subroutine close_and_deallocate
-    use module_base
     implicit none
     !    Close the file
     !close(unit=16)
@@ -322,12 +325,15 @@ END SUBROUTINE conjgrad
 
 !> Steepest descent method
 subroutine steepdes(runObj,outs,nproc,iproc,ncount_bigdft,fnrm,forcemax_sw,nitsd,fluct)
-  use module_base
+  use module_precisions
   use module_atoms, only: move_this_coordinate
   use bigdft_run!module_types
   use minpar
-  use yaml_output
+  use module_bigdft_output
+  use module_bigdft_arrays
+  use f_trees
   use internal_coordinates, only : xyzint
+  use wrapper_linalg
   !use module_interfaces
   implicit none
   integer, intent(in) :: nproc,iproc,nitsd
@@ -559,10 +565,13 @@ END SUBROUTINE steepdes
 
 !> Variable step steepest descent
 subroutine vstepsd(runObj,outs,nproc,iproc,ncount_bigdft)
-  use module_base
+  use module_precisions
+  use module_bigdft_arrays
   use bigdft_run!module_types
   use minpar
-  use yaml_output
+  use module_bigdft_output
+  use module_bigdft_mpi
+  use f_trees
   implicit none
   !Arguments
   integer, intent(in) :: nproc,iproc

@@ -11,7 +11,8 @@
 !> Module which contains the data structure associated to the dnesity and potential grid
 module module_dpbox
 
-  use module_base
+  use module_precisions
+  use wrapper_MPI, only: mpi_environment
   use bounds, only: ext_buffers
   use box
   use at_domain, only: domain_geocode
@@ -95,6 +96,7 @@ contains
 
   !> Nullify the denspot_distribution structure
   subroutine nullify_denspot_distribution(dpbox)
+    use wrapper_MPI
     implicit none
     type(denspot_distribution),intent(out) :: dpbox
     dpbox%n3d=0
@@ -114,7 +116,7 @@ contains
 
   !> Deallocate the denspot_distribution structure
   subroutine deallocate_denspot_distribution(dpbox)
-    use module_base, only: f_free_ptr
+    use module_bigdft_arrays
     implicit none
     type(denspot_distribution),intent(inout)::dpbox
     
@@ -130,7 +132,8 @@ contains
 
   !> Free the denspot_distribution structure
   subroutine dpbox_free(dpbox)
-    use module_base, only: f_free_ptr,release_mpi_environment,bigdft_mpi
+    use module_bigdft_arrays
+    use module_bigdft_mpi
     implicit none
     type(denspot_distribution), intent(inout) :: dpbox
 
@@ -203,6 +206,7 @@ contains
   !> Create descriptors for density and potentials (parallel distribution)
   subroutine denspot_communications(iproc,nproc,igpu,xc,nspin,geocode,SICapproach,dpbox)
     use module_xc
+    use module_bigdft_arrays
     implicit none
     integer, intent(in) :: nspin,iproc,nproc,igpu
     type(xc_info), intent(in) :: xc
@@ -324,6 +328,7 @@ contains
 
   !> Create an iterator dpbox to iterate over points of the (potential) grid 
   recursive function dpbox_iter(dpbox,idpbox,nbox,check) result(boxit)
+    use dictionaries
     implicit none
     !Arguments
     type(denspot_distribution), intent(in), target :: dpbox !< Density-potential descriptors for the box
@@ -521,6 +526,7 @@ contains
   !> Test the iterator dpbox_iter
   subroutine check_dpbox_iter(dpbox,idpbox,nbox)
     use yaml_strings, only: yaml_toa,operator(+)
+    use dictionaries
     implicit none
     !Arguments
     type(denspot_distribution), intent(in) :: dpbox       !< Density-potential descriptors for the box

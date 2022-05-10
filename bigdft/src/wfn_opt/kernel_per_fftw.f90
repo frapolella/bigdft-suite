@@ -11,7 +11,7 @@
 !> hits the input array x with the kernel
 !! @f$ ((-1/2\Delta+C)_{ij})^{-1} @f$
 subroutine hit_with_kernel(x,z,kern_k1,kern_k2,kern_k3,n1,n2,n3,nd1,nd2,nd3,c)  
-  use module_base
+  use module_precisions
   implicit none
   integer,intent(in)::n1,n2,n3,nd1,nd2,nd3
   real(gp),intent(in)::kern_k1(0:n1)
@@ -54,7 +54,7 @@ END SUBROUTINE hit_with_kernel
 !! at a real space grid with grid size hgrid
 !! and then fourier transform it to momentum space
 subroutine make_kernel(n1,hgrid,kern)
-use module_base
+use module_precisions
 implicit none
 integer,intent(in)::n1
 real(gp),intent(in)::hgrid

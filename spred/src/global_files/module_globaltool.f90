@@ -11,7 +11,7 @@
 
 !> Module to handle the minima hopping
 module module_globaltool
-    use module_base
+    use module_precisions
     use module_atoms, only: atomic_structure
     use SPREDtypes
     implicit none
@@ -94,7 +94,6 @@ module module_globaltool
     contains
 !=====================================================================
 function getPairId(IDmin1,IDmin2)
-    use module_base
     implicit none
     !parameters
     integer, intent(in) :: IDmin1, IDmin2
@@ -114,7 +113,6 @@ endif
 end function getPairId
 !=====================================================================
 subroutine unpair(pairID,IDmin1,IDmin2)
-    use module_base
     implicit none
     !parameters
     integer(kind=8), intent(in) :: pairID
@@ -133,7 +131,6 @@ end subroutine unpair
 
 
 subroutine count_poslocm(gdat)
-    use module_base
     use yaml_output
     implicit none
     !parameters
@@ -184,10 +181,10 @@ subroutine construct_filename(gdat,idict,ifile,filename)
 end subroutine construct_filename
 !=====================================================================
 subroutine init_nat_rcov(gdat)
-    use module_base
     use module_atoms, only: set_astruct_from_file,&
                             deallocate_atomic_structure,&
                             nullify_atomic_structure
+    use module_bigdft_arrays
     implicit none
     !parameter
     type(gt_data), intent(inout) :: gdat
@@ -205,9 +202,9 @@ subroutine init_nat_rcov(gdat)
 end subroutine init_nat_rcov
 !=====================================================================
 subroutine init_gt_data(gdat)
-    use module_base
     use module_atoms, only: nullify_atomic_structure
     use module_fingerprints
+    use module_bigdft_arrays
     implicit none
     !parameters
     type(gt_data), intent(inout) :: gdat
@@ -252,6 +249,7 @@ end subroutine init_gt_data
 !=====================================================================
 subroutine finalize_gt_data(gdat)
     use module_atoms, only: deallocate_atomic_structure
+    use module_bigdft_arrays
     implicit none
     !parameters
     type(gt_data), intent(inout) :: gdat
@@ -287,11 +285,14 @@ end subroutine finalize_gt_data
 
 
 subroutine read_globaltool_uinp(gdat)
-    use module_base
+    use module_precisions
     use yaml_output
     use module_atoms, only: set_astruct_from_file,&
                             deallocate_atomic_structure
     use module_fingerprints
+    use module_bigdft_errors
+    use module_bigdft_arrays
+    use f_utils
     implicit none
     !parameters
     type(gt_data), intent(inout) :: gdat
@@ -412,7 +413,6 @@ subroutine read_globaltool_uinp(gdat)
 end subroutine read_globaltool_uinp
 !=====================================================================
 subroutine write_globaltool_uinp(gdat)
-    use module_base
     use yaml_output
     implicit none
     !parameters
@@ -434,10 +434,10 @@ subroutine write_globaltool_uinp(gdat)
 end subroutine write_globaltool_uinp
 !=====================================================================
 subroutine read_poslocs(gdat,idict)
-    use module_base
     use module_atoms, only: set_astruct_from_file,&
                             deallocate_atomic_structure
     use module_fingerprints
+    use module_bigdft_errors
     implicit none
     !parameters
     type(gt_data), intent(inout) :: gdat
@@ -484,8 +484,8 @@ subroutine read_poslocs(gdat,idict)
 end subroutine read_poslocs
 !=====================================================================
 subroutine write_merged(gdat)
-    use module_base
     use yaml_output
+    use module_bigdft_arrays
     implicit none
     !parameters
     type(gt_data), intent(inout) :: gdat
@@ -502,9 +502,9 @@ subroutine write_merged(gdat)
 end subroutine write_merged
 !=====================================================================
 subroutine write_transitionpairs(gdat)
-    use module_base
     use yaml_output
     use module_fingerprints
+    use module_bigdft_errors
     implicit none
     !parameters
     type(gt_data), intent(in) :: gdat
@@ -543,11 +543,10 @@ subroutine write_transitionpairs(gdat)
 end subroutine write_transitionpairs
 !=====================================================================
 subroutine read_and_merge_data(gdat)
-    use module_base
-    use yaml_output
     use module_atoms, only: set_astruct_from_file,&
                             deallocate_atomic_structure
     use module_fingerprints
+    use module_bigdft_output
     implicit none
     !parameters
     type(gt_data), intent(inout) :: gdat
@@ -566,7 +565,7 @@ subroutine read_and_merge_data(gdat)
 end subroutine read_and_merge_data
 !=====================================================================
 subroutine check_filename(gdat,idict)
-    use module_base
+    use module_bigdft_errors
     implicit none
     !parameters
     type(gt_data), intent(inout) :: gdat
@@ -606,9 +605,10 @@ subroutine check_filename(gdat,idict)
 end subroutine check_filename
 !=====================================================================
 subroutine add_transpairs_to_database(gdat)
-    use module_base
+    use module_precisions
     use yaml_output
     use module_fingerprints
+    use module_bigdft_errors
     implicit none
     !parameters
     type(gt_data), intent(inout) :: gdat
@@ -694,7 +694,6 @@ subroutine add_transpairs_to_database(gdat)
 end subroutine add_transpairs_to_database
 !=====================================================================
 subroutine check_given_pairs(gdat,iposloc_curr,iposloc_next)
-    use module_base
     use yaml_output
     implicit none
     !parameters
@@ -742,8 +741,10 @@ subroutine check_given_pairs(gdat,iposloc_curr,iposloc_next)
 end subroutine check_given_pairs
 !=====================================================================
 subroutine read_globalmon(gdat,idict)
-    use module_base
+    use module_precisions
     use yaml_output
+    use module_bigdft_errors
+    use f_utils
     !reads the global.mon file and
     !associates each line with the
     !corresponding structure from the
@@ -844,8 +845,7 @@ write(*,*)'ins',icount,energy
 end subroutine read_globalmon
 !=====================================================================
 subroutine gmon_line_to_fp(gdat,icount,iline,found)
-    use module_base
-    use yaml_output
+    use module_bigdft_output
     use module_fingerprints
     implicit none
     !parameters
@@ -881,8 +881,7 @@ write(*,'(i6.6,2(1x,es24.17))')iposloc,gdat%en_arr_currDir(iposloc),abs(gdat%en_
 end subroutine gmon_line_to_fp
 !=====================================================================
 subroutine add_poslocs_to_database(gdat)
-    use module_base
-    use yaml_output
+    use module_bigdft_output
     implicit none
     !parameters
     type(gt_data), intent(inout) :: gdat
@@ -915,7 +914,7 @@ end subroutine add_poslocs_to_database
 !=====================================================================
 subroutine identical(cf,gdat,ndattot,ndat,nid,epot,fp,en_arr,fp_arr,en_delta,&
                     fp_delta,lnew,kid,k_epot)
-    use module_base
+    use module_precisions
     use yaml_output
     use module_fingerprints
     implicit none
@@ -982,7 +981,7 @@ end subroutine identical
 !=====================================================================
 subroutine insert_min(gdat,k_epot,epot,fp,path)
     !insert at k_epot+1
-    use module_base
+    use module_precisions
     implicit none
     !parameters
     type(gt_data), intent(inout) :: gdat
@@ -1015,7 +1014,7 @@ end subroutine insert_min
 !!!!> C x is in interval [xx(jlo),xx(jlow+1)
 !!!![ ; xx(0)=-Infinity ; xx(n+1) = Infinity
 subroutine hunt_gt(xx,n,x,jlo)
-  use module_base
+  use module_precisions
   implicit none
   !Arguments
   integer :: jlo,n
@@ -1027,7 +1026,6 @@ subroutine hunt_gt(xx,n,x,jlo)
 END SUBROUTINE hunt_gt
 !=====================================================================
 subroutine inthunt_gt(xx,n,x,jlo)
-  use module_base
   implicit none
   !Arguments
   integer :: jlo,n
@@ -1039,7 +1037,7 @@ subroutine inthunt_gt(xx,n,x,jlo)
 END SUBROUTINE inthunt_gt
 !=====================================================================
 subroutine check_struct_file_exists(filename,exists)
-    use module_base
+    use module_bigdft_errors
     implicit none
     !parameter
     character(len=*), intent(in) :: filename
@@ -1076,7 +1074,7 @@ subroutine check_struct_file_exists(filename,exists)
 end subroutine check_struct_file_exists
 !=====================================================================
 subroutine give_rcov(iproc,astruct,rcov)
-  use module_base
+  use module_precisions
   use yaml_output
   use module_atoms
   implicit none
@@ -1103,7 +1101,7 @@ subroutine give_rcov(iproc,astruct,rcov)
 end subroutine give_rcov
 !=====================================================================
 function equal_gt(spredinputs,nid,nat,ener1,ener2,fp1,fp2,en_delta,fp_delta)
-    use module_base
+    use module_precisions
     use module_fingerprints
     use SPREDtypes
     implicit none

@@ -1,5 +1,5 @@
 module vol
-  use module_base, only: gp
+  use module_precisions
 
   integer, save :: iter
   real(gp), dimension(3), save :: alat0
@@ -10,11 +10,12 @@ module vol
 end module vol
 
 subroutine init(runObj)
-  use module_base, only: bigdft_mpi, gp
+  use module_precisions
+  use module_bigdft_mpi
   use module_f_objects
   use bigdft_run
-  use dynamic_memory
-  use yaml_output
+  use module_bigdft_arrays
+  use module_bigdft_output
   use public_keys, only: PLUGINS, GEOPT_VARIABLES, NCOUNT_CLUSTER_X, GEOPT_METHOD
   use dictionaries
   use vol
@@ -73,7 +74,7 @@ subroutine setCell(runObj)
 end subroutine setCell
 
 subroutine testLoop(outs, it, check)
-  use module_base, only: bigdft_mpi
+  use module_bigdft_mpi
   use bigdft_run
   use dictionaries
   use dynamic_memory

@@ -10,11 +10,12 @@
 
 !> BFGS driver routine
 subroutine bfgsdriver(runObj,outs,nproc,iproc,ncount_bigdft)
-  use module_base
+  use module_precisions
   use module_atoms, only: move_this_coordinate
     use bigdft_run!module_types
     use yaml_output
     use minpar
+    use module_bigdft_arrays
     implicit none
     !Arguments
     integer, intent(in) :: nproc,iproc
@@ -126,7 +127,7 @@ END SUBROUTINE bfgsdriver
 
 !> Initialize the Hessian for BFGS method
 subroutine inithess(iproc,nr,nat,rat,atoms,hess)
-  use module_base
+  use module_bigdft_arrays
    use module_types
    use yaml_output
    implicit none
@@ -363,9 +364,9 @@ end subroutine pseudohess
 
 subroutine bfgs_reza(iproc,dir_output,nr,x,epot,f,nwork,work,alphax,fnrm,fmax,ncount_bigdft,flt1,flt2,atoms)
    use minpar, only:parmin
-   use module_base
+   use f_trees
    use module_types
-   use yaml_output
+   use module_bigdft_output
    implicit none
    integer :: iproc,nr,nwork,mf,my,ms,nrsqtwo,iw1,iw2,iw3,iw4,info,i,j,l,mx
    integer :: ncount_bigdft
@@ -587,12 +588,14 @@ END SUBROUTINE bfgs_reza
 !! The subroutines have only been modified slightly, so a VIMDIFF will show all modifications!
 !! This is helpfull when we are looking for the source of problems during BFGS runs
 subroutine lbfgsdriver(runObj,outs,nproc,iproc,ncount_bigdft,fail) 
-  use module_base
+  use module_precisions
   use module_atoms, only: move_this_coordinate
   use bigdft_run!module_types
 !  use par_driver
   use minpar
-  use yaml_output
+  use module_bigdft_output
+  use module_bigdft_arrays
+  use f_trees
   implicit none
 !  type(driverparameters)::par
   integer, intent(in) :: nproc,iproc

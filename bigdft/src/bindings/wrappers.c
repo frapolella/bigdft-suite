@@ -66,44 +66,12 @@ int bigdft_lib_init(guint *mpi_iproc, guint *mpi_nproc, guint *mpi_igroup, guint
 
   FC_FUNC_(f_lib_initialize, F_LIB_INITIALIZE)();
   FC_FUNC_(bigdft_mpi_init, BIGDFT_MPI_INIT)(&ierr);
-  ierr = bigdft_mpi_set_distribution(mpi_iproc, mpi_nproc, mpi_igroup, mpi_ngroup, mpi_groupsize);
 
 #ifdef HAVE_GLIB
 #if GLIB_MINOR_VERSION < 36
   g_type_init();
 #endif
 #endif
-
-  return ierr;
-}
-/**
- * bigdft_mpi_set_distribution:
- * @mpi_iproc: (out):
- * @mpi_nproc: (out):
- * @mpi_igroup: (out):
- * @mpi_ngroup: (out):
- * @mpi_groupsize: 0 to use all MPI resources.
- *
- * 
- *
- * Returns: 
- **/
-int bigdft_mpi_set_distribution(guint *mpi_iproc, guint *mpi_nproc,
-                                guint *mpi_igroup, guint *mpi_ngroup,
-                                guint mpi_groupsize)
-{
-  int ierr;
-  int info[4];
-
-  FC_FUNC_(bigdft_init_mpi_env, BIGDFT_INIT_MPI_ENV)(info, (int*)&mpi_groupsize, &ierr);
-  if (mpi_iproc)
-    *mpi_iproc = (guint)info[0];
-  if (mpi_nproc)
-    *mpi_nproc = (guint)info[1];
-  if (mpi_igroup)
-    *mpi_igroup = (guint)info[2];
-  if (mpi_ngroup)
-    *mpi_ngroup = (guint)info[3];
 
   return ierr;
 }

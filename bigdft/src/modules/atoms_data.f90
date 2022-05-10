@@ -11,7 +11,7 @@
 !> Handling of input guess creation from basis of atomic orbitals
 !! and also pseudopotentials
 module module_atoms
-  use module_defs, only: dp,gp
+  use module_precisions
   use ao_inguess, only: aoig_data
   use m_pawrad, only: pawrad_type
   use m_pawtab, only: pawtab_type
@@ -364,7 +364,7 @@ contains
 
   !> Destructor of symmetry data operations
   subroutine deallocate_symmetry_data(sym)
-    use dynamic_memory, only: f_free_ptr
+    use module_bigdft_arrays, only: f_free_ptr
     use m_ab6_symmetry, only: symmetry_free
     implicit none
     type(symmetry_data), intent(inout) :: sym
@@ -380,7 +380,7 @@ contains
 
   !> Deallocate the structure atomic_neighbours.
   subroutine deallocate_atomic_neighbours(nei)
-    use dynamic_memory, only: f_free_ptr
+    use module_bigdft_arrays, only: f_free_ptr
     implicit none
     type(atomic_neighbours), intent(inout) :: nei
     if (nei%nat > 0) then
@@ -392,7 +392,7 @@ contains
 
   !> Deallocate the structure atoms_data.
   subroutine deallocate_atomic_structure(astruct)!,subname)
-    use dynamic_memory, only: f_free_ptr,f_free_str_ptr
+    use module_bigdft_arrays, only: f_free_ptr,f_free_str_ptr
     use dictionaries, only: dict_free
     implicit none
     !character(len=*), intent(in) :: subname
@@ -428,12 +428,13 @@ contains
 
   !> Deallocate the structure atoms_data.
   subroutine deallocate_atoms_data(atoms)
-    use module_base
     use m_pawtab, only: pawtab_free
     use m_pawrad, only: pawrad_free
     use m_pawang, only: pawang_free
     use pspiof_m, only: pspiof_pspdata_free
     use public_enums, only: PSPCODE_PSPIO
+    use f_refcnts
+    use module_bigdft_arrays
     implicit none
     type(atoms_data), intent(inout) :: atoms
     !local variables
@@ -662,11 +663,11 @@ contains
   !> Read the occupation numbers of the shell for all atoms
   subroutine atoms_gamma_from_dict(dict,dict_targets,&
        lmax,astruct, dogamma,gamma_targets)
-    use module_defs, only: gp
     use ao_inguess, only: shell_toi
     use dictionaries
     use yaml_strings, only: f_strcpy, yaml_toa
-    use dynamic_memory
+    use module_bigdft_arrays
+    use module_bigdft_profiling
     use f_blas
     implicit none
     integer, intent(in) :: lmax
@@ -752,7 +753,7 @@ contains
     use yaml_strings
     use dictionaries
     use f_blas
-    use dynamic_memory
+    use module_bigdft_arrays
     implicit none
     integer, intent(in) :: ispin,l
     type(dictionary), pointer :: dict
@@ -817,14 +818,13 @@ contains
 
   !> Initialize atomic data from the dict (key='ig_occupation')
   subroutine atomic_data_set_from_dict(dict, key, atoms, nspin)
-    use module_defs, only: gp
     use ao_inguess, only: ao_ig_charge,atomic_info,aoig_set_from_dict,&
          print_eleconf,aoig_set
     use dictionaries
-    use yaml_output, only: yaml_warning, yaml_dict_dump
-    use yaml_strings, only: f_strcpy, yaml_toa
-    use module_base, only: bigdft_mpi
-    use dynamic_memory
+    use module_bigdft_output
+    use module_bigdft_mpi
+    use module_bigdft_arrays
+    use module_bigdft_profiling
     implicit none
     type(dictionary), pointer :: dict
     type(atoms_data), intent(inout) :: atoms
@@ -885,9 +885,10 @@ contains
 
   !> Set irreductible Brillouin zone
   subroutine set_symmetry_data(sym, geocode, n1i, n2i, n3i, nspin)
-    use module_base
     use m_ab6_kpoints
     use m_ab6_symmetry
+    use module_bigdft_arrays
+    use dictionaries
     implicit none
     type(symmetry_data), intent(inout) :: sym
     integer, intent(in) :: n1i, n2i, n3i, nspin
@@ -966,10 +967,12 @@ contains
 
   !> Read atomic file
   subroutine set_astruct_from_file(file,iproc,astruct,comment,energy,fxyz,disableTrans,pos_format)
-    use module_base, only: iterating, UNINITIALIZED, &
-           f_err_raise, f_err_throw, f_err_check, f_open_file, f_file_exists, f_free_ptr, &
-           BIGDFT_INPUT_FILE_ERROR, BIGDFT_INPUT_VARIABLES_ERROR
-    use dictionaries, only: set, dictionary, dict_value, dict_free, operator(//)
+    use f_utils, only: f_open_file, f_file_exists
+    use f_precisions, only: UNINITIALIZED
+    use dictionaries, only: set, dictionary, dict_value, dict_free, operator(//), &
+         iterating
+    use module_bigdft_arrays
+    use module_bigdft_errors
     use yaml_strings
     use f_utils, only: f_zero
     use yaml_output, only: yaml_dict_dump
@@ -1250,11 +1253,14 @@ contains
   !! Yaml output included
   subroutine astruct_dump_to_file(astruct,filename,comment,energy,rxyz,forces,&
        fmt,unit,position)
-    use module_base
-    use yaml_output
-    use yaml_strings, only: f_strcpy
+    use module_bigdft_errors
+    use module_bigdft_output
     use internal_coordinates, only : xyzint
     use at_babel
+    use module_bigdft_arrays
+    use module_bigdft_profiling
+    use f_utils
+    use dictionaries
     implicit none
     character(len=*), intent(in) :: filename,comment
     type(atomic_structure), intent(in) :: astruct
@@ -1340,7 +1346,7 @@ contains
        call astruct_dict_get_types(dict, types)
        nullify(iter)
        do while (iterating(iter, on = types))
-          call dict_set(iter, dict_key(iter))
+          call set(iter, dict_key(iter))
        end do
        !we should close the file as openbabel reopen it
        if (iunit /=6) call f_close(iunit)
@@ -1375,14 +1381,13 @@ contains
 
   !> Convert astruct to dictionary for later dump.
   subroutine astruct_merge_to_dict(dict, astruct, rxyz, comment)
-    use dynamic_memory
-    use module_defs, only: gp, UNINITIALIZED
+    use module_bigdft_arrays
     use numerics, only: Bohr_Ang
     use dictionaries
-    use yaml_strings
     use at_domain
     use ao_inguess, only: charge_and_spol
-    use yaml_output !tmp
+    use module_bigdft_output
+    use module_bigdft_profiling
 
     implicit none
     type(dictionary), pointer :: dict
@@ -1505,8 +1510,8 @@ contains
   subroutine astruct_at_from_dict(dict, symbol, rxyz, rxyz_add, ifrztyp, igspin, igchrg, &
              ixyz, ixyz_add, rxyz_int, rxyz_int_add, cavity_radius,mode)
     use dictionaries
-    use module_defs, only: UNINITIALIZED
-    use dynamic_memory
+    use f_precisions, only: UNINITIALIZED
+    use module_bigdft_arrays
     use f_enums, only: operator(==), f_int => toi
     !retrieve the information related to the atoms
     implicit none
@@ -1660,7 +1665,7 @@ contains
     use module_xc
     use numerics, only: pi_param => pi
     use m_ab6_symmetry
-    use dynamic_memory, only: f_routine,f_release_routine
+    use module_bigdft_profiling
     use dictionaries
     implicit none
     integer, intent(in) :: nspin
@@ -1783,14 +1788,16 @@ contains
 
   !> Read Atomic positions and merge into dict
   subroutine astruct_file_merge_to_dict(dict, key, filename, pos_format)
-    use module_base, only: gp, UNINITIALIZED, bigdft_mpi,f_routine,f_release_routine,f_free_ptr, &
-        & BIGDFT_INPUT_FILE_ERROR, BIGDFT_INPUT_VARIABLES_ERROR
+    use f_precisions, only: UNINITIALIZED
+    use module_bigdft_arrays, only: f_free_ptr
+    use module_bigdft_mpi
+    use module_bigdft_errors
     use public_keys, only: POSINP,GOUT_FORCES,GOUT_ENERGY,POSINP_SOURCE
     use f_utils, only: INPUT_OUTPUT_ERROR
-    use yaml_strings
     use yaml_output, only: yaml_map
     use dictionaries
     use module_input_dicts, only: dict_get_run_properties
+    use module_bigdft_profiling
     implicit none
     !Arguments
     type(dictionary), pointer :: dict                      !< Contains (out) all the information
@@ -1914,14 +1921,15 @@ contains
   !! retrieve also other information like the energy and the forces if requested
   !! and presend in the dictionary
   subroutine astruct_set_from_dict(dict, astruct, comment)
-    use module_base, only: bigdft_mpi
-    use module_defs, only: gp,  UNINITIALIZED
-    use dynamic_memory
+    use module_bigdft_mpi
+    use f_precisions, only: UNINITIALIZED
+    use module_bigdft_arrays
     use dictionaries
     use yaml_output, only: yaml_warning
     use f_enums
     use public_keys
     use at_domain, only: domain_geocode
+    use module_bigdft_profiling
     implicit none
     !Arguments
     type(dictionary), pointer :: dict !< dictionary of the input variables
@@ -2038,12 +2046,12 @@ contains
 
   !> Fill up the atoms structure from dict
   subroutine psp_dict_analyse(dict, atoms)
-    use module_defs, only: gp
     !use m_pawrad, only: pawrad_type !, pawrad_nullify
     !use m_pawtab, only: pawtab_type, pawtab_nullify
     use public_enums, only: PSPCODE_PAW
     !use public_keys, only: SOURCE_KEY
-    use dynamic_memory
+    use module_bigdft_arrays
+    use module_bigdft_profiling
     use dictionaries
 !      use m_libpaw_libxc, only: libxc_functionals_init, libxc_functionals_end
     use pseudopotentials, only: get_psp
@@ -2109,8 +2117,8 @@ contains
 
 
   subroutine nlcc_set_from_dict(dict, atoms)
-    use module_defs, only: gp, UNINITIALIZED
-    use dynamic_memory
+    use f_precisions, only: UNINITIALIZED
+    use module_bigdft_arrays
     use dictionaries
     implicit none
     type(dictionary), pointer :: dict
@@ -2190,8 +2198,7 @@ contains
   subroutine pawpatch_from_file( filename, atoms,ityp, paw_tot_l, &
        paw_tot_q, paw_tot_coefficients, paw_tot_matrices, &
        storeit)
-    use module_defs
-    use dynamic_memory
+    use module_bigdft_arrays
     use dictionaries
     implicit none
     character(len=*), intent(in) :: filename
@@ -2380,7 +2387,7 @@ contains
     use dictionaries
     use yaml_output
     use numerics, only: Bohr_Ang
-    use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
     implicit none
     type(atomic_structure), intent(in) :: astruct
     !local variables
@@ -2450,8 +2457,8 @@ END MODULE module_atoms
 !> Allocation of the arrays inside the structure atoms_data, considering the part which is associated to astruct%nat
 !! this routine is external to the module as it has to be called from C
 subroutine astruct_set_n_atoms(astruct, nat)
-  use module_base
   use module_atoms, only: atomic_structure
+  use module_bigdft_arrays
   implicit none
   type(atomic_structure), intent(inout) :: astruct
   integer, intent(in) :: nat
@@ -2487,8 +2494,8 @@ END SUBROUTINE astruct_set_n_atoms
 
 !> Allocation of the memory space associated to the number of types astruct%ntypes
 subroutine astruct_set_n_types(astruct, ntypes)
-  use module_base
   use module_atoms, only: atomic_structure
+  use module_bigdft_arrays
   implicit none
   type(atomic_structure), intent(inout) :: astruct
   integer, intent(in) :: ntypes
@@ -2514,8 +2521,8 @@ END SUBROUTINE astruct_set_n_types
 !> Initialize the astruct variable from a file
 !! Call the routine set_astruct_from_file with few arguments
 subroutine astruct_set_from_file(lstat, astruct, filename)
-  use module_base
   use module_atoms, only: atomic_structure,read_atomic_file=>set_astruct_from_file
+  use module_bigdft_errors
   implicit none
   !Arguments
   logical, intent(out) :: lstat                     !< Error state
@@ -2532,11 +2539,12 @@ END SUBROUTINE astruct_set_from_file
 
 !> Calculate the symmetries and update
 subroutine astruct_set_symmetries(astruct, disableSym, tol, elecfield, nspin)
-  use module_base
+  use module_precisions
   use module_atoms, only: atomic_structure,deallocate_symmetry_data
 !  use abi_defs_basis
   use m_ab6_symmetry
   use at_domain, only: domain_geocode
+  use module_bigdft_arrays
   implicit none
   type(atomic_structure), intent(inout) :: astruct
   logical, intent(in) :: disableSym
@@ -2627,10 +2635,11 @@ END SUBROUTINE astruct_set_symmetries
 
 !> Allocation of the arrays inside the structure atoms_data
 subroutine allocate_atoms_nat(atoms)
-  use module_base
   use module_atoms, only: atoms_data
   use ao_inguess, only : aoig_data_null,lmax_ao
   use f_arrays
+  use f_refcnts
+  use module_bigdft_arrays
   implicit none
   type(atoms_data), intent(inout) :: atoms
   integer :: iat
@@ -2655,8 +2664,8 @@ END SUBROUTINE allocate_atoms_nat
 
 !> Allocate the arrays in atoms_data structure.
 subroutine allocate_atoms_ntypes(atoms)
-  use module_base
   use module_atoms, only: atoms_data
+  use module_bigdft_arrays
   implicit none
   type(atoms_data), intent(inout) :: atoms
   !local variables
@@ -2684,7 +2693,7 @@ END SUBROUTINE allocate_atoms_ntypes
 !> Allocate a new atoms_data type, for bindings.
 subroutine atoms_new(atoms)
   use module_atoms, only: atoms_data,nullify_atoms_data
-  use dynamic_memory
+  use module_bigdft_arrays
   implicit none
   type(atoms_data), pointer :: atoms
   type(atoms_data), pointer, save :: intern
@@ -2714,7 +2723,7 @@ END SUBROUTINE atoms_free
 
 !> Add a displacement of atomic positions and put in the box
 subroutine astruct_set_displacement(astruct, randdis)
-  use module_defs, only: gp
+  use module_precisions
   use module_atoms, only: rxyz_inside_box,atomic_structure,&
        move_this_coordinate
   implicit none
@@ -2743,7 +2752,7 @@ END SUBROUTINE astruct_set_displacement
 
 !> This routine should be merged with the cell definition in the box module
 subroutine astruct_distance(astruct, rxyz, dxyz, iat1, iat2)
-  use module_defs, only: gp
+  use module_precisions
   use module_atoms, only: atomic_structure
   use at_domain, only: domain_geocode
   implicit none
@@ -2773,9 +2782,9 @@ END SUBROUTINE astruct_distance
 
 !> Compute a list of neighbours for the given structure.
 subroutine astruct_neighbours(astruct, rxyz, neighb)
-  use module_defs, only: gp
+  use module_precisions
   use module_atoms, only: atomic_structure, atomic_neighbours, nullify_atomic_neighbours
-  use dynamic_memory
+  use module_bigdft_arrays
   use ao_inguess, only: atomic_info,atomic_z
   use at_domain, only: domain_geocode
   implicit none
@@ -2852,11 +2861,11 @@ END SUBROUTINE astruct_neighbours
 
 
 subroutine astruct_from_subset(asub, astruct, rxyz, mask, passivate, bufNeighbours, frozen)
-  use module_defs, only: gp
+  use module_precisions
   use module_atoms, only: atomic_structure, nullify_atomic_structure, &
        & atomic_neighbours, astruct_neighbours_iter, astruct_neighbours_next, &
        & deallocate_atomic_neighbours
-  use dynamic_memory
+  use module_bigdft_arrays
   use dictionaries
   use public_keys, only: ASTRUCT_ATT_ORIG_ID, ASTRUCT_ATT_FROZEN
   use ao_inguess, only: atomic_z, atomic_info

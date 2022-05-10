@@ -53,7 +53,7 @@ OpenCL:
     - ./Installer.py -y autogen
     - mkdir tmp
     - cd tmp/
-    - ../Installer.py -y -f ../rcfiles/ubuntu_OCL.rc build
+    - ../Installer.py -y -f ../rcfiles/ubuntu_OCL.rc build spred
   artifacts:
     expire_in: 2 hour
     paths:
