@@ -54,7 +54,8 @@ def get_example_source(obj):
     """
 
     src = inspect.getsource(obj).split('\n')[1:]  # drop first line and split
-    clean = ['.. code-block::', '\n']
+    clean = ['The following is an example of module usage:\n',
+             '.. code-block::\n']
 
     for line in src:
         clean.append(line)
