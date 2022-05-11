@@ -49,6 +49,7 @@
   <repository type="tarball" name="local" href="./"/>
   <repository type="tarball" name="local-optional" href="./"/>
   <repository type="tarball" name="simtk" href="./openmm/python/"/>
+  <repository type="tarball" name="pybel" href="./openbabel/scripts/python/"/>
   <repository type="tarball" name="pyfutile" href="./futile/python/"/>
   <repository type="git" name="spfft" href="https://github.com/eth-cscs/"/>
   <repository type="git" name="spla" href="https://github.com/eth-cscs/"/>
@@ -319,6 +320,14 @@
     </dependencies>
   </distutils>
 
+  <distutils id="pybel">
+    <branch repo="pybel" module="openbabel-2.4.0.tar.gz"
+            version="2.4.0" checkoutdir="openbabel/scripts/python"/>
+    <dependencies>
+      <dep package="openbabel"/>
+    </dependencies>
+  </distutils>
+
   <cmake id="hdf5" use-ninja="no">
     <branch repo="hdf5" module="hdf5-1.10.5.tar.bz2"
             version="1.10"/>
@@ -459,7 +468,7 @@
       <dep package="pdbfixer"/>
       <dep package="rdkit"/>
       <dep package="dnaviewer"/>
-      <dep package="openbabel"/>
+      <dep package="pybel"/>
     </dependencies>
   </metamodule>
 
@@ -477,6 +486,7 @@
       <if condition-set="bio">
         <dep package="client-bio-plugins"/>
       </if>
+      <dep package="spglib"/>
     </dependencies>
   </metamodule>
 

@@ -366,12 +366,13 @@ class RemoteDataset(Dataset):
         self._logger.debug(f'creating database at {database_file}')
 
         self.database = RunsDatabase(database_file)
-
+        self._logger.debug('looking for protocol in args')
         self.protocol = kwargs.get('protocol', None)
-        self._logger.debug(f'protocol {self.protocol} taken from kwargs')
+        self._logger.debug(f'{self.protocol}')
 
+        self._logger.debug('looking for verbose in args')
         self.verbose = kwargs.get('verbose', True)
-        self._logger.debug(f'verbose {self.verbose} taken from kwargs')
+        self._logger.debug(f'{self.verbose}')
 
         self.url = _ensure_url(kwargs.get('url', None), self.verbose)
         self.set_postprocessing_function(submit_remote_script)
@@ -422,26 +423,22 @@ class RemoteDataset(Dataset):
         # the arguments have to be substituted before the run call
         if remote_runner is not None:
             self._logger.debug('pre-specified runner given in args')
-            # need to overwrite any runner arguments given to the dataset
-            # however if the protocol is mismatched, the runner will already
-            # be incorrectly created, so raise a ValueError
-            dataset_protocol = self.get_global_option('protocol')
-
-            if dataset_protocol != remote_runner.get_global_option('protocol'):
-                raise ValueError('Protocol mismatch between runner and '
-                                 f'dataset! For a {dataset_protocol} run, '
-                                 f'pass protocol="{dataset_protocol}" to the '
-                                 'runner creation, not the RemoteDataset')
-
-            dataset_global_options = self.global_options()
-
-            remote_runner.update_global_options(**dataset_global_options)
             remote_script = remote_runner
             remote_script.name = name
         else:
             remote_script = RemoteRunner(name=name, **inp)
         self._logger.info(f'added runner {remote_script} with name {name}')
         self.calculators[-1]['calc'] = remote_script
+
+    def _get_info_from_runner(self, irun, info):
+        run_inp = self.runs[irun]
+        remote_runner = self.calculators[irun]['calc']
+        val = run_inp.get(info, remote_runner._global_options.get(info))
+        return val
+
+    def _get_local_run_info(self, irun, info):
+        return self.run_options.get(info, self._get_info_from_runner(irun,
+                                                                     info))
 
     def pre_processing(self):
         """
@@ -452,15 +449,6 @@ class RemoteDataset(Dataset):
         """
         self._logger.info('preprocessing datasets')
         from warnings import warn
-
-        def get_info_from_runner(irun, info):
-            run_inp = self.runs[irun]
-            val = run_inp.get(info, remote_runner._global_options.get(info))
-            return val
-
-        def get_local_run_info(irun, info):
-            return self.run_options.get(info, get_info_from_runner(irun, info))
-
         # gather all the data to be sent
         files_to_send = {}
         selection = []
@@ -483,8 +471,8 @@ class RemoteDataset(Dataset):
             else:
                 continue
             remote_runner = calc['calc']
-            remote_dir = get_info_from_runner(irun, 'remote_dir')
-            local_dir = get_info_from_runner(irun, 'local_dir')
+            remote_dir = self._get_info_from_runner(irun, 'remote_dir')
+            local_dir = self._get_info_from_runner(irun, 'local_dir')
             # ensure the remote and local_directories
             if remote_dir not in remote_dirs:
                 self.url.ensure_dir(remote_dir)
@@ -524,6 +512,74 @@ class RemoteDataset(Dataset):
             self.database.register(name)
         return {}
 
+    def _get_dataset_run_status(self, retrieve_nonetheless=False):
+        """Retrieve the information of which resultfiles are available."""
+        results = {}
+        files_list = {'local': {}, 'remote': {}}
+        for irun, calc in enumerate(self.calculators):
+            if irun in self.selection or True:
+                locdir = self._get_local_run_info(irun, 'local_dir')
+                remdir = self._get_local_run_info(irun, 'remote_dir')
+                dirs = {'local': locdir, 'remote': remdir}
+                if not hasattr(calc['calc'], 'resultfiles'):
+                    calc['calc'].setup(src=locdir, dest=remdir)
+                    calc['calc'].directories_created(True)
+                    calc['calc'].files_sent(True)
+                # get the file list if not known already
+                for place, dd in dirs.items():
+                    if dd is None:
+                        continue
+                    if dd not in files_list[place]:
+                        files_list[place][dd] = self.url.ls(
+                            dd, local=place == 'local')
+                    # get the files that are present
+                    resultfiles = calc['calc'].resultfiles
+                    # print (irun,dd,calc['calc'].resultfile)
+                    self._logger.info(f'files list for {place} in dir {dd}')
+                    self._logger.info(f'{files_list[place][dd]}')
+                    self._logger.info(f'resultfiles: {resultfiles}')
+                    results.setdefault(irun, {}).setdefault(
+                        place, (dd, set(
+                            [f for f in resultfiles
+                             if place == 'remote' or f in files_list[place][dd]
+                             ])))
+
+        self._logger.info(f'list of resultfiles: {results}')
+        # organize the pool of transfers which may be required
+        transfers = {}
+        to_transfer = []
+        for irun, res in results.items():
+            if 'remote' not in res:
+                continue
+            remote = res['remote'][0]
+            local = res['local'][0]
+            flist = [f for f in res['remote'][1]
+                     if f not in res['local'][1] or retrieve_nonetheless]
+            self._logger.info(f'irun: {irun} flist: {flist}')
+            if len(flist) > 0:
+                transfers.setdefault((remote, local), []).extend(flist)
+                to_transfer.append(irun)
+
+        self.transfers = {k: set(v) for k, v in transfers.items()}
+        if hasattr(self, 'to_transfer'):
+            self.to_transfer.union(set(to_transfer))
+        else:
+            self.to_transfer = set(to_transfer)
+
+        # detect the presence of the result in the local directory
+        ready = {irun: self.calculators[irun]['calc'].resultfile in
+                 results[irun].get('remote', (None, None))[1]
+                 for irun in results}
+        self._logger.info(f'transfers to be issued: {self.transfers}')
+        return ready
+
+    def _issue_data_transfer(self):
+        for (remote, local), flist in self.transfers.items():
+            self.url.rsync(flist, remote, local)
+        self.transfers = {}
+        getattr(self, 'transferred', set()).union(self.to_transfer)
+        delattr(self, 'to_transfer')
+
     def is_finished(self, anyfile=True, verbose=False, timeout=-1):
         """Returns all() of is_finished methods of each runner present
 
@@ -540,37 +596,74 @@ class RemoteDataset(Dataset):
             bool: True if all runs have completed
         """
         self._logger.info('checking for finished runs')
-        fin = True
-        results = {}
-        for irun, calc in enumerate(self.calculators):
-            if irun in self.selection:
-                # directory to search the data into
-                results.setdefault(irun, {}).setdefault(
-                    'local', calc['calc'].local_directory)
-                try:
-                    results[irun]['remote'] = calc['calc'].remote_directory
-                except AttributeError:
-                    pass
+        previous_verbosity = self.url.verbose
 
-                # main resultfile
-                results[irun]['resultfile'] = calc['calc'].resultfile
-                # all resultfiles
-                results[irun]['resultfiles'] = calc['calc'].resultfiles
-
-                fin = fin and \
-                    calc['calc'].is_finished(
-                          anyfile=anyfile,
-                          verbose=verbose,
-                          timeout=timeout)
+        if verbose != previous_verbosity:
+            self.url.verbose = verbose
+        fin = self._get_dataset_run_status(retrieve_nonetheless=anyfile)
+        # for irun, calc in enumerate(self.calculators):
+        #     if irun in self.selection:
+        #         fin = fin and \
+        #               calc['calc'].is_finished(
+        #                   anyfile=anyfile,
+        #                   verbose=verbose,
+        #                   timeout=timeout)
+        self.url.verbose = previous_verbosity
         return fin
+
+    def fetch_results(self, id=None):
+        """Retrieve some attribute from some of the results.
+
+        Selects out of the results the objects which have in their ``id``
+        at least the dictionary specified as input. May return an attribute
+        of each result if needed.
+
+        Args:
+           id (dict): dictionary of the retrieved id. Return a list of the
+               runs
+               that have the ``id`` argument inside the provided ``id`` in
+               the
+               order provided by :py:meth:`append_run`.
+               If absent, then the entire list of runs is returned.
+        """
+        from BigDFT.Datasets import names_from_id
+        self._logger.info('fetching dataset results')
+        if not hasattr(self, 'transfers'):
+            self.is_finished(verbose=True)
+        if id is None:
+            fetch_indices = list(range(len(self.names)))
+            self._logger.debug('no id specified, indices are: '
+                               f'{format_iterable(fetch_indices)}')
+        else:
+            names = names_from_id(id)
+            fetch_indices = []
+            for irun, name in enumerate(self.names):
+                # add the separator ',' to have the proper value of a key
+                # (to avoid 0.3 in 0.39)
+                if not all([(n in name+'__') for n in names]):
+                    continue
+                fetch_indices.append(irun)
+            self._logger.debug(f'specified id: {format_iterable(id)}')
+            self._logger.debug('indices are: '
+                               f'{format_iterable(fetch_indices)}')
+        self._logger.debug('retreiving results...')
+        if hasattr(self, 'to_transfer') and len(
+             [irun for irun in fetch_indices if irun in self.to_transfer]) > 0:
+            self._issue_data_transfer()
+
+        # then get the results of the indices to be fetched
+        data = []
+        for irun in fetch_indices:
+            calc = self.calculators[irun]['calc']
+            calc.files_received(True)
+            data.append(calc.fetch_result(remotely=False))
+        return data
 
 
 def submit_remote_script(dataset):
-    """
-    Retreive and submit dataset script, allowing for distributed jobs on the
-    remote host.
-    """
     _logger = logging.getLogger(__name__ + '.submit_remote_script')
+    if len(dataset.selection) == 0:
+        return dataset.results
     commands = '\n'.join([dataset.results[r] for r in dataset.selection])
     _logger.info(f'remote script commands are: \n{commands}')
     filename = dataset.get_global_option('label') + '-script'

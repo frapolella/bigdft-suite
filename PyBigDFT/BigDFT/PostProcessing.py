@@ -1263,7 +1263,7 @@ def system_violinplot(system_dict, ax=None, **kwargs):
             keys = dd.keys()
         else:
             keys += [k for k in sorted(dd.keys()) if k not in keys]
-        values = [dd[k] for k in keys]
+        values = [dd.get(k, 0.0) for k in keys]
         return keys, values
 
     if ax is None:

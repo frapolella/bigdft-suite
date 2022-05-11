@@ -4315,15 +4315,15 @@ c     Input Geometry sanity check (to avoid au/Angtstrom mixups) S.E. 16.3.2012
       character*1 digit
       integer i,ty,cs,cf
 
-      stmp=achar(0)
+      stmp=''
       cs=1
       cf=1
-      strings(:)=achar(0)
+      strings(:)=''
       do i=1,len(trim(line))
        digit=line(i:i)
        if(digit.ne.' '.and.digit.ne.char(9)) then  !should exclude tabstops and blanks, 9 is ascii code for tab
         stmp=trim(stmp)//trim(digit)
-       elseif(stmp.ne.achar(0))then
+      elseif(stmp.ne.'')then
         call checktype(stmp,num,str,ty)      !get type of string, 0=number, 1=character
         if(ty.eq.0) then
          floats(cf)=num
@@ -4335,7 +4335,7 @@ c     Input Geometry sanity check (to avoid au/Angtstrom mixups) S.E. 16.3.2012
           write(*,*)'Problem in checktype, must abort'
           exit
         endif
-        stmp=achar(0)
+        stmp=''
        endif
        if(i.eq.len(trim(line))) then  !special case: end of line
         call checktype(stmp,num,str,ty)
@@ -4349,7 +4349,7 @@ c     Input Geometry sanity check (to avoid au/Angtstrom mixups) S.E. 16.3.2012
           write(*,*)'Problem in checktype, must abort'
           exit
         endif
-        stmp=achar(0)
+        stmp=''
        endif
       enddo
       cs=cs-1

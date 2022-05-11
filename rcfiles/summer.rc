@@ -1,7 +1,7 @@
 #This is the configuration file for the BigDFT installer
 #This is a python script which is executed by the build suite
 
-print ("Do before 'module load icc impi mkl python'")
+# print ("Do before 'module load icc impi mkl python'")
 
 #Add the condition testing to run tests and includes PyYaml
 conditions.add("testing")
@@ -17,7 +17,7 @@ os.environ['BIGDFT_CONFIGURE_FLAGS']=env_configuration()
 makeargs = '-j1'
 
 module_cmakeargs.update({
-'eigen3': '-DBoost_NO_BOOST_CMAKE=ON', 
+'eigen3': '-DBoost_NO_BOOST_CMAKE=ON',
 'openbabel': '-DBoost_NO_BOOST_CMAKE=ON -DPYTHON_BINDINGS=OFF'})
 
 
@@ -25,3 +25,8 @@ module_cmakeargs.update({
 #we specify the configurations for the modules to customize the options if needed
 autogenargs = env_configuration()
 module_autogenargs['libxc'] = "FC=mpiifort FCFLAGS=-O2"
+module_cmakeargs.update({
+    'ntpoly': "-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER='mpiifort' -DCMAKE_Fortran_FLAGS_RELEASE='-O2 -g -qopenmp -fPIC' -DBUILD_SHARED_LIBS=Yes"
+    })
+
+module_cmakeargs['spfft'] = "-DMPI_CXX_COMPILER_INCLUDE_DIRS=/opt/softs/gcc/9.3.0/include/ -DCMAKE_CXX_COMPILER=mpiicpc -DCMAKE_BUILD_TYPE=RELEASE -DSPFFT_SINGLE_PRECISION=OFF -DSPFFT_MPI=ON -DSPFFT_OMP=ON " # -DSPFFT_STATIC=ON " # -DSPFFT_GPU_BACKEND=CUDA  -DCMAKE_CUDA_COMPILER=/usr/local/cuda-10.1/bin/nvcc -DCMAKE_CUDA_FLAGS=-ccbin=gcc-8
