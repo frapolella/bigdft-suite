@@ -38,7 +38,7 @@ def _eliminate_by_name(name):
     # always include these patterns
     if any(name.startswith(pattern) for pattern in
            always_include):
-        print(f'### force accepting {name}')
+        # print(f'### force accepting {name}')
         return False
 
     skip = any(name.startswith(pattern) for pattern in
@@ -56,13 +56,11 @@ def get_example_source(obj):
     src = inspect.getsource(obj).split('\n')[1:]  # drop first line and split
     clean = []
     for line in src:
-        base = line
 
-        formatted = base
-        if base.startswith('#'):
-            formatted = base.strip('#').strip(' ')
-        elif base != '':
-            formatted = '>>> ' + base
+        formatted = line
+
+        if line.strip() != '':
+            formatted = '>>> ' + line
 
         clean.append(formatted)
 
@@ -290,16 +288,18 @@ class CoverageHandler:
     def modify_doc(self, app, what, name, obj, options, lines):
 
         if '_example' in name:
-            print('modifying source in place... ', end='')
+            # print('modifying source in place... ', end='')
             src = get_example_source(obj)
 
+            # remove any docstring, it will be in the new text
             for i in range(len(lines)):
                 del lines[0]
 
+            # repopulate the lines. Has to be append as it has to be in place
             for line in src.split('\n'):
                 lines.append(line)
 
-            print(f'done, {len(src)} chars')
+            # print(f'done, {len(src)} chars')
 
     def _count_object(self, objname, obj, rootname, depth=0):
         """recursively count store for comparison
@@ -365,8 +365,8 @@ class CoverageHandler:
 
         if '_example' in objname:
             src = get_example_source(obj)
-            print('overriding docstring to source')
-            print(src)
+            # print('overriding docstring to source')
+            # print(src)
             docobj.docstring = src
         elif hasattr(obj, '__doc__'):
             docobj.docstring = obj.__doc__
