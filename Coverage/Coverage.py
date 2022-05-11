@@ -54,15 +54,10 @@ def get_example_source(obj):
     """
 
     src = inspect.getsource(obj).split('\n')[1:]  # drop first line and split
-    clean = []
+    clean = ['.. code-block::', '\n']
+
     for line in src:
-
-        formatted = line
-
-        if line.strip() != '':
-            formatted = '>>> ' + line
-
-        clean.append(formatted)
+        clean.append(line)
 
     return '\n'.join(clean)
 
