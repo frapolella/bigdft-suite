@@ -10,7 +10,7 @@
 
 !> Modules which contains minimizaton routines for NEB calculation
 MODULE Minimization_routines
-  use module_defs
+  use module_precisions
   use numerics, only: Bohr_Ang,Ha_eV
   use dynamic_memory
   IMPLICIT NONE
@@ -31,7 +31,7 @@ MODULE Minimization_routines
 !! minimization algorithms !!
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!! 
     subroutine minimization_get_id(algorithm, minimization_scheme)
-      use dictionaries, only : f_err_throw
+      use module_bigdft_errors
       implicit none
       character(len = *), intent(in) :: minimization_scheme
       integer, intent(out) :: algorithm
@@ -245,7 +245,6 @@ END MODULE Minimization_routines
 
 
 module module_images
-  use module_defs
   use bigdft_run!module_types
   use module_types, only: input_variables
   use module_atoms, only: atoms_data
@@ -352,7 +351,7 @@ contains
     use public_keys, only: GEOPT_VARIABLES
     use f_utils, only: f_zero
     use yaml_output
-    use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
     implicit none
     type(run_image), intent(out) :: img
     type(dictionary), pointer :: dict
@@ -481,6 +480,7 @@ contains
   subroutine images_init_path(imgs, tolerance)
     use dictionaries, only: max_field_length
     use module_atoms, only: astruct_dump_to_file
+    use f_precisions, only: UNINITIALIZED
     implicit none
     type(run_image), dimension(:), intent(inout) :: imgs
     real(gp), intent(in) :: tolerance !< tolerance for fix atoms.
@@ -905,8 +905,7 @@ contains
 
 
   subroutine images_collect_results(imgs, igroup, nimages, mpi_env)
-    use wrapper_mpi
-    use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
     implicit none
     integer, intent(in) :: nimages
     type(run_image), dimension(nimages), intent(inout) :: imgs
@@ -1090,10 +1089,13 @@ END SUBROUTINE image_update_pos
 
 subroutine image_update_pos_from_file(img, iteration, filem1, filep1, km1, kp1, climbing, neb)
   use Minimization_routines
-  use module_base
+  use module_precisions
+  use module_bigdft_errors
+  use module_bigdft_mpi
   use module_types
   use module_images
   use module_atoms, only: set_astruct_from_file,deallocate_atomic_structure,nullify_atomic_structure
+  use f_precisions, only: UNINITIALIZED
   implicit none
   type(run_image), intent(inout) :: img
   integer, intent(in) :: iteration
@@ -1175,7 +1177,7 @@ END SUBROUTINE image_update_pos_from_file
 
 subroutine image_calculate(img, iteration, id)
   use yaml_output
-  use module_base, only: bigdft_mpi
+  use module_bigdft_mpi
   use module_types
   use module_images
   use yaml_strings
@@ -1319,7 +1321,7 @@ END SUBROUTINE image_free
 
 subroutine image_get_attributes(img, error, F, id)
   use module_images
-  use module_defs, only: gp
+  use module_precisions
   use module_types
   implicit none
 

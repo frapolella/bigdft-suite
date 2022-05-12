@@ -7,7 +7,6 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 program globaltool
-    use module_base
     use module_types
     use module_interfaces
     use yaml_output

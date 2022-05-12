@@ -776,7 +776,7 @@ subroutine write_parameters( )
   use lanczos_defs
   use saddles
   use random
-  use module_defs
+  use module_bigdft_config
   implicit none  
 
   !Local variables

@@ -15,7 +15,7 @@
 
     !> Module saddle for SQNS
     module module_saddle
-    use module_base
+    use module_precisions
     implicit none
 
     private
@@ -85,8 +85,7 @@
     contains
     !=====================================================================
     subroutine allocate_finsad_workarrays(mhgpsst,runObj,uinp,fsw)
-        use module_base
-        use dynamic_memory
+        use module_bigdft_arrays
         use bigdft_run
         use module_userinput
         use module_mhgps_state
@@ -232,13 +231,15 @@
                       rotforce,converged)
         !imode=1 for clusters
         !imode=2 for biomolecules
-        use module_base
         use module_atoms, only: astruct_dump_to_file
         use bigdft_run
         use yaml_output
         use module_sqn
         use module_userinput
         use module_mhgps_state
+        use module_bigdft_mpi
+        use wrapper_linalg
+        use module_bigdft_arrays
         implicit none
         !parameters    
         type(mhgps_state), intent(inout) :: mhgpsst
@@ -714,12 +715,14 @@ subroutine opt_curv(mhgpsst,itgeopt,imode,fsw,uinp,runObj,outs,alpha0,curvforced
                     fxyz_fix,dxyzin,curv,fout,fnrmtol,ener_count,&
                     converged,iconnect,nbond,alpha_stretch0,&
                     maxcurvrise,cutoffratio,minoverlap)!,mode)
-    use module_base
-    use yaml_output
+    use module_precisions
+    use module_bigdft_output
     use module_sqn
     use bigdft_run, only: run_objects, state_properties,bigdft_set_input_policy,INPUT_POLICY_SCRATCH
     use module_userinput
     use module_mhgps_state
+    use f_enums
+    use wrapper_linalg
     implicit none
     !parameters
     type(mhgps_state), intent(inout) :: mhgpsst
@@ -1012,7 +1015,7 @@ end subroutine
 !> Computes the (curvature along vec) = vec^t H vec / (vec^t*vec)
 !! vec mus be normalized
 subroutine curvforce(mhgpsst,runObj,outs,diff,rxyz1,fxyz1,vec,curv,rotforce,imethod,ener_count)
-    use module_base
+    use module_precisions
     use yaml_output
     use bigdft_run, only: bigdft_get_geocode
     use module_energyandforces
@@ -1020,6 +1023,7 @@ subroutine curvforce(mhgpsst,runObj,outs,diff,rxyz1,fxyz1,vec,curv,rotforce,imet
          bigdft_get_astruct_ptr
     use module_mhgps_state
     use module_forces
+    use module_bigdft_arrays
     implicit none
     !parameters
     type(mhgps_state), intent(inout) :: mhgpsst
@@ -1105,9 +1109,10 @@ subroutine fixfrag_posvel(mhgpsst,nat,rcov,pos,vel,option,occured)
 !!use module_base
 !!use module_types
 !!use m_ab6_symmetry
-use module_base
+use module_precisions
 use yaml_output
 use module_mhgps_state
+use module_bigdft_arrays
 implicit none
 integer, intent(in) :: nat
 !type(atoms_data), intent(in) :: at
@@ -1416,11 +1421,12 @@ end subroutine fixfrag_posvel
 subroutine mincurvforce(mhgpsst,imode,runObj,outs,diff,rxyz1,fxyz1,&
            vec,rotforce,rotfstretch,rotforceraw,curv,imethod,&
            ec,iconnect,nbond_,wold,alpha_stretch0,alpha_stretch)
-    use module_base, only: gp
-    use yaml_output
+    use module_precisions
+    use module_bigdft_output
     use module_sqn
     use bigdft_run, only: run_objects, state_properties
     use module_mhgps_state
+    use module_bigdft_mpi
     implicit none
     !parameters
     type(mhgps_state), intent(inout) :: mhgpsst
@@ -1480,7 +1486,7 @@ end subroutine mincurvforce
 subroutine minenergyandforces(mhgpsst,eeval,imode,runObj,outs,rat,&
            rxyzraw,fat,fstretch,fxyzraw,epot,iconnect,nbond_,wold,&
            alpha_stretch0,alpha_stretch)
-    use module_base, only: gp
+    use module_precisions
     use module_energyandforces
     use module_sqn
     use bigdft_run, only: run_objects, state_properties
@@ -1520,7 +1526,7 @@ subroutine minenergyandforces(mhgpsst,eeval,imode,runObj,outs,rat,&
 end subroutine minenergyandforces
 !=====================================================================
 subroutine convcheck_sad(fmax,curv,fluctfrac_fluct,forcemax,check)
-  use module_base
+  use module_precisions
   implicit none
   real(gp), intent(in):: fmax, fluctfrac_fluct,forcemax,curv
   integer, intent(inout)::check
@@ -1533,7 +1539,7 @@ subroutine convcheck_sad(fmax,curv,fluctfrac_fluct,forcemax,check)
 end subroutine convcheck_sad
 !=====================================================================
 subroutine elim_torque_bastian(nat,ratin,vat)
-use module_base
+use module_precisions
     implicit none
     integer, intent(in) :: nat
     real(gp), intent(in) :: ratin(3,nat)
@@ -1711,7 +1717,7 @@ end subroutine
 !!end subroutine
 !!!=====================================================================
 subroutine elim_moment_fs(nat,vxyz)
-    use module_base
+    use module_precisions
     implicit none
     !parameters
     integer :: nat
@@ -1734,7 +1740,7 @@ subroutine elim_moment_fs(nat,vxyz)
 end subroutine
 !=====================================================================
 subroutine clean_minmode(nat,geocode,rxyz,minmode)
-    use module_base
+    use module_precisions
     implicit none
     !parameters
     integer, intent(in) :: nat
@@ -1751,7 +1757,7 @@ subroutine clean_minmode(nat,geocode,rxyz,minmode)
 end subroutine clean_minmode
 !=====================================================================
 subroutine fixfrag_pos_slab(mhgpsst,nat,rcov,pos,fixfragmented)
-    use module_base
+    use module_precisions
     use module_mhgps_state
     implicit none
     !parameters

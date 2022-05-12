@@ -32,7 +32,7 @@ contains
 
 
 subroutine superimpose(nat,rxyz1,rxyz2)
-    use module_base
+    use module_precisions
     implicit none
     !parameters
     integer, intent(in) :: nat
@@ -51,7 +51,7 @@ subroutine superimpose(nat,rxyz1,rxyz2)
 end subroutine
 
 function rmsd(nat,rxyz1,rxyz2)
-    use module_base
+    use module_precisions
     implicit none
     !parameters
     integer, intent(in) :: nat
@@ -74,7 +74,7 @@ end function
 !! is returned
 subroutine rmsd_int(n, coord1, coord2, option, U, x_center, y_center, & 
      error)!, calc_g, g)
-  use module_base
+  use module_precisions
   integer, intent(in) :: n, option
   real(gp), dimension(:,:), intent(in) :: coord1, coord2
   real(gp), dimension(:,:), intent(out) :: U
@@ -167,7 +167,7 @@ end subroutine rmsd_int
 !> This subroutine constructs rotation matrix U from quaternion q.
 subroutine rotation_matrix(q, U)
 
-  use module_base
+  use module_precisions
   real(gp), dimension(:), intent(in) :: q
   real(gp), dimension(:,:), intent(out) :: U
   real(gp)::q0,q1,q2,q3,b0,b1,b2,b3,q00,q01,q02
@@ -232,7 +232,7 @@ end subroutine rotation_matrix
 !!     multiplication by V'.  
 subroutine DSTMEV(A,lambda,evec)
 
-  use module_base
+  use module_precisions
   real(gp), dimension(4,4) :: A, T, V, SV
   integer :: i
   integer, dimension(1) :: max_loc ! must be an array
@@ -281,7 +281,7 @@ end subroutine dstmev
 !! tridiagonal
 subroutine givens4(S,T,V)
 !---------------------------------------------------------------------
-  use module_base
+  use module_precisions
   real(gp), dimension(4,4), intent(in)  :: S
   real(gp), dimension(4,4), intent(out) :: T,V
   real(gp)  :: c1,c2,c3, s1,s2,s3, r1,r2,r3, c1c2, s1c2
@@ -348,7 +348,7 @@ end subroutine givens4
 
 SUBROUTINE svdcmp(mmax,a,m,n,w,v,rv1)
 !---------------------------------------------------------------------
-  use module_base
+  use module_precisions
   integer :: mmax
   INTEGER :: m,n
   real(gp) :: a(mmax,*),v(mmax,*),w(*),rv1(*)
@@ -583,7 +583,7 @@ END subroutine svdcmp
 
 FUNCTION pythag(a,b)
 !---------------------------------------------------------------------
-  use module_base
+  use module_precisions
 
   real(gp) :: pythag, a, b
   real(gp) :: absa,absb
