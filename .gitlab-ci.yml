@@ -11,7 +11,9 @@ stages:
   - deploy
 
 Basic:
-  image: ubuntu:latest
+  image:
+    name: ubuntu:latest
+    entrypoint: [ '/bin/bash', '-c' ]
   stage: build
   script:
     - export DEBIAN_FRONTEND=noninteractive
