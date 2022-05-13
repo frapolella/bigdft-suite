@@ -31,7 +31,7 @@ class IreneScriptPrologue(CallableAttrDict):
                    ('-c', self.omp),
                    ('-T', self.time),
                    ('-q', self.queue),
-                   ('-p', self.project),
+                   ('-A', self.project),
                    ('-o', 'job-'+str(self.jobname)+'.o'),
                    ('-e', 'job-'+str(self.jobname)+'.e'),
                    ('-m', self.filesystem)]

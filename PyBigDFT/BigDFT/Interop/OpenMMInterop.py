@@ -219,7 +219,8 @@ def _remove_extremal_missing_residues(fixer):
 def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
                  select_chains=None, remove_extremal_missing_residues=True,
                  custom_fixing_function=None, add_missing_residues=True,
-                 keepIds=False, convert_from_charmm_format=False):
+                 keepIds=False, convert_from_charmm_format=False, variants={},
+                 **kwargs):
     """
     Create a system with the pdbfixer tool.
 
@@ -232,7 +233,8 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
         system (BigDFT.System): the system to be fixed.
         filename (str): the PDB file from which the system has to be read.
            If system is provided, this arguments indicate the PDB file in which
-           the system is written.
+           the system is written, *prior* to fixing. After fixing, such file
+           may have to be overwritten.
         pdbid (str): the id of the PDB database.
         select_chains (list): if provided indicate the chains to be selected.
             Useful when pdbid is provided.
@@ -246,11 +248,13 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
         convert_from_charmm_format (bool): Accept the PDB format which is
             usually provided as the output of charmm-gui.
             The chain id is provided as the last letter of each line.
-            
-    Warning: 
+        variants (dict): dictionary of ``chain_id,res_id: name`` of the
+            variants which have to be imposed for the protonation state
+
+    Warning:
         (From OpenMM documentation)
-        When keepIds=True, it is up to the caller to make sure these are 
-        valid IDs that satisfy the requirements of the PDB format. 
+        When keepIds=True, it is up to the caller to make sure these are
+        valid IDs that satisfy the requirements of the PDB format.
         Otherwise, the output file will be invalid.
 
     Returns:
@@ -292,7 +296,8 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
     if add_missing_residues:
         fixer.addMissingAtoms()
     if pH is not None:
-        fixer.addMissingHydrogens(pH)
+        # fixer.addMissingHydrogens(pH)
+        protonation_states(fixer, pH, variants, **kwargs)
     tmpfile = unique_filename(prefix='fixer_output_') + '.pdb'
     ofile = open(tmpfile, 'w')
     PDBFile.writeFile(fixer.topology, fixer.positions, ofile,
@@ -312,15 +317,30 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
     return resys
 
 
-def _include_charmm_chains(filein,fileout):
+def _include_charmm_chains(filein, fileout):
     """Set the chains as they are specified in charmm."""
-    ifile=open(filein,'r')
-    ofile=open(fileout,'w')
+    ifile = open(filein, 'r')
+    ofile = open(fileout, 'w')
     for iline in ifile.readlines():
-        oline=iline
+        oline = iline
         if 'PRO' == iline[72:75]:
-            oline=iline[:21] + iline[75] + iline[22:]
+            oline = iline[:21] + iline[75] + iline[22:]
         ofile.write(oline)
     ofile.close()
     ifile.close()
 
+
+def protonation_states(fixer, pH, variants, **kwargs):
+    import openmm.app as app
+    modeller = app.Modeller(fixer.topology, fixer.positions)
+    # create variants array
+    tmpvar = []
+    for ich, ch in enumerate(fixer.topology.chains()):
+        for ires, res in enumerate(ch.residues()):
+            key = (ich, ires)
+            tmpvar.append(variants.get(key))
+    new_variants = modeller.addHydrogens(pH=pH, variants=tmpvar, **kwargs)
+    assert len(new_variants) == len(tmpvar), 'Error in determining protonation'
+    fixer.topology = modeller.topology
+    fixer.positions = modeller.positions
+    return new_variants

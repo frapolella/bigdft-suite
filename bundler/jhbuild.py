@@ -55,7 +55,7 @@ def addpath_override(oldfunc, *args, **kwargs):
     import os
     oldenv = os.environ.get(variable, '').split(os.pathsep)
     jhbvalues = jhb_env.get(variable, [])
-    # print oldenv, jhbvalues, variable
+    # print (oldenv, jhbvalues, variable)
     oldfunc(*args, **kwargs)
     newenv = {i: val
               for i, val in enumerate(os.environ[variable].split(os.pathsep))}
@@ -81,16 +81,40 @@ def create_environment_vars(env):
     return '\n'.join(string)+'\n'
 
 
+def read_environment_vars(ifile):
+    from os import pathsep
+    oldenv = {}
+    for line in ifile.readlines():
+        if line.startswith('export'):
+            sep = '='
+        elif line.startswith('setenv'):
+            sep = ' '
+        else:
+            continue
+        val = line.split(sep)[-1].split(pathsep)
+        var = line.split(' ')[1].split(sep)[0]
+        oldenv[var] = [v.rstrip('\n') for v in val if '$'+var not in v]
+    return oldenv
+
+
 def create_environment_script(env):
     from os import environ, path
     prefix = environ['JHBUILD_PREFIX']
     root = path.join(prefix, 'bin')
     if not path.isdir(root):
         return
+    oldenv = {}
     filename = path.join(root, 'bigdftvars.sh')
+    if path.isfile(filename):
+        ifile = open(filename)
+        oldenv = read_environment_vars(ifile)
+        ifile.close()
     bigdft_env = {'BIGDFT_ROOT': [root]}
     for k, v in env.items():
-        bigdft_env[k] = v + ['$'+k]
+        bigdft_env[k] = v + [vv for vv in oldenv.get(k, []) if vv not in v] + \
+            ['$'+k]
+    for k in [var for var in oldenv if var not in bigdft_env]:
+        bigdft_env[k] = oldenv[k] + ['$'+k]
     ofile = open(filename, 'w')
     ofile.write(create_environment_vars(bigdft_env))
     ofile.close()

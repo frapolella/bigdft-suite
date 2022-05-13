@@ -293,12 +293,40 @@ def _setup_constraints(forcefield, constraints):
     forcefield.SetConstraints(constr)
 
 
+def add_hydrogens(sys):
+    """Add hydrogens to a BigDFT System.
+
+    This routine may be useful to complete a ligand which is not provided
+    with hydrogen atoms, for instance coming from PDB database.
+
+    Args:
+        sys (Systems.System): the original system without hydrogens.
+
+    Returns:
+        Systems.System: the system with hydrogen included.
+            Hydrogens should preserve the residue identification in the case
+            of a pdb.
+
+    """
+    from os import remove, system
+    from BigDFT.IO import write_pdb, read_pdb
+    from futile.Utils import unique_filename
+    oname1 = unique_filename(prefix='sys_') + '.pdb'
+    oname2 = unique_filename(prefix='sys_') + '.pdb'
+    with open(oname1, "w") as ofile:
+            write_pdb(sys, ofile)
+    system("obabel -ipdb " + oname1 + " -opdb -h >> " + oname2)
+    sysh = read_pdb(open(oname2))
+    remove(oname1)
+    remove(oname2)
+    return sysh
+
+
 def _example():
     """Example of using OpenBabel interoperability"""
     from BigDFT.Systems import System
     from BigDFT.Fragments import Fragment
     from BigDFT.IO import XYZReader
-    from os.path import join
 
     # Read in a system.
     sys = System()
