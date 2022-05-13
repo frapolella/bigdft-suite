@@ -94,27 +94,8 @@ subroutine preconditionall(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero)
           call cprecr_from_eval(lr%mesh_coarse,eval_zero,orbs%eval(orbs%isorb+iorb),cprecr)          
            !cases with no CG iterations, diagonal preconditioning
            !for Free BC it is incorporated in the standard procedure
-!!$           if (ncong == 0 .and. lr%geocode /= 'F') then
            if (ncong == 0 .and. domain_geocode(lr%mesh_coarse%dom) /= 'F') then
-!!$              select case(lr%geocode)
-              select case(domain_geocode(lr%mesh_coarse%dom))
-              case('F')
-              case('S')
-                 call prec_fft_slab(lr%d%n1,lr%d%n2,lr%d%n3, &
-                      lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,&
-                      lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
-                      cprecr,hx,hy,hz,hpsi(1,inds,iorb))
-              case('P')
-                 call prec_fft(lr%d%n1,lr%d%n2,lr%d%n3, &
-                      lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,lr%wfd%nvctr_f,&
-                      lr%wfd%keygloc,lr%wfd%keyvloc, &
-                      cprecr,hx,hy,hz,hpsi(1,inds,iorb))
-              case('W')
-                 call prec_fft_wire(lr%d%n1,lr%d%n2,lr%d%n3, &
-                      lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,&
-                      lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
-                      cprecr,hx,hy,hz,hpsi(1,inds,iorb))
-              end select
+              call precondition_diag(lr, hx, hy, hz, cprecr, hpsi(1, inds, iorb))
 
            else !normal preconditioner
               
@@ -359,30 +340,8 @@ subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,con
           call cprecr_from_eval(Lzd%Llr(ilr)%mesh_coarse,eval_zero,orbs%eval(orbs%isorb+iorb),cprecr)
            !cases with no CG iterations, diagonal preconditioning
            !for Free BC it is incorporated in the standard procedure
-!!$           if (ncong == 0 .and. Lzd%Llr(ilr)%geocode /= 'F') then
            if (ncong == 0 .and. domain_geocode(Lzd%Llr(ilr)%mesh_coarse%dom) /= 'F') then
-!!$              select case(Lzd%Llr(ilr)%geocode)
-              select case(domain_geocode(Lzd%Llr(ilr)%mesh_coarse%dom))
-              case('F')
-              case('S')
-                 call prec_fft_slab(Lzd%Llr(ilr)%d%n1,Lzd%Llr(ilr)%d%n2,Lzd%Llr(ilr)%d%n3, &
-                      Lzd%Llr(ilr)%wfd%nseg_c,Lzd%Llr(ilr)%wfd%nvctr_c,Lzd%Llr(ilr)%wfd%nseg_f,&
-                      Lzd%Llr(ilr)%wfd%nvctr_f,Lzd%Llr(ilr)%wfd%keygloc,Lzd%Llr(ilr)%wfd%keyvloc, &
-                      cprecr,hx,hy,hz,hpsi(1+ist))
-              case('P')
-                 call prec_fft(Lzd%Llr(ilr)%d%n1,Lzd%Llr(ilr)%d%n2,Lzd%Llr(ilr)%d%n3, &
-                      Lzd%Llr(ilr)%wfd%nseg_c,Lzd%Llr(ilr)%wfd%nvctr_c,&
-                      Lzd%Llr(ilr)%wfd%nseg_f,Lzd%Llr(ilr)%wfd%nvctr_f,&
-                      Lzd%Llr(ilr)%wfd%keygloc,Lzd%Llr(ilr)%wfd%keyvloc, &
-                      cprecr,hx,hy,hz,hpsi(1+ist))
-              case('W')
-                 call f_err_throw("Wires bc will not work with ncong=0", &
-                      err_name='BIGDFT_RUNTIME_ERROR')
-!!$                 call prec_fft_wire(Lzd%Llr(ilr)%d%n1,Lzd%Llr(ilr)%d%n2,Lzd%Llr(ilr)%d%n3, &
-!!$                      Lzd%Llr(ilr)%wfd%nseg_c,Lzd%Llr(ilr)%wfd%nvctr_c,Lzd%Llr(ilr)%wfd%nseg_f,&
-!!$                      Lzd%Llr(ilr)%wfd%nvctr_f,Lzd%Llr(ilr)%wfd%keygloc,Lzd%Llr(ilr)%wfd%keyvloc, &
-!!$                      cprecr,hx,hy,hz,hpsi(1+ist))
-              end select
+              call precondition_diag(Lzd%Llr(ilr), hx, hy, hz, cprecr, hpsi(1+ist))
 
            else !normal preconditioner
               !case active only in the linear scaling case

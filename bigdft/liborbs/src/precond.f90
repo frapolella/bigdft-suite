@@ -960,6 +960,34 @@ subroutine precondition_residue(lr,ncplx,ncong,cprecr,&
 
 END SUBROUTINE precondition_residue
 
+subroutine precondition_diag(lr, hx, hy, hz, cprecr, x)
+  use liborbs_precisions
+  use locregs
+  use at_domain, only: domain_geocode
+  implicit none
+  real(gp), intent(in) :: hx,hy,hz,cprecr
+  type(locreg_descriptors), intent(in) :: lr
+  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(inout) :: x
+
+  select case(domain_geocode(lr%mesh_coarse%dom))
+  case('F')
+  case('S')
+     call prec_fft_slab(lr%d%n1,lr%d%n2,lr%d%n3, &
+          lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,&
+          lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
+          cprecr,hx,hy,hz,x)
+  case('P')
+     call prec_fft(lr%d%n1,lr%d%n2,lr%d%n3, &
+          lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,lr%wfd%nvctr_f,&
+          lr%wfd%keygloc,lr%wfd%keyvloc, &
+          cprecr,hx,hy,hz,x)
+  case('W')
+     call prec_fft_wire(lr%d%n1,lr%d%n2,lr%d%n3, &
+          lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,&
+          lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
+          cprecr,hx,hy,hz,x)
+  end select
+end subroutine precondition_diag
 
 subroutine finalise_precond_residue(mesh,hybrid_on,ncplx,wfd,scal,x)
   use liborbs_precisions

@@ -885,26 +885,8 @@ contains
     call cprecr_from_eval(lr%mesh_coarse,eval_zero,eval,cprecr)
     !cases with no CG iterations, diagonal preconditioning
     !for Free BC it is incorporated in the standard procedure
-!!$    if (ncong == 0 .and. lr%geocode /= 'F') then
     if (ncong == 0 .and. domain_geocode(lr%mesh_coarse%dom) /= 'F') then
-!!$       select case(lr%geocode)
-       select case(domain_geocode(lr%mesh_coarse%dom))
-       case('F')
-       case('S')
-          call prec_fft_slab(lr%d%n1,lr%d%n2,lr%d%n3, &
-               lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,&
-               lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
-               cprecr,hgrids(1),hgrids(2),hgrids(3),hpsi)
-       case('P')
-          call prec_fft(lr%d%n1,lr%d%n2,lr%d%n3, &
-               lr%wfd%nseg_c,lr%wfd%nvctr_c,&
-               lr%wfd%nseg_f,lr%wfd%nvctr_f,&
-               lr%wfd%keygloc,lr%wfd%keyvloc, &
-               cprecr,hgrids(1),hgrids(2),hgrids(3),hpsi)
-       case('W')
-          call f_err_throw("Wires bc will not work with ncong=0", &
-                 err_name='BIGDFT_RUNTIME_ERROR')
-       end select
+       call precondition_diag(lr, hgrids(1), hgrids(2), hgrids(3), cprecr, hpsi)
     else !normal preconditioner
        !case active only in the linear scaling case
        if(confdata%prefac > 0.0_gp .or. confdata%potorder > 0)then
