@@ -213,7 +213,7 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   type(locreg_descriptors) :: plr
   type(locreg_storage) :: lr_storage
   integer, dimension(:), allocatable :: nbsegs_cf,keyg_lin
-  logical(f_byte), dimension(:,:,:), allocatable :: logrid
+  logical(f_byte), dimension(:,:,:), allocatable :: logridc, logridf
   integer, dimension(1) :: onevec
 
   call f_routine(id=subname)
@@ -294,15 +294,17 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   call lr_storage_init(lr_storage, nl%nregions)
 
   ! Parallelize over the atoms
-  logrid = f_malloc(lr%mesh_coarse%ndims,id='logrid')
+  logridc = f_malloc(lr%mesh_coarse%ndims,id='logridc')
+  logridf = f_malloc(lr%mesh_coarse%ndims,id='logridf')
   call distribute_on_tasks(at%astruct%nat, bigdft_mpi%iproc, bigdft_mpi%nproc, natp, isat)
   do iat = isat + 1, isat + natp
      plr = locreg_for_atomic_projector(nl%pbasis(iat), &
-          & lr%mesh_coarse, .not. dry_run, logrid)
+          & lr%mesh_coarse, .not. dry_run, logridc, logridf)
      !store the data for communication
      call steal_lr(lr_storage, iat, plr)
   end do
-  call f_free(logrid)
+  call f_free(logridc)
+  call f_free(logridf)
   ! Store other non atomic lr here.
 
   !put the locreg storage in a buffer

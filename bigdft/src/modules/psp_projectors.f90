@@ -23,74 +23,38 @@ module psp_projectors
   public :: DFT_PSP_projector_iter, DFT_PSP_projectors_iter_new
   public :: DFT_PSP_projectors_iter_next, DFT_PSP_projectors_iter_ensure
   public :: DFT_PSP_projectors_iter_apply
-  public :: bounds_to_plr_limits,pregion_size
+  public :: pregion_size
   public :: update_nlpsp
   public :: locreg_for_atomic_projector
 
   !routines which are typical of the projector application or creation follow
 contains
 
-  !> converts the bound of the lr descriptors in local bounds of the plr locregs
-  pure subroutine bounds_to_plr_limits(thatway,icoarse,plr,nl1,nl2,nl3,nu1,nu2,nu3)
+  pure subroutine box_to_plr_limits(plr, nbox, nboxf)
     implicit none
-    logical, intent(in) :: thatway !< if .true., the plr descriptors has to be filled
-    !! if .false., the nl bounds are filled from the plr
-    integer, intent(in) :: icoarse !<controls whether to assign coarse or fine
-    !!limits. Can be 1 or 2.
-    !!The 2 case cannot be doe before
-    !!the case with 1 has been filled
-    type(locreg_descriptors), intent(inout) :: plr !<projectors locreg
-    integer, intent(inout) :: nl1,nl2,nl3,nu1,nu2,nu3 !<lower and upper bounds of locregs
+    type(locreg_descriptors), intent(inout) :: plr
+    integer, dimension(2, 3), intent(in) :: nbox, nboxf
 
-    if (thatway) then
-       if (icoarse==1) then !coarse limits (to be done first)
-          plr%ns1=nl1
-          plr%ns2=nl2
-          plr%ns3=nl3
+    plr%ns1=nbox(1,1)
+    plr%ns2=nbox(1,2)
+    plr%ns3=nbox(1,3)
 
-          plr%d%n1=nu1-nl1
-          plr%d%n2=nu2-nl2
-          plr%d%n3=nu3-nl3
-       else if (icoarse == 2) then
-          plr%d%nfl1=nl1-plr%ns1
-          plr%d%nfl2=nl2-plr%ns2
-          plr%d%nfl3=nl3-plr%ns3
+    plr%d%n1=nbox(2,1) - nbox(1,1)
+    plr%d%n2=nbox(2,2) - nbox(1,2)
+    plr%d%n3=nbox(2,3) - nbox(1,3)
 
-          plr%d%nfu1=nu1-plr%ns1
-          plr%d%nfu2=nu2-plr%ns2
-          plr%d%nfu3=nu3-plr%ns3
-!!$         else
-!!$            stop 'WRONG icoarse'
-       end if
-    else
-       if (icoarse==1) then !coarse limits
-          nl1=plr%ns1
-          nl2=plr%ns2
-          nl3=plr%ns3
+    plr%d%nfl1=nboxf(1,1)-plr%ns1
+    plr%d%nfl2=nboxf(1,2)-plr%ns2
+    plr%d%nfl3=nboxf(1,3)-plr%ns3
 
-          nu1=plr%d%n1+plr%ns1
-          nu2=plr%d%n2+plr%ns2
-          nu3=plr%d%n3+plr%ns3
-       else if (icoarse == 2) then
-          nl1=plr%d%nfl1+plr%ns1
-          nl2=plr%d%nfl2+plr%ns2
-          nl3=plr%d%nfl3+plr%ns3
-
-          nu1=plr%d%nfu1+plr%ns1
-          nu2=plr%d%nfu2+plr%ns2
-          nu3=plr%d%nfu3+plr%ns3
-!!$         else
-!!$            stop 'WRONG icoarse, false case'
-       end if
-    end if
-
-  end subroutine bounds_to_plr_limits
-
+    plr%d%nfu1=nboxf(2,1)-plr%ns1
+    plr%d%nfu2=nboxf(2,2)-plr%ns2
+    plr%d%nfu3=nboxf(2,3)-plr%ns3
+  end subroutine box_to_plr_limits
 
   !> Finds the size of the smallest subbox that contains a localization region made
   !! out of atom centered spheres
-  subroutine pregion_size(mesh,rxyz,radius,rmult,nl1,nu1,nl2,nu2,nl3,nu3)
-    !use module_base, only: gp
+  subroutine pregion_size(mesh,rxyz,radius,rmult,nbox)
     use box
     use at_domain, only: domain_periodic_dims
     use module_bigdft_errors
@@ -98,109 +62,45 @@ contains
     type(cell), intent(in) :: mesh
     real(gp), intent(in) :: rmult,radius
     real(gp), dimension(3), intent(in) :: rxyz
-    integer, intent(out) :: nl1,nu1,nl2,nu2,nl3,nu3
+    integer, dimension(2,3), intent(out) :: nbox
     !Local variables
     double precision, parameter :: eps_mach=1.d-12
     !n(c) real(kind=8) :: onem
     logical, dimension(3) :: peri
-    real(gp) :: rad !cxmax,cymax,czmax,cxmin,cymin,czmin,rad
-    integer, dimension(2,3) :: nbox
 
-    rad=radius*rmult
-
-    nbox=box_nbox_from_cutoff(mesh,rxyz,rad+maxval(mesh%hgrids)*eps_mach)
-    nl1=nbox(1,1)
-    nl2=nbox(1,2)
-    nl3=nbox(1,3)
-    nu1=nbox(2,1)
-    nu2=nbox(2,2)
-    nu3=nbox(2,3)
-
-!!$    cxmax=rxyz(1)+rad ; cxmin=rxyz(1)-rad
-!!$    cymax=rxyz(2)+rad ; cymin=rxyz(2)-rad
-!!$    czmax=rxyz(3)+rad ; czmin=rxyz(3)-rad
-!!$    !n(c) onem=1.d0-eps_mach
-!!$
-!!$    nl1=ceiling(real(cxmin/hx,kind=8) - eps_mach)
-!!$    nl2=ceiling(real(cymin/hy,kind=8) - eps_mach)
-!!$    nl3=ceiling(real(czmin/hz,kind=8) - eps_mach)
-!!$    nu1=floor(real(cxmax/hx,kind=8) + eps_mach)
-!!$    nu2=floor(real(cymax/hy,kind=8) + eps_mach)
-!!$    nu3=floor(real(czmax/hz,kind=8) + eps_mach)
+    nbox=box_nbox_from_cutoff(mesh,rxyz,radius*rmult+maxval(mesh%hgrids)*eps_mach)
 
     peri=domain_periodic_dims(mesh%dom)
     if (peri(1)) then
-       if (nl1 < 0 .or. nu1 >= mesh%ndims(1)) then
-          nl1=0
-          nu1=mesh%ndims(1) - 1
+       if (nbox(1,1) < 0 .or. nbox(2,1) >= mesh%ndims(1)) then
+          nbox(1,1)=0
+          nbox(2,1)=mesh%ndims(1) - 1
        end if
     else
-       if (nl1 < 0) call f_err_throw('nl1: projector region outside cell',err_name='BIGDFT_RUNTIME_ERROR')
-       if (nu1 >= mesh%ndims(1)) call f_err_throw('nu1: projector region outside cell',err_name='BIGDFT_RUNTIME_ERROR')
+       if (nbox(1,1) < 0) call f_err_throw('nl1: projector region outside cell',err_name='BIGDFT_RUNTIME_ERROR')
+       if (nbox(2,1) >= mesh%ndims(1)) call f_err_throw('nu1: projector region outside cell',err_name='BIGDFT_RUNTIME_ERROR')
     end if
     if (peri(2)) then
-       if (nl2 < 0 .or. nu2 >= mesh%ndims(2)) then
-          nl2=0
-          nu2=mesh%ndims(2) - 1
+       if (nbox(1,2) < 0 .or. nbox(2,2) >= mesh%ndims(2)) then
+          nbox(1,2)=0
+          nbox(2,2)=mesh%ndims(2) - 1
        end if
     else
-       if (nl2 < 0) call f_err_throw('nl2: projector region outside cell',err_name='BIGDFT_RUNTIME_ERROR')
-       if (nu2 >= mesh%ndims(2)) call f_err_throw('nu2: projector region outside cell',err_name='BIGDFT_RUNTIME_ERROR')
+       if (nbox(1,2) < 0) call f_err_throw('nl2: projector region outside cell',err_name='BIGDFT_RUNTIME_ERROR')
+       if (nbox(2,2) >= mesh%ndims(2)) call f_err_throw('nu2: projector region outside cell',err_name='BIGDFT_RUNTIME_ERROR')
     end if
     if (peri(3)) then
-       if (nl3 < 0 .or. nu3 >= mesh%ndims(3)) then
-          nl3=0
-          nu3=mesh%ndims(3) - 1
+       if (nbox(1,3) < 0 .or. nbox(2,3) >= mesh%ndims(3)) then
+          nbox(1,3)=0
+          nbox(2,3)=mesh%ndims(3) - 1
        end if
     else
-       if (nl3 < 0)  call f_err_throw('nl3: projector region outside cell',err_name='BIGDFT_RUNTIME_ERROR')
-       if (nu3 >= mesh%ndims(3)) call f_err_throw('nu3: projector region outside cell',err_name='BIGDFT_RUNTIME_ERROR')
+       if (nbox(1,3) < 0)  call f_err_throw('nl3: projector region outside cell',err_name='BIGDFT_RUNTIME_ERROR')
+       if (nbox(2,3) >= mesh%ndims(3)) call f_err_throw('nu3: projector region outside cell',err_name='BIGDFT_RUNTIME_ERROR')
     end if
-
-!!$
-!!$
-!!$    !for non-free BC the projectors are not allowed to be also outside the box
-!!$    if (geocode == 'F') then
-!!$       if (nl1 < 0)   stop 'nl1: projector region outside cell'
-!!$       if (nl2 < 0)   stop 'nl2: projector region outside cell'
-!!$       if (nl3 < 0)   stop 'nl3: projector region outside cell'
-!!$       if (nu1 > n1)   stop 'nu1: projector region outside cell'
-!!$       if (nu2 > n2)   stop 'nu2: projector region outside cell'
-!!$       if (nu3 > n3)   stop 'nu3: projector region outside cell'
-!!$    else if (geocode == 'S') then
-!!$       !correct the extremes if they run outside the box
-!!$       if (nl1 < 0 .or. nu1 > n1) then
-!!$          nl1=0
-!!$          nu1=n1
-!!$       end if
-!!$       if (nl2 < 0)   stop 'nl2: projector region outside cell'
-!!$       if (nu2 > n2)   stop 'nu2: projector region outside cell'
-!!$       if (nl3 < 0 .or. nu3 > n3) then
-!!$          nl3=0
-!!$          nu3=n3
-!!$       end if
-!!$    else if (geocode == 'P') then
-!!$       !correct the extremes if they run outside the box
-!!$       if (nl1 < 0 .or. nu1 > n1) then
-!!$          nl1=0
-!!$          nu1=n1
-!!$       end if
-!!$       if (nl2 < 0 .or. nu2 > n2) then
-!!$          nl2=0
-!!$          nu2=n2
-!!$       end if
-!!$       if (nl3 < 0 .or. nu3 > n3) then
-!!$          nl3=0
-!!$          nu3=n3
-!!$       end if
-!!$    else if (geocode == 'W') then
-!!$      call f_err_throw("Wires bc has to be implemented here", &
-!!$           err_name='BIGDFT_RUNTIME_ERROR')
-!!$    end if
-
   END SUBROUTINE pregion_size
 
-  function locreg_for_atomic_projector(atproj, gmesh, full, logrid) result(plr)
+  function locreg_for_atomic_projector(atproj, gmesh, full, logridc, logridf) result(plr)
     use locregs
     use box
     use compression
@@ -210,14 +110,10 @@ contains
     type(atomic_projectors), intent(in) :: atproj
     type(cell), intent(in) :: gmesh
     logical, intent(in) :: full
-    logical(f_byte), dimension(:,:,:), intent(inout) :: logrid
+    logical(f_byte), dimension(:,:,:), intent(inout) :: logridc, logridf
     type(locreg_descriptors) :: plr
     !local variables
     type(atomic_projector_iter) :: iter
-    integer :: nl1,nu1,nl2,nu2,nl3,nu3
-    integer :: ns1t,ns2t,ns3t,n1t,n2t,n3t
-    integer, dimension(:,:), allocatable :: keygc, keygf
-    integer, dimension(:), allocatable :: keyvc, keyvf
     integer, dimension(2,3) :: nbox, nboxf
     double precision, parameter :: eps_mach=1.d-12
     type(cell) :: fmesh
@@ -226,36 +122,21 @@ contains
 
     call nullify_locreg_descriptors(plr)
     call atomic_projector_iter_new(iter, atproj)
+    call pregion_size(gmesh, atproj%rxyz, atproj%radius, &
+         & real(1, gp), nbox)
+    call pregion_size(gmesh, atproj%rxyz, atproj%fine_radius, &
+         & real(1, gp), nboxf)
     if (iter%nproj > 0) then
        ! coarse grid quantities
-       call pregion_size(gmesh, atproj%rxyz, atproj%radius, &
-            & real(1, gp), ns1t, n1t, ns2t, n2t, ns3t, n3t)
-       call fill_logrid(gmesh, ns1t, n1t, ns2t, n2t, ns3t, n3t, &
-            & 0, 1, 1, (/1/), atproj%rxyz, atproj%radius, real(1, gp), logrid)
-       call num_segkeys(gmesh%ndims(1)-1, gmesh%ndims(2)-1, gmesh%ndims(3)-1, &
-            & ns1t, n1t, ns2t, n2t, ns3t, n3t, logrid, plr%wfd%nseg_c, plr%wfd%nvctr_c)
-       if (full) then
-          keygc = f_malloc((/ 2, plr%wfd%nseg_c /), id = "keygc")
-          keyvc = f_malloc((/ plr%wfd%nseg_c /), id = "keyvc")
-          call segkeys(gmesh%ndims(1)-1, gmesh%ndims(2)-1, gmesh%ndims(3)-1, &
-               & ns1t, n1t, ns2t, n2t, ns3t, n3t, logrid, &
-               & plr%wfd%nseg_c, keygc(1,1), keyvc(1))
-       end if
+       call fill_logrid(gmesh, nbox(1,1), nbox(2,1), nbox(1,2), nbox(2,2), nbox(1,3), nbox(2,3), &
+            & 0, 1, 1, (/1/), atproj%rxyz, atproj%radius, real(1, gp), logridc)
 
        ! fine grid quantities
-       call pregion_size(gmesh, atproj%rxyz, atproj%fine_radius, &
-            & real(1, gp), nl1, nu1, nl2, nu2, nl3, nu3)
-       call fill_logrid(gmesh, nl1, nu1, nl2, nu2, nl3, nu3, &
-            & 0, 1, 1, (/1/), atproj%rxyz, atproj%fine_radius, real(1, gp), logrid)
-       call num_segkeys(gmesh%ndims(1)-1, gmesh%ndims(2)-1, gmesh%ndims(3)-1, &
-            & nl1, nu1, nl2, nu2, nl3, nu3, logrid, plr%wfd%nseg_f, plr%wfd%nvctr_f)
-       if (full .and. plr%wfd%nseg_f > 0) then
-          keygf = f_malloc((/ 2, plr%wfd%nseg_f /), id = "keygf")
-          keyvf = f_malloc((/ plr%wfd%nseg_f /), id = "keyvf")
-          call segkeys(gmesh%ndims(1)-1, gmesh%ndims(2)-1, gmesh%ndims(3)-1, &
-               & nl1, nu1, nl2, nu2, nl3, nu3, logrid, &
-               & plr%wfd%nseg_f, keygf(1,1), keyvf(1))
-       end if
+       call fill_logrid(gmesh, nboxf(1,1), nboxf(2,1), nboxf(1,2), nboxf(2,2), nboxf(1,3), nboxf(2,3), &
+            & 0, 1, 1, (/1/), atproj%rxyz, atproj%fine_radius, real(1, gp), logridf)
+
+       call init_from_sub_grids(plr%wfd, gmesh%ndims(1)-1, gmesh%ndims(2)-1, gmesh%ndims(3)-1, &
+            logridc, nbox, logridf, nboxf, full, .false.)
 
        !to be tested, particularly with respect to the
        !shift of the locreg for the origin of the
@@ -271,12 +152,6 @@ contains
           dom=gmesh%dom
           nbox(1, :) = 0
           nbox(2, :) = gmesh%ndims(:) - 1
-          nboxf(1, 1) = nl1
-          nboxf(1, 2) = nl2
-          nboxf(1, 3) = nl3
-          nboxf(2, 1) = nu1
-          nboxf(2, 2) = nu2
-          nboxf(2, 3) = nu3
        else
           nboxf = box_nbox_from_cutoff(fmesh, atproj%rxyz, atproj%fine_radius + &
                & maxval(gmesh%hgrids) * eps_mach)
@@ -286,29 +161,22 @@ contains
             & nboxf(1,1), nboxf(1,2), nboxf(1,3), nboxf(2,1), nboxf(2,2), nboxf(2,3), &
             & .false., nbox(1,1), nbox(1,2), nbox(1,3), domain_geocode(gmesh%dom))
 
-       !also the fact of allocating pointers with size zero has to be discussed
        !for the moments the bounds are not needed for projectors
        if (full) then
           call box_iter_validate(plr%bit)
-          call allocate_wfd(plr%wfd, global = .false.)
-          call f_memcpy(n = 2 * plr%wfd%nseg_c, src = keygc, dest = plr%wfd%keyglob(1,1))
+
           call transform_keyglob_to_keygloc(gmesh, plr, plr%wfd%nseg_c, &
-               & keygc, plr%wfd%keygloc)
-          call f_free(keygc)
-          call f_memcpy(n = plr%wfd%nseg_c, src = keyvc, dest = plr%wfd%keyvglob(1))
-          call f_memcpy(n = plr%wfd%nseg_c, src = keyvc, dest = plr%wfd%keyvloc(1))
-          call f_free(keyvc)
+               plr%wfd%keyglob, plr%wfd%keygloc)
+          call f_memcpy(n = plr%wfd%nseg_c, src = plr%wfd%keyvglob(1), &
+               dest = plr%wfd%keyvloc(1))
+
           if (plr%wfd%nseg_f > 0) then
-             call f_memcpy(n = 2 * plr%wfd%nseg_f, src = keygf, &
-                  & dest = plr%wfd%keyglob(1, plr%wfd%nseg_c+1))
              call transform_keyglob_to_keygloc(gmesh, plr, plr%wfd%nseg_f, &
-                  & keygf, plr%wfd%keygloc(1, plr%wfd%nseg_c+1))
-             call f_free(keygf)
-             call f_memcpy(n = plr%wfd%nseg_f, src = keyvf, &
-                  & dest = plr%wfd%keyvglob(plr%wfd%nseg_c+1))
-             call f_memcpy(n = plr%wfd%nseg_f, src = keyvf, &
-                  & dest = plr%wfd%keyvloc(plr%wfd%nseg_c+1))
-             call f_free(keyvf)
+                  plr%wfd%keyglob(1, plr%wfd%nseg_c+1), &
+                  plr%wfd%keygloc(1, plr%wfd%nseg_c+1))
+             call f_memcpy(n = plr%wfd%nseg_f, &
+                  src = plr%wfd%keyvglob(plr%wfd%nseg_c+1), &
+                  dest = plr%wfd%keyvloc(plr%wfd%nseg_c+1))
           end if
        end if
     else
@@ -321,14 +189,7 @@ contains
        !! the following is necessary to the creation of preconditioning projectors
        !! coarse grid quantities ( when used preconditioners are applied to all atoms
        !! even H if present )
-       call pregion_size(gmesh, atproj%rxyz, atproj%radius, &
-            & real(1, gp), nl1, nu1, nl2, nu2, nl3, nu3)
-       call bounds_to_plr_limits(.true., 1, plr, nl1, nl2, nl3, nu1, nu2, nu3)
-
-       ! fine grid quantities
-       call pregion_size(gmesh, atproj%rxyz, atproj%fine_radius, &
-            & real(1, gp), nl1, nu1, nl2, nu2, nl3, nu3)
-       call bounds_to_plr_limits(.true., 2, plr, nl1, nl2, nl3, nu1, nu2, nu3)
+       call box_to_plr_limits(plr, nbox, nboxf)
     end if
   end function locreg_for_atomic_projector
 
