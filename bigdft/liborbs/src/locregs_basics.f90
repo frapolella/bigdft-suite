@@ -415,3 +415,137 @@ subroutine comb_grow_all_hybrid(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,nw1,nw2&
   call comb_rot_grow_ib_3(n1,n2,n3,                    nfl3,nfu3,w2,y,gb%ibxxyy_f)
 
 END SUBROUTINE comb_grow_all_hybrid
+
+subroutine get_one_derivative_supportfunction(lr,hgrid,phi,phid)
+   use locregs
+   implicit none
+   
+   ! Calling arguments
+   real(kind=8),intent(in) :: hgrid
+   type(locreg_descriptors),intent(in) :: lr
+   real(kind=8),dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),intent(in) :: phi !< Basis functions
+   real(kind=8),dimension(3*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)),intent(inout) :: phid  !< Derivative basis functions
+
+   ! Local variables
+   integer :: nf
+   integer :: isty_c, istz_c, isty_f, istz_f
+   real(kind=8),dimension(0:3),parameter :: scal=1.d0
+   real(kind=8),dimension(:),allocatable :: w_f1, w_f2, w_f3
+   real(kind=8),dimension(:,:,:),allocatable :: w_c, phix_c, phiy_c, phiz_c
+   real(kind=8),dimension(:,:,:,:),allocatable :: w_f, phix_f, phiy_f, phiz_f
+   character(len=*),parameter :: subname='get_one_derivative_supportfunction'
+
+   call allocateWorkarrays()
+
+   ! Uncompress the wavefunction.
+   call uncompress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+        lr%d%nfl1, lr%d%nfu1, & 
+        lr%d%nfl2, lr%d%nfu2, lr%d%nfl3, lr%d%nfu3,  &
+        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc,  &
+        lr%wfd%nseg_f, lr%wfd%nvctr_f, &
+        lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
+        lr%wfd%keyvloc(lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)),  &
+        scal, phi(1), phi(1+lr%wfd%nvctr_c), w_c, w_f, w_f1, w_f2, w_f3)
+
+
+   call createDerivativeBasis(lr%d%n1, lr%d%n2, lr%d%n3, &
+        lr%d%nfl1, lr%d%nfu1, lr%d%nfl2, lr%d%nfu2, &
+        lr%d%nfl3, lr%d%nfu3,  &
+        hgrid, lr%bounds%kb%ibyz_c, lr%bounds%kb%ibxz_c, lr%bounds%kb%ibxy_c, &
+        lr%bounds%kb%ibyz_f, lr%bounds%kb%ibxz_f, lr%bounds%kb%ibxy_f, &
+        w_c, w_f, w_f1, w_f2, w_f3, phix_c, phix_f, phiy_c, phiy_f, phiz_c, phiz_f)
+
+   ! Compress the x wavefunction.
+   call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+        lr%d%nfl1, lr%d%nfu1, &
+        lr%d%nfl2, lr%d%nfu2, lr%d%nfl3, lr%d%nfu3, &
+        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc, &
+        lr%wfd%nseg_f, lr%wfd%nvctr_f, &
+        lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
+        lr%wfd%keyvloc(lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)),  &
+        scal, phix_c, phix_f, phid(1), phid(1+lr%wfd%nvctr_c))
+
+   ! Compress the y wavefunction.
+   isty_c = 1 + lr%wfd%nvctr_c + 7*lr%wfd%nvctr_f
+   isty_f = 1 + 2*lr%wfd%nvctr_c + 7*lr%wfd%nvctr_f
+   call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+        lr%d%nfl1, lr%d%nfu1, &
+        lr%d%nfl2, lr%d%nfu2, lr%d%nfl3, lr%d%nfu3, &
+        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc, &
+        lr%wfd%nseg_f, lr%wfd%nvctr_f, &
+        lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
+        lr%wfd%keyvloc(lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)),  &
+        scal, phiy_c, phiy_f, phid(isty_c), phid(isty_f))
+
+   ! Compress the z wavefunction.
+   istz_c = 1 + 2*(lr%wfd%nvctr_c + 7*lr%wfd%nvctr_f)
+   istz_f = 1 + 3*lr%wfd%nvctr_c + 2*7*lr%wfd%nvctr_f
+   call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+        lr%d%nfl1, lr%d%nfu1, &
+        lr%d%nfl2, lr%d%nfu2, lr%d%nfl3, lr%d%nfu3, &
+        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc, &
+        lr%wfd%nseg_f, lr%wfd%nvctr_f, &
+        lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
+        lr%wfd%keyvloc(lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)),  &
+        scal, phiz_c, phiz_f, phid(istz_c), phid(istz_f))
+
+   call deallocateWorkarrays()
+
+contains
+
+  subroutine allocateWorkarrays()
+    use dynamic_memory
+    ! THIS IS COPIED FROM allocate_work_arrays. Works only for free boundary.
+    nf=(lr%d%nfu1-lr%d%nfl1+1)*(lr%d%nfu2-lr%d%nfl2+1)* &
+       (lr%d%nfu3-lr%d%nfl3+1)
+
+    ! Allocate work arrays
+    w_c = f_malloc0((/ 0.to.lr%d%n1, 0.to.lr%d%n2, 0.to.lr%d%n3 /),id='w_c')
+
+    w_f = f_malloc0((/ 1.to.7 , lr%d%nfl1.to.lr%d%nfu1 , lr%d%nfl2.to.lr%d%nfu2 , &
+                 lr%d%nfl3 .to. lr%d%nfu3/),id='w_f')
+
+  
+    w_f1 = f_malloc0(nf,id='w_f1')
+    
+    w_f2 = f_malloc0(nf,id='w_f2')
+
+    w_f3 = f_malloc0(nf,id='w_f3')
+  
+  
+    phix_f = f_malloc0((/ 1.to.7, lr%d%nfl1.to.lr%d%nfu1, lr%d%nfl2.to.lr%d%nfu2, &
+                              lr%d%nfl3.to.lr%d%nfu3 /),id='phix_f')
+
+    phix_c = f_malloc0((/ 0.to.lr%d%n1, 0.to.lr%d%n2, 0.to.lr%d%n3 /),id='phix_c')
+    !call to_zero((lr%d%n1+1)*(lr%d%n2+1)*(lr%d%n3+1), phix_c(0,0,0))
+
+    phiy_f = f_malloc0((/ 1.to.7, lr%d%nfl1.to.lr%d%nfu1, lr%d%nfl2.to.lr%d%nfu2, &
+                              lr%d%nfl3.to.lr%d%nfu3 /),id='phiy_f')
+
+    phiy_c = f_malloc0((/ 0.to.lr%d%n1, 0.to.lr%d%n2, 0.to.lr%d%n3 /),id='phiy_c')
+
+    phiz_f = f_malloc0((/ 1.to.7, lr%d%nfl1.to.lr%d%nfu1, lr%d%nfl2.to.lr%d%nfu2, &
+                              lr%d%nfl3.to.lr%d%nfu3 /),id='phiz_f')
+
+    phiz_c = f_malloc0((/ 0.to.lr%d%n1, 0.to.lr%d%n2, 0.to.lr%d%n3 /),id='phiz_c')
+  
+  end subroutine allocateWorkarrays
+
+
+  subroutine deallocateWorkarrays
+    use dynamic_memory
+    call f_free(w_c)
+    call f_free(w_f)
+    call f_free(w_f1)
+    call f_free(w_f2)
+    call f_free(w_f3)
+    call f_free(phix_f)
+    call f_free(phix_c)
+    call f_free(phiy_f)
+    call f_free(phiy_c)
+    call f_free(phiz_f)
+    call f_free(phiz_c)
+
+  end subroutine deallocateWorkarrays
+
+end subroutine get_one_derivative_supportfunction
