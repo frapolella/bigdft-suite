@@ -357,6 +357,91 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
 END SUBROUTINE psi_to_tpsi
 
 
+subroutine psi_to_tpsi_dir(hgrids,lr,psi,w,hpsi_x, hpsi_y, hpsi_z)
+  use liborbs_precisions
+  use locregs, only: locreg_descriptors
+  use locreg_operations, only: workarr_locham
+  use f_utils, only: f_zero
+  implicit none
+  real(gp), dimension(3), intent(in) :: hgrids
+  type(locreg_descriptors), intent(in) :: lr
+  type(workarr_locham), intent(inout) :: w
+  real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i), intent(in) :: psi
+  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(out) :: hpsi_x, hpsi_y, hpsi_z
+
+  integer :: iidim, idir
+  real(gp) :: ekino
+  real(wp), dimension(0:3) :: scal
+
+  !!call daub_to_isf_locham(orbs%nspinor, lzd%llr(ilr), wrk_lh, psi(ist), psir)
+  scal = 1._wp
+  call uncompress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+       lr%d%nfl1, lr%d%nfu1, &
+       lr%d%nfl2, lr%d%nfu2, &
+       lr%d%nfl3, lr%d%nfu3, &
+       lr%wfd%nseg_c, lr%wfd%nvctr_c, &
+       lr%wfd%keygloc(1,1), lr%wfd%keyvloc(1), &
+       lr%wfd%nseg_f, lr%wfd%nvctr_f, &
+       lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1, lr%wfd%nseg_f)), &
+       lr%wfd%keyvloc(lr%wfd%nseg_c+min(1, lr%wfd%nseg_f)), &
+       scal, psi(1), psi(lr%wfd%nvctr_c + min(1, lr%wfd%nvctr_f)), &
+       w%x_c(1,1), w%x_f(1,1), w%x_f1(1,1), w%x_f2(1,1), w%x_f3(1,1))
+
+  do idir=1,3
+     iidim = 10**(3-idir)
+     call f_zero(w%y_c)
+     call f_zero(w%y_f)
+     !!call convolut_kinetic_per_T_1D(2*lr%d%n1+1, 2*lr%d%n2+1, 2*lr%d%n3+1, &
+     !!     hgridh(idir), idir, w%x_c(1,1), w%y_c(1,1))
+     call ConvolkineticT(lr%d%n1, lr%d%n2, lr%d%n3, &
+          lr%d%nfl1, lr%d%nfu1, &
+          lr%d%nfl2, lr%d%nfu2, &
+          lr%d%nfl3, lr%d%nfu3, &
+          hgrids(1), hgrids(2), hgrids(3), &
+          lr%bounds%kb%ibyz_c, lr%bounds%kb%ibxz_c, lr%bounds%kb%ibxy_c, &
+          lr%bounds%kb%ibyz_f, lr%bounds%kb%ibxz_f, lr%bounds%kb%ibxy_f, &
+          w%x_c(1,1), w%x_f(1,1), &
+          w%y_c(1,1), w%y_f(1,1), ekino, &
+          w%x_f1(1,1), w%x_f2(1,1), w%x_f3(1,1),iidim)
+     ! This is ugly at the moment, but data are not packed properly in force_linear where it's used.
+     select case (idir)
+        case (1)
+           call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+                lr%d%nfl1, lr%d%nfu1, &
+                lr%d%nfl2, lr%d%nfu2, &
+                lr%d%nfl3, lr%d%nfu3, &
+                lr%wfd%nseg_c, lr%wfd%nvctr_c, &
+                lr%wfd%keygloc(1,1), lr%wfd%keyvloc(1), &
+                lr%wfd%nseg_f, lr%wfd%nvctr_f, &
+                lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1, lr%wfd%nseg_f)), &
+                lr%wfd%keyvloc(lr%wfd%nseg_c+min(1, lr%wfd%nseg_f)), &
+                scal, w%y_c(1,1), w%y_f(1,1), hpsi_x(1), hpsi_x(lr%wfd%nvctr_c+min(1, lr%wfd%nvctr_f)))
+        case (2)
+           call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+                lr%d%nfl1, lr%d%nfu1, &
+                lr%d%nfl2, lr%d%nfu2, &
+                lr%d%nfl3, lr%d%nfu3, &
+                lr%wfd%nseg_c, lr%wfd%nvctr_c, &
+                lr%wfd%keygloc(1,1), lr%wfd%keyvloc(1), &
+                lr%wfd%nseg_f, lr%wfd%nvctr_f, &
+                lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1, lr%wfd%nseg_f)), &
+                lr%wfd%keyvloc(lr%wfd%nseg_c+min(1, lr%wfd%nseg_f)), &
+                scal, w%y_c(1,1), w%y_f(1,1), hpsi_y(1), hpsi_y(lr%wfd%nvctr_c+min(1, lr%wfd%nvctr_f)))
+        case (3)
+           call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+                lr%d%nfl1, lr%d%nfu1, &
+                lr%d%nfl2, lr%d%nfu2, &
+                lr%d%nfl3, lr%d%nfu3, &
+                lr%wfd%nseg_c, lr%wfd%nvctr_c, &
+                lr%wfd%keygloc(1,1), lr%wfd%keyvloc(1), &
+                lr%wfd%nseg_f, lr%wfd%nvctr_f, &
+                lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1, lr%wfd%nseg_f)), &
+                lr%wfd%keyvloc(lr%wfd%nseg_c+min(1, lr%wfd%nseg_f)), &
+                scal, w%y_c(1,1), w%y_f(1,1), hpsi_z(1), hpsi_z(lr%wfd%nvctr_c+min(1, lr%wfd%nvctr_f)))
+     end select
+  end do
+end subroutine psi_to_tpsi_dir
+
 !> In 3d,            
 !! Applies the magic filter transposed, then analysis wavelet transformation.
 !! The size of the data is forced to shrink

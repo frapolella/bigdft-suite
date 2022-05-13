@@ -1216,7 +1216,7 @@ module forces_linear
       !local variables
       real(gp) :: ekin_sum,epot_sum
       character(len=*), parameter :: subname='local_hamiltonian_stress'
-      integer :: iorb, npot, i_f, iseg_f, iiorb, ilr, ist, idir, iidim, ispin
+      integer :: iorb, npot, iiorb, ilr, ist, idir, iidim, ispin
       !real(wp) :: kinstr(6)
       real(gp) :: ekin,kx,ky,kz,etest, tt, ekino
       type(workarr_locham) :: w
@@ -1234,11 +1234,7 @@ module forces_linear
       hgridh(2)=hy*.5_gp
       hgridh(3)=hz*.5_gp
     
-      hpsit_c = f_malloc((/collcom%ndimind_c,3/),id='hpsit_c')
-      hpsit_f = f_malloc((/7*collcom%ndimind_f,3/),id='hpsit_f')
       hpsi = f_malloc((/npsidim,3/),id='hpsi')
-      psit_c = f_malloc(collcom%ndimind_c,id='psit_c')
-      psit_f = f_malloc(7*collcom%ndimind_f,id='psit_f')
     
       call initialize_work_arrays_locham(lzd%nlr, lzd%llr, orbs%nspinor, .true., w)
       ist = 1
@@ -1246,59 +1242,22 @@ module forces_linear
          iiorb = orbs%isorb + iorb
          ilr = orbs%inwhichlocreg(iiorb)
     
-         i_f=min(1,lzd%llr(ilr)%wfd%nvctr_f)
-         iseg_f=min(1,lzd%llr(ilr)%wfd%nseg_f)
-    
-    
          !!psir = f_malloc0((/lzd%llr(ilr)%d%n1i*lzd%llr(ilr)%d%n2i*lzd%llr(ilr)%d%n3i,orbs%nspinor/),id='psir')
          call initialize_work_arrays_locham(Lzd%Llr(ilr), orbs%nspinor, .false., w)
-    
-         !!call daub_to_isf_locham(orbs%nspinor, lzd%llr(ilr), wrk_lh, psi(ist), psir)
-         call uncompress_forstandard(lzd%llr(ilr)%d%n1, lzd%llr(ilr)%d%n2, lzd%llr(ilr)%d%n3, &
-              lzd%llr(ilr)%d%nfl1, lzd%llr(ilr)%d%nfu1, &
-              lzd%llr(ilr)%d%nfl2, lzd%llr(ilr)%d%nfu2, &
-              lzd%llr(ilr)%d%nfl3, lzd%llr(ilr)%d%nfu3, &
-              lzd%llr(ilr)%wfd%nseg_c, lzd%llr(ilr)%wfd%nvctr_c, &
-              lzd%llr(ilr)%wfd%keygloc(1,1), lzd%llr(ilr)%wfd%keyvloc(1), &
-              lzd%llr(ilr)%wfd%nseg_f, lzd%llr(ilr)%wfd%nvctr_f, &
-              lzd%llr(ilr)%wfd%keygloc(1,lzd%llr(ilr)%wfd%nseg_c+iseg_f), &
-              lzd%llr(ilr)%wfd%keyvloc(lzd%llr(ilr)%wfd%nseg_c+iseg_f), &
-              scal, psi(ist), psi(ist+lzd%llr(ilr)%wfd%nvctr_c+i_f-1), &
-              w%x_c(1,1), w%x_f(1,1), w%x_f1(1,1), w%x_f2(1,1), w%x_f3(1,1))
-    
-         do idir=1,3
-            iidim = 10**(3-idir)
-            call f_zero(w%y_c)
-            call f_zero(w%y_f)
-            !!call convolut_kinetic_per_T_1D(2*lzd%llr(ilr)%d%n1+1, 2*lzd%llr(ilr)%d%n2+1, 2*lzd%llr(ilr)%d%n3+1, &
-            !!     hgridh(idir), idir, w%x_c(1,1), w%y_c(1,1))
-            call ConvolkineticT(lzd%llr(ilr)%d%n1, lzd%llr(ilr)%d%n2, lzd%llr(ilr)%d%n3, &
-                 lzd%llr(ilr)%d%nfl1, lzd%llr(ilr)%d%nfu1, &
-                 lzd%llr(ilr)%d%nfl2, lzd%llr(ilr)%d%nfu2, &
-                 lzd%llr(ilr)%d%nfl3, lzd%llr(ilr)%d%nfu3, &
-                 hx, hy, hz, &      !here the grid spacings are supposed to be equal.  SM: not any more
-                 lzd%llr(ilr)%bounds%kb%ibyz_c, lzd%llr(ilr)%bounds%kb%ibxz_c, lzd%llr(ilr)%bounds%kb%ibxy_c, &
-                 lzd%llr(ilr)%bounds%kb%ibyz_f, lzd%llr(ilr)%bounds%kb%ibxz_f, lzd%llr(ilr)%bounds%kb%ibxy_f, &
-                 w%x_c(1,1), w%x_f(1,1), &
-                 w%y_c(1,1), w%y_f(1,1), ekino, &
-                 w%x_f1(1,1), w%x_f2(1,1), w%x_f3(1,1),iidim)
-            call compress_forstandard(lzd%llr(ilr)%d%n1, lzd%llr(ilr)%d%n2, lzd%llr(ilr)%d%n3, &
-                 lzd%llr(ilr)%d%nfl1, lzd%llr(ilr)%d%nfu1, &
-                 lzd%llr(ilr)%d%nfl2, lzd%llr(ilr)%d%nfu2, &
-                 lzd%llr(ilr)%d%nfl3, lzd%llr(ilr)%d%nfu3, &
-                 lzd%llr(ilr)%wfd%nseg_c, lzd%llr(ilr)%wfd%nvctr_c, &
-                 lzd%llr(ilr)%wfd%keygloc(1,1), lzd%llr(ilr)%wfd%keyvloc(1), &
-                 lzd%llr(ilr)%wfd%nseg_f, lzd%llr(ilr)%wfd%nvctr_f, &
-                 lzd%llr(ilr)%wfd%keygloc(1,lzd%llr(ilr)%wfd%nseg_c+iseg_f), &
-                 lzd%llr(ilr)%wfd%keyvloc(lzd%llr(ilr)%wfd%nseg_c+iseg_f), &
-                 scal, w%y_c(1,1), w%y_f(1,1), hpsi(ist,idir), hpsi(ist+lzd%llr(ilr)%wfd%nvctr_c+i_f-1,idir))
-         end do
-    
+
+         call psi_to_tpsi_dir((/ hx, hy, hz /), lzd%llr(ilr), psi(ist), w, &
+              hpsi(ist, 1), hpsi(ist, 2), hpsi(ist, 3))
+              
          ist = ist + lzd%llr(ilr)%wfd%nvctr_c + 7*lzd%llr(ilr)%wfd%nvctr_f
       end do
+      call deallocate_work_arrays_locham(w)
     
+      psit_c = f_malloc(collcom%ndimind_c,id='psit_c')
+      psit_f = f_malloc(7*collcom%ndimind_f,id='psit_f')
       call transpose_localized(iproc, nproc, npsidim, orbs, collcom, TRANSPOSE_FULL, &
            psi, psit_c, psit_f, lzd)
+      hpsit_c = f_malloc((/collcom%ndimind_c,3/),id='hpsit_c')
+      hpsit_f = f_malloc((/7*collcom%ndimind_f,3/),id='hpsit_f')
       do idir=1,3
          call transpose_localized(iproc, nproc, npsidim, orbs, collcom, TRANSPOSE_FULL, &
               hpsi(1,idir), hpsit_c, hpsit_f, lzd)
@@ -1313,7 +1272,6 @@ module forces_linear
          tens(idir) = tens(idir)/real(nproc,kind=8) !divide by nproc since an allreduce will follow
       end do
     
-      call deallocate_work_arrays_locham(w)
       call f_free(hpsit_c)
       call f_free(hpsit_f)
       call f_free(psit_c)
