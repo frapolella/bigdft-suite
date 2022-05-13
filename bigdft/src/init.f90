@@ -123,7 +123,7 @@ subroutine wfd_from_grids(logrid_c, logrid_f, calculate_bounds, Glr)
    nfu2=Glr%d%nfu2
    nfu3=Glr%d%nfu3
 
-   call init_from_grids(Glr%wfd, n1, n2, n3, logrid_c, logrid_f, global = .true.)
+   call init_from_full_grids(Glr%wfd, n1, n2, n3, logrid_c, logrid_f)
    if (Glr%wfd%nseg_c == 0) then
       ! Check if the number of seg_c (Glr%wfd%nseg_c) > 0
       !call yaml_warning('There is no coarse grid points (nseg_c=0)!')

@@ -155,7 +155,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   call fill_logrid(mesh,0,nb1,0,nb2,0,nb3,0,at%astruct%nat,at%astruct%ntypes,at%astruct%iatype,txyz, & 
        at%radii_cf(1,2),frmult,logrid_f)
 
-  call init_from_grids(lr%wfd, nb1, nb2, nb3, logrid_c, logrid_f, global = .true.)
+  call init_from_full_grids(lr%wfd, nb1, nb2, nb3, logrid_c, logrid_f)
   
   if (iproc == 0) then
      call yaml_mapping_open('Coarse resolution grid',flow=.true.)
