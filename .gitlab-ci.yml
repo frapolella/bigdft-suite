@@ -13,7 +13,7 @@ stages:
 Basic:
   image:
     name: ubuntu:latest
-    entrypoint: [ '/bin/bash', '-c' ]
+    entrypoint: [ '/bin/sh', '-c' ]
   stage: build
   script:
     - export DEBIAN_FRONTEND=noninteractive
