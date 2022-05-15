@@ -783,7 +783,7 @@ def optimize_kernel(inp, method='DIAG', dynamic_convergence=True, nit=5,
     if not dynamic_convergence:
         __set__(inp, 'perf', 'adjust_kernel_iterations', False)
         __set__(inp, 'perf', 'adjust_kernel_threshold', False)
-        __set__(inp, 'lin_kernel', 'delta_prnm', -1)
+        __set__(inp, 'lin_kernel', 'delta_pnrm', -1)
     __set__(inp, 'lin_kernel', 'nit', nit)
     __set__(inp, 'lin_kernel', 'rpnrm_cv', rpnrm)
     __set__(inp, 'lin_kernel', 'linear_method', method)
@@ -801,7 +801,7 @@ def optimize_coefficients(inp, nit=1, gnrm=1.e-5):
     __set__(inp, 'lin_kernel', 'nstep', nit)
 
 
-def optimize_support_functions(inp, nit=1, gnrm=1.e-6, diis_history=0):
+def optimize_support_functions(inp, nit=1, gnrm=1.e-2, diis_history=0):
     """Methods for scf of the Support functions.
 
     Args:
