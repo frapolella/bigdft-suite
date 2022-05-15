@@ -516,17 +516,21 @@ class RemoteDataset(Dataset):
         """Retrieve the information of which resultfiles are available."""
         results = {}
         files_list = {'local': {}, 'remote': {}}
+        self._logger.debug('getting dataset run status')
         for irun, calc in enumerate(self.calculators):
             if irun in self.selection or True:
                 locdir = self._get_local_run_info(irun, 'local_dir')
                 remdir = self._get_local_run_info(irun, 'remote_dir')
                 dirs = {'local': locdir, 'remote': remdir}
                 if not hasattr(calc['calc'], 'resultfiles'):
+                    self._logger.debug('calc does not have resultfiles attr')
                     calc['calc'].setup(src=locdir, dest=remdir)
                     calc['calc'].directories_created(True)
                     calc['calc'].files_sent(True)
                 # get the file list if not known already
+                self._logger.debug('getting file list')
                 for place, dd in dirs.items():
+                    self._logger.debug(f'place: {place}, dd: {dd}')
                     if dd is None:
                         continue
                     if dd not in files_list[place]:
@@ -536,15 +540,16 @@ class RemoteDataset(Dataset):
                     resultfiles = calc['calc'].resultfiles
                     # print (irun,dd,calc['calc'].resultfile)
                     self._logger.info(f'files list for {place} in dir {dd}')
-                    self._logger.info(f'{files_list[place][dd]}')
-                    self._logger.info(f'resultfiles: {resultfiles}')
+                    self._logger.info(format_iterable(files_list[place][dd]))
+                    self._logger.info('resultfiles: '
+                                      f'{format_iterable(resultfiles)}')
                     results.setdefault(irun, {}).setdefault(
                         place, (dd, set(
                             [f for f in resultfiles
                              if place == 'remote' or f in files_list[place][dd]
                              ])))
 
-        self._logger.info(f'list of resultfiles: {results}')
+        self._logger.info(f'list of resultfiles: {format_iterable(results)}')
         # organize the pool of transfers which may be required
         transfers = {}
         to_transfer = []
@@ -567,10 +572,25 @@ class RemoteDataset(Dataset):
             self.to_transfer = set(to_transfer)
 
         # detect the presence of the result in the local directory
-        ready = {irun: self.calculators[irun]['calc'].resultfile in
-                 results[irun].get('remote', (None, None))[1]
-                 for irun in results}
-        self._logger.info(f'transfers to be issued: {self.transfers}')
+        # ready = {irun: self.calculators[irun]['calc'].resultfile in
+        #          results[irun].get('remote', (None, None))[1]
+        #          for irun in results}
+
+        ready = {}
+        for irun in results:
+            rfile = self.calculators[irun]['calc'].resultfile
+            self._logger.debug(f'checking resultfile for run {irun}: {rfile}')
+
+            remotefld = results[irun].get('remote')[0]
+            self._logger.debug(f'looking in folder {remotefld}')
+            remotefiles = files_list['remote'][remotefld]
+
+            self._logger.debug(remotefiles)
+
+            ready[irun] = rfile in remotefiles
+
+        self._logger.info('transfers to be issued: '
+                          f'{format_iterable(self.transfers)}')
         return ready
 
     def _issue_data_transfer(self):
@@ -593,23 +613,84 @@ class RemoteDataset(Dataset):
                 an error. -1 to disable (Default)
 
         Returns:
-            bool: True if all runs have completed
+            dict: {irun: finished}
         """
-        self._logger.info('checking for finished runs')
+        logstr = ['### New call: Checking for finished dataset:',
+                  f'anyfile: {anyfile},',
+                  f'timeout: {timeout}']
+        self._logger.debug(' '.join(logstr))
         previous_verbosity = self.url.verbose
 
         if verbose != previous_verbosity:
             self.url.verbose = verbose
+
+        if timeout >= 0:
+            self._is_finished_timeout = timeout
+
         fin = self._get_dataset_run_status(retrieve_nonetheless=anyfile)
-        # for irun, calc in enumerate(self.calculators):
-        #     if irun in self.selection:
-        #         fin = fin and \
-        #               calc['calc'].is_finished(
-        #                   anyfile=anyfile,
-        #                   verbose=verbose,
-        #                   timeout=timeout)
+        self._logger.info(f'fin: {fin}')
         self.url.verbose = previous_verbosity
+        return self._is_finished_finalise(fin)
+
+    def _is_finished_finalise(self, fin):
+        """
+        called by is_finished before a return to ensure that the `timeout`
+        argument is respected
+        """
+        # set up or retrieve the timeout limit
+        if hasattr(self, '_is_finished_timeout'):
+            lim = self._is_finished_timeout
+            self._logger.debug(f'_is_finished_timeout is set to {lim}')
+        else:
+            self._logger.debug('creating new timeout attribute with val -1')
+            lim = -1
+
+        # set up or increment the calls counter
+        if not hasattr(self, '_is_finished_calls'):
+            self._logger.debug('creating new calls attribute with val 1')
+            self._is_finished_calls = 1
+        else:
+            self._is_finished_calls += 1
+            self._logger.debug('_is_finished_calls is now '
+                               f'{self._is_finished_calls}')
+
+        # raise an error if needed
+        if lim >= 0:
+            if self._is_finished_calls >= lim:
+                self._logger.warning('is_finished timed out with calls '
+                                     f'{self._is_finished_calls}')
+                raise ValueError('is_finished timed out')
+
+        # reset if we're exiting
+        if all(fin.values()):
+            # disable timeout after a successful run
+            self._is_finished_timeout = -1
+            self._is_finished_calls = 0
+
         return fin
+
+    def all_finished(self, anyfile=True, verbose=False, timeout=-1):
+        """
+        Returns all() of is_finished methods of each runner present
+
+        Args:
+            anyfile (bool):
+                Checks for file recency if False
+            verbose (bool):
+                Will not print checking status if False
+            timeout (int):
+                Number of times each is_finished call can fail before raising
+                an error. -1 to disable (Default)
+
+        Returns:
+            bool: True if all runs have finished
+        """
+        self._logger.debug('checking if all runs have finished')
+
+        fin = self.is_finished(anyfile, verbose, timeout)
+        all_fin = all(fin.values())
+        self._logger.debug(f'{format_iterable(fin)}\n => all: {all_fin}')
+        return all_fin
 
     def fetch_results(self, id=None):
         """Retrieve some attribute from some of the results.
