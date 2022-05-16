@@ -768,7 +768,6 @@ subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
        & atomic_projector_iter_new, atomic_projector_iter_next
   use psp_projectors, only: pregion_size
   use public_enums, only: PSPCODE_GTH, PSPCODE_HGH, PSPCODE_HGH_K, PSPCODE_HGH_K_NLCC
-  use sparsematrix_init, only: distribute_on_tasks
   use locregs, only: init_lr
   use at_domain, only: domain_geocode,domain,change_domain_BC
   use module_bigdft_arrays

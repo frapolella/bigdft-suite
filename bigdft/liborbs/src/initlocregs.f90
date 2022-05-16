@@ -363,7 +363,7 @@ subroutine segkeys_Sphere(perx, pery, perz, n1, n2, n3, nl1glob, nl2glob, nl3glo
      nsegglob, keygglob, nvctr_loc, keyg_loc, keyg_glob, keyv_loc, keyv_glob, keygloc)
   use dynamic_memory
   use dictionaries
-  use sparsematrix_init, only: distribute_on_threads
+  use wrapper_MPI
   implicit none
   logical,intent(in) :: perx, pery, perz
   integer,intent(in) :: n1, n2, n3, nl1glob, nl2glob, nl3glob, nl1, nu1, nl2, nu2, nl3, nu3, nseg, nsegglob, nvctr_loc
@@ -1632,7 +1632,6 @@ subroutine fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,  &
      &   ntypes,iatype,rxyz,radii,rmult,logrid,mpi_env)
   use liborbs_precisions
   use dynamic_memory
-  use sparsematrix_init, only: distribute_on_tasks
   use box
   use at_domain, only: domain_geocode
   use yaml_strings

@@ -182,7 +182,6 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
        & PSPCODE_HGH_K_NLCC, PSPCODE_PSPIO
   use ao_inguess, only: lmax_ao
   use locreg_operations, only: set_wfd_to_wfd
-  use sparsematrix_init,only: distribute_on_tasks
   use locregs
   use f_ternary
   use pspiof_m, only: pspiof_pspdata_get_projector, pspiof_pspdata_get_n_projectors
