@@ -995,6 +995,8 @@ module foe_common
                          &' /= smat%ntaskgroup='//trim(yaml_toa(smat%ntaskgroup)))
                 end if
                 windows => windowsx
+             else
+                nullify(windows)
             end if
             if (.not.present(matrix_localx)) then
                 call f_err_throw('matrix_localx not present')
