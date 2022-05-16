@@ -13,8 +13,10 @@ subroutine preconditionall(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero)
   use module_precisions
   use module_types
   use locregs
+  use locreg_operations, only: confpot_data, workarrays_quartic_convolutions,workarr_precond
   use at_domain, only: domain_geocode
   use wrapper_linalg
+  use module_bigdft_mpi
   implicit none
   integer, intent(in) :: ncong
   real(gp), intent(in) :: hx,hy,hz
@@ -23,6 +25,9 @@ subroutine preconditionall(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero)
   real(dp), intent(out) :: gnrm,gnrm_zero
   real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor,orbs%norbp), intent(inout) :: hpsi
   !local variables
+  type(confpot_data) :: confdata
+  type(workarrays_quartic_convolutions) :: lin_prec_conv_work
+  type(workarr_precond) :: lin_prec_work
   integer :: iorb,inds,ncplx,ikpt,jorb
   real(wp) :: cprecr,scpr,evalmax,eval_zero
   real(gp) :: kx,ky,kz
@@ -35,7 +40,8 @@ subroutine preconditionall(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero)
   !norm of gradient of unoccupied orbitals
   gnrm_zero=0.0_dp
 
-
+  confdata%potorder = 0
+  confdata%prefac = 0._gp
   !commented out, never used
 !   evalmax=orbs%eval(orbs%isorb+1)
 !   do iorb=1,orbs%norbp
@@ -77,8 +83,11 @@ subroutine preconditionall(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero)
 
      do inds=1,orbs%nspinor,ncplx
 
-        !the nrm2 function can be replaced here by ddot
-        scpr=nrm2(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),hpsi(1,inds,iorb),1)
+        call precondition_ket(bigdft_mpi%iproc, bigdft_mpi%nproc, ncong, &
+             confdata, ncplx, (/ hx, hy, hz /), (/ kx,ky,kz /), lr, &
+             orbs%eval(orbs%isorb+iorb), eval_zero, hpsi(1,inds,iorb), scpr, &
+             lin_prec_conv_work, lin_prec_work)
+
         if (orbs%occup(orbs%isorb+iorb) == 0.0_gp) then
            gnrm_zero=gnrm_zero+orbs%kwgts(orbs%iokpt(iorb))*scpr**2
         else
@@ -87,25 +96,6 @@ subroutine preconditionall(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero)
         end if
         !write(*,*) 'preconditionall: verbosity ',verbose
 !           write(*,*)'iorb,gnrm',orbs%isorb+iorb,scpr**2
-
-       if (scpr /= 0.0_wp) then
-
-!!$          call cprecr_from_eval(lr%geocode,eval_zero,orbs%eval(orbs%isorb+iorb),cprecr)          
-          call cprecr_from_eval(lr%mesh_coarse,eval_zero,orbs%eval(orbs%isorb+iorb),cprecr)          
-           !cases with no CG iterations, diagonal preconditioning
-           !for Free BC it is incorporated in the standard procedure
-           if (ncong == 0 .and. domain_geocode(lr%mesh_coarse%dom) /= 'F') then
-              call precondition_diag(lr, hx, hy, hz, cprecr, hpsi(1, inds, iorb))
-
-           else !normal preconditioner
-              
-              call precondition_residue(lr,ncplx,ncong,cprecr,&
-                   hx,hy,hz,kx,ky,kz,hpsi(1,inds,iorb))
-
-           end if
-
-        end if
-
 !     print *,iorb,inds,dot(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f, hpsi(1,inds,iorb),1,hpsi(1,inds,iorb),1)
 !     print *,iorb,inds+1,dot(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f, hpsi(1,inds+1,iorb),1,hpsi(1,inds+1,iorb),1)
      end do
@@ -288,20 +278,6 @@ subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,con
      gnrm_orb=0.0_wp
      do inds=1,orbs%nspinor,ncplx
 
-        !the nrm2 function can be replaced here by ddot
-        scpr=nrm2(ncplx*(Lzd%Llr(ilr)%wfd%nvctr_c+7*Lzd%Llr(ilr)%wfd%nvctr_f),hpsi(1+ist),1)
-        if (orbs%occup(orbs%isorb+iorb) == 0.0_gp) then
-           gnrm_zero=gnrm_zero+orbs%kwgts(orbs%iokpt(iorb))*scpr**2
-        else
-           !write(*,*)'iorb,gnrm',orbs%isorb+iorb,scpr**2,ilr
-           gnrm=gnrm+orbs%kwgts(orbs%iokpt(iorb))*scpr**2
-        end if
-        if (get_verbose_level() >= 3) then
-           gnrm_orb=gnrm_orb+scpr
-           if (inds+ncplx-1==orbs%nspinor) gnrmp(iorb)=gnrm_orb
-           !write(*,*) 'iorb,gnrm,ilr',orbs%isorb+iorb,scpr,ilr,gnrm_orb,iproc
-        end if
-
 !!$        print *,'plotting gradient iorb,initial',iorb,&
 !!$             nrm2(Lzd%Llr(ilr)%wfd%nvctr_c+7*Lzd%Llr(ilr)%wfd%nvctr_f,hpsi(1+ist),1)
 !!$        atoms_fake=atoms_null()
@@ -334,52 +310,31 @@ subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,con
 !!$           
 !!$        end if
 
-        
-       if (scpr /= 0.0_wp) then
-!!$          call cprecr_from_eval(Lzd%Llr(ilr)%geocode,eval_zero,orbs%eval(orbs%isorb+iorb),cprecr)
-          call cprecr_from_eval(Lzd%Llr(ilr)%mesh_coarse,eval_zero,orbs%eval(orbs%isorb+iorb),cprecr)
-           !cases with no CG iterations, diagonal preconditioning
-           !for Free BC it is incorporated in the standard procedure
-           if (ncong == 0 .and. domain_geocode(Lzd%Llr(ilr)%mesh_coarse%dom) /= 'F') then
-              call precondition_diag(Lzd%Llr(ilr), hx, hy, hz, cprecr, hpsi(1+ist))
-
-           else !normal preconditioner
-              !case active only in the linear scaling case
-              if(confdatarr(iorb)%prefac > 0.0_gp .or. confdatarr(iorb)%potorder > 0)then
-                 !   call yaml_map('Localizing preconditioner factor',confdatarr(iorb)%prefac)
-                 !!write(1000+orbs%isorb+iorb,'(a,2i4,3x,2i8)') 'id, ilr, centerx, startx', orbs%isorb+iorb, ilr, nint(Lzd%Llr(ilr)%locregCenter(1)/hx), lzd%llr(ilr)%ns1
-                 !!write(1000+orbs%isorb+iorb,'(a,2i4,3x,2i8)') 'id, ilr, centery, starty', orbs%isorb+iorb, ilr, nint(Lzd%Llr(ilr)%locregCenter(2)/hy), lzd%llr(ilr)%ns2
-                 !!write(1000+orbs%isorb+iorb,'(a,2i4,3x,2i8)') 'id, ilr, centerz, startz', orbs%isorb+iorb, ilr, nint(Lzd%Llr(ilr)%locregCenter(3)/hz), lzd%llr(ilr)%ns3
-
-                 if (.not.present(linear_precond_convol_workarrays)) then
-                     call f_err_throw("linear_precond_convol_workarrays must be present when calling the linear preconditioner", &
-                                      err_name='BIGDFT_RUNTIME_ERROR')
-                 end if
-                 if (.not.present(linear_precond_workarrays)) then
-                     call f_err_throw("linear_precond_workarrays must be present when calling the linear preconditioner", &
-                                      err_name='BIGDFT_RUNTIME_ERROR')
-                 end if
-                 ! When preconditioning the support functions, take as eigenvalue -0.5, as the Kohn-Sham
-                 ! eigenvalues do not really have a meaning for the support functions
-!!$                 call cprecr_from_eval(Lzd%Llr(ilr)%geocode,eval_zero,-0.5d0,cprecr)
-                 call cprecr_from_eval(Lzd%Llr(ilr)%mesh_coarse,eval_zero,-0.5d0,cprecr)
-                 call solvePrecondEquation(iproc,nproc,Lzd%Llr(ilr),ncplx,ncong,&
-                      cprecr,&
-                      hx,hy,hz,kx,ky,kz,hpsi(1+ist),&
-                      Lzd%Llr(ilr)%locregCenter,&
-                      confdatarr(iorb)%prefac,&
-                      confdatarr(iorb)%potorder,&
-                      linear_precond_convol_workarrays(iorb),linear_precond_workarrays(iorb))
-
-!                 call solvePrecondEquation(Lzd%Llr(ilr),ncplx,ncong,cprecr,&
-!                   hx,hy,hz,kx,ky,kz,hpsi(1+ist), rxyz(1,ilr),&                         !here should change rxyz to be center of Locreg
-!                   potentialPrefac(ilr), confPotOrder, 1)                         ! should depend on locreg not atom type? 'it' is commented in lower routines, so put 1
-              else
-                 call precondition_residue(Lzd%Llr(ilr),ncplx,ncong,cprecr,&
-                      hx,hy,hz,kx,ky,kz,hpsi(1+ist))
-              end if
+        if(confdatarr(iorb)%prefac > 0.0_gp .or. confdatarr(iorb)%potorder > 0)then
+           if (.not.present(linear_precond_convol_workarrays)) then
+              call f_err_throw("linear_precond_convol_workarrays must be present when calling the linear preconditioner", &
+                   err_name='BIGDFT_RUNTIME_ERROR')
            end if
-
+           if (.not.present(linear_precond_workarrays)) then
+              call f_err_throw("linear_precond_workarrays must be present when calling the linear preconditioner", &
+                   err_name='BIGDFT_RUNTIME_ERROR')
+           end if
+        end if
+        call precondition_ket(iproc, nproc, ncong, confdatarr(iorb), ncplx, &
+             (/ hx, hy, hz /), (/ kx,ky,kz /), Lzd%Llr(ilr), &
+             orbs%eval(orbs%isorb+iorb), eval_zero, hpsi(1+ist), scpr, &
+             linear_precond_convol_workarrays(iorb), linear_precond_workarrays(iorb))
+        
+        if (orbs%occup(orbs%isorb+iorb) == 0.0_gp) then
+           gnrm_zero=gnrm_zero+orbs%kwgts(orbs%iokpt(iorb))*scpr**2
+        else
+           !write(*,*)'iorb,gnrm',orbs%isorb+iorb,scpr**2,ilr
+           gnrm=gnrm+orbs%kwgts(orbs%iokpt(iorb))*scpr**2
+        end if
+        if (get_verbose_level() >= 3) then
+           gnrm_orb=gnrm_orb+scpr
+           if (inds+ncplx-1==orbs%nspinor) gnrmp(iorb)=gnrm_orb
+           !write(*,*) 'iorb,gnrm,ilr',orbs%isorb+iorb,scpr,ilr,gnrm_orb,iproc
         end if
 
 !!$        print *,'iorb,newgradient',iorb,scpr,nrm2(ncplx*(Lzd%Llr(ilr)%wfd%nvctr_c+7*Lzd%Llr(ilr)%wfd%nvctr_f),hpsi(1+ist),1),eh_fake
@@ -432,31 +387,3 @@ subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,con
   call f_release_routine()
 
 END SUBROUTINE preconditionall2
-
-! > This function has been created also for the GPU-ported routines
-subroutine cprecr_from_eval(mesh,eval_zero,eval,cprecr)
-  use module_precisions
-  use box, only: cell
-  use at_domain, only: domain_geocode
-  implicit none
-!!$  character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
-  type(cell), intent(in) :: mesh
-  real(gp), intent(in) :: eval,eval_zero
-  real(gp), intent(out) :: cprecr
-
-!!$  select case(geocode)
-!!$  case('F')
-!!$     cprecr=sqrt(.2d0**2+min(0.d0,eval)**2)
-!!$  case('S')
-!!$     cprecr=sqrt(0.2d0**2+(eval-eval_zero)**2)
-!!$  case('P')
-!!$     cprecr=sqrt(0.2d0**2+(eval-eval_zero)**2)
-!!$  end select
-
-  if (domain_geocode(mesh%dom) == 'F') then
-     cprecr=sqrt(.2d0**2+min(0.d0,eval)**2)
-  else
-     cprecr=sqrt(0.2d0**2+(eval-eval_zero)**2)
-  end if
-
-END SUBROUTINE cprecr_from_eval

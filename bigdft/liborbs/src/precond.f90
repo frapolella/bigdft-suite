@@ -873,6 +873,90 @@ subroutine precondition_preconditioner(lr,ncplx,hx,hy,hz,scal,cprecr,w,x,b)
   
 END SUBROUTINE precondition_preconditioner
 
+! > This function has been created also for the GPU-ported routines
+subroutine cprecr_from_eval(mesh,eval_zero,eval,cprecr)
+  use liborbs_precisions
+  use box, only: cell
+  use at_domain, only: domain_geocode
+  implicit none
+!!$  character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
+  type(cell), intent(in) :: mesh
+  real(gp), intent(in) :: eval,eval_zero
+  real(gp), intent(out) :: cprecr
+
+!!$  select case(geocode)
+!!$  case('F')
+!!$     cprecr=sqrt(.2d0**2+min(0.d0,eval)**2)
+!!$  case('S')
+!!$     cprecr=sqrt(0.2d0**2+(eval-eval_zero)**2)
+!!$  case('P')
+!!$     cprecr=sqrt(0.2d0**2+(eval-eval_zero)**2)
+!!$  end select
+
+  if (domain_geocode(mesh%dom) == 'F') then
+     cprecr=sqrt(.2d0**2+min(0.d0,eval)**2)
+  else
+     cprecr=sqrt(0.2d0**2+(eval-eval_zero)**2)
+  end if
+
+END SUBROUTINE cprecr_from_eval
+
+subroutine precondition_ket(iproc, nproc, &
+     ncong,confdata,ncplx,hgrids,kpoint,lr,eval,eval_zero,hpsi,scpr,&
+     lin_prec_conv_work,lin_prec_work)
+  use liborbs_precisions
+  use wrapper_linalg, only: nrm2
+  use locregs
+  use locreg_operations, only: confpot_data, workarrays_quartic_convolutions,workarr_precond
+  use at_domain, only: domain_geocode
+  implicit none
+  integer, intent(in) :: iproc, nproc, ncong,ncplx
+  real(gp), intent(in) :: eval,eval_zero
+  type(confpot_data), intent(in) :: confdata
+  type(locreg_descriptors), intent(in) :: lr
+  real(gp), dimension(3), intent(in) :: hgrids,kpoint
+  real(wp), intent(out) :: scpr
+  real(wp), dimension(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)), intent(in) :: hpsi
+  !> convolution workarrays for the linear case
+  type(workarrays_quartic_convolutions), intent(inout) :: lin_prec_conv_work
+  type(workarr_precond), intent(inout) :: lin_prec_work
+  !local variables
+  real(wp) :: cprecr
+
+  !the nrm2 function can be replaced here by ddot
+  scpr=nrm2(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),hpsi(1),1)
+  if (scpr == 0.0_wp) return
+
+  !cases with no CG iterations, diagonal preconditioning
+  !for Free BC it is incorporated in the standard procedure
+  if (ncong == 0 .and. domain_geocode(lr%mesh_coarse%dom) /= 'F') then
+     call cprecr_from_eval(lr%mesh_coarse,eval_zero,eval,cprecr)
+     call precondition_diag(lr, hgrids(1), hgrids(2), hgrids(3), cprecr, hpsi)
+  else !normal preconditioner
+     !case active only in the linear scaling case
+     if(confdata%prefac > 0.0_gp .or. confdata%potorder > 0)then
+        ! When preconditioning the support functions, take as eigenvalue -0.5, as the Kohn-Sham
+        ! eigenvalues do not really have a meaning for the support functions
+        call cprecr_from_eval(lr%mesh_coarse,eval_zero,-0.5d0,cprecr)
+        call solvePrecondEquation(iproc,nproc,lr,ncplx,ncong,&
+             cprecr,&
+             hgrids(1),hgrids(2),hgrids(3),&
+             kpoint(1),kpoint(2),kpoint(3),&
+             hpsi,&
+             lr%locregCenter,&
+             confdata%prefac,&
+             confdata%potorder,&
+             lin_prec_conv_work,lin_prec_work)
+     else
+        call cprecr_from_eval(lr%mesh_coarse,eval_zero,eval,cprecr)
+        call precondition_residue(lr,ncplx,ncong,cprecr,&
+             hgrids(1),hgrids(2),hgrids(3),&
+             kpoint(1),kpoint(2),kpoint(3),hpsi)
+     end if
+  end if
+
+end subroutine precondition_ket
+
 !> Routine used for the k-points, eventually to be used for all cases
 subroutine precondition_residue(lr,ncplx,ncong,cprecr,&
      hx,hy,hz,kx,ky,kz,x)
