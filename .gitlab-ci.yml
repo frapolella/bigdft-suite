@@ -6,6 +6,5 @@ default:
 
 build:
   stage: build
-  image: ubuntu:latest
   script:
     - echo "testing images"
