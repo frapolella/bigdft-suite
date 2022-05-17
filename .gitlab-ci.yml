@@ -4,7 +4,7 @@ variables:
 default:
   image: $SDK_DOCKER_IMAGE #ubuntu:latest
 
-build:
+Basic:  # performs a basic build
   stage: build
   image:
     name: ubuntu:latest
@@ -13,4 +13,18 @@ build:
       - -c
       - ln -snf /bin/bash /bin/sh && /bin/bash -c $0
   script:
-    - echo "testing images"
+    - ls
+    - apt-get update && apt-get upgrade -y
+    - apt-get install build-essential -y
+    - apt-get install libblas-dev liblapack-dev -y
+    - apt-get install cmake -y
+    - apt-get install openmpi-bin -y
+    - mkdir build
+    - cd build
+    - python --version
+    - python ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc autogen
+    - python ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc build
+  artifacts:
+    expire_in: 2 hour
+    paths:
+      - build/bigdft *
