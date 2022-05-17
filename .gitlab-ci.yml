@@ -6,5 +6,6 @@ default:
 
 build:
   stage: build
+  image: $SDK_DOCKER_IMAGE
   script:
     - echo "testing images"
