@@ -13,7 +13,9 @@ Basic:  # performs a basic build
       - -c
       - ln -snf /bin/bash /bin/sh && /bin/bash -c $0
   script:
+    - pwd
     - ls
+    - apt-key adv --keyserver keyserver.ubuntu.com --recv-keys 871920D1991BC93C
     - apt-get update && apt-get upgrade -y
     - apt-get install build-essential -y
     - apt-get install libblas-dev liblapack-dev -y
@@ -22,8 +24,8 @@ Basic:  # performs a basic build
     - mkdir build
     - cd build
     - python --version
-    - python ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc autogen
-    - python ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc build
+    - python ../Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc autogen
+    - python ../Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc build
   artifacts:
     expire_in: 2 hour
     paths:
