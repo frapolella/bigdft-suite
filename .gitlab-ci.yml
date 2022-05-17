@@ -15,7 +15,7 @@ Basic:  # performs a basic build
   script:
     - pwd
     - ls
-    - apt-key adv --keyserver keyserver.ubuntu.com --recv-keys 871920D1991BC93C
+    - curl -s "https://packages.gitlab.com/gpg.key" | apt-key add -
     - apt-get update && apt-get upgrade -y
     - apt-get install build-essential -y
     - apt-get install libblas-dev liblapack-dev -y
