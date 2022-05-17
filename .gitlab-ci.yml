@@ -13,7 +13,10 @@ stages:
 Basic:
   image:
     name: ubuntu:latest
-    entrypoint: [ '/bin/bash', '-c', 'ln -snf /bin/bash /bin/sh && /bin/bash -c image: ubuntu:latest' ]
+    entrypoint:
+      - /bin/bash
+      - -c
+      - ln -snf /bin/bash /bin/sh && /bin/bash -c $0
   stage: build
   script:
     - export DEBIAN_FRONTEND=noninteractive
@@ -68,6 +71,31 @@ OpenCL:
       - bigdft
       - tmp/bigdft
       - tmp/install
+
+client-build:
+  image:
+    name: ubuntu:latest
+    entrypoint:
+      - /bin/bash
+      - -c
+      - ln -snf /bin/bash /bin/sh && /bin/bash -c $0
+  stage: build
+  script:
+    - export DEBIAN_FRONTEND=noninteractive
+    - apt update && apt -y install autoconf autotools-dev automake git build-essential libblas-dev liblapack-dev curl wget gfortran libyaml-dev python3-numpy python3-yaml libopenmpi-dev python3-setuptools python3-pytest python3-pip cython3 pkg-config nvidia-cuda-toolkit ocl-icd-opencl-dev debhelper fakeroot cmake rsync
+    - export JHBUILD_RUN_AS_ROOT="please do it"
+    - python3 ./Installer.py -y autogen atlab
+    - mkdir tmp_client
+    - cd tmp_client/
+    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc build biopython
+    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc --conditions=+ase,+dill build bigdft-client
+    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only bigdft-client
+  artifacts:
+    expire_in: 2 hour
+    paths:
+      - tmp_client/install
+      - tmp_client/futile
+      - tmp_client/PyBigDFT
 
 
 .test_environment_variables: &test_environment_variables
@@ -283,25 +311,3 @@ pages:
     paths:
       - public
   needs: ["Basic", "OpenCL", "Sphinx"]  # deploy pages after build
-
-client-build:
-  image:
-    name: ubuntu:latest
-    entrypoint: [ '/bin/bash', '-c', 'ln -snf /bin/bash /bin/sh && /bin/bash -c image: ubuntu:latest' ]
-  stage: build
-  script:
-    - export DEBIAN_FRONTEND=noninteractive
-    - apt update && apt -y install autoconf autotools-dev automake git build-essential libblas-dev liblapack-dev curl wget gfortran libyaml-dev python3-numpy python3-yaml libopenmpi-dev python3-setuptools python3-pytest python3-pip cython3 pkg-config nvidia-cuda-toolkit ocl-icd-opencl-dev debhelper fakeroot cmake rsync
-    - export JHBUILD_RUN_AS_ROOT="please do it"
-    - python3 ./Installer.py -y autogen atlab
-    - mkdir tmp_client
-    - cd tmp_client/
-    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc build biopython
-    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc --conditions=+ase,+dill build bigdft-client
-    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only bigdft-client
-  artifacts:
-    expire_in: 2 hour
-    paths:
-      - tmp_client/install
-      - tmp_client/futile
-      - tmp_client/PyBigDFT
