@@ -6,6 +6,8 @@ default:
 
 build:
   stage: build
-  image: $SDK_DOCKER_IMAGE
+  image:
+    name: ubuntu:latest
+    entrypoint: [ '/bin/bash', '-c', 'ln -snf /bin/bash /bin/sh && /bin/bash -c $0' ]
   script:
     - echo "testing images"
