@@ -924,9 +924,15 @@ class CallableAttrDict(dict):
     """
     Dict-form structure where the contents are accessible as attributes
 
-    >>> d = CallableAttrDict({'a': 1})
-    >>> print(d.a)
-    >>> 1
+    Example:
+        >>> d = CallableAttrDict({'a': 1})
+        >>> print(d.a)
+        >>> 1
+        >>> print (d())
+        >>> "{'a': 1}"
+        >>> d.a = 2
+        >>> print (d())
+        >>> "{'a': 2}"
     """
     def __init__(self, *args, **kwargs):
         super(CallableAttrDict, self).__init__(*args, **kwargs)
