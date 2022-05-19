@@ -127,7 +127,7 @@ module coeffs
 
 
     subroutine calculate_kernel_and_energy(iproc,nproc,comm,denskern,ham,denskern_mat,ham_mat, &
-               energy,coeff,norbp,isorb,norbu,norb,occup,calculate_kernel,keep_uncompressed)
+               energy,coeff,norbp,isorb,norbu,norb,occup,calculate_kernel,keep_uncompressed,print_energy)
       use sparsematrix_highlevel, only: trace_AB
       implicit none
       integer, intent(in) :: iproc, nproc, comm, norbp, isorb, norbu, norb
@@ -139,10 +139,10 @@ module coeffs
       logical, intent(in) :: calculate_kernel
       real(kind=mp), intent(out) :: energy
       real(kind=mp), dimension(denskern%nfvctr,norbu,denskern%nspin), intent(in) :: coeff
-      logical,intent(in),optional :: keep_uncompressed
+      logical,intent(in),optional :: keep_uncompressed, print_energy
 
       integer :: ispin
-      logical :: keep_uncompressed_
+      logical :: keep_uncompressed_, print_energy_
 
       call f_routine(id='calculate_kernel_and_energy')
 
@@ -168,7 +168,11 @@ module coeffs
       do ispin=1,denskern%nspin
           energy = energy + trace_AB(iproc, nproc, comm, ham, denskern, ham_mat, denskern_mat, ispin)
       end do
-      if (iproc==0) then
+      print_energy_ = .true.
+      if (present(print_energy)) then
+          print_energy_ = print_energy
+      end if
+      if (iproc==0 .and. print_energy_) then
           call yaml_map('trace(KH)',energy)
       end if
 

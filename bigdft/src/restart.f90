@@ -2312,7 +2312,7 @@ END SUBROUTINE tmb_overlap_onsite
 !> Reads wavefunction from file and transforms it properly if hgrid or size of simulation cell
 !! have changed
 subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
-       imatformat,at,tmb,rxyz,ref_frags,input_frag,frag_calc,kernel_restart,&
+       imatformat,at,tmb,rxyz,ref_frags,input_frag,frag_calc,read_kernel,read_coeffs,&
        max_nbasis_env,frag_env_mapping,orblist)
   use module_precisions
   use module_types
@@ -2341,7 +2341,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
   character(len=*), intent(in) :: dir_output, filename
   type(fragmentInputParameters), intent(in) :: input_frag
   type(system_fragment), dimension(:), pointer :: ref_frags
-  logical, intent(in) :: frag_calc, kernel_restart
+  logical, intent(in) :: frag_calc, read_kernel, read_coeffs
   integer, intent(in) :: max_nbasis_env
   integer, dimension(input_frag%nfrag,max_nbasis_env,3), intent(inout) :: frag_env_mapping
   integer, dimension(tmb%orbs%norb), intent(in), optional :: orblist
@@ -2953,7 +2953,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
      !ifrag_ref=input_frag%frag_index(ifrag)
 
      ! read coeffs/kernel
-     if (kernel_restart) then
+     if (read_kernel) then
         full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//'density_kernel'
         !should fragments have some knowledge of spin?
         !assume kernel is in binary if tmbs are...
@@ -2986,8 +2986,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
         !!end if
 
      end if
-     ! could make this also activated in case of CDFT, for now just do it anyway since there might also be other times when coeffs are needed
-     !if (.not. kernel_restart .or. 
+     if (read_coeffs) then 
         ! should eventually switch this to using the sparsematrix routines
         ! but need the number of electrons of the fragment which isn't stored in that case
         full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename)//'_coeff.bin'
@@ -3000,7 +2999,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
         !     full_filename, input%nspin, ref_frags(ifrag_ref)%fbasis%forbs%norb, ref_frags(ifrag_ref)%fbasis%forbs%norb,&
         !     coeff, eval)
         call f_close(unitwf)
-     !end if
+     end if
 
      !isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
   end do

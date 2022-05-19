@@ -44,7 +44,7 @@ module foe
                calculate_minusonehalf, foe_verbosity, inversion_method, &
                smats, smatm, smatl, ham_, ovrlp_, ovrlp_minus_one_half_, kernel_, foe_obj, ice_obj, &
                symmetrize_kernel, calculate_energy_density_kernel, calculate_spin_channels, &
-               energy_kernel_)
+               energy_kernel_, do_scaling_)
       use sparsematrix, only: compress_matrix, uncompress_matrix, &
                               transform_sparsity_pattern, compress_matrix_distributed_wrapper, &
                               trace_sparse_matrix_product, symmetrize_matrix, max_asymmetry_of_matrix, &
@@ -77,6 +77,7 @@ module foe
       type(foe_data),intent(inout) :: foe_obj, ice_obj
       logical,dimension(smatl%nspin),intent(in) :: calculate_spin_channels
       type(matrices),intent(inout),optional :: energy_kernel_
+      logical,intent(in),optional :: do_scaling_
 
       ! Local variables
       integer :: npl, ipl
@@ -118,7 +119,7 @@ module foe
       integer :: npl_max, npl_stride
       type(fmpi_win), dimension(:,:),allocatable :: windowsx_kernel, windowsx_kernel_check
       type(matrices) :: kernel_modified, entropykernel_
-
+      logical :: do_scaling
 
 
       call f_routine(id='fermi_operator_expansion_new')
@@ -132,6 +133,11 @@ module foe
       hamscal_compr = sparsematrix_malloc(smatl, iaction=SPARSE_TASKGROUP, id='hamscal_compr')
       ham_eff = sparsematrix_malloc(smatl, iaction=SPARSE_TASKGROUP, id='ham_eff')
 
+      if (present(do_scaling_)) then
+          do_scaling = do_scaling_
+      else
+          do_scaling = .false.
+      end if
 
       if (.not.smatl%smatmul_initialized) then
           call f_err_throw('sparse matrix multiplication not initialized', &
@@ -274,7 +280,7 @@ module foe
 !!$          print *,smatl%nvctrp_tg*smatl%nspin
           call get_bounds_and_polynomials(iproc, nproc, comm, 2, 1, npl_max, npl_stride, &
                1, foe_data_get_int(foe_obj,"occupation_function"), &
-               accuracy_function, accuracy_penalty, .false., 1.2_mp, 1.2_mp, foe_verbosity, &
+               accuracy_function, accuracy_penalty, do_scaling, 1.2_mp, 1.2_mp, foe_verbosity, &
                smatm, smatl, ham_, foe_obj, npl_min, ham_eff, & !kernel_%matrix_compr(ilshift+1:), &
                chebyshev_polynomials, npl, scale_factor, shift_value, hamscal_compr, &
                smats=smats, ovrlp_=ovrlp_, ovrlp_minus_one_half_=ovrlp_minus_one_half_(1), &
