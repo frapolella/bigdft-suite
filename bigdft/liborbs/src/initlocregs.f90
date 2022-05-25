@@ -845,29 +845,30 @@ END SUBROUTINE segkeys_Sphere
 !!
 !! @warning
 !!    We assign Llr%nfl and llr%nfu with respect to the origin of the local zone, like in determine_locreg.
-subroutine determine_wfdSphere(ilr,nlr,Glr,hx,hy,hz,Llr)!,outofzone)
+subroutine determine_wfdSphere(Glr,hx,hy,hz,Llr)!,outofzone)
 
-  use locregs, only: allocate_wfd,locreg_descriptors
+  use locregs, only: locreg_descriptors
   use at_domain, only: domain_periodic_dims
+  use compression, only: extract_from_sphere
   use dynamic_memory
   implicit none
 
   ! Subroutine Scalar Arguments
-  integer,intent(in) :: ilr,nlr
   type(locreg_descriptors),intent(in) :: Glr  ! Global grid descriptor
   real(kind=8),intent(in) :: hx, hy, hz
-  type(locreg_descriptors),dimension(nlr),intent(inout) :: Llr  ! Localization grid descriptors
+  type(locreg_descriptors),intent(inout) :: Llr  ! Localization grid descriptors
 
   !Subroutine Array Arguments
   !  integer,dimension(3,nlr),intent(in) :: outofzone  ! array indicating the directions in which the locreg exceeds the Glr
 
   !local variables
   integer :: ii
-  integer,dimension(3) :: Gife,Gifs,iedir,isdir,Lifs,Life,period,Gics,Gice
+  integer,dimension(3) :: Gife,Gifs,Lifs,Life,period,Gics,Gice
   character(len=*), parameter :: subname='determine_wfdSphere'
   !!  integer :: nseg_c,nseg_f,nvctr_c,nvctr_f      ! total number of sgements and elements
   logical :: perx, pery, perz
   logical, dimension(3) :: peri
+  integer, dimension(2,3) :: nbox
 
   call f_routine(id=subname)
 
@@ -881,14 +882,14 @@ subroutine determine_wfdSphere(ilr,nlr,Glr,hx,hy,hz,Llr)!,outofzone)
   pery=peri(2)
   perz=peri(3)
 
-  !starting point of locreg (can be outside the simulation box)
-  isdir(1) = Llr(ilr)%ns1
-  isdir(2) = Llr(ilr)%ns2
-  isdir(3) = Llr(ilr)%ns3
+  !starting point of locreg (always inside locreg)
+  nbox(1, 1) = Llr%ns1
+  nbox(1, 2) = Llr%ns2
+  nbox(1, 3) = Llr%ns3
   !ending point of locreg (can be outside the simulation box)
-  iedir(1) = Llr(ilr)%ns1 + Llr(ilr)%d%n1
-  iedir(2) = Llr(ilr)%ns2 + Llr(ilr)%d%n2
-  iedir(3) = Llr(ilr)%ns3 + Llr(ilr)%d%n3
+  nbox(2, 1) = Llr%ns1 + Llr%d%n1
+  nbox(2, 2) = Llr%ns2 + Llr%d%n2
+  nbox(2, 3) = Llr%ns3 + Llr%d%n3
   ! starting and ending point of coarse grid in Global region
   Gics(1) = Glr%ns1
   Gics(2) = Glr%ns2
@@ -940,23 +941,23 @@ subroutine determine_wfdSphere(ilr,nlr,Glr,hx,hy,hz,Llr)!,outofzone)
 
   do ii=1,3
      ! Determine starting point of the fine grid in locreg. There are two possibilities:
-     if (isdir(ii)<gics(ii)) then
+     if (nbox(1,ii)<gics(ii)) then
         ! Start of the locreg locreg outside of the global box
-        lifs(ii) = max(isdir(ii)+period(ii),gifs(ii)) - period(ii) - isdir(ii)
-     else if(isdir(ii)>=gics(ii)) then
+        lifs(ii) = max(nbox(1,ii)+period(ii),gifs(ii)) - period(ii) - nbox(1,ii)
+     else if(nbox(1,ii)>=gics(ii)) then
         ! Start of locreg inside of the global box
-        lifs(ii) = max(isdir(ii),gifs(ii)) - isdir(ii)
+        lifs(ii) = max(nbox(1,ii),gifs(ii)) - nbox(1,ii)
      else
         stop 'cannot determine start of fine grid'
      end if
 
      ! Determine ending point of the fine grid in locreg. There are two possibilities:
-     if (iedir(ii)>gice(ii)) then
+     if (nbox(2,ii)>gice(ii)) then
         ! End of the locreg outside of the global box
-        life(ii) = min(iedir(ii)-period(ii),gife(ii)) + period(ii) - isdir(ii)
-     else if(iedir(ii)<=gice(ii)) then
+        life(ii) = min(nbox(2,ii)-period(ii),gife(ii)) + period(ii) - nbox(1,ii)
+     else if(nbox(2,ii)<=gice(ii)) then
         ! End of the locreg inside of the global box
-        life(ii) = min(iedir(ii),gife(ii)) - isdir(ii)
+        life(ii) = min(nbox(2,ii),gife(ii)) - nbox(1,ii)
      else
         stop 'cannot determine start of fine grid'
      end if
@@ -964,188 +965,22 @@ subroutine determine_wfdSphere(ilr,nlr,Glr,hx,hy,hz,Llr)!,outofzone)
 
 
   ! Assign values to Llr
-  Llr(ilr)%d%nfl1 = Lifs(1)
-  Llr(ilr)%d%nfl2 = Lifs(2)
-  Llr(ilr)%d%nfl3 = Lifs(3)
-  Llr(ilr)%d%nfu1 = Life(1)
-  Llr(ilr)%d%nfu2 = Life(2)
-  Llr(ilr)%d%nfu3 = Life(3)
+  Llr%d%nfl1 = Lifs(1)
+  Llr%d%nfl2 = Lifs(2)
+  Llr%d%nfl3 = Lifs(3)
+  Llr%d%nfu1 = Life(1)
+  Llr%d%nfu2 = Life(2)
+  Llr%d%nfu3 = Life(3)
 
   ! define the wavefunction descriptors inside the localisation region
-!!!coarse part
-  !!call num_segkeys_sphere(perx, pery, perz, Glr%d%n1, Glr%d%n2, Glr%d%n3, &
-  !!     glr%ns1, glr%ns2, glr%ns3, &
-  !!     hx, hy, hz, llr(ilr)%locrad, llr(ilr)%locregCenter, &
-  !!     Glr%wfd%nseg_c, Glr%wfd%keygloc, &
-  !!     Glr%wfd%keyvloc, &
-  !!     llr(ilr)%wfd%nseg_c, llr(ilr)%wfd%nvctr_c)
-
-!!!fine part
-  !!call num_segkeys_sphere(perx, pery, perz, Glr%d%n1, Glr%d%n2, Glr%d%n3, &
-  !!     glr%ns1, glr%ns2, glr%ns3, &
-  !!     hx, hy, hz, llr(ilr)%locrad, llr(ilr)%locregCenter, &
-  !!     glr%wfd%nseg_f, Glr%wfd%keygloc(1:,Glr%wfd%nseg_c+min(1,Glr%wfd%nseg_f):), &
-  !!     Glr%wfd%keyvloc(Glr%wfd%nseg_c+min(1,Glr%wfd%nseg_f)), &
-  !!     llr(ilr)%wfd%nseg_f, llr(ilr)%wfd%nvctr_f)
-  call get_num_segkeys(perx, pery, perz, glr%d%n1, glr%d%n2, glr%d%n3, &
-       glr%ns1, glr%ns2, glr%ns3, &
-       hx, hy, hz, llr(ilr)%locrad, llr(ilr)%locregCenter, &
-       glr%wfd%nseg_c, glr%wfd%nseg_f, glr%wfd%keygloc, &
-       llr(ilr)%wfd%nseg_c, llr(ilr)%wfd%nvctr_c, llr(ilr)%wfd%nseg_f, llr(ilr)%wfd%nvctr_f)
-
-  !write(*,'(a,2i8)') 'llr(ilr)%wfd%nvctr_c, llr(ilr)%wfd%nvctr_f', llr(ilr)%wfd%nvctr_c, llr(ilr)%wfd%nvctr_f
-
-  !allocate the wavefunction descriptors following the needs
-  call allocate_wfd(Llr(ilr)%wfd)
-
-  !Now, fill the descriptors:
-
-  !keygloc_tmp = f_malloc((/ 2, (llr(ilr)%wfd%nseg_c+llr(ilr)%wfd%nseg_f) /),id='keygloc_tmp')
-
-!!$omp parallel default(private) &
-!!$omp shared(Glr,llr,hx,hy,hz,ilr,keygloc_tmp,perx,pery,perz)
-!!$omp sections
-!!$omp section
-
-!!!!coarse part
-!!!call segkeys_Sphere(perx, pery, perz, Glr%d%n1, Glr%d%n2, Glr%d%n3, &
-!!!     glr%ns1, glr%ns2, glr%ns3, &
-!!!     llr(ilr)%ns1, llr(ilr)%ns1+llr(ilr)%d%n1, &
-!!!     llr(ilr)%ns2, llr(ilr)%ns2+llr(ilr)%d%n2, &
-!!!     llr(ilr)%ns3, llr(ilr)%ns3+llr(ilr)%d%n3, &
-!!!     llr(ilr)%wfd%nseg_c, hx, hy, hz, llr(ilr)%locrad, llr(ilr)%locregCenter, &
-!!!     Glr%wfd%nseg_c, Glr%wfd%keygloc(1:,1:), &
-!!!     Glr%wfd%keyvloc(1:), llr(ilr)%wfd%nvctr_c, &
-!!!     llr(ilr)%wfd%keygloc(1:,1:),llr(ilr)%wfd%keyglob(1:,1:), &
-!!!     llr(ilr)%wfd%keyvloc(1:), llr(ilr)%wfd%keyvglob(1:), &
-!!!     keygloc_tmp(1:,1:))
-
-!!!!!$omp section
-!!!!fine part
-!!!call segkeys_Sphere(perx, pery, perz, Glr%d%n1, Glr%d%n2, Glr%d%n3, &
-!!!     glr%ns1, glr%ns2, glr%ns3, &
-!!!     llr(ilr)%ns1, llr(ilr)%ns1+llr(ilr)%d%n1, &
-!!!     llr(ilr)%ns2, llr(ilr)%ns2+llr(ilr)%d%n2, &
-!!!     llr(ilr)%ns3, llr(ilr)%ns3+llr(ilr)%d%n3, &
-!!!     llr(ilr)%wfd%nseg_f, hx, hy, hz, llr(ilr)%locrad, llr(ilr)%locregCenter, &
-!!!     Glr%wfd%nseg_f, Glr%wfd%keygloc(1:,Glr%wfd%nseg_c+min(1,Glr%wfd%nseg_f):),&
-!!!     Glr%wfd%keyvloc(Glr%wfd%nseg_c+min(1,Glr%wfd%nseg_f):), llr(ilr)%wfd%nvctr_f, &
-!!!     llr(ilr)%wfd%keygloc(1:,llr(ilr)%wfd%nseg_c+min(1,llr(ilr)%wfd%nseg_f):), &
-!!!     llr(ilr)%wfd%keyglob(1:,llr(ilr)%wfd%nseg_c+min(1,llr(ilr)%wfd%nseg_f):), &
-!!!     llr(ilr)%wfd%keyvloc(llr(ilr)%wfd%nseg_c+min(1,llr(ilr)%wfd%nseg_f):), &
-!!!     llr(ilr)%wfd%keyvglob(llr(ilr)%wfd%nseg_c+min(1,llr(ilr)%wfd%nseg_f):), &
-!!!     keygloc_tmp(1:,llr(ilr)%wfd%nseg_c+min(1,llr(ilr)%wfd%nseg_f):))
-!!!!!$omp end sections
-!!!!!$omp end parallel
-  call get_segkeys(perx, pery, perz, glr%d%n1, glr%d%n2, glr%d%n3, &
-       glr%ns1, glr%ns2, glr%ns3, &
-       llr(ilr)%ns1, llr(ilr)%ns1+llr(ilr)%d%n1, &
-       llr(ilr)%ns2, llr(ilr)%ns2+llr(ilr)%d%n2, &
-       llr(ilr)%ns3, llr(ilr)%ns3+llr(ilr)%d%n3, &
-       hx, hy, hz, llr(ilr)%locrad, llr(ilr)%locregCenter, &
-       glr%wfd%nseg_c, glr%wfd%nseg_f, glr%wfd%keygloc, &
-       llr(ilr)%wfd%nseg_c, llr(ilr)%wfd%nseg_f, llr(ilr)%wfd%nvctr_c, llr(ilr)%wfd%nvctr_f, &
-       llr(ilr)%wfd%keygloc, llr(ilr)%wfd%keyglob, llr(ilr)%wfd%keyvloc, llr(ilr)%wfd%keyvglob)
-
-  !call f_free(keygloc_tmp)
-
+  call extract_from_sphere(Llr%wfd, glr%d%n1, glr%d%n2, glr%d%n3, &
+       glr%ns1, glr%ns2, glr%ns3, perx, pery, perz, hx, hy, hz, Glr%wfd, Llr%locregCenter, Llr%locrad, nbox)
+  
   call f_release_routine()
 
 
 END SUBROUTINE determine_wfdSphere
 
-
-subroutine get_num_segkeys(perx, pery, perz, n1, n2, n3, ns1, ns2, ns3, hx, hy, hz, locrad, &
-     locregCenter, nseg_c_glob, nseg_f_glob, keyg_glob, &
-     nseg_c, nvctr_c, nseg_f, nvctr_f)
-  use dynamic_memory
-  implicit none
-
-  ! Calling arguments
-  logical,intent(in) :: perx, pery, perz
-  integer,intent(in) :: n1, n2, n3, ns1, ns2, ns3, nseg_c_glob, nseg_f_glob
-  real(kind=8),intent(in) :: hx, hy, hz, locrad
-  real(kind=8),dimension(3),intent(in) :: locregCenter
-  integer,dimension(2,nseg_c_glob+nseg_f_glob),intent(in) :: keyg_glob
-  integer,intent(out) :: nseg_c, nvctr_c, nseg_f, nvctr_f
-
-  call f_routine(id='get_num_segkeys')
-
-  !coarse part
-  call num_segkeys_sphere(perx, pery, perz, n1, n2, n3, &
-       ns1, ns2, ns3, &
-       hx, hy, hz, locrad, locregCenter, &
-       nseg_c_glob, keyg_glob, &
-       nseg_c, nvctr_c)
-
-  !fine part
-  call num_segkeys_sphere(perx, pery, perz, n1, n2, n3, &
-       ns1, ns2, ns3, &
-       hx, hy, hz, locrad, locregCenter, &
-       nseg_f_glob, keyg_glob(1,nseg_c_glob+min(1,nseg_f_glob)), &
-       nseg_f, nvctr_f)
-
-  call f_release_routine()
-
-end subroutine get_num_segkeys
-
-
-subroutine get_segkeys(perx, pery, perz, &
-     n1_glob, n2_glob, n3_glob, nl1_glob, nl2_glob, nl3_glob, &
-     nl1, nu1, nl2, nu2, nl3, nu3, hx, hy, hz, locrad, locregCenter, &
-     nseg_c_glob, nseg_f_glob, keyg_glob, &
-     nseg_c, nseg_f, nvctr_c, nvctr_f, &
-     keygloc, keygglob, keyvloc, keyvglob)
-  use dynamic_memory
-  implicit none
-
-  ! Calling arguments
-  logical,intent(in) :: perx, pery, perz
-  integer,intent(in) :: n1_glob, n2_glob, n3_glob, nl1_glob, nl2_glob, nl3_glob
-  integer,intent(in) :: nl1, nl2, nl3, nu1, nu2, nu3
-  integer,intent(in) :: nseg_c_glob, nseg_c, nseg_f_glob, nseg_f
-  integer,intent(in) :: nvctr_c, nvctr_f
-  real(kind=8),intent(in) :: hx, hy, hz, locrad
-  real(kind=8),dimension(3),intent(in) :: locregCenter
-  integer,dimension(2,nseg_c_glob+nseg_f_glob),intent(in) :: keyg_glob
-  integer,dimension(2,nseg_c+nseg_f),intent(out) :: keygloc, keygglob
-  integer,dimension(nseg_c+nseg_f),intent(out) :: keyvloc, keyvglob
-
-  integer, allocatable :: keygloc_tmp(:,:)
-
-  call f_routine(id='get_segkeys')
-
-  keygloc_tmp = f_malloc((/2,nseg_c+nseg_f/),id='keygloc_tmp')
-
-  !coarse part
-  call segkeys_Sphere(perx, pery, perz, n1_glob, n2_glob, n3_glob, &
-       nl1_glob, nl2_glob, nl3_glob, &
-       nl1, nu1, nl2, nu2, nl3, nu3, &
-       nseg_c, hx, hy, hz, locrad, locregCenter, &
-       nseg_c_glob, keyg_glob(1,1), &
-       nvctr_c, &
-       keygloc(1,1),keygglob(1,1), &
-       keyvloc(1), keyvglob(1), &
-       keygloc_tmp(1,1))
-
-  !fine part
-  call segkeys_Sphere(perx, pery, perz, n1_glob, n2_glob, n3_glob, &
-       nl1_glob, nl2_glob, nl3_glob, &
-       nl1, nu1, nl2, nu2, nl3, nu3, &
-       nseg_f, hx, hy, hz, locrad, locregCenter, &
-       nseg_f_glob, keyg_glob(1,nseg_c_glob+min(1,nseg_f_glob)),&
-       nvctr_f, &
-       keygloc(1,nseg_c+min(1,nseg_f)), &
-       keygglob(1,nseg_c+min(1,nseg_f)), &
-       keyvloc(nseg_c+min(1,nseg_f)), &
-       keyvglob(nseg_c+min(1,nseg_f)), &
-       keygloc_tmp(1,nseg_c+min(1,nseg_f)))
-
-  call f_free(keygloc_tmp)
-
-  call f_release_routine()
-
-end subroutine get_segkeys
 
 !> Determine a set of localisation regions from the centers and the radii.
 !! cut in cubes the global reference system
@@ -1205,7 +1040,7 @@ subroutine determine_locreg_parallel(nlr,cxyz,locrad,hx,hy,hz,Glr,Llr,calculateL
      call lr_box(Llr(ilr),Glr,[hx,hy,hz],nbox,.true.)
 
      ! construct the wavefunction descriptors (wfd)
-     call determine_wfd_periodicity(ilr,nlr,Glr,Llr)
+     call determine_wfd_periodicity(Glr,Llr(ilr))
 
      ! Sould check if nfu works properly... also relative to locreg!!
      !if the localisation region is isolated build also the bounds
@@ -1233,36 +1068,35 @@ END SUBROUTINE determine_locreg_parallel
 !! taking into account the pediodicity
 !! @warning
 !!    We assign Llr%nfl and llr%nfu with respect to the origin of the local zone, like in determine_locreg.
-subroutine determine_wfd_periodicity(ilr,nlr,Glr,Llr)!,outofzone)
-
+subroutine determine_wfd_periodicity(Glr,Llr)!,outofzone)
   use dynamic_memory
-  use locregs, only: allocate_wfd,locreg_descriptors
+  use locregs, only: locreg_descriptors
+  use compression, only: extract_from_box
   implicit none
 
   ! Subroutine Scalar Arguments
-  integer,intent(in) :: ilr,nlr
   type(locreg_descriptors),intent(in) :: Glr  ! Global grid descriptor
-  type(locreg_descriptors),dimension(nlr),intent(inout) :: Llr  ! Localization grid descriptors
+  type(locreg_descriptors),intent(inout) :: Llr  ! Localization grid descriptors
 
   !Subroutine Array Arguments
   !  integer,dimension(3,nlr),intent(in) :: outofzone  ! array indicating the directions in which the locreg exceeds the Glr
 
   !local variables
   integer :: ii
-  integer,dimension(3) :: Gife,Gifs,iedir,isdir,Lifs,Life,period
-  integer :: nseg_c,nseg_f,nvctr_c,nvctr_f      ! total number of sgements and elements
+  integer,dimension(3) :: Gife,Gifs,Lifs,Life,period
+  integer, dimension(2, 3) :: nbox
   character(len=*), parameter :: subname='determine_wfd_periodicity'
 
   call f_routine(id='determine_wfd_periodicity')
 
   !starting point of locreg (always inside locreg)
-  isdir(1) = Llr(ilr)%ns1
-  isdir(2) = Llr(ilr)%ns2
-  isdir(3) = Llr(ilr)%ns3
+  nbox(1, 1) = Llr%ns1
+  nbox(1, 2) = Llr%ns2
+  nbox(1, 3) = Llr%ns3
   !ending point of locreg (can be outside the simulation box)
-  iedir(1) = Llr(ilr)%ns1 + Llr(ilr)%d%n1
-  iedir(2) = Llr(ilr)%ns2 + Llr(ilr)%d%n2
-  iedir(3) = Llr(ilr)%ns3 + Llr(ilr)%d%n3
+  nbox(2, 1) = Llr%ns1 + Llr%d%n1
+  nbox(2, 2) = Llr%ns2 + Llr%d%n2
+  nbox(2, 3) = Llr%ns3 + Llr%d%n3
   ! starting and ending point of fine grid in Global region
   Gifs(1) = Glr%d%nfl1 + Glr%ns1
   Gifs(2) = Glr%d%nfl2 + Glr%ns2
@@ -1277,82 +1111,43 @@ subroutine determine_wfd_periodicity(ilr,nlr,Glr,Llr)!,outofzone)
 
   ! Determine starting point of the fine grid in locreg
   do ii=1,3
-     if (Llr(ilr)%outofzone(ii) > 0) then
+     if (Llr%outofzone(ii) > 0) then
         ! When periodicity, we must check for 2 different situations:
         ! (1) : starting of locreg before or in fine grid zone
-        if (isdir(ii) < Gife(ii)) Lifs(ii) = max(isdir(ii),Gifs(ii))-isdir(ii)
+        if (nbox(1,ii) < Gife(ii)) Lifs(ii) = max(nbox(1,ii),Gifs(ii))-nbox(1,ii)
         ! (2) : starting point after fine grid
-        if (isdir(ii) > Gife(ii)) Lifs(ii) = max(isdir(ii),Gifs(ii)+period(ii))-isdir(ii)
+        if (nbox(1,ii) > Gife(ii)) Lifs(ii) = max(nbox(1,ii),Gifs(ii)+period(ii))-nbox(1,ii)
      else
-        Lifs(ii) = max(isdir(ii),Gifs(ii))-isdir(ii)
+        Lifs(ii) = max(nbox(1,ii),Gifs(ii))-nbox(1,ii)
      end if
   end do
 
   ! Determine ending point of the fine grid in locreg
   do ii=1,3
-     if(Llr(ilr)%outofzone(ii) > 0) then
+     if(Llr%outofzone(ii) > 0) then
         !When periodicity, we must check for three different situations:
         ! (1) : ending of locreg before fine grid zone
-        if(iedir(ii) < (Gifs(ii) + period(ii))) Life(ii) = Gife(ii)-isdir(ii)
+        if(nbox(2,ii) < (Gifs(ii) + period(ii))) Life(ii) = Gife(ii)-nbox(1,ii)
         ! (2) : ending of locreg in fine grid zone
-        if(iedir(ii) > (Gifs(ii) + period(ii)) .and. iedir(ii) < (Gife(ii) + period(ii))) then
-           Life(ii) = iedir(ii)-isdir(ii)
+        if(nbox(2,ii) > (Gifs(ii) + period(ii)) .and. nbox(2,ii) < (Gife(ii) + period(ii))) then
+           Life(ii) = nbox(2,ii)-nbox(1,ii)
         end if
         ! (3) : ending of locreg after ending of fine grid zone
-        if(iedir(ii) > (Gife(ii)+period(ii))) Life(ii) = Gife(ii) + period(ii)-isdir(ii)
+        if(nbox(2,ii) > (Gife(ii)+period(ii))) Life(ii) = Gife(ii) + period(ii)-nbox(1,ii)
      else
-        Life(ii) = min(iedir(ii),Gife(ii))-isdir(ii)
+        Life(ii) = min(nbox(2,ii),Gife(ii))-nbox(1,ii)
      end if
   end do
 
   ! Assign values to Llr
-  Llr(ilr)%d%nfl1 = Lifs(1)
-  Llr(ilr)%d%nfl2 = Lifs(2)
-  Llr(ilr)%d%nfl3 = Lifs(3)
-  Llr(ilr)%d%nfu1 = Life(1)
-  Llr(ilr)%d%nfu2 = Life(2)
-  Llr(ilr)%d%nfu3 = Life(3)
+  Llr%d%nfl1 = Lifs(1)
+  Llr%d%nfl2 = Lifs(2)
+  Llr%d%nfl3 = Lifs(3)
+  Llr%d%nfu1 = Life(1)
+  Llr%d%nfu2 = Life(2)
+  Llr%d%nfu3 = Life(3)
 
-  ! define the wavefunction descriptors inside the localisation region
-  !coarse part
-  call num_segkeys_periodic(Glr%d%n1,Glr%d%n2,isdir(1),iedir(1),isdir(2),&
-       iedir(2),isdir(3),iedir(3),Glr%wfd%nseg_c,Glr%wfd%nvctr_c,&
-       Glr%wfd%keygloc(1:,1:),nseg_c,nvctr_c,Llr(ilr)%outofzone(:))
-  !fine part
-  call num_segkeys_periodic(Glr%d%n1,Glr%d%n2,isdir(1),iedir(1),isdir(2),&
-       iedir(2),isdir(3),iedir(3),Glr%wfd%nseg_f,Glr%wfd%nvctr_f,&
-       Glr%wfd%keygloc(1:,Glr%wfd%nseg_c+min(1,Glr%wfd%nseg_f):),&
-       nseg_f,nvctr_f,Llr(ilr)%outofzone(:))
-
-  ! Assign the values to Llr
-  Llr(ilr)%wfd%nseg_c = nseg_c
-  Llr(ilr)%wfd%nseg_f = nseg_f
-  Llr(ilr)%wfd%nvctr_c= nvctr_c
-  Llr(ilr)%wfd%nvctr_f= nvctr_f
-
-  !allocate the wavefunction descriptors following the needs
-  call allocate_wfd(Llr(ilr)%wfd)
-
-  !Now, fill the descriptors:
-  !coarse part
-  call segkeys_periodic(Glr%d%n1,Glr%d%n2,Glr%d%n3,isdir(1),iedir(1),&
-       isdir(2),iedir(2),isdir(3),iedir(3),&
-       Glr%wfd%nseg_c,Glr%wfd%nvctr_c,Glr%wfd%keyvloc(1:),&
-       Llr(ilr)%wfd%nseg_c,Llr(ilr)%wfd%nvctr_c,&
-       Llr(ilr)%wfd%keygloc(1:,1:),Llr(ilr)%wfd%keyglob(1:,1:),Llr(ilr)%wfd%keyvloc(1:),&
-       Llr(ilr)%wfd%keyvglob(1:),&
-       Llr(ilr)%outofzone(:))
-
-  !fine part
-  call segkeys_periodic(Glr%d%n1,Glr%d%n2,Glr%d%n3,isdir(1),iedir(1),&
-       isdir(2),iedir(2),isdir(3),iedir(3),Glr%wfd%nseg_f,Glr%wfd%nvctr_f,&
-       Glr%wfd%keyvloc(Glr%wfd%nseg_c+min(1,Glr%wfd%nseg_f):),&
-       Llr(ilr)%wfd%nseg_f,Llr(ilr)%wfd%nvctr_f,&
-       Llr(ilr)%wfd%keygloc(1:,Llr(ilr)%wfd%nseg_c+min(1,Llr(ilr)%wfd%nseg_f):),&
-       Llr(ilr)%wfd%keyglob(1:,Llr(ilr)%wfd%nseg_c+min(1,Llr(ilr)%wfd%nseg_f):),&
-       Llr(ilr)%wfd%keyvloc(Llr(ilr)%wfd%nseg_c+min(1,Llr(ilr)%wfd%nseg_f):),&
-       Llr(ilr)%wfd%keyvglob(Llr(ilr)%wfd%nseg_c+min(1,Llr(ilr)%wfd%nseg_f):),&
-       Llr(ilr)%outofzone(:))
+  call extract_from_box(Llr%wfd, Glr%d%n1,Glr%d%n2,Glr%d%n3, Glr%wfd, nbox, Llr%outofzone)
 
   call f_release_routine()
 
