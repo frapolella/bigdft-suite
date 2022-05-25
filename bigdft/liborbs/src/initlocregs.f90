@@ -9,7 +9,7 @@
 !!    For the list of contributors, see ~/AUTHORS
 subroutine determine_boxbounds_sphere(gperx, gpery, gperz, n1glob, n2glob, n3glob, nl1glob, nl2glob, nl3glob, &
      hx, hy, hz, locrad, locregCenter, &
-     nsegglob, keygglob, keyvglob, ixmin, iymin, izmin, ixmax, iymax, izmax)
+     nsegglob, keygglob, ixmin, iymin, izmin, ixmax, iymax, izmax)
   use dynamic_memory
   implicit none
   logical,intent(in) :: gperx, gpery, gperz
@@ -17,10 +17,9 @@ subroutine determine_boxbounds_sphere(gperx, gpery, gperz, n1glob, n2glob, n3glo
   real(kind=8),intent(in) :: hx, hy, hz, locrad
   real(kind=8),dimension(3),intent(in) :: locregCenter
   integer,dimension(2,nsegglob),intent(in) :: keygglob
-  integer,dimension(nsegglob),intent(in) :: keyvglob
   integer,intent(out) :: ixmin, iymin, izmin, ixmax, iymax, izmax
   !local variables
-  integer :: i, i1, i2, i3, iseg, jj, j0, j1, ii, i0, ii1, ii2, ii3, n1p1, np
+  integer :: i, i1, i2, i3, iseg, j0, j1, ii, i0, ii1, ii2, ii3, n1p1, np
   integer :: ij1, ij2 ,ij3, jj1, jj2, jj3
   integer :: ijs1, ije1, ijs2, ije2, ijs3, ije3
   real(kind=8) :: cut, dx,dy, dz
@@ -81,7 +80,7 @@ subroutine determine_boxbounds_sphere(gperx, gpery, gperz, n1glob, n2glob, n3glo
   !$omp parallel default(none) &
   !$omp shared(nsegglob,keygglob,n1glob,n2glob,n3glob,nl1glob,nl2glob,nl3glob,locregCenter) &
   !$omp shared(ixmin,iymin,izmin,ixmax,iymax,izmax,hx,hy,hz,cut,n1p1,np,ijs1,ije1,ijs2,ije2,ijs3,ije3) &
-  !$omp private(iseg,jj,j0,j1,ii,i3,i2,i0,i1,ii2,ii3,ii1,i,dx,dy,dz,iiimin,isegmin) &
+  !$omp private(iseg,j0,j1,ii,i3,i2,i0,i1,ii2,ii3,ii1,i,dx,dy,dz,iiimin,isegmin) &
   !$omp private(ij1, ij2, ij3, jj1, jj2, jj3)
   !$omp do reduction(max:ixmax,iymax,izmax) reduction(min:ixmin,iymin,izmin)
   do iseg=1,nsegglob
@@ -150,7 +149,7 @@ END SUBROUTINE determine_boxbounds_sphere
 
 subroutine num_segkeys_sphere(perx, pery, perz, n1, n2, n3, nl1glob, nl2glob, nl3glob, hx, hy, hz, &
      locrad, locregCenter, &
-     nsegglob, keygglob, keyvglob, nseg, nvctr)
+     nsegglob, keygglob, nseg, nvctr)
   use dynamic_memory
   implicit none
   logical,intent(in) :: perx, pery, perz
@@ -158,11 +157,10 @@ subroutine num_segkeys_sphere(perx, pery, perz, n1, n2, n3, nl1glob, nl2glob, nl
   real(kind=8),intent(in) :: hx, hy, hz, locrad
   real(kind=8),dimension(3),intent(in) :: locregCenter
   integer,dimension(2,nsegglob),intent(in) :: keygglob
-  integer,dimension(nsegglob),intent(in) :: keyvglob
   integer,intent(out) :: nseg, nvctr
   !local variables
   logical :: segment, inside
-  integer :: i, i1, i2, i3, nstart, nend, iseg, jj, j0, j1, ii, i0, ii1, ii2, ii3, n1p1, np
+  integer :: i, i1, i2, i3, nstart, nend, iseg, j0, j1, ii, i0, ii1, ii2, ii3, n1p1, np
   integer :: ij1, ij2, ij3, jj1, jj2, jj3, ijs1, ijs2, ijs3, ije1, ije2, ije3
   real(kind=8) :: cut, dx,dy, dz
 
@@ -203,7 +201,7 @@ subroutine num_segkeys_sphere(perx, pery, perz, n1, n2, n3, nl1glob, nl2glob, nl
   !$omp parallel default(none) &
   !$omp shared(nsegglob,keygglob,nl1glob,nl2glob,nl3glob,locregCenter) &
   !$omp shared(hx,hy,hz,cut,n1p1,np,nstart,nvctr,nend, n1, n2, n3, ijs1, ijs2, ijs3, ije1, ije2, ije3) &
-  !$omp private(iseg,jj,j0,j1,ii,i3,i2,i0,i1,ii2,ii3,ii1,i,dx,dy,dz,segment) &
+  !$omp private(iseg,j0,j1,ii,i3,i2,i0,i1,ii2,ii3,ii1,i,dx,dy,dz,segment) &
   !$omp private(inside, ij1, ij2, ij3, jj1, jj2, jj3)
   segment=.false.
   !$omp do schedule(dynamic,50) reduction(+:nstart,nvctr,nend)
@@ -298,7 +296,7 @@ END SUBROUTINE num_segkeys_sphere
 subroutine segkeys_Sphere(perx, pery, perz, n1, n2, n3, nl1glob, nl2glob, nl3glob, &
      nl1, nu1, nl2, nu2, nl3, nu3, nseg, hx, hy, hz, &
      locrad, locregCenter, &
-     nsegglob, keygglob, keyvglob, nvctr_loc, keyg_loc, keyg_glob, keyv_loc, keyv_glob, keygloc)
+     nsegglob, keygglob, nvctr_loc, keyg_loc, keyg_glob, keyv_loc, keyv_glob, keygloc)
   use dynamic_memory
   use dictionaries
   use sparsematrix_init, only: distribute_on_threads
@@ -308,13 +306,12 @@ subroutine segkeys_Sphere(perx, pery, perz, n1, n2, n3, nl1glob, nl2glob, nl3glo
   real(kind=8) :: hx, hy, hz, locrad
   real(kind=8),dimension(3) :: locregCenter
   integer,dimension(2,nsegglob),intent(in) :: keygglob
-  integer,dimension(nsegglob),intent(in) :: keyvglob
   integer,dimension(2,nseg),intent(out) :: keyg_loc, keyg_glob
   integer,dimension(nseg),intent(out) :: keyv_loc, keyv_glob
   integer,dimension(2,nseg),intent(inout) :: keygloc !tmp
   !local variables
   character(len=*),parameter :: subname = 'segkeys_Sphere'
-  integer :: i, i1, i2, i3, nstart, nend, nvctr, igridpoint, igridglob, iseg, jj, j0, j1, ii, i0, n1l, n2l, n3l
+  integer :: i, i1, i2, i3, nstart, nend, nvctr, igridpoint, igridglob, iseg, j0, j1, ii, i0, n1l, n2l, n3l
   integer :: i1l, i2l, i3l, ii1, ii2, ii3, loc, n1p1, np, n1lp1, nlp, igridgloba
   !integer :: igridpointa
   integer :: ij1, ij2, ij3, jj1, jj2, jj3, ii1mod, ii2mod, ii3mod, ivctr, jvctr, kvctr, ijs1, ijs2, ijs3, ije1, ije2, ije3
@@ -485,6 +482,7 @@ subroutine segkeys_Sphere(perx, pery, perz, n1, n2, n3, nl1glob, nl2glob, nl3glo
   nend_tot = 0
   segment=.false.
   ithread = 0
+  igridpoint = 0
   !$omp parallel &
   !$omp default(none) &
   !$omp shared(ise, hx, hy, hz, keygglob, np, n1p1, nl1glob, nl2glob, nl3glob, locregCenter, nsegglob) &
@@ -804,7 +802,6 @@ subroutine determine_wfdSphere(ilr,nlr,Glr,hx,hy,hz,Llr)!,outofzone)
   integer,dimension(3) :: Gife,Gifs,iedir,isdir,Lifs,Life,period,Gics,Gice
   character(len=*), parameter :: subname='determine_wfdSphere'
   !!  integer :: nseg_c,nseg_f,nvctr_c,nvctr_f      ! total number of sgements and elements
-  integer, allocatable :: keygloc_tmp(:,:)
   logical :: perx, pery, perz
   logical, dimension(3) :: peri
 
@@ -929,7 +926,7 @@ subroutine determine_wfdSphere(ilr,nlr,Glr,hx,hy,hz,Llr)!,outofzone)
   call get_num_segkeys(perx, pery, perz, glr%d%n1, glr%d%n2, glr%d%n3, &
        glr%ns1, glr%ns2, glr%ns3, &
        hx, hy, hz, llr(ilr)%locrad, llr(ilr)%locregCenter, &
-       glr%wfd%nseg_c, glr%wfd%nseg_f, glr%wfd%keygloc,  Glr%wfd%keyvloc, &
+       glr%wfd%nseg_c, glr%wfd%nseg_f, glr%wfd%keygloc, &
        llr(ilr)%wfd%nseg_c, llr(ilr)%wfd%nvctr_c, llr(ilr)%wfd%nseg_f, llr(ilr)%wfd%nvctr_f)
 
   !write(*,'(a,2i8)') 'llr(ilr)%wfd%nvctr_c, llr(ilr)%wfd%nvctr_f', llr(ilr)%wfd%nvctr_c, llr(ilr)%wfd%nvctr_f
@@ -982,7 +979,7 @@ subroutine determine_wfdSphere(ilr,nlr,Glr,hx,hy,hz,Llr)!,outofzone)
        llr(ilr)%ns2, llr(ilr)%ns2+llr(ilr)%d%n2, &
        llr(ilr)%ns3, llr(ilr)%ns3+llr(ilr)%d%n3, &
        hx, hy, hz, llr(ilr)%locrad, llr(ilr)%locregCenter, &
-       glr%wfd%nseg_c, glr%wfd%nseg_f, glr%wfd%keygloc, glr%wfd%keyvloc, &
+       glr%wfd%nseg_c, glr%wfd%nseg_f, glr%wfd%keygloc, &
        llr(ilr)%wfd%nseg_c, llr(ilr)%wfd%nseg_f, llr(ilr)%wfd%nvctr_c, llr(ilr)%wfd%nvctr_f, &
        llr(ilr)%wfd%keygloc, llr(ilr)%wfd%keyglob, llr(ilr)%wfd%keyvloc, llr(ilr)%wfd%keyvglob)
 
@@ -995,7 +992,7 @@ END SUBROUTINE determine_wfdSphere
 
 
 subroutine get_num_segkeys(perx, pery, perz, n1, n2, n3, ns1, ns2, ns3, hx, hy, hz, locrad, &
-     locregCenter, nseg_c_glob, nseg_f_glob, keyg_glob, keyv_glob, &
+     locregCenter, nseg_c_glob, nseg_f_glob, keyg_glob, &
      nseg_c, nvctr_c, nseg_f, nvctr_f)
   use dynamic_memory
   implicit none
@@ -1006,7 +1003,6 @@ subroutine get_num_segkeys(perx, pery, perz, n1, n2, n3, ns1, ns2, ns3, hx, hy, 
   real(kind=8),intent(in) :: hx, hy, hz, locrad
   real(kind=8),dimension(3),intent(in) :: locregCenter
   integer,dimension(2,nseg_c_glob+nseg_f_glob),intent(in) :: keyg_glob
-  integer,dimension(nseg_c_glob+nseg_f_glob),intent(in) :: keyv_glob
   integer,intent(out) :: nseg_c, nvctr_c, nseg_f, nvctr_f
 
   call f_routine(id='get_num_segkeys')
@@ -1015,7 +1011,7 @@ subroutine get_num_segkeys(perx, pery, perz, n1, n2, n3, ns1, ns2, ns3, hx, hy, 
   call num_segkeys_sphere(perx, pery, perz, n1, n2, n3, &
        ns1, ns2, ns3, &
        hx, hy, hz, locrad, locregCenter, &
-       nseg_c_glob, keyg_glob, keyv_glob, &
+       nseg_c_glob, keyg_glob, &
        nseg_c, nvctr_c)
 
   !fine part
@@ -1023,7 +1019,6 @@ subroutine get_num_segkeys(perx, pery, perz, n1, n2, n3, ns1, ns2, ns3, hx, hy, 
        ns1, ns2, ns3, &
        hx, hy, hz, locrad, locregCenter, &
        nseg_f_glob, keyg_glob(1,nseg_c_glob+min(1,nseg_f_glob)), &
-       keyv_glob(nseg_c_glob+min(1,nseg_f_glob)), &
        nseg_f, nvctr_f)
 
   call f_release_routine()
@@ -1034,7 +1029,7 @@ end subroutine get_num_segkeys
 subroutine get_segkeys(perx, pery, perz, &
      n1_glob, n2_glob, n3_glob, nl1_glob, nl2_glob, nl3_glob, &
      nl1, nu1, nl2, nu2, nl3, nu3, hx, hy, hz, locrad, locregCenter, &
-     nseg_c_glob, nseg_f_glob, keyg_glob, keyv_glob, &
+     nseg_c_glob, nseg_f_glob, keyg_glob, &
      nseg_c, nseg_f, nvctr_c, nvctr_f, &
      keygloc, keygglob, keyvloc, keyvglob)
   use dynamic_memory
@@ -1049,7 +1044,6 @@ subroutine get_segkeys(perx, pery, perz, &
   real(kind=8),intent(in) :: hx, hy, hz, locrad
   real(kind=8),dimension(3),intent(in) :: locregCenter
   integer,dimension(2,nseg_c_glob+nseg_f_glob),intent(in) :: keyg_glob
-  integer,dimension(nseg_c_glob+nseg_f_glob),intent(in) :: keyv_glob
   integer,dimension(2,nseg_c+nseg_f),intent(out) :: keygloc, keygglob
   integer,dimension(nseg_c+nseg_f),intent(out) :: keyvloc, keyvglob
 
@@ -1065,7 +1059,7 @@ subroutine get_segkeys(perx, pery, perz, &
        nl1, nu1, nl2, nu2, nl3, nu3, &
        nseg_c, hx, hy, hz, locrad, locregCenter, &
        nseg_c_glob, keyg_glob(1,1), &
-       keyv_glob(1), nvctr_c, &
+       nvctr_c, &
        keygloc(1,1),keygglob(1,1), &
        keyvloc(1), keyvglob(1), &
        keygloc_tmp(1,1))
@@ -1076,7 +1070,7 @@ subroutine get_segkeys(perx, pery, perz, &
        nl1, nu1, nl2, nu2, nl3, nu3, &
        nseg_f, hx, hy, hz, locrad, locregCenter, &
        nseg_f_glob, keyg_glob(1,nseg_c_glob+min(1,nseg_f_glob)),&
-       keyv_glob(nseg_c_glob+min(1,nseg_f_glob)), nvctr_f, &
+       nvctr_f, &
        keygloc(1,nseg_c+min(1,nseg_f)), &
        keygglob(1,nseg_c+min(1,nseg_f)), &
        keyvloc(nseg_c+min(1,nseg_f)), &
@@ -1175,14 +1169,14 @@ subroutine determine_wfd_periodicity(ilr,nlr,Glr,Llr)!,outofzone)
 
   ! define the wavefunction descriptors inside the localisation region
   !coarse part
-  call num_segkeys_periodic(Glr%d%n1,Glr%d%n2,Glr%d%n3,isdir(1),iedir(1),isdir(2),&
+  call num_segkeys_periodic(Glr%d%n1,Glr%d%n2,isdir(1),iedir(1),isdir(2),&
        iedir(2),isdir(3),iedir(3),Glr%wfd%nseg_c,Glr%wfd%nvctr_c,&
-       Glr%wfd%keygloc(1:,1:),Glr%wfd%keyvloc(1:),nseg_c,nvctr_c,Llr(ilr)%outofzone(:))
+       Glr%wfd%keygloc(1:,1:),nseg_c,nvctr_c,Llr(ilr)%outofzone(:))
   !fine part
-  call num_segkeys_periodic(Glr%d%n1,Glr%d%n2,Glr%d%n3,isdir(1),iedir(1),isdir(2),&
+  call num_segkeys_periodic(Glr%d%n1,Glr%d%n2,isdir(1),iedir(1),isdir(2),&
        iedir(2),isdir(3),iedir(3),Glr%wfd%nseg_f,Glr%wfd%nvctr_f,&
        Glr%wfd%keygloc(1:,Glr%wfd%nseg_c+min(1,Glr%wfd%nseg_f):),&
-       Glr%wfd%keyvloc(Glr%wfd%nseg_c+min(1,Glr%wfd%nseg_f):),nseg_f,nvctr_f,Llr(ilr)%outofzone(:))
+       nseg_f,nvctr_f,Llr(ilr)%outofzone(:))
 
   ! Assign the values to Llr
   Llr(ilr)%wfd%nseg_c = nseg_c
@@ -1197,7 +1191,7 @@ subroutine determine_wfd_periodicity(ilr,nlr,Glr,Llr)!,outofzone)
   !coarse part
   call segkeys_periodic(Glr%d%n1,Glr%d%n2,Glr%d%n3,isdir(1),iedir(1),&
        isdir(2),iedir(2),isdir(3),iedir(3),&
-       Glr%wfd%nseg_c,Glr%wfd%nvctr_c,Glr%wfd%keygloc(1:,1:),Glr%wfd%keyvloc(1:),&
+       Glr%wfd%nseg_c,Glr%wfd%nvctr_c,Glr%wfd%keyvloc(1:),&
        Llr(ilr)%wfd%nseg_c,Llr(ilr)%wfd%nvctr_c,&
        Llr(ilr)%wfd%keygloc(1:,1:),Llr(ilr)%wfd%keyglob(1:,1:),Llr(ilr)%wfd%keyvloc(1:),&
        Llr(ilr)%wfd%keyvglob(1:),&
@@ -1206,7 +1200,6 @@ subroutine determine_wfd_periodicity(ilr,nlr,Glr,Llr)!,outofzone)
   !fine part
   call segkeys_periodic(Glr%d%n1,Glr%d%n2,Glr%d%n3,isdir(1),iedir(1),&
        isdir(2),iedir(2),isdir(3),iedir(3),Glr%wfd%nseg_f,Glr%wfd%nvctr_f,&
-       Glr%wfd%keygloc(1:,Glr%wfd%nseg_c+min(1,Glr%wfd%nseg_f):),&
        Glr%wfd%keyvloc(Glr%wfd%nseg_c+min(1,Glr%wfd%nseg_f):),&
        Llr(ilr)%wfd%nseg_f,Llr(ilr)%wfd%nvctr_f,&
        Llr(ilr)%wfd%keygloc(1:,Llr(ilr)%wfd%nseg_c+min(1,Llr(ilr)%wfd%nseg_f):),&
@@ -1221,11 +1214,10 @@ END SUBROUTINE determine_wfd_periodicity
 
 
 !> Calculates the number of segments and elements in localisation region
-subroutine num_segkeys_periodic(n1,n2,n3,i1sc,i1ec,i2sc,i2ec,i3sc,i3ec,nseg,nvctr,keyg,keyv,&
+subroutine num_segkeys_periodic(n1,n2,i1sc,i1ec,i2sc,i2ec,i3sc,i3ec,nseg,nvctr,keyg,&
      nseg_loc,nvctr_loc,outofzone)
   implicit none
-  integer, intent(in) :: n1,n2,n3,i1sc,i1ec,i2sc,i2ec,i3sc,i3ec,nseg,nvctr
-  integer, dimension(nseg), intent(in) :: keyv
+  integer, intent(in) :: n1,n2,i1sc,i1ec,i2sc,i2ec,i3sc,i3ec,nseg,nvctr
   integer, dimension(2,nseg), intent(in) :: keyg
   integer, intent(out) :: nseg_loc,nvctr_loc
   integer, dimension(3),intent(in) :: outofzone
@@ -1299,12 +1291,11 @@ subroutine num_segkeys_periodic(n1,n2,n3,i1sc,i1ec,i2sc,i2ec,i3sc,i3ec,nseg,nvct
 END SUBROUTINE num_segkeys_periodic
 
 
-subroutine segkeys_periodic(n1,n2,n3,i1sc,i1ec,i2sc,i2ec,i3sc,i3ec,nseg,nvctr,keyg,keyv,&
+subroutine segkeys_periodic(n1,n2,n3,i1sc,i1ec,i2sc,i2ec,i3sc,i3ec,nseg,nvctr,keyg,&
      nseg_loc,nvctr_loc,keygloc,keyglob,keyvloc,keyvglob,outofzone)
   use dynamic_memory
   implicit none
   integer, intent(in) :: n1,n2,n3,i1sc,i1ec,i2sc,i2ec,i3sc,i3ec,nseg,nvctr,nseg_loc,nvctr_loc
-  integer, dimension(nseg), intent(in) :: keyv
   integer, dimension(2,nseg), intent(in) :: keyg
   integer, dimension(3), intent(in) :: outofzone
   integer, dimension(nseg_loc), intent(out) :: keyvglob
@@ -1521,7 +1512,7 @@ subroutine transform_keyglob_to_keygloc(gmesh,Llr,nseg,keyglob,keygloc)
   integer, dimension(2,nseg),intent(in) :: keyglob
   integer, dimension(2,nseg),intent(out) :: keygloc
   !local variables
-  integer :: i, j, j0, ii, iz, iy, ix, n1p1, np, span
+  integer :: j, j0, ii, iz, iy, ix, n1p1, np, span
 
   call f_routine(id='transform_keyglob_to_keygloc')
 
@@ -1719,13 +1710,13 @@ subroutine fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,  &
   !local variables
   integer, parameter :: START_=1,END_=2
   real(kind=8), parameter :: eps_mach=1.d-12
-  integer :: i1,i2,i3,iat,ml1,ml2,ml3,mu1,mu2,mu3,j1,j2,j3,i1s,i1e,i2s,i2e,i3s,i3e,i
+  integer :: i1,i2,i3,iat,i
   integer :: natp, isat, iiat
   !$ integer, external:: omp_get_num_threads,omp_get_thread_num
   !$ integer :: ithread,nthread
-  real(gp) :: dx,dy2,dz2,rad,dy2pdz2,radsq
+  real(gp) :: rad
   logical :: parallel
-  integer, dimension(2,3) :: nbox_limit,nbox,nbox_tmp
+  integer, dimension(2,3) :: nbox_limit,nbox
 !  logical, dimension(0:n1,0:n2,0:n3) :: logrid_tmp
   type(box_iterator) :: bit
   !logical, dimension(0:n1,0:n2,0:n3) :: logrid_tmp

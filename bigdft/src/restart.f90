@@ -4259,7 +4259,7 @@ subroutine get_derivative_supportfunctions(ndim, hgrid, lzd, lorbs, phi, phid)
      iiorb=lorbs%isorb+iorb
      ilr=lorbs%inWhichLocreg(iiorb)
 
-     call get_one_derivative_supportfunction(lzd%llr(ilr),hgrid,phi(ist),phid(ist1))
+     call get_one_derivative_supportfunction(lzd%llr(ilr),phi(ist),phid(ist1))
 
      ist = ist + lzd%llr(ilr)%wfd%nvctr_c + 7*lzd%llr(ilr)%wfd%nvctr_f
      ist1 = ist1 + 3*(lzd%llr(ilr)%wfd%nvctr_c + 7*lzd%llr(ilr)%wfd%nvctr_f)

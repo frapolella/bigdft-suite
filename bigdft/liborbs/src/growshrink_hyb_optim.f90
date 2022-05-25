@@ -330,6 +330,7 @@ enddo
 !$omp do
 do l=(ndat/8)*8+1,ndat
    do i=0,n1
+      tt=modul(i-8)
       !SERIOUS DOUBTS ABOUT THIS LINE
       y2i =fil2(16,1)*x(tt,l)
       y2i1=0._wp

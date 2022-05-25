@@ -127,10 +127,6 @@ subroutine wpdot_keys(  &
   !these arrays have to be allocatable
   integer, dimension(maseg_c) :: keyag_c_lin !>linear version of second indices of keyag_c
   integer, dimension(maseg_f) :: keyag_f_lin !>linear version of second indices of keyag_f
-  !Variables for OpenMP
-  !$ integer :: ithread,nthread,nchunk
-  !$ integer :: omp_get_thread_num,omp_get_num_threads
-  !$ integer :: ibsegs, ibsege
 
   keyag_c_lin = keyag_c(1,:) !speed up access in hunt subroutine by consecutive arrangement in memory
   keyag_f_lin = keyag_f(1,:) !speed up access in hunt subroutine by consecutive arrangement in memory
@@ -345,10 +341,6 @@ subroutine wpdot_keys_pack(  &
   !these arrays have to be allocatable
   integer, dimension(maseg_c) :: keyag_c_lin !>linear version of second indices of keyag_c
   integer, dimension(maseg_f) :: keyag_f_lin !>linear version of second indices of keyag_f
-  !Variables for OpenMP
-  !$ integer :: ithread,nthread,nchunk
-  !$ integer :: omp_get_thread_num,omp_get_num_threads
-  !$ integer :: ibsegs,ibsege
 
   keyag_c_lin = keyag_c(1,:) !speed up access in hunt subroutine by consecutive arrangement in memory
   keyag_f_lin = keyag_f(1,:) !speed up access in hunt subroutine by consecutive arrangement in memory
@@ -571,10 +563,6 @@ subroutine waxpy_keys_unpack(  &
   !these arrays have to be allocatable
   integer, dimension(maseg_c) :: keyag_c_lin !>linear version of second indices of keyag_c
   integer, dimension(maseg_f) :: keyag_f_lin !>linear version of second indices of keyag_f
-  !Variables for OpenMP
-  !$ integer :: ithread,nthread,nchunk
-  !$ integer :: omp_get_thread_num,omp_get_num_threads
-  !$ integer :: ibsegs,ibsege
 
   keyag_c_lin = keyag_c(1,:) !speed up access in hunt subroutine by consecutive arrangement in memory
   keyag_f_lin = keyag_f(1,:) !speed up access in hunt subroutine by consecutive arrangement in memory
@@ -1019,8 +1007,6 @@ subroutine count_wblas_segs(maseg,mbseg,keyag_lin,keyag,keybg,nbsegs)
   !local variables
   integer :: ibseg,jb1,jb0,length,ja0,ja1,imask
   integer :: iaseg0
-  !Variables for OpenMP
-  !$ integer :: ibsegs,ibsege
 
   !$omp parallel default (none) &
   !$omp shared (maseg,keyag,keyag_lin,keybg,mbseg,nbsegs)&
@@ -1106,8 +1092,6 @@ subroutine fill_wblas_segs(maseg,mbseg,mask_segs,isegs_offset,keyag_lin,keyag,ke
   !local variables
   integer :: ibseg,jaj,jb1,jb0,jbj,iaoff,iboff,length,ja0,ja1,imask
   integer :: iaseg0
-  !Variables for OpenMP
-  !$ integer :: ibsegs,ibsege
 
   !$omp parallel default (none) &
   !$omp shared (maseg,keyav,keyag,keyag_lin,keybg,mbseg,keybv,isegs_offset,amask)&

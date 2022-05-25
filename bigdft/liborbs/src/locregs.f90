@@ -86,7 +86,7 @@ module locregs
   public :: allocate_wfd,copy_locreg_descriptors,copy_grid_dimensions
   public :: check_overlap,check_overlap_cubic_periodic,check_overlap_from_descriptors_periodic,lr_box
   public :: init_lr,reset_lr,extract_lr,store_lr,steal_lr,gather_locreg_storage
-  public :: lr_storage_init, lr_storage_free
+  public :: lr_storage_init, lr_storage_free, lr_is_stored, lr_is_stolen
   public :: communicate_locreg_descriptors_basics
   public :: get_isf_offset,ensure_locreg_bounds
 
@@ -96,6 +96,7 @@ contains
   !> Create a grid_dimensions instance with all dimensions equal to 0.
   pure function grid_null() result(g)
     type(grid_dimensions) :: g
+    g%n1 = 0
   end function grid_null
 
 
@@ -341,7 +342,6 @@ contains
     integer, dimension(lr_full_size), intent(in) :: src
     logical, intent(in), optional :: bounds
     !local variables
-    logical :: bounds_
     integer, dimension(:), pointer :: buffer
 
     call locreg_decode(src,lr_size,lr)
@@ -508,7 +508,7 @@ contains
     integer, intent(in) :: nproc, mpi_comm
     !local variables
     integer :: ilr,iilr,encoding_buffer_idx,nlr
-    integer :: lr_full_size,nlrp,encoding_buffer_size
+    integer :: lr_full_size,encoding_buffer_size
     integer(f_long) :: full_encoding_buffer_size
     type(fmpi_win) :: win_counts
     integer, dimension(:), allocatable :: encoding_buffer

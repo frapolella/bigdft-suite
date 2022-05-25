@@ -320,7 +320,7 @@ subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,con
                    err_name='BIGDFT_RUNTIME_ERROR')
            end if
         end if
-        call precondition_ket(iproc, nproc, ncong, confdatarr(iorb), ncplx, &
+        call precondition_ket(ncong, confdatarr(iorb), ncplx, &
              (/ hx, hy, hz /), (/ kx,ky,kz /), Lzd%Llr(ilr), &
              orbs%eval(orbs%isorb+iorb), eval_zero, hpsi(1+ist), scpr, &
              linear_precond_convol_workarrays(iorb), linear_precond_workarrays(iorb))

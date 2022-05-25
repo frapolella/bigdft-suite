@@ -7,7 +7,7 @@
 !!   or http://www.gnu.org/copyleft/gpl.txt .
 !!   For the list of contributors, see ~/AUTHORS
 
-subroutine ConvolQuartic4(iproc, nproc, n1, n2, n3, nfl1, nfu1, nfl2, nfu2, nfl3, nfu3,  &
+subroutine ConvolQuartic4(n1, n2, n3, nfl1, nfu1, nfl2, nfu2, nfl3, nfu3,  &
            hx, hy, hz, offsetx, offsety, offsetz, ibyz_c, ibxz_c, ibxy_c, ibyz_f, ibxz_f, ibxy_f, &
            rxyzConf, potentialPrefac, with_kinetic, cprecr, maxdim, &
            xx_c, xx_f1, xx_f, xy_c, xy_f2, xy_f,  xz_c, xz_f4, xz_f, &
@@ -615,7 +615,7 @@ subroutine ConvolQuartic4(iproc, nproc, n1, n2, n3, nfl1, nfu1, nfl2, nfu2, nfl3
 
 
   ! Calling arguments
-  integer,intent(in) :: iproc, nproc, n1, n2, n3, nfl1, nfu1, nfl2, nfu2, nfl3, nfu3, offsetx, offsety, offsetz, maxdim
+  integer,intent(in) :: n1, n2, n3, nfl1, nfu1, nfl2, nfu2, nfl3, nfu3, offsetx, offsety, offsetz, maxdim
   real(gp),intent(in) :: hx, hy, hz, potentialPrefac, cprecr
   logical,intent(in) :: with_kinetic
   real(8),dimension(3) :: rxyzConf
@@ -691,7 +691,7 @@ subroutine ConvolQuartic4(iproc, nproc, n1, n2, n3, nfl1, nfu1, nfl2, nfu2, nfl3
   real(kind=8) :: tt6a0, tt6b0, tt6c0, tt6e0                     
   real(kind=8) :: tt7a0, tt7b0, tt7c0, tt7e0                     
   logical:: with_confpot
-  real(kind=8) :: prefacx1, hgridx2, hgridx3, ddot
+  real(kind=8) :: prefacx1, hgridx2, hgridx3
   real(kind=8) :: prefacy1, hgridy2, hgridy3
   real(kind=8) :: prefacz1, hgridz2, hgridz3
 
@@ -1850,3 +1850,50 @@ subroutine ConvolQuartic4(iproc, nproc, n1, n2, n3, nfl1, nfu1, nfl2, nfu2, nfl3
 
 END SUBROUTINE ConvolQuartic4
 
+!> ypsi = @f$(1/2) \nabla^2 xpsi + cprecr xpsi@f$
+subroutine calc_grad_reza(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, & 
+     nseg_c,nvctr_c,keyg_c,keyv_c,nseg_f,nvctr_f,keyg_f,keyv_f, &
+     scal,cprecr,hgrid,ibyz_c,ibxz_c,ibxy_c,ibyz_f,ibxz_f,ibxy_f,&
+     xpsi_c,xpsi_f,ypsi_c,ypsi_f,&
+     xpsig_c,xpsig_f,ypsig_c,ypsig_f,x_f1,x_f2,x_f3)
+  use liborbs_precisions
+  implicit none
+  integer, intent(in) :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
+  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
+  real(wp), intent(in) :: cprecr
+  real(gp), intent(in) :: hgrid
+  integer, dimension(nseg_c), intent(in) :: keyv_c
+  integer, dimension(nseg_f), intent(in) :: keyv_f
+  integer, dimension(2,nseg_c), intent(in) :: keyg_c
+  integer, dimension(2,nseg_f), intent(in) :: keyg_f
+  integer, dimension(2,0:n2,0:n3), intent(in) :: ibyz_c,ibyz_f
+  integer, dimension(2,0:n1,0:n3), intent(in) :: ibxz_c,ibxz_f
+  integer, dimension(2,0:n1,0:n2), intent(in) :: ibxy_c,ibxy_f
+  real(wp), dimension(0:3), intent(in) :: scal
+  real(wp), dimension(nvctr_c), intent(in) :: xpsi_c
+  real(wp), dimension(7,nvctr_f), intent(in) :: xpsi_f
+  real(wp), dimension(nvctr_c), intent(out) :: ypsi_c
+  real(wp), dimension(7,nvctr_f), intent(out) :: ypsi_f
+  real(wp), dimension(0:n1,0:n2,0:n3), intent(inout) :: xpsig_c,ypsig_c
+  real(wp), dimension(7,nfl1:nfu1,nfl2:nfu2,nfl3:nfu3), intent(inout) :: xpsig_f,ypsig_f
+  real(wp), dimension(nfl1:nfu1,nfl2:nfu2,nfl3:nfu3), intent(inout) :: x_f1
+  real(wp), dimension(nfl2:nfu2,nfl1:nfu1,nfl3:nfu3), intent(inout) :: x_f2
+  real(wp), dimension(nfl3:nfu3,nfl1:nfu1,nfl2:nfu2), intent(inout) :: x_f3
+
+  call uncompress_forstandard(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,  &
+       nseg_c,nvctr_c,keyg_c,keyv_c,  & 
+       nseg_f,nvctr_f,keyg_f,keyv_f,  & 
+       scal,xpsi_c,xpsi_f,xpsig_c,xpsig_f,x_f1,x_f2,x_f3)
+
+!!  ypsig_c=xpsig_c
+!!  ypsig_f=xpsig_f
+  call Convolkinetic(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, & 
+       cprecr,hgrid,ibyz_c,ibxz_c,ibxy_c,ibyz_f,ibxz_f,ibxy_f,xpsig_c,&
+       xpsig_f,ypsig_c,ypsig_f,x_f1,x_f2,x_f3)
+
+  call compress_forstandard(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,  &
+       nseg_c,nvctr_c,keyg_c,keyv_c,  & 
+       nseg_f,nvctr_f,keyg_f,keyv_f,  & 
+       scal,ypsig_c,ypsig_f,ypsi_c,ypsi_f)
+
+END SUBROUTINE calc_grad_reza

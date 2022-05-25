@@ -121,55 +121,6 @@ subroutine precond_locham(ncplx,lr,hx,hy,hz,kx,ky,kz,&
    end if
 END SUBROUTINE precond_locham
 
-
-!> ypsi = @f$(1/2) \nabla^2 xpsi + cprecr xpsi@f$
-subroutine calc_grad_reza(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, & 
-     nseg_c,nvctr_c,keyg_c,keyv_c,nseg_f,nvctr_f,keyg_f,keyv_f, &
-     scal,cprecr,hgrid,ibyz_c,ibxz_c,ibxy_c,ibyz_f,ibxz_f,ibxy_f,&
-     xpsi_c,xpsi_f,ypsi_c,ypsi_f,&
-     xpsig_c,xpsig_f,ypsig_c,ypsig_f,x_f1,x_f2,x_f3)
-  use liborbs_precisions
-  implicit none
-  integer, intent(in) :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
-  real(wp), intent(in) :: cprecr
-  real(gp), intent(in) :: hgrid
-  integer, dimension(nseg_c), intent(in) :: keyv_c
-  integer, dimension(nseg_f), intent(in) :: keyv_f
-  integer, dimension(2,nseg_c), intent(in) :: keyg_c
-  integer, dimension(2,nseg_f), intent(in) :: keyg_f
-  integer, dimension(2,0:n2,0:n3), intent(in) :: ibyz_c,ibyz_f
-  integer, dimension(2,0:n1,0:n3), intent(in) :: ibxz_c,ibxz_f
-  integer, dimension(2,0:n1,0:n2), intent(in) :: ibxy_c,ibxy_f
-  real(wp), dimension(0:3), intent(in) :: scal
-  real(wp), dimension(nvctr_c), intent(in) :: xpsi_c
-  real(wp), dimension(7,nvctr_f), intent(in) :: xpsi_f
-  real(wp), dimension(nvctr_c), intent(out) :: ypsi_c
-  real(wp), dimension(7,nvctr_f), intent(out) :: ypsi_f
-  real(wp), dimension(0:n1,0:n2,0:n3), intent(inout) :: xpsig_c,ypsig_c
-  real(wp), dimension(7,nfl1:nfu1,nfl2:nfu2,nfl3:nfu3), intent(inout) :: xpsig_f,ypsig_f
-  real(wp), dimension(nfl1:nfu1,nfl2:nfu2,nfl3:nfu3), intent(inout) :: x_f1
-  real(wp), dimension(nfl2:nfu2,nfl1:nfu1,nfl3:nfu3), intent(inout) :: x_f2
-  real(wp), dimension(nfl3:nfu3,nfl1:nfu1,nfl2:nfu2), intent(inout) :: x_f3
-
-  call uncompress_forstandard(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,  &
-       nseg_c,nvctr_c,keyg_c,keyv_c,  & 
-       nseg_f,nvctr_f,keyg_f,keyv_f,  & 
-       scal,xpsi_c,xpsi_f,xpsig_c,xpsig_f,x_f1,x_f2,x_f3)
-
-!!  ypsig_c=xpsig_c
-!!  ypsig_f=xpsig_f
-  call Convolkinetic(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, & 
-       cprecr,hgrid,ibyz_c,ibxz_c,ibxy_c,ibyz_f,ibxz_f,ibxy_f,xpsig_c,&
-       xpsig_f,ypsig_c,ypsig_f,x_f1,x_f2,x_f3)
-
-  call compress_forstandard(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,  &
-       nseg_c,nvctr_c,keyg_c,keyv_c,  & 
-       nseg_f,nvctr_f,keyg_f,keyv_f,  & 
-       scal,ypsig_c,ypsig_f,ypsi_c,ypsi_f)
-
-END SUBROUTINE calc_grad_reza
-
 subroutine prec_diag(n1,n2,n3,hgrid,nseg_c,nvctr_c,nvctr_f,&
      keyg_c,keyv_c,hpsi_c,hpsi_f,c,scal,a2,b2)
   use liborbs_precisions
@@ -856,12 +807,7 @@ subroutine precondition_preconditioner(lr,ncplx,hx,hy,hz,scal,cprecr,w,x,b)
         !	Arrays psifscf and ww serve as work arrays for the Fourier
         call prec_fft_wire_fast(lr%d%n1,lr%d%n2,lr%d%n3,lr%wfd%nseg_c,lr%wfd%nvctr_c,&
              lr%wfd%nseg_f,lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
-             cprecr,hx,hy,hz,x(1,idx),&
-             !w%psifscf(1),w%psifscf(lr%d%n1+2),w%ww(1),&  ! here consistency
-             !has to be checked wrt subroutine prec_fft_wire_fast (kern_k1 was
-             !removed as input wrt the original slab subroutine)
-             w%psifscf(1),w%ww(1),&
-             w%ww(2*((lr%d%n1+1)/2+1)*(lr%d%n2+1)*(lr%d%n3+1)+1))
+             cprecr,hx,hy,hz,x(1,idx),w%kern_k3,w%x_c)
 
         !we will probably have to rescale x by fac=1.0_gp/scal(0)**2
         call dscal(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,1.0_gp/scal(0)**2,x(1,idx),1)
@@ -901,8 +847,7 @@ subroutine cprecr_from_eval(mesh,eval_zero,eval,cprecr)
 
 END SUBROUTINE cprecr_from_eval
 
-subroutine precondition_ket(iproc, nproc, &
-     ncong,confdata,ncplx,hgrids,kpoint,lr,eval,eval_zero,hpsi,scpr,&
+subroutine precondition_ket(ncong,confdata,ncplx,hgrids,kpoint,lr,eval,eval_zero,hpsi,scpr,&
      lin_prec_conv_work,lin_prec_work)
   use liborbs_precisions
   use wrapper_linalg, only: nrm2
@@ -910,13 +855,13 @@ subroutine precondition_ket(iproc, nproc, &
   use locreg_operations, only: confpot_data, workarrays_quartic_convolutions,workarr_precond
   use at_domain, only: domain_geocode
   implicit none
-  integer, intent(in) :: iproc, nproc, ncong,ncplx
+  integer, intent(in) :: ncong,ncplx
   real(gp), intent(in) :: eval,eval_zero
   type(confpot_data), intent(in) :: confdata
   type(locreg_descriptors), intent(in) :: lr
   real(gp), dimension(3), intent(in) :: hgrids,kpoint
   real(wp), intent(out) :: scpr
-  real(wp), dimension(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)), intent(in) :: hpsi
+  real(wp), dimension(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)), intent(inout) :: hpsi
   !> convolution workarrays for the linear case
   type(workarrays_quartic_convolutions), intent(inout) :: lin_prec_conv_work
   type(workarr_precond), intent(inout) :: lin_prec_work
@@ -938,7 +883,7 @@ subroutine precondition_ket(iproc, nproc, &
         ! When preconditioning the support functions, take as eigenvalue -0.5, as the Kohn-Sham
         ! eigenvalues do not really have a meaning for the support functions
         call cprecr_from_eval(lr%mesh_coarse,eval_zero,-0.5d0,cprecr)
-        call solvePrecondEquation(iproc,nproc,lr,ncplx,ncong,&
+        call solvePrecondEquation(lr,ncplx,ncong,&
              cprecr,&
              hgrids(1),hgrids(2),hgrids(3),&
              kpoint(1),kpoint(2),kpoint(3),&

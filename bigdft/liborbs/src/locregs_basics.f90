@@ -501,12 +501,11 @@ subroutine comb_grow_all_hybrid(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,nw1,nw2&
 
 END SUBROUTINE comb_grow_all_hybrid
 
-subroutine get_one_derivative_supportfunction(lr,hgrid,phi,phid)
+subroutine get_one_derivative_supportfunction(lr,phi,phid)
    use locregs
    implicit none
    
    ! Calling arguments
-   real(kind=8),intent(in) :: hgrid
    type(locreg_descriptors),intent(in) :: lr
    real(kind=8),dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),intent(in) :: phi !< Basis functions
    real(kind=8),dimension(3*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)),intent(inout) :: phid  !< Derivative basis functions
@@ -536,7 +535,7 @@ subroutine get_one_derivative_supportfunction(lr,hgrid,phi,phid)
    call createDerivativeBasis(lr%d%n1, lr%d%n2, lr%d%n3, &
         lr%d%nfl1, lr%d%nfu1, lr%d%nfl2, lr%d%nfu2, &
         lr%d%nfl3, lr%d%nfu3,  &
-        hgrid, lr%bounds%kb%ibyz_c, lr%bounds%kb%ibxz_c, lr%bounds%kb%ibxy_c, &
+        lr%bounds%kb%ibyz_c, lr%bounds%kb%ibxz_c, lr%bounds%kb%ibxy_c, &
         lr%bounds%kb%ibyz_f, lr%bounds%kb%ibxz_f, lr%bounds%kb%ibxy_f, &
         w_c, w_f, w_f1, w_f2, w_f3, phix_c, phix_f, phiy_c, phiy_f, phiz_c, phiz_f)
 

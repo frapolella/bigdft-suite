@@ -54,6 +54,8 @@ module compression
   public :: nullify_wfd_pointers,broadcast_wfd_keys
   public :: wfd_keys_from_buffer
   public :: init_from_full_grids, init_from_sub_grids
+  public :: wfd_null, wfd_to_wfd_null
+  public :: send_wfd_keys, recv_wfd_keys
 
 contains
 

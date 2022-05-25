@@ -323,12 +323,10 @@ subroutine convolut_kinetic_wire_T(n1,n2,n3,hgrid,x,y,ekin)
   real(wp),intent(out)::ekin
   !local variables
   integer, parameter :: lowfil=-14,lupfil=14
-  integer :: i1,i2,i3,i,l,j
-  real(wp) :: tt
+  integer :: i
   real(wp), dimension(3) :: scale
   real(wp), dimension(lowfil:lupfil,3) :: fil
   
-  integer :: mod_arr1(lowfil:n1+lupfil)   
   integer :: mod_arr3(lowfil:n3+lupfil)   
   !integer :: ncount0,ncount1,ncount_max,ncount_rate
 

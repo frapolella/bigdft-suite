@@ -185,10 +185,10 @@ module locregs_init
          end if
          nspin=1 !this must be modified later
          if (global) then
-            call Lpsi_to_global2(iproc, sdim, ldim, norb, nspin, lzdsmall%glr, &
+            call Lpsi_to_global2(sdim, ldim, norb, nspin, lzdsmall%glr, &
                  lzdsmall%llr(ilr), phismall(ists), philarge(istl))
          else
-            call Lpsi_to_global2(iproc, sdim, ldim, norb, nspin, lzdlarge%llr(ilr), &
+            call Lpsi_to_global2(sdim, ldim, norb, nspin, lzdlarge%llr(ilr), &
                  lzdsmall%llr(ilr), phismall(ists), philarge(istl))
          end if
          ists=ists+sdim
@@ -294,7 +294,7 @@ module locregs_init
              ! Determine the extrema of this localization regions (using only the coarse part, since this is always larger or equal than the fine part).
              call determine_boxbounds_sphere(gperx, gpery, gperz, glr%d%n1, glr%d%n2, glr%d%n3, glr%ns1, glr%ns2, glr%ns3, &
                   hx, hy, hz, llr(ilr)%locrad, llr(ilr)%locregCenter, &
-                  glr%wfd%nseg_c, glr%wfd%keygloc, glr%wfd%keyvloc, &
+                  glr%wfd%nseg_c, glr%wfd%keygloc, &
                   nbox(1,1),nbox(1,2),nbox(1,3),nbox(2,1),nbox(2,2),nbox(2,3))
              !!!>isx, isy, isz, iex, iey, iez)
              !write(*,'(a,3i7)') 'ilr, isx, iex', ilr, isx, iex

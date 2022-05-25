@@ -292,7 +292,7 @@ END SUBROUTINE prec_fft_slab_fast
 !! hpsi is the right hand side on input and the solution on output
 subroutine prec_fft_wire_fast(n1,n2,n3, &
      nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,hx,hy,hz,hpsi,kern_k3,z,x_c)
+     cprecr,hx,hy,hz,hpsi,kern_k3,x_c)
   use liborbs_precisions
   implicit none 
   integer, intent(in) :: n1,n2,n3
@@ -304,7 +304,6 @@ subroutine prec_fft_wire_fast(n1,n2,n3, &
   !local variables
   real(gp) :: kern_k3(0:n3)
   real(wp) :: x_c(0:n1,0:n2,0:n3)! in and out of Fourier preconditioning
-  real(wp) :: z(2,0:(n1+1)/2,0:n2,0:n3)! work array for FFT
 
   ! diagonally precondition the wavelet part  
   if (nvctr_f > 0) then

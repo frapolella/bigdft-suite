@@ -30,6 +30,7 @@ module rototranslations
 
   public :: set_translation,set_rototranslation,frag_center,rototranslation_identity
   public :: find_and_set_rotation
+  public :: rotate_vector
   
 contains
 
@@ -54,7 +55,6 @@ contains
 
   pure subroutine set_no_translation(ft)
     implicit none
-    real(gp), dimension(3) :: src,dest
     type(rototranslation), intent(inout) :: ft
 
     ft%rot_center_dest=ft%rot_center_src
@@ -95,7 +95,8 @@ contains
     !local variables
     real(gp) :: J
     real(gp), dimension(3,3) :: R
-    
+
+    J = 0._gp
     call find_rotation(nat,src,dest,R,J)
     ft%Werror=J
     call set_rotation(ft,R)
@@ -202,6 +203,7 @@ contains
     !character(len=100) :: subname
 
     !subname='find_frag_trans'
+    J = 0._gp
 
     !find the error with the identity transformation
     J0=0.0_gp
@@ -358,7 +360,7 @@ contains
     real(gp), dimension(3) :: rot_axis
 
     !local variables
-    real(gp) :: dnrm2, norm
+    real(gp) :: norm
     integer :: i
 
     rot_axis(1)=R_mat(3,2)-R_mat(2,3)    

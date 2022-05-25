@@ -8,7 +8,7 @@
 !!    For the list of contributors, see ~/AUTHORS
 subroutine createDerivativeBasis(n1,n2,n3, &
      nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,  &
-     hgrid,ibyz_c,ibxz_c,ibxy_c,ibyz_f,ibxz_f,ibxy_f,&
+     ibyz_c,ibxz_c,ibxy_c,ibyz_f,ibxz_f,ibxy_f,&
      w_c, w_f, w_f1, w_f2, w_f3, x_c, x_f, y_c, y_f, z_c, z_f)
      
   use liborbs_precisions
@@ -17,7 +17,6 @@ subroutine createDerivativeBasis(n1,n2,n3, &
 
   ! Calling arguments
   integer, intent(in) :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
-  real(gp), intent(in) :: hgrid
   integer, dimension(2,0:n2,0:n3), intent(in) :: ibyz_c,ibyz_f
   integer, dimension(2,0:n1,0:n3), intent(in) :: ibxz_c,ibxz_f
   integer, dimension(2,0:n1,0:n2), intent(in) :: ibxy_c,ibxy_f
@@ -446,7 +445,7 @@ END SUBROUTINE createDerivativeBasis
 
 
 !> Expands the compressed wavefunction in vector form (psi_c,psi_f) into the psig format
-subroutine uncompress_for_quartic_convolutions(n1, n2, n3, nfl1, nfu1, nfl2, nfu2, nfl3, nfu3,  & 
+subroutine uncompress_for_quartic_convolutions(n1, n2, & 
      mseg_c, mvctr_c, keyg_c, keyv_c,  & 
      mseg_f, mvctr_f, keyg_f, keyv_f,  & 
      scal, psi_c, psi_f, &
@@ -455,7 +454,7 @@ subroutine uncompress_for_quartic_convolutions(n1, n2, n3, nfl1, nfu1, nfl2, nfu
   use locreg_operations
   use dynamic_memory
   implicit none
-  integer,intent(in) :: n1, n2, n3, nfl1, nfu1, nfl2, nfu2, nfl3, nfu3, mseg_c, mvctr_c, mseg_f, mvctr_f
+  integer,intent(in) :: n1, n2, mseg_c, mvctr_c, mseg_f, mvctr_f
   integer,dimension(mseg_c),intent(in) :: keyv_c
   integer,dimension(mseg_f),intent(in) :: keyv_f
   integer,dimension(2,mseg_c),intent(in) :: keyg_c
@@ -471,7 +470,7 @@ subroutine uncompress_for_quartic_convolutions(n1, n2, n3, nfl1, nfu1, nfl2, nfu
 
   !$omp parallel default(private) &
   !$omp shared(scal) &
-  !$omp shared(psi_c,psi_f,keyv_c,keyg_c,keyv_f,keyg_f,n1,n2,n3,mseg_c,mseg_f,work)
+  !$omp shared(psi_c,psi_f,keyv_c,keyg_c,keyv_f,keyg_f,n1,n2,mseg_c,mseg_f,work)
   !!! coarse part
   !$omp do
   do iseg=1,mseg_c
@@ -542,3 +541,102 @@ subroutine uncompress_for_quartic_convolutions(n1, n2, n3, nfl1, nfu1, nfl2, nfu
   call f_release_routine()
 
 END SUBROUTINE uncompress_for_quartic_convolutions
+
+
+
+
+!> WRONG DESCRIPTION
+!! This subroutine uncompresses the wave function, applies the operators on it, 
+!! and compresses it again. The operators are: kinetic energy + cprec*Id + r^4.
+!! Here cprecr is a constant and r^4 is the confinement potential of the form
+!! lin%potentialPrefac*[(x-x0)^4 + (y-y0)^4 + (z-z0)^4]
+subroutine applyOperator(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, ns1, ns2, ns3, &
+     nseg_c,nvctr_c,keyg_c,keyv_c,nseg_f,nvctr_f,keyg_f,keyv_f, &
+     scal,cprecr,hx,hy,hz,ibyz_c,ibxz_c,ibxy_c,ibyz_f,ibxz_f,ibxy_f,&
+     xpsi_c,xpsi_f,ypsi_c,ypsi_f,&
+     rxyzParab, parabPrefac, confPotOrder,work_conv)
+
+  use liborbs_precisions
+  use liborbs_profiling
+  use locreg_operations
+  use dynamic_memory
+
+  implicit none
+  integer, intent(in) :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, ns1, ns2, ns3
+  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f,confPotOrder
+  real(wp), intent(in) :: cprecr
+  real(gp), intent(in) :: hx, hy, hz
+  integer, dimension(nseg_c), intent(in) :: keyv_c
+  integer, dimension(nseg_f), intent(in) :: keyv_f
+  integer, dimension(2,nseg_c), intent(in) :: keyg_c
+  integer, dimension(2,nseg_f), intent(in) :: keyg_f
+  integer, dimension(2,0:n2,0:n3), intent(in) :: ibyz_c,ibyz_f
+  integer, dimension(2,0:n1,0:n3), intent(in) :: ibxz_c,ibxz_f
+  integer, dimension(2,0:n1,0:n2), intent(in) :: ibxy_c,ibxy_f
+  real(wp), dimension(0:3), intent(in) :: scal
+  real(wp), dimension(nvctr_c), intent(in) :: xpsi_c
+  real(wp), dimension(7,nvctr_f), intent(in) :: xpsi_f
+  real(wp), dimension(nvctr_c), intent(out) :: ypsi_c
+  real(wp), dimension(7,nvctr_f), intent(out) :: ypsi_f
+  real(8),dimension(3),intent(in):: rxyzParab
+  real(8):: parabPrefac
+  type(workarrays_quartic_convolutions),intent(inout):: work_conv
+  ! Local variables
+  character(len=*),parameter:: subname='applyOperator'
+
+
+  call f_routine(id='applyOperator')
+
+  ! Uncompress the wavefunction.
+  call f_routine(id='call_to_uncompress_for_quartic_convolutions')
+  call uncompress_for_quartic_convolutions(n1, n2, &
+       nseg_c, nvctr_c, keyg_c, keyv_c, nseg_f, nvctr_f,  keyg_f, keyv_f, &
+       scal, xpsi_c, xpsi_f, &
+       work_conv)
+  call f_release_routine()
+
+  ! Apply the  following operators to the wavefunctions: kinetic energy + cprec*Id + r^4.
+  if(confPotOrder==4) then
+      call f_timing(CONVOL_QUARTIC_CAT(),'ON')
+      call ConvolQuartic4(n1, n2, n3, nfl1, nfu1, nfl2, nfu2, nfl3, nfu3, &
+           hx, hy, hz, ns1, ns2, ns3, ibyz_c, ibxz_c, ibxy_c, ibyz_f, ibxz_f, ibxy_f, &
+           rxyzParab, parabPrefac, .true., cprecr, max(n1,n2,n3), &
+           work_conv%xx_c, work_conv%xx_f1, work_conv%xx_f, &
+           work_conv%xy_c, work_conv%xy_f2, work_conv%xy_f, &
+           work_conv%xz_c, work_conv%xz_f4, work_conv%xz_f, &
+           work_conv%aeff0array, work_conv%beff0array, work_conv%ceff0array, work_conv%eeff0array, &
+           work_conv%aeff0_2array, work_conv%beff0_2array, work_conv%ceff0_2array, work_conv%eeff0_2array, &
+           work_conv%aeff0_2auxarray, work_conv%beff0_2auxarray, work_conv%ceff0_2auxarray, work_conv%eeff0_2auxarray, &
+           work_conv%xya_c, work_conv%xyc_c, &
+           work_conv%xza_c, work_conv%xzc_c, &
+           work_conv%yza_c, work_conv%yzc_c, &
+           work_conv%xya_f, work_conv%xyb_f, work_conv%xyc_f, work_conv%xye_f, &
+           work_conv%xza_f, work_conv%xzb_f, work_conv%xzc_f, work_conv%xze_f, &
+           work_conv%yza_f, work_conv%yzb_f, work_conv%yzc_f, work_conv%yze_f, &
+!           work_conv%aeff0, work_conv%aeff1, work_conv%aeff2, work_conv%aeff3, &
+!           work_conv%beff0, work_conv%beff1, work_conv%beff2, work_conv%beff3, &
+!           work_conv%ceff0, work_conv%ceff1, work_conv%ceff2, work_conv%ceff3, &
+!           work_conv%eeff0, work_conv%eeff1, work_conv%eeff2, work_conv%eeff3, &
+!           work_conv%aeff0_2, work_conv%aeff1_2, work_conv%aeff2_2, work_conv%aeff3_2, &
+!           work_conv%beff0_2, work_conv%beff1_2, work_conv%beff2_2, work_conv%beff3_2, &
+!           work_conv%ceff0_2, work_conv%ceff1_2, work_conv%ceff2_2, work_conv%ceff3_2, &
+!           work_conv%eeff0_2, work_conv%eeff1_2, work_conv%eeff2_2, work_conv%eeff3_2, & 
+           work_conv%y_c, work_conv%y_f)
+      call f_timing(CONVOL_QUARTIC_CAT(),'OF')
+  else if(confPotOrder==6) then
+
+      stop 'sextic potential deprecated'
+
+  end if
+
+  ! Compress the wavefunctions.
+  call f_routine(id='compress_forstandard')
+  call compress_forstandard(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,  &
+       nseg_c,nvctr_c,keyg_c,keyv_c,  & 
+       nseg_f,nvctr_f,keyg_f,keyv_f,  & 
+       scal,work_conv%y_c,work_conv%y_f,ypsi_c,ypsi_f)
+  call f_release_routine()
+
+  call f_release_routine()
+
+END SUBROUTINE applyOperator

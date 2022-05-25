@@ -35,8 +35,6 @@ subroutine reformatonewave(displ,wfd,nat,dom,hx_old,hy_old,hz_old,n1_old,n2_old,
   !type(cell) :: mesh
   !type(domain) :: dom
   logical, dimension(3) :: peri
-  integer, dimension(3) :: ndims
-  real(gp), dimension(3) :: hgrids
   !real(kind=4) :: t0, t1
   !real(kind=8) :: time
 

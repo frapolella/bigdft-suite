@@ -3244,9 +3244,6 @@ subroutine wpdot(  &
   integer :: iaseg0!,ibsegs,ibsege
   integer, dimension(maseg_c) :: keyag_c_lin !>linear version of second indices of keyag_c
   integer, dimension(maseg_f) :: keyag_f_lin !>linear version of second indices of keyag_f
-  !Variables for OpenMP
-  !$ integer :: ithread,nthread,nchunk
-  !$ integer :: omp_get_thread_num,omp_get_num_threads
 
 !!!    integer :: ncount0,ncount2,ncount_rate,ncount_max
 !!!    real(gp) :: tel
