@@ -9,7 +9,7 @@ module module_bigdft_profiling
   !> Timing categories
   character(len=*), parameter, private :: tgrp_pot='Potential'
   integer, save :: TCAT_EXCHANGECORR=TIMING_UNINITIALIZED
-  integer, parameter, private :: ncls_max=6,ncat_bigdft=157   ! define timimg categories and classes
+  integer, parameter, private :: ncls_max=6,ncat_bigdft=156   ! define timimg categories and classes
   character(len=*), parameter, private :: tgrp_paw='PAW'
   character(len=*), parameter, private :: tgrp_io='IO'
   integer, save :: TCAT_LIBPAW    = TIMING_UNINITIALIZED
@@ -130,7 +130,6 @@ module module_bigdft_profiling
        'UnBlockPot    ','Other         ' ,'Overlap comms ' ,  &
        'UnBlockDen    ','Other         ' ,'Overlap comms ' ,  &
        'global_local  ','Initialization' ,'Unknown       ' ,  &
-       'wfd_creation  ','Other         ' ,'Miscellaneous ' ,  &
        'comm_llr      ','Communications' ,'Miscellaneous ' ,  &
                                 !       'AllocationProf','Other         ' ,'Allocate arrs ' ,  &
        'dirmin_lagmat1','Linear Algebra' ,'grad calc     ' ,  &

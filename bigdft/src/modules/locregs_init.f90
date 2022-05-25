@@ -89,14 +89,6 @@ module locregs_init
          calculateBounds(jlr)=.true.
       end do
 
-      if(present(lborbs)) then
-         do jorb=1,lborbs%norbp
-            jjorb=lborbs%isorb+jorb
-            jlr=lborbs%inWhichLocreg(jjorb)
-            calculateBounds(jlr)=.true.
-         end do
-      end if
-
       ! make sure we have one locreg which is defined on all MPI so that we can use it for onsite overlap
       ! need to make sure that there are no other bigger locrads
       ! it would be helpful to make a variable indicating which locreg we have, but don't want to edit structures unnecessarily...
@@ -114,11 +106,18 @@ module locregs_init
 
       hgrids=[hx,hy,hz]
       if(locregShape=='c') then
-         calculateBounds=.true.
-         call determine_locreg_parallel(iproc,nproc,lzd%nlr,rxyz,locrad,&
-              hx,hy,hz,Glr,lzd%Llr,orbs,calculateBounds)
+         call determine_locreg_parallel(lzd%nlr,rxyz,locrad,&
+              hx,hy,hz,Glr,lzd%Llr,calculateBounds)
          !stop 'locregShape c is deprecated'
       else if(locregShape=='s') then
+         if(present(lborbs)) then
+            do jorb=1,lborbs%norbp
+               jjorb=lborbs%isorb+jorb
+               jlr=lborbs%inWhichLocreg(jjorb)
+               calculateBounds(jlr)=.true.
+            end do
+         end if
+
          call determine_locregSphere_parallel(iproc, nproc, lzd%nlr, hx, hy, hz, &
               orbs, Glr, lzd%Llr, calculateBounds, Lzd%llr_on_all_mpi)
       end if
@@ -214,8 +213,8 @@ module locregs_init
       use module_types
       use module_bigdft_arrays
       !use module_interfaces, except_this_one => determine_locregSphere_parallel
+      use at_domain, only: domain_geocode
       use communications, only: communicate_locreg_descriptors_keys
-      use at_domain, only: domain_geocode,domain_periodic_dims
       use module_bigdft_profiling
       implicit none
       integer, intent(in) :: iproc,nproc
@@ -230,23 +229,17 @@ module locregs_init
     !  integer, dimension(3,nlr),intent(out) :: outofzone
       !local variables
       character(len=*), parameter :: subname='determine_locreg'
-      logical :: Gperx,Gpery,Gperz!>,Lperx,Lpery,Lperz
-      logical :: warningx,warningy,warningz
 !!$      integer :: Gnbl1,Gnbl2,Gnbl3,Gnbr1,Gnbr2,Gnbr3
 !!$      integer :: Lnbl1,Lnbl2,Lnbl3,Lnbr1,Lnbr2,Lnbr3
-      integer :: ilr!,isx,isy,isz,iex,iey,iez
 !!$      integer :: ln1,ln2,ln3
-      integer :: ii, iorb, jproc, iiorb
+      integer :: ii, iorb, jproc, iiorb, ilr
       ! integer :: iat, norb, norbu, norbd, nspin
 !!$      integer, dimension(3) :: outofzone
       !! start and end points for each direction
-      integer, dimension(2,3) :: nbox 
       integer, dimension(:),allocatable :: rootarr, norbsperatom, norbsperlocreg, onwhichmpi
       !real(8),dimension(:,:),allocatable :: locregCenter
       type(orbitals_data) :: orbsder
       logical :: perx, pery, perz
-      real(gp), dimension(3) :: hgrids
-      logical, dimension(3) :: peri
 
       call f_routine(id='determine_locregSphere_parallel')
     
@@ -266,46 +259,8 @@ module locregs_init
               onWhichMPI(iiorb)=jproc
           end do
       end do
-    
-      ! Periodicity in the three directions
-!!$      Gperx=(Glr%geocode /= 'F')
-!!$      Gpery=(Glr%geocode == 'P')
-!!$      Gperz=(Glr%geocode /= 'F')
-      peri=domain_periodic_dims(Glr%mesh%dom)
-      Gperx=peri(1) 
-      Gpery=peri(2)
-      Gperz=peri(3)
-    
-      call timing(iproc,'wfd_creation  ','ON')  
-      do ilr=1,nlr
-         !initialize out of zone and logicals
-         !outofzone (:) = 0     
-         warningx = .false.
-         warningy = .false.
-         warningz = .false. 
-!!$         xperiodic = .false.
-!!$         yperiodic = .false.
-!!$         zperiodic = .false. 
-    
-    
-         if(calculateBounds(ilr) .or. ilr==llr_on_all_mpi) then 
-             ! This makes sure that each locreg is only handled once by one specific processor.
-        
-             ! Determine the extrema of this localization regions (using only the coarse part, since this is always larger or equal than the fine part).
-             call determine_boxbounds_sphere(gperx, gpery, gperz, glr%d%n1, glr%d%n2, glr%d%n3, glr%ns1, glr%ns2, glr%ns3, &
-                  hx, hy, hz, llr(ilr)%locrad, llr(ilr)%locregCenter, &
-                  glr%wfd%nseg_c, glr%wfd%keygloc, &
-                  nbox(1,1),nbox(1,2),nbox(1,3),nbox(2,1),nbox(2,2),nbox(2,3))
-             !!!>isx, isy, isz, iex, iey, iez)
-             !write(*,'(a,3i7)') 'ilr, isx, iex', ilr, isx, iex
-             hgrids = [hx,hy,hz]
-             call lr_box(llr(ilr),Glr,hgrids,nbox,.false.)
-            ! construct the wavefunction descriptors (wfd)
-            if (calculateBounds(ilr)) rootarr(ilr)=iproc
-            call determine_wfdSphere(ilr,nlr,Glr,hx,hy,hz,Llr)
-         end if
-      end do !on ilr
-      call timing(iproc,'wfd_creation  ','OF') 
+
+      call locregs_fromSpheres(iproc, glr, hx, hy, hz, nlr, llr, llr_on_all_mpi, calculateBounds, rootarr) 
     
       ! Communicate the locregs
       call timing(iproc,'comm_llr      ','ON')
@@ -369,100 +324,6 @@ module locregs_init
       call f_free(onwhichmpi)
       call f_release_routine()
     END SUBROUTINE determine_locregSphere_parallel
-
-    !> Determine a set of localisation regions from the centers and the radii.
-    !! cut in cubes the global reference system
-    subroutine determine_locreg_parallel(iproc,nproc,nlr,cxyz,locrad,hx,hy,hz,Glr,Llr,orbs,calculateBounds)!,outofzone)
-      use module_precisions
-      use module_types
-      use box
-      use at_domain, only: domain_geocode
-      implicit none
-      integer, intent(in) :: iproc,nproc
-      integer, intent(in) :: nlr
-      real(gp), intent(in) :: hx,hy,hz
-      type(locreg_descriptors), intent(in) :: Glr
-      real(gp), dimension(nlr), intent(in) :: locrad
-      real(gp), dimension(3,nlr), intent(in) :: cxyz
-      type(locreg_descriptors), dimension(nlr), intent(out) :: Llr
-      type(orbitals_data),intent(in) :: orbs
-      logical,dimension(nlr),intent(in) :: calculateBounds
-    !  integer, dimension(3,nlr),intent(out) :: outofzone
-      !local variables
-      logical :: Gperx,Gpery,Gperz,Lperx,Lpery,Lperz
-      logical :: warningx,warningy,warningz,calc
-      integer :: Gnbl1,Gnbl2,Gnbl3,Gnbr1,Gnbr2,Gnbr3
-      integer :: Lnbl1,Lnbl2,Lnbl3,Lnbr1,Lnbr2,Lnbr3
-      integer :: ilr,isx,isy,isz,iex,iey,iez,iorb
-      integer :: ln1,ln2,ln3
-      integer,dimension(3) :: outofzone
-      integer, dimension(2,3) :: nbox 
-      real(gp) :: rx,ry,rz,cutoff
-    !!  integer :: iilr,ierr
-    !!  integer,dimension(0:nproc-1) :: nlr_par,islr_par
-    
-      !!if (iproc == 0) then
-      !!   write(*,*)'Inside determine_locreg_periodic:'
-      !!end if
-    
-    !  call parallel_repartition_locreg(iproc,nproc,nlr,nlr_par,islr_par)
-    
-      !initialize out of zone and logicals
-!!$      outofzone (:) = 0
-      warningx = .false.
-      warningy = .false.
-      warningz = .false.
-      !determine the limits of the different localisation regions
-      do ilr=1,nlr
-         call nullify_locreg_descriptors(Llr(ilr))
-         calc=.false.
-         do iorb=1,orbs%norbp
-            if(ilr == orbs%inwhichLocreg(iorb+orbs%isorb)) calc=.true.
-         end do
-         if (.not. calc) cycle         !calculate only for the locreg on this processor, without repeating for same locreg
-    
-         rx=cxyz(1,ilr)
-         ry=cxyz(2,ilr)
-         rz=cxyz(3,ilr)
-    
-         cutoff=locrad(ilr)
-
-         nbox=box_nbox_from_cutoff(Glr%mesh_coarse,cxyz(1,ilr),locrad(ilr),inner=.false.)
-
-!!$         nbox(1,1)=floor((rx-cutoff)/hx)
-!!$         nbox(1,2)=floor((ry-cutoff)/hy)
-!!$         nbox(1,3)=floor((rz-cutoff)/hz)
-!!$    
-!!$         nbox(2,1)=ceiling((rx+cutoff)/hx)
-!!$         nbox(2,2)=ceiling((ry+cutoff)/hy)
-!!$         nbox(2,3)=ceiling((rz+cutoff)/hz)
-
-         call lr_box(Llr(ilr),Glr,[hx,hy,hz],nbox,.true.)
-        
-        ! construct the wavefunction descriptors (wfd)
-         call determine_wfd_periodicity(ilr,nlr,Glr,Llr)
-    
-         ! Sould check if nfu works properly... also relative to locreg!!
-         !if the localisation region is isolated build also the bounds
-!!$         if (Llr(ilr)%geocode=='F') then
-         if (domain_geocode(Llr(ilr)%mesh%dom) == 'F') then
-            ! Check whether the bounds shall be calculated. Do this only if the currect process handles
-            ! orbitals in the current localization region.
-            if(calculateBounds(ilr)) call ensure_locreg_bounds(Llr(ilr))
-            !call locreg_bounds(Llr(ilr)%d%n1,Llr(ilr)%d%n2,Llr(ilr)%d%n3,&
-            !       Llr(ilr)%d%nfl1,Llr(ilr)%d%nfu1,Llr(ilr)%d%nfl2,Llr(ilr)%d%nfu2,&
-            !Llr(ilr)%d%nfl3,Llr(ilr)%d%nfu3,Llr(ilr)%wfd,Llr(ilr)%bounds)
-            !end if
-         end if
-      end do !on iilr
-    
-    !  call make_LLr_MpiType(Llr,nlr,mpiLlr)
-    
-    !  call MPI_ALLREDUCE(Llr(1),Llr(1),nlr,mpidtypg,FMPI_SUM,bigdft_mpi%mpi_comm,ierr)
-      !after all localisation regions are determined draw them
-      !call draw_locregs(nlr,hx,hy,hz,Llr)
-    
-    END SUBROUTINE determine_locreg_parallel
 
     subroutine assign_to_atoms_and_locregs(iproc, nproc, norb, nat, nspin, norb_per_atom, rxyz, &
          on_which_atom, in_which_locreg)
