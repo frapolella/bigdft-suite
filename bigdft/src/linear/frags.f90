@@ -1,5 +1,5 @@
 !needs cleaning once we stabilize which options are useful
-subroutine fragment_coeffs_to_kernel(iproc,input,input_frag_charge,ref_frags,tmb,ksorbs,overlap_calculated,&
+subroutine fragment_coeffs_to_kernel(iproc,input,ref_frags,tmb,ksorbs,overlap_calculated,&
   nstates_max,cdft,restart_mode,rmax)
   use yaml_output
   use module_precisions
@@ -23,7 +23,7 @@ subroutine fragment_coeffs_to_kernel(iproc,input,input_frag_charge,ref_frags,tmb
   type(system_fragment), dimension(input%frag%nfrag_ref), intent(inout) :: ref_frags
   type(orbitals_data), intent(inout) :: ksorbs
   logical, intent(inout) :: overlap_calculated
-  real(kind=gp), dimension(input%frag%nfrag), intent(in) :: input_frag_charge
+  !real(kind=gp), dimension(input%frag%nfrag), intent(in) :: input_frag_charge
   integer, intent(in) :: iproc
   integer, intent(out) :: nstates_max ! number of states in total if we consider all partially occupied fragment states to be fully occupied
   logical, intent(in) :: cdft
@@ -51,25 +51,23 @@ subroutine fragment_coeffs_to_kernel(iproc,input,input_frag_charge,ref_frags,tmb
   call f_routine(id='fragment_coeffs_to_kernel')
 
   ! need to do this properly/rearrange routines
-  if (cdft) then
-     ! otherwise doesn't make sense
-     if (input%frag%nfrag_ref==2) homo_diff=(ref_frags(1)%eval(ceiling(ref_frags(1)%nelec/2.0_gp))&
-          -ref_frags(2)%eval(ceiling(ref_frags(2)%nelec/2.0_gp)))/2.0d0
-     !if (cdft%charge<0) lag_mult=-0.5, otherwise +0.5
-     !lag_mult=-0.05d0
+  !!if (cdft) then
+  !!   ! otherwise doesn't make sense
+  !!   if (input%frag%nfrag_ref==2) homo_diff=(ref_frags(1)%eval(ceiling(ref_frags(1)%nelec/2.0_gp))&
+  !!        -ref_frags(2)%eval(ceiling(ref_frags(2)%nelec/2.0_gp)))/2.0d0
 
-     !kind of unfortunate that we have to recreate this information here -
-     !should maybe move the cdft initialization?
-     cdft_charge=input%frag%charge(1)!(cdft%ifrag_charged(1))
-     if (cdft_charge<0) then
-        lag_mult=-abs(input%lin%cdft_lag_mult_init)
-     else
-        lag_mult=abs(input%lin%cdft_lag_mult_init)
-     end if
-  else
+  !!   !kind of unfortunate that we have to recreate this information here -
+  !!   !should maybe move the cdft initialization?
+  !!   cdft_charge=input%frag%charge(1)!(cdft%ifrag_charged(1))
+  !!   if (cdft_charge<0) then
+  !!      lag_mult=-abs(input%lin%cdft_lag_mult)
+  !!   else
+  !!      lag_mult=abs(input%lin%cdft_lag_mult)
+  !!   end if
+  !!else
      homo_diff=0.0d0
      lag_mult=0.0d0
-  end if
+  !!end if
 
   ! adding random noise to starting to help with local minima problem
   completely_random=.false. ! completely random start for coeffs
@@ -101,7 +99,11 @@ subroutine fragment_coeffs_to_kernel(iproc,input,input_frag_charge,ref_frags,tmb
   nelecfrag_tot=0
   do ifrag=1,input%frag%nfrag
      ifrag_ref=input%frag%frag_index(ifrag)
-     nelecfrag_tot=nelecfrag_tot+ref_frags(ifrag_ref)%nelec-input_frag_charge(ifrag)
+     nelecfrag_tot=nelecfrag_tot+ref_frags(ifrag_ref)%nelec
+     !!! in the case where we are doing an orbital based constraint, ignore the charge
+     !!if (input%lin%cdft_orb(1) == 0) then
+     !!    nelecfrag_tot=nelecfrag_tot !-input_frag_charge(ifrag)
+     !!end if
   end do
 
   if (completely_random) then
@@ -131,12 +133,14 @@ subroutine fragment_coeffs_to_kernel(iproc,input,input_frag_charge,ref_frags,tmb
      else if (nelecorbs-nelecfrag_tot==-1.0d0) then
         lincombp=.true.
      else
-        print*,'User should specify which fragments charges are added to/removed from in charged fragment calculation',&
+        print*,'User may wish to specify which fragments charges are added to/removed from in charged fragment calculation',&
              nelecfrag_tot,nelecorbs,ksorbs%norb
-        stop
+
+        ! normalize 
+        !stop
      end if
-     if (iproc==0) print*,'Warning, experimental guess for unconstrained charged fragment calculation, proceed with caution',&
-             nelecfrag_tot,nelecorbs,ksorbs%norb
+     !if (iproc==0) print*,'Warning, experimental guess for unconstrained charged fragment calculation, proceed with caution',&
+     !        nelecfrag_tot,nelecorbs,ksorbs%norb
   end if
 
   if (mod(input%norbsempty,input%frag%nfrag)/=0) then
@@ -178,24 +182,24 @@ subroutine fragment_coeffs_to_kernel(iproc,input,input_frag_charge,ref_frags,tmb
   ! can only easily be used to get kernel (via FOE) or using diag
   ! occupancies should be reset afterwards
   if (.not. use_tmbs_as_coeffs .or. completely_random) then
-     if (.true.) then
+     !if (.true.) then
        call fill_occupied_coeffs_simple()
 
-     else
-       call fill_occupied_coeffs()
+     !else
+     !  call fill_occupied_coeffs()
 
-       ! still experimental and only for specific cases
-       if (lincombp .or. lincombm) then
-          call fill_inbetween_coeffs()
-       end if
+     !  ! still experimental and only for specific cases
+     !  if (lincombp .or. lincombm) then
+     !     call fill_inbetween_coeffs()
+     !  end if
 
-       call fill_unoccupied_coeffs()
+     !  call fill_unoccupied_coeffs()
 
-       if (.not. completely_random) then
-          call reorder_and_print_coeffs()
-       end if
-       call f_free(eval_tmp)
-     end if
+     !  if (.not. completely_random) then
+     !     call reorder_and_print_coeffs()
+     !  end if
+     !  call f_free(eval_tmp)
+     !end if
   else
      call set_coeffs_to_tmbs_simple()
      !call set_coeffs_to_tmbs()
@@ -224,75 +228,79 @@ contains
   end subroutine add_random_noise
 
 
-  !still assuming neutral/correct charge distribution given
-  !might delete this option eventually, as now doing via kernel - unless can think of a way to make this work in direct min case?
-  subroutine set_coeffs_to_tmbs()
-    use module_bigdft_arrays
-    implicit none
+  !!!still assuming neutral/correct charge distribution given
+  !!!might delete this option eventually, as now doing via kernel - unless can think of a way to make this work in direct min case?
+  !!subroutine set_coeffs_to_tmbs()
+  !!  implicit none
 
-    !real(kind=dp) :: sumo, sumof
-    call f_zero(tmb%orbs%norb*tmb%orbs%norb, tmb%coeff(1,1,1))
+  !!  !real(kind=dp) :: sumo, sumof
+  !!  call f_zero(tmb%orbs%norb*tmb%orbs%norb, tmb%coeff(1,1,1))
 
-    coeff_final=f_malloc0((/tmb%orbs%norb,tmb%orbs%norb/),id='coeff_final')
+  !!  coeff_final=f_malloc0((/tmb%orbs%norb,tmb%orbs%norb/),id='coeff_final')
 
-    jsforb=0
-    !sumo=0.0d0
-    do ifrag=1,input%frag%nfrag
-       !sumof=0.0d0
-       ! find reference fragment this corresponds to
-       ifrag_ref=input%frag%frag_index(ifrag)
-       call f_zero(tmb%orbs%norb*tmb%orbs%norb, tmb%coeff(1,1,1))
-       nelecfrag=int(ref_frags(ifrag_ref)%nelec-input_frag_charge(ifrag))
-       do jtmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-          tmb%coeff(jsforb+jtmb,jtmb,1)=1.0d0
-          tmb%orbs%occup(jsforb+jtmb)=real(nelecfrag,dp)/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp) !ref_frags(ifrag_ref)%coeff(jtmb,jtmb) !
-          tmb%orbs%eval(jsforb+jtmb)=-0.5d0
-          !sumo=sumo+ref_frags(ifrag_ref)%coeff(jtmb,jtmb)
-          !sumof=sumof+ref_frags(ifrag_ref)%coeff(jtmb,jtmb)
-          !write(*,'(a,6(2x,I4),4(2x,F6.2))') 'iproc,if,ifr,ntmbf,nef,it,n,nw',iproc,ifrag,ifrag_ref,&
-          !     ref_frags(ifrag_ref)%fbasis%forbs%norb,nelecfrag,jtmb,&
-          !     real(nelecfrag,dp)/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp),&
-          !     ref_frags(ifrag_ref)%coeff(jtmb,jtmb),sumof,sumo
-       end do
-       !if (iproc==0) print*,ifrag,ifrag_ref,ref_frags(ifrag_ref)%fbasis%forbs%norb,nelecfrag,&
-       !      real(nelecfrag,dp)/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp),tmb%coeff(jtmb,jtmb)
+  !!  jsforb=0
+  !!  !sumo=0.0d0
+  !!  do ifrag=1,input%frag%nfrag
+  !!     !sumof=0.0d0
+  !!     ! find reference fragment this corresponds to
+  !!     ifrag_ref=input%frag%frag_index(ifrag)
+  !!     call f_zero(tmb%orbs%norb*tmb%orbs%norb, tmb%coeff(1,1,1))
+  !!     ! in the case where we are doing an orbital based constraint, ignore the charge
+  !!     if (input%lin%cdft_orb(1) == 0) then
+  !!         nelecfrag=int(ref_frags(ifrag_ref)%nelec) !-input_frag_charge(ifrag))
+  !!     else
+  !!         nelecfrag=ref_frags(ifrag_ref)%nelec
+  !!     end if
+  !!     do jtmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
+  !!        tmb%coeff(jsforb+jtmb,jtmb,1)=1.0d0
+  !!        tmb%orbs%occup(jsforb+jtmb)=real(nelecfrag,dp)/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp) !ref_frags(ifrag_ref)%coeff(jtmb,jtmb) !
+  !!        tmb%orbs%eval(jsforb+jtmb)=-0.5d0
+  !!        !sumo=sumo+ref_frags(ifrag_ref)%coeff(jtmb,jtmb)
+  !!        !sumof=sumof+ref_frags(ifrag_ref)%coeff(jtmb,jtmb)
+  !!        !write(*,'(a,6(2x,I4),4(2x,F6.2))') 'iproc,if,ifr,ntmbf,nef,it,n,nw',iproc,ifrag,ifrag_ref,&
+  !!        !     ref_frags(ifrag_ref)%fbasis%forbs%norb,nelecfrag,jtmb,&
+  !!        !     real(nelecfrag,dp)/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp),&
+  !!        !     ref_frags(ifrag_ref)%coeff(jtmb,jtmb),sumof,sumo
+  !!     end do
+  !!     !if (iproc==0) print*,ifrag,ifrag_ref,ref_frags(ifrag_ref)%fbasis%forbs%norb,nelecfrag,&
+  !!     !      real(nelecfrag,dp)/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp),tmb%coeff(jtmb,jtmb)
 
-       !ortho_size=ref_frags(ifrag_ref)%fbasis%forbs%norb
-       !tmb%linmat%ovrlp_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(1), &
-       !                           iaction=DENSE_FULL, id='tmb%linmat%ovrlp_%matrix')
-       !call timing(iproc,'kernel_init','OF')
-       !call uncompress_matrix2(iproc, bigdft_mpi%nproc, tmb%linmat%smat(1), &
-       !     tmb%linmat%ovrlp_%matrix_compr, tmb%linmat%ovrlp_%matrix)
-       !call reorthonormalize_coeff(bigdft_mpi%iproc, bigdft_mpi%nproc, ortho_size, &
-       !     tmb%orthpar%blocksize_pdsyev, tmb%orthpar%blocksize_pdgemm, input%lin%order_taylor, &
-       !     tmb%orbs, tmb%linmat%smat(1), tmb%linmat%ks, tmb%linmat%ovrlp_, tmb%coeff, ksorbs)
-       !call timing(iproc,'kernel_init','ON')
-       !call f_free_ptr(tmb%linmat%ovrlp_%matrix)
+  !!     !ortho_size=ref_frags(ifrag_ref)%fbasis%forbs%norb
+  !!     !tmb%linmat%ovrlp_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(1), &
+  !!     !                           iaction=DENSE_FULL, id='tmb%linmat%ovrlp_%matrix')
+  !!     !call timing(iproc,'kernel_init','OF')
+  !!     !call uncompress_matrix2(iproc, bigdft_mpi%nproc, tmb%linmat%smat(1), &
+  !!     !     tmb%linmat%ovrlp_%matrix_compr, tmb%linmat%ovrlp_%matrix)
+  !!     !call reorthonormalize_coeff(bigdft_mpi%iproc, bigdft_mpi%nproc, ortho_size, &
+  !!     !     tmb%orthpar%blocksize_pdsyev, tmb%orthpar%blocksize_pdgemm, input%lin%order_taylor, &
+  !!     !     tmb%orbs, tmb%linmat%smat(1), tmb%linmat%ks, tmb%linmat%ovrlp_, tmb%coeff, ksorbs)
+  !!     !call timing(iproc,'kernel_init','ON')
+  !!     !call f_free_ptr(tmb%linmat%ovrlp_%matrix)
 
-       ! update coeff_final matrix following coeff reorthonormalization
-       do jtmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-          ! renormalize occupations to compensate for charge leaking
-          !tmb%orbs%occup(jsforb+jtmb)=tmb%orbs%occup(jsforb+jtmb)*nelecfrag/sumof
-          do itmb=1,tmb%orbs%norb
-             coeff_final(itmb,jsforb+jtmb,1)=tmb%coeff(itmb,jtmb,1)
-          end do
-       end do
+  !!     ! update coeff_final matrix following coeff reorthonormalization
+  !!     do jtmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
+  !!        ! renormalize occupations to compensate for charge leaking
+  !!        !tmb%orbs%occup(jsforb+jtmb)=tmb%orbs%occup(jsforb+jtmb)*nelecfrag/sumof
+  !!        do itmb=1,tmb%orbs%norb
+  !!           coeff_final(itmb,jsforb+jtmb,1)=tmb%coeff(itmb,jtmb,1)
+  !!        end do
+  !!     end do
 
-       jsforb=jsforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
-    end do
+  !!     jsforb=jsforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
+  !!  end do
 
-    call vcopy(tmb%orbs%norb*tmb%orbs%norb,coeff_final(1,1,1),1,tmb%coeff(1,1,1),1)
-  
-    call f_free(coeff_final)
+  !!  call vcopy(tmb%orbs%norb*tmb%orbs%norb,coeff_final(1,1,1),1,tmb%coeff(1,1,1),1)
+  !!
+  !!  call f_free(coeff_final)
 
-    nstates_max=tmb%orbs%norb
+  !!  nstates_max=tmb%orbs%norb
 
-    if (nstates_max/=ksorbs%norb) then
-       if (bigdft_mpi%iproc==0) print*,'Warning, number of states with non-zero occupation in fragments (',nstates_max,&
-            ') differs from number of KS states (',ksorbs%norb,') - might have convergence problems'
-    end if
+  !!  if (nstates_max/=ksorbs%norb) then
+  !!     if (bigdft_mpi%iproc==0) print*,'Warning, number of states with non-zero occupation in fragments (',nstates_max,&
+  !!          ') differs from number of KS states (',ksorbs%norb,') - might have convergence problems'
+  !!  end if
 
-  end subroutine set_coeffs_to_tmbs
+  !!end subroutine set_coeffs_to_tmbs
 
   ! new simpler version, assuming everything is fully occupied and straightforward
   ! not yet used - needs some thought...
@@ -420,293 +428,292 @@ contains
 
 
 
-  ! STILL TO BE FIXED FOR SPIN - half way there...
-  subroutine fill_occupied_coeffs()
-    use module_bigdft_arrays
-    implicit none
+  !!!! STILL TO BE FIXED FOR SPIN - half way there...
+  !!!subroutine fill_occupied_coeffs()
+  !!!  implicit none
 
-    integer :: ispin
-  
-    ! copy from coeff fragment to global coeffs - occupied states only
-    isforb=0
-    jsforb=0
-    nstates_max=0
-    eval_tmp=f_malloc0(tmb%orbs%norb,id='eval_tmp')
-    coeff_final=f_malloc0((/tmb%orbs%norbu,tmb%orbs%norbu,tmb%orbs%nspin/),id='coeff_final')
+  !!!  integer :: ispin
+  !!!
+  !!!  ! copy from coeff fragment to global coeffs - occupied states only
+  !!!  isforb=0
+  !!!  jsforb=0
+  !!!  nstates_max=0
+  !!!  eval_tmp=f_malloc0(tmb%orbs%norb,id='eval_tmp')
+  !!!  coeff_final=f_malloc0((/tmb%orbs%norbu,tmb%orbs%norbu,tmb%orbs%nspin/),id='coeff_final')
 
-    !initialize to zero
-    if (lincombm .or. lincombp) then
-       call f_zero(tmb%coeff)
-       call f_zero(tmb%orbs%eval)
-    end if
-  
-  do ispin=1,tmb%orbs%nspin
-    do ifrag=1,input%frag%nfrag
-       ! find reference fragment this corresponds to
-       ifrag_ref=input%frag%frag_index(ifrag)
-       call f_zero(tmb%orbs%norb*tmb%orbs%norb, tmb%coeff(1,1,1))
-  
-       jstate_max=(ref_frags(ifrag_ref)%nelec-input_frag_charge(ifrag))/2.0_gp+num_extra_per_frag
-       if (lincombp) jstate_max=jstate_max-1
-       do jtmb=1,ceiling(jstate_max)
-  
-          ! want random mixing across fragments in both cases
-          if (random.or.completely_random) then
-             do itmb=1,isforb
-                call random_number(random_noise)
-                random_noise=((random_noise-0.5d0)*2.0d0)*rmax
-                tmb%coeff(itmb,jtmb,1)=random_noise
-             end do
-          end if
-  
-          do itmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-             if (random.or.completely_random) then
-                call random_number(random_noise)
-                random_noise=((random_noise-0.5d0)*2.0d0)*rmax
-             end if
-              if (.not. completely_random) then
-                tmb%coeff(isforb+itmb,jtmb,ispin)=ref_frags(ifrag_ref)%coeff(itmb,jtmb,ispin)+random_noise
-             else
-                tmb%coeff(isforb+itmb,jtmb,ispin)=random_noise
-             end if
-          end do
-          tmb%orbs%eval(jsforb+jtmb)=ref_frags(ifrag_ref)%eval(jtmb)-((-1)**(ifrag))*lag_mult-homo_diff
-  
-          ! want random mixing across fragments in both cases
-          if (random .or. completely_random) then
-             do itmb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb+1,tmb%orbs%norb
-                call random_number(random_noise)
-                random_noise=((random_noise-0.5d0)*2.0d0)*rmax
-                tmb%coeff(itmb,jtmb,ispin)=random_noise
-             end do
-          end if
-  
-          if (ceiling(jstate_max)/=jstate_max.and.jtmb==ceiling(jstate_max)) then
-             tmb%orbs%occup(jtmb+jsforb)=(jstate_max*2.0d0)-2*(ceiling(jstate_max)-1)
-             ! want partly occupied states to be last of unoccupied
-             eval_tmp(jsforb+jtmb)=tmb%orbs%eval(jsforb+jtmb)+10.0d0
-          else
-             tmb%orbs%occup(jtmb+jsforb)=2.0d0
-             eval_tmp(jsforb+jtmb)=tmb%orbs%eval(jsforb+jtmb)
-          end if
-       end do
-       nstates_max=nstates_max+ceiling(jstate_max)
-  
-       ! should correct the occupation for kernel here, but as we replace the smaller kernel with the correct bigger kernel
-       ! don't worry about this for now
-  
-       ! reorthonormalize the coeffs for each fragment - don't need unoccupied states here
-       ! not sure why we're not including the extra states here but for now just go with it
-       ortho_size=ceiling((ref_frags(ifrag_ref)%nelec-input_frag_charge(ifrag))/2.0_gp)
-       if (lincombp) ortho_size=ortho_size-1
-       tmb%linmat%ovrlp_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(1), &
-                                  iaction=DENSE_FULL, id='tmb%linmat%ovrlp_%matrix')
-       call timing(iproc,'kernel_init','OF')
-       call uncompress_matrix2(iproc, bigdft_mpi%nproc, bigdft_mpi%mpi_comm, &
-            tmb%linmat%smat(1), tmb%linmat%ovrlp_%matrix_compr, tmb%linmat%ovrlp_%matrix)
-       call reorthonormalize_coeff(bigdft_mpi%iproc, bigdft_mpi%nproc, ortho_size, &
-            tmb%orthpar%blocksize_pdsyev, tmb%orthpar%blocksize_pdgemm, input%lin%order_taylor, &
-            tmb%orbs, tmb%linmat%smat(1), tmb%linmat%ks, tmb%linmat%ovrlp_, tmb%coeff, ksorbs)
-       call timing(iproc,'kernel_init','ON')
-       call f_free_ptr(tmb%linmat%ovrlp_%matrix)
-  
-       !! debug
-       !!tmb%linmat%denskern%matrix=f_malloc_ptr((/tmb%orbs%norb,tmb%orbs%norb/),id='tmb%linmat%denskern%matrix')
-       !!call uncompress_matrix(bigdft_mpi%iproc,tmb%linmat%denskern)
-       !!do itmb=1,tmb%orbs%norb
-       !!   do jtmb=1,tmb%orbs%norb
-       !!      write(30+ifrag,*) itmb,jtmb,tmb%linmat%denskern%matrix(itmb,jtmb),tmb%coeff(itmb,jtmb)
-       !!   end do
-       !!end do
-       !!call f_free_ptr(tmb%linmat%denskern%matrix)    
-       !! end debug
-  
-       ! update coeff_final matrix following coeff reorthonormalization
-       do jtmb=1,ceiling(jstate_max)
-          do itmb=1,tmb%orbs%norbu
-             coeff_final(itmb,jsforb+jtmb,ispin)=tmb%coeff(itmb,jtmb,ispin)
-          end do
-       end do
-  
-       isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
-       jsforb=jsforb+ceiling(jstate_max)
-    end do
-  end do
-  
-    call vcopy(tmb%orbs%norbu*tmb%orbs%norbu*tmb%orbs%nspin,coeff_final(1,1,1),1,tmb%coeff(1,1,1),1)
-  
-    call f_free(coeff_final)
-  
-  end subroutine fill_occupied_coeffs
+  !!!  !initialize to zero
+  !!!  if (lincombm .or. lincombp) then
+  !!!     call f_zero(tmb%coeff)
+  !!!     call f_zero(tmb%orbs%eval)
+  !!!  end if
+  !!!
+  !!!do ispin=1,tmb%orbs%nspin
+  !!!  do ifrag=1,input%frag%nfrag
+  !!!     ! find reference fragment this corresponds to
+  !!!     ifrag_ref=input%frag%frag_index(ifrag)
+  !!!     call f_zero(tmb%orbs%norb*tmb%orbs%norb, tmb%coeff(1,1,1))
+  !!!
+  !!!     jstate_max=(ref_frags(ifrag_ref)%nelec-input_frag_charge(ifrag))/2.0_gp+num_extra_per_frag
+  !!!     if (lincombp) jstate_max=jstate_max-1
+  !!!     do jtmb=1,ceiling(jstate_max)
+  !!!
+  !!!        ! want random mixing across fragments in both cases
+  !!!        if (random.or.completely_random) then
+  !!!           do itmb=1,isforb
+  !!!              call random_number(random_noise)
+  !!!              random_noise=((random_noise-0.5d0)*2.0d0)*rmax
+  !!!              tmb%coeff(itmb,jtmb,1)=random_noise
+  !!!           end do
+  !!!        end if
+  !!!
+  !!!        do itmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
+  !!!           if (random.or.completely_random) then
+  !!!              call random_number(random_noise)
+  !!!              random_noise=((random_noise-0.5d0)*2.0d0)*rmax
+  !!!           end if
+  !!!            if (.not. completely_random) then
+  !!!              tmb%coeff(isforb+itmb,jtmb,ispin)=ref_frags(ifrag_ref)%coeff(itmb,jtmb,ispin)+random_noise
+  !!!           else
+  !!!              tmb%coeff(isforb+itmb,jtmb,ispin)=random_noise
+  !!!           end if
+  !!!        end do
+  !!!        tmb%orbs%eval(jsforb+jtmb)=ref_frags(ifrag_ref)%eval(jtmb)-((-1)**(ifrag))*lag_mult-homo_diff
+  !!!
+  !!!        ! want random mixing across fragments in both cases
+  !!!        if (random .or. completely_random) then
+  !!!           do itmb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb+1,tmb%orbs%norb
+  !!!              call random_number(random_noise)
+  !!!              random_noise=((random_noise-0.5d0)*2.0d0)*rmax
+  !!!              tmb%coeff(itmb,jtmb,ispin)=random_noise
+  !!!           end do
+  !!!        end if
+  !!!
+  !!!        if (ceiling(jstate_max)/=jstate_max.and.jtmb==ceiling(jstate_max)) then
+  !!!           tmb%orbs%occup(jtmb+jsforb)=(jstate_max*2.0d0)-2*(ceiling(jstate_max)-1)
+  !!!           ! want partly occupied states to be last of unoccupied
+  !!!           eval_tmp(jsforb+jtmb)=tmb%orbs%eval(jsforb+jtmb)+10.0d0
+  !!!        else
+  !!!           tmb%orbs%occup(jtmb+jsforb)=2.0d0
+  !!!           eval_tmp(jsforb+jtmb)=tmb%orbs%eval(jsforb+jtmb)
+  !!!        end if
+  !!!     end do
+  !!!     nstates_max=nstates_max+ceiling(jstate_max)
+  !!!
+  !!!     ! should correct the occupation for kernel here, but as we replace the smaller kernel with the correct bigger kernel
+  !!!     ! don't worry about this for now
+  !!!
+  !!!     ! reorthonormalize the coeffs for each fragment - don't need unoccupied states here
+  !!!     ! not sure why we're not including the extra states here but for now just go with it
+  !!!     ortho_size=ceiling((ref_frags(ifrag_ref)%nelec-input_frag_charge(ifrag))/2.0_gp)
+  !!!     if (lincombp) ortho_size=ortho_size-1
+  !!!     tmb%linmat%ovrlp_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(1), &
+  !!!                                iaction=DENSE_FULL, id='tmb%linmat%ovrlp_%matrix')
+  !!!     call timing(iproc,'kernel_init','OF')
+  !!!     call uncompress_matrix2(iproc, bigdft_mpi%nproc, bigdft_mpi%mpi_comm, &
+  !!!          tmb%linmat%smat(1), tmb%linmat%ovrlp_%matrix_compr, tmb%linmat%ovrlp_%matrix)
+  !!!     call reorthonormalize_coeff(bigdft_mpi%iproc, bigdft_mpi%nproc, ortho_size, &
+  !!!          tmb%orthpar%blocksize_pdsyev, tmb%orthpar%blocksize_pdgemm, input%lin%order_taylor, &
+  !!!          tmb%orbs, tmb%linmat%smat(1), tmb%linmat%ks, tmb%linmat%ovrlp_, tmb%coeff, ksorbs)
+  !!!     call timing(iproc,'kernel_init','ON')
+  !!!     call f_free_ptr(tmb%linmat%ovrlp_%matrix)
+  !!!
+  !!!     !! debug
+  !!!     !!tmb%linmat%denskern%matrix=f_malloc_ptr((/tmb%orbs%norb,tmb%orbs%norb/),id='tmb%linmat%denskern%matrix')
+  !!!     !!call uncompress_matrix(bigdft_mpi%iproc,tmb%linmat%denskern)
+  !!!     !!do itmb=1,tmb%orbs%norb
+  !!!     !!   do jtmb=1,tmb%orbs%norb
+  !!!     !!      write(30+ifrag,*) itmb,jtmb,tmb%linmat%denskern%matrix(itmb,jtmb),tmb%coeff(itmb,jtmb)
+  !!!     !!   end do
+  !!!     !!end do
+  !!!     !!call f_free_ptr(tmb%linmat%denskern%matrix)    
+  !!!     !! end debug
+  !!!
+  !!!     ! update coeff_final matrix following coeff reorthonormalization
+  !!!     do jtmb=1,ceiling(jstate_max)
+  !!!        do itmb=1,tmb%orbs%norbu
+  !!!           coeff_final(itmb,jsforb+jtmb,ispin)=tmb%coeff(itmb,jtmb,ispin)
+  !!!        end do
+  !!!     end do
+  !!!
+  !!!     isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
+  !!!     jsforb=jsforb+ceiling(jstate_max)
+  !!!  end do
+  !!!end do
+  !!!
+  !!!  call vcopy(tmb%orbs%norbu*tmb%orbs%norbu*tmb%orbs%nspin,coeff_final(1,1,1),1,tmb%coeff(1,1,1),1)
+  !!!
+  !!!  call f_free(coeff_final)
+  !!!
+  !!!end subroutine fill_occupied_coeffs
 
-  subroutine fill_inbetween_coeffs()
-    implicit none
+  !!!subroutine fill_inbetween_coeffs()
+  !!!  implicit none
 
-    ! add states with evenly distributed charge (i.e. last few occupied/first few unoccupied)
-    ! assuming each fragment has at least a LUMO and HOMO-1 available (i.e. not fully occupied)
-    isforb=0
-    do ifrag=1,input%frag%nfrag
-       ! find reference fragment this corresponds to
-       ifrag_ref=input%frag%frag_index(ifrag)
-       jstate_max=(ref_frags(ifrag_ref)%nelec-input_frag_charge(ifrag))/2.0_gp+num_extra_per_frag
-       if (lincombp) jstate_max=jstate_max-1
+  !!!  ! add states with evenly distributed charge (i.e. last few occupied/first few unoccupied)
+  !!!  ! assuming each fragment has at least a LUMO and HOMO-1 available (i.e. not fully occupied)
+  !!!  isforb=0
+  !!!  do ifrag=1,input%frag%nfrag
+  !!!     ! find reference fragment this corresponds to
+  !!!     ifrag_ref=input%frag%frag_index(ifrag)
+  !!!     jstate_max=(ref_frags(ifrag_ref)%nelec-input_frag_charge(ifrag))/2.0_gp+num_extra_per_frag
+  !!!     if (lincombp) jstate_max=jstate_max-1
 
-       jtmb=ceiling(jstate_max)+1
-       linstate=jsforb+jtmb-ceiling(jstate_max)
+  !!!     jtmb=ceiling(jstate_max)+1
+  !!!     linstate=jsforb+jtmb-ceiling(jstate_max)
 
-       do jf=0,input%frag%nfrag-1
-          fac=1.0d0/dsqrt(real(input%frag%nfrag,gp))
-          if (jf==ifrag-1.and.ifrag/=1) then
-             pm=-1
-          else
-             pm=1
-          end if
-          !version where occupancies are hacked instead
-          !if (jf==ifrag-1) then
-          !   pm=1
-          !   fac=1.0d0
-          !else
-          !   pm=0
-          !   fac=0.0d0
-          !end if
+  !!!     do jf=0,input%frag%nfrag-1
+  !!!        fac=1.0d0/dsqrt(real(input%frag%nfrag,gp))
+  !!!        if (jf==ifrag-1.and.ifrag/=1) then
+  !!!           pm=-1
+  !!!        else
+  !!!           pm=1
+  !!!        end if
+  !!!        !version where occupancies are hacked instead
+  !!!        !if (jf==ifrag-1) then
+  !!!        !   pm=1
+  !!!        !   fac=1.0d0
+  !!!        !else
+  !!!        !   pm=0
+  !!!        !   fac=0.0d0
+  !!!        !end if
 
-          !!to probably be deleted
-          !!if (jf==0) then
-          !!   pm=1
-          !!else
-          !!   if ((jf==0.and.lincombm).or.(jf==input%frag%nfrag-1.and.lincombp)) then
-          !!      pm=1
-          !!      fac=1.0d0/dsqrt(real(input%frag%nfrag,gp))
-          !!   else if (jf==ifrag-1) then
-          !!      pm=1
-          !!      fac=dsqrt(real(input%frag%nfrag,gp)-1.0d0)/dsqrt(real(input%frag%nfrag,gp))
-          !!   else if ((ifrag==1.and.lincombm).or.(ifrag==input%frag%nfrag.and.lincombp)) then
-          !!      !pm=-1
-          !!      pm=1
-          !!      fac=1.0d0/dsqrt(real(input%frag%nfrag,gp))
-          !!   else
-          !!      pm=0
-          !!      fac=0.0d0
-          !!   end if
-          !!end if
+  !!!        !!to probably be deleted
+  !!!        !!if (jf==0) then
+  !!!        !!   pm=1
+  !!!        !!else
+  !!!        !!   if ((jf==0.and.lincombm).or.(jf==input%frag%nfrag-1.and.lincombp)) then
+  !!!        !!      pm=1
+  !!!        !!      fac=1.0d0/dsqrt(real(input%frag%nfrag,gp))
+  !!!        !!   else if (jf==ifrag-1) then
+  !!!        !!      pm=1
+  !!!        !!      fac=dsqrt(real(input%frag%nfrag,gp)-1.0d0)/dsqrt(real(input%frag%nfrag,gp))
+  !!!        !!   else if ((ifrag==1.and.lincombm).or.(ifrag==input%frag%nfrag.and.lincombp)) then
+  !!!        !!      !pm=-1
+  !!!        !!      pm=1
+  !!!        !!      fac=1.0d0/dsqrt(real(input%frag%nfrag,gp))
+  !!!        !!   else
+  !!!        !!      pm=0
+  !!!        !!      fac=0.0d0
+  !!!        !!   end if
+  !!!        !!end if
 
-          if (random .or. completely_random) then ! want random mixing across fragments in both cases
-             do itmb=1,isforb
-                call random_number(random_noise)
-                random_noise=((random_noise-0.5d0)*2.0d0)*rmax
-                tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)=tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)&
-                     +random_noise*fac
-             end do
-          end if
+  !!!        if (random .or. completely_random) then ! want random mixing across fragments in both cases
+  !!!           do itmb=1,isforb
+  !!!              call random_number(random_noise)
+  !!!              random_noise=((random_noise-0.5d0)*2.0d0)*rmax
+  !!!              tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)=tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)&
+  !!!                   +random_noise*fac
+  !!!           end do
+  !!!        end if
 
-          do itmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-             if (random.or.completely_random) then
-                call random_number(random_noise)
-                random_noise=((random_noise-0.5d0)*2.0d0)*rmax
-             end if
-             if (.not. completely_random) then
-                tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)&
-                     =tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)&
-                     +pm*(ref_frags(ifrag_ref)%coeff(itmb,jtmb,1)+random_noise)*fac
-             else
-                tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)&
-                     =tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)&
-                     +random_noise*fac
-             end if
-          end do
-          tmb%orbs%eval(jsforb+jtmb-ceiling(jstate_max)+jf)=tmb%orbs%eval(jsforb+jtmb-ceiling(jstate_max)+jf)+&
-               (ref_frags(ifrag_ref)%eval(jtmb))/real(input%frag%nfrag,gp)!&
-               !-((-1)**(ifrag))*lag_mult-homo_diff
-          eval_tmp(jsforb+jtmb-ceiling(jstate_max)+jf)=eval_tmp(jsforb+jtmb-ceiling(jstate_max)+jf)&
-               +(tmb%orbs%eval(jsforb+jtmb-ceiling(jstate_max)+jf)+5.0d0)/real(input%frag%nfrag,gp)
-          !print*,'eval',jsforb+jtmb-ceiling(jstate_max)+jf,eval_tmp(jsforb+jtmb-ceiling(jstate_max)+jf),&
-          !     tmb%orbs%eval(jsforb+jtmb-ceiling(jstate_max)+jf)
-       end do
+  !!!        do itmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
+  !!!           if (random.or.completely_random) then
+  !!!              call random_number(random_noise)
+  !!!              random_noise=((random_noise-0.5d0)*2.0d0)*rmax
+  !!!           end if
+  !!!           if (.not. completely_random) then
+  !!!              tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)&
+  !!!                   =tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)&
+  !!!                   +pm*(ref_frags(ifrag_ref)%coeff(itmb,jtmb,1)+random_noise)*fac
+  !!!           else
+  !!!              tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)&
+  !!!                   =tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)&
+  !!!                   +random_noise*fac
+  !!!           end if
+  !!!        end do
+  !!!        tmb%orbs%eval(jsforb+jtmb-ceiling(jstate_max)+jf)=tmb%orbs%eval(jsforb+jtmb-ceiling(jstate_max)+jf)+&
+  !!!             (ref_frags(ifrag_ref)%eval(jtmb))/real(input%frag%nfrag,gp)!&
+  !!!             !-((-1)**(ifrag))*lag_mult-homo_diff
+  !!!        eval_tmp(jsforb+jtmb-ceiling(jstate_max)+jf)=eval_tmp(jsforb+jtmb-ceiling(jstate_max)+jf)&
+  !!!             +(tmb%orbs%eval(jsforb+jtmb-ceiling(jstate_max)+jf)+5.0d0)/real(input%frag%nfrag,gp)
+  !!!        !print*,'eval',jsforb+jtmb-ceiling(jstate_max)+jf,eval_tmp(jsforb+jtmb-ceiling(jstate_max)+jf),&
+  !!!        !     tmb%orbs%eval(jsforb+jtmb-ceiling(jstate_max)+jf)
+  !!!     end do
 
-       if (random .or. completely_random) then ! want random mixing across fragments in both cases
-          do jf=0,input%frag%nfrag-1
-             do itmb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb+1,tmb%orbs%norb
-                call random_number(random_noise)
-                random_noise=((random_noise-0.5d0)*2.0d0)*rmax
-                tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)=tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)&
-                     +random_noise*fac
-             end do
-          end do
-       end if
+  !!!     if (random .or. completely_random) then ! want random mixing across fragments in both cases
+  !!!        do jf=0,input%frag%nfrag-1
+  !!!           do itmb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb+1,tmb%orbs%norb
+  !!!              call random_number(random_noise)
+  !!!              random_noise=((random_noise-0.5d0)*2.0d0)*rmax
+  !!!              tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)=tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max)+jf,1)&
+  !!!                   +random_noise*fac
+  !!!           end do
+  !!!        end do
+  !!!     end if
 
-       !GENERALIZE HERE FOR OTHER CHARGE STATES
-       !eval_tmp(jsforb+jtmb-ceiling(jstate_max)+jf)=eval_tmp(jsforb+jtmb-ceiling(jstate_max)+jf)+5.0d0/real(input%frag%nfrag,gp)
-       tmb%orbs%occup(jsforb+jtmb-ceiling(jstate_max)+ifrag-1)=0.0d0
-       !version where occupancies are fixed
-       !if (lincombp) tmb%orbs%occup(jsforb+jtmb-ceiling(jstate_max)+ifrag)=real(2*input%frag%nfrag-1,gp)/real(input%frag%nfrag,gp)
+  !!!     !GENERALIZE HERE FOR OTHER CHARGE STATES
+  !!!     !eval_tmp(jsforb+jtmb-ceiling(jstate_max)+jf)=eval_tmp(jsforb+jtmb-ceiling(jstate_max)+jf)+5.0d0/real(input%frag%nfrag,gp)
+  !!!     tmb%orbs%occup(jsforb+jtmb-ceiling(jstate_max)+ifrag-1)=0.0d0
+  !!!     !version where occupancies are fixed
+  !!!     !if (lincombp) tmb%orbs%occup(jsforb+jtmb-ceiling(jstate_max)+ifrag)=real(2*input%frag%nfrag-1,gp)/real(input%frag%nfrag,gp)
 
-       !if (bigdft_mpi%iproc==0) print*,'ifrag,jtmb,occ,iorb',ifrag,jtmb,0.0,jsforb+jtmb-ceiling(jstate_max)
-       !end do
+  !!!     !if (bigdft_mpi%iproc==0) print*,'ifrag,jtmb,occ,iorb',ifrag,jtmb,0.0,jsforb+jtmb-ceiling(jstate_max)
+  !!!     !end do
 
-       isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
-       !jsforb=jsforb+ref_frags(ifrag_ref)%fbasis%forbs%norb-ceiling(jstate_max)
-    end do
+  !!!     isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
+  !!!     !jsforb=jsforb+ref_frags(ifrag_ref)%fbasis%forbs%norb-ceiling(jstate_max)
+  !!!  end do
 
-    !first/last should be occupied with occupancy 1 - needs generalizing
-    if (lincombm) then
-       tmb%orbs%occup(jsforb+jtmb-ceiling(jstate_max))=1.0d0
-    else if (lincombp) then
-       tmb%orbs%occup(jsforb+jtmb-ceiling(jstate_max)+input%frag%nfrag-1)=1.0d0
-    end if
+  !!!  !first/last should be occupied with occupancy 1 - needs generalizing
+  !!!  if (lincombm) then
+  !!!     tmb%orbs%occup(jsforb+jtmb-ceiling(jstate_max))=1.0d0
+  !!!  else if (lincombp) then
+  !!!     tmb%orbs%occup(jsforb+jtmb-ceiling(jstate_max)+input%frag%nfrag-1)=1.0d0
+  !!!  end if
 
-    jsforb=jsforb+input%frag%nfrag
+  !!!  jsforb=jsforb+input%frag%nfrag
 
-  end subroutine fill_inbetween_coeffs
+  !!!end subroutine fill_inbetween_coeffs
 
-  subroutine fill_unoccupied_coeffs()
-    implicit none
+  !!!subroutine fill_unoccupied_coeffs()
+  !!!  implicit none
 
-    isforb=0
-    do ifrag=1,input%frag%nfrag
-       ! find reference fragment this corresponds to
-       ifrag_ref=input%frag%frag_index(ifrag)
-       jstate_max=(ref_frags(ifrag_ref)%nelec-input_frag_charge(ifrag))/2.0_gp+num_extra_per_frag
-       if (lincombm) jstate_max=jstate_max+1
-       do jtmb=ceiling(jstate_max)+1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-          if (random .or. completely_random) then ! want random mixing across fragments in both cases
-             do itmb=1,isforb
-                call random_number(random_noise)
-                random_noise=((random_noise-0.5d0)*2.0d0)*rmax
-                tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max),1)=random_noise
-             end do
-          end if
+  !!!  isforb=0
+  !!!  do ifrag=1,input%frag%nfrag
+  !!!     ! find reference fragment this corresponds to
+  !!!     ifrag_ref=input%frag%frag_index(ifrag)
+  !!!     jstate_max=(ref_frags(ifrag_ref)%nelec-input_frag_charge(ifrag))/2.0_gp+num_extra_per_frag
+  !!!     if (lincombm) jstate_max=jstate_max+1
+  !!!     do jtmb=ceiling(jstate_max)+1,ref_frags(ifrag_ref)%fbasis%forbs%norb
+  !!!        if (random .or. completely_random) then ! want random mixing across fragments in both cases
+  !!!           do itmb=1,isforb
+  !!!              call random_number(random_noise)
+  !!!              random_noise=((random_noise-0.5d0)*2.0d0)*rmax
+  !!!              tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max),1)=random_noise
+  !!!           end do
+  !!!        end if
 
-          do itmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-             if (random.or.completely_random) then
-                call random_number(random_noise)
-                random_noise=((random_noise-0.5d0)*2.0d0)*rmax
-             end if
-             if (.not. completely_random) then
-                tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max),1)=ref_frags(ifrag_ref)%coeff(itmb,jtmb,1)+random_noise
-             else
-                tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max),1)=random_noise
-             end if
-          end do
-          tmb%orbs%eval(jsforb+jtmb-ceiling(jstate_max))=ref_frags(ifrag_ref)%eval(jtmb)-((-1)**(ifrag))*lag_mult-homo_diff
-          eval_tmp(jsforb+jtmb-ceiling(jstate_max))=tmb%orbs%eval(jsforb+jtmb-ceiling(jstate_max))+20.0d0
+  !!!        do itmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
+  !!!           if (random.or.completely_random) then
+  !!!              call random_number(random_noise)
+  !!!              random_noise=((random_noise-0.5d0)*2.0d0)*rmax
+  !!!           end if
+  !!!           if (.not. completely_random) then
+  !!!              tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max),1)=ref_frags(ifrag_ref)%coeff(itmb,jtmb,1)+random_noise
+  !!!           else
+  !!!              tmb%coeff(isforb+itmb,jsforb+jtmb-ceiling(jstate_max),1)=random_noise
+  !!!           end if
+  !!!        end do
+  !!!        tmb%orbs%eval(jsforb+jtmb-ceiling(jstate_max))=ref_frags(ifrag_ref)%eval(jtmb)-((-1)**(ifrag))*lag_mult-homo_diff
+  !!!        eval_tmp(jsforb+jtmb-ceiling(jstate_max))=tmb%orbs%eval(jsforb+jtmb-ceiling(jstate_max))+20.0d0
 
-          if (random .or. completely_random) then ! want random mixing across fragments in both cases
-             do itmb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb+1,tmb%orbs%norb
-                call random_number(random_noise)
-                random_noise=((random_noise-0.5d0)*2.0d0)*rmax
-                tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max),1)=random_noise
-             end do
-          end if
+  !!!        if (random .or. completely_random) then ! want random mixing across fragments in both cases
+  !!!           do itmb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb+1,tmb%orbs%norb
+  !!!              call random_number(random_noise)
+  !!!              random_noise=((random_noise-0.5d0)*2.0d0)*rmax
+  !!!              tmb%coeff(itmb,jsforb+jtmb-ceiling(jstate_max),1)=random_noise
+  !!!           end do
+  !!!        end if
 
-          tmb%orbs%occup(jsforb+jtmb-ceiling(jstate_max))=0.0d0
-          !if (bigdft_mpi%iproc==0) print*,'ifrag,jtmb,occ,iorb',ifrag,jtmb,0.0,jsforb+jtmb-ceiling(jstate_max)
-       end do
+  !!!        tmb%orbs%occup(jsforb+jtmb-ceiling(jstate_max))=0.0d0
+  !!!        !if (bigdft_mpi%iproc==0) print*,'ifrag,jtmb,occ,iorb',ifrag,jtmb,0.0,jsforb+jtmb-ceiling(jstate_max)
+  !!!     end do
 
-       isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
-       jsforb=jsforb+ref_frags(ifrag_ref)%fbasis%forbs%norb-ceiling(jstate_max)
-    end do
+  !!!     isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
+  !!!     jsforb=jsforb+ref_frags(ifrag_ref)%fbasis%forbs%norb-ceiling(jstate_max)
+  !!!  end do
 
-  end subroutine fill_unoccupied_coeffs
+  !!!end subroutine fill_unoccupied_coeffs
 
   subroutine reorder_and_print_coeffs()
     use module_interfaces, only: write_eigenvalues_data
@@ -811,8 +818,8 @@ end subroutine fragment_coeffs_to_kernel
 
 !think about cdft and charged systems...
 !also still need to activate completely random case, but need to think about purification first as will definitely be necessary
-subroutine fragment_kernels_to_kernel(iproc,nproc,input,input_frag_charge,ref_frags,tmb,ksorbs,&
-  overlap_calculated,cdft,diagonal_kernel,max_nbasis_env,frag_env_mapping,rmax)
+subroutine fragment_kernels_to_kernel(iproc,nproc,input,ref_frags,tmb,ksorbs,&
+  overlap_calculated,cdft,diagonal_kernel,smear,max_nbasis_env,frag_env_mapping,rmax)
   use yaml_output
   use module_precisions
   use module_types
@@ -832,10 +839,10 @@ subroutine fragment_kernels_to_kernel(iproc,nproc,input,input_frag_charge,ref_fr
   type(system_fragment), dimension(input%frag%nfrag_ref), intent(inout) :: ref_frags
   type(orbitals_data), intent(inout) :: ksorbs
   logical, intent(inout) :: overlap_calculated
-  real(kind=gp), dimension(input%frag%nfrag), intent(in) :: input_frag_charge
+  !real(kind=gp), dimension(input%frag%nfrag), intent(in) :: input_frag_charge
   integer, intent(in) :: iproc, nproc
   logical, intent(in) :: cdft
-  logical, intent(in) :: diagonal_kernel
+  logical, intent(in) :: diagonal_kernel, smear
   integer, intent(in) :: max_nbasis_env
   integer, dimension(input%frag%nfrag,max_nbasis_env,3), intent(in) :: frag_env_mapping
   real(kind=8), intent(in) :: rmax
@@ -988,7 +995,7 @@ subroutine fragment_kernels_to_kernel(iproc,nproc,input,input_frag_charge,ref_fr
   else if (completely_random) then
       call fill_random_kernel()
   else if (diagonal_kernel) then
-     call fill_diagonal_kernel()
+     call fill_diagonal_kernel(smear)
   end if
 
   if (random .and. (.not. completely_random)) then
@@ -1016,37 +1023,43 @@ subroutine fragment_kernels_to_kernel(iproc,nproc,input,input_frag_charge,ref_fr
 
 contains
 
-  !add excess/deficit of electrons to diagonal elements (for fragment kernel approach) - assume kernels being read in were from neutral systems!
-  subroutine add_charge_to_diagonal()
-    implicit none
+  !!!add excess/deficit of electrons to diagonal elements (for fragment kernel approach) - assume kernels being read in were from neutral systems!
+  !!subroutine add_charge_to_diagonal()
+  !!  implicit none
 
-    isforb=0
-    do ifrag=1,input%frag%nfrag
-       ifrag_ref=input%frag%frag_index(ifrag)
+  !!  isforb=0
+  !!  do ifrag=1,input%frag%nfrag
+  !!     ifrag_ref=input%frag%frag_index(ifrag)
 
-       !nelecfrag=ref_frags(ifrag_ref)%nelec-input_frag_charge(ifrag)
-       do itmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-          tmb%linmat%kernel_%matrix(isforb+itmb,isforb+itmb,1) = tmb%linmat%kernel_%matrix(isforb+itmb,isforb+itmb,1) &
-               - input_frag_charge(ifrag)/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp)
-       end do
+  !!     !nelecfrag=ref_frags(ifrag_ref)%nelec-input_frag_charge(ifrag)
+  !!     do itmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
+  !!        tmb%linmat%kernel_%matrix(isforb+itmb,isforb+itmb,1) = tmb%linmat%kernel_%matrix(isforb+itmb,isforb+itmb,1) &
+  !!             - input_frag_charge(ifrag)/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp)
+  !!     end do
 
-       isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
-    end do
+  !!     isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
+  !!  end do
 
-  end subroutine add_charge_to_diagonal
+  !!end subroutine add_charge_to_diagonal
 
 
   !assuming neutral/correct charge distribution given
-  subroutine fill_diagonal_kernel()
+  subroutine fill_diagonal_kernel(smear)
     implicit none
 
     integer :: ispin
     real(kind=8) :: spin_fac
+    logical, intent(in) :: smear
 
     isforb=0
     do ifrag=1,input%frag%nfrag
        ifrag_ref=input%frag%frag_index(ifrag)
-       nelecfrag=ref_frags(ifrag_ref)%nelec - input_frag_charge(ifrag)
+       ! in the case where we are doing an orbital based constraint, ignore the charge
+       !if (input%lin%cdft_orb(1) == 0) then
+       !    nelecfrag=ref_frags(ifrag_ref)%nelec - input_frag_charge(ifrag)
+       !else
+       nelecfrag=ref_frags(ifrag_ref)%nelec
+       !end if
        ! if number of fragment spins is inconsistent we almost certainly will have crashed before reaching this point
        do ispin=1,input%nspin
           ! need the kernels to be weighted appropriately in the case where mpol /= 0 (also assuming that there are no empty states in play)
@@ -1056,10 +1069,21 @@ contains
           !else
           !   spin_fac = 2.0d0 * real(ksorbs%norbd,dp) / ksorbs%norb
           !end if
-
+          !96, 48, 48, 24
+          !print*, ref_frags(ifrag_ref)%fbasis%forbs%norb, ref_frags(ifrag_ref)%fbasis%forbs%norbu, ksorbs%norb, ksorbs%norbu
+          fac = nelecfrag/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp)
+          ! 48, 0.5, 1
+          !print*, nelecfrag, fac, 2.0d0 * real(ksorbs%norbu,dp) / ksorbs%norb
           do itmb=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
-             tmb%linmat%kernel_%matrix(isforb+itmb,isforb+itmb,ispin) &
-                  = nelecfrag/real(ref_frags(ifrag_ref)%fbasis%forbs%norb,dp)
+             if (smear) then
+                 tmb%linmat%kernel_%matrix(isforb+itmb,isforb+itmb,ispin) & 
+                          = fac * erfc(real(isforb + itmb - ksorbs%norbu - 0.5d0))
+                 !tmb%linmat%kernel_%matrix(isforb+itmb,isforb+itmb,ispin) &
+                 !     =( 2.0d0 * real(ksorbs%norbu,dp) / ksorbs%norb) * (0.50d0*erfc(real(isforb + itmb - ksorbs%norbu - 0.5d0)))
+                 !print*, itmb, tmb%linmat%kernel_%matrix(isforb+itmb,isforb+itmb,ispin), ( 2.0d0 * real(ksorbs%norbu,dp) / ksorbs%norb) * (0.50d0*erfc(real(isforb + itmb - ksorbs%norbu - 0.5d0)))
+             else
+                 tmb%linmat%kernel_%matrix(isforb+itmb,isforb+itmb,ispin) = fac 
+             end if
           end do
        end do
 

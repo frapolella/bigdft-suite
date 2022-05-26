@@ -649,6 +649,66 @@ class System(MutableMapping):
                 at.set_position(at2.get_position())
                 i += 1
 
+    def fragment_view(self, purities, bond_orders, view=None):
+        """Returns the fragment view of the system, according to a mapping.
+
+        Args:
+            view (dict): Mapping of the fragments to be taken initially.
+            btool (BigDFT.PostProcessing.BigDFTool): Postprocessing class.
+            purities (dict): purities of the fragments.
+            bond_orders(dict): fragment bond orders.
+
+            **kwargs: keyword arguments of
+                `~py:func:BigDFT.PostProcessing.auto_fragment` method.
+
+        Returns:
+            FragmentView: the system fragment view
+        """
+        fw = FragmentView(purities, bond_orders,
+                          charges={k: f.nel for k, f in self.items()})
+        if view is None:
+            new_fw = fw
+        else:
+            new_fw = fw.refragment(view)
+        return new_fw
+
+    def auto_fragment(self, btool, purities, bond_orders, view=None, **kwargs):
+        """Calculates an automatic fragmentation of the system.
+
+        Args:
+            view (dict): Mapping of the fragments to be taken initially.
+            btool (BigDFT.PostProcessing.BigDFTool): Postprocessing class.
+            purities (dict): purities of the fragments.
+            bond_orders(dict): fragment bond orders.
+
+            **kwargs: keyword arguments of
+                `~py:func:BigDFT.PostProcessing.auto_fragment` method.
+
+        Returns:
+            dict:  the new fragmentation obtained, provided as a mapping.
+
+        """
+        new_view = self.fragment_view(purities, bond_orders, view=view)
+        if view is None:
+            sys = System(self)
+        else:
+            sys = self.reform_superunits(view)
+        remapping = btool.auto_fragment(sys, new_view, **kwargs)
+        # the mapping has to be reworked in terms of a view
+        # to prevent renaming of the original fragments
+        if view is not None:
+            remap = {}
+            for frag, lst in remapping.items():
+                if frag in view and lst == view[frag]:
+                    remap[frag] = lst
+                    continue
+                remap[frag] = []
+                for orig_frag in view:
+                    if all(f in frag.split('+') for f in orig_frag.split('+')):
+                        remap[frag] += view[orig_frag]
+            remapping = remap
+        return remapping
+
 
 def lineup_system(sys):
     """
@@ -676,42 +736,6 @@ def lineup_system(sys):
     for fragid, frag in sys.items():
         new_sys[fragid] = rt.dot(frag)
     return new_sys
-
-
-class Lattice():
-    """
-    Defines the fundamental objects to deal with periodic systems
-    """
-
-    def __init__(self, vectors):
-        self.vectors = vectors
-
-    def grid(self, origin=[0.0, 0.0, 0.0], extremes=None, radius=None):
-        """
-        Produces a set of translation vectors from a given origin
-        """
-        import numpy as np
-        transl = []
-        g = [[], [], []]  # the grid of discrete translations
-        if extremes is not None:
-            # print extremes
-            for i, d in enumerate(extremes):
-                for k in range(d[0], d[1] + 1):
-                    g[i].append(k)
-            # print g
-            for i in g[0]:
-                arri = np.array(self.vectors[0]) * i
-                for j in g[1]:
-                    arrj = np.array(self.vectors[1]) * j + arri
-                    for k in g[2]:
-                        arrk = np.array(self.vectors[2]) * k + arrj
-                        vect = np.array(origin) + arrk
-                        app = True
-                        if radius is not None:
-                            app = np.linalg.norm(arrk) < radius
-                        if app:
-                            transl.append(vect)
-        return transl
 
 
 def fragment_slicing_from_system_dataframe(df):
@@ -772,10 +796,11 @@ def point_particle_objects(df):
         # The line below is potentially not needed
         df['zion'] = array([nzion[s] for s in df['sym']])
         # we assume net monopole definition
-        nzion = df['nel'] if 'nel' in df else df['nzion']
+        nzion = df['nel'] if 'nel' in df else df.get('nzion', df.get('zion'))
         df['qel_0'] = df['q0_0'] - nzion
     Q = _dataframe_values(df[['qel_0']]) if 'qel_0' in df else None
-    Z = _dataframe_values(df[['nel']] if 'nel' in df else df[['nzion']])
+    Z = _dataframe_values(df[['nel']] if 'nel' in df else
+                          (df[['nzion']] if 'nzion' in df else df[['zion']]))
     return {'X': X, 'P': P, 'Q': Q, 'Z': Z}
 
 
@@ -984,6 +1009,17 @@ def select_from_view(view, targets):
                 reselect.append(key)
                 break
     return reselect
+
+
+def flatten_from_view(target, view):
+    """Include all the fragments of the view which define target."""
+    if view is None:
+        flattened_target = target
+    else:
+        flattened_target = []
+        for t in target:
+            flattened_target += view[t]
+    return flattened_target
 
 
 def system_from_dict_positions(posinp, units='angstroem'):

@@ -214,19 +214,19 @@ class RemoteBigDFTASECalculator(BigASECalculator):
                  atoms=None, **kwargs):
         # Call the Super Method
         BigASECalculator.__init__(self, parameters=parameters, calc=calc, restart=restart,
-                 ignore_bad_restart_file=ignore_bad_restart_file, 
+                 ignore_bad_restart_file=ignore_bad_restart_file,
                  directory=directory, label=label,
                  atoms=atoms, **kwargs)
 
         # Internal data.
         self.runner_args = runner_args
-        
+
     def _run_calculation(self):
         import BigDFT.RemoteRunners as R
         from time import sleep
 
         def single_point(sys, inp, code, label, run_dir):
-            return code.run(input=inp, posinp=sys.get_posinp(), 
+            return code.run(input=inp, posinp=sys.get_posinp(),
                             name=label, run_dir=run_dir)
 
         fargs = {"sys": self._create_system(), "inp": self.parameters, "code": self.code,
@@ -235,7 +235,7 @@ class RemoteBigDFTASECalculator(BigASECalculator):
         runner = R.RemoteRunner(single_point, arguments=fargs,
                                 name=self.label, **self.runner_args)
         runner.run(asynchronous=True, skip=False)
-        
+
         while not runner.is_finished(verbose=False, anyfile=False):
             sleep(1)
         self.log = runner.fetch_result()

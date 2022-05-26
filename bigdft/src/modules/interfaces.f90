@@ -1072,7 +1072,7 @@ module module_interfaces
         interface
           subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,&
                iformat,imatformat,at,tmb,rxyz,ref_frags,input_frag,frag_calc,&
-               kernel_restart,max_nbasis_env,frag_env_mapping,orblist)
+               read_kernel,read_coeffs,max_nbasis_env,frag_env_mapping,orblist)
           use module_precisions, only: gp,dp,wp
           use module_types
           use module_fragments
@@ -1086,7 +1086,7 @@ module module_interfaces
           character(len=*), intent(in) :: dir_output, filename
           type(fragmentInputParameters), intent(in) :: input_frag
           type(system_fragment), dimension(:), pointer :: ref_frags
-          logical, intent(in) :: frag_calc, kernel_restart
+          logical, intent(in) :: frag_calc, read_kernel, read_coeffs
           integer, intent(in) :: max_nbasis_env
           integer, dimension(input_frag%nfrag,max_nbasis_env,3), intent(inout) :: frag_env_mapping
           integer, dimension(tmb%orbs%norb), intent(in), optional :: orblist

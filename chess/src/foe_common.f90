@@ -1933,6 +1933,13 @@ module foe_common
 
                       it=it+1
 
+                      ! LR: avoid infinite loop - this should only be triggered in the case where things have gone very wrong
+                      ! (to be checked what a sensible maximum is)
+                      if (it == 1000) then
+                         call f_err_throw('FOE loop tending towards infinity')
+                      end if 
+
+
                       if (iproc==0 .and. foe_verbosity>0) then
                           call yaml_newline()
                           call yaml_sequence(advance='no')

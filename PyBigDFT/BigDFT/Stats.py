@@ -291,7 +291,7 @@ def dump_populations(populations):
          populations(dict): the dictionary of the populations
 
     Returns:
-         set: the set of filenames (extension '.npy')
+         list: the list of filenames (extension '.npy')
              which have been produced
     """
     files = []
