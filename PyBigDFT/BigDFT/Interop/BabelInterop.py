@@ -305,7 +305,8 @@ def add_hydrogens(sys):
     Returns:
         Systems.System: the system with hydrogen included.
             Hydrogens should preserve the residue identification in the case
-            of a pdb.
+            of a pdb. This should be controlled to avoid mistakes in the
+            choice of tautomers.
 
     """
     from os import remove, system
@@ -321,6 +322,38 @@ def add_hydrogens(sys):
     remove(oname2)
     return sysh
 
+
+def atomic_partial_charges(system=None, pdbfile=None, forcefield='mmff94'):
+    """Generate a system which stores the atomic partial charges in the atoms.
+
+    Args:
+        sys (Systems.System): the system to analyze.
+        pdbfile (str): path of the file to analyze.
+        forcefield (str): force field to define the partial charges with.
+
+    Returns:
+        Systems.System: system with the partial charges provided.
+    """
+    from os import system, remove
+    from futile.Utils import unique_filename
+    from BigDFT.IO import write_pdb, read_mol2
+    oname = unique_filename(prefix='sys_') + '.mol2'
+    if pdbfile is not None:
+        fn = pdbfile
+        oname1 = None
+    elif system is not None:
+        oname1 = unique_filename(prefix='sys_') + '.pdb'
+        with open(oname1, "w") as ofile:
+            write_pdb(system, ofile)
+        fn = oname1
+    system("obabel -ipdb  " + fn +
+           " --partialcharge " + forcefield + " -omol2 > " + oname)
+    if oname1 is not None:
+        remove(oname1)
+    with open(oname) as ifile:
+        molsys = read_mol2(ifile)
+    remove(oname)
+    # the newly read mol2 system has the atom charges stored in q0.
 
 def _example():
     """Example of using OpenBabel interoperability"""

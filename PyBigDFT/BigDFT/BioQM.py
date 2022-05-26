@@ -950,8 +950,12 @@ class BioSystem(System):
             else:
                 nw = {}
                 for f in gr:
-                    nw[f] = view[f]
-                    review.pop(f)
+                    for frag, fraglist in view.items():
+                        if f in fraglist:
+                            nw[frag] = fraglist
+                            if frag in review:
+                                review.pop(frag)
+                            break
 
             review.update(self.auto_fragment(self.bigdft_tool, self.purities,
                                              self.bond_orders, nw,
@@ -1005,7 +1009,7 @@ class BioSystem(System):
             cutoffs (list): list of floating point numbers of the desired
                 cutoffs values.
             initial_view (dict): mapping of the initial fragmentation that will
-                be imposed strating from the loosest cutoff.
+                be imposed starting from the loosest cutoff.
             initial_groups (list): groups of the initial view which will
                 be first considered for fragmentation.
         Returns:
@@ -2395,17 +2399,17 @@ def _interaction_and_feedback(sys, target, criteria,
 def interaction_strengths(fragments, target_fragments, pairwise_bo):
     """
     Define the interaction strengths of the fragment list with the
-    others with respect to a set of target fragments
+    others with respect to a set of target fragments.
 
     Args:
         fragments (list) : the name of the fragments of the
-            system in pairwise_bo
-        target_fragments (list) : the fragments constituting the target region
-        pairwise_bo (dict): the bond order between fragments
+            system in pairwise_bo.
+        target_fragments (list) : the fragments constituting the target region.
+        pairwise_bo (dict): the bond order between fragments.
 
     Returns:
         array: the  sum of the weigths of the interactions of the fragments
-            in the target region
+            in the target region.
     """
     import numpy as np
     lookup = [fragments.index(frag) for frag in target_fragments]

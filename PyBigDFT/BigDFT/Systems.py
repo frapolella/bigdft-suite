@@ -206,7 +206,25 @@ class System(MutableMapping):
             ret_val += array(frag.get_net_force())
         return [float(x) for x in ret_val]
 
-    def get_posinp(self, units='angstroem'):
+    def get_atoms(self, order=None):
+        """Generator enabling to iterate on system's atoms.
+
+        This function may be useful to control the order of the atoms
+        positions.
+
+        Args:
+           order (list): order of the fragments. Useful on versions of python
+               where the systems' dict are not ordered.
+        Yields:
+           BigDFT.Atoms.Atom: the next atom of the system.
+        """
+        if order is None:
+            order = list(self)
+        for frag in order:
+            for at in self[frag]:
+                yield at
+
+    def get_posinp(self, units='angstroem', order=None):
         """
         Provide the dictionary which has to be passed to the ``posinp`` value
         of the :meth:`run` method of  the
@@ -214,10 +232,17 @@ class System(MutableMapping):
 
         Args:
            units (str): The units of the file.
+           order (list): order of the fragments to get the atoms from.
+
+        Returns:
+           dict: dictionary of the atomic positions ready to be employed.
         """
         from BigDFT.Atoms import IsReduced
         pos = []
-        for fragid, frag in self.items():
+        if order is None:
+            order = list(self)
+        for fragid in order:
+            frag = self[fragid]
             for at in frag:
                 atdict = {at.sym: at.get_position(units, self.cell)}
                 atdict["frag"] = list(GetFragTuple(fragid))
