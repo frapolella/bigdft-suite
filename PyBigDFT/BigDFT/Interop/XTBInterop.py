@@ -50,6 +50,18 @@ class XTBCalculator(Runner):
 
         # Write out the geometry file
         with open(self._get_inputfilename(), "w") as ofile:
+            if sys.cell.get_boundary_condition() != "free":
+                if any([sys.cell[x, x] == float("inf") for x in range(3)]):
+                    raise ValueError("Only 3D periodic or free boundary " +
+                                     "condition is supported")
+                ofile.write("$periodic 3\n")
+                ofile.write("$lattice bohr \n")
+                for i in range(3):
+                    ofile.write("  ")
+                    ofile.write(" ".join([str(sys.cell[i, j])
+                                          for j in range(3)]))
+                    ofile.write("\n")
+
             ofile.write("$coord\n")
             for fragid, frag in sys.items():
                 for at in frag:
@@ -127,26 +139,42 @@ class XTBCalculator(Runner):
         if self.run_options['dry_run']:
             return command + " --define"
 
+        if self._check_skip():
+            return '''echo "skip"'''
+
         options = deepcopy(self.run_options)
 
         # Adjust the command line with options
         name = self.run_options.get("name", "xtbrun")
         command += " --namespace " + name
 
-        cmd_ops = ["opt", "gfnff", "md", "omd", "hess"]
-        kv_ops = ["alpb", "gbsa", "metadyn", "path", "uhf"]
+        kv_ops = ["opt", "gfnff", "md", "omd", "hess", "gfn"]
+        kv_ops += ["alpb", "chrg", "gbsa", "metadyn", "path", "uhf"]
 
-        for cmd in cmd_ops:
-            if options.get(cmd, False):
-                command += " --"+cmd
-                options.pop(cmd)
         for k in kv_ops:
             if k in options:
-                command += " --"+str(k) + " " + options.pop(k)
+                if isinstance(options[k], bool) and options[k] is True:
+                    command += " --"+str(k)
+                elif not isinstance(options[k], bool):
+                    command += " --"+str(k) + " " + str(options[k])
+                options.pop(k)
 
         command += " > " + self._get_logname(False)
 
         return command
+
+    def _check_skip(self):
+        from os.path import exists, join
+        if not self.run_options["skip"]:
+            return False
+        fpath = join(self.run_dir, self._get_logname(False))
+        if not exists(fpath):
+            return False
+        with open(fpath) as ifile:
+            for line in ifile:
+                if "* finished run on" in line:
+                    return True
+        return False
 
     def _get_logname(self, full):
         from os.path import join
@@ -165,6 +193,8 @@ class XTBCalculator(Runner):
         return join(run_dir, input_file)
 
     def _set_constraints(self, constr, ofile):
+        from itertools import groupby
+        from operator import itemgetter
         clist = []
         i = 1
         for fragid, frag in constr.items():
@@ -173,10 +203,21 @@ class XTBCalculator(Runner):
                     clist.append(i)
                 i += 1
 
+        clist.sort()
+
         if len(clist) > 0:
             ofile.write("$fix\n")
-            ofile.write("  atoms: " + ",".join([str(x) for x in clist]) + "\n")
-            ofile.write("$end\n")
+            ofile.write("  atoms: ")
+            ranges = []
+            # Create ranges from consecutive indices.
+            for k, g in groupby(enumerate(clist), lambda x: x[0]-x[1]):
+                trange = list(map(itemgetter(1), g))
+                if len(trange) == 1:
+                    ranges.append(str(trange[0]))
+                elif len(trange) > 1:
+                    ranges.append(str(trange[0]) + "-" + str(trange[-1]))
+            ofile.write(",".join(ranges))
+            ofile.write("\n$end\n")
 
 
 class XTBLogfile():
@@ -291,7 +332,7 @@ class XTBLogfile():
         """
         for line in self.log.split("\n"):
             if "| TOTAL ENERGY " in line:
-                return line.split()[3]
+                return float(line.split()[3])
         else:
             raise ValueError("Total energy not available")
 
@@ -302,7 +343,7 @@ class XTBLogfile():
         """
         for line in self.log.split("\n"):
             if "| GRADIENT NORM " in line:
-                return line.split()[3]
+                return float(line.split()[3])
         else:
             raise ValueError("Gradient not available")
 
@@ -313,7 +354,7 @@ class XTBLogfile():
         """
         for line in self.log.split("\n"):
             if "| HOMO-LUMO GAP " in line:
-                return line.split()[3]
+                return float(line.split()[3])
         else:
             raise ValueError("Gap not available")
 
@@ -345,9 +386,9 @@ def xtb_equilibrate(sys, calc, prod_time=20, **kwargs):
     This function will automate the process of taking a system from zero
     temperature up to room temperature (298.15 kelvin).
 
-    This routine will work by performing 20ps simulations at temperatures
-    from 0 to 298.15 kelvin, with each simulation spaced by 20 degrees
-    (300 ps total). Finally, the production run can be performed.
+    This routine will work by performing 10ps simulations at temperatures
+    from 0 to 298.15 kelvin, with each simulation spaced by 10 degrees
+    (310 ps total). Finally, the production run can be performed.
 
     Args:
         sys (BigDFT.Systems.System): the system to calculate.
@@ -363,18 +404,15 @@ def xtb_equilibrate(sys, calc, prod_time=20, **kwargs):
     from copy import deepcopy
     positions = []
     energies = []
-    if "inp" in kwargs:
-        param = inp
-    else:
-        param = {}
+    param = kwargs.pop("inp", {})
     if "md" not in param:
         param["md"] = {}
 
     # Loop over temperature values
     usys = deepcopy(sys)
-    for temp in list(range(0, 280, 20)) + [298.15]:
+    for temp in list(range(0, 300, 10)) + [298.15]:
         param["md"]["temp"] = temp
-        param["md"]["time"] = 20
+        param["md"]["time"] = 10
         if temp == 0:
             param["md"]["restart"] = "false"
             log = calc.run(sys=usys, omd=True, inp=param, **kwargs)
@@ -389,6 +427,8 @@ def xtb_equilibrate(sys, calc, prod_time=20, **kwargs):
 
     # Production Run
     param["md"]["time"] = prod_time
+    param["md"]["restart"] = "true"
+    param["md"]["temp"] = 298.15
     log = calc.run(sys=usys, md=True, inp=param, **kwargs)
 
     positions += log.md_traj
@@ -407,7 +447,7 @@ def _example():
     from copy import deepcopy
 
     # Create a system.
-    reader = XYZReader(join("Database", "XYZs", "Ar.xyz"))
+    reader = XYZReader("Ar")
     fsys = System()
     fsys["FRA:1"] = Fragment(xyzfile=reader)
     fsys["FRA:2"] = deepcopy(fsys["FRA:1"])
@@ -415,7 +455,7 @@ def _example():
 
     # Create a calculator.
     code = XTBCalculator()
-    log = code.run(sys=fsys, name="test")
+    log = code.run(sys=fsys, name="test", run_dir="work")
 
     # Print some values.
     print(log.energy)
@@ -424,7 +464,7 @@ def _example():
     print(log.charges)
 
     # Geometry optimization.
-    log = code.run(sys=fsys, name="opt", opt=True)
+    log = code.run(sys=fsys, name="opt", opt=True, run_dir="work")
     sys2 = log.optimized_geometry
     # this also works
     sys2 = log.opt_traj[-1]
@@ -432,7 +472,7 @@ def _example():
     print(log.opt_fnorm)
 
     # Recompute.
-    log = code.run(sys=sys2, name="opt2")
+    log = code.run(sys=sys2, name="opt2", run_dir="work")
     print(log.energy)
     print(log.gradient_norm)
     print(log.homo_lumo_gap)
@@ -440,7 +480,7 @@ def _example():
     # Molecular dynamics.
     inp = {}
     inp["md"] = {"temp": 300, "time": 2}
-    logmd = code.run(sys=fsys, name="md", omd=True, inp=inp)
+    logmd = code.run(sys=fsys, name="md", omd=True, inp=inp, run_dir="work")
     print(logmd.md_energy)
     print(logmd.md_fnorm)
     sys3 = logmd.md_traj[-1]

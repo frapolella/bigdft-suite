@@ -11,10 +11,12 @@
 !> Copy old wavefunctions from psi to psi_old
 subroutine copy_old_wavefunctions(nproc,orbs,psi,&
      wfd_old,psi_old)
-  use module_base
+  use module_precisions
   use module_types
-  use yaml_output
+  use module_bigdft_output
   use compression
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
   integer, intent(in) :: nproc
   type(orbitals_data), intent(in) :: orbs
@@ -66,7 +68,7 @@ END SUBROUTINE copy_old_wavefunctions
 subroutine reformatmywaves(iproc,orbs,at,&
      hx_old,hy_old,hz_old,n1_old,n2_old,n3_old,rxyz_old,wfd_old,psi_old,&
      hx,hy,hz,n1,n2,n3,rxyz,wfd,psi)
-  use module_base
+  use module_precisions
   use module_types
   use yaml_output
   use box
@@ -74,6 +76,7 @@ subroutine reformatmywaves(iproc,orbs,at,&
   use bounds, only: ext_buffers_coarse
   use compression
   use numerics, only: onehalf,pi
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: iproc,n1_old,n2_old,n3_old,n1,n2,n3
   real(gp), intent(in) :: hx_old,hy_old,hz_old,hx,hy,hz
@@ -324,7 +327,7 @@ END SUBROUTINE readrhoij
 !!  have changed
 subroutine readmywaves(iproc,filename,iformat,orbs,n1,n2,n3,hx,hy,hz,at,rxyz_old,rxyz,  &
      wfd,psi,orblist,pawrhoij)
-  use module_base
+  use module_precisions
   use module_types
   use yaml_output
   use module_interfaces, only: open_filename_of_iorb
@@ -333,6 +336,8 @@ subroutine readmywaves(iproc,filename,iformat,orbs,n1,n2,n3,hx,hy,hz,at,rxyz_old
   use compression
   use m_pawrhoij
   use at_domain, only: domain_periodic_dims
+  use f_utils
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: iproc,n1,n2,n3, iformat
   real(gp), intent(in) :: hx,hy,hz
@@ -445,7 +450,7 @@ END SUBROUTINE readmywaves
 
 !> Verify the presence of a given file
 subroutine verify_file_presence(filerad,orbs,iformat,nproc)
-  use module_base
+  use module_bigdft_mpi
   use module_types
   use public_enums
   use module_interfaces, only: filename_of_iorb
@@ -510,7 +515,7 @@ end subroutine verify_file_presence
 !> Associate to the absolute value of orbital a filename which depends of the k-point and
 !! of the spin sign
 subroutine filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out,iorb_shift,iiorb)
-  use module_base
+  use module_precisions
   use module_types
   implicit none
   !Arguments
@@ -598,7 +603,7 @@ end subroutine filename_of_iorb
 subroutine wfn_filename(filename_out,filename,lbin,ikpt,nspinor,nspin,ispinor,spin,iorb)
   use f_ternary
   use yaml_strings
-  use module_defs, only: gp
+  use module_precisions
   implicit none
   logical, intent(in) :: lbin
   integer, intent(in) :: ikpt,nspinor,ispinor,nspin,iorb
@@ -621,9 +626,9 @@ end subroutine wfn_filename
 !> Associate to the absolute value of orbital a filename which depends of the k-point and
 !! of the spin sign
 subroutine open_filename_of_iorb(unitfile,lbin,filename,orbs,iorb,ispinor,iorb_out,iorb_shift,iiorb)
-  use module_base
   use module_types
   use module_interfaces, only: filename_of_iorb
+  use f_utils
   implicit none
   character(len=*), intent(in) :: filename
   logical, intent(in) :: lbin
@@ -713,7 +718,7 @@ END SUBROUTINE read_wave_descr
 !! just in case there is some noise in the locrads
 subroutine identify_on_all_mpi(lzd)
   use module_types, only: local_zone_descriptors
-  use module_defs, only: gp
+  use module_precisions
   implicit none
   type(local_zone_descriptors), intent(inout) :: Lzd
   !local variables
@@ -761,12 +766,15 @@ end subroutine identify_locreg_proc
 
 subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
 
-  use module_base
+  use module_precisions
   use module_types
   use locregs, only: copy_locreg_descriptors,allocate_wfd,deallocate_wfd,ensure_locreg_bounds
   use module_fragments
+  use module_bigdft_errors
   use rototranslations
   use reformatting
+  use f_enums
+  use dictionaries
   use communications_base, only: comms_linear_null, deallocate_comms_linear, TRANSPOSE_FULL
   use communications_init, only: init_comms_linear
   use communications, only: transpose_localized
@@ -780,6 +788,8 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
   use bigdft_matrices, only: check_local_matrix_extents, init_matrixindex_in_compressed_fortransposed
   use transposed_operations, only: calculate_overlap_transposed, normalize_transposed
   use compression, only: broadcast_wfd_keys
+  use module_bigdft_arrays
+  use module_bigdft_mpi
   !!use bounds, only: ext_buffers
   !!use locreg_operations
   implicit none
@@ -836,7 +846,7 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
   ! there should be one locreg which is defined on all MPI
   ilr_tmp=tmb%lzd%llr_on_all_mpi
   call identify_locreg_proc(ilr_tmp,tmb%orbs,source)
-  call broadcast_wfd_keys(tmb%Lzd%Llr(ilr_tmp)%wfd,source)
+  call broadcast_wfd_keys(tmb%Lzd%Llr(ilr_tmp)%wfd,source,bigdft_mpi%mpi_comm)
   call ensure_locreg_bounds(tmb%Lzd%Llr(ilr_tmp))
 
   iiat_tmp=0
@@ -1086,7 +1096,7 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
 
   end do
 
-  call print_reformat_summary(dict_info)
+  call print_reformat_summary(dict_info, bigdft_mpi%mpi_comm)
 
   ! now that they are all in one lr, need to calculate overlap matrix
   ! make lzd_tmp contain all identical lrs
@@ -2301,24 +2311,29 @@ END SUBROUTINE tmb_overlap_onsite
 
 !> Reads wavefunction from file and transforms it properly if hgrid or size of simulation cell
 !! have changed
-subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb,rxyz,&
-       ref_frags,input_frag,frag_calc,kernel_restart,max_nbasis_env,frag_env_mapping,orblist)
-  use module_base
+subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
+       imatformat,at,tmb,rxyz,ref_frags,input_frag,frag_calc,read_kernel,read_coeffs,&
+       max_nbasis_env,frag_env_mapping,orblist)
+  use module_precisions
   use module_types
-  use yaml_output
+  use module_bigdft_output
+  use module_bigdft_mpi
+  use module_bigdft_errors
   use module_fragments
   !use internal_io
   use module_interfaces, only: open_filename_of_iorb, reformat_supportfunctions, plot_wf
-  use io, only: read_coeff_minbasis, io_read_descr_linear, read_psig, io_error, read_dense_matrix_local
+  use io, only: read_coeff_minbasis, io_read_descr_linear, read_psig, io_error, read_matrix_local
   use locreg_operations, only: lpsi_to_global2
   use public_enums
   use rototranslations
   use reformatting
   use locregs, only: lr_box,reset_lr
   use at_domain, only: domain,change_domain_BC,domain_geocode
+  use f_utils
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: iproc, nproc
-  integer, intent(in) :: iformat
+  integer, intent(in) :: iformat, imatformat
   type(atoms_data), intent(in) :: at
   type(DFT_wavefunction), intent(inout) :: tmb
   real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
@@ -2326,7 +2341,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb
   character(len=*), intent(in) :: dir_output, filename
   type(fragmentInputParameters), intent(in) :: input_frag
   type(system_fragment), dimension(:), pointer :: ref_frags
-  logical, intent(in) :: frag_calc, kernel_restart
+  logical, intent(in) :: frag_calc, read_kernel, read_coeffs
   integer, intent(in) :: max_nbasis_env
   integer, dimension(input_frag%nfrag,max_nbasis_env,3), intent(inout) :: frag_env_mapping
   integer, dimension(tmb%orbs%norb), intent(in), optional :: orblist
@@ -2938,26 +2953,25 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb
      !ifrag_ref=input_frag%frag_index(ifrag)
 
      ! read coeffs/kernel
-     if (kernel_restart) then
-        full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//'density_kernel.bin'
+     if (read_kernel) then
+        full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//'density_kernel'
         !should fragments have some knowledge of spin?
         !assume kernel is in binary if tmbs are...
         binary=(iformat == WF_FORMAT_BINARY)
-        !!call read_dense_matrix_local(full_filename, binary, tmb%orbs%nspinor, ref_frags(ifrag_ref)%fbasis%forbs%norb, &
-        !!     ref_frags(ifrag_ref)%kernel, ref_frags(ifrag_ref)%astruct_frg%nat)
-        call read_dense_matrix_local(full_filename, binary, ref_frags(ifrag_ref)%fbasis%forbs%nspin, &
-             ref_frags(ifrag_ref)%fbasis%forbs%norbu, ref_frags(ifrag_ref)%kernel)
+        call read_matrix_local(full_filename, imatformat, &
+             ref_frags(ifrag_ref)%fbasis%forbs%nspin, &
+             ref_frags(ifrag_ref)%fbasis%forbs%norbu, &
+             ref_frags(ifrag_ref)%kernel, bigdft_mpi%mpi_comm)
 
 
         if (ref_frags(ifrag_ref)%nbasis_env/=0) then
-           full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//'density_kernel_env.bin'
+           full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//'density_kernel_env'
            !should fragments have some knowledge of spin?
            !assume kernel is in binary if tmbs are...
            binary=(iformat == WF_FORMAT_BINARY)
-           !!call read_dense_matrix_local(full_filename, binary, tmb%orbs%nspinor, ref_frags(ifrag_ref)%nbasis_env, &
-           !!     ref_frags(ifrag_ref)%kernel_env, ref_frags(ifrag_ref)%astruct_env%nat)
-           call read_dense_matrix_local(full_filename, binary, tmb%orbs%nspinor, ref_frags(ifrag_ref)%nbasis_env, &
-                ref_frags(ifrag_ref)%kernel_env)
+           call read_matrix_local(full_filename, imatformat, &
+                tmb%orbs%nspinor, ref_frags(ifrag_ref)%nbasis_env, &
+                ref_frags(ifrag_ref)%kernel_env, bigdft_mpi%mpi_comm)
         end if
 
         !!if (iproc==0) then
@@ -2972,8 +2986,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb
         !!end if
 
      end if
-     ! could make this also activated in case of CDFT, for now just do it anyway since there might also be other times when coeffs are needed
-     !if (.not. kernel_restart .or. 
+     if (read_coeffs) then 
         ! should eventually switch this to using the sparsematrix routines
         ! but need the number of electrons of the fragment which isn't stored in that case
         full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename)//'_coeff.bin'
@@ -2986,7 +2999,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,at,tmb
         !     full_filename, input%nspin, ref_frags(ifrag_ref)%fbasis%forbs%norb, ref_frags(ifrag_ref)%fbasis%forbs%norb,&
         !     coeff, eval)
         call f_close(unitwf)
-     !end if
+     end if
 
      !isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb
   end do
@@ -3014,13 +3027,15 @@ END SUBROUTINE readmywaves_linear_new
    !> Matches neighbouring atoms from environment file to those in full system
    !! returns atom mapping information and 'best' fragment transformation and corresponding Wahba error
    subroutine match_environment_atoms(isfat,at,rxyz,orbs,ref_frag,max_nbasis_env,frag_env_mapping,frag_trans,ignore_species)
-      use module_base
+      use module_precisions
       use module_types
       use module_fragments
       use module_atoms, only: deallocate_atomic_structure, nullify_atomic_structure, set_astruct_from_file
       use io, only: dist_and_shift
       use rototranslations
       use at_domain, only: domain_periodic_dims
+      use module_bigdft_arrays
+      use module_bigdft_mpi
       implicit none
       integer, intent(in) :: isfat
       type(atoms_data), intent(in) :: at
@@ -3462,15 +3477,17 @@ END SUBROUTINE readmywaves_linear_new
 !> Initializes onwhichatom, inwhichlocreg, locrad and locregcenter from file
 subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,Lzd,iformat,&
      dir_output,filename,ref_frags,orblist)
-  use module_base
+  use module_precisions
   use module_types
-  use module_defs
-  use yaml_output
+  use module_precisions
+  use module_bigdft_output
   use module_fragments
   use module_interfaces, only: open_filename_of_iorb
   use locregs, only: locreg_null
   use io, only: io_read_descr_linear
   use public_enums
+  use module_bigdft_arrays
+  use module_bigdft_mpi
   implicit none
   integer, intent(in) :: iproc, nproc, iformat
   type(fragmentInputParameters),intent(in) :: input_frag
@@ -3634,10 +3651,11 @@ END SUBROUTINE initialize_linear_from_file
 
 !> Copy old support functions from phi to phi_old
 subroutine copy_old_supportfunctions(iproc,orbs,lzd,phi,lzd_old,phi_old)
-  use module_base
+  use module_precisions
   use module_types
   use locregs, only: copy_locreg_descriptors
-  use yaml_output
+  use module_bigdft_output
+  use module_bigdft_arrays
   implicit none
   integer,intent(in) :: iproc
   type(orbitals_data), intent(in) :: orbs
@@ -3763,7 +3781,7 @@ END SUBROUTINE copy_old_supportfunctions
 
 
 subroutine copy_old_coefficients(norbu_tmb, nfvctr, nspin, coeff, coeff_old)
-  use module_base
+  use module_bigdft_arrays
   implicit none
 
   ! Calling arguments
@@ -3782,7 +3800,7 @@ END SUBROUTINE copy_old_coefficients
 
 
 subroutine copy_old_inwhichlocreg(norb_tmb, inwhichlocreg, inwhichlocreg_old, onwhichatom, onwhichatom_old)
-  use module_base
+  use module_bigdft_arrays
   implicit none
 
   ! Calling arguments
@@ -3806,7 +3824,7 @@ END SUBROUTINE copy_old_inwhichlocreg
 !! NB add_derivatives must be false if we are using phi_array_old instead of psi_old and don't have the keys
 subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivatives,tmb,ndim_old,lzd_old,&
        frag_trans,psi_old,input_dir,input_frag,ref_frags,max_shift,phi_array_old)
-  use module_base
+  use module_precisions
   use module_types
   use module_fragments
   use yaml_output
@@ -3815,6 +3833,10 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
   use reformatting
   use locregs, only: lr_box
   use at_domain, only: domain_periodic_dims
+  use module_bigdft_arrays
+  use f_enums
+  use dictionaries
+  use module_bigdft_mpi
   implicit none
   integer, intent(in) :: iproc,nproc
   integer, intent(in) :: ndim_old
@@ -4211,7 +4233,7 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
      call f_free(phi_old_der)
   end if
 
-  call print_reformat_summary(dict_info)
+  call print_reformat_summary(dict_info, bigdft_mpi%mpi_comm)
 
 END SUBROUTINE reformat_supportfunctions
 
@@ -4394,7 +4416,8 @@ END SUBROUTINE reformat_supportfunctions
 
 ! re-written to be closer to compress_plain and version in writeonewave_linear
 subroutine psi_to_psig(n,nseg_c,nvctr_c,keyg_c,keyv_c,nseg_f,nvctr_f,keyg_f,keyv_f,psig,psi_c,psi_f)
-  use module_base
+  use module_precisions
+  use module_bigdft_arrays
   implicit none
 
   integer, dimension(3), intent(in) :: n
@@ -4465,7 +4488,6 @@ end subroutine psi_to_psig
 !> Associate to the absolute value of orbital a filename which depends of the k-point and
 !! of the spin sign
 subroutine filename_of_proj(lbin,filename,ikpt,iat,iproj,icplx,filename_out)
-  use module_base
   use module_types
   implicit none
   character(len=*), intent(in) :: filename
@@ -4511,13 +4533,14 @@ end subroutine filename_of_proj
 !> Write all projectors
 subroutine writemyproj(filename,iformat,orbs,hx,hy,hz,at,rxyz,nl,glr)
   use module_types
-  use module_base
+  use module_precisions
   use yaml_output
   use locregs
   use psp_projectors_base
   use psp_projectors
   use public_enums, only: WF_FORMAT_ETSF, WF_FORMAT_BINARY
   use io, only: writeonewave
+  use f_precisions, only: UNINITIALIZED
   implicit none
   integer, intent(in) :: iformat
   real(gp), intent(in) :: hx,hy,hz

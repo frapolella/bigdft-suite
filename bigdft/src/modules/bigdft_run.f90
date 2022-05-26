@@ -10,7 +10,7 @@
 
 !> Module handling the object for the runs of BigDFT (restart, output, ...)
 module bigdft_run
-  use module_defs, only: gp
+  use module_precisions
   use dictionaries
   use module_types, only: input_variables,DFT_wavefunction,GPU_pointers,energy_terms
   use module_atoms, only: atoms_data
@@ -22,6 +22,7 @@ module bigdft_run
        bigdft_get_run_properties => dict_get_run_properties,&
        final_positions_filename
   use public_enums
+  use sirius_mode
 
   private
 
@@ -62,6 +63,8 @@ module bigdft_run
      type(QM_restart_objects), pointer    :: rst
      !> datatype describing extra MM information
      type(MM_restart_objects), pointer :: mm_rst
+     !> datatype to store Sirius objects, if any
+     type(SIRIUS_restart_objects), pointer :: sirius_rst
      !> Python hooks to be executed during the run.
      type(dictionary), pointer :: py_hooks
 
@@ -102,7 +105,7 @@ module bigdft_run
   public :: init_state_properties,deallocate_state_properties
   public :: run_objects_free,copy_state_properties
   public :: nullify_run_objects
-  public :: run_objects_associate,bigdft_set_rxyz,section_extract
+  public :: bigdft_set_rxyz,section_extract
   public :: state_properties_set_from_dict,bigdft_get_rxyz_ptr
   public :: run_objects_init,run_objects_update
   public :: bigdft_init,bigdft_command_line_options,bigdft_nruns
@@ -183,7 +186,7 @@ contains
   !! otherwise allocate them
   subroutine init_MM_restart_objects(mm_rst,inputs,astruct,run_mode)
     use f_utils
-    use dynamic_memory
+    use module_bigdft_arrays
     use f_refcnts
     use public_enums
     use module_atoms
@@ -315,7 +318,7 @@ contains
   end subroutine init_MM_restart_objects
 
   subroutine free_MM_restart_objects(mm_rst)
-    use dynamic_memory
+    use module_bigdft_arrays
     use yaml_output
     use module_cp2k
     use module_alborz
@@ -340,13 +343,11 @@ contains
        call free_potential_SW()
     case default
     end select
-
-
   end subroutine free_MM_restart_objects
 
   !> Allocate and nullify restart objects
   pure subroutine nullify_QM_restart_objects(rst)
-    use module_defs, only: UNINITIALIZED
+    use f_precisions, only: UNINITIALIZED
     use module_types, only: nullify_DFT_wavefunctions
     implicit none
     !Arguments
@@ -387,7 +388,7 @@ contains
   END SUBROUTINE QM_restart_objects_set_mode
 
   subroutine QM_restart_objects_set_nat(rst, nat)
-    use module_base
+    use module_bigdft_arrays
     implicit none
     !Arguments
     integer, intent(in) :: nat
@@ -414,7 +415,7 @@ contains
 
   !> De-Allocate QM_restart_objects
   subroutine free_QM_restart_objects(rst)
-    use module_base
+    use module_bigdft_arrays
     use locregs
     use gaussians, only: deallocate_gwf
     use module_types
@@ -460,7 +461,7 @@ contains
 
   !> Initialize the structure state_properties
   subroutine nullify_state_properties(outs)
-    use module_defs, only: UNINITIALIZED
+    use f_precisions, only: UNINITIALIZED
     use module_types, only: energy_terms_null
     implicit none
     type(state_properties), intent(out) :: outs
@@ -479,8 +480,8 @@ contains
 
   !> Initialized the state_properties structure
   subroutine init_state_properties(outs, nat)
-    use module_base
-    use dynamic_memory
+    use f_precisions, only: UNINITIALIZED
+    use module_bigdft_arrays
     implicit none
     type(state_properties), intent(out) :: outs
     integer, intent(in) :: nat
@@ -508,7 +509,7 @@ contains
   end subroutine clean_state_properties
 
   subroutine deallocate_state_properties(outs, fxyz)
-    use module_base
+    use module_bigdft_arrays
     implicit none
     type(state_properties), intent(inout) :: outs
     real(gp), intent(out), optional :: fxyz
@@ -541,8 +542,8 @@ contains
   !> Copies outsA to outsB
   !! outsB has to be allocated before
   subroutine copy_state_properties(outsA,outsB)
-    use module_base, only: f_err_throw,f_memcpy
-    use yaml_strings, only: yaml_toa
+    use module_bigdft_errors
+    use module_bigdft_arrays, only: f_memcpy
     implicit none
     type(state_properties), intent(in) :: outsA
     type(state_properties), intent(inout) :: outsB
@@ -567,8 +568,9 @@ contains
   !> broadcast the state properties definitions among all the processors
   !! important to preserve coherency with respect the minimizers
   subroutine broadcast_state_properties(outs)
-    use module_base
+    use module_bigdft_arrays
     use yaml_output
+    use module_bigdft_mpi
     implicit none
     type(state_properties), intent(inout) :: outs
     !local variables
@@ -608,48 +610,14 @@ contains
   end subroutine broadcast_state_properties
 
 
-  !> Associate to the structure run_objects, the input_variable structure and the atomic positions (atoms_data)
-  subroutine run_objects_associate(runObj, inputs, atoms, rst, mm_rst, rxyz0)
-    use module_base
-    use module_types
-    implicit none
-    type(run_objects), intent(inout) :: runObj
-    type(input_variables), intent(in), target :: inputs
-    type(atoms_data), intent(in), target :: atoms
-    type(QM_restart_objects), intent(in), target :: rst
-    type(MM_restart_objects), intent(in), target :: mm_rst
-    real(gp), intent(inout), optional :: rxyz0 !<fake intent(in)
-
-    !associate only meaningful objects
-    call associate_restart_objects(runObj, rst, mm_rst)
-
-    if (f_ref_count(atoms%refcnt) >= 0) then
-       if (associated(runObj%atoms)) call f_unref(runObj%atoms%refcnt)
-       runObj%atoms  => atoms
-       call f_ref(runObj%atoms%refcnt)
-    end if
-
-    if (f_ref_count(inputs%refcnt) >= 0) then
-       if (associated(runObj%inputs)) call f_unref(runObj%inputs%refcnt)
-       runObj%inputs => inputs
-       call f_ref(runObj%inputs%refcnt)
-       runObj%run_mode => runObj%inputs%run_mode
-    end if
-
-    if (present(rxyz0)) then
-       call bigdft_set_rxyz(runObj,rxyz_add=rxyz0)
-    end if
-
-  END SUBROUTINE run_objects_associate
-
   !> copy the atom position in runObject into a workspace
   !! or retrieve the positions from a file
   subroutine bigdft_get_rxyz(runObj,filename,rxyz_add,rxyz,energy,disableTrans)
-    use dynamic_memory, only: f_memcpy
+    use module_bigdft_arrays, only: f_memcpy
     use yaml_strings, only: yaml_toa
     use module_atoms, only: atomic_structure,nullify_atomic_structure,&
          set_astruct_from_file,deallocate_atomic_structure
-    use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
     implicit none
     !> run object from which the atomic positions have to be
     !! retrieved
@@ -744,7 +712,7 @@ contains
   !> Routine to dump the atomic file in normal BigDFT mode
   subroutine bigdft_write_atomic_file(runObj,outs,filename,comment,&
        cwd_path)
-    use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
     use module_atoms, only: astruct_dump_to_file
     implicit none
     type(run_objects), intent(in) :: runObj
@@ -778,7 +746,7 @@ contains
 
   !> Import positions for the run object from a given array
   subroutine bigdft_set_rxyz(runObj,rxyz_add,rxyz)
-    use dynamic_memory, only: f_memcpy
+    use module_bigdft_arrays, only: f_memcpy
     use yaml_strings, only: yaml_toa
     use yaml_output
     implicit none
@@ -916,10 +884,11 @@ contains
   !! separately from run_objects
   !! should not give exception as release might be called indefinitely
   recursive subroutine release_run_objects(runObj)
-    use module_base
+    use f_refcnts
     use module_atoms, only: deallocate_atoms_data
     use yaml_output, only: yaml_sequence_close
     use module_input_keys, only: free_input_variables
+    use module_bigdft_arrays
     implicit none
     type(run_objects), intent(inout) :: runObj
     !local variables
@@ -939,6 +908,14 @@ contains
           call free_MM_restart_objects(runObj%mm_rst)
        else
           nullify(runObj%mm_rst)
+       end if
+    end if
+    if (associated(runObj%sirius_rst)) then
+       call f_unref(runObj%sirius_rst%refcnt,count=count)
+       if (count==0) then
+          call free_SIRIUS_restart_objects(runObj%sirius_rst)
+       else
+          nullify(runObj%sirius_rst)
        end if
     end if
     if (associated(runObj%atoms)) then
@@ -976,11 +953,11 @@ contains
   !> Free the run_objects structure,
   !! if all the objects have been dereferenced
   subroutine free_run_objects(runObj)
-    use module_base
     use module_atoms, only: deallocate_atoms_data
     use yaml_output, only: yaml_sequence_close
     use module_input_keys, only: free_input_variables
     use module_f_objects
+    use module_bigdft_arrays
     implicit none
     type(run_objects), intent(inout) :: runObj
     logical :: release
@@ -1012,6 +989,10 @@ contains
        if (associated(runObj%mm_rst)) then
           call free_MM_restart_objects(runObj%mm_rst)
           deallocate(runObj%mm_rst)
+       end if
+       if (associated(runObj%sirius_rst)) then
+          call free_SIRIUS_restart_objects(runObj%sirius_rst)
+          deallocate(runObj%sirius_rst)
        end if
        if (associated(runObj%atoms)) then
           call deallocate_atoms_data(runObj%atoms)
@@ -1047,8 +1028,8 @@ contains
     use module_atoms, only: deallocate_atoms_data
     use module_input_dicts, only: dict_run_validate
     use module_input_keys, only: inputs_from_dict,free_input_variables
-    use dynamic_memory
-    use dictionaries
+    use module_bigdft_arrays
+    use module_bigdft_profiling
     implicit none
     type(run_objects), intent(inout) :: runObj
 
@@ -1078,7 +1059,8 @@ contains
     runObj%run_mode => runObj%inputs%run_mode
     runObj%add_coulomb_force = runObj%inputs%add_coulomb_force
     if (runObj%run_mode == QM_RUN_MODE .or. runObj%run_mode == MULTI_RUN_MODE &
-         & .or. runObj%run_mode == PLUGIN_RUN_MODE) then
+         .or. runObj%run_mode == PLUGIN_RUN_MODE &
+         .or. runObj%run_mode == SIRIUS_RUN_MODE) then
        call f_enum_attr(runObj%run_mode, RUN_MODE_CREATE_DOCUMENT)
     end if
 
@@ -1091,7 +1073,7 @@ contains
     use module_atoms, only: atomic_structure, astruct_at_from_dict
     use public_keys, only: ASTRUCT_ATT_ORIG_ID
     use dictionaries
-    use dynamic_memory
+    use module_bigdft_arrays
     use f_utils
     implicit none
     ! Parameters
@@ -1130,16 +1112,17 @@ contains
   !> Currently, set_run_objects() is not set recursively.
   !! This routine, handle a subpar of it for sections.
   subroutine set_section_objects(runObj)
-    use module_base, only: bigdft_mpi,fmpi_barrier
+    use module_bigdft_mpi
     use module_interfaces, only: atoms_new, inputs_new
     use module_atoms, only: atomic_structure, astruct_at_from_dict, &
          & astruct_merge_to_dict, deallocate_atomic_structure
     use public_keys, only: MODE_VARIABLES, SECTIONS, POSINP, SECTION_BUFFER, SECTION_PASSIVATION
     use module_input_dicts, only: dict_run_validate
     use module_input_keys, only: inputs_from_dict
-    use dynamic_memory
+    use module_bigdft_arrays
     use dictionaries
     use yaml_output
+    use module_bigdft_profiling
     implicit none
     type(run_objects), intent(inout) :: runObj
 
@@ -1219,15 +1202,17 @@ contains
 
   !> Read all input files and create the objects to run BigDFT
   recursive subroutine run_objects_init(runObj,run_dict,source)
-    use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
     use module_types
     use module_input_dicts, only: create_log_file
     use module_input_keys, only: user_dict_from_files
     use yaml_output
-    use dynamic_memory
+    use module_bigdft_arrays
     use dictionaries
     use module_f_objects
     use public_keys, only: PY_HOOKS, PLUGINS, SKIP_RUN
+    use f_refcnts
+    use module_bigdft_profiling
     implicit none
     !> Object for BigDFT run. Has to be initialized by this routine in order to
     !! call bigdft main routine.
@@ -1247,12 +1232,12 @@ contains
     !! which are provided by the informations given by run_dict
     type(run_objects), intent(in), optional :: source
     !local variables
-    logical :: dict_from_files,skip,exists
+    logical :: dict_from_files,skip
     integer :: i, ierr
     character(len=max_field_length) :: radical, posinp_id
     type(signal_ctx) :: sig
     type(dictionary), pointer :: iter
-    character(len = 256) :: mess,filename
+    character(len = 256) :: mess
 
     call f_routine(id='run_objects_init')
 
@@ -1315,9 +1300,9 @@ contains
 
        !decide what to do with restart
        if (present(source)) then
-          call associate_restart_objects(runObj, source%rst, source%mm_rst)
+          call associate_restart_objects(runObj, source)
        else
-          call init_restart_objects(runObj, bigdft_mpi%iproc)
+          call init_restart_objects(runObj, bigdft_mpi%iproc, bigdft_mpi%mpi_comm)
        end if
        ! Start the signaling loop in a thread if necessary.
        if (runObj%inputs%signaling .and. bigdft_mpi%iproc == 0) then
@@ -1332,13 +1317,26 @@ contains
        end if
 
     else if (present(source)) then
-       call run_objects_associate(runObj,&
-            source%inputs,source%atoms,source%rst,source%mm_rst)
+       !associate only meaningful objects
+       call associate_restart_objects(runObj, source)
+
+       if (f_ref_count(source%atoms%refcnt) >= 0) then
+          if (associated(runObj%atoms)) call f_unref(runObj%atoms%refcnt)
+          runObj%atoms => source%atoms
+          call f_ref(runObj%atoms%refcnt)
+       end if
+
+       if (f_ref_count(source%inputs%refcnt) >= 0) then
+          if (associated(runObj%inputs)) call f_unref(runObj%inputs%refcnt)
+          runObj%inputs => source%inputs
+          call f_ref(runObj%inputs%refcnt)
+          runObj%run_mode => runObj%inputs%run_mode
+       end if
     end if
 
     if (associated(runObj%sections)) then
        do i = 1, size(runObj%sections)
-          call init_restart_objects(runObj%sections(i), bigdft_mpi%iproc)
+          call init_restart_objects(runObj%sections(i), bigdft_mpi%iproc, bigdft_mpi%mpi_comm)
        end do
     end if
 
@@ -1349,17 +1347,18 @@ contains
   END SUBROUTINE run_objects_init
 
   subroutine run_objects_update(runObj, dict)
-    use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
     use dictionaries!, only: dictionary, dict_update,dict_copy,dict_free,dict_iter,dict_next
     use yaml_output
     use module_input_dicts, only: create_log_file
+    use f_enums
     implicit none
     type(run_objects), intent(inout) :: runObj
     type(dictionary), pointer :: dict
     !local variables
     type(dictionary), pointer :: item
     logical :: dict_from_files
-    integer :: i,count
+    integer :: i
 
     if (associated(runObj%user_inputs)) then
        item => dict_iter(dict)
@@ -1387,29 +1386,39 @@ contains
     end if
     call init_QM_restart_objects(bigdft_mpi%iproc,runObj%inputs,runObj%atoms,&
          runObj%rst)
+
     if (.not. associated(runObj%mm_rst)) then
        allocate(runObj%mm_rst)
        call nullify_MM_restart_objects(runObj%mm_rst)
     end if
     call init_MM_restart_objects(runObj%mm_rst,runObj%inputs,runObj%atoms%astruct,runObj%run_mode)
 
+    if (.not. associated(runObj%sirius_rst)) then
+      allocate(runObj%sirius_rst)
+      call nullify_SIRIUS_restart_objects(runObj%sirius_rst)
+    end if
+    if (runObj%run_mode == 'SIRIUS_RUN_MODE') then
+      call init_SIRIUS_restart_objects(runObj%sirius_rst, runObj%inputs, runObj%atoms, bigdft_mpi%mpi_comm)
+    else
+      runObj%sirius_rst%refcnt = f_ref_new('sirius_rst')
+    end if
+
     if (associated(runObj%sections)) then
        do i = 1, size(runObj%sections)
-          call init_restart_objects(runObj%sections(i), bigdft_mpi%iproc)
+          call init_restart_objects(runObj%sections(i), bigdft_mpi%iproc, bigdft_mpi%mpi_comm)
        end do
     end if
   END SUBROUTINE run_objects_update
 
-  subroutine associate_restart_objects(runObj, rst, mm_rst)
+  subroutine associate_restart_objects(runObj, source)
     use f_refcnts
     implicit none
     type(run_objects), intent(inout) :: runObj
-    type(QM_restart_objects), intent(in), target :: rst
-    type(MM_restart_objects), intent(in), target :: mm_rst
+    type(run_objects), intent(in) :: source
 
-    if (f_ref_count(rst%refcnt) >= 0) then
+    if (f_ref_count(source%rst%refcnt) >= 0) then
        if (associated(runObj%rst)) call f_unref(runObj%rst%refcnt)
-       runObj%rst => rst
+       runObj%rst => source%rst
        call f_ref(runObj%rst%refcnt)
        !check the restart coherence
        ! Number of atoms should not change during the calculation
@@ -1420,17 +1429,24 @@ contains
        end if
     end if
 
-    if (f_ref_count(mm_rst%refcnt) >= 0) then
+    if (f_ref_count(source%mm_rst%refcnt) >= 0) then
        if (associated(runObj%mm_rst)) call f_unref(runObj%mm_rst%refcnt)
-       runObj%mm_rst => mm_rst
+       runObj%mm_rst => source%mm_rst
        call f_ref(runObj%mm_rst%refcnt)
+    end if
+
+    if (f_ref_count(source%sirius_rst%refcnt) >= 0) then
+       if (associated(runObj%sirius_rst)) call f_unref(runObj%sirius_rst%refcnt)
+       runObj%sirius_rst => source%sirius_rst
+       call f_ref(runObj%sirius_rst%refcnt)
     end if
   END SUBROUTINE associate_restart_objects
 
-  subroutine init_restart_objects(runObj, iproc)
+  subroutine init_restart_objects(runObj, iproc, mpi_comm)
+    use f_enums
     implicit none
     type(run_objects), intent(inout) :: runObj
-    integer, intent(in) :: iproc
+    integer, intent(in) :: iproc, mpi_comm
 
     ! Allocate persistent structures.
     allocate(runObj%rst)
@@ -1441,6 +1457,14 @@ contains
     allocate(runObj%mm_rst)
     call nullify_MM_restart_objects(runObj%mm_rst)
     call init_MM_restart_objects(runObj%mm_rst,runObj%inputs,runObj%atoms%astruct,runObj%run_mode)
+
+    allocate(runObj%sirius_rst)
+    call nullify_sirius_restart_objects(runObj%sirius_rst)
+    if (runObj%run_mode == 'SIRIUS_RUN_MODE') then
+      call init_SIRIUS_restart_objects(runObj%sirius_rst, runObj%inputs, runObj%atoms, mpi_comm)
+    else
+      runObj%sirius_rst%refcnt = f_ref_new('sirius_rst')
+    end if
   END SUBROUTINE init_restart_objects
 
 
@@ -1449,10 +1473,13 @@ contains
     use dictionaries
     !use yaml_output, only: yaml_map
     use yaml_strings, only: f_strcpy,yaml_toa
-    use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
     use module_input_dicts, only: merge_input_file_to_dict,set_dict_run_file
     use f_utils, only: f_file_exists
-    use dynamic_memory
+    use module_bigdft_arrays
+    use module_bigdft_errors
+    use module_bigdft_profiling
+    use sparsematrix_base
     implicit none
     !> dictionary of the options of the run
     !! on entry, it contains the options for initializing
@@ -1473,14 +1500,12 @@ contains
 
     call f_routine(id='bigdft_init')
 
+    call sparsematrix_init_errors()
+    call bigdft_init_errors()
+    call bigdft_init_timing_categories()
+
     !coherence checks among the options (no disk access)
 
-    !Initalize the global mpi environment
-    call bigdft_mpi_init(ierr)
-    !if (ierr /= MPI_SUCCESS) then
-    !this part have to be included in mpi_init wrappers
-    !   return
-    !end if
     nullify(opts)
     if (present(options)) opts => options
 
@@ -1489,7 +1514,16 @@ contains
     mpi_groupsize=opts .get. 'taskgroup-size'
 
     !initialize the bigdft_mpi environment
-    call bigdft_init_mpi_env(mpi_info, mpi_groupsize, ierr)
+    call bigdft_mpi_init(mpi_info, mpi_groupsize, ierr)
+    if (ierr == MPI_SUCCESS) then
+       !set the memory limit for the allocation library
+       call f_malloc_set_status(iproc=bigdft_mpi%iproc)
+    end if
+    !if (ierr /= MPI_SUCCESS) then
+    !this part have to be included in mpi_init wrappers
+    !   return
+    !end if
+
     !the error check has to be ierr
     uset = .true.
     if (present(with_taskgroups)) uset = with_taskgroups
@@ -1627,7 +1661,7 @@ contains
   function bigdft_nat(runObj,filename) result(nat)
     use module_atoms, only: atomic_structure,nullify_atomic_structure,&
          set_astruct_from_file,deallocate_atomic_structure
-    use module_base, only: bigdft_mpi
+    use module_bigdft_mpi
     implicit none
     type(run_objects), intent(in),optional :: runObj !> BigDFT run structure
     character(len=*), intent(in), optional :: filename
@@ -1694,7 +1728,7 @@ contains
   !> Fill the array eval with the number of orbitals of the last run
   !! the array eval should have been allocated with the correct size
   subroutine bigdft_get_eval(runObj,eval)
-    use module_base, only: gp,f_memcpy
+    use module_bigdft_arrays, only: f_memcpy
     implicit none
     type(run_objects), intent(in) :: runObj !< BigDFT run structure
     !> Buffer for eigenvectors. Should have at least dimension equal to
@@ -1794,12 +1828,10 @@ contains
     use module_lj
     use module_lenosky_si
     use public_enums
-    use module_defs
-    use module_base, only: bigdft_mpi,fmpi_bcast,Bohr_Ang,kcalMolAng_HaBohr,&
-         ev_Ha,evang_habohr,Kcalmol_ha,f_increment
-    use dynamic_memory, only: f_memcpy,f_routine,f_release_routine
-    use yaml_strings
-    use yaml_output
+    use module_bigdft_mpi
+    use numerics
+    use module_bigdft_arrays
+    use f_utils, only: f_increment
     use module_forces, only: clean_forces
     use module_morse_bulk
     use module_tersoff
@@ -1815,6 +1847,8 @@ contains
     use wrapper_linalg, only: vscal
     use module_f_objects
     use module_atoms, only: astruct_constraints
+    use module_bigdft_output
+    use module_bigdft_profiling
     implicit none
     !parameters
     type(run_objects), intent(inout) :: runObj
@@ -1978,6 +2012,9 @@ contains
           call f_err_throw('Ask for plugin calculation '//&
                'but no signal connected.',err_name='BIGDFT_RUNTIME_ERROR')
        end if
+    case('SIRIUS_RUN_MODE')
+       call sirius_ground_state(runObj%sirius_rst, outs%energy, outs%fxyz, infocode)
+       if (bigdft_mpi%iproc==0) call yaml_map('SIRIUS infocode',infocode)
     case default
        call f_err_throw('Following method for evaluation of '//&
             'energies and forces is unknown: '+ enum_int(runObj%run_mode)//&
@@ -2025,9 +2062,11 @@ contains
 
   !>this routine treats the run_objects and provides the I/O in the outs structure
   subroutine process_run(id,runObj,outs)
-    use module_base
-    use yaml_output
+    use module_bigdft_mpi
+    use module_bigdft_output
     use f_enums
+    use module_bigdft_arrays
+    use module_bigdft_profiling
     implicit none
     character(len=*), intent(in) :: id
     type(run_objects), intent(inout) :: runObj
@@ -2086,12 +2125,15 @@ contains
 
   !> Routine to use BigDFT as a blackbox
   subroutine quantum_mechanical_state(runObj,outs,infocode)
-    use module_base
+    use module_bigdft_mpi
     use yaml_output
     use module_atoms, only: astruct_dump_to_file,rxyz_inside_box
     use locregs, only: deallocate_locreg_descriptors
     use module_types, only: old_wavefunction_null
     use module_input_keys, only: set_inputpsiid
+    use module_bigdft_arrays
+    use module_bigdft_output
+    use module_bigdft_profiling
     !use communications_base
     implicit none
     type(run_objects), intent(inout) :: runObj
@@ -2112,7 +2154,7 @@ contains
     !wrap the atoms in the periodic directions when needed
     call rxyz_inside_box(runObj%atoms%astruct,rxyz=runObj%rst%rxyz_new)
     !assign the verbosity of the output
-    !the verbose variables is defined in module_defs
+    !the verbose variables is defined in module_bigdft_output
     call set_verbose_level(runObj%inputs%verbosity)
 
     ! Use the restart for the linear scaling version... probably to be modified.
@@ -2322,12 +2364,12 @@ contains
 
   !> Calculate atomic forces via finite differences (test purpose)
   subroutine forces_via_finite_differences(iproc,nproc,atoms,inputs,energy,fxyz,fnoise,rst,infocode)
-    use module_base
     use module_types
     use module_atoms, only: move_this_coordinate
     use module_forces
     use module_input_keys, only: inputpsiid_set_policy
     use at_domain, only: domain_periodic_dims
+    use module_bigdft_arrays
     implicit none
     integer, intent(in) :: iproc,nproc
     integer, intent(inout) :: infocode
@@ -2513,7 +2555,7 @@ contains
   end subroutine forces_via_finite_differences
 
   function functional_definition(HLgap,eval,iorb_ref,energy)
-    use module_base, only: gp, UNINITIALIZED
+    use f_precisions, only: UNINITIALIZED
     implicit none
     integer, intent(in) :: iorb_ref
     real(gp), intent(in) :: energy,HLgap,eval !<here the eval is the energy of orbs%eval(abs(iorb_ref))
@@ -2554,9 +2596,9 @@ contains
 
   !> Get the current run policy
   subroutine bigdft_get_input_policy(runObj, policy)
-    use module_base
     use module_input_keys, only: inputpsiid_get_policy
     use public_enums
+    use f_enums, f_char=>toa
     implicit none
     ! Calling arguments
     type(run_objects),intent(in) :: runObj
@@ -2602,7 +2644,6 @@ contains
   !! modify the values of inputpsiid according to
   !! the previously chosen policy
   subroutine bigdft_set_input_policy(policy, runObj)
-    use module_base
     use module_input_keys, only: inputpsiid_set_policy
     use public_enums
     implicit none
@@ -2738,8 +2779,8 @@ end module bigdft_run
 
 !external wrapper temporary to make the code compiling with wrappers
 subroutine run_objects_init_from_run_name(runObj, radical, posinp)
-  use module_base
   use bigdft_run
+  use dictionaries
   implicit none
   type(run_objects), intent(out) :: runObj
   character(len = *), intent(in) :: radical, posinp
@@ -2769,13 +2810,15 @@ END SUBROUTINE run_objects_update_bind
 
 !> this routine should be used in memguess executable also
 subroutine run_objects_system_setup(runObj, iproc, nproc, rxyz, mem)
-  use module_base, only: gp,f_memcpy,f_enumerator,f_int
   use bigdft_run
   use module_types
   use module_fragments
   use module_interfaces, only: system_initialization
   use psp_projectors_base, only: free_DFT_PSP_projectors
   use communications_base, only: deallocate_comms
+  use module_precisions
+  use f_enums, f_int => toi
+  use module_bigdft_arrays
   implicit none
   type(run_objects), intent(inout) :: runObj
   integer, intent(in) :: iproc, nproc

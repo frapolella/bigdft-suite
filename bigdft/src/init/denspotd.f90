@@ -10,13 +10,13 @@
 
 !> Denspot initialization
 subroutine initialize_DFT_local_fields(denspot, ixc, nspden, alpha_hf)
-  use module_base, only: get_verbose_level
   use module_dpbox, only: dpbox_null
   use module_types
   use module_xc
   use public_enums
   use PStypes
   use Poisson_Solver
+  use module_bigdft_output
   implicit none
   type(DFT_local_fields), intent(inout) :: denspot
   integer, intent(in) :: ixc, nspden
@@ -35,7 +35,7 @@ subroutine initialize_DFT_local_fields(denspot, ixc, nspden, alpha_hf)
   nullify(denspot%pot_work)
   nullify(denspot%rhov)
 
-  denspot%psoffset=0.0_gp
+  denspot%psoffset=0.d0
 
   if (get_verbose_level() >1) then
      denspot%PSquiet='NO '
@@ -59,18 +59,18 @@ subroutine initialize_DFT_local_fields(denspot, ixc, nspden, alpha_hf)
 end subroutine initialize_DFT_local_fields
 
 subroutine initialize_rho_descriptors(rhod)
-  use module_base
   use module_types
+  use f_precisions, only: UNINITIALIZED
   implicit none
   type(rho_descriptors), intent(out) :: rhod
 
   rhod%geocode='X' !fake value
   rhod%icomm=1 !< lda case
-  rhod%nrhotot=uninitialized(rhod%nrhotot)
-  rhod%n_csegs=uninitialized(rhod%n_csegs)
-  rhod%n_fsegs=uninitialized(rhod%n_fsegs)
-  rhod%dp_size=uninitialized(rhod%dp_size)
-  rhod%sp_size=uninitialized(rhod%sp_size)
+  rhod%nrhotot=UNINITIALIZED(rhod%nrhotot)
+  rhod%n_csegs=UNINITIALIZED(rhod%n_csegs)
+  rhod%n_fsegs=UNINITIALIZED(rhod%n_fsegs)
+  rhod%dp_size=UNINITIALIZED(rhod%dp_size)
+  rhod%sp_size=UNINITIALIZED(rhod%sp_size)
 
   nullify(rhod%spkey,rhod%dpkey,rhod%cseg_b,rhod%fseg_b)
 
@@ -79,11 +79,10 @@ end subroutine initialize_rho_descriptors
 
 subroutine denspot_set_history(denspot, scf_enum, &
      npulayit)
-  use module_base
   use module_types
   use module_mixing
   use public_enums
-  use f_enums, only: toi
+  use f_enums
   implicit none
   type(DFT_local_fields), intent(inout) :: denspot
 
@@ -103,8 +102,8 @@ subroutine denspot_set_history(denspot, scf_enum, &
         npoints = denspot%dpbox%mesh%ndims(1)*denspot%dpbox%mesh%ndims(2)*&
              denspot%dpbox%n3d
      end select
-     irealfour=f_int(scf_enum .getattr. 'MIXING_SPACE')
-     imeth=f_int(scf_enum)
+     irealfour=toi(scf_enum .getattr. 'MIXING_SPACE')
+     imeth=toi(scf_enum)
      allocate(denspot%mix)
      if (present(npulayit)) then
         call ab7_mixing_new(denspot%mix,imeth, potden, &
@@ -165,7 +164,6 @@ end subroutine denspot_free_history
 
 !> Set the status of denspot (should be KS_POTENTIAL, HARTREE_POTENTIAL, CHARGE_DENSITY)
 subroutine denspot_set_rhov_status(denspot, status, istep, iproc, nproc)
-  use module_base
   use module_types
   implicit none
   type(DFT_local_fields), intent(inout) :: denspot
@@ -180,9 +178,11 @@ end subroutine denspot_set_rhov_status
 
 !> Allocate density and potentials.
 subroutine allocateRhoPot(nspin,atoms,rxyz,denspot)
-  use module_base
+  use module_precisions
   use module_types
   use module_interfaces, only: calculate_rhocore
+  use module_bigdft_arrays
+  use f_enums
   implicit none
   integer, intent(in) :: nspin
   type(atoms_data), intent(in) :: atoms
@@ -231,12 +231,15 @@ subroutine allocateRhoPot(nspin,atoms,rxyz,denspot)
 END SUBROUTINE allocateRhoPot
 
 subroutine setRhovFromFile(denspot, filename, iproc, nproc, kind)
-  use module_base
+  use module_precisions
   use IObox
   use yaml_output
   use module_types, only: DFT_local_fields
   use public_enums
   use at_domain
+  use module_bigdft_mpi
+  use module_bigdft_errors
+  use module_bigdft_arrays
   implicit none
   type(DFT_local_fields), intent(inout) :: denspot
   character(len = *), intent(in) :: filename
@@ -318,7 +321,7 @@ END SUBROUTINE setRhovFromFile
 
 subroutine density_descriptors(iproc,nproc,xc,nspin,crmult,frmult,atoms,dpbox,&
      rho_commun,rxyz,rhodsc)
-  use module_base
+  use module_precisions
   use module_dpbox, only:  denspot_distribution
   use module_types
   use module_xc
@@ -413,7 +416,7 @@ end subroutine default_confinement_data
 
 subroutine define_confinement_data(confdatarr,orbs,rxyz,at,hx,hy,hz,&
            confpotorder,potentialprefac,Lzd,confinementCenter)
-  use module_base
+  use module_precisions
   use module_types
   use locreg_operations, only: confpot_data
   use locregs, only: get_isf_offset
@@ -467,8 +470,7 @@ end subroutine define_confinement_data
 
 !> Print the distribution schemes
 subroutine print_distribution_schemes(nproc,nkpts,norb_par,nvctr_par)
-  use module_base
-  use yaml_output
+  use module_bigdft_output
   implicit none
   !Arguments
   integer, intent(in) :: nproc,nkpts

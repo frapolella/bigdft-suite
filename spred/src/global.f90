@@ -9,12 +9,16 @@
 !> MINHOP
 !!  Main program for the minima hopping
 program MINHOP
-  use module_base
+  use module_precisions
+  use module_bigdft_errors
+  use module_bigdft_arrays
+  use module_bigdft_mpi
   use bigdft_run
   use yaml_output
   use module_atoms, only: deallocate_atoms_data,atoms_data,astruct_dump_to_file
   use module_fingerprints
   use SPREDtypes
+  use dictionaries
   !implicit real(kind=8) (a-h,o-z) !!!dangerous when using modules!!!
   implicit none
   type(SPRED_inputs) :: spredinputs
@@ -730,9 +734,9 @@ contains
 
   !> Does a MD run with the atomic positions rxyz
   subroutine mdescape(irand,nsoften,mdmin,ekinetic,gg,vxyz,dt,count_md,runObj,outs,iproc)
-    use module_base
     use module_types
     use m_ab6_symmetry
+    use wrapper_linalg
     implicit none !real*8 (a-h,o-z)
     integer :: nsoften,mdmin,iproc,irand
     real(kind=8) :: ekinetic,dt,count_md
@@ -888,7 +892,6 @@ contains
   
 
   subroutine soften(nsoften,vxyz,runObj,outs,iproc)
-    use module_base
     use bigdft_run
     use module_atoms, only: astruct_dump_to_file
 !    use module_types
@@ -1080,7 +1083,7 @@ END SUBROUTINE hunt_g
 
 !> Assigns initial velocities for the MD escape part
 subroutine velnorm(nat,ekinetic,vxyz)
-  use module_base
+  use module_precisions
 !  use module_types
 !  use m_ab6_symmetry
   implicit none
@@ -1257,7 +1260,7 @@ END SUBROUTINE gausdist
 
 
 subroutine torque(nat,rxyz,vxyz)
-  use module_base, only: gp
+  use module_precisions, only: gp
   use yaml_output
   implicit real*8 (a-h,o-z)
   dimension rxyz(3,nat),vxyz(3,nat)
@@ -1393,7 +1396,7 @@ END SUBROUTINE elim_moment
 
 subroutine winter(naming_id,nat,astruct,nid,nlminx,nlmin,singlestep,en_delta,fp_delta, &
      en_arr,ct_arr,fp_arr,pl_arr,ediff,ekinetic,dt,nsoften,irand)
-  use module_base
+  use module_precisions
   use module_atoms, only: atomic_structure,astruct_dump_to_file
 !!$  use module_types
 !!$  use module_interfaces
@@ -1574,7 +1577,7 @@ END SUBROUTINE wtioput
 
 !> routine for adjusting the dimensions with the center of mass in the middle
 subroutine adjustrxyz(nat,alat1,alat2,alat3,rxyz)
-  use module_base
+  use module_precisions
   use yaml_output
   implicit none
   integer, intent(in) :: nat
@@ -2277,7 +2280,6 @@ end subroutine give_rcov
 
 !> Display the logo of Minima Hopping 
 subroutine print_logo_MH()
-  use module_base
   use yaml_output
   implicit none
 
@@ -2719,7 +2721,7 @@ end subroutine insert
 
 
  subroutine ha_trans(nat,pos)
-   use BigDFT_API, only:gp
+   use module_precisions
    use yaml_output
    !implicit real*8 (a-h,o-z)
    implicit none

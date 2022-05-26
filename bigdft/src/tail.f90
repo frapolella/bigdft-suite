@@ -13,7 +13,7 @@
 subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
      Glr,nlpsp,ncongt,pot,hgrid,rxyz,crmult,frmult,nspin,&
      psi,output_denspot,ekin_sum,epot_sum,eproj_sum,paw)
-  use module_base
+  use module_precisions
   use module_types
   use yaml_output
   use module_interfaces, only: orbitals_descriptors
@@ -28,6 +28,11 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   use box, only: cell, cell_new, box_iter_validate
   use at_domain
   use numerics, only: onehalf,pi
+  use f_precisions, only: f_byte
+  use module_bigdft_mpi
+  use module_bigdft_errors
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
   type(atoms_data), intent(in) :: at
   type(orbitals_data), intent(in) :: orbs
@@ -505,7 +510,7 @@ subroutine transform_fortail(n1,n2,n3,nb1,nb2,nbfl1,nbfu1,nbfl2,nbfu2,nbfl3,nbfu
      mseg_c,mvctr_c,keyg_c,keyv_c,mseg_f,mvctr_f,keyg_f,keyv_f,  & 
      msegb_c,mvctrb_c,keybg_c,keybv_c,msegb_f,mvctrb_f,keybg_f,keybv_f,  & 
      nbuf,psi_c,psi_f,psig_c,psig_f,psib_c,psib_f)
-  use module_base
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: n1,n2,n3,nb1,nb2,nbfl1,nbfu1,nbfl2,nbfu2,nbfl3,nbfu3
   integer, intent(in) :: mseg_c,mvctr_c,mseg_f,mvctr_f,msegb_c,mvctrb_c,msegb_f,mvctrb_f,nbuf
@@ -609,7 +614,7 @@ subroutine applylocpotkinone(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,nbuf, &
   !  Applies the local potential and kinetic energy operator to one wavefunction 
   ! Input: pot,psi
   ! Output: hpsi,epot,ekin
-  use module_base
+  use module_precisions
   use module_interfaces, only: apply_potential
   implicit none
   integer, intent(in) :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,nbuf,nw1,nw2

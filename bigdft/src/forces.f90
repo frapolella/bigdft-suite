@@ -9,7 +9,7 @@
 
 !> calculate the forces terms for PCM
 subroutine soft_PCM_forces(mesh,n1,n2,n3p,i3s,nat,radii,cavity,rxyz,eps,np2,fpcm,depsilon)
-  use module_defs, only: dp,gp
+  use module_precisions
   use psolver_environment, only: cavity_data,rigid_cavity_forces
   use box
   use bounds, only: locreg_mesh_origin
@@ -56,16 +56,21 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
      i3s,n3p,nspin,&
      refill_proj,ngatherarr,rho,pot,potxc,nsize_psi,psi,fion,fdisp,fxyz,&
      calculate_strten,ewaldstr,hstrten,xcstr,strten,pressure,psoffset,imode,tmb,paw,fpulay)
-  use module_base
+  use module_precisions
+  use module_bigdft_mpi
   use module_dpbox, only: denspot_distribution
   use module_types
   use communications_base
-  use yaml_output
+  use module_bigdft_output
   use module_forces
   use forces_linear
   use orbitalbasis
   use locregs
   use at_domain, only: domain_geocode,domain_volume
+  use module_bigdft_arrays
+  use module_bigdft_errors
+  use wrapper_linalg
+  use module_bigdft_profiling
   implicit none
   logical, intent(in) :: calculate_strten
   logical, intent(in) :: refill_proj
@@ -285,15 +290,18 @@ end subroutine calculate_forces
 
 !> Calculate the contribution to the forces given by the core density charge
 subroutine rhocore_forces(iproc,atoms,dpbox,nspin,rxyz,potxc,fxyz)
-  use module_base
+  use module_precisions
   use module_dpbox
   use module_types
-  use yaml_output
+  use module_bigdft_output
   use module_atoms
   use gaussians
   use box
   use bounds, only: ext_buffers
   use multipole_preserving
+  use f_precisions, only: UNINITIALIZED
+  use module_bigdft_profiling
+  use module_bigdft_errors
   implicit none
   !Arguments
   integer, intent(in) :: iproc,nspin
@@ -525,11 +533,11 @@ end subroutine rhocore_forces
 subroutine local_forces(iproc,at,rxyz,hxh,hyh,hzh,&
      dpbox, &
      n3p,i3s,n1i,n2i,n3i,rho,pot,floc,locstrten,charge)
-  use dynamic_memory
+  use module_bigdft_arrays
   use module_types
   use module_atoms
-  use yaml_output
-  use module_defs
+  use module_bigdft_output
+  use module_precisions
   use numerics
   use f_utils
   use f_arrays
@@ -539,6 +547,7 @@ subroutine local_forces(iproc,at,rxyz,hxh,hyh,hzh,&
   use bounds, only: ext_buffers
   use box
   use at_domain, only: square_gd
+  use module_bigdft_profiling
   implicit none
   !Arguments
   type(atoms_data), intent(in) :: at
@@ -897,7 +906,9 @@ END SUBROUTINE local_forces
 !! belonging to iproc and adds them to the force array
 !! recalculate the projectors at the end if refill flag is .true.
 subroutine nonlocal_forces(lr,at,ob,nlpsp,paw,fsep,calculate_strten,strten)
-  use module_base
+  use module_precisions
+  use module_bigdft_profiling
+  use module_bigdft_arrays
   use module_types
   use module_atoms
   use orbitalbasis
@@ -996,7 +1007,7 @@ subroutine atomic_density_matrix_delta(dump,nspin,astruct,nl,gamma_target)
   use ao_inguess, only: lmax_ao,ishell_toa
   use yaml_strings
   use yaml_output
-  use module_base, only: wp
+  use module_precisions
   use f_arrays, only: f_matrix
   implicit none
   logical, intent(in) :: dump
@@ -1076,7 +1087,9 @@ end subroutine atomic_density_matrix_delta
 !! In fat, the rotational forces will be eliminated with respect to the center of mass.
 !! All atoms are treated equally (same atomic mass)
 subroutine elim_torque_reza(nat,rat0,fat)
-  use module_base
+  use module_precisions
+  use module_bigdft_arrays
+  use wrapper_linalg
   implicit none
   integer, intent(in) :: nat
   real(gp), dimension(3*nat), intent(in) :: rat0
@@ -1155,7 +1168,7 @@ END SUBROUTINE elim_torque_reza
 
 
 subroutine cross(a,b,c)
-  use module_base
+  use module_precisions
   implicit none
   real(gp), dimension(3), intent(in) :: a,b
   real(gp), dimension(3), intent(out) :: c
@@ -1167,7 +1180,8 @@ END SUBROUTINE cross
 
 
 subroutine moment_of_inertia(nat,rat,teneria,evaleria)
-  use module_base
+  use module_precisions
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: nat
   real(gp), dimension(3,nat), intent(in) :: rat
@@ -1207,7 +1221,7 @@ END SUBROUTINE moment_of_inertia
 
 
 subroutine normalizevector(n,v)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: n
   real(gp), dimension(n), intent(inout) :: v
@@ -1403,7 +1417,7 @@ END SUBROUTINE normalizevector
 !> Symmetrize stress (important with special k points)
 subroutine symm_stress(tens,symobj)
   use abi_defs_basis
-  use module_base, only: gp!,verbose
+  use module_precisions
   use m_ab6_symmetry
   use module_types
   use yaml_output
@@ -1464,11 +1478,11 @@ end subroutine symm_stress
 subroutine symmetrise_forces(fxyz, astruct)
   use abi_defs_basis
   use m_ab6_symmetry
-  use module_defs, only: gp
+  use module_precisions
   use module_atoms, only: atomic_structure
   use yaml_output
   use abi_interfaces_numeric, only: abi_mati3inv
-  use module_base, only: f_err_throw
+  use module_bigdft_errors
   use at_domain, only: domain_periodic_dims
 
   implicit none
@@ -1544,11 +1558,13 @@ end subroutine symmetrise_forces
 
 
 subroutine local_hamiltonian_stress(orbs,lr,hx,hy,hz,psi,tens)
-  use module_base
+  use module_precisions
   use module_types
   use module_xc
   use locreg_operations
   use locregs
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
   real(gp), intent(in) :: hx,hy,hz
   type(orbitals_data), intent(in) :: orbs
@@ -1620,10 +1636,12 @@ subroutine local_hamiltonian_stress(orbs,lr,hx,hy,hz,psi,tens)
 END SUBROUTINE local_hamiltonian_stress
 
 subroutine internal_forces(nat, rxyz, ixyz_int, ifrozen, fxyz)
-  use module_base
-  use dynamic_memory
+  use module_precisions
+  use module_bigdft_arrays
   use internal_coordinates
   use yaml_output
+  use module_bigdft_mpi
+  use module_bigdft_profiling
   implicit none
 
   ! Calling arguments
@@ -1788,10 +1806,12 @@ subroutine constraints_internal(astruct)
 end subroutine constraints_internal
 
 subroutine keep_internal_coordinates_constraints(nat, rxyz_int, ixyz_int, ifrozen, rxyz)
-  use module_base
-  use dynamic_memory
+  use module_precisions
+  use module_bigdft_arrays
   use internal_coordinates
   use yaml_output
+  use module_bigdft_mpi
+  use module_bigdft_profiling
   implicit none
 
   ! Calling arguments

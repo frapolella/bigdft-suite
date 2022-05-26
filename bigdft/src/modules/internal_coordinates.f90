@@ -240,7 +240,7 @@ module internal_coordinates
     !!
     !!   on input xyz    = cartesian array of numat atoms
     subroutine get_neighbors(xyz,numat,na,nb,nc,atoms_ref)
-      use dynamic_memory
+      use module_bigdft_arrays
       implicit none
     
       ! Calling arguments

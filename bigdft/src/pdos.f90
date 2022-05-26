@@ -5,12 +5,15 @@
 !!    This file is distributed under the terms of the
 !!    GNU General Public License, see ~/COPYING file
 !!    or http://www.gnu.org/copyleft/gpl.txt .
-!!    For the list of contributors, see ~/AUTHORS 
+!!    For the list of contributors, see ~/AUTHORS
 subroutine spatially_resolved_dos(ob,output_dir)
-  use module_base
+  use module_precisions
+  use module_bigdft_errors
   use orbitalbasis
   use locreg_operations
   use box, only: box_iterator
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
   character(len=*), intent(in) :: output_dir
   type(orbital_basis), intent(inout) :: ob
@@ -86,7 +89,7 @@ end subroutine spatially_resolved_dos
 subroutine calculate_sdos(nspinor,boxit,psi,&!hpsi,&
      epsx,epsy,epsz)
   use box
-  use module_defs
+  use module_precisions
   use f_utils, only: f_zero
   implicit none
   type(box_iterator) :: boxit
@@ -97,7 +100,7 @@ subroutine calculate_sdos(nspinor,boxit,psi,&!hpsi,&
   real(wp), dimension(boxit%mesh%ndims(3)), intent(out) :: epsz
   !local variables
   real(wp) :: tt
-  
+
   !here we have to initialize the iterator over the total box
   call f_zero(epsx)
   call f_zero(epsy)
@@ -121,9 +124,11 @@ subroutine calculate_sdos(nspinor,boxit,psi,&!hpsi,&
 end subroutine calculate_sdos
 
 subroutine write_sdos(bit,norbp,norb,epsx,epsy,epsz,output_dir)
-  use module_base
+  use module_precisions
+  use module_bigdft_mpi
   use box
-  use yaml_output
+  use module_bigdft_output
+  use module_bigdft_arrays
   implicit none
   type(box_iterator) :: bit
   character(len=*), intent(in) :: output_dir
@@ -167,7 +172,7 @@ subroutine write_sdos(bit,norbp,norb,epsx,epsy,epsz,output_dir)
      end do
      call f_close(unt)
      call yaml_sequence(output_dir//'sdos_z.dat')
-     
+
      call yaml_sequence_close()
 
   end if
@@ -179,7 +184,7 @@ subroutine write_sdos(bit,norbp,norb,epsx,epsy,epsz,output_dir)
 end subroutine write_sdos
 
 subroutine dump_sdos_line(unt,i,ni,norb,epsi)
-  use module_defs, only: wp
+  use module_precisions
   implicit none
   integer, intent(in) :: unt,i,ni,norb
   real(wp), dimension(ni,norb), intent(in) :: epsi
@@ -194,14 +199,17 @@ end subroutine dump_sdos_line
 
 
 !> Perform all the projection associated to local variables
-subroutine local_analysis(iproc,nproc,hx,hy,hz,at,rxyz,lr,orbs,orbsv,psi,psivirt)
-   use module_base
+subroutine local_analysis(iproc,nproc,dir_output,hx,hy,hz,at,rxyz,lr,&
+  orbs,orbsv,psi,psivirt)
+   use module_precisions
    use module_types
    use module_interfaces, only: gaussian_pswf_basis
    use gaussians, only: deallocate_gwf
    use locregs
+   use module_bigdft_arrays
    implicit none
    integer, intent(in) :: iproc,nproc
+   character(len=*), intent(in) :: dir_output
    real(gp), intent(in) :: hx,hy,hz
    type(locreg_descriptors), intent(in) :: lr
    type(orbitals_data), intent(in) :: orbs,orbsv
@@ -271,14 +279,13 @@ subroutine local_analysis(iproc,nproc,hx,hy,hz,at,rxyz,lr,orbs,orbsv,psi,psivirt
    !build dual coefficients
    call dual_gaussian_coefficients(lr%mesh,orbs%nspinor*(orbs%norbp+norbpv),G,dualcoeffs)
 
-
    !here we can calculate the Mulliken charge population
    !for any of the elements of the basis, ordered by angular momentum
    !do that only for the occupied orbitals
    call mulliken_charge_population(iproc,nproc,orbs,Gocc,G,allpsigau,dualcoeffs)
 
    !also partial density of states can be analysed here
-   call gaussian_pdos(iproc,nproc,orbs,G,allpsigau,dualcoeffs) !n(m)
+   call gaussian_pdos(iproc,nproc,dir_output,orbs,G,allpsigau,dualcoeffs) !n(m)
 
    call deallocate_gwf(G)
    nullify(G%rxyz)
@@ -290,7 +297,7 @@ subroutine local_analysis(iproc,nproc,hx,hy,hz,at,rxyz,lr,orbs,orbsv,psi,psivirt
    call f_free(thetaphi)
 
    !deallocate the auxiliary structures for the calculations
-   !call deallocate_atoms(atc,subname) 
+   !call deallocate_atoms(atc,subname)
    !call free_input_variables(inc)
    call f_free_ptr(Gocc)
 
@@ -299,10 +306,13 @@ END SUBROUTINE local_analysis
 
 !> Calculate Mulliken charge population
 subroutine mulliken_charge_population(iproc,nproc,orbs,Gocc,G,coeff,duals)
-  use module_base
+  use module_precisions
   use module_types
   use gaussians
   use yaml_output
+  use module_bigdft_mpi
+  use wrapper_linalg
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: iproc,nproc
   type(orbitals_data), intent(in) :: orbs
@@ -318,7 +328,7 @@ subroutine mulliken_charge_population(iproc,nproc,orbs,Gocc,G,coeff,duals)
   real(wp), dimension(2) :: msumiat
   real(wp), dimension(3) :: mi,mtot
   real(wp), dimension(:,:), allocatable :: mchg,magn
- 
+
   !allocate both for spins up and down
   mchg = f_malloc((/ G%ncoeff, 2 /),id='mchg')
 
@@ -329,7 +339,7 @@ subroutine mulliken_charge_population(iproc,nproc,orbs,Gocc,G,coeff,duals)
   do icoeff=1,G%ncoeff
      mchg(icoeff,1)=0.0_wp
      mchg(icoeff,2)=0.0_wp
- 
+
      magn(icoeff,1)=0.0_wp
      magn(icoeff,2)=0.0_wp
      magn(icoeff,3)=0.0_wp
@@ -358,7 +368,7 @@ subroutine mulliken_charge_population(iproc,nproc,orbs,Gocc,G,coeff,duals)
         else
            mi(1)=0.0_wp
            mi(2)=0.0_wp
-           mi(3)=orbs%spinsgn(orbs%isorb+iorb)*sumch          
+           mi(3)=orbs%spinsgn(orbs%isorb+iorb)*sumch
         end if
         do i=1,3
            magn(icoeff,i)=magn(icoeff,i)+&
@@ -399,7 +409,7 @@ subroutine mulliken_charge_population(iproc,nproc,orbs,Gocc,G,coeff,duals)
      call yaml_newline()
   end if
 
-!  do iorb=1,orbs%norbp  
+!  do iorb=1,orbs%norbp
 !     msum=0.0_wp
 !     do icoeff=1,G%ncoeff
 !        msum=msum+coeff(icoeff,iorb)*duals(icoeff,iorb)
@@ -501,7 +511,7 @@ subroutine mulliken_charge_population(iproc,nproc,orbs,Gocc,G,coeff,duals)
      if (orbs%nspinor==4) call yaml_map('Projected Magnetic density orientation',mtot,fmt='(f9.5)')
      !write(*,'(8x,a,f21.12)')'    Total Charge considered on the centers: ',msum
      !if (orbs%nspinor==4) write(*,'(7x,a,3(f9.5))')'    Projected Magnetic density orientation: ',mtot
-     
+
   end if
   call gaudim_check(iexpo,icoeff,ishell,G%nexpo,G%ncoeff,G%nshltot)
 
@@ -512,11 +522,16 @@ subroutine mulliken_charge_population(iproc,nproc,orbs,Gocc,G,coeff,duals)
 END SUBROUTINE mulliken_charge_population
 
 
-subroutine gaussian_pdos(iproc,nproc,orbs,G,coeff,duals) !n(c) Gocc (arg:4)
-   use module_base
+subroutine gaussian_pdos(iproc,nproc,dir_output,orbs,G,coeff,duals) !n(c) Gocc (arg:4)
+   use module_precisions
+   use module_bigdft_mpi
    use module_types
+   use yaml_output
+   use module_bigdft_arrays
+   use f_utils
    implicit none
    integer, intent(in) :: iproc,nproc
+   character(len=*), intent(in) :: dir_output
    type(orbitals_data), intent(in) :: orbs
    type(gaussian_basis), intent(in) :: G
    !n(c) real(gp), dimension(G%ncoeff), intent(in) :: Gocc
@@ -524,7 +539,7 @@ subroutine gaussian_pdos(iproc,nproc,orbs,G,coeff,duals) !n(c) Gocc (arg:4)
    !local variables
    character(len=*), parameter :: subname='gaussian_pdos'
    integer :: icoeff,ierr,iorb,ikpt !n(c) ispin
-   integer :: jproc!,nspin
+   integer :: jproc,iunit!,nspin
    real(wp) :: rsum,tnorm
    integer, dimension(:), allocatable :: norb_displ
    real(wp), dimension(:), allocatable :: work
@@ -575,41 +590,51 @@ subroutine gaussian_pdos(iproc,nproc,orbs,G,coeff,duals) !n(c) Gocc (arg:4)
 
    !now the results have to be written
    if (iproc == 0) then
-      !renormalize the density of states to 10 (such as to gain a digit)
-      tnorm=5.0_wp*real(orbs%nspin,wp)
-      do iorb=1,orbs%norb*orbs%nkpts
-         rsum=0.0_wp
-         do icoeff=1,G%ncoeff
-            rsum=rsum+pdos(icoeff,iorb)
-            pdos(icoeff,iorb)=pdos(icoeff,iorb)*tnorm/real(G%ncoeff,wp)
-         end do
-         pdos(G%ncoeff+1,iorb)=tnorm-rsum*tnorm/real(G%ncoeff,wp)
-      end do
-
-      !first spin up, then spin down
-      if (orbs%nspin == 2) then
-         open(unit=12,file='pdos-up.dat',status='unknown')
-      else
-         open(unit=12,file='pdos.dat',status='unknown')
-      end if
-     write(12,'(a,a13,5x,i6,a)')  & 
-          '# band', ' energy (eV),  ',G%ncoeff,' partial densities of states ' 
-     do ikpt=1,orbs%nkpts
-        do iorb=1,orbs%norbu
-           write(12,'(i5,es14.5,5x,1000es14.5)')iorb,orbs%eval(iorb+(ikpt-1)*orbs%norb)*Ha_eV,&
-                pdos(1:G%ncoeff,iorb+(ikpt-1)*orbs%norb)
-        end do
-        close(unit=12)
-        if (orbs%norbd /= 0) then
-           open(unit=12,file='pdos-down.dat',status='unknown')
-           write(12,'(a,a13,5x,i6,a)')  & 
-                '# band', ' energy (eV),  ',G%ncoeff,' partial densities of states ' 
-           do iorb=orbs%norbu+1,orbs%norbu+orbs%norbd
-              write(12,'(i5,es14.5,5x,1000es14.5)')iorb-orbs%norbu,&
-                   orbs%eval(iorb+(ikpt-1)*orbs%norb)*Ha_eV,pdos(1:G%ncoeff+1,iorb+(ikpt-1)*orbs%norb)
-           end do
-        end if
-     end do
+      ! !renormalize the density of states to 10 (such as to gain a digit)
+      ! tnorm=5.0_wp*real(orbs%nspin,wp)
+      ! do iorb=1,orbs%norb*orbs%nkpts
+      !    rsum=0.0_wp
+      !    do icoeff=1,G%ncoeff
+      !       rsum=rsum+pdos(icoeff,iorb)
+      !       pdos(icoeff,iorb)=pdos(icoeff,iorb)*tnorm/real(G%ncoeff,wp)
+      !    end do
+      !    pdos(G%ncoeff+1,iorb)=tnorm-rsum*tnorm/real(G%ncoeff,wp)
+      ! end do
+      call yaml_map('PDos file',dir_output//'pdos.dat')
+      call f_savetxt(file=dir_output//'pdos.dat',data=pdos)
+      ! call yaml_sequence_open('PDos files',advance='no')
+   !    !first spin up, then spin down
+   !    if (orbs%nspin == 2) then
+   !      call f_strcpy(src=dir_output//'pdos-up.dat',dest=filename)
+   !    else
+   !      call f_strcpy(src=dir_output//'pdos.dat',dest=filename)
+   !    end if
+   !    iunit=12
+   !    call f_open_file(unit=iunit,file=trim(filename))
+   !    call f_savetxt(file=trim(filename),data=pdos)
+   !   write(iunit,'(a,a13,5x,i6,a)')  &
+   !        '# band', ' energy (eV),  ',G%ncoeff,' partial densities of states '
+   !   do ikpt=1,orbs%nkpts
+   !      do iorb=1,orbs%norbu
+   !         write(iunit,'(i5,es14.5,5x,1000es14.5)')iorb,orbs%eval(iorb+(ikpt-1)*orbs%norb)*Ha_eV,&
+   !              pdos(1:G%ncoeff,iorb+(ikpt-1)*orbs%norb)
+   !      end do
+   !      close(unit=iunit)
+   !      call yaml_sequence(trim(filename))
+   !      if (orbs%norbd /= 0) then
+   !        call f_strcpy(src=dir_output//'pdos-down.dat',dest=filename)
+   !        call f_open_file(unit=iunit,file=trim(filename))
+   !         write(iunit,'(a,a13,5x,i6,a)')  &
+   !              '# band', ' energy (eV),  ',G%ncoeff,' partial densities of states '
+   !         do iorb=orbs%norbu+1,orbs%norbu+orbs%norbd
+   !            write(iunit,'(i5,es14.5,5x,1000es14.5)')iorb-orbs%norbu,&
+   !                 orbs%eval(iorb+(ikpt-1)*orbs%norb)*Ha_eV,pdos(1:G%ncoeff+1,iorb+(ikpt-1)*orbs%norb)
+   !         end do
+   !         close(unit=iunit)
+   !         call yaml_sequence(trim(filename))
+   !      end if
+   !   end do
+   !   call yaml_sequence_close()
    end if
 
    call f_free(pdos)
@@ -644,7 +669,7 @@ subroutine shell_name(l,m,name)
          stop 'wrong m'
       end select
    case(3)
-      name(1:1)='d'        
+      name(1:1)='d'
       select case(m)
       case(1)
          name(2:11)='yz        '
@@ -660,7 +685,7 @@ subroutine shell_name(l,m,name)
          stop 'wrong m'
       end select
    case(4)
-      name(1:1)='f'        
+      name(1:1)='f'
       select case(m)
       case(1)
          name(2:11)='x(r2-5z2) '
@@ -688,9 +713,10 @@ END SUBROUTINE shell_name
 
 !> Perform a total DOS output.
 subroutine global_analysis(orbs,wf,occopt,filename)
-   use module_base
+   use module_precisions
    use module_types
    !use public_enums
+   use numerics
    use fermi_level, only: SMEARING_DIST_FERMI
    implicit none
    type(orbitals_data), intent(in) :: orbs
@@ -730,8 +756,8 @@ subroutine global_analysis(orbs,wf,occopt,filename)
           & wf*Ha_eV, 'eV, E_f = ', orbs%efermi*Ha_eV , 'eV"'
      write(DOS, "(A)") "f(eb,E)  = 1 / (1 + exp((eb-E)/w))"
      write(DOS, "(A)") "df(eb,E) = 1 / (2 + exp((eb-E)/w) + exp((E-eb)/w)) / w"
-   !elseif (occopt == SMEARING_DIST_ERF) then  
-   else  ! to be changed for cold smearing and ... 
+   !elseif (occopt == SMEARING_DIST_ERF) then
+   else  ! to be changed for cold smearing and ...
      write(DOS, "(A,F7.4,A,F12.6,A)") 'set title "Density of states, erf smearing w = ', &
           & wf*Ha_eV, 'eV,  E_f = ', orbs%efermi*Ha_eV , 'eV"'
      write(DOS, "(A)") "f(eb,E)  = 0.5 * (1 - erf((E - eb) / w))"

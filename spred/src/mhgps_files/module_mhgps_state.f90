@@ -8,7 +8,7 @@
 !!    For the list of contributors, see ~/AUTHORS
 
 module module_mhgps_state
-    use module_base, only: gp !bigdft base module
+    use module_precisions
     implicit none
 
     private
@@ -54,7 +54,7 @@ module module_mhgps_state
 contains
 
 subroutine init_mhgps_state(mhgpsst)
-    use module_base
+  use module_bigdft_mpi
     implicit none
     !parameters
     type(mhgps_state), intent(inout) :: mhgpsst
@@ -94,7 +94,7 @@ subroutine init_mhgps_state(mhgpsst)
     mhgpsst%nattempted    = 0
 end subroutine
 subroutine finalize_mhgps_state(mhgpsst)
-    use module_base
+  use module_bigdft_arrays
     implicit none
     !parameters
     type(mhgps_state), intent(inout) :: mhgpsst

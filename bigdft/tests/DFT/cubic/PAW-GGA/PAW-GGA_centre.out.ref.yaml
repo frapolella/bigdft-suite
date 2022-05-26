@@ -28,34 +28,33 @@
 
  Reference Paper                       : The Journal of Chemical Physics 129, 014109 (2008)
  Version Number                        : 1.8.3
- Timestamp of this run                 : 2018-10-05 16:35:11.424
+ Timestamp of this run                 : 2019-05-07 16:03:55.504
  Root process Hostname                 : myrte
- Number of MPI tasks                   :  3
- OpenMP parallelization                :  Yes
- Maximal OpenMP threads per MPI task   :  2
- MPI tasks of root process node        :  3
+ Number of MPI tasks                   :  6
+ OpenMP parallelization                :  No
+ MPI tasks of root process node        :  6
   #------------------------------------------------------------------ Code compiling options
  Compilation options:
    Configure arguments:
-     " '--prefix' '/local/caliste/bigdft-proj/tmp/install' 'FC=mpif90' 'CFLAGS=-Wall -g 
-     -O2' 'CXXFLAGS=-g -O2' 'FCFLAGS=-O2 -g -Wall -fbounds-check -fopenmp' 
-     '--with-pyyaml-path=/local/caliste/bigdft-proj/tmp/install/lib/python2.7/site-packages' 
-     '--enable-dynamic-libraries' 'LDFLAGS=-L/local/caliste/bigdft-proj/tmp/install/lib' 
-     'C_INCLUDE_PATH=/local/caliste/bigdft-proj/tmp/install/include' 
-     'PKG_CONFIG_PATH=/local/caliste/bigdft-proj/tmp/install/lib/pkgconfig:/local/caliste/big
-     dft-proj/tmp/install/share/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgcon
-     fig:/usr/share/pkgconfig'"
+     " '--prefix' '/local/caliste/BigDFT/tmp-dyn/install' 'FC=mpif90' 'CFLAGS=-Wall -g -O2' 
+     'CXXFLAGS=-g -O2' 'FCFLAGS=-O2 -g -Wall -fbounds-check' 
+     '--with-pyyaml-path=/local/caliste/BigDFT/tmp-dyn/install/lib/python2.7/site-packages' 
+     '--enable-dynamic-libraries' 'LDFLAGS=-L/local/caliste/BigDFT/tmp-dyn/install/lib ' 
+     'C_INCLUDE_PATH=/local/caliste/BigDFT/tmp-dyn/install/include' 
+     'PKG_CONFIG_PATH=/local/caliste/BigDFT/tmp-dyn/install/lib/pkgconfig:/local/caliste/BigD
+     FT/tmp-dyn/install/share/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfi
+     g:/usr/share/pkgconfig'"
    Compilers (CC, FC, CXX)             :  [ gcc, mpif90, g++ ]
    Compiler flags:
      CFLAGS                            : -Wall -g -O2 -fPIC
-     FCFLAGS                           : -O2 -g -Wall -fbounds-check -fopenmp -fPIC
+     FCFLAGS                           : -O2 -g -Wall -fbounds-check -fPIC
      CXXFLAGS                          : -g -O2 -fPIC
   #Perdew, Burke & Ernzerhof
-  #JP Perdew, K Burke, and M Ernzerhof, Phys. Rev. Lett. 77, 3865 (1996)
-  #JP Perdew, K Burke, and M Ernzerhof, Phys. Rev. Lett. 78, 1396(E) (1997)
+  #J. P. Perdew, K. Burke, and M. Ernzerhof, Phys. Rev. Lett. 77, 3865 (1996)
+  #J. P. Perdew, K. Burke, and M. Ernzerhof, Phys. Rev. Lett. 78, 1396 (1997)
   #Perdew, Burke & Ernzerhof
-  #JP Perdew, K Burke, and M Ernzerhof, Phys. Rev. Lett. 77, 3865 (1996)
-  #JP Perdew, K Burke, and M Ernzerhof, Phys. Rev. Lett. 78, 1396(E) (1997)
+  #J. P. Perdew, K. Burke, and M. Ernzerhof, Phys. Rev. Lett. 77, 3865 (1996)
+  #J. P. Perdew, K. Burke, and M. Ernzerhof, Phys. Rev. Lett. 78, 1396 (1997)
   #- pspatm: opening atomic psp file    C.GGA_PBE-JTH.xml
   #- pawpsp : Reading pseudopotential header in XML form from C.GGA_PBE-JTH.xml
   # Pseudopotential format is: paw10
@@ -77,9 +76,9 @@
   # beta integral value:      -0.478994E+01
   # pawpsp: atomic psp has been read  and splines computed
   #------------------------------------------------------------------------ Input parameters
- radical                               : null
+ radical                               : centre
  outdir                                : ./
- logfile                               : No
+ logfile                               : Yes
  run_from_files                        : Yes
  skip                                  : No
  psppar.C:
@@ -254,6 +253,7 @@
    sdos                                : No #     Spatially-resolved density of states
    orbitals                            : None #   Write KS orbitals in the full simulation domain (might take lot of disk space!)
    outputpsiid                         : wavefunction # basename of the output wavefunctions files written in the data directory
+   coupling_matrix                     : complete # kind of the coupling matrix which have to be plotted
  kpt:
    method                              : manual # K-point sampling method
    kpt: #                                         Kpt coordinates
@@ -321,6 +321,8 @@
    frag_neighbour_cutoff               : 12.0d0 # Number of neighbours to output for each fragment
    cdft_lag_mult_init                  : 0.05d0 # CDFT initial value for Lagrange multiplier
    cdft_conv_crit                      : 1.e-2 #  CDFT convergence threshold for the constrained charge
+   cdft_nit                            : 100 #    Number of iterations for CDFT loop over V_c
+   cdft_orbital: [0, 0] #                         Which orbital to add/remove charge from in CDFT
    calc_dipole                         : No #     Calculate dipole
    calc_quadrupole                     : No #     Calculate quadrupole
    subspace_diag                       : No #     Diagonalization at the end
@@ -344,6 +346,11 @@
     #                                              support functions
    nit_ig                              : 50 #     maximal number of iterations to optimize the support functions in the extended input 
     #                                              guess (experimental mode only)
+   extended_ig                         : No #     whether or not to do an extended input guess (will be activated by default in 
+    #                                              experimental mode)
+   orthogonalize_sfs                   : Yes #    whether or not to explicitly orthogonalize SFs (will be activated by default except 
+    #                                              in experimental mode, and may eventually be 
+    #                                              automatically turned off)
    idsx: [6, 6] #                                 DIIS history for optimization of the support functions 
     #                                              (low/high accuracy); 0 -> SD
    gnrm_cv: [1.e-2, 1.e-4] #                      Convergence criterion for the optimization of the support functions 
@@ -393,10 +400,10 @@
    - C: [10., 10., 10.]
    properties:
      format                            : yaml
-     source                            : input.yaml
+     source                            : centre.yaml
   #--------------------------------------------------------------------------------------- |
  Data Writing directory                : ./
-  #-------------------------------------------------- Input Atomic System (file: input.yaml)
+  #------------------------------------------------- Input Atomic System (file: centre.yaml)
  Atomic System Properties:
    Number of atomic types              :  1
    Number of atoms                     :  1
@@ -425,10 +432,10 @@
      XC functional implementation      : libXC
      Reference Papers:
      - "Comput. Phys. Commun. 183, 2272 (2012)"
-     - "JP Perdew, K Burke, and M Ernzerhof, Phys. Rev. Lett. 77, 3865 (1996)"
-     - "JP Perdew, K Burke, and M Ernzerhof, Phys. Rev. Lett. 78, 1396(E) (1997)"
-     - "JP Perdew, K Burke, and M Ernzerhof, Phys. Rev. Lett. 77, 3865 (1996)"
-     - "JP Perdew, K Burke, and M Ernzerhof, Phys. Rev. Lett. 78, 1396(E) (1997)"
+     - "J. P. Perdew, K. Burke, and M. Ernzerhof, Phys. Rev. Lett. 77, 3865 (1996)"
+     - "J. P. Perdew, K. Burke, and M. Ernzerhof, Phys. Rev. Lett. 78, 1396 (1997)"
+     - "J. P. Perdew, K. Burke, and M. Ernzerhof, Phys. Rev. Lett. 77, 3865 (1996)"
+     - "J. P. Perdew, K. Burke, and M. Ernzerhof, Phys. Rev. Lett. 78, 1396 (1997)"
      Spin polarization                 :  No
  Basis set definition:
    Suggested Grid Spacings (a0)        :  [  0.60,  0.60,  0.60 ]
@@ -520,31 +527,31 @@
      global_data                       : No #     Charge density and Electrostatic potential are given by global arrays
      verbose                           : Yes #    Verbosity switch
      output                            : none #   Quantities to be plotted after the main solver routine
-   MPI tasks                           :  3
+   MPI tasks                           :  6
  Poisson Kernel Creation:
    Boundary Conditions                 : Periodic
    Memory Requirements per MPI task:
-     Density (MB)                      :  0.95
-     Kernel (MB)                       :  0.13
+     Density (MB)                      :  0.47
+     Kernel (MB)                       :  0.07
      Full Grid Arrays (MB)             :  2.85
      Load Balancing of calculations:
        Density:
-         MPI tasks 0- 2                : 100%
+         MPI tasks 0- 5                : 100%
        Kernel:
-         MPI tasks 0- 1                : 100%
-         MPI task 2                    :  85%
+         MPI tasks 0- 4                : 100%
+         MPI task 5                    :  29%
        Complete LB per task            : 1/3 LB_density + 2/3 LB_kernel
   #------------------------------------------------------- Electronic Orbital Initialization
  Total Number of Electrons             :  4
  Spin treatment                        : Averaged
  Orbitals Repartition:
-   MPI tasks  0- 0                     :  2
-   MPI tasks  1- 2                     :  1
+   MPI tasks  0- 3                     :  1
+   MPI tasks  4- 5                     :  0
  Total Number of Orbitals              :  4
  Input Occupation Numbers:
     #Kpt #0001  BZ coord. =  [  0.000000,  0.000000,  0.000000 ]
  - Occupation Numbers: {Orbital No. 1:  2.0000, Orbitals No. 2-4:  0.6667}
- Wavefunctions memory occupation for root MPI process:  0 MB 796 KB 720 B
+ Wavefunctions memory occupation for root MPI process:  0 MB 398 KB 360 B
  NonLocal PSP Projectors Descriptors:
    Creation strategy                   : Once-and-for-all
    Total number of projectors          :  8
@@ -560,35 +567,35 @@
    Transpositions                      :  Yes
    Reverse transpositions              :  Yes
   #Perdew, Burke & Ernzerhof
-  #JP Perdew, K Burke, and M Ernzerhof, Phys. Rev. Lett. 77, 3865 (1996)
-  #JP Perdew, K Burke, and M Ernzerhof, Phys. Rev. Lett. 78, 1396(E) (1997)
+  #J. P. Perdew, K. Burke, and M. Ernzerhof, Phys. Rev. Lett. 77, 3865 (1996)
+  #J. P. Perdew, K. Burke, and M. Ernzerhof, Phys. Rev. Lett. 78, 1396 (1997)
   #Perdew, Burke & Ernzerhof
-  #JP Perdew, K Burke, and M Ernzerhof, Phys. Rev. Lett. 77, 3865 (1996)
-  #JP Perdew, K Burke, and M Ernzerhof, Phys. Rev. Lett. 78, 1396(E) (1997)
+  #J. P. Perdew, K. Burke, and M. Ernzerhof, Phys. Rev. Lett. 77, 3865 (1996)
+  #J. P. Perdew, K. Burke, and M. Ernzerhof, Phys. Rev. Lett. 78, 1396 (1997)
   #-------------------------------------------------------- Estimation of Memory Consumption
  Memory requirements for principal quantities (MiB.KiB):
    Subspace Matrix                     : 0.1 #    (Number of Orbitals: 4)
    Single orbital                      : 0.399 #  (Number of Components: 50989)
-   All (distributed) orbitals          : 2.343 #  (Number of Orbitals per MPI task: 2)
-   Wavefunction storage size           : 11.688 # (DIIS/SD workspaces included)
+   All (distributed) orbitals          : 1.172 #  (Number of Orbitals per MPI task: 1)
+   Wavefunction storage size           : 5.856 #  (DIIS/SD workspaces included)
    Nonlocal Pseudopotential Arrays     : 0.415
    Full Uncompressed (ISF) grid        : 2.868
    Workspaces storage size             : 0.392
  Accumulated memory requirements during principal run stages (MiB.KiB):
-   Kernel calculation                  : 2.594
-   Density Construction                : 23.367
-   Poisson Solver                      : 23.617
-   Hamiltonian application             : 23.835
-   Orbitals Orthonormalization         : 23.835
- Estimated Memory Peak (MB)            :  23
- Value for Exc[rhoc]                   : -0.4013922817212008
+   Kernel calculation                  : 1.399
+   Density Construction                : 16.37
+   Poisson Solver                      : 12.10
+   Hamiltonian application             : 16.506
+   Orbitals Orthonormalization         : 16.506
+ Estimated Memory Peak (MB)            :  16
+ Value for Exc[rhoc]                   : -0.4013922817212015
  Ion-Ion interaction energy            : -1.13273196378790E+00
   #---------------------------------------------------------------- Ionic Potential Creation
  Total ionic charge                    : -4.000000000573
  Poisson Solver:
    BC                                  : Periodic
    Box                                 :  [  72,  72,  72 ]
-   MPI tasks                           :  3
+   MPI tasks                           :  6
  Interaction energy ions multipoles    :  0.0
  Interaction energy multipoles multipoles:  0.0
  NonLocal PSP Projectors Descriptors:
@@ -601,11 +608,12 @@
    Cumulative size of masking arrays   :  906
   #----------------------------------- Wavefunctions from PSP Atomic Orbitals Initialization
  Input Hamiltonian:
+   Policy                              : Wavefunctions from PSP Atomic Orbitals
    Total No. of Atomic Input Orbitals  :  4
    Inputguess Orbitals Repartition:
-     Minimum                           :  1
-     Maximum                           :  2
-     Average                           :  1.3
+     Minimum                           :  0
+     Maximum                           :  1
+     Average                           :  0.7
    Atomic Input Orbital Generation:
    -  {Atom Type: C, Electronic configuration: {
  s: [ 2.00], 
@@ -618,17 +626,17 @@
    Poisson Solver:
      BC                                : Periodic
      Box                               :  [  72,  72,  72 ]
-     MPI tasks                         :  3
+     MPI tasks                         :  6
    Energies: {Ekin:  3.49306751012E+00, Epot: -4.71497235146E+00, Enl:  6.50469425847E-01, 
                 EH:  3.34760245194E+00,  EXC: -1.91164052385E+00, EvXC: -1.90250725059E+00}
-   EKS                                 : -5.06090310448190017E+00
+   EKS                                 : -5.06090310448216751E+00
    Input Guess Overlap Matrices: {Calculated:  Yes, Diagonalized:  Yes}
     #Eigenvalues and New Occupation Numbers
    Orbitals: [
  {e: -3.652999793440E-01, f:  2.0000},  # 00001
- {e:  7.958225922574E-02, f:  0.6667},  # 00002
- {e:  7.958225922574E-02, f:  0.6667},  # 00003
- {e:  7.958229592877E-02, f:  0.6667}] # 00004
+ {e:  7.958225922580E-02, f:  0.6667},  # 00002
+ {e:  7.958225922580E-02, f:  0.6667},  # 00003
+ {e:  7.958229592883E-02, f:  0.6667}] # 00004
    IG wavefunctions defined            :  Yes
    Compensation charge on libPAW mesh  :  1.4226952507088431E-002
     #  ****** Psp strength Dij in Ha (atom      1) *****
@@ -658,9 +666,9 @@
   #   0.00000   0.00000  -0.03993  -0.00000  -0.00000   0.00441   0.00000   0.00000
   #   0.00000   0.00000  -0.00000  -0.03993  -0.00000   0.00000   0.00441   0.00000
   #   0.00000   0.00000  -0.00000  -0.00000  -0.03993   0.00000   0.00000   0.00441
- Compensation charge on wavelet grid:  0.1878357231805557, 
- Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  3}, 
- Compensation charge on libPAW mesh:  0.1878989601177382, 
+ Compensation charge on wavelet grid:  0.187835723180574, 
+ Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  6}, 
+ Compensation charge on libPAW mesh:  0.1878989601177564, 
   #  ****** Psp strength Dij in Ha (atom      1) *****
   #   0.44311  -4.45265   0.00000   0.00000   0.00000  -0.00000  -0.00000  -0.00000
   #  -4.45265  42.94463  -0.00000  -0.00000  -0.00000   0.00000   0.00000   0.00000
@@ -671,12 +679,12 @@
   #  -0.00000   0.00000  -0.00000   0.61094  -0.00000   0.00000   0.06842   0.00000
   #  -0.00000   0.00000  -0.00000  -0.00000   0.61094   0.00000   0.00000   0.06842
  Hamiltonian Applied:  Yes, 
- Max. violation of rotational invariance:  8.0968304750819392E-012, Orthoconstraint:  Yes, 
+ Max. violation of rotational invariance:  8.0968302078060506E-012, Orthoconstraint:  Yes, 
      Preconditioning:  Yes, 
  Energies: {Ekin:  3.21974046798E+00, Epot: -4.33310890713E+00, Enl:  2.77523479563E-01, 
               EH:  3.50243413444E+00,  EXC: -1.82543872910E+00, EvXC: -1.79239730070E+00, 
             Epaw:  4.07408749761E-01}, 
- iter:  1, EKS: -5.09664373645298063E+00, gnrm:  1.05E+00, D: -3.57E-02, 
+ iter:  1, EKS: -5.09664373645377999E+00, gnrm:  1.05E+00, D: -3.57E-02, 
  DIIS weights: [ 1.00E+00,  1.00E+00], Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 2
  GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  3.960920759915, 
@@ -689,9 +697,9 @@
   #   0.00001   0.00000   0.00376   0.00000   0.00000   0.00002   0.00000   0.00000
   #   0.00001   0.00000   0.00000   0.00376   0.00000   0.00000   0.00002   0.00000
   #   0.00001   0.00000   0.00000   0.00000   0.00376   0.00000   0.00000   0.00002
- Compensation charge on wavelet grid:  3.9066074487793277E-002, 
- Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  3}, 
- Compensation charge on libPAW mesh:  3.907922650625141E-002, 
+ Compensation charge on wavelet grid:  3.9066074487914743E-002, 
+ Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  6}, 
+ Compensation charge on libPAW mesh:  3.9079226506372966E-002, 
   #  ****** Psp strength Dij in Ha (atom      1) *****
   #   0.46179  -4.69407   0.00000   0.00000   0.00000  -0.00000  -0.00000  -0.00000
   #  -4.69407  45.97835  -0.00000  -0.00000  -0.00000   0.00000   0.00000   0.00000
@@ -702,12 +710,12 @@
   #  -0.00000   0.00000   0.00000   0.74359   0.00000  -0.00000  -0.90247  -0.00000
   #  -0.00000   0.00000   0.00000   0.00000   0.74359  -0.00000  -0.00000  -0.90247
  Hamiltonian Applied:  Yes, 
- Max. violation of rotational invariance:  7.5641134577875994E-011, Orthoconstraint:  Yes, 
+ Max. violation of rotational invariance:  7.5641273279497351E-011, Orthoconstraint:  Yes, 
      Preconditioning:  Yes, 
  Energies: {Ekin:  2.43687294947E+00, Epot: -4.43530324297E+00, Enl:  3.99280806833E-01, 
               EH:  2.99741347349E+00,  EXC: -1.77112238459E+00, EvXC: -1.72508159457E+00, 
             Epaw:  4.01351484590E-01}, 
- iter:  2, EKS: -5.37398422936625764E+00, gnrm:  1.72E-01, D: -2.77E-01, 
+ iter:  2, EKS: -5.37398422936865483E+00, gnrm:  1.72E-01, D: -2.77E-01, 
  DIIS weights: [ 2.69E-01,  7.31E-01, -6.37E-03], Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 3
  GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  3.960295438204, 
@@ -720,9 +728,9 @@
   #   0.00000   0.00000  -0.00118   0.00000   0.00000   0.00000   0.00000   0.00000
   #   0.00000   0.00000   0.00000  -0.00118   0.00000   0.00000   0.00000   0.00000
   #   0.00000   0.00000   0.00000   0.00000  -0.00118   0.00000   0.00000   0.00000
- Compensation charge on wavelet grid:  3.9691194554117119E-002, 
- Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  3}, 
- Compensation charge on libPAW mesh:  3.9704557026037979E-002, 
+ Compensation charge on wavelet grid:  3.9691194554131989E-002, 
+ Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  6}, 
+ Compensation charge on libPAW mesh:  3.9704557026052849E-002, 
   #  ****** Psp strength Dij in Ha (atom      1) *****
   #   0.45593  -4.61659   0.00000   0.00000   0.00000  -0.00000  -0.00000  -0.00000
   #  -4.61659  44.98806  -0.00000  -0.00000  -0.00000   0.00000   0.00000   0.00000
@@ -732,13 +740,12 @@
   #  -0.00000   0.00000   0.68852  -0.00000  -0.00000  -0.50178   0.00000   0.00000
   #  -0.00000   0.00000  -0.00000   0.68852  -0.00000   0.00000  -0.50178   0.00000
   #  -0.00000   0.00000  -0.00000  -0.00000   0.68852   0.00000   0.00000  -0.50178
- Hamiltonian Applied:  Yes, 
- Max. violation of rotational invariance:  4.0349724436297012E-011, Orthoconstraint:  Yes, 
-     Preconditioning:  Yes, 
- Energies: {Ekin:  2.64551498624E+00, Epot: -4.55390501132E+00, Enl:  4.83393614947E-01, 
-              EH:  3.21531214824E+00,  EXC: -1.84539051556E+00, EvXC: -1.81566440380E+00, 
+ Hamiltonian Applied:  Yes, Max. violation of rotational invariance:  4.0349624435132E-011, 
+     Orthoconstraint:  Yes, Preconditioning:  Yes, 
+ Energies: {Ekin:  2.64551498624E+00, Epot: -4.55390501133E+00, Enl:  4.83393614947E-01, 
+              EH:  3.21531214824E+00,  EXC: -1.84539051556E+00, EvXC: -1.81566440381E+00, 
             Epaw:  4.00480395061E-01}, 
- iter:  3, EKS: -5.40228623885436576E+00, gnrm:  7.23E-02, D: -2.83E-02, 
+ iter:  3, EKS: -5.40228623885669723E+00, gnrm:  7.23E-02, D: -2.83E-02, 
  DIIS weights: [ 3.85E-03, -1.19E-01,  1.11E+00, -6.37E-04], Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 4
  GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  3.972302835050, 
@@ -751,9 +758,9 @@
   #   0.00000   0.00000  -0.00153  -0.00000  -0.00000   0.00000   0.00000   0.00000
   #   0.00000   0.00000  -0.00000  -0.00153  -0.00000   0.00000   0.00000   0.00000
   #   0.00000   0.00000  -0.00000  -0.00000  -0.00153   0.00000   0.00000   0.00000
- Compensation charge on wavelet grid:  2.7687839187642577E-002, 
- Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  3}, 
- Compensation charge on libPAW mesh:  2.7697160599554047E-002, 
+ Compensation charge on wavelet grid:  2.7687839187780276E-002, 
+ Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  6}, 
+ Compensation charge on libPAW mesh:  2.7697160599691704E-002, 
   #  ****** Psp strength Dij in Ha (atom      1) *****
   #   0.45483  -4.60088   0.00000   0.00000   0.00000  -0.00000  -0.00000  -0.00000
   #  -4.60088  44.77631  -0.00000  -0.00000  -0.00000   0.00000   0.00000   0.00000
@@ -764,16 +771,16 @@
   #  -0.00000   0.00000  -0.00000   0.67361  -0.00000   0.00000  -0.39275   0.00000
   #  -0.00000   0.00000  -0.00000  -0.00000   0.67361   0.00000   0.00000  -0.39275
  Hamiltonian Applied:  Yes, 
- Max. violation of rotational invariance:  5.4253676070838291E-012, Orthoconstraint:  Yes, 
+ Max. violation of rotational invariance:  5.4254303564046644E-012, Orthoconstraint:  Yes, 
      Preconditioning:  Yes, 
  Energies: {Ekin:  2.69604450367E+00, Epot: -4.63723425961E+00, Enl:  5.55945057019E-01, 
               EH:  3.26484924530E+00,  EXC: -1.87427568465E+00, EvXC: -1.84874378771E+00, 
             Epaw:  3.99358118936E-01}, 
- iter:  4, EKS: -5.40899968600514303E+00, gnrm:  2.48E-02, D: -6.71E-03, 
+ iter:  4, EKS: -5.40899968600632164E+00, gnrm:  2.48E-02, D: -6.71E-03, 
  DIIS weights: [-1.23E-02,  8.10E-02, -4.93E-01,  1.42E+00, -4.58E-05], 
      Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 5
- GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  3.982028477521, 
+ GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  3.982028477520, 
   #  *********** RHOIJ (atom   1) **********
   #   2.01227   0.00132  -0.00000  -0.00000  -0.00000   0.00000   0.00000   0.00000
   #   0.00132   0.00000   0.00000   0.00000   0.00000   0.00000   0.00000   0.00000
@@ -783,9 +790,9 @@
   #   0.00000   0.00000  -0.00119   0.00000   0.00000   0.00000   0.00000   0.00000
   #   0.00000   0.00000   0.00000  -0.00119   0.00000   0.00000   0.00000   0.00000
   #   0.00000   0.00000   0.00000   0.00000  -0.00119   0.00000   0.00000   0.00000
- Compensation charge on wavelet grid:  1.7965469522359952E-002, 
- Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  3}, 
- Compensation charge on libPAW mesh:  1.79715177928828E-002, 
+ Compensation charge on wavelet grid:  1.7965469523331855E-002, 
+ Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  6}, 
+ Compensation charge on libPAW mesh:  1.7971517793855054E-002, 
   #  ****** Psp strength Dij in Ha (atom      1) *****
   #   0.45491  -4.60116   0.00000   0.00000   0.00000  -0.00000  -0.00000  -0.00000
   #  -4.60116  44.77190  -0.00000  -0.00000  -0.00000   0.00000   0.00000   0.00000
@@ -796,14 +803,14 @@
   #  -0.00000   0.00000  -0.00000   0.67084  -0.00000   0.00000  -0.37219   0.00000
   #  -0.00000   0.00000  -0.00000  -0.00000   0.67084   0.00000   0.00000  -0.37219
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
- Energies: {Ekin:  2.70044663183E+00, Epot: -4.68269352238E+00, Enl:  5.99756806166E-01, 
+ Energies: {Ekin:  2.70044663183E+00, Epot: -4.68269352238E+00, Enl:  5.99756806162E-01, 
               EH:  3.26875593784E+00,  EXC: -1.88505730110E+00, EvXC: -1.86027159523E+00, 
             Epaw:  3.98573564654E-01}, 
- iter:  5, EKS: -5.41019012722967840E+00, gnrm:  5.18E-03, D: -1.19E-03, 
+ iter:  5, EKS: -5.41019012723000969E+00, gnrm:  5.18E-03, D: -1.19E-03, 
  DIIS weights: [-3.79E-04, -8.29E-03,  1.71E-01, -6.88E-01,  1.53E+00, -3.64E-07], 
      Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 6
- GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  3.985129184287, 
+ GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  3.985129184286, 
   #  *********** RHOIJ (atom   1) **********
   #   1.97819  -0.00149   0.00000   0.00000   0.00000   0.00000   0.00000   0.00000
   #  -0.00149   0.00000   0.00000   0.00000   0.00000  -0.00000  -0.00000  -0.00000
@@ -813,9 +820,9 @@
   #   0.00000  -0.00000  -0.00103  -0.00000  -0.00000   0.00000   0.00000   0.00000
   #   0.00000  -0.00000  -0.00000  -0.00103  -0.00000   0.00000   0.00000   0.00000
   #   0.00000  -0.00000  -0.00000  -0.00000  -0.00103   0.00000   0.00000   0.00000
- Compensation charge on wavelet grid:  1.4865806305606003E-002, 
- Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  3}, 
- Compensation charge on libPAW mesh:  1.4870811040826836E-002, 
+ Compensation charge on wavelet grid:  1.4865806306748584E-002, 
+ Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  6}, 
+ Compensation charge on libPAW mesh:  1.4870811041969752E-002, 
   #  ****** Psp strength Dij in Ha (atom      1) *****
   #   0.45509  -4.60322   0.00000   0.00000   0.00000  -0.00000  -0.00000  -0.00000
   #  -4.60322  44.79572  -0.00000  -0.00000  -0.00000   0.00000   0.00000   0.00000
@@ -826,14 +833,14 @@
   #  -0.00000   0.00000  -0.00000   0.67131  -0.00000   0.00000  -0.37555   0.00000
   #  -0.00000   0.00000  -0.00000  -0.00000   0.67131   0.00000   0.00000  -0.37555
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
- Energies: {Ekin:  2.69572386798E+00, Epot: -4.69394134352E+00, Enl:  6.11963788800E-01, 
-              EH:  3.26466823954E+00,  EXC: -1.88658676393E+00, EvXC: -1.86166067883E+00, 
+ Energies: {Ekin:  2.69572386798E+00, Epot: -4.69394134352E+00, Enl:  6.11963788796E-01, 
+              EH:  3.26466823955E+00,  EXC: -1.88658676393E+00, EvXC: -1.86166067883E+00, 
             Epaw:  3.98333562792E-01}, 
- iter:  6, EKS: -5.41024641238620152E+00, gnrm:  3.44E-04, D: -5.63E-05, 
+ iter:  6, EKS: -5.41024641238632942E+00, gnrm:  3.44E-04, D: -5.63E-05, 
  DIIS weights: [-3.39E-05, -2.64E-03,  2.40E-03,  3.35E-02, -1.66E-01,  1.13E+00, 
                 -1.20E-08],           Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 7
- GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  3.985218866766, 
+ GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  3.985218866763, 
   #  *********** RHOIJ (atom   1) **********
   #   1.97890  -0.00148   0.00000   0.00000   0.00000   0.00000   0.00000   0.00000
   #  -0.00148   0.00000   0.00000   0.00000   0.00000   0.00000   0.00000   0.00000
@@ -843,9 +850,9 @@
   #   0.00000   0.00000  -0.00102  -0.00000  -0.00000   0.00000   0.00000   0.00000
   #   0.00000   0.00000  -0.00000  -0.00102  -0.00000   0.00000   0.00000   0.00000
   #   0.00000   0.00000  -0.00000  -0.00000  -0.00102   0.00000   0.00000   0.00000
- Compensation charge on wavelet grid:  1.4776154009549836E-002, 
- Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  3}, 
- Compensation charge on libPAW mesh:  1.4781128562350974E-002, 
+ Compensation charge on wavelet grid:  1.4776154012632168E-002, 
+ Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  6}, 
+ Compensation charge on libPAW mesh:  1.4781128565434464E-002, 
   #  ****** Psp strength Dij in Ha (atom      1) *****
   #   0.45509  -4.60327   0.00000   0.00000   0.00000  -0.00000  -0.00000  -0.00000
   #  -4.60327  44.79631  -0.00000  -0.00000  -0.00000   0.00000   0.00000   0.00000
@@ -856,14 +863,14 @@
   #  -0.00000   0.00000  -0.00000   0.67131  -0.00000   0.00000  -0.37555   0.00000
   #  -0.00000   0.00000  -0.00000  -0.00000   0.67131   0.00000   0.00000  -0.37555
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
- Energies: {Ekin:  2.69557336837E+00, Epot: -4.69415207472E+00, Enl:  6.12307823531E-01, 
-              EH:  3.26465884594E+00,  EXC: -1.88664555449E+00, EvXC: -1.86173598274E+00, 
+ Energies: {Ekin:  2.69557336838E+00, Epot: -4.69415207471E+00, Enl:  6.12307823519E-01, 
+              EH:  3.26465884593E+00,  EXC: -1.88664555448E+00, EvXC: -1.86173598274E+00, 
             Epaw:  3.98324723587E-01}, 
- iter:  7, EKS: -5.41024654069283528E+00, gnrm:  1.04E-04, D: -1.28E-07, 
+ iter:  7, EKS: -5.41024654069312572E+00, gnrm:  1.04E-04, D: -1.28E-07, 
  DIIS weights: [ 6.84E-04, -1.23E-03, -8.10E-04,  2.13E-02, -2.62E-01,  1.24E+00, 
                 -1.69E-10],           Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 8
- GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  3.985190607323, 
+ GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  3.985190607335, 
   #  *********** RHOIJ (atom   1) **********
   #   1.97963  -0.00143   0.00000   0.00000   0.00000   0.00000   0.00000   0.00000
   #  -0.00143   0.00000   0.00000   0.00000   0.00000   0.00000   0.00000   0.00000
@@ -873,9 +880,9 @@
   #   0.00000   0.00000  -0.00102  -0.00000  -0.00000   0.00000   0.00000   0.00000
   #   0.00000   0.00000  -0.00000  -0.00102  -0.00000   0.00000   0.00000   0.00000
   #   0.00000   0.00000  -0.00000  -0.00000  -0.00102   0.00000   0.00000   0.00000
- Compensation charge on wavelet grid:  1.4804403942081872E-002, 
- Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  3}, 
- Compensation charge on libPAW mesh:  1.4809388005529899E-002, 
+ Compensation charge on wavelet grid:  1.4804403929799516E-002, 
+ Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  6}, 
+ Compensation charge on libPAW mesh:  1.4809387993243432E-002, 
   #  ****** Psp strength Dij in Ha (atom      1) *****
   #   0.45509  -4.60328   0.00000   0.00000   0.00000  -0.00000  -0.00000  -0.00000
   #  -4.60328  44.79643  -0.00000  -0.00000  -0.00000   0.00000   0.00000   0.00000
@@ -886,14 +893,14 @@
   #  -0.00000   0.00000  -0.00000   0.67132  -0.00000   0.00000  -0.37565   0.00000
   #  -0.00000   0.00000  -0.00000  -0.00000   0.67132   0.00000   0.00000  -0.37565
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
- Energies: {Ekin:  2.69552477911E+00, Epot: -4.69400002395E+00, Enl:  6.12176690934E-01, 
-              EH:  3.26463177262E+00,  EXC: -1.88660581781E+00, EvXC: -1.86169485743E+00, 
-            Epaw:  3.98326692457E-01}, 
- iter:  8, EKS: -5.41024655824138012E+00, gnrm:  6.61E-06, D: -1.75E-08, 
+ Energies: {Ekin:  2.69552477912E+00, Epot: -4.69400002401E+00, Enl:  6.12176690989E-01, 
+              EH:  3.26463177263E+00,  EXC: -1.88660581783E+00, EvXC: -1.86169485744E+00, 
+            Epaw:  3.98326692456E-01}, 
+ iter:  8, EKS: -5.41024655824172473E+00, gnrm:  6.62E-06, D: -1.75E-08, 
  DIIS weights: [-2.26E-05, -8.99E-04,  8.42E-04,  3.59E-02, -2.87E-01,  1.25E+00, 
-                -1.99E-12],           Orthogonalization Method:  0}
+                -2.00E-12],           Orthogonalization Method:  0}
        -  &FINAL001  { #----------------------------------------------------------- iter: 9
- GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  3.985190011243, 
+ GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  3.985190011378, 
   #  *********** RHOIJ (atom   1) **********
   #   1.97965  -0.00143   0.00000   0.00000   0.00000   0.00000   0.00000   0.00000
   #  -0.00143   0.00000   0.00000   0.00000   0.00000   0.00000   0.00000   0.00000
@@ -903,9 +910,9 @@
   #   0.00000   0.00000  -0.00102  -0.00000  -0.00000   0.00000   0.00000   0.00000
   #   0.00000   0.00000  -0.00000  -0.00102  -0.00000   0.00000   0.00000   0.00000
   #   0.00000   0.00000  -0.00000  -0.00000  -0.00102   0.00000   0.00000   0.00000
- Compensation charge on wavelet grid:  1.4804999821963684E-002, 
- Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  3}, 
- Compensation charge on libPAW mesh:  1.4809984086021013E-002, 
+ Compensation charge on wavelet grid:  1.4804999686741349E-002, 
+ Poisson Solver: {BC: Periodic, Box:  [  72,  72,  72 ], MPI tasks:  6}, 
+ Compensation charge on libPAW mesh:  1.4809983950753192E-002, 
   #  ****** Psp strength Dij in Ha (atom      1) *****
   #   0.45509  -4.60328   0.00000   0.00000   0.00000  -0.00000  -0.00000  -0.00000
   #  -4.60328  44.79644   0.00000   0.00000   0.00000   0.00000   0.00000   0.00000
@@ -916,40 +923,40 @@
   #  -0.00000   0.00000  -0.00000   0.67132  -0.00000   0.00000  -0.37565   0.00000
   #  -0.00000   0.00000  -0.00000  -0.00000   0.67132   0.00000   0.00000  -0.37565
  Hamiltonian Applied:  Yes, 
- iter:  9, EKS: -5.41024655829058077E+00, gnrm:  6.61E-06, D: -4.92E-11,  #FINAL
- Energies: {Ekin:  2.69552464608E+00, Epot: -4.69399963255E+00, Enl:  6.12174474661E-01, 
-              EH:  3.26462971078E+00,  EXC: -1.88660470658E+00, EvXC: -1.86169362017E+00, 
-            Epaw:  3.98326714493E-01, Eion: -1.13273196379E+00, 
+ iter:  9, EKS: -5.41024655829090584E+00, gnrm:  6.62E-06, D: -4.92E-11,  #FINAL
+ Energies: {Ekin:  2.69552464617E+00, Epot: -4.69399963316E+00, Enl:  6.12174475251E-01, 
+              EH:  3.26462971084E+00,  EXC: -1.88660470674E+00, EvXC: -1.86169362033E+00, 
+            Epaw:  3.98326714484E-01, Eion: -1.13273196379E+00, 
        Exc(rhoc): -4.01392281721E-01}, 
  }
-       Non-Hermiticity of Hamiltonian in the Subspace:  4.44E-33
+       Non-Hermiticity of Hamiltonian in the Subspace:  3.40E-32
         #Eigenvalues and New Occupation Numbers
        Orbitals: [
- {e: -5.019859519432E-01, f:  2.0000},  # 00001
- {e: -1.911643143179E-01, f:  0.6667},  # 00002
- {e: -1.911643143179E-01, f:  0.6667},  # 00003
- {e: -1.911642832422E-01, f:  0.6667}] # 00004
+ {e: -5.019859519233E-01, f:  2.0000},  # 00001
+ {e: -1.911643143021E-01, f:  0.6667},  # 00002
+ {e: -1.911643143021E-01, f:  0.6667},  # 00003
+ {e: -1.911642832264E-01, f:  0.6667}] # 00004
  Last Iteration                        : *FINAL001
   #---------------------------------------------------------------------- Forces Calculation
  GPU acceleration                      :  No
  Rho Commun                            : RED_SCT
- Total electronic charge               :  3.985190011243
+ Total electronic charge               :  3.985190011378
  Poisson Solver:
    BC                                  : Periodic
    Box                                 :  [  72,  72,  72 ]
-   MPI tasks                           :  3
+   MPI tasks                           :  6
  Multipole analysis origin             :  [  1.0E+01,  1.000000E+01,  1.000000E+01 ]
  Electric Dipole Moment (AU):
-   P vector                            :  [  2.59283E-06,  2.592830E-06,  2.592830E-06 ]
-   norm(P)                             :  4.49091249E-06
+   P vector                            :  [  2.597196E-06,  2.597196E-06,  2.597196E-06 ]
+   norm(P)                             :  4.49847549E-06
  Electric Dipole Moment (Debye):
-   P vector                            :  [  6.590315E-06,  6.590315E-06,  6.590315E-06 ]
-   norm(P)                             :  1.14147599E-05
+   P vector                            :  [  6.601413E-06,  6.601413E-06,  6.601413E-06 ]
+   norm(P)                             :  1.14339831E-05
  Quadrupole Moment (AU):
    Q matrix:
-   -  [-3.5527E-14, -1.9725E-07, -1.9725E-07]
-   -  [-1.9725E-07, -9.5923E-14, -1.9725E-07]
-   -  [-1.9725E-07, -1.9725E-07,  1.2790E-13]
+   -  [-1.7764E-14, -1.9725E-07, -1.9725E-07]
+   -  [-1.9725E-07,  2.8422E-14, -1.9725E-07]
+   -  [-1.9725E-07, -1.9725E-07, -1.4211E-14]
    trace                               : -3.55E-15
  Spreads of the electronic density (AU):  [  1.099812E+00,  1.099812E+00,  1.099812E+00 ]
   #-------------------------------- Warnings obtained during the run, check their relevance!
@@ -957,8 +964,8 @@
  - Projectors too rough: Consider modifying hgrid and/or the localisation radii.
   #-------------------------------------------------------------------- Timing for root process
  Timings for root process:
-   CPU time (s)                        :  10.28
-   Elapsed time (s)                    :  4.61
+   CPU time (s)                        :  7.80
+   Elapsed time (s)                    :  6.71
  BigDFT infocode                       :  0
  Average noise forces: {x:  0.00000000E+00, y:  0.00000000E+00, z:  0.00000000E+00, 
                     total:  0.00000000E+00}
@@ -966,17 +973,17 @@
   #------------------------------------------------------------------------------ Atomic Forces
  Atomic Forces (Ha/Bohr):
  -  {C: [ 0.000000000000E+00,  0.000000000000E+00,  0.000000000000E+00]} # 0001
- Energy (Hartree)                      : -5.41024655829058077E+00
+ Energy (Hartree)                      : -5.41024655829090584E+00
  Force Norm (Hartree/Bohr)             :  0.00000000000000000E+00
  Memory Consumption Report:
-   Tot. No. of Allocations             :  2718
-   Tot. No. of Deallocations           :  2718
+   Tot. No. of Allocations             :  2594
+   Tot. No. of Deallocations           :  2594
    Remaining Memory (B)                :  0
    Memory occupation:
-     Peak Value (MB)                   :  76.396
+     Peak Value (MB)                   :  68.437
      for the array                     : wz
      in the routine                    : input_wf
-     Memory Peak of process            : 87.480 MB
- Walltime since initialization         :  00:00:04.792210245
- Max No. of dictionaries used          :  4883 #( 1171 still in use)
+     Memory Peak of process            : 80.136 MB
+ Walltime since initialization         :  00:00:07.065472771
+ Max No. of dictionaries used          :  4937 #( 1172 still in use)
  Number of dictionary folders allocated:  1

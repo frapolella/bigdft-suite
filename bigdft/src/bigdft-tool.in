@@ -12,7 +12,7 @@
 # For the list of contributors, see ~/AUTHORS
 
 
-import curses
+# import curses
 from time import sleep
 import sys
 import os.path
@@ -396,6 +396,7 @@ PROMPT = "prompt"
 
 def runmenu(h, n, screen, menu, parent):
     "This function displays the appropriate menu and returns the option selected"
+    import curses
     optioncount = len(menu['options'])  # how many options in this menu
     # work out what text to display as the last menu option
     if parent is None:
@@ -476,6 +477,7 @@ def runmenu(h, n, screen, menu, parent):
 def dump_info(h, n, screen, menu, parent):
     """Dump some information in the screen and come back to previous menu when done.
     menu must contains 'title', 'subtitle' and 'DESCRIPTION'. """
+    import curses
     pos = 0
     oldpos = None
     x = None
@@ -535,6 +537,7 @@ def dump_info(h, n, screen, menu, parent):
 
 def input_info(h, n, screen, menu, parent):
     """Search a key and dump info about it."""
+    import curses
     pos = 0
     oldpos = None
     x = None
@@ -628,6 +631,7 @@ def input_info(h, n, screen, menu, parent):
 
 def processmenu(h, n, screen, menu, parent=None):
     "This function calls showmenu and then acts on the selected item"
+    import curses
     optioncount = len(menu['options'])
     exitmenu = False
     while not exitmenu:  # Loop until the user exits the menu

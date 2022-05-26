@@ -10,9 +10,9 @@
  
 !> Module which defines some important structures and methods to manipulate embedding systems
 module module_fragments
-  use module_base, only: gp,wp,bigdft_mpi,dp
+  use module_precisions
   use module_types
-  use dynamic_memory
+  use module_bigdft_arrays
   use module_atoms
   use module_input_keys, only: input_variables
   use fragment_base, only: fragmentInputParameters
@@ -51,7 +51,6 @@ module module_fragments
 
   type, public :: fragment_orbitals
      integer :: norb, nphi
-
   end type fragment_orbitals
 
   !> Defines the minimal information to identify a system building block
@@ -74,7 +73,7 @@ module module_fragments
   !public operator(*)
 
   public :: fragment_null, fragment_free, init_fragments, minimal_orbitals_data_null, fragmentInputParameters
-  public :: calculate_fragment_density, init_minimal_orbitals_data, min_orbs_to_orbs_point
+  public :: calculate_fragment_density, init_minimal_orbitals_data, min_orbs_to_orbs_point, get_fragment_isforb
 
 
 contains
@@ -84,6 +83,7 @@ contains
   !! initializes reference fragments (already nullified), if it isn't a fragment calculation sets to appropriate dummy values
   !! ignoring environment for now
   subroutine init_fragments(in,orbs,astruct,ref_frags)
+    use module_bigdft_profiling
     implicit none
     type(input_variables), intent(in) :: in
     type(orbitals_data), intent(in) :: orbs ! orbitals of full system, needed to set 'dummy' values
@@ -132,6 +132,8 @@ contains
   !> Initializes all of fragment except lzd using the fragment posinp and tmb files
   subroutine init_fragment_from_file(frag,frag_name,input,astruct) ! switch this to pure if possible
     !use module_interfaces
+    use module_bigdft_mpi
+    use module_bigdft_profiling
     implicit none
     type(system_fragment), intent(inout) :: frag
     character(len=*), intent(in) :: frag_name
@@ -274,7 +276,6 @@ contains
   !   integer, dimension(:,:), pointer :: norb_par
   !> Just initializing norb for now, come back and do the rest later
   subroutine init_minimal_orbitals_data(iproc, nproc, nspinor, input, astruct, forbs, astruct_full)
-    use module_base
     implicit none
   
     ! Calling arguments
@@ -490,6 +491,8 @@ contains
 
   subroutine calculate_fragment_density(frag,ndimrho,tmb,iorb_start,charge,atoms,rxyz,denspot)
     use locreg_operations, only: Lpsi_to_global2,workarr_sumrho,initialize_work_arrays_sumrho,deallocate_work_arrays_sumrho
+    use module_bigdft_mpi
+    use module_bigdft_profiling
     implicit none
     type(system_fragment), intent(inout) :: frag
     integer, intent(in) :: ndimrho ! add to fragment structure?
@@ -766,6 +769,7 @@ contains
 
 
   subroutine fragment_allocate(frag)
+    use module_bigdft_profiling
     implicit none
     type(system_fragment), intent(inout) :: frag
 
@@ -815,5 +819,29 @@ contains
   !  ! to complete should copy across iatype and atomnames but only using as a check to see how effective trans is
   !
   !end function transform_fragment
+
+
+  ! get the starting SF index associated with a given fragment
+  subroutine get_fragment_isforb(ref_frags,input_frag,ifrag_target,isforb,ifrag_ref)
+    use module_types
+    implicit none
+    type(fragmentInputParameters),intent(in) :: input_frag
+    type(system_fragment), dimension(input_frag%nfrag_ref), intent(in) :: ref_frags
+    integer, intent(in) :: ifrag_target
+    integer, intent(out) :: isforb, ifrag_ref
+  
+    integer :: ifrag
+  
+    isforb=0
+    do ifrag=1,input_frag%nfrag
+       ifrag_ref=input_frag%frag_index(ifrag)
+       if (ifrag==ifrag_target) exit
+       isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
+    end do
+  
+  end subroutine get_fragment_isforb
+
+
+
 
 end module module_fragments

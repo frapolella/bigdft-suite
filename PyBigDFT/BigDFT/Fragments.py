@@ -319,6 +319,24 @@ class Fragment(MutableSequence):
                 break
         return ok
 
+    def serialize(self, name, units='bohr'):
+        """
+        Transform the fragment in a list that can be employed for
+        the construction of dataframes or pandas series.
+
+        Args:
+            name (str): the name of the fragment
+            units (str): the units for the positions
+        Returns:
+            list: the serialized fragment
+        """
+        positions = []
+        for at in self:
+            atdict = {'frag': name}
+            atdict.update(at.serialize(units=units))
+            positions.append(atdict)
+        return positions
+
     @property
     def centroid(self):
         """
@@ -457,19 +475,13 @@ class Fragment(MutableSequence):
             ret_val += array(at.get_force())
         return [float(x) for x in ret_val]
 
-    @property
     def qcharge(self):
         """
         The net charge on a fragment.
         """
-        from BigDFT.Atoms import nzion
         netcharge = self.q0[0] if self.q0 is not None else 0
         for at in self:
-            if "nzion" in at:
-                zcharge = at["nzion"]
-            else:
-                zcharge = nzion(at.sym)
-            netcharge += zcharge
+            netcharge += at.nel
         return netcharge
 
     @property
@@ -478,6 +490,58 @@ class Fragment(MutableSequence):
         The number of valence electrons of the atoms of the fragment
         """
         return sum([at.nel for at in self])
+
+    def rotate_on_axis(self, angle, axis, units="radians"):
+        """
+        Rotate a fragment along a specific axis.
+
+        Args:
+          angle (float): angle to rotate along the axis.
+          axis (list): a list of floats defining the vector to rotate along.
+          units (str): either radians or degrees.
+        """
+        from math import pi, cos, sin
+        from numpy import mat, array
+        from numpy.linalg import norm
+        from copy import deepcopy
+
+        # Deal with the units.
+        if units == "degrees":
+            angle_value = angle * pi/180
+        elif units == "radians":
+            angle_value = angle
+        else:
+            raise ValueError("Units must be degrees or radians")
+
+        # Translate back to the origin.
+        centroid = self.centroid
+        self.translate(-1.0 * centroid)
+
+        # Normalize the unit vector.
+        vec = array(axis) / norm(axis)
+
+        # Build the rotation
+        c = cos(angle_value)
+        s = sin(angle_value)
+        t = 1 - c
+        x = vec[0]
+        y = vec[1]
+        z = vec[2]
+
+        rot = mat([
+                   [t*x*x + c,    t*x*y - z*s, t*x*z + y*s],
+                   [t*x*y + z*s,  t*y*y + c,   t*y*z - x*s],
+                   [t*x*z - y*s,  t*y*z + x*s, t*z*z + c]
+                  ])
+
+        # Rotate
+        rt = Rotation(rot)
+        rself = rt.dot(self)
+        for i in range(0, len(self)):
+            self[i] = deepcopy(rself[i])
+
+        # Translate back
+        self.translate(centroid)
 
     def rotate(self, x=None, y=None, z=None, units="radians"):
         """
@@ -585,17 +649,59 @@ class Fragment(MutableSequence):
                     for t2, bo in t2list.items():
                         self.conmat[lookup[t1]][lookup[t2]] = bo
 
+    def rmsd(self, reference):
+        """
+        Calculate the Reduced Mean Square displacement with a reference
+        fragment.
+        """
+        R = RotoTranslation(reference, self)
+        return R.J
+
+
+class Lattice():
+    """
+    Defines the fundamental objects to deal with periodic systems
+    """
+
+    def __init__(self, vectors):
+        self.vectors = vectors
+
+    def grid(self, origin=[0.0, 0.0, 0.0], extremes=None, radius=None):
+        """
+        Produces a set of translation vectors from a given origin
+        """
+        import numpy as np
+        transl = []
+        g = [[], [], []]  # the grid of discrete translations
+        if extremes is not None:
+            # print extremes
+            for i, d in enumerate(extremes):
+                for k in range(d[0], d[1] + 1):
+                    g[i].append(k)
+            # print g
+            for i in g[0]:
+                arri = np.array(self.vectors[0]) * i
+                for j in g[1]:
+                    arrj = np.array(self.vectors[1]) * j + arri
+                    for k in g[2]:
+                        arrk = np.array(self.vectors[2]) * k + arrj
+                        vect = np.array(origin) + arrk
+                        app = True
+                        if radius is not None:
+                            app = np.linalg.norm(arrk) < radius
+                        if app:
+                            transl.append(vect)
+        return transl
+
 
 def _example():
     """Example of using fragments"""
     from BigDFT.IO import XYZReader, XYZWriter
-    from os.path import join
-    from os import system
     from copy import deepcopy
 
     safe_print("Read in an xyz file and build from a list.")
     atom_list = []
-    with XYZReader(join("Database", "XYZs", "SiO.xyz")) as reader:
+    with XYZReader("SiO") as reader:
         for at in reader:
             atom_list.append(at)
     frag1 = Fragment(atomlist=atom_list)
@@ -604,8 +710,8 @@ def _example():
     safe_print("Centroid", frag1.centroid)
     safe_print()
 
-    safe_print("Build from an xyz file directory.")
-    reader = XYZReader(join("Database", "XYZs", "Si4.xyz"))
+    safe_print("Build from an xyz file directly.")
+    reader = XYZReader("Si4")
     frag2 = Fragment(xyzfile=reader)
     for at in frag2:
         safe_print(at.sym, at.get_position())
@@ -623,7 +729,9 @@ def _example():
     with XYZWriter("test.xyz", len(frag3), "angstroem") as writer:
         for at in frag3:
             writer.write(at)
-    system("cat test.xyz")
+    with open("test.xyz") as ifile:
+        for line in ifile:
+            safe_print(line)
     safe_print()
 
     safe_print("We can also extract using the indices")

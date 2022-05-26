@@ -13,12 +13,16 @@
   type(dictionary), pointer :: info
   logical :: c_allocation
   integer(f_kind) :: alignment
+  integer(f_kind) :: aligned_size
   integer :: padding
   ! integer(kind=8) :: ilsize
 
-  if (f_err_raise(ictrl == 0,&
-       'ERROR (f_malloc): the routine f_malloc_initialize has not been called',&
-       ERR_MALLOC_INTERNAL)) return
+  if (ictrl == 0) then
+    !f_err_raise(ictrl == 0,&
+    call f_err_throw('ERROR (f_malloc): the routine f_malloc_initialize has not been called',&
+        ERR_MALLOC_INTERNAL)
+    return
+  end if
 
   !no padding by default
   padding=ndebug !which is always zero so far

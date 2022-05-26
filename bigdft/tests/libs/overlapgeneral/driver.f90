@@ -113,8 +113,6 @@ program driver
   call sparse_matrix_init_fake(iproc, nproc, bigdft_mpi%mpi_comm, norb, nseg, nvctr, smat_A)
   call sparse_matrix_init_fake(iproc, nproc, bigdft_mpi%mpi_comm, norb, nseg, nvctr, smat_B)
 
-
-
   symmetric = check_symmetry(smat_A)
 
   !!if (iproc==0) then

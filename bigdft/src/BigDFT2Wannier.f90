@@ -11,11 +11,15 @@
 !> Program to calculate all quantities needed by Wannier90
 program BigDFT2Wannier
 
+   use module_precisions
    use BigDFT_API
    use bigdft_run
    use Poisson_Solver, except_dp => dp, except_gp => gp
    use module_interfaces
-   use yaml_output
+   use module_bigdft_output
+   use module_bigdft_arrays
+   use module_bigdft_profiling
+   use module_bigdft_mpi
    use module_input_dicts
    use module_input_keys, only: user_dict_from_files,inputs_from_dict,free_input_variables
    use communications_base, only: comms_cubic, deallocate_comms
@@ -26,7 +30,10 @@ program BigDFT2Wannier
    use io, only: writemywaves
    use locregs_init, only: lr_set
    use f_allreduce
-   use at_domain, only: domain_periodic_dims 
+   use at_domain, only: domain_periodic_dims
+   use dictionaries
+   use numerics
+   use wrapper_linalg
    implicit none
    character :: filetype*4
    !etsf
@@ -1793,7 +1800,7 @@ END SUBROUTINE radialpart
 ! the spherical harmonic given in argument
 subroutine write_functions(w_sph, w_ang, w_rad, fn1, fn2, fn3, np, Glr, &
       &   hxh, hyh, hzh, atoms, rxyz, sph_har, func_r, ylm)
-  use module_defs, only: gp
+  use module_precisions
   use module_types
   use locregs
   use at_domain, only: domain_periodic_dims
@@ -2160,6 +2167,8 @@ subroutine write_unk_bin(Glr,orbs,orbsv,orbsb,input,atoms,rxyz,n_occ,n_virt,virt
    use module_interfaces, only: readmywaves
    use locregs
    use at_domain, only: domain_periodic_dims 
+   use module_precisions
+   use module_bigdft_arrays
    implicit none
    ! I/O variables
    type(locreg_descriptors), intent(in) :: Glr
@@ -2286,7 +2295,7 @@ subroutine write_unk_bin(Glr,orbs,orbsv,orbsb,input,atoms,rxyz,n_occ,n_virt,virt
 END SUBROUTINE write_unk_bin
 
 subroutine split_vectors_for_parallel(iproc,nproc,nvctr,orbs)
-   use module_base
+  use module_bigdft_arrays
    use module_types
    implicit none
    integer, intent(in) :: iproc,nproc
@@ -2341,7 +2350,6 @@ END SUBROUTINE split_vectors_for_parallel
 !> Routine which associates to any of the processor a given number of objects
 !! depending of the number of processors and k-points
 subroutine parallel_repartition_with_kpoints(nproc,nkpts,nobj,nobj_par)
-  use module_base
   implicit none
   integer, intent(in) :: nkpts,nobj,nproc
   integer, dimension(0:nproc-1), intent(out) :: nobj_par

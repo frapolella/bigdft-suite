@@ -748,7 +748,7 @@ void FC_FUNC(createprojectorsarrays, CREATEPROJECTORSARRAYS)(const f90_locreg_de
 /* deallocate_double_1d src/bindings/bindingsf.f90:170 */
 /* Fortran header:
 subroutine deallocate_double_1D(array)
-use dynamic_memory, only: f_free_ptr
+use module_bigdft_arrays, only: f_free_ptr
 implicit none
 
 double precision, dimension(:), pointer :: array

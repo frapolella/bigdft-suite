@@ -10,7 +10,6 @@
 
 !> Module to handle diagonalization scheme
 module lanczos_base
-   use module_base
    implicit none
    private
 
@@ -38,6 +37,7 @@ module lanczos_base
    contains
 
    subroutine LB_allocate_for_chebychev( )
+     use module_bigdft_arrays
      !if(LB_norbp.gt.0) then
          LB_alpha_cheb = f_malloc_ptr((/ 1.to.max(LB_norbp,1), 0.to. 3*LB_nsteps /),id='LB_alpha_cheb')
      ! else
@@ -48,6 +48,7 @@ module lanczos_base
 
 
    subroutine LB_allocate_for_lanczos( )
+      use module_bigdft_arrays
       !if(associated(LB_alpha )) then
       !   call  LB_de_allocate_for_lanczos( )
       !endif
@@ -66,6 +67,7 @@ module lanczos_base
 
 
    subroutine LB_de_allocate_for_lanczos( )
+      use module_bigdft_arrays
 
       call f_free_ptr(LB_alpha)
       call f_free_ptr(LB_beta)
@@ -78,6 +80,7 @@ module lanczos_base
    END SUBROUTINE LB_de_allocate_for_lanczos
 
    subroutine LB_de_allocate_for_cheb( )
+      use module_bigdft_arrays
 
       call f_free_ptr(LB_alpha_cheb)
 
@@ -318,6 +321,7 @@ module lanczos_base
 
 
    subroutine ricipolla(k,m, EP_normalizza ,EP_copy, EP_mat_mult )
+      use module_bigdft_arrays
       implicit none
       integer, intent(in):: k,m
       interface
@@ -631,6 +635,9 @@ module lanczos_base
 
    subroutine CalcolaSpettroChebychev( cheb_shift, fact_cheb,   Nu, xabs_res_prefix, norbp , wgts)
       use module_types
+      use module_precisions
+      use module_bigdft_mpi
+      use module_bigdft_arrays
       real(gp) cheb_shift, fact_cheb
       integer Nu, norbp
       character(len=*) :: xabs_res_prefix
@@ -779,8 +786,9 @@ module lanczos_base
          &   EP_Moltiplica, EP_GramSchmidt ,EP_set_all_random, EP_copy,  EP_mat_mult,&
          &   EP_scalare_multik,EP_add_from_vect_with_fact , EP_multbyfact, EP_ApplySinv, EP_ApplyS, dopaw, &
          &   S_do_cg ,Sinv_do_cg , xabs_res_prefix, nkpts, norb_par, wgts)
-      use module_base
+      use module_precisions
       use module_types
+      use module_bigdft_mpi
       implicit none
       integer, intent(in) :: m
       real(gp) :: cheb_shift, fact_cheb
@@ -814,7 +822,7 @@ module lanczos_base
          END FUNCTION
 
          subroutine EP_scalare_multik(i,j, scalari)
-            use module_defs, only: wp
+            use module_precisions
             integer, intent(in) :: i,j
             real(wp) :: scalari(*)
          END SUBROUTINE EP_scalare_multik
@@ -837,7 +845,7 @@ module lanczos_base
          END SUBROUTINE
 
          subroutine EP_multbyfact(j, fact)
-            use module_defs, only: gp
+            use module_precisions
             implicit none
             integer, intent(in) :: j
             real(gp) :: fact
@@ -1012,7 +1020,7 @@ module lanczos_base
          &   EP_scalare,EP_add_from_vect_with_fact    , EP_multbyfact ,EP_precondition , Ene, gamma, tol, useold )
 
 
-      use module_base
+      use module_precisions
       implicit none
       real(gp) :: LB_cg
       real(gp) :: ene, gamma, tol
@@ -1027,7 +1035,7 @@ module lanczos_base
          integer , intent(in)  :: i
       END SUBROUTINE
       subroutine EP_Moltiplica4spectra(i,j, ene, gamma)
-         use module_defs, only: gp
+         use module_precisions
          integer , intent(in)  :: i,j
          real(gp) :: ene, gamma
       END SUBROUTINE
@@ -1044,7 +1052,7 @@ module lanczos_base
          integer , intent(in)  :: i,j
       END SUBROUTINE
       subroutine EP_multbyfact(j, fact)
-         use module_defs, only: gp
+         use module_precisions
          implicit none
          integer, intent(in) :: j
          real(gp) :: fact
@@ -1052,7 +1060,7 @@ module lanczos_base
       END SUBROUTINE EP_multbyfact
       subroutine EP_precondition(p,i, ene, gamma)
          !Arguments
-         use module_defs, only: gp
+         use module_precisions
          implicit none
          integer, intent(in) :: p,i
          real(gp) ene, gamma
@@ -1142,7 +1150,7 @@ subroutine  LB_generic_cg(    get_EP_dim,  EP_normalizza,&
       &   EP_scalare,EP_add_from_vect_with_fact    , EP_multbyfact,  tol, x,b )
 
 
-   use module_base
+   use module_precisions
    implicit none
    real(gp) tol
 
@@ -1155,7 +1163,7 @@ subroutine  LB_generic_cg(    get_EP_dim,  EP_normalizza,&
          integer , intent(in):: i
       END SUBROUTINE
       subroutine EP_gen_Moltiplica(i,j)
-         use module_defs, only: gp
+         use module_precisions
          integer, intent(in) :: i,j
          real(gp) :: ene, gamma
       END SUBROUTINE EP_gen_Moltiplica
@@ -1171,7 +1179,7 @@ subroutine  LB_generic_cg(    get_EP_dim,  EP_normalizza,&
          integer , intent(in) :: i,j
       END SUBROUTINE
       subroutine EP_multbyfact(j, fact)
-         use module_defs, only: gp
+         use module_precisions
          implicit none
          integer, intent(in) :: j
          real(gp) :: fact

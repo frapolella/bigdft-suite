@@ -27,7 +27,7 @@ program wvl
   use rhopotential, only: full_local_potential
   use module_razero
   use locregs_init, only: lr_set
-  use at_domain
+  use at_domain, domain_renamed => domain !, only: domain, domain_new
   use numerics, only: onehalf,pi
   implicit none
 
@@ -58,7 +58,7 @@ program wvl
   real(dp), dimension(:,:,:), allocatable :: phnons
   type(coulomb_operator) :: pkernel
   type(dictionary), pointer :: user_inputs,options,dict
-  type(domain) :: dom
+  type(domain_renamed) :: dom
   !temporary variables
   !integer, dimension(4) :: mpi_info
 
@@ -120,7 +120,7 @@ program wvl
   !grid spacings and box of the density
   call dpbox_set(dpcom,Lzd%Glr%mesh,xc,iproc,nproc,MPI_COMM_WORLD,&
        !inputs%PSolver_groupsize, &
-       & inputs%SIC%approach, & !atoms%astruct%geocode, 
+       & inputs%SIC%approach, & !atoms%astruct%geocode,
        & inputs%nspin)!,inputs%matacc%PSolver_igpu)
 
   ! Read wavefunctions from disk and store them in psi.

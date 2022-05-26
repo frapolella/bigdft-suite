@@ -8,7 +8,7 @@ module get_kernel
   public :: renormalize_kernel
   public :: reorthonormalize_coeff
   public :: calculate_gap_FOE
-  public :: coeff_weight_analysis
+  !!public :: coeff_weight_analysis
   public :: order_coeffs_by_energy
 
   contains
@@ -17,16 +17,17 @@ module get_kernel
     subroutine get_coeff(iproc,nproc,scf_mode,orbs,at,rxyz,denspot,GPU,infoCoeff,&
         energs,nlpsp,SIC,tmb,fnrm,calculate_overlap_matrix,invert_overlap_matrix,&
         calculate_pspandkin,communicate_phi_for_lsumrho,&
-        calculate_ham,extra_states,itout,it_scc,it_cdft,order_taylor,max_inversion_error,&
+        calculate_ham,extra_states,itout,it_scc,order_taylor,max_inversion_error,&
         calculate_KS_residue,calculate_gap,energs_work,remove_coupling_terms,factor,tel,occopt,&
         full_coeffs, store_overlap_matrices, &
         convcrit_dmin,nitdmin,curvefit_dmin,ldiis_coeff,reorder,cdft,updatekernel,hphi_pspandkin,eproj,ekin)
-      use module_base
+      use module_precisions
       use module_types
       use module_interfaces, only: LocalHamiltonianApplication, SynchronizeHamiltonianApplication
       use Poisson_Solver, except_dp => dp, except_gp => gp
       use diis_sd_optimization
       use yaml_output
+      use module_bigdft_mpi
       use communications_base, only: TRANSPOSE_FULL
       use communications, only: transpose_localized, start_onesided_communication, communicate_basis_for_density_collective
       use constrained_dft
@@ -50,10 +51,13 @@ module get_kernel
       use locreg_operations, only: confpot_data
       use foe_base, only: foe_data_get_real
       use coeffs, only: get_coeffs_diagonalization, calculate_kernel_and_energy
+      use module_bigdft_arrays
+      use module_bigdft_errors
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
-      integer,intent(in) :: iproc, nproc, scf_mode, itout, it_scc, it_cdft, occopt
+      integer,intent(in) :: iproc, nproc, scf_mode, itout, it_scc, occopt
       integer,intent(inout) :: order_taylor
       real(kind=8),intent(in) :: max_inversion_error
       type(orbitals_data),intent(inout) :: orbs
@@ -312,8 +316,10 @@ module get_kernel
       ! CDFT: add V*w_ab to Hamiltonian here - assuming ham and weight matrix have the same sparsity...
       if (present(cdft)) then
          call timing(iproc,'constraineddft','ON')
-          call daxpy(tmb%linmat%smat(2)%nvctr*tmb%linmat%smat(2)%nspin,cdft%lag_mult,&
-              cdft%weight_matrix_%matrix_compr,1,tmb%linmat%ham_%matrix_compr,1)
+         do i=1,cdft%num_constraints
+            call daxpy(tmb%linmat%smat(2)%nvctr*tmb%linmat%smat(2)%nspin,cdft%constraints(i)%lag_mult,&
+                       cdft%constraints(i)%weight_matrix_%matrix_compr,1,tmb%linmat%ham_%matrix_compr,1)
+         end do
          call timing(iproc,'constraineddft','OF')
       end if
 
@@ -357,10 +363,10 @@ module get_kernel
               tmb%linmat%ham_%matrix_compr, tmb%linmat%ham_%matrix)
          if (extra_states>0) then
             call optimize_coeffs(iproc, nproc, orbs, tmb, ldiis_coeff, fnrm, convcrit_dmin, nitdmin, energs%ebs, &
-                 curvefit_dmin, factor, itout, it_scc, it_cdft, order_taylor, max_inversion_error, reorder, extra_states)
+                 curvefit_dmin, factor, itout, it_scc, order_taylor, max_inversion_error, reorder, extra_states)
          else
             call optimize_coeffs(iproc, nproc, orbs, tmb, ldiis_coeff, fnrm, convcrit_dmin, nitdmin, energs%ebs, &
-                 curvefit_dmin, factor, itout, it_scc, it_cdft, order_taylor, max_inversion_error, reorder)
+                 curvefit_dmin, factor, itout, it_scc, order_taylor, max_inversion_error, reorder)
          end if
          call f_free_ptr(tmb%linmat%ovrlp_%matrix)
          call f_free_ptr(tmb%linmat%ham_%matrix)
@@ -372,7 +378,10 @@ module get_kernel
          tmparr = sparsematrix_malloc(tmb%linmat%smat(2),iaction=SPARSE_FULL,id='tmparr')
          call gather_matrix_from_taskgroups(iproc, nproc, bigdft_mpi%mpi_comm, &
               tmb%linmat%smat(2), tmb%linmat%ham_%matrix_compr, tmparr)
-         call daxpy(tmb%linmat%smat(2)%nvctr*tmb%linmat%smat(2)%nspin,-cdft%lag_mult,cdft%weight_matrix_%matrix_compr,1,tmparr,1)
+         do i=1,cdft%num_constraints
+            call daxpy(tmb%linmat%smat(2)%nvctr*tmb%linmat%smat(2)%nspin,-cdft%constraints(i)%lag_mult,&
+                 cdft%constraints(i)%weight_matrix_%matrix_compr,1,tmparr,1)
+         end do
          call extract_taskgroup(tmb%linmat%smat(2), tmparr, tmb%linmat%ham_%matrix_compr)
          call f_free(tmparr)
          call timing(iproc,'constraineddft','OF')
@@ -448,8 +457,10 @@ module get_kernel
           ! CDFT: add V*w_ab to Hamiltonian here - assuming ham and weight matrix have the same sparsity...
           if (present(cdft)) then
              call timing(iproc,'constraineddft','ON')
-             call daxpy(tmb%linmat%smat(2)%nvctr*tmb%linmat%smat(2)%nspin,cdft%lag_mult,cdft%weight_matrix_%matrix_compr,1,&
-                  tmb%linmat%ham_%matrix_compr,1)
+             do i=1,cdft%num_constraints
+                call daxpy(tmb%linmat%smat(2)%nvctr*tmb%linmat%smat(2)%nspin,cdft%constraints(i)%lag_mult,&
+                     cdft%constraints(i)%weight_matrix_%matrix_compr,1,tmb%linmat%ham_%matrix_compr,1)
+             end do
              call timing(iproc,'constraineddft','OF')
           end if
 
@@ -524,8 +535,10 @@ module get_kernel
              tmparr = sparsematrix_malloc(tmb%linmat%smat(2),iaction=SPARSE_FULL,id='tmparr')
              call gather_matrix_from_taskgroups(iproc, nproc, bigdft_mpi%mpi_comm, &
                   tmb%linmat%smat(2), tmb%linmat%ham_%matrix_compr, tmparr)
-             call daxpy(tmb%linmat%smat(2)%nvctr*tmb%linmat%smat(2)%nspin,-cdft%lag_mult,&
-                  cdft%weight_matrix_%matrix_compr,1,tmparr,1)
+             do i=1,cdft%num_constraints
+                call daxpy(tmb%linmat%smat(2)%nvctr*tmb%linmat%smat(2)%nspin,-cdft%constraints(i)%lag_mult,&
+                     cdft%constraints(i)%weight_matrix_%matrix_compr,1,tmparr,1)
+             end do
              call extract_taskgroup(tmb%linmat%smat(2), tmparr, tmb%linmat%ham_%matrix_compr)
              call f_free(tmparr)
              call timing(iproc,'constraineddft','OF')
@@ -593,9 +606,11 @@ module get_kernel
 
 
     subroutine reconstruct_kernel(iproc, nproc, inversion_method, blocksize_dsyev, blocksize_pdgemm, &
-               orbs, tmb, overlap_calculated)
-      use module_base
+         orbs, tmb, overlap_calculated)
       use module_types
+      use module_bigdft_profiling
+      use module_bigdft_arrays
+      use module_bigdft_mpi
       use communications_base, only: TRANSPOSE_FULL
       use communications, only: transpose_localized
       use sparsematrix_base, only: sparsematrix_malloc_ptr, DENSE_FULL, assignment(=)
@@ -675,13 +690,15 @@ module get_kernel
     !> Passing sparse ovrlp, but for now assuming ovrlp%matrix will be allocated and filled if using dense
     subroutine reorthonormalize_coeff(iproc, nproc, norb, blocksize_dsyev, blocksize_pdgemm, inversion_method, basis_orbs, &
                basis_overlap, KS_overlap, basis_overlap_mat, coeff, orbs)
-      use module_base
+      use module_bigdft_profiling
+      use module_bigdft_mpi
       use module_types
       use sparsematrix_base, only: sparse_matrix, matrices, matrices_null, &
            deallocate_matrices
       use yaml_output, only: yaml_newline, yaml_map, yaml_warning
       use matrix_operations, only: overlapPowerGeneral, overlap_minus_one_half_serial, deviation_from_unity_parallel
       use orthonormalization, only: gramschmidt_coeff_trans
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments
@@ -1139,7 +1156,6 @@ module get_kernel
 
     subroutine renormalize_kernel(iproc, nproc, order_taylor, max_inversion_error, tmb, ovrlp,&
            store_overlap_matrices)
-      use module_base
       use module_types
       use sparsematrix_base, only: sparsematrix_malloc_ptr, sparsematrix_malloc, assignment(=), &
                                    SPARSE_FULL, DENSE_FULL, DENSE_MATMUL, SPARSEMM_SEQ, &
@@ -1148,6 +1164,9 @@ module get_kernel
       use sparsematrix, only: uncompress_matrix
       use matrix_operations, only: overlapPowerGeneral, check_taylor_order
       use foe_common, only: retransform_ext
+      use module_bigdft_profiling
+      use module_bigdft_mpi
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments
@@ -1254,7 +1273,6 @@ module get_kernel
 
 
     subroutine calculate_gap_FOE(iproc, nproc, input, orbs_KS, tmb)
-      use module_base
       use module_types
       use foe_base, only: foe_data, foe_data_null, foe_data_get_real, foe_data_set_real, &
                           foe_data_deallocate, copy_foe_data
@@ -1264,6 +1282,10 @@ module get_kernel
                                    SPARSE_TASKGROUP, assignment(=)
       use yaml_output
       use public_enums
+      use module_bigdft_arrays
+      use numerics
+      use module_bigdft_mpi
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -1520,8 +1542,10 @@ module get_kernel
 
 
     subroutine get_KS_residue(iproc, nproc, tmb, KSorbs, hpsit_c, hpsit_f, KSres)
-      use module_base
+      use module_bigdft_arrays
       use module_types
+      use module_bigdft_mpi
+      use module_bigdft_profiling
       use sparsematrix_base, only: sparse_matrix, sparse_matrix_null, deallocate_sparse_matrix, &
                                    matrices_null, allocate_matrices, deallocate_matrices, &
                                    sparsematrix_malloc_ptr, DENSE_FULL, assignment(=)
@@ -1714,18 +1738,21 @@ module get_kernel
     !!  of orthonormality constraints. This should speedup the convergence by
     !!  reducing the effective number of degrees of freedom.
     subroutine optimize_coeffs(iproc, nproc, orbs, tmb, ldiis_coeff, fnrm, fnrm_crit, itmax, energy, sd_fit_curve, &
-        factor, itout, it_scc, it_cdft, order_taylor, max_inversion_error, reorder, num_extra)
-      use module_base
+        factor, itout, it_scc, order_taylor, max_inversion_error, reorder, num_extra)
+      use module_precisions
       use module_types
+      use module_bigdft_arrays
       !use module_interfaces, fake_name => optimize_coeffs
       use diis_sd_optimization
-      use yaml_output
+      use module_bigdft_output
+      use module_bigdft_mpi
       use sparsematrix, only: gather_matrix_from_taskgroups_inplace, extract_taskgroup_inplace
       use coeffs, only: calculate_kernel_and_energy
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
-      integer,intent(in):: iproc, nproc, itmax, itout, it_scc, it_cdft
+      integer,intent(in):: iproc, nproc, itmax, itout, it_scc
       integer,intent(inout) :: order_taylor
       real(kind=8),intent(in) :: max_inversion_error
       type(orbitals_data),intent(inout):: orbs
@@ -1795,7 +1822,6 @@ module get_kernel
           call yaml_newline()
           call yaml_sequence_open('expansion coefficients optimization',label=&
                'it_coeff'//trim(adjustl(yaml_toa(itout,fmt='(i3.3)')))//'_'//&
-               trim(adjustl(yaml_toa(it_cdft,fmt='(i3.3)')))//&
                '_'//trim(adjustl(yaml_toa(it_scc,fmt='(i3.3)'))))
       end if
 
@@ -2067,7 +2093,6 @@ module get_kernel
       !!if (iproc==0) then
       !!    call yaml_newline()
       !!    call yaml_sequence(label='final_coeff'//trim(adjustl(yaml_toa(itout,fmt='(i3.3)')))//'_'//&
-      !!         trim(adjustl(yaml_toa(it_cdft,fmt='(i3.3)')))//'_'//&
       !!         trim(adjustl(yaml_toa(it_scc,fmt='(i3.3)'))),advance='no')
       !!    call yaml_mapping_open(flow=.true.)
       !!    call yaml_comment('iter:'//yaml_toa(itlast,fmt='(i6)'),hfill='-')
@@ -2100,171 +2125,171 @@ module get_kernel
 
     end subroutine optimize_coeffs
 
+    !!! LR: commenting as already possibly broken, not compatible with new CDFT API, and probably makes more sense to do at the level of python anyway
+    !!!> subset of reordering coeffs - need to arrange this routines better but taking the lazy route for now
+    !!!! (also assuming we have no extra - or rather number of extra bands come from input.mix not input.lin)
+    !!subroutine coeff_weight_analysis(iproc, nproc, input, ksorbs, tmb, ref_frags, cdft_orb, cdft)
+    !!  use module_base
+    !!  use module_types
+    !!  use module_fragments
+    !!  use constrained_dft
+    !!  use yaml_output
+    !!  use sparsematrix_base, only: sparse_matrix, matrices, sparse_matrix_null, deallocate_sparse_matrix, &
+    !!                               sparsematrix_malloc_ptr, DENSE_FULL, SPARSE_FULL, assignment(=), &
+    !!                               matrices_null, allocate_matrices, deallocate_matrices,copy_sparse_matrix
+    !!  use sparsematrix, only: uncompress_matrix, uncompress_matrix2
+    !!  use matrix_operations, only: overlapPowerGeneral
+    !!  implicit none
 
-    !> subset of reordering coeffs - need to arrange this routines better but taking the lazy route for now
-    !! (also assuming we have no extra - or rather number of extra bands come from input.mix not input.lin)
-    subroutine coeff_weight_analysis(iproc, nproc, input, ksorbs, tmb, ref_frags, cdft_orb, cdft)
-      use module_base
-      use module_types
-      use module_fragments
-      use constrained_dft
-      use yaml_output
-      use sparsematrix_base, only: sparse_matrix, matrices, sparse_matrix_null, deallocate_sparse_matrix, &
-                                   sparsematrix_malloc_ptr, DENSE_FULL, SPARSE_FULL, assignment(=), &
-                                   matrices_null, allocate_matrices, deallocate_matrices,copy_sparse_matrix
-      use sparsematrix, only: uncompress_matrix, uncompress_matrix2
-      use matrix_operations, only: overlapPowerGeneral
-      implicit none
+    !!  ! Calling arguments
+    !!  integer, intent(in) :: iproc, nproc
+    !!  type(orbitals_data), intent(in) :: ksorbs
+    !!  type(dft_wavefunction), intent(inout) :: tmb
+    !!  type(input_variables),intent(in) :: input
+    !!  type(system_fragment), dimension(input%frag%nfrag_ref), intent(in) :: ref_frags
+    !!  integer, dimension(2), intent(in) :: cdft_orb
+    !!  type(cdft_data), intent(inout) :: cdft
 
-      ! Calling arguments
-      integer, intent(in) :: iproc, nproc
-      type(orbitals_data), intent(in) :: ksorbs
-      type(dft_wavefunction), intent(inout) :: tmb
-      type(input_variables),intent(in) :: input
-      type(system_fragment), dimension(input%frag%nfrag_ref), intent(in) :: ref_frags
-      integer, dimension(2), intent(in) :: cdft_orb
-      type(cdft_data), intent(inout) :: cdft
+    !!  integer :: iorb, istat, iall, ifrag, ispin, iiorb, iorbs, nfrag_charged
+    !!  integer, dimension(2) :: ifrag_charged
+    !!  integer, dimension(1) :: power
+    !!  !real(kind=8), dimension(:,:,:), allocatable :: weight_coeff
+    !!  real(kind=8), dimension(:,:,:), allocatable :: weight_coeff_diag
+    !!  real(kind=8), dimension(:,:), pointer :: ovrlp_half
+    !!  real(kind=8), dimension(:), allocatable :: weight_sum
+    !!  real(kind=8) :: max_error, mean_error, occsum, occup
+    !!  type(sparse_matrix) :: weight_matrix
+    !!  type(matrices) :: weight_matrix_
+    !!  type(matrices),dimension(1) :: inv_ovrlp
+    !!  character(len=16) :: msg
+    !!  character(len=256) :: subname='coeff_weight_analysis'
 
-      integer :: iorb, istat, iall, ifrag, ispin, iiorb, iorbs, nfrag_charged
-      integer, dimension(2) :: ifrag_charged
-      integer, dimension(1) :: power
-      !real(kind=8), dimension(:,:,:), allocatable :: weight_coeff
-      real(kind=8), dimension(:,:,:), allocatable :: weight_coeff_diag
-      real(kind=8), dimension(:,:), pointer :: ovrlp_half
-      real(kind=8), dimension(:), allocatable :: weight_sum
-      real(kind=8) :: max_error, mean_error, occsum, occup
-      type(sparse_matrix) :: weight_matrix
-      type(matrices) :: weight_matrix_
-      type(matrices),dimension(1) :: inv_ovrlp
-      character(len=16) :: msg
-      character(len=256) :: subname='coeff_weight_analysis'
+    !!  call timing(iproc,'weightanalysis','ON')
 
-      call timing(iproc,'weightanalysis','ON')
+    !!  call f_routine('coeff_weight_analysis')
 
-      call f_routine('coeff_weight_analysis')
+    !!  !call nullify_sparse_matrix(weight_matrix)
+    !!  weight_matrix=sparse_matrix_null()
+    !!  weight_matrix_=matrices_null()
+    !!  !call sparse_copy_pattern(tmb%linmat%smat(2), weight_matrix, iproc, subname)
+    !!  call copy_sparse_matrix(tmb%linmat%smat(2), weight_matrix)
+    !!  !weight_matrix_%matrix_compr=f_malloc_ptr(weight_matrix%nvctr,id='weight_matrix%matrix_compr')
+    !!  weight_matrix_%matrix_compr=sparsematrix_malloc_ptr(weight_matrix,iaction=SPARSE_FULL,id='weight_matrix%matrix_compr')
 
-      !call nullify_sparse_matrix(weight_matrix)
-      weight_matrix=sparse_matrix_null()
-      weight_matrix_=matrices_null()
-      !call sparse_copy_pattern(tmb%linmat%smat(2), weight_matrix, iproc, subname)
-      call copy_sparse_matrix(tmb%linmat%smat(2), weight_matrix)
-      !weight_matrix_%matrix_compr=f_malloc_ptr(weight_matrix%nvctr,id='weight_matrix%matrix_compr')
-      weight_matrix_%matrix_compr=sparsematrix_malloc_ptr(weight_matrix,iaction=SPARSE_FULL,id='weight_matrix%matrix_compr')
+    !!  inv_ovrlp(1) = matrices_null()
+    !!  call allocate_matrices(tmb%linmat%smat(3), allocate_full=.true., matname='inv_ovrlp', mat=inv_ovrlp(1))
 
-      inv_ovrlp(1) = matrices_null()
-      call allocate_matrices(tmb%linmat%smat(3), allocate_full=.true., matname='inv_ovrlp', mat=inv_ovrlp(1))
+    !!  !weight_coeff=f_malloc((/ksorbs%norb,ksorbs%norb,input%frag%nfrag/), id='weight_coeff')
+    !!  !*weight_coeff_diag=f_malloc((/ksorbs%norb,input%frag%nfrag/), id='weight_coeff')
+    !!  weight_coeff_diag=f_malloc((/tmb%orbs%norbu,input%nspin,input%frag%nfrag/), id='weight_coeff')
+    !!  !ovrlp_half=f_malloc_ptr((/tmb%orbs%norb,tmb%orbs%norb/), id='ovrlp_half')
+    !!  tmb%linmat%ovrlp_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(1), DENSE_FULL, id='tmb%linmat%ovrlp_%matrix')
+    !!  call uncompress_matrix2(bigdft_mpi%iproc, bigdft_mpi%nproc, bigdft_mpi%mpi_comm, &
+    !!       tmb%linmat%smat(1), tmb%linmat%ovrlp_%matrix_compr, tmb%linmat%ovrlp_%matrix)
+    !!  power(1)=2
+    !!  call overlapPowerGeneral(bigdft_mpi%iproc, bigdft_mpi%nproc, bigdft_mpi%mpi_comm, &
+    !!       input%lin%order_taylor, 1, power, &
+    !!       tmb%orthpar%blocksize_pdsyev, imode=2, &
+    !!       ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
+    !!       ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=inv_ovrlp, check_accur=.true., &
+    !!       max_error=max_error, mean_error=mean_error)
+    !!  call f_free_ptr(tmb%linmat%ovrlp_%matrix)
 
-      !weight_coeff=f_malloc((/ksorbs%norb,ksorbs%norb,input%frag%nfrag/), id='weight_coeff')
-      !*weight_coeff_diag=f_malloc((/ksorbs%norb,input%frag%nfrag/), id='weight_coeff')
-      weight_coeff_diag=f_malloc((/tmb%orbs%norbu,input%nspin,input%frag%nfrag/), id='weight_coeff')
-      !ovrlp_half=f_malloc_ptr((/tmb%orbs%norb,tmb%orbs%norb/), id='ovrlp_half')
-      tmb%linmat%ovrlp_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(1), DENSE_FULL, id='tmb%linmat%ovrlp_%matrix')
-      call uncompress_matrix2(bigdft_mpi%iproc, bigdft_mpi%nproc, bigdft_mpi%mpi_comm, &
-           tmb%linmat%smat(1), tmb%linmat%ovrlp_%matrix_compr, tmb%linmat%ovrlp_%matrix)
-      power(1)=2
-      call overlapPowerGeneral(bigdft_mpi%iproc, bigdft_mpi%nproc, bigdft_mpi%mpi_comm, &
-           input%lin%order_taylor, 1, power, &
-           tmb%orthpar%blocksize_pdsyev, imode=2, &
-           ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
-           ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=inv_ovrlp, check_accur=.true., &
-           max_error=max_error, mean_error=mean_error)
-      call f_free_ptr(tmb%linmat%ovrlp_%matrix)
+    !!  do ifrag=1,input%frag%nfrag
+    !!     ifrag_charged(1) = ifrag
+    !!     if (input%nspin==1) then
+    !!        nfrag_charged = 1
+    !!     else
+    !!        nfrag_charged = 2
+    !!        ifrag_charged(2) = ifrag
+    !!     end if
+    !!     ! should call with the correct cdft_type and spin etc, but for now this routine is broken anyway...
+    !!     call calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_charged,ifrag_charged,tmb,input%frag,ref_frags,&
+    !!          .false.,.true.,input%lin%order_taylor,cdft_orb,1,1,0.0d0,.true.,cdft%psit_c,cdft%psit_f,.false.)
+    !!     weight_matrix_%matrix = sparsematrix_malloc_ptr(weight_matrix,iaction=DENSE_FULL,id='weight_matrix%matrix')
+    !!     call uncompress_matrix(iproc,nproc,weight_matrix,weight_matrix_%matrix_compr,weight_matrix_%matrix)
+    !!     !call calculate_coeffMatcoeff(nproc,weight_matrix%matrix,tmb%orbs,ksorbs,tmb%coeff,weight_coeff(1,1,ifrag))
+    !!     !*call calculate_coeffMatcoeff_diag(weight_matrix_%matrix,tmb%orbs,ksorbs,tmb%coeff,weight_coeff_diag(1,ifrag))
+    !!     ! problem with the assumption that it should be a charge difference constraint - multiply by -1 as a temporary fix
+    !!     if (input%nspin==2) weight_matrix_%matrix(:,:,2) = -1.0d0 * weight_matrix_%matrix(:,:,2)
+    !!     call calculate_coeffMatcoeff_diag(weight_matrix_%matrix,tmb%orbs,tmb%orbs,tmb%coeff,weight_coeff_diag(1,1,ifrag))
+    !!     call f_free_ptr(weight_matrix_%matrix)
+    !!  end do
+    !!  !call f_free_ptr(ovrlp_half)
 
-      do ifrag=1,input%frag%nfrag
-         ifrag_charged(1) = ifrag
-         if (input%nspin==1) then
-            nfrag_charged = 1
-         else
-            nfrag_charged = 2
-            ifrag_charged(2) = ifrag
-         end if
-         ! should call with the correct cdft_type and spin etc, but for now this routine is broken anyway...
-         call calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,nfrag_charged,ifrag_charged,tmb,input%frag,ref_frags,&
-              .false.,.true.,input%lin%order_taylor,cdft_orb,1,1,0.0d0,.true.,cdft%psit_c,cdft%psit_f,.false.)
-         weight_matrix_%matrix = sparsematrix_malloc_ptr(weight_matrix,iaction=DENSE_FULL,id='weight_matrix%matrix')
-         call uncompress_matrix(iproc,nproc,weight_matrix,weight_matrix_%matrix_compr,weight_matrix_%matrix)
-         !call calculate_coeffMatcoeff(nproc,weight_matrix%matrix,tmb%orbs,ksorbs,tmb%coeff,weight_coeff(1,1,ifrag))
-         !*call calculate_coeffMatcoeff_diag(weight_matrix_%matrix,tmb%orbs,ksorbs,tmb%coeff,weight_coeff_diag(1,ifrag))
-         ! problem with the assumption that it should be a charge difference constraint - multiply by -1 as a temporary fix
-         if (input%nspin==2) weight_matrix_%matrix(:,:,2) = -1.0d0 * weight_matrix_%matrix(:,:,2)
-         call calculate_coeffMatcoeff_diag(weight_matrix_%matrix,tmb%orbs,tmb%orbs,tmb%coeff,weight_coeff_diag(1,1,ifrag))
-         call f_free_ptr(weight_matrix_%matrix)
-      end do
-      !call f_free_ptr(ovrlp_half)
+    !!  if (iproc==0) call yaml_sequence_open('Weight analysis',flow=.true.)
+    !!  if (iproc==0) call yaml_newline()
+    !!  if (iproc==0) call yaml_comment ('coeff, occ, eval, frac for each frag')
+    !!  ! only care about diagonal elements
+    !!  weight_sum=f_malloc(input%frag%nfrag,id='weight_sum')
+    !!  do ispin=1,input%nspin
+    !!     weight_sum=0.0d0
+    !!     call yaml_newline()
+    !!     if (input%nspin==2) then
+    !!       if (ispin==1) then
+    !!          call f_strcpy(src='Spin up',dest=msg)
+    !!          occsum=sum(KSorbs%occup(1:ksorbs%norbu))
+    !!       else if (ispin==2) then
+    !!          call f_strcpy(src='Spin down',dest=msg)
+    !!          occsum=sum(KSorbs%occup(ksorbs%norbu+1:ksorbs%norb))
+    !!       end if
+    !!     else
+    !!       call f_strcpy(src='No spin',dest=msg)
+    !!       occsum=sum(KSorbs%occup(1:ksorbs%norb))
+    !!     end if
+    !!     if (iproc==0) call yaml_sequence_open(trim(msg),flow=.true.)
+    !!     do iorb=1,tmb%orbs%norbu
+    !!        iorbs = iorb + (ispin - 1) * tmb%orbs%norbu
+    !!        if (iorb <= KSorbs%norbu) then
+    !!           occup = KSorbs%occup(iorb + (ispin - 1) * KSorbs%norbu)
+    !!        else
+    !!           occup = 0.0d0
+    !!           cycle !do not print evals and frac for the cases where the occupation is zero
+    !!        end if
+    !!        if (iproc==0) then
+    !!            call yaml_mapping_open(flow=.true.)
+    !!            call yaml_map('iorb',iorb,fmt='(i4)')
+    !!            call yaml_map('occ',occup,fmt='(f6.4)')
+    !!            call yaml_map('eval',tmb%orbs%eval(iorbs),fmt='(f10.6)')
+    !!        end if
+    !!        do ifrag=1,input%frag%nfrag
+    !!           if (iproc==0) call yaml_map('frac',weight_coeff_diag(iorb,ispin,ifrag),fmt='(f6.4)')
+    !!           weight_sum(ifrag)=weight_sum(ifrag)+occup*weight_coeff_diag(iorb,ispin,ifrag)
+    !!        end do
+    !!        if (iproc==0) call yaml_mapping_close()
+    !!        if (iproc==0) call yaml_newline()
+    !!     end do
 
-      if (iproc==0) call yaml_sequence_open('Weight analysis',flow=.true.)
-      if (iproc==0) call yaml_newline()
-      if (iproc==0) call yaml_comment ('coeff, occ, eval, frac for each frag')
-      ! only care about diagonal elements
-      weight_sum=f_malloc(input%frag%nfrag,id='weight_sum')
-      do ispin=1,input%nspin
-         weight_sum=0.0d0
-         call yaml_newline()
-         if (input%nspin==2) then
-           if (ispin==1) then
-              call f_strcpy(src='Spin up',dest=msg)
-              occsum=sum(KSorbs%occup(1:ksorbs%norbu))
-           else if (ispin==2) then
-              call f_strcpy(src='Spin down',dest=msg)
-              occsum=sum(KSorbs%occup(ksorbs%norbu+1:ksorbs%norb))
-           end if
-         else
-           call f_strcpy(src='No spin',dest=msg)
-           occsum=sum(KSorbs%occup(1:ksorbs%norb))
-         end if
-         if (iproc==0) call yaml_sequence_open(trim(msg),flow=.true.)
-         do iorb=1,tmb%orbs%norbu
-            iorbs = iorb + (ispin - 1) * tmb%orbs%norbu
-            if (iorb <= KSorbs%norbu) then
-               occup = KSorbs%occup(iorb + (ispin - 1) * KSorbs%norbu)
-            else
-               occup = 0.0d0
-               cycle !do not print evals and frac for the cases where the occupation is zero
-            end if
-            if (iproc==0) then
-                call yaml_mapping_open(flow=.true.)
-                call yaml_map('iorb',iorb,fmt='(i4)')
-                call yaml_map('occ',occup,fmt='(f6.4)')
-                call yaml_map('eval',tmb%orbs%eval(iorbs),fmt='(f10.6)')
-            end if
-            do ifrag=1,input%frag%nfrag
-               if (iproc==0) call yaml_map('frac',weight_coeff_diag(iorb,ispin,ifrag),fmt='(f6.4)')
-               weight_sum(ifrag)=weight_sum(ifrag)+occup*weight_coeff_diag(iorb,ispin,ifrag)
-            end do
-            if (iproc==0) call yaml_mapping_close()
-            if (iproc==0) call yaml_newline()
-         end do
+    !!     !sum for each fragment
+    !!     if (iproc==0) then
+    !!        call yaml_mapping_open(flow=.true.)
+    !!        call yaml_map('sum',occsum,fmt='(f8.4)')
+    !!     end if
+    !!     do ifrag=1,input%frag%nfrag
+    !!        if (iproc==0) call yaml_map('frac',weight_sum(ifrag),fmt='(f6.4)')
+    !!     end do
+    !!     if (iproc==0) call yaml_mapping_close()
+    !!     if (iproc==0) call yaml_newline()
+    !!     if (iproc==0) call yaml_sequence_close()
+    !!  end do
 
-         !sum for each fragment
-         if (iproc==0) then
-            call yaml_mapping_open(flow=.true.)
-            call yaml_map('sum',occsum,fmt='(f8.4)')
-         end if
-         do ifrag=1,input%frag%nfrag
-            if (iproc==0) call yaml_map('frac',weight_sum(ifrag),fmt='(f6.4)')
-         end do
-         if (iproc==0) call yaml_mapping_close()
-         if (iproc==0) call yaml_newline()
-         if (iproc==0) call yaml_sequence_close()
-      end do
+    !!  call f_free(weight_sum)
 
-      call f_free(weight_sum)
+    !!  if (iproc==0) call yaml_sequence_close()
 
-      if (iproc==0) call yaml_sequence_close()
+    !!  call deallocate_matrices(inv_ovrlp(1))
 
-      call deallocate_matrices(inv_ovrlp(1))
+    !!  call deallocate_sparse_matrix(weight_matrix)
+    !!  call deallocate_matrices(weight_matrix_)
+    !!  call f_free(weight_coeff_diag)
+    !!  !call f_free(weight_coeff)
 
-      call deallocate_sparse_matrix(weight_matrix)
-      call deallocate_matrices(weight_matrix_)
-      call f_free(weight_coeff_diag)
-      !call f_free(weight_coeff)
+    !!  call f_release_routine()
 
-      call f_release_routine()
-
-      call timing(iproc,'weightanalysis','OF')
+    !!  call timing(iproc,'weightanalysis','OF')
 
 
-    end subroutine coeff_weight_analysis
+    !!end subroutine coeff_weight_analysis
 
 
     !!! subset of reordering coeffs - need to arrange this routines better but taking the lazy route for now
@@ -2373,8 +2398,10 @@ module get_kernel
 
 
     subroutine calculate_coeffMatcoeff(nproc,matrix,basis_orbs,ksorbs,coeff,mat_coeff)
-      use module_base
       use module_types
+      use module_bigdft_profiling
+      use module_bigdft_mpi
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments
@@ -2410,9 +2437,11 @@ module get_kernel
 
     !> Same as above but only calculating diagonal elements
     subroutine calculate_coeffMatcoeff_diag(matrix,basis_orbs,ksorbs,coeff,mat_coeff_diag)
-      use module_base
       use module_types
-      use yaml_output
+      use module_bigdft_profiling
+      use module_bigdft_mpi
+      use module_bigdft_output
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments
@@ -2497,8 +2526,8 @@ module get_kernel
     !> not really fragment related so prob should be moved - reorders coeffs by eval
       ! output ipiv in case want to use it for something else
       subroutine order_coeffs_by_energy(nstate,ntmb,coeff,eval,ipiv)
-      use module_base
-      use module_types
+      use module_precisions
+      use module_bigdft_arrays
       implicit none
       integer, intent(in) :: nstate, ntmb
       real(kind=gp), dimension(ntmb,nstate), intent(inout) :: coeff
@@ -2723,10 +2752,13 @@ module get_kernel
 
 
     subroutine find_alpha_sd(iproc,nproc,alpha,tmb,orbs,coeffp,grad,energy0,fnrm,pred_e,taylor_order)
-      use module_base
+      use module_precisions
       use module_types
+      use module_bigdft_profiling
+      use module_bigdft_mpi
       use sparsematrix, only: gather_matrix_from_taskgroups_inplace, extract_taskgroup_inplace
       use coeffs, only: calculate_kernel_and_energy
+      use module_bigdft_arrays
       implicit none
       integer, intent(in) :: iproc, nproc, taylor_order
       real(kind=gp), intent(inout) :: alpha
@@ -2806,7 +2838,7 @@ module get_kernel
     !> calculate grad_cov_i^a = f_i (I_ab - S_ag K^gb) H_bg c_i^d
     !! then grad=S^-1grad_cov
     subroutine calculate_coeff_gradient(iproc,nproc,tmb,order_taylor,max_inversion_error,KSorbs,grad_cov,grad)
-      use module_base
+      use module_precisions
       use module_types
       use sparsematrix_base, only: matrices, sparsematrix_malloc_ptr, DENSE_FULL, assignment(=), &
                                    matrices_null, allocate_matrices, deallocate_matrices
@@ -2814,6 +2846,9 @@ module get_kernel
       use matrix_operations, only: overlapPowerGeneral, check_taylor_order
       use parallel_linalg, only: dgesv_parallel
       use coeffs, only: calculate_density_kernel
+      use module_bigdft_profiling
+      use module_bigdft_mpi
+      use module_bigdft_arrays
       implicit none
 
       integer, intent(in) :: iproc, nproc
@@ -3413,8 +3448,7 @@ module get_kernel
 
 
     subroutine precondition_gradient_coeff(ntmb, norb, ham, ovrlp, grad)
-      use module_base
-      use module_types
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments
@@ -3468,7 +3502,6 @@ module get_kernel
 
 
     subroutine initialize_DIIS_coeff(isx, ldiis)
-      use module_base
       use module_types
       implicit none
 
@@ -3490,8 +3523,8 @@ module get_kernel
 
 
     subroutine allocate_DIIS_coeff(tmb, ldiis)
-      use module_base
       use module_types
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments

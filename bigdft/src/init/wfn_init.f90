@@ -13,14 +13,18 @@
 subroutine LDiagHam(iproc,nproc,natsc,nspin,orbs,Lzd,Lzde,comms,&
      psi,hpsi,psit,orthpar,mixing,Tel,occopt,& !mandatory
      orbse,commse,etol,norbsc_arr) !optional
-  use module_base
+  use module_precisions
+  use module_bigdft_profiling
+  use module_bigdft_mpi
+  use module_bigdft_output
+  use module_bigdft_errors
   use module_types
   use module_interfaces, only: orthogonalize, write_eigenvalues_data
-  use yaml_output
   use communications_base, only: comms_cubic
   use communications, only: transpose_v, untranspose_v, toglobal_and_transpose
   use public_enums
   use f_random!, only: builtin_rand
+  use module_bigdft_arrays
   implicit none
   logical, intent(in) :: mixing
   integer, intent(in) :: iproc,nproc,natsc,nspin,occopt
@@ -359,7 +363,7 @@ END SUBROUTINE LDiagHam
 
 subroutine overlap_matrices(norbe,nvctrp,natsc,nspin,nspinor,ndim_hamovr,&
       &   norbsc_arr,hamovr,psi,hpsi)
-  use module_base
+  use module_precisions
   !use yaml_output
    implicit none
    integer, intent(in) :: norbe,nvctrp,natsc,ndim_hamovr,nspin,nspinor
@@ -459,7 +463,9 @@ END SUBROUTINE overlap_matrices
 subroutine solve_eigensystem(norbi_max,ndim_hamovr,ndim_eval,&
       &   natsc,nspin,nspinor,&
       &   norbsc_arr,hamovr,eval)
-   use module_base
+   use module_precisions
+   use module_bigdft_arrays
+   use wrapper_linalg
    implicit none
    integer, intent(in) :: norbi_max,ndim_hamovr,natsc,nspin,nspinor,ndim_eval
    integer, dimension(natsc+1,nspin), intent(in) :: norbsc_arr
@@ -643,7 +649,8 @@ END SUBROUTINE solve_eigensystem
 
 subroutine build_eigenvectors(norbu,norbd,norb,norbe,nvctrp,natsc,nspin,nspinore,nspinor,&
       &   ndim_hamovr,norbsc_arr,hamovr,psi,ppsit)
-   use module_base
+   use module_precisions
+   use wrapper_linalg
    implicit none
    !Arguments
    integer, intent(in) :: norbu,norbd,norb,norbe,nvctrp,natsc,nspin,nspinor,ndim_hamovr,nspinore
@@ -739,11 +746,15 @@ END SUBROUTINE build_eigenvectors
 !! This gives a guess for the orbitals in the basis of atomic orbitals. These eigenfunctions are then transformed to the
 !! wavelet basis.
 subroutine inputguessParallel(iproc, nproc, orbs, norbscArr, hamovr, psi,&
-      &   psiGuessWavelet, orthpar, nspin, nspinor, sizePsi, comms, natsc, ndim_hamovr, norbsc)
-   use module_base
+     &   psiGuessWavelet, orthpar, nspin, nspinor, sizePsi, comms, natsc, ndim_hamovr, norbsc)
+   use module_precisions
    use module_types
    use yaml_output
    use communications_base, only: comms_cubic
+   use module_bigdft_arrays
+   use module_bigdft_output
+   use module_bigdft_mpi
+   use wrapper_linalg
    implicit none
 
    ! Calling arguments
@@ -2145,8 +2156,9 @@ END SUBROUTINE inputguessParallel
 subroutine orthonormalizePsi(iproc, nproc, norbtot, norb, norbp, norbpArr,&
       &   norbtotpArr, psi, overlapPsi, newComm, orthpar, &
       &   orbs, nprocSt, nspinor, blocksize, blocksizeSmall)
-   use module_base
    use module_types
+   use module_bigdft_arrays
+   use module_bigdft_mpi
    implicit none
 
    ! Calling arguments
@@ -2389,7 +2401,8 @@ END SUBROUTINE orthonormalizePsi
 !!    @param psi         the vectors that shall be orthogonalized.
 subroutine gramschmidtOverlap(iproc, nproc, norbtot, blocksize, psi, overlapPsi, newComm,&
       &   istThis, istOther, norb, nkpts, nspinor)
-   use module_base
+   use module_bigdft_arrays
+   use module_bigdft_mpi
    implicit none
 
    ! Calling arguments
@@ -2485,7 +2498,8 @@ END SUBROUTINE gramschmidtOverlap
 !!    @param psi         the vectors that shall be orthonormalized
 subroutine choleskyOverlap(iproc, nproc, norbtot, blocksize, psi, overlapPsi, &
       &   newComm, istart, norb, nkpts, nspinor)
-   use module_base
+   use module_bigdft_arrays
+   use module_bigdft_mpi
    implicit none
 
    ! Calling arguments
@@ -2681,7 +2695,7 @@ END FUNCTION getBlocksize
 !!    @param iproc   process ID. For this subroutine it is just a number without meaning.
 !!    @param ispin   spin up/down. For this subroutine it is just a number without meaning.
 subroutine initRandomSeed(iproc, ispin)
-   use module_base
+   use module_bigdft_arrays
    implicit none
 
    ! Calling arguments

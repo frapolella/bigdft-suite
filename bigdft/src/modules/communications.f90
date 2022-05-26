@@ -45,8 +45,8 @@ module communications
 
     subroutine transpose_switch_psi(npsidim_orbs, orbs, collcom, psi, psiwork_c, psiwork_f, lzd)
       use module_types, only: orbitals_data, local_zone_descriptors
-      use wrapper_linalg, only: vcopy
-      use dynamic_memory
+      use module_bigdft_profiling
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments
@@ -152,8 +152,10 @@ module communications
 
 
     subroutine transpose_communicate_psi(iproc, nproc, collcom, transpose_action, &
-               psiwork_c, psiwork_f, wt, psitwork_c, psitwork_f)
-      use module_base
+         psiwork_c, psiwork_f, wt, psitwork_c, psitwork_f)
+      use module_bigdft_arrays
+      use module_bigdft_profiling
+      use module_bigdft_mpi
       use communications_base, only: work_transpose, TRANSPOSE_FULL, TRANSPOSE_POST, &
                                      TRANSPOSE_GATHER
       implicit none
@@ -276,7 +278,8 @@ module communications
 
 
     subroutine transpose_unswitch_psit(collcom, psitwork_c, psitwork_f, psit_c, psit_f)
-      use module_base
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -347,7 +350,7 @@ module communications
 
 
     subroutine transpose_switch_psit(collcom, psit_c, psit_f, psitwork_c, psitwork_f)
-      use module_base
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -416,10 +419,12 @@ module communications
 
 
     subroutine transpose_communicate_psit(iproc, nproc, collcom, transpose_action, &
-               psitwork_c, psitwork_f, wt, psiwork_c, psiwork_f)
-      use module_base
+         psitwork_c, psitwork_f, wt, psiwork_c, psiwork_f)
+      use module_bigdft_mpi
       use communications_base, only: work_transpose, TRANSPOSE_FULL, TRANSPOSE_POST, &
                                      TRANSPOSE_GATHER
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -532,8 +537,8 @@ module communications
 
     subroutine transpose_unswitch_psi(npsidim_orbs, orbs, collcom, psiwork_c, psiwork_f, psi, lzd)
       use module_types, only: orbitals_data, local_zone_descriptors
-      use wrapper_linalg, only: vcopy
-      use dynamic_memory
+      use module_bigdft_profiling
+      use module_bigdft_arrays
       implicit none
 
       ! Caling arguments
@@ -640,8 +645,9 @@ module communications
     subroutine transpose_localized(iproc, nproc, npsidim_orbs, orbs, collcom, &
                transpose_action, psi, psit_c, psit_f, lzd, wt_)
       use module_types, only: orbitals_data, local_zone_descriptors
-      use dynamic_memory
-      use dictionaries, only: f_err_throw,f_err_define
+      use module_bigdft_arrays
+      use module_bigdft_errors
+      use module_bigdft_profiling
       use communications_base, only: work_transpose, work_transpose_null, &
                                      TRANSPOSE_FULL, TRANSPOSE_POST, &
                                      TRANSPOSE_GATHER, ERR_LINEAR_TRANSPOSITION
@@ -794,8 +800,9 @@ module communications
     subroutine untranspose_localized(iproc, nproc, npsidim_orbs, orbs, collcom, &
                transpose_action, psit_c, psit_f, psi, lzd, wt_)
       use module_types, only: orbitals_data, local_zone_descriptors
-      use dynamic_memory
-      use dictionaries, only: f_err_throw,f_err_define
+      use module_bigdft_arrays
+      use module_bigdft_errors
+      use module_bigdft_profiling
       use communications_base, only: work_transpose, work_transpose_null, &
                                      TRANSPOSE_FULL, TRANSPOSE_POST, &
                                      TRANSPOSE_GATHER, ERR_LINEAR_TRANSPOSITION
@@ -936,7 +943,7 @@ module communications
 
 
     subroutine transpose_switch_psir(collcom_sr, psir, psirwork)
-      use module_base
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -978,8 +985,9 @@ module communications
 
 
     subroutine transpose_communicate_psir(iproc, nproc, collcom_sr, psirwork, psirtwork)
-      use module_base
-      use wrapper_linalg, only: vcopy
+      use module_bigdft_mpi
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       !use wrapper_mpi, only: mpi_get_alltoallv
       implicit none
 
@@ -1009,7 +1017,7 @@ module communications
     end subroutine transpose_communicate_psir
 
     subroutine transpose_unswitch_psirt(collcom_sr, psirtwork, psirt)
-      use module_base
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -1055,10 +1063,13 @@ module communications
 
 
     subroutine start_onesided_communication(iproc, nproc, n1, n2, n3p, sendbuf, nrecvbuf, recvbuf, comm, lzd)
-      use module_base
+      use module_bigdft_mpi
+      use module_bigdft_errors
+      use module_bigdft_profiling
       use module_types, only: local_zone_descriptors
       use communications_base, only: p2pComms, bgq, RMA_SYNC_ACTIVE, RMA_SYNC_PASSIVE, rma_sync, &
                                      TYPES_NESTED, TYPES_SIMPLE, type_strategy
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments
@@ -1310,8 +1321,8 @@ module communications
 
 
     subroutine synchronize_onesided_communication(iproc, nproc, comm)
-      use module_base
       use communications_base, only: p2pComms, bgq, RMA_SYNC_ACTIVE, RMA_SYNC_PASSIVE, rma_sync
+      use module_bigdft_mpi
       implicit none
 
       ! Calling arguments
@@ -1359,9 +1370,11 @@ module communications
 
     !> Locreg communication
     subroutine communicate_locreg_descriptors_basics_deprecated(iproc, nproc, nlr, rootarr, orbs, llr)
-      use module_base
+      use module_bigdft_mpi
       use module_types, only: orbitals_data
       use locregs, only: locreg_descriptors
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -1552,10 +1565,10 @@ module communications
     end subroutine communicate_locreg_descriptors_basics_deprecated
 
     subroutine communicate_locreg_descriptors_keys(iproc, nproc, nlr, glr, llr, orbs, rootarr, onwhichmpi, llr_on_all_mpi)
-       use dynamic_memory
-       use dictionaries
-       use wrapper_mpi
-       use module_base, only: bigdft_mpi
+       use module_bigdft_arrays
+       use module_bigdft_mpi
+       use module_bigdft_errors
+       use module_bigdft_profiling
        use module_types, only: orbitals_data
        use locregs, only: locreg_descriptors
        use wrapper_linalg
@@ -2054,7 +2067,6 @@ module communications
 
     !> Get the offset of the data of locreg iilr
     function get_offset(nlr, llr, orbs, norb_max, iiproc, iilr, locregs_local, mask)
-      use module_base
       use module_types, only: orbitals_data
       use locregs, only: locreg_descriptors
 
@@ -2123,9 +2135,10 @@ module communications
 
     subroutine transpose_v_d1(iproc,nproc,orbs,wfd,comms,sendbuf,workbuf,&
          recvbuf) !optional
-      use module_base
+      use module_precisions
       use module_types
       use compression
+      use module_bigdft_mpi
       implicit none
       !>address of the wavefunction elements (choice)
       !if out_add is absent, it is used for transpose
@@ -2139,9 +2152,10 @@ module communications
 
     subroutine transpose_v_d2(iproc,nproc,orbs,wfd,comms,sendbuf,workbuf,&
          recvbuf) !optional
-      use module_base
+      use module_precisions
       use module_types
       use compression
+      use module_bigdft_mpi
       implicit none
       !>address of the wavefunction elements (choice)
       !if out_add is absent, it is used for transpose
@@ -2155,9 +2169,10 @@ module communications
 
     subroutine transpose_v_d212(iproc,nproc,orbs,wfd,comms,sendbuf,workbuf,&
          recvbuf) !optional
-      use module_base
+      use module_precisions
       use module_types
       use compression
+      use module_bigdft_mpi
       implicit none
       !>address of the wavefunction elements (choice)
       !if out_add is absent, it is used for transpose
@@ -2174,9 +2189,10 @@ module communications
     !> Transposition of the arrays, variable version (non homogeneous)
     subroutine transpose_v111(iproc,nproc,orbs,wfd,comms,psi_add,work_add,&
                out_add) !optional
-      use module_base
+      use module_precisions
       use module_types
       use compression
+      use module_bigdft_errors
       implicit none
       integer, intent(in) :: iproc,nproc
       type(orbitals_data), intent(in) :: orbs
@@ -2211,9 +2227,10 @@ module communications
     !> Transposition of the arrays, variable version (non homogeneous)
     subroutine transpose_v222(iproc,nproc,orbs,wfd,comms,psi_add,work_add,&
                out_add) !optional
-      use module_base
+      use module_precisions
       use module_types
       use compression
+      use module_bigdft_errors
       implicit none
       integer, intent(in) :: iproc,nproc
       type(orbitals_data), intent(in) :: orbs
@@ -2247,9 +2264,10 @@ module communications
     !> Transposition of the arrays, variable version (non homogeneous)
     subroutine transpose_v212(iproc,nproc,orbs,wfd,comms,psi_add,work_add,&
                out_add) !optional
-      use module_base
+      use module_precisions
       use module_types
       use compression
+      use module_bigdft_errors
       implicit none
       integer, intent(in) :: iproc,nproc
       type(orbitals_data), intent(in) :: orbs
@@ -2282,9 +2300,10 @@ module communications
     !> Transposition of the arrays, variable version (non homogeneous)
     subroutine transpose_v211(iproc,nproc,orbs,wfd,comms,psi_add,work_add,&
                out_add) !optional
-      use module_base
+      use module_precisions
       use module_types
       use compression
+      use module_bigdft_errors
       implicit none
       integer, intent(in) :: iproc,nproc
       type(orbitals_data), intent(in) :: orbs
@@ -2317,8 +2336,9 @@ module communications
     !> Transposition of the arrays, variable version (non homogeneous)
     subroutine transpose_v_core(iproc,nproc,orbs,wfd,comms,nsize_psi,psi_add,nsize_work,work_add,&
                out_add) !optional
-      use module_base
+      use module_precisions
       use module_types
+      use module_bigdft_mpi
       use compression
       implicit none
       integer, intent(in) :: iproc,nproc, nsize_psi, nsize_work
@@ -2370,9 +2390,10 @@ module communications
 
     subroutine untranspose_v111(iproc,nproc,orbs,wfd,comms,psi_add,&
          work_add,out_add) !optional
-      use module_base
+      use module_precisions
       use module_types
       use compression
+      use module_bigdft_errors
       implicit none
       integer, intent(in) :: iproc,nproc
       type(orbitals_data), intent(in) :: orbs
@@ -2402,9 +2423,10 @@ module communications
 
     subroutine untranspose_v222(iproc,nproc,orbs,wfd,comms,psi_add,&
          work_add,out_add) !optional
-      use module_base
+      use module_precisions
       use module_types
       use compression
+      use module_bigdft_errors
       implicit none
       integer, intent(in) :: iproc,nproc
       type(orbitals_data), intent(in) :: orbs
@@ -2434,9 +2456,10 @@ module communications
 
     subroutine untranspose_v212(iproc,nproc,orbs,wfd,comms,psi_add,&
          work_add,out_add) !optional
-      use module_base
+      use module_precisions
       use module_types
       use compression
+      use module_bigdft_errors
       implicit none
       integer, intent(in) :: iproc,nproc
       type(orbitals_data), intent(in) :: orbs
@@ -2466,9 +2489,10 @@ module communications
 
     subroutine untranspose_v211(iproc,nproc,orbs,wfd,comms,psi_add,&
          work_add,out_add) !optional
-      use module_base
+      use module_precisions
       use module_types
       use compression
+      use module_bigdft_errors
       implicit none
       integer, intent(in) :: iproc,nproc
       type(orbitals_data), intent(in) :: orbs
@@ -2498,8 +2522,9 @@ module communications
 
     subroutine untranspose_v_core(iproc,nproc,orbs,wfd,comms,nsize_psi,psi_add,&
          nsize_work,work_add,out_add) !optional
-      use module_base
+      use module_precisions
       use module_types
+      use module_bigdft_mpi
       use compression
       implicit none
       integer, intent(in) :: iproc,nproc,nsize_psi,nsize_work
@@ -2551,10 +2576,13 @@ module communications
     !> Transposition of the arrays, variable version (non homogeneous)
     subroutine toglobal_and_transpose(iproc,nproc,orbs,Lzd,comms,psi,&
          work,outadd) !optional
-      use module_base
+      use module_precisions
       use module_types
+      use module_bigdft_errors
       use communications_base, only: comms_cubic
       use locreg_operations, only: Lpsi_to_global2
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
       integer, intent(in) :: iproc,nproc
       type(orbitals_data), intent(in) :: orbs
@@ -2654,7 +2682,8 @@ module communications
 
 
     subroutine communicate_basis_for_density_collective(iproc, nproc, lzd, npsidim, orbs, lphi, collcom_sr)
-      use dynamic_memory
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       use module_types, only: local_zone_descriptors, orbitals_data, comms_linear
       use locreg_operations, only: workarr_sumrho, initialize_work_arrays_sumrho, deallocate_work_arrays_sumrho
       implicit none
@@ -2723,7 +2752,7 @@ end module communications
 
 
 subroutine switch_waves_v(nproc,orbs,nvctr,nvctr_par,psi,psiw)
-  use module_defs, only: wp
+  use module_precisions
   use module_types, only: orbitals_data
   implicit none
   integer, intent(in) :: nproc,nvctr
@@ -2811,7 +2840,7 @@ END SUBROUTINE switch_waves_v
 
 
 subroutine unswitch_waves_v(nproc,orbs,nvctr,nvctr_par,psiw,psi)
-  use module_defs, only: wp
+  use module_precisions
   use module_types, only: orbitals_data
   implicit none
   integer, intent(in) :: nproc,nvctr
@@ -2900,8 +2929,9 @@ END SUBROUTINE unswitch_waves_v
 
 !> The cubic routines
 subroutine psitransspi(nvctrp,orbs,psi,forward)
-  use module_base
+  use module_precisions
   use module_types
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: nvctrp
   logical, intent(in) :: forward

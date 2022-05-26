@@ -9,8 +9,7 @@
 
 
 module module_userinput
-    !use module_base !bigdft base module
-    use module_defs, only: gp
+    use module_precisions
     implicit none
 
     private
@@ -355,7 +354,7 @@ contains
 
 
 subroutine give_rcov(iproc,astruct,nat,rcov)
-  use module_defs, only: gp
+  use module_precisions
   use module_types, only: atomic_structure
   use yaml_output
   use module_mhgps_state

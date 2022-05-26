@@ -7,7 +7,7 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 subroutine center_of_charge(at,rxyz,cc)
-  use module_base
+  use module_precisions
   use module_types
   implicit none
   type(atoms_data), intent(in) :: at
@@ -44,12 +44,17 @@ END SUBROUTINE center_of_charge
 !> Calculate the coupling matrix needed for Casida's TDDFT approach
 subroutine calculate_coupling_matrix(iproc,nproc,dir_output,boxit,tddft_approach,nspin,ndimp,orbsocc,orbsvirt,&
      center_of_charge,pkernel,dvxcdrho,psirocc,psivirtr)
-  use module_base
   use module_types
   use Poisson_Solver, except_dp => dp, except_gp => gp
+  use module_precisions
   use yaml_output
   use box
   use f_harmonics
+  use module_bigdft_arrays
+  use f_utils
+  use f_enums
+  use module_bigdft_mpi
+  use module_bigdft_profiling
   implicit none
   type(f_enumerator), intent(in) :: tddft_approach
   character(len=*), intent(in) :: dir_output
@@ -63,7 +68,7 @@ subroutine calculate_coupling_matrix(iproc,nproc,dir_output,boxit,tddft_approach
   type(box_iterator) :: boxit
   !local variables
   integer, parameter :: ALPHA_=2,P_=1,SPIN_=3
-  logical :: do_rpa,do_fxc
+  logical :: do_rpa,do_fxc,parallelize_omp
   integer :: imulti,jmulti,spinindex,ialpha,ip,ibeta,iq,ispin,jspin,ntda
   integer :: nmulti,ndipoles,iap,ibq,nalphap,istep
   real(wp) :: eap,ebq,krpa,kfxc,q,rho_bq,kfxc_od
@@ -135,8 +140,9 @@ subroutine calculate_coupling_matrix(iproc,nproc,dir_output,boxit,tddft_approach
           call Electrostatic_Solver(pkernel,v_ias)
        end if
 
+       !$ parallelize_omp = iap>=6*nthreads .and. nthreads>1
        !now we have to calculate the corresponding element of the RPA part of the coupling matrix
-       !$omp parallel do if (iap>=6*nthreads .and. nthreads>1) default(none) &
+       !$omp parallel do if (parallelize_omp) default(none) &
        !$omp shared(transitions,orbsvirt,orbsocc,ispin,iap,psirocc,psivirtr)&
        !$omp shared(v_ias,rho_ias,dvxcdrho,K,Kaux,nspin,tddft_approach,eap,do_rpa,do_fxc)&
        !$omp private(ibq,ibeta,iq,jspin,ebq,spinindex,krpa,kfxc,kfxc_od,rho_bq)&
@@ -335,12 +341,17 @@ end subroutine calculate_coupling_matrix
 !> Calculate the coupling matrix needed for Casida's TDDFT approach
 subroutine coupling_matrix_prelim(iproc,nproc,geocode,tddft_approach,nspin,lr,orbsocc,orbsvirt,i3s,n3p,&
      hxh,hyh,hzh,chargec,pkernel,dvxcdrho,psirocc,psivirtr,exc_fac)
-  use module_base
+  use module_precisions
   use module_types
   use Poisson_Solver, except_dp => dp, except_gp => gp
-  use yaml_output
+  use module_bigdft_output
+  use module_bigdft_mpi
   use bounds, only: ext_buffers
   use locregs
+  use module_bigdft_arrays
+  use wrapper_linalg
+  use f_utils
+  use module_bigdft_profiling
   implicit none
   character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
   character(len=4), intent(in) :: tddft_approach

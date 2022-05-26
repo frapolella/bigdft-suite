@@ -7,17 +7,22 @@
   <repository type="tarball" name="gnome.org" href="http://ftp.gnome.org/pub/GNOME/sources/"/>
   <repository type="tarball" name="sourceware" href="http://mirrors.kernel.org/sources.redhat.com/"/>
 
-  <autotools id="pygobject" autogenargs="--disable-cairo" autogen-sh="configure">
-    <branch repo="gnome.org" version="3.28" module="pygobject/3.28/pygobject-3.28.2.tar.xz" />
+  <distutils id="pygobject">
+    <branch repo="gnome.org" version="3.42" module="pygobject/3.42/pygobject-3.42.0.tar.xz" >
+    </branch>
+    <!-- <branch repo="gnome.org" version="3.28" module="pygobject/3.28/pygobject-3.28.2.tar.xz" >
+      <patch file="pygobject-tp_print.patch"  strip="0"/>
+    </branch> -->
     <dependencies>
       <dep package="glib"/>
-      <!--<dep package="python-devel"/>-->
       <dep package="gobject-introspection"/>
     </dependencies>
-  </autotools>
+  </distutils>
 
   <autotools id="gobject-introspection" autogen-sh="configure">
-    <branch repo="gnome.org" version="1.56" module="gobject-introspection/1.56/gobject-introspection-1.56.0.tar.xz" />
+    <branch repo="gnome.org" version="1.56" module="gobject-introspection/1.56/gobject-introspection-1.56.0.tar.xz" >
+      <patch file="gobject-getchildren.patch"  strip="0"/>
+    </branch>
     <dependencies>
       <dep package="bison"/>
       <dep package="flex"/>
@@ -76,7 +81,7 @@
   <systemmodule id="libboost-dev">
     <branch repo="system" version="1.48"/>
     <systemdependencies>
-      <dep type="c_include" name="boost.h"/>
+      <dep type="c_include" name="boost.hpp"/>
     </systemdependencies>
   </systemmodule>
 

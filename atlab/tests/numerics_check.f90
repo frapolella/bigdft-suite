@@ -366,7 +366,7 @@ subroutine print_domain(filename,dom)
 
   call yaml_mapping_open('Domain')
   call yaml_map('filename',filename)
-  call yaml_map('units',dom%units)
+  call yaml_map('user units',toa(domain_user_units(dom)))
   call yaml_map('orthorhombic',dom%orthorhombic)
   call yaml_map('bc',dom%bc)
   call yaml_map('angrad',dom%angrad)

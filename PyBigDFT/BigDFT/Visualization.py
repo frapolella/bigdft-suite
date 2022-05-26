@@ -44,8 +44,9 @@ class InlineVisualizer():
             if atom names and residues are properly defined.
           gridlist (list): if present, defines the row and column indices for
             visualizing multiple systems on a grid.
+          show (bool): you can explicitly defer showing.
         """
-        from BigDFT.IO import write_pdb, write_xyz
+        from BigDFT.IO import write_pdb, reorder_fragments
         # py2 workaround
         from sys import version_info
         if version_info[0] < 3:
@@ -62,6 +63,8 @@ class InlineVisualizer():
         gridlist = kwargs.get('gridlist', None)
         stick_radius = kwargs.get('stick_radius', 0.0)
         stick_color = kwargs.get('stick_color', 'black')
+        zoom = kwargs.get('zoom', None)
+        show = kwargs.get('show', True)
 
         # Set the default colors
         if colordict is None:
@@ -86,14 +89,10 @@ class InlineVisualizer():
 
             model = ""
             sval = StringIO()
-            if cartoon:
-                write_pdb(system, sval)
-                model += "MODEL " + str(s) + "\n"
-                model += sval.getvalue()
-                model += "ENDMDL\n"
-            else:
-                write_xyz(system, sval)
-                model += sval.getvalue()
+            write_pdb(system, sval)
+            model += "MODEL " + str(s) + "\n"
+            model += sval.getvalue()
+            model += "ENDMDL\n"
 
             # in this case we have only one (combined) system to display
             if gridlist is None:
@@ -107,6 +106,7 @@ class InlineVisualizer():
                 gx = gridlist[s][0]
                 gy = gridlist[s][1]
                 viewer = (gx, gy)
+                # print(viewer)
                 self.xyzview.removeAllModels(viewer=viewer)
             else:
                 viewer = (0, 0)
@@ -116,7 +116,11 @@ class InlineVisualizer():
             if (gridlist is not None) or (gridlist is None and
                                           s == len(syslist) - 1):
                 i = 0
-                for fragid, frag in syslist[0].items():
+                for fragid in reorder_fragments(syslist[0]):
+                    frag = syslist[0][fragid]
+                reorder = reorder_fragments(syslist[0])
+                for fragid in reorder:
+                    frag = syslist[0][fragid] 
                     if fragid in this_colordict:
                         color = this_colordict[fragid]
                     else:
@@ -124,7 +128,8 @@ class InlineVisualizer():
 
                     if not cartoon:
                         if stick_radius > 0.0:
-                            self.xyzview.addModelsAsFrames(models,
+                            self.xyzview.addModelsAsFrames(models, "pdb",
+                                                           {"keepH": "true"},
                                                            viewer=viewer)
                             self.xyzview.setStyle({'model': -1},
                                                   {"stick":
@@ -132,7 +137,8 @@ class InlineVisualizer():
                                                    'color': this_stick_color}},
                                                   viewer=viewer)
                         else:
-                            self.xyzview.addModelsAsFrames(models,
+                            self.xyzview.addModelsAsFrames(models, "pdb",
+                                                           {"keepH": "true"},
                                                            viewer=viewer)
                             self.xyzview.setStyle({'model': -1},
                                                   {"line": {'color': 'black'}},
@@ -149,9 +155,10 @@ class InlineVisualizer():
                                                   viewer=viewer)
                         else:
 
-                            self.xyzview.addModelsAsFrames(models,
+                            self.xyzview.addModelsAsFrames(models, "pdb",
+                                                           {"keepH": "true"},
                                                            viewer=viewer)
-                            self.xyzview.setStyle({'model': -1, 'serial': i},
+                            self.xyzview.setStyle({'model': -1, 'serial': i+1},
                                                   {"sphere": {'scale': 0.2,
                                                               'color': color}},
                                                   viewer=viewer)
@@ -159,12 +166,24 @@ class InlineVisualizer():
 
             if gridlist is not None:
                 self.xyzview.render()
+        self.display_cell(syslist[0].cell)
 
         # Finish Drawing
         if len(syslist) > 1 and gridlist is None:
             self.xyzview.animate({'loop': "forward", 'interval': 1000})
         self.xyzview.zoomTo()
-        self.xyzview.show()
+        if zoom is not None:
+            self.xyzview.zoom(zoom)
+
+        if show:
+            self.xyzview.show()
+
+    def display_cell(self, cell):
+        if cell is None:
+            return
+        self.xyzview.addUnitCell({"model": -1},
+                                 {"box": {"color": "black"},
+                                 "alabel": "", "blabel": "", "clabel": ""})
 
 
 class VSimVisualizer():
@@ -336,7 +355,29 @@ def get_distinct_colors(keys, name="tab20", fuzz=True):
     return vals
 
 
-def get_colordict(keys, field_vals=None, colorcode='html'):
+def truncate_colormap(cmap, compressed_values=None, vmin=0.0, vmax=1.0, N=-1):
+    """Truncate a colormap from a given cmap. Taken from
+    https://stackoverflow.com/questions/40929467/
+    how-to-use-and-plot-only-a-part-of-a-colorbar-in-matplotlib.
+    """
+    from matplotlib import colors
+    from numpy import linspace
+    if N == -1:
+        N = cmap.N
+    maxv = vmax
+    minv = vmin
+    if compressed_values is not None:
+        maxv = max(compressed_values)
+        minv = min(compressed_values)
+    new_cmap = colors.LinearSegmentedColormap.from_list(
+         'trunc({name},{a:.2f},{b:.2f})'.format(name=cmap.name,
+                                                a=minv, b=maxv),
+         cmap(linspace(minv, maxv, N)))
+    return new_cmap
+
+
+def get_colordict(keys, field_vals=None, vmin=None, vmax=None,
+                  colorcode='html'):
     """
     Build a dictionary of colors for each of the keys.
     If the field_dict is provided, order the colors of the keys in terms
@@ -345,26 +386,47 @@ def get_colordict(keys, field_vals=None, colorcode='html'):
     Args:
         keys (list): keys of the color dictionary
         field_vals(list) : values of the field to decide the colors of the keys
+        vmin (float): minimum value of the colors.
+            Useful to extend the range below the minimum of field_vals.
+        vmax (float): maximum value of the colors.
+            Useful to extend the range below the maximum of field_vals.
         colorcode (str): the string of the colorcode.
              Can be 'html' or 'rgb' if field_dict is absent,
              otherwise it represent the colormap of matplotlib.
              Default is 'seismic' for diverging values
              (field_dict has negative data), otherwise 'Reds'
     Returns:
-        dict: the dictionary of the keys, and the corresponding colors
+        dict: the dictionary of the keys, and the corresponding colors.
+            The dictionary contains also special keys arguments
+            to be passed to the `colorbar` method of matplotlib:
+
+               * '__mappable__', which
+                 is associated the reference to the matplotlib.ScalarMappable
+                 instance that is associated to the colordict. This instance
+                 can be useful to draw colorbars associated to such a
+                 colordict.
+
     """
     import numpy as np
     from matplotlib.pyplot import get_cmap
+    from matplotlib.colors import Normalize
+    from matplotlib.cm import ScalarMappable
     cvals = _find_colours(len(keys))
     if field_vals is None:
         colorkey = 'indices' if colorcode == 'rgb' else colorcode
         cvals = cvals[colorkey]
+        sm = None
     else:
         compressed_values = np.array(
             [val for val in field_vals if not np.isnan(val)])
         center_to_zero = any(compressed_values < 0.0)
         mx = np.max(compressed_values)
+        if vmax is not None:
+            mx = max(mx, vmax)
         mn = np.min(compressed_values)
+        if vmin is not None:
+            mn = min(mn, vmin)
+        norm = Normalize(vmin=mn, vmax=mx)
         if center_to_zero:
             shift = min(mn, -mx)
             top = max(mx, -mn)
@@ -389,10 +451,11 @@ def get_colordict(keys, field_vals=None, colorcode='html'):
                 cvals.append(_rgb_to_html(
                     tuple(map(int, np.array(cmap(y)[0:3])*255))))
                 icv += 1
-        # cvals = [_rgb_to_html(tuple(map(int, np.array(cmap(y)[0:3])*255)))
-        #          for y in compressed_values]
-
-    return {x: y for x, y in zip(keys, cvals)}
+        sm = ScalarMappable(norm=norm,
+                            cmap=truncate_colormap(cmap, compressed_values))
+    colordict = {x: y for x, y in zip(keys, cvals)}
+    colordict['__mappable__'] = sm
+    return colordict
 
 
 def _find_colours(n):
@@ -475,16 +538,35 @@ def _rgb_to_html(rgb):
     return html_string
 
 
+def contrasting_text_color(hstr):
+    """
+    Input a string without hash sign of RGB hex digits to compute
+    complementary contrasting color such as for fonts.
+    Function borrowed from
+    https://stackoverflow.com/questions/1855884/\
+        determine-font-color-based-on-background-color
+
+    Args:
+        hstr (str): the color string, preferably in hex.
+    Returns:
+        str: string of the contrasting color, black or white.
+    """
+    from matplotlib.colors import to_hex
+    hex_str = to_hex(hstr)
+    (r, g, b) = (hex_str[1:3], hex_str[3:5], hex_str[5:])
+    is_dark = (int(r, 16) * 0.299 + int(g, 16) * 0.587 + int(b, 16) * 0.114)
+    return '#000000' if 1 - is_dark / 255 < 0.5 else '#ffffff'
+
+
 def _example():
     """Visualization Example"""
     from BigDFT.Systems import System
     from BigDFT.Fragments import Fragment
     from BigDFT.IO import XYZReader
-    from os.path import join
 
     # Read in a system.
     sys = System()
-    with XYZReader(join("Database", "XYZs", "SiO.xyz")) as ifile:
+    with XYZReader("SiO") as ifile:
         for i, at in enumerate(ifile):
             sys["FRA:"+str(i)] = Fragment([at])
 

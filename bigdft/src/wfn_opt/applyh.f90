@@ -12,11 +12,14 @@
 subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
      ipotmethod,confdatarr,pot,psi,hpsi,pkernel,xc,alphaSIC,ekin_sum,epot_sum,eSIC_DC)!,&
 !     dpbox,potential,comgp)
-  use module_base
+  use module_precisions
   use module_dpbox, only: denspot_distribution
   use module_types
   use module_xc
   use locreg_operations
+  use module_bigdft_arrays
+  use module_bigdft_profiling
+  use wrapper_linalg
   implicit none
   !Arguments
   integer, intent(in) :: iproc,nproc,npsidim_orbs
@@ -212,11 +215,15 @@ END SUBROUTINE local_hamiltonian_old
 !!                   3 is the application of the Non-Koopman's correction SIC
 subroutine psi_to_vlocpsi(iproc,npsidim_orbs,orbs,Lzd,&
      ipotmethod,confdatarr,pot,psi,vpsi,pkernel,xc,alphaSIC,epot_sum,evSIC,comgp,vpsi_noconf,econf_sum)
-  use module_base
+  use module_precisions
   use module_types
   use module_xc
   use locreg_operations
   use rhopotential, only: extract_potential
+  use module_bigdft_arrays
+  use wrapper_linalg
+  use module_bigdft_errors
+  use module_bigdft_profiling
   implicit none
   integer, intent(in) :: iproc,ipotmethod,npsidim_orbs
   real(gp), intent(in) :: alphaSIC
@@ -423,9 +430,10 @@ END SUBROUTINE psi_to_vlocpsi
 
 
 subroutine psi_to_kinpsi(iproc,npsidim_orbs,orbs,lzd,psi,hpsi,ekin_sum)
-  use module_base
+  use module_precisions
   use module_types
   use locreg_operations
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: iproc,npsidim_orbs
   type(orbitals_data), intent(in) :: orbs
@@ -506,67 +514,13 @@ end subroutine psi_to_kinpsi
 
 
 
-!>   Transpose the wavefunction into a real and imaginary part to be treated with k-points
-!!   to be used only when nspinor=2 or 4
-!!   here the dimensions are n1->n1+1
-subroutine transpose_for_kpoints(nspinor,n1,n2,n3,x,ww,direct)
-  use module_base
-  implicit none
-  logical, intent(in) :: direct
-  integer, intent(in) :: nspinor,n1,n2,n3
-  real(wp), dimension(nspinor*n1*n2*n3), intent(inout) :: x,ww
-  !local variables
-  integer :: i1,i2,i3,idx,id,id2,id3,isd,ispinor,it
-
-  !k-points also admitted in non-collinear case
-  if (direct) then
-     do ispinor=1,nspinor/2
-        isd=(ispinor-1)*2*n1*n2*n3
-        do idx=1,2
-           do i3=1,n3
-              id3=(i3-1)*n1*n2
-              do i2=1,n2
-                 id2=(i2-1)*n1
-                 do i1=1,n1
-                    id=i1+id2+id3+(idx-1)*n1*n2*n3+isd
-                    it=idx+2*(i1-1)+2*id2+2*id3+isd
-                    ww(it)=x(id)
-                 end do
-              end do
-           end do
-        end do
-     end do
-  else
-     do ispinor=1,nspinor/2
-        isd=(ispinor-1)*2*n1*n2*n3
-        do idx=1,2
-           do i3=1,n3
-              id3=(i3-1)*n1*n2
-              do i2=1,n2
-                 id2=(i2-1)*n1
-                 do i1=1,n1
-                    id=i1+id2+id3+(idx-1)*n1*n2*n3+isd
-                    it=idx+2*(i1-1)+2*id2+2*id3+isd
-                    ww(id)=x(it)
-                 end do
-              end do
-           end do
-        end do
-     end do
-  end if
-  
-  !for mixed precision code it should be changed
-  call vcopy(nspinor*n1*n2*n3,ww(1),1,x(1),1)
-END SUBROUTINE transpose_for_kpoints
-
-
 !>   routine for applying the local potentials
 !!   supports the non-collinear case, the buffer for tails and different Boundary Conditions
 !!   Optimal also for the complex wavefuntion case
 !!   might generalize the buffers for two different localization regions, provided that the potential lies in a bigger region
 subroutine apply_potential(n1,n2,n3,nl1,nl2,nl3,nbuf,nspinor,npot,psir,pot,epot,&
      ibyyzz_r) !optional
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3,nl1,nl2,nl3,nbuf,nspinor,npot
   real(wp), dimension(-14*nl1:2*n1+1+15*nl1,-14*nl2:2*n2+1+15*nl2,-14*nl3:2*n3+1+15*nl3,nspinor), intent(inout) :: psir
@@ -700,11 +654,10 @@ END SUBROUTINE apply_potential
 
 !> In this routine cprj will be communicated to all processors
 subroutine gather_cprj(orbs, paw)
-  use module_defs, only: dp
-  use module_base, only: bigdft_mpi
+  use module_precisions
+  use module_bigdft_mpi
   use module_types, only: orbitals_data, paw_objects
-  use dynamic_memory
-  use wrapper_MPI
+  use module_bigdft_arrays
   implicit none
   type(orbitals_data), intent(in) :: orbs
   type(paw_objects), intent(inout) :: paw
@@ -782,7 +735,6 @@ end subroutine gather_cprj
 
 !> Find the starting and ending orbital for kpoint ikpt, and the corresponding nspinor
 subroutine orbs_in_kpt(ikpt,orbs,isorb,ieorb,nspinor)
-  use module_base
   use module_types
   implicit none
   integer, intent(in) :: ikpt
@@ -824,7 +776,7 @@ END SUBROUTINE orbs_in_kpt
 !>   Determine whether the k-point is complex of real
 !!   Find the starting and ending orbital for kpoint ikpt, and the corresponding nspinor
 subroutine ncplx_kpt(ikpt,orbs,ncplx)
-  use module_base
+  use module_precisions
   use module_types
   implicit none
   integer, intent(in) :: ikpt

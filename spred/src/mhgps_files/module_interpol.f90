@@ -26,7 +26,7 @@ subroutine lstpthpnt(runObj,mhgpsst,uinp,rxyzR,rxyzP,lambda,rxyz)
 !linear synchronous transit path
 !corresponding to the interpolation parameter
 !lambda
-    use module_base
+    use module_precisions
     use bigdft_run
     use module_forces
     use module_mhgps_state
@@ -85,9 +85,10 @@ subroutine lst_penalty(runObj,rxyzR,rxyzP,rxyz,lambda,val,force)
     !BS: For computation of gradient see also personal notes in intel
     !notebook (paper version) from June 18th, 2014
     !
-    use module_base
+    use module_precisions
     use bigdft_run
     use module_forces
+    use module_bigdft_errors
     implicit none
     !parameters
     type(run_objects), intent(in) :: runObj
@@ -141,7 +142,7 @@ subroutine lst_penalty_free(runObj,rxyzR,rxyzP,rxyz,lambda,val,force)
     !BS: For computation of gradient see also personal notes in intel
     !notebook (paper version) from June 18th, 2014
     !
-    use module_defs
+    use module_precisions
     use bigdft_run
     use module_forces
     implicit none
@@ -288,10 +289,11 @@ subroutine lst_penalty_periodic(runObj,rxyzR_,rxyzP_,rxyz_,lambda,val,force)
     !June 2014   : finished non-periodic version
     !January 2015: OpenMP parallelized
     !March 2015  : generalized to full periodicity
-    use module_defs
+    use module_precisions
     use dictionaries
     use bigdft_run
     use module_forces
+    use module_bigdft_errors
     implicit none
     !parameters
     type(run_objects), intent(in) :: runObj
@@ -727,7 +729,7 @@ end subroutine lst_penalty_periodic
 !!end subroutine lst_penalty_periodic
 !=====================================================================
 subroutine fire(mhgpsst,uinp,runObj,rxyzR,rxyzP,lambda,rxyz,fxyz,epot)
-    use module_base
+    use module_precisions
     use bigdft_run
     use module_userinput
     use yaml_output
@@ -872,7 +874,7 @@ subroutine fire(mhgpsst,uinp,runObj,rxyzR,rxyzP,lambda,rxyz,fxyz,epot)
 end subroutine
 !=====================================================================
 subroutine convcheck(fmax,forcemax,check)
-  use module_base
+  use module_precisions
   implicit none
   real(gp), intent(in):: fmax, forcemax
   integer, intent(inout)::check
@@ -886,7 +888,7 @@ subroutine convcheck(fmax,forcemax,check)
 end subroutine convcheck
 !=====================================================================
 subroutine fnrmandforcemax(ff,fnrm,fmax,nat)
-  use module_base
+  use module_precisions
   implicit none
   integer, intent(in) :: nat
   real(gp), intent(in):: ff(3,nat)
@@ -914,7 +916,7 @@ subroutine dist2plane(point,nvec,ppoint,dist)
 !space. The point is 'point', the normalized normal vector of the plane is
 !'nvec', 'ppoint' is an arbitrary point on the plane !and the output is the
 !distance 'dist' 
-    use module_base
+    use module_precisions
     implicit none
     !parameters 
     real(gp), intent(in) :: point(3),nvec(3),ppoint(3)
@@ -930,7 +932,7 @@ end subroutine
 !=====================================================================
 subroutine nveclatvec(latvec,nvec)
 !Calculates the normalized normal vectors to the 3 planes of the cell
-    use module_base
+    use module_precisions
     implicit none
     !parameters
     real(gp), intent(in) :: latvec(3,3)
@@ -952,7 +954,7 @@ subroutine nveclatvec(latvec,nvec)
 end subroutine
 !=====================================================================
 subroutine give_rcut(latvec,necmin,rcut)
-    use module_base
+    use module_precisions
     implicit none
     !parameters
     real(gp), intent(in) :: latvec(3,3)
@@ -975,7 +977,7 @@ subroutine n_rep_dim(latvec,cut,nec1,nec2,nec3)
 !This subroutine will return how many periodic expansions for each lattice
 !vector direction are necessary for the periodic boundary conditions
 !for the given cut. nec1,nec2,nec3 for latvec(:,1),latvec(:,2),latvec(:,3)
-    use module_base
+    use module_precisions
     implicit none
     !parameters
     real(gp), intent(in) :: latvec(3,3)
@@ -1002,7 +1004,7 @@ subroutine n_rep_dim(latvec,cut,nec1,nec2,nec3)
 end subroutine
 !=====================================================================
 subroutine rxyz_cart2int(nat,latvec,rxyzint,rxyzcart)
-    use module_base
+    use module_precisions
 !This subrouine will convert cartesian to internal coordinates
     implicit none
     !parameters
@@ -1039,7 +1041,7 @@ end subroutine rxyz_cart2int
 !=====================================================================
 subroutine rxyz_int2cart(nat,latvec,rxyzint,rxyzcart)
     !This subrouine will convert the internal coordinates into cartesian coordinates
-    use module_base
+    use module_precisions
     implicit none
     real(gp):: rxyzint(3,nat), rxyzcart(3,nat),latvec(3,3)
     integer:: nat,iat
@@ -1051,7 +1053,7 @@ end subroutine rxyz_int2cart
 subroutine backtocell_cart(nat,latvec,rxyz)
 !This subroutine will transform back all atoms into the periodic cell
 !defined by the 3 lattice vectors in latvec=[v1.v2.v3]
-    use module_base
+    use module_precisions
     implicit none
     integer:: nat,i,iat,j
     real(gp) :: latvec(3,3), rxyz(3,nat), crossp(3),a(3),b(3), nvec(3,3), dist(6),eps,count
@@ -1071,7 +1073,7 @@ end subroutine backtocell_cart
 subroutine backtocell_cart_surface(nat,latvec,rxyz)
 !This subroutine will transform back all atoms into the periodic cell
 !defined by the 3 lattice vectors in latvec=[v1.v2.v3]
-    use module_base
+    use module_precisions
     implicit none
     integer:: nat,i,iat,j
     real(gp) :: latvec(3,3), rxyz(3,nat), crossp(3),a(3),b(3), nvec(3,3), dist(6),eps,count

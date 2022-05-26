@@ -15,7 +15,7 @@
 subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
      rxyz, nlpsp, GPU, orbs, kswfn, tmb, denspot, rhopotold, energs, &
      locregcenters)
-  use module_base
+  use module_precisions
   use module_interfaces, only: inputguess_gaussian_orbitals, &
        & write_eigenvalues_data
   use get_basis, only: getLocalizedBasis, allocate_precond_arrays, deallocate_precond_arrays
@@ -24,7 +24,9 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   use module_types
   use gaussians, only: gaussian_basis, deallocate_gwf, nullify_gaussian_basis
   use Poisson_Solver, except_dp => dp, except_gp => gp
-  use yaml_output
+  use module_bigdft_output
+  use module_bigdft_errors
+  use module_bigdft_mpi
   use sparsematrix_base, only: sparse_matrix, sparse_matrix_null, deallocate_sparse_matrix, &
                                sparsematrix_malloc, assignment(=), SPARSE_FULL
   use sparsematrix_init, only: matrixindex_in_compressed
@@ -39,6 +41,9 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   use locreg_operations
   use wrapper_linalg, only: det_3x3
   use at_domain, only: domain_volume
+  use f_precisions, only: UNINITIALIZED
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
   !Arguments
   integer, intent(in) :: iproc,nproc
@@ -993,12 +998,12 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
 
   if (input%lin%scf_mode==LINEAR_FOE .or. input%lin%scf_mode==LINEAR_NTPOLY) then
       call get_coeff(iproc,nproc,input%lin%scf_mode,orbs,at,rxyz,denspot,GPU,infoCoeff,energs,nlpsp,&
-           input%SIC,tmb,fnrm,.true.,.true.,.true.,.false.,.true.,0,0,0,0,order_taylor,input%lin%max_inversion_error,&
+           input%SIC,tmb,fnrm,.true.,.true.,.true.,.false.,.true.,0,0,0,order_taylor,input%lin%max_inversion_error,&
            input%calculate_KS_residue,input%calculate_gap, energs_work, .false., input%lin%coeff_factor,&
            input%tel, input%occopt, .false., input%store_overlap_matrices)
   else
       call get_coeff(iproc,nproc,LINEAR_MIXDENS_SIMPLE,orbs,at,rxyz,denspot,GPU,infoCoeff,energs,nlpsp,&
-           input%SIC,tmb,fnrm,.true.,.true.,.true.,.false.,.true.,0,0,0,0,order_taylor,input%lin%max_inversion_error,&
+           input%SIC,tmb,fnrm,.true.,.true.,.true.,.false.,.true.,0,0,0,order_taylor,input%lin%max_inversion_error,&
            input%calculate_KS_residue,input%calculate_gap, energs_work, .false., input%lin%coeff_factor, &
            input%tel, input%occopt, .false., input%store_overlap_matrices)
 

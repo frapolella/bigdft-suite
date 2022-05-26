@@ -1,4 +1,3 @@
-!> @file
 !!  Define the fortran types
 !! @author
 !!    Copyright (C) 2008-2015 BigDFT group (LG)
@@ -13,8 +12,7 @@
 module module_types
 
   use module_mixing, only : ab7_mixing_object
-  use module_base!, only : gp,wp,dp,tp,uninitialized,mpi_environment,mpi_environment_null,&
-  !bigdft_mpi,ndebug,memocc!,vcopy
+  use module_precisions
   use module_xc, only : xc_info
   use gaussians, only: gaussian_basis
   use Poisson_Solver, only: coulomb_operator
@@ -35,6 +33,10 @@ module module_types
   use locreg_operations,only: confpot_data
   use module_cfd
   use module_asd
+  use diis_sd_optimization, only: diis_objects
+  use wrapper_MPI, only: fmpi_win
+  use f_enums
+
   implicit none
 
   private
@@ -251,25 +253,6 @@ module module_types
     real(kind=8), dimension(:,:), pointer :: mat         !< DIIS matrix
   end type mixrhopotDIISParameters
 
-
-  !> Contains the arguments needed for the diis procedure (wavefunctions)
-  type, public :: diis_objects
-     logical :: switchSD    !< .true. swith to Steepest Descent
-     integer :: idiistol    !< Number of iterations when the energy is increasing
-     integer :: mids        !< Size of the current DIIS history (or matrix) <= idsx
-     integer :: ids         !< Iteration number
-     integer :: idsx        !< History of the diis (also if idiistol > idsx switch to SD)
-     real(gp) :: energy_min !< Minimal energy during the iterated process
-     real(gp) :: energy_old !< Previous value already fulfilled
-     real(gp) :: energy     !< Current value of energy
-     real(gp) :: alpha      !< Mixing coefficient
-     real(gp) :: alpha_max  !< Maximal value of alpha (step size with SD)
-     real(tp), dimension(:), pointer :: psidst        !< History of the given vectors (psi)
-     real(tp), dimension(:), pointer :: hpsidst       !< History of the corresponding hpsi
-     real(tp), dimension(:,:,:,:,:,:), pointer :: ads !< DIIS matrix
-  end type diis_objects
-
-
   !> Contains the information needed for the preconditioner
   type, public :: precond_data
     integer :: confPotOrder                                !< The order of the algebraic expression for Confinement potential
@@ -417,194 +400,6 @@ module module_types
 
 
  !> Define generic subroutine
-
- !> Timing categories
- character(len=*), parameter, private :: tgrp_pot='Potential'
- integer, save, public :: TCAT_EXCHANGECORR=TIMING_UNINITIALIZED
- integer, parameter, private :: ncls_max=6,ncat_bigdft=158   ! define timimg categories and classes
- character(len=*), parameter, private :: tgrp_paw='PAW'
- character(len=*), parameter, private :: tgrp_io='IO'
- integer, save, public :: TCAT_LIBPAW    = TIMING_UNINITIALIZED
- integer, save, public :: TCAT_PAW_DIJ   = TIMING_UNINITIALIZED
- integer, save, public :: TCAT_PAW_RHOIJ = TIMING_UNINITIALIZED
- integer, save, public :: TCAT_IO_MULTIPOLES = TIMING_UNINITIALIZED
- character(len=14), dimension(ncls_max), parameter, private :: clss = (/ &
-      'Communications'    ,  &
-      'Convolutions  '    ,  &
-      'Linear Algebra'    ,  &
-      'Other         '    ,  &
-!      'Potential     '    ,  &
-      'Initialization'    ,  &
-      'Finalization  '    /)
- character(len=14), dimension(3,ncat_bigdft), parameter, private :: cats = reshape((/ &
-                               !       Name           Class       Operation Kind
-      'ReformatWaves ','Initialization' ,'Small Convol  ' ,  &  !< Reformatting of input waves
-      'CrtDescriptors','Initialization' ,'RMA Pattern   ' ,  &  !< Calculation of descriptor arrays
-      'CrtLocPot     ','Initialization' ,'Miscellaneous ' ,  &  !< Calculation of local potential
-      'CrtProjectors ','Initialization' ,'RMA Pattern   ' ,  &  !< Calculation of projectors
-      'CrtPcProjects ','Initialization' ,'RMA Pattern   ' ,  &  !< Calculation of preconditioning projectors
-      'CrtPawProjects','Initialization' ,'RMA Pattern   ' ,  &  !< Calculation of abscalc-pawprojectors
-      'ApplyLocPotKin','Convolutions  ' ,'OpenCL ported ' ,  &  !< Application of PSP, kinetic energy
-      'ApplyProj     ','Other         ' ,'RMA pattern   ' ,  &  !< Application of nonlocal PSP
-      'Precondition  ','Convolutions  ' ,'OpenCL ported ' ,  &  !< Precondtioning
-      'Rho_comput    ','Convolutions  ' ,'OpenCL ported ' ,  &  !< Calculation of charge density (sumrho) computation
-      'Rho_commun    ','Communications' ,'AllReduce grid' ,  &  !< Calculation of charge density (sumrho) communication
-      'Pot_commun    ','Communications' ,'AllGathrv grid' ,  &  !< Communication of potential
-      'Pot_comm start','Communications' ,'MPI_types/_get' ,  &  !< Communication of potential
-      'Un-TransSwitch','Other         ' ,'RMA pattern   ' ,  &  !< Transposition of wavefunction, computation
-      'Un-TransComm  ','Communications' ,'ALLtoALLV     ' ,  &  !< Transposition of wavefunction, communication
-      'GramS_comput  ','Linear Algebra' ,'DPOTRF        ' ,  &  !< Gram Schmidt computation
-      'GramS_commun  ','Communications' ,'ALLReduce orbs' ,  &  !< Gram Schmidt communication
-      'LagrM_comput  ','Linear Algebra' ,'DGEMM         ' ,  &  !< Lagrange Multipliers computation
-      'LagrM_commun  ','Communications' ,'ALLReduce orbs' ,  &  !< Lagrange Multipliers communication
-      'Diis          ','Other         ' ,'Other         ' ,  &
-      !       'PSolv_comput  ','Potential     ' ,'3D FFT        ' ,  &
-      !       'PSolv_commun  ','Communications' ,'ALLtoALL      ' ,  &
-      !       'PSolvKernel   ','Initialization' ,'Miscellaneous ' ,  &
-!      'Exchangecorr  ','Potential     ' ,'Miscellaneous ' ,  &
-      'Forces        ','Finalization  ' ,'Miscellaneous ' ,  &
-      'Tail          ','Finalization  ' ,'Miscellaneous ' ,  &
-      'Loewdin_comput','Linear Algebra' ,'              ' ,  &
-      'Loewdin_commun','Communications' ,'ALLReduce orbs' ,  &
-      'Chol_commun   ','Communications' ,'              ' ,  &
-      'Chol_comput   ','Linear Algebra' ,'ALLReduce orbs' ,  &
-      'GS/Chol_comput','Linear Algebra' ,'              ' ,  &
-      'GS/Chol_commun','Communications' ,'ALLReduce orbs' ,  &
-      'Input_comput  ','Initialization' ,'Miscellaneous ' ,  &
-      'Input_commun  ','Communications' ,'ALLtoALL+Reduc' ,  &
-      'Davidson      ','Finalization  ' ,'Complete SCF  ' ,  &
-      'check_IG      ','Initialization' ,'Linear Scaling' ,  &
-      'constrc_locreg','Initialization' ,'Miscellaneous ' ,  &
-      'wavefunction  ','Initialization' ,'Miscellaneous ' ,  &
-      'create_nlpspd ','Initialization' ,'RMA pattern   ' ,  &
-      'p2pOrtho_post ','Communications' ,'irecv / irsend' ,  &
-      'p2pOrtho_wait ','Communications' ,'mpi_waitany   ' ,  &
-      'lovrlp_comm   ','Communications' ,'mpi_allgatherv' ,  &
-      'lovrlp_comp   ','Linear Algebra' ,'many ddots    ' ,  &
-      'lovrlp_compr  ','Other         ' ,'cut out zeros ' ,  &
-      'lovrlp_uncompr','Other         ' ,'insert zeros  ' ,  &
-      'extract_orbs  ','Other         ' ,'copy to sendb ' ,  &
-      'lovrlp^-1/2   ','Linear Algebra' ,'exact or appr ' ,  &
-      'lovrlp^-1/2old','Linear Algebra' ,'exact or appr ' ,  &
-      'lovrlp^-1/2com','Linear Algebra' ,'exact or appr ' ,  &
-      'lovrlp^-1/2par','Linear Algebra' ,'exact or appr ' ,  &
-      'build_lincomb ','Linear Algebra' ,'many daxpy    ' ,  &
-      'convolQuartic ','Convolutions  ' ,'No OpenCL     ' ,  &
-      'p2pSumrho_wait','Communications' ,'mpi_test/wait ' ,  &
-      'sumrho_TMB    ','Other         ' ,'port to GPU?  ' ,  &
-      'TMB_kernel    ','Linear Algebra' ,'dgemm         ' ,  &
-      'diagonal_seq  ','Linear Algebra' ,'dsygv         ' ,  &
-      'lovrlp^-1     ','Linear Algebra' ,'exact or appr ' ,  &
-      'lagmat_orthoco','Linear Algebra' ,'dgemm seq/par ' ,  &
-      'optimize_DIIS ','Other         ' ,'Other         ' ,  &
-      'optimize_SD   ','Other         ' ,'Other         ' ,  &
-      'mix_linear    ','Other         ' ,'Other         ' ,  &
-      'mix_DIIS      ','Other         ' ,'Other         ' ,  &
-      'ig_matric_comm','Communications' ,'mpi p2p       ' ,  &
-      'wf_signals    ','Communications' ,'Socket transf.' ,  &
-      'energs_signals','Communications' ,'Socket transf.' ,  &
-      'rhov_signals  ','Communications' ,'Socket transf.' ,  &
-      'init_locregs  ','Initialization' ,'Miscellaneous ' ,  &
-      'init_commSumro','Initialization' ,'Miscellaneous ' ,  &
-      'init_commPot  ','Initialization' ,'Miscellaneous ' ,  &
-      'init_commOrtho','Initialization' ,'Miscellaneous ' ,  &
-      'init_inguess  ','Initialization' ,'Miscellaneous ' ,  &
-      'init_matrCompr','Initialization' ,'Miscellaneous ' ,  &
-      'init_collcomm ','Initialization' ,'Miscellaneous ' ,  &
-      'init_collco_sr','Initialization' ,'Miscellaneous ' ,  &
-      'init_orbs_lin ','Initialization' ,'Miscellaneous ' ,  &
-      'init_repart   ','Initialization' ,'Miscellaneous ' ,  &
-      'initMatmulComp','Initialization' ,'Miscellaneous ' ,  &
-      'Pot_after_comm','Other         ' ,'global_to_loca' ,  &
-      !       'Init to Zero  ','Other         ' ,'Memset        ' ,  &
-      'calc_kernel   ','Other         ' ,'Miscellaneous ' ,  &
-      'commun_kernel ','Communications' ,'mpi_allgatherv' ,  &
-      'getlocbasinit ','Other         ' ,'Miscellaneous ' ,  &
-      'updatelocreg1 ','Other         ' ,'Miscellaneous ' ,  &
-      'linscalinit   ','Other         ' ,'Miscellaneous ' ,  &
-      'commbasis4dens','Communications' ,'Miscellaneous ' ,  &
-      'buildgrad_mcpy','Other         ' ,'Miscellaneous ' ,  &
-      'buildgrad_comm','Communications' ,'Allgatherv    ' ,  &
-      'allocommsumrho','Communications' ,'Miscellaneous ' ,  &
-      'ovrlptransComp','Other         ' ,'Miscellaneous ' ,  &
-      'ovrlptransComm','Communications' ,'mpi_allreduce ' ,  &
-      'lincombtrans  ','Other         ' ,'Miscellaneous ' ,  &
-      'glsynchham1   ','Communications' ,'load balancing' ,  &
-      'glsynchham2   ','Communications' ,'load balancing' ,  &
-      'gauss_proj    ','Other         ' ,'Miscellaneous ' ,  &
-      'sumrho_allred ','Communications' ,'mpiallred     ' ,  &
-      'deallocprec   ','Other         ' ,'Miscellaneous ' ,  &
-      'large2small   ','Other         ' ,'Miscellaneous ' ,  &
-      'small2large   ','Other         ' ,'Miscellaneous ' ,  &
-      'renormCoefCom1','Linear Algebra' ,'Miscellaneous ' ,  &
-      'renormCoefCom2','Linear Algebra' ,'Miscellaneous ' ,  &
-      'renormCoefComm','Communications' ,'Miscellaneous ' ,  &
-      'waitAllgatKern','Other         ' ,'Miscellaneous ' ,  &
-      'UnBlockPot    ','Other         ' ,'Overlap comms ' ,  &
-      'UnBlockDen    ','Other         ' ,'Overlap comms ' ,  &
-      'global_local  ','Initialization' ,'Unknown       ' ,  &
-      'wfd_creation  ','Other         ' ,'Miscellaneous ' ,  &
-      'comm_llr      ','Communications' ,'Miscellaneous ' ,  &
-      !       'AllocationProf','Other         ' ,'Allocate arrs ' ,  &
-      'dirmin_lagmat1','Linear Algebra' ,'grad calc     ' ,  &
-      'dirmin_lagmat2','Linear Algebra' ,'allgatherv    ' ,  &
-      'dirmin_dgesv  ','Linear Algebra' ,'dgesv/pdgesv  ' ,  &
-      'dirmin_sddiis ','Linear Algebra' ,'Miscellaneous ' ,  &
-      'dirmin_allgat ','Linear Algebra' ,'allgatherv    ' ,  &
-      'dirmin_sdfit  ','Linear Algebra' ,'allgatherv etc' ,  &
-      'chebyshev_comp','Linear Algebra' ,'matmul/matadd ' ,  &
-      'chebyshev_comm','Communications' ,'allreduce     ' ,  &
-      'chebyshev_coef','Other         ' ,'Miscellaneous ' ,  &
-      'FOE_auxiliary ','Other         ' ,'Miscellaneous ' ,  &
-      'FOE_init      ','Other         ' ,'Miscellaneous ' ,  &
-      'compressd_mcpy','Other         ' ,'Miscellaneous ' ,  &
-      'compressd_comm','Communications' ,'Allgatherv    ' ,  &
-      'foe_aux_mcpy  ','Other         ' ,'Miscellaneous ' ,  &
-      'foe_aux_comm  ','Communications' ,'Allgatherv    ' ,  &
-      'norm_trans    ','Other         ' ,'Miscellaneous ' ,  &
-      'misc          ','Other         ' ,'Miscellaneous ' ,  &
-      'sparse_copy   ','Other         ' ,'Miscellaneous ' ,  &
-      'constraineddft','Other         ' ,'Miscellaneous ' ,  &
-      'transfer_int  ','Other         ' ,'Miscellaneous ' ,  &
-      'Reformatting  ','Initialization' ,'Interpolation ' ,  &
-      'restart_wvl   ','Initialization' ,'inguess    rst' ,  &
-      'restart_rsp   ','Initialization' ,'inguess    rst' ,  &
-      'check_sumrho  ','Initialization' ,'unitary check ' ,  &
-      'check_pot     ','Initialization' ,'unitary check ' ,  &
-      'ApplyLocPot   ','Convolutions  ' ,'OpenCL ported ' ,  &
-      'ApplyLocKin   ','Convolutions  ' ,'OpenCL ported ' ,  &
-      'kernel_init   ','Other         ' ,'Fragment calc ' ,  &
-      'calc_energy   ','Linear Algebra' ,'allred etc    ' ,  &
-      'new_pulay_corr','Other         ' ,'Pulay forces  ' ,  &
-      'dev_from_unity','Other         ' ,'Miscellaneous ' ,  &
-      'ks_residue    ','Linear Algebra' ,'Miscellaneous ' ,  &
-      'weightanalysis','Linear Algebra' ,'Fragment calc ' ,  &
-      'tmbrestart    ','Initialization' ,'Miscellaneous ' ,  &
-      'readtmbfiles  ','Initialization' ,'Miscellaneous ' ,  &
-      'readisffiles  ','Initialization' ,'Miscellaneous ' ,  &
-      'purify_kernel ','Linear Algebra' ,'dgemm         ' ,  &
-      'potential_dims','Other         ' ,'auxiliary     ' ,  &
-      'sparse_matmul ','Linear Algebra' ,'self-made     ' ,  &
-      'transform_matr','Other         ' ,'small to large' ,  &
-      'calctrace_comp','Other         ' ,'Miscellaneous ' ,  &
-      'calctrace_comm','Communications' ,'allreduce     ' ,  &
-      'determinespars','Other         ' ,'Miscellaneous ' ,  &
-      'inittaskgroup ','Other         ' ,'Miscellaneous ' ,  &
-      'write_matrices','Other         ' ,'dump to disk  ' ,  &
-      'transformspars','Other         ' ,'Miscellaneous ' ,  &
-      'matrix_extents','Other         ' ,'Miscellaneous ' ,  &
-      'lin_inputguess','Other         ' ,'Miscellaneous ' ,  &
-      'ionic_energy  ','Other         ' ,'Miscellaneous ' ,  &
-      'dgemm_parallel','Linear Algebra' ,'(Sca)LAPACK   ' ,  &
-      'dsyev_parallel','Linear Algebra' ,'(Sca)LAPACK   ' ,  &
-      'dsygv_parallel','Linear Algebra' ,'(Sca)LAPACK   ' ,  &
-      'dgesv_parallel','Linear Algebra' ,'(Sca)LAPACK   ' ,  &
-      'dpotrf_paralle','Linear Algebra' ,'(Sca)LAPACK   ' ,  &
-      'dpotri_paralle','Linear Algebra' ,'(Sca)LAPACK   ' ,  &
-      'calc_bounds   ','Other         ' ,'Miscellaneous ' /),(/3,ncat_bigdft/))
- integer, dimension(ncat_bigdft), private, save :: cat_ids !< id of the categories to be converted
-
-
  public :: gaussian_basis
  public :: nullify_local_zone_descriptors!,locreg_descriptors
  !public :: wavefunctions_descriptors,atoms_data,DFT_PSP_projectors
@@ -612,8 +407,7 @@ module module_types
  public :: grid_dimensions,p2pComms,comms_linear,sparse_matrix,matrices
  public :: coulomb_operator,symmetry_data,atomic_structure,comms_cubic
  public :: nonlocal_psp_descriptors
- public :: default_lzd,find_category,old_wavefunction_null,old_wavefunction_free
- public :: bigdft_init_errors,bigdft_init_timing_categories
+ public :: default_lzd,old_wavefunction_null,old_wavefunction_free
  public :: deallocate_orbs,deallocate_locreg_descriptors
  public :: deallocate_paw_objects!,deallocate_wfd,
  public :: old_wavefunction_set
@@ -691,7 +485,7 @@ contains
   !> Fills the old_wavefunction structure with corresponding data
   !! Deallocate previous workspaces if already existing
   subroutine old_wavefunction_set(wfn,nat,norbp,Lzd,rxyz,psi)
-
+    use module_bigdft_arrays
     implicit none
     integer, intent(in) :: nat,norbp
     type(local_zone_descriptors), intent(in) :: Lzd
@@ -717,6 +511,7 @@ contains
 
 
   subroutine old_wavefunction_free(wfn)
+    use module_bigdft_arrays
     implicit none
     type(old_wavefunction), intent(inout) :: wfn
     !local variables
@@ -735,7 +530,7 @@ contains
 
   !> De-Allocate gaussian_basis type
   subroutine deallocate_gwf_c(G)
-    use module_base
+    use module_bigdft_arrays
     implicit none
     type(gaussian_basis_c) :: G
 
@@ -763,7 +558,7 @@ contains
   !> De-Allocate orbitals data structure, except eval pointer
   !! which is not allocated in the orbitals_descriptor routine
   subroutine deallocate_orbs(orbs)
-    use module_base
+    use module_bigdft_arrays
     implicit none
     !Arguments
     type(orbitals_data), intent(inout) :: orbs !< Orbital to de-allocate
@@ -786,7 +581,7 @@ contains
 
   !> Deallocate rho descriptors
   subroutine deallocate_rho_descriptors(rhodsc)
-    use module_base
+    use module_bigdft_arrays
     implicit none
     type(rho_descriptors) :: rhodsc
 
@@ -968,17 +763,6 @@ contains
   !
   !end subroutine nullify_wfn_metadata
 
-
-  subroutine nullify_diis_objects(diis)
-    implicit none
-    type(diis_objects),intent(inout) :: diis
-
-    nullify(diis%psidst)
-    nullify(diis%hpsidst)
-    nullify(diis%ads)
-
-  end subroutine nullify_diis_objects
-
   pure subroutine nullify_paw_objects(paw)
     implicit none
     type(paw_objects),intent(inout) :: paw
@@ -999,6 +783,7 @@ contains
     use m_pawcprj, only: pawcprj_free
     use m_pawfgrtab, only: pawfgrtab_free
     use m_pawrhoij, only: pawrhoij_free
+    use module_bigdft_arrays
     implicit none
     type(paw_objects),intent(inout) :: paw
 
@@ -1087,6 +872,7 @@ contains
 
 
   subroutine allocate_work_mpiaccumulate(w)
+    use module_bigdft_arrays
     implicit none
     type(work_mpiaccumulate),intent(inout) :: w
     w%receivebuf = f_malloc_ptr(w%ncount,id='w%receivebuf')
@@ -1095,6 +881,7 @@ contains
 
 
   subroutine deallocate_work_mpiaccumulate(w)
+    use module_bigdft_arrays
     implicit none
     type(work_mpiaccumulate),intent(inout) :: w
     call f_free_ptr(w%receivebuf)
@@ -1129,132 +916,6 @@ contains
     nullify(lzd%llr)
   end subroutine nullify_local_zone_descriptors
 
-
-  !> Define the BigDFT errors
-  subroutine bigdft_init_errors()
-    use dictionaries
-    !use module_input_keys, only: input_keys_errors
-    implicit none
-    external :: bigdft_severe_abort
-
-    call f_err_define('BIGDFT_RUNTIME_ERROR',&
-         'An invalid operation has been done during runtime',&
-         BIGDFT_RUNTIME_ERROR,&
-         err_action='Check the exact unrolling of runtime operations,'//&
-         ' likely something has been initialized/finalized twice')
-
-    call f_err_define('BIGDFT_MPI_ERROR',&
-         'An error of MPI library occurred',&
-         BIGDFT_MPI_ERROR,&
-         err_action='Check if the error is related to MPI library or runtime conditions')
-
-      call f_err_define('BIGDFT_LINALG_ERROR',&
-         'An error of linear algebra occurred',&
-         BIGDFT_LINALG_ERROR,&
-         err_action='Check if the matrix is correct at input, also look at the info value')
-
-      !The structure of input file is correct but the input variables have some trouble
-      call f_err_define('BIGDFT_INPUT_VARIABLES_ERROR',&
-         'An error while parsing the input variables occured',&
-         BIGDFT_INPUT_VARIABLES_ERROR,&
-         err_action='Check above which input variable has been not correctly parsed, or check their values')
-
-!!$    !define the errors of internal modules
-!!$    call input_keys_errors()
-
-      !If the file does not exist, we use the INPUT_OUTPUT_ERROR from futile
-      !This error is used when the input file is incorrect
-      call f_err_define('BIGDFT_INPUT_FILE_ERROR',&
-      'The input file is not correct',&
-         BIGDFT_INPUT_FILE_ERROR,&
-         err_action='Check the input file')
-
-    !define the severe operation via MPI_ABORT
-    call f_err_severe_override(bigdft_severe_abort)
-  end subroutine bigdft_init_errors
-
-
-  !> initialize the timing categories for BigDFT runs.
-  !! It is of course assumed that f_lib_initialize has already been called
-  subroutine bigdft_init_timing_categories()
-    use Poisson_Solver, only: PS_initialize_timing_categories
-    use sparsematrix_base
-    implicit none
-    !local variables
-    integer :: icls,icat
-
-    !initialize categories for the Poisson Solver
-    call PS_initialize_timing_categories()
-
-    !initialize groups
-    call f_timing_category_group(tgrp_pot,'Operations for local potential construction (mainly XC)')
-    call f_timing_category_group(tgrp_paw,'Operations done for PAW treatment')
-    call f_timing_category_group(tgrp_io,'Operations related to I/O')
-
-    do icls=2,ncls_max
-       call f_timing_category_group(trim(clss(icls)),'Empty description for the moment')
-    end do
-
-    !define the timing categories for exchange and correlation
-    call f_timing_category('Exchange-Correlation',tgrp_pot,&
-         'Operations needed to construct local XC potential',&
-         TCAT_EXCHANGECORR)
-
-    !define the categories for PAW
-    call f_timing_category('libPAW',tgrp_paw, 'Operations done inside libPAW',&
-         TCAT_LIBPAW)
-    call f_timing_category('paw dij',tgrp_paw, 'Computation of PAW dij terms',&
-         TCAT_PAW_DIJ)
-    call f_timing_category('paw rhoij',tgrp_paw, 'Computation of PAW rhoij terms',&
-         TCAT_PAW_RHOIJ)
-
-    ! define the categories for the I/O
-    call f_timing_category('dump multipoles', tgrp_io, 'Output of the multipoles to the standard output ',&
-         TCAT_IO_MULTIPOLES)
-
-
-    !! little by little, these categories should be transformed in the
-    !! new scheme dictated by f_timing API in time_profiling module of f_lib.
-
-    !initialize categories
-    do icat=1,ncat_bigdft
-       call f_timing_category(trim(cats(1,icat)),trim(cats(2,icat)),trim(cats(3,icat)),&
-            cat_ids(icat))
-    end do
-
-    ! Initialize sparse matrix timings
-    call sparsematrix_initialize_timing_categories()
-
-  end subroutine bigdft_init_timing_categories
-
-
-  !> Routine to convert timing categories from the old scheme to the API of f_lib
-  !! as soon as the timing categories are identified with their ID, this routine should disappear
-  subroutine find_category(category,cat_id)
-    use yaml_output, only: yaml_warning
-    implicit none
-    character(len=*), intent(in) :: category
-    integer, intent(out) :: cat_id !< id of the found category
-    !local variables
-    integer :: i
-    !controls if the category exists
-    cat_id=0
-    do i=1,ncat_bigdft
-       if (trim(category) == trim(cats(1,i))) then
-          cat_id=cat_ids(i)
-          exit
-       endif
-    enddo
-    if (cat_id==0) then
-       call f_err_throw('Timing routine error,'//&
-            ' requested category '//trim(category)//' has not been found',&
-            err_id=TIMING_INVALID)
-  !!$     if (bigdft_mpi%iproc==0) &
-  !!$          call yaml_warning('Requested timing category '//trim(category)//&
-  !!$          ' has not been found')
-       cat_id=TIMING_UNINITIALIZED
-    end if
-  end subroutine find_category
 
   pure subroutine nullify_DFT_wavefunctions(wfn)
     use communications_base, only: nullify_comms_linear, nullify_p2pComms
@@ -1326,10 +987,14 @@ contains
   subroutine evaltoocc(iproc,nproc,filewrite,wf0,orbs,occopt,norbu,norbd)
     !use module_base
     use yaml_output
+    use numerics, only: pi
     !use fermi_level, only: fermi_aux, init_fermi_level, determine_fermi_level
     use public_enums
     use abi_interfaces_numeric, only: abi_derf_ab
     use fermi_level, only: eval_to_occ
+    use f_precisions, only: UNINITIALIZED
+    use yaml_strings
+    use dictionaries
     implicit none
     logical, intent(in) :: filewrite
     integer, intent(in) :: iproc, nproc
@@ -1685,6 +1350,7 @@ contains
   !end subroutine deallocate_matrixindex_in_compressed_fortransposed
 
   subroutine deallocate_matrixindex_in_compressed_fortransposed2(mat_ind_compr)
+    use module_bigdft_arrays
     implicit none
     type(matrixindex_in_compressed_fortransposed2),intent(inout) :: mat_ind_compr
     call f_free_ptr(mat_ind_compr%section(-1)%ind_compr)

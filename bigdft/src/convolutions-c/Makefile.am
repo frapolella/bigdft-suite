@@ -19,7 +19,7 @@ EXTRA_PROGRAMS = conv_check convolution_sse convolution_sse_t
 
 CLEANFILES = fort.1 fort.98 *linkinfo
 
-AM_FCFLAGS = -I../modules @LIBABINIT_INCLUDE@ @MPI_INCLUDE@ -I. -I$(srcdir) 
+AM_FCFLAGS = -I../helpers @LIBABINIT_INCLUDE@ @MPI_INCLUDE@ -I. -I$(srcdir) 
 AM_CFLAGS = -Wall -Werror -O2 -msse3 -mtune=core2 -ftree-vectorize -ftree-vectorizer-verbose=9 -ffast-math
 #-funroll-loops -mtune=core2 -ftree-vectorize -floop-interchange -floop-strip-mine -floop-block
 AM_LDFLAGS = -L$(top_builddir)/src

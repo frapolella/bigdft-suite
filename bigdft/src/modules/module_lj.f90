@@ -16,8 +16,9 @@ module module_lj
 contains
 !=====================================================================
 subroutine init_lj(paramset,paramfile,units)
-    use module_base
     use yaml_output
+    use module_bigdft_mpi
+    use module_bigdft_errors
     implicit none
     !parameters
     character(len=*), intent(in) :: paramset
@@ -47,7 +48,7 @@ subroutine init_lj(paramset,paramfile,units)
 end subroutine
 !=====================================================================
 subroutine lenjon(nat,rxyz,fxyz,epot)
-    use module_defs, only: gp
+    use module_precisions
     !energy and forces for Lennard Jones potential
     !input: nat: number of atoms
     !       rxyz: positions of atoms

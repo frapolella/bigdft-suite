@@ -10,7 +10,8 @@
 
 !> Program test for the convolution in GPU with CUDA
 program conv_check_cuda
-  use module_base
+  use module_precisions
+  use module_bigdft_arrays
   implicit none
   integer  :: n1 !n(c) n2,n3
   real(gp) :: hx,r2,sigma2,x,y,z,maxdiff,arg !n(c) epot,hy,hz

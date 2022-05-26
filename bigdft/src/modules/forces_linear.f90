@@ -11,9 +11,14 @@ module forces_linear
   contains
 
     subroutine erf_stress(at,rxyz,hxh,hyh,hzh,n1i,n2i,n3i,n3p,iproc,nproc,ngatherarr,rho,tens)
-      use module_base
+      use module_precisions
       use module_types
       use module_fft_sg
+      use module_bigdft_mpi
+      use module_bigdft_profiling
+      use module_bigdft_errors
+      use numerics
+      use module_bigdft_arrays
       implicit none
       !passed var
       type(atoms_data), intent(in) :: at
@@ -200,8 +205,10 @@ module forces_linear
     !! recalculate the projectors at the end if refill flag is .true.
     subroutine nonlocal_forces_linear(iproc,nproc,npsidim_orbs,lr,hx,hy,hz,at,rxyz,&
          orbs,nlpsp,lzd,phi,denskern,denskern_mat,fsep,refill,calculate_strten,strten)
-      use module_base
+      use module_precisions
       use module_types
+      use module_bigdft_profiling
+      use module_bigdft_mpi
       use sparsematrix_base, only: sparse_matrix, matrices, sparsematrix_malloc, assignment(=), SPARSE_FULL
       use sparsematrix, only: gather_matrix_from_taskgroups
       use public_enums, only: PSPCODE_HGH,PSPCODE_HGH_K,PSPCODE_HGH_K_NLCC,&
@@ -210,6 +217,7 @@ module forces_linear
       use yaml_output
       use locregs
       use at_domain, only: domain_volume
+      use module_bigdft_arrays
       implicit none
       !Arguments-------------
       type(atoms_data), intent(in) :: at
@@ -447,7 +455,7 @@ module forces_linear
     
     subroutine determine_dimension_scalprod(calculate_strten, natp, isat, at, lzd, nlpsp, &
                orbs, supfun_per_atom, ndir, nscalprod_send)
-      use module_base
+      use module_bigdft_profiling
       use module_types, only: atoms_data, local_zone_descriptors, &
                               DFT_PSP_projectors, orbitals_data
       use psp_projectors, only: DFT_PSP_projector_iter, DFT_PSP_projectors_iter_new, DFT_PSP_projectors_iter_next
@@ -480,7 +488,7 @@ module forces_linear
       norbp_if: if (orbs%norbp>0) then
     
          !look for the strategy of projectors application
-         if (DistProjApply) then
+         if (nlpsp%on_the_fly) then
             !apply the projectors on the fly for each k-point of the processor
             !starting k-point
             ikpt=orbs%iokpt(1)
@@ -555,11 +563,13 @@ module forces_linear
     subroutine calculate_scalprod(iproc, natp, isat, ndir, i_max, l_max, m_max, npsidim_orbs, orbs, &
                lzd, nlpsp, at, lr, hx, hy, hz, is_supfun_per_atom, phi, &
                nscalprod_send, scalprod_send_lookup, scalprod_sendbuf_new)
-      use module_base
+      use module_precisions
+      use module_bigdft_profiling
       use module_types, only: orbitals_data, local_zone_descriptors, &
                               atoms_data, DFT_PSP_projectors
       use psp_projectors, only: projector_has_overlap
       use locregs, only: locreg_descriptors
+      use module_bigdft_arrays
       implicit none
     
       ! Calling arguments
@@ -601,7 +611,7 @@ module forces_linear
       norbp_if: if (orbs%norbp>0) then
     
          !look for the strategy of projectors application
-         if (DistProjApply) then
+         if (nlpsp%on_the_fly) then
             !apply the projectors on the fly for each k-point of the processor
             !starting k-point
             ikpt=orbs%iokpt(1)
@@ -740,8 +750,10 @@ module forces_linear
                ndir, i_max, l_max, m_max, scalprod_sendbuf_new, &
                supfun_per_atom, is_supfun_per_atom, &
                nscalprod_send, scalprod_send_lookup, scalprod_new, scalprod_lookup)
-      use module_base
+      use module_bigdft_profiling
+      use module_bigdft_mpi
       use module_types, only: atoms_data
+      use module_bigdft_arrays
       implicit none
     
       ! Calling arguments
@@ -936,12 +948,13 @@ module forces_linear
                is_supfun_per_atom, calculate_strten, vol, nscalprod_recv, scalprod_lookup, &
                fxyz_orb, Enl, strten, fsep)
       !use module_base
-      use dynamic_memory
-      use module_defs
+      use module_bigdft_arrays
+      use module_precisions
       use module_types, only: atoms_data, orbitals_data
       use sparsematrix_base, only: sparse_matrix
       use sparsematrix_init, only: matrixindex_in_compressed
       use public_enums, only: PSPCODE_HGH, PSPCODE_HGH_K, PSPCODE_HGH_K_NLCC
+      use module_bigdft_profiling
       implicit none
     
       ! Calling arguments
@@ -1172,7 +1185,9 @@ module forces_linear
     subroutine local_hamiltonian_stress_linear(iproc, nproc, orbs, lzd, hx, hy, hz, npsidim, &
          psi, &!psit_c, psit_f, &
          collcom, msmat, maux, mmat, lsmat, lmat, tens)
-      use module_base
+      use module_precisions
+      use module_bigdft_profiling
+      use module_bigdft_mpi
       use module_types
       !use module_xc
       use sparsematrix_base, only: sparse_matrix, matrices
@@ -1182,6 +1197,7 @@ module forces_linear
       use communications, only: transpose_localized
       use transposed_operations, only: calculate_overlap_transposed
       use locreg_operations
+      use module_bigdft_arrays
       implicit none
       integer,intent(in) :: iproc, nproc
       type(orbitals_data), intent(in) :: orbs
@@ -1364,7 +1380,8 @@ end module forces_linear
 
 !> Create projectors from gaussian decomposition.
 subroutine atom_projector(nl, iat, idir, lr, kpoint, nwarnings)
-  use module_base, only: gp, f_routine, f_release_routine
+  use module_precisions
+  use module_bigdft_profiling
   use locregs, only: locreg_descriptors
   use psp_projectors_base
   use f_enums

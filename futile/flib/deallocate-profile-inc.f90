@@ -7,8 +7,9 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 
-
- !local variables
+  logical, intent(in), optional :: cptr
+  !local variables
+  logical :: c_free
   integer :: ierror
   ! logical :: use_global
   integer(kind=8) :: ilsize
@@ -21,9 +22,12 @@
   type(dictionary), pointer :: info
   character(len=info_length) :: val
 
-  if (f_err_raise(ictrl == 0,&
-       'ERROR (f_free): the routine f_malloc_initialize has not been called',&
-       ERR_MALLOC_INTERNAL)) return
+  if (ictrl==0) then
+    !f_err_raise(ictrl == 0,&
+    call f_err_throw('ERROR (f_free): the routine f_malloc_initialize has not been called',&
+         ERR_MALLOC_INTERNAL)
+    return
+  end if
   nullify(info)
 
   !here we should add a control of the OMP behaviour of allocation

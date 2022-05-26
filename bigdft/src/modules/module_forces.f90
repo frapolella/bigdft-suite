@@ -22,12 +22,13 @@ contains
 
 
 subroutine clean_forces(iproc,astruct,rxyz,fxyz,fnoise,run_mode)
-    use module_base
+    use module_precisions
     use f_utils                                                        
-    use dynamic_memory                                                 
+    use module_bigdft_arrays                                                 
     use public_enums
     use module_atoms
     use yaml_output
+    use f_enums
     !parameters
     implicit none
     integer, intent(in) :: iproc
@@ -68,8 +69,9 @@ end subroutine clean_forces
 
 
 subroutine clean_forces_base(astruct,fxyz)
-  use module_base
+  use module_precisions
   use module_atoms
+  use wrapper_linalg, only: nrm2
   implicit none
   !parameters
   type(atomic_structure), intent(in) :: astruct
@@ -141,10 +143,11 @@ end subroutine clean_forces_base
 
 
 subroutine clean_forces_dft(iproc,astruct,rxyz,fxyz,fnoise)
-  use module_base
+  use module_precisions
   use module_atoms
   use yaml_output
   use at_domain, only: domain_periodic_dims,domain_geocode
+  use module_bigdft_arrays
   implicit none
   !Arguments
   integer, intent(in) :: iproc
@@ -280,9 +283,10 @@ END SUBROUTINE clean_forces_dft
 
 !> Print the atomic forces
 subroutine write_forces(astruct,fxyz,label)
-   use module_base
+   use module_precisions
    use module_atoms
    use yaml_output
+   use yaml_strings
    implicit none
    !Arguments
    type(atomic_structure), intent(in) :: astruct

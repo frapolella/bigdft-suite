@@ -65,6 +65,7 @@ AX_FC_DEFS()
 AX_FC_F2003()
 AX_FC_OPENMP()
 AX_FC_RPATH()
+AX_FC_TYPE_MISMATCH()
 
 dnl Set if the module name are capitalized or not with the FC compiler.
 AX_FC_MOD()
@@ -207,8 +208,8 @@ wrappers/mpi/mpi_config.inc
 c-bindings/Makefile
 src/configure.inc
 src/Makefile
-src/python/Makefile
-src/python/futile/Makefile
+python/Makefile
+python/futile/Makefile
 tests/Makefile
 tests/fft/Makefile
 tests/flib/Makefile
@@ -229,6 +230,7 @@ Basics:
   Fortran77 flags:           $FFLAGS
   Linker flags:              $LDFLAGS
   Linked libraries:          $LIBS_EXT_DEPS $LIBS
+  Futile link line:          $LIB_FUTILE_LIBS
 
 Build:
   Dynamic library:           $ax_build_dynamic
@@ -245,6 +247,9 @@ Options:
   With libyaml:              $ax_have_yaml
    | C flags:                $LIB_YAML_CFLAGS
    | linked libraries:       $LIB_YAML_LIBS
+  With linalg:
+   | C flags:                $LINALG_CFLAGS
+   | linked libraries:       $LINALG_LIBS
 
 Installation paths:
   Source code location:      ${srcdir}
@@ -254,6 +259,7 @@ Installation paths:
   Static libraries:          $libdir
   Fortran modules:           $moduledir
   Documentation:             $docdir
+  Python:                    $pythondir
 "
 
 if test x"$ac_use_mpi" = x"warn" -o x"$withscalapack" = x"warn" ; then

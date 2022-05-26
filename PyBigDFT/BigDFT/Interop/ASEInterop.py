@@ -7,24 +7,40 @@ https://wiki.fysik.dtu.dk/ase/
 from ase.calculators.calculator import Calculator
 
 
-def bigdft_to_ase(frag):
+def bigdft_to_ase(sys):
     """
-    Given a BigDFT fragment, this transforms that fragment into an ASE
+    Given a BigDFT system, this transforms that system into an ASE
     collection of atoms.
 
     Args:
-      frag (BigDFT.Fragments.Fragment): the fragment to convert.
+      frag (BigDFT.Systems.System): the system to convert.
 
     Returns:
       (ase.Atoms): a collection of atoms for ASE.
     """
     from ase import Atom, Atoms
-    atlist = []
-    for at in frag:
-        pos = at.get_position("angstroem")
-        atlist += [Atom(at.sym, (pos[0], pos[1], pos[2]))]
+    from ase.units import Bohr
 
-    return Atoms(atlist)
+    atlist = []
+    for frag in sys.values():
+        for at in frag:
+            pos = at.get_position("angstroem")
+            atlist += [Atom(at.sym, (pos[0], pos[1], pos[2]))]
+
+    cellargs = {}
+    if sys.cell is not None and sys.cell.get_boundary_condition() != "free":
+        cellargs["cell"] = []
+        cellargs["pbc"] = []
+
+        for i in range(3):
+            if sys.cell[i, i] == float("inf"):
+                cellargs["cell"].append([0, 0, 0])
+                cellargs["pbc"].append(False)
+            else:
+                cellargs["cell"].append([x*Bohr for x in sys.cell[i, :]])
+                cellargs["pbc"].append(True)
+
+    return Atoms(atlist, **cellargs)
 
 
 def ase_to_bigdft(mol):
@@ -49,22 +65,22 @@ def ase_to_bigdft(mol):
     return frag
 
 
-def ase_potential_energy(fragment, ase_calculator):
+def ase_potential_energy(sys, ase_calculator):
     """
     Given a ASE calculator, calculates the potential energy
-    of a BigDFT fragment.
+    of a BigDFT System.
 
     Args:
-        fragment (BigDFT.Fragments.Fragment): a BigDFT fragment
+        sys (BigDFT.Systems.System): a BigDFT system
         ase_calculator (ase.calculators.calculator.Calculator): ASE calculator
 
     Returns:
         float: the potential energy, in Hartree
     """
-    from ase.units import Hartree, eV
-    asys = bigdft_to_ase(fragment)
+    from ase.units import Hartree
+    asys = bigdft_to_ase(sys)
     asys.set_calculator(ase_calculator)
-    return asys.get_potential_energy() * eV / Hartree
+    return asys.get_potential_energy() / Hartree
 
 
 class BigASECalculator(Calculator):
@@ -81,29 +97,26 @@ class BigASECalculator(Calculator):
     def __init__(self, parameters, calc, restart=None,
                  ignore_bad_restart_file=False, directory=".", label=None,
                  atoms=None, **kwargs):
-        # Handle parameters
-        self.parameters = parameters
-        self.code = calc
-
-        self.rundir = directory
-        self.label = label
-        self.atoms = atoms
-
-        # Internal data.
-        self.log = None
 
         # Call the Super Method
         Calculator.__init__(self, restart, ignore_bad_restart_file,
                             label, atoms, **kwargs)
 
+        # Internal data.
+        self.log = None
+        self.code = calc
+        self.parameters = parameters
+        self.rundir = directory
+
+        if calc.get_global_option("skip"):
+            raise ValueError("BigDFT Calculator Should Have Skip Off")
+
     def calculation_required(self, atoms, quantities):
         """
         https://wiki.fysik.dtu.dk/ase/_modules/ase/calculators/interface.html
         """
-        from copy import deepcopy
-
         if atoms != self.atoms:
-            self.atoms = deepcopy(atoms)
+            self.atoms = atoms.copy()
             return True
         elif self.log is None:
             return True
@@ -115,6 +128,7 @@ class BigASECalculator(Calculator):
         https://wiki.fysik.dtu.dk/ase/_modules/ase/calculators/interface.html
         """
         from numpy import array
+        from ase.units import Bohr, Hartree
 
         if self.calculation_required(atoms, quantities=["forces"]):
             self._run_calculation()
@@ -124,24 +138,49 @@ class BigASECalculator(Calculator):
         forces = []
         for at in sys["FRAG:0"]:
             forces.append(at.get_force())
-        return array(forces)
+
+        self.results["forces"] = array(forces) * (Hartree / Bohr)
+        return self.results["forces"]
 
     def get_potential_energy(self, atoms=None, force_consistent=False):
         """
         https://wiki.fysik.dtu.dk/ase/_modules/ase/calculators/interface.html
         """
+        from ase.units import Hartree
         if self.calculation_required(atoms, quantities=["energy"]):
             self._run_calculation()
-        return self.log.energy
+        self.results["energy"] = self.log.energy * Hartree
+        return self.results["energy"]
+
+    def get_stress(self, atoms=None):
+        from ase.units import Bohr, Hartree
+        from numpy import zeros
+        if self.calculation_required(atoms, quantities=["stress"]):
+            self._run_calculation()
+        self.results["stress"] = zeros((3, 3))
+        for i in range(3):
+            for j in range(3):
+                self.results["stress"][i, j] = self.log.stress_tensor[i][j]
+        self.results["stress"] *= Hartree / Bohr**3
+        return self.results["stress"]
 
     def _create_system(self):
         """
         Create a BigDFT system from the atoms of this calculator.
         """
-        from BigDFT.Fragments import System
+        from BigDFT.Systems import System
+        from BigDFT.UnitCells import UnitCell
 
         sys = System()
         sys["FRAG:0"] = ase_to_bigdft(self.atoms)
+
+        if self.atoms.cell is not None:
+            if any(self.atoms.get_pbc()):
+                if not self.atoms.cell.orthorhombic:
+                    raise ValueError("Only orthorhombic cells are supported.")
+                vec = [float(self.atoms.cell[i, i]) if self.atoms.get_pbc()[i]
+                       else float("inf") for i in range(3)]
+                sys.cell = UnitCell(vec, units="angstroem")
 
         return sys
 
@@ -157,32 +196,111 @@ class BigASECalculator(Calculator):
                                  name=self.label, run_dir=self.rundir)
 
 
+class RemoteBigDFTASECalculator(BigASECalculator):
+    """
+    This calculator can be used by ASE to run remote BigDFT calculations.
+
+    Args:
+      parameters (BigDFT.Inputfiles.Inputfile): the input parameters to use.
+      calc (BigDFT.Calculators.SystemCalculator): the calculator to use.
+      runner_args (dict): the arguments that are passed to a remote runner
+        when it is created.
+      directory (str): the directory to run the calculation in.
+      label (str): a label for this particular calculation.
+      atoms (ase.Atoms): an ase collection of atoms to compute.
+    """
+    def __init__(self, parameters, calc, runner_args, restart=None,
+                 ignore_bad_restart_file=False, directory=".", label=None,
+                 atoms=None, **kwargs):
+        # Call the Super Method
+        BigASECalculator.__init__(self, parameters=parameters, calc=calc, restart=restart,
+                 ignore_bad_restart_file=ignore_bad_restart_file,
+                 directory=directory, label=label,
+                 atoms=atoms, **kwargs)
+
+        # Internal data.
+        self.runner_args = runner_args
+
+    def _run_calculation(self):
+        import BigDFT.RemoteRunners as R
+        from time import sleep
+
+        def single_point(sys, inp, code, label, run_dir):
+            return code.run(input=inp, posinp=sys.get_posinp(),
+                            name=label, run_dir=run_dir)
+
+        fargs = {"sys": self._create_system(), "inp": self.parameters, "code": self.code,
+                 "label": self.label, "run_dir": self.rundir}
+
+        runner = R.RemoteRunner(single_point, arguments=fargs,
+                                name=self.label, **self.runner_args)
+        runner.run(asynchronous=True, skip=False)
+
+        while not runner.is_finished(verbose=False, anyfile=False):
+            sleep(1)
+        self.log = runner.fetch_result()
+
+
 def _example():
     """Example of using ASE interoperability"""
     from BigDFT.IO import XYZReader
+    from BigDFT.Inputfiles import Inputfile
+    from BigDFT.Calculators import SystemCalculator
     from BigDFT.Fragments import Fragment
+    from BigDFT.Systems import System
     from ase.calculators.lj import LennardJones
+    from BigDFT.UnitCells import UnitCell
     from ase.units import Hartree
     from ase.optimize import BFGS
     from os.path import join
     from copy import deepcopy
 
     # Create a system.
-    reader = XYZReader(join("Database", "XYZs", "Ar.xyz"))
-    frag1 = Fragment(xyzfile=reader)
-    frag2 = deepcopy(frag1)
-    frag2.translate([-2, 0, 0])
-    fsys = frag1 + frag2
+    sys = System()
+    reader = XYZReader("Ar")
+    sys["FRA:1"] = Fragment(xyzfile=reader)
+    sys["FRA:2"] = deepcopy(sys["FRA:1"])
+    sys["FRA:2"].translate([-2, 0, 0])
 
     # Skip straight to the potential energy.
-    print(ase_potential_energy(fsys, LennardJones()))
+    print(ase_potential_energy(sys, LennardJones()))
 
     # Advanced used.
-    asys = bigdft_to_ase(fsys)
+    asys = bigdft_to_ase(sys)
     asys.set_calculator(LennardJones())
     dyn = BFGS(asys)
     dyn.run(fmax=0.05)
     print(asys.get_potential_energy() / Hartree)
+
+    # Unit cells
+    sys.cell = UnitCell([5, 5, 5], units="bohr")
+    print(ase_potential_energy(sys, LennardJones()))
+    sys.cell = UnitCell([5, float("inf"), 5], units="bohr")
+    print(ase_potential_energy(sys, LennardJones()))
+    sys.cell = UnitCell([float("inf"), float("inf"), 5], units="bohr")
+    print(ase_potential_energy(sys, LennardJones()))
+
+    # We can also use BigDFT with ase.
+    inp = Inputfile()
+    inp.set_xc("PBE")
+    inp.set_hgrid(0.4)
+    code = SystemCalculator(verbose=False)
+    sys.cell = UnitCell()
+    print(ase_potential_energy(sys, BigASECalculator(inp, code,
+                                                     directory="work",
+                                                     label="ase-free")))
+    sys.cell = UnitCell([5, 5, 5], units="bohr")
+    print(ase_potential_energy(sys, BigASECalculator(inp, code,
+                                                     directory="work",
+                                                     label="ase-periodic")))
+    sys.cell = UnitCell([5, float("inf"), 5], units="bohr")
+    print(ase_potential_energy(sys, BigASECalculator(inp, code,
+                                                     directory="work",
+                                                     label="ase-surface")))
+    sys.cell = UnitCell([float("inf"), float("inf"), 5], units="bohr")
+    print(ase_potential_energy(sys, BigASECalculator(inp, code,
+                                                     directory="work",
+                                                     label="ase-wire")))
 
 
 if __name__ == "__main__":

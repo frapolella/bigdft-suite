@@ -1,5 +1,4 @@
 module multipole
-  use module_base
   use multipole_base, only: external_potential_descriptors, lmax
   use public_enums
   use f_harmonics, only: solid_harmonic
@@ -28,10 +27,13 @@ module multipole
     !! At the moment only the monopoles are taken into account.
     !! this routine will need rewriting with the help of f_multipoles structure
     subroutine interaction_multipoles_ions(iproc, mesh, ep, at, eion, fion)
+      use module_precisions
       use module_atoms
       use yaml_output, only: yaml_map
       use box, only: cell
       use at_domain, only: rxyz_ortho,square_gd
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -103,10 +105,13 @@ module multipole
     !> Calculate the interaction between the external multipoles.
     !! At the moment only the monopoles are taken into account.
     subroutine ionic_energy_of_external_charges(iproc, mesh, ep, at, eion)
+      use module_precisions
       use module_types, only: atoms_data
       use yaml_output, only: yaml_map
       use box, only: cell
       use at_domain, only: square_gd
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -180,18 +185,25 @@ module multipole
                verbosity, ixc, pot, &
                center_cores, rxyz, ixyz0, write_directory, dipole_total, quadrupole_total, all_norms_ok, &
                rho_mp, pot_mp)
+      use module_precisions
       use module_types, only: DFT_local_fields
       use locregs, only: locreg_descriptors
-      use Poisson_Solver, except_dp => dp
+      use Poisson_Solver, except_dp => dp, except_gp => gp
       use module_atoms, only: atoms_data
       use bounds, only: ext_buffers,isf_box_buffers
-      use yaml_output
+      use module_bigdft_output
+      use module_bigdft_errors
+      use module_bigdft_mpi
       use io, only: plot_density
 !      use bounds, only: geocode_buffers
       use box
       use at_domain, only: domain_periodic_dims
       use gaussians
       use module_atoms, only: atomic_cores_charge_density
+      use module_bigdft_arrays
+      use module_bigdft_profiling
+      use numerics
+      use wrapper_linalg
       implicit none
 
       ! Calling arguments
@@ -1168,6 +1180,7 @@ module multipole
 
 
     function calc_monopole(q, rnrm1) result(mpm)
+      use module_precisions
       implicit none
       ! Calling arguments
       real(dp),dimension(1),intent(in) :: q
@@ -1180,6 +1193,8 @@ module multipole
 
 
     function calc_dipole(q, r, rnrm3) result(dpm)
+      use module_precisions
+      use numerics
       implicit none
       ! Calling arguments
       real(dp),dimension(3),intent(in) :: q
@@ -1197,6 +1212,7 @@ module multipole
 
 
     function calc_quadropole(q, r, rnrm5) result(qpm)
+      use module_precisions
       implicit none
       ! Calling arguments
       real(dp),dimension(5),intent(in) :: q
@@ -1257,10 +1273,11 @@ module multipole
 
 
     subroutine write_multipoles_new(ep, ll, units, delta_rxyz, on_which_atom, scaled, monopoles_analytic, do_guess_type)
-      use yaml_output
-      use numerics, only: Bohr_Ang
+      use module_bigdft_output
+      use module_bigdft_errors
       use f_precisions, only: db => f_double
-      use module_types, only: TCAT_IO_MULTIPOLES
+      use module_bigdft_profiling
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments
@@ -1483,7 +1500,8 @@ module multipole
     !! r_exponent indicates how the function is multiplied by r: The final result is given by S_lm*r^(r_exponent*l), with the
     !! definition of the S_lm ar given above. r_exponent can also be negative, e.g. -1 to yield the "real" spherical harmonics.
     function spherical_harmonic(r_exponent, rmax, l, m, x, y, z) result(sh)
-      use module_base, only: pi => pi_param
+      use numerics, only: pi
+      use module_bigdft_errors
       implicit none
       ! Calling arguments
       integer,intent(in) :: r_exponent
@@ -1836,13 +1854,16 @@ module multipole
 
     !>apply the Slm operator onto a set of support functions
     subroutine apply_Slm(l,m,mesh_global,hgrids,acell,psi_ob,nphi,Slmphi,integrate_in_sphere,centers)
-      use module_base
+      use module_precisions
       use locreg_operations
       use locregs, only: get_isf_offset
       use orbitalbasis
 !!$      use bounds, only: geocode_buffers
       use box
       use at_domain
+      use module_bigdft_arrays
+      use module_bigdft_profiling
+      use numerics
       implicit none
       integer, intent(in) :: l, m, nphi
       type(cell), intent(in) :: mesh_global
@@ -1982,8 +2003,8 @@ module multipole
 
     !>calculate the multipoles of phi
     subroutine Qlm_phi(lmax,mesh_global,hgrids,acell,psi_ob,Qlm,integrate_in_sphere,centers)
-      use module_defs
-      use dynamic_memory
+      use module_precisions
+      use module_bigdft_arrays
       use f_utils
       use locreg_operations
       use locregs, only: get_isf_offset
@@ -1991,6 +2012,8 @@ module multipole
 !!$      use bounds, only: geocode_buffers
       use box
       use at_domain
+      use numerics
+      use module_bigdft_profiling
       implicit none
       integer, intent(in) :: lmax
       type(cell), intent(in) :: mesh_global
@@ -2128,8 +2151,8 @@ module multipole
 
 
     subroutine calculate_multipole_matrix(iproc, nproc, l, m, nphi, phi1, phi2, nphir, hgrids, &
-               orbs, collcom, lzd, smmd, smat, aux, locregcenter, ingegration_volume, multipole_matrix)
-      use module_base
+         orbs, collcom, lzd, smmd, smat, aux, locregcenter, ingegration_volume, multipole_matrix)
+      use module_precisions
       use module_types, only: orbitals_data, comms_linear, local_zone_descriptors, linmat_auxiliary
       use locreg_operations,only: workarr_sumrho, initialize_work_arrays_sumrho, deallocate_work_arrays_sumrho
       use sparsematrix_base, only: sparse_matrix, matrices, sparse_matrix_metadata
@@ -2139,6 +2162,9 @@ module multipole
 !      use bounds, only: geocode_buffers
       use orthonormalization, only: overlap_matrix
       use orbitalbasis
+      use module_bigdft_arrays
+      use module_bigdft_errors
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -2205,6 +2231,7 @@ module multipole
     end subroutine calculate_multipole_matrix
 
     pure function closest_image(t,L,periodic) result(x)
+      use module_precisions
       implicit none
       logical, intent(in) :: periodic
       real(gp), intent(in) :: t !< point
@@ -2250,7 +2277,7 @@ module multipole
       use communications, only: transpose_localized
       use orthonormalization, only: orthonormalizelocalized,overlap_matrix
       use module_atoms, only: atoms_data
-      use yaml_output
+      use module_bigdft_output
       use multipole_base, only: external_potential_descriptors_null, multipole_set_null, multipole_null, &
            deallocate_external_potential_descriptors
       use orbitalbasis
@@ -2261,6 +2288,12 @@ module multipole
       use box, only: cell
       use at_domain, only: bc_periodic_dims, geocode_to_bc
       use io, only: get_sparse_matrix_format
+      use module_bigdft_arrays
+      use module_bigdft_errors
+      use module_bigdft_mpi
+      use module_bigdft_profiling
+      use numerics
+      use wrapper_linalg
       implicit none
       ! Calling arguments
       integer,intent(in) :: iproc, nproc, comm, lmax, ixc
@@ -3011,8 +3044,8 @@ module multipole
 
 
   subroutine extract_matrix(smat, matrix_compr, n, mat_lookup, matrix)
-    use module_defs
-    use dynamic_memory
+    use module_bigdft_arrays
+    use module_bigdft_profiling
     use f_utils
     use sparsematrix_base,only: sparse_matrix, matrices
     use sparsematrix_init, only: matrixindex_in_compressed
@@ -3109,11 +3142,12 @@ module multipole
 
 
   subroutine init_extract_matrix_lookup(smat, neighbor, n, matrix_lookup)
-    use module_defs
-    use dynamic_memory
+    use module_bigdft_arrays
     use f_utils
     use sparsematrix_base,only: sparse_matrix, matrices
     use sparsematrix_init, only: matrixindex_in_compressed
+    use module_bigdft_errors
+    use module_bigdft_profiling
     implicit none
 
     ! Calling arguments
@@ -3539,7 +3573,8 @@ module multipole
 
 
   subroutine order_eigenvalues(n, eigenvalues, ids)
-    use module_base
+    use module_bigdft_arrays
+    use module_bigdft_profiling
     use sort, only: QsortC
     implicit none
 
@@ -3597,7 +3632,7 @@ module multipole
 
 
  subroutine calculate_projector(n, ntot, nmax, kkat, ids, evals, coeff, occ_all, proj)
-   use module_base
+   use module_bigdft_profiling
    implicit none
 
    ! Calling arguments
@@ -3633,17 +3668,22 @@ module multipole
 
 
  subroutine unitary_test_multipoles(iproc, nproc, nphi, nphir, orbs, lzd, smmd, smat, collcom, hgrids)
-   use module_base
+   use module_precisions
    use module_types, only: orbitals_data, comms_linear, local_zone_descriptors, comms_linear
    use sparsematrix_base, only: sparse_matrix, matrices, SPARSE_TASKGROUP, assignment(=), &
                                 matrices_null, sparsematrix_malloc_ptr, deallocate_matrices, &
                                 sparse_matrix_metadata
    use locreg_operations,only: workarr_sumrho, initialize_work_arrays_sumrho, deallocate_work_arrays_sumrho
    use locregs, only: get_isf_offset
-   use yaml_output
+   use module_bigdft_output
+   use module_bigdft_errors
 !!$   use bounds, only: geocode_buffers
    use orbitalbasis
    use at_domain, only: domain_geocode
+   use module_bigdft_arrays
+   use module_bigdft_profiling
+   use numerics
+   use module_bigdft_mpi
    implicit none
    ! Calling arguments
    integer,intent(in) :: iproc, nproc, nphi, nphir
@@ -3927,7 +3967,7 @@ module multipole
 
  !> SM: similar to support_function_multipoles. This one calculates the "gross" multipoles (i.e. without taking into account the "core" contribution)
  subroutine support_function_gross_multipoles(iproc, nproc, tmb, atoms, shift, denspot)
-   use module_base
+   use module_precisions
    use module_types
    use locreg_operations
    use yaml_output
@@ -3943,6 +3983,10 @@ module multipole
    use multipole_base, only: external_potential_descriptors, external_potential_descriptors_null, &
                              multipole_set_null, multipole_null, deallocate_external_potential_descriptors
    use orbitalbasis
+   use module_bigdft_arrays
+   use module_bigdft_errors
+   use module_bigdft_mpi
+   use module_bigdft_profiling
    ! Calling arguments
    integer,intent(in) :: iproc, nproc
    type(DFT_wavefunction),intent(inout) :: tmb
@@ -4436,11 +4480,12 @@ module multipole
  !!end subroutine get_optimal_sigmas
 
  subroutine calculate_gaussian_1D(is, ie, idim, mesh, shift, ep, gaussian_array, nonzero_startend)
-   use module_base
+   use module_bigdft_arrays
    use box
    use at_domain, only: domain_periodic_dims
    use bounds, only: isf_box_buffers
    use multipole_base, only: lmax, external_potential_descriptors
+   use module_bigdft_profiling
    implicit none
 
    ! Calling arguments
@@ -4491,7 +4536,7 @@ module multipole
        nonzero_startend(1,impl) = is
        nonzero_startend(2,impl) = ie
        do i=is,ie
-           tt = huge(1.0_gp)
+           tt = huge(1.0d0)
            do j=js,je
               dr = cell_r(mesh, i - nbuf(idim) + j * mesh%ndims(idim), idim) + &
                    & shift(idim) - ep%mpl(impl)%rxyz(idim)
@@ -4534,7 +4579,7 @@ module multipole
    contains
 
      function gaussian(sigma, r2) result(g)
-       use module_base, only: pi => pi_param
+       use numerics
        implicit none
        ! Calling arguments
        real(kind=8),intent(in) :: sigma, r2
@@ -4556,8 +4601,10 @@ module multipole
 
  subroutine calculate_gaussian_norm(bitp,nproc, is1, ie1, is2, ie2, is3, ie3, ep, &
             hhh, gaussian, norm)
-   use module_base
+   use module_bigdft_arrays
+   use module_bigdft_mpi
    use multipole_base, only: external_potential_descriptors
+   use module_bigdft_profiling
    use box
    implicit none
 
@@ -4655,8 +4702,10 @@ module multipole
  subroutine calculate_norm(nproc, is1, ie1, is2, ie2, is3, ie3, ep, &
             hhh, gaussians1, gaussians2, gaussians3, &
             nonzero_startend1, nonzero_startend2, nonzero_startend3, norm)
-   use module_base
+   use module_bigdft_arrays
    use multipole_base, only: external_potential_descriptors
+   use module_bigdft_mpi
+   use module_bigdft_profiling
    implicit none
 
    ! Calling arguments
@@ -4751,6 +4800,7 @@ module multipole
 
      ! This routine is just here for the timing
      subroutine communicate_norm()
+       use module_bigdft_profiling
        implicit none
 
        call f_routine(id='communicate_norm')
@@ -4770,13 +4820,16 @@ module multipole
 !> Calculate the dipole of a Field given in the rho array.
 !! The parallel distribution used is the one of the potential
 subroutine calculate_dipole_moment(dpbox,nspin,at,rxyz,rho,calculate_quadrupole,dipole,quadrupole,quiet_)
-  use module_base
+  use module_precisions
   use module_dpbox, only: denspot_distribution
   use module_types
-  use yaml_output
+  use module_bigdft_output
+  use module_bigdft_mpi
   use box
   use numerics
   use f_harmonics
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
   integer, intent(in) :: nspin
   type(denspot_distribution), intent(inout) :: dpbox
@@ -5106,7 +5159,7 @@ END SUBROUTINE calculate_dipole_moment
 
 
   subroutine get_psp_info(sym, ixc, smmd, nelpsp, psp_source, rloc, psppar)
-    use module_base
+    use module_precisions
     use yaml_output
     use sparsematrix_base, only: sparse_matrix_metadata
     implicit none
@@ -5156,7 +5209,7 @@ END SUBROUTINE calculate_dipole_moment
 
 
   subroutine write_psp_source(ep, psp_source)
-    use module_base
+    use module_bigdft_errors
     use yaml_output
     implicit none
 
@@ -5199,7 +5252,8 @@ END SUBROUTINE calculate_dipole_moment
   end subroutine write_psp_source
 
     subroutine get_minmax_eigenvalues(iproc, smat, mat)
-      use module_base
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       use sparsematrix_base, only: sparse_matrix, matrices
       use yaml_output
       implicit none
@@ -5252,6 +5306,9 @@ END SUBROUTINE calculate_dipole_moment
                lower_multipole_matrices, mat_lookup, multipole_extracted)
       use sparsematrix_base, only: sparse_matrix_metadata, sparse_matrix, matrices
       use module_types, only: orbitals_data
+      use module_bigdft_arrays
+      use module_bigdft_profiling
+      use wrapper_linalg
       implicit none
 
       ! Calling arguments
@@ -5743,6 +5800,10 @@ END SUBROUTINE calculate_dipole_moment
     use at_domain, only: distance
     use module_types, only: atoms_data
     use module_atoms, only: atoms_iterator, atoms_iter, atoms_iter_next
+    use module_bigdft_arrays
+    use module_bigdft_mpi
+    use module_bigdft_profiling
+    use f_utils
     implicit none
     ! Calling arguments
     !integer,intent(in) :: iproc, is1, ie1, is2, ie2, is3, ie3
@@ -5907,8 +5968,8 @@ END SUBROUTINE calculate_dipole_moment
         if (z<zmin) zmin = z
         if (z>zmax) zmax = z
     end do
-    rmin=[0.0_gp,0.0_gp,zmin]
-    rmax=[0.0_gp,0.0_gp,zmax]
+    rmin=[0.0d0,0.0d0,zmin]
+    rmax=[0.0d0,0.0d0,zmax]
 
     !exclude atoms which are well outside of the box
     atlist = f_malloc0(nat,id='atlist')
@@ -5918,7 +5979,7 @@ END SUBROUTINE calculate_dipole_moment
        z=rxyz(3,atit%iat)
        internal = (z>=zmin .and. z<=zmax)
        if (.not. internal) then
-          tmp=[0.0_gp,0.0_gp,z]
+          tmp=[0.0d0,0.0d0,z]
           if (distance(boxit%mesh%dom,tmp,rmin) > min_distance .and. &
                distance(boxit%mesh%dom,tmp,rmax) > min_distance) cycle
        end if
@@ -6012,8 +6073,8 @@ END SUBROUTINE calculate_dipole_moment
 
 
     subroutine calculate_weight_center(llr, glr, hgrids, phir, center_locreg, center_orb)
-      use module_defs
-      use dynamic_memory
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       use f_utils
       use locregs, only: locreg_descriptors,get_isf_offset
       use box
@@ -6042,7 +6103,7 @@ END SUBROUTINE calculate_dipole_moment
 !!$      call geocode_buffers(llr%geocode, glr%geocode, nl1, nl2, nl3)
       ioffset_isf(:) = get_isf_offset(llr,glr%mesh)
       weight = 0.d0
-      center(1:3) = 0.0_gp
+      center(1:3) = 0.d0
 
       !this will have to be rewritten with f_multipole
 !--- Start new loop -------------------------------------------------------------------------------------
@@ -6103,6 +6164,9 @@ END SUBROUTINE calculate_dipole_moment
     use Poisson_Solver, only: coulomb_operator
     use PSbox, only: PS_gather
     use box
+    use module_bigdft_arrays
+    use module_bigdft_profiling
+    use module_bigdft_mpi
     implicit none
     ! Calling arguments
     !integer,intent(in) :: iproc, is1, ie1, is2, ie2, is3, ie3
@@ -6290,6 +6354,8 @@ END SUBROUTINE calculate_dipole_moment
 
 
     subroutine calculate_population_matrix(n, kernel_extracted, projx, multipole_extracted, qmat_tilde, kp)
+      use module_bigdft_profiling
+      use wrapper_linalg
       implicit none
 
       ! Calling arguments
@@ -6311,6 +6377,7 @@ END SUBROUTINE calculate_dipole_moment
 
     subroutine prepare_loewdin_projector(smats, smmd, n, kkat, neighborx, projx)
       use sparsematrix_base, only: sparse_matrix, sparse_matrix_metadata
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -6348,6 +6415,8 @@ END SUBROUTINE calculate_dipole_moment
       use module_types, only: DFT_wavefunction, atoms_data
       use multipole_base, only: external_potential_descriptors, external_potential_descriptors_null, &
                              multipole_set_null, multipole_null, deallocate_external_potential_descriptors
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -6406,6 +6475,9 @@ END SUBROUTINE calculate_dipole_moment
                lmax, shift, multipoles, names, delta_centers, iiorb, iat_old, ep)
       use module_types, only: DFT_wavefunction, atoms_data
       use multipole_base, only: external_potential_descriptors, multipole_set_null, multipole_null
+      use module_bigdft_arrays
+      use module_bigdft_profiling
+      use yaml_strings
       implicit none
 
       ! Calling arguments
@@ -6473,6 +6545,9 @@ END SUBROUTINE calculate_dipole_moment
                                    deallocate_matrices
       use sparsematrix_io, only: write_sparse_matrix
       use io, only: get_sparse_matrix_format
+      use module_bigdft_arrays
+      use module_bigdft_mpi
+      use module_bigdft_errors
       implicit none
 
       ! Calling arguments

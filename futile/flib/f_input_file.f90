@@ -172,7 +172,6 @@ contains
     type(dictionary), pointer :: dict
     character(len = *), intent(in) :: file, key
 
-    integer :: i
     type(dictionary), pointer :: ref,iter
     character(len = max_field_length) :: val, profile_
     double precision, dimension(2) :: rg
@@ -366,6 +365,7 @@ contains
       character(max_field_length), dimension(:), allocatable :: keys
       double precision :: var
       integer :: dlen, skeys
+      integer :: i
 
       if (associated(dict%child)) then
          if (dict_len(dict) >= 1) then

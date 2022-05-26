@@ -60,12 +60,13 @@ module at_domain
 
   !>data type for the simulation domain
   type domain
-     integer :: units
+     integer :: units !< user defined units for the lengths, internal are always stored as atomic
      logical :: orthorhombic !<true if the cell is orthorhombic
      integer, dimension(3) :: bc !< boundary conditions on each direction
      real(gp), dimension(3) :: angrad !<angles between the dimensions in radians (alpha_bc,beta_ac,gamma_bc)
-     real(gp), dimension(3,3) :: abc !<matrix of the normalized translation vectors direction
+     real(gp), dimension(3,3) :: abc !<matrix of the translation vectors direction
      real(gp), dimension(3,3) :: uabc !<matrix of the normalized translation vectors direction
+     real(gp), dimension(3,3) :: uabci !< inverse of uabc
      real(gp), dimension(3) :: acell !lengths of the primitive vectors abc
      real(gp), dimension(3,3) :: gd !<covariant metric needed for non-orthorhombic operations
      real(gp), dimension(3,3) :: gu !<controvariant metric needed for non-orthorhombic operations
@@ -89,12 +90,25 @@ module at_domain
      module procedure square_gd,square_gd_add
   end interface square_gd
 
-  public :: domain_null,domain_set_from_dict,units_enum_from_str,domain_new
+  interface to_unit
+     module procedure to_unit_d0, to_unit_d1, to_unit_d2
+  end interface to_unit
+
+  interface domain_fold_into
+     module procedure fold_into_d1, fold_into_d2
+  end interface domain_fold_into
+
+  interface operator(==)
+     module procedure domain_equals
+  end interface operator(==)
+
+  public :: operator(==)
+  public :: domain_null,domain_set_from_dict,units_enum_from_str,to_unit,domain_new
   public :: rxyz_ortho,distance,closest_r
   public :: dotp_gu,dotp_gd,square_gu,square_gd
   public :: domain_geocode,bc_periodic_dims,geocode_to_bc,domain_periodic_dims
   public :: geocode_to_bc_enum,change_domain_BC,domain_merge_to_dict
-  public :: domain_volume
+  public :: domain_volume,domain_user_units,domain_fold_into
 
 contains
 
@@ -117,11 +131,31 @@ contains
     dom%angrad=0.0_gp
     dom%abc=0.0_gp
     dom%uabc=0.0_gp
+    dom%uabci=0.0_gp
     dom%acell=0.0_gp
     dom%gd=0.0_gp
     dom%gu=0.0_gp
     dom%detgd=0.0_gp
   end subroutine nullify_domain
+
+  function domain_equals(dom1, dom2) result(eq)
+    implicit none
+    type(domain), intent(in) :: dom1, dom2
+    logical :: eq
+
+    eq = .true.
+    eq = eq .and. (dom1%units == dom2%units)
+    eq = eq .and. (dom1%orthorhombic .eqv. dom2%orthorhombic)
+    eq = eq .and. all(dom1%bc == dom2%bc)
+    eq = eq .and. all(dom1%angrad == dom2%angrad)
+    eq = eq .and. all(dom1%abc == dom2%abc)
+    eq = eq .and. all(dom1%uabc == dom2%uabc)
+    eq = eq .and. all(dom1%uabci == dom2%uabci)
+    eq = eq .and. all(dom1%acell == dom2%acell)
+    eq = eq .and. all(dom1%gd == dom2%gd)
+    eq = eq .and. all(dom1%gu == dom2%gu)
+    eq = eq .and. (dom1%detgd == dom2%detgd)
+  end function domain_equals
 
   pure elemental function bc_is_periodic(bc) result(yes)
     implicit none
@@ -143,7 +177,9 @@ contains
     type(domain) :: dom
     !local variables
     integer :: i,j
+    real(gp) :: detuabc
 
+    call nullify_domain(dom)
     dom%units=toi(units)
     dom%bc=toi(bc)
 
@@ -174,6 +210,7 @@ contains
     dom%gu(3,2) = dom%gu(2,3)
 
     dom%uabc=dom%gd
+    dom%uabci=dom%gd
     dom%abc=0.0_gp
     dom%acell=0.0_gp
 
@@ -190,9 +227,11 @@ contains
 
     if (present(abc)) then
        dom%abc=abc
-       call abc_to_angrad_and_acell(abc,dom%angrad,dom%acell)
+       call to_unit(dom%abc, units, ATOMIC_UNITS)
+       call abc_to_angrad_and_acell(dom%abc,dom%angrad,dom%acell)
     else
        dom%acell=acell
+       call to_unit(dom%acell, units, ATOMIC_UNITS)
        if (present(alpha_bc)) dom%angrad(BC_)=alpha_bc
        if (present(beta_ac)) dom%angrad(AC_)=beta_ac
        if (present(gamma_ab)) dom%angrad(AB_)=gamma_ab
@@ -201,6 +240,23 @@ contains
     do i=1,3
        if (dom%acell(i) /= 0.0_gp) dom%uabc(:,i)=dom%abc(:,i)/dom%acell(i)
     end do
+    detuabc = &
+         dom%uabc(1,1) * (dom%uabc(2,2) * dom%uabc(3,3) - dom%uabc(3,2) * dom%uabc(2,3)) - &
+         dom%uabc(2,1) * (dom%uabc(1,2) * dom%uabc(3,3) - dom%uabc(3,2) * dom%uabc(1,3)) + &
+         dom%uabc(3,1) * (dom%uabc(1,2) * dom%uabc(2,3) - dom%uabc(2,2) * dom%uabc(1,3))
+    detuabc = 1d0 / detuabc;
+    
+    dom%uabci(1,1) = detuabc * (dom%uabc(2,2) * dom%uabc(3,3) - dom%uabc(3,2) * dom%uabc(2,3))
+    dom%uabci(2,1) = detuabc * (dom%uabc(3,1) * dom%uabc(2,3) - dom%uabc(2,1) * dom%uabc(3,3))
+    dom%uabci(3,1) = detuabc * (dom%uabc(2,1) * dom%uabc(3,2) - dom%uabc(3,1) * dom%uabc(2,2))
+
+    dom%uabci(1,2) = detuabc * (dom%uabc(3,2) * dom%uabc(1,3) - dom%uabc(1,2) * dom%uabc(3,3))
+    dom%uabci(2,2) = detuabc * (dom%uabc(1,1) * dom%uabc(3,3) - dom%uabc(3,1) * dom%uabc(1,3))
+    dom%uabci(3,2) = detuabc * (dom%uabc(3,1) * dom%uabc(1,2) - dom%uabc(1,1) * dom%uabc(3,2))
+
+    dom%uabci(1,3) = detuabc * (dom%uabc(1,2) * dom%uabc(2,3) - dom%uabc(2,2) * dom%uabc(1,3))
+    dom%uabci(2,3) = detuabc * (dom%uabc(2,1) * dom%uabc(1,3) - dom%uabc(1,1) * dom%uabc(2,3))
+    dom%uabci(3,3) = detuabc * (dom%uabc(1,1) * dom%uabc(2,2) - dom%uabc(2,1) * dom%uabc(1,2))
 
     call f_assert(all(dom%angrad > 0.0_gp),'Domain inconsistency: some of the angles are not positive')
     if (dom%angrad(AB_) /= onehalf*pi .and. .not.(bc_is_periodic(bc(A_)) .and. bc_is_periodic(bc(B_)))) &
@@ -211,7 +267,7 @@ contains
          call f_err_throw('Domain inconsistency: cannot provide angle beta_ac if the dimensions a and c are not periodic')
 
     call f_assert(get_abc_angrad_acell_consistency(dom%abc,dom%angrad,dom%acell)< 1.e-10,&
-          'Domain inconsisntency: bad definition of angles angrad or acell wrt abc')
+          'Domain inconsistency: bad definition of angles angrad or acell wrt abc')
 
     dom%orthorhombic=all(dom%angrad==onehalf*pi)
 
@@ -528,22 +584,6 @@ contains
 
   end subroutine bc_and_cell_to_dict
 
-  !that function cannot be pure
-  function bc_enum_from_int(ibc) result(bc)
-    implicit none
-    integer, intent(in) :: ibc
-    type(f_enumerator) :: bc
-
-    select case(ibc)
-    case(PERIODIC)
-       bc=PERIODIC_BC
-    case(FREE)
-       bc=FREE_BC
-    case default
-       bc=FREE_BC
-    end select
-  end function bc_enum_from_int
-
   function bc_enums_from_int(ibc) result(bc)
     implicit none
     integer, dimension(3), intent(in) :: ibc
@@ -605,6 +645,114 @@ contains
     end select Units_case
 
   end function units_enum_from_int
+
+  pure function factor_to_unit(from, to) result(factor)
+    use numerics, only: Bohr_Ang
+    implicit none
+    type(f_enumerator), intent(in) :: from, to
+    real(gp) :: factor
+
+    select case (toi(from))
+    case (ANGSTROEM)
+       factor = 1d-1
+    case (BOHR)
+       factor = Bohr_Ang * 1d-1
+    case (NANOMETER)
+       factor = 1d0
+    case default
+       factor = -1d0
+       return
+    end select
+    select case (toi(to))
+    case (ANGSTROEM)
+       factor = factor * 1d1
+    case (BOHR)
+       factor = factor * 1d1 / Bohr_Ang
+    case (NANOMETER)
+       factor = factor
+    case default
+       factor = -1d0
+       return
+    end select
+  end function factor_to_unit
+  
+  pure subroutine to_unit_d0(val, from, to)
+    implicit none
+    real(gp), intent(inout) :: val
+    type(f_enumerator), intent(in) :: from, to
+
+    real(gp) :: factor
+
+    factor = factor_to_unit(from, to)
+    if (factor > 0d0) val = val * factor
+  end subroutine to_unit_d0
+
+  pure subroutine to_unit_d1(vals, from, to)
+    implicit none
+    real(gp), dimension(:), intent(inout) :: vals
+    type(f_enumerator), intent(in) :: from, to
+
+    real(gp) :: factor
+
+    factor = factor_to_unit(from, to)
+    if (factor > 0d0) vals = vals * factor
+  end subroutine to_unit_d1
+
+  pure subroutine to_unit_d2(vals, from, to)
+    implicit none
+    real(gp), dimension(:, :), intent(inout) :: vals
+    type(f_enumerator), intent(in) :: from, to
+
+    real(gp) :: factor
+
+    factor = factor_to_unit(from, to)
+    if (factor > 0d0) vals = vals * factor
+  end subroutine to_unit_d2
+
+  function domain_user_units(dom) result(units)
+    implicit none
+    type(domain), intent(in) :: dom
+    type(f_enumerator) :: units
+
+    units = units_enum_from_int(dom%units)
+  end function domain_user_units
+
+  subroutine fold_into_d1(dom, rxyz, iscart)
+    implicit none
+    type(domain), intent(in) :: dom
+    real(gp), dimension(3), intent(inout) :: rxyz
+    logical, intent(in), optional :: iscart
+
+    real(gp), dimension(3) :: rcell
+    logical :: convert
+
+    if (present(iscart)) then
+       convert = iscart .and. .not. dom%orthorhombic
+    else
+       convert = .false.
+    end if
+    if (convert) then
+       rcell = rxyz_nonortho(dom, rxyz)
+       where (dom%bc == PERIODIC) rcell = modulo(rcell, dom%acell)
+       where (dom%bc == PERIODIC) rxyz = rxyz_ortho(dom, rcell)
+    else
+       where (dom%bc == PERIODIC) rxyz = modulo(rxyz, dom%acell)
+    end if
+  end subroutine fold_into_d1
+
+  subroutine fold_into_d2(dom, rxyz, iscart)
+    implicit none
+    type(domain), intent(in) :: dom
+    real(gp), dimension(:, :), intent(inout), optional :: rxyz
+    logical, intent(in), optional :: iscart
+
+    integer :: i
+
+    if (f_err_raise(size(rxyz, 1) /= 3)) return
+    do i = 1, size(rxyz, 2), 1
+       call fold_into_d1(dom, rxyz(:, i), iscart)
+    end do
+  end subroutine fold_into_d2
 
   subroutine domain_set_from_dict(dict,dom)
     use yaml_output
@@ -670,30 +818,28 @@ contains
   end subroutine domain_set_from_dict
 
   subroutine domain_merge_to_dict(dict,dom)
-    use numerics, only: Bohr_Ang
     implicit none
     type(dictionary), pointer :: dict
     type(domain), intent(in) :: dom
-    ! local variables
-    real(gp) :: factor
 
-    call set(dict//DOMAIN_UNITS,toa(units_enum_from_int(dom%units)))
+    type(f_enumerator) :: units
 
-    factor=1.0_gp
-    if (dom%units == ANGSTROEM_UNITS) then
-       factor = Bohr_Ang
-    end if
+    if (f_err_raise(.not. associated(dict), 'nullified dict argument')) return
 
+    units = units_enum_from_int(dom%units)
+    call set(dict//DOMAIN_UNITS, toa(units))
+
+    ! Restore data with the user defined units from atomic units.
     if (all(dom%bc == PERIODIC)) then
-       call set(dict//DOMAIN_ABC,dom%abc*factor)
+       call set(dict//DOMAIN_ABC,dom%abc*factor_to_unit(ATOMIC_UNITS, units))
     else if (any(dom%bc == PERIODIC)) then
-       call bc_and_cell_to_dict(dict//DOMAIN_CELL,bc_enums_from_int(dom%bc),dom%acell*factor)
+       call bc_and_cell_to_dict(dict//DOMAIN_CELL,bc_enums_from_int(dom%bc),dom%acell*factor_to_unit(ATOMIC_UNITS, units))
        if (dom%angrad(BC_) /= onehalf*pi) &
-            call set(dict//DOMAIN_ALPHA,dom%angrad(BC_))
+            call set(dict//DOMAIN_ALPHA,dom%angrad(BC_)*Radian_Degree)
        if (dom%angrad(AC_) /= onehalf*pi) &
-            call set(dict//DOMAIN_BETA,dom%angrad(AC_))
+            call set(dict//DOMAIN_BETA,dom%angrad(AC_)*Radian_Degree)
        if (dom%angrad(AB_) /= onehalf*pi) &
-            call set(dict//DOMAIN_GAMMA,dom%angrad(AB_))
+            call set(dict//DOMAIN_GAMMA,dom%angrad(AB_)*Radian_Degree)
     end if
 
   end subroutine domain_merge_to_dict
@@ -1004,11 +1150,10 @@ contains
 
   !>gives the value of the coordinates for a nonorthorhombic reference system
   !! from their value wrt an orthorhombic system
-  pure function rxyz_nonortho(dom,rxyz,mtmp)
+  pure function rxyz_nonortho(dom,rxyz)
     implicit none
     type(domain), intent(in) :: dom
     real(gp), dimension(3), intent(in) :: rxyz
-    real(gp), dimension(3,3), intent(in) :: mtmp
     real(gp), dimension(3) :: rxyz_nonortho
     ! local variables
     integer :: i,j
@@ -1019,7 +1164,7 @@ contains
      do i=1,3
       rxyz_nonortho(i)=0.0_gp
       do j=1,3
-       rxyz_nonortho(i)=rxyz_nonortho(i)+mtmp(i,j)*rxyz(j)
+       rxyz_nonortho(i)=rxyz_nonortho(i)+dom%uabci(i,j)*rxyz(j)
       end do
      end do
     end if

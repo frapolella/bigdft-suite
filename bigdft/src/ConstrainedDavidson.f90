@@ -50,7 +50,7 @@
 subroutine constrained_davidson(iproc,nproc,in,at,& 
      orbs,orbsv,nvirt,Lzd,comms,commsv,&
      hx,hy,hz,rxyz,rhopot,psi,v,dpcom,xc,GPU)
-  use module_base
+  use module_precisions
   use module_dpbox, only: denspot_distribution
   use module_types
   use module_interfaces, only: free_full_potential, orthogonalize, write_eigen_objects
@@ -58,6 +58,11 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
   use yaml_output
   use communications, only: transpose_v, untranspose_v
   use rhopotential, only: full_local_potential
+  use module_bigdft_mpi
+  use module_bigdft_output
+  use wrapper_linalg
+  use module_bigdft_arrays
+  use wrapper_linalg
   implicit none
   integer, intent(in) :: iproc,nproc
   integer, intent(in) :: nvirt
@@ -991,7 +996,8 @@ END SUBROUTINE constrained_davidson
 
 !>   Generate upper triangular matrix in the subspace of Davidson algorithm
 subroutine Davidson_constrained_subspace_hamovr(norb,nspinor,ncplx,nvctrp,hamovr,v,g,hv,hg,Pv,Pg)
-  use module_base
+  use module_precisions
+  use wrapper_linalg
   implicit none
   integer, intent(in) :: norb,nvctrp,nspinor,ncplx
   real(wp), dimension(nspinor*nvctrp*norb), intent(in) :: v,g,hv,hg,Pv,Pg

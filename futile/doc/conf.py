@@ -20,21 +20,21 @@ from __future__ import print_function
 import os
 import sys
 import sphinx_bootstrap_theme
-sourcepath=os.path.abspath(os.path.realpath(__file__))
-futilepath=os.path.dirname(os.path.dirname(sourcepath))
-pythonfutilepath=os.path.join(futilepath,'src','python')
-dictsdir=os.path.join(futilepath, 'dicts')
+sourcepath = os.path.abspath(os.path.realpath(__file__))
+futilepath = os.path.dirname(os.path.dirname(sourcepath))
+pythonfutilepath = os.path.join(futilepath, 'python')
+dictsdir = os.path.join(futilepath, 'dicts')
 flibdir=os.path.join(futilepath, 'flib')
-sys.path.insert(0,pythonfutilepath)
-#sys.path.insert(0,dictsdir)
+sys.path.insert(0, pythonfutilepath)
+# sys.path.insert(0,dictsdir)
 
-#where are we, for RTD compilation
-print('Current working directory: ',os.path.abspath('.'))
-print('File directory: ',sourcepath)
-print('Futile directory: ',futilepath)
-print('List of the files in the directory:',os.listdir(futilepath))
+# where are we, for RTD compilation
+print('Current working directory: ', os.path.abspath('.'))
+print('File directory: ', sourcepath)
+print('Futile directory: ', futilepath)
+print('List of the files in the directory:', os.listdir(futilepath))
 
-#sys.path.insert(0, os.path.abspath(os.path.join(futilepath,'dicts')))
+# sys.path.insert(0, os.path.abspath(os.path.join(futilepath,'dicts')))
 
 
 # -- General configuration ------------------------------------------------
@@ -47,17 +47,17 @@ print('List of the files in the directory:',os.listdir(futilepath))
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
 # ones.
 extensions = ['sphinx.ext.autodoc',
-    'sphinx.ext.autosummary',
-    'sphinx.ext.doctest',
-    'sphinx.ext.intersphinx',
-    'sphinx.ext.todo',
-    'sphinx.ext.coverage',
-    'sphinx.ext.mathjax',
-    'sphinx.ext.ifconfig',
-    'sphinx.ext.viewcode',
-    'sphinx.ext.napoleon',
-    'sphinxfortran.fortran_autodoc',
-    'sphinxfortran.fortran_domain']
+              'sphinx.ext.autosummary',
+              'sphinx.ext.doctest',
+              'sphinx.ext.intersphinx',
+              'sphinx.ext.todo',
+              'sphinx.ext.coverage',
+              'sphinx.ext.mathjax',
+              'sphinx.ext.ifconfig',
+              'sphinx.ext.viewcode',
+              'sphinx.ext.napoleon',
+              'sphinxfortran.fortran_autodoc',
+              'sphinxfortran.fortran_domain']
 
 
 # Add any paths that contain templates here, relative to this directory.
@@ -110,17 +110,17 @@ todo_include_todos = True
 # The theme to use for HTML and HTML Help pages.  See the documentation for
 # a list of builtin themes.
 #
-#html_theme = 'bizstyle' #'sphinx_rtd_theme' #bizstyle'
+# html_theme = 'bizstyle' #'sphinx_rtd_theme' #bizstyle'
 html_theme = 'bootstrap'
 html_theme_path = sphinx_bootstrap_theme.get_html_theme_path()
-#html_logo = 'futile.ico' #FutileLogo.png'
+# html_logo = 'futile.ico' #FutileLogo.png'
 # Theme options are theme-specific and customize the look and feel of a theme
 # further.  For a list of options available for each theme, see the
 # documentation.
 #
 html_theme_options = {'navbar_site_name': "Contents",
                       'navbar_links': [
-                          ("BigDFT Project", "http://www.bigdft.org", True),],
+                          ("BigDFT Project", "http://www.bigdft.org", True), ],
                       'source_link_position': "footer"}
 
 # Add any paths that contain custom static files (such as style sheets) here,
@@ -130,7 +130,7 @@ html_static_path = ['_static']
 html_logo = '_static/Futile_Logo.png'
 html_favicon = '_static/Futile_Logo.png'
 
-#html_favicon = '_static/futile.ico'
+# html_favicon = '_static/futile.ico'
 
 # -- Options for HTMLHelp output ------------------------------------------
 
@@ -188,7 +188,6 @@ texinfo_documents = [
 ]
 
 
-
 # -- Options for Epub output ----------------------------------------------
 
 # Bibliographic Dublin Core info.
@@ -210,9 +209,9 @@ epub_copyright = copyright
 epub_exclude_files = ['search.html']
 
 # Example configuration for intersphinx: refer to the Python standard library.
-intersphinx_mapping = {'https://docs.python.org/': None}
+intersphinx_mapping = {'https://docs.python.org/3': None}
 
-#fortran_src= ['../dicts','../flib/f_utils.f90'] #this works for local builds
+# fortran_src= ['../dicts','../flib/f_utils.f90'] #this works for local builds
 fortran_src= [dictsdir, flibdir]
 fortran_ext= ['f90']
 

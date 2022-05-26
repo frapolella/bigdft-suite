@@ -11,8 +11,9 @@
 !> Orthogonality routine, for all the orbitals
 !! Uses wavefunctions in their transposed form
 subroutine orthogonalize(iproc,nproc,orbs,comms,psi,orthpar,paw)
-  use module_base
+  use module_precisions
   use module_types
+  use module_bigdft_arrays
   use module_interfaces, only: cholesky, gsChol, loewdin
   use communications_base, only: comms_cubic
   implicit none
@@ -176,7 +177,7 @@ END SUBROUTINE orthogonalize
 
 
 subroutine check_closed_shell(orbs,lcs)
-  use module_base
+  use module_precisions
   use module_types
   implicit none
   type(orbitals_data), intent(in) :: orbs
@@ -194,7 +195,7 @@ END SUBROUTINE check_closed_shell
 
 !>calculates the scalar product between two wavefunctions in compressed form
 subroutine subspace_matrix(symm,psi,hpsi,ncplx,nvctrp,norb,lambda)
-  use module_defs, only: wp
+  use module_precisions
   use wrapper_linalg, only: gemm, c_gemm
   implicit none
   logical, intent(in) :: symm !<symmetrize the result
@@ -226,7 +227,7 @@ end subroutine subspace_matrix
 !>calculates the scalar product between two wavefunctions in compressed form
 !! formally this routine calculates <psi1_i|psi2_j>
 subroutine subspace_matrices(psi1,psi2,ncplx,nvctrp,norb1,norb2,lambda)
-  use module_defs, only: wp
+  use module_precisions
   use wrapper_linalg, only: gemm, c_gemm
   implicit none
   integer, intent(in) :: ncplx,nvctrp,norb1,norb2
@@ -252,7 +253,7 @@ end subroutine subspace_matrices
 !! given two initial array and a matrix
 !! calculates y = y - A*x
 subroutine subspace_update(ncplx,nvctrp,norb,y,a,x)
-  use module_defs, only: wp
+  use module_precisions
   use wrapper_linalg, only: gemm,c_gemm
   implicit none
   integer, intent(in) :: ncplx,nvctrp,norb
@@ -273,7 +274,7 @@ end subroutine subspace_update
 !>get the diagonal part of the lagrange multiplier (to be used in alternative to Subspace Diagonalisation)
 !! these might be used instead of eigenvalues in the SIC case or in the usage of alternative WFN OPY schemes
 subroutine get_lm_diagonal(ncplx,norb,lambda,eval)
-  use module_defs, only: wp
+  use module_precisions
   implicit none
   integer, intent(in) :: ncplx,norb
   real(wp), dimension(ncplx,norb,norb), intent(in) :: lambda
@@ -291,8 +292,8 @@ end subroutine get_lm_diagonal
 !!contributions coming from the occupation numbers if they are
 !! not the same
 subroutine lagrange_multiplier(symm,correction,occup,ncplx,norb,lambda,trace,asymm,mix)
-  use module_defs, only: wp,gp
-  use module_base, only: bigdft_mpi
+  use module_precisions
+  use module_bigdft_mpi
   implicit none
   logical, intent(in) :: symm !<symmetrize explicitly
   logical, intent(in) :: correction !< apply the correction to the lagrange multiplier
@@ -373,10 +374,12 @@ end subroutine lagrange_multiplier
 !> Orthogonality constraint routine, for all the orbitals
 !! Uses wavefunctions in their transposed form
 subroutine orthoconstraint(iproc,nproc,orbs,comms,symm,tr_min,psi,hpsi,scprsum,spsi) !n(c) wfd (arg:5)
-  use module_base
+  use module_precisions
   use module_types
   use communications_base, only: comms_cubic
   use yaml_output
+  use module_bigdft_mpi
+  use module_bigdft_arrays
   implicit none
 
   logical, intent(in) :: symm !< symmetrize the lagrange multiplier after calculation
@@ -623,10 +626,13 @@ END SUBROUTINE orthoconstraint
 !> Found the linear combination of the wavefunctions which diagonalises
 !! the overlap matrix
 subroutine subspace_diagonalisation(iproc,nproc,orbs,comms,psi,hpsi,evsum)
-  use module_base
+  use module_precisions
   use module_types
-  use yaml_output
+  use module_bigdft_output
+  use module_bigdft_mpi
   use communications_base, only: comms_cubic
+  use module_bigdft_arrays
+  use wrapper_linalg
   implicit none
   integer, intent(in) :: iproc,nproc
   type(orbitals_data), intent(inout) :: orbs !eval is updated
@@ -939,9 +945,12 @@ END SUBROUTINE subspace_diagonalisation
 !! @warning
 !!   Orthogonality to spin polarized channels is achieved in two calls,
 subroutine orthon_virt_occup(iproc,nproc,orbs,orbsv,comms,commsv,psi_occ,psi_virt,msg)
-  use module_base
+  use module_precisions
   use module_types
-          use communications_base, only: comms_cubic
+  use module_bigdft_arrays
+  use communications_base, only: comms_cubic
+  use module_bigdft_mpi
+  use wrapper_linalg
   implicit none
   logical, intent(in) :: msg
   integer, intent(in) :: iproc,nproc
@@ -1125,7 +1134,6 @@ subroutine orthon_virt_occup(iproc,nproc,orbs,orbsv,comms,commsv,psi_occ,psi_vir
 
 
         subroutine orbitals_and_components(iproc,ikpt,ispin,orbs,comms,nvctrp,norb,norbs,ncomp,nspinor)
-          use module_base
           use module_types
           use communications_base, only: comms_cubic
           implicit none
@@ -1145,7 +1153,6 @@ subroutine orthon_virt_occup(iproc,nproc,orbs,orbsv,comms,commsv,psi_occ,psi_vir
 
 
         subroutine dimension_ovrlp(nspin,orbs,ndim_ovrlp)
-          use module_base
           use module_types
           implicit none
           integer, intent(in) :: nspin
@@ -1216,7 +1223,6 @@ end subroutine zipped_offset
 
 
 subroutine dimension_ovrlp_virt(nspin,orbs,orbsv,ndim_ovrlp)
-  use module_base
   use module_types
   implicit none
   integer, intent(in) :: nspin
@@ -1267,8 +1273,11 @@ END SUBROUTINE dimension_ovrlp_virt
 
 !> Effect of orthogonality constraints on gradient
 subroutine orthoconstraint_p(iproc,nproc,norb,occup,nvctrp,psit,hpsit,scprsum,nspinor)
-  use module_base
+  use module_precisions
   use module_types
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use wrapper_linalg
   implicit none
   integer, intent(in) :: iproc,nproc,norb,nvctrp,nspinor
   real(gp), dimension(norb), intent(in) :: occup
@@ -1369,8 +1378,11 @@ END SUBROUTINE orthoconstraint_p
 
 !> Gram-Schmidt orthogonalisation
 subroutine orthon_p(iproc,nproc,norb,nvctrp,psit,nspinor)
-  use module_base
+  use module_precisions
   use module_types
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use wrapper_linalg
   implicit none
   integer, intent(in) :: iproc,nproc,norb,nvctrp,nspinor
   real(wp), dimension(nspinor*nvctrp,norb), intent(inout) :: psit
@@ -1548,8 +1560,11 @@ END SUBROUTINE orthon_p
 !! @todo
 !!  The loewe routines must be uniformised serial/parallel and nspinor should be added
 subroutine loewe_p(iproc,norb,ndim,nvctrp,nvctr_tot,psit)
-  use module_base
+  use module_precisions
   use module_types
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use wrapper_linalg
   implicit none
   !Argumments
   integer, intent(in) :: iproc,norb,ndim,nvctrp,nvctr_tot
@@ -1648,7 +1663,7 @@ END SUBROUTINE loewe_p
 
 !> Loewdin orthogonalisation
 subroutine loewe(norb,nvctrp,psi)
-  use module_base
+  use module_bigdft_arrays
   implicit real(kind=8) (a-h,o-z)
   dimension psi(nvctrp,norb)
   character(len=*), parameter :: subname='loewe'
@@ -1719,7 +1734,8 @@ subroutine loewe(norb,nvctrp,psi)
 END SUBROUTINE loewe
 
 subroutine checkortho_paw(iproc,norb,nvctrp,psit,spsi)
-  use module_base
+  use module_bigdft_mpi
+  use module_bigdft_arrays
   implicit real(kind=8) (a-h,o-z)
   integer :: iproc,norb,nvctrp
   dimension psit(nvctrp,norb)
@@ -1769,8 +1785,9 @@ subroutine checkortho_paw(iproc,norb,nvctrp,psit,spsi)
 END SUBROUTINE checkortho_paw
 
 subroutine checkortho_p(iproc,norb,nvctrp,psit)
-  use module_base
   use module_types
+  use module_bigdft_mpi
+  use module_bigdft_arrays
   implicit real(kind=8) (a-h,o-z)
   dimension psit(nvctrp,norb)
   character(len=*), parameter :: subname='checkortho_p'
@@ -1814,7 +1831,7 @@ END SUBROUTINE checkortho_p
 
 
 subroutine checkortho(norb,nvctrp,psi)
-  use module_base
+  use module_bigdft_arrays
   implicit real(kind=8) (a-h,o-z)
   dimension psi(nvctrp,norb)
   character(len=*), parameter :: subname='checkortho'
@@ -1857,8 +1874,11 @@ END SUBROUTINE checkortho
 !! at the end each processor has only its part of the Psi's
 subroutine KStrans_p(nproc,norb,nvctrp,occup,  &
      hpsit,psit,evsum,eval,nspinor)
-  use module_base
+  use module_precisions
   use module_types
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use wrapper_linalg
   implicit none
   integer, intent(in) :: nproc,norb,nvctrp,nspinor
   real(wp), intent(out) :: evsum
@@ -1990,10 +2010,11 @@ END SUBROUTINE KStrans_p
 !!      - on input: the vectors to be orthonormalized
 !!      - on output: the orthonomalized vectors
 subroutine gsChol(iproc, nproc, psi, orthpar, nspinor, orbs, nspin,ndim_ovrlp,norbArr,comms,paw)
-  use module_base
+  use module_precisions
   use module_types
   use module_interfaces, only: cholesky, gramschmidt
   use communications_base, only: comms_cubic
+  use module_bigdft_arrays
   implicit none
 
   ! Calling arguments
@@ -2150,9 +2171,10 @@ END SUBROUTINE gsChol
 !!   @param  ovrlp      the overlap matrix which will be destroyed during this subroutine
 subroutine gramschmidt(iproc, norbIn, psit, ndim_ovrlp, ovrlp, orbs, nspin,&
      nspinor, comms, norbTot, block1, block2, ispinIn, paw)
-use module_base
+use module_precisions
 use module_types
 use communications_base, only: comms_cubic
+use module_bigdft_arrays
 implicit none
 
 ! Calling arguments
@@ -2296,9 +2318,9 @@ END SUBROUTINE gramschmidt
 !!   @param  Lc      the overlap matrix which will be destroyed during this subroutine
 subroutine cholesky(iproc,nspin, norbIn, psi, orbs, comms, ndim_ovrlp, ovrlp, norbTot, block1, ispinIn,paw)
 
-use module_base
 use module_types
 use communications_base, only: comms_cubic
+use module_bigdft_arrays
 implicit none
 
 ! Calling arguments
@@ -2430,9 +2452,9 @@ END SUBROUTINE cholesky
 !!   @param  ovrlp      the overlap matrix which will be destroyed during this subroutine
 subroutine loewdin(iproc, norbIn, block1, ispinIn, orbs, comms, nspin, psit, ovrlp, ndim_ovrlp, norbTot,paw)
 
-use module_base
 use module_types
 use communications_base, only: comms_cubic
+use module_bigdft_arrays
 implicit none
 
 ! Calling arguments
@@ -2624,9 +2646,12 @@ END SUBROUTINE loewdin
 subroutine getOverlap(iproc,nproc,nspin,norbIn,orbs,comms,&
      psi,ndim_ovrlp,ovrlp,norbTot,block1,ispinIn,category)
 
-  use module_base
+  use module_precisions
   use module_types
   use communications_base, only: comms_cubic
+  use module_bigdft_mpi
+  use wrapper_linalg
+  use module_bigdft_arrays
   implicit none
 
   ! Calling arguments
@@ -2726,9 +2751,12 @@ END SUBROUTINE getOverlap
 subroutine getOverlap_paw(iproc,nproc,nspin,norbIn,orbs,comms,&
      psi,spsi,ndim_ovrlp,ovrlp,norbTot,block1,ispinIn,category)
 
-  use module_base
+  use module_precisions
   use module_types
   use communications_base, only: comms_cubic
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use wrapper_linalg
   implicit none
 
   ! Calling arguments
@@ -2828,9 +2856,12 @@ END SUBROUTINE getOverlap_paw
 subroutine getOverlapDifferentPsi(iproc, nproc, nspin, norbIn, orbs, comms,&
      psit, ndim_ovrlp, ovrlp, norbTot, block1, block2, ispinIn, category)
 
-  use module_base
+  use module_precisions
   use module_types
   use communications_base, only: comms_cubic
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use wrapper_linalg
   implicit none
 
   ! Calling arguments
@@ -2942,9 +2973,12 @@ END SUBROUTINE getOverlapDifferentPsi
 subroutine getOverlapDifferentPsi_paw(iproc, nproc, nspin, norbIn, orbs, comms,&
      psit, spsit,ndim_ovrlp, ovrlp, norbTot, block1, block2, ispinIn, category)
 
-  use module_base
+  use module_precisions
   use module_types
   use communications_base, only: comms_cubic
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use wrapper_linalg
   implicit none
 
   ! Calling arguments
@@ -3046,7 +3080,6 @@ END SUBROUTINE getOverlapDifferentPsi_paw
 
 
 subroutine dimension_ovrlpFixedNorb(nspin,orbs,ndim_ovrlp,norb)
-  use module_base
   use module_types
   implicit none
   integer, intent(in) :: nspin,norb
@@ -3573,8 +3606,11 @@ END SUBROUTINE dimension_ovrlpFixedNorb
 
 subroutine overlap_and_gather(iproc,nproc,mpirequests,ncmpts,natsc,nspin,ndimovrlp,orbs,&
      norbsc_arr,psi,hpsi,ovrlp)
-  use module_base
+  use module_precisions
   use module_types
+  use module_bigdft_arrays
+  use module_bigdft_mpi
+  use wrapper_linalg
   implicit none
   integer, intent(in) :: iproc,nproc,ncmpts,nspin,ndimovrlp,natsc
   type(orbitals_data), intent(in) :: orbs

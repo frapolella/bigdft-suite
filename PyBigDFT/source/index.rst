@@ -6,7 +6,7 @@
 Welcome to PyBigDFT's documentation!
 ====================================
 
-This package is a collection of Python Modules that are conceived for pre- and 
+This package is a collection of Python Modules that are conceived for pre- and
 post- processing of BigDFT input and output files. Such modules are supposed to
 enhance the BigDFT experience by high-level approach.
 Also, calculators and workflows are supposed to be created and inspected with
@@ -19,20 +19,25 @@ The documentation of this package is described in
 
    docGeneration
 
+.. _pybigdft_api:
+
 Module Members
 ==============
 
 Input file representation  and usage from Python
 
-.. toctree:: inputfiles
+.. toctree:: BigDFT.Inputfiles
 
 Input Actions on the BigDFT input file
 
-.. toctree:: inputactions
+.. toctree:: BigDFT.InputActions
 
 Analysis of Logfiles and Ground-state related properties
 
 .. toctree:: BigDFT.Logfiles
+
+.. toctree:: BigDFT.DoS
+
 
 Processing of Fragment-related quantities
 
@@ -46,7 +51,7 @@ Processing of Fragment-related quantities
 
 Processing of Linear Response Calculations and excitations
 
-.. toctree:: LR
+.. toctree:: BigDFT.LRTDDFT
 
 Calculators to be used with BigDFT package to trigger runs of the code
 
@@ -58,7 +63,7 @@ Organize runs and analyze output in a dataset
 
 .. toctree:: BigDFT.Visualization
 
-.. toctree:: datasets
+.. toctree:: BigDFT.Datasets
 
 Tools for the analysis of Biological systems
 
@@ -72,12 +77,7 @@ Interoperability with other chemistry programs
 
 .. toctree:: BigDFT.Interop.XTBInterop
 
-(Py)BigDFT Tutorial page
-
-.. toctree::
-   :maxdepth: 1
-
-   tutorials
+.. toctree:: BigDFT.Interop.PSI4Interop
 
 Index of the Package
 ====================

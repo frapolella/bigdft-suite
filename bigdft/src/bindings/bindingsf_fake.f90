@@ -23,7 +23,7 @@ subroutine wf_emit_lzd(c_obj)
   integer(kind = 8), intent(in) :: c_obj
 end subroutine wf_emit_lzd
 subroutine wf_copy_from_fortran(c_obj, radii, crmult, frmult)
-  use module_base
+  use module_precisions
   implicit none
   integer(kind = 8), intent(in) :: c_obj
   real(gp), intent(in) :: crmult, frmult
@@ -43,14 +43,14 @@ subroutine localfields_emit_rhov(c_obj, iter)
 END SUBROUTINE localfields_emit_rhov
 
 subroutine denspot_emit_rhov(denspot, iter, iproc, nproc)
-  use module_base
+  use module_precisions
   use module_types
   implicit none
   type(DFT_local_fields), intent(in) :: denspot
   integer, intent(in) :: iter, iproc, nproc
 END SUBROUTINE denspot_emit_rhov
 subroutine denspot_emit_v_ext(denspot, iproc, nproc)
-  use module_base
+  use module_precisions
   use module_types
   implicit none
   type(DFT_local_fields), intent(in) :: denspot
@@ -58,7 +58,7 @@ subroutine denspot_emit_v_ext(denspot, iproc, nproc)
 END SUBROUTINE denspot_emit_v_ext
 
 subroutine kswfn_emit_psi(Wfn, iter, psi_or_hpsi, iproc, nproc)
-  use module_base
+  use module_precisions
   use module_types
   implicit none
   type(DFT_wavefunction), intent(in) :: Wfn
@@ -66,7 +66,7 @@ subroutine kswfn_emit_psi(Wfn, iter, psi_or_hpsi, iproc, nproc)
 END SUBROUTINE kswfn_emit_psi
 
 subroutine kswfn_emit_lzd(Wfn, iproc, nproc)
-  use module_base
+  use module_precisions
   use module_types
   implicit none
   type(DFT_wavefunction), intent(in) :: Wfn

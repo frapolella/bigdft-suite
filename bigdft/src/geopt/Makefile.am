@@ -20,6 +20,8 @@ CLEANFILES = *.@MODULE_EXT@
 AM_FCFLAGS = -I. -I$(srcdir) -I$(top_builddir)/includes @LIBABINIT_INCLUDE@
 
 #dependencies
+$(libgeopt_a_OBJECTS): ../modules/libmodules.a
+
 geometry.o bfgs.o sdcg.o sqnm.o: lbfgs.o
 
 geometry.o: scfloop_API.o

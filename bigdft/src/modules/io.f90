@@ -21,7 +21,7 @@ module io
   public :: io_read_descr, read_psi_compress
 !!$  public :: io_gcoordToLocreg
   public :: read_psig
-  public :: read_dense_matrix_local
+  public :: read_matrix_local
   public :: dist_and_shift
   public :: find_neighbours
   public :: plot_density
@@ -37,9 +37,8 @@ module io
 
     function io_files_exists(directory,radical,orbs) result(yes)
       use module_interfaces, only: verify_file_presence
-      use yaml_strings
-      use module_base, only: bigdft_mpi
-      use f_utils
+      use module_bigdft_output
+      use module_bigdft_mpi
       use module_types, only: orbitals_data
       implicit none
       character(len=*), intent(in) :: directory,radical
@@ -62,8 +61,9 @@ module io
     !> Write all my wavefunctions in files by calling writeonewave
     subroutine writemywaves_linear(iproc,filename,iformat,npsidim,Lzd,orbs,nelec,at,rxyz,psi,nfvctr,coeff)
       use module_types
-      use module_base
-      use yaml_output
+      use module_precisions
+      use module_bigdft_output
+      use module_bigdft_errors
       use module_interfaces, only: open_filename_of_iorb
       implicit none
       integer, intent(in) :: iproc,iformat,npsidim,nelec,nfvctr
@@ -176,13 +176,16 @@ module io
          num_neighbours,neighbour_cutoff)
       use module_types
       use module_atoms, only: astruct_dump_to_file, deallocate_atomic_structure, nullify_atomic_structure
-      use module_base
+      use module_precisions
       use module_fragments
-      use yaml_output
       use module_interfaces, only: open_filename_of_iorb
       use sparsematrix_base, only: sparsematrix_malloc_ptr, assignment(=), DENSE_FULL, &
            matrices_null, allocate_matrices, deallocate_matrices
       use sparsematrix, only: uncompress_matrix2
+      use module_bigdft_mpi
+      use module_bigdft_output
+      use module_bigdft_errors
+      use module_bigdft_arrays
       !use matrix_operations, only: overlapPowerGeneral, check_taylor_order
       implicit none
       integer, intent(in) :: iproc,iformat,npsidim,nelec
@@ -219,7 +222,7 @@ module io
       !logical, parameter :: write_overlap=.true. ! want this to include rotation taking into account environment?  also do some check after restart? - not sure this is possible
 
       type(matrices),dimension(1) :: ovrlp_half_
-      real(kind=8) :: mean_error, max_error
+      real(kind=8) :: max_error, mean_error
       logical :: calc_sks=.false.
       real(kind=8), dimension(:,:,:), pointer :: kernel_orthog
 
@@ -696,10 +699,12 @@ module io
       use module_fragments
       use module_types
       use module_atoms, only: deallocate_atomic_structure, nullify_atomic_structure, set_astruct_from_file
-      use module_base
+      use module_precisions
+      use module_bigdft_mpi
       use yaml_strings, only: f_strcpy
       use rototranslations, only: frag_center
       use at_domain, only: domain_periodic_dims
+      use module_bigdft_arrays
       implicit none
       integer, intent(in) :: num_neighbours
       type(atoms_data), intent(in) :: at
@@ -1040,8 +1045,9 @@ module io
          locrad,confPotOrder,confPotprefac,nat,rxyz, nseg_c,nvctr_c,keygloc_c,keyglob_c,keyvloc_c,keyvglob_c,  &
          nseg_f,nvctr_f,keygloc_f,keyglob_f,keyvloc_f,keyvglob_f, &
          psi_c,psi_f,eval,onwhichatom)
-      use module_base
-      use yaml_output
+      use module_precisions
+      use module_bigdft_mpi
+      use module_bigdft_output
       implicit none
       logical, intent(in) :: useFormattedOutput
       integer, intent(in) :: unitwf,iorb,n1,n2,n3,ns1,ns2,ns3,nat,nseg_c,nvctr_c,nseg_f,nvctr_f,confPotOrder
@@ -1159,7 +1165,7 @@ module io
 
 
     subroutine read_linear_matrix_dense(iunit, ntmb, nat, matrix, rxyz, on_which_atom)
-      use module_base
+      use module_bigdft_errors
       implicit none
 
       ! Calling arguments
@@ -1213,7 +1219,7 @@ module io
 
     subroutine io_read_descr_coeff(unitwf, formatted, norb_old, ntmb_old, nspin_old, &
            & lstat, error, nat, rxyz_old)
-        use module_base
+        use module_precisions
         use module_types
         !use internal_io
         implicit none
@@ -1284,7 +1290,7 @@ module io
 
 
     subroutine read_coeff_minbasis(unitwf,useFormattedInput,iproc,ntmb,norb_old,nfvctr,nspin,coeff,eval,nat,rxyz_old)
-      use module_base
+      use module_precisions
       use module_types
       !use internal_io
       use yaml_output
@@ -1455,7 +1461,7 @@ module io
 !!$           & nvctr_c, nvctr_f, nseg_c, nseg_f, &
 !!$           & keygloc, keyglob, keyvloc, keyvglob, &
            & nat, rxyz_old)
-        use module_base
+        use module_precisions
         use compression
         implicit none
 
@@ -1614,7 +1620,7 @@ module io
 
 
     subroutine io_error(error)
-      use module_base, only: bigdft_mpi
+      use module_bigdft_mpi
 
       implicit none
 
@@ -1627,8 +1633,6 @@ module io
 
 
     subroutine io_warning(error)
-      use module_defs
-
       implicit none
 
       character(len = *), intent(in) :: error
@@ -1640,7 +1644,7 @@ module io
     !> Read the input/output descriptors (for a wavefunction for instance)
     subroutine io_read_descr(unitwf, formatted, iorb_old, eval, n1_old, n2_old, n3_old, &
          & hx_old, hy_old, hz_old, lstat, error, nvctr_c_old, nvctr_f_old, rxyz_old, nat)
-      use module_base
+      use module_precisions
       use module_types
 
       implicit none
@@ -1732,7 +1736,7 @@ module io
     END SUBROUTINE io_read_descr
 
     subroutine read_psi_compress(unitwf, formatted, nvctr_c, nvctr_f, psi, lstat, error, gcoord_c, gcoord_f)
-      use module_base
+      use module_precisions
       use module_types
 
       implicit none
@@ -1811,8 +1815,9 @@ module io
 
 
     subroutine read_psig(unitwf, formatted, nvctr_c, nvctr_f, n1, n2, n3, psig, lstat, error)
-      use module_base
+      use module_precisions
       use module_types
+      use module_bigdft_arrays
 
       implicit none
 
@@ -1886,142 +1891,108 @@ module io
 
 
 
-    !subroutine read_dense_matrix_local(nat, ntypes, iatype, rxyz, nzatom, nelpsp, atomnames, smat, mat, filename, binary, orbs)
     !eventually have the same header information as write_sparse?
-    !differs in behaviour though as assumes all matrices are alrady allocated to correct size - think more about whether this is the best approach...
-    !SM: metadata like nat, onwhichatom are not stored together with the matrices any more, but they
-    ! are now in a metadate file.
-    subroutine read_dense_matrix_local(filename, binary, nspin, ntmb, mat)!, nat, rxyz, on_which_atom)
-               !ntypes, nzatom, nelpsp, atomnames, iatype)
-      use module_base
+    !differs in behaviour though as assumes all matrices are alrady allocated 
+    ! to correct size - think more about whether this is the best approach...
+    subroutine read_matrix_local(filename, iformat, nspin, ntmb, mat, comm)
+      use module_bigdft_errors
       use module_types
+      use f_utils
+      use module_bigdft_arrays
+      use bigpoly, only : has_ntpoly
+      use bigpoly_io, only : bigpoly_read_to_dense
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
       character(len=*),intent(in) :: filename
-      logical, intent(in) :: binary
-      !integer, intent(in) :: nat
+      integer, intent(in) :: iformat
       integer, intent(in) :: ntmb, nspin
       real(kind=8),dimension(ntmb,ntmb,nspin),intent(inout) :: mat
-      !integer,intent(out),optional :: ntypes
-      !integer,dimension(:),pointer,intent(inout),optional :: nzatom, nelpsp, iatype
-      !character(len=*),dimension(:),pointer,intent(inout),optional :: atomnames
-      !!real(kind=8),dimension(:,:),pointer,intent(inout),optional :: rxyz
-      !!integer,dimension(:),pointer,intent(inout),optional :: on_which_atom
+      integer, intent(in) :: comm
 
       ! Local variables
-      integer :: iunit, dummy_int, ispin, iat, iorb, jorb, ntmb_old, nat_old, nspin_old
-      real(kind=8) :: dummy_double
-      character(len=3) :: dummy_char
-      logical :: read_rxyz, read_on_which_atom
+      integer :: iunit, dummy_int, ispin, iorb, jorb, ntmb_old, nspin_old
+      logical :: binary
+      logical :: sparse
 
-      call f_routine(id='read_dense_matrix_local')
+      call f_routine(id='read_matrix_local')
 
-      !!if (present(rxyz)) then
-      !!    read_rxyz = .true.
-      !!else
-      !!    read_rxyz = .false.
-      !!end if
+      sparse = (1<=iformat .and. iformat<=9) .or. &
+               (21<=iformat .and. iformat<=29)
+      binary= (mod(iformat,10) /= WF_FORMAT_PLAIN)
 
-      !!if (present(on_which_atom)) then
-      !!    read_on_which_atom = .true.
-      !!else
-      !!    read_on_which_atom = .false.
-      !!end if
-
-      iunit = 99
-      call f_open_file(iunit, file=trim(filename), binary=binary)
-
-      !check heading information is consistent
-      if (.not. binary) then
-          !!read(iunit,*) dummy_char, ntmb_old, nat_old, nspin_old
-          read(iunit,*) nspin_old, ntmb_old
-      else
-          !!read(iunit) dummy_char, ntmb_old, nat_old, nspin_old
-          read(iunit) nspin_old, ntmb_old
+      ! William: Nspin=2 appears to have been broken some time ago.       
+      if (nspin == 2) then
+         call f_err_throw("nspin=2 does not work", &
+             err_name='BIGDFT_RUNTIME_ERROR')
       end if
-      if (ntmb_old/=ntmb) call f_err_throw("Number of tmbs incorrect in read_dense_matrix_local", &
-           err_name='BIGDFT_RUNTIME_ERROR')
-      !!if (nat_old/=nat) call f_err_throw("Number of atoms incorrect in read_dense_matrix_local", &
-      !!     err_name='BIGDFT_RUNTIME_ERROR')
-      if (nspin_old/=nspin .and. nspin_old==2) call f_err_throw("Number of spins incorrect in read_dense_matrix_local", &
-           err_name='BIGDFT_RUNTIME_ERROR')
 
-      !!if (read_rxyz) then
-      !!    do iat=1,nat
-      !!        if (.not. binary) then
-      !!            read(iunit,*) dummy_char,rxyz(1:3,iat)
-      !!        else
-      !!            read(iunit) dummy_char,rxyz(1:3,iat)
-      !!        end if
-      !!    end do
-      !!else
-      !!    do iat=1,nat
-      !!        if (.not. binary) then
-      !!            read(iunit,*) dummy_char, dummy_double, dummy_double, dummy_double
-      !!        else
-      !!            read(iunit) dummy_char, dummy_double, dummy_double, dummy_double
-      !!        end if
-      !!    end do
-      !!end if
+      if (has_ntpoly .and. sparse) then
+         call bigpoly_read_to_dense(mat(:,:,1), &
+             trim(filename)//'_sparse.mtx', comm, binary)
+      else if (.not. sparse) then ! built in read
+         iunit = 99
+         call f_open_file(iunit, file=trim(filename)//'.bin', binary=binary)
 
+         !check heading information is consistent
+         if (.not. binary) then
+             read(iunit,*) nspin_old, ntmb_old
+         else
+             read(iunit) nspin_old, ntmb_old
+         end if
+         if (ntmb_old/=ntmb) then
+            call f_err_throw("Number of tmbs incorrect in read_matrix_local", &
+                err_name='BIGDFT_RUNTIME_ERROR')
+         end if
+         if (nspin_old/=nspin .and. nspin_old==2) then
+            call f_err_throw("Number of spins incorrect in read_matrix_local", &
+                err_name='BIGDFT_RUNTIME_ERROR')
+         end if
 
+         do ispin=1,nspin_old
+            do iorb=1,ntmb
+               do jorb=1,ntmb
+                  if (.not. binary) then
+                     read(iunit,*) dummy_int,dummy_int,mat(iorb,jorb,ispin)
+                  else
+                     read(iunit) dummy_int,dummy_int,mat(iorb,jorb,ispin)
+                  end if
+                  if (nspin_old == 1 .and. nspin == 2) then
+                     mat(iorb,jorb,2) = mat(iorb,jorb,1)
+                  end if
+               end do
+            end do
+         end do
 
-      !!if (read_on_which_atom) then
-      !!    do ispin=1,nspin
-      !!       do iorb=1,ntmb
-      !!          do jorb=1,ntmb
-      !!             if (.not. binary) then
-      !!                read(iunit,*) dummy_int,dummy_int,mat(iorb,jorb,ispin),on_which_atom(iorb),on_which_atom(jorb)
-      !!             else
-      !!                read(iunit) dummy_int,dummy_int,mat(iorb,jorb,ispin),on_which_atom(iorb),on_which_atom(jorb)
-      !!             end if
-      !!          end do
-      !!       end do
-      !!    end do
-      !!else
-          do ispin=1,nspin_old
-             do iorb=1,ntmb
-                do jorb=1,ntmb
-                   if (.not. binary) then
-                      !!read(iunit,*) dummy_int,dummy_int,mat(iorb,jorb,ispin),dummy_int,dummy_int
-                      read(iunit,*) dummy_int,dummy_int,mat(iorb,jorb,ispin)
-                   else
-                      !!read(iunit) dummy_int,dummy_int,mat(iorb,jorb,ispin),dummy_int,dummy_int
-                      read(iunit) dummy_int,dummy_int,mat(iorb,jorb,ispin)
-                   end if
-                   if (nspin_old == 1 .and. nspin == 2) then
-                      mat(iorb,jorb,2) = mat(iorb,jorb,1)
-                   end if
-                end do
-             end do
-          end do
-      !!end if
-
-      call f_close(iunit)
+         call f_close(iunit)
+      else
+         call f_err_throw("Sparse matrix read only supported with ntpoly") 
+      end if
 
       call f_release_routine()
 
-    end subroutine read_dense_matrix_local
+    end subroutine read_matrix_local
 
 
     !> Write Hamiltonian, overlap and kernel matrices in tmb basis
-    subroutine write_linear_matrices(iproc,nproc,comm,imethod_overlap,filename,iformat,tmb,at,rxyz,norder_taylor, &
-               calculate_onsite_overlap,write_SminusonehalfH,write_matmul)
+    subroutine write_linear_matrices(iproc, nproc, comm, imethod_overlap, &
+               filename, iformat, tmb, at, rxyz, norder_taylor, &
+               calculate_onsite_overlap, write_cr2_matrices, write_matmul)
       use module_types
-      use module_base
-      use yaml_output
+      use module_precisions
+      use bigpoly, only : has_ntpoly
       use sparsematrix_base, only: sparsematrix_malloc_ptr, sparsematrix_malloc0_ptr, matrices_null, &
                                    DENSE_FULL, SPARSE_TASKGROUP, assignment(=), &
                                    deallocate_matrices
       use sparsematrix, only: uncompress_matrix2, transform_sparse_matrix, matrix_matrix_mult_wrapper
-      use sparsematrix_io, only: write_sparse_matrix, write_sparse_matrix_metadata
+      use sparsematrix_io, only: write_sparse_matrix_metadata
       use matrix_operations, only: overlapPowerGeneral
-      use sparsematrix_io, only: write_dense_matrix
-      use bigpoly, only : has_ntpoly
-      use bigpoly_io, only : bigpoly_write_matrix_mtx, &
-         bigpoly_write_matrix_binary
       use at_domain, only: domain_geocode
+      use module_bigdft_mpi
+      use module_bigdft_output
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
       integer, intent(in) :: iproc,nproc,comm,imethod_overlap,norder_taylor
       integer,intent(in) :: iformat !< 1: plain sparse, 11: plain dense, 21: plain both (later extend to other than plain formats...)
@@ -2029,114 +2000,155 @@ module io
       type(DFT_wavefunction), intent(inout) :: tmb
       type(atoms_data), intent(in) :: at
       real(gp),dimension(3,at%astruct%nat),intent(in) :: rxyz
-      logical,intent(in) :: calculate_onsite_overlap, write_SminusonehalfH, write_matmul
+      logical,intent(in) :: calculate_onsite_overlap, write_cr2_matrices, write_matmul
       !local variables
       logical :: binary
       integer :: ispin, iorb, jorb, iat, jat,unitm
       !!integer :: i_stat, i_all
       character(len=*),parameter :: subname='write_linear_matrices'
       logical :: write_sparse, write_dense
-      type(matrices),dimension(1) :: SminusonehalfH
-      real(kind=8),dimension(:),pointer :: ham_large, tmp_large
-      real(kind=8) :: max_error, mean_error
+      type(matrices), dimension(1) :: sinvhmat, kxsmat
+      real(kind=8),dimension(:),pointer :: ham_large, tmp_large, ovlp_large, kernel_large
       integer, dimension(1) :: power
-      character(len=128) :: sparse_format
       integer :: iato, jato
 
       call f_routine(id='write_linear_matrices')
 
-      write_sparse = (1<=iformat .and. iformat<=9) .or. (21<=iformat .and.  iformat<=29)
-      write_dense = (11<=iformat .and. iformat<=19) .or. (21<=iformat .and.  iformat<=29)
+      write_sparse = (1<=iformat .and. iformat<=9) .or. &
+                     (21<=iformat .and.  iformat<=29)
+      write_dense = (11<=iformat .and. iformat<=19) .or. &
+                    (21<=iformat .and.  iformat<=29)
+
+      ! Write out I/O parameters
+      if (iproc == 0) then
+         call yaml_mapping_open('Matrix IO')
+         call yaml_map("write_sparse", write_sparse)
+         call yaml_map("write_dense", write_dense)
+         call yaml_map("has_ntpoly", has_ntpoly)
+      end if
 
       unitm=99
       binary=(mod(iformat,10) /= WF_FORMAT_PLAIN)
 
-      call get_sparse_matrix_format(iformat, sparse_format)
-
       if (write_sparse) then
-          call write_sparse_matrix_metadata(iproc, tmb%linmat%smat(2)%nfvctr, at%astruct%nat, at%astruct%ntypes, &
-               at%astruct%units, domain_geocode(at%astruct%dom), at%astruct%cell_dim, at%astruct%shift, at%astruct%iatype, &
-               at%astruct%rxyz, at%nzatom, at%nelpsp, at%astruct%atomnames, &
-               tmb%orbs%onwhichatom, trim(filename//'sparsematrix_metadata.dat'))
-
+          call write_sparse_matrix_metadata(iproc, tmb%linmat%smat(2)%nfvctr, &
+               at%astruct%nat, at%astruct%ntypes, at%astruct%units, &
+               domain_geocode(at%astruct%dom), at%astruct%cell_dim, &
+               at%astruct%shift, at%astruct%iatype, at%astruct%rxyz, &
+               at%nzatom, at%nelpsp, at%astruct%atomnames, &
+               tmb%orbs%onwhichatom, &
+               trim(filename//'sparsematrix_metadata.dat'))
       end if
 
-      if (write_dense) then
-          if (.not. has_ntpoly) then
-              call write_dense_matrix(iproc, nproc, comm, tmb%linmat%smat(2), &
-                   tmb%linmat%ham_, uncompress=.true., &
-                   filename=trim(filename//'hamiltonian.bin'), binary=binary)
-          else
-              call bigpoly_write_matrix_binary(tmb%linmat%smat(2), &
-                   tmb%linmat%ham_, trim(filename//'hamiltonian.bmtx'),&
-                   comm)
-          end if
+      call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
+               write_sparse, write_matmul, iformat, tmb%linmat%smat(2), &
+               tmb%linmat%ham_, filename, "hamiltonian")
+
+      call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
+               write_sparse, write_matmul, iformat, tmb%linmat%smat(1), &
+               tmb%linmat%ovrlp_, filename, "overlap")
+
+      call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
+               write_sparse, write_matmul, iformat, tmb%linmat%smat(3), &
+               tmb%linmat%kernel_, filename, "density_kernel")
+
+
+      ! write the matrices which are useful for complexity reduction analysis
+      if (write_cr2_matrices) then
+          sinvhmat(1) = matrices_null()
+          kxsmat(1) = matrices_null()
+          sinvhmat(1)%matrix_compr = sparsematrix_malloc0_ptr( &
+              tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, &
+              id='sinvhmat%matrix_compr')
+          kxsmat(1)%matrix_compr = sparsematrix_malloc0_ptr( &
+              tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, &
+              id='kxsmat%matrix_compr')
+
+          ham_large = sparsematrix_malloc0_ptr(tmb%linmat%smat(3), &
+              iaction=SPARSE_TASKGROUP, id='ham_large')
+          ovlp_large = sparsematrix_malloc0_ptr(tmb%linmat%smat(3), &
+              iaction=SPARSE_TASKGROUP, id='ovlp_large')
+          kernel_large = sparsematrix_malloc0_ptr(tmb%linmat%smat(3), &
+              iaction=SPARSE_TASKGROUP, id='kernel_large')
+          tmp_large = sparsematrix_malloc0_ptr(tmb%linmat%smat(3), &
+              iaction=SPARSE_TASKGROUP, id='tmp_large')
+
+          call transform_sparse_matrix(iproc, tmb%linmat%smat(2), &
+              tmb%linmat%smat(3), SPARSE_TASKGROUP, 'small_to_large', &
+              smat_in=tmb%linmat%ham_%matrix_compr, lmat_out=ham_large)
+          call transform_sparse_matrix(iproc, tmb%linmat%smat(1), &
+              tmb%linmat%smat(3), SPARSE_TASKGROUP, 'small_to_large', &
+              smat_in=tmb%linmat%ovrlp_%matrix_compr, lmat_out=ovlp_large)
+          call transform_sparse_matrix(iproc, tmb%linmat%smat(3), &
+              tmb%linmat%smat(3), SPARSE_TASKGROUP, 'small_to_large', &
+              smat_in=tmb%linmat%kernel_%matrix_compr, lmat_out=kernel_large)
+
+          ! calculate S^-1
+          power=1
+          call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
+               norder_taylor, 1, power, -1, &
+               imode=1, ovrlp_smat=tmb%linmat%smat(1), &
+               inv_ovrlp_smat=tmb%linmat%smat(3), &
+               ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=sinvhmat, &
+               check_accur=.false., ice_obj=tmb%ice_obj)
+
+          ! Calculate S^-1 * H
+          call f_memcpy(src=sinvhmat(1)%matrix_compr,dest=tmp_large)
+          call matrix_matrix_mult_wrapper(iproc, nproc, tmb%linmat%smat(3), &
+                                          tmp_large, ham_large, &
+                                          sinvhmat(1)%matrix_compr)
+
+          ! Write out S^-1 * H
+          call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
+               write_sparse, write_matmul, iformat, tmb%linmat%smat(3), &
+               sinvhmat(1), filename, "sinvh")
+
+          ! Calculate K * S
+          call matrix_matrix_mult_wrapper(iproc, nproc, tmb%linmat%smat(3), &
+                                          kernel_large, ovlp_large, &
+                                          kxsmat(1)%matrix_compr)
+
+          ! Write out K * S
+          call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
+               write_sparse, write_matmul, iformat, tmb%linmat%smat(3), &
+               kxsmat(1), filename, "kxs")
+
+          ! calculate S^-1/2 and S^1/2
+          power=-2
+          call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
+               norder_taylor, 1, power, -1, &
+               imode=1, ovrlp_smat=tmb%linmat%smat(1), &
+               inv_ovrlp_smat=tmb%linmat%smat(3), &
+               ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=sinvhmat, &
+               check_accur=.false., ice_obj=tmb%ice_obj)
+          call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
+               write_sparse, write_matmul, iformat, tmb%linmat%smat(3), &
+               sinvhmat(1), filename, "sinv_sqrt")
+
+          power=2
+          call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
+               norder_taylor, 1, power, -1, &
+               imode=1, ovrlp_smat=tmb%linmat%smat(1), &
+               inv_ovrlp_smat=tmb%linmat%smat(3), &
+               ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=sinvhmat, &
+               check_accur=.false., ice_obj=tmb%ice_obj)
+          call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
+               write_sparse, write_matmul, iformat, tmb%linmat%smat(3), &
+               sinvhmat(1), filename, "s_sqrt")
+
+          ! Cleanup
+          call f_free_ptr(ovlp_large)
+          call f_free_ptr(kernel_large)
+          call f_free_ptr(tmp_large)
+          call f_free_ptr(ham_large)
+          call deallocate_matrices(sinvhmat(1))
+          call deallocate_matrices(kxsmat(1))
       end if
 
-      if (write_sparse) then
-          if (.not. has_ntpoly) then
-              call write_sparse_matrix(sparse_format, iproc, nproc, &
-                   bigdft_mpi%mpi_comm, tmb%linmat%smat(2), tmb%linmat%ham_, &
-                   trim(filename//'hamiltonian_sparse'), write_matmul)
-          else
-              call bigpoly_write_matrix_mtx(tmb%linmat%smat(2), &
-                   tmb%linmat%ham_, trim(filename//'hamiltonian_sparse.mtx'), &
-                   comm)
-          end if
+      ! Close the I/O block of the output file.
+      if (iproc == 0) then
+         call yaml_mapping_close()
       end if
-
-
-      if (write_dense) then
-          if (.not. has_ntpoly) then
-              call write_dense_matrix(iproc, nproc, comm, tmb%linmat%smat(1), &
-                   tmb%linmat%ovrlp_, uncompress=.true., &
-                   filename=trim(filename//'overlap.bin'), binary=binary)
-          else
-              call bigpoly_write_matrix_binary(tmb%linmat%smat(1), &
-                   tmb%linmat%ovrlp_, trim(filename//'overlap.bmtx'), &
-                   comm)
-          end if
-      end if
-
-      if (write_sparse) then
-          if (.not. has_ntpoly) then
-              call write_sparse_matrix(sparse_format, iproc, nproc, &
-                   bigdft_mpi%mpi_comm, tmb%linmat%smat(1), tmb%linmat%ovrlp_,&
-                   trim(filename//'overlap_sparse'), write_matmul)
-          else
-              call bigpoly_write_matrix_mtx(tmb%linmat%smat(1), &
-                   tmb%linmat%ovrlp_, trim(filename//'overlap_sparse.mtx'), &
-                   comm)
-          end if
-      end if
-
-
-
-      if (write_dense) then
-          if (.not. has_ntpoly) then
-              call write_dense_matrix(iproc, nproc, comm, tmb%linmat%smat(3), &
-                   tmb%linmat%kernel_, uncompress=.true., &
-                   filename=trim(filename//'density_kernel.bin'), binary=binary)
-          else
-              call bigpoly_write_matrix_binary(tmb%linmat%smat(3), &
-                   tmb%linmat%kernel_, &
-                   trim(filename//'density_kernel.bmtx'), comm)
-          end if
-      end if
-
-      if (write_sparse) then
-          if (.not. has_ntpoly) then
-              call write_sparse_matrix(sparse_format, iproc, nproc, &
-                   bigdft_mpi%mpi_comm, tmb%linmat%smat(3), &
-                   tmb%linmat%kernel_, &
-                   trim(filename//'density_kernel_sparse'), write_matmul)
-          else
-              call bigpoly_write_matrix_mtx(tmb%linmat%smat(3), &
-                   tmb%linmat%kernel_, &
-                   trim(filename//'density_kernel_sparse.mtx'), comm)
-          end if
-      end if
-
 
       if (calculate_onsite_overlap) then
           ! calculate 'onsite' overlap matrix as well - needs double checking
@@ -2216,66 +2228,61 @@ module io
       end if
 
 
-      if (write_SminusonehalfH) then
-          SminusonehalfH(1) = matrices_null()
-          SminusonehalfH(1)%matrix_compr = &
-              sparsematrix_malloc0_ptr(tmb%linmat%smat(3),iaction=SPARSE_TASKGROUP,id='SminusonehalfH%matrix_compr')
-          ham_large = sparsematrix_malloc0_ptr(tmb%linmat%smat(3),iaction=SPARSE_TASKGROUP,id='ham_large')
-          tmp_large = sparsematrix_malloc0_ptr(tmb%linmat%smat(3),iaction=SPARSE_TASKGROUP,id='tmp_large')
-          call transform_sparse_matrix(iproc, tmb%linmat%smat(2), tmb%linmat%smat(3), SPARSE_TASKGROUP, 'small_to_large', &
-               smat_in=tmb%linmat%ham_%matrix_compr, lmat_out=ham_large)
-          ! calculate S^-1/2
-          power=-2
-          call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
-               norder_taylor, 1, power, -1, &
-               imode=1, ovrlp_smat=tmb%linmat%smat(1), inv_ovrlp_smat=tmb%linmat%smat(3), &
-               ovrlp_mat=tmb%linmat%ovrlp_, inv_ovrlp_mat=SminusonehalfH(1), &
-               check_accur=norder_taylor<1000, max_error=max_error, mean_error=mean_error, &
-               ice_obj=tmb%ice_obj)
-          ! Calculate S^-1/2 * H
-          call f_memcpy(src=SminusonehalfH(1)%matrix_compr,dest=tmp_large)
-          call matrix_matrix_mult_wrapper(iproc, nproc, tmb%linmat%smat(3), tmp_large, ham_large, SminusonehalfH(1)%matrix_compr)
-          call f_free_ptr(ham_large)
-          call f_free_ptr(tmp_large)
-          if (write_dense) then
-              if (.not. has_ntpoly) then
-                  call write_dense_matrix(iproc, nproc, comm, &
-                       tmb%linmat%smat(3), SminusonehalfH(1), &
-                       uncompress=.true., &
-                       filename=trim(filename//'SminusonehalfH.bin'), &
-                       binary=binary)
-              else
-                  call bigpoly_write_matrix_binary(tmb%linmat%smat(1), &
-                       SminusonehalfH(1), &
-                       trim(filename//'SminusonehalfH.bmtx'), comm)
-              end if
-          end if
+      call f_release_routine()
 
-          if (write_sparse) then
-              if (.not. has_ntpoly) then
-                  call write_sparse_matrix(sparse_format, iproc, nproc, &
-                       bigdft_mpi%mpi_comm, tmb%linmat%smat(1), &
-                       SminusonehalfH(1), filename//'SminusonehalfH_sparse', &
-                       write_matmul)
-              else
-                  call bigpoly_write_matrix_mtx(tmb%linmat%smat(1), &
-                       SminusonehalfH(1), &
-                       trim(filename//'SminusonehalfH_sparse.mtx'), comm)
-              end if
-          end if
+   end subroutine write_linear_matrices
 
-          call deallocate_matrices(SminusonehalfH(1))
+    
+    ! This wraps up the selection of matrix format for writing out to disk.
+    subroutine write_linear_selector(iproc, nproc, comm, binary, &
+               write_dense, write_sparse, write_matmul, iformat, &
+               smat, mat, filename, matname)
+      use sparsematrix_base, only : matrices, sparse_matrix
+      use sparsematrix_io, only: write_dense_matrix, write_sparse_matrix
+      use bigpoly_io, only : bigpoly_write_matrix
+      use bigpoly, only : has_ntpoly
+      use module_bigdft_arrays
+      use module_bigdft_profiling
+      implicit none
+      integer, intent(in) :: iproc,nproc,comm
+      logical, intent(in) :: binary, write_dense, write_sparse, write_matmul
+      integer, intent(in) :: iformat
+      type(sparse_matrix), intent(inout) :: smat
+      type(matrices), intent(inout) :: mat
+      character(len=*), intent(in) :: filename, matname
+      character(len=128) :: sparse_format
+
+      call f_routine(id='write_linear_selector')
+
+      if (write_dense) then
+         call write_dense_matrix(iproc, nproc, comm, smat, mat, &
+              uncompress=.true., &
+              filename=trim(filename//trim(matname)//'.bin'), &
+              binary=binary)
+      end if
+
+      if (write_sparse) then
+          if (.not. has_ntpoly) then
+              call get_sparse_matrix_format(iformat, sparse_format)
+              call write_sparse_matrix(sparse_format, iproc, nproc, &
+                   comm, smat, mat, &
+                   trim(filename//trim(matname)//'_sparse'), write_matmul)
+          else
+              call bigpoly_write_matrix(smat, mat, &
+                   trim(filename//trim(matname)//'_sparse.mtx'), comm, binary)
+          end if
       end if
 
       call f_release_routine()
 
-    end subroutine write_linear_matrices
+    end subroutine
 
 
     subroutine writeLinearCoefficients(unitwf,useFormattedOutput,nat,rxyz,&
                ntmb,nelec,nfvctr,nspin,coeff,eval)
-      use module_base
-      use yaml_output
+      use module_precisions
+      use module_bigdft_mpi
+      use module_bigdft_output
       implicit none
       logical, intent(in) :: useFormattedOutput
       integer, intent(in) :: unitwf,nat,ntmb,nelec,nfvctr,nspin
@@ -2349,9 +2356,8 @@ module io
 
 
     subroutine write_partial_charges(atoms, charge_per_atom, write_gnuplot)
-      use module_base
       use module_types
-      use yaml_output
+      use module_bigdft_output
       ! Calling arguments
       type(atoms_data),intent(in) :: atoms
       real(kind=8),dimension(atoms%astruct%nat),intent(in) :: charge_per_atom
@@ -2459,12 +2465,13 @@ module io
 
 
     subroutine plot_density(iproc,nproc,filename,at,rxyz,kernel,nspin,rho,ixyz0)
-      use module_defs, only: gp,dp
-      use module_base
+      use module_precisions
       use Poisson_Solver, only: coulomb_operator
       use IObox, only: dump_field
       use PSbox, only: PS_gather
       use module_atoms, only: atoms_data
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
       integer, intent(in) :: iproc,nproc,nspin
       type(atoms_data), intent(in) :: at
@@ -2498,12 +2505,15 @@ module io
 
 
     subroutine plot_locreg_grids(iproc, nspinor, nspin, orbitalNumber, llr, glr, atoms, rxyz, hx, hy, hz)
-      use module_base
       use module_types
+      use module_precisions
       use locregs
       use locreg_operations, only: lpsi_to_global2
       use module_atoms, only: write_xyz_bc
       use at_domain, only: domain_geocode
+      use f_utils
+      use module_bigdft_arrays
+      use module_bigdft_profiling
       implicit none
 
       ! Calling arguments
@@ -2616,9 +2626,10 @@ module io
 
     !> Write the energies for a given iteration
     subroutine write_energies(iter,energs,gnrm,gnrm_zero,comment,scf_mode,only_energies,label)
-      use module_base
+      use module_precisions
       use module_types
-      use yaml_output
+      use module_bigdft_output
+      use f_enums
       implicit none
       !Arguments
       integer, intent(in) :: iter !< Iteration Id
@@ -2729,7 +2740,7 @@ module io
 
 
    subroutine get_sparse_matrix_format(iformat, sparse_format)
-     use dictionaries, only: f_err_throw !module_base
+     use module_bigdft_errors
      implicit none
      integer,intent(in) :: iformat
      character(len=*),intent(out) :: sparse_format
@@ -2748,8 +2759,9 @@ module io
         nseg_c,nvctr_c,keyg_c,keyv_c,  &
         nseg_f,nvctr_f,keyg_f,keyv_f, &
         psi_c,psi_f,eval)
-     use module_base
-     use yaml_output
+     use module_precisions
+     use module_bigdft_output
+     use module_bigdft_mpi
      implicit none
      logical, intent(in) :: useFormattedOutput
      integer, intent(in) :: unitwf,iorb,n1,n2,n3,nat,nseg_c,nvctr_c,nseg_f,nvctr_f
@@ -2864,8 +2876,8 @@ module io
    !> Write all my wavefunctions in files by calling writeonewave
    subroutine writemywaves(iproc,filename,iformat,orbs,n1,n2,n3,hx,hy,hz,at,rxyz,wfd,psi,iorb_shift,paw)
      use module_types
-     use module_base
-     use yaml_output
+     use module_precisions
+     use module_bigdft_output
      use module_interfaces, only: open_filename_of_iorb
      use public_enums
      use compression

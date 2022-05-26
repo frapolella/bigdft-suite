@@ -1,0 +1,130 @@
+import yaml
+from BigDFT.RemoteRunnerUtils import CallableAttrDict
+from BigDFT.URL import URL
+
+ccrt_spec = """
+jobname: NAME
+mpi: MPI
+omp: OMP
+time: TIME
+filesystem: work,scratch
+submitter: ccc_msub
+"""
+
+intel_cuda = """
+prefix: $CCCWORKDIR/binaries/cuda-intel/install
+modules:
+   - intel/20.0.4
+   - mpi/openmpi/4.1.1
+   - flavor/cuda/nvhpc-219
+   - cuda/11.4
+   - python3/3.8.10
+"""
+
+gnu_cpu = """
+prefix: $CCCWORKDIR/binaries/gnu8-python3/install
+modules:
+   - gnu/8.3.0
+   - mpi/openmpi/4.0.2
+   - mkl
+   - intelpython3
+   - cmake
+"""
+
+irene_account = """
+cores_per_node: 128
+project: gen12049
+queue: rome
+"""
+
+topaze_account = """
+cores_per_node: 128
+queue: a100
+"""
+
+irene_spec = """
+jobname: NAME
+mpi: MPI
+omp: OMP
+cores_per_node: 128
+time: TIME
+project: gen12049
+filesystem: work,scratch
+queue: rome
+prefix: $CCCWORKDIR/binaries/gnu8-python3/install
+modules:
+   - gnu/8.3.0
+   - mpi/openmpi/4.0.2
+   - mkl
+   - intelpython3
+   - cmake
+submitter: ccc_msub
+"""
+
+topaze_spec = ccrt_spec + intel_cuda + topaze_account
+
+
+class CCRTScriptPrologue(CallableAttrDict):
+    def __str__(self):
+        shebang = "#!/bin/bash"
+        pragma = "#MSUB"
+        options = [('-r', self.jobname),
+                   ('-N', self.mpi),
+                   ('-c', self.omp),
+                   ('-T', self.time),
+                   ('-q', self.queue),
+                   ('-o', 'job-'+str(self.jobname)+'.o'),
+                   ('-e', 'job-'+str(self.jobname)+'.e'),
+                   ('-m', self.filesystem)]
+        if 'project' in self:
+            options.append(('-A', self.project))
+        prologue = '\n'.join([shebang] +
+                             [' '.join([pragma, opt, str(val)])
+                              for opt, val in options] +
+                             ['set -x', "cd $BRIDGE_MSUB_PWD"])
+        return prologue
+
+
+class IreneScript(CallableAttrDict):
+    def __str__(self):
+        prologue = CCRTScriptPrologue(self)
+        text = '\n'.join(['export PREFIX='+str(self.prefix), 'module purge'] +
+                         ['module load '+str(mod) for mod in self.modules] +
+                         ['export OMP_NUM_THREADS='+str(self.omp)])
+        text += """
+source $PREFIX/bin/bigdftvars.sh
+export PYTHONPATH=$PREFIX/lib/python3.6/site-packages:$PYTHONPATH
+export OMPI_MCA_orte_base_help_aggregate=0
+export OMPI_MCA_coll="^ghc,tuned"
+export MKL_DEBUG_CPU_TYPE=5
+export BIGDFT_MPIRUN='ccc_mprun'
+export FUTILE_PROFILING_DEPTH=0
+"""
+        return '\n'.join([prologue(), text])
+
+
+class IreneScriptNew(CallableAttrDict):
+    def __str__(self):
+        prologue = CCRTScriptPrologue(self)
+        text = '\n'.join(['export PREFIX='+str(self.prefix), 'module purge'] +
+                         ['module load '+str(mod) for mod in self.modules] +
+                         ['export OMP_NUM_THREADS='+str(self.omp)])
+        text += """
+source $PREFIX/bin/bigdftvars.sh
+export OMPI_MCA_orte_base_help_aggregate=0
+export OMPI_MCA_coll="^ghc,tuned"
+export MKL_DEBUG_CPU_TYPE=5
+export BIGDFT_MPIRUN='ccc_mprun'
+export FUTILE_PROFILING_DEPTH=0
+"""
+        return '\n'.join([prologue(), text])
+
+
+submission_script = IreneScript(yaml.load(irene_spec, Loader=yaml.Loader))
+
+submission_script_new = IreneScriptNew(yaml.load(topaze_spec,
+                                                 Loader=yaml.Loader))
+
+url = URL(host='irene')
+
+url_topaze = URL(host='topaze')

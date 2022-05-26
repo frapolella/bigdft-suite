@@ -13,14 +13,14 @@
     !! This routine can be in a f_err_open_try as in astruct_file_merge_to_dict
     !! only some errors are collected (ex. BIGDFT_INPUT_FILE_ERROR)
     subroutine read_xyz_positions(ifile,filename,astruct,comment,energy,fxyz,getLine,disableTrans_)
-      use module_defs, only: gp,UNINITIALIZED, &
-          BIGDFT_INPUT_FILE_ERROR, BIGDFT_INPUT_VARIABLES_ERROR
+      use f_precisions, only: UNINITIALIZED
+      use module_bigdft_errors
       use dictionaries, dict_set => set
-      use dynamic_memory
+      use module_bigdft_arrays
       use numerics, only: Bohr_Ang,onehalf,pi
-      use module_base, only: bigdft_mpi
+      use module_bigdft_mpi
       use yaml_parse, only: yaml_parse_from_string
-      use yaml_strings, only: yaml_toa,f_strcpy
+      use yaml_strings, only: f_strcpy
       use yaml_output, only: yaml_warning
       use public_keys, only: ASTRUCT_REDUCED
       use at_domain
@@ -219,10 +219,9 @@
       select case(trim(astruct%units))
       case('angstroem','angstroemd0')
          !if (astruct%units=='angstroem' .or. astruct%units=='angstroemd0') then
-         ! if Angstroem convert to Bohr
-         astruct%cell_dim(1)=alat1d0/Bohr_Ang
-         astruct%cell_dim(2)=alat2d0/Bohr_Ang
-         astruct%cell_dim(3)=alat3d0/Bohr_Ang
+         astruct%cell_dim(1)=alat1d0
+         astruct%cell_dim(2)=alat2d0
+         astruct%cell_dim(3)=alat3d0
       case('atomic','bohr','atomicd0','bohrd0')
          astruct%cell_dim(1)=alat1d0
          astruct%cell_dim(2)=alat2d0
@@ -240,7 +239,8 @@
 
       !bc=geocode_to_bc(astruct%geocode) !should become a variable of astruct
       astruct%dom=domain_new(units=units_enum,bc=bc,&
-            alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,acell=astruct%cell_dim)
+           alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,acell=astruct%cell_dim)
+      astruct%cell_dim = astruct%dom%acell
       peri=domain_periodic_dims(astruct%dom)
 
       call astruct_set_n_atoms(astruct, iat)
@@ -355,8 +355,7 @@ contains
 
   !> stop the code and warns if the status of the line is not good
   subroutine check_line_integrity()
-    use yaml_strings, only: yaml_toa
-    use dictionaries, only: f_err_raise
+    use module_bigdft_errors
     implicit none
 
 
@@ -376,7 +375,7 @@ END SUBROUTINE read_xyz_positions
 
 
 subroutine assign_iatype(iat,ntyp,tatonam,atomnames,iatype)
-  use module_base, only: f_err_throw
+  use module_bigdft_errors
   implicit none
   integer, intent(in) :: iat
   character(len=*), intent(in) :: tatonam
@@ -402,13 +401,16 @@ end subroutine assign_iatype
 
 !> Read atomic positions of ascii files.
 subroutine read_ascii_positions(ifile,filename,astruct,comment,energy,fxyz,getLine,disableTrans_)
-  use module_base
   use dictionaries, dict_set=>set
   use yaml_parse
   use yaml_output
   use public_keys, only: ASTRUCT_REDUCED
   use at_domain
   use f_enums, only: f_enumerator
+  use module_bigdft_errors
+  use numerics
+  use f_precisions, only: UNINITIALIZED
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: ifile
   character(len=*), intent(in) :: filename
@@ -573,14 +575,6 @@ subroutine read_ascii_positions(ifile,filename,astruct,comment,energy,fxyz,getLi
      astruct%cell_dim(3) = real(alat6,gp)
   end if
 
-  !Convert the values of the cell sizes in bohr
-  if (astruct%units=='angstroem' .or. astruct%units=='angstroemd0') then
-     ! if Angstroem convert to Bohr
-     astruct%cell_dim(1) = astruct%cell_dim(1) / Bohr_Ang
-     astruct%cell_dim(2) = astruct%cell_dim(2) / Bohr_Ang
-     astruct%cell_dim(3) = astruct%cell_dim(3) / Bohr_Ang
-  endif
-
   select case(astruct%units)
   case('angstroem','angstroemd0')
      units_enum=ANGSTROEM_UNITS
@@ -591,6 +585,7 @@ subroutine read_ascii_positions(ifile,filename,astruct,comment,energy,fxyz,getLi
   !peri=bc_periodic_dims(geocode_to_bc(astruct%geocode))
   astruct%dom=domain_new(units=units_enum,bc=bc,&
         alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,acell=astruct%cell_dim)
+  astruct%cell_dim = astruct%dom%acell
   peri=domain_periodic_dims(astruct%dom)
 
   call astruct_set_n_atoms(astruct, iat)
@@ -732,12 +727,11 @@ END SUBROUTINE read_ascii_positions
 !> Read atomic positions from int file and create astruct structure from it
 !! internal degrees of freedom (bond lengths, angles, ...)
 subroutine read_int_positions(iproc,ifile,astruct,comment,energy,fxyz,getLine,disableTrans_)
-  use module_defs, only: gp, UNINITIALIZED, &
-      BIGDFT_INPUT_VARIABLES_ERROR, BIGDFT_INPUT_FILE_ERROR
-  use dictionaries, only: f_err_raise, max_field_length, f_err_throw
-  use dynamic_memory
+  use f_precisions, only: UNINITIALIZED
+  use module_bigdft_errors
+  use dictionaries, only: max_field_length
+  use module_bigdft_arrays
   use numerics, only: pi_param => pi, Bohr_Ang, Radian_Degree, onehalf
-  use yaml_strings, only: yaml_toa
   use at_domain, only: geocode_to_bc,bc_periodic_dims
   use internal_coordinates, only: internal_to_cartesian
   use f_enums
@@ -821,6 +815,13 @@ subroutine read_int_positions(iproc,ifile,astruct,comment,energy,fxyz,getLine,di
     units_enum=ATOMIC_UNITS
   end select
 
+  select case(astruct%units)
+  case('angstroem','angstroemd0')
+    units_enum=ANGSTROEM_UNITS
+  case default
+    units_enum=ATOMIC_UNITS
+  end select
+
 !!!  !old format, still here for backward compatibility
 !!!  !admits only simple precision calculation
 !!!  read(line,*,iostat=ierror) rx,ry,rz,tatonam
@@ -886,10 +887,9 @@ subroutine read_int_positions(iproc,ifile,astruct,comment,energy,fxyz,getLine,di
 
   select case(trim(astruct%units))
   case('angstroem','angstroemd0')
-     ! if Angstroem convert to Bohr
-     astruct%cell_dim(1)=alat1d0/Bohr_Ang
-     astruct%cell_dim(2)=alat2d0/Bohr_Ang
-     astruct%cell_dim(3)=alat3d0/Bohr_Ang
+     astruct%cell_dim(1)=alat1d0
+     astruct%cell_dim(2)=alat2d0
+     astruct%cell_dim(3)=alat3d0
   case('atomic','bohr','atomicd0','bohrd0')
      astruct%cell_dim(1)=alat1d0
      astruct%cell_dim(2)=alat2d0
@@ -907,6 +907,7 @@ subroutine read_int_positions(iproc,ifile,astruct,comment,energy,fxyz,getLine,di
   astruct%dom=domain_new(units=units_enum,bc=bc,&
        alpha_bc=onehalf*pi_param,beta_ac=onehalf*pi_param,&
        gamma_ab=onehalf*pi_param,acell=astruct%cell_dim)
+  astruct%cell_dim = astruct%dom%acell
 
   call astruct_set_n_atoms(astruct, iat)
 
@@ -1022,8 +1023,7 @@ contains
 
   !> stop the code and warns if the status of the line is not good
   subroutine check_line_integrity()
-    use yaml_strings, only: yaml_toa
-    use dictionaries, only: f_err_raise
+    use module_bigdft_errors
     implicit none
 
 
@@ -1077,8 +1077,8 @@ END SUBROUTINE archiveGetLine
 !> put the atomic positions inside the box
 !! accoding to geocode value and cell if present
 subroutine rxyz_inside_box(astruct,rxyz)
-  use module_defs, only: gp
-  use dynamic_memory, only: f_memcpy, f_routine, f_release_routine
+  use module_bigdft_arrays, only: f_memcpy
+  use module_bigdft_profiling
   use at_domain, only: domain_periodic_dims
   implicit none
   !> description of the atomic structure
@@ -1548,7 +1548,7 @@ end subroutine write_xyz_bc
 
 !> Write xyz atomic file.
 subroutine wtxyz(iunit,energy,rxyz,astruct,comment)
-  use module_defs, only: UNINITIALIZED
+  use f_precisions, only: UNINITIALIZED
   use numerics, only: Bohr_Ang
   use yaml_output
   use yaml_strings, only: yaml_toa
@@ -1681,7 +1681,7 @@ end subroutine wtxyz_forces
 
 !> Write ascii file (atomic position).f_err_throw
 subroutine wtascii(iunit,energy,rxyz,astruct,comment)
-  use module_defs, only: UNINITIALIZED
+  use f_precisions, only: UNINITIALIZED
   use numerics, only: Bohr_Ang
   use yaml_output
   use yaml_strings, only: yaml_toa
@@ -1823,11 +1823,10 @@ end subroutine wtascii_forces
 
 !> Write int atomic file.
 subroutine wtint(iunit,energy,rxyz,astruct,comment,na,nb,nc)
-  use module_defs, only: UNINITIALIZED, BIGDFT_RUNTIME_ERROR
+  use f_precisions, only: UNINITIALIZED
+  use module_bigdft_errors
   use numerics, only: Bohr_Ang,Radian_Degree
-  use module_base, only: f_err_throw
   use yaml_output
-  use yaml_strings, only: yaml_toa
   use at_domain, only: domain_geocode
   implicit none
   integer, intent(in) :: iunit
@@ -1930,10 +1929,8 @@ END SUBROUTINE wtint
 !> Check the position of atoms, verify no atoms have the same coordinates
 !!warning: The scaling of this routine check is N^2
 subroutine check_atoms_positions(astruct, simplify)
-  use module_defs, only: gp, BIGDFT_INPUT_VARIABLES_ERROR
-  use module_base, only: f_err_throw
+  use module_bigdft_errors
   use yaml_output
-  use yaml_strings, only: yaml_toa
   implicit none
   !Arguments
   logical, intent(in) :: simplify

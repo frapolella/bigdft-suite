@@ -12,7 +12,7 @@
 !!  for a given hamiltonian
 subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
      pkernel,dpcom,xc,GPU,KSwfn,VTwfn)
-   use module_base
+   use module_precisions
    use module_dpbox, only: denspot_distribution
    use module_types
    use module_interfaces, only: FullHamiltonianApplication, free_full_potential, &
@@ -22,6 +22,12 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    use yaml_output
    use communications, only: transpose_v, untranspose_v
    use rhopotential, only: full_local_potential
+   use diis_sd_optimization
+   use module_bigdft_mpi
+   use module_bigdft_output
+   use module_bigdft_arrays
+   use module_bigdft_profiling
+   use f_precisions, only: UNINITIALIZED
    implicit none
    !Arguments
    integer, intent(in) :: iproc,nproc,nvirt
@@ -212,7 +218,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    !the allocation with npsidim is not necessary here since DIIS arrays
    !are always calculated in the transpsed form
    call allocate_diis_objects(in%idsx,in%alphadiis,sum(VTwfn%comms%ncntt(0:nproc-1)),&
-      &   VTwfn%orbs%nkptsp,VTwfn%orbs%nspinor,VTwfn%diis)
+      &   VTwfn%orbs%nkptsp,VTwfn%orbs%nspinor,in%diis_sd_switch_tolerance,VTwfn%diis)
    !print *,'check',in%idsx,sum(VTwfn%comms%ncntt(0:nproc-1)),VTwfn%orbs%nkptsp
 
    energs%eKS=1.d10
@@ -399,7 +405,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
 subroutine davidson(iproc,nproc,in,at,&
      & orbs,orbsv,nvirt,Lzd,comms,commsv,&
      & rxyz,rhopot,nlpsp,pkernel,psi,v,dpcom,xc,GPU)
-   use module_base
+   use module_precisions
    use module_dpbox, only: denspot_distribution
    use module_types
    use module_interfaces, only: FullHamiltonianApplication, free_full_potential, &
@@ -410,6 +416,11 @@ subroutine davidson(iproc,nproc,in,at,&
    use communications, only: transpose_v, untranspose_v
    use rhopotential, only: full_local_potential
    use locreg_operations, only: confpot_data
+   use module_bigdft_mpi
+   use module_bigdft_arrays
+   use wrapper_linalg
+   use module_bigdft_output
+   use f_precisions, only: UNINITIALIZED
    implicit none
    !Arguments
    integer, intent(in) :: iproc,nproc
@@ -955,7 +966,7 @@ subroutine davidson(iproc,nproc,in,at,&
             ispsi=ispsi+nvctrp*orbsv%norb*orbsv%nspinor
          end do
       end if
-      
+
       if(nproc > 1)then
          !sum up the contributions of nproc sets with nvctrp wavelet coefficients each
          call fmpi_allreduce(e(1,1,2),orbsv%norb*orbsv%nkpts,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
@@ -1268,10 +1279,10 @@ subroutine davidson(iproc,nproc,in,at,&
      if (GPU%OCLconv) then
         call free_gpu_OCL(GPU,orbsv,in%nspin)
      end if
-     
+
      !calculate gap
      call calculate_HOMO_LUMO_gap(iproc,orbs,orbsv)
-     
+
      !write the results on the screen
      call write_eigen_objects(iproc,occorbs,nspin,nvirt,in%nplot,&
           Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),at,rxyz,Lzd%Glr,&
@@ -1283,7 +1294,8 @@ END SUBROUTINE davidson
 
 !>   Generate upper triangular matrix in the subspace of Davidson algorithm
 subroutine Davidson_subspace_hamovr(norb,nspinor,ncplx,nvctrp,hamovr,v,g,hv,hg)
-   use module_base
+   use module_precisions
+   use wrapper_linalg
    implicit none
    integer, intent(in) :: norb,nvctrp,nspinor,ncplx
    real(wp), dimension(nspinor*nvctrp*norb), intent(in) :: v,g,hv,hg
@@ -1401,7 +1413,8 @@ END SUBROUTINE Davidson_subspace_hamovr
 
 
 subroutine update_psivirt(norb,nspinor,ncplx,nvctrp,hamovr,v,g,work)
-   use module_base
+   use module_precisions
+   use wrapper_linalg
    implicit none
    integer, intent(in) :: norb,nvctrp,nspinor,ncplx
    real(wp), dimension(nspinor*nvctrp*norb), intent(in) :: g
@@ -1452,7 +1465,7 @@ END SUBROUTINE update_psivirt
 
 
 subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nspin,psivirt,npsidim)
-   use module_base
+   use module_precisions
    use module_types
    use module_interfaces, only: gaussian_pswf_basis,filename_of_iorb,open_filename_of_iorb
    use gaussians, only: gaussian_basis, deallocate_gwf, gaussian_overlap
@@ -1462,6 +1475,9 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    use box
    use bounds
    use yaml_output !debug
+   use module_bigdft_mpi
+   use module_bigdft_arrays
+   use f_utils
    implicit none
    character(len=*), intent(in) :: filerad
    integer, intent(in) :: iproc,nproc,nspin,npsidim
@@ -1777,7 +1793,7 @@ END SUBROUTINE psivirt_from_gaussians
 
 !>add small pseudo random noise to the initial function
 subroutine randomize(ncplx,jorb,ntot,lr,psi)
-  use module_defs, only: wp
+  use module_precisions
   use numerics, only: twopi
   use locregs, only: locreg_descriptors
   implicit none
@@ -1817,9 +1833,9 @@ end subroutine randomize
 !> Write eigenvalues and related quantities
 !! @todo: must add the writing directory to the files
 subroutine write_eigen_objects(iproc,occorbs,nspin,nvirt,nplot,hx,hy,hz,at,rxyz,lr,orbs,orbsv,psi,psivirt)!,output_wf_format)
-   use module_base
+   use module_precisions
    use module_types
-   use yaml_output
+   use module_bigdft_output
    use locregs
    implicit none
    logical, intent(in) :: occorbs
@@ -1982,7 +1998,7 @@ END SUBROUTINE write_eigen_objects
 !Occupied orbitals are only plotted when nplot>nvirt,
 !otherwise a comment is given in the out file.
 subroutine dump_eigenfunctions(dir_output,nplot,at,hgrids,lr,orbs,orbsv,rxyz,psi,psivirt)
-  use module_base, only: gp,wp
+  use module_precisions
   use locregs, only: locreg_descriptors
   use module_types, only: atoms_data,orbitals_data
   use module_interfaces, only: plot_wf
@@ -2042,9 +2058,10 @@ end subroutine dump_eigenfunctions
 
 !> Calculate the gap and fill the value in the orbs structure
 subroutine calculate_HOMO_LUMO_gap(iproc,orbs,orbsv)
-   use module_base
+   use module_precisions
    use module_types
    use yaml_output
+   use f_precisions, only: UNINITIALIZED
    implicit none
    integer, intent(in) :: iproc
    type(orbitals_data), intent(in) :: orbsv
@@ -2087,7 +2104,7 @@ END SUBROUTINE calculate_HOMO_LUMO_gap
 !> Add a potential to the local potential which has the function of confining the
 !! Solutions to a given value
 subroutine add_confining_potential(n1i,n2i,n3i,nspin,eps,dencutoff,rpow,pot,rho)
-   use module_base
+   use module_precisions
    use bounds, only: ext_buffers
    implicit none
    integer, intent(in) :: n1i,n2i,n3i,nspin
@@ -2184,8 +2201,12 @@ END SUBROUTINE add_confining_potential
 
 subroutine evaluate_completeness_relation(ob_occ,ob_virt,ob_prime,hpsiprime,h2psiprime)
   use orbitalbasis
-  use module_base
+  use module_precisions
   use yaml_output
+  use module_bigdft_arrays
+  use module_bigdft_mpi
+  use module_bigdft_output
+  use module_bigdft_profiling
   implicit none
   type(orbital_basis), intent(inout) :: ob_occ !< occupied subspace
   type(orbital_basis), intent(inout) :: ob_virt !< virtual subspace
@@ -2220,13 +2241,13 @@ subroutine evaluate_completeness_relation(ob_occ,ob_virt,ob_prime,hpsiprime,h2ps
   end do
   if (bigdft_mpi%nproc >1) &
        call fmpi_allreduce(mat,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
-  !substract the projector |psi'_j> -= sum_i |psi_i><psi_i|psi'_j>  
+  !substract the projector |psi'_j> -= sum_i |psi_i><psi_i|psi'_j>
   call subspace_iterator_zip(ob_prime,ob_occ,ssp,sso)
   do while(subspace_next(ssp))
      mat_ptr=>ob_ss_matrix_map(mat,ssp)
      if (bigdft_mpi%iproc == 0) call yaml_map('<psi_i|psi_j>'+spinstr(ssp%ispin,ssp%ob%orbs%nspin),&
           reshape(mat_ptr,[ssp%norb,ssp%norb]),fmt=fmt)
-     
+
      call subspace_update(ssp%ncplx,ssp%nvctr,ssp%norb,&
           ssp%phi_wvl,mat_ptr,sso%phi_wvl)
 
@@ -2245,7 +2266,7 @@ subroutine evaluate_completeness_relation(ob_occ,ob_virt,ob_prime,hpsiprime,h2ps
 !!$  end do
   if (bigdft_mpi%nproc >1) call fmpi_allreduce(mat,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
 
-  !now verify if the orbital differences can be expressed in the 
+  !now verify if the orbital differences can be expressed in the
   !basis of the virtual states of the unperturbed hamiltonian
   call subspace_iterator_zip(ob_prime,ob_virt,ssp,ssv)
   svp=f_malloc(ssp%matrix_zip_size) !to be used for the combined scalar product
@@ -2359,6 +2380,6 @@ subroutine evaluate_completeness_relation(ob_occ,ob_virt,ob_prime,hpsiprime,h2ps
          spinstr='-dw'
       end if
     end function spinstr
-      
+
 
 end subroutine evaluate_completeness_relation

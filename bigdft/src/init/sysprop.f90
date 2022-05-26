@@ -14,14 +14,14 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
      orbs,lnpsidim_orbs,lnpsidim_comp,lorbs,Lzd,Lzd_lin,nlpsp,comms,&
      ref_frags, denspot, locregcenters, inwhichlocreg_old, onwhichatom_old, &
      norb_par_ref, norbu_par_ref, norbd_par_ref,output_grid)
-  use module_base
+  use module_precisions
   use module_types
   use module_interfaces, only: createWavefunctionsDescriptors, &
        & init_orbitals_data_for_linear, orbitals_descriptors
   use module_xc
   use module_fragments
   use vdwcorrection
-  use yaml_output
+  use module_bigdft_output
   use module_atoms, only: set_symmetry_data
   use communications_base, only: comms_cubic
   use communications_init, only: orbitals_communicators
@@ -35,6 +35,10 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
   use module_dpbox, only: dpbox_set
   use rhopotential, only: set_cfd_data
   use at_domain, only: domain_geocode
+  use module_bigdft_mpi
+  use module_bigdft_errors
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
   integer, intent(in) :: iproc,nproc
   logical, intent(in) :: dry_run, dump
@@ -93,9 +97,6 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
           locregcenters(1:3,iat)=locregcenters(1:3,iat)-atoms%astruct%shift(1:3)
           if (any(locregcenters(:,iat) < 0.0_gp .or. &
                locregcenters(:,iat) > lzd%glr%mesh_coarse%ndims*lzd%glr%mesh_coarse%hgrids)) then
-!!$          if (locregcenters(1,iat)<dble(0)*lzd%hgrids(1) .or. locregcenters(1,iat)>dble(lzd%glr%d%n1+1)*lzd%hgrids(1) .or. &
-!!$              locregcenters(2,iat)<dble(0)*lzd%hgrids(2) .or. locregcenters(2,iat)>dble(lzd%glr%d%n2+1)*lzd%hgrids(2) .or. &
-!!$              locregcenters(3,iat)<dble(0)*lzd%hgrids(3) .or. locregcenters(3,iat)>dble(lzd%glr%d%n3+1)*lzd%hgrids(3)) then
              call f_err_throw('locregcenter outside of global box!', err_name='BIGDFT_RUNTIME_ERROR')
           end if
        end do
@@ -874,7 +875,6 @@ subroutine system_initKernels(verb, iproc, nproc, geocode, in, denspot)
   use module_types
   use module_xc
   use Poisson_Solver, except_dp => dp, except_gp => gp
-  use module_base
   use dictionaries
   implicit none
   logical, intent(in) :: verb
@@ -887,7 +887,7 @@ subroutine system_initKernels(verb, iproc, nproc, geocode, in, denspot)
 
 ! deactivate GPU in all cases for this kernel
   if (pkernel_seq_is_needed(in,denspot)) &
-       call dict_set(in%PS_dict//'setup'//'accel','No')
+       call set(in%PS_dict//'setup'//'accel','No')
   denspot%pkernel=pkernel_init(iproc,nproc,in%PS_dict,&
        !geocode,denspot%dpbox%mesh%ndims,denspot%dpbox%mesh%hgrids,&
        denspot%dpbox%mesh%dom,denspot%dpbox%mesh%ndims,denspot%dpbox%mesh%hgrids,&
@@ -909,7 +909,6 @@ subroutine system_initKernels(verb, iproc, nproc, geocode, in, denspot)
 END SUBROUTINE system_initKernels
 
 subroutine system_createKernels(in,denspot, verb)
-  use module_base
   use module_types
   use Poisson_Solver, except_dp => dp, except_gp => gp
   implicit none
@@ -929,19 +928,20 @@ END SUBROUTINE system_createKernels
 
 !> calculate the dielectric function for the cavitBy
 subroutine epsilon_cavity(atoms,rxyz,pkernel)
-  use dynamic_memory
+  use module_bigdft_arrays
   use Poisson_Solver
   use module_atoms
   use ao_inguess, only: atomic_info
   use yaml_output
   use numerics, only : Bohr_Ang
-  use module_base, only: bigdft_mpi,f_zero
-  use module_defs, only: UNINITIALIZED
+  use module_bigdft_mpi
+  use f_precisions, only: UNINITIALIZED
   use f_enums, f_str => toa
   use yaml_output
-  use dictionaries, only: f_err_throw
+  use module_bigdft_errors
   use box
   use bounds, only: locreg_mesh_origin
+  use module_bigdft_arrays
   implicit none
   type(atoms_data), intent(in) :: atoms
   real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz
@@ -957,10 +957,6 @@ subroutine epsilon_cavity(atoms,rxyz,pkernel)
   type(atoms_iterator) :: it
   real(gp), dimension(:), allocatable :: radii
   real(gp), dimension(:,:), allocatable :: rxyz_shifted
-  real(gp), dimension(:,:,:), allocatable :: eps,oneoeps,oneosqrteps,corr
-  real(gp), dimension(:,:,:,:), allocatable :: dlogeps
-!!$  real(gp), dimension(:,:,:), allocatable :: epst,oneoepst,oneosqrtepst,corrt
-  real(gp), dimension(:,:,:,:), allocatable :: dlogepst
   !type(cell) :: mesh
   real(dp), dimension(3) :: origin
   integer, parameter :: radii_cav = 3 ! 1 for Pauling, 2 for Bondi, 3 for UFF.
@@ -971,11 +967,6 @@ subroutine epsilon_cavity(atoms,rxyz,pkernel)
 
   radii=f_malloc(atoms%astruct%nat,id='radii')
   !radii_nofact=f_malloc(atoms%astruct%nat,id='radii_nofact')
-  eps=f_malloc(pkernel%mesh%ndims,id='eps')
-  dlogeps=f_malloc([3,pkernel%mesh%ndims(1),pkernel%mesh%ndims(2),pkernel%mesh%ndims(3)],id='dlogeps')
-  oneoeps=f_malloc(pkernel%mesh%ndims,id='oneoeps')
-  oneosqrteps=f_malloc(pkernel%mesh%ndims,id='oneosqrteps')
-  corr=f_malloc(pkernel%mesh%ndims,id='corr')
 
   it=atoms_iter(atoms%astruct)
   !python metod
@@ -1014,19 +1005,14 @@ subroutine epsilon_cavity(atoms,rxyz,pkernel)
   call pkernel_set_epsilon(pkernel,nat=atoms%astruct%nat,rxyz=rxyz_shifted,radii=radii)
   call f_free(rxyz_shifted)
   call f_free(radii)
-  call f_free(eps)
-  call f_free(dlogeps)
-  call f_free(oneoeps)
-  call f_free(oneosqrteps)
-  call f_free(corr)
 end subroutine epsilon_cavity
 
 !> Check the difference of two 3 dimensional vectors
 subroutine check_accuracy_3d(n01,n02,n03,i,r1,r2)
   use yaml_output
-  use dynamic_memory
+  use module_bigdft_arrays
   use f_utils
-  use module_base, only: bigdft_mpi
+  use module_bigdft_mpi
   implicit none
   integer, intent(in) :: n01
   integer, intent(in) :: n02
@@ -1078,9 +1064,9 @@ end subroutine check_accuracy_3d
 !> Check the difference of two 4 dimensional vectors
 subroutine check_accuracy_4d(n01,n02,n03,i,r1,r2)
   use yaml_output
-  use dynamic_memory
+  use module_bigdft_arrays
   use f_utils
-  use module_base, only: bigdft_mpi
+  use module_bigdft_mpi
   implicit none
   integer, intent(in) :: n01
   integer, intent(in) :: n02
@@ -1134,16 +1120,16 @@ end subroutine check_accuracy_4d
 !> Calculate the inner cavity for a sccs run to avoit discontinuity in epsilon
 !! due to near-zero edens near atoms
 subroutine epsinnersccs_cavity(atoms,rxyz,pkernel)
-  use dynamic_memory
+  use module_bigdft_arrays
   use Poisson_Solver
   use module_atoms
   use ao_inguess, only: atomic_info
   !use yaml_output
   use numerics, only : Bohr_Ang
-  use module_base, only: bigdft_mpi
+  use module_bigdft_mpi
   use f_enums, f_str => toa
   use yaml_output
-  use dictionaries, only: f_err_throw
+  use module_bigdft_errors
   use PStypes, only: epsilon_inner_cavity
   use box
   use bounds, only: locreg_mesh_origin
@@ -1173,11 +1159,11 @@ end subroutine epsinnersccs_cavity
 
 !> Calculate the important objects related to the physical properties of the system
 subroutine system_properties(iproc,nproc,in,atoms,orbs)!,radii_cf)
-  use module_base
   use module_types
   use module_interfaces, only: orbitals_descriptors
   use public_enums
   use at_domain, only: domain_geocode
+  use module_bigdft_errors
   implicit none
   integer, intent(in) :: iproc,nproc
   type(input_variables), intent(in) :: in
@@ -1213,12 +1199,16 @@ END SUBROUTINE system_properties
 !> Check for the need of a core density and fill the rhocore array which
 !! should be passed at the rhocore pointer
 subroutine calculate_rhocore(at,rxyz,dpbox,rhocore)
-  use module_base
+  use module_precisions
   use module_types
   use module_dpbox, only: denspot_distribution
   use public_enums, only: PSPCODE_PAW
   use m_pawrad,  only : pawrad_type, pawrad_init, pawrad_free
   use yaml_output
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use f_precisions, only: UNINITIALIZED
+  use numerics, only: pi_param => pi
   implicit none
   type(atoms_data), intent(in) :: at
   type(denspot_distribution), intent(in) :: dpbox
@@ -1371,11 +1361,10 @@ subroutine read_n_orbitals(iproc, qelec_up, qelec_down, norbe, &
      & atoms, qcharge, nspin, mpol, norbsempty)
   use module_atoms, only: atoms_data
   use ao_inguess, only: charge_and_spol
-  use module_defs, only: gp, BIGDFT_INPUT_VARIABLES_ERROR,BIGDFT_RUNTIME_ERROR
-  use dictionaries, only: f_err_throw
-  use yaml_strings
-  use yaml_output, only: yaml_warning, yaml_comment
-  use dynamic_memory
+  use module_precisions
+  use module_bigdft_errors
+  use module_bigdft_output
+  use module_bigdft_profiling
   !use ao_inguess, only : count_atomic_shells
   implicit none
   !Arguments
@@ -1505,7 +1494,7 @@ end subroutine read_n_orbitals
 
 !> Find the correct position of the nlcc parameters
 subroutine nlcc_start_position(ityp,atoms,ngv,ngc,islcc)
-  use module_base
+  use f_precisions, only: UNINITIALIZED
   use module_types
   implicit none
   integer, intent(in) :: ityp
@@ -1750,7 +1739,8 @@ END SUBROUTINE nlcc_start_position
 
 !> Routine which assigns to each processor the repartition of nobj*nkpts objects
 subroutine kpts_to_procs_via_obj(nproc,nkpts,nobj,nobj_par)
-  use module_base
+  use module_precisions
+  use module_bigdft_profiling
   implicit none
   integer, intent(in) :: nproc !< No. of proc
   integer, intent(in) :: nkpts !< No. K points
@@ -1885,8 +1875,10 @@ END SUBROUTINE kpts_to_procs_via_obj
 
 
 subroutine components_kpt_distribution(nproc,nkpts,norb,nvctr,norb_par,nvctr_par)
-  use module_base, only: gp, f_err_throw, f_zero,BIGDFT_RUNTIME_ERROR,&
-       UNINITIALIZED
+  use module_precisions
+  use module_bigdft_errors
+  use f_precisions, only: UNINITIALIZED
+  use module_bigdft_arrays
   implicit none
   !Arguments
   integer, intent(in) :: nproc,nkpts,nvctr,norb
@@ -1973,7 +1965,9 @@ END SUBROUTINE components_kpt_distribution
 
 !> Check the distribution of k points over the processors
 subroutine check_kpt_distributions(nproc,nkpts,norb,ncomp,norb_par,ncomp_par,info,lub_orbs,lub_comps)
-  use module_base
+  use module_bigdft_errors
+  use module_bigdft_arrays
+  use f_precisions, only: UNINITIALIZED
   implicit none
   integer, intent(in) :: nproc,nkpts,norb,ncomp
   integer, dimension(0:nproc-1,nkpts), intent(in) :: norb_par
@@ -2077,11 +2071,11 @@ END SUBROUTINE check_kpt_distributions
 
 subroutine paw_init(iproc, paw, at, rxyz, d, dpbox, nspinor, npsidim, norb, nkpts)
   !use module_base
-  use module_defs, only: gp
+  use module_precisions
   use module_types, only: atoms_data, paw_objects, nullify_paw_objects
   use module_dpbox, only: denspot_distribution
   use locregs, only: grid_dimensions
-  use dynamic_memory
+  use module_bigdft_arrays
   use m_paw_an, only: paw_an_init
   use m_paw_ij, only: paw_ij_init
   use m_pawcprj, only: pawcprj_alloc, pawcprj_getdim
@@ -2177,8 +2171,9 @@ subroutine paw_init(iproc, paw, at, rxyz, d, dpbox, nspinor, npsidim, norb, nkpt
 end subroutine paw_init
 
 subroutine system_signaling(iproc, signaling, gmainloop, KSwfn, tmb, energs, denspot, optloop, &
-       & ntypes, radii_cf, crmult, frmult)
-  use module_defs, only: gp, UNINITIALIZED
+     & ntypes, radii_cf, crmult, frmult)
+  use module_precisions
+  use f_precisions, only: UNINITIALIZED
   use module_types
   implicit none
   integer, intent(in) :: iproc, ntypes

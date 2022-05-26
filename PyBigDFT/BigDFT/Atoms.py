@@ -1,7 +1,7 @@
-'''
+"""
 This module defines the atom class, which is a class which contains very
 general descriptions of a single atom.
-'''
+"""
 try:
     from collections.abc import MutableMapping
 except ImportError:
@@ -12,45 +12,6 @@ from futile.Utils import write as safe_print
 AU_to_A = 0.52917721092
 #: A list of valid keys for describing a multipole.
 MULTIPOLE_ANALYSIS_KEYS = ['q0', 'q1', 'q2', 'sigma', 'multipole character']
-
-
-def nzion(sym):
-    """
-    Returns the charge of the nucleus associated with an atomic symbol.
-
-    Args:
-      sym (str): the atomic symbol of this atom.
-
-    Returns:
-      (float): the charge of that nucleus.
-    """
-    return _nzion[sym]
-
-
-def atomic_number(sym):
-    """
-    Returns the atomic number associated with the given symbol.
-
-    Args:
-      sym (str): the atomic symbol of this atom.
-
-    Returns:
-      (int): the atomic number
-    """
-    return _atomic_number[sym]
-
-
-def atomic_weight(sym):
-    """
-    Returns the weight number associated with the given symbol.
-
-    Args:
-      sym (str): the atomic weight of this atom.
-
-    Returns:
-      (int): the atomic weight
-    """
-    return _atomic_weight[sym]
 
 
 def number_to_symbol(number):
@@ -79,7 +40,15 @@ _atomic_number = {"H": 1, "D": 1, "He": 2,
                   "Y": 39, "Zr": 40, "Nb": 41, "Mo": 42,
                   "Tc": 43, "Ru": 44, "Rh": 45, "Pd": 46,
                   "Ag": 47, "Cd": 48, "In": 49, "Sn": 50,
-                  "Sb": 51, "Te": 52, "I": 53, "Xe": 54}
+                  "Sb": 51, "Te": 52, "I": 53, "Xe": 54,
+                  "Cs": 55, "Ba": 56, "La": 57, "Ce": 58,
+                  "Pr": 59, "Nd": 60, "Pm": 61, "Sm": 62,
+                  "Eu": 63, "Gd": 64, "Tb": 65, "Dy": 56,
+                  "Ho": 67, "Er": 68, "Tm": 69, "Yb": 70,
+                  "Lu": 71, "Hf": 72, "W": 74, "Re": 75,
+                  "Os": 76, "Ir": 77, "Pt": 78, "Au": 79,
+                  "Hg": 80, "Tl": 81, "Pb": 82, "Bi": 83,
+                  "Po": 84, "At": 85, "Rn": 86}
 
 _atomic_weight = {"H": 1.00794, "D": 2.0141, "He": 4.003,
                   "Li": 6.941, "Be": 9.012182, "B": 10.811,
@@ -97,14 +66,23 @@ _atomic_weight = {"H": 1.00794, "D": 2.0141, "He": 4.003,
                   "Nb": 92.90638, "Mo": 95.94, "Tc": 98, "Ru": 101.07,
                   "Rh": 102.90550, "Pd": 106.42, "Ag": 107.8682, "Cd": 112.411,
                   "In": 114.818, "Sn": 118.710, "Sb": 121.760, "Te": 127.60,
-                  "I": 126.90447, "Xe": 131.29}
+                  "I": 126.90447, "Xe": 131.29, "Cs": 132.90545196,
+                  "Ba": 37.327, "La": 138.90547, "Ce": 140.116,
+                  "Pr": 140.90766, "Nd": 144.242, "Pm": None, "Sm": 150.36,
+                  "Eu": 151.964, "Gd": 157.25, "Tb": 158.925354, "Dy": 162.500,
+                  "Ho": 164.930328, "Er": 167.259, "Tm": 168.934218,
+                  "Yb": 173.045, "Lu": 174.9668, "Hf": 178.486,
+                  "Ta": 180.94788, "W": 183.84, "Re": 186.207, "Os": 190.23,
+                  "Ir": 192.217, "Pt": 195.084, "Au": 196.966570,
+                  "Hg": 200.592, "Tl": 204.38, "Pb": 207.2, "Bi": 208.98040,
+                  "Po": None, "At": None, "Rn": None}
 
-_nzion = {"H":  1.0, "D":  1.0, "He": 2.0,
-          "Li": 1.0, "Be": 2.0, "B":  3.0, "C":  4.0,
-          "N": 5.0, "O": 6.0, "F":  7.0, "Ne": 8.0,
-          "Na": 1.0, "Mg": 2.0, "Al": 3.0, "Si": 4.0,
-          "P":  5.0, "S":  6.0, "Cl": 7.0, "Ar": 8.0,
-          "Cu": 11.0, "Zn": 12.0, "Br": 7.0}
+_nzion_default_psp = {"H":  1.0, "D":  1.0, "He": 2.0,
+                      "Li": 1.0, "Be": 2.0, "B":  3.0, "C":  4.0,
+                      "N": 5.0, "O": 6.0, "F":  7.0, "Ne": 8.0,
+                      "Na": 1.0, "Mg": 2.0, "Al": 3.0, "Si": 4.0,
+                      "P":  5.0, "S":  6.0, "Cl": 7.0, "Ar": 8.0,
+                      "Cu": 11.0, "Zn": 12.0, "Br": 7.0, "Ca": 10.0}
 
 
 class Atom(MutableMapping):
@@ -134,14 +112,14 @@ class Atom(MutableMapping):
         """
         The atomic number of this atom.
         """
-        return atomic_number(self.sym)
+        return _atomic_number[self.sym]
 
     @property
     def atomic_weight(self):
         """
         The atomic number of this atom.
         """
-        return atomic_weight(self.sym)
+        return _atomic_weight[self.sym]
 
     def dict(self):
         """
@@ -168,6 +146,55 @@ class Atom(MutableMapping):
 
         return return_dict
 
+    def serialize(self, units='bohr'):
+        """
+        Transform the atom in a dictionary that can be employed for
+        the construction of dataframes or pandas series.
+
+        Args:
+            units (str): the units for the positions
+        Returns:
+            dict: the serialized dictionary
+        """
+        xyz = ['x', 'y', 'z']
+        atdict = {}
+        for key, val in self.items():
+            if key == self.sym:
+                atdict['sym'] = self.sym
+                reval = self.get_position(units=units)
+                atdict.update({t+'_coord': reval[i]
+                               for i, t in enumerate(xyz)})
+                q_ion = self.get('nzion')
+                if q_ion is not None:
+                    atdict['zion'] = q_ion
+                mchar = self.get('multipole character')
+                if mchar is not None:
+                    q0 = self['q0'][0]
+                    if q_ion is not None:
+                        if mchar == 'gross':
+                            atdict['qel_0'] = q0
+                        else:
+                            atdict['qel_0'] = q0 - q_ion
+                    else:
+                        if mchar == 'net':
+                            atdict['qel_0'] = q0
+            elif key == 'r':
+                reval = self.get_position(units=units)
+                atdict.update({key+'_'+str(i): t
+                               for i, t in enumerate(reval)})
+            elif key == 'units':
+                atdict['units'] = units
+            elif isinstance(val, list):
+                atdict.update({key+'_'+str(i): t
+                               for i, t in enumerate(val)})
+            else:
+                atdict[key] = val
+            try:
+                atdict["nel"] = self.nel
+            except Exception:
+                atdict["nel"] = None
+        return atdict
+
     @property
     def is_link(self):
         """
@@ -183,11 +210,36 @@ class Atom(MutableMapping):
         self["link_atom"] = v
 
     @property
+    def is_ghost(self):
+        """
+        Whether or not this atom is a ghost atom or not.
+        """
+        try:
+            return self["ghost"]
+        except KeyError:
+            return False
+
+    @is_ghost.setter
+    def is_ghost(self, v):
+        self["ghost"] = v
+
+    @property
     def nel(self):
         """
         The number of electrons in this atom.
         """
-        return nzion(self.sym)
+        if "nzion" in self:
+            return self["nzion"]
+        elif self.sym in _nzion_default_psp:
+            return _nzion_default_psp[self.sym]
+        else:
+            raise Exception("Number of electrons not set for this atom",
+                            "either explicitly set the nzion key or ",
+                            "try something like set_electrons_from_log")
+
+    @nel.setter
+    def nel(self, val):
+        self["nzion"] = val
 
     @property
     def q0(self):
@@ -255,6 +307,13 @@ class Atom(MutableMapping):
 
     @property
     def sym(self):
+        """
+        Return the symbol for this atom
+
+        Returns:
+            (str):
+                the symbol for this atom
+        """
         sym = _GetSymbol(self.store)
         if sym == 'r':
             sym = self.store['sym']
@@ -270,30 +329,69 @@ class Atom(MutableMapping):
             del self[sym]
             self[v] = val
 
-    def get_position(self, units="bohr"):
+    def _get_raw_position(self):
+        """
+        Pull out the actual position value, ignoring units.
+        """
+        from numpy import array
+
+        list_pos = ['r_0', 'r_1', 'r_2']
+        list_pos_deprecated = ['x_coord', 'y_coord', 'z_coord']
+
+        # Grab the position from the store
+        if 'r' in self.store:
+            pos = self.store['r']
+        elif all([c in self.store for c in list_pos]):
+            pos = [self.store[c] for c in list_pos]
+        elif all([c in self.store for c in list_pos_deprecated]):
+            pos = [self.store[c] for c in list_pos_deprecated]
+        else:
+            pos = self.store[self.sym]
+        return array([float(x) for x in pos])
+
+    def get_position(self, units="bohr", cell=None):
         """
         Returns the position of the atom in the desired units.
 
         Args:
           units (str): the units to return the position in. Default is bohr.
+          cell (BigDFT.UnitsCell.UnitCell): the unit cell. If passed, the
+            minimum image convention is enforced.
 
         Returns:
           An array of position values.
         """
         from numpy import array
 
-        # Grab the position from the store
-        if 'r' in self.store:
-            pos = self.store['r']
-        else:
-            pos = self.store[self.sym]
-        pos = array([float(x) for x in pos])
+        pos = self._get_raw_position()
 
-        # Make sure the units are correct
-        if _IsAngstroem(self):
+        # Early exit if both desired and base units are reduced.
+        if IsReduced(self) and IsReduced(units):
+            return [float(x) for x in pos]
+
+        # Reduced units requires a unit cell.
+        if IsReduced(self) and cell is None:
+            raise ValueError("Reduced units require a unit cell")
+
+        # Convert the position to bohr.
+        if IsReduced(self):
+            pos = cell.to_cartesian(pos)
+        elif IsAngstroem(self):
             pos /= AU_to_A
-        if _IsAngstroem(units):
+        elif not IsBohr(self):
+            raise ValueError("Invalid unit stored in atom")
+
+        # Enforce minimum image convention
+        if cell is not None:
+            pos = array(cell.minimum_image(pos, "bohr"))
+
+        # Convert the position from bohr to the target units.
+        if IsReduced(units):
+            pos = cell.to_reduced(pos)
+        elif IsAngstroem(units):
             pos *= AU_to_A
+        elif not IsBohr(units):
+            raise ValueError("Invalid Unit: " + units)
 
         return [float(x) for x in pos]
 
@@ -306,21 +404,11 @@ class Atom(MutableMapping):
           units(str): the units of the new position being passed. Default is
             bohr.
         """
-        from numpy import array
-        # Convert the input to the right units.
-        pos = array(new_pos)
-        if _IsAngstroem(units):
-            pos /= AU_to_A
-        if _IsAngstroem(self):
-            pos *= AU_to_A
-        pos = [x for x in pos]
-
-        # Insert
         if 'r' in self.store:
-            self.store['r'] = pos
+            self.store['r'] = new_pos
         else:
-            self.store[self.sym] = pos
-        pass
+            self.store[self.sym] = new_pos
+        self.store["units"] = units
 
     def __getitem__(self, key):
         return self.store[self.__keytransform__(key)]
@@ -361,8 +449,13 @@ class Atom(MutableMapping):
             return False
 
         # Compare position
-        pos1 = array(self.get_position())
-        pos2 = array(othercomp.get_position())
+        try:
+            pos1 = array(self.get_position())
+            pos2 = array(othercomp.get_position())
+        except ValueError:  # Handle case of reduced positions
+            if IsReduced(self) and IsReduced(other):
+                pos1 = array(self._get_raw_position())
+                pos2 = array(othercomp._get_raw_position())
 
         return norm(pos1 - pos2) < 1e-3
 
@@ -380,7 +473,10 @@ def _GetSymbol(atom):
     """
     ks = atom.keys()
     if 'sym' in ks:
-        return atom['sym']
+        sym = atom['sym']
+        if len(sym) == 0:  # fallback in case of no symbol
+            sym = atom['name'][:1]
+        return sym
 
     for k in ks:
         if k.title() in _atomic_number and isinstance(atom[k], list):
@@ -390,12 +486,12 @@ def _GetSymbol(atom):
     raise ValueError
 
 
-def _IsAngstroem(units):
+def IsReduced(units):
     """
-    Checks if a string or atom has angstroem as its units.
+    Checks if a string or atom has reduced as its units.
 
     Args:
-      units: either a string, or an ``Atom``.
+      units: either a string or a (BigDFT.Atoms.Atom)
     """
     if hasattr(units, 'store'):
         check = units.store.get("units")
@@ -403,7 +499,39 @@ def _IsAngstroem(units):
             return False
     else:
         check = units
-    return check == "angstroem" or check == "angstroemd0"
+    return check == "reduced"
+
+
+def IsAngstroem(units):
+    """
+    Checks if a string or atom has angstroem as its units.
+
+    Args:
+      units: either a string or a (BigDFT.Atoms.Atom).
+    """
+    if hasattr(units, 'store'):
+        check = units.store.get("units")
+        if not check:
+            return False
+    else:
+        check = units
+    return check in ["angstroem", "angstroemd0", "atomic", "atomicd0"]
+
+
+def IsBohr(units):
+    """
+    Checks if a string or atom has bohr as its units.
+
+    Args:
+      units: either a string or a (BigDFT.Atoms.Atom).
+    """
+    if hasattr(units, 'store'):
+        check = units.store.get("units")
+        if not check:
+            return False
+    else:
+        check = units
+    return check in ["bohr", "bohrd0"]
 
 
 def _example():

@@ -13,9 +13,10 @@
 subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
      hx,hy,hz,kx,ky,kz,ncplx_k,g,rx,ry,rz, &
      mvctr_c,mvctr_f,mseg_c,mseg_f,keyv_p,keyg_p,proj,wpr,gau_cut)
-  use module_defs, only: gp, wp
-  use dynamic_memory
-  use dictionaries
+  use module_precisions
+  use module_bigdft_arrays
+  use module_bigdft_profiling
+  use module_bigdft_errors
   use wrapper_linalg
   use locreg_operations, only: workarrays_projectors,NCPLX_MAX
   use at_domain, only: bc_periodic_dims,geocode_to_bc
@@ -605,7 +606,7 @@ contains
 
   !> Real part of the complex product
   pure function re_cmplx_prod(a,b,c)
-    use module_base, only: wp
+    use module_precisions
     implicit none
     real(wp), dimension(2), intent(in) :: a,b,c
     real(wp) :: re_cmplx_prod
@@ -619,7 +620,7 @@ contains
 
   !>   Imaginary part of the complex product
   pure function im_cmplx_prod(a,b,c)
-    use module_base, only: wp
+    use module_precisions
     implicit none
     real(wp), dimension(2), intent(in) :: a,b,c
     real(wp) :: im_cmplx_prod

@@ -12,15 +12,21 @@
 !! of processors
 program memguess
 
-   use module_base
+   use module_precisions
    use module_dpbox, only: denspot_distribution
    use module_types
    use module_interfaces
+   use module_bigdft_arrays
+   use module_bigdft_mpi
+   use module_bigdft_profiling
+   use module_bigdft_errors
    use module_xc
    use m_ab6_symmetry
    use module_fragments
-   use yaml_output
+   use module_bigdft_output
    use bigdft_run
+   use f_enums
+   use dictionaries
    use module_atoms, only: set_astruct_from_file,astruct_dump_to_file
    use internal_coordinates
    use gaussians, only: gaussian_basis, deallocate_gwf
@@ -43,6 +49,7 @@ program memguess
    use io, only: plot_density
    use f_enums, only: toi
    use at_domain, only: domain_geocode
+   use wrapper_linalg
    implicit none
    character(len=*), parameter :: subname='memguess'
    character(len=30) :: tatonam, radical
@@ -1529,7 +1536,7 @@ program memguess
    call MemoryEstimator(nproc,runObj%inputs%idsx,runObj%rst%KSwfn%Lzd%Glr,&
         & runObj%rst%KSwfn%orbs%norb,runObj%rst%KSwfn%orbs%nspinor,&
         & runObj%rst%KSwfn%orbs%nkpts,nlpsp%nprojel,&
-        runObj%inputs%nspin,runObj%inputs%itrpmax,f_int(runObj%inputs%scf),mem)
+        runObj%inputs%nspin,runObj%inputs%itrpmax,toi(runObj%inputs%scf),mem)
 
    if (runObj%run_mode /= MULTI_RUN_MODE .and. &
         & .not. exportwf .and. .not. exportproj .and. &
@@ -1617,13 +1624,13 @@ program memguess
 
    if (exportproj) then
       call free_DFT_PSP_projectors(nlpsp)
-      DistProjApply = .true.
       call orbital_basis_associate(ob,orbs=runObj%rst%KSwfn%orbs,&
            & Lzd=runObj%rst%KSwfn%Lzd,id='memguess')
       call createProjectorsArrays(runObj%rst%KSwfn%Lzd%Glr, &
            & runObj%atoms%astruct%rxyz,runObj%atoms,ob%orbs, &
            & runObj%inputs%frmult,runObj%inputs%frmult, &
            & runObj%inputs%projection,.false.,nlpsp,.true.)
+      nlpsp%on_the_fly = .true.
       call orbital_basis_release(ob)
       ikpt = 1
       iat = 1
@@ -1769,8 +1776,9 @@ END PROGRAM memguess
 !> Rotate the molecule via an orthogonal matrix in order to minimise the
 !! volume of the cubic cell
 subroutine optimise_volume(atoms,crmult,frmult,hx,hy,hz,rxyz)
-   use module_base
+   use module_precisions
    use module_types
+   use module_bigdft_arrays
    use locregs
    use at_domain, only: domain_volume
    implicit none
@@ -1878,9 +1886,10 @@ END SUBROUTINE optimise_volume
 !> Add a shift in the periodic directions such that the system
 !! uses as less as possible the modulo operation
 subroutine shift_periodic_directions(at,rxyz,radii_cf)
-   use module_base
+   use module_precisions
    use module_types
    use at_domain, only: domain_geocode
+   use module_bigdft_arrays
    implicit none
    type(atoms_data), intent(inout) :: at
    real(gp), dimension(at%astruct%ntypes,3), intent(in) :: radii_cf
@@ -1976,7 +1985,7 @@ END SUBROUTINE shift_periodic_directions
 
 !> Calculate the extremes of the boxes taking into account the spheres around the atoms
 subroutine calc_vol(geocode,nat,rxyz,vol)
-   use module_base
+   use module_precisions
    implicit none
    character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
    integer, intent(in) :: nat
@@ -2020,8 +2029,10 @@ END SUBROUTINE calc_vol
 
 subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
      nspin,ixc,ncong,Lzd,hx,hy,hz,rxyz,ntimes)
-   use module_base
+   use module_precisions
    use module_types
+   use module_bigdft_arrays
+   use module_bigdft_config
    use module_interfaces, only: gaussian_pswf_basis
    use Poisson_Solver, except_dp => dp, except_gp => gp
    use gaussians, only: gaussian_basis, deallocate_gwf
@@ -2029,6 +2040,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    use module_input_keys
    use locreg_operations, only: confpot_data
    use at_domain, only: domain_geocode
+   use wrapper_linalg
    implicit none
    integer, intent(in) :: iproc,nproc,nspin,ncong,ixc,ntimes
    real(gp), intent(in) :: hx,hy,hz
@@ -2166,8 +2178,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    do j=1,ntimes
       call tenminustwenty(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*nrhotot*nspinn,pot,nproc)
       call local_partial_density(nproc,rsflag,nscatterarr,&
-           nrhotot,Lzd%Glr,0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,nspin,orbs,&
-           psi,pot)
+           nrhotot,Lzd%Glr,nspin,orbs,psi,pot,.false.,pot,orbs%occup)
    end do
    call nanosec(itsc1)
    !call cpu_time(t1)
@@ -2391,7 +2402,7 @@ END SUBROUTINE compare_cpu_gpu_hamiltonian
 
 subroutine compare_data_and_gflops(CPUtime,GPUtime,GFlopsfactor,&
       &   CPUdata,GPUdata,n,ntimes,dowrite,ratio)
-   use module_base
+   use module_precisions
    implicit none
    logical, intent(in) :: dowrite
    integer, intent(in) :: n,ntimes
@@ -2443,8 +2454,8 @@ END SUBROUTINE compare_data_and_gflops
 subroutine take_proj_from_file(filename, hx, hy, hz, nl, at, rxyz, &
      & ikpt, iat, iproj, icplx)
   use module_types
-  use module_defs
-  use dynamic_memory
+  use module_precisions
+  use module_bigdft_arrays
   use public_enums, only: WF_FORMAT_PLAIN, WF_FORMAT_BINARY, WF_FORMAT_ETSF
   use module_input_keys, only: wave_format_from_filename
   use bounds, only: ext_buffers_coarse
@@ -2522,8 +2533,10 @@ end subroutine take_proj_from_file
 
 !> Extract the compressed wavefunction from the given file
 subroutine take_psi_from_file(filename,in_frag,hgrids,lr,at,rxyz,orbs,psi,iorbp,ispinor,ref_frags)
-   use module_base
+   use module_precisions
    use module_types
+   use module_bigdft_arrays
+   use module_bigdft_errors
    use module_interfaces, only: initialize_linear_from_file
    use module_fragments
    use locreg_operations, only: lpsi_to_global2
@@ -2686,7 +2699,8 @@ END SUBROUTINE take_psi_from_file
 !>
 subroutine write_gaussian_peaks(norb,coeff,energy,sigma,npts,filename)
 
-   use module_base
+  use module_precisions
+  use module_bigdft_output
 
    implicit none
    !In/out variables

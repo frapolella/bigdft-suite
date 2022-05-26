@@ -21,7 +21,7 @@ module postprocessing_linear
     subroutine loewdin_charge_analysis(iproc,tmb,atoms,denspot, &
                calculate_overlap_matrix,calculate_ovrlp_half,meth_overlap,blocksize,&
                ntheta, istheta, theta)
-      use module_base
+      use module_precisions
       use module_types
       !use module_interfaces
       use communications_base, only: TRANSPOSE_FULL
@@ -34,6 +34,9 @@ module postprocessing_linear
       use transposed_operations, only: calculate_overlap_transposed
       use matrix_operations, only: overlapPowerGeneral
       use yaml_output
+      use module_bigdft_mpi
+      use module_bigdft_errors
+      use module_bigdft_profiling
       implicit none
       integer,intent(in) :: iproc, blocksize
       type(dft_wavefunction),intent(inout) :: tmb
@@ -158,7 +161,6 @@ module postprocessing_linear
     subroutine loewdin_charge_analysis_core(method, iproc, nproc, norb, norbp, isorb, &
                norb_par, isorb_par, meth_overlap, blocksize, smmd, smats, smatl, atoms, kernel, ovrlp, &
                ntheta, istheta, theta)
-      use module_base
       use module_types
       use sparsematrix_base, only: sparse_matrix, matrices, &
                                    assignment(=), sparsematrix_malloc0, sparsematrix_malloc_ptr, &
@@ -171,6 +173,10 @@ module postprocessing_linear
       use matrix_operations, only: overlapPowerGeneral
       use io, only: write_partial_charges
       use yaml_output
+      use module_bigdft_mpi
+      use module_bigdft_errors
+      use module_bigdft_profiling
+      use module_bigdft_arrays
       implicit none
       ! Calling arguments
       integer,intent(in) :: method, iproc, nproc, norb, norbp, isorb, meth_overlap, blocksize
@@ -399,7 +405,6 @@ module postprocessing_linear
 
 
     subroutine calculate_dipole(iproc, atoms, charge_per_atom)
-      use module_base
       use module_types
       use yaml_output
       ! Calling arguments
@@ -410,7 +415,7 @@ module postprocessing_linear
       integer :: iat
       real(kind=8),dimension(3) :: dipole
 
-      dipole(1:3) = 0._gp
+      dipole(1:3) = 0.d0
       do iat=1,atoms%astruct%nat
           dipole(1:3) = dipole(1:3) + &
                             (atoms%nelpsp(atoms%astruct%iatype(iat))-charge_per_atom(iat))*atoms%astruct%rxyz(1:3,iat)
@@ -424,9 +429,8 @@ module postprocessing_linear
 
 
     subroutine calculate_quadropole(iproc, atoms, charge_per_atom)
-      use module_base
       use module_types
-      use yaml_output
+      use module_bigdft_output
       ! Calling arguments
       integer,intent(in) :: iproc
       type(atoms_data),intent(in) :: atoms
@@ -460,7 +464,7 @@ module postprocessing_linear
       charge_center_charge=charge_center_charge/qtot
 
 
-      quadropole_cores(1:3,1:3)=0._gp
+      quadropole_cores(1:3,1:3)=0.d0
       do iat=1,atoms%astruct%nat
          q=atoms%nelpsp(atoms%astruct%iatype(iat))
          do i=1,3
@@ -481,7 +485,7 @@ module postprocessing_linear
       end do
 
 
-      quadropole_elec(1:3,1:3)=0._gp
+      quadropole_elec(1:3,1:3)=0.d0
       do iat=1,atoms%astruct%nat
          q=-charge_per_atom(iat)
          do i=1,3
@@ -536,7 +540,7 @@ module postprocessing_linear
     subroutine build_ks_orbitals(iproc, nproc, tmb, KSwfn, at, rxyz, denspot, GPU, &
                energs, nlpsp, input, order_taylor, &
                energy, energyDiff, energyold, ref_frags, frag_coeffs)
-      use module_base
+      use module_precisions
       use module_types
       use module_interfaces, only: write_eigenvalues_data, write_orbital_density
       use get_kernel, only: get_coeff
@@ -550,7 +554,9 @@ module postprocessing_linear
       use locregs_init, only: small_to_large_locreg
       use module_fragments
       use io, only: writemywaves
-      use f_enums, only: toi
+      use f_enums, only: toi, operator(.hasattr.)
+      use module_bigdft_mpi
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments
@@ -624,7 +630,7 @@ module postprocessing_linear
       !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
       if (.not. frag_coeffs) then
          call get_coeff(iproc, nproc, LINEAR_MIXDENS_SIMPLE, KSwfn%orbs, at, rxyz, denspot, GPU, infoCoeff, &
-              energs, nlpsp, input%SIC, tmb, fnrm, .true., .true., .true., .false., .true., 0, 0, 0, 0, &
+              energs, nlpsp, input%SIC, tmb, fnrm, .true., .true., .true., .false., .true., 0, 0, 0, &
               order_taylor,input%lin%max_inversion_error,&
               input%calculate_KS_residue,input%calculate_gap, energs_work, .false., input%lin%coeff_factor, &
               input%tel, input%occopt, .false., input%store_overlap_matrices)
@@ -679,7 +685,7 @@ module postprocessing_linear
 !!$           coeff_tmp=f_malloc(ndimcoeff, id='coeff_tmp')
 !!$           call vcopy(ndimcoeff,tmb%coeff(1,1),1,coeff_tmp(1,1),1)
            coeff_tmp=f_malloc(src=tmb%coeff, id='coeff_tmp')
-           call fragment_coeffs_to_kernel(iproc,input,input%frag%charge,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
+           call fragment_coeffs_to_kernel(iproc,input,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
                 nstates_max,input%lin%constrained_dft,input%lin%kernel_restart_mode,input%lin%kernel_restart_noise)
       end if
 
@@ -800,7 +806,7 @@ module postprocessing_linear
       tmb%can_use_transposed=.false.
       !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
       call get_coeff(iproc, nproc, LINEAR_MIXDENS_SIMPLE, KSwfn%orbs, at, rxyz, denspot, GPU, infoCoeff, &
-           energs, nlpsp, input%SIC, tmb, fnrm, .true., .true., .true., .false., .true., 0, 0, 0, 0, &
+           energs, nlpsp, input%SIC, tmb, fnrm, .true., .true., .true., .false., .true., 0, 0, 0, &
            order_taylor, input%lin%max_inversion_error, &
            input%calculate_KS_residue, input%calculate_gap, energs_work, .false., input%lin%coeff_factor, &
            input%tel, input%occopt, .false., input%store_overlap_matrices, updatekernel=.false.)
@@ -822,18 +828,22 @@ module postprocessing_linear
 
     subroutine build_ks_orbitals_postprocessing(iproc, nproc, comm, ntmb, istart_ks, iend_ks, nspin, nspinor, &
                nkpt, kpt, wkpt, in_which_locreg, at, lzd, rxyz, npsidim_orbs, psi, coeff)
-      use module_base
+      use module_precisions
       use module_types
       use module_interfaces, only: write_eigenvalues_data, write_orbital_density
       use communications_base, only: comms_cubic, comms_cubic_null
       use communications_init, only: orbitals_communicators
       use communications, only: transpose_v, untranspose_v
       use locregs_init, only: small_to_large_locreg
-      use yaml_output
+      use module_bigdft_output
       ! It's very bad practice to oblige the use of module_interfaces.
       ! If it is not done, it crashes with segfault due to the optional arguments
       use module_interfaces, only: orbitals_descriptors
       use io, only: writemywaves
+      use module_bigdft_arrays
+      use wrapper_linalg
+      use module_bigdft_mpi
+      use module_bigdft_errors
       implicit none
 
       ! Calling arguments
@@ -1017,8 +1027,8 @@ module postprocessing_linear
 
     end subroutine build_ks_orbitals_postprocessing
 
-    subroutine local_to_global(iproc, nproc, tmb, KSwfn, at, rxyz, input, ref_frags, frag_coeffs)
-      use module_base
+    subroutine local_to_global(iproc, nproc, tmb, KSwfn, at, rxyz, input, ref_frags, frag_coeffs, apply_coeffs)
+      use module_precisions
       use module_types
       use module_interfaces, only: write_eigenvalues_data, write_orbital_density
       use get_kernel, only: get_coeff
@@ -1029,7 +1039,8 @@ module postprocessing_linear
       use locregs_init, only: small_to_large_locreg
       use module_fragments
       use io, only: writemywaves
-      use f_enums, only: toi
+      use f_enums, only: toi, operator(.hasattr.)
+      use module_bigdft_arrays
       implicit none
 
       ! Calling arguments
@@ -1040,6 +1051,7 @@ module postprocessing_linear
       type(input_variables),intent(in) :: input
       type(system_fragment), dimension(:), pointer :: ref_frags
       logical, intent(in) :: frag_coeffs
+      logical, intent(in) :: apply_coeffs
 
       ! Local variables
       type(orbitals_data) :: orbs
@@ -1065,46 +1077,55 @@ module postprocessing_linear
       ! WARNING: WILL NOT WORK WITH K-POINTS, CHECK THIS
       npsidim_global=max(tmb%orbs%norbp*(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f), &
                          tmb%orbs%norb*comms%nvctr_par(iproc,0)*orbs%nspinor)
-      phi_global = f_malloc_ptr(npsidim_global,id='phi_global')
       phiwork_global = f_malloc_ptr(npsidim_global,id='phiwork_global')
-      call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
-           tmb%npsidim_orbs, &
-           tmb%orbs%norbp*(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f), tmb%lzd, &
-           KSwfn%lzd, tmb%psi, phi_global, to_global=.true.)
-      call transpose_v(iproc, nproc, orbs, tmb%lzd%glr%wfd, comms, phi_global, phiwork_global)
+      if (apply_coeffs) then
+         phi_global = f_malloc_ptr(npsidim_global,id='phi_global')
+         call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
+              tmb%npsidim_orbs, &
+              tmb%orbs%norbp*(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f), tmb%lzd, &
+              KSwfn%lzd, tmb%psi, phi_global, to_global=.true.)
+         call transpose_v(iproc, nproc, orbs, tmb%lzd%glr%wfd, comms, phi_global, phiwork_global)
 
-      !TODO: control that this call is pertinent in view of the external coeff coming from fragments
-    !   !apply frag coeffs instead (might still be orthonormalized)
-    !   !could do this in transfer_integrals to get naming correct and be exactly equivalent, but just want to do easiest way for now
-    !   !assume not cdft, so can use in%frag%charge instead of modifying it
-    !   if (frag_coeffs) then
-    !        !don't overwrite coeffs
-    ! !!$           ndimcoeff=size(tmb%coeff)
-    ! !!$           coeff_tmp=f_malloc(ndimcoeff, id='coeff_tmp')
-    ! !!$           call vcopy(ndimcoeff,tmb%coeff(1,1),1,coeff_tmp(1,1),1)
-    !        coeff_tmp=f_malloc(src=tmb%coeff, id='coeff_tmp')
-    !        call fragment_coeffs_to_kernel(iproc,input,input%frag%charge,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
-    !             nstates_max,input%lin%constrained_dft,input%lin%kernel_restart_mode,input%lin%kernel_restart_noise)
-    !   end if
+         !TODO: control that this call is pertinent in view of the external coeff coming from fragments
+         !   !apply frag coeffs instead (might still be orthonormalized)
+         !   !could do this in transfer_integrals to get naming correct and be exactly equivalent, but just want to do easiest way for now
+         !   !assume not cdft, so can use in%frag%charge instead of modifying it
+         !   if (frag_coeffs) then
+         !        !don't overwrite coeffs
+         ! !!$           ndimcoeff=size(tmb%coeff)
+         ! !!$           coeff_tmp=f_malloc(ndimcoeff, id='coeff_tmp')
+         ! !!$           call vcopy(ndimcoeff,tmb%coeff(1,1),1,coeff_tmp(1,1),1)
+         !        coeff_tmp=f_malloc(src=tmb%coeff, id='coeff_tmp')
+         !        call fragment_coeffs_to_kernel(iproc,input,input%frag%charge,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
+         !             nstates_max,input%lin%constrained_dft,input%lin%kernel_restart_mode,input%lin%kernel_restart_noise)
+         !   end if
 
-      nvctrp=comms%nvctr_par(iproc,0)*orbs%nspinor
-      call dgemm('n', 'n', nvctrp, orbs%norb, tmb%linmat%smat(2)%nfvctr, 1.d0, phi_global, nvctrp, tmb%coeff(1,1,1), &
-                 tmb%linmat%smat(2)%nfvctr, 0.d0, phiwork_global, nvctrp)
+         nvctrp=comms%nvctr_par(iproc,0)*orbs%nspinor
+         call dgemm('n', 'n', nvctrp, orbs%norb, tmb%linmat%smat(2)%nfvctr, 1.d0, phi_global, nvctrp, tmb%coeff(1,1,1), &
+                    tmb%linmat%smat(2)%nfvctr, 0.d0, phiwork_global, nvctrp)
 
-    !!$      nvctrp=comms%nvctr_par(iproc,0)*orbs%nspinor
-    !!$      call dgemm('n', 'n', nvctrp, KSwfn%orbs%norb, tmb%linmat%smat(2)%nfvctr, 1.d0, phi_global, nvctrp, tmb%coeff(1,1), &
-    !!$                 tmb%linmat%smat(2)%nfvctr, 0.d0, phiwork_global, nvctrp)
+         !!$      nvctrp=comms%nvctr_par(iproc,0)*orbs%nspinor
+         !!$      call dgemm('n', 'n', nvctrp, KSwfn%orbs%norb, tmb%linmat%smat(2)%nfvctr, 1.d0, phi_global, nvctrp, tmb%coeff(1,1), &
+         !!$                 tmb%linmat%smat(2)%nfvctr, 0.d0, phiwork_global, nvctrp)
 
-      ! if (frag_coeffs) call f_memcpy(src=coeff_tmp,dest=tmb%coeff)
-    !!$           call vcopy(ndimcoeff,coeff_tmp(1,1),1,tmb%coeff(1,1),1)
-    !!$           call f_free(coeff_tmp)
-    !!$      end if
+           ! if (frag_coeffs) call f_memcpy(src=coeff_tmp,dest=tmb%coeff)
+         !!$           call vcopy(ndimcoeff,coeff_tmp(1,1),1,tmb%coeff(1,1),1)
+         !!$           call f_free(coeff_tmp)
+         !!$      end if
 
-    !!$      call untranspose_v(iproc, nproc, KSwfn%orbs, tmb%lzd%glr%wfd, KSwfn%comms, phiwork_global(1), phi_global(1))
+         !!$      call untranspose_v(iproc, nproc, KSwfn%orbs, tmb%lzd%glr%wfd, KSwfn%comms, phiwork_global(1), phi_global(1))
 
-      call untranspose_v(iproc, nproc, orbs, tmb%lzd%glr%wfd, comms, phiwork_global, phi_global)
+         call untranspose_v(iproc, nproc, orbs, tmb%lzd%glr%wfd, comms, phiwork_global, phi_global)
+   
+         call f_free_ptr(phi_global)
+      else
+         ! LR: if apply_coeffs is false, then we actually only want to write the SFs in global format
+         call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
+              tmb%npsidim_orbs, &
+              tmb%orbs%norbp*(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f), tmb%lzd, &
+              KSwfn%lzd, tmb%psi, phiwork_global, to_global=.true.)
 
-      call f_free_ptr(phi_global)
+      end if
       !!ist=1
       !!do iorb=1,KSwfn%orbs%norbp
       !!    do i=1,tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f
@@ -1132,6 +1153,7 @@ module postprocessing_linear
 
 
       !!write(*,*) 'iproc, input%output_wf_format',iproc, WF_FORMAT_PLAIN
+      ! DO WE WANT TO CHANGE FILENAME WHEN APPLY_COEFFS iS FALSE?
       call writemywaves(iproc,&
            trim(input%dir_output)//trim(input%outputpsiid),&
            toi(input%output_wf), &

@@ -15,7 +15,9 @@
 !!   @warning psi, keyg, keyv and eval should be freed after use outside of the routine.
 subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,pressure,&
      KSwfn,tmb,rxyz_old,in,GPU,infocode)
-  use module_base
+  use module_precisions
+  use f_enums
+  use dictionaries
   use locregs, only: deallocate_locreg_descriptors
   use module_dpbox, only: dpbox_free
   use module_types
@@ -58,6 +60,11 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   use foe_common, only: init_foe
   use test_mpi_wrappers, only: test_mpi_alltoallv
   use at_domain, only: domain_geocode
+  use module_bigdft_mpi
+  use module_bigdft_output
+  use module_bigdft_profiling
+  use module_bigdft_arrays
+  use wrapper_linalg
   implicit none
   !Arguments
   integer, intent(in) :: nproc,iproc
@@ -99,7 +106,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   type(DFT_wavefunction) :: tmb_old
   !!type(DFT_wavefunction) :: tmb
   type(system_fragment), dimension(:), pointer :: ref_frags
-  type(cdft_data) :: cdft
   real(dp), dimension(6) :: ewaldstr,xcstr
   real(gp), dimension(:,:), allocatable :: thetaphi,band_structure_eval,rxyz_tmp
   real(gp), dimension(:,:), pointer :: fdisp,fion,fpulay
@@ -147,16 +153,17 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   !proprietary interfaces
   interface
      subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
-          denspot,denspot0,nlpsp,KSwfn,tmb,energs,inputpsi,input_wf_format,norbv,&
+          denspot,denspot0,nlpsp,KSwfn,tmb,energs,inputpsi,input_wf_format,&
+          input_mat_format, norbv,&
           lzd_old,psi_old,rxyz_old,tmb_old,ref_frags,cdft,&
           locregcenters)
-       use module_defs, only: gp,wp
+       use module_precisions
        use f_enums, only: f_enumerator
        use module_types
        use module_fragments
        use constrained_dft
        implicit none
-       integer, intent(in) :: iproc, nproc, input_wf_format
+       integer, intent(in) :: iproc, nproc, input_wf_format, input_mat_format
        type(f_enumerator), intent(in) :: inputpsi
        type(input_variables), intent(in) :: in
        type(GPU_pointers), intent(inout) :: GPU
@@ -172,7 +179,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
        real(gp), dimension(3, atoms%astruct%nat), intent(in) :: rxyz_old
        type(local_zone_descriptors),intent(in):: lzd_old
        type(system_fragment), dimension(:), pointer :: ref_frags
-       type(cdft_data), intent(out) :: cdft
+       type(cdft_data), intent(inout) :: cdft
        real(kind=8),dimension(3,atoms%astruct%nat),intent(in),optional :: locregcenters
      END SUBROUTINE input_wf
   end interface
@@ -181,7 +188,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      subroutine davidson(iproc,nproc,in,at,&
           orbs,orbsv,nvirt,Lzd,comms,commsv,&
           rxyz,rhopot,nlpsp,pkernel,psi,v,dpbox,xc,GPU)
-       use module_defs, only: gp,dp,wp
+       use module_precisions
        use module_types
        use communications_base, only: comms_cubic
        use module_xc
@@ -209,7 +216,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   interface
      subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,&
           rhopot,nlpsp,pkernel,dpbox,xc,GPU,KSwfn,VTwfn)
-       use module_defs, only: gp,dp,wp
+       use module_precisions
        use module_types
        use module_xc
        use module_dpbox
@@ -231,7 +238,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,nlpsp,GPU,&
           energs,energy,fpulay,infocode,ref_frags,cdft, &
           fdisp, fion)
-       use module_defs, only: gp,dp,wp
+       use module_precisions
        use module_types
        use module_fragments
        use constrained_dft
@@ -368,7 +375,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
       end if
   end if
 
-  if(f_int(inputpsi) == INPUT_PSI_MEMORY_LINEAR) then
+  if(toi(inputpsi) == INPUT_PSI_MEMORY_LINEAR) then
     call system_initialization(iproc,nproc,.true.,inputpsi,input_wf_format,.false.,in,atoms,rxyz,GPU%OCLconv,&
          KSwfn%orbs,tmb%npsidim_orbs,tmb%npsidim_comp,tmb%orbs,KSwfn%Lzd,tmb%Lzd,nlpsp,&
          KSwfn%comms,ref_frags,denspot=denspot,locregcenters=locregcenters,&
@@ -393,7 +400,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   !memory estimation, to be rebuilt in a more modular way
   call MemoryEstimator(nproc,in%idsx,KSwfn%Lzd%Glr,&
        KSwfn%orbs%norb,KSwfn%orbs%nspinor,KSwfn%orbs%nkpts,&
-       nlpsp%nprojel,in%nspin,in%itrpmax,f_int(in%scf),mem)
+       nlpsp%nprojel,in%nspin,in%itrpmax,toi(in%scf),mem)
   if (.not.(inputpsi .hasattr. 'LINEAR') .and. iproc==0 .and. get_verbose_level() > 0) then
       call print_memory_estimation(mem)
   end if
@@ -525,7 +532,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      nullify(tmb%linmat%ks_e)
      if (in%lin%scf_mode/=LINEAR_FOE .or. &
          (mod(in%lin%plotBasisFunctions,10) /= WF_FORMAT_NONE) .or. in%lin%diag_end .or. in%output_wf /= ENUM_EMPTY  &
-         .or. f_int(inputpsi) == INPUT_PSI_DISK_LINEAR) then
+         .or. toi(inputpsi) == INPUT_PSI_DISK_LINEAR) then
 
          if (in%lin%fragment_calculation) then
             if (in%lin%extra_states/=0) then
@@ -586,7 +593,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
 
      if (in%lin%scf_mode/=LINEAR_FOE .or. &
          (mod(in%lin%plotBasisFunctions,10) /= WF_FORMAT_NONE) .or. in%lin%diag_end .or. in%output_wf /= ENUM_EMPTY &
-          .or. f_int(inputpsi) == INPUT_PSI_DISK_LINEAR .or. mod(in%lin%output_coeff_format,10) /= WF_FORMAT_NONE) then
+          .or. toi(inputpsi) == INPUT_PSI_DISK_LINEAR .or. mod(in%lin%output_coeff_format,10) /= WF_FORMAT_NONE) then
         tmb%coeff = f_malloc_ptr((/ tmb%linmat%smat(2)%nfvctr, KSwfn%orbs%norbu, in%nspin /),id='tmb%coeff')
      else
         nullify(tmb%coeff)
@@ -710,14 +717,15 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
           & npulayit=in%lin%mixHist_lowaccuracy)
      tmb%damping_factor_confinement = 1.d0 !will be modified in case of a restart
      call input_wf(iproc,nproc,in,GPU,atoms,rxyz,denspot,denspot0,nlpsp,KSwfn,tmb,energs,&
-          inputpsi,input_wf_format,norbv,lzd_old,psi_old,rxyz_old,tmb_old,ref_frags,cdft,&
-          locregcenters)
+          inputpsi,input_wf_format,in%lin%output_mat_format,norbv,lzd_old,psi_old,&
+          rxyz_old,tmb_old,ref_frags,in%cdft,locregcenters)
       call f_free_ptr(locregcenters)
 
   else
 
       call input_wf(iproc,nproc,in,GPU,atoms,rxyz,denspot,denspot0,nlpsp,KSwfn,tmb,energs,&
-           inputpsi,input_wf_format,norbv,lzd_old,psi_old,rxyz_old,tmb_old,ref_frags,cdft)
+           inputpsi,input_wf_format,in%lin%output_mat_format,norbv,lzd_old,psi_old,&
+           rxyz_old,tmb_old,ref_frags,in%cdft)
   end if
 
   nvirt=min(in%nvirt,norbv)
@@ -759,7 +767,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      fpulay = f_malloc_ptr((/ 3, atoms%astruct%nat /),id='fpulay')
 
      call linearScaling(iproc,nproc,KSwfn,tmb,atoms,in,&
-          rxyz,denspot,denspot0,nlpsp,GPU,energs,energy,fpulay,infocode,ref_frags,cdft,&
+          rxyz,denspot,denspot0,nlpsp,GPU,energs,energy,fpulay,infocode,ref_frags,in%cdft,&
           fdisp,fion)
 
      ! Clean denspot parts only needed in the SCF loop -- NEW
@@ -837,7 +845,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
             call fragment_free(ref_frags(ifrag))
          end do
         deallocate(ref_frags)
-     else if (f_int(inputpsi) == INPUT_PSI_DISK_LINEAR) then! we haven't actually allocated anything, so can just nullify - should make this more robust/general
+     else if (toi(inputpsi) == INPUT_PSI_DISK_LINEAR) then! we haven't actually allocated anything, so can just nullify - should make this more robust/general
          do ifrag=1,in%frag%nfrag_ref
             call fragment_free(ref_frags(ifrag))
             ref_frags(ifrag)%astruct_frg%nat=-1
@@ -939,7 +947,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
         nullify(KSwfn%gbd%rxyz)
 
      else if (inputpsi .hasattr. 'CUBIC') then
-        call writemywaves(iproc,trim(in%dir_output) // trim(in%outputpsiid), f_int(in%output_wf), &
+        call writemywaves(iproc,trim(in%dir_output) // trim(in%outputpsiid), toi(in%output_wf), &
              KSwfn%orbs,n1,n2,n3,KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
              atoms,rxyz,KSwfn%Lzd%Glr%wfd,KSwfn%psi,paw = KSwfn%paw)
      end if
@@ -981,7 +989,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   n2i=KSwfn%Lzd%Glr%d%n2i
   n3i=KSwfn%Lzd%Glr%d%n3i
 
-  if (f_int(inputpsi) /= INPUT_PSI_EMPTY) then
+  if (toi(inputpsi) /= INPUT_PSI_EMPTY) then
      !------------------------------------------------------------------------
      ! here we start the calculation of the forces
      if (iproc == 0) then
@@ -1130,7 +1138,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
 
         ! Write virtual wavefunctions in ETSF format
         if (in%output_wf /= ENUM_EMPTY  .and. abs(in%norbv) > 0) then
-           call  writemywaves(iproc,trim(in%dir_output) // "virtuals", f_int(in%output_wf), &
+           call  writemywaves(iproc,trim(in%dir_output) // "virtuals", toi(in%output_wf), &
                 VTwfn%orbs,n1,n2,n3,KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
                 atoms,rxyz,KSwfn%Lzd%Glr%wfd,VTwfn%psi)
         end if
@@ -1205,7 +1213,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
            !WARNING: this is good just because the TDDFT is done with LDA
            call sumrho(denspot%dpbox,KSwfn%orbs,KSwfn%Lzd,&
                 GPU,atoms%astruct%sym,denspot%rhod,denspot%xc,KSwfn%psi,denspot%rho_psi)
-           call communicate_density(denspot%dpbox,KSwfn%orbs%nspin,&
+           call communicate_density(denspot%dpbox, &
                 denspot%rhod,denspot%rho_psi,denspot%rhov,.false.)
            call denspot_set_rhov_status(denspot, ELECTRONIC_DENSITY, -1,iproc,nproc)
 
@@ -1361,7 +1369,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
            VTwfn%orbs%norb=0
            VTwfn%orbs%norbp=0
         end if
-        call local_analysis(iproc,nproc,KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
+        call local_analysis(iproc,nproc,trim(in%dir_output),KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
              atoms,rxyz,KSwfn%Lzd%Glr,KSwfn%orbs,VTwfn%orbs,KSwfn%psi,VTwfn%psi)
      else if (optLoop%itrpmax /= 1 .and. get_verbose_level() >= 2) then
         ! Do a full DOS calculation.
@@ -1475,7 +1483,10 @@ contains
   subroutine deallocate_before_exiting
     use communications_base, only: deallocate_comms
     use module_cfd, only: cfd_free
+    use module_bigdft_arrays
     use PStypes
+    use module_bigdft_mpi
+    use module_bigdft_profiling
     implicit none
     external :: gather_timings
   !when this condition is verified we are in the middle of the SCF cycle
@@ -1556,8 +1567,8 @@ contains
 
     call f_release_routine()
 
-    !end of wavefunction minimisation
-    call timing(bigdft_mpi%mpi_comm,'LAST','PR')
+    !end of wavefunction minimisation (for CUBIC only)
+    if (inputpsi .hasattr. 'CUBIC') call timing(bigdft_mpi%mpi_comm,'LAST','PR')
     call dict_init(dict_timing_info)
     if (DoLastRunThings) call f_malloc_dump_status(dict_summary=dict_timing_info)
     call mpi_environment_dict(bigdft_mpi,dict_timing_info)
@@ -1586,13 +1597,18 @@ END SUBROUTINE cluster
 subroutine kswfn_optimization_loop(iproc, nproc, opt, &
      & alphamix, idsx, inputpsi, KSwfn, denspot, nlpsp, energs, atoms, GPU, xcstr, &
      & in)
-  use module_base
+  use module_precisions
+  use f_enums
   use module_types
   use module_interfaces, only: denspot_set_history, hpsitopsi, last_orthon
   use io, only: write_energies
   use module_xc, only: XC_NO_HARTREE
   use yaml_output
   use public_enums
+  use diis_sd_optimization
+  use module_bigdft_mpi
+  use module_bigdft_output
+  use module_bigdft_profiling
   implicit none
   real(dp), dimension(6), intent(out) :: xcstr
   integer, intent(in) :: iproc, nproc, idsx
@@ -1625,7 +1641,7 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
 
   ! allocate arrays necessary for DIIS convergence acceleration
   call allocate_diis_objects(idsx,in%alphadiis,sum(KSwfn%comms%ncntt(0:nproc-1)),&
-       KSwfn%orbs%nkptsp,KSwfn%orbs%nspinor,KSwfn%diis)
+       KSwfn%orbs%nkptsp,KSwfn%orbs%nspinor,in%diis_sd_switch_tolerance,KSwfn%diis)
 
   !number of switching betweed DIIS and SD during self-consistent loop
   ndiis_sd_sw=0
@@ -2017,7 +2033,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
      & output_denspot, dir_output, gridformat, refill_proj, &
      & calculate_dipole, calculate_quadrupole, calculate_strten,nspin, &
      & plot_pot_axes, calc_forces)
-  use module_base
+  use module_precisions
   use module_types
   use module_interfaces, only: XC_potential,sumrho,communicate_density
   use Poisson_Solver, except_dp => dp, except_gp => gp
@@ -2032,6 +2048,12 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
   use module_xc, only: XC_NO_HARTREE
   use PSbox
   use at_domain, only: domain_geocode
+  use module_bigdft_errors
+  use module_bigdft_arrays
+  use f_enums
+  use module_bigdft_mpi
+  use wrapper_linalg
+  use module_bigdft_profiling
   implicit none
   !Arguments
   type(DFT_wavefunction), intent(in) :: KSwfn
@@ -2123,7 +2145,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
      nullify(rho_p)
      call sumrho(denspot%dpbox,KSwfn%orbs,KSwfn%Lzd,GPU,atoms%astruct%sym,denspot%rhod,denspot%xc,&
           KSwfn%psi,rho_p)
-     call communicate_density(denspot%dpbox,KSwfn%orbs%nspin,denspot%rhod,rho_p,denspot%rho_work,.false.)
+     call communicate_density(denspot%dpbox,denspot%rhod,rho_p,denspot%rho_work,.false.)
      !Calculate the total density in the case of nspin==2
      if (KSwfn%orbs%nspin==2) then
         call axpy(denspot%dpbox%ndimpot,1.0_dp,denspot%rho_work(1+denspot%dpbox%ndimpot),1,denspot%rho_work(1),1)

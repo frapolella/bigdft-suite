@@ -15,7 +15,7 @@ module f_precisions
 
   !for reals and complex, to be verified if supported
   integer, parameter :: f_simple = selected_real_kind(6, 37) !simple precision specification, to be used for real variables
-  integer, parameter :: f_double = selected_real_kind(15, 307) !double precision for real 
+  integer, parameter :: f_double = selected_real_kind(15, 307) !double precision for real
   integer, parameter :: f_quadruple = selected_real_kind(33, 4931) !parameter indicating the quadrupole precision, if supported by the fortran processor
 
   !for integers to be verified if they are supported, especially long
@@ -62,8 +62,47 @@ module f_precisions
   end interface f_sizeof
 
   private :: set_d,set_i,set_li,set_c,sizeof_r,sizeof_d,sizeof_i,sizeof_l,sizeof_li
-  
+
+  interface UNINITIALIZED
+     module procedure uninitialized_dbl,uninitialized_int,uninitialized_real,uninitialized_long, uninitialized_logical
+  end interface
+
+  private :: uninitialized_dbl, uninitialized_int, uninitialized_real, uninitialized_long, uninitialized_logical
+
   contains
+
+    elemental pure function gt_with_tol(a,b, tol) result(yes)
+      implicit none
+      real(f_double), intent(in) :: a, b
+      real(f_double), intent(in), optional :: tol
+      logical :: yes
+      !local variables
+      real(f_double) :: tl
+
+      tl=epsilon(a)
+      if (present(tol)) tl=tol
+
+      yes = a - b > tol
+
+    end function
+
+    elemental pure function eq_with_tol(a,b, tol) result(yes)
+      implicit none
+      real(f_double), intent(in) :: a, b
+      real(f_double), intent(in), optional :: tol
+      logical :: yes
+      !local variables
+      real(f_double) :: tl
+
+      tl=epsilon(a)
+      if (present(tol)) tl=tol
+
+      yes = abs(a - b) < tol
+
+    end function
+
+
+
 
     !> safe conversion from double to simple, avoid overflow and underflows
     elemental pure function f_simplify(d) result(r)
@@ -121,7 +160,7 @@ module f_precisions
       a(1)=av
       k=int(f_loc(a(2))-f_loc(a(1)))
     end function sizeof_li
-    
+
     function sizeof_l(av) result(k)
       implicit none
       logical, intent(in) :: av
@@ -178,6 +217,50 @@ module f_precisions
       end select
     end subroutine set_li
 
+    pure function uninitialized_int(one) 
+      implicit none
+      integer(kind = 4), intent(in) :: one
+      integer(kind = 4) :: uninitialized_int
+      integer :: foo
+      foo = kind(one)
+      uninitialized_int=-123456789
+    end function uninitialized_int
+
+    pure function uninitialized_long(one) 
+      implicit none
+      integer(kind = 8), intent(in) :: one
+      integer(kind = 8) :: uninitialized_long
+      integer :: foo
+      foo = kind(one)
+      uninitialized_long=-123456789
+    end function uninitialized_long
+
+    pure function uninitialized_real(one) 
+      implicit none
+      real(kind=4), intent(in) :: one
+      real(kind=4) :: uninitialized_real
+      integer :: foo
+      foo = kind(one)
+      uninitialized_real=-123456789.e0
+    end function uninitialized_real
+
+    pure function uninitialized_dbl(one) 
+      implicit none
+      real(kind=8), intent(in) :: one
+      real(kind=8) :: uninitialized_dbl
+      integer :: foo
+      foo = kind(one)
+      uninitialized_dbl=-123456789.d0
+    end function uninitialized_dbl
+
+    pure function uninitialized_logical(one) 
+      implicit none
+      logical, intent(in) :: one
+      logical :: uninitialized_logical
+      integer :: foo
+      foo = kind(one)
+      uninitialized_logical=.false.
+    end function uninitialized_logical
 
 end module f_precisions
 

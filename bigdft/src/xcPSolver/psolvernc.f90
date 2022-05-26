@@ -25,15 +25,18 @@
 subroutine PSolver(dom,datacode,iproc,nproc,n01,n02,n03,xc,hgrids,&
      rhopot,karray,pot_ion,eh,exc,vxc,offset,sumpion,nspin)!,&
 !     alpha,beta,gamma,quiet) !optional argument
-  use module_base
   use module_types
   use module_xc
   use yaml_output
   use box
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use PScore
+  use module_precisions
+  use module_bigdft_profiling
+  use module_bigdft_mpi
   use module_interfaces, only: xc_energy
   use at_domain, only: domain,domain_geocode
+  use module_bigdft_arrays
   implicit none
   !Arguments
   type(domain), intent(in) :: dom !< data type for the simulation domain
@@ -503,12 +506,13 @@ END SUBROUTINE PSolver
 !subroutine PSolverNC(geocode,datacode,iproc,nproc,n01,n02,n03,n3d,xc,hgrids,&
 subroutine PSolverNC(dom,datacode,iproc,nproc,n01,n02,n03,n3d,xc,hgrids,&
      rhopot,karray,pot_ion,eh,exc,vxc,offset,sumpion,nspin)
-  use module_base
+  use module_precisions
   use module_xc
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use dictionaries, only: f_err_raise
-  use dynamic_memory
+  use module_bigdft_arrays
   use at_domain, only: domain
+  use module_bigdft_profiling
   implicit none
   !Arguments
   type(domain), intent(in) :: dom !< data type for the simulation domain
@@ -652,7 +656,7 @@ subroutine PSolverNC(dom,datacode,iproc,nproc,n01,n02,n03,n3d,xc,hgrids,&
 END SUBROUTINE PSolverNC
 
 subroutine get_local_magnetization(ndim,rho,m_norm,rho_diag)
-  use module_defs, only: dp
+  use module_precisions
   implicit none
   integer, intent(in) :: ndim!< size of the array
   real(dp), dimension(ndim,4), intent(in) :: rho !<density spinorial components
@@ -672,7 +676,7 @@ subroutine get_local_magnetization(ndim,rho,m_norm,rho_diag)
 end subroutine get_local_magnetization
 
 subroutine get_spinorial_potential(ndim,pot_diag,m_norm,rhopot)
-  use module_defs, only: dp
+  use module_precisions
   implicit none
   integer, intent(in) :: ndim!< size of the array
   real(dp), dimension(ndim,2), intent(in) :: pot_diag !<local collinear XC
@@ -700,10 +704,10 @@ subroutine get_spinorial_potential(ndim,pot_diag,m_norm,rhopot)
 end subroutine get_spinorial_potential
 
 subroutine atomic_magnetic_moments(bitp,nrhodim,nat,rxyz,radii,rho,rho_at,m_at)
-  use module_defs, only: gp,dp
+  use module_precisions
   use box
   use f_functions
-  use dynamic_memory
+  use module_bigdft_profiling
   use f_ternary
   implicit none
   integer, intent(in) :: nat,nrhodim
@@ -743,10 +747,10 @@ subroutine atomic_magnetic_moments(bitp,nrhodim,nat,rxyz,radii,rho,rho_at,m_at)
 end subroutine atomic_magnetic_moments
 
 subroutine atomic_magnetic_field(bitp,npotdim,nat,rxyz,radii,B_at,pot)
-  use module_defs, only: gp,dp
+  use module_precisions
   use box
   use f_functions
-  use dynamic_memory
+  use module_bigdft_profiling
   use f_ternary
   implicit none
   integer, intent(in) :: nat,npotdim

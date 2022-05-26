@@ -80,6 +80,12 @@ Keys to ignore:
  - profiling_depth
  - Load unbalancing
  - Parallel environment
+ - cdft_lag_mult_init
+ - cdft_conv_crit
+ - cdft_nit
+ - cdft_orbital
+ - cdft_spin
+ - cdft_type
  #- adjustment required
  #- new value
  #- avg pot difference (actual/min)
@@ -462,8 +468,10 @@ NLCC: &NLCCs
  Total electronic charge: 1.2e-11
  norm(P): 4.e-9
  GPa: 4.5e-11
+ Keys to ignore:
+   - inputpsiid
 
-NLCC: &NLCCsnew
+NLCC_new: &NLCCsnew
  EH: 5.1e-10
  EXC: 4.7e-9
  Ekin: 1.3e-9
@@ -481,6 +489,8 @@ NLCC: &NLCCsnew
  Exc(rhoc): 3.8e-9
  norm(P): 7
  GPa: 1.6e-10
+ Keys to ignore:
+   - inputpsiid
 
 #deepcopy of the above defined cases
 NLCC_free-O2: *NLCCs
@@ -746,7 +756,7 @@ GEOPT-all_vssd:
   - Molecule was shifted
 
 rotatesmall_write:
-  Maxdiff for transpose (checksum): 5.9e-11
+  Maxdiff for transpose (checksum): 9.9e-11
   f: 1.001
   Keys to ignore:
   - Wavefunction written No.
@@ -1952,12 +1962,12 @@ FF_LJ-ab6md:
 
 
 FF_LENOSKY-bfgs:
-  etot: 1.75e-10
+  etot: 1.8e-10
   maxval: 1.e-10
   fnrm2: 1.01e-10
   Energy: 2.29e-10
-  Energy (Hartree): 9.e-11
-  Force Norm (Hartree/Bohr): 5.e-10
+  Energy (Hartree): 2.e-10
+  Force Norm (Hartree/Bohr): 7.e-10
   Keys to ignore:
   - WARNINGS
 
@@ -2201,7 +2211,7 @@ multipoles_waterQM:
  Epot: 1.1e-10
  Ekin: 1.1e-10
  EH: 1.1e-10
- EBS: 1.7e-11
+ EBS: 1.8e-11
  EBS higher temperature: 1.8e-11
  Maxdiff for transpose (checksum): 3.e-11
  multiplicator for the confinement: 4.e-11
@@ -2209,8 +2219,9 @@ multipoles_waterQM:
  difference: 1.7e-11
  eF: 1.1e-8
  decay length of error function: 1.1e-5
- trace(KH): 1.7e-11
+ trace(KH): 1.8e-11
  Q matrix: 5
+ D best: 2.e-3
 
 multipoles_waterQMQM:
  Epot: 1.1e-10
@@ -2328,6 +2339,8 @@ multipoles_periodic:
   relative difference: 7.4e-10
   trace(KH): 1.5e-10
   global monopole: 1.101e-11
+  Tr(<phi|H|phi>): 1.101e-10
+  Tr(S^-1<phi|SH|phi>): 1.101e-10
   Keys to ignore:
     - Determine Fermi level and occupation numbers
 
@@ -2791,20 +2804,30 @@ Na8-multipole:
   Energy (Hartree): 1.4e-11
 
 C2-chain_wire:
-  EH: 1.2e-10
-  Epot: 1.2e-10
-  Residues per orbital: 3.e-10
+  DIIS weights: 1.1e-06
+  EH: 7.3e-09
+  EXC: 9.3e-10
+  Ekin: 5.6e-09
+  Enl: 2.2e-09
+  Epot: 5.5e-09
+  EvXC: 1.2e-09
+  Residues per orbital: 4.3e-09
   Total electronic charge: 2.4e-11
   EKS: 3.2e-11
-  PV (Ha): 1.8e-11
+  PV (Ha): 3.5e-11
 
 C2-chain_periodic:
-  EH: 1.2e-10
-  Epot: 1.2e-10
-  Residues per orbital: 3.e-10
+  DIIS weights: 1.1e-06
+  EH: 7.3e-09
+  EXC: 9.3e-10
+  Ekin: 5.6e-09
+  Enl: 2.2e-09
+  Epot: 5.5e-09
+  EvXC: 1.2e-09
+  Residues per orbital: 4.3e-09
   Total electronic charge: 2.4e-11
   EKS: 3.2e-11
-  PV (Ha): 1.8e-11
+  PV (Ha): 3.5e-11
 
 counterions:
   EH: 1.1e-10
@@ -3301,3 +3324,8 @@ PSPIO_Li:
   Average noise forces: 2.e-5
   norm(P): 3.e-6
   Spreads of the electronic density (AU): 0.07
+
+Si:
+  Keys to ignore:
+    - pexsi
+  Energy (Hartree): 2.e-11

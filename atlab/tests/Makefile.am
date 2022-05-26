@@ -20,12 +20,12 @@ AM_LDFLAGS += @FC_RPATH@$(abs_top_builddir)/src
 endif
 endif
 
-check_PROGRAMS = numerics_check iobox_check multipole_check $(babel_prg) $(CPP_TESTS)
+check_PROGRAMS = numerics_check iobox_check domain_check multipole_check $(babel_prg) $(CPP_TESTS)
 
 check: regtest report
 
 report:
-	@if test $(MAKELEVEL) = 0 ; then python @FUTILE_PYTHONDIR@/report.py ; fi
+	@if test $(MAKELEVEL) = 0 ; then $(PYTHON) @FUTILE_PYTHONDIR@/report.py ; fi
 
 CLEANFILES = *.out.yaml *.report.yaml report_remarks report outfile.xyz OpenBabel.err
 
@@ -34,6 +34,9 @@ numerics_check_LDADD = @LIB_ATLAB_LIBS@ @LIB_FUTILE_LIBS@
 
 iobox_check_SOURCES = iobox.f90
 iobox_check_LDADD = @LIB_ATLAB_LIBS@ @LIB_FUTILE_LIBS@
+
+domain_check_SOURCES = domain.f90
+domain_check_LDADD = @LIB_ATLAB_LIBS@ @LIB_FUTILE_LIBS@
 
 multipole_check_SOURCES = multipole.f90
 multipole_check_LDADD = @LIB_ATLAB_LIBS@ @LIB_FUTILE_LIBS@
@@ -57,6 +60,9 @@ define F_REGTEST_INSTRUCTIONS
    runs:
     - cp -f $(srcdir)/domain.yaml $(builddir)
     - ./numerics_check
+- domain_check:
+   runs:
+   - ./domain_check
 - iobox_check:
    runs:
     - ./iobox_check $(srcdir)/

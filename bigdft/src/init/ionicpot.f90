@@ -12,17 +12,17 @@
 subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
      & rxyz,eion,fion,dispersion,edisp,fdisp,ewaldstr,&
      & pot_ion,pkernel,psoffset)
-  use dynamic_memory
+  use module_bigdft_arrays
   use dictionaries
   use wrapper_mpi
   use f_utils
-  use module_defs
-  use module_base, only: bigdft_mpi
+  use module_precisions
   use numerics
   use f_enums
   use f_arrays
   use module_types
   use Poisson_Solver, except_dp => dp, except_gp => gp
+  use module_bigdft_mpi
   use multipole_preserving
   use module_atoms
   use module_forces
@@ -40,6 +40,7 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
   use box
   use at_domain, only: domain_periodic_dims,domain_geocode
   use wrapper_linalg, only: det_3x3
+  use module_bigdft_profiling
   implicit none
   !Arguments
   type(denspot_distribution), intent(inout) :: dpbox
@@ -743,9 +744,12 @@ END SUBROUTINE IonicEnergyandForces
 subroutine createEffectiveIonicPotential(iproc, verb, input, atoms, rxyz, shift, &
      & dpbox, pkernel, pot_ion, rho_ion, elecfield, psoffset)
 
-  use module_base
+  use module_precisions
+  use module_bigdft_profiling
   use module_dpbox, only: denspot_distribution
   use module_types
+  use module_bigdft_arrays
+  use wrapper_linalg
 
   implicit none
 
@@ -806,7 +810,6 @@ END SUBROUTINE createEffectiveIonicPotential
 subroutine createIonicPotential(iproc,verb,at,rxyz,&
      elecfield,dpbox,pkernel,pot_ion,rho_ion,psoffset)
 
-  use module_base
   use module_types
   use yaml_output
   use m_paw_numeric, only: paw_splint
@@ -817,6 +820,7 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   !  use module_interfaces, only: mp_calculate
   !  use module_interfaces, except_this_one => createIonicPotential
   use Poisson_Solver, except_dp => dp, except_gp => gp
+  use module_precisions
   use abi_interfaces_numeric, only: abi_derf_ab
   use public_enums, only: PSPCODE_PAW, PSPCODE_PSPIO, PSPCODE_GTH, PSPCODE_HGH, &
        & PSPCODE_HGH_K, PSPCODE_HGH_K_NLCC
@@ -826,8 +830,14 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   use bounds, only: ext_buffers
   use box
   use gaussians
-  use numerics, only: safe_exp
+  use dictionaries
+  use yaml_strings
+  use module_bigdft_arrays
+  use f_enums
+  use numerics, only: safe_exp, safe_erf, pi
   use at_domain, only: domain_periodic_dims,domain_geocode,square_gd
+  use module_bigdft_mpi
+  use module_bigdft_profiling
   implicit none
 
   !Arguments
@@ -1636,8 +1646,9 @@ END SUBROUTINE ind_positions_new
 
 
 subroutine sum_erfcr(nat,ntypes,x,y,z,iatype,nelpsp,psppar,rxyz,potxyz)
-  use module_base
+  use module_precisions
   use abi_interfaces_numeric, only: abi_derf_ab
+  use numerics
   implicit none
   integer, intent(in) :: nat,ntypes
   real(gp) :: x,y,z
@@ -1681,14 +1692,16 @@ END SUBROUTINE sum_erfcr
 
 !> Read and initialize counter-ions potentials (read psp files)
 subroutine CounterIonPotential(iproc,in,shift,dpbox,pkernel,npot_ion,pot_ion)
-  use module_base
+  use module_precisions
   use module_types
   !use module_interfaces, except_this_one => CounterIonPotential
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use module_input_dicts
   use public_keys, only: IG_OCCUPATION
   use dictionaries
-  use yaml_output
+  use module_bigdft_output
+  use module_bigdft_mpi
+  use module_bigdft_arrays
   use multipole_preserving
   use module_atoms
   use module_dpbox

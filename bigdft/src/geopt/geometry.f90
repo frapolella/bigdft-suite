@@ -5,7 +5,7 @@
 !!    This file is distributed under the terms of the
 !!    GNU General Public License, see ~/COPYING file
 !!    or http://www.gnu.org/copyleft/gpl.txt .
-!!    For the list of contributors, see ~/AUTHORS 
+!!    For the list of contributors, see ~/AUTHORS
 
 !> Geometry optimization, parametrisation routine.
 subroutine geopt_init()
@@ -43,11 +43,12 @@ END SUBROUTINE geopt_set_verbosity
 
 !> Geometry optimization
 subroutine geopt(runObj,outs,nproc,iproc,ncount_bigdft)
-  use module_base
+  use module_bigdft_profiling
   use bigdft_run
-  use yaml_output
+  use module_bigdft_output
   use minpar
   use module_f_objects
+  use module_bigdft_errors
   implicit none
   !Arguments
   type(run_objects), intent(inout) :: runObj
@@ -79,7 +80,7 @@ subroutine geopt(runObj,outs,nproc,iproc,ncount_bigdft)
 
   filename=trim(runObj%inputs%dir_output)//'geopt.mon'
   !open(unit=ugeopt,file=filename,status='unknown',position='append')
-  !without istat this opening should crash 
+  !without istat this opening should crash
   !do nothing if the unit is already opened
   if (iproc == 0) &
      call yaml_set_stream(unit=ugeopt,filename=trim(filename),tabbing=0,record_length=100,setdefault=.false.,istat=ierr)
@@ -87,12 +88,12 @@ subroutine geopt(runObj,outs,nproc,iproc,ncount_bigdft)
        hfill='-',unit=ugeopt)
   !write(ugeopt,*) '----------------------------------------------------------------------------'
 
-  if (iproc == 0 .and. parmin%verbosity > 0 .and. ierr /= 0)  &!write(ugeopt,'(a)')  & 
+  if (iproc == 0 .and. parmin%verbosity > 0 .and. ierr /= 0)  &!write(ugeopt,'(a)')  &
      call yaml_comment('Geometry optimization log file, grep for GEOPT for consistent output',unit=ugeopt)
-  if (iproc == 0 .and. parmin%verbosity > 0) write(ugeopt,'(a)')  & 
+  if (iproc == 0 .and. parmin%verbosity > 0) write(ugeopt,'(a)')  &
       '# COUNT  IT  GEOPT_METHOD  ENERGY                 DIFF       FMAX       FNRM      FRAC*FLUC FLUC      ADD. INFO'
 
-  !if (iproc ==0 .and. parmin%verbosity > 0) write(* ,'(a)') & 
+  !if (iproc ==0 .and. parmin%verbosity > 0) write(* ,'(a)') &
   !    '# COUNT  IT  GEOPT_METHOD  ENERGY                 DIFF       FMAX       FNRM      FRAC*FLUC FLUC      ADD. INFO'
 
   !assign the geometry optmization method
@@ -141,7 +142,7 @@ subroutine geopt(runObj,outs,nproc,iproc,ncount_bigdft)
 !
 !     call bfgs(nproc,iproc,pos,fxyz,outs%energy,at,rst,in,ncount_bigdft,fail)
 !
-!     if (fail) then 
+!     if (fail) then
 !        if (iproc ==0) write(*,*) '# ENTERING CG after BFGS failure'
 !        call conjgrad(nproc,iproc,pos,at,outs%energy,fxyz,rst,in,ncount_bigdft)
 !     end if
@@ -152,7 +153,6 @@ subroutine geopt(runObj,outs,nproc,iproc,ncount_bigdft)
      if (iproc ==0) call yaml_map('ENTERING CG',ncount_bigdft)
      call conjgrad(runObj,outs,nproc,iproc,ncount_bigdft)
   case('VSSD')
-
      if (iproc ==0) call yaml_map('ENTERING VSSD',ncount_bigdft)
      call vstepsd(runObj,outs,nproc,iproc,ncount_bigdft)
   case('FIRE')
@@ -162,10 +162,10 @@ subroutine geopt(runObj,outs,nproc,iproc,ncount_bigdft)
    if(trim(adjustl(parmin%approach))=='SBFGS')then
      if (iproc==0) &
           call yaml_warning('Keyword SBFGS is deprecated and will be removed in a future release. Use SQNM instead.')
-   endif 
+   endif
    if (iproc ==0) call yaml_map('ENTERING SQNM',ncount_bigdft)
    call sqnm(runObj,outs,nproc,iproc,parmin%verbosity,ncount_bigdft,fail)
-  case('DIIS')   
+  case('DIIS')
      if (iproc ==0) call yaml_map('ENTERING DIIS',ncount_bigdft)
      call rundiis(runObj,outs,nproc,iproc,ncount_bigdft,fail)
   case('AB6MD')
@@ -173,7 +173,7 @@ subroutine geopt(runObj,outs,nproc,iproc,ncount_bigdft)
      call ab6md(runObj,outs,nproc,iproc,ncount_bigdft,fail)
   case('SOCK')
      if (iproc ==0) call yaml_map('ENTERING Socket communication',ncount_bigdft)
-     call f2fslave(runObj,outs,nproc,iproc,ncount_bigdft,fail) 
+     call f2fslave(runObj,outs,nproc,iproc,ncount_bigdft,fail)
   case('LOOP')
      if (iproc ==0) call yaml_map('ENTERING LOOP mode',ncount_bigdft)
      call loop(runObj,outs,nproc,iproc,ncount_bigdft,fail)
@@ -199,10 +199,10 @@ END SUBROUTINE geopt
 
 !> Generic convcheck
 subroutine geopt_conditional(outs, it, fluct, frac_fluct, forcemax, check)
-  use module_base, only: gp
+  use module_precisions
   use bigdft_run
   use module_f_objects
-  implicit none  
+  implicit none
   type(state_properties), intent(in) :: outs
   integer, intent(in) :: it
   real(gp), intent(inout) :: fluct
@@ -216,7 +216,7 @@ subroutine geopt_conditional(outs, it, fluct, frac_fluct, forcemax, check)
   call fnrmandforcemax(outs%fxyz,fnrm,fmax,outs%fdim)
   if (fmax < 3.d-1) call updatefluctsum(outs%fnoise,fluct)
   call convcheck(fmax,fluct*frac_fluct,forcemax,check)
-  
+
   if (f_object_signal_prepare(PROCESS_RUN_TYPE, GEOPT_CONDITIONAL_SIG, sig)) then
      call f_object_signal_add_arg(sig, outs)
      call f_object_signal_add_arg(sig, it)
@@ -227,7 +227,7 @@ end subroutine geopt_conditional
 
 !> Loop mode
 subroutine loop(runObj,outs,nproc,iproc,ncount_bigdft,fail)
-  use module_base
+  use module_precisions
   use bigdft_run
   use yaml_output
   use module_input_keys, only: inputpsiid_set_policy
@@ -288,10 +288,12 @@ END SUBROUTINE loop
 
 !> Molecular Dynamics
 subroutine ab6md(runObj,outs,nproc,iproc,ncount_bigdft,fail)
-  use module_base
+  use module_precisions
+  use module_bigdft_profiling
   use bigdft_run
   use scfloop_API
   use m_ab6_moldyn, only: abi_moldyn
+  use module_bigdft_arrays
 !  use module_interfaces, only: memocc
   implicit none
   !Arguments
@@ -394,7 +396,8 @@ END SUBROUTINE ab6md
 !> MODIFIED version for refined time limit on restart of global.f90.
 !! Only difference: Calls routine CPUtime(tt)
 subroutine timeleft(tt)
-  use module_base
+  use module_precisions
+  use f_utils
   implicit none
   real(gp), intent(out) :: tt
   !local variables
@@ -413,7 +416,7 @@ END SUBROUTINE timeleft
 
 
 subroutine convcheck(fmax,fluctfrac_fluct,forcemax,check) !n(c) fnrm (arg:1)
-  use module_base
+  use module_precisions
   implicit none
   real(gp), intent(in):: fmax, fluctfrac_fluct,forcemax !n(c) fnrm
 !  logical, intent(out)::check
@@ -421,7 +424,7 @@ subroutine convcheck(fmax,fluctfrac_fluct,forcemax,check) !n(c) fnrm (arg:1)
 
 !  check=.false.
 !  if ( fmax < max(forcemax,fluctfrac_fluct)) check=.true.
-  if ( fmax < max(forcemax,fluctfrac_fluct)) then 
+  if ( fmax < max(forcemax,fluctfrac_fluct)) then
     check=check+1
   else
     check=0
@@ -431,7 +434,8 @@ END SUBROUTINE convcheck
 
 
 subroutine fnrmandforcemax(ff,fnrm,fmax,nat)
-  use module_base
+  use module_precisions
+  use wrapper_linalg
   implicit none
   integer, intent(in) :: nat
   real(gp), intent(in):: ff(3,nat)
@@ -453,7 +457,7 @@ subroutine fnrmandforcemax(ff,fnrm,fmax,nat)
 END SUBROUTINE fnrmandforcemax
 
 subroutine updatefluctsum(fnoise,fluct) !n(c) nat (arg:1)
-  use module_base
+  use module_precisions
   use module_types
   implicit none
   !n(c) integer, intent(in) :: nat
@@ -471,7 +475,7 @@ END SUBROUTINE updatefluctsum
 
 !> Should we evaluate the translational force also with blocked atoms?
 subroutine transforce(at,fxyz,sumx,sumy,sumz)
-  use module_base
+  use module_precisions
   use module_types
   implicit none
   type(atoms_data), intent(in) :: at
@@ -480,13 +484,13 @@ subroutine transforce(at,fxyz,sumx,sumy,sumz)
   integer :: iat
 
   !atomic_dot with one
-  sumx=0._gp 
-  sumy=0._gp 
+  sumx=0._gp
+  sumy=0._gp
   sumz=0._gp
   do iat=1,at%astruct%nat
 
-     sumx=sumx+fxyz(1,iat) 
-     sumy=sumy+fxyz(2,iat) 
+     sumx=sumx+fxyz(1,iat)
+     sumy=sumy+fxyz(2,iat)
      sumz=sumz+fxyz(3,iat)
 
   end do
@@ -497,8 +501,12 @@ END SUBROUTINE transforce
 !! Adaptations to BigDFT by D. Caliste.
 !! WARNING: strten not minimized here
 subroutine rundiis(runObj,outs,nproc,iproc,ncount_bigdft,fail)
-  use module_base
+  use module_precisions
   use bigdft_run
+  use wrapper_linalg
+  use module_bigdft_arrays
+  use f_trees
+  use yaml_strings
   implicit none
   !Arguments
   integer, intent(in) :: nproc,iproc
@@ -540,7 +548,7 @@ subroutine rundiis(runObj,outs,nproc,iproc,ncount_bigdft,fail)
   ! We set the first step and move to the second
   call vcopy(3 * outs%fdim, outs%fxyz (1,1), 1, previous_forces(1,1,1), 1)
   call vcopy(3 * runObj%atoms%astruct%nat, runObj%atoms%astruct%rxyz(1,1), 1, previous_pos(1,1,1), 1)
-  
+
   call axpy(3 * runObj%atoms%astruct%nat, runObj%inputs%betax, outs%fxyz(1,1), 1, runObj%atoms%astruct%rxyz(1,1), 1)
 !!$  !always better to use the atomic_* routines to move atoms
 !!$  !it performs modulo operation as well as constrained search
@@ -621,9 +629,9 @@ subroutine rundiis(runObj,outs,nproc,iproc,ncount_bigdft,fail)
 
 !!$     if (iproc == 0) then
 !!$        call transforce(at,f,sumx,sumy,sumz)
-!!$        write(*,'(a,1x,1pe24.17)') 'translational force along x=', sumx  
-!!$        write(*,'(a,1x,1pe24.17)') 'translational force along y=', sumy  
-!!$        write(*,'(a,1x,1pe24.17)') 'translational force along z=', sumz  
+!!$        write(*,'(a,1x,1pe24.17)') 'translational force along x=', sumx
+!!$        write(*,'(a,1x,1pe24.17)') 'translational force along y=', sumy
+!!$        write(*,'(a,1x,1pe24.17)') 'translational force along z=', sumz
 !!$     end if
 
      ncount_bigdft=ncount_bigdft+1
@@ -632,8 +640,8 @@ subroutine rundiis(runObj,outs,nproc,iproc,ncount_bigdft,fail)
      if (fmax < 3.d-1) call updatefluctsum(outs%fnoise,fluct) !n(m)
      call convcheck(fmax,fluct*runObj%inputs%frac_fluct,runObj%inputs%forcemax,check) !n(m)
 
-     if (iproc==0) then 
-        write(ugeopt,'(I5,1x,I5,2x,a10,2x,1pe21.14,2x,e9.2,es11.3,3(1pe10.2),2x,i3)')  & 
+     if (iproc==0) then
+        write(ugeopt,'(I5,1x,I5,2x,a10,2x,1pe21.14,2x,e9.2,es11.3,3(1pe10.2),2x,i3)')  &
           ncount_bigdft,lter,"GEOPT_DIIS",outs%energy,outs%energy-etotprev, &
           & fmax,sqrt(fnrm),fluct*runObj%inputs%frac_fluct,fluct,check
 
@@ -657,9 +665,9 @@ subroutine rundiis(runObj,outs,nproc,iproc,ncount_bigdft,fail)
         exit
      endif
 
-     if(ncount_bigdft>runObj%inputs%ncount_cluster_x-1)  then 
+     if(ncount_bigdft>runObj%inputs%ncount_cluster_x-1)  then
       if (iproc==0)  &
-           write(ugeopt,*) 'DIIS exited before the geometry optimization converged because more than ',& 
+           write(ugeopt,*) 'DIIS exited before the geometry optimization converged because more than ',&
                             runObj%inputs%ncount_cluster_x,' wavefunction optimizations were required'
       exit
      endif
@@ -678,16 +686,18 @@ END SUBROUTINE rundiis
 
 !> Implementation of the damped MD based geometry optimizer FIRE, PRL 97, 170201 (2006)
 !! The MD-Integrator is the common velocity verlet, all masses are equal to 1.d0
-!! Implemented in August 2010, Maximilian Amsler, Basel University 
+!! Implemented in August 2010, Maximilian Amsler, Basel University
 !! Suggestion for maximal timestep as tmax=2*pi*sqrt(alphaVSSD)*1.2d-1
 !! Choose the initial timestep as tinit=tmax*0.5d0
-subroutine fire(runObj,outs,nproc,iproc,ncount_bigdft,fail) 
-  use module_base
+subroutine fire(runObj,outs,nproc,iproc,ncount_bigdft,fail)
+  use module_precisions
   use bigdft_run
   use module_atoms
   use minpar
-  use yaml_output
+  use module_bigdft_output
   use communications_base
+  use module_bigdft_arrays
+  use f_trees
   use dictionaries
 
   implicit none
@@ -801,7 +811,7 @@ subroutine fire(runObj,outs,nproc,iproc,ncount_bigdft,fail)
      call fnrmandforcemax(velpred,vnrm,vmax,runObj%atoms%astruct%nat)
 
      if (iproc==0.and.parmin%verbosity > 0) then
-         write(ugeopt,'(I5,1x,I5,2x,a10,2x,1pe21.14,2x,e9.2,1(1pe11.3),3(1pe10.2),  & 
+         write(ugeopt,'(I5,1x,I5,2x,a10,2x,1pe21.14,2x,e9.2,1(1pe11.3),3(1pe10.2),  &
          & 2x,a6,es8.2e1,2x,a3,es8.2e1,2x,a6,es9.2,2x,a6,I5,2x,a2,es9.2)') &
          & ncount_bigdft,it,"GEOPT_FIRE",outs%energy,outs%energy-eprev,fmax,sqrt(fnrm),fluct*runObj%inputs%frac_fluct,fluct, &
          & "alpha=",alpha, "dt=",dt, "vnrm=",sqrt(vnrm), "nstep=",nstep,"P=",P
@@ -813,7 +823,7 @@ subroutine fire(runObj,outs,nproc,iproc,ncount_bigdft,fail)
          call f_tree_push(info//'nstep',yaml_toa(nstep, fmt='(I5)'))
          call f_tree_push(info//'P'    ,yaml_toa(P, fmt='(es9.2)'))
          call geometry_output('GEOPT_FIRE',ncount_bigdft,it,fmax,fnrm,fluct,info)
-         
+
 !!$         call yaml_mapping_open('Geometry')
 !!$            call yaml_map('Ncount_BigDFT',ncount_bigdft) !universal
 !!$            call yaml_map('Geometry step',it)
@@ -908,8 +918,9 @@ END SUBROUTINE fire
 
 !> Display geometry quantities
 subroutine geometry_output(method,ncount_bigdft,it,fmax,fnrm,fluct,extra_tree)
-   use module_base
+   use module_precisions
    use yaml_output
+   use f_trees
    implicit none
    character(len=*), intent(in) :: method !<description of the geometry
    integer, intent(in) :: ncount_bigdft !<number of external calls
@@ -934,11 +945,13 @@ end subroutine geometry_output
 
 !************************************************************************************
 !Socket communication
-subroutine f2fslave(runObj,outs,nproc,iproc,ncount_bigdft,fail) 
-  use module_base
+subroutine f2fslave(runObj,outs,nproc,iproc,ncount_bigdft,fail)
   use bigdft_run
   use yaml_output
   use communications_base
+  use module_bigdft_mpi
+  use module_bigdft_errors
+  use module_bigdft_arrays
   use f90sockets, only: open_socket, writebuffer, readbuffer
   implicit none
   integer, intent(in) :: nproc,iproc
@@ -954,7 +967,7 @@ subroutine f2fslave(runObj,outs,nproc,iproc,ncount_bigdft,fail)
   ! these (and port in case of TCP sockets) should match the address and port on which the master is running
   character(len=1032)  :: host='127.0.0.1'
   integer              :: inet = 1   ! this has to be one to use a TCP/IP socket, zero to have a UNIX socket
-  integer              :: port=21211 ! this is the port number (only used for TCP/IP sockets) 
+  integer              :: port=21211 ! this is the port number (only used for TCP/IP sockets)
   integer              :: socket
   character(len=MSGLEN):: header
   character,dimension(MSGLEN):: header_arr
@@ -964,7 +977,7 @@ subroutine f2fslave(runObj,outs,nproc,iproc,ncount_bigdft,fail)
   INTEGER :: nmsg
   INTEGER :: nat_get
   LOGICAL :: isinit=.false., hasdata=.false., firststep=.true.
-  !Lattice vectors and others  
+  !Lattice vectors and others
   REAL*8 :: latvec(3,3), latvec_inv(3,3), strmat(3,3),etot,strten(6)
   REAL*8 :: fcart(3,runObj%atoms%astruct%nat),pos(3,runObj%atoms%astruct%nat),rxyz(3,runObj%atoms%astruct%nat)
   REAL*8,allocatable :: send_array(:), get_array(:)
@@ -981,7 +994,7 @@ subroutine f2fslave(runObj,outs,nproc,iproc,ncount_bigdft,fail)
     call open_socket( socket, inet, port, host )
   endif
   if (bigdft_mpi%nproc > 1)  call fmpi_bcast(port,1,comm=bigdft_mpi%mpi_comm)
-  
+
   do    ! receive-send iteration
     if (iproc==0) call readbuffer(socket, header, MSGLEN)
     if (iproc==0) call str2arr(header,header_arr,MSGLEN)
@@ -996,7 +1009,7 @@ subroutine f2fslave(runObj,outs,nproc,iproc,ncount_bigdft,fail)
          isinit=.true.
          if (bigdft_mpi%nproc > 1)  call fmpi_bcast(repid,1,comm=bigdft_mpi%mpi_comm)
 !Although the number of atoms and the arrays assiciated with that side should be
-!allocate already, we allocate fcart and pos here         
+!allocate already, we allocate fcart and pos here
          if(iproc==0.and.runObj%atoms%astruct%nat.ne.repid) &
               call f_err_throw("The number of atoms on the master and slave side should be the same")
 !Check if cell should be reset, in this case forget previous WF
@@ -1063,10 +1076,10 @@ contains
                header="HAVEDATA    "
             else if (isinit) then
                header="READY       "
-            else 
+            else
                header="NEEDINIT    "
             endif
-            call writebuffer(socket,header,MSGLEN)               
+            call writebuffer(socket,header,MSGLEN)
             write(*,'(a,a)')   " # SOCKET SLAVE: header sent ", trim(header)
   end subroutine
   subroutine get_init(header, MSGLEN, repid, isinit)
@@ -1076,7 +1089,7 @@ contains
   character(MSGLEN):: header
   logical:: isinit
          write(*,'(a)')   " # SOCKET SLAVE: initiallizing... "
-         call readbuffer(socket, repid)        ! actually this reads the replica id         
+         call readbuffer(socket, repid)        ! actually this reads the replica id
          call readbuffer(socket, nmsg)         ! length of parameter string -- ignored at present!
          call readbuffer(socket, msg, nmsg)    ! the actual message
          write(*,'(a,a)') " # SOCKET SLAVE: initiallization string ", msg(1:nmsg)
@@ -1092,7 +1105,7 @@ contains
          write(*,'(a)')   " # SOCKET SLAVE: waiting for positions "
          allocate(get_array(9))
          call readbuffer(socket, get_array , 9)
-         latvec = transpose(RESHAPE(get_array, (/3,3/)))       !cell vector      
+         latvec = transpose(RESHAPE(get_array, (/3,3/)))       !cell vector
          call readbuffer(socket, get_array, 9)
          latvec_inv = transpose(RESHAPE(get_array, (/3,3/)))   !inverse cell vector
          deallocate(get_array)
@@ -1101,13 +1114,13 @@ contains
               call f_err_throw("Received NAT not the same as the local NAT")
          allocate(get_array(3*nat_get))
          call readbuffer(socket, get_array, nat_get*3)
-         pos_cart = RESHAPE(get_array, (/ 3 , nat /) ) 
+         pos_cart = RESHAPE(get_array, (/ 3 , nat /) )
          call rxyz_cart2int(latvec,pos,pos_cart,nat)
          deallocate(get_array)
          write(21,*) 'lat'
-         write(21,*)  latvec(:,1)  
-         write(21,*)  latvec(:,2)  
-         write(21,*)  latvec(:,3)  
+         write(21,*)  latvec(:,1)
+         write(21,*)  latvec(:,2)
+         write(21,*)  latvec(:,3)
          write(21,*) 'pos'
          do i=1,nat
             write(21,*) pos(:,i)
@@ -1124,18 +1137,18 @@ contains
   CHARACTER*1024 :: msg
  ! communicates energy info back to master
          write(*,'(a)')   " # SOCKET SLAVE: sending energy, forces and stress "
-         call writebuffer(socket,"FORCEREADY  ",MSGLEN)         
+         call writebuffer(socket,"FORCEREADY  ",MSGLEN)
          call writebuffer(socket,etot)
          allocate(send_array(3*nat))
          send_array=reshape(fcart,(/3*nat/))
-         call writebuffer(socket,nat)            
+         call writebuffer(socket,nat)
          call writebuffer(socket,send_array,3*nat)
          deallocate(send_array)
          allocate(send_array(9))
          send_array=reshape(strmat,(/9/))
          call writebuffer(socket,send_array,9)
          deallocate(send_array)
-         ! i-pi can also receive an arbitrary string, that will be printed out to the "extra" 
+         ! i-pi can also receive an arbitrary string, that will be printed out to the "extra"
          ! trajectory file. this is useful if you want to return additional information, e.g.
          ! atomic charges, wannier centres, etc. one must return the number of characters, then
          ! the string. here we just send back zero characters.
@@ -1204,7 +1217,7 @@ end subroutine f2fslave
  if (n==3) then
  a=mat
  div=(a(1,1)*a(2,2)*a(3,3)-a(1,1)*a(2,3)*a(3,2)-a(1,2)*a(2,1)*a(3,3)+a(1,2)*a(2,3)*a(3,1)+&
- &a(1,3)*a(2,1)*a(3,2)-a(1,3)*a(2,2)*a(3,1)) 
+ &a(1,3)*a(2,1)*a(3,2)-a(1,3)*a(2,2)*a(3,1))
  div=1.d0/div
       matinv(1,1) = (a(2,2)*a(3,3)-a(2,3)*a(3,2))*div
       matinv(1,2) =-(a(1,2)*a(3,3)-a(1,3)*a(3,2))*div
@@ -1216,7 +1229,7 @@ end subroutine f2fslave
       matinv(3,2) =-(a(1,1)*a(3,2)-a(1,2)*a(3,1))*div
       matinv(3,3) = (a(1,1)*a(2,2)-a(1,2)*a(2,1))*div
  else
- !General n*n matrix 
+ !General n*n matrix
  matinv=mat
  allocate(WORK(n))
  call  DGETRF( n, n, matinv, n, IPIV, INFO )
