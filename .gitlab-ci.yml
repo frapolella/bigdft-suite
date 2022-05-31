@@ -1,32 +1,28 @@
 variables:
-  SDK_DOCKER_IMAGE: "bigdft/sdk:latest"
+  SDK_DOCKER_IMAGE: "bigdft/sdk:minimal"
 
 default:
   image: $SDK_DOCKER_IMAGE #ubuntu:latest
 
-Basic:  # performs a basic build
-  stage: build
-  image:
-    name: ubuntu:latest
-    entrypoint:
-      - /bin/bash
-      - -c
-      - ln -snf /bin/bash /bin/sh && /bin/bash -c $0
+
+.test_environment_variables: &test_environment_variables
+  - export OMPI_MCA_btl_vader_single_copy_mechanism=none
+  - export OMP_NUM_THREADS=2
+  - export run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe"
+# LD_LIBRARY_PATH is for libbabel.so
+  - export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib
+
+bigdft-linear-minimal:
+  stage: check
+  before_script:
+    - *test_environment_variables
   script:
-    - pwd
-    - ls
-    - curl -s "https://packages.gitlab.com/gpg.key" | apt-key add -
-    - apt-get update && apt-get upgrade -y
-    - apt-get install build-essential -y
-    - apt-get install libblas-dev liblapack-dev -y
-    - apt-get install cmake -y
-    - apt-get install openmpi-bin -y
-    - mkdir build
-    - cd build
-    - python --version
-    - python ../Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc autogen
-    - python ../Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc build
+    - cd tmp/bigdft/tests/DFT/linear
+    - CHECK_MODE=custom make check checkonly_that="base periodic surface"
   artifacts:
-    expire_in: 2 hour
+    when: always
     paths:
-      - build/bigdft *
+      - tmp/bigdft/tests/DFT/linear
+  retry: 1
+
+
