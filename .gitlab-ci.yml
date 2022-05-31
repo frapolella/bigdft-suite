@@ -13,18 +13,15 @@ Basic:
   image: "bigdft/sdk:minimal"
   stage: build
   script:
-    - cd ../build
-    - ls
-    - echo $CI_PROJECT_DIR
+    - mkdir build && cd build
+    - rm -r *  # clean dir
     - export JHBUILD_RUN_AS_ROOT="please do it"
     - python3 ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc autogen -y
     - python3 ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc build -y
   artifacts:
     expire_in: 2 hour
     paths:
-      - ../bigdft-suite.tar.gz
-      - ../bigdft-suite_*
-      - ../build
+      - $CI_PROJECT_DIR
 
 .test_environment_variables: &test_environment_variables
   - export OMPI_MCA_btl_vader_single_copy_mechanism=none
