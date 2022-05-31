@@ -17,11 +17,14 @@ Basic:
     - export JHBUILD_RUN_AS_ROOT="please do it"
     - python3 ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc autogen -y
     - python3 ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc build -y
+    - cd ~
+    - pwd
   artifacts:
     expire_in: 2 hour
     paths:
-      - ~/bigdft-suite.tar.gz
-      - ~/bigdft-suite_*
+      - ../bigdft-suite.tar.gz
+      - ../bigdft-suite_*
+      - ../build
 
 .test_environment_variables: &test_environment_variables
   - export OMPI_MCA_btl_vader_single_copy_mechanism=none
@@ -29,6 +32,24 @@ Basic:
   - export run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe"
 # LD_LIBRARY_PATH is for libbabel.so
   - export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib
+
+Sphinx:
+  image: $SDK_DOCKER_IMAGE
+  stage: build
+  script:
+    - python3 bundler/jhbuild.py --conditions=+devdoc -f rcfiles/jhbuildrc  build bigdft-client
+    - pip install guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx
+    - sphinx-apidoc -fe -t ${CI_PROJECT_DIR}/PyBigDFT/source/templates -o ${CI_PROJECT_DIR}/PyBigDFT/source ${CI_PROJECT_DIR}/PyBigDFT/ *AiidaCalc* *setup.py
+    - PYTHONPATH=$PWD/install/lib/python3.7/site-packages/ sphinx-build bigdft-doc build
+    - mkdir ${CI_PROJECT_DIR}/coverage/
+    - mv ${CI_PROJECT_DIR}/bigdft-doc/coverage.yaml ${CI_PROJECT_DIR}/coverage/
+  artifacts:
+    paths:
+      - "PyBigDFT"
+      - "futile"
+      - "build"
+      - "coverage"
+  coverage: '/percentage.*?:(.*)/'
 
 bigdft-linear-minimal:
   stage: check
