@@ -5,6 +5,9 @@ default:
   image: $SDK_DOCKER_IMAGE #ubuntu:latest
 
 
+stages:
+  - check
+
 .test_environment_variables: &test_environment_variables
   - export OMPI_MCA_btl_vader_single_copy_mechanism=none
   - export OMP_NUM_THREADS=2
