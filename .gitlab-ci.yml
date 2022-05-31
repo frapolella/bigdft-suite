@@ -12,6 +12,8 @@ stages:
 Basic:
   stage: build
   script:
+    - ls
+    - pwd
     - mkdir build
     - cd build
     - python3 ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc autogen
