@@ -13,11 +13,7 @@ Basic:
   image: "bigdft/sdk:minimal"
   stage: build
   script:
-    - cd ..
-    - cd build
-    - ls
-    - mkdir build
-    - cd build
+    - cd ../build
     - python3 ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc autogen
     - python3 ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc build
   artifacts:
