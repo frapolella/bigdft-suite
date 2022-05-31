@@ -14,8 +14,8 @@ Basic:
   stage: build
   script:
     - cd ../build
-    - python3 ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc autogen
-    - python3 ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc build
+    - python3 ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc autogen -y
+    - python3 ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc build -y
   artifacts:
     expire_in: 2 hour
     paths:
