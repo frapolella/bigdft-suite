@@ -31,9 +31,10 @@ Basic:
   - export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib
 
 Sphinx:
-  image: $SDK_DOCKER_IMAGE
+  image: "bigdft/sdk:minimal"
   stage: build
   script:
+    - export JHBUILD_RUN_AS_ROOT="please do it"
     - python3 bundler/jhbuild.py --conditions=+devdoc -f rcfiles/jhbuildrc  build bigdft-client
     - pip install guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx
     - sphinx-apidoc -fe -t ${CI_PROJECT_DIR}/PyBigDFT/source/templates -o ${CI_PROJECT_DIR}/PyBigDFT/source ${CI_PROJECT_DIR}/PyBigDFT/ *AiidaCalc* *setup.py
