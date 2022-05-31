@@ -10,7 +10,6 @@ stages:
   - check
 
 Basic:
-  image: ubuntu:latest
   stage: build
   script:
     - mkdir build
