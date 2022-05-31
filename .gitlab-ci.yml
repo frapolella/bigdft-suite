@@ -14,7 +14,7 @@ Basic:
   stage: build
   script:
     - mkdir build && cd build
-    - rm -r *  # clean dir
+#    - rm -r *  # clean dir
     - export JHBUILD_RUN_AS_ROOT="please do it"
     - python3 ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc autogen -y
     - python3 ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc build -y
