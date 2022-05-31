@@ -21,7 +21,7 @@ Basic:
   artifacts:
     expire_in: 2 hour
     paths:
-      - $CI_PROJECT_DIR
+      - $CI_PROJECT_DIR/build
 
 .test_environment_variables: &test_environment_variables
   - export OMPI_MCA_btl_vader_single_copy_mechanism=none
