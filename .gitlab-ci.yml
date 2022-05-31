@@ -6,7 +6,23 @@ default:
 
 
 stages:
+  - build
   - check
+
+Basic:
+  image: ubuntu:latest
+  stage: build
+  script:
+    - mkdir build
+    - cd build
+    - python --version
+    - python ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc autogen
+      python ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc build
+  artifacts:
+    expire_in: 2 hour
+    paths:
+      - ~/bigdft-suite.tar.gz
+      - ~/bigdft-suite_*
 
 .test_environment_variables: &test_environment_variables
   - export OMPI_MCA_btl_vader_single_copy_mechanism=none
