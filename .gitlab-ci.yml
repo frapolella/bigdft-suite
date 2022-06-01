@@ -1,5 +1,6 @@
 variables:
   SDK_DOCKER_IMAGE: "bigdft/sdk:minimal"
+  BUILD_DIR: build/bigdft/tests
 
 default:
   image: $SDK_DOCKER_IMAGE #ubuntu:latest
@@ -24,19 +25,12 @@ Basic:
     paths:
       - $CI_PROJECT_DIR/build
 
-.test_environment_variables: &test_environment_variables
-  - export OMPI_MCA_btl_vader_single_copy_mechanism=none
-  - export OMP_NUM_THREADS=2
-  - export run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe"
-# LD_LIBRARY_PATH is for libbabel.so
-  - export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib
-
 Sphinx:
   image: "bigdft/sdk:minimal"
   stage: build
   script:
     - cd $CI_PROJECT_DIR
-    - pip install guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx sphinx-multibuild
+    - pip install guzzle-sphinx-theme sphinx_bootstrap_theme sphinxcontrib-programoutput nbsphinx sphinx-multibuild
     - sphinx-apidoc -fe -t ./PyBigDFT/source/templates -o ./PyBigDFT/source ./PyBigDFT *AiidaCalc* *setup.py
     - PYTHONPATH=$PWD/install/lib/python3.8/site-packages/ sphinx-build -a bigdft-doc build
   needs:
@@ -49,18 +43,98 @@ Sphinx:
       - "coverage"
   coverage: '/percentage.*?:(.*)/'
 
+.test_environment_variables: &test_environment_variables
+  - export OMPI_MCA_btl_vader_single_copy_mechanism=none
+  - export OMP_NUM_THREADS=2
+  - export run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe"
+# LD_LIBRARY_PATH is for libbabel.so
+  - export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib
+
+.check_library:
+  stage: check
+  before_script:
+    - *test_environment_variables
+    - source build/install/bin/bigdftvars.sh
+  script:
+    - cd tmp/${LIB_DIRECTORY}
+    - make check
+  artifacts:
+    when: always
+    paths:
+      - tmp/${LIB_DIRECTORY}/tests
+
+.check_directory:
+  stage: check
+  before_script:
+    - *test_environment_variables
+    - source build/install/bin/bigdftvars.sh
+    - cd ${BUILD_TEST_DIR}/${TEST_DIRECTORY}
+  artifacts:
+    when: always
+    paths:
+      - $BUILD_TEST_DIR/${TEST_DIRECTORY}
+
+futile:
+  extends: .check_library
+  variables:
+    LIB_DIRECTORY: futile
+
+atlab:
+  extends: .check_library
+  variables:
+    LIB_DIRECTORY: atlab
+
+psolver:
+  extends: .check_library
+  variables:
+    LIB_DIRECTORY: psolver
+
+bigdft-overDFT:
+  stage: check
+  before_script:
+    - *test_environment_variables
+  script:
+    - cd $BUILD_TEST_DIR/overDFT
+    - CHECK_MODE=short make check
+  needs:
+    - Basic
+  artifacts:
+    when: always
+    paths:
+      - $BUILD_TEST_DIR/overDFT
+
 bigdft-linear-minimal:
   stage: check
   before_script:
     - *test_environment_variables
   script:
-    - cd tmp/bigdft/tests/DFT/linear
+    - cd $BUILD_TEST_DIR/DFT/linear
     - CHECK_MODE=custom make check checkonly_that="base periodic surface"
+  needs:
+    - Basic
   artifacts:
     when: always
     paths:
-      - tmp/bigdft/tests/DFT/linear
-  retry: 1
+      - $BUILD_TEST_DIR/DFT/linear
+
+bigdft-linear-multipoles:
+  stage: check
+  before_script:
+    - python3 -m pip install scipy
+    - *test_environment_variables
+    - cd tmp
+    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc build biopython
+    - cd ../
+    - source tmp/install/bin/bigdftvars.sh # employs the PyBigDFT of the client
+  script:
+    - cd $BUILD_TEST_DIR/DFT/linear
+    - CHECK_MODE=custom make check checkonly_that="multipoles H2Omultipoles"
+  needs:
+    - Basic
+  artifacts:
+    when: always
+    paths:
+      - $BUILD_TEST_DIR/DFT/linear
 
 flake8:
   stage: lint
