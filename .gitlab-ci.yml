@@ -23,18 +23,17 @@ Basic:
   artifacts:
     expire_in: 2 hour
     paths:
-      - $CI_PROJECT_DIR/build
+      - ${CI_PROJECT_DIR}/build
 
 Sphinx:
   image: "bigdft/sdk:minimal"
   stage: build
   script:
-    - cd $CI_PROJECT_DIR
+    - export JHBUILD_RUN_AS_ROOT="please do it"
+    - python3 bundler/jhbuild.py --conditions=+devdoc -f rcfiles/jhbuildrc  build bigdft-client
     - pip install guzzle-sphinx-theme sphinx_bootstrap_theme sphinxcontrib-programoutput nbsphinx sphinx-multibuild
     - sphinx-apidoc -fe -t ./PyBigDFT/source/templates -o ./PyBigDFT/source ./PyBigDFT *AiidaCalc* *setup.py
     - PYTHONPATH=$PWD/install/lib/python3.8/site-packages/ sphinx-build -a bigdft-doc build
-  needs:
-    - Basic
   artifacts:
     paths:
       - "PyBigDFT"
@@ -72,7 +71,7 @@ Sphinx:
   artifacts:
     when: always
     paths:
-      - $BUILD_TEST_DIR/${TEST_DIRECTORY}
+      - ${BUILD_TEST_DIR}/${TEST_DIRECTORY}
 
 futile:
   extends: .check_library
@@ -94,28 +93,28 @@ bigdft-overDFT:
   before_script:
     - *test_environment_variables
   script:
-    - cd $BUILD_TEST_DIR/overDFT
+    - cd ${BUILD_TEST_DIR}/overDFT
     - CHECK_MODE=short make check
   needs:
     - Basic
   artifacts:
     when: always
     paths:
-      - $BUILD_TEST_DIR/overDFT
+      - ${BUILD_TEST_DIR}/overDFT
 
 bigdft-linear-minimal:
   stage: check
   before_script:
     - *test_environment_variables
   script:
-    - cd $BUILD_TEST_DIR/DFT/linear
+    - cd ${BUILD_TEST_DIR}/DFT/linear
     - CHECK_MODE=custom make check checkonly_that="base periodic surface"
   needs:
     - Basic
   artifacts:
     when: always
     paths:
-      - $BUILD_TEST_DIR/DFT/linear
+      - ${BUILD_TEST_DIR}/DFT/linear
 
 bigdft-linear-multipoles:
   stage: check
@@ -127,14 +126,14 @@ bigdft-linear-multipoles:
     - cd ../
     - source tmp/install/bin/bigdftvars.sh # employs the PyBigDFT of the client
   script:
-    - cd $BUILD_TEST_DIR/DFT/linear
+    - cd ${BUILD_TEST_DIR}/DFT/linear
     - CHECK_MODE=custom make check checkonly_that="multipoles H2Omultipoles"
   needs:
     - Basic
   artifacts:
     when: always
     paths:
-      - $BUILD_TEST_DIR/DFT/linear
+      - ${BUILD_TEST_DIR}/DFT/linear
 
 flake8:
   stage: lint
