@@ -32,13 +32,14 @@ Basic:
   - export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib
 
 Sphinx:
-  image: "bigdft/sdk:minimal"
+  image: "bigdft/sdk:latest"
   stage: build
   script:
-    - cd $CI_PROJECT_DIR
     - pip install guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx
-    - sphinx-apidoc -fe -t ./PyBigDFT/source/templates -o ./PyBigDFT/source ./PyBigDFT *AiidaCalc* *setup.py
-    - PYTHONPATH=$PWD/install/lib/python3.8/site-packages/ sphinx-build -a bigdft-doc build
+    - sphinx-apidoc -fe -t ${CI_PROJECT_DIR}/PyBigDFT/source/templates -o ${CI_PROJECT_DIR}/PyBigDFT/source ${CI_PROJECT_DIR}/PyBigDFT/ *AiidaCalc* *setup.py
+    - PYTHONPATH=$PWD/install/lib/python3.7/site-packages/ sphinx-build bigdft-doc build
+    - mkdir ${CI_PROJECT_DIR}/coverage/
+    - mv ${CI_PROJECT_DIR}/bigdft-doc/coverage.yaml ${CI_PROJECT_DIR}/coverage/
   needs:
     - Basic
   artifacts:
