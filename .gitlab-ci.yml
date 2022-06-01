@@ -36,6 +36,7 @@ Sphinx:
   stage: build
   script:
     - cd $CI_PROJECT_DIR
+    - pip install guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx
     - sphinx-apidoc -fe -t ./PyBigDFT/source/templates -o ./PyBigDFT/source ./PyBigDFT *AiidaCalc* *setup.py
     - PYTHONPATH=$PWD/install/lib/python3.8/site-packages/ sphinx-build -a bigdft-doc build
   needs:
