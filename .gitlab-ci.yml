@@ -68,11 +68,11 @@ Sphinx:
   before_script:
     - *test_environment_variables
     - source build/install/bin/bigdftvars.sh
-    - cd ${BUILD_TEST_DIR}/${TEST_DIRECTORY}
+    - cd build/bigdft/tests/${TEST_DIRECTORY}
   artifacts:
     when: always
     paths:
-      - ${BUILD_TEST_DIR}/${TEST_DIRECTORY}
+      - build/bigdft/tests/${TEST_DIRECTORY}
 
 futile:
   extends: .check_library
@@ -94,28 +94,28 @@ bigdft-overDFT:
   before_script:
     - *test_environment_variables
   script:
-    - cd ${BUILD_TEST_DIR}/overDFT
+    - cd build/bigdft/tests/overDFT
     - CHECK_MODE=short make check
   needs:
     - Basic
   artifacts:
     when: always
     paths:
-      - ${BUILD_TEST_DIR}/overDFT
+      - build/bigdft/tests/overDFT
 
 bigdft-linear-minimal:
   stage: check
   before_script:
     - *test_environment_variables
   script:
-    - cd ${BUILD_TEST_DIR}/DFT/linear
+    - cd build/bigdft/tests/DFT/linear
     - CHECK_MODE=custom make check checkonly_that="base periodic surface"
   needs:
     - Basic
   artifacts:
     when: always
     paths:
-      - ${BUILD_TEST_DIR}/DFT/linear
+      - build/bigdft/tests/DFT/linear
 
 bigdft-linear-multipoles:
   stage: check
@@ -127,14 +127,14 @@ bigdft-linear-multipoles:
     - cd ../
     - source tmp/install/bin/bigdftvars.sh # employs the PyBigDFT of the client
   script:
-    - cd ${BUILD_TEST_DIR}/DFT/linear
+    - cd build/bigdft/tests/DFT/linear
     - CHECK_MODE=custom make check checkonly_that="multipoles H2Omultipoles"
   needs:
     - Basic
   artifacts:
     when: always
     paths:
-      - ${BUILD_TEST_DIR}/DFT/linear
+      - build/bigdft/tests/DFT/linear
 
 flake8:
   stage: lint
