@@ -237,7 +237,8 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
            may have to be overwritten.
         pdbid (str): the id of the PDB database.
         select_chains (list): if provided indicate the chains to be selected.
-            Useful when pdbid is provided.
+            Useful when pdbid is provided. All the chains will be included
+            if omitted.
         remove_extremal_missing_residues (bool): if True only the internal
             missing residues are restored.
         custom_fixing_function (func): a function that has a `BigDFT.System`
@@ -283,7 +284,7 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
     if len(mutations) > 0:
         for muts in mutations:
             fixer.applyMutations(*muts)
-    if filename is None:
+    if filename is None and select_chains is not None:
         numChains = len(list(fixer.topology.chains()))
         fixer.removeChains([ch for ch in range(numChains)
                             if ch not in select_chains])
@@ -296,8 +297,10 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
     if add_missing_residues:
         fixer.addMissingAtoms()
     if pH is not None:
-        # fixer.addMissingHydrogens(pH)
-        protonation_states(fixer, pH, variants, **kwargs)
+        if len(variants) == 0:
+            fixer.addMissingHydrogens(pH)
+        else:
+            protonation_states(fixer, pH, variants, **kwargs)
     tmpfile = unique_filename(prefix='fixer_output_') + '.pdb'
     ofile = open(tmpfile, 'w')
     PDBFile.writeFile(fixer.topology, fixer.positions, ofile,
@@ -333,14 +336,18 @@ def _include_charmm_chains(filein, fileout):
 def protonation_states(fixer, pH, variants, **kwargs):
     import openmm.app as app
     modeller = app.Modeller(fixer.topology, fixer.positions)
-    # create variants array
-    tmpvar = []
-    for ich, ch in enumerate(fixer.topology.chains()):
-        for ires, res in enumerate(ch.residues()):
-            key = (ich, ires)
-            tmpvar.append(variants.get(key))
-    new_variants = modeller.addHydrogens(pH=pH, variants=tmpvar, **kwargs)
-    assert len(new_variants) == len(tmpvar), 'Error in determining protonation'
+    if len(variants) == 0:
+        new_variants = modeller.addHydrogens(pH=pH, **kwargs)
+    else:
+        # create variants array
+        tmpvar = []
+        for ich, ch in enumerate(fixer.topology.chains()):
+            for ires, res in enumerate(ch.residues()):
+                key = (ich, ires)
+                tmpvar.append(variants.get(key))
+        new_variants = modeller.addHydrogens(pH=pH, variants=tmpvar, **kwargs)
+        assert len(new_variants) == len(tmpvar),\
+            'Error in determining protonation'
     fixer.topology = modeller.topology
     fixer.positions = modeller.positions
     return new_variants

@@ -84,6 +84,19 @@ _nzion_default_psp = {"H":  1.0, "D":  1.0, "He": 2.0,
                       "P":  5.0, "S":  6.0, "Cl": 7.0, "Ar": 8.0,
                       "Cu": 11.0, "Zn": 12.0, "Br": 7.0, "Ca": 10.0}
 
+_ig_default_occupations = {'H': {'1s': 1.0},
+                           'He': {'1s': 2.0},
+                           'Li': {'2s': 1.0},
+                           'Be': {'2s': 2.0},
+                           'B': {'2s': 2.0, '2p': 1.0},
+                           'C': {'2s': 2.0, '2p': 2.0},
+                           'N': {'2s': 2.0, '2p': 3.0},
+                           'O': {'2s': 2.0, '2p': 4.0},
+                           'F': {'2s': 2.0, '2p': 5.0},
+                           'Ne': {'2s': 2.0, '2p': 6.0},
+                           'P': {'3s': 2.0, '3p': 3.0},
+                           'S': {'3s': 2.0, '3p': 4.0}}
+
 
 class Atom(MutableMapping):
     """
@@ -409,6 +422,38 @@ class Atom(MutableMapping):
         else:
             self.store[self.sym] = new_pos
         self.store["units"] = units
+
+    def get_ig_occupation(self, charge=None):
+        """Retrieve the dictionary of the input guess occupation.
+
+        This method provides the specification to be passed to the
+        `~func:BigDFT.InputActions.set_atomic_occupancy` method.
+
+        Args:
+            charge (float): value of the charge to be passed if the atom
+                has to be ionized. If absent the value of `q0` is taken
+                instead.
+
+        Returns:
+            dict: dictionary of the occupation for the atom.
+        """
+        from copy import deepcopy
+        orbitals = ['1s', '2s', '2p', '3s', '3p', '3d',
+                    '4s', '4p', '4d', '4f', '5s', '5p', '5d', '5f', '5g']
+        maxvals = {'s': 2.0, 'p': 6.0, 'd': 10.0, 'f': 14.0, 'g': 18.0}
+        # Build the dict
+        occ = deepcopy(_ig_default_occupations[self.sym])
+        chg = charge if charge is not None else self.q0
+
+        for ionize in reversed(orbitals):
+            if abs(chg) < 1.e-2:
+                break
+            if ionize in occ:
+                sh = occ[ionize]
+                newch = max(min(sh + chg, maxvals[ionize[1]]), 0)
+                chg = newch - sh
+                occ[ionize] = newch
+        return occ
 
     def __getitem__(self, key):
         return self.store[self.__keytransform__(key)]

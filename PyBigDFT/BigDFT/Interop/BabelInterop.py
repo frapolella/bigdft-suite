@@ -334,9 +334,9 @@ def atomic_partial_charges(system=None, pdbfile=None, forcefield='mmff94'):
     Returns:
         Systems.System: system with the partial charges provided.
     """
-    from os import system, remove
+    from os import system as ss, remove
     from futile.Utils import unique_filename
-    from BigDFT.IO import write_pdb, read_mol2
+    from BigDFT.IO import write_pdb, read_mol2, read_pdb
     oname = unique_filename(prefix='sys_') + '.mol2'
     if pdbfile is not None:
         fn = pdbfile
@@ -344,16 +344,27 @@ def atomic_partial_charges(system=None, pdbfile=None, forcefield='mmff94'):
     elif system is not None:
         oname1 = unique_filename(prefix='sys_') + '.pdb'
         with open(oname1, "w") as ofile:
-            write_pdb(system, ofile)
+            write_pdb(system=system, ofile=ofile)
         fn = oname1
-    system("obabel -ipdb  " + fn +
-           " --partialcharge " + forcefield + " -omol2 > " + oname)
+    ss("obabel -ipdb  " + fn +
+       " --partialcharge " + forcefield + " -omol2 > " + oname)
+    with open(fn) as ifile:
+        sys = read_pdb(ifile, include_chain=True)
     if oname1 is not None:
         remove(oname1)
     with open(oname) as ifile:
         molsys = read_mol2(ifile)
     remove(oname)
     # the newly read mol2 system has the atom charges stored in q0.
+    q0atoms = [at for at in molsys.get_atoms()]
+    lookup = sys.compute_matching(q0atoms)
+    for frag in sys:
+        for iat, at in enumerate(sys[frag]):
+            idx = lookup[frag][iat]
+            charge = [q0atoms[idx].q0]
+            at.store['q0'] = charge
+    return sys
+
 
 def _example():
     """Example of using OpenBabel interoperability"""
