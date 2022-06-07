@@ -837,7 +837,7 @@ def set_orbital_occupancy(inp, avg={}, up={}, down={}, kpoint=1):
     if len(avg) > 0:
         spin_dict = orb_dict(avg)
     occupation_dict = {'K point '+str(kpoint): spin_dict}
-    __set__(inp, 'occupation', str(occupation_dict))
+    __set__(inp, 'occupation', occupation_dict)
 
 
 def set_atomic_occupancy(inp, element=None, iat=None, occupancy={}):
@@ -853,7 +853,7 @@ def set_atomic_occupancy(inp, element=None, iat=None, occupancy={}):
            Should follow the guidelines of atomic occupancy.
     """
     key = element if element is not None else 'Atom ' + str(iat)
-    __set__(inp, 'ig_occupation', key, str(occupancy))
+    __set__(inp, 'ig_occupation', key, occupancy)
 
 
 def calculate_pdos(inp):
