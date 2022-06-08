@@ -1949,9 +1949,9 @@ FF_LENOSKY-lbfgs:
   - disablesym
 
 FF_LJ-bfgs:
-  etot: 9.3e-5
-  Energy (Hartree): 1.57e-5
-  Force Norm (Hartree/Bohr): 1.2e-6
+  etot: 1.5e-4
+  Energy (Hartree): 1.1e-4
+  Force Norm (Hartree/Bohr): 6.e-3
   Keys to ignore:
   - WARNINGS
   - disablesym
@@ -1980,40 +1980,40 @@ FF_LENOSKY-diis:
   - WARNINGS
 
 FF_LJ-diis:
-  Force Norm (Hartree/Bohr): 2.e-11
+  Force Norm (Hartree/Bohr): 2.8e-11
   Keys to ignore:
   - WARNINGS
   - disablesym
 
 
 FF_LJ-fire:
-  Force Norm (Hartree/Bohr): 3.e-11
+  Force Norm (Hartree/Bohr): 3.5e-11
   epred: 1.7e-11
   Keys to ignore:
   - WARNINGS
   - disablesym
 
 FF_LJ-sdcg:
-  Force Norm (Hartree/Bohr): 4.e-9
+  Force Norm (Hartree/Bohr): 7.7e-9
   maxval: 1.1e-9
   Keys to ignore:
   - WARNINGS
   - disablesym
 
 FF_LJ-lbfgs:
-  Force Norm (Hartree/Bohr): 4.65e-7
-  Energy (Hartree): 1.18e-8
+  Force Norm (Hartree/Bohr): 9.4e-7
+  Energy (Hartree): 3.5e-8
   Forces: 1.01e-5
   Energy: 2.31e-8
   fnrm2: 1.01e-5
   maxval: 1.01e-5
-  etot: 1.7e-8
+  etot: 2.5e-8
   Keys to ignore:
   - WARNINGS
   - disablesym
 
 FF_LJ-sqnm:
-  Force Norm (Hartree/Bohr): 1.7e-7
+  Force Norm (Hartree/Bohr): 5.e-7
   Energy (Hartree): 9.e-8
   Geometry: 1.01e-8
   fnrm2: 1.1e-6
@@ -2024,8 +2024,8 @@ FF_LJ-sqnm:
 
 
 FF_LJ-vssd:
-  Force Norm (Hartree/Bohr): 1.6e-7
-  Energy (Hartree): 2.7e-9
+  Force Norm (Hartree/Bohr): 2.6e-7
+  Energy (Hartree): 4.4e-9
   etot: 2.2e-4
   maxval: 3.e-4
   last beta: 3.5e-2
