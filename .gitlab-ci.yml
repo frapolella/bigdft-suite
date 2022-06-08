@@ -77,6 +77,7 @@ OpenCL:
 
 .check_library:
   stage: check
+  needs: [OpenCL]
   before_script:
     - *test_environment_variables
     - source tmp/install/bin/bigdftvars.sh
@@ -90,6 +91,7 @@ OpenCL:
 
 .check_directory:
   stage: check
+  needs: [OpenCL]
   before_script:
     - *test_environment_variables
     - source tmp/install/bin/bigdftvars.sh
