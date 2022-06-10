@@ -2178,10 +2178,10 @@ class BioSystem(System):
         # unambiguous aminoacids:
         aa = {'ALA': 0, 'ASN': 0, 'GLN': 0, 'GLY': 0, 'ILE': 0, 'LEU': 0,
               'MET': 0, 'PHE': 0, 'PRO': 0, 'SER': 0, 'THR': 0, 'TRP': 0,
-              'VAL': 0}
+              'VAL': 0, 'CYS': 0}
         # titrable aa
         at = {'HIS': {18: 1, 17: 0}, 'GLU': {15: -1, 16: 0},
-              'CYS': {11: 0, 10: -1}, 'ASP': {12: -1, 13: 0},
+              'ASP': {12: -1, 13: 0},
               'TYR': {21: 0, 22: 1}, 'LYS': {22: 1, 21: 0},
               'ARG': {24: 1, 23: 0}}
 

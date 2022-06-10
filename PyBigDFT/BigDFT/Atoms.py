@@ -451,7 +451,7 @@ class Atom(MutableMapping):
             if ionize in occ:
                 sh = occ[ionize]
                 newch = max(min(sh + chg, maxvals[ionize[1]]), 0)
-                chg = newch - sh
+                chg -= newch - sh
                 occ[ionize] = newch
         return occ
 

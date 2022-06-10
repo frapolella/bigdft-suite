@@ -350,11 +350,11 @@ def atomic_partial_charges(system=None, pdbfile=None, forcefield='mmff94'):
        " --partialcharge " + forcefield + " -omol2 > " + oname)
     with open(fn) as ifile:
         sys = read_pdb(ifile, include_chain=True)
-    if oname1 is not None:
-        remove(oname1)
     with open(oname) as ifile:
         molsys = read_mol2(ifile)
     remove(oname)
+    if oname1 is not None:
+        remove(oname1)
     # the newly read mol2 system has the atom charges stored in q0.
     q0atoms = [at for at in molsys.get_atoms()]
     lookup = sys.compute_matching(q0atoms)

@@ -21,6 +21,13 @@ modules:
    - python3/3.8.10
 """
 
+sources = """
+sourcedir: $HOME/1.9.0
+package: bigdft
+action: build
+"""
+
+
 gnu_cpu = """
 prefix: $CCCWORKDIR/binaries/gnu8-python3/install
 modules:
@@ -85,6 +92,25 @@ class CCRTScriptPrologue(CallableAttrDict):
         return prologue
 
 
+def base_environment(spec):
+    text = '\n'.join(['export PREFIX='+str(spec.prefix), 'module purge'] +
+                     ['module load '+str(mod) for mod in spec.modules])
+    return text
+
+
+def machine_epilogue(spec, extra=''):
+    text = base_environment(spec)
+    text += """
+source $PREFIX/bin/bigdftvars.sh
+export OMPI_MCA_orte_base_help_aggregate=0
+export OMPI_MCA_coll="^ghc,tuned"
+export MKL_DEBUG_CPU_TYPE=5
+export BIGDFT_MPIRUN='ccc_mprun'
+export FUTILE_PROFILING_DEPTH=0
+"""
+    return '\n'.join((text, 'export OMP_NUM_THREADS='+str(spec.omp), extra))
+
+
 class IreneScript(CallableAttrDict):
     def __str__(self):
         prologue = CCRTScriptPrologue(self)
@@ -106,24 +132,36 @@ export FUTILE_PROFILING_DEPTH=0
 class IreneScriptNew(CallableAttrDict):
     def __str__(self):
         prologue = CCRTScriptPrologue(self)
-        text = '\n'.join(['export PREFIX='+str(self.prefix), 'module purge'] +
-                         ['module load '+str(mod) for mod in self.modules] +
-                         ['export OMP_NUM_THREADS='+str(self.omp)])
-        text += """
-source $PREFIX/bin/bigdftvars.sh
-export OMPI_MCA_orte_base_help_aggregate=0
-export OMPI_MCA_coll="^ghc,tuned"
-export MKL_DEBUG_CPU_TYPE=5
-export BIGDFT_MPIRUN='ccc_mprun'
-export FUTILE_PROFILING_DEPTH=0
-"""
-        return '\n'.join([prologue(), text])
+        epilogue = machine_epilogue(self)
+        return '\n'.join([prologue(), epilogue])
+
+
+class CompileCodeScript(CallableAttrDict):
+    def __str__(self):
+        from os.path import join
+        environment = base_environment(self)
+        python = self.get('python', 'python3')
+        if self.get('use_installer', False):
+            builder = join(self.sourcedir, 'Installer.py -y')
+        else:
+            builder = join(self.sourcedir, 'bundler', 'jhbuild.py')
+        rcfile = '-f '+self.rcfile if 'rcfile' in self else ''
+        commands = '\n'.join(
+            ['cd $PREFIX/../',
+             ' '.join([python, builder, rcfile, self.action, self.package,
+                      '1>stdout', '2>stderr']), 'cd -'
+             ]
+            )
+        return '\n'.join([environment, commands])
 
 
 submission_script = IreneScript(yaml.load(irene_spec, Loader=yaml.Loader))
 
 submission_script_new = IreneScriptNew(yaml.load(topaze_spec,
                                                  Loader=yaml.Loader))
+
+compilation_commands = CompileCodeScript(yaml.load(sources + gnu_cpu,
+                                                   Loader=yaml.Loader))
 
 url = URL(host='irene')
 
