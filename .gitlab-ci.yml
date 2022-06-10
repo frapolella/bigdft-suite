@@ -15,7 +15,7 @@ Basic:
   stage: build
   script:
     - export DEBIAN_FRONTEND=noninteractive
-    - apt update && apt -y install autoconf autotools-dev automake git build-essential libblas-dev liblapack-dev curl wget gfortran libyaml-dev python3-numpy python3-yaml libopenmpi-dev python3-setuptools python3-pytest python3-pip cython3 pkg-config nvidia-cuda-toolkit ocl-icd-opencl-dev debhelper fakeroot cmake rsync
+    - apt update && apt -y install autoconf autotools-dev automake git python3-minimal python3-setuptools gcc make pkg-config gfortran libopenmpi-dev libblas-dev liblapack-dev curl cmake g++ python3-pip cython3 debhelper libyaml-dev
     - export JHBUILD_RUN_AS_ROOT="please do it"
     - python3 ./Installer.py -y autogen
     - mkdir tmp
@@ -31,9 +31,9 @@ Basic:
     - cp bigdft-suite.tar.gz bigdft-suite_${VERSION}.orig.tar.gz
     - mv bigdft-suite/ bigdft-suite-${VERSION}/
     - cd bigdft-suite-${VERSION}/
-    - dpkg-buildpackage -rfakeroot
+    - dpkg-buildpackage
   artifacts:
-    expire_in: 2 hour
+    expire_in: 1 hour
     paths:
       - tmp/bigdft-suite.tar.gz
       - tmp/bigdft-suite_*
@@ -55,7 +55,7 @@ OpenCL:
     - cd tmp/
     - ../Installer.py -y -f ../rcfiles/ubuntu_OCL.rc build spred
   artifacts:
-    expire_in: 2 hour
+    expire_in: 1 hour
     paths:
       - futile
       - tmp/futile
