@@ -241,6 +241,7 @@ Sphinx:
 
 flake8:
   stage: lint
+  needs: []
   script:
     - flake8 PyBigDFT/BigDFT/*.py --ignore=W291,W504,E121,E123,E126,E226,E24,E704
   allow_failure: true
