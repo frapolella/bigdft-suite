@@ -122,42 +122,22 @@ bigdft-cubic:
     TEST_DIRECTORY: DFT/cubic
   script:
     - CHECK_MODE=short make check
-  # stage: check
-  # before_script:
-  #   - *test_environment_variables
-  # script:
-  #   - cd tmp/bigdft/tests/DFT/cubic
-  #   - CHECK_MODE=short make check
-  # artifacts:
-  #   when: always
-  #   paths:
-  #     - tmp/bigdft/tests/DFT/cubic
   retry: 1
 
 bigdft-overDFT:
-  stage: check
-  before_script:
-    - *test_environment_variables
+  extends: .check_directory
+  variables:
+    TEST_DIRECTORY: overDFT
   script:
-    - cd tmp/bigdft/tests/overDFT
     - CHECK_MODE=short make check
-  artifacts:
-    when: always
-    paths:
-      - tmp/bigdft/tests/overDFT
   retry: 1
 
 bigdft-linear-minimal:
-  stage: check
-  before_script:
-    - *test_environment_variables
+  extends: .check_directory
+  variables:
+    TEST_DIRECTORY: DFT/linear
   script:
-    - cd tmp/bigdft/tests/DFT/linear
     - CHECK_MODE=custom make check checkonly_that="base periodic surface"
-  artifacts:
-    when: always
-    paths:
-      - tmp/bigdft/tests/DFT/linear
   retry: 1
 
 bigdft-linear-multipoles:
@@ -180,6 +160,7 @@ bigdft-linear-multipoles:
 
 ntpoly-check:
   stage: check
+  needs: [OpenCL]
   script:
     - cd tmp/bigdft/tests/DFT/linear
 # LD_LIBRARY_PATH is for libbabel.so
@@ -190,20 +171,16 @@ ntpoly-check:
       - tmp/bigdft/tests/DFT/linear
 
 bigdft-linear-extended:
-  stage: check
-  before_script:
-    - *test_environment_variables
+  extends: .check_directory
+  variables:
+    TEST_DIRECTORY: DFT/linear
   script:
-    - cd tmp/bigdft/tests/DFT/linear
     - CHECK_MODE=custom make check checkonly_that="directmin cdft rotatesmall verysparse"
-  artifacts:
-    when: always
-    paths:
-      - tmp/bigdft/tests/DFT/linear
   retry: 1
 
 pybigdft-examples:
   stage: check
+  needs: [OpenCL]
   before_script:
     - *test_environment_variables
     - source tmp/install/bin/bigdftvars.sh
