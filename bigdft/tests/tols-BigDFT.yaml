@@ -2339,8 +2339,8 @@ multipoles_periodic:
   relative difference: 7.4e-10
   trace(KH): 1.5e-10
   global monopole: 1.101e-11
-  Tr(<phi|H|phi>): 1.101e-10
-  Tr(S^-1<phi|SH|phi>): 1.101e-10
+  Tr(<phi|H|phi>): 1.201e-10
+  Tr(S^-1<phi|SH|phi>): 1.201e-10
   Keys to ignore:
     - Determine Fermi level and occupation numbers
 
