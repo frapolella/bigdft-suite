@@ -142,6 +142,7 @@ bigdft-linear-minimal:
 
 bigdft-linear-multipoles:
   stage: check
+  needs: [OpenCL]
   before_script:
     - python3 -m pip install scipy
     - *test_environment_variables
