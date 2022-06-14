@@ -80,7 +80,7 @@
   </autotools>
 
   <cmake id="ntpoly" use-ninja="no">
-    <branch repo="ntpoly" module="ntpoly-v2.5.tar.gz" version="2.5" checkoutdir="ntpoly"/>
+    <branch repo="ntpoly" module="ntpoly-v2.5.1.tar.gz" version="2.5.1" checkoutdir="ntpoly"/>
     <cmakeargs value="-DFORTRAN_ONLY=Yes"/>
   </cmake>
 

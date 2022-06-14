@@ -147,7 +147,7 @@ class RemoteRunner(Runner, RemoteScript):
 
     def __init__(self, function=None, submitter='bash', name=None,
                  url=None, skip=False, asynchronous=True, remote_dir='.',
-                 rsync='', local_dir='/tmp',
+                 rsync='', local_dir='.',
                  script="#!/bin/bash\n", python='python', arguments=None,
                  protocol='JSON', extra_encoder_functions=None,
                  required_files=None, output_files=None, **kwargs):

@@ -2183,17 +2183,21 @@ class BioSystem(System):
 
         chg = 0
         unknown = []
+        stats = {}
         # scan all the residues
         for frag in self:
             ch, res, i = construct_frag_tuple(frag)
             nat = len(self[frag])
             if res in aa:
-                chg += aa[res]  # zero essentially
+                tchg = aa[res]  # zero essentially
             elif res in at and nat in at[res]:
-                chg += at[res][nat]
+                tchg = at[res][nat]
             else:
                 unknown.append(frag)
-        return chg, unknown
+                tchg = 0
+            chg += tchg
+            stats.setdefault(res, []).append(tchg)
+        return chg, unknown, stats
 
     def override_fragment_association(self, fragment_names, new_names=None):
         """

@@ -535,6 +535,12 @@
        text_with_densities: In addition output wavefunction densities in interpolating scaling functions (cube file)
        text_with_cube: In addition output wavefunctions in interpolating scaling functions (cube file)
        etsf: ETSF file format
+  apply_coeffs:
+    COMMENT: apply the coefficients to the SFs when writing orbitals in LS-BigDFT
+    default: yes
+    DESCRIPTION: |
+      Whether or not to apply the coefficients to the support functions when writing orbitals in a linear scaling calculation.
+      If yes, will output wavefunctions as normal, if no, will instead output support functions in the global localisation region.
   outputpsiid:
     COMMENT: basename of the output wavefunctions files written in the data directory
     default: wavefunction
@@ -1680,36 +1686,36 @@
          1:  Fragments only
          2:  Full system only
      kernel_restart_mode:
-       COMMENT: Method for restarting kernel; 0 kernel, 1 coefficients, 2 random, 3 diagonal, 4 support function weights, 5 full kernel, 6 full coeffs
+       COMMENT: Method for restarting kernel; 0 kernel, 1 coefficients, 2 random, 3 diagonal, 4 full kernel, 5 full coeffs
        DESCRIPTION: |
          Indicates how the kernel should be generated for a restart calculation:
           *  0 => Density kernel
           *  1 => Coefficients
           *  2 => Random
           *  3 => Diagonal kernel, i.e. support functions scaled by number of electrons (per fragment)
-          *  4 => Support functions weights
-          *  5 => Atomic orbitals, i.e. first perform diagonalization and retain coefficients/kernel
-          *  6 => Density kernel of full system (for the case where both fragment and full kernel is available)
-          *  7 => Coefficients of full system (for the case where both fragment and full kernel is available)
+          *  4 => Atomic orbitals, i.e. first perform diagonalization and retain coefficients/kernel
+          *  5 => Density kernel of full system (for the case where both fragment and full kernel is available)
+          *  6 => Coefficients of full system (for the case where both fragment and full kernel is available)
+          *  7 => Diagonal kernel with smearing
        default: 0
        EXCLUSIVE:
          0:  Density kernel
          1:  Coefficients
          2:  Random
          3:  Diagonal kernel
-         4:  Support function weights
-         5:  Atomic orbitals
-         6:  Full kernel
-         7:  FUll coefficients
+         4:  Atomic orbitals
+         5:  Full kernel
+         6:  Full coefficients
+         7:  Diagonal kernel with smearing
        #Here follow some shortcuts
        kernel: 0
        coeff: 1
        random: 2
        diag: 3
-       weight: 4
-       ao: 5
-       full_kernel: 6
-       full_coeff: 7
+       ao: 4
+       full_kernel: 5
+       full_coeff: 6
+       smearing: 7
      kernel_restart_noise:
        COMMENT: Add random noise to kernel or coefficients when restarting
        DESCRIPTION: |
@@ -1728,47 +1734,6 @@
          Distance (in bohr) beyond which neighbouring atoms are not included in frag_env.xyz
        RANGE: [0,100]
        default: 12.0d0
-     cdft_lag_mult_init:
-       COMMENT: CDFT initial value for Lagrange multiplier
-       DESCRIPTION: |
-         The sign is no longer set automatically based on the charge to be constrained
-       default: 0.05d0
-       RANGE: [-100.0,100.0]
-     cdft_conv_crit:
-       COMMENT: CDFT convergence threshold for the constrained charge
-       DESCRIPTION: |
-         possible value: 1 positive real number
-       default: 1.e-2
-       RANGE: [1.e-20,1000.0]
-     cdft_nit:
-       COMMENT: Number of iterations for CDFT loop over V_c
-       default: 100
-       RANGE: [1,1000]
-     cdft_orbital:
-       COMMENT: Which orbital to add/remove charge from in CDFT
-       DESCRIPTION: |
-         Indicates whether the constraint is spatial or orbital based
-          0 => spatial
-          -1, -2 => HOMO, HOMO-1...
-          1, 2... => LUMO, LUMO+1...
-       default: [0,0]
-       RANGE: [-1000,1000]
-     cdft_spin:
-       COMMENT: Which orbital to add/remove charge from in CDFT
-       DESCRIPTION: |
-         Indicates whether each constraint is spin up or down
-       default: [1,1]
-       RANGE: [1,2]
-     cdft_type:
-       COMMENT: Which type of excitation to do
-       DESCRIPTION: |
-         Indicates whether singlet/triplet, diag/off-diag
-         1 -> singlet, diag
-         2 -> triplet, diag
-         3 -> singlet, off-diag
-         4 -> triplet, off-diag
-       default: 1
-       RANGE: [1,4]
      cdft_add_w_guess:
        COMMENT: Add cdft_add_w_guess * W to kernel for CDFT initial guess
        DESCRIPTION: |
@@ -1936,7 +1901,7 @@
        default: 5
      fix_basis:
        COMMENT: Fix the support functions if the density change is below this threshold
-       RANGE: [1.e-14,1.e-6]
+       RANGE: [0.0,1.e-6]
        default: 1.e-10
      correction_orthoconstraint:
        COMMENT: Correction for the slight non-orthonormality in the orthoconstraint
@@ -1962,7 +1927,7 @@
          via direct minimization for each iteration of the density kernel loop.
          The first entry is used for the low accuracy part, the second one for the high accuracy part.
          When the hybrid mode is used, only the first entry is taken into account.
-       RANGE: [0,100]
+       RANGE: [0,1000]
        default: [1,1]
      nit:
        COMMENT: Number of iterations in the (self-consistent) optimization of the density kernel

@@ -106,7 +106,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   type(DFT_wavefunction) :: tmb_old
   !!type(DFT_wavefunction) :: tmb
   type(system_fragment), dimension(:), pointer :: ref_frags
-  type(cdft_data) :: cdft
   real(dp), dimension(6) :: ewaldstr,xcstr
   real(gp), dimension(:,:), allocatable :: thetaphi,band_structure_eval,rxyz_tmp
   real(gp), dimension(:,:), pointer :: fdisp,fion,fpulay
@@ -180,7 +179,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
        real(gp), dimension(3, atoms%astruct%nat), intent(in) :: rxyz_old
        type(local_zone_descriptors),intent(in):: lzd_old
        type(system_fragment), dimension(:), pointer :: ref_frags
-       type(cdft_data), intent(out) :: cdft
+       type(cdft_data), intent(inout) :: cdft
        real(kind=8),dimension(3,atoms%astruct%nat),intent(in),optional :: locregcenters
      END SUBROUTINE input_wf
   end interface
@@ -719,14 +718,14 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      tmb%damping_factor_confinement = 1.d0 !will be modified in case of a restart
      call input_wf(iproc,nproc,in,GPU,atoms,rxyz,denspot,denspot0,nlpsp,KSwfn,tmb,energs,&
           inputpsi,input_wf_format,in%lin%output_mat_format,norbv,lzd_old,psi_old,&
-          rxyz_old,tmb_old,ref_frags,cdft,locregcenters)
+          rxyz_old,tmb_old,ref_frags,in%cdft,locregcenters)
       call f_free_ptr(locregcenters)
 
   else
 
       call input_wf(iproc,nproc,in,GPU,atoms,rxyz,denspot,denspot0,nlpsp,KSwfn,tmb,energs,&
            inputpsi,input_wf_format,in%lin%output_mat_format,norbv,lzd_old,psi_old,&
-           rxyz_old,tmb_old,ref_frags,cdft)
+           rxyz_old,tmb_old,ref_frags,in%cdft)
   end if
 
   nvirt=min(in%nvirt,norbv)
@@ -768,7 +767,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      fpulay = f_malloc_ptr((/ 3, atoms%astruct%nat /),id='fpulay')
 
      call linearScaling(iproc,nproc,KSwfn,tmb,atoms,in,&
-          rxyz,denspot,denspot0,nlpsp,GPU,energs,energy,fpulay,infocode,ref_frags,cdft,&
+          rxyz,denspot,denspot0,nlpsp,GPU,energs,energy,fpulay,infocode,ref_frags,in%cdft,&
           fdisp,fion)
 
      ! Clean denspot parts only needed in the SCF loop -- NEW

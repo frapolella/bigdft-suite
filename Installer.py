@@ -137,7 +137,7 @@ class BigDFTInstaller():
         quiet (bool): If ``True``, no messages.
         yes (bool): If ``True``, ask a question.
     """
-    m4_re = ['^AX_', 'CHECK_PYTHON',
+    m4_re = ['^AX_', 'CHECK_PYTHON[^_]',
              'PKG_CHECK_MODULES']  # regular expressions to identify proprietary macros
 
     def __init__(self, action, package, rcfile, conditions, verbose, quiet, yes):
@@ -399,8 +399,8 @@ class BigDFTInstaller():
         if os.path.isfile(tgt):
             for regexp in self.m4_re:
                 for m4 in get_macros(tgt, regexp):
-                    if len(m4) > 0:
-                        m4t = m4.split('(')[0]
+                    if len(m4) > 0 and not m4.strip().startswith('AC_DEFUN'):
+                        m4t = m4.split('(')[0].strip()
                         if m4t not in previous_macros:
                             macros.add(m4t)
             required = self.get_ac_argument(tgt, 'AC_REQUIRE')

@@ -16,7 +16,7 @@ class OrbitalComponents():
         for orbitals in self.fragmented_components.values():
             for coefficients in orbitals.values():
                 total_sum += coefficients
-        assert total_sum == 1.0, 'Malformed constraint, check values'
+        # assert total_sum == 1.0, 'Malformed constraint, check values'
 
     def to_dict(self, orbital_conversion_function=None):
         self.sanity_check()

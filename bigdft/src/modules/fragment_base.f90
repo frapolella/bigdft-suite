@@ -17,7 +17,7 @@ module fragment_base
      integer :: nfrag_ref                                 !< Number of different reference fragments
      integer :: nfrag                                     !< Number of fragments in the system
      integer, dimension(:), pointer :: frag_index         !< Array matching system fragments to reference fragments
-     real(kind=8), dimension(:), pointer :: charge        !< Array giving the charge on each fragment for constrained DFT calculations
+     !real(kind=8), dimension(:), pointer :: charge        !< Array giving the charge on each fragment for constrained DFT calculations
      !integer, dimension(:,:), pointer :: frag_info       !< Array giving number of atoms in fragment and environment for reference fragments
      character(len=100), dimension(:), pointer :: label   !< Array of fragment names
      character(len=100), dimension(:), pointer :: dirname !< Array of fragment directories, blank if not a fragment calculation
@@ -39,7 +39,7 @@ contains
     input_frag%nfrag=-1
     !default scalar variables
     nullify(input_frag%frag_index)
-    nullify(input_frag%charge)
+    !nullify(input_frag%charge)
     !nullify(input_frag%frag_info)
     nullify(input_frag%label)
     nullify(input_frag%dirname)
@@ -72,9 +72,9 @@ contains
     do while(associated(dict_tmp))
        select case(trim(dict_key(dict_tmp)))
        case(TRANSFER_INTEGRALS)
-          !frag%calc_transfer_integrals=dict_tmp
-       case(CONSTRAINED_DFT)
-          ncharged=dict_size(dict_tmp)
+       !   frag%calc_transfer_integrals=dict_tmp
+       !case(CONSTRAINED_DFT)
+       !   ncharged=dict_size(dict_tmp)
           !constrained_dft=ncharged > 0
        case default
           frag%nfrag_ref=frag%nfrag_ref+1
@@ -91,28 +91,28 @@ contains
        return
     end if
     call allocateInputFragArrays(frag)
-    frag%charge=0.d0 !f_memset to be used
+    !frag%charge=0.d0 !f_memset to be used
 
     dict_tmp=>dict_iter(dict)
     frag_num=0
     do while(associated(dict_tmp))
        select case(trim(dict_key(dict_tmp)))
        case(TRANSFER_INTEGRALS)
-       case(CONSTRAINED_DFT)
-          tmp2=>dict_iter(dict_tmp)
-          !iterate over the charge TODO
-          do while(associated(tmp2))
-             frg_key=dict_key(tmp2)
-             if (index(frg_key,FRAGMENT_NO) == 0 .or. &
-                  .not. is_atoi(frg_key(len(FRAGMENT_NO)+1:))) then
-                call f_err_throw('Invalid key in '//CONSTRAINED_DFT//&
-                     ' section, key= '//trim(frg_key),&
-                     err_name='BIGDFT_INPUT_VARIABLES_ERROR')
-             end if
-             read(frg_key(len(FRAGMENT_NO)+1:),*)ifrag
-             frag%charge(ifrag)=tmp2
-             tmp2=>dict_next(tmp2)
-          end do
+       !case(CONSTRAINED_DFT)
+       !   tmp2=>dict_iter(dict_tmp)
+       !   !iterate over the charge TODO
+       !   do while(associated(tmp2))
+       !      frg_key=dict_key(tmp2)
+       !      if (index(frg_key,FRAGMENT_NO) == 0 .or. &
+       !           .not. is_atoi(frg_key(len(FRAGMENT_NO)+1:))) then
+       !         call f_err_throw('Invalid key in '//CONSTRAINED_DFT//&
+       !              ' section, key= '//trim(frg_key),&
+       !              err_name='BIGDFT_INPUT_VARIABLES_ERROR')
+       !      end if
+       !      read(frg_key(len(FRAGMENT_NO)+1:),*)ifrag
+       !      frag%charge(ifrag)=tmp2
+       !      tmp2=>dict_next(tmp2)
+       !   end do
        case default
           frag_num=frag_num+1
           frag%label(frag_num)=repeat(' ',len(frag%label(frag_num)))
@@ -200,7 +200,7 @@ contains
 
     ! Allocate filling with 0 to check if frag_index are correctly initialized!
     input_frag%frag_index = f_malloc0_ptr(input_frag%nfrag,id='input_frag%frag_index')
-    input_frag%charge = f_malloc_ptr(input_frag%nfrag,id='input_frag%charge')
+    !input_frag%charge = f_malloc_ptr(input_frag%nfrag,id='input_frag%charge')
 
     input_frag%label=f_malloc_str_ptr(len(input_frag%label),&
          input_frag%nfrag_ref,id='input_frag%label')
@@ -225,7 +225,7 @@ contains
     character(len=*),parameter :: subname='deallocateInputFragArrays'
 
     call f_free_ptr(input_frag%frag_index)
-    call f_free_ptr(input_frag%charge)
+    !call f_free_ptr(input_frag%charge)
 
     call f_free_str_ptr(len(input_frag%label),input_frag%label)
     call f_free_str_ptr(len(input_frag%dirname),input_frag%dirname)
@@ -248,7 +248,7 @@ contains
     frag%label(1)=repeat(' ',len(frag%label))
     frag%dirname(1)=repeat(' ',len(frag%dirname))
     frag%frag_index(1)=1
-    frag%charge(1)=0.0d0
+    !frag%charge(1)=0.0d0
 
   end subroutine default_fragmentInputParameters
 
@@ -271,11 +271,11 @@ contains
        call dict_set(dict_frag//trim(frag%label(ifrag)),frag_list)
     end do
     !then set the constrained DFT elements in case there is a charge
-    do ifrag=1,frag%nfrag
-       if (frag%charge(ifrag) /= 0.d0) &
-            call dict_set(dict_frag//CONSTRAINED_DFT//(FRAGMENT_NO//&
-            trim(adjustl(yaml_toa(ifrag)))),frag%charge(ifrag),fmt='(f7.2)')
-    end do
+    !do ifrag=1,frag%nfrag
+    !   if (frag%charge(ifrag) /= 0.d0) &
+    !        call dict_set(dict_frag//CONSTRAINED_DFT//(FRAGMENT_NO//&
+    !        trim(adjustl(yaml_toa(ifrag)))),frag%charge(ifrag),fmt='(f7.2)')
+    !end do
 
   contains
 

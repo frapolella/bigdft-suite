@@ -622,11 +622,18 @@ module get_basis
               !call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
               !call transform_sparse_matrix(tmb%linmat%denskern, tmb%linmat%denskern_large, 'large_to_small')
           end if
-  
           ! use hpsi_tmp as temporary array for hpsi_noprecond, even if it is allocated with a larger size
           !write(*,*) 'calling calc_energy_and.., correction_co_contra',correction_co_contra
           !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
-          call calculate_energy_and_gradient_linear(iproc, nproc, it, ldiis, fnrmOldArr, &
+    !!subroutine calculate_energy_and_gradient_linear(iproc, nproc, it, nit_basis, &
+    !!           ldiis, fnrmOldArr, fnrm_old, alpha, trH, trHold, fnrm, alpha_mean, alpha_max, &
+    !!           energy_increased, tmb, lhphiold, overlap_calculated, inverse_allocated, &
+    !!           energs, hpsit_c, hpsit_f, nit_precond, target_function, correction_orthoconstraint, &
+    !!           hpsi_small, experimental_mode, calculate_inverse, correction_co_contra, recovered_old_kernel, &
+    !!           hpsi_noprecond, norder_taylor, max_inversion_error, precond_convol_workarrays, precond_workarrays,&
+    !!           wt_hphi, wt_philarge, &
+    !!           cdft, input_frag, ref_frags)
+          call calculate_energy_and_gradient_linear(iproc, nproc, it, nit_basis, ldiis, fnrmOldArr, &
                fnrm_old, alpha, trH, trH_old, fnrm, &
                meanAlpha, alpha_max, energy_increased, tmb, lhphiold, overlap_calculated, store_overlap_matrices, energs_base, &
                hpsit_c, hpsit_f, nit_precond, target_function, correction_orthoconstraint, hpsi_small, &
@@ -1089,16 +1096,23 @@ module get_basis
     
           alpha = f_malloc(tmb%orbs%norbp,id='alpha')
           alphaDIIS = f_malloc(tmb%orbs%norbp,id='alphaDIIS')
-          fnrmOldArr = f_malloc(tmb%orbs%norbp,id='fnrmOldArr')
           hpsi_small = f_malloc_ptr(max(tmb%npsidim_orbs, tmb%npsidim_comp),id='hpsi_small')
-          lhphiold = f_malloc_ptr(max(tmb%npsidim_orbs, tmb%npsidim_comp),id='lhphiold')
-          lphiold = f_malloc_ptr(size(tmb%psi),id='lphiold')
           hpsit_c = f_malloc_ptr(1*tmb%ham_descr%collcom%ndimind_c,id='hpsit_c')
           hpsit_f = f_malloc_ptr(7*tmb%ham_descr%collcom%ndimind_f,id='hpsit_f')
           hpsit_c_tmp = f_malloc(tmb%ham_descr%collcom%ndimind_c,id='hpsit_c_tmp')
           hpsit_f_tmp = f_malloc(7*tmb%ham_descr%collcom%ndimind_f,id='hpsit_f_tmp')
           hpsi_tmp = f_malloc(tmb%ham_descr%npsidim_orbs,id='hpsi_tmp')
-          psidiff = f_malloc(tmb%npsidim_orbs,id='psidiff')
+          fnrmOldArr = f_malloc(tmb%orbs%norbp,id='fnrmOldArr')
+          ! LR: no need to allocate these arrays in the case where nit = 1
+          !if (nit_basis >  1) then
+          if (nit_basis >  1) then
+             lphiold = f_malloc_ptr(size(tmb%psi),id='lphiold')
+             lhphiold = f_malloc_ptr(max(tmb%npsidim_orbs, tmb%npsidim_comp),id='lhphiold')
+             psidiff = f_malloc(tmb%npsidim_orbs,id='psidiff')
+          else
+             nullify(lphiold)
+             nullify(lhphiold)
+          end if
           !hpsi_noprecond = f_malloc(tmb%npsidim_orbs,id='hpsi_noprecond')
     
     
@@ -1140,16 +1154,18 @@ module get_basis
     
         call f_free(alpha)
         call f_free(alphaDIIS)
-        call f_free(fnrmOldArr)
         call f_free_ptr(hpsi_small)
-        call f_free_ptr(lhphiold)
-        call f_free_ptr(lphiold)
         call f_free_ptr(hpsit_c)
         call f_free_ptr(hpsit_f)
         call f_free(hpsit_c_tmp)
         call f_free(hpsit_f_tmp)
         call f_free(hpsi_tmp)
-        call f_free(psidiff)
+        call f_free(fnrmOldArr)
+        if (nit_basis > 1) then
+          call f_free_ptr(lphiold)
+          call f_free_ptr(lhphiold)
+          call f_free(psidiff)
+        end if
         !call f_free(hpsi_noprecond)
         !!do iorb=1,tmb%orbs%norbp
         !!    iiorb=tmb%orbs%isorb+iorb
@@ -1531,7 +1547,7 @@ module get_basis
     end subroutine deallocate_precond_arrays
 
 
-    subroutine calculate_energy_and_gradient_linear(iproc, nproc, it, &
+    subroutine calculate_energy_and_gradient_linear(iproc, nproc, it, nit_basis, &
                ldiis, fnrmOldArr, fnrm_old, alpha, trH, trHold, fnrm, alpha_mean, alpha_max, &
                energy_increased, tmb, lhphiold, overlap_calculated, inverse_allocated, &
                energs, hpsit_c, hpsit_f, nit_precond, target_function, correction_orthoconstraint, &
@@ -1564,7 +1580,7 @@ module get_basis
       implicit none
     
       ! Calling arguments
-      integer, intent(in) :: iproc, nproc, it
+      integer, intent(in) :: iproc, nproc, it, nit_basis
       integer,intent(inout) :: norder_taylor
       real(kind=8),intent(in) :: max_inversion_error
       type(DFT_wavefunction), target, intent(inout):: tmb
@@ -1576,7 +1592,8 @@ module get_basis
       type(work_mpiaccumulate), intent(inout):: fnrm
       real(kind=8), intent(in):: trHold
       logical,intent(out) :: energy_increased
-      real(kind=8), dimension(tmb%npsidim_orbs), intent(inout):: lhphiold
+      !real(kind=8), dimension(tmb%npsidim_orbs), intent(inout):: lhphiold
+      real(kind=8),dimension(:),pointer, intent(inout) :: lhphiold
       type(energy_terms), intent(in) :: energs
       logical, intent(inout):: overlap_calculated
       logical, intent(in):: inverse_allocated
@@ -1634,7 +1651,6 @@ module get_basis
     
       ! by default no quick exit
       energy_increased=.false.
-    
       !!if (target_function==TARGET_FUNCTION_IS_ENERGY .and. iproc==0) then
           !!do i=1,size(hpsit_c)
           !!    write(4231,'(a,i8,2es14.6)') 'i, tmb%ham_descr%psit_c(i), hpsit_c(i)', i, tmb%ham_descr%psit_c(i), hpsit_c(i)
@@ -1814,19 +1830,19 @@ module get_basis
       !!end if
     
       !experimental
-      if (present(cdft) .and. .false.) then
-         !only correct energy not gradient for now
-         !can give tmb%orbs twice as ksorbs is only used for recalculating the kernel
-         !stop 'MAKE SURE THAT calculate_kernel_and_energy IS CALLED APPRORIATELY:'
-         call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),cdft%weight_matrix, &
-              tmb%linmat%kernel_,cdft%weight_matrix_,trkw,tmb%coeff, &
-              tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%norbu, tmb%orbs%norb, tmb%orbs%occup, .false.)
+      !!if (present(cdft) .and. .false.) then
+      !!   !only correct energy not gradient for now
+      !!   !can give tmb%orbs twice as ksorbs is only used for recalculating the kernel
+      !!   !stop 'MAKE SURE THAT calculate_kernel_and_energy IS CALLED APPRORIATELY:'
+      !!   call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),cdft%weight_matrix, &
+      !!        tmb%linmat%kernel_,cdft%weight_matrix_,trkw,tmb%coeff, &
+      !!        tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%norbu, tmb%orbs%norb, tmb%orbs%occup, .false.)
 
-         !cdft%charge is always constant (as is lagmult in this loop) so could in theory be ignored as in optimize_coeffs
-         trH = trH + cdft%lag_mult*(trkw - cdft%charge)
-         if (iproc==0) print*,'trH,trH+V(trkw-N),V(trkw-N)',trH-cdft%lag_mult*(trkw - cdft%charge),&
-              trH,cdft%lag_mult*(trkw - cdft%charge)
-       end if
+      !!   !cdft%charge is always constant (as is lagmult in this loop) so could in theory be ignored as in optimize_coeffs
+      !!   trH = trH + cdft%lag_mult*(trkw - cdft%charge)
+      !!   if (iproc==0) print*,'trH,trH+V(trkw-N),V(trkw-N)',trH-cdft%lag_mult*(trkw - cdft%charge),&
+      !!        trH,cdft%lag_mult*(trkw - cdft%charge)
+      !!end if
     
     
     
@@ -2016,7 +2032,9 @@ module get_basis
       alpha_mean=tt/dble(tmb%orbs%norb)
     
       ! Copy the gradient (will be used in the next iteration to adapt the step size).
-      call vcopy(tmb%npsidim_orbs, tmb%hpsi(1), 1, lhphiold(1), 1)
+      if (nit_basis > 1) then
+        call vcopy(tmb%npsidim_orbs, tmb%hpsi(1), 1, lhphiold(1), 1)
+      end if
       !!call timing(iproc,'buildgrad_mcpy','OF')
     
       ! if energy has increased or we only wanted to calculate the energy, not gradient, we can return here

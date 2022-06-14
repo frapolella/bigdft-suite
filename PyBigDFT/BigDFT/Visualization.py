@@ -63,6 +63,7 @@ class InlineVisualizer():
         gridlist = kwargs.get('gridlist', None)
         stick_radius = kwargs.get('stick_radius', 0.0)
         stick_color = kwargs.get('stick_color', 'black')
+        zoom = kwargs.get('zoom', None)
         show = kwargs.get('show', True)
 
         # Set the default colors
@@ -117,6 +118,9 @@ class InlineVisualizer():
                 i = 0
                 for fragid in reorder_fragments(syslist[0]):
                     frag = syslist[0][fragid]
+                reorder = reorder_fragments(syslist[0])
+                for fragid in reorder:
+                    frag = syslist[0][fragid] 
                     if fragid in this_colordict:
                         color = this_colordict[fragid]
                     else:
@@ -168,6 +172,8 @@ class InlineVisualizer():
         if len(syslist) > 1 and gridlist is None:
             self.xyzview.animate({'loop': "forward", 'interval': 1000})
         self.xyzview.zoomTo()
+        if zoom is not None:
+            self.xyzview.zoom(zoom)
 
         if show:
             self.xyzview.show()
