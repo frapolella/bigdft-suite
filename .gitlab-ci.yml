@@ -15,7 +15,7 @@ Basic:
   stage: build
   script:
     - export DEBIAN_FRONTEND=noninteractive
-    - apt update && apt -y install autoconf autotools-dev automake git build-essential libblas-dev liblapack-dev curl wget gfortran libyaml-dev python3-numpy python3-yaml libopenmpi-dev python3-setuptools python3-pytest python3-pip cython3 pkg-config nvidia-cuda-toolkit ocl-icd-opencl-dev debhelper fakeroot cmake rsync
+    - apt update && apt -y install autoconf autotools-dev automake git python3-minimal python3-setuptools gcc make pkg-config gfortran libopenmpi-dev libblas-dev liblapack-dev curl cmake g++ python3-pip cython3 debhelper libyaml-dev
     - export JHBUILD_RUN_AS_ROOT="please do it"
     - python3 ./Installer.py -y autogen
     - mkdir tmp
@@ -31,9 +31,9 @@ Basic:
     - cp bigdft-suite.tar.gz bigdft-suite_${VERSION}.orig.tar.gz
     - mv bigdft-suite/ bigdft-suite-${VERSION}/
     - cd bigdft-suite-${VERSION}/
-    - dpkg-buildpackage -rfakeroot
+    - dpkg-buildpackage
   artifacts:
-    expire_in: 2 hour
+    expire_in: 1 hour
     paths:
       - tmp/bigdft-suite.tar.gz
       - tmp/bigdft-suite_*
@@ -55,7 +55,7 @@ OpenCL:
     - cd tmp/
     - ../Installer.py -y -f ../rcfiles/ubuntu_OCL.rc build spred
   artifacts:
-    expire_in: 2 hour
+    expire_in: 1 hour
     paths:
       - futile
       - tmp/futile
@@ -122,46 +122,27 @@ bigdft-cubic:
     TEST_DIRECTORY: DFT/cubic
   script:
     - CHECK_MODE=short make check
-  # stage: check
-  # before_script:
-  #   - *test_environment_variables
-  # script:
-  #   - cd tmp/bigdft/tests/DFT/cubic
-  #   - CHECK_MODE=short make check
-  # artifacts:
-  #   when: always
-  #   paths:
-  #     - tmp/bigdft/tests/DFT/cubic
   retry: 1
 
 bigdft-overDFT:
-  stage: check
-  before_script:
-    - *test_environment_variables
+  extends: .check_directory
+  variables:
+    TEST_DIRECTORY: overDFT
   script:
-    - cd tmp/bigdft/tests/overDFT
     - CHECK_MODE=short make check
-  artifacts:
-    when: always
-    paths:
-      - tmp/bigdft/tests/overDFT
   retry: 1
 
 bigdft-linear-minimal:
-  stage: check
-  before_script:
-    - *test_environment_variables
+  extends: .check_directory
+  variables:
+    TEST_DIRECTORY: DFT/linear
   script:
-    - cd tmp/bigdft/tests/DFT/linear
     - CHECK_MODE=custom make check checkonly_that="base periodic surface"
-  artifacts:
-    when: always
-    paths:
-      - tmp/bigdft/tests/DFT/linear
   retry: 1
 
 bigdft-linear-multipoles:
   stage: check
+  needs: [OpenCL]
   before_script:
     - python3 -m pip install scipy
     - *test_environment_variables
@@ -180,6 +161,7 @@ bigdft-linear-multipoles:
 
 ntpoly-check:
   stage: check
+  needs: [OpenCL]
   script:
     - cd tmp/bigdft/tests/DFT/linear
 # LD_LIBRARY_PATH is for libbabel.so
@@ -190,20 +172,16 @@ ntpoly-check:
       - tmp/bigdft/tests/DFT/linear
 
 bigdft-linear-extended:
-  stage: check
-  before_script:
-    - *test_environment_variables
+  extends: .check_directory
+  variables:
+    TEST_DIRECTORY: DFT/linear
   script:
-    - cd tmp/bigdft/tests/DFT/linear
     - CHECK_MODE=custom make check checkonly_that="directmin cdft rotatesmall verysparse"
-  artifacts:
-    when: always
-    paths:
-      - tmp/bigdft/tests/DFT/linear
   retry: 1
 
 pybigdft-examples:
   stage: check
+  needs: [OpenCL]
   before_script:
     - *test_environment_variables
     - source tmp/install/bin/bigdftvars.sh
@@ -264,6 +242,7 @@ Sphinx:
 
 flake8:
   stage: lint
+  needs: []
   script:
     - flake8 PyBigDFT/BigDFT/*.py --ignore=W291,W504,E121,E123,E126,E226,E24,E704
   allow_failure: true

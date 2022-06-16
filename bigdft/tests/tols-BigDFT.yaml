@@ -1994,15 +1994,15 @@ FF_LJ-fire:
   - disablesym
 
 FF_LJ-sdcg:
-  Force Norm (Hartree/Bohr): 4.5e-9
+  Force Norm (Hartree/Bohr): 7.7e-9
   maxval: 1.1e-9
   Keys to ignore:
   - WARNINGS
   - disablesym
 
 FF_LJ-lbfgs:
-  Force Norm (Hartree/Bohr): 7.e-7
-  Energy (Hartree): 2.5e-8
+  Force Norm (Hartree/Bohr): 9.4e-7
+  Energy (Hartree): 3.5e-8
   Forces: 1.01e-5
   Energy: 2.31e-8
   fnrm2: 1.01e-5
@@ -2024,8 +2024,8 @@ FF_LJ-sqnm:
 
 
 FF_LJ-vssd:
-  Force Norm (Hartree/Bohr): 1.6e-7
-  Energy (Hartree): 2.7e-9
+  Force Norm (Hartree/Bohr): 2.6e-7
+  Energy (Hartree): 4.4e-9
   etot: 2.2e-4
   maxval: 3.e-4
   last beta: 3.5e-2
@@ -2339,8 +2339,8 @@ multipoles_periodic:
   relative difference: 7.4e-10
   trace(KH): 1.5e-10
   global monopole: 1.101e-11
-  Tr(<phi|H|phi>): 1.101e-10
-  Tr(S^-1<phi|SH|phi>): 1.101e-10
+  Tr(<phi|H|phi>): 1.201e-10
+  Tr(S^-1<phi|SH|phi>): 1.201e-10
   Keys to ignore:
     - Determine Fermi level and occupation numbers
 
