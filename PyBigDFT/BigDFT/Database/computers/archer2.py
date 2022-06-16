@@ -1,7 +1,6 @@
 import os
 import math
 import yaml
-import copy
 import logging
 from BigDFT.RemoteRunnerUtils import CallableAttrDict
 from BigDFT.URL import URL
@@ -81,7 +80,7 @@ class Archer2Script(CallableAttrDict):
 
         if self.sourcepath == filler:
             sourcepath = f'/work/{self.project}/{self.project}/' \
-                         f'{os.environ["USER"]}/build/bigdft/bigdftvars.sh'
+                         '$USER/build/bigdft/bigdftvars.sh'
         else:
             sourcepath = self.sourcepath
 
