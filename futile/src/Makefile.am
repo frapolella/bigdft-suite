@@ -35,19 +35,21 @@ futile_dynlib =
 futile_linklib =
 endif
 
-libfutile_1_a_SOURCES = f_lib_highlev.f90
+libfutile_1_a_SOURCES = f_lib_highlev.f90 f_regtests.f90
 
 libpyimp_a_SOURCES = pyobjs.c
+
+EXTRA_DIST = compare-scalar-inc.f90 compare-array-inc.f90 compare-array-inc-size.f90
 
 f_lib_highlev.o: f_lib_highlev.f90 configure.inc
 
 if CAPITALIZE
-modules = F_LIB_PACKAGE.@MODULE_EXT@ FUTILE.@MODULE_EXT@
+modules = F_LIB_PACKAGE.@MODULE_EXT@ FUTILE.@MODULE_EXT@ F_REGTESTS.@MODULE_EXT@
 else
-modules = f_lib_package.@MODULE_EXT@ futile.@MODULE_EXT@
+modules = f_lib_package.@MODULE_EXT@ futile.@MODULE_EXT@ f_regtests.@MODULE_EXT@
 endif
 
-AM_FCFLAGS = -I. -I$(top_builddir)/dicts/ -I$(top_builddir)/flib @MPI_INCLUDE@ @FC_PIC_FLAG@
+AM_FCFLAGS = -I. -I$(top_builddir)/dicts/ -I$(top_builddir)/flib -I$(top_builddir)/wrappers/mpi @MPI_INCLUDE@ @FC_PIC_FLAG@
 AM_CPPFLAGS = -I. -I$(top_builddir) -I$(top_builddir)/c-bindings -I$(top_srcdir)/c-bindings -I$(top_builddir)/dicts/ -I$(top_srcdir)/dicts @GLIB_CFLAGS@ @PYTHON_INCLUDES@ -D'PYTHON_EXECDIR="$(pyexecdir)"'
 
 if BUILD_DYNAMIC_LIBS
