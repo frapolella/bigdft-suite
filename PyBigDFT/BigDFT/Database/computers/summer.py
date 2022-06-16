@@ -13,9 +13,9 @@ summer_spec = f"""
 name: {filler}
 mpi: {filler}
 omp: {filler}
-number_of_nodes: {filler}
+nodes: {filler}
 time: {filler}
-project: {filler}
+# project: {filler}
 queue: short
 sourcepath: {filler}
 modules:
@@ -24,7 +24,7 @@ modules:
    - mkl/18
    - python/anaconda3
 submitter: qsub
-max_per_node: 128
+max_per_node: 40
 omp_thread_limit: -1  # set +ve to limit the OMP threading
 extra_lines: []
 mpirun_path: /work/e572/e572/shared/openmpi/bin/
@@ -46,10 +46,10 @@ class SummerScriptPrologue(CallableAttrDict):
             raise ValueError('max_per_node is greater than the number '
                              'of physical cores available (40)')
 
-        if self.number_of_nodes == filler:
+        if self.nodes == filler:
             nodes = safe_divide(self.omp * self.mpi, self.max_per_node)
         else:
-            nodes = self.number_of_nodes
+            nodes = self.nodes
         omp = self.omp
         self.tpn = safe_divide(self.mpi, nodes)
 
@@ -71,6 +71,11 @@ class SummerScript(CallableAttrDict):
         tlim = self.omp_thread_limit
         threads = tlim if tlim > 0 else self.omp
         prologue = SummerScriptPrologue(self)
+
+        # these parameters can be ignored, and filled automatically
+        # for validation
+        self.can_be_default = ['nodes',
+                               'sourcepath']
 
         if self.sourcepath == filler:
             sourcepath = '$HOME/build/bigdft/bigdftvars.sh'
@@ -97,19 +102,17 @@ export FUTILE_PROFILING_DEPTH=0
         """
         return non-updated arguments
         """
-        missing = [k for k, v in self.items() if v == str(filler)]
-        SummerScript._logger.debug(f'missing arguments: {missing}')
+        self.__str__()
+        missing = [k for k, v in self.items() if v == str(filler) and k not in self.can_be_default]
+        module_logger.debug(f'missing arguments: {missing}')
         return missing
 
     @property
     def valid(self):
         valid = len(self.missing) == 0
-        SummerScript._logger.debug(f'checking if script is valid: {valid}')
+        module_logger.debug(f'checking if script is valid: {valid}')
         return valid
 
 
 submission_script = SummerScript(yaml.load(summer_spec, Loader=yaml.Loader))
-openmpi_spec = yaml.safe_load(summer_spec)
-openmpi_spec['openmpi'] = True
-openmpi_submission_script = SummerScript(openmpi_spec)
 url = URL()
