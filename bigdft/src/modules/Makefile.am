@@ -37,7 +37,6 @@ libmodules_a_SOURCES = ab7_mixing.f90 \
 	gaussians.f90 \
 	ao_inguess.f90 \
 	pseudopotentials.f90 \
-	precondLinear.f90 \
 	rcov.f90 \
 	dpbox.f90 \
 	psp_projectors.f90 \

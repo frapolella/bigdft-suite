@@ -45,7 +45,6 @@ module sparsematrix_init
   public :: redistribute
   public :: sparsebigdft_to_ccs
   public :: ccs_to_sparsebigdft_short
-  public :: distribute_on_threads
   public :: sparse_matrix_metadata_init
   public :: init_matrix_taskgroups
   public :: check_matmul_layout
@@ -53,7 +52,6 @@ module sparsematrix_init
   public :: sparse_matrix_init_fake
   public :: check_symmetry 
   public :: generate_random_symmetric_sparsity_pattern
-  public :: distribute_on_tasks
   public :: write_sparsematrix_info
   public :: get_number_of_electrons
   public :: get_sparsematrix_local_extent
@@ -3523,68 +3521,6 @@ contains
 
     end subroutine ccs_to_sparsebigdft_short
 
-
-
-
-    ! Distribute iterations ranging from istart to iend equally to nthread threads
-    subroutine distribute_on_threads(istart, iend, nthread, ise)
-      use dynamic_memory
-      implicit none
-
-      ! Calling arguments
-      integer,intent(in) :: istart, iend
-      integer,intent(out) :: nthread
-      integer,dimension(:,:),pointer :: ise
-
-      ! Local variables
-      integer :: nout, ii, jthread
-      integer,dimension(:),allocatable :: n
-      !$ integer :: omp_get_max_threads
-
-      call f_routine(id='distribute_on_threads')
-
-      ! Number of iterations
-      nout = iend - istart + 1
-
-      nthread = 1
-      !$ nthread = omp_get_max_threads()
-
-      ! Determine the number of iterations to be done by each thread
-      n = f_malloc(0.to.nthread-1,id='n')
-      ii = nout/nthread
-      n(0:nthread-1) = ii
-      ii = nout - nthread*ii
-      n(0:ii-1) = n(0:ii-1) + 1
-      ! Check
-      if (sum(n)/=nout) call f_err_throw('sum(n)/=nout',err_name='SPARSEMATRIX_INITIALIZATION_ERROR')
-
-      ! Determine the first and last iteration for each thread
-      ise = f_malloc_ptr((/1.to.2,0.to.nthread-1/),id='ise')
-      ise(1,0) = istart
-      do jthread=1,nthread-1
-          ise(1,jthread) = ise(1,jthread-1) + n(jthread-1)
-          ise(2,jthread-1) = ise(1,jthread) -1
-      end do
-      ise(2,nthread-1) = iend
-      ! Check
-      ii = 0
-      do jthread=0,nthread-1
-          ii = ii + ise(2,jthread) - ise(1,jthread) + 1
-          if (jthread>1) then
-              if (ise(1,jthread)/=ise(2,jthread-1)+1) then
-                  call f_err_throw('ise(1,jthread)/=ise(2,jthread-1)+1',err_name='SPARSEMATRIX_INITIALIZATION_ERROR')
-              end if
-          end if
-      end do
-      if (ii/=nout) call f_err_throw('ii/=nout',err_name='SPARSEMATRIX_INITIALIZATION_ERROR')
-
-      call f_free(n)
-
-      call f_release_routine()
-
-    end subroutine distribute_on_threads
-
-
     subroutine sparse_matrix_metadata_init(geocode, cell_dim, nfvctr, nat, ntypes, units, &
          nzatom, nelpsp, atomnames, iatype, rxyz, on_which_atom, smmd)
       use dynamic_memory
@@ -5686,28 +5622,6 @@ contains
     !!  call f_free(is_nonzero)
 
     !!end subroutine generate_sparsity_buffer
-
-
-    ! Parallelization a number n over nproc nasks
-    subroutine distribute_on_tasks(n, iproc, nproc, np, is)
-      implicit none
-      ! Calling arguments
-      integer,intent(in) :: n, iproc, nproc
-      integer,intent(out) :: np, is
-
-      ! Local variables
-      integer :: ii
-
-      ! First distribute evenly... (LG: if n is, say, 34 and nproc is 7 - thus 8 MPI processes)
-      np = n/nproc                !(LG: we here have np=4) 
-      is = iproc*np               !(LG: is=iproc*4 : 0,4,8,12,16,20,24,28)
-      ! ... and now distribute the remaining objects.
-      ii = n-nproc*np             !(LG: ii=34-28=6)
-      if (iproc<ii) np = np + 1   !(LG: the first 6 tasks (iproc<=5) will have np=5)
-      is = is + min(iproc,ii)     !(LG: update is, so (iproc,np,is): (0,5,0),(1,5,5),(2,5,10),(3,5,15),(4,5,20),(5,5,25),(6,4,30),(7,4,34))
-
-   end subroutine distribute_on_tasks
-   
 
    subroutine write_sparsematrix_info(smat, matrixname)
      implicit none

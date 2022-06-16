@@ -8,7 +8,7 @@
 !!    For the list of contributors, see ~/AUTHORS
 !> Datatypes for localization regions descriptors
 module locregs
-  use f_precisions, gp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use box, only: cell,box_iterator
   use compression
@@ -86,7 +86,7 @@ module locregs
   public :: allocate_wfd,copy_locreg_descriptors,copy_grid_dimensions
   public :: check_overlap,check_overlap_cubic_periodic,check_overlap_from_descriptors_periodic,lr_box
   public :: init_lr,reset_lr,extract_lr,store_lr,steal_lr,gather_locreg_storage
-  public :: lr_storage_init, lr_storage_free
+  public :: lr_storage_init, lr_storage_free, lr_is_stored, lr_is_stolen
   public :: communicate_locreg_descriptors_basics
   public :: get_isf_offset,ensure_locreg_bounds
 
@@ -96,6 +96,7 @@ contains
   !> Create a grid_dimensions instance with all dimensions equal to 0.
   pure function grid_null() result(g)
     type(grid_dimensions) :: g
+    g%n1 = 0
   end function grid_null
 
 
@@ -163,6 +164,7 @@ contains
   end subroutine nullify_lr_pointers
 
   function lr_ptr_sizeof(array)
+    use f_precisions, only: f_loc
     implicit none
     type(locregs_ptr), dimension(:), intent(in) :: array
     integer :: lr_ptr_sizeof
@@ -178,6 +180,7 @@ contains
 
   subroutine allocate_locregs_ptr(array,m)
     use dynamic_memory
+    use f_precisions, only: f_long, f_loc
     implicit none
     type(locregs_ptr), dimension(:), pointer, intent(inout) :: array
     type(malloc_information_ptr), intent(in) :: m
@@ -199,6 +202,7 @@ contains
   end subroutine allocate_locregs_ptr
 
   subroutine locregs_ptr_free(array)
+    use f_precisions, only: f_long, f_loc
     implicit none
     type(locregs_ptr), dimension(:), pointer, intent(inout) :: array
     !local variables
@@ -338,7 +342,6 @@ contains
     integer, dimension(lr_full_size), intent(in) :: src
     logical, intent(in), optional :: bounds
     !local variables
-    logical :: bounds_
     integer, dimension(:), pointer :: buffer
 
     call locreg_decode(src,lr_size,lr)
@@ -505,7 +508,7 @@ contains
     integer, intent(in) :: nproc, mpi_comm
     !local variables
     integer :: ilr,iilr,encoding_buffer_idx,nlr
-    integer :: lr_full_size,nlrp,encoding_buffer_size
+    integer :: lr_full_size,encoding_buffer_size
     integer(f_long) :: full_encoding_buffer_size
     type(fmpi_win) :: win_counts
     integer, dimension(:), allocatable :: encoding_buffer
@@ -576,6 +579,7 @@ contains
 
   subroutine extract_lr(lr_storage,ilr,lr,bounds)
     use dictionaries, only: f_err_throw
+    use f_precisions, only: f_long
     implicit none
     type(locreg_storage), intent(in) :: lr_storage
     integer, intent(in) :: ilr

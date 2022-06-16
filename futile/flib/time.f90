@@ -180,13 +180,6 @@ module time_profiling
      
       call check_initialization()
 
-      !check that the time has not started yet 
-      if (times(ictrl)%time0/=0.d0) then
-         call f_err_throw('Categories cannot be initialized when time counting started',&
-              err_id=TIMING_INVALID)
-         return
-      end if
-
       if (.not. (grp_name .in. times(ictrl)%dict_timing_groups)) then
          call f_err_throw('The timing category group '//grp_name//' has not been defined',&
               err_id=TIMING_INVALID)

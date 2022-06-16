@@ -14,7 +14,6 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
      & pot_ion,pkernel,psoffset)
   use module_bigdft_arrays
   use dictionaries
-  use wrapper_mpi
   use f_utils
   use module_precisions
   use numerics
@@ -35,7 +34,6 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
   use yaml_output
   use public_enums, only: PSPCODE_PAW, PSPCODE_GTH, PSPCODE_HGH, PSPCODE_HGH_K, PSPCODE_HGH_K_NLCC
   use bounds, only: ext_buffers
-  use sparsematrix_init, only: distribute_on_tasks
   use gaussians
   use box
   use at_domain, only: domain_periodic_dims,domain_geocode

@@ -6,6 +6,62 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 
+!> converts the bound of the lr descriptors in local bounds of the plr locregs
+pure subroutine bounds_to_plr_limits(thatway,icoarse,plr,nl1,nl2,nl3,nu1,nu2,nu3)
+  use locregs
+  implicit none
+  logical, intent(in) :: thatway !< if .true., the plr descriptors has to be filled
+  !! if .false., the nl bounds are filled from the plr
+  integer, intent(in) :: icoarse !<controls whether to assign coarse or fine
+  !!limits. Can be 1 or 2.
+  !!The 2 case cannot be doe before
+  !!the case with 1 has been filled
+  type(locreg_descriptors), intent(inout) :: plr !<projectors locreg
+  integer, intent(inout) :: nl1,nl2,nl3,nu1,nu2,nu3 !<lower and upper bounds of locregs
+
+  if (thatway) then
+     if (icoarse==1) then !coarse limits (to be done first)
+        plr%ns1=nl1
+        plr%ns2=nl2
+        plr%ns3=nl3
+
+        plr%d%n1=nu1-nl1
+        plr%d%n2=nu2-nl2
+        plr%d%n3=nu3-nl3
+     else if (icoarse == 2) then
+        plr%d%nfl1=nl1-plr%ns1
+        plr%d%nfl2=nl2-plr%ns2
+        plr%d%nfl3=nl3-plr%ns3
+
+        plr%d%nfu1=nu1-plr%ns1
+        plr%d%nfu2=nu2-plr%ns2
+        plr%d%nfu3=nu3-plr%ns3
+!!$         else
+!!$            stop 'WRONG icoarse'
+     end if
+  else
+     if (icoarse==1) then !coarse limits
+        nl1=plr%ns1
+        nl2=plr%ns2
+        nl3=plr%ns3
+
+        nu1=plr%d%n1+plr%ns1
+        nu2=plr%d%n2+plr%ns2
+        nu3=plr%d%n3+plr%ns3
+     else if (icoarse == 2) then
+        nl1=plr%d%nfl1+plr%ns1
+        nl2=plr%d%nfl2+plr%ns2
+        nl3=plr%d%nfl3+plr%ns3
+
+        nu1=plr%d%nfu1+plr%ns1
+        nu2=plr%d%nfu2+plr%ns2
+        nu3=plr%d%nfu3+plr%ns3
+!!$         else
+!!$            stop 'WRONG icoarse, false case'
+     end if
+  end if
+
+end subroutine bounds_to_plr_limits
 
 !> Fill the preconditioning projectors for a given atom 
 subroutine fillPcProjOnTheFly(PPD, Glr, iat, at, hx,hy,hz,startjorb,ecut_pc,   initial_istart_c ) 
@@ -205,7 +261,6 @@ subroutine createPcProjectorsArrays(iproc,nproc,n1,n2,n3,rxyz,at,orbs,&
   use module_abscalc
   use module_interfaces, only: gaussian_pswf_basis
   use gaussians, only: deallocate_gwf
-  use psp_projectors, only: bounds_to_plr_limits
   use psp_projectors_base
   use f_precisions, only: f_byte
   use module_bigdft_arrays
@@ -483,7 +538,6 @@ subroutine createPawProjectorsArrays(iproc,n1,n2,n3,rxyz,at,orbs,&
   use module_types
   use locregs, only: allocate_wfd,deallocate_wfd,locreg_descriptors
   use psp_projectors_base, only: DFT_PSP_projectors_null
-  use psp_projectors, only: bounds_to_plr_limits
   use module_abscalc
   use at_domain, only: domain_geocode
   use f_precisions, only: f_byte
@@ -712,9 +766,8 @@ subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
   use box
   use psp_projectors_base, only: DFT_PSP_projectors, atomic_projector_iter, &
        & atomic_projector_iter_new, atomic_projector_iter_next
-  use psp_projectors, only: bounds_to_plr_limits, pregion_size
+  use psp_projectors, only: pregion_size
   use public_enums, only: PSPCODE_GTH, PSPCODE_HGH, PSPCODE_HGH_K, PSPCODE_HGH_K_NLCC
-  use sparsematrix_init, only: distribute_on_tasks
   use locregs, only: init_lr
   use at_domain, only: domain_geocode,domain,change_domain_BC
   use module_bigdft_arrays
@@ -737,6 +790,7 @@ subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
   integer :: istart,ityp,iat,mproj,nl1,nu1,nl2,nu2,nl3,nu3,mvctr,mseg,nprojelat,i,l
   integer :: ikpt,nkptsproj,ikptp,izero,natp,isat
   integer :: ns1t,ns2t,ns3t,n1t,n2t,n3t
+  integer, dimension(2,3) :: nbox
   real(gp) :: maxfullvol,totfullvol,totzerovol,fullvol,maxrad,maxzerovol,rad
   integer,dimension(:,:),allocatable :: reducearr
   type(domain) :: dom
@@ -772,7 +826,13 @@ subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
 
         ! coarse grid quantities
         call pregion_size(mesh,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),3),&
-             cpmult,nl1,nu1,nl2,nu2,nl3,nu3)
+             cpmult,nbox)
+        nl1=nbox(1,1)
+        nl2=nbox(1,2)
+        nl3=nbox(1,3)
+        nu1=nbox(2,1)
+        nu2=nbox(2,2)
+        nu3=nbox(2,3)
 
         ns1t=nl1; ns2t=nl2; ns3t=nl3
         n1t=nu1; n2t=nu2; n3t=nu3
@@ -793,8 +853,13 @@ subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
         !print *,'iat,mvctr',iat,mvctr,mseg,mproj
 
         ! fine grid quantities
-        call pregion_size(mesh,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),2),fpmult,&
-             nl1,nu1,nl2,nu2,nl3,nu3)
+        call pregion_size(mesh,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),2),fpmult,nbox)
+        nl1=nbox(1,1)
+        nl2=nbox(1,2)
+        nl3=nbox(1,3)
+        nu1=nbox(2,1)
+        nu2=nbox(2,2)
+        nu3=nbox(2,3)
 
         call fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,0,1,  &
              at%astruct%ntypes,at%astruct%iatype(iat),rxyz(1,iat),&
@@ -837,15 +902,25 @@ subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
         !! coarse grid quantities ( when used preconditioners are applied to all atoms
         !! even H if present )
         call pregion_size(mesh,rxyz(1,iat),&
-             at%radii_cf(at%astruct%iatype(iat),3),cpmult, &
-             nl1,nu1,nl2,nu2,nl3,nu3)
+             at%radii_cf(at%astruct%iatype(iat),3),cpmult, nbox)
+        nl1=nbox(1,1)
+        nl2=nbox(1,2)
+        nl3=nbox(1,3)
+        nu1=nbox(2,1)
+        nu2=nbox(2,2)
+        nu3=nbox(2,3)
 
         call bounds_to_plr_limits(.true.,1,nl%projs(iat)%region%plr,&
              nl1,nl2,nl3,nu1,nu2,nu3)
 
         ! fine grid quantities
-        call pregion_size(mesh,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),2),fpmult,&
-             nl1,nu1,nl2,nu2,nl3,nu3)
+        call pregion_size(mesh,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),2),fpmult,nbox)
+        nl1=nbox(1,1)
+        nl2=nbox(1,2)
+        nl3=nbox(1,3)
+        nu1=nbox(2,1)
+        nu2=nbox(2,2)
+        nu3=nbox(2,3)
 
         call bounds_to_plr_limits(.true.,2,nl%projs(iat)%region%plr,&
              nl1,nl2,nl3,nu1,nu2,nu3)
@@ -1005,7 +1080,7 @@ subroutine localize_projectors_paw(iproc,n1,n2,n3,hx,hy,hz,cpmult,fpmult,rxyz,&
   use psp_projectors_base
   use box
   use at_domain
-  use psp_projectors, only: pregion_size, bounds_to_plr_limits
+  use psp_projectors, only: pregion_size
   use numerics, only: onehalf,pi
   use f_precisions, only: f_byte
   implicit none
@@ -1022,6 +1097,7 @@ subroutine localize_projectors_paw(iproc,n1,n2,n3,hx,hy,hz,cpmult,fpmult,rxyz,&
   !Local variables
   integer :: istart,ityp,natyp,iat,mproj,nl1,nu1,nl2,nu2,nl3,nu3,mvctr,mseg,nprojelat,i,l
   integer :: ikpt,nkptsproj,ikptp
+  integer, dimension(2,3) :: nbox
   real(gp) :: maxfullvol,totfullvol,totzerovol,zerovol,fullvol,maxrad,maxzerovol,rad
   integer :: natpaw
   type(cell) :: mesh
@@ -1090,8 +1166,13 @@ subroutine localize_projectors_paw(iproc,n1,n2,n3,hx,hy,hz,cpmult,fpmult,rxyz,&
            PAWD%paw_nl%nproj=PAWD%paw_nl%nproj+mproj
 
            ! coarse grid quantities
-           call pregion_size(mesh,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),3),cpmult, &
-                nl1,nu1,nl2,nu2,nl3,nu3)
+           call pregion_size(mesh,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),3),cpmult, nbox)
+           nl1=nbox(1,1)
+           nl2=nbox(1,2)
+           nl3=nbox(1,3)
+           nu1=nbox(2,1)
+           nu2=nbox(2,2)
+           nu3=nbox(2,3)
 
            call bounds_to_plr_limits(.true.,1,PAWD%paw_nl%projs(natpaw)%region%plr,&
                  nl1,nl2,nl3,nu1,nu2,nu3)
@@ -1112,8 +1193,13 @@ subroutine localize_projectors_paw(iproc,n1,n2,n3,hx,hy,hz,cpmult,fpmult,rxyz,&
            ! fine grid quantities
 
            call pregion_size(mesh,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),2),&
-                fpmult,&
-                nl1,nu1,nl2,nu2,nl3,nu3)
+                fpmult,nbox)
+           nl1=nbox(1,1)
+           nl2=nbox(1,2)
+           nl3=nbox(1,3)
+           nu1=nbox(2,1)
+           nu2=nbox(2,2)
+           nu3=nbox(2,3)
 
            call bounds_to_plr_limits(.true.,2,PAWD%paw_nl%projs(natpaw)%region%plr,&
                  nl1,nl2,nl3,nu1,nu2,nu3)
@@ -1143,15 +1229,25 @@ subroutine localize_projectors_paw(iproc,n1,n2,n3,hx,hy,hz,cpmult,fpmult,rxyz,&
            !! the following is necessary to the creation of preconditioning projectors
 
            ! coarse grid quantities
-           call pregion_size(mesh,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),3),cpmult, &
-                nl1,nu1,nl2,nu2,nl3,nu3)
+           call pregion_size(mesh,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),3),cpmult, nbox)
+           nl1=nbox(1,1)
+           nl2=nbox(1,2)
+           nl3=nbox(1,3)
+           nu1=nbox(2,1)
+           nu2=nbox(2,2)
+           nu3=nbox(2,3)
            
            call bounds_to_plr_limits(.true.,1,PAWD%paw_nl%projs(natpaw)%region%plr,&
                 nl1,nl2,nl3,nu1,nu2,nu3)
 
            ! fine grid quantities
-           call pregion_size(mesh,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),2),fpmult,&
-                nl1,nu1,nl2,nu2,nl3,nu3)
+           call pregion_size(mesh,rxyz(1,iat),at%radii_cf(at%astruct%iatype(iat),2),fpmult,nbox)
+           nl1=nbox(1,1)
+           nl2=nbox(1,2)
+           nl3=nbox(1,3)
+           nu1=nbox(2,1)
+           nu2=nbox(2,2)
+           nu3=nbox(2,3)
 
            call bounds_to_plr_limits(.true.,2,PAWD%paw_nl%projs(natpaw)%region%plr,&
                 nl1,nl2,nl3,nu1,nu2,nu3)

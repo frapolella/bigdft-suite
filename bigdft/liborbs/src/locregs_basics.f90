@@ -7,7 +7,7 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
-  use f_precisions, gp => f_double, wp => f_double
+  use liborbs_precisions
   use locregs, only: locreg_descriptors
   use locreg_operations, only: workarr_locham
   use at_domain, only: domain_geocode
@@ -357,12 +357,97 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
 END SUBROUTINE psi_to_tpsi
 
 
+subroutine psi_to_tpsi_dir(hgrids,lr,psi,w,hpsi_x, hpsi_y, hpsi_z)
+  use liborbs_precisions
+  use locregs, only: locreg_descriptors
+  use locreg_operations, only: workarr_locham
+  use f_utils, only: f_zero
+  implicit none
+  real(gp), dimension(3), intent(in) :: hgrids
+  type(locreg_descriptors), intent(in) :: lr
+  type(workarr_locham), intent(inout) :: w
+  real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i), intent(in) :: psi
+  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(out) :: hpsi_x, hpsi_y, hpsi_z
+
+  integer :: iidim, idir
+  real(gp) :: ekino
+  real(wp), dimension(0:3) :: scal
+
+  !!call daub_to_isf_locham(orbs%nspinor, lzd%llr(ilr), wrk_lh, psi(ist), psir)
+  scal = 1._wp
+  call uncompress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+       lr%d%nfl1, lr%d%nfu1, &
+       lr%d%nfl2, lr%d%nfu2, &
+       lr%d%nfl3, lr%d%nfu3, &
+       lr%wfd%nseg_c, lr%wfd%nvctr_c, &
+       lr%wfd%keygloc(1,1), lr%wfd%keyvloc(1), &
+       lr%wfd%nseg_f, lr%wfd%nvctr_f, &
+       lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1, lr%wfd%nseg_f)), &
+       lr%wfd%keyvloc(lr%wfd%nseg_c+min(1, lr%wfd%nseg_f)), &
+       scal, psi(1), psi(lr%wfd%nvctr_c + min(1, lr%wfd%nvctr_f)), &
+       w%x_c(1,1), w%x_f(1,1), w%x_f1(1,1), w%x_f2(1,1), w%x_f3(1,1))
+
+  do idir=1,3
+     iidim = 10**(3-idir)
+     call f_zero(w%y_c)
+     call f_zero(w%y_f)
+     !!call convolut_kinetic_per_T_1D(2*lr%d%n1+1, 2*lr%d%n2+1, 2*lr%d%n3+1, &
+     !!     hgridh(idir), idir, w%x_c(1,1), w%y_c(1,1))
+     call ConvolkineticT(lr%d%n1, lr%d%n2, lr%d%n3, &
+          lr%d%nfl1, lr%d%nfu1, &
+          lr%d%nfl2, lr%d%nfu2, &
+          lr%d%nfl3, lr%d%nfu3, &
+          hgrids(1), hgrids(2), hgrids(3), &
+          lr%bounds%kb%ibyz_c, lr%bounds%kb%ibxz_c, lr%bounds%kb%ibxy_c, &
+          lr%bounds%kb%ibyz_f, lr%bounds%kb%ibxz_f, lr%bounds%kb%ibxy_f, &
+          w%x_c(1,1), w%x_f(1,1), &
+          w%y_c(1,1), w%y_f(1,1), ekino, &
+          w%x_f1(1,1), w%x_f2(1,1), w%x_f3(1,1),iidim)
+     ! This is ugly at the moment, but data are not packed properly in force_linear where it's used.
+     select case (idir)
+        case (1)
+           call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+                lr%d%nfl1, lr%d%nfu1, &
+                lr%d%nfl2, lr%d%nfu2, &
+                lr%d%nfl3, lr%d%nfu3, &
+                lr%wfd%nseg_c, lr%wfd%nvctr_c, &
+                lr%wfd%keygloc(1,1), lr%wfd%keyvloc(1), &
+                lr%wfd%nseg_f, lr%wfd%nvctr_f, &
+                lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1, lr%wfd%nseg_f)), &
+                lr%wfd%keyvloc(lr%wfd%nseg_c+min(1, lr%wfd%nseg_f)), &
+                scal, w%y_c(1,1), w%y_f(1,1), hpsi_x(1), hpsi_x(lr%wfd%nvctr_c+min(1, lr%wfd%nvctr_f)))
+        case (2)
+           call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+                lr%d%nfl1, lr%d%nfu1, &
+                lr%d%nfl2, lr%d%nfu2, &
+                lr%d%nfl3, lr%d%nfu3, &
+                lr%wfd%nseg_c, lr%wfd%nvctr_c, &
+                lr%wfd%keygloc(1,1), lr%wfd%keyvloc(1), &
+                lr%wfd%nseg_f, lr%wfd%nvctr_f, &
+                lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1, lr%wfd%nseg_f)), &
+                lr%wfd%keyvloc(lr%wfd%nseg_c+min(1, lr%wfd%nseg_f)), &
+                scal, w%y_c(1,1), w%y_f(1,1), hpsi_y(1), hpsi_y(lr%wfd%nvctr_c+min(1, lr%wfd%nvctr_f)))
+        case (3)
+           call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+                lr%d%nfl1, lr%d%nfu1, &
+                lr%d%nfl2, lr%d%nfu2, &
+                lr%d%nfl3, lr%d%nfu3, &
+                lr%wfd%nseg_c, lr%wfd%nvctr_c, &
+                lr%wfd%keygloc(1,1), lr%wfd%keyvloc(1), &
+                lr%wfd%nseg_f, lr%wfd%nvctr_f, &
+                lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1, lr%wfd%nseg_f)), &
+                lr%wfd%keyvloc(lr%wfd%nseg_c+min(1, lr%wfd%nseg_f)), &
+                scal, w%y_c(1,1), w%y_f(1,1), hpsi_z(1), hpsi_z(lr%wfd%nvctr_c+min(1, lr%wfd%nvctr_f)))
+     end select
+  end do
+end subroutine psi_to_tpsi_dir
+
 !> In 3d,            
 !! Applies the magic filter transposed, then analysis wavelet transformation.
 !! The size of the data is forced to shrink
 !! The input array y is not overwritten
 subroutine comb_shrink_hyb(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,w1,w2,y,xc,xf,sb)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use bounds, only: shrink_bounds
   implicit none
   type(shrink_bounds),intent(in):: sb
@@ -397,7 +482,7 @@ END SUBROUTINE comb_shrink_hyb
 
 subroutine comb_grow_all_hybrid(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,nw1,nw2&
      ,w1,w2,xc,xf,y,gb)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use bounds, only: grow_bounds
   implicit none
   type(grow_bounds),intent(in):: gb
@@ -415,3 +500,136 @@ subroutine comb_grow_all_hybrid(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,nw1,nw2&
   call comb_rot_grow_ib_3(n1,n2,n3,                    nfl3,nfu3,w2,y,gb%ibxxyy_f)
 
 END SUBROUTINE comb_grow_all_hybrid
+
+subroutine get_one_derivative_supportfunction(lr,phi,phid)
+   use locregs
+   implicit none
+   
+   ! Calling arguments
+   type(locreg_descriptors),intent(in) :: lr
+   real(kind=8),dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),intent(in) :: phi !< Basis functions
+   real(kind=8),dimension(3*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)),intent(inout) :: phid  !< Derivative basis functions
+
+   ! Local variables
+   integer :: nf
+   integer :: isty_c, istz_c, isty_f, istz_f
+   real(kind=8),dimension(0:3),parameter :: scal=1.d0
+   real(kind=8),dimension(:),allocatable :: w_f1, w_f2, w_f3
+   real(kind=8),dimension(:,:,:),allocatable :: w_c, phix_c, phiy_c, phiz_c
+   real(kind=8),dimension(:,:,:,:),allocatable :: w_f, phix_f, phiy_f, phiz_f
+   character(len=*),parameter :: subname='get_one_derivative_supportfunction'
+
+   call allocateWorkarrays()
+
+   ! Uncompress the wavefunction.
+   call uncompress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+        lr%d%nfl1, lr%d%nfu1, & 
+        lr%d%nfl2, lr%d%nfu2, lr%d%nfl3, lr%d%nfu3,  &
+        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc,  &
+        lr%wfd%nseg_f, lr%wfd%nvctr_f, &
+        lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
+        lr%wfd%keyvloc(lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)),  &
+        scal, phi(1), phi(1+lr%wfd%nvctr_c), w_c, w_f, w_f1, w_f2, w_f3)
+
+
+   call createDerivativeBasis(lr%d%n1, lr%d%n2, lr%d%n3, &
+        lr%d%nfl1, lr%d%nfu1, lr%d%nfl2, lr%d%nfu2, &
+        lr%d%nfl3, lr%d%nfu3,  &
+        lr%bounds%kb%ibyz_c, lr%bounds%kb%ibxz_c, lr%bounds%kb%ibxy_c, &
+        lr%bounds%kb%ibyz_f, lr%bounds%kb%ibxz_f, lr%bounds%kb%ibxy_f, &
+        w_c, w_f, w_f1, w_f2, w_f3, phix_c, phix_f, phiy_c, phiy_f, phiz_c, phiz_f)
+
+   ! Compress the x wavefunction.
+   call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+        lr%d%nfl1, lr%d%nfu1, &
+        lr%d%nfl2, lr%d%nfu2, lr%d%nfl3, lr%d%nfu3, &
+        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc, &
+        lr%wfd%nseg_f, lr%wfd%nvctr_f, &
+        lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
+        lr%wfd%keyvloc(lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)),  &
+        scal, phix_c, phix_f, phid(1), phid(1+lr%wfd%nvctr_c))
+
+   ! Compress the y wavefunction.
+   isty_c = 1 + lr%wfd%nvctr_c + 7*lr%wfd%nvctr_f
+   isty_f = 1 + 2*lr%wfd%nvctr_c + 7*lr%wfd%nvctr_f
+   call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+        lr%d%nfl1, lr%d%nfu1, &
+        lr%d%nfl2, lr%d%nfu2, lr%d%nfl3, lr%d%nfu3, &
+        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc, &
+        lr%wfd%nseg_f, lr%wfd%nvctr_f, &
+        lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
+        lr%wfd%keyvloc(lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)),  &
+        scal, phiy_c, phiy_f, phid(isty_c), phid(isty_f))
+
+   ! Compress the z wavefunction.
+   istz_c = 1 + 2*(lr%wfd%nvctr_c + 7*lr%wfd%nvctr_f)
+   istz_f = 1 + 3*lr%wfd%nvctr_c + 2*7*lr%wfd%nvctr_f
+   call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+        lr%d%nfl1, lr%d%nfu1, &
+        lr%d%nfl2, lr%d%nfu2, lr%d%nfl3, lr%d%nfu3, &
+        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc, &
+        lr%wfd%nseg_f, lr%wfd%nvctr_f, &
+        lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
+        lr%wfd%keyvloc(lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)),  &
+        scal, phiz_c, phiz_f, phid(istz_c), phid(istz_f))
+
+   call deallocateWorkarrays()
+
+contains
+
+  subroutine allocateWorkarrays()
+    use dynamic_memory
+    ! THIS IS COPIED FROM allocate_work_arrays. Works only for free boundary.
+    nf=(lr%d%nfu1-lr%d%nfl1+1)*(lr%d%nfu2-lr%d%nfl2+1)* &
+       (lr%d%nfu3-lr%d%nfl3+1)
+
+    ! Allocate work arrays
+    w_c = f_malloc0((/ 0.to.lr%d%n1, 0.to.lr%d%n2, 0.to.lr%d%n3 /),id='w_c')
+
+    w_f = f_malloc0((/ 1.to.7 , lr%d%nfl1.to.lr%d%nfu1 , lr%d%nfl2.to.lr%d%nfu2 , &
+                 lr%d%nfl3 .to. lr%d%nfu3/),id='w_f')
+
+  
+    w_f1 = f_malloc0(nf,id='w_f1')
+    
+    w_f2 = f_malloc0(nf,id='w_f2')
+
+    w_f3 = f_malloc0(nf,id='w_f3')
+  
+  
+    phix_f = f_malloc0((/ 1.to.7, lr%d%nfl1.to.lr%d%nfu1, lr%d%nfl2.to.lr%d%nfu2, &
+                              lr%d%nfl3.to.lr%d%nfu3 /),id='phix_f')
+
+    phix_c = f_malloc0((/ 0.to.lr%d%n1, 0.to.lr%d%n2, 0.to.lr%d%n3 /),id='phix_c')
+    !call to_zero((lr%d%n1+1)*(lr%d%n2+1)*(lr%d%n3+1), phix_c(0,0,0))
+
+    phiy_f = f_malloc0((/ 1.to.7, lr%d%nfl1.to.lr%d%nfu1, lr%d%nfl2.to.lr%d%nfu2, &
+                              lr%d%nfl3.to.lr%d%nfu3 /),id='phiy_f')
+
+    phiy_c = f_malloc0((/ 0.to.lr%d%n1, 0.to.lr%d%n2, 0.to.lr%d%n3 /),id='phiy_c')
+
+    phiz_f = f_malloc0((/ 1.to.7, lr%d%nfl1.to.lr%d%nfu1, lr%d%nfl2.to.lr%d%nfu2, &
+                              lr%d%nfl3.to.lr%d%nfu3 /),id='phiz_f')
+
+    phiz_c = f_malloc0((/ 0.to.lr%d%n1, 0.to.lr%d%n2, 0.to.lr%d%n3 /),id='phiz_c')
+  
+  end subroutine allocateWorkarrays
+
+
+  subroutine deallocateWorkarrays
+    use dynamic_memory
+    call f_free(w_c)
+    call f_free(w_f)
+    call f_free(w_f1)
+    call f_free(w_f2)
+    call f_free(w_f3)
+    call f_free(phix_f)
+    call f_free(phix_c)
+    call f_free(phiy_f)
+    call f_free(phiy_c)
+    call f_free(phiz_f)
+    call f_free(phiz_c)
+
+  end subroutine deallocateWorkarrays
+
+end subroutine get_one_derivative_supportfunction

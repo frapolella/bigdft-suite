@@ -183,7 +183,7 @@ module sparsematrix_io
 
 
     subroutine read_sparse_matrix_parallel(filename, iproc, nproc, comm, nspin, nfvctr, nseg, nvctr, keyv, keyg, mat_compr)
-      use sparsematrix_init, only: distribute_on_tasks
+      use wrapper_mpi
       implicit none
       
       ! Calling arguments
@@ -468,7 +468,7 @@ module sparsematrix_io
 
     subroutine write_sparse_matrix_parallel(iproc, nproc, comm, nspin, nfvctr, nseg, nvctr, &
                keyv, keyg, matrix_compr, filename)
-      use sparsematrix_init, only: distribute_on_tasks
+      use wrapper_mpi
       implicit none
       
       ! Calling arguments
@@ -690,9 +690,8 @@ module sparsematrix_io
 
     subroutine write_linear_coefficients_parallel(iproc, nproc, comm, filename, &
                nspin, ntmb, nfvctr, eval, coeff)
-      use sparsematrix_init, only: distribute_on_tasks
       use wrapper_linalg, only: vcopy
-      use wrapper_mpi, only: fmpi_bcast
+      use wrapper_mpi, only: fmpi_bcast, distribute_on_tasks
       use yaml_output
       implicit none
 
@@ -975,7 +974,7 @@ module sparsematrix_io
 
     subroutine read_linear_coefficients_parallel(iproc, nproc, comm, filename, &
                nspin, ntmb, nfvctr, coeff, eval)
-      use sparsematrix_init, only: distribute_on_tasks
+      use wrapper_mpi
       use wrapper_linalg, only: vcopy
       use yaml_output
       implicit none
