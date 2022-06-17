@@ -24,10 +24,9 @@ modules:
    - mkl/18
    - python/anaconda3
 submitter: qsub
-max_per_node: 40
+max_per_node: 32
 omp_thread_limit: -1  # set +ve to limit the OMP threading
 extra_lines: []
-mpirun_path: /work/e572/e572/shared/openmpi/bin/
 mpi_command_line: ''
 """
 
@@ -42,27 +41,27 @@ def safe_divide(a, b):
 
 class SummerScriptPrologue(CallableAttrDict):
     def __str__(self):
-        if self.max_per_node > 40:
+        if self.max_per_node > 32:
             raise ValueError('max_per_node is greater than the number '
                              'of physical cores available (40)')
 
         if self.nodes == filler:
-            nodes = safe_divide(self.omp * self.mpi, self.max_per_node)
+            nodes = safe_divide(self.mpi, self.max_per_node)
         else:
             nodes = self.nodes
-        omp = self.omp
+        # omp = self.omp
         self.tpn = safe_divide(self.mpi, nodes)
 
         shebang = "#!/bin/bash"
         pragma = "#PBS"
         options = [('-N', self.name),
                    ('-q', self.queue)]
-        resources = f'#PBS -l nodes={nodes}:ppn={omp},walltime={self.time}'
+        resources = f'#PBS -l nodes={nodes}:ppn={self.mpi},walltime={self.time}'
         prologue = '\n'.join([shebang] +
-                             [f'{pragma} {opt}= {str(val)}'
+                             [f'{pragma} {opt} {str(val)}'
                               for opt, val in options] +
                              [resources])
-        return prologue
+        return prologue + '\n'
 
 
 class SummerScript(CallableAttrDict):
@@ -78,18 +77,18 @@ class SummerScript(CallableAttrDict):
                                'sourcepath']
 
         if self.sourcepath == filler:
-            sourcepath = '$HOME/build/bigdft/bigdftvars.sh'
+            sourcepath = '/W/$USER/build/bigdft/bigdftvars.sh'
         else:
             sourcepath = self.sourcepath
 
         text = ''
-        run = 'mpirun'
+        run = 'qsub'
 
         text += '\n'.join(['module load ' + str(mod) for mod in self.modules])
-        text += f'\nexport OMP_NUM_THREADS={threads}'
+        text += f'\n\nexport OMP_NUM_THREADS={threads}'
 
         text += f"""
-source {sourcepath}
+\nsource {sourcepath}
 export BIGDFT_MPIRUN='{run}'
 export FUTILE_PROFILING_DEPTH=0
 """
