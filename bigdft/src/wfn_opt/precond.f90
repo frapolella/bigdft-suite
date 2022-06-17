@@ -218,6 +218,8 @@ subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,con
 !!$  type(workarr_sumrho) :: w
   integer, dimension(:,:), allocatable :: ncntdsp
   real(wp), dimension(:), allocatable :: gnrms,gnrmp
+  type(workarrays_quartic_convolutions) :: w_convol
+  type(workarr_precond) :: w_precond
   !debug
 !!$  type(atoms_data) atoms_fake
 !!$  integer :: iter=0
@@ -319,11 +321,13 @@ subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,con
               call f_err_throw("linear_precond_workarrays must be present when calling the linear preconditioner", &
                    err_name='BIGDFT_RUNTIME_ERROR')
            end if
+           w_convol = linear_precond_convol_workarrays(iorb)
+           w_precond = linear_precond_workarrays(iorb)
         end if
         call precondition_ket(ncong, confdatarr(iorb), ncplx, &
              (/ hx, hy, hz /), (/ kx,ky,kz /), Lzd%Llr(ilr), &
              orbs%eval(orbs%isorb+iorb), eval_zero, hpsi(1+ist), scpr, &
-             linear_precond_convol_workarrays(iorb), linear_precond_workarrays(iorb))
+             w_convol, w_precond)
         
         if (orbs%occup(orbs%isorb+iorb) == 0.0_gp) then
            gnrm_zero=gnrm_zero+orbs%kwgts(orbs%iokpt(iorb))*scpr**2
