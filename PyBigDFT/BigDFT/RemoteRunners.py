@@ -203,8 +203,8 @@ class RemoteRunner(Runner, RemoteScript):
         self.append_function(self.remote_function)
 
     def _create_remote_function(self, name, options):
-        # self._logger.debug(f'creating the remote function {name} w/ options: '
-        #                    f'{format_iterable(options)}')
+        # self._logger.debug(f'creating the remote function {name} w/ options:'
+        #                    f' {format_iterable(options)}')
         rfargs = {'submitter': options['python'],
                   'name': name + '-function',
                   'function': options['function'],

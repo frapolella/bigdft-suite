@@ -446,7 +446,7 @@ class URL:
         """
         enable/disable ssh
         """
-        self._ssh_override = flag == True
+        self._ssh_override = flag
 
     def cmd(self,
             cmd: str,
