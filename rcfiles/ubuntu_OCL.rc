@@ -5,7 +5,7 @@
 modules = ['bigdft',]
 #example of the potentialities of the python syntax in this file
 def env_configuration():
-    return  """ "FCFLAGS=-O2 -fPIC -fopenmp" "--enable-opencl" "CFLAGS=-fPIC -O2 -fopenmp" "FC=mpif90" "F77=mpif77" "--enable-dynamic-libraries"  """ 
+    return  """ "FCFLAGS=-O2 -fPIC -fopenmp -fbounds-check" "--enable-opencl" "CFLAGS=-fPIC -O2 -fopenmp" "FC=mpif90" "F77=mpif77" "--enable-dynamic-libraries"  """ 
 #the following command sets the environment variable to give these settings
 #to all the modules
 import os
