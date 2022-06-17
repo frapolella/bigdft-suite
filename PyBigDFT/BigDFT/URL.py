@@ -133,6 +133,7 @@ class URL:
         self._rsync_flags = Flags(rsync)
 
         self._verbose = verbose
+        self._ssh_override = False
 
         self.utils = URLUtils(self)
 
@@ -396,6 +397,15 @@ class URL:
 
     @property
     def ssh(self) -> str:
+
+        if self._ssh_override:
+            if hasattr(self, '_ssh'):
+                return self._ssh
+
+            else:
+                self.ssh_override = False
+                return self.ssh
+
         """ssh command to be used for this connection"""
         self._logger.debug('generating ssh command')
         ret = ['ssh ']
@@ -411,6 +421,32 @@ class URL:
         ssh = ''.join(ret)
         self._logger.debug(f'ssh command: {ssh}')
         return ssh
+
+    @ssh.setter
+    def ssh(self, override):
+        """
+        override ssh property with given value
+
+        Args:
+            override (str):
+                new property
+        """
+        self._ssh_override = True
+        self._ssh = override
+
+    @property
+    def ssh_override(self):
+        """
+        returns True if we are overriding the ssh value
+        """
+        return self._ssh_override
+
+    @ssh_override.setter
+    def ssh_override(self, flag):
+        """
+        enable/disable ssh
+        """
+        self._ssh_override = flag == True
 
     def cmd(self,
             cmd: str,
