@@ -92,8 +92,10 @@ sphinx:
 
 debian:
   stage: package
+  variables:
+    PYTHON: python3
   script:
-    - apt -y install nvidia-cuda-toolkit ocl-icd-opencl-dev python3-yaml
+    - apt -y install nvidia-cuda-toolkit ocl-icd-opencl-dev python3-yaml python3-numpy
     - *debpackage
   artifacts:
     paths:
