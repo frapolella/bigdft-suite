@@ -35,38 +35,40 @@ from . import _, udecode
 def get_installed_pkgconfigs(config):
     """Returns a dictionary mapping pkg-config names to their current versions on the system."""
     pkgversions = {}
+    cmd = ['pkg-config', '--list-all']
     try:
-        proc = subprocess.Popen(['pkg-config', '--list-all'], stdout=subprocess.PIPE, close_fds=True)
-        stdout = udecode(proc.communicate()[0])
-        proc.wait()
-        pkgs = []
-        for line in TextIO(stdout):
-            pkg, rest = line.split(None, 1)
-            pkgs.append(pkg)
-
-        # see if we can get the versions "the easy way"
-        try:
-            stdout = subprocess.check_output(['pkg-config', '--modversion'] + pkgs)
-            stdout = udecode(stdout)
-            versions = stdout.splitlines()
-            if len(versions) == len(pkgs):
-                return dict(zip(pkgs, versions))
-        except (subprocess.CalledProcessError, OSError):
-            pass
-
-        # We have to rather inefficiently repeatedly fork to work around
-        # broken pkg-config installations - if any package has a missing
-        # dependency pkg-config will fail entirely.
-        for pkg in pkgs:
-            args = ['pkg-config', '--modversion']
-            args.append(pkg)
-            proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, close_fds=True)
-            stdout = proc.communicate()[0]
-            stdout = udecode(stdout)
-            proc.wait()
-            pkgversions[pkg] = stdout.strip()
+        stdout = subprocess.check_output(cmd, universal_newlines=True)
     except (subprocess.CalledProcessError, OSError): # pkg-config not installed
+        logging.error("{} failed".format(cmd))
+        return pkgversions
+
+    pkgs = []
+    for line in stdout.splitlines():
+        pkg, rest = line.split(None, 1)
+        pkgs.append(pkg)
+
+    # see if we can get the versions "the easy way"
+    try:
+        stdout = subprocess.check_output(['pkg-config', '--modversion'] + pkgs, universal_newlines=True)
+    except (subprocess.CalledProcessError, OSError):
         pass
+    else:
+        versions = stdout.splitlines()
+        if len(versions) == len(pkgs):
+            return dict(zip(pkgs, versions))
+
+    # We have to rather inefficiently repeatedly fork to work around
+    # broken pkg-config installations - if any package has a missing
+    # dependency pkg-config will fail entirely.
+    for pkg in pkgs:
+        cmd = ['pkg-config', '--modversion', pkg]
+        try:
+            stdout = subprocess.check_output(cmd, universal_newlines=True)
+        except (subprocess.CalledProcessError, OSError):
+            logging.error("{} failed".format(cmd))
+            continue
+        pkgversions[pkg] = stdout.strip()
+
     return pkgversions
 
 def get_uninstalled_pkgconfigs(uninstalled):
@@ -324,7 +326,7 @@ class PKSystemInstall(SystemInstall):
             return
 
         logging.info(_('Installing:\n  %s' % ('\n  '.join(pk_package_ids, ))))
-        logging.info(_('This might take a very long time. Do not turn off your computer. You can run `pkmon\' to monitor progress.'))
+        logging.info(_("This might take a very long time. Do not turn off your computer. You can run 'pkmon' to monitor progress."))
 
         txn_tx, txn = self._get_new_transaction()
         txn_tx.InstallPackages(PK_TRANSACTION_FLAG_ENUM_ONLY_TRUSTED, pk_package_ids)
@@ -335,6 +337,43 @@ class PKSystemInstall(SystemInstall):
     @classmethod
     def detect(cls):
         return cmds.has_command('pkcon')
+
+class DNFSystemInstall(SystemInstall):
+    def __init__(self):
+        SystemInstall.__init__(self)
+
+    def install(self, uninstalled, assume_yes):
+        uninstalled_pkgconfigs = get_uninstalled_pkgconfigs(uninstalled)
+        uninstalled_filenames = get_uninstalled_filenames(uninstalled)
+        logging.info(_('Using dnf to install packages.  Please wait.'))
+        package_names = set()
+
+        if not uninstalled_filenames and not uninstalled_pkgconfigs:
+            logging.info(_('Nothing to install'))
+            return
+
+        for name, pkgconfig in uninstalled_pkgconfigs:
+            package_names.add('pkgconfig({})'.format(pkgconfig))
+
+        for name, filename in uninstalled_filenames:
+            package_names.add(filename)
+
+        if not package_names:
+            logging.info(_('Nothing to install'))
+            return
+
+        logging.info('Installing:\n  %s' %('\n  '.join(package_names)))
+        dnf_command = ['dnf', 'install']
+        if assume_yes:
+            dnf_command.append('--assumeyes')
+        if subprocess.call(self._root_command_prefix_args + dnf_command + list(package_names)):
+            logging.error(_('Install failed'))
+        else:
+            logging.info(_('Completed!'))
+
+    @classmethod
+    def detect(cls):
+        return cmds.has_command('dnf')
 
 class PacmanSystemInstall(SystemInstall):
     def __init__(self):
@@ -547,8 +586,7 @@ class AptSystemInstall(SystemInstall):
     def detect(cls):
         return cmds.has_command('apt-file')
 
-# Ordered from best to worst
-_classes = [AptSystemInstall, PacmanSystemInstall, PKSystemInstall]
+_classes = [AptSystemInstall, PacmanSystemInstall, DNFSystemInstall, PKSystemInstall]
 
 if __name__ == '__main__':
     logging.basicConfig(level=logging.INFO)

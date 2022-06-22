@@ -248,6 +248,7 @@ class cmd_build(BuildCommand):
             return 0
 
         if config.check_sysdeps:
+            install_cmd = 'jhbuild sysdeps --install' + (' ' + ' '.join(args) if args else '')
             module_state = module_set.get_module_state(full_module_list)
             if not self.required_system_dependencies_installed(module_state):
                 self.print_system_dependencies(module_state)
@@ -255,7 +256,7 @@ class cmd_build(BuildCommand):
                                    ' Install using the command %(cmd)s or to '
                                    'ignore system dependencies use command-line'
                                    ' option %(opt)s' \
-                                   % {'cmd' : "'jhbuild sysdeps --install'",
+                                   % {'cmd' : "'%s'" % install_cmd,
                                       'opt' : '--nodeps'}))
 
         build = jhbuild.frontends.get_buildscript(config, module_list, module_set=module_set)
@@ -302,6 +303,9 @@ class cmd_buildone(BuildCommand):
             make_option('-x', '--no-xvfb',
                         action='store_true', dest='noxvfb', default=False,
                         help=_('run tests in real X and not in Xvfb')),
+            make_option('-N', '--no-poison',
+                        action='store_true', dest='nopoison', default=False,
+                        help=_("don't poison modules on failure")),
             make_option('-f', '--force',
                         action='store_true', dest='force_policy', default=False,
                         help=_('build even if policy says not to')),
@@ -323,8 +327,16 @@ class cmd_buildone(BuildCommand):
                 default_repo = jhbuild.moduleset.get_default_repo()
                 if not default_repo:
                     continue
-                from jhbuild.modtypes.autotools import AutogenModule
-                module = AutogenModule(modname, default_repo.branch(modname))
+
+                # If the module has not been checkout yet, this will
+                # fail and default to meson
+                if os.path.exists(os.path.join(config.checkoutroot, modname, 'autogen.sh')):
+                    from jhbuild.modtypes.autotools import AutogenModule
+                    module = AutogenModule(modname, default_repo.branch(modname))
+                else:
+                    from jhbuild.modtypes.meson import MesonModule
+                    module = MesonModule(modname, default_repo.branch(modname))
+
                 module.config = config
                 logging.info(_('module "%(modname)s" does not exist, created automatically using repository "%(reponame)s"') % \
                              {'modname': modname, 'reponame': default_repo.name})

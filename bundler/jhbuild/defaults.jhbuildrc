@@ -4,18 +4,17 @@
 
 import os, sys, tempfile
 
+assert sys.version_info[0] == 3, "JHBuild requires Python 3"
+
 if 'GTK_PATH' in os.environ.keys():
     del os.environ['GTK_PATH']
 
 # module directory
-modulesets_dir = SRCDIR
+modulesets_dir = os.path.join(SRCDIR, 'modulesets')
 
 # what modules to build?
-moduleset = 'bigdft'
-modules = [ 'bigdft' ]
-
-def basic_configuration():
-    return os.environ.get("BIGDFT_CONFIGURE_FLAGS")
+moduleset = 'gnome-apps-latest'
+modules = [ 'meta-gnome-core' ]
 
 # policy for modules to build, options are:
 #  - all: build everything requested
@@ -43,25 +42,22 @@ if os.path.exists('/opt/gnome'):
     # if it exists
     prefix = '/opt/gnome'
 else:
-    prefix = os.path.join(os.getcwd(), "install")
+    prefix = '~/jhbuild/install'
 
 top_builddir = '_jhbuild'  # If a relative path, prefix will be prepended
 
 if os.path.exists(os.path.expanduser('~/checkout/gnome')):
     checkoutroot = '~/checkout/gnome/'
 else:
-    checkoutroot = SRCDIR
+    checkoutroot = '~/jhbuild/checkout/'
 
 xdg_cache_home = os.environ.get('XDG_CACHE_HOME',
                                 os.path.join(os.path.expanduser('~'),
                                              '.cache'))
-tarballdir = SRCDIR
+tarballdir = os.path.join(xdg_cache_home, 'jhbuild', 'downloads')
 
 # Set to None to perform builds within the source trees.
-if os.path.samefile(SRCDIR, os.getcwd()):
-  buildroot = os.path.join(os.getcwd(), 'build')
-else:
-  buildroot = os.getcwd()
+buildroot = os.path.join(xdg_cache_home, 'jhbuild', 'build')
 
 # When using srcdir!=builddir builds, this key allows you to use a
 # different builddir name.  Some people like this because it reduces
@@ -82,11 +78,12 @@ except ImportError as _e:
         jobs = 2
 
 # override environment variables, command line arguments, etc
-autogenargs = ''
+autogenargs = '--disable-static --disable-gtk-doc'
 cmakeargs = ''
 mesonargs = '--buildtype=debugoptimized'
 makeargs = ''
 ninjaargs = ''
+setupargs = ''
 cflags = ''
 
 # a alternative install program to use
@@ -102,28 +99,10 @@ module_cmakeargs = {}
 module_mesonargs = {}
 module_makeargs = {}
 module_ninjaargs = {}
+module_setupargs = {}
 module_extra_env = {}
 module_makecheck = {}
 module_nopoison = {}
-
-# Specific autogenargs by default
-module_autogenargs['PyYAML'] = "build_ext -I%(prefix)s/include -L%(prefix)s/lib --rpath=%(prefix)s/lib " % {"prefix": prefix}
-module_autogenargs['PyBigDFT'] = ''
-module_autogenargs['sphinx-fortran'] = ''
-module_autogenargs['sphinx-multibuild'] = ''
-module_autogenargs['spglib'] = ''
-module_cmakeargs['rdkit'] = "-DCMAKE_INSTALL_PREFIX=%(prefix)s -DBoost_IOSTREAMS_LIBRARY:FILEPATH=%(prefix)s/lib -DBoost_SYSTEM_LIBRARY:FILEPATH=%(prefix)s/lib -DBoost_NO_BOOST_CMAKE=TRUE -DBoost_NO_SYSTEM_PATHS=TRUE -DBOOST_ROOT:PATHNAME=%(prefix)s -DBoost_LIBRARY_DIRS:FILEPATH=%(prefix)s/lib " % {"prefix": prefix}
-module_autogenargs['etsf_io'] = "--with-moduledir=%(prefix)s/include " % {"prefix": prefix}
-module_extra_env['simtk'] = {"OPENMM_INCLUDE_PATH": "%(prefix)s/include" % {"prefix": prefix},
-                             "OPENMM_LIB_PATH": "%(prefix)s/lib" % {"prefix": prefix} }
-autogen_packages=['libyaml','GaIn','libxc','chess','bigdft','libABINIT','futile','psolver','spred','atlab']
-
-if basic_configuration() is not None:
-    for pkg in autogen_packages:
-        module_autogenargs[pkg] = basic_configuration()
-    del(pkg)
-
-del(autogen_packages)
 
 # control parts of the build process
 nonetwork     = False  # never touch the network
@@ -170,11 +149,11 @@ export_dir = None
 
 # attempt to detect the system library path
 extra_prefixes = []
-try:
+if hasattr(sys.implementation, '_multiarch') and \
+   os.path.exists('/usr/lib/' + sys.implementation._multiarch):
     # Debian-style multiarch
-    system_libdirs = ['/usr/lib/' + sys._multiarch, '/usr/lib']
-
-except AttributeError:
+    system_libdirs = ['/usr/lib/' + sys.implementation._multiarch, '/usr/lib']
+else:
     # Check the python path and make some reasonable guesses
     system_libdirs = []
     for path in sys.path:
@@ -231,7 +210,7 @@ noxvfb = False
 xvfbargs = ''
 
 # whether to use a local copy of modulesets (instead of fetching them from svn)
-use_local_modulesets = True
+use_local_modulesets = False
 
 # whether to ignore soft dependencies
 ignore_suggests = False
@@ -246,7 +225,7 @@ shallow_clone = False
 print_command_pattern = '%(command)s'
 
 # Check system dependencies. If not dependencies not met, raise error
-check_sysdeps = False
+check_sysdeps = True
 
 # system_prefix used when searching for files within available packages
 # during 'sysdeps --install'
@@ -254,8 +233,8 @@ system_prefix = '/usr'
 
 # A tuple of website name and URL. This is displayed in tinderbox output. URL
 # String may contain the variable %(module)s
-help_website = ('BigDFT Live!',
-                'http://bigdft.org/Wiki/JhbuildIssues/%(module)s')
+help_website = ('Gnome Live!',
+                'http://live.gnome.org/JhbuildIssues/%(module)s')
 
 # Whether '--disable-Werror' should be passed to automake modules
 disable_Werror = True
