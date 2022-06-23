@@ -180,6 +180,7 @@ bigdft-linear-extended:
   retry: 1
 
 pybigdft-examples:
+  #image: ubuntu:latest
   stage: check
   needs: [OpenCL]
   before_script:
@@ -187,13 +188,21 @@ pybigdft-examples:
     - source tmp/install/bin/bigdftvars.sh
     - export BIGDFT_MPIRUN="mpirun -np 3"
   script:
-    - pip uninstall -y scipy
+    - wget -qO- http://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xvj bin/micromamba
+    - eval "$(./bin/micromamba shell hook -s posix)"
+    - micromamba create --name bigdft_client
+    - micromamba activate bigdft_client
+    - micromamba install -c conda-forge pip
     - pip install scipy future py3Dmol
+    - micromamba install -c conda-forge dftd4
+    - micromamba install -c conda-forge dftd4-python
+    - micromamba install -c conda-forge simple-dftd3
+    - micromamba install -c conda-forge dftd3-python    
+    - micromamba install -c conda-forge matplotlib
     - mkdir pybigdft-examples
     - cd pybigdft-examples
     - export SECOND_PYTHONPATH=`echo $PYTHONPATH | sed s/:/\ /g | awk '{print $2}'`
-    - python -m unittest discover -s $SECOND_PYTHONPATH/BigDFT/ -p "check_examples.py" > out.txt
-    - py.test --nbval --disable-warnings ../bigdft-doc/tutorials/Systems.ipynb
+    - python -m unittest discover -s $SECOND_PYTHONPATH/BigDFT/ -p "check_examples.py" | tee out.txt
   artifacts:
     when: always
     paths:
