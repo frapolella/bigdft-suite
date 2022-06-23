@@ -1306,12 +1306,11 @@ def _example():
 
     print(list(sys))
 
-    # Run a calculation. `write_support_function_matrices` and `linear` are
-    # key. You also should be sure to set the atom multipoles.
+    # Run a calculation in the linear mode. 
     inp = Inputfile()
     inp.set_xc("PBE")
-    inp.set_hgrid(0.4)
-    inp.write_support_function_matrices()
+    inp.set_hgrid(0.55)
+    inp.set_psp_nlcc()
     inp["import"] = "linear"
 
     code = SystemCalculator()
