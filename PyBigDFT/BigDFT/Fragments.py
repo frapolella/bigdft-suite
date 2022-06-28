@@ -498,13 +498,16 @@ class Fragment(MutableSequence):
         """
         return sum([at.nel for at in self])
 
-    def rotate_on_axis(self, angle, axis, units="radians"):
+    def rotate_on_axis(self, angle, axis, centroid=None, units="radians"):
         """
         Rotate a fragment along a specific axis.
 
         Args:
           angle (float): angle to rotate along the axis.
           axis (list): a list of floats defining the vector to rotate along.
+          centroid (list): a list of floats defining the center from which
+            the axis comes out. If not specified, we pick the centroid of the
+            fragment.
           units (str): either radians or degrees.
         """
         from math import pi, cos, sin
@@ -520,8 +523,9 @@ class Fragment(MutableSequence):
             raise ValueError("Units must be degrees or radians")
 
         # Translate back to the origin.
-        centroid = self.centroid
-        self.translate(-1.0 * centroid)
+        if centroid is None:
+            centroid = self.centroid
+        self.translate([-1.0 * x for x in centroid])
 
         # Normalize the unit vector.
         vec = array(axis) / norm(axis)
