@@ -387,6 +387,8 @@ class SystemCalculator(Runner):
                    posinp (file or :py:class:`dict`): indicate the posinp file
                            (atomic position file). It can be either a path or a
                            dictionary in the yaml format.
+                   sys (BigDFT.Systems.System): a system class for providing
+                           the atomic data.
 
                 Returns:
                      Logfile: Instance of the logfile associated to the run.
@@ -445,15 +447,20 @@ class SystemCalculator(Runner):
         self._ensure_run_directory()
         # Create the input file (deepcopy because we modify it)
         inp = self.run_options.get('input', {})
-        # from here onwards the local input is a dict and not anymore anothe
+        # from here onwards the local input is a dict and not anymore another
         # class
         local_input = make_dict(inp)
+
         # Add into the dictionary a posinp key
         posinp = self.run_options.get('posinp', None)
+        if posinp is None:
+            sys = self.run_options.get('sys', None)
+            if sys is not None:
+                posinp = sys.get_posinp()
         if posinp is not None:
             local_input['posinp'] = self._posinp_dictionary_value(posinp)
-        # Creating the yaml input file
 
+        # Creating the yaml input file
         if 'input' in self.run_options:
             input_file = self._get_inputfilename()
         elif 'run_names' not in self.run_options:
