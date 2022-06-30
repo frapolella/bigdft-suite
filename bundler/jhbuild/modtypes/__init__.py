@@ -685,12 +685,11 @@ class MetaModule(Package):
         for mod in module_list:
             if mod.branch is None: continue
             if (mod.branch.repository.name == "local" or buildscript.config.nonet):
-                tar = os.path.join(mod.get_builddir(buildscript), os.path.basename(mod.branch.module))
-                try:
-                    shutil.copy(tar, destdir)
-                except:
-                    tar = os.path.join(SRCDIR, os.path.basename(mod.branch.module))
-                    shutil.copy(tar, destdir)
+                tarfile = os.path.basename(mod.branch.module)
+                tar = os.path.join(SRCDIR, tarfile)
+                if not os.path.exists(tar):
+                    tar = os.path.join(mod.get_builddir(buildscript), tarfile)
+                shutil.copy(tar, destdir)
             if hasattr(mod.branch, "patches"):
                 for patch in mod.branch.patches:
                     shutil.copy(os.path.join(SRCDIR, patch[0]), destdir)
