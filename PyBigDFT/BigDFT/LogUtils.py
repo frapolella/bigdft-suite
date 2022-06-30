@@ -76,6 +76,15 @@ def format_iterable(iterable,
     elif mode == 2:
         return iterable
 
+    if indent == 1:
+        # need to return as a yaml plaintext
+        outstr = ['|']
+
+        for line in ret.split('\n'):
+            outstr.append('  ' + line)
+
+        return '\n'.join(outstr)
+
     return '\n' + ret
 
 
