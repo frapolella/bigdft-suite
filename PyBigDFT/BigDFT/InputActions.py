@@ -93,6 +93,7 @@ Setting atomic-based information and other functionalities
    use_gpu_acceleration
    set_orbital_occupancy
    set_external_potential
+   set_kpt_mesh
    set_psp_directory
    set_psp_file
    set_psp_nlcc
@@ -683,6 +684,27 @@ def set_external_potential(inp, mm_pot):
           information on the counter-ions
     """
     __set__(inp, 'dft', 'external_potential', mm_pot)
+
+
+def set_kpt_mesh(inp, method, *, ngkpt=None, kptrlen=None):
+    """
+    Set the K-point mesh.
+
+    Args:
+        method (str): K-point sampling method (auto, mpgrid, manual).
+        ngkpt (list): list of three integers describing number of
+          Monkhorst-Pack grid points (requires method=mpgrid).
+        kptrlen (int): Equivalent length (bohr) of K-space resolution
+          (requires method=auto).
+    """
+    if method not in ["auto", "mpgrid", "manual"]:
+        raise ValueError("Invalid choice of method")
+    __set__(inp, 'kpt', 'method', method)
+
+    if ngkpt is not None:
+        __set__(inp, 'kpt', 'ngkpt', ngkpt)
+    if kptrlen is not None:
+        __set__(inp, 'kpt', 'kptrlen', kptrlen)
 
 
 def set_implicit_solvent(inp, itermax=20, minres=0.0001):
