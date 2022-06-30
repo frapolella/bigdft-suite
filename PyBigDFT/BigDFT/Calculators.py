@@ -496,7 +496,11 @@ class SystemCalculator(Runner):
                 safe_print('Run directory', self.run_dir)
             safe_print('Executing command: ', command)
         # Run the command
-        os.system("cd " + self.run_dir + "; " + command)
+        if not verbose:
+            redirect = " >/dev/null 2>&1"
+        else:
+            redirect = ""
+        os.system("cd " + self.run_dir + "; " + command + redirect)
         return {'timedbg': timedbg, 'logname': self._get_logname()}
 
     def post_processing(self, timedbg, logname, command):
