@@ -115,6 +115,7 @@ class SummerScript(CallableAttrDict):
         run = 'qsub'
 
         text += '\n'.join(['module load ' + str(mod) for mod in self.modules])
+        text += '\n\ncd $PBS_O_WORKDIR'
         text += f'\n\nexport OMP_NUM_THREADS={threads}'
 
         text += f"""
