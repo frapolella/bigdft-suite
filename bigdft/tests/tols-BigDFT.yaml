@@ -2928,7 +2928,7 @@ H2Omultipoles_1:
   Average noise forces: 1.e-10
   Raw forces norm (Ha/Bohr): 1.4e-11
   e: 1.2e-11
-  trace(KH): 1.8e-11
+  trace(KH): 2.0e-11
   Q matrix: 5
   global monopole: 1.2e-11
   z: 1.1e-10
