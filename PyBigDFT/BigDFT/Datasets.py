@@ -90,7 +90,7 @@ class Dataset(Runner):
         Set the dataset ready for appending new runs
         """
         self._logger = logging.getLogger(__name__ + '.Dataset')
-        self._logger.info(f'initialise a dataset with args:')
+        self._logger.info('initialise a dataset with args:')
         self._logger.info(f'{format_iterable(locals())}')
         from copy import deepcopy
         newkwargs = deepcopy(kwargs)

@@ -514,7 +514,7 @@ class URL:
         if not asynchronous:
             ret, err = sub.communicate()
 
-            self._logger.debug(f'returned string:')
+            self._logger.debug('returned string:')
             self._logger.debug(format_iterable(ret.split('\n')))
             if err is not None and err != '':
                 self._logger.warning(f'command: {repr(cmd)}')
@@ -588,7 +588,7 @@ class URL:
         cp_fallback = False
         if hasattr(self, '_permissions'):
             rsync = self._permissions.get('rsync', 'rsync')
-            self._logger.debug(f'validation currently:')
+            self._logger.debug('validation currently:')
             self._logger.debug(f'{format_iterable(self._permissions)}')
             if rsync == self._rsync_cp_fallback:
                 self._logger.warning('rsync not available, but cp_fallback is '
