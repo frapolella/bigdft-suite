@@ -4,6 +4,7 @@ Provides utilities for BigDFT logging events
 
 import logging
 import os
+import warnings
 
 
 def format_iterable(iterable,
@@ -222,7 +223,12 @@ class LogHandler:
         """
         for handler in self._logger.handlers:
             self._logger.removeHandler(handler)
-        file_handler = logging.FileHandler(self._path, mode=self._mode)
+        try:
+            file_handler = logging.FileHandler(self._path, mode=self._mode)
+        except PermissionError:
+            warnings.warn('BigDFT does not have the required permissions '
+                          f'to create a logfile at {self._path}')
+            file_handler = logging.NullHandler()
         formatter = logging.Formatter('%(asctime)s - '
                                       '%(levelname)s - '
                                       '%(name)s.%(funcName)s: '
