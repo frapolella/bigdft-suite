@@ -5,8 +5,8 @@ for use on the Fugaku computer when cross compiling.
 $ . /vol0001/apps/oss/spack/share/spack/setup-env.sh
 
 2. Load in cmake and pip
-spack load cmake@3.17.3%gcc@4.8.5
-spack load py-pip@19.3
+spack load cmake@3.21.4%gcc@11.2.0
+spack load py-pip@21.1.2%gcc@11.2.0
 Use pip to install six and future
 
 3. Now you are ready to compile.
@@ -30,22 +30,13 @@ def env_configuration():
     env["CXX"] = "FCCpx"
     env["FCFLAGS"] = "-SSL2BLAMP -Kfast,openmp,noautoobjstack"
     env["FFLAGS"] = "-Kfast"
-    env["CFLAGS"] = "-g -std=gnu99 -O3 -I" + path.join(getcwd(), "install", "include")
-    env["--with-ext-linalg"] = "-fjlapackex"
+    env["CFLAGS"] = "-g -std=gnu99 -O2 -I" + path.join(getcwd(), "install", "include")
+    env["--with-ext-linalg"] = "-fjlapackex -SCALAPACK"
     env["LIBS"] = "-SSL2BLAMP -Kfast,openmp -Nlibomp"
     env["--build"] = "x86_64-redhat-linux"
     env["--host"] = "sparc-fujitsu-linux"
 
     return " ".join(['"' + x + '=' + y + '"' for x, y in env.items()])
-
-def python_configuration():
-    '''
-    Specifies the configure line for python packages.
-
-    Note: this doesn't really work. We will end up compiling any cython with
-    the wrong compiler.
-    '''
-    return ""
 
 def ntpoly_configuration():
     ''' 
@@ -55,7 +46,6 @@ def ntpoly_configuration():
 
     cmake_flags = {}
     cmake_flags["CMAKE_Fortran_FLAGS_RELEASE"] = "-SSL2BLAMP -Kfast,openmp"
-    cmake_flags["FORTRAN_ONLY"] = "YES"
     cmake_flags["CMAKE_Fortran_COMPILER"] = "mpifrtpx"
     cmake_flags["CMAKE_C_COMPILER"] = "mpifccpx"
     cmake_flags["CMAKE_CXX_COMPILER"] = "mpiFCCpx"
@@ -64,13 +54,8 @@ def ntpoly_configuration():
 
     return " ".join(['-D' + x + '="' + y + '"' for x, y in cmake_flags.items()])
 
+autogenargs = env_configuration()
 module_cmakeargs.update({
     'ntpoly': ntpoly_configuration()
-})
-
-autogenargs = env_configuration()
-
-module_autogenargs.update({
-   'biopython': python_configuration()
 })
 
