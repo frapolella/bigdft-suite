@@ -8,7 +8,7 @@ include $(srcdir)/../check.mk
 EXTRA_DIST = test-overlapgeneral.ref.yaml \
 	inputdata1.fake inputdata2.fake inputdata3.fake
 
-check_PROGRAMS = driver
+# check_PROGRAMS = driver
 
 AM_FCFLAGS = -I$(top_builddir)/includes -I. @LIBABINIT_INCLUDE@ @LIB_XC_CFLAGS@  @MPI_INCLUDE@
 AM_LDFLAGS = -L$(top_builddir)/src
