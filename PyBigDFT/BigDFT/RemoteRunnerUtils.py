@@ -915,8 +915,10 @@ class RemoteScript(RemoteFunction):
 
     def _make_run(self, run_dir):
         self.runfile = self.name + "-run.sh"
-        self._logger.info(f'making run with runfile {self.runfile}, and '
-                          f'script: \n{self.script}')
+        self._logger.info(f'making run with runfile {self.runfile}, '
+                          'and script:')
+        yaml_script = '\n  '.join(self.script.split('\n'))
+        self._logger.info(f'|\n{yaml_script}')
         return self.script
 
 
