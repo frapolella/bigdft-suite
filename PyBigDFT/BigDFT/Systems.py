@@ -1037,7 +1037,7 @@ def select_from_view(view, targets):
 
 
 def flatten_from_view(target, view):
-    """Include all the fragments of the view which define target."""
+    """Include all the fragments of the view which define the target."""
     if view is None:
         flattened_target = target
     else:

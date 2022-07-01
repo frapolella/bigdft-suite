@@ -147,7 +147,7 @@ class CompileCodeScript(CallableAttrDict):
             builder = join(self.sourcedir, 'bundler', 'jhbuild.py')
         rcfile = '-f '+self.rcfile if 'rcfile' in self else ''
         commands = '\n'.join(
-            ['cd $PREFIX/../',
+            ['mkdir $PREFIX/../ && cd $PREFIX/../',
              ' '.join([python, builder, rcfile, self.action, self.package,
                       '1>stdout', '2>stderr']), 'cd -'
              ]
