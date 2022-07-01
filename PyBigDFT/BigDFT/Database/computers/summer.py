@@ -28,7 +28,7 @@ max_per_node: 32
 omp_thread_limit: -1  # set +ve to limit the OMP threading
 extra_lines: []
 mpi_command_line: ''
-check_resources: True
+check_resources: False
 """
 
 
