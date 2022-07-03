@@ -162,5 +162,9 @@ Release_2020_03_1.tar.gz
 dill*
 /bigdft-doc/coverage.yaml
 /bigdft-doc/tutorials/Testing/
-/bigdft-doc/tutorials/BigDFT_log.yaml
+/bigdft-doc/tutorials/debug/
+/bigdft-doc/tutorials/logfiles/
+/bigdft-doc/tutorials/*.yaml
+!/bigdft-doc/tutorials/log-*.yaml
+!/bigdft-doc/tutorials/*_minimal.yaml
 /PyBigDFT/source/*.rst

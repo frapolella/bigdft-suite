@@ -2,12 +2,13 @@
   #This file indicates the minimal set of input variables which has to be given to perform 
   #the run. The code would produce the same output if this file is used as input.
  posinp:
+   cell: [.inf, .inf, .inf]
    positions:
    - N: [0.0, 0.0, 0.5488]
-     frag: [molecule, 0]
+     frag: [N, 0]
    - N: [0.0, 0.0, -0.5488]
-     frag: [molecule, 0]
+     frag: [N, 1]
    units: angstroem
    properties:
      format: yaml
-     source: input.yaml
+     source: N2.yaml
