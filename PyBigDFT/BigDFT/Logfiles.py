@@ -654,7 +654,7 @@ class Logfile():
         mesh = self.kpt_mesh  # : K-points grid
         if isinstance(mesh, int):
             mesh = [mesh, ]*3
-        if self.astruct['Cell'][1] == float('inf'):
+        if self.astruct['cell'][1] == float('inf'):
             mesh[1] = 1
         return BZ.BrillouinZone(self.astruct, mesh, self.evals,
                                 self.fermi_level)
