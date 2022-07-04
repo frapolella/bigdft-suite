@@ -338,6 +338,8 @@ doc/Makefile
 liborbs/Makefile
 liborbs/src/Makefile
 liborbs/src/convolutions-c/Makefile
+liborbs/tests/Makefile
+liborbs/tests/unit-tests/Makefile
 src/bigdft-tool
 src/Makefile
 src/helpers/Makefile

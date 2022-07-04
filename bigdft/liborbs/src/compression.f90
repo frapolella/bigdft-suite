@@ -51,13 +51,73 @@ module compression
   public :: nullify_wfd_to_wfd,tolr_set_strategy
   public :: cproj_dot,cproj_pr_p_psi,pr_dot_psi
   public :: wfd_to_wfd_skip,free_tolr_ptr,init_tolr,wnrm2
+  public :: wfd_to_wfd_keys, wfd_to_wfd_keys_pack, wfd_to_wfd_mask, wfd_to_wfd_mask_pack
   public :: nullify_wfd_pointers,broadcast_wfd_keys
   public :: wfd_keys_from_buffer
   public :: init_from_full_grids, init_from_sub_grids, extract_from_box, extract_from_sphere
   public :: wfd_null, wfd_to_wfd_null
   public :: send_wfd_keys, recv_wfd_keys
+  public :: wfd_is_global
+  public :: operator(==)
+
+  interface operator(==)
+     module procedure wfd_equals, wfd_to_wfd_equals
+  end interface operator(==)
 
 contains
+
+  pure function a1_equals(a1, a2) result(equal)
+    implicit none
+    integer, dimension(:), intent(in) :: a1, a2
+
+    logical :: equal
+
+    equal = all(shape(a1) == shape(a2))
+    if (equal) equal = all(a1 == a2)
+  end function a1_equals
+
+  pure function a2_equals(a1, a2) result(equal)
+    implicit none
+    integer, dimension(:, :), intent(in) :: a1, a2
+
+    logical :: equal
+
+    equal = all(shape(a1) == shape(a2))
+    if (equal) equal = all(a1 == a2)
+  end function a2_equals
+
+  elemental pure function wfd_equals(wfd1, wfd2) result(equal)
+    implicit none
+    type(wavefunctions_descriptors), intent(in) :: wfd1, wfd2
+    logical :: equal
+
+    equal = .false.
+    if (wfd1%nvctr_c /= wfd2%nvctr_c .or. &
+         wfd1%nvctr_f /= wfd2%nvctr_f .or. &
+         wfd1%nseg_c /= wfd2%nseg_c .or. &
+         wfd1%nseg_f /= wfd2%nseg_f) return
+    if (associated(wfd1%keyglob) .neqv. associated(wfd2%keyglob)) return
+    if (associated(wfd1%keyglob)) then
+       if (.not. a2_equals(wfd1%keyglob, wfd2%keyglob)) return
+    end if
+
+    if (associated(wfd1%keygloc) .neqv. associated(wfd2%keygloc)) return
+    if (associated(wfd1%keygloc)) then
+       if (.not. a2_equals(wfd1%keygloc, wfd2%keygloc)) return
+    end if
+
+    if (associated(wfd1%keyvglob) .neqv. associated(wfd2%keyvglob)) return
+    if (associated(wfd1%keyvglob)) then
+       if (.not. a1_equals(wfd1%keyvglob, wfd2%keyvglob)) return
+    end if
+
+    if (associated(wfd1%keyvloc) .neqv. associated(wfd2%keyvloc)) return
+    if (associated(wfd1%keyvloc)) then
+       if (.not. a1_equals(wfd1%keyvloc, wfd2%keyvloc)) return
+    end if
+
+    equal = .true.
+  end function wfd_equals
 
   pure function wfd_null() result(wfd)
     implicit none
@@ -81,6 +141,23 @@ contains
     call release_wfd(wfd)
     nullify(wfd%buffer)
   end subroutine nullify_wfd_pointers
+
+  elemental pure function wfd_to_wfd_equals(wfd1, wfd2) result(equal)
+    implicit none
+    type(wfd_to_wfd), intent(in) :: wfd1, wfd2
+    logical :: equal
+
+    equal = .false.
+    if (wfd1%strategy /= wfd2%strategy .or. &
+         wfd1%nmseg_c /= wfd2%nmseg_c .or. &
+         wfd1%nmseg_f /= wfd2%nmseg_f) return
+    if (associated(wfd1%mask) .neqv. associated(wfd2%mask)) return
+    if (associated(wfd1%mask)) then
+       if (.not. a2_equals(wfd1%mask, wfd2%mask)) return
+    end if
+
+    equal = .true.
+  end function wfd_to_wfd_equals
 
   !creators
   pure function wfd_to_wfd_null() result(tolr)
@@ -127,6 +204,38 @@ contains
 
     wfd_to_wfd_skip = tolr%strategy == STRATEGY_SKIP
   end function wfd_to_wfd_skip
+
+  pure function wfd_to_wfd_keys_pack(tolr)
+    implicit none
+    type(wfd_to_wfd), intent(in) :: tolr
+    logical :: wfd_to_wfd_keys_pack
+
+    wfd_to_wfd_keys_pack = tolr%strategy == STRATEGY_KEYS_PACK
+  end function wfd_to_wfd_keys_pack
+
+  pure function wfd_to_wfd_mask_pack(tolr)
+    implicit none
+    type(wfd_to_wfd), intent(in) :: tolr
+    logical :: wfd_to_wfd_mask_pack
+
+    wfd_to_wfd_mask_pack = tolr%strategy == STRATEGY_MASK_PACK
+  end function wfd_to_wfd_mask_pack
+
+  pure function wfd_to_wfd_mask(tolr)
+    implicit none
+    type(wfd_to_wfd), intent(in) :: tolr
+    logical :: wfd_to_wfd_mask
+
+    wfd_to_wfd_mask = tolr%strategy == STRATEGY_MASK
+  end function wfd_to_wfd_mask
+
+  pure function wfd_to_wfd_keys(tolr)
+    implicit none
+    type(wfd_to_wfd), intent(in) :: tolr
+    logical :: wfd_to_wfd_keys
+
+    wfd_to_wfd_keys = tolr%strategy == STRATEGY_KEYS
+  end function wfd_to_wfd_keys
 
 
   !> here we should have already defined the number of segments
