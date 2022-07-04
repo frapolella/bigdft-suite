@@ -12,7 +12,6 @@ program locreg_test
   use locreg_operations
   use box
   use f_trees
-  use BigDFT_API, only: bigdft_init_errors,bigdft_init_timing_categories
   implicit none
   !logical :: correct
   real(f_double) :: cutoff,crmult,frmult
@@ -26,9 +25,6 @@ program locreg_test
   
 
   call f_lib_initialize()
-
-  call bigdft_init_errors()
-  call bigdft_init_timing_categories()
 
   call yaml_argparse(options,&
        '- {name: hgrid, shortname: g, default: 0.333, help_string: hgrid}'//f_cr//&
@@ -48,7 +44,7 @@ program locreg_test
   !call yaml_map('Dict posinp',dict_posinp%d)
 
   !define the global localization region
-  call define_lr(Glr,dict_posinp,crmult,frmult,hgrids)
+  !call define_lr(Glr,dict_posinp,crmult,frmult,hgrids)
 
   call dict_free(options)
   call f_tree_free(dict_posinp)

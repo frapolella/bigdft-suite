@@ -1,6 +1,6 @@
 !> test program for the function projection in wavelets
 program kinetic_operator
-  use module_defs, only: UNINITIALIZED
+  use f_precisions, only: UNINITIALIZED
   use futile
   use box
   use f_functions
@@ -8,7 +8,6 @@ program kinetic_operator
   use gaussians
   use locreg_operations
   use f_trees
-  use BigDFT_API, only: bigdft_init_errors,bigdft_init_timing_categories
   use numerics
   use compression, only: wnrm2
   use multipole_preserving
@@ -57,9 +56,6 @@ program kinetic_operator
   iproc=0
   call f_lib_initialize()
  
-  call bigdft_init_errors()
-  call bigdft_init_timing_categories()
-
   call yaml_argparse(options,&
        '- {name: hgrid, shortname: g, default: 0.8, help_string: hgrid}'//f_cr//&
        '- {name: nstress, shortname: n, default: 1, help_string: nstress}'//f_cr//&
@@ -173,7 +169,7 @@ program kinetic_operator
       if (iproc==0) call yaml_map('Gaussian center',rxyz)
       call dict_free(options)
       
-      call define_lr(lr,dict_posinp,crmult,frmult,hgrids)
+      !call define_lr(lr,dict_posinp,crmult,frmult,hgrids)
     
       call f_tree_free(dict_posinp)
       call allocate_workarrays_projectors(lr%d%n1, lr%d%n2, lr%d%n3, wp)
@@ -191,8 +187,8 @@ program kinetic_operator
          call yaml_map('k',k)
          call yaml_map('acell',acell_cur)
          call yaml_map('da',da)
-         call yaml_map('Controvariant Metric',lr%mesh%gu)
-         call yaml_map('mesh%detgd',lr%mesh%detgd)
+         call yaml_map('Controvariant Metric',lr%mesh%dom%gu)
+         call yaml_map('mesh%detgd',lr%mesh%dom%detgd)
          call yaml_map('lr%mesh%ndim',lr%mesh%ndim)
          call yaml_map('lr%mesh%volume_element',lr%mesh%volume_element)
          call yaml_map('lr%mesh_coarse%volume_element',lr%mesh%volume_element)
@@ -259,9 +255,9 @@ program kinetic_operator
      
       val(is,ii)=0.d0
       do i=1,3
-       val(is,ii)=val(is,ii)+lr%mesh%gu(i,ii)*stress_3_3(i,ii)
+       val(is,ii)=val(is,ii)+lr%mesh%dom%gu(i,ii)*stress_3_3(i,ii)
       end do
-      detgd(is)=lr%mesh%detgd
+      detgd(is)=lr%mesh%dom%detgd
       volele(is)=lr%mesh%volume_element
 
       ! calculate the kinetic energy in Daubechies (to be compared to the bigdft ekin)
@@ -343,7 +339,7 @@ program kinetic_operator
      stress_ana(is,ii)=-2.d0*real(lr%mesh%ndim,kind=8)*dene(is)/(acell_var(is)*acell_var(is))
     else
      !stress_ana(is,ii)=-dene(is)/(acell*acell)/mesh%detgd
-     stress_ana(is,ii)=-2.d0*real(lr%mesh%ndim,kind=8)*dene(is)/(acelli*acelli)/sqrt(lr%mesh%detgd)
+     stress_ana(is,ii)=-2.d0*real(lr%mesh%ndim,kind=8)*dene(is)/(acelli*acelli)/sqrt(lr%mesh%dom%detgd)
     end if
     if (wrtfiles) write(unit3,'(1(1x,i8),8(1x,1pe26.14e3))')is,acell_var(is),&
                   ene_acell(is),dene(is),stress_ana(is,ii),val(is,ii),stress_kin(is,1,1),&
@@ -370,10 +366,10 @@ program kinetic_operator
    else  
     if (iproc==0) then
      call yaml_map('Angles',[alpha,beta,gamma]*180.0_f_double*oneopi)
-     call yaml_map('Contravariant Metric',lr%mesh%gu)
-     call yaml_map('Covariant Metric',lr%mesh%gd)
-     call yaml_map('Product of the two',matmul(lr%mesh%gu,lr%mesh%gd))
-     call yaml_map('Covariant determinant',lr%mesh%detgd)
+     call yaml_map('Contravariant Metric',lr%mesh%dom%gu)
+     call yaml_map('Covariant Metric',lr%mesh%dom%gd)
+     call yaml_map('Product of the two',matmul(lr%mesh%dom%gu,lr%mesh%dom%gd))
+     call yaml_map('Covariant determinant',lr%mesh%dom%detgd)
     end if
  
     if (iproc == 0) then
@@ -411,10 +407,10 @@ program kinetic_operator
       implicit none
       type(f_enumerator), intent(in) :: method
       real(f_double), dimension(*) :: psi
-      call gaussian_to_wavelets_locreg(lr%mesh_coarse,0,&
-           1,coeff,expo,UNINITIALIZED(1.0_f_double),&
-           1,1,rxyz,kpoint,&
-           1,lr,wp,psi,method=method)
+!!$      call gaussian_to_wavelets_locreg(lr%mesh_coarse,0,&
+!!$           1,coeff,expo,UNINITIALIZED(1.0_f_double),&
+!!$           1,1,rxyz,kpoint,&
+!!$           1,lr,wp,psi,method=method)
     end subroutine project    
 
 end program kinetic_operator
@@ -453,14 +449,14 @@ end program kinetic_operator
       integer :: m,i,ii,j,kk
       real(f_double), dimension(3) :: coeffs,Inte,acell_cur
 
-      call get_projector_coeffs(ncplx_g,l,n,ider,nterm_max,coeff,expo,&
-           nterms,lxyz,sigma_and_expo,factors)
+!!$      call get_projector_coeffs(ncplx_g,l,n,ider,nterm_max,coeff,expo,&
+!!$           nterms,lxyz,sigma_and_expo,factors)
 
       !call gaussian_real_space_set(g,sqrt(onehalf/expo(1)),1,factors,lxyz)
-      call gaussian_real_space_set(g,sigma_and_expo(1),1,factors,lxyz(1,:,1),[0],16)
+!!$      call gaussian_real_space_set(g,sigma_and_expo(1),1,factors,lxyz(1,:,1),[0],16)
       call f_zero(gaussian)
       bit=box_iter(lr%mesh)
-      call three_dimensional_density(bit,g,sqrt(lr%mesh%volume_element),rxyz,gaussian)
+!!$      call three_dimensional_density(bit,g,sqrt(lr%mesh%volume_element),rxyz,gaussian)
 
       !for the moment only with s projectors (l=0,n=1)
       noxyz=rxyz-oxyz
@@ -570,8 +566,8 @@ end program kinetic_operator
       real(f_double) :: fact,length
       real(f_double), dimension(3) :: coeffs
 
-      call get_projector_coeffs(ncplx_g,l,n,ider,nterm_max,coeff,expo,&
-           nterms,lxyz,sigma_and_expo,factors)
+!!$      call get_projector_coeffs(ncplx_g,l,n,ider,nterm_max,coeff,expo,&
+!!$           nterms,lxyz,sigma_and_expo,factors)
 
      coeffs=[1.0_f_double,0.0_f_double,0.0_f_double] 
 
