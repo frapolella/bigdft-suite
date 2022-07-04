@@ -13,33 +13,36 @@ module f_unittests
      module procedure run_serial, run_parallel
   end interface run
 
-  public :: run, compare, verify, skip
+  public :: run, compare, verify, skip, expectFailure
 
   integer :: ERR_SKIPPED_ID = 0
+  integer :: ERR_EXPECTED_ID = 0
 
 contains
-  function isSkipped(errors, reason)
+  function isError(errors, id, reason)
     use dictionaries
     implicit none
     type(dictionary), pointer :: errors
+    integer, intent(in) :: id
     character(len = *), intent(out) :: reason
-    logical :: isSkipped
+    logical :: isError
 
     type(dictionary), pointer :: iter
     integer :: ierr
 
-    isSkipped = .false.
+    isError = .false.
     iter => dict_iter(errors)
     do while (associated(iter))
        ierr = iter // "Id"
-       isSkipped = ierr == ERR_SKIPPED_ID
-       if (isSkipped) then
+       isError = ierr == id
+       if (isError) then
           reason = iter // "Additional Info"
+          call dict_remove(errors, dict_key(iter))
           return
        end if
        iter => dict_next(iter)
     end do
-  end function isSkipped
+  end function isError
   
   subroutine output(test, errors)
     use yaml_output
@@ -54,9 +57,14 @@ contains
     call yaml_sequence(advance = "no")
     if (associated(errors)) then
        call yaml_mapping_open(test)
-       if (isSkipped(errors, reason)) then
+       if (isError(errors, ERR_SKIPPED_ID, reason)) then
           call yaml_map("status", "skipped")
           call yaml_map("reason", reason)
+       else if (isError(errors, ERR_EXPECTED_ID, reason)) then
+          call yaml_map("status", "failed")
+          call yaml_map("expected", .true.)
+          call yaml_map("reason", reason)
+          if (associated(errors)) call yaml_map("error", errors)
        else
           call yaml_map("status", "failed")
           call yaml_map("error", errors)
@@ -141,6 +149,17 @@ contains
     end if
     call f_err_throw(reason, ERR_SKIPPED_ID)
   end subroutine skip
+
+  subroutine expectFailure(reason)
+    use dictionaries
+    implicit none
+    character(len = *), intent(in), optional :: reason
+
+    if (ERR_EXPECTED_ID == 0) then
+       call f_err_define("REGTESTS_EXPECT", "expected test failure", ERR_EXPECTED_ID)
+    end if
+    call f_err_throw(reason, ERR_EXPECTED_ID)
+  end subroutine expectFailure
 
   subroutine verify(val, label)
     use dictionaries

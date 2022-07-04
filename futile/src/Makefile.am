@@ -7,7 +7,7 @@ dynlib_DATA      = $(futile_dynlib)
 noinst_DATA      = $(futile_linklib)
 module_DATA      = $(modules)
 pyexec_DATA      = $(pymodule)
-dist_bin_SCRIPTS = $(memcheck_script)
+dist_bin_SCRIPTS = $(memcheck_script) f_unit_test_driver.py
 
 if CC_AUTOBUILD_DYNAMIC_LIBS
 memcheck_script = f_memcheck
@@ -42,6 +42,7 @@ libpyimp_a_SOURCES = pyobjs.c
 EXTRA_DIST = compare-scalar-inc.f90 compare-array-inc.f90 compare-array-inc-size.f90
 
 f_lib_highlev.o: f_lib_highlev.f90 configure.inc
+f_unit_tests.o: f_unit_tests.f90 compare-scalar-inc.f90 compare-array-inc.f90 compare-array-inc-size.f90
 
 if CAPITALIZE
 modules = F_LIB_PACKAGE.@MODULE_EXT@ FUTILE.@MODULE_EXT@ F_UNITTESTS.@MODULE_EXT@
