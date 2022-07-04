@@ -597,7 +597,7 @@ class RemoteDataset(Dataset):
 
     def _issue_data_transfer(self):
         for (remote, local), flist in self.transfers.items():
-            self.url.rsync(flist, remote, local)
+            self.url.rsync(flist, local, remote, push=False)
         self.transfers = {}
         getattr(self, 'transferred', set()).union(self.to_transfer)
         delattr(self, 'to_transfer')
