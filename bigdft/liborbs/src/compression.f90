@@ -72,11 +72,7 @@ contains
     wfd%nvctr_f=0
     wfd%nseg_c=0
     wfd%nseg_f=0
-    nullify(wfd%keyglob)
-    nullify(wfd%keygloc)
-    nullify(wfd%keyvglob)
-    nullify(wfd%keyvloc)
-    nullify(wfd%buffer)
+    call nullify_wfd_pointers(wfd)
   end subroutine nullify_wfd
 
   pure subroutine nullify_wfd_pointers(wfd)
@@ -269,13 +265,13 @@ contains
 
   !> bring one localization region on all the mpi processes
   !assume the in-place approach
-  subroutine broadcast_wfd_keys(wfd,source,mpi_comm)
+  subroutine broadcast_wfd_keys(wfd,source,mpi_comm, global)
     use wrapper_MPI
-    use liborbs_errors
     implicit none
     integer, intent(in) :: source
     type(wavefunctions_descriptors), intent(inout) :: wfd !assume that the segments are known by everyone
     integer, intent(in) :: mpi_comm
+    logical, intent(in), optional :: global
 
     integer :: iproc, ierr
 
@@ -284,11 +280,7 @@ contains
 
     !assume the local approach with glob and loc allocated differently
     if (.not. associated(wfd%buffer)) then
-       call allocate_wfd(wfd)
-    else if (wfd_is_global(wfd)) then
-       call f_err_throw('Broadcast of keys only works with local allocations', &
-            err_id=LIBORBS_COMPRESSION_ERROR())
-       return
+       call allocate_wfd(wfd, global)
     end if
     !then fill the array
     call fmpi_bcast(wfd%buffer,root=source,comm=mpi_comm)
