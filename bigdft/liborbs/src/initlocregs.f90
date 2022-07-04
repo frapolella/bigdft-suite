@@ -1441,25 +1441,33 @@ subroutine fracture_periodic_zone(nzones,Glr,Llr,outofzone,astart,aend)
 END SUBROUTINE fracture_periodic_zone
 
 !> routine moved as external to the module to avoid the compiler to create temporary arrays in the stack
-subroutine transform_keyglob_to_keygloc(gmesh,Llr,nseg,keyglob,keygloc)
+subroutine transform_keyglob_to_keygloc(n1, n2, n3, nbox_local,nseg,keyglob,keygloc)
   use dynamic_memory
   use liborbs_errors
-  use locregs, only: locreg_descriptors
-  use box
   implicit none
-  type(cell), intent(in) :: gmesh
-  type(locreg_descriptors),intent(in) :: Llr
+  integer, intent(in) :: n1, n2, n3
+  integer, dimension(2, 3), intent(in) :: nbox_local
   integer, intent(in) :: nseg
   integer, dimension(2,nseg),intent(in) :: keyglob
   integer, dimension(2,nseg),intent(out) :: keygloc
   !local variables
   integer :: j, j0, ii, iz, iy, ix, n1p1, np, span
+  integer :: ns1, ns2, ns3, dn1, dn2, dn3
 
   call f_routine(id='transform_keyglob_to_keygloc')
 
-  if (all(Llr%mesh%dom%bc == 0)) then
-     n1p1=gmesh%ndims(1)
-     np=n1p1*gmesh%ndims(2)
+  ns1 = nbox_local(1, 1)
+  ns2 = nbox_local(1, 2)
+  ns3 = nbox_local(1, 3)
+  dn1 = nbox_local(2, 1) - nbox_local(1, 1)
+  dn2 = nbox_local(2, 2) - nbox_local(1, 2)
+  dn3 = nbox_local(2, 3) - nbox_local(1, 3)
+  if (ns1 == 0 .and. ns2 == 0 .and. ns3 == 0 .and. &
+       dn1 == (n1 - 1) .and. dn2 == (n2 - 1) .and. dn3 == (n3 - 1)) then
+     call f_memcpy(n = nseg * 2, src = keyglob, dest = keygloc(1,1))
+  else
+     n1p1=n1
+     np=n1p1*n2
      do j = 1, nseg
         ! Writing keyglob in cartesian coordinates
         j0 = keyglob(1,j)
@@ -1470,43 +1478,41 @@ subroutine transform_keyglob_to_keygloc(gmesh,Llr,nseg,keyglob,keygloc)
         iy = ii/n1p1
         ix = ii-iy*n1p1
 
-        ! Apply periodicity
-        call withPer(ix, Llr%ns1, Llr%d%n1, gmesh%ndims(1), gmesh%dom%bc(1) == 1)
-        call withPer(iy, Llr%ns2, Llr%d%n2, gmesh%ndims(2), gmesh%dom%bc(2) == 1)
-        call withPer(iz, Llr%ns3, Llr%d%n3, gmesh%ndims(3), gmesh%dom%bc(3) == 1)
+!!$        ! Apply periodicity
+!!$        call withPer(ix, ns1, dn1, n1, gmesh%dom%bc(1) == 1)
+!!$        call withPer(iy, ns2, dn2, n2, gmesh%dom%bc(2) == 1)
+!!$        call withPer(iz, ns3, dn3, n3, gmesh%dom%bc(3) == 1)
         ! Checking consistency
-        if(iz < Llr%ns3 .or. iy < Llr%ns2 .or. ix < Llr%ns1) &
+        if(iz < ns3 .or. iy < ns2 .or. ix < ns1) &
              call f_err_throw('transform_keyglob_to_keygloc : minimum overflow', &
              err_id=LIBORBS_COMPRESSION_ERROR())
-        if(iz > Llr%ns3+Llr%d%n3 .or. iy > Llr%ns2+Llr%d%n2 .or. ix > Llr%ns1+Llr%d%n1 .or. ix + span > Llr%ns1+Llr%d%n1) &
+        if(iz > ns3+dn3 .or. iy > ns2+dn2 .or. ix > ns1+dn1 .or. ix + span > ns1+dn1) &
              call f_err_throw('transform_keyglob_to_keygloc : maximum overflow', &
              err_id=LIBORBS_COMPRESSION_ERROR())
 
-        keygloc(1,j) = (iz-Llr%ns3)*(Llr%d%n1+1)*(Llr%d%n2+1) + (iy-Llr%ns2)*(Llr%d%n1+1) + (ix-Llr%ns1) + 1
-!!$        if (ix + span > Llr%ns1 + Llr%d%n1) span = Llr%ns1 + Llr%d%n1 - ix
+        keygloc(1,j) = (iz-ns3)*(dn1+1)*(dn2+1) + (iy-ns2)*(dn1+1) + (ix-ns1) + 1
+!!$        if (ix + span > ns1 + dn1) span = ns1 + dn1 - ix
         keygloc(2,j) = keygloc(1,j) + span
      end do
-  else
-     call f_memcpy(n = nseg * 2, src = keyglob, dest = keygloc(1,1))
   end if
 
   call f_release_routine()
 
-contains
-  subroutine withPer(i, is, in, N, per)
-    implicit none
-    integer, intent(inout) :: i
-    integer, intent(in) :: is, in, N
-    logical, intent(in) :: per
-
-    if (.not. per) return
-    do while (i > is + in)
-       i = i - N
-    end do
-    do while (i < is)
-       i = i + N
-    end do
-  end subroutine withPer
+!!$contains
+!!$  subroutine withPer(i, is, in, N, per)
+!!$    implicit none
+!!$    integer, intent(inout) :: i
+!!$    integer, intent(in) :: is, in, N
+!!$    logical, intent(in) :: per
+!!$
+!!$    if (.not. per) return
+!!$    do while (i > is + in)
+!!$       i = i - N
+!!$    end do
+!!$    do while (i < is)
+!!$       i = i + N
+!!$    end do
+!!$  end subroutine withPer
 end subroutine transform_keyglob_to_keygloc
 
 

@@ -899,18 +899,21 @@ contains
     nbox(:, 3) = (/ 0, n3 /)
     
     call init_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox, logrid_f, nbox, &
-         .true., .true.)
+         .true.)
   end subroutine init_from_full_grids
 
-  subroutine init_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox_c, logrid_f, nbox_f, do_allocate, global)
+  subroutine init_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox_c, logrid_f, nbox_f, do_allocate, nbox_local)
     use f_precisions, only: f_byte
+    use dynamic_memory
     implicit none
     type(wavefunctions_descriptors), intent(out) :: wfd
     integer, intent(in) :: n1, n2, n3
     integer, dimension(2, 3), intent(in) :: nbox_c, nbox_f
-    logical(f_byte), dimension(:,:,:), intent(in) :: logrid_c,logrid_f
+    logical(f_byte), dimension(0:n1,0:n2,0:n3), intent(in) :: logrid_c,logrid_f
     logical, intent(in), optional :: do_allocate
-    logical, intent(in), optional :: global
+    integer, dimension(2, 3), intent(in), optional :: nbox_local
+
+    call nullify_wfd(wfd)
     
     ! Do the coarse region.
     call num_segkeys(n1,n2,n3, nbox_c(1,1),nbox_c(2,1), nbox_c(1,2),nbox_c(2,2), &
@@ -925,7 +928,7 @@ contains
     if (.not. do_allocate) return
 
     ! allocations for arrays holding the wavefunctions and their data descriptors
-    call allocate_wfd(wfd, global)
+    call allocate_wfd(wfd, global = .not. present(nbox_local))
 
     ! now fill the wavefunction descriptor arrays
     ! coarse grid quantities
@@ -937,6 +940,16 @@ contains
        call segkeys(n1,n2,n3,nbox_f(1,1),nbox_f(2,1), nbox_f(1,2),nbox_f(2,2), &
             nbox_f(1,3),nbox_f(2,3), logrid_f, wfd%nseg_f, &
             wfd%keyglob(1,wfd%nseg_c+1), wfd%keyvglob(wfd%nseg_c+1))
+    end if
+
+    if (present(nbox_local)) then
+       call transform_keyglob_to_keygloc(n1 + 1, n2 + 1, n3 + 1, nbox_local, &
+            wfd%nseg_c, wfd%keyglob(1,1), wfd%keygloc(1,1))
+       if (wfd%nseg_f > 0) then
+          call transform_keyglob_to_keygloc(n1 + 1, n2 + 1, n3 + 1, nbox_local, &
+               wfd%nseg_f, wfd%keyglob(1, wfd%nseg_c + 1), wfd%keygloc(1, wfd%nseg_c + 1))
+       end if
+       call f_memcpy(n = wfd%nseg_c + wfd%nseg_f, src = wfd%keyvglob(1), dest = wfd%keyvloc(1))
     end if
   end subroutine init_from_sub_grids
 
