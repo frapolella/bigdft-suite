@@ -61,12 +61,13 @@ OpenCL:
       - tmp/futile
       - atlab
       - tmp/atlab
+      - liborbs
+      - tmp/liborbs
       - psolver
       - tmp/psolver
       - bigdft
       - tmp/bigdft
       - tmp/install
-
 
 .test_environment_variables: &test_environment_variables
   - export OMPI_MCA_btl_vader_single_copy_mechanism=none
@@ -110,6 +111,11 @@ atlab:
   extends: .check_library
   variables:
     LIB_DIRECTORY: atlab
+
+liborbs:
+  extends: .check_library
+  variables:
+    LIB_DIRECTORY: liborbs
 
 psolver:
   extends: .check_library
