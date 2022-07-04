@@ -31,6 +31,7 @@ endif
 liborbs_a_SOURCES = $(CONV_SOURCES) \
 	profiling.f90 \
 	precisions.f90 \
+	errors.f90 \
 	growshrink.f90 \
 	growshrink_hyb_common.f90 \
 	conv_per_common.f90 \
@@ -127,11 +128,11 @@ locregs_basics.o: bounds.o locreg_operations.o locregs.o compression.o precision
 daubisf.o: locregs.o locreg_operations.o precisions.o
 test.o: locregs.o
 rototranslations.o: precisions.o
-initlocregs.o: locregs.o precisions.o
+initlocregs.o: locregs.o precisions.o errors.o
 reformatting.o: bounds.o locreg_operations.o locregs.o rototranslations.o precisions.o
 locregs.o: bounds.o compression.o precisions.o
 potential.o: locreg_operations.o precisions.o
-compression.o: precisions.o
+compression.o: precisions.o errors.o
 un-compress.o: locregs.o compression.o precisions.o
 scalar_product.o: precisions.o
 

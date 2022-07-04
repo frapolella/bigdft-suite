@@ -1443,9 +1443,9 @@ END SUBROUTINE fracture_periodic_zone
 !> routine moved as external to the module to avoid the compiler to create temporary arrays in the stack
 subroutine transform_keyglob_to_keygloc(gmesh,Llr,nseg,keyglob,keygloc)
   use dynamic_memory
+  use liborbs_errors
   use locregs, only: locreg_descriptors
   use box
-  !use module_interfaces
   implicit none
   type(cell), intent(in) :: gmesh
   type(locreg_descriptors),intent(in) :: Llr
@@ -1476,9 +1476,11 @@ subroutine transform_keyglob_to_keygloc(gmesh,Llr,nseg,keyglob,keygloc)
         call withPer(iz, Llr%ns3, Llr%d%n3, gmesh%ndims(3), gmesh%dom%bc(3) == 1)
         ! Checking consistency
         if(iz < Llr%ns3 .or. iy < Llr%ns2 .or. ix < Llr%ns1) &
-             & stop 'transform_keyglob_to_keygloc : minimum overflow'
+             call f_err_throw('transform_keyglob_to_keygloc : minimum overflow', &
+             err_id=LIBORBS_COMPRESSION_ERROR())
         if(iz > Llr%ns3+Llr%d%n3 .or. iy > Llr%ns2+Llr%d%n2 .or. ix > Llr%ns1+Llr%d%n1 .or. ix + span > Llr%ns1+Llr%d%n1) &
-             & stop 'transform_keyglob_to_keygloc : maximum overflow'
+             call f_err_throw('transform_keyglob_to_keygloc : maximum overflow', &
+             err_id=LIBORBS_COMPRESSION_ERROR())
 
         keygloc(1,j) = (iz-Llr%ns3)*(Llr%d%n1+1)*(Llr%d%n2+1) + (iy-Llr%ns2)*(Llr%d%n1+1) + (ix-Llr%ns1) + 1
 !!$        if (ix + span > Llr%ns1 + Llr%d%n1) span = Llr%ns1 + Llr%d%n1 - ix

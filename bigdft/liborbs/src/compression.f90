@@ -271,7 +271,7 @@ contains
   !assume the in-place approach
   subroutine broadcast_wfd_keys(wfd,source,mpi_comm)
     use wrapper_MPI
-    use dictionaries, only: f_err_throw
+    use liborbs_errors
     implicit none
     integer, intent(in) :: source
     type(wavefunctions_descriptors), intent(inout) :: wfd !assume that the segments are known by everyone
@@ -286,7 +286,8 @@ contains
     if (.not. associated(wfd%buffer)) then
        call allocate_wfd(wfd)
     else if (wfd_is_global(wfd)) then
-       call f_err_throw('Broadcast of keys only works with local allocations',err_name='BIGDFT_RUNTIME_ERROR')
+       call f_err_throw('Broadcast of keys only works with local allocations', &
+            err_id=LIBORBS_COMPRESSION_ERROR())
        return
     end if
     !then fill the array
@@ -407,7 +408,7 @@ contains
   end subroutine init_tolr
 
   subroutine tolr_set_strategy(tolr,strategy)
-    use dictionaries, only: f_err_throw
+    use liborbs_errors
     implicit none
     character(len=*), intent(in) :: strategy
     type(wfd_to_wfd), intent(inout) :: tolr
@@ -421,7 +422,7 @@ contains
     case('KEYS_PACK','keys_pack')
        tolr%strategy=STRATEGY_KEYS_PACK
     case default
-       call f_err_throw('Unknown wfd_to_wfd strategy')
+       call f_err_throw('Unknown wfd_to_wfd strategy', err_id = LIBORBS_COMPRESSION_ERROR())
     end select
 
   end subroutine tolr_set_strategy
