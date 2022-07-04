@@ -971,7 +971,7 @@ contains
     !coarse part
     call segkeys_periodic(n1,n2,n3,nbox(1,1),nbox(2,1), nbox(1,2),nbox(2,2), &
          nbox(1,3),nbox(2,3),&
-         wfdG%nseg_c,wfdG%nvctr_c,wfdG%keyvloc(1:),&
+         wfdG%nseg_c,wfdG%nvctr_c,wfdG%keygloc(1,1),&
          wfd%nseg_c,wfd%nvctr_c,&
          wfd%keygloc(1:,1:),wfd%keyglob(1:,1:),wfd%keyvloc(1:),&
          wfd%keyvglob(1:),&
@@ -981,7 +981,7 @@ contains
     if (wfd%nseg_f > 0) then
        call segkeys_periodic(n1,n2,n3,nbox(1,1),nbox(2,1), nbox(1,2),nbox(2,2), &
             nbox(1,3),nbox(2,3),wfdG%nseg_f,wfdG%nvctr_f,&
-            wfdG%keyvloc(wfdG%nseg_c+min(1,wfdG%nseg_f):),&
+            wfdG%keygloc(1,wfdG%nseg_c+min(1,wfdG%nseg_f):),&
             wfd%nseg_f,wfd%nvctr_f,&
             wfd%keygloc(1,wfd%nseg_c+1),&
             wfd%keyglob(1,wfd%nseg_c+1),&
@@ -1024,7 +1024,7 @@ contains
 
     call allocate_wfd(wfd)
     
-    keygloc_tmp = f_malloc((/2,wfd%nseg_c+wfd%nseg_f/),id='keygloc_tmp')
+    keygloc_tmp = f_malloc((/2,max(1, wfd%nseg_c+wfd%nseg_f)/),id='keygloc_tmp')
 
     !coarse part
     call segkeys_Sphere(perx, pery, perz, n1, n2, n3, &
