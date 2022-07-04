@@ -1,76 +1,115 @@
 !> test program for the convolution library
 program libconv
-  use futile
+  use f_unittests
+  use yaml_output
+  implicit none
+
+  call f_lib_initialize()
+  
+  call yaml_sequence_open("Testing various boundary conditions")
+  call run(surf)
+  call yaml_sequence_close()
+  
+  call f_lib_finalize()
+
+contains
+  subroutine surf(label)
+    use f_precisions, only: f_double
+    use at_domain
+    implicit none
+    character(len = *), intent(out) :: label
+
+    real(f_double) :: mdiff
+
+    label = "Surface"
+
+    call expectFailure("To be reworked")
+
+    call checkDiff(mdiff, 30, 80, 33, (/ PERIODIC_BC, FREE_BC, PERIODIC_BC /), &
+         (/ 10._f_double, 80 * 0.333_f_double, 11._f_double /))
+    call compare(mdiff, 0._f_double, "diff", tol = 1d-8)
+  end subroutine surf
+
+end program libconv
+
+subroutine checkDiff(mdiff, n1, n2, n3, per, acell)
+  use f_enums
+  use f_precisions
+
   use box
   use f_functions
   use locregs
   use locreg_operations
-  use f_trees
-  use BigDFT_API, only: bigdft_init_errors,bigdft_init_timing_categories
   use numerics
+  use at_domain
+  use dynamic_memory
+  use f_utils
+  use yaml_output
+  use compression
   implicit none
+  integer, intent(in) :: n1, n2, n3
+  type(f_enumerator), dimension(3), intent(in) :: per
+  real(f_double), dimension(3), intent(in) :: acell
+  real(f_double), intent(out) :: mdiff
+
   integer :: i
-  real(f_double) :: ekin,crmult,frmult,maxdiff
-  type(cell) :: mesh
+  real(f_double) :: ekin
+  type(domain) :: dom
   type(box_iterator) :: bit
   type(locreg_descriptors) :: lr
   type(workarr_sumrho) :: w
   type(workarr_locham) :: wrk_lh
   logical, dimension(3) :: pers
-  real(f_double), dimension(3) :: kpoint,oxyz,angrad,hgrids
+  real(f_double), dimension(3) :: hgrids, kpoint
   real(f_double), dimension(6) :: k_strten
   type(f_function), dimension(3) :: funcs
-  type(f_tree) :: dict_posinp
-  real(f_double), dimension(:), POINTER :: psir,psi,tpsi,psir_work,tpsir
+  real(f_double), dimension(:), pointer :: psir,psi,tpsi,psir_work,tpsir
+  logical(f_byte), dimension(:,:,:), allocatable :: logrid_c,logrid_f
   
-  call f_lib_initialize()
- 
-  call bigdft_init_errors()
-  call bigdft_init_timing_categories()
+  hgrids=acell / (/ n1, n2, n3 /)
+  kpoint=0._f_double
 
-  hgrids=0.333_f_double
-  dict_posinp=f_tree_load('{positions: [{ H: [0.0, 0.0, 0.0]}], cell: [10,.inf,11]}')
-  crmult=50.0_f_double
-  frmult=80.0_f_double
-  angrad=onehalf*pi
-  oxyz=5.0_f_double
-  kpoint=0.0_f_double
+  dom = domain_new(ATOMIC_UNITS, per, acell = acell)
+  call init_lr(lr,dom,0.5 * (/ acell(1) / n1, 1._f_double / 3._f_double, acell(3) / n3 /),n1,n2,n3,&
+       0,0,0,n1,n2,n3,&
+       hybrid_flag = .true.)
+  call box_iter_validate(lr%bit)
 
-  call define_lr(lr,dict_posinp,crmult,frmult,hgrids)
-  call f_tree_free(dict_posinp)
+  logrid_c = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid_c')
+  logrid_f = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid_f')
+
+  logrid_c = .true.
+  logrid_f = .true.
+  call init_from_full_grids(lr%wfd, n1, n2, n3, logrid_c, logrid_f)
+
+  call f_free(logrid_c)
+  call f_free(logrid_f)
   
-  mesh=cell_new(lr%geocode,[lr%d%n1i,lr%d%n2i,lr%d%n3i],0.5_f_double*hgrids,&
-       alpha_bc=angrad(1),beta_ac=angrad(2),gamma_ab=angrad(3))
-
-  pers=cell_periodic_dims(mesh)
+  pers=domain_periodic_dims(dom)
   do i=1,3
      if (pers(i)) then
         funcs(i)=f_function_new(f_exp_cosine,&
-             length=mesh%ndims(i)*mesh%hgrids(i),frequency=2.0_f_double)
+             length=acell(i),frequency=2.0_f_double)
      else
         funcs(i)=f_function_new(f_shrink_gaussian,&
-             length=mesh%ndims(1)*mesh%hgrids(1))
+             length=acell(i))
 !!$        funcs(i)=f_function_new(f_gaussian,&
 !!$             exponent=1.0_f_double/(10.0_f_double*mesh%hgrids(i)**2))
      end if
      !funcs(i)=f_function_new(f_constant,prefactor=11.0_f_double)
   end do
 
-  call yaml_map('Number of grid points in the high-resolution domain',mesh%ndims)
+  psir=f_malloc_ptr(lr%mesh%ndim,id='psir',info='{alignment: 32}')
+  tpsir=f_malloc_ptr(lr%mesh%ndim,id='tpsir',info='{alignment: 32}')
 
-  call yaml_map('Periodicity of the x,y,z dimensions',pers)
-
-  psir=f_malloc_ptr(mesh%ndim,id='psir',info='{alignment: 32}')
-  tpsir=f_malloc_ptr(mesh%ndim,id='tpsir',info='{alignment: 32}')
-
-  psir_work=f_malloc_ptr(mesh%ndim,id='psir_work',info='{alignment: 32}')
+  psir_work=f_malloc_ptr(lr%mesh%ndim,id='psir_work',info='{alignment: 32}')
   psi=f_malloc_ptr(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,id='psi',info='{alignment: 32}')
   tpsi=f_malloc_ptr(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,id='tpsi',info='{alignment: 32}')
 
   call f_zero(psir_work)
   call f_zero(psi)
   call f_zero(tpsi)
-  bit=box_iter(mesh,centered=.true.)
+  bit=box_iter(lr%mesh,centered=.true.)
   !take the reference functions
   call separable_3d_function(bit,funcs,1.0_f_double,psir)
   call separable_3d_laplacian(bit,funcs,-2.0_f_double,tpsir)
@@ -90,7 +129,7 @@ program libconv
   call f_zero(psir_work)
 
   !calculate results of the laplacian
-  call isf_to_daub_kinetic_clone(mesh%hgrids(1),mesh%hgrids(2),mesh%hgrids(3),&
+  call isf_to_daub_kinetic_clone(lr%mesh%hgrids(1),lr%mesh%hgrids(2),lr%mesh%hgrids(3),&
        kpoint(1),kpoint(2),kpoint(3),1,lr,wrk_lh,&
        psir_work,tpsi,ekin,k_strten)
 !  call isf_to_daub_kinetic(mesh%hgrids(1),mesh%hgrids(2),mesh%hgrids(3),&
@@ -106,9 +145,7 @@ program libconv
   call deallocate_locreg_descriptors(lr)
 
   !compare the results (tpsir with psir_work) 
-  call f_diff(f_size(tpsir),tpsir,psir_work,maxdiff)
-
-  call yaml_map('Final difference',maxdiff)
+  call f_diff(f_size(tpsir),tpsir,psir_work,mdiff)
 
   call f_free_ptr(psir)
   call f_free_ptr(tpsir)
@@ -137,39 +174,16 @@ program libconv
 !!$ call convolut_kinetic_per_t(2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,&
 !!$      hgridh,w%x_c(1,idx),w%y_c(1,idx),kstrteno)
   
-  call f_lib_finalize()
-
-contains
-
-  function ind_to_iarr(ndims,ind) result(iarr)
-    implicit none
-    integer, dimension(:), intent(in) :: ndims
-    integer, intent(in) :: ind
-    integer, dimension(size(ndims)) :: iarr
-    !local variables
-    integer :: j,jnd,n,m
-
-    n=size(ndims)   
-    jnd=ind
-    m=1
-    do j=1,n-1
-       iarr(j)=modulo(jnd-1,ndims(j+1))+1
-       jnd=jnd-(iarr(j)-1)*m
-       if (j<n-1) jnd=jnd/ndims(j+1)
-       m=m*ndims(j)
-    end do
-    iarr(n)=modulo(jnd-1,ndims(n))+1
-  end function ind_to_iarr
-
-
-end program libconv
+end subroutine checkDiff
 
 subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ekin,k_strten)
+  use liborbs_precisions
   use locregs
   use locreg_operations
-  use module_defs
+  use at_domain
   implicit none
-  include 'libconvf.h'
+  !include 'libconvf.h'
+  integer, parameter :: SYM8_DWT = 1, SYM8_IMF = 2
   
   integer, intent(in) :: nspinor
   real(gp), intent(in) :: hx,hy,hz,kx,ky,kz
@@ -185,7 +199,7 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
   real(gp) :: ekino
   real(wp), dimension(0:3) :: scal
   integer, dimension(0:2) :: dimsin, dimsout, bc
-  integer :: cost
+!!$  integer :: cost
   real(gp), dimension(3) :: hgridh
   real(wp), dimension(6) :: kstrten,kstrteno
 
@@ -212,7 +226,7 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
   ekin=0.0_gp
 
   kstrten=0.0_wp
-  select case(lr%geocode)
+  select case(domain_geocode(lr%mesh%dom))
   case('F')
 
      !here kpoints cannot be used (for the moment, to be activated for the 
@@ -288,22 +302,22 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
 !           call analyse_slab_self(lr%d%n1,lr%d%n2,lr%d%n3,&
 !                w%y_c(1,idx),psir(1,idx))
               call switch_s0_for_libconv(0,2*lr%d%n1+2,-1,2*lr%d%n2+16,0,2*lr%d%n3+2,w%y_c,psir)
-              call d_s0s1_1d(SYM8_DWT,3,0,2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],0,&
-                   2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],&
-                   2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],1,&
-                   w%y_c(1,idx),psir(1,idx),&
-                   1.0_wp,0.0_wp)
-                   !shrink
-              call d_s0s1_1d(SYM8_DWT,3,1,2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],-1,&
-                   2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],&
-                   2*[lr%d%n1+1,lr%d%n2+1,lr%d%n3+1],1,&
-                   psir(1,idx),w%y_c(1,idx),&
-                   1.0_wp,0.0_wp)
-              call d_s0s1_1d(SYM8_DWT,3,2,2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],0,&
-                   2*[lr%d%n1+1,lr%d%n2+1,lr%d%n3+1],&
-                   2*[lr%d%n1+1,lr%d%n2+1,lr%d%n3+1],1,&
-                   w%y_c(1,idx),psir(1,idx),&
-                   1.0_wp,0.0_wp)
+!!$              call d_s0s1_1d(SYM8_DWT,3,0,2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],0,&
+!!$                   2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],&
+!!$                   2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],1,&
+!!$                   w%y_c(1,idx),psir(1,idx),&
+!!$                   1.0_wp,0.0_wp)
+!!$                   !shrink
+!!$              call d_s0s1_1d(SYM8_DWT,3,1,2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],-1,&
+!!$                   2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],&
+!!$                   2*[lr%d%n1+1,lr%d%n2+1,lr%d%n3+1],1,&
+!!$                   psir(1,idx),w%y_c(1,idx),&
+!!$                   1.0_wp,0.0_wp)
+!!$              call d_s0s1_1d(SYM8_DWT,3,2,2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],0,&
+!!$                   2*[lr%d%n1+1,lr%d%n2+1,lr%d%n3+1],&
+!!$                   2*[lr%d%n1+1,lr%d%n2+1,lr%d%n3+1],1,&
+!!$                   w%y_c(1,idx),psir(1,idx),&
+!!$                   1.0_wp,0.0_wp)
            call compress_and_accumulate_mixed(lr%d,lr%wfd,&
                 lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                 lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
@@ -325,31 +339,31 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
             bc=(/0,-1,0/)
             dimsin=(/2*lr%d%n1+2,2*lr%d%n2+31,2*lr%d%n3+2/)
             dimsout=dimsin
-            do i=0,2
-              call d_s0s0_1d_dims(SYM8_IMF,3,i,dimsin,bc(i), 1.0_wp, 1.0_wp,0.0_wp, dimsout)
-!              print*,i,'dims in ', dimsin
-!              print*,i,'dims out', dimsout
-
-            call d_s0s0_1d_cost(SYM8_IMF,3,i,dimsin,bc(i),&
-                   dimsin,&
-                   dimsout,1,&
-                   1.0_wp, 1.0_wp,0.0_wp, cost)
-!            print *, "cost for call ",i,":", cost, " flops"
-            if(i/=1) then
-              call d_s0s0_1d(SYM8_IMF,3,i,dimsin,bc(i),&
-                   dimsin,&
-                   dimsout,1,&
-                   psir(1,idx),w%y_c(1,idx),&
-                   1.0_wp, 1.0_wp,0.0_wp)
-            else
-              call d_s0s0_1d(SYM8_IMF,3,i,dimsin,bc(i),&
-                   dimsin,&
-                   dimsout,1,&
-                   w%y_c(1,idx),psir(1,idx),&
-                   1.0_wp, 1.0_wp,0.0_wp)
-            endif
-            dimsin=dimsout
-          end do
+!!$            do i=0,2
+!!$              call d_s0s0_1d_dims(SYM8_IMF,3,i,dimsin,bc(i), 1.0_wp, 1.0_wp,0.0_wp, dimsout)
+!!$!              print*,i,'dims in ', dimsin
+!!$!              print*,i,'dims out', dimsout
+!!$
+!!$            call d_s0s0_1d_cost(SYM8_IMF,3,i,dimsin,bc(i),&
+!!$                   dimsin,&
+!!$                   dimsout,1,&
+!!$                   1.0_wp, 1.0_wp,0.0_wp, cost)
+!!$!            print *, "cost for call ",i,":", cost, " flops"
+!!$            if(i/=1) then
+!!$              call d_s0s0_1d(SYM8_IMF,3,i,dimsin,bc(i),&
+!!$                   dimsin,&
+!!$                   dimsout,1,&
+!!$                   psir(1,idx),w%y_c(1,idx),&
+!!$                   1.0_wp, 1.0_wp,0.0_wp)
+!!$            else
+!!$              call d_s0s0_1d(SYM8_IMF,3,i,dimsin,bc(i),&
+!!$                   dimsin,&
+!!$                   dimsout,1,&
+!!$                   w%y_c(1,idx),psir(1,idx),&
+!!$                   1.0_wp, 1.0_wp,0.0_wp)
+!!$            endif
+!!$            dimsin=dimsout
+!!$          end do
 
            ! compute the kinetic part and add  it to psi_out
            ! the kinetic energy is calculated at the same time
@@ -364,31 +378,31 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
 
 
               dimsin=dimsout
-              do i=0,2
-                call d_s0s1_1d_dims(SYM8_DWT,3,i,dimsin,bc(i), 1.0_wp,0.0_wp, dimsout)
-                print*,i,'dims in ', dimsin
-                print*,i,'dims out', dimsout
-
-                call d_s0s1_1d_cost(SYM8_DWT,3,i,dimsin,bc(i),&
-                   dimsin,&
-                   dimsout,1,&
-                   1.0_wp,0.0_wp, cost)
-                print *, "cost for call ",i,":", cost, " flops"
-                if(i==1) then
-                  call d_s0s1_1d(SYM8_DWT,3,i,dimsin,bc(i),&
-                   dimsin,&
-                   dimsout,1,&
-                   psir(1,idx),w%y_c(1,idx),&
-                   1.0_wp,0.0_wp)
-                else
-                  call d_s0s1_1d(SYM8_DWT,3,i,dimsin,bc(i),&
-                   dimsin,&
-                   dimsout,1,&
-                   w%y_c(1,idx),psir(1,idx),&
-                   1.0_wp,0.0_wp)
-                endif
-                dimsin=dimsout
-             end do
+!!$              do i=0,2
+!!$                call d_s0s1_1d_dims(SYM8_DWT,3,i,dimsin,bc(i), 1.0_wp,0.0_wp, dimsout)
+!!$                print*,i,'dims in ', dimsin
+!!$                print*,i,'dims out', dimsout
+!!$
+!!$                call d_s0s1_1d_cost(SYM8_DWT,3,i,dimsin,bc(i),&
+!!$                   dimsin,&
+!!$                   dimsout,1,&
+!!$                   1.0_wp,0.0_wp, cost)
+!!$                print *, "cost for call ",i,":", cost, " flops"
+!!$                if(i==1) then
+!!$                  call d_s0s1_1d(SYM8_DWT,3,i,dimsin,bc(i),&
+!!$                   dimsin,&
+!!$                   dimsout,1,&
+!!$                   psir(1,idx),w%y_c(1,idx),&
+!!$                   1.0_wp,0.0_wp)
+!!$                else
+!!$                  call d_s0s1_1d(SYM8_DWT,3,i,dimsin,bc(i),&
+!!$                   dimsin,&
+!!$                   dimsout,1,&
+!!$                   w%y_c(1,idx),psir(1,idx),&
+!!$                   1.0_wp,0.0_wp)
+!!$                endif
+!!$                dimsin=dimsout
+!!$             end do
 
            call compress_and_accumulate_mixed(lr%d,lr%wfd,&
                 lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
@@ -497,31 +511,31 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
             bc=(/0,0,0/)
             dimsin=(/2*lr%d%n1+2,2*lr%d%n2+2,2*lr%d%n3+2/)
             dimsout=dimsin
-            do i=0,2
-              call d_s0s0_1d_dims(SYM8_IMF,3,i,dimsin,bc(i), 1.0_wp, 1.0_wp,0.0_wp, dimsout)
-!              print*,i,'dims in ', dimsin
-!              print*,i,'dims out', dimsout
-
-            call d_s0s0_1d_cost(SYM8_IMF,3,i,dimsin,bc(i),&
-                   dimsin,&
-                   dimsout,1,&
-                   1.0_wp, 1.0_wp,0.0_wp, cost)
-            print *, "cost for call ",i,":", cost, " flops"
-            if(i/=1) then
-              call d_s0s0_1d(SYM8_IMF,3,i,dimsin,bc(i),&
-                   dimsin,&
-                   dimsout,1,&
-                   psir(1,idx),w%y_c(1,idx),&
-                   1.0_wp, 1.0_wp,0.0_wp)
-            else
-              call d_s0s0_1d(SYM8_IMF,3,i,dimsin,bc(i),&
-                   dimsin,&
-                   dimsout,1,&
-                   w%y_c(1,idx),psir(1,idx),&
-                   1.0_wp, 1.0_wp,0.0_wp)
-            endif
-            dimsin=dimsout
-          end do
+!!$            do i=0,2
+!!$              call d_s0s0_1d_dims(SYM8_IMF,3,i,dimsin,bc(i), 1.0_wp, 1.0_wp,0.0_wp, dimsout)
+!!$!              print*,i,'dims in ', dimsin
+!!$!              print*,i,'dims out', dimsout
+!!$
+!!$            call d_s0s0_1d_cost(SYM8_IMF,3,i,dimsin,bc(i),&
+!!$                   dimsin,&
+!!$                   dimsout,1,&
+!!$                   1.0_wp, 1.0_wp,0.0_wp, cost)
+!!$            print *, "cost for call ",i,":", cost, " flops"
+!!$            if(i/=1) then
+!!$              call d_s0s0_1d(SYM8_IMF,3,i,dimsin,bc(i),&
+!!$                   dimsin,&
+!!$                   dimsout,1,&
+!!$                   psir(1,idx),w%y_c(1,idx),&
+!!$                   1.0_wp, 1.0_wp,0.0_wp)
+!!$            else
+!!$              call d_s0s0_1d(SYM8_IMF,3,i,dimsin,bc(i),&
+!!$                   dimsin,&
+!!$                   dimsout,1,&
+!!$                   w%y_c(1,idx),psir(1,idx),&
+!!$                   1.0_wp, 1.0_wp,0.0_wp)
+!!$            endif
+!!$            dimsin=dimsout
+!!$          end do
 
               ! compute the kinetic part and add  it to psi_out
               ! the kinetic energy is calculated at the same time
@@ -533,31 +547,31 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
               
               
               dimsin=dimsout
-              do i=0,2
-                call d_s0s1_1d_dims(SYM8_DWT,3,i,dimsin,bc(i), 1.0_wp,0.0_wp, dimsout)
-                print*,i,'dims in ', dimsin
-                print*,i,'dims out', dimsout
-
-                call d_s0s1_1d_cost(SYM8_DWT,3,i,dimsin,bc(i),&
-                   dimsin,&
-                   dimsout,1,&
-                   1.0_wp,0.0_wp, cost)
-                print *, "cost for call ",i,":", cost, " flops"
-                if(i==1) then
-                  call d_s0s1_1d(SYM8_DWT,3,i,dimsin,bc(i),&
-                   dimsin,&
-                   dimsout,1,&
-                   psir(1,idx),w%y_c(1,idx),&
-                   1.0_wp,0.0_wp)
-                else
-                  call d_s0s1_1d(SYM8_DWT,3,i,dimsin,bc(i),&
-                   dimsin,&
-                   dimsout,1,&
-                   w%y_c(1,idx),psir(1,idx),&
-                   1.0_wp,0.0_wp)
-                endif
-                dimsin=dimsout
-             end do
+!!$              do i=0,2
+!!$                call d_s0s1_1d_dims(SYM8_DWT,3,i,dimsin,bc(i), 1.0_wp,0.0_wp, dimsout)
+!!$                print*,i,'dims in ', dimsin
+!!$                print*,i,'dims out', dimsout
+!!$
+!!$                call d_s0s1_1d_cost(SYM8_DWT,3,i,dimsin,bc(i),&
+!!$                   dimsin,&
+!!$                   dimsout,1,&
+!!$                   1.0_wp,0.0_wp, cost)
+!!$                print *, "cost for call ",i,":", cost, " flops"
+!!$                if(i==1) then
+!!$                  call d_s0s1_1d(SYM8_DWT,3,i,dimsin,bc(i),&
+!!$                   dimsin,&
+!!$                   dimsout,1,&
+!!$                   psir(1,idx),w%y_c(1,idx),&
+!!$                   1.0_wp,0.0_wp)
+!!$                else
+!!$                  call d_s0s1_1d(SYM8_DWT,3,i,dimsin,bc(i),&
+!!$                   dimsin,&
+!!$                   dimsout,1,&
+!!$                   w%y_c(1,idx),psir(1,idx),&
+!!$                   1.0_wp,0.0_wp)
+!!$                endif
+!!$                dimsin=dimsout
+!!$             end do
 
 
 !!$              call analyse_per_self(lr%d%n1,lr%d%n2,lr%d%n3,&
