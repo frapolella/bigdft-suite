@@ -1686,11 +1686,80 @@ contains
     end do
 
   END SUBROUTINE back_trans_16_reversed
+  
+  subroutine back_trans_16(nd,nt,x,y)
+    implicit none
+    !Arguments
+    integer, intent(in) :: nd !< Length of data set
+    integer, intent(in) :: nt !< Length of data in data set to be transformed
+    real(kind=8), intent(in) :: x(0:nd-1)  !< Input data
+    real(kind=8), intent(out) :: y(0:nd-1) !< Output data
+    !Local variables
+    integer :: i,j,ind
+
+    integer, parameter :: m=18
+    real(kind=8), dimension(-m:m) :: ch = (/&
+         0.d0,0.d0,0.d0,-6.39259815216064453D-6,0.D0,0.000110641121864318848D0,0.D0,&
+         -0.000915303826332092285D0,0.D0,0.00484772026538848877D0,0.D0,&
+         -0.0186983495950698853D0,0.D0,0.0575909167528152466D0,0.D0,&
+         -0.159974768757820129D0,0.D0,0.617045536637306213D0,1.D0,0.617045536637306213D0,&
+         0D0,-0.159974768757820129D0,0.D0,0.0575909167528152466D0,0.D0,&
+         -0.0186983495950698853D0,0.D0,0.00484772026538848877D0,0.D0,&
+         -0.000915303826332092285D0,0.D0,0.000110641121864318848D0,0.D0,&
+         -6.39259815216064453D-6,0.d0,0.d0,0.d0&
+         /)
+    real(kind=8), dimension(-m:m) :: cg,cht,cgt
+
+    !******** coefficients for wavelet transform *********************
+    do i=-m,m
+       cht(i)=0.d0
+       cg(i)=0.d0
+       cgt(i)=0.d0
+    enddo
+
+    ! the normalization is chosen such that a constant function remains the same constant 
+    ! on each level of the transform
+
+    cht( 0)=1.D0
+
+    ! g coefficients from h coefficients
+    do i=-m,m-1
+       cg(i+1)=cht(-i)*(-1.d0)**(i+1)
+       cgt(i+1)=ch(-i)*(-1.d0)**(i+1)
+    enddo
+
+    do i=0,nt/2-1
+       y(2*i+0)=0.d0
+       y(2*i+1)=0.d0
+
+       do j=-m/2,m/2-1
+
+          ! periodically wrap index if necessary
+          ind=i-j
+          loop99: do
+             if (ind.lt.0) then
+                ind=ind+nt/2
+                cycle loop99
+             end if
+             if (ind.ge.nt/2) then
+                ind=ind-nt/2
+                cycle loop99
+             end if
+             exit loop99
+          end do loop99
+
+          y(2*i+0)=y(2*i+0) + ch(2*j-0)*x(ind)+cg(2*j-0)*x(ind+nt/2)
+          y(2*i+1)=y(2*i+1) + ch(2*j+1)*x(ind)+cg(2*j+1)*x(ind+nt/2)
+       end do
+    end do
+
+  END SUBROUTINE back_trans_16
 
   subroutine my_scaling_function4b2B(itype,nd,nrange,a,x)
     use dynamic_memory
     use yaml_strings
     use dictionaries, only: f_err_throw
+    use f_utils
     implicit none
     !Arguments
     !Type of interpolating functions
@@ -1728,8 +1797,8 @@ contains
     y = f_malloc(0.to.nd,id='y')
 
     ! plot scaling function
-    call zero(nd+1,x(0,1))
-    call zero(nd+1,y)
+    call f_zero(x)
+    call f_zero(y)
     nt=ni
     x(nt/2,1)=1.d0
     loop1: do
@@ -1744,8 +1813,7 @@ contains
     end do loop1
 
     ! plot reversed scaling function
-    call zero(nd+1,x(0,2))
-    call zero(nd+1,y)
+    call f_zero(y)
     nt=ni
     x(nt/2,2)=1.d0
     loop2: do

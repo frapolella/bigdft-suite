@@ -9,6 +9,7 @@
 
 AC_DEFUN([AX_FLAG_PIC],
 [
+  AC_REQUIRE([AC_PROG_SED])
   test_compiler_id()
   {
     compiler_basename=$($[1] --version | $SED 1q 2> /dev/null)

@@ -76,46 +76,41 @@ liborbs_deps =
 liborbs_library =
 if BUILD_DYNAMIC_LIBS
 liborbs_dyn = liborbs.so
-liborbs_dynamic_library = liborbs.so.@BIGDFT_MINOR_VERSION@.0.@BIGDFT_MICRO_VERSION@
-liborbs_soname_library = liborbs.so.@BIGDFT_MINOR_VERSION@
-liborbs_deps += @LIB_BIGDFT_DEPS@
+liborbs_dynamic_library = liborbs.so.0.0.1
+liborbs_soname_library = liborbs.so.0
+liborbs_deps += @LIB_ORBS_DEPS@
 liborbs_library += $(liborbs_soname_library) $(liborbs_deps)
 AM_LDFLAGS = @FC_RPATH@$(DESTDIR)$(dynlibdir)
 else
 liborbs_dyn =
 liborbs_dynamic_library =
 liborbs_soname_library =
-liborbs_deps += @LIB_BIGDFT_DEPS@ @LINALG_LIBS@
+liborbs_deps += @LIB_ORBS_DEPS@ @LINALG_LIBS@
 liborbs_library += liborbs.a $(liborbs_deps)
 endif
 
 EXTRA_DIST = scalar_product-inc.f90 wpdot-inc.f90 v.inc v_long.inc v_17.inc
 
 # Module files.
-if CAPITALIZE
-modules = BOUNDS.@MODULE_EXT@ \
-	LOCREG_OPERATIONS.@MODULE_EXT@ \
-	LOCREGS.@MODULE_EXT@ \
-	REFORMATTING.@MODULE_EXT@ \
-	ROTOTRANSLATIONS.@MODULE_EXT@ \
-	COMPRESSION.@MODULE_EXT@ 
+if FC_MOD_CAPITALIZE
+modules = BOUNDS.@FC_MOD_EXT@ \
+	LOCREG_OPERATIONS.@FC_MOD_EXT@ \
+	LOCREGS.@FC_MOD_EXT@ \
+	REFORMATTING.@FC_MOD_EXT@ \
+	ROTOTRANSLATIONS.@FC_MOD_EXT@ \
+	COMPRESSION.@FC_MOD_EXT@ 
 else
-modules = bounds.@MODULE_EXT@ \
-	locreg_operations.@MODULE_EXT@ \
-	locregs.@MODULE_EXT@ \
-	reformatting.@MODULE_EXT@ \
-	rototranslations.@MODULE_EXT@ \
-	compression.@MODULE_EXT@ 
+modules = bounds.@FC_MOD_EXT@ \
+	locreg_operations.@FC_MOD_EXT@ \
+	locregs.@FC_MOD_EXT@ \
+	reformatting.@FC_MOD_EXT@ \
+	rototranslations.@FC_MOD_EXT@ \
+	compression.@FC_MOD_EXT@ 
 endif
 
-CLEANFILES = *.@MODULE_EXT@ liborbs.so*
+CLEANFILES = *.@FC_MOD_EXT@ liborbs.so*
 
 AM_FCFLAGS = -I. -I$(srcdir) @LIB_ATLAB_CFLAGS@ @LIB_FUTILE_CFLAGS@
-
-#check_PROGRAMS = locreg_test
-
-#locreg_test_SOURCES = locreg_test.f90
-#locreg_test_LDADD = -L$(builddir) -llocregs @LIB_FUTILE_LIBS@ @LINALG_LIBS@
 
 test_LDADD = $(liborbs_library)
 
@@ -185,7 +180,7 @@ $(liborbs_dynamic_library): $(liborbs_a_OBJECTS)
 	$(FC) $(FCFLAGS) -shared $(LDFLAGS) $(AM_LDFLAGS) -Wl,-soname=$(liborbs_soname_library) -o $@ $(liborbs_a_OBJECTS) $(liborbs_deps)
 	@chmod a+x $@
 
-liborbs.so.@BIGDFT_MINOR_VERSION@: $(liborbs_dynamic_library)
+liborbs.so.0: $(liborbs_dynamic_library)
 	ln -fs $^ $@
 
 liborbs.so: $(liborbs_dynamic_library)

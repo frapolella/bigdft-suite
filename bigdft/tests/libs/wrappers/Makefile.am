@@ -14,7 +14,7 @@ include $(srcdir)/../check.mk
 
 SUBDIRS =
 
-check_PROGRAMS = check_wrappers locreg_test
+check_PROGRAMS = check_wrappers
 
 AM_LDFLAGS = -L$(top_builddir)/src
 if BUILD_DYNAMIC_LIBS
@@ -29,11 +29,11 @@ check_wrappers_CPPFLAGS = -I$(top_builddir) -I$(top_srcdir)/src/bindings -I$(top
 check_wrappers_LDADD = $(bigdft_library) @FCLIBS@
 
 hooks_SOURCES = hooks.f90
-hooks_FCFLAGS = -I$(top_builddir)/src/orbitals -I$(top_builddir)/src/modules @LIB_FUTILE_CFLAGS@
+hooks_FCFLAGS = -I$(top_builddir)/src/modules @LIB_FUTILE_CFLAGS@
 hooks_LDADD = $(bigdft_library) @LIB_FUTILE_LIBS@
 
 projection_SOURCES = projection.f90 initialization.f90
-projection_FCFLAGS = -I$(top_builddir)/src/locregs -I$(top_builddir)/src/orbitals -I$(top_builddir)/src/modules @LIB_FUTILE_CFLAGS@
+projection_FCFLAGS = -I$(top_builddir)/src/modules @LIB_FUTILE_CFLAGS@
 projection_LDADD = $(bigdft_library) @LIB_FUTILE_LIBS@ @LIB_PSOLVER_LIBS@
 
 EXTRA_DIST = wrappers.out.ref.yaml posinp.ref.yaml pywrappers.out.ref.yaml check_wrappers.py.in

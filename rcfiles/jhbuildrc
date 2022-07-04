@@ -25,6 +25,8 @@ module_autogenargs['pseudo'] = "FC=mpif90 FCFLAGS='-O2 -g -Wall -fbounds-check'"
 
 module_autogenargs['libABINIT'] = "FC=mpif90 FCFLAGS='-g -O2'"
 
+module_autogenargs['liborbs'] = "FC=mpif90 FCFLAGS='-g -O2'"
+
 module_makeargs['wannier90'] = "F90=gfortran MPIF90=mpif90 LIBS='-llapack -lblas' COMMS='mpi'"
 
 module_makeargs['parmetis'] = "config all install prefix=%(prefix)s" % globals()
