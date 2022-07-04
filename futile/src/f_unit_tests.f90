@@ -1,4 +1,4 @@
-module f_regtests
+module f_unittests
   implicit none
   private
 
@@ -312,4 +312,4 @@ contains
     end if
     include 'compare-array-inc.f90'
   end subroutine compare_ad2
-end module f_regtests
+end module f_unittests
