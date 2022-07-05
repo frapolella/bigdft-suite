@@ -272,6 +272,15 @@ pages:
       - public
   needs: ["Basic", "OpenCL", "Sphinx"]  # deploy pages after build
 
+dist-install:
+  stage: deploy
+  needs: [Basic]
+  script:
+    - tar -xf tmp/bigdft-suite.tar.gz
+    - mkdir compile && cd compile
+    - python3 ../bigdft-suite/bundler/jhbuild.py -f ../bigdft-suite/rcfiles/ubuntu_OCL.rc build
+    
+
 client-build:
   image: ubuntu:latest
   stage: build

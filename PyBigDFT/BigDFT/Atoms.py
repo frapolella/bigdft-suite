@@ -106,6 +106,9 @@ class Atom(MutableMapping):
     def __init__(self, *args, **kwargs):
         self.store = dict()
         self.update(dict(*args, **kwargs))
+        # Default units is bohr.
+        if "units" not in self:
+            self["units"] = "bohr"
 
     @property
     def atomic_number(self):
