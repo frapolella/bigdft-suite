@@ -18,7 +18,7 @@
 !! -the Fourier preconditioner is in the surface version
 subroutine precong_slab(n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
      ncong,cprecr,hx,hy,hz,x)
-  use module_precisions
+  use liborbs_precisions
   use wrapper_linalg
   implicit none
   integer, intent(in) :: n1,n2,n3,ncong
@@ -88,7 +88,7 @@ subroutine precong_slab(n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
 contains
 
   subroutine allocate_all
-    use module_bigdft_arrays
+    use dynamic_memory
     modul1 = f_malloc(lowfil.to.n1+lupfil,id='modul1')
     modul3 = f_malloc(lowfil.to.n3+lupfil,id='modul3')
     af = f_malloc((/ lowfil.to.lupfil, 1.to.3 /),id='af')
@@ -103,7 +103,7 @@ contains
   END SUBROUTINE allocate_all
 
   subroutine deallocate_all
-    use module_bigdft_arrays
+    use dynamic_memory
     call f_free(modul1)
     call f_free(modul3)
     call f_free(af)
@@ -125,7 +125,7 @@ END SUBROUTINE precong_slab
 subroutine apply_hp_slab(n1,n2,n3, &
      nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
      cprecr,hx,hy,hz,x,y,psifscf,ww)
-  use module_precisions
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
@@ -163,7 +163,7 @@ END SUBROUTINE apply_hp_slab
 subroutine apply_hp_slab_sd(n1,n2,n3, &
      nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
      cprecr,x,y,psifscf,ww,modul1,modul3,a,b,c,e)
-  use module_precisions
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
@@ -209,7 +209,7 @@ END SUBROUTINE apply_hp_slab_sd
 subroutine apply_hp_slab_sd_scal(n1,n2,n3, &
      nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
      cprecr,x,y,psifscf,ww,modul1,modul3,a,b,c,e,scal)
-  use module_precisions
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
@@ -256,7 +256,7 @@ END SUBROUTINE apply_hp_slab_sd_scal
 subroutine prec_fft_slab_fast(n1,n2,n3, &
      nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
      cprecr,hx,hy,hz,hpsi,kern_k1,kern_k3,z,x_c)
-  use module_precisions
+  use liborbs_precisions
   implicit none 
   integer, intent(in) :: n1,n2,n3
   integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
@@ -292,8 +292,8 @@ END SUBROUTINE prec_fft_slab_fast
 !! hpsi is the right hand side on input and the solution on output
 subroutine prec_fft_wire_fast(n1,n2,n3, &
      nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,hx,hy,hz,hpsi,kern_k3,z,x_c)
-  use module_precisions
+     cprecr,hx,hy,hz,hpsi,kern_k3,x_c)
+  use liborbs_precisions
   implicit none 
   integer, intent(in) :: n1,n2,n3
   integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
@@ -304,7 +304,6 @@ subroutine prec_fft_wire_fast(n1,n2,n3, &
   !local variables
   real(gp) :: kern_k3(0:n3)
   real(wp) :: x_c(0:n1,0:n2,0:n3)! in and out of Fourier preconditioning
-  real(wp) :: z(2,0:(n1+1)/2,0:n2,0:n3)! work array for FFT
 
   ! diagonally precondition the wavelet part  
   if (nvctr_f > 0) then
@@ -328,7 +327,7 @@ END SUBROUTINE prec_fft_wire_fast
 subroutine prec_fft_slab(n1,n2,n3, &
      nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
      cprecr,hx,hy,hz,hpsi)
-  use module_precisions
+  use liborbs_precisions
   implicit none 
   integer, intent(in) :: n1,n2,n3
   integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
@@ -361,7 +360,7 @@ subroutine prec_fft_slab(n1,n2,n3, &
 contains
 
   subroutine allocate_all
-    use module_bigdft_arrays
+    use dynamic_memory
     kern_k1 = f_malloc(0.to.n1,id='kern_k1')
     kern_k3 = f_malloc(0.to.n3,id='kern_k3')
     z = f_malloc((/ 1.to.2, 0.to.(n1+1)/2, 0.to.n2, 0.to.n3 /),id='z')
@@ -369,7 +368,7 @@ contains
   END SUBROUTINE allocate_all
 
   subroutine deallocate_all
-    use module_bigdft_arrays
+    use dynamic_memory
     call f_free(z)
     call f_free(kern_k1)
     call f_free(kern_k3)
@@ -384,7 +383,7 @@ END SUBROUTINE prec_fft_slab
 subroutine prec_fft_wire(n1,n2,n3, &
      nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
      cprecr,hx,hy,hz,hpsi)
-  use module_precisions
+  use liborbs_precisions
   implicit none 
   integer, intent(in) :: n1,n2,n3
   integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
@@ -416,14 +415,14 @@ subroutine prec_fft_wire(n1,n2,n3, &
 contains
 
   subroutine allocate_all
-    use module_bigdft_arrays
+    use dynamic_memory
     kern_k3 = f_malloc(0.to.n3,id='kern_k3')
     z = f_malloc((/ 1.to.2, 0.to.(n1+1)/2, 0.to.n2, 0.to.n3 /),id='z') ! check if size should be different wrt surface BC.
     x_c = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='x_c')
   END SUBROUTINE allocate_all
 
   subroutine deallocate_all
-    use module_bigdft_arrays
+    use dynamic_memory
     call f_free(kern_k3)
     call f_free(z)
     call f_free(x_c)
@@ -436,9 +435,8 @@ END SUBROUTINE prec_fft_wire
 !! (-d^2/dy^2+ct(k1,k3)) zx(output) = zx(input)
 !! for all k1,k3 via Lapack
 subroutine segment_invert(n1,n2,n3,kern_k1,kern_k3,c,zx,hgrid)
-  use module_precisions
-  use module_bigdft_arrays
-  use module_bigdft_profiling
+  use liborbs_precisions
+  use dynamic_memory
   implicit none
   integer,intent(in) :: n1,n2,n3
   real(wp),intent(in) :: kern_k1(0:n1)

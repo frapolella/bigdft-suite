@@ -305,7 +305,6 @@ module communications_init
       use module_bigdft_profiling
       use module_bigdft_output
       use bounds, only: get_extent_of_overlap
-      use sparsematrix_init, only: distribute_on_threads
       implicit none
 
       ! Calling arguments

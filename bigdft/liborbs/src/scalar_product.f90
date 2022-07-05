@@ -9,7 +9,7 @@
 
 !> Wrapper
 subroutine wnrm_wrap(ncplx,mvctr_c,mvctr_f,psi,scpr)
-  use f_precisions, only: wp => f_double, dp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: mvctr_c,mvctr_f,ncplx
   real(wp), dimension((mvctr_c+7*mvctr_f)*ncplx), intent(in) :: psi
@@ -34,7 +34,7 @@ END SUBROUTINE wnrm_wrap
 !> Calculates the norm SQUARED (scpr) of a wavefunction (in vector form)
 !! given the distribution of the data also dnrm2 or ddot can be called
 subroutine wnrm(mvctr_c,mvctr_f,psi_c,psi_f,scpr)
-  use f_precisions, only: wp => f_double, dp => f_double
+  use liborbs_precisions
   implicit none
   !Arguments
   integer, intent(in) :: mvctr_c,mvctr_f
@@ -103,7 +103,7 @@ subroutine wpdot_keys(  &
      mavctr_c,mavctr_f,maseg_c,maseg_f,keyav_c,keyav_f,keyag_c,keyag_f,apsi_c,apsi_f,&
      mbvctr_c,mbvctr_f,mbseg_c,mbseg_f,keybv_c,keybv_f,keybg_c,keybg_f,bpsi_c,bpsi_f,&
      scpr)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
 
   real(wp), dimension(mavctr_c), intent(in) :: apsi_c
@@ -127,10 +127,6 @@ subroutine wpdot_keys(  &
   !these arrays have to be allocatable
   integer, dimension(maseg_c) :: keyag_c_lin !>linear version of second indices of keyag_c
   integer, dimension(maseg_f) :: keyag_f_lin !>linear version of second indices of keyag_f
-  !Variables for OpenMP
-  !$ integer :: ithread,nthread,nchunk
-  !$ integer :: omp_get_thread_num,omp_get_num_threads
-  !$ integer :: ibsegs, ibsege
 
   keyag_c_lin = keyag_c(1,:) !speed up access in hunt subroutine by consecutive arrangement in memory
   keyag_f_lin = keyag_f(1,:) !speed up access in hunt subroutine by consecutive arrangement in memory
@@ -319,7 +315,7 @@ subroutine wpdot_keys_pack(  &
      mavctr_c,mavctr_f,maseg_c,maseg_f,keyav_c,keyav_f,keyag_c,keyag_f,apsi_c,apsi_f,  &
      mbvctr_c,mbvctr_f,mbseg_c,mbseg_f,keybv_c,keybv_f,keybg_c,keybg_f,bpsi_c,bpsi_f,&
      apack_c,apack_f,scpr)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   real(wp), dimension(mavctr_c), intent(in) :: apsi_c
   real(wp), dimension(7,mavctr_f), intent(in) :: apsi_f
@@ -345,10 +341,6 @@ subroutine wpdot_keys_pack(  &
   !these arrays have to be allocatable
   integer, dimension(maseg_c) :: keyag_c_lin !>linear version of second indices of keyag_c
   integer, dimension(maseg_f) :: keyag_f_lin !>linear version of second indices of keyag_f
-  !Variables for OpenMP
-  !$ integer :: ithread,nthread,nchunk
-  !$ integer :: omp_get_thread_num,omp_get_num_threads
-  !$ integer :: ibsegs,ibsege
 
   keyag_c_lin = keyag_c(1,:) !speed up access in hunt subroutine by consecutive arrangement in memory
   keyag_f_lin = keyag_f(1,:) !speed up access in hunt subroutine by consecutive arrangement in memory
@@ -546,7 +538,7 @@ subroutine waxpy_keys_unpack(  &
      mavctr_c,mavctr_f,maseg_c,maseg_f,keyav_c,keyav_f,keyag_c,keyag_f,apsi_c,apsi_f,  &
      mbvctr_c,mbvctr_f,mbseg_c,mbseg_f,keybv_c,keybv_f,keybg_c,keybg_f,bpsi_c,bpsi_f,&
      apack_c,apack_f,scpr)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   real(wp), dimension(mavctr_c), intent(inout) :: apsi_c
   real(wp), dimension(7,mavctr_f), intent(inout) :: apsi_f
@@ -571,10 +563,6 @@ subroutine waxpy_keys_unpack(  &
   !these arrays have to be allocatable
   integer, dimension(maseg_c) :: keyag_c_lin !>linear version of second indices of keyag_c
   integer, dimension(maseg_f) :: keyag_f_lin !>linear version of second indices of keyag_f
-  !Variables for OpenMP
-  !$ integer :: ithread,nthread,nchunk
-  !$ integer :: omp_get_thread_num,omp_get_num_threads
-  !$ integer :: ibsegs,ibsege
 
   keyag_c_lin = keyag_c(1,:) !speed up access in hunt subroutine by consecutive arrangement in memory
   keyag_f_lin = keyag_f(1,:) !speed up access in hunt subroutine by consecutive arrangement in memory
@@ -751,7 +739,7 @@ subroutine wpdot_mask_pack(  &
      mavctr_c,mavctr_f,mseg_c,mseg_f,amask_c,amask_f,apsi_c,apsi_f,  &
      mbvctr_c,mbvctr_f,bpsi_c,bpsi_f,&
      apack_c,apack_f,scpr)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,mseg_c,mseg_f,mbvctr_c,mbvctr_f
   integer, dimension(3,mseg_c), intent(in) :: amask_c
@@ -823,7 +811,7 @@ subroutine wpdot_mask(  &
      mavctr_c,mavctr_f,mseg_c,mseg_f,amask_c,amask_f,apsi_c,apsi_f,  &
      mbvctr_c,mbvctr_f,bpsi_c,bpsi_f,&
      scpr)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,mseg_c,mseg_f,mbvctr_c,mbvctr_f
   integer, dimension(3,mseg_c), intent(in) :: amask_c
@@ -892,7 +880,7 @@ END SUBROUTINE wpdot_mask
 subroutine waxpy_mask(  &
      mavctr_c,mavctr_f,mseg_c,mseg_f,amask_c,amask_f,apsi_c,apsi_f,  &
      mbvctr_c,mbvctr_f,bpsi_c,bpsi_f,scpr)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,mseg_c,mseg_f,mbvctr_c,mbvctr_f
   real(wp), intent(in) :: scpr
@@ -954,7 +942,7 @@ subroutine waxpy_mask_unpack(  &
      mavctr_c,mavctr_f,mseg_c,mseg_f,amask_c,amask_f,apack_c,apack_f,&
      apsi_c,apsi_f, &
      mbvctr_c,mbvctr_f,bpsi_c,bpsi_f,scpr)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: mavctr_c,mavctr_f,mseg_c,mseg_f,mbvctr_c,mbvctr_f
   real(wp), intent(in) :: scpr
@@ -1019,8 +1007,6 @@ subroutine count_wblas_segs(maseg,mbseg,keyag_lin,keyag,keybg,nbsegs)
   !local variables
   integer :: ibseg,jb1,jb0,length,ja0,ja1,imask
   integer :: iaseg0
-  !Variables for OpenMP
-  !$ integer :: ibsegs,ibsege
 
   !$omp parallel default (none) &
   !$omp shared (maseg,keyag,keyag_lin,keybg,mbseg,nbsegs)&
@@ -1106,8 +1092,6 @@ subroutine fill_wblas_segs(maseg,mbseg,mask_segs,isegs_offset,keyag_lin,keyag,ke
   !local variables
   integer :: ibseg,jaj,jb1,jb0,jbj,iaoff,iboff,length,ja0,ja1,imask
   integer :: iaseg0
-  !Variables for OpenMP
-  !$ integer :: ibsegs,ibsege
 
   !$omp parallel default (none) &
   !$omp shared (maseg,keyav,keyag,keyag_lin,keybg,mbseg,keybv,isegs_offset,amask)&

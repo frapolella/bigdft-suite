@@ -135,8 +135,8 @@ class Runner():
         mro = type(self).mro()
         imro = mro.index(Runner)
         if not issubclass(object, type(self).mro()[imro + 1]):
-            self._logger.info(f'Forwarding args to parent {super()} args: '
-                              f'{format_iterable(kwargs)}')
+            self._logger.info(f'Forwarding args to parent {super()} args:')
+            self._logger.info(f'{format_iterable(kwargs)}')
             super().__init__(**kwargs)  # forward aspecific arguments
         self._global_options = copy.deepcopy(kwargs)
 
@@ -240,12 +240,13 @@ class Runner():
         when subclassing :class:`Runner`.
 
         """
-        self._logger.info('### New Run with initial args: '
-                          f'{format_iterable(kwargs)}')
+        self._logger.info('### New Run with initial args:')
+        self._logger.info(f'{format_iterable(kwargs)}')
         from futile.Utils import dict_merge
         self._run_options(**kwargs)
         run_args = self.pre_processing()
-        self._logger.debug(f'initial run_args: {format_iterable(run_args)}')
+        self._logger.debug('initial run_args:')
+        self._logger.debug(f'{format_iterable(run_args)}')
         # safe_print('\ninitial run args',run_args)
         # required to pass arguments into aiida constructor for metadata
         # TODO(lbeal): check that this doesn't break functionality in json/dill
@@ -254,7 +255,8 @@ class Runner():
             self.local_options.update(inp)
         self._logger.debug('calling process_run')
         run_results = self.process_run(**run_args)
-        self._logger.debug(f'run results: {format_iterable(run_results)}')
+        self._logger.debug('run results:')
+        self._logger.debug(f'{format_iterable(run_results)}')
         # safe_print('run_args',run_args,'run_results',run_results)
         dict_merge(dest=run_args, src=run_results)
         # safe_print('run_updated, again',run_args)
@@ -387,6 +389,8 @@ class SystemCalculator(Runner):
                    posinp (file or :py:class:`dict`): indicate the posinp file
                            (atomic position file). It can be either a path or a
                            dictionary in the yaml format.
+                   sys (BigDFT.Systems.System): a system class for providing
+                           the atomic data.
 
                 Returns:
                      Logfile: Instance of the logfile associated to the run.
@@ -445,15 +449,20 @@ class SystemCalculator(Runner):
         self._ensure_run_directory()
         # Create the input file (deepcopy because we modify it)
         inp = self.run_options.get('input', {})
-        # from here onwards the local input is a dict and not anymore anothe
+        # from here onwards the local input is a dict and not anymore another
         # class
         local_input = make_dict(inp)
+
         # Add into the dictionary a posinp key
         posinp = self.run_options.get('posinp', None)
+        if posinp is None:
+            sys = self.run_options.get('sys', None)
+            if sys is not None:
+                posinp = sys.get_posinp()
         if posinp is not None:
             local_input['posinp'] = self._posinp_dictionary_value(posinp)
-        # Creating the yaml input file
 
+        # Creating the yaml input file
         if 'input' in self.run_options:
             input_file = self._get_inputfilename()
         elif 'run_names' not in self.run_options:

@@ -337,6 +337,7 @@ utils/PSPfiles/Makefile
 doc/Makefile
 liborbs/Makefile
 liborbs/src/Makefile
+liborbs/src/convolutions-c/Makefile
 src/bigdft-tool
 src/Makefile
 src/helpers/Makefile
@@ -346,7 +347,6 @@ src/modules/configure.c
 src/xcPSolver/Makefile
 src/CUDA/Makefile
 src/OpenCL/Makefile
-src/convolutions-c/Makefile
 src/bindings/Makefile
 src/bindings/bigdft_cst.h
 src/geopt/Makefile

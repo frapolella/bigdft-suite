@@ -2271,7 +2271,6 @@ module multipole
       use sparsematrix_base, only: sparse_matrix, matrices, sparsematrix_malloc0, assignment(=), &
                                    sparsematrix_malloc, matrices_null, sparsematrix_malloc_ptr, deallocate_matrices, &
                                    SPARSE_TASKGROUP, sparse_matrix_metadata
-      use sparsematrix_init, only: distribute_on_tasks
       use sparsematrix, only: matrix_matrix_mult_wrapper, transform_sparse_matrix
       use sparsematrix_io, only: write_sparse_matrix
       use communications, only: transpose_localized

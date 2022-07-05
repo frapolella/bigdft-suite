@@ -8,7 +8,7 @@
 !!    For the list of contributors, see ~/AUTHORS
 !> Datatypes for wavefunction descriptors
 module compression
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
 
   private
@@ -53,6 +53,9 @@ module compression
   public :: wfd_to_wfd_skip,free_tolr_ptr,init_tolr,wnrm2
   public :: nullify_wfd_pointers,broadcast_wfd_keys
   public :: wfd_keys_from_buffer
+  public :: init_from_full_grids, init_from_sub_grids, extract_from_box, extract_from_sphere
+  public :: wfd_null, wfd_to_wfd_null
+  public :: send_wfd_keys, recv_wfd_keys
 
 contains
 
@@ -881,5 +884,172 @@ contains
 
   end subroutine full_coefficients
 
+  subroutine init_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
+    use f_precisions, only: f_byte
+    implicit none
+    type(wavefunctions_descriptors), intent(out) :: wfd
+    integer, intent(in) :: n1, n2, n3
+    logical(f_byte), dimension(0:n1,0:n2,0:n3), intent(in) :: logrid_c,logrid_f
+
+    integer, dimension(2,3) :: nbox
+
+    nbox(:, 1) = (/ 0, n1 /)
+    nbox(:, 2) = (/ 0, n2 /)
+    nbox(:, 3) = (/ 0, n3 /)
+    
+    call init_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox, logrid_f, nbox, &
+         .true., .true.)
+  end subroutine init_from_full_grids
+
+  subroutine init_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox_c, logrid_f, nbox_f, do_allocate, global)
+    use f_precisions, only: f_byte
+    implicit none
+    type(wavefunctions_descriptors), intent(out) :: wfd
+    integer, intent(in) :: n1, n2, n3
+    integer, dimension(2, 3), intent(in) :: nbox_c, nbox_f
+    logical(f_byte), dimension(:,:,:), intent(in) :: logrid_c,logrid_f
+    logical, intent(in), optional :: do_allocate
+    logical, intent(in), optional :: global
+    
+    ! Do the coarse region.
+    call num_segkeys(n1,n2,n3, nbox_c(1,1),nbox_c(2,1), nbox_c(1,2),nbox_c(2,2), &
+         nbox_c(1,3),nbox_c(2,3), logrid_c, wfd%nseg_c, wfd%nvctr_c)
+    if (wfd%nseg_c == 0) return
+
+    ! Do the fine region.
+    call num_segkeys(n1,n2,n3, nbox_f(1,1),nbox_f(2,1), nbox_f(1,2),nbox_f(2,2), &
+         nbox_f(1,3),nbox_f(2,3), logrid_f, wfd%nseg_f, wfd%nvctr_f)
+
+    if (.not. present(do_allocate)) return
+    if (.not. do_allocate) return
+
+    ! allocations for arrays holding the wavefunctions and their data descriptors
+    call allocate_wfd(wfd, global)
+
+    ! now fill the wavefunction descriptor arrays
+    ! coarse grid quantities
+    call segkeys(n1,n2,n3, nbox_c(1,1),nbox_c(2,1), nbox_c(1,2),nbox_c(2,2), &
+         nbox_c(1,3),nbox_c(2,3), logrid_c, wfd%nseg_c, &
+         wfd%keyglob(1,1), wfd%keyvglob(1))
+    ! fine grid quantities
+    if (wfd%nseg_f > 0) then
+       call segkeys(n1,n2,n3,nbox_f(1,1),nbox_f(2,1), nbox_f(1,2),nbox_f(2,2), &
+            nbox_f(1,3),nbox_f(2,3), logrid_f, wfd%nseg_f, &
+            wfd%keyglob(1,wfd%nseg_c+1), wfd%keyvglob(wfd%nseg_c+1))
+    end if
+  end subroutine init_from_sub_grids
+
+  subroutine extract_from_box(wfd, n1, n2, n3, wfdG, nbox, outofzone)
+    implicit none
+    type(wavefunctions_descriptors), intent(out) :: wfd
+    type(wavefunctions_descriptors), intent(in) :: wfdG
+    integer, intent(in) :: n1, n2, n3
+    integer, dimension(2, 3), intent(in) :: nbox
+    integer, dimension(3), intent(in) :: outofzone
+
+    ! define the wavefunction descriptors inside the localisation region
+    !coarse part
+    call num_segkeys_periodic(n1,n2,nbox(1,1),nbox(2,1), nbox(1,2),nbox(2,2), &
+         nbox(1,3),nbox(2,3),wfdG%nseg_c,wfdG%nvctr_c,&
+         wfdG%keygloc(1:,1:),wfd%nseg_c,wfd%nvctr_c,outofzone)
+    !fine part
+    call num_segkeys_periodic(n1,n2,nbox(1,1),nbox(2,1), nbox(1,2),nbox(2,2), &
+         nbox(1,3),nbox(2,3),wfdG%nseg_f,wfdG%nvctr_f,&
+         wfdG%keygloc(1:,wfdG%nseg_c+min(1,wfdG%nseg_f):),&
+         wfd%nseg_f,wfd%nvctr_f,outofzone)
+
+    !allocate the wavefunction descriptors following the needs
+    call allocate_wfd(wfd)
+
+    !Now, fill the descriptors:
+    !coarse part
+    call segkeys_periodic(n1,n2,n3,nbox(1,1),nbox(2,1), nbox(1,2),nbox(2,2), &
+         nbox(1,3),nbox(2,3),&
+         wfdG%nseg_c,wfdG%nvctr_c,wfdG%keyvloc(1:),&
+         wfd%nseg_c,wfd%nvctr_c,&
+         wfd%keygloc(1:,1:),wfd%keyglob(1:,1:),wfd%keyvloc(1:),&
+         wfd%keyvglob(1:),&
+         outofzone)
+
+    !fine part
+    if (wfd%nseg_f > 0) then
+       call segkeys_periodic(n1,n2,n3,nbox(1,1),nbox(2,1), nbox(1,2),nbox(2,2), &
+            nbox(1,3),nbox(2,3),wfdG%nseg_f,wfdG%nvctr_f,&
+            wfdG%keyvloc(wfdG%nseg_c+min(1,wfdG%nseg_f):),&
+            wfd%nseg_f,wfd%nvctr_f,&
+            wfd%keygloc(1,wfd%nseg_c+1),&
+            wfd%keyglob(1,wfd%nseg_c+1),&
+            wfd%keyvloc(wfd%nseg_c+1),&
+            wfd%keyvglob(wfd%nseg_c+1),&
+            outofzone)
+    end if
+  end subroutine extract_from_box
+
+  subroutine extract_from_sphere(wfd, n1, n2, n3, ns1, ns2, ns3, perx, pery, perz, hx, hy, hz, wfdG, &
+       at, radius, nbox)
+    use liborbs_precisions
+    use dynamic_memory
+    implicit none
+    type(wavefunctions_descriptors), intent(out) :: wfd
+    type(wavefunctions_descriptors), intent(in) :: wfdG
+    integer, intent(in) :: n1, n2, n3
+    integer, intent(in) :: ns1, ns2, ns3
+    logical, intent(in) :: perx, pery, perz
+    real(gp), intent(in) :: hx, hy, hz
+    real(gp), dimension(3), intent(in) :: at
+    real(gp), intent(in) :: radius
+    integer, dimension(2, 3), intent(in) :: nbox
+
+    integer, allocatable :: keygloc_tmp(:,:)
+    
+    !coarse part
+    call num_segkeys_sphere(perx, pery, perz, n1, n2, n3, &
+         ns1, ns2, ns3, &
+         hx, hy, hz, radius, at, &
+         wfdG%nseg_c, wfdG%keygloc, &
+         wfd%nseg_c, wfd%nvctr_c)
+
+    !fine part
+    call num_segkeys_sphere(perx, pery, perz, n1, n2, n3, &
+         ns1, ns2, ns3, &
+         hx, hy, hz, radius, at, &
+         wfdG%nseg_f, wfdG%keygloc(1,wfdG%nseg_c+min(1,wfdG%nseg_f)), &
+         wfd%nseg_f, wfd%nvctr_f)
+
+    call allocate_wfd(wfd)
+    
+    keygloc_tmp = f_malloc((/2,wfd%nseg_c+wfd%nseg_f/),id='keygloc_tmp')
+
+    !coarse part
+    call segkeys_Sphere(perx, pery, perz, n1, n2, n3, &
+         ns1, ns2, ns3, &
+         nbox(1,1),nbox(2,1), nbox(1,2),nbox(2,2), &
+         nbox(1,3),nbox(2,3), &
+         wfd%nseg_c, hx, hy, hz, radius, at, &
+         wfdG%nseg_c, wfdG%keygloc, &
+         wfd%nvctr_c, &
+         wfd%keygloc(1,1),wfd%keyglob(1,1), &
+         wfd%keyvloc(1), wfd%keyvglob(1), &
+         keygloc_tmp(1,1))
+
+    !fine part
+    if (wfd%nseg_f > 0) then
+       call segkeys_Sphere(perx, pery, perz, n1, n2, n3, &
+            ns1, ns2, ns3, &
+            nbox(1,1),nbox(2,1), nbox(1,2),nbox(2,2), &
+            nbox(1,3),nbox(2,3), &
+            wfd%nseg_f, hx, hy, hz, radius, at, &
+            wfdG%nseg_f, wfdG%keygloc(1,wfdG%nseg_c+min(1,wfdG%nseg_f)),&
+            wfd%nvctr_f, &
+            wfd%keygloc(1,wfd%nseg_c+1), &
+            wfd%keyglob(1,wfd%nseg_c+1), &
+            wfd%keyvloc(wfd%nseg_c+1), &
+            wfd%keyvglob(wfd%nseg_c+1), &
+            keygloc_tmp(1,wfd%nseg_c+1))
+    end if
+
+    call f_free(keygloc_tmp)
+
+  end subroutine extract_from_sphere
 
 end module compression

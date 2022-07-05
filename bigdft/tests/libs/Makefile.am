@@ -3,6 +3,7 @@ SUBDIRS = xcPSolver \
 	psp \
 	IO-wf \
 	wrappers \
+	overlapgeneral \
 	coordinatetransform \
 	xc
 

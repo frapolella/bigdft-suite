@@ -165,7 +165,8 @@ class RemoteRunner(Runner, RemoteScript):
         self._logger = logging.getLogger(__name__ + '.RemoteRunner')
         logstr_exclude = ['self', '__class__']
         logstr = format_iterable(locals(), logstr_exclude)
-        self._logger.info('create RemoteRunner with initial args: '+logstr)
+        self._logger.info('create RemoteRunner with initial args: ')
+        self._logger.info(logstr)
 
         self.protocol = protocol.lower()  # remove case sensitivity
         # get verbose from kwargs, default True
@@ -203,8 +204,8 @@ class RemoteRunner(Runner, RemoteScript):
         self.append_function(self.remote_function)
 
     def _create_remote_function(self, name, options):
-        self._logger.debug(f'creating the remote function {name} w/ options: '
-                           f'{format_iterable(options)}')
+        # self._logger.debug(f'creating the remote function {name} w/ options:'
+        #                    f' {format_iterable(options)}')
         rfargs = {'submitter': options['python'],
                   'name': name + '-function',
                   'function': options['function'],
@@ -268,9 +269,10 @@ class RemoteRunner(Runner, RemoteScript):
                                    '. Deleting this attribute.')
                 delattr(self, 'files_have_been_received')
 
-        self._logger.debug('preprocessing completed with run_args: '
-                           f'{format_iterable(self.remote_function.arguments)}'
+        self._logger.debug('preprocessing completed with run_args: ')
+        self._logger.debug(f'{format_iterable(self.remote_function.arguments)}'
                            )
+
         return {'files': files_to_send}
 
     def _get_opts(self, opts):
@@ -398,8 +400,8 @@ class RemoteDataset(Dataset):
           ValueError: if the provided id is identical to another previously
              appended run.
         """
-        self._logger.info(f'appending run at id {id} with kwargs '
-                          f'{format_iterable(kwargs)}')
+        self._logger.info(f'appending run at id {id} with kwargs ')
+        self._logger.info(f'{format_iterable(kwargs)}')
         from os.path import join
         # first fill the internal database
         # 'inp' causes problems with aiida, must translate to 'input'
@@ -487,9 +489,8 @@ class RemoteDataset(Dataset):
             remote_runner.directories_created(True)
 
         # then send the data and mark them as sent.
-        self._logger.info(f'files to send before run: '
-                          f'{format_iterable(files_to_send)} '
-                          'sending with a bulk rsync')
+        self._logger.info('files to send before run: ')
+        self._logger.info(f'{format_iterable(files_to_send)}')
         for remote, files in files_to_send.items():
             self.url.rsync(files, local_dir, remote)
         for irun, calc in enumerate(self.calculators):
@@ -541,15 +542,16 @@ class RemoteDataset(Dataset):
                     # print (irun,dd,calc['calc'].resultfile)
                     self._logger.info(f'files list for {place} in dir {dd}')
                     self._logger.info(format_iterable(files_list[place][dd]))
-                    self._logger.info('resultfiles: '
-                                      f'{format_iterable(resultfiles)}')
+                    self._logger.info('resultfiles: ')
+                    self._logger.info(f'{format_iterable(resultfiles)}')
                     results.setdefault(irun, {}).setdefault(
                         place, (dd, set(
                             [f for f in resultfiles
                              if place == 'remote' or f in files_list[place][dd]
                              ])))
 
-        self._logger.info(f'list of resultfiles: {format_iterable(results)}')
+        self._logger.info('list of resultfiles:')
+        self._logger.info(f'{format_iterable(results)}')
         # organize the pool of transfers which may be required
         transfers = {}
         to_transfer = []
@@ -589,13 +591,13 @@ class RemoteDataset(Dataset):
 
             ready[irun] = rfile in remotefiles
 
-        self._logger.info('transfers to be issued: '
-                          f'{format_iterable(self.transfers)}')
+        self._logger.info('transfers to be issued:')
+        self._logger.info(f'{format_iterable(self.transfers)}')
         return ready
 
     def _issue_data_transfer(self):
         for (remote, local), flist in self.transfers.items():
-            self.url.rsync(flist, remote, local)
+            self.url.rsync(flist, local, remote, push=False)
         self.transfers = {}
         getattr(self, 'transferred', set()).union(self.to_transfer)
         delattr(self, 'to_transfer')
@@ -713,8 +715,8 @@ class RemoteDataset(Dataset):
             self.is_finished(verbose=True)
         if id is None:
             fetch_indices = list(range(len(self.names)))
-            self._logger.debug('no id specified, indices are: '
-                               f'{format_iterable(fetch_indices)}')
+            self._logger.debug('no id specified, indices are:')
+            self._logger.debug(f'{format_iterable(fetch_indices)}')
         else:
             names = names_from_id(id)
             fetch_indices = []
@@ -725,8 +727,8 @@ class RemoteDataset(Dataset):
                     continue
                 fetch_indices.append(irun)
             self._logger.debug(f'specified id: {format_iterable(id)}')
-            self._logger.debug('indices are: '
-                               f'{format_iterable(fetch_indices)}')
+            self._logger.debug('indices are:')
+            self._logger.debug(f'{format_iterable(fetch_indices)}')
         self._logger.debug('retreiving results...')
         if hasattr(self, 'to_transfer') and len(
              [irun for irun in fetch_indices if irun in self.to_transfer]) > 0:
@@ -848,7 +850,7 @@ def computer_runner(func,
     Args:
         func (func):
             function to be transformed
-        submission_script (PyBigDFT.BigDFT.RemoteRunnerUtils.CallableAttrDict):
+        submission_script (BigDFT.RemoteRunnerUtils.CallableAttrDict):
             specification dictionary of the computer. Should contain the
             attribute ``submitter``.
         url (BigDFT.URL.URL):
@@ -874,6 +876,47 @@ def computer_runner(func,
         from BigDFT.URL import URL
         url = URL()
 
-    from BigDFT.RemoteRunners import RemoteRunner as R
-    return R(func, submitter=submission_script.submitter, url=url,
-             script=submission_script(), **kwargs)
+    return RemoteRunner(func, submitter=submission_script.submitter, url=url,
+                        script=submission_script(), **kwargs)
+
+
+def computer_script(commands, url, **kwargs):
+    """Design a script to be executed remotely.
+
+    This function provides a `RemoteScript` instance which can be used
+    to run remotely a particular script on the machine.
+
+    Args:
+        commands (BigDFT.RemoteRunnerUtils.CallableAttrDict):
+            specification dictionary of the script.
+            Must contain the 'prefix' attribute.
+        **kwargs: arguments of the `RemoteRunner`
+            function. Default choices are made for the positional arguments
+            unless otherwise specified.
+
+    Returns:
+        BigDFT.RemoteRunnerUtils.RemoteScript: the instance of the
+           Remote Script.
+    """
+    from futile.Utils import kw_pop
+    new_kw, submitter = kw_pop('submitter', 'bash', **kwargs)
+    new_kw, name = kw_pop('name', 'computer_script', **new_kw)
+    # new_kw, result_file = kw_pop('result_file', name, **new_kw)
+    # new_kw, output_files = kw_pop('output_files ', [], **new_kw)
+
+    return RemoteRunner(function=_function_for_script,
+                        arguments={'prefix': commands.prefix},
+                        submitter=submitter, name=name, url=url,
+                        script=commands(**new_kw), **new_kw)
+
+
+def _function_for_script(prefix):
+    from os.path import isfile, join
+    from os import system
+    installdir = join(prefix, '..')
+    stderr = join(installdir, 'stderr')
+    stdout = join(installdir, 'stdout')
+    # better to employ system call as the prefix may be defined with envvars
+    system('mv -f '+stderr+' stderr')
+    system('mv -f '+stdout+' stdout')
+    return isfile('stdout')

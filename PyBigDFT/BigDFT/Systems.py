@@ -674,6 +674,38 @@ class System(MutableMapping):
                 at.set_position(at2.get_position())
                 i += 1
 
+    def adjacency_matrix(self):
+        """
+        Generates a sparse adjacency matrix based on the connectivity of
+        a system.
+
+        Returns:
+            (scipy.sparse.dok_matrix): the sparse adjacency matrix.
+        """
+        from scipy.sparse import dok_matrix
+
+        # Check that connectivity matrix exists
+        if self.conmat is None:
+            raise ValueError("Connectivity matrix not generated")
+
+        # Lookup table
+        lookup = {}
+        total = 0
+        for fragid, frag in self.items():
+            for i, at in enumerate(frag):
+                lookup[fragid, i] = total
+                total += 1
+
+        # Iterate and fill
+        mat = dok_matrix((total, total))
+        for fragid1, frag1 in self.conmat.items():
+            for i, at1 in enumerate(frag1):
+                idx1 = lookup[(fragid1, i)]
+                for (fragid2, j), bond_order in at1.items():
+                    idx2 = lookup[(fragid2, j)]
+                    mat[idx1, idx2] = bond_order
+        return mat
+
     def fragment_view(self, purities, bond_orders, view=None):
         """Returns the fragment view of the system, according to a mapping.
 
@@ -711,7 +743,6 @@ class System(MutableMapping):
 
         Returns:
             dict:  the new fragmentation obtained, provided as a mapping.
-
         """
         new_view = self.fragment_view(purities, bond_orders, view=view)
         if view is None:
@@ -1037,7 +1068,7 @@ def select_from_view(view, targets):
 
 
 def flatten_from_view(target, view):
-    """Include all the fragments of the view which define target."""
+    """Include all the fragments of the view which define the target."""
     if view is None:
         flattened_target = target
     else:

@@ -1,7 +1,6 @@
 import os
 import math
 import yaml
-import copy
 import logging
 from BigDFT.RemoteRunnerUtils import CallableAttrDict
 from BigDFT.URL import URL
@@ -77,11 +76,12 @@ class Archer2Script(CallableAttrDict):
         threads = tlim if tlim > 0 else self.omp
         prologue = Archer2ScriptPrologue(self)
 
-        str(prologue())
+        self.can_be_default = ['nodes',
+                               'sourcepath']
 
         if self.sourcepath == filler:
             sourcepath = f'/work/{self.project}/{self.project}/' \
-                         f'{os.environ["USER"]}/build/bigdft/bigdftvars.sh'
+                         '$USER/build/bigdft/bigdftvars.sh'
         else:
             sourcepath = self.sourcepath
 
@@ -113,14 +113,15 @@ export FUTILE_PROFILING_DEPTH=0
         """
         return non-updated arguments
         """
-        missing = [k for k, v in self.items() if v == str(filler)]
-        Archer2Script._logger.debug(f'missing arguments: {missing}')
+        self.__str__()
+        missing = [k for k, v in self.items() if v == str(filler) and k not in self.can_be_default]
+        module_logger.debug(f'missing arguments: {missing}')
         return missing
 
     @property
     def valid(self):
         valid = len(self.missing) == 0
-        Archer2Script._logger.debug(f'checking if script is valid: {valid}')
+        module_logger.debug(f'checking if script is valid: {valid}')
         return valid
 
 

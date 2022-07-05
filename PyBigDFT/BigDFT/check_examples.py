@@ -40,7 +40,10 @@ class MetaTest(type):
                 # See if it has an example routine.
                 if hasattr(module, "_example"):
                     name = modname.replace(".", "_").replace("/", "")
-                    if "Interop" in name:  # for now we disable interop
+                    # Skip some of the interop modules.
+                    if any([x in name for x in ["ASEInterop", "BabelInterop",
+                                                "PSI4Interop", "XTBInterop",
+                                                "Visualization"]]):
                         continue
                     dict["test_" + name] = gen_test(name, module)
             except ModuleNotFoundError:

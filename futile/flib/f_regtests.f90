@@ -91,7 +91,7 @@ contains
     integer(f_integer), intent(in) :: val, expected
     character(len = *), intent(in), optional :: label
     logical :: ok
-    ok = val /= expected
+    ok = val == expected
     include 'compare-scalar-inc.f90'
   end subroutine compare_i
 

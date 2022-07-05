@@ -12,7 +12,7 @@
 
 !> Module handling the rotation and trasnlation of a scalar field as wavefunctions
 module reformatting
-  use f_precisions, only: gp => f_double
+  use liborbs_precisions
   use f_enums
   implicit none
   
@@ -167,7 +167,6 @@ contains
     ! local variables
     logical :: reformat_needed ! logical telling whether reformat is needed
     logical :: wrap_around ! periodic case where no reformatting is needed but tmb needs 'unwrapping'
-    logical, dimension(3) :: per
 
     real(gp) :: displ !, mindist
     integer :: i
@@ -369,7 +368,7 @@ contains
        n,&
        !centre_old,centre_new,da,&
        frag_trans,psi,psirold,tag)
-    use f_precisions, only: wp => f_double
+    use liborbs_precisions
     use locregs
     use rototranslations
     !use yaml_output
@@ -400,7 +399,6 @@ contains
 !!$  integer, dimension(3) :: ndims_tmp
     real(wp), external :: dnrm2
     real(gp), dimension(3) :: centre_src,centre_dest,da
-    real(gp), dimension(3) :: oxyz_src,oxyz_dest
     real(wp), dimension(:), allocatable :: ww,wwold
     real(wp), dimension(:,:,:,:,:,:), allocatable :: psig
     real(wp), dimension(:,:,:), allocatable :: psir
@@ -562,45 +560,45 @@ contains
 
     call f_release_routine()
 
-  contains
-
-    !>determinant of a 3x3 matrix
-    pure function det_33(a) result(det)
-      implicit none
-      real(gp), dimension(3,3), intent(in) :: a
-      real(gp) :: det
-
-      det = a(1,1)*(a(2,2)*a(3,3) - a(3,2)*a(2,3)) &
-           + a(1,2)*(a(3,1)*a(2,3) - a(2,1)*a(3,3))  &
-           + a(1,3)*(a(2,1)*a(3,2) - a(3,1)*a(2,2))
-    end function det_33
+!!$  contains
+!!$
+!!$    !>determinant of a 3x3 matrix
+!!$    pure function det_33(a) result(det)
+!!$      implicit none
+!!$      real(gp), dimension(3,3), intent(in) :: a
+!!$      real(gp) :: det
+!!$
+!!$      det = a(1,1)*(a(2,2)*a(3,3) - a(3,2)*a(2,3)) &
+!!$           + a(1,2)*(a(3,1)*a(2,3) - a(2,1)*a(3,3))  &
+!!$           + a(1,3)*(a(2,1)*a(3,2) - a(3,1)*a(2,2))
+!!$    end function det_33
 
   END SUBROUTINE reformat_one_supportfunction
 
-  subroutine calculate_shifts(rt,mesh_src,mesh_dest,oxyz_src,oxyz_dest,&
-       centre_src,centre_dest,da)
-    use box
-    use rototranslations
-    use at_domain, only: closest_r
-    implicit none
-    type(rototranslation), intent(in) :: rt
-    type(cell), intent(in) :: mesh_src,mesh_dest
-    real(gp), dimension(3), intent(in) :: oxyz_src,oxyz_dest
-    real(gp), dimension(3), intent(out) :: centre_src,centre_dest,da
-
-    !here for periodic BC we should check the correctness of the centre definition
-    !in particular it appears weird that mesh_dest is always used for closest r
-    !as well as the shift of hgrid/2 that have to be imposed for the detection of da array
-    centre_src=closest_r(mesh_dest%dom,rt%rot_center_src,oxyz_src)
-    centre_dest=closest_r(mesh_dest%dom,rt%rot_center_dest,oxyz_dest)
-
-    da = centre_dest-centre_src-(mesh_src%hgrids-mesh_dest%hgrids)*0.5_gp
-    
-  end subroutine calculate_shifts
+!!$  subroutine calculate_shifts(rt,mesh_src,mesh_dest,oxyz_src,oxyz_dest,&
+!!$       centre_src,centre_dest,da)
+!!$    use box
+!!$    use rototranslations
+!!$    use at_domain, only: closest_r
+!!$    implicit none
+!!$    type(rototranslation), intent(in) :: rt
+!!$    type(cell), intent(in) :: mesh_src,mesh_dest
+!!$    real(gp), dimension(3), intent(in) :: oxyz_src,oxyz_dest
+!!$    real(gp), dimension(3), intent(out) :: centre_src,centre_dest,da
+!!$
+!!$    !here for periodic BC we should check the correctness of the centre definition
+!!$    !in particular it appears weird that mesh_dest is always used for closest r
+!!$    !as well as the shift of hgrid/2 that have to be imposed for the detection of da array
+!!$    centre_src=closest_r(mesh_dest%dom,rt%rot_center_src,oxyz_src)
+!!$    centre_dest=closest_r(mesh_dest%dom,rt%rot_center_dest,oxyz_dest)
+!!$
+!!$    da = centre_dest-centre_src-(mesh_src%hgrids-mesh_dest%hgrids)*0.5_gp
+!!$    
+!!$  end subroutine calculate_shifts
   
   subroutine apply_rototranslation(rt,hr,mesh_src,mesh_dest,&
        centre_src,centre_dest,da,psi_src,psi_dest)
-    use f_precisions, only: wp => f_double, gp => f_double
+    use liborbs_precisions
     use bounds, only: locreg_mesh_shape
     use box
     use rototranslations
@@ -955,7 +953,7 @@ contains
        !newz,cost,sint,onemc,&
        iorder,hgrids_old,ndims_old,f_old,&
        hgrids_new,ndims_new,f_new)
-    use f_precisions, only: gp => f_double
+    use liborbs_precisions
     use dynamic_memory
 !    use yaml_output
     implicit none
@@ -1030,7 +1028,7 @@ contains
                      dt,k1,ms,me,scal)
 
                 call define_filter(dt,nrange_phi,n_phi,phi_ISF(1,isign(1)),shf)
-                call redirect(m_isf,ms,me,shf,scal)
+                call redirect(scal) !m_isf,ms,me,shf,scal)
                 !print *,'filter',sum(shf),dt,sum(shf**2),'vals',shf
                 !work(j,k+(i-1)*ndims_old(3))
                 work(j+ind(2,3,k,i))=convolve(irp(1),k1,j,k,ms,me,&
@@ -1052,7 +1050,7 @@ contains
                      dt,k1,ms,me,scal)
 
                 call define_filter(dt,nrange_phi,n_phi,phi_ISF(1,isign(1)),shf)
-                call redirect(m_isf,ms,me,shf,scal)
+                call redirect(scal) !m_isf,ms,me,shf,scal)
                 !work(j,k+(i-1)*ndims_old(3))
                 work(j+ind(1,3,k,i))=convolve(irp(1),j,k1,k,ms,me,&
                      m_isf,shf,ndims_old(1),ndims_old(2),ndims_old(3),f_old,scal)
@@ -1073,7 +1071,7 @@ contains
                      dt,k1,ms,me,scal)
 
                 call define_filter(dt,nrange_phi,n_phi,phi_ISF(1,isign(1)),shf)
-                call redirect(m_isf,ms,me,shf,scal)
+                call redirect(scal) !m_isf,ms,me,shf,scal)
                 !work(k,j+(i-1)*ndims_old(2))
                 work(j+ind(1,2,k,i))=convolve(irp(1),j,k,k1,ms,me,&
                      m_isf,shf,ndims_old(1),ndims_old(2),ndims_old(3),f_old,scal)
@@ -1097,7 +1095,7 @@ contains
                 call shift_and_start(irp(2),2,2,irp(3),i,j,k,&
                      dt,k1,ms,me,scal)
                 call define_filter(dt,nrange_phi,n_phi,phi_ISF(1,isign(2)),shf)
-                call redirect(m_isf,ms,me,shf,scal)
+                call redirect(scal) !m_isf,ms,me,shf,scal)
                 work2(k+ind2(irp(3),i,j))=convolve(1,k1,k,i,ms,me,m_isf,shf,&
                      ndims_old(1),ndims_old(3),ndims_new(1),work,scal)
              end do
@@ -1117,7 +1115,7 @@ contains
                      dt,k1,ms,me,scal)
 
                 call define_filter(dt,nrange_phi,n_phi,phi_ISF(1,isign(2)),shf)
-                call redirect(m_isf,ms,me,shf,scal)
+                call redirect(scal) !m_isf,ms,me,shf,scal)
                 work2(k+ind2(irp(3),i,j))=convolve(2,k,k1,i,ms,me,m_isf,shf,&
                      ndims_old(1),ndims_old(3),ndims_new(1),work,scal)
              end do
@@ -1136,7 +1134,7 @@ contains
                 call shift_and_start(irp(2),2,2,irp(3),i,j,k,&
                      dt,k1,ms,me,scal)
                 call define_filter(dt,nrange_phi,n_phi,phi_ISF(1,isign(2)),shf)
-                call redirect(m_isf,ms,me,shf,scal)
+                call redirect(scal) !m_isf,ms,me,shf,scal)
                 !work2(k,i+(j-1)*ndims_new(1))
                 work2(k+ind2(irp(3),i,j))=convolve(1,k1,k,i,ms,me,m_isf,shf,&
                      ndims_old(2),ndims_old(3),ndims_new(1),work,scal)
@@ -1159,7 +1157,7 @@ contains
                 !              print *,'value fouund',dt,k1,j
 
                 call define_filter(dt,nrange_phi,n_phi,phi_ISF(1,isign(2)),shf)
-                call redirect(m_isf,ms,me,shf,scal)
+                call redirect(scal) !m_isf,ms,me,shf,scal)
                 !work2(k,i+(j-1)*ndims_new(1))
                 work2(k+ind2(irp(3),i,j))=convolve(2,k,k1,i,ms,me,m_isf,shf,&
                      ndims_old(2),ndims_old(3),ndims_new(1),work,scal)
@@ -1180,7 +1178,7 @@ contains
                      dt,k1,ms,me,scal)
 
                 call define_filter(dt,nrange_phi,n_phi,phi_ISF(1,isign(2)),shf)
-                call redirect(m_isf,ms,me,shf,scal)
+                call redirect(scal) !m_isf,ms,me,shf,scal)
                 work2(k+ind2(irp(3),i,j))=convolve(2,k,k1,i,ms,me,m_isf,shf,&
                      ndims_old(1),ndims_old(2),ndims_new(1),work,scal)
              end do
@@ -1200,7 +1198,7 @@ contains
                      dt,k1,ms,me,scal)
 
                 call define_filter(dt,nrange_phi,n_phi,phi_ISF(1,isign(2)),shf)
-                call redirect(m_isf,ms,me,shf,scal)
+                call redirect(scal) !m_isf,ms,me,shf,scal)
                 work2(k+ind2(irp(3),i,j))=convolve(1,k1,k,i,ms,me,m_isf,shf,&
                      ndims_old(1),ndims_old(2),ndims_new(1),work,scal)
              end do
@@ -1222,7 +1220,7 @@ contains
                   dt,k1,ms,me,scal)
 
              call define_filter(dt,nrange_phi,n_phi,phi_ISF(1,isign(3)),shf)
-             call redirect(m_isf,ms,me,shf,scal)
+             call redirect(scal) !m_isf,ms,me,shf,scal)
              f_new(i,j,k)=convolve(1,k1,i,j,ms,me,m_isf,shf,&
                   ndims_old(irp(3)),ndims_new(1),ndims_new(2),work2,scal)
              !tt=f_new(i,j,k)
@@ -1265,7 +1263,7 @@ contains
     
     pure subroutine shift_and_start(ntr,istep,i2,i3,j1,j2,j3,&
          dt,istart,ms,me,alpha)
-      use f_precisions, only: gp => f_double
+      use liborbs_precisions
       implicit none
       integer, intent(in) :: ntr !< id of the dimension to be transformed
       integer, intent(in) :: istep,i2,i3
@@ -1365,12 +1363,12 @@ contains
 
   !> Correct the filter for the interpolation if the direction is inverted
   !! after this check put the absolute value in scal
-  pure subroutine redirect(m_isf,ms,me,shf,scal)
+  pure subroutine redirect(scal) !m_isf,ms,me,shf,scal)
     implicit none
-    integer, intent(in) :: m_isf
-    integer, intent(inout) :: ms,me
+    !integer, intent(in) :: m_isf
+    !integer, intent(inout) :: ms,me
     real(gp), intent(inout) :: scal
-    real(gp), dimension(-m_isf:m_isf), intent(inout) :: shf
+    !real(gp), dimension(-m_isf:m_isf), intent(inout) :: shf
     !local variables
 !!!! integer :: ishf
 !!!! real(gp) :: tt
@@ -1564,7 +1562,7 @@ contains
   end function convolve
 
   pure subroutine define_filter(dt,nrange,nphi,phi,shf)
-    use f_precisions, only: gp => f_double
+    use liborbs_precisions
     implicit none
     integer, intent(in) :: nphi !< number of sampling points of the ISF function (multiple of nrange)
     integer, intent(in) :: nrange !< extension of the ISF domain in dimensionless units (even number)

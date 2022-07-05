@@ -1262,18 +1262,27 @@ class BioSystem(System):
                 The values of target fragments are associated to the feedback
                 interaction with the environment
         """
-        from numpy import array
+        from numpy import array, nan
         from BigDFT.Systems import flatten_from_view
         interactions, feedback = _interaction_and_feedback(self,
                                                            target, criteria,
                                                            environment, view)
         flattened_target = flatten_from_view(target, view)
-        return array([f if frag in flattened_target else i
+        if environment is not None:
+            flattened_environment = [frag for frag in
+                                     flatten_from_view(environment, view)
+                                     if frag not in flattened_target]
+        else:
+            flattened_environment = [frag for frag in self.fragment_names
+                                     if frag not in flattened_target]
+        return array([f if frag in flattened_target
+                      else (i if frag in flattened_environment else nan)
                       for i, f, frag in zip(interactions, feedback,
                                             self.fragment_names)])
 
     def identify_contact_region(self, target, cutoff_bo=0.001,
-                                cutoff_el=1.e10, view=None):
+                                cutoff_el=1.e10, view=None,
+                                environment=None):
         """Identify the contact with a target.
 
         Single out the portion of the target fragments
@@ -1288,6 +1297,8 @@ class BioSystem(System):
                 Fragments whose interaction is larger than such value are also
                 included in the contact region.
             view (dict): the mapping of the superunits into fragments.
+            environment (list): environmental region under which
+                restrict the sum.
         Returns:
             tuple: the list of the contact region as well as the value of the
                 bond order
@@ -1297,20 +1308,20 @@ class BioSystem(System):
             return list(array(fragments)[where(
                 abs(array(interactions)) > cutoff)[0]])
 
-        combined_bonds = self.fragment_interaction_and_feedback(target,
-                                                                'bond_order',
-                                                                view=view)
+        combined_bonds = self.fragment_interaction_and_feedback(
+            target, 'bond_order', view=view, environment=environment)
         first = select_subregion(self.fragment_names,
                                  combined_bonds, cutoff_bo)
         combined_electrostatic = self.fragment_interaction_and_feedback(
-            target, 'electrostatic', view=view)
+            target, 'electrostatic', view=view, environment=environment)
         second = select_subregion(self.fragment_names, combined_electrostatic,
                                   cutoff_el)
         total = first + [s for s in second if s not in first]
         return total, combined_bonds
 
     def calculate_contact_regions(self, target, cutoff_bo=0.001,
-                                  cutoff_el=1.e10, name='', view=None):
+                                  cutoff_el=1.e10, name='', view=None,
+                                  environment=None):
         """Identify the contact with a target.
 
         Single out the portion of the target fragments
@@ -1325,15 +1336,17 @@ class BioSystem(System):
                 Fragments whose interaction is larger than such value are also
                 included in the contact region.
             name (str): Name of the region to be stored in the fragment_values.
-            view (dict): mapping of the superunits into fragments
+            view (dict): mapping of the superunits into fragments.
+            environment (list): the contact region is only calculated taking
+               into accout those fragments.
         """
 
         from ase.units import Hartree, kcal, mol
         from BigDFT.Systems import flatten_from_view
         factor = Hartree / (kcal/mol)
-        contact, strengths = self.identify_contact_region(target, cutoff_bo,
-                                                          cutoff_el/factor,
-                                                          view=view)
+        contact, strengths = self.identify_contact_region(
+            target, cutoff_bo, cutoff_el/factor, view=view,
+            environment=environment)
         flattened_target = flatten_from_view(target, view)
         target_zone = [f for f in contact if f in flattened_target]
         environment_zone = [f for f in contact if f not in flattened_target]
@@ -1472,11 +1485,13 @@ class BioSystem(System):
     def fragment_interaction_strengths(self, target_fragments,
                                        criteria='hamiltonian', view=None):
         """
-        Fragment Bond Order between the different fragments of the system,
+        Interactions between the different fragments of the system,
         possibly specified on target regions.
 
         Args:
-           target_fragments (list): Id of the fragments to focus on
+           target_fragments (list): Id of the fragments to focus on.
+               If a view is provided it should be expressed in terms of the
+               fragments of the view.
            criteria (str): may be 'hamiltonian', 'electrostatic',
                or 'bond_order'.
            view (dict): view of the fragmentation to be employed to evaluate
@@ -1554,10 +1569,12 @@ class BioSystem(System):
                 the target will be considered.
             **kwargs: arguments of `calculate_contact_regions`
         """
-        self.calculate_contact_regions(target=target, **kwargs)
+        self.calculate_contact_regions(target=target, environment=environment,
+                                       **kwargs)
         self.calculate_target_interactions(target=target,
                                            include_dispersion=True,
                                            nthreads=nthreads,
+                                           environment=environment,
                                            name=kwargs.get('name', ''),
                                            view=kwargs.get('view'))
 
@@ -2176,10 +2193,10 @@ class BioSystem(System):
         # unambiguous aminoacids:
         aa = {'ALA': 0, 'ASN': 0, 'GLN': 0, 'GLY': 0, 'ILE': 0, 'LEU': 0,
               'MET': 0, 'PHE': 0, 'PRO': 0, 'SER': 0, 'THR': 0, 'TRP': 0,
-              'VAL': 0}
+              'VAL': 0, 'CYS': 0}
         # titrable aa
         at = {'HIS': {18: 1, 17: 0}, 'GLU': {15: -1, 16: 0},
-              'CYS': {11: 0, 10: -1}, 'ASP': {12: -1, 13: 0},
+              'ASP': {12: -1, 13: 0},
               'TYR': {21: 0, 22: 1}, 'LYS': {22: 1, 21: 0},
               'ARG': {24: 1, 23: 0}}
 
@@ -2375,7 +2392,7 @@ def residue_letter(ires, sequences, sequences_to_residues):
 
 def _interaction_and_feedback(sys, target, criteria,
                               environment=None, view=None):
-    from numpy import isnan
+    from BigDFT.Systems import flatten_from_view
     interactions = sys.fragment_interaction_strengths(target,
                                                       criteria=criteria,
                                                       view=view)
@@ -2388,9 +2405,14 @@ def _interaction_and_feedback(sys, target, criteria,
     feedback = sys.fragment_interaction_strengths(environment,
                                                   criteria=criteria,
                                                   view=view)
-    if environment is None and view is None:
-        assert abs(sum(interactions[~isnan(interactions)])-sum(
-            feedback[~isnan(feedback)])) < 1.e-4
+    if view is None:
+        lut = [sys.fragment_names.index(f)
+               for f in flatten_from_view(target, view)]
+        lue = [sys.fragment_names.index(f)
+               for f in flatten_from_view(environment, view)]
+        action_reaction = abs(sum(interactions[lue])-sum(
+            feedback[lut]))
+        assert action_reaction < 1.e-4, str(action_reaction)
     return interactions, feedback
 
 

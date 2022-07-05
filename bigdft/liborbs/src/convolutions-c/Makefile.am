@@ -19,15 +19,15 @@ EXTRA_PROGRAMS = conv_check convolution_sse convolution_sse_t
 
 CLEANFILES = fort.1 fort.98 *linkinfo
 
-AM_FCFLAGS = -I../helpers @LIBABINIT_INCLUDE@ @MPI_INCLUDE@ -I. -I$(srcdir) 
+AM_FCFLAGS = @LIBABINIT_INCLUDE@ @MPI_INCLUDE@ -I. -I$(srcdir) 
 AM_CFLAGS = -Wall -Werror -O2 -msse3 -mtune=core2 -ftree-vectorize -ftree-vectorizer-verbose=9 -ffast-math
 #-funroll-loops -mtune=core2 -ftree-vectorize -floop-interchange -floop-strip-mine -floop-block
 AM_LDFLAGS = -L$(top_builddir)/src
 if BUILD_DYNAMIC_LIBS
 AM_LDFLAGS += -Wl,-rpath=$(abs_top_builddir)/src
-bigdft_library = $(top_builddir)/src/libbigdft-1.so.@BIGDFT_MINOR_VERSION@
+liborbs_library = ../liborbs.so.@BIGDFT_MINOR_VERSION@
 else
-bigdft_library = $(top_builddir)/src/libbigdft-1.a @LIB_BIGDFT_DEPS@
+liborbs_library = ../liborbs.a @LIB_BIGDFT_DEPS@
 endif
 
 convolution_sse_SOURCES = convolution_sse.c
