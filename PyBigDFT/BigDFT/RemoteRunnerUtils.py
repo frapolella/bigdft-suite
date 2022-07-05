@@ -469,8 +469,8 @@ class RemoteFunction:
         """
         # cut down the list to unique filenames
         files = [f for f in set(files)]
-        self._logger.debug('requesting file retreival for files: '
-                           f'{format_iterable(files)}')
+        self._logger.debug('requesting file retreival for files:')
+        self._logger.debug(f'{format_iterable(files)}')
         if hasattr(self, 'files_have_been_received') and \
                 self.files_have_been_received:
             self._logger.debug('files have already been received, skipping...')
@@ -550,8 +550,8 @@ class RemoteDillFunction(RemoteFunction):
             required_files = []
 
         self._logger = logging.getLogger(__name__ + '.' + 'RemoteDillFunction')
-        self._logger.debug(f'{self.__class__.__name__} created with locals: '
-                           f'{format_iterable(locals())}')
+        self._logger.debug(f'{self.__class__.__name__} created with locals:')
+        self._logger.debug(f'{format_iterable(locals())}')
         self.name = name
         self.submitter = submitter
         self.appended_functions = []
@@ -661,8 +661,8 @@ class RemoteJSONFunction(RemoteFunction):
             extra_encoder_functions = []
 
         self._logger = logging.getLogger(__name__ + '.' + 'RemoteJSONFunction')
-        self._logger.debug(f'{self.__class__.__name__} created with locals: '
-                           f'{format_iterable(locals())}')
+        self._logger.debug(f'{self.__class__.__name__} created with locals:')
+        self._logger.debug(f'{format_iterable(locals())}')
         from inspect import getsource
         self.name = name
         self.function = getsource(function)
@@ -886,8 +886,8 @@ class RemoteScript(RemoteFunction):
     def __init__(self, submitter, name, script, result_file, output_files,
                  **kwargs):
         self._logger = logging.getLogger(__name__ + '.RemoteScript')
-        self._logger.debug(f'{self.__class__.__name__} created with locals: '
-                           f'{format_iterable(locals())}')
+        self._logger.debug(f'{self.__class__.__name__} created with locals:')
+        self._logger.debug(f'{format_iterable(locals())}')
         self.name = name
         self.script = script
         self.submitter = submitter
@@ -915,8 +915,10 @@ class RemoteScript(RemoteFunction):
 
     def _make_run(self, run_dir):
         self.runfile = self.name + "-run.sh"
-        self._logger.info(f'making run with runfile {self.runfile}, and '
-                          f'script: \n{self.script}')
+        self._logger.info(f'making run with runfile {self.runfile}, '
+                          'and script:')
+        yaml_script = '\n  '.join(self.script.split('\n'))
+        self._logger.info(f'|\n{yaml_script}')
         return self.script
 
 

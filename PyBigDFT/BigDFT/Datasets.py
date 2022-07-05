@@ -90,8 +90,8 @@ class Dataset(Runner):
         Set the dataset ready for appending new runs
         """
         self._logger = logging.getLogger(__name__ + '.Dataset')
-        self._logger.info(f'initialise a dataset with args: '
-                          f'{format_iterable(locals())}')
+        self._logger.info('initialise a dataset with args:')
+        self._logger.info(f'{format_iterable(locals())}')
         from copy import deepcopy
         newkwargs = deepcopy(kwargs)
         Runner.__init__(self, label=label, run_dir=run_dir, **newkwargs)
@@ -265,8 +265,8 @@ class Dataset(Runner):
                 selection_to_run = fetch_indices
             else:
                 selection_to_run = []
-            self._logger.debug('no id specified, indices are: '
-                               f'{format_iterable(fetch_indices)}')
+            self._logger.debug('no id specified, indices are:')
+            self._logger.debug(f'{format_iterable(fetch_indices)}')
         else:
             names = names_from_id(id)
             fetch_indices = []
@@ -279,9 +279,10 @@ class Dataset(Runner):
                 if run_if_not_present and irun not in self.results:
                     selection_to_run.append(irun)
                 fetch_indices.append(irun)
-            self._logger.debug(f'specified id: {format_iterable(id)}')
-            self._logger.debug('indices are: '
-                               f'{format_iterable(fetch_indices)}')
+            self._logger.debug('specified id:')
+            self._logger.debug(f'{format_iterable(id)}')
+            self._logger.debug('indices are:')
+            self._logger.debug(f'{format_iterable(fetch_indices)}')
         # TODO(lbeal) ensure that forcing anyfile=True here is safe
         if len(selection_to_run) > 0:
             self._run_the_calculations(selection=selection_to_run,

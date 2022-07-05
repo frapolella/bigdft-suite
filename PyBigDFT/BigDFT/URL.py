@@ -133,6 +133,7 @@ class URL:
         self._rsync_flags = Flags(rsync)
 
         self._verbose = verbose
+        self._ssh_override = False
 
         self.utils = URLUtils(self)
 
@@ -396,6 +397,15 @@ class URL:
 
     @property
     def ssh(self) -> str:
+
+        if self._ssh_override:
+            if hasattr(self, '_ssh'):
+                return self._ssh
+
+            else:
+                self.ssh_override = False
+                return self.ssh
+
         """ssh command to be used for this connection"""
         self._logger.debug('generating ssh command')
         ret = ['ssh ']
@@ -411,6 +421,32 @@ class URL:
         ssh = ''.join(ret)
         self._logger.debug(f'ssh command: {ssh}')
         return ssh
+
+    @ssh.setter
+    def ssh(self, override):
+        """
+        override ssh property with given value
+
+        Args:
+            override (str):
+                new property
+        """
+        self._ssh_override = True
+        self._ssh = override
+
+    @property
+    def ssh_override(self):
+        """
+        returns True if we are overriding the ssh value
+        """
+        return self._ssh_override
+
+    @ssh_override.setter
+    def ssh_override(self, flag):
+        """
+        enable/disable ssh
+        """
+        self._ssh_override = flag
 
     def cmd(self,
             cmd: str,
@@ -477,9 +513,9 @@ class URL:
         self._cmd_count += 1
         if not asynchronous:
             ret, err = sub.communicate()
-            ret_log = format_iterable(ret.split('\n'))
-            self._logger.debug(f'returned string: '
-                               f'{ret_log}')
+
+            self._logger.debug('returned string:')
+            self._logger.debug(format_iterable(ret.split('\n')))
             if err is not None and err != '':
                 self._logger.warning(f'command: {repr(cmd)}')
                 self._logger.warning(f'returned error: {err}')
@@ -552,8 +588,8 @@ class URL:
         cp_fallback = False
         if hasattr(self, '_permissions'):
             rsync = self._permissions.get('rsync', 'rsync')
-            self._logger.debug(f'validation currently: '
-                               f'{format_iterable(self._permissions)}')
+            self._logger.debug('validation currently:')
+            self._logger.debug(f'{format_iterable(self._permissions)}')
             if rsync == self._rsync_cp_fallback:
                 self._logger.warning('rsync not available, but cp_fallback is '
                                      'set. Replacing rsync calls with cp')
@@ -683,8 +719,8 @@ class URL:
         self._logger.debug('setting verbose back to old value')
         self.verbose = old_verbose
 
-        self._logger.info('connection test completed, validation is now: '
-                          f'{format_iterable(self._permissions)}')
+        self._logger.info('connection test completed, validation is now:')
+        self._logger.info(f'{format_iterable(self._permissions)}')
 
         deltacmd = self._cmd_count - start_cmd_count
         t_avg = dt/deltacmd
@@ -899,13 +935,15 @@ class URLUtils:
 
         self._logger.debug(f'scanning folder {folder}. '
                            f'Convert to abspath {fpath}')
-        self._logger.debug(f'searching for files: {format_iterable(files)}')
+        self._logger.debug('searching for files:')
+        self._logger.debug(f'{format_iterable(files)}')
 
         ls_return = self.ls(fpath, local=local, as_list=True)
 
         scan = [os.path.basename(f) for f in ls_return]
 
-        self._logger.debug(f'scan sees: {format_iterable(scan)}')
+        self._logger.debug('scan sees:')
+        self._logger.debug(f'{format_iterable(scan)}')
 
         if isinstance(files, str):
             self._logger.info('files is a string, running in singular mode')
