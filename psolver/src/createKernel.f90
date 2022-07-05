@@ -167,7 +167,6 @@
 pure function pkernel_null() result(k)
   use box
   use workarrays
-  use psolver_environment, only : PS_VAC_ENUM
   use f_enums
   use wrapper_MPI
   use psolver_environment
@@ -192,7 +191,7 @@ pure function pkernel_null() result(k)
   call nullify_mpi_environment(k%mpi_env)
   call nullify_mpi_environment(k%inplane_mpi)
   call nullify_mpi_environment(k%part_mpi)
-  k%grid=FFT_metadata_null()
+  call nullify_FFT_metadata(k%grid)
   k%igpu=0
   k%use_gpu_direct=.false.
   k%keepzf=1

@@ -1546,18 +1546,21 @@ class BioSystem(System):
                                                 environment=None,
                                                 **kwargs):
         """Identify the different interactions of the system with a target.
+        Args:
             target (list): the list of the fragments defining the target.
             nthreads (int): number of threads to calculate the vdW correction.
             environment (list): fragments which will be considered in the
                 environmental region. If absent the complementary region of
                 the target will be considered.
             **kwargs: arguments of `calculate_contact_regions`
+        """
         self.calculate_contact_regions(target=target, **kwargs)
         self.calculate_target_interactions(target=target,
                                            include_dispersion=True,
                                            nthreads=nthreads,
                                            name=kwargs.get('name', ''),
                                            view=kwargs.get('view'))
+
     def display_sequences(self, axs=None, labeldict=None, boxcount=None,
                           with_fragment_labels=False, remove_letters=None,
                           **kwargs):
@@ -2389,7 +2392,10 @@ def _interaction_and_feedback(sys, target, criteria,
         assert abs(sum(interactions[~isnan(interactions)])-sum(
             feedback[~isnan(feedback)])) < 1.e-4
     return interactions, feedback
+
+
 def interaction_strengths(fragments, target_fragments, pairwise_bo):
+    """
     Define the interaction strengths of the fragment list with the
     others with respect to a set of target fragments.
 

@@ -398,14 +398,21 @@ def execute_code_if(condition, code, glob=None, loc=None):
 
 
 def ensure_object(filename, code_if_obj_not_found=None, glob=None, loc=None):
+    """
+    Identify a pickle file to save a given object on it.
+    In case this file is present, read the object from it.
     Otherwise, assume that the object is ready to be dumped and write
     it in the file.
-       code_if_obj_not_found (str): the code to be evaluated if the object has
-       not been found.
-       globals (dict): the global variables dictionary
-       locals (dict): the local variables dictionary
+
+    Args:
+        filename (str): the path of the file in which the object is
+            saved/loaded.
+        code_if_obj_not_found (str): the code to be evaluated if the object has
+        not been found.
+        globals (dict): the global variables dictionary
+        locals (dict): the local variables dictionary
     Returns:
-       object: The result from the pickle file or from the code to be executed
+        object: The result from the pickle file or from the code to be executed
     """
     import pickle
     try:

@@ -71,7 +71,7 @@ contains
        errid = f_err_pop(id, name)
     end if
   end subroutine ensure_error
-  
+
   subroutine compare_l(val, expected, label)
     use dictionaries
     use yaml_strings
@@ -103,12 +103,6 @@ contains
     real(f_simple), intent(in) :: val, expected
     real, intent(in), optional :: tol
     include 'compare-tol-scalar-inc.f90'
-    logical :: ok
-    if (present(tol)) then
-       ok = abs(val - expected) < tol
-    else
-       ok = val == expected
-    end if
   end subroutine compare_f
 
   subroutine compare_d(val, expected, label, tol)
@@ -117,7 +111,7 @@ contains
     use yaml_strings
     implicit none
     real(f_double), intent(in) :: val, expected
-    real, intent(in), optional :: tol
+    real(f_double), intent(in), optional :: tol
     include 'compare-tol-scalar-inc.f90'
   end subroutine compare_d
 

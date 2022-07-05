@@ -482,7 +482,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
     call yaml_map('Repulsion energy',ecavs(EREP_))
     call yaml_map('Dispersion energy',ecavs(EDIS_))
      if (energs%cavitation /= 0.0_gp) &
-           call yaml_map('Non-eletrostatic energy',energs%cavitation)
+           call yaml_map('Non-electrostatic energy',energs%cavitation)
    end if
   end if
 

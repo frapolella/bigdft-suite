@@ -227,9 +227,9 @@ subroutine finalize_hartree_results(sumpion,gpu,wGPU,resetGPU,pot_ion,m1,m2,m3p,
           m3p,m2, md1, md3p,md2)
 
 
-     if(kernel%stay_on_gpu /= 1) then
-       call finalize_reduction_kernel(sumpion,m1,m2*m3p,md1,md2*md3p, kernel%w%work2_GPU,&
-             kernel%w%rho_GPU, kernel%w%pot_ion_GPU, kernel%w%reduc_GPU, kernel%w%ehart_GPU,1)
+     if(wGPU%stay_on_gpu /= 1) then
+       call finalize_reduction_kernel(sumpion,m1,m2*m3p,md1,md2*md3p, wGPU%work2,&
+             wGPU%rho, wGPU%pot_ion, wGPU%reduc, wGPU%ehart,1)
        call get_gpu_data(m1*m2*m3p,pot,wGPU%rho)
        call synchronize()
      else

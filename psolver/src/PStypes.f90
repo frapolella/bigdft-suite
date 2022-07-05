@@ -150,7 +150,7 @@ module PStypes
   public :: grid_dump_layout, create_rho_distribution
   public :: nullify_work_arrays, fft_metadata_null, free_FFT_metadata
   public :: new_F_grid, new_W_grid, new_S_grid, new_P_grid
-  public :: PSolver_energies_null
+  public :: PSolver_energies_null, nullify_FFT_metadata
   public :: build_cavity_from_rho, epsilon_inner_cavity
   public :: PSolver_options_null,PS_input_dict
   public :: to_fft_grid, from_fft_grid
@@ -192,6 +192,12 @@ contains
   pure function FFT_metadata_null() result(d)
     implicit none
     type(FFT_metadata) :: d
+    call nullify_FFT_metadata(d)
+  end function FFT_metadata_null
+
+  pure subroutine nullify_FFT_metadata(d)
+    implicit none
+    type(FFT_metadata), intent(out) :: d
     d%m1=0
     d%m2=0
     d%m3=0
@@ -211,7 +217,7 @@ contains
 
     nullify(d%counts)
     nullify(d%displs)
-  end function FFT_metadata_null
+  end subroutine nullify_FFT_metadata
 
   subroutine grid_dump_layout(g, nproc, nlimd, nlimk)
     use yaml_output
