@@ -440,7 +440,8 @@ def add_hydrogens(sys):
     Returns:
         Systems.System: the system with hydrogen included.
             Hydrogens should preserve the residue identification in the case
-            of a pdb.
+            of a pdb. This should be controlled to avoid mistakes in the
+            choice of tautomers.
 
     """
     from os import remove, system
@@ -455,6 +456,49 @@ def add_hydrogens(sys):
     remove(oname1)
     remove(oname2)
     return sysh
+
+
+def atomic_partial_charges(system=None, pdbfile=None, forcefield='mmff94'):
+    """Generate a system which stores the atomic partial charges in the atoms.
+
+    Args:
+        sys (Systems.System): the system to analyze.
+        pdbfile (str): path of the file to analyze.
+        forcefield (str): force field to define the partial charges with.
+
+    Returns:
+        Systems.System: system with the partial charges provided.
+    """
+    from os import system as ss, remove
+    from futile.Utils import unique_filename
+    from BigDFT.IO import write_pdb, read_mol2, read_pdb
+    oname = unique_filename(prefix='sys_') + '.mol2'
+    if pdbfile is not None:
+        fn = pdbfile
+        oname1 = None
+    elif system is not None:
+        oname1 = unique_filename(prefix='sys_') + '.pdb'
+        with open(oname1, "w") as ofile:
+            write_pdb(system=system, ofile=ofile)
+        fn = oname1
+    ss("obabel -ipdb  " + fn +
+       " --partialcharge " + forcefield + " -omol2 > " + oname)
+    with open(fn) as ifile:
+        sys = read_pdb(ifile, include_chain=True)
+    with open(oname) as ifile:
+        molsys = read_mol2(ifile)
+    remove(oname)
+    if oname1 is not None:
+        remove(oname1)
+    # the newly read mol2 system has the atom charges stored in q0.
+    q0atoms = [at for at in molsys.get_atoms()]
+    lookup = sys.compute_matching(q0atoms)
+    for frag in sys:
+        for iat, at in enumerate(sys[frag]):
+            idx = lookup[frag][iat]
+            charge = [q0atoms[idx].q0]
+            at.store['q0'] = charge
+    return sys
 
 
 def _example():

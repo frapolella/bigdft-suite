@@ -686,6 +686,12 @@ all: build
                         'All the available executables and scripts can be found in the directory')
                     print(
                         '"' + os.path.join(os.path.abspath(self.builddir), 'install', 'bin') + '"')
+                    print(
+                        'Before using the code consider sourcing the script:')
+                    print(
+                        '   "' + os.path.join(os.path.abspath(self.builddir), 'install', 'bigdftvars.sh') + '"')
+
+
                     if self.action in NEEDRC:
                         self.rcfile_from_env()
                 elif (self.action == 'build' or self.action == 'make'):
