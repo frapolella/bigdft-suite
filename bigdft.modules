@@ -100,14 +100,10 @@
     <branch repo="sphinx" module="sphinx-multibuild" revision="1.2.0" />
   </distutils>
 
-  <distutils id="PyFUTILE">
-    <branch repo="local" module="futile-1.9.tar.gz" version="1.9.0" checkoutdir="futile" source-subdir="futile/src/python/" />
-    <dependencies>
-      <if condition-set="testing">
-        <dep package="PyYAML"/>
-      </if>
-    </dependencies>
-  </distutils>
+  <cmake id="spglib-dev" use-ninja="no">
+     <branch repo="spglib-dev"  module="spglib"
+             checkoutdir="spglib-dev"/>
+  </cmake>
 
   <autotools id="libyaml" autogen-sh="autoreconf">
     <branch repo="local" module="yaml-0.2.5.tar.gz" version="0.2.5" checkoutdir="yaml" >
@@ -233,7 +229,6 @@
   </autotools>
 
   <autotools id="bigdft" autogen-sh="autoreconf">
-    <branch repo="local" module="bigdft-1.9.2.tar.gz" version="1.9.2" checkoutdir="bigdft"/>
     <branch repo="local" module="bigdft-1.9.3.tar.gz" version="1.9.3" checkoutdir="bigdft"/>
     <dependencies>
       <dep package="futile"/>
@@ -503,7 +498,9 @@
       <if condition-set="dill">
         <dep package="dill"/>
       </if>
+      <if condition-set="bio">
         <dep package="client-bio-plugins"/>
+      </if>
       <dep package="spglib"/>
     </dependencies>
   </metamodule>
