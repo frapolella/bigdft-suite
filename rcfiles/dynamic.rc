@@ -38,3 +38,5 @@ module_makeargs['parmetis'] = "config all install prefix=%(prefix)s" % globals()
 module_autogenargs['etsf_io'] += "FCFLAGS='-fPIC'"
 
 module_autogenargs['fftw'] = "--enable-shared"
+
+module_cmakeargs['ntpoly'] = "-DBUILD_SHARED_LIBS=Yes"
