@@ -768,7 +768,7 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
 
   use module_precisions
   use module_types
-  use locregs, only: copy_locreg_descriptors,allocate_wfd,deallocate_wfd,ensure_locreg_bounds
+  use locregs, only: copy_locreg_descriptors,deallocate_wfd,ensure_locreg_bounds
   use module_fragments
   use module_bigdft_errors
   use rototranslations

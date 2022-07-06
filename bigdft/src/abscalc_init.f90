@@ -67,7 +67,8 @@ end subroutine bounds_to_plr_limits
 subroutine fillPcProjOnTheFly(PPD, Glr, iat, at, hx,hy,hz,startjorb,ecut_pc,   initial_istart_c ) 
   !use module_base
   use module_types
-  use locregs, only: allocate_wfd,deallocate_wfd,locreg_descriptors
+  use compression
+  use locregs, only: locreg_descriptors
   use module_abscalc
   use yaml_output
   use module_bigdft_arrays
@@ -95,19 +96,7 @@ subroutine fillPcProjOnTheFly(PPD, Glr, iat, at, hx,hy,hz,startjorb,ecut_pc,   i
 !!$  Plr%geocode = at%astruct%geocode
   call yaml_warning('Here Plr%mesh has to be implemented. Needed for gaussians_to_wavelets_orb.')
 
-  call plr_segs_and_vctrs(PPD%pc_nl%projs(iat)%region%plr,&
-       Plr%wfd%nseg_c,Plr%wfd%nseg_f,Plr%wfd%nvctr_c,Plr%wfd%nvctr_f)
-!!$  Plr%wfd%nvctr_c  =PPD%pc_nlpspd%nvctr_p(2*iat-1)-PPD%pc_nlpspd%nvctr_p(2*iat-2)
-!!$  Plr%wfd%nvctr_f  =PPD%pc_nlpspd%nvctr_p(2*iat  )-PPD%pc_nlpspd%nvctr_p(2*iat-1)
-!!$  Plr%wfd%nseg_c   =PPD%pc_nlpspd%nseg_p(2*iat-1)-PPD%pc_nlpspd%nseg_p(2*iat-2)
-!!$  Plr%wfd%nseg_f   =PPD%pc_nlpspd%nseg_p(2*iat  )-PPD%pc_nlpspd%nseg_p(2*iat-1)
-
-  call allocate_wfd(Plr%wfd)
-
-  call vcopy(Plr%wfd%nseg_c+Plr%wfd%nseg_f,&
-       PPD%pc_nl%projs(iat)%region%plr%wfd%keyvglob(1),1,Plr%wfd%keyvglob(1),1)
-  call vcopy(2*(Plr%wfd%nseg_c+Plr%wfd%nseg_f),&
-       PPD%pc_nl%projs(iat)%region%plr%wfd%keyglob(1,1),1,Plr%wfd%keyglob(1,1),1)
+  call copy_wavefunctions_descriptors(PPD%pc_nl%projs(iat)%region%plr%wfd, Plr%wfd)
 
 !!$   Plr%wfd%keyv(:)  = &
 !!$        PPD%pc_nlpspd%keyv_p(  PPD%pc_nlpspd%nseg_p(2*iat-2)+1:  PPD%pc_nlpspd%nseg_p(2*iat)   )
@@ -157,7 +146,8 @@ subroutine fillPawProjOnTheFly(PAWD, Glr, iat,  hx,hy,hz,kx,ky,kz,startjorb,   i
   !use module_base
   use ao_inguess, only: atomic_info
   use module_types
-  use locregs, only: allocate_wfd,deallocate_wfd,locreg_descriptors
+  use compression
+  use locregs, only: locreg_descriptors
   use module_abscalc
   use yaml_output
   use module_bigdft_arrays
@@ -192,15 +182,7 @@ subroutine fillPawProjOnTheFly(PAWD, Glr, iat,  hx,hy,hz,kx,ky,kz,startjorb,   i
 !!$  Plr%geocode = geocode
   call yaml_warning('Here Plr%mesh has to be implemented. Needed for gaussians_c_to_wavelets_orb.')
 
-  call plr_segs_and_vctrs(PAWD%paw_nl%projs(iat)%region%plr,&
-       Plr%wfd%nseg_c,Plr%wfd%nseg_f,Plr%wfd%nvctr_c,Plr%wfd%nvctr_f)
-
-  call allocate_wfd(Plr%wfd)
-
-  call vcopy(Plr%wfd%nseg_c+Plr%wfd%nseg_f,&
-       PAWD%paw_nl%projs(iat)%region%plr%wfd%keyvglob(1),1,Plr%wfd%keyvglob(1),1)
-  call vcopy(2*(Plr%wfd%nseg_c+Plr%wfd%nseg_f),&
-       PAWD%paw_nl%projs(iat)%region%plr%wfd%keyglob(1,1),1,Plr%wfd%keyglob(1,1),1)
+  call copy_wavefunctions_descriptors(PAWD%paw_nl%projs(iat)%region%plr%wfd, Plr%wfd)
 
 !!$   Plr%wfd%keyv(:)  = PAWD%paw_nlpspd%keyv_p(  PAWD%paw_nlpspd%nseg_p(2*iat-2)+1:  PAWD%paw_nlpspd%nseg_p(2*iat)   )
 !!$   Plr%wfd%keyg(1:2, :)  = PAWD%paw_nlpspd%keyg_p( 1:2,  PAWD%paw_nlpspd%nseg_p(2*iat-2)+1:  PAWD%paw_nlpspd%nseg_p(2*iat)   )
@@ -257,7 +239,8 @@ subroutine createPcProjectorsArrays(iproc,nproc,n1,n2,n3,rxyz,at,orbs,&
      PPD, Glr)
   !use module_base
   use module_types
-  use locregs, only: allocate_wfd,deallocate_wfd,locreg_descriptors
+  use compression
+  use locregs, only: locreg_descriptors
   use module_abscalc
   use module_interfaces, only: gaussian_pswf_basis
   use gaussians, only: deallocate_gwf
@@ -281,9 +264,10 @@ subroutine createPcProjectorsArrays(iproc,nproc,n1,n2,n3,rxyz,at,orbs,&
 
   !local variables
   character(len=*), parameter :: subname='createPcProjectorsArrays'
-  integer :: nl1,nl2,nl3,nu1,nu2,nu3,mseg,mproj, mvctr
+  integer :: mseg,mproj, mvctr
+  integer, dimension(2,3) :: nboxc, nboxf
   integer :: iat,iseg, istart_c
-  logical(f_byte), dimension(:,:,:), allocatable :: logrid
+  logical(f_byte), dimension(:,:,:), allocatable :: logridc, logridf
 
 
   integer :: ng
@@ -323,23 +307,16 @@ subroutine createPcProjectorsArrays(iproc,nproc,n1,n2,n3,rxyz,at,orbs,&
   PPD%pc_nl%nregions=at%astruct%nat
   call allocate_daubechies_projectors_ptr(PPD%pc_nl%projs, at%astruct%nat)
 
-  logrid = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid')
+  logridc = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid')
+  logridf = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid')
 
 
   call localize_projectors(iproc,nproc,Glr%mesh_coarse,Pcpmult,fpmult,rxyz,&
-       logrid,at,orbs,PPD%pc_nl)
+       logridc,at,orbs,PPD%pc_nl)
 
   ! the above routine counts atomic projector and the number of their element for psp
   ! We must therefore correct , later, nlpspd%nprojel  and nlpspd%nproj
   !-------------------
-
-  ! allocations for arrays holding the projectors and their data descriptors
-  !here the allocation is possible
-  do iat=1,PPD%pc_nl%nregions
-     !for the moments the bounds are not needed for projectors
-     call allocate_wfd(PPD%pc_nl%projs(iat)%region%plr%wfd)
-  end do
-
 
 !!$  -- this one delayed, waiting for the correct pc_nlpspd%nprojel, pc_nlpspd%nproj
 !!$  --
@@ -377,40 +354,24 @@ subroutine createPcProjectorsArrays(iproc,nproc,n1,n2,n3,rxyz,at,orbs,&
 
         nprojel_tmp=0
 
-        call bounds_to_plr_limits(.false.,1,PPD%pc_nl%projs(iat)%region%plr,nl1,nl2,nl3,nu1,nu2,nu3)
+        call bounds_to_plr_limits(.false.,1,PPD%pc_nl%projs(iat)%region%plr,&
+             nboxc(1,1), nboxc(1,2), nboxc(1,3), nboxc(2,1), nboxc(2,2), nboxc(2,3))
+        call fill_logrid(Glr%mesh_coarse,nboxc(1,1), nboxc(2,1), nboxc(1,2), nboxc(2,2), nboxc(1,3), nboxc(2,3),0,1,  &
+             &   at%astruct%ntypes,at%astruct%iatype(iat),rxyz(1,iat),at%radii_cf(1,3),Pcpmult,logridc)
 
-        call fill_logrid(Glr%mesh_coarse,nl1,nu1,nl2,nu2,nl3,nu3,0,1,  &
-             &   at%astruct%ntypes,at%astruct%iatype(iat),rxyz(1,iat),at%radii_cf(1,3),Pcpmult,logrid)
+        call bounds_to_plr_limits(.false.,2,PPD%pc_nl%projs(iat)%region%plr,&
+             nboxf(1,1), nboxf(1,2), nboxf(1,3), nboxf(2,1), nboxf(2,2), nboxf(2,3))
+        call fill_logrid(Glr%mesh_coarse,nboxf(1,1), nboxf(2,1), nboxf(1,2), nboxf(2,2), nboxf(1,3), nboxf(2,3),0,1,  &
+             &   at%astruct%ntypes,at%astruct%iatype(iat),rxyz(1,iat),at%radii_cf(1,2),fpmult,logridf)
 
-        mseg=PPD%pc_nl%projs(iat)%region%plr%wfd%nseg_c
-
-        call segkeys(n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3,  & 
-
-             logrid,mseg,PPD%pc_nl%projs(iat)%region%plr%wfd%keyglob(1,1),PPD%pc_nl%projs(iat)%region%plr%wfd%keyvglob(1))
-
+        call init_from_sub_grids(PPD%pc_nl%projs(iat)%region%plr%wfd, n1, n2, n3, &
+             logridc, nboxc, logridf, nboxf, .true.)
 
         mvctr =PPD%pc_nl%projs(iat)%region%plr%wfd%nvctr_c
-
         nprojel_tmp =nprojel_tmp +mproj*mvctr
 
-        call bounds_to_plr_limits(.false.,2,PPD%pc_nl%projs(iat)%region%plr,nl1,nl2,nl3,nu1,nu2,nu3)
-        call fill_logrid(Glr%mesh_coarse,nl1,nu1,nl2,nu2,nl3,nu3,0,1,  &
-             &   at%astruct%ntypes,at%astruct%iatype(iat),rxyz(1,iat),at%radii_cf(1,2),fpmult,logrid)
-        iseg=PPD%pc_nl%projs(iat)%region%plr%wfd%nseg_c+1
-        mseg=PPD%pc_nl%projs(iat)%region%plr%wfd%nseg_f
-
-        if (mseg > 0) then
-           call segkeys(n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3,  & 
-                logrid,mseg,&
-                                !!$                 PPD%pc_nlpspd%keyg_p(1,iseg),PPD%pc_nlpspd%keyv_p(iseg))
-                PPD%pc_nl%projs(iat)%region%plr%wfd%keyglob(1,iseg),&
-                PPD%pc_nl%projs(iat)%region%plr%wfd%keyvglob(iseg))
-
-           mvctr =PPD%pc_nl%projs(iat)%region%plr%wfd%nvctr_f!PPD%pc_nlpspd%nvctr_p(2*iat)-PPD%pc_nlpspd%nvctr_p(2*iat-1)
-
-           nprojel_tmp=nprojel_tmp+mproj*mvctr*7
-
-        end if
+        mvctr =PPD%pc_nl%projs(iat)%region%plr%wfd%nvctr_f
+        nprojel_tmp=nprojel_tmp+mproj*mvctr*7
 
         if( PPD%DistProjApply)  then
            PPD%pc_nl%nprojel=max(PPD%pc_nl%nprojel,nprojel_tmp   )
@@ -517,7 +478,8 @@ subroutine createPcProjectorsArrays(iproc,nproc,n1,n2,n3,rxyz,at,orbs,&
 
   call f_free_ptr(PPD%pc_nl%shared_proj)
 
-  call f_free(logrid)
+  call f_free(logridc)
+  call f_free(logridf)
   call f_free_ptr(Gocc)
 
   call f_free_ptr(iorbto_l)
@@ -536,7 +498,8 @@ subroutine createPawProjectorsArrays(iproc,n1,n2,n3,rxyz,at,orbs,&
   use module_interfaces, only: gaussian_pswf_basis_for_paw
   !use module_base
   use module_types
-  use locregs, only: allocate_wfd,deallocate_wfd,locreg_descriptors
+  use compression
+  use locregs, only: locreg_descriptors
   use psp_projectors_base, only: DFT_PSP_projectors_null
   use module_abscalc
   use at_domain, only: domain_geocode
@@ -557,9 +520,10 @@ subroutine createPawProjectorsArrays(iproc,n1,n2,n3,rxyz,at,orbs,&
   !local variables
   character(len=*), parameter :: subname='createPawProjectorsArrays'
 
-  integer :: nl1,nl2,nl3,nu1,nu2,nu3,mseg,mproj, mvctr
+  integer :: mseg,mproj, mvctr
+  integer, dimension(2,3) :: nboxc, nboxf
   integer :: iat,iseg, istart_c
-  logical(f_byte), dimension(:,:,:), allocatable :: logrid
+  logical(f_byte), dimension(:,:,:), allocatable :: logridc, logridf
 
   real(wp), dimension(:), pointer :: Gocc
 
@@ -599,20 +563,16 @@ subroutine createPawProjectorsArrays(iproc,n1,n2,n3,rxyz,at,orbs,&
   !start from a null structure
   PAWD%paw_nl=DFT_PSP_projectors_null()
 
-  logrid = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid')
+  logridc = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid')
+  logridf = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid')
 
   call localize_projectors_paw(iproc,n1,n2,n3,hx,hy,hz,Pcpmult,1*fpmult,rxyz,&
-       logrid,at,orbs,PAWD)
+       logridc,at,orbs,PAWD)
 
   ! the above routine counts atomic projector and the number of their element for psp
   ! We must therefore correct , later, nlpspd%nprojel  and nlpspd%nproj
   !-------------------
 
-  ! allocations for arrays holding the projectors and their data descriptors
-  do iat=1,PAWD%paw_nl%nregions
-     !for the moments the bounds are not needed for projectors
-     call allocate_wfd(PAWD%paw_nl%projs(iat)%region%plr%wfd)
-  end do
   PAWD%paw_nl%shared_proj=f_malloc0_ptr(PAWD%paw_nl%nprojel,id='paw_proj')
 
 !!$  allocate(PAWD%paw_proj(PAWD%paw_nlpspd%nprojel+ndebug),stat=i_stat)
@@ -640,36 +600,18 @@ subroutine createPawProjectorsArrays(iproc,n1,n2,n3,rxyz,at,orbs,&
         PAWD%paw_nl%nproj=PAWD%paw_nl%nproj+mproj
         if (mproj.ne.0) then 
 
-           call bounds_to_plr_limits(.false.,1,PAWD%paw_nl%projs(iat)%region%plr,nl1,nl2,nl3,nu1,nu2,nu3)
-
-           call fill_logrid(Glr%mesh_coarse,nl1,nu1,nl2,nu2,nl3,nu3,0,1,  &
-                &   at%astruct%ntypes,at%astruct%iatype(iatat),rxyz(1,iatat),at%radii_cf(1,3),Pcpmult,logrid)
-
-           mseg=PAWD%paw_nl%projs(iat)%region%plr%wfd%nseg_c
-
-           call segkeys(n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3,  & 
-                logrid,mseg,&
-                PAWD%paw_nl%projs(iat)%region%plr%wfd%keyglob(1,1),&
-                PAWD%paw_nl%projs(iat)%region%plr%wfd%keyvglob(1))
-
-           mvctr =PAWD%paw_nl%projs(iat)%region%plr%wfd%nvctr_c
+           call bounds_to_plr_limits(.false.,1,PAWD%paw_nl%projs(iat)%region%plr,&
+                nboxc(1,1), nboxc(1,2), nboxc(1,3), nboxc(2,1), nboxc(2,2), nboxc(2,3))
+           call fill_logrid(Glr%mesh_coarse,nboxc(1,1), nboxc(2,1), nboxc(1,2), nboxc(2,2), nboxc(1,3), nboxc(2,3),0,1,  &
+                &   at%astruct%ntypes,at%astruct%iatype(iatat),rxyz(1,iatat),at%radii_cf(1,3),Pcpmult,logridc)
 
            call bounds_to_plr_limits(.false.,2,PAWD%paw_nl%projs(iat)%region%plr,&
-                nl1,nl2,nl3,nu1,nu2,nu3)
-           call fill_logrid(Glr%mesh_coarse,nl1,nu1,nl2,nu2,nl3,nu3,0,1,  &
-                &   at%astruct%ntypes,at%astruct%iatype(iatat),rxyz(1,iatat),at%radii_cf(1,2),1*fpmult,logrid)
+                nboxf(1,1), nboxf(1,2), nboxf(1,3), nboxf(2,1), nboxf(2,2), nboxf(2,3))
+           call fill_logrid(Glr%mesh_coarse,nboxf(1,1), nboxf(2,1), nboxf(1,2), nboxf(2,2), nboxf(1,3), nboxf(2,3),0,1,  &
+                &   at%astruct%ntypes,at%astruct%iatype(iatat),rxyz(1,iatat),at%radii_cf(1,2),fpmult,logridf)
 
-           iseg=PAWD%paw_nl%projs(iat)%region%plr%wfd%nseg_c+1
-           mseg=PAWD%paw_nl%projs(iat)%region%plr%wfd%nseg_f
-
-           if (mseg > 0) then
-              call segkeys(n1,n2,n3,nl1,nu1,nl2,nu2,nl3,nu3,  & 
-                   logrid,mseg,&
-                   PAWD%paw_nl%projs(iat)%region%plr%wfd%keyglob(1,iseg),&
-                   PAWD%paw_nl%projs(iat)%region%plr%wfd%keyvglob(iseg))
-
-              mvctr =PAWD%paw_nl%projs(iat)%region%plr%wfd%nvctr_f
-           end if
+           call init_from_sub_grids(PAWD%paw_nl%projs(iat)%region%plr%wfd, n1, n2, n3, &
+                logridc, nboxc, logridf, nboxf, .true.)
         endif
      endif
   enddo
@@ -744,7 +686,8 @@ subroutine createPawProjectorsArrays(iproc,n1,n2,n3,rxyz,at,orbs,&
      call deallocate_gwf_c(PAWD%G)
   endif
 
-  call f_free(logrid)
+  call f_free(logridc)
+  call f_free(logridf)
   call f_free_ptr(Gocc)
 
   call f_free_ptr(iorbto_l)

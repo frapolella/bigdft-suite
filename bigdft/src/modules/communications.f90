@@ -1572,7 +1572,8 @@ module communications
        use module_types, only: orbitals_data
        use locregs, only: locreg_descriptors
        use wrapper_linalg
-       use locregs, only: allocate_wfd, check_overlap_cubic_periodic
+       use compression
+       use locregs, only: check_overlap_cubic_periodic
        use yaml_output
        implicit none
 
@@ -1595,6 +1596,7 @@ module communications
        !integer,dimension(:),allocatable :: requests
        !integer,dimension(:,:),allocatable :: worksend_int, workrecv_int
        integer,dimension(:),allocatable :: worksend, workrecv, ncomm, nrecvcounts, types, derived_types!, tmparr_int, istarr
+       integer, dimension(:), pointer :: buffer
        integer,dimension(:),allocatable :: cover_id, ncount_par, iscount_par
        integer,dimension(:,:),allocatable :: locregs_local
        integer,dimension(:,:),allocatable :: blocklengths
@@ -1700,10 +1702,10 @@ module communications
                !if (ilr==iilr) then
                    !write(*,*) 'COPY: iproc, ilr', iproc, ilr
                    ncount=llr(ilr)%wfd%nseg_c+llr(ilr)%wfd%nseg_f
-                   call f_memcpy(n=2*ncount,src=llr(ilr)%wfd%keygloc(1,1),dest=worksend(ioffset+1))
+                   call f_memcpy(n=ncount,src=llr(ilr)%wfd%keyvloc(1),dest=worksend(ioffset+1))
+                   call f_memcpy(n=ncount,src=llr(ilr)%wfd%keyvglob(1),dest=worksend(ioffset+ncount+1))
                    call f_memcpy(n=2*ncount,src= llr(ilr)%wfd%keyglob(1,1),dest=worksend(ioffset+2*ncount+1))
-                   call f_memcpy(n=ncount,src=llr(ilr)%wfd%keyvloc(1),dest=worksend(ioffset+4*ncount+1))
-                   call f_memcpy(n=ncount,src=llr(ilr)%wfd%keyvglob(1),dest=worksend(ioffset+5*ncount+1))
+                   call f_memcpy(n=2*ncount,src=llr(ilr)%wfd%keygloc(1,1),dest=worksend(ioffset+4*ncount+1))
                    ioffset=ioffset+6*ncount
                !end if
            end do
@@ -1861,13 +1863,9 @@ module communications
                !    jjorb = orbs%isorb_par(jproc) + jorb
                !    jlr = orbs%inwhichlocreg(jjorb)
                !    if (ilr==jlr) then
-                       call allocate_wfd(llr(ilr)%wfd)
-                       ncount=llr(ilr)%wfd%nseg_c+llr(ilr)%wfd%nseg_f
-                       call vcopy(2*ncount, workrecv(ist_dest+1), 1, llr(ilr)%wfd%keygloc(1,1), 1)
-                       call vcopy(2*ncount, workrecv(ist_dest+2*ncount+1), 1, llr(ilr)%wfd%keyglob(1,1), 1)
-                       call vcopy(ncount, workrecv(ist_dest+4*ncount+1), 1, llr(ilr)%wfd%keyvloc(1), 1)
-                       call vcopy(ncount, workrecv(ist_dest+5*ncount+1), 1, llr(ilr)%wfd%keyvglob(1), 1)
-                       !ist_dest=ist_dest+6*ncount
+               ncount = llr(ilr)%wfd%nseg_c + llr(ilr)%wfd%nseg_f
+               buffer => f_subptr(workrecv, from = ist_dest + 1, size = 6 * ncount)
+               call wfd_keys_from_buffer(llr(ilr)%wfd, buffer)
                !    end if
                !end do
                iscount_par(root) = iscount_par(root) + 6*ncount
