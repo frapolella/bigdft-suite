@@ -11,3 +11,5 @@ compression_LDADD = $(top_builddir)/src/liborbs.a @LIB_ATLAB_LIBS@ @LIB_FUTILE_L
 if BUILD_DYNAMIC_LIBS
 AM_LDFLAGS = @FC_RPATH@$(prefix)/lib
 endif
+
+CLEANFILES = fort.*
