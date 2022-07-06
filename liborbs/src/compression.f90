@@ -183,20 +183,6 @@ contains
     call f_free_ptr(tolr%mask)
   end subroutine deallocate_wfd_to_wfd
 
-  subroutine free_tolr_ptr(tolr)
-    implicit none
-    type(wfd_to_wfd), dimension(:), pointer :: tolr
-    !local variables
-    integer :: ilr
-    if (.not. associated(tolr)) return
-    do ilr=lbound(tolr,1),ubound(tolr,1)
-       call deallocate_wfd_to_wfd(tolr(ilr))
-       call nullify_wfd_to_wfd(tolr(ilr))
-    end do
-    deallocate(tolr)
-    nullify(tolr)
-  end subroutine free_tolr_ptr
-
   pure function wfd_to_wfd_skip(tolr)
     implicit none
     type(wfd_to_wfd), intent(in) :: tolr
