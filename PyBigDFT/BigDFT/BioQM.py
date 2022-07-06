@@ -1634,6 +1634,7 @@ class BioSystem(System):
                                     remove_letters=remove_chain_letters))
             ifig += 1
         return reax
+
     def display_graph(self, restrict_to=None, bo_cutoff=0.01,
                       fragment_labels=None, fragment_shapes=None, ax=None,
                       colorbar_label='', edge_labels=None, bond_orders=None,

@@ -182,7 +182,7 @@ contains
     use yaml_strings
     implicit none
     real(f_double), dimension(:), intent(in) :: val, expected
-    real, intent(in), optional :: tol
+    real(f_double), intent(in), optional :: tol
     include 'compare-tol-array-inc.f90'
   end subroutine compare_ad
 
