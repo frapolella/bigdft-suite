@@ -83,7 +83,7 @@ module locregs
 
   public :: nullify_locreg_descriptors,locreg_null
   public :: deallocate_locreg_descriptors,deallocate_wfd
-  public :: allocate_wfd,copy_locreg_descriptors,copy_grid_dimensions
+  public :: copy_locreg_descriptors,copy_grid_dimensions
   public :: check_overlap,check_overlap_cubic_periodic,check_overlap_from_descriptors_periodic,lr_box
   public :: init_lr,reset_lr,extract_lr,store_lr,steal_lr,gather_locreg_storage
   public :: lr_storage_init, lr_storage_free, lr_is_stored, lr_is_stolen
@@ -637,7 +637,7 @@ contains
     glrout%outofzone= glrin%outofzone
 
     call copy_grid_dimensions(glrin%d, glrout%d)
-    call copy_wavefunctions_descriptors(glrin%wfd, glrout%wfd)
+    call copy_wfd(glrin%wfd, glrout%wfd)
     call copy_convolutions_bounds(glrin%bounds, glrout%bounds)
 
     glrout%mesh=glrin%mesh

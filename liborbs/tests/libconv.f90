@@ -80,7 +80,7 @@ subroutine checkDiff(mdiff, n1, n2, n3, per, acell)
 
   logrid_c = .true.
   logrid_f = .true.
-  call init_from_full_grids(lr%wfd, n1, n2, n3, logrid_c, logrid_f)
+  call init_wfd_from_full_grids(lr%wfd, n1, n2, n3, logrid_c, logrid_f)
 
   call f_free(logrid_c)
   call f_free(logrid_f)

@@ -159,7 +159,7 @@ contains
        call fill_logrid(gmesh, pnboxf(1,1), pnboxf(2,1), pnboxf(1,2), pnboxf(2,2), pnboxf(1,3), pnboxf(2,3), &
             & 0, 1, 1, (/1/), atproj%rxyz, atproj%fine_radius, real(1, gp), logridf)
 
-       call init_from_sub_grids(plr%wfd, gmesh%ndims(1)-1, gmesh%ndims(2)-1, gmesh%ndims(3)-1, &
+       call init_wfd_from_sub_grids(plr%wfd, gmesh%ndims(1)-1, gmesh%ndims(2)-1, gmesh%ndims(3)-1, &
             logridc, pnbox, logridf, pnboxf, full, nbox)
 
        !for the moments the bounds are not needed for projectors

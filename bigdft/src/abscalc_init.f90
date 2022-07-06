@@ -96,7 +96,7 @@ subroutine fillPcProjOnTheFly(PPD, Glr, iat, at, hx,hy,hz,startjorb,ecut_pc,   i
 !!$  Plr%geocode = at%astruct%geocode
   call yaml_warning('Here Plr%mesh has to be implemented. Needed for gaussians_to_wavelets_orb.')
 
-  call copy_wavefunctions_descriptors(PPD%pc_nl%projs(iat)%region%plr%wfd, Plr%wfd)
+  call copy_wfd(PPD%pc_nl%projs(iat)%region%plr%wfd, Plr%wfd)
 
 !!$   Plr%wfd%keyv(:)  = &
 !!$        PPD%pc_nlpspd%keyv_p(  PPD%pc_nlpspd%nseg_p(2*iat-2)+1:  PPD%pc_nlpspd%nseg_p(2*iat)   )
@@ -182,7 +182,7 @@ subroutine fillPawProjOnTheFly(PAWD, Glr, iat,  hx,hy,hz,kx,ky,kz,startjorb,   i
 !!$  Plr%geocode = geocode
   call yaml_warning('Here Plr%mesh has to be implemented. Needed for gaussians_c_to_wavelets_orb.')
 
-  call copy_wavefunctions_descriptors(PAWD%paw_nl%projs(iat)%region%plr%wfd, Plr%wfd)
+  call copy_wfd(PAWD%paw_nl%projs(iat)%region%plr%wfd, Plr%wfd)
 
 !!$   Plr%wfd%keyv(:)  = PAWD%paw_nlpspd%keyv_p(  PAWD%paw_nlpspd%nseg_p(2*iat-2)+1:  PAWD%paw_nlpspd%nseg_p(2*iat)   )
 !!$   Plr%wfd%keyg(1:2, :)  = PAWD%paw_nlpspd%keyg_p( 1:2,  PAWD%paw_nlpspd%nseg_p(2*iat-2)+1:  PAWD%paw_nlpspd%nseg_p(2*iat)   )
@@ -364,7 +364,7 @@ subroutine createPcProjectorsArrays(iproc,nproc,n1,n2,n3,rxyz,at,orbs,&
         call fill_logrid(Glr%mesh_coarse,nboxf(1,1), nboxf(2,1), nboxf(1,2), nboxf(2,2), nboxf(1,3), nboxf(2,3),0,1,  &
              &   at%astruct%ntypes,at%astruct%iatype(iat),rxyz(1,iat),at%radii_cf(1,2),fpmult,logridf)
 
-        call init_from_sub_grids(PPD%pc_nl%projs(iat)%region%plr%wfd, n1, n2, n3, &
+        call init_wfd_from_sub_grids(PPD%pc_nl%projs(iat)%region%plr%wfd, n1, n2, n3, &
              logridc, nboxc, logridf, nboxf, .true.)
 
         mvctr =PPD%pc_nl%projs(iat)%region%plr%wfd%nvctr_c
@@ -610,7 +610,7 @@ subroutine createPawProjectorsArrays(iproc,n1,n2,n3,rxyz,at,orbs,&
            call fill_logrid(Glr%mesh_coarse,nboxf(1,1), nboxf(2,1), nboxf(1,2), nboxf(2,2), nboxf(1,3), nboxf(2,3),0,1,  &
                 &   at%astruct%ntypes,at%astruct%iatype(iatat),rxyz(1,iatat),at%radii_cf(1,2),fpmult,logridf)
 
-           call init_from_sub_grids(PAWD%paw_nl%projs(iat)%region%plr%wfd, n1, n2, n3, &
+           call init_wfd_from_sub_grids(PAWD%paw_nl%projs(iat)%region%plr%wfd, n1, n2, n3, &
                 logridc, nboxc, logridf, nboxf, .true.)
         endif
      endif

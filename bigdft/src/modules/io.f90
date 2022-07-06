@@ -1527,9 +1527,9 @@ module io
               enddo
            end if
            if (present(wfd)) then
-              call init_from_disk_with_format(wfd, unitwf)
+              call init_wfd_from_disk_with_format(wfd, unitwf)
            else
-              call init_from_disk_with_format(wfd_trash, unitwf)
+              call init_wfd_from_disk_with_format(wfd_trash, unitwf)
               call deallocate_wfd(wfd_trash)
            end if
         else
@@ -1564,9 +1564,9 @@ module io
               enddo
            end if
            if (present(wfd)) then
-              call init_from_disk(wfd, unitwf)
+              call init_wfd_from_disk(wfd, unitwf)
            else
-              call init_from_disk(wfd_trash, unitwf)
+              call init_wfd_from_disk(wfd_trash, unitwf)
               call deallocate_wfd(wfd_trash)
            end if
         end if

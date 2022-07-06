@@ -46,19 +46,30 @@ module compression
      integer, dimension(:,:), pointer :: mask=>null() !<mask array of dimesion 3,nmseg_c+nmseg_f for psp application
   end type wfd_to_wfd
 
-  public :: allocate_wfd,deallocate_wfd,copy_wavefunctions_descriptors
-  public :: deallocate_wfd_to_wfd,nullify_wfd
-  public :: nullify_wfd_to_wfd,tolr_set_strategy
-  public :: init_from_disk, init_from_disk_with_format
+  ! API used outside liborbs:
+  public :: deallocate_wfd
+  public :: init_wfd_from_full_grids, init_wfd_from_sub_grids
+  public :: init_wfd_from_disk, init_wfd_from_disk_with_format
+  public :: wfd_keys_from_buffer, wfd_keys_broadcast
+  public :: copy_wfd
+  
   public :: wfd_to_wfd_skip
+
   public :: cproj_dot,cproj_pr_p_psi,pr_dot_psi
-  public :: wfd_to_wfd_keys, wfd_to_wfd_keys_pack, wfd_to_wfd_mask, wfd_to_wfd_mask_pack
-  public :: nullify_wfd_pointers,broadcast_wfd_keys
-  public :: wfd_keys_from_buffer
-  public :: init_from_full_grids, init_from_sub_grids, extract_from_box, extract_from_sphere
-  public :: wfd_null, wfd_to_wfd_null
+
+  ! API used within liborbs:
+  public :: nullify_wfd,wfd_null,allocate_wfd
+  public :: nullify_wfd_pointers
+  public :: extract_from_box, extract_from_sphere
   public :: send_wfd_keys, recv_wfd_keys
   public :: wfd_is_global
+
+  public :: deallocate_wfd_to_wfd
+  public :: nullify_wfd_to_wfd,tolr_set_strategy
+  public :: init_tolr
+  public :: wfd_to_wfd_keys, wfd_to_wfd_keys_pack, wfd_to_wfd_mask, wfd_to_wfd_mask_pack
+  public :: wfd_to_wfd_null
+
   public :: operator(==)
 
   interface operator(==)
@@ -361,7 +372,7 @@ contains
 
   !> bring one localization region on all the mpi processes
   !assume the in-place approach
-  subroutine broadcast_wfd_keys(wfd,source,mpi_comm, global)
+  subroutine wfd_keys_broadcast(wfd,source,mpi_comm, global)
     use wrapper_MPI
     implicit none
     integer, intent(in) :: source
@@ -380,7 +391,7 @@ contains
     end if
     !then fill the array
     call fmpi_bcast(wfd%buffer,root=source,comm=mpi_comm)
-  end subroutine broadcast_wfd_keys
+  end subroutine wfd_keys_broadcast
 
 
   !> De-Allocate wavefunctions_descriptors
@@ -411,7 +422,7 @@ contains
   END SUBROUTINE deallocate_wfd
 
 
-  subroutine copy_wavefunctions_descriptors(wfdin, wfdout)
+  subroutine copy_wfd(wfdin, wfdout)
     use dynamic_memory
     implicit none
     ! Calling arguments
@@ -442,7 +453,7 @@ contains
 !!$    wfdout%keyvloc=f_malloc_ptr(src_ptr=wfdin%keyvloc,id='wfdout%keyvloc')
 !!$    wfdout%keyvglob=f_malloc_ptr(src_ptr=wfdin%keyvglob,id='wfdout%keyvglob')
 
-  end subroutine copy_wavefunctions_descriptors
+  end subroutine copy_wfd
 
   !to be used if buffer is not a nullified pointer
   subroutine wfd_keys_from_buffer(wfd,buffer)
@@ -962,7 +973,7 @@ contains
 
   end subroutine full_coefficients
 
-  subroutine init_from_disk(wfd, unit)
+  subroutine init_wfd_from_disk(wfd, unit)
     use liborbs_errors
     implicit none
     type(wavefunctions_descriptors), intent(out) :: wfd
@@ -979,9 +990,9 @@ contains
        read(unit, iostat = i_stat) wfd%keygloc(1:2,iseg), wfd%keyglob(1:2,iseg), wfd%keyvloc(iseg), wfd%keyvglob(iseg)
        if (f_err_raise(i_stat /= 0, 'keys read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
     end do
-  end subroutine init_from_disk
+  end subroutine init_wfd_from_disk
 
-  subroutine init_from_disk_with_format(wfd, unit)
+  subroutine init_wfd_from_disk_with_format(wfd, unit)
     use liborbs_errors
     implicit none
     type(wavefunctions_descriptors), intent(out) :: wfd
@@ -998,9 +1009,9 @@ contains
        read(unit, *, iostat = i_stat) wfd%keygloc(1:2,iseg), wfd%keyglob(1:2,iseg), wfd%keyvloc(iseg), wfd%keyvglob(iseg)
        if (f_err_raise(i_stat /= 0, 'keys read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
     end do
-  end subroutine init_from_disk_with_format
+  end subroutine init_wfd_from_disk_with_format
 
-  subroutine init_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
+  subroutine init_wfd_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
     use f_precisions, only: f_byte
     implicit none
     type(wavefunctions_descriptors), intent(out) :: wfd
@@ -1013,11 +1024,11 @@ contains
     nbox(:, 2) = (/ 0, n2 /)
     nbox(:, 3) = (/ 0, n3 /)
     
-    call init_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox, logrid_f, nbox, &
+    call init_wfd_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox, logrid_f, nbox, &
          .true.)
-  end subroutine init_from_full_grids
+  end subroutine init_wfd_from_full_grids
 
-  subroutine init_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox_c, logrid_f, nbox_f, do_allocate, nbox_local)
+  subroutine init_wfd_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox_c, logrid_f, nbox_f, do_allocate, nbox_local)
     use f_precisions, only: f_byte
     use dynamic_memory
     implicit none
@@ -1066,7 +1077,7 @@ contains
        end if
        call f_memcpy(n = wfd%nseg_c + wfd%nseg_f, src = wfd%keyvglob(1), dest = wfd%keyvloc(1))
     end if
-  end subroutine init_from_sub_grids
+  end subroutine init_wfd_from_sub_grids
 
   subroutine extract_from_box(wfd, n1, n2, n3, wfdG, nbox, outofzone)
     implicit none

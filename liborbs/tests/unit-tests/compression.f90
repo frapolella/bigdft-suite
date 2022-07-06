@@ -31,7 +31,6 @@ program test_compression
   call run(nullWfdToWfd)
   call run(tolrStrategy)
   call run(initTolr)
-  call run(freeTolrArray)
   if (env%iproc == 0) call yaml_sequence_close()
 
   if (env%iproc == 0) then
@@ -136,7 +135,7 @@ contains
 
     logrid_c = .false.
     logrid_f = .false.
-    call init_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
+    call init_wfd_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
     call compare(wfd%nseg_c, 0, "nseg_c for no points")
     call compare(wfd%nseg_f, 0, "nseg_f for no points")
     call compare(wfd%nvctr_c, 0, "nvctr_c for no points")
@@ -146,7 +145,7 @@ contains
     logrid_c(2:5, 7, 9) = .true.
     logrid_c(4:8, 8, 9) = .true.
     logrid_c(3, 8, 10) = .true.
-    call init_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
+    call init_wfd_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
     call verify(wfd_is_global(wfd), "global grid coarse only")
     call compare(wfd%nseg_c, 3, "nseg_c")
     call compare(wfd%nseg_f, 0, "nseg_f")
@@ -160,7 +159,7 @@ contains
 
     logrid_f(2:3, 7, 9) = .true.
     logrid_f(5:6, 8, 9) = .true.
-    call init_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
+    call init_wfd_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
     call verify(wfd_is_global(wfd), "global grid")
     call compare(wfd%nseg_c, 3, "nseg_c")
     call compare(wfd%nseg_f, 2, "nseg_f")
@@ -193,7 +192,7 @@ contains
 
     logrid_c = .false.
     logrid_f = .false.
-    call init_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox_c, logrid_f, nbox_f)
+    call init_wfd_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox_c, logrid_f, nbox_f)
     call compare(wfd%nseg_c, 0, "nseg_c for no points")
     call compare(wfd%nseg_f, 0, "nseg_f for no points")
     call compare(wfd%nvctr_c, 0, "nvctr_c for no points")
@@ -206,7 +205,7 @@ contains
     nbox_c(:, 2) = (/ 6, 8 /)
     nbox_c(:, 3) = (/ 8, 10 /)
     nbox_l = nbox_c ! keyloc should be referenced to the coarse region
-    call init_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox_c, logrid_f, nbox_f, &
+    call init_wfd_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox_c, logrid_f, nbox_f, &
          do_allocate = .true., nbox_local = nbox_l)
     call verify(.not. wfd_is_global(wfd), "global grid coarse only")
     call compare(wfd%nseg_c, 2, "nseg_c")
@@ -226,7 +225,7 @@ contains
     nbox_f(:, 1) = (/ 2, 3 /)
     nbox_f(:, 2) = (/ 7, 8 /)
     nbox_f(:, 3) = (/ 9, 9 /)
-    call init_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox_c, logrid_f, nbox_f, &
+    call init_wfd_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox_c, logrid_f, nbox_f, &
          do_allocate = .true., nbox_local = nbox_l)
     call verify(.not. wfd_is_global(wfd), "global grid")
     call compare(wfd%nseg_c, 2, "nseg_c")
@@ -353,13 +352,13 @@ contains
           nbox_f(:, 1) = (/ 2, 3 /)
           nbox_f(:, 2) = (/ 7, 8 /)
           nbox_f(:, 3) = (/ 9, 9 /)
-          call init_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox_c, logrid_f, nbox_f, &
+          call init_wfd_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox_c, logrid_f, nbox_f, &
                do_allocate = .true., nbox_local = nbox_l)
        else
-          call init_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
+          call init_wfd_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
        end if
     else
-       call init_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
+       call init_wfd_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
     end if
   end function wfdSample
 
@@ -389,13 +388,13 @@ contains
           nbox_f(:, 1) = (/ 4, 5 /)
           nbox_f(:, 2) = (/ 8, 9 /)
           nbox_f(:, 3) = (/ 9, 9 /)
-          call init_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox_c, logrid_f, nbox_f, &
+          call init_wfd_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox_c, logrid_f, nbox_f, &
                do_allocate = .true., nbox_local = nbox_l)
        else
-          call init_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
+          call init_wfd_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
        end if
     else
-       call init_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
+       call init_wfd_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
     end if
   end function wfdPSample
 
@@ -413,13 +412,13 @@ contains
 
     wfd1 = wfdSample(n1, n2, n3, logrid_c, logrid_f)
 
-    call init_from_full_grids(wfd2, n1, n2, n3, logrid_c, logrid_f)
+    call init_wfd_from_full_grids(wfd2, n1, n2, n3, logrid_c, logrid_f)
     call verify(wfd1 == wfd2, "equal case")
     call deallocate_wfd(wfd2)
 
     logrid_f = .false.
     logrid_f(2:3, 7, 9) = .true.
-    call init_from_full_grids(wfd2, n1, n2, n3, logrid_c, logrid_f)
+    call init_wfd_from_full_grids(wfd2, n1, n2, n3, logrid_c, logrid_f)
     call verify(.not. wfd1 == wfd2, "different on nseg_f")
     call deallocate_wfd(wfd2)
 
@@ -429,7 +428,7 @@ contains
     logrid_c(4:8, 8, 9) = .true.
     logrid_f(2:3, 7, 9) = .true.
     logrid_f(5:6, 8, 9) = .true.
-    call init_from_full_grids(wfd2, n1, n2, n3, logrid_c, logrid_f)
+    call init_wfd_from_full_grids(wfd2, n1, n2, n3, logrid_c, logrid_f)
     call verify(.not. wfd1 == wfd2, "different on nseg_c")
     call deallocate_wfd(wfd2)
 
@@ -507,7 +506,7 @@ contains
     if (env%iproc /= 1) then
        call deallocate_wfd(wfd)
     end if
-    call broadcast_wfd_keys(wfd, 1, env%mpi_comm, .true.)
+    call wfd_keys_broadcast(wfd, 1, env%mpi_comm, .true.)
     if (env%iproc == 0) then
        wfdRef = wfdSample(n1, n2, n3, logrid_c, logrid_f)
        call verify(wfd == wfdRef, "receiving keys")
@@ -520,7 +519,7 @@ contains
     if (env%iproc /= 1) then
        call deallocate_wfd(wfd)
     end if
-    call broadcast_wfd_keys(wfd, 1, env%mpi_comm)
+    call wfd_keys_broadcast(wfd, 1, env%mpi_comm)
     if (env%iproc == 0) then
        wfdRef = wfdSample(n1, n2, n3, logrid_c, logrid_f, global = .false.)
        call verify(wfd == wfdRef, "receiving keys")
@@ -543,7 +542,7 @@ contains
 
     ! Global case
     wfdRef = wfdSample(n1, n2, n3, logrid_c, logrid_f, global = .true.)
-    call copy_wavefunctions_descriptors(wfdRef, wfd)
+    call copy_wfd(wfdRef, wfd)
     call verify(wfd == wfdRef, "global case")
     call verify(associated(wfd%buffer) .and. &
          .not. associated(wfd%buffer, target = wfdRef%buffer), "buffer deep copy")
@@ -552,7 +551,7 @@ contains
 
     ! Local case
     wfdRef = wfdSample(n1, n2, n3, logrid_c, logrid_f, global = .false.)
-    call copy_wavefunctions_descriptors(wfdRef, wfd)
+    call copy_wfd(wfdRef, wfd)
     call verify(wfd == wfdRef, "local case")
     call verify(associated(wfd%buffer) .and. &
          .not. associated(wfd%buffer, target = wfdRef%buffer), "buffer deep copy")
@@ -630,23 +629,4 @@ contains
     call deallocate_wfd_to_wfd(tolr)
   end subroutine initTolr
 
-  subroutine freeTolrArray(label)
-    use compression
-    implicit none
-    character(len = *), intent(out) :: label
-
-    integer, parameter :: N = 12
-    type(wfd_to_wfd), dimension(:), pointer :: tolr
-    integer :: i
-
-    label = "Free array"
-
-    allocate(tolr(N))
-    do i = 1, N
-       call nullify_wfd_to_wfd(tolr(i))
-    end do
-    call free_tolr_ptr(tolr)
-    call verify(.not. associated(tolr), "nullified pointer")
-  end subroutine freeTolrArray
-  
 end program test_compression

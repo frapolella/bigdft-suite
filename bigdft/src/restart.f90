@@ -787,7 +787,7 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
   use sparsematrix_init, only: init_matrix_taskgroups_wrapper
   use bigdft_matrices, only: check_local_matrix_extents, init_matrixindex_in_compressed_fortransposed
   use transposed_operations, only: calculate_overlap_transposed, normalize_transposed
-  use compression, only: broadcast_wfd_keys
+  use compression, only: wfd_keys_broadcast
   use module_bigdft_arrays
   use module_bigdft_mpi
   !!use bounds, only: ext_buffers
@@ -846,7 +846,7 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
   ! there should be one locreg which is defined on all MPI
   ilr_tmp=tmb%lzd%llr_on_all_mpi
   call identify_locreg_proc(ilr_tmp,tmb%orbs,source)
-  call broadcast_wfd_keys(tmb%Lzd%Llr(ilr_tmp)%wfd,source,bigdft_mpi%mpi_comm)
+  call wfd_keys_broadcast(tmb%Lzd%Llr(ilr_tmp)%wfd,source,bigdft_mpi%mpi_comm)
   call ensure_locreg_bounds(tmb%Lzd%Llr(ilr_tmp))
 
   iiat_tmp=0
