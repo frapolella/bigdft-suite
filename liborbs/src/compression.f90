@@ -49,8 +49,8 @@ module compression
   public :: allocate_wfd,deallocate_wfd,copy_wavefunctions_descriptors
   public :: deallocate_wfd_to_wfd,nullify_wfd
   public :: nullify_wfd_to_wfd,tolr_set_strategy
+  public :: wfd_to_wfd_skip
   public :: cproj_dot,cproj_pr_p_psi,pr_dot_psi
-  public :: wfd_to_wfd_skip,free_tolr_ptr,init_tolr,wnrm2
   public :: wfd_to_wfd_keys, wfd_to_wfd_keys_pack, wfd_to_wfd_mask, wfd_to_wfd_mask_pack
   public :: nullify_wfd_pointers,broadcast_wfd_keys
   public :: wfd_keys_from_buffer
@@ -604,17 +604,6 @@ contains
     end if
 
   end subroutine init_mask
-
-  !> dot product of two wavefunctions given in the same set of descriptors
-  function wnrm2(ncplx,wfd,psi)
-    implicit none
-    integer, intent(in) :: ncplx
-    type(wavefunctions_descriptors), intent(in) :: wfd
-    real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f,ncplx), intent(in) :: psi
-    real(wp) :: wnrm2
-
-    call wnrm_wrap(ncplx,wfd%nvctr_c,wfd%nvctr_f,psi,wnrm2)
-  end function wnrm2
 
   subroutine pr_dot_psi(ncplx_p,n_p,wfd_p,pr,ncplx_w,n_w,wfd_w,psi,tolr,&
        wpack,scpr,cproj)

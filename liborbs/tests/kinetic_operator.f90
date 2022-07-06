@@ -9,7 +9,6 @@ program kinetic_operator
   use locreg_operations
   use f_trees
   use numerics
-  use compression, only: wnrm2
   use multipole_preserving
   use numerics, only: pi
   use f_blas
