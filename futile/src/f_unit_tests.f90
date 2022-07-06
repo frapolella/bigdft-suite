@@ -6,7 +6,7 @@ module f_unittests
      module procedure compare_l, compare_i, compare_f, compare_d, compare_s
      module procedure compare_dict, compare_dict_d
      module procedure compare_ai, compare_af, compare_ad
-     module procedure compare_ad2
+     module procedure compare_ai2, compare_ad2
   end interface compare
 
   interface run
@@ -324,6 +324,7 @@ contains
     character(len = *), intent(in), optional :: label
     real(f_double), intent(in), optional :: tol
     logical :: ok
+    include 'compare-array-inc-size.f90'
     if (present(tol)) then
        ok = all(abs(val - expected) < tol)
     else
@@ -331,4 +332,17 @@ contains
     end if
     include 'compare-array-inc.f90'
   end subroutine compare_ad2
+
+  subroutine compare_ai2(val, expected, label)
+    use dictionaries
+    use f_precisions, only: f_integer
+    use yaml_strings
+    implicit none
+    integer(f_integer), dimension(:,:), intent(in) :: val, expected
+    character(len = *), intent(in), optional :: label
+    logical :: ok
+    include 'compare-array-inc-size.f90'
+    ok = all(val == expected)
+    include 'compare-array-inc.f90'
+  end subroutine compare_ai2
 end module f_unittests
