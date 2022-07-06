@@ -49,6 +49,7 @@ module compression
   public :: allocate_wfd,deallocate_wfd,copy_wavefunctions_descriptors
   public :: deallocate_wfd_to_wfd,nullify_wfd
   public :: nullify_wfd_to_wfd,tolr_set_strategy
+  public :: init_from_disk, init_from_disk_with_format
   public :: wfd_to_wfd_skip
   public :: cproj_dot,cproj_pr_p_psi,pr_dot_psi
   public :: wfd_to_wfd_keys, wfd_to_wfd_keys_pack, wfd_to_wfd_mask, wfd_to_wfd_mask_pack
@@ -960,6 +961,44 @@ contains
     end if
 
   end subroutine full_coefficients
+
+  subroutine init_from_disk(wfd, unit)
+    use liborbs_errors
+    implicit none
+    type(wavefunctions_descriptors), intent(out) :: wfd
+    integer, intent(in) :: unit
+
+    integer :: i_stat, iseg
+    
+    read(unit, iostat = i_stat) wfd%nvctr_c, wfd%nvctr_f
+    if (f_err_raise(i_stat /= 0, 'nvctr read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
+    read(unit, iostat = i_stat) wfd%nseg_c, wfd%nseg_f
+    if (f_err_raise(i_stat /= 0, 'nseg read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
+    call allocate_wfd(wfd)
+    do iseg = 1, wfd%nseg_c + wfd%nseg_f
+       read(unit, iostat = i_stat) wfd%keygloc(1:2,iseg), wfd%keyglob(1:2,iseg), wfd%keyvloc(iseg), wfd%keyvglob(iseg)
+       if (f_err_raise(i_stat /= 0, 'keys read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
+    end do
+  end subroutine init_from_disk
+
+  subroutine init_from_disk_with_format(wfd, unit)
+    use liborbs_errors
+    implicit none
+    type(wavefunctions_descriptors), intent(out) :: wfd
+    integer, intent(in) :: unit
+
+    integer :: i_stat, iseg
+    
+    read(unit, *, iostat = i_stat) wfd%nvctr_c, wfd%nvctr_f
+    if (f_err_raise(i_stat /= 0, 'nvctr read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
+    read(unit, *, iostat = i_stat) wfd%nseg_c, wfd%nseg_f
+    if (f_err_raise(i_stat /= 0, 'nseg read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
+    call allocate_wfd(wfd)
+    do iseg = 1, wfd%nseg_c + wfd%nseg_f
+       read(unit, *, iostat = i_stat) wfd%keygloc(1:2,iseg), wfd%keyglob(1:2,iseg), wfd%keyvloc(iseg), wfd%keyvglob(iseg)
+       if (f_err_raise(i_stat /= 0, 'keys read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
+    end do
+  end subroutine init_from_disk_with_format
 
   subroutine init_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
     use f_precisions, only: f_byte
