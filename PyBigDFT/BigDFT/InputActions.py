@@ -787,7 +787,7 @@ def set_psp_krack(inp, functional="PBE"):
         functional (str): Either "PBE" or "LDA".
     """
     from os.path import join, abspath, dirname
-    path = abspath(join(dirname(__file__), "Database", "psppar", "Krach",
+    path = abspath(join(dirname(__file__), "Database", "psppar", "Krack",
                    functional.upper()))
     set_psp_directory(inp, path)
 
