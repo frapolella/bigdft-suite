@@ -774,11 +774,11 @@ def set_psp_nlcc(inp):
     set_psp_directory(inp, path)
 
 
-def set_psp_krach(inp, functional="PBE"):
+def set_psp_krack(inp, functional="PBE"):
     """
-    Employed the built in Krach pseudopotentials.
+    Employed the built in Krack pseudopotentials.
 
-    Warning: For certain elements, there are multiple Krach pseudopotentials
+    Warning: For certain elements, there are multiple Krack pseudopotentials
     available with different numbers of electrons. We have choosen the smallest
     number of electrons as the default behavior. Importantly, the number of
     electrons when using the LDA or PBE versions may be different.
