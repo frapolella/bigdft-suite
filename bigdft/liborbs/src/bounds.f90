@@ -1,6 +1,6 @@
 module bounds
   use compression, only: wavefunctions_descriptors
-  use f_precisions
+  use liborbs_precisions
   implicit none
 
   private
@@ -50,7 +50,7 @@ module bounds
 
 
   !> Public routines
-  public :: locreg_bounds
+  public :: locreg_bounds, locreg_bounds_from_grids
   public :: wfd_to_logrids
   public :: make_bounds
   public :: make_all_ib
@@ -270,6 +270,7 @@ module bounds
     !! than i1 due to periodic boundary conditions) overlaps with a segment with
     !! bounds j1,2 (where j2 might be smaller than j1)
     function check_whether_bounds_overlap_int(i1, i2, j1, j2) result(overlap)
+      use f_precisions, only: f_integer
       implicit none
       ! Calling arguments
       integer(f_integer),intent(in) :: i1, i2, j1, j2
@@ -304,6 +305,7 @@ module bounds
 
 
     function check_whether_bounds_overlap_long(i1, i2, j1, j2) result(overlap)
+      use f_precisions, only: f_long
       implicit none
       ! Calling arguments
       integer(f_long),intent(in) :: i1, i2, j1, j2
@@ -550,28 +552,16 @@ module bounds
 
     end subroutine get_extent_of_overlap_long
 
-
-    !> Calculates the bounds arrays needed for convolutions
-    subroutine locreg_bounds(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,wfd,bounds)
+    subroutine locreg_bounds_from_grids(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
+         logrid_c,logrid_f,bounds)
       use dynamic_memory
-      !use module_interfaces, except_this_one => locreg_bounds
+      use f_precisions, only: f_byte
       implicit none
       !Arguments
       integer, intent(in) :: n1,n2,n3
       integer, intent(in) :: nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
-      type(wavefunctions_descriptors), intent(in) :: wfd
       type(convolutions_bounds), intent(out) :: bounds
-      !Local variables
-      character(len=*), parameter :: subname='locreg_bounds'
-      logical(f_byte), dimension(:,:,:), allocatable :: logrid_c,logrid_f
-
-      call f_routine(id=subname)
-
-      !define logrids
-      logrid_c = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid_c')
-      logrid_f = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid_f')
-
-      call wfd_to_logrids(n1,n2,n3,wfd,logrid_c,logrid_f)
+      logical(f_byte), dimension(0:n1,0:n2,0:n3), intent(in) :: logrid_c,logrid_f
 
       !allocate and calculate kinetic bounds
       bounds%kb%ibyz_c = f_malloc_ptr((/ 1.to.2,0.to.n2,0.to.n3/),id='bounds%kb%ibyz_c')
@@ -583,9 +573,6 @@ module bounds
 
       call make_bounds(n1,n2,n3,logrid_c,bounds%kb%ibyz_c,bounds%kb%ibxz_c,bounds%kb%ibxy_c)
       call make_bounds(n1,n2,n3,logrid_f,bounds%kb%ibyz_f,bounds%kb%ibxz_f,bounds%kb%ibxy_f)
-
-      call f_free(logrid_c)
-      call f_free(logrid_f)
 
       !allocate grow, shrink and real bounds
       bounds%gb%ibzxx_c = f_malloc_ptr((/ 1.to.2, 0.to.n3, -14.to.2*n1+16 /),id='bounds%gb%ibzxx_c')
@@ -608,12 +595,42 @@ module bounds
            bounds%kb%ibyz_c,bounds%gb%ibzxx_c,bounds%gb%ibxxyy_c,&
            bounds%kb%ibyz_f,bounds%gb%ibyz_ff,bounds%gb%ibzxx_f,bounds%gb%ibxxyy_f,&
            bounds%ibyyzz_r)
+    end subroutine locreg_bounds_from_grids
+
+    !> Calculates the bounds arrays needed for convolutions
+    subroutine locreg_bounds(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,wfd,bounds)
+      use dynamic_memory
+      use f_precisions, only: f_byte
+      implicit none
+      !Arguments
+      integer, intent(in) :: n1,n2,n3
+      integer, intent(in) :: nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
+      type(wavefunctions_descriptors), intent(in) :: wfd
+      type(convolutions_bounds), intent(out) :: bounds
+      !Local variables
+      character(len=*), parameter :: subname='locreg_bounds'
+      logical(f_byte), dimension(:,:,:), allocatable :: logrid_c,logrid_f
+
+      call f_routine(id=subname)
+
+      !define logrids
+      logrid_c = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid_c')
+      logrid_f = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid_f')
+
+      call wfd_to_logrids(n1,n2,n3,wfd,logrid_c,logrid_f)
+
+      call locreg_bounds_from_grids(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
+           logrid_c, logrid_f, bounds)
+
+      call f_free(logrid_c)
+      call f_free(logrid_f)
 
       call f_release_routine()
 
     END SUBROUTINE locreg_bounds
 
     subroutine wfd_to_logrids(n1,n2,n3,wfd,logrid_c,logrid_f)
+      use f_precisions, only: f_byte
       implicit none
       !Arguments
       integer, intent(in) :: n1,n2,n3
@@ -687,6 +704,7 @@ module bounds
 
 
     subroutine make_bounds(n1,n2,n3,logrid,ibyz,ibxz,ibxy)
+       use f_precisions, only: f_byte
        implicit none
        integer, intent(in) :: n1,n2,n3
        logical(f_byte), dimension(0:n1,0:n2,0:n3), intent(in) :: logrid
@@ -777,7 +795,7 @@ module bounds
          ibxy_c,ibzzx_c,ibyyzz_c,ibxy_f,ibxy_ff,ibzzx_f,ibyyzz_f,&
          ibyz_c,ibzxx_c,ibxxyy_c,ibyz_f,ibyz_ff,ibzxx_f,ibxxyy_f,ibyyzz_r)
       use dynamic_memory
-      !use module_interfaces, except_this_one => make_all_ib
+      use f_precisions, only: f_byte
       implicit none
       integer,intent(in)::n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
       integer :: i1,i2,i3 !n(c) m1,m2,m3
@@ -865,7 +883,7 @@ module bounds
 
     !> This subroutine mimics the comb_grow_f one
     subroutine make_ib_inv(logrid_big,ibxy,ibzzx,ibyyzz,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3)
-      !use module_interfaces, except_this_one => make_ib_inv
+      use f_precisions, only: f_byte
       implicit none
       integer, intent(in) :: nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
       integer,intent(in):: ibxy(2,nfl1:nfu1,nfl2:nfu2)
@@ -892,6 +910,7 @@ module bounds
 
     !> This one mimics the comb_rot_grow_f_loc
     subroutine ib_to_logrid_inv(ib,logrid,nfl,nfu,ndat)
+      use f_precisions, only: f_byte
       implicit none
       integer, intent(in) :: ndat,nfl,nfu
       integer, intent(in) :: ib(2,ndat)! input
@@ -916,6 +935,7 @@ module bounds
 
     !> Mimics the bounds subroutine
     subroutine ib_from_logrid_inv(ib,logrid,ml1,mu1,ndat)
+      use f_precisions, only: f_byte
       implicit none
       integer, intent(in) :: ml1,mu1,ndat
       integer, intent(out) :: ib(2,ndat)
@@ -951,7 +971,7 @@ module bounds
 
     !> This subroutine mimics the comb_grow_f one
     subroutine make_ib_c(logrid_big,ibyz,ibzxx,ibxxyy,n1,n2,n3)
-      !use module_interfaces, except_this_one => make_ib_c
+      use f_precisions, only: f_byte
       implicit none
       integer nt,n1,n2,n3
       integer ibyz(2,0:n2,0:n3)! input
@@ -981,7 +1001,7 @@ module bounds
 
     !> This subroutine mimics the comb_grow_f one
     subroutine make_ib(logrid_big,ibyz,ibzxx,ibxxyy,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3)
-      !use module_interfaces, except_this_one => make_ib
+      use f_precisions, only: f_byte
       implicit none
       integer nt,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
       integer ibyz(  2,nfl2:nfu2,nfl3:nfu3)! input
@@ -1007,6 +1027,7 @@ module bounds
 
     !> This one mimics the comb_rot_grow_f_loc
     subroutine ib_to_logrid_rot(ib,logrid,nfl,nfu,ndat)
+      use f_precisions, only: f_byte
       implicit none
       integer ndat,nfl,nfu,l,i
       integer ib(2,ndat)! input
@@ -1029,6 +1050,7 @@ module bounds
 
     !> Mimics the bounds subroutine
     subroutine ib_from_logrid(ib,logrid,ml1,mu1,ndat)
+      use f_precisions, only: f_byte
       implicit none
       integer i,i1
       integer ml1,mu1,ndat
@@ -1155,6 +1177,7 @@ module bounds
     !> Define the bounds of wavefunctions for periodic systems
     subroutine make_bounds_per(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,cbounds,wfd)
       use dynamic_memory
+      use f_precisions, only: f_byte
       implicit none
       type(wavefunctions_descriptors), intent(in) :: wfd
       type(convolutions_bounds),intent(out):: cbounds
@@ -1195,6 +1218,7 @@ module bounds
          ibyz_f,ibyz_ff,ibzxx_f,ibxxyy_f)
       !    creates complicated ib arrays
       use dynamic_memory
+      use f_precisions, only: f_byte
       implicit none
       integer,intent(in)::n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
       integer :: i1,i2,i3 !n(c) m1,m2,m3
@@ -1251,6 +1275,7 @@ module bounds
 
     !>   This subroutine mimics the comb_grow_f one
     subroutine make_ib_inv_per(logrid_big,ibxy,ibzzx,ibyyzz,n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3)
+      use f_precisions, only: f_byte
       implicit none
       integer nt,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,n1,n2,n3
       integer,intent(out):: ibxy(2,nfl1:nfu1,nfl2:nfu2)
@@ -1276,6 +1301,7 @@ module bounds
 
     !> This one mimics the comb_rot_grow_f_loc
     subroutine ib_to_logrid_inv_per(ib,logrid,n,ndat)
+      use f_precisions, only: f_byte
       implicit none
       integer ndat,l,i,n,ii
       integer ib(2,ndat)! input
@@ -1295,6 +1321,7 @@ module bounds
 
     !>    This subroutine mimics the comb_grow_f one
     subroutine make_ib_per(logrid_big,ibyz,ibzxx,ibxxyy,n1,n2,nfl2,nfu2,nfl3,nfu3)
+      use f_precisions, only: f_byte
       implicit none
       integer :: nt,nfl2,nfu2,nfl3,nfu3,n1,n2
       integer :: ibyz(  2,nfl2:nfu2,nfl3:nfu3)! input
@@ -1320,6 +1347,7 @@ module bounds
 
     !>   This one mimics the comb_rot_grow_f_loc
     subroutine ib_to_logrid_rot_per(ib,logrid,n,ndat)
+      use f_precisions, only: f_byte
       implicit none
       integer ndat,n,l,i,ii
       integer ib(2,ndat)! input
@@ -1340,6 +1368,7 @@ module bounds
     subroutine make_logrid_f(n1,n2,n3, &
          mseg_f,keyg_f,&
          logrid)
+      use f_precisions, only: f_byte
       implicit none
       integer, intent(in) :: n1,n2,n3
       integer, intent(in) :: mseg_f
@@ -1418,6 +1447,7 @@ module bounds
     pure function locreg_mesh_coarse_origin(mesh) result(or)
       use box, only: cell,cell_r
       use at_domain, only: domain_periodic_dims
+      use f_precisions, only: f_double
       implicit none
       type(cell), intent(in) :: mesh
       real(f_double), dimension(3) :: or
@@ -1439,6 +1469,7 @@ module bounds
     pure function locreg_mesh_origin(mesh) result(or)
       use box, only: cell,cell_r
       use at_domain, only: domain_periodic_dims
+      use f_precisions, only: f_double
       implicit none
       type(cell), intent(in) :: mesh
       real(f_double), dimension(3) :: or

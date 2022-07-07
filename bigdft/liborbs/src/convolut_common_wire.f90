@@ -95,7 +95,7 @@ END SUBROUTINE synthese_wire
 !!   The input array x is overwritten
 !!   this routine is modified to accept the GPU convolution if it is the case
 subroutine convolut_magic_n_wire_self(n1,n2,n3,x,y)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   real(wp), dimension(-7:n1+8,-7:n2+8,0:n3), intent(inout) :: x
@@ -120,7 +120,7 @@ END SUBROUTINE convolut_magic_n_wire_self
 !!   The input array x is not overwritten
 !!   this routine is modified to accept the GPU convolution if it is the case
 subroutine convolut_magic_n_wire(n1,n2,n3,x,y,ww)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   real(wp), dimension(0:n1,0:n2,0:n3), intent(in) :: x
@@ -146,7 +146,7 @@ END SUBROUTINE convolut_magic_n_wire
 !!   The input array x is overwritten
 !!   this routine is modified to accept the GPU convolution if it is the case
 subroutine convolut_magic_t_wire_self(n1,n2,n3,x,y)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   real(wp), dimension(-7:n1+8,-7:n2+8,0:n3), intent(inout) :: x
@@ -176,7 +176,7 @@ END SUBROUTINE convolut_magic_t_wire_self
 !! where k=(k1,k2,k3); r=(x,y,z)
 subroutine convolut_kinetic_wire_T_k(n1,n2,n3,hgrid,x,y,ener,k1,k2,k3)
 
-  use f_precisions, only: wp => f_double, gp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   real(gp),intent(in)::k1,k2,k3
@@ -314,7 +314,7 @@ END SUBROUTINE convolut_kinetic_wire_T_k
 subroutine convolut_kinetic_wire_T(n1,n2,n3,hgrid,x,y,ekin)
 !   applies the kinetic energy operator onto x to get y. Works for surface BC
 !   y:=y-1/2Delta x
-  use f_precisions, only: wp => f_double, gp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   real(gp), dimension(3), intent(in) :: hgrid
@@ -323,12 +323,10 @@ subroutine convolut_kinetic_wire_T(n1,n2,n3,hgrid,x,y,ekin)
   real(wp),intent(out)::ekin
   !local variables
   integer, parameter :: lowfil=-14,lupfil=14
-  integer :: i1,i2,i3,i,l,j
-  real(wp) :: tt
+  integer :: i
   real(wp), dimension(3) :: scale
   real(wp), dimension(lowfil:lupfil,3) :: fil
   
-  integer :: mod_arr1(lowfil:n1+lupfil)   
   integer :: mod_arr3(lowfil:n3+lupfil)   
   !integer :: ncount0,ncount1,ncount_max,ncount_rate
 
@@ -377,7 +375,7 @@ END SUBROUTINE convolut_kinetic_wire_T
 
 !>   Applies the kinetic energy operator onto x to get y. Works for wire BC
 subroutine convolut_kinetic_wire_sdc(n1,n2,n3,x,y,cprecr,modul3,a,b,c,e)
-  use f_precisions, only: wp => f_double, gp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   real(gp),intent(in) :: cprecr
@@ -518,7 +516,7 @@ END SUBROUTINE convolut_kinetic_wire_sdc
 !! where k=(k1,k2,k3); r=(x,y,z)
 subroutine convolut_kinetic_wire_c_k(n1,n2,n3,hgrid,x,y,c_in,k1,k2,k3)
 
-  use f_precisions, only: wp => f_double, gp => f_double
+  use liborbs_precisions
   implicit none
   integer, intent(in) :: n1,n2,n3
   real(gp),intent(in)::c_in,k1,k2,k3
@@ -641,7 +639,7 @@ subroutine convolut_kinetic_wire_c_k(n1,n2,n3,hgrid,x,y,c_in,k1,k2,k3)
 END SUBROUTINE convolut_kinetic_wire_c_k
 
 subroutine prepare_sdc_wire(n3,modul3,a,b,c,e,hx,hy,hz)
-  use f_precisions, only: wp => f_double, gp => f_double
+  use liborbs_precisions
   implicit none
   integer,intent(in)::n3
   real(gp),intent(in)::hx,hy,hz
@@ -745,7 +743,7 @@ END SUBROUTINE prepare_sdc_wire
 ! New conv routine taken out from convolut_kinetic_slab_T. These routines 
 ! significantly speedup the version included in convolut_kinetic_slab_T.
 subroutine conv_kin_x_new_wire(n1,x,y,ndat,lowfil,lupfil,fil,ekin)!,mod_arr1)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   implicit none
   integer,intent(in)::n1,ndat,lowfil,lupfil
   real(wp), intent(in), dimension(lowfil:lupfil,3) :: fil

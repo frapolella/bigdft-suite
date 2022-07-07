@@ -93,6 +93,7 @@ Setting atomic-based information and other functionalities
    use_gpu_acceleration
    set_orbital_occupancy
    set_external_potential
+   set_kpt_mesh
    set_psp_directory
    set_psp_file
    set_psp_nlcc
@@ -685,6 +686,27 @@ def set_external_potential(inp, mm_pot):
     __set__(inp, 'dft', 'external_potential', mm_pot)
 
 
+def set_kpt_mesh(inp, method, *, ngkpt=None, kptrlen=None):
+    """
+    Set the K-point mesh.
+
+    Args:
+        method (str): K-point sampling method (auto, mpgrid, manual).
+        ngkpt (list): list of three integers describing number of
+          Monkhorst-Pack grid points (requires method=mpgrid).
+        kptrlen (int): Equivalent length (bohr) of K-space resolution
+          (requires method=auto).
+    """
+    if method not in ["auto", "mpgrid", "manual"]:
+        raise ValueError("Invalid choice of method")
+    __set__(inp, 'kpt', 'method', method)
+
+    if ngkpt is not None:
+        __set__(inp, 'kpt', 'ngkpt', ngkpt)
+    if kptrlen is not None:
+        __set__(inp, 'kpt', 'kptrlen', kptrlen)
+
+
 def set_implicit_solvent(inp, itermax=20, minres=0.0001):
     """
     Add an acqueous implicit solvent around the system with the
@@ -837,7 +859,23 @@ def set_orbital_occupancy(inp, avg={}, up={}, down={}, kpoint=1):
     if len(avg) > 0:
         spin_dict = orb_dict(avg)
     occupation_dict = {'K point '+str(kpoint): spin_dict}
-    __set__(inp, 'occupation', str(occupation_dict))
+    __set__(inp, 'occupation', occupation_dict)
+
+
+def set_atomic_occupancy(inp, element=None, iat=None, occupancy={}):
+    """Control the occupation number of atomic input guess.
+
+    With this funtionality one can fix the value of the occupation numbers of
+    the shells associated to the AO functions employed for the input guess.
+
+    Args:
+       element (str): element to which apply the choice.
+       iat (int): atom number in posinp order.
+       occupancy (dict): dictionary to define the occupancy.
+           Should follow the guidelines of atomic occupancy.
+    """
+    key = element if element is not None else 'Atom ' + str(iat)
+    __set__(inp, 'ig_occupation', key, occupancy)
 
 
 def calculate_pdos(inp):

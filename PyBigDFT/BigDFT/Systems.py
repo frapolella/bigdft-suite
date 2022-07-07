@@ -206,7 +206,25 @@ class System(MutableMapping):
             ret_val += array(frag.get_net_force())
         return [float(x) for x in ret_val]
 
-    def get_posinp(self, units='angstroem'):
+    def get_atoms(self, order=None):
+        """Generator enabling to iterate on system's atoms.
+
+        This function may be useful to control the order of the atoms
+        positions.
+
+        Args:
+           order (list): order of the fragments. Useful on versions of python
+               where the systems' dict are not ordered.
+        Yields:
+           BigDFT.Atoms.Atom: the next atom of the system.
+        """
+        if order is None:
+            order = list(self)
+        for frag in order:
+            for at in self[frag]:
+                yield at
+
+    def get_posinp(self, units='angstroem', order=None):
         """
         Provide the dictionary which has to be passed to the ``posinp`` value
         of the :meth:`run` method of  the
@@ -214,10 +232,17 @@ class System(MutableMapping):
 
         Args:
            units (str): The units of the file.
+           order (list): order of the fragments to get the atoms from.
+
+        Returns:
+           dict: dictionary of the atomic positions ready to be employed.
         """
         from BigDFT.Atoms import IsReduced
         pos = []
-        for fragid, frag in self.items():
+        if order is None:
+            order = list(self)
+        for fragid in order:
+            frag = self[fragid]
             for at in frag:
                 atdict = {at.sym: at.get_position(units, self.cell)}
                 atdict["frag"] = list(GetFragTuple(fragid))
@@ -649,6 +674,38 @@ class System(MutableMapping):
                 at.set_position(at2.get_position())
                 i += 1
 
+    def adjacency_matrix(self):
+        """
+        Generates a sparse adjacency matrix based on the connectivity of
+        a system.
+
+        Returns:
+            (scipy.sparse.dok_matrix): the sparse adjacency matrix.
+        """
+        from scipy.sparse import dok_matrix
+
+        # Check that connectivity matrix exists
+        if self.conmat is None:
+            raise ValueError("Connectivity matrix not generated")
+
+        # Lookup table
+        lookup = {}
+        total = 0
+        for fragid, frag in self.items():
+            for i, at in enumerate(frag):
+                lookup[fragid, i] = total
+                total += 1
+
+        # Iterate and fill
+        mat = dok_matrix((total, total))
+        for fragid1, frag1 in self.conmat.items():
+            for i, at1 in enumerate(frag1):
+                idx1 = lookup[(fragid1, i)]
+                for (fragid2, j), bond_order in at1.items():
+                    idx2 = lookup[(fragid2, j)]
+                    mat[idx1, idx2] = bond_order
+        return mat
+
     def fragment_view(self, purities, bond_orders, view=None):
         """Returns the fragment view of the system, according to a mapping.
 
@@ -686,7 +743,6 @@ class System(MutableMapping):
 
         Returns:
             dict:  the new fragmentation obtained, provided as a mapping.
-
         """
         new_view = self.fragment_view(purities, bond_orders, view=view)
         if view is None:
@@ -1012,7 +1068,7 @@ def select_from_view(view, targets):
 
 
 def flatten_from_view(target, view):
-    """Include all the fragments of the view which define target."""
+    """Include all the fragments of the view which define the target."""
     if view is None:
         flattened_target = target
     else:

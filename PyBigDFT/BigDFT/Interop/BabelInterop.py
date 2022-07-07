@@ -73,7 +73,66 @@ def convert_babel_to_system(mol):
     return read_mol2(sval)
 
 
-def compute_smiles(sys):
+def compute_babel_matching(sys, bsys, check_matching=True):
+    """
+    Similar to the cannonical `compute matching` of the system class, this 
+    creates a lookup table mapping each atom in a system class to the index
+    of the atom in a babel system.
+
+    Args:
+        sys (BigDFT.Systems.System): the bigdft system.
+        bsys (openbabel.openbabel.OBMol): the openbabel version of the system.
+        check_matching (bool): if set to True, this will raise an error
+            if we can't match all of the atoms in the system.
+
+    Returns:
+        (dict): a mapping from a system to indices in the atom list. If
+            an atom is not in the list, an index value of -1 is assigned.
+    """
+    from openbabel.openbabel import OBMolAtomIter
+    from BigDFT.Atoms import Atom, number_to_symbol
+
+    # Convert babel system to a list of atoms
+    atm_list = []
+    for bat in OBMolAtomIter(bsys):
+        pos = [bat.GetX(), bat.GetY(), bat.GetZ()]
+        atnum = bat.GetAtomicNum()
+        at = Atom({number_to_symbol(atnum): pos,
+                  "units": "angstroem"})
+        atm_list.append(at)
+
+    # Run compute matching.
+    return sys.compute_matching(atm_list, check_matching)
+
+
+def build_from_smiles(smi, form="smi"):
+    """
+    Build a system from its smiles representation.
+    
+    smi (str): the smiles string.
+    form (str): the format of the smiles (either "smi" or "can")
+    """
+    from openbabel.openbabel import OBConversion, OBMol, OBBuilder
+
+    # Check args
+    if form.lower() not in ["can", "smi"]:
+        raise ValueError("Form must be `can` or `smi`")
+        
+    # Basic conversion
+    conv = OBConversion()
+    conv.SetInFormat(form)
+    mol = OBMol()
+    conv.ReadString(mol, smi)
+
+    # Build 3D Rep
+    mol.AddHydrogens()
+    builder = OBBuilder()
+    builder.Build(mol)
+    
+    return convert_babel_to_system(mol)
+
+
+def compute_smiles(sys, form="smi"):
     """
     Computes the SMILES representation of a given system.
 
@@ -86,10 +145,16 @@ def compute_smiles(sys):
     """
     from openbabel.openbabel import OBConversion
 
+    # Check args
+    if form.lower() not in ["can", "smi"]:
+        raise ValueError("Form must be `can` or `smi`")
+
+    # Convert
     conv = OBConversion()
     mol = convert_system_to_babel(sys)
-    conv.SetOutFormat("SMI")
+    conv.SetOutFormat(form)
 
+    # Strip formatting
     retstr = conv.WriteString(mol)
     retstr = retstr.replace("\n", "")
     retstr = retstr.replace("\t", "")
@@ -109,12 +174,54 @@ def compute_fingerprint(sys, fps="fp2"):
     Return:
       (openbabel.OBFingerprint): a fingerprint for this fragment.
     """
-    from pybel import Molecule
+    from openbabel.openbabel import OBFingerprint, vectorUnsignedInt
+    
+    printer = OBFingerprint.FindType(fps)
+    fp = vectorUnsignedInt()
+    printer.GetFingerprint(convert_system_to_babel(sys), fp)
+    
+    return fp
 
-    mol = convert_system_to_babel(sys)
-    pybelmol = Molecule(mol)
 
-    return pybelmol.calcfp(fps)
+def generate_connectivity(sys):
+    """
+    Generate the connectivity matrix for a system.
+
+    Args:
+        sys (BigDFT.Systems.System): the system to generate for.
+    """
+    from BigDFT.Systems import copy_bonding_information
+    
+    bsys = convert_system_to_babel(sys)
+    consys = convert_babel_to_system(bsys)
+    
+    copy_bonding_information(consys, sys)
+
+
+def get_partial_charges(sys, charge_model="gasteiger"):
+    """
+    Assign partial charges to a system using OpenBabel's charge
+    models.
+
+    Args:
+        sys (BigDFT.Systems.System): the system to update.
+    """
+    from openbabel.openbabel import OBChargeModel
+    
+    # Convert to babel
+    bsys = convert_system_to_babel(sys)
+    matching = compute_babel_matching(sys, bsys)
+    
+    # Compute the charges
+    cm = OBChargeModel.FindType(charge_model)
+    cm.ComputeCharges(bsys)
+    charges = cm.GetPartialCharges()
+    
+    # Assign back
+    for fragid, frag in sys.items():
+        for i, at in enumerate(frag):
+            idx = matching[fragid][i]
+            at["q0"] = [charges[idx]]
 
 
 def system_energy(sys, forcefield="MMFF94", verbose=False):
@@ -152,18 +259,25 @@ def optimize_system(sys, forcefield="MMFF94", method="SteepestDescent",
     Args:
       sys (BigDFT.Systems.System): the fragment to optimize.
       forcefield (str): the type of forcefield to use.
+      method (str): optimization method.
+      steps (int): maximum steps to take.
+      econv (float): convergence criteria
       verbose (bool): if True, the openbabel output will be printed.
 
     Returns:
-      (BigDFT.Fragments.Fragment): a new fragment with the optimized positions.
+      (BigDFT.Systems.System): a new fragment with the optimized positions.
     """
     from openbabel.openbabel import OBForceField, OBFF_LOGLVL_LOW
+    from openbabel.openbabel import OBMolAtomIter
     from copy import deepcopy
+
+    # Convert to babel
+    bsys = convert_system_to_babel(sys)
+    matching = compute_babel_matching(sys, bsys)
 
     # Setup the forcefield
     ff = OBForceField.FindForceField(forcefield)
-    mol = convert_system_to_babel(sys)
-    ff.Setup(mol)
+    ff.Setup(bsys)
     if verbose:
         ff.SetLogToStdOut()
         ff.SetLogLevel(OBFF_LOGLVL_LOW)
@@ -177,8 +291,19 @@ def optimize_system(sys, forcefield="MMFF94", method="SteepestDescent",
         raise ValueError("Invalid minimization method.")
 
     # Extract out the the positions.
-    ff.GetCoordinates(mol)
-    newsys = convert_babel_to_system(mol)
+    ff.GetCoordinates(bsys)
+    
+    # Copy those new positions
+    positions = []
+    for bat in OBMolAtomIter(bsys):
+        pos = [bat.GetX(), bat.GetY(), bat.GetZ()]
+        positions.append(pos)
+        
+    newsys = deepcopy(sys)
+    for fragid, frag in newsys.items():
+        for i, at in enumerate(frag):
+            idx = matching[fragid][i]
+            at.set_position(positions[idx], units="angstroem")
 
     return newsys
 
@@ -192,8 +317,8 @@ def molecular_dynamics(sys, steps, temperature, forcefield="MMFF94",
       sys (BigDFT.Systemtems.System): the system to run.
       steps (int): the number of MD steps to take.
       temperature (float): temperature in K.
-      timestep (float): time step in picoseconds.
       forcefield (str): the type of forcefield to use.
+      timestep (float): time step in picoseconds.
       constraints (list): for each atom, list whether it if frozen or not.
       verbose (bool): if True, the openbabel output will be printed.
 
@@ -201,19 +326,38 @@ def molecular_dynamics(sys, steps, temperature, forcefield="MMFF94",
       (BigDFT.Systems.System): a new system with the optimized positions.
     """
     from openbabel.openbabel import OBForceField, OBFF_LOGLVL_LOW
+    from openbabel.openbabel import OBMolAtomIter
+    from copy import deepcopy
+
+    # Convert to babel
+    bsys = convert_system_to_babel(sys)
+    matching = compute_babel_matching(sys, bsys)
 
     # Setup the calculation
     ff = OBForceField.FindForceField(forcefield)
-    mol = convert_system_to_babel(sys)
-    ff.Setup(mol)
+    bsys = convert_system_to_babel(sys)
+    ff.Setup(bsys)
     if verbose:
         ff.SetLogToStdOut()
         ff.SetLogLevel(OBFF_LOGLVL_LOW)
 
+    # Run
     ff.MolecularDynamicsTakeNSteps(steps, temperature, timestep)
 
-    ff.GetCoordinates(mol)
-    newsys = convert_babel_to_system(mol)
+    # Extract out the the positions.
+    ff.GetCoordinates(bsys)
+
+    # Copy those new positions
+    positions = []
+    for bat in OBMolAtomIter(bsys):
+        pos = [bat.GetX(), bat.GetY(), bat.GetZ()]
+        positions.append(pos)
+        
+    newsys = deepcopy(sys)
+    for fragid, frag in newsys.items():
+        for i, at in enumerate(frag):
+            idx = matching[fragid][i]
+            at.set_position(positions[idx], units="angstroem")
 
     return newsys
 
@@ -231,43 +375,34 @@ def compute_system_forces(sys, forcefield="MMFF94", verbose=False):
       (float): the energy of the system.
     """
     from openbabel.openbabel import OBForceField, OBFF_LOGLVL_LOW
-    from BigDFT.Atoms import Atom, number_to_symbol, AU_to_A
+    from BigDFT.Atoms import AU_to_A
+    from openbabel.openbabel import OBMolAtomIter
 
-    # Handle verbository.
+    # Convert to babel
+    bsys = convert_system_to_babel(sys)
+    matching = compute_babel_matching(sys, bsys)
+    
+    # Setup the forcefield
+    ff = OBForceField.FindForceField(forcefield)
+    ff.Setup(bsys)
     if verbose:
         ff.SetLogToStdOut()
         ff.SetLogLevel(OBFF_LOGLVL_LOW)
 
-    # Setup the forcefield
-    ff = OBForceField.FindForceField(forcefield)
-    mol = convert_system_to_babel(sys)
-    ff.Setup(mol)
-
     # Compute the forces.
     energy_out = ff.Energy() * _energy_conversion[ff.GetUnit()]
     gradients = []
-    for idx in range(1, mol.NumAtoms()+1):
-        at = mol.GetAtom(idx)
-        grad = ff.GetGradient(at)
+    for bat in OBMolAtomIter(bsys):
+        grad = ff.GetGradient(bat)
         convgrad = [grad.GetX(), grad.GetY(), grad.GetZ()]
         convgrad = [x * _energy_conversion[ff.GetUnit()]/AU_to_A
                     for x in convgrad]
         gradients.append(convgrad)
 
-    # Create the atom list for the compute matching procedure.
-    atom_list = []
-    for idx in range(1, mol.NumAtoms()+1):
-        obat = mol.GetAtom(idx)
-        atnum = obat.GetAtomicNum()
-        pos = [obat.GetX(), obat.GetY(), obat.GetZ()]
-        atom_list.append(Atom({number_to_symbol(atnum): pos,
-                               "units": "angstroem"}))
-    lookup = sys.compute_matching(atom_list)
-
     # Assign
     for fragid, frag in sys.items():
         for i, at in enumerate(frag):
-            idx = lookup[fragid][i]
+            idx = matching[fragid][i]
             at.set_force(gradients[idx])
 
     return energy_out
@@ -305,7 +440,8 @@ def add_hydrogens(sys):
     Returns:
         Systems.System: the system with hydrogen included.
             Hydrogens should preserve the residue identification in the case
-            of a pdb.
+            of a pdb. This should be controlled to avoid mistakes in the
+            choice of tautomers.
 
     """
     from os import remove, system
@@ -320,6 +456,49 @@ def add_hydrogens(sys):
     remove(oname1)
     remove(oname2)
     return sysh
+
+
+def atomic_partial_charges(system=None, pdbfile=None, forcefield='mmff94'):
+    """Generate a system which stores the atomic partial charges in the atoms.
+
+    Args:
+        sys (Systems.System): the system to analyze.
+        pdbfile (str): path of the file to analyze.
+        forcefield (str): force field to define the partial charges with.
+
+    Returns:
+        Systems.System: system with the partial charges provided.
+    """
+    from os import system as ss, remove
+    from futile.Utils import unique_filename
+    from BigDFT.IO import write_pdb, read_mol2, read_pdb
+    oname = unique_filename(prefix='sys_') + '.mol2'
+    if pdbfile is not None:
+        fn = pdbfile
+        oname1 = None
+    elif system is not None:
+        oname1 = unique_filename(prefix='sys_') + '.pdb'
+        with open(oname1, "w") as ofile:
+            write_pdb(system=system, ofile=ofile)
+        fn = oname1
+    ss("obabel -ipdb  " + fn +
+       " --partialcharge " + forcefield + " -omol2 > " + oname)
+    with open(fn) as ifile:
+        sys = read_pdb(ifile, include_chain=True)
+    with open(oname) as ifile:
+        molsys = read_mol2(ifile)
+    remove(oname)
+    if oname1 is not None:
+        remove(oname1)
+    # the newly read mol2 system has the atom charges stored in q0.
+    q0atoms = [at for at in molsys.get_atoms()]
+    lookup = sys.compute_matching(q0atoms)
+    for frag in sys:
+        for iat, at in enumerate(sys[frag]):
+            idx = lookup[frag][iat]
+            charge = [q0atoms[idx].q0]
+            at.store['q0'] = charge
+    return sys
 
 
 def _example():
@@ -345,7 +524,7 @@ def _example():
     compute_system_forces(sys, forcefield="UFF")
     for frag in sys.values():
         for at in frag:
-            print(at["force"])
+            print(at.get_force())
 
     # Optimize the geometry.
     sys2 = optimize_system(sys, forcefield="UFF")

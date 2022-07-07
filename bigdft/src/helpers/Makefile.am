@@ -45,7 +45,7 @@ CLEANFILES = *.@MODULE_EXT@
 AM_FCFLAGS = -I. -I$(srcdir) -I$(top_builddir)/includes @LIBABINIT_INCLUDE@ @LIB_XC_CFLAGS@ @LIB_FUTILE_CFLAGS@
 
 $(modules): $(libhelpers_a_OBJECTS)
-xc.o: bigdft_mpi.o bigdft_arrays.o bigdft_profiling.o bigdft_errors.o
+xc.o: bigdft_mpi.o bigdft_arrays.o bigdft_profiling.o bigdft_errors.o precs.o
 communications_base.o: bigdft_arrays.o
 
 # Copy modules in a common include directory.

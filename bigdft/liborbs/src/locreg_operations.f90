@@ -9,7 +9,7 @@
 
 !> Module for the local region operations on orbitals
 module locreg_operations
-  use f_precisions, gp => f_double, wp => f_double
+  use liborbs_precisions
   use dynamic_memory
   use locregs
   use f_enums
@@ -94,11 +94,12 @@ module locreg_operations
   public :: global_to_local
   public :: initialize_work_arrays_sumrho,deallocate_work_arrays_sumrho,nullify_work_arrays_sumrho
   public :: initialize_work_arrays_locham,deallocate_work_arrays_locham
-  public :: memspace_work_arrays_sumrho,memspace_work_arrays_locham
+  public :: memspace_work_arrays_sumrho,memspace_work_arrays_locham,memspace_work_arrays_precond
   public :: allocate_work_arrays,init_local_work_arrays,deallocate_work_arrays
-  public :: deallocate_workarrays_quartic_convolutions,zero_local_work_arrays
+  public :: deallocate_workarrays_quartic_convolutions,zero_local_work_arrays,zero_work_arrays_locham
   public :: nullify_workarrays_projectors, allocate_workarrays_projectors, deallocate_workarrays_projectors
   public :: set_wfd_to_wfd
+  public :: workarrays_projectors_null
 
   ! to avoid creating array temporaries
   interface initialize_work_arrays_sumrho
@@ -486,7 +487,6 @@ module locreg_operations
       type(workarr_locham), intent(out) :: w
       !local variables
       character(len=*), parameter :: subname='initialize_work_arrays_locham'
-      integer :: ilr
       integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,n1i,n2i,n3i,nw,nww,nf
 
       ! Determine the maximum array sizes for all locregs 1,..,nlr
@@ -762,6 +762,16 @@ module locreg_operations
          nxf2=0
          nxf3=0
 
+      case default
+         nw1 = 0
+         nw2 = 0
+         nyc=0
+         nyf=0
+         nxc=0
+         nxf=0
+         nxf1=0
+         nxf2=0
+         nxf3=0
       end select
 
       memwork=nw1+nw2+nxc+nxf+nyc+nyf+nxf1+nxf2+nxf3
@@ -770,10 +780,9 @@ module locreg_operations
 
 
     !> Set to zero the work arrays for local hamiltonian
-    subroutine zero_work_arrays_locham(lr,nspinor,w)
+    subroutine zero_work_arrays_locham(lr,w)
       use at_domain, only: domain_geocode
       implicit none
-      integer, intent(in) :: nspinor
       type(locreg_descriptors), intent(in) :: lr
       type(workarr_locham), intent(inout) :: w
       !local variables
@@ -974,7 +983,6 @@ module locreg_operations
       !local variables
       character(len=*), parameter :: subname='initialize_work_arrays_sumrho'
       integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3!n(c) n1i,n2i,n3i
-      integer :: ilr
 
       call f_routine(id='initialize_work_arrays_sumrho')
 
@@ -1141,6 +1149,11 @@ module locreg_operations
          nw2=1
          nxc=(2*n1+31)*(2*n2+31)*(2*n3+2)
          nxf=1
+      case default
+         nw1 = 0
+         nw2 = 0
+         nxc = 0
+         nxf = 0
       end select
       memwork=nxc+nxf+nw1+nw2
 
@@ -1577,14 +1590,13 @@ module locreg_operations
     END SUBROUTINE init_local_work_arrays
 
 
-    subroutine zero_local_work_arrays(n1, n2, n3, nfl1, nfu1, nfl2, nfu2, nfl3, nfu3, with_confpot, work, subname)
+    subroutine zero_local_work_arrays(n1, n2, n3, with_confpot, work)
       implicit none
 
       ! Calling arguments
-      integer,intent(in)::n1, n2, n3, nfl1, nfu1, nfl2, nfu2, nfl3, nfu3
+      integer,intent(in)::n1, n2, n3
       logical,intent(in):: with_confpot
       type(workarrays_quartic_convolutions),intent(inout):: work
-      character(len=*),intent(in):: subname
 
       ! Local variables
       integer:: i
@@ -1674,11 +1686,10 @@ module locreg_operations
     !!!!!#######!> This routine only works if both locregs have free boundary conditions.
     !! @warning
     !! WARNING: Make sure psi is set to zero where Glr does not collide with Llr (or everywhere)
-    subroutine Lpsi_to_global2(iproc, ldim, gdim, norb, nspin, Glr, Llr, lpsi, psi)
+    subroutine Lpsi_to_global2(ldim, gdim, norb, nspin, Glr, Llr, lpsi, psi)
      implicit none
 
       ! Subroutine Scalar Arguments
-      integer,intent(in):: iproc
       integer :: Gdim          ! dimension of psi
       integer :: Ldim          ! dimension of lpsi
       integer :: norb          ! number of orbitals
@@ -2571,7 +2582,7 @@ module locreg_operations
 !!!else
             call apply_potential_lr_conf_nobounds(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
                  lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-                 ishift,lr%d%n2,lr%d%n3,&
+                 ishift,&
                  nspinor,npot,vpsir,pot,epot,&
                  confdata)
             !confdata=confdata)
@@ -2593,7 +2604,7 @@ module locreg_operations
             !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
             call apply_potential_lr_nobounds(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
                  lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-                 ishift,lr%d%n2,lr%d%n3,&
+                 ishift,&
                  nspinor,npot,vpsir,pot,epot)
          end if
       end if

@@ -1471,6 +1471,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    use gaussians, only: gaussian_basis, deallocate_gwf, gaussian_overlap
    use communications_base, only: comms_cubic
    use communications, only: transpose_v
+   use locreg_operations, only: workarrays_quartic_convolutions,workarr_precond
    use orbitalbasis
    use box
    use bounds
@@ -1501,6 +1502,8 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    real(wp), dimension(:), pointer :: gbd_occ,psiw,psi_ptr
    type(orbital_basis) :: ob
    type(ket) :: it
+   type(workarrays_quartic_convolutions) :: lin_prec_conv_work
+   type(workarr_precond) :: lin_prec_work
    logical :: ok,binary,chosen,notenough
    character(len=500) :: filename
    !type(cell) :: mesh
@@ -1717,7 +1720,8 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
                psi_ptr=>ob_subket_ptr(it,inds,ncplx=ncplx)
                call randomize(ncplx,it%iorb,it%ob%orbs%norb*it%ob%orbs%nkpts,it%lr,psi_ptr)
                call precondition_ket(10,it%confdata,ncplx,Lzd%hgrids,it%kpoint,it%lr,&
-                    it%ob%orbs%eval(it%iorb),eval_zero,psi_ptr,gnrm_fake)
+                    it%ob%orbs%eval(it%iorb),eval_zero,psi_ptr,gnrm_fake, &
+                    lin_prec_conv_work, lin_prec_work)
                call wnrm_wrap(ncplx,it%lr%wfd%nvctr_c,it%lr%wfd%nvctr_f,psi_ptr,scpr)
                totnorm=totnorm+scpr
             end do

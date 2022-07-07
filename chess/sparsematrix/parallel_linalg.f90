@@ -20,7 +20,6 @@
 
 module parallel_linalg
   use sparsematrix_base
-  use sparsematrix_init, only: distribute_on_tasks
   use dictionaries
   use yaml_output
   use wrapper_mpi
@@ -46,6 +45,7 @@ module parallel_linalg
     !! This works only if the matrices have the same sizes for all processes!!
     subroutine dgemm_parallel(iproc, nproc, blocksize, comm, transa, transb, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc, quiet)
       use dynamic_memory
+      use wrapper_mpi
       implicit none
     
       ! Calling arguments

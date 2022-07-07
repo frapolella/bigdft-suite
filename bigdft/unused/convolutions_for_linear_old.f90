@@ -1,3 +1,184 @@
+!> Calculates the effective filter for the operator (x-x0)^4
+pure subroutine getFilterQuartic(parabPrefac,hgrid, x0, eff, filterCode)
+
+  use filterModule
+  implicit none
+
+  ! Calling arguments
+  ! Calling arguments
+  real(kind=8),intent(in) :: parabPrefac
+  real(kind=8),intent(in) :: hgrid                  !< Grid spacing
+  real(kind=8),intent(in) :: x0                     !< The center of the quartic potential (x-x0)^4
+  real(kind=8),dimension(lb:ub),intent(out) :: eff  !< The effective filter
+  character(len=*), intent(in) :: filterCode
+
+  ! Local variables
+  integer :: i
+  real(kind=8) :: fac, fac2,  hgrid2, hgrid3, x02, x03
+  real(kind=8) :: scale
+  scale=1.d0
+  !scale=1.d-1
+  !scale=0.d-1
+  !scale=5.d-2
+  !fac=dble(max(100-int(dble(it)/2.d0),1))*parabPrefac
+  !fac2=dble(max(100-int(dble(it)/2.d0),1))*parabPrefac*hgrid
+  fac=parabPrefac*scale
+  fac2=parabPrefac*hgrid*scale
+  hgrid2=hgrid**2
+  hgrid3=hgrid**3
+  x02=x0**2
+  x03=x0**3
+  ! Determine which filter we have to calculate
+
+  select case(filtercode)
+  case('a')
+     !if(filterCode=='a') then
+     do i=lb,ub
+        !eff(i)=prefac1*a(i) + fac2*(hgrid*a2(i)+2*x0*a1(i))
+        eff(i) = fac2*( hgrid3*a4(i) + 4*hgrid2*x0*a3(i) + 6*hgrid*x02*a2(i) + 4*x03*a1(i))
+     end do
+     !eff(0)=eff(0)+fac*x0**2
+     eff(0)=eff(0)+fac*x0**4
+  case('b')
+  !elseif(filterCode=='b') then
+     do i=lb,ub
+        !eff(i)=prefac1*b(i) + fac2*(hgrid*b2(i)+2*x0*b1(i))
+        eff(i) = fac2*( hgrid3*b4(i) + 4*hgrid2*x0*b3(i) + 6*hgrid*x02*b2(i) + 4*x03*b1(i))
+     end do
+  case('c')
+  !elseif(filterCode=='c') then
+     do i=lb,ub
+        !eff(i)=prefac1*c(i) + fac2*(hgrid*c2(i)+2*x0*c1(i))
+        eff(i) = fac2*( hgrid3*c4(i) + 4*hgrid2*x0*c3(i) + 6*hgrid*x02*c2(i) + 4*x03*c1(i))
+     end do
+  case('e')
+  !elseif(filterCode=='e') then
+     do i=lb,ub
+        !eff(i)=prefac1*e(i) + fac2*(hgrid*e2(i)+2*x0*e1(i))
+        eff(i) = fac2*( hgrid3*e4(i) + 4*hgrid2*x0*e3(i) + 6*hgrid*x02*e2(i) + 4*x03*e1(i))
+     end do
+     !eff(0)=eff(0)+fac*x0**2
+     eff(0)=eff(0)+fac*x0**4
+  !else
+  !   write(*,*) "ERROR: allowed values for 'filterCode' are 'a', 'b', 'c', 'e', whereas we found ", trim(filterCode)
+  !   stop
+  !end if
+  end select
+
+end subroutine getFilterQuartic
+
+
+!> Calculates the effective filter for the operator (x-x0)^2
+subroutine getFilterQuadratic(parabPrefac,hgrid, x0, eff, filterCode)
+use filterModule
+implicit none
+
+! Calling arguments
+real(kind=8),intent(in) :: parabPrefac
+real(kind=8),intent(in) :: hgrid                  !< Grid spacing
+real(kind=8),intent(in) :: x0                     !< The center of the parabolic potential (x-x0)^2
+real(kind=8),dimension(lb:ub),intent(out) :: eff  !< The effective filter
+character(len=*), intent(in) :: filterCode
+
+
+! Local variables
+integer :: i
+real(kind=8) :: fac, fac2, hgrid2, hgrid3, x02, x03
+real(kind=8) :: scale
+scale=1.d0
+!scale=1.d-1
+!scale=0.d-1
+!scale=5.d-2
+!fac=dble(max(100-int(dble(it)/2.d0),1))*parabPrefac
+!fac2=dble(max(100-int(dble(it)/2.d0),1))*parabPrefac*hgrid
+fac=parabPrefac*scale
+fac2=parabPrefac*hgrid*scale
+hgrid2=hgrid**2
+hgrid3=hgrid**3
+x02=x0**2
+x03=x0**3
+! Determine which filter we have to calculate
+
+if(filterCode=='a') then
+    do i=lb,ub
+        eff(i) = fac2*( hgrid*a2(i) + 2.d0*x0*a1(i) )
+        !eff(i) = fac2*( hgrid3*a4(i) + 4*hgrid2*x0*a3(i) + 6*hgrid*x02*a2(i) + 4*x03*a1(i))
+    end do
+    eff(0)=eff(0)+fac*x0**2
+    !eff(0)=eff(0)+fac*x0**4
+elseif(filterCode=='b') then
+    do i=lb,ub
+        eff(i) = fac2*( hgrid*b2(i) + 2.d0*x0*b1(i) )
+        !eff(i) = fac2*( hgrid3*b4(i) + 4*hgrid2*x0*b3(i) + 6*hgrid*x02*b2(i) + 4*x03*b1(i))
+    end do
+elseif(filterCode=='c') then
+    do i=lb,ub
+        eff(i) = fac2*( hgrid*c2(i) + 2.d0*x0*c1(i) )
+        !eff(i) = fac2*( hgrid3*c4(i) + 4*hgrid2*x0*c3(i) + 6*hgrid*x02*c2(i) + 4*x03*c1(i))
+    end do
+elseif(filterCode=='e') then
+    do i=lb,ub
+        eff(i) = fac2*( hgrid*e2(i) + 2.d0*x0*e1(i) )
+        !eff(i) = fac2*( hgrid3*e4(i) + 4*hgrid2*x0*e3(i) + 6*hgrid*x02*e2(i) + 4*x03*e1(i))
+    end do
+    eff(0)=eff(0)+fac*x0**2
+    !eff(0)=eff(0)+fac*x0**4
+else
+    write(*,*) "ERROR: allowed values for 'filterCode' are 'a', 'b', 'c', 'e', whereas we found ", trim(filterCode)
+    stop
+end if
+
+end subroutine getFilterQuadratic
+
+!> Calculates the effective filter for the operator [kineticEnergy + (x-x0)^4].
+subroutine getEffectiveFilterQuartic(parabPrefac,hgrid, x0, eff, filterCode)
+use filterModule
+implicit none
+
+! Calling arguments
+real(kind=8),intent(in) :: parabPrefac
+real(kind=8),intent(in) :: hgrid                  !< Grid spacing
+real(kind=8),intent(in) :: x0                     !< The center of the parabolic potential (x-x0)^2
+real(kind=8),dimension(lb:ub),intent(out) :: eff  !< The effective filter
+character(len=*), intent(in) :: filterCode
+
+! Local variables
+integer :: i
+real(kind=8) :: fac, fac2, prefac1, hgrid2, hgrid3, x02, x03
+prefac1=-.5d0/hgrid**2
+fac=parabPrefac
+fac2=parabPrefac*hgrid
+hgrid2=hgrid**2
+hgrid3=hgrid**3
+x02=x0**2
+x03=x0**3
+! Determine which filter we have to calculate
+
+if(filterCode=='a')then
+    do i=lb,ub
+        eff(i)=prefac1*a(i) + fac2*( hgrid3*a4(i) + 4*hgrid2*x0*a3(i) + 6*hgrid*x02*a2(i) + 4*x03*a1(i))
+    end do
+    eff(0)=eff(0)+fac*x0**4
+elseif(filterCode=='b') then
+    do i=lb,ub
+        eff(i)=prefac1*b(i) + fac2*( hgrid3*b4(i) + 4*hgrid2*x0*b3(i) + 6*hgrid*x02*b2(i) + 4*x03*b1(i))
+    end do
+elseif(filterCode=='c') then
+    do i=lb,ub
+        eff(i)=prefac1*c(i) + fac2*( hgrid3*c4(i) + 4*hgrid2*x0*c3(i) + 6*hgrid*x02*c2(i) + 4*x03*c1(i))
+    end do
+elseif(filterCode=='e') then
+    do i=lb,ub
+        eff(i)=prefac1*e(i) + fac2*( hgrid3*e4(i) + 4*hgrid2*x0*e3(i) + 6*hgrid*x02*e2(i) + 4*x03*e1(i))
+    end do
+    eff(0)=eff(0)+fac*x0**4
+else
+    write(*,*) "ERROR: allowed values for 'filterCode' are 'a', 'b', 'c', 'e', whereas we found ", trim(filterCode)
+    stop
+end if
+
+end subroutine getEffectiveFilterQuartic
+
 subroutine getEffectiveFilterQuartic(parabPrefac,hgrid, x0, eff, filterCode)
 !
 ! Purpose:

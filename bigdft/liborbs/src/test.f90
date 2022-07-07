@@ -7,4 +7,6 @@ program test
   lr = locreg_null()
 
   call deallocate_locreg_descriptors(lr)
+
+  call precong_per
 end program test
