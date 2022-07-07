@@ -774,6 +774,24 @@ def set_psp_nlcc(inp):
     set_psp_directory(inp, path)
 
 
+def set_psp_krach(inp, functional="PBE"):
+    """
+    Employed the built in Krach pseudopotentials.
+
+    Warning: For certain elements, there are multiple Krach pseudopotentials
+    available with different numbers of electrons. We have choosen the smallest
+    number of electrons as the default behavior. Importantly, the number of
+    electrons when using the LDA or PBE versions may be different.
+
+    Args:
+        functional (str): Either "PBE" or "LDA".
+    """
+    from os.path import join, abspath, dirname
+    path = abspath(join(dirname(__file__), "Database", "psppar", "Krach",
+                   functional.upper()))
+    set_psp_directory(inp, path)
+
+
 def load(inp, profile='', profiles=[]):
     """Load a profile or list of profiles.
 
