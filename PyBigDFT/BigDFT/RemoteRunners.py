@@ -852,7 +852,7 @@ def computer_runner(func,
     Args:
         func (func):
             function to be transformed
-        submission_script (PyBigDFT.BigDFT.RemoteRunnerUtils.CallableAttrDict):
+        submission_script (BigDFT.RemoteRunnerUtils.CallableAttrDict):
             specification dictionary of the computer. Should contain the
             attribute ``submitter``.
         url (BigDFT.URL.URL):
@@ -878,6 +878,47 @@ def computer_runner(func,
         from BigDFT.URL import URL
         url = URL()
 
-    from BigDFT.RemoteRunners import RemoteRunner as R
-    return R(func, submitter=submission_script.submitter, url=url,
-             script=submission_script(), **kwargs)
+    return RemoteRunner(func, submitter=submission_script.submitter, url=url,
+                        script=submission_script(), **kwargs)
+
+
+def computer_script(commands, url, **kwargs):
+    """Design a script to be executed remotely.
+
+    This function provides a `RemoteScript` instance which can be used
+    to run remotely a particular script on the machine.
+
+    Args:
+        commands (BigDFT.RemoteRunnerUtils.CallableAttrDict):
+            specification dictionary of the script.
+            Must contain the 'prefix' attribute.
+        **kwargs: arguments of the `RemoteRunner`
+            function. Default choices are made for the positional arguments
+            unless otherwise specified.
+
+    Returns:
+        BigDFT.RemoteRunnerUtils.RemoteScript: the instance of the
+           Remote Script.
+    """
+    from futile.Utils import kw_pop
+    new_kw, submitter = kw_pop('submitter', 'bash', **kwargs)
+    new_kw, name = kw_pop('name', 'computer_script', **new_kw)
+    # new_kw, result_file = kw_pop('result_file', name, **new_kw)
+    # new_kw, output_files = kw_pop('output_files ', [], **new_kw)
+
+    return RemoteRunner(function=_function_for_script,
+                        arguments={'prefix': commands.prefix},
+                        submitter=submitter, name=name, url=url,
+                        script=commands(**new_kw), **new_kw)
+
+
+def _function_for_script(prefix):
+    from os.path import isfile, join
+    from os import system
+    installdir = join(prefix, '..')
+    stderr = join(installdir, 'stderr')
+    stdout = join(installdir, 'stdout')
+    # better to employ system call as the prefix may be defined with envvars
+    system('mv -f '+stderr+' stderr')
+    system('mv -f '+stdout+' stdout')
+    return isfile('stdout')

@@ -339,7 +339,7 @@ class RemoteFunction:
         self._logger.debug(' '.join(logstr))
         from os.path import join, getmtime
         if verbose is None:
-            verbose = self.verbose
+            verbose = getattr(self, 'verbose', True)
         if verbose:
             print('Checking for finished run... ', end='')
         remotefile = self.resultfile
@@ -495,7 +495,7 @@ class RemoteFunction:
             The object returned by the original function
         """
         self._logger.info(f'fetching results, remotely: {remotely}')
-        if self.protocol == 'aiida':
+        if hasattr(self, 'protocol') and self.protocol == 'aiida':
             # is_finished does not work for an aiida run
             print('retrieving stored aiida run')
             return self._read_results('')
