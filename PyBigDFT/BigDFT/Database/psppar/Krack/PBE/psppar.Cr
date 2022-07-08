@@ -1,13 +1,45 @@
-Goedecker pseudopotential for Cr
-   24  14  070301 zatom,zion,pspdat
-10 11  2 2 2001 0  pspcod,pspxc,lmax,lloc,mmax,r2well
-     0.37000000    2     5.69965764    -0.69548599                                  rloc nloc c1 c2
-    3                                                                               nnonloc
-     0.31393442    2     2.86995474     4.97445648                                  rs ns hs11 hs12
-                                       -6.42199570                                             hs22
-     0.24086624    2    -4.47620867     7.33141440                                  rp np hp11 hp12
-                                       -8.67464650                                             hp22
-                         0.19042071    -0.04824721                                        kp11 kp12
-                                        0.05708687                                             kp22
-     0.22028633    1   -11.19711641                                                 rd nd hd11
-                         0.00894423                                                       kd11
+Atomic number: 24
+Local Pseudo Potential (HGH convention):
+  Coefficients (c1 .. c4):
+  - 5.69965764
+  - -0.69548599
+  - 0.0
+  - 0.0
+  Rloc: 0.37
+No. of Electrons: 14
+NonLocal PSP Parameters:
+- Channel (l): 0
+  Rloc: 0.31393442
+  h_ij terms:
+  - 2.86995474
+  - -6.4219957
+  - 0.0
+  - 4.97445648
+  - 0.0
+  - 0.0
+- Channel (l): 1
+  Rloc: 0.24086624
+  h_ij terms:
+  - -4.47620867
+  - -8.6746465
+  - 0.0
+  - 7.3314144
+  - 0.0
+  - 0.0
+- Channel (l): 2
+  Rloc: 0.22028633
+  h_ij terms:
+  - -11.19711641
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+PAW patch: false
+Pseudopotential XC: 11
+Pseudopotential type: HGH-K
+Radii of active regions (AU):
+  Coarse: 2.057395416672339
+  Coarse PSP: 0.5886270375
+  Fine: 0.22028633
+Source: Goedecker pseudopotential

@@ -1,11 +1,36 @@
-Goedecker pseudopotential for Si
-   14   4  070301 zatom,zion,pspdat
-10 11  1 0 2001 0  pspcod,pspxc,lmax,lloc,mmax,r2well
-     0.44000000    1    -6.26928833                                                 rloc nloc c1
-    2                                                                               nnonloc
-     0.43563383    2     8.95174150    -2.70627082                                  rs ns hs11 hs12
-                                        3.49378060                                             hs22
-     0.49794218    2     2.43127673     0.00000000                                  rp np hp11 hp12
-                                        0.00000000                                             hp22
-                         0.01877687    -0.01639758                                        kp11 kp12
-                                        0.01940188                                             kp22
+Atomic number: 14
+Local Pseudo Potential (HGH convention):
+  Coefficients (c1 .. c4):
+  - -6.26928833
+  - 0.0
+  - 0.0
+  - 0.0
+  Rloc: 0.44
+No. of Electrons: 4
+NonLocal PSP Parameters:
+- Channel (l): 0
+  Rloc: 0.43563383
+  h_ij terms:
+  - 8.9517415
+  - 3.4937806
+  - 0.0
+  - -2.70627082
+  - 0.0
+  - 0.0
+- Channel (l): 1
+  Rloc: 0.49794218
+  h_ij terms:
+  - 2.43127673
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+PAW patch: false
+Pseudopotential XC: 11
+Pseudopotential type: HGH-K
+Radii of active regions (AU):
+  Coarse: 1.806025343502968
+  Coarse PSP: 0.9336415875
+  Fine: 0.43563383
+Source: Goedecker pseudopotential

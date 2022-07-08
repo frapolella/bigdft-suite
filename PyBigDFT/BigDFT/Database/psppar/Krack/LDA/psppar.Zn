@@ -1,14 +1,45 @@
-Goedecker pseudopotential for Zn
-   30   2  070301 zatom,zion,pspdat
-10  1  2 0 2001 0  pspcod,pspxc,lmax,lloc,mmax,r2well
-     0.57000000    0                                                                rloc nloc
-    3                                                                               nnonloc
-     0.64071219    3     2.08855724     0.08453570    -0.22965773                   rs ns hs11 hs12 hs13
-                                       -0.21827024     0.59297371                              hs22 hs23
-                                                      -0.94131659                                   hs33
-     0.96760483    2     0.16354600     0.09596150                                  rp np hp11 hp12
-                                       -0.22708635                                             hp22
-                         0.01213948     0.00206035                                        kp11 kp12
-                                       -0.00487568                                             kp22
-     1.33035200    1     0.01048578                                                 rd nd hd11
-                         0.00022546                                                       kd11
+Atomic number: 30
+Local Pseudo Potential (HGH convention):
+  Coefficients (c1 .. c4):
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  Rloc: 0.57
+No. of Electrons: 2
+NonLocal PSP Parameters:
+- Channel (l): 0
+  Rloc: 0.64071219
+  h_ij terms:
+  - 2.08855724
+  - -0.21827024
+  - -0.94131659
+  - 0.0845357
+  - -0.22965773
+  - 0.59297371
+- Channel (l): 1
+  Rloc: 0.96760483
+  h_ij terms:
+  - 0.163546
+  - -0.22708635
+  - 0.0
+  - 0.0959615
+  - 0.0
+  - 0.0
+- Channel (l): 2
+  Rloc: 1.330352
+  h_ij terms:
+  - 0.01048578
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+PAW patch: false
+Pseudopotential XC: 1
+Pseudopotential type: HGH-K
+Radii of active regions (AU):
+  Coarse: 1.498305998966651
+  Coarse PSP: 0.936441249354157
+  Fine: 0.57
+Source: Goedecker pseudopotential

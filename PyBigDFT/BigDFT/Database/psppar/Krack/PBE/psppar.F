@@ -1,8 +1,36 @@
-Goedecker pseudopotential for F
-    9   7  070301 zatom,zion,pspdat
-10 11  1 2 2001 0  pspcod,pspxc,lmax,lloc,mmax,r2well
-     0.21492959    2   -21.57302836     3.19977615                                  rloc nloc c1 c2
-    2                                                                               nnonloc
-     0.19468402    1    23.74354045                                                 rs ns hs11
-     0.18615608    1     0.00000000                                                 rp np hp11
-                         0.01261401                                                       kp11
+Atomic number: 9
+Local Pseudo Potential (HGH convention):
+  Coefficients (c1 .. c4):
+  - -21.57302836
+  - 3.19977615
+  - 0.0
+  - 0.0
+  Rloc: 0.21492959
+No. of Electrons: 7
+NonLocal PSP Parameters:
+- Channel (l): 0
+  Rloc: 0.19468402
+  h_ij terms:
+  - 23.74354045
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+- Channel (l): 1
+  Rloc: 0.18615608
+  h_ij terms:
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+PAW patch: false
+Pseudopotential XC: 11
+Pseudopotential type: HGH-K
+Radii of active regions (AU):
+  Coarse: 1.096842065176468
+  Coarse PSP: 0.3650325375
+  Fine: 0.18615608
+Source: Goedecker pseudopotential

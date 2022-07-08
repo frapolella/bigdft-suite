@@ -1,13 +1,45 @@
-Goedecker pseudopotential for Fe
-   26  16  070301 zatom,zion,pspdat
-10 11  2 2 2001 0  pspcod,pspxc,lmax,lloc,mmax,r2well
-     0.36000000    2     6.75678916    -0.22883251                                  rloc nloc c1 c2
-    3                                                                               nnonloc
-     0.27826303    2     0.62950570     7.91313242                                  rs ns hs11 hs12
-                                      -10.21581002                                             hs22
-     0.25138338    2    -7.93213293     7.69707888                                  rp np hp11 hp12
-                                       -9.10730654                                             hp22
-                         0.09786820     0.08070002                                        kp11 kp12
-                                       -0.09548555                                             kp22
-     0.22285578    1   -12.38579937                                                 rd nd hd11
-                         0.01036288                                                       kd11
+Atomic number: 26
+Local Pseudo Potential (HGH convention):
+  Coefficients (c1 .. c4):
+  - 6.75678916
+  - -0.22883251
+  - 0.0
+  - 0.0
+  Rloc: 0.36
+No. of Electrons: 16
+NonLocal PSP Parameters:
+- Channel (l): 0
+  Rloc: 0.27826303
+  h_ij terms:
+  - 0.6295057
+  - -10.21581002
+  - 0.0
+  - 7.91313242
+  - 0.0
+  - 0.0
+- Channel (l): 1
+  Rloc: 0.25138338
+  h_ij terms:
+  - -7.93213293
+  - -9.10730654
+  - 0.0
+  - 7.69707888
+  - 0.0
+  - 0.0
+- Channel (l): 2
+  Rloc: 0.22285578
+  h_ij terms:
+  - -12.38579937
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+PAW patch: false
+Pseudopotential XC: 11
+Pseudopotential type: HGH-K
+Radii of active regions (AU):
+  Coarse: 1.589192606340045
+  Coarse PSP: 0.5217431812500001
+  Fine: 0.22285578
+Source: Goedecker pseudopotential

@@ -1,5 +1,17 @@
-Goedecker pseudopotential for H
-    1   1  070301 zatom,zion,pspdat
-10  1 -1 2 2001 0  pspcod,pspxc,lmax,lloc,mmax,r2well
-     0.20000000    2    -4.18023680     0.72507482                                  rloc nloc c1 c2
-    0                                                                               nnonloc
+Atomic number: 1
+Local Pseudo Potential (HGH convention):
+  Coefficients (c1 .. c4):
+  - -4.1802368
+  - 0.72507482
+  - 0.0
+  - 0.0
+  Rloc: 0.2
+No. of Electrons: 1
+PAW patch: false
+Pseudopotential XC: 1
+Pseudopotential type: HGH-K
+Radii of active regions (AU):
+  Coarse: 1.463418464633951
+  Coarse PSP: 0.0
+  Fine: 0.2
+Source: Goedecker pseudopotential

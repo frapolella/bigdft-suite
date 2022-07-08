@@ -1,11 +1,36 @@
-Goedecker pseudopotential for S
-   16   6  070301 zatom,zion,pspdat
-10  1  1 0 2001 0  pspcod,pspxc,lmax,lloc,mmax,r2well
-     0.42000000    1    -6.55449184                                                 rloc nloc c1
-    2                                                                               nnonloc
-     0.36175665    2     7.90530250    -1.73188130                                  rs ns hs11 hs12
-                                        4.47169830                                             hs22
-     0.40528502    2     3.86657900     0.00000000                                  rp np hp11 hp12
-                                        0.00000000                                             hp22
-                         0.00537161    -0.00932309                                        kp11 kp12
-                                        0.02206245                                             kp22
+Atomic number: 16
+Local Pseudo Potential (HGH convention):
+  Coefficients (c1 .. c4):
+  - -6.55449184
+  - 0.0
+  - 0.0
+  - 0.0
+  Rloc: 0.42
+No. of Electrons: 6
+NonLocal PSP Parameters:
+- Channel (l): 0
+  Rloc: 0.36175665
+  h_ij terms:
+  - 7.9053025
+  - 4.4716983
+  - 0.0
+  - -1.7318813
+  - 0.0
+  - 0.0
+- Channel (l): 1
+  Rloc: 0.40528502
+  h_ij terms:
+  - 3.866579
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+PAW patch: false
+Pseudopotential XC: 1
+Pseudopotential type: HGH-K
+Radii of active regions (AU):
+  Coarse: 1.382302380445572
+  Coarse PSP: 0.7599094125
+  Fine: 0.36175665
+Source: Goedecker pseudopotential

@@ -1,14 +1,45 @@
-Goedecker pseudopotential for K
-   19   1  070301 zatom,zion,pspdat
-10  1  2 0 2001 0  pspcod,pspxc,lmax,lloc,mmax,r2well
-     0.95000000    0                                                                rloc nloc
-    3                                                                               nnonloc
-     0.95536395    3     0.91461200    -0.11136800    -0.07324712                   rs ns hs11 hs12 hs13
-                                        0.28755094     0.18912326                              hs22 hs23
-                                                      -0.30022386                                   hs33
-     1.08641063    2     0.31546177    -0.02881726                                  rp np hp11 hp12
-                                        0.06819410                                             hp22
-                        -0.00434261    -0.00433626                                        kp11 kp12
-                                        0.01026146                                             kp22
-     0.72060608    1    -1.52951361                                                 rd nd hd11
-                         0.00035395                                                       kd11
+Atomic number: 19
+Local Pseudo Potential (HGH convention):
+  Coefficients (c1 .. c4):
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  Rloc: 0.95
+No. of Electrons: 1
+NonLocal PSP Parameters:
+- Channel (l): 0
+  Rloc: 0.95536395
+  h_ij terms:
+  - 0.914612
+  - 0.28755094
+  - -0.30022386
+  - -0.111368
+  - -0.07324712
+  - 0.18912326
+- Channel (l): 1
+  Rloc: 1.08641063
+  h_ij terms:
+  - 0.31546177
+  - 0.0681941
+  - 0.0
+  - -0.02881726
+  - 0.0
+  - 0.0
+- Channel (l): 2
+  Rloc: 0.72060608
+  h_ij terms:
+  - -1.52951361
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+PAW patch: false
+Pseudopotential XC: 1
+Pseudopotential type: HGH-K
+Radii of active regions (AU):
+  Coarse: 2.372694601339731
+  Coarse PSP: 1.482934125837332
+  Fine: 0.72060608
+Source: Goedecker pseudopotential

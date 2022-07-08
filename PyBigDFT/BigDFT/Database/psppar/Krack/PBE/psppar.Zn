@@ -1,14 +1,45 @@
-Goedecker pseudopotential for Zn
-   30  12  070301 zatom,zion,pspdat
-10 11  2 0 2001 0  pspcod,pspxc,lmax,lloc,mmax,r2well
-     0.51000000    0                                                                rloc nloc
-    3                                                                               nnonloc
-     0.40031644    3    11.53004133    -8.79189815     3.14508644                   rs ns hs11 hs12 hs13
-                                       16.46577518    -8.12057827                              hs22 hs23
-                                                       6.44550918                                   hs33
-     0.54318233    2     2.59719512    -0.59426275                                  rp np hp11 hp12
-                                        0.70314117                                             hp22
-                         0.10017431    -0.10693277                                        kp11 kp12
-                                        0.12652456                                             kp22
-     0.25095885    1   -14.46695795                                                 rd nd hd11
-                         0.01272732                                                       kd11
+Atomic number: 30
+Local Pseudo Potential (HGH convention):
+  Coefficients (c1 .. c4):
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  Rloc: 0.51
+No. of Electrons: 12
+NonLocal PSP Parameters:
+- Channel (l): 0
+  Rloc: 0.40031644
+  h_ij terms:
+  - 11.53004133
+  - 16.46577518
+  - 6.44550918
+  - -8.79189815
+  - 3.14508644
+  - -8.12057827
+- Channel (l): 1
+  Rloc: 0.54318233
+  h_ij terms:
+  - 2.59719512
+  - 0.70314117
+  - 0.0
+  - -0.59426275
+  - 0.0
+  - 0.0
+- Channel (l): 2
+  Rloc: 0.25095885
+  h_ij terms:
+  - -14.46695795
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+PAW patch: false
+Pseudopotential XC: 11
+Pseudopotential type: HGH-K
+Radii of active regions (AU):
+  Coarse: 1.498305998966651
+  Coarse PSP: 0.936441249354157
+  Fine: 0.25095885
+Source: Goedecker pseudopotential

@@ -1,15 +1,45 @@
-Goedecker pseudopotential for Ta
-   73   5  070301 zatom,zion,pspdat
-10  1  2 0 2001 0  pspcod,pspxc,lmax,lloc,mmax,r2well
-     0.74400000    1     3.62311645                                                 rloc nloc c1
-    3                                                                               nnonloc
-     0.58180113    2     2.00533833    -1.17236605                                  rs ns hs11 hs12
-                                        3.02703613                                             hs22
-     0.77064628    2     0.51856664    -0.50091380                                  rp np hp11 hp12
-                                        1.18537841                                             hp22
-                        -0.48563525    -0.29375358                                        kp11 kp12
-                                        0.69514785                                             kp22
-     0.53436996    2    -2.20220040     0.73493457                                  rd nd hd11 hd12
-                                       -1.66667495                                             hd22
-                         0.08671559     0.04173012                                        kd11 kd12
-                                       -0.09463501                                             kd22
+Atomic number: 73
+Local Pseudo Potential (HGH convention):
+  Coefficients (c1 .. c4):
+  - 3.62311645
+  - 0.0
+  - 0.0
+  - 0.0
+  Rloc: 0.744
+No. of Electrons: 5
+NonLocal PSP Parameters:
+- Channel (l): 0
+  Rloc: 0.58180113
+  h_ij terms:
+  - 2.00533833
+  - 3.02703613
+  - 0.0
+  - -1.17236605
+  - 0.0
+  - 0.0
+- Channel (l): 1
+  Rloc: 0.77064628
+  h_ij terms:
+  - 0.51856664
+  - 1.18537841
+  - 0.0
+  - -0.5009138
+  - 0.0
+  - 0.0
+- Channel (l): 2
+  Rloc: 0.53436996
+  h_ij terms:
+  - -2.2022004
+  - -1.66667495
+  - 0.0
+  - 0.73493457
+  - 0.0
+  - 0.0
+PAW patch: false
+Pseudopotential XC: 1
+Pseudopotential type: HGH-K
+Radii of active regions (AU):
+  Coarse: 1.691207504384379
+  Coarse PSP: 1.057004690240237
+  Fine: 0.53436996
+Source: Goedecker pseudopotential

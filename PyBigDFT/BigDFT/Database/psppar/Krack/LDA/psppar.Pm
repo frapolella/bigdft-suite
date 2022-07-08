@@ -1,17 +1,54 @@
-Goedecker pseudopotential for Pm
-   61  15  070301 zatom,zion,pspdat
-10  1  3 2 2001 0  pspcod,pspxc,lmax,lloc,mmax,r2well
-     0.52625000    2    18.25172292    -0.49210744                                  rloc nloc c1 c2
-    4                                                                               nnonloc
-     0.48987856    2     1.30897757     0.97124774                                  rs ns hs11 hs12
-                                       -2.50775088                                             hs22
-     0.47226016    3     0.16051238     0.66146221     0.00000000                   rp np hp11 hp12 hp13
-                                       -1.56530527     0.00000000                              hp22 hp23
-                                                       0.00000000                                   hp33
-                        -0.33995543    -0.57428953    -0.34066424                         kp11 kp12 kp13
-                                        1.35901707     0.80615873                              kp22 kp23
-                                                      -1.14588259                                   kp33
-     0.47370914    1    -0.42995241                                                 rd nd hd11
-                         0.06404352                                                       kd11
-     0.29152653    1   -19.30505668                                                 rf nf hf11
-                         0.01061852                                                       kf11
+Atomic number: 61
+Local Pseudo Potential (HGH convention):
+  Coefficients (c1 .. c4):
+  - 18.25172292
+  - -0.49210744
+  - 0.0
+  - 0.0
+  Rloc: 0.52625
+No. of Electrons: 15
+NonLocal PSP Parameters:
+- Channel (l): 0
+  Rloc: 0.48987856
+  h_ij terms:
+  - 1.30897757
+  - -2.50775088
+  - 0.0
+  - 0.97124774
+  - 0.0
+  - 0.0
+- Channel (l): 1
+  Rloc: 0.47226016
+  h_ij terms:
+  - 0.16051238
+  - -1.56530527
+  - 0.0
+  - 0.66146221
+  - 0.0
+  - 0.0
+- Channel (l): 2
+  Rloc: 0.47370914
+  h_ij terms:
+  - -0.42995241
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+- Channel (l): 3
+  Rloc: 0.29152653
+  h_ij terms:
+  - -19.30505668
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+PAW patch: false
+Pseudopotential XC: 1
+Pseudopotential type: HGH-K
+Radii of active regions (AU):
+  Coarse: 1.983775581084339
+  Coarse PSP: 0.9185223
+  Fine: 0.29152653
+Source: Goedecker pseudopotential

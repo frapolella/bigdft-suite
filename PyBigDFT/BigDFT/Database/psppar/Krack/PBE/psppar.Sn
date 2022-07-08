@@ -1,14 +1,45 @@
-Goedecker pseudopotential for Sn
-   50   4  070301 zatom,zion,pspdat
-10 11  2 0 2001 0  pspcod,pspxc,lmax,lloc,mmax,r2well
-     0.60500000    1     6.26678230                                                 rloc nloc c1
-    3                                                                               nnonloc
-     0.56643732    3     1.57118124     1.47004118    -1.17857669                   rs ns hs11 hs12 hs13
-                                       -3.81477013     3.04307193                              hs22 hs23
-                                                      -2.41536347                                   hs33
-     0.64184959    2     0.52689769     0.40325781                                  rp np hp11 hp12
-                                       -0.47714107                                             hp22
-                         0.22160101    -0.11203353                                        kp11 kp12
-                                        0.13255986                                             kp22
-     0.99087302    1     0.19876639                                                 rd nd hd11
-                         0.00451584                                                       kd11
+Atomic number: 50
+Local Pseudo Potential (HGH convention):
+  Coefficients (c1 .. c4):
+  - 6.2667823
+  - 0.0
+  - 0.0
+  - 0.0
+  Rloc: 0.605
+No. of Electrons: 4
+NonLocal PSP Parameters:
+- Channel (l): 0
+  Rloc: 0.56643732
+  h_ij terms:
+  - 1.57118124
+  - -3.81477013
+  - -2.41536347
+  - 1.47004118
+  - -1.17857669
+  - 3.04307193
+- Channel (l): 1
+  Rloc: 0.64184959
+  h_ij terms:
+  - 0.52689769
+  - -0.47714107
+  - 0.0
+  - 0.40325781
+  - 0.0
+  - 0.0
+- Channel (l): 2
+  Rloc: 0.99087302
+  h_ij terms:
+  - 0.19876639
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+PAW patch: false
+Pseudopotential XC: 11
+Pseudopotential type: HGH-K
+Radii of active regions (AU):
+  Coarse: 1.860485240619825
+  Coarse PSP: 1.162803275387391
+  Fine: 0.56643732
+Source: Goedecker pseudopotential

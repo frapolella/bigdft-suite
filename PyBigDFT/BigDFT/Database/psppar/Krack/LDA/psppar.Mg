@@ -1,9 +1,36 @@
-Goedecker pseudopotential for Mg
-   12   2  070301 zatom,zion,pspdat
-10  1  1 0 2001 0  pspcod,pspxc,lmax,lloc,mmax,r2well
-     0.65181169    1    -2.86429746                                                 rloc nloc c1
-    2                                                                               nnonloc
-     0.55647814    2     2.97095712    -0.51508390                                  rs ns hs11 hs12
-                                        1.32994091                                             hs22
-     0.67756881    1     1.04988101                                                 rp np hp11
-                         0.00515157                                                       kp11
+Atomic number: 12
+Local Pseudo Potential (HGH convention):
+  Coefficients (c1 .. c4):
+  - -2.86429746
+  - 0.0
+  - 0.0
+  - 0.0
+  Rloc: 0.65181169
+No. of Electrons: 2
+NonLocal PSP Parameters:
+- Channel (l): 0
+  Rloc: 0.55647814
+  h_ij terms:
+  - 2.97095712
+  - 1.32994091
+  - 0.0
+  - -0.5150839
+  - 0.0
+  - 0.0
+- Channel (l): 1
+  Rloc: 0.67756881
+  h_ij terms:
+  - 1.04988101
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+PAW patch: false
+Pseudopotential XC: 1
+Pseudopotential type: HGH-K
+Radii of active regions (AU):
+  Coarse: 1.688250099201262
+  Coarse PSP: 1.055156312000789
+  Fine: 0.55647814
+Source: Goedecker pseudopotential

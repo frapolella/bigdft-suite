@@ -1,14 +1,45 @@
-Goedecker pseudopotential for Cu
-   29  11  070301 zatom,zion,pspdat
-10 11  2 0 2001 0  pspcod,pspxc,lmax,lloc,mmax,r2well
-     0.53000000    0                                                                rloc nloc
-    3                                                                               nnonloc
-     0.43135505    3     9.69380507    -6.47016535     1.93595215                   rs ns hs11 hs12 hs13
-                                       11.50177396    -4.99860696                              hs22 hs23
-                                                       3.96752127                                   hs33
-     0.56139155    2     2.54547330    -0.78463573                                  rp np hp11 hp12
-                                        0.92839352                                             hp22
-                         0.09147262    -0.11244872                                        kp11 kp12
-                                        0.13305111                                             kp22
-     0.26455485    1   -12.82861406                                                 rd nd hd11
-                         0.01046090                                                       kd11
+Atomic number: 29
+Local Pseudo Potential (HGH convention):
+  Coefficients (c1 .. c4):
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  Rloc: 0.53
+No. of Electrons: 11
+NonLocal PSP Parameters:
+- Channel (l): 0
+  Rloc: 0.43135505
+  h_ij terms:
+  - 9.69380507
+  - 11.50177396
+  - 3.96752127
+  - -6.47016535
+  - 1.93595215
+  - -4.99860696
+- Channel (l): 1
+  Rloc: 0.56139155
+  h_ij terms:
+  - 2.5454733
+  - 0.92839352
+  - 0.0
+  - -0.78463573
+  - 0.0
+  - 0.0
+- Channel (l): 2
+  Rloc: 0.26455485
+  h_ij terms:
+  - -12.82861406
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+PAW patch: false
+Pseudopotential XC: 11
+Pseudopotential type: HGH-K
+Radii of active regions (AU):
+  Coarse: 1.704708360597232
+  Coarse PSP: 1.05260915625
+  Fine: 0.26455485
+Source: Goedecker pseudopotential

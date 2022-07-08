@@ -1,14 +1,45 @@
-Goedecker pseudopotential for Po
-   84   6  070301 zatom,zion,pspdat
-10 11  2 0 2001 0  pspcod,pspxc,lmax,lloc,mmax,r2well
-     0.59250000    1     8.13432566                                                 rloc nloc c1
-    3                                                                               nnonloc
-     0.80422357    3     0.32633408     0.10539986     0.52809414                   rs ns hs11 hs12 hs13
-                                        0.72287456    -1.36353322                              hs22 hs23
-                                                       1.08227094                                   hs33
-     0.81703652    2     0.15801481     0.37530247                                  rp np hp11 hp12
-                                       -0.44406387                                             hp22
-                         0.23215645     0.02511538                                        kp11 kp12
-                                       -0.02971692                                             kp22
-     0.89014943    1     0.46253238                                                 rd nd hd11
-                         0.02706723                                                       kd11
+Atomic number: 84
+Local Pseudo Potential (HGH convention):
+  Coefficients (c1 .. c4):
+  - 8.13432566
+  - 0.0
+  - 0.0
+  - 0.0
+  Rloc: 0.5925
+No. of Electrons: 6
+NonLocal PSP Parameters:
+- Channel (l): 0
+  Rloc: 0.80422357
+  h_ij terms:
+  - 0.32633408
+  - 0.72287456
+  - 1.08227094
+  - 0.10539986
+  - 0.52809414
+  - -1.36353322
+- Channel (l): 1
+  Rloc: 0.81703652
+  h_ij terms:
+  - 0.15801481
+  - -0.44406387
+  - 0.0
+  - 0.37530247
+  - 0.0
+  - 0.0
+- Channel (l): 2
+  Rloc: 0.89014943
+  h_ij terms:
+  - 0.46253238
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+PAW patch: false
+Pseudopotential XC: 11
+Pseudopotential type: HGH-K
+Radii of active regions (AU):
+  Coarse: 1.514842040469731
+  Coarse PSP: 0.9467762752935821
+  Fine: 0.5925
+Source: Goedecker pseudopotential
