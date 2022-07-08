@@ -82,7 +82,7 @@ class RemoteRunner(Runner, RemoteScript):
             be granted.
         python (str): python interpreter to be invoked in the script.
         protocol (str): serialization method to be invoked for the function.
-            can be 'JSON' or 'Dill' or "JSONPickle", depending of the desired
+            can be 'JSON' or 'Dill' or 'JSONPickle', depending of the desired
             version.
         extra_encoder_functions (list)): list of dictionaries of the format
             {'cls': Class, 'func': function} which is employed to serialize

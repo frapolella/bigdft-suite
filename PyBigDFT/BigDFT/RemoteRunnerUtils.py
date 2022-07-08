@@ -596,7 +596,7 @@ class RemoteJSONPickleFunction(RemoteFunction):
         """
         self.resultfile = self.name + '-result.json'
         self.runfile = self.name + "-run.py"
-        self._logger.debug('making a new dill run. '
+        self._logger.debug('making a new jsonpickle run. '
                            f'resultfile: {self.resultfile}, '
                            f'runfile: {self.runfile}')
         if dry_run:
@@ -626,6 +626,7 @@ class RemoteJSONPickleFunction(RemoteFunction):
         """!skip"""
         raise NotImplementedError('Cannot append a function.' +
                                   ' Use a RemoteScript to concatenate')
+
 
 class RemoteDillFunction(RemoteFunction):
     """Serialize and execute remotely a python function, serialized with dill.
