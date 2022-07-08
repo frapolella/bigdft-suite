@@ -82,7 +82,7 @@ module locregs
   end interface assignment(=)
 
   ! Used outside liborbs:
-  public :: check_overlap,check_overlap_cubic_periodic,check_overlap_from_descriptors_periodic
+  public :: check_overlap
   public :: copy_locreg_descriptors
   public :: deallocate_locreg_descriptors
   public :: get_isf_offset,ensure_locreg_bounds
