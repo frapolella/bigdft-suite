@@ -8,8 +8,10 @@ module liborbs_errors
   public
 
   integer, private, save :: COMPRESSION_ERROR = 0
+  integer, private, save :: LOCREG_ERROR = 0
 
   public :: LIBORBS_COMPRESSION_ERROR
+  public :: LIBORBS_LOCREG_ERROR
   
 contains
 
@@ -25,5 +27,18 @@ contains
     end if
     LIBORBS_COMPRESSION_ERROR = COMPRESSION_ERROR
   end function LIBORBS_COMPRESSION_ERROR
+
+  function LIBORBS_LOCREG_ERROR()
+    use dictionaries
+    implicit none
+    integer :: LIBORBS_LOCREG_ERROR
+
+    if (LOCREG_ERROR == 0) then
+       call f_err_define('LIBORBS_LOCREG_ERROR',&
+            'localisation region',&
+            LOCREG_ERROR)
+    end if
+    LIBORBS_LOCREG_ERROR = LOCREG_ERROR
+  end function LIBORBS_LOCREG_ERROR
 
 end module liborbs_errors

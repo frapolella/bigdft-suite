@@ -768,7 +768,7 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
 
   use module_precisions
   use module_types
-  use locregs, only: copy_locreg_descriptors,deallocate_wfd,ensure_locreg_bounds
+  use locregs, only: copy_locreg_descriptors,ensure_locreg_bounds
   use module_fragments
   use module_bigdft_errors
   use rototranslations
@@ -2327,7 +2327,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
   use public_enums
   use rototranslations
   use reformatting
-  use locregs, only: lr_box,reset_lr
+  use locregs, only: reset_lr
   use at_domain, only: domain,change_domain_BC,domain_geocode
   use f_utils
   use module_bigdft_arrays
@@ -3831,7 +3831,6 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
   use bounds, only: ext_buffers
   use rototranslations
   use reformatting
-  use locregs, only: lr_box
   use at_domain, only: domain_periodic_dims
   use module_bigdft_arrays
   use f_enums
