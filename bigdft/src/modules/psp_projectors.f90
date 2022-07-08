@@ -146,10 +146,7 @@ contains
           nboxf = box_nbox_from_cutoff(fmesh, atproj%rxyz, atproj%fine_radius + &
                & maxval(gmesh%hgrids) * eps_mach)
        end if
-       call init_lr(plr, dom, 0.5_gp * gmesh%hgrids, &
-            & nbox(2,1), nbox(2,2), nbox(2,3), &
-            & nboxf(1,1), nboxf(1,2), nboxf(1,3), nboxf(2,1), nboxf(2,2), nboxf(2,3), &
-            & .false., nbox(1,1), nbox(1,2), nbox(1,3), domain_geocode(gmesh%dom))
+       call init_lr(plr, dom, 0.5_gp * gmesh%hgrids, nbox, nboxf, .false., gmesh%dom, full)
 
        ! coarse grid quantities
        call fill_logrid(gmesh, pnbox(1,1), pnbox(2,1), pnbox(1,2), pnbox(2,2), pnbox(1,3), pnbox(2,3), &
@@ -161,11 +158,6 @@ contains
 
        call init_wfd_from_sub_grids(plr%wfd, gmesh%ndims(1)-1, gmesh%ndims(2)-1, gmesh%ndims(3)-1, &
             logridc, pnbox, logridf, pnboxf, full, nbox)
-
-       !for the moments the bounds are not needed for projectors
-       if (full) then
-          call box_iter_validate(plr%bit)
-       end if
     else
        ! Strangely enough the nullify_wfd() is not doing this.
        plr%wfd%nseg_c=0

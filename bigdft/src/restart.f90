@@ -2374,7 +2374,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
   logical :: skip, binary
   integer :: itmb, jtmb, jat, ierr
   integer :: stat(mpi_status_size)
-  integer, dimension(2,3) :: nbox
+  integer, dimension(2,3) :: nbox, nboxf
   type(domain) :: dom
   !!$ integer :: ierr
   type(orbitals_data) :: fake_orbs
@@ -2500,19 +2500,19 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
               call timing(iproc,'tmbrestart','ON')
 
               !as psig is already printed in the entire box initialize the lr with the complete box here
-!!$              nbox(1,1)=Lzd_old%Llr(ilr)%ns1
-!!$              nbox(2,1)=Lzd_old%Llr(ilr)%d%n1+Lzd_old%Llr(ilr)%ns1
-!!$              nbox(1,2)=Lzd_old%Llr(ilr)%ns2
-!!$              nbox(2,2)=Lzd_old%Llr(ilr)%d%n2+Lzd_old%Llr(ilr)%ns2
-!!$              nbox(1,3)=Lzd_old%Llr(ilr)%ns3
-!!$              nbox(2,3)=Lzd_old%Llr(ilr)%d%n3+Lzd_old%Llr(ilr)%ns3
-              nbox(1,1)=tmb%lzd%glr%d%nfl1
-              nbox(1,2)=tmb%lzd%glr%d%nfl2
-              nbox(1,3)=tmb%lzd%glr%d%nfl3
+              nbox(1,1)=Lzd_old%Llr(ilr)%ns1
+              nbox(2,1)=Lzd_old%Llr(ilr)%d%n1+Lzd_old%Llr(ilr)%ns1
+              nbox(1,2)=Lzd_old%Llr(ilr)%ns2
+              nbox(2,2)=Lzd_old%Llr(ilr)%d%n2+Lzd_old%Llr(ilr)%ns2
+              nbox(1,3)=Lzd_old%Llr(ilr)%ns3
+              nbox(2,3)=Lzd_old%Llr(ilr)%d%n3+Lzd_old%Llr(ilr)%ns3
+              nboxf(1,1)=tmb%lzd%glr%d%nfl1
+              nboxf(1,2)=tmb%lzd%glr%d%nfl2
+              nboxf(1,3)=tmb%lzd%glr%d%nfl3
               
-              nbox(2,1)=tmb%lzd%glr%d%nfu1
-              nbox(2,2)=tmb%lzd%glr%d%nfu2
-              nbox(2,3)=tmb%lzd%glr%d%nfu3
+              nboxf(2,1)=tmb%lzd%glr%d%nfu1
+              nboxf(2,2)=tmb%lzd%glr%d%nfu2
+              nboxf(2,3)=tmb%lzd%glr%d%nfu3
                    
               !call lr_box(Lzd_old%Llr(ilr),tmb%lzd%glr,lzd_old%hgrids)!,nbox,.false.)
 !!$              call reset_lr(Lzd_old%Llr(ilr),'F',lzd_old%hgrids,nbox,tmb%lzd%glr%geocode)
@@ -2520,14 +2520,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
               dom=change_domain_BC(tmb%lzd%glr%mesh%dom,geocode='F')
               !call reset_lr(Lzd_old%Llr(ilr),'F',lzd_old%hgrids,nbox,domain_geocode(tmb%lzd%glr%mesh%dom))
               call init_lr(Lzd_old%Llr(ilr),dom,0.5_gp*lzd_old%hgrids,&
-                   Lzd_old%Llr(ilr)%ns1+Lzd_old%Llr(ilr)%d%n1,&
-                   Lzd_old%Llr(ilr)%ns2+Lzd_old%Llr(ilr)%d%n2,&
-                   Lzd_old%Llr(ilr)%ns3+Lzd_old%Llr(ilr)%d%n3,&
-                   nbox(1,1),nbox(1,2),nbox(1,3),&
-                   nbox(2,1),nbox(2,2),nbox(2,3),&
-                   .false.,Lzd_old%Llr(ilr)%ns1,Lzd_old%Llr(ilr)%ns2,Lzd_old%Llr(ilr)%ns3,&
-                   domain_geocode(tmb%lzd%glr%mesh%dom))
-              call box_iter_validate(Lzd_old%Llr(ilr)%bit)
+                   nbox,nboxf,.false.,tmb%lzd%glr%mesh%dom)
 
               ! DEBUG: print*,iproc,iorb,iorb+orbs%isorb,iorb_old,iorb_out
 

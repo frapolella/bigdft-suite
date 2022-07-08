@@ -1213,25 +1213,20 @@ contains
 
     !> Create the localisation region information for cubic code
     !subroutine init_lr(lr,geocode,hgridsh,n1,n2,n3,nfl1,nfl2,nfl3,nfu1,nfu2,nfu3,&
-    subroutine init_lr(lr,dom,hgridsh,n1,n2,n3,nfl1,nfl2,nfl3,nfu1,nfu2,nfu3,&
-         hybrid_flag,isx,isy,isz,global_geocode,wfd,bnds)
+    subroutine init_lr(lr,dom,hgridsh,nbox,nboxf,hybrid_flag,global_dom,boxit)
       use compression
       use bounds
       use box
       use at_domain
-      use numerics, only: onehalf,pi
       implicit none
       logical, intent(in) :: hybrid_flag
       !character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
       type(domain), intent(in) :: dom !<data type for the simulation domain
-      integer, intent(in) :: n1,n2,n3,nfl1,nfl2,nfl3,nfu1,nfu2,nfu3
+      integer, dimension(2, 3), intent(in) :: nbox, nboxf
       real(gp), dimension(3), intent(in) :: hgridsh
-      character(len=1), intent(in), optional :: global_geocode
-      !>have to be present with global_geocode
-      integer, intent(in), optional :: isx,isy,isz
-      type(wavefunctions_descriptors), intent(in), optional :: wfd
-      type(convolutions_bounds), intent(in), optional :: bnds
+      type(domain), intent(in), optional :: global_dom
       type(locreg_descriptors), intent(inout) :: lr
+      logical, intent(in), optional :: boxit
       !local variables
       integer, parameter :: S0_GROW_BUFFER=14
       integer :: Gnbl1,Gnbl2,Gnbl3,Gnbr1,Gnbr2,Gnbr3
@@ -1244,21 +1239,9 @@ contains
       call f_routine(id='init_lr')
 
 !!$      lr%geocode=geocode
-      if (present(isx)) then
-         lr%ns1=isx
-      else
-         lr%ns1=0
-      end if
-      if (present(isy)) then
-         lr%ns2=isy
-      else
-         lr%ns2=0
-      end if
-      if (present(isz)) then
-         lr%ns3=isz
-      else
-         lr%ns3=0
-      end if
+      lr%ns1=nbox(1,1)
+      lr%ns2=nbox(1,2)
+      lr%ns3=nbox(1,3)
 
 !!$      peri(1)=geocode /= 'F'
 !!$      peri(2)=geocode == 'P'
@@ -1267,7 +1250,8 @@ contains
       !peri=bc_periodic_dims(geocode_to_bc(geocode))
       peri=domain_periodic_dims(dom)
 
-      lr%d=grid_init(peri,n1,n2,n3,nfl1,nfl2,nfl3,nfu1,nfu2,nfu3,&
+      lr%d=grid_init(peri,nbox(2,1),nbox(2,2),nbox(2,3),&
+           nboxf(1,1),nboxf(1,2),nboxf(1,3),nboxf(2,1),nboxf(2,2),nboxf(2,3),&
          lr%ns1,lr%ns2,lr%ns3)
       ndims(1)=lr%d%n1i
       ndims(2)=lr%d%n2i
@@ -1309,44 +1293,40 @@ contains
       dom_tmp%acell=ndims*hgrids
       lr%mesh_coarse=cell_new(dom_tmp,ndims,hgrids)
 
-
-      Gnbl1=0
-      Gnbl2=0
-      Gnbl3=0
-      if (present(global_geocode)) then
+      lr%nsi1=0
+      lr%nsi2=0
+      lr%nsi3=0
+      if (present(global_dom)) then
 !!$         peri_glob(1)=(global_geocode /= 'F')
 !!$         peri_glob(2)=(global_geocode == 'P')
 !!$         peri_glob(3)=(global_geocode /= 'F')
-         peri_glob=bc_periodic_dims(geocode_to_bc(global_geocode))
+         peri_glob=domain_periodic_dims(global_dom)
          call ext_buffers(peri_glob(1),Gnbl1,Gnbr1)
          call ext_buffers(peri_glob(2),Gnbl2,Gnbr2)
          call ext_buffers(peri_glob(3),Gnbl3,Gnbr3)
          call ext_buffers(peri(1),Lnbl1,Lnbr1)
          call ext_buffers(peri(2),Lnbl2,Lnbr2)
          call ext_buffers(peri(3),Lnbl3,Lnbr3)
+         lr%nsi1= 2 * lr%ns1 - (Lnbl1 - Gnbl1)
+         lr%nsi2= 2 * lr%ns2 - (Lnbl2 - Gnbl2)
+         lr%nsi3= 2 * lr%ns3 - (Lnbl3 - Gnbl3)
       end if
-      lr%nsi1=0
-      lr%nsi2=0
-      lr%nsi3=0
-      if (present(isx)) lr%nsi1= 2 * lr%ns1 - (Lnbl1 - Gnbl1)
-      if (present(isy)) lr%nsi2= 2 * lr%ns2 - (Lnbl2 - Gnbl2)
-      if (present(isz)) lr%nsi3= 2 * lr%ns3 - (Lnbl3 - Gnbl3)
 
       lr%hybrid_on = hybrid_flag
-      lr%hybrid_on=lr%hybrid_on .and. (nfu1-nfl1+S0_GROW_BUFFER < n1+1)
-      lr%hybrid_on=lr%hybrid_on .and. (nfu2-nfl2+S0_GROW_BUFFER < n2+1)
-      lr%hybrid_on=lr%hybrid_on .and. (nfu3-nfl3+S0_GROW_BUFFER < n3+1)
-
-      if (present(wfd)) lr%wfd=wfd !it just associates the pointers
-
-      !this is a point where the geocode is stull used
-      if (domain_geocode(dom) == 'F' .and. present(bnds)) lr%bounds=bnds
+      lr%hybrid_on=lr%hybrid_on .and. (nboxf(2,1)-nboxf(1,1)+S0_GROW_BUFFER < nbox(2,1)+1)
+      lr%hybrid_on=lr%hybrid_on .and. (nboxf(2,2)-nboxf(1,2)+S0_GROW_BUFFER < nbox(2,2)+1)
+      lr%hybrid_on=lr%hybrid_on .and. (nboxf(2,3)-nboxf(1,3)+S0_GROW_BUFFER < nbox(2,3)+1)
 
       !here we have to put the modifications of the origin for the
       !iterator of the lr. get_isf_offset should be used as
       !soon as global_geocode is replaced
       oxyz=locreg_mesh_origin(lr%mesh)
       lr%bit=box_iter(lr%mesh,origin=oxyz)
+      if (present(boxit)) then
+         if (boxit) call box_iter_validate(lr%bit)
+      else
+         call box_iter_validate(lr%bit)
+      end if
 
       call f_release_routine()
 
@@ -1765,7 +1745,7 @@ contains
       !local variables
       !character(len=1) :: geocode
       logical :: correct
-      integer, dimension(2,3) :: nbox_lr
+      integer, dimension(2,3) :: nbox_lr, fnbox_lr
       real(gp), dimension(3) :: hgridsh
       type(domain) :: dom
 
@@ -1778,13 +1758,14 @@ contains
       call correct_lr_extremes(lr,Glr,dom,correct,nbox_lr,nbox)
 
       hgridsh=0.5_gp*hgrids
+      fnbox_lr(1, 1) = Glr%d%nfl1
+      fnbox_lr(1, 2) = Glr%d%nfl2
+      fnbox_lr(1, 3) = Glr%d%nfl3
+      fnbox_lr(2, 1) = Glr%d%nfu1
+      fnbox_lr(2, 2) = Glr%d%nfu2
+      fnbox_lr(2, 3) = Glr%d%nfu3
       !call init_lr(lr,geocode,hgridsh,nbox_lr(2,1),nbox_lr(2,2),nbox_lr(2,3),&
-      call init_lr(lr,dom,hgridsh,nbox_lr(2,1),nbox_lr(2,2),nbox_lr(2,3),&
-           Glr%d%nfl1,Glr%d%nfl2,Glr%d%nfl3,&
-           Glr%d%nfu1,Glr%d%nfu2,Glr%d%nfu3,&
-!!$           .false.,nbox_lr(1,1),nbox_lr(1,2),nbox_lr(1,3),Glr%geocode)
-           .false.,nbox_lr(1,1),nbox_lr(1,2),nbox_lr(1,3),domain_geocode(Glr%mesh%dom))
-      call box_iter_validate(lr%bit)
+      call init_lr(lr,dom,hgridsh,nbox_lr,fnbox_lr,.false.,Glr%mesh%dom)
 
       ! Make sure that the extent of the interpolating functions grid for the
       ! locreg is not larger than the that of the global box.

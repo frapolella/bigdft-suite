@@ -733,7 +733,7 @@ subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
   integer :: istart,ityp,iat,mproj,nl1,nu1,nl2,nu2,nl3,nu3,mvctr,mseg,nprojelat,i,l
   integer :: ikpt,nkptsproj,ikptp,izero,natp,isat
   integer :: ns1t,ns2t,ns3t,n1t,n2t,n3t
-  integer, dimension(2,3) :: nbox
+  integer, dimension(2,3) :: nbox, nb
   real(gp) :: maxfullvol,totfullvol,totzerovol,fullvol,maxrad,maxzerovol,rad
   integer,dimension(:,:),allocatable :: reducearr
   type(domain) :: dom
@@ -804,6 +804,9 @@ subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
         nu2=nbox(2,2)
         nu3=nbox(2,3)
 
+        nb(1, :) = (/ ns1t, ns2t, ns3t /)
+        nb(2, :) = (/ n1t, n2t, n3t /)
+
         call fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,0,1,  &
              at%astruct%ntypes,at%astruct%iatype(iat),rxyz(1,iat),&
              at%radii_cf(1,2),fpmult,logrid)
@@ -816,8 +819,7 @@ subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
         dom=change_domain_BC(mesh%dom,geocode='F')
         !call init_lr(nl%projs(iat)%region%plr, 'F', 0.5_gp * mesh%hgrids, &
         call init_lr(nl%projs(iat)%region%plr, dom, 0.5_gp * mesh%hgrids, &
-             n1t, n2t, n3t, nl1, nl2, nl3, nu1, nu2, nu3, &
-             .false., ns1t, ns2t, ns3t, domain_geocode(at%astruct%dom))
+             nb, nbox, .false., at%astruct%dom, .false.)
 
         nl%projs(iat)%region%plr%wfd%nseg_f=mseg
         nl%projs(iat)%region%plr%wfd%nvctr_f=mvctr

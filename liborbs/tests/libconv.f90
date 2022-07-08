@@ -65,14 +65,16 @@ subroutine checkDiff(mdiff, n1, n2, n3, per, acell)
   type(f_function), dimension(3) :: funcs
   real(f_double), dimension(:), pointer :: psir,psi,tpsi,psir_work,tpsir
   logical(f_byte), dimension(:,:,:), allocatable :: logrid_c,logrid_f
+  integer, dimension(2, 3) :: nbox
   
   hgrids=acell / (/ n1, n2, n3 /)
   kpoint=0._f_double
 
   dom = domain_new(ATOMIC_UNITS, per, acell = acell)
-  call init_lr(lr,dom,0.5 * (/ acell(1) / n1, 1._f_double / 3._f_double, acell(3) / n3 /),n1,n2,n3,&
-       0,0,0,n1,n2,n3,&
-       hybrid_flag = .true.)
+  nbox(1, :) = 0
+  nbox(2, :) = (/ n1, n2, n3 /)
+  call init_lr(lr,dom,0.5 * (/ acell(1) / n1, 1._f_double / 3._f_double, acell(3) / n3 /),&
+       nbox,nbox,hybrid_flag = .true.)
   call box_iter_validate(lr%bit)
 
   logrid_c = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid_c')
