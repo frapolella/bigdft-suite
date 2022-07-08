@@ -2327,7 +2327,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
   use public_enums
   use rototranslations
   use reformatting
-  use locregs, only: reset_lr
+  use locregs
   use at_domain, only: domain,change_domain_BC,domain_geocode
   use f_utils
   use module_bigdft_arrays
@@ -2519,7 +2519,15 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
               
               dom=change_domain_BC(tmb%lzd%glr%mesh%dom,geocode='F')
               !call reset_lr(Lzd_old%Llr(ilr),'F',lzd_old%hgrids,nbox,domain_geocode(tmb%lzd%glr%mesh%dom))
-              call reset_lr(Lzd_old%Llr(ilr),dom,lzd_old%hgrids,nbox,domain_geocode(tmb%lzd%glr%mesh%dom))
+              call init_lr(Lzd_old%Llr(ilr),dom,0.5_gp*lzd_old%hgrids,&
+                   Lzd_old%Llr(ilr)%ns1+Lzd_old%Llr(ilr)%d%n1,&
+                   Lzd_old%Llr(ilr)%ns2+Lzd_old%Llr(ilr)%d%n2,&
+                   Lzd_old%Llr(ilr)%ns3+Lzd_old%Llr(ilr)%d%n3,&
+                   nbox(1,1),nbox(1,2),nbox(1,3),&
+                   nbox(2,1),nbox(2,2),nbox(2,3),&
+                   .false.,Lzd_old%Llr(ilr)%ns1,Lzd_old%Llr(ilr)%ns2,Lzd_old%Llr(ilr)%ns3,&
+                   domain_geocode(tmb%lzd%glr%mesh%dom))
+              call box_iter_validate(Lzd_old%Llr(ilr)%bit)
 
               ! DEBUG: print*,iproc,iorb,iorb+orbs%isorb,iorb_old,iorb_out
 

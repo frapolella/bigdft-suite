@@ -82,15 +82,16 @@ module locregs
   end interface assignment(=)
 
   ! Used outside liborbs:
-  public :: check_overlap
+  public :: locreg_null,nullify_locreg_descriptors
+  public :: init_lr, init_llr_from_spheres, init_llr_from_centers
   public :: copy_locreg_descriptors
   public :: deallocate_locreg_descriptors
+  public :: check_overlap
   public :: get_isf_offset,ensure_locreg_bounds
-  public :: extract_lr,gather_locreg_storage,init_lr,locreg_null
+
+  public :: extract_lr,gather_locreg_storage
   public :: lr_storage_free,lr_storage_init
-  public :: nullify_locreg_descriptors
-  public :: reset_lr,steal_lr
-  public :: init_llr_from_spheres, init_llr_from_centers
+  public :: steal_lr
   
   ! Used only in liborbs:
   public :: store_lr, lr_box
@@ -1745,32 +1746,6 @@ contains
       nbox_lr(2,3)=iez
 
     end subroutine correct_lr_extremes
-
-
-    !initialize the parts of lr that can be initialized from a load from a
-    !traditional restart. The output files have to be redefined such that
-    !this routine would not need to be called
-    !subroutine reset_lr(lr,geocode,hgrids,nbox,global_geocode)
-    subroutine reset_lr(lr,dom,hgrids,nbox,global_geocode)
-      use at_domain, only: domain
-      use box, only: box_iter_validate
-      implicit none
-      type(domain), intent(in) :: dom !<data type for the simulation domain
-      !character(len=1), intent(in) :: geocode
-      character(len=1), intent(in) :: global_geocode
-      real(gp), dimension(3), intent(in) :: hgrids
-      integer, dimension(2,3), intent(in) :: nbox !fine box of the environmental region
-      type(locreg_descriptors), intent(inout) :: lr
-
-      !call init_lr(lr,geocode,0.5_gp*hgrids,&
-      call init_lr(lr,dom,0.5_gp*hgrids,&
-           lr%ns1+lr%d%n1,lr%ns2+lr%d%n2,lr%ns3+lr%d%n3,&
-           nbox(1,1),nbox(1,2),nbox(1,3),&
-           nbox(2,1),nbox(2,2),nbox(2,3),&
-           .false.,lr%ns1,lr%ns2,lr%ns3,global_geocode)
-      call box_iter_validate(lr%bit)
-
-    end subroutine reset_lr
 
     !> initalize the box-related components of the localization regions
     subroutine lr_box(lr,Glr,hgrids,nbox,correction)
