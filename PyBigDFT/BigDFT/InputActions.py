@@ -745,17 +745,17 @@ def set_psp_file(inp, filename=None, element=None):
     from yaml import load, SafeLoader
     if element is None:
         element = filename.split('.')[-1]
-        
+
     # Read in line by line.
     psp_per_line = []
     with open(filename) as pspfile:
         for line in pspfile.readlines():
             psp_per_line += [line]
-        
+
     # Try reading as a yaml dict
     data = load("".join(psp_per_line), Loader=SafeLoader)
     __set__(inp, 'psppar.' + element, data)
-    
+
     if isinstance(data, dict):
         # If it is a yaml dict, just set it.
         __set__(inp, 'psppar.' + element, data)
