@@ -20,7 +20,7 @@ Default tolerances:
   Expected hartree energy: 1.88e-15
   Integral of the density in the nonvacuum region: 6.06e-15
   minres: 1.e-6
-  monopole: 1e-8
+  monopole: 1.e-8
 #  Energies: 2.1e-10
   Computed Hartree energy: 6.199115887284279e-09
   Diff of expected-computed Hartree energy: 6.19e-08
@@ -76,7 +76,7 @@ GPS_PCG: &PCGref
   IntSur sccs cavity: 2.7e-10
   IntSur soft-sphere cavity: 2.1044854747742647e-10
   IntVol sccs cavity: 2.50e-08
-  IntVol soft-sphere cavity: 2.1957191620458616e-10
+  IntVol soft-sphere cavity: 2.23e-9
   Keys to ignore:
     - itermax
 GPS_PI:
