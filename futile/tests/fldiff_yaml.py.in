@@ -155,11 +155,13 @@ def compare(data, ref, tols=None, always_fails=False, keyword=[]):
         ret = compare_scl(data, ref, tols, always_fails, keyword)
     return ret
 
-def fetch_val(seq,i):
-    if type(seq) == type([1,2,3]):
+
+def fetch_val(seq, i):
+    if type(seq)==type([1, 2, 3]):
         return seq[i]
     else:
         return seq
+
 
 def compare_seq(seq, ref, tols, always_fails=False,keyword=[]):
     "Sequence comparison routine"
@@ -336,7 +338,11 @@ def compare_scl(scl, ref, tols, always_fails=False, keyword=[]):
         else:
             ret = (True, ret_diff)
             if tols is not None:
-                biggest_tol = max(biggest_tol, math.fabs(tols))
+                try:
+                    absv = math.fabs(tols)
+                except Exception as e:
+                    absv = math.fabs(float(tols))
+                biggest_tol = max(biggest_tol, absv)
     else:
         # So already failed: In this case we calculate only diff
         # To avoid infinity case
