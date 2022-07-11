@@ -85,13 +85,15 @@ futile.so: $(libpyimp_a_OBJECTS) libfutile-1.a $(futile_library_soname)
 	$(CC) $(CFLAGS) $(CPPFLAGS) @CC_BUILD_SHARED@ -L$(builddir) $(LDFLAGS) $(AM_LDFLAGS) @CC_RPATH@$(DESTDIR)$(dynlibdir) -Wl,-soname=$@ -o $@ $(libpyimp_a_OBJECTS) $(flib_libraries) $(LIBS) @PYTHON_LIBS@
 	@chmod a+x $@
 
-install-data-hook: 
+install-data-hook:
 	if test -n "$(futile_dynlib)" ; then \
 	  cd $(DESTDIR)$(dynlibdir) ; \
 	  chmod a+x $(futile_dynamic_library) ; \
 	  ln -fs $(futile_dynamic_library) $(futile_library_soname) ; \
 	  ln -fs $(futile_library_soname) libfutile-1.so ; \
 	fi
+
+install-exec-hook:
 	if test -n "$(pymodule)" ; then \
 	  cd $(DESTDIR)$(pyexecdir) ; \
 	  chmod a+x $(pymodule) ; \
