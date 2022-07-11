@@ -75,11 +75,32 @@ OpenCL:
 # LD_LIBRARY_PATH is for libbabel.so
   - export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib
 
+.install_git: &install_git
+    - apt-get update -y && apt-get install -yqqf openssh-client git unzip sshpass rsync --fix-missing
+    - 'which ssh-agent || ( apt-get update -y && apt-get install openssh-client git -y )'
+    - eval $(ssh-agent -s)
+    - echo "$SSH_PRIVATE_KEY_TOOLKIT" | tr -d '\r' | ssh-add - > /dev/null
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
+    - ssh-keyscan $GITLAB_URL >> ~/.ssh/known_hosts
+    - chmod 644 ~/.ssh/known_hosts
+    - git config --global user.email "bigdft.project@gmail.com"
+    - git config --global user.name "BigDFT Gitlab Runner"
+    - pip install git-subrepo
+
+.push_into_gitlab: &push_into_gitlab
+    # Pull repo
+    - echo "Pulling external repo into build"
+    - git remote add ${LIB_DIRECTORY} "git@$GITLAB_URL:l_sim/${LIB_DIRECTORY}/${LIB_DIRECTORY}.git"
+    - git subrepo push ${LIB_DIRECTORY} -b upstream -r ${LIB_DIRECTORY}
+
 .check_library:
   stage: check
   needs: [OpenCL]
   before_script:
     - *test_environment_variables
+    - *install_git
+    - *push_into_gitlab
     - source tmp/install/bin/bigdftvars.sh
   script:
     - cd tmp/${LIB_DIRECTORY}
