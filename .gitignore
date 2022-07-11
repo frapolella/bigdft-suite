@@ -166,4 +166,5 @@ dill*
 /bigdft-doc/tutorials/logfiles/
 /bigdft-doc/tutorials/*.yaml
 !/bigdft-doc/tutorials/log-graphene_kpt.yaml
+!/bigdft-doc/tutorials/log-N2.yaml
 /PyBigDFT/source/*.rst
