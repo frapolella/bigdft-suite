@@ -516,7 +516,7 @@ program utilities
        call f_open_file(iunit, file=trim(KSgrid_file), binary=.false.)
        call io_read_descr_linear(iunit, .true., iiorb, eval_tmp, &
             lzd%glr%d%n1, lzd%glr%d%n2, lzd%glr%d%n3, &
-            lzd%glr%ns1, lzd%glr%ns2, lzd%glr%ns3, lzd%hgrids, &
+            lzd%glr%nboxc(1,1), lzd%glr%nboxc(1,2), lzd%glr%nboxc(1,3), lzd%hgrids, &
             lstat, error, onwhichatom_tmp, lzd%glr%locrad, lzd%glr%locregCenter, &
             confpotorder, confpotprefac, wfd=lzd%glr%wfd)!, &
             !nvctr_c=lzd%glr%wfd%nvctr_c, &
@@ -531,9 +531,9 @@ program utilities
 
        ! THIS MUST BE MADE CLEANEE !!!!!!!!!
        !starting point of the region for interpolating functions grid
-       lzd%glr%nsi1= 2 * lzd%glr%ns1 !- (Lnbl1 - Gnbl1)
-       lzd%glr%nsi2= 2 * lzd%glr%ns2 !- (Lnbl2 - Gnbl2)
-       lzd%glr%nsi3= 2 * lzd%glr%ns3 !- (Lnbl3 - Gnbl3)
+       lzd%glr%nsi1= 2 * lzd%glr%nboxc(1,1) !- (Lnbl1 - Gnbl1)
+       lzd%glr%nsi2= 2 * lzd%glr%nboxc(1,2) !- (Lnbl2 - Gnbl2)
+       lzd%glr%nsi3= 2 * lzd%glr%nboxc(1,3) !- (Lnbl3 - Gnbl3)
 
        !dimensions of the fine grid inside the localisation region
        lzd%glr%nboxf(1,1)=0
@@ -576,7 +576,7 @@ program utilities
 
                    call io_read_descr_linear(iunit, .true., iiorb, eval_tmp, &
                         lzd%llr(ilr)%d%n1, lzd%llr(ilr)%d%n2, lzd%llr(ilr)%d%n3, &
-                        lzd%llr(ilr)%ns1, lzd%llr(ilr)%ns2, lzd%llr(ilr)%ns3, lzd%hgrids, &
+                        lzd%llr(ilr)%nboxc(1,1), lzd%llr(ilr)%nboxc(1,2), lzd%llr(ilr)%nboxc(1,3), lzd%hgrids, &
                         lstat, error, onwhichatom_tmp, lzd%llr(ilr)%locrad, lzd%llr(ilr)%locregCenter, &
                         confpotorder, confpotprefac, wfd=lzd%llr(ilr)%wfd)! &
                         !nvctr_c=lzd%llr(ilr)%wfd%nvctr_c, &
@@ -590,19 +590,22 @@ program utilities
 
                     ! THIS MUST BE MADE CLEANER !!!!!!!!!
                     !starting point of the region for interpolating functions grid
-                    lzd%llr(ilr)%nsi1= 2 * lzd%llr(ilr)%ns1 !- (Lnbl1 - Gnbl1)
-                    lzd%llr(ilr)%nsi2= 2 * lzd%llr(ilr)%ns2 !- (Lnbl2 - Gnbl2)
-                    lzd%llr(ilr)%nsi3= 2 * lzd%llr(ilr)%ns3 !- (Lnbl3 - Gnbl3)
+                    lzd%llr(ilr)%nsi1= 2 * lzd%llr(ilr)%nboxc(1,1) !- (Lnbl1 - Gnbl1)
+                    lzd%llr(ilr)%nsi2= 2 * lzd%llr(ilr)%nboxc(1,2) !- (Lnbl2 - Gnbl2)
+                    lzd%llr(ilr)%nsi3= 2 * lzd%llr(ilr)%nboxc(1,3) !- (Lnbl3 - Gnbl3)
 
                     !dimensions of the fine grid inside the localisation region
-                    lzd%llr(ilr)%nboxf(1,1)=max(lzd%llr(ilr)%ns1,lzd%glr%nboxf(1,1))-lzd%llr(ilr)%ns1 ! should we really substract isx (probably because the routines are coded with 0 as origin)?
-                    lzd%llr(ilr)%nboxf(1,2)=max(lzd%llr(ilr)%ns2,lzd%glr%nboxf(1,2))-lzd%llr(ilr)%ns2
-                    lzd%llr(ilr)%nboxf(1,3)=max(lzd%llr(ilr)%ns3,lzd%glr%nboxf(1,3))-lzd%llr(ilr)%ns3
+                    lzd%llr(ilr)%nboxf(1,1)=max(lzd%llr(ilr)%nboxc(1,1),lzd%glr%nboxf(1,1))-lzd%llr(ilr)%nboxc(1,1) ! should we really substract isx (probably because the routines are coded with 0 as origin)?
+                    lzd%llr(ilr)%nboxf(1,2)=max(lzd%llr(ilr)%nboxc(1,2),lzd%glr%nboxf(1,2))-lzd%llr(ilr)%nboxc(1,2)
+                    lzd%llr(ilr)%nboxf(1,3)=max(lzd%llr(ilr)%nboxc(1,3),lzd%glr%nboxf(1,3))-lzd%llr(ilr)%nboxc(1,3)
 
                     !NOTE: This will not work with symmetries (must change it)
-                    lzd%llr(ilr)%nboxf(2,1)=min(lzd%llr(ilr)%ns1+lzd%llr(ilr)%d%n1,lzd%glr%nboxf(2,1))-lzd%llr(ilr)%ns1
-                    lzd%llr(ilr)%nboxf(2,2)=min(lzd%llr(ilr)%ns2+lzd%llr(ilr)%d%n2,lzd%glr%nboxf(2,2))-lzd%llr(ilr)%ns2
-                    lzd%llr(ilr)%nboxf(2,3)=min(lzd%llr(ilr)%ns3+lzd%llr(ilr)%d%n3,lzd%glr%nboxf(2,3))-lzd%llr(ilr)%ns3
+                    lzd%llr(ilr)%nboxf(2,1)=min(lzd%llr(ilr)%nboxc(1,1)+lzd%llr(ilr)%d%n1,&
+                         lzd%glr%nboxf(2,1))-lzd%llr(ilr)%nboxc(1,1)
+                    lzd%llr(ilr)%nboxf(2,2)=min(lzd%llr(ilr)%nboxc(1,2)+lzd%llr(ilr)%d%n2,&
+                         lzd%glr%nboxf(2,2))-lzd%llr(ilr)%nboxc(1,2)
+                    lzd%llr(ilr)%nboxf(2,3)=min(lzd%llr(ilr)%nboxc(1,3)+lzd%llr(ilr)%d%n3,&
+                         lzd%glr%nboxf(2,3))-lzd%llr(ilr)%nboxc(1,3)
 
                     !dimensions of the interpolating scaling functions grid (reduce to +2 for periodic)
                     lzd%llr(ilr)%d%n1i=2*lzd%llr(ilr)%d%n1+31

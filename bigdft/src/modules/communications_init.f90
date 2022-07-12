@@ -84,8 +84,8 @@ module communications_init
           iiorb = orbs%isorb+iorb
           !if (orbs%spinsgn(iiorb)<0.d0) cycle !consider only up orbitals
           ilr = orbs%inwhichlocreg(iiorb)
-          i3start = min(i3start,lzd%llr(ilr)%ns3)
-          i3end = max(i3end,lzd%llr(ilr)%ns3+lzd%llr(ilr)%d%n3)
+          i3start = min(i3start,lzd%llr(ilr)%nboxc(1,3))
+          i3end = max(i3end,lzd%llr(ilr)%nboxc(2,3))
           !j3start = min(j3start,modulo(lzd%llr(ilr)%ns3-lzd%llr(ilr)%ns3,lzd%llr(ilr)%d%n3)+1)
           !j3end = max(j3end,modulo(lzd%llr(ilr)%ns3+lzd%llr(ilr)%d%n3-lzd%llr(ilr)%ns3,lzd%llr(ilr)%d%n3)+1)
       end do
@@ -373,8 +373,8 @@ module communications_init
           communicate = .true.
           ilr = orbs%inwhichlocreg(iiorb)
           isize = isize + lzd%llr(ilr)%wfd%nvctr_c
-          ii3s = lzd%llr(ilr)%ns3
-          ii3e = ii3s + lzd%llr(ilr)%d%n3
+          ii3s = lzd%llr(ilr)%nboxc(1,3)
+          ii3e = lzd%llr(ilr)%nboxc(2,3)
           n1p1=lzd%glr%d%n1+1
           np=n1p1*(lzd%glr%d%n2+1)
 
@@ -495,8 +495,8 @@ module communications_init
           communicate = .true.
           ilr = orbs%inwhichlocreg(iiorb)
           isize = isize + lzd%llr(ilr)%wfd%nvctr_f
-          ii3s = lzd%llr(ilr)%ns3
-          ii3e = ii3s + lzd%llr(ilr)%d%n3
+          ii3s = lzd%llr(ilr)%nboxc(1,3)
+          ii3e = lzd%llr(ilr)%nboxc(2,3)
 
           n1p1=lzd%glr%d%n1+1
           np=n1p1*(lzd%glr%d%n2+1)

@@ -250,11 +250,11 @@ contains
       yes=.false.
       select case(idim)
       case(1)
-         yes= llr%ns1/=llr_old%ns1
+         yes= llr%nboxc(1,1)/=llr_old%nboxc(1,1)
       case(2)
-         yes= llr%ns2/=llr_old%ns2
+         yes= llr%nboxc(1,2)/=llr_old%nboxc(1,2)
       case(3)
-         yes= llr%ns3/=llr_old%ns3
+         yes= llr%nboxc(1,3)/=llr_old%nboxc(1,3)
       end select
 
     end function different_starts
@@ -272,11 +272,11 @@ contains
       yes=.false.
       select case(idim)
       case(1)
-         yes=tmb_wrap(per(1),llr%ns1,llr%mesh_coarse%ndims(1),glr_mesh%ndims(1))
+         yes=tmb_wrap(per(1),llr%nboxc(1,1),llr%mesh_coarse%ndims(1),glr_mesh%ndims(1))
       case(2)
-         yes=tmb_wrap(per(2),llr%ns2,llr%mesh_coarse%ndims(2),glr_mesh%ndims(2))
+         yes=tmb_wrap(per(2),llr%nboxc(1,2),llr%mesh_coarse%ndims(2),glr_mesh%ndims(2))
       case(3)
-         yes=tmb_wrap(per(3),llr%ns3,llr%mesh_coarse%ndims(3),glr_mesh%ndims(3))
+         yes=tmb_wrap(per(3),llr%nboxc(1,3),llr%mesh_coarse%ndims(3),glr_mesh%ndims(3))
       end select
     end function dimension_outside
     

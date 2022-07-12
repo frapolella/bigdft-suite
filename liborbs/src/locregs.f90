@@ -33,9 +33,6 @@ module locregs
   type, public :: locreg_descriptors
 !!$     character(len=1) :: geocode            !< @copydoc poisson_solver::doc::geocode
      logical :: hybrid_on = .false.                  !< Interesting for global, periodic, localisation regions
-     integer :: ns1 = 0
-     integer :: ns2 = 0
-     integer :: ns3 = 0                     !< Starting point of the localisation region in global coordinates
      integer :: nsi1 = 0
      integer :: nsi2 = 0
      integer :: nsi3 = 0                    !< Starting point of locreg for interpolating grid
@@ -46,6 +43,7 @@ module locregs
      real(gp) :: locrad_kernel = 0.0_gp             !< Cutoff radius of the localization region (kernel)
      real(gp) :: locrad_mult = 0.0_gp               !< Cutoff radius of the localization region for the sparse matrix multiplications
      type(grid_dimensions) :: d               !< Grid dimensions in old different wavelet basis
+     integer, dimension(2, 3) :: nboxc !< Bounding box of the coarse grid
      integer, dimension(2, 3) :: nboxf !< Bounding box of the fine grid
      type(wavefunctions_descriptors) :: wfd
      type(convolutions_bounds) :: bounds
@@ -115,15 +113,14 @@ contains
     implicit none
     type(locreg_descriptors), intent(out) :: lr
     lr%hybrid_on=.false.
-    lr%ns1=0
-    lr%ns2=0
-    lr%ns3=0
     lr%nsi1=0
     lr%nsi2=0
     lr%nsi3=0
     lr%Localnorb=0
     lr%outofzone=(/0,0,0/)
-         lr%d=grid_null()
+    lr%d=grid_null()
+    lr%nboxc = 0
+    lr%nboxf = 0
     call nullify_wfd(lr%wfd)
     call nullify_convolutions_bounds(lr%bounds)
     lr%locregCenter=(/0.0_gp,0.0_gp,0.0_gp/)
@@ -935,9 +932,6 @@ contains
 
 !!$    glrout%geocode = glrin%geocode
     glrout%hybrid_on = glrin%hybrid_on
-    glrout%ns1 = glrin%ns1
-    glrout%ns2 = glrin%ns2
-    glrout%ns3 = glrin%ns3
     glrout%nsi1 = glrin%nsi1
     glrout%nsi2 = glrin%nsi2
     glrout%nsi3 = glrin%nsi3
@@ -949,6 +943,7 @@ contains
     glrout%outofzone= glrin%outofzone
 
     call copy_grid_dimensions(glrin%d, glrout%d)
+    glrout%nboxc = glrin%nboxc
     glrout%nboxf = glrin%nboxf
     call copy_wfd(glrin%wfd, glrout%wfd)
     call copy_convolutions_bounds(glrin%bounds, glrout%bounds)
@@ -1040,22 +1035,22 @@ contains
     ! Shift all the indices into the periodic cell. This can result is starting
     ! indices being larger than ending indices
     isoverlap = .false.
-    is3 = modulo(ilr%ns3,glr%d%n3+1)
-    ie3 = modulo(ilr%ns3+ilr%d%n3,glr%d%n3+1)
-    js3 = modulo(jlr%ns3,glr%d%n3+1)
-    je3 = modulo(jlr%ns3+jlr%d%n3,glr%d%n3+1)
+    is3 = modulo(ilr%nboxc(1,3),glr%d%n3+1)
+    ie3 = modulo(ilr%nboxc(1,3)+ilr%d%n3,glr%d%n3+1)
+    js3 = modulo(jlr%nboxc(1,3),glr%d%n3+1)
+    je3 = modulo(jlr%nboxc(1,3)+jlr%d%n3,glr%d%n3+1)
     overlap3 = check_whether_bounds_overlap(is3, ie3, js3, je3)
     if (overlap3) then
-        is2 = modulo(ilr%ns2,glr%d%n2+1)
-        ie2 = modulo(ilr%ns2+ilr%d%n2,glr%d%n2+1)
-        js2 = modulo(jlr%ns2,glr%d%n2+1)
-        je2 = modulo(jlr%ns2+jlr%d%n2,glr%d%n2+1)
+        is2 = modulo(ilr%nboxc(1,2),glr%d%n2+1)
+        ie2 = modulo(ilr%nboxc(1,2)+ilr%d%n2,glr%d%n2+1)
+        js2 = modulo(jlr%nboxc(1,2),glr%d%n2+1)
+        je2 = modulo(jlr%nboxc(1,2)+jlr%d%n2,glr%d%n2+1)
         overlap2 = check_whether_bounds_overlap(is2, ie2, js2, je2)
         if (overlap2) then
-            is1 = modulo(ilr%ns1,glr%d%n1+1)
-            ie1 = modulo(ilr%ns1+ilr%d%n1,glr%d%n1+1)
-            js1 = modulo(jlr%ns1,glr%d%n1+1)
-            je1 = modulo(jlr%ns1+jlr%d%n1,glr%d%n1+1)
+            is1 = modulo(ilr%nboxc(1,1),glr%d%n1+1)
+            ie1 = modulo(ilr%nboxc(1,1)+ilr%d%n1,glr%d%n1+1)
+            js1 = modulo(jlr%nboxc(1,1),glr%d%n1+1)
+            je1 = modulo(jlr%nboxc(1,1)+jlr%d%n1,glr%d%n1+1)
             overlap1 = check_whether_bounds_overlap(is1, ie1, js1, je1)
             if (overlap1) then
                 ! If we are here, all three overlaps are true
@@ -1216,9 +1211,7 @@ contains
       call f_routine(id='init_lr')
 
 !!$      lr%geocode=geocode
-      lr%ns1=nbox(1,1)
-      lr%ns2=nbox(1,2)
-      lr%ns3=nbox(1,3)
+      lr%nboxc=nbox
 
 !!$      peri(1)=geocode /= 'F'
 !!$      peri(2)=geocode == 'P'
@@ -1228,15 +1221,15 @@ contains
       peri=domain_periodic_dims(dom)
 
       lr%d=grid_init(peri,nbox(2,1),nbox(2,2),nbox(2,3),&
-           lr%ns1,lr%ns2,lr%ns3)
+           nbox(1,1),nbox(1,2),nbox(1,3))
       !dimensions of the fine grid inside the localisation region
-      lr%nboxf(1,1)=max(nbox(1,1),nboxf(1,1))-lr%ns1
-      lr%nboxf(1,2)=max(nbox(1,2),nboxf(1,2))-lr%ns2
-      lr%nboxf(1,3)=max(nbox(1,3),nboxf(1,3))-lr%ns3
+      lr%nboxf(1,1)=max(nbox(1,1),nboxf(1,1))-nbox(1,1)
+      lr%nboxf(1,2)=max(nbox(1,2),nboxf(1,2))-nbox(1,2)
+      lr%nboxf(1,3)=max(nbox(1,3),nboxf(1,3))-nbox(1,3)
       !NOTE: This will not work with symmetries (must change it)
-      lr%nboxf(2,1)=min(nbox(2,1),nboxf(2,1))-lr%ns1
-      lr%nboxf(2,2)=min(nbox(2,2),nboxf(2,2))-lr%ns2
-      lr%nboxf(2,3)=min(nbox(2,3),nboxf(2,3))-lr%ns3
+      lr%nboxf(2,1)=min(nbox(2,1),nboxf(2,1))-nbox(1,1)
+      lr%nboxf(2,2)=min(nbox(2,2),nboxf(2,2))-nbox(1,2)
+      lr%nboxf(2,3)=min(nbox(2,3),nboxf(2,3))-nbox(1,3)
 
       ndims(1)=lr%d%n1i
       ndims(2)=lr%d%n2i
@@ -1292,9 +1285,9 @@ contains
          call ext_buffers(peri(1),Lnbl1,Lnbr1)
          call ext_buffers(peri(2),Lnbl2,Lnbr2)
          call ext_buffers(peri(3),Lnbl3,Lnbr3)
-         lr%nsi1= 2 * lr%ns1 - (Lnbl1 - Gnbl1)
-         lr%nsi2= 2 * lr%ns2 - (Lnbl2 - Gnbl2)
-         lr%nsi3= 2 * lr%ns3 - (Lnbl3 - Gnbl3)
+         lr%nsi1= 2 * lr%nboxc(1,1) - (Lnbl1 - Gnbl1)
+         lr%nsi2= 2 * lr%nboxc(1,2) - (Lnbl2 - Gnbl2)
+         lr%nsi3= 2 * lr%nboxc(1,3) - (Lnbl3 - Gnbl3)
       end if
 
       lr%hybrid_on = hybrid_flag
@@ -1370,7 +1363,7 @@ contains
             ! This makes sure that each locreg is only handled once by one specific processor.
 
             ! Determine the extrema of this localization regions (using only the coarse part, since this is always larger or equal than the fine part).
-            call determine_boxbounds_sphere(gperx, gpery, gperz, glr%d%n1, glr%d%n2, glr%d%n3, glr%ns1, glr%ns2, glr%ns3, &
+            call determine_boxbounds_sphere(gperx, gpery, gperz, glr%nboxc, &
                  hx, hy, hz, llr(ilr)%locrad, llr(ilr)%locregCenter, &
                  glr%wfd%nseg_c, glr%wfd%keygloc, &
                  nbox(1,1),nbox(1,2),nbox(1,3),nbox(2,1),nbox(2,2),nbox(2,3))
@@ -1543,12 +1536,12 @@ contains
          isz=nbox(1,3)
          iez=nbox(2,3)
       else !otherwise get box from previously initialized locreg
-         isx=lr%ns1
-         iex=lr%ns1+lr%d%n1
-         isy=lr%ns2
-         iey=lr%ns2+lr%d%n2
-         isz=lr%ns3
-         iez=lr%ns3+lr%d%n3
+         isx=lr%nboxc(1,1)
+         iex=lr%nboxc(2,1)
+         isy=lr%nboxc(1,2)
+         iey=lr%nboxc(2,2)
+         isz=lr%nboxc(1,3)
+         iez=lr%nboxc(2,3)
       end if
       ln1 = iex-isx
       ln2 = iey-isy
@@ -1563,24 +1556,24 @@ contains
 
       peri=domain_periodic_dims(Glr%mesh%dom)
       if (peri(1)) then
-         call correct_dimensions(isx,iex,Glr%ns1,Glr%d%n1,ln1,lr%outofzone(1),correct,xperiodic)
+         call correct_dimensions(isx,iex,Glr%nboxc(1,1),Glr%d%n1,ln1,lr%outofzone(1),correct,xperiodic)
       else
-         isx=max(isx,Glr%ns1)
-         iex=min(iex,Glr%ns1+Glr%d%n1)
+         isx=max(isx,Glr%nboxc(1,1))
+         iex=min(iex,Glr%nboxc(2,1))
          lr%outofzone(1) = 0
       end if
       if (peri(2)) then
-         call correct_dimensions(isy,iey,Glr%ns2,Glr%d%n2,ln2,lr%outofzone(2),correct,yperiodic)
+         call correct_dimensions(isy,iey,Glr%nboxc(1,2),Glr%d%n2,ln2,lr%outofzone(2),correct,yperiodic)
       else
-         isy=max(isy,Glr%ns2)
-         iey=min(iey,Glr%ns2+Glr%d%n2)
+         isy=max(isy,Glr%nboxc(1,2))
+         iey=min(iey,Glr%nboxc(2,2))
          lr%outofzone(2) = 0
       end if
       if (peri(3)) then
-         call correct_dimensions(isz,iez,Glr%ns3,Glr%d%n3,ln3,lr%outofzone(3),correct,zperiodic)
+         call correct_dimensions(isz,iez,Glr%nboxc(1,3),Glr%d%n3,ln3,lr%outofzone(3),correct,zperiodic)
       else
-         isz=max(isz,Glr%ns3)
-         iez=min(iez,Glr%ns3+Glr%d%n3)
+         isz=max(isz,Glr%nboxc(1,3))
+         iez=min(iez,Glr%nboxc(2,3))
          lr%outofzone(3) = 0
       end if
       !if (zperiodic) geocode = 'W'

@@ -115,7 +115,7 @@ module io
                         & orbs,iorb,ispinor,iorb_out)
                      call writeonewave_linear(unitwf,.not. binary,iorb_out,&
                         & Lzd%Llr(ilr)%d%n1,Lzd%Llr(ilr)%d%n2,Lzd%Llr(ilr)%d%n3,&
-                        & Lzd%Llr(ilr)%ns1,Lzd%Llr(ilr)%ns2,Lzd%Llr(ilr)%ns3,&
+                        & Lzd%Llr(ilr)%nboxc(1,1),Lzd%Llr(ilr)%nboxc(1,2),Lzd%Llr(ilr)%nboxc(1,3),&
                         & Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3), &
                         & Lzd%Llr(ilr)%locregCenter,Lzd%Llr(ilr)%locrad, 4, 0.0d0, &  !put here the real potentialPrefac and Order
                         & at%astruct%nat,rxyz,&
@@ -336,7 +336,7 @@ module io
                      !also what to do with eval? - at the moment completely arbitrary
                      call writeonewave_linear(unitwf,(iformat == WF_FORMAT_PLAIN),iorb_out,&
                         & Lzd%Llr(ilr)%d%n1,Lzd%Llr(ilr)%d%n2,Lzd%Llr(ilr)%d%n3,&
-                        & Lzd%Llr(ilr)%ns1,Lzd%Llr(ilr)%ns2,Lzd%Llr(ilr)%ns3,&
+                        & Lzd%Llr(ilr)%nboxc(1,1),Lzd%Llr(ilr)%nboxc(1,2),Lzd%Llr(ilr)%nboxc(1,3),&
                         & Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3), &
                         & Lzd%Llr(ilr)%locregCenter,Lzd%Llr(ilr)%locrad, 4, 0.0d0, &  !put here the real potentialPrefac and Order
                         & ref_frags(ifrag_ref)%astruct_frg%nat,rxyz(:,isfat+1:isfat+ref_frags(ifrag_ref)%astruct_frg%nat),&

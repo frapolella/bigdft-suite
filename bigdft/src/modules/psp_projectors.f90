@@ -35,21 +35,19 @@ contains
     type(locreg_descriptors), intent(inout) :: plr
     integer, dimension(2, 3), intent(in) :: nbox, nboxf
 
-    plr%ns1=nbox(1,1)
-    plr%ns2=nbox(1,2)
-    plr%ns3=nbox(1,3)
+    plr%nboxc = nbox
 
     plr%d%n1=nbox(2,1) - nbox(1,1)
     plr%d%n2=nbox(2,2) - nbox(1,2)
     plr%d%n3=nbox(2,3) - nbox(1,3)
 
-    plr%nboxf(1,1)=nboxf(1,1)-plr%ns1
-    plr%nboxf(1,2)=nboxf(1,2)-plr%ns2
-    plr%nboxf(1,3)=nboxf(1,3)-plr%ns3
+    plr%nboxf(1,1)=nboxf(1,1)-plr%nboxc(1,1)
+    plr%nboxf(1,2)=nboxf(1,2)-plr%nboxc(1,2)
+    plr%nboxf(1,3)=nboxf(1,3)-plr%nboxc(1,3)
 
-    plr%nboxf(2,1)=nboxf(2,1)-plr%ns1
-    plr%nboxf(2,2)=nboxf(2,2)-plr%ns2
-    plr%nboxf(2,3)=nboxf(2,3)-plr%ns3
+    plr%nboxf(2,1)=nboxf(2,1)-plr%nboxc(1,1)
+    plr%nboxf(2,2)=nboxf(2,2)-plr%nboxc(1,2)
+    plr%nboxf(2,3)=nboxf(2,3)-plr%nboxc(1,3)
   end subroutine box_to_plr_limits
 
   !> Finds the size of the smallest subbox that contains a localization region made

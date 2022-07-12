@@ -967,9 +967,9 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
   n_tmp(2)=tmb%lzd%Llr(ilr_tmp)%d%n2
   n_tmp(3)=tmb%lzd%Llr(ilr_tmp)%d%n3
 
-  ns_tmp(1)=tmb%lzd%Llr(ilr_tmp)%ns1
-  ns_tmp(2)=tmb%lzd%Llr(ilr_tmp)%ns2
-  ns_tmp(3)=tmb%lzd%Llr(ilr_tmp)%ns3
+  ns_tmp(1)=tmb%lzd%Llr(ilr_tmp)%nboxc(1,1)
+  ns_tmp(2)=tmb%lzd%Llr(ilr_tmp)%nboxc(1,2)
+  ns_tmp(3)=tmb%lzd%Llr(ilr_tmp)%nboxc(1,3)
 
   nglr(1)=tmb%lzd%glr%d%n1
   nglr(2)=tmb%lzd%glr%d%n2
@@ -984,9 +984,9 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
       n(2)=tmb%lzd%Llr(ilr)%d%n2
       n(3)=tmb%lzd%Llr(ilr)%d%n3
 
-      ns(1)=tmb%lzd%Llr(ilr)%ns1
-      ns(2)=tmb%lzd%Llr(ilr)%ns2
-      ns(3)=tmb%lzd%Llr(ilr)%ns3
+      ns(1)=tmb%lzd%Llr(ilr)%nboxc(1,1)
+      ns(2)=tmb%lzd%Llr(ilr)%nboxc(1,2)
+      ns(3)=tmb%lzd%Llr(ilr)%nboxc(1,3)
 
       !theta=0.d0*(4.0_gp*atan(1.d0)/180.0_gp)
       !newz=(/1.0_gp,0.0_gp,0.0_gp/)
@@ -2476,7 +2476,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
               ! read headers, reading lzd info directly into lzd_old, which is otherwise nullified
               call io_read_descr_linear(unitwf, (iformat == WF_FORMAT_PLAIN), iorb_old, eval, &
                    Lzd_old%Llr(ilr)%d%n1,Lzd_old%Llr(ilr)%d%n2,Lzd_old%Llr(ilr)%d%n3, &
-                   Lzd_old%Llr(ilr)%ns1,Lzd_old%Llr(ilr)%ns2,Lzd_old%Llr(ilr)%ns3, lzd_old%hgrids, &
+                   Lzd_old%Llr(ilr)%nboxc(1,1),Lzd_old%Llr(ilr)%nboxc(1,2),Lzd_old%Llr(ilr)%nboxc(1,3), lzd_old%hgrids, &
                    lstat, error, onwhichatom_tmp, Lzd_old%Llr(ilr)%locrad, Lzd_old%Llr(ilr)%locregCenter, &
                    confPotOrder, confPotprefac, wfd=Lzd_old%Llr(ilr)%wfd,&
               !nvctr_c=Lzd_old%Llr(ilr)%wfd%nvctr_c, nvctr_f=Lzd_old%Llr(ilr)%wfd%nvctr_f, &
@@ -2500,12 +2500,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
               call timing(iproc,'tmbrestart','ON')
 
               !as psig is already printed in the entire box initialize the lr with the complete box here
-              nbox(1,1)=Lzd_old%Llr(ilr)%ns1
-              nbox(2,1)=Lzd_old%Llr(ilr)%d%n1+Lzd_old%Llr(ilr)%ns1
-              nbox(1,2)=Lzd_old%Llr(ilr)%ns2
-              nbox(2,2)=Lzd_old%Llr(ilr)%d%n2+Lzd_old%Llr(ilr)%ns2
-              nbox(1,3)=Lzd_old%Llr(ilr)%ns3
-              nbox(2,3)=Lzd_old%Llr(ilr)%d%n3+Lzd_old%Llr(ilr)%ns3
+              nbox=Lzd_old%Llr(ilr)%nboxc
               nboxf=tmb%lzd%glr%nboxf
                    
               !call lr_box(Lzd_old%Llr(ilr),tmb%lzd%glr,lzd_old%hgrids)!,nbox,.false.)
@@ -3914,12 +3909,12 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
       n(1)=tmb%lzd%Llr(ilr)%d%n1
       n(2)=tmb%lzd%Llr(ilr)%d%n2
       n(3)=tmb%lzd%Llr(ilr)%d%n3
-      ns_old(1)=lzd_old%Llr(ilr_old)%ns1
-      ns_old(2)=lzd_old%Llr(ilr_old)%ns2
-      ns_old(3)=lzd_old%Llr(ilr_old)%ns3
-      ns(1)=tmb%lzd%Llr(ilr)%ns1
-      ns(2)=tmb%lzd%Llr(ilr)%ns2
-      ns(3)=tmb%lzd%Llr(ilr)%ns3
+      ns_old(1)=lzd_old%Llr(ilr_old)%nboxc(1,1)
+      ns_old(2)=lzd_old%Llr(ilr_old)%nboxc(1,2)
+      ns_old(3)=lzd_old%Llr(ilr_old)%nboxc(1,3)
+      ns(1)=tmb%lzd%Llr(ilr)%nboxc(1,1)
+      ns(2)=tmb%lzd%Llr(ilr)%nboxc(1,2)
+      ns(3)=tmb%lzd%Llr(ilr)%nboxc(1,3)
 
       !theta=frag_trans(iorb)%theta!0.0d0*(4.0_gp*atan(1.d0)/180.0_gp)
       !newz=frag_trans(iorb)%rot_axis!(/1.0_gp,0.0_gp,0.0_gp/)

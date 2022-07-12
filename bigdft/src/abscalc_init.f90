@@ -21,41 +21,45 @@ pure subroutine bounds_to_plr_limits(thatway,icoarse,plr,nl1,nl2,nl3,nu1,nu2,nu3
 
   if (thatway) then
      if (icoarse==1) then !coarse limits (to be done first)
-        plr%ns1=nl1
-        plr%ns2=nl2
-        plr%ns3=nl3
+        plr%nboxc(1,1)=nl1
+        plr%nboxc(1,2)=nl2
+        plr%nboxc(1,3)=nl3
+
+        plr%nboxc(2,1)=nu1
+        plr%nboxc(2,2)=nu2
+        plr%nboxc(2,3)=nu3
 
         plr%d%n1=nu1-nl1
         plr%d%n2=nu2-nl2
         plr%d%n3=nu3-nl3
      else if (icoarse == 2) then
-        plr%nboxf(1,1)=nl1-plr%ns1
-        plr%nboxf(1,2)=nl2-plr%ns2
-        plr%nboxf(1,3)=nl3-plr%ns3
+        plr%nboxf(1,1)=nl1-plr%nboxc(1,1)
+        plr%nboxf(1,2)=nl2-plr%nboxc(1,2)
+        plr%nboxf(1,3)=nl3-plr%nboxc(1,3)
 
-        plr%nboxf(2,1)=nu1-plr%ns1
-        plr%nboxf(2,2)=nu2-plr%ns2
-        plr%nboxf(2,3)=nu3-plr%ns3
+        plr%nboxf(2,1)=nu1-plr%nboxc(1,1)
+        plr%nboxf(2,2)=nu2-plr%nboxc(1,2)
+        plr%nboxf(2,3)=nu3-plr%nboxc(1,3)
 !!$         else
 !!$            stop 'WRONG icoarse'
      end if
   else
      if (icoarse==1) then !coarse limits
-        nl1=plr%ns1
-        nl2=plr%ns2
-        nl3=plr%ns3
+        nl1=plr%nboxc(1,1)
+        nl2=plr%nboxc(1,2)
+        nl3=plr%nboxc(1,3)
 
-        nu1=plr%d%n1+plr%ns1
-        nu2=plr%d%n2+plr%ns2
-        nu3=plr%d%n3+plr%ns3
+        nu1=plr%nboxc(2,1)
+        nu2=plr%nboxc(2,2)
+        nu3=plr%nboxc(2,3)
      else if (icoarse == 2) then
-        nl1=plr%nboxf(1,1)+plr%ns1
-        nl2=plr%nboxf(1,2)+plr%ns2
-        nl3=plr%nboxf(1,3)+plr%ns3
+        nl1=plr%nboxf(1,1)+plr%nboxc(1,1)
+        nl2=plr%nboxf(1,2)+plr%nboxc(1,2)
+        nl3=plr%nboxf(1,3)+plr%nboxc(1,3)
 
-        nu1=plr%nboxf(2,1)+plr%ns1
-        nu2=plr%nboxf(2,2)+plr%ns2
-        nu3=plr%nboxf(2,3)+plr%ns3
+        nu1=plr%nboxf(2,1)+plr%nboxc(1,1)
+        nu2=plr%nboxf(2,2)+plr%nboxc(1,2)
+        nu3=plr%nboxf(2,3)+plr%nboxc(1,3)
 !!$         else
 !!$            stop 'WRONG icoarse, false case'
      end if
@@ -878,12 +882,12 @@ subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
      reducearr( 4,iat) = nl%projs(iat)%region%plr%wfd%nvctr_c
      reducearr( 5,iat) = nl%projs(iat)%region%plr%wfd%nseg_f
      reducearr( 6,iat) = nl%projs(iat)%region%plr%wfd%nvctr_f
-     reducearr( 7,iat) = nl%projs(iat)%region%plr%ns1
-     reducearr( 8,iat) = nl%projs(iat)%region%plr%ns2
-     reducearr( 9,iat) = nl%projs(iat)%region%plr%ns3
-     reducearr(10,iat) = nl%projs(iat)%region%plr%d%n1
-     reducearr(11,iat) = nl%projs(iat)%region%plr%d%n2
-     reducearr(12,iat) = nl%projs(iat)%region%plr%d%n3
+     reducearr( 7,iat) = nl%projs(iat)%region%plr%nboxc(1,1)
+     reducearr( 8,iat) = nl%projs(iat)%region%plr%nboxc(1,2)
+     reducearr( 9,iat) = nl%projs(iat)%region%plr%nboxc(1,3)
+     reducearr(10,iat) = nl%projs(iat)%region%plr%nboxc(2,1)
+     reducearr(11,iat) = nl%projs(iat)%region%plr%nboxc(2,2)
+     reducearr(12,iat) = nl%projs(iat)%region%plr%nboxc(2,3)
      reducearr(13,iat) = nl%projs(iat)%region%plr%nboxf(1,1)
      reducearr(14,iat) = nl%projs(iat)%region%plr%nboxf(1,2)
      reducearr(15,iat) = nl%projs(iat)%region%plr%nboxf(1,3)
@@ -903,12 +907,15 @@ subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
       nl%projs(iat)%region%plr%wfd%nvctr_c = reducearr( 4,iat)
       nl%projs(iat)%region%plr%wfd%nseg_f  = reducearr( 5,iat)
       nl%projs(iat)%region%plr%wfd%nvctr_f = reducearr( 6,iat)
-      nl%projs(iat)%region%plr%ns1         = reducearr( 7,iat)
-      nl%projs(iat)%region%plr%ns2         = reducearr( 8,iat)
-      nl%projs(iat)%region%plr%ns3         = reducearr( 9,iat)
-      nl%projs(iat)%region%plr%d%n1        = reducearr(10,iat)
-      nl%projs(iat)%region%plr%d%n2        = reducearr(11,iat)
-      nl%projs(iat)%region%plr%d%n3        = reducearr(12,iat)
+      nl%projs(iat)%region%plr%nboxc(1,1)         = reducearr( 7,iat)
+      nl%projs(iat)%region%plr%nboxc(1,2)         = reducearr( 8,iat)
+      nl%projs(iat)%region%plr%nboxc(1,3)         = reducearr( 9,iat)
+      nl%projs(iat)%region%plr%nboxc(2,1)         = reducearr( 10,iat)
+      nl%projs(iat)%region%plr%nboxc(2,2)         = reducearr( 11,iat)
+      nl%projs(iat)%region%plr%nboxc(2,3)         = reducearr( 12,iat)
+      nl%projs(iat)%region%plr%d%n1        = reducearr(10,iat)-reducearr(7,iat)
+      nl%projs(iat)%region%plr%d%n2        = reducearr(11,iat)-reducearr(8,iat)
+      nl%projs(iat)%region%plr%d%n3        = reducearr(12,iat)-reducearr(9,iat)
       nl%projs(iat)%region%plr%nboxf(1,1)      = reducearr(13,iat)
       nl%projs(iat)%region%plr%nboxf(1,2)      = reducearr(14,iat)
       nl%projs(iat)%region%plr%nboxf(1,3)      = reducearr(15,iat)

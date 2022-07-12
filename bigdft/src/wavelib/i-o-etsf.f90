@@ -258,9 +258,12 @@ module internal_etsf
       lr%geocode = "P"
       lr%hybrid_on = .false.
 
-      lr%ns1 = 0
-      lr%ns2 = 0
-      lr%ns3 = 0
+      lr%nboxc(1,1) = 0
+      lr%nboxc(1,2) = 0
+      lr%nboxc(1,3) = 0
+      lr%nboxc(2,1) = n1
+      lr%nboxc(2,2) = n2
+      lr%nboxc(2,3) = n3
 
       lr%d%n1 = n1
       lr%d%n2 = n2

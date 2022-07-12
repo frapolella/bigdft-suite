@@ -316,9 +316,9 @@ subroutine plot_wf(units_provided,orbname,nexpo,at,factor,lr,hgrids,rxyz,psi, &
   n1=lr%d%n1
   n2=lr%d%n2
   n3=lr%d%n3
-  n1s=lr%ns1
-  n2s=lr%ns2
-  n3s=lr%ns3
+  n1s=lr%nboxc(1,1)
+  n2s=lr%nboxc(1,2)
+  n3s=lr%nboxc(1,3)
   n1i=lr%d%n1i
   n2i=lr%d%n2i
   n3i=lr%d%n3i

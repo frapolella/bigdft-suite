@@ -271,8 +271,8 @@ subroutine draw_locregs(nlr,hx,hy,hz,Llr)
            do i1=0,Llr(ilr)%d%n1
               if (logrid_c(i1,i2,i3))&
                    write(22,'(a4,2x,3(1x,e10.3))') &
-                   message,real(i1+Llr(ilr)%ns1,gp)*hx,&
-                   real(i2+Llr(ilr)%ns2,gp)*hy,real(i3+Llr(ilr)%ns3,gp)*hz
+                   message,real(i1+Llr(ilr)%nboxc(1,1),gp)*hx,&
+                   real(i2+Llr(ilr)%nboxc(1,2),gp)*hy,real(i3+Llr(ilr)%nboxc(1,3),gp)*hz
            enddo
         enddo
      end do
@@ -282,8 +282,8 @@ subroutine draw_locregs(nlr,hx,hy,hz,Llr)
            do i1=0,Llr(ilr)%d%n1
               if (logrid_f(i1,i2,i3))&
                    write(22,'(a4,2x,3(1x,e10.3))') &
-                   message,real(i1+Llr(ilr)%ns1,gp)*hx,&
-                   real(i2+Llr(ilr)%ns2,gp)*hy,real(i3+Llr(ilr)%ns3,gp)*hz
+                   message,real(i1+Llr(ilr)%nboxc(1,1),gp)*hx,&
+                   real(i2+Llr(ilr)%nboxc(1,2),gp)*hy,real(i3+Llr(ilr)%nboxc(1,3),gp)*hz
            enddo
         enddo
      enddo

@@ -1011,9 +1011,9 @@ subroutine cut_at_boundaries(cut, tmb)
          i0=ii-i2*(tmb%lzd%llr(ilr)%d%n1+1)
          i1=i0+j1-j0
          do i=i0,i1
-            dist = ((tmb%lzd%llr(ilr)%ns1+i )*tmb%lzd%hgrids(1)-tmb%lzd%llr(ilr)%locregcenter(1))**2 &
-                 + ((tmb%lzd%llr(ilr)%ns2+i2)*tmb%lzd%hgrids(2)-tmb%lzd%llr(ilr)%locregcenter(2))**2 &
-                 + ((tmb%lzd%llr(ilr)%ns3+i3)*tmb%lzd%hgrids(3)-tmb%lzd%llr(ilr)%locregcenter(3))**2
+            dist = ((tmb%lzd%llr(ilr)%nboxc(1,1)+i )*tmb%lzd%hgrids(1)-tmb%lzd%llr(ilr)%locregcenter(1))**2 &
+                 + ((tmb%lzd%llr(ilr)%nboxc(1,2)+i2)*tmb%lzd%hgrids(2)-tmb%lzd%llr(ilr)%locregcenter(2))**2 &
+                 + ((tmb%lzd%llr(ilr)%nboxc(1,3)+i3)*tmb%lzd%hgrids(3)-tmb%lzd%llr(ilr)%locregcenter(3))**2
             if (dist>=cut2) then
                 icount=icount+1
                 tmb%psi(ishift+icount)=0.d0
@@ -1043,9 +1043,9 @@ subroutine cut_at_boundaries(cut, tmb)
          i0=ii-i2*(tmb%lzd%llr(ilr)%d%n1+1)
          i1=i0+j1-j0
          do i=i0,i1
-            dist = ((tmb%lzd%llr(ilr)%ns1+i )*tmb%lzd%hgrids(1)-tmb%lzd%llr(ilr)%locregcenter(1))**2 &
-                 + ((tmb%lzd%llr(ilr)%ns2+i2)*tmb%lzd%hgrids(2)-tmb%lzd%llr(ilr)%locregcenter(2))**2 &
-                 + ((tmb%lzd%llr(ilr)%ns3+i3)*tmb%lzd%hgrids(3)-tmb%lzd%llr(ilr)%locregcenter(3))**2
+            dist = ((tmb%lzd%llr(ilr)%nboxc(1,1)+i )*tmb%lzd%hgrids(1)-tmb%lzd%llr(ilr)%locregcenter(1))**2 &
+                 + ((tmb%lzd%llr(ilr)%nboxc(1,2)+i2)*tmb%lzd%hgrids(2)-tmb%lzd%llr(ilr)%locregcenter(2))**2 &
+                 + ((tmb%lzd%llr(ilr)%nboxc(1,3)+i3)*tmb%lzd%hgrids(3)-tmb%lzd%llr(ilr)%locregcenter(3))**2
             if (dist>=cut2) then
                 icount=icount+1 ; tmb%psi(ishift+icount)=0.d0
                 icount=icount+1 ; tmb%psi(ishift+icount)=0.d0

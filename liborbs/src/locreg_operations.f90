@@ -2398,9 +2398,9 @@ module locreg_operations
         x   = tmp - y * (Blr%d%n1+1)
 
     ! Shift between the beginning of the segment and the start of the Alr region
-        shift(1) = x + Blr%ns1 - Alr%ns1
-        shift(2) = y + Blr%ns2 - Alr%ns2
-        shift(3) = z + Blr%ns3 - Alr%ns3
+        shift(1) = x + Blr%nboxc(1,1) - Alr%nboxc(1,1)
+        shift(2) = y + Blr%nboxc(1,2) - Alr%nboxc(1,2)
+        shift(3) = z + Blr%nboxc(1,3) - Alr%nboxc(1,3)
 
     ! Write the shift in index form
         keymask(1,iseg) = shift(3)*(Alr%d%n1+1)*(Alr%d%n2+1) + shift(2)*(Alr%d%n1+1) + shift(1) + 1
@@ -2416,9 +2416,9 @@ module locreg_operations
         x   = tmp - y * (Blr%d%n1+1)
 
     ! Shift between the beginning of the segment and the start of the Alr region
-        shift(1) = x + Blr%ns1 - Alr%ns1
-        shift(2) = y + Blr%ns2 - Alr%ns2
-        shift(3) = z + Blr%ns3 - Alr%ns3
+        shift(1) = x + Blr%nboxc(1,1) - Alr%nboxc(1,1)
+        shift(2) = y + Blr%nboxc(1,2) - Alr%nboxc(1,2)
+        shift(3) = z + Blr%nboxc(1,3) - Alr%nboxc(1,3)
 
     ! Write the shift in index form
         keymask(2,iseg) = shift(3)*(Alr%d%n1+1)*(Alr%d%n2+1) + shift(2)*(Alr%d%n1+1) + shift(1) + 1

@@ -770,9 +770,9 @@ contains
     call f_zero(psi)
     call ylm_coefficients_new(ylm, 1, l - 1)
 
-    centre = rxyz - [cell_r(lr%mesh_coarse, lr%ns1 + 1, 1), &
-         & cell_r(lr%mesh_coarse, lr%ns2 + 1, 2), &
-         & cell_r(lr%mesh_coarse, lr%ns3 + 1, 3)]
+    centre = rxyz - [cell_r(lr%mesh_coarse, lr%nboxc(1,1) + 1, 1), &
+         & cell_r(lr%mesh_coarse, lr%nboxc(1,2) + 1, 2), &
+         & cell_r(lr%mesh_coarse, lr%nboxc(1,3) + 1, 3)]
     v = sqrt(lr%mesh%volume_element)
     do while(ylm_coefficients_next_m(ylm))
        call f_zero(projector_real)
@@ -881,9 +881,9 @@ contains
     call paw_spline(pawrad%rad, tproj, pawrad%mesh_size, &
          & (tproj(2) - tproj(1)) / (pawrad%rad(2) - pawrad%rad(1)), 0._dp, d2)
 
-    centre = rxyz - [cell_r(lr%mesh_coarse, lr%ns1 + 1, 1), &
-         & cell_r(lr%mesh_coarse, lr%ns2 + 1, 2), &
-         & cell_r(lr%mesh_coarse, lr%ns3 + 1, 3)]
+    centre = rxyz - [cell_r(lr%mesh_coarse, lr%nboxc(1,1) + 1, 1), &
+         & cell_r(lr%mesh_coarse, lr%nboxc(1,2) + 1, 2), &
+         & cell_r(lr%mesh_coarse, lr%nboxc(1,3) + 1, 3)]
     v = sqrt(lr%mesh%volume_element)
 
     do while(ylm_coefficients_next_m(ylm))

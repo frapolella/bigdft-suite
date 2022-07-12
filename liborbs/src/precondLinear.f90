@@ -160,7 +160,7 @@ subroutine differentiateBetweenBoundaryConditions(ncplx,lr,hx,hy,hz,kx,ky,kz,&
      do idx=1,ncplx
         call applyOperator(lr%d%n1,lr%d%n2,lr%d%n3,&
              lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),&
-             lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3), lr%ns1, lr%ns2, lr%ns3, &
+             lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3), lr%nboxc(1,1), lr%nboxc(1,2), lr%nboxc(1,3), &
              lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%keygloc,lr%wfd%keyvloc,&
              lr%wfd%nseg_f,lr%wfd%nvctr_f,&
              lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)),&

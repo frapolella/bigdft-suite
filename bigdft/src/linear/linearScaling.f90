@@ -1375,7 +1375,7 @@ end if
             psi_KS_fake = f_malloc0(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f)
             call writeonewave_linear(iunit, .true., 0, &
                  tmb%lzd%glr%d%n1, tmb%lzd%glr%d%n2, tmb%lzd%glr%d%n3, &
-                 tmb%lzd%glr%ns1, tmb%lzd%glr%ns2, tmb%lzd%glr%ns3, &
+                 tmb%lzd%glr%nboxc(1,1), tmb%lzd%glr%nboxc(1,2), tmb%lzd%glr%nboxc(1,3), &
                  tmb%lzd%hgrids(1), tmb%lzd%hgrids(2), tmb%lzd%hgrids(3), &
                  tmb%lzd%glr%locregCenter, tmb%lzd%glr%locrad, 4, 0.0d0, &  !put here the real potentialPrefac and Order
                  at%astruct%nat, rxyz, tmb%lzd%glr%wfd%nseg_c, tmb%lzd%glr%wfd%nvctr_c, &
