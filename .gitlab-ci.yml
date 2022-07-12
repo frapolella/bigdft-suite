@@ -1,13 +1,5 @@
 variables:
   SDK_DOCKER_IMAGE: "bigdft/sdk:latest"
-  SSH_PRIVATE_KEY: | 
-    -----BEGIN OPENSSH PRIVATE KEY-----
-    b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW
-    QyNTUxOQAAACB2gzVgwn5tsEGEKjuihTzmtZOWMYtJpeJWE4XiT5CGWwAAAJBH5WUuR+Vl
-    LgAAAAtzc2gtZWQyNTUxOQAAACB2gzVgwn5tsEGEKjuihTzmtZOWMYtJpeJWE4XiT5CGWw
-    AAAEAmXI8A2M2klJvKIOLz5nlVDw3xM+Kp8h3BtJrjQ6dzx3aDNWDCfm2wQYQqO6KFPOa1
-    k5Yxi0ml4lYTheJPkIZbAAAABmdpdGxhYgECAwQFBgc=
-    -----END OPENSSH PRIVATE KEY-----
 
 default:
   image: $SDK_DOCKER_IMAGE #ubuntu:latest
@@ -87,8 +79,6 @@ OpenCL:
     - apt-get update -y && apt-get install -yqqf openssh-client git unzip sshpass rsync --fix-missing
     - 'which ssh-agent || ( apt-get update -y && apt-get install openssh-client git -y )'
     - eval $(ssh-agent -s)
-    - echo ${SSH_PRIVATE_KEY}
-    - echo ${SSH_PRIVATE_KEY_TOOLKIT}
     - echo "$SSH_PRIVATE_KEY" | ssh-add - > /dev/null
     - mkdir -p ~/.ssh
     - chmod 700 ~/.ssh
