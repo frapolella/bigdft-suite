@@ -41,7 +41,7 @@ subroutine daub_to_isf(lr,w,psi,psir)
      call f_zero(psir)
 
      call uncompress_forstandard_short(lr%d%n1,lr%d%n2,lr%d%n3,&
-          lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,&
+          lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
           lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),  & 
           lr%wfd%nseg_f,lr%wfd%nvctr_f,&
           lr%wfd%keygloc(1,lr%wfd%nseg_c+iseg_f),lr%wfd%keyvloc(lr%wfd%nseg_c+iseg_f), &
@@ -49,7 +49,7 @@ subroutine daub_to_isf(lr,w,psi,psir)
           w%x_c,w%x_f)
 
      call comb_grow_all(lr%d%n1,lr%d%n2,lr%d%n3,&
-          lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,&
+          lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
           w%w1,w%w2,w%x_c,w%x_f,  & 
           psir,lr%bounds%kb%ibyz_c,&
           lr%bounds%gb%ibzxx_c,lr%bounds%gb%ibxxyy_c,&
@@ -64,10 +64,10 @@ subroutine daub_to_isf(lr,w,psi,psir)
              lr%wfd%keygloc(1,lr%wfd%nseg_c+iseg_f),lr%wfd%keyvloc(lr%wfd%nseg_c+iseg_f), &
              psi(1),psi(lr%wfd%nvctr_c+i_f),&
              w%x_c,w%x_f,&
-             lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3)
+             lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3))
 
         call comb_grow_all_hybrid(lr%d%n1,lr%d%n2,lr%d%n3,&
-             lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,&
+             lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
              w%nw1,w%nw2,w%w1,w%w2,w%x_c,w%x_f,psir,lr%bounds%gb)
      else
         call uncompress_per(lr%d%n1,lr%d%n2,lr%d%n3,lr%wfd%nseg_c,&
@@ -146,13 +146,13 @@ subroutine isf_to_daub(lr,w,psir,psi)
   select case(domain_geocode(lr%mesh%dom))
   case('F')
      call comb_shrink(lr%d%n1,lr%d%n2,lr%d%n3,&
-          lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,&
+          lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
           w%w1,w%w2,psir,&
           lr%bounds%kb%ibxy_c,lr%bounds%sb%ibzzx_c,lr%bounds%sb%ibyyzz_c,&
           lr%bounds%sb%ibxy_ff,lr%bounds%sb%ibzzx_f,lr%bounds%sb%ibyyzz_f,&
           w%x_c,w%x_f)
 
-     call compress_and_accumulate_standard(lr%d,lr%wfd,&
+     call compress_and_accumulate_standard(lr%d,lr%nboxf,lr%wfd,&
           lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
           lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
           w%x_c,w%x_f,psi(1),psi(ipsif))
@@ -174,9 +174,9 @@ subroutine isf_to_daub(lr,w,psir,psi)
      if (lr%hybrid_on) then
 
         call comb_shrink_hyb(lr%d%n1,lr%d%n2,lr%d%n3,&
-             lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,&
+             lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
              w%w2,w%w1,psir(1),w%x_c(1),w%x_f(1),lr%bounds%sb)
-        call compress_and_accumulate_standard(lr%d,lr%wfd,&
+        call compress_and_accumulate_standard(lr%d,lr%nboxf,lr%wfd,&
              lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
              lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
              w%x_c(1),w%x_f(1),psi(1),psi(ipsif))
@@ -248,7 +248,7 @@ subroutine daub_to_isf_locham(nspinor,lr,w,psi,psir)
      !call timing(iproc,'CrtDescriptors','ON') !temporary
      do idx=1,nspinor  
         call uncompress_forstandard(lr%d%n1,lr%d%n2,lr%d%n3,&
-             lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,  & 
+             lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  & 
              lr%wfd%nseg_c,lr%wfd%nvctr_c,&
              lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),  & 
              lr%wfd%nseg_f,lr%wfd%nvctr_f,&
@@ -259,7 +259,7 @@ subroutine daub_to_isf_locham(nspinor,lr,w,psi,psir)
         !call timing(iproc,'CrtDescriptors','OF') !temporary
         !call timing(iproc,'CrtLocPot     ','ON') !temporary
         call comb_grow_all(lr%d%n1,lr%d%n2,lr%d%n3,&
-             lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,&
+             lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
              w%w1,w%w2,w%x_c(1,idx),w%x_f(1,idx), & 
              psir(1,idx),lr%bounds%kb%ibyz_c,lr%bounds%gb%ibzxx_c,&
              lr%bounds%gb%ibxxyy_c,lr%bounds%gb%ibyz_ff,&
@@ -293,10 +293,10 @@ subroutine daub_to_isf_locham(nspinor,lr,w,psi,psir)
                 lr%wfd%keygloc(1,lr%wfd%nseg_c+iseg_f),lr%wfd%keyvloc(lr%wfd%nseg_c+iseg_f),   &
                 psi(1,idx),psi(lr%wfd%nvctr_c+i_f,idx),w%x_c(1,idx),w%x_f(1,idx),&
                 w%x_f1(1,idx),w%x_f2(1,idx),w%x_f3(1,idx),&
-                lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3)
+                lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3))
 
            call comb_grow_all_hybrid(lr%d%n1,lr%d%n2,lr%d%n3,&
-                lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,&
+                lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
                 w%nw1,w%nw2,&
                 w%w1,w%w2,w%x_c(1,idx),w%x_f(1,idx),psir(1,idx),lr%bounds%gb)
         end do

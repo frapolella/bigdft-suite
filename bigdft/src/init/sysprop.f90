@@ -554,9 +554,9 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
           iiorb=lorbs%isorb+iorb
           ilr=lorbs%inwhichlocreg(iiorb)
           ii = (lzd_lin%llr(ilr)%d%n1+1)*(lzd_lin%llr(ilr)%d%n2+1)*(lzd_lin%llr(ilr)%d%n3+1)
-          jj = 7*(lzd_lin%llr(ilr)%d%nfu1-lzd_lin%llr(ilr)%d%nfl1+1)*&
-                 (lzd_lin%llr(ilr)%d%nfu2-lzd_lin%llr(ilr)%d%nfl2+1)*&
-                 (lzd_lin%llr(ilr)%d%nfu3-lzd_lin%llr(ilr)%d%nfl3+1)
+          jj = 7*(lzd_lin%llr(ilr)%nboxf(2,1)-lzd_lin%llr(ilr)%nboxf(1,1)+1)*&
+                 (lzd_lin%llr(ilr)%nboxf(2,2)-lzd_lin%llr(ilr)%nboxf(1,2)+1)*&
+                 (lzd_lin%llr(ilr)%nboxf(2,3)-lzd_lin%llr(ilr)%nboxf(1,3)+1)
           times_convol(iiorb) = real(ii+jj,kind=8)
       end do
       if (nproc>1) then
@@ -575,9 +575,9 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
           ilr=lorbs%inwhichlocreg(iiorb)
           with_confpot = .true.
           call init_local_work_arrays(lzd_lin%llr(ilr)%d%n1, lzd_lin%llr(ilr)%d%n2, lzd_lin%llr(ilr)%d%n3, &
-               lzd_lin%llr(ilr)%d%nfl1, lzd_lin%llr(ilr)%d%nfu1, &
-               lzd_lin%llr(ilr)%d%nfl2, lzd_lin%llr(ilr)%d%nfu2, &
-               lzd_lin%llr(ilr)%d%nfl3, lzd_lin%llr(ilr)%d%nfu3, &
+               lzd_lin%llr(ilr)%nboxf(1,1), lzd_lin%llr(ilr)%nboxf(2,1), &
+               lzd_lin%llr(ilr)%nboxf(1,2), lzd_lin%llr(ilr)%nboxf(2,2), &
+               lzd_lin%llr(ilr)%nboxf(1,3), lzd_lin%llr(ilr)%nboxf(2,3), &
                with_confpot, precond_convol_workarrays(iorb))
           kx=lorbs%kpts(1,lorbs%iokpt(iorb))
           ky=lorbs%kpts(2,lorbs%iokpt(iorb))
@@ -588,8 +588,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
              ncplx=1
           end if
 !!$          call allocate_work_arrays(lzd_lin%llr(ilr)%geocode, lzd_lin%llr(ilr)%hybrid_on, &
-          call allocate_work_arrays(lzd_lin%llr(ilr)%mesh, lzd_lin%llr(ilr)%hybrid_on, &
-               ncplx, lzd_lin%llr(ilr)%d, precond_workarrays(iorb))
+          call allocate_work_arrays(lzd_lin%llr(ilr), ncplx, precond_workarrays(iorb))
       end do
 
 

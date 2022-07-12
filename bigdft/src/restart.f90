@@ -2506,13 +2506,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
               nbox(2,2)=Lzd_old%Llr(ilr)%d%n2+Lzd_old%Llr(ilr)%ns2
               nbox(1,3)=Lzd_old%Llr(ilr)%ns3
               nbox(2,3)=Lzd_old%Llr(ilr)%d%n3+Lzd_old%Llr(ilr)%ns3
-              nboxf(1,1)=tmb%lzd%glr%d%nfl1
-              nboxf(1,2)=tmb%lzd%glr%d%nfl2
-              nboxf(1,3)=tmb%lzd%glr%d%nfl3
-              
-              nboxf(2,1)=tmb%lzd%glr%d%nfu1
-              nboxf(2,2)=tmb%lzd%glr%d%nfu2
-              nboxf(2,3)=tmb%lzd%glr%d%nfu3
+              nboxf=tmb%lzd%glr%nboxf
                    
               !call lr_box(Lzd_old%Llr(ilr),tmb%lzd%glr,lzd_old%hgrids)!,nbox,.false.)
 !!$              call reset_lr(Lzd_old%Llr(ilr),'F',lzd_old%hgrids,nbox,tmb%lzd%glr%geocode)

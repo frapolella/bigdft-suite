@@ -43,13 +43,13 @@ contains
     plr%d%n2=nbox(2,2) - nbox(1,2)
     plr%d%n3=nbox(2,3) - nbox(1,3)
 
-    plr%d%nfl1=nboxf(1,1)-plr%ns1
-    plr%d%nfl2=nboxf(1,2)-plr%ns2
-    plr%d%nfl3=nboxf(1,3)-plr%ns3
+    plr%nboxf(1,1)=nboxf(1,1)-plr%ns1
+    plr%nboxf(1,2)=nboxf(1,2)-plr%ns2
+    plr%nboxf(1,3)=nboxf(1,3)-plr%ns3
 
-    plr%d%nfu1=nboxf(2,1)-plr%ns1
-    plr%d%nfu2=nboxf(2,2)-plr%ns2
-    plr%d%nfu3=nboxf(2,3)-plr%ns3
+    plr%nboxf(2,1)=nboxf(2,1)-plr%ns1
+    plr%nboxf(2,2)=nboxf(2,2)-plr%ns2
+    plr%nboxf(2,3)=nboxf(2,3)-plr%ns3
   end subroutine box_to_plr_limits
 
   !> Finds the size of the smallest subbox that contains a localization region made

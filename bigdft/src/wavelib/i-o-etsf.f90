@@ -273,12 +273,12 @@ module internal_etsf
       logrid_c = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid_c')
       logrid_f = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid_f')
 
-      lr%d%nfl1 = n1
-      lr%d%nfl2 = n2
-      lr%d%nfl3 = n3
-      lr%d%nfu1 = 0
-      lr%d%nfu2 = 0
-      lr%d%nfu3 = 0
+      lr%nboxf(1,1) = n1
+      lr%nboxf(1,2) = n2
+      lr%nboxf(1,3) = n3
+      lr%nboxf(2,1) = 0
+      lr%nboxf(2,2) = 0
+      lr%nboxf(2,3) = 0
 
       logrid_c(:,:,:) = .false.
       logrid_f(:,:,:) = .false.
@@ -286,27 +286,27 @@ module internal_etsf
          logrid_c(gcoord(1, i), gcoord(2, i), gcoord(3, i)) = .true.
          if (nvctr(i) == 8) then
             logrid_f(gcoord(1, i), gcoord(2, i), gcoord(3, i)) = .true.
-            lr%d%nfl1 = min(lr%d%nfl1, gcoord(1, i))
-            lr%d%nfl2 = min(lr%d%nfl2, gcoord(2, i))
-            lr%d%nfl3 = min(lr%d%nfl3, gcoord(3, i))
-            lr%d%nfu1 = max(lr%d%nfu1, gcoord(1, i))
-            lr%d%nfu2 = max(lr%d%nfu2, gcoord(2, i))
-            lr%d%nfu3 = max(lr%d%nfu3, gcoord(3, i))
+            lr%nboxf(1,1) = min(lr%nboxf(1,1), gcoord(1, i))
+            lr%nboxf(1,2) = min(lr%nboxf(1,2), gcoord(2, i))
+            lr%nboxf(1,3) = min(lr%nboxf(1,3), gcoord(3, i))
+            lr%nboxf(2,1) = max(lr%nboxf(2,1), gcoord(1, i))
+            lr%nboxf(2,2) = max(lr%nboxf(2,2), gcoord(2, i))
+            lr%nboxf(2,3) = max(lr%nboxf(2,3), gcoord(3, i))
          end if
       end do
 
       !correct the values of the delimiter if there are no wavelets
-      if (lr%d%nfl1 == n1 .and. lr%d%nfu1 == 0) then
-         lr%d%nfl1 = n1 / 2
-         lr%d%nfu1 = n1 / 2
+      if (lr%nboxf(1,1) == n1 .and. lr%nboxf(2,1) == 0) then
+         lr%nboxf(1,1) = n1 / 2
+         lr%nboxf(2,1) = n1 / 2
       end if
-      if (lr%d%nfl2 == n2 .and. lr%d%nfu2 == 0) then
-         lr%d%nfl2 = n2 / 2
-         lr%d%nfu2 = n2 / 2
+      if (lr%nboxf(1,2) == n2 .and. lr%nboxf(2,2) == 0) then
+         lr%nboxf(1,2) = n2 / 2
+         lr%nboxf(2,2) = n2 / 2
       end if
-      if (lr%d%nfl3 == n3 .and. lr%d%nfu3 == 0) then
-         lr%d%nfl3 = n3 / 2
-         lr%d%nfu3 = n3 / 2
+      if (lr%nboxf(1,3) == n3 .and. lr%nboxf(2,3) == 0) then
+         lr%nboxf(1,3) = n3 / 2
+         lr%nboxf(2,3) = n3 / 2
       end if
 
       call wfd_from_grids(logrid_c, logrid_f, .true., lr)

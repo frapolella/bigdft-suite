@@ -835,12 +835,12 @@ subroutine determine_wfdSphere(Glr,hx,hy,hz,Llr)!,outofzone)
   Gice(2) = Glr%ns2 + Glr%d%n2
   Gice(3) = Glr%ns3 + Glr%d%n3
   ! starting and ending point of fine grid in Global region
-  Gifs(1) = Glr%d%nfl1 + Glr%ns1
-  Gifs(2) = Glr%d%nfl2 + Glr%ns2
-  Gifs(3) = Glr%d%nfl3 + Glr%ns3
-  Gife(1) = Glr%d%nfu1 + Glr%ns1
-  Gife(2) = Glr%d%nfu2 + Glr%ns2
-  Gife(3) = Glr%d%nfu3 + Glr%ns3
+  Gifs(1) = Glr%nboxf(1,1) + Glr%ns1
+  Gifs(2) = Glr%nboxf(1,2) + Glr%ns2
+  Gifs(3) = Glr%nboxf(1,3) + Glr%ns3
+  Gife(1) = Glr%nboxf(2,1) + Glr%ns1
+  Gife(2) = Glr%nboxf(2,2) + Glr%ns2
+  Gife(3) = Glr%nboxf(2,3) + Glr%ns3
   ! periodicity
   period(1) = Glr%d%n1+1
   period(2) = Glr%d%n2+1
@@ -902,12 +902,12 @@ subroutine determine_wfdSphere(Glr,hx,hy,hz,Llr)!,outofzone)
 
 
   ! Assign values to Llr
-  Llr%d%nfl1 = Lifs(1)
-  Llr%d%nfl2 = Lifs(2)
-  Llr%d%nfl3 = Lifs(3)
-  Llr%d%nfu1 = Life(1)
-  Llr%d%nfu2 = Life(2)
-  Llr%d%nfu3 = Life(3)
+  Llr%nboxf(1,1) = Lifs(1)
+  Llr%nboxf(1,2) = Lifs(2)
+  Llr%nboxf(1,3) = Lifs(3)
+  Llr%nboxf(2,1) = Life(1)
+  Llr%nboxf(2,2) = Life(2)
+  Llr%nboxf(2,3) = Life(3)
 
   ! define the wavefunction descriptors inside the localisation region
   call extract_from_sphere(Llr%wfd, glr%d%n1, glr%d%n2, glr%d%n3, &
@@ -952,12 +952,12 @@ subroutine determine_wfd_periodicity(Glr,Llr)!,outofzone)
   nbox(2, 2) = Llr%ns2 + Llr%d%n2
   nbox(2, 3) = Llr%ns3 + Llr%d%n3
   ! starting and ending point of fine grid in Global region
-  Gifs(1) = Glr%d%nfl1 + Glr%ns1
-  Gifs(2) = Glr%d%nfl2 + Glr%ns2
-  Gifs(3) = Glr%d%nfl3 + Glr%ns3
-  Gife(1) = Glr%d%nfu1 + Glr%ns1
-  Gife(2) = Glr%d%nfu2 + Glr%ns2
-  Gife(3) = Glr%d%nfu3 + Glr%ns3
+  Gifs(1) = Glr%nboxf(1,1) + Glr%ns1
+  Gifs(2) = Glr%nboxf(1,2) + Glr%ns2
+  Gifs(3) = Glr%nboxf(1,3) + Glr%ns3
+  Gife(1) = Glr%nboxf(2,1) + Glr%ns1
+  Gife(2) = Glr%nboxf(2,2) + Glr%ns2
+  Gife(3) = Glr%nboxf(2,3) + Glr%ns3
   ! periodicity
   period(1) = Glr%d%n1
   period(2) = Glr%d%n2
@@ -994,12 +994,12 @@ subroutine determine_wfd_periodicity(Glr,Llr)!,outofzone)
   end do
 
   ! Assign values to Llr
-  Llr%d%nfl1 = Lifs(1)
-  Llr%d%nfl2 = Lifs(2)
-  Llr%d%nfl3 = Lifs(3)
-  Llr%d%nfu1 = Life(1)
-  Llr%d%nfu2 = Life(2)
-  Llr%d%nfu3 = Life(3)
+  Llr%nboxf(1,1) = Lifs(1)
+  Llr%nboxf(1,2) = Lifs(2)
+  Llr%nboxf(1,3) = Lifs(3)
+  Llr%nboxf(2,1) = Life(1)
+  Llr%nboxf(2,2) = Life(2)
+  Llr%nboxf(2,3) = Life(3)
 
   call extract_from_box(Llr%wfd, Glr%d%n1,Glr%d%n2,Glr%d%n3, Glr%wfd, nbox, Llr%outofzone)
 

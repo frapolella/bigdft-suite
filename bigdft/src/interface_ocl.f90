@@ -709,7 +709,7 @@ subroutine preconditionall_OCL(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero,GPU)
      gnrm=0.0_dp
      gnrm_zero=0.0_dp
 !!$  call allocate_work_arrays(lr%geocode,lr%hybrid_on,orbs%nspinor,lr%d,w)
-  call allocate_work_arrays(lr%mesh,lr%hybrid_on,orbs%nspinor,lr%d,w)
+  call allocate_work_arrays(lr,orbs%nspinor,w)
   if (orbs%norbp >0) ikpt=orbs%iokpt(1)
   do iorb=1,orbs%norbp
      !if it is the first orbital or the k-point has changed calculate the max

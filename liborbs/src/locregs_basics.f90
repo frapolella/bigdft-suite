@@ -62,7 +62,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
 
      do idx=1,nspinor
         call uncompress_forstandard(lr%d%n1,lr%d%n2,lr%d%n3,&
-             lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,  & 
+             lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  & 
              lr%wfd%nseg_c,lr%wfd%nvctr_c,&
              lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),  & 
              lr%wfd%nseg_f,lr%wfd%nvctr_f,&
@@ -75,7 +75,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
         call f_zero(w%nyf,w%y_f(1,idx))
 
         call ConvolkineticT(lr%d%n1,lr%d%n2,lr%d%n3,&
-             lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,  &
+             lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  &
              hgrids(1),hgrids(2),hgrids(3), &        !here the grid spacings are supposed to be equal. SM: not any more
              lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,&
              lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f, &
@@ -85,7 +85,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
         ekin=ekin+ekino
 
         !new compression routine in standard form
-        call compress_and_accumulate_standard(lr%d,lr%wfd,&
+        call compress_and_accumulate_standard(lr%d,lr%nboxf,lr%wfd,&
              lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
              lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
              w%y_c(1,idx),w%y_f(1,idx),&
@@ -179,20 +179,20 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
                 lr%wfd%keygloc(1,isegf),lr%wfd%keyvloc(isegf),   &
                 psi(1,idx),psi(ipsif,idx),w%x_c(1,idx),w%x_f(1,idx),&
                 w%x_f1(1,idx),w%x_f2(1,idx),w%x_f3(1,idx),&
-                lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3)
+                lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3))
 
            call f_zero(w%nyc,w%y_c(1,idx))
            call f_zero(w%nyf,w%y_f(1,idx))
 
            call convolut_kinetic_hyb_T(lr%d%n1,lr%d%n2,lr%d%n3, &
-                lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,  &
+                lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  &
                 hgridh,w%x_c(1,idx),w%x_f(1,idx),w%y_c(1,idx),w%y_f(1,idx),kstrteno,&
                 w%x_f1(1,idx),w%x_f2(1,idx),w%x_f3(1,idx),lr%bounds%kb%ibyz_f,&
                 lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f)
            kstrten=kstrten+kstrteno
            !ekin=ekin+ekino
 
-           call compress_and_accumulate_standard(lr%d,lr%wfd,&
+           call compress_and_accumulate_standard(lr%d,lr%nboxf,lr%wfd,&
                 lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                 lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                 w%y_c(1,idx),w%y_f(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
@@ -376,9 +376,9 @@ subroutine psi_to_tpsi_dir(hgrids,lr,psi,w,hpsi_x, hpsi_y, hpsi_z)
   !!call daub_to_isf_locham(orbs%nspinor, lzd%llr(ilr), wrk_lh, psi(ist), psir)
   scal = 1._wp
   call uncompress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
-       lr%d%nfl1, lr%d%nfu1, &
-       lr%d%nfl2, lr%d%nfu2, &
-       lr%d%nfl3, lr%d%nfu3, &
+       lr%nboxf(1,1), lr%nboxf(2,1), &
+       lr%nboxf(1,2), lr%nboxf(2,2), &
+       lr%nboxf(1,3), lr%nboxf(2,3), &
        lr%wfd%nseg_c, lr%wfd%nvctr_c, &
        lr%wfd%keygloc(1,1), lr%wfd%keyvloc(1), &
        lr%wfd%nseg_f, lr%wfd%nvctr_f, &
@@ -394,9 +394,9 @@ subroutine psi_to_tpsi_dir(hgrids,lr,psi,w,hpsi_x, hpsi_y, hpsi_z)
      !!call convolut_kinetic_per_T_1D(2*lr%d%n1+1, 2*lr%d%n2+1, 2*lr%d%n3+1, &
      !!     hgridh(idir), idir, w%x_c(1,1), w%y_c(1,1))
      call ConvolkineticT(lr%d%n1, lr%d%n2, lr%d%n3, &
-          lr%d%nfl1, lr%d%nfu1, &
-          lr%d%nfl2, lr%d%nfu2, &
-          lr%d%nfl3, lr%d%nfu3, &
+          lr%nboxf(1,1), lr%nboxf(2,1), &
+          lr%nboxf(1,2), lr%nboxf(2,2), &
+          lr%nboxf(1,3), lr%nboxf(2,3), &
           hgrids(1), hgrids(2), hgrids(3), &
           lr%bounds%kb%ibyz_c, lr%bounds%kb%ibxz_c, lr%bounds%kb%ibxy_c, &
           lr%bounds%kb%ibyz_f, lr%bounds%kb%ibxz_f, lr%bounds%kb%ibxy_f, &
@@ -407,9 +407,9 @@ subroutine psi_to_tpsi_dir(hgrids,lr,psi,w,hpsi_x, hpsi_y, hpsi_z)
      select case (idir)
         case (1)
            call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
-                lr%d%nfl1, lr%d%nfu1, &
-                lr%d%nfl2, lr%d%nfu2, &
-                lr%d%nfl3, lr%d%nfu3, &
+                lr%nboxf(1,1), lr%nboxf(2,1), &
+                lr%nboxf(1,2), lr%nboxf(2,2), &
+                lr%nboxf(1,3), lr%nboxf(2,3), &
                 lr%wfd%nseg_c, lr%wfd%nvctr_c, &
                 lr%wfd%keygloc(1,1), lr%wfd%keyvloc(1), &
                 lr%wfd%nseg_f, lr%wfd%nvctr_f, &
@@ -418,9 +418,9 @@ subroutine psi_to_tpsi_dir(hgrids,lr,psi,w,hpsi_x, hpsi_y, hpsi_z)
                 scal, w%y_c(1,1), w%y_f(1,1), hpsi_x(1), hpsi_x(lr%wfd%nvctr_c+min(1, lr%wfd%nvctr_f)))
         case (2)
            call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
-                lr%d%nfl1, lr%d%nfu1, &
-                lr%d%nfl2, lr%d%nfu2, &
-                lr%d%nfl3, lr%d%nfu3, &
+                lr%nboxf(1,1), lr%nboxf(2,1), &
+                lr%nboxf(1,2), lr%nboxf(2,2), &
+                lr%nboxf(1,3), lr%nboxf(2,3), &
                 lr%wfd%nseg_c, lr%wfd%nvctr_c, &
                 lr%wfd%keygloc(1,1), lr%wfd%keyvloc(1), &
                 lr%wfd%nseg_f, lr%wfd%nvctr_f, &
@@ -429,9 +429,9 @@ subroutine psi_to_tpsi_dir(hgrids,lr,psi,w,hpsi_x, hpsi_y, hpsi_z)
                 scal, w%y_c(1,1), w%y_f(1,1), hpsi_y(1), hpsi_y(lr%wfd%nvctr_c+min(1, lr%wfd%nvctr_f)))
         case (3)
            call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
-                lr%d%nfl1, lr%d%nfu1, &
-                lr%d%nfl2, lr%d%nfu2, &
-                lr%d%nfl3, lr%d%nfu3, &
+                lr%nboxf(1,1), lr%nboxf(2,1), &
+                lr%nboxf(1,2), lr%nboxf(2,2), &
+                lr%nboxf(1,3), lr%nboxf(2,3), &
                 lr%wfd%nseg_c, lr%wfd%nvctr_c, &
                 lr%wfd%keygloc(1,1), lr%wfd%keyvloc(1), &
                 lr%wfd%nseg_f, lr%wfd%nvctr_f, &
@@ -523,8 +523,8 @@ subroutine get_one_derivative_supportfunction(lr,phi,phid)
 
    ! Uncompress the wavefunction.
    call uncompress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
-        lr%d%nfl1, lr%d%nfu1, & 
-        lr%d%nfl2, lr%d%nfu2, lr%d%nfl3, lr%d%nfu3,  &
+        lr%nboxf(1,1), lr%nboxf(2,1), & 
+        lr%nboxf(1,2), lr%nboxf(2,2), lr%nboxf(1,3), lr%nboxf(2,3),  &
         lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc,  &
         lr%wfd%nseg_f, lr%wfd%nvctr_f, &
         lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
@@ -533,16 +533,16 @@ subroutine get_one_derivative_supportfunction(lr,phi,phid)
 
 
    call createDerivativeBasis(lr%d%n1, lr%d%n2, lr%d%n3, &
-        lr%d%nfl1, lr%d%nfu1, lr%d%nfl2, lr%d%nfu2, &
-        lr%d%nfl3, lr%d%nfu3,  &
+        lr%nboxf(1,1), lr%nboxf(2,1), lr%nboxf(1,2), lr%nboxf(2,2), &
+        lr%nboxf(1,3), lr%nboxf(2,3),  &
         lr%bounds%kb%ibyz_c, lr%bounds%kb%ibxz_c, lr%bounds%kb%ibxy_c, &
         lr%bounds%kb%ibyz_f, lr%bounds%kb%ibxz_f, lr%bounds%kb%ibxy_f, &
         w_c, w_f, w_f1, w_f2, w_f3, phix_c, phix_f, phiy_c, phiy_f, phiz_c, phiz_f)
 
    ! Compress the x wavefunction.
    call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
-        lr%d%nfl1, lr%d%nfu1, &
-        lr%d%nfl2, lr%d%nfu2, lr%d%nfl3, lr%d%nfu3, &
+        lr%nboxf(1,1), lr%nboxf(2,1), &
+        lr%nboxf(1,2), lr%nboxf(2,2), lr%nboxf(1,3), lr%nboxf(2,3), &
         lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc, &
         lr%wfd%nseg_f, lr%wfd%nvctr_f, &
         lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
@@ -553,8 +553,8 @@ subroutine get_one_derivative_supportfunction(lr,phi,phid)
    isty_c = 1 + lr%wfd%nvctr_c + 7*lr%wfd%nvctr_f
    isty_f = 1 + 2*lr%wfd%nvctr_c + 7*lr%wfd%nvctr_f
    call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
-        lr%d%nfl1, lr%d%nfu1, &
-        lr%d%nfl2, lr%d%nfu2, lr%d%nfl3, lr%d%nfu3, &
+        lr%nboxf(1,1), lr%nboxf(2,1), &
+        lr%nboxf(1,2), lr%nboxf(2,2), lr%nboxf(1,3), lr%nboxf(2,3), &
         lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc, &
         lr%wfd%nseg_f, lr%wfd%nvctr_f, &
         lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
@@ -565,8 +565,8 @@ subroutine get_one_derivative_supportfunction(lr,phi,phid)
    istz_c = 1 + 2*(lr%wfd%nvctr_c + 7*lr%wfd%nvctr_f)
    istz_f = 1 + 3*lr%wfd%nvctr_c + 2*7*lr%wfd%nvctr_f
    call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
-        lr%d%nfl1, lr%d%nfu1, &
-        lr%d%nfl2, lr%d%nfu2, lr%d%nfl3, lr%d%nfu3, &
+        lr%nboxf(1,1), lr%nboxf(2,1), &
+        lr%nboxf(1,2), lr%nboxf(2,2), lr%nboxf(1,3), lr%nboxf(2,3), &
         lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc, &
         lr%wfd%nseg_f, lr%wfd%nvctr_f, &
         lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
@@ -580,14 +580,14 @@ contains
   subroutine allocateWorkarrays()
     use dynamic_memory
     ! THIS IS COPIED FROM allocate_work_arrays. Works only for free boundary.
-    nf=(lr%d%nfu1-lr%d%nfl1+1)*(lr%d%nfu2-lr%d%nfl2+1)* &
-       (lr%d%nfu3-lr%d%nfl3+1)
+    nf=(lr%nboxf(2,1)-lr%nboxf(1,1)+1)*(lr%nboxf(2,2)-lr%nboxf(1,2)+1)* &
+       (lr%nboxf(2,3)-lr%nboxf(1,3)+1)
 
     ! Allocate work arrays
     w_c = f_malloc0((/ 0.to.lr%d%n1, 0.to.lr%d%n2, 0.to.lr%d%n3 /),id='w_c')
 
-    w_f = f_malloc0((/ 1.to.7 , lr%d%nfl1.to.lr%d%nfu1 , lr%d%nfl2.to.lr%d%nfu2 , &
-                 lr%d%nfl3 .to. lr%d%nfu3/),id='w_f')
+    w_f = f_malloc0((/ 1.to.7 , lr%nboxf(1,1).to.lr%nboxf(2,1) , lr%nboxf(1,2).to.lr%nboxf(2,2) , &
+                 lr%nboxf(1,3) .to. lr%nboxf(2,3)/),id='w_f')
 
   
     w_f1 = f_malloc0(nf,id='w_f1')
@@ -597,19 +597,19 @@ contains
     w_f3 = f_malloc0(nf,id='w_f3')
   
   
-    phix_f = f_malloc0((/ 1.to.7, lr%d%nfl1.to.lr%d%nfu1, lr%d%nfl2.to.lr%d%nfu2, &
-                              lr%d%nfl3.to.lr%d%nfu3 /),id='phix_f')
+    phix_f = f_malloc0((/ 1.to.7, lr%nboxf(1,1).to.lr%nboxf(2,1), lr%nboxf(1,2).to.lr%nboxf(2,2), &
+                              lr%nboxf(1,3).to.lr%nboxf(2,3) /),id='phix_f')
 
     phix_c = f_malloc0((/ 0.to.lr%d%n1, 0.to.lr%d%n2, 0.to.lr%d%n3 /),id='phix_c')
     !call to_zero((lr%d%n1+1)*(lr%d%n2+1)*(lr%d%n3+1), phix_c(0,0,0))
 
-    phiy_f = f_malloc0((/ 1.to.7, lr%d%nfl1.to.lr%d%nfu1, lr%d%nfl2.to.lr%d%nfu2, &
-                              lr%d%nfl3.to.lr%d%nfu3 /),id='phiy_f')
+    phiy_f = f_malloc0((/ 1.to.7, lr%nboxf(1,1).to.lr%nboxf(2,1), lr%nboxf(1,2).to.lr%nboxf(2,2), &
+                              lr%nboxf(1,3).to.lr%nboxf(2,3) /),id='phiy_f')
 
     phiy_c = f_malloc0((/ 0.to.lr%d%n1, 0.to.lr%d%n2, 0.to.lr%d%n3 /),id='phiy_c')
 
-    phiz_f = f_malloc0((/ 1.to.7, lr%d%nfl1.to.lr%d%nfu1, lr%d%nfl2.to.lr%d%nfu2, &
-                              lr%d%nfl3.to.lr%d%nfu3 /),id='phiz_f')
+    phiz_f = f_malloc0((/ 1.to.7, lr%nboxf(1,1).to.lr%nboxf(2,1), lr%nboxf(1,2).to.lr%nboxf(2,2), &
+                              lr%nboxf(1,3).to.lr%nboxf(2,3) /),id='phiz_f')
 
     phiz_c = f_malloc0((/ 0.to.lr%d%n1, 0.to.lr%d%n2, 0.to.lr%d%n3 /),id='phiz_c')
   

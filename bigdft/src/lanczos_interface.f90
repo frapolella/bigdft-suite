@@ -865,7 +865,7 @@ contains
 
 
 !!$    call allocate_work_arrays('P',.true.,1,ha%Lzd%Glr%d,w)
-    call allocate_work_arrays(ha%Lzd%Glr%mesh,.true.,1,ha%Lzd%Glr%d,w)
+    call allocate_work_arrays(ha%Lzd%Glr,1,w)
 
     if (domain_geocode(ha%Lzd%Glr%mesh%dom) /= 'P') &
        call f_err_throw("Only Periodic BC should work here",err_name='BIGDFT_RUNTIME_ERROR')

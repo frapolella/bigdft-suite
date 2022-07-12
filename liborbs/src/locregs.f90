@@ -24,12 +24,6 @@ module locregs
      integer :: n1   = 0
      integer :: n2   = 0
      integer :: n3   = 0 !< Coarse grid dimensions
-     integer :: nfl1 = 0
-     integer :: nfu1 = 0
-     integer :: nfl2 = 0
-     integer :: nfu2 = 0
-     integer :: nfl3 = 0
-     integer :: nfu3 = 0 !< Lower and upper indices of fine grid in 3D
      integer :: n1i  = 0
      integer :: n2i  = 0
      integer :: n3i  = 0 !< ISF grid dimension (roughly 2*n+buffer)
@@ -52,6 +46,7 @@ module locregs
      real(gp) :: locrad_kernel = 0.0_gp             !< Cutoff radius of the localization region (kernel)
      real(gp) :: locrad_mult = 0.0_gp               !< Cutoff radius of the localization region for the sparse matrix multiplications
      type(grid_dimensions) :: d               !< Grid dimensions in old different wavelet basis
+     integer, dimension(2, 3) :: nboxf !< Bounding box of the fine grid
      type(wavefunctions_descriptors) :: wfd
      type(convolutions_bounds) :: bounds
      type(cell) :: mesh !<defines the cell of the system
@@ -954,6 +949,7 @@ contains
     glrout%outofzone= glrin%outofzone
 
     call copy_grid_dimensions(glrin%d, glrout%d)
+    glrout%nboxf = glrin%nboxf
     call copy_wfd(glrin%wfd, glrout%wfd)
     call copy_convolutions_bounds(glrin%bounds, glrout%bounds)
 
@@ -974,12 +970,6 @@ contains
     dout%n1 = din%n1
     dout%n2 = din%n2
     dout%n3 = din%n3
-    dout%nfl1 = din%nfl1
-    dout%nfu1 = din%nfu1
-    dout%nfl2 = din%nfl2
-    dout%nfu2 = din%nfu2
-    dout%nfl3 = din%nfl3
-    dout%nfu3 = din%nfu3
     dout%n1i = din%n1i
     dout%n2i = din%n2i
     dout%n3i = din%n3i
@@ -996,8 +986,7 @@ contains
     if (associated(lr%bounds%kb%ibyz_c)) return
 
     call locreg_bounds(lr%d%n1,lr%d%n2,lr%d%n3,&
-         lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,&
-         lr%d%nfl3,lr%d%nfu3,lr%wfd,lr%bounds)
+         lr%nboxf,lr%wfd,lr%bounds)
 
   end subroutine ensure_locreg_bounds
 
@@ -1168,11 +1157,9 @@ contains
 
     end subroutine check_overlap_from_descriptors_periodic
 
-    pure function grid_init(peri,n1,n2,n3,nfl1,nfl2,nfl3,nfu1,nfu2,nfu3,&
-         ns1,ns2,ns3) result(g)
+    pure function grid_init(peri,n1,n2,n3,ns1,ns2,ns3) result(g)
       implicit none
       integer, intent(in) :: n1,n2,n3
-      integer, intent(in) :: nfl1,nfl2,nfl3,nfu1,nfu2,nfu3
       integer, intent(in) :: ns1,ns2,ns3
       logical, dimension(3), intent(in) :: peri !<periodic dimensions
       type(grid_dimensions) :: g
@@ -1182,16 +1169,6 @@ contains
       g%n1=n1-ns1
       g%n2=n2-ns2
       g%n3=n3-ns3
-
-      !dimensions of the fine grid inside the localisation region
-      g%nfl1=max(ns1,nfl1)-ns1
-      g%nfl2=max(ns2,nfl2)-ns2
-      g%nfl3=max(ns3,nfl3)-ns3
-
-      !NOTE: This will not work with symmetries (must change it)
-      g%nfu1=min(n1,nfu1)-ns1
-      g%nfu2=min(n2,nfu2)-ns2
-      g%nfu3=min(n3,nfu3)-ns3
 
       if (peri(1)) then
          g%n1i=2*g%n1+2
@@ -1251,8 +1228,16 @@ contains
       peri=domain_periodic_dims(dom)
 
       lr%d=grid_init(peri,nbox(2,1),nbox(2,2),nbox(2,3),&
-           nboxf(1,1),nboxf(1,2),nboxf(1,3),nboxf(2,1),nboxf(2,2),nboxf(2,3),&
-         lr%ns1,lr%ns2,lr%ns3)
+           lr%ns1,lr%ns2,lr%ns3)
+      !dimensions of the fine grid inside the localisation region
+      lr%nboxf(1,1)=max(nbox(1,1),nboxf(1,1))-lr%ns1
+      lr%nboxf(1,2)=max(nbox(1,2),nboxf(1,2))-lr%ns2
+      lr%nboxf(1,3)=max(nbox(1,3),nboxf(1,3))-lr%ns3
+      !NOTE: This will not work with symmetries (must change it)
+      lr%nboxf(2,1)=min(nbox(2,1),nboxf(2,1))-lr%ns1
+      lr%nboxf(2,2)=min(nbox(2,2),nboxf(2,2))-lr%ns2
+      lr%nboxf(2,3)=min(nbox(2,3),nboxf(2,3))-lr%ns3
+
       ndims(1)=lr%d%n1i
       ndims(2)=lr%d%n2i
       ndims(3)=lr%d%n3i
@@ -1745,7 +1730,7 @@ contains
       !local variables
       !character(len=1) :: geocode
       logical :: correct
-      integer, dimension(2,3) :: nbox_lr, fnbox_lr
+      integer, dimension(2,3) :: nbox_lr
       real(gp), dimension(3) :: hgridsh
       type(domain) :: dom
 
@@ -1758,14 +1743,8 @@ contains
       call correct_lr_extremes(lr,Glr,dom,correct,nbox_lr,nbox)
 
       hgridsh=0.5_gp*hgrids
-      fnbox_lr(1, 1) = Glr%d%nfl1
-      fnbox_lr(1, 2) = Glr%d%nfl2
-      fnbox_lr(1, 3) = Glr%d%nfl3
-      fnbox_lr(2, 1) = Glr%d%nfu1
-      fnbox_lr(2, 2) = Glr%d%nfu2
-      fnbox_lr(2, 3) = Glr%d%nfu3
       !call init_lr(lr,geocode,hgridsh,nbox_lr(2,1),nbox_lr(2,2),nbox_lr(2,3),&
-      call init_lr(lr,dom,hgridsh,nbox_lr,fnbox_lr,.false.,Glr%mesh%dom)
+      call init_lr(lr,dom,hgridsh,nbox_lr,Glr%nboxf,.false.,Glr%mesh%dom)
 
       ! Make sure that the extent of the interpolating functions grid for the
       ! locreg is not larger than the that of the global box.

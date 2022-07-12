@@ -5,7 +5,6 @@ program kinetic_operator
   use box
   use f_functions
   use locregs
-  use gaussians
   use locreg_operations
   use f_trees
   use numerics

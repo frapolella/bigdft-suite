@@ -29,13 +29,13 @@ pure subroutine bounds_to_plr_limits(thatway,icoarse,plr,nl1,nl2,nl3,nu1,nu2,nu3
         plr%d%n2=nu2-nl2
         plr%d%n3=nu3-nl3
      else if (icoarse == 2) then
-        plr%d%nfl1=nl1-plr%ns1
-        plr%d%nfl2=nl2-plr%ns2
-        plr%d%nfl3=nl3-plr%ns3
+        plr%nboxf(1,1)=nl1-plr%ns1
+        plr%nboxf(1,2)=nl2-plr%ns2
+        plr%nboxf(1,3)=nl3-plr%ns3
 
-        plr%d%nfu1=nu1-plr%ns1
-        plr%d%nfu2=nu2-plr%ns2
-        plr%d%nfu3=nu3-plr%ns3
+        plr%nboxf(2,1)=nu1-plr%ns1
+        plr%nboxf(2,2)=nu2-plr%ns2
+        plr%nboxf(2,3)=nu3-plr%ns3
 !!$         else
 !!$            stop 'WRONG icoarse'
      end if
@@ -49,13 +49,13 @@ pure subroutine bounds_to_plr_limits(thatway,icoarse,plr,nl1,nl2,nl3,nu1,nu2,nu3
         nu2=plr%d%n2+plr%ns2
         nu3=plr%d%n3+plr%ns3
      else if (icoarse == 2) then
-        nl1=plr%d%nfl1+plr%ns1
-        nl2=plr%d%nfl2+plr%ns2
-        nl3=plr%d%nfl3+plr%ns3
+        nl1=plr%nboxf(1,1)+plr%ns1
+        nl2=plr%nboxf(1,2)+plr%ns2
+        nl3=plr%nboxf(1,3)+plr%ns3
 
-        nu1=plr%d%nfu1+plr%ns1
-        nu2=plr%d%nfu2+plr%ns2
-        nu3=plr%d%nfu3+plr%ns3
+        nu1=plr%nboxf(2,1)+plr%ns1
+        nu2=plr%nboxf(2,2)+plr%ns2
+        nu3=plr%nboxf(2,3)+plr%ns3
 !!$         else
 !!$            stop 'WRONG icoarse, false case'
      end if
@@ -884,12 +884,12 @@ subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
      reducearr(10,iat) = nl%projs(iat)%region%plr%d%n1
      reducearr(11,iat) = nl%projs(iat)%region%plr%d%n2
      reducearr(12,iat) = nl%projs(iat)%region%plr%d%n3
-     reducearr(13,iat) = nl%projs(iat)%region%plr%d%nfl1
-     reducearr(14,iat) = nl%projs(iat)%region%plr%d%nfl2
-     reducearr(15,iat) = nl%projs(iat)%region%plr%d%nfl3
-     reducearr(16,iat) = nl%projs(iat)%region%plr%d%nfu1
-     reducearr(17,iat) = nl%projs(iat)%region%plr%d%nfu2
-     reducearr(18,iat) = nl%projs(iat)%region%plr%d%nfu3
+     reducearr(13,iat) = nl%projs(iat)%region%plr%nboxf(1,1)
+     reducearr(14,iat) = nl%projs(iat)%region%plr%nboxf(1,2)
+     reducearr(15,iat) = nl%projs(iat)%region%plr%nboxf(1,3)
+     reducearr(16,iat) = nl%projs(iat)%region%plr%nboxf(2,1)
+     reducearr(17,iat) = nl%projs(iat)%region%plr%nboxf(2,2)
+     reducearr(18,iat) = nl%projs(iat)%region%plr%nboxf(2,3)
   enddo
 
   ! Distribute the data to all process, using an allreduce
@@ -909,12 +909,12 @@ subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
       nl%projs(iat)%region%plr%d%n1        = reducearr(10,iat)
       nl%projs(iat)%region%plr%d%n2        = reducearr(11,iat)
       nl%projs(iat)%region%plr%d%n3        = reducearr(12,iat)
-      nl%projs(iat)%region%plr%d%nfl1      = reducearr(13,iat)
-      nl%projs(iat)%region%plr%d%nfl2      = reducearr(14,iat)
-      nl%projs(iat)%region%plr%d%nfl3      = reducearr(15,iat)
-      nl%projs(iat)%region%plr%d%nfu1      = reducearr(16,iat)
-      nl%projs(iat)%region%plr%d%nfu2      = reducearr(17,iat)
-      nl%projs(iat)%region%plr%d%nfu3      = reducearr(18,iat)
+      nl%projs(iat)%region%plr%nboxf(1,1)      = reducearr(13,iat)
+      nl%projs(iat)%region%plr%nboxf(1,2)      = reducearr(14,iat)
+      nl%projs(iat)%region%plr%nboxf(1,3)      = reducearr(15,iat)
+      nl%projs(iat)%region%plr%nboxf(2,1)      = reducearr(16,iat)
+      nl%projs(iat)%region%plr%nboxf(2,2)      = reducearr(17,iat)
+      nl%projs(iat)%region%plr%nboxf(2,3)      = reducearr(18,iat)
   end do
   !$omp end do
   !$omp end parallel

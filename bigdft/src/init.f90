@@ -104,18 +104,12 @@ subroutine wfd_from_grids(logrid_c, logrid_f, calculate_bounds, Glr)
    logical(f_byte), dimension(0:Glr%d%n1,0:Glr%d%n2,0:Glr%d%n3), intent(in) :: logrid_c,logrid_f
    !local variables
    character(len=*), parameter :: subname='wfd_from_grids'
-   integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
+   integer :: n1,n2,n3
 
    !assign the dimensions to improve (a little) readability
    n1=Glr%d%n1
    n2=Glr%d%n2
    n3=Glr%d%n3
-   nfl1=Glr%d%nfl1
-   nfl2=Glr%d%nfl2
-   nfl3=Glr%d%nfl3
-   nfu1=Glr%d%nfu1
-   nfu2=Glr%d%nfu2
-   nfu3=Glr%d%nfu3
 
    call init_wfd_from_full_grids(Glr%wfd, n1, n2, n3, logrid_c, logrid_f)
    if (Glr%wfd%nseg_c == 0) then
@@ -147,14 +141,14 @@ subroutine wfd_from_grids(logrid_c, logrid_f, calculate_bounds, Glr)
  !for free BC admits the bounds arrays
 !!$   if (calculate_bounds .and. Glr%geocode == 'F' ) then
    if (calculate_bounds .and. domain_geocode(Glr%mesh%dom) == 'F' ) then
-      call locreg_bounds_from_grids(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
+      call locreg_bounds_from_grids(n1,n2,n3,Glr%nboxf, &
            logrid_c,logrid_f,Glr%bounds)
    end if
 
 !!$   if (calculate_bounds .and. Glr%geocode == 'P' .and. Glr%hybrid_on) then
    if (calculate_bounds .and. domain_geocode(Glr%mesh%dom) == 'P' .and. Glr%hybrid_on) then
-      call make_bounds_per(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,Glr%bounds,Glr%wfd)
-      call make_all_ib_per(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,&
+      call make_bounds_per(n1,n2,n3,Glr%nboxf,Glr%bounds,Glr%wfd)
+      call make_all_ib_per(n1,n2,n3,Glr%nboxf,&
          &   Glr%bounds%kb%ibxy_f,Glr%bounds%sb%ibxy_ff,Glr%bounds%sb%ibzzx_f,Glr%bounds%sb%ibyyzz_f,&
          &   Glr%bounds%kb%ibyz_f,Glr%bounds%gb%ibyz_ff,Glr%bounds%gb%ibzxx_f,Glr%bounds%gb%ibxxyy_f)
    endif

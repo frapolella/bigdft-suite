@@ -552,14 +552,14 @@ module bounds
 
     end subroutine get_extent_of_overlap_long
 
-    subroutine locreg_bounds_from_grids(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
+    subroutine locreg_bounds_from_grids(n1,n2,n3,nboxf, &
          logrid_c,logrid_f,bounds)
       use dynamic_memory
       use f_precisions, only: f_byte
       implicit none
       !Arguments
       integer, intent(in) :: n1,n2,n3
-      integer, intent(in) :: nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
+      integer, dimension(2, 3), intent(in) :: nboxf
       type(convolutions_bounds), intent(out) :: bounds
       logical(f_byte), dimension(0:n1,0:n2,0:n3), intent(in) :: logrid_c,logrid_f
 
@@ -577,19 +577,25 @@ module bounds
       !allocate grow, shrink and real bounds
       bounds%gb%ibzxx_c = f_malloc_ptr((/ 1.to.2, 0.to.n3, -14.to.2*n1+16 /),id='bounds%gb%ibzxx_c')
       bounds%gb%ibxxyy_c = f_malloc_ptr((/ 1.to.2, -14.to.2*n1+16, -14.to.2*n2+16 /),id='bounds%gb%ibxxyy_c')
-      bounds%gb%ibyz_ff = f_malloc_ptr((/ 1.to.2, nfl2.to.nfu2, nfl3.to.nfu3 /),id='bounds%gb%ibyz_ff')
-      bounds%gb%ibzxx_f = f_malloc_ptr((/ 1.to.2, nfl3.to.nfu3, 2*nfl1-14.to.2*nfu1+16 /),id='bounds%gb%ibzxx_f')
-      bounds%gb%ibxxyy_f = f_malloc_ptr((/ 1.to.2, 2*nfl1-14.to.2*nfu1+16, 2*nfl2-14.to.2*nfu2+16 /),id='bounds%gb%ibxxyy_f')
+      bounds%gb%ibyz_ff = f_malloc_ptr((/ 1.to.2, nboxf(1,2).to.nboxf(2,2), &
+           nboxf(1,3).to.nboxf(2,3) /),id='bounds%gb%ibyz_ff')
+      bounds%gb%ibzxx_f = f_malloc_ptr((/ 1.to.2, nboxf(1,3).to.nboxf(2,3), &
+           2*nboxf(1,1)-14.to.2*nboxf(2,1)+16 /),id='bounds%gb%ibzxx_f')
+      bounds%gb%ibxxyy_f = f_malloc_ptr((/ 1.to.2, 2*nboxf(1,1)-14.to.2*nboxf(2,1)+16, &
+           2*nboxf(1,2)-14.to.2*nboxf(2,2)+16 /),id='bounds%gb%ibxxyy_f')
 
       bounds%sb%ibzzx_c = f_malloc_ptr((/ 1.to.2 , -14.to.2*n3+16 , 0.to.n1 /),id='bounds%sb%ibzzx_c')
       bounds%sb%ibyyzz_c = f_malloc_ptr((/ 1.to.2, -14.to.2*n2+16, -14.to.2*n3+16 /),id='bounds%sb%ibyyzz_c')
-      bounds%sb%ibxy_ff = f_malloc_ptr((/ 1.to.2, nfl1.to.nfu1, nfl2.to.nfu2 /),id='bounds%sb%ibxy_ff')
-      bounds%sb%ibzzx_f = f_malloc_ptr((/ 1.to.2, -14+2*nfl3.to.2*nfu3+16, nfl1.to.nfu1 /),id='bounds%sb%ibzzx_f')
-      bounds%sb%ibyyzz_f = f_malloc_ptr((/ 1.to.2, -14+2*nfl2.to.2*nfu2+16, -14+2*nfl3.to.2*nfu3+16 /),id='bounds%sb%ibyyzz_f')
+      bounds%sb%ibxy_ff = f_malloc_ptr((/ 1.to.2, nboxf(1,1).to.nboxf(2,1), &
+           nboxf(1,2).to.nboxf(2,2) /),id='bounds%sb%ibxy_ff')
+      bounds%sb%ibzzx_f = f_malloc_ptr((/ 1.to.2, -14+2*nboxf(1,3).to.2*nboxf(2,3)+16, &
+           nboxf(1,1).to.nboxf(2,1) /),id='bounds%sb%ibzzx_f')
+      bounds%sb%ibyyzz_f = f_malloc_ptr((/ 1.to.2, -14+2*nboxf(1,2).to.2*nboxf(2,2)+16, &
+           -14+2*nboxf(1,3).to.2*nboxf(2,3)+16 /),id='bounds%sb%ibyyzz_f')
 
       bounds%ibyyzz_r = f_malloc_ptr((/ 1.to.2,-14.to.2*n2+16,-14.to.2*n3+16/),id='bounds%ibyyzz_r')
 
-      call make_all_ib(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,&
+      call make_all_ib(n1,n2,n3,nboxf(1,1),nboxf(2,1),nboxf(1,2),nboxf(2,2),nboxf(1,3),nboxf(2,3),&
            bounds%kb%ibxy_c,bounds%sb%ibzzx_c,bounds%sb%ibyyzz_c,&
            bounds%kb%ibxy_f,bounds%sb%ibxy_ff,bounds%sb%ibzzx_f,bounds%sb%ibyyzz_f,&
            bounds%kb%ibyz_c,bounds%gb%ibzxx_c,bounds%gb%ibxxyy_c,&
@@ -598,13 +604,13 @@ module bounds
     end subroutine locreg_bounds_from_grids
 
     !> Calculates the bounds arrays needed for convolutions
-    subroutine locreg_bounds(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,wfd,bounds)
+    subroutine locreg_bounds(n1,n2,n3,nboxf,wfd,bounds)
       use dynamic_memory
       use f_precisions, only: f_byte
       implicit none
       !Arguments
       integer, intent(in) :: n1,n2,n3
-      integer, intent(in) :: nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
+      integer, dimension(2, 3), intent(in) :: nboxf
       type(wavefunctions_descriptors), intent(in) :: wfd
       type(convolutions_bounds), intent(out) :: bounds
       !Local variables
@@ -619,8 +625,7 @@ module bounds
 
       call wfd_to_logrids(n1,n2,n3,wfd,logrid_c,logrid_f)
 
-      call locreg_bounds_from_grids(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
-           logrid_c, logrid_f, bounds)
+      call locreg_bounds_from_grids(n1,n2,n3,nboxf, logrid_c, logrid_f, bounds)
 
       call f_free(logrid_c)
       call f_free(logrid_f)
@@ -1175,13 +1180,14 @@ module bounds
     END SUBROUTINE ext_buffers_coarse
 
     !> Define the bounds of wavefunctions for periodic systems
-    subroutine make_bounds_per(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,cbounds,wfd)
+    subroutine make_bounds_per(n1,n2,n3,nboxf,cbounds,wfd)
       use dynamic_memory
       use f_precisions, only: f_byte
       implicit none
       type(wavefunctions_descriptors), intent(in) :: wfd
       type(convolutions_bounds),intent(out):: cbounds
-      integer, intent(in) :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
+      integer, dimension(2, 3), intent(in) :: nboxf
+      integer, intent(in) :: n1,n2,n3
 
       logical(f_byte),allocatable,dimension(:,:,:) :: logrid
       character(len=*), parameter :: subname='make_bounds_per'
@@ -1191,12 +1197,12 @@ module bounds
       cbounds%kb%ibxz_f = f_malloc_ptr((/ 1.to.2, 0.to.n1, 0.to.n3 /),id='cbounds%kb%ibxz_f')
       cbounds%kb%ibxy_f = f_malloc_ptr((/ 1.to.2, 0.to.n1, 0.to.n2 /),id='cbounds%kb%ibxy_f')
 
-      cbounds%gb%ibyz_ff = f_malloc_ptr((/ 1.to.2, nfl2.to.nfu2, nfl3.to.nfu3 /),id='cbounds%gb%ibyz_ff')
-      cbounds%gb%ibzxx_f = f_malloc_ptr((/ 1.to.2, nfl3.to.nfu3, 0.to.2*n1+1 /),id='cbounds%gb%ibzxx_f')
+      cbounds%gb%ibyz_ff = f_malloc_ptr((/ 1.to.2, nboxf(1,2).to.nboxf(2,2), nboxf(1,3).to.nboxf(2,3) /),id='cbounds%gb%ibyz_ff')
+      cbounds%gb%ibzxx_f = f_malloc_ptr((/ 1.to.2, nboxf(1,3).to.nboxf(2,3), 0.to.2*n1+1 /),id='cbounds%gb%ibzxx_f')
       cbounds%gb%ibxxyy_f = f_malloc_ptr((/ 1.to.2, 0.to.2*n1+1, 0.to.2*n2+1 /),id='cbounds%gb%ibxxyy_f')
 
-      cbounds%sb%ibxy_ff = f_malloc_ptr((/ 1.to.2, nfl1.to.nfu1, nfl2.to.nfu2 /),id='cbounds%sb%ibxy_ff')
-      cbounds%sb%ibzzx_f = f_malloc_ptr((/ 1.to.2, 0.to.2*n3+1, nfl1.to.nfu1 /),id='cbounds%sb%ibzzx_f')
+      cbounds%sb%ibxy_ff = f_malloc_ptr((/ 1.to.2, nboxf(1,1).to.nboxf(2,1), nboxf(1,2).to.nboxf(2,2) /),id='cbounds%sb%ibxy_ff')
+      cbounds%sb%ibzzx_f = f_malloc_ptr((/ 1.to.2, 0.to.2*n3+1, nboxf(1,1).to.nboxf(2,1) /),id='cbounds%sb%ibzzx_f')
       cbounds%sb%ibyyzz_f = f_malloc_ptr((/ 1.to.2, 0.to.2*n2+1, 0.to.2*n3+1 /),id='cbounds%sb%ibyyzz_f')
 
       logrid = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid')
@@ -1213,26 +1219,27 @@ module bounds
     END SUBROUTINE make_bounds_per
 
 
-    subroutine make_all_ib_per(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,&
+    subroutine make_all_ib_per(n1,n2,n3,nboxf,&
          ibxy_f,ibxy_ff,ibzzx_f,ibyyzz_f,&
          ibyz_f,ibyz_ff,ibzxx_f,ibxxyy_f)
       !    creates complicated ib arrays
       use dynamic_memory
       use f_precisions, only: f_byte
       implicit none
-      integer,intent(in)::n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
+      integer,intent(in)::n1,n2,n3
+      integer, dimension(2, 3), intent(in) :: nboxf
       integer :: i1,i2,i3 !n(c) m1,m2,m3
 
       integer,intent(in):: ibyz_f(2,0:n2,0:n3),ibxy_f(2,0:n1,0:n2)
 
       !    for shrink:
-      integer,intent(out):: ibxy_ff(2,nfl1:nfu1,nfl2:nfu2)
-      integer,intent(out):: ibzzx_f(2,0:2*n3+1,nfl1:nfu1)
+      integer,intent(out):: ibxy_ff(2,nboxf(1,1):nboxf(2,1),nboxf(1,2):nboxf(2,2))
+      integer,intent(out):: ibzzx_f(2,0:2*n3+1,nboxf(1,1):nboxf(2,1))
       integer,intent(out):: ibyyzz_f(2,0:2*n2+1,0:2*n3+1)
 
       !    for grow:
-      integer,intent(out):: ibyz_ff(2,nfl2:nfu2,nfl3:nfu3)
-      integer,intent(out):: ibzxx_f(2,nfl3:nfu3,0:2*n1+1)
+      integer,intent(out):: ibyz_ff(2,nboxf(1,2):nboxf(2,2),nboxf(1,3):nboxf(2,3))
+      integer,intent(out):: ibzxx_f(2,nboxf(1,3):nboxf(2,3),0:2*n1+1)
       integer,intent(out):: ibxxyy_f(2,0:2*n1+1,0:2*n2+1)
 
       character(len=*), parameter :: subname=' make_all_ib'
@@ -1240,33 +1247,33 @@ module bounds
 
       logrid_big = f_malloc((2*n1+2)*(2*n2+2)*(2*n3+2),id='logrid_big')
 
-      !n(c) m1=nfu1-nfl1
-      !n(c) m2=nfu2-nfl2
-      !n(c) m3=nfu3-nfl3
+      !n(c) m1=nboxf(2,1-nfl1
+      !n(c) m2=nboxf(2,2-nfl2
+      !n(c) m3=nboxf(2,3-nfl3
 
       !   (0:n3,0:2*n1+1,0:2*n2+1) from grow
       !   (0:2*n2+1,0:2*n3+1,0:n1) from shrink
 
       !   for shrink:
-      do i2=nfl2,nfu2
-         do i1=nfl1,nfu1
+      do i2=nboxf(1,2),nboxf(2,2)
+         do i1=nboxf(1,1),nboxf(2,1)
             ibxy_ff(:,i1,i2)=ibxy_f(:,i1,i2)
          enddo
       enddo
 
       call make_ib_inv_per(logrid_big,ibxy_ff,ibzzx_f,ibyyzz_f,&
-                 n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3)
+                 n1,n2,n3,nboxf(1,1),nboxf(2,1),nboxf(1,2),nboxf(2,2),nboxf(1,3),nboxf(2,3))
 
       !    for grow:
-      do i2=nfl2,nfu2
-         do i3=nfl3,nfu3
+      do i2=nboxf(1,2),nboxf(2,2)
+         do i3=nboxf(1,3),nboxf(2,3)
             ibyz_ff(:,i2,i3)=ibyz_f(:,i2,i3)
     !      write(9,*) i2,i3,ibyz_ff(1,i2,i3),ibyz_ff(2,i2,i3)
          enddo
       enddo
 
       call make_ib_per(logrid_big,ibyz_ff,ibzxx_f,ibxxyy_f,n1,n2,&
-           nfl2,nfu2,nfl3,nfu3)
+           nboxf(1,2),nboxf(2,2),nboxf(1,3),nboxf(2,3))
 
       call f_free(logrid_big)
 
@@ -1277,11 +1284,12 @@ module bounds
     subroutine make_ib_inv_per(logrid_big,ibxy,ibzzx,ibyyzz,n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3)
       use f_precisions, only: f_byte
       implicit none
-      integer nt,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,n1,n2,n3
+      integer, intent(in) :: nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,n1,n2,n3
       integer,intent(out):: ibxy(2,nfl1:nfu1,nfl2:nfu2)
       integer,intent(out):: ibzzx(2,0:2*nfu3+1,nfl1:nfu1)
       integer,intent(out):: ibyyzz(2,0:2*n2+1,0:2*n3+1)
       logical(f_byte) logrid_big(nfl3:nfu3,0:2*n1+1,0:2*n2+1)! work array
+      integer :: nt
 
       ! I3,i1,i2 -> i1,i2,i3
       nt=(nfu1-nfl1+1)*(nfu2-nfl2+1)

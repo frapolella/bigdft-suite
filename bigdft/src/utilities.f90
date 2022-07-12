@@ -536,14 +536,14 @@ program utilities
        lzd%glr%nsi3= 2 * lzd%glr%ns3 !- (Lnbl3 - Gnbl3)
 
        !dimensions of the fine grid inside the localisation region
-       lzd%glr%d%nfl1=0
-       lzd%glr%d%nfl2=0
-       lzd%glr%d%nfl3=0
+       lzd%glr%nboxf(1,1)=0
+       lzd%glr%nboxf(1,2)=0
+       lzd%glr%nboxf(1,3)=0
 
        !NOTE: This will not work with symmetries (must change it)
-       lzd%glr%d%nfu1=lzd%glr%d%n1
-       lzd%glr%d%nfu2=lzd%glr%d%n2
-       lzd%glr%d%nfu3=lzd%glr%d%n3
+       lzd%glr%nboxf(2,1)=lzd%glr%d%n1
+       lzd%glr%nboxf(2,2)=lzd%glr%d%n2
+       lzd%glr%nboxf(2,3)=lzd%glr%d%n3
 
        !dimensions of the interpolating scaling functions grid (reduce to +2 for periodic)
        lzd%glr%d%n1i=2*lzd%glr%d%n1+31
@@ -595,14 +595,14 @@ program utilities
                     lzd%llr(ilr)%nsi3= 2 * lzd%llr(ilr)%ns3 !- (Lnbl3 - Gnbl3)
 
                     !dimensions of the fine grid inside the localisation region
-                    lzd%llr(ilr)%d%nfl1=max(lzd%llr(ilr)%ns1,lzd%glr%d%nfl1)-lzd%llr(ilr)%ns1 ! should we really substract isx (probably because the routines are coded with 0 as origin)?
-                    lzd%llr(ilr)%d%nfl2=max(lzd%llr(ilr)%ns2,lzd%glr%d%nfl2)-lzd%llr(ilr)%ns2
-                    lzd%llr(ilr)%d%nfl3=max(lzd%llr(ilr)%ns3,lzd%glr%d%nfl3)-lzd%llr(ilr)%ns3
+                    lzd%llr(ilr)%nboxf(1,1)=max(lzd%llr(ilr)%ns1,lzd%glr%nboxf(1,1))-lzd%llr(ilr)%ns1 ! should we really substract isx (probably because the routines are coded with 0 as origin)?
+                    lzd%llr(ilr)%nboxf(1,2)=max(lzd%llr(ilr)%ns2,lzd%glr%nboxf(1,2))-lzd%llr(ilr)%ns2
+                    lzd%llr(ilr)%nboxf(1,3)=max(lzd%llr(ilr)%ns3,lzd%glr%nboxf(1,3))-lzd%llr(ilr)%ns3
 
                     !NOTE: This will not work with symmetries (must change it)
-                    lzd%llr(ilr)%d%nfu1=min(lzd%llr(ilr)%ns1+lzd%llr(ilr)%d%n1,lzd%glr%d%nfu1)-lzd%llr(ilr)%ns1
-                    lzd%llr(ilr)%d%nfu2=min(lzd%llr(ilr)%ns2+lzd%llr(ilr)%d%n2,lzd%glr%d%nfu2)-lzd%llr(ilr)%ns2
-                    lzd%llr(ilr)%d%nfu3=min(lzd%llr(ilr)%ns3+lzd%llr(ilr)%d%n3,lzd%glr%d%nfu3)-lzd%llr(ilr)%ns3
+                    lzd%llr(ilr)%nboxf(2,1)=min(lzd%llr(ilr)%ns1+lzd%llr(ilr)%d%n1,lzd%glr%nboxf(2,1))-lzd%llr(ilr)%ns1
+                    lzd%llr(ilr)%nboxf(2,2)=min(lzd%llr(ilr)%ns2+lzd%llr(ilr)%d%n2,lzd%glr%nboxf(2,2))-lzd%llr(ilr)%ns2
+                    lzd%llr(ilr)%nboxf(2,3)=min(lzd%llr(ilr)%ns3+lzd%llr(ilr)%d%n3,lzd%glr%nboxf(2,3))-lzd%llr(ilr)%ns3
 
                     !dimensions of the interpolating scaling functions grid (reduce to +2 for periodic)
                     lzd%llr(ilr)%d%n1i=2*lzd%llr(ilr)%d%n1+31

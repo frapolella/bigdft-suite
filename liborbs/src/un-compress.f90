@@ -1844,13 +1844,14 @@ END SUBROUTINE uncompress_per_f_short
 
 !> Expands the compressed wavefunction in vector form (psi_c,psi_f) into the psig format
 !! note that psig should be put to zero outside segment regions
-subroutine uncompress_standard_scal(grid,wfd,scal,keyv_c,keyv_f,keyg_c,keyg_f,&
+subroutine uncompress_standard_scal(grid,nboxf,wfd,scal,keyv_c,keyv_f,keyg_c,keyg_f,&
      psi_c,psi_f,psig_c,psig_f)
   use liborbs_precisions
   use compression
   use locregs
   implicit none
   type(grid_dimensions), intent(in) :: grid
+  integer, dimension(2,3), intent(in) :: nboxf
   type(wavefunctions_descriptors), intent(in) :: wfd !< to be used only for the dimensions
   real(wp), dimension(0:3), intent(in) :: scal
   integer, dimension(wfd%nseg_c), intent(in) :: keyv_c
@@ -1860,7 +1861,7 @@ subroutine uncompress_standard_scal(grid,wfd,scal,keyv_c,keyv_f,keyg_c,keyg_f,&
   real(wp), dimension(wfd%nvctr_c), intent(in) :: psi_c
   real(wp), dimension(7,wfd%nvctr_f), intent(in) :: psi_f
   real(wp), dimension(0:grid%n1,0:grid%n2,0:grid%n3), intent(inout) :: psig_c
-  real(wp), dimension(7,grid%nfl1:grid%nfu1,grid%nfl2:grid%nfu2,grid%nfl3:grid%nfu3), intent(inout) :: psig_f
+  real(wp), dimension(7,nboxf(1,1):nboxf(2,1),nboxf(1,2):nboxf(2,2),nboxf(1,3):nboxf(2,3)), intent(inout) :: psig_f
   !local variables
   integer :: iseg,jj,j0,j1,ii,i1,i2,i3,i0,i
 
@@ -1911,13 +1912,14 @@ subroutine uncompress_standard_scal(grid,wfd,scal,keyv_c,keyv_f,keyg_c,keyg_f,&
 
 END SUBROUTINE uncompress_standard_scal
 
-subroutine compress_standard_scal(grid,wfd,scal,keyv_c,keyv_f,keyg_c,keyg_f,&
+subroutine compress_standard_scal(grid,nboxf,wfd,scal,keyv_c,keyv_f,keyg_c,keyg_f,&
      psig_c,psig_f,psi_c,psi_f)
   use liborbs_precisions
   use compression
   use locregs
   implicit none
   type(grid_dimensions), intent(in) :: grid
+  integer, dimension(2,3), intent(in) :: nboxf
   type(wavefunctions_descriptors), intent(in) :: wfd
   real(wp), dimension(0:3), intent(in) :: scal
   integer, dimension(wfd%nseg_c), intent(in) :: keyv_c
@@ -1925,7 +1927,7 @@ subroutine compress_standard_scal(grid,wfd,scal,keyv_c,keyv_f,keyg_c,keyg_f,&
   integer, dimension(2,wfd%nseg_c), intent(in) :: keyg_c
   integer, dimension(2,wfd%nseg_f), intent(in) :: keyg_f
   real(wp), dimension(0:grid%n1,0:grid%n2,0:grid%n3), intent(in) :: psig_c
-  real(wp), dimension(7,grid%nfl1:grid%nfu1,grid%nfl2:grid%nfu2,grid%nfl3:grid%nfu3), intent(in) :: psig_f
+  real(wp), dimension(7,nboxf(1,1):nboxf(2,1),nboxf(1,2):nboxf(2,2),nboxf(1,3):nboxf(2,3)), intent(in) :: psig_f
   real(wp), dimension(wfd%nvctr_c), intent(inout) :: psi_c
   real(wp), dimension(7,wfd%nvctr_f), intent(inout) :: psi_f
   !local variables
@@ -1981,7 +1983,7 @@ end subroutine compress_standard_scal
 
 !> Compress the wavefunction psig and accumulate the result on the psi array
 !! The wavefunction psig is distributed in the standard form (coarse and fine arrays)
-subroutine compress_and_accumulate_standard(grid,wfd,&
+subroutine compress_and_accumulate_standard(grid,nboxf,wfd,&
      keyv_c,keyv_f,keyg_c,keyg_f,&
      psig_c,psig_f,psi_c,psi_f)
   use liborbs_precisions
@@ -1989,13 +1991,14 @@ subroutine compress_and_accumulate_standard(grid,wfd,&
   use locregs
   implicit none
   type(grid_dimensions), intent(in) :: grid
+  integer, dimension(2,3), intent(in) :: nboxf
   type(wavefunctions_descriptors), intent(in) :: wfd
   integer, dimension(wfd%nseg_c), intent(in) :: keyv_c
   integer, dimension(wfd%nseg_f), intent(in) :: keyv_f
   integer, dimension(2,wfd%nseg_c), intent(in) :: keyg_c
   integer, dimension(2,wfd%nseg_f), intent(in) :: keyg_f
   real(wp), dimension(0:grid%n1,0:grid%n2,0:grid%n3), intent(in) :: psig_c
-  real(wp), dimension(7,grid%nfl1:grid%nfu1,grid%nfl2:grid%nfu2,grid%nfl3:grid%nfu3), intent(in) :: psig_f
+  real(wp), dimension(7,nboxf(1,1):nboxf(2,1),nboxf(1,2):nboxf(2,2),nboxf(1,3):nboxf(2,3)), intent(in) :: psig_f
   real(wp), dimension(wfd%nvctr_c), intent(inout) :: psi_c
   real(wp), dimension(7,wfd%nvctr_f), intent(inout) :: psi_f
   !local variables
