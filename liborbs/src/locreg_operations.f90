@@ -2459,19 +2459,19 @@ module locreg_operations
          indSpin=0
          do ispin=1,nspin
              ! WARNING: I added the factors 2.
-             do i3=Llr%nsi3+1,Llr%d%n3i+Llr%nsi3
+             do i3=Llr%nboxi(1,3)+1,Llr%nboxi(2,3)
                  iz=(i3-1)*Glr%d%n2i*Glr%d%n1i
-                 do i2=Llr%nsi2+1,Llr%d%n2i+Llr%nsi2
+                 do i2=Llr%nboxi(1,2)+1,Llr%nboxi(2,2)
                      iy=(i2-1)*Glr%d%n1i
-                     m=mod(Llr%d%n1i+Llr%nsi1-Llr%nsi1,4)
+                     m=mod(Llr%nboxi(2,1)-Llr%nboxi(1,1),4)
                      if(m/=0) then
-                         do i1=Llr%nsi1+1,Llr%nsi1+m
+                         do i1=Llr%nboxi(1,1)+1,Llr%nboxi(1,1)+m
                             indSmall=indSmall+1
                             indLarge=iz+iy+i1
                             Lrho(indSmall)=rho(indLarge+indSpin)
                          end do
                       end if
-                      do i1=Llr%nsi1+1+m,Llr%d%n1i+Llr%nsi1,4
+                      do i1=Llr%nboxi(1,1)+1+m,Llr%nboxi(2,1),4
                          Lrho(indSmall+1)=rho(iz+iy+i1+0+indSpin)
                          Lrho(indSmall+2)=rho(iz+iy+i1+1+indSpin)
                          Lrho(indSmall+3)=rho(iz+iy+i1+2+indSpin)
@@ -2488,15 +2488,15 @@ module locreg_operations
          indSpin=0
          do ispin=1,nspin
              ! WARNING: I added the factors 2.
-             do ii3=Llr%nsi3+1,Llr%d%n3i+Llr%nsi3
+             do ii3=Llr%nboxi(1,3)+1,Llr%nboxi(2,3)
                  i3 = mod(ii3-1,Glr%d%n3i)+1
                  z_inside = (i3>0 .and. i3<=Glr%d%n3i+1)
                  iz=(i3-1)*Glr%d%n2i*Glr%d%n1i
-                 do ii2=Llr%nsi2+1,Llr%d%n2i+Llr%nsi2
+                 do ii2=Llr%nboxi(1,2)+1,Llr%nboxi(2,2)
                      i2 = mod(ii2-1,Glr%d%n2i)+1
                      y_inside = (i2>0 .and. i2<=Glr%d%n2i+1)
                      iy=(i2-1)*Glr%d%n1i
-                     do ii1=Llr%nsi1+1,Llr%d%n1i+Llr%nsi1
+                     do ii1=Llr%nboxi(1,1)+1,Llr%nboxi(2,1)
                          i1 = mod(ii1-1,Glr%d%n1i)+1
                          x_inside = (i1 > 0 .and. i1 <= Glr%d%n1i+1)
                          ! indSmall is the index in the local localization region

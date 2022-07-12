@@ -195,7 +195,7 @@ program kinetic_operator
     
       !build up the input gaussian as done in gaussian_to_wavelets_locreg
       gaussian=f_malloc(lr%mesh%ndim,id='gaussian')
-      oxyz=lr%mesh%hgrids*[lr%nsi1,lr%nsi2,lr%nsi3]
+      oxyz=lr%mesh%hgrids*lr%nboxi(1,:)
       call real_space_gaussian(ncplx_g,n,l,ider,nterm_max,coeff,expo,acelli,acell_cur,k,rxyz,oxyz,lr,gaussian,1,iproc)
     
       nlr=1
@@ -268,7 +268,7 @@ program kinetic_operator
     
       !build up the analytical kinetic operator applyed to a gaussian
       call f_zero(gaussian)
-      oxyz=lr%mesh%hgrids*[lr%nsi1,lr%nsi2,lr%nsi3]
+      oxyz=lr%mesh%hgrids*lr%nboxi(1,:)
       call real_space_laplacian(ncplx_g,n,l,ider,nterm_max,coeff,expo,acelli,k,rxyz,oxyz,lr,gaussian)
     
       call f_diff(f_size(gaussian),gaussian,projector_real,maxdiff1)
@@ -289,7 +289,7 @@ program kinetic_operator
 
       ! compute the kinetic energy in isf space    
       call f_zero(gaussian)
-      oxyz=lr%mesh%hgrids*[lr%nsi1,lr%nsi2,lr%nsi3]
+      oxyz=lr%mesh%hgrids*lr%nboxi(1,:)
       call real_space_gaussian(ncplx_g,n,l,ider,nterm_max,coeff,expo,acelli,acell_cur,k,rxyz,oxyz,lr,gaussian,2,iproc)
       call f_zero(projector_real)
       call real_space_laplacian(ncplx_g,n,l,ider,nterm_max,coeff,expo,acelli,k,rxyz,oxyz,lr,projector_real)

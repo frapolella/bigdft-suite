@@ -128,11 +128,11 @@ module unitary_tests
 
             !ind=tmb%orbs%ispot(iorb)-1
             ind=0
-            i3s=tmb%ham_descr%Lzd%Llr(ilr)%nsi3+1
+            i3s=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(1,3)+1
             i3e=i3s+tmb%ham_descr%Lzd%Llr(ilr)%d%n3i-1
-            i2s=tmb%ham_descr%Lzd%Llr(ilr)%nsi2+1
+            i2s=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(1,2)+1
             i2e=i2s+tmb%ham_descr%Lzd%Llr(ilr)%d%n2i-1
-            i1s=tmb%ham_descr%Lzd%Llr(ilr)%nsi1+1
+            i1s=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(1,1)+1
             i1e=i1s+tmb%ham_descr%Lzd%Llr(ilr)%d%n1i-1
             !do i3=1,tmb%ham_descr%Lzd%Llr(ilr)%d%n3i
             do i3=i3s,i3e
@@ -307,11 +307,11 @@ module unitary_tests
           !!end do
           !!$omp end do
           !!$omp end parallel
-          is3 = modulo(1+lzd%llr(ilr)%nsi3-1,lzd%glr%d%n3i)+1
+          is3 = modulo(1+lzd%llr(ilr)%nboxi(1,3)-1,lzd%glr%d%n3i)+1
           ie3 = is3+lzd%llr(ilr)%d%n3i-1
-          is2 = modulo(1+lzd%llr(ilr)%nsi2-1,lzd%glr%d%n2i)+1
+          is2 = modulo(1+lzd%llr(ilr)%nboxi(1,2)-1,lzd%glr%d%n2i)+1
           ie2 = is2+lzd%llr(ilr)%d%n2i-1
-          is1 = modulo(1+lzd%llr(ilr)%nsi1-1,lzd%glr%d%n1i)+1
+          is1 = modulo(1+lzd%llr(ilr)%nboxi(1,1)-1,lzd%glr%d%n1i)+1
           ie1 = is1+lzd%llr(ilr)%d%n1i-1
           i = 0
           !$omp parallel default(none) &
@@ -501,19 +501,19 @@ module unitary_tests
                   ilr=orbs%inwhichlocreg(iorb)
                   !is3=1+lzd%Llr(ilr)%nsi3
                   !ie3=lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i
-                  is3=modulo(1+lzd%Llr(ilr)%nsi3-1,lzd%glr%d%n3i)+1
+                  is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%d%n3i)+1
                   !ie3=is3+lzd%llr(ilr)%d%n3i-1
-                  ie3=modulo(lzd%llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i-1,lzd%glr%d%n3i)+1
+                  ie3=modulo(lzd%llr(ilr)%nboxi(2,3)-1,lzd%glr%d%n3i)+1
                   !if (is3>i3 .or. i3>ie3) cycle
                   !if (.not.check_whether_bounds_overlap(is3,ie3,i3,i3)) cycle
                   if (.not.check_whether_bounds_overlap(is3,ie3,ii3,ii3)) cycle
                   !is1=1+lzd%Llr(ilr)%nsi1
                   !ie1=lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i
-                  is1=modulo(1+lzd%Llr(ilr)%nsi1-1,lzd%glr%d%n1i)+1
+                  is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%d%n1i)+1
                   ie1=is1+lzd%llr(ilr)%d%n1i-1
                   !is2=1+lzd%Llr(ilr)%nsi2
                   !ie2=lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i
-                  is2=modulo(1+lzd%Llr(ilr)%nsi2-1,lzd%glr%d%n2i)+1
+                  is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%d%n2i)+1
                   ie2=is2+lzd%llr(ilr)%d%n2i-1
                   !$omp parallel default(none) &
                   !$omp shared(is2, ie2, is1, ie1, weight, i3, lzd) &
@@ -548,8 +548,8 @@ module unitary_tests
                   ilr=orbs%inwhichlocreg(iorb)
                   !is3=1+lzd%Llr(ilr)%nsi3
                   !ie3=lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i
-                  is3=modulo(1+lzd%Llr(ilr)%nsi3-1,lzd%glr%d%n3i)+1
-                  ie3=modulo(lzd%llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i-1,lzd%glr%d%n3i)+1
+                  is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%d%n3i)+1
+                  ie3=modulo(lzd%llr(ilr)%nboxi(2,3)-1,lzd%glr%d%n3i)+1
                   !if (is3>i3 .or. i3>ie3) cycle
                   !if (.not.check_whether_bounds_overlap(is3,ie3,i3,i3)) cycle
                   if (.not.check_whether_bounds_overlap(is3,ie3,ii3,ii3)) cycle
@@ -557,9 +557,9 @@ module unitary_tests
                   !ie1=lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i
                   !is2=1+lzd%Llr(ilr)%nsi2
                   !ie2=lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i
-                  is1=modulo(1+lzd%Llr(ilr)%nsi1-1,lzd%glr%d%n1i)+1
+                  is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%d%n1i)+1
                   ie1=is1+lzd%llr(ilr)%d%n1i-1
-                  is2=modulo(1+lzd%Llr(ilr)%nsi2-1,lzd%glr%d%n2i)+1
+                  is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%d%n2i)+1
                   ie2=is2+lzd%llr(ilr)%d%n2i-1
                   !$omp parallel default(none) &
                   !$omp shared(is2, ie2, is1, ie1, weight, orbital_id, i3, iorb, iorbmin, iorbmax, lzd) &

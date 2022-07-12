@@ -531,9 +531,9 @@ program utilities
 
        ! THIS MUST BE MADE CLEANEE !!!!!!!!!
        !starting point of the region for interpolating functions grid
-       lzd%glr%nsi1= 2 * lzd%glr%nboxc(1,1) !- (Lnbl1 - Gnbl1)
-       lzd%glr%nsi2= 2 * lzd%glr%nboxc(1,2) !- (Lnbl2 - Gnbl2)
-       lzd%glr%nsi3= 2 * lzd%glr%nboxc(1,3) !- (Lnbl3 - Gnbl3)
+       lzd%glr%nboxi(1,1)= 2 * lzd%glr%nboxc(1,1) !- (Lnbl1 - Gnbl1)
+       lzd%glr%nboxi(1,2)= 2 * lzd%glr%nboxc(1,2) !- (Lnbl2 - Gnbl2)
+       lzd%glr%nboxi(1,3)= 2 * lzd%glr%nboxc(1,3) !- (Lnbl3 - Gnbl3)
 
        !dimensions of the fine grid inside the localisation region
        lzd%glr%nboxf(1,1)=0
@@ -590,9 +590,9 @@ program utilities
 
                     ! THIS MUST BE MADE CLEANER !!!!!!!!!
                     !starting point of the region for interpolating functions grid
-                    lzd%llr(ilr)%nsi1= 2 * lzd%llr(ilr)%nboxc(1,1) !- (Lnbl1 - Gnbl1)
-                    lzd%llr(ilr)%nsi2= 2 * lzd%llr(ilr)%nboxc(1,2) !- (Lnbl2 - Gnbl2)
-                    lzd%llr(ilr)%nsi3= 2 * lzd%llr(ilr)%nboxc(1,3) !- (Lnbl3 - Gnbl3)
+                    lzd%llr(ilr)%nboxi(1,1)= 2 * lzd%llr(ilr)%nboxc(1,1) !- (Lnbl1 - Gnbl1)
+                    lzd%llr(ilr)%nboxi(1,2)= 2 * lzd%llr(ilr)%nboxc(1,2) !- (Lnbl2 - Gnbl2)
+                    lzd%llr(ilr)%nboxi(1,3)= 2 * lzd%llr(ilr)%nboxc(1,3) !- (Lnbl3 - Gnbl3)
 
                     !dimensions of the fine grid inside the localisation region
                     lzd%llr(ilr)%nboxf(1,1)=max(lzd%llr(ilr)%nboxc(1,1),lzd%glr%nboxf(1,1))-lzd%llr(ilr)%nboxc(1,1) ! should we really substract isx (probably because the routines are coded with 0 as origin)?

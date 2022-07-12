@@ -283,9 +283,9 @@ subroutine glr_get_dimensions(glr , n, ni, ns, nsi, nfl, nfu, norb)
   ns(1) = glr%nboxc(1,1)
   ns(2) = glr%nboxc(1,2)
   ns(3) = glr%nboxc(1,3)
-  nsi(1) = glr%nsi1
-  nsi(2) = glr%nsi2
-  nsi(3) = glr%nsi3
+  nsi(1) = glr%nboxi(1,1)
+  nsi(2) = glr%nboxi(1,2)
+  nsi(3) = glr%nboxi(1,3)
   
   norb = glr%Localnorb
 end subroutine glr_get_dimensions
@@ -314,9 +314,9 @@ subroutine glr_set_dimensions(glr, n, ni, ns, nsi, nfl, nfu)
   glr%nboxc(1,1) = ns(1)
   glr%nboxc(1,2) = ns(2)
   glr%nboxc(1,3) = ns(3)
-  glr%nsi1 = nsi(1)
-  glr%nsi2 = nsi(2)
-  glr%nsi3 = nsi(3)
+  glr%nboxi(1,1) = nsi(1)
+  glr%nboxi(1,2) = nsi(2)
+  glr%nboxi(1,3) = nsi(3)
 end subroutine glr_set_dimensions
 
 

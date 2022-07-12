@@ -794,11 +794,11 @@ module rhopotential
       ishift=(ispin-1)*comgp%nrecvBuf
 
       ! Extract the part of the potential which is needed for the current localization region.
-      i3s=modulo(lzd%Llr(ilr)%nsi3-1,lzd%glr%d%n3i)+1-comgp%ise(5)+2 ! starting index of localized  potential with respect to total potential in comgp%recvBuf
+      i3s=modulo(lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%d%n3i)+1-comgp%ise(5)+2 ! starting index of localized  potential with respect to total potential in comgp%recvBuf
       i3e=i3s+lzd%Llr(ilr)%d%n3i-1 ! ending index of localized potential with respect to total potential in comgp%recvBuf
-      i2s=modulo(lzd%Llr(ilr)%nsi2-1,lzd%glr%d%n2i)+1-comgp%ise(3)+2
+      i2s=modulo(lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%d%n2i)+1-comgp%ise(3)+2
       i2e=i2s+lzd%Llr(ilr)%d%n2i-1
-      i1s=modulo(lzd%Llr(ilr)%nsi1-1,lzd%glr%d%n1i)+1-comgp%ise(1)+2
+      i1s=modulo(lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%d%n1i)+1-comgp%ise(1)+2
       i1e=i1s+lzd%Llr(ilr)%d%n1i-1
       !!!! Make sure that the length is not larger than the global box (only possible for non-free BC)
       if (comgp%ise(2)>=comgp%ise(1)) then

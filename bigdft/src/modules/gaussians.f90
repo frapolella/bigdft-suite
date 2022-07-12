@@ -618,9 +618,9 @@ contains
           end if
           !we should modify the offset of the iterator
           !by also including nsi inside
-          oxyz = [cell_r(lr%mesh, lr%nsi1 + 1, 1), &
-               & cell_r(lr%mesh, lr%nsi2 + 1, 2), &
-               & cell_r(lr%mesh, lr%nsi3 + 1, 3)]
+          oxyz = [cell_r(lr%mesh, lr%nboxi(1,1) + 1, 1), &
+               & cell_r(lr%mesh, lr%nboxi(1,2) + 1, 2), &
+               & cell_r(lr%mesh, lr%nboxi(1,3) + 1, 3)]
           bit = lr%bit !use here the real space mesh of the projector locreg
           call three_dimensional_density(bit, grs, sqrt(lr%mesh%volume_element), &
                & rxyz - oxyz, projector_real)

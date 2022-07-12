@@ -33,9 +33,6 @@ module locregs
   type, public :: locreg_descriptors
 !!$     character(len=1) :: geocode            !< @copydoc poisson_solver::doc::geocode
      logical :: hybrid_on = .false.                  !< Interesting for global, periodic, localisation regions
-     integer :: nsi1 = 0
-     integer :: nsi2 = 0
-     integer :: nsi3 = 0                    !< Starting point of locreg for interpolating grid
      integer :: Localnorb = 0                  !< Number of orbitals contained in locreg
      integer, dimension(3) :: outofzone = 0     !< Vector of points outside of the zone outside Glr for periodic systems
      real(gp), dimension(3) :: locregCenter = 0.0_gp !< Center of the locreg
@@ -44,6 +41,7 @@ module locregs
      real(gp) :: locrad_mult = 0.0_gp               !< Cutoff radius of the localization region for the sparse matrix multiplications
      type(grid_dimensions) :: d               !< Grid dimensions in old different wavelet basis
      integer, dimension(2, 3) :: nboxc !< Bounding box of the coarse grid
+     integer, dimension(2, 3) :: nboxi !< Bounding box of the interpolating grid
      integer, dimension(2, 3) :: nboxf !< Bounding box of the fine grid
      type(wavefunctions_descriptors) :: wfd
      type(convolutions_bounds) :: bounds
@@ -113,13 +111,11 @@ contains
     implicit none
     type(locreg_descriptors), intent(out) :: lr
     lr%hybrid_on=.false.
-    lr%nsi1=0
-    lr%nsi2=0
-    lr%nsi3=0
     lr%Localnorb=0
     lr%outofzone=(/0,0,0/)
     lr%d=grid_null()
     lr%nboxc = 0
+    lr%nboxi = 0
     lr%nboxf = 0
     call nullify_wfd(lr%wfd)
     call nullify_convolutions_bounds(lr%bounds)
@@ -932,9 +928,6 @@ contains
 
 !!$    glrout%geocode = glrin%geocode
     glrout%hybrid_on = glrin%hybrid_on
-    glrout%nsi1 = glrin%nsi1
-    glrout%nsi2 = glrin%nsi2
-    glrout%nsi3 = glrin%nsi3
     glrout%Localnorb = glrin%Localnorb
     glrout%locrad=glrin%locrad
     glrout%locrad_kernel=glrin%locrad_kernel
@@ -944,6 +937,7 @@ contains
 
     call copy_grid_dimensions(glrin%d, glrout%d)
     glrout%nboxc = glrin%nboxc
+    glrout%nboxi = glrin%nboxi
     glrout%nboxf = glrin%nboxf
     call copy_wfd(glrin%wfd, glrout%wfd)
     call copy_convolutions_bounds(glrin%bounds, glrout%bounds)
@@ -1271,9 +1265,9 @@ contains
       dom_tmp%acell=ndims*hgrids
       lr%mesh_coarse=cell_new(dom_tmp,ndims,hgrids)
 
-      lr%nsi1=0
-      lr%nsi2=0
-      lr%nsi3=0
+      lr%nboxi(1,1)=0
+      lr%nboxi(1,2)=0
+      lr%nboxi(1,3)=0
       if (present(global_dom)) then
 !!$         peri_glob(1)=(global_geocode /= 'F')
 !!$         peri_glob(2)=(global_geocode == 'P')
@@ -1285,10 +1279,13 @@ contains
          call ext_buffers(peri(1),Lnbl1,Lnbr1)
          call ext_buffers(peri(2),Lnbl2,Lnbr2)
          call ext_buffers(peri(3),Lnbl3,Lnbr3)
-         lr%nsi1= 2 * lr%nboxc(1,1) - (Lnbl1 - Gnbl1)
-         lr%nsi2= 2 * lr%nboxc(1,2) - (Lnbl2 - Gnbl2)
-         lr%nsi3= 2 * lr%nboxc(1,3) - (Lnbl3 - Gnbl3)
+         lr%nboxi(1,1)= 2 * lr%nboxc(1,1) - (Lnbl1 - Gnbl1)
+         lr%nboxi(1,2)= 2 * lr%nboxc(1,2) - (Lnbl2 - Gnbl2)
+         lr%nboxi(1,3)= 2 * lr%nboxc(1,3) - (Lnbl3 - Gnbl3)
       end if
+      lr%nboxi(2,1) = lr%d%n1i + lr%nboxi(1,1)
+      lr%nboxi(2,2) = lr%d%n2i + lr%nboxi(1,2)
+      lr%nboxi(2,3) = lr%d%n3i + lr%nboxi(1,3)
 
       lr%hybrid_on = hybrid_flag
       lr%hybrid_on=lr%hybrid_on .and. (nboxf(2,1)-nboxf(1,1)+S0_GROW_BUFFER < nbox(2,1)+1)
@@ -1792,9 +1789,9 @@ contains
       nli=isf_box_buffers(peri_local,peri_global)
 
       ! offset
-      ioffset(1) = lr%nsi1 - nli(1) - 1
-      ioffset(2) = lr%nsi2 - nli(2) - 1
-      ioffset(3) = lr%nsi3 - nli(3) - 1
+      ioffset(1) = lr%nboxi(1,1) - nli(1) - 1
+      ioffset(2) = lr%nboxi(1,2) - nli(2) - 1
+      ioffset(3) = lr%nboxi(1,3) - nli(3) - 1
 
     end function get_isf_offset
 

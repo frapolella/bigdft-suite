@@ -345,9 +345,9 @@ contains
 
     !that is a workaround as we should have to pass the isf_mesh of glr in here
     oxyz=-0.5_gp*locreg_mesh_origin(mesh_glr)
-    oxyz(1)=oxyz(1)+cell_r(lr%mesh,lr%nsi1+1,dim=1)
-    oxyz(2)=oxyz(2)+cell_r(lr%mesh,lr%nsi2+1,dim=2)
-    oxyz(3)=oxyz(3)+cell_r(lr%mesh,lr%nsi3+1,dim=3)
+    oxyz(1)=oxyz(1)+cell_r(lr%mesh,lr%nboxi(1,1)+1,dim=1)
+    oxyz(2)=oxyz(2)+cell_r(lr%mesh,lr%nboxi(1,2)+1,dim=2)
+    oxyz(3)=oxyz(3)+cell_r(lr%mesh,lr%nboxi(1,3)+1,dim=3)
 !!$    oxyz(1)=oxyz(1)+cell_r(lr%mesh_coarse,lr%ns1+1,dim=1)
 !!$    oxyz(2)=oxyz(2)+cell_r(lr%mesh_coarse,lr%ns2+1,dim=2)
 !!$    oxyz(3)=oxyz(3)+cell_r(lr%mesh_coarse,lr%ns3+1,dim=3)
