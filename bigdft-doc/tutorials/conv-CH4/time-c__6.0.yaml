@@ -1,0 +1,998 @@
+---
+---
+ INIT: #                      % ,  Time (s)
+   Classes:
+     Flib LowLevel      : [ 4.5,  6.37E-02]
+     Communications     : [ 0.0,  5.01E-06]
+     BLAS-LAPACK        : [ 0.1,  1.88E-03]
+     PS Computation     : [ 49.3,  0.70]
+     Potential          : [ 4.8,  6.78E-02]
+     Convolutions       : [ 22.0,  0.31]
+     Other              : [ 0.0,  6.13E-04]
+     Initialization     : [ 3.9,  5.59E-02]
+     Total              : [ 84.6,  1.4]
+   Categories: #Ordered by time consumption
+     PSolver Computation:
+       Data             : [ 35.2,  0.50]
+       Class            : PS Computation
+       Info             : 3D SG_FFT and related operations
+     PSolver Kernel Creation:
+       Data             : [ 14.0,  0.20]
+       Class            : PS Computation
+       Info             : ISF operations and creation of the kernel
+     ApplyLocPotKin:
+       Data             : [ 11.6,  0.17]
+       Class            : Convolutions
+       Info             : OpenCL ported
+     Rho_comput:
+       Data             : [ 10.4,  0.15]
+       Class            : Convolutions
+       Info             : OpenCL ported
+     Exchange-Correlation:
+       Data             : [ 4.8,  6.78E-02]
+       Class            : Potential
+       Info             : Operations needed to construct local XC potential
+     wavefunction:
+       Data             : [ 3.0,  4.24E-02]
+       Class            : Initialization
+       Info             : Miscellaneous
+     Init to Zero:
+       Data             : [ 2.2,  3.17E-02]
+       Class            : Flib LowLevel
+       Info             : Memset of storage space
+     Array allocations:
+       Data             : [ 1.4,  1.96E-02]
+       Class            : Flib LowLevel
+       Info             : Heap storage allocation and associated profiling
+     Vector copy:
+       Data             : [ 0.6,  8.00E-03]
+       Class            : Flib LowLevel
+       Info             : Memory copy of arrays (excluded allocations)
+     CrtLocPot:
+       Data             : [ 0.6,  7.99E-03]
+       Class            : Initialization
+       Info             : Miscellaneous
+     CrtDescriptors:
+       Data             : [ 0.4,  5.35E-03]
+       Class            : Initialization
+       Info             : RMA Pattern
+     Routine Profiling:
+       Data             : [ 0.3,  4.29E-03]
+       Class            : Flib LowLevel
+       Info             : Profiling performances for debugging
+     Blas (d-s-c-z)GeMM:
+       Data             : [ 0.1,  1.88E-03]
+       Class            : BLAS-LAPACK
+       Info             : Blas General Matrix-Matrix multiplications of any float type
+     ApplyProj:
+       Data             : [ 0.0,  4.89E-04]
+       Class            : Other
+       Info             : RMA pattern
+     Input_comput:
+       Data             : [ 0.0,  1.84E-04]
+       Class            : Initialization
+       Info             : Miscellaneous
+     ionic_energy:
+       Data             : [ 0.0,  4.29E-05]
+       Class            : Other
+       Info             : Miscellaneous
+     calc_bounds:
+       Data             : [ 0.0,  4.17E-05]
+       Class            : Other
+       Info             : Miscellaneous
+     Un-TransSwitch:
+       Data             : [ 0.0,  3.34E-05]
+       Class            : Other
+       Info             : RMA pattern
+     Pot_after_comm:
+       Data             : [ 0.0,  5.96E-06]
+       Class            : Other
+       Info             : global_to_loca
+     Pot_commun:
+       Data             : [ 0.0,  3.34E-06]
+       Class            : Communications
+       Info             : AllGathrv grid
+     Allreduce, Small Size:
+       Data             : [ 0.0,  9.54E-07]
+       Class            : Communications
+       Info             : Allreduce operations for less than 5 elements
+     Allreduce, Large Size:
+       Data             : [ 0.0,  7.15E-07]
+       Class            : Communications
+       Info             : Allreduce operations for more than 5 elements
+ INIT: #                      % ,  Time (s)
+   Classes:
+     Flib LowLevel      : [ 4.5,  6.54E-02]
+     Communications     : [ 0.0,  7.87E-06]
+     BLAS-LAPACK        : [ 0.1,  1.60E-03]
+     PS Computation     : [ 50.2,  0.73]
+     Potential          : [ 4.3,  6.23E-02]
+     Convolutions       : [ 21.4,  0.31]
+     Other              : [ 0.0,  6.01E-04]
+     Initialization     : [ 4.6,  6.72E-02]
+     Total              : [ 85.1,  1.5]
+   Categories: #Ordered by time consumption
+     PSolver Computation:
+       Data             : [ 36.3,  0.53]
+       Class            : PS Computation
+       Info             : 3D SG_FFT and related operations
+     PSolver Kernel Creation:
+       Data             : [ 13.9,  0.20]
+       Class            : PS Computation
+       Info             : ISF operations and creation of the kernel
+     ApplyLocPotKin:
+       Data             : [ 11.6,  0.17]
+       Class            : Convolutions
+       Info             : OpenCL ported
+     Rho_comput:
+       Data             : [ 9.8,  0.14]
+       Class            : Convolutions
+       Info             : OpenCL ported
+     Exchange-Correlation:
+       Data             : [ 4.3,  6.23E-02]
+       Class            : Potential
+       Info             : Operations needed to construct local XC potential
+     wavefunction:
+       Data             : [ 3.7,  5.36E-02]
+       Class            : Initialization
+       Info             : Miscellaneous
+     Init to Zero:
+       Data             : [ 2.2,  3.20E-02]
+       Class            : Flib LowLevel
+       Info             : Memset of storage space
+     Array allocations:
+       Data             : [ 1.4,  2.06E-02]
+       Class            : Flib LowLevel
+       Info             : Heap storage allocation and associated profiling
+     Vector copy:
+       Data             : [ 0.6,  8.81E-03]
+       Class            : Flib LowLevel
+       Info             : Memory copy of arrays (excluded allocations)
+     CrtLocPot:
+       Data             : [ 0.6,  8.13E-03]
+       Class            : Initialization
+       Info             : Miscellaneous
+     CrtDescriptors:
+       Data             : [ 0.4,  5.32E-03]
+       Class            : Initialization
+       Info             : RMA Pattern
+     Routine Profiling:
+       Data             : [ 0.3,  4.00E-03]
+       Class            : Flib LowLevel
+       Info             : Profiling performances for debugging
+     Blas (d-s-c-z)GeMM:
+       Data             : [ 0.1,  1.60E-03]
+       Class            : BLAS-LAPACK
+       Info             : Blas General Matrix-Matrix multiplications of any float type
+     ApplyProj:
+       Data             : [ 0.0,  4.67E-04]
+       Class            : Other
+       Info             : RMA pattern
+     Input_comput:
+       Data             : [ 0.0,  1.79E-04]
+       Class            : Initialization
+       Info             : Miscellaneous
+     calc_bounds:
+       Data             : [ 0.0,  5.25E-05]
+       Class            : Other
+       Info             : Miscellaneous
+     ionic_energy:
+       Data             : [ 0.0,  4.24E-05]
+       Class            : Other
+       Info             : Miscellaneous
+     Un-TransSwitch:
+       Data             : [ 0.0,  2.93E-05]
+       Class            : Other
+       Info             : RMA pattern
+     Pot_after_comm:
+       Data             : [ 0.0,  9.78E-06]
+       Class            : Other
+       Info             : global_to_loca
+     Pot_commun:
+       Data             : [ 0.0,  5.72E-06]
+       Class            : Communications
+       Info             : AllGathrv grid
+     Allreduce, Small Size:
+       Data             : [ 0.0,  1.19E-06]
+       Class            : Communications
+       Info             : Allreduce operations for less than 5 elements
+     Allreduce, Large Size:
+       Data             : [ 0.0,  9.54E-07]
+       Class            : Communications
+       Info             : Allreduce operations for more than 5 elements
+ WFN_OPT: #                   % ,  Time (s)
+   Classes:
+     Flib LowLevel      : [ 3.7,  0.15]
+     Communications     : [ 0.0,  4.51E-05]
+     BLAS-LAPACK        : [ 0.1,  3.42E-03]
+     PS Computation     : [ 45.4,  1.8]
+     Potential          : [ 11.0,  0.45]
+     Convolutions       : [ 38.4,  1.6]
+     Linear Algebra     : [ 0.1,  4.23E-03]
+     Other              : [ 0.4,  1.45E-02]
+     Total              : [ 99.1,  4.1]
+   Categories: #Ordered by time consumption
+     PSolver Computation:
+       Data             : [ 45.4,  1.8]
+       Class            : PS Computation
+       Info             : 3D SG_FFT and related operations
+     ApplyLocPotKin:
+       Data             : [ 16.9,  0.69]
+       Class            : Convolutions
+       Info             : OpenCL ported
+     Precondition:
+       Data             : [ 12.2,  0.50]
+       Class            : Convolutions
+       Info             : OpenCL ported
+     Exchange-Correlation:
+       Data             : [ 11.0,  0.45]
+       Class            : Potential
+       Info             : Operations needed to construct local XC potential
+     Rho_comput:
+       Data             : [ 9.3,  0.38]
+       Class            : Convolutions
+       Info             : OpenCL ported
+     Init to Zero:
+       Data             : [ 1.2,  4.85E-02]
+       Class            : Flib LowLevel
+       Info             : Memset of storage space
+     Array allocations:
+       Data             : [ 1.0,  4.27E-02]
+       Class            : Flib LowLevel
+       Info             : Heap storage allocation and associated profiling
+     Vector copy:
+       Data             : [ 0.8,  3.37E-02]
+       Class            : Flib LowLevel
+       Info             : Memory copy of arrays (excluded allocations)
+     Routine Profiling:
+       Data             : [ 0.7,  2.77E-02]
+       Class            : Flib LowLevel
+       Info             : Profiling performances for debugging
+     Diis:
+       Data             : [ 0.3,  1.14E-02]
+       Class            : Other
+       Info             : Other
+     Chol_comput:
+       Data             : [ 0.1,  4.15E-03]
+       Class            : Linear Algebra
+       Info             : ALLReduce orbs
+     Blas (d-s-c-z)GeMM:
+       Data             : [ 0.1,  3.42E-03]
+       Class            : BLAS-LAPACK
+       Info             : Blas General Matrix-Matrix multiplications of any float type
+     ApplyProj:
+       Data             : [ 0.1,  2.95E-03]
+       Class            : Other
+       Info             : RMA pattern
+     Un-TransSwitch:
+       Data             : [ 0.0,  1.36E-04]
+       Class            : Other
+       Info             : RMA pattern
+     LagrM_comput:
+       Data             : [ 0.0,  8.39E-05]
+       Class            : Linear Algebra
+       Info             : DGEMM
+     Pot_after_comm:
+       Data             : [ 0.0,  5.72E-05]
+       Class            : Other
+       Info             : global_to_loca
+     Pot_commun:
+       Data             : [ 0.0,  4.51E-05]
+       Class            : Communications
+       Info             : AllGathrv grid
+ WFN_OPT: #                   % ,  Time (s)
+   Classes:
+     Flib LowLevel      : [ 3.7,  0.15]
+     Communications     : [ 0.0,  4.29E-05]
+     BLAS-LAPACK        : [ 0.1,  3.30E-03]
+     PS Computation     : [ 45.5,  1.8]
+     Potential          : [ 11.0,  0.45]
+     Convolutions       : [ 38.2,  1.6]
+     Linear Algebra     : [ 0.1,  4.22E-03]
+     Other              : [ 0.4,  1.55E-02]
+     Total              : [ 99.0,  4.1]
+   Categories: #Ordered by time consumption
+     PSolver Computation:
+       Data             : [ 45.5,  1.8]
+       Class            : PS Computation
+       Info             : 3D SG_FFT and related operations
+     ApplyLocPotKin:
+       Data             : [ 16.8,  0.68]
+       Class            : Convolutions
+       Info             : OpenCL ported
+     Precondition:
+       Data             : [ 12.3,  0.50]
+       Class            : Convolutions
+       Info             : OpenCL ported
+     Exchange-Correlation:
+       Data             : [ 11.0,  0.45]
+       Class            : Potential
+       Info             : Operations needed to construct local XC potential
+     Rho_comput:
+       Data             : [ 9.2,  0.37]
+       Class            : Convolutions
+       Info             : OpenCL ported
+     Init to Zero:
+       Data             : [ 1.2,  5.04E-02]
+       Class            : Flib LowLevel
+       Info             : Memset of storage space
+     Array allocations:
+       Data             : [ 1.0,  4.18E-02]
+       Class            : Flib LowLevel
+       Info             : Heap storage allocation and associated profiling
+     Vector copy:
+       Data             : [ 0.8,  3.26E-02]
+       Class            : Flib LowLevel
+       Info             : Memory copy of arrays (excluded allocations)
+     Routine Profiling:
+       Data             : [ 0.7,  2.66E-02]
+       Class            : Flib LowLevel
+       Info             : Profiling performances for debugging
+     Diis:
+       Data             : [ 0.3,  1.23E-02]
+       Class            : Other
+       Info             : Other
+     Chol_comput:
+       Data             : [ 0.1,  4.14E-03]
+       Class            : Linear Algebra
+       Info             : ALLReduce orbs
+     Blas (d-s-c-z)GeMM:
+       Data             : [ 0.1,  3.30E-03]
+       Class            : BLAS-LAPACK
+       Info             : Blas General Matrix-Matrix multiplications of any float type
+     ApplyProj:
+       Data             : [ 0.1,  3.02E-03]
+       Class            : Other
+       Info             : RMA pattern
+     Un-TransSwitch:
+       Data             : [ 0.0,  1.38E-04]
+       Class            : Other
+       Info             : RMA pattern
+     LagrM_comput:
+       Data             : [ 0.0,  8.49E-05]
+       Class            : Linear Algebra
+       Info             : DGEMM
+     Pot_after_comm:
+       Data             : [ 0.0,  5.79E-05]
+       Class            : Other
+       Info             : global_to_loca
+     Pot_commun:
+       Data             : [ 0.0,  4.29E-05]
+       Class            : Communications
+       Info             : AllGathrv grid
+ LAST: #                      % ,  Time (s)
+   Classes:
+     Flib LowLevel      : [ 4.3,  3.40E-02]
+     Communications     : [ 0.0,  1.14E-05]
+     BLAS-LAPACK        : [ 0.1,  5.17E-04]
+     PS Computation     : [ 58.0,  0.46]
+     Potential          : [ 6.9,  5.47E-02]
+     Convolutions       : [ 23.8,  0.19]
+     Other              : [ 0.0,  3.76E-04]
+     Finalization       : [ 1.1,  8.90E-03]
+     Total              : [ 94.2,  0.79]
+   Categories: #Ordered by time consumption
+     PSolver Computation:
+       Data             : [ 58.0,  0.46]
+       Class            : PS Computation
+       Info             : 3D SG_FFT and related operations
+     Rho_comput:
+       Data             : [ 12.7,  0.10]
+       Class            : Convolutions
+       Info             : OpenCL ported
+     ApplyLocPotKin:
+       Data             : [ 11.1,  8.79E-02]
+       Class            : Convolutions
+       Info             : OpenCL ported
+     Exchange-Correlation:
+       Data             : [ 6.9,  5.47E-02]
+       Class            : Potential
+       Info             : Operations needed to construct local XC potential
+     Init to Zero:
+       Data             : [ 1.5,  1.21E-02]
+       Class            : Flib LowLevel
+       Info             : Memset of storage space
+     Array allocations:
+       Data             : [ 1.5,  1.19E-02]
+       Class            : Flib LowLevel
+       Info             : Heap storage allocation and associated profiling
+     Forces:
+       Data             : [ 1.1,  8.90E-03]
+       Class            : Finalization
+       Info             : Miscellaneous
+     Vector copy:
+       Data             : [ 0.9,  7.46E-03]
+       Class            : Flib LowLevel
+       Info             : Memory copy of arrays (excluded allocations)
+     Routine Profiling:
+       Data             : [ 0.3,  2.52E-03]
+       Class            : Flib LowLevel
+       Info             : Profiling performances for debugging
+     Blas (d-s-c-z)GeMM:
+       Data             : [ 0.1,  5.01E-04]
+       Class            : BLAS-LAPACK
+       Info             : Blas General Matrix-Matrix multiplications of any float type
+     ApplyProj:
+       Data             : [ 0.0,  3.60E-04]
+       Class            : Other
+       Info             : RMA pattern
+     Lapack (dsy-ssy-che-zhe)eev:
+       Data             : [ 0.0,  1.67E-05]
+       Class            : BLAS-LAPACK
+       Info             : Lapack Eigenvalue Problem
+     Un-TransSwitch:
+       Data             : [ 0.0,  7.87E-06]
+       Class            : Other
+       Info             : RMA pattern
+     Pot_after_comm:
+       Data             : [ 0.0,  7.15E-06]
+       Class            : Other
+       Info             : global_to_loca
+     Allreduce, Large Size:
+       Data             : [ 0.0,  6.20E-06]
+       Class            : Communications
+       Info             : Allreduce operations for more than 5 elements
+     Pot_commun:
+       Data             : [ 0.0,  5.25E-06]
+       Class            : Communications
+       Info             : AllGathrv grid
+ SUMMARY: #                   % ,  Time (s)
+   INIT                 : [ 22.7,  1.4]
+   WFN_OPT              : [ 64.7,  4.1]
+   LAST                 : [ 12.6,  0.79]
+   Total                : [ 100.0,  6.3]
+ Routines timing and number of calls:
+ - Main_program: [ 6.31, 1, ~*]
+   Subroutines:
+   - process_run (id="c__6.0"): [ 6.29, 1,  99.69%*]
+     Subroutines:
+     - bigdft_state: [ 6.29, 1,  100.01%*]
+       Subroutines:
+       - quantum_mechanical_state: [ 6.29, 1,  100.01%*]
+         Subroutines:
+         - cluster: [ 6.29, 1,  99.99%]
+           Subroutines:
+           - kswfn_optimization_loop: [ 4.51, 1,  71.70%]
+             Subroutines:
+             - psitohpsi: [ 3.93, 9,  87.21%]
+               Subroutines:
+               - Electrostatic_Solver: [ 2.11, 9,  53.68%]
+                 Subroutines:
+                 - apply_kernel: [ 2.09, 9,  98.84%]
+                   Subroutines:
+                   - G_PoissonSolver:
+                     -  2.06
+                     - 9
+                     -  98.55%
+                     - Flops: 3993702768
+                       ReadB: 173910528
+                       WriteB: 85730400
+               - LocalHamiltonianApplication: [ 0.805, 9,  20.49%]
+                 Subroutines:
+                 - psir_to_vpsi: [ 6.748E-02, 36,  8.38%]
+                   Subroutines:
+                   - apply_potential_lr_bounds: [ 6.423E-02, 36,  95.18%]
+                 - orbital_basis_associate: [ 5.228E-04, 9,  0.06%]
+               - exchange_and_correlation: [ 0.525, 9,  13.36%]
+                 Subroutines:
+                 - xc_energy_new: [ 0.497, 9,  94.64%]
+                   Subroutines:
+                   - xc_getvxc: [ 0.472, 9,  94.89%]
+               - daub_to_isf: [ 0.349, 36,  8.87%]
+               - NonLocalHamiltonianApplication: [ 6.286E-03, 9,  0.16%]
+                 Subroutines:
+                 - crtproj: [ 1.777E-03, 9,  28.27%]
+                 - orbital_basis_associate: [ 6.132E-04, 9,  9.75%]
+                 - deallocate_work_arrays_sumrho: [ 1.450E-04, 9,  2.31%]
+               - initialize_work_arrays_sumrho: [ 8.981E-04, 9,  0.02%]
+               - deallocate_work_arrays_sumrho: [ 8.375E-04, 9,  0.02%]
+               - full_local_potential: [ 7.604E-04, 9,  0.02%]
+               - SynchronizeHamiltonianApplication: [ 1.768E-04, 9,  0.00%]
+               - free_full_potential: [ 1.183E-04, 9,  0.00%]
+             - calculate_energy_and_gradient: [ 0.551, 8,  12.21%]
+               Subroutines:
+               - preconditionall2: [ 0.546, 8,  99.02%]
+                 Subroutines:
+                 - precondition_preconditioner: [ 0.201, 32,  36.81%]
+                   Subroutines:
+                   - prec_diag: [ 0.196, 32,  97.58%]
+                 - compress_forstandard: [ 1.642E-02, 224,  3.01%]
+                 - calculate_rmr_new: [ 8.570E-03, 192,  1.57%]
+                 - finalise_precond_residue: [ 1.301E-03, 32,  0.24%]
+               - toglobal_and_transpose: [ 1.641E-04, 8,  0.03%]
+             - hpsitopsi: [ 2.029E-02, 8,  0.45%]
+             - last_orthon: [ 7.635E-04, 1,  0.02%]
+             - timing_dump_results: [ 6.211E-04, 1,  0.01%]
+             - total_energies: [ 1.135E-04, 9,  0.00%]
+             - eigensystem_info: [ 6.252E-05, 1,  0.00%]
+           - input_wf: [ 0.877, 1,  13.94%]
+             Subroutines:
+             - updatePotential: [ 0.306, 1,  34.86%]
+               Subroutines:
+               - Electrostatic_Solver: [ 0.232, 1,  75.90%]
+                 Subroutines:
+                 - apply_kernel: [ 0.230, 1,  98.99%]
+                   Subroutines:
+                   - G_PoissonSolver:
+                     -  0.227
+                     - 1
+                     -  98.65%
+                     - Flops: 443744752
+                       ReadB: 19323392
+                       WriteB: 9525600
+               - XC_potential: [ 7.181E-02, 1,  23.47%]
+                 Subroutines:
+                 - xc_energy_new: [ 6.621E-02, 1,  92.20%]
+                   Subroutines:
+                   - xc_getvxc: [ 6.382E-02, 1,  96.39%]
+             - FullHamiltonianApplication: [ 0.172, 1,  19.65%]
+               Subroutines:
+               - LocalHamiltonianApplication: [ 0.171, 1,  99.62%]
+                 Subroutines:
+                 - psir_to_vpsi: [ 1.424E-02, 8,  8.33%]
+                   Subroutines:
+                   - apply_potential_lr_bounds: [ 1.359E-02, 8,  95.40%]
+                 - orbital_basis_associate: [ 6.201E-05, 1,  0.04%]
+               - NonLocalHamiltonianApplication: [ 8.114E-04, 1,  0.47%]
+                 Subroutines:
+                 - crtproj: [ 1.760E-04, 1,  21.69%]
+                 - orbital_basis_associate: [ 6.752E-05, 1,  8.32%]
+                 - deallocate_work_arrays_sumrho: [ 1.235E-05, 1,  1.52%]
+               - SynchronizeHamiltonianApplication: [ 1.172E-05, 1,  0.01%]
+             - daub_to_isf: [ 0.122, 8,  13.90%]
+             - LDiagHam: [ 2.428E-03, 1,  0.28%]
+               Subroutines:
+               - toglobal_and_transpose: [ 6.459E-05, 2,  2.66%]
+             - check_linear_and_create_Lzd: [ 3.491E-04, 1,  0.04%]
+             - initialize_work_arrays_sumrho: [ 1.921E-04, 1,  0.02%]
+             - orbitals_communicators: [ 1.662E-04, 1,  0.02%]
+             - orbitals_descriptors: [ 1.640E-04, 1,  0.02%]
+             - local_potential_dimensions: [ 1.592E-04, 3,  0.02%]
+             - deallocate_work_arrays_sumrho: [ 1.038E-04, 1,  0.01%]
+             - full_local_potential: [ 4.783E-05, 1,  0.01%]
+             - free_full_potential: [ 1.252E-05, 1,  0.00%]
+             - total_energies: [ 1.235E-05, 1,  0.00%]
+           - kswfn_post_treatments: [ 0.349, 1,  5.55%]
+             Subroutines:
+             - Electrostatic_Solver: [ 0.238, 1,  68.33%]
+               Subroutines:
+               - apply_kernel: [ 0.236, 1,  99.33%]
+                 Subroutines:
+                 - G_PoissonSolver:
+                   -  0.233
+                   - 1
+                   -  98.80%
+                   - Flops: 443744752
+                     ReadB: 19323392
+                     WriteB: 9525600
+             - daub_to_isf: [ 4.117E-02, 4,  11.80%]
+             - calculate_dipole_moment: [ 3.775E-02, 1,  10.82%]
+             - calculate_forces: [ 9.865E-03, 1,  2.83%]
+               Subroutines:
+               - local_forces: [ 8.065E-03, 1,  81.76%]
+               - nonlocal_forces: [ 1.747E-03, 1,  17.70%]
+                 Subroutines:
+                 - crtproj: [ 6.757E-04, 4,  38.68%]
+                 - deallocate_work_arrays_sumrho: [ 6.693E-05, 4,  3.83%]
+             - initialize_work_arrays_sumrho: [ 1.135E-04, 1,  0.03%]
+             - deallocate_work_arrays_sumrho: [ 9.664E-05, 1,  0.03%]
+             - orbital_basis_associate: [ 8.548E-05, 1,  0.02%]
+           - createEffectiveIonicPotential: [ 0.297, 1,  4.71%]
+             Subroutines:
+             - createIonicPotential: [ 0.296, 1,  99.83%]
+               Subroutines:
+               - Electrostatic_Solver: [ 0.285, 1,  96.26%]
+                 Subroutines:
+                 - apply_kernel: [ 0.283, 1,  99.24%]
+                   Subroutines:
+                   - G_PoissonSolver:
+                     -  0.274
+                     - 1
+                     -  96.66%
+                     - Flops: 443744752
+                       ReadB: 19323392
+                       WriteB: 9525600
+           - system_initialization: [ 0.251, 1,  4.00%]
+             Subroutines:
+             - pkernel_set: [ 0.211, 1,  84.26%]
+               Subroutines:
+               - mpi_environment_set: [ 1.126E-05, 1,  0.01%]
+             - createProjectorsArrays: [ 7.147E-03, 1,  2.85%]
+               Subroutines:
+               - fill_logrid: [ 1.317E-04, 2,  1.84%]
+               - gaussian_basis_from_psp: [ 1.146E-04, 5,  1.60%]
+               - set_wfd_to_wfd: [ 9.544E-05, 1,  1.34%]
+                 Subroutines:
+                 - init_tolr: [ 4.630E-05, 1,  48.51%]
+               - transform_keyglob_to_keygloc: [ 4.128E-05, 2,  0.58%]
+               - segkeys: [ 3.428E-05, 2,  0.48%]
+               - num_segkeys: [ 3.297E-05, 2,  0.46%]
+               - init_lr: [ 1.342E-05, 1,  0.19%]
+             - createWavefunctionsDescriptors: [ 5.741E-03, 1,  2.29%]
+               Subroutines:
+               - fill_logrid: [ 2.981E-03, 2,  51.92%]
+               - segkeys: [ 1.602E-04, 2,  2.79%]
+               - num_segkeys: [ 1.363E-04, 2,  2.37%]
+             - check_communications: [ 1.565E-03, 1,  0.62%]
+             - orbitals_communicators: [ 3.017E-04, 1,  0.12%]
+               Subroutines:
+               - kpts_to_procs_via_obj: [ 1.573E-04, 1,  52.15%]
+             - orbitals_descriptors: [ 2.164E-04, 1,  0.09%]
+               Subroutines:
+               - kpts_to_procs_via_obj: [ 2.937E-05, 2,  13.57%]
+             - chess_fill_variables: [ 8.228E-05, 1,  0.03%]
+             - orbital_basis_associate: [ 5.928E-05, 1,  0.02%]
+             - init_lr: [ 1.755E-05, 1,  0.01%]
+             - mpi_environment_set: [ 1.141E-05, 1,  0.00%]
+           - timing_dump_results: [ 6.683E-04, 1,  0.01%]
+           - IonicEnergyandForces: [ 1.180E-04, 1,  0.00%]
+             Subroutines:
+             - vdwcorrection_calculate_energy: [ 1.228E-05, 1,  10.40%]
+             - vdwcorrection_calculate_forces: [ 9.792E-06, 1,  8.30%]
+           - interaction_multipoles_ions: [ 2.435E-05, 1,  0.00%]
+           - ionic_energy_of_external_charges: [ 1.497E-05, 1,  0.00%]
+         - timing_dump_results: [ 5.779E-04, 1,  0.01%]
+         - rxyz_inside_box: [ 9.446E-06, 1,  0.00%]
+   - run_objects_init: [ 1.600E-02, 1,  0.25%]
+     Subroutines:
+     - set_run_objects: [ 1.506E-02, 1,  94.12%]
+       Subroutines:
+       - inputs_from_dict: [ 1.500E-02, 1,  99.61%]
+         Subroutines:
+         - input_keys_fill_all: [ 1.146E-02, 1,  76.43%]
+           Subroutines:
+           - input_keys_init: [ 7.261E-03, 1,  63.36%]
+           - input_file_complete: [ 1.289E-03, 1,  11.25%]
+           - PS_input_dict: [ 9.140E-04, 1,  7.98%]
+             Subroutines:
+             - input_file_complete: [ 1.225E-04, 1,  13.40%]
+             - input_file_minimal: [ 4.789E-05, 1,  5.24%]
+           - input_file_minimal: [ 8.945E-04, 1,  7.81%]
+           - chess_input_dict: [ 6.590E-04, 1,  5.75%]
+             Subroutines:
+             - input_file_complete: [ 1.133E-04, 1,  17.19%]
+             - input_file_minimal: [ 4.929E-05, 1,  7.48%]
+         - input_keys_dump: [ 1.538E-03, 1,  10.25%]
+         - atoms_fill: [ 2.928E-04, 1,  1.95%]
+           Subroutines:
+           - psp_dict_analyse: [ 1.670E-04, 1,  57.05%]
+           - atomic_data_set_from_dict: [ 6.262E-05, 1,  21.39%]
+           - atomic_gamma_from_dict: [ 2.582E-05, 1,  8.82%]
+         - astruct_set_from_dict: [ 2.132E-04, 1,  1.42%]
+         - psp_dict_fill_all: [ 2.098E-04, 2,  1.40%]
+         - allocateBasicArraysInputLin: [ 5.451E-05, 1,  0.36%]
+         - kpt_input_analyse: [ 3.219E-05, 1,  0.21%]
+         - input_analyze: [ 2.421E-05, 1,  0.16%]
+         - occupation_set_from_dict: [ 1.767E-05, 1,  0.12%]
+         - set_bigpoly_parameters: [ 1.347E-05, 1,  0.09%]
+         - read_n_orbitals: [ 1.071E-05, 1,  0.07%]
+         - rxyz_inside_box: [ 1.025E-05, 1,  0.07%]
+     - read_input_dict_from_files: [ 2.795E-04, 1,  1.75%]
+       Subroutines:
+       - merge_input_file_to_dict: [ 2.396E-04, 1,  85.74%]
+     - set_section_objects: [ 1.347E-05, 1,  0.08%]
+   - bigdft_init: [ 7.511E-04, 1,  0.01%]
+     Subroutines:
+     - mpi_environment_set: [ 2.010E-05, 1,  2.68%]
+ CPU parallelism:
+   MPI tasks            : 1
+   OMP threads          : 1
+ Report timestamp       : 2022-07-12 13:29:55.844
+ LAST: #                      % ,  Time (s)
+   Classes:
+     Flib LowLevel      : [ 4.2,  3.30E-02]
+     Communications     : [ 0.0,  9.78E-06]
+     BLAS-LAPACK        : [ 0.1,  5.47E-04]
+     PS Computation     : [ 58.3,  0.45]
+     Potential          : [ 6.9,  5.38E-02]
+     Convolutions       : [ 23.5,  0.18]
+     Other              : [ 0.0,  3.76E-04]
+     Finalization       : [ 1.2,  9.07E-03]
+     Total              : [ 94.2,  0.78]
+   Categories: #Ordered by time consumption
+     PSolver Computation:
+       Data             : [ 58.3,  0.45]
+       Class            : PS Computation
+       Info             : 3D SG_FFT and related operations
+     Rho_comput:
+       Data             : [ 12.8,  0.10]
+       Class            : Convolutions
+       Info             : OpenCL ported
+     ApplyLocPotKin:
+       Data             : [ 10.6,  8.29E-02]
+       Class            : Convolutions
+       Info             : OpenCL ported
+     Exchange-Correlation:
+       Data             : [ 6.9,  5.38E-02]
+       Class            : Potential
+       Info             : Operations needed to construct local XC potential
+     Init to Zero:
+       Data             : [ 1.6,  1.24E-02]
+       Class            : Flib LowLevel
+       Info             : Memset of storage space
+     Array allocations:
+       Data             : [ 1.4,  1.12E-02]
+       Class            : Flib LowLevel
+       Info             : Heap storage allocation and associated profiling
+     Forces:
+       Data             : [ 1.2,  9.07E-03]
+       Class            : Finalization
+       Info             : Miscellaneous
+     Vector copy:
+       Data             : [ 0.9,  7.04E-03]
+       Class            : Flib LowLevel
+       Info             : Memory copy of arrays (excluded allocations)
+     Routine Profiling:
+       Data             : [ 0.3,  2.36E-03]
+       Class            : Flib LowLevel
+       Info             : Profiling performances for debugging
+     Blas (d-s-c-z)GeMM:
+       Data             : [ 0.1,  5.29E-04]
+       Class            : BLAS-LAPACK
+       Info             : Blas General Matrix-Matrix multiplications of any float type
+     ApplyProj:
+       Data             : [ 0.0,  3.61E-04]
+       Class            : Other
+       Info             : RMA pattern
+     Lapack (dsy-ssy-che-zhe)eev:
+       Data             : [ 0.0,  1.84E-05]
+       Class            : BLAS-LAPACK
+       Info             : Lapack Eigenvalue Problem
+     Un-TransSwitch:
+       Data             : [ 0.0,  8.34E-06]
+       Class            : Other
+       Info             : RMA pattern
+     Pot_after_comm:
+       Data             : [ 0.0,  6.91E-06]
+       Class            : Other
+       Info             : global_to_loca
+     Pot_commun:
+       Data             : [ 0.0,  5.25E-06]
+       Class            : Communications
+       Info             : AllGathrv grid
+     Allreduce, Large Size:
+       Data             : [ 0.0,  4.53E-06]
+       Class            : Communications
+       Info             : Allreduce operations for more than 5 elements
+ SUMMARY: #                   % ,  Time (s)
+   INIT                 : [ 23.2,  1.5]
+   WFN_OPT              : [ 64.4,  4.1]
+   LAST                 : [ 12.4,  0.78]
+   Total                : [ 100.0,  6.3]
+ Routines timing and number of calls:
+ - Main_program: [ 6.32, 1, ~*]
+   Subroutines:
+   - process_run (id="c__6.0"): [ 6.30, 1,  99.70%*]
+     Subroutines:
+     - bigdft_state: [ 6.30, 1,  100.01%*]
+       Subroutines:
+       - quantum_mechanical_state: [ 6.30, 1,  100.02%*]
+         Subroutines:
+         - cluster: [ 6.30, 1,  100.00%]
+           Subroutines:
+           - kswfn_optimization_loop: [ 4.49, 1,  71.25%]
+             Subroutines:
+             - psitohpsi: [ 3.91, 9,  87.11%]
+               Subroutines:
+               - Electrostatic_Solver: [ 2.11, 9,  53.99%]
+                 Subroutines:
+                 - apply_kernel: [ 2.09, 9,  98.83%]
+                   Subroutines:
+                   - G_PoissonSolver:
+                     -  2.06
+                     - 9
+                     -  98.66%
+                     - Flops: 3993702768
+                       ReadB: 173910528
+                       WriteB: 85730400
+               - LocalHamiltonianApplication: [ 0.793, 9,  20.28%]
+                 Subroutines:
+                 - psir_to_vpsi: [ 6.431E-02, 36,  8.11%]
+                   Subroutines:
+                   - apply_potential_lr_bounds: [ 6.160E-02, 36,  95.78%]
+                 - orbital_basis_associate: [ 5.111E-04, 9,  0.06%]
+               - exchange_and_correlation: [ 0.521, 9,  13.32%]
+                 Subroutines:
+                 - xc_energy_new: [ 0.494, 9,  94.84%]
+                   Subroutines:
+                   - xc_getvxc: [ 0.471, 9,  95.29%]
+               - daub_to_isf: [ 0.344, 36,  8.79%]
+               - NonLocalHamiltonianApplication: [ 6.313E-03, 9,  0.16%]
+                 Subroutines:
+                 - crtproj: [ 1.770E-03, 9,  28.04%]
+                 - orbital_basis_associate: [ 5.866E-04, 9,  9.29%]
+                 - deallocate_work_arrays_sumrho: [ 1.398E-04, 9,  2.21%]
+               - initialize_work_arrays_sumrho: [ 9.668E-04, 9,  0.02%]
+               - deallocate_work_arrays_sumrho: [ 8.255E-04, 9,  0.02%]
+               - full_local_potential: [ 7.174E-04, 9,  0.02%]
+               - SynchronizeHamiltonianApplication: [ 1.766E-04, 9,  0.00%]
+               - free_full_potential: [ 1.332E-04, 9,  0.00%]
+             - calculate_energy_and_gradient: [ 0.550, 8,  12.24%]
+               Subroutines:
+               - preconditionall2: [ 0.545, 8,  99.04%]
+                 Subroutines:
+                 - precondition_preconditioner: [ 0.201, 32,  36.83%]
+                   Subroutines:
+                   - prec_diag: [ 0.196, 32,  97.49%]
+                 - compress_forstandard: [ 1.619E-02, 224,  2.97%]
+                 - calculate_rmr_new: [ 8.495E-03, 192,  1.56%]
+                 - finalise_precond_residue: [ 1.286E-03, 32,  0.24%]
+               - toglobal_and_transpose: [ 1.649E-04, 8,  0.03%]
+             - hpsitopsi: [ 2.211E-02, 8,  0.49%]
+             - last_orthon: [ 8.141E-04, 1,  0.02%]
+             - timing_dump_results: [ 6.501E-04, 1,  0.01%]
+             - total_energies: [ 1.165E-04, 9,  0.00%]
+             - eigensystem_info: [ 6.210E-05, 1,  0.00%]
+           - input_wf: [ 0.879, 1,  13.95%]
+             Subroutines:
+             - updatePotential: [ 0.300, 1,  34.08%]
+               Subroutines:
+               - Electrostatic_Solver: [ 0.231, 1,  77.11%]
+                 Subroutines:
+                 - apply_kernel: [ 0.229, 1,  98.94%]
+                   Subroutines:
+                   - G_PoissonSolver:
+                     -  0.226
+                     - 1
+                     -  98.73%
+                     - Flops: 443744752
+                       ReadB: 19323392
+                       WriteB: 9525600
+               - XC_potential: [ 6.649E-02, 1,  22.16%]
+                 Subroutines:
+                 - xc_energy_new: [ 6.160E-02, 1,  92.64%]
+                   Subroutines:
+                   - xc_getvxc: [ 5.897E-02, 1,  95.73%]
+             - FullHamiltonianApplication: [ 0.176, 1,  20.04%]
+               Subroutines:
+               - LocalHamiltonianApplication: [ 0.175, 1,  99.55%]
+                 Subroutines:
+                 - psir_to_vpsi: [ 1.589E-02, 8,  9.08%]
+                   Subroutines:
+                   - apply_potential_lr_bounds: [ 1.522E-02, 8,  95.79%]
+                 - orbital_basis_associate: [ 8.217E-05, 1,  0.05%]
+               - NonLocalHamiltonianApplication: [ 7.618E-04, 1,  0.43%]
+                 Subroutines:
+                 - crtproj: [ 1.696E-04, 1,  22.27%]
+                 - orbital_basis_associate: [ 6.411E-05, 1,  8.42%]
+                 - deallocate_work_arrays_sumrho: [ 1.175E-05, 1,  1.54%]
+               - SynchronizeHamiltonianApplication: [ 1.115E-05, 1,  0.01%]
+             - daub_to_isf: [ 0.121, 8,  13.75%]
+             - LDiagHam: [ 2.063E-03, 1,  0.23%]
+               Subroutines:
+               - toglobal_and_transpose: [ 4.800E-05, 2,  2.33%]
+             - check_linear_and_create_Lzd: [ 3.004E-04, 1,  0.03%]
+             - orbitals_descriptors: [ 2.239E-04, 1,  0.03%]
+             - deallocate_work_arrays_sumrho: [ 1.920E-04, 1,  0.02%]
+             - local_potential_dimensions: [ 1.827E-04, 3,  0.02%]
+             - orbitals_communicators: [ 1.489E-04, 1,  0.02%]
+             - initialize_work_arrays_sumrho: [ 1.395E-04, 1,  0.02%]
+             - full_local_potential: [ 6.013E-05, 1,  0.01%]
+             - free_full_potential: [ 1.094E-05, 1,  0.00%]
+             - total_energies: [ 1.071E-05, 1,  0.00%]
+           - kswfn_post_treatments: [ 0.347, 1,  5.51%]
+             Subroutines:
+             - Electrostatic_Solver: [ 0.235, 1,  67.83%]
+               Subroutines:
+               - apply_kernel: [ 0.233, 1,  99.34%]
+                 Subroutines:
+                 - G_PoissonSolver:
+                   -  0.231
+                   - 1
+                   -  99.02%
+                   - Flops: 443744752
+                     ReadB: 19323392
+                     WriteB: 9525600
+             - daub_to_isf: [ 4.160E-02, 4,  11.99%]
+             - calculate_dipole_moment: [ 3.725E-02, 1,  10.74%]
+             - calculate_forces: [ 9.891E-03, 1,  2.85%]
+               Subroutines:
+               - local_forces: [ 8.240E-03, 1,  83.30%]
+               - nonlocal_forces: [ 1.605E-03, 1,  16.22%]
+                 Subroutines:
+                 - crtproj: [ 6.781E-04, 4,  42.25%]
+                 - deallocate_work_arrays_sumrho: [ 4.893E-05, 4,  3.05%]
+             - initialize_work_arrays_sumrho: [ 1.048E-04, 1,  0.03%]
+             - deallocate_work_arrays_sumrho: [ 1.040E-04, 1,  0.03%]
+             - orbital_basis_associate: [ 6.527E-05, 1,  0.02%]
+           - createEffectiveIonicPotential: [ 0.326, 1,  5.17%]
+             Subroutines:
+             - createIonicPotential: [ 0.326, 1,  99.86%]
+               Subroutines:
+               - Electrostatic_Solver: [ 0.314, 1,  96.26%]
+                 Subroutines:
+                 - apply_kernel: [ 0.312, 1,  99.23%]
+                   Subroutines:
+                   - G_PoissonSolver:
+                     -  0.301
+                     - 1
+                     -  96.46%
+                     - Flops: 443744752
+                       ReadB: 19323392
+                       WriteB: 9525600
+           - system_initialization: [ 0.255, 1,  4.05%]
+             Subroutines:
+             - pkernel_set: [ 0.215, 1,  84.18%]
+               Subroutines:
+               - mpi_environment_set: [ 1.130E-05, 1,  0.01%]
+             - createProjectorsArrays: [ 7.057E-03, 1,  2.77%]
+               Subroutines:
+               - fill_logrid: [ 1.320E-04, 2,  1.87%]
+               - gaussian_basis_from_psp: [ 1.126E-04, 5,  1.60%]
+               - set_wfd_to_wfd: [ 6.749E-05, 1,  0.96%]
+                 Subroutines:
+                 - init_tolr: [ 3.646E-05, 1,  54.02%]
+               - segkeys: [ 3.410E-05, 2,  0.48%]
+               - transform_keyglob_to_keygloc: [ 3.404E-05, 2,  0.48%]
+               - num_segkeys: [ 3.217E-05, 2,  0.46%]
+               - init_lr: [ 1.313E-05, 1,  0.19%]
+             - createWavefunctionsDescriptors: [ 5.698E-03, 1,  2.23%]
+               Subroutines:
+               - fill_logrid: [ 2.965E-03, 2,  52.03%]
+               - segkeys: [ 1.632E-04, 2,  2.86%]
+               - num_segkeys: [ 1.449E-04, 2,  2.54%]
+             - check_communications: [ 1.471E-03, 1,  0.58%]
+             - orbitals_communicators: [ 2.890E-04, 1,  0.11%]
+               Subroutines:
+               - kpts_to_procs_via_obj: [ 1.517E-04, 1,  52.48%]
+             - orbitals_descriptors: [ 2.316E-04, 1,  0.09%]
+               Subroutines:
+               - kpts_to_procs_via_obj: [ 3.899E-05, 2,  16.83%]
+             - chess_fill_variables: [ 8.279E-05, 1,  0.03%]
+             - orbital_basis_associate: [ 5.628E-05, 1,  0.02%]
+             - init_lr: [ 1.833E-05, 1,  0.01%]
+             - mpi_environment_set: [ 1.062E-05, 1,  0.00%]
+           - timing_dump_results: [ 5.859E-04, 1,  0.01%]
+           - IonicEnergyandForces: [ 1.175E-04, 1,  0.00%]
+             Subroutines:
+             - vdwcorrection_calculate_energy: [ 1.200E-05, 1,  10.22%]
+             - vdwcorrection_calculate_forces: [ 9.464E-06, 1,  8.05%]
+           - interaction_multipoles_ions: [ 2.791E-05, 1,  0.00%]
+           - ionic_energy_of_external_charges: [ 1.638E-05, 1,  0.00%]
+         - timing_dump_results: [ 4.961E-04, 1,  0.01%]
+         - rxyz_inside_box: [ 9.180E-06, 1,  0.00%]
+   - run_objects_init: [ 1.579E-02, 1,  0.25%]
+     Subroutines:
+     - set_run_objects: [ 1.483E-02, 1,  93.94%]
+       Subroutines:
+       - inputs_from_dict: [ 1.478E-02, 1,  99.63%]
+         Subroutines:
+         - input_keys_fill_all: [ 1.123E-02, 1,  75.95%]
+           Subroutines:
+           - input_keys_init: [ 7.203E-03, 1,  64.14%]
+           - input_file_complete: [ 1.197E-03, 1,  10.66%]
+           - PS_input_dict: [ 9.122E-04, 1,  8.12%]
+             Subroutines:
+             - input_file_complete: [ 1.226E-04, 1,  13.44%]
+             - input_file_minimal: [ 4.719E-05, 1,  5.17%]
+           - input_file_minimal: [ 8.279E-04, 1,  7.37%]
+           - chess_input_dict: [ 6.608E-04, 1,  5.88%]
+             Subroutines:
+             - input_file_complete: [ 1.136E-04, 1,  17.20%]
+             - input_file_minimal: [ 4.879E-05, 1,  7.38%]
+         - input_keys_dump: [ 1.511E-03, 1,  10.22%]
+         - atoms_fill: [ 2.923E-04, 1,  1.98%]
+           Subroutines:
+           - psp_dict_analyse: [ 1.674E-04, 1,  57.26%]
+           - atomic_data_set_from_dict: [ 6.366E-05, 1,  21.78%]
+           - atomic_gamma_from_dict: [ 2.479E-05, 1,  8.48%]
+         - psp_dict_fill_all: [ 2.171E-04, 2,  1.47%]
+         - astruct_set_from_dict: [ 2.010E-04, 1,  1.36%]
+         - allocateBasicArraysInputLin: [ 5.594E-05, 1,  0.38%]
+         - kpt_input_analyse: [ 5.500E-05, 1,  0.37%]
+         - occupation_set_from_dict: [ 1.791E-05, 1,  0.12%]
+         - input_analyze: [ 1.316E-05, 1,  0.09%]
+         - set_bigpoly_parameters: [ 1.223E-05, 1,  0.08%]
+         - read_n_orbitals: [ 1.041E-05, 1,  0.07%]
+         - rxyz_inside_box: [ 9.981E-06, 1,  0.07%]
+     - read_input_dict_from_files: [ 2.474E-04, 1,  1.57%]
+       Subroutines:
+       - merge_input_file_to_dict: [ 2.071E-04, 1,  83.71%]
+     - set_section_objects: [ 1.307E-05, 1,  0.08%]
+   - bigdft_init: [ 6.613E-04, 1,  0.01%]
+     Subroutines:
+     - mpi_environment_set: [ 1.399E-05, 1,  2.11%]
+ CPU parallelism:
+   MPI tasks            : 1
+   OMP threads          : 1
+ Report timestamp       : 2022-07-12 13:29:55.854

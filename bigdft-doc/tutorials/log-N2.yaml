@@ -25,33 +25,34 @@
    |     |     |     |     |     |         D               T    T
    |     |     |     |     |     |   DDDDDD       F         TTTT
    |_____|_____|_____|_____|_____|______                    www.bigdft.org   "
- 
+
  Reference Paper                       : The Journal of Chemical Physics 129, 014109 (2008)
- Version Number                        : 1.9.0
- Timestamp of this run                 : 2020-10-01 15:13:08.285
- Root process Hostname                 : elanor
+ Version Number                        : 1.9.2
+ Timestamp of this run                 : 2022-07-12 12:56:10.831
+ Root process Hostname                 : localhost
  Number of MPI tasks                   :  1
  OpenMP parallelization                :  Yes
  Maximal OpenMP threads per MPI task   :  1
   #------------------------------------------------------------------ Code compiling options
  Compilation options:
    Configure arguments:
-     " '--prefix' '/home/genovese/binaries/1.9-py2/install' '--disable-Werror' 
-     'FC=mpiifort' 'FCFLAGS=-O2 -qopenmp -I/opt/intel/composer_xe_2015.6.233/mkl/include -g 
-     -C -traceback' '--with-ext-linalg=-L/opt/intel/composer_xe_2015.6.233/mkl/lib/intel64 
-     -lmkl_intel_lp64 -lmkl_core -lmkl_intel_thread -lpthread -lm -lstdc++' 'CC=icc' 
-     'CXX=icpc' 'F77=ifort' 'LDFLAGS=-L/home/genovese/binaries/1.9-py2/install/lib 
-     -L/home/genovese/binaries/upstream/install/lib ' 
-     'C_INCLUDE_PATH=/home/genovese/binaries/1.9-py2/install/include:/home/genovese/binaries/
-     upstream/install/include' 
-     'PKG_CONFIG_PATH=/home/genovese/binaries/1.9-py2/install/lib/pkgconfig:/home/genovese/bi
-     naries/1.9-py2/install/share/pkgconfig:/home/genovese/binaries/upstream/install/lib/pkgc
-     onfig:/home/genovese/binaries/upstream/install/share/pkgconfig'"
-   Compilers (CC, FC, CXX)             :  [ icc, mpiifort, icpc ]
+     " '--prefix' '/home/sam/Software/bigdft-suite/build/install' '--disable-Werror' 
+     '--enable-ntpoly' 'FC=mpifort' 'CC=gcc' 'FCFLAGS=-O2 -Wno-error -fbounds-check 
+     -fbacktrace -ffpe-trap=invalid,zero,overflow -fopenmp -m64 -g -Wl,--no-as-needed -ldl' 
+     '--with-ext-linalg=-lblacs-openmpi -lblacsF77init-openmpi -llapack -lblas -lyaml -lrt 
+     -lblacs-openmpi -lblacsF77init-openmpi -llapack -lblas -Wl,--no-as-needed -ldl' 
+     'LDFLAGS=-L/home/sam/Software/bigdft-suite/build/install/lib 
+     -L/home/sam/Software/bigdft-suite/build/install/lib ' 
+     'C_INCLUDE_PATH=/home/sam/Software/bigdft-suite/build/install/include' 
+     'PKG_CONFIG_PATH=/home/sam/Software/bigdft-suite/build/install/lib/pkgconfig:/home/sam/S
+     oftware/bigdft-suite/build/install/share/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconf
+     ig'"
+   Compilers (CC, FC, CXX)             :  [ gcc, mpifort, g++ ]
    Compiler flags:
      CFLAGS                            : -g -O2
      FCFLAGS:
-       -O2 -qopenmp -I/opt/intel/composer_xe_2015.6.233/mkl/include -g -C -traceback
+       -O2 -Wno-error -fbounds-check -fbacktrace -ffpe-trap=invalid,zero,overflow -fopenmp 
+       -m64 -g -Wl,--no-as-needed -ldl
      CXXFLAGS                          : -g -O2
   #------------------------------------------------------------------------ Input parameters
  radical                               : N2
@@ -194,6 +195,7 @@
    occopt                              : 1 #      Smearing method
    alphamix                            : 0. #     Multiplying factors for the mixing
    alphadiis                           : 2. #     Multiplying factors for the electronic DIIS
+   diis_sd_switch_tolerance            : 0 #      Tolerance to switch between the Steppest Descent and the DIIS
  sic:
    sic_approach                        : none #   SIC (self-interaction correction) method
    sic_alpha                           : 0. #     SIC downscaling parameter
@@ -275,7 +277,8 @@
    output_fragments                    : 0 #      Output support functions, kernel and coeffs; 0 fragments and full system, 1 
     #                                              fragments only, 2 full system only
    kernel_restart_mode                 : 0 #      Method for restarting kernel; 0 kernel, 1 coefficients, 2 random, 3 diagonal, 4 
-    #                                              support function weights
+    #                                              support function weights, 5 full kernel, 6 
+    #                                              full coeffs
    kernel_restart_noise                : 0.0d0 #  Add random noise to kernel or coefficients when restarting
    frag_num_neighbours                 : 0 #      Number of neighbours to output for each fragment
    frag_neighbour_cutoff               : 12.0d0 # Number of neighbours to output for each fragment
@@ -285,6 +288,7 @@
    cdft_orbital: [0, 0] #                         Which orbital to add/remove charge from in CDFT
    cdft_spin: [1, 1] #                            Which orbital to add/remove charge from in CDFT
    cdft_type                           : 1 #      Which type of excitation to do
+   cdft_add_w_guess                    : 0.0 #    Add cdft_add_w_guess * W to kernel for CDFT initial guess
    calc_dipole                         : No #     Calculate dipole
    calc_quadrupole                     : No #     Calculate quadrupole
    subspace_diag                       : No #     Diagonalization at the end
@@ -336,7 +340,8 @@
     #                                              the density kernel loop
    nit: [5, 5] #                                  Number of iterations in the (self-consistent) 
     #                                              optimization of the density kernel
-   idsx_coeff: [0, 0] #                           DIIS history for direct mininimization
+   idsx_coeff: [0, 0] #                           DIIS history for direct mininimization - warning, there is 
+    #                                              currently a problem for idsx_coeff/=0
    idsx: [0, 0] #                                 Mixing method; 0 -> linear mixing, >=1 -> Pulay mixing
    alphamix: [0.5, 0.5] #                         Mixing parameter (low/high accuracy)
    gnrm_cv_coeff: [1.e-5, 1.e-5] #                Convergence criterion on the gradient for direct minimization
@@ -382,18 +387,19 @@
      Source                            : Hard-Coded
  posinp:
     #----------------------------------------- Atomic positions (by default angstroem units)
+   cell: [.inf, .inf, .inf]
    positions:
    - N: [0.0, 0.0, 0.5488]
-     frag: [molecule, 0]
+     frag: [N, 0]
    - N: [0.0, 0.0, -0.5488]
-     frag: [molecule, 0]
+     frag: [N, 1]
    units                               : angstroem
    properties:
      format                            : yaml
-     source                            : input.yaml
+     source                            : N2.yaml
   #--------------------------------------------------------------------------------------- |
  Data Writing directory                : ./
-  #-------------------------------------------------- Input Atomic System (file: input.yaml)
+  #----------------------------------------------------- Input Atomic System (file: N2.yaml)
  Atomic System Properties:
    Number of atomic types              :  1
    Number of atoms                     :  2
@@ -473,6 +479,7 @@
    positions:
    - N: [ 3.571946174,  3.571946174,  4.716070536] # [  15.00,  15.00,  19.80 ] 0001
    - N: [ 3.571946174,  3.571946174,  3.618470536] # [  15.00,  15.00,  15.20 ] 0002
+   position offset                     :  [ -6.7500, -6.7500, -7.8750 ]
    Rigid Shift Applied (AU)            :  [  6.7500,  6.7500,  7.8750 ]
   #------------------------------------------------------------------------- Grid properties
  Box Grid spacings                     :  [  0.4500,  0.4500,  0.4500 ]
@@ -582,7 +589,7 @@
    Expected kinetic energy             :  13.9048146790
    Energies: {Ekin:  1.39077750502E+01, Epot: -2.19765333833E+01, Enl:  2.36669489109E+00, 
                 EH:  2.74151815512E+01,  EXC: -4.70967454557E+00, EvXC: -6.16843660957E+00}
-   EKS                                 : -1.96054305666647117E+01
+   EKS                                 : -1.96054305666647011E+01
    Input Guess Overlap Matrices: {Calculated:  Yes, Diagonalized:  Yes}
     #Eigenvalues and New Occupation Numbers
    Orbitals: [
@@ -591,8 +598,8 @@
  {e: -4.492513773708E-01, f:  2.0000},  # 00003
  {e: -4.492500830655E-01, f:  2.0000},  # 00004
  {e: -3.979139282891E-01, f:  2.0000},  # 00005
- {e: -9.663790684633E-02, f:  0.0000},  # 00006
- {e: -9.663721054683E-02, f:  0.0000},  # 00007
+ {e: -9.663790684635E-02, f:  0.0000},  # 00006
+ {e: -9.663721054685E-02, f:  0.0000},  # 00007
  {e:  7.267818618948E-01, f:  0.0000}] # 00008
    IG wavefunctions defined            :  Yes
    Accuracy estimation for this run:
@@ -609,7 +616,7 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  1.31929626793E+01, Epot: -2.16957196957E+01, Enl:  1.87053746280E+00, 
               EH:  2.64376329751E+01,  EXC: -4.59366950582E+00, EvXC: -6.01527537381E+00}, 
- iter:  1, EKS: -1.95951942982536877E+01, gnrm:  3.28E-01, D:  1.02E-02, 
+ iter:  1, EKS: -1.95951942982535634E+01, gnrm:  3.28E-01, D:  1.02E-02, 
  DIIS weights: [ 1.00E+00,  1.00E+00], Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 2
  GPU acceleration:  No, Total electronic charge:  9.999998899763, 
@@ -617,7 +624,7 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  1.45461584363E+01, Epot: -2.18467607435E+01, Enl:  1.88905875976E+00, 
               EH:  2.80020479166E+01,  EXC: -4.83140152108E+00, EvXC: -6.32911885357E+00}, 
- iter:  2, EKS: -1.98628217691128981E+01, gnrm:  1.05E-01, D: -2.68E-01, 
+ iter:  2, EKS: -1.98628217691129265E+01, gnrm:  1.05E-01, D: -2.68E-01, 
  DIIS weights: [-3.36E-02,  1.03E+00, -3.87E-03], Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 3
  GPU acceleration:  No, Total electronic charge:  9.999998859576, 
@@ -625,7 +632,7 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  1.45416989163E+01, Epot: -2.18784084245E+01, Enl:  1.75866856746E+00, 
               EH:  2.78429848755E+01,  EXC: -4.79599304326E+00, EvXC: -6.28246319166E+00}, 
- iter:  3, EKS: -1.98815033054725703E+01, gnrm:  4.29E-02, D: -1.87E-02, 
+ iter:  3, EKS: -1.98815033054725276E+01, gnrm:  4.29E-02, D: -1.87E-02, 
  DIIS weights: [-4.33E-02, -3.05E-01,  1.35E+00, -1.60E-04], Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 4
  GPU acceleration:  No, Total electronic charge:  9.999998809610, 
@@ -633,7 +640,7 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  1.46345722373E+01, Epot: -2.19641676902E+01, Enl:  1.76500145791E+00, 
               EH:  2.78595919758E+01,  EXC: -4.79658895354E+00, EvXC: -6.28330060418E+00}, 
- iter:  4, EKS: -1.98844219577333838E+01, gnrm:  1.10E-02, D: -2.92E-03, 
+ iter:  4, EKS: -1.98844219577333305E+01, gnrm:  1.10E-02, D: -2.92E-03, 
  DIIS weights: [ 8.59E-03,  3.25E-03, -1.94E-01,  1.18E+00, -1.00E-05], 
      Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 5
@@ -642,7 +649,7 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  1.46482652900E+01, Epot: -2.19783870984E+01, Enl:  1.75385762857E+00, 
               EH:  2.78474863485E+01,  EXC: -4.79472457688E+00, EvXC: -6.28084372054E+00}, 
- iter:  5, EKS: -1.98845790222490990E+01, gnrm:  3.75E-03, D: -1.57E-04, 
+ iter:  5, EKS: -1.98845790222490315E+01, gnrm:  3.75E-03, D: -1.57E-04, 
  DIIS weights: [-3.07E-04,  2.13E-02, -6.55E-02, -2.20E-01,  1.26E+00, -9.55E-07], 
      Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 6
@@ -651,7 +658,7 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  1.46590736961E+01, Epot: -2.19873413655E+01, Enl:  1.75357926215E+00, 
               EH:  2.78492396964E+01,  EXC: -4.79519524486E+00, EvXC: -6.28146623934E+00}, 
- iter:  6, EKS: -1.98846047467895843E+01, gnrm:  1.84E-03, D: -2.57E-05, 
+ iter:  6, EKS: -1.98846047467895950E+01, gnrm:  1.84E-03, D: -2.57E-05, 
  DIIS weights: [-5.86E-04, -8.96E-03,  3.91E-02, -9.09E-03, -5.49E-01,  1.53E+00, 
                 -1.59E-07],           Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 7
@@ -660,7 +667,7 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  1.46631717719E+01, Epot: -2.19901394692E+01, Enl:  1.75246877783E+00, 
               EH:  2.78494725515E+01,  EXC: -4.79530658511E+00, EvXC: -6.28161357515E+00}, 
- iter:  7, EKS: -1.98846121185680254E+01, gnrm:  9.88E-04, D: -7.37E-06, 
+ iter:  7, EKS: -1.98846121185680431E+01, gnrm:  9.88E-04, D: -7.37E-06, 
  DIIS weights: [ 6.30E-04,  2.05E-04, -1.40E-02,  1.26E-01, -6.83E-01,  1.57E+00, 
                 -4.80E-08],           Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 8
@@ -669,7 +676,7 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  1.46643046239E+01, Epot: -2.19908758434E+01, Enl:  1.75193221777E+00, 
               EH:  2.78493414083E+01,  EXC: -4.79532675593E+00, EvXC: -6.28164033059E+00}, 
- iter:  8, EKS: -1.98846144729334178E+01, gnrm:  4.87E-04, D: -2.35E-06, 
+ iter:  8, EKS: -1.98846144729333147E+01, gnrm:  4.87E-04, D: -2.35E-06, 
  DIIS weights: [-1.16E-03, -2.54E-03,  1.16E-02,  1.44E-01, -1.08E+00,  1.93E+00, 
                 -7.66E-09],           Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 9
@@ -678,7 +685,7 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  1.46648684504E+01, Epot: -2.19911667144E+01, Enl:  1.75157496718E+00, 
               EH:  2.78492626024E+01,  EXC: -4.79534119578E+00, EvXC: -6.28165950823E+00}, 
- iter:  9, EKS: -1.98846152243726628E+01, gnrm:  1.31E-04, D: -7.51E-07, 
+ iter:  9, EKS: -1.98846152243726770E+01, gnrm:  1.31E-04, D: -7.51E-07, 
  DIIS weights: [-1.50E-03, -9.23E-03,  7.42E-02, -3.09E-02, -4.22E-01,  1.39E+00, 
                 -6.53E-10],           Orthogonalization Method:  0}
        -  { #--------------------------------------------------------------------- iter: 10
@@ -687,19 +694,19 @@
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  1.46649037294E+01, Epot: -2.19911799329E+01, Enl:  1.75150149848E+00, 
               EH:  2.78492105367E+01,  EXC: -4.79533890164E+00, EvXC: -6.28165650941E+00}, 
- iter:  10, EKS: -1.98846152715219660E+01, gnrm:  3.35E-05, D: -4.71E-08, 
+ iter:  10, EKS: -1.98846152715220299E+01, gnrm:  3.35E-05, D: -4.71E-08, 
  DIIS weights: [ 2.41E-03, -1.70E-02,  3.26E-02,  6.27E-02, -4.55E-01,  1.37E+00, 
                 -6.45E-11],           Orthogonalization Method:  0}
        -  &FINAL001  { #---------------------------------------------------------- iter: 11
  GPU acceleration:  No, Total electronic charge:  9.999998792453, 
  Poisson Solver: {BC: Free, Box:  [  91,  91,  101 ], MPI tasks:  1}, 
  Hamiltonian Applied:  Yes, 
- iter:  11, EKS: -1.98846152732426305E+01, gnrm:  3.35E-05, D: -1.72E-09,  #FINAL
+ iter:  11, EKS: -1.98846152732426695E+01, gnrm:  3.35E-05, D: -1.72E-09,  #FINAL
  Energies: {Ekin:  1.46648840350E+01, Epot: -2.19911684311E+01, Enl:  1.75149864149E+00, 
               EH:  2.78491989173E+01,  EXC: -4.79533712224E+00, EvXC: -6.28165415846E+00, 
             Eion:  1.20530523624E+01}, 
  }
-       Non-Hermiticity of Hamiltonian in the Subspace:  2.51E-31
+       Non-Hermiticity of Hamiltonian in the Subspace:  8.33E-31
         #Eigenvalues and New Occupation Numbers
        Orbitals: [
  {e: -1.041353673208E+00, f:  2.0000},  # 00001
@@ -727,34 +734,34 @@
    -  [ 1.1335E+00,  1.2320E-04,  2.9207E-04]
    -  [ 1.2320E-04,  1.1335E+00,  2.9207E-04]
    -  [ 2.9207E-04,  2.9207E-04, -2.2670E+00]
-   trace                               :  3.55E-15
+   trace                               :  1.42E-14
  Spreads of the electronic density (AU):  [  8.714738E-01,  8.714738E-01,  1.395836E+00 ]
  Calculate local forces                :  Yes
  Calculate Non Local forces            :  Yes
   #-------------------------------------------------------------------- Timing for root process
  Timings for root process:
-   CPU time (s)                        :  20.77
-   Elapsed time (s)                    :  20.80
+   CPU time (s)                        :  5.49
+   Elapsed time (s)                    :  5.49
  BigDFT infocode                       :  0
  Average noise forces: {x:  1.29751851E-05, y:  1.29751851E-05, z: -1.98676647E-04, 
                     total:  1.99522231E-04}
- Clean forces norm (Ha/Bohr): {maxval:  1.156401391385E-02, fnrm2:  2.674528355993E-04}
- Raw forces norm (Ha/Bohr): {maxval:  1.170450003026E-02, fnrm2:  2.674931851552E-04}
+ Clean forces norm (Ha/Bohr): {maxval:  1.156401391385E-02, fnrm2:  2.674528355996E-04}
+ Raw forces norm (Ha/Bohr): {maxval:  1.170450003026E-02, fnrm2:  2.674931851556E-04}
   #-------------------------------------------------------------------- Atomic Forces (Ha/Bohr)
  Atomic Forces (Ha/Bohr):
- -  {N: [-1.694065894509E-21, -1.694065894509E-21, -1.156401391385E-02]} # 0001
- -  {N: [ 1.694065894509E-21,  1.694065894509E-21,  1.156401391385E-02]} # 0002
- Energy (Hartree)                      : -1.98846152732426305E+01
- Force Norm (Hartree/Bohr)             :  1.63539853124334209E-02
+ -  {N: [ 1.694065894509E-21,  1.694065894509E-21, -1.156401391385E-02]} # 0001
+ -  {N: [-1.694065894509E-21, -1.694065894509E-21,  1.156401391385E-02]} # 0002
+ Energy (Hartree)                      : -1.98846152732426695E+01
+ Force Norm (Hartree/Bohr)             :  1.63539853124440963E-02
  Memory Consumption Report:
-   Tot. No. of Allocations             :  3283
-   Tot. No. of Deallocations           :  3283
+   Tot. No. of Allocations             :  3248
+   Tot. No. of Deallocations           :  3248
    Remaining Memory (B)                :  0
    Memory occupation:
      Peak Value (MB)                   :  91.409
      for the array                     : wz
      in the routine                    : input_wf
-     Memory Peak of process            : 153.444 MB
- Walltime since initialization         :  00:00:20.857685647
- Max No. of dictionaries used          :  4944 #( 1156 still in use)
+     Memory Peak of process            : 111.168 MB
+ Walltime since initialization         :  00:00:05.513388312
+ Max No. of dictionaries used          :  5001 #( 1156 still in use)
  Number of dictionary folders allocated:  1
