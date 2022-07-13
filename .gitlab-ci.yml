@@ -79,11 +79,10 @@ OpenCL:
     - apt-get update -y && apt-get install -yqqf openssh-client git unzip sshpass rsync --fix-missing
     - 'which ssh-agent || ( apt-get update -y && apt-get install openssh-client git -y )'
     - eval $(ssh-agent -s)
-    - echo test2 ${SSH_PRIVATE_KEY}
     - echo "$SSH_PRIVATE_KEY" | ssh-add - > /dev/null
     - mkdir -p ~/.ssh
     - chmod 700 ~/.ssh
-    - ssh-keyscan $GITLAB_URL >> ~/.ssh/known_hosts
+    - ssh-keyscan gitlab.com >> ~/.ssh/known_hosts
     - chmod 644 ~/.ssh/known_hosts
     - git config --global user.email "bigdft.project@gmail.com"
     - git config --global user.name "BigDFT Gitlab Runner"
@@ -92,7 +91,7 @@ OpenCL:
 .push_into_gitlab: &push_into_gitlab
     # Pull repo
     - echo "Pulling external repo into build"
-    - git remote add ${LIB_DIRECTORY} "git@$GITLAB_URL:l_sim/${LIB_DIRECTORY}/${LIB_DIRECTORY}.git"
+    - git remote add ${LIB_DIRECTORY} "git@$gitlab.com:l_sim/${LIB_DIRECTORY}/${LIB_DIRECTORY}.git"
     - git subrepo push ${LIB_DIRECTORY} -b upstream -r ${LIB_DIRECTORY}
 
 .check_library:
