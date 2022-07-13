@@ -79,7 +79,7 @@ OpenCL:
     - apt-get update -y && apt-get install -yqqf openssh-client git unzip sshpass rsync --fix-missing
     - 'which ssh-agent || ( apt-get update -y && apt-get install openssh-client git -y )'
     - eval $(ssh-agent -s)
-    - echo test ${SSH_PRIVATE_KEY}
+    - echo test2 ${SSH_PRIVATE_KEY}
     - echo "$SSH_PRIVATE_KEY" | ssh-add - > /dev/null
     - mkdir -p ~/.ssh
     - chmod 700 ~/.ssh
