@@ -86,7 +86,8 @@ OpenCL:
     - chmod 644 ~/.ssh/known_hosts
     - git config --global user.email "bigdft.project@gmail.com"
     - git config --global user.name "BigDFT Gitlab Runner"
-    - pip install git-subrepo
+    - git clone https://github.com/ingydotnet/git-subrepo git-subrepo-repo
+    - source git-subrepo-repo/.rc
 
 .push_into_gitlab: &push_into_gitlab
     # Pull repo
