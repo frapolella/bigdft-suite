@@ -27,7 +27,7 @@ subroutine tddft_casida(iproc,nproc,dir_output,atoms,rxyz,n3p,n3parr,Glr,tddft_a
   character(len=*), intent(in) :: dir_output
   integer, dimension(0:nproc-1), intent(in) :: n3parr
   real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz
-  real(wp), dimension(Glr%d%n1i,Glr%d%n2i,n3p), intent(in) :: fxc
+  real(wp), dimension(Glr%mesh%ndims(1),Glr%mesh%ndims(2),n3p), intent(in) :: fxc
   type(coulomb_operator), intent(inout) :: pkernelseq
   real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi
   real(wp), dimension(orbsv%npsidim_orbs), intent(in) :: psiv
@@ -38,8 +38,8 @@ subroutine tddft_casida(iproc,nproc,dir_output,atoms,rxyz,n3p,n3parr,Glr,tddft_a
   real(wp), dimension(:), allocatable :: psirocc,psirvirt
 
   !temporary call to the coupling matrix calculation
-  psirocc = f_malloc(max(max(Glr%d%n1i*Glr%d%n2i*Glr%d%n3i*orbs%norbp, n3parr(0)*orbs%norb), 1),id='psirocc')
-  psirvirt = f_malloc(max(max(Glr%d%n1i*Glr%d%n2i*Glr%d%n3i*orbsv%norbp, n3parr(0)*orbsv%norb), 1),id='psirvirt')
+  psirocc = f_malloc(max(max(Glr%mesh%ndim*orbs%norbp, n3parr(0)*orbs%norb), 1),id='psirocc')
+  psirvirt = f_malloc(max(max(Glr%mesh%ndim*orbsv%norbp, n3parr(0)*orbsv%norb), 1),id='psirvirt')
 
   call prepare_psirocc(iproc,nproc,Glr,orbs,n3p,n3parr,psi,psirocc)
 
@@ -47,7 +47,8 @@ subroutine tddft_casida(iproc,nproc,dir_output,atoms,rxyz,n3p,n3parr,Glr,tddft_a
 
   call center_of_charge(atoms,rxyz,chargec)
 
-  call calculate_coupling_matrix(iproc,nproc,dir_output,bitp,tddft_approach,orbs%nspin,Glr%d%n1i*Glr%d%n2i*n3p,orbs,orbsv,&
+  call calculate_coupling_matrix(iproc,nproc,dir_output,bitp,tddft_approach,orbs%nspin, &
+       Glr%mesh%ndims(1)*Glr%mesh%ndims(2)*n3p,orbs,orbsv,&
        chargec,pkernelseq,fxc,psirocc,psirvirt)
 
 !!$  call coupling_matrix_prelim(iproc,nproc,atoms%astruct%geocode,tddft_approach,orbs%nspin,Glr,orbs,orbsv,&

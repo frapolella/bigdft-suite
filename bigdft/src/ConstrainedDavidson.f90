@@ -139,7 +139,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
   i3rho_add=0
   if (in%SIC%approach=='NK') then
      nrhodim=2*nrhodim
-     i3rho_add=Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*dpcom%nscatterarr(iproc,4)+1
+     i3rho_add=Lzd%Glr%mesh%ndims(1)*Lzd%Glr%mesh%ndims(2)*dpcom%nscatterarr(iproc,4)+1
   end if
 
   !last index of e and hamovr are for mpi_alLzd%Glreduce. 
@@ -155,7 +155,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
   !before transposition, create the array of the occupied
   !wavefunctions in real space, for exact exchange calculations
   if (exctX) then
-     psirocc=f_malloc_ptr(max(max(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*orbs%norbp,&
+     psirocc=f_malloc_ptr(max(max(Lzd%Glr%mesh%ndim*orbs%norbp,&
           dpcom%ngatherarr(0,1)*orbs%norb),1),id='psirocc')
 
      call prepare_psirocc(iproc,nproc,Lzd%Glr,orbs,dpcom%nscatterarr(iproc,2),dpcom%ngatherarr(0,1),psi,psirocc)

@@ -322,9 +322,9 @@ module locreg_operations
          n1=max(n1,lr(ilr)%d%n1)
          n2=max(n2,lr(ilr)%d%n2)
          n3=max(n3,lr(ilr)%d%n3)
-         n1i=max(n1i,lr(ilr)%d%n1i)
-         n2i=max(n2i,lr(ilr)%d%n2i)
-         n3i=max(n3i,lr(ilr)%d%n3i)
+         n1i=max(n1i,lr(ilr)%mesh%ndims(1))
+         n2i=max(n2i,lr(ilr)%mesh%ndims(2))
+         n3i=max(n3i,lr(ilr)%mesh%ndims(3))
          nfl1=min(nfl1,lr(ilr)%nboxf(1,1))
          nfl2=min(nfl2,lr(ilr)%nboxf(1,2))
          nfl3=min(nfl3,lr(ilr)%nboxf(1,3))
@@ -509,9 +509,9 @@ module locreg_operations
       n1=lr%d%n1
       n2=lr%d%n2
       n3=lr%d%n3
-      n1i=lr%d%n1i
-      n2i=lr%d%n2i
-      n3i=lr%d%n3i
+      n1i=lr%mesh%ndims(1)
+      n2i=lr%mesh%ndims(2)
+      n3i=lr%mesh%ndims(3)
       nfl1=lr%nboxf(1,1)
       nfl2=lr%nboxf(1,2)
       nfl3=lr%nboxf(1,3)
@@ -684,9 +684,9 @@ module locreg_operations
       n1=lr%d%n1
       n2=lr%d%n2
       n3=lr%d%n3
-      n1i=lr%d%n1i
-      n2i=lr%d%n2i
-      n3i=lr%d%n3i
+      n1i=lr%mesh%ndims(1)
+      n2i=lr%mesh%ndims(2)
+      n3i=lr%mesh%ndims(3)
       nfl1=lr%nboxf(1,1)
       nfl2=lr%nboxf(1,2)
       nfl3=lr%nboxf(1,3)
@@ -1939,53 +1939,53 @@ module locreg_operations
          do ii3=i3s,i3e
              i3glob = ii3+ise(5)-1
              !i3=modulo(i3glob-1,glr%d%n3i)+1
-             if (modulo(ii3-1,glr%d%n3i)+1>modulo(i3e-1,glr%d%n3i)+1) then
+             if (modulo(ii3-1,glr%mesh%ndims(3))+1>modulo(i3e-1,glr%mesh%ndims(3))+1) then
                  !This is a line before the wrap around, i.e. one needs a shift since
                  ii3shift = i3shift
              else
                  ii3shift = 0
              end if
-             if (i3glob<=glr%d%n3i) then
+             if (i3glob<=glr%mesh%ndims(3)) then
                  iii3=ii3+i3shift
              else
-                 iii3=modulo(i3glob-1,glr%d%n3i)+1
+                 iii3=modulo(i3glob-1,glr%mesh%ndims(3))+1
              end if
-             ist3S = (ii3-i3s)*Llr%d%n2i*Llr%d%n1i
+             ist3S = (ii3-i3s)*Llr%mesh%ndims(2)*Llr%mesh%ndims(1)
              ist3L = (iii3-1)*ni2*ni1
              istsa=ist3S-i1s+1
              do ii2=i2s,i2e
                  i2glob = ii2+ise(3)-1
                  !i2=modulo(i2glob-1,glr%d%n2i)+1
-                 if (modulo(ii2-1,glr%d%n2i)+1>modulo(i2e-1,glr%d%n2i)+1) then
+                 if (modulo(ii2-1,glr%mesh%ndims(2))+1>modulo(i2e-1,glr%mesh%ndims(2))+1) then
                      !This is a line before the wrap around, i.e. one needs a shift since
                      !the potential in the global region starts with the wrapped around part
                      ii2shift = i2shift
                  else
                      ii2shift = 0
                  end if
-                 if (i2glob<=glr%d%n2i) then
+                 if (i2glob<=glr%mesh%ndims(2)) then
                      iii2=ii2+i2shift
                  else
-                     iii2=modulo(i2glob-1,glr%d%n2i)+1
+                     iii2=modulo(i2glob-1,glr%mesh%ndims(2))+1
                  end if
-                 ist2S = (ii2-i2s)*Llr%d%n1i
+                 ist2S = (ii2-i2s)*Llr%mesh%ndims(1)
                  ist2L = (iii2-1)*ni1
                  ists=istsa+ist2S
                  istl=ist3L+ist2L
                  do ii1=i1s,i1e
                      i1glob = ii1+ise(1)-1
                      !i1=modulo(i1glob-1,glr%d%n1i)+1
-                     if (modulo(ii1-1,glr%d%n1i)+1>modulo(i1e-1,glr%d%n1i)+1) then
+                     if (modulo(ii1-1,glr%mesh%ndims(1))+1>modulo(i1e-1,glr%mesh%ndims(1))+1) then
                          !This is a line before the wrap around, i.e. one needs a shift since
                          !the potential in the global region starts with the wrapped around part
                          ii1shift = i1shift
                      else
                          ii1shift = 0
                      end if
-                     if (i1glob<=glr%d%n1i) then
+                     if (i1glob<=glr%mesh%ndims(1)) then
                          iii1=ii1+i1shift
                      else
-                         iii1=modulo(i1glob-1,glr%d%n1i)+1
+                         iii1=modulo(i1glob-1,glr%mesh%ndims(1))+1
                      end if
                      ! indSmall is the index in the local localization region
                      indSmall=ists+ii1
@@ -2003,7 +2003,7 @@ module locreg_operations
          end do
          !$omp end do
          !$omp end parallel
-         indSpin=indSpin+Glr%d%n1i*Glr%d%n2i*Glr%d%n3i
+         indSpin=indSpin+Glr%mesh%ndim
      end do
 
      call f_release_routine()
@@ -2460,9 +2460,9 @@ module locreg_operations
          do ispin=1,nspin
              ! WARNING: I added the factors 2.
              do i3=Llr%nboxi(1,3)+1,Llr%nboxi(2,3)
-                 iz=(i3-1)*Glr%d%n2i*Glr%d%n1i
+                 iz=(i3-1)*Glr%mesh%ndims(2)*Glr%mesh%ndims(1)
                  do i2=Llr%nboxi(1,2)+1,Llr%nboxi(2,2)
-                     iy=(i2-1)*Glr%d%n1i
+                     iy=(i2-1)*Glr%mesh%ndims(1)
                      m=mod(Llr%nboxi(2,1)-Llr%nboxi(1,1),4)
                      if(m/=0) then
                          do i1=Llr%nboxi(1,1)+1,Llr%nboxi(1,1)+m
@@ -2480,7 +2480,7 @@ module locreg_operations
                       end do
                  end do
              end do
-             indSpin=indSpin+Glr%d%n1i*Glr%d%n2i*Glr%d%n3i
+             indSpin=indSpin+Glr%mesh%ndim
          end do
      else
          ! General case
@@ -2489,16 +2489,16 @@ module locreg_operations
          do ispin=1,nspin
              ! WARNING: I added the factors 2.
              do ii3=Llr%nboxi(1,3)+1,Llr%nboxi(2,3)
-                 i3 = mod(ii3-1,Glr%d%n3i)+1
-                 z_inside = (i3>0 .and. i3<=Glr%d%n3i+1)
-                 iz=(i3-1)*Glr%d%n2i*Glr%d%n1i
+                 i3 = mod(ii3-1,Glr%mesh%ndims(3))+1
+                 z_inside = (i3>0 .and. i3<=Glr%mesh%ndims(3)+1)
+                 iz=(i3-1)*Glr%mesh%ndims(2)*Glr%mesh%ndims(1)
                  do ii2=Llr%nboxi(1,2)+1,Llr%nboxi(2,2)
-                     i2 = mod(ii2-1,Glr%d%n2i)+1
-                     y_inside = (i2>0 .and. i2<=Glr%d%n2i+1)
-                     iy=(i2-1)*Glr%d%n1i
+                     i2 = mod(ii2-1,Glr%mesh%ndims(2))+1
+                     y_inside = (i2>0 .and. i2<=Glr%mesh%ndims(2)+1)
+                     iy=(i2-1)*Glr%mesh%ndims(1)
                      do ii1=Llr%nboxi(1,1)+1,Llr%nboxi(2,1)
-                         i1 = mod(ii1-1,Glr%d%n1i)+1
-                         x_inside = (i1 > 0 .and. i1 <= Glr%d%n1i+1)
+                         i1 = mod(ii1-1,Glr%mesh%ndims(1))+1
+                         x_inside = (i1 > 0 .and. i1 <= Glr%mesh%ndims(1)+1)
                          ! indSmall is the index in the local localization region
                          indSmall=indSmall+1
                          !!if (i3 > 0 .and. i2 > 0 .and. i1 > 0 .and.&                                       !This initializes the buffers of locreg to zeros if outside the simulation box.
@@ -2514,7 +2514,7 @@ module locreg_operations
                      end do
                  end do
              end do
-             indSpin=indSpin+Glr%d%n1i*Glr%d%n2i*Glr%d%n3i
+             indSpin=indSpin+Glr%mesh%ndim
          end do
      end if
 
@@ -2547,11 +2547,11 @@ module locreg_operations
       implicit none
       integer, intent(in) :: npot,nspinor
       type(locreg_descriptors), intent(in) :: lr !< localization region of the wavefunction
-      real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i,npot), intent(in) :: pot
-      real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i,nspinor), intent(inout) :: vpsir
+      real(wp), dimension(lr%mesh%ndim,npot), intent(in) :: pot
+      real(wp), dimension(lr%mesh%ndim,nspinor), intent(inout) :: vpsir
       real(gp), intent(out) :: epot
       type(confpot_data), intent(in), optional :: confdata !< data for the confining potential
-      real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i,nspinor), intent(inout), optional :: vpsir_noconf !< wavefunction with  the potential without confinement applied
+      real(wp), dimension(lr%mesh%ndim,nspinor), intent(inout), optional :: vpsir_noconf !< wavefunction with  the potential without confinement applied
       real(gp), intent(out),optional :: econf !< confinement energy
       !local variables
       logical :: confining
@@ -2572,16 +2572,16 @@ module locreg_operations
             if (present(vpsir_noconf)) then
                if (.not.present(econf)) stop 'ERROR: econf must be present when vpsir_noconf is present!'
                !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-               call apply_potential_lr_conf_noconf(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-                    lr%d%n1i,lr%d%n2i,lr%d%n3i,&
+               call apply_potential_lr_conf_noconf(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                    lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                     ishift,lr%d%n2,lr%d%n3,&
                     nspinor,npot,vpsir,pot,epot,&
                     confdata,lr%bounds%ibyyzz_r,vpsir_noconf,econf)
                !confdata=confdata,ibyyzz_r=lr%bounds%ibyyzz_r,psir_noconf=vpsir_noconf,econf=econf)
             else
                !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-               call apply_potential_lr_conf(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-                    lr%d%n1i,lr%d%n2i,lr%d%n3i,&
+               call apply_potential_lr_conf(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                    lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                     ishift,lr%d%n2,lr%d%n3,&
                     nspinor,npot,vpsir,pot,epot,&
                     confdata,lr%bounds%ibyyzz_r)
@@ -2598,8 +2598,8 @@ module locreg_operations
 !!!         confdata,vpsir_noconf,econf)
 !!!         !confdata=confdata)
 !!!else
-            call apply_potential_lr_conf_nobounds(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-                 lr%d%n1i,lr%d%n2i,lr%d%n3i,&
+            call apply_potential_lr_conf_nobounds(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                 lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                  ishift,&
                  nspinor,npot,vpsir,pot,epot,&
                  confdata)
@@ -2612,16 +2612,16 @@ module locreg_operations
 !!$         if (lr%geocode == 'F') then
          if (domain_geocode(lr%mesh%dom) == 'F') then
             !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-            call apply_potential_lr_bounds(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-                 lr%d%n1i,lr%d%n2i,lr%d%n3i,&
+            call apply_potential_lr_bounds(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                 lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                  ishift,lr%d%n2,lr%d%n3,&
                  nspinor,npot,vpsir,pot,epot,&
                  lr%bounds%ibyyzz_r)
             !     ibyyzz_r=lr%bounds%ibyyzz_r)
          else
             !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-            call apply_potential_lr_nobounds(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-                 lr%d%n1i,lr%d%n2i,lr%d%n3i,&
+            call apply_potential_lr_nobounds(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                 lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                  ishift,&
                  nspinor,npot,vpsir,pot,epot)
          end if
@@ -2638,7 +2638,7 @@ module locreg_operations
       real(gp), intent(in) :: hx,hy,hz,kx,ky,kz
       type(locreg_descriptors), intent(in) :: lr
       type(workarr_locham), intent(inout) :: w
-      real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i,nspinor), intent(in) :: psir
+      real(wp), dimension(lr%mesh%ndim,nspinor), intent(in) :: psir
       real(gp), intent(out) :: ekin
       real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,nspinor), intent(inout) :: hpsi
       real(wp), dimension(6), optional :: k_strten

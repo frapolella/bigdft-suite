@@ -319,9 +319,9 @@ subroutine plot_wf(units_provided,orbname,nexpo,at,factor,lr,hgrids,rxyz,psi, &
   n1s=lr%nboxc(1,1)
   n2s=lr%nboxc(1,2)
   n3s=lr%nboxc(1,3)
-  n1i=lr%d%n1i
-  n2i=lr%d%n2i
-  n3i=lr%d%n3i
+  n1i=lr%mesh%ndims(1)
+  n2i=lr%mesh%ndims(2)
+  n3i=lr%mesh%ndims(3)
 
 
   ndims(1)=n1i
@@ -332,7 +332,7 @@ subroutine plot_wf(units_provided,orbname,nexpo,at,factor,lr,hgrids,rxyz,psi, &
   hhgrids(3)=0.5_gp*hgrids(3)
   call initialize_work_arrays_sumrho(lr,.true.,w)
 
-  psir = f_malloc(lr%d%n1i*lr%d%n2i*lr%d%n3i,id='psir')
+  psir = f_malloc(lr%mesh%ndim,id='psir')
   !initialisation
 !!$  if (lr%geocode == 'F') call f_zero(psir)
   if (domain_geocode(lr%mesh%dom) == 'F') call f_zero(psir)

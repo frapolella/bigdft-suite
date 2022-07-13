@@ -24,9 +24,6 @@ module locregs
      integer :: n1   = 0
      integer :: n2   = 0
      integer :: n3   = 0 !< Coarse grid dimensions
-     integer :: n1i  = 0
-     integer :: n2i  = 0
-     integer :: n3i  = 0 !< ISF grid dimension (roughly 2*n+buffer)
   end type grid_dimensions
 
   !> Contains the information needed for describing completely a wavefunction localisation region
@@ -959,9 +956,6 @@ contains
     dout%n1 = din%n1
     dout%n2 = din%n2
     dout%n3 = din%n3
-    dout%n1i = din%n1i
-    dout%n2i = din%n2i
-    dout%n3i = din%n3i
 
   end subroutine copy_grid_dimensions
 
@@ -1159,22 +1153,6 @@ contains
       g%n2=n2-ns2
       g%n3=n3-ns3
 
-      if (peri(1)) then
-         g%n1i=2*g%n1+2
-      else
-         g%n1i=2*g%n1+ISF_GROW_BUFFER
-      end if
-      if (peri(2)) then
-         g%n2i=2*g%n2+2
-      else
-         g%n2i=2*g%n2+ISF_GROW_BUFFER
-      end if
-      if (peri(3)) then
-         g%n3i=2*g%n3+2
-      else
-         g%n3i=2*g%n3+ISF_GROW_BUFFER
-      end if
-
     end function grid_init
 
     !> Create the localisation region information for cubic code
@@ -1225,9 +1203,28 @@ contains
       lr%nboxf(2,2)=min(nbox(2,2),nboxf(2,2))-nbox(1,2)
       lr%nboxf(2,3)=min(nbox(2,3),nboxf(2,3))-nbox(1,3)
 
-      ndims(1)=lr%d%n1i
-      ndims(2)=lr%d%n2i
-      ndims(3)=lr%d%n3i
+      lr%nboxi(1,1)=0
+      lr%nboxi(1,2)=0
+      lr%nboxi(1,3)=0
+      call ext_buffers(peri(1),Lnbl1,Lnbr1)
+      call ext_buffers(peri(2),Lnbl2,Lnbr2)
+      call ext_buffers(peri(3),Lnbl3,Lnbr3)
+      if (present(global_dom)) then
+         peri_glob=domain_periodic_dims(global_dom)
+         call ext_buffers(peri_glob(1),Gnbl1,Gnbr1)
+         call ext_buffers(peri_glob(2),Gnbl2,Gnbr2)
+         call ext_buffers(peri_glob(3),Gnbl3,Gnbr3)
+         lr%nboxi(1,1)= 2 * lr%nboxc(1,1) - (Lnbl1 - Gnbl1)
+         lr%nboxi(1,2)= 2 * lr%nboxc(1,2) - (Lnbl2 - Gnbl2)
+         lr%nboxi(1,3)= 2 * lr%nboxc(1,3) - (Lnbl3 - Gnbl3)
+      end if
+      lr%nboxi(2,1) = 2 * lr%d%n1 + 2 + Lnbl1 + Lnbr1 + lr%nboxi(1,1)
+      lr%nboxi(2,2) = 2 * lr%d%n2 + 2 + Lnbl2 + Lnbr2 + lr%nboxi(1,2)
+      lr%nboxi(2,3) = 2 * lr%d%n3 + 2 + Lnbl3 + Lnbr3 + lr%nboxi(1,3)
+
+      ndims(1) = lr%nboxi(2,1) - lr%nboxi(1,1)
+      ndims(2) = lr%nboxi(2,2) - lr%nboxi(1,2)
+      ndims(3) = lr%nboxi(2,3) - lr%nboxi(1,3)
 
       !this is the mesh in real space (ISF basis)
       !lr%mesh=cell_new(geocode,ndims,hgridsh)
@@ -1264,28 +1261,6 @@ contains
       dom_tmp=dom
       dom_tmp%acell=ndims*hgrids
       lr%mesh_coarse=cell_new(dom_tmp,ndims,hgrids)
-
-      lr%nboxi(1,1)=0
-      lr%nboxi(1,2)=0
-      lr%nboxi(1,3)=0
-      if (present(global_dom)) then
-!!$         peri_glob(1)=(global_geocode /= 'F')
-!!$         peri_glob(2)=(global_geocode == 'P')
-!!$         peri_glob(3)=(global_geocode /= 'F')
-         peri_glob=domain_periodic_dims(global_dom)
-         call ext_buffers(peri_glob(1),Gnbl1,Gnbr1)
-         call ext_buffers(peri_glob(2),Gnbl2,Gnbr2)
-         call ext_buffers(peri_glob(3),Gnbl3,Gnbr3)
-         call ext_buffers(peri(1),Lnbl1,Lnbr1)
-         call ext_buffers(peri(2),Lnbl2,Lnbr2)
-         call ext_buffers(peri(3),Lnbl3,Lnbr3)
-         lr%nboxi(1,1)= 2 * lr%nboxc(1,1) - (Lnbl1 - Gnbl1)
-         lr%nboxi(1,2)= 2 * lr%nboxc(1,2) - (Lnbl2 - Gnbl2)
-         lr%nboxi(1,3)= 2 * lr%nboxc(1,3) - (Lnbl3 - Gnbl3)
-      end if
-      lr%nboxi(2,1) = lr%d%n1i + lr%nboxi(1,1)
-      lr%nboxi(2,2) = lr%d%n2i + lr%nboxi(1,2)
-      lr%nboxi(2,3) = lr%d%n3i + lr%nboxi(1,3)
 
       lr%hybrid_on = hybrid_flag
       lr%hybrid_on=lr%hybrid_on .and. (nboxf(2,1)-nboxf(1,1)+S0_GROW_BUFFER < nbox(2,1)+1)
@@ -1704,11 +1679,8 @@ contains
 
     !> initalize the box-related components of the localization regions
     subroutine lr_box(lr,Glr,hgrids,nbox,correction)
-      use bounds, only: ext_buffers
-      use at_domain, only: domain_geocode,domain
-      use box, only: box_iter_validate
-      use dictionaries, only: f_err_throw
-      use yaml_strings
+      use liborbs_errors
+      use at_domain
       implicit none
       !> Sub-box to iterate over the points (ex. around atoms)
       !! start and end points for each direction
@@ -1738,29 +1710,13 @@ contains
 
       ! Make sure that the extent of the interpolating functions grid for the
       ! locreg is not larger than the that of the global box.
-      if (lr%d%n1i>Glr%d%n1i) then
-         call f_err_throw('The interpolating functions grid in x dimension for locreg '&
+      if (any(lr%mesh%ndims > Glr%mesh%ndims)) then
+         call f_err_throw('The interpolating functions grid for locreg '&
               &//&!trim(yaml_toa(ilr,fmt='(i0)'))//&
-              '('//trim(yaml_toa(lr%d%n1i,fmt='(i0)'))//')&
-              & is larger than that of the global region('//trim(yaml_toa(Glr%d%n1i,fmt='(i0)'))//').&
+              '('//trim(yaml_toa(lr%mesh%ndims,fmt='(i0)'))//')&
+              & is larger than that of the global region('//trim(yaml_toa(Glr%mesh%ndims,fmt='(i0)'))//').&
               & Reduce the localization radii or use the cubic scaling version',&
-              & err_name='BIGDFT_RUNTIME_ERROR')
-      end if
-      if (lr%d%n2i>Glr%d%n2i) then
-         call f_err_throw('The interpolating functions grid in y dimension for locreg '&
-              !&//trim(yaml_toa(ilr,fmt='(i0)'))&
-              //'('//trim(yaml_toa(lr%d%n2i,fmt='(i0)'))//')&
-              & is larger than that of the global region('//trim(yaml_toa(Glr%d%n2i,fmt='(i0)'))//').&
-              & Reduce the localization radii or use the cubic scaling version',&
-              & err_name='BIGDFT_RUNTIME_ERROR')
-      end if
-      if (lr%d%n3i>Glr%d%n3i) then
-         call f_err_throw('The interpolating functions grid in z dimension for locreg '&
-              !&//trim(yaml_toa(ilr,fmt='(i0)'))&
-              //'('//trim(yaml_toa(lr%d%n3i,fmt='(i0)'))//')&
-              & is larger than that of the global region('//trim(yaml_toa(Glr%d%n3i,fmt='(i0)'))//').&
-              & Reduce the localization radii or use the cubic scaling version',&
-              & err_name='BIGDFT_RUNTIME_ERROR')
+              & err_id=LIBORBS_LOCREG_ERROR())
       end if
 
       call f_release_routine()

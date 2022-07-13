@@ -269,9 +269,9 @@ subroutine glr_get_dimensions(glr , n, ni, ns, nsi, nfl, nfu, norb)
   n(1) = glr%d%n1
   n(2) = glr%d%n2
   n(3) = glr%d%n3
-  ni(1) = glr%d%n1i
-  ni(2) = glr%d%n2i
-  ni(3) = glr%d%n3i
+  ni(1) = glr%nboxi(2,1)-glr%nboxi(1,1)
+  ni(2) = glr%nboxi(2,2)-glr%nboxi(1,2)
+  ni(3) = glr%nboxi(2,3)-glr%nboxi(1,3)
 
   nfl(1) = glr%nboxf(1,1)
   nfl(2) = glr%nboxf(1,2)
@@ -300,9 +300,6 @@ subroutine glr_set_dimensions(glr, n, ni, ns, nsi, nfl, nfu)
   glr%d%n1 = n(1)
   glr%d%n2 = n(2)
   glr%d%n3 = n(3)
-  glr%d%n1i = ni(1)
-  glr%d%n2i = ni(2)
-  glr%d%n3i = ni(3)
 
   glr%nboxf(1,1) = nfl(1)
   glr%nboxf(1,2) = nfl(2)
@@ -317,6 +314,9 @@ subroutine glr_set_dimensions(glr, n, ni, ns, nsi, nfl, nfu)
   glr%nboxi(1,1) = nsi(1)
   glr%nboxi(1,2) = nsi(2)
   glr%nboxi(1,3) = nsi(3)
+  glr%nboxi(2,1) = ni(1) + nsi(1)
+  glr%nboxi(2,2) = ni(2) + nsi(2)
+  glr%nboxi(2,3) = ni(3) + nsi(3)
 end subroutine glr_set_dimensions
 
 
@@ -1232,7 +1232,7 @@ subroutine wf_iorbp_to_psi(psir, psi, lr)
   implicit none
   type(locreg_descriptors), intent(in) :: lr
   real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(in) :: psi
-  real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i), intent(out) :: psir
+  real(wp), dimension(lr%mesh%ndim), intent(out) :: psir
   
   character(len=*), parameter :: subname='wf_orb_to_psi'
   type(workarr_sumrho) :: w

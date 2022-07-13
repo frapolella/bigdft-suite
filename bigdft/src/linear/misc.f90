@@ -253,7 +253,7 @@ subroutine plotOrbitals(iproc, tmb, phi, nat, rxyz, hxh, hyh, hzh, it, basename)
    plot_diagonals=.false.!.true.
    plot_neighbors=.false.
 
-   phir = f_malloc(tmb%lzd%glr%d%n1i*tmb%lzd%glr%d%n2i*tmb%lzd%glr%d%n3i,id='phir')
+   phir = f_malloc(tmb%lzd%glr%mesh%ndim,id='phir')
 
    call initialize_work_arrays_sumrho(tmb%lzd%glr,.true.,w)
    rxyzref=-555.55d0
@@ -412,18 +412,18 @@ subroutine plotOrbitals(iproc, tmb, phi, nat, rxyz, hxh, hyh, hzh, it, basename)
         izmax=-1000000
         izmin= 1000000
         jj=0
-        do i3=1,tmb%lzd%glr%d%n3i
-            do i2=1,tmb%lzd%glr%d%n2i
-                do i1=1,tmb%lzd%glr%d%n1i
+        do i3=1,tmb%lzd%glr%mesh%ndims(3)
+            do i2=1,tmb%lzd%glr%mesh%ndims(2)
+                do i1=1,tmb%lzd%glr%mesh%ndims(1)
                    jj=jj+1
                    ! z component of point jj
-                   iz=jj/(tmb%lzd%glr%d%n2i*tmb%lzd%glr%d%n1i)
+                   iz=jj/(tmb%lzd%glr%mesh%ndims(2)*tmb%lzd%glr%mesh%ndims(1))
                    ! Subtract the 'lower' xy layers
-                   ii=jj-iz*(tmb%lzd%glr%d%n2i*tmb%lzd%glr%d%n1i)
+                   ii=jj-iz*(tmb%lzd%glr%mesh%ndims(2)*tmb%lzd%glr%mesh%ndims(1))
                    ! y component of point jj
-                   iy=ii/tmb%lzd%glr%d%n1i
+                   iy=ii/tmb%lzd%glr%mesh%ndims(1)
                    ! Subtract the 'lower' y rows
-                   ii=ii-iy*tmb%lzd%glr%d%n1i
+                   ii=ii-iy*tmb%lzd%glr%mesh%ndims(1)
                    ! x component
                    ix=ii
 !if(phir(jj)>1.d0) write(*,'(a,3i7,es15.6)') 'WARNING: ix, iy, iz, phir(jj)', ix, iy, iz, phir(jj)
@@ -832,12 +832,12 @@ subroutine local_potential_dimensions(iproc,Lzd,orbs,xc,ndimfirstproc)
            end if
         end do
         lzd%ndimpotisf = lzd%ndimpotisf + &
-             lzd%llr(ilr)%d%n1i*lzd%llr(ilr)%d%n2i*lzd%llr(ilr)%d%n3i!*orbs%nspin
+             int(lzd%llr(ilr)%mesh%ndim)!*orbs%nspin
      end do
      !part which refers to exact exchange (only meaningful for one region)
      if (xc_exctXfac(xc) /= 0.0_gp) then
         lzd%ndimpotisf = lzd%ndimpotisf + &
-             max(max(lzd%llr(ilr)%d%n1i*lzd%llr(ilr)%d%n2i*lzd%llr(ilr)%d%n3i*orbs%norbp,ndimfirstproc*orbs%norb),1)
+             max(max(int(lzd%llr(ilr)%mesh%ndim)*orbs%norbp,ndimfirstproc*orbs%norb),1)
      end if
 
   else 
@@ -852,16 +852,16 @@ subroutine local_potential_dimensions(iproc,Lzd,orbs,xc,ndimfirstproc)
         orbs%ispot(iorb)=lzd%ndimpotisf + 1
         if(orbs%spinsgn(orbs%isorb+iorb) <= 0.0_gp) then
            orbs%ispot(iorb)=lzd%ndimpotisf + &
-                1 + lzd%Glr%d%n1i*lzd%Glr%d%n2i*lzd%Glr%d%n3i
+                1 + int(lzd%Glr%mesh%ndim)
         end if
      end do
      lzd%ndimpotisf = lzd%ndimpotisf + &
-          lzd%Glr%d%n1i*lzd%Glr%d%n2i*lzd%Glr%d%n3i*orbs%nspin
+          int(lzd%Glr%mesh%ndim)*orbs%nspin
           
      !part which refers to exact exchange (only meaningful for one region)
      if (xc_exctXfac(xc) /= 0.0_gp) then
         lzd%ndimpotisf = lzd%ndimpotisf + &
-             max(max(lzd%Glr%d%n1i*lzd%Glr%d%n2i*lzd%Glr%d%n3i*orbs%norbp,ndimfirstproc*orbs%norb),1)
+             max(max(int(lzd%Glr%mesh%ndim)*orbs%norbp,ndimfirstproc*orbs%norb),1)
      end if
 
 
@@ -1243,7 +1243,7 @@ subroutine analyze_one_wavefunction(lr, hgrids, npsidim, psi, ioffset, center, s
 
   call initialize_work_arrays_sumrho(lr, .true., w)
 
-  psir = f_malloc(lr%d%n1i*lr%d%n2i*lr%d%n3i,id='psir')
+  psir = f_malloc(lr%mesh%ndim,id='psir')
   ! Initialisation
 !!$  if (lr%geocode == 'F') call f_zero(psir)
   if (domain_geocode(lr%mesh%dom) == 'F') call f_zero(psir)
@@ -1255,11 +1255,11 @@ subroutine analyze_one_wavefunction(lr, hgrids, npsidim, psi, ioffset, center, s
   ind = 0
   center(1:3) = 0.d0
   q = 0.d0
-  do i3=1,lr%d%n3i
+  do i3=1,lr%mesh%ndims(3)
       z = real(i3+ioffset(3),wp)*hhgrids(3)
-      do i2=1,lr%d%n2i
+      do i2=1,lr%mesh%ndims(2)
           y = real(i3+ioffset(2),wp)*hhgrids(2)
-          do i1=1,lr%d%n1i
+          do i1=1,lr%mesh%ndims(1)
               x = real(i3+ioffset(1),wp)*hhgrids(1)
               ind = ind + 1
               center(1) = center(1) + psir(ind)**2*x
@@ -1275,11 +1275,11 @@ subroutine analyze_one_wavefunction(lr, hgrids, npsidim, psi, ioffset, center, s
   !Calculate variance
   ind = 0
   var(1:3) = 0.d0
-  do i3=1,lr%d%n3i
+  do i3=1,lr%mesh%ndims(3)
       z = real(i3+ioffset(3),wp)*hhgrids(3)
-      do i2=1,lr%d%n2i
+      do i2=1,lr%mesh%ndims(2)
           y = real(i3+ioffset(2),wp)*hhgrids(2)
-          do i1=1,lr%d%n1i
+          do i1=1,lr%mesh%ndims(1)
               x = real(i3+ioffset(1),wp)*hhgrids(1)
               ind = ind + 1
               var(1) = var(1) + psir(ind)**2*(x-center(1))**2

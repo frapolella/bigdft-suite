@@ -546,15 +546,15 @@ program utilities
        lzd%glr%nboxf(2,3)=lzd%glr%d%n3
 
        !dimensions of the interpolating scaling functions grid (reduce to +2 for periodic)
-       lzd%glr%d%n1i=2*lzd%glr%d%n1+31
-       lzd%glr%d%n2i=2*lzd%glr%d%n2+31
-       lzd%glr%d%n3i=2*lzd%glr%d%n3+31
+       lzd%glr%nboxi(2,1)=2*lzd%glr%d%n1+31+lzd%glr%nboxi(1,1)
+       lzd%glr%nboxi(2,2)=2*lzd%glr%d%n2+31+lzd%glr%nboxi(1,2)
+       lzd%glr%nboxi(2,3)=2*lzd%glr%d%n3+31+lzd%glr%nboxi(1,3)
 
        !lzd%glr%mesh = cell_new('F', [lzd%glr%d%n1i,lzd%glr%d%n2i,lzd%glr%d%n3i], 0.5d0*[lzd%hgrids])
        dom=domain_new(units=ATOMIC_UNITS,bc=geocode_to_bc_enum('F'),&
             alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,&
-            acell=[lzd%glr%d%n1i,lzd%glr%d%n2i,lzd%glr%d%n3i]*0.5d0*[lzd%hgrids])
-       lzd%glr%mesh = cell_new(dom,[lzd%glr%d%n1i,lzd%glr%d%n2i,lzd%glr%d%n3i],0.5d0*[lzd%hgrids])
+            acell=lzd%glr%mesh%ndims*0.5d0*[lzd%hgrids])
+       lzd%glr%mesh = cell_new(dom,lzd%glr%mesh%ndims,0.5d0*[lzd%hgrids])
 
        !filename='minBasis'
        if (bigdft_mpi%iproc==0) call yaml_comment('Reading from file '//trim(basis_file)//'*',hfill='~')
@@ -608,9 +608,9 @@ program utilities
                          lzd%glr%nboxf(2,3))-lzd%llr(ilr)%nboxc(1,3)
 
                     !dimensions of the interpolating scaling functions grid (reduce to +2 for periodic)
-                    lzd%llr(ilr)%d%n1i=2*lzd%llr(ilr)%d%n1+31
-                    lzd%llr(ilr)%d%n2i=2*lzd%llr(ilr)%d%n2+31
-                    lzd%llr(ilr)%d%n3i=2*lzd%llr(ilr)%d%n3+31
+                    lzd%llr(ilr)%nboxi(2,1)=2*lzd%llr(ilr)%d%n1+31 + lzd%llr(ilr)%nboxi(1,1)
+                    lzd%llr(ilr)%nboxi(2,2)=2*lzd%llr(ilr)%d%n2+31 + lzd%llr(ilr)%nboxi(1,2)
+                    lzd%llr(ilr)%nboxi(2,3)=2*lzd%llr(ilr)%d%n3+31 + lzd%llr(ilr)%nboxi(1,3)
 
 
                    phi_tmp = f_malloc(npsidim_orbs,id='phi_tmp')

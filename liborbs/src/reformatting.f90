@@ -388,7 +388,7 @@ contains
     type(rototranslation), intent(in) :: frag_trans
     real(wp), dimension(0:n_old(1),2,0:n_old(2),2,0:n_old(3),2), intent(in) :: psigold
     real(wp), dimension(llr%wfd%nvctr_c+7*llr%wfd%nvctr_f), intent(out) :: psi
-    real(wp), dimension(llr_old%d%n1i,llr_old%d%n2i,llr_old%d%n3i), optional, intent(in) :: psirold
+    real(wp), dimension(llr_old%mesh%ndims(1),llr_old%mesh%ndims(2),llr_old%mesh%ndims(3)), optional, intent(in) :: psirold
     integer, optional, intent(in) :: tag ! filename for printing functions, used for debugging only
 
     !local variables
@@ -478,7 +478,7 @@ contains
 !!$            hgridsh_old,ndims_old,psifscfold,&
 !!$            hgridsh,ndims_new,psifscf)
     else
-       psir=f_malloc((/llr%d%n1i,llr%d%n2i,llr%d%n3i/),id='psir')
+       psir=f_malloc(llr%mesh%ndims,id='psir')
        call apply_rototranslation(frag_trans,.false.,&
             llr_old%mesh,llr%mesh,&
             centre_src,centre_dest,da,&

@@ -2108,8 +2108,8 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    call deallocate_gwf(G)
 
    !allocate and initialise the potential and the density
-   pot = f_malloc((/ Lzd%Glr%d%n1i, Lzd%Glr%d%n2i, Lzd%Glr%d%n3i, nspin /),id='pot')
-   rho = f_malloc((/ Lzd%Glr%d%n1i, Lzd%Glr%d%n2i, Lzd%Glr%d%n3i, nspin /),id='rho')
+   pot = f_malloc((/ Lzd%Glr%mesh%ndims(1), Lzd%Glr%mesh%ndims(2), Lzd%Glr%mesh%ndims(3), nspin /),id='pot')
+   rho = f_malloc((/ Lzd%Glr%mesh%ndims(1), Lzd%Glr%mesh%ndims(2), Lzd%Glr%mesh%ndims(3), nspin /),id='rho')
 
    !here the potential can be used for building the density
    nscatterarr = f_malloc((/ 0.to.nproc-1, 1.to.4 /),id='nscatterarr')
@@ -2123,16 +2123,16 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
 
    !normally nproc=1
    do jproc=0,nproc-1
-      call PS_dim4allocation(domain_geocode(at%astruct%dom),'D',jproc,nproc,Lzd%Glr%d%n1i,Lzd%Glr%d%n2i,&
-              Lzd%Glr%d%n3i,xc_isgga(xc),(ixc/=13),0,n3d,n3p,n3pi,i3xcsh,i3s)
+      call PS_dim4allocation(domain_geocode(at%astruct%dom),'D',jproc,nproc,Lzd%Glr%mesh%ndims(1),Lzd%Glr%mesh%ndims(2),&
+              Lzd%Glr%mesh%ndims(3),xc_isgga(xc),(ixc/=13),0,n3d,n3p,n3pi,i3xcsh,i3s)
       nscatterarr(jproc,1)=n3d
       nscatterarr(jproc,2)=n3p
       nscatterarr(jproc,3)=i3s+i3xcsh-1
       nscatterarr(jproc,4)=i3xcsh
    end do
 
-   ngatherarr(:,1)=Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*nscatterarr(:,2)
-   ngatherarr(:,2)=Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*nscatterarr(:,3)
+   ngatherarr(:,1)=Lzd%Glr%mesh%ndims(1)*Lzd%Glr%mesh%ndims(2)*nscatterarr(:,2)
+   ngatherarr(:,2)=Lzd%Glr%mesh%ndims(1)*Lzd%Glr%mesh%ndims(2)*nscatterarr(:,3)
 
    !components of the charge density
    if (orbs%nspinor ==4) then
@@ -2151,7 +2151,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
          nrhotot=nrhotot+nscatterarr(jproc,1)
       end do
    else
-      nrhotot=Lzd%Glr%d%n3i
+      nrhotot=Lzd%Glr%mesh%ndims(3)
    end if
 
    call local_potential_dimensions(iproc,Lzd,orbs,xc,ngatherarr(0,1))
@@ -2176,7 +2176,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    !call cpu_time(t0)
    call nanosec(itsc0)
    do j=1,ntimes
-      call tenminustwenty(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*nrhotot*nspinn,pot,nproc)
+      call tenminustwenty(Lzd%Glr%mesh%ndims(1)*Lzd%Glr%mesh%ndims(2)*nrhotot*nspinn,pot,nproc)
       call local_partial_density(nproc,rsflag,nscatterarr,&
            nrhotot,Lzd%Glr,nspin,orbs,psi,pot,.false.,pot,orbs%occup)
    end do
@@ -2207,21 +2207,21 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    !compare the results between the different actions of the hamiltonian
    !check the differences between the results
    call compare_data_and_gflops(CPUtime,GPUtime,&
-        & real(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i,kind=8)*192.d0,pot,rho,&
-        Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i,ntimes*orbs%norbp,.false.,Rden)
+        & real(Lzd%Glr%mesh%ndim,kind=8)*192.d0,pot,rho,&
+        Lzd%Glr%mesh%ndim,ntimes*orbs%norbp,.false.,Rden)
 
    call f_free(rho)
 
 
    !here the grid spacings are the small ones
-   sigma2=0.125_gp*((Lzd%Glr%d%n1i*hx)**2+(Lzd%Glr%d%n2i*hy)**2+(Lzd%Glr%d%n3i*hz)**2)
+   sigma2=0.125_gp*((Lzd%Glr%mesh%ndims(1)*hx)**2+(Lzd%Glr%mesh%ndims(2)*hy)**2+(Lzd%Glr%mesh%ndims(3)*hz)**2)
    do ispin=1,nspin
-      do i3=1,Lzd%Glr%d%n3i
-         z=hz*real(i3-Lzd%Glr%d%n3i/2-1,gp)
-         do i2=1,Lzd%Glr%d%n2i
-            y=hy*real(i2-Lzd%Glr%d%n2i/2-1,gp)
-            do i1=1,Lzd%Glr%d%n1i
-               x=hx*real(i1-Lzd%Glr%d%n1i/2-1,gp)
+      do i3=1,Lzd%Glr%mesh%ndims(3)
+         z=hz*real(i3-Lzd%Glr%mesh%ndims(3)/2-1,gp)
+         do i2=1,Lzd%Glr%mesh%ndims(2)
+            y=hy*real(i2-Lzd%Glr%mesh%ndims(2)/2-1,gp)
+            do i1=1,Lzd%Glr%mesh%ndims(1)
+               x=hx*real(i1-Lzd%Glr%mesh%ndims(1)/2-1,gp)
                !tt=abs(dsin(real(i1+i2+i3,kind=8)+.7d0))
                r2=x**2+y**2+z**2
                arg=0.5d0*r2/sigma2
@@ -2243,8 +2243,8 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    call nanosec(itsc0)
    xc%ixc = 0
    do j=1,ntimes
-      pottmp = f_malloc_ptr(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*(nspin),id='pottmp')
-      call vcopy(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*(nspin),pot(1,1,1,1),1,pottmp(1),1)
+      pottmp = f_malloc_ptr(Lzd%Glr%mesh%ndim*nspin,id='pottmp')
+      call vcopy(int(Lzd%Glr%mesh%ndim)*nspin,pot(1,1,1,1),1,pottmp(1),1)
       call local_hamiltonian_old(iproc,nproc,orbs%npsidim_orbs,orbs,Lzd,hx,hy,hz,0,confdatarr,pottmp,psi,hpsi, &
            fake_pkernelSIC,xc,0.0_gp,ekin_sum,epot_sum,eSIC_DC)
       call f_free_ptr(pottmp)
@@ -2278,7 +2278,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    !compare the results between the different actions of the hamiltonian
    !check the differences between the results
    call compare_data_and_gflops(CPUtime,GPUtime,&
-      &   real(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i,kind=8)*real(192+46*3+192+2,kind=8),hpsi,GPU%hpsi_ASYNC,&
+      &   real(Lzd%Glr%mesh%ndim,kind=8)*real(192+46*3+192+2,kind=8),hpsi,GPU%hpsi_ASYNC,&
    orbs%norbp*orbs%nspinor*(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f),ntimes*orbs%norbp,.false.,Rham)
 
    call f_free(pot)
@@ -2376,7 +2376,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    print *,'gnrmGPU',gnrmGPU
 
    call compare_data_and_gflops(CPUtime,GPUtime,&
-      &   real(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i,kind=8)*real((192+46*3+192+2-1+12)*(ncong+1),kind=8),hpsi,GPU%hpsi_ASYNC,&
+      &   real(Lzd%Glr%mesh%ndim,kind=8)*real((192+46*3+192+2-1+12)*(ncong+1),kind=8),hpsi,GPU%hpsi_ASYNC,&
    orbs%norbp*orbs%nspinor*(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f),ntimes*orbs%norbp,.false.,Rprec)
 
    call f_free_ptr(GPU%hpsi_ASYNC)

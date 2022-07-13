@@ -712,7 +712,7 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
   exctX = xc_exctXfac(xc) /= 0.0_gp
 
 
-  ispot=Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*orbs%nspin+1
+  ispot=int(Lzd%Glr%mesh%ndim)*orbs%nspin+1
 
   !potential method
   !traditional case
@@ -741,7 +741,7 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
 
   !fill the rest of the potential with the exact-exchange terms
   if (ipotmethod==1) then
-     n3p=ngatherarr(iproc,1)/(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i)
+     n3p=ngatherarr(iproc,1)/(Lzd%Glr%mesh%ndims(1)*Lzd%Glr%mesh%ndims(2))
      !exact exchange for virtual orbitals (needs psirocc)
 
      !here we have to add the round part
@@ -767,7 +767,7 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
 !!$                pkernel,psi,pot(ispot),energs%eexctX)
 
            !the psi should be transformed in real space, do it within the orbital basis iterators
-           psir = f_malloc0([Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i, orbs%norbp],id='psir')
+           psir = f_malloc0([int(Lzd%Glr%mesh%ndim), orbs%norbp],id='psir')
            !initialize the orbital basis object, for psi and hpsi
            call orbital_basis_associate(psi_ob,orbs=orbs,phis_wvl=psi,Lzd=Lzd,id='LocalHamiltonianApplication')
            !iterate over the orbital_basis
@@ -797,7 +797,7 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
 
            call fill_nobj_par_for_OP2P(nproc,ngroup,orbs,nobj_par)
 
-           ndim=Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i
+           ndim=int(Lzd%Glr%mesh%ndim)
 
            symmetric=.false.
            call f_zero(ndim*orbs%norbp,pot(ispot))
@@ -944,7 +944,7 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
         nsize = 0
         nspinor = 0
         loop_lr_size: do while(ket_next_locreg(psi_it))
-           nsize = max(nsize,psi_it%lr%d%n1i*psi_it%lr%d%n2i*psi_it%lr%d%n3i)
+           nsize = max(nsize,int(psi_it%lr%mesh%ndim))
            nspinor = max(nspinor,psi_it%nspinor)
         end do loop_lr_size
         psir = f_malloc([nsize,nspinor],id='psir')
@@ -957,7 +957,7 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
            call initialize_work_arrays_locham(psi_it%lr,psi_it%nspinor,.true.,wrk_lh)
            ! wavefunction after application of the self-interaction potential
            if (ipotmethod == 2 .or. ipotmethod == 3) then
-              vsicpsir = f_malloc([psi_it%lr%d%n1i*psi_it%lr%d%n2i*psi_it%lr%d%n3i,psi_it%nspinor],id='vsicpsir')
+              vsicpsir = f_malloc([int(psi_it%lr%mesh%ndim),psi_it%nspinor],id='vsicpsir')
            end if
            !print *,'orbs',psi_it%iorb,psi_it%ilr
 
@@ -2954,7 +2954,7 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,ngatherarr,local_potential,GP
   ilr=1 !for the moment only cubic version
   call initialize_work_arrays_sumrho(wfn%Lzd%Llr(ilr),.true.,w)
   !box elements size
-  nbox=wfn%Lzd%Llr(ilr)%d%n1i*wfn%Lzd%Llr(ilr)%d%n2i*wfn%Lzd%Llr(ilr)%d%n3i
+  nbox=int(wfn%Lzd%Llr(ilr)%mesh%ndim)
 
   ! Wavefunction in real space
   vpsir=f_malloc0(nbox,id='vpsir')
@@ -2984,7 +2984,7 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,ngatherarr,local_potential,GP
           'setup : { verbose: No}}')
      !G_Helmholtz=pkernel_init(0,1,dict,domain_geocode(wfn%Lzd%Llr(ilr)%mesh%dom),&
      G_Helmholtz=pkernel_init(0,1,dict,wfn%Lzd%Llr(ilr)%mesh%dom,&
-          (/wfn%Lzd%Llr(ilr)%d%n1i,wfn%Lzd%Llr(ilr)%d%n2i,wfn%Lzd%Llr(ilr)%d%n3i/),&
+          wfn%Lzd%Llr(ilr)%mesh%ndims,&
           0.5_gp*wfn%Lzd%hgrids)
      call dict_free(dict)
 

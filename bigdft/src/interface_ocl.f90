@@ -278,7 +278,7 @@ subroutine daub_to_isf_OCL(lr,psi,psi_r,GPU)
   type(locreg_descriptors), intent(in) :: lr
   type(GPU_pointers), intent(inout) :: GPU
   real(wp), dimension((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)), intent(in) :: psi
-  real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i), intent(out) :: psi_r
+  real(wp), dimension(lr%mesh%ndim), intent(out) :: psi_r
 
   integer, dimension(3) :: periodic
   integer :: isf
@@ -323,7 +323,7 @@ subroutine daub_to_isf_OCL(lr,psi,psi_r,GPU)
           GPU%psi_c,GPU%psi_f,&
           GPU%work1,GPU%work2,GPU%work3,GPU%d)
 
-  call ocl_enqueue_read_buffer(GPU%queue,GPU%work2,lr%d%n1i*lr%d%n2i*lr%d%n3i*8,&
+  call ocl_enqueue_read_buffer(GPU%queue,GPU%work2,lr%mesh%ndim*8,&
           psi_r(1))
 
 END SUBROUTINE daub_to_isf_OCL
@@ -338,7 +338,7 @@ subroutine isf_to_daub_OCL(lr,psi_r,psi,GPU)
   type(locreg_descriptors), intent(in) :: lr
   type(GPU_pointers), intent(inout) :: GPU
   real(wp), dimension((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)), intent(out) :: psi
-  real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i), intent(in) :: psi_r
+  real(wp), dimension(lr%mesh%ndim), intent(in) :: psi_r
 
   integer, dimension(3) :: periodic
   integer :: isf
@@ -371,7 +371,7 @@ subroutine isf_to_daub_OCL(lr,psi_r,psi,GPU)
   end if
 
 
-  call ocl_enqueue_write_buffer(GPU%queue,GPU%work1,lr%d%n1i*lr%d%n2i*lr%d%n3i*8,&
+  call ocl_enqueue_write_buffer(GPU%queue,GPU%work1,lr%mesh%ndim*8,&
           psi_r(1))
 
   call ocl_isf_to_daub(GPU%queue,(/lr%d%n1+1,lr%d%n2+1,lr%d%n3+1/),&
@@ -402,7 +402,7 @@ subroutine local_hamiltonian_OCL(orbs,lr,hx,hy,hz,&
   type(orbitals_data), intent(in) :: orbs
   type(locreg_descriptors), intent(in) :: lr
   real(wp), dimension((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*orbs%nspinor,orbs%norbp), intent(inout) :: psi
-  real(wp), dimension(lr%d%n1i,lr%d%n2i,lr%d%n3i,nspin) :: pot
+  real(wp), dimension(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),nspin) :: pot
   real(gp), intent(out) :: ekin_sum,epot_sum
   real(wp), dimension((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*orbs%nspinor,orbs%norbp), intent(out) :: hpsi
   type(GPU_pointers), intent(inout) :: GPU
@@ -415,40 +415,10 @@ subroutine local_hamiltonian_OCL(orbs,lr,hx,hy,hz,&
   !stream ptr array
   real(kind=8) :: rhopot
   integer :: n1, n2, n3
-  logical, dimension(3) :: peri
 
-!!$  if (lr%geocode /= 'F') then
-!!$    periodic(1) = 1
-!!$  else
-!!$    periodic(1) = 0
-!!$  endif
-!!$  if (lr%geocode == 'P') then
-!!$    periodic(2) = 1
-!!$  else
-!!$    periodic(2) = 0
-!!$  endif
-!!$  if (lr%geocode /= 'F') then
-!!$    periodic(3) = 1
-!!$  else
-!!$    periodic(3) = 0
-!!$  endif
-
-  peri=domain_periodic_dims(lr%mesh%dom)
-  periodic=0
-  where (peri) periodic=1
-
-  n1 = (lr%d%n1+1) * 2
-  n2 = (lr%d%n2+1) * 2
-  n3 = (lr%d%n3+1) * 2
-  if (periodic(1)==0) then
-    n1 = n1 + 2*7 + 15
-  endif
-  if (periodic(2)==0) then
-    n2 = n2 + 2*7 + 15
-  endif
-  if (periodic(3)==0) then
-    n3 = n3 + 2*7 + 15
-  endif
+  n1 = lr%mesh%ndims(1)
+  n2 = lr%mesh%ndims(2)
+  n3 = lr%mesh%ndims(3)
 
   !define the pinned adresses for the pinning of the interesting objects
 
@@ -913,7 +883,7 @@ subroutine local_partial_density_OCL(orbs,&
   integer, intent(in) :: nspin
   type(locreg_descriptors), intent(in) :: lr
   real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%norbp*orbs%nspinor), intent(in) :: psi
-  real(dp), dimension(lr%d%n1i,lr%d%n2i,nrhotot,nspin), intent(inout) :: rho_p
+  real(dp), dimension(lr%mesh%ndims(1),lr%mesh%ndims(2),nrhotot,nspin), intent(inout) :: rho_p
   type(GPU_pointers), intent(inout) :: GPU
   !local variables
   logical, parameter :: pin=.false.
@@ -949,9 +919,9 @@ subroutine local_partial_density_OCL(orbs,&
      isf=lr%wfd%nvctr_c
   end if
 
-  call set_d(GPU%queue, lr%d%n1i*lr%d%n2i*lr%d%n3i , 1.d-20,  GPU%rhopot_up)
+  call set_d(GPU%queue, lr%mesh%ndim , 1.d-20,  GPU%rhopot_up)
   if ( nspin == 2 ) then
-    call set_d(GPU%queue, lr%d%n1i*lr%d%n2i*lr%d%n3i , 1.d-20,  GPU%rhopot_down)
+    call set_d(GPU%queue, lr%mesh%ndim , 1.d-20,  GPU%rhopot_down)
   end if
   if (pin .and. orbs%norbp > 0) call ocl_create_read_buffer_host( GPU%context, &
        orbs%norbp*orbs%nspinor*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*8, psi, GPU%psicf_host(1,1) )
@@ -999,13 +969,13 @@ subroutine local_partial_density_OCL(orbs,&
 
   !copy back the results and leave the uncompressed wavefunctions on the card
 
-  if (pin) call ocl_pin_write_buffer_async(GPU%context,GPU%queue,lr%d%n1i*lr%d%n2i*lr%d%n3i*8,rho_p,GPU%rhopot_up_host)
-  call ocl_enqueue_read_buffer(GPU%queue,GPU%rhopot_up,lr%d%n1i*lr%d%n2i*lr%d%n3i*8,rho_p)
+  if (pin) call ocl_pin_write_buffer_async(GPU%context,GPU%queue,lr%mesh%ndim*8,rho_p,GPU%rhopot_up_host)
+  call ocl_enqueue_read_buffer(GPU%queue,GPU%rhopot_up,lr%mesh%ndim*8,rho_p)
   if (pin) call ocl_release_mem_object(GPU%rhopot_up_host)
   if( nspin == 2 ) then
-     if (pin) call ocl_pin_write_buffer_async(GPU%context,GPU%queue,lr%d%n1i*lr%d%n2i*lr%d%n3i*8,&
+     if (pin) call ocl_pin_write_buffer_async(GPU%context,GPU%queue,lr%mesh%ndim*8,&
           rho_p(1,1,1,2),GPU%rhopot_down_host)
-    call ocl_enqueue_read_buffer(GPU%queue,GPU%rhopot_down,lr%d%n1i*lr%d%n2i*lr%d%n3i*8,rho_p(1,1,1,2))
+    call ocl_enqueue_read_buffer(GPU%queue,GPU%rhopot_down,lr%mesh%ndim*8,rho_p(1,1,1,2))
     if (pin) call ocl_release_mem_object(GPU%rhopot_down_host)
   endif
 

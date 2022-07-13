@@ -82,7 +82,7 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
   type(orbital_basis), intent(in) :: ob
   type(DFT_PSP_projectors), intent(inout) :: nlpsp
   integer, dimension(0:nproc-1,2), intent(in) :: ngatherarr
-  real(wp), dimension(Glr%d%n1i,Glr%d%n2i,n3p), intent(in) :: rho,pot,potxc
+  real(wp), dimension(Glr%mesh%ndims(1),Glr%mesh%ndims(2),n3p), intent(in) :: rho,pot,potxc
   real(wp), dimension(nsize_psi), intent(in) :: psi
   real(gp), dimension(6), intent(in) :: ewaldstr,hstrten,xcstr
   real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz,fion,fdisp,fpulay
@@ -115,7 +115,7 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
   
   call local_forces(iproc,atoms,rxyz,0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,&
        dpbox, &
-       n3p,i3s,Glr%d%n1i,Glr%d%n2i,Glr%d%n3i,rho,pot,fxyz,strtens(1,1),charge)
+       n3p,i3s,Glr%mesh%ndims(1),Glr%mesh%ndims(2),Glr%mesh%ndims(3),rho,pot,fxyz,strtens(1,1),charge)
   if (extra_timing) call cpu_time(tr1)
   if (extra_timing) time0=real(tr1-tr0,kind=8)
 
@@ -171,7 +171,7 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
              tmb%linmat%smat(3), tmb%linmat%kernel_, strtens(1,3))
      end if
 
-     call erf_stress(atoms,rxyz,0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,Glr%d%n1i,Glr%d%n2i,Glr%d%n3i,n3p,&
+     call erf_stress(atoms,rxyz,0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,Glr%mesh%ndims(1),Glr%mesh%ndims(2),Glr%mesh%ndims(3),n3p,&
           iproc,nproc,ngatherarr,rho,strtens(1,4))
   end if
 
@@ -238,9 +238,9 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
 
   if (calculate_strten) then
      !volume element for local stress
-     strtens(:,1)=strtens(:,1)/real(Glr%d%n1i*Glr%d%n2i*Glr%d%n3i,dp)
+     strtens(:,1)=strtens(:,1)/real(Glr%mesh%ndim,dp)
      strtens(1:3,1)=strtens(1:3,1)+charge*psoffset&
-          /real(0.5_gp*hx*0.5_gp*hy*0.5_gp*hz,gp)**2.0_gp/real(Glr%d%n1i*Glr%d%n2i*Glr%d%n3i,dp)**2.0_gp
+          /real(0.5_gp*hx*0.5_gp*hy*0.5_gp*hz,gp)**2.0_gp/real(Glr%mesh%ndim,dp)**2.0_gp
   end if
 
   if (domain_geocode(atoms%astruct%dom) == 'P') then
@@ -1594,7 +1594,7 @@ subroutine local_hamiltonian_stress(orbs,lr,hx,hy,hz,psi,tens)
   hpsi = f_malloc((/ lr%wfd%nvctr_c+7*lr%wfd%nvctr_f , orbs%nspinor*orbs%norbp /),id='hpsi')
   hpsi=0.0_wp
   ! Wavefunction in real space
-  psir = f_malloc0((/ lr%d%n1i*lr%d%n2i*lr%d%n3i, orbs%nspinor /),id='psir')
+  psir = f_malloc0((/ int(lr%mesh%ndim), orbs%nspinor /),id='psir')
   !call to_zero(lr%d%n1i*lr%d%n2i*lr%d%n3i*orbs%nspinor,psir)
 
 
@@ -1618,7 +1618,7 @@ subroutine local_hamiltonian_stress(orbs,lr,hx,hy,hz,psi,tens)
      call isf_to_daub_kinetic(hx,hy,hz,kx,ky,kz,orbs%nspinor,lr,wrk_lh,&
           psir,hpsi(1,oidx),ekin,k_strten=kinstr)
 
-     kinstr = -kinstr*8.0_gp/(hx*hy*hz)/real(lr%d%n1i*lr%d%n2i*lr%d%n3i,gp)
+     kinstr = -kinstr*8.0_gp/(hx*hy*hz)/real(lr%mesh%ndim,gp)
      tens=tens+kinstr*2.0_gp*&
           orbs%kwgts(orbs%iokpt(iorb))*orbs%occup(iorb+orbs%isorb)
 

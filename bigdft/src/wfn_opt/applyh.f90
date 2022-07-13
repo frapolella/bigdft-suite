@@ -95,13 +95,13 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
     if (orbs%nspinor == 2) npot=1
    
     ! Wavefunction in real space
-    psir = f_malloc0((/ Lzd%Llr(ilr)%d%n1i*Lzd%Llr(ilr)%d%n2i*Lzd%Llr(ilr)%d%n3i, orbs%nspinor /),id='psir')
+    psir = f_malloc0((/ int(Lzd%Llr(ilr)%mesh%ndim), orbs%nspinor /),id='psir')
 
     call initialize_work_arrays_locham(Lzd%Llr(ilr),orbs%nspinor,.true.,wrk_lh)  
   
     ! wavefunction after application of the self-interaction potential
     if (ipotmethod == 2 .or. ipotmethod == 3) then
-      vsicpsir = f_malloc((/ Lzd%Llr(ilr)%d%n1i*Lzd%Llr(ilr)%d%n2i*Lzd%Llr(ilr)%d%n3i, orbs%nspinor /),id='vsicpsir')
+      vsicpsir = f_malloc((/ int(Lzd%Llr(ilr)%mesh%ndim), orbs%nspinor /),id='vsicpsir')
     end if
 
     ispsi=1
@@ -131,12 +131,12 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
       !NonKoopmans' correction scheme
       else if (ipotmethod == 3) then 
          !in this scheme first we have calculated the potential then we apply it
-         call vcopy(Lzd%Llr(ilr)%d%n1i*Lzd%Llr(ilr)%d%n2i*Lzd%Llr(ilr)%d%n3i*orbs%nspinor,&
+         call vcopy(int(Lzd%Llr(ilr)%mesh%ndim)*orbs%nspinor,&
               psir(1,1),1,vsicpsir(1,1),1)
          !for the moment the ODP is supposed to be valid only with one lr
          call psir_to_vpsi(npot,orbs%nspinor,Lzd%Llr(ilr),&
-              pot(Lzd%Llr(ilr)%d%n1i*Lzd%Llr(ilr)%d%n2i*Lzd%Llr(ilr)%d%n3i*orbs%nspin+&
-              (iorb-1)*Lzd%Llr(ilr)%d%n1i*Lzd%Llr(ilr)%d%n2i*Lzd%Llr(ilr)%d%n3i*orbs%nspinor+1),&
+              pot(Lzd%Llr(ilr)%mesh%ndim*orbs%nspin+&
+              (iorb-1)*Lzd%Llr(ilr)%mesh%ndim*orbs%nspinor+1),&
               vsicpsir,eSICi)
       end if
    
@@ -149,19 +149,19 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
    
       !ODP treatment (valid only for the nlr=1 case)
       if (ipotmethod==1) then !Exact Exchange
-         ispot=1+Lzd%Llr(ilr)%d%n1i*Lzd%Llr(ilr)%d%n2i*Lzd%Llr(ilr)%d%n3i*(orbs%nspin+iorb-1)
+         ispot=1+int(Lzd%Llr(ilr)%mesh%ndim)*(orbs%nspin+iorb-1)
          !add to the psir function the part of the potential coming from the exact exchange
-         call axpy(Lzd%Llr(ilr)%d%n1i*Lzd%Llr(ilr)%d%n2i*Lzd%Llr(ilr)%d%n3i,exctXcoeff,pot(ispot),1,psir(1,1),1)
+         call axpy(int(Lzd%Llr(ilr)%mesh%ndim),exctXcoeff,pot(ispot),1,psir(1,1),1)
       else if (ipotmethod == 2) then !PZ scheme
          !subtract the sic potential from the vpsi function
-         call axpy(Lzd%Llr(ilr)%d%n1i*Lzd%Llr(ilr)%d%n2i*Lzd%Llr(ilr)%d%n3i*orbs%nspinor,-alphaSIC,vsicpsir(1,1),1,psir(1,1),1)
+         call axpy(int(Lzd%Llr(ilr)%mesh%ndim)*orbs%nspinor,-alphaSIC,vsicpsir(1,1),1,psir(1,1),1)
          !add the SIC correction to the potential energy
          epot=epot-alphaSIC*eSICi
          !accumulate the Double-Counted SIC energy
          eSIC_DC=eSIC_DC+alphaSIC*eSIC_DCi
       else if (ipotmethod == 3) then !NK scheme
          !add the sic potential from the vpsi function
-         call axpy(Lzd%Llr(ilr)%d%n1i*Lzd%Llr(ilr)%d%n2i*Lzd%Llr(ilr)%d%n3i*orbs%nspinor,alphaSIC,vsicpsir(1,1),1,psir(1,1),1)
+         call axpy(int(Lzd%Llr(ilr)%mesh%ndim)*orbs%nspinor,alphaSIC,vsicpsir(1,1),1,psir(1,1),1)
          epot=epot+alphaSIC*eSICi
          !accumulate the Double-Counted SIC energy
          eSIC_DC=eSIC_DC+alphaSIC*orbs%kwgts(orbs%iokpt(iorb))*orbs%occup(iorb+orbs%isorb)*eSICi
@@ -290,7 +290,7 @@ subroutine psi_to_vlocpsi(iproc,npsidim_orbs,orbs,Lzd,&
      call initialize_work_arrays_sumrho(lzd%llr(ilr),.false.,w)
 
      !box elements size
-     nbox=Lzd%Llr(ilr)%d%n1i*Lzd%Llr(ilr)%d%n2i*Lzd%Llr(ilr)%d%n3i
+     nbox=int(Lzd%Llr(ilr)%mesh%ndim)
 
      !components of the potential (four or one, depending on the spin)
      npot=orbs%nspinor
@@ -356,7 +356,7 @@ subroutine psi_to_vlocpsi(iproc,npsidim_orbs,orbs,Lzd,&
      else
          ispin=2
      end if
-     size_Lpot = Lzd%Llr(ilr_orb)%d%n1i*Lzd%Llr(ilr_orb)%d%n2i*Lzd%Llr(ilr_orb)%d%n3i
+     size_Lpot = int(Lzd%Llr(ilr_orb)%mesh%ndim)
 
      call extract_potential(ispin, ilr_orb, size_lpot, lzd, pot, comgp)
 
@@ -470,7 +470,7 @@ subroutine psi_to_kinpsi(iproc,npsidim_orbs,orbs,lzd,psi,hpsi,ekin_sum)
     if (.not. dosome) cycle loop_lr
    
     ! Wavefunction in real space
-    psir = f_malloc0((/ Lzd%Llr(ilr)%d%n1i*Lzd%Llr(ilr)%d%n2i*Lzd%Llr(ilr)%d%n3i, orbs%nspinor /),id='psir')
+    psir = f_malloc0((/ int(Lzd%Llr(ilr)%mesh%ndim), orbs%nspinor /),id='psir')
 
     !initialise the work arrays
     call initialize_work_arrays_locham(Lzd%Llr(ilr),orbs%nspinor,.false.,wrk_lh)  

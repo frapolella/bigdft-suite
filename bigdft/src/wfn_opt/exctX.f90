@@ -33,7 +33,7 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,lr,orbs,n3parr,n3p,&
   real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor,orbs%norbp), intent(in) :: psi
   type(coulomb_operator), intent(inout) :: pkernel
   real(gp), intent(out) :: eexctX
-  real(wp), dimension(max(lr%d%n1i*lr%d%n2i*lr%d%n3i*orbs%norbp,n3parr(0)*orbs%norb)), intent(out) :: psir
+  real(wp), dimension(max(lr%mesh%ndim*orbs%norbp,n3parr(0)*orbs%norb)), intent(out) :: psir
   !local variables
   character(len=*), parameter :: subname='exact_exchange_potential'
   integer :: ierr,ispinor,ispsiw,ispin,norb,ncall
@@ -63,8 +63,8 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,lr,orbs,n3parr,n3p,&
   ngran=1
 
   !partial densities with a given granularity
-  rp_ij = f_malloc((/ lr%d%n1i, lr%d%n2i, n3p, ngran /),id='rp_ij')
-  psiw = f_malloc(max(max(lr%d%n1i*lr%d%n2i*lr%d%n3i*orbs%norbp, n3parr(0)*orbs%norb), 1),id='psiw')
+  rp_ij = f_malloc((/ lr%mesh%ndims(1), lr%mesh%ndims(2), n3p, ngran /),id='rp_ij')
+  psiw = f_malloc(max(max(lr%mesh%ndim*orbs%norbp, n3parr(0)*orbs%norb), 1),id='psiw')
 
 !!$  if (geocode == 'F') then
   if (domain_geocode(lr%mesh%dom) == 'F') then
@@ -135,11 +135,11 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,lr,orbs,n3parr,n3p,&
           comm=bigdft_mpi%mpi_comm)
 
   else
-     call vcopy(lr%d%n1i*lr%d%n2i*n3p*orbs%norb,psir(1),1,psiw(1),1)
+     call vcopy(lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p*orbs%norb,psir(1),1,psiw(1),1)
   end if
 
   !this is the array of the actions of the X potential on psi
-  call f_zero(lr%d%n1i*lr%d%n2i*n3p*orbs%norb,psir(1))
+  call f_zero(lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p*orbs%norb,psir(1))
 
   !build the partial densities for the poisson solver, calculate the partial potential
   !and accumulate the result
@@ -178,12 +178,12 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,lr,orbs,n3parr,n3p,&
            if (orbs%spinsgn(iorb) == sign .and. orbs%spinsgn(jorb) == sign) then
               !calculate partial density (real functions), no spin-polarisation
               do i3p=1,n3p
-                 ind3=(i3p-1)*lr%d%n1i*lr%d%n2i
-                 do i2=1,lr%d%n2i
-                    ind2=(i2-1)*lr%d%n1i+ind3
-                    do i1=1,lr%d%n1i
-                       ind1i=i1+ind2+(iorb-1)*lr%d%n1i*lr%d%n2i*n3p
-                       ind1j=i1+ind2+(jorb-1)*lr%d%n1i*lr%d%n2i*n3p
+                 ind3=(i3p-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)
+                 do i2=1,lr%mesh%ndims(2)
+                    ind2=(i2-1)*lr%mesh%ndims(1)+ind3
+                    do i1=1,lr%mesh%ndims(1)
+                       ind1i=i1+ind2+(iorb-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p
+                       ind1j=i1+ind2+(jorb-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p
                        rp_ij(i1,i2,i3p,igran)=hfac*psiw(ind1i)*psiw(ind1j)
                     end do
                  end do
@@ -245,12 +245,12 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,lr,orbs,n3parr,n3p,&
               if (iorb /= jorb) then
                  !accumulate the results for each of the wavefunctions concerned
                  do i3p=1,n3p
-                    ind3=(i3p-1)*lr%d%n1i*lr%d%n2i
-                    do i2=1,lr%d%n2i
-                       ind2=(i2-1)*lr%d%n1i+ind3
-                       do i1=1,lr%d%n1i
-                          ind1i=i1+ind2+(iorb-1)*lr%d%n1i*lr%d%n2i*n3p
-                          ind1j=i1+ind2+(jorb-1)*lr%d%n1i*lr%d%n2i*n3p
+                    ind3=(i3p-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)
+                    do i2=1,lr%mesh%ndims(2)
+                       ind2=(i2-1)*lr%mesh%ndims(1)+ind3
+                       do i1=1,lr%mesh%ndims(1)
+                          ind1i=i1+ind2+(iorb-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p
+                          ind1j=i1+ind2+(jorb-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p
                           psir(ind1i)=psir(ind1i)+hfaci*rp_ij(i1,i2,i3p,igran)*psiw(ind1j)
                           psir(ind1j)=psir(ind1j)+hfacj*rp_ij(i1,i2,i3p,igran)*psiw(ind1i)
                        end do
@@ -259,12 +259,12 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,lr,orbs,n3parr,n3p,&
               else
                  !accumulate the results for each of the wavefunctions concerned
                  do i3p=1,n3p
-                    ind3=(i3p-1)*lr%d%n1i*lr%d%n2i
-                    do i2=1,lr%d%n2i
-                       ind2=(i2-1)*lr%d%n1i+ind3
-                       do i1=1,lr%d%n1i
-                          ind1i=i1+ind2+(iorb-1)*lr%d%n1i*lr%d%n2i*n3p
-                          ind1j=i1+ind2+(jorb-1)*lr%d%n1i*lr%d%n2i*n3p
+                    ind3=(i3p-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)
+                    do i2=1,lr%mesh%ndims(2)
+                       ind2=(i2-1)*lr%mesh%ndims(1)+ind3
+                       do i1=1,lr%mesh%ndims(1)
+                          ind1i=i1+ind2+(iorb-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p
+                          ind1j=i1+ind2+(jorb-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p
                           psir(ind1i)=psir(ind1i)+hfacj*rp_ij(i1,i2,i3p,igran)*psiw(ind1j)
                        end do
                     end do
@@ -345,7 +345,7 @@ subroutine prepare_psirocc(iproc,nproc,lr,orbsocc,n3p,n3parr,psiocc,psirocc)
   type(orbitals_data), intent(in) :: orbsocc
   integer, dimension(0:nproc-1), intent(in) :: n3parr
   real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbsocc%nspinor,orbsocc%norbp), intent(in) :: psiocc
-  real(wp), dimension(max(lr%d%n1i*lr%d%n2i*lr%d%n3i*orbsocc%norbp,n3parr(0)*orbsocc%norb)), intent(out) :: psirocc
+  real(wp), dimension(max(lr%mesh%ndim*orbsocc%norbp,n3parr(0)*orbsocc%norb)), intent(out) :: psirocc
   !local variables
   character(len=*), parameter :: subname='prepare_psirocc'
   integer :: ierr,ispinor,ispsiw
@@ -356,7 +356,7 @@ subroutine prepare_psirocc(iproc,nproc,lr,orbsocc,n3p,n3parr,psiocc,psirocc)
 
   call initialize_work_arrays_sumrho(lr,.true.,w)
 
-  psiwocc = f_malloc0(max(max(lr%d%n1i*lr%d%n2i*lr%d%n3i*orbsocc%norbp, n3parr(0)*orbsocc%norb), 1),id='psiwocc')
+  psiwocc = f_malloc0(max(max(lr%mesh%ndim*orbsocc%norbp, n3parr(0)*orbsocc%norb), 1),id='psiwocc')
 
   !call to_zero(max(max(lr%d%n1i*lr%d%n2i*lr%d%n3i*orbsocc%norbp,n3parr(0)*orbsocc%norb),1),psiwocc)
 
@@ -429,7 +429,7 @@ subroutine prepare_psirocc(iproc,nproc,lr,orbsocc,n3p,n3parr,psiocc,psirocc)
           comm=bigdft_mpi%mpi_comm)
 
   else
-     call vcopy(lr%d%n1i*lr%d%n2i*n3p*orbsocc%norb,psiwocc(1),1,psirocc(1),1)
+     call vcopy(lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p*orbsocc%norb,psiwocc(1),1,psirocc(1),1)
   end if
   call f_free(psiwocc)
 
@@ -461,10 +461,10 @@ subroutine exact_exchange_potential_virt(iproc,nproc,nspin,lr,orbsocc,orbsvirt,n
   type(locreg_descriptors), intent(in) :: lr
   type(orbitals_data), intent(in) :: orbsocc,orbsvirt
   integer, dimension(0:nproc-1), intent(in) :: n3parr
-  real(wp), dimension(max(lr%d%n1i*lr%d%n2i*lr%d%n3i*orbsocc%norbp,n3parr(0)*orbsocc%norb)), intent(in) :: psirocc
+  real(wp), dimension(max(lr%mesh%ndim*orbsocc%norbp,n3parr(0)*orbsocc%norb)), intent(in) :: psirocc
   real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbsvirt%nspinor,orbsvirt%norbp), intent(in) :: psivirt
   type(coulomb_operator), intent(inout) :: pkernel
-  real(wp), dimension(max(lr%d%n1i*lr%d%n2i*lr%d%n3i*orbsvirt%norbp,n3parr(0)*orbsvirt%norb)), intent(out) :: psirvirt
+  real(wp), dimension(max(lr%mesh%ndim*orbsvirt%norbp,n3parr(0)*orbsvirt%norb)), intent(out) :: psirvirt
   !local variables
   character(len=*), parameter :: subname='exact_exchange_potential_virt'
   integer :: ierr,ispinor,ispsiw,ispin,norbocc,norbvirt
@@ -485,8 +485,8 @@ subroutine exact_exchange_potential_virt(iproc,nproc,nspin,lr,orbsocc,orbsvirt,n
   ngran=1
 
   !partial densities with a given granularity
-  rp_ij = f_malloc((/ lr%d%n1i, lr%d%n2i, n3p, ngran /),id='rp_ij')
-  psiwvirt = f_malloc(max(max(lr%d%n1i*lr%d%n2i*lr%d%n3i*orbsvirt%norbp, n3parr(0)*orbsvirt%norb), 1),id='psiwvirt')
+  rp_ij = f_malloc((/ lr%mesh%ndims(1), lr%mesh%ndims(2), n3p, ngran /),id='rp_ij')
+  psiwvirt = f_malloc(max(max(lr%mesh%ndim*orbsvirt%norbp, n3parr(0)*orbsvirt%norb), 1),id='psiwvirt')
 
 !!$  if (geocode == 'F') then
   if (domain_geocode(lr%mesh%dom) == 'F') then
@@ -503,7 +503,7 @@ subroutine exact_exchange_potential_virt(iproc,nproc,nspin,lr,orbsocc,orbsvirt,n
      ispsir=1+(iorb-1)*n3parr(0)
      do jproc=0,nproc-1
         !write(*,'(a,1x,8(i10))'),'iproc,jproc',iproc,jproc,iorb,orbs%norbp,ispsir,ispsiw,&
-        !     lr%d%n1i*lr%d%n2i*max(lr%d%n3i*orbs%norbp,n3p*orbs%norb),n3parr(jproc)
+        !     lr%d%n1i*lr%mesh%ndims(2)*max(lr%d%n3i*orbs%norbp,n3p*orbs%norb),n3parr(jproc)
         call vcopy(n3parr(jproc),psiwvirt(ispsiw),1,psirvirt(ispsir),1)
         ispsiw=ispsiw+n3parr(jproc)
         if (jproc /= nproc-1) then
@@ -557,7 +557,7 @@ subroutine exact_exchange_potential_virt(iproc,nproc,nspin,lr,orbsocc,orbsvirt,n
           comm=bigdft_mpi%mpi_comm)
 
   else
-     call vcopy(lr%d%n1i*lr%d%n2i*n3p*orbsvirt%norb,psirvirt(1),1,psiwvirt(1),1)
+     call vcopy(lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p*orbsvirt%norb,psirvirt(1),1,psiwvirt(1),1)
   end if
 
   !this is the array of the actions of the X potential on psi
@@ -603,12 +603,12 @@ subroutine exact_exchange_potential_virt(iproc,nproc,nspin,lr,orbsocc,orbsvirt,n
            if (orbsvirt%spinsgn(iorb) == sign .and. orbsocc%spinsgn(jorb) == sign) then
               !calculate partial density (real functions), no spin-polarisation
               do i3p=1,n3p
-                 ind3=(i3p-1)*lr%d%n1i*lr%d%n2i
-                 do i2=1,lr%d%n2i
-                    ind2=(i2-1)*lr%d%n1i+ind3
-                    do i1=1,lr%d%n1i
-                       ind1i=i1+ind2+(iorb-1)*lr%d%n1i*lr%d%n2i*n3p
-                       ind1j=i1+ind2+(jorb-1)*lr%d%n1i*lr%d%n2i*n3p
+                 ind3=(i3p-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)
+                 do i2=1,lr%mesh%ndims(2)
+                    ind2=(i2-1)*lr%mesh%ndims(1)+ind3
+                    do i1=1,lr%mesh%ndims(1)
+                       ind1i=i1+ind2+(iorb-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p
+                       ind1j=i1+ind2+(jorb-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p
                        rp_ij(i1,i2,i3p,igran)=hfac*psiwvirt(ind1i)*psirocc(ind1j)
                     end do
                  end do
@@ -657,12 +657,12 @@ subroutine exact_exchange_potential_virt(iproc,nproc,nspin,lr,orbsocc,orbsvirt,n
 
               !accumulate the results for each of the wavefunctions concerned
               do i3p=1,n3p
-                 ind3=(i3p-1)*lr%d%n1i*lr%d%n2i
-                 do i2=1,lr%d%n2i
-                    ind2=(i2-1)*lr%d%n1i+ind3
-                    do i1=1,lr%d%n1i
-                       ind1i=i1+ind2+(iorb-1)*lr%d%n1i*lr%d%n2i*n3p
-                       ind1j=i1+ind2+(jorb-1)*lr%d%n1i*lr%d%n2i*n3p
+                 ind3=(i3p-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)
+                 do i2=1,lr%mesh%ndims(2)
+                    ind2=(i2-1)*lr%mesh%ndims(1)+ind3
+                    do i1=1,lr%mesh%ndims(1)
+                       ind1i=i1+ind2+(iorb-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p
+                       ind1j=i1+ind2+(jorb-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p
                        psirvirt(ind1i)=psirvirt(ind1i)+hfaci*rp_ij(i1,i2,i3p,igran)*psirocc(ind1j)
                     end do
                  end do

@@ -450,9 +450,9 @@ subroutine abscalc(nproc,iproc,atoms,rxyz,&
    hxh=0.5d0*hx
    hyh=0.5d0*hy
    hzh=0.5d0*hz
-   n1i=KSwfn%Lzd%Glr%d%n1i
-   n2i=KSwfn%Lzd%Glr%d%n2i
-   n3i=KSwfn%Lzd%Glr%d%n3i
+   n1i=KSwfn%Lzd%Glr%mesh%ndims(1)
+   n2i=KSwfn%Lzd%Glr%mesh%ndims(2)
+   n3i=KSwfn%Lzd%Glr%mesh%ndims(3)
 
    n1=KSwfn%Lzd%Glr%d%n1
    n2=KSwfn%Lzd%Glr%d%n2
@@ -531,7 +531,7 @@ subroutine abscalc(nproc,iproc,atoms,rxyz,&
 
    !calculate the irreductible zone for this region, if necessary.
    call set_symmetry_data(atoms%astruct%sym,domain_geocode(atoms%astruct%dom),&
-        KSwfn%Lzd%Glr%d%n1i,KSwfn%Lzd%Glr%d%n2i,KSwfn%Lzd%Glr%d%n3i, in%nspin)
+        KSwfn%Lzd%Glr%mesh%ndims(1),KSwfn%Lzd%Glr%mesh%ndims(2),KSwfn%Lzd%Glr%mesh%ndims(3), in%nspin)
 
 
    if(sum(atoms%paw_NofL) > 0) then
@@ -1648,9 +1648,9 @@ subroutine extract_potential_for_spectra(iproc,nproc,at,rhod,dpcom,&
   if( iand( potshortcut,16)==0 .and. potshortcut /= 0) then
      call plot_density_cube_old('electronic_density',&
           iproc,nproc,Lzde%Glr%d%n1,Lzde%Glr%d%n2,Lzde%Glr%d%n3,&
-          Lzde%Glr%d%n1i,Lzde%Glr%d%n2i,Lzde%Glr%d%n3i,dpcom%nscatterarr(iproc,2),  &
+          Lzde%Glr%mesh%ndims(1),Lzde%Glr%mesh%ndims(2),Lzde%Glr%mesh%ndims(3),dpcom%nscatterarr(iproc,2),  &
           nspin,hxh,hyh,hzh,at,rxyz,dpcom%ngatherarr,&
-          rhopot(1+dpcom%nscatterarr(iproc,4)*Lzde%Glr%d%n1i*Lzd%Glr%d%n2i))
+          rhopot(1+dpcom%nscatterarr(iproc,4)*Lzde%Glr%mesh%ndims(1)*Lzd%Glr%mesh%ndims(2)))
   endif
   !---
 
@@ -1662,20 +1662,20 @@ subroutine extract_potential_for_spectra(iproc,nproc,at,rhod,dpcom,&
   if(orbs%nspinor==4) then
      !this wrapper can be inserted inside the poisson solver
      !call PSolverNC(domain_geocode(at%astruct%dom),'D',iproc,nproc,Lzde%Glr%d%n1i,Lzde%Glr%d%n2i,Lzde%Glr%d%n3i,&
-     call PSolverNC(at%astruct%dom,'D',iproc,nproc,Lzde%Glr%d%n1i,Lzde%Glr%d%n2i,Lzde%Glr%d%n3i,&
+     call PSolverNC(at%astruct%dom,'D',iproc,nproc,Lzde%Glr%mesh%ndims(1),Lzde%Glr%mesh%ndims(2),Lzde%Glr%mesh%ndims(3),&
           dpcom%nscatterarr(iproc,1),& !this is n3d
           xc,[hxh,hyh,hzh],&
           rhopot,pkernel%kernel,pot_ion,ehart,eexcu,vexcu,0.d0,.true.,4)
   else
      !Allocate XC potential
      if (dpcom%nscatterarr(iproc,2) >0) then
-        potxc = f_malloc(Lzde%Glr%d%n1i*Lzde%Glr%d%n2i*dpcom%nscatterarr(iproc, 2)*nspin,id='potxc')
+        potxc = f_malloc(Lzde%Glr%mesh%ndims(1)*Lzde%Glr%mesh%ndims(2)*dpcom%nscatterarr(iproc, 2)*nspin,id='potxc')
      else
         potxc = f_malloc(1,id='potxc')
      end if
 
      call XC_potential(domain_geocode(at%astruct%dom),'D',iproc,nproc,MPI_COMM_WORLD,&
-          Lzde%Glr%d%n1i,Lzde%Glr%d%n2i,Lzde%Glr%d%n3i,xc,[hxh,hyh,hzh],&
+          Lzde%Glr%mesh%ndims(1),Lzde%Glr%mesh%ndims(2),Lzde%Glr%mesh%ndims(3),xc,[hxh,hyh,hzh],&
           rhopot,eexcu,vexcu,nspin,rhocore,rhocore,potxc,xcstr)
      if( iand(potshortcut,4)==0) then
         call H_potential('D',pkernel,rhopot,pot_ion,ehart,0.0_dp,.true.)
@@ -1686,11 +1686,11 @@ subroutine extract_potential_for_spectra(iproc,nproc,at,rhod,dpcom,&
      !sum the two potentials in rhopot array
      !fill the other part, for spin, polarised
      if (nspin == 2) then
-        call vcopy(Lzde%Glr%d%n1i*Lzde%Glr%d%n2i*dpcom%nscatterarr(iproc,2),rhopot(1),1,&
-             rhopot(Lzde%Glr%d%n1i*Lzde%Glr%d%n2i*dpcom%nscatterarr(iproc,2)+1),1)
+        call vcopy(Lzde%Glr%mesh%ndims(1)*Lzde%Glr%mesh%ndims(2)*dpcom%nscatterarr(iproc,2),rhopot(1),1,&
+             rhopot(Lzde%Glr%mesh%ndims(1)*Lzde%Glr%mesh%ndims(2)*dpcom%nscatterarr(iproc,2)+1),1)
      end if
      !spin up and down together with the XC part
-     call axpy(Lzde%Glr%d%n1i*Lzde%Glr%d%n2i*dpcom%nscatterarr(iproc,2)*nspin,1.0_dp,potxc(1),1,&
+     call axpy(Lzde%Glr%mesh%ndims(1)*Lzde%Glr%mesh%ndims(2)*dpcom%nscatterarr(iproc,2)*nspin,1.0_dp,potxc(1),1,&
           rhopot(1),1)
 
      call f_free(potxc)

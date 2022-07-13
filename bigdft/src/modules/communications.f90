@@ -1251,9 +1251,9 @@ module communications
                                end if
                            end if
                        else
-                           call mpi_get(recvbuf(ispin_shift+istdest), nit*lzd%glr%d%n1i*lzd%glr%d%n2i, &
+                           call mpi_get(recvbuf(ispin_shift+istdest), nit*lzd%glr%mesh%ndims(1)*lzd%glr%mesh%ndims(2), &
                                 mpi_double_precision, mpisource, int((isend_shift+istsource-1),kind=mpi_address_kind), &
-                                nit*lzd%glr%d%n1i*lzd%glr%d%n2i, mpi_double_precision, comm%window%handle, ierr)
+                                nit*lzd%glr%mesh%ndims(1)*lzd%glr%mesh%ndims(2), mpi_double_precision, comm%window%handle, ierr)
                        end if
                        !!else
                        !!    call mpi_type_size(comm%mpi_datatypes(joverlap), nsize, ierr)
@@ -1951,7 +1951,7 @@ module communications
           call daub_to_isf(lzd%Llr(ilr), w, lphi(ist), psir(istr))
           call deallocate_work_arrays_sumrho(w)
           ist = ist + lzd%Llr(ilr)%wfd%nvctr_c + 7*lzd%Llr(ilr)%wfd%nvctr_f
-          istr = istr + lzd%Llr(ilr)%d%n1i*lzd%Llr(ilr)%d%n2i*lzd%Llr(ilr)%d%n3i
+          istr = istr + int(lzd%Llr(ilr)%mesh%ndim)
       end do
       if(istr/=collcom_sr%ndimpsi_c+1) then
           write(*,'(a,i0,a)') 'ERROR on process ',iproc,' : istr/=collcom_sr%ndimpsi_c+1'

@@ -120,29 +120,27 @@ module unitary_tests
             ilr_orb=tmb%orbs%inwhichlocreg(iorb+tmb%orbs%isorb)
             if (ilr_orb /= ilr) cycle loop_orbs
 
-            size_Lpot = tmb%ham_descr%lzd%Llr(ilr_orb)%d%n1i*&
-                        tmb%ham_descr%lzd%Llr(ilr_orb)%d%n2i*&
-                        tmb%ham_descr%lzd%Llr(ilr_orb)%d%n3i
+            size_Lpot = int(tmb%ham_descr%lzd%Llr(ilr_orb)%mesh%ndim)
             call extract_potential(ispin, ilr_orb, size_lpot, tmb%ham_descr%lzd, denspot%pot_work, tmb%ham_descr%comgp)
 
 
             !ind=tmb%orbs%ispot(iorb)-1
             ind=0
             i3s=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(1,3)+1
-            i3e=i3s+tmb%ham_descr%Lzd%Llr(ilr)%d%n3i-1
+            i3e=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(2,3)
             i2s=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(1,2)+1
-            i2e=i2s+tmb%ham_descr%Lzd%Llr(ilr)%d%n2i-1
+            i2e=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(2,2)
             i1s=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(1,1)+1
-            i1e=i1s+tmb%ham_descr%Lzd%Llr(ilr)%d%n1i-1
+            i1e=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(2,1)
             !do i3=1,tmb%ham_descr%Lzd%Llr(ilr)%d%n3i
             do i3=i3s,i3e
-               ii3=modulo(i3-1,tmb%ham_descr%Lzd%glr%d%n3i)+1
+               ii3=modulo(i3-1,tmb%ham_descr%Lzd%glr%mesh%ndims(3))+1
                !do i2=1,tmb%ham_descr%Lzd%Llr(ilr)%d%n2i
                do i2=i2s,i2e
-                  ii2=modulo(i2-1,tmb%ham_descr%Lzd%glr%d%n2i)+1
+                  ii2=modulo(i2-1,tmb%ham_descr%Lzd%glr%mesh%ndims(2))+1
                   !do i1=1,tmb%ham_descr%Lzd%Llr(ilr)%d%n1i
                   do i1=i1s,i1e
-                     ii1=modulo(i1-1,tmb%ham_descr%Lzd%glr%d%n1i)+1
+                     ii1=modulo(i1-1,tmb%ham_descr%Lzd%glr%mesh%ndims(1))+1
                      ind=ind+1
                      !!testval=real(i1+tmb%ham_descr%Lzd%Llr(ilr)%nsi1+&
                      !!     (i2+tmb%ham_descr%Lzd%Llr(ilr)%nsi2-1)*n1i+&
@@ -276,7 +274,7 @@ module unitary_tests
       psirtwork=f_malloc(collcom_sr%ndimind_c,id='psirtwork') !transposed workarray
 
       ! Size of global box
-      nxyz=lzd%glr%d%n1i*lzd%glr%d%n2i*lzd%glr%d%n3i
+      nxyz=int(lzd%glr%mesh%ndim)
 
       call mpi_barrier(bigdft_mpi%mpi_comm, ierr)
 
@@ -307,25 +305,25 @@ module unitary_tests
           !!end do
           !!$omp end do
           !!$omp end parallel
-          is3 = modulo(1+lzd%llr(ilr)%nboxi(1,3)-1,lzd%glr%d%n3i)+1
-          ie3 = is3+lzd%llr(ilr)%d%n3i-1
-          is2 = modulo(1+lzd%llr(ilr)%nboxi(1,2)-1,lzd%glr%d%n2i)+1
-          ie2 = is2+lzd%llr(ilr)%d%n2i-1
-          is1 = modulo(1+lzd%llr(ilr)%nboxi(1,1)-1,lzd%glr%d%n1i)+1
-          ie1 = is1+lzd%llr(ilr)%d%n1i-1
+          is3 = modulo(1+lzd%llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
+          ie3 = is3+lzd%llr(ilr)%mesh%ndims(3)-1
+          is2 = modulo(1+lzd%llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
+          ie2 = is2+lzd%llr(ilr)%mesh%ndims(2)-1
+          is1 = modulo(1+lzd%llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
+          ie1 = is1+lzd%llr(ilr)%mesh%ndims(1)-1
           i = 0
           !$omp parallel default(none) &
           !$omp shared(is3, ie3, is2, ie2, is1, ie1, lzd, psir, ist, iiorb, nxyz) &
           !$omp private(i3, ii3, n3, i2, ii2, n2, ii1, iixyz, i,i1)
           !$omp do
           do i3=is3,ie3
-              ii3 = modulo(i3-1,lzd%glr%d%n3i)+1
-              n3 = (ii3-1)*lzd%glr%d%n1i*lzd%glr%d%n2i
+              ii3 = modulo(i3-1,lzd%glr%mesh%ndims(3))+1
+              n3 = (ii3-1)*lzd%glr%mesh%ndims(1)*lzd%glr%mesh%ndims(2)
               do i2=is2,ie2
-                  ii2 = modulo(i2-1,lzd%glr%d%n2i)+1
-                  n2 = (ii2-1)*lzd%glr%d%n1i
+                  ii2 = modulo(i2-1,lzd%glr%mesh%ndims(2))+1
+                  n2 = (ii2-1)*lzd%glr%mesh%ndims(1)
                   do i1=is1,ie1
-                      ii1 = modulo(i1-1,lzd%glr%d%n1i)+1
+                      ii1 = modulo(i1-1,lzd%glr%mesh%ndims(1))+1
                       iixyz = n3 + n2 + ii1
                       !i = i + 1
                       !if (i /= (i3-is3)*(ie2-is2+1)*(ie1-is1+1) + (i2-is2)*(ie1-is1+1) + (i1-is1+1)) stop 'wrong i'
@@ -336,7 +334,7 @@ module unitary_tests
           end do
           !$omp end do
           !$omp end parallel
-          ist = ist + lzd%llr(ilr)%d%n1i*lzd%llr(ilr)%d%n2i*lzd%llr(ilr)%d%n3i
+          ist = ist + int(lzd%llr(ilr)%mesh%ndim)
       end do
       if(ist/=collcom_sr%ndimpsi_c) then
           write(*,'(a,i0,a)') 'ERROR on process ',iproc,' : ist/=collcom_sr%ndimpsi_c'
@@ -456,7 +454,7 @@ module unitary_tests
       call mpi_barrier(bigdft_mpi%mpi_comm, ierr)
 
       ! Get mean value for the sum
-      sumdiff = sumdiff/(lzd%glr%d%n1i*lzd%glr%d%n2i*lzd%glr%d%n3i)
+      sumdiff = sumdiff/(lzd%glr%mesh%ndim)
       sumdiff=sqrt(sumdiff)
 
       ! Print the results
@@ -489,40 +487,40 @@ module unitary_tests
           ! First determine how many orbitals one has for each grid point in the current slice
           ii3s=denspot%dpbox%nscatterarr(iproc,3)-denspot%dpbox%nscatterarr(iproc,4)+1
           ii3e=denspot%dpbox%nscatterarr(iproc,3)-denspot%dpbox%nscatterarr(iproc,4)+denspot%dpbox%nscatterarr(iproc,1)
-          weight=f_malloc0((/1.to.lzd%glr%d%n1i,1.to.lzd%glr%d%n2i,ii3s.to.ii3e/),id='weight')
+          weight=f_malloc0((/1.to.lzd%glr%mesh%ndims(1),1.to.lzd%glr%mesh%ndims(2),ii3s.to.ii3e/),id='weight')
 
           !if (denspot%dpbox%nscatterarr(iproc,1)>0) then
           !    call f_zero(lzd%glr%d%n1i*lzd%glr%d%n2i*denspot%dpbox%nscatterarr(iproc,1), weight(1,1,ii3s))
           !end if
 
           do i3=ii3s,ii3e
-              ii3=modulo(i3-1,lzd%glr%d%n3i)+1
+              ii3=modulo(i3-1,lzd%glr%mesh%ndims(3))+1
               do iorb=1,orbs%norbu
                   ilr=orbs%inwhichlocreg(iorb)
                   !is3=1+lzd%Llr(ilr)%nsi3
-                  !ie3=lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i
-                  is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%d%n3i)+1
+                  !ie3=lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%mesh%ndims(3)
+                  is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
                   !ie3=is3+lzd%llr(ilr)%d%n3i-1
-                  ie3=modulo(lzd%llr(ilr)%nboxi(2,3)-1,lzd%glr%d%n3i)+1
+                  ie3=modulo(lzd%llr(ilr)%nboxi(2,3)-1,lzd%glr%mesh%ndims(3))+1
                   !if (is3>i3 .or. i3>ie3) cycle
                   !if (.not.check_whether_bounds_overlap(is3,ie3,i3,i3)) cycle
                   if (.not.check_whether_bounds_overlap(is3,ie3,ii3,ii3)) cycle
                   !is1=1+lzd%Llr(ilr)%nsi1
                   !ie1=lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i
-                  is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%d%n1i)+1
-                  ie1=is1+lzd%llr(ilr)%d%n1i-1
+                  is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
+                  ie1=is1+lzd%llr(ilr)%mesh%ndims(1)-1
                   !is2=1+lzd%Llr(ilr)%nsi2
                   !ie2=lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i
-                  is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%d%n2i)+1
-                  ie2=is2+lzd%llr(ilr)%d%n2i-1
+                  is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
+                  ie2=is2+lzd%llr(ilr)%mesh%ndims(2)-1
                   !$omp parallel default(none) &
                   !$omp shared(is2, ie2, is1, ie1, weight, i3, lzd) &
                   !$omp private(i2, i1, ii2, ii1)
                   !$omp do
                   do i2=is2,ie2
-                      ii2=modulo(i2-1,lzd%glr%d%n2i)+1
+                      ii2=modulo(i2-1,lzd%glr%mesh%ndims(2))+1
                       do i1=is1,ie1
-                          ii1=modulo(i1-1,lzd%glr%d%n1i)+1
+                          ii1=modulo(i1-1,lzd%glr%mesh%ndims(1))+1
                           weight(ii1,ii2,i3) = weight(ii1,ii2,i3)+1
                       end do
                   end do
@@ -534,7 +532,8 @@ module unitary_tests
           ! The array orbital_id contains the IDs of the orbitals touching a given gridpoint
           nmax=maxval(weight)
 
-          orbital_id=f_malloc((/nmax,lzd%glr%d%n1i,lzd%glr%d%n2i,ii3e-ii3s+1/),lbounds=(/1,1,1,ii3s/),id='orbital_id')
+          orbital_id=f_malloc((/nmax,lzd%glr%mesh%ndims(1), &
+               lzd%glr%mesh%ndims(2),ii3e-ii3s+1/),lbounds=(/1,1,1,ii3s/),id='orbital_id')
 
           !if (denspot%dpbox%nscatterarr(iproc,1)>0) then
           !    call f_zero(lzd%glr%d%n1i*lzd%glr%d%n2i*denspot%dpbox%nscatterarr(iproc,1), weight(1,1,ii3s))
@@ -543,13 +542,13 @@ module unitary_tests
           iorbmin=1000000000
           iorbmax=-1000000000
           do i3=ii3s,ii3e
-              ii3=modulo(i3-1,lzd%glr%d%n3i)+1
+              ii3=modulo(i3-1,lzd%glr%mesh%ndims(3))+1
               do iorb=1,orbs%norbu
                   ilr=orbs%inwhichlocreg(iorb)
                   !is3=1+lzd%Llr(ilr)%nsi3
                   !ie3=lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i
-                  is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%d%n3i)+1
-                  ie3=modulo(lzd%llr(ilr)%nboxi(2,3)-1,lzd%glr%d%n3i)+1
+                  is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
+                  ie3=modulo(lzd%llr(ilr)%nboxi(2,3)-1,lzd%glr%mesh%ndims(3))+1
                   !if (is3>i3 .or. i3>ie3) cycle
                   !if (.not.check_whether_bounds_overlap(is3,ie3,i3,i3)) cycle
                   if (.not.check_whether_bounds_overlap(is3,ie3,ii3,ii3)) cycle
@@ -557,18 +556,18 @@ module unitary_tests
                   !ie1=lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i
                   !is2=1+lzd%Llr(ilr)%nsi2
                   !ie2=lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i
-                  is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%d%n1i)+1
-                  ie1=is1+lzd%llr(ilr)%d%n1i-1
-                  is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%d%n2i)+1
-                  ie2=is2+lzd%llr(ilr)%d%n2i-1
+                  is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
+                  ie1=is1+lzd%llr(ilr)%mesh%ndims(1)-1
+                  is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
+                  ie2=is2+lzd%llr(ilr)%mesh%ndims(2)-1
                   !$omp parallel default(none) &
                   !$omp shared(is2, ie2, is1, ie1, weight, orbital_id, i3, iorb, iorbmin, iorbmax, lzd) &
                   !$omp private(i2, i1, ii2, ii1, jj)
                   !$omp do reduction(min:iorbmin) reduction(max:iorbmax)
                   do i2=is2,ie2
-                      ii2=modulo(i2-1,lzd%glr%d%n2i)+1
+                      ii2=modulo(i2-1,lzd%glr%mesh%ndims(2))+1
                       do i1=is1,ie1
-                          ii1=modulo(i1-1,lzd%glr%d%n1i)+1
+                          ii1=modulo(i1-1,lzd%glr%mesh%ndims(1))+1
                           jj=weight(ii1,ii2,i3)+1
                           !weight(i1,i2,i3) = weight(i1,i2,i3)+1
                           !orbital_id(weight(i1,i2,i3),i1,i2,i3) = iorb
@@ -625,22 +624,22 @@ module unitary_tests
           !$omp end parallel
 
           ! Now calculate the charge density and store the result in rho_check
-          rho_check=f_malloc(max(lzd%glr%d%n1i*lzd%glr%d%n2i*(ii3e-ii3s+1)*denskern%nspin,1),id='rho_check')
+          rho_check=f_malloc(max(lzd%glr%mesh%ndims(1)*lzd%glr%mesh%ndims(2)*(ii3e-ii3s+1)*denskern%nspin,1),id='rho_check')
           !!write(*,*) 'iproc, ii3s, ii3e', iproc, ii3s, ii3e
           do ispin=1,denskern%nspin
-              ishift=(ispin-1)*lzd%glr%d%n1i*lzd%glr%d%n2i*(ii3e-ii3s+1)
+              ishift=(ispin-1)*lzd%glr%mesh%ndims(1)*lzd%glr%mesh%ndims(2)*(ii3e-ii3s+1)
               !!$omp parallel default (none) &
               !!$omp private (i3, i2, i1, ii3, iixyz, ind, tt, i,j, ii, tti, ikernel, jj, ttj) &
               !!$omp shared (ii3s, ii3e, lzd, weight, orbital_id, denskern, denskern_, rho_check) &
               !!$omp shared (nxyz, factor, matrixindex_in_compressed_auxilliary, ispin, orbs, ishift)
               do i3=ii3s,ii3e
-                  ii3=modulo(i3-1,lzd%glr%d%n3i)+1
+                  ii3=modulo(i3-1,lzd%glr%mesh%ndims(3))+1
                   !!$omp do
-                  do i2=1,lzd%glr%d%n2i
-                      do i1=1,lzd%glr%d%n1i
+                  do i2=1,lzd%glr%mesh%ndims(2)
+                      do i1=1,lzd%glr%mesh%ndims(1)
                           !iixyz=(i3-1)*lzd%glr%d%n1i*lzd%glr%d%n2i+(i2-1)*lzd%glr%d%n1i+i1
-                          iixyz=(ii3-1)*lzd%glr%d%n1i*lzd%glr%d%n2i+(i2-1)*lzd%glr%d%n1i+i1
-                          ind=(i3-ii3s)*lzd%glr%d%n1i*lzd%glr%d%n2i+(i2-1)*lzd%glr%d%n1i+i1+ishift
+                          iixyz=(ii3-1)*lzd%glr%mesh%ndims(1)*lzd%glr%mesh%ndims(2)+(i2-1)*lzd%glr%mesh%ndims(1)+i1
+                          ind=(i3-ii3s)*lzd%glr%mesh%ndims(1)*lzd%glr%mesh%ndims(2)+(i2-1)*lzd%glr%mesh%ndims(1)+i1+ishift
                           tt=1.d-20
                           do i=1,weight(i1,i2,i3) !the number of orbitals touching this grid point
                               ii=orbital_id(i,i1,i2,i3)+(ispin-1)*orbs%norbu
@@ -677,7 +676,7 @@ module unitary_tests
           call f_free(matrixindex_in_compressed_auxilliary)
 
           ! Now calculate the charge density in the transposed way using the standard routine
-          rho=f_malloc(max(lzd%glr%d%n1i*lzd%glr%d%n2i*(ii3e-ii3s+1)*denskern%nspin,1),id='rho')
+          rho=f_malloc(max(lzd%glr%mesh%ndims(1)*lzd%glr%mesh%ndims(2)*(ii3e-ii3s+1)*denskern%nspin,1),id='rho')
           !denskern_%matrix_compr = denskern%matrix_compr
           call sumrho_for_TMBs(iproc, nproc, lzd%hgrids(1), lzd%hgrids(2), lzd%hgrids(3), collcom_sr, denskern, aux, denskern_, &
                denspot%dpbox%ndimrhopot, rho, rho_negative, .false.)
@@ -687,10 +686,10 @@ module unitary_tests
           maxdiff=0.d0
           ii=0
           do ispin=1,denskern%nspin
-              ii=(ispin-1)*lzd%glr%d%n1i*lzd%glr%d%n2i*(ii3e-ii3s+1)
+              ii=(ispin-1)*lzd%glr%mesh%ndims(1)*lzd%glr%mesh%ndims(2)*(ii3e-ii3s+1)
               !!$omp parallel default(none) shared(ii,lzd,ii3e,ii3s,rho,rho_check,sumdiff,maxdiff) private(i,tt)
               !!$omp do reduction(+:sumdiff) reduction(max:maxdiff)
-              do i=1,lzd%glr%d%n1i*lzd%glr%d%n2i*(ii3e-ii3s+1)
+              do i=1,lzd%glr%mesh%ndims(1)*lzd%glr%mesh%ndims(2)*(ii3e-ii3s+1)
                   !ii=ii+1
                   tt=abs(rho(ii+i)-rho_check(ii+i))
                   !!write(2000+iproc,'(a,2i9,4es18.8)') 'i,ii,rho(ii+i),rho_check(ii+1),diff,sumdiff',i,ii,rho(ii+i),rho_check(ii+i), tt, sumdiff
@@ -708,7 +707,7 @@ module unitary_tests
           end if
 
           ! Get mean value for the sum
-          sumdiff = sumdiff/(lzd%glr%d%n1i*lzd%glr%d%n2i*lzd%glr%d%n3i*denskern%nspin)
+          sumdiff = sumdiff/(lzd%glr%mesh%ndim*denskern%nspin)
           sumdiff=sqrt(sumdiff)
 
           ! Print the results

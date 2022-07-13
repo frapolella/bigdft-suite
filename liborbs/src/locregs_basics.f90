@@ -18,7 +18,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
   real(gp), dimension(3), intent(in) :: hgrids,kptv
   type(locreg_descriptors), intent(in) :: lr
   type(workarr_locham), intent(inout) :: w
-  real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i,nspinor), intent(in) :: psi
+  real(wp), dimension(lr%mesh%ndim,nspinor), intent(in) :: psi
   real(gp), intent(out) :: ekin
   real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,nspinor), intent(inout) :: hpsi
   real(wp), dimension(6), optional :: k_strten
@@ -366,7 +366,7 @@ subroutine psi_to_tpsi_dir(hgrids,lr,psi,w,hpsi_x, hpsi_y, hpsi_z)
   real(gp), dimension(3), intent(in) :: hgrids
   type(locreg_descriptors), intent(in) :: lr
   type(workarr_locham), intent(inout) :: w
-  real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i), intent(in) :: psi
+  real(wp), dimension(lr%mesh%ndim), intent(in) :: psi
   real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(out) :: hpsi_x, hpsi_y, hpsi_z
 
   integer :: iidim, idir

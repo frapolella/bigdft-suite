@@ -100,7 +100,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    i3rho_add=0
    if (in%SIC%approach=='NK') then
       nrhodim=2*nrhodim
-      i3rho_add=VTwfn%Lzd%Glr%d%n1i*VTwfn%Lzd%Glr%d%n2i*dpcom%nscatterarr(iproc,4)+1
+      i3rho_add=VTwfn%Lzd%Glr%mesh%ndims(1)*VTwfn%Lzd%Glr%mesh%ndims(2)*dpcom%nscatterarr(iproc,4)+1
    end if
 
    if(iproc==0) then
@@ -112,12 +112,12 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    !wavefunctions in real space, for exact exchange calculations
    !still the exact exchange with occorbs=.false. has to be verified
    if (exctX) then
-      psirocc = f_malloc_ptr(max(max(KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*KSwfn%Lzd%Glr%d%n3i*KSwfn%orbs%norbp,&
+      psirocc = f_malloc_ptr(max(max(KSwfn%Lzd%Glr%mesh%ndim*KSwfn%orbs%norbp,&
          &   dpcom%ngatherarr(0,1)*KSwfn%orbs%norb),1),id='psirocc')
 
       call prepare_psirocc(iproc,nproc,KSwfn%Lzd%Glr,KSwfn%orbs,dpcom%nscatterarr(iproc,2),dpcom%ngatherarr(0,1),KSwfn%psi,psirocc)
    else if (in%SIC%approach=='NK') then
-      psirocc = f_malloc_ptr(KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*KSwfn%Lzd%Glr%d%n3i*2*KSwfn%orbs%nspin,id='psirocc')
+      psirocc = f_malloc_ptr(KSwfn%Lzd%Glr%mesh%ndim*2*KSwfn%orbs%nspin,id='psirocc')
    else
       nullify(psirocc)
    end if
@@ -205,10 +205,10 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
       !!$     call NK_SIC_potential(Lzd%Glr,orbs,in%ixc,0.5_gp,0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,pkernel,&
       !!$          psi,pot,eSIC_DC,wxdsave=psirocc)
       !put the density in the *second* part of psirocc (off diagonal term presence should be verified still)
-      call vcopy(KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*KSwfn%Lzd%Glr%d%n3i*KSwfn%orbs%nspin,&
-           pot(KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*KSwfn%Lzd%Glr%d%n3i*KSwfn%orbs%nspin+1),1,&
-         &   psirocc(KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*KSwfn%Lzd%Glr%d%n3i*KSwfn%orbs%nspin+1),1)
-      call f_zero(KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*KSwfn%Lzd%Glr%d%n3i*KSwfn%orbs%nspin,psirocc(1))
+      call vcopy(int(KSwfn%Lzd%Glr%mesh%ndim)*KSwfn%orbs%nspin,&
+           pot(KSwfn%Lzd%Glr%mesh%ndim*KSwfn%orbs%nspin+1),1,&
+         &   psirocc(KSwfn%Lzd%Glr%mesh%ndim*KSwfn%orbs%nspin+1),1)
+      call f_zero(int(KSwfn%Lzd%Glr%mesh%ndim)*KSwfn%orbs%nspin,psirocc(1))
    end if
 
 
@@ -504,7 +504,7 @@ subroutine davidson(iproc,nproc,in,at,&
    i3rho_add=0
    if (trim(in%SIC%approach)=='NK') then
       nrhodim=2*nrhodim
-      i3rho_add=Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*dpcom%nscatterarr(iproc,4)+1
+      i3rho_add=Lzd%Glr%mesh%ndims(1)*Lzd%Glr%mesh%ndims(2)*dpcom%nscatterarr(iproc,4)+1
    end if
 
    !last index of e and hamovr are for mpi_alLzd%Glreduce.
@@ -520,12 +520,12 @@ subroutine davidson(iproc,nproc,in,at,&
    !before transposition, create the array of the occupied
    !wavefunctions in real space, for exact exchange calculations
    if (exctX) then
-      psirocc = f_malloc_ptr(max(max(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*orbs%norbp,&
+      psirocc = f_malloc_ptr(max(max(Lzd%Glr%mesh%ndim*orbs%norbp,&
          &   dpcom%ngatherarr(0,1)*orbs%norb),1),id='psirocc')
 
       call prepare_psirocc(iproc,nproc,Lzd%Glr,orbs,dpcom%nscatterarr(iproc,2),dpcom%ngatherarr(0,1),psi,psirocc)
    else if (in%SIC%approach=='NK') then
-      psirocc = f_malloc_ptr(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*2*orbs%nspin,id='psirocc')
+      psirocc = f_malloc_ptr(Lzd%Glr%mesh%ndim*2*orbs%nspin,id='psirocc')
    else
       nullify(psirocc)
    end if
@@ -626,10 +626,10 @@ subroutine davidson(iproc,nproc,in,at,&
    !Hamiltonian Application
    if (in%SIC%approach=='NK') then
       !put the density in the *second* part of psirocc
-      call vcopy(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*orbs%nspin,&
-           pot(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*orbs%nspin+1),1,&
-           psirocc(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*orbs%nspin+1),1)
-      call f_zero(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*orbs%nspin,psirocc(1))
+      call vcopy(int(Lzd%Glr%mesh%ndim)*orbs%nspin,&
+           pot(Lzd%Glr%mesh%ndim*orbs%nspin+1),1,&
+           psirocc(Lzd%Glr%mesh%ndim*orbs%nspin+1),1)
+      call f_zero(int(Lzd%Glr%mesh%ndim)*orbs%nspin,psirocc(1))
       !!$     call NK_SIC_potential(Lzd%Glr,orbs,in%SIC%ixc,in%SIC%fref,0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,pkernel,&
       !!$          psi,pot(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*orbs%nspin+1:),eSIC_DC,wxdsave=psirocc)
    end if

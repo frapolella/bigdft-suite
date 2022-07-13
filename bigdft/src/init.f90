@@ -1995,7 +1995,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
        !call vcopy(Lzde%Glr%d%n1i*Lzde%Glr%d%n2i*denspot%dpbox%nscatterarr(iproc,2),&
        !     denspot%V_ext,1,denspot%rhov(irho_add),1)
        call f_memcpy(n=size(denspot%V_ext),src=denspot%V_ext(1,1,1,1),dest=denspot%rhov(irho_add))
-       irho_add=irho_add+Lzde%Glr%d%n1i*Lzde%Glr%d%n2i*denspot%dpbox%nscatterarr(iproc,2)
+       irho_add=irho_add+Lzde%Glr%mesh%ndims(1)*Lzde%Glr%mesh%ndims(2)*denspot%dpbox%nscatterarr(iproc,2)
     end do
     call denspot_set_rhov_status(denspot, KS_POTENTIAL, 0, iproc, nproc)
 
@@ -2011,13 +2011,13 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
      !if the case of NK SIC, so that the potential can be created afterwards
      !copy the density contiguously since the GGA is calculated inside the NK routines
      if (input%SIC%approach=='NK') then
-        irhotot_add=Lzde%Glr%d%n1i*Lzde%Glr%d%n2i*denspot%dpbox%nscatterarr(iproc,4)+1
-        irho_add=Lzde%Glr%d%n1i*Lzde%Glr%d%n2i*denspot%dpbox%nscatterarr(iproc,1)*input%nspin+1
+        irhotot_add=Lzde%Glr%mesh%ndims(1)*Lzde%Glr%mesh%ndims(2)*denspot%dpbox%nscatterarr(iproc,4)+1
+        irho_add=Lzde%Glr%mesh%ndims(1)*Lzde%Glr%mesh%ndims(2)*denspot%dpbox%nscatterarr(iproc,1)*input%nspin+1
         do ispin=1,input%nspin
-           call vcopy(Lzde%Glr%d%n1i*Lzde%Glr%d%n2i*denspot%dpbox%nscatterarr(iproc,2),&
+           call vcopy(Lzde%Glr%mesh%ndims(1)*Lzde%Glr%mesh%ndims(2)*denspot%dpbox%nscatterarr(iproc,2),&
                 denspot%rhov(irhotot_add),1,denspot%rhov(irho_add),1)
-           irhotot_add=irhotot_add+Lzde%Glr%d%n1i*Lzde%Glr%d%n2i*denspot%dpbox%nscatterarr(iproc,1)
-           irho_add=irho_add+Lzde%Glr%d%n1i*Lzde%Glr%d%n2i*denspot%dpbox%nscatterarr(iproc,2)
+           irhotot_add=irhotot_add+Lzde%Glr%mesh%ndims(1)*Lzde%Glr%mesh%ndims(2)*denspot%dpbox%nscatterarr(iproc,1)
+           irho_add=irho_add+Lzde%Glr%mesh%ndims(1)*Lzde%Glr%mesh%ndims(2)*denspot%dpbox%nscatterarr(iproc,2)
         end do
      end if
      !Now update the potential
@@ -2650,7 +2650,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   end if
 
   ! PAW storage initialisation.
-  call paw_init(iproc, KSwfn%paw, atoms, rxyz, KSwfn%Lzd%Glr%d, denspot%dpbox, &
+  call paw_init(iproc, KSwfn%paw, atoms, rxyz, KSwfn%Lzd%Glr%d, KSwfn%Lzd%Glr%mesh, denspot%dpbox, &
        & KSwfn%orbs%nspinor, &
        & max(1,max(KSwfn%orbs%npsidim_orbs, KSwfn%orbs%npsidim_comp)), &
        & KSwfn%orbs%norb, KSwfn%orbs%nkpts)
@@ -3365,7 +3365,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
          !!if (iproc==0) call yaml_warning('Charge density contains negative points, need to increase FOE cutoff')
          !there's a problem here if we set init to false, as init_foe will then nullify foe_obj without deallocating/reallocating
          !!call increase_FOE_cutoff(iproc, nproc, tmb%lzd, atoms%astruct, in, KSwfn%orbs, tmb%orbs, tmb%foe_obj, .false.)
-         call clean_rho(iproc, nproc, KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d, denspot%rhov)
+         call clean_rho(iproc, nproc, KSwfn%Lzd%Glr%mesh%ndims(1)*KSwfn%Lzd%Glr%mesh%ndims(2)*denspot%dpbox%n3d, denspot%rhov)
      end if
 
      ! CDFT: calculate w(r) and w_ab, define some initial guess for V and initialize other cdft_data stuff
@@ -3743,11 +3743,11 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
  ! Daubechies to ISF
   npsir=1
   call initialize_work_arrays_sumrho(Lzd_old%Glr,.true.,w)
-  nbox = lzd_old%Glr%d%n1i*Lzd_old%Glr%d%n2i*Lzd_old%Glr%d%n3i
+  nbox = int(lzd_old%Glr%mesh%ndim)
 
   psir_old = f_malloc0((/ nbox, npsir, orbs%norbp /),id='psir_old')
-  psir = f_malloc0((/ lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i, npsir, orbs%norbp /),id='psir')
-  shift = f_malloc0((/ lzd%glr%d%n1i*lzd%glr%d%n2i*lzd%glr%d%n3i, 5 /),id='shift')
+  psir = f_malloc0((/ int(lzd%Glr%mesh%ndim), npsir, orbs%norbp /),id='psir')
+  shift = f_malloc0((/ int(lzd%glr%mesh%ndim), 5 /),id='shift')
 
   call f_zero(max(orbs%npsidim_comp,orbs%npsidim_orbs),psi(1))
   !call to_zero(lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*npsir*orbs%norbp,psir(1,1,1))
@@ -3810,15 +3810,15 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
 
      !$OMP PARALLEL DO DEFAULT(PRIVATE) SHARED(rxyz_old,rxyz,shift,gridx,gridy,gridz,xbox,ybox,zbox, &
      !$OMP& hhz,hhy,hhx,lzd,k) FIRSTPRIVATE(radius,cutoff)
-     do i3 = max(1, gridz-zbox), min(lzd%glr%d%n3i,gridz+zbox)
+     do i3 = max(1, gridz-zbox), min(lzd%glr%mesh%ndims(3),gridz+zbox)
         ii3 = i3-14
         zz = ii3*hhz
-        iz = (i3-1)*lzd%glr%d%n1i*lzd%glr%d%n2i
-        do i2 = max(1,gridy-ybox), min(lzd%glr%d%n2i,gridy+ybox)
+        iz = (i3-1)*lzd%glr%mesh%ndims(1)*lzd%glr%mesh%ndims(2)
+        do i2 = max(1,gridy-ybox), min(lzd%glr%mesh%ndims(2),gridy+ybox)
            ii2 = i2 - 14
            yz = ii2*hhy
-           iy = (i2-1)*lzd%glr%d%n1i
-           do i1 = max(1,gridx-xbox), min(lzd%glr%d%n1i,gridx+xbox)
+           iy = (i2-1)*lzd%glr%mesh%ndims(1)
+           do i1 = max(1,gridx-xbox), min(lzd%glr%mesh%ndims(1),gridx+xbox)
 
               ii1 = i1 - 14
               xz = ii1*hhx
@@ -3925,11 +3925,11 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
  do iorb = 1,orbs%norbp
   !$OMP PARALLEL DO DEFAULT(PRIVATE) SHARED(shift,hhx,hhy,hhz,hhx_old,hhy_old,hhz_old,lzd_old,lzd,atoms, &
   !$OMP& psir_old,psir,rxyz_old,rxyz,iorb)
-  do i3 = 1, lzd%glr%d%n3i
-      iz = (i3-1)*lzd%glr%d%n2i*lzd%glr%d%n1i
-    do i2 = 1, lzd%glr%d%n2i
-       iy = (i2-1)*lzd%glr%d%n1i
-      do i1 = 1, lzd%glr%d%n1i
+  do i3 = 1, lzd%glr%mesh%ndims(3)
+      iz = (i3-1)*lzd%glr%mesh%ndims(2)*lzd%glr%mesh%ndims(1)
+    do i2 = 1, lzd%glr%mesh%ndims(2)
+       iy = (i2-1)*lzd%glr%mesh%ndims(1)
+      do i1 = 1, lzd%glr%mesh%ndims(1)
 
          s1 = shift(i1+iy+iz,1)
          s2 = shift(i1+iy+iz,2)
@@ -3961,8 +3961,8 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
          dgrid2 = y - (p2-14)*hhy_old
          dgrid3 = z - (p3-14)*hhz_old
 
-         if(p1 < 2 .or. p1 > lzd_old%glr%d%n1i-1 .or. p2 < 2 .or. p2 > lzd_old%glr%d%n2i-1 .or. &
-            p3 < 2 .or. p3 > lzd_old%glr%d%n3i-1 ) then
+         if(p1 < 2 .or. p1 > lzd_old%glr%mesh%ndims(1)-1 .or. p2 < 2 .or. p2 > lzd_old%glr%mesh%ndims(2)-1 .or. &
+            p3 < 2 .or. p3 > lzd_old%glr%mesh%ndims(3)-1 ) then
             psir(i1+iy+iz,1,iorb) = 0.d0
             cycle
          end if
@@ -3971,8 +3971,8 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
            do l = -1,1
 
               l1 = (p1-1)
-              l2 = (p2+i-1)*lzd_old%glr%d%n1i
-              l3 = (p3+l-1)*lzd_old%glr%d%n2i*lzd_old%glr%d%n1i
+              l2 = (p2+i-1)*lzd_old%glr%mesh%ndims(1)
+              l3 = (p3+l-1)*lzd_old%glr%mesh%ndims(2)*lzd_old%glr%mesh%ndims(1)
 
               coeff(-1) = psir_old(l1+l2+l3,1,iorb)
 

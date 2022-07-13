@@ -1904,7 +1904,7 @@ module multipole
       npsir=1
       psi_it=orbital_basis_iterator(psi_ob)
       do while(ket_next_locreg(psi_it))
-         npsir=max(npsir,psi_it%lr%d%n1i*psi_it%lr%d%n2i*psi_it%lr%d%n3i)
+         npsir=max(npsir,int(psi_it%lr%mesh%ndim))
       end do
 
       phi2r = f_malloc(npsir,id='phi2r')
@@ -2054,7 +2054,7 @@ module multipole
       npsir=1
       psi_it=orbital_basis_iterator(psi_ob)
       do while(ket_next_locreg(psi_it))
-         npsir=max(npsir,psi_it%lr%d%n1i*psi_it%lr%d%n2i*psi_it%lr%d%n3i)
+         npsir=max(npsir,int(psi_it%lr%mesh%ndim))
       end do
 
       call f_zero(Qlm)
@@ -2208,9 +2208,9 @@ module multipole
                err_name='BIGDFT_RUNTIME_ERROR')
       end if
 
-      acell(1)=0.5_gp*hgrids(1)*Lzd%glr%d%n1i
-      acell(2)=0.5_gp*hgrids(2)*Lzd%glr%d%n2i
-      acell(3)=0.5_gp*hgrids(3)*Lzd%glr%d%n3i
+      acell(1)=0.5_gp*hgrids(1)*Lzd%glr%mesh%ndims(1)
+      acell(2)=0.5_gp*hgrids(2)*Lzd%glr%mesh%ndims(2)
+      acell(3)=0.5_gp*hgrids(3)*Lzd%glr%mesh%ndims(3)
 
       ! Transform back to wavelets
       sphi2 = f_malloc0(nphi,id='sphi2')
@@ -2930,7 +2930,7 @@ module multipole
                        src=denspot%rhov(ioffset+1), dest=rho_exact(is1,is2,is3))
                   if (smats%nspin>1) then
                       call axpy((ie1-is1+1)*(ie2-is2+1)*(ie3-is3+1), 1.d0, &
-                          denspot%rhov(lzd%glr%d%n1i*lzd%glr%d%n2i*denspot%dpbox%n3d+ioffset+1), 1, &
+                          denspot%rhov(lzd%glr%mesh%ndims(1)*lzd%glr%mesh%ndims(2)*denspot%dpbox%n3d+ioffset+1), 1, &
                           rho_exact(is1,is2,is3), 1)
                   end if
               end if
@@ -3748,22 +3748,22 @@ module multipole
        ! of the integration volume must be on a gridpoint to avoid truncation artifacts.
        locregcenter(1:3,ilr) = get_closest_gridpoint(lzd%llr(ilr)%locregcenter,hgrids)
 
-       gg1 = f_malloc(lzd%llr(ilr)%d%n1i,id='gg1')
-       gg2 = f_malloc(lzd%llr(ilr)%d%n2i,id='gg2')
-       gg3 = f_malloc(lzd%llr(ilr)%d%n3i,id='gg3')
-       do i1=1,lzd%llr(ilr)%d%n1i
+       gg1 = f_malloc(lzd%llr(ilr)%mesh%ndims(1),id='gg1')
+       gg2 = f_malloc(lzd%llr(ilr)%mesh%ndims(2),id='gg2')
+       gg3 = f_malloc(lzd%llr(ilr)%mesh%ndims(3),id='gg3')
+       do i1=1,lzd%llr(ilr)%mesh%ndims(1)
 !!$           ii1 = lzd%llr(ilr)%nsi1 + i1 - nl1 - 1
            ii1 = ioffset_isf(1) + i1
            x = ii1*0.5d0*lzd%hgrids(1) - locregcenter(1,ilr)
            gg1(i1) = safe_exp(-0.5d0*x**2/sigma**2)
        end do
-       do i2=1,lzd%llr(ilr)%d%n2i
+       do i2=1,lzd%llr(ilr)%mesh%ndims(2)
 !!$           ii2 = lzd%llr(ilr)%nsi2 + i2 - nl2 - 1
            ii2 = ioffset_isf(2) + i2
            y = ii2*0.5d0*lzd%hgrids(2) - locregcenter(2,ilr)
            gg2(i2) = safe_exp(-0.5d0*y**2/sigma**2)
        end do
-       do i3=1,lzd%llr(ilr)%d%n3i
+       do i3=1,lzd%llr(ilr)%mesh%ndims(3)
 !!$           ii3 = lzd%llr(ilr)%nsi3 + i3 - nl3 - 1
            ii3 = ioffset_isf(3) + i3
            z = ii3*0.5d0*lzd%hgrids(3) - locregcenter(3,ilr)
@@ -3775,19 +3775,19 @@ module multipole
        !$omp shared(gg1, gg2, gg3, r) &
        !$omp private(i1, i2, i3, ii1, ii2, ii3, x, y, z, ind, l, m, factor)
        !$omp do schedule(static)
-       do i3=1,lzd%llr(ilr)%d%n3i
+       do i3=1,lzd%llr(ilr)%mesh%ndims(3)
 !!$           ii3 = lzd%llr(ilr)%nsi3 + i3 - nl3 - 1
            ii3 = ioffset_isf(3) + i3
            z = ii3*0.5d0*lzd%hgrids(3) - locregcenter(3,ilr)
-           do i2=1,lzd%llr(ilr)%d%n2i
+           do i2=1,lzd%llr(ilr)%mesh%ndims(2)
 !!$               ii2 = lzd%llr(ilr)%nsi2 + i2 - nl2 - 1
                ii2 = ioffset_isf(2) + i2
                y = ii2*0.5d0*lzd%hgrids(2) - locregcenter(2,ilr)
-               do i1=1,lzd%llr(ilr)%d%n1i
+               do i1=1,lzd%llr(ilr)%mesh%ndims(1)
 !!$                   ii1 = lzd%llr(ilr)%nsi1 + i1 - nl1 - 1
                    ii1 = ioffset_isf(1) + i1
                    x = ii1*0.5d0*lzd%hgrids(1) - locregcenter(1,ilr)
-                   ind = (i3-1)*lzd%llr(ilr)%d%n2i*lzd%llr(ilr)%d%n1i + (i2-1)*lzd%llr(ilr)%d%n1i + i1
+                   ind = (i3-1)*lzd%llr(ilr)%mesh%ndims(2)*lzd%llr(ilr)%mesh%ndims(1) + (i2-1)*lzd%llr(ilr)%mesh%ndims(1) + i1
                    do l=0,lmax
                        do m=-l,l
                            factor = get_test_factor(l,m)*factor_normalization*sqrt(4.d0*pi*real(2*l+1,kind=8))/sigma**3
@@ -3808,7 +3808,7 @@ module multipole
        call f_free(gg1)
        call f_free(gg2)
        call f_free(gg3)
-       ist = ist + lzd%llr(ilr)%d%n1i*lzd%llr(ilr)%d%n2i*lzd%llr(ilr)%d%n3i
+       ist = ist + int(lzd%llr(ilr)%mesh%ndim)
     end do
 
    if (nproc>1) then
@@ -3826,13 +3826,13 @@ module multipole
       call isf_to_daub(lzd%llr(ilr), w, phi2r(istr), phi2(ist))
       call deallocate_work_arrays_sumrho(w)
       ist = ist + lzd%llr(ilr)%wfd%nvctr_c + 7*lzd%llr(ilr)%wfd%nvctr_f
-      istr = istr + lzd%llr(ilr)%d%n1i*lzd%llr(ilr)%d%n2i*lzd%llr(ilr)%d%n3i
+      istr = istr + int(lzd%llr(ilr)%mesh%ndim)
    end do
 
    !alternative solution, less memory, less operations, less communications
-   acell(1)=0.5_gp*hgrids(1)*Lzd%glr%d%n1i
-   acell(2)=0.5_gp*hgrids(2)*Lzd%glr%d%n2i
-   acell(3)=0.5_gp*hgrids(3)*Lzd%glr%d%n3i
+   acell(1)=0.5_gp*hgrids(1)*Lzd%glr%mesh%ndims(1)
+   acell(2)=0.5_gp*hgrids(2)*Lzd%glr%mesh%ndims(2)
+   acell(3)=0.5_gp*hgrids(3)*Lzd%glr%mesh%ndims(3)
    Qlm=f_malloc([-lmax .to. lmax ,0 .to. lmax,1 .to. orbs%norbp ],id='Qlm')
    call orbital_basis_associate(psi_ob,orbs=orbs,phis_wvl=phi2,Lzd=Lzd,id='unitary_test_multipoles')
    call Qlm_phi(lmax,Lzd%glr%mesh,hgrids,acell,psi_ob,Qlm,.false.,centers=locregcenter)
@@ -4104,7 +4104,7 @@ module multipole
       call calculate_weight_center(tmb%lzd%llr(ilr), tmb%lzd%glr, tmb%lzd%hgrids, &
            phir(istr), center_locreg(1:3,ilr), center_orb(1:3,iiorb))
       ist = ist + tmb%lzd%Llr(ilr)%wfd%nvctr_c + 7*tmb%lzd%Llr(ilr)%wfd%nvctr_f
-      istr = istr + tmb%lzd%Llr(ilr)%d%n1i*tmb%lzd%Llr(ilr)%d%n2i*tmb%lzd%Llr(ilr)%d%n3i
+      istr = istr + int(tmb%lzd%Llr(ilr)%mesh%ndim)
 
 !!$      mesh=cell_new(tmb%lzd%Llr(ilr)%geocode,&
 !!$           [tmb%lzd%llr(ilr)%d%n1i,tmb%lzd%llr(ilr)%d%n2i,tmb%lzd%llr(ilr)%d%n3i],0.5_gp*tmb%lzd%hgrids)
@@ -4138,9 +4138,9 @@ module multipole
   factor = hxh*hyh*hzh
 
   !alternative solution, less memory, less operations, less communications
-  acell(1)=0.5_gp*tmb%lzd%hgrids(1)*tmb%Lzd%glr%d%n1i
-  acell(2)=0.5_gp*tmb%lzd%hgrids(2)*tmb%Lzd%glr%d%n2i
-  acell(3)=0.5_gp*tmb%lzd%hgrids(3)*tmb%Lzd%glr%d%n3i
+  acell(1)=0.5_gp*tmb%lzd%hgrids(1)*tmb%Lzd%glr%mesh%ndims(1)
+  acell(2)=0.5_gp*tmb%lzd%hgrids(2)*tmb%Lzd%glr%mesh%ndims(2)
+  acell(3)=0.5_gp*tmb%lzd%hgrids(3)*tmb%Lzd%glr%mesh%ndims(3)
   Qlm=f_malloc([-lmax .to. lmax ,0 .to. lmax,1 .to. tmb%orbs%norbp ],id='Qlm')
   call orbital_basis_associate(psi_ob,orbs=tmb%orbs,&
        phis_wvl=phi_ortho,Lzd=tmb%Lzd,id='support_function_gross_multipoles')
@@ -6084,7 +6084,7 @@ END SUBROUTINE calculate_dipole_moment
       ! Calling arguments
       type(locreg_descriptors),intent(in) :: llr, glr
       real(kind=8),dimension(3),intent(in) :: hgrids
-      real(kind=8),dimension(llr%d%n1i*llr%d%n2i*llr%d%n3i),intent(in) :: phir
+      real(kind=8),dimension(llr%mesh%ndim),intent(in) :: phir
       real(kind=8),dimension(3),intent(out) :: center_locreg
       real(kind=8),dimension(3),intent(out) :: center_orb
 

@@ -43,9 +43,9 @@ subroutine spatially_resolved_dos(ob,output_dir)
      !real space basis function, per orbital components
      psir = f_malloc(1.to.psi_it%ket_dims,id='psir')
      !hpsir = f_malloc(1.to.psi_it%ket_dims,id='hpsir')
-     epsx=f_malloc([psi_it%lr%d%n1i,ob%orbs%norbp],id='epsx')
-     epsy=f_malloc([psi_it%lr%d%n2i,ob%orbs%norbp],id='epsy')
-     epsz=f_malloc([psi_it%lr%d%n3i,ob%orbs%norbp],id='epsz')
+     epsx=f_malloc([psi_it%lr%mesh%ndims(1),ob%orbs%norbp],id='epsx')
+     epsy=f_malloc([psi_it%lr%mesh%ndims(2),ob%orbs%norbp],id='epsy')
+     epsz=f_malloc([psi_it%lr%mesh%ndims(3),ob%orbs%norbp],id='epsz')
      do while(ket_next(psi_it,ilr=psi_it%ilr))
         do ispinor=1,ob%orbs%nspinor
            psi_ptr=>ob_subket_ptr(psi_it,ispinor)

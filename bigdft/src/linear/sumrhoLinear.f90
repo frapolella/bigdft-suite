@@ -33,7 +33,7 @@ subroutine local_partial_densityLinear(nproc,rsflag,nscatterarr,&
   integer,dimension(orbs%norb),intent(in) :: mapping
   integer, dimension(0:nproc-1,4), intent(in) :: nscatterarr !n3d,n3p,i3s+i3xcsh-1,i3xcsh
   real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi
-  real(dp),dimension(max(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*nrhotot,1),max(nspin,orbs%nspinor)),intent(out) :: rho
+  real(dp),dimension(max(Lzd%Glr%mesh%ndims(1)*Lzd%Glr%mesh%ndims(2)*nrhotot,1),max(nspin,orbs%nspinor)),intent(out) :: rho
   !local variables
   character(len=*), parameter :: subname='local_partial_densityLinear'
   integer(f_long) :: indLarge,indLargezy
@@ -68,7 +68,7 @@ subroutine local_partial_densityLinear(nproc,rsflag,nscatterarr,&
 
   !initialize the rho array at 10^-20 instead of zero, due to the invcb ABINIT routine
   !otherwise use libXC routine
-  call xc_init_rho(xc, max(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*nrhotot,1)*max(nspin,orbs%nspinor),rho,nproc)
+  call xc_init_rho(xc, max(Lzd%Glr%mesh%ndims(1)*Lzd%Glr%mesh%ndims(2)*nrhotot,1)*max(nspin,orbs%nspinor),rho,nproc)
 
   ind=1
   orbitalsLoop: do ii=1,orbs%norbp
@@ -76,13 +76,13 @@ subroutine local_partial_densityLinear(nproc,rsflag,nscatterarr,&
      iorb = ii + orbs%isorb
      ilr = orbs%inwhichLocreg(iorb)
 
-     Lnscatterarr(:,1) = Lzd%Llr(ilr)%d%n3i 
-     Lnscatterarr(:,2) = Lzd%Llr(ilr)%d%n3i 
+     Lnscatterarr(:,1) = Lzd%Llr(ilr)%mesh%ndims(3) 
+     Lnscatterarr(:,2) = Lzd%Llr(ilr)%mesh%ndims(3) 
 
 
      call initialize_work_arrays_sumrho(Lzd%Llr(ilr),.true.,w)
-     rho_p = f_malloc0(Lzd%Llr(ilr)%d%n1i*Lzd%Llr(ilr)%d%n2i*Lzd%Llr(ilr)%d%n3i*nspinn,id='rho_p')
-     psir = f_malloc((/ Lzd%Llr(ilr)%d%n1i*Lzd%Llr(ilr)%d%n2i*Lzd%Llr(ilr)%d%n3i, npsir /),id='psir')
+     rho_p = f_malloc0(Lzd%Llr(ilr)%mesh%ndim*nspinn,id='rho_p')
+     psir = f_malloc((/ int(Lzd%Llr(ilr)%mesh%ndim), npsir /),id='psir')
   
      if (domain_geocode(Lzd%Llr(ilr)%mesh%dom) == 'F') then
         call f_zero(psir)
@@ -114,14 +114,14 @@ subroutine local_partial_densityLinear(nproc,rsflag,nscatterarr,&
            if (domain_geocode(Lzd%Llr(ilr)%mesh%dom) == 'F') then
 
               !write(*,*) 'WARNING: MODIFIED CALLING SEQUENCE OF partial_density_free!!!!'
-              call partial_density_free((rsflag .and. .not. Lzd%linear),nproc,Lzd%Llr(ilr)%d%n1i,&
-                   Lzd%Llr(ilr)%d%n2i,Lzd%Llr(ilr)%d%n3i,npsir,nspinn,Lzd%Llr(ilr)%d%n3i,&!nrhotot,&
+              call partial_density_free((rsflag .and. .not. Lzd%linear),nproc,Lzd%Llr(ilr)%mesh%ndims(1),&
+                   Lzd%Llr(ilr)%mesh%ndims(2),Lzd%Llr(ilr)%mesh%ndims(3),npsir,nspinn,Lzd%Llr(ilr)%mesh%ndims(3),&!nrhotot,&
                    hfac,Lnscatterarr,spinval,psir,rho_p,Lzd%Llr(ilr)%bounds%ibyyzz_r)
 
            else
 
-              call partial_density(rsflag,nproc,Lzd%Llr(ilr)%d%n1i,Lzd%Llr(ilr)%d%n2i,Lzd%Llr(ilr)%d%n3i,&
-                   npsir,nspinn,Lzd%Llr(ilr)%d%n3i,&!nrhotot,&
+              call partial_density(rsflag,nproc,Lzd%Llr(ilr)%mesh%ndims(1),Lzd%Llr(ilr)%mesh%ndims(2),Lzd%Llr(ilr)%mesh%ndims(3),&
+                   npsir,nspinn,Lzd%Llr(ilr)%mesh%ndims(3),&!nrhotot,&
                    hfac,nscatterarr,spinval,psir,rho_p)
 
            end if
