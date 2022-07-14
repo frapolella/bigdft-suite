@@ -7,7 +7,9 @@ class HokusaiScript(CallableAttrDict):
     """
     def __init__(self):
         self.number_of_nodes = 1
+        self.mpi = 1
         self.omp = 40
+        self.time = "0:10:00"
         self.project = "Q22460"
         self.submitter = "pjsub"
         self.prefix = "/home/wddawson/binaries/bdft/install"
