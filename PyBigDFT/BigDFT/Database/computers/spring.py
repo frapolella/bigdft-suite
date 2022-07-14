@@ -18,9 +18,6 @@ class SpringScript(CallableAttrDict):
     def __str__(self):        
         top = "#!/bin/sh\n"
         top += "#PBS -S /bin/bash\n"
-        
-        self.prefix = "/home/dawson/binaries/bdft/install"
-        
         top += "#PBS -q " + self.queue + "\n"
         
         if self.queue in ["winter1", "winter2"]:
