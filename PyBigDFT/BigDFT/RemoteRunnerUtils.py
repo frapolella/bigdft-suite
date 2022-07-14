@@ -557,7 +557,7 @@ class RemoteJSONPickleFunction(RemoteFunction):
         self.name = name
         self.submitter = submitter
         self.appended_functions = []
-        self.required_files = []
+        self.required_files = required_files
         self.arguments = kwargs
         self.raw_function = function
         self.output_files = output_files
@@ -668,7 +668,7 @@ class RemoteDillFunction(RemoteFunction):
         self.name = name
         self.submitter = submitter
         self.appended_functions = []
-        self.required_files = []
+        self.required_files = required_files
         self.arguments = kwargs
         self.raw_function = function
         self.output_files = output_files
