@@ -93,7 +93,7 @@ OpenCL:
     # Pull repo
     - echo "Pulling external repo into build"
     - git remote add ${LIB_DIRECTORY} "git@$gitlab.com:l_sim/${LIB_DIRECTORY}/${LIB_DIRECTORY}.git"
-    - git status  
+    - git checkout -b tmp_prepush  
     - git subrepo push ${LIB_DIRECTORY} -b upstream -r ${LIB_DIRECTORY}
 
 .check_library:
