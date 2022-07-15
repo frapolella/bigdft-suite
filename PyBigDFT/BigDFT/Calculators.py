@@ -417,11 +417,7 @@ class SystemCalculator(Runner):
         # __global_options)
         Runner.__init__(self, omp=str(omp), mpi_run=mpi_run,
                         dry_run=dry_run, skip=skip, verbose=verbose)
-        # Verify if $BIGDFT_ROOT is in the environment
-        assert 'BIGDFT_ROOT' in os.environ
-        executable = os.path.join(os.environ['BIGDFT_ROOT'], 'bigdft')
-        # the bigdft file should be present in the BIGDFT_ROOT directory
-        assert os.path.isfile(executable)
+        executable = os.path.join(os.environ.get('BIGDFT_ROOT', '.'), 'bigdft')
         # Build the command setting the number of omp threads
         self.command = (
             self._global_options['mpi_run'] + ' ' + executable).strip()
