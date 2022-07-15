@@ -501,6 +501,84 @@ def atomic_partial_charges(system=None, pdbfile=None, forcefield='mmff94'):
     return sys
 
 
+def split_system_by_rotamers(sys):
+    """
+    This module will split a system into fragments based on the Rotamers.
+
+    Args:
+        sys (BigDFT.Systems.System): the system to split
+
+    Returns:
+        (BigDFT.Systems.System): the split up system.
+    """
+    from openbabel.openbabel import OBRotorList
+    from networkx import Graph, connected_components
+    from copy import deepcopy
+    from BigDFT.Systems import System
+    from BigDFT.Fragments import Fragment
+
+    # Convert to openbabel type
+    bsys = convert_system_to_babel(sys)
+
+    # Generate the list of cuts
+    rlist = OBRotorList()
+    rlist.Setup(bsys)
+    it = rlist.BeginRotors()
+    cuts = []
+    while True:
+        try:
+            rotor = rlist.NextRotor(it)
+            atms = list(rotor.GetDihedralAtoms())
+            cuts.append((atms[1], atms[2]))
+        except AttributeError:
+            break
+
+    # Translate the cuts
+    matching = compute_babel_matching(sys, bsys)
+    reverse_matching = []
+    for fragid, frag in matching.items():
+        for i, at in enumerate(frag):
+            reverse_matching.append((fragid, i))
+    scuts = []
+    for c in cuts:
+        scuts.append((reverse_matching[c[0]-1], reverse_matching[c[1]-1]))
+
+    # Modify the connectivity matrix
+    cutsys = deepcopy(sys)
+    for c1, c2 in scuts:
+        cutsys.conmat[c1[0]][c1[1]].pop(c2)
+        cutsys.conmat[c2[0]][c2[1]].pop(c1)
+
+    # Convert to networkx
+    g = Graph()
+    k = 0
+    lookup = {}
+    for fragid, frag in cutsys.items():
+        for i, at in enumerate(frag):
+            g.add_node(k, fragid=fragid, idx=i)
+            lookup[(fragid, i)] = k
+            k += 1
+
+    for fragid, frag in cutsys.conmat.items():
+        for i, at in enumerate(frag):
+            for con in at:
+                idx1 = lookup[(fragid, i)]
+                idx2 = lookup[con]
+                g.add_edge(idx1, idx2)
+
+    # Split
+    new_sys = System()
+    for i, comp in enumerate(connected_components(g)):
+        key = "FRA:"+str(i)
+        new_sys[key] = Fragment()
+        for idx in comp:
+            fragid = g.nodes[idx]["fragid"]
+            fidx = g.nodes[idx]["idx"]
+            new_sys[key].append(cutsys[fragid][fidx])
+
+    return new_sys
+
+
 def _example():
     """Example of using OpenBabel interoperability"""
     from BigDFT.Systems import System
