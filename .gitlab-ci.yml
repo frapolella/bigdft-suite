@@ -92,7 +92,7 @@ OpenCL:
 .push_into_gitlab: &push_into_gitlab
     # Pull repo
     - echo "Pulling external repo into build"
-    - git remote add ${LIB_DIRECTORY} "git@$gitlab.com:l_sim/${LIB_DIRECTORY}/${LIB_DIRECTORY}.git"
+    - git remote add ${LIB_DIRECTORY} "git@gitlab.com:l_sim/${LIB_DIRECTORY}/${LIB_DIRECTORY}.git"
     - git checkout -b tmp_prepush
     - git status
     - git commit -am "Commit in upstream"
