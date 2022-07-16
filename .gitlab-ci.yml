@@ -96,6 +96,7 @@ OpenCL:
     - git checkout -b tmp_prepush
     - git status
     - git commit -am "Commit in upstream"
+    - git remote -v
     - git subrepo push ${LIB_DIRECTORY} -b upstream -r ${LIB_DIRECTORY}
 
 .check_library:
