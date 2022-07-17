@@ -97,6 +97,7 @@ OpenCL:
     - git status
     - git commit -am "Commit in upstream from bigdft-suite"
     - git remote -v
+    - git push ${LIB_DIRECTORY} --delete upstream
     - git subrepo push ${LIB_DIRECTORY} -b upstream -r ${LIB_DIRECTORY}
 
 .check_library:
