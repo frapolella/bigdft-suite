@@ -74,6 +74,14 @@ Interoperability With Other Codes
    /tutorials/Interoperability-Visualization.ipynb
    /tutorials/Interoperability-Simulation.ipynb
 
+Bristol School (Under Construction)
+-----------------------------------
+ .. toctree::
+   :maxdepth: 1
+
+   /school/QuickStart.ipynb
+   /school/System-Generation.ipynb
+
 Lessons and Workflows
 ---------------------
 
