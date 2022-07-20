@@ -97,7 +97,7 @@ OpenCL:
     - git status
     - git commit -am "Commit in upstream from bigdft-suite"
     - git remote -v
-    - git push ${LIB_DIRECTORY} --delete upstream
+    - git ls-remote --heads ${LIB_DIRECTORY} upstream | grep upstream >/dev/null; if [ "$?" == "1" ] ; then echo "Branch doesn't exist"; else git push ${LIB_DIRECTORY} --delete upstream; fi 
     - git subrepo push ${LIB_DIRECTORY} -b upstream -r ${LIB_DIRECTORY}
 
 .check_library:
