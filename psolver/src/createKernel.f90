@@ -288,9 +288,11 @@ function pkernel_init(iproc,nproc,dict,dom,ndims,hgrids,alpha_bc,beta_ac,gamma_a
 
      group_size=nproc
      !if the taskgroup size is not a divisor of nproc do not create taskgroups
-     if (nproc >1 .and. taskgroup_size > 0 .and. taskgroup_size < nproc .and.&
-          mod(nproc,taskgroup_size)==0) then
-        group_size=taskgroup_size
+     if (taskgroup_size > 0) then
+       if (nproc >1 .and. taskgroup_size < nproc .and.&
+            mod(nproc,taskgroup_size)==0) then
+          group_size=taskgroup_size
+       end if
      end if
      call mpi_environment_set(kernel%mpi_env,iproc,nproc,mpiworld(),group_size)
   end if

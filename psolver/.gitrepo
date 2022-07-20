@@ -6,7 +6,7 @@
 [subrepo]
 	remote = ../psolver
 	branch = devel
-	commit = 87e8fc50fe9372f5d384cdb15115b2d373852394
+	commit = 5e35ef6234a43c344c369cd0588c52056d815a1a
 	method = merge
 	cmdver = 0.4.0
 	parent = aa6baa93c30820a30cbc6002d911b6e9749c163d
