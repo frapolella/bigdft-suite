@@ -4,6 +4,7 @@
 #Add the condition testing to run tests and includes PyYaml
 conditions.add("testing")
 #List the module the this rcfile will build
+moduleset = 'bigdft'
 modules = ['spred',]
 #example of the potentialities of the python syntax in this file
 

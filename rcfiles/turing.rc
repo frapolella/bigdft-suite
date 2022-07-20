@@ -3,6 +3,7 @@ conditions.add("testing")
 #build_policy = "all"
 
 # List of modules to be built by default
+moduleset = 'bigdft'
 modules = ['bigdft',]
 
 # Specific configure arguments for each module

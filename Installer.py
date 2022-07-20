@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 # -*- coding: us-ascii -*-
 
 # --------------------------------------------------------------------------------
@@ -324,7 +324,7 @@ class BigDFTInstaller():
     def jhbuildaction(self, action, target, options=''):
         "Call jhbuild to do action on target."
         import os
-        command = action + target + options
+        command = " ".join((action, options, target))
         ret = os.system(self.jhb + command)
         if (ret != 0):
             raise RuntimeError('JHBuild failed to complete :' + command)

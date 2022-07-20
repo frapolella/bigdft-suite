@@ -30,9 +30,9 @@ import logging
 from jhbuild.errors import FatalError, CommandError
 from jhbuild.utils.cmds import get_output, check_version
 from jhbuild.versioncontrol import Repository, Branch, register_repo_type
-from jhbuild.utils import inpath, httpcache, _
+from jhbuild.utils import inpath, _
 from jhbuild.utils.sxml import sxml
-from jhbuild.utils import urlutils
+from jhbuild.utils import urlutils, udecode
 from jhbuild.utils.urlutils import urlparse_mod
 from jhbuild.utils.compat import iterkeys
 
@@ -124,24 +124,6 @@ class GitRepository(Repository):
         else:
             return GitBranch(self, module, subdir, checkoutdir, revision, tag)
 
-    def branch_from_xml(self, name, branchnode, repositories, default_repo):
-        try:
-            branch = Repository.branch_from_xml(self, name, branchnode, repositories, default_repo)
-        except TypeError:
-            raise FatalError(_('branch for %s is not correct, check the moduleset file.') % name)
-        # patches represented as children of the branch node
-        for childnode in branchnode.childNodes:
-            if childnode.nodeType != childnode.ELEMENT_NODE:
-                continue
-            if childnode.nodeName == 'patch':
-                patchfile = childnode.getAttribute('file')
-                if childnode.hasAttribute('strip'):
-                    patchstrip = int(childnode.getAttribute('strip'))
-                else:
-                    patchstrip = 0
-                branch.patches.append((patchfile, patchstrip))
-        return branch
-
     def to_sxml(self):
         return [sxml.repository(type='git', name=self.name, href=self.href)]
 
@@ -161,7 +143,6 @@ class GitBranch(Branch):
         self.branch = branch
         self.tag = tag
         self.unmirrored_module = unmirrored_module
-        self.patches = []
 
     def get_module_basename(self):
         # prevent basename() from returning empty strings on trailing '/'
@@ -255,9 +236,32 @@ class GitBranch(Branch):
                 extra_env=get_git_extra_env())
         return self.execute_git_predicate( ['git', 'show-ref', wanted_ref])
 
+    def get_default_branch_name(self):
+        try:
+            out = get_output(['git', 'ls-remote', '--symref', 'origin', 'HEAD'],
+                    cwd=self.get_checkoutdir(),
+                    extra_env=get_git_extra_env()).strip()
+        except CommandError:
+            logging.warning('get_default_branch_name() command error, so defaulting to \'main\'')
+            return 'main'
+
+        ind = out.find("ref: ")
+        if ind == -1:
+            logging.warning('Unexpected get_default_branch_name() output, so defaulting to \'main\'')
+            return 'main'
+
+        tmp = out[ind:].split("\t", maxsplit=1)
+        if len(tmp) == 2 and tmp[1][0:4] == "HEAD":
+            default_branch = tmp[0].split("/")[-1]
+        else:
+            logging.warning('Unexpected get_default_branch_name() output, so defaulting to \'main\'')
+            default_branch = 'main'
+
+        return default_branch
+
     def get_branch_switch_destination(self):
         current_branch = self.get_current_branch()
-        wanted_branch = self.branch or 'master'
+        wanted_branch = self.branch or self.get_default_branch_name()
 
         # Always switch away from a detached head.
         if not current_branch:
@@ -374,7 +378,7 @@ class GitBranch(Branch):
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
                                 cwd=self.get_checkoutdir(),
                                 env=get_git_extra_env())
-        stdout = proc.communicate()[0]
+        stdout = udecode(proc.communicate()[0])
         if not stdout.strip():
             raise CommandError(_('Command %s returned no output') % cmd_desc)
         for line in stdout.splitlines():
@@ -488,68 +492,6 @@ class GitBranch(Branch):
         self.rebase_current_branch(buildscript)
 
         self._update_submodules(buildscript)
-
-        if self.patches:
-            # now patch the working tree
-            patch_files = self._get_patch_files(buildscript)
-            for (patchfile, patch, patchstrip) in patch_files:
-                buildscript.set_action(_('Applying patch'), self, action_target=patch)
-                # patchfile can be a relative file
-                buildscript.execute('patch -p%d < "%s"'
-                                    % (patchstrip, os.path.abspath(patchfile)),
-                                    cwd=self.srcdir)
-
-    def _get_patch_files(self, buildscript):
-        patch_files = []
-
-        # now patch the working tree
-        for (patch, patchstrip) in self.patches:
-            patchfile = ''
-            if urlutils.urlparse(patch)[0]:
-                # patch name has scheme, get patch from network
-                try:
-                    patchfile = httpcache.load(patch, nonetwork=buildscript.config.nonetwork)
-                except urlutils.HTTPError as e:
-                    raise BuildStateError(_('could not download patch (error: %s)') % e.code)
-                except urlutils.URLError:
-                    raise BuildStateError(_('could not download patch'))
-            elif self.repository.moduleset_uri:
-                # get it relative to the moduleset uri, either in the same
-                # directory or a patches/ subdirectory
-                for patch_prefix in ('.', 'patches', '../patches'):
-                    uri = urlutils.urljoin(self.repository.moduleset_uri,
-                            os.path.join(patch_prefix, patch))
-                    try:
-                        print(uri)
-                        patchfile = httpcache.load(uri, nonetwork=buildscript.config.nonetwork)
-                    except Exception:
-                        continue
-                    if not os.path.isfile(patchfile):
-                        continue
-                    break
-                else:
-                    patchfile = ''
-
-            if not patchfile:
-                # nothing else, use jhbuild provided patches
-                possible_locations = []
-                if self.config.modulesets_dir:
-                    possible_locations.append(os.path.join(self.config.modulesets_dir, 'patches'))
-                    possible_locations.append(os.path.join(self.config.modulesets_dir, '../patches'))
-                if PKGDATADIR:
-                    possible_locations.append(os.path.join(PKGDATADIR, 'patches'))
-                if SRCDIR:
-                    possible_locations.append(os.path.join(SRCDIR, 'patches'))
-                for dirname in possible_locations:
-                    patchfile = os.path.join(dirname, patch)
-                    if os.path.exists(patchfile):
-                        break
-                else:
-                    raise CommandError(_('Failed to find patch: %s') % patch)
-
-            patch_files.append((patchfile, patch, patchstrip))
-
-        return patch_files
 
     def may_checkout(self, buildscript):
         if buildscript.config.nonetwork and not buildscript.config.dvcs_mirror_dir:
