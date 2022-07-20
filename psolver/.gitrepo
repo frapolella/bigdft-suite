@@ -4,9 +4,9 @@
 ; git-subrepo command. See https://github.com/git-commands/git-subrepo#readme
 ;
 [subrepo]
-	remote = ../psolver
+	remote = psolver
 	branch = devel
-	commit = 5e35ef6234a43c344c369cd0588c52056d815a1a
+	commit = ec24c5a324c907c7bbcafdd268cf7c2ecba6a782
 	method = merge
 	cmdver = 0.4.0
 	parent = aa6baa93c30820a30cbc6002d911b6e9749c163d
