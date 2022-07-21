@@ -28,7 +28,7 @@
 
  Reference Paper                       : The Journal of Chemical Physics 129, 014109 (2008)
  Version Number                        : 1.9.2
- Timestamp of this run                 : 2022-07-12 12:56:10.831
+ Timestamp of this run                 : 2022-07-20 22:57:02.195
  Root process Hostname                 : localhost
  Number of MPI tasks                   :  1
  OpenMP parallelization                :  Yes
@@ -740,8 +740,8 @@
  Calculate Non Local forces            :  Yes
   #-------------------------------------------------------------------- Timing for root process
  Timings for root process:
-   CPU time (s)                        :  5.49
-   Elapsed time (s)                    :  5.49
+   CPU time (s)                        :  5.35
+   Elapsed time (s)                    :  5.35
  BigDFT infocode                       :  0
  Average noise forces: {x:  1.29751851E-05, y:  1.29751851E-05, z: -1.98676647E-04, 
                     total:  1.99522231E-04}
@@ -761,7 +761,7 @@
      Peak Value (MB)                   :  91.409
      for the array                     : wz
      in the routine                    : input_wf
-     Memory Peak of process            : 111.168 MB
- Walltime since initialization         :  00:00:05.513388312
+     Memory Peak of process            : 110.984 MB
+ Walltime since initialization         :  00:00:05.376745157
  Max No. of dictionaries used          :  5001 #( 1156 still in use)
  Number of dictionary folders allocated:  1
