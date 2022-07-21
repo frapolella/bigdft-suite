@@ -1,0 +1,7 @@
+dft:
+  gnrm_cv: 1.0e-05
+  hgrids: 0.37
+  rmult: [7.0, 9.0]
+lin_general: {rpnrm_cv: default}
+mix: {rpnrm_cv: default}
+posinp: CO_posinp.xyz
