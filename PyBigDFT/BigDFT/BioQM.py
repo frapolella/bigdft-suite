@@ -1930,7 +1930,7 @@ class BioSystem(System):
                 the chain to be shifted. Useful for sequence alignment.
             mappable (func): function that returns a string from a system's
                 fragment name.
-            labels (dict): dictionary of explicit lables to be given to
+            labels (dict): dictionary of explicit labels to be given to
                 each fragment. Overrides all the other options for the
                 indicated fragments.
             view (dict): a System fragments' view. If present, fragment names
