@@ -164,7 +164,6 @@ boost*
 Release_2020_03_1.tar.gz
 dill*
 /bigdft-doc/coverage.yaml
-/bigdft-doc/tutorials/Testing/
 /bigdft-doc/tutorials/debug/
 /bigdft-doc/tutorials/logfiles/
 /bigdft-doc/tutorials/*.yaml
@@ -172,6 +171,7 @@ dill*
 !/bigdft-doc/tutorials/log-gr_scell.yaml
 /bigdft-doc/tutorials/*.xyz
 !/bigdft-doc/tutorials/CH3-_posinp.xyz
-/bigdft-doc/tutorials/runs/
 /bigdft-doc/tutorials/data*/
+/bigdft-doc/tutorials/conv-*/
+/bigdft-doc/tutorials/CO_alpha/
 /PyBigDFT/source/*.rst
