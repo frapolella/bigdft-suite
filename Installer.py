@@ -76,7 +76,8 @@ def get_files(fd, *expressions):
 
 
 CHECKMODULES = ['futile', 'atlab', 'chess',
-                'psolver', 'bigdft', 'PyBigDFT', 'spred']
+                'psolver', 'bigdft', 'PyBigDFT', 'spred',
+                'bigdft-client']
 MAKEMODULES = deepcopy(CHECKMODULES)
 MAKEMODULES.insert(CHECKMODULES.index('bigdft'), 'libABINIT')
 
@@ -120,6 +121,7 @@ TARGETS = {
     'chess': ['lib', 'libCheSS-1.a'],
     'futile': ['lib', 'libfutile-1.a'],
     'PyBigDFT': ['bin', 'bigdft'],  # not really a target
+    'bigdft-client': ['lib', 'libfutile-1.a'],  # not really a target
     'psolver': ['lib', 'libPSolver-1.a'],
     'atlab': ['lib', 'libatlab-1.a']
 }
