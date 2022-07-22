@@ -168,7 +168,8 @@ dill*
 /bigdft-doc/tutorials/debug/
 /bigdft-doc/tutorials/logfiles/
 /bigdft-doc/tutorials/*.yaml
-!/bigdft-doc/tutorials/log-*.yaml
+!/bigdft-doc/tutorials/log-graphene_kpt.yaml
+!/bigdft-doc/tutorials/log-gr_scell.yaml
 /bigdft-doc/tutorials/*.xyz
 !/bigdft-doc/tutorials/CH3-_posinp.xyz
 /bigdft-doc/tutorials/runs/
