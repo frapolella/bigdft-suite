@@ -501,7 +501,9 @@
       <if condition-set="bio">
         <dep package="client-bio-plugins"/>
       </if>
-      <dep package="spglib"/>
+      <if condition-set="spg">
+        <dep package="spglib"/>
+      </if>
     </dependencies>
   </metamodule>
 
