@@ -53,6 +53,6 @@ def python_configuration():
     return ""
 
 module_autogenargs.update({
-   'dill': python_configuration(),
+   'pyfutile': python_configuration(),
 })
 
