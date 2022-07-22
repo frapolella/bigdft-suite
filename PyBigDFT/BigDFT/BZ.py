@@ -265,19 +265,23 @@ class BrillouinZone():
             raise ValueError('Unrecognized units ('+units+')')
         return fac
 
-    def plot(self, path=None, npts=50, units='eV'):
+    def plot(self, path=None, npts=50, units='eV', ax=None):
         if path is None:
             # ppath=BZPath(self.lattice,self.special_paths[0]+['G',],self.special_points,npts)
             ppath = BZPath(
                 self.lattice, self.special_paths[0], self.special_points, npts)
         else:
             ppath = path
-        toto = self.interpolator(ppath.path)
         import matplotlib.pyplot as plt
+        if ax is None:
+            self.fig, self.ax1 = plt.subplots(figsize=(6.4, 4.8))
+        else:
+            self.fig = ax.get_figure()
+            self.ax1 = ax
+        toto = self.interpolator(ppath.path)
         # print toto.min(),toto.max()
         for b in toto.transpose():
-            plt.plot(ppath.xaxis, [ib * self.conversion_factor(units)
-                                   for ib in b])  # , 'b-')
+            self.plot1 = plt.plot(ppath.xaxis, [ib*self.conversion_factor(units) for ib in b], 'b-')
 
         plt.axhline(self.conversion_factor(units)*self.fermi_energy, color='k',
                     linestyle='--')
@@ -285,9 +289,9 @@ class BrillouinZone():
             plt.axvline(p, color='k', linestyle='-')
             plt.xticks(ppath.xlabel, ppath.symbols)
 
-        # if units == 'eV':
-        #    plt.ylabel('Energy [eV]', fontsize=18)
-        # else:
-        #    plt.ylabel('Energy [Ha]', fontsize=18)
+        if units == 'eV':
+           self.ax1.set_ylabel('Energy [eV]', fontsize=18)
+        else:
+           self.ax1.set_ylabel('Energy [Ha]', fontsize=18)
 
-        plt.show()
+        return self.ax1
