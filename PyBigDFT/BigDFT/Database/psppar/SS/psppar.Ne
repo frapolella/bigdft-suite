@@ -1,1 +1,0 @@
-../../../scripts/psppar/psppar.Ne

@@ -744,7 +744,11 @@ def set_psp_file(inp, filename=None, element=None):
     """
     from yaml import load, SafeLoader
     if element is None:
-        element = filename.split('.')[-1]
+        split = filename.split('.')
+        if split[-1] == "yaml":
+            element = split[-2]
+        else:
+            element = split[-1]
 
     # Read in line by line.
     psp_per_line = []
