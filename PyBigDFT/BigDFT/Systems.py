@@ -593,18 +593,12 @@ class System(MutableMapping):
         """
         electrons = {}
         for key in log.log:
-            # if "psppar" not in key:
-            #     continue
-            # try:
-            #     electrons[key.split(".")[1]] = log.log[key]['No. of Electrons']
-            # except TypeError:  # unused pseudopotentials still written
-            #     pass
             if "Properties of atoms in the system" not in key:
                 continue
             try:
                 for sys_i in log.log[key]:
                     electrons[sys_i['Symbol']] = sys_i['No. of Electrons']
-            except TypeError: # missing key in log
+            except TypeError:  # missing key in log
                 pass
 
         for frag in self.values():

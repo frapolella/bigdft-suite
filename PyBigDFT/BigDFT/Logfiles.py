@@ -703,7 +703,8 @@ class Logfile():
                 ferr.append(0.0 if not hasattr(ll, 'force_fluct') else (
                     self.force_fluct if hasattr(self, 'force_fluct') else 0.0))
         if len(forces) > 1:
-            self.ax1.errorbar(energies, forces, yerr=ferr,fmt='.-', label=self.label)
+            self.ax1.errorbar(energies, forces, yerr=ferr, fmt='.-',
+                              label=self.label)
             self.ax1.legend(loc='best')
             self.ax1.loglog()
             self.ax1.set_xlabel('Energy - min(Energy)')
