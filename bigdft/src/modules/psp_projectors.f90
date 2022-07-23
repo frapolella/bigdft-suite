@@ -114,7 +114,7 @@ contains
     type(locreg_descriptors) :: plr
     !local variables
     type(atomic_projector_iter) :: iter
-    integer, dimension(2,3) :: nbox, nboxf
+    integer, dimension(2,3) :: nbox, nboxf, pnbox, pnboxf
     double precision, parameter :: eps_mach=1.d-12
     type(cell) :: fmesh
     !character(len = 1) :: geocode
@@ -123,21 +123,10 @@ contains
     call nullify_locreg_descriptors(plr)
     call atomic_projector_iter_new(iter, atproj)
     call pregion_size(gmesh, atproj%rxyz, atproj%radius, &
-         & real(1, gp), nbox)
+         & real(1, gp), pnbox)
     call pregion_size(gmesh, atproj%rxyz, atproj%fine_radius, &
-         & real(1, gp), nboxf)
+         & real(1, gp), pnboxf)
     if (iter%nproj > 0) then
-       ! coarse grid quantities
-       call fill_logrid(gmesh, nbox(1,1), nbox(2,1), nbox(1,2), nbox(2,2), nbox(1,3), nbox(2,3), &
-            & 0, 1, 1, (/1/), atproj%rxyz, atproj%radius, real(1, gp), logridc)
-
-       ! fine grid quantities
-       call fill_logrid(gmesh, nboxf(1,1), nboxf(2,1), nboxf(1,2), nboxf(2,2), nboxf(1,3), nboxf(2,3), &
-            & 0, 1, 1, (/1/), atproj%rxyz, atproj%fine_radius, real(1, gp), logridf)
-
-       call init_from_sub_grids(plr%wfd, gmesh%ndims(1)-1, gmesh%ndims(2)-1, gmesh%ndims(3)-1, &
-            logridc, nbox, logridf, nboxf, full, .false.)
-
        !to be tested, particularly with respect to the
        !shift of the locreg for the origin of the
        !coordinate system
@@ -152,33 +141,23 @@ contains
           dom=gmesh%dom
           nbox(1, :) = 0
           nbox(2, :) = gmesh%ndims(:) - 1
+          nboxf = pnboxf
        else
           nboxf = box_nbox_from_cutoff(fmesh, atproj%rxyz, atproj%fine_radius + &
                & maxval(gmesh%hgrids) * eps_mach)
        end if
-       call init_lr(plr, dom, 0.5_gp * gmesh%hgrids, &
-            & nbox(2,1), nbox(2,2), nbox(2,3), &
-            & nboxf(1,1), nboxf(1,2), nboxf(1,3), nboxf(2,1), nboxf(2,2), nboxf(2,3), &
-            & .false., nbox(1,1), nbox(1,2), nbox(1,3), domain_geocode(gmesh%dom))
+       call init_lr(plr, dom, 0.5_gp * gmesh%hgrids, nbox, nboxf, .false., gmesh%dom, full)
 
-       !for the moments the bounds are not needed for projectors
-       if (full) then
-          call box_iter_validate(plr%bit)
+       ! coarse grid quantities
+       call fill_logrid(gmesh, pnbox(1,1), pnbox(2,1), pnbox(1,2), pnbox(2,2), pnbox(1,3), pnbox(2,3), &
+            & 0, 1, 1, (/1/), atproj%rxyz, atproj%radius, real(1, gp), logridc)
 
-          call transform_keyglob_to_keygloc(gmesh, plr, plr%wfd%nseg_c, &
-               plr%wfd%keyglob, plr%wfd%keygloc)
-          call f_memcpy(n = plr%wfd%nseg_c, src = plr%wfd%keyvglob(1), &
-               dest = plr%wfd%keyvloc(1))
+       ! fine grid quantities
+       call fill_logrid(gmesh, pnboxf(1,1), pnboxf(2,1), pnboxf(1,2), pnboxf(2,2), pnboxf(1,3), pnboxf(2,3), &
+            & 0, 1, 1, (/1/), atproj%rxyz, atproj%fine_radius, real(1, gp), logridf)
 
-          if (plr%wfd%nseg_f > 0) then
-             call transform_keyglob_to_keygloc(gmesh, plr, plr%wfd%nseg_f, &
-                  plr%wfd%keyglob(1, plr%wfd%nseg_c+1), &
-                  plr%wfd%keygloc(1, plr%wfd%nseg_c+1))
-             call f_memcpy(n = plr%wfd%nseg_f, &
-                  src = plr%wfd%keyvglob(plr%wfd%nseg_c+1), &
-                  dest = plr%wfd%keyvloc(plr%wfd%nseg_c+1))
-          end if
-       end if
+       call init_wfd_from_sub_grids(plr%wfd, gmesh%ndims(1)-1, gmesh%ndims(2)-1, gmesh%ndims(3)-1, &
+            logridc, pnbox, logridf, pnboxf, full, nbox)
     else
        ! Strangely enough the nullify_wfd() is not doing this.
        plr%wfd%nseg_c=0
@@ -189,7 +168,7 @@ contains
        !! the following is necessary to the creation of preconditioning projectors
        !! coarse grid quantities ( when used preconditioners are applied to all atoms
        !! even H if present )
-       call box_to_plr_limits(plr, nbox, nboxf)
+       call box_to_plr_limits(plr, pnbox, pnboxf)
     end if
   end function locreg_for_atomic_projector
 

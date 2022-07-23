@@ -26,7 +26,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   use compression
   use orbitalbasis
   use psp_projectors
-  use box, only: cell, cell_new, box_iter_validate
+  use box, only: cell, cell_new
   use at_domain
   use numerics, only: onehalf,pi
   use f_precisions, only: f_byte
@@ -67,6 +67,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   real(kind=8), dimension(:,:), allocatable :: wrkallred
   real(kind=8), dimension(:), allocatable, target :: psib,hpsib,psir
   real(kind=8), dimension(:,:), pointer :: txyz
+  integer, dimension(2, 3) :: nbox, nboxf
   
   integer nw1,nw2, nwarnings
 
@@ -91,11 +92,15 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   ! Create new structure with modified grid sizes
 !!$  call init_lr(lr,Glr%geocode,0.5*hgrid,nb1,nb2,nb3,&
   !call init_lr(lr,domain_geocode(Glr%mesh%dom),0.5*hgrid,nb1,nb2,nb3,&
-  call init_lr(lr,Glr%mesh%dom,0.5*hgrid,nb1,nb2,nb3, &
-       Glr%d%nfl1+nbuf, Glr%d%nfl2+nbuf, Glr%d%nfl3+nbuf, &
-       Glr%d%nfu1+nbuf, Glr%d%nfu2+nbuf, Glr%d%nfu3+nbuf,&
-       .true.)
-  call box_iter_validate(lr%bit)
+  nbox(1, :) = 0
+  nbox(2, :) = (/ nb1, nb2, nb3 /)
+  nboxf(1, 1) = Glr%d%nfl1+nbuf
+  nboxf(1, 2) = Glr%d%nfl2+nbuf
+  nboxf(1, 3) = Glr%d%nfl3+nbuf
+  nboxf(2, 1) = Glr%d%nfu1+nbuf
+  nboxf(2, 2) = Glr%d%nfu2+nbuf
+  nboxf(2, 3) = Glr%d%nfu3+nbuf
+  call init_lr(lr,Glr%mesh%dom,0.5*hgrid,nbox,nboxf,.true.)
  
   alatb1=real(nb1,kind=8)*hgrid(1) 
   alatb2=real(nb2,kind=8)*hgrid(1) 
@@ -155,7 +160,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   call fill_logrid(mesh,0,nb1,0,nb2,0,nb3,0,at%astruct%nat,at%astruct%ntypes,at%astruct%iatype,txyz, & 
        at%radii_cf(1,2),frmult,logrid_f)
 
-  call init_from_full_grids(lr%wfd, nb1, nb2, nb3, logrid_c, logrid_f)
+  call init_wfd_from_full_grids(lr%wfd, nb1, nb2, nb3, logrid_c, logrid_f)
   
   if (iproc == 0) then
      call yaml_mapping_open('Coarse resolution grid',flow=.true.)

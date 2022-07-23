@@ -81,14 +81,21 @@ module locregs
      module procedure allocate_locregs_ptr
   end interface assignment(=)
 
-  public :: nullify_locreg_descriptors,locreg_null
-  public :: deallocate_locreg_descriptors,deallocate_wfd
-  public :: allocate_wfd,copy_locreg_descriptors,copy_grid_dimensions
-  public :: check_overlap,check_overlap_cubic_periodic,check_overlap_from_descriptors_periodic,lr_box
-  public :: init_lr,reset_lr,extract_lr,store_lr,steal_lr,gather_locreg_storage
-  public :: lr_storage_init, lr_storage_free, lr_is_stored, lr_is_stolen
-  public :: communicate_locreg_descriptors_basics
+  ! Used outside liborbs:
+  public :: locreg_null,nullify_locreg_descriptors
+  public :: init_lr, init_llr_from_spheres, init_llr_from_centers
+  public :: copy_locreg_descriptors
+  public :: deallocate_locreg_descriptors
+  public :: check_overlap
   public :: get_isf_offset,ensure_locreg_bounds
+
+  public :: extract_lr,gather_locreg_storage
+  public :: lr_storage_free,lr_storage_init
+  public :: steal_lr
+  
+  ! Used only in liborbs:
+  public :: store_lr, lr_box
+  public :: lr_is_stored, lr_is_stolen
 
 contains
 
@@ -457,6 +464,316 @@ contains
     call f_release_routine()
 
   end subroutine communicate_locreg_descriptors_basics
+  
+  subroutine communicate_locreg_descriptors_keys(iproc, nproc, nlr, glr, llr, &
+       rootarr, llr_on_all_mpi, nlr_max, lr_par, comm)
+    use dynamic_memory
+    use wrapper_mpi
+    use liborbs_errors
+    implicit none
+
+    ! Calling arguments
+    integer,intent(in):: iproc, nproc, nlr, nlr_max, comm
+    type(locreg_descriptors),intent(in) :: glr
+    type(locreg_descriptors),dimension(nlr),intent(inout) :: llr
+    integer,dimension(nlr),intent(in) :: rootarr
+    integer,dimension(nlr_max, 0:nproc-1), intent(in) :: lr_par
+    integer, intent(in) :: llr_on_all_mpi
+
+    ! Local variables
+    integer :: ierr, ilr, jlr, root, max_sim_comms
+    !integer :: icomm, ilr_old, jtask, nalloc, nrecv
+    integer :: maxrecvdim, maxsenddim, ioffset, ist_dest, ist_source, ithread, nthread, mthread
+    integer :: ncount, iiorb, size_of_int, jproc, ii, ncover, isproc, nprocp
+    logical :: isoverlap
+    character(len=*), parameter:: subname='communicate_locreg_descriptors_keys'
+    !integer,dimension(:),allocatable :: requests
+    !integer,dimension(:,:),allocatable :: worksend_int, workrecv_int
+    integer,dimension(:),allocatable :: worksend, workrecv, ncomm, nrecvcounts, types, derived_types!, tmparr_int, istarr
+    integer, dimension(:), pointer :: buffer
+    integer,dimension(:),allocatable :: cover_id, ncount_par, iscount_par
+    integer,dimension(:,:),allocatable :: blocklengths
+    integer(kind=mpi_address_kind),dimension(:,:),allocatable :: displacements
+    logical,dimension(:),allocatable :: covered
+    logical,dimension(:,:),allocatable :: mask
+    type(fmpi_win) :: window
+    !$ integer :: omp_get_thread_num, omp_get_max_threads
+
+    call f_routine(id=subname)
+
+    ithread = 0
+    nthread = 1
+    !$ nthread = omp_get_max_threads()
+
+    ! should be 1D later...
+    covered = f_malloc(nlr,id='covered')
+    ! In principle bad practice to allocate with nthread, but as norb_max is usually small, it should be ok.
+    mask = f_malloc((/1.to.nlr_max,0.to.nthread/),id='mask')
+    ncount_par = f_malloc0(0.to.nproc-1,id='ncount_par')
+    iscount_par = f_malloc0(0.to.nproc-1,id='iscount_par')
+
+    ! Determine which locregs process iproc should get.
+    ncover = 0
+    !$omp parallel default(none) &
+    !$omp shared(ncover, nlr, rootarr, covered, lr_par, glr, llr, iproc, llr_on_all_mpi, nlr_max) &
+    !$omp private(ilr, jlr, isoverlap)
+    !$omp do reduction(+: ncover)
+    do ilr=1,nlr
+       covered(ilr) = .false.
+       if (iproc == rootarr(ilr) .or. ilr==llr_on_all_mpi) cycle
+       do jlr = 1, nlr_max
+          if (lr_par(jlr, iproc) < 1) exit
+          call check_overlap_cubic_periodic(glr,llr(ilr),llr(lr_par(jlr, iproc)),isoverlap)
+          if (isoverlap) then
+             covered(ilr)=.true.
+             exit
+          end if
+       end do
+       if (covered(ilr)) then
+          ncover = ncover + 1
+       end if
+    end do
+    !$omp end do
+    !$omp end parallel
+
+    cover_id = f_malloc(ncover,id='cover_id')
+    ii = 0
+    do ilr=1,nlr
+       if (covered(ilr)) then
+          ii = ii + 1
+          cover_id(ii) = ilr
+       end if
+    end do
+    if (ii/=ncover) call f_err_throw('ii/=ncover')
+
+    call f_free(covered)
+
+
+    ! Each process makes its data available in a contiguous workarray.
+    maxsenddim=0
+    do ilr=1,nlr_max
+       if (lr_par(ilr, iproc) > 0) then
+          maxsenddim = maxsenddim + 6*(llr(lr_par(ilr, iproc))%wfd%nseg_c+llr(lr_par(ilr, iproc))%wfd%nseg_f)
+       end if
+    end do
+    worksend = f_malloc(max(maxsenddim,1),id='worksend_int')
+
+    ! Copy the keys to a contiguous array, ordered by the locreg ID (which
+    ! is not necessarily identical to the orbital ID order).
+    mask(:, 0) = lr_par(:, iproc) > 0
+    ioffset=0
+    !do iilr=1,nlr
+    do while (any(mask(:,0)))
+       !iiorb=orbs%isorb+iorb
+       !ilr=orbs%inwhichlocreg(iiorb)
+       iiorb = minloc(lr_par(:, iproc), 1, mask(:, 0))
+       ilr = lr_par(iiorb, iproc)
+       mask(iiorb,0) = .false.
+       !if (ilr==iilr) then
+       !write(*,*) 'COPY: iproc, ilr', iproc, ilr
+       ncount=llr(ilr)%wfd%nseg_c+llr(ilr)%wfd%nseg_f
+       call f_memcpy(n=ncount,src=llr(ilr)%wfd%keyvloc(1),dest=worksend(ioffset+1))
+       call f_memcpy(n=ncount,src=llr(ilr)%wfd%keyvglob(1),dest=worksend(ioffset+ncount+1))
+       call f_memcpy(n=2*ncount,src= llr(ilr)%wfd%keyglob(1,1),dest=worksend(ioffset+2*ncount+1))
+       call f_memcpy(n=2*ncount,src=llr(ilr)%wfd%keygloc(1,1),dest=worksend(ioffset+4*ncount+1))
+       ioffset=ioffset+6*ncount
+       !end if
+    end do
+    !end do
+
+    ! Initialize the MPI window
+    !!call mpi_type_size(mpi_integer, size_of_int, ierr)
+    !!call mpi_info_create(info, ierr)
+    !!call mpi_info_set(info, "no_locks", "true", ierr)
+    !!call mpi_win_create(worksend(1), int(maxsenddim*size_of_int,kind=mpi_address_kind), size_of_int, &
+    !!     info, bigdft_mpi%mpi_comm, window, ierr)
+    !!call mpi_info_free(info, ierr)
+    !!call mpi_win_fence(mpi_mode_noprecede, window, ierr)
+    call mpi_type_size(mpi_integer, size_of_int, ierr)
+    !window =  mpiwindow(maxsenddim, worksend(1),  bigdft_mpi%mpi_comm)
+    call fmpi_win_create(window,worksend(1),maxsenddim,comm)
+    call fmpi_win_fence(window,FMPI_WIN_OPEN)
+
+    ! Allocate the receive buffer
+    maxrecvdim=0
+    !do ilr=1,nlr
+    do ii=1,ncover
+       ilr = cover_id(ii)
+       root=rootarr(ilr)
+       !if (covered(ilr,iproc)) then
+       ncount=6*(llr(ilr)%wfd%nseg_c+llr(ilr)%wfd%nseg_f)
+       maxrecvdim=maxrecvdim+ncount
+       !end if
+    end do
+    workrecv = f_malloc(maxrecvdim,id='workrecv')
+
+    ! Do the communication. Communicate only once for each pair of MPI tasks using a derived datatype.
+    ncomm = f_malloc0(0.to.nproc-1,id='ncomm')
+    nrecvcounts = f_malloc0(0.to.nproc-1,id='nrecvcounts')
+    blocklengths = f_malloc0((/1.to.nlr_max,0.to.nproc-1/),id='blocklengths')
+    displacements = f_malloc0((/1.to.nlr_max,0.to.nproc-1/),id='displacements')
+
+    nthread = 1
+    ithread = 0
+    !$ nthread = omp_get_max_threads()
+    nprocp = nproc/nthread
+    mthread = nproc-nthread*nprocp
+    !$omp parallel default(none) &
+    !$omp shared(mthread, ncover, cover_id, rootarr, ncomm, llr, blocklengths, nlr, mask) &
+    !$omp shared(displacements, nrecvcounts, ncount_par, size_of_int, lr_par) &
+    !$omp private(isproc, ilr, root, ii, ncount, ist_source, iiorb, jlr) &
+    !$omp firstprivate(ithread, nprocp)
+    !$ ithread = omp_get_thread_num()
+    isproc = ithread*nprocp + min(mthread,ithread)
+    if (ithread<mthread) nprocp = nprocp + 1
+    do ii=1,ncover
+       ilr = cover_id(ii)
+       root=rootarr(ilr)
+       if (root>=isproc .and. root<isproc+nprocp) then
+          ncomm(root) = ncomm(root) + 1
+          ncount=6*(llr(ilr)%wfd%nseg_c+llr(ilr)%wfd%nseg_f)
+          ncount_par(root) = ncount_par(root) + ncount
+          mask(:,ithread) = lr_par(:, root) > 0
+          ist_source = 0
+          do while(any(mask))
+             iiorb = minloc(lr_par(:, root), 1, mask(:, ithread))
+             jlr=lr_par(iiorb, root)
+             mask(iiorb, ithread) = .false.
+             if (ilr==jlr) exit !locreg found
+             ist_source=ist_source+6*(llr(jlr)%wfd%nseg_c+llr(jlr)%wfd%nseg_f)
+          end do
+          blocklengths(ncomm(root),root) = ncount
+          displacements(ncomm(root),root) = int(ist_source*size_of_int,kind=mpi_address_kind)
+          nrecvcounts(root) = nrecvcounts(root) + ncount
+       end if
+    end do
+    !$omp end parallel
+
+
+    iscount_par(0) = 0
+    do jproc=1,nproc-1
+       iscount_par(jproc) = iscount_par(jproc-1) + ncount_par(jproc-1)
+    end do
+
+!!! The values in displacements must be sorted...
+!!!tmparr_long = f_malloc(maxval(ncomm(:)),id='tmparr')
+!!!tmparr_int = f_malloc(maxval(ncomm(:)),id='tmparr')
+!!!istarr = f_malloc(maxval(ncomm(:)),id='istarr')
+    !!do jproc=0,nproc-1
+    !!    !tmparr_long = displacements(1:ncomm(jproc),jproc)
+    !!    !tmparr_int = blocklengths(1:ncomm(jproc),jproc)
+    !!    ii = 0
+    !!    do icomm=1,ncomm(jproc)
+    !!        iloc = minloc(tmparr_long(1:ncomm(jproc),1)
+    !!        displacements(icomm,jproc) = tmparr_long(iloc)
+    !!        blocklengths(icomm,jproc) = tmparr_int(iloc)
+    !!        !istarr(icomm) = ii
+    !!        ii = ii + tmparr_int(iloc)
+    !!    end do
+    !!end do
+
+    derived_types = f_malloc(0.to.nproc-1,id='derived_types')
+    types = f_malloc(maxval(ncomm),id='types')
+    types(:) = mpi_integer
+    ist_dest=1
+    do jproc=0,nproc-1
+       !write(*,'(a,11i8)') 'iproc, jproc, ist_dest, blocklengths(1:ncomm(jproc)), displacements(1:ncomm(jproc))', iproc, jproc, ist_dest, blocklengths(1:ncomm(jproc),jproc), displacements(1:ncomm(jproc),jproc)
+       call mpi_type_create_struct(ncomm(jproc), blocklengths(1,jproc), displacements(1,jproc), &
+            types, derived_types(jproc), ierr)
+       call mpi_type_commit(derived_types(jproc), ierr)
+       !call mpi_type_size(types(1), ii, ierr)
+       !write(*,*) 'size types', ii
+       call mpi_type_size(derived_types(jproc), ii, ierr)
+       if (ii/=nrecvcounts(jproc)*size_of_int) then
+          !write(*,'(a,5i8)') 'iproc, jproc, ncomm(jproc), ii, nrecvcounts(jproc)*size_of_int', iproc, jproc, ncomm(jproc), ii, nrecvcounts(jproc)*size_of_int
+          !write(*,'(a,10i8)') 'iproc, jproc, blocklengths(1:ncomm(jproc)), displacements(1:ncomm(jproc))', iproc, jproc, blocklengths(1:ncomm(jproc),jproc), displacements(1:ncomm(jproc),jproc)
+          call f_err_throw('wrong size of derived_types(jproc)',err_id=LIBORBS_LOCREG_ERROR())
+       end if
+       if (nrecvcounts(jproc)>0) then
+          !@todo this will have to be wrapped
+          call mpi_get(workrecv(ist_dest), nrecvcounts(jproc), mpi_integer, jproc, &
+               int(0,kind=mpi_address_kind), 1, derived_types(jproc), window%handle, ierr)
+       end if
+       ist_dest = ist_dest + nrecvcounts(jproc)
+    end do
+
+    !    call mpi_get(workrecv(ist_dest), ncount, mpi_integer, root, &
+    !         int(ist_source,kind=mpi_address_kind), ncount, mpi_integer, window, ierr)
+    !    ist_dest=ist_dest+ncount
+    !end if
+    !end do
+
+    ! Synchronize the communication
+    !call mpi_win_fence(mpi_mode_nosucceed, window, ierr)
+    call fmpi_win_fence(window,FMPI_WIN_CLOSE)
+    do jproc=0,nproc-1
+       call mpi_type_free(derived_types(jproc), ierr)
+    end do
+    call fmpi_win_free(window)
+    call f_free(derived_types)
+
+    call f_free(ncomm)
+    call f_free(nrecvcounts)
+    call f_free(blocklengths)
+    call f_free(displacements)
+    call f_free(types)
+
+    !do ii=1,size(workrecv)
+    !    write(100+iproc,*) ii, workrecv(ii)
+    !end do
+
+
+    ! Copy the date from the workarrays to the correct locations
+    call f_free(worksend)
+    !ist_dest=0
+    !do jproc=0,nproc-1
+    !do ilr=1,nlr
+    !    if (.not.covered(ilr,iproc)) cycle
+    do ii=1,ncover
+       ilr = cover_id(ii)
+       root = rootarr(ilr)
+       ist_dest = iscount_par(root)
+       !ist_dest = 0
+       !do jproc=0,root-1
+       !    ist_dest = ist_dest + ncount_par(jproc)
+       !end do
+       !do jorb=1,orbs%norb_par(root,0)
+       !    jjorb = orbs%isorb_par(jproc) + jorb
+       !    jlr = orbs%inwhichlocreg(jjorb)
+       !    if (ilr==jlr) then
+       ncount = llr(ilr)%wfd%nseg_c + llr(ilr)%wfd%nseg_f
+       buffer => f_subptr(workrecv, from = ist_dest + 1, size = 6 * ncount)
+       call wfd_keys_from_buffer(llr(ilr)%wfd, buffer)
+       !    end if
+       !end do
+       iscount_par(root) = iscount_par(root) + 6*ncount
+    end do
+    !end do
+    call f_free(workrecv)
+    !call f_free(covered)
+    call f_free(cover_id)
+    call f_free(ncount_par)
+    call f_free(iscount_par)
+
+    call f_free(mask)
+
+    call f_release_routine()
+
+  contains
+
+    pure function itag(ilr,recv)
+      implicit none
+      integer, intent(in) :: ilr,recv
+      integer :: itag
+
+      !itag=ilr+recv*nlr
+      !itag=ilr+recv*max_sim_comms
+      itag = mod(ilr-1,max_sim_comms)*nproc + recv + 1
+
+    end function itag
+
+
+  END SUBROUTINE communicate_locreg_descriptors_keys
 
   !put the localization region lr in the lrs_ptr array
   subroutine store_lr(lr_storage,ilr,lr)
@@ -637,7 +954,7 @@ contains
     glrout%outofzone= glrin%outofzone
 
     call copy_grid_dimensions(glrin%d, glrout%d)
-    call copy_wavefunctions_descriptors(glrin%wfd, glrout%wfd)
+    call copy_wfd(glrin%wfd, glrout%wfd)
     call copy_convolutions_bounds(glrin%bounds, glrout%bounds)
 
     glrout%mesh=glrin%mesh
@@ -896,25 +1213,20 @@ contains
 
     !> Create the localisation region information for cubic code
     !subroutine init_lr(lr,geocode,hgridsh,n1,n2,n3,nfl1,nfl2,nfl3,nfu1,nfu2,nfu3,&
-    subroutine init_lr(lr,dom,hgridsh,n1,n2,n3,nfl1,nfl2,nfl3,nfu1,nfu2,nfu3,&
-         hybrid_flag,isx,isy,isz,global_geocode,wfd,bnds)
+    subroutine init_lr(lr,dom,hgridsh,nbox,nboxf,hybrid_flag,global_dom,boxit)
       use compression
       use bounds
       use box
       use at_domain
-      use numerics, only: onehalf,pi
       implicit none
       logical, intent(in) :: hybrid_flag
       !character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
       type(domain), intent(in) :: dom !<data type for the simulation domain
-      integer, intent(in) :: n1,n2,n3,nfl1,nfl2,nfl3,nfu1,nfu2,nfu3
+      integer, dimension(2, 3), intent(in) :: nbox, nboxf
       real(gp), dimension(3), intent(in) :: hgridsh
-      character(len=1), intent(in), optional :: global_geocode
-      !>have to be present with global_geocode
-      integer, intent(in), optional :: isx,isy,isz
-      type(wavefunctions_descriptors), intent(in), optional :: wfd
-      type(convolutions_bounds), intent(in), optional :: bnds
+      type(domain), intent(in), optional :: global_dom
       type(locreg_descriptors), intent(inout) :: lr
+      logical, intent(in), optional :: boxit
       !local variables
       integer, parameter :: S0_GROW_BUFFER=14
       integer :: Gnbl1,Gnbl2,Gnbl3,Gnbr1,Gnbr2,Gnbr3
@@ -927,21 +1239,9 @@ contains
       call f_routine(id='init_lr')
 
 !!$      lr%geocode=geocode
-      if (present(isx)) then
-         lr%ns1=isx
-      else
-         lr%ns1=0
-      end if
-      if (present(isy)) then
-         lr%ns2=isy
-      else
-         lr%ns2=0
-      end if
-      if (present(isz)) then
-         lr%ns3=isz
-      else
-         lr%ns3=0
-      end if
+      lr%ns1=nbox(1,1)
+      lr%ns2=nbox(1,2)
+      lr%ns3=nbox(1,3)
 
 !!$      peri(1)=geocode /= 'F'
 !!$      peri(2)=geocode == 'P'
@@ -950,7 +1250,8 @@ contains
       !peri=bc_periodic_dims(geocode_to_bc(geocode))
       peri=domain_periodic_dims(dom)
 
-      lr%d=grid_init(peri,n1,n2,n3,nfl1,nfl2,nfl3,nfu1,nfu2,nfu3,&
+      lr%d=grid_init(peri,nbox(2,1),nbox(2,2),nbox(2,3),&
+           nboxf(1,1),nboxf(1,2),nboxf(1,3),nboxf(2,1),nboxf(2,2),nboxf(2,3),&
          lr%ns1,lr%ns2,lr%ns3)
       ndims(1)=lr%d%n1i
       ndims(2)=lr%d%n2i
@@ -992,48 +1293,215 @@ contains
       dom_tmp%acell=ndims*hgrids
       lr%mesh_coarse=cell_new(dom_tmp,ndims,hgrids)
 
-
-      Gnbl1=0
-      Gnbl2=0
-      Gnbl3=0
-      if (present(global_geocode)) then
+      lr%nsi1=0
+      lr%nsi2=0
+      lr%nsi3=0
+      if (present(global_dom)) then
 !!$         peri_glob(1)=(global_geocode /= 'F')
 !!$         peri_glob(2)=(global_geocode == 'P')
 !!$         peri_glob(3)=(global_geocode /= 'F')
-         peri_glob=bc_periodic_dims(geocode_to_bc(global_geocode))
+         peri_glob=domain_periodic_dims(global_dom)
          call ext_buffers(peri_glob(1),Gnbl1,Gnbr1)
          call ext_buffers(peri_glob(2),Gnbl2,Gnbr2)
          call ext_buffers(peri_glob(3),Gnbl3,Gnbr3)
          call ext_buffers(peri(1),Lnbl1,Lnbr1)
          call ext_buffers(peri(2),Lnbl2,Lnbr2)
          call ext_buffers(peri(3),Lnbl3,Lnbr3)
+         lr%nsi1= 2 * lr%ns1 - (Lnbl1 - Gnbl1)
+         lr%nsi2= 2 * lr%ns2 - (Lnbl2 - Gnbl2)
+         lr%nsi3= 2 * lr%ns3 - (Lnbl3 - Gnbl3)
       end if
-      lr%nsi1=0
-      lr%nsi2=0
-      lr%nsi3=0
-      if (present(isx)) lr%nsi1= 2 * lr%ns1 - (Lnbl1 - Gnbl1)
-      if (present(isy)) lr%nsi2= 2 * lr%ns2 - (Lnbl2 - Gnbl2)
-      if (present(isz)) lr%nsi3= 2 * lr%ns3 - (Lnbl3 - Gnbl3)
 
       lr%hybrid_on = hybrid_flag
-      lr%hybrid_on=lr%hybrid_on .and. (nfu1-nfl1+S0_GROW_BUFFER < n1+1)
-      lr%hybrid_on=lr%hybrid_on .and. (nfu2-nfl2+S0_GROW_BUFFER < n2+1)
-      lr%hybrid_on=lr%hybrid_on .and. (nfu3-nfl3+S0_GROW_BUFFER < n3+1)
-
-      if (present(wfd)) lr%wfd=wfd !it just associates the pointers
-
-      !this is a point where the geocode is stull used
-      if (domain_geocode(dom) == 'F' .and. present(bnds)) lr%bounds=bnds
+      lr%hybrid_on=lr%hybrid_on .and. (nboxf(2,1)-nboxf(1,1)+S0_GROW_BUFFER < nbox(2,1)+1)
+      lr%hybrid_on=lr%hybrid_on .and. (nboxf(2,2)-nboxf(1,2)+S0_GROW_BUFFER < nbox(2,2)+1)
+      lr%hybrid_on=lr%hybrid_on .and. (nboxf(2,3)-nboxf(1,3)+S0_GROW_BUFFER < nbox(2,3)+1)
 
       !here we have to put the modifications of the origin for the
       !iterator of the lr. get_isf_offset should be used as
       !soon as global_geocode is replaced
       oxyz=locreg_mesh_origin(lr%mesh)
       lr%bit=box_iter(lr%mesh,origin=oxyz)
+      if (present(boxit)) then
+         if (boxit) call box_iter_validate(lr%bit)
+      else
+         call box_iter_validate(lr%bit)
+      end if
 
       call f_release_routine()
 
     END SUBROUTINE init_lr
+    
+    subroutine init_llr_from_spheres(iproc, nproc, glr, hx, hy, hz, nlr, llr, &
+         llr_on_all_mpi, calculateBounds, nlr_max, lr_par, comm)
+      use at_domain, only: domain_geocode,domain_periodic_dims
+      use liborbs_precisions
+      use liborbs_profiling
+      use wrapper_MPI
+      use at_domain
+      implicit none
+      type(locreg_descriptors), intent(in) :: Glr
+      real(gp), intent(in) :: hx,hy,hz
+      integer, intent(in) :: nlr, iproc, nproc, nlr_max
+      type(locreg_descriptors), dimension(nlr), intent(inout) :: Llr
+      integer, intent(in) :: llr_on_all_mpi
+      logical, dimension(nlr), intent(in) :: calculateBounds
+      integer, dimension(nlr_max, nproc), intent(in) :: lr_par
+      integer, intent(in) :: comm
+
+      logical, dimension(3) :: peri
+      logical :: Gperx,Gpery,Gperz
+      logical :: warningx,warningy,warningz
+      integer :: ilr
+      integer, dimension(2,3) :: nbox 
+      real(gp), dimension(3) :: hgrids
+      integer, dimension(:), allocatable :: rootarr
+
+      !determine the limits of the different localisation regions
+      rootarr = f_malloc(nlr, id = 'rootarr')
+      rootarr=1000000000
+
+      ! Periodicity in the three directions
+!!$      Gperx=(Glr%geocode /= 'F')
+!!$      Gpery=(Glr%geocode == 'P')
+!!$      Gperz=(Glr%geocode /= 'F')
+      peri=domain_periodic_dims(Glr%mesh%dom)
+      Gperx=peri(1) 
+      Gpery=peri(2)
+      Gperz=peri(3)
+
+      call f_timing(WFD_CREATION_CAT(),'ON')  
+      do ilr=1,nlr
+         !initialize out of zone and logicals
+         !outofzone (:) = 0     
+         warningx = .false.
+         warningy = .false.
+         warningz = .false. 
+!!$         xperiodic = .false.
+!!$         yperiodic = .false.
+!!$         zperiodic = .false. 
+
+         if(calculateBounds(ilr) .or. ilr==llr_on_all_mpi) then 
+            ! This makes sure that each locreg is only handled once by one specific processor.
+
+            ! Determine the extrema of this localization regions (using only the coarse part, since this is always larger or equal than the fine part).
+            call determine_boxbounds_sphere(gperx, gpery, gperz, glr%d%n1, glr%d%n2, glr%d%n3, glr%ns1, glr%ns2, glr%ns3, &
+                 hx, hy, hz, llr(ilr)%locrad, llr(ilr)%locregCenter, &
+                 glr%wfd%nseg_c, glr%wfd%keygloc, &
+                 nbox(1,1),nbox(1,2),nbox(1,3),nbox(2,1),nbox(2,2),nbox(2,3))
+!!!>isx, isy, isz, iex, iey, iez)
+            !write(*,'(a,3i7)') 'ilr, isx, iex', ilr, isx, iex
+            hgrids = [hx,hy,hz]
+            call lr_box(llr(ilr),Glr,hgrids,nbox,.false.)
+            ! construct the wavefunction descriptors (wfd)
+            if (calculateBounds(ilr)) rootarr(ilr)=iproc
+            call determine_wfdSphere(Glr,hx,hy,hz,Llr(ilr))
+         end if
+      end do !on ilr
+      call f_timing(WFD_CREATION_CAT(),'OF')
+
+      if (nproc > 1) then
+         call f_timing(WFD_COMM_CAT(), 'ON')
+         call fmpi_allreduce(rootarr(1), nlr, FMPI_MIN, comm=comm)
+         ! Communicate those parts of the locregs that all processes need.
+         call communicate_locreg_descriptors_basics(iproc, nproc, nlr, rootarr, llr, comm)
+         call communicate_locreg_descriptors_keys(iproc, nproc, nlr, glr, llr, &
+              rootarr, llr_on_all_mpi, nlr_max, lr_par, comm)
+         call f_timing(WFD_COMM_CAT(), 'OF')
+      end if
+
+      call f_free(rootarr)
+
+      !create the bound arrays for the locregs we need on the MPI tasks
+      call f_timing(BOUNDS_CAT(), 'ON') 
+      do ilr = 1, nlr
+         if (domain_geocode(Llr(ilr)%mesh%dom) =='F' .and. &
+              (calculateBounds(ilr)  .or. ilr==llr_on_all_mpi) ) &
+              call ensure_locreg_bounds(Llr(ilr))
+      end do
+      call f_timing(BOUNDS_CAT(), 'OF') 
+    end subroutine init_llr_from_spheres
+    
+    !> Determine a set of localisation regions from the centers and the radii.
+    !! cut in cubes the global reference system
+    subroutine init_llr_from_centers(nlr,cxyz,locrad,hx,hy,hz,Glr,Llr,calculateLlr)
+      use liborbs_precisions
+      use box
+      use at_domain, only: domain_geocode
+      implicit none
+      integer, intent(in) :: nlr
+      real(gp), intent(in) :: hx,hy,hz
+      type(locreg_descriptors), intent(in) :: Glr
+      real(gp), dimension(nlr), intent(in) :: locrad
+      real(gp), dimension(3,nlr), intent(in) :: cxyz
+      type(locreg_descriptors), dimension(nlr), intent(out) :: Llr
+      logical,dimension(nlr),intent(in) :: calculateLlr
+      !local variables
+      logical :: warningx,warningy,warningz
+      integer :: ilr
+      integer, dimension(2,3) :: nbox 
+      real(gp) :: rx,ry,rz,cutoff
+      !!  integer :: iilr,ierr
+      !!  integer,dimension(0:nproc-1) :: nlr_par,islr_par
+
+      !!if (iproc == 0) then
+      !!   write(*,*)'Inside determine_locreg_periodic:'
+      !!end if
+
+      !  call parallel_repartition_locreg(iproc,nproc,nlr,nlr_par,islr_par)
+
+      !initialize out of zone and logicals
+!!$      outofzone (:) = 0
+      warningx = .false.
+      warningy = .false.
+      warningz = .false.
+      !determine the limits of the different localisation regions
+      do ilr=1,nlr
+         call nullify_locreg_descriptors(Llr(ilr))
+         if (.not. calculateLlr(ilr)) cycle         !calculate only for the locreg on this processor, without repeating for same locreg
+
+         rx=cxyz(1,ilr)
+         ry=cxyz(2,ilr)
+         rz=cxyz(3,ilr)
+
+         cutoff=locrad(ilr)
+
+         nbox=box_nbox_from_cutoff(Glr%mesh_coarse,cxyz(1,ilr),locrad(ilr),inner=.false.)
+
+!!$         nbox(1,1)=floor((rx-cutoff)/hx)
+!!$         nbox(1,2)=floor((ry-cutoff)/hy)
+!!$         nbox(1,3)=floor((rz-cutoff)/hz)
+!!$    
+!!$         nbox(2,1)=ceiling((rx+cutoff)/hx)
+!!$         nbox(2,2)=ceiling((ry+cutoff)/hy)
+!!$         nbox(2,3)=ceiling((rz+cutoff)/hz)
+
+         call lr_box(Llr(ilr),Glr,[hx,hy,hz],nbox,.true.)
+
+         ! construct the wavefunction descriptors (wfd)
+         call determine_wfd_periodicity(Glr,Llr(ilr))
+
+         ! Sould check if nfu works properly... also relative to locreg!!
+         !if the localisation region is isolated build also the bounds
+!!$         if (Llr(ilr)%geocode=='F') then
+         if (domain_geocode(Llr(ilr)%mesh%dom) == 'F') then
+            ! Check whether the bounds shall be calculated. Do this only if the currect process handles
+            ! orbitals in the current localization region.
+            call ensure_locreg_bounds(Llr(ilr))
+            !call locreg_bounds(Llr(ilr)%d%n1,Llr(ilr)%d%n2,Llr(ilr)%d%n3,&
+            !       Llr(ilr)%d%nfl1,Llr(ilr)%d%nfu1,Llr(ilr)%d%nfl2,Llr(ilr)%d%nfu2,&
+            !Llr(ilr)%d%nfl3,Llr(ilr)%d%nfu3,Llr(ilr)%wfd,Llr(ilr)%bounds)
+            !end if
+         end if
+      end do !on iilr
+
+      !  call make_LLr_MpiType(Llr,nlr,mpiLlr)
+
+      !  call MPI_ALLREDUCE(Llr(1),Llr(1),nlr,mpidtypg,FMPI_SUM,bigdft_mpi%mpi_comm,ierr)
+      !after all localisation regions are determined draw them
+      !call draw_locregs(nlr,hx,hy,hz,Llr)
+
+    END SUBROUTINE init_llr_from_centers
 
     subroutine correct_dimensions(is,ie,ns,n,ln,outofzone,correct,periodic)
       implicit none
@@ -1259,32 +1727,6 @@ contains
 
     end subroutine correct_lr_extremes
 
-
-    !initialize the parts of lr that can be initialized from a load from a
-    !traditional restart. The output files have to be redefined such that
-    !this routine would not need to be called
-    !subroutine reset_lr(lr,geocode,hgrids,nbox,global_geocode)
-    subroutine reset_lr(lr,dom,hgrids,nbox,global_geocode)
-      use at_domain, only: domain
-      use box, only: box_iter_validate
-      implicit none
-      type(domain), intent(in) :: dom !<data type for the simulation domain
-      !character(len=1), intent(in) :: geocode
-      character(len=1), intent(in) :: global_geocode
-      real(gp), dimension(3), intent(in) :: hgrids
-      integer, dimension(2,3), intent(in) :: nbox !fine box of the environmental region
-      type(locreg_descriptors), intent(inout) :: lr
-
-      !call init_lr(lr,geocode,0.5_gp*hgrids,&
-      call init_lr(lr,dom,0.5_gp*hgrids,&
-           lr%ns1+lr%d%n1,lr%ns2+lr%d%n2,lr%ns3+lr%d%n3,&
-           nbox(1,1),nbox(1,2),nbox(1,3),&
-           nbox(2,1),nbox(2,2),nbox(2,3),&
-           .false.,lr%ns1,lr%ns2,lr%ns3,global_geocode)
-      call box_iter_validate(lr%bit)
-
-    end subroutine reset_lr
-
     !> initalize the box-related components of the localization regions
     subroutine lr_box(lr,Glr,hgrids,nbox,correction)
       use bounds, only: ext_buffers
@@ -1303,7 +1745,7 @@ contains
       !local variables
       !character(len=1) :: geocode
       logical :: correct
-      integer, dimension(2,3) :: nbox_lr
+      integer, dimension(2,3) :: nbox_lr, fnbox_lr
       real(gp), dimension(3) :: hgridsh
       type(domain) :: dom
 
@@ -1316,13 +1758,14 @@ contains
       call correct_lr_extremes(lr,Glr,dom,correct,nbox_lr,nbox)
 
       hgridsh=0.5_gp*hgrids
+      fnbox_lr(1, 1) = Glr%d%nfl1
+      fnbox_lr(1, 2) = Glr%d%nfl2
+      fnbox_lr(1, 3) = Glr%d%nfl3
+      fnbox_lr(2, 1) = Glr%d%nfu1
+      fnbox_lr(2, 2) = Glr%d%nfu2
+      fnbox_lr(2, 3) = Glr%d%nfu3
       !call init_lr(lr,geocode,hgridsh,nbox_lr(2,1),nbox_lr(2,2),nbox_lr(2,3),&
-      call init_lr(lr,dom,hgridsh,nbox_lr(2,1),nbox_lr(2,2),nbox_lr(2,3),&
-           Glr%d%nfl1,Glr%d%nfl2,Glr%d%nfl3,&
-           Glr%d%nfu1,Glr%d%nfu2,Glr%d%nfu3,&
-!!$           .false.,nbox_lr(1,1),nbox_lr(1,2),nbox_lr(1,3),Glr%geocode)
-           .false.,nbox_lr(1,1),nbox_lr(1,2),nbox_lr(1,3),domain_geocode(Glr%mesh%dom))
-      call box_iter_validate(lr%bit)
+      call init_lr(lr,dom,hgridsh,nbox_lr,fnbox_lr,.false.,Glr%mesh%dom)
 
       ! Make sure that the extent of the interpolating functions grid for the
       ! locreg is not larger than the that of the global box.

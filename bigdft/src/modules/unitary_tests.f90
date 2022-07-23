@@ -866,7 +866,7 @@ module unitary_tests
        use sparsematrix_base, only : sparse_matrix, matrices, DENSE_PARALLEL, ONESIDED_FULL
        use sparsematrix, only : compress_matrix_distributed_wrapper, gather_matrix_from_taskgroups_inplace
        use transposed_operations, only: calculate_overlap_transposed
-       use locregs, only: check_overlap_cubic_periodic
+       use locregs, only: lr_check_overlap => check_overlap
        use locreg_operations, only: Lpsi_to_global2
        use module_bigdft_mpi
        use module_bigdft_errors
@@ -1104,7 +1104,7 @@ module unitary_tests
                            jjjorb=mod(jjorb-1,smat%nfvctr)+1 !index regardless of the spin
                            jlr=orbs%inwhichlocreg(jjorb)
                            ! check if there is an overlap, else cycle
-                           call check_overlap_cubic_periodic(lzd%glr, lzd%llr(ilr), lzd%llr(jlr), isoverlap)
+                           call lr_check_overlap(lzd%llr(ilr), lzd%llr(jlr), lzd%glr, isoverlap)
                            if (.not.isoverlap) then
                                matp(jjjorb,niorb)=0.d0
                                cycle

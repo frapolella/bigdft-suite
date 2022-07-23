@@ -9,6 +9,7 @@
 
 AC_DEFUN([AX_FLAG_PIC],
 [
+  AC_REQUIRE([AC_PROG_SED])
   test_compiler_id()
   {
     compiler_basename=$($[1] --version | $SED 1q 2> /dev/null)
@@ -143,23 +144,25 @@ AC_DEFUN([AX_FLAG_PIC],
     AC_LANG_POP(Fortran)
   }
   dnl first test the name of the compiler
-  AC_MSG_CHECKING([for compiler basename of $FC])
-  test_compiler_id "$FC"
-  AC_MSG_RESULT([$compiler_basename])
-  dnl then retrieve from the database the presumed option for pic compilation
-  test_compiler_options $compiler_basename
-  if test -z "$ax_compiler_pic" ; then
-    test_compiler_options "failsafe"
+  if test -n "$FC" ; then
+    AC_MSG_CHECKING([for compiler basename of $FC])
+    test_compiler_id "$FC"
+    AC_MSG_RESULT([$compiler_basename])
+    dnl then retrieve from the database the presumed option for pic compilation
+    test_compiler_options $compiler_basename
+    if test -z "$ax_compiler_pic" ; then
+      test_compiler_options "failsafe"
+    fi
+    AC_MSG_CHECKING([for position-independent code option flag for $FC])
+    dnl -qpic should be before -fPIC because -fPIC means something for xlf...
+    f90_search_pic $ax_compiler_pic
+    AC_SUBST([FC_PIC_FLAG], [$ax_fc_pic])
+    AC_MSG_RESULT([$ax_fc_pic])
+    dnl store the variable for FC linker options
+    ax_fc_linker_wl=${ax_compiler_wl}
+    ax_fc_linker_export_symbols=${ax_compiler_export_symbols}
+    ax_fc_linker_rpath=${ax_compiler_rpath}
   fi
-  AC_MSG_CHECKING([for position-independent code option flag for $FC])
-  dnl -qpic should be before -fPIC because -fPIC means something for xlf...
-  f90_search_pic $ax_compiler_pic
-  AC_SUBST([FC_PIC_FLAG], [$ax_fc_pic])
-  AC_MSG_RESULT([$ax_fc_pic])
-  dnl store the variable for FC linker options
-  ax_fc_linker_wl=${ax_compiler_wl}
-  ax_fc_linker_export_symbols=${ax_compiler_export_symbols}
-  ax_fc_linker_rpath=${ax_compiler_rpath}
   cc_test_pic()
   {
     CFLAGS_SVG=$CFLAGS
@@ -183,21 +186,23 @@ int api_func()
     done
     AC_LANG_POP(C)
   }
-  dnl first test the name of the compiler
-  AC_MSG_CHECKING([for compiler basename of $CC])
-  test_compiler_id "$CC"
-  AC_MSG_RESULT([$compiler_basename])
-  dnl then retrieve from the database the presumed option for pic compilation
-  test_compiler_options $compiler_basename
-  if test -z "$ax_compiler_pic" ; then
-    test_compiler_options "failsafe"
+  if test -n "$CC" ; then
+    dnl first test the name of the compiler
+    AC_MSG_CHECKING([for compiler basename of $CC])
+    test_compiler_id "$CC"
+    AC_MSG_RESULT([$compiler_basename])
+    dnl then retrieve from the database the presumed option for pic compilation
+    test_compiler_options $compiler_basename
+    if test -z "$ax_compiler_pic" ; then
+      test_compiler_options "failsafe"
+    fi
+    AC_MSG_CHECKING([for position-independent code option flag for $CC])
+    cc_search_pic $ax_compiler_pic
+    AC_SUBST([CC_PIC_FLAG], [$ax_cc_pic])
+    AC_MSG_RESULT([$ax_cc_pic])
+    dnl store the variable for CC linker options
+    ax_cc_linker_wl=${ax_compiler_wl}
+    ax_cc_linker_export_symbols=${ax_compiler_export_symbols}
+    ax_cc_linker_rpath=${ax_compiler_rpath}
   fi
-  AC_MSG_CHECKING([for position-independent code option flag for $CC])
-  cc_search_pic $ax_compiler_pic
-  AC_SUBST([CC_PIC_FLAG], [$ax_cc_pic])
-  AC_MSG_RESULT([$ax_cc_pic])
-  dnl store the variable for CC linker options
-  ax_cc_linker_wl=${ax_compiler_wl}
-  ax_cc_linker_export_symbols=${ax_compiler_export_symbols}
-  ax_cc_linker_rpath=${ax_compiler_rpath}
 ])

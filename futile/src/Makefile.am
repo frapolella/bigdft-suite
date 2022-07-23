@@ -7,7 +7,7 @@ dynlib_DATA      = $(futile_dynlib)
 noinst_DATA      = $(futile_linklib)
 module_DATA      = $(modules)
 pyexec_DATA      = $(pymodule)
-dist_bin_SCRIPTS = $(memcheck_script)
+dist_bin_SCRIPTS = $(memcheck_script) f_unit_test_driver.py
 
 if CC_AUTOBUILD_DYNAMIC_LIBS
 memcheck_script = f_memcheck
@@ -35,19 +35,22 @@ futile_dynlib =
 futile_linklib =
 endif
 
-libfutile_1_a_SOURCES = f_lib_highlev.f90
+libfutile_1_a_SOURCES = f_lib_highlev.f90 f_unit_tests.f90
 
 libpyimp_a_SOURCES = pyobjs.c
 
+EXTRA_DIST = compare-scalar-inc.f90 compare-array-inc.f90 compare-array-inc-size.f90
+
 f_lib_highlev.o: f_lib_highlev.f90 configure.inc
+f_unit_tests.o: f_unit_tests.f90 compare-scalar-inc.f90 compare-array-inc.f90 compare-array-inc-size.f90
 
 if CAPITALIZE
-modules = F_LIB_PACKAGE.@MODULE_EXT@ FUTILE.@MODULE_EXT@
+modules = F_LIB_PACKAGE.@MODULE_EXT@ FUTILE.@MODULE_EXT@ F_UNITTESTS.@MODULE_EXT@
 else
-modules = f_lib_package.@MODULE_EXT@ futile.@MODULE_EXT@
+modules = f_lib_package.@MODULE_EXT@ futile.@MODULE_EXT@ f_unittests.@MODULE_EXT@
 endif
 
-AM_FCFLAGS = -I. -I$(top_builddir)/dicts/ -I$(top_builddir)/flib @MPI_INCLUDE@ @FC_PIC_FLAG@
+AM_FCFLAGS = -I. -I$(top_builddir)/dicts/ -I$(top_builddir)/flib -I$(top_builddir)/wrappers/mpi @MPI_INCLUDE@ @FC_PIC_FLAG@
 AM_CPPFLAGS = -I. -I$(top_builddir) -I$(top_builddir)/c-bindings -I$(top_srcdir)/c-bindings -I$(top_builddir)/dicts/ -I$(top_srcdir)/dicts @GLIB_CFLAGS@ @PYTHON_INCLUDES@ -D'PYTHON_EXECDIR="$(pyexecdir)"'
 
 if BUILD_DYNAMIC_LIBS
@@ -82,13 +85,14 @@ futile.so: $(libpyimp_a_OBJECTS) libfutile-1.a $(futile_library_soname)
 	$(CC) $(CFLAGS) $(CPPFLAGS) @CC_BUILD_SHARED@ -L$(builddir) $(LDFLAGS) $(AM_LDFLAGS) @CC_RPATH@$(DESTDIR)$(dynlibdir) -Wl,-soname=$@ -o $@ $(libpyimp_a_OBJECTS) $(flib_libraries) $(LIBS) @PYTHON_LIBS@
 	@chmod a+x $@
 
-install-data-hook: 
+install-data-hook:
 	if test -n "$(futile_dynlib)" ; then \
 	  cd $(DESTDIR)$(dynlibdir) ; \
 	  chmod a+x $(futile_dynamic_library) ; \
 	  ln -fs $(futile_dynamic_library) $(futile_library_soname) ; \
 	  ln -fs $(futile_library_soname) libfutile-1.so ; \
 	fi
+
 install-exec-hook:
 	if test -n "$(pymodule)" ; then \
 	  cd $(DESTDIR)$(pyexecdir) ; \

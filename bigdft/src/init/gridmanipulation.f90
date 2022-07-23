@@ -18,7 +18,7 @@ subroutine system_size(atoms,rxyz,crmult,frmult,hx,hy,hz,OCLconv,Glr)
    use yaml_strings, only: yaml_toa
    use locregs
    use at_domain
-   use box, only: cell,box_nbox_from_cutoff,cell_new,box_iter_validate
+   use box, only: cell,box_nbox_from_cutoff,cell_new
    use numerics, only: onehalf,pi
    implicit none
    type(atoms_data), intent(inout) :: atoms
@@ -38,7 +38,7 @@ subroutine system_size(atoms,rxyz,crmult,frmult,hx,hy,hz,OCLconv,Glr)
    real(gp), dimension(3) :: hgridsh,alat
    logical, dimension(3) :: peri
    integer, dimension(3) :: ndims,ndims1
-   integer, dimension(2,3) :: nbox,nbox_tmp
+   integer, dimension(2,3) :: nbox,nboxf,nbox_tmp
    !type(domain) :: dom
 
    !check the geometry code with the grid spacings
@@ -162,14 +162,14 @@ subroutine system_size(atoms,rxyz,crmult,frmult,hx,hy,hz,OCLconv,Glr)
    enddo
 
    !put the maximum and the miniumum inverted in the beginning
-   nbox(START_,:)=ndims
-   nbox(END_,:)=0
+   nboxf(START_,:)=ndims
+   nboxf(END_,:)=0
 
    ! fine grid size (needed for creation of input wavefunction, preconditioning)
    if (atoms%astruct%nat == 0) then
       !For homogeneous gaz, we fill the box with the fine grid
-      nbox(START_,:)=0
-      nbox(END_,:)=ndims
+      nboxf(START_,:)=0
+      nboxf(END_,:)=ndims
 !!$      nfl1=0 
 !!$      nfl2=0 
 !!$      nfl3=0
@@ -202,8 +202,8 @@ subroutine system_size(atoms,rxyz,crmult,frmult,hx,hy,hz,OCLconv,Glr)
       if (rad <= 0.0_gp) cycle
       nbox_tmp=box_nbox_from_cutoff(mesh_coarse,rxyz(:,iat),rad+eps_mach*maxval(hgridsh))
       do i=1,3
-         nbox(START_,i)=min(nbox(START_,i),nbox_tmp(START_,i))
-         nbox(END_,i)=max(nbox(END_,i),nbox_tmp(END_,i))
+         nboxf(START_,i)=min(nboxf(START_,i),nbox_tmp(START_,i))
+         nboxf(END_,i)=max(nboxf(END_,i),nbox_tmp(END_,i))
       end do
 !!$      if (rad > 0.0_gp) then
 !!$         nfl1=min(nfl1,ceiling((rxyz(1,iat)-rad)/hx - eps_mach))
@@ -218,11 +218,11 @@ subroutine system_size(atoms,rxyz,crmult,frmult,hx,hy,hz,OCLconv,Glr)
    enddo
 
    do i=1,3
-      if (nbox(START_,i) < 0 .or. nbox(END_,i) > ndims(i)) then
-         nbox(START_,i)=0
-         nbox(END_,i)=ndims(i)
+      if (nboxf(START_,i) < 0 .or. nboxf(END_,i) > ndims(i)) then
+         nboxf(START_,i)=0
+         nboxf(END_,i)=ndims(i)
       end if
-      if (nbox(START_,i) == ndims(i) .and. nbox(END_,i) == 0) nbox(:,i)=ndims(i)/2
+      if (nboxf(START_,i) == ndims(i) .and. nboxf(END_,i) == 0) nboxf(:,i)=ndims(i)/2
    end do
 
 !!$   !correct the values of the delimiter if they go outside the box
@@ -257,20 +257,13 @@ subroutine system_size(atoms,rxyz,crmult,frmult,hx,hy,hz,OCLconv,Glr)
    hgridsh(2)=0.5_gp*hy
    hgridsh(3)=0.5_gp*hz
 
-   nfl1=nbox(START_,1)
-   nfu1=nbox(END_,1)   
-   nfl2=nbox(START_,2) 
-   nfu2=nbox(END_,2)   
-   nfl3=nbox(START_,3) 
-   nfu3=nbox(END_,3) 
-
    !assign the values
 !   call init_lr(Glr,mesh_coarse,nbox_fine,&
    !call init_lr(Glr,domain_geocode(atoms%astruct%dom),hgridsh,n1,n2,n3,&
-   call init_lr(Glr,atoms%astruct%dom,hgridsh,n1,n2,n3,&
-        nfl1,nfl2,nfl3,nfu1,nfu2,nfu3,&
+   nbox(1, :) = 0
+   nbox(2, :) = (/ n1, n2, n3 /)
+   call init_lr(Glr,atoms%astruct%dom,hgridsh,nbox,nboxf,&
         hybrid_flag=.not. OCLconv)
-   call box_iter_validate(Glr%bit)
 
 END SUBROUTINE system_size
 
