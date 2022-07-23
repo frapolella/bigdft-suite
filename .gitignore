@@ -77,6 +77,7 @@ bigdft/overDFT/Xabsb2B/local_potentialb2B_*
 bigdft/tests/DFT/cubic/*/data*
 bigdft/tests/DFT/cubic/*/default.*
 bigdft/tests/DFT/cubic/*/forces_posinp.xyz
+bigdft/tests/DFT/cubic/NLCC/free.occup
 bigdft/tutorials/dev/toy_model
 pseudo/INSTALL
 pseudo/install-sh
@@ -175,3 +176,8 @@ dill*
 /bigdft-doc/tutorials/conv-*/
 /bigdft-doc/tutorials/CO_alpha/
 /PyBigDFT/source/*.rst
+liborbs/compile
+liborbs/depcomp
+liborbs/install-sh
+liborbs/missing
+liborbs/test-driver
