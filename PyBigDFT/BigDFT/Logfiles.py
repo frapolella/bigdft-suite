@@ -654,7 +654,7 @@ class Logfile():
         mesh = self.kpt_mesh  # : K-points grid
         if isinstance(mesh, int):
             mesh = [mesh, ]*3
-        if self.astruct['Cell'][1] == float('inf'):
+        if self.astruct['cell'][1] == float('inf'):
             mesh[1] = 1
         return BZ.BrillouinZone(self.astruct, mesh, self.evals,
                                 self.fermi_level)
@@ -671,7 +671,7 @@ class Logfile():
         plot_wfn_convergence(wfn_it, self.gnrm_cv, label=self.label)
     #
 
-    def geopt_plot(self):
+    def geopt_plot(self, ax=None):
         """
         For a set of logfiles construct the convergence plot if available.
         Plot the Maximum value of the forces against the difference between
@@ -684,6 +684,12 @@ class Logfile():
            >>> tt=Logfile('log-with-geometry-optimization.yaml')
            >>> tt.geopt_plot()
         """
+        import matplotlib.pyplot as plt
+        if ax is None:
+            self.fig, self.ax1 = plt.subplots(figsize=(6.4, 4.8))
+        else:
+            self.fig = ax.get_figure()
+            self.ax1 = ax
         energies = []
         forces = []
         ferr = []
@@ -697,20 +703,18 @@ class Logfile():
                 ferr.append(0.0 if not hasattr(ll, 'force_fluct') else (
                     self.force_fluct if hasattr(self, 'force_fluct') else 0.0))
         if len(forces) > 1:
-            import matplotlib.pyplot as plt
-            plt.errorbar(energies, forces, yerr=ferr,
-                         fmt='.-', label=self.label)
-            plt.legend(loc='upper right')
-            plt.loglog()
-            plt.xlabel('Energy - min(Energy)')
-            plt.ylabel('Forcemax')
+            self.ax1.errorbar(energies, forces, yerr=ferr, fmt='.-',
+                              label=self.label)
+            self.ax1.legend(loc='best')
+            self.ax1.loglog()
+            self.ax1.set_xlabel('Energy - min(Energy)')
+            self.ax1.set_ylabel('Forcemax')
             if hasattr(self, 'forcemax_cv'):
-                plt.axhline(self.forcemax_cv, color='k', linestyle='--')
-            plt.show()
+                self.ax1.axhline(self.forcemax_cv, color='k', linestyle='--')
+            # plt.show()
         else:
             print('No plot necessary, less than two points found')
-    #
-    #
+        return self.ax1
 
     def _print_information(self):
         """Display short information about the logfile (used by str)."""
