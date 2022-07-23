@@ -98,7 +98,7 @@ module locreg_operations
   public :: allocate_work_arrays,init_local_work_arrays,deallocate_work_arrays
   public :: deallocate_workarrays_quartic_convolutions,zero_local_work_arrays,zero_work_arrays_locham
   public :: nullify_workarrays_projectors, allocate_workarrays_projectors, deallocate_workarrays_projectors
-  public :: set_wfd_to_wfd
+  public :: set_wfd_to_wfd, free_tolr_ptr
   public :: workarrays_projectors_null
 
   ! to avoid creating array temporaries
@@ -152,6 +152,20 @@ module locreg_operations
       call f_free_ptr(wp%wproj)
       call f_free_ptr(wp%work)
     end subroutine deallocate_workarrays_projectors
+
+    subroutine free_tolr_ptr(tolr)
+      use compression
+      implicit none
+      type(wfd_to_wfd), dimension(:), pointer :: tolr
+      !local variables
+      integer :: ilr
+      if (.not. associated(tolr)) return
+      do ilr=lbound(tolr,1),ubound(tolr,1)
+         call deallocate_wfd_to_wfd(tolr(ilr))
+      end do
+      deallocate(tolr)
+      nullify(tolr)
+    end subroutine free_tolr_ptr
 
     !> initialize the information for matching the localisation region
     !! of each projector to all the localisation regions of the system

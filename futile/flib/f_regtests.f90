@@ -11,9 +11,10 @@ module f_regtests
 
   public :: run, compare, verify
 contains
-  subroutine run(func)
+  subroutine run(func, env)
     use yaml_output
     use dictionaries
+    use wrapper_MPI
     implicit none
     interface
        subroutine func(test)
@@ -23,14 +24,24 @@ contains
 
     character(len = max_field_length) :: test
     type(dictionary), pointer :: errors
+    type(mpi_environment), intent(in), optional :: env
+
+    logical :: error, output
 
     nullify(errors)
     call f_err_open_try()
     call func(test)
     call f_err_close_try(errors)
 
+    error = associated(errors)
+    if (present(env)) call f_allreduce(error, 1, FMPI_LOR, env%mpi_comm)
+
+    output = .true.
+    if (present(env)) output = env%iproc == 0
+    if (.not. output) return
+
     call yaml_sequence(advance = "no")
-    if (associated(errors)) then
+    if (error) then
        call yaml_mapping_open(test)
        call yaml_map("status", "failed")
        call yaml_map("error", errors)
@@ -154,6 +165,7 @@ contains
     integer(f_integer), dimension(:), intent(in) :: val, expected
     character(len = *), intent(in), optional :: label
     logical :: ok
+    include 'compare-array-inc-size.f90'
     ok = all(val == expected)
     include 'compare-array-inc.f90'
   end subroutine compare_ai
@@ -167,6 +179,7 @@ contains
     character(len = *), intent(in), optional :: label
     real(f_simple), intent(in), optional :: tol
     logical :: ok
+    include 'compare-array-inc-size.f90'
     if (present(tol)) then
        ok = all(abs(val - expected) < tol)
     else
@@ -184,6 +197,7 @@ contains
     character(len = *), intent(in), optional :: label
     real(f_double), intent(in), optional :: tol
     logical :: ok
+    include 'compare-array-inc-size.f90'
     if (present(tol)) then
        ok = all(abs(val - expected) < tol)
     else

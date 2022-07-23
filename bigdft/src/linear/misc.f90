@@ -785,7 +785,7 @@ subroutine local_potential_dimensions(iproc,Lzd,orbs,xc,ndimfirstproc)
   integer :: ii,iilr,ilr,iorb,iorb2,nilr,ispin
   integer, dimension(:,:), allocatable :: ilrtable
 
-  call timing(iproc, 'calc_bounds   ', 'ON')
+  call timing(iproc, 'plotting      ', 'ON')
   call f_routine(id='local_potential_dimensions')
   
   if(Lzd%nlr > 1) then
@@ -871,7 +871,7 @@ subroutine local_potential_dimensions(iproc,Lzd,orbs,xc,ndimfirstproc)
   call f_free(ilrtable)
 
   call f_release_routine()
-  call timing(iproc, 'calc_bounds   ', 'OF')
+  call timing(iproc, 'plotting      ', 'OF')
 
 end subroutine local_potential_dimensions
 

@@ -1,6 +1,6 @@
 program test_enum
   use yaml_output
-  use f_regtests
+  use f_unittests
   implicit none
 
   call f_lib_initialize()

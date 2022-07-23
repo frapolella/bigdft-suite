@@ -34,7 +34,7 @@ subroutine createWavefunctionsDescriptors(iproc,hx,hy,hz,atoms,rxyz,&
   logical, intent(in), optional :: output_denspot
   !local variables
   character(len=*), parameter :: subname='createWavefunctionsDescriptors'
-  integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
+  integer :: n1,n2,n3
   logical :: output_denspot_
   logical(f_byte), dimension(:,:,:), pointer :: logrid_c,logrid_f
 
@@ -45,12 +45,6 @@ subroutine createWavefunctionsDescriptors(iproc,hx,hy,hz,atoms,rxyz,&
   n1=Glr%d%n1
   n2=Glr%d%n2
   n3=Glr%d%n3
-  nfl1=Glr%d%nfl1
-  nfl2=Glr%d%nfl2
-  nfl3=Glr%d%nfl3
-  nfu1=Glr%d%nfu1
-  nfu2=Glr%d%nfu2
-  nfu3=Glr%d%nfu3
 
   !assign geocode and the starting points
 !!$  Glr%geocode=atoms%astruct%geocode
@@ -123,7 +117,7 @@ subroutine wfd_from_grids(logrid_c, logrid_f, calculate_bounds, Glr)
    nfu2=Glr%d%nfu2
    nfu3=Glr%d%nfu3
 
-   call init_from_full_grids(Glr%wfd, n1, n2, n3, logrid_c, logrid_f)
+   call init_wfd_from_full_grids(Glr%wfd, n1, n2, n3, logrid_c, logrid_f)
    if (Glr%wfd%nseg_c == 0) then
       ! Check if the number of seg_c (Glr%wfd%nseg_c) > 0
       !call yaml_warning('There is no coarse grid points (nseg_c=0)!')
@@ -4068,3 +4062,291 @@ contains
   end function simple
 
 END SUBROUTINE input_wf_memory_new
+
+!> Set up an array logrid(i1,i2,i3) that specifies whether the grid point
+!! i1,i2,i3 is the center of a scaling function/wavelet
+subroutine fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,  &
+     &   ntypes,iatype,rxyz,radii,rmult,logrid,mpi_env)
+  use module_precisions
+  use box
+  use at_domain, only: domain_geocode
+  use module_bigdft_mpi
+  use module_bigdft_errors
+  use module_bigdft_arrays
+  use module_bigdft_profiling
+  implicit none
+  !Arguments
+  type(cell), intent(in) :: mesh
+  integer, intent(in) :: nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,ntypes
+  real(gp), intent(in) :: rmult
+  integer, dimension(nat), intent(in) :: iatype
+  real(gp), dimension(ntypes), intent(in) :: radii
+  real(gp), dimension(3,nat), intent(in) :: rxyz
+  logical(f_byte), dimension(0:mesh%ndims(1)-1,0:mesh%ndims(2)-1,0:mesh%ndims(3)-1), intent(out) :: logrid
+  type(mpi_environment), intent(in) :: mpi_env
+  !local variables
+  integer, parameter :: START_=1,END_=2
+  real(kind=8), parameter :: eps_mach=1.d-12
+  integer :: i1,i2,i3,iat,i
+  integer :: natp, isat, iiat
+  !$ integer, external:: omp_get_num_threads,omp_get_thread_num
+  !$ integer :: ithread,nthread
+  real(gp) :: rad
+  logical :: parallel
+  integer, dimension(2,3) :: nbox_limit,nbox
+!  logical, dimension(0:n1,0:n2,0:n3) :: logrid_tmp
+  type(box_iterator) :: bit
+  !logical, dimension(0:n1,0:n2,0:n3) :: logrid_tmp
+
+  call f_routine(id='fill_logrid')
+
+  nbox_limit(START_,1)=nl1
+  nbox_limit(END_,1)=nu1
+  nbox_limit(START_,2)=nl2
+  nbox_limit(END_,2)=nu2
+  nbox_limit(START_,3)=nl3
+  nbox_limit(END_,3)=nu3
+
+  if (any(mesh%dom%bc /= 0) .and. nbuf /=0) then
+        call f_err_throw('ERROR: a nonzero value of nbuf is allowed only for Free BC (tails)',&
+             err_name='BIGDFT_RUNTIME_ERROR')
+        return
+  end if
+
+  if (all(mesh%dom%bc == 0)) then
+     !$omp parallel default(none) &
+     !$omp shared(nl3, nu3, nl2, nu2, nl1, nu1, logrid) &
+     !$omp private(i3, i2, i1)
+     !$omp do schedule(static)
+     do i3=nl3,nu3
+        do i2=nl2,nu2
+           do i1=nl1,nu1
+              logrid(i1,i2,i3)=.false.
+           enddo
+        enddo
+     enddo
+     !$omp end do
+     !$omp end parallel
+  else !
+     !Special case if no atoms (homogeneous electron gas): all points are used (TD)
+     if (nat == 0) then
+        !$omp parallel default(shared) &
+        !$omp private(i3, i2, i1)
+        !$omp do schedule(static)
+        do i3=0,mesh%ndims(3) - 1
+           do i2=0,mesh%ndims(2) - 1
+              do i1=0,mesh%ndims(1) - 1
+                 logrid(i1,i2,i3)=.true.
+              enddo
+           enddo
+        enddo
+        !$omp end do
+        !$omp end parallel
+     else
+        !$omp parallel default(shared) &
+        !$omp private(i3, i2, i1)
+        !$omp do schedule(static)
+        do i3=0,mesh%ndims(3) - 1
+           do i2=0,mesh%ndims(2) - 1
+              do i1=0,mesh%ndims(1) - 1
+                 logrid(i1,i2,i3)=.false.
+                 !logrid_tmp(i1,i2,i3)=.false.
+              enddo
+           enddo
+        enddo
+        !$omp end do
+        !$omp end parallel
+     end if
+  end if
+
+  ! MPI parallelization over the atoms, ony if there are many atoms.
+  ! Maybe 200 is too low, but in this way there is a test for this feature.
+  if (nat>2000) then
+     call distribute_on_tasks(nat, mpi_env%iproc, mpi_env%nproc, natp, isat)
+     parallel = .true.
+  else
+     natp = nat
+     isat = 0
+     parallel = .false.
+  end if
+
+!  logrid_tmp=.false.
+
+  do iat=1,natp
+     iiat = iat + isat
+     if (radii(iatype(iiat)) == 0.0_gp) cycle
+     rad=radii(iatype(iiat))*rmult+(real(nbuf,gp)+eps_mach)*maxval(mesh%hgrids)
+     nbox=box_nbox_from_cutoff(mesh,rxyz(:,iiat),rad)
+
+     if (domain_geocode(mesh%dom) == 'F') then
+        if (any( (nbox(START_,:) < nbox_limit(START_,:)) .or. (nbox(END_,:) > nbox_limit(END_,:)) )) then
+           call f_err_throw('The box of the atom '//trim(yaml_toa(iat))//' is outside the limit; '//&
+                trim(yaml_toa(reshape(nbox,[6])))//', '//trim(yaml_toa(reshape(nbox_limit,[6]))),&
+                err_name='BIGDFT_RUNTIME_ERROR')
+        end if
+     end if
+
+     !in the case of periodic bc there should be no need to wrap around multiple times here
+     do i=1,3
+        nbox(START_,i)=max(nbox(START_,i),-(mesh%ndims(i)-1)/2-1)
+        nbox(END_,i)=min(nbox(END_,i),mesh%ndims(i)+(mesh%ndims(i)-1)/2)
+     end do
+
+!!$     ml1=ceiling((rxyz(1,iiat)-rad)/hx - eps_mach)
+!!$     ml2=ceiling((rxyz(2,iiat)-rad)/hy - eps_mach)
+!!$     ml3=ceiling((rxyz(3,iiat)-rad)/hz - eps_mach)
+!!$     mu1=floor((rxyz(1,iiat)+rad)/hx + eps_mach)
+!!$     mu2=floor((rxyz(2,iiat)+rad)/hy + eps_mach)
+!!$     mu3=floor((rxyz(3,iiat)+rad)/hz + eps_mach)
+!!$     i3s=max(ml3,-n3/2-1)
+!!$     i3e=min(mu3,n3+n3/2+1)
+!!$     i2s=max(ml2,-n2/2-1)
+!!$     i2e=min(mu2,n2+n2/2+1)
+!!$     i1s=max(ml1,-n1/2-1)
+!!$     i1e=min(mu1,n1+n1/2+1)
+!!$
+!!$
+!!$
+!!$     !print *,'limitold',ml3,mu3,i3s,i3e
+!!$     !print *,'limitnew',nbox(:,3)
+!!$
+     nbox=nbox+1 !add here a plus one for the convention of ndims
+     bit=box_iter(mesh,nbox)
+
+     !split the iterator for openmp parallelisation
+     !$omp parallel firstprivate(bit) private(ithread)
+     !$ nthread=omp_get_num_threads()
+     !$ ithread=omp_get_thread_num()
+     !$ call box_iter_split(bit,nthread,ithread)
+     call fill_logrid_with_spheres(bit,rxyz(1,iiat),rad,logrid)
+     !$ call box_iter_merge(bit)
+     !$omp end parallel
+
+!!$     call fill_logrid_with_spheres(bit,rxyz(1,iiat),rad,logrid_tmp)
+!!$
+!!$        ml1=ceiling((rxyz(1,iiat)-rad)/hx - eps_mach)
+!!$        ml2=ceiling((rxyz(2,iiat)-rad)/hy - eps_mach)
+!!$        ml3=ceiling((rxyz(3,iiat)-rad)/hz - eps_mach)
+!!$        mu1=floor((rxyz(1,iiat)+rad)/hx + eps_mach)
+!!$        mu2=floor((rxyz(2,iiat)+rad)/hy + eps_mach)
+!!$        mu3=floor((rxyz(3,iiat)+rad)/hz + eps_mach)
+!!$
+!!$        !for Free BC, there must be no incoherences with the previously calculated delimiters
+!!$        if (geocode(1:1) == 'F') then
+!!$           if (ml1 < nl1) then
+!!$              write(*,'(a,i0,3x,i0)')  'ERROR: ml1 < nl1  ', ml1, nl1
+!!$              stop
+!!$           end if
+!!$           if (ml2 < nl2) then
+!!$              write(*,'(a,i0,3x,i0)')  'ERROR: ml2 < nl2  ', ml2, nl2
+!!$              stop
+!!$           end if
+!!$           if (ml3 < nl3) then
+!!$              write(*,'(a,i0,3x,i0)')  'ERROR: ml3 < nl3  ', ml3, nl3
+!!$              stop
+!!$           end if
+!!$
+!!$           if (mu1 > nu1) then
+!!$              write(*,'(a,i0,3x,i0)')  'ERROR: mu1 > nu1  ', mu1, nu1
+!!$              stop
+!!$           end if
+!!$           if (mu2 > nu2) then
+!!$              write(*,'(a,i0,3x,i0)')  'ERROR: mu2 > nu2  ', mu2, nu2
+!!$              stop
+!!$           end if
+!!$           if (mu3 > nu3) then
+!!$              write(*,'(a,i0,3x,i0)')  'ERROR: mu3 > nu3  ', mu3, nu3
+!!$              stop
+!!$           end if
+!!$        end if
+!!$
+!!$        i3s=max(ml3,-n3/2-1)
+!!$        i3e=min(mu3,n3+n3/2+1)
+!!$        i2s=max(ml2,-n2/2-1)
+!!$        i2e=min(mu2,n2+n2/2+1)
+!!$        i1s=max(ml1,-n1/2-1)
+!!$        i1e=min(mu1,n1+n1/2+1)
+!!$        radsq=rad**2
+!!$
+!!$        nbox_tmp(START_,3)=i3s
+!!$        nbox_tmp(END_,3)=i3e
+!!$        nbox_tmp(START_,2)=i2s
+!!$        nbox_tmp(END_,2)=i2e
+!!$        nbox_tmp(START_,1)=i1s
+!!$        nbox_tmp(END_,1)=i1e
+!!$
+!!$
+!!$        call f_assert(all(nbox_tmp == nbox),id='box different')
+!!$
+!!$        !what follows works always provided the check before
+!!$        !$omp parallel default(shared) private(i3,dz2,j3,i2,dy2,j2,i1,j1,dx,dy2pdz2)
+!!$        !$omp do schedule(static,1)
+!!$        do i3=i3s,i3e
+!!$           dz2=(real(i3,gp)*hz-rxyz(3,iiat))**2-eps_mach
+!!$           if (dz2>radsq) cycle
+!!$           j3=modulo(i3,n3+1)
+!!$           do i2=i2s,i2e
+!!$              dy2=(real(i2,gp)*hy-rxyz(2,iiat))**2
+!!$              dy2pdz2=dy2+dz2
+!!$              if (dy2pdz2>radsq) cycle
+!!$              j2=modulo(i2,n2+1)
+!!$              do i1=i1s,i1e
+!!$                 j1=modulo(i1,n1+1)
+!!$                 dx=real(i1,gp)*hx-rxyz(1,iiat)
+!!$                 if (dx**2+dy2pdz2 <= radsq) then
+!!$                    logrid(j1,j2,j3)=.true.
+!!$                 endif
+!!$!!!                 if ((logrid(j1,j2,j3) .and. .not. logrid_tmp(j1,j2,j3)) .and. j3==0) then
+!!$!!!                    print *,'j1,j2,j3',j1,j2,j3,radsq,nbox
+!!$!!!                    print *,logrid(j1,j2,j3),logrid_tmp(j1,j2,j3)
+!!$!!!                    print *,'BB',i1,i2,i3,dx**2+dy2pdz2,radsq
+!!$!!!                    stop
+!!$!!!                 end if
+!!$              enddo
+!!$           enddo
+!!$        enddo
+!!$        !$omp enddo
+!!$        !$omp end parallel
+  enddo
+
+  if (parallel) then
+     call fmpi_allreduce(logrid,FMPI_BOR, comm=mpi_env%mpi_comm)
+  end if
+
+!!$  print *,'count',count(logrid .neqv. logrid_tmp)
+!!$
+!!$
+!!$  call f_assert(all(logrid .eqv. logrid_tmp),'logrid')
+
+  call f_release_routine()
+
+END SUBROUTINE fill_logrid
+
+!> Tick .true. inside the sphere of radius rad and center rxyz0.
+!! Used to build up the localization regions around each atoms.
+subroutine fill_logrid_with_spheres(bit,rxyz0,rad,logrid)
+  use module_precisions
+  use f_precisions, only: f_byte
+  use box
+  use at_domain, only: square_gd
+  implicit none
+  type(box_iterator) :: bit
+  real(gp), dimension(3), intent(in) :: rxyz0
+  real(gp), intent(in) :: rad
+  logical(f_byte), dimension(bit%mesh%ndims(1),bit%mesh%ndims(2),bit%mesh%ndims(3)), intent(inout) :: logrid
+  !local variables
+  do while(box_next_point(bit))
+     ! Tick .true. inside the sphere of radius rad and center rxyz0
+     bit%tmp=bit%mesh%hgrids*(bit%inext-2)-rxyz0-bit%oxyz
+!!$     if (bit%k==1 .or. bit%k==24) then
+!!$        print *,'AA',bit%tmp,square_gd(bit%mesh,bit%tmp),rad**2
+!!$        print *,'ii',bit%inext-2
+!!$        print *,bit%i,bit%j,bit%k
+!!$        print *,bit%nbox
+!!$     end if
+     if (square_gd(bit%mesh%dom,bit%tmp) <= rad**2) then
+        logrid(bit%i,bit%j,bit%k)=.true.
+     end if
+  end do
+
+end subroutine fill_logrid_with_spheres

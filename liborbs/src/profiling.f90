@@ -7,6 +7,8 @@ module liborbs_profiling
 
   integer, private, save :: CONVOL_QUARTIC_ID = TIMING_UNINITIALIZED
   integer, private, save :: WFD_CREATION_ID = TIMING_UNINITIALIZED
+  integer, private, save :: WFD_COMM_ID = TIMING_UNINITIALIZED
+  integer, private, save :: BOUNDS_ID = TIMING_UNINITIALIZED
 
 contains
 
@@ -33,5 +35,29 @@ contains
     end if
     cat_id = WFD_CREATION_ID
   end function WFD_CREATION_CAT
+
+  function WFD_COMM_CAT() result(cat_id)
+    use time_profiling, only: f_timing_category
+    implicit none
+    integer :: cat_id
+
+    if (WFD_COMM_ID == TIMING_UNINITIALIZED) then
+       call f_timing_category('comm_llr','Other' ,'Miscellaneous', &
+            WFD_COMM_ID)
+    end if
+    cat_id = WFD_COMM_ID
+  end function WFD_COMM_CAT
+
+  function BOUNDS_CAT() result(cat_id)
+    use time_profiling, only: f_timing_category
+    implicit none
+    integer :: cat_id
+
+    if (BOUNDS_ID == TIMING_UNINITIALIZED) then
+       call f_timing_category('calc_bounds','Other' ,'Miscellaneous', &
+            BOUNDS_ID)
+    end if
+    cat_id = BOUNDS_ID
+  end function BOUNDS_CAT
 
 end module liborbs_profiling

@@ -75,7 +75,7 @@ def get_files(fd, *expressions):
     return result
 
 
-CHECKMODULES = ['futile', 'atlab', 'chess',
+CHECKMODULES = ['futile', 'atlab', 'chess', 'liborbs',
                 'psolver', 'bigdft', 'PyBigDFT', 'spred',
                 'bigdft-client']
 MAKEMODULES = deepcopy(CHECKMODULES)
@@ -123,7 +123,8 @@ TARGETS = {
     'PyBigDFT': ['bin', 'bigdft'],  # not really a target
     'bigdft-client': ['lib', 'libfutile-1.a'],  # not really a target
     'psolver': ['lib', 'libPSolver-1.a'],
-    'atlab': ['lib', 'libatlab-1.a']
+    'atlab': ['lib', 'libatlab-1.a'],
+    'liborbs': ['lib', 'liborbs.a'],
 }
 
 
@@ -206,6 +207,7 @@ class BigDFTInstaller():
         import os
         dt = TARGETS['bigdft']
         dt = TARGETS.get(self.package)
+        print(TARGETS)
         tgt = os.path.join(dt[0], dt[1])
         return self.filename_time(os.path.join(self.builddir, 'install', tgt))
 
