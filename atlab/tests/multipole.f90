@@ -83,6 +83,7 @@ contains
   end subroutine test_quadrupole
   
   subroutine test_set()
+    use f_enums
     type(multipole_center) :: center
     type(monopole) :: mono
     type(dipole) :: di
