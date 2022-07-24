@@ -4,14 +4,7 @@ modulesets/
 rcfiles/
 defaults.jhbuildrc
 m4/
-patches/glib.patch
-patches/glib2.patch
-patches/glib3.patch
-patches/v_sim-dev.patch
-patches/libffi-toolexeclibdir.patch
-patches/wannier90-2.0.0.patch
-patches/yaml-doxygen.patch
-patches/yaml-doxygen-in.patch
+patches/
 distfiles
 Installer.py
 UniParse.py
