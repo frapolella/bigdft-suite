@@ -4,8 +4,9 @@
 ; git-subrepo command. See https://github.com/git-commands/git-subrepo#readme
 ;
 [subrepo]
-	remote = none
-	branch = master
-	commit = 
+	remote = liborbs
+	branch = devel
+	commit = 0ed68a15a96e49a982bedc27eecc0ab71ef1261b
 	method = merge
 	cmdver = 0.4.0
+	parent = 9ea00e1a8cfac1c21a65b952b14ca6020ff14386
