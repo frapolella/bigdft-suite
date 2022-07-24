@@ -93,7 +93,7 @@ libflib_a_SOURCES = utils.c utils.h utilsadd.c f_plugin.c malloc_repad.c \
 	f_utils.f90 f_refcnts.f90 f_trees.f90 performances.f90 \
 	yaml_output.f90 mem_profiling.f90 dynamic_memory.f90 \
 	razero.f90 getadd.f90 time.f90 f_bibliography.f90 f_iostream.f90 \
-	yaml_parser.c yaml_parse.f90 f_jmp.f90 f_regtests.f90 \
+	yaml_parser.c yaml_parse.f90 f_jmp.f90 \
 	f_input_file.f90 randomData.f90 \
 	f_ternary.f90 f_objects.f90 fpython.f90 f_python_external.f90 f_environment.f90 f_arrays.f90\
 	$(flush_files) $(getarg_files) $(CUDA_PROF) $(SIMGRID_SHARED_SOURCE) $(CUDA_SOURCES)
@@ -120,9 +120,8 @@ YAML_INCLUDES = yaml_map-inc.f90 yaml_map-arr-inc.f90 \
 	yaml_map-mat-inc.f90 yaml_open-inc.f90
 GETADD_INCLUDES = getadd-c-inc.f90
 NOOMP_INCLUDES = remove_omp-inc.f90
-REGTESTS_INCLUDES = compare-scalar-inc.f90 compare-array-inc.f90 compare-tol-scalar-inc.f90 compare-tol-array-inc.f90
 
-EXTRA_DIST = $(DYN_INCLUDES) $(YAML_INCLUDES) $(F_MALLOC_INCLUDES) $(NOOMP_INCLUDES) $(GETADD_INCLUDES) $(REGTESTS_INCLUDES)
+EXTRA_DIST = $(DYN_INCLUDES) $(YAML_INCLUDES) $(F_MALLOC_INCLUDES) $(NOOMP_INCLUDES) $(GETADD_INCLUDES)
 
 # Module files.
 if CAPITALIZE
@@ -150,7 +149,6 @@ modules = YAML_OUTPUT.@MODULE_EXT@ \
 	F_PYTHON.@MODULE_EXT@ \
 	SMPI_SHARED.@MODULE_EXT@ \
 	F_ARRAYS.@MODULE_EXT@ \
-	F_REGTESTS.@MODULE_EXT@ \
 	MODULE_RAZERO.@MODULE_EXT@ $(CUDA_MODS)
 else
 modules = f_enums.@MODULE_EXT@ \
@@ -177,7 +175,6 @@ modules = f_enums.@MODULE_EXT@ \
 	f_jmp.@MODULE_EXT@ \
 	smpi_shared.@MODULE_EXT@ \
 	f_arrays.@MODULE_EXT@ \
-	f_regtests.@MODULE_EXT@ \
 	module_razero.@MODULE_EXT@ $(CUDA_MODS)
 endif
 
@@ -203,7 +200,6 @@ $(modules): $(libflib_a_OBJECTS)
 yaml_output.o : f_utils.o f_enums.o f_bibliography.o $(YAML_INCLUDES)
 yaml_parse.o : yaml_output.o
 f_utils.o: razero.o f_malloc.o
-f_regtests.o: yaml_output.o
 f_objects.o: yaml_output.o
 $(NVTX_DEP): $(NOOMP_INCLUDES)
 $(SIMGRID_DEP): $(NOOMP_INCLUDES)
