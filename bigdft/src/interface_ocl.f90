@@ -1,11 +1,11 @@
 !> @file
 !!  Interface routines to do GPU convolution with OpenCL
-!! @author 
+!! @author
 !!    Copyright (C) 2010-2011 BigDFT group
 !!    This file is distributed under the terms of the
 !!    GNU General Public License, see ~/COPYING file
 !!    or http://www.gnu.org/copyleft/gpl.txt .
-!!    For the list of contributors, see ~/AUTHORS 
+!!    For the list of contributors, see ~/AUTHORS
 
 
 subroutine release_acceleration_OCL(GPU)
@@ -72,7 +72,7 @@ subroutine allocate_data_OCL(n1,n2,n3,mesh_coarse,nspin,wfd,orbs,GPU)
 !!$    periodic(2) = 1
 !!$  else
 !!$    periodic(2) = 0
-!!$  endif 
+!!$  endif
 !!$  if (geocode /= 'F') then
 !!$    periodic(3) = 1
 !!$  else
@@ -131,7 +131,7 @@ subroutine allocate_data_OCL(n1,n2,n3,mesh_coarse,nspin,wfd,orbs,GPU)
   call ocl_create_read_buffer(GPU%context,wfd%nseg_c*4,GPU%keyv_c)
   call ocl_create_read_buffer(GPU%context,wfd%nseg_f*4*2,GPU%keyg_f)
   call ocl_create_read_buffer(GPU%context,wfd%nseg_f*4,GPU%keyv_f)
-  
+
   if (pin) call ocl_pin_read_buffer_async(GPU%context,GPU%queue,wfd%nseg_c*4*2,wfd%keygloc,GPU%keyg_c_host)
   call ocl_enqueue_write_buffer(GPU%queue,GPU%keyg_c,wfd%nseg_c*2*4,wfd%keygloc)
   if (pin) call ocl_release_mem_object(GPU%keyg_c_host)
@@ -144,7 +144,7 @@ subroutine allocate_data_OCL(n1,n2,n3,mesh_coarse,nspin,wfd,orbs,GPU)
      if (pin) call ocl_pin_read_buffer_async(GPU%context,GPU%queue,wfd%nseg_f*4*2,wfd%keygloc(1,wfd%nseg_c+1),GPU%keyg_f_host)
      call ocl_enqueue_write_buffer(GPU%queue,GPU%keyg_f,wfd%nseg_f*2*4,wfd%keygloc(1,wfd%nseg_c+1))
      if (pin) call ocl_release_mem_object(GPU%keyg_f_host)
-  
+
      if (pin) call ocl_pin_read_buffer_async(GPU%context,GPU%queue,wfd%nseg_f*4,wfd%keyvloc(wfd%nseg_c+1),GPU%keyv_f_host)
      call ocl_enqueue_write_buffer(GPU%queue,GPU%keyv_f,wfd%nseg_f*4,wfd%keyvloc(wfd%nseg_c+1))
      if (pin) call ocl_release_mem_object(GPU%keyv_f_host)
@@ -279,7 +279,7 @@ subroutine daub_to_isf_OCL(lr,psi,psi_r,GPU)
   type(GPU_pointers), intent(inout) :: GPU
   real(wp), dimension((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)), intent(in) :: psi
   real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i), intent(out) :: psi_r
-  
+
   integer, dimension(3) :: periodic
   integer :: isf
   logical, dimension(3) :: peri
@@ -339,7 +339,7 @@ subroutine isf_to_daub_OCL(lr,psi_r,psi,GPU)
   type(GPU_pointers), intent(inout) :: GPU
   real(wp), dimension((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)), intent(out) :: psi
   real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i), intent(in) :: psi_r
-  
+
   integer, dimension(3) :: periodic
   integer :: isf
   logical, dimension(3) :: peri
@@ -395,6 +395,7 @@ subroutine local_hamiltonian_OCL(orbs,lr,hx,hy,hz,&
   use module_types
   use locregs
   use at_domain, only: domain_periodic_dims
+  use module_bigdft_config, only: ASYNCconv
   implicit none
   integer, intent(in) :: nspin
   real(gp), intent(in) :: hx,hy,hz
@@ -425,7 +426,7 @@ subroutine local_hamiltonian_OCL(orbs,lr,hx,hy,hz,&
 !!$    periodic(2) = 1
 !!$  else
 !!$    periodic(2) = 0
-!!$  endif 
+!!$  endif
 !!$  if (lr%geocode /= 'F') then
 !!$    periodic(3) = 1
 !!$  else
@@ -435,7 +436,7 @@ subroutine local_hamiltonian_OCL(orbs,lr,hx,hy,hz,&
   peri=domain_periodic_dims(lr%mesh%dom)
   periodic=0
   where (peri) periodic=1
-  
+
   n1 = (lr%d%n1+1) * 2
   n2 = (lr%d%n2+1) * 2
   n3 = (lr%d%n3+1) * 2
@@ -452,14 +453,14 @@ subroutine local_hamiltonian_OCL(orbs,lr,hx,hy,hz,&
   !define the pinned adresses for the pinning of the interesting objects
 
   if (pin) call ocl_pin_read_buffer_async(GPU%context,GPU%queue,n1*n2*n3*8,pot,GPU%rhopot_up_host)
-  call ocl_enqueue_write_buffer_async(GPU%queue,GPU%rhopot_up,n1*n2*n3*8,pot) 
+  call ocl_enqueue_write_buffer_async(GPU%queue,GPU%rhopot_up,n1*n2*n3*8,pot)
   if (pin) call ocl_release_mem_object(GPU%rhopot_up_host)
   if( nspin == 2 ) then
      if (pin) call ocl_pin_read_buffer_async(GPU%context,GPU%queue,n1*n2*n3*8,pot(1,1,1,2),GPU%rhopot_down_host)
-     call ocl_enqueue_write_buffer_async(GPU%queue,GPU%rhopot_down,n1*n2*n3*8,pot(1,1,1,2)) 
+     call ocl_enqueue_write_buffer_async(GPU%queue,GPU%rhopot_down,n1*n2*n3*8,pot(1,1,1,2))
      if (pin) call ocl_release_mem_object(GPU%rhopot_down_host)
   end if
- 
+
   if (lr%wfd%nvctr_f > 0) then
      isf=lr%wfd%nvctr_c+1
   else
@@ -628,6 +629,7 @@ subroutine preconditionall_OCL(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero,GPU)
   use locreg_operations, only: workarr_precond,allocate_work_arrays,deallocate_work_arrays
   use locregs
   use at_domain, only: domain_periodic_dims
+  use wrapper_linalg
   implicit none
   type(orbitals_data), intent(in) :: orbs
   integer, intent(in) :: ncong
@@ -683,12 +685,7 @@ subroutine preconditionall_OCL(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero,GPU)
   end if
 
      !arrays for the CG procedure
-!!$     allocate(b(orbs%nspinor*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),orbs%norbp+ndebug),stat=i_stat)
-!!$     call memocc(i_stat,b,'b',subname)
   b=f_malloc((/orbs%nspinor*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),1/),id='b')
-
-!!$     allocate(b(orbs%nspinor*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),1+ndebug),stat=i_stat)
-!!$     call memocc(i_stat,b,'b',subname)
 
   if (pin) then
      call ocl_pin_read_buffer(GPU%context,GPU%queue,lr%wfd%nvctr_c*8,b(1,1),GPU%bprecond_host(1))
@@ -897,10 +894,6 @@ subroutine preconditionall_OCL(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero,GPU)
 !!$     call deallocate_work_arrays(lr%geocode,lr%hybrid_on,ncplx,w)
      call deallocate_work_arrays(lr%mesh,lr%hybrid_on,ncplx,w)
 
-!!$  i_all=-product(shape(b))*kind(b)
-!!$  deallocate(b,stat=i_stat)
-!!$  call memocc(i_stat,i_all,'b',subname)
-
   call f_free(b)
 
   call f_release_routine()
@@ -1005,7 +998,7 @@ subroutine local_partial_density_OCL(orbs,&
   end do
 
   !copy back the results and leave the uncompressed wavefunctions on the card
-  
+
   if (pin) call ocl_pin_write_buffer_async(GPU%context,GPU%queue,lr%d%n1i*lr%d%n2i*lr%d%n3i*8,rho_p,GPU%rhopot_up_host)
   call ocl_enqueue_read_buffer(GPU%queue,GPU%rhopot_up,lr%d%n1i*lr%d%n2i*lr%d%n3i*8,rho_p)
   if (pin) call ocl_release_mem_object(GPU%rhopot_up_host)

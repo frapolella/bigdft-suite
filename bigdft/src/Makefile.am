@@ -16,7 +16,6 @@ dynlib_DATA         = $(bigdft_dynamic_library)
 SUBDIRS = helpers \
 	modules \
 	xcPSolver \
-	$(sub_dirs_libconfig) \
 	CUDA \
 	OpenCL \
 	bindings \
@@ -76,12 +75,6 @@ endif
 
 # Additional sources.
 # ------------------
-if HAVE_LIBCONFIG
-sub_dirs_libconfig=convolutions-c
-else
-sub_dirs_libconfig=
-endif
-
 if HAVE_ETSF_IO
 etsf_files = wavelib/i-o-etsf.f90
 else
@@ -159,24 +152,15 @@ low_level = \
 	wfn_opt/applyh.f90 \
 	wfn_opt/exctX.f90 \
 	wfn_opt/sic.f90 \
-	wfn_opt/precond_per_optim.f90 \
-	wfn_opt/precond_hyb.f90 \
-	wfn_opt/precond_slab.f90 \
-	wfn_opt/kernel_per_optim.f90 \
-	wfn_opt/kernel_slab_simple.f90 \
 	wfn_opt/coupling_matrix.f90 \
 	wavelib/transwaves.f90 \
-	wavelib/scalprod.f90 \
 	wavelib/plotting.f90 \
 	wavelib/i-o.f90 \
 	wavelib/gauss_to_daub.f90 \
 	$(etsf_files) \
 	profiling/memoryestimator.f90 \
 	linear/cleanup.f90 \
-	linear/filterModule.f90 \
 	linear/misc.f90 \
-	linear/convolutions_aux.f90 \
-	linear/convolutions.f90 \
 	linear/locReg_orbitals.f90 \
 	linear/linearScaling.f90 \
 	linear/initAndUtils.f90 \
@@ -185,7 +169,6 @@ low_level = \
 	linear/orbitalOptimization.f90 \
 	linear/mixdiis.f90 \
 	linear/copyTypes.f90 \
-	linear/derivativeBasis.f90 \
 	linear/transferintegrals.f90 \
 	linear/cdft.f90 \
 	linear/frags.f90\

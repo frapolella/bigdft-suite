@@ -912,16 +912,18 @@ class BioSystem(System):
                               lookup.items()}
         self._cached_refragment = {}
 
-    def refragment(self, cutoff=0.05, view=None):
+    def refragment(self, cutoff=0.05, view=None, groups=[]):
         """
         Identify the system's fragmentation and represent it in terms of the
         systems' residues.
         Employs the user defined cutoff to find the correct fragmentation
 
         Args:
-            cutoff (float): cutoff employed for the refragmentation
+            cutoff (float): cutoff employed for the refragmentation.
             view (dict): the view to be imposed as a starting
-                fragmentation in the system
+                fragmentation in the system.
+            groups (list): list of groups of the fragments view that
+                will be employed as an initial guess for the fragmentation.
         """
         from BigDFT import Systems
 
@@ -937,34 +939,66 @@ class BioSystem(System):
             else:
                 remapping = data
             return remapping
-        fw = Systems.FragmentView(self.purities, self.bond_orders,
-                                  charges={k: f.nel for k, f in self.items()})
-        if view is None:
-            new_view = fw
-            sys = Systems.System(self)
+
+        auto_fragment_kw = dict(cutoff=cutoff, verbose=True,
+                                criteria="bondorder")
+
+        review = {} if view is None else view.copy()
+        for gr in groups:
+            if view is None:
+                nw = {f: [f] for f in gr}
+            else:
+                nw = {}
+                for f in gr:
+                    for frag, fraglist in view.items():
+                        if f in fraglist:
+                            nw[frag] = fraglist
+                            if frag in review:
+                                review.pop(frag)
+                            break
+
+            review.update(self.auto_fragment(self.bigdft_tool, self.purities,
+                                             self.bond_orders, nw,
+                                             **auto_fragment_kw))
+
+        if view is None and len(review) == 0:
+            review = view
         else:
-            new_view = fw.refragment(view)
-            sys = self.reform_superunits(view)
-        remapping = self.bigdft_tool.auto_fragment(sys, new_view, cutoff,
-                                                   verbose=True,
-                                                   criteria="bondorder")
-        # the mapping has to be reworked in terms of a view
-        # to prevent renaming of the original fragments
-        if view is not None:
-            remap = {}
-            for frag, lst in remapping.items():
-                if frag in view and lst == view[frag]:
-                    remap[frag] = lst
-                    continue
-                remap[frag] = []
-                for orig_frag in view:
-                    if all(f in frag.split('+') for f in orig_frag.split('+')):
-                        remap[frag] += view[orig_frag]
-            remapping = remap
+            review = clean_view(review, self)
+
+        remapping = self.auto_fragment(self.bigdft_tool, self.purities,
+                                       self.bond_orders, review,
+                                       **auto_fragment_kw)
+
+        # fw = Systems.FragmentView(self.purities, self.bond_orders,
+        #                          charges={k: f.nel for k, f in self.items()})
+        # if view is None:
+        #     new_view = fw
+        #     sys = Systems.System(self)
+        # else:
+        #     new_view = fw.refragment(view)
+        #     sys = self.reform_superunits(view)
+        # remapping = self.bigdft_tool.auto_fragment(sys, new_view, cutoff,
+        #                                            verbose=True,
+        #                                            criteria="bondorder")
+        # # the mapping has to be reworked in terms of a view
+        # # to prevent renaming of the original fragments
+        # if view is not None:
+        #     remap = {}
+        #     for frag, lst in remapping.items():
+        #         if frag in view and lst == view[frag]:
+        #             remap[frag] = lst
+        #             continue
+        #         remap[frag] = []
+        #         for orig_frag in view:
+        #             if all(f in frag.split('+')
+        #                    for f in orig_frag.split('+')):
+        #                 remap[frag] += view[orig_frag]
+        #     remapping = remap
         self._cached_refragment[str(cutoff)] = remapping
         return remapping
 
-    def chessboards(self, cutoffs, initial_view=None):
+    def chessboards(self, cutoffs, initial_view=None, initial_groups=[]):
         """
         Define a coherent group of fragmentations that are provided
         from the loosest to tightest cutoffs.
@@ -973,9 +1007,11 @@ class BioSystem(System):
 
         Args:
             cutoffs (list): list of floating point numbers of the desired
-                cutoffs values
+                cutoffs values.
             initial_view (dict): mapping of the initial fragmentation that will
-                be imposed strating from the loosest cutoff
+                be imposed starting from the loosest cutoff.
+            initial_groups (list): groups of the initial view which will
+                be first considered for fragmentation.
         Returns:
             dict: dictionary of the view. the values of the dictionary are
                 length-1 lists such that subsequent views (for instance found
@@ -984,9 +1020,21 @@ class BioSystem(System):
         coff = sorted(cutoffs, reverse=True)
         cb = {}
         current_view = None if initial_view is None else initial_view.copy()
+        current_groups = initial_groups
         self._cached_refragment = {}  # remove the caching for refragmenting
         for c in coff:
-            current_view = self.refragment(c, view=current_view)
+            current_view = self.refragment(c, view=current_view,
+                                           groups=current_groups)
+            # preserve the group association as most as possible
+            new_groups = []
+            for gr in current_groups:
+                new_gr = []
+                for frag, fragl in current_view.items():
+                    if all(f in fragl for f in gr):
+                        new_gr.append(frag)
+                if len(new_gr) > 0:
+                    new_groups.append(new_gr)
+            current_groups = new_groups
             cb[c] = [current_view]
         return cb
 
@@ -1186,18 +1234,12 @@ class BioSystem(System):
         Returns:
             array-like: list of the distances in the order of fragment_names
         """
-        # from BigDFT.Fragments import pairwise_distance
         from numpy import array
         distances = self.distances_from_target(target_fragments)
-        # redist]
-        # for f in self.fragment_names:
-        #     distances.append(
-        #         min([pairwise_distance(self[f], self[g])
-        #              for g in target_fragments]))
         return array([distances[frag] for frag in self.fragment_names])
 
     def fragment_interaction_and_feedback(self, target, criteria,
-                                          environment=None):
+                                          environment=None, view=None):
         """Provides interaction with a target and its feedback.
 
         This method calculates the fragment interactions between a target
@@ -1211,6 +1253,8 @@ class BioSystem(System):
            environment (list): environmental region, separated from the
                target. If absent, the complementary region of the target is
                considered.
+           view (dict): fragmentation view of the system. If present, target
+               should be defined in the view.
 
         Returns:
            array-like: list of the strengths of the interactions of the
@@ -1219,15 +1263,27 @@ class BioSystem(System):
                 The values of target fragments are associated to the feedback
                 interaction with the environment
         """
-        from numpy import array
+        from numpy import array, nan
+        from BigDFT.Systems import flatten_from_view
         interactions, feedback = _interaction_and_feedback(self,
                                                            target, criteria,
-                                                           environment)
-        return array([f if frag in target else i for i, f, frag in zip(
-                interactions, feedback, self.fragment_names)])
+                                                           environment, view)
+        flattened_target = flatten_from_view(target, view)
+        if environment is not None:
+            flattened_environment = [frag for frag in
+                                     flatten_from_view(environment, view)
+                                     if frag not in flattened_target]
+        else:
+            flattened_environment = [frag for frag in self.fragment_names
+                                     if frag not in flattened_target]
+        return array([f if frag in flattened_target
+                      else (i if frag in flattened_environment else nan)
+                      for i, f, frag in zip(interactions, feedback,
+                                            self.fragment_names)])
 
     def identify_contact_region(self, target, cutoff_bo=0.001,
-                                cutoff_el=1.e10):
+                                cutoff_el=1.e10, view=None,
+                                environment=None):
         """Identify the contact with a target.
 
         Single out the portion of the target fragments
@@ -1241,6 +1297,9 @@ class BioSystem(System):
             cutoff_el (float): cutoff for the electrostatic value (Ha).
                 Fragments whose interaction is larger than such value are also
                 included in the contact region.
+            view (dict): the mapping of the superunits into fragments.
+            environment (list): environmental region under which
+                restrict the sum.
         Returns:
             tuple: the list of the contact region as well as the value of the
                 bond order
@@ -1250,19 +1309,20 @@ class BioSystem(System):
             return list(array(fragments)[where(
                 abs(array(interactions)) > cutoff)[0]])
 
-        combined_bonds = self.fragment_interaction_and_feedback(target,
-                                                                'bond_order')
+        combined_bonds = self.fragment_interaction_and_feedback(
+            target, 'bond_order', view=view, environment=environment)
         first = select_subregion(self.fragment_names,
                                  combined_bonds, cutoff_bo)
         combined_electrostatic = self.fragment_interaction_and_feedback(
-            target, 'electrostatic')
+            target, 'electrostatic', view=view, environment=environment)
         second = select_subregion(self.fragment_names, combined_electrostatic,
                                   cutoff_el)
         total = first + [s for s in second if s not in first]
         return total, combined_bonds
 
     def calculate_contact_regions(self, target, cutoff_bo=0.001,
-                                  cutoff_el=1.e10, name=''):
+                                  cutoff_el=1.e10, name='', view=None,
+                                  environment=None):
         """Identify the contact with a target.
 
         Single out the portion of the target fragments
@@ -1277,14 +1337,20 @@ class BioSystem(System):
                 Fragments whose interaction is larger than such value are also
                 included in the contact region.
             name (str): Name of the region to be stored in the fragment_values.
+            view (dict): mapping of the superunits into fragments.
+            environment (list): the contact region is only calculated taking
+               into accout those fragments.
         """
 
         from ase.units import Hartree, kcal, mol
+        from BigDFT.Systems import flatten_from_view
         factor = Hartree / (kcal/mol)
-        contact, strengths = self.identify_contact_region(target, cutoff_bo,
-                                                          cutoff_el/factor)
-        target_zone = [f for f in contact if f in target]
-        environment_zone = [f for f in contact if f not in target]
+        contact, strengths = self.identify_contact_region(
+            target, cutoff_bo, cutoff_el/factor, view=view,
+            environment=environment)
+        flattened_target = flatten_from_view(target, view)
+        target_zone = [f for f in contact if f in flattened_target]
+        environment_zone = [f for f in contact if f not in flattened_target]
         nm = name + '_' if len(name) > 0 else ''
         self.set_fragment_quantities(
             nm+'contact_regions', {f: 1.0 if f in target_zone else (
@@ -1292,11 +1358,14 @@ class BioSystem(System):
                                    for f in self.fragment_names})
         self.set_fragment_quantities(nm+'contact_bond_orders', strengths)
 
-    def extract_target_contact_and_counter_region(self, name=''):
+    def extract_target_contact_and_counter_region(self, name='',
+                                                  environment=None):
         """Extract the contact region in the target and counter-region.
 
         Args:
             name (str): name of the stored region to extract
+            environment (list): fragment belonging to the environmental region.
+                The entire complementary region will be considered if absent.
         """
         target_zone = []
         environment_zone = []
@@ -1307,11 +1376,13 @@ class BioSystem(System):
             if val == 1.0:
                 target_zone.append(frag)
             elif val == -1.0:
-                environment_zone.append(frag)
+                if environment is None or frag in environment:
+                    environment_zone.append(frag)
         return target_zone, environment_zone
 
     def calculate_target_interactions(self, target, name='',
-                                      include_dispersion=False, nthreads=1):
+                                      include_dispersion=False, nthreads=1,
+                                      environment=None, view=None):
         """Calculate the interaction terms with a target.
 
         This function stores the fragment quantities associated to the
@@ -1327,29 +1398,36 @@ class BioSystem(System):
                contact regions have already been calculated and stored.
             nthreads (int): number of threads for the parallel evaluation
                of the dispersion
+            environment (list): fragments which correspond to the environment
+               region to be considered for the target. If absent,
+               the complementary region will be considered.
+            view (dict): mapping of the superunits into fragments
         """
         from ase.units import Hartree, kcal, mol
         factor = Hartree / (kcal/mol)
         nm = name + '_' if len(name) > 0 else ''
         interaction = factor*self.fragment_interaction_and_feedback(
-            target, 'hamiltonian')
+            target, 'hamiltonian', environment, view)
         self.set_fragment_quantities(nm+'contact_interactions', interaction)
 
         electrostatic = factor*self.fragment_interaction_and_feedback(
-            target, 'electrostatic')
+            target, 'electrostatic', environment, view)
 
         self.set_fragment_quantities(nm+'electrostatic_interactions',
                                      electrostatic)
 
         total = interaction + electrostatic
         if include_dispersion:
-            tgt, env = self.extract_target_contact_and_counter_region(name)
+            tgt, env = self.extract_target_contact_and_counter_region(
+                name, environment)
             if len(tgt) > 0 and len(env) > 0:
                 disps = self.dispersion_interactions(tgt, env,
-                                                     nthreads=nthreads)
+                                                     nthreads=nthreads,
+                                                     view=view)
             else:
                 disps = {}
-            dispersion = [disps.get(f, 0.0) for f in self.fragment_names]
+            dispersion = [factor*disps.get(f, 0.0)  # bug of ASE solved now
+                          for f in self.fragment_names]
             self.set_fragment_quantities(nm+'dispersion_interactions',
                                          dispersion)
             total += dispersion
@@ -1357,7 +1435,7 @@ class BioSystem(System):
         self.set_fragment_quantities(nm+'total_interactions',
                                      total)
 
-    def dispersion_interactions(self, region1, region2, nthreads=1):
+    def dispersion_interactions(self, region1, region2, nthreads=1, view=None):
         """Van der Waals interaction strengths.
 
         Extract the dictionary of the dispersion interactions
@@ -1367,47 +1445,89 @@ class BioSystem(System):
             region1 (list): list of fragments of region 1
             region2 (list): list of fragments of region 2
             nthreads (int): number of omp threads to perform the calculation.
+            view (dict): mapping of the superunits into fragments.
         """
         from futile.Utils import fill_dictionary_in_parallel
+
+        def regroup_region(region, view):
+            if view is None:
+                return region
+            review = []
+            for frag in view:
+                subfrag = [su for su in view[frag] if su in region]
+                if len(subfrag) > 0:
+                    review.append('+'.join(subfrag))
+            return review
+
+        def distribute_results(dd):
+            redd = {}
+            for frag, data in dd.items():
+                for ref in frag.split('+'):
+                    redd[ref] = data
+            return redd
 
         er1 = self.d3PBE_energy(subsystem=region1)
         er2 = self.d3PBE_energy(subsystem=region2)
         allints = {}
-        intsr1 = fill_dictionary_in_parallel(nthreads, region1,
+        intsr1 = fill_dictionary_in_parallel(nthreads,
+                                             regroup_region(region1, view),
                                              _three_point_dispersion,
                                              sys=self, extra=region2,
                                              Eextra=er2)
-        allints.update(intsr1)
-        intsr2 = fill_dictionary_in_parallel(nthreads, region2,
+        allints.update(distribute_results(intsr1))
+        intsr2 = fill_dictionary_in_parallel(nthreads,
+                                             regroup_region(region2, view),
                                              _three_point_dispersion,
                                              sys=self, extra=region1,
                                              Eextra=er1)
-        allints.update(intsr2)
+        allints.update(distribute_results(intsr2))
         return allints
 
     def fragment_interaction_strengths(self, target_fragments,
-                                       criteria='hamiltonian'):
+                                       criteria='hamiltonian', view=None):
         """
-        Fragment Bond Order between the different fragments of the system,
+        Interactions between the different fragments of the system,
         possibly specified on target regions.
 
         Args:
-           target_fragments (list): Id of the fragments to focus on
+           target_fragments (list): Id of the fragments to focus on.
+               If a view is provided it should be expressed in terms of the
+               fragments of the view.
            criteria (str): may be 'hamiltonian', 'electrostatic',
-               or 'bond_order'
+               or 'bond_order'.
+           view (dict): view of the fragmentation to be employed to evaluate
+               the strength.
 
         Returns:
            array-like: list of the strengths of the interactions of the
-                fragments wrt to the target fragments.
-                The interaction of the target fragments with themselves is put
-                to the maximum value of the other interactions in order
-                to avoid scale misbehaviour
+                fragments wrt to the target fragments. If a view is provided
+                the data of each fragment is replicated for each of the
+                superunits belonging to the fragment.
         """
+        from BigDFT.PostProcessing import superunits_quadratic_quantities
+        from numpy import array, nan
         ints = {'bond_order': 'bond_orders',
                 'hamiltonian': 'interactions',
                 'electrostatic': 'electrostatic_interactions'}
-        return interaction_strengths(self.fragment_names, target_fragments,
-                                     getattr(self, ints[criteria]))
+        pairwise_bo = getattr(self, ints[criteria])
+        if view is None:
+            fragments = self.fragment_names
+            ints = interaction_strengths(fragments, target_fragments,
+                                         pairwise_bo)
+        else:
+            fragments = list(view)
+            assert all(t in view for t in target_fragments),\
+                'target must be in view'
+            pairwise_bo = superunits_quadratic_quantities(pairwise_bo, view)
+            ints_view = interaction_strengths(fragments, target_fragments,
+                                              pairwise_bo)
+            intsd = {i: nan for i in range(len(self.fragment_names))}
+            for frag, data in zip(fragments, ints_view):
+                for su in view[frag]:
+                    isu = self.fragment_names.index(su)
+                    intsd[isu] = data
+            ints = array([intsd[isu] for isu in sorted(intsd)])
+        return ints
 
     def d3PBE_energy(self, subsystem=None, erase_d3_files=True):
         """
@@ -1423,6 +1543,9 @@ class BioSystem(System):
             float: the d3 PBE energy for the PBE functional, in Hartree.
         """
         from os import remove
+        import resource  # D3 needs unlimited stack to work properly
+        resource.setrlimit(resource.RLIMIT_STACK,
+                           (resource.RLIM_INFINITY, resource.RLIM_INFINITY))
         if subsystem is None:
             sys = self
         else:
@@ -1436,18 +1559,25 @@ class BioSystem(System):
         return energy
 
     def system_target_interaction_investigation(self, target, nthreads,
+                                                environment=None,
                                                 **kwargs):
         """Identify the different interactions of the system with a target.
         Args:
             target (list): the list of the fragments defining the target.
             nthreads (int): number of threads to calculate the vdW correction.
+            environment (list): fragments which will be considered in the
+                environmental region. If absent the complementary region of
+                the target will be considered.
             **kwargs: arguments of `calculate_contact_regions`
         """
-        self.calculate_contact_regions(target=target, **kwargs)
+        self.calculate_contact_regions(target=target, environment=environment,
+                                       **kwargs)
         self.calculate_target_interactions(target=target,
                                            include_dispersion=True,
                                            nthreads=nthreads,
-                                           name=kwargs.get('name', ''))
+                                           environment=environment,
+                                           name=kwargs.get('name', ''),
+                                           view=kwargs.get('view'))
 
     def display_sequences(self, axs=None, labeldict=None, boxcount=None,
                           with_fragment_labels=False, remove_letters=None,
@@ -2051,6 +2181,45 @@ class BioSystem(System):
                 charge += 0.5
         return round(charge) if closed_shell else charge
 
+    def charge_by_protonation(self):
+        """Identify the system's charge by looking at the protonation state.
+
+        The protonation state of each amminoacid is only identified by the
+        total number of atoms of the residue. It is user's responsibility
+        to check that the atoms are placed correctly.
+
+        Returns:
+            tuple: charge of the system, list of residues for which the
+                charge cannot be determined.
+        """
+        # unambiguous aminoacids:
+        aa = {'ALA': 0, 'ASN': 0, 'GLN': 0, 'GLY': 0, 'ILE': 0, 'LEU': 0,
+              'MET': 0, 'PHE': 0, 'PRO': 0, 'SER': 0, 'THR': 0, 'TRP': 0,
+              'VAL': 0, 'CYS': 0}
+        # titrable aa
+        at = {'HIS': {18: 1, 17: 0}, 'GLU': {15: -1, 16: 0},
+              'ASP': {12: -1, 13: 0},
+              'TYR': {21: 0, 22: 1}, 'LYS': {22: 1, 21: 0},
+              'ARG': {24: 1, 23: 0}}
+
+        chg = 0
+        unknown = []
+        stats = {}
+        # scan all the residues
+        for frag in self:
+            ch, res, i = construct_frag_tuple(frag)
+            nat = len(self[frag])
+            if res in aa:
+                tchg = aa[res]  # zero essentially
+            elif res in at and nat in at[res]:
+                tchg = at[res][nat]
+            else:
+                unknown.append(frag)
+                tchg = 0
+            chg += tchg
+            stats.setdefault(res, []).append(tchg)
+        return chg, unknown, stats
+
     def override_fragment_association(self, fragment_names, new_names=None):
         """
         Force the association of the fragment provided by the fragment_names
@@ -2223,34 +2392,46 @@ def residue_letter(ires, sequences, sequences_to_residues):
             return sequences[iseq][ilett]
 
 
-def _interaction_and_feedback(sys, target, criteria, environment=None):
-    from numpy import isnan
+def _interaction_and_feedback(sys, target, criteria,
+                              environment=None, view=None):
+    from BigDFT.Systems import flatten_from_view
     interactions = sys.fragment_interaction_strengths(target,
-                                                      criteria=criteria)
+                                                      criteria=criteria,
+                                                      view=view)
     if environment is None:
-        environment = [f for f in sys.fragment_names if f not in target]
+        if view is None:
+            fragments = sys.fragment_names
+        else:
+            fragments = list(view)
+        environment = [f for f in fragments if f not in target]
     feedback = sys.fragment_interaction_strengths(environment,
-                                                  criteria=criteria)
-    if environment is None:
-        assert abs(sum(interactions[~isnan(interactions)])-sum(
-            feedback[~isnan(feedback)])) < 1.e-4
+                                                  criteria=criteria,
+                                                  view=view)
+    if view is None:
+        lut = [sys.fragment_names.index(f)
+               for f in flatten_from_view(target, view)]
+        lue = [sys.fragment_names.index(f)
+               for f in flatten_from_view(environment, view)]
+        action_reaction = abs(sum(interactions[lue])-sum(
+            feedback[lut]))
+        assert action_reaction < 1.e-4, str(action_reaction)
     return interactions, feedback
 
 
 def interaction_strengths(fragments, target_fragments, pairwise_bo):
     """
     Define the interaction strengths of the fragment list with the
-    others with respect to a set of target fragments
+    others with respect to a set of target fragments.
 
     Args:
         fragments (list) : the name of the fragments of the
-            system in pairwise_bo
-        target_fragments (list) : the fragments constituting the target region
-        pairwise_bo (dict): the bond order between fragments
+            system in pairwise_bo.
+        target_fragments (list) : the fragments constituting the target region.
+        pairwise_bo (dict): the bond order between fragments.
 
     Returns:
         array: the  sum of the weigths of the interactions of the fragments
-            in the target region
+            in the target region.
     """
     import numpy as np
     lookup = [fragments.index(frag) for frag in target_fragments]
@@ -2450,7 +2631,8 @@ class BioSystemPopulation(BioSystem):
                     common_val = common_cn.setdefault(kk, [])
                     common_val += v
                 cbf[icn] = common_cn
-        res['axs'] = S._plot_systems_violinplot(res[k], axs)
+        titles = ['Coordination Number', 'Bonds (AU)', 'Forces (AU)']
+        res['axs'] = S._plot_systems_violinplot(res[k], axs, titles)
         return res
 
     def _assign_chessboard(self):
@@ -2477,27 +2659,48 @@ class BioSystemPopulation(BioSystem):
         """
         from BigDFT.Stats import dump_populations
         from futile.Utils import serialize_objects, create_tarball, kw_pop
-        if 'archive' in self.systems[self.representative]:
-            files = [self.systems[self.representative]['archive']]
-        elif 'filename' in self.systems[self.representative]:
-            files = [self.systems[self.representative]['filename']]
+        from os.path import isfile
+        repr_dict = self.systems[self.representative]
+
+        if 'archive' in repr_dict:
+            if isfile(repr_dict['archive']):
+                files = [repr_dict['archive']]
+            else:
+                sys_archive = repr_dict['archive']
+                files = {sys_archive: {'archive': self.archive,
+                                       'file': sys_archive}}
+        elif 'filename' in repr_dict:
+            if isfile(repr_dict['filename']):
+                files = [repr_dict['filename']]
+            else:
+                filename = repr_dict['filename']
+                files = {filename: {'archive': self.archive,
+                                    'file': filename}}
         else:
-            self._cached_refragment = {str(c): cb[-1]
-                                       for c, cb in chessboard_dict.items()}
-            new_kw, version = kw_pop('version', '1.1', kwargs)
+            if not hasattr(self, '_cached_refragment') and \
+                    chessboard_dict is not None:
+                self._cached_refragment = {str(c): cb[-1] for c, cb in
+                                           chessboard_dict.items()}
+            new_kw, version = kw_pop('version', '1.1', **kwargs)
+            archive = 'representative.tar.bz2'
+
             serialization = BioSystemSerialization(self, version=version,
                                                    **new_kw)
-            archive = 'representative.tar.bz2'
             serialization.dump(archive)
             files = [archive]
-        files += list(dump_populations(self.populations))
+        popfiles = dump_populations(self.populations)
+        if isinstance(files, list):
+            files += list(popfiles)
+            files = set(files)
+        else:
+            files.update({f: f for f in popfiles})
         if chessboard_dict is None:
             chessboard_dict = self.chessboard_dict
         if chessboard_dict is not None and len(chessboard_dict) > 0:
             chb_obj = serialize_objects({'chessboard.json': chessboard_dict})
         else:
             chb_obj = {}
-        create_tarball(archive, set(files), chb_obj)
+        create_tarball(archive, files, chb_obj)
 
     @classmethod
     def load(cls, archive, **kwargs):
@@ -2530,6 +2733,12 @@ class BioSystemPopulation(BioSystem):
                 sys_dict = [{'filename': join(tmpdir, f)}]
         loaded = cls(systems=sys_dict, representative=0,
                      fragment_values=[], chessboard_cutoffs=[], **kwargs)
+        # restore the file name without the tmpdir for future reserialization
+        for k in list(loaded.systems[loaded.representative]):
+            f = loaded.systems[loaded.representative][k].replace(tmpdir, '')
+            if f.startswith('/'):
+                f = f[1:]
+            loaded.systems[loaded.representative][k] = f
         for f in files:
             if '.json' in f:
                 ff = open(join(tmpdir, f), 'r')
@@ -2540,7 +2749,7 @@ class BioSystemPopulation(BioSystem):
         pop_data = {f.replace('.npy', ''): Population.load(join(tmpdir, f))
                     for f in files if '.npy' in f}
         loaded.populations = pop_data
-
+        loaded.set_archive_name(archive)
         rmtree(tmpdir)
         return loaded
 
@@ -2596,6 +2805,7 @@ class BioSystemPopulation(BioSystem):
         return {'field_vals': field_vals, 'errors': errors}
 
     def colordict(self, field_vals=None, **kwargs):
+        from numpy import array
         if field_vals is None:
             field_vals = self.fragment_values(criteria=kwargs.get('color_by'))
             if field_vals is not None:
@@ -2603,7 +2813,7 @@ class BioSystemPopulation(BioSystem):
         elif isinstance(field_vals, dict) and 'field_vals' in field_vals:
             field_vals = field_vals['field_vals']
         return super(BioSystemPopulation, self).colordict(
-            field_vals=field_vals, **kwargs)
+            field_vals=array(field_vals).flatten(), **kwargs)
 
     def fragment_scatterplot(self, field_vals=None, errors=None, **kwargs):
         colors = self.colordict(field_vals=field_vals, **kwargs)
@@ -2822,6 +3032,7 @@ def rename_labels(labels, as_dict=False, from_dict=False,
 
 
 def _three_point_dispersion(frag, sys, extra, Eextra):
-    e1 = sys.d3PBE_energy(subsystem=[frag])
-    e12 = sys.d3PBE_energy(subsystem=[frag] + extra)
+    subs = [frag] if '+' not in frag else frag.split('+')
+    e1 = sys.d3PBE_energy(subsystem=subs)
+    e12 = sys.d3PBE_energy(subsystem=subs + extra)
     return e12 - e1 - Eextra

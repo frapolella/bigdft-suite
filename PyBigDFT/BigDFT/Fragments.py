@@ -252,7 +252,10 @@ class Fragment(MutableSequence):
         # insert atoms.
         if atomlist:
             for atom in atomlist:
-                self.append(Atom(atom))
+                if isinstance(atom, Atom):
+                    self.append(atom)
+                else:
+                    self.append(Atom(atom))
         elif xyzfile:
             with xyzfile:
                 for line in xyzfile:
@@ -282,11 +285,17 @@ class Fragment(MutableSequence):
 
     def insert(self, index, value):
         from BigDFT.Atoms import Atom
-        self.atoms.insert(index, Atom(value))
+        if isinstance(value, Atom):
+            self.atoms.insert(index, value)
+        else:
+            self.atoms.insert(index, Atom(value))
 
     def __setitem__(self, index, value):
         from BigDFT.Atoms import Atom
-        self.atoms.__setitem__(index, Atom(value))
+        if isinstance(value, Atom):
+            self.atoms.__setitem__(index, value)
+        else:
+            self.atoms.__setitem__(index, Atom(value))
 
     def __getitem__(self, index):
         # If they ask for only one atom, then we return it as an atom.
@@ -297,10 +306,8 @@ class Fragment(MutableSequence):
             return self.atoms.__getitem__(index)
 
     def __add__(self, other):
-        from copy import deepcopy
-        rval = deepcopy(self)
-        rval += other
-        return rval
+        atlist = [x for x in self] + [x for x in other]
+        return Fragment(atlist)
 
     def __radd__(self, other):
         return self if other == 0 else self.__add__(other)
@@ -491,19 +498,21 @@ class Fragment(MutableSequence):
         """
         return sum([at.nel for at in self])
 
-    def rotate_on_axis(self, angle, axis, units="radians"):
+    def rotate_on_axis(self, angle, axis, centroid=None, units="radians"):
         """
         Rotate a fragment along a specific axis.
 
         Args:
           angle (float): angle to rotate along the axis.
           axis (list): a list of floats defining the vector to rotate along.
+          centroid (list): a list of floats defining the center from which
+            the axis comes out. If not specified, we pick the centroid of the
+            fragment.
           units (str): either radians or degrees.
         """
         from math import pi, cos, sin
         from numpy import mat, array
         from numpy.linalg import norm
-        from copy import deepcopy
 
         # Deal with the units.
         if units == "degrees":
@@ -514,8 +523,9 @@ class Fragment(MutableSequence):
             raise ValueError("Units must be degrees or radians")
 
         # Translate back to the origin.
-        centroid = self.centroid
-        self.translate(-1.0 * centroid)
+        if centroid is None:
+            centroid = self.centroid
+        self.translate([-1.0 * x for x in centroid])
 
         # Normalize the unit vector.
         vec = array(axis) / norm(axis)
@@ -538,7 +548,7 @@ class Fragment(MutableSequence):
         rt = Rotation(rot)
         rself = rt.dot(self)
         for i in range(0, len(self)):
-            self[i] = deepcopy(rself[i])
+            self[i].set_position(rself[i].get_position())
 
         # Translate back
         self.translate(centroid)
@@ -555,7 +565,6 @@ class Fragment(MutableSequence):
         """
         from math import cos, sin, pi
         from numpy import mat, identity
-        from copy import deepcopy
 
         # Deal with the units.
         if units == "degrees":
@@ -604,7 +613,7 @@ class Fragment(MutableSequence):
         rt = Rotation(rot)
         rself = rt.dot(self)
         for i in range(0, len(self)):
-            self[i] = deepcopy(rself[i])
+            self[i].set_position(rself[i].get_position())
 
         # Translate back
         self.translate(centroid)
@@ -616,12 +625,11 @@ class Fragment(MutableSequence):
         Args:
           vec (list): a list of x, y, z values describing the translation (AU).
         """
-        from copy import deepcopy
         rt = Translation(vec)
 
         trans = rt.dot(self)
         for i in range(0, len(self)):
-            self[i] = deepcopy(trans[i])
+            self[i].set_position(trans[i].get_position())
 
     def _system_to_fragment(self, sys):
         # Convert to one big system.
@@ -656,6 +664,42 @@ class Fragment(MutableSequence):
         """
         R = RotoTranslation(reference, self)
         return R.J
+
+
+class Lattice():
+    """
+    Defines the fundamental objects to deal with periodic systems
+    """
+
+    def __init__(self, vectors):
+        self.vectors = vectors
+
+    def grid(self, origin=[0.0, 0.0, 0.0], extremes=None, radius=None):
+        """
+        Produces a set of translation vectors from a given origin
+        """
+        import numpy as np
+        transl = []
+        g = [[], [], []]  # the grid of discrete translations
+        if extremes is not None:
+            # print extremes
+            for i, d in enumerate(extremes):
+                for k in range(d[0], d[1] + 1):
+                    g[i].append(k)
+            # print g
+            for i in g[0]:
+                arri = np.array(self.vectors[0]) * i
+                for j in g[1]:
+                    arrj = np.array(self.vectors[1]) * j + arri
+                    for k in g[2]:
+                        arrk = np.array(self.vectors[2]) * k + arrj
+                        vect = np.array(origin) + arrk
+                        app = True
+                        if radius is not None:
+                            app = np.linalg.norm(arrk) < radius
+                        if app:
+                            transl.append(vect)
+        return transl
 
 
 def _example():

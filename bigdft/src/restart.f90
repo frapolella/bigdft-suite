@@ -266,7 +266,7 @@ displ=0.0_gp
 
 !write(100+iproc,*) 'norm psigold ',dnrm2(8*(n1_old+1)*(n2_old+1)*(n3_old+1),psigold,1)
 
-        call reformatonewave(displ,wfd,at,hx_old,hy_old,hz_old, & !n(m)
+        call reformatonewave(displ,wfd,at%astruct%nat,at%astruct%dom,hx_old,hy_old,hz_old, & !n(m)
              n1_old,n2_old,n3_old,rxyz_old,psigold,hx,hy,hz,&
              n1,n2,n3,rxyz,psifscf,psi(1,iorb))
 
@@ -4249,6 +4249,35 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
 
 END SUBROUTINE reformat_supportfunctions
 
+!> Calculate all derviative for the support functions
+subroutine get_derivative_supportfunctions(ndim, hgrid, lzd, lorbs, phi, phid)
+  use module_types
+  implicit none
+  
+  ! Calling arguments
+  integer,intent(in):: ndim
+  real(kind=8),intent(in) :: hgrid
+  type(local_zone_descriptors),intent(in) :: lzd
+  type(orbitals_data),intent(in) :: lorbs
+  real(kind=8),dimension(ndim),intent(in) :: phi !< Basis functions
+  real(kind=8),dimension(3*ndim),intent(inout) :: phid  !< Derivative basis functions
+  
+  ! Local variables
+  integer :: ist1, iorb, ist, ilr, iiorb
+
+  ist=1
+  ist1=1
+  do iorb=1,lorbs%norbp
+     iiorb=lorbs%isorb+iorb
+     ilr=lorbs%inWhichLocreg(iiorb)
+
+     call get_one_derivative_supportfunction(lzd%llr(ilr),phi(ist),phid(ist1))
+
+     ist = ist + lzd%llr(ilr)%wfd%nvctr_c + 7*lzd%llr(ilr)%wfd%nvctr_f
+     ist1 = ist1 + 3*(lzd%llr(ilr)%wfd%nvctr_c + 7*lzd%llr(ilr)%wfd%nvctr_f)
+  end do
+
+end subroutine get_derivative_supportfunctions
 
 !!!!> Checks whether reformatting is needed based on various criteria and returns final shift and centres needed for reformat
 !!!subroutine reformat_check(reformat_needed,reformat_reason,tol,at,hgrids_old,hgrids,nvctr_c_old,nvctr_f_old,&

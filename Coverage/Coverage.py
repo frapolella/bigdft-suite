@@ -1,3 +1,4 @@
+import inspect
 import logging
 import types
 import yaml
@@ -24,6 +25,44 @@ logger.addHandler(file_handler)
 logger.info('logger created')
 
 
+def _eliminate_by_name(name):
+    """eliminate objects based on their name"""
+
+    exclude_startswith = ['__',
+                          '_',
+                          'test_',
+                          ]
+
+    always_include = ['_example']
+
+    # always include these patterns
+    if any(name.startswith(pattern) for pattern in
+           always_include):
+        # print(f'### force accepting {name}')
+        return False
+
+    skip = any(name.startswith(pattern) for pattern in
+               exclude_startswith)
+
+    return skip
+
+
+def get_example_source(obj):
+    """
+    take an object's source code and use that as the docstring
+    interim solution for example functions
+    """
+
+    src = inspect.getsource(obj).split('\n')[1:]  # drop first line and split
+    clean = ['The following is an example of module usage:\n',
+             '.. code-block::\n']
+
+    for line in src:
+        clean.append(line)
+
+    return '\n'.join(clean)
+
+
 class DocObject:
     """Object for storing documentation information
 
@@ -32,11 +71,6 @@ class DocObject:
     """
 
     # eliminate objects whose name begins with these
-    exclude_startswith = ['__',
-                          '_',
-                          'test_',
-                          ]
-
     skip_startswith = ['#skip',
                        '!skip']
 
@@ -74,10 +108,7 @@ class DocObject:
     def _eliminate_by_name(self):
         """eliminate objects based on their name"""
 
-        skip = any(self._name.startswith(pattern) for pattern in
-                   self.exclude_startswith)
-
-        return skip
+        return _eliminate_by_name(self._name)
 
     def validate(self):
         """validate this object as a genuine non-inherited object"""
@@ -222,23 +253,14 @@ class CoverageHandler:
                                    '_',  # private members
                                    ]
 
+        self.always_include = ['_example']  # don't skip _example functions
+
     def _connect_funcs(self, app):
         app.connect('source-read', self.source_read)
         app.connect('autodoc-skip-member', self.autodoc_skip)
         app.connect('autodoc-process-signature', self.obj_prepro)
+        app.connect('autodoc-process-docstring', self.modify_doc)
         app.connect('build-finished', self.finish)
-
-    def _eliminate_by_name(self, name):
-        """eliminate objects based on their name"""
-
-        skip = any(name.startswith(pattern) for pattern in
-                   self.exclude_startswith)
-
-        # msg = '    ' if skip else 'not '
-        # msg += f'eliminating based on start: "{name}"'
-        # self._logger.debug(msg)
-
-        return skip
 
     def obj_prepro(self, app, what, name, obj, options, signature,
                    return_annotation):
@@ -258,6 +280,22 @@ class CoverageHandler:
 
             for membername, member in vars(obj).items():
                 self._count_object(membername, member, name, depth=1)
+
+    def modify_doc(self, app, what, name, obj, options, lines):
+
+        if '_example' in name:
+            # print('modifying source in place... ', end='')
+            src = get_example_source(obj)
+
+            # remove any docstring, it will be in the new text
+            for i in range(len(lines)):
+                del lines[0]
+
+            # repopulate the lines. Has to be append as it has to be in place
+            for line in src.split('\n'):
+                lines.append(line)
+
+            # print(f'done, {len(src)} chars')
 
     def _count_object(self, objname, obj, rootname, depth=0):
         """recursively count store for comparison
@@ -281,7 +319,7 @@ class CoverageHandler:
         skip = False
 
         # remove same names as autodoc, prevents mismatching
-        if self._eliminate_by_name(objname):
+        if _eliminate_by_name(objname):
             skip = True
             msg.append('blacklisted name, ')
 
@@ -321,7 +359,12 @@ class CoverageHandler:
 
             docobj.parent_skip = True
 
-        if hasattr(obj, '__doc__'):
+        if '_example' in objname:
+            src = get_example_source(obj)
+            # print('overriding docstring to source')
+            # print(src)
+            docobj.docstring = src
+        elif hasattr(obj, '__doc__'):
             docobj.docstring = obj.__doc__
         if not skip:
             docobj.validate()
@@ -366,7 +409,7 @@ class CoverageHandler:
         self._autodoc = True
         appname = f'{self._current_section}.{name}'
         docobj = self._object_hook(appname, callsource='autodoc_skip')
-        # print(f'autodoc_skip_member call for {appname}. skip?: {docobj.skip_documentation}')
+        # print(f'autodoc_skip_member call for {appname} skip?: {docobj.skip_documentation}')
         return docobj.skip_documentation
 
     def _object_hook(self, fullname, callsource=None):

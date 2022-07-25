@@ -10,7 +10,7 @@
 
 !> Forward wavelet transform, analysis, periodic
 subroutine ana_rot_per_old(right,nt,c,cd_1)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use dynamic_memory
   implicit none
   integer, intent(in) :: right,nt
@@ -162,9 +162,8 @@ subroutine ana_rot_per_old(right,nt,c,cd_1)
      enddo
   enddo
 !$omp enddo
-  it0=it
+  it0=12*int(nt/12)+1
 !$ if (ithread.eq.0) then
-!$  it0=12*int(nt/12)+1
   do it=it0,nt
      do i=0,len_2-1
         i2=2*i
@@ -193,7 +192,7 @@ END SUBROUTINE ana_rot_per_old
 
 !> Backward wavelet transform, synthesis, periodic
 subroutine syn_rot_per_old(right1,nt,cd,c1)
-  use f_precisions, only: wp => f_double
+  use liborbs_precisions
   use dynamic_memory
   implicit none
   integer, intent(in) :: right1,nt
@@ -353,9 +352,8 @@ subroutine syn_rot_per_old(right1,nt,cd,c1)
      enddo
   enddo
 !$omp enddo
-  it0=it
+  it0=12*int(nt/12)+1
 !$ if (ithread.eq.0) then
-!$  it0=12*int(nt/12)+1
   do it=it0,nt
      do i=0,len_2-1
         ci2 =0.0_wp

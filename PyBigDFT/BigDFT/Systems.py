@@ -206,7 +206,25 @@ class System(MutableMapping):
             ret_val += array(frag.get_net_force())
         return [float(x) for x in ret_val]
 
-    def get_posinp(self, units='angstroem'):
+    def get_atoms(self, order=None):
+        """Generator enabling to iterate on system's atoms.
+
+        This function may be useful to control the order of the atoms
+        positions.
+
+        Args:
+           order (list): order of the fragments. Useful on versions of python
+               where the systems' dict are not ordered.
+        Yields:
+           BigDFT.Atoms.Atom: the next atom of the system.
+        """
+        if order is None:
+            order = list(self)
+        for frag in order:
+            for at in self[frag]:
+                yield at
+
+    def get_posinp(self, units='angstroem', order=None):
         """
         Provide the dictionary which has to be passed to the ``posinp`` value
         of the :meth:`run` method of  the
@@ -214,10 +232,17 @@ class System(MutableMapping):
 
         Args:
            units (str): The units of the file.
+           order (list): order of the fragments to get the atoms from.
+
+        Returns:
+           dict: dictionary of the atomic positions ready to be employed.
         """
         from BigDFT.Atoms import IsReduced
         pos = []
-        for fragid, frag in self.items():
+        if order is None:
+            order = list(self)
+        for fragid in order:
+            frag = self[fragid]
             for at in frag:
                 atdict = {at.sym: at.get_position(units, self.cell)}
                 atdict["frag"] = list(GetFragTuple(fragid))
@@ -568,11 +593,12 @@ class System(MutableMapping):
         """
         electrons = {}
         for key in log.log:
-            if "psppar" not in key:
+            if "Properties of atoms in the system" not in key:
                 continue
             try:
-                electrons[key.split(".")[1]] = log.log[key]['No. of Electrons']
-            except TypeError:  # unused pseudopotentials still written
+                for sys_i in log.log[key]:
+                    electrons[sys_i['Symbol']] = sys_i['No. of Electrons']
+            except TypeError:  # missing key in log
                 pass
 
         for frag in self.values():
@@ -649,6 +675,97 @@ class System(MutableMapping):
                 at.set_position(at2.get_position())
                 i += 1
 
+    def adjacency_matrix(self):
+        """
+        Generates a sparse adjacency matrix based on the connectivity of
+        a system.
+
+        Returns:
+            (scipy.sparse.dok_matrix): the sparse adjacency matrix.
+        """
+        from scipy.sparse import dok_matrix
+
+        # Check that connectivity matrix exists
+        if self.conmat is None:
+            raise ValueError("Connectivity matrix not generated")
+
+        # Lookup table
+        lookup = {}
+        total = 0
+        for fragid, frag in self.items():
+            for i, at in enumerate(frag):
+                lookup[fragid, i] = total
+                total += 1
+
+        # Iterate and fill
+        mat = dok_matrix((total, total))
+        for fragid1, frag1 in self.conmat.items():
+            for i, at1 in enumerate(frag1):
+                idx1 = lookup[(fragid1, i)]
+                for (fragid2, j), bond_order in at1.items():
+                    idx2 = lookup[(fragid2, j)]
+                    mat[idx1, idx2] = bond_order
+        return mat
+
+    def fragment_view(self, purities, bond_orders, view=None):
+        """Returns the fragment view of the system, according to a mapping.
+
+        Args:
+            view (dict): Mapping of the fragments to be taken initially.
+            btool (BigDFT.PostProcessing.BigDFTool): Postprocessing class.
+            purities (dict): purities of the fragments.
+            bond_orders(dict): fragment bond orders.
+
+            **kwargs: keyword arguments of
+                `~py:func:BigDFT.PostProcessing.auto_fragment` method.
+
+        Returns:
+            FragmentView: the system fragment view
+        """
+        fw = FragmentView(purities, bond_orders,
+                          charges={k: f.nel for k, f in self.items()})
+        if view is None:
+            new_fw = fw
+        else:
+            new_fw = fw.refragment(view)
+        return new_fw
+
+    def auto_fragment(self, btool, purities, bond_orders, view=None, **kwargs):
+        """Calculates an automatic fragmentation of the system.
+
+        Args:
+            view (dict): Mapping of the fragments to be taken initially.
+            btool (BigDFT.PostProcessing.BigDFTool): Postprocessing class.
+            purities (dict): purities of the fragments.
+            bond_orders(dict): fragment bond orders.
+
+            **kwargs: keyword arguments of
+                `~py:func:BigDFT.PostProcessing.auto_fragment` method.
+
+        Returns:
+            dict:  the new fragmentation obtained, provided as a mapping.
+        """
+        new_view = self.fragment_view(purities, bond_orders, view=view)
+        if view is None:
+            sys = System(self)
+        else:
+            sys = self.reform_superunits(view)
+        remapping = btool.auto_fragment(sys, new_view, **kwargs)
+        # the mapping has to be reworked in terms of a view
+        # to prevent renaming of the original fragments
+        if view is not None:
+            remap = {}
+            for frag, lst in remapping.items():
+                if frag in view and lst == view[frag]:
+                    remap[frag] = lst
+                    continue
+                remap[frag] = []
+                for orig_frag in view:
+                    if all(f in frag.split('+') for f in orig_frag.split('+')):
+                        remap[frag] += view[orig_frag]
+            remapping = remap
+        return remapping
+
 
 def lineup_system(sys):
     """
@@ -676,42 +793,6 @@ def lineup_system(sys):
     for fragid, frag in sys.items():
         new_sys[fragid] = rt.dot(frag)
     return new_sys
-
-
-class Lattice():
-    """
-    Defines the fundamental objects to deal with periodic systems
-    """
-
-    def __init__(self, vectors):
-        self.vectors = vectors
-
-    def grid(self, origin=[0.0, 0.0, 0.0], extremes=None, radius=None):
-        """
-        Produces a set of translation vectors from a given origin
-        """
-        import numpy as np
-        transl = []
-        g = [[], [], []]  # the grid of discrete translations
-        if extremes is not None:
-            # print extremes
-            for i, d in enumerate(extremes):
-                for k in range(d[0], d[1] + 1):
-                    g[i].append(k)
-            # print g
-            for i in g[0]:
-                arri = np.array(self.vectors[0]) * i
-                for j in g[1]:
-                    arrj = np.array(self.vectors[1]) * j + arri
-                    for k in g[2]:
-                        arrk = np.array(self.vectors[2]) * k + arrj
-                        vect = np.array(origin) + arrk
-                        app = True
-                        if radius is not None:
-                            app = np.linalg.norm(arrk) < radius
-                        if app:
-                            transl.append(vect)
-        return transl
 
 
 def fragment_slicing_from_system_dataframe(df):
@@ -772,10 +853,11 @@ def point_particle_objects(df):
         # The line below is potentially not needed
         df['zion'] = array([nzion[s] for s in df['sym']])
         # we assume net monopole definition
-        nzion = df['nel'] if 'nel' in df else df['nzion']
+        nzion = df['nel'] if 'nel' in df else df.get('nzion', df.get('zion'))
         df['qel_0'] = df['q0_0'] - nzion
     Q = _dataframe_values(df[['qel_0']]) if 'qel_0' in df else None
-    Z = _dataframe_values(df[['nel']] if 'nel' in df else df[['nzion']])
+    Z = _dataframe_values(df[['nel']] if 'nel' in df else
+                          (df[['nzion']] if 'nzion' in df else df[['zion']]))
     return {'X': X, 'P': P, 'Q': Q, 'Z': Z}
 
 
@@ -984,6 +1066,17 @@ def select_from_view(view, targets):
                 reselect.append(key)
                 break
     return reselect
+
+
+def flatten_from_view(target, view):
+    """Include all the fragments of the view which define the target."""
+    if view is None:
+        flattened_target = target
+    else:
+        flattened_target = []
+        for t in target:
+            flattened_target += view[t]
+    return flattened_target
 
 
 def system_from_dict_positions(posinp, units='angstroem'):

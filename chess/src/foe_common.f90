@@ -195,7 +195,7 @@ module foe_common
 
     subroutine get_chebyshev_expansion_coefficients(iproc, nproc, comm, A, B, N, func, cc, x_max_error,max_error,mean_error)
       use yaml_output
-      use sparsematrix_init, only: distribute_on_tasks
+      use wrapper_mpi
       use dynamic_memory
       implicit none
 
@@ -995,6 +995,8 @@ module foe_common
                          &' /= smat%ntaskgroup='//trim(yaml_toa(smat%ntaskgroup)))
                 end if
                 windows => windowsx
+             else
+                nullify(windows)
             end if
             if (.not.present(matrix_localx)) then
                 call f_err_throw('matrix_localx not present')
@@ -1295,7 +1297,7 @@ module foe_common
 
     subroutine accuracy_of_chebyshev_expansion(iproc, nproc, comm, npl, coeff, bound_lower, bound_upper, &
                h, func, x_max_error, max_error, mean_error)
-      use sparsematrix_init, only: distribute_on_tasks
+      use wrapper_mpi
       use dynamic_memory
       implicit none
 

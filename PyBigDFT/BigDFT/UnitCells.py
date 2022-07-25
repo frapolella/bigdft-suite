@@ -97,9 +97,9 @@ class UnitCell:
         """
         from BigDFT.Atoms import AU_to_A, IsAngstroem, IsBohr
         if IsAngstroem(units):
-            return [self[i, i] * AU_to_A for i in range(3)]
+            return [float(self[i, i]) * AU_to_A for i in range(3)]
         elif IsBohr(units):
-            return [self[i, i] for i in range(3)]
+            return [float(self[i, i]) for i in range(3)]
         else:
             raise ValueError("Posinp units must be bohr or angstroem")
 

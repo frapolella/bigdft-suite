@@ -74,6 +74,9 @@ bigdft/overDFT/XabsLanc/alphabeta*
 bigdft/overDFT/*/electronic_density.cube
 bigdft/overDFT/Xabsb2B/b2B_xanes.*
 bigdft/overDFT/Xabsb2B/local_potentialb2B_*
+bigdft/tests/DFT/cubic/*/data*
+bigdft/tests/DFT/cubic/*/default.*
+bigdft/tests/DFT/cubic/*/forces_posinp.xyz
 bigdft/tutorials/dev/toy_model
 pseudo/INSTALL
 pseudo/install-sh
@@ -161,5 +164,14 @@ boost*
 Release_2020_03_1.tar.gz
 dill*
 /bigdft-doc/coverage.yaml
-/bigdft-doc/tutorials/Testing/
+/bigdft-doc/tutorials/debug/
+/bigdft-doc/tutorials/logfiles/
+/bigdft-doc/tutorials/*.yaml
+!/bigdft-doc/tutorials/log-graphene_kpt.yaml
+!/bigdft-doc/tutorials/log-gr_scell.yaml
+/bigdft-doc/tutorials/*.xyz
+!/bigdft-doc/tutorials/CH3-_posinp.xyz
+/bigdft-doc/tutorials/data*/
+/bigdft-doc/tutorials/conv-*/
+/bigdft-doc/tutorials/CO_alpha/
 /PyBigDFT/source/*.rst

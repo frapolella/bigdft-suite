@@ -131,8 +131,41 @@ class OMMSystem(System):
             energies[name] = en._value * KcalPerKJ
         return energies
 
+    def freeze_nonhydrogen_atoms(self):
+        """Lock the position of the elements which are not hydrogen."""
+        from openmm.app.element import hydrogen
+        os = self.OMMsystem
+        for at in self.modeller.topology.atoms():
+            if at.element is not hydrogen:
+                os.setParticleMass(at.index, 0.0)
 
-def omm_system(sys, *ff_list):
+
+def ligand_molecule(lig):
+    from BigDFT import IO
+    from os import system
+    from openff.toolkit.topology import Molecule
+    IO.write_pdb(ofile=open('lig.pdb', 'w'), system=lig)
+    system('obabel -ipdb lig.pdb -osdf > lig.sdf')
+    return Molecule.from_file('lig.sdf', file_format='SDF')
+
+
+def ligand_inclusive_forcefield(**kwargs):
+    from simtk import unit
+    from openmm import app
+    from openmmforcefields.generators import SystemGenerator
+    from futile.Utils import kw_pop
+    forcefield_kwargs = {'constraints': app.HBonds,
+                         'rigidWater': True,
+                         'removeCMMotion': False,
+                         'hydrogenMass': 4*unit.amu}
+    new_kw, ff_kw = kw_pop('forcefield_kwargs', {}, **kwargs)
+    forcefield_kwargs.update(ff_kw)
+    # Initialize a SystemGenerator using GAFF
+    return SystemGenerator(forcefield_kwargs=forcefield_kwargs,
+                           cache='db.json', **new_kw)
+
+
+def omm_system(sys, ligand=None, *ff_list, **kwargs):
     """ Instantiate a omm system from a system and a force field.
 
     Args:
@@ -144,7 +177,23 @@ def omm_system(sys, *ff_list):
         OMMSystem: Instance ready to be optimized.
     """
     symm = OMMSystem(sys)
-    symm.set_forcefields(*ff_list)
+    if ligand is not None:
+        if isinstance(ligand, list):
+            lig = []
+            for liga in ligand:
+                ligt = ligand_molecule(liga)
+                symm.modeller.add(ligt.to_topology().to_openmm(),
+                                  ligt.conformers[0])
+                lig.append(ligt)
+        else:
+            lig = ligand_molecule(ligand)
+            symm.modeller.add(lig.to_topology().to_openmm(),
+                              lig.conformers[0])
+        system_generator = ligand_inclusive_forcefield(**kwargs)
+        symm._system = system_generator.create_system(symm.modeller.topology,
+                                                      molecules=lig)
+    else:
+        symm.set_forcefields(*ff_list)
     symm.set_integrator()
     return symm
 
@@ -219,7 +268,8 @@ def _remove_extremal_missing_residues(fixer):
 def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
                  select_chains=None, remove_extremal_missing_residues=True,
                  custom_fixing_function=None, add_missing_residues=True,
-                 keepIds=False, convert_from_charmm_format=False):
+                 keepIds=False, convert_from_charmm_format=False, variants={},
+                 **kwargs):
     """
     Create a system with the pdbfixer tool.
 
@@ -232,10 +282,12 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
         system (BigDFT.System): the system to be fixed.
         filename (str): the PDB file from which the system has to be read.
            If system is provided, this arguments indicate the PDB file in which
-           the system is written.
+           the system is written, *prior* to fixing. After fixing, such file
+           may have to be overwritten.
         pdbid (str): the id of the PDB database.
         select_chains (list): if provided indicate the chains to be selected.
-            Useful when pdbid is provided.
+            Useful when pdbid is provided. All the chains will be included
+            if omitted.
         remove_extremal_missing_residues (bool): if True only the internal
             missing residues are restored.
         custom_fixing_function (func): a function that has a `BigDFT.System`
@@ -246,11 +298,13 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
         convert_from_charmm_format (bool): Accept the PDB format which is
             usually provided as the output of charmm-gui.
             The chain id is provided as the last letter of each line.
-            
-    Warning: 
+        variants (dict): dictionary of ``chain_id,res_id: name`` of the
+            variants which have to be imposed for the protonation state
+
+    Warning:
         (From OpenMM documentation)
-        When keepIds=True, it is up to the caller to make sure these are 
-        valid IDs that satisfy the requirements of the PDB format. 
+        When keepIds=True, it is up to the caller to make sure these are
+        valid IDs that satisfy the requirements of the PDB format.
         Otherwise, the output file will be invalid.
 
     Returns:
@@ -279,7 +333,7 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
     if len(mutations) > 0:
         for muts in mutations:
             fixer.applyMutations(*muts)
-    if filename is None:
+    if filename is None and select_chains is not None:
         numChains = len(list(fixer.topology.chains()))
         fixer.removeChains([ch for ch in range(numChains)
                             if ch not in select_chains])
@@ -292,7 +346,10 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
     if add_missing_residues:
         fixer.addMissingAtoms()
     if pH is not None:
-        fixer.addMissingHydrogens(pH)
+        if len(variants) == 0:
+            fixer.addMissingHydrogens(pH)
+        else:
+            protonation_states(fixer, pH, variants, **kwargs)
     tmpfile = unique_filename(prefix='fixer_output_') + '.pdb'
     ofile = open(tmpfile, 'w')
     PDBFile.writeFile(fixer.topology, fixer.positions, ofile,
@@ -312,15 +369,34 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
     return resys
 
 
-def _include_charmm_chains(filein,fileout):
+def _include_charmm_chains(filein, fileout):
     """Set the chains as they are specified in charmm."""
-    ifile=open(filein,'r')
-    ofile=open(fileout,'w')
+    ifile = open(filein, 'r')
+    ofile = open(fileout, 'w')
     for iline in ifile.readlines():
-        oline=iline
+        oline = iline
         if 'PRO' == iline[72:75]:
-            oline=iline[:21] + iline[75] + iline[22:]
+            oline = iline[:21] + iline[75] + iline[22:]
         ofile.write(oline)
     ofile.close()
     ifile.close()
 
+
+def protonation_states(fixer, pH, variants, **kwargs):
+    import openmm.app as app
+    modeller = app.Modeller(fixer.topology, fixer.positions)
+    if len(variants) == 0:
+        new_variants = modeller.addHydrogens(pH=pH, **kwargs)
+    else:
+        # create variants array
+        tmpvar = []
+        for ich, ch in enumerate(fixer.topology.chains()):
+            for ires, res in enumerate(ch.residues()):
+                key = (ich, ires)
+                tmpvar.append(variants.get(key))
+        new_variants = modeller.addHydrogens(pH=pH, variants=tmpvar, **kwargs)
+        assert len(new_variants) == len(tmpvar),\
+            'Error in determining protonation'
+    fixer.topology = modeller.topology
+    fixer.positions = modeller.positions
+    return new_variants

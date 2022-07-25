@@ -95,10 +95,10 @@ END SUBROUTINE createWavefunctionsDescriptors
 
 !> Calculate wavelet descriptors from the the grids
 subroutine wfd_from_grids(logrid_c, logrid_f, calculate_bounds, Glr)
-  use f_precisions, only: f_byte
+   use f_precisions, only: f_byte
    use locregs
-   use bounds, only: make_bounds, make_all_ib, make_bounds_per, make_all_ib_per
-   use locregs
+   use compression
+   use bounds, only: locreg_bounds_from_grids, make_bounds_per, make_all_ib_per
    use at_domain, only: domain_geocode
    use module_bigdft_arrays
    use module_bigdft_errors
@@ -123,19 +123,7 @@ subroutine wfd_from_grids(logrid_c, logrid_f, calculate_bounds, Glr)
    nfu2=Glr%d%nfu2
    nfu3=Glr%d%nfu3
 
-   !allocate kinetic bounds, only for free BC
-!!$   if (calculate_bounds .and. Glr%geocode == 'F' ) then
-   if (calculate_bounds .and. domain_geocode(Glr%mesh%dom) == 'F' ) then
-      Glr%bounds%kb%ibyz_c = f_malloc_ptr((/ 1.to.2,0.to.n2,0.to.n3 /),id='Glr%bounds%kb%ibyz_c')
-      Glr%bounds%kb%ibxz_c = f_malloc_ptr((/ 1.to.2,0.to.n1,0.to.n3 /),id='Glr%bounds%kb%ibxz_c')
-      Glr%bounds%kb%ibxy_c = f_malloc_ptr((/ 1.to.2,0.to.n1,0.to.n2 /),id='Glr%bounds%kb%ibxy_c')
-      Glr%bounds%kb%ibyz_f = f_malloc_ptr((/ 1.to.2,0.to.n2,0.to.n3 /),id='Glr%bounds%kb%ibyz_f')
-      Glr%bounds%kb%ibxz_f = f_malloc_ptr((/ 1.to.2,0.to.n1,0.to.n3 /),id='Glr%bounds%kb%ibxz_f')
-      Glr%bounds%kb%ibxy_f = f_malloc_ptr((/ 1.to.2,0.to.n1,0.to.n2 /),id='Glr%bounds%kb%ibxy_f')
-   end if
-
-   ! Do the coarse region.
-   call num_segkeys(n1,n2,n3,0,n1,0,n2,0,n3,logrid_c,Glr%wfd%nseg_c,Glr%wfd%nvctr_c)
+   call init_from_full_grids(Glr%wfd, n1, n2, n3, logrid_c, logrid_f)
    if (Glr%wfd%nseg_c == 0) then
       ! Check if the number of seg_c (Glr%wfd%nseg_c) > 0
       !call yaml_warning('There is no coarse grid points (nseg_c=0)!')
@@ -145,30 +133,6 @@ subroutine wfd_from_grids(logrid_c, logrid_f, calculate_bounds, Glr)
       !stop
    end if
 
-!!$   if (calculate_bounds .and. Glr%geocode == 'F') then
-   if (calculate_bounds .and. domain_geocode(Glr%mesh%dom) == 'F' ) then
-      call make_bounds(n1,n2,n3,logrid_c,Glr%bounds%kb%ibyz_c,Glr%bounds%kb%ibxz_c,Glr%bounds%kb%ibxy_c)
-   end if
-
-   ! Do the fine region.
-   call num_segkeys(n1,n2,n3,0,n1,0,n2,0,n3,logrid_f,Glr%wfd%nseg_f,Glr%wfd%nvctr_f)
-!!$   if (calculate_bounds .and. Glr%geocode == 'F') then
-   if (calculate_bounds .and. domain_geocode(Glr%mesh%dom) == 'F' ) then
-      call make_bounds(n1,n2,n3,logrid_f,Glr%bounds%kb%ibyz_f,Glr%bounds%kb%ibxz_f,Glr%bounds%kb%ibxy_f)
-   end if
-
-   ! allocations for arrays holding the wavefunctions and their data descriptors
-   call allocate_wfd(Glr%wfd,global=.true.)
-
-   ! now fill the wavefunction descriptor arrays
-   ! coarse grid quantities
-   call segkeys(n1,n2,n3,0,n1,0,n2,0,n3,logrid_c,Glr%wfd%nseg_c, &
-        & Glr%wfd%keyglob(1,1),Glr%wfd%keyvglob(1))
-   ! fine grid quantities
-   if (Glr%wfd%nseg_f > 0) then
-      call segkeys(n1,n2,n3,0,n1,0,n2,0,n3,logrid_f,Glr%wfd%nseg_f, &
-           & Glr%wfd%keyglob(1,Glr%wfd%nseg_c+1), Glr%wfd%keyvglob(Glr%wfd%nseg_c+1))
-   end if
    !that is the point where the association is given
    !one should consider the possiblity of associating the
    !arrays with f_associate
@@ -189,30 +153,8 @@ subroutine wfd_from_grids(logrid_c, logrid_f, calculate_bounds, Glr)
  !for free BC admits the bounds arrays
 !!$   if (calculate_bounds .and. Glr%geocode == 'F' ) then
    if (calculate_bounds .and. domain_geocode(Glr%mesh%dom) == 'F' ) then
-      !allocate grow, shrink and real bounds
-      Glr%bounds%gb%ibzxx_c = f_malloc_ptr((/ 1.to.2, 0.to.n3, -14.to.2*n1+16 /),id='Glr%bounds%gb%ibzxx_c')
-      Glr%bounds%gb%ibxxyy_c = f_malloc_ptr((/ 1.to.2, -14.to.2*n1+16, -14.to.2*n2+16 /),id='Glr%bounds%gb%ibxxyy_c')
-      Glr%bounds%gb%ibyz_ff = f_malloc_ptr((/ 1.to.2, nfl2.to.nfu2, nfl3.to.nfu3 /),id='Glr%bounds%gb%ibyz_ff')
-      Glr%bounds%gb%ibzxx_f = f_malloc_ptr((/ 1.to.2, nfl3.to.nfu3, 2*nfl1-14.to.2*nfu1+16 /),id='Glr%bounds%gb%ibzxx_f')
-      Glr%bounds%gb%ibxxyy_f = f_malloc_ptr((/ 1.to.2, 2*nfl1-14.to.2*nfu1+16, 2*nfl2-14.to.2*nfu2+16 /),&
-                                   id='Glr%bounds%gb%ibxxyy_f')
-
-      Glr%bounds%sb%ibzzx_c = f_malloc_ptr((/ 1.to.2, -14.to.2*n3+16, 0.to.n1 /),id='Glr%bounds%sb%ibzzx_c')
-      Glr%bounds%sb%ibyyzz_c = f_malloc_ptr((/ 1.to.2, -14.to.2*n2+16, -14.to.2*n3+16 /),id='Glr%bounds%sb%ibyyzz_c')
-      Glr%bounds%sb%ibxy_ff = f_malloc_ptr((/ 1.to.2, nfl1.to.nfu1, nfl2.to.nfu2 /),id='Glr%bounds%sb%ibxy_ff')
-      Glr%bounds%sb%ibzzx_f = f_malloc_ptr((/ 1.to.2, -14+2*nfl3.to.2*nfu3+16, nfl1.to.nfu1 /),id='Glr%bounds%sb%ibzzx_f')
-      Glr%bounds%sb%ibyyzz_f = f_malloc_ptr((/ 1.to.2, -14+2*nfl2.to.2*nfu2+16, -14+2*nfl3.to.2*nfu3+16 /),&
-                                   id='Glr%bounds%sb%ibyyzz_f')
-
-      Glr%bounds%ibyyzz_r = f_malloc_ptr((/ 1.to.2,-14.to.2*n2+16,-14.to.2*n3+16 /),id='Glr%bounds%ibyyzz_r')
-
-      call make_all_ib(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,&
-         &   Glr%bounds%kb%ibxy_c,Glr%bounds%sb%ibzzx_c,Glr%bounds%sb%ibyyzz_c,&
-         &   Glr%bounds%kb%ibxy_f,Glr%bounds%sb%ibxy_ff,Glr%bounds%sb%ibzzx_f,Glr%bounds%sb%ibyyzz_f,&
-         &   Glr%bounds%kb%ibyz_c,Glr%bounds%gb%ibzxx_c,Glr%bounds%gb%ibxxyy_c,&
-         &   Glr%bounds%kb%ibyz_f,Glr%bounds%gb%ibyz_ff,Glr%bounds%gb%ibzxx_f,Glr%bounds%gb%ibxxyy_f,&
-         &   Glr%bounds%ibyyzz_r)
-
+      call locreg_bounds_from_grids(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
+           logrid_c,logrid_f,Glr%bounds)
    end if
 
 !!$   if (calculate_bounds .and. Glr%geocode == 'P' .and. Glr%hybrid_on) then
@@ -240,7 +182,6 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
        & PSPCODE_HGH_K_NLCC, PSPCODE_PSPIO
   use ao_inguess, only: lmax_ao
   use locreg_operations, only: set_wfd_to_wfd
-  use sparsematrix_init,only: distribute_on_tasks
   use locregs
   use f_ternary
   use pspiof_m, only: pspiof_pspdata_get_projector, pspiof_pspdata_get_n_projectors
@@ -271,7 +212,7 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   type(locreg_descriptors) :: plr
   type(locreg_storage) :: lr_storage
   integer, dimension(:), allocatable :: nbsegs_cf,keyg_lin
-  logical(f_byte), dimension(:,:,:), allocatable :: logrid
+  logical(f_byte), dimension(:,:,:), allocatable :: logridc, logridf
   integer, dimension(1) :: onevec
 
   call f_routine(id=subname)
@@ -352,15 +293,17 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   call lr_storage_init(lr_storage, nl%nregions)
 
   ! Parallelize over the atoms
-  logrid = f_malloc(lr%mesh_coarse%ndims,id='logrid')
+  logridc = f_malloc(lr%mesh_coarse%ndims,id='logridc')
+  logridf = f_malloc(lr%mesh_coarse%ndims,id='logridf')
   call distribute_on_tasks(at%astruct%nat, bigdft_mpi%iproc, bigdft_mpi%nproc, natp, isat)
   do iat = isat + 1, isat + natp
      plr = locreg_for_atomic_projector(nl%pbasis(iat), &
-          & lr%mesh_coarse, .not. dry_run, logrid)
+          & lr%mesh_coarse, .not. dry_run, logridc, logridf)
      !store the data for communication
      call steal_lr(lr_storage, iat, plr)
   end do
-  call f_free(logrid)
+  call f_free(logridc)
+  call f_free(logridf)
   ! Store other non atomic lr here.
 
   !put the locreg storage in a buffer

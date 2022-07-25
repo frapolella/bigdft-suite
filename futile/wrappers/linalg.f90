@@ -8,7 +8,7 @@
 !!    For the list of contributors, see ~/AUTHORS
 
 
-!> Modules which defines wrappers for the linear alegra.
+!> Modules which defines wrappers for the linear algebra.
 module wrapper_linalg
   use time_profiling, only: TIMING_UNINITIALIZED
   use f_precisions
@@ -30,7 +30,7 @@ module wrapper_linalg
 !!$
 !!$  !then retrieve the information, if not specified in the caller
 !!$  call f_get_evals(eig,eval)
-!!$  !or maybe by 
+!!$  !or maybe by
 !!$  call f_memcpy(eig%eval_ptr,eval)
 !!$
 !!$  !all the thinkg which have not been specified are then destroyed by
@@ -56,7 +56,7 @@ module wrapper_linalg
   end interface
   interface trtri
      module procedure trtri_simple,trtri_double
-  end interface 
+  end interface
   interface c_trtri
      module procedure c_trtri_simple,c_trtri_double
   end interface
@@ -433,9 +433,9 @@ contains
     complex(kind=4), intent(in) :: dx
     real(kind=4), intent(out) :: dy
     !call to BLAS routine
-    call f_timer_interrupt(TCAT_COPY_ARRAYS) 
+    call f_timer_interrupt(TCAT_COPY_ARRAYS)
     call SCOPY(n,dx,incx,dy,incy)
-    call f_timer_resume() 
+    call f_timer_resume()
   end subroutine copy_complex_real_simple
 
   subroutine copy_complex_real_double(n,dx,incx,dy,incy)
@@ -444,9 +444,9 @@ contains
     complex(kind=8), intent(in) :: dx
     real(kind=8), intent(out) :: dy
     !call to BLAS routine
-    call f_timer_interrupt(TCAT_COPY_ARRAYS) 
+    call f_timer_interrupt(TCAT_COPY_ARRAYS)
     call DCOPY(n,dx,incx,dy,incy)
-    call f_timer_resume() 
+    call f_timer_resume()
   end subroutine copy_complex_real_double
 
   subroutine copy_integer(n,dx,incx,dy,incy)
@@ -455,9 +455,9 @@ contains
     integer, intent(in) :: dx
     integer, intent(out) :: dy
     !custom blas routine
-    call f_timer_interrupt(TCAT_COPY_ARRAYS) 
+    call f_timer_interrupt(TCAT_COPY_ARRAYS)
     call icopy(n,dx,incx,dy,incy)
-    call f_timer_resume() 
+    call f_timer_resume()
   end subroutine copy_integer
 
   subroutine copy_simple(n,dx,incx,dy,incy)
@@ -466,9 +466,9 @@ contains
     real(kind=4), intent(in) :: dx
     real(kind=4), intent(out) :: dy
     !call to BLAS routine
-    call f_timer_interrupt(TCAT_COPY_ARRAYS) 
+    call f_timer_interrupt(TCAT_COPY_ARRAYS)
     call SCOPY(n,dx,incx,dy,incy)
-    call f_timer_resume() 
+    call f_timer_resume()
   end subroutine copy_simple
 
   subroutine copy_double(n,dx,incx,dy,incy)
@@ -477,9 +477,9 @@ contains
     real(kind=8), intent(in) :: dx
     real(kind=8), intent(out) :: dy
     !call to BLAS routine
-    call f_timer_interrupt(TCAT_COPY_ARRAYS) 
+    call f_timer_interrupt(TCAT_COPY_ARRAYS)
     call DCOPY(n,dx,incx,dy,incy)
-    call f_timer_resume() 
+    call f_timer_resume()
   end subroutine copy_double
 
   subroutine copy_double_to_simple(n,dx,incx,dy,incy)
@@ -488,9 +488,9 @@ contains
     real(kind=8), intent(in) :: dx
     real(kind=4), intent(out) :: dy
     !call to custom routine
-    call f_timer_interrupt(TCAT_COPY_ARRAYS) 
+    call f_timer_interrupt(TCAT_COPY_ARRAYS)
     call dscopy(n,dx,incx,dy,incy)
-    call f_timer_resume() 
+    call f_timer_resume()
   end subroutine copy_double_to_simple
 
   subroutine trmm_simple(side,uplo,transa,diag,m,n,alpha,a,lda,b,ldb)
@@ -720,7 +720,7 @@ contains
     real(kind=4) :: a
     real(kind=4) :: b
     real(kind=4) :: c
-    call f_timer_interrupt(TCAT_BLAS_GEMM) 
+    call f_timer_interrupt(TCAT_BLAS_GEMM)
     if (GPUblas) then
        !call to CUBLAS routine
        call cublas_SGEMM(transa,transb,m,n,k,alpha,a,lda,b,ldb,beta,c,ldc)
@@ -801,7 +801,7 @@ contains
     integer, intent(in) :: k,lda,ldc,n
     real(kind=4), intent(in) :: alpha,beta
     real(kind=4), intent(in) :: a
-    real(kind=4), intent(out) :: c 
+    real(kind=4), intent(out) :: c
     if (GPUblas) then
        !call to CUBLAS routine
        call cublas_SSYRK(uplo,trans,n,k,alpha,a,lda,beta,c,ldc)
@@ -817,7 +817,7 @@ contains
     integer, intent(in) :: k,lda,ldc,n
     real(kind=8), intent(in) :: alpha,beta
     real(kind=8), intent(in) :: a
-    real(kind=8), intent(out) :: c 
+    real(kind=8), intent(out) :: c
     if (GPUblas) then
        !call to CUBLAS routine
        call cublas_DSYRK(uplo,trans,n,k,alpha,a,lda,beta,c,ldc)
@@ -834,7 +834,7 @@ contains
     integer, intent(in) :: k,lda,ldc,n
     real(kind=4), intent(in) :: alpha,beta
     real(kind=4), intent(in) :: a
-    real(kind=4), intent(out) :: c 
+    real(kind=4), intent(out) :: c
     if (GPUblas) then
        !call to CUBLAS routine
        call cublas_CHERK(uplo,trans,n,k,alpha,a,lda,beta,c,ldc)
@@ -850,7 +850,7 @@ contains
     integer, intent(in) :: k,lda,ldc,n
     real(kind=8), intent(in) :: alpha,beta
     real(kind=8), intent(in) :: a
-    real(kind=8), intent(out) :: c 
+    real(kind=8), intent(out) :: c
     !call to BLAS routine
     call ZHERK(uplo,trans,n,k,alpha,a,lda,beta,c,ldc)
   end subroutine herk_double

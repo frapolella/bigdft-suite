@@ -146,17 +146,25 @@ def read_pdb(ifile, include_chain=False, disable_warnings=False,
 
 def reorder_fragments(frags):
     chs = {}
+    good = True
     for frag in frags:
-        chres, num = frag.split(':')
+        chnum = frag.split(':')
+        if len(chnum) != 2:
+            good = False
+            break
+        chres, num = chnum
         if "-" in chres:
             ch, res = chres.split('-')
         else:
             ch = 'A'
         subch = chs.setdefault(ch, {})
         if int(num) in subch:
-            return frags  # reordering not possible - incoherent fragments
+            good = False
+            break
         else:
             subch[int(num)] = frag
+    if not good:
+        return frags  # reordering not possible - incoherent fragments
     lis = []
     for ch in sorted(chs.keys()):
         for fr in sorted(chs[ch].keys()):

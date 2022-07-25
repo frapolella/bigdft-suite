@@ -1,10 +1,10 @@
-#defines the class of the polar plot
+# defines the class of the polar plot
 class polar_axis():
-  step=5
-  def __init__(self,fig,ax,data):
-    self.fig = fig #pylab.figure()
-    self.ax = ax #pylab.axes([0.025,0.025,0.95,0.95], polar=True)
-    self.data=data
+  step = 5
+  def __init__(self, fig, ax, data):
+    self.fig = fig  # pylab.figure()
+    self.ax = ax  # pylab.axes([0.025,0.025,0.95,0.95], polar=True)
+    self.data = data
     self.reset=True
     self.ax.cla()
     datatmp=self.data
@@ -195,10 +195,16 @@ class polar_axis():
       if brk: break
     return data
 
+
 class TimeData:
-  barwidth=0.9#0.35
-  ignored_counters=['CPU parallelism','Routines timing and number of calls','SUMMARY','Report timestamp','Hostnames']
-  def __init__(self,*filenames,**kwargs):
+  barwidth = 0.9  # 0.35
+  ignored_counters = ['CPU parallelism',
+                      'Routines timing and number of calls',
+                      'SUMMARY',
+                      'Report timestamp',
+                      'Hostnames']
+
+  def __init__(self, *filenames, **kwargs):
     """
     Class to analyze the timing from a Futile run
     ------
