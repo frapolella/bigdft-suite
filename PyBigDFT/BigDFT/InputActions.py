@@ -742,14 +742,30 @@ def set_psp_file(inp, filename=None, element=None):
        element(str): the element symbol for the PSP.
            Employs the psp name if absent
     """
+    from yaml import load, SafeLoader
     if element is None:
-        element = filename.split('.')[-1]
-    # convert the file into a yaml-string which will be read by the code
+        split = filename.split('.')
+        if split[-1] == "yaml":
+            element = split[-2]
+        else:
+            element = split[-1]
+
+    # Read in line by line.
     psp_per_line = []
     with open(filename) as pspfile:
         for line in pspfile.readlines():
             psp_per_line += [line]
-    __set__(inp, 'psppar.'+element, ''.join(psp_per_line))
+
+    # Try reading as a yaml dict
+    data = load("".join(psp_per_line), Loader=SafeLoader)
+    __set__(inp, 'psppar.' + element, data)
+
+    if isinstance(data, dict):
+        # If it is a yaml dict, just set it.
+        __set__(inp, 'psppar.' + element, data)
+    else:
+        # convert the file into a yaml-string which will be read by the code
+        __set__(inp, 'psppar.' + element, ''.join(psp_per_line))
 
 
 def set_psp_directory(inp, directory='.'):
@@ -771,6 +787,24 @@ def set_psp_nlcc(inp):
     """
     from os.path import join, abspath, dirname
     path = abspath(join(dirname(__file__), "Database", "psppar", "SS"))
+    set_psp_directory(inp, path)
+
+
+def set_psp_krack(inp, functional="PBE"):
+    """
+    Employed the built in Krack pseudopotentials.
+
+    Warning: For certain elements, there are multiple Krack pseudopotentials
+    available with different numbers of electrons. We have choosen the smallest
+    number of electrons as the default behavior. Importantly, the number of
+    electrons when using the LDA or PBE versions may be different.
+
+    Args:
+        functional (str): Either "PBE" or "LDA".
+    """
+    from os.path import join, abspath, dirname
+    path = abspath(join(dirname(__file__), "Database", "psppar", "Krack",
+                   functional.upper()))
     set_psp_directory(inp, path)
 
 
