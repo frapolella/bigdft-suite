@@ -1,9 +1,21 @@
 from BigDFT.RemoteRunnerUtils import CallableAttrDict
 from BigDFT.URL import URL
 
-
 class HokusaiScript(CallableAttrDict):
-    def __str__(self):
+    """
+    The Hokusai Blue Wave supercomputer hosted at RIKEN.
+    """
+    def __init__(self):
+        self.number_of_nodes = 1
+        self.mpi = 1
+        self.omp = 40
+        self.time = "0:10:00"
+        self.project = "Q22460"
+        self.submitter = "pjsub"
+        self.prefix = "/home/wddawson/binaries/bdft/install"
+        self.environment = "remote"
+
+    def __str__(self):        
         ppn = int(self.mpi/self.number_of_nodes)
         top = "#!/bin/sh\n"
         top += "#PJM -L rscunit=bwmpc\n"
@@ -20,15 +32,10 @@ class HokusaiScript(CallableAttrDict):
                   ' -ppn ' + str(ppn) + '"\n'
         middle += "source " + self.prefix + "/bin/bigdftvars.sh\n"
         middle += "export OMP_NUM_THREADS=" + str(self.omp) + "\n"    
-        middle += "conda activate remote_bigdft\n"
+        middle += "conda activate " + self.environment + "\n"
         
         return top + middle
     
 
 submission_script = HokusaiScript()
-submission_script.prefix = "/home/wddawson/binaries/bds/install"
-submission_script.project = "Q21460"
-submission_script.submitter = "pjsub"
-
-
 url = URL(host="hokusai.riken.jp")

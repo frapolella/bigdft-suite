@@ -274,6 +274,45 @@ class BigDFTool(object):
 
         return remapping
 
+    def fragment_small_molecule(self, sys, view, cutoff=0.05, 
+                                maxiter=100, verbose=False, seed=0):
+        """
+        Stochastic algorithm for automatically fragmenting small molecules.
+
+        Args:
+            sys (BigDFT.Systems.System): the system to fragment.
+            view (BigDFT.Systems.FragmentView): a view of the system.
+            cutoff (float): the purity cutoff.
+            maxiter (int): how many iterations to perform.
+            verbose (bool): optionally it will print out the progress.
+            seed (int): a seed value, as this is a stochastic process.
+
+        Returns:
+            (dict): a mapping from the original fragments to the new fragments.
+            (BigDFT.Systems.FragmentView): the new fragment view.
+        """
+        from numpy import random
+        random.seed(seed)
+
+        # Original
+        nfrag = 0
+        mapping = {x: x for x in sys}
+
+        if verbose:
+            print("Iteration", "Number of Fragments")
+
+        # Loop
+        for i in range(maxiter):
+            new_mapping = self.auto_fragment(sys, view, cutoff, rand=True)
+            if nfrag < len(new_mapping):
+                mapping = new_mapping
+                nfrag = len(mapping)
+                if verbose:
+                    print(i, nfrag)
+
+        new_view = view.refragment(mapping)
+        return mapping, new_view
+
     def fragment_mask_matrix(self, sys, mat, fragments, log):
         """
         Sometimes we don't want to store an entire matrix, just the parts
