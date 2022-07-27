@@ -10,9 +10,6 @@
       href="https://gitlab.gnome.org/GNOME/"/>
   <repository type="svn" name="svn.abisource.com"
       href="http://svn.abisource.com/"/>
-  <repository type="cvs" name="elysium-project.sf.net"
-      cvsroot=":pserver:anonymous@elysium-project.cvs.sourceforge.net:/cvsroot/elysium-project"
-      password=""/>
   <repository type="cvs" name="refdbg.sf.net"
       cvsroot=":pserver:anonymous@refdbg.cvs.sourceforge.net:/cvsroot/refdbg"
       password=""/>
@@ -22,22 +19,14 @@
     href="git://github.com/"/>
   <repository type="git" name="gitlab.com"
     href="https://gitlab.com/"/>
-  <repository type="svn" name="svn.tinymail.org"
-    href="https://svn.tinymail.org/svn/tinymail/" />
-  <repository type="git" name="git.maemo.org"
-    href="https://git.maemo.org/" />
   <repository type="git" name="gitlab.freedesktop.org"
       href="https://gitlab.freedesktop.org/"/>
   <repository type="git" name="git.freedesktop.org"
       href="git://anongit.freedesktop.org/git/"/>
   <repository type="bzr" name="launchpad.net"
       href="lp:"/>
-  <repository type="bzr" name="bzr.burtonini.com"
-      href="http://burtonini.com/bzr/"/>
-  <repository type="svn" name="elisa.code.fluendo.com"
-      href="https://code.fluendo.com/elisa/svn/"/>
-  <repository type="svn" name="pigment.code.fluendo.com"
-      href="https://code.fluendo.com/pigment/svn/"/>
+  <repository type="git" name="git.launchpad.net"
+      href="https://git.launchpad.net/" />
   <repository type="git" name="git.kernel.org"
       href="git://git.kernel.org/pub/scm/"/>
   <repository type="mtn" name="pidgin.im"
@@ -50,58 +39,26 @@
       trunk-template="trunk/%(module)s"
       branches-template="branches/%(branch)"
       tags-template="tags/%(tag)" />
-  <repository type="svn" name="svn.thomas.apestaart.org"
-      href="http://thomas.apestaart.org/moap/svn/"/>
-  <repository type="git" name="git.capuchin.gnome.org"
-    href="http://www.gnome.org/~sebp/git/"/>
-  <repository type="svn" name="hotwire.googlecode.com"
-      href="http://hotwire-shell.googlecode.com/svn/"/>
   <repository type="hg" name="hg.circular-chaos.org"
     href="http://hg.circular-chaos.org" />
-  <repository type="svn" name="svn.async.com.br"
-      href="svn://svn.async.com.br/"/>
-  <repository type="svn" name="flumotion.code.fluendo.com"
-      href="https://code.fluendo.com/flumotion/svn/"/>
   <repository type="tarball" name="matchbox-project.org"
       href="http://matchbox-project.org/sources/"/>
-  <repository type="git" name="fishsoup.net"
-      href="git://git.fishsoup.net/"/>
-  <repository type="git" name="diracvideo.org"
-    href="git://diracvideo.org/git/"/>
   <repository type="git" name="git.xfce.org"
       href="git://git.xfce.org"/>
-  <repository type="git" name="git.dronelabs.com"
-      href="git://git.dronelabs.com"/>
-  <repository type="git" name="git.moblin.org"
-      href="git://git.moblin.org"/>
   <repository type="git" name="git.ardour.org"
       href="git://git.ardour.org/"/>
   <repository type="git" name="gitorious.org"
       href="https://gitorious.org/"/>
   <repository type="tarball" name="samba.org"
       href="https://ftp.samba.org/pub/"/>
-  <repository type="tarball" name="sourceforge.net"
-      href="http://prdownloads.sourceforge.net/sourceforge/"/>
-  <repository type="svn" name="xchat.sf.net"
-      href="https://xchat.svn.sourceforge.net/svnroot/"
-      trunk-template="%(module)s"
-      branches-template="%(branch)s"
-      tags-template="%(tag)s"/>
   <repository type="tarball" name="openchange.org"
       href="http://tracker.openchange.org/attachments/download/"/>
   <repository type="tarball" name="gnome.org"
       href="https://download.gnome.org/sources/"/>
-  <repository type="git" name="fedorahosted.org"
-      href="git://git.fedorahosted.org/git/"/>
   <repository type="svn" name="opalvoip.sf.net"
       href="https://svn.code.sf.net/p/opalvoip/code/"/>
   <repository type="svn" name="valgrind.org"
       href="svn://svn.valgrind.org/valgrind/"/>
-  <repository type="bzr" name="research.operationaldynamics.com"
-    href="http://research.operationaldynamics.com/bzr"/>
-  <repository type="git" name="source.puri.sm"
-      href="https://source.puri.sm"/>
-
   <repository type="tarball" name="dbus"
     href="http://dbus.freedesktop.org/releases/"/>
   <repository type="tarball" name="nice.freedesktop.org"
@@ -114,13 +71,10 @@
       href="https://github.com/"/>
   <repository type="tarball" name="monogithub"
     href="https://github.com/downloads/mono/dbus-sharp/"/>
-  <repository type="tarball" name="github.com/metabrainz"
-      href="https://github.com/downloads/metabrainz/"/>
   <repository type="tarball" name="downloads.sourceforge.net"
       href="http://downloads.sourceforge.net/"/>
   <repository type="tarball" name="freedesktop.org"
       href="http://freedesktop.org/software/"/>
-
 
   <include href="gnome-apps-latest.modules"/>
 
@@ -174,7 +128,6 @@
       <dep package="glib"/>
       <dep package="gtk+-3"/>
       <dep package="gstreamer"/>
-      <dep package="gst-plugins-base"/>
       <dep package="libcanberra"/>
       <dep package="libnotify"/>
       <dep package="libxml2"/>
@@ -183,9 +136,13 @@
     <suggests>
       <dep package="nautilus"/>
       <dep package="totem-pl-parser"/>
-      <dep package="tracker"/>
+      <dep package="tracker-2"/>
     </suggests>
   </autotools>
+
+  <distutils id="codespell" python3="1">
+    <branch repo="github.com" module="codespell-project/codespell"/>
+  </distutils>
 
   <autotools id="dbus-python" autogenargs="PYTHON_VERSION=3">
     <branch module="dbus-python/dbus-python-1.2.12.tar.gz" version="1.2.12"
@@ -220,8 +177,7 @@
     </suggests>
   </autotools>
 
-  <cmake id="FeedReader"
-         cmakeargs="-DUSE_WEBKIT_4=ON -DWITH_LIBUNITY=OFF">
+  <meson id="FeedReader">
     <branch repo="github.com" checkoutdir="FeedReader" module="jangernert/FeedReader.git"/>
     <dependencies>
       <dep package="gtk+-3"/>
@@ -234,10 +190,10 @@
       <dep package="vala"/>
       <dep package="WebKit"/>
       <dep package="sqlite3"/>
-      <dep package="librest"/>
+      <dep package="librest-0.7"/>
       <dep package="libnotify"/>
     </dependencies>
-  </cmake>
+  </meson>
 
   <autotools id="gconf"
              autogenargs="--enable-gtk --with-gtk=3.0 --disable-orbit">
@@ -254,7 +210,7 @@
   </autotools>
 
   <meson id="geary">
-    <branch revision="mainline"/>
+    <branch/>
     <dependencies>
       <dep package="glib"/>
       <dep package="gmime"/>
@@ -273,12 +229,12 @@
     <branch repo="github.com" checkoutdir="corebird" module="baedert/corebird.git"/>
     <dependencies>
       <dep package="glib-networking"/>
-      <dep package="gst-plugins-base"/>
+      <dep package="gstreamer"/>
       <dep package="gtk+-3"/>
       <dep package="intltool"/>
       <dep package="json-glib"/>
       <dep package="libgee"/>
-      <dep package="librest"/>
+      <dep package="librest-0.7"/>
       <dep package="librsvg"/>
       <dep package="libsoup"/>
       <dep package="sqlite3"/>
@@ -327,7 +283,7 @@
       <dep package="glib"/>
       <dep package="gtk+-3"/>
       <dep package="pygobject"/>
-      <dep package="tracker"/>
+      <dep package="tracker-2"/>
       <dep package="WebKit"/>
     </dependencies>
   </autotools>
@@ -364,20 +320,20 @@
   <autotools id="java-atk-wrapper">
     <branch/>
     <dependencies>
-      <dep package="at-spi2-atk"/>
+      <dep package="at-spi2-core"/>
       <dep package="gobject-introspection"/>
       <dep package="glib"/>
       <dep package="gconf"/>
     </dependencies>
   </autotools>
 
-  <autotools id="libbtctl">
-    <branch/>
+  <meson id="libcloudproviders">
+    <branch repo="gitlab.gnome.org" checkoutdir="libcloudproviders" module="World/libcloudproviders.git"/>
     <dependencies>
-      <dep package="gtk+-2"/>
       <dep package="glib"/>
+      <dep package="gobject-introspection"/>
     </dependencies>
-  </autotools>
+  </meson>
 
   <autotools id="libgee-0.6">
     <pkg-config>gee-1.0.pc</pkg-config>
@@ -387,6 +343,7 @@
     <dependencies>
       <dep package="glib"/>
       <dep package="gobject-introspection"/>
+      <dep package="m4-common"/>
       <dep package="vala"/>
     </dependencies>
   </autotools>
@@ -411,6 +368,14 @@
       <dep package="dbus-glib"/>
     </dependencies>
   </autotools>
+
+  <meson id="libwnck">
+    <branch/>
+    <dependencies>
+      <dep package="gtk+-3" />
+      <dep package="startup-notification" />
+    </dependencies>
+  </meson>
 
   <autotools id="libwnck-2">
     <branch revision="gnome-2-30" checkoutdir="libwnck-2" module="libwnck"/>
@@ -487,7 +452,7 @@
     </dependencies>
   </autotools>
 
-  <autotools id="nautilus-actions">
+  <autotools id="filemanager-actions" autogen-sh="autoreconf">
     <branch/>
     <dependencies>
       <dep package="nautilus"/>
@@ -513,7 +478,6 @@
     <dependencies>
       <dep package="gedit"/>
       <dep package="gucharmap"/>
-      <dep package="zeitgeist"/>
     </dependencies>
     <suggests>
       <dep package="dbus-python"/>
@@ -595,8 +559,6 @@
     <branch repo="github.com" module="01org/gstreamer-vaapi"/>
     <dependencies>
       <dep package="gstreamer"/>
-      <dep package="gst-plugins-base"/>
-      <dep package="gst-plugins-bad"/>
       <dep package="libva"/>
     </dependencies>
   </autotools>
@@ -654,18 +616,6 @@
     </dependencies>
   </autotools>
 
-  <autotools id="gst-libav"
-             autogenargs="--disable-fatal-warnings">
-    <branch repo="gitlab.freedesktop.org"
-            revision="1.10"
-            module="gstreamer/gst-libav.git"
-            checkoutdir="gst-libav"/>
-    <dependencies>
-      <dep package="gstreamer"/>
-      <dep package="gst-plugins-base"/>
-    </dependencies>
-  </autotools>
-
   <autotools id="gst-python" autogenargs="PYTHON=python3">
     <branch repo="gitlab.freedesktop.org"
             module="gstreamer/gst-python.git"
@@ -673,7 +623,6 @@
     <dependencies>
       <dep package="pygobject"/>
       <dep package="gstreamer"/>
-      <dep package="gst-plugins-base"/>
     </dependencies>
   </autotools>
 
@@ -702,15 +651,16 @@
     </dependencies>
   </meson>
 
-  <autotools id="fprintd">
+  <meson id="fprintd">
     <branch repo="gitlab.freedesktop.org"
             module="libfprint/fprintd.git"
             checkoutdir="fprintd"/>
     <dependencies>
       <dep package="libfprint"/>
       <dep package="dbus-glib"/>
+      <dep package="libsystemd"/>
     </dependencies>
-  </autotools>
+  </meson>
 
   <autotools id="planner">
     <branch/>
@@ -751,18 +701,8 @@
 
   <distutils id="pycairo-python2">
     <branch repo="github.com" module="pygobject/pycairo.git"
+            revision="pycairo-1.18"
             checkoutdir="pycairo-python2"/>
-  </distutils>
-
-  <!-- Python 2 build of pygobject, until everything gets ported to Python 3 -->
-  <distutils id="pygobject-python2">
-    <branch module="pygobject" checkoutdir="pygobject-python2"/>
-    <dependencies>
-      <dep package="glib"/>
-      <dep package="pycairo-python2"/>
-      <dep package="python2-devel"/>
-      <dep package="gobject-introspection"/>
-    </dependencies>
   </distutils>
 
   <autotools id="pygtk">
@@ -788,17 +728,6 @@
       <dep package="pygobject"/>
     </dependencies>
   </distutils>
-
-  <autotools id="tinymail" autogenargs="--with-platform=gnome-desktop">
-    <branch repo="svn.tinymail.org" module="trunk"  checkoutdir="tinymail" />
-  </autotools>
-
-  <autotools id="modest" autogenargs="--with-platform=gnome">
-    <branch repo="git.maemo.org" module="projects/modest" />
-    <dependencies>
-      <dep package="tinymail"/>
-    </dependencies>
-  </autotools>
 
   <autotools id="libgdamm-5-0">
     <branch revision="libgdamm-5-0" module="libgdamm" checkoutdir="libgdamm-5-0"/>
@@ -878,21 +807,10 @@
     <dependencies>
       <dep package="gtkmm-3"/>
       <dep package="gstreamer"/>
-      <dep package="gst-plugins-base"/>
     </dependencies>
     <suggests>
-      <dep package="gst-plugins-good"/>
-      <dep package="gst-libav"/>
       <dep package="gst-plugins-ugly"/>
     </suggests>
-  </autotools>
-
-  <autotools id="gstreamermm-plugins-good">
-    <branch/>
-    <dependencies>
-      <dep package="gst-plugins-good"/>
-      <dep package="gstreamermm"/>
-    </dependencies>
   </autotools>
 
   <autotools id="geglmm">
@@ -1012,27 +930,12 @@
     </dependencies>
   </autotools>
 
-  <autotools id="xchat">
-    <branch repo="xchat.sf.net" module="xchat" />
-    <dependencies>
-      <dep package="gtk+-2"/>
-      <dep package="libxml2"/>
-    </dependencies>
-  </autotools>
-
   <autotools id="camorama">
     <branch/>
     <dependencies>
       <dep package="gtk+-2"/>
       <dep package="gconf"/>
       <dep package="libglade"/>
-    </dependencies>
-  </autotools>
-
-  <autotools id="gtk-engines-cleanice">
-    <branch repo="elysium-project.sf.net"/>
-    <dependencies>
-      <dep package="gtk+-2"/>
     </dependencies>
   </autotools>
 
@@ -1181,8 +1084,6 @@
     <dependencies>
       <dep package="glib"/>
       <dep package="gstreamer"/>
-      <dep package="gst-plugins-base"/>
-      <dep package="gst-plugins-bad"/>
     </dependencies>
   </meson>
 
@@ -1193,10 +1094,6 @@
       <dep package="gobject-introspection"/>
       <dep package="gstreamer"/>
       <dep package="gst-editing-services"/>
-      <dep package="gst-libav"/>
-      <dep package="gst-plugins-bad"/>
-      <dep package="gst-plugins-base"/>
-      <dep package="gst-plugins-good"/>
       <dep package="gst-plugins-ugly"/>
       <dep package="gst-python"/>
       <dep package="gtk+-3"/>
@@ -1343,22 +1240,6 @@
     </dependencies>
   </metamodule>
 
-  <autotools id="elisa">
-    <branch repo="elisa.code.fluendo.com" module="trunk" />
-    <dependencies>
-      <dep package="pygtk"/>
-      <dep package="pigment"/>
-    </dependencies>
-  </autotools>
-
-  <autotools id="pigment">
-    <branch repo="pigment.code.fluendo.com" module="trunk" />
-    <dependencies>
-      <dep package="gtk+-2"/>
-      <dep package="pygtk"/>
-    </dependencies>
-  </autotools>
-
   <autotools id="gnome-lirc-properties">
     <branch />
     <dependencies>
@@ -1426,7 +1307,7 @@
       <dep package="gtkmm-utils"/>
       <dep package="goocanvas"/>
       <dep package="dbus-glib"/>
-      <dep package="tracker"/>
+      <dep package="tracker-2"/>
     </dependencies>
   </autotools>
 
@@ -1540,12 +1421,6 @@
    </suggests>
  </autotools>
 
- <autotools id="moap">
-   <branch repo="svn.thomas.apestaart.org"
-           module="trunk"
-           checkoutdir="moap"/>
- </autotools>
-
  <autotools id="capuchin">
    <branch/>
    <dependencies>
@@ -1554,24 +1429,6 @@
      <dep package="mono"/>
    </dependencies>
  </autotools>
-
- <autotools id="capuchin-glib">
-   <branch repo="git.capuchin.gnome.org"
-           module="capuchin-glib.git" checkoutdir="capuchin-glib"/>
-   <dependencies>
-     <dep package="dbus-glib"/>
-   </dependencies>
- </autotools>
-
- <distutils id="hotwire">
-   <branch repo="hotwire.googlecode.com"
-           module="trunk"
-           checkoutdir="hotwire"/>
-   <dependencies>
-     <dep package="pygtk"/>
-     <dep package="desktop-file-utils"/>
-   </dependencies>
- </distutils>
 
  <meson id="d-feet">
    <mesonargs value="-Dtests=false"/>
@@ -1605,6 +1462,24 @@
     </dependencies>
   </autotools>
 
+  <meson id="umockdev">
+    <branch repo="github.com"
+            module="martinpitt/umockdev.git"
+            checkoutdir="umockdev"/>
+  </meson>
+
+  <distutils id="python-dbusmock" python3="1">
+    <branch repo="github.com"
+            module="martinpitt/python-dbusmock.git"
+            checkoutdir="python-dbusmock"/>
+  </distutils>
+
+  <distutils id="hotdoc" python3="1">
+    <branch repo="github.com"
+            module="hotdoc/hotdoc.git"
+            checkoutdir="hotdoc"/>
+  </distutils>
+
   <tarball id="gnokii" version="0.6.26">
     <source href="http://www.gnokii.org/download/gnokii/gnokii-0.6.26.tar.bz2"
             md5sum="dcb81aa203f9ae4167b5045b7b8177e1" size="2059415"/>
@@ -1625,19 +1500,17 @@
     </dependencies>
   </tarball>
 
-  <autotools id="transmission">
+  <cmake id="transmission">
     <branch repo="github.com"
             module="transmission/transmission.git"
             checkoutdir="transmission"/>
     <dependencies>
-      <dep package="gtk+-2"/>
-      <dep package="intltool"/>
+      <dep package="gtkmm-3"/>
     </dependencies>
     <suggests>
-      <dep package="dbus-glib"/>
       <dep package="libnotify"/>
     </suggests>
-  </autotools>
+  </cmake>
 
   <autotools id="goocanvas-2.0">
     <branch revision="goocanvas-2.0" module="goocanvas" checkoutdir="goocanvas-2.0"/>
@@ -1649,7 +1522,7 @@
   <autotools id="goocanvas">
     <branch/>
     <dependencies>
-      <dep package="gtk+"/>
+      <dep package="gtk4"/>
     </dependencies>
   </autotools>
 
@@ -1686,39 +1559,6 @@
      <dep package="nautilus-python"/>
    </dependencies>
   </distutils>
-
-  <distutils id="zebu">
-    <branch repo="bzr.burtonini.com" module="zebu" checkoutdir="zebu"/>
-   <dependencies>
-     <dep package="pygtk"/>
-   </dependencies>
-  </distutils>
-
-  <distutils id="kiwi">
-    <branch repo="svn.async.com.br" module="kiwi/trunk" checkoutdir="kiwi"/>
-    <dependencies>
-      <dep package="pygtk"/>
-    </dependencies>
-  </distutils>
-
-  <!-- This is probably too difficult to build in jhbuild.
-  <repository type="tarball" name="twistedmatrix.com"
-      href="http://tmrc.mit.edu/mirror/twisted/Twisted/2.5/"/>
-  <distutils id="twisted-core">
-    <branch repo="twistedmatrix.com" module="TwistedCore-2.5.0.tar.bz2"
-      version="2.5.0" md5sum="cf8d8d73c3b58b79c6a16b5fc23d5b61" size="2049409" />
-    <dependencies/>
-  </distutils>
-  -->
-
-  <autotools id="flumotion">
-    <branch repo="flumotion.code.fluendo.com" module="flumotion/trunk" checkoutdir="flumotion"/>
-    <dependencies>
-      <dep package="kiwi"/>
-      <dep package="gst-python-0.10"/>
-      <!-- <dep package="twisted-core"/> -->
-    </dependencies>
-  </autotools>
 
   <autotools id="gnome-sound-theme">
     <branch/>
@@ -1870,7 +1710,6 @@
     <dependencies>
       <dep package="glib"/>
       <dep package="gstreamer"/>
-      <dep package="gst-plugins-base"/>
     </dependencies>
   </meson>
 
@@ -1881,8 +1720,6 @@
      <dep package="gstreamer"/>
      <dep package="gst-rtsp-server"/>
      <dep package="vala"/>
-     <dep package="gst-plugins-good"/>
-     <dep package="gst-plugins-bad"/>
      <dep package="libgee"/>
      <dep package="sqlite3"/>
      <dep package="pygobject"/>
@@ -2026,32 +1863,6 @@
     </dependencies>
   </autotools>
 
-  <tarball id="qt" version="4.5.2" autogenargs="-opensource -confirm-license">
-    <source href="http://get.qt.nokia.com/qt/source/qt-x11-opensource-src-4.5.2.tar.gz"
-            hash="sha256:4e4c8619335cac14ba0c52d1555fab549a562fb774c1c08dcbd2be9de38120a2"
-            md5sum="d8bcc070a58db25c228b7729ffad4550" size="125803421" />
-    <dependencies>
-      <dep package="glib"/>
-    </dependencies>
-  </tarball>
-
-  <!-- qlom is a Qt-based viewer for Glom databases, using libglom. -->
-  <autotools id="qlom">
-    <branch repo="github.com" module="amigadave/qlom.git" checkoutdir="qlom" />
-    <dependencies>
-      <dep package="qt"/>
-      <dep package="glom"/>
-    </dependencies>
-  </autotools>
-
-  <autotools id="ethos">
-    <branch repo="git.dronelabs.com" />
-    <dependencies>
-      <dep package="glib"/>
-      <dep package="gtk+-2"/>
-    </dependencies>
-  </autotools>
-
   <autotools id="emerillon">
     <branch />
     <dependencies>
@@ -2059,7 +1870,7 @@
       <dep package="gtk+-3"/>
       <dep package="libchamplain"/>
       <dep package="libpeas"/>
-      <dep package="librest"/>
+      <dep package="librest-0.7"/>
     </dependencies>
   </autotools>
 
@@ -2337,59 +2148,71 @@
     </dependencies>
   </autotools>
 
-  <autotools id="network-manager-pptp">
-    <branch/>
+  <autotools id="NetworkManager-pptp"
+             autogenargs="--with-libnm-glib=no"
+             supports-non-srcdir-builds="no">
+    <branch repo="gitlab.gnome.org"
+            module="GNOME/NetworkManager-pptp.git"
+            checkoutdir="NetworkManager-pptp"/>
     <dependencies>
       <dep package="glib"/>
       <dep package="dbus-glib"/>
       <dep package="gtk+-3"/>
-      <dep package="gconf"/>
       <dep package="gnome-keyring"/>
       <dep package="NetworkManager"/>
+      <dep package="libnma"/>
       <dep package="libnotify"/>
-      <dep package="network-manager-applet"/>
    </dependencies>
   </autotools>
 
-  <autotools id="network-manager-openvpn">
-    <branch/>
+  <autotools id="NetworkManager-openvpn"
+             autogenargs="--with-libnm-glib=no"
+             supports-non-srcdir-builds="no">
+    <branch repo="gitlab.gnome.org"
+            module="GNOME/NetworkManager-openvpn.git"
+            checkoutdir="NetworkManager-openvpn"/>
     <dependencies>
       <dep package="glib"/>
       <dep package="dbus-glib"/>
       <dep package="gtk+-3"/>
-      <dep package="gconf"/>
       <dep package="gnome-keyring"/>
       <dep package="NetworkManager"/>
+      <dep package="libnma"/>
       <dep package="libnotify"/>
-      <dep package="network-manager-applet"/>
    </dependencies>
   </autotools>
 
-  <autotools id="network-manager-vpnc">
-    <branch/>
+  <autotools id="NetworkManager-vpnc"
+             autogenargs="--with-libnm-glib=no"
+             supports-non-srcdir-builds="no">
+    <branch repo="gitlab.gnome.org"
+            module="GNOME/NetworkManager-vpnc.git"
+            checkoutdir="NetworkManager-vpnc"/>
     <dependencies>
       <dep package="glib"/>
       <dep package="dbus-glib"/>
       <dep package="gtk+-3"/>
-      <dep package="gconf"/>
       <dep package="gnome-keyring"/>
       <dep package="NetworkManager"/>
+      <dep package="libnma"/>
       <dep package="libnotify"/>
-      <dep package="network-manager-applet"/>
    </dependencies>
   </autotools>
 
-  <autotools id="network-manager-openconnect">
-    <branch/>
+  <autotools id="NetworkManager-openconnect"
+             autogenargs="--with-libnm-glib=no"
+             supports-non-srcdir-builds="no">
+    <branch repo="gitlab.gnome.org"
+            module="GNOME/NetworkManager-openconnect.git"
+            checkoutdir="NetworkManager-openconnect"/>
     <dependencies>
       <dep package="glib"/>
       <dep package="dbus-glib"/>
       <dep package="gtk+-3"/>
-      <dep package="gconf"/>
       <dep package="gnome-keyring"/>
       <dep package="NetworkManager"/>
+      <dep package="libnma"/>
       <dep package="libnotify"/>
-      <dep package="network-manager-applet"/>
    </dependencies>
   </autotools>
 
@@ -2413,7 +2236,6 @@
             module="gstreamer/gst-plugins-ugly.git"/>
     <dependencies>
       <dep package="gstreamer"/>
-      <dep package="gst-plugins-base"/>
     </dependencies>
   </meson>
 
@@ -2456,22 +2278,9 @@
     </dependencies>
   </autotools>
 
-  <autotools id="tepl">
-    <branch/>
-    <dependencies>
-      <dep package="m4-common"/>
-      <dep package="gtk-doc"/>
-      <dep package="gtksourceview"/>
-      <dep package="amtk"/>
-      <dep package="libxml2"/>
-      <dep package="uchardet"/>
-    </dependencies>
-  </autotools>
-
   <autotools id="gnome-latex">
     <branch/>
     <dependencies>
-      <dep package="m4-common"/>
       <dep package="gtk-doc"/>
       <dep package="intltool"/>
       <dep package="appstream-glib"/>
@@ -2678,21 +2487,32 @@
     </dependencies>
   </autotools>
 
-  <autotools id="libxmlplusplus-3">
-    <branch repo="gitlab.gnome.org" checkoutdir="libxmlplusplus-3" module="GNOME/libxmlplusplus.git" revision="libxml++-3-2"/>
+  <meson id="libxmlplusplus-3">
+    <branch repo="github.com" checkoutdir="libxmlplusplus-3"
+            module="libxmlplusplus/libxmlplusplus.git" revision="libxml++-3-2"/>
     <dependencies>
       <dep package="libxml2"/>
       <dep package="glibmm-2.4"/>
     </dependencies>
-  </autotools>
+  </meson>
 
-  <autotools id="libxmlplusplus">
-    <branch/>
+  <meson id="libxmlplusplus-4">
+    <branch repo="github.com" checkoutdir="libxmlplusplus-4"
+            module="libxmlplusplus/libxmlplusplus.git" revision="libxml++-4-0"/>
     <dependencies>
       <dep package="libxml2"/>
       <dep package="glibmm"/>
     </dependencies>
-  </autotools>
+  </meson>
+
+  <meson id="libxmlplusplus">
+    <branch repo="github.com" checkoutdir="libxmlplusplus"
+            module="libxmlplusplus/libxmlplusplus.git"/>
+    <dependencies>
+      <dep package="libxml2"/>
+      <dep package="mm-common"/>
+    </dependencies>
+  </meson>
 
   <autotools id="mono">
     <branch module="mono/mono-4.4.0.122.tar.bz2" version="4.4.0"
@@ -2867,10 +2687,19 @@
     </dependencies>
   </meson>
 
-  <autotools id="gimp" autogenargs="--disable-print --without-gnomevfs">
+  <meson id="snicer">
+    <branch repo="gitlab.gnome.org" checkoutdir="snicer" module="jensgeorg/snicer.git"/>
+    <dependencies>
+      <dep package="glib"/>
+      <dep package="poppler"/>
+      <dep package="podofo"/>
+    </dependencies>
+  </meson>
+
+  <meson id="gimp" mesonargs="-Dprint=false">
     <branch/>
     <dependencies>
-      <dep package="gtk+-2"/>
+      <dep package="gtk+-3"/>
       <dep package="intltool"/>
       <dep package="gegl"/>
       <dep package="libmypaint"/>
@@ -2883,16 +2712,15 @@
       <dep package="librsvg"/>
       <dep package="poppler"/>
       <dep package="libgnome-keyring"/>
-      <dep package="dbus-glib"/>
     </suggests>
-  </autotools>
+  </meson>
 
   <autotools id="libmypaint">
     <pkg-config>libmypaint.pc</pkg-config>
     <branch repo="github-tar"
-            version="1.3.0"
+            version="1.4.0"
             module="mypaint/libmypaint/releases/download/v${version}/libmypaint-${version}.tar.xz"
-            hash="sha256:6a07d9d57fea60f68d218a953ce91b168975a003db24de6ac01ad69dcc94a671"/>
+            hash="sha256:59d13b14c6aca0497095f29ee7228ca2499a923ba8e1dd718a2f2ecb45a9cbff"/>
     <dependencies>
       <dep package="gegl"/>
       <dep package="glib"/>
@@ -2932,7 +2760,7 @@
       <dep package="gtk+-3"/>
       <dep package="libgsf"/>
       <dep package="libxml2"/>
-      <dep package="pygobject-python2"/>
+      <dep package="pygobject"/>
       <dep package="pango"/>
     </dependencies>
   </autotools>
@@ -3028,21 +2856,14 @@
     </suggests>
   </meson>
 
-  <autotools id="gnome-power-manager">
+  <meson id="gnome-power-manager">
     <branch/>
     <dependencies>
-      <dep package="intltool"/>
       <dep package="glib"/>
-      <dep package="dbus-glib"/>
       <dep package="gtk+-3"/>
-      <dep package="libgnome-keyring"/>
-      <dep package="gnome-doc-utils"/>
       <dep package="upower"/>
-      <dep package="libnotify"/>
-      <dep package="libcanberra"/>
-      <dep package="gnome-control-center"/>
     </dependencies>
-  </autotools>
+  </meson>
 
   <autotools id="pygobject2" autogenargs="--disable-introspection">
     <pkg-config>pygobject-2.0.pc</pkg-config>
@@ -3067,14 +2888,14 @@
     </dependencies>
   </meson>
 
-  <autotools id="rhythmbox">
+  <meson id="rhythmbox">
     <branch/>
     <dependencies>
       <dep package="gdk-pixbuf"/>
       <dep package="glib"/>
       <dep package="gobject-introspection"/>
       <dep package="grilo"/>
-      <dep package="gst-plugins-base"/>
+      <dep package="gstreamer"/>
       <dep package="gtk+-3"/>
       <dep package="json-glib"/>
       <dep package="libnotify"/>
@@ -3095,7 +2916,7 @@
       <dep package="libgnome-keyring"/>
       <dep package="vala"/>
     </suggests>
-  </autotools>
+  </meson>
 
   <autotools id="libunique">
     <pkg-config>unique-3.0.pc</pkg-config>
@@ -3112,12 +2933,13 @@
   <meson id="shotwell">
     <branch/>
     <dependencies>
+      <dep package="appstream-glib"/>
       <dep package="desktop-file-utils"/>
+      <dep package="gcr"/>
       <dep package="gexiv2"/>
       <dep package="glib"/>
       <dep package="gtk+-3"/>
       <dep package="gstreamer"/>
-      <dep package="gst-plugins-base"/>
       <dep package="libgudev"/>
       <dep package="json-glib"/>
       <dep package="libgee"/>
@@ -3132,7 +2954,7 @@
     </dependencies>
   </meson>
 
-  <autotools id="sound-juicer">
+  <meson id="sound-juicer">
     <branch/>
     <dependencies>
       <dep package="appstream-glib"/>
@@ -3142,13 +2964,11 @@
       <dep package="gtk+-3"/>
       <dep package="yelp-tools"/>
       <dep package="gstreamer"/>
-      <dep package="gst-plugins-base"/>
-      <dep package="gst-plugins-good"/>
       <dep package="brasero"/>
       <dep package="libmusicbrainz"/>
       <dep package="libcanberra"/>
     </dependencies>
-  </autotools>
+  </meson>
 
   <autotools id="tomboy">
     <branch/>
@@ -3240,6 +3060,7 @@
   <autotools id="xdg-desktop-portal" autogenargs="--disable-docbook-docs">
     <branch repo="github.com" module="flatpak/xdg-desktop-portal"/>
     <dependencies>
+      <dep package="libportal"/>
       <dep package="flatpak"/>
       <dep package="glib"/>
     </dependencies>
@@ -3271,14 +3092,14 @@
       <dep package="gtk+-3"/>
       <dep package="gvfs"/>
       <dep package="libarchive"/>
-      <dep package="libhandy"/>
+      <dep package="libhandy-1"/>
       <dep package="libmanette"/>
       <dep package="librsvg"/>
       <dep package="libsoup"/>
       <dep package="libxml2"/>
       <dep package="retro-gtk"/>
       <dep package="sqlite3"/>
-      <dep package="tracker"/>
+      <dep package="tracker-2"/>
       <dep package="vala"/>
     </dependencies>
   </meson>
@@ -3360,33 +3181,9 @@
       <dep package="libxml2"/>
       <dep package="openssl"/>
       <dep package="vala"/>
+      <dep package="json-glib"/>
     </dependencies>
   </meson>
-
-  <autotools id="java-gnome" autogen-sh="configure" skip-autogen="never">
-    <branch repo="research.operationaldynamics.com"
-            module="bzr/java-gnome/mainline"/>
-    <dependencies>
-      <dep package="glib"/>
-      <dep package="cairo"/>
-      <dep package="pango"/>
-      <dep package="atk"/>
-      <dep package="gtk+-3"/>
-      <dep package="gtksourceview-3"/>
-      <dep package="librsvg"/>
-      <dep package="enchant"/>
-      <dep package="libnotify"/>
-    </dependencies>
-  </autotools>
-
-  <autotools id="lollypop">
-    <branch repo="github.com" module="gnumdk/lollypop.git"/>
-    <dependencies>
-      <dep package="glib"/>
-      <dep package="gtk+-3"/>
-      <dep package="pygobject"/>
-    </dependencies>
-  </autotools>
 
   <meson id="weston" mesonargs="-Dbackend-drm-screencast-vaapi=false -Dbackend-rdp=false -Dsimple-dmabuf-drm=auto">
     <branch repo="gitlab.freedesktop.org"
@@ -3428,7 +3225,7 @@
       <dep package="glib"/>
       <dep package="cairo"/>
       <dep package="pango"/>
-      <dep package="atk"/>
+      <dep package="at-spi2-core"/>
       <dep package="gdk-pixbuf"/>
       <dep package="gobject-introspection"/>
       <dep package="cups"/>
@@ -3450,7 +3247,7 @@
  <autotools id="gtksourceviewmm">
     <branch/>
     <dependencies>
-      <dep package="gtksourceview"/>
+      <dep package="gtksourceview-4"/>
       <dep package="gtkmm"/>
     </dependencies>
   </autotools>
@@ -3477,6 +3274,7 @@
     <dependencies>
       <dep package="vala"/>
       <dep package="gtk+-3"/>
+      <dep package="libhandy-1"/>
       <dep package="glib"/>
       <dep package="libsoup"/>
       <dep package="libsecret"/>
@@ -3561,20 +3359,18 @@
     </suggests>
   </autotools>
 
-  <autotools id="libnice"
-             autogenargs="--enable-gupnp"
-             supports-non-srcdir-builds="no">
+  <meson id="libnice" mesonargs="-Dgupnp=enabled">
     <pkg-config>nice.pc</pkg-config>
     <branch repo="nice.freedesktop.org"
             module="libnice-${version}.tar.gz"
-            version="0.1.14"
-            hash="sha256:be120ba95d4490436f0da077ffa8f767bf727b82decf2bf499e39becc027809c"/>
+            version="0.1.18"
+            hash="sha256:5eabd25ba2b54e817699832826269241abaa1cf78f9b240d1435f936569273f4"/>
     <dependencies>
       <dep package="glib"/>
-      <dep package="gst-plugins-base"/>
+      <dep package="gstreamer"/>
       <dep package="gupnp-igd"/>
     </dependencies>
-  </autotools>
+  </meson>
 
   <meson id="libhttpseverywhere">
     <branch/>
@@ -3589,13 +3385,162 @@
     </dependencies>
   </meson>
 
-  <cmake id="uchardet">
-    <pkg-config>uchardet.pc</pkg-config>
-    <branch repo="freedesktop.org"
-            hash="sha1:c04257ee7fb5ebbae144311d70b42c1d7efe41b9"
-            module="uchardet/releases/uchardet-${version}.tar.xz"
-            size="169192"
-            version="0.0.6"/>
+  <cmake id="compiz" force-non-srcdir-builds="yes"
+         cmakeargs="-DCOMPIZ_BUILD_TESTING=OFF -DCOMPIZ_WERROR=OFF -DCOMPIZ_DEFAULT_PLUGINS=core,composite,opengl,decor,resize,place,move">
+    <branch repo="git.launchpad.net" />
+    <dependencies>
+      <dep package="boost" />
+      <dep package="cairo" />
+      <dep package="dbus-glib" />
+      <dep package="glib" />
+      <dep package="glibmm" />
+      <dep package="gtk+-3" />
+      <dep package="gnome-control-center" />
+      <dep package="gsettings-desktop-schemas" />
+      <dep package="intltool" />
+      <dep package="libnotify" />
+      <dep package="libjpeg" />
+      <dep package="libpng" />
+      <dep package="librsvg" />
+      <dep package="libwnck" />
+      <dep package="libxml2" />
+      <dep package="libX11" />
+      <dep package="libXcomposite" />
+      <dep package="libXcursor" />
+      <dep package="libXdamage" />
+      <dep package="libXext" />
+      <dep package="libXfixes" />
+      <dep package="libXi" />
+      <dep package="libXinerama" />
+      <dep package="libXrandr" />
+      <dep package="metacity" />
+      <dep package="pango" />
+      <dep package="pkg-config" />
+      <dep package="protobuf" />
+      <dep package="sm" />
+      <dep package="startup-notification" />
+    </dependencies>
   </cmake>
 
+  <autotools id="gnome-applets">
+    <branch />
+    <dependencies>
+      <dep package="adwaita-icon-theme" />
+      <dep package="gdk-pixbuf" />
+      <dep package="glib" />
+      <dep package="gnome-panel" />
+      <dep package="gtk+-3" />
+      <dep package="gucharmap" />
+      <dep package="libgtop" />
+      <dep package="libgweather-3" />
+      <dep package="libnotify" />
+      <dep package="libwnck" />
+      <dep package="libxml2" />
+      <dep package="m4-common" />
+      <dep package="polkit-gobject" />
+      <dep package="tracker" />
+      <dep package="yelp-tools" />
+    </dependencies>
+    <after>
+      <dep package="gnome-control-center" />
+    </after>
+  </autotools>
+
+  <autotools id="gnome-flashback">
+    <branch />
+    <dependencies>
+      <dep package="ibus" />
+      <dep package="gnome-bluetooth" />
+      <dep package="gnome-desktop" />
+      <dep package="gtk+-3" />
+      <dep package="m4-common" />
+      <dep package="polkit-agent" />
+    </dependencies>
+  </autotools>
+
+  <autotools id="gnome-panel">
+    <branch />
+    <dependencies>
+      <dep package="alacarte" />
+      <dep package="evolution-data-server" />
+      <dep package="gnome-desktop" />
+      <dep package="gnome-menus" />
+      <dep package="libgweather-3" />
+      <dep package="librsvg" />
+      <dep package="libwnck" />
+      <dep package="m4-common" />
+      <dep package="yelp-tools" />
+    </dependencies>
+    <suggests>
+      <dep package="polkit-gobject" />
+    </suggests>
+  </autotools>
+
+  <autotools id="metacity">
+    <branch />
+    <dependencies>
+      <dep package="gdk-pixbuf" />
+      <dep package="gtk+-3" />
+      <dep package="gsettings-desktop-schemas" />
+      <dep package="libcanberra-gtk3" />
+      <dep package="m4-common" />
+      <dep package="zenity" />
+    </dependencies>
+  </autotools>
+
+  <metamodule id="meta-gnome-flashback-common">
+    <dependencies>
+      <dep package="gnome-applets" />
+      <dep package="gnome-flashback" />
+      <dep package="gnome-panel" />
+    </dependencies>
+  </metamodule>
+
+  <metamodule id="meta-gnome-flashback-compiz">
+    <dependencies>
+      <dep package="meta-gnome-flashback-common" />
+      <dep package="compiz" />
+    </dependencies>
+  </metamodule>
+
+  <metamodule id="meta-gnome-flashback-metacity">
+    <dependencies>
+      <dep package="meta-gnome-flashback-common" />
+      <dep package="metacity" />
+    </dependencies>
+  </metamodule>
+
+  <metamodule id="meta-gnome-flashback">
+    <dependencies>
+      <dep package="meta-gnome-flashback-compiz" />
+      <dep package="meta-gnome-flashback-metacity" />
+    </dependencies>
+  </metamodule>
+
+  <meson id="libshumate" mesonargs="-Dintrospection=true -Dvapi=true">
+    <branch repo="gitlab.gnome.org"
+            module="mlundblad/libshumate.git"
+            checkoutdir="libshumate"/>
+    <dependencies>
+      <dep package="cairo"/>
+      <dep package="glib"/>
+      <dep package="gobject-introspection"/>
+      <dep package="gtk4"/>
+      <dep package="sqlite3"/>
+      <dep package="vala"/>
+    </dependencies>
+    <suggests>
+      <dep package="libsoup"/>
+   </suggests>
+  </meson>
+
+  <meson id="gthree">
+    <branch repo="github.com" module="alexlarsson/gthree.git"/>
+    <dependencies>
+      <dep package="gtk"/>
+      <dep package="graphene"/>
+      <dep package="libepoxy"/>
+      <dep package="json-glib"/>
+    </dependencies>
+  </meson>
 </moduleset>

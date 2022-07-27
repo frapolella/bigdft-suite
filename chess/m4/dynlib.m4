@@ -11,7 +11,6 @@
 AC_DEFUN([AX_FC_BUILD_SHARED],
 [dnl Try to find the flag to build shared objects.
   AC_LANG_PUSH(Fortran)
-  AC_REQUIRE([AC_PROG_FC])
   AC_REQUIRE([AX_FLAG_PIC])
 
   AC_LANG_CONFTEST([
@@ -57,14 +56,13 @@ end subroutine test])
     AC_MSG_RESULT([$ax_fc_build_shared])
   fi
   rm -f conftest.o libtest.so.0.0.0
-  AM_CONDITIONAL([FC_AUTOBUILD_DYNAMIC_LIBS], [test "x$ax_fc_build_shared" != "xno"])
   AC_LANG_POP(Fortran)
+  AM_CONDITIONAL([FC_AUTOBUILD_DYNAMIC_LIBS], [test "x$ax_fc_build_shared" != "xno"])
 ])
 
 AC_DEFUN([AX_CC_BUILD_SHARED],
 [dnl Try to find the flag to build shared objects.
   AC_LANG_PUSH(C)
-  AC_REQUIRE([AC_PROG_CC])
   AC_REQUIRE([AX_FLAG_PIC])
 
   AC_LANG_CONFTEST([AC_LANG_SOURCE([
@@ -111,8 +109,8 @@ testint=val;
     AC_MSG_RESULT([$ax_cc_build_shared])
   fi
   rm -f conftest.o libtest.so.0.0.0
-  AM_CONDITIONAL([CC_AUTOBUILD_DYNAMIC_LIBS], [test "x$ax_cc_build_shared" != "xno"])
   AC_LANG_POP(C)
+  AM_CONDITIONAL([CC_AUTOBUILD_DYNAMIC_LIBS], [test "x$ax_cc_build_shared" != "xno"])
 ])
 
 #link a given program in the chosen LD for testing if a given option is supported
@@ -145,34 +143,36 @@ AC_DEFUN([AX_LINKER_OPTS],
 [dnl try to find the option flag to specify various options when linking.
    AC_REQUIRE([AX_FLAG_PIC])
    #Fortran first
-   AC_LANG_PUSH(Fortran)	
-   #test for rpath
-   AX_LD_OPT([RPATH],[$ax_fc_linker_rpath],[FC],
-   [program test
+   if test -n "$ax_fc_linker_rpath" ; then
+     AC_LANG_PUSH(Fortran)	
+     #test for rpath
+     AX_LD_OPT([RPATH],[$ax_fc_linker_rpath],[FC],
+     [program test
 write(*,*) "test"
 end program test],[$[PWD]])
-   #test for export symbols
-   AX_LD_OPT([EXPORTS],[$ax_fc_linker_export_symbols],[FC],
-   [program test
+     #test for export symbols
+     AX_LD_OPT([EXPORTS],[$ax_fc_linker_export_symbols],[FC],
+     [program test
 write(*,*) "test"
 end program test],[])
-   AC_LANG_POP(Fortran)
-   AC_LANG_PUSH(C)
-   AX_LD_OPT([RPATH],[$ax_cc_linker_rpath],[CC],
-   [int main(int argc, char **argv)
+     AC_LANG_POP(Fortran)
+   fi
+   if test -n "$ax_cc_linker_rpath" ; then
+     AC_LANG_PUSH(C)
+     AX_LD_OPT([RPATH],[$ax_cc_linker_rpath],[CC],
+     [int main(int argc, char **argv)
 {
   return 0;
 }],[$[PWD]])
-   #test for export symbols
-   AX_LD_OPT([EXPORTS],[$ax_cc_linker_export_symbols],[CC],
-   [int main(int argc, char **argv)
+     #test for export symbols
+     AX_LD_OPT([EXPORTS],[$ax_cc_linker_export_symbols],[CC],
+     [int main(int argc, char **argv)
 {
   return 0;
 }],[])
-   
-   AC_LANG_POP(C)
+     AC_LANG_POP(C)
+   fi
 ])
-
 
 AC_DEFUN([AX_FC_RPATH],
 [dnl try to find the option flag to specify the rpath to the fortran compiler when linking.
@@ -304,5 +304,7 @@ dnl         ac_configure_args="$ac_configure_args 'CFLAGS=$CFLAGS' 'CXXFLAGS=$CX
     ax_build_dynamic="no"
   fi
 
+  AC_MSG_CHECKING([for dynamic library build])
+  AC_MSG_RESULT([$ax_build_dynamic])
   AM_CONDITIONAL([BUILD_DYNAMIC_LIBS], [test "x$ax_build_dynamic" = "xyes"])
 ])

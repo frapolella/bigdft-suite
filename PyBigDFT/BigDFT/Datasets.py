@@ -45,7 +45,7 @@ def name_from_id(id):
        str: name of the run associated to the dictionary ``id``
     """
     jchar = '__'  # '' if _is_WSL() else ':'
-    return ','.join([jchar.join([k, str(id[k])]) for k in sorted(id)])
+    return '-_-'.join([jchar.join([k, str(id[k])]) for k in sorted(id)])
     # keys = list(id.keys())
     # keys.sort()
     # name = ''
@@ -59,13 +59,13 @@ def names_from_id(id):
     """
        Hash the id into a list of run names to search with the
        function id_in_names
-       and add the separator ',' to have the proper value of a key
+       and add the separator '-_-' to have the proper value of a key
        (to avoid 0.3 in 0.39)
     """
     if id is None:
         return ['']
     else:
-        return [name_from_id({k: v})+',' for k, v in id.items()]
+        return [name_from_id({k: v})+'-_-' for k, v in id.items()]
 
 
 class Dataset(Runner):
@@ -272,9 +272,9 @@ class Dataset(Runner):
             fetch_indices = []
             selection_to_run = []
             for irun, name in enumerate(self.names):
-                # add the separator ',' to have the proper value of a key
+                # add the separator '-_-' to have the proper value of a key
                 # (to avoid 0.3 in 0.39)
-                if not all([(n in name+',') for n in names]):
+                if not all([(n in name+'-_-') for n in names]):
                     continue
                 if run_if_not_present and irun not in self.results:
                     selection_to_run.append(irun)

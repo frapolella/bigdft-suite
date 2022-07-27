@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 # -*- coding: us-ascii -*-
 
 # --------------------------------------------------------------------------------
@@ -75,8 +75,9 @@ def get_files(fd, *expressions):
     return result
 
 
-CHECKMODULES = ['futile', 'atlab', 'chess',
-                'psolver', 'bigdft', 'PyBigDFT', 'spred']
+CHECKMODULES = ['futile', 'atlab', 'chess', 'liborbs',
+                'psolver', 'bigdft', 'PyBigDFT', 'spred',
+                'bigdft-client']
 MAKEMODULES = deepcopy(CHECKMODULES)
 MAKEMODULES.insert(CHECKMODULES.index('bigdft'), 'libABINIT')
 
@@ -120,8 +121,10 @@ TARGETS = {
     'chess': ['lib', 'libCheSS-1.a'],
     'futile': ['lib', 'libfutile-1.a'],
     'PyBigDFT': ['bin', 'bigdft'],  # not really a target
+    'bigdft-client': ['lib', 'libfutile-1.a'],  # not really a target
     'psolver': ['lib', 'libPSolver-1.a'],
-    'atlab': ['lib', 'libatlab-1.a']
+    'atlab': ['lib', 'libatlab-1.a'],
+    'liborbs': ['lib', 'liborbs.a'],
 }
 
 
@@ -204,6 +207,7 @@ class BigDFTInstaller():
         import os
         dt = TARGETS['bigdft']
         dt = TARGETS.get(self.package)
+        print(TARGETS)
         tgt = os.path.join(dt[0], dt[1])
         return self.filename_time(os.path.join(self.builddir, 'install', tgt))
 
@@ -324,7 +328,7 @@ class BigDFTInstaller():
     def jhbuildaction(self, action, target, options=''):
         "Call jhbuild to do action on target."
         import os
-        command = action + target + options
+        command = " ".join((action, options, target))
         ret = os.system(self.jhb + command)
         if (ret != 0):
             raise RuntimeError('JHBuild failed to complete :' + command)

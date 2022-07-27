@@ -555,7 +555,6 @@ contains
   subroutine atomic_projector_iter_to_wavelets(iter, ider, nwarnings)
     use yaml_output, only: yaml_warning
     use yaml_strings, only: yaml_toa
-    use compression, only: wnrm2
     use module_bigdft_mpi
     use f_precisions, only: UNINITIALIZED
     use dictionaries

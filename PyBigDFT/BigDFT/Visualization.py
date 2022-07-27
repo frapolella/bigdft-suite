@@ -22,7 +22,7 @@ class InlineVisualizer():
           structures.
     """
 
-    def __init__(self, xsize, ysize, nrow=1, ncol=1):
+    def __init__(self, xsize=400, ysize=300, nrow=1, ncol=1):
         from py3Dmol import view
         # set linked to False so that each structure can be rotated
         # independently

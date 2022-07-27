@@ -342,7 +342,7 @@ subroutine glr_set_wfd_dims(glr, nseg_c, nseg_f, nvctr_c, nvctr_f)
   glr%wfd%nseg_f = nseg_f
   glr%wfd%nvctr_c = nvctr_c
   glr%wfd%nvctr_f = nvctr_f
-  call allocate_wfd(glr%wfd)
+!  call allocate_wfd(glr%wfd)
 END SUBROUTINE glr_set_wfd_dims
 
 

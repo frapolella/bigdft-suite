@@ -9,7 +9,7 @@ module module_bigdft_profiling
   !> Timing categories
   character(len=*), parameter, private :: tgrp_pot='Potential'
   integer, save :: TCAT_EXCHANGECORR=TIMING_UNINITIALIZED
-  integer, parameter, private :: ncls_max=6,ncat_bigdft=156   ! define timimg categories and classes
+  integer, parameter, private :: ncls_max=6,ncat_bigdft=155   ! define timimg categories and classes
   character(len=*), parameter, private :: tgrp_paw='PAW'
   character(len=*), parameter, private :: tgrp_io='IO'
   integer, save :: TCAT_LIBPAW    = TIMING_UNINITIALIZED
@@ -130,7 +130,6 @@ module module_bigdft_profiling
        'UnBlockPot    ','Other         ' ,'Overlap comms ' ,  &
        'UnBlockDen    ','Other         ' ,'Overlap comms ' ,  &
        'global_local  ','Initialization' ,'Unknown       ' ,  &
-       'comm_llr      ','Communications' ,'Miscellaneous ' ,  &
                                 !       'AllocationProf','Other         ' ,'Allocate arrs ' ,  &
        'dirmin_lagmat1','Linear Algebra' ,'grad calc     ' ,  &
        'dirmin_lagmat2','Linear Algebra' ,'allgatherv    ' ,  &
@@ -187,7 +186,7 @@ module module_bigdft_profiling
        'dgesv_parallel','Linear Algebra' ,'(Sca)LAPACK   ' ,  &
        'dpotrf_paralle','Linear Algebra' ,'(Sca)LAPACK   ' ,  &
        'dpotri_paralle','Linear Algebra' ,'(Sca)LAPACK   ' ,  &
-       'calc_bounds   ','Other         ' ,'Miscellaneous ' /),(/3,ncat_bigdft/))
+       'plotting      ','Other         ' ,'Miscellaneous ' /),(/3,ncat_bigdft/))
   integer, dimension(ncat_bigdft), private, save :: cat_ids !< id of the categories to be converted
 
 contains

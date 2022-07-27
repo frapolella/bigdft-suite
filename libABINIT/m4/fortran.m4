@@ -738,6 +738,8 @@ end module modtest
        ax_fc_mod_ext=""
     fi
   fi
+  AM_CONDITIONAL(FC_MOD_CAPITALIZE, test "$ax_fc_mod_capitalize" = "yes")
+  AC_SUBST(FC_MOD_EXT, $ax_fc_mod_ext)
   AC_MSG_RESULT([$ax_fc_mod_name.$ax_fc_mod_ext])
 ])
 
