@@ -99,7 +99,7 @@ OpenCL:
     - if git remote -v | grep -Fq ${LIB_DIRECTORY}; then git remote set-url ${LIB_DIRECTORY} "git@gitlab.com:l_sim/${LIB_DIRECTORY}.git"; else git remote add ${LIB_DIRECTORY} "git@gitlab.com:l_sim/${LIB_DIRECTORY}.git"; fi
     - if git branch -v | grep -Fq ${LIB_DIRECTORY}/tmp_prepush; then git stash && git checkout ${LIB_DIRECTORY}/tmp_prepush && git stash pop; else git checkout -b ${LIB_DIRECTORY}/tmp_prepush ; fi
     - git status
-    - git commit -am "Commit in upstream from bigdft-suite"
+    - git commit --allow-empty -am "Commit in upstream from bigdft-suite"
     - git remote -v
     - if git ls-remote --heads ${LIB_DIRECTORY} | grep -Fq ${CI_PROJECT_NAMESPACE}/upstream; then git push ${LIB_DIRECTORY} --delete ${CI_PROJECT_NAMESPACE}/upstream; else echo "Branch upstream doesn't exist"; fi 
     - git subrepo push ${LIB_DIRECTORY} -b ${CI_PROJECT_NAMESPACE}/upstream -r ${LIB_DIRECTORY}
