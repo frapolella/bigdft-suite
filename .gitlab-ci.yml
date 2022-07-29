@@ -97,12 +97,12 @@ OpenCL:
     # Pull repo
     - echo "Pulling external repo into build"
     - git remote add ${LIB_DIRECTORY} "git@gitlab.com:l_sim/${LIB_DIRECTORY}.git"
-    - git checkout -b tmp_prepush
+    - git checkout -b ${LIB_DIRECTORY}/tmp_prepush
     - git status
     - git commit -am "Commit in upstream from bigdft-suite"
     - git remote -v
-    - if git ls-remote --heads ${LIB_DIRECTORY} | grep -Fq upstream; then git push ${LIB_DIRECTORY} --delete upstream; else echo "Branch upstream doesn't exist"; fi 
-    - git subrepo push ${LIB_DIRECTORY} -b upstream -r ${LIB_DIRECTORY}
+    - if git ls-remote --heads ${LIB_DIRECTORY} | grep -Fq ${CI_PROJECT_NAMESPACE}/upstream; then git push ${LIB_DIRECTORY} --delete ${CI_PROJECT_NAMESPACE}/upstream; else echo "Branch upstream doesn't exist"; fi 
+    - git subrepo push ${LIB_DIRECTORY} -b ${CI_PROJECT_NAMESPACE}/upstream -r ${LIB_DIRECTORY}
 
 .check_library:
   stage: check
