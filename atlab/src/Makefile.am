@@ -79,7 +79,7 @@ if CAPITALIZE
 modules = F_FUNCTIONS.@MODULE_EXT@ \
 	F_HARMONICS.@MODULE_EXT@ \
 	NUMERICS.@MODULE_EXT@ \
-	MULTIPOLE.@MODULE_EXT@ \
+	MULTIPOLES.@MODULE_EXT@ \
 	AT_DOMAIN.@MODULE_EXT@ \
 	AT_BABEL.@MODULE_EXT@ \
 	BOX.@MODULE_EXT@ \
@@ -90,7 +90,7 @@ else
 modules = f_functions.@MODULE_EXT@ \
 	f_harmonics.@MODULE_EXT@ \
 	numerics.@MODULE_EXT@ \
-	multipole.@MODULE_EXT@ \
+	multipoles.@MODULE_EXT@ \
 	at_domain.@MODULE_EXT@ \
 	at_babel.@MODULE_EXT@ \
 	box.@MODULE_EXT@ \

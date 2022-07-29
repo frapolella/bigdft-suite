@@ -1,4 +1,4 @@
-module multipole
+module multipoles
   use f_precisions, only: dp => f_double
   use f_enums
   implicit none
@@ -634,4 +634,4 @@ contains
 
     deallocate(nboxes)
   end subroutine multipole_centers_to_gaussian_density
-end module multipole
+end module multipoles

@@ -1,6 +1,6 @@
 program test_multipole
   use f_precisions, only: dp => f_double
-  use multipole
+  use multipoles
   use dictionaries
   use yaml_output
   implicit none
