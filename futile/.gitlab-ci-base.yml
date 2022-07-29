@@ -80,7 +80,7 @@ sphinx:
     - apt update && apt -y install make python3-sphinx python3-sphinx-bootstrap-theme python3-guzzle-sphinx-theme python3-numpy python3-matplotlib python3-distutils git
     - *before_doc
   script:
-    - PYTHONPATH=$PWD/f2py/usr/lib/python3.8/site-packages:$PWD/sphinx-fortran sphinx-build -M html doc build  #make -f Makefile-sphinx html
+    - PYTHONPATH=$PWD/f2py/usr/lib/python3.10/site-packages:$PWD/sphinx-fortran sphinx-build -M html doc build  #make -f Makefile-sphinx html
   after_script:
     - mkdir errors
     - cp tmp/* errors
