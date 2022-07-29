@@ -54,25 +54,46 @@ Native packages
 -  ``spred``: a library for structure prediction tools that is compiled
    on top of BigDFT routines.
 
- Upstream packages
- -----------------
+Upstream packages
+-----------------
 
-   -  ``libyaml``: this library is used to parse the
-      `yaml markup language <http://yaml.org/>`_ that is used in BigDFT input
-      files;
-   -  ``PyYaml``: this is a `Python module <https://pyyaml.org/>`_ which makes it
-      possible to convert yaml into python objects. This part is mainly
-      used for postprocessing purposes as BigDFT logfile also comes in yaml
-      format;
-   -  ``libXC``:
-      this `library <http://www.tddft.org/programs/octopus/wiki/index.php/Libxc>`_
-      handles most of the XC functionals that can be invoked from
-      BigDFT runs;
-   -  ``GaIn``: this library handles analytic integrals of common operators
-      between Gaussian Functions. It does not perform low-level operations
-      and can be linked separately;
+-  ``libyaml``: this library is used to parse the
+   `yaml markup language <http://yaml.org/>`_ that is used in BigDFT input
+   files;
+-  ``PyYaml``: this is a `Python module <https://pyyaml.org/>`_ which makes it
+   possible to convert yaml into python objects. This part is mainly
+   used for postprocessing purposes as BigDFT logfile also comes in yaml
+   format;
+-  ``libXC``:
+   this `library <http://www.tddft.org/programs/octopus/wiki/index.php/Libxc>`_
+   handles most of the XC functionals that can be invoked from
+   BigDFT runs;
+-  ``GaIn``: this library handles analytic integrals of common operators
+   between Gaussian Functions. It does not perform low-level operations
+   and can be linked separately;
 
-.. todo:: List the optional packages (openbabel, etc)
+Optional packages
+-----------------
+
+Sometimes on large supercomputers it can be difficult to manage and install
+supplementary packages. For this reason, we offer a number of optional packages
+that can be activated by the installer. The full set of options can be found
+in `modulesets/bigdft.modules`.
+
+- ``ase``: a python package for running DFT calculations with different codes.
+- ``biopython``: a python package for bioinformatics.
+- ``dill``: a python package for serializing complex objects.
+- ``fftw``: fast fourier transform.
+- ``netlib``: linearl algebra operations.
+- ``openmm``: for classical molecular dynamics simulations.
+- ``openbabel``: for chemical informatics.
+- ``rdkit``: another python code for chemical informatics.
+- ``sirius``: a DSL for electronic structure calculations.
+- ``spglib``: a library for handling crystal symmetries.
+- ``wannier90``: for computing maximally localized Wannier functions.
+
+Build System
+------------
 
 In the older versions of the code, all these different packages were compiled
 with the same configuration instructions. With the present version, each of

@@ -3,22 +3,19 @@
    You can adapt this file completely to your liking, but it should at least
    contain the root `toctree` directive.
 
-Welcome to BigDFT-suite's documentation!
-========================================
+BigDFT-suite
+============
 
 The `BigDFT-suite` project regroups the packages which are needed
-to install, run and employ the BigDFT code for production calculations. BigDFT
-is a suite of programs that work together to perform Density Functional
-Theory calculations on a wide class of systems. A broad overview of the
-code is available on the `main website <https://www.bigdft.org>`_. The
-documentation here will guide you from installing the code to using it
-for scientific studies.
-
-Overview of BigDFT
-------------------
+to install, run and employ the BigDFT code for production calculations. 
+BigDFT is a program for performing Density Functional Theory calculations on a 
+wide class of systems. A broad overview of the code is available on the 
+`main website <https://www.bigdft.org>`_. The documentation here will guide 
+you from installing the code to using it for scientific studies.
 
 .. toctree::
    :maxdepth: 2
+   :caption: Overview
 
    overview/functionality
 
@@ -37,17 +34,25 @@ Overview of BigDFT
 
    overview/license
 
-
-User Instructions
------------------
-
 .. toctree::
    :maxdepth: 2
+   :caption: Basic Usage
 
    users/install
 
 .. toctree::
+   :maxdepth: 1
+
+   school/QuickStart.ipynb
+
+.. toctree::
+   :maxdepth: 1
+
+   school/CMDStart.ipynb
+
+.. toctree::
    :maxdepth: 2
+   :caption: User Guide
 
    users/guide
 
@@ -56,11 +61,9 @@ User Instructions
 
    PyBigDFT API <https://l_sim.gitlab.io/bigdft-suite/PyBigDFT/build/html/index.html>
 
-Developer Instructions
-----------------------
-
 .. toctree::
    :maxdepth: 2
+   :caption: Developer
 
    devel/developers
 

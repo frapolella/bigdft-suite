@@ -6,9 +6,6 @@ packages that **may** be installed independently.
 The :ref:`Installer <installer-script-label>` script has been
 designed for the purpose.
 
-Tips for developers
-===================
-
 How to use git
 --------------
 
