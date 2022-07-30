@@ -32,23 +32,26 @@ module f_utils
   include 'f_utils.inc'
 
   !> This type can be used to dump strings at bunches in a file
-  type, public :: f_dump_buffer
+  type f_dump_buffer
      integer :: ipos
      character(len=1), dimension(:), pointer :: buf
   end type f_dump_buffer
+  public :: f_dump_buffer
 
   !>none structure, to be used for nullification
   !!together with assignment overload
-  type, public :: f_none_object
+  type f_none_object
      character(len=len(NULL_)) :: none
   end type f_none_object
+  public :: f_none_object
 
-  type, public :: f_progress_bar
+  type f_progress_bar
      integer :: nstep !< number of steps for the progress
      integer(f_long) :: t0 !< creation time of the progress bar
      character(len=90) :: message !< Message of the progress bar to be updated
      integer :: ncall !< number of times the progress bar is called
   end type f_progress_bar
+  public :: f_progress_bar
 
   !> Interface for difference between two intrinsic types
   interface f_diff

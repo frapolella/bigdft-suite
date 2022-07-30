@@ -4,9 +4,9 @@
 ; git-subrepo command. See https://github.com/git-commands/git-subrepo#readme
 ;
 [subrepo]
-	remote = ../BigDFT-repositories/psolver
+	remote = psolver
 	branch = devel
-	commit = 79d41d1926e0b5d5639aa4ddfd9996ba77def2e0
+	commit = ec24c5a324c907c7bbcafdd268cf7c2ecba6a782
 	method = merge
 	cmdver = 0.4.0
-	parent = 6ddc7d2e0d0fa5d10d621681f4020b2b1acdcd17
+	parent = aa6baa93c30820a30cbc6002d911b6e9749c163d

@@ -41,6 +41,8 @@ endif
 libPSolver_1_a_SOURCES = Build_Kernel.f90 \
 	scaling_function.f90 \
 	PSolver_Base_new.f90 \
+	PSolver_Core.f90 \
+	workarrays.f90 \
 	wofz.f90 \
 	$(CUDA_SOURCES) \
 	Poisson_Solver.f90 \
@@ -56,16 +58,20 @@ libPSolver_1_a_SOURCES = Build_Kernel.f90 \
 if CAPITALIZE
 modules = POISSON_SOLVER.@MODULE_EXT@ \
 	PSOLVER_ENVIRONMENT.@MODULE_EXT@ \
+	PSCORE.@MODULE_EXT@ \
 	PSTYPES.@MODULE_EXT@ \
 	PSBASE.@MODULE_EXT@ \
 	PSBOX.@MODULE_EXT@ \
+	WORKARRAYS.@MODULE_EXT@ \
 	FDDER.@MODULE_EXT@
 else
 modules = poisson_solver.@MODULE_EXT@ \
 	psolver_environment.@MODULE_EXT@ \
+	pscore.@MODULE_EXT@ \
 	pstypes.@MODULE_EXT@ \
 	psbase.@MODULE_EXT@ \
 	psbox.@MODULE_EXT@ \
+	workarrays.@MODULE_EXT@ \
 	fdder.@MODULE_EXT@
 endif
 
@@ -113,11 +119,11 @@ CONV_CHECK = conv_check_fftw
 endif
 EXTRA_PROGRAMS = $(CONV_CHECK)
 conv_check_fft_SOURCES = conv_check_fft.f90
-conv_check_fft_LDADD = $(psolver_library)
+conv_check_fft_LDADD = $(psolver_library) @LIB_ATLAB_LIBS@
 conv_check_fftw_SOURCES = conv_check_fftw.f90 fftw.cpp
 conv_check_fftw_LDADD = $(psolver_library) -lfftw3 -lfftw3_threads
 
-AM_FCFLAGS = -I. -I$(srcdir) @LIB_ATLAB_CFLAGS@ @MPI_INCLUDE@
+AM_FCFLAGS = -I. -I$(srcdir) @LIB_ATLAB_CFLAGS@ @LIB_FUTILE_CFLAGS@ @MPI_INCLUDE@
 AM_CPPFLAGS = -I. -I$(top_builddir) -I@CUDA_PATH@/include/
 AM_LDFLAGS = -L$(top_builddir)/src
 
@@ -150,17 +156,16 @@ install-data-hook:
 
 #dependencies
 $(modules): $(libPSolver_1_a_OBJECTS)
-Poisson_Solver.o: $(SOURCES_MOD) configure.inc environment.o PStypes.o PSbox.o PSbase.o FDder.o
-PStypes.o: environment.o FDder.o
+Poisson_Solver.o: $(SOURCES_MOD) configure.inc environment.o PStypes.o PSbox.o PSbase.o FDder.o workarrays.o PSolver_Base_new.o
+PStypes.o: environment.o FDder.o workarrays.o
+workarrays.o: environment.o FDder.o
 PSbox.o: PStypes.o PSbase.o
-FDder.o: PSbase.o
-environment.o: PSbase.o
-conv_check_fft.o: cufft.o
-conv_check_fftw.o: fftw.o
-exctx_calculation.o wofz.o Build_Kernel.o scaling_function.o PSolver_Base_new.o: Poisson_Solver.o
+PSolver_Core.o: PSbase.o
+PSolver_Base_new.o: PSbase.o workarrays.o PStypes.o PSolver_Core.o
+FDder.o scaling_function.o Build_Kernel.o wofz.o environment.o: PSbase.o
+conv_check_fft.o: cufft.o Poisson_Solver.o
+conv_check_fftw.o: fftw.o Poisson_Solver.o
+exctx_calculation.o: Poisson_Solver.o
 
 .cu.o:
 	$(NVCC) $(NVCC_FLAGS) $(AM_CPPFLAGS) -c $< -o $@
-
-.cpp.o:
-	icc -openmp -lfftw3 -lfftw3_threads -c $< -o $@

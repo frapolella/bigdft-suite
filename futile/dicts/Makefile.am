@@ -3,13 +3,13 @@ lib_LIBRARIES = libdicts.a
 module_DATA   = $(modules)
 
 futileincdir = $(includedir)/futile
-futileinc_HEADERS = dict.h err.h
+futileinc_HEADERS = dict.h Dict err.h
 nodist_futileinc_HEADERS = futile_cst.h
 
 libdicts_a_SOURCES = \
 	yaml_strings.f90 dictionaries_base.f90 dictionaries.f90 \
 	callbacks.f90 f_precisions.f90 \
-	dict.c dict-fapi.h dictf.f90 \
+	dict.c dict-fapi.h dict_cpp.cpp dictf.f90 \
 	err.c err-fapi.h errf.f90 \
 	addresses.h addresses.c
 

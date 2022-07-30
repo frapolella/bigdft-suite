@@ -2422,7 +2422,7 @@ module io
 
     subroutine plot_density(iproc,nproc,filename,at,rxyz,kernel,nspin,rho,ixyz0)
       use module_precisions
-      use PStypes, only: coulomb_operator
+      use Poisson_Solver, only: coulomb_operator
       use IObox, only: dump_field
       use PSbox, only: PS_gather
       use module_atoms, only: atoms_data
@@ -2445,7 +2445,8 @@ module io
       pot_ion = &
            f_malloc([kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3), nspin],id='pot_ion')
 
-      call PS_gather(src=rho,dest=pot_ion,kernel=kernel,nsrc=nspin)
+      call PS_gather(src=rho,dest=pot_ion,grid=kernel%grid,&
+                     mpi_env=kernel%mpi_env,nsrc=nspin)
 
       if (iproc==0) then
          call dump_field(filename,kernel%mesh,nspin,pot_ion,&

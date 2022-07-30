@@ -11,7 +11,7 @@ AC_DEFUN([AX_FLIB],
 [dnl test for flib
   AC_REQUIRE([AX_LINALG])
 
-AX_PACKAGE([FUTILE],[1.8],[-lfutile-1],[-lyaml -lrt $LINALG_LIBS],[],
+AX_PACKAGE([FUTILE],[1.9],[-lfutile-1],[-lyaml -lrt $LINALG_LIBS],[],
  	     [program main
      use yaml_parse
      use yaml_output
@@ -28,7 +28,7 @@ AX_PACKAGE([FUTILE],[1.8],[-lfutile-1],[-lyaml -lrt $LINALG_LIBS],[],
  	[call f_lib_initialize()
 ])
 if test $ax_have_FUTILE != "yes" ; then
-AX_PACKAGE([FUTILE],[1.8],[-lfutile-1],[-lyaml $LINALG_LIBS],[],
+AX_PACKAGE([FUTILE],[1.9],[-lfutile-1],[-lyaml $LINALG_LIBS],[],
  	     [program main
      use yaml_parse
      use yaml_output

@@ -56,21 +56,14 @@
 !!    Search for
 !!
 module Poisson_Solver
-   use dictionaries, only: f_err_throw
-   use f_utils
-   use f_enums
+   use f_enums, only: f_enumerator
+   use dictionaries_base, only: dictionary
+   use wrapper_MPI, only: mpi_environment, MPI_DOUBLE_PRECISION
+   use box, only: cell
    use PSbase
-   use wrapper_linalg
-   use wrapper_MPI
-   use dynamic_memory
-   use time_profiling, only: TIMING_UNINITIALIZED, f_timing
-   use yaml_output
-   use yaml_strings
-   use psolver_environment
-   use PStypes
-   use PSbox
-   !use m_profiling
-   ! TO BE REMOVED with f_malloc
+   use psolver_environment, only: cavity_data
+   use PStypes, only: FFT_metadata, PSolver_options, PS_workarrays, PSolver_energies
+   use workarrays, only: GPU_workarrays, dielectric_arrays, grid_observables, PCG_GPU_workarrays
 
    implicit none
 
@@ -81,25 +74,87 @@ module Poisson_Solver
    integer, parameter :: mpidtypd=MPI_DOUBLE_PRECISION
    integer, parameter :: mpidtypw=MPI_DOUBLE_PRECISION
 
-   ! Timing categories
-   integer, public, save :: TCAT_PSOLV_COMPUT=TIMING_UNINITIALIZED
-   integer, public, save :: TCAT_PSOLV_COMMUN=TIMING_UNINITIALIZED
-   integer, public, save :: TCAT_PSOLV_KERNEL=TIMING_UNINITIALIZED
-
    include 'configure.inc'
 
+   !> Defines the fundamental structure for the kernel
+   type, public :: coulomb_operator
+      !variables with physical meaning
+      integer :: itype_scf             !< Order of the ISF family to be used
+      real(gp) :: mu                   !< Inverse screening length for the Helmholtz Eq. (Poisson Eq. -> mu=0)
+!!$     !> geocode is used in all the code to specify the boundary conditions (BC) the problem:
+!!$     !!          - 'F' free BC, isolated systems.
+!!$     !!                The program calculates the solution as if the given density is
+!!$     !!                "alone" in R^3 space.
+!!$     !!          - 'S' surface BC, isolated in y direction, periodic in xz plane
+!!$     !!                The given density is supposed to be periodic in the xz plane,
+!!$     !!                so the dimensions in these direction mus be compatible with the FFT
+!!$     !!                Beware of the fact that the isolated direction is y!
+!!$     !!          - 'P' periodic BC.
+!!$     !!                The density is supposed to be periodic in all the three directions,
+!!$     !!                then all the dimensions must be compatible with the FFT.
+!!$     !!                No need for setting up the kernel (in principle for Plane Waves)
+!!$     !!          - 'W' Wires BC.
+!!$     !!                The density is supposed to be periodic in z direction,
+!!$     !!                which has to be compatible with the FFT.
+!!$     !!          - 'H' Helmholtz Equation Solver
+!!$!     character(len=1) :: geocode
+!!$     !> method of embedding in the environment
+!!$     !!          - 'VAC' Poisson Equation in vacuum. Default case.
+!!$     !!          - 'PCG' Generalized Poisson Equation, Preconditioned Conjugate Gradient
+!!$     !!          - 'PI'  Generalized Poisson Equation, Polarization Iteration method
+!!$     !character(len=3) :: method
+!!$     !! this represents the information for the equation and the algorithm to be solved
+!!$     !! this enumerator contains the algorithm and has the attribute associated to the
+!!$     !! type of cavity to be used
+      type(f_enumerator) :: method
+      type(cell) :: mesh !< structure which includes all cell informations
+!!$     integer, dimension(3) :: ndims   !< dimension of the box of the density
+!!$     real(gp), dimension(3) :: hgrids !<grid spacings in each direction
+!!$     real(gp), dimension(3) :: angrad !< angles in radiants between each of the axis
+      type(cavity_data) :: cavity !< description of the cavity for the dielectric medium
+      type(PSolver_options) :: opt !<Datatype controlling the operations of the solver
+      real(dp), dimension(:), pointer :: kernel !< kernel of the Poisson Solver
+      !>workarrays for the application of the Solver. Might have different
+      !!memory footprints dependently of the treatment.
+      type(PS_workarrays) :: w
+      type(GPU_workarrays) :: GPU
+      type(PCG_GPU_workarrays) :: PCG_GPU
+      type(dielectric_arrays) :: diel
+      type(grid_observables) :: arr
+      !variables with computational meaning
+      type(mpi_environment) :: mpi_env !< complete environment for the Poisson Solver
+      type(mpi_environment) :: inplane_mpi,part_mpi !<mpi_environment for internal ini-plane parallelization
+      type(FFT_metadata) :: grid !<dimensions of the FFT grid associated to this kernel
+      logical :: use_gpu_direct
+      integer :: igpu !< control the usage of the GPU
+      integer :: keepzf
+      !parameters for the iterative methods
+      !> default set of radii for the rigid cavity
+      integer :: radii_set
+      !> dictionary of the atom species radii defined by the user
+      type(dictionary), pointer :: radii_dict
+      integer :: max_iter    !< Maximum number of convergence iterations for PCG or SC.
+      real(dp) :: minres     !< Convergence criterion for the PCG or SC loop.
+      real(dp) :: PI_eta     !< Mixing parameter for the update of SC iteration
+      integer :: max_iter_PB !< Max conv iterations for PB treatment
+      real(dp) :: minres_PB  !< Convergence criterion for PB residue
+      real(dp) :: PB_eta     !< Mixing scheme for PB
+   end type coulomb_operator
+
    ! Intialization of the timings
-   public :: PS_initialize_timing_categories,coulomb_operator,PSolver_energies
+   public :: PS_initialize_timing_categories, TCAT_PSOLV_COMPUT, TCAT_PSOLV_COMMUN, TCAT_PSOLV_KERNEL
+   public :: PSolver_energies
    ! Calculate the allocation dimensions
    public :: PS_dim4allocation,PSolver_logo,ps_soft_PCM_forces
    ! Routine that creates the kernel
-   public :: pkernel_init, pkernel_set, pkernel_free, pkernel_set_epsilon, pkernel_allocate_cavity,pkernel_get_radius
+   public :: pkernel_init, pkernel_set, pkernel_free, pkernel_set_epsilon
+   public :: pkernel_allocate_cavity,pkernel_get_radius, pkernel_null
    public :: rebuild_cavity_from_rho
    ! Calculate the poisson solver
-   public :: H_potential,Electrostatic_Solver,PS_set_options
-   ! Calculate the allocation dimensions
-   public :: P_FFT_dimensions, S_FFT_dimensions, F_FFT_dimensions, W_FFT_dimensions
+   public :: H_potential,Electrostatic_Solver,PS_set_options,PS_get_GPU_setup
    public :: dp,gp,PS_dump_coulomb_operator, xc_dimensions
+   ! To be moved to a legacy module ?
+   public :: P_FFT_dimensions, S_FFT_dimensions, W_FFT_dimensions, F_FFT_dimensions
 
    !> This structure is used to indicate the arguments of the routine which are used commonly
    !! Doxygen will duplicate the documentation for the arguments
@@ -119,35 +174,6 @@ module Poisson_Solver
 
 contains
 
-  !> Switch on the timing categories for the Poisson Solver
-  !! should be called if the time_profiling module has to be used for profiling the routines
-  subroutine PS_initialize_timing_categories()
-    use time_profiling, only: f_timing_category_group,f_timing_category
-    use wrapper_mpi, only: comm => tgrp_mpi_name, mpi_initialize_timing_categories
-    use wrapper_linalg, only: linalg_initialize_timing_categories
-    implicit none
-    character(len=*), parameter :: pscpt='PS Computation'
-
-    call mpi_initialize_timing_categories()
-
-    call linalg_initialize_timing_categories()
-    !group of Poisson Solver operations, separate category
-    call f_timing_category_group(pscpt,&
-         'Computations of Poisson Solver operations')
-
-  !define the timing categories
-  call f_timing_category('PSolver Computation',pscpt,&
-       '3D SG_FFT and related operations',&
-       TCAT_PSOLV_COMPUT)
-  call f_timing_category('PSolver Kernel Creation',pscpt,&
-       'ISF operations and creation of the kernel',&
-       TCAT_PSOLV_KERNEL)
-  call f_timing_category('PSolver Communication',comm,&
-       'MPI_ALLTOALL and MPI_ALLGATHERV',&
-       TCAT_PSOLV_COMMUN)
-
-  end subroutine PS_initialize_timing_categories
-
   function PS_getVersion() result(str)
     character(len = 128) :: str
 
@@ -155,13 +181,15 @@ contains
   end function PS_getVersion
 
   subroutine PSolver_logo()
+    use wrapper_MPI
+    use yaml_output
     implicit none
     call yaml_map('Reference Paper','The Journal of Chemical Physics 137, 134108 (2012)')
     call yaml_map('Version Number', "PSolver " // trim(PS_getVersion()))
     call yaml_map('Timestamp of this run',yaml_date_and_time_toa())
       call yaml_map('Root process Hostname',mpihostname())
   end subroutine PSolver_logo
- 
+
 
   include 'PSolver_Main.f90'
 

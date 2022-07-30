@@ -4,8 +4,9 @@ EXTRA_DIST = \
 	$(top_srcdir)/config/ford.md \
 	$(top_srcdir)/config/doxygen-filter-f90.py
 
-CLEANFILES = *.aux *.toc *.log *.xml
+CLEANFILES = *.aux *.toc *.log *.xml sphinx
 
+SPHINX_SRCS = index.rst conf.py Poisson_Solver.rst PSBase.rst PSBox.rst PSTypes.rst
 
 if BUILD_DEVDOC
 insdevdocs = install-devdoc
@@ -25,6 +26,9 @@ install-devdoc: Doxygen/html
 
 uninstall-devdoc:
 	rm -rf '$(docdir)/html'
+
+doc: $(SPHINX_SRCS)
+	sphinx-build $(srcdir) "sphinx"
 
 doxygen-doc: Doxygen/html
 

@@ -20,12 +20,19 @@ endif
 
 $(modules): $(libatlab_1_a_OBJECTS)
 
+atlabincdir = $(includedir)/atlab
+atlabinc_HEADERS = exports \
+	at_domain.h AtDomain \
+	box.h Box \
+	iobox.h Iobox
+
 libatlab_1_a_SOURCES = f_functions.f90 \
     harmonics.f90 \
-    box.f90 \
-    domain.f90  \
-    IObox.f90 \
+    box.f90 box_c.c box_cpp.cpp box_bind.f90 \
+    domain.f90 at_domain_c.c at_domain_cpp.cpp at_domain_bind.f90 \
+    IObox.f90 iobox_c.c iobox_cpp.cpp iobox_bind.f90 \
     ISF.f90 \
+    multipole.f90 \
     mp_quadrature.f90 \
     numerics.f90 \
     $(openbabel_static_sources) \
@@ -37,9 +44,12 @@ EXTRA_DIST= openbabel.cpp FiniteDiffCorff.inc
 
 f_functions.o: numerics.o box.o FiniteDiffCorff.inc
 harmonics.o: numerics.o box.o
-box.o: domain.o
+at_domain_bind.o: domain.o
+box.o box_bind.o: box.o domain.o
+iobox_bind.o: domain.o IObox.o
 domain.o: numerics.o
 mp_quadrature.o IObox.o IOetsf.o IOetsf_fake.o: box.o
+multipole.o: numerics.o box.o domain.o harmonics.o
 
 if HAVE_ETSF_IO
 etsf_files = IOetsf.f90
@@ -59,9 +69,9 @@ openbabel_library = $(openbabel_soname_library)
 AM_LDFLAGS = @FC_RPATH@$(DESTDIR)$(dynlibdir)
 else
 openbabel_static_sources = openbabel_fake.c
-AM_CFLAGS = -I. -I$(srcdir) -I$(top_builddir)/includes @LIB_FUTILE_CFLAGS@
 endif
 
+AM_CFLAGS = -I. -I$(srcdir) -I$(top_builddir)/includes @LIB_FUTILE_CFLAGS@
 AM_CXXFLAGS = @LIB_FUTILE_CFLAGS@ @LIB_OPENBABEL_CFLAGS@
 
 # Module files.
@@ -69,6 +79,7 @@ if CAPITALIZE
 modules = F_FUNCTIONS.@MODULE_EXT@ \
 	F_HARMONICS.@MODULE_EXT@ \
 	NUMERICS.@MODULE_EXT@ \
+	MULTIPOLES.@MODULE_EXT@ \
 	AT_DOMAIN.@MODULE_EXT@ \
 	AT_BABEL.@MODULE_EXT@ \
 	BOX.@MODULE_EXT@ \
@@ -79,6 +90,7 @@ else
 modules = f_functions.@MODULE_EXT@ \
 	f_harmonics.@MODULE_EXT@ \
 	numerics.@MODULE_EXT@ \
+	multipoles.@MODULE_EXT@ \
 	at_domain.@MODULE_EXT@ \
 	at_babel.@MODULE_EXT@ \
 	box.@MODULE_EXT@ \

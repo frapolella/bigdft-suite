@@ -79,11 +79,38 @@ OpenCL:
   - export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib
   - export PYTHON=python3
 
+.install_git: &install_git
+    - apt-get update -y && apt-get install -yqqf openssh-client git unzip sshpass rsync --fix-missing
+    - 'which ssh-agent || ( apt-get update -y && apt-get install openssh-client git -y )'
+    - eval $(ssh-agent -s)
+    - echo "$SSH_PRIVATE_KEY" | ssh-add - > /dev/null
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
+    - ssh-keyscan gitlab.com >> ~/.ssh/known_hosts
+    - chmod 644 ~/.ssh/known_hosts
+    - git config --global user.email "bigdft.project@gmail.com"
+    - git config --global user.name "BigDFT Gitlab Runner"
+    - git clone https://github.com/ingydotnet/git-subrepo git-subrepo-repo
+    - source git-subrepo-repo/.rc
+
+.push_into_gitlab: &push_into_gitlab
+    # Pull repo
+    - echo "Pulling external repo into build"
+    - if git remote -v | grep -Fq ${LIB_DIRECTORY}; then git remote set-url ${LIB_DIRECTORY} "git@gitlab.com:l_sim/${LIB_DIRECTORY}.git"; else git remote add ${LIB_DIRECTORY} "git@gitlab.com:l_sim/${LIB_DIRECTORY}.git"; fi
+    - if git branch -v | grep -Fq ${LIB_DIRECTORY}/tmp_prepush; then git stash && git checkout ${LIB_DIRECTORY}/tmp_prepush && git stash pop; else git checkout -b ${LIB_DIRECTORY}/tmp_prepush ; fi
+    - git status
+    - git commit --allow-empty -am "Commit in upstream from bigdft-suite"
+    - git remote -v
+    - if git ls-remote --heads ${LIB_DIRECTORY} | grep -Fq ${CI_PROJECT_NAMESPACE}/upstream; then git push ${LIB_DIRECTORY} --delete ${CI_PROJECT_NAMESPACE}/upstream; else echo "Branch upstream doesn't exist"; fi 
+    - git subrepo push ${LIB_DIRECTORY} -b ${CI_PROJECT_NAMESPACE}/upstream -r ${LIB_DIRECTORY}
+
 .check_library:
   stage: check
   needs: [OpenCL]
   before_script:
     - *test_environment_variables
+    - *install_git
+    - *push_into_gitlab
     - source tmp/install/bin/bigdftvars.sh
   script:
     - cd tmp/${LIB_DIRECTORY}

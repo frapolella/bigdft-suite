@@ -18,6 +18,7 @@ program Fock_Operator_Program
   use PSbox
   use f_blas, only: f_dot
   use at_domain
+  use workarrays
   use numerics, only: onehalf,pi
   implicit none
   !Order of interpolating scaling function
@@ -153,7 +154,7 @@ program Fock_Operator_Program
      ngroup=1
   end if
   !construct the OP2P scheme and test it
-  !use temporarily tyhe nvrct_par array
+  !use temporarily the nvrct_par array
   nobj_par = f_malloc0((/ 0.to.nproc-1, 1.to.ngroup /),id='nobj_par')
   isorb=0
   do jproc=0,nproc-1
@@ -169,6 +170,10 @@ program Fock_Operator_Program
      end if
      isorb=isorb+norbpj
   end do
+  if (sum(nobj_par) /= norb) then
+     call f_err_throw("MPI task size is not a divisor of the number of orbitals")
+  end if
+
   ndim=product(nxyz)
 
   symmetric=.true.
@@ -176,7 +181,7 @@ program Fock_Operator_Program
   if (iproc==0) call yaml_map('Orbital repartition',nobj_par)
 !  call OP2P_unitary_test(mpiworld(),iproc,nproc,ngroup,ndim,nobj_par,symmetric)
   !this part should go inside the kernel initialization
-  if(pkernel%igpu==1 .and. pkernel%initCufftPlan==0) then
+  if(pkernel%igpu==1 .and. .not. GPU_has_plan(pkernel%GPU)) then
      igpu=0
      if (iproc==0) call yaml_warning("not enough memory to allocate cuFFT plans on the GPU - no GPUDirect either")
   else
@@ -186,7 +191,7 @@ program Fock_Operator_Program
   call initialize_OP2P_data(OP2P,mpiworld(),iproc,nproc,ngroup,ndim,nobj_par,igpu,symmetric)
 
   !this part is also inaesthetic
-  if(igpu==1 .and. OP2P%gpudirect==1) pkernel%stay_on_gpu=1
+  if(igpu==1 .and. OP2P%gpudirect==1) pkernel%GPU%stay_on_gpu=1
   !allocate work array for the internal exctx calculation
   rp_ij = f_malloc(ndim,id='rp_ij')
   eexctX=0.0d0
@@ -212,13 +217,13 @@ program Fock_Operator_Program
   end do OP2P_exctx_loop
 
   !we need to get the result back from the card (and synchronize with it, finally)
-  if(pkernel%igpu==1 .and. pkernel%stay_on_gpu==1) then
+  if(pkernel%igpu==1 .and. pkernel%GPU%stay_on_gpu==1) then
      !here wrappers should be used
-     call get_gpu_data(1, eexctX, pkernel%w%eexctX_GPU )
+     call get_gpu_data(1, eexctX, pkernel%GPU%eexctX )
      !f_zero should go here
-     call cudamemset(pkernel%w%eexctX_GPU,0,1,i_stat)
+     call cudamemset(pkernel%GPU%eexctX,0,1,i_stat)
      if (i_stat /= 0) call f_err_throw('error cudamalloc eexctX_GPU (GPU out of memory ?) ')
-     pkernel%stay_on_gpu=0
+     pkernel%GPU%stay_on_gpu=0
   end if
   call free_OP2P_data(OP2P)
   if (nproc > 1) call fmpi_allreduce(eexctX,1,op=FMPI_SUM)

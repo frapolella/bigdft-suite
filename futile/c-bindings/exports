@@ -1,0 +1,28 @@
+FDumpBuffer:
+  file: FUtils
+  namespaces: &id001 [Futile]
+FEnumerator:
+  file: FEnums
+  namespaces: [Futile]
+FNoneObject:
+  file: FUtils
+  namespaces: *id001
+FProgressBar:
+  file: FUtils
+  namespaces: *id001
+FReferenceCounter:
+  file: FRefcnts
+  namespaces: [Futile]
+FString:
+  file: YamlStrings
+  namespaces: [Futile]
+MpiEnvironment:
+  file: WrapperMpi
+  namespaces: [Futile]
+f_dump_buffer: {file: f_utils.h}
+f_enumerator: {file: f_enums.h}
+f_none_object: {file: f_utils.h}
+f_progress_bar: {file: f_utils.h}
+f_reference_counter: {file: f_refcnts.h}
+f_string: {file: yaml_strings.h}
+mpi_environment: {file: wrapper_mpi.h}

@@ -1,0 +1,128 @@
+#ifndef AT_DOMAIN_H
+#define AT_DOMAIN_H
+
+#include "futile_cst.h"
+#include "Dict"
+#include "FEnums"
+
+namespace Atlab {
+
+class Domain
+{
+public:
+
+  F_DEFINE_TYPE(domain);
+  operator f90_domain*() { return F_TYPE(mDomain); };
+  operator const f90_domain*() const { return F_TYPE(mDomain); };
+  operator f90_domain_pointer*() { return &mDomain; };
+  Domain(f90_domain_pointer other) : mDomain(other) {};
+
+  Domain(const Domain& other);
+
+  Domain(const double abc[3][3],
+    const double acell[3],
+    const double angrad[3],
+    const int bc[3],
+    double detgd,
+    const double gd[3][3],
+    const double gu[3][3],
+    bool orthorhombic,
+    const double uabc[3][3],
+    int units);
+
+  ~Domain(void);
+
+  Domain(void);
+
+  Domain(const Futile::FEnumerator& units,
+    const Futile::FEnumerator bc[3],
+    const double (*abc)[3][3] = nullptr,
+    const double (*alpha_bc) = nullptr,
+    const double (*beta_ac) = nullptr,
+    const double (*gamma_ab) = nullptr,
+    const double (*acell)[3] = nullptr);
+
+  Domain(const Domain& dom_in,
+    char geocode);
+
+  char geocode(void) const;
+
+/*   void periodic_dims(void) const; */
+
+  void rxyz_ortho(double out_rxyz_ortho[3],
+    const double rxyz[3]) const;
+
+  double distance(const double r[3],
+    const double c[3]) const;
+
+  void closest_r(double out_r[3],
+    const double v[3],
+    const double center[3]) const;
+
+  double dotp_gu(const double v1[3],
+    const double v2[3]) const;
+
+  double dotp_gu(const double v1[3],
+    double* v2_add) const;
+
+  double dotp_gu(double* v1_add,
+    const double v2[3]) const;
+
+  double square_gu(const double v[3]) const;
+
+  double square_gu(double* v_add) const;
+
+  double dotp_gd(const double v1[3],
+    const double v2[3]) const;
+
+  double dotp_gd(const double v1[3],
+    double* v2_add) const;
+
+  double dotp_gd(double* v1_add,
+    const double v2[3]) const;
+
+  double dotp_gd(double* v1_add,
+    double* v2_add) const;
+
+  double square_gd(const double v[3]) const;
+
+  double square_gd(double* v_add) const;
+
+private:
+  f90_domain_pointer mDomain;
+
+};
+
+Futile::FEnumerator units_enum_from_str(const char* str);
+
+/* void geocode_to_bc_enum(char geocode); */
+
+void geocode_to_bc(int out_bc[3],
+    char geocode);
+
+double domain_volume(const double acell[3],
+    const Domain& dom);
+
+/* void bc_periodic_dims(const int bc[3]); */
+
+void domain_set_from_dict(Futile::Dictionary& dict,
+    Domain& dom);
+
+void domain_merge_to_dict(Futile::Dictionary& dict,
+    const Domain& dom);
+
+Futile::FEnumerator angstroem_units(void);
+
+Futile::FEnumerator periodic_bc(void);
+
+Futile::FEnumerator free_bc(void);
+
+Futile::FEnumerator atomic_units(void);
+
+Futile::FEnumerator double_precision_enum(void);
+
+Futile::FEnumerator nanometer_units(void);
+
+
+}
+#endif

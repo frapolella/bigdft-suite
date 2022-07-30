@@ -405,13 +405,14 @@ def ensure_object(filename, code_if_obj_not_found=None, glob=None, loc=None):
     it in the file.
 
     Args:
-       filename (str): the path of the file in which the object is saved/loaded
-       code_if_obj_not_found (str): the code to be evaluated if the object has
-       not been found.
-       globals (dict): the global variables dictionary
-       locals (dict): the local variables dictionary
+        filename (str): the path of the file in which the object is
+            saved/loaded.
+        code_if_obj_not_found (str): the code to be evaluated if the object has
+        not been found.
+        globals (dict): the global variables dictionary
+        locals (dict): the local variables dictionary
     Returns:
-       object: The result from the pickle file or from the code to be executed
+        object: The result from the pickle file or from the code to be executed
     """
     import pickle
     try:

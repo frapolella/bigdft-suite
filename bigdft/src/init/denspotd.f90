@@ -15,6 +15,7 @@ subroutine initialize_DFT_local_fields(denspot, ixc, nspden, alpha_hf)
   use module_xc
   use public_enums
   use PStypes
+  use Poisson_Solver
   use module_bigdft_output
   implicit none
   type(DFT_local_fields), intent(inout) :: denspot

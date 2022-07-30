@@ -1,5 +1,5 @@
-FUTILE Python modules
-=====================
+Python modules
+==============
 
 This modules are provided with the library to ease the interoperability between I/O
 of the Fortran library with python scripting

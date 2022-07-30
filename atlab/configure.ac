@@ -132,6 +132,7 @@ dnl Give the name of file.in to transform to file
 AC_CONFIG_FILES([
 Makefile
 atlab.pc
+doc/Makefile
 src/Makefile
 tests/Makefile
 ])
