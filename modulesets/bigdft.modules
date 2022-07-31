@@ -17,7 +17,7 @@
   <repository type="tarball" name="simgrid" href="https://framagit.org/simgrid/simgrid/uploads/b086147968e111e7b7d7e27e8c4b11c5/"/>
   <repository type="git" name="simgrid-dev" href="https://framagit.org/"/>
   <repository type="tarball" name="ntpoly" href="https://github.com/william-dawson/NTPoly/archive/"/>
-  <repository type="tarball" name="openbabel" href="https://github.com/openbabel/openbabel/archive/"/>
+  <repository type="tarball" name="openbabel" href="https://github.com/openbabel/openbabel/releases/download/openbabel-3-1-1/"/>
   <repository type="tarball" name="eigen3" href="https://gitlab.com/libeigen/eigen/-/archive/"/>
   <repository type="tarball" name="rdkit" href="https://github.com/rdkit/rdkit/archive/"/>
   <repository type="tarball" name="boost" href="https://boostorg.jfrog.io/artifactory/main/release/1.72.0/source/"/>
@@ -117,8 +117,8 @@
   </cmake>
 
   <cmake id="openbabel" use-ninja="no">
-    <branch repo="openbabel" module="openbabel-3-0-0.tar.gz" version="3.0.0" checkoutdir="openbabel"/>
-    <cmakeargs value="-DPYTHON_BINDINGS=Yes"/>
+    <branch repo="openbabel" module="openbabel-3.1.1-source.tar.bz2" version="3.1.1" checkoutdir="openbabel"/>
+    <cmakeargs value="-DPYTHON_BINDINGS=Yes -DRUN_SWIG=ON"/>
     <dependencies>
       <dep package="eigen3"/>
       <if condition-set="oldmachine">
@@ -345,8 +345,10 @@
   </distutils>
 
   <distutils id="pybel">
-    <branch repo="pybel" module="openbabel-2.4.0.tar.gz"
-            version="2.4.0" checkoutdir="openbabel/scripts/python"/>
+    <branch repo="pybel" module="pybabel-3.1.1.tar.gz"
+            version="3.1.1" checkoutdir="openbabel/scripts/python">
+    <patch file="pybelsetup.patch" />
+    </branch>
     <dependencies>
       <dep package="openbabel"/>
     </dependencies>
@@ -492,7 +494,7 @@
       <dep package="pdbfixer"/>
       <dep package="rdkit"/>
       <dep package="dnaviewer"/>
-      <dep package="pybel"/>
+      <dep package="openbabel"/>
     </dependencies>
   </metamodule>
 
