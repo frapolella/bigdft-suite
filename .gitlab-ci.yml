@@ -97,7 +97,8 @@ OpenCL:
     # Pull repo
     - echo "Pulling external repo into build"
     - if git remote -v | grep -Fq ${LIB_DIRECTORY}; then git remote set-url ${LIB_DIRECTORY} "git@gitlab.com:l_sim/${LIB_DIRECTORY}.git"; else git remote add ${LIB_DIRECTORY} "git@gitlab.com:l_sim/${LIB_DIRECTORY}.git"; fi
-    - if git branch -v | grep -Fq ${LIB_DIRECTORY}/tmp_prepush; then git stash && git checkout ${LIB_DIRECTORY}/tmp_prepush && git stash pop; else git checkout -b ${LIB_DIRECTORY}/tmp_prepush ; fi
+    - if git branch -v | grep -Fq ${LIB_DIRECTORY}/tmp_prepush; then git branch -D ${LIB_DIRECTORY}/tmp_prepush; fi
+    - git checkout -b ${LIB_DIRECTORY}/tmp_prepush  
     - git status
     - git commit --allow-empty -am "Commit in upstream from bigdft-suite"
     - git remote -v
