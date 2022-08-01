@@ -2,6 +2,8 @@
 This module wraps the classes and functions you will need if you want to run
 PyBigDFT operations on a remote machine.
 """
+import datetime
+import pprint
 
 try:
     from BigDFT.AiidaCalculator import AiidaCalculator  # noqa F401
@@ -182,6 +184,9 @@ class RemoteRunner(Runner, RemoteScript):
                 rsync = '-auq'
         url.rsync_flags = rsync
         self.url = url
+        # creation and run times
+        self._times = {'ctime': datetime.datetime.now(),
+                       'rtime': None}
 
         if function is None:  # function is always AiidaCalculator for aiida
             if self.protocol != 'aiida':
@@ -290,6 +295,7 @@ class RemoteRunner(Runner, RemoteScript):
         anyfile = self.run_options.get('anyfile', True)
         # if force, disable skip
         force = self.run_options.get('force', False)
+        self._times['rtime'] = datetime.datetime.now()
         if self.protocol == 'aiida':
             return self.remote_function.process_run(**self.local_options)
         if self.run_options['skip'] and not force and self.url.local:
@@ -342,6 +348,22 @@ class RemoteRunner(Runner, RemoteScript):
                 return self.fetch_result(remotely=True)
         else:
             return self.fetch_result()
+
+    @property
+    def ctime(self) -> datetime.datetime:
+        """
+        Returns (datetime.datetime):
+            creation time
+        """
+        return self._times['ctime']
+
+    @property
+    def rtime(self) -> datetime.datetime:
+        """
+        Returns (datetime.datetime):
+            run time
+        """
+        return self._times['rtime']
 
 
 class RemoteDataset(Dataset):
@@ -598,6 +620,8 @@ class RemoteDataset(Dataset):
         return ready
 
     def _issue_data_transfer(self):
+        self._logger.info('issuing data transfer for files')
+        self._logger.info(pprint.pformat(self.transfers))
         for (remote, local), flist in self.transfers.items():
             self.url.rsync(flist, local, remote, push=False)
         self.transfers = {}
@@ -696,7 +720,8 @@ class RemoteDataset(Dataset):
         self._logger.debug(f'{format_iterable(fin)}\n => all: {all_fin}')
         return all_fin
 
-    def fetch_results(self, id=None):
+    def fetch_results(self,
+                      id=None):
         """Retrieve some attribute from some of the results.
 
         Selects out of the results the objects which have in their ``id``
@@ -714,6 +739,8 @@ class RemoteDataset(Dataset):
         from BigDFT.Datasets import names_from_id
         self._logger.info('fetching dataset results')
         if not hasattr(self, 'transfers'):
+            self._logger.info('missing transfer attribute, '
+                              'running is_finished')
             self.is_finished(verbose=True)
         if id is None:
             fetch_indices = list(range(len(self.names)))
@@ -732,6 +759,45 @@ class RemoteDataset(Dataset):
             self._logger.debug('indices are:')
             self._logger.debug(f'{format_iterable(fetch_indices)}')
         self._logger.debug('retreiving results...')
+
+        # check that any local files are more recent than the previous run
+        to_transfer = []
+        for irun in fetch_indices:
+            calc = self.calculators[irun]['calc']
+
+            local_dir = calc.local_directory
+            resultfile = calc.resultfile
+
+            local_result = os.path.join(local_dir, resultfile)
+
+            # if there's no runfile locally, append to transfers for collection
+            if not os.path.isfile(local_result):
+                self._logger.debug(f'result for run {irun} is not present')
+                append = True
+
+            else:
+                # file, check if it's recent
+                rtime = calc.rtime.timestamp()
+                ftime = os.path.getmtime(local_result)
+
+                if ftime < rtime: # nope, fetch the new one
+                    self._logger.debug(f'result for run {irun} is not recent')
+                    append = True
+
+            if append: # if this file is marked for collection, add it
+                remote_dir = calc.remote_directory
+                key = (remote_dir, local_dir)
+
+                if key not in self.transfers:
+                    self.transfers[key] = set()
+
+                self.transfers[key].add(resultfile)
+                to_transfer.append(irun)
+
+        if len(to_transfer) != 0:
+            self._logger.debug(f'joining transfer lists')
+            self.to_transfer = self.to_transfer | set(to_transfer)
+
         if hasattr(self, 'to_transfer') and len(
              [irun for irun in fetch_indices if irun in self.to_transfer]) > 0:
             self._issue_data_transfer()
