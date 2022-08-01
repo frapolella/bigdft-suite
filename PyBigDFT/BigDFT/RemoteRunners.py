@@ -810,6 +810,52 @@ class RemoteDataset(Dataset):
             data.append(calc.fetch_result(remotely=False))
         return data
 
+    def clear_results(self,
+                      selection: list = None,
+                      verbose: bool = True):
+        """
+        delete local result files
+
+        Args:
+            selection (list):
+                optional list to select results from
+            verbose (bool):
+                verbosity flag
+        """
+
+        if selection is None:
+            self._logger.info('wiping results files with no selection')
+            selection = range(len(self.calculators))
+        else:
+            self._logger.info('wiping results file with selection: '
+                              f'{format_iterable(selection)}')
+
+        for irun in selection:
+            if verbose:
+                print(f'removing local file', end='... ')
+
+            calc = self.calculators[irun]['calc']
+
+            if hasattr(calc, 'local_directory'):
+                file = os.path.join(calc.local_directory, calc.resultfile)
+            else:
+                self._logger.info('local_directory not found in runner, have '
+                                  'it been run yet?')
+                if verbose:
+                    print(f'runner has not run yet')
+                continue
+
+            self._logger.info(f'removing file {file}')
+            print(file, end=' ')
+
+            try:
+                os.remove(file)
+                if verbose:
+                    print('success!')
+            except FileNotFoundError:
+                if verbose:
+                    print('file not found!')
+
 
 def submit_remote_script(dataset):
     _logger = logging.getLogger(__name__ + '.submit_remote_script')
