@@ -794,7 +794,7 @@ class RemoteDataset(Dataset):
         if not hasattr(self, 'transfers'):
             self._logger.info('missing transfer attribute, '
                               'running is_finished')
-            self.is_finished(verbose=True)
+            self.is_finished(verbose=self.verbose)
         if id is None:
             fetch_indices = list(range(len(self.names)))
             self._logger.debug('no id specified, indices are:')
