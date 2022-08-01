@@ -660,10 +660,16 @@ class RemoteDataset(Dataset):
         self.url.verbose = previous_verbosity
         return self._is_finished_finalise(fin)
 
-    def _is_finished_finalise(self, fin):
+    def _is_finished_finalise(self,
+                              fin: [dict, bool]) -> [dict, bool]:
         """
         called by is_finished before a return to ensure that the `timeout`
         argument is respected
+
+        Args:
+            fin (dict, bool):
+                actual is_finished result. This function just handles the
+                accounting
         """
         # set up or retrieve the timeout limit
         if hasattr(self, '_is_finished_timeout'):
@@ -690,14 +696,20 @@ class RemoteDataset(Dataset):
                 raise ValueError('is_finished timed out')
 
         # reset if we're exiting
-        if all(fin.values()):
+        if isinstance(fin, dict) and all(fin.values()):
             # disable timeout after a successful run
+            self._is_finished_timeout = -1
+            self._is_finished_calls = 0
+        elif isinstance(fin, bool) and fin:
             self._is_finished_timeout = -1
             self._is_finished_calls = 0
 
         return fin
 
-    def all_finished(self, anyfile=True, verbose=False, timeout=-1):
+    def all_finished(self,
+                     anyfile: bool = True,
+                     verbose: bool = False,
+                     timeout: int = -1) -> bool:
         """
         Returns all() of is_finished methods of each runner present
 
@@ -715,10 +727,51 @@ class RemoteDataset(Dataset):
         """
         self._logger.debug('checking if all runs have finished')
 
-        fin = self.is_finished(anyfile, verbose, timeout)
-        all_fin = all(fin.values())
-        self._logger.debug(f'{format_iterable(fin)}\n => all: {all_fin}')
-        return all_fin
+        if timeout >= 0:
+            self._is_finished_timeout = timeout
+
+        files = {}
+        for run in self.calculators:
+            calc = run['calc']
+
+            remote_dir = calc.remote_directory
+            resultfile = calc.resultfile
+
+            file = os.path.join(remote_dir, resultfile)
+
+            files[file] = calc.rtime.timestamp()
+
+        cmd = 'ls {' + ','.join(files) + '}'
+        self._logger.info('checking presence of resultfiles')
+        presence = self.url.cmd(cmd).split('\n')[:-1]
+
+        all_present = presence == list(files.keys())
+
+        if not all_present:
+            self._logger.info('files are missing, False')
+            # not all the files are on the remote, return
+            return self._is_finished_finalise(False)
+        elif anyfile:
+            self._logger.info('all the files are there, skipping time check')
+            # all the files are there and we don't care about times
+            return self._is_finished_finalise(True)
+
+        cmd = 'stat -c %Y {' + ','.join(files) + '}'
+
+        times = [int(t) for t in self.url.cmd(cmd).split('\n') if t != ""]
+
+        total_runtime = sum([int(t) for t in files.values()])
+        total_restime = sum(times)
+
+        self._logger.info(f'total run init time is {total_runtime}')
+        self._logger.info(f'total result time is {total_restime}')
+
+        if total_runtime <= total_restime:
+            self._logger.info('sum of times is above sum of run times, True')
+            return self._is_finished_finalise(True)
+
+        self._logger.info('files are outdated')
+        return self._is_finished_finalise(False)
 
     def fetch_results(self,
                       id=None):
@@ -793,11 +846,9 @@ class RemoteDataset(Dataset):
 
                 self.transfers[key].add(resultfile)
                 to_transfer.append(irun)
-
         if len(to_transfer) != 0:
             self._logger.debug(f'joining transfer lists')
             self.to_transfer = self.to_transfer | set(to_transfer)
-
         if hasattr(self, 'to_transfer') and len(
              [irun for irun in fetch_indices if irun in self.to_transfer]) > 0:
             self._issue_data_transfer()
