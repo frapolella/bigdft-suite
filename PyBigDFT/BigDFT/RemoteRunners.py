@@ -780,11 +780,11 @@ class RemoteDataset(Dataset):
                 rtime = calc.rtime.timestamp()
                 ftime = os.path.getmtime(local_result)
 
-                if ftime < rtime: # nope, fetch the new one
+                if ftime < rtime:  # nope, fetch the new one
                     self._logger.debug(f'result for run {irun} is not recent')
                     append = True
 
-            if append: # if this file is marked for collection, add it
+            if append:  # if this file is marked for collection, add it
                 remote_dir = calc.remote_directory
                 key = (remote_dir, local_dir)
 
