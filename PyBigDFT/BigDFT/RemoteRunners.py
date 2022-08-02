@@ -187,6 +187,8 @@ class RemoteRunner(Runner, RemoteScript):
         # creation and run times
         self._times = {'ctime': datetime.datetime.now(),
                        'rtime': None}
+        self._wait = None
+        self._wait_args = None
 
         if function is None:  # function is always AiidaCalculator for aiida
             if self.protocol != 'aiida':
@@ -291,6 +293,19 @@ class RemoteRunner(Runner, RemoteScript):
 
         Most skip/force/async logic is evaluated here.
         """
+        if self._wait is not None:
+            if isinstance(self._wait, type(RemoteDataset)):
+                self._logger.info('awaiting previous remotedataset')
+                cont = self._wait.all_finished(**self._wait_args)
+            else:
+                self._logger.info('awaiting previous runner')
+                cont = self._wait.is_finished(**self._wait_args)
+
+            if not cont:
+                self._logger.info('previous run is not complete, waiting')
+                print('previous run is not complete! Skipping this run')
+                return {'status': 'waiting'}
+
         # allow passing of anyfile option, default to False
         anyfile = self.run_options.get('anyfile', True)
         # if force, disable skip
@@ -348,6 +363,29 @@ class RemoteRunner(Runner, RemoteScript):
                 return self.fetch_result(remotely=True)
         else:
             return self.fetch_result()
+
+    def wait(self, other, **kwargs):
+        """
+        set another runner to wait for prior to a run
+
+        call this before the run, passing a runner or dataset to await
+
+        >>> dataset = RemoteDataset(...)
+        >>> runner = RemoteRunner(...)
+        >>>
+        >>> runner.wait(dataset)
+        >>> # runner will now wait for dataset to finish
+
+        Args:
+            other (RemoteRunner, RemoteDataset):
+                previous runner or dataset to wait upon
+            kwargs:
+                further args to be passed to the is_finished method
+        """
+        self._wait = other
+        self._wait_args = kwargs
+
+        self._logger.info('wait is set for this runner')
 
     @property
     def ctime(self) -> datetime.datetime:
