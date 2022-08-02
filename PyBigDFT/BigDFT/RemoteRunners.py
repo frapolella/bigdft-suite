@@ -847,7 +847,7 @@ class RemoteDataset(Dataset):
                 self.transfers[key].add(resultfile)
                 to_transfer.append(irun)
         if len(to_transfer) != 0:
-            self._logger.debug(f'joining transfer lists')
+            self._logger.debug('joining transfer lists')
             self.to_transfer = self.to_transfer | set(to_transfer)
         if hasattr(self, 'to_transfer') and len(
              [irun for irun in fetch_indices if irun in self.to_transfer]) > 0:
@@ -883,7 +883,7 @@ class RemoteDataset(Dataset):
 
         for irun in selection:
             if verbose:
-                print(f'removing local file', end='... ')
+                print('removing local file', end='... ')
 
             calc = self.calculators[irun]['calc']
 
@@ -893,7 +893,7 @@ class RemoteDataset(Dataset):
                 self._logger.info('local_directory not found in runner, have '
                                   'it been run yet?')
                 if verbose:
-                    print(f'runner has not run yet')
+                    print('runner has not run yet')
                 continue
 
             self._logger.info(f'removing file {file}')
