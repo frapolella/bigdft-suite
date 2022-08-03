@@ -1,0 +1,51 @@
+#ifndef F_REFCNTS_H
+#define F_REFCNTS_H
+
+#include "futile_cst.h"
+#include "Dict"
+
+namespace Futile {
+
+class FReferenceCounter
+{
+public:
+
+  F_DEFINE_TYPE(f_reference_counter);
+  operator f90_f_reference_counter*() { return F_TYPE(mFReferenceCounter); };
+  operator const f90_f_reference_counter*() const { return F_TYPE(mFReferenceCounter); };
+  operator f90_f_reference_counter_pointer*() { return &mFReferenceCounter; };
+  FReferenceCounter(f90_f_reference_counter_pointer other) : mFReferenceCounter(other) {};
+
+  FReferenceCounter(const FReferenceCounter& other);
+
+  bool f_associated(void) const;
+
+  FReferenceCounter(void);
+
+  FReferenceCounter(const char* id,
+    const void* (*address) = nullptr);
+
+  int f_ref_count(void) const;
+
+  void nullify_f_ref(void);
+
+  void f_unref(int (*count) = nullptr);
+
+  ~FReferenceCounter(void);
+
+  void f_ref(void);
+
+  void f_ref_associate(FReferenceCounter& dest) const;
+
+private:
+  f90_f_reference_counter_pointer mFReferenceCounter;
+
+};
+
+/* void f90_f_reference_counter_type_new(Dictionary (*info) = nullptr); */
+
+void refcnts_errors(void);
+
+
+}
+#endif

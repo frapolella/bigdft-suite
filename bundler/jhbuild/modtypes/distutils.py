@@ -38,13 +38,12 @@ class DistutilsModule(Package, DownloadableModule):
     PHASE_BUILD = 'build'
     PHASE_INSTALL = 'install'
 
-    def __init__(self, name, branch=None, supports_non_srcdir_builds = True, buildargs=''):
-        from sys import executable as pythonpath
+    def __init__(self, name, branch=None, supports_non_srcdir_builds = True, setupargs=''):
         Package.__init__(self, name, branch=branch)
         self.supports_non_srcdir_builds = supports_non_srcdir_builds
         self.supports_install_destdir = True
-        self.python = os.environ.get('PYTHON', pythonpath)
-        self.buildargs = buildargs
+        self.python = os.environ.get('PYTHON', 'python3')
+        self.setupargs = setupargs
 
     def get_srcdir(self, buildscript):
         return self.branch.srcdir
@@ -64,10 +63,10 @@ class DistutilsModule(Package, DownloadableModule):
         cmd = [self.python, 'setup.py', 'build']
         if srcdir != builddir:
             cmd.extend(['--build-base', builddir])
-        buildargs = (self.buildargs + ' ' + self.config.module_autogenargs.get(
-            self.name, self.config.autogenargs)).strip()
-        if len(buildargs) > 0:
-            cmd.extend(buildargs.split())
+        setupargs = (self.setupargs + ' ' + self.config.module_setupargs.get(
+            self.name, self.config.setupargs)).strip()
+        if len(setupargs) > 0:
+            cmd.extend(setupargs.split())
         buildscript.execute(cmd, cwd = srcdir, extra_env = self.extra_env)
     do_build.depends = [PHASE_CHECKOUT]
     do_build.error_phase = [PHASE_FORCE_CHECKOUT]
@@ -80,7 +79,7 @@ class DistutilsModule(Package, DownloadableModule):
         cmd = [self.python, 'setup.py']
         if srcdir != builddir:
             cmd.extend(['build', '--build-base', builddir])
-        cmd.extend(['install',
+        cmd.extend(['install', 
                     '--prefix', buildscript.config.prefix,
                     '--root', destdir])
         buildscript.execute(cmd, cwd = srcdir, extra_env = self.extra_env)
@@ -91,7 +90,8 @@ class DistutilsModule(Package, DownloadableModule):
         buildscript.set_action(_('Cleaning'), self)
         srcdir = self.get_srcdir(buildscript)
         builddir = self.get_builddir(buildscript)
-        cmd = [self.python, 'setup.py', 'clean']
+        python = os.environ.get('PYTHON', 'python')
+        cmd = [python, 'setup.py', 'clean']
         if srcdir != builddir:
             cmd.extend(['--build-base', builddir])
         buildscript.execute(cmd, cwd = srcdir, extra_env = self.extra_env)
@@ -101,15 +101,16 @@ class DistutilsModule(Package, DownloadableModule):
         buildscript.set_action(_('Creating tarball for'), self)
         srcdir = self.get_srcdir(buildscript)
         builddir = self.get_builddir(buildscript)
-        cmd = [self.python, 'setup.py', 'sdist']
+        python = os.environ.get('PYTHON', 'python')
+        cmd = [python, 'setup.py', 'sdist']
         cmd.extend(['--dist-dir', builddir])
         buildscript.execute(cmd, cwd = srcdir, extra_env = self.extra_env)
-
+  
     def xml_tag_and_attrs(self):
         return 'distutils', [('id', 'name', None),
                              ('supports-non-srcdir-builds',
                               'supports_non_srcdir_builds', True),
-                             ('buildargs', 'buildargs', '')]
+                             ('setupargs', 'setupargs', '')]
 
 
 def parse_distutils(node, config, uri, repositories, default_repo):
@@ -118,8 +119,8 @@ def parse_distutils(node, config, uri, repositories, default_repo):
     if node.hasAttribute('supports-non-srcdir-builds'):
         instance.supports_non_srcdir_builds = \
             (node.getAttribute('supports-non-srcdir-builds') != 'no')
-    if node.hasAttribute('buildargs'):
-        instance.buildargs = node.getAttribute('buildargs')
+    if node.hasAttribute('setupargs'):
+        instance.setupargs = node.getAttribute('setupargs')
 
     if node.hasAttribute('python3'):
         instance.python = os.environ.get('PYTHON3', 'python3')
@@ -127,3 +128,4 @@ def parse_distutils(node, config, uri, repositories, default_repo):
     return instance
 
 register_module_type('distutils', parse_distutils)
+

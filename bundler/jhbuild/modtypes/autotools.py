@@ -316,7 +316,8 @@ class AutogenModule(MakeModule, DownloadableModule):
     def do_setup(self, buildscript):
         buildscript.set_action(_('Regenerating build system for'), self)
         srcdir = self.get_srcdir(buildscript)
-        if self.skip_autogen: return
+        if self.skip_autogen:
+            return
         # autoreconf doesn't honour ACLOCAL_FLAGS, therefore we pass
         # a crafted ACLOCAL variable.  (GNOME bug 590064)
         extra_env = {}
@@ -425,7 +426,7 @@ def parse_autotools(node, config, uri, repositories, default_repo):
     if node.hasAttribute('force-non-srcdir-builds'):
         instance.force_non_srcdir_builds = \
                 (node.getAttribute('force-non-srcdir-builds') != 'no')
-    if node.hasAttribute(' supports-unknown-configure-options'):
+    if node.hasAttribute('supports-unknown-configure-options'):
         instance.supports_unknown_configure_options = \
                 (node.getAttribute('supports-unknown-configure-options') != 'no')
     if node.hasAttribute('skip-autogen'):
@@ -465,3 +466,4 @@ def parse_autotools(node, config, uri, repositories, default_repo):
 
     return instance
 register_module_type('autotools', parse_autotools)
+

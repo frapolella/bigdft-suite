@@ -1,0 +1,12 @@
+; DO NOT EDIT (unless you know what you are doing)
+;
+; This subdirectory is a git "subrepo", and this file is maintained by the
+; git-subrepo command. See https://github.com/git-commands/git-subrepo#readme
+;
+[subrepo]
+	remote = liborbs
+	branch = devel
+	commit = 232316e43611e4a8771b5c1d4484fa8ec8a85f80
+	method = merge
+	cmdver = 0.4.0
+	parent = 663de44c25579859ae6394e922819b8f399a2d3d

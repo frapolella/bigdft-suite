@@ -158,7 +158,7 @@ program f_buffer_allocations
   integer, dimension(5) :: n5
   integer, dimension(6) :: n6
   integer, dimension(7) :: n7
-
+  
   !other tests
   real(f_double), dimension(:), pointer :: d1_ptr_exotic
 
@@ -166,15 +166,15 @@ program f_buffer_allocations
 
   call yaml_new_document()
 
-  !pick a typical size for allocation
-  n1=5
+  !pich a typical size for allocation
+  n1=5  
   n2=5
   n3=5
   n4=5
   n5=5
   n6=5
   n7=5
-
+  
   !here all the allocations with intrinsics, I comment out the ones which are not yet implemented
 
   l1=f_malloc(n1,id='l1'); call buffer_info(shape(l1),lbound(l1),ubound(l1),kind(l1),'Logical'); call f_free(l1)
@@ -217,7 +217,7 @@ program f_buffer_allocations
   !li6=f_malloc(n6,id='li6'); call buffer_info(shape(li6),lbound(li6),ubound(li6),kind(li6),'Long'); call f_free(li6)
   !li7=f_malloc(n7,id='li7'); call buffer_info(shape(li7),lbound(li7),ubound(li7),kind(li7),'Long'); call f_free(li7)
 
-  r1=f_malloc(n1,id='r1'); call buffer_info(shape(r1),lbound(r1),ubound(r1),kind(r1),'Float');
+  r1=f_malloc(n1,id='r1'); call buffer_info(shape(r1),lbound(r1),ubound(r1),kind(r1),'Float'); 
   call f_zero(r1)
   call detect_rnan(r1,shape(r1))
   call f_free(r1)
@@ -240,7 +240,7 @@ program f_buffer_allocations
   call f_zero(d3)
   call detect_dnan(d3,shape(d3))
   call f_free(d3)
-  d4=f_malloc(n4,id='d4'); call buffer_info(shape(d4),lbound(d4),ubound(d4),kind(d4),'Double');
+  d4=f_malloc(n4,id='d4'); call buffer_info(shape(d4),lbound(d4),ubound(d4),kind(d4),'Double'); 
   call f_zero(d4)
   call detect_dnan(d4,shape(d4))
   call f_free(d4)
@@ -281,8 +281,8 @@ program f_buffer_allocations
   !z6=f_malloc(n6,id='z6'); call buffer_info(shape(z6),lbound(z6),ubound(z6),kind(z6),'Double Complex'); call f_free(z6)
   !z7=f_malloc(n7,id='z7'); call buffer_info(shape(z7),lbound(z7),ubound(z7),kind(z7),'Double Complex'); call f_free(z7)
 
-  !pointers
-
+  !pointers 
+  
   l1_ptr=f_malloc_ptr(n1,id='l1_ptr')
   call buffer_info(shape(l1_ptr),lbound(l1_ptr),ubound(l1_ptr),kind(l1_ptr),'Logical_ptr')
   call f_free_ptr(l1_ptr)
@@ -428,7 +428,7 @@ program f_buffer_allocations
   call f_zero(d1_ptr)
   call detect_dnan(d1_ptr,shape(d1_ptr))
   call f_free_ptr(d1_ptr)
-
+  
   d2_ptr=f_malloc_ptr(n2,id='d2_ptr',info='{alignment: 32}')
   call buffer_info(shape(d2_ptr),lbound(d2_ptr),ubound(d2_ptr),kind(d2_ptr),'Double_ptr')
   !here we might detect some NaN
@@ -558,7 +558,7 @@ program f_buffer_allocations
         call yaml_map('Shape',shp)
         call yaml_map('Lbound',lbnd)
         call yaml_map('Ubound',ubnd)
-      call yaml_mapping_close()
+      call yaml_mapping_close()     
     end subroutine buffer_info
 
     subroutine detect_dnan(d1_ptr,shp)
@@ -569,11 +569,11 @@ program f_buffer_allocations
       integer(f_long) ::  isize
 
       isize=product(int(shp,f_long))
-
+      
       call yaml_map('Initial value',d1_ptr(1))
       call yaml_map('Official Final value',d1_ptr(isize))
       if (f_nan_pad_size> 0) call yaml_map('Next value',d1_ptr(isize+1))
-
+      
     end subroutine detect_dnan
 
     subroutine detect_rnan(d1_ptr,shp)
@@ -600,7 +600,7 @@ program f_buffer_allocations
       integer, intent(in) :: n
       real(f_double), dimension(:), allocatable :: origin
       real(f_double), dimension(:), allocatable, target :: array
-
+      
       call yaml_map('Original address',f_loc(origin))
       call yaml_map('Original shape',shape(origin))
       call yaml_map('Original values',origin)
@@ -608,11 +608,11 @@ program f_buffer_allocations
       !allocate(array(n),source=origin)
 
       !call move_alloc(origin,array)
-
+      
       call yaml_map('Allocated address',f_loc(array))
       call yaml_map('Allocated shape',shape(array))
       call yaml_map('Allocated values',array)
-
+      
     end subroutine allocate_test
-
+  
 end program f_buffer_allocations

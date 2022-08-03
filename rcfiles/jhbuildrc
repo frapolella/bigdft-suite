@@ -4,6 +4,7 @@ conditions.add("testing")
 #build_policy = "all"
 
 # List of modules to be built by default
+moduleset = 'bigdft'
 modules = ['bigdft',]
 
 # Specific configure arguments for each module
@@ -24,6 +25,8 @@ module_autogenargs['spred'] = "FC=mpif90 CFLAGS='-Wall -g -O2' CXXFLAGS='-g -O2'
 module_autogenargs['pseudo'] = "FC=mpif90 FCFLAGS='-O2 -g -Wall -fbounds-check'"
 
 module_autogenargs['libABINIT'] = "FC=mpif90 FCFLAGS='-g -O2'"
+
+module_autogenargs['liborbs'] = "FC=mpif90 FCFLAGS='-g -O2'"
 
 module_makeargs['wannier90'] = "F90=gfortran MPIF90=mpif90 LIBS='-llapack -lblas' COMMS='mpi'"
 

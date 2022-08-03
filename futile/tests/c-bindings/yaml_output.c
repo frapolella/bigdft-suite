@@ -10,7 +10,7 @@ int main(int argc, char** argv)
   yaml_new_document(NULL);
 
   yaml_map_i("integer", 42, "solution", NULL, NULL, "(I3.3)");
-  yaml_map_dm("matrix", 3, 3, &mat[0][0], NULL, NULL, NULL, NULL);
+  yaml_map_dm("matrix", &mat[0][0], 3, 3, NULL, NULL, NULL, NULL);
 
   yaml_sequence_open("a list", NULL, NULL, NULL, NULL, NULL, NULL);
   yaml_sequence("one", NULL, NULL, NULL, NULL);
@@ -23,7 +23,7 @@ int main(int argc, char** argv)
 
     dict_init(&dict);
     dict_set_string(&dict, "a key", "a value");
-    yaml_map_dict("dictionary", &dict, NULL, NULL, NULL);
+    yaml_map_dict("dictionary", dict, NULL, NULL, NULL);
     dict_free(&dict);
   }
 

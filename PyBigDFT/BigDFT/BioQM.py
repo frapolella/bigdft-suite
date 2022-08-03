@@ -1245,7 +1245,6 @@ class BioSystem(System):
         This method calculates the fragment interactions between a target
         and completes the result with the feedback of such interaction that
         an environmental region provides on such target.
-
         Args:
            target (list): Id of the fragments to focus on
            criteria (str): may be 'hamiltonian', 'electrostatic',

@@ -11,4 +11,4 @@ Description: library for Fortran utilities.
 Requires: @GLIB_PKG@
 Version: @VERSION@
 Libs: -L${libdir} @LIB_FUTILE_LIBS@
-Cflags: -I${includedir}
+Cflags: -I${includedir} -I${includedir}/futile

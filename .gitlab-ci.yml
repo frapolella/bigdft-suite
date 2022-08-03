@@ -17,6 +17,7 @@ Basic:
     - export DEBIAN_FRONTEND=noninteractive
     - apt update && apt -y install autoconf autotools-dev automake git python3-minimal python3-setuptools gcc make pkg-config gfortran libopenmpi-dev libblas-dev liblapack-dev curl cmake g++ python3-pip cython3 debhelper libyaml-dev
     - export JHBUILD_RUN_AS_ROOT="please do it"
+    - export PYTHON=python3
     - python3 ./Installer.py -y autogen
     - mkdir tmp
     - cd tmp/
@@ -53,6 +54,7 @@ OpenCL:
     - ./Installer.py -y autogen
     - mkdir tmp
     - cd tmp/
+    - export PYTHON=python3
     - ../Installer.py -y -f ../rcfiles/ubuntu_OCL.rc build spred
   artifacts:
     expire_in: 1 hour
@@ -61,12 +63,13 @@ OpenCL:
       - tmp/futile
       - atlab
       - tmp/atlab
+      - liborbs
+      - tmp/liborbs
       - psolver
       - tmp/psolver
       - bigdft
       - tmp/bigdft
       - tmp/install
-
 
 .test_environment_variables: &test_environment_variables
   - export OMPI_MCA_btl_vader_single_copy_mechanism=none
@@ -74,12 +77,40 @@ OpenCL:
   - export run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe"
 # LD_LIBRARY_PATH is for libbabel.so
   - export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib
+  - export PYTHON=python3
+
+.install_git: &install_git
+    - apt-get update -y && apt-get install -yqqf openssh-client git unzip sshpass rsync --fix-missing
+    - 'which ssh-agent || ( apt-get update -y && apt-get install openssh-client git -y )'
+    - eval $(ssh-agent -s)
+    - echo "$SSH_PRIVATE_KEY" | ssh-add - > /dev/null
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
+    - ssh-keyscan gitlab.com >> ~/.ssh/known_hosts
+    - chmod 644 ~/.ssh/known_hosts
+    - git config --global user.email "bigdft.project@gmail.com"
+    - git config --global user.name "BigDFT Gitlab Runner"
+    - git clone https://github.com/ingydotnet/git-subrepo git-subrepo-repo
+    - source git-subrepo-repo/.rc
+
+.push_into_gitlab: &push_into_gitlab
+    # Pull repo
+    - echo "Pulling external repo into build"
+    - if git remote -v | grep -Fq ${LIB_DIRECTORY}; then git remote set-url ${LIB_DIRECTORY} "git@gitlab.com:l_sim/${LIB_DIRECTORY}.git"; else git remote add ${LIB_DIRECTORY} "git@gitlab.com:l_sim/${LIB_DIRECTORY}.git"; fi
+    - if git branch -v | grep -Fq ${LIB_DIRECTORY}/tmp_prepush; then git stash && git checkout ${LIB_DIRECTORY}/tmp_prepush && git stash pop; else git checkout -b ${LIB_DIRECTORY}/tmp_prepush ; fi
+    - git status
+    - git commit --allow-empty -am "Commit in upstream from bigdft-suite"
+    - git remote -v
+    - if git ls-remote --heads ${LIB_DIRECTORY} | grep -Fq ${CI_PROJECT_NAMESPACE}/upstream; then git push ${LIB_DIRECTORY} --delete ${CI_PROJECT_NAMESPACE}/upstream; else echo "Branch upstream doesn't exist"; fi 
+    - git subrepo push ${LIB_DIRECTORY} -b ${CI_PROJECT_NAMESPACE}/upstream -r ${LIB_DIRECTORY}
 
 .check_library:
   stage: check
   needs: [OpenCL]
   before_script:
     - *test_environment_variables
+    - *install_git
+    - *push_into_gitlab
     - source tmp/install/bin/bigdftvars.sh
   script:
     - cd tmp/${LIB_DIRECTORY}
@@ -110,6 +141,11 @@ atlab:
   extends: .check_library
   variables:
     LIB_DIRECTORY: atlab
+
+liborbs:
+  extends: .check_library
+  variables:
+    LIB_DIRECTORY: liborbs
 
 psolver:
   extends: .check_library
@@ -202,7 +238,7 @@ pybigdft-examples:
     - mkdir pybigdft-examples
     - cd pybigdft-examples
     - export SECOND_PYTHONPATH=`echo $PYTHONPATH | sed s/:/\ /g | awk '{print $2}'`
-    - python -m unittest discover -s $SECOND_PYTHONPATH/BigDFT/ -p "check_examples.py" | tee out.txt
+    - python3 -m unittest discover -s $SECOND_PYTHONPATH/BigDFT/ -p "check_examples.py" | tee out.txt
   artifacts:
     when: always
     paths:
@@ -235,6 +271,7 @@ Sphinx:
   image: $SDK_DOCKER_IMAGE
   stage: build
   script:
+    - export PYTHON=python3
     - python3 bundler/jhbuild.py --conditions=+devdoc -f rcfiles/jhbuildrc  build bigdft-client
     - pip install guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx
     - sphinx-apidoc -fe -t ${CI_PROJECT_DIR}/PyBigDFT/source/templates -o ${CI_PROJECT_DIR}/PyBigDFT/source ${CI_PROJECT_DIR}/PyBigDFT/ *AiidaCalc* *setup.py
@@ -278,6 +315,7 @@ dist-install:
   script:
     - tar -xf tmp/bigdft-suite.tar.gz
     - mkdir compile && cd compile
+    - export PYTHON=python3
     - python3 ../bigdft-suite/bundler/jhbuild.py -f ../bigdft-suite/rcfiles/ubuntu_OCL.rc build
     
 
@@ -288,6 +326,7 @@ client-build:
     - export DEBIAN_FRONTEND=noninteractive
     - apt update && apt -y install autoconf autotools-dev automake git python3-minimal python3-setuptools curl gcc python3-dev make python3-pip cython3
     - export JHBUILD_RUN_AS_ROOT="please do it"
+    - export PYTHON=python3
     - python3 ./Installer.py -y autogen atlab
     - mkdir tmp_client
     - cd tmp_client/

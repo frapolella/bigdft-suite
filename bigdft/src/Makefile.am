@@ -33,7 +33,6 @@ EXTRA_DIST = \
 noinst_LIBRARIES = libmain.a libabscalc.a
 # put all subs
 subs_static_library = \
-	$(top_builddir)/liborbs/src/liborbs.a \
 	helpers/libhelpers.a \
 	modules/libmodules.a \
 	CUDA/libCUDA.a \

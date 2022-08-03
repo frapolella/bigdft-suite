@@ -33,7 +33,7 @@ endif
 
 check_PROGRAMS = $(mpi_programs)
 
-AM_FCFLAGS = -I. -I$(top_srcdir)/src -I$(top_builddir)/src @LIB_FUTILE_CFLAGS@ @LIBETSFIO_INCLUDE@ @MPI_INCLUDE@
+AM_FCFLAGS = -I. -I$(top_srcdir)/src -I$(top_builddir)/src @LIB_ATLAB_CFLAGS@ @LIB_FUTILE_CFLAGS@ @LIBETSFIO_INCLUDE@ @MPI_INCLUDE@
 AM_LDFLAGS = -L$(top_builddir)/src
 if BUILD_DYNAMIC_LIBS
 AM_LDFLAGS += -Wl,-rpath=$(abs_top_builddir)/src -Wl,-rpath=$(DESTDIR)$(libdir)
@@ -102,7 +102,7 @@ PS_Check.report.yaml: PS_Check.ref.yaml PS_Check.out.yaml
 		-r $< -d PS_Check.out.yaml -t $(srcdir)/tols.yaml \
 	        --output $@
 
-regtest: PS_Program PS_Exercise PS_Check Generalized_PSolver PS_StressCheck
+regtest: PS_Program PS_Exercise PS_Check Generalized_PSolver PS_StressCheck Fock
 	python @FUTILE_PYTHONDIR@/f_regtest.py --fldiff=@FUTILE_PYTHONDIR@/fldiff_yaml.py \
 	       --tols=$(srcdir)/tols.yaml --srcdir=$(srcdir) \
 	       --exclusive=${CHECK_ONLY}
@@ -120,39 +120,39 @@ define F_REGTEST_INSTRUCTIONS
     # broken - $(run_parallel) ./PS_Program -n [32,64,48] -g W >> PS_Basics.out.yaml
 - PS_Check:
    runs:
-    - $(run_parallel) ./PS_Check -n [57,48,63] -g F
-    - $(run_parallel) ./PS_Check -n [64,64,64] -g P
-    - $(run_parallel) ./PS_Check -n [32,64,48] -g S
-    - $(run_parallel) ./PS_Check -n [51,55,64] -g W
+    - $(run_parallel) ./PS_Check -n [57,48,63] -g F -a $(or $(run_cuda),"no")
+    - $(run_parallel) ./PS_Check -n [64,64,64] -g P -a $(or $(run_cuda),"no")
+    - $(run_parallel) ./PS_Check -n [32,64,48] -g S -a $(or $(run_cuda),"no")
+    - $(run_parallel) ./PS_Check -n [51,55,64] -g W -a $(or $(run_cuda),"no")
 - GPS_PCG:
    binary: Generalized_PSolver
    runs:
     # PCG from psolver, ortho and check also some dsurfdrho subroutines with -c option.
-    - $(run_parallel) ./Generalized_PSolver -n [57,49,63] -m PCG -c yes -l no
+    - $(run_parallel) ./Generalized_PSolver -n [57,49,63] -m PCG -c yes -l no -a $(or $(run_cuda),"no")
     # PCG from psolver, ortho with internal cavity vector built from eps in pkernel_set_epsilon.
-    - $(run_parallel) ./Generalized_PSolver -n [57,49,63] -m PCG -b yes -l no
+    - $(run_parallel) ./Generalized_PSolver -n [57,49,63] -m PCG -b yes -l no -a $(or $(run_cuda),"no")
     # PCG from psolver, non-ortho
-    - "$(run_parallel) ./Generalized_PSolver -n [60,78,70] -m PCG -f [90,41,90] -g S -i '{environment: {itermax: 16}}' -l no"
+    - "$(run_parallel) ./Generalized_PSolver -n [60,78,70] -m PCG -f [90,41,90] -g S -i '{environment: {itermax: 16}}' -l no -a $(or $(run_cuda),'no')"
     # PCG from Generalized_PSolver, wire bc
-    - $(run_parallel) ./Generalized_PSolver -n [60,78,70] -m PCG -g W -l no
+    - $(run_parallel) ./Generalized_PSolver -n [60,78,70] -m PCG -g W -l no -a $(or $(run_cuda),"no")
     # PCG from Generalized_PSolver, non-ortho
-    - $(run_parallel) ./Generalized_PSolver -n [60,78,70] -m VAC -e 5 -g S -f [90,41,90] -l no
+    - $(run_parallel) ./Generalized_PSolver -n [60,78,70] -m VAC -e 5 -g S -f [90,41,90] -l no -a $(or $(run_cuda),"no")
 - GPS_PI:
    binary: Generalized_PSolver
    runs:
     # PI from psolver, ortho
-    - $(run_parallel) ./Generalized_PSolver -n [57,49,63] -m SC -l no
+    - $(run_parallel) ./Generalized_PSolver -n [57,49,63] -m SC -l no -a $(or $(run_cuda),"no")
     # PI from psolver, ortho with internal cavity vector built from eps in pkernel_set_epsilon.
-    - $(run_parallel) ./Generalized_PSolver -n [57,49,63] -m SC -b yes -l no
+    - $(run_parallel) ./Generalized_PSolver -n [57,49,63] -m SC -b yes -l no -a $(or $(run_cuda),"no")
     # PI from Generalized_PSolver, non-ortho
-    - $(run_parallel) ./Generalized_PSolver -n [60,78,70] -m VAC -e 6 -g S -f [90,41,90] -l no
+    - $(run_parallel) ./Generalized_PSolver -n [60,78,70] -m VAC -e 6 -g S -f [90,41,90] -l no -a $(or $(run_cuda),"no")
 - GPS_mPB:
    binary: Generalized_PSolver
    runs:
     # mPB from psolver, ortho
-    - "$(run_parallel) ./Generalized_PSolver -n [60,78,70] -m PCG -g S -p yes -i '{environment: {minres: 1.e-6, pb_minres: 1.e-6}}' -l no"
+    - "$(run_parallel) ./Generalized_PSolver -n [60,78,70] -m PCG -g S -p yes -i '{environment: {minres: 1.e-6, pb_minres: 1.e-6}}' -l no -a $(or $(run_cuda),'no')"
     # mPB from Generalized_PSolver, non-ortho
-    - $(run_parallel) ./Generalized_PSolver -n [60,78,70] -m VAC -e 8 -g S -f [90,41,90] -p yes -l no
+    - $(run_parallel) ./Generalized_PSolver -n [60,78,70] -m VAC -e 8 -g S -f [90,41,90] -p yes -l no -a $(or $(run_cuda),"no")
 - PS_StressCheck:
    runs:
     # Check stress on x,y,z direction individually
@@ -161,5 +161,11 @@ define F_REGTEST_INSTRUCTIONS
     - $(run_parallel) ./PS_StressCheck -n 50 -g P -s 50 -v yes
     # Check stress on x,y,z direction individually for a non-orthorhombic cell
     - $(run_parallel) ./PS_StressCheck -n 50 -g P -s 50 -d [47,60,80]
+- Fock:
+   runs:
+    - $(run_parallel) ./Fock -g F -n [100,70,90] -o [7,5] -a $(or $(run_cuda),"no")
+    - $(run_parallel) ./Fock -g W -n [100,70,90] -o [7,5] -a $(or $(run_cuda),"no")
+    - $(run_parallel) ./Fock -g S -n [100,70,90] -o [7,5] -a $(or $(run_cuda),"no")
+    - $(run_parallel) ./Fock -g P -n [100,70,90] -o [7,5] -a $(or $(run_cuda),"no")
 endef
 export F_REGTEST_INSTRUCTIONS

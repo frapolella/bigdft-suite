@@ -1151,7 +1151,8 @@ subroutine epsinnersccs_cavity(atoms,rxyz,pkernel)
   do i=1,atoms%astruct%nat
    radii(i) = 0.5d0/Bohr_Ang
   end do
-  call epsilon_inner_cavity(pkernel,atoms%astruct%nat,rxyz,radii,delta,locreg_mesh_origin(pkernel%mesh))
+  call epsilon_inner_cavity(atoms%astruct%nat,rxyz,radii,delta,&
+      locreg_mesh_origin(pkernel%mesh),pkernel%mesh,pkernel%grid,pkernel%diel)
 
   call f_free(radii)
 end subroutine epsinnersccs_cavity

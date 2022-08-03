@@ -1,0 +1,11 @@
+#ifndef MISC
+#define MISC
+
+namespace Futile {
+  
+void initialize();
+void finalize();
+
+}
+
+#endif

@@ -13,7 +13,7 @@ subroutine scaling_function(itype,nd,nrange,a,x)
   use f_utils, only: f_open_file,f_close
   use yaml_strings, only: yaml_toa
   use dictionaries, only: f_err_throw
-  use Poisson_Solver, only: dp
+  use PSbase
   use memory_profiling
   use dynamic_memory
 
@@ -128,7 +128,7 @@ subroutine wavelet_function(itype,nd,a,x)
   use f_utils, only: f_open_file,f_close
   use yaml_strings, only: yaml_toa
   use dictionaries, only: f_err_throw
-  use Poisson_Solver, only: dp
+  use PSbase
   use memory_profiling
   use dynamic_memory
   implicit none

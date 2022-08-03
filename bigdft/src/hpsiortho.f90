@@ -639,6 +639,7 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
   use communications_base, only: p2pComms
   use locreg_operations
   use overlap_point_to_point
+  use Poisson_Solver, only: PS_get_GPU_setup
   use f_precisions, only: f_double, UNINITIALIZED
   use module_bigdft_mpi
   use module_bigdft_errors
@@ -803,21 +804,24 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
            !if (iproc==0) call yaml_map('Orbital repartition',nobj_par)
            !Comment because the test is not fully operational.
            !!$ call OP2P_unitary_test(bigdft_mpi%mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,symmetric)
-           if(pkernel%igpu==1 .and. pkernel%initCufftPlan==0) then
-              igpu=0
-              if (iproc==0) call yaml_warning("not enough memory to allocate cuFFT plans on the GPU - no GPUDirect either")
-           else
-              igpu=pkernel%igpu
+           call PS_get_GPU_setup(pkernel,igpu,gpudirect)
+           ! if(pkernel%igpu==1 .and. .not. GPU_has_plan(pkernel%GPU)) then
+           !    igpu=0
+           !    if (iproc==0) call yaml_warning("not enough memory to allocate cuFFT plans on the GPU - no GPUDirect either")
+           ! else
+           !    igpu=pkernel%igpu
+           ! end if
+           ! gpudirect=0
+           ! !check that we did not deactivate gpudirect manually
+           ! if(igpu==1 .and. pkernel%use_gpu_direct) gpudirect=1
+
+           if (pkernel%igpu == 1 .and. igpu == 0 .and. iproc==0) then
+             call yaml_warning("not enough memory to allocate cuFFT plans on the GPU - no GPUDirect either")
            end if
-
-           gpudirect=0
-           !check that we did not deactivate gpudirect manually
-           if(igpu==1 .and. pkernel%use_gpu_direct) gpudirect=1
-
            call initialize_OP2P_data(OP2P,bigdft_mpi%mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,gpudirect,symmetric)
 
            !initialization deactivates gpudirect if not enough memory (these parts should go via accessors in the PS_set_options somehow)
-           if(gpudirect==1 .and. OP2P%gpudirect==1) pkernel%stay_on_gpu=1
+           if(gpudirect==1 .and. OP2P%gpudirect==1) pkernel%GPU%stay_on_gpu=1
 
            !allocate work array for the internal exctx calculation
            rp_ij = f_malloc(ndim,id='rp_ij')
@@ -842,10 +846,10 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
            end do OP2P_exctx_loop
 
            !we need to get the result back from the card (and synchronize with it, finally)
-           if(pkernel%igpu==1 .and. pkernel%stay_on_gpu==1) then
-              call get_gpu_data(1, energs%eexctX, pkernel%w%eexctX_GPU )
+           if(pkernel%igpu==1 .and. pkernel%GPU%stay_on_gpu==1) then
+              call get_gpu_data(1, energs%eexctX, pkernel%GPU%eexctX )
               call synchronize()
-              call cudamemset(pkernel%w%eexctX_GPU,0,1,i_stat)
+              call cudamemset(pkernel%GPU%eexctX,0,1,i_stat)
               if (i_stat /= 0) call f_err_throw('error cudamalloc eexctX_GPU (GPU out of memory ?) ')
               !              pkernel%stay_on_gpu=0
            end if

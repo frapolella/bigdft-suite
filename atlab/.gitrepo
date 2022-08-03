@@ -4,9 +4,9 @@
 ; git-subrepo command. See https://github.com/git-commands/git-subrepo#readme
 ;
 [subrepo]
-	remote = ../BigDFT-repositories/atlab
-	branch = devel
-	commit = 01b3b858ee12c159f9e3e33c5f8a1556fca1c809
+	remote = git@gitlab.com:l_sim/atlab.git
+	branch = bigdft-suite
+	commit = 54d99a34cc361273db30dad98f898f621d62445f
 	method = merge
 	cmdver = 0.4.0
-	parent = 7c05140cad7bdd8fb254a927d3122a9b14491717
+	parent = c61df9125b46667fb5015e89a28a9f4d98f40c25

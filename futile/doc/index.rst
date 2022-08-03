@@ -4,6 +4,7 @@
    contain the root `toctree` directive.
 
 .. _futile_index:
+
 Welcome to futile's documentation!
 ==================================
 
@@ -17,7 +18,9 @@ Welcome to futile's documentation!
 
    inputfile
 
-   yaml_parse
+   memory
+
+   yaml
 
    pyfutile
 
@@ -27,3 +30,12 @@ Indices and tables
 * :ref:`genindex`
 * :ref:`modindex`
 * :ref:`search`
+
+Continuous integration
+----------------------
+
+.. image:: https://gitlab.com/l_sim/futile/badges/devel/pipeline.svg
+   :target: https://gitlab.com/l_sim/futile/-/commits/devel
+
+.. image:: https://gitlab.com/l_sim/futile/badges/devel/coverage.svg
+   :target: https://l_sim.gitlab.io/futile/report

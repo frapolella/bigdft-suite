@@ -768,7 +768,7 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
 
   use module_precisions
   use module_types
-  use locregs, only: copy_locreg_descriptors,allocate_wfd,deallocate_wfd,ensure_locreg_bounds
+  use locregs, only: copy_locreg_descriptors,ensure_locreg_bounds
   use module_fragments
   use module_bigdft_errors
   use rototranslations
@@ -787,7 +787,7 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
   use sparsematrix_init, only: init_matrix_taskgroups_wrapper
   use bigdft_matrices, only: check_local_matrix_extents, init_matrixindex_in_compressed_fortransposed
   use transposed_operations, only: calculate_overlap_transposed, normalize_transposed
-  use compression, only: broadcast_wfd_keys
+  use compression, only: wfd_keys_broadcast
   use module_bigdft_arrays
   use module_bigdft_mpi
   !!use bounds, only: ext_buffers
@@ -846,7 +846,7 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
   ! there should be one locreg which is defined on all MPI
   ilr_tmp=tmb%lzd%llr_on_all_mpi
   call identify_locreg_proc(ilr_tmp,tmb%orbs,source)
-  call broadcast_wfd_keys(tmb%Lzd%Llr(ilr_tmp)%wfd,source,bigdft_mpi%mpi_comm)
+  call wfd_keys_broadcast(tmb%Lzd%Llr(ilr_tmp)%wfd,source,bigdft_mpi%mpi_comm)
   call ensure_locreg_bounds(tmb%Lzd%Llr(ilr_tmp))
 
   iiat_tmp=0
@@ -2327,7 +2327,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
   use public_enums
   use rototranslations
   use reformatting
-  use locregs, only: lr_box,reset_lr
+  use locregs
   use at_domain, only: domain,change_domain_BC,domain_geocode
   use f_utils
   use module_bigdft_arrays
@@ -2374,7 +2374,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
   logical :: skip, binary
   integer :: itmb, jtmb, jat, ierr, imatformat_local
   integer :: stat(mpi_status_size)
-  integer, dimension(2,3) :: nbox
+  integer, dimension(2,3) :: nbox, nboxf
   type(domain) :: dom
   !!$ integer :: ierr
   type(orbitals_data) :: fake_orbs
@@ -2500,26 +2500,27 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
               call timing(iproc,'tmbrestart','ON')
 
               !as psig is already printed in the entire box initialize the lr with the complete box here
-!!$              nbox(1,1)=Lzd_old%Llr(ilr)%ns1
-!!$              nbox(2,1)=Lzd_old%Llr(ilr)%d%n1+Lzd_old%Llr(ilr)%ns1
-!!$              nbox(1,2)=Lzd_old%Llr(ilr)%ns2
-!!$              nbox(2,2)=Lzd_old%Llr(ilr)%d%n2+Lzd_old%Llr(ilr)%ns2
-!!$              nbox(1,3)=Lzd_old%Llr(ilr)%ns3
-!!$              nbox(2,3)=Lzd_old%Llr(ilr)%d%n3+Lzd_old%Llr(ilr)%ns3
-              nbox(1,1)=tmb%lzd%glr%d%nfl1
-              nbox(1,2)=tmb%lzd%glr%d%nfl2
-              nbox(1,3)=tmb%lzd%glr%d%nfl3
+              nbox(1,1)=Lzd_old%Llr(ilr)%ns1
+              nbox(2,1)=Lzd_old%Llr(ilr)%d%n1+Lzd_old%Llr(ilr)%ns1
+              nbox(1,2)=Lzd_old%Llr(ilr)%ns2
+              nbox(2,2)=Lzd_old%Llr(ilr)%d%n2+Lzd_old%Llr(ilr)%ns2
+              nbox(1,3)=Lzd_old%Llr(ilr)%ns3
+              nbox(2,3)=Lzd_old%Llr(ilr)%d%n3+Lzd_old%Llr(ilr)%ns3
+              nboxf(1,1)=tmb%lzd%glr%d%nfl1
+              nboxf(1,2)=tmb%lzd%glr%d%nfl2
+              nboxf(1,3)=tmb%lzd%glr%d%nfl3
               
-              nbox(2,1)=tmb%lzd%glr%d%nfu1
-              nbox(2,2)=tmb%lzd%glr%d%nfu2
-              nbox(2,3)=tmb%lzd%glr%d%nfu3
+              nboxf(2,1)=tmb%lzd%glr%d%nfu1
+              nboxf(2,2)=tmb%lzd%glr%d%nfu2
+              nboxf(2,3)=tmb%lzd%glr%d%nfu3
                    
               !call lr_box(Lzd_old%Llr(ilr),tmb%lzd%glr,lzd_old%hgrids)!,nbox,.false.)
 !!$              call reset_lr(Lzd_old%Llr(ilr),'F',lzd_old%hgrids,nbox,tmb%lzd%glr%geocode)
               
               dom=change_domain_BC(tmb%lzd%glr%mesh%dom,geocode='F')
               !call reset_lr(Lzd_old%Llr(ilr),'F',lzd_old%hgrids,nbox,domain_geocode(tmb%lzd%glr%mesh%dom))
-              call reset_lr(Lzd_old%Llr(ilr),dom,lzd_old%hgrids,nbox,domain_geocode(tmb%lzd%glr%mesh%dom))
+              call init_lr(Lzd_old%Llr(ilr),dom,0.5_gp*lzd_old%hgrids,&
+                   nbox,nboxf,.false.,tmb%lzd%glr%mesh%dom)
 
               ! DEBUG: print*,iproc,iorb,iorb+orbs%isorb,iorb_old,iorb_out
 
@@ -3835,7 +3836,6 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
   use bounds, only: ext_buffers
   use rototranslations
   use reformatting
-  use locregs, only: lr_box
   use at_domain, only: domain_periodic_dims
   use module_bigdft_arrays
   use f_enums

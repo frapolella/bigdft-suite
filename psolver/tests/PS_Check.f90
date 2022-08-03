@@ -20,6 +20,7 @@ program PS_Check
   use yaml_strings
   use box
   use PSbox
+  use IObox
   use at_domain
   use numerics, only: onehalf,pi
   implicit none
@@ -185,13 +186,14 @@ program PS_Check
   !with the global data distribution (also for xc potential)
 
   !dump the density
-  call PS_dump_field(pkernel,'density',src_full=rhopot)
+  !call PS_dump_field(pkernel,'density',src_full=rhopot)
+  call dump_field('density',pkernel%mesh,1,rhopot)
 
   call H_potential('G',pkernel,rhopot,pot_ion,ehartree,offset,.false.) !optional argument
 
   !dump the potential
-  call PS_dump_field(pkernel,'potential',src_full=rhopot)
-
+  !call PS_dump_field(pkernel,'potential',src_full=rhopot)
+  call dump_field('potential',pkernel%mesh,1,rhopot)
 
   if (pkernel%mpi_env%iproc +pkernel%mpi_env%igroup == 0) then
      call yaml_mapping_open('Energies',flow=.true.)

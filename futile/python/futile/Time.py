@@ -555,14 +555,13 @@ set ytics border in scale 1,0.5 nomirror norotate  offset character 0, 0, 0
 set ytics autofreq
 set y2tics border in scale 1,0.5 nomirror norotate  offset character 0, 0, 0
 set y2tics autofreq
-set xtics 0,0.5,0
 """)
       gp('set xrange [-1:'+str(len(names))+']')
       if self.vals=='Percent': gp('set yrange [0:100]')
-      #gp('set xtics add (" " -1)')
+      gp('set xtics add (" " -1)')
       for i,xtic in enumerate(names):
-          gp('set xtics add ("'+str(xtic)+'" '+str(i)+') rotate by 45 right')
-      #gp('set xtics add (" " '+str(len(names))+')')
+        gp('set xtics add ("'+str(xtic)+'" '+str(i)+') rotate by 45 right')
+      gp('set xtics add (" " '+str(len(names))+')')
       gp.ylabel(self.vals)
       gp.plot(*gpdata)
       if epsfile is not None: gp.hardcopy(filename=epsfile,eps=True,enhanced=True,color=True)

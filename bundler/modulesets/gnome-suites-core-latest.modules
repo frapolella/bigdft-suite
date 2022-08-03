@@ -48,17 +48,6 @@
     </dependencies>
   </autotools>
 
-  <meson id="at-spi2-atk">
-    <branch/>
-    <dependencies>
-      <dep package="dbus"/>
-      <dep package="glib"/>
-      <dep package="atk"/>
-      <dep package="libxml2"/>
-      <dep package="at-spi2-core"/>
-    </dependencies>
-  </meson>
-
   <meson id="at-spi2-core">
     <if condition-unset="x11">
       <mesonargs value="-Denable-x11=false"/>
@@ -68,6 +57,7 @@
       <dep package="dbus"/>
       <dep package="glib"/>
       <dep package="gobject-introspection"/>
+      <dep package="libxml2"/>
       <if condition-set="x11">
         <dep package="libXtst"/>
         <dep package="x11"/>
@@ -87,19 +77,17 @@
     </dependencies>
   </meson>
 
-  <autotools id="gdm" autogenargs="--with-systemdsystemunitdir=no --with-log-dir=${prefix}/var/log/gdm">
+  <meson id="gdm" mesonargs="-Dsystemdsystemunitdir='' -Dlog-dir=${prefix}/var/log/gdm">
     <if condition-unset="linux">
-      <autogenargs value="--without-plymouth"/>
+      <mesonargs value="-Dplymouth=disabled"/>
     </if>
     <branch/>
     <dependencies>
       <dep package="accountsservice"/>
-      <dep package="dbus-glib"/>
       <dep package="dconf"/>
       <dep package="fontconfig"/>
       <dep package="glib"/>
       <dep package="gtk+-3"/>
-      <dep package="intltool"/>
       <dep package="libcanberra"/>
       <dep package="nss"/>
       <dep package="pam"/>
@@ -111,10 +99,9 @@
       </if>
     </dependencies>
     <suggests>
-      <dep package="upower"/>
       <dep package="yelp-tools"/>
     </suggests>
-  </autotools>
+  </meson>
 
   <meson id="glib-networking" mesonargs="-Dinstalled_tests=true">
     <if condition-set="freebsd">
@@ -146,10 +133,11 @@
   <meson id="gnome-bluetooth">
     <branch/>
     <dependencies>
-      <dep package="gtk+-3"/>
+      <dep package="gtk4"/>
       <dep package="gtk-doc"/>
       <dep package="glib"/>
-      <dep package="libcanberra-gtk3"/>
+      <dep package="gsound"/>
+      <dep package="libadwaita"/>
       <dep package="libnotify"/>
       <dep package="libudev"/>
     </dependencies>
@@ -188,7 +176,7 @@
       <dep package="fontconfig"/>
       <dep package="gdk-pixbuf"/>
       <dep package="glib"/>
-      <dep package="gtk+-3"/>
+      <dep package="gtk4"/>
       <dep package="gnome-desktop"/>
       <dep package="gnome-online-accounts"/>
       <dep package="gnome-settings-daemon"/>
@@ -200,6 +188,7 @@
       <dep package="krb5"/>
       <dep package="libcanberra-gtk3"/>
       <dep package="libgtop"/>
+      <dep package="libhandy"/>
       <dep package="libpwquality"/>
       <dep package="libxml2"/>
       <dep package="polkit-gobject"/>
@@ -207,10 +196,9 @@
       <dep package="smbclient"/>
       <dep package="sound-theme-freedesktop"/>
       <dep package="upower"/>
-      <dep package="grilo"/>
       <if condition-set="linux">
         <dep package="gnome-bluetooth"/>
-        <dep package="network-manager-applet"/>
+        <dep package="libnma-gtk4"/>
         <dep package="libwacom"/>
       </if>
     </dependencies>
@@ -226,11 +214,12 @@
       <if condition-set="linux">
         <dep package="ModemManager"/>
         <dep package="NetworkManager"/>
+        <dep package="console-menu"/>
       </if>
     </suggests>
   </meson>
 
-  <meson id="gnome-desktop" mesonargs="-Dgnome_distributor=JHBuild">
+  <meson id="gnome-desktop">
     <if condition-unset="udev-hwdb">
       <mesonargs  value="-Dudev=disabled"/>
     </if>
@@ -241,6 +230,7 @@
       <dep package="libXrandr"/>
       <dep package="gdk-pixbuf"/>
       <dep package="glib"/>
+      <dep package="gtk4"/>
       <dep package="gtk+-3"/>
       <dep package="gsettings-desktop-schemas"/>
       <dep package="iso-codes"/>
@@ -377,10 +367,11 @@
       <dep package="gnome-settings-daemon"/>
       <dep package="gobject-introspection"/>
       <dep package="gtk+-3"/>
+      <dep package="gtk4"/>
       <dep package="intltool"/>
       <dep package="json-glib"/>
       <dep package="libcanberra"/>
-      <dep package="libcroco"/>
+      <dep package="libgweather"/>
       <dep package="libsoup"/>
       <dep package="mutter"/>
       <dep package="polkit-agent"/>
@@ -395,7 +386,7 @@
       <if condition-set="linux">
         <dep package="gnome-bluetooth"/>
         <dep package="libnma"/>
-        <dep package="sysprof-capture"/>
+        <dep package="sysprof"/>
         <dep package="NetworkManager"/>
       </if>
       <if condition-set="systemd">
@@ -404,7 +395,6 @@
     </dependencies>
     <suggests>
       <dep package="gstreamer"/>
-      <dep package="gst-plugins-base"/>
       <dep package="libgnomekbd"/>
     </suggests>
     <after>
@@ -455,7 +445,7 @@
     </dependencies>
   </meson>
 
-  <meson id="gvfs" mesonargs="-Dsystemduserunitdir=no -Dtmpfilesdir=no -Dinstalled_tests=true -Ddbus_service_dir=${prefix}/share/dbus-1/services">
+  <meson id="gvfs" mesonargs="-Dsystemduserunitdir=no -Dtmpfilesdir=no -Dinstalled_tests=true">
     <if condition-unset="linux">
       <mesonargs value="-Dadmin=false -Dudisks2=false"/>
     </if>
@@ -487,7 +477,7 @@
       <dep package="libnfs"/>
       <dep package="libplist"/>
       <dep package="libsecret"/>
-      <dep package="libsoup"/>
+      <dep package="libsoup3"/>
       <dep package="libxml2"/>
       <dep package="polkit-gobject"/>
       <dep package="smbclient"/>
@@ -539,11 +529,13 @@
     <branch/>
     <dependencies>
       <dep package="cairo"/>
+      <dep package="cvt"/>
       <dep package="egl"/>
       <dep package="gdk-pixbuf"/>
       <dep package="glib"/>
       <dep package="gnome-desktop"/>
       <dep package="gobject-introspection"/>
+      <dep package="graphene"/>
       <dep package="gsettings-desktop-schemas"/>
       <dep package="gtk+-3"/>
       <dep package="gtk-doc"/>
@@ -561,6 +553,7 @@
       <dep package="libXrender"/>
       <dep package="libxkbcommon"/>
       <dep package="libxkbfile"/>
+      <dep package="mesa-libEGL"/> <!-- provides EGL/eglmesaext.h -->
       <dep package="mesa-libGLES"/>
       <dep package="pango"/>
       <dep package="sm"/>
@@ -569,9 +562,10 @@
       <dep package="xcb-randr"/>
       <dep package="xcb-res"/>
       <dep package="xkeyboard-config"/>
+      <dep package="xvfb-run"/>
       <dep package="zenity"/>
       <if condition-set="linux">
-        <dep package="sysprof-capture"/>
+        <dep package="sysprof"/>
       </if>
       <if condition-set="wayland">
         <dep package="libgudev"/>
@@ -605,6 +599,7 @@
       <dep package="iso-codes"/>
       <dep package="libsecret"/>
       <dep package="NetworkManager"/>
+      <dep package="libnma"/>
       <dep package="libnotify"/>
     </dependencies>
     <suggests>
@@ -620,7 +615,7 @@
       <dep package="gupnp-av"/>
       <dep package="gupnp-dlna"/>
       <dep package="libgee"/>
-      <dep package="tracker"/>
+      <dep package="tracker-2"/>
       <dep package="libmediaart"/>
     </dependencies>
   </meson>
@@ -690,9 +685,6 @@
       <dep package="glib"/>
       <dep package="gtk+-3"/>
       <dep package="gstreamer"/>
-      <dep package="gst-plugins-bad"/>
-      <dep package="gst-plugins-base"/>
-      <dep package="gst-plugins-good"/>
       <dep package="clutter-gst"/>
       <dep package="clutter-gtk"/>
       <dep package="libcanberra"/>
@@ -746,7 +738,9 @@
       <dep package="iso-codes"/>
       <dep package="json-glib"/>
       <dep package="libdazzle"/>
+      <dep package="libhandy-1"/>
       <dep package="libnotify"/>
+      <dep package="libportal"/>
       <dep package="libsecret"/>
       <dep package="libsoup"/>
       <dep package="libxml2"/>
@@ -764,6 +758,7 @@
       <dep package="glib"/>
       <dep package="gtk+-3"/>
       <dep package="gspell"/>
+      <dep package="libhandy-1"/>
       <dep package="libxml2"/>
       <dep package="adwaita-icon-theme"/>
       <dep package="libsecret"/>
@@ -791,19 +786,17 @@
   <meson id="gedit">
     <branch/>
     <dependencies>
-      <dep package="libsoup"/>
       <dep package="libpeas"/>
       <dep package="yelp-tools"/>
-      <dep package="gtksourceview"/>
+      <dep package="gspell"/>
+      <dep package="gtksourceview-4"/>
+      <dep package="tepl"/>
       <dep package="gsettings-desktop-schemas"/>
       <dep package="python3-devel"/>
       <if condition-set="macos">
         <dep package="gtk-mac-integration"/>
       </if>
     </dependencies>
-    <suggests>
-      <dep package="gspell"/>
-    </suggests>
   </meson>
 
   <meson id="gnome-boxes">
@@ -822,8 +815,8 @@
       <dep package="gtk+-3"/>
       <dep package="spice-gtk"/>
       <dep package="vala"/>
-      <dep package="tracker"/>
-      <dep package="tracker-miners"/>
+      <dep package="tracker-2"/>
+      <dep package="tracker-miners-2"/>
       <if condition-set="udev">
         <dep package="libgudev"/>
       </if>
@@ -836,7 +829,8 @@
       <dep package="appstream-glib"/>
       <dep package="glib"/>
       <dep package="gtk+-3"/>
-      <dep package="gtksourceview"/>
+      <dep package="gtksourceview-4"/>
+      <dep package="libhandy-1"/>
       <dep package="libsoup"/>
       <dep package="libxml2"/>
       <dep package="mpc"/>
@@ -876,7 +870,8 @@
       <dep package="gtk+-3"/>
       <dep package="gsound"/>
       <dep package="gnome-desktop"/>
-      <dep package="libgweather"/>
+      <dep package="libgweather-3"/>
+      <dep package="libhandy-1"/>
       <dep package="geoclue"/>
       <dep package="geocode-glib"/>
       <dep package="yelp-tools"/>
@@ -892,7 +887,7 @@
       <dep package="gnome-online-accounts"/>
       <dep package="gtk+-3"/>
       <dep package="libgee"/>
-      <dep package="libhandy"/>
+      <dep package="libhandy-1"/>
       <dep package="telepathy-glib"/>
       <dep package="vala"/>
       <dep package="libchamplain"/>
@@ -939,11 +934,11 @@
       <dep package="gnome-keyring"/>
       <dep package="gnome-online-accounts"/>
       <dep package="gstreamer"/>
-      <dep package="libgweather"/>
+      <dep package="libgweather-3"/>
       <dep package="libpwquality"/>
       <dep package="WebKit"/>
       <if condition-set="linux">
-        <dep package="network-manager-applet"/>
+        <dep package="libnma"/>
         <dep package="NetworkManager"/>
       </if>
     </dependencies>
@@ -996,8 +991,8 @@
       <dep package="libdazzle"/>
       <dep package="libmediaart"/>
       <dep package="pygobject"/>
-      <dep package="tracker"/>
-      <dep package="tracker-miners"/>
+      <dep package="tracker-2"/>
+      <dep package="tracker-miners-2"/>
     </dependencies>
   </meson>
 
@@ -1022,8 +1017,8 @@
       <dep package="libgfbgraph"/>
       <dep package="libjpeg"/>
       <dep package="libpng"/>
-      <dep package="tracker"/>
-      <dep package="tracker-miners"/>
+      <dep package="tracker-2"/>
+      <dep package="tracker-miners-2"/>
     </dependencies>
   </meson>
 
@@ -1044,18 +1039,15 @@
     </if>
     <branch/>
     <dependencies>
-      <dep package="appstream-glib"/>
+      <dep package="appstream"/>
       <dep package="glib"/>
-      <dep package="gnome-desktop"/>
       <dep package="gsettings-desktop-schemas"/>
       <dep package="gspell"/>
       <dep package="gtk+-3"/>
-      <dep package="libsecret"/>
       <dep package="libsoup"/>
       <dep package="libxmlb"/>
       <dep package="malcontent"/>
       <dep package="PackageKit"/>
-      <dep package="sqlite3"/>
       <dep package="valgrind"/>
       <if condition-set="linux">
         <dep package="fwupd"/>
@@ -1078,7 +1070,7 @@
     </dependencies>
   </meson>
 
-  <autotools id="gnome-terminal" autogenargs="--disable-migration">
+  <meson id="gnome-terminal">
     <branch/>
     <dependencies>
       <dep package="dconf"/>
@@ -1095,7 +1087,7 @@
     <suggests>
       <dep package="gnome-shell"/>
     </suggests>
-  </autotools>
+  </meson>
 
   <meson id="gnome-todo">
     <branch/>
@@ -1104,7 +1096,7 @@
       <dep package="gnome-online-accounts"/>
       <dep package="evolution-data-server"/>
       <dep package="glib"/>
-      <dep package="gtk+"/>
+      <dep package="gtk4"/>
       <dep package="libpeas"/>
     </dependencies>
   </meson>
@@ -1119,7 +1111,7 @@
       <dep package="gobject-introspection"/>
       <dep package="gtk+-3"/>
       <dep package="intltool"/>
-      <dep package="libgweather"/>
+      <dep package="libgweather-3"/>
       <dep package="gjs"/>
     </dependencies>
   </meson>
@@ -1133,6 +1125,7 @@
       <dep package="gtk+-3"/>
       <dep package="gnome-autoar"/>
       <dep package="pango"/>
+      <dep package="libhandy-1"/>
       <dep package="libxml2"/>
       <dep package="gnome-desktop"/>
       <dep package="gsettings-desktop-schemas"/>
@@ -1140,7 +1133,7 @@
       <dep package="tracker-miners"/>
       <dep package="exempi"/>
       <dep package="libexif"/>
-      <dep package="gst-plugins-base"/>
+      <dep package="gstreamer"/>
       <dep package="gobject-introspection"/>
     </dependencies>
   </meson>
@@ -1149,7 +1142,7 @@
     <branch/>
     <dependencies>
       <dep package="gtk+-3"/>
-      <dep package="at-spi2-atk"/> <!-- to make Orca's gui accessible -->
+      <dep package="at-spi2-core"/>
       <dep package="gobject-introspection"/>
       <dep package="intltool"/>
       <dep package="pyatspi2"/>
@@ -1191,10 +1184,9 @@
       <dep package="clutter"/>
       <dep package="clutter-gtk"/>
       <dep package="clutter-gst"/>
-      <dep package="gtksourceview"/>
+      <dep package="gtksourceview-4"/>
       <dep package="WebKit"/>
       <dep package="gstreamer"/>
-      <dep package="gst-plugins-base"/>
       <dep package="gtk+-3"/>
     </dependencies>
   </meson>
@@ -1204,9 +1196,6 @@
     <dependencies>
       <dep package="appstream-glib"/>
       <dep package="cairo"/>
-      <dep package="clutter"/>
-      <dep package="clutter-gst"/>
-      <dep package="clutter-gtk"/>
       <dep package="gdk-pixbuf"/>
       <dep package="glib"/>
       <dep package="gnome-desktop"/>
@@ -1214,12 +1203,10 @@
       <dep package="grilo-plugins"/>
       <dep package="gsettings-desktop-schemas"/>
       <dep package="gstreamer"/>
-      <dep package="gst-plugins-base"/>
-      <dep package="gst-plugins-good"/>
-      <dep package="gst-plugins-bad"/>
       <dep package="gtk+-3"/>
       <dep package="intltool"/>
       <dep package="iso-codes"/>
+      <dep package="libhandy"/>
       <dep package="libpeas"/>
       <dep package="totem-pl-parser"/>
       <dep package="yelp-tools"/>
@@ -1258,8 +1245,8 @@
     </dependencies>
   </meson>
 
-  <autotools id="NetworkManager"
-             autogenargs="PYTHON=python3 --with-udev-dir=${libdir}/udev --with-systemdsystemunitdir=no --with-crypto=gnutls --disable-more-warnings --disable-json-validation --disable-ovs">
+  <meson id="NetworkManager"
+         mesonargs="-Dlibaudit=no -Dovs=false -Dnmtui=false -Dqt=false -Dcrypto=gnutls -Diwd=true">
     <branch repo="gitlab.freedesktop.org"
             module="NetworkManager/NetworkManager.git"
             checkoutdir="NetworkManager"/>
@@ -1283,19 +1270,17 @@
       <dep package="ppp"/>
       <dep package="vala"/>
       <dep package="wireless-tools"/>
+      <dep package="mobile-broadband-provider-info"/>
       <if condition-set="systemd">
         <dep package="libsystemd"/>
       </if>
     </dependencies>
-  </autotools>
+  </meson>
 
   <!-- Vala disabled for https://github.com/hughsie/PackageKit/issues/212 -->
-  <autotools id="PackageKit" autogenargs="--disable-vala --disable-tests --disable-qt --disable-browser-plugin --disable-bash-completion --with-systemdsystemunitdir=no" makeargs="CFLAGS=-Wno-error">
+  <meson id="PackageKit" mesonargs="-Dbash_completion=false -Dsystemdsystemunitdir=no">
     <if condition-unset="linux">
-      <autogenargs value="--disable-systemd --disable-systemd-updates"/>
-    </if>
-    <if condition-set="bsd">
-      <autogenargs value="--enable-ports"/>
+      <mesonargs value="-Dsystemd=false -Doffline_update=false"/>
     </if>
 
     <branch repo="github.com" module="hughsie/PackageKit.git"/>
@@ -1317,34 +1302,43 @@
         <dep package="libgudev"/>
       </if>
     </suggests>
-  </autotools>
+  </meson>
 
-  <meson id="pipewire">
-    <branch repo="github.com" module="PipeWire/pipewire"/>
+  <meson id="pipewire"
+          mesonargs="-Dpipewire-jack=disabled -Djack=disabled -Dvulkan=disabled">
+    <branch repo="gitlab.freedesktop.org" module="pipewire/pipewire"/>
     <dependencies>
       <dep package="alsa"/>
+      <dep package="bluez"/>
+      <dep package="sbc"/>
       <dep package="dbus"/>
       <dep package="libv4l"/>
+      <dep package="gstreamer"/>
+      <dep package="pulseaudio"/>
     </dependencies>
   </meson>
 
-  <autotools id="upower"
-             supports-non-srcdir-builds="no"
-             autogenargs="--with-systemdsystemunitdir=no">
+  <meson id="wireplumber">
+    <branch repo="gitlab.freedesktop.org" module="pipewire/wireplumber"/>
+    <dependencies>
+      <dep package="pipewire"/>
+      <dep package="glib"/>
+    </dependencies>
+  </meson>
+
+  <meson id="upower"
+         mesonargs="-Dsystemdsystemunitdir=no">
     <branch repo="gitlab.freedesktop.org" module="upower/upower.git" />
     <dependencies>
-      <dep package="dbus-glib"/>
+      <dep package="glib"/>
       <dep package="gobject-introspection"/>
-      <if condition-set="linux">
-        <dep package="libusb1"/>
-      </if>
     </dependencies>
     <suggests>
       <if condition-set="udev">
         <dep package="libgudev"/>
       </if>
     </suggests>
-  </autotools>
+  </meson>
 
 
 <!-- Meta Modules -->
@@ -1469,8 +1463,8 @@
       <!-- Additional libraries that should be in the release,
            but are not depended on by utilities or core apps yet.
       -->
-      <dep package="gtk+"/>
-      <dep package="gtksourceview"/>
+      <dep package="gtk4"/>
+      <dep package="gtksourceview-4"/>
       <dep package="atkmm"/>
       <dep package="gtkmm"/>
       <dep package="cairomm"/>
@@ -1483,9 +1477,7 @@
   <!-- Platform metamodule -->
   <metamodule id="meta-gnome-devel-platform">
     <dependencies>
-      <dep package="atk"/>
       <dep package="at-spi2-core"/>
-      <dep package="at-spi2-atk"/>
       <dep package="glib"/>
       <dep package="gtk+-3"/>
       <dep package="pango"/>

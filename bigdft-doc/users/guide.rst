@@ -32,6 +32,10 @@ wish to enable multithreading.
 Tutorials
 ---------
 
+.. toctree::
+   :maxdepth: 1
+   /school/QuickStart.ipynb
+
 Building Systems Programmatically
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -79,7 +83,6 @@ Bristol School (Under Construction)
  .. toctree::
    :maxdepth: 1
 
-   /school/QuickStart.ipynb
    /school/System-Generation.ipynb
 
 Lessons and Workflows

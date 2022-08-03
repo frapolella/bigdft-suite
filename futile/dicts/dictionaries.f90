@@ -8,7 +8,7 @@
 !!    For the list of contributors, see ~/AUTHORS
 
 
-!> Module which defines a dictionary (à la python) and its basic usage rules
+!> Module which defines a dictionary (a la python) and its basic usage rules
 module dictionaries
    use exception_callbacks
    use dictionaries_base
@@ -19,17 +19,19 @@ module dictionaries
    private
 
    !> Public to be used in list_new() constructor.
-   type, public :: list_container
+   type list_container
       character(len=max_field_length) :: val=' '
       type(dictionary), pointer :: dict => null()
    end type list_container
+   public :: list_container
 
    !> Public to be used in dict_new() constructor.
-   type, public :: dictionary_container
+   type dictionary_container
       character(len=max_field_length) :: key=' '
       character(len=max_field_length) :: value=' '
-     type(dictionary), pointer :: child => null()
+      type(dictionary), pointer :: child => null()
    end type dictionary_container
+   public :: dictionary_container
 
    !> Error codes
    integer, save, public :: DICT_KEY_ABSENT

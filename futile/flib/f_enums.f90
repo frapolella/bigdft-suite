@@ -41,11 +41,12 @@ module f_enums
   character(len=*), parameter, private :: null_name='nullified enumerator'
 
   !> enumerator type, useful to define different modes
-  type, public :: f_enumerator
+  type f_enumerator
      character(len=64) :: name=null_name
      integer :: id=null_int
      type(f_enumerator), pointer :: family => null()
   end type f_enumerator
+  public :: f_enumerator
 
   type(f_enumerator), parameter, private :: &
        f_enum_null=f_enumerator(null_name,NULL_INT,null())

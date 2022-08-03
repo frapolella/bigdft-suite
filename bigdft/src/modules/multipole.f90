@@ -5793,7 +5793,7 @@ END SUBROUTINE calculate_dipole_moment
     subroutine compare_charge_and_potential(boxit,nat,& !iproc, is1, ie1, is2, ie2, is3, ie3, nat, &
                rho_exact, rho_mp, pot_exact, pot_mp, kernel, at, rxyz, &
                ncheck, check_threshold, charge_error, external_volume, potential_error, potential_total)
-    use PStypes, only: coulomb_operator
+    use Poisson_Solver, only: coulomb_operator
     use PSbox, only: PS_gather
     use box
     use at_domain, only: distance
@@ -6160,7 +6160,7 @@ END SUBROUTINE calculate_dipole_moment
     subroutine estimate_system_volume_from_density(boxit,nat,& !iproc, is1, ie1, is2, ie2, is3, ie3, nat, &
                rho_exact, rho_mp, pot_exact, pot_mp, kernel, rxyz, &
                ncheck, check_threshold, charge_error, external_volume, potential_error, potential_total)
-    use PStypes, only: coulomb_operator
+    use Poisson_Solver, only: coulomb_operator
     use PSbox, only: PS_gather
     use box
     use module_bigdft_arrays

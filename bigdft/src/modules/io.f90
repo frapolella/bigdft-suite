@@ -1531,8 +1531,8 @@ module io
 !!$        integer,dimension(:),pointer,intent(out),optional :: keyvloc, keyvglob
         integer,intent(in),optional :: nat
         real(gp),dimension(:,:),intent(out),optional :: rxyz_old
-        integer :: nseg_c_, nvctr_c_, nseg_f_, nvctr_f_ , iseg
         integer,dimension(6) :: idummy
+        type(wavefunctions_descriptors) :: wfd_trash
         integer :: i, iat, i_stat, nat_
         real(gp) :: rxyz(3)
 
@@ -1572,33 +1572,11 @@ module io
                  if (i_stat /= 0) return
               enddo
            end if
-           !if (present(nvctr_c) .and. present(nvctr_f)) then
            if (present(wfd)) then
-              read(unitwf,*,iostat=i_stat) wfd%nvctr_c, wfd%nvctr_f
-              if (i_stat /= 0) return
+              call init_wfd_from_disk_with_format(wfd, unitwf)
            else
-              read(unitwf,*,iostat=i_stat) nvctr_c_, nvctr_f_
-           end if
-           !if (present(nseg_c) .and. present(nseg_f) .and. &
-           !    present(keygloc) .and. present(keyglob) .and. &
-           !    present(keyvloc) .and. present(keyvglob)) then
-           if (present(wfd)) then
-              read(unitwf,*,iostat=i_stat) wfd%nseg_c, wfd%nseg_f
-              call allocate_wfd(wfd)
-!!$              keygloc = f_malloc_ptr((/2,nseg_c+nseg_f/),id='keygloc')
-!!$              keyglob = f_malloc_ptr((/2,nseg_c+nseg_f/),id='keyglob')
-!!$              keyvloc = f_malloc_ptr(nseg_c+nseg_f,id='keyvloc')
-!!$              keyvglob = f_malloc_ptr(nseg_c+nseg_f,id='keyvglob')
-              do iseg=1,wfd%nseg_c+wfd%nseg_f
-                 read(unitwf,*,iostat=i_stat) wfd%keygloc(1:2,iseg), wfd%keyglob(1:2,iseg), wfd%keyvloc(iseg), wfd%keyvglob(iseg)
-                 if (i_stat /= 0) return
-              end do
-           else
-              read(unitwf,*,iostat=i_stat) nseg_c_, nseg_f_
-              do iseg=1,nseg_c_+nseg_f_
-                 read(unitwf,*,iostat=i_stat) idummy(1:6)
-                 if (i_stat /= 0) return
-              end do
+              call init_wfd_from_disk_with_format(wfd_trash, unitwf)
+              call deallocate_wfd(wfd_trash)
            end if
         else
            read(unitwf,iostat=i_stat) iorb_old,eval
@@ -1631,33 +1609,11 @@ module io
                  if (i_stat /= 0) return
               enddo
            end if
-           !if (present(nvctr_c) .and. present(nvctr_f)) then
            if (present(wfd)) then
-              read(unitwf,iostat=i_stat) wfd%nvctr_c, wfd%nvctr_f
-              if (i_stat /= 0) return
+              call init_wfd_from_disk(wfd, unitwf)
            else
-              read(unitwf,iostat=i_stat) nvctr_c_, nvctr_f_
-           end if
-           if (present(wfd)) then
-           !if (present(nseg_c) .and. present(nseg_f) .and. &
-           !    present(keygloc) .and. present(keyglob) .and. &
-           !    present(keyvloc) .and. present(keyvglob)) then
-              read(unitwf,iostat=i_stat) wfd%nseg_c, wfd%nseg_f
-              call allocate_wfd(wfd)
-              !keygloc = f_malloc_ptr((/2,nseg_c+nseg_f/),id='keygloc')
-              !keyglob = f_malloc_ptr((/2,nseg_c+nseg_f/),id='keyglob')
-              !keyvloc = f_malloc_ptr(nseg_c+nseg_f,id='keyvloc')
-              !keyvglob = f_malloc_ptr(nseg_c+nseg_f,id='keyvglob')
-              do iseg=1,wfd%nseg_c+wfd%nseg_f
-                 read(unitwf,iostat=i_stat) wfd%keygloc(1:2,iseg), wfd%keyglob(1:2,iseg), wfd%keyvloc(iseg), wfd%keyvglob(iseg)
-                 if (i_stat /= 0) return
-              end do
-           else
-              read(unitwf,iostat=i_stat) nseg_c_, nseg_f_
-              do iseg=1,nseg_c_+nseg_f_
-                 read(unitwf,iostat=i_stat) idummy(1:6)
-                 if (i_stat /= 0) return
-              end do
+              call init_wfd_from_disk(wfd_trash, unitwf)
+              call deallocate_wfd(wfd_trash)
            end if
         end if
         lstat = .true.
@@ -2512,7 +2468,7 @@ module io
 
     subroutine plot_density(iproc,nproc,filename,at,rxyz,kernel,nspin,rho,ixyz0)
       use module_precisions
-      use PStypes, only: coulomb_operator
+      use Poisson_Solver, only: coulomb_operator
       use IObox, only: dump_field
       use PSbox, only: PS_gather
       use module_atoms, only: atoms_data
@@ -2535,7 +2491,8 @@ module io
       pot_ion = &
            f_malloc([kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3), nspin],id='pot_ion')
 
-      call PS_gather(src=rho,dest=pot_ion,kernel=kernel,nsrc=nspin)
+      call PS_gather(src=rho,dest=pot_ion,grid=kernel%grid,&
+                     mpi_env=kernel%mpi_env,nsrc=nspin)
 
       if (iproc==0) then
          call dump_field(filename,kernel%mesh,nspin,pot_ion,&

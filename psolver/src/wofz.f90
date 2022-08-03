@@ -129,6 +129,7 @@ SUBROUTINE WOFZ (XI, YI, U, V, FLAG)
 
      IF (QRHO.GT.1.0) THEN
         H    = 0.0D0
+        H2   = 0.0D0
         KAPN = 0
         QRHO = DSQRT(QRHO)
         NU   = IDINT(3 + (1442/(26*QRHO+77)))
@@ -142,6 +143,7 @@ SUBROUTINE WOFZ (XI, YI, U, V, FLAG)
 
      B = (H.GT.0.0)
 
+     QLAMBDA = 0.0D0
      IF (B) QLAMBDA = H2**KAPN
 
      RX = 0.0
@@ -216,7 +218,7 @@ END SUBROUTINE WOFZ
 
 !> The same function as above multiplied by exp(-yi**2), to protect against overflows
 subroutine wofz_mod(alpha,m,q,jm,u,v,flag)
-   use Poisson_Solver, only: dp
+   use PSbase
    implicit none
    real(dp), intent(in) :: alpha
    integer, intent(in) :: q,m,jm
