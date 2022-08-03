@@ -10,6 +10,7 @@
   <repository type="git" name="openff-toolkit" href="https://github.com/openforcefield/" />
   <repository type="tarball" name="simtk" href="./openmm/python/"/>
   <repository type="tarball" name="pybel" href="./openbabel/scripts/python/"/>
+  <repository type="tarball" name="local" href="./"/>
 
   <include href="lowlevel.modules"/>
 
@@ -86,5 +87,12 @@
     <branch repo="dnaviewer" module="v3.1.0.tar.gz" version="3.1.0" checkoutdir="dnaviewer">
     </branch>
   </distutils>
+
+  <cmake id="ambertools" use-ninja="no">
+    <branch repo="local" module="AmberTools22.tar.bz2" version="22"
+      checkoutdir="ambertools">
+    </branch>
+    <cmakeargs value="-DCOMPILER=INTEL -DMPI=TRUE -DCUDA=FALSE -DINSTALL_TESTS=TRUE -DDOWNLOAD_MINICONDA=FALSE" />
+  </cmake>
 
 </moduleset>
