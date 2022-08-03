@@ -1,0 +1,67 @@
+<?xml version="1.0"?><!--*- mode: nxml; indent-tabs-mode: nil -*-->
+<!DOCTYPE moduleset SYSTEM "moduleset.dtd">
+<?xml-stylesheet type="text/xsl" href="moduleset.xsl"?>
+<!-- vim:set ts=2 expandtab: -->
+<moduleset>
+
+  <repository type="tarball" name="wannier"
+              href="http://www.wannier.org/code/"/>
+  <repository type="tarball" name="etsf" href="http://www.etsf.eu/system/files/"/>
+  <repository type="tarball" name="mpi4py" href="https://bitbucket.org/mpi4py/mpi4py/downloads/mpi4py-3.0.3.tar.gz"/>
+  <repository type="tarball" name="spglib" href="https://github.com/atztogo/spglib/archive/"/>
+  <repository type="git" name="esl" href="https://gitlab.e-cam2020.eu/esl/"/>
+  <repository type="tarball" name="unidata"
+              href="ftp://ftp.unidata.ucar.edu/pub/"/>
+  <repository type="tarball" name="local" href="./"/>
+
+  <autotools id="pspio" autogen-sh="autogen.sh+configure" autogenargs="--enable-fortran">
+    <!--<branch repo="esl" module="pspio" version="0.2.0"/>-->
+    <branch repo="esl" module="pspio" revision="recpot"/>
+  </autotools>
+
+  <makesys id="wannier90">
+    <branch repo="wannier" module="wannier90-2.0.0.tar.gz" version="2.0.0">
+      <patch file="wannier90-2.0.0.patch" />
+    </branch>
+  </makesys>
+
+  <autotools id="netcdf" autogenargs="--disable-netcdf-4">
+    <branch repo="unidata" module="netcdf/netcdf-4.3.3.tar.gz"
+            version="4.3.3"/>
+  </autotools>
+
+  <autotools id="netcdff">
+    <branch repo="unidata" module="netcdf/netcdf-fortran-4.4.1.tar.gz"
+            version="4.4.1"/>
+    <dependencies>
+      <dep package="netcdf"/>
+    </dependencies>
+  </autotools>
+
+  <autotools id="etsf_io">
+    <branch repo="etsf" module="etsf_io-1.0.4.tar.gz"
+            version="1.0.4"/>
+    <dependencies>
+      <dep package="netcdff"/>
+    </dependencies>
+  </autotools>
+
+  <distutils id="mpi4py">
+    <branch repo="mpi4py" module="mpi4py-3.0.3.tar.gz" version="3.0.3" checkoutdir="mpi4py">
+    </branch>
+  </distutils>
+
+  <distutils id="spglib">
+    <branch repo="spglib" module="v1.12.2.tar.gz" version="1.12.2" checkoutdir="spglib">
+      <patch file="spglib.patch" strip="1" />
+    </branch>
+  </distutils>
+
+  <autotools id="pseudo" autogen-sh="autoreconf">
+    <branch repo="local" module="pseudo-1.7.5.tar.gz" version="1.7.5" checkoutdir="pseudo"/>
+    <dependencies>
+      <dep package="libxc"/>
+    </dependencies>
+  </autotools>
+
+</moduleset>

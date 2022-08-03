@@ -1,0 +1,106 @@
+<?xml version="1.0"?><!--*- mode: nxml; indent-tabs-mode: nil -*-->
+<!DOCTYPE moduleset SYSTEM "moduleset.dtd">
+<?xml-stylesheet type="text/xsl" href="moduleset.xsl"?>
+<!-- vim:set ts=2 expandtab: -->
+<moduleset>
+  <repository type="tarball" name="libyaml" href="http://pyyaml.org/download/libyaml/"/>
+  <repository type="tarball" name="eigen3" href="https://gitlab.com/libeigen/eigen/-/archive/"/>
+  <repository type="tarball" name="boost" href="https://boostorg.jfrog.io/artifactory/main/release/1.72.0/source/"/>
+  <repository type="tarball" name="swig" href="http://prdownloads.sourceforge.net/swig/"/>
+  <repository type="tarball" name="cmake-rep"
+              href="https://cmake.org/files/v3.3/"/>
+  <repository type="tarball" name="cmake-latest"
+              href="https://github.com/Kitware/CMake/releases/download/v3.18.2/"/>
+  <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/>
+  <repository type="tarball" name="netlib"
+              href="http://www.netlib.org/lapack/"/>
+  <repository type="tarball" name="local" href="./"/>
+  <repository type="system" name="system"/>
+
+  <autotools id="libyaml" autogen-sh="autoreconf">
+    <branch repo="local" module="yaml-0.2.5.tar.gz" version="0.2.5" checkoutdir="yaml" >
+      <patch file="yaml-doxygen.patch" />
+      <patch file="yaml-doxygen-in.patch" />
+    </branch>
+  </autotools>
+
+  <cmake id="eigen3" use-ninja="no">
+    <branch repo="eigen3" module="3.3.7.tar.bz2" version="3.3.7" checkoutdir="eigen3"/>
+  </cmake>
+
+  <cmake id="lapack" use-ninja="no">
+    <branch repo="netlib" module="lapack-3.7.0.tgz" version="3.7.0" checkoutdir="lapack"/>
+  </cmake>
+
+  <distutils id="PyYAML">
+    <branch repo="local" module="pyyaml-6.0.tar.gz" version="6.0" checkoutdir="PyYAML"/>
+    <dependencies>
+      <dep package="libyaml"/>
+      <!--<dep package="cython"/>-->
+    </dependencies>
+  </distutils>
+
+  <autotools id="swig" autogen-sh="autogen.sh+configure" >
+    <branch repo="swig" module="swig-4.0.1.tar.gz" version="4.0.1"/>
+    <dependencies>
+      <dep package="doxygen"/>
+    </dependencies>
+  </autotools>
+
+  <autotools id="cmake-local">
+    <branch repo="cmake-rep" module="cmake-3.3.2.tar.gz"
+            version="3.3.2">
+    <patch file="cmake3.3.2.patch" />
+    </branch>
+  </autotools>
+
+  <cmake id="cmake-latest" use-ninja="no">
+    <branch repo="cmake-latest" module="cmake-3.18.2.tar.gz"
+            version="3.18.2">
+    </branch>
+    <dependencies>
+      <if condition-set="veryoldmachine">
+         <dep package="cmake-local"/>
+      </if>
+    </dependencies>
+    <cmakeargs value="-DCMAKE_USE_OPENSSL=OFF"/>
+  </cmake>
+
+  <autotools id="boost" autogen-sh="bootstrap.sh"
+          autogen-template="%(srcdir)s/%(autogen-sh)s --prefix=%(prefix)s --with-libraries=python,serialization,timer,chrono,filesystem,graph,program_options --with-python=$PYTHON --without-icu"
+          makeargs='|| ./b2 --user-config=../boost-user-config.jam install threading=multi variant=release link=shared stage --with-regex --disable-icu --with-thread --with-serialization --with-iostreams --with-python --with-system --with-test -q'
+          supports-non-srcdir-builds='no'
+          force-non-srcdir-builds='no' skip-install='yes'>
+    <branch repo="boost" module="boost_1_72_0.tar.bz2" version="1.72.0"
+      checkoutdir="boost" />
+  </autotools>
+
+  <systemmodule id="intltool">
+    <branch repo="system"/>
+    <systemdependencies>
+      <dep type="path" name="intltool-extract"/>
+    </systemdependencies>
+  </systemmodule>
+
+  <systemmodule id="libglu1-mesa-dev">
+    <branch repo="system"/>
+    <systemdependencies>
+      <dep type="c_include" name="GL/gl.h"/>
+    </systemdependencies>
+  </systemmodule>
+
+  <systemmodule id="cython">
+    <branch repo="system"/>
+    <systemdependencies>
+      <dep type="path" name="cython"/>
+    </systemdependencies>
+  </systemmodule>
+
+  <systemmodule id="doxygen">
+    <branch repo="system"/>
+    <systemdependencies>
+      <dep type="path" name="doxygen"/>
+    </systemdependencies>
+  </systemmodule>
+
+</moduleset>
