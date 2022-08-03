@@ -10,7 +10,7 @@ try:
 except ModuleNotFoundError:
     AIIDA_FLAG = False
 from BigDFT.RemoteRunnerUtils import RemoteScript, \
-    RemoteJSONFunction, RemoteDillFunction
+    RemoteJSONFunction, RemoteDillFunction, RemoteJSONPickleFunction
 from BigDFT.Calculators import Runner
 from BigDFT.Datasets import Dataset
 from BigDFT.URL import URL
@@ -82,7 +82,8 @@ class RemoteRunner(Runner, RemoteScript):
             be granted.
         python (str): python interpreter to be invoked in the script.
         protocol (str): serialization method to be invoked for the function.
-            can be 'JSON' of 'Dill', depending of the desired version.
+            can be 'JSON' or 'Dill' or 'JSONPickle', depending of the desired
+            version.
         extra_encoder_functions (list)): list of dictionaries of the format
             {'cls': Class, 'func': function} which is employed to serialize
             non-instrinsic objects as well as non-numpy objects. Useful for
@@ -213,7 +214,8 @@ class RemoteRunner(Runner, RemoteScript):
         protocol = options['protocol']
 
         dispatch = {'json': RemoteJSONFunction,
-                    'dill': RemoteDillFunction}
+                    'dill': RemoteDillFunction,
+                    'jsonpickle': RemoteJSONPickleFunction}
         if AIIDA_FLAG:  # if aiida is in the env, add it to the dispatch table
             dispatch['aiida'] = RemoteAiidaFunction
         if protocol not in dispatch:

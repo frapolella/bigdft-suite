@@ -7,73 +7,83 @@
 # Jorge González <jorgegonz@svn.gnome.org>, 2008, 2009, 2010, 2011.
 # 
 # 
-# Daniel Mustieles <daniel.mustieles@gmail.com>, 2008-2019.
+# Daniel Mustieles <daniel.mustieles@gmail.com>, 2008-2021.
+# Daniel Mustieles García <daniel.mustieles@gmail.com>, 2022.
 #
 msgid ""
 msgstr ""
 "Project-Id-Version: jhbuild.master\n"
 "Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/jhbuild/issues\n"
-"POT-Creation-Date: 2019-09-22 18:50+0000\n"
-"PO-Revision-Date: 2019-09-23 15:53+0200\n"
-"Last-Translator: Daniel Mustieles <daniel.mustieles@gmail.com>\n"
+"POT-Creation-Date: 2022-03-27 12:43+0000\n"
+"PO-Revision-Date: 2022-04-06 08:06+0200\n"
+"Last-Translator: Daniel Mustieles García <daniel.mustieles@gmail.com>\n"
 "Language-Team: Spanish - Spain <gnome-es-list@gnome.org>\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=(n != 1);\n"
-"X-Generator: Gtranslator 3.34.0\n"
+"Plural-Forms: nplurals=2; plural=(n != 1)\n"
+"X-Generator: Gtranslator 41.0\n"
 
-#: autogen.sh:103
+#: autogen.sh:110
 #, sh-format
 msgid "Configuring $PKG_NAME without autotools"
 msgstr "Configurando $PKG_NAME sin autotools"
 
-#: autogen.sh:120 autogen.sh:125
+#: autogen.sh:133 autogen.sh:138
 #, sh-format
 msgid "Unable to create file $srcdir/Makefile.inc"
 msgstr "No se pudo crear el archivo $srcdir/Makefile.inc"
 
-#: autogen.sh:143
+#: autogen.sh:158
 #, sh-format
 msgid "Unable to read file $makefile"
 msgstr "No se pudo leer el archivo $makefile"
 
-#: autogen.sh:148
+#: autogen.sh:163
 #, sh-format
 msgid "Unable to copy $makefile to $srcdir/Makefile"
 msgstr "No se pudo copiar el archivo $makefile a $srcdir/Makefile"
 
-#: autogen.sh:153
+#: autogen.sh:168
 #, sh-format
 msgid "Now type `make' to compile $PKG_NAME"
 msgstr "Ahora escriba «make» para compilar $PKG_NAME"
 
-#: autogen.sh:268
+#: autogen.sh:228
+#, sh-format
+msgid ""
+"**Error**: Directory `$srcdir' does not look like the top-level $PKG_NAME "
+"directory"
+msgstr ""
+"**Error**: la carpeta «$srcdir» no es la carpeta de nivel superior de "
+"$PKG_NAME"
+
+#: autogen.sh:282
 msgid "WARNING: aclocal not available (usually part of package 'autoconf')"
 msgstr ""
 "ADVERTENCIA: aclocal no está disponible (generalmente es parte del paquete "
 "«autoconf»)"
 
-#: autogen.sh:271
+#: autogen.sh:285
 msgid "WARNING: automake not available (usually part of package 'automake')"
 msgstr ""
 "ADVERTENCIA: automake no está disponible (generalmente es parte del paquete "
 "«automake»)"
 
-#: autogen.sh:274
+#: autogen.sh:288
 msgid "WARNING: autopoint not available (usually part of package 'gettext')"
 msgstr ""
 "ADVERTENCIA: autopoint no está disponible (generalmente es parte del paquete "
 "«gettext»)"
 
-#: autogen.sh:277
+#: autogen.sh:291
 msgid "WARNING: pkg-config not available (usually part of package 'pkgconfig')"
 msgstr ""
 "ADVERTENCIA: pkg-config no está disponible (generalmente es parte del "
 "paquete «pkgconfig»)"
 
-#: autogen.sh:280
+#: autogen.sh:294
 msgid ""
 "WARNING: yelp-tools not available (usually part of package 'yelp-tools')"
 msgstr ""
@@ -87,30 +97,30 @@ msgstr ""
 "JhAutobuild"
 
 #: jhbuild/commands/autobuild.py:36 jhbuild/commands/base.py:166
-#: jhbuild/commands/base.py:277 jhbuild/commands/make.py:40
+#: jhbuild/commands/base.py:278 jhbuild/commands/make.py:40
 #: jhbuild/commands/tinderbox.py:38
 msgid "always run autogen.sh"
 msgstr "ejecutar siempre autogen.sh"
 
 #: jhbuild/commands/autobuild.py:39 jhbuild/commands/base.py:172
-#: jhbuild/commands/base.py:280 jhbuild/commands/make.py:43
+#: jhbuild/commands/base.py:281 jhbuild/commands/make.py:43
 #: jhbuild/commands/tinderbox.py:44
 msgid "run make clean before make"
 msgstr "ejecutar make clean antes de make"
 
 #: jhbuild/commands/autobuild.py:42 jhbuild/commands/base.py:181
-#: jhbuild/commands/base.py:292
+#: jhbuild/commands/base.py:293
 msgid "run make distcheck after building"
 msgstr "ejecutar make distcheck después de la construcción"
 
 #: jhbuild/commands/autobuild.py:45 jhbuild/commands/base.py:41
-#: jhbuild/commands/base.py:193 jhbuild/commands/base.py:431
-#: jhbuild/commands/clean.py:39 jhbuild/commands/tinderbox.py:53
+#: jhbuild/commands/base.py:193 jhbuild/commands/base.py:443
+#: jhbuild/commands/clean.py:39 jhbuild/commands/tinderbox.py:56
 msgid "treat the given modules as up to date"
 msgstr "tratar los módulos dados como actualizados"
 
 #: jhbuild/commands/autobuild.py:48 jhbuild/commands/base.py:196
-#: jhbuild/commands/clean.py:42 jhbuild/commands/tinderbox.py:56
+#: jhbuild/commands/clean.py:42 jhbuild/commands/tinderbox.py:59
 msgid "start building at the given module"
 msgstr "empezar a construir en el módulo dado"
 
@@ -127,8 +137,8 @@ msgid "report URL for autobuild not specified"
 msgstr "url de informe de autobuild no especificado"
 
 #: jhbuild/commands/autobuild.py:82 jhbuild/commands/base.py:67
-#: jhbuild/commands/base.py:243 jhbuild/commands/base.py:469
-#: jhbuild/commands/clean.py:56 jhbuild/commands/tinderbox.py:94
+#: jhbuild/commands/base.py:243 jhbuild/commands/base.py:481
+#: jhbuild/commands/clean.py:56 jhbuild/commands/tinderbox.py:97
 #, python-format
 msgid "%s not in module list"
 msgstr "%s no está en la lista de módulos"
@@ -139,7 +149,7 @@ msgstr "Actualizar todos los módulos desde el sistema de control de versiones"
 
 #: jhbuild/commands/base.py:35 jhbuild/commands/base.py:83
 #: jhbuild/commands/base.py:117 jhbuild/commands/base.py:160
-#: jhbuild/commands/base.py:271 jhbuild/commands/base.py:422
+#: jhbuild/commands/base.py:272 jhbuild/commands/base.py:434
 #: jhbuild/commands/tinderbox.py:32
 msgid "[ options ... ] [ modules ... ]"
 msgstr "[ opciones … ] [ módulos … ]"
@@ -153,13 +163,13 @@ msgid "update only modules with the given tags"
 msgstr "actualizar sólo los módulos con las etiquetas dadas"
 
 #: jhbuild/commands/base.py:50 jhbuild/commands/base.py:89
-#: jhbuild/commands/base.py:202 jhbuild/commands/base.py:301
-#: jhbuild/commands/tinderbox.py:59
+#: jhbuild/commands/base.py:202 jhbuild/commands/base.py:302
+#: jhbuild/commands/tinderbox.py:62
 msgid "set a sticky date when checking out modules"
 msgstr "definir una fecha pegajosa durante la descarga de los módulos"
 
 #: jhbuild/commands/base.py:53 jhbuild/commands/base.py:184
-#: jhbuild/commands/base.py:440
+#: jhbuild/commands/base.py:452
 msgid "ignore all soft-dependencies"
 msgstr "ignorar todas las dependencias suaves"
 
@@ -168,14 +178,14 @@ msgid "Update one or more modules from version control"
 msgstr "Actualizar uno o más módulos desde el sistema de control de versiones"
 
 #: jhbuild/commands/base.py:98 jhbuild/commands/base.py:136
-#: jhbuild/commands/base.py:377 jhbuild/commands/rdepends.py:53
+#: jhbuild/commands/base.py:389 jhbuild/commands/rdepends.py:53
 #: jhbuild/moduleset.py:177
 #, python-format
 msgid "A module called '%s' could not be found."
 msgstr "No se encontró el módulo «%s»."
 
 #: jhbuild/commands/base.py:101 jhbuild/commands/base.py:139
-#: jhbuild/commands/base.py:334 jhbuild/commands/rdepends.py:48
+#: jhbuild/commands/base.py:346 jhbuild/commands/rdepends.py:48
 #: jhbuild/commands/uninstall.py:58
 msgid "This command requires a module parameter."
 msgstr "Este comando requiere un parámetro para el modulo."
@@ -189,7 +199,7 @@ msgid "honour the makeclean setting in config file"
 msgstr "respetar la configuración de makeclean en el archivo de configuración"
 
 #: jhbuild/commands/base.py:126 jhbuild/commands/base.py:169
-#: jhbuild/commands/base.py:283 jhbuild/commands/tinderbox.py:41
+#: jhbuild/commands/base.py:284 jhbuild/commands/tinderbox.py:41
 msgid "completely clean source tree"
 msgstr "árbol de fuentes completamente limpio"
 
@@ -201,43 +211,44 @@ msgstr "la llamada al comando clean durante makeclean está a False. Omitido."
 msgid "Update and compile all modules (the default)"
 msgstr "Actualizar y compilar todos los módulos (predeterminado)"
 
-#: jhbuild/commands/base.py:175 jhbuild/commands/base.py:286
-#: jhbuild/commands/make.py:46
+#: jhbuild/commands/base.py:175 jhbuild/commands/base.py:287
+#: jhbuild/commands/make.py:46 jhbuild/commands/tinderbox.py:47
 msgid "run make check after building"
 msgstr "ejecutar make check después de la construcción"
 
-#: jhbuild/commands/base.py:178 jhbuild/commands/base.py:289
+#: jhbuild/commands/base.py:178 jhbuild/commands/base.py:290
 msgid "run make dist after building"
 msgstr "ejecutar make dist después de la construcción"
 
-#: jhbuild/commands/base.py:187 jhbuild/commands/base.py:295
-#: jhbuild/commands/tinderbox.py:47
+#: jhbuild/commands/base.py:187 jhbuild/commands/base.py:296
+#: jhbuild/commands/tinderbox.py:50
 msgid "skip version control update"
 msgstr "saltarse la actualizacion desde el sistema de control de versiones"
 
-#: jhbuild/commands/base.py:190 jhbuild/commands/base.py:298
+#: jhbuild/commands/base.py:190 jhbuild/commands/base.py:299
 #: jhbuild/commands/make.py:49
 msgid "quiet (no output)"
 msgstr "silencioso (sin salida)"
 
-#: jhbuild/commands/base.py:199 jhbuild/commands/base.py:437
+#: jhbuild/commands/base.py:199 jhbuild/commands/base.py:449
 msgid "build only modules with the given tags"
 msgstr "construir sólo los módulos con las etiquetas dadas"
 
-#: jhbuild/commands/base.py:205 jhbuild/commands/base.py:304
+#: jhbuild/commands/base.py:205 jhbuild/commands/base.py:305
 msgid "run tests in real X and not in Xvfb"
 msgstr "ejecutar las pruebas realmente en X no en Xvfb"
 
-#: jhbuild/commands/base.py:208 jhbuild/commands/tinderbox.py:62
+#: jhbuild/commands/base.py:208 jhbuild/commands/tinderbox.py:65
 msgid "try to force checkout and autogen on failure"
 msgstr "intentar forzar la descarga y autogen en caso de fallos"
 
-#: jhbuild/commands/base.py:211 jhbuild/commands/tinderbox.py:65
+#: jhbuild/commands/base.py:211 jhbuild/commands/base.py:308
+#: jhbuild/commands/tinderbox.py:68
 msgid "don't poison modules on failure"
 msgstr "no envenenar los módulos en caso de fallo"
 
-#: jhbuild/commands/base.py:214 jhbuild/commands/base.py:307
-#: jhbuild/commands/tinderbox.py:68
+#: jhbuild/commands/base.py:214 jhbuild/commands/base.py:311
+#: jhbuild/commands/tinderbox.py:71
 msgid "build even if policy says not to"
 msgstr "construir incluso si la política indica no hacerlo"
 
@@ -245,11 +256,11 @@ msgstr "construir incluso si la política indica no hacerlo"
 msgid "also build soft-dependencies that could be skipped"
 msgstr "construir también las dependencias débiles que pudieran omitirse"
 
-#: jhbuild/commands/base.py:220 jhbuild/commands/base.py:310
+#: jhbuild/commands/base.py:220 jhbuild/commands/base.py:314
 msgid "skip modules installed less than the given time ago"
 msgstr "omitir los módulos instalados hace menos tiempo que el indicado"
 
-#: jhbuild/commands/base.py:223 jhbuild/commands/tinderbox.py:71
+#: jhbuild/commands/base.py:223 jhbuild/commands/tinderbox.py:74
 msgid "ignore missing system dependencies"
 msgstr "ignorar todas las dependencias del sistema que falten"
 
@@ -257,7 +268,7 @@ msgstr "ignorar todas las dependencias del sistema que falten"
 msgid "requested module is in the ignore list, nothing to do."
 msgstr "el módulo requerido está en la lista de ignorados, nada que hacer."
 
-#: jhbuild/commands/base.py:254 jhbuild/commands/tinderbox.py:100
+#: jhbuild/commands/base.py:255 jhbuild/commands/tinderbox.py:103
 #, python-format
 msgid ""
 "Required system dependencies not installed. Install using the command "
@@ -267,11 +278,11 @@ msgstr ""
 "para instalarlas o use la opción de la línea de comandos %(opt)s para "
 "ignorarlas"
 
-#: jhbuild/commands/base.py:268
+#: jhbuild/commands/base.py:269
 msgid "Update and compile one or more modules"
 msgstr "Actualizar y compilar uno o más módulos"
 
-#: jhbuild/commands/base.py:329 jhbuild/commands/make.py:100
+#: jhbuild/commands/base.py:341 jhbuild/commands/make.py:112
 #: jhbuild/commands/uninstall.py:50
 #, python-format
 msgid ""
@@ -281,86 +292,86 @@ msgstr ""
 "el módulo «%(modname)s» no existe, creado automáticamente usando el "
 "repositorio «%(reponame)s»"
 
-#: jhbuild/commands/base.py:342
+#: jhbuild/commands/base.py:354
 msgid "Run a command under the JHBuild environment"
 msgstr "Ejecutar un comando bajo el entorno JHBuild"
 
-#: jhbuild/commands/base.py:345
+#: jhbuild/commands/base.py:357
 msgid "[ options ... ] program [ arguments ... ]"
 msgstr "[ opciones … ] programa [ argumentos …]"
 
-#: jhbuild/commands/base.py:351
+#: jhbuild/commands/base.py:363
 msgid "run command in build dir of the given module"
 msgstr ""
 "ejecutar comando en la carpeta de construcción del módulo proporcionado"
 
-#: jhbuild/commands/base.py:354
+#: jhbuild/commands/base.py:366
 msgid "run command in checkout dir of the given module"
 msgstr "ejecutar comando en la carpeta de descarga del módulo proporcionado"
 
-#: jhbuild/commands/base.py:367 jhbuild/commands/base.py:397
+#: jhbuild/commands/base.py:379 jhbuild/commands/base.py:409
 #, python-format
 msgid "Unable to execute the command '%(command)s': %(err)s"
 msgstr "No se puede ejecutar el comando «%(command)s»: %(err)s"
 
-#: jhbuild/commands/base.py:388
+#: jhbuild/commands/base.py:400
 #, python-format
 msgid "Unable to execute the command '%s'"
 msgstr "No se puede ejecutar el comando «%s»"
 
-#: jhbuild/commands/base.py:395 jhbuild/frontends/gtkui.py:447
+#: jhbuild/commands/base.py:407 jhbuild/frontends/gtkui.py:447
 #: jhbuild/frontends/terminal.py:172
 msgid "No command given"
 msgstr "No se ha especificado un comando"
 
-#: jhbuild/commands/base.py:404
+#: jhbuild/commands/base.py:416
 msgid "Start a shell under the JHBuild environment"
 msgstr "Iniciar un shell en el entorno JHBuild"
 
-#: jhbuild/commands/base.py:419
+#: jhbuild/commands/base.py:431
 msgid "List the modules that would be built"
 msgstr "Lista de los módulos que se construirían"
 
-#: jhbuild/commands/base.py:428
+#: jhbuild/commands/base.py:440
 msgid "show which revision will be built"
 msgstr "mostrar qué revisión se construirá"
 
-#: jhbuild/commands/base.py:434
+#: jhbuild/commands/base.py:446
 msgid "start list at the given module"
 msgstr "empezar la lista desde el módulo dado"
 
-#: jhbuild/commands/base.py:443
+#: jhbuild/commands/base.py:455
 msgid "also list soft-dependencies that could be skipped"
 msgstr "listar también todas las dependencias débiles que pudieran omitirse"
 
-#: jhbuild/commands/base.py:446
+#: jhbuild/commands/base.py:458
 msgid "list all modules, not only those that would be built"
 msgstr "listar todos los módulos, no sólo los que se deberían construir"
 
-#: jhbuild/commands/base.py:453
+#: jhbuild/commands/base.py:465
 msgid "Conflicting options specified ('--start-at' and '--all-modules')"
 msgstr ""
 "Conflicto en las opciones especificadas («--start-at» y «--all-modules»)"
 
-#: jhbuild/commands/base.py:485
+#: jhbuild/commands/base.py:497
 msgid "Output a Graphviz dependency graph for one or more modules"
 msgstr ""
 "Mostrar un gráfico de Graphviz con las dependencias de uno o más módulos"
 
-#: jhbuild/commands/base.py:488 jhbuild/commands/base.py:521
+#: jhbuild/commands/base.py:500 jhbuild/commands/base.py:533
 #: jhbuild/commands/info.py:43 jhbuild/commands/uninstall.py:34
 msgid "[ modules ... ]"
 msgstr "[ módulos … ]"
 
-#: jhbuild/commands/base.py:494
+#: jhbuild/commands/base.py:506
 msgid "add dotted lines to soft dependencies"
 msgstr "añadir líneas punteadas a las dependencias suaves"
 
-#: jhbuild/commands/base.py:497
+#: jhbuild/commands/base.py:509
 msgid "group modules from metamodule together"
 msgstr "agrupar los módulos de un metamódulo juntos"
 
-#: jhbuild/commands/base.py:518
+#: jhbuild/commands/base.py:530
 msgid "Run post-install triggers for named modules (or all)"
 msgstr ""
 "Ejecutar disparadores post-instalación para los módulos nombrados (o todos)"
@@ -486,11 +497,11 @@ msgstr "parcheada"
 msgid "and %d others."
 msgstr "y %d otras."
 
-#: jhbuild/commands/goalreport.py:332
+#: jhbuild/commands/goalreport.py:333
 msgid "Report GNOME modules status wrt various goals"
 msgstr "Informar del estado de los módulos de GNOME con varios objetivos"
 
-#: jhbuild/commands/goalreport.py:355
+#: jhbuild/commands/goalreport.py:356
 msgid "check to perform"
 msgstr "prueba que realizar"
 
@@ -613,64 +624,64 @@ msgstr "Después:"
 msgid "Before:"
 msgstr "Antes:"
 
-#: jhbuild/commands/__init__.py:95 jhbuild/commands/sysdeps.py:66
+#: jhbuild/commands/__init__.py:96 jhbuild/commands/sysdeps.py:66
 #, python-format
 msgid "required=%s"
 msgstr "requerido=%s"
 
-#: jhbuild/commands/__init__.py:97 jhbuild/commands/sysdeps.py:68
+#: jhbuild/commands/__init__.py:98 jhbuild/commands/sysdeps.py:68
 #, python-format
 msgid "installed=%s"
 msgstr "instalado=%s"
 
 #. Translators: This is used to separate items of package metadata
-#: jhbuild/commands/__init__.py:99 jhbuild/commands/sysdeps.py:70
+#: jhbuild/commands/__init__.py:100 jhbuild/commands/sysdeps.py:70
 msgid ", "
 msgstr ", "
 
-#: jhbuild/commands/__init__.py:101 jhbuild/commands/sysdeps.py:72
+#: jhbuild/commands/__init__.py:102 jhbuild/commands/sysdeps.py:72
 #, python-format
 msgid "(%s)"
 msgstr "(%s)"
 
-#: jhbuild/commands/__init__.py:105 jhbuild/commands/sysdeps.py:148
+#: jhbuild/commands/__init__.py:106 jhbuild/commands/sysdeps.py:148
 msgid "Required packages:"
 msgstr "Paquetes requeridos:"
 
-#: jhbuild/commands/__init__.py:106 jhbuild/commands/sysdeps.py:149
+#: jhbuild/commands/__init__.py:107 jhbuild/commands/sysdeps.py:149
 #: jhbuild/commands/sysdeps.py:180
 msgid "  System installed packages which are too old:"
 msgstr "  Paquetes del sistema instalados demasiado antiguos:"
 
-#: jhbuild/commands/__init__.py:116 jhbuild/commands/__init__.py:128
+#: jhbuild/commands/__init__.py:117 jhbuild/commands/__init__.py:129
 #: jhbuild/commands/sysdeps.py:158 jhbuild/commands/sysdeps.py:174
 #: jhbuild/commands/sysdeps.py:189 jhbuild/commands/sysdeps.py:202
 msgid "    (none)"
 msgstr "    (ninguno)"
 
-#: jhbuild/commands/__init__.py:118 jhbuild/commands/sysdeps.py:160
+#: jhbuild/commands/__init__.py:119 jhbuild/commands/sysdeps.py:160
 #: jhbuild/commands/sysdeps.py:191
 msgid "  No matching system package installed:"
 msgstr "  No coincide con ningún paquete del sistema instalado:"
 
-#: jhbuild/commands/__init__.py:142
+#: jhbuild/commands/__init__.py:143
 msgid "JHBuild commands are:"
 msgstr "Los comandos de JHBuild son:"
 
-#: jhbuild/commands/__init__.py:148
+#: jhbuild/commands/__init__.py:149
 msgid "For more information run \"jhbuild <command> --help\""
 msgstr "Para obtener más información ejecute «jhbuild <command> --help»"
 
-#: jhbuild/commands/__init__.py:157
+#: jhbuild/commands/__init__.py:158
 msgid "Information about available JHBuild commands"
 msgstr "Información sobre los comandos de JHBuild disponibles"
 
-#: jhbuild/commands/__init__.py:181
+#: jhbuild/commands/__init__.py:182
 #, python-format
 msgid "no such command (did you mean \"jhbuild build %s\"?)"
 msgstr "no existe tal comando (¿tal vez quiso decir «jhbuild build %s»?)"
 
-#: jhbuild/commands/__init__.py:183
+#: jhbuild/commands/__init__.py:184
 #, python-format
 msgid "no such command (did you mean \"jhbuild run %s\"?)"
 msgstr "no existe tal comando (¿tal vez quiso decir «jhbuild run %s»?"
@@ -679,12 +690,12 @@ msgstr "no existe tal comando (¿tal vez quiso decir «jhbuild run %s»?"
 msgid "Compile and install the module for the current directory"
 msgstr "Compilar e instalar el módulo de la carpeta actual"
 
-#: jhbuild/commands/make.py:76
+#: jhbuild/commands/make.py:77
 #, python-format
 msgid "The current directory is not in the checkout root %r"
 msgstr "La carpeta actual no es la raíz de descarga %r"
 
-#: jhbuild/commands/make.py:88
+#: jhbuild/commands/make.py:89
 #, python-format
 msgid "No module matching current directory %r in the moduleset"
 msgstr ""
@@ -734,10 +745,10 @@ msgstr "no se puede escribir en el prefijo de instalación (%s)"
 #: jhbuild/commands/sanitycheck.py:132 jhbuild/commands/sanitycheck.py:134
 #: jhbuild/commands/sanitycheck.py:141 jhbuild/commands/sanitycheck.py:146
 #: jhbuild/modtypes/cmake.py:96 jhbuild/modtypes/meson.py:94
-#: jhbuild/versioncontrol/bzr.py:218 jhbuild/versioncontrol/cvs.py:302
-#: jhbuild/versioncontrol/darcs.py:105 jhbuild/versioncontrol/fossil.py:106
-#: jhbuild/versioncontrol/git.py:480 jhbuild/versioncontrol/hg.py:104
-#: jhbuild/versioncontrol/mtn.py:142 jhbuild/versioncontrol/svn.py:321
+#: jhbuild/versioncontrol/bzr.py:219 jhbuild/versioncontrol/cvs.py:302
+#: jhbuild/versioncontrol/darcs.py:105 jhbuild/versioncontrol/fossil.py:103
+#: jhbuild/versioncontrol/git.py:490 jhbuild/versioncontrol/hg.py:105
+#: jhbuild/versioncontrol/mtn.py:142 jhbuild/versioncontrol/svn.py:322
 #, python-format
 msgid "%s not found"
 msgstr "no se encontró %s"
@@ -817,10 +828,10 @@ msgstr "Instalar módulos de pkg-config a través del sistema"
 #: jhbuild/commands/sysdeps.py:56
 msgid ""
 "assume yes/the default answer to interactive questions during installation "
-"of system dependencies\""
+"of system dependencies"
 msgstr ""
-"asumir sí/la respuesta predeterminado para las preguntas interactivas "
-"durante la instalación de dependencias del sistema\""
+"asumir sí/la respuesta predeterminada para las preguntas interactivas "
+"durante la instalación de dependencias del sistema"
 
 #: jhbuild/commands/sysdeps.py:137
 msgid "System installed packages which are new enough:"
@@ -862,11 +873,11 @@ msgstr ""
 "Construir los módulos de forma no interactiva y guardar los registros de la "
 "construcción"
 
-#: jhbuild/commands/tinderbox.py:50
+#: jhbuild/commands/tinderbox.py:53
 msgid "directory to store build logs in"
 msgstr "carpeta donde almacenar los registros de la construcción"
 
-#: jhbuild/commands/tinderbox.py:82
+#: jhbuild/commands/tinderbox.py:85
 msgid "output directory for tinderbox build not specified"
 msgstr "no se ha especificado la carpeta de salida de tinderbox build"
 
@@ -1106,7 +1117,7 @@ msgstr "Ignorando el paquete desinstalado: %s"
 msgid "Running post-installation trigger script: %r"
 msgstr "Ejecutando script disparador posinstalación: %r"
 
-#: jhbuild/frontends/buildscript.py:278 jhbuild/frontends/gtkui.py:596
+#: jhbuild/frontends/buildscript.py:278 jhbuild/frontends/gtkui.py:605
 #, python-format
 msgid "%(command)s returned with an error code (%(rc)s)"
 msgstr "el comando %(command)s devolvió un código de error (%(rc)s)"
@@ -1172,37 +1183,37 @@ msgstr "Ir a la fase «%s»"
 msgid "Open Terminal"
 msgstr "Abrir terminal"
 
-#: jhbuild/frontends/gtkui.py:591
+#: jhbuild/frontends/gtkui.py:600
 #, python-format
 msgid "%(command)s died with signal %(rc)s"
 msgstr "%(command)s murió con señal %(rc)s"
 
-#: jhbuild/frontends/gtkui.py:646
+#: jhbuild/frontends/gtkui.py:655
 msgid "Module"
 msgstr "Módulo"
 
-#: jhbuild/frontends/gtkui.py:665
+#: jhbuild/frontends/gtkui.py:674
 msgid "Start At"
 msgstr "Iniciar en"
 
-#: jhbuild/frontends/gtkui.py:708
+#: jhbuild/frontends/gtkui.py:722
 msgid "Preferences"
 msgstr "Preferencias"
 
-#: jhbuild/frontends/gtkui.py:720
+#: jhbuild/frontends/gtkui.py:734
 msgid "Disable network access"
 msgstr "Desactivar el acceso a la red"
 
-#: jhbuild/frontends/gtkui.py:721
+#: jhbuild/frontends/gtkui.py:735
 msgid "Always run autogen.sh"
 msgstr "Ejecutar siempre autogen.sh"
 
-#: jhbuild/frontends/gtkui.py:722
+#: jhbuild/frontends/gtkui.py:736
 msgid "Don't poison modules on failure"
 msgstr "No envenenar los módulos en caso de fallo"
 
-#: jhbuild/frontends/terminal.py:207 jhbuild/frontends/tinderbox.py:218
-#: jhbuild/frontends/tinderbox.py:349 jhbuild/frontends/tinderbox.py:404
+#: jhbuild/frontends/terminal.py:207 jhbuild/frontends/tinderbox.py:213
+#: jhbuild/frontends/tinderbox.py:344 jhbuild/frontends/tinderbox.py:399
 #, python-format
 msgid "%(configuration_variable)s invalid key %(key)s"
 msgstr "%(configuration_variable)s clave %(key)s no válida"
@@ -1229,11 +1240,11 @@ msgstr "éxito"
 msgid "the following modules were not built"
 msgstr "los siguientes módulos no se han construido"
 
-#: jhbuild/frontends/terminal.py:331 jhbuild/frontends/tinderbox.py:380
+#: jhbuild/frontends/terminal.py:331 jhbuild/frontends/tinderbox.py:375
 msgid "automatically retrying configure"
 msgstr "reintentar la configuración automáticamente"
 
-#: jhbuild/frontends/terminal.py:335 jhbuild/frontends/tinderbox.py:385
+#: jhbuild/frontends/terminal.py:335 jhbuild/frontends/tinderbox.py:380
 msgid "automatically forcing a fresh checkout"
 msgstr "forzar automáticamente una descarga limpia"
 
@@ -1265,15 +1276,15 @@ msgstr "Escriba «sí» para confirmar la acción:"
 msgid "yes"
 msgstr "sí"
 
-#: jhbuild/main.py:56
+#: jhbuild/main.py:60
 msgid "You should not run jhbuild as root.\n"
 msgstr "No debería ejecutar jhbuild como superusuario.\n"
 
-#: jhbuild/main.py:64
+#: jhbuild/main.py:68
 msgid "%prog [ -f config ] command [ options ... ]"
 msgstr "%prog [ -f config ] comando [ opciones … ]"
 
-#: jhbuild/main.py:66
+#: jhbuild/main.py:70
 msgid ""
 "Build a set of modules from diverse repositories in correct dependency order "
 "(such as GNOME)."
@@ -1281,35 +1292,35 @@ msgstr ""
 "Construir un conjunto de módulos desde varios repositorios en el orden "
 "correcto de dependencias (como GNOME)."
 
-#: jhbuild/main.py:71
+#: jhbuild/main.py:75
 msgid "Display this help and exit"
 msgstr "Mostrar este mensaje de ayuda y salir"
 
-#: jhbuild/main.py:78
+#: jhbuild/main.py:82
 msgid "use a non default configuration file"
 msgstr "use un archivo de configuración que no sea el de por defecto"
 
-#: jhbuild/main.py:81
+#: jhbuild/main.py:85
 msgid "use a non default module set"
 msgstr "use un conjunto de módulos no predeterminado"
 
-#: jhbuild/main.py:84
+#: jhbuild/main.py:88
 msgid "do not prompt for input"
 msgstr "no solicitar la introducción de datos"
 
-#: jhbuild/main.py:87
+#: jhbuild/main.py:91
 msgid "exit immediately when the build fails"
 msgstr "salir inmediatamente cuando falle la construcción"
 
-#: jhbuild/main.py:90
+#: jhbuild/main.py:94
 msgid "modify the condition set"
 msgstr "modificar el conjunto de condiciones"
 
-#: jhbuild/main.py:125
+#: jhbuild/main.py:129
 msgid "Interrupted"
 msgstr "Interrumpido"
 
-#: jhbuild/main.py:128
+#: jhbuild/main.py:132
 msgid "EOF"
 msgstr "EOF"
 
@@ -1440,7 +1451,7 @@ msgstr "Falló la instalación del módulo en el DESTDIR %(dest)r"
 msgid "%d files remaining from previous build"
 msgstr "Quedan %d archivos pendientes de una construcción anterior"
 
-#: jhbuild/modtypes/__init__.py:379 jhbuild/utils/packagedb.py:217
+#: jhbuild/modtypes/__init__.py:379 jhbuild/utils/packagedb.py:218
 #, python-format
 msgid "Deleted: %(file)r"
 msgstr "Eliminado: %(file)r"
@@ -1476,22 +1487,22 @@ msgstr "Omitiendo %s (no actualizado)"
 msgid "Skipping %s (package and dependencies not updated)"
 msgstr "Omitiendo %s (paquete y dependencias no actualizados)"
 
-#: jhbuild/modtypes/__init__.py:549
+#: jhbuild/modtypes/__init__.py:551
 msgid "ninja not found; use NINJA to point to a specific ninja binary"
 msgstr ""
 "ninja no encontrado; use NINJA para apuntar a un binario específico de ninja"
 
-#: jhbuild/modtypes/__init__.py:615 jhbuild/modtypes/__init__.py:641
+#: jhbuild/modtypes/__init__.py:617 jhbuild/modtypes/__init__.py:643
 #: jhbuild/modtypes/linux.py:82 jhbuild/modtypes/linux.py:89
 msgid "Checking out"
 msgstr "Verificando"
 
-#: jhbuild/modtypes/__init__.py:619
+#: jhbuild/modtypes/__init__.py:621
 #, python-format
 msgid "source directory %s was not created"
 msgstr "no se creó la carpeta origen %s"
 
-#: jhbuild/modtypes/__init__.py:644
+#: jhbuild/modtypes/__init__.py:646
 msgid "wipe directory and start over"
 msgstr "borrar carpeta y empezar de nuevo"
 
@@ -1595,12 +1606,12 @@ msgstr "Llamada a un comando no definido"
 msgid "file not in cache, but not allowed to check network"
 msgstr "el archivo no está en la caché, pero no se permite comprobar la red"
 
-#: jhbuild/utils/packagedb.py:63
+#: jhbuild/utils/packagedb.py:66
 #, python-format
 msgid "package %s has files with embedded new lines"
 msgstr "el paquete %s tiene archivos con líneas nuevas empotradas"
 
-#: jhbuild/utils/packagedb.py:204
+#: jhbuild/utils/packagedb.py:205
 #, python-format
 msgid ""
 "no manifest for '%s', can't uninstall.  Try building again, then "
@@ -1609,12 +1620,12 @@ msgstr ""
 "no hay manifiesto para «%s», no se puede desinstalar. Pruebe a construir "
 "otra vez, y luego desinstale."
 
-#: jhbuild/utils/packagedb.py:221
+#: jhbuild/utils/packagedb.py:222
 #, python-format
 msgid "Failed to delete %(file)r: %(msg)s"
 msgstr "Falló al eliminar %(file)r: %(msg)s"
 
-#: jhbuild/utils/systeminstall.py:238
+#: jhbuild/utils/systeminstall.py:233
 msgid ""
 "No suitable root privilege command found; you should install \"sudo\" or "
 "\"pkexec\" (or the system package that provides it)"
@@ -1622,28 +1633,28 @@ msgstr ""
 "No se encontró ningún comando con privilegios de superusuario; debería "
 "instalar «sudo» o «pkexec» (o el paquete del sistema que lo proporcione)"
 
-#: jhbuild/utils/systeminstall.py:267 jhbuild/utils/systeminstall.py:270
+#: jhbuild/utils/systeminstall.py:262 jhbuild/utils/systeminstall.py:265
 #, python-format
 msgid "PackageKit: %s"
 msgstr "PackageKit: %s"
 
-#: jhbuild/utils/systeminstall.py:280
+#: jhbuild/utils/systeminstall.py:272
 msgid "Error: python-gobject package not found."
 msgstr "Error: paquete python-gobject no encontrado."
 
-#: jhbuild/utils/systeminstall.py:286
+#: jhbuild/utils/systeminstall.py:278
 msgid "Error: dbus-python package not found."
 msgstr "Error: paquete dbus-python no encontrado."
 
-#: jhbuild/utils/systeminstall.py:303
+#: jhbuild/utils/systeminstall.py:295
 msgid "Computing packages to install. This might be slow. Please wait."
 msgstr "Calculando paquetes que instalar. Esto puede ser lento, espere."
 
-#: jhbuild/utils/systeminstall.py:333
+#: jhbuild/utils/systeminstall.py:325
 msgid "Nothing available to install"
 msgstr "No hay nada disponible que instalar"
 
-#: jhbuild/utils/systeminstall.py:336
+#: jhbuild/utils/systeminstall.py:328
 #, python-format
 msgid ""
 "Installing:\n"
@@ -1652,77 +1663,85 @@ msgstr ""
 "Instalando:\n"
 "  %s"
 
-#: jhbuild/utils/systeminstall.py:337
+#: jhbuild/utils/systeminstall.py:329
+#| msgid ""
+#| "This might take a very long time. Do not turn off your computer. You can "
+#| "run `pkmon' to monitor progress."
 msgid ""
 "This might take a very long time. Do not turn off your computer. You can run "
-"`pkmon' to monitor progress."
+"'pkmon' to monitor progress."
 msgstr ""
 "Esto puede tardar mucho tiempo. No apague el equipo. Puede ejecutar «pkmon» "
 "para monitorizar el progreso."
 
-#: jhbuild/utils/systeminstall.py:343
+#: jhbuild/utils/systeminstall.py:335
 msgid "Complete!"
 msgstr "Completado."
 
-#: jhbuild/utils/systeminstall.py:356
+#: jhbuild/utils/systeminstall.py:348
+msgid "Using dnf to install packages.  Please wait."
+msgstr "Usando dnf para instalar paquetes. Espere."
+
+#: jhbuild/utils/systeminstall.py:352 jhbuild/utils/systeminstall.py:362
+#: jhbuild/utils/systeminstall.py:410 jhbuild/utils/systeminstall.py:428
+#: jhbuild/utils/systeminstall.py:583
+msgid "Nothing to install"
+msgstr "No hay nada para instalar"
+
+#: jhbuild/utils/systeminstall.py:370 jhbuild/utils/systeminstall.py:433
+msgid "Install failed"
+msgstr "Falló al instalar"
+
+#: jhbuild/utils/systeminstall.py:372 jhbuild/utils/systeminstall.py:435
+msgid "Completed!"
+msgstr "Completado."
+
+#: jhbuild/utils/systeminstall.py:385
 msgid "pkgfile not found, automatically installing"
 msgstr "pkgfile no encontrado, instalando automáticamente"
 
-#: jhbuild/utils/systeminstall.py:358
+#: jhbuild/utils/systeminstall.py:387
 msgid "Failed to install pkgfile"
 msgstr "Falló instalar pkgfile"
 
-#: jhbuild/utils/systeminstall.py:364
+#: jhbuild/utils/systeminstall.py:393
 msgid "pkgfile cache is old or doesn't exist, automatically updating"
 msgstr ""
 "la caché de pkgfile es antigua o no existe, actualizando automáticamente"
 
-#: jhbuild/utils/systeminstall.py:367
+#: jhbuild/utils/systeminstall.py:396
 msgid "Failed to create pkgfile cache"
 msgstr "Falló al crear la caché de pkgfile"
 
-#: jhbuild/utils/systeminstall.py:370
+#: jhbuild/utils/systeminstall.py:399
 msgid "Failed to update pkgfile cache"
 msgstr "Falló al actualizar la caché de pkgfile"
 
-#: jhbuild/utils/systeminstall.py:372
+#: jhbuild/utils/systeminstall.py:401
 msgid "Successfully updated pkgfile cache"
 msgstr "Caché de pkgfile actualizada correctamente"
 
-#: jhbuild/utils/systeminstall.py:377
+#: jhbuild/utils/systeminstall.py:406
 msgid "Using pacman to install packages.  Please wait."
 msgstr "Usando pacman para instalar paquetes. Espere."
 
-#: jhbuild/utils/systeminstall.py:381 jhbuild/utils/systeminstall.py:399
-#: jhbuild/utils/systeminstall.py:554
-msgid "Nothing to install"
-msgstr "No hay nada para instalar"
-
-#: jhbuild/utils/systeminstall.py:396
+#: jhbuild/utils/systeminstall.py:425
 #, python-format
 msgid "Provider for \"%s\" was not found, ignoring"
 msgstr "Proveedor para «%s» no encontrado, ignorando"
 
-#: jhbuild/utils/systeminstall.py:404
-msgid "Install failed"
-msgstr "Falló al instalar"
-
-#: jhbuild/utils/systeminstall.py:406
-msgid "Completed!"
-msgstr "Completado."
-
-#: jhbuild/utils/systeminstall.py:488 jhbuild/utils/systeminstall.py:499
-#: jhbuild/utils/systeminstall.py:513
+#: jhbuild/utils/systeminstall.py:517 jhbuild/utils/systeminstall.py:528
+#: jhbuild/utils/systeminstall.py:542
 #, python-format
 msgid "No native package found for %(id)s (%(filename)s)"
 msgstr "No se encontró ningún paquete nativo para %(id)s (%(filename)s)"
 
-#: jhbuild/utils/systeminstall.py:518
+#: jhbuild/utils/systeminstall.py:547
 #, python-format
 msgid "Installing: %(pkgs)s"
 msgstr "Instalando: %(pkgs)s"
 
-#: jhbuild/utils/systeminstall.py:528
+#: jhbuild/utils/systeminstall.py:557
 msgid ""
 "Using apt-file to search for providers; this may be extremely slow. Please "
 "wait. Patience!"
@@ -1751,18 +1770,18 @@ msgid "Failed to unpack %s (empty file?)"
 msgstr "Falló al descomprimir %s (¿archivo vacío?)"
 
 #: jhbuild/versioncontrol/bzr.py:73 jhbuild/versioncontrol/darcs.py:50
-#: jhbuild/versioncontrol/fossil.py:48 jhbuild/versioncontrol/hg.py:51
+#: jhbuild/versioncontrol/fossil.py:48 jhbuild/versioncontrol/hg.py:52
 #: jhbuild/versioncontrol/mtn.py:52 jhbuild/versioncontrol/tarball.py:64
 #, python-format
 msgid "branch for %(name)s has wrong override, check your %(filename)s"
 msgstr ""
 "la rama de %(name)s tiene una anulación incorrecta. Compruebe su %(filename)s"
 
-#: jhbuild/versioncontrol/bzr.py:122
+#: jhbuild/versioncontrol/bzr.py:124
 msgid "attribute is deprecated. Use revspec instead."
 msgstr "el atributo está obsoleto. Use revspec en su lugar."
 
-#: jhbuild/versioncontrol/bzr.py:178
+#: jhbuild/versioncontrol/bzr.py:179
 #, python-format
 msgid ""
 "\n"
@@ -1775,7 +1794,6 @@ msgstr ""
 
 #: jhbuild/versioncontrol/cvs.py:104
 #, python-format
-#| msgid "could not log into %s\n"
 msgid "could not log into %s"
 msgstr "no se ha podido iniciar sesión en %s"
 
@@ -1803,10 +1821,10 @@ msgid "Consider using the changecvsroot.py script to fix this."
 msgstr "Considere utilizar el script changecvsroot.py para resolver esto."
 
 #: jhbuild/versioncontrol/darcs.py:81 jhbuild/versioncontrol/darcs.py:87
-#: jhbuild/versioncontrol/fossil.py:83 jhbuild/versioncontrol/fossil.py:96
-#: jhbuild/versioncontrol/git.py:592 jhbuild/versioncontrol/git.py:632
-#: jhbuild/versioncontrol/git.py:708 jhbuild/versioncontrol/hg.py:88
-#: jhbuild/versioncontrol/hg.py:94
+#: jhbuild/versioncontrol/fossil.py:80 jhbuild/versioncontrol/fossil.py:93
+#: jhbuild/versioncontrol/git.py:602 jhbuild/versioncontrol/git.py:642
+#: jhbuild/versioncontrol/git.py:718 jhbuild/versioncontrol/hg.py:89
+#: jhbuild/versioncontrol/hg.py:95
 msgid "date based checkout not yet supported\n"
 msgstr "aún no se soporta la comprobación basada en fechas\n"
 
@@ -1822,7 +1840,7 @@ msgstr "Para funcionar necesita al menos git-1.5.6 de junio/08"
 msgid "Unexpected: Checkoutdir is not a git repository:"
 msgstr "No esperado: La carpeta de descarga no es un repositorio git:"
 
-#: jhbuild/versioncontrol/git.py:274
+#: jhbuild/versioncontrol/git.py:284
 #, python-format
 msgid ""
 "The requested branch \"%s\" is not available. Neither locally, nor remotely "
@@ -1831,21 +1849,21 @@ msgstr ""
 "La rama «%s» solicitada no está disponible. Ni local, ni remotamente en el "
 "origen remoto."
 
-#: jhbuild/versioncontrol/git.py:282
+#: jhbuild/versioncontrol/git.py:292
 msgid "Refusing to switch a dirty tree."
 msgstr "Rechazado el cambio a un árbol sucio."
 
-#: jhbuild/versioncontrol/git.py:360
+#: jhbuild/versioncontrol/git.py:370
 #, python-format
 msgid "Command %s returned no output"
 msgstr "El comando %s no devolvió ninguna salida"
 
-#: jhbuild/versioncontrol/git.py:365
+#: jhbuild/versioncontrol/git.py:375
 #, python-format
 msgid "Command %s did not include commit line: %r"
 msgstr "El comando %s no incluyó la línea de commit: %r"
 
-#: jhbuild/versioncontrol/git.py:452
+#: jhbuild/versioncontrol/git.py:462
 msgid ""
 "Failed to update module as it switched to git (you should check for changes "
 "then remove the directory)."
@@ -1853,7 +1871,7 @@ msgstr ""
 "Falló al actualizar el módulo porque se ha migrado a git (debería comprobar "
 "si hay cambios y eliminar la carpeta)."
 
-#: jhbuild/versioncontrol/git.py:453
+#: jhbuild/versioncontrol/git.py:463
 msgid ""
 "Failed to update module (missing .git) (you should check for changes then "
 "remove the directory)."
@@ -1861,7 +1879,7 @@ msgstr ""
 "Falló al actualizar el módulo (no se ha encontrado .git) (debería comprobar "
 "si hay cambios y eliminar la carpeta)."
 
-#: jhbuild/versioncontrol/git.py:557
+#: jhbuild/versioncontrol/git.py:567
 msgid ""
 "External handling failed\n"
 " If you are running git version < 1.5.6 it is recommended you update.\n"
@@ -1870,7 +1888,7 @@ msgstr ""
 " Si está ejecutando una versión de git < 1.5.6 se recomienda que la "
 "actualice.\n"
 
-#: jhbuild/versioncontrol/git.py:604
+#: jhbuild/versioncontrol/git.py:614
 #, python-format
 msgid "Cannot get last revision from %s. Check the module location."
 msgstr ""
@@ -1921,7 +1939,7 @@ msgstr "no se pudo obtener el URI de Subversion para %s"
 msgid "could not parse \"svn info\" output for %s"
 msgstr "no se pudo analizar la salida «svn info» para %s"
 
-#: jhbuild/versioncontrol/svn.py:317
+#: jhbuild/versioncontrol/svn.py:318
 msgid "Error checking for conflicts"
 msgstr "Error al comprobar los conflictos"
 
@@ -1931,7 +1949,7 @@ msgid "branch for %s is not correct, check the moduleset file."
 msgstr ""
 "la rama de %s es incorrecta., compruebe el archivo del conjunto de módulos."
 
-#: jhbuild/versioncontrol/tarball.py:131
+#: jhbuild/versioncontrol/tarball.py:132
 #, python-format
 msgid "URL has no filename component: %s"
 msgstr "El URL no tiene un componente de nombre de archivo: %s"
@@ -2039,22 +2057,12 @@ msgstr "no se pudo subir el conjunto de parches"
 #~ msgstr ""
 #~ "No se pudo encontrar %s (normalmente es parte del paquete «subversion»)"
 
-#~ msgid "Using yum to install packages.  Please wait."
-#~ msgstr "Usando yum para instalar paquetes. Espere."
-
 #~ msgid ""
 #~ "Installing:\n"
 #~ "  %(pkgs)s"
 #~ msgstr ""
 #~ "Instalando:\n"
 #~ "  %(pkgs)s"
-
-#~ msgid ""
-#~ "**Error**: Directory `$srcdir' does not look like the top-level $PKG_NAME "
-#~ "directory"
-#~ msgstr ""
-#~ "**Error**: la carpeta «$srcdir» no es la carpeta de nivel superior de "
-#~ "$PKG_NAME"
 
 #~ msgid ""
 #~ "Removing stale lock left by no longer extant pid %(pid)d, uid %(uid)d"

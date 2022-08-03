@@ -7,6 +7,7 @@ You can install GCC using homebrew.
 conditions.add("testing")
 
 # List the module the this rcfile will build
+moduleset = 'bigdft'
 modules = ['spred', ]
 
 def get_gnu():
@@ -56,5 +57,15 @@ def ntpoly_configuration():
 # For NTPoly
 module_cmakeargs.update({
     'ntpoly': ntpoly_configuration()
+})
+
+def python_configuration():
+    '''
+    Species the configure line for various python packages.
+    '''
+    return ""
+
+module_autogenargs.update({
+   'pyfutile': python_configuration(),
 })
 

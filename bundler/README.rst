@@ -7,18 +7,21 @@ packages, called “modules”.
 JHBuild was originally written for building GNOME, but has since been
 extended to be usable with other projects.
 
-JHBuild requires Python >= 2.3
+JHBuild requires Python >= 3.7
 
 Installing JHBuild
 ------------------
 
 Refer to the 'Getting Started' section of the JHBuild manual:
 
-  yelp /jhbuild-source-dir/doc/C/index.docbook
+  https://gnome.pages.gitlab.gnome.org/jhbuild/getting-started.html
 
-Or refer to the on-line JHBuild manual at:
+Or refer to the online JHBuild manual at:
 
-  http://library.gnome.org/devel/jhbuild/stable/getting-started.html.en
+  https://gnome.pages.gitlab.gnome.org/jhbuild/index.html
+  
+An introduction to JHBuild is also available on the GNOME Wiki:
+  https://wiki.gnome.org/Projects/Jhbuild/Introduction
 
 Using JHBuild
 -------------

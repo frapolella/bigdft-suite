@@ -58,6 +58,8 @@ module locregs_init
       use module_types
       use module_bigdft_arrays
       use module_bigdft_profiling
+      use module_bigdft_mpi
+      use locregs
       implicit none
 
       ! Calling arguments
@@ -72,9 +74,10 @@ module locregs_init
       type(orbitals_data),optional,intent(in) :: lborbs
 
       ! Local variables
-      integer :: jorb, jjorb, jlr, ilr
+      integer :: jorb, jjorb, jlr, ilr, nlr_max, i
       character(len=*), parameter :: subname='initLocregs'
       logical,dimension(:), allocatable :: calculateBounds
+      integer, dimension(:,:), allocatable :: lr_par
       real(gp), dimension(3) :: hgrids
 
       call f_routine(id=subname)
@@ -106,7 +109,7 @@ module locregs_init
 
       hgrids=[hx,hy,hz]
       if(locregShape=='c') then
-         call determine_locreg_parallel(lzd%nlr,rxyz,locrad,&
+         call init_llr_from_centers(lzd%nlr,rxyz,locrad,&
               hx,hy,hz,Glr,lzd%Llr,calculateBounds)
          !stop 'locregShape c is deprecated'
       else if(locregShape=='s') then
@@ -117,9 +120,23 @@ module locregs_init
                calculateBounds(jlr)=.true.
             end do
          end if
+         nlr_max = maxval(orbs%norb_par(:,0))
+         lr_par = f_malloc0((/nlr_max, nproc/), id = 'lr_par')
+         do i = 1, nproc
+            do jorb = 1, orbs%norb_par(i - 1, 0)
+               jlr = 1
+               do while (lr_par(jlr, i) > 0)
+                  jlr = jlr + 1
+               end do
+               lr_par(jlr, i) = orbs%inWhichLocreg(orbs%isorb_par(i - 1) + jorb)
+            end do
+         end do
 
-         call determine_locregSphere_parallel(iproc, nproc, lzd%nlr, hx, hy, hz, &
-              orbs, Glr, lzd%Llr, calculateBounds, Lzd%llr_on_all_mpi)
+         call init_llr_from_spheres(iproc, nproc, Glr, hx, hy, hz, lzd%nlr, &
+              lzd%Llr, Lzd%llr_on_all_mpi, calculateBounds, nlr_max, lr_par, &
+              bigdft_mpi%mpi_comm)
+
+         call f_free(lr_par)
       end if
       call f_free(calculateBounds)
 
@@ -204,126 +221,6 @@ module locregs_init
       call timing(iproc,'small2large','OF') ! lr408t 
       call f_release_routine()
     end subroutine small_to_large_locreg
-
-
-    subroutine determine_locregSphere_parallel(iproc,nproc,nlr,hx,hy,hz,orbs,Glr,Llr,calculateBounds,llr_on_all_mpi)!,outofzone)
-    
-      use module_bigdft_mpi
-      use module_precisions
-      use module_types
-      use module_bigdft_arrays
-      !use module_interfaces, except_this_one => determine_locregSphere_parallel
-      use at_domain, only: domain_geocode
-      use communications, only: communicate_locreg_descriptors_keys
-      use module_bigdft_profiling
-      implicit none
-      integer, intent(in) :: iproc,nproc
-      integer, intent(in) :: nlr
-      real(gp), intent(in) :: hx,hy,hz
-      !type(atomic_structure),intent(in) :: astruct
-      type(orbitals_data),intent(in) :: orbs
-      type(locreg_descriptors), intent(in) :: Glr
-      type(locreg_descriptors), dimension(nlr), intent(inout) :: Llr
-      logical,dimension(nlr),intent(in) :: calculateBounds
-      integer, intent(in) :: llr_on_all_mpi
-    !  integer, dimension(3,nlr),intent(out) :: outofzone
-      !local variables
-      character(len=*), parameter :: subname='determine_locreg'
-!!$      integer :: Gnbl1,Gnbl2,Gnbl3,Gnbr1,Gnbr2,Gnbr3
-!!$      integer :: Lnbl1,Lnbl2,Lnbl3,Lnbr1,Lnbr2,Lnbr3
-!!$      integer :: ln1,ln2,ln3
-      integer :: ii, iorb, jproc, iiorb, ilr
-      ! integer :: iat, norb, norbu, norbd, nspin
-!!$      integer, dimension(3) :: outofzone
-      !! start and end points for each direction
-      integer, dimension(:),allocatable :: rootarr, norbsperatom, norbsperlocreg, onwhichmpi
-      !real(8),dimension(:,:),allocatable :: locregCenter
-      type(orbitals_data) :: orbsder
-      logical :: perx, pery, perz
-
-      call f_routine(id='determine_locregSphere_parallel')
-    
-
-      rootarr = f_malloc(nlr,id='rootarr')
-    
-      ! Determine how many locregs one process handles at most
-      ii=ceiling(dble(nlr)/dble(nproc))
-      !determine the limits of the different localisation regions
-      rootarr=1000000000
-    
-      onwhichmpi=f_malloc(nlr,id='onwhichmpi')
-      iiorb=0
-      do jproc=0,nproc-1
-          do iorb=1,orbs%norb_par(jproc,0)
-              iiorb=iiorb+1
-              onWhichMPI(iiorb)=jproc
-          end do
-      end do
-
-      call locregs_fromSpheres(iproc, glr, hx, hy, hz, nlr, llr, llr_on_all_mpi, calculateBounds, rootarr) 
-    
-      ! Communicate the locregs
-      call timing(iproc,'comm_llr      ','ON')
-      if (nproc > 1) then
-         call fmpi_allreduce(rootarr(1), nlr, FMPI_MIN, comm=bigdft_mpi%mpi_comm)
-
-!!$         do ilr=1,nlr
-!!$            !!   if(.not. calculateBounds(ilr)) call lr_box(llr(ilr),Glr,[hx,hy,hz])
-!!$            write(*,*) 'iproc, nseg_c, before', iproc, llr(ilr)%wfd%nseg_c,rootarr(ilr)
-!!$         end do
-
-         
-         ! Communicate those parts of the locregs that all processes need.
-         call communicate_locreg_descriptors_basics(iproc, nproc, nlr, rootarr, llr, bigdft_mpi%mpi_comm)!orbs, llr)
-    
-!!$         ! SM: Seems not to be necessary to be called again
-!!$         do ilr=1,nlr
-!!$         !!   if(.not. calculateBounds(ilr)) call lr_box(llr(ilr),Glr,[hx,hy,hz])
-!!$            write(*,*) 'iproc, nseg_c', iproc, llr(ilr)%wfd%nseg_c
-!!$         end do
-    
-         ! Now communicate those parts of the locreg that only some processes need (the keys).
-         ! For this we first need to create orbsder that describes the derivatives.
-         !call create_orbsder()
-    
-         !iiorb=0
-         !onwhichmpider=f_malloc(orbsder%norb,id='onwhichmpider')
-         !do jproc=0,nproc-1
-         !   do iorb=1,orbsder%norb_par(jproc,0)
-         !     iiorb=iiorb+1
-         !     onWhichMPIder(iiorb)=jproc
-         !   end do
-         !end do
-   
-         ! Now communicate the keys
-         call communicate_locreg_descriptors_keys(iproc, nproc, nlr, glr, llr, orbs, rootarr, onwhichmpi, llr_on_all_mpi)
-    
-         !call deallocate_orbitals_data(orbsder)
-         !call f_free(onwhichmpider)
-      end if
-      call timing(iproc,'comm_llr      ','OF')
-    
-      !create the bound arrays for the locregs we need on the MPI tasks
-      call timing(iproc,'calc_bounds   ','ON') 
-      do ilr=1,nlr
-!             if (Llr(ilr)%geocode=='F' .and. (calculateBounds(ilr) .or. ilr==llr_on_all_mpi) ) then
-         if (domain_geocode(Llr(ilr)%mesh%dom) =='F' .and. (calculateBounds(ilr)  .or. ilr==llr_on_all_mpi) ) &
-              call ensure_locreg_bounds(Llr(ilr))
-             !then
-             !!write(*,*) 'calling locreg_bounds, ilr', ilr
-             !call locreg_bounds(Llr(ilr)%d%n1,Llr(ilr)%d%n2,Llr(ilr)%d%n3,&
-             !Llr(ilr)%d%nfl1,Llr(ilr)%d%nfu1,Llr(ilr)%d%nfl2,Llr(ilr)%d%nfu2,&
-             !Llr(ilr)%d%nfl3,Llr(ilr)%d%nfu3,Llr(ilr)%wfd,Llr(ilr)%bounds)
-          !end if
-      end do
-    
-      call timing(iproc,'calc_bounds   ','OF') 
-    
-      call f_free(rootarr)
-    
-      call f_free(onwhichmpi)
-      call f_release_routine()
-    END SUBROUTINE determine_locregSphere_parallel
 
     subroutine assign_to_atoms_and_locregs(iproc, nproc, norb, nat, nspin, norb_per_atom, rxyz, &
          on_which_atom, in_which_locreg)

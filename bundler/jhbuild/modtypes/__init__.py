@@ -416,20 +416,21 @@ them into the prefix."""
           (error-flag, [other-phases])
         """
         method = getattr(self, 'do_' + phase)
-        #modify the behaviour of the dist phase for
-        #upstream packages that have not been compiled locally
+        # modify the behaviour of the dist phase for
+        # upstream packages that have not been compiled locally
         domethod = True
         if phase == 'dist' and self.branch is not None:
-            #if the branch is local try to extract the dist file
-            #also if in nonet mode extract all the dist files which are available
+            # if the branch is local try to extract the dist file
+            # also if in nonet mode extract all the dist files which are available
             domethod = self.branch.repository.name == "local" or buildscript.config.nonet
             if not domethod:
-                tar = os.path.join(SRCDIR, os.path.basename(self.branch.module))
+                tar = os.path.join(SRCDIR, "tarballs", os.path.basename(self.branch.module))
                 domethod = not os.path.exists(tar)
         if phase == 'setup' and self.branch is not None:
             domethod = self.branch.repository.name == "local"
         try:
-            if domethod: method(buildscript)
+            if domethod:
+                method(buildscript)
         except (CommandError, BuildStateError) as e:
             error_phases = []
             if hasattr(method, 'error_phases'):
@@ -681,22 +682,31 @@ class MetaModule(Package):
         # We get the full dependencies of this meta-module.
         module_list = buildscript.moduleset.get_module_list((self.name, ), buildscript.config.skip)
 
-        # Scan all available tars to add to the tarball.
+        # Scan all available tars to add to the tarballs dir.
+        tarballdir = os.path.join(destdir, "tarballs")
+        if os.path.exists(tarballdir):
+            shutil.rmtree(tarballdir)
+        os.mkdir(tarballdir)
+        patchdir = os.path.join(destdir, "patches")
+        if os.path.exists(patchdir):
+            shutil.rmtree(patchdir)
+        os.mkdir(patchdir)
         for mod in module_list:
-            if mod.branch is None: continue
+            if mod.branch is None:
+                continue
             if (mod.branch.repository.name == "local" or buildscript.config.nonet):
                 tarfile = os.path.basename(mod.branch.module)
-                tar = os.path.join(SRCDIR, tarfile)
+                tar = os.path.join(SRCDIR, "tarballs", tarfile)
                 if not os.path.exists(tar):
                     tar = os.path.join(mod.get_builddir(buildscript), tarfile)
-                shutil.copy(tar, destdir)
+                shutil.copy(tar, tarballdir)
             if hasattr(mod.branch, "patches"):
                 for patch in mod.branch.patches:
-                    shutil.copy(os.path.join(SRCDIR, patch[0]), destdir)
+                    shutil.copy(os.path.join(SRCDIR, "patches", patch[0]), patchdir)
 
         # Add jhbuild and config files themselves.
-        listfile=os.path.join(SRCDIR, "distfiles")
-        distfiles=files=open(listfile,'r').readlines()
+        listfile = os.path.join(os.getenv("JHBUILD_CUSTOM_PATH", SRCDIR), "distfiles")
+        distfiles=open(listfile,'r').readlines()
         for archive in distfiles:
             fle=archive.rstrip('\n')
             if fle[-1]=='/':

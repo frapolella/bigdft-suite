@@ -515,6 +515,119 @@ class RemoteFunction:
         return func._read_results(self.local_directory)
 
 
+class RemoteJSONPickleFunction(RemoteFunction):
+    """Serialize and execute remotely a python function, serialized with
+    json pickle.
+
+    With this class we serialize and execute a python function
+    on a remote filesystem. This filesystem may be a remote computer
+    or a different directory of the local machine.
+
+    Such class is useful to be employed in runners which needs to be executed
+    outside of the current framework, but for which the result is needed to
+    continue the processing of the data.
+
+    Args:
+        name (str): the name of the remote function
+        function (func): the python function to be serialized.
+            The return value of the function should be an object for which
+            a relatively light-weight serialization is possible.
+        submitter (str): the interpreter to be invoked. Should be, e.g.
+            `python` if the function is a python function, or `bash`.
+        required_files (list): list of extra files that may be required for
+            the good running of the function.
+        output_files (list): list of the files that the function will produce
+            that are supposed to be retrieved to the host computer.
+        **kwargs:  keyword arguments of the function.
+            The arguments of the function should be serializable without
+            the requirement of too much disk space.
+    """
+    def __init__(self, submitter, name, function, required_files=None,
+                 output_files=None, **kwargs):
+
+        if output_files is None:
+            output_files = []
+        if required_files is None:
+            required_files = []
+
+        self._logger = logging.getLogger(__name__ + '.' + 
+                                         'RemoteJSONPickleFunction')
+        self._logger.debug(f'{self.__class__.__name__} created with locals:')
+        self._logger.debug(f'{format_iterable(locals())}')
+        self.name = name
+        self.submitter = submitter
+        self.appended_functions = []
+        self.required_files = required_files
+        self.arguments = kwargs
+        self.raw_function = function
+        self.output_files = output_files
+
+    def _set_arguments(self):
+        from inspect import getsource
+        self.encoded = {}
+        self.encoded["fun"] = getsource(self.raw_function)
+        self.encoded["fname"] = self.raw_function.__name__
+        self.encoded["args"] = self.arguments
+
+    def _serialize(self, run_dir):
+        self._logger.debug('serialising a new JSONPickle run')
+        from os.path import join
+        from jsonpickle import encode
+        self.serialized_file = self.name + "-serialize.json"
+        serializedfile = join(run_dir, self.serialized_file)
+        with open(serializedfile, "w") as ofile:
+            ofile.write(encode(self.encoded))
+        return [self.serialized_file] + self.required_files
+
+    def _make_run(self, run_dir, dry_run=False):
+        """
+        Build the setup script for this run
+
+        Arguments:
+            run_dir (str):
+                run directory
+            dry_run (bool):
+                create attributes only
+
+        Returns:
+            str:
+                setup script to produce the correct files on the remote.
+                resultfile name if dry_run
+        """
+        self.resultfile = self.name + '-result.json'
+        self.runfile = self.name + "-run.py"
+        self._logger.debug('making a new jsonpickle run. '
+                           f'resultfile: {self.resultfile}, '
+                           f'runfile: {self.runfile}')
+        if dry_run:
+            return self.resultfile
+        pscript = ["# Run the serialized script\n"]
+        pscript.append("from jsonpickle import decode, encode\n")
+        pscript.append("with open(\""+self.serialized_file+"\" , \"r\")")
+        pscript.append(" as ifile:\n")
+        pscript.append("    dec = decode(ifile.read())\n")
+        pscript.append("exec(dec['fun'])\n")
+        pscript.append("result = locals()[dec['fname']](**dec['args'])\n")
+        pscript.append("with open(\""+self.resultfile+"\" , "
+                                                      "\"w\") as ofile:\n")
+        pscript.append("    ofile.write(encode(result))\n")
+        return ''.join(pscript)
+
+    def _read_results(self, run_dir):
+        from jsonpickle import decode
+        from os.path import join
+        rfile = join(run_dir, self.resultfile)
+        self._logger.debug(f'reading results from file {rfile}')
+        with open(rfile, "r") as ifile:
+            res = decode(ifile.read())
+        return res
+
+    def append_function(self, extra_function):
+        """!skip"""
+        raise NotImplementedError('Cannot append a function.' +
+                                  ' Use a RemoteScript to concatenate')
+
+
 class RemoteDillFunction(RemoteFunction):
     """Serialize and execute remotely a python function, serialized with dill.
 
@@ -555,7 +668,7 @@ class RemoteDillFunction(RemoteFunction):
         self.name = name
         self.submitter = submitter
         self.appended_functions = []
-        self.required_files = []
+        self.required_files = required_files
         self.arguments = kwargs
         self.raw_function = function
         self.output_files = output_files

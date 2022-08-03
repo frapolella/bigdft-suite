@@ -15,6 +15,7 @@ Use pip to install six and future
 conditions.add("testing")
 
 # List the module the this rcfile will build
+moduleset = 'bigdft'
 modules = ['spred', ]
 
 

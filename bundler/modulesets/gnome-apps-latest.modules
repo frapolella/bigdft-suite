@@ -79,7 +79,7 @@
       <dep package="gettext-bin"/>
       <dep package="xmlcatalog"/>
       <dep package="pkg-config"/>
-      <dep package="python2"/>
+      <dep package="python3"/>
       <dep package="cc"/>
     </dependencies>
   </autotools>
@@ -102,16 +102,15 @@
     </dependencies>
   </meson>
 
-  <autotools id="libgnome-games-support" supports-non-srcdir-builds="no">
+  <meson id="libgnome-games-support">
     <branch/>
     <dependencies>
       <dep package="glib"/>
       <dep package="gtk+-3"/>
       <dep package="libgee"/>
-      <dep package="m4-common"/>
       <dep package="vala"/>
     </dependencies>
-  </autotools>
+  </meson>
 
   <meson id="libmanette">
     <branch repo="gitlab.gnome.org" checkoutdir="libmanette" module="aplazas/libmanette.git"/>
@@ -124,11 +123,11 @@
   </meson>
 
   <cmake id="libgit2"
-         cmakeargs="-DTHREADSAFE:BOOL=1">
+         cmakeargs="-DUSE_THREADS:BOOL=1 -DUSE_SSH:BOOL=1">
     <branch repo="tarball.github.com"
             module="libgit2/libgit2/archive/v${version}.tar.gz"
-            version="0.26.6"
-            hash="sha256:7669dd47ebdab86ced8888816c552596ec923b6e126704a3445b2081cb0e5662"
+            version="1.4.2"
+            hash="sha256:901c2b4492976b86477569502a41c31b274b69adc177149c02099ea88404ef19"
             checkoutdir="libgit2-${version}">
     </branch>
     <dependencies>
@@ -168,7 +167,7 @@
   <autotools id="accerciser">
     <branch/>
     <dependencies>
-      <dep package="at-spi2-atk"/> <!-- to make accerciser's gui accessible -->
+      <dep package="at-spi2-core"/>
       <dep package="intltool"/>
       <dep package="pygobject"/>
       <dep package="pyatspi2"/>
@@ -178,17 +177,19 @@
     </dependencies>
   </autotools>
 
-  <meson id="bijiben">
+  <meson id="gnome-notes">
     <branch/>
     <dependencies>
       <dep package="appstream-glib"/>
-      <dep package="tracker"/>
+      <dep package="tracker-2"/>
       <dep package="clutter-gtk"/>
       <dep package="gtk+-3"/>
+      <dep package="libhandy-1"/>
       <dep package="libxml2"/>
       <dep package="glib"/>
       <dep package="WebKit"/>
       <dep package="evolution-data-server"/>
+      <dep package="gnome-online-accounts"/>
     </dependencies>
   </meson>
 
@@ -218,7 +219,7 @@
          cmakeargs="-DENABLE_LIBCRYPTUI=OFF -DENABLE_PST_IMPORT=OFF -DENABLE_YTNEF=OFF -DWITH_ENCHANT_VERSION=2">
     <branch/>
     <dependencies>
-      <dep package="atk"/>
+      <dep package="at-spi2-core"/>
       <dep package="bogofilter"/>
       <dep package="cairo"/>
       <dep package="enchant-2"/>
@@ -237,7 +238,7 @@
       <dep package="libcanberra"/>
       <dep package="libgcrypt"/>
       <dep package="libgdata"/>
-      <dep package="libgweather"/>
+      <dep package="libgweather-3"/>
       <dep package="libical"/>
       <dep package="libnotify"/>
       <dep package="libsoup"/>
@@ -272,7 +273,7 @@
       <dep package="gtk+-3"/>
       <dep package="glib"/>
       <dep package="gobject-introspection"/>
-      <dep package="gtksourceview"/>
+      <dep package="gtksourceview-4"/>
       <dep package="gsettings-desktop-schemas"/>
       <dep package="json-glib"/>
       <dep package="libgee"/>
@@ -298,17 +299,18 @@
       <dep package="gobject-introspection"/>
       <dep package="gtk+-3"/>
       <dep package="gnome-desktop"/>
-      <dep package="tracker"/>
-      <dep package="tracker-miners"/>
+      <dep package="tracker-2"/>
+      <dep package="tracker-miners-2"/>
       <dep package="gnome-online-accounts"/>
       <dep package="gnome-online-miners"/>
       <dep package="libgdata"/>
+      <dep package="libgepub"/>
       <dep package="liboauth"/>
       <dep package="WebKit"/>
     </dependencies>
   </meson>
 
-  <meson id="gnome-builder" mesonargs="-Dplugin_sysprof=false">
+  <meson id="gnome-builder" mesonargs="-Dplugin_sysprof=false -Dplugin_update_manager=false">
     <if condition-unset="linux">
       <mesonargs value="-Dplugin_flatpak=false"/>
     </if>
@@ -322,7 +324,7 @@
       <dep package="gnome-code-assistance"/>
       <dep package="gspell"/>
       <dep package="gtk+-3"/>
-      <dep package="gtksourceview"/>
+      <dep package="gtksourceview-4"/>
       <dep package="jsonrpc-glib"/>
       <dep package="libclang"/>
       <dep package="libdazzle"/>
@@ -367,8 +369,8 @@
       <dep package="gobject-introspection"/>
       <dep package="gtk+-3"/>
       <dep package="gnome-desktop"/>
-      <dep package="tracker"/>
-      <dep package="tracker-miners"/>
+      <dep package="tracker-2"/>
+      <dep package="tracker-miners-2"/>
       <dep package="gnome-online-accounts"/>
       <dep package="gnome-online-miners"/>
       <dep package="libgdata"/>
@@ -397,8 +399,6 @@
       <dep package="gdk-pixbuf"/>
       <dep package="gtk+-3"/>
       <dep package="gstreamer"/>
-      <dep package="gst-plugins-base"/>
-      <dep package="gst-plugins-good"/>
     </dependencies>
   </meson>
 
@@ -571,6 +571,7 @@
     <dependencies>
       <dep package="gtk+-3"/>
       <dep package="libgtop"/>
+      <dep package="libhandy-1"/>
       <dep package="accountsservice"/>
     </dependencies>
   </meson>
@@ -634,6 +635,7 @@
       <dep package="clutter"/>
       <dep package="clutter-gtk"/>
       <dep package="vala"/>
+      <dep package="libgnome-games-support"/>
     </dependencies>
   </meson>
 
@@ -662,7 +664,6 @@
     <dependencies>
       <dep package="meta-gnome-games"/>
       <dep package="accerciser"/>
-      <dep package="bijiben"/>
       <dep package="dconf-editor"/>
       <dep package="devhelp"/>
       <dep package="evolution"/>
@@ -672,6 +673,7 @@
       <dep package="gnome-devel-docs"/>
       <dep package="gnome-dictionary"/>
       <dep package="gnome-nettool"/>
+      <dep package="gnome-notes"/>
       <dep package="gnome-recipes"/>
       <dep package="gnome-sound-recorder"/>
       <dep package="gnome-tweaks"/>

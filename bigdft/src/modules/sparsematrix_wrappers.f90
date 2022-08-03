@@ -187,7 +187,7 @@ module sparsematrix_wrappers
 
     subroutine determine_sparsity_pattern(iproc, nproc, orbs, lzd, nnonzero, nonzero)
           use module_types
-          use locregs, only: check_overlap_cubic_periodic,check_overlap_from_descriptors_periodic
+          use locregs, only: check_overlap
           use module_bigdft_arrays
           use module_bigdft_profiling
           implicit none
@@ -201,8 +201,6 @@ module sparsematrix_wrappers
           integer :: iorb, jorb, ioverlaporb, ilr, jlr, ilrold
           integer :: iiorb, ii
           !!integer :: istat
-          logical :: isoverlap
-          integer :: onseg
           logical, dimension(:,:), allocatable :: overlapMatrix
           integer, dimension(:), allocatable :: noverlapsarr
           integer, dimension(:,:), allocatable :: overlaps_op
@@ -222,40 +220,16 @@ module sparsematrix_wrappers
              ilr=orbs%inWhichLocreg(iiorb)
 
              !$omp parallel default(none) &
-             !$omp private(jorb,jlr,isoverlap,onseg) &
+             !$omp private(jorb,jlr) &
              !$omp shared(orbs,lzd,iorb,ilr,overlapMatrix,ioverlaporb)
              !$omp do schedule(guided) reduction(+:ioverlaporb)
              do jorb=1,orbs%norbu
                 jlr=orbs%inWhichLocreg(jorb)
-                call check_overlap_cubic_periodic(lzd%Glr,lzd%llr(ilr),lzd%llr(jlr),isoverlap)
-                !write(*,'(a,3(6i6,4x),l4)') 'is1, ie1, is2, ie2, is3, ie3, js1, je1, js2, je2, js3, je3, ns1, ne1, ns2, ne2, ns3, ne3, isoverlap', &
-                !    lzd%llr(ilr)%ns1, lzd%llr(ilr)%ns1+lzd%llr(ilr)%d%n1, &
-                !    lzd%llr(ilr)%ns2, lzd%llr(ilr)%ns2+lzd%llr(ilr)%d%n2, &
-                !    lzd%llr(ilr)%ns3, lzd%llr(ilr)%ns3+lzd%llr(ilr)%d%n3, &
-                !    lzd%llr(jlr)%ns1, lzd%llr(jlr)%ns1+lzd%llr(jlr)%d%n1, &
-                !    lzd%llr(jlr)%ns2, lzd%llr(jlr)%ns2+lzd%llr(jlr)%d%n2, &
-                !    lzd%llr(jlr)%ns3, lzd%llr(jlr)%ns3+lzd%llr(jlr)%d%n3, &
-                !    lzd%glr%ns1, lzd%glr%ns1+lzd%glr%d%n1, &
-                !    lzd%glr%ns2, lzd%glr%ns2+lzd%glr%d%n2, &
-                !    lzd%glr%ns3, lzd%glr%ns3+lzd%glr%d%n3, &
-                !    isoverlap
-                if(isoverlap) then
-                   ! From the viewpoint of the box boundaries, an overlap between ilr and jlr is possible.
-                   ! Now explicitly check whether there is an overlap by using the descriptors.
-                   call check_overlap_from_descriptors_periodic(lzd%llr(ilr)%wfd%nseg_c, lzd%llr(jlr)%wfd%nseg_c,&
-                        lzd%llr(ilr)%wfd%keyglob, lzd%llr(jlr)%wfd%keyglob, &
-                        isoverlap, onseg)
-                   if(isoverlap) then
-                      ! There is really an overlap
-                      overlapMatrix(jorb,iorb)=.true.
-                      ioverlaporb=ioverlaporb+1
-                   else
-                      overlapMatrix(jorb,iorb)=.false.
-                   end if
-                else
-                   overlapMatrix(jorb,iorb)=.false.
+                call check_overlap(lzd%llr(ilr),lzd%llr(jlr),lzd%Glr, &
+                     overlapMatrix(jorb,iorb))
+                if(overlapMatrix(jorb,iorb)) then
+                   ioverlaporb=ioverlaporb+1
                 end if
-                !!write(*,'(a,2i8,l4)') 'iiorb, jorb, isoverlap', iiorb, jorb, isoverlap
              end do
              !$omp end do
              !$omp end parallel
