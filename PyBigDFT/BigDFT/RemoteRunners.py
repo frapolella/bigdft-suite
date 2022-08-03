@@ -211,6 +211,19 @@ class RemoteRunner(Runner, RemoteScript):
             name, self._global_options)
         self.append_function(self.remote_function)
 
+    def __eq__(self, other):
+        """
+        test if this runner is the same as other
+
+        used for preventing a self-wait
+
+        should use more than ctime, may not be robust
+        """
+        if not isinstance(self, type(other)):
+            raise ValueError(f'cannot compare with {type(other)}')
+
+        return self.ctime == other.ctime
+
     def _create_remote_function(self, name, options):
         # self._logger.debug(f'creating the remote function {name} w/ options:'
         #                    f' {format_iterable(options)}')
@@ -382,6 +395,10 @@ class RemoteRunner(Runner, RemoteScript):
             kwargs:
                 further args to be passed to the is_finished method
         """
+        if self == other:
+            raise ValueError('awaiting self would render the runner unable '
+                             'to run!')
+
         self._wait = other
         self._wait_args = kwargs
 
