@@ -165,11 +165,10 @@ class Dataset(Runner):
         # search if the calculator already exists
         found = False
 
-        same_runner = False
         for run in self.calculators:
             calc = run["calc"]
 
-            options = {k: v for k,v in calc.global_options().items()
+            options = {k: v for k, v in calc.global_options().items()
                        if k in inp_to_append}
 
             if options == inp_to_append:
