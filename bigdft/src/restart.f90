@@ -2956,31 +2956,23 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
      if (read_kernel) then
         full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//'density_kernel'
         !should fragments have some knowledge of spin?
+        
         ! LR: imatformat is based on the format we want to write the matrices in
-        ! so if we're not writing them, this doesn't necessarily make any sense
-        ! better to first check if it's zero, in which case assume it should be the same format as SFs, as before
-        ! and only use imatformat if it's actually set to non-zero value
+        ! so if we're not writing them, we will instead default to assuming that we want to use ntpoly format (i.e. sparse)
         if (imatformat == 0) then
-           ! it's also currently not safe to assume that the format is the same,
-           ! as sparse matrix I/O isn't currently working if a fragment calculation is used to write the matrices
-           ! so for now default to dense plain text
-           ! but this should really be cleaned
-           imatformat_local = 11
+           ! in this case, we default to ntpoly plain text format
+           imatformat_local = 1
         else
            imatformat_local = imatformat
         end if
-        !binary=(iformat == WF_FORMAT_BINARY)
         call read_matrix_local(full_filename, imatformat_local, &
              ref_frags(ifrag_ref)%fbasis%forbs%nspin, &
              ref_frags(ifrag_ref)%fbasis%forbs%norbu, &
              ref_frags(ifrag_ref)%kernel, bigdft_mpi%mpi_comm)
 
-
         if (ref_frags(ifrag_ref)%nbasis_env/=0) then
            full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//'density_kernel_env'
            !should fragments have some knowledge of spin?
-           !assume kernel is in binary if tmbs are...
-           !binary=(iformat == WF_FORMAT_BINARY)
            call read_matrix_local(full_filename, imatformat_local, &
                 tmb%orbs%nspinor, ref_frags(ifrag_ref)%nbasis_env, &
                 ref_frags(ifrag_ref)%kernel_env, bigdft_mpi%mpi_comm)
