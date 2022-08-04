@@ -25,6 +25,9 @@
     <branch repo="openff-toolkit" module="openff-toolkit" version="0.10.6" checkoutdir="openff-toolkit" />
     <dependencies>
       <dep package="simtk"/>
+      <if condition-set="amber">
+         <dep package="ambertools"/>
+      </if>
     </dependencies>
   </distutils>
 

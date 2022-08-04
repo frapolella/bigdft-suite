@@ -106,6 +106,7 @@
       <dep package="rdkit"/>
       <dep package="dnaviewer"/>
       <dep package="openbabel"/>
+      <dep package="openmmforcefields"/>
     </dependencies>
   </metamodule>
 
