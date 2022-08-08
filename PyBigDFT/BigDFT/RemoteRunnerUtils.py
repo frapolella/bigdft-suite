@@ -1015,6 +1015,8 @@ class RemoteScript(RemoteFunction):
             for key, value in self.arguments.items():
                 scr = scr.replace(key, str(value))
             self.script = scr
+        elif issubclass(self.script, CallableAttrDict):
+            self.script = str(self.script)
         else:
             self.script = self.script(**self.arguments)
 
