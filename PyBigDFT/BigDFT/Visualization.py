@@ -120,7 +120,7 @@ class InlineVisualizer():
                     frag = syslist[0][fragid]
                 reorder = reorder_fragments(syslist[0])
                 for fragid in reorder:
-                    frag = syslist[0][fragid] 
+                    frag = syslist[0][fragid]
                     if fragid in this_colordict:
                         color = this_colordict[fragid]
                     else:
@@ -392,7 +392,7 @@ def get_colordict(keys, field_vals=None, vmin=None, vmax=None, colorcode=None):
         colorcode (str): the string of the colorcode.
              Default is 'rainbow' if no field_vals are present. If
              field_vals have negative data, default is seismic. Otherwise
-             Reds. 
+             Reds.
     Returns:
         dict: the dictionary of the keys, and the corresponding colors.
             The dictionary contains also special keys arguments
@@ -423,7 +423,7 @@ def get_colordict(keys, field_vals=None, vmin=None, vmax=None, colorcode=None):
         center_to_zero = any(compressed_values < 0.0)
         if colorcode is None:
             if center_to_zero:
-                    colorcode = "seismic"
+                colorcode = "seismic"
             else:
                 colorcode = "Reds"
 
