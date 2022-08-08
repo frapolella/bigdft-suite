@@ -1010,24 +1010,12 @@ class RemoteScript(RemoteFunction):
         self.output_files = output_files
 
     def _set_arguments(self):
-        # un-called scripts may cause issues further down the line, make sure
-        # the user calls them when passing
-        try:
-            if issubclass(self.script, CallableAttrDict):
-                raise ValueError('CallableAttrDict based script has not been '
-                                 'called. Try changing script = scr to '
-                                 'script = scr()')
-        except TypeError:
-            pass
 
         if isinstance(self.script, str):
             scr = self.script
             for key, value in self.arguments.items():
                 scr = scr.replace(key, str(value))
             self.script = scr
-        elif isinstance(self.script, CallableAttrDict):
-            print(self.script.__dict__)
-            self.script = str(self.script)
         else:
             self.script = self.script(**self.arguments)
 

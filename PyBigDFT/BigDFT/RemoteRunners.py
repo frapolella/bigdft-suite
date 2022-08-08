@@ -12,7 +12,10 @@ try:
 except ModuleNotFoundError:
     AIIDA_FLAG = False
 from BigDFT.RemoteRunnerUtils import RemoteScript, \
-    RemoteJSONFunction, RemoteDillFunction, RemoteJSONPickleFunction
+    RemoteJSONFunction, \
+    RemoteDillFunction, \
+    RemoteJSONPickleFunction, \
+    CallableAttrDict
 from BigDFT.Calculators import Runner
 from BigDFT.Datasets import Dataset
 from BigDFT.URL import URL
@@ -170,6 +173,22 @@ class RemoteRunner(Runner, RemoteScript):
         logstr = format_iterable(locals(), logstr_exclude)
         self._logger.info('create RemoteRunner with initial args: ')
         self._logger.info(logstr)
+
+        # un-called scripts may cause issues further down the line, make sure
+        # the user calls them when passing
+        try:
+            if issubclass(script, CallableAttrDict):
+                raise ValueError('CallableAttrDict based script has not been '
+                                 'called. Try changing script = scr to '
+                                 'script = scr()\nThough be aware, only the '
+                                 '__str__() method will have any affect')
+        except TypeError:
+            pass
+
+        if isinstance(script, CallableAttrDict):
+            self._logger.info('callable script passed, ignoring attributes')
+            print('WARNING: Callable script passed, internal attributes will '
+                  'be discarded, use computer_runner for full functionality')
 
         self.protocol = protocol.lower()  # remove case sensitivity
         # get verbose from kwargs, default True
