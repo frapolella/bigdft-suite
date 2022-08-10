@@ -236,15 +236,6 @@ subroutine reformatonewave(displ,wfd,nat,dom,hx_old,hy_old,hz_old,n1_old,n2_old,
   case('W')
     call analyse_wire(n1,n2,n3,ww,psifscf,psig)
   end select
-  !if (domain_geocode(dom) =='F') then
-  !   call analyse_shrink(n1,n2,n3,ww,psifscf,psig)
-  !else if (domain_geocode(dom) == 'S') then
-  !   call analyse_slab(n1,n2,n3,ww,psifscf,psig)
-  !else if (domain_geocode(dom) == 'P') then
-  !   call analyse_per(n1,n2,n3,ww,psifscf,psig)
-  !else if (domain_geocode(dom) =='W') then
-  !   call analyse_wire(n1,n2,n3,ww,psifscf,psig)
-  !end if
 
   !write(100+iproc,*) 'norm new psig ',dnrm2(8*(n1+1)*(n2+1)*(n3+1),psig,1)
   call compress_plain(n1,n2,0,n1,0,n2,0,n3,  &

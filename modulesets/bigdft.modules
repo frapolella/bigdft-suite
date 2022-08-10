@@ -629,5 +629,11 @@
     </systemdependencies>
   </systemmodule>
 
+  <cmake id="ambertools" use-ninja="no">
+    <branch repo="local" module="AmberTools22.tar.bz2" version="22"
+      checkoutdir="ambertools">
+    </branch>
+    <cmakeargs value="-DCOMPILER=INTEL -DMPI=TRUE -DCUDA=FALSE -DINSTALL_TESTS=TRUE -DDOWNLOAD_MINICONDA=FALSE-DRDK_INSTALL_INTREE=OFF" />
+  </cmake>
 
 </moduleset>
