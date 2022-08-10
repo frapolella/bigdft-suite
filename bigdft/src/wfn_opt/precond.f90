@@ -1,12 +1,12 @@
 !> @file
 !!   Routines to precondition wavefunctions
 !! @author
-!!    Copyright (C) 2005-2011 BigDFT group 
+!!    Copyright (C) 2005-2011 BigDFT group
 !!    This file is distributed under the terms of the
 !!    GNU General Public License, see ~/COPYING file
 !!    or http://www.gnu.org/copyleft/gpl.txt .
-!!    For the list of contributors, see ~/AUTHORS 
- 
+!!    For the list of contributors, see ~/AUTHORS
+
 
 !> Calls the preconditioner for each orbital treated by the processor
 subroutine preconditionall(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero)
@@ -83,7 +83,7 @@ subroutine preconditionall(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero)
 
      do inds=1,orbs%nspinor,ncplx
 
-        call precondition_ket(bigdft_mpi%iproc, bigdft_mpi%nproc, ncong, &
+        call precondition_ket(ncong, &
              confdata, ncplx, (/ hx, hy, hz /), (/ kx,ky,kz /), lr, &
              orbs%eval(orbs%isorb+iorb), eval_zero, hpsi(1,inds,iorb), scpr, &
              lin_prec_conv_work, lin_prec_work)
@@ -113,7 +113,7 @@ END SUBROUTINE preconditionall
 !!$  !norm of gradient of unoccupied orbitals
 !!$  gnrm_zero=0.0_dp
 !!$
-!!$  !prepare the arrays for the 
+!!$  !prepare the arrays for the
 !!$  if (verbose >= 3) then
 !!$     gnrmp = f_malloc(max(ob%orbs%norbp, 1),id='gnrmp')
 !!$  end if
@@ -173,7 +173,7 @@ END SUBROUTINE preconditionall
 !!$     call f_free(gnrms)
 !!$     call f_free(gnrmp)
 !!$  end if
-!!$  
+!!$
 !!$
 !!$  call f_release_routine()
 !!$
@@ -234,7 +234,7 @@ subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,con
   !norm of gradient of unoccupied orbitals
   gnrm_zero=0.0_dp
 
-  !prepare the arrays for the 
+  !prepare the arrays for the
   if (get_verbose_level() >= 3) then
      gnrmp = f_malloc(max(orbs%norbp, 1),id='gnrmp')
   end if
@@ -301,15 +301,15 @@ subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,con
 !!$           G_Helmholtz=pkernel_init(.false.,0,1,0,Lzd%Llr(ilr)%geocode,&
 !!$                (/Lzd%Llr(ilr)%d%n1i,Lzd%Llr(ilr)%d%n2i,Lzd%Llr(ilr)%d%n3i/),&
 !!$                0.5_gp*Lzd%hgrids,16,mu0_screening=sqrt(2.0_gp*abs(cprecr)))
-!!$           
+!!$
 !!$           call pkernel_set(G_Helmholtz,.true.)
-!!$           
+!!$
 !!$           !apply it to the gradient to smooth it
 !!$           call H_potential('D',G_Helmholtz,hpsir(1),hpsir(1),eh_fake,0.d0,.false.)
 !!$           call pkernel_free(G_Helmholtz,subname)
 !!$           !convert the gradient back to the locreg
 !!$           call isf_to_daub(Lzd%Llr(ilr),w,hpsir(1),hpsi(1+ist))
-!!$           
+!!$
 !!$        end if
 
         if(confdatarr(iorb)%prefac > 0.0_gp .or. confdatarr(iorb)%potorder > 0)then
@@ -328,7 +328,7 @@ subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,con
              (/ hx, hy, hz /), (/ kx,ky,kz /), Lzd%Llr(ilr), &
              orbs%eval(orbs%isorb+iorb), eval_zero, hpsi(1+ist), scpr, &
              w_convol, w_precond)
-        
+
         if (orbs%occup(orbs%isorb+iorb) == 0.0_gp) then
            gnrm_zero=gnrm_zero+orbs%kwgts(orbs%iokpt(iorb))*scpr**2
         else
