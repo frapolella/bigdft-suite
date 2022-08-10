@@ -83,7 +83,8 @@ OpenCL:
     - apt-get update -y && apt-get install -yqqf openssh-client git unzip sshpass rsync --fix-missing
     - 'which ssh-agent || ( apt-get update -y && apt-get install openssh-client git -y )'
     - eval $(ssh-agent -s)
-    - echo "$SSH_PRIVATE_KEY" | ssh-add - > /dev/null
+    - echo "$SSH_PRIVATE_KEY" | ssh-add - > /dev/null || private_key_available=$?
+    - if [ $private_key_available -ne 0 ]; then echo "Private key not available to push on remote repo. Generate a public-private key pair and add the private in the CI Variables section. Remember to unprotect it."; fi
     - mkdir -p ~/.ssh
     - chmod 700 ~/.ssh
     - ssh-keyscan gitlab.com >> ~/.ssh/known_hosts
@@ -96,14 +97,14 @@ OpenCL:
 .push_into_gitlab: &push_into_gitlab
     # Pull repo
     - echo "Pulling external repo into build"
-    - if git remote -v | grep -Fq ${LIB_DIRECTORY}; then git remote set-url ${LIB_DIRECTORY} "git@gitlab.com:l_sim/${LIB_DIRECTORY}.git"; else git remote add ${LIB_DIRECTORY} "git@gitlab.com:l_sim/${LIB_DIRECTORY}.git"; fi
     - if git branch -v | grep -Fq ${LIB_DIRECTORY}/tmp_prepush; then git branch -D ${LIB_DIRECTORY}/tmp_prepush; fi
-    - git checkout -b ${LIB_DIRECTORY}/tmp_prepush  
+    - git checkout -b ${LIB_DIRECTORY}/tmp_prepush
     - git status
     - git commit --allow-empty -am "Commit in upstream from bigdft-suite"
+    - if git remote -v | grep -Fq ${LIB_DIRECTORY}; then git remote set-url ${LIB_DIRECTORY} "git@gitlab.com:l_sim/${LIB_DIRECTORY}.git"; else git remote add ${LIB_DIRECTORY} "git@gitlab.com:l_sim/${LIB_DIRECTORY}.git"; fi
     - git remote -v
-    - if git ls-remote --heads ${LIB_DIRECTORY} | grep -Fq ${CI_PROJECT_NAMESPACE}/upstream; then git push ${LIB_DIRECTORY} --delete ${CI_PROJECT_NAMESPACE}/upstream; else echo "Branch upstream doesn't exist"; fi 
-    - git subrepo push ${LIB_DIRECTORY} -b ${CI_PROJECT_NAMESPACE}/upstream -r ${LIB_DIRECTORY}
+    - if git ls-remote ${LIB_DIRECTORY} | grep -Fq HEAD; then if git ls-remote --heads ${LIB_DIRECTORY} | grep -Fq ${CI_PROJECT_NAMESPACE}/upstream; then git push ${LIB_DIRECTORY} --delete ${CI_PROJECT_NAMESPACE}/upstream; else echo "Branch upstream doesn't exist"; fi; fi
+    - if git ls-remote ${LIB_DIRECTORY} | grep -Fq HEAD; then git subrepo push ${LIB_DIRECTORY} -b ${CI_PROJECT_NAMESPACE}/upstream -r ${LIB_DIRECTORY}; fi
 
 .check_library:
   stage: check
@@ -234,7 +235,7 @@ pybigdft-examples:
     - micromamba install -c conda-forge dftd4
     - micromamba install -c conda-forge dftd4-python
     - micromamba install -c conda-forge simple-dftd3
-    - micromamba install -c conda-forge dftd3-python    
+    - micromamba install -c conda-forge dftd3-python
     - micromamba install -c conda-forge matplotlib
     - mkdir pybigdft-examples
     - cd pybigdft-examples
@@ -318,7 +319,7 @@ dist-install:
     - mkdir compile && cd compile
     - export PYTHON=python3
     - python3 ../bigdft-suite/bundler/jhbuild.py -f ../bigdft-suite/rcfiles/ubuntu_OCL.rc build
-    
+
 
 client-build:
   image: ubuntu:latest
