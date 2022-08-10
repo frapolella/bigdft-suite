@@ -1,0 +1,55 @@
+<?xml version="1.0"?><!--*- mode: nxml; indent-tabs-mode: nil -*-->
+<!DOCTYPE moduleset SYSTEM "moduleset.dtd">
+<?xml-stylesheet type="text/xsl" href="moduleset.xsl"?>
+<!-- vim:set ts=2 expandtab: -->
+<moduleset>
+
+  <repository type="git" name="sirius" href="https://github.com/electronic-structure/"/>
+  <repository type="git" name="cscs" href="https://github.com/eth-cscs/"/>
+
+  <include href="hpc-upstream.modules"/>
+
+  <cmake id="spfft" use-ninja="no">
+    <branch repo="cscs"  module="SpFFT"
+            checkoutdir="spfft"/>
+    <dependencies>
+      <dep package="fftw"/>
+    </dependencies>
+  </cmake>
+
+  <cmake id="spla" use-ninja="no">
+    <branch repo="cscs"  module="spla"
+            checkoutdir="SPLA"/>
+  </cmake>
+
+  <cmake id="costa" use-ninja="no">
+    <branch repo="cscs"  module="COSTA"
+            checkoutdir="COSTA"/>
+  </cmake>
+
+  <cmake id="sirius" use-ninja="no">
+    <branch repo="sirius"  module="SIRIUS"
+            checkoutdir="sirius">
+      <patch file="sirius-pkgconfig.patch" strip="1" />
+    </branch>
+    <dependencies>
+      <if condition-set="oldmachine">
+         <dep package="cmake-latest"/>
+      </if>
+      <dep package="gsl"/>
+      <dep package="libxc"/>
+      <dep package="spglib-dev"/>
+      <dep package="hdf5"/>
+      <dep package="spfft"/>
+      <dep package="spla"/>
+      <dep package="costa"/>
+    </dependencies>
+  </cmake>
+
+  <metamodule id="sirius-suite">
+    <dependencies>
+      <dep package="sirius"/>
+    </dependencies>
+  </metamodule>
+
+</moduleset>

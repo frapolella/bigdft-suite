@@ -10,6 +10,8 @@ conditions.add("devdoc")
 conditions.add("simulation")
 conditions.add("dill")
 conditions.add("boost")
+conditions.add("amber")
+conditions.add("vsim")
 #List the module the this rcfile will build
 modules = ['spred',]
 #example of the potentialities of the python syntax in this file
@@ -25,17 +27,18 @@ autogenargs = env_configuration()
 os.environ['PYGOBJECT_WITHOUT_PYCAIRO']='1'
 module_autogenargs.update({
 'biopython': "", 'simtk': "", 'pdbfixer': "", 'ase': "", 'dill': "", 'libffi': "CC=gcc",
-'gobject-introspection': "PYTHON=python3", 'dnaviewer': "", 'lsim-f2py': "", 'pygobject': ""
+'gobject-introspection': "PYTHON=python3", 'dnaviewer': "", 'lsim-f2py': "", 'pygobject': "", 'v_sim-dev': "PYTHON=python3 CC=icc"
 })
 
 module_cmakeargs.update({
     'ntpoly': "-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER='mpiifort' -DCMAKE_Fortran_FLAGS_RELEASE='-O2 -g -qopenmp -fPIC' -DBUILD_SHARED_LIBS=Yes",
-    'rdkit': "-DPYTHON_EXECUTABLE=/opt/intel/oneapi/intelpython/latest/bin/python -DPYTHON_LIBRARY=/opt/intel/oneapi/intelpython/latest/lib -DPYTHON_INCLUDE_DIR=/opt/intel/oneapi/intelpython/latest/include/python3.7m"
+    'rdkit': "-DPYTHON_EXECUTABLE=/opt/intel/oneapi/intelpython/latest/bin/python -DPYTHON_LIBRARY=/opt/intel/oneapi/intelpython/latest/lib -DPYTHON_INCLUDE_DIR=${PYTHON_INCLUDE}"
 })
 
 module_cmakeargs['spfft'] = "-DCMAKE_CXX_COMPILER=mpiicpc -DCMAKE_BUILD_TYPE=RELEASE -DSPFFT_SINGLE_PRECISION=OFF -DSPFFT_MPI=ON -DSPFFT_OMP=ON " # -DSPFFT_STATIC=ON " # -DSPFFT_GPU_BACKEND=CUDA  -DCMAKE_CUDA_COMPILER=/usr/local/cuda-10.1/bin/nvcc -DCMAKE_CUDA_FLAGS=-ccbin=gcc-8
 module_autogenargs['gsl'] = env_configuration()
 module_autogenargs['hdf5'] = env_configuration() + " --enable-fortran --disable-deprecated-symbols --disable-filters --disable-parallel --with-zlib=no --with-szlib=no" #--disable-shared --enable-static=yes
 module_cmakeargs['sirius'] = "-DUSE_MKL=ON -DMKL_DEF_LIBRARY=${MKLROOT}/lib/intel64"
+module_cmakeargs['costa']= "-DCMAKE_CXX_FLAGS=-fPIC"
 
-prefix='/opt/client-upstream'
+prefix='/opt/upstream'

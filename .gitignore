@@ -158,7 +158,7 @@ SPLA*
 fftw*
 gsl-2.6*
 hdf5-1.10.5*
-sirius*
+sirius/*
 spfft*
 spglib-dev*
 boost*
