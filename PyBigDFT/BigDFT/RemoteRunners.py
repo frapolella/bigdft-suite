@@ -3,6 +3,7 @@ This module wraps the classes and functions you will need if you want to run
 PyBigDFT operations on a remote machine.
 """
 import datetime
+import inspect
 import pprint
 
 try:
@@ -64,9 +65,11 @@ class RemoteRunner(Runner, RemoteScript):
 
     Args:
 
-        function (func): the python function to be serialized.
+        function (callable): the python function to be serialized.
             The return value of the function should be an object for which
             a relatively light-weight serialization is possible.
+        func (callable):
+            alias for function
         name (str): the name of the remote function. Function name is employed
             if not provided.
         script (str): The script to be executed provided in string form.
@@ -151,12 +154,25 @@ class RemoteRunner(Runner, RemoteScript):
     documentation for further details.
     """
 
-    def __init__(self, function=None, submitter='bash', name=None,
-                 url=None, skip=False, asynchronous=True, remote_dir='.',
-                 rsync='', local_dir='.',
-                 script="#!/bin/bash\n", python='python', arguments=None,
-                 protocol='JSON', extra_encoder_functions=None,
-                 required_files=None, output_files=None, **kwargs):
+    def __init__(self,
+                 function=None,
+                 func = None,
+                 submitter='bash',
+                 name=None,
+                 url=None,
+                 skip=False,
+                 asynchronous=True,
+                 remote_dir='.',
+                 rsync='',
+                 local_dir='.',
+                 script="#!/bin/bash\n",
+                 python='python',
+                 arguments=None,
+                 protocol='JSON',
+                 extra_encoder_functions=None,
+                 required_files=None,
+                 output_files=None,
+                 **kwargs):
 
         if arguments is None:
             arguments = {}
@@ -166,6 +182,8 @@ class RemoteRunner(Runner, RemoteScript):
             required_files = []
         if extra_encoder_functions is None:
             extra_encoder_functions = []
+        if function is None and func is not None:
+            function = func
 
         # create logger and log message including init arguments
         self._logger = logging.getLogger(__name__ + '.RemoteRunner')
@@ -186,9 +204,32 @@ class RemoteRunner(Runner, RemoteScript):
             pass
 
         if isinstance(script, CallableAttrDict):
-            self._logger.info('callable script passed, ignoring attributes')
-            print('WARNING: Callable script passed, internal attributes will '
-                  'be discarded, use computer_runner for full functionality')
+            # this block should pull anything set within a callable script and
+            # override any base arguments
+            print('extracting attributes from callable script')
+
+            script_kwargs = script.__dict__
+
+            function = script_kwargs.pop('function', function)
+            func = script_kwargs.pop('func', func)
+            submitter = script_kwargs.pop('submitter', submitter)
+            name = script_kwargs.pop('name', name)
+            url = script_kwargs.pop('url', url)
+            skip = script_kwargs.pop('skip', skip)
+            asynchronous = script_kwargs.pop('asynchronous', asynchronous)
+            rsync = script_kwargs.pop('rsync', rsync)
+            remote_dir = script_kwargs.pop('remote_dir', remote_dir)
+            local_dir = script_kwargs.pop('local_dir', local_dir)
+            python = script_kwargs.pop('python', python)
+            arguments = script_kwargs.pop('arguments', arguments)
+            protocol = script_kwargs.pop('protocol', protocol)
+            extra_encoder_functions = \
+                script_kwargs.pop('extra_encoder_functions',
+                                  extra_encoder_functions)
+            required_files = script_kwargs.pop('required_files', required_files)
+            output_files = script_kwargs.pop('output_files', output_files)
+
+            kwargs.update(script_kwargs)
 
         self.protocol = protocol.lower()  # remove case sensitivity
         # get verbose from kwargs, default True
