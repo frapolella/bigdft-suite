@@ -3,7 +3,6 @@ This module wraps the classes and functions you will need if you want to run
 PyBigDFT operations on a remote machine.
 """
 import datetime
-import inspect
 import pprint
 
 try:
@@ -156,7 +155,7 @@ class RemoteRunner(Runner, RemoteScript):
 
     def __init__(self,
                  function=None,
-                 func = None,
+                 func=None,
                  submitter='bash',
                  name=None,
                  url=None,
@@ -226,7 +225,8 @@ class RemoteRunner(Runner, RemoteScript):
             extra_encoder_functions = \
                 script_kwargs.pop('extra_encoder_functions',
                                   extra_encoder_functions)
-            required_files = script_kwargs.pop('required_files', required_files)
+            required_files = script_kwargs.pop('required_files',
+                                               required_files)
             output_files = script_kwargs.pop('output_files', output_files)
 
             kwargs.update(script_kwargs)
