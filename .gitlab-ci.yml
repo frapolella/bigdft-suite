@@ -84,7 +84,7 @@ OpenCL:
     - 'which ssh-agent || ( apt-get update -y && apt-get install openssh-client git -y )'
     - eval $(ssh-agent -s)
     - echo "$SSH_PRIVATE_KEY" | ssh-add - > /dev/null || private_key_available=$?
-    - if [ $private_key_available -ne 0 ]; then echo "Private key not available to push on remote repo. Generate a public-private key pair and add the private in the CI Variables section. Remember to unprotect it."; fi
+    - if test $private_key_available==0; then echo "Private key not available to push on remote repo. Generate a public-private key pair and add the private in the CI Variables section. Remember to unprotect it."; fi
     - mkdir -p ~/.ssh
     - chmod 700 ~/.ssh
     - ssh-keyscan gitlab.com >> ~/.ssh/known_hosts
@@ -101,10 +101,10 @@ OpenCL:
     - git checkout -b ${LIB_DIRECTORY}/tmp_prepush
     - git status
     - git commit --allow-empty -am "Commit in upstream from bigdft-suite"
-    - if git remote -v | grep -Fq ${LIB_DIRECTORY}; then git remote set-url ${LIB_DIRECTORY} "git@gitlab.com:l_sim/${LIB_DIRECTORY}.git"; else git remote add ${LIB_DIRECTORY} "git@gitlab.com:l_sim/${LIB_DIRECTORY}.git"; fi
+    - if git remote -v | grep -Fq ${LIB_DIRECTORY}; then git remote set-url ${LIB_DIRECTORY} "git@gitlab.com:${CI_PROJECT_NAMESPACE}/${LIB_DIRECTORY}.git"; else git remote add ${LIB_DIRECTORY} "git@gitlab.com:${CI_PROJECT_NAMESPACE}/${LIB_DIRECTORY}.git"; fi
     - git remote -v
-    - if git ls-remote ${LIB_DIRECTORY} | grep -Fq HEAD; then if git ls-remote --heads ${LIB_DIRECTORY} | grep -Fq ${CI_PROJECT_NAMESPACE}/upstream; then git push ${LIB_DIRECTORY} --delete ${CI_PROJECT_NAMESPACE}/upstream; else echo "Branch upstream doesn't exist"; fi; fi
-    - if git ls-remote ${LIB_DIRECTORY} | grep -Fq HEAD; then git subrepo push ${LIB_DIRECTORY} -b ${CI_PROJECT_NAMESPACE}/upstream -r ${LIB_DIRECTORY}; fi
+    - if git ls-remote ${LIB_DIRECTORY} | grep -Fq HEAD; then if git ls-remote --heads ${LIB_DIRECTORY} | grep -Fq upstream; then git push ${LIB_DIRECTORY} --delete upstream; else echo "Branch upstream doesn't exist"; fi; fi
+    - if git ls-remote ${LIB_DIRECTORY} | grep -Fq HEAD; then git subrepo push ${LIB_DIRECTORY} -b upstream -r ${LIB_DIRECTORY}; fi
 
 .check_library:
   stage: check
