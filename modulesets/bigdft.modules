@@ -409,8 +409,8 @@
   </cmake>
 
   <autotools id="boost" autogen-sh="bootstrap.sh"
-          autogen-template="%(srcdir)s/%(autogen-sh)s --prefix=%(prefix)s --with-libraries=python,serialization,timer,chrono,filesystem,graph,program_options --with-python=$PYTHON --without-icu"
-          makeargs='|| ./b2 --user-config=../boost-user-config.jam install threading=multi variant=release link=shared stage --with-regex --disable-icu --with-thread --with-serialization --with-iostreams --with-python --with-system --with-test -q'
+          autogen-template="%(srcdir)s/%(autogen-sh)s --prefix=%(prefix)s --with-libraries=python,serialization,timer,chrono,filesystem,graph,program_options,zlib,bzip2 --with-python=$PYTHON --without-icu"
+          makeargs='|| ./b2 --user-config=../boost-user-config.jam install threading=multi variant=release link=shared stage --with-regex --disable-icu --with-thread --with-serialization --with-iostreams --with-python --with-system --with-test --with-timer --with-program_options --with-graph --with-filesystem --with-chrono -q'
           supports-non-srcdir-builds='no'
           force-non-srcdir-builds='no' skip-install='yes'>
     <branch repo="boost" module="boost_1_72_0.tar.bz2" version="1.72.0"
@@ -631,5 +631,11 @@
     </systemdependencies>
   </systemmodule>
 
+  <cmake id="ambertools" use-ninja="no">
+    <branch repo="local" module="AmberTools22.tar.bz2" version="22"
+      checkoutdir="ambertools">
+    </branch>
+    <cmakeargs value="-DCOMPILER=INTEL -DMPI=TRUE -DCUDA=FALSE -DINSTALL_TESTS=TRUE -DDOWNLOAD_MINICONDA=FALSE" />
+  </cmake>
 
 </moduleset>
