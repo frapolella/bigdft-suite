@@ -441,7 +441,7 @@ contains
             & call f_err_throw("Missing global region for 1D seprable method.", &
             & err_name = 'BIGDFT_RUNTIME_ERROR')
        ! Workarrays for the projector creation
-       call allocate_workarrays_projectors(glr%d%n1, glr%d%n2, glr%d%n3, iter%wpr)
+       call allocate_workarrays_projectors(glr%mesh_coarse%ndims, iter%wpr)
     else if (iter%method == PROJECTION_RS_COLLOCATION .or. &
          & iter%method == PROJECTION_MP_COLLOCATION) then
        iter%proj_tmp = f_malloc_ptr(int(iter%lr%mesh%ndim, kind=f_long), &

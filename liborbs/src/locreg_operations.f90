@@ -130,16 +130,16 @@ module locreg_operations
       nullify(wp%work)
     end subroutine nullify_workarrays_projectors
 
-    subroutine allocate_workarrays_projectors(n1, n2, n3, wp)
+    subroutine allocate_workarrays_projectors(ndims, wp)
       implicit none
-      integer,intent(in) :: n1, n2, n3
+      integer, dimension(3), intent(in) :: ndims
       type(workarrays_projectors),intent(inout) :: wp
       integer,parameter :: nterm_max=20
       integer,parameter :: nw=65536
-      wp%wprojx = f_malloc_ptr((/ 1.to.NCPLX_MAX, 0.to.n1, 1.to.2, 1.to.nterm_max /),id='wprojx')
-      wp%wprojy = f_malloc_ptr((/ 1.to.NCPLX_MAX, 0.to.n2, 1.to.2, 1.to.nterm_max /),id='wprojy')
-      wp%wprojz = f_malloc_ptr((/ 1.to.NCPLX_MAX, 0.to.n3, 1.to.2, 1.to.nterm_max /),id='wprojz')
-      wp%wproj = f_malloc_ptr(NCPLX_MAX*(max(n1,n2,n3)+1)*2,id='wprojz')
+      wp%wprojx = f_malloc_ptr((/ 1.to.NCPLX_MAX, 0.to.ndims(1)-1, 1.to.2, 1.to.nterm_max /),id='wprojx')
+      wp%wprojy = f_malloc_ptr((/ 1.to.NCPLX_MAX, 0.to.ndims(2)-1, 1.to.2, 1.to.nterm_max /),id='wprojy')
+      wp%wprojz = f_malloc_ptr((/ 1.to.NCPLX_MAX, 0.to.ndims(3)-1, 1.to.2, 1.to.nterm_max /),id='wprojz')
+      wp%wproj = f_malloc_ptr(NCPLX_MAX*maxval(ndims)*2,id='wprojz')
       wp%work = f_malloc_ptr((/ 0.to.nw, 1.to.2, 1.to.2 /),id='work')
     end subroutine allocate_workarrays_projectors
 

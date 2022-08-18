@@ -170,7 +170,7 @@ program kinetic_operator
       !call define_lr(lr,dict_posinp,crmult,frmult,hgrids)
     
       call f_tree_free(dict_posinp)
-      call allocate_workarrays_projectors(lr%d%n1, lr%d%n2, lr%d%n3, wp)
+      call allocate_workarrays_projectors(lr%mesh_coarse%ndims, wp)
       psi=f_malloc0(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,id='psi')
       tpsi=f_malloc0(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,id='tpsi')
     
