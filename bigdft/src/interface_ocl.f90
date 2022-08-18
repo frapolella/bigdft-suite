@@ -282,7 +282,7 @@ subroutine daub_to_isf_OCL(lr,psi,psi_r,GPU)
   call ocl_enqueue_write_buffer(GPU%queue,GPU%psi_f,7*lr%wfd%nvctr_f*8,&
           psi(isf))
 
-  call ocl_daub_to_isf(GPU%queue,(/lr%d%n1+1,lr%d%n2+1,lr%d%n3+1/),&
+  call ocl_daub_to_isf(GPU%queue,lr%mesh_coarse%ndims,&
           periodic,&
           lr%wfd%nseg_c,lr%wfd%nvctr_c,GPU%keyg_c,GPU%keyv_c,&
           lr%wfd%nseg_f,lr%wfd%nvctr_f,GPU%keyg_f,GPU%keyv_f,&
@@ -340,7 +340,7 @@ subroutine isf_to_daub_OCL(lr,psi_r,psi,GPU)
   call ocl_enqueue_write_buffer(GPU%queue,GPU%work1,lr%mesh%ndim*8,&
           psi_r(1))
 
-  call ocl_isf_to_daub(GPU%queue,(/lr%d%n1+1,lr%d%n2+1,lr%d%n3+1/),&
+  call ocl_isf_to_daub(GPU%queue,lr%mesh_coarse%ndims,&
           periodic,&
           lr%wfd%nseg_c,lr%wfd%nvctr_c,GPU%keyg_c,GPU%keyv_c,&
           lr%wfd%nseg_f,lr%wfd%nvctr_f,GPU%keyg_f,GPU%keyv_f,&
@@ -469,7 +469,7 @@ subroutine local_hamiltonian_OCL(orbs,lr,hx,hy,hz,&
      end if
      !calculate the local hamiltonian
      !WARNING: the difference between full_locham and normal locham is inside
-     call ocl_fulllocham_generic_k(GPU%queue,(/lr%d%n1+1,lr%d%n2+1,lr%d%n3+1/),&
+     call ocl_fulllocham_generic_k(GPU%queue,lr%mesh_coarse%ndims,&
           periodic,&
           hgrids,&
           (/orbs%kpts(1,orbs%iokpt(iorb)),orbs%kpts(2,orbs%iokpt(iorb)),orbs%kpts(3,orbs%iokpt(iorb))/),&
@@ -766,7 +766,7 @@ subroutine preconditionall_OCL(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero,GPU)
                   b(isf+(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),1))!iorb))
            endif
            call ocl_preconditioner_generic_k(GPU%queue,&
-                (/lr%d%n1+1,lr%d%n2+1,lr%d%n3+1/),&
+                lr%mesh_coarse%ndims,&
                 periodic,&
                 (/0.5_gp*hx,0.5_gp*hy,0.5_gp*hz/),&
                 (/orbs%kpts(1,orbs%iokpt(iorb)),orbs%kpts(2,orbs%iokpt(iorb)),orbs%kpts(3,orbs%iokpt(iorb))/),&
@@ -922,7 +922,7 @@ subroutine local_partial_density_OCL(orbs,&
         rhopot = GPU%rhopot_down
      endif
      !calculate the density
-     call ocl_locden_generic(GPU%queue, (/lr%d%n1+1,lr%d%n2+1,lr%d%n3+1/),&
+     call ocl_locden_generic(GPU%queue, lr%mesh_coarse%ndims,&
           periodic,&
           hfac,&
           lr%wfd%nseg_c,lr%wfd%nvctr_c,GPU%keyg_c,GPU%keyv_c,&

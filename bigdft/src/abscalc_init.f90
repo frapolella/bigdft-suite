@@ -28,10 +28,6 @@ pure subroutine bounds_to_plr_limits(thatway,icoarse,plr,nl1,nl2,nl3,nu1,nu2,nu3
         plr%nboxc(2,1)=nu1
         plr%nboxc(2,2)=nu2
         plr%nboxc(2,3)=nu3
-
-        plr%d%n1=nu1-nl1
-        plr%d%n2=nu2-nl2
-        plr%d%n3=nu3-nl3
      else if (icoarse == 2) then
         plr%nboxf(1,1)=nl1-plr%nboxc(1,1)
         plr%nboxf(1,2)=nl2-plr%nboxc(1,2)
@@ -94,9 +90,6 @@ subroutine fillPcProjOnTheFly(PPD, Glr, iat, at, hx,hy,hz,startjorb,ecut_pc,   i
 
   istart_c=initial_istart_c
 
-  Plr%d%n1 = Glr%d%n1
-  Plr%d%n2 = Glr%d%n2
-  Plr%d%n3 = Glr%d%n3
 !!$  Plr%geocode = at%astruct%geocode
   call yaml_warning('Here Plr%mesh has to be implemented. Needed for gaussians_to_wavelets_orb.')
 
@@ -180,9 +173,6 @@ subroutine fillPawProjOnTheFly(PAWD, Glr, iat,  hx,hy,hz,kx,ky,kz,startjorb,   i
 
   istart_c=initial_istart_c
 
-  Plr%d%n1 = Glr%d%n1
-  Plr%d%n2 = Glr%d%n2
-  Plr%d%n3 = Glr%d%n3
 !!$  Plr%geocode = geocode
   call yaml_warning('Here Plr%mesh has to be implemented. Needed for gaussians_c_to_wavelets_orb.')
 
@@ -913,9 +903,6 @@ subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
       nl%projs(iat)%region%plr%nboxc(2,1)         = reducearr( 10,iat)
       nl%projs(iat)%region%plr%nboxc(2,2)         = reducearr( 11,iat)
       nl%projs(iat)%region%plr%nboxc(2,3)         = reducearr( 12,iat)
-      nl%projs(iat)%region%plr%d%n1        = reducearr(10,iat)-reducearr(7,iat)
-      nl%projs(iat)%region%plr%d%n2        = reducearr(11,iat)-reducearr(8,iat)
-      nl%projs(iat)%region%plr%d%n3        = reducearr(12,iat)-reducearr(9,iat)
       nl%projs(iat)%region%plr%nboxf(1,1)      = reducearr(13,iat)
       nl%projs(iat)%region%plr%nboxf(1,2)      = reducearr(14,iat)
       nl%projs(iat)%region%plr%nboxf(1,3)      = reducearr(15,iat)

@@ -588,12 +588,12 @@ subroutine gaussians_to_wavelets_orb(ncplx,lr,hx,hy,hz,kx,ky,kz,G,wfn_gau,psi)
   !allows only maxsizeKB per one-dimensional array
   !(for a grid of dimension 100 nterms_max=655)
   !but with at least ngx*nterm_max ~= 100 elements
-  nterms_max=max(maxsizeKB*1024/(2*ncplx*max(lr%d%n1,lr%d%n2,lr%d%n3)),100)
+  nterms_max=max(maxsizeKB*1024/(2*ncplx*(maxval(lr%mesh_coarse%ndims)-1)),100)
 
   work = f_malloc((/ 0.to.nw, 1.to.2, 1.to.2 /),id='work')
-  wx = f_malloc((/ 1.to.ncplx, 0.to.lr%d%n1, 1.to.2, 1.to.nterms_max /),id='wx')
-  wy = f_malloc((/ 1.to.ncplx, 0.to.lr%d%n2, 1.to.2, 1.to.nterms_max /),id='wy')
-  wz = f_malloc((/ 1.to.ncplx, 0.to.lr%d%n3, 1.to.2, 1.to.nterms_max /),id='wz')
+  wx = f_malloc((/ 1.to.ncplx, 0.to.lr%mesh_coarse%ndims(1)-1, 1.to.2, 1.to.nterms_max /),id='wx')
+  wy = f_malloc((/ 1.to.ncplx, 0.to.lr%mesh_coarse%ndims(2)-1, 1.to.2, 1.to.nterms_max /),id='wy')
+  wz = f_malloc((/ 1.to.ncplx, 0.to.lr%mesh_coarse%ndims(3)-1, 1.to.2, 1.to.nterms_max /),id='wz')
 
   !conditions for periodicity in the three directions
 !!$  perx=(lr%geocode /= 'F')
@@ -649,20 +649,20 @@ subroutine gaussians_to_wavelets_orb(ncplx,lr,hx,hy,hz,kx,ky,kz,G,wfn_gau,psi)
                     factor=fac_arr(i)
                     n_gau=lx(i)
                     call gauss_to_daub_k(hx,kx*hx,ncplx,ncplx,factor,rx,gau_a,n_gau,&
-                         lr%nboxc(1,1),lr%d%n1,ml1,mu1,&
+                         lr%nboxc(1,1),lr%mesh_coarse%ndims(1)-1,ml1,mu1,&
                          wx(1,0,1,iterm),work,nw,peri(1),gau_cut)
                     !write(*,'(a,2i7,f9.2,i7)') 'iat, m, rx, n1', iat, m, rx, lr%d%n1
                     !print *,'x',gau_a,nterm,ncplx,kx,ky,kz,ml1,mu1,lr%d%n1
                     factor=wfn_gau(icoeff)
                     n_gau=ly(i)
                     call gauss_to_daub_k(hy,ky*hy,ncplx,ncplx,factor,ry,gau_a,n_gau,&
-                         lr%nboxc(1,2),lr%d%n2,ml2,mu2,&
+                         lr%nboxc(1,2),lr%mesh_coarse%ndims(2)-1,ml2,mu2,&
                          wy(1,0,1,iterm),work,nw,peri(2),gau_cut)
                     !print *,'y',ml2,mu2,lr%d%n2
                     factor=G%psiat(:,iexpo+ig-1)
                     n_gau=lz(i)
                     call gauss_to_daub_k(hz,kz*hz,ncplx,ncplx,factor,rz,gau_a,n_gau,&
-                         lr%nboxc(1,3),lr%d%n3,ml3,mu3,&
+                         lr%nboxc(1,3),lr%mesh_coarse%ndims(3)-1,ml3,mu3,&
                          wz(1,0,1,iterm),work,nw,peri(3),gau_cut)
                     !print *,'z',ml3,mu3,lr%d%n3
                     iterm=iterm+1
@@ -733,12 +733,12 @@ subroutine gaussians_c_to_wavelets_orb(ncplx,lr,hx,hy,hz,kx,ky,kz,G,wfn_gau,psi,
   !allows only maxsizeKB per one-dimensional array
   !(for a grid of dimension 100 nterms_max=655)
   !but with at least ngx*nterm_max ~= 100 elements
-  nterms_max=max(maxsizeKB*1024/(2*ncplxC*max(lr%d%n1,lr%d%n2,lr%d%n3)),100)
+  nterms_max=max(maxsizeKB*1024/(2*ncplxC*(maxval(lr%mesh_coarse%ndims)-1)),100)
 
   work = f_malloc((/ 0.to.nw, 1.to.2, 1.to.2, 1.to.ncplx /),id='work')
-  wx = f_malloc((/ 1.to.ncplxC, 1.to.ncplx, 0.to.lr%d%n1, 1.to.2, 1.to.nterms_max /),id='wx')
-  wy = f_malloc((/ 1.to.ncplxC, 1.to.ncplx, 0.to.lr%d%n2, 1.to.2, 1.to.nterms_max /),id='wy')
-  wz = f_malloc((/ 1.to.ncplxC, 1.to.ncplx, 0.to.lr%d%n3, 1.to.2, 1.to.nterms_max /),id='wz')
+  wx = f_malloc((/ 1.to.ncplxC, 1.to.ncplx, 0.to.lr%mesh_coarse%ndims(1)-1, 1.to.2, 1.to.nterms_max /),id='wx')
+  wy = f_malloc((/ 1.to.ncplxC, 1.to.ncplx, 0.to.lr%mesh_coarse%ndims(2)-1, 1.to.2, 1.to.nterms_max /),id='wy')
+  wz = f_malloc((/ 1.to.ncplxC, 1.to.ncplx, 0.to.lr%mesh_coarse%ndims(3)-1, 1.to.2, 1.to.nterms_max /),id='wz')
   cossinfacts = f_malloc((/ 1.to.2, 1.to.nterms_max /),id='cossinfacts')
 
 
@@ -805,20 +805,20 @@ subroutine gaussians_c_to_wavelets_orb(ncplx,lr,hx,hy,hz,kx,ky,kz,G,wfn_gau,psi,
 
                     call gauss_c_to_daub_k(hx,kx,ncplx,gau_bf ,ncplxC,fac_arr(i), &
                          rx,gau_a,  n_gau,&
-                         lr%d%n1,ml1,mu1,&
+                         lr%mesh_coarse%ndims(1)-1,ml1,mu1,&
                          wx(1,1,0,1,iterm),work,nw,perx, cutoff)
 
                     n_gau=ly(i)
                     !print *,'y',ml2,mu2,lr%d%n2
                     call gauss_c_to_daub_k(hy,ky,ncplx,gau_bf,ncplxC,wfn_gau(icoeff), &
                          ry,gau_a,n_gau,&
-                         lr%d%n2,ml2,mu2,&
+                         lr%mesh_coarse%ndims(2)-1,ml2,mu2,&
                          wy(1,1,0,1,iterm),work,nw,pery, cutoff)
                     n_gau=lz(i)
                     !print *,'z',ml3,mu3,lr%d%n3
                     call gauss_c_to_daub_k(hz,kz,ncplx,gau_bf,ncplxC,  1.0_wp,  &
                          rz,gau_a,n_gau,&
-                         lr%d%n3,ml3,mu3,&
+                         lr%mesh_coarse%ndims(3)-1,ml3,mu3,&
                          wz(1,1,0,1,iterm),work,nw,perz, cutoff)
 
                     cossinfacts(1,iterm)= REAL( G%psiat(iexpo+ig-1))
@@ -864,9 +864,9 @@ subroutine wfn_from_tensprod(lr,ncplx,nterm,wx,wy,wz,psi)
   implicit none
   integer, intent(in) :: ncplx,nterm
   type(locreg_descriptors), intent(in) :: lr
-  real(wp), dimension(ncplx,0:lr%d%n1,2,nterm), intent(in) :: wx
-  real(wp), dimension(ncplx,0:lr%d%n2,2,nterm), intent(in) :: wy
-  real(wp), dimension(ncplx,0:lr%d%n3,2,nterm), intent(in) :: wz
+  real(wp), dimension(ncplx,0:lr%mesh_coarse%ndims(1)-1,2,nterm), intent(in) :: wx
+  real(wp), dimension(ncplx,0:lr%mesh_coarse%ndims(2)-1,2,nterm), intent(in) :: wy
+  real(wp), dimension(ncplx,0:lr%mesh_coarse%ndims(3)-1,2,nterm), intent(in) :: wz
   real(wp), dimension((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*ncplx), intent(inout) :: psi
   !local variables
   integer :: iseg,i,i0,i1,i2,i3,jj,ind_c,ind_f,iterm,nvctr
@@ -1097,9 +1097,9 @@ subroutine wfn_from_tensprod_cossin(lr,ncplx,  cossinfacts ,nterm,wx,wy,wz,psi)
   implicit none
   integer, intent(in) :: nterm, ncplx
   type(locreg_descriptors), intent(in) :: lr
-  real(wp), dimension(2,ncplx,0:lr%d%n1,2,nterm), intent(in) :: wx
-  real(wp), dimension(2,ncplx,0:lr%d%n2,2,nterm), intent(in) :: wy
-  real(wp), dimension(2,ncplx,0:lr%d%n3,2,nterm), intent(in) :: wz
+  real(wp), dimension(2,ncplx,0:lr%mesh_coarse%ndims(1)-1,2,nterm), intent(in) :: wx
+  real(wp), dimension(2,ncplx,0:lr%mesh_coarse%ndims(2)-1,2,nterm), intent(in) :: wy
+  real(wp), dimension(2,ncplx,0:lr%mesh_coarse%ndims(3)-1,2,nterm), intent(in) :: wz
   real(wp) :: cossinfacts(2,nterm)
   real(wp), dimension((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*ncplx), intent(inout) :: psi
   !local variables

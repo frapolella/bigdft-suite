@@ -61,7 +61,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
      if (usekpts) stop 'K points not allowed for Free BC locham'
 
      do idx=1,nspinor
-        call uncompress_forstandard(lr%d%n1,lr%d%n2,lr%d%n3,&
+        call uncompress_forstandard(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
              lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  & 
              lr%wfd%nseg_c,lr%wfd%nvctr_c,&
              lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),  & 
@@ -74,7 +74,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
         call f_zero(w%nyc,w%y_c(1,idx))
         call f_zero(w%nyf,w%y_f(1,idx))
 
-        call ConvolkineticT(lr%d%n1,lr%d%n2,lr%d%n3,&
+        call ConvolkineticT(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
              lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  &
              hgrids(1),hgrids(2),hgrids(3), &        !here the grid spacings are supposed to be equal. SM: not any more
              lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,&
@@ -99,7 +99,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
         !first calculate the proper arrays then transpose them before passing to the
         !proper routine
         do idx=1,nspinor
-           call uncompress_slab(lr%d%n1,lr%d%n2,lr%d%n3,&
+           call uncompress_slab(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                 lr%wfd%nseg_c,lr%wfd%nvctr_c,&
                 lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),   &
                 lr%wfd%nseg_f,lr%wfd%nvctr_f,&
@@ -108,7 +108,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
         end do
 
         !Transposition of the work arrays (use y_c as workspace)
-        call transpose_for_kpoints(nspinor,2*lr%d%n1+2,2*lr%d%n2+31,2*lr%d%n3+2,&
+        call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
              w%x_c,w%y_c,.true.)
         call f_zero(nspinor*w%nyc,w%y_c(1,1))
 
@@ -116,20 +116,20 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
         ! the kinetic energy is calculated at the same time
         ! do this thing for both components of the spinors
         do idx=1,nspinor,2
-           call convolut_kinetic_slab_T_k(2*lr%d%n1+1,2*lr%d%n2+15,2*lr%d%n3+1,&
+           call convolut_kinetic_slab_T_k(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                 hgridh,w%x_c(1,idx),w%y_c(1,idx),ekino,kptv(1),kptv(2),kptv(3))
            ekin=ekin+ekino        
         end do
 
         !re-Transposition of the work arrays (use x_c as workspace)
-        call transpose_for_kpoints(nspinor,2*lr%d%n1+2,2*lr%d%n2+31,2*lr%d%n3+2,&
+        call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
              w%y_c,w%x_c,.false.)
 
         do idx=1,nspinor
            !new compression routine in mixed form
-           call analyse_slab_self(lr%d%n1,lr%d%n2,lr%d%n3,&
+           call analyse_slab_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                 w%y_c(1,idx),w%x_c(1,idx))
-           call compress_and_accumulate_mixed(lr%d,lr%wfd,&
+           call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                 lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                 lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                 w%x_c(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
@@ -138,7 +138,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
 
      else
         do idx=1,nspinor
-           call uncompress_slab(lr%d%n1,lr%d%n2,lr%d%n3,&
+           call uncompress_slab(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                 lr%wfd%nseg_c,lr%wfd%nvctr_c,&
                 lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),   &
                 lr%wfd%nseg_f,lr%wfd%nvctr_f,&
@@ -148,12 +148,12 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
            call f_zero(w%nyc,w%y_c(1,idx))
            ! compute the kinetic part and add  it to psi_out
            ! the kinetic energy is calculated at the same time
-           call convolut_kinetic_slab_T(2*lr%d%n1+1,2*lr%d%n2+15,2*lr%d%n3+1,&
+           call convolut_kinetic_slab_T(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                 hgridh,w%x_c(1,idx),w%y_c(1,idx),ekino)
            ekin=ekin+ekino
 
            !new compression routine in mixed form
-           call analyse_slab_self(lr%d%n1,lr%d%n2,lr%d%n3,&
+           call analyse_slab_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                 w%y_c(1,idx),w%x_c(1,idx))
            call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                 lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
@@ -172,7 +172,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
         !here the grid spacing is not halved
         hgridh=hgrids
         do idx=1,nspinor
-           call uncompress_per_f(lr%d%n1,lr%d%n2,lr%d%n3,&
+           call uncompress_per_f(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                 lr%wfd%nseg_c,lr%wfd%nvctr_c,&
                 lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),   &
                 lr%wfd%nseg_f,lr%wfd%nvctr_f,&
@@ -184,7 +184,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
            call f_zero(w%nyc,w%y_c(1,idx))
            call f_zero(w%nyf,w%y_f(1,idx))
 
-           call convolut_kinetic_hyb_T(lr%d%n1,lr%d%n2,lr%d%n3, &
+           call convolut_kinetic_hyb_T(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
                 lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  &
                 hgridh,w%x_c(1,idx),w%x_f(1,idx),w%y_c(1,idx),w%y_f(1,idx),kstrteno,&
                 w%x_f1(1,idx),w%x_f2(1,idx),w%x_f3(1,idx),lr%bounds%kb%ibyz_f,&
@@ -203,7 +203,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
         if (usekpts) then
 
            do idx=1,nspinor
-              call uncompress_per(lr%d%n1,lr%d%n2,lr%d%n3,&
+              call uncompress_per(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                    lr%wfd%nseg_c,lr%wfd%nvctr_c,&
                    lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),   &
                    lr%wfd%nseg_f,lr%wfd%nvctr_f,&
@@ -213,7 +213,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
 
            if (transpose) then
               !Transposition of the work arrays (use psir as workspace)
-              call transpose_for_kpoints(nspinor,2*lr%d%n1+2,2*lr%d%n2+2,2*lr%d%n3+2,&
+              call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                    w%x_c,w%y_c,.true.)
 
               call f_zero(w%y_c)
@@ -222,20 +222,20 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
               do idx=1,nspinor,2
                  !print *,'AAA',2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,hgridh
 
-                 call convolut_kinetic_per_T_k(2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,&
+                 call convolut_kinetic_per_T_k(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                       hgridh,w%x_c(1,idx),w%y_c(1,idx),kstrteno,kptv(1),kptv(2),kptv(3))
                  kstrten=kstrten+kstrteno
                  !ekin=ekin+ekino
               end do
 
               !Transposition of the work arrays (use psir as workspace)
-              call transpose_for_kpoints(nspinor,2*lr%d%n1+2,2*lr%d%n2+2,2*lr%d%n3+2,&
+              call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                    w%y_c,w%x_c,.false.)
 
            else
               call f_zero(w%y_c)
               do idx=1,nspinor,2
-                 call convolut_kinetic_per_T_k_notranspose(2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,&
+                 call convolut_kinetic_per_T_k_notranspose(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                       hgridh,w%x_c(1,idx),w%y_c(1,idx),kstrteno,kptv(1),kptv(2),kptv(3))
                  kstrten=kstrten+kstrteno
               end do
@@ -243,7 +243,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
 
            do idx=1,nspinor
 
-              call analyse_per_self(lr%d%n1,lr%d%n2,lr%d%n3,&
+              call analyse_per_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                    w%y_c(1,idx),w%x_c(1,idx))
               call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                    lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
@@ -255,7 +255,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
            !first calculate the proper arrays then transpose them before passing to the
            !proper routine
            do idx=1,nspinor
-              call uncompress_per(lr%d%n1,lr%d%n2,lr%d%n3,&
+              call uncompress_per(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                    lr%wfd%nseg_c,lr%wfd%nvctr_c,&
                    lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),   &
                    lr%wfd%nseg_f,lr%wfd%nvctr_f,&
@@ -265,11 +265,11 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
               call f_zero(w%nyc,w%y_c(1,idx))
               ! compute the kinetic part and add  it to psi_out
               ! the kinetic energy is calculated at the same time
-              call convolut_kinetic_per_t(2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,&
+              call convolut_kinetic_per_t(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                    hgridh,w%x_c(1,idx),w%y_c(1,idx),kstrteno)
               kstrten=kstrten+kstrteno
 
-              call analyse_per_self(lr%d%n1,lr%d%n2,lr%d%n3,&
+              call analyse_per_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                    w%y_c(1,idx),w%x_c(1,idx))
               call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                    lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
@@ -290,7 +290,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
         !first calculate the proper arrays then transpose them before passing to the
         !proper routine
         do idx=1,nspinor
-           call uncompress_wire(lr%d%n1,lr%d%n2,lr%d%n3,&
+           call uncompress_wire(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                 lr%wfd%nseg_c,lr%wfd%nvctr_c,&
                 lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),   &
                 lr%wfd%nseg_f,lr%wfd%nvctr_f,&
@@ -299,7 +299,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
         end do
 
         !Transposition of the work arrays (use y_c as workspace)
-        call transpose_for_kpoints(nspinor,2*lr%d%n1+31,2*lr%d%n2+31,2*lr%d%n3+2,&
+        call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
              w%x_c,w%y_c,.true.)
         call f_zero(nspinor*w%nyc,w%y_c(1,1))
 
@@ -307,18 +307,18 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
         ! the kinetic energy is calculated at the same time
         ! do this thing for both components of the spinors
         do idx=1,nspinor,2
-           call convolut_kinetic_wire_T_k(2*lr%d%n1+15,2*lr%d%n2+15,2*lr%d%n3+1,&
+           call convolut_kinetic_wire_T_k(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                 hgridh,w%x_c(1,idx),w%y_c(1,idx),ekino,kptv(1),kptv(2),kptv(3))
            ekin=ekin+ekino        
         end do
 
         !re-Transposition of the work arrays (use x_c as workspace)
-        call transpose_for_kpoints(nspinor,2*lr%d%n1+31,2*lr%d%n2+31,2*lr%d%n3+2,&
+        call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
              w%y_c,w%x_c,.false.)
 
         do idx=1,nspinor
            !new compression routine in mixed form
-           call analyse_wire_self(lr%d%n1,lr%d%n2,lr%d%n3,&
+           call analyse_wire_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                 w%y_c(1,idx),w%x_c(1,idx))
            call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                 lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
@@ -329,7 +329,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
 
      else
         do idx=1,nspinor
-           call uncompress_wire(lr%d%n1,lr%d%n2,lr%d%n3,&
+           call uncompress_wire(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                 lr%wfd%nseg_c,lr%wfd%nvctr_c,&
                 lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),   &
                 lr%wfd%nseg_f,lr%wfd%nvctr_f,&
@@ -339,12 +339,12 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
            call f_zero(w%nyc,w%y_c(1,idx))
            ! compute the kinetic part and add  it to psi_out
            ! the kinetic energy is calculated at the same time
-           call convolut_kinetic_wire_T(2*lr%d%n1+15,2*lr%d%n2+15,2*lr%d%n3+1,&
+           call convolut_kinetic_wire_T(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                 hgridh,w%x_c(1,idx),w%y_c(1,idx),ekino)
            ekin=ekin+ekino
 
            !new compression routine in mixed form
-           call analyse_wire_self(lr%d%n1,lr%d%n2,lr%d%n3,&
+           call analyse_wire_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                 w%y_c(1,idx),w%x_c(1,idx))
            call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                 lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
@@ -375,7 +375,7 @@ subroutine psi_to_tpsi_dir(hgrids,lr,psi,w,hpsi_x, hpsi_y, hpsi_z)
 
   !!call daub_to_isf_locham(orbs%nspinor, lzd%llr(ilr), wrk_lh, psi(ist), psir)
   scal = 1._wp
-  call uncompress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+  call uncompress_forstandard(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
        lr%nboxf(1,1), lr%nboxf(2,1), &
        lr%nboxf(1,2), lr%nboxf(2,2), &
        lr%nboxf(1,3), lr%nboxf(2,3), &
@@ -393,7 +393,7 @@ subroutine psi_to_tpsi_dir(hgrids,lr,psi,w,hpsi_x, hpsi_y, hpsi_z)
      call f_zero(w%y_f)
      !!call convolut_kinetic_per_T_1D(2*lr%d%n1+1, 2*lr%d%n2+1, 2*lr%d%n3+1, &
      !!     hgridh(idir), idir, w%x_c(1,1), w%y_c(1,1))
-     call ConvolkineticT(lr%d%n1, lr%d%n2, lr%d%n3, &
+     call ConvolkineticT(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
           lr%nboxf(1,1), lr%nboxf(2,1), &
           lr%nboxf(1,2), lr%nboxf(2,2), &
           lr%nboxf(1,3), lr%nboxf(2,3), &
@@ -406,7 +406,7 @@ subroutine psi_to_tpsi_dir(hgrids,lr,psi,w,hpsi_x, hpsi_y, hpsi_z)
      ! This is ugly at the moment, but data are not packed properly in force_linear where it's used.
      select case (idir)
         case (1)
-           call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+           call compress_forstandard(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
                 lr%nboxf(1,1), lr%nboxf(2,1), &
                 lr%nboxf(1,2), lr%nboxf(2,2), &
                 lr%nboxf(1,3), lr%nboxf(2,3), &
@@ -417,7 +417,7 @@ subroutine psi_to_tpsi_dir(hgrids,lr,psi,w,hpsi_x, hpsi_y, hpsi_z)
                 lr%wfd%keyvloc(lr%wfd%nseg_c+min(1, lr%wfd%nseg_f)), &
                 scal, w%y_c(1,1), w%y_f(1,1), hpsi_x(1), hpsi_x(lr%wfd%nvctr_c+min(1, lr%wfd%nvctr_f)))
         case (2)
-           call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+           call compress_forstandard(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
                 lr%nboxf(1,1), lr%nboxf(2,1), &
                 lr%nboxf(1,2), lr%nboxf(2,2), &
                 lr%nboxf(1,3), lr%nboxf(2,3), &
@@ -428,7 +428,7 @@ subroutine psi_to_tpsi_dir(hgrids,lr,psi,w,hpsi_x, hpsi_y, hpsi_z)
                 lr%wfd%keyvloc(lr%wfd%nseg_c+min(1, lr%wfd%nseg_f)), &
                 scal, w%y_c(1,1), w%y_f(1,1), hpsi_y(1), hpsi_y(lr%wfd%nvctr_c+min(1, lr%wfd%nvctr_f)))
         case (3)
-           call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+           call compress_forstandard(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
                 lr%nboxf(1,1), lr%nboxf(2,1), &
                 lr%nboxf(1,2), lr%nboxf(2,2), &
                 lr%nboxf(1,3), lr%nboxf(2,3), &
@@ -515,14 +515,14 @@ subroutine get_one_derivative_supportfunction(lr,phi,phid)
    integer :: isty_c, istz_c, isty_f, istz_f
    real(kind=8),dimension(0:3),parameter :: scal=1.d0
    real(kind=8),dimension(:),allocatable :: w_f1, w_f2, w_f3
-   real(kind=8),dimension(:,:,:),allocatable :: w_c, phix_c, phiy_c, phiz_c
+   real(kind=8),dimension(:),allocatable :: w_c, phix_c, phiy_c, phiz_c
    real(kind=8),dimension(:,:,:,:),allocatable :: w_f, phix_f, phiy_f, phiz_f
    character(len=*),parameter :: subname='get_one_derivative_supportfunction'
 
    call allocateWorkarrays()
 
    ! Uncompress the wavefunction.
-   call uncompress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+   call uncompress_forstandard(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
         lr%nboxf(1,1), lr%nboxf(2,1), & 
         lr%nboxf(1,2), lr%nboxf(2,2), lr%nboxf(1,3), lr%nboxf(2,3),  &
         lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc,  &
@@ -532,7 +532,7 @@ subroutine get_one_derivative_supportfunction(lr,phi,phid)
         scal, phi(1), phi(1+lr%wfd%nvctr_c), w_c, w_f, w_f1, w_f2, w_f3)
 
 
-   call createDerivativeBasis(lr%d%n1, lr%d%n2, lr%d%n3, &
+   call createDerivativeBasis(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
         lr%nboxf(1,1), lr%nboxf(2,1), lr%nboxf(1,2), lr%nboxf(2,2), &
         lr%nboxf(1,3), lr%nboxf(2,3),  &
         lr%bounds%kb%ibyz_c, lr%bounds%kb%ibxz_c, lr%bounds%kb%ibxy_c, &
@@ -540,7 +540,7 @@ subroutine get_one_derivative_supportfunction(lr,phi,phid)
         w_c, w_f, w_f1, w_f2, w_f3, phix_c, phix_f, phiy_c, phiy_f, phiz_c, phiz_f)
 
    ! Compress the x wavefunction.
-   call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+   call compress_forstandard(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
         lr%nboxf(1,1), lr%nboxf(2,1), &
         lr%nboxf(1,2), lr%nboxf(2,2), lr%nboxf(1,3), lr%nboxf(2,3), &
         lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc, &
@@ -552,7 +552,7 @@ subroutine get_one_derivative_supportfunction(lr,phi,phid)
    ! Compress the y wavefunction.
    isty_c = 1 + lr%wfd%nvctr_c + 7*lr%wfd%nvctr_f
    isty_f = 1 + 2*lr%wfd%nvctr_c + 7*lr%wfd%nvctr_f
-   call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+   call compress_forstandard(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
         lr%nboxf(1,1), lr%nboxf(2,1), &
         lr%nboxf(1,2), lr%nboxf(2,2), lr%nboxf(1,3), lr%nboxf(2,3), &
         lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc, &
@@ -564,7 +564,7 @@ subroutine get_one_derivative_supportfunction(lr,phi,phid)
    ! Compress the z wavefunction.
    istz_c = 1 + 2*(lr%wfd%nvctr_c + 7*lr%wfd%nvctr_f)
    istz_f = 1 + 3*lr%wfd%nvctr_c + 2*7*lr%wfd%nvctr_f
-   call compress_forstandard(lr%d%n1, lr%d%n2, lr%d%n3, &
+   call compress_forstandard(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
         lr%nboxf(1,1), lr%nboxf(2,1), &
         lr%nboxf(1,2), lr%nboxf(2,2), lr%nboxf(1,3), lr%nboxf(2,3), &
         lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc, &
@@ -584,7 +584,7 @@ contains
        (lr%nboxf(2,3)-lr%nboxf(1,3)+1)
 
     ! Allocate work arrays
-    w_c = f_malloc0((/ 0.to.lr%d%n1, 0.to.lr%d%n2, 0.to.lr%d%n3 /),id='w_c')
+    w_c = f_malloc0(lr%mesh_coarse%ndim,id='w_c')
 
     w_f = f_malloc0((/ 1.to.7 , lr%nboxf(1,1).to.lr%nboxf(2,1) , lr%nboxf(1,2).to.lr%nboxf(2,2) , &
                  lr%nboxf(1,3) .to. lr%nboxf(2,3)/),id='w_f')
@@ -600,18 +600,18 @@ contains
     phix_f = f_malloc0((/ 1.to.7, lr%nboxf(1,1).to.lr%nboxf(2,1), lr%nboxf(1,2).to.lr%nboxf(2,2), &
                               lr%nboxf(1,3).to.lr%nboxf(2,3) /),id='phix_f')
 
-    phix_c = f_malloc0((/ 0.to.lr%d%n1, 0.to.lr%d%n2, 0.to.lr%d%n3 /),id='phix_c')
+    phix_c = f_malloc0(lr%mesh_coarse%ndim,id='phix_c')
     !call to_zero((lr%d%n1+1)*(lr%d%n2+1)*(lr%d%n3+1), phix_c(0,0,0))
 
     phiy_f = f_malloc0((/ 1.to.7, lr%nboxf(1,1).to.lr%nboxf(2,1), lr%nboxf(1,2).to.lr%nboxf(2,2), &
                               lr%nboxf(1,3).to.lr%nboxf(2,3) /),id='phiy_f')
 
-    phiy_c = f_malloc0((/ 0.to.lr%d%n1, 0.to.lr%d%n2, 0.to.lr%d%n3 /),id='phiy_c')
+    phiy_c = f_malloc0(lr%mesh_coarse%ndim,id='phiy_c')
 
     phiz_f = f_malloc0((/ 1.to.7, lr%nboxf(1,1).to.lr%nboxf(2,1), lr%nboxf(1,2).to.lr%nboxf(2,2), &
                               lr%nboxf(1,3).to.lr%nboxf(2,3) /),id='phiz_f')
 
-    phiz_c = f_malloc0((/ 0.to.lr%d%n1, 0.to.lr%d%n2, 0.to.lr%d%n3 /),id='phiz_c')
+    phiz_c = f_malloc0(lr%mesh_coarse%ndim,id='phiz_c')
   
   end subroutine allocateWorkarrays
 

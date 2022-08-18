@@ -294,7 +294,7 @@ subroutine plot_wf(units_provided,orbname,nexpo,at,factor,lr,hgrids,rxyz,psi, &
   integer,intent(in),optional :: unit0_, unitx_, unity_, unitz_
   !Local variables
   character(len=*), parameter :: subname='plot_wf'
-  integer :: n1i,n2i,n3i,n1,n2,n3,n1s,n2s,n3s
+  integer :: n1i,n2i,n3i,n1s,n2s,n3s
   type(workarr_sumrho) :: w
   real(wp), dimension(:), allocatable :: psir
   integer, dimension(3) :: ndims
@@ -313,9 +313,6 @@ subroutine plot_wf(units_provided,orbname,nexpo,at,factor,lr,hgrids,rxyz,psi, &
       if (.not.present(unitz_)) call f_err_throw('unitz_ is not present',err_name='BIGDFT_RUNTIME_ERROR')
   end if
 
-  n1=lr%d%n1
-  n2=lr%d%n2
-  n3=lr%d%n3
   n1s=lr%nboxc(1,1)
   n2s=lr%nboxc(1,2)
   n3s=lr%nboxc(1,3)

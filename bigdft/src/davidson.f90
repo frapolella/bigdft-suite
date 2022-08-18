@@ -1544,7 +1544,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
          call open_filename_of_iorb(unitwf,binary,trim(filerad), &
               it%ob%orbs,it%iorbp,ispinor,iorb_out)
          call readonewave(unitwf,.not. binary,iorb_out,-1,&!bigdft_mpi%iproc,&
-              it%lr%d%n1,it%lr%d%n2,it%lr%d%n3, &
+              it%lr%mesh_coarse%ndims(1)-1,it%lr%mesh_coarse%ndims(2)-1,it%lr%mesh_coarse%ndims(3)-1, &
               Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
               at,it%lr%wfd,rxyz_old,rxyz,&
               psi_ptr,ob%orbs%eval(it%iorb),psifscf)

@@ -191,12 +191,14 @@ subroutine PZ_SIC_potential(nspin,nspinor,hfac,spinval,lr,xc,&
 
      !apply the potential to the psir wavefunction and calculate potential energy
      if (domain_geocode(lr%mesh%dom) == 'F') then
-        call apply_potential(lr%d%n1,lr%d%n2,lr%d%n3,1,1,1,0,nspinor,npsir,vpsir,&
+        call apply_potential(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,&
+             lr%mesh_coarse%ndims(3)-1,1,1,1,0,nspinor,npsir,vpsir,&
              rhopoti(1,ispin),eSICi,&
              lr%bounds%ibyyzz_r) !optional
      else
         !here the hybrid BC act the same way
-        call apply_potential(lr%d%n1,lr%d%n2,lr%d%n3,free(1),free(2),free(3),0,&
+        call apply_potential(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,&
+             lr%mesh_coarse%ndims(3)-1,free(1),free(2),free(3),0,&
              nspinor,npsir,vpsir,rhopoti(1,ispin),eSICi)
      end if
 

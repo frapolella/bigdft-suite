@@ -42,9 +42,9 @@ subroutine createWavefunctionsDescriptors(iproc,hx,hy,hz,atoms,rxyz,&
   call timing(iproc,'CrtDescriptors','ON')
 
   !assign the dimensions to improve (a little) readability
-  n1=Glr%d%n1
-  n2=Glr%d%n2
-  n3=Glr%d%n3
+  n1=Glr%mesh_coarse%ndims(1)-1
+  n2=Glr%mesh_coarse%ndims(2)-1
+  n3=Glr%mesh_coarse%ndims(3)-1
 
   !assign geocode and the starting points
 !!$  Glr%geocode=atoms%astruct%geocode
@@ -101,15 +101,16 @@ subroutine wfd_from_grids(logrid_c, logrid_f, calculate_bounds, Glr)
    !Arguments
    type(locreg_descriptors), intent(inout) :: Glr
    logical,intent(in) :: calculate_bounds
-   logical(f_byte), dimension(0:Glr%d%n1,0:Glr%d%n2,0:Glr%d%n3), intent(in) :: logrid_c,logrid_f
+   logical(f_byte), dimension(0:Glr%mesh_coarse%ndims(1)-1,&
+        0:Glr%mesh_coarse%ndims(2)-1,0:Glr%mesh_coarse%ndims(2)-1), intent(in) :: logrid_c,logrid_f
    !local variables
    character(len=*), parameter :: subname='wfd_from_grids'
    integer :: n1,n2,n3
 
    !assign the dimensions to improve (a little) readability
-   n1=Glr%d%n1
-   n2=Glr%d%n2
-   n3=Glr%d%n3
+   n1=Glr%mesh_coarse%ndims(1)-1
+   n2=Glr%mesh_coarse%ndims(2)-1
+   n3=Glr%mesh_coarse%ndims(3)-1
 
    call init_wfd_from_full_grids(Glr%wfd, n1, n2, n3, logrid_c, logrid_f)
    if (Glr%wfd%nseg_c == 0) then
@@ -634,10 +635,14 @@ use module_bigdft_profiling
   if(iproc.eq.0 .and. debug_flag)print *, "NNdbg, Reformatting the prev. SCF wfn(wfn_history+1)"
   call reformatmywaves(iproc,orbs,atoms,&
        oldpsis(istep)%Lzd%hgrids(1),oldpsis(istep)%Lzd%hgrids(2),oldpsis(istep)%Lzd%hgrids(3),&
-       oldpsis(istep)%Lzd%Glr%d%n1,oldpsis(istep)%Lzd%Glr%d%n2,oldpsis(istep)%Lzd%Glr%d%n3,&
+       oldpsis(istep)%Lzd%Glr%mesh_coarse%ndims(1)-1,&
+       oldpsis(istep)%Lzd%Glr%mesh_coarse%ndims(2)-1,&
+       oldpsis(istep)%Lzd%Glr%mesh_coarse%ndims(3)-1,&
        oldpsis(istep)%rxyz,oldpsis(istep)%Lzd%Glr%wfd,&
        oldpsis(istep)%psi,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
-       Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3,rxyz,Lzd%Glr%wfd,psi_nstep(1,1))
+       Lzd%Glr%mesh_coarse%ndims(1)-1,&
+       Lzd%Glr%mesh_coarse%ndims(2)-1,&
+       Lzd%Glr%mesh_coarse%ndims(3)-1,rxyz,Lzd%Glr%wfd,psi_nstep(1,1))
 
   !       if(iproc==0)print *, "NNdbg: ....checking"," reformatted prev. SCF wfn"
   !       call myoverlap(iproc,nproc,oldpsis(istep)%Lzd,orbs,comms,psi_nstep(1,1), &
@@ -695,10 +700,14 @@ use module_bigdft_profiling
   do jstep=0,wfn_history
      call reformatmywaves(iproc,orbs,atoms,&
           oldpsis(jstep)%Lzd%hgrids(1),oldpsis(jstep)%Lzd%hgrids(2),oldpsis(jstep)%Lzd%hgrids(3),&
-          oldpsis(jstep)%Lzd%Glr%d%n1,oldpsis(jstep)%Lzd%Glr%d%n2,oldpsis(jstep)%Lzd%Glr%d%n3,&
+          oldpsis(jstep)%Lzd%Glr%mesh_coarse%ndims(1)-1,&
+          oldpsis(jstep)%Lzd%Glr%mesh_coarse%ndims(2)-1,&
+          oldpsis(jstep)%Lzd%Glr%mesh_coarse%ndims(3)-1,&
           oldpsis(jstep)%rxyz,oldpsis(jstep)%Lzd%Glr%wfd,&
           oldpsis(jstep)%psi,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
-          Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3,rxyz,Lzd%Glr%wfd,psi_istep(1,1))
+          Lzd%Glr%mesh_coarse%ndims(1)-1,&
+          Lzd%Glr%mesh_coarse%ndims(2)-1,&
+          Lzd%Glr%mesh_coarse%ndims(3)-1,rxyz,Lzd%Glr%wfd,psi_istep(1,1))
      if(iproc.eq.0 .and. debug_flag)print *, "NNdbg reformat is done for oldpsis(",jstep,")"
      !dbg
      !     if(iproc.eq.0)print *, "NNdbg checking the reformatted oldpsis(",jstep,")"
@@ -2765,7 +2774,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
 
      !mesh=cell_new(atoms%astruct%geocode,[KSwfn%lzd%Glr%d%n1,KSwfn%lzd%Glr%d%n2,KSwfn%lzd%Glr%d%n3],&
      ! KSwfn%lzd%hgrids)
-     nxyz=[KSwfn%lzd%Glr%d%n1,KSwfn%lzd%Glr%d%n2,KSwfn%lzd%Glr%d%n3]
+     nxyz=KSwfn%lzd%Glr%mesh_coarse%ndims-1
      !dom=domain_new(units=ATOMIC_UNITS,bc=geocode_to_bc_enum(atoms%astruct%geocode),&
      !       alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,acell=nxyz*KSwfn%lzd%hgrids)
      !mesh=cell_new(dom,nxyz,KSwfn%lzd%hgrids)

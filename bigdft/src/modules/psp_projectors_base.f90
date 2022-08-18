@@ -658,10 +658,10 @@ contains
     integer :: ireg, iseg, j0, j1, ii, i0, i1, i2, i3, n1, n2, nb1, nb2, nbuf, nseg
     integer, dimension(:), allocatable :: nbsegs_cf,keyg_lin
 
-    nb1 = lr%d%n1
-    nb2 = lr%d%n2
-    n1 = lr0%d%n1
-    n2 = lr0%d%n2
+    nb1 = lr%mesh_coarse%ndims(1)
+    nb2 = lr%mesh_coarse%ndims(2)
+    n1 = lr0%mesh_coarse%ndims(1)
+    n2 = lr0%mesh_coarse%ndims(2)
     nbuf = (nb1 - n1) / 2
     nseg = 0
     do ireg = 1, nlpsp%nregions
@@ -676,17 +676,17 @@ contains
           j0=nlpsp%projs(ireg)%region%plr%wfd%keyglob(1,iseg)
           j1=nlpsp%projs(ireg)%region%plr%wfd%keyglob(2,iseg)
           ii=j0-1
-          i3=ii/((n1+1)*(n2+1))
-          ii=ii-i3*(n1+1)*(n2+1)
-          i2=ii/(n1+1)
-          i0=ii-i2*(n1+1)
+          i3=ii/(n1*n2)
+          ii=ii-i3*n1*n2
+          i2=ii/n1
+          i0=ii-i2*n1
           i1=i0+j1-j0
           i3=i3+nbuf
           i2=i2+nbuf
           i1=i1+nbuf
           i0=i0+nbuf
-          j0=i3*((nb1+1)*(nb2+1)) + i2*(nb1+1) + i0+1
-          j1=i3*((nb1+1)*(nb2+1)) + i2*(nb1+1) + i1+1
+          j0=i3*(nb1*nb2) + i2*nb1 + i0+1
+          j1=i3*(nb1*nb2) + i2*nb1 + i1+1
           nlpsp%projs(ireg)%region%plr%wfd%keyglob(1,iseg)=j0
           nlpsp%projs(ireg)%region%plr%wfd%keyglob(2,iseg)=j1
        end do

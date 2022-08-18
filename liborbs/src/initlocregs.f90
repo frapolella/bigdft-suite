@@ -837,9 +837,7 @@ subroutine determine_wfdSphere(Glr,hx,hy,hz,Llr)!,outofzone)
   Gife(2) = Glr%nboxf(2,2) + Glr%nboxc(1,2)
   Gife(3) = Glr%nboxf(2,3) + Glr%nboxc(1,3)
   ! periodicity
-  period(1) = Glr%d%n1+1
-  period(2) = Glr%d%n2+1
-  period(3) = Glr%d%n3+1
+  period = Glr%mesh_coarse%ndims
 
 !!! Determine starting point of the fine grid in locreg
   !!do ii=1,3
@@ -905,7 +903,7 @@ subroutine determine_wfdSphere(Glr,hx,hy,hz,Llr)!,outofzone)
   Llr%nboxf(2,3) = Life(3)
 
   ! define the wavefunction descriptors inside the localisation region
-  call extract_from_sphere(Llr%wfd, glr%d%n1, glr%d%n2, glr%d%n3, &
+  call extract_from_sphere(Llr%wfd, glr%mesh_coarse%ndims(1)-1, glr%mesh_coarse%ndims(2)-1, glr%mesh_coarse%ndims(3)-1, &
        glr%nboxc(1,1), glr%nboxc(1,2), glr%nboxc(1,3), perx, pery, perz, hx, hy, hz, Glr%wfd, Llr%locregCenter, Llr%locrad, nbox)
   
   call f_release_routine()
@@ -948,9 +946,9 @@ subroutine determine_wfd_periodicity(Glr,Llr)!,outofzone)
   Gife(2) = Glr%nboxf(2,2) + Glr%nboxc(1,2)
   Gife(3) = Glr%nboxf(2,3) + Glr%nboxc(1,3)
   ! periodicity
-  period(1) = Glr%d%n1
-  period(2) = Glr%d%n2
-  period(3) = Glr%d%n3
+  period(1) = Glr%mesh_coarse%ndims(1) - 1
+  period(2) = Glr%mesh_coarse%ndims(2) - 1
+  period(3) = Glr%mesh_coarse%ndims(3) - 1
 
   ! Determine starting point of the fine grid in locreg
   do ii=1,3
@@ -990,7 +988,7 @@ subroutine determine_wfd_periodicity(Glr,Llr)!,outofzone)
   Llr%nboxf(2,2) = Life(2)
   Llr%nboxf(2,3) = Life(3)
 
-  call extract_from_box(Llr%wfd, Glr%d%n1,Glr%d%n2,Glr%d%n3, Glr%wfd, nbox, Llr%outofzone)
+  call extract_from_box(Llr%wfd, period(1),period(2),period(3), Glr%wfd, nbox, Llr%outofzone)
 
   call f_release_routine()
 
@@ -1230,22 +1228,20 @@ subroutine fracture_periodic_zone(nzones,Glr,Llr,outofzone,astart,aend)
   Gstart(1) = Glr%nboxc(1,1)
   Gstart(2) = Glr%nboxc(1,2)
   Gstart(3) = Glr%nboxc(1,3)
-  Gend(1) = Glr%nboxc(1,1) + Glr%d%n1
-  Gend(2) = Glr%nboxc(1,2) + Glr%d%n2
-  Gend(3) = Glr%nboxc(1,3) + Glr%d%n3
+  Gend(1) = Glr%nboxc(2,1)
+  Gend(2) = Glr%nboxc(2,2)
+  Gend(3) = Glr%nboxc(2,3)
 
   ! Periodicity of the system
-  period(1) = Glr%d%n1 + 1
-  period(2) = Glr%d%n2 + 1
-  period(3) = Glr%d%n3 + 1
+  period = Glr%mesh_coarse%ndims
 
   ! Start and end of local region
   alrs(1) = Llr%nboxc(1,1)
   alrs(2) = Llr%nboxc(1,2)
   alrs(3) = Llr%nboxc(1,3)
-  alre(1) = Llr%nboxc(1,1) + Llr%d%n1
-  alre(2) = Llr%nboxc(1,2) + Llr%d%n2
-  alre(3) = Llr%nboxc(1,3) + Llr%d%n3
+  alre(1) = Llr%nboxc(2,1)
+  alre(2) = Llr%nboxc(2,2)
+  alre(3) = Llr%nboxc(2,3)
 
   !assign the first zone (necessarily without shift) and initialize the rest
   do ii=1,3

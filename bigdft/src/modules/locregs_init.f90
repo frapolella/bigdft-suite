@@ -574,13 +574,13 @@ module locregs_init
          ln3 = iez-isz
 
          ! First check if localization region fits inside box
-         if (iex - isx >= Glr%d%n1 - 14) then
+         if (iex - isx >= Glr%mesh_coarse%ndims(1) - 1 - 14) then
             warningx = .true.
          end if
-         if (iey - isy >= Glr%d%n2 - 14) then
+         if (iey - isy >= Glr%mesh_coarse%ndims(2) - 1 - 14) then
             warningy = .true.
          end if
-         if (iez - isz >= Glr%d%n3 - 14) then
+         if (iez - isz >= Glr%mesh_coarse%ndims(3) - 1 - 14) then
             warningz = .true.
          end if
 

@@ -19,13 +19,6 @@ module locregs
 
   integer, parameter :: SIZE_=1,LR_=2
 
-  !> Grid dimensions in all different wavelet basis
-  type, public :: grid_dimensions
-     integer :: n1   = 0
-     integer :: n2   = 0
-     integer :: n3   = 0 !< Coarse grid dimensions
-  end type grid_dimensions
-
   !> Contains the information needed for describing completely a wavefunction localisation region
   type, public :: locreg_descriptors
 !!$     character(len=1) :: geocode            !< @copydoc poisson_solver::doc::geocode
@@ -36,7 +29,6 @@ module locregs
      real(gp) :: locrad = 0.0_gp                    !< Cutoff radius of the localization region
      real(gp) :: locrad_kernel = 0.0_gp             !< Cutoff radius of the localization region (kernel)
      real(gp) :: locrad_mult = 0.0_gp               !< Cutoff radius of the localization region for the sparse matrix multiplications
-     type(grid_dimensions) :: d               !< Grid dimensions in old different wavelet basis
      integer, dimension(2, 3) :: nboxc !< Bounding box of the coarse grid
      integer, dimension(2, 3) :: nboxi !< Bounding box of the interpolating grid
      integer, dimension(2, 3) :: nboxf !< Bounding box of the fine grid
@@ -89,13 +81,6 @@ module locregs
 contains
 
 
-  !> Create a grid_dimensions instance with all dimensions equal to 0.
-  pure function grid_null() result(g)
-    type(grid_dimensions) :: g
-    g%n1 = 0
-  end function grid_null
-
-
   pure function locreg_null() result(lr)
     implicit none
     type(locreg_descriptors) :: lr
@@ -111,7 +96,6 @@ contains
     lr%hybrid_on=.false.
     lr%Localnorb=0
     lr%outofzone=(/0,0,0/)
-    lr%d=grid_null()
     lr%nboxc = 0
     lr%nboxi = 0
     lr%nboxf = 0
@@ -933,7 +917,6 @@ contains
     glrout%locregCenter=glrin%locregCenter
     glrout%outofzone= glrin%outofzone
 
-    call copy_grid_dimensions(glrin%d, glrout%d)
     glrout%nboxc = glrin%nboxc
     glrout%nboxi = glrin%nboxi
     glrout%nboxf = glrin%nboxf
@@ -946,19 +929,6 @@ contains
     glrout%bit=glrin%bit
     glrout%bit%mesh => glrout%mesh
   end subroutine copy_locreg_descriptors
-
-
-  pure subroutine copy_grid_dimensions(din, dout)
-    implicit none
-    ! Calling arguments
-    type(grid_dimensions),intent(in):: din
-    type(grid_dimensions),intent(out):: dout
-
-    dout%n1 = din%n1
-    dout%n2 = din%n2
-    dout%n3 = din%n3
-
-  end subroutine copy_grid_dimensions
 
 
   subroutine ensure_locreg_bounds(lr)
@@ -1042,22 +1012,22 @@ contains
     ! Shift all the indices into the periodic cell. This can result is starting
     ! indices being larger than ending indices
     isoverlap = .false.
-    is3 = modulo(ilr%nboxc(1,3),glr%d%n3+1)
-    ie3 = modulo(ilr%nboxc(1,3)+ilr%d%n3,glr%d%n3+1)
-    js3 = modulo(jlr%nboxc(1,3),glr%d%n3+1)
-    je3 = modulo(jlr%nboxc(1,3)+jlr%d%n3,glr%d%n3+1)
+    is3 = modulo(ilr%nboxc(1,3),glr%mesh_coarse%ndims(3))
+    ie3 = modulo(ilr%nboxc(2,3),glr%mesh_coarse%ndims(3))
+    js3 = modulo(jlr%nboxc(1,3),glr%mesh_coarse%ndims(3))
+    je3 = modulo(jlr%nboxc(2,3),glr%mesh_coarse%ndims(3))
     overlap3 = check_whether_bounds_overlap(is3, ie3, js3, je3)
     if (overlap3) then
-        is2 = modulo(ilr%nboxc(1,2),glr%d%n2+1)
-        ie2 = modulo(ilr%nboxc(1,2)+ilr%d%n2,glr%d%n2+1)
-        js2 = modulo(jlr%nboxc(1,2),glr%d%n2+1)
-        je2 = modulo(jlr%nboxc(1,2)+jlr%d%n2,glr%d%n2+1)
+        is2 = modulo(ilr%nboxc(1,2),glr%mesh_coarse%ndims(2))
+        ie2 = modulo(ilr%nboxc(2,2),glr%mesh_coarse%ndims(2))
+        js2 = modulo(jlr%nboxc(1,2),glr%mesh_coarse%ndims(2))
+        je2 = modulo(jlr%nboxc(2,2),glr%mesh_coarse%ndims(2))
         overlap2 = check_whether_bounds_overlap(is2, ie2, js2, je2)
         if (overlap2) then
-            is1 = modulo(ilr%nboxc(1,1),glr%d%n1+1)
-            ie1 = modulo(ilr%nboxc(1,1)+ilr%d%n1,glr%d%n1+1)
-            js1 = modulo(jlr%nboxc(1,1),glr%d%n1+1)
-            je1 = modulo(jlr%nboxc(1,1)+jlr%d%n1,glr%d%n1+1)
+            is1 = modulo(ilr%nboxc(1,1),glr%mesh_coarse%ndims(1))
+            ie1 = modulo(ilr%nboxc(2,1),glr%mesh_coarse%ndims(1))
+            js1 = modulo(jlr%nboxc(1,1),glr%mesh_coarse%ndims(1))
+            je1 = modulo(jlr%nboxc(2,1),glr%mesh_coarse%ndims(1))
             overlap1 = check_whether_bounds_overlap(is1, ie1, js1, je1)
             if (overlap1) then
                 ! If we are here, all three overlaps are true
@@ -1159,21 +1129,6 @@ contains
 
     end subroutine check_overlap_from_descriptors_periodic
 
-    pure function grid_init(peri,n1,n2,n3,ns1,ns2,ns3) result(g)
-      implicit none
-      integer, intent(in) :: n1,n2,n3
-      integer, intent(in) :: ns1,ns2,ns3
-      logical, dimension(3), intent(in) :: peri !<periodic dimensions
-      type(grid_dimensions) :: g
-      !local variables
-      integer, parameter :: ISF_GROW_BUFFER=31
-
-      g%n1=n1-ns1
-      g%n2=n2-ns2
-      g%n3=n3-ns3
-
-    end function grid_init
-
     !> Create the localisation region information for cubic code
     !subroutine init_lr(lr,geocode,hgridsh,n1,n2,n3,nfl1,nfl2,nfl3,nfu1,nfu2,nfu3,&
     subroutine init_lr(lr,dom,hgridsh,nbox,nboxf,hybrid_flag,global_dom,boxit)
@@ -1201,18 +1156,16 @@ contains
 
       call f_routine(id='init_lr')
 
-!!$      lr%geocode=geocode
+      ! Coarse cell
       lr%nboxc=nbox
+      ndims(1)=lr%nboxc(2,1)-lr%nboxc(1,1)+1
+      ndims(2)=lr%nboxc(2,2)-lr%nboxc(1,2)+1
+      ndims(3)=lr%nboxc(2,3)-lr%nboxc(1,3)+1
+      hgrids=2.0_gp*hgridsh
+      dom_tmp=dom
+      dom_tmp%acell=ndims*hgrids
+      lr%mesh_coarse=cell_new(dom_tmp,ndims,hgrids)
 
-!!$      peri(1)=geocode /= 'F'
-!!$      peri(2)=geocode == 'P'
-!!$      peri(3)=geocode /= 'F'
-
-      !peri=bc_periodic_dims(geocode_to_bc(geocode))
-      peri=domain_periodic_dims(dom)
-
-      lr%d=grid_init(peri,nbox(2,1),nbox(2,2),nbox(2,3),&
-           nbox(1,1),nbox(1,2),nbox(1,3))
       !dimensions of the fine grid inside the localisation region
       lr%nboxf(1,1)=max(nbox(1,1),nboxf(1,1))-nbox(1,1)
       lr%nboxf(1,2)=max(nbox(1,2),nboxf(1,2))-nbox(1,2)
@@ -1225,6 +1178,7 @@ contains
       lr%nboxi(1,1)=0
       lr%nboxi(1,2)=0
       lr%nboxi(1,3)=0
+      peri=domain_periodic_dims(dom)
       call ext_buffers(peri(1),Lnbl1,Lnbr1)
       call ext_buffers(peri(2),Lnbl2,Lnbr2)
       call ext_buffers(peri(3),Lnbl3,Lnbr3)
@@ -1237,49 +1191,28 @@ contains
          lr%nboxi(1,2)= 2 * lr%nboxc(1,2) - (Lnbl2 - Gnbl2)
          lr%nboxi(1,3)= 2 * lr%nboxc(1,3) - (Lnbl3 - Gnbl3)
       end if
-      lr%nboxi(2,1) = 2 * lr%d%n1 + 2 + Lnbl1 + Lnbr1 + lr%nboxi(1,1)
-      lr%nboxi(2,2) = 2 * lr%d%n2 + 2 + Lnbl2 + Lnbr2 + lr%nboxi(1,2)
-      lr%nboxi(2,3) = 2 * lr%d%n3 + 2 + Lnbl3 + Lnbr3 + lr%nboxi(1,3)
+      lr%nboxi(2,1) = 2 * lr%mesh_coarse%ndims(1) + Lnbl1 + Lnbr1 + lr%nboxi(1,1)
+      lr%nboxi(2,2) = 2 * lr%mesh_coarse%ndims(2) + Lnbl2 + Lnbr2 + lr%nboxi(1,2)
+      lr%nboxi(2,3) = 2 * lr%mesh_coarse%ndims(3) + Lnbl3 + Lnbr3 + lr%nboxi(1,3)
 
+      !this is the mesh in real space (ISF basis)
       ndims(1) = lr%nboxi(2,1) - lr%nboxi(1,1)
       ndims(2) = lr%nboxi(2,2) - lr%nboxi(1,2)
       ndims(3) = lr%nboxi(2,3) - lr%nboxi(1,3)
-
-      !this is the mesh in real space (ISF basis)
-      !lr%mesh=cell_new(geocode,ndims,hgridsh)
-      !dom=domain_new(units=ATOMIC_UNITS,bc=geocode_to_bc_enum(geocode),&
-      !      alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,acell=ndims*hgridsh)
       dom_tmp=dom
       dom_tmp%acell=ndims*hgridsh
       lr%mesh=cell_new(dom_tmp,ndims,hgridsh)
 
+      !this is the mesh in the fine scaling function
       call ext_buffers_coarse(peri(1),Lnbl1)
       call ext_buffers_coarse(peri(2),Lnbl2)
       call ext_buffers_coarse(peri(3),Lnbl3)
-
-      ndims(1)=2*lr%d%n1+2+2*Lnbl1
-      ndims(2)=2*lr%d%n2+2+2*Lnbl2
-      ndims(3)=2*lr%d%n3+2+2*Lnbl3
-      !this is the mesh in the fine scaling function
-      !lr%mesh_fine=cell_new(geocode,ndims,hgridsh)
-      !dom=domain_null()
-      !dom=domain_new(units=ATOMIC_UNITS,bc=geocode_to_bc_enum(geocode),&
-      !      alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,acell=ndims*hgridsh)
+      ndims(1)=2*(lr%mesh_coarse%ndims(1)+Lnbl1)
+      ndims(2)=2*(lr%mesh_coarse%ndims(2)+Lnbl2)
+      ndims(3)=2*(lr%mesh_coarse%ndims(3)+Lnbl3)
       dom_tmp=dom
       dom_tmp%acell=ndims*hgridsh
       lr%mesh_fine=cell_new(dom_tmp,ndims,hgridsh)
-
-      ndims(1)=lr%d%n1+1
-      ndims(2)=lr%d%n2+1
-      ndims(3)=lr%d%n3+1
-      hgrids=2.0_gp*hgridsh
-      !lr%mesh_coarse=cell_new(geocode,ndims,hgrids) !we should write the number of points here
-      !dom=domain_null()
-      !dom=domain_new(units=ATOMIC_UNITS,bc=geocode_to_bc_enum(geocode),&
-      !      alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,acell=ndims*hgrids)
-      dom_tmp=dom
-      dom_tmp%acell=ndims*hgrids
-      lr%mesh_coarse=cell_new(dom_tmp,ndims,hgrids)
 
       lr%hybrid_on = hybrid_flag
       lr%hybrid_on=lr%hybrid_on .and. (nboxf(2,1)-nboxf(1,1)+S0_GROW_BUFFER < nbox(2,1)+1)
@@ -1480,17 +1413,17 @@ contains
       logical, intent(inout) :: periodic
       integer, intent(inout) :: is,ie
 
-      if (ie - is >= n) then
+      if (ie - is >= n - 1) then
          is=ns
-         ie=ns + n
+         ie=ns + n - 1
          periodic = .true.
       else
          if (correct) then
-            is=modulo(is,n+1) + ns
+            is=modulo(is,n) + ns
             ie= ln + is
          end if
-         if (ie > ns+n) then
-            outofzone=modulo(ie,n+1)
+         if (ie > ns+n-1) then
+            outofzone=modulo(ie,n)
          end if
       end if
     end subroutine correct_dimensions
@@ -1547,21 +1480,24 @@ contains
 
       peri=domain_periodic_dims(Glr%mesh%dom)
       if (peri(1)) then
-         call correct_dimensions(isx,iex,Glr%nboxc(1,1),Glr%d%n1,ln1,lr%outofzone(1),correct,xperiodic)
+         call correct_dimensions(isx,iex,Glr%nboxc(1,1),Glr%mesh_coarse%ndims(1),&
+              ln1,lr%outofzone(1),correct,xperiodic)
       else
          isx=max(isx,Glr%nboxc(1,1))
          iex=min(iex,Glr%nboxc(2,1))
          lr%outofzone(1) = 0
       end if
       if (peri(2)) then
-         call correct_dimensions(isy,iey,Glr%nboxc(1,2),Glr%d%n2,ln2,lr%outofzone(2),correct,yperiodic)
+         call correct_dimensions(isy,iey,Glr%nboxc(1,2),Glr%mesh_coarse%ndims(2),&
+              ln2,lr%outofzone(2),correct,yperiodic)
       else
          isy=max(isy,Glr%nboxc(1,2))
          iey=min(iey,Glr%nboxc(2,2))
          lr%outofzone(2) = 0
       end if
       if (peri(3)) then
-         call correct_dimensions(isz,iez,Glr%nboxc(1,3),Glr%d%n3,ln3,lr%outofzone(3),correct,zperiodic)
+         call correct_dimensions(isz,iez,Glr%nboxc(1,3),Glr%mesh_coarse%ndims(3),&
+              ln3,lr%outofzone(3),correct,zperiodic)
       else
          isz=max(isz,Glr%nboxc(1,3))
          iez=min(iez,Glr%nboxc(2,3))

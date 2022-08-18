@@ -37,10 +37,6 @@ contains
 
     plr%nboxc = nbox
 
-    plr%d%n1=nbox(2,1) - nbox(1,1)
-    plr%d%n2=nbox(2,2) - nbox(1,2)
-    plr%d%n3=nbox(2,3) - nbox(1,3)
-
     plr%nboxf(1,1)=nboxf(1,1)-plr%nboxc(1,1)
     plr%nboxf(1,2)=nboxf(1,2)-plr%nboxc(1,2)
     plr%nboxf(1,3)=nboxf(1,3)-plr%nboxc(1,3)

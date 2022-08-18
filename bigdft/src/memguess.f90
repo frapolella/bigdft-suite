@@ -2505,9 +2505,9 @@ subroutine take_proj_from_file(filename, hx, hy, hz, nl, at, rxyz, &
      call ext_buffers_coarse(pery,nb2)
      call ext_buffers_coarse(perz,nb3)
 
-     psifscf = f_malloc((/ -nb1.to.2*nl%projs(iat)%region%plr%d%n1+1+nb1, &
-          & -nb2.to.2*nl%projs(iat)%region%plr%d%n2+1+nb2, &
-          & -nb3.to.2*nl%projs(iat)%region%plr%d%n3+1+nb3 /),id='psifscf')
+     psifscf = f_malloc((/ -nb1.to.2*nl%projs(iat)%region%plr%mesh_coarse%ndims(1)+nb1-1, &
+          & -nb2.to.2*nl%projs(iat)%region%plr%mesh_coarse%ndims(2)+nb2-1, &
+          & -nb3.to.2*nl%projs(iat)%region%plr%mesh_coarse%ndims(3)+nb3-1 /),id='psifscf')
 
      if (iformat == WF_FORMAT_BINARY) then
         open(unit=99,file=trim(filename),status='unknown',form="unformatted")
@@ -2516,7 +2516,9 @@ subroutine take_proj_from_file(filename, hx, hy, hz, nl, at, rxyz, &
      end if
 
      call readonewave(99, (iformat == WF_FORMAT_PLAIN),iproj,0,&
-          & nl%projs(iat)%region%plr%d%n1,nl%projs(iat)%region%plr%d%n2,nl%projs(iat)%region%plr%d%n3, &
+          nl%projs(iat)%region%plr%mesh_coarse%ndims(1)-1,&
+          nl%projs(iat)%region%plr%mesh_coarse%ndims(2)-1,&
+          nl%projs(iat)%region%plr%mesh_coarse%ndims(3)-1, &
           & hx,hy,hz,at,nl%projs(iat)%region%plr%wfd,rxyz_file,rxyz,nl%shared_proj,eproj,psifscf)
 
      close(99)
@@ -2596,7 +2598,9 @@ subroutine take_psi_from_file(filename,in_frag,hgrids,lr,at,rxyz,orbs,psi,iorbp,
       call ext_buffers_coarse(pery,nb2)
       call ext_buffers_coarse(perz,nb3)
 
-      psifscf = f_malloc((/ -nb1.to.2*lr%d%n1+1+nb1, -nb2.to.2*lr%d%n2+1+nb2, -nb3.to.2*lr%d%n3+1+nb3 /),id='psifscf')
+      psifscf = f_malloc((/ -nb1.to.2*lr%mesh_coarse%ndims(1)-1+nb1, &
+           -nb2.to.2*lr%mesh_coarse%ndims(2)-1+nb2, &
+           -nb3.to.2*lr%mesh_coarse%ndims(3)-1+nb3 /),id='psifscf')
 
       !find the value of iorbp
       read(filename(index(filename, ".", back = .true.)+2:len(filename)),*) iorbp
@@ -2661,7 +2665,9 @@ subroutine take_psi_from_file(filename,in_frag,hgrids,lr,at,rxyz,orbs,psi,iorbp,
 
       !@todo geocode should be passed in the localisation regions descriptors
       if (in_name /= 'min') then
-         call readonewave(99, (iformat == WF_FORMAT_PLAIN),iorbp,0,lr%d%n1,lr%d%n2,lr%d%n3, &
+         call readonewave(99, (iformat == WF_FORMAT_PLAIN),iorbp,0,&
+              lr%mesh_coarse%ndims(1)-1,&
+              lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
               & hgrids(1),hgrids(2),hgrids(3),at,lr%wfd,rxyz_file,rxyz,&
               & psi(1,ispinor),eval_fake,psifscf)
       else
@@ -2688,7 +2694,8 @@ subroutine take_psi_from_file(filename,in_frag,hgrids,lr,at,rxyz,orbs,psi,iorbp,
       call f_free(psifscf)
 
    else if (iformat == WF_FORMAT_ETSF) then
-      call read_one_wave_etsf(0,filename,iorbp,0,orbs%nspinor,lr%d%n1,lr%d%n2,lr%d%n3,&
+      call read_one_wave_etsf(0,filename,iorbp,0,orbs%nspinor,&
+           lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
            & hgrids(1),hgrids(2),hgrids(3),at,rxyz_file,rxyz,lr%wfd,psi,eval_fake)
    end if
    call f_free(rxyz_file)

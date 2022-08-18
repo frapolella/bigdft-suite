@@ -40,7 +40,7 @@ subroutine daub_to_isf(lr,w,psi,psir)
   case('F')
      call f_zero(psir)
 
-     call uncompress_forstandard_short(lr%d%n1,lr%d%n2,lr%d%n3,&
+     call uncompress_forstandard_short(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
           lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
           lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),  & 
           lr%wfd%nseg_f,lr%wfd%nvctr_f,&
@@ -48,7 +48,7 @@ subroutine daub_to_isf(lr,w,psi,psir)
           scal,psi(1),psi(lr%wfd%nvctr_c+i_f),&
           w%x_c,w%x_f)
 
-     call comb_grow_all(lr%d%n1,lr%d%n2,lr%d%n3,&
+     call comb_grow_all(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
           lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
           w%w1,w%w2,w%x_c,w%x_f,  & 
           psir,lr%bounds%kb%ibyz_c,&
@@ -58,7 +58,7 @@ subroutine daub_to_isf(lr,w,psi,psir)
   case('P')
      if (lr%hybrid_on) then
         ! hybrid case
-        call uncompress_per_f_short(lr%d%n1,lr%d%n2,lr%d%n3,lr%wfd%nseg_c,&
+        call uncompress_per_f_short(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,lr%wfd%nseg_c,&
              lr%wfd%nvctr_c,lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),& 
              lr%wfd%nseg_f,lr%wfd%nvctr_f,&
              lr%wfd%keygloc(1,lr%wfd%nseg_c+iseg_f),lr%wfd%keyvloc(lr%wfd%nseg_c+iseg_f), &
@@ -66,41 +66,43 @@ subroutine daub_to_isf(lr,w,psi,psir)
              w%x_c,w%x_f,&
              lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3))
 
-        call comb_grow_all_hybrid(lr%d%n1,lr%d%n2,lr%d%n3,&
+        call comb_grow_all_hybrid(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
              lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
              w%nw1,w%nw2,w%w1,w%w2,w%x_c,w%x_f,psir,lr%bounds%gb)
      else
-        call uncompress_per(lr%d%n1,lr%d%n2,lr%d%n3,lr%wfd%nseg_c,&
+        call uncompress_per(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,lr%wfd%nseg_c,&
              lr%wfd%nvctr_c,lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),&
              lr%wfd%nseg_f,lr%wfd%nvctr_f,&
              lr%wfd%keygloc(1,lr%wfd%nseg_c+iseg_f),lr%wfd%keyvloc(lr%wfd%nseg_c+iseg_f),&
              psi,psi(lr%wfd%nvctr_c+i_f),&
              w%x_c,psir)
 
-        call convolut_magic_n_per_self(2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,&
+        call convolut_magic_n_per_self(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
              w%x_c,psir) 
      endif
 
   case('S')
-     call uncompress_slab(lr%d%n1,lr%d%n2,lr%d%n3,lr%wfd%nseg_c,lr%wfd%nvctr_c,&
+     call uncompress_slab(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
+          lr%wfd%nseg_c,lr%wfd%nvctr_c,&
           lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),&
           lr%wfd%nseg_f,lr%wfd%nvctr_f,lr%wfd%keygloc(1,lr%wfd%nseg_c+iseg_f),&
           lr%wfd%keyvloc(lr%wfd%nseg_c+iseg_f), &
           psi(1),psi(lr%wfd%nvctr_c+i_f),w%x_c,&
           psir)
 
-     call convolut_magic_n_slab_self(2*lr%d%n1+1,2*lr%d%n2+15,2*lr%d%n3+1,w%x_c,&
+     call convolut_magic_n_slab_self(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,w%x_c,&
           psir) 
   case('W')
 
-     call uncompress_wire(lr%d%n1,lr%d%n2,lr%d%n3,lr%wfd%nseg_c,lr%wfd%nvctr_c,&
+     call uncompress_wire(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
+          lr%wfd%nseg_c,lr%wfd%nvctr_c,&
           lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),&
           lr%wfd%nseg_f,lr%wfd%nvctr_f,lr%wfd%keygloc(1,lr%wfd%nseg_c+iseg_f),&
           lr%wfd%keyvloc(lr%wfd%nseg_c+iseg_f), &
           psi(1),psi(lr%wfd%nvctr_c+i_f),w%x_c,&
           psir)
 
-     call convolut_magic_n_wire_self(2*lr%d%n1+15,2*lr%d%n2+15,2*lr%d%n3+1,w%x_c,&
+     call convolut_magic_n_wire_self(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,w%x_c,&
           psir) 
   end select
 
@@ -145,7 +147,7 @@ subroutine isf_to_daub(lr,w,psir,psi)
 !!$  select case(lr%geocode)
   select case(domain_geocode(lr%mesh%dom))
   case('F')
-     call comb_shrink(lr%d%n1,lr%d%n2,lr%d%n3,&
+     call comb_shrink(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
           lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
           w%w1,w%w2,psir,&
           lr%bounds%kb%ibxy_c,lr%bounds%sb%ibzzx_c,lr%bounds%sb%ibyyzz_c,&
@@ -159,10 +161,10 @@ subroutine isf_to_daub(lr,w,psir,psi)
 
   case('S')
 
-     call convolut_magic_t_slab_self(2*lr%d%n1+1,2*lr%d%n2+15,2*lr%d%n3+1,&
+     call convolut_magic_t_slab_self(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
           psir(1),w%x_c(1))
 
-     call analyse_slab_self(lr%d%n1,lr%d%n2,lr%d%n3,&
+     call analyse_slab_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
           w%x_c,psir(1))
      call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
           lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
@@ -173,7 +175,7 @@ subroutine isf_to_daub(lr,w,psir,psi)
 
      if (lr%hybrid_on) then
 
-        call comb_shrink_hyb(lr%d%n1,lr%d%n2,lr%d%n3,&
+        call comb_shrink_hyb(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
              lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
              w%w2,w%w1,psir(1),w%x_c(1),w%x_f(1),lr%bounds%sb)
         call compress_and_accumulate_standard(lr%mesh_coarse%ndims,lr%nboxf,lr%wfd,&
@@ -183,10 +185,10 @@ subroutine isf_to_daub(lr,w,psir,psi)
 
      else
 
-        call convolut_magic_t_per_self(2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,&
+        call convolut_magic_t_per_self(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
              psir(1),w%x_c(1))
 
-        call analyse_per_self(lr%d%n1,lr%d%n2,lr%d%n3,&
+        call analyse_per_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
              w%x_c(1),psir(1))
         call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
              lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
@@ -197,10 +199,10 @@ subroutine isf_to_daub(lr,w,psir,psi)
 
   case('W')
 
-     call convolut_magic_t_wire_self(2*lr%d%n1+15,2*lr%d%n2+15,2*lr%d%n3+1,&
+     call convolut_magic_t_wire_self(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
           psir(1),w%x_c(1))
 
-     call analyse_wire_self(lr%d%n1,lr%d%n2,lr%d%n3,&
+     call analyse_wire_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
           w%x_c,psir(1))
      call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
           lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
@@ -247,7 +249,7 @@ subroutine daub_to_isf_locham(nspinor,lr,w,psi,psir)
      call f_zero(psir)
      !call timing(iproc,'CrtDescriptors','ON') !temporary
      do idx=1,nspinor  
-        call uncompress_forstandard(lr%d%n1,lr%d%n2,lr%d%n3,&
+        call uncompress_forstandard(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
              lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  & 
              lr%wfd%nseg_c,lr%wfd%nvctr_c,&
              lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),  & 
@@ -258,7 +260,7 @@ subroutine daub_to_isf_locham(nspinor,lr,w,psi,psir)
              w%x_f1(1,idx),w%x_f2(1,idx),w%x_f3(1,idx))
         !call timing(iproc,'CrtDescriptors','OF') !temporary
         !call timing(iproc,'CrtLocPot     ','ON') !temporary
-        call comb_grow_all(lr%d%n1,lr%d%n2,lr%d%n3,&
+        call comb_grow_all(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
              lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
              w%w1,w%w2,w%x_c(1,idx),w%x_f(1,idx), & 
              psir(1,idx),lr%bounds%kb%ibyz_c,lr%bounds%gb%ibzxx_c,&
@@ -270,14 +272,15 @@ subroutine daub_to_isf_locham(nspinor,lr,w,psi,psir)
   case('S')
 
      do idx=1,nspinor
-        call uncompress_slab(lr%d%n1,lr%d%n2,lr%d%n3,&
+        call uncompress_slab(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
              lr%wfd%nseg_c,lr%wfd%nvctr_c,&
              lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),   &
              lr%wfd%nseg_f,lr%wfd%nvctr_f,&
              lr%wfd%keygloc(1,lr%wfd%nseg_c+iseg_f),lr%wfd%keyvloc(lr%wfd%nseg_c+iseg_f),   &
              psi(1,idx),psi(lr%wfd%nvctr_c+i_f,idx),w%x_c(1,idx),psir(1,idx))
 
-        call convolut_magic_n_slab(2*lr%d%n1+1,2*lr%d%n2+15,2*lr%d%n3+1,w%x_c(1,idx),psir(1,idx),w%y_c(1,idx)) 
+        call convolut_magic_n_slab(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1, &
+             w%x_c(1,idx),psir(1,idx),w%y_c(1,idx)) 
 
      end do
 
@@ -286,7 +289,7 @@ subroutine daub_to_isf_locham(nspinor,lr,w,psi,psir)
      if (lr%hybrid_on) then
 
         do idx=1,nspinor
-           call uncompress_per_f(lr%d%n1,lr%d%n2,lr%d%n3,&
+           call uncompress_per_f(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                 lr%wfd%nseg_c,lr%wfd%nvctr_c,&
                 lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),   &
                 lr%wfd%nseg_f,lr%wfd%nvctr_f,&
@@ -295,7 +298,7 @@ subroutine daub_to_isf_locham(nspinor,lr,w,psi,psir)
                 w%x_f1(1,idx),w%x_f2(1,idx),w%x_f3(1,idx),&
                 lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3))
 
-           call comb_grow_all_hybrid(lr%d%n1,lr%d%n2,lr%d%n3,&
+           call comb_grow_all_hybrid(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                 lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
                 w%nw1,w%nw2,&
                 w%w1,w%w2,w%x_c(1,idx),w%x_f(1,idx),psir(1,idx),lr%bounds%gb)
@@ -304,14 +307,15 @@ subroutine daub_to_isf_locham(nspinor,lr,w,psi,psir)
      else
 
         do idx=1,nspinor
-           call uncompress_per(lr%d%n1,lr%d%n2,lr%d%n3,&
+           call uncompress_per(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                 lr%wfd%nseg_c,lr%wfd%nvctr_c,&
                 lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),   &
                 lr%wfd%nseg_f,lr%wfd%nvctr_f,&
                 lr%wfd%keygloc(1,lr%wfd%nseg_c+iseg_f),lr%wfd%keyvloc(lr%wfd%nseg_c+iseg_f),   &
                 psi(1,idx),psi(lr%wfd%nvctr_c+i_f,idx),w%x_c(1,idx),psir(1,idx))
 
-           call convolut_magic_n_per(2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,w%x_c(1,idx),psir(1,idx),w%y_c(1,idx)) 
+           call convolut_magic_n_per(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1, &
+                w%x_c(1,idx),psir(1,idx),w%y_c(1,idx)) 
         end do
 
      end if
@@ -319,14 +323,15 @@ subroutine daub_to_isf_locham(nspinor,lr,w,psi,psir)
   case('W')
 
      do idx=1,nspinor
-        call uncompress_wire(lr%d%n1,lr%d%n2,lr%d%n3,&
+        call uncompress_wire(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
              lr%wfd%nseg_c,lr%wfd%nvctr_c,&
              lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),   &
              lr%wfd%nseg_f,lr%wfd%nvctr_f,&
              lr%wfd%keygloc(1,lr%wfd%nseg_c+iseg_f),lr%wfd%keyvloc(lr%wfd%nseg_c+iseg_f),   &
              psi(1,idx),psi(lr%wfd%nvctr_c+i_f,idx),w%x_c(1,idx),psir(1,idx))
 
-        call convolut_magic_n_wire(2*lr%d%n1+15,2*lr%d%n2+15,2*lr%d%n3+1,w%x_c(1,idx),psir(1,idx),w%y_c(1,idx)) 
+        call convolut_magic_n_wire(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1, &
+             w%x_c(1,idx),psir(1,idx),w%y_c(1,idx)) 
 
      end do
 

@@ -1915,8 +1915,9 @@ module multipole
       psi_it=orbital_basis_iterator(psi_ob)
       do while(ket_next_locreg(psi_it))
          call initialize_work_arrays_sumrho(psi_it%lr,.true.,w)
-         rmax = min(psi_it%lr%d%n1*0.5d0*hgrids(1),psi_it%lr%d%n2*0.5d0*hgrids(2),&
-              psi_it%lr%d%n3*0.5d0*hgrids(3))+1.e-3_gp*maxval(hgrids)
+         rmax = min((psi_it%lr%mesh_coarse%ndims(1)-1)*0.5d0*hgrids(1),&
+              (psi_it%lr%mesh_coarse%ndims(2)-1)*0.5d0*hgrids(2),&
+              (psi_it%lr%mesh_coarse%ndims(3)-1)*0.5d0*hgrids(3))+1.e-3_gp*maxval(hgrids)
 !!$         call geocode_buffers(psi_it%lr%geocode,geocode, nl1, nl2, nl3)
          ioffset_isf(:) = get_isf_offset(psi_it%lr,mesh_global)
          if (present(centers)) then
@@ -2063,8 +2064,9 @@ module multipole
       psi_it=orbital_basis_iterator(psi_ob)
       do while(ket_next_locreg(psi_it))
          call initialize_work_arrays_sumrho(psi_it%lr,.true.,w)
-         rmax = min(psi_it%lr%d%n1*0.5d0*hgrids(1),psi_it%lr%d%n2*0.5d0*hgrids(2),&
-              psi_it%lr%d%n3*0.5d0*hgrids(3))+1.e-3_gp*maxval(hgrids)
+         rmax = min((psi_it%lr%mesh_coarse%ndims(1)-1)*0.5d0*hgrids(1),&
+              (psi_it%lr%mesh_coarse%ndims(2)-1)*0.5d0*hgrids(2),&
+              (psi_it%lr%mesh_coarse%ndims(3)-1)*0.5d0*hgrids(3))+1.e-3_gp*maxval(hgrids)
 !!$         call geocode_buffers(psi_it%lr%geocode,geocode, nl1, nl2, nl3)
          ioffset_isf(:) = get_isf_offset(psi_it%lr,mesh_global)
          if (present(centers)) then
@@ -3742,7 +3744,9 @@ module multipole
        ilr = orbs%inwhichlocreg(iiorb)
        ioffset_isf(:) = get_isf_offset(lzd%llr(ilr),lzd%glr%mesh)
        !rmax = min(lzd%llr(ilr)%d%n1i*0.25d0*hgrids(1),lzd%llr(ilr)%d%n2i*0.25d0*hgrids(2),lzd%llr(ilr)%d%n3i*0.25d0*hgrids(3))
-       rmax = min(lzd%llr(ilr)%d%n1*0.5d0*hgrids(1),lzd%llr(ilr)%d%n2*0.5d0*hgrids(2),lzd%llr(ilr)%d%n3*0.5d0*hgrids(3))
+       rmax = min((lzd%llr(ilr)%mesh_coarse%ndims(1)-1)*0.5d0*hgrids(1),&
+            (lzd%llr(ilr)%mesh_coarse%ndims(2)-1)*0.5d0*hgrids(2),&
+            (lzd%llr(ilr)%mesh_coarse%ndims(3)-1)*0.5d0*hgrids(3))
        factor_normalization = 0.5d0*lzd%hgrids(1)*0.5d0*lzd%hgrids(2)*0.5d0*lzd%hgrids(3) !*3.d0/(4.d0*pi*rmax**3)
        ! Since the radial function is constant and thus not decaying towards the boundaries of the integration sphere, the center
        ! of the integration volume must be on a gridpoint to avoid truncation artifacts.

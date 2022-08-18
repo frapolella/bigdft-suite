@@ -623,9 +623,9 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
        atoms%astruct%ntypes,atoms%radii_cf,in%crmult,in%frmult)
 
   !variables substitution for the PSolver part
-  n1=KSwfn%Lzd%Glr%d%n1
-  n2=KSwfn%Lzd%Glr%d%n2
-  n3=KSwfn%Lzd%Glr%d%n3
+  n1=KSwfn%Lzd%Glr%mesh_coarse%ndims(1)-1
+  n2=KSwfn%Lzd%Glr%mesh_coarse%ndims(2)-1
+  n3=KSwfn%Lzd%Glr%mesh_coarse%ndims(3)-1
 
   !calculate the rhocore contribution to the energy value
   if (associated(denspot%rho_C)) then

@@ -260,9 +260,9 @@ subroutine glr_get_dimensions(glr , n, ni, ns, nsi, nfl, nfu, norb)
   integer, dimension(3), intent(out) :: n, ni, ns, nsi, nfl, nfu
   integer, intent(out) :: norb
 
-  n(1) = glr%d%n1
-  n(2) = glr%d%n2
-  n(3) = glr%d%n3
+  n(1) = glr%mesh_coarse%ndims(1) - 1
+  n(2) = glr%mesh_coarse%ndims(2) - 1
+  n(3) = glr%mesh_coarse%ndims(3) - 1
   ni(1) = glr%nboxi(2,1)-glr%nboxi(1,1)
   ni(2) = glr%nboxi(2,2)-glr%nboxi(1,2)
   ni(3) = glr%nboxi(2,3)-glr%nboxi(1,3)
@@ -291,10 +291,6 @@ subroutine glr_set_dimensions(glr, n, ni, ns, nsi, nfl, nfu)
   type(locreg_descriptors), intent(inout) :: glr
   integer, dimension(3), intent(in) :: n, ni, ns, nsi, nfl, nfu
 
-  glr%d%n1 = n(1)
-  glr%d%n2 = n(2)
-  glr%d%n3 = n(3)
-
   glr%nboxf(1,1) = nfl(1)
   glr%nboxf(1,2) = nfl(2)
   glr%nboxf(1,3) = nfl(3)
@@ -305,6 +301,9 @@ subroutine glr_set_dimensions(glr, n, ni, ns, nsi, nfl, nfu)
   glr%nboxc(1,1) = ns(1)
   glr%nboxc(1,2) = ns(2)
   glr%nboxc(1,3) = ns(3)
+  glr%nboxc(2,1) = ns(1) + n(1)
+  glr%nboxc(2,2) = ns(2) + n(2)
+  glr%nboxc(2,3) = ns(3) + n(3)
   glr%nboxi(1,1) = nsi(1)
   glr%nboxi(1,2) = nsi(2)
   glr%nboxi(1,3) = nsi(3)

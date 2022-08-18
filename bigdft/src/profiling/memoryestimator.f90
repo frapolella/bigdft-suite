@@ -33,9 +33,9 @@ subroutine MemoryEstimator(nproc,idsx,lr,norb,nspinor,nkpt,nprojel,nspin,itrpmax
   real(kind=8) :: tt
 !!$ real(kind=8) :: timinamount
 
-  n1=lr%d%n1
-  n2=lr%d%n2
-  n3=lr%d%n3
+  n1=lr%mesh_coarse%ndims(1)-1
+  n2=lr%mesh_coarse%ndims(2)-1
+  n3=lr%mesh_coarse%ndims(3)-1
 
   !here we must add the estimation for the projectors
 

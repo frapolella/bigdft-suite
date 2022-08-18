@@ -553,7 +553,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
       do iorb=1,lorbs%norbp
           iiorb=lorbs%isorb+iorb
           ilr=lorbs%inwhichlocreg(iiorb)
-          ii = (lzd_lin%llr(ilr)%d%n1+1)*(lzd_lin%llr(ilr)%d%n2+1)*(lzd_lin%llr(ilr)%d%n3+1)
+          ii = int(lzd_lin%llr(ilr)%mesh_coarse%ndim)
           jj = 7*(lzd_lin%llr(ilr)%nboxf(2,1)-lzd_lin%llr(ilr)%nboxf(1,1)+1)*&
                  (lzd_lin%llr(ilr)%nboxf(2,2)-lzd_lin%llr(ilr)%nboxf(1,2)+1)*&
                  (lzd_lin%llr(ilr)%nboxf(2,3)-lzd_lin%llr(ilr)%nboxf(1,3)+1)
@@ -574,7 +574,9 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
           iiorb=lorbs%isorb+iorb
           ilr=lorbs%inwhichlocreg(iiorb)
           with_confpot = .true.
-          call init_local_work_arrays(lzd_lin%llr(ilr)%d%n1, lzd_lin%llr(ilr)%d%n2, lzd_lin%llr(ilr)%d%n3, &
+          call init_local_work_arrays(lzd_lin%llr(ilr)%mesh_coarse%ndims(1)-1, &
+               lzd_lin%llr(ilr)%mesh_coarse%ndims(2)-1, &
+               lzd_lin%llr(ilr)%mesh_coarse%ndims(3)-1, &
                lzd_lin%llr(ilr)%nboxf(1,1), lzd_lin%llr(ilr)%nboxf(2,1), &
                lzd_lin%llr(ilr)%nboxf(1,2), lzd_lin%llr(ilr)%nboxf(2,2), &
                lzd_lin%llr(ilr)%nboxf(1,3), lzd_lin%llr(ilr)%nboxf(2,3), &

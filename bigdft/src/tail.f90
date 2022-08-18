@@ -79,9 +79,9 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
 
   call f_routine(id='CalculateTailCorrection')
 
-  n1=Glr%d%n1
-  n2=Glr%d%n2
-  n3=Glr%d%n3
+  n1=Glr%mesh_coarse%ndims(1)-1
+  n2=Glr%mesh_coarse%ndims(2)-1
+  n3=Glr%mesh_coarse%ndims(3)-1
 
   nbuf=nint(rbuf/hgrid(1))
   !    --- new grid sizes n1,n2,n3
@@ -278,7 +278,8 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
 
         !calculate gradient
         call daub_to_isf_locham(1, lr, w, psib, psir)
-        call apply_potential(lr%d%n1,lr%d%n2,lr%d%n3,1,1,1,nbuf,1,1,psir,pot,epot,&
+        call apply_potential(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1, &
+             lr%mesh_coarse%ndims(3)-1,1,1,1,nbuf,1,1,psir,pot,epot,&
           lr%bounds%ibyyzz_r) !optional
         call isf_to_daub_kinetic(hgrid(1),hgrid(2),hgrid(3), 0._gp, 0._gp, 0._gp, &
              1, lr, w, psir, hpsib, ekin)

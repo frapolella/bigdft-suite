@@ -737,7 +737,8 @@ module postprocessing_linear
       call writemywaves(iproc,&
            trim(input%dir_output)//trim(input%outputpsiid),&
            toi(input%output_wf), &
-           orbs, KSwfn%Lzd%Glr%d%n1, KSwfn%Lzd%Glr%d%n2, KSwfn%Lzd%Glr%d%n3, &
+           orbs, KSwfn%Lzd%Glr%mesh_coarse%ndims(1)-1, &
+           KSwfn%Lzd%Glr%mesh_coarse%ndims(2)-1, KSwfn%Lzd%Glr%mesh_coarse%ndims(3)-1, &
            KSwfn%Lzd%hgrids(1), KSwfn%Lzd%hgrids(2), KSwfn%Lzd%hgrids(3), &
            at, rxyz, KSwfn%Lzd%Glr%wfd, phiwork_global)
 
@@ -968,7 +969,8 @@ module postprocessing_linear
 !!           lzd%hgrids(1), lzd%hgrids(2), lzd%hgrids(3), &
 !!           at, rxyz, lzd%glr%wfd, phiwork_global, iorb_shift=istart_ks-1)
       call writemywaves(iproc,trim(filename), WF_FORMAT_PLAIN, &
-           orbs_ks, lzd%glr%d%n1, lzd%glr%d%n2, lzd%glr%d%n3, &
+           orbs_ks, lzd%glr%mesh_coarse%ndims(1)-1, &
+           lzd%glr%mesh_coarse%ndims(2)-1, lzd%glr%mesh_coarse%ndims(3)-1, &
            lzd%hgrids(1), lzd%hgrids(2), lzd%hgrids(3), &
            at, rxyz, lzd%glr%wfd, psi_global_local, iorb_shift=istart_ks-1)
 
@@ -1157,7 +1159,8 @@ module postprocessing_linear
       call writemywaves(iproc,&
            trim(input%dir_output)//trim(input%outputpsiid),&
            toi(input%output_wf), &
-           orbs, KSwfn%Lzd%Glr%d%n1, KSwfn%Lzd%Glr%d%n2, KSwfn%Lzd%Glr%d%n3, &
+           orbs, KSwfn%Lzd%Glr%mesh_coarse%ndims(1)-1, &
+           KSwfn%Lzd%Glr%mesh_coarse%ndims(2)-1, KSwfn%Lzd%Glr%mesh_coarse%ndims(3)-1, &
            KSwfn%Lzd%hgrids(1), KSwfn%Lzd%hgrids(2), KSwfn%Lzd%hgrids(3), &
            at, rxyz, KSwfn%Lzd%Glr%wfd, phiwork_global)
 

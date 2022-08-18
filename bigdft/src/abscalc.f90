@@ -454,9 +454,9 @@ subroutine abscalc(nproc,iproc,atoms,rxyz,&
    n2i=KSwfn%Lzd%Glr%mesh%ndims(2)
    n3i=KSwfn%Lzd%Glr%mesh%ndims(3)
 
-   n1=KSwfn%Lzd%Glr%d%n1
-   n2=KSwfn%Lzd%Glr%d%n2
-   n3=KSwfn%Lzd%Glr%d%n3
+   n1=KSwfn%Lzd%Glr%mesh_coarse%ndims(1)-1
+   n2=KSwfn%Lzd%Glr%mesh_coarse%ndims(2)-1
+   n3=KSwfn%Lzd%Glr%mesh_coarse%ndims(3)-1
 
    ! Calculate all projectors, or allocate array for on-the-fly calculation
 
@@ -1646,7 +1646,8 @@ subroutine extract_potential_for_spectra(iproc,nproc,at,rhod,dpcom,&
   !  The writing is activated if  5th bit of  in%potshortcut is on.
   if( iand( potshortcut,16)==0 .and. potshortcut /= 0) then
      call plot_density_cube_old('electronic_density',&
-          iproc,nproc,Lzde%Glr%d%n1,Lzde%Glr%d%n2,Lzde%Glr%d%n3,&
+          iproc,nproc,Lzde%Glr%mesh_coarse%ndims(1)-1,&
+          Lzde%Glr%mesh_coarse%ndims(2)-1,Lzde%Glr%mesh_coarse%ndims(3)-1,&
           Lzde%Glr%mesh%ndims(1),Lzde%Glr%mesh%ndims(2),Lzde%Glr%mesh%ndims(3),dpcom%nscatterarr(iproc,2),  &
           nspin,hxh,hyh,hzh,at,rxyz,dpcom%ngatherarr,&
           rhopot(1+dpcom%nscatterarr(iproc,4)*Lzde%Glr%mesh%ndims(1)*Lzd%Glr%mesh%ndims(2)))

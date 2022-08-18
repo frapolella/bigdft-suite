@@ -125,7 +125,7 @@ test.o: locregs.o
 rototranslations.o: precisions.o
 initlocregs.o: locregs.o precisions.o errors.o
 reformatting.o: bounds.o locreg_operations.o locregs.o rototranslations.o precisions.o
-locregs.o: bounds.o compression.o precisions.o
+locregs.o: bounds.o compression.o precisions.o profiling.o
 potential.o: locreg_operations.o precisions.o
 compression.o: precisions.o errors.o
 un-compress.o: locregs.o compression.o precisions.o
