@@ -1149,12 +1149,10 @@ use module_types
 use locregs, only: copy_locreg_descriptors
 implicit none
 type(locreg_descriptors), pointer :: glr
-type(grid_dimensions), pointer :: d
 type(wavefunctions_descriptors), pointer :: wfd
 type(locreg_descriptors), intent(in) :: from
 */
 void FC_FUNC_(glr_copy, GLR_COPY)(f90_locreg_descriptors_pointer *glr, 
-                                  f90_grid_dimensions_pointer *d, 
                                   f90_wavefunctions_descriptors_pointer *wfd, 
                                   const f90_locreg_descriptors *from);
 /* glr_empty src/bindings/bindingsf.f90:250 */
@@ -1179,11 +1177,9 @@ subroutine glr_get_data(glr, d, wfd)
 use module_types
 implicit none
 type(locreg_descriptors), intent(inout), target :: glr
-type(grid_dimensions), pointer :: d
 type(wavefunctions_descriptors), pointer :: wfd
 */
 void FC_FUNC_(glr_get_data, GLR_GET_DATA)(f90_locreg_descriptors *glr, 
-                                          f90_grid_dimensions_pointer *d, 
                                           f90_wavefunctions_descriptors_pointer *wfd);
 /* glr_get_dimensions src/bindings/bindingsf.f90:259 */
 /* Fortran header:
@@ -1230,11 +1226,9 @@ subroutine glr_init(glr, d, wfd)
 use module_types
 implicit none
 type(locreg_descriptors), intent(inout), target :: glr
-type(grid_dimensions), pointer :: d
 type(wavefunctions_descriptors), pointer :: wfd
 */
 void FC_FUNC_(glr_init, GLR_INIT)(f90_locreg_descriptors *glr, 
-                                  f90_grid_dimensions_pointer *d, 
                                   f90_wavefunctions_descriptors_pointer *wfd);
 /* glr_new src/bindings/bindingsf.f90:190 */
 /* Fortran header:

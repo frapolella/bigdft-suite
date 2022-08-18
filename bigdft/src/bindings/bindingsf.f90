@@ -196,46 +196,40 @@ subroutine glr_new(glr)
 end subroutine glr_new
 
 
-subroutine glr_copy(glr, d, wfd, from)
+subroutine glr_copy(glr, wfd, from)
   use compression
   use locregs
   implicit none
   type(locreg_descriptors), pointer :: glr
-  type(grid_dimensions), pointer :: d
   type(wavefunctions_descriptors), pointer :: wfd
   type(locreg_descriptors), intent(in) :: from
 
   allocate(glr)
   call nullify_locreg_descriptors(glr)
-  d => glr%d
   wfd => glr%wfd
   call copy_locreg_descriptors(from, glr)
 end subroutine glr_copy
 
 
-subroutine glr_init(glr, d, wfd)
+subroutine glr_init(glr, wfd)
   use compression
   use locregs
   implicit none
   type(locreg_descriptors), intent(inout), target :: glr
-  type(grid_dimensions), pointer :: d
   type(wavefunctions_descriptors), pointer :: wfd
 
   call nullify_locreg_descriptors(glr)
-  d => glr%d
   wfd => glr%wfd
 end subroutine glr_init
 
 
-subroutine glr_get_data(glr, d, wfd)
+subroutine glr_get_data(glr, wfd)
   use compression
   use locregs
   implicit none
   type(locreg_descriptors), intent(inout), target :: glr
-  type(grid_dimensions), pointer :: d
   type(wavefunctions_descriptors), pointer :: wfd
 
-  d => glr%d
   wfd => glr%wfd
 end subroutine glr_get_data
 

@@ -24,7 +24,7 @@ subroutine precond_locham(ncplx,lr,hx,hy,hz,kx,ky,kz,&
      do idx=1,ncplx
 
         if (sseprecond) then
-           call uncompress_standard_scal(lr%d,lr%nboxf,lr%wfd,scal,&
+           call uncompress_standard_scal(lr%mesh_coarse%ndims,lr%nboxf,lr%wfd,scal,&
                 lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                 lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                 x(1,idx),x(ipsif,idx),&
@@ -37,7 +37,7 @@ subroutine precond_locham(ncplx,lr,hx,hy,hz,kx,ky,kz,&
 !!$                lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f,&
 !!$                w%xpsig_c,w%xpsig_f,w%ypsig_c,w%ypsig_f)
            
-           call compress_standard_scal(lr%d,lr%nboxf,lr%wfd,scal,&
+           call compress_standard_scal(lr%mesh_coarse%ndims,lr%nboxf,lr%wfd,scal,&
                 lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                 lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                 w%ypsig_c,w%ypsig_f,&

@@ -865,7 +865,7 @@ end subroutine input_wf_memory_history_2
 
 
 subroutine input_wf_memory(iproc, atoms, &
-     & rxyz_old, hx_old, hy_old, hz_old, d_old, wfd_old, psi_old, &
+     & rxyz_old, hx_old, hy_old, hz_old, n1_old, n2_old, n3_old, wfd_old, psi_old, &
      & rxyz, lzd, psi, orbs)
   use module_precisions
   use module_types
@@ -879,7 +879,7 @@ subroutine input_wf_memory(iproc, atoms, &
   real(gp), dimension(3, atoms%astruct%nat), intent(in) :: rxyz, rxyz_old
   real(gp), intent(in) :: hx_old, hy_old, hz_old
   type(local_zone_descriptors), intent(in) :: lzd
-  type(grid_dimensions), intent(in) :: d_old
+  integer, intent(in) :: n1_old, n2_old, n3_old
   type(wavefunctions_descriptors), intent(in) :: wfd_old
   type(orbitals_data), intent(in) :: orbs
   real(wp), dimension(:), pointer :: psi, psi_old
@@ -888,8 +888,9 @@ subroutine input_wf_memory(iproc, atoms, &
 
   !these parts should be reworked for the non-collinear spin case
   call reformatmywaves(iproc,orbs,atoms,hx_old,hy_old,hz_old,&
-       d_old%n1,d_old%n2,d_old%n3,rxyz_old,wfd_old,psi_old,&
-       & lzd%hgrids(1),lzd%hgrids(2),lzd%hgrids(3),lzd%Glr%d%n1, lzd%Glr%d%n2, lzd%Glr%d%n3, &
+       n1_old,n2_old,n3_old,rxyz_old,wfd_old,psi_old,&
+       & lzd%hgrids(1),lzd%hgrids(2),lzd%hgrids(3),lzd%Glr%mesh_coarse%ndims(1)-1,&
+       lzd%Glr%mesh_coarse%ndims(2)-1, lzd%Glr%mesh_coarse%ndims(3)-1, &
        & rxyz,lzd%Glr%wfd,psi)
 
 
@@ -1575,7 +1576,7 @@ END SUBROUTINE input_memory_linear
 
 !> Input wavefunctions from disk
 !! Read the wavefunctions from the directory dir_output (<outdir>/data-<name>)
-subroutine input_wf_disk(iproc, nproc, input_wf_format, d, hx, hy, hz, &
+subroutine input_wf_disk(iproc, nproc, input_wf_format, n1, n2, n3, hx, hy, hz, &
      in, atoms, rxyz, GPU, Lzd, wfd, orbs, psi, denspot, nlpsp, paw)
   use module_precisions
   use module_types
@@ -1589,7 +1590,7 @@ subroutine input_wf_disk(iproc, nproc, input_wf_format, d, hx, hy, hz, &
   implicit none
 
   integer, intent(in) :: iproc, nproc, input_wf_format
-  type(grid_dimensions), intent(in) :: d
+  integer, intent(in) :: n1, n2, n3
   real(gp), intent(in) :: hx, hy, hz
   type(input_variables), intent(in) :: in
   type(atoms_data), intent(in) :: atoms
@@ -1615,11 +1616,11 @@ subroutine input_wf_disk(iproc, nproc, input_wf_format, d, hx, hy, hz, &
 
   if (paw%usepaw) then
      call readmywaves(iproc,trim(in%dir_output) // "wavefunction", input_wf_format, &
-          & orbs,d%n1,d%n2,d%n3,hx,hy,hz,atoms,rxyz_old,rxyz,wfd,psi,pawrhoij=paw%pawrhoij)
+          & orbs,n1,n2,n3,hx,hy,hz,atoms,rxyz_old,rxyz,wfd,psi,pawrhoij=paw%pawrhoij)
      call input_wf_disk_paw(iproc, nproc, atoms, GPU, Lzd, orbs, psi, denspot, nlpsp, paw)
   else
      call readmywaves(iproc,trim(in%dir_output) // "wavefunction", input_wf_format, &
-          & orbs,d%n1,d%n2,d%n3,hx,hy,hz,atoms,rxyz_old,rxyz,wfd,psi)
+          & orbs,n1,n2,n3,hx,hy,hz,atoms,rxyz_old,rxyz,wfd,psi)
   end if
 
   !reduce the value for all the eigenvectors
@@ -2484,7 +2485,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   end interface
   interface
      subroutine input_wf_memory(iproc, atoms, &
-          & rxyz_old, hx_old, hy_old, hz_old, d_old, wfd_old, psi_old, &
+          & rxyz_old, hx_old, hy_old, hz_old, n1_old, n2_old, n3_old, wfd_old, psi_old, &
           & rxyz, lzd, psi, orbs)
        use module_precisions
        use module_types
@@ -2496,14 +2497,14 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
        real(gp), dimension(3, atoms%astruct%nat), intent(in) :: rxyz, rxyz_old
        real(gp), intent(in) :: hx_old, hy_old, hz_old
        type(local_zone_descriptors), intent(in) :: lzd
-       type(grid_dimensions), intent(in) :: d_old
+       integer, intent(in) :: n1_old, n2_old, n3_old
        type(wavefunctions_descriptors), intent(in) :: wfd_old
        type(orbitals_data), intent(in) :: orbs
        real(wp), dimension(:), pointer :: psi, psi_old
      END SUBROUTINE input_wf_memory
   end interface
   interface
-     subroutine input_wf_disk(iproc, nproc, input_wf_format, d, hx, hy, hz, &
+     subroutine input_wf_disk(iproc, nproc, input_wf_format, n1, n2, n3, hx, hy, hz, &
           in, atoms, rxyz, GPU, Lzd, wfd, orbs, psi, denspot, nlpsp, paw)
        use module_precisions
        use module_types
@@ -2511,7 +2512,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
        use locregs
        implicit none
        integer, intent(in) :: iproc, nproc, input_wf_format
-       type(grid_dimensions), intent(in) :: d
+       integer, intent(in) :: n1, n2, n3
        real(gp), intent(in) :: hx, hy, hz
        type(input_variables), intent(in) :: in
        type(atoms_data), intent(in) :: atoms
@@ -2649,7 +2650,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   end if
 
   ! PAW storage initialisation.
-  call paw_init(iproc, KSwfn%paw, atoms, rxyz, KSwfn%Lzd%Glr%d, KSwfn%Lzd%Glr%mesh, denspot%dpbox, &
+  call paw_init(iproc, KSwfn%paw, atoms, rxyz, KSwfn%Lzd%Glr%mesh_coarse, KSwfn%Lzd%Glr%mesh, denspot%dpbox, &
        & KSwfn%orbs%nspinor, &
        & max(1,max(KSwfn%orbs%npsidim_orbs, KSwfn%orbs%npsidim_comp)), &
        & KSwfn%orbs%norb, KSwfn%orbs%nkpts)
@@ -2800,7 +2801,9 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
            call timing(iproc,'restart_wvl   ','ON')
            call input_wf_memory(iproc, atoms, &
                 rxyz_old, lzd_old%hgrids(1), lzd_old%hgrids(2), lzd_old%hgrids(3), &
-                & lzd_old%Glr%d, lzd_old%Glr%wfd, psi_old, &
+                lzd_old%Glr%mesh_coarse%ndims(1)-1, &
+                lzd_old%Glr%mesh_coarse%ndims(2)-1, &
+                lzd_old%Glr%mesh_coarse%ndims(3)-1, lzd_old%Glr%wfd, psi_old, &
                 rxyz,KSwfn%Lzd, KSwfn%psi, KSwfn%orbs)
               call timing(iproc,'restart_wvl   ','OF')
         else
@@ -2843,7 +2846,8 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         call yaml_mapping_open('Input Hamiltonian')
         call yaml_map('Policy','Reading Wavefunctions from disk')
      end if
-     call input_wf_disk(iproc, nproc, input_wf_format, KSwfn%Lzd%Glr%d,&
+     call input_wf_disk(iproc, nproc, input_wf_format, KSwfn%Lzd%Glr%mesh_coarse%ndims(1)-1,&
+          KSwfn%Lzd%Glr%mesh_coarse%ndims(2)-1,KSwfn%Lzd%Glr%mesh_coarse%ndims(3)-1,&
           KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
           in, atoms, rxyz, GPU, KSwfn%Lzd, KSwfn%Lzd%Glr%wfd, KSwfn%orbs, KSwfn%psi, denspot, nlpsp, KSwfn%paw)
      if (KSwfn%paw%usepaw) &

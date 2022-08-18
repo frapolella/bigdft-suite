@@ -85,7 +85,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
         ekin=ekin+ekino
 
         !new compression routine in standard form
-        call compress_and_accumulate_standard(lr%d,lr%nboxf,lr%wfd,&
+        call compress_and_accumulate_standard(lr%mesh_coarse%ndims,lr%nboxf,lr%wfd,&
              lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
              lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
              w%y_c(1,idx),w%y_f(1,idx),&
@@ -155,7 +155,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
            !new compression routine in mixed form
            call analyse_slab_self(lr%d%n1,lr%d%n2,lr%d%n3,&
                 w%y_c(1,idx),w%x_c(1,idx))
-           call compress_and_accumulate_mixed(lr%d,lr%wfd,&
+           call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                 lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                 lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                 w%x_c(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
@@ -192,7 +192,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
            kstrten=kstrten+kstrteno
            !ekin=ekin+ekino
 
-           call compress_and_accumulate_standard(lr%d,lr%nboxf,lr%wfd,&
+           call compress_and_accumulate_standard(lr%mesh_coarse%ndims,lr%nboxf,lr%wfd,&
                 lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                 lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                 w%y_c(1,idx),w%y_f(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
@@ -245,7 +245,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
 
               call analyse_per_self(lr%d%n1,lr%d%n2,lr%d%n3,&
                    w%y_c(1,idx),w%x_c(1,idx))
-              call compress_and_accumulate_mixed(lr%d,lr%wfd,&
+              call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                    lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                    lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                    w%x_c(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
@@ -271,7 +271,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
 
               call analyse_per_self(lr%d%n1,lr%d%n2,lr%d%n3,&
                    w%y_c(1,idx),w%x_c(1,idx))
-              call compress_and_accumulate_mixed(lr%d,lr%wfd,&
+              call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                    lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                    lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                    w%x_c(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
@@ -320,7 +320,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
            !new compression routine in mixed form
            call analyse_wire_self(lr%d%n1,lr%d%n2,lr%d%n3,&
                 w%y_c(1,idx),w%x_c(1,idx))
-           call compress_and_accumulate_mixed(lr%d,lr%wfd,&
+           call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                 lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                 lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                 w%x_c(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
@@ -346,7 +346,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
            !new compression routine in mixed form
            call analyse_wire_self(lr%d%n1,lr%d%n2,lr%d%n3,&
                 w%y_c(1,idx),w%x_c(1,idx))
-           call compress_and_accumulate_mixed(lr%d,lr%wfd,&
+           call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                 lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                 lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                 w%x_c(1,idx),hpsi(1,idx),hpsi(ipsif,idx))

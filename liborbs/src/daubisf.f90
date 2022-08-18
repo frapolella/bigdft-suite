@@ -152,7 +152,7 @@ subroutine isf_to_daub(lr,w,psir,psi)
           lr%bounds%sb%ibxy_ff,lr%bounds%sb%ibzzx_f,lr%bounds%sb%ibyyzz_f,&
           w%x_c,w%x_f)
 
-     call compress_and_accumulate_standard(lr%d,lr%nboxf,lr%wfd,&
+     call compress_and_accumulate_standard(lr%mesh_coarse%ndims,lr%nboxf,lr%wfd,&
           lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
           lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
           w%x_c,w%x_f,psi(1),psi(ipsif))
@@ -164,7 +164,7 @@ subroutine isf_to_daub(lr,w,psir,psi)
 
      call analyse_slab_self(lr%d%n1,lr%d%n2,lr%d%n3,&
           w%x_c,psir(1))
-     call compress_and_accumulate_mixed(lr%d,lr%wfd,&
+     call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
           lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
           lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
           psir(1),psi(1),psi(ipsif))
@@ -176,7 +176,7 @@ subroutine isf_to_daub(lr,w,psir,psi)
         call comb_shrink_hyb(lr%d%n1,lr%d%n2,lr%d%n3,&
              lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
              w%w2,w%w1,psir(1),w%x_c(1),w%x_f(1),lr%bounds%sb)
-        call compress_and_accumulate_standard(lr%d,lr%nboxf,lr%wfd,&
+        call compress_and_accumulate_standard(lr%mesh_coarse%ndims,lr%nboxf,lr%wfd,&
              lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
              lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
              w%x_c(1),w%x_f(1),psi(1),psi(ipsif))
@@ -188,7 +188,7 @@ subroutine isf_to_daub(lr,w,psir,psi)
 
         call analyse_per_self(lr%d%n1,lr%d%n2,lr%d%n3,&
              w%x_c(1),psir(1))
-        call compress_and_accumulate_mixed(lr%d,lr%wfd,&
+        call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
              lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
              lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
              psir(1),psi(1),psi(ipsif))
@@ -202,7 +202,7 @@ subroutine isf_to_daub(lr,w,psir,psi)
 
      call analyse_wire_self(lr%d%n1,lr%d%n2,lr%d%n3,&
           w%x_c,psir(1))
-     call compress_and_accumulate_mixed(lr%d,lr%wfd,&
+     call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
           lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
           lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
           psir(1),psi(1),psi(ipsif))

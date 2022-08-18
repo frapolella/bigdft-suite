@@ -1810,7 +1810,8 @@ subroutine randomize(ncplx,jorb,ntot,lr,psi)
   rfreq=real(jorb,wp)/real(ntot,wp)*10.0_wp*twopi
   do icplx=1,ncplx
      do iseg=1,lr%wfd%nseg_c
-        call segments_to_grid(lr%wfd%keyvloc(iseg),lr%wfd%keygloc(1,iseg),lr%d,i0,i1,i2,i3,jj)
+        call segments_to_grid(lr%wfd%keyvloc(iseg),lr%wfd%keygloc(1,iseg),&
+             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
         do i=i0,i1
            ind_c=i-i0+jj
            noise= sin(rfreq*(i+real(jorb,wp)))*sin(rfreq*(i2+real(jorb,wp)))*sin(rfreq*(i3+real(jorb,wp)))
@@ -1818,7 +1819,8 @@ subroutine randomize(ncplx,jorb,ntot,lr,psi)
         end do
      end do
      do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
-        call segments_to_grid(lr%wfd%keyvloc(iseg),lr%wfd%keygloc(1,iseg),lr%d,i0,i1,i2,i3,jj)
+        call segments_to_grid(lr%wfd%keyvloc(iseg),lr%wfd%keygloc(1,iseg),&
+             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
         do i=i0,i1
            ind_f=lr%wfd%nvctr_c+7*(i-i0+jj-1)
            noise=sin(rfreq*(i+real(jorb,wp)))*sin(rfreq*(i2+real(jorb,wp)))*sin(rfreq*(i3+real(jorb,wp)))
