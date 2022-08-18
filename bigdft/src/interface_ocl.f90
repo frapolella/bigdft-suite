@@ -40,7 +40,7 @@ subroutine init_acceleration_OCL(matacc,GPU)
 END SUBROUTINE init_acceleration_OCL
 
 
-subroutine allocate_data_OCL(n1,n2,n3,mesh_coarse,nspin,wfd,orbs,GPU)
+subroutine allocate_data_OCL(mesh,nspin,wfd,orbs,GPU)
   use module_bigdft_arrays
   use module_bigdft_profiling
   use module_types
@@ -49,8 +49,8 @@ subroutine allocate_data_OCL(n1,n2,n3,mesh_coarse,nspin,wfd,orbs,GPU)
   use at_domain, only:domain_periodic_dims
   implicit none
 !!$  character(len=1), intent (in) :: geocode !< @copydoc poisson_solver::doc::geocode
-  integer, intent(in) :: n1,n2,n3,nspin
-  type(cell), intent(in) :: mesh_coarse
+  integer, intent(in) :: nspin
+  type(cell), intent(in) :: mesh
   type(wavefunctions_descriptors), intent(in) :: wfd
   type(orbitals_data), intent(in) :: orbs
   type(GPU_pointers), intent(out) :: GPU
@@ -58,46 +58,12 @@ subroutine allocate_data_OCL(n1,n2,n3,mesh_coarse,nspin,wfd,orbs,GPU)
   character(len=*), parameter :: subname='allocate_data_OCL'
   logical, parameter :: pin=.false.
   integer :: n1b, n2b, n3b, iorb,ispinor
-  integer, dimension(3) :: periodic
-  logical, dimension(3) :: peri
 
   call f_routine(id=subname)
 
-!!$  if (geocode /= 'F') then
-!!$    periodic(1) = 1
-!!$  else
-!!$    periodic(1) = 0
-!!$  endif
-!!$  if (geocode == 'P') then
-!!$    periodic(2) = 1
-!!$  else
-!!$    periodic(2) = 0
-!!$  endif
-!!$  if (geocode /= 'F') then
-!!$    periodic(3) = 1
-!!$  else
-!!$    periodic(3) = 0
-!!$  endif
-
-  peri=domain_periodic_dims(mesh_coarse%dom)
-  periodic=0
-  where (peri) periodic=1
-
-
-  n1b = (n1+1) * 2
-  n2b = (n2+1) * 2
-  n3b = (n3+1) * 2
-
-  if (periodic(1)==0) then
-    n1b = n1b + 2*7 + 15
-  endif
-  if (periodic(2)==0) then
-    n2b = n2b + 2*7 + 15
-  endif
-  if (periodic(3)==0) then
-    n3b = n3b + 2*7 + 15
-  endif
-
+  n1b = mesh%ndims(1)
+  n2b = mesh%ndims(2)
+  n3b = mesh%ndims(3)
 
   !allocate the number of GPU pointers for the wavefunctions
   !allocate(GPU%psi(orbs%norbp+ndebug),stat=i_stat)

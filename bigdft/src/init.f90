@@ -1886,8 +1886,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   GPUe = GPU
   !switchOCLconv=.false.
   if (GPU%OCLconv) then
-     call allocate_data_OCL(Lzde%Glr%d%n1,Lzde%Glr%d%n2,Lzde%Glr%d%n3,Lzde%Glr%mesh_coarse,&
-          nspin_ig,Lzde%Glr%wfd,orbse,GPUe)
+     call allocate_data_OCL(Lzde%Glr%mesh,nspin_ig,Lzde%Glr%wfd,orbse,GPUe)
      if (iproc == 0) call yaml_comment('GPU data allocated')
      !if (iproc == 0) write(*,*) 'GPU data allocated'
   end if
@@ -3568,8 +3567,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   if ( inputpsi .hasattr. 'CUBIC') then
      !allocate arrays for the GPU if a card is present
      if (GPU%OCLconv) then
-        call allocate_data_OCL(KSwfn%Lzd%Glr%d%n1,KSwfn%Lzd%Glr%d%n2,KSwfn%Lzd%Glr%d%n3,&
-             KSwfn%Lzd%Glr%mesh_coarse,&
+        call allocate_data_OCL(KSwfn%Lzd%Glr%mesh,&
              in%nspin,KSwfn%Lzd%Glr%wfd,KSwfn%orbs,GPU)
         if (iproc == 0) call yaml_comment('GPU data allocated')
         !if (iproc == 0) write(*,*)'GPU data allocated'
