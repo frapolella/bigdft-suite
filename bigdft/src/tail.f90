@@ -230,7 +230,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
      !     '     orbitals are processed separately'
   end if
 
-  call initialize_work_arrays_locham(lr, 1, .true., w)
+  call initialize_work_arrays_locham(lr, 1, w)
 
   ekin_sum=0.d0
   epot_sum=0.d0

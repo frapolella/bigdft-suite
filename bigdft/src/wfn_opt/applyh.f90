@@ -97,7 +97,7 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
     ! Wavefunction in real space
     psir = f_malloc0((/ int(Lzd%Llr(ilr)%mesh%ndim), orbs%nspinor /),id='psir')
 
-    call initialize_work_arrays_locham(Lzd%Llr(ilr),orbs%nspinor,.true.,wrk_lh)  
+    call initialize_work_arrays_locham(Lzd%Llr(ilr),orbs%nspinor,wrk_lh)  
   
     ! wavefunction after application of the self-interaction potential
     if (ipotmethod == 2 .or. ipotmethod == 3) then
@@ -455,7 +455,7 @@ subroutine psi_to_kinpsi(iproc,npsidim_orbs,orbs,lzd,psi,hpsi,ekin_sum)
   ekin=0.d0
   ekin_sum=0.0_gp
 
-  call initialize_work_arrays_locham(lzd%nlr,lzd%llr,orbs%nspinor,.true.,wrk_lh)  
+  call initialize_work_arrays_locham(lzd%nlr,lzd%llr,orbs%nspinor,wrk_lh)  
 
   !loop on the localisation regions (so to create one work array set per lr)
   loop_lr: do ilr=1,Lzd%nlr
@@ -473,7 +473,7 @@ subroutine psi_to_kinpsi(iproc,npsidim_orbs,orbs,lzd,psi,hpsi,ekin_sum)
     psir = f_malloc0((/ int(Lzd%Llr(ilr)%mesh%ndim), orbs%nspinor /),id='psir')
 
     !initialise the work arrays
-    call initialize_work_arrays_locham(Lzd%Llr(ilr),orbs%nspinor,.false.,wrk_lh)  
+    call reset_work_arrays_locham(wrk_lh, Lzd%Llr(ilr))  
 
    
     ispsi=1

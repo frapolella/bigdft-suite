@@ -118,7 +118,7 @@ subroutine checkDiff(mdiff, n1, n2, n3, per, acell)
 
   !initalize workspaces
   call initialize_work_arrays_sumrho(lr,.true.,w)
-  call initialize_work_arrays_locham(lr,1,.true.,wrk_lh)
+  call initialize_work_arrays_locham(lr,1,wrk_lh)
 
   !from real space to wavelet
   call isf_to_daub(lr,w,psir,psi)

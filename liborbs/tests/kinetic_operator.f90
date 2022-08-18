@@ -209,7 +209,7 @@ program kinetic_operator
       ky=0.0_f_double
       kz=0.0_f_double
     
-      call initialize_work_arrays_locham(lr,nspinor,.true.,wl)
+      call initialize_work_arrays_locham(lr,nspinor,wl)
       call f_zero(hpsi)
 
       if (wrtfunc) then 

@@ -93,10 +93,10 @@ module locreg_operations
   public :: psi_to_locreg2
   public :: global_to_local
   public :: initialize_work_arrays_sumrho,deallocate_work_arrays_sumrho,nullify_work_arrays_sumrho
-  public :: initialize_work_arrays_locham,deallocate_work_arrays_locham
+  public :: initialize_work_arrays_locham,deallocate_work_arrays_locham,reset_work_arrays_locham
   public :: memspace_work_arrays_sumrho,memspace_work_arrays_locham,memspace_work_arrays_precond
   public :: allocate_work_arrays,init_local_work_arrays,deallocate_work_arrays
-  public :: deallocate_workarrays_quartic_convolutions,zero_local_work_arrays,zero_work_arrays_locham
+  public :: deallocate_workarrays_quartic_convolutions,zero_local_work_arrays
   public :: nullify_workarrays_projectors, allocate_workarrays_projectors, deallocate_workarrays_projectors
   public :: set_wfd_to_wfd, free_tolr_ptr
   public :: workarrays_projectors_null
@@ -285,392 +285,218 @@ module locreg_operations
 
     end subroutine set_wfd_to_wfd
 
+    subroutine initialize_locham_sized(nspinor, nw1, nw2, nc, nf, nfi, init_to_zero, w)
+      use dynamic_memory
+      implicit none
+      integer, intent(in) :: nspinor, nw1, nw2, nc, nf, nfi
+      logical, intent(in) :: init_to_zero
+      type(workarr_locham), intent(out) :: w
+
+      w%nw1 = nw1
+      w%nw2 = nw2
+      w%nyc = nc
+      w%nyf = nf
+      w%nxc = nc
+      w%nxf = nf
+      w%nxf1 = nfi
+      w%nxf2 = nfi
+      w%nxf3 = nfi
+
+      nullify(w%w1)
+      nullify(w%w2)
+      nullify(w%x_c)
+      nullify(w%y_c)
+      nullify(w%x_f1)
+      nullify(w%x_f2)
+      nullify(w%x_f3)
+      nullify(w%x_f)
+      nullify(w%y_f)
+      !allocation of work arrays
+      if (nc > 0 .and. init_to_zero) then
+         w%y_c = f_malloc0_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
+         w%x_c = f_malloc0_ptr((/ w%nxc, nspinor /),id='w%x_c')
+      else if (nc > 0) then
+         w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
+         w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
+      end if
+      if (nf > 0) then
+         w%y_f = f_malloc0_ptr((/ w%nyf, nspinor /),id='w%y_f')
+         w%x_f = f_malloc0_ptr((/ w%nxf, nspinor /),id='w%x_f')
+      end if
+      if (nw1 > 0) w%w1 = f_malloc_ptr(w%nw1,id='w%w1')
+      if (nw2 > 0) w%w2 = f_malloc_ptr(w%nw2,id='w%w2')
+      if (nfi > 0) then
+         w%x_f1 = f_malloc0_ptr((/ w%nxf1, nspinor /),id='w%x_f1')
+         w%x_f2 = f_malloc0_ptr((/ w%nxf2, nspinor /),id='w%x_f2')
+         w%x_f3 = f_malloc0_ptr((/ w%nxf3, nspinor /),id='w%x_f3')
+      end if
+    end subroutine initialize_locham_sized
+
+    subroutine locham_sizes(nw1, nw2, nc, nf, nfi, coarse, interp, fine, geocode, hyb)
+      implicit none
+      integer, intent(out) :: nw1, nw2, nc, nf, nfi
+      integer, dimension(3), intent(in) :: coarse, interp, fine
+      character(len = 1), intent(in) :: geocode
+      logical, intent(in) :: hyb
+
+      integer :: n1, n2, n3, n1i, n2i, n3i, n1f, n2f, n3f
+
+      n1 = coarse(1)
+      n2 = coarse(2)
+      n3 = coarse(3)
+      n1i = interp(1)
+      n2i = interp(2)
+      n3i = interp(3)
+      n1f = fine(1)
+      n2f = fine(2)
+      n3f = fine(3)
+
+      nw1 = 0
+      nw2 = 0
+      nc = 0
+      nf = 0
+      nfi = 0
+      select case(geocode)
+      case('F')
+         !dimensions of work arrays
+         ! shrink convention: nw1>nw2
+         nw1=max(n3*n1i*n2i, n1*n2i*n3i,&
+              2*(n1f+1)*(2*n2f+31)*(2*n3f+31),&
+              2*(n3f+1)*(2*n1f+31)*(2*n2f+31))
+         nw2=max(4*(n2f+1)*(n3f+1)*(2*n1f+31),&
+              4*(n1f+1)*(n2f+1)*(2*n3f+31),&
+              n1*n2*n3i, n1i*n2*n3)
+
+         nfi=(n1f+1)*(n2f+1)*(n3f+1)
+         nc = n1*n2*n3
+         nf = 7 * nfi
+      case('S')
+         nc = n1i*n2i*n3i
+      case('P')
+         if (hyb) then
+            ! Wavefunction expressed everywhere in fine scaling functions (for potential and kinetic energy)
+            nfi=(n1f+1)*(n2f+1)*(n3f+1)
+
+            nw1=max(4*(n2f+1)*(n3f+1)*n1i,&
+                 n1i*(n2+1)*(n3+1),&
+                 2*n3*n1*n2,&      ! for the comb_shrink_hyb_c
+                 4*n3i*(n1f+1)*(n2f+1)) ! for the _f
+
+            nw2=max(2*(n3f+1)*n1i*n2i,&
+                 n3*n1i*n2i,&
+                 4*n2*n3*n1,&   ! for the comb_shrink_hyb_c
+                 2*n2i*n3i*(n1f+1)) ! for the _f
+
+            nc = n1*n2*n3
+            nf = 7*nfi
+         else
+            nc = n1i*n2i*n3i
+         endif
+      case('W')
+         nc = n1i*n2i*n3i
+      end select
+    end subroutine locham_sizes
+
     !> Initialize work arrays for local hamiltonian
-    subroutine initialize_work_arrays_locham_nlr(nlr,lr,nspinor,allocate_arrays,w)
+    subroutine initialize_work_arrays_locham_nlr(nlr,lr,nspinor,w)
       use at_domain, only: domain_periodic_dims,domain_geocode
-      use dictionaries, only: f_err_throw
+      use liborbs_errors
       implicit none
       integer, intent(in) :: nlr, nspinor
       type(locreg_descriptors), dimension(nlr), intent(in) :: lr
-      logical,intent(in) :: allocate_arrays
       type(workarr_locham), intent(out) :: w
       !local variables
-      character(len=*), parameter :: subname='initialize_work_arrays_locham'
       integer :: ilr
-      integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,n1i,n2i,n3i,nw,nww,nf
-!!$      character(len=1) :: geo
+      integer, dimension(3) :: coarse,interp
+      integer :: n1f,n2f,n3f,nw,nww,nf,nc, nfi
       logical :: hyb
 
       ! Determine the maximum array sizes for all locregs 1,..,nlr
       ! If the sizes for a specific locreg are needed, simply call the routine with nlr=1
       ! For the moment the geocode of all locregs must be the same
-      n1=0
-      n2=0
-      n3=0
-      n1i=0
-      n2i=0
-      n3i=0
-      nfl1=1000000000
-      nfl2=1000000000
-      nfl3=1000000000
-      nfu1=0
-      nfu2=0
-      nfu3=0
-!!$      geo=lr(1)%geocode
+      coarse = 0
+      interp = 0
+      n1f=0
+      n2f=0
+      n3f=0
       hyb=lr(1)%hybrid_on
       do ilr=1,nlr
-         n1=max(n1,lr(ilr)%d%n1)
-         n2=max(n2,lr(ilr)%d%n2)
-         n3=max(n3,lr(ilr)%d%n3)
-         n1i=max(n1i,lr(ilr)%mesh%ndims(1))
-         n2i=max(n2i,lr(ilr)%mesh%ndims(2))
-         n3i=max(n3i,lr(ilr)%mesh%ndims(3))
-         nfl1=min(nfl1,lr(ilr)%nboxf(1,1))
-         nfl2=min(nfl2,lr(ilr)%nboxf(1,2))
-         nfl3=min(nfl3,lr(ilr)%nboxf(1,3))
-         nfu1=max(nfu1,lr(ilr)%nboxf(2,1))
-         nfu2=max(nfu2,lr(ilr)%nboxf(2,2))
-         nfu3=max(nfu3,lr(ilr)%nboxf(2,3))
-!!$         if (lr(ilr)%geocode /= geo) stop 'lr(ilr)%geocode/=geo'
+         coarse = max(coarse, lr(ilr)%mesh_coarse%ndims)
+         interp = max(interp ,lr(ilr)%mesh%ndims)
+         n1f=max(n1f,lr(ilr)%nboxf(2,1)-lr(ilr)%nboxf(1,1))
+         n2f=max(n2f,lr(ilr)%nboxf(2,2)-lr(ilr)%nboxf(1,2))
+         n3f=max(n3f,lr(ilr)%nboxf(2,3)-lr(ilr)%nboxf(1,3))
          if (any(domain_periodic_dims(lr(ilr)%mesh%dom) .neqv. domain_periodic_dims(lr(1)%mesh%dom))) &
-             call f_err_throw('The lrs do not have same BC',err_name='BIGDFT_RUNTIME_ERROR')
-         if (lr(ilr)%hybrid_on .neqv. hyb) stop 'lr(ilr)%hybrid_on .neqv. hyb'
+             call f_err_throw('The lrs do not have same BC', err_id = LIBORBS_LOCREG_ERROR())
+         if (lr(ilr)%hybrid_on .neqv. hyb) &
+             call f_err_throw('lr(ilr)%hybrid_on .neqv. hyb', err_id = LIBORBS_LOCREG_ERROR())
       end do
 
-
-      if (allocate_arrays) then !this might create memory leaks if there is no check performed
-         !if (associated(w%xc)) &
-         !     call f_err_throw('Error in initialize_work_arrays_locham: arrays already allocated',&
-         !     err_name='BIGDFT_RUNTIME_ERROR')
-         nullify(w%w1)
-         nullify(w%w2)
-         nullify(w%x_c)
-         nullify(w%y_c)
-         nullify(w%x_f1)
-         nullify(w%x_f2)
-         nullify(w%x_f3)
-         nullify(w%x_f)
-         nullify(w%y_f)
-      end if
-
-
-!!$      select case(geo)
-      select case(domain_geocode(lr(1)%mesh%dom))
-      case('F')
-         !dimensions of work arrays
-         ! shrink convention: nw1>nw2
-         w%nw1=max((n3+1)*(2*n1+31)*(2*n2+31),&
-              (n1+1)*(2*n2+31)*(2*n3+31),&
-              2*(nfu1-nfl1+1)*(2*(nfu2-nfl2)+31)*(2*(nfu3-nfl3)+31),&
-              2*(nfu3-nfl3+1)*(2*(nfu1-nfl1)+31)*(2*(nfu2-nfl2)+31))
-         w%nw2=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*(2*(nfu1-nfl1)+31),&
-              4*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(2*(nfu3-nfl3)+31),&
-              (n1+1)*(n2+1)*(2*n3+31),&
-              (2*n1+31)*(n2+1)*(n3+1))
-         w%nyc=(n1+1)*(n2+1)*(n3+1)
-         w%nyf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxc=(n1+1)*(n2+1)*(n3+1)
-         w%nxf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxf1=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxf2=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxf3=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-
-         !allocation of work arrays
-         if (allocate_arrays) then
-            !w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c')
-            w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
-            w%y_f = f_malloc_ptr((/ w%nyf, nspinor /),id='w%y_f')
-            w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-            w%x_f = f_malloc_ptr((/ w%nxf, nspinor /),id='w%x_f')
-            w%w1 = f_malloc_ptr(w%nw1,id='w%w1')
-            w%w2 = f_malloc_ptr(w%nw2,id='w%w2')
-            w%x_f1 = f_malloc_ptr((/ w%nxf1, nspinor /),id='w%x_f1')
-            w%x_f2 = f_malloc_ptr((/ w%nxf2, nspinor /),id='w%x_f2')
-            w%x_f3 = f_malloc_ptr((/ w%nxf3, nspinor /),id='w%x_f3')
-         end if
-
-         !initialisation of the work arrays
-         call f_zero(w%x_f1)
-         call f_zero(w%x_f2)
-         call f_zero(w%x_f3)
-         call f_zero(w%x_c)
-         call f_zero(w%x_f)
-         call f_zero(w%y_c)
-         call f_zero(w%y_f)
-
-      case('S')
-         w%nw1=0
-         w%nw2=0
-         w%nyc=n1i*n2i*n3i
-         w%nyf=0
-         w%nxc=n1i*n2i*n3i
-         w%nxf=0
-         w%nxf1=0
-         w%nxf2=0
-         w%nxf3=0
-
-         !allocation of work arrays
-         if (allocate_arrays) then
-            w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-            !w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c')
-            w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
-         end if
-
-      case('P')
-         if (hyb) then
-            ! Wavefunction expressed everywhere in fine scaling functions (for potential and kinetic energy)
-            nf=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-
-            nw=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*(2*n1+2),(2*n1+2)*(n2+2)*(n3+2))
-            nw=max(nw,2*(n3+1)*(n1+1)*(n2+1))      ! for the comb_shrink_hyb_c
-            nw=max(nw,4*(2*n3+2)*(nfu1-nfl1+1)*(nfu2-nfl2+1)) ! for the _f
-
-            nww=max(2*(nfu3-nfl3+1)*(2*n1+2)*(2*n2+2),(n3+1)*(2*n1+2)*(2*n2+2))
-            nww=max(nww,4*(n2+1)*(n3+1)*(n1+1))   ! for the comb_shrink_hyb_c
-            nww=max(nww,2*(2*n2+2)*(2*n3+2)*(nfu1-nfl1+1)) ! for the _f
-
-            w%nw1=nw
-            w%nw2=nww
-            w%nxc=(n1+1)*(n2+1)*(n3+1)
-            w%nyc=(n1+1)*(n2+1)*(n3+1)
-            w%nxf=7*nf
-            w%nyf=7*nf
-            w%nxf1=nf
-            w%nxf2=nf
-            w%nxf3=nf
-
-            !w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c')
-            w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
-            w%y_f = f_malloc_ptr((/ w%nyf, nspinor /),id='w%y_f')
-            w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-            w%x_f = f_malloc_ptr((/ w%nxf, nspinor /),id='w%x_f')
-            w%w1 = f_malloc_ptr(w%nw1,id='w%w1')
-            w%w2 = f_malloc_ptr(w%nw2,id='w%w2')
-            w%x_f1 = f_malloc_ptr((/ w%nxf1, nspinor /),id='w%x_f1')
-            w%x_f2 = f_malloc_ptr((/ w%nxf2, nspinor /),id='w%x_f2')
-            w%x_f3 = f_malloc_ptr((/ w%nxf3, nspinor /),id='w%x_f3')
-
-         else
-
-            w%nw1=0
-            w%nw2=0
-            w%nyc=n1i*n2i*n3i
-            w%nyf=0
-            w%nxc=n1i*n2i*n3i
-            w%nxf=0
-            w%nxf1=0
-            w%nxf2=0
-            w%nxf3=0
-
-            if (allocate_arrays) then
-               w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-               !w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c')
-               w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
-            end if
-         endif
-      case('W')
-
-         w%nw1=0
-         w%nw2=0
-         w%nyc=n1i*n2i*n3i
-         w%nyf=0
-         w%nxc=n1i*n2i*n3i
-         w%nxf=0
-         w%nxf1=0
-         w%nxf2=0
-         w%nxf3=0
-
-         !allocation of work arrays
-         if (allocate_arrays) then
-            w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-            w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c')
-         end if
-
-      end select
-
+      call locham_sizes(nw, nww, nc, nf, nfi, coarse, interp, &
+           (/ n1f, n2f, n3f /), domain_geocode(lr(1)%mesh%dom), hyb)
+      call initialize_locham_sized(nspinor, nw, nww, nc, nf, nfi, .false., w)
     END SUBROUTINE initialize_work_arrays_locham_nlr
 
-
     !> Initialize work arrays for local hamiltonian
-    subroutine initialize_work_arrays_locham_llr(lr,nspinor,allocate_arrays,w)
+    subroutine initialize_work_arrays_locham_llr(lr,nspinor,w)
       use at_domain, only: domain_geocode
       implicit none
       integer, intent(in) ::  nspinor
       type(locreg_descriptors), intent(in) :: lr
-      logical,intent(in) :: allocate_arrays
       type(workarr_locham), intent(out) :: w
       !local variables
-      character(len=*), parameter :: subname='initialize_work_arrays_locham'
-      integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,n1i,n2i,n3i,nw,nww,nf
+      integer :: n1f,n2f,n3f,nw,nww,nf,nc, nfi
 
-      ! Determine the maximum array sizes for all locregs 1,..,nlr
-      ! If the sizes for a specific locreg are needed, simply call the routine with nlr=1
-      ! For the moment the geocode of all locregs must be the same
-      n1=lr%d%n1
-      n2=lr%d%n2
-      n3=lr%d%n3
-      n1i=lr%mesh%ndims(1)
-      n2i=lr%mesh%ndims(2)
-      n3i=lr%mesh%ndims(3)
-      nfl1=lr%nboxf(1,1)
-      nfl2=lr%nboxf(1,2)
-      nfl3=lr%nboxf(1,3)
-      nfu1=lr%nboxf(2,1)
-      nfu2=lr%nboxf(2,2)
-      nfu3=lr%nboxf(2,3)
+      n1f = lr%nboxf(2,1) - lr%nboxf(1,1)
+      n2f = lr%nboxf(2,2) - lr%nboxf(1,2)
+      n3f = lr%nboxf(2,3) - lr%nboxf(1,3)
+      call locham_sizes(nw, nww, nc, nf, nfi, lr%mesh_coarse%ndims, lr%mesh%ndims, &
+           (/ n1f, n2f, n3f /), domain_geocode(lr%mesh%dom), lr%hybrid_on)
+      call initialize_locham_sized(nspinor, nw, nww, nc, nf, nfi, &
+           domain_geocode(lr%mesh%dom) == 'F', w)
+    END SUBROUTINE initialize_work_arrays_locham_llr
 
+    !> Reset work array sizes for given lr
+    subroutine reset_work_arrays_locham(w, lr)
+      use at_domain, only: domain_geocode
+      use liborbs_errors
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+      type(workarr_locham), intent(inout) :: w
+      !local variables
+      integer :: n1f,n2f,n3f,nw,nww,nf,nc, nfi
 
-      if (allocate_arrays) then !this might create memory leaks if there is no check performed
-         !if (associated(w%xc)) &
-         !     call f_err_throw('Error in initialize_work_arrays_locham: arrays already allocated',&
-         !     err_name='BIGDFT_RUNTIME_ERROR')
-         nullify(w%w1)
-         nullify(w%w2)
-         nullify(w%x_c)
-         nullify(w%y_c)
-         nullify(w%x_f1)
-         nullify(w%x_f2)
-         nullify(w%x_f3)
-         nullify(w%x_f)
-         nullify(w%y_f)
-      end if
+      n1f = lr%nboxf(2,1) - lr%nboxf(1,1)
+      n2f = lr%nboxf(2,2) - lr%nboxf(1,2)
+      n3f = lr%nboxf(2,3) - lr%nboxf(1,3)
+      call locham_sizes(nw, nww, nc, nf, nfi, lr%mesh_coarse%ndims, lr%mesh%ndims, &
+           (/ n1f, n2f, n3f /), domain_geocode(lr%mesh%dom), lr%hybrid_on)
+      if (f_err_raise(nw > size(w%w1), "too small w1 size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
+           f_err_raise(nww > size(w%w2), "too small w2 size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
+           f_err_raise(nc > size(w%x_c), "too small x_c size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
+           f_err_raise(nf > size(w%x_f), "too small x_f size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
+           f_err_raise(nfi > size(w%x_f1), "too small x_fi size in reset", err_id = LIBORBS_LOCREG_ERROR())) return
+      
+      w%nw1 = nw
+      w%nw2 = nww
+      w%nyc = nc
+      w%nyf = nf
+      w%nxc = nc
+      w%nxf = nf
+      w%nxf1 = nfi
+      w%nxf2 = nfi
+      w%nxf3 = nfi
 
-
-!!$      select case(lr%geocode)
-      select case(domain_geocode(lr%mesh%dom))
-      case('F')
-         !dimensions of work arrays
-         ! shrink convention: nw1>nw2
-         w%nw1=max((n3+1)*(2*n1+31)*(2*n2+31),&
-              (n1+1)*(2*n2+31)*(2*n3+31),&
-              2*(nfu1-nfl1+1)*(2*(nfu2-nfl2)+31)*(2*(nfu3-nfl3)+31),&
-              2*(nfu3-nfl3+1)*(2*(nfu1-nfl1)+31)*(2*(nfu2-nfl2)+31))
-         w%nw2=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*(2*(nfu1-nfl1)+31),&
-              4*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(2*(nfu3-nfl3)+31),&
-              (n1+1)*(n2+1)*(2*n3+31),&
-              (2*n1+31)*(n2+1)*(n3+1))
-         w%nyc=(n1+1)*(n2+1)*(n3+1)
-         w%nyf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxc=(n1+1)*(n2+1)*(n3+1)
-         w%nxf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxf1=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxf2=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxf3=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-
-         !allocation of work arrays
-         if (allocate_arrays) then
-            !w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c')
-            w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
-            w%y_f = f_malloc_ptr((/ w%nyf, nspinor /),id='w%y_f')
-            w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-            w%x_f = f_malloc_ptr((/ w%nxf, nspinor /),id='w%x_f')
-            w%w1 = f_malloc_ptr(w%nw1,id='w%w1')
-            w%w2 = f_malloc_ptr(w%nw2,id='w%w2')
-            w%x_f1 = f_malloc_ptr((/ w%nxf1, nspinor /),id='w%x_f1')
-            w%x_f2 = f_malloc_ptr((/ w%nxf2, nspinor /),id='w%x_f2')
-            w%x_f3 = f_malloc_ptr((/ w%nxf3, nspinor /),id='w%x_f3')
-         end if
-
-         !initialisation of the work arrays
+      if (domain_geocode(lr%mesh%dom) == 'F') then
+         call f_zero(w%x_c)
+         call f_zero(w%y_c)
+         call f_zero(w%x_f)
+         call f_zero(w%y_f)
          call f_zero(w%x_f1)
          call f_zero(w%x_f2)
          call f_zero(w%x_f3)
-         call f_zero(w%x_c)
-         call f_zero(w%x_f)
-         call f_zero(w%y_c)
-         call f_zero(w%y_f)
-
-      case('S')
-         w%nw1=0
-         w%nw2=0
-         w%nyc=n1i*n2i*n3i
-         w%nyf=0
-         w%nxc=n1i*n2i*n3i
-         w%nxf=0
-         w%nxf1=0
-         w%nxf2=0
-         w%nxf3=0
-
-         !allocation of work arrays
-         if (allocate_arrays) then
-            w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-            !w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c')
-            w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
-         end if
-
-      case('P')
-         if (lr%hybrid_on) then
-            ! Wavefunction expressed everywhere in fine scaling functions (for potential and kinetic energy)
-            nf=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-
-            nw=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*(2*n1+2),(2*n1+2)*(n2+2)*(n3+2))
-            nw=max(nw,2*(n3+1)*(n1+1)*(n2+1))      ! for the comb_shrink_hyb_c
-            nw=max(nw,4*(2*n3+2)*(nfu1-nfl1+1)*(nfu2-nfl2+1)) ! for the _f
-
-            nww=max(2*(nfu3-nfl3+1)*(2*n1+2)*(2*n2+2),(n3+1)*(2*n1+2)*(2*n2+2))
-            nww=max(nww,4*(n2+1)*(n3+1)*(n1+1))   ! for the comb_shrink_hyb_c
-            nww=max(nww,2*(2*n2+2)*(2*n3+2)*(nfu1-nfl1+1)) ! for the _f
-
-            w%nw1=nw
-            w%nw2=nww
-            w%nxc=(n1+1)*(n2+1)*(n3+1)
-            w%nyc=(n1+1)*(n2+1)*(n3+1)
-            w%nxf=7*nf
-            w%nyf=7*nf
-            w%nxf1=nf
-            w%nxf2=nf
-            w%nxf3=nf
-
-            !w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c')
-            w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
-            w%y_f = f_malloc_ptr((/ w%nyf, nspinor /),id='w%y_f')
-            w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-            w%x_f = f_malloc_ptr((/ w%nxf, nspinor /),id='w%x_f')
-            w%w1 = f_malloc_ptr(w%nw1,id='w%w1')
-            w%w2 = f_malloc_ptr(w%nw2,id='w%w2')
-            w%x_f1 = f_malloc_ptr((/ w%nxf1, nspinor /),id='w%x_f1')
-            w%x_f2 = f_malloc_ptr((/ w%nxf2, nspinor /),id='w%x_f2')
-            w%x_f3 = f_malloc_ptr((/ w%nxf3, nspinor /),id='w%x_f3')
-
-         else
-
-            w%nw1=0
-            w%nw2=0
-            w%nyc=n1i*n2i*n3i
-            w%nyf=0
-            w%nxc=n1i*n2i*n3i
-            w%nxf=0
-            w%nxf1=0
-            w%nxf2=0
-            w%nxf3=0
-
-            if (allocate_arrays) then
-               w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-               !w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c')
-               w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
-            end if
-         endif
-      case('W')
-         w%nw1=0
-         w%nw2=0
-         w%nyc=n1i*n2i*n3i
-         w%nyf=0
-         w%nxc=n1i*n2i*n3i
-         w%nxf=0
-         w%nxf1=0
-         w%nxf2=0
-         w%nxf3=0
-
-         !allocation of work arrays
-         if (allocate_arrays) then
-            w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-            w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c') !alignment?
-         end if
-
-      end select
-
-    END SUBROUTINE initialize_work_arrays_locham_llr
-
+      end if
+    end subroutine reset_work_arrays_locham
 
     subroutine memspace_work_arrays_locham(lr,memwork) !n(c) nspinor (arg:2)
       use at_domain, only: domain_geocode
@@ -678,171 +504,17 @@ module locreg_operations
       type(locreg_descriptors), intent(in) :: lr
       integer(kind=8), intent(out) :: memwork
       !local variables
-      integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,n1i,n2i,n3i,nw,nww,nf
-      integer :: nw1,nw2,nxc,nxf,nyc,nyf,nxf1,nxf2,nxf3
+      integer :: n1f,n2f,n3f
+      integer :: nw1,nw2,nc,nf,nfi
 
-      n1=lr%d%n1
-      n2=lr%d%n2
-      n3=lr%d%n3
-      n1i=lr%mesh%ndims(1)
-      n2i=lr%mesh%ndims(2)
-      n3i=lr%mesh%ndims(3)
-      nfl1=lr%nboxf(1,1)
-      nfl2=lr%nboxf(1,2)
-      nfl3=lr%nboxf(1,3)
-      nfu1=lr%nboxf(2,1)
-      nfu2=lr%nboxf(2,2)
-      nfu3=lr%nboxf(2,3)
+      n1f = lr%nboxf(2,1) - lr%nboxf(1,1)
+      n2f = lr%nboxf(2,2) - lr%nboxf(1,2)
+      n3f = lr%nboxf(2,3) - lr%nboxf(1,3)
 
-!!$      select case(lr%geocode)
-      select case(domain_geocode(lr%mesh%dom))
-      case('F')
-         !dimensions of work arrays
-         ! shrink convention: nw1>nw2
-         nw1=max((n3+1)*(2*n1+31)*(2*n2+31),&
-              (n1+1)*(2*n2+31)*(2*n3+31),&
-              2*(nfu1-nfl1+1)*(2*(nfu2-nfl2)+31)*(2*(nfu3-nfl3)+31),&
-              2*(nfu3-nfl3+1)*(2*(nfu1-nfl1)+31)*(2*(nfu2-nfl2)+31))
-
-         nw2=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*(2*(nfu1-nfl1)+31),&
-              4*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(2*(nfu3-nfl3)+31),&
-              (n1+1)*(n2+1)*(2*n3+31),&
-              (2*n1+31)*(n2+1)*(n3+1))
-
-         nyc=(n1+1)*(n2+1)*(n3+1)
-         nyf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         nxc=(n1+1)*(n2+1)*(n3+1)
-         nxf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         nxf1=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         nxf2=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         nxf3=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-
-      case('S')
-         nw1=0
-         nw2=0
-         nyc=n1i*n2i*n3i
-         nyf=0
-         nxc=n1i*n2i*n3i
-         nxf=0
-         nxf1=0
-         nxf2=0
-         nxf3=0
-
-      case('P')
-         if (lr%hybrid_on) then
-            ! Wavefunction expressed everywhere in fine scaling functions (for potential and kinetic energy)
-            nf=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-
-            nw=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*(2*n1+2),(2*n1+2)*(n2+2)*(n3+2))
-            nw=max(nw,2*(n3+1)*(n1+1)*(n2+1))      ! for the comb_shrink_hyb_c
-            nw=max(nw,4*(2*n3+2)*(nfu1-nfl1+1)*(nfu2-nfl2+1)) ! for the _f
-
-            nww=max(2*(nfu3-nfl3+1)*(2*n1+2)*(2*n2+2),(n3+1)*(2*n1+2)*(2*n2+2))
-            nww=max(nww,4*(n2+1)*(n3+1)*(n1+1))   ! for the comb_shrink_hyb_c
-            nww=max(nww,2*(2*n2+2)*(2*n3+2)*(nfu1-nfl1+1)) ! for the _f
-
-            nw1=nw
-            nw2=nww
-            nxc=(n1+1)*(n2+1)*(n3+1)
-            nyc=(n1+1)*(n2+1)*(n3+1)
-            nxf=7*nf
-            nyf=7*nf
-            nxf1=nf
-            nxf2=nf
-            nxf3=nf
-
-         else
-
-            nw1=0
-            nw2=0
-            nyc=n1i*n2i*n3i
-            nyf=0
-            nxc=n1i*n2i*n3i
-            nxf=0
-            nxf1=0
-            nxf2=0
-            nxf3=0
-
-         endif
-      case('W')
-
-         nw1=0
-         nw2=0
-         nyc=n1i*n2i*n3i
-         nyf=0
-         nxc=n1i*n2i*n3i
-         nxf=0
-         nxf1=0
-         nxf2=0
-         nxf3=0
-
-      case default
-         nw1 = 0
-         nw2 = 0
-         nyc=0
-         nyf=0
-         nxc=0
-         nxf=0
-         nxf1=0
-         nxf2=0
-         nxf3=0
-      end select
-
-      memwork=nw1+nw2+nxc+nxf+nyc+nyf+nxf1+nxf2+nxf3
-
+      call locham_sizes(nw1, nw2, nc, nf, nfi, lr%mesh_coarse%ndims, lr%mesh%ndims, &
+           (/ n1f, n2f, n3f /), domain_geocode(lr%mesh%dom), lr%hybrid_on)
+      memwork=nw1+nw2+nc+nf+nc+nf+3*nfi
     END SUBROUTINE memspace_work_arrays_locham
-
-
-    !> Set to zero the work arrays for local hamiltonian
-    subroutine zero_work_arrays_locham(lr,w)
-      use at_domain, only: domain_geocode
-      implicit none
-      type(locreg_descriptors), intent(in) :: lr
-      type(workarr_locham), intent(inout) :: w
-      !local variables
-      integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
-
-      n1=lr%d%n1
-      n2=lr%d%n2
-      n3=lr%d%n3
-      nfl1=lr%nboxf(1,1)
-      nfl2=lr%nboxf(1,2)
-      nfl3=lr%nboxf(1,3)
-      nfu1=lr%nboxf(2,1)
-      nfu2=lr%nboxf(2,2)
-      nfu3=lr%nboxf(2,3)
-
-!!$      select case(lr%geocode)
-      select case(domain_geocode(lr%mesh%dom))
-
-      case('F')
-
-         w%nyc=(n1+1)*(n2+1)*(n3+1)
-         w%nyf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxc=(n1+1)*(n2+1)*(n3+1)
-         w%nxf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxf1=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxf2=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxf3=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-
-         !initialisation of the work arrays
-         call f_zero(w%x_f1)
-         call f_zero(w%x_f2)
-         call f_zero(w%x_f3)
-         call f_zero(w%x_c)
-         call f_zero(w%x_f)
-         call f_zero(w%y_c)
-         call f_zero(w%y_f)
-
-      case('S')
-
-      case('P')
-
-      case('W')
-
-      end select
-
-    END SUBROUTINE zero_work_arrays_locham
 
 
     subroutine deallocate_work_arrays_locham(w)
