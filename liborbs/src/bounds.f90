@@ -50,8 +50,7 @@ module bounds
 
 
   !> Public routines
-  public :: locreg_bounds, locreg_bounds_from_grids
-  public :: wfd_to_logrids
+  public :: locreg_bounds_from_grids
   public :: make_bounds
   public :: make_all_ib
   public :: ext_buffers,ext_buffers_coarse
@@ -602,111 +601,6 @@ module bounds
            bounds%kb%ibyz_f,bounds%gb%ibyz_ff,bounds%gb%ibzxx_f,bounds%gb%ibxxyy_f,&
            bounds%ibyyzz_r)
     end subroutine locreg_bounds_from_grids
-
-    !> Calculates the bounds arrays needed for convolutions
-    subroutine locreg_bounds(n1,n2,n3,nboxf,wfd,bounds)
-      use dynamic_memory
-      use f_precisions, only: f_byte
-      implicit none
-      !Arguments
-      integer, intent(in) :: n1,n2,n3
-      integer, dimension(2, 3), intent(in) :: nboxf
-      type(wavefunctions_descriptors), intent(in) :: wfd
-      type(convolutions_bounds), intent(out) :: bounds
-      !Local variables
-      character(len=*), parameter :: subname='locreg_bounds'
-      logical(f_byte), dimension(:,:,:), allocatable :: logrid_c,logrid_f
-
-      call f_routine(id=subname)
-
-      !define logrids
-      logrid_c = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid_c')
-      logrid_f = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid_f')
-
-      call wfd_to_logrids(n1,n2,n3,wfd,logrid_c,logrid_f)
-
-      call locreg_bounds_from_grids(n1,n2,n3,nboxf, logrid_c, logrid_f, bounds)
-
-      call f_free(logrid_c)
-      call f_free(logrid_f)
-
-      call f_release_routine()
-
-    END SUBROUTINE locreg_bounds
-
-    subroutine wfd_to_logrids(n1,n2,n3,wfd,logrid_c,logrid_f)
-      use f_precisions, only: f_byte
-      implicit none
-      !Arguments
-      integer, intent(in) :: n1,n2,n3
-      type(wavefunctions_descriptors), intent(in) :: wfd
-      logical(f_byte), dimension(0:n1,0:n2,0:n3), intent(out) :: logrid_c,logrid_f
-      !local variables
-      integer :: iseg,j0,j1,ii,i1,i2,i3,i0,nvctr_check,i,n1p1,np
-
-      n1p1=n1+1
-      np=n1p1*(n2+1)
-
-      !coarse part
-      logrid_c(:,:,:)=.false.
-      !control variable
-      nvctr_check=0
-      !write(*,*) 'np, n1p1', np, n1p1
-      do iseg=1,wfd%nseg_c
-         j0=wfd%keygloc(1,iseg)
-         j1=wfd%keygloc(2,iseg)
-         ii=j0-1
-         i3=ii/np
-         ii=ii-i3*np
-         i2=ii/n1p1
-         i0=ii-i2*n1p1
-         i1=i0+j1-j0
-         do i=i0,i1
-            nvctr_check=nvctr_check+1
-            logrid_c(i,i2,i3)=.true.
-         end do
-      end do
-      !check
-      if (nvctr_check /= wfd%nvctr_c) then
-         write(*,'(1x,a,3(i6))')&
-              'ERROR: problem in wfd_to_logrid(coarse)',nvctr_check,wfd%nvctr_c,wfd%nseg_c
-         stop
-      end if
-      !!do i3=0,n3
-      !!  do i2=0,n2
-      !!    do i1=0,n1
-      !!      write(700,'(a,3i9,l)') 'i1, i2, i3, logrid_c(i1,i2,i3)', i1, i2, i3, logrid_c(i1,i2,i3)
-      !!    end do
-      !!  end do
-      !!end do
-
-      !fine part
-      logrid_f(:,:,:)=.false.
-      !control variable
-      nvctr_check=0
-      do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
-         j0=wfd%keygloc(1,iseg)
-         j1=wfd%keygloc(2,iseg)
-         ii=j0-1
-         i3=ii/np
-         ii=ii-i3*np
-         i2=ii/n1p1
-         i0=ii-i2*n1p1
-         i1=i0+j1-j0
-         do i=i0,i1
-            nvctr_check=nvctr_check+1
-            logrid_f(i,i2,i3)=.true.
-         end do
-      end do
-      !check
-      if (nvctr_check /= wfd%nvctr_f) then
-         write(*,'(1x,a,2(i6))')&
-              'ERROR: problem in wfd_to_logrid(fine)',nvctr_check,wfd%nvctr_f
-         stop
-      end if
-
-    END SUBROUTINE wfd_to_logrids
-
 
     subroutine make_bounds(n1,n2,n3,logrid,ibyz,ibxz,ibxy)
        use f_precisions, only: f_byte

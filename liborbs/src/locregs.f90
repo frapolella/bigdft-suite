@@ -74,6 +74,7 @@ module locregs
   public :: init_lr, init_llr_from_spheres, init_llr_from_centers
   public :: copy_locreg_descriptors
   public :: deallocate_locreg_descriptors
+  public :: draw_locregs
   public :: check_overlap
   public :: get_isf_offset,ensure_locreg_bounds
 
@@ -961,16 +962,34 @@ contains
 
 
   subroutine ensure_locreg_bounds(lr)
-    use bounds, only: locreg_bounds
+    use dynamic_memory
+    use f_precisions, only: f_byte
+    use compression
+    use bounds, only: locreg_bounds_from_grids
     implicit none
     type(locreg_descriptors), intent(inout) :: lr
+    logical(f_byte), dimension(:,:,:), allocatable :: logrid_c,logrid_f
 
     !take this as exemple of already associated bounds
     if (associated(lr%bounds%kb%ibyz_c)) return
 
-    call locreg_bounds(lr%d%n1,lr%d%n2,lr%d%n3,&
-         lr%nboxf,lr%wfd,lr%bounds)
+    call f_routine(id='ensure_locreg_bounds')
 
+    !define logrids
+    logrid_c = f_malloc(lr%mesh_coarse%ndims, id='logrid_c')
+    logrid_f = f_malloc(lr%mesh_coarse%ndims, id='logrid_f')
+
+    call wfd_to_logrids(lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2), &
+         lr%mesh_coarse%ndims(3), lr%wfd, logrid_c, logrid_f)
+
+    call locreg_bounds_from_grids(lr%mesh_coarse%ndims(1)-1, &
+         lr%mesh_coarse%ndims(2)-1, lr%mesh_coarse%ndims(3)-1, &
+         lr%nboxf, logrid_c, logrid_f, lr%bounds)
+
+    call f_free(logrid_c)
+    call f_free(logrid_f)
+
+    call f_release_routine()
   end subroutine ensure_locreg_bounds
 
 
@@ -1750,6 +1769,74 @@ contains
       ioffset(3) = lr%nboxi(1,3) - nli(3) - 1
 
     end function get_isf_offset
+    
+    subroutine draw_locregs(nlr,hx,hy,hz,Llr)
+      use liborbs_precisions
+      use compression
+      use dynamic_memory
+      use f_precisions, only: f_byte
+      implicit none
+      integer, intent(in) :: nlr
+      real(gp), intent(in) :: hx,hy,hz
+      type(locreg_descriptors), dimension(nlr), intent(in) :: Llr
+      !local variables
+      character(len=*), parameter :: subname='draw_locregs'
+      character(len=4) :: message
+      integer :: i1,i2,i3,ilr,nvctr_tot
+      logical(f_byte), dimension(:,:,:), allocatable :: logrid_c,logrid_f
 
+      !calculate total number
+      nvctr_tot=0
+      do ilr=1,nlr
+         nvctr_tot=nvctr_tot+Llr(ilr)%wfd%nvctr_c+Llr(ilr)%wfd%nvctr_f
+      end do
+
+      !open file for writing
+      open(unit=22,file='locregs.xyz',status='unknown')
+      write(22,*) nvctr_tot,' atomic'
+      write(22,*)'coarse and fine points of all the different localisation regions'
+
+      do ilr=1,nlr
+         !define logrids
+         logrid_c = f_malloc(Llr(ilr)%mesh_coarse%ndims,id='logrid_c')
+         logrid_f = f_malloc(Llr(ilr)%mesh_coarse%ndims,id='logrid_f')
+
+         call wfd_to_logrids(Llr(ilr)%mesh_coarse%ndims(1), &
+              Llr(ilr)%mesh_coarse%ndims(2), Llr(ilr)%mesh_coarse%ndims(3), &
+              Llr(ilr)%wfd, logrid_c,logrid_f)
+
+         write(message,'(1a,i0)')'g',ilr
+         do i3=1,Llr(ilr)%mesh_coarse%ndims(3)
+            do i2=1,Llr(ilr)%mesh_coarse%ndims(2)
+               do i1=1,Llr(ilr)%mesh_coarse%ndims(1)
+                  if (logrid_c(i1,i2,i3))&
+                       write(22,'(a4,2x,3(1x,e10.3))') message, &
+                       real(i1-1+Llr(ilr)%nboxc(1,1),gp)*hx, &
+                       real(i2-1+Llr(ilr)%nboxc(1,2),gp)*hy, &
+                       real(i3-1+Llr(ilr)%nboxc(1,3),gp)*hz
+               enddo
+            enddo
+         end do
+         write(message,'(1a,i0)')'G',ilr
+         do i3=1,Llr(ilr)%mesh_coarse%ndims(3)
+            do i2=1,Llr(ilr)%mesh_coarse%ndims(2)
+               do i1=1,Llr(ilr)%mesh_coarse%ndims(1)
+                  if (logrid_f(i1,i2,i3))&
+                       write(22,'(a4,2x,3(1x,e10.3))') message, &
+                       real(i1-1+Llr(ilr)%nboxc(1,1),gp)*hx, &
+                       real(i2-1+Llr(ilr)%nboxc(1,2),gp)*hy, &
+                       real(i3-1+Llr(ilr)%nboxc(1,3),gp)*hz
+               enddo
+            enddo
+         enddo
+
+
+         call f_free(logrid_c)
+         call f_free(logrid_f)
+      end do
+
+      !close file for writing
+      close(unit=22)  
+    END SUBROUTINE draw_locregs
 
 end module locregs
