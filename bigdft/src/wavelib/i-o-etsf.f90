@@ -1198,6 +1198,7 @@ subroutine write_waves_etsf(iproc,filename,orbs,n1,n2,n3,hx,hy,hz,at,rxyz,wfd,ps
    END SUBROUTINE etsf_write_global
 
    subroutine build_grid(n1,n2,n3,nvctr, gcoord, wfd)
+      use compression
       integer, intent(in) :: n1, n2, n3
       type(wavefunctions_descriptors), intent(in) :: wfd
       integer, intent(out) :: nvctr(wfd%nvctr_c)
@@ -1211,15 +1212,8 @@ subroutine write_waves_etsf(iproc,filename,orbs,n1,n2,n3,hx,hy,hz,at,rxyz,wfd,ps
       ! coarse part
       coeff_map = 0
       do iseg = 1, wfd%nseg_c
-         jj = wfd%keyvloc(iseg)
-         j0 = wfd%keygloc(1, iseg)
-         j1 = wfd%keygloc(2, iseg)
-         ii = j0 - 1
-         i3 = ii / ((n1 + 1) * (n2 + 1))
-         ii = ii - i3 * (n1 + 1) * (n2 + 1)
-         i2 = ii / (n1 + 1)
-         i0 = ii - i2 * (n1 + 1)
-         i1 = i0 + j1 - j0
+         call local_segment_to_grid(wfd, iseg, (n1 + 1), (n1 + 1) * (n2 + 1), &
+              i0, i1, i2, i3, jj)
          do i = i0, i1
             iGrid = i - i0 + jj
             coeff_map(i, i2, i3) = iGrid
@@ -1229,15 +1223,8 @@ subroutine write_waves_etsf(iproc,filename,orbs,n1,n2,n3,hx,hy,hz,at,rxyz,wfd,ps
       end do
       ! fine part
       do iseg = 1, wfd%nseg_f
-         jj = wfd%keyvloc(wfd%nseg_c + iseg)
-         j0 = wfd%keygloc(1, wfd%nseg_c + iseg)
-         j1 = wfd%keygloc(2, wfd%nseg_c + iseg)
-         ii = j0 - 1
-         i3 = ii / ((n1 + 1) * (n2 + 1))
-         ii = ii - i3 * (n1 + 1) * (n2 + 1)
-         i2 = ii / (n1 + 1)
-         i0 = ii - i2 * (n1 + 1)
-         i1 = i0 + j1 - j0
+         call local_segment_to_grid(wfd, wfd%nseg_c + iseg, (n1 + 1), (n1 + 1) * (n2 + 1), &
+              i0, i1, i2, i3, jj)
          do i = i0, i1
             iGrid = coeff_map(i , i2 , i3)
             nvctr(iGrid) = nvctr(iGrid) + 7

@@ -311,6 +311,7 @@ module communications_init
       use module_bigdft_profiling
       use module_bigdft_output
       use bounds, only: get_extent_of_overlap
+      use compression
       implicit none
 
       ! Calling arguments
@@ -400,11 +401,8 @@ module communications_init
                   ii=j0-1
                   i3=ii/np+1
                   if (i3>=ise(1,ithread) .and. i3<=ise(2,ithread)) then
+                     call segment_to_grid(lzd%llr(ilr)%wfd, iseg, n1p1, np, i0, i1, i2, i3)
 
-                      j0=lzd%llr(ilr)%wfd%keyglob(1,iseg)
-                      j1=lzd%llr(ilr)%wfd%keyglob(2,iseg)
-                      ii=j0-1
-                      i3=ii/np
                       ii3=i3
 
                       !write(*,*) 'ithread, jj3, ise(:,ithread)',ithread, jj3, ise(:,ithread)
@@ -419,10 +417,6 @@ module communications_init
                               ii3, i3start, lzd%glr%mesh_coarse%ndims(3)-1, jj3, j3start
                           call f_err_throw('strange 2.2')
                       end if
-                      ii=ii-i3*np
-                      i2=ii/n1p1
-                      i0=ii-i2*n1p1
-                      i1=i0+j1-j0
                       ii2=i2
                       do i=i0,i1
                           ii1=i
@@ -528,11 +522,7 @@ module communications_init
                   ii=j0-1
                   i3=ii/np+1
                   if (i3>=ise(1,ithread) .and. i3<=ise(2,ithread)) then
-
-                      j0=lzd%llr(ilr)%wfd%keyglob(1,iseg)
-                      j1=lzd%llr(ilr)%wfd%keyglob(2,iseg)
-                      ii=j0-1
-                      i3=ii/np
+                     call segment_to_grid(lzd%llr(ilr)%wfd, iseg, n1p1, np, i0, i1, i2, i3)
                       ii3=i3
                       jj3=modulo(ii3-i3start,lzd%glr%mesh_coarse%ndims(3))+1
                       if (jj3>j3end) then
@@ -545,10 +535,6 @@ module communications_init
                               ii3, i3start, lzd%glr%mesh_coarse%ndims(3)-1, jj3, j3start
                           call f_err_throw('strange 1.2')
                       end if
-                      ii=ii-i3*np
-                      i2=ii/n1p1
-                      i0=ii-i2*n1p1
-                      i1=i0+j1-j0
                       ii2=i2
                       do i=i0,i1
                           ii1=i
@@ -642,6 +628,7 @@ module communications_init
       use module_bigdft_errors
       use module_bigdft_arrays
       use module_bigdft_profiling
+      use compression
       implicit none
 
       ! Calling arguments
@@ -781,17 +768,9 @@ module communications_init
           n1p1=lzd%glr%mesh_coarse%ndims(1)
           np=n1p1*lzd%glr%mesh_coarse%ndims(2)
           do iseg=1,lzd%glr%wfd%nseg_c
-              j0=lzd%glr%wfd%keyglob(1,iseg)
-              j1=lzd%glr%wfd%keyglob(2,iseg)
-              ii=j0-1
-              i3=ii/np
+             call segment_to_grid(lzd%glr%wfd, iseg, n1p1, np, i0, i1, i2, i3)
               if (i3+1<i3s) cycle
               if (i3+1>i3s+n3p-1) exit
-              ii3=i3-i3s+1
-              ii=ii-i3*np
-              i2=ii/n1p1
-              i0=ii-i2*n1p1
-              i1=i0+j1-j0
               do i=i0,i1
                   points_per_process(iproc) = points_per_process(iproc) + 1
               end do
@@ -817,17 +796,10 @@ module communications_init
           np=n1p1*lzd%glr%mesh_coarse%ndims(2)
           jjjproc = 0
           do iseg=1,lzd%glr%wfd%nseg_c
-              j0=lzd%glr%wfd%keyglob(1,iseg)
-              j1=lzd%glr%wfd%keyglob(2,iseg)
-              ii=j0-1
-              i3=ii/np
+             call segment_to_grid(lzd%glr%wfd, iseg, n1p1, np, i0, i1, i2, i3)
               if (i3+1<i3s) cycle
               if (i3+1>i3s+n3p-1) exit
               ii3=i3+1-i3s+1
-              ii=ii-i3*np
-              i2=ii/n1p1
-              i0=ii-i2*n1p1
-              i1=i0+j1-j0
               do i=i0,i1
                   iitot = iitot + 1
                   tt = tt + weightppp_c(i,i2,ii3)
@@ -1032,17 +1004,10 @@ module communications_init
           iend=istart+lzd%glr%wfd%nseg_f-1
           if (istart<=iend) then
               do iseg=istart,iend
-                  j0=lzd%glr%wfd%keyglob(1,iseg)
-                  j1=lzd%glr%wfd%keyglob(2,iseg)
-                  ii=j0-1
-                  i3=ii/np
+                 call segment_to_grid(lzd%glr%wfd, iseg, n1p1, np, i0, i1, i2, i3)
                   if (i3+1<i3s) cycle
                   if (i3+1>i3s+n3p-1) exit
                   ii3=i3-i3s+1
-                  ii=ii-i3*np
-                  i2=ii/n1p1
-                  i0=ii-i2*n1p1
-                  i1=i0+j1-j0
                   do i=i0,i1
                       points_per_process(iproc) = points_per_process(iproc) + 1
                   end do
@@ -1071,17 +1036,10 @@ module communications_init
           jjjproc = 0
           if (istart<=iend) then
               do iseg=istart,iend
-                  j0=lzd%glr%wfd%keyglob(1,iseg)
-                  j1=lzd%glr%wfd%keyglob(2,iseg)
-                  ii=j0-1
-                  i3=ii/np
+                 call segment_to_grid(lzd%glr%wfd, iseg, n1p1, np, i0, i1, i2, i3)
                   if (i3+1<i3s) cycle
                   if (i3+1>i3s+n3p-1) exit
                   ii3=i3+1-i3s+1
-                  ii=ii-i3*np
-                  i2=ii/n1p1
-                  i0=ii-i2*n1p1
-                  i1=i0+j1-j0
                   do i=i0,i1
                       iitot = iitot + 1
                       tt = tt + weightppp_f(i,i2,ii3)
@@ -1602,6 +1560,7 @@ module communications_init
 
     subroutine get_index_in_global2(lr, ii3min, ii3max, jj3min, index_in_global_c, index_in_global_f)
     use locregs
+    use compression
     use module_bigdft_arrays
     use module_bigdft_profiling
     implicit none
@@ -1624,15 +1583,8 @@ module communications_init
     n1p1=lr%mesh_coarse%ndims(1)
     np=n1p1*lr%mesh_coarse%ndims(2)
     do iseg=1,lr%wfd%nseg_c
-       j0=lr%wfd%keyglob(1,iseg)
-       j1=lr%wfd%keyglob(2,iseg)
-       ii=j0-1
-       i3=ii/np
+       call segment_to_grid(lr%wfd, iseg, n1p1, np, i0, i1, i2, i3)
        jj3=modulo(i3-jj3min,lr%mesh_coarse%ndims(3))+1
-       ii=ii-i3*np
-       i2=ii/n1p1
-       i0=ii-i2*n1p1
-       i1=i0+j1-j0
        do i=i0,i1
           iitot=iitot+1
           !!if (i3>=ii3min .and. i3<=ii3max) then
@@ -1648,15 +1600,8 @@ module communications_init
     istart=lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)
     iend=istart+lr%wfd%nseg_f-1
     do iseg=istart,iend
-       j0=lr%wfd%keyglob(1,iseg)
-       j1=lr%wfd%keyglob(2,iseg)
-       ii=j0-1
-       i3=ii/np
+       call segment_to_grid(lr%wfd, iseg, n1p1, np, i0, i1, i2, i3)
        jj3=modulo(i3-jj3min,lr%mesh_coarse%ndims(3))+1
-       ii=ii-i3*np
-       i2=ii/n1p1
-       i0=ii-i2*n1p1
-       i1=i0+j1-j0
        do i=i0,i1
           iitot=iitot+1
           !!if (i3>=ii3min .and. i3<=ii3max) then
@@ -1679,7 +1624,7 @@ module communications_init
       use module_bigdft_arrays
       use module_bigdft_mpi
       use module_bigdft_profiling
-
+      use compression
       use module_types
       implicit none
 
@@ -1719,15 +1664,8 @@ module communications_init
               np=n1p1*lzd%glr%mesh_coarse%ndims(2)
               !$omp do firstprivate(ilr) reduction(+:nsendcounts_c)
               do iseg=1,lzd%llr(ilr)%wfd%nseg_c
-                  j0=lzd%llr(ilr)%wfd%keyglob(1,iseg)
-                  j1=lzd%llr(ilr)%wfd%keyglob(2,iseg)
-                  ii=j0-1
-                  i3=ii/np
+                 call segment_to_grid(lzd%llr(ilr)%wfd, iseg, n1p1, np, i0, i1, i2, i3)
                   jj3=modulo(i3-jj3min,lzd%glr%mesh_coarse%ndims(3))+1
-                  ii=ii-i3*np
-                  i2=ii/n1p1
-                  i0=ii-i2*n1p1
-                  i1=i0+j1-j0
                   !ii2=i2+lzd%llr(ilr)%ns2
                   !ii3=i3+lzd%llr(ilr)%ns3
                   ii2=i2
@@ -1764,15 +1702,8 @@ module communications_init
               np=n1p1*lzd%glr%mesh_coarse%ndims(2)
               !$omp do firstprivate(ilr) reduction(+:nsendcounts_f)
               do iseg=istart,iend
-                  j0=lzd%llr(ilr)%wfd%keyglob(1,iseg)
-                  j1=lzd%llr(ilr)%wfd%keyglob(2,iseg)
-                  ii=j0-1
-                  i3=ii/np
+                 call segment_to_grid(lzd%llr(ilr)%wfd, iseg, n1p1, np, i0, i1, i2, i3)
                   jj3=modulo(i3-jj3min,lzd%glr%mesh_coarse%ndims(3))+1
-                  ii=ii-i3*np
-                  i2=ii/n1p1
-                  i0=ii-i2*n1p1
-                  i1=i0+j1-j0
                   !ii2=i2+lzd%llr(ilr)%ns2
                   !ii3=i3+lzd%llr(ilr)%ns3
                   ii2=i2
@@ -1882,6 +1813,7 @@ module communications_init
       use module_bigdft_errors
       use module_bigdft_arrays
       use module_bigdft_profiling
+      use compression
       implicit none
 
       ! Calling arguments
@@ -1984,16 +1916,7 @@ module communications_init
        icheck_c = 0
        iiorb_c = int(0,kind=8)
        do iseg=1,lzd%glr%wfd%nseg_c !istartp_seg_c,iendp_seg_c
-           jj=lzd%glr%wfd%keyvglob(iseg)
-           j0=lzd%glr%wfd%keyglob(1,iseg)
-           j1=lzd%glr%wfd%keyglob(2,iseg)
-           ii=j0-1
-           i3=ii/np
-           !jj3=modulo(i3-jj3min,(lzd%glr%d%n3+1))+1
-           ii=ii-i3*np
-           i2=ii/n1p1
-           i0=ii-i2*n1p1
-           i1=i0+j1-j0
+          call segment_to_grid(lzd%glr%wfd, iseg, n1p1, np, i0, i1, i2, i3, jj)
            do i=i0,i1
                iitot=jj+i-i0
                if(iitot>=istartend_c(1,iproc) .and. iitot<=istartend_c(2,iproc)) then
@@ -2093,16 +2016,7 @@ module communications_init
        iiorb_f = int(0,kind=8)
        !do iseg=lzd%glr%wfd%nseg_c+1,lzd%glr%wfd%nseg_c+lzd%glr%wfd%nseg_f !istartp_seg_f,iendp_seg_f
        do iseg=istartp_seg_f,iendp_seg_f
-           jj=lzd%glr%wfd%keyvglob(iseg)
-           j0=lzd%glr%wfd%keyglob(1,iseg)
-           j1=lzd%glr%wfd%keyglob(2,iseg)
-           ii=j0-1
-           i3=ii/np
-           !!jj3=modulo(i3-jj3min,(lzd%glr%d%n3+1))+1
-           ii=ii-i3*np
-           i2=ii/n1p1
-           i0=ii-i2*n1p1
-           i1=i0+j1-j0
+          call segment_to_grid(lzd%glr%wfd, iseg, n1p1, np, i0, i1, i2, i3, jj)
            do i=i0,i1
                iitot=jj+i-i0
                if(iitot>=istartend_f(1,iproc) .and. iitot<=istartend_f(2,iproc)) then
@@ -2158,6 +2072,7 @@ module communications_init
       use module_types
       use module_bigdft_arrays
       use module_bigdft_profiling
+      use compression
       implicit none
 
       ! Calling arguments
@@ -2235,16 +2150,8 @@ module communications_init
           n1p1=lzd%glr%mesh_coarse%ndims(1)
           np=n1p1*lzd%glr%mesh_coarse%ndims(2)
           do iseg=1,lzd%llr(ilr)%wfd%nseg_c
-              !jj=lzd%llr(ilr)%wfd%keyvglob(iseg)
-              j0=lzd%llr(ilr)%wfd%keyglob(1,iseg)
-              j1=lzd%llr(ilr)%wfd%keyglob(2,iseg)
-              ii=j0-1
-              i3=ii/np
+             call segment_to_grid(lzd%llr(ilr)%wfd, iseg, n1p1, np, i0, i1, i2, i3)
               jj3=modulo(i3-jj3min,lzd%glr%mesh_coarse%ndims(3))+1
-              ii=ii-i3*np
-              i2=ii/n1p1
-              i0=ii-i2*n1p1
-              i1=i0+j1-j0
               !write(*,'(a,8i8)') 'jj, ii, j0, j1, i0, i1, i2, i3',jj,ii,j0,j1,i0,i1,i2,i3
               !ii2=i2+lzd%llr(ilr)%ns2
               !ii3=i3+lzd%llr(ilr)%ns3
@@ -2311,16 +2218,8 @@ module communications_init
          n1p1=lzd%glr%mesh_coarse%ndims(1)
          np=n1p1*lzd%glr%mesh_coarse%ndims(2)
          do iseg=istart,iend
-            !jj=lzd%llr(ilr)%wfd%keyvglob(iseg)
-            j0=lzd%llr(ilr)%wfd%keyglob(1,iseg)
-            j1=lzd%llr(ilr)%wfd%keyglob(2,iseg)
-            ii=j0-1
-            i3=ii/np
+            call segment_to_grid(lzd%llr(ilr)%wfd, iseg, n1p1, np, i0, i1, i2, i3)
             jj3=modulo(i3-jj3min,lzd%glr%mesh_coarse%ndims(3))+1
-            ii=ii-i3*np
-            i2=ii/n1p1
-            i0=ii-i2*n1p1
-            i1=i0+j1-j0
             !write(*,'(a,8i8)') 'jj, ii, j0, j1, i0, i1, i2, i3',jj,ii,j0,j1,i0,i1,i2,i3
             !ii2=i2+lzd%llr(ilr)%ns2
             !ii3=i3+lzd%llr(ilr)%ns3

@@ -1126,10 +1126,7 @@ subroutine lsh_projection(lr,l,ng,xp,psiat,n1,n2,n3,rxyz,thetaphi,hx,hy,hz,&
      call calc_coeff_inguess(l,m,nterm_max,nterm,lx,ly,lz,fac_arr)
 
      call wavetogau(lr,n1,n2,n3,ng,nterm,lx,ly,lz,fac_arr,xp,psiat,&
-        & rxyz(1),rxyz(2),rxyz(3),hx,hy,hz,wfd%nseg_c,wfd%nvctr_c,wfd%keygloc,wfd%keyvloc,&
-        & wfd%nseg_f,wfd%nvctr_f,&
-        & wfd%keygloc(1,wfd%nseg_c+min(1,wfd%nseg_f)),&
-        & wfd%keyvloc(wfd%nseg_c+min(1,wfd%nseg_f)),&
+        & rxyz(1),rxyz(2),rxyz(3),hx,hy,hz,wfd,&
         & psi(1),psi(wfd%nvctr_c+min(1,wfd%nvctr_f)),coeffs(m))
 
      !print '(a,2(i4),5(1pe12.5))','l,m,rxyz,coeffs(m)',l,m,rxyz(:),coeffs(m)
@@ -1191,25 +1188,23 @@ END SUBROUTINE lsh_rotation
 !!                      *((x-rx)^lx(i) *(y-ry)^ly(i) * (z-rz)^lz(i) ))} psi(x,y,z)@f$
 !!   Expressed in Daubechies Basis in the arrays psi_c, psi_f
 subroutine wavetogau(lr,n1,n2,n3,nterm,ntp,lx,ly,lz,fac_arr,xp,psiat,rx,ry,rz,hx,hy,hz, &
-     nseg_c,mvctr_c,keyg_c,keyv_c,nseg_f,mvctr_f,keyg_f,keyv_f,psi_c,psi_f,overlap)
+     wfd,psi_c,psi_f,overlap)
   use module_precisions
   use module_bigdft_arrays
   use locregs
+  use compression
   use at_domain, only: domain_periodic_dims
   implicit none
 !!$  character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
   type(locreg_descriptors), intent(in) :: lr
-  integer, intent(in) :: n1,n2,n3,nterm,ntp,nseg_c,nseg_f,mvctr_c,mvctr_f
+  integer, intent(in) :: n1,n2,n3,nterm,ntp
+  type(wavefunctions_descriptors), intent(in) :: wfd
   real(gp), intent(in) :: rx,ry,rz,hx,hy,hz
   integer, dimension(ntp), intent(in) :: lx,ly,lz
-  integer, dimension(nseg_c), intent(in) :: keyv_c
-  integer, dimension(nseg_f), intent(in) :: keyv_f
-  integer, dimension(2,nseg_c), intent(in) :: keyg_c
-  integer, dimension(2,nseg_f), intent(in) :: keyg_f
   real(gp), dimension(ntp), intent(in) :: fac_arr
   real(gp), dimension(nterm), intent(in) :: xp,psiat
-  real(wp), dimension(mvctr_c), intent(in) :: psi_c
-  real(wp), dimension(7,mvctr_f), intent(in) :: psi_f
+  real(wp), dimension(wfd%nvctr_c), intent(in) :: psi_c
+  real(wp), dimension(7,wfd%nvctr_f), intent(in) :: psi_f
   real(wp), intent(out) :: overlap
   !local variables
   character(len=*), parameter :: subname='wavetogau'
@@ -1254,16 +1249,8 @@ subroutine wavetogau(lr,n1,n2,n3,nterm,ntp,lx,ly,lz,fac_arr,xp,psiat,rx,ry,rz,hx
 
         ! coarse part
         ovlp_c=0.0_wp
-        do iseg=1,nseg_c
-           jj=keyv_c(iseg)
-           j0=keyg_c(1,iseg)
-           j1=keyg_c(2,iseg)
-           ii=j0-1
-           i3=ii/((n1+1)*(n2+1))
-           ii=ii-i3*(n1+1)*(n2+1)
-           i2=ii/(n1+1)
-           i0=ii-i2*(n1+1)
-           i1=i0+j1-j0
+        do iseg=1,wfd%nseg_c
+           call local_segment_to_grid(wfd, iseg, n1+1, (n1+1)*(n2+1), i0, i1, i2, i3, jj)
            do i=i0,i1
               ovlp_c=ovlp_c+psi_c(i-i0+jj)*wprojx(i,1)*wprojy(i2,1)*wprojz(i3,1)
            enddo
@@ -1277,16 +1264,8 @@ subroutine wavetogau(lr,n1,n2,n3,nterm,ntp,lx,ly,lz,fac_arr,xp,psiat,rx,ry,rz,hx
         ovlp_f5=0.0_wp
         ovlp_f6=0.0_wp
         ovlp_f7=0.0_wp
-        do iseg=1,nseg_f
-           jj=keyv_f(iseg)
-           j0=keyg_f(1,iseg)
-           j1=keyg_f(2,iseg)
-           ii=j0-1
-           i3=ii/((n1+1)*(n2+1))
-           ii=ii-i3*(n1+1)*(n2+1)
-           i2=ii/(n1+1)
-           i0=ii-i2*(n1+1)
-           i1=i0+j1-j0
+        do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
+           call local_segment_to_grid(wfd, iseg, n1+1, (n1+1)*(n2+1), i0, i1, i2, i3, jj)
            do i=i0,i1
               !itp=itp+1
               ovlp_f1=ovlp_f1+psi_f(1,i-i0+jj)*wprojx(i,2)*wprojy(i2,1)*wprojz(i3,1)

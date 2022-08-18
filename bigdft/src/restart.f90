@@ -77,6 +77,7 @@ subroutine reformatmywaves(iproc,orbs,at,&
   use compression
   use numerics, only: onehalf,pi
   use module_bigdft_arrays
+  use compression
   implicit none
   integer, intent(in) :: iproc,n1_old,n2_old,n3_old,n1,n2,n3
   real(gp), intent(in) :: hx_old,hy_old,hz_old,hx,hy,hz
@@ -226,15 +227,7 @@ displ=0.0_gp
         np=n1p1*(n2_old+1)
         ! coarse part
         do iseg=1,wfd_old%nseg_c
-           jj=wfd_old%keyvloc(iseg)
-           j0=wfd_old%keygloc(1,iseg)
-           j1=wfd_old%keygloc(2,iseg)
-           ii=j0-1
-           i3=ii/np
-           ii=ii-i3*np
-           i2=ii/n1p1
-           i0=ii-i2*n1p1
-           i1=i0+j1-j0
+           call local_segment_to_grid(wfd_old, iseg, n1p1, np, i0, i1, i2, i3, jj)
            i0jj=jj-i0
            do i=i0,i1
               psigold(i,1,i2,1,i3,1) = psi_old(i+i0jj,iorb)
@@ -242,16 +235,8 @@ displ=0.0_gp
         enddo
 
         ! fine part
-        do iseg=1,wfd_old%nseg_f
-           jj=wfd_old%keyvloc(wfd_old%nseg_c + iseg)
-           j0=wfd_old%keygloc(1,wfd_old%nseg_c + iseg)
-           j1=wfd_old%keygloc(2,wfd_old%nseg_c + iseg)
-           ii=j0-1
-           i3=ii/np
-           ii=ii-i3*np
-           i2=ii/n1p1
-           i0=ii-i2*n1p1
-           i1=i0+j1-j0
+        do iseg=wfd_old%nseg_c + 1,wfd_old%nseg_c + wfd_old%nseg_f
+           call local_segment_to_grid(wfd_old, iseg, n1p1, np, i0, i1, i2, i3, jj)
            i0jj=jj-i0-1
            do i=i0,i1
               psigold(i,2,i2,1,i3,1)=psi_old(wfd_old%nvctr_c+1+7*(i+i0jj), iorb)

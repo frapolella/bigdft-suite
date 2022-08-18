@@ -12,7 +12,7 @@
 !! in the array proj.
 subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
      hx,hy,hz,kx,ky,kz,ncplx_k,g,rx,ry,rz, &
-     mvctr_c,mvctr_f,mseg_c,mseg_f,keyv_p,keyg_p,proj,wpr,gau_cut)
+     wfd,proj,wpr,gau_cut)
   use module_precisions
   use module_bigdft_arrays
   use module_bigdft_profiling
@@ -22,26 +22,24 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
   use at_domain, only: bc_periodic_dims,geocode_to_bc
   use gaussians
   use f_arrays
+  use compression
   implicit none
   character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
-  integer, intent(in) :: mvctr_c,mvctr_f,mseg_c,mseg_f
   integer, intent(in) :: ncplx_k,ns1,ns2,ns3,n1,n2,n3
   real(gp), intent(in) :: hx,hy,hz,rx,ry,rz,kx,ky,kz
   real(gp), intent(in) :: gau_cut
-
+  type(wavefunctions_descriptors), intent(in) :: wfd
   type(gaussian_real_space), intent(in) :: g
 
-  integer, dimension(mseg_c+mseg_f), intent(in) :: keyv_p
-  integer, dimension(2,mseg_c+mseg_f), intent(in) :: keyg_p
   type(workarrays_projectors),intent(inout) :: wpr
-  real(wp), dimension((mvctr_c+7*mvctr_f)*ncplx_k), intent(out) :: proj
+  real(wp), dimension((wfd%nvctr_c+7*wfd%nvctr_f)*ncplx_k), intent(out) :: proj
   !Local variables
   character(len=*), parameter :: subname='crtproj'
   logical :: perx,pery,perz !variables controlling the periodicity in x,y,z
   integer :: iterm,n_gau,ml1,ml2,ml3,mu1,mu2,mu3,i1,i2,i3
   integer :: ncplx_w,n1p1,np,i0jj
-  integer :: j1,i0,j0,jj,ii,i,iseg,ind_f,ind_c
-  integer :: mvctr1, mvctr2, mvctr_cf, mvctr_cf2, iskip
+  integer :: i0,jj,i,iseg,ind_f,ind_c
+  integer :: mvctr_cf, mvctr_cf2, iskip
   logical, dimension(3) :: peri
   integer, dimension(3) :: iper
   !integer :: counter !test
@@ -64,8 +62,8 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
   ! rename region boundaries
   n1p1=n1+1
   np=n1p1*(n2+1)
-  mvctr_cf=mvctr_c+7*mvctr_f
-  mvctr_cf2=2*mvctr_c+7*mvctr_f
+  mvctr_cf=wfd%nvctr_c+7*wfd%nvctr_f
+  mvctr_cf2=2*wfd%nvctr_c+7*wfd%nvctr_f
 
   !wproj is complex for PAW and kpoints.
   ncplx_w=max(ncplx_k,1)
@@ -92,25 +90,8 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
 !  allocate(work(0:nw,2,2+ndebug),stat=i_stat)  !always use complex value
 !  call memocc(i_stat,work,'work',subname)
 
-  !check that the number of elements of the projector is coherent
-  mvctr1=0
-  do iseg=1,mseg_c
-     mvctr1=mvctr1+keyg_p(2,iseg)-keyg_p(1,iseg)+1
-  end do
-  mvctr2=0
-  do iseg=mseg_c+1,mseg_c+mseg_f
-     mvctr2=mvctr2+keyg_p(2,iseg)-keyg_p(1,iseg)+1
-  end do
-
-  if (mvctr1 /=  mvctr_c) then
-     write(*,'(1x,a,i0,1x,i0)')' ERROR (crtproj 1): mvctr /= mvctr_c ',mvctr1,mvctr_c
-     stop
-  end if
-
-  if (mvctr2 /= mvctr_f) then
-     write(*,'(1x,a,i0,1x,i0)')' ERROR (crtproj 1): mvctr /= mvctr_f ',mvctr2,mvctr_f
-     stop
-  end if
+  if (.not. wfd_check(wfd)) call f_err_throw('inconsistent number of elements of the projector', &
+       err_name='BIGDFT_RUNTIME_ERROR')
 
   !REALLY SLOW ON VESTA, TEMPORARY CHANGE ONLY
   !!wprojx = f_malloc((/ 1.to.ncplx_w, 0.to.n1, 1.to.2, 1.to.nterm /),id='wprojx')
@@ -208,21 +189,13 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
 !!  write(20,*) 'TIMING1:', dble(ncount1-ncount0)/dble(ncount_rate)
 
   if (ncplx_w==1) then
-     !$omp parallel default(private) shared(mseg_c,keyv_p,keyg_p,n3,n2) &
-     !$omp shared(n1,proj,wpr,mvctr_c) &
-     !$omp shared(mvctr_f,mseg_f,g,n1p1,np)
+     !$omp parallel default(private) &
+     !$omp shared(proj,wpr,wfd) &
+     !$omp shared(g,n1p1,np)
      ! coarse part
      !$omp do
-     do iseg=1,mseg_c
-        jj=keyv_p(iseg)
-        j0=keyg_p(1,iseg)
-        j1=keyg_p(2,iseg)
-        ii=j0-1
-        i3=ii/np
-        ii=ii-i3*np
-        i2=ii/n1p1
-        i0=ii-i2*n1p1
-        i1=i0+j1-j0
+     do iseg=1,wfd%nseg_c
+        call segment_to_grid(wfd, iseg, n1p1, np, i0, i1, i2, i3, jj)
         i0jj=jj-i0
         wprojyz=wpr%wprojy(1,i2,1,1)*wpr%wprojz(1,i3,1,1)
         do i=i0,i1
@@ -238,17 +211,9 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
      ! First term: fine projector components
      ! fine part (beware of the behaviour with loop of zero size!)
      !$omp do
-     do iseg=mseg_c+1,mseg_c+mseg_f
-        jj=keyv_p(iseg)
-        j0=keyg_p(1,iseg)
-        j1=keyg_p(2,iseg)
-        ii=j0-1
-        i3=ii/(np)
-        ii=ii-i3*np
-        i2=ii/n1p1
-        i0=ii-i2*n1p1
-        i1=i0+j1-j0
-        i0jj=7*(jj-i0-1)+mvctr_c
+     do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
+        call segment_to_grid(wfd, iseg, n1p1, np, i0, i1, i2, i3, jj)
+        i0jj=7*(jj-i0-1)+wfd%nvctr_c
         wprojyz11=wpr%wprojy(1,i2,1,1)*wpr%wprojz(1,i3,1,1)
         wprojyz21=wpr%wprojy(1,i2,2,1)*wpr%wprojz(1,i3,1,1)
         wprojyz12=wpr%wprojy(1,i2,1,1)*wpr%wprojz(1,i3,2,1)
@@ -272,16 +237,8 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
         ! Other terms: coarse projector components
         ! coarse part
         !$omp do
-        do iseg=1,mseg_c
-           jj=keyv_p(iseg)
-           j0=keyg_p(1,iseg)
-           j1=keyg_p(2,iseg)
-           ii=j0-1
-           i3=ii/(np)
-           ii=ii-i3*np
-           i2=ii/n1p1
-           i0=ii-i2*n1p1
-           i1=i0+j1-j0
+        do iseg=1,wfd%nseg_c
+           call segment_to_grid(wfd, iseg, n1p1, np, i0, i1, i2, i3, jj)
            i0jj=jj-i0
            do i=i0,i1
               ind_c=i+i0jj
@@ -297,17 +254,9 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
 
         ! Other terms: fine projector components
         !$omp do
-        do iseg=mseg_c+1,mseg_c+mseg_f
-           jj=keyv_p(iseg)
-           j0=keyg_p(1,iseg)
-           j1=keyg_p(2,iseg)
-           ii=j0-1
-           i3=ii/(np)
-           ii=ii-i3*np
-           i2=ii/n1p1
-           i0=ii-i2*n1p1
-           i1=i0+j1-j0
-           i0jj=7*(jj-i0-1)+mvctr_c
+        do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
+           call segment_to_grid(wfd, iseg, n1p1, np, i0, i1, i2, i3, jj)
+           i0jj=7*(jj-i0-1)+wfd%nvctr_c
            do i=i0,i1
               ind_f=7*i+i0jj
               do iterm=2,g%nterms
@@ -349,9 +298,9 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
      !$omp end parallel
 
   else if (ncplx_w==2) then
-     !$omp parallel default(private) shared(mseg_c,keyv_p,keyg_p,n3,n2,ncplx_k) &
-     !$omp shared(n1,proj,wpr,mvctr_c) &
-     !$omp shared(g,mvctr_f,mseg_f,n1p1,np,mvctr_cf,mvctr_cf2)
+     !$omp parallel default(private) shared(ncplx_k) &
+     !$omp shared(proj,wpr,wfd) &
+     !$omp shared(g,n1p1,np,mvctr_cf,mvctr_cf2)
      !part with real and imaginary part
      !modify the openMP statements such as to benefit from parallelisation
      !Here accumulate only the REAL part,
@@ -359,16 +308,8 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
 
      ! coarse part
      !$omp do
-     do iseg=1,mseg_c
-        jj=keyv_p(iseg)
-        j0=keyg_p(1,iseg)
-        j1=keyg_p(2,iseg)
-        ii=j0-1
-        i3=ii/(np)
-        ii=ii-i3*np
-        i2=ii/n1p1
-        i0=ii-i2*n1p1
-        i1=i0+j1-j0
+     do iseg=1,wfd%nseg_c
+        call segment_to_grid(wfd, iseg, n1p1, np, i0, i1, i2, i3, jj)
         i0jj=jj-i0
         do i=i0,i1
            ind_c=i+i0jj
@@ -381,17 +322,9 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
      ! First term: fine projector components
      ! fine part
      !$omp do
-     do iseg=mseg_c+1,mseg_c+mseg_f
-        jj=keyv_p(iseg)
-        j0=keyg_p(1,iseg)
-        j1=keyg_p(2,iseg)
-        ii=j0-1
-        i3=ii/(np)
-        ii=ii-i3*np
-        i2=ii/n1p1
-        i0=ii-i2*n1p1
-        i1=i0+j1-j0
-        i0jj=7*(jj-i0-1)+mvctr_c
+     do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
+        call segment_to_grid(wfd, iseg, n1p1, np, i0, i1, i2, i3, jj)
+        i0jj=7*(jj-i0-1)+wfd%nvctr_c
         do i=i0,i1
            ind_f=7*i+i0jj
            proj(ind_f+1)=re_cmplx_prod(wpr%wprojx(1:2,i,2,1),wpr%wprojy(1:2,i2,1,1),wpr%wprojz(1:2,i3,1,1))
@@ -409,16 +342,8 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
         ! Other terms: coarse projector components
         ! coarse part
         !$omp do
-        do iseg=1,mseg_c
-           jj=keyv_p(iseg)
-           j0=keyg_p(1,iseg)
-           j1=keyg_p(2,iseg)
-           ii=j0-1
-           i3=ii/(np)
-           ii=ii-i3*np
-           i2=ii/n1p1
-           i0=ii-i2*n1p1
-           i1=i0+j1-j0
+        do iseg=1,wfd%nseg_c
+           call segment_to_grid(wfd, iseg, n1p1, np, i0, i1, i2, i3, jj)
            i0jj=jj-i0
            do i=i0,i1
               ind_c=i+i0jj
@@ -432,17 +357,9 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
 
         ! Other terms: fine projector components
         !$omp do
-        do iseg=mseg_c+1,mseg_c+mseg_f
-           jj=keyv_p(iseg)
-           j0=keyg_p(1,iseg)
-           j1=keyg_p(2,iseg)
-           ii=j0-1
-           i3=ii/(np)
-           ii=ii-i3*np
-           i2=ii/n1p1
-           i0=ii-i2*n1p1
-           i1=i0+j1-j0
-           i0jj=7*(jj-i0-1)+mvctr_c
+        do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
+           call segment_to_grid(wfd, iseg, n1p1, np, i0, i1, i2, i3, jj)
+           i0jj=7*(jj-i0-1)+wfd%nvctr_c
            do i=i0,i1
               ind_f=7*i+i0jj
               do iterm=2,g%nterms
@@ -473,16 +390,8 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
 
 
      !$omp do
-     do iseg=1,mseg_c
-        jj=keyv_p(iseg)
-        j0=keyg_p(1,iseg)
-        j1=keyg_p(2,iseg)
-        ii=j0-1
-        i3=ii/(np)
-        ii=ii-i3*np
-        i2=ii/n1p1
-        i0=ii-i2*n1p1
-        i1=i0+j1-j0
+     do iseg=1,wfd%nseg_c
+        call segment_to_grid(wfd, iseg, n1p1, np, i0, i1, i2, i3, jj)
         i0jj=jj-i0+mvctr_cf
         do i=i0,i1
            ind_c=i+i0jj
@@ -495,16 +404,8 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
      ! First term: fine projector components
      ! fine part
      !$omp do
-     do iseg=mseg_c+1,mseg_c+mseg_f
-        jj=keyv_p(iseg)
-        j0=keyg_p(1,iseg)
-        j1=keyg_p(2,iseg)
-        ii=j0-1
-        i3=ii/(np)
-        ii=ii-i3*np
-        i2=ii/n1p1
-        i0=ii-i2*n1p1
-        i1=i0+j1-j0
+     do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
+        call segment_to_grid(wfd, iseg, n1p1, np, i0, i1, i2, i3, jj)
         !correction for xlf compiler bug
         ind_f=mvctr_cf2+7*(jj-2)
         do i=i0,i1
@@ -525,16 +426,8 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
         ! Other terms: coarse projector components
         ! coarse part
         !$omp do
-        do iseg=1,mseg_c
-           jj=keyv_p(iseg)
-           j0=keyg_p(1,iseg)
-           j1=keyg_p(2,iseg)
-           ii=j0-1
-           i3=ii/(np)
-           ii=ii-i3*np
-           i2=ii/n1p1
-           i0=ii-i2*n1p1
-           i1=i0+j1-j0
+        do iseg=1,wfd%nseg_c
+           call segment_to_grid(wfd, iseg, n1p1, np, i0, i1, i2, i3, jj)
            i0jj=jj-i0+mvctr_cf
            do i=i0,i1
               ind_c=i+i0jj
@@ -548,16 +441,8 @@ subroutine crtproj(geocode,ns1,ns2,ns3,n1,n2,n3, &
 
         ! Other terms: fine projector components
         !$omp do
-        do iseg=mseg_c+1,mseg_c+mseg_f
-           jj=keyv_p(iseg)
-           j0=keyg_p(1,iseg)
-           j1=keyg_p(2,iseg)
-           ii=j0-1
-           i3=ii/(np)
-           ii=ii-i3*np
-           i2=ii/n1p1
-           i0=ii-i2*n1p1
-           i1=i0+j1-j0
+        do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
+           call segment_to_grid(wfd, iseg, n1p1, np, i0, i1, i2, i3, jj)
            i0jj=7*(jj-i0-1)+mvctr_cf2
            do i=i0,i1
               ind_f=7*i+i0jj

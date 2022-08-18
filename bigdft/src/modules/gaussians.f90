@@ -570,8 +570,7 @@ contains
        g = ylm_coefficients_to_gaussian(ylm, factor, gau_a, idir, 0)
        call crtproj(geocode,0,0,0,ndims(1) - 1,ndims(2) - 1,ndims(3) - 1,&
             hgrids(1),hgrids(2),hgrids(3),kpoint(1),kpoint(2),kpoint(3),&
-            ncplx_k,g,rxyz(1),rxyz(2),rxyz(3),&
-            wfd%nvctr_c,wfd%nvctr_f,wfd%nseg_c,wfd%nseg_f,wfd%keyvglob,wfd%keyglob,&
+            ncplx_k,g,rxyz(1),rxyz(2),rxyz(3),wfd,&
             proj(1,1,ylm%m),wpr,rpaw)
     enddo
   END SUBROUTINE gaussian_projector

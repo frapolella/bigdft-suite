@@ -677,14 +677,8 @@ contains
        call atomic_projectors_set_position(nlpsp%pbasis(ireg), rxyz(:, ireg))
        nseg = nlpsp%projs(ireg)%region%plr%wfd%nseg_c+nlpsp%projs(ireg)%region%plr%wfd%nseg_f
        do iseg = 1, nseg
-          j0=nlpsp%projs(ireg)%region%plr%wfd%keyglob(1,iseg)
-          j1=nlpsp%projs(ireg)%region%plr%wfd%keyglob(2,iseg)
-          ii=j0-1
-          i3=ii/(n1*n2)
-          ii=ii-i3*n1*n2
-          i2=ii/n1
-          i0=ii-i2*n1
-          i1=i0+j1-j0
+          call segment_to_grid(nlpsp%projs(ireg)%region%plr%wfd, iseg, n1, n1*n2, &
+               i0, i1, i2, i3)
           i3=i3+nbuf
           i2=i2+nbuf
           i1=i1+nbuf

@@ -859,6 +859,7 @@ subroutine wfn_from_tensprod(lr,ncplx,nterm,wx,wy,wz,psi)
   use module_types
   use module_bigdft_output
   use locregs
+  use compression
   implicit none
   integer, intent(in) :: ncplx,nterm
   type(locreg_descriptors), intent(in) :: lr
@@ -874,7 +875,7 @@ subroutine wfn_from_tensprod(lr,ncplx,nterm,wx,wy,wz,psi)
   !the filling of the wavefunction should be different if ncplx==1 or 2
   !split such as to avoid intensive call to if statements
 
-  !!$omp parallel default(private) shared(lr%nseg_c,lr%wfd%keyv,lr%wfd%keyg,lr%d) &
+  !!$omp parallel default(private) shared(lr%nseg_c,lr%wfd,lr%d) &
   !!$omp shared(psi,wx,wy,wz,lr%wfd%nvctr_c) &
   !!$omp shared(nterm,lr%wfd%nvctr_f,lr%wfd%nseg_f)
 
@@ -887,8 +888,8 @@ subroutine wfn_from_tensprod(lr,ncplx,nterm,wx,wy,wz,psi)
      ! coarse part
      nvctr=0
      do iseg=1,lr%wfd%nseg_c
-        call segments_to_grid(lr%wfd%keyvloc(iseg),lr%wfd%keygloc(:,iseg),&
-             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+        call local_segment_to_grid(lr%wfd,iseg,&
+             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
         do i=i0,i1
            ind_c=i-i0+jj
            do iterm=1,nterm
@@ -910,8 +911,8 @@ subroutine wfn_from_tensprod(lr,ncplx,nterm,wx,wy,wz,psi)
      ! Other terms: fine projector components
      nvctr=0
      do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
-        call segments_to_grid(lr%wfd%keyvloc(iseg),lr%wfd%keygloc(:,iseg),&
-             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+        call local_segment_to_grid(lr%wfd,iseg,&
+             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
         do i=i0,i1
            ind_f=lr%wfd%nvctr_c+7*(i-i0+jj-1)
            do iterm=1,nterm
@@ -949,8 +950,8 @@ subroutine wfn_from_tensprod(lr,ncplx,nterm,wx,wy,wz,psi)
      ! coarse part
      nvctr=0
      do iseg=1,lr%wfd%nseg_c
-        call segments_to_grid(lr%wfd%keyvloc(iseg),lr%wfd%keygloc(:,iseg),&
-             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+        call local_segment_to_grid(lr%wfd,iseg,&
+             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
         do i=i0,i1
            ind_c=i-i0+jj
            do iterm=1,nterm
@@ -971,8 +972,8 @@ subroutine wfn_from_tensprod(lr,ncplx,nterm,wx,wy,wz,psi)
      ! Other terms: fine projector components
      nvctr=0
      do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
-        call segments_to_grid(lr%wfd%keyvloc(iseg),lr%wfd%keygloc(:,iseg),&
-             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+        call local_segment_to_grid(lr%wfd,iseg,&
+             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
         do i=i0,i1
            ind_f=lr%wfd%nvctr_c+7*(i-i0+jj-1)
            do iterm=1,nterm
@@ -1007,8 +1008,8 @@ subroutine wfn_from_tensprod(lr,ncplx,nterm,wx,wy,wz,psi)
      ! Other terms: coarse projector components
      ! coarse part
      do iseg=1,lr%wfd%nseg_c
-        call segments_to_grid(lr%wfd%keyvloc(iseg),lr%wfd%keygloc(:,iseg),&
-             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+        call local_segment_to_grid(lr%wfd,iseg,&
+             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
         do i=i0,i1
            ind_c=lr%wfd%nvctr_c+7*lr%wfd%nvctr_f+i-i0+jj
            do iterm=1,nterm
@@ -1023,8 +1024,8 @@ subroutine wfn_from_tensprod(lr,ncplx,nterm,wx,wy,wz,psi)
      !!$  if((ithread .eq. 1 .and. nthread <=3) .or. nthread .eq. 1 .or. ithread == 3) then
      ! Other terms: fine projector components
      do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
-        call segments_to_grid(lr%wfd%keyvloc(iseg),lr%wfd%keygloc(:,iseg),&
-             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+        call local_segment_to_grid(lr%wfd,iseg,&
+             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
         do i=i0,i1
            ind_f=lr%wfd%nvctr_c+7*lr%wfd%nvctr_f+lr%wfd%nvctr_c+7*(i-i0+jj-1)
            do iterm=1,nterm
@@ -1092,6 +1093,7 @@ subroutine wfn_from_tensprod_cossin(lr,ncplx,  cossinfacts ,nterm,wx,wy,wz,psi)
   use module_types
   use module_bigdft_output
   use locregs
+  use compression
   implicit none
   integer, intent(in) :: nterm, ncplx
   type(locreg_descriptors), intent(in) :: lr
@@ -1105,14 +1107,14 @@ subroutine wfn_from_tensprod_cossin(lr,ncplx,  cossinfacts ,nterm,wx,wy,wz,psi)
   !real(wp) :: re_cmplx_prod,im_cmplx_prod
   !real(wp) :: re_re_cmplx_prod,re_im_cmplx_prod,im_re_cmplx_prod,im_im_cmplx_prod
 
-  !!$omp parallel default(private) shared(lr%nseg_c,lr%wfd%keyv,lr%wfd%keyg,lr%d) &
+  !!$omp parallel default(private) shared(lr%nseg_c,lr%wfd,lr%d) &
   !!$omp shared(psi,wx,wy,wz,lr%wfd%nvctr_c) &
   !!$omp shared(nterm,lr%wfd%nvctr_f,lr%wfd%nseg_f)
   if (ncplx == 1) then
      nvctr=0
      do iseg=1,lr%wfd%nseg_c
-        call segments_to_grid(lr%wfd%keyvglob(iseg),lr%wfd%keyglob(:,iseg),&
-             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+        call segment_to_grid(lr%wfd,&
+             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
         do i=i0,i1
            ind_c=i-i0+jj
            do iterm=1,nterm
@@ -1133,8 +1135,8 @@ subroutine wfn_from_tensprod_cossin(lr,ncplx,  cossinfacts ,nterm,wx,wy,wz,psi)
      ! Other terms: fine projector components
      nvctr=0
      do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
-        call segments_to_grid(lr%wfd%keyvglob(iseg),lr%wfd%keyglob(:,iseg),&
-             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+        call segment_to_grid(lr%wfd,iseg,&
+             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
         do i=i0,i1
            ind_f=lr%wfd%nvctr_c+7*(i-i0+jj-1)
            do iterm=1,nterm
@@ -1169,8 +1171,8 @@ subroutine wfn_from_tensprod_cossin(lr,ncplx,  cossinfacts ,nterm,wx,wy,wz,psi)
      ! Other terms: coarse projector components
      ! coarse part
      do iseg=1,lr%wfd%nseg_c
-        call segments_to_grid(lr%wfd%keyvglob(iseg),lr%wfd%keyglob(:,iseg),&
-             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+        call segment_to_grid(lr%wfd,iseg,&
+             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
         do i=i0,i1
            ind_c=i-i0+jj
            do iterm=1,nterm
@@ -1185,8 +1187,8 @@ subroutine wfn_from_tensprod_cossin(lr,ncplx,  cossinfacts ,nterm,wx,wy,wz,psi)
      !!$  if((ithread .eq. 1 .and. nthread <=3) .or. nthread .eq. 1 .or. ithread == 3) then
      ! Other terms: fine projector components
      do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
-        call segments_to_grid(lr%wfd%keyvglob(iseg),lr%wfd%keyglob(:,iseg),&
-             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+        call segment_to_grid(lr%wfd,iseg,&
+             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
         do i=i0,i1
            ind_f=lr%wfd%nvctr_c+7*(i-i0+jj-1)
            do iterm=1,nterm
@@ -1211,8 +1213,8 @@ subroutine wfn_from_tensprod_cossin(lr,ncplx,  cossinfacts ,nterm,wx,wy,wz,psi)
 
      nvctr=0
      do iseg=1,lr%wfd%nseg_c
-        call segments_to_grid(lr%wfd%keyvglob(iseg),lr%wfd%keyglob(:,iseg),&
-             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+        call segment_to_grid(lr%wfd,iseg,&
+             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
 
         do i=i0,i1
            ind_c=i-i0+jj
@@ -1245,8 +1247,8 @@ subroutine wfn_from_tensprod_cossin(lr,ncplx,  cossinfacts ,nterm,wx,wy,wz,psi)
      ! Other terms: fine projector components
      nvctr=0
      do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
-        call segments_to_grid(lr%wfd%keyvglob(iseg),lr%wfd%keyglob(:,iseg),&
-             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+        call segment_to_grid(lr%wfd,iseg,&
+             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
         do i=i0,i1
            ind_f=lr%wfd%nvctr_c+7*(i-i0+jj-1)
            do iterm=1,nterm
@@ -1303,8 +1305,8 @@ subroutine wfn_from_tensprod_cossin(lr,ncplx,  cossinfacts ,nterm,wx,wy,wz,psi)
      ! Other terms: coarse projector components
      ! coarse part
      do iseg=1,lr%wfd%nseg_c
-        call segments_to_grid(lr%wfd%keyvglob(iseg),lr%wfd%keyglob(:,iseg),&
-             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+        call segment_to_grid(lr%wfd,iseg,&
+             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
 
         do i=i0,i1
            ind_c=i-i0+jj
@@ -1329,8 +1331,8 @@ subroutine wfn_from_tensprod_cossin(lr,ncplx,  cossinfacts ,nterm,wx,wy,wz,psi)
      !!$  if((ithread .eq. 1 .and. nthread <=3) .or. nthread .eq. 1 .or. ithread == 3) then
      ! Other terms: fine projector components
      do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
-        call segments_to_grid(lr%wfd%keyvglob(iseg),lr%wfd%keyglob(:,iseg),&
-             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+        call segment_to_grid(lr%wfd,iseg,&
+             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
 
         do i=i0,i1
            ind_f=lr%wfd%nvctr_c+7*(i-i0+jj-1)
@@ -1471,29 +1473,6 @@ contains
 END SUBROUTINE wfn_from_tensprod_cossin
 
 
-subroutine segments_to_grid(keyv,keyg,n1,n2,i0,i1,i2,i3,jj)
-  use module_types
-  use locregs
-  implicit none
-  integer, intent(in) :: keyv
-  integer, dimension(2), intent(in) :: keyg
-  integer, intent(in) :: n1,n2
-  integer, intent(out) :: i0,i1,i2,i3,jj
-  !local variables
-  integer :: j0,j1,ii
-
-  jj=keyv
-  j0=keyg(1)
-  j1=keyg(2)
-  ii=j0-1
-  i3=ii/(n1*n2)
-  ii=ii-i3*n1*n2
-  i2=ii/n1
-  i0=ii-i2*n1
-  i1=i0+j1-j0
-END SUBROUTINE segments_to_grid
-
-
 !temporary creation, better to put in standby
 !!!subroutine sumrho_gaussians(geocode,iproc,nproc,norb,norbp,nspin,nspinor,&
 !!!     n1i,n2i,n3i,n3d,i3s,hxh,hyh,hzh,G,gaucoeff,occup,spinsgn,rho)
@@ -1551,9 +1530,7 @@ END SUBROUTINE segments_to_grid
 !!eks=eks+ek*occup(iorb)*cimu(m,ishell,iat,iorb)
 !!!           call crtonewave(geocode,n1,n2,n3,ng,nterm,lx,ly,lz,fac_arr,G%xp(1,iexpo),G%psiat(1,iexpo),&
 !!!                rx,ry,rz,hx,hy,hz,0,n1,0,n2,0,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,  &
-!!!                wfd%nseg_c,wfd%nvctr_c,wfd%keyg,wfd%keyv,wfd%nseg_f,wfd%nvctr_f,&
-!!!                wfd%keyg(1,wfd%nseg_c+1),wfd%keyv(wfd%nseg_c+1),&
-!!!                tpsi(1),tpsi(wfd%nvctr_c+1))
+!!!                wfd,tpsi(1),tpsi(wfd%nvctr_c+1))
 !!!           !sum the result inside the orbital wavefunction
 !!!           !loop over the orbitals
 !!!           do iorb=1,norb
