@@ -373,126 +373,74 @@ END SUBROUTINE precond_proper
 !! has value .TRUE.
 !! @warning
 !!  This routine is sensitive in OpenMP versus the number of threads.
-subroutine precong(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
-     nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     ncong,cprecr,hgrid,ibyz_c,ibxz_c,ibxy_c,ibyz_f,ibxz_f,ibxy_f,hpsi)
+subroutine precong(lr, ncong,cprecr,hpsi)
   use liborbs_precisions
   use dynamic_memory
   use wrapper_linalg
+  use locregs
+  use locreg_operations
   implicit none
-  integer, intent(in) :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f,ncong
-  real(gp), intent(in) :: hgrid
-  real(dp), intent(in) :: cprecr
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(2,0:n2,0:n3), intent(in) :: ibyz_c,ibyz_f
-  integer, dimension(2,0:n1,0:n3), intent(in) :: ibxz_c,ibxz_f
-  integer, dimension(2,0:n1,0:n2), intent(in) :: ibxy_c,ibxy_f
-  real(wp), dimension(nvctr_c+7*nvctr_f), intent(inout) :: hpsi
+  integer, intent(in) :: ncong
+  real(gp), intent(in) :: cprecr
+  type(locreg_descriptors), intent(in) :: lr
+  real(wp), dimension(array_dim(lr)), intent(inout) :: hpsi
   !local variables
   character(len=*), parameter :: subname='precong'
   logical, parameter :: inguess_on=.true.
   !       wavelet and scaling function second derivative filters
   real(wp), parameter :: b2=24.8758460293923314_wp, a2=3.55369228991319019_wp
   integer :: i,icong
-  real(wp) :: fac_h,h0,h1,h2,h3,tt,alpha1,alpha2,alpha,beta1,beta2,beta,aa1,aa2
-  real(wp), dimension(0:3) :: scal
+  real(wp) :: tt,alpha1,alpha2,alpha,beta1,beta2,beta,aa1,aa2
+  real(gp), dimension(0:7) :: scal
   real(wp), dimension(:), allocatable :: rpsi,ppsi,wpsi
-  real(wp), dimension(:,:,:,:), allocatable :: xpsig_f,ypsig_f
-  real(wp), dimension(:,:,:), allocatable :: xpsig_c,ypsig_c,x_f1,x_f2,x_f3
+  type(workarr_precond) :: w
 
-  rpsi = f_malloc(nvctr_c+7*nvctr_f,id='rpsi')
-  ppsi = f_malloc(nvctr_c+7*nvctr_f,id='ppsi')
-  wpsi = f_malloc(nvctr_c+7*nvctr_f,id='wpsi')
+  call allocate_work_arrays(lr, 1, w)
 
-!!  !array of initial wavefunction
-!!  allocate(spsi(nvctr_c+7*nvctr_f),stat=i_stat)
-!!  call memocc(i_stat,spsi,'spsi',subname)
-!!  do i=1,nvctr_c+7*nvctr_f
-!!     spsi(i)=hpsi(i)
-!!  enddo
+  rpsi = f_malloc(array_dim(lr),id='rpsi')
+  call precondition_preconditioner(lr, 1, lr%mesh_coarse%hgrids(1), &
+       lr%mesh_coarse%hgrids(2), lr%mesh_coarse%hgrids(3), &
+       scal, cprecr, w, hpsi, rpsi)
 
-  fac_h=1.0_wp/real(hgrid,wp)**2
-  h0=    1.5_wp*a2*fac_h
-  h1=(a2+b2*.5_wp)*fac_h
-  h2=(a2*.5_wp+b2)*fac_h
-  h3=    1.5_wp*b2*fac_h
+  ppsi = f_malloc(array_dim(lr),id='ppsi')
+  wpsi = f_malloc(array_dim(lr),id='wpsi')
 
-  scal(0)=sqrt(1.0_wp/(h0+cprecr)) 
-  scal(1)=sqrt(1.0_wp/(h1+cprecr)) 
-  scal(2)=sqrt(1.0_wp/(h2+cprecr)) 
-  scal(3)=sqrt(1.0_wp/(h3+cprecr))
-
-  if (inguess_on) then
-     !          the right hand side is temporarily stored in the rpsi array
-     !rpsi=hpsi           
-     call vcopy(nvctr_c+7*nvctr_f,hpsi(1),1,rpsi(1),1) 
-     !          and preconditioned with d^{-1/2} as usual:
-     call  wscalv(nvctr_c,nvctr_f,scal,rpsi,rpsi(nvctr_c+1))
-
-     !          hpsi is now diagonally preconditioned with alexey's old preconditioner;
-     !          inside the diagonal preconditioner a factor of d^{1/2} was added
-     !          to make the overall factor d^{-1/2} again
-     call prec_diag(n1,n2,n3,hgrid,nseg_c,nvctr_c,nvctr_f,&
-          keyg,keyv,hpsi,hpsi(nvctr_c+1),cprecr,scal,a2,b2)
-  else
-     !          assume as input guess x=y
-     !          hpsi is preconditioned with d^{-1/2} as usual
-     call  wscalv(nvctr_c,nvctr_f,scal,hpsi,hpsi(nvctr_c+1))
-  endif
-
-  !allocate work arrays
-  xpsig_c = f_malloc0((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='xpsig_c')
-  xpsig_f = f_malloc0((/ 1.to.7, nfl1.to.nfu1, nfl2.to.nfu2, nfl3.to.nfu3 /),id='xpsig_f')
-  ypsig_c = f_malloc0((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='ypsig_c')
-  ypsig_f = f_malloc0((/ 1.to.7, nfl1.to.nfu1, nfl2.to.nfu2, nfl3.to.nfu3 /),id='ypsig_f')
-
-  x_f1 = f_malloc0((/ nfl1.to.nfu1, nfl2.to.nfu2, nfl3.to.nfu3 /),id='x_f1')
-  x_f2 = f_malloc0((/ nfl2.to.nfu2, nfl1.to.nfu1, nfl3.to.nfu3 /),id='x_f2')
-  x_f3 = f_malloc0((/ nfl3.to.nfu3, nfl1.to.nfu1, nfl2.to.nfu2 /),id='x_f3')
-  
- 
-  call calc_grad_reza(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
-       nseg_c,nvctr_c,keyg,keyv,nseg_f,nvctr_f,keyg(1,nseg_c+1),keyv(nseg_c+1), &
-       scal,cprecr,hgrid,ibyz_c,ibxz_c,ibxy_c,ibyz_f,ibxz_f,ibxy_f,hpsi,&
-       hpsi(nvctr_c+1),wpsi,wpsi(nvctr_c+1),&
-       xpsig_c,xpsig_f,ypsig_c,ypsig_f,&
-       x_f1,x_f2,x_f3)
+  call calc_grad_reza(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1, &
+       lr%mesh_coarse%ndims(3)-1,lr%nboxf(1,1),lr%nboxf(2,1),&
+       lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3), &
+       lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%keyglob,lr%wfd%keyvglob,lr%wfd%nseg_f,lr%wfd%nvctr_f, &
+       lr%wfd%keyglob(1,lr%wfd%nseg_c+1),lr%wfd%keyvglob(lr%wfd%nseg_c+1), &
+       scal,cprecr,lr%mesh_coarse%hgrids(1),lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c, &
+       lr%bounds%kb%ibxy_c,lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f,hpsi,&
+       hpsi(lr%wfd%nvctr_c+1),wpsi,wpsi(lr%wfd%nvctr_c+1),&
+       w%xpsig_c,w%xpsig_f,w%ypsig_c,w%ypsig_f,&
+       w%x_f1,w%x_f2,w%x_f3)
 
 
-  IF (INGUESS_ON) THEN 
-     !$omp parallel default(shared)&   !*
-     !$omp private(i,tt)
-     !$omp do !!!!schedule(static,1)
-     do i=1,nvctr_c+7*nvctr_f
-        tt=wpsi(i)-rpsi(i)  ! rpsi instead of hpsi: alexey
-        rpsi(i)=tt
-        ppsi(i)=tt
-     enddo
-     !$omp enddo
-     !$omp end parallel
-  ELSE
-     !$omp parallel default(shared)&   !*
-     !$omp private(i,tt)
-     !$omp do !!!!schedule(static,1)
-     do i=1,nvctr_c+7*nvctr_f
-        tt=wpsi(i)-hpsi(i)  ! normal
-        rpsi(i)=tt
-        ppsi(i)=tt
-     enddo
-     !$omp enddo
-     !$omp end parallel
-  ENDIF
+  !$omp parallel default(shared)&   !*
+  !$omp private(i,tt)
+  !$omp do !!!!schedule(static,1)
+  do i=1,array_dim(lr)
+     tt=wpsi(i)-rpsi(i)  ! rpsi instead of hpsi: alexey
+     rpsi(i)=tt
+     ppsi(i)=tt
+  enddo
+  !$omp enddo
+  !$omp end parallel
 
   loop_precond: do icong=2,ncong
 
-     call calc_grad_reza(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
-          nseg_c,nvctr_c,keyg,keyv,nseg_f,nvctr_f,keyg(1,nseg_c+1),keyv(nseg_c+1), &
-          scal,cprecr,hgrid,ibyz_c,ibxz_c,ibxy_c,ibyz_f,ibxz_f,&
-          ibxy_f,ppsi,ppsi(nvctr_c+1),wpsi,wpsi(nvctr_c+1),&
-          xpsig_c,xpsig_f,ypsig_c,ypsig_f,&
-          x_f1,x_f2,x_f3)
+     call calc_grad_reza(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1, &
+          lr%mesh_coarse%ndims(3)-1,lr%nboxf(1,1),lr%nboxf(2,1),&
+          lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3), &
+          lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%keyglob,lr%wfd%keyvglob,lr%wfd%nseg_f,lr%wfd%nvctr_f, &
+          lr%wfd%keyglob(1,lr%wfd%nseg_c+1),lr%wfd%keyvglob(lr%wfd%nseg_c+1), &
+          scal,cprecr,lr%mesh_coarse%hgrids(1),lr%bounds%kb%ibyz_c, &
+          lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,lr%bounds%kb%ibyz_f, &
+          lr%bounds%kb%ibxz_f,&
+          lr%bounds%kb%ibxy_f,ppsi,ppsi(lr%wfd%nvctr_c+1),wpsi,wpsi(lr%wfd%nvctr_c+1),&
+          w%xpsig_c,w%xpsig_f,w%ypsig_c,w%ypsig_f,&
+          w%x_f1,w%x_f2,w%x_f3)
 
      alpha1=0.0_wp 
      alpha2=0.0_wp
@@ -505,7 +453,7 @@ subroutine precong(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
      aa1=0.0_wp
      aa2=0.0_wp
      !$omp do !!!! schedule(static,1)
-     do i=1,nvctr_c+7*nvctr_f
+     do i=1,array_dim(lr)
         aa1=aa1+rpsi(i)*rpsi(i)
         aa2=aa2+rpsi(i)*wpsi(i)
      enddo
@@ -527,7 +475,7 @@ subroutine precong(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
      !$omp parallel default(shared)&
      !$omp private(i)
      !$omp do !!!!schedule (static,1)
-     do i=1,nvctr_c+7*nvctr_f
+     do i=1,array_dim(lr)
         hpsi(i)=hpsi(i)-alpha*ppsi(i)
         rpsi(i)=rpsi(i)-alpha*wpsi(i)
      end do
@@ -544,7 +492,7 @@ subroutine precong(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
      aa1=0.0_wp
      aa2=0.0_wp
      !$omp do !!!! schedule (static,1)
-     do i=1,nvctr_c+7*nvctr_f
+     do i=1,array_dim(lr)
         aa1=aa1+rpsi(i)*wpsi(i)
         aa2=aa2+ppsi(i)*wpsi(i)
      enddo
@@ -562,7 +510,7 @@ subroutine precong(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
      !omp parallel default(shared)&
      !omp private(i)
      !omp do schedule(static,1)
-     do i=1,nvctr_c+7*nvctr_f
+     do i=1,array_dim(lr)
         ppsi(i)=rpsi(i)-beta*ppsi(i)
      end do
      !omp enddo
@@ -571,7 +519,7 @@ subroutine precong(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
   end do loop_precond
 
   !  D^{-1/2} times solution
-  call wscalv(nvctr_c,nvctr_f,scal,hpsi,hpsi(nvctr_c+1))
+  call wscalv(lr%wfd%nvctr_c,lr%wfd%nvctr_f,scal,hpsi,hpsi(lr%wfd%nvctr_c+1))
 
   !write(*,'(i4,(100(1x,e8.2)))') iorb,(residues(icong),icong=2,ncong)
 
@@ -582,10 +530,10 @@ subroutine precong(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
 !!
 !!  call CALC_GRAD_REZA(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
 !!       nseg_c,nvctr_c,keyg,keyv,nseg_f,nvctr_f,keyg(1,nseg_c+1),keyv(nseg_c+1), &
-!!       scal,cprecr,hgrid,ibyz_c,ibxz_c,ibxy_c,ibyz_f,ibxz_f,&
-!!       ibxy_f,hpsi,hpsi(nvctr_c+1),wpsi,wpsi(nvctr_c+1),&
-!!       xpsig_c,xpsig_f,ypsig_c,ypsig_f,&
-!!       x_f1,x_f2,x_f3)
+!!       scal,cprecr,lr%mesh_coarse%hgrids(1),lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,&
+!!       lr%bounds%kb%ibxy_f,hpsi,hpsi(nvctr_c+1),wpsi,wpsi(nvctr_c+1),&
+!!       w%xpsig_c,w%xpsig_f,w%ypsig_c,w%ypsig_f,&
+!!       w%x_f1,w%x_f2,w%x_f3)
 !!     
 !!  tt=0.d0
 !!  do i=1,nvctr_c+7*nvctr_f
@@ -601,20 +549,7 @@ subroutine precong(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
   call f_free(ppsi)
   call f_free(wpsi)
 
-
-  call f_free(xpsig_c)
-
-  call f_free(ypsig_c)
-
-  call f_free(xpsig_f)
-
-  call f_free(ypsig_f)
-
-  call f_free(x_f1)
-
-  call f_free(x_f2)
-
-  call f_free(x_f3)
+  call deallocate_work_arrays(lr%mesh_coarse, .false., 1, w)
      
 END SUBROUTINE precong
 
