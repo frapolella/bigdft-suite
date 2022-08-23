@@ -238,12 +238,7 @@ subroutine reformatonewave(displ,wfd,nat,dom,hx_old,hy_old,hz_old,n1_old,n2_old,
   end select
 
   !write(100+iproc,*) 'norm new psig ',dnrm2(8*(n1+1)*(n2+1)*(n3+1),psig,1)
-  call compress_plain(n1,n2,0,n1,0,n2,0,n3,  &
-       wfd%nseg_c,wfd%nvctr_c,wfd%keygloc(1,1),wfd%keyvloc(1),   &
-       wfd%nseg_f,wfd%nvctr_f,&
-       wfd%keygloc(1,wfd%nseg_c+min(1,wfd%nseg_f)),&
-       wfd%keyvloc(wfd%nseg_c+min(1,wfd%nseg_f)),   &
-       psig,psi(1),psi(wfd%nvctr_c+min(1,wfd%nvctr_f)))
+  call wfd_compress(wfd, n1+1, n2+1, n3+1, psig, psi)
 
   !write(100+iproc,*) 'norm of reformatted psi ',dnrm2(nvctr_c+7*nvctr_f,psi,1)
 

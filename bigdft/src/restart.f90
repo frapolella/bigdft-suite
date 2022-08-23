@@ -772,7 +772,7 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
   use sparsematrix_init, only: init_matrix_taskgroups_wrapper
   use bigdft_matrices, only: check_local_matrix_extents, init_matrixindex_in_compressed_fortransposed
   use transposed_operations, only: calculate_overlap_transposed, normalize_transposed
-  use compression, only: wfd_keys_broadcast
+  use compression
   use module_bigdft_arrays
   use module_bigdft_mpi
   !!use bounds, only: ext_buffers
@@ -794,6 +794,7 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
   real(gp), dimension(3) :: centre_old_box, centre_new_box, da
   real(wp), dimension(:,:,:,:,:,:), allocatable :: phigold
   real(wp), dimension(:), pointer :: psi_tmp, psit_c_tmp, psit_f_tmp, norm
+  real(wp), dimension(:), pointer :: subpsi
   integer, dimension(0:7) :: reformat_reason
   type(comms_linear) :: collcom_tmp
   type(local_zone_descriptors) :: lzd_tmp
@@ -1026,12 +1027,11 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
           !!end do
           !!close(3000+iiorb)
 
-          call psi_to_psig(n,tmb%lzd%llr(ilr)%wfd%nseg_c,tmb%lzd%llr(ilr)%wfd%nvctr_c,&
-               tmb%lzd%llr(ilr)%wfd%keygloc,tmb%lzd%llr(ilr)%wfd%keyvloc,&
-               tmb%lzd%llr(ilr)%wfd%nseg_f,tmb%lzd%llr(ilr)%wfd%nvctr_f,&
-               tmb%lzd%llr(ilr)%wfd%keygloc(1:,tmb%lzd%Llr(ilr)%wfd%nseg_c+1:), &
-               tmb%lzd%llr(ilr)%wfd%keyvloc(tmb%lzd%Llr(ilr)%wfd%nseg_c+1:), &
-               phigold,tmb%psi(jstart:),tmb%psi(jstart+tmb%lzd%llr(ilr)%wfd%nvctr_c:))
+          subpsi => f_subptr(tmb%psi, from = jstart, size = array_dim(tmb%lzd%llr(ilr)))
+          call wfd_decompress(tmb%lzd%llr(ilr)%wfd, &
+               tmb%lzd%Llr(ilr)%mesh_coarse%ndims(1), &
+               tmb%lzd%Llr(ilr)%mesh_coarse%ndims(2), &
+               tmb%lzd%Llr(ilr)%mesh_coarse%ndims(3), phigold, subpsi)
 
           if (strategy==REFORMAT_FULL) then
 
@@ -1043,13 +1043,11 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
           else
 
              ! in this case we don't need to reformat, just re-wrap the tmb, so ilr and ilr_tmp should contain same info
-             call compress_plain(n_tmp(1),n_tmp(2),0,n_tmp(1),0,n_tmp(2),0,n_tmp(3),  &
-                  tmb%lzd%llr(ilr_tmp)%wfd%nseg_c,tmb%lzd%llr(ilr_tmp)%wfd%nvctr_c,&
-                  tmb%lzd%llr(ilr_tmp)%wfd%keygloc(1,1),tmb%lzd%llr(ilr_tmp)%wfd%keyvloc(1),   &
-                  tmb%lzd%llr(ilr_tmp)%wfd%nseg_f,tmb%lzd%llr(ilr_tmp)%wfd%nvctr_f,&
-                  tmb%lzd%llr(ilr_tmp)%wfd%keygloc(1,tmb%lzd%llr(ilr_tmp)%wfd%nseg_c+min(1,tmb%lzd%llr(ilr_tmp)%wfd%nseg_f)),&
-                  tmb%lzd%llr(ilr_tmp)%wfd%keyvloc(tmb%lzd%llr(ilr_tmp)%wfd%nseg_c+min(1,tmb%lzd%llr(ilr_tmp)%wfd%nseg_f)), &
-                  phigold,psi_tmp(jstart_tmp),psi_tmp(jstart_tmp+tmb%lzd%llr(ilr_tmp)%wfd%nvctr_c))
+             call wfd_compress(tmb%lzd%llr(ilr_tmp)%wfd, &
+                  tmb%lzd%Llr(ilr_tmp)%mesh_coarse%ndims(1), &
+                  tmb%lzd%Llr(ilr_tmp)%mesh_coarse%ndims(2), &
+                  tmb%lzd%Llr(ilr_tmp)%mesh_coarse%ndims(3), &
+                  phigold, psi_tmp(jstart_tmp:))
 
           end if
 
@@ -3755,6 +3753,7 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
   use dictionaries
   use module_bigdft_mpi
   use locregs
+  use compression
   implicit none
   integer, intent(in) :: iproc,nproc
   integer, intent(in) :: ndim_old
@@ -3781,6 +3780,7 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
   real(gp) :: tt,tol,displ
   real(wp), dimension(:,:,:,:,:,:), pointer :: phigold
   real(wp), dimension(:), allocatable :: phi_old_der
+  real(wp), dimension(:), pointer :: subpsi
   integer, dimension(0:7) :: reformat_reason
   character(len=12) :: orbname!, dummy
   real(wp), allocatable, dimension(:,:,:) :: psirold
@@ -3866,13 +3866,12 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
 
           ! copy from phi_array_old, can use new keys as they should be identical to old keys
           if (present(phi_array_old)) then
-             call compress_plain(n(1),n(2),0,n(1),0,n(2),0,n(3), &
-                  tmb%lzd%llr(ilr)%wfd%nseg_c,tmb%lzd%llr(ilr)%wfd%nvctr_c,tmb%lzd%llr(ilr)%wfd%keygloc(1,1), &
-                  tmb%lzd%llr(ilr)%wfd%keyvloc(1),tmb%lzd%llr(ilr)%wfd%nseg_f,tmb%lzd%llr(ilr)%wfd%nvctr_f,&
-                  tmb%lzd%llr(ilr)%wfd%keygloc(1,tmb%lzd%llr(ilr)%wfd%nseg_c+min(1,tmb%lzd%llr(ilr)%wfd%nseg_f)),&
-                  tmb%lzd%llr(ilr)%wfd%keyvloc(tmb%lzd%llr(ilr)%wfd%nseg_c+min(1,tmb%lzd%llr(ilr)%wfd%nseg_f)),   &
-                  phi_array_old(iorb)%psig,tmb%psi(jstart),&
-                  tmb%psi(jstart+tmb%lzd%llr(ilr)%wfd%nvctr_c+min(1,tmb%lzd%llr(ilr)%wfd%nvctr_f)-1))
+             subpsi => f_subptr(tmb%psi, from = jstart, size = array_dim(tmb%lzd%llr(ilr)))
+             call wfd_compress(tmb%lzd%llr(ilr)%wfd, &
+                  tmb%lzd%Llr(ilr)%mesh_coarse%ndims(1), &
+                  tmb%lzd%Llr(ilr)%mesh_coarse%ndims(2), &
+                  tmb%lzd%Llr(ilr)%mesh_coarse%ndims(3), &
+                  phi_array_old(iorb)%psig, tmb%psi(jstart:))
              jstart=jstart+array_dim(tmb%lzd%llr(ilr))
 
           ! directly copy psi_old to psi, first check psi_old is actually allocated
@@ -3900,20 +3899,18 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
             else
 
                ! THIS CASE NEEDS TESTING
-               call psi_to_psig(n_old,lzd_old%llr(ilr)%wfd%nseg_c,lzd_old%llr(ilr)%wfd%nvctr_c,&
-                    lzd_old%llr(ilr)%wfd%keygloc,lzd_old%llr(ilr)%wfd%keyvloc,&
-                    lzd_old%llr(ilr)%wfd%nseg_f,lzd_old%llr(ilr)%wfd%nvctr_f,&
-                    lzd_old%llr(ilr)%wfd%keygloc(1:,lzd_old%Llr(ilr)%wfd%nseg_c+1:), &
-                    lzd_old%llr(ilr)%wfd%keyvloc(lzd_old%Llr(ilr)%wfd%nseg_c+1:), &
-                    phigold,psi_old(jstart_old),psi_old(jstart_old+lzd_old%llr(ilr)%wfd%nvctr_c))
+               call wfd_decompress(lzd_old%llr(ilr)%wfd, &
+                    lzd_old%Llr(ilr_old)%mesh_coarse%ndims(1), &
+                    lzd_old%Llr(ilr_old)%mesh_coarse%ndims(2), &
+                    lzd_old%Llr(ilr_old)%mesh_coarse%ndims(3), &
+                    phigold, psi_old(jstart_old:))
 
-               call compress_plain(n(1),n(2),0,n(1),0,n(2),0,n(3), &
-                    tmb%lzd%llr(ilr)%wfd%nseg_c,tmb%lzd%llr(ilr)%wfd%nvctr_c,tmb%lzd%llr(ilr)%wfd%keygloc(1,1), &
-                    tmb%lzd%llr(ilr)%wfd%keyvloc(1),tmb%lzd%llr(ilr)%wfd%nseg_f,tmb%lzd%llr(ilr)%wfd%nvctr_f,&
-                    tmb%lzd%llr(ilr)%wfd%keygloc(1,tmb%lzd%llr(ilr)%wfd%nseg_c+min(1,tmb%lzd%llr(ilr)%wfd%nseg_f)),&
-                    tmb%lzd%llr(ilr)%wfd%keyvloc(tmb%lzd%llr(ilr)%wfd%nseg_c+min(1,tmb%lzd%llr(ilr)%wfd%nseg_f)),   &
-                    phigold,tmb%psi(jstart),&
-                    tmb%psi(jstart+tmb%lzd%llr(ilr)%wfd%nvctr_c+min(1,tmb%lzd%llr(ilr)%wfd%nvctr_f)-1))
+               subpsi => f_subptr(tmb%psi, from = jstart, size = array_dim(tmb%lzd%llr(ilr)))
+               call wfd_compress(tmb%lzd%llr(ilr)%wfd, &
+                    tmb%lzd%Llr(ilr)%mesh_coarse%ndims(1), &
+                    tmb%lzd%Llr(ilr)%mesh_coarse%ndims(2), &
+                    tmb%lzd%Llr(ilr)%mesh_coarse%ndims(3), &
+                    phigold, subpsi)
 
                jstart_old=jstart_old+array_dim(lzd_old%llr(ilr))
                jstart=jstart+array_dim(tmb%lzd%llr(ilr))
@@ -3945,12 +3942,11 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
           else
              phigold = f_malloc_ptr((/ 0.to.n_old(1), 1.to.2, 0.to.n_old(2), 1.to.2, 0.to.n_old(3), 1.to.2 /),id='phigold')
 
-             call psi_to_psig(n_old,lzd_old%llr(ilr)%wfd%nseg_c,lzd_old%llr(ilr)%wfd%nvctr_c,&
-                  lzd_old%llr(ilr)%wfd%keygloc,lzd_old%llr(ilr)%wfd%keyvloc,&
-                  lzd_old%llr(ilr)%wfd%nseg_f,lzd_old%llr(ilr)%wfd%nvctr_f,&
-                  lzd_old%llr(ilr)%wfd%keygloc(1:,lzd_old%Llr(ilr)%wfd%nseg_c+1:), &
-                  lzd_old%llr(ilr)%wfd%keyvloc(lzd_old%Llr(ilr)%wfd%nseg_c+1:), &
-                  phigold,psi_old(jstart_old),psi_old(jstart_old+lzd_old%llr(ilr)%wfd%nvctr_c))
+             call wfd_decompress(lzd_old%llr(ilr)%wfd, &
+                  lzd_old%Llr(ilr_old)%mesh_coarse%ndims(1), &
+                  lzd_old%Llr(ilr_old)%mesh_coarse%ndims(2), &
+                  lzd_old%Llr(ilr_old)%mesh_coarse%ndims(3), &
+                  phigold, psi_old(jstart_old:))
 
              jstart_old=jstart_old+array_dim(lzd_old%llr(ilr))
 
@@ -4348,77 +4344,6 @@ end subroutine get_derivative_supportfunctions
 !!!
 !!!end subroutine reformat_check
 !!!
-
-! re-written to be closer to compress_plain and version in writeonewave_linear
-subroutine psi_to_psig(n,nseg_c,nvctr_c,keyg_c,keyv_c,nseg_f,nvctr_f,keyg_f,keyv_f,psig,psi_c,psi_f)
-  use module_precisions
-  use module_bigdft_arrays
-  implicit none
-
-  integer, dimension(3), intent(in) :: n
-  integer, intent(in) :: nseg_c, nseg_f, nvctr_c, nvctr_f
-  integer, dimension(nseg_c), intent(in) :: keyv_c
-  integer, dimension(nseg_f), intent(in) :: keyv_f
-  integer, dimension(2,nseg_c), intent(in) :: keyg_c
-  integer, dimension(2,nseg_f), intent(in) :: keyg_f
-  real(wp), dimension(0:n(1),2,0:n(2),2,0:n(3),2), intent(out) :: psig
-  real(wp), dimension(nvctr_c), intent(in) :: psi_c
-  real(wp), dimension(7,nvctr_f), intent(in) :: psi_f
-
-  ! local variables
-  integer :: iseg, jj, j0, j1, ii, i1, i2, i3, i0, i, n1p1, np
-
-  call f_zero(psig)
-
-  n1p1=n(1)+1
-  np=n1p1*(n(2)+1)
-
-  !$omp parallel default(private) shared(keyv_c,keyv_f,keyg_c,keyg_f,psig,psi_c,psi_f) &
-  !$omp shared(n1p1,np,nseg_c,nseg_f)
-  ! coarse part
-  !$omp do
-  do iseg=1,nseg_c
-     jj=keyv_c(iseg)
-     j0=keyg_c(1,iseg)
-     j1=keyg_c(2,iseg)
-     ii=j0-1
-     i3=ii/np
-     ii=ii-i3*np
-     i2=ii/n1p1
-     i0=ii-i2*n1p1
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig(i,1,i2,1,i3,1) = psi_c(i-i0+jj)
-     enddo
-  enddo
-  !$omp enddo
-  ! fine part
-  !$omp do
-  do iseg=1,nseg_f
-     jj=keyv_f(iseg)
-     j0=keyg_f(1,iseg)
-     j1=keyg_f(2,iseg)
-     ii=j0-1
-     i3=ii/np
-     ii=ii-i3*np
-     i2=ii/n1p1
-     i0=ii-i2*n1p1
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig(i,2,i2,1,i3,1) = psi_f(1,i-i0+jj)
-        psig(i,1,i2,2,i3,1) = psi_f(2,i-i0+jj)
-        psig(i,2,i2,2,i3,1) = psi_f(3,i-i0+jj)
-        psig(i,1,i2,1,i3,2) = psi_f(4,i-i0+jj)
-        psig(i,2,i2,1,i3,2) = psi_f(5,i-i0+jj)
-        psig(i,1,i2,2,i3,2) = psi_f(6,i-i0+jj)
-        psig(i,2,i2,2,i3,2) = psi_f(7,i-i0+jj)
-     enddo
-  enddo
-  !$omp enddo
-  !$omp end parallel
-
-
-end subroutine psi_to_psig
 
 !> Associate to the absolute value of orbital a filename which depends of the k-point and
 !! of the spin sign

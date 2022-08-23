@@ -378,6 +378,7 @@ contains
     use at_domain, only: domain_geocode
     use dynamic_memory
     use f_utils, only: f_zero
+    use compression
     implicit none
     integer, dimension(3), intent(in) :: n,n_old
 !    real(gp), dimension(3), intent(in) :: hgrids,hgrids_old
@@ -536,12 +537,7 @@ contains
 
 
 !!$    print*, 'norm new psig ',dnrm2(8*(n(1)+1)*(n(2)+1)*(n(3)+1),psig,1),n(1),n(2),n(3)
-       call compress_plain(n(1),n(2),0,n(1),0,n(2),0,n(3),  &
-            llr%wfd%nseg_c,llr%wfd%nvctr_c,llr%wfd%keygloc(1,1),llr%wfd%keyvloc(1),   &
-            llr%wfd%nseg_f,llr%wfd%nvctr_f,&
-            llr%wfd%keygloc(1,llr%wfd%nseg_c+min(1,llr%wfd%nseg_f)),&
-            llr%wfd%keyvloc(llr%wfd%nseg_c+min(1,llr%wfd%nseg_f)),   &
-            psig,psi(1),psi(llr%wfd%nvctr_c+min(1,llr%wfd%nvctr_f)))
+       call wfd_compress(llr%wfd, n(1)+1, n(2)+1, n(3)+1, psig, psi)
 
        call f_free(psig)
        call f_free(ww)
