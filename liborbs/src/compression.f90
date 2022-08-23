@@ -58,7 +58,7 @@ module compression
   public :: init_wfd_from_full_grids, init_wfd_from_sub_grids
   public :: init_wfd_from_disk, init_wfd_from_disk_with_format
   public :: wfd_keys_from_buffer, wfd_keys_broadcast
-  public :: copy_wfd
+  public :: copy_wfd, dump_wfd_bin, dump_wfd_txt, dump_array_bin, dump_array_txt
   public :: segment_to_grid, local_segment_to_grid, wfd_check
   public :: wfd_compress, wfd_decompress
 
@@ -1340,6 +1340,7 @@ contains
     !$omp enddo
     !$omp end parallel
   END SUBROUTINE compress_c
+
   subroutine wfd_to_logrids(n1,n2,n3,wfd,logrid_c,logrid_f)
     use f_precisions, only: f_byte
     use liborbs_errors
@@ -1511,5 +1512,111 @@ contains
 
     valid = (mvctr1 ==  wfd%nvctr_c) .and. (mvctr2 == wfd%nvctr_f)
   end function wfd_check
+
+  subroutine dump_wfd_bin(wfd, unit)
+    implicit none
+    type(wavefunctions_descriptors), intent(in) :: wfd
+    integer, intent(in) :: unit
+
+    integer :: iseg
+
+    write(unit) wfd%nvctr_c, wfd%nvctr_f
+    write(unit) wfd%nseg_c, wfd%nseg_f
+    do iseg=1,wfd%nseg_c
+       write(unit) wfd%keygloc(1:2,iseg), wfd%keyglob(1:2,iseg), &
+            wfd%keyvloc(iseg), wfd%keyvglob(iseg)
+    end do
+    do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
+       write(unit) wfd%keygloc(1:2,iseg), wfd%keyglob(1:2,iseg), &
+            wfd%keyvloc(iseg), wfd%keyvglob(iseg)
+    end do
+  end subroutine dump_wfd_bin
+
+  subroutine dump_wfd_txt(wfd, unit)
+    implicit none
+    type(wavefunctions_descriptors), intent(in) :: wfd
+    integer, intent(in) :: unit
+
+    integer :: iseg
+
+    write(unit,*) wfd%nvctr_c, wfd%nvctr_f
+    write(unit,*) wfd%nseg_c, wfd%nseg_f
+    do iseg=1,wfd%nseg_c
+       write(unit,*) wfd%keygloc(:,iseg), wfd%keyglob(:,iseg), &
+            wfd%keyvloc(iseg), wfd%keyvglob(iseg)
+    end do
+    do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
+       write(unit,*) wfd%keygloc(:,iseg), wfd%keyglob(:,iseg), &
+            wfd%keyvloc(iseg), wfd%keyvglob(iseg)
+    end do
+  end subroutine dump_wfd_txt
+
+  subroutine dump_array_bin(wfd, unit, arr_c, arr_f, n1, n12)
+    use liborbs_precisions
+    implicit none
+    type(wavefunctions_descriptors), intent(in) :: wfd
+    integer, intent(in) :: unit
+    real(wp), dimension(wfd%nvctr_c), intent(in) :: arr_c
+    real(wp), dimension(7,wfd%nvctr_f), intent(in) :: arr_f
+    integer, intent(in) :: n1, n12
+
+    integer :: i, i0, i1, i2, i3, jj, iseg
+    real(wp) :: t1, t2, t3, t4, t5, t6, t7
+
+    do iseg=1,wfd%nseg_c
+       call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+       do i=i0,i1
+          write(unit) i,i2,i3,arr_c(i-i0+jj)
+       enddo
+    enddo
+
+    do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
+       call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+       do i=i0,i1
+          t1=arr_f(1,i-i0+jj)
+          t2=arr_f(2,i-i0+jj)
+          t3=arr_f(3,i-i0+jj)
+          t4=arr_f(4,i-i0+jj)
+          t5=arr_f(5,i-i0+jj)
+          t6=arr_f(6,i-i0+jj)
+          t7=arr_f(7,i-i0+jj)
+          write(unit) i,i2,i3,t1,t2,t3,t4,t5,t6,t7
+       enddo
+    enddo
+  end subroutine dump_array_bin
+
+  subroutine dump_array_txt(wfd, unit, arr_c, arr_f, n1, n12)
+    use liborbs_precisions
+    implicit none
+    type(wavefunctions_descriptors), intent(in) :: wfd
+    integer, intent(in) :: unit
+    real(wp), dimension(wfd%nvctr_c), intent(in) :: arr_c
+    real(wp), dimension(7,wfd%nvctr_f), intent(in) :: arr_f
+    integer, intent(in) :: n1, n12
+
+    integer :: i, i0, i1, i2, i3, jj, iseg
+    real(wp) :: t1, t2, t3, t4, t5, t6, t7
+
+    do iseg=1,wfd%nseg_c
+       call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+       do i=i0,i1
+          write(unit,'(3(i4),1x,e19.12)') i,i2,i3,arr_c(i-i0+jj)
+       enddo
+    enddo
+
+    do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
+       call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+       do i=i0,i1
+          t1=arr_f(1,i-i0+jj)
+          t2=arr_f(2,i-i0+jj)
+          t3=arr_f(3,i-i0+jj)
+          t4=arr_f(4,i-i0+jj)
+          t5=arr_f(5,i-i0+jj)
+          t6=arr_f(6,i-i0+jj)
+          t7=arr_f(7,i-i0+jj)
+          write(unit,'(3(i4),7(1x,e17.10))') i,i2,i3,t1,t2,t3,t4,t5,t6,t7
+       enddo
+    enddo
+  end subroutine dump_array_txt
   
 end module compression

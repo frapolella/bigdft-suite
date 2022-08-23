@@ -122,14 +122,7 @@ module io
                         & Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3), &
                         & Lzd%Llr(ilr)%locregCenter,Lzd%Llr(ilr)%locrad, 4, 0.0d0, &  !put here the real potentialPrefac and Order
                         & at%astruct%nat,rxyz,&
-                        & Lzd%Llr(ilr)%wfd%nseg_c,Lzd%Llr(ilr)%wfd%nvctr_c,&
-                        & Lzd%Llr(ilr)%wfd%keygloc,Lzd%Llr(ilr)%wfd%keyglob,&
-                        & Lzd%Llr(ilr)%wfd%keyvloc,Lzd%Llr(ilr)%wfd%keyvglob,&
-                        & Lzd%Llr(ilr)%wfd%nseg_f,Lzd%Llr(ilr)%wfd%nvctr_f,&
-                        & Lzd%Llr(ilr)%wfd%keygloc(1:,Lzd%Llr(ilr)%wfd%nseg_c+1:), &
-                        & Lzd%Llr(ilr)%wfd%keyglob(1:,Lzd%Llr(ilr)%wfd%nseg_c+1:), &
-                        & Lzd%Llr(ilr)%wfd%keyvloc(Lzd%Llr(ilr)%wfd%nseg_c+1:), &
-                        & Lzd%Llr(ilr)%wfd%keyvglob(Lzd%Llr(ilr)%wfd%nseg_c+1:), &
+                        & Lzd%Llr(ilr)%wfd, &
                         & psi(shift),psi(Lzd%Llr(ilr)%wfd%nvctr_c+shift),orbs%eval(iorb+orbs%isorb),&
                         & orbs%onwhichatom(iorb+orbs%isorb))
                      call f_close(unitwf)
@@ -345,14 +338,7 @@ module io
                         & Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3), &
                         & Lzd%Llr(ilr)%locregCenter,Lzd%Llr(ilr)%locrad, 4, 0.0d0, &  !put here the real potentialPrefac and Order
                         & ref_frags(ifrag_ref)%astruct_frg%nat,rxyz(:,isfat+1:isfat+ref_frags(ifrag_ref)%astruct_frg%nat),&
-                        & Lzd%Llr(ilr)%wfd%nseg_c,Lzd%Llr(ilr)%wfd%nvctr_c,&
-                        & Lzd%Llr(ilr)%wfd%keygloc,Lzd%Llr(ilr)%wfd%keyglob,&
-                        & Lzd%Llr(ilr)%wfd%keyvloc,Lzd%Llr(ilr)%wfd%keyvglob,&
-                        & Lzd%Llr(ilr)%wfd%nseg_f,Lzd%Llr(ilr)%wfd%nvctr_f,&
-                        & Lzd%Llr(ilr)%wfd%keygloc(1:,Lzd%Llr(ilr)%wfd%nseg_c+1:), &
-                        & Lzd%Llr(ilr)%wfd%keyglob(1:,Lzd%Llr(ilr)%wfd%nseg_c+1:), &
-                        & Lzd%Llr(ilr)%wfd%keyvloc(Lzd%Llr(ilr)%wfd%nseg_c+1:), &
-                        & Lzd%Llr(ilr)%wfd%keyvglob(Lzd%Llr(ilr)%wfd%nseg_c+1:), &
+                        & Lzd%Llr(ilr)%wfd, &
                         & psi(shift),psi(Lzd%Llr(ilr)%wfd%nvctr_c+shift),-0.5d0, & !orbs%eval(iiorb),&
                         & onwhichatom_frag)
                         !& orbs%onwhichatom(iiorb)-isfat) ! only works if reading the rewriting fragment tmbs
@@ -1093,29 +1079,24 @@ module io
 
 
     subroutine writeonewave_linear(unitwf,useFormattedOutput,iorb,n1,n2,n3,ns1,ns2,ns3,hx,hy,hz,locregCenter,&
-         locrad,confPotOrder,confPotprefac,nat,rxyz, nseg_c,nvctr_c,keygloc_c,keyglob_c,keyvloc_c,keyvglob_c,  &
-         nseg_f,nvctr_f,keygloc_f,keyglob_f,keyvloc_f,keyvglob_f, &
-         psi_c,psi_f,eval,onwhichatom)
+         locrad,confPotOrder,confPotprefac,nat,rxyz, wfd, psi_c,psi_f,eval,onwhichatom)
       use module_precisions
       use module_bigdft_mpi
       use module_bigdft_output
+      use compression
       implicit none
       logical, intent(in) :: useFormattedOutput
-      integer, intent(in) :: unitwf,iorb,n1,n2,n3,ns1,ns2,ns3,nat,nseg_c,nvctr_c,nseg_f,nvctr_f,confPotOrder
+      integer, intent(in) :: unitwf,iorb,n1,n2,n3,ns1,ns2,ns3,nat,confPotOrder
       real(gp), intent(in) :: hx,hy,hz,locrad,confPotprefac
       real(wp), intent(in) :: eval
-      integer, dimension(nseg_c), intent(in) :: keyvloc_c,keyvglob_c
-      integer, dimension(nseg_f), intent(in) :: keyvloc_f,keyvglob_f
-      integer, dimension(2,nseg_c), intent(in) :: keygloc_c,keyglob_c
-      integer, dimension(2,nseg_f), intent(in) :: keygloc_f,keyglob_f
-      real(wp), dimension(nvctr_c), intent(in) :: psi_c
-      real(wp), dimension(7,nvctr_f), intent(in) :: psi_f
+      type(wavefunctions_descriptors), intent(in) :: wfd
+      real(wp), dimension(wfd%nvctr_c), intent(in) :: psi_c
+      real(wp), dimension(7,wfd%nvctr_f), intent(in) :: psi_f
       real(gp), dimension(3,nat), intent(in) :: rxyz
       real(gp), dimension(3), intent(in) :: locregCenter
       integer, intent(in) :: onwhichatom
       !local variables
-      integer :: iat,jj,j0,j1,ii,i0,i1,i2,i3,i,iseg,j,np,n1p1
-      real(wp) :: tt,t1,t2,t3,t4,t5,t6,t7
+      integer :: iat,j
 
       if (useFormattedOutput) then
          write(unitwf,*) iorb,eval
@@ -1128,15 +1109,8 @@ module io
          do iat=1,nat
             write(unitwf,'(3(1x,e24.17))') (rxyz(j,iat),j=1,3)
          enddo
-         ! SM: I would prefer first first nseg and then nvctr... do this later dur to legacy problems
-         write(unitwf,*) nvctr_c, nvctr_f
-         write(unitwf,*) nseg_c, nseg_f
-         do iseg=1,nseg_c
-             write(unitwf,*) keygloc_c(:,iseg), keyglob_c(:,iseg), keyvloc_c(iseg), keyvglob_c(iseg)
-         end do
-         do iseg=1,nseg_f
-             write(unitwf,*) keygloc_f(:,iseg), keyglob_f(:,iseg), keyvloc_f(iseg), keyvglob_f(iseg)
-         end do
+         call dump_wfd_txt(wfd, unitwf)
+         call dump_array_txt(wfd, unitwf, psi_c, psi_f, n1+1, (n1+1)*(n2+1))
       else
          write(unitwf) iorb,eval
          write(unitwf) hx,hy,hz
@@ -1148,66 +1122,9 @@ module io
          do iat=1,nat
             write(unitwf) (rxyz(j,iat),j=1,3)
          enddo
-         write(unitwf) nvctr_c, nvctr_f
-         write(unitwf) nseg_c, nseg_f
-         do iseg=1,nseg_c
-             write(unitwf) keygloc_c(1:2,iseg), keyglob_c(1:2,iseg), keyvloc_c(iseg), keyvglob_c(iseg)
-         end do
-         do iseg=1,nseg_f
-             write(unitwf) keygloc_f(1:2,iseg), keyglob_f(1:2,iseg), keyvloc_f(iseg), keyvglob_f(iseg)
-         end do
-      end if
-
-      n1p1=n1+1
-      np=n1p1*(n2+1)
-
-      ! coarse part
-      do iseg=1,nseg_c
-         jj=keyvloc_c(iseg)
-         j0=keygloc_c(1,iseg)
-         j1=keygloc_c(2,iseg)
-         ii=j0-1
-         i3=ii/np
-         ii=ii-i3*np
-         i2=ii/n1p1
-         i0=ii-i2*n1p1
-         i1=i0+j1-j0
-         do i=i0,i1
-            tt=psi_c(i-i0+jj)
-            if (useFormattedOutput) then
-               write(unitwf,'(3(i4),1x,e19.12)') i,i2,i3,tt
-            else
-               write(unitwf) i,i2,i3,tt
-            end if
-         enddo
-      enddo
-
-      ! fine part
-      do iseg=1,nseg_f
-         jj=keyvloc_f(iseg)
-         j0=keygloc_f(1,iseg)
-         j1=keygloc_f(2,iseg)
-         ii=j0-1
-         i3=ii/np
-         ii=ii-i3*np
-         i2=ii/n1p1
-         i0=ii-i2*n1p1
-         i1=i0+j1-j0
-         do i=i0,i1
-            t1=psi_f(1,i-i0+jj)
-            t2=psi_f(2,i-i0+jj)
-            t3=psi_f(3,i-i0+jj)
-            t4=psi_f(4,i-i0+jj)
-            t5=psi_f(5,i-i0+jj)
-            t6=psi_f(6,i-i0+jj)
-            t7=psi_f(7,i-i0+jj)
-            if (useFormattedOutput) then
-               write(unitwf,'(3(i4),7(1x,e17.10))') i,i2,i3,t1,t2,t3,t4,t5,t6,t7
-            else
-               write(unitwf) i,i2,i3,t1,t2,t3,t4,t5,t6,t7
-            end if
-         enddo
-      enddo
+         call dump_wfd_bin(wfd, unitwf)
+         call dump_array_bin(wfd, unitwf, psi_c, psi_f, n1+1, (n1+1)*(n2+1))
+      end if      
 
       if (get_verbose_level() >= 2 .and. bigdft_mpi%iproc==0) call yaml_map('Wavefunction written No.',iorb)
       !if (verbose >= 2) write(*,'(1x,i0,a)') iorb,'th wavefunction written'
@@ -2756,23 +2673,19 @@ module io
 
 
    subroutine writeonewave(unitwf,useFormattedOutput,iorb,n1,n2,n3,hx,hy,hz,nat,rxyz,  &
-        nseg_c,nvctr_c,keyg_c,keyv_c,  &
-        nseg_f,nvctr_f,keyg_f,keyv_f, &
-        psi_c,psi_f,eval)
+        wfd,psi_c,psi_f,eval)
      use module_precisions
      use module_bigdft_output
      use module_bigdft_mpi
+     use compression
      implicit none
      logical, intent(in) :: useFormattedOutput
-     integer, intent(in) :: unitwf,iorb,n1,n2,n3,nat,nseg_c,nvctr_c,nseg_f,nvctr_f
+     integer, intent(in) :: unitwf,iorb,n1,n2,n3,nat
      real(gp), intent(in) :: hx,hy,hz
      real(wp), intent(in) :: eval
-     integer, dimension(nseg_c), intent(in) :: keyv_c
-     integer, dimension(nseg_f), intent(in) :: keyv_f
-     integer, dimension(2,nseg_c), intent(in) :: keyg_c
-     integer, dimension(2,nseg_f), intent(in) :: keyg_f
-     real(wp), dimension(nvctr_c), intent(in) :: psi_c
-     real(wp), dimension(7,nvctr_f), intent(in) :: psi_f
+     type(wavefunctions_descriptors), intent(in) :: wfd
+     real(wp), dimension(wfd%nvctr_c), intent(in) :: psi_c
+     real(wp), dimension(7,wfd%nvctr_f), intent(in) :: psi_f
      real(gp), dimension(3,nat), intent(in) :: rxyz
      !local variables
      integer :: iat,jj,j0,j1,ii,i0,i1,i2,i3,i,iseg,j
@@ -2786,7 +2699,8 @@ module io
         do iat=1,nat
         write(unitwf,'(3(1x,e24.17))') (rxyz(j,iat),j=1,3)
         enddo
-        write(unitwf,*) nvctr_c, nvctr_f
+        write(unitwf,*) wfd%nvctr_c, wfd%nvctr_f
+        call dump_array_txt(wfd, unitwf, psi_c, psi_f, n1+1, (n1+1)*(n2+1))
      else
         write(unitwf) iorb,eval
         write(unitwf) hx,hy,hz
@@ -2795,55 +2709,9 @@ module io
         do iat=1,nat
         write(unitwf) (rxyz(j,iat),j=1,3)
         enddo
-        write(unitwf) nvctr_c, nvctr_f
+        write(unitwf) wfd%nvctr_c, wfd%nvctr_f
+        call dump_array_bin(wfd, unitwf, psi_c, psi_f, n1+1, (n1+1)*(n2+1))
      end if
-     ! coarse part
-     do iseg=1,nseg_c
-        jj=keyv_c(iseg)
-        j0=keyg_c(1,iseg)
-        j1=keyg_c(2,iseg)
-        ii=j0-1
-        i3=ii/((n1+1)*(n2+1))
-        ii=ii-i3*(n1+1)*(n2+1)
-        i2=ii/(n1+1)
-        i0=ii-i2*(n1+1)
-        i1=i0+j1-j0
-        do i=i0,i1
-           tt=psi_c(i-i0+jj)
-           if (useFormattedOutput) then
-              write(unitwf,'(3(i4),1x,e19.12)') i,i2,i3,tt
-           else
-              write(unitwf) i,i2,i3,tt
-           end if
-        enddo
-     enddo
-
-     ! fine part
-     do iseg=1,nseg_f
-        jj=keyv_f(iseg)
-        j0=keyg_f(1,iseg)
-        j1=keyg_f(2,iseg)
-        ii=j0-1
-        i3=ii/((n1+1)*(n2+1))
-        ii=ii-i3*(n1+1)*(n2+1)
-        i2=ii/(n1+1)
-        i0=ii-i2*(n1+1)
-        i1=i0+j1-j0
-        do i=i0,i1
-           t1=psi_f(1,i-i0+jj)
-           t2=psi_f(2,i-i0+jj)
-           t3=psi_f(3,i-i0+jj)
-           t4=psi_f(4,i-i0+jj)
-           t5=psi_f(5,i-i0+jj)
-           t6=psi_f(6,i-i0+jj)
-           t7=psi_f(7,i-i0+jj)
-           if (useFormattedOutput) then
-              write(unitwf,'(3(i4),7(1x,e17.10))') i,i2,i3,t1,t2,t3,t4,t5,t6,t7
-           else
-              write(unitwf) i,i2,i3,t1,t2,t3,t4,t5,t6,t7
-           end if
-        enddo
-     enddo
 
      if (bigdft_mpi%iproc == 0 .and. get_verbose_level() >= 2) &
         & call yaml_comment(trim(yaml_toa(iorb)) //'th wavefunction written')
@@ -2896,8 +2764,6 @@ module io
      integer :: ncount1,ncount_rate,ncount_max,iorb,ncount2,iorb_out,ispinor,unitwf,iorb_shift_
      real(kind=4) :: tr0,tr1
      real(kind=8) :: tel
-     integer, dimension(:), pointer :: keyv_fine
-     integer, dimension(:,:), pointer :: keyg_fine
 
      unitwf=99
 
@@ -2915,13 +2781,10 @@ module io
         ! Plain BigDFT files.
         do iorb=1,orbs%norbp
            do ispinor=1,orbs%nspinor
-              keyg_fine=>wfd%keygloc(:,wfd%nseg_c+1:)
-              keyv_fine=>wfd%keyvloc(wfd%nseg_c+1:)
               call open_filename_of_iorb(unitwf,(iformat == WF_FORMAT_BINARY),filename, &
                    & orbs,iorb,ispinor,iorb_out,iorb_shift=iorb_shift_)
               call writeonewave(unitwf,(iformat == WF_FORMAT_PLAIN),iorb_out,n1,n2,n3,hx,hy,hz, &
-                   at%astruct%nat,rxyz,wfd%nseg_c,wfd%nvctr_c,wfd%keygloc,wfd%keyvloc,  &
-                   wfd%nseg_f,wfd%nvctr_f,keyg_fine,keyv_fine, &
+                   at%astruct%nat,rxyz,wfd, &
                    psi(1,ispinor,iorb),psi(wfd%nvctr_c+1,ispinor,iorb), &
                    orbs%eval(iorb+orbs%isorb))
               call f_close(unitwf)

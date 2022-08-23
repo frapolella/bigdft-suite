@@ -4458,12 +4458,7 @@ subroutine writemyproj(filename,iformat,orbs,hx,hy,hz,at,rxyz,nl,glr)
                       & glr%mesh_coarse%ndims(1)-1, &
                       glr%mesh_coarse%ndims(2)-1, glr%mesh_coarse%ndims(3)-1, &
                       & hx,hy,hz, at%astruct%nat,rxyz, &
-                      & psp_it%pspd%plr%wfd%nseg_c, psp_it%pspd%plr%wfd%nvctr_c, &
-                      & psp_it%pspd%plr%wfd%keyglob, psp_it%pspd%plr%wfd%keyvglob, &
-                      & psp_it%pspd%plr%wfd%nseg_f, psp_it%pspd%plr%wfd%nvctr_f, &
-                      & psp_it%pspd%plr%wfd%keyglob(1:,psp_it%pspd%plr%wfd%nseg_c+1:), &
-                      & psp_it%pspd%plr%wfd%keyvglob(psp_it%pspd%plr%wfd%nseg_c+1:), &
-                      & psp_it%coeff(istart + 1:), &
+                      & psp_it%pspd%plr%wfd, psp_it%coeff(istart + 1:), &
                       & psp_it%coeff(istart + psp_it%pspd%plr%wfd%nvctr_c:), &
                       & UNINITIALIZED(1._wp))
 
