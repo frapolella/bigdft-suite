@@ -346,7 +346,6 @@ subroutine coupling_matrix_prelim(iproc,nproc,geocode,tddft_approach,nspin,lr,or
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use module_bigdft_output
   use module_bigdft_mpi
-  use bounds, only: ext_buffers
   use locregs
   use module_bigdft_arrays
   use wrapper_linalg

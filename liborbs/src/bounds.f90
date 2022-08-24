@@ -57,7 +57,7 @@ module bounds
   public :: make_bounds_per
   public :: make_all_ib_per
   public :: isf_box_buffers!geocode_buffers
-  public :: locreg_mesh_origin,locreg_mesh_shape
+  public :: locreg_mesh_origin
   public :: check_whether_bounds_overlap
   public :: get_extent_of_overlap
   public :: nullify_convolutions_bounds
@@ -1408,32 +1408,5 @@ module bounds
 !!$      end do
 !!$
 !!$    end function locreg_mesh_origin
-
-
-    !> return the shapes of the localisation region
-    !!useful to allocate the array psifscf
-    pure function locreg_mesh_shape(mesh,highres) result(ndims)
-      use box, only: cell
-      use at_domain, only: domain_periodic_dims
-      implicit none
-      type(cell), intent(in) :: mesh
-      logical, intent(in), optional :: highres
-      integer, dimension(3) :: ndims
-      !local variables
-      logical :: hr
-      integer :: i,nb
-      logical, dimension(3) :: peri
-      hr=.false.
-      if (present(highres)) hr=highres
-      peri=domain_periodic_dims(mesh%dom)
-      do i=1,3
-         call ext_buffers_coarse(peri(i),nb)
-         if (hr) then
-            ndims(i)=2*(mesh%ndims(i)+nb) ! +1 WARNING +1 eliminated as it should be in the definition of the grid
-         else
-            ndims(i)=mesh%ndims(i)! +1 WARNING +1 eliminated as it should be in the definition of the grid
-         end if
-      end do
-    end function locreg_mesh_shape
 
 end module bounds

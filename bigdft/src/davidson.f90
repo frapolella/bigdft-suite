@@ -2110,7 +2110,6 @@ END SUBROUTINE calculate_HOMO_LUMO_gap
 !! Solutions to a given value
 subroutine add_confining_potential(n1i,n2i,n3i,nspin,eps,dencutoff,rpow,pot,rho)
    use module_precisions
-   use bounds, only: ext_buffers
    implicit none
    integer, intent(in) :: n1i,n2i,n3i,nspin
    real(gp) , intent(in) :: rpow,eps,dencutoff

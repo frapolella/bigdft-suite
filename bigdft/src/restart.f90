@@ -3762,7 +3762,6 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
   use module_types
   use module_fragments
   use yaml_output
-  use bounds, only: ext_buffers
   use rototranslations
   use reformatting
   use at_domain, only: domain_periodic_dims
@@ -4091,19 +4090,6 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
           if (psirold_ok) then
              !print*,'using psirold to reformat',iiorb
              ! recalculate centres
-             !conditions for periodicity in the three directions
-!!$             per(1)=(at%astruct%geocode /= 'F')
-!!$             per(2)=(at%astruct%geocode == 'P')
-!!$             per(3)=(at%astruct%geocode /= 'F')
-             !per=bc_periodic_dims(geocode_to_bc(at%astruct%geocode))
-             per=domain_periodic_dims(at%astruct%dom)
-
-             !buffers related to periodicity
-             !WARNING: the boundary conditions are not assumed to change between new and old
-             call ext_buffers(per(1),nl(1),nr(1))
-             call ext_buffers(per(2),nl(2),nr(2))
-             call ext_buffers(per(3),nl(3),nr(3))
-
              ! centre of rotation with respect to start of box
 !!$             centre_old_box(1)=frag_trans(iorb)%rot_center(1)-0.5d0*lzd_old%hgrids(1)*(lzd_old%llr(ilr_old)%nsi1-nl(1))
 !!$             centre_old_box(2)=frag_trans(iorb)%rot_center(2)-0.5d0*lzd_old%hgrids(2)*(lzd_old%llr(ilr_old)%nsi2-nl(2))

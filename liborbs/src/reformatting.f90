@@ -599,7 +599,6 @@ contains
   subroutine apply_rototranslation(rt,hr,mesh_src,mesh_dest,&
        centre_src,centre_dest,da,psi_src,psi_dest)
     use liborbs_precisions
-    use bounds, only: locreg_mesh_shape
     use box
     use rototranslations
     use dynamic_memory

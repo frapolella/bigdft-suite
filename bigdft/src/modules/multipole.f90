@@ -190,7 +190,7 @@ module multipole
       use locregs, only: locreg_descriptors
       use Poisson_Solver, except_dp => dp, except_gp => gp
       use module_atoms, only: atoms_data
-      use bounds, only: ext_buffers,isf_box_buffers
+      use bounds, only: isf_box_buffers
       use module_bigdft_output
       use module_bigdft_errors
       use module_bigdft_mpi
@@ -462,9 +462,6 @@ module multipole
       n1i = denspot%dpbox%mesh%ndims(1)
       n2i = denspot%dpbox%mesh%ndims(2)
       n3i = denspot%dpbox%mesh%ndims(3)
-!!$         call ext_buffers(perx,nbl1,nbr1)
-!!$         call ext_buffers(pery,nbl2,nbr2)
-!!$         call ext_buffers(perz,nbl3,nbr3)
       !write(*,*) 'ep%nmpl, n1i, n2i, n3i', ep%nmpl, n1i, n2i, n3i
 
 

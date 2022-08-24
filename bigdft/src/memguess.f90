@@ -2449,7 +2449,6 @@ subroutine take_proj_from_file(filename, hx, hy, hz, nl, at, rxyz, &
   use module_bigdft_arrays
   use public_enums, only: WF_FORMAT_PLAIN, WF_FORMAT_BINARY, WF_FORMAT_ETSF
   use module_input_keys, only: wave_format_from_filename
-  use bounds, only: ext_buffers_coarse
   use at_domain, only: domain_periodic_dims
   implicit none
   real(gp), intent(in) :: hx,hy,hz
@@ -2481,25 +2480,7 @@ subroutine take_proj_from_file(filename, hx, hy, hz, nl, at, rxyz, &
      i = index(filename, ".", back = .true.)+1
      if (i > 2) read(filename(i:i+2),*) iproj
 
-     !conditions for periodicity in the three directions
-!!$     perx=(at%astruct%geocode /= 'F')
-!!$     pery=(at%astruct%geocode == 'P')
-!!$     perz=(at%astruct%geocode /= 'F')
-     !peri=bc_periodic_dims(geocode_to_bc(at%astruct%geocode))
-     peri=domain_periodic_dims(at%astruct%dom)
-     perx=peri(1)
-     pery=peri(2)
-     perz=peri(3)
-
-     !buffers related to periodicity
-     !WARNING: the boundary conditions are not assumed to change between new and old
-     call ext_buffers_coarse(perx,nb1)
-     call ext_buffers_coarse(pery,nb2)
-     call ext_buffers_coarse(perz,nb3)
-
-     psifscf = f_malloc((/ -nb1.to.2*nl%projs(iat)%region%plr%mesh_coarse%ndims(1)+nb1-1, &
-          & -nb2.to.2*nl%projs(iat)%region%plr%mesh_coarse%ndims(2)+nb2-1, &
-          & -nb3.to.2*nl%projs(iat)%region%plr%mesh_coarse%ndims(3)+nb3-1 /),id='psifscf')
+     psifscf = f_malloc(nl%projs(iat)%region%plr%mesh_fine%ndims,id='psifscf')
 
      if (iformat == WF_FORMAT_BINARY) then
         open(unit=99,file=trim(filename),status='unknown',form="unformatted")
@@ -2535,7 +2516,6 @@ subroutine take_psi_from_file(filename,in_frag,hgrids,lr,at,rxyz,orbs,psi,iorbp,
    use locreg_operations, only: lpsi_to_global2
    use module_input_keys, only: wave_format_from_filename
    use public_enums
-   use bounds, only: ext_buffers_coarse
    use locregs
    use at_domain, only: domain_periodic_dims
    implicit none
@@ -2574,25 +2554,8 @@ subroutine take_psi_from_file(filename,in_frag,hgrids,lr,at,rxyz,orbs,psi,iorbp,
 
    iformat = wave_format_from_filename(0, filename)
    if (iformat == WF_FORMAT_PLAIN .or. iformat == WF_FORMAT_BINARY) then
-      !conditions for periodicity in the three directions
-!!$      perx=(at%astruct%geocode /= 'F')
-!!$      pery=(at%astruct%geocode == 'P')
-!!$      perz=(at%astruct%geocode /= 'F')
-      !peri=bc_periodic_dims(geocode_to_bc(at%astruct%geocode))
-      peri=domain_periodic_dims(at%astruct%dom)
-      perx=peri(1)
-      pery=peri(2)
-      perz=peri(3)
 
-      !buffers related to periodicity
-      !WARNING: the boundary conditions are not assumed to change between new and old
-      call ext_buffers_coarse(perx,nb1)
-      call ext_buffers_coarse(pery,nb2)
-      call ext_buffers_coarse(perz,nb3)
-
-      psifscf = f_malloc((/ -nb1.to.2*lr%mesh_coarse%ndims(1)-1+nb1, &
-           -nb2.to.2*lr%mesh_coarse%ndims(2)-1+nb2, &
-           -nb3.to.2*lr%mesh_coarse%ndims(3)-1+nb3 /),id='psifscf')
+      psifscf = f_malloc(lr%mesh_fine%ndims,id='psifscf')
 
       !find the value of iorbp
       read(filename(index(filename, ".", back = .true.)+2:len(filename)),*) iorbp
