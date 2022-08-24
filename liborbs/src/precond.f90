@@ -9,9 +9,9 @@ subroutine precond_locham(ncplx,lr,hx,hy,hz,kx,ky,kz,&
   real(gp), intent(in) :: hx,hy,hz,cprecr,kx,ky,kz
   type(locreg_descriptors), intent(in) :: lr
   real(gp), dimension(0:7), intent(in) :: scal
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx), intent(in) ::  x
+  real(wp), dimension(array_dim(lr),ncplx), intent(in) ::  x
   type(workarr_precond), intent(inout) :: w
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx), intent(out) ::  y
+  real(wp), dimension(array_dim(lr),ncplx), intent(out) ::  y
   !local variables
   logical :: sseprecond=.false.
   integer :: idx,nf,isegf,ipsif
@@ -632,8 +632,8 @@ subroutine precondition_preconditioner(lr,ncplx,hx,hy,hz,scal,cprecr,w,x,b)
   type(locreg_descriptors), intent(in) :: lr
   type(workarr_precond), intent(inout) :: w
   real(gp), dimension(0:7), intent(out) :: scal
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx), intent(inout) ::  x
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx), intent(out) ::  b
+  real(wp), dimension(array_dim(lr),ncplx), intent(inout) ::  x
+  real(wp), dimension(array_dim(lr),ncplx), intent(out) ::  b
   !local variables
   logical, parameter :: inguess_on=.true.
   !       wavelet and scaling function second derivative filters
@@ -663,7 +663,7 @@ subroutine precondition_preconditioner(lr,ncplx,hx,hy,hz,scal,cprecr,w,x,b)
         if (inguess_on) then
            !the right hand side is temporarily stored in the rpsi array
            !rpsi=hpsi           
-           call vcopy(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,x(1,idx),1,b(1,idx),1) 
+           call vcopy(array_dim(lr),x(1,idx),1,b(1,idx),1) 
            !          and preconditioned with d^{-1/2} as usual:
            call wscalv_wrap(lr%wfd%nvctr_c,lr%wfd%nvctr_f,scal,b(1,idx))
            !hpsi is now diagonally preconditioned with alexey's old preconditioner;
@@ -682,7 +682,7 @@ subroutine precondition_preconditioner(lr,ncplx,hx,hy,hz,scal,cprecr,w,x,b)
            call wscalv_wrap(lr%wfd%nvctr_c,lr%wfd%nvctr_f,scal,x(1,idx))
 
            !b=x
-           call vcopy(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,x(1,idx),1,b(1,idx),1) 
+           call vcopy(array_dim(lr),x(1,idx),1,b(1,idx),1) 
         endif
      end do
 
@@ -711,7 +711,7 @@ subroutine precondition_preconditioner(lr,ncplx,hx,hy,hz,scal,cprecr,w,x,b)
      if (lr%hybrid_on) then
         do idx=1,ncplx
            !b=x
-           call vcopy(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,x(1,idx),1,b(1,idx),1) 
+           call vcopy(array_dim(lr),x(1,idx),1,b(1,idx),1) 
            
            call prec_fft_fast(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                 lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,lr%wfd%nvctr_f,&
@@ -730,7 +730,7 @@ subroutine precondition_preconditioner(lr,ncplx,hx,hy,hz,scal,cprecr,w,x,b)
            call wscal_per_self(lr%wfd%nvctr_c,lr%wfd%nvctr_f,scal,&
                 x(1,idx),x(lr%wfd%nvctr_c+1,idx))
            !b=x
-           call vcopy(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,x(1,idx),1,b(1,idx),1) 
+           call vcopy(array_dim(lr),x(1,idx),1,b(1,idx),1) 
 
            !	compute the input guess x via a Fourier transform in a cubic box.
            !	Arrays psifscf and ww serve as work arrays for the Fourier
@@ -769,7 +769,7 @@ subroutine precondition_preconditioner(lr,ncplx,hx,hy,hz,scal,cprecr,w,x,b)
         !end of that
 
         !b=x
-        call vcopy(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,x(1,idx),1,b(1,idx),1) 
+        call vcopy(array_dim(lr),x(1,idx),1,b(1,idx),1) 
         
         !	compute the input guess x via a Fourier transform in a cubic box.
         !	Arrays psifscf and ww serve as work arrays for the Fourier
@@ -781,7 +781,7 @@ subroutine precondition_preconditioner(lr,ncplx,hx,hy,hz,scal,cprecr,w,x,b)
              w%ww(2*(lr%mesh_coarse%ndims(1)/2+1)*lr%mesh_coarse%ndims(2)*lr%mesh_coarse%ndims(3)+1))
 
         !we will probably have to rescale x by fac=1.0_gp/scal(0)**2
-        call dscal(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,1.0_gp/scal(0)**2,x(1,idx),1)
+        call dscal(array_dim(lr),1.0_gp/scal(0)**2,x(1,idx),1)
         
      end do
 
@@ -804,7 +804,7 @@ subroutine precondition_preconditioner(lr,ncplx,hx,hy,hz,scal,cprecr,w,x,b)
         !end of that
 
         !b=x
-        call vcopy(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,x(1,idx),1,b(1,idx),1) 
+        call vcopy(array_dim(lr),x(1,idx),1,b(1,idx),1) 
         
         !	compute the input guess x via a Fourier transform in a cubic box.
         !	Arrays psifscf and ww serve as work arrays for the Fourier
@@ -814,7 +814,7 @@ subroutine precondition_preconditioner(lr,ncplx,hx,hy,hz,scal,cprecr,w,x,b)
              cprecr,hx,hy,hz,x(1,idx),w%kern_k3,w%x_c)
 
         !we will probably have to rescale x by fac=1.0_gp/scal(0)**2
-        call dscal(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,1.0_gp/scal(0)**2,x(1,idx),1)
+        call dscal(array_dim(lr),1.0_gp/scal(0)**2,x(1,idx),1)
         
      end do
   end if
@@ -865,7 +865,7 @@ subroutine precondition_ket(ncong,confdata,ncplx,hgrids,kpoint,lr,eval,eval_zero
   type(locreg_descriptors), intent(in) :: lr
   real(gp), dimension(3), intent(in) :: hgrids,kpoint
   real(wp), intent(out) :: scpr
-  real(wp), dimension(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)), intent(inout) :: hpsi
+  real(wp), dimension(ncplx*array_dim(lr)), intent(inout) :: hpsi
   !> convolution workarrays for the linear case
   type(workarrays_quartic_convolutions), intent(inout) :: lin_prec_conv_work
   type(workarr_precond), intent(inout) :: lin_prec_work
@@ -873,7 +873,7 @@ subroutine precondition_ket(ncong,confdata,ncplx,hgrids,kpoint,lr,eval,eval_zero
   real(wp) :: cprecr
 
   !the nrm2 function can be replaced here by ddot
-  scpr=nrm2(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),hpsi(1),1)
+  scpr=nrm2(ncplx*array_dim(lr),hpsi(1),1)
   if (scpr == 0.0_wp) return
 
   !cases with no CG iterations, diagonal preconditioning
@@ -920,7 +920,7 @@ subroutine precondition_residue(lr,ncplx,ncong,cprecr,&
   integer, intent(in) :: ncong,ncplx
   real(gp), intent(in) :: hx,hy,hz,cprecr,kx,ky,kz
   type(locreg_descriptors), intent(in) :: lr
-  real(wp), dimension((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*ncplx), intent(inout) :: x
+  real(wp), dimension(array_dim(lr)*ncplx), intent(inout) :: x
   ! local variables
   character(len=*), parameter :: subname='precondition_residue'
   real(gp), dimension(0:7) :: scal
@@ -930,9 +930,9 @@ subroutine precondition_residue(lr,ncplx,ncong,cprecr,&
   real(wp), dimension(:), allocatable :: b,r,d
 
   !arrays for the CG procedure
-  b = f_malloc(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),id='b')
-  r = f_malloc(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),id='r')
-  d = f_malloc(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),id='d')
+  b = f_malloc(ncplx*array_dim(lr),id='b')
+  r = f_malloc(ncplx*array_dim(lr),id='r')
+  d = f_malloc(ncplx*array_dim(lr),id='d')
 
 !!$  call allocate_work_arrays(lr%geocode,lr%hybrid_on,ncplx,lr%d,w)
   call allocate_work_arrays(lr,ncplx,w)
@@ -941,7 +941,7 @@ subroutine precondition_residue(lr,ncplx,ncong,cprecr,&
 
   call precond_locham(ncplx,lr,hx,hy,hz,kx,ky,kz,cprecr,x,d,w,scal)
 
-  rmr_new=dot(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),d(1),1,d(1),1)
+  rmr_new=dot(ncplx*array_dim(lr),d(1),1,d(1),1)
   !write(*,*)'debug1',rmr_new
 
   !this operation should be rewritten in a better way
@@ -960,10 +960,10 @@ subroutine precondition_residue(lr,ncplx,ncong,cprecr,&
      call precond_locham(ncplx,lr,hx,hy,hz,kx,ky,kz,cprecr,d,b,w,scal)! b:=Ad
 
      !in the complex case these objects are to be supposed real
-     alpha=rmr_new/dot(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),d(1),1,b(1),1)
+     alpha=rmr_new/dot(ncplx*array_dim(lr),d(1),1,b(1),1)
 
-     call axpy(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),alpha,d(1),1,x(1),1)
-     call axpy(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),-alpha,b(1),1,r(1),1)
+     call axpy(ncplx*array_dim(lr),alpha,d(1),1,x(1),1)
+     call axpy(ncplx*array_dim(lr),-alpha,b(1),1,r(1),1)
 
      if (icong==ncong) exit
 
@@ -1000,7 +1000,7 @@ subroutine precondition_diag(lr, hx, hy, hz, cprecr, x)
   implicit none
   real(gp), intent(in) :: hx,hy,hz,cprecr
   type(locreg_descriptors), intent(in) :: lr
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(inout) :: x
+  real(wp), dimension(array_dim(lr)), intent(inout) :: x
 
   select case(domain_geocode(lr%mesh_coarse%dom))
   case('F')

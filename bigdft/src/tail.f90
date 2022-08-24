@@ -46,7 +46,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   !real(kind=8), dimension(at%astruct%ntypes,3), intent(in) :: radii_cf
   real(kind=8), dimension(3,at%astruct%nat), intent(in) :: rxyz
   real(kind=8), dimension(Glr%mesh%ndims(1),Glr%mesh%ndims(2),Glr%mesh%ndims(3),nspin), intent(in) :: pot
-  real(kind=8), dimension(Glr%wfd%nvctr_c+7*Glr%wfd%nvctr_f,orbs%norbp), intent(in) :: psi
+  real(kind=8), dimension(array_dim(Glr),orbs%norbp), intent(in) :: psi
   real(kind=8), intent(out) :: ekin_sum,epot_sum,eproj_sum
   type(paw_objects),intent(inout)::paw
   !local variables
@@ -210,8 +210,8 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   ! allocations for arrays holding the wavefunction
   !if (iproc == 0) &
   !     write(*,'(1x,a,i0)') 'Allocate words for psib and hpsib ',2*(nvctrb_c+7*nvctrb_f)
-  psib = f_malloc(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,id='psib')
-  hpsib = f_malloc(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,id='hpsib')
+  psib = f_malloc(array_dim(lr),id='psib')
+  hpsib = f_malloc(array_dim(lr),id='hpsib')
   !if (iproc == 0) write(*,*) 'Allocation done'
 
   ! work arrays applylocpotkin
@@ -219,7 +219,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
 
   if (iproc == 0) then
      call yaml_map('Wavefunction memory occupation in the extended grid (Bytes):', &
-          (lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*8)
+          array_dim(lr)*8)
      call yaml_comment('Calculating tail corrections, orbitals are processed separately')
      !write(*,'(1x,a,i0)') &
      !     'Wavefunction memory occupation in the extended grid (Bytes): ',&
@@ -264,10 +264,10 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
      psi_it%phi_wvl => psib
      psi_it%ispin = ispin
      psi_it%ispsi = 1
-     psi_it%nphidim = lr%wfd%nvctr_c+7*lr%wfd%nvctr_f
+     psi_it%nphidim = array_dim(lr)
      psi_it%ob => ob
      ob%orbs => orbsb
-     orbsb%npsidim_orbs = lr%wfd%nvctr_c+7*lr%wfd%nvctr_f
+     orbsb%npsidim_orbs = array_dim(lr)
      hpsib = 0.
        
      npt=2
@@ -294,7 +294,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
 
         !calculate residue for the single orbital
         tt=0.d0
-        do i=1,lr%wfd%nvctr_c+7*lr%wfd%nvctr_f
+        do i=1,array_dim(lr)
            hpsib(i)=hpsib(i)-orbs%eval(iorb+orbs%isorb)*psib(i)
            tt=tt+hpsib(i)**2
         enddo
@@ -315,7 +315,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
 
         ! add tail to the bulk wavefunction
         sum_tail=0.d0
-        do i=1,lr%wfd%nvctr_c+7*lr%wfd%nvctr_f
+        do i=1,array_dim(lr)
            psib(i)=psib(i)-hpsib(i)
            sum_tail=sum_tail+psib(i)**2
         enddo
@@ -332,7 +332,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
         !      txyz(1,1),txyz(2,1),txyz(3,1),psib)
 
         sum_tail=1.d0/sum_tail
-        do i=1,lr%wfd%nvctr_c+7*lr%wfd%nvctr_f
+        do i=1,array_dim(lr)
            psib(i)=psib(i)*sum_tail
         enddo
 

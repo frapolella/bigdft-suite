@@ -243,7 +243,7 @@ subroutine daub_to_isf_OCL(lr,psi,psi_r,GPU)
   implicit none
   type(locreg_descriptors), intent(in) :: lr
   type(GPU_pointers), intent(inout) :: GPU
-  real(wp), dimension((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)), intent(in) :: psi
+  real(wp), dimension(array_dim(lr)), intent(in) :: psi
   real(wp), dimension(lr%mesh%ndim), intent(out) :: psi_r
 
   integer, dimension(3) :: periodic
@@ -303,7 +303,7 @@ subroutine isf_to_daub_OCL(lr,psi_r,psi,GPU)
   implicit none
   type(locreg_descriptors), intent(in) :: lr
   type(GPU_pointers), intent(inout) :: GPU
-  real(wp), dimension((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)), intent(out) :: psi
+  real(wp), dimension(array_dim(lr)), intent(out) :: psi
   real(wp), dimension(lr%mesh%ndim), intent(in) :: psi_r
 
   integer, dimension(3) :: periodic
@@ -367,10 +367,10 @@ subroutine local_hamiltonian_OCL(orbs,lr,hx,hy,hz,&
   real(gp), intent(in) :: hx,hy,hz
   type(orbitals_data), intent(in) :: orbs
   type(locreg_descriptors), intent(in) :: lr
-  real(wp), dimension((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*orbs%nspinor,orbs%norbp), intent(inout) :: psi
+  real(wp), dimension(array_dim(lr)*orbs%nspinor,orbs%norbp), intent(inout) :: psi
   real(wp), dimension(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),nspin) :: pot
   real(gp), intent(out) :: ekin_sum,epot_sum
-  real(wp), dimension((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*orbs%nspinor,orbs%norbp), intent(out) :: hpsi
+  real(wp), dimension(array_dim(lr)*orbs%nspinor,orbs%norbp), intent(out) :: hpsi
   type(GPU_pointers), intent(inout) :: GPU
   !local variables
   character(len=*), parameter :: subname='local_hamiltonian_OCL'
@@ -415,7 +415,7 @@ subroutine local_hamiltonian_OCL(orbs,lr,hx,hy,hz,&
   enddo
 
   if (pin .and. orbs%norbp > 0) call ocl_create_write_buffer_host( GPU%context, &
-       orbs%norbp*orbs%nspinor*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*8, hpsi, GPU%hpsicf_host(1,1) )
+       orbs%norbp*orbs%nspinor*array_dim(lr)*8, hpsi, GPU%hpsicf_host(1,1) )
 
 !  call ocl_create_read_buffer_host( GPU%context, &
 !       orbs%norbp*orbs%nspinor*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*8, psi, GPU%psicf_host(1,1) )
@@ -487,13 +487,13 @@ subroutine local_hamiltonian_OCL(orbs,lr,hx,hy,hz,&
 
 !     call ocl_pin_write_buffer_async(GPU%context,GPU%queue,lr%wfd%nvctr_c*8,hpsi(1,iorb),GPU%hpsicf_host(1,iorb))
      if (pin) call ocl_map_read_buffer_async(GPU%queue, GPU%hpsicf_host(1,1), &
-          (lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*8*(iorb-1)*orbs%nspinor, lr%wfd%nvctr_c*8)
+          array_dim(lr)*8*(iorb-1)*orbs%nspinor, lr%wfd%nvctr_c*8)
      call ocl_enqueue_read_buffer_async(GPU%queue,GPU%psi_c,lr%wfd%nvctr_c*8,hpsi(1,iorb))
      if (pin) call ocl_unmap_mem_object(GPU%queue, GPU%hpsicf_host(1,1), hpsi(1,iorb))
 !     call ocl_release_mem_object(GPU%hpsicf_host(1,iorb))
 !     call ocl_pin_write_buffer_async(GPU%context,GPU%queue,7*lr%wfd%nvctr_f*8,hpsi(isf,iorb),GPU%hpsicf_host(2,iorb))
      if (pin) call ocl_map_read_buffer_async(GPU%queue, GPU%hpsicf_host(1,1), &
-          (lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*8*(iorb-1)*orbs%nspinor+lr%wfd%nvctr_c*8, 7*lr%wfd%nvctr_f*8)
+          array_dim(lr)*8*(iorb-1)*orbs%nspinor+lr%wfd%nvctr_c*8, 7*lr%wfd%nvctr_f*8)
      call ocl_enqueue_read_buffer_async(GPU%queue,GPU%psi_f,7*lr%wfd%nvctr_f*8,hpsi(isf,iorb))
      if (pin) call ocl_unmap_mem_object(GPU%queue, GPU%hpsicf_host(1,1), hpsi(isf,iorb))
 !     call ocl_release_mem_object(GPU%hpsicf_host(2,iorb))
@@ -502,16 +502,16 @@ subroutine local_hamiltonian_OCL(orbs,lr,hx,hy,hz,&
 !       call ocl_pin_write_buffer_async(GPU%context,GPU%queue,lr%wfd%nvctr_c*8,&
 !             hpsi(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f+1,iorb),GPU%hpsicf_host(3,iorb))
         if (pin) call ocl_map_read_buffer_async(GPU%queue, GPU%hpsicf_host(1,1), &
-            (lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*8*((iorb-1)*orbs%nspinor+1), lr%wfd%nvctr_c*8)
-       call ocl_enqueue_read_buffer_async(GPU%queue,GPU%psi_c_i,lr%wfd%nvctr_c*8,hpsi(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f+1,iorb))
+            array_dim(lr)*8*((iorb-1)*orbs%nspinor+1), lr%wfd%nvctr_c*8)
+       call ocl_enqueue_read_buffer_async(GPU%queue,GPU%psi_c_i,lr%wfd%nvctr_c*8,hpsi(array_dim(lr)+1,iorb))
        if (pin) call ocl_unmap_mem_object(GPU%queue, GPU%hpsicf_host(1,1), hpsi(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f+1,iorb))
 !       call ocl_release_mem_object(GPU%hpsicf_host(3,iorb))
 !       call ocl_pin_write_buffer_async(GPU%context,GPU%queue,7*lr%wfd%nvctr_f*8,&
 !            hpsi(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f+isf,iorb),GPU%hpsicf_host(4,iorb))
        if (pin) call ocl_map_read_buffer_async(GPU%queue, GPU%hpsicf_host(1,1), &
-            (lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*8*((iorb-1)*orbs%nspinor+1)+lr%wfd%nvctr_c*8, 7*lr%wfd%nvctr_f*8)
-       call ocl_enqueue_read_buffer_async(GPU%queue,GPU%psi_f_i,7*lr%wfd%nvctr_f*8,hpsi(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f+isf,iorb))
-       if (pin) call ocl_unmap_mem_object(GPU%queue, GPU%hpsicf_host(1,1), hpsi(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f+isf,iorb))
+            array_dim(lr)*8*((iorb-1)*orbs%nspinor+1)+lr%wfd%nvctr_c*8, 7*lr%wfd%nvctr_f*8)
+       call ocl_enqueue_read_buffer_async(GPU%queue,GPU%psi_f_i,7*lr%wfd%nvctr_f*8,hpsi(array_dim(lr)+isf,iorb))
+       if (pin) call ocl_unmap_mem_object(GPU%queue, GPU%hpsicf_host(1,1), hpsi(array_dim(lr)+isf,iorb))
 !       call ocl_release_mem_object(GPU%hpsicf_host(4,iorb))
      end if
   end do
@@ -572,7 +572,7 @@ subroutine preconditionall_OCL(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero,GPU)
   real(gp), intent(in) :: hx,hy,hz
   type(locreg_descriptors), intent(in) :: lr
   real(dp), intent(out) :: gnrm,gnrm_zero
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor,orbs%norbp), intent(inout) :: hpsi
+  real(wp), dimension(array_dim(lr),orbs%nspinor,orbs%norbp), intent(inout) :: hpsi
   !local variables
   character(len=*), parameter :: subname='preconditionall_OCL'
   logical, parameter :: pin=.false.
@@ -621,21 +621,21 @@ subroutine preconditionall_OCL(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero,GPU)
   end if
 
      !arrays for the CG procedure
-  b=f_malloc((/orbs%nspinor*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),1/),id='b')
+  b=f_malloc((/orbs%nspinor*array_dim(lr),1/),id='b')
 
   if (pin) then
      call ocl_pin_read_buffer(GPU%context,GPU%queue,lr%wfd%nvctr_c*8,b(1,1),GPU%bprecond_host(1))
      call ocl_pin_read_buffer(GPU%context,GPU%queue,7*lr%wfd%nvctr_f*8,b(isf,1),GPU%bprecond_host(2))
      if(orbs%nspinor == 2) then
         call ocl_pin_read_buffer(GPU%context,GPU%queue,lr%wfd%nvctr_c*8,&
-             b(1+(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),1),GPU%bprecond_host(3))
+             b(1+array_dim(lr),1),GPU%bprecond_host(3))
         call ocl_pin_read_buffer(GPU%context,GPU%queue,7*lr%wfd%nvctr_f*8,&
-             b(isf+(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),1),GPU%bprecond_host(4))
+             b(isf+array_dim(lr),1),GPU%bprecond_host(4))
      end if
 
      if (orbs%norbp >0) then
         call ocl_create_write_buffer_host(GPU%context, &
-             orbs%norbp*orbs%nspinor*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*8, hpsi, GPU%hpsicf_host(1,1))
+             orbs%norbp*orbs%nspinor*array_dim(lr)*8, hpsi, GPU%hpsicf_host(1,1))
         !call ocl_create_read_buffer_host(GPU%context, &
         !     orbs%norbp*orbs%nspinor*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*8, hpsi, GPU%hpsicf_host(1,1))
      end if
@@ -674,14 +674,14 @@ subroutine preconditionall_OCL(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero,GPU)
         do inds=1,orbs%nspinor,ncplx !the streams should be more if nspinor>1
 
            !offsets for pinning
-           ioff_c=8*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*(orbs%nspinor*(iorb-1)+(inds-1))
+           ioff_c=8*array_dim(lr)*(orbs%nspinor*(iorb-1)+(inds-1))
            ioff_f=ioff_c+8*lr%wfd%nvctr_c
            !case for ncplx=2
            ioff_ci=ioff_f+7*lr%wfd%nvctr_f*8
            ioff_fi=ioff_ci+8*lr%wfd%nvctr_c
 
            !the nrm2 function can be replaced here by ddot
-           scpr=nrm2(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),hpsi(1,inds,iorb),1)
+           scpr=nrm2(ncplx*array_dim(lr),hpsi(1,inds,iorb),1)
            if (orbs%occup(orbs%isorb+iorb) == 0.0_gp) then
               gnrm_zero=gnrm_zero+orbs%kwgts(orbs%iokpt(iorb))*scpr**2
            else
@@ -848,7 +848,7 @@ subroutine local_partial_density_OCL(orbs,&
   type(orbitals_data), intent(in) :: orbs
   integer, intent(in) :: nspin
   type(locreg_descriptors), intent(in) :: lr
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%norbp*orbs%nspinor), intent(in) :: psi
+  real(wp), dimension(array_dim(lr),orbs%norbp*orbs%nspinor), intent(in) :: psi
   real(dp), dimension(lr%mesh%ndims(1),lr%mesh%ndims(2),nrhotot,nspin), intent(inout) :: rho_p
   type(GPU_pointers), intent(inout) :: GPU
   !local variables
@@ -890,7 +890,7 @@ subroutine local_partial_density_OCL(orbs,&
     call set_d(GPU%queue, lr%mesh%ndim , 1.d-20,  GPU%rhopot_down)
   end if
   if (pin .and. orbs%norbp > 0) call ocl_create_read_buffer_host( GPU%context, &
-       orbs%norbp*orbs%nspinor*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*8, psi, GPU%psicf_host(1,1) )
+       orbs%norbp*orbs%nspinor*array_dim(lr)*8, psi, GPU%psicf_host(1,1) )
   !copy the wavefunctions on GPU
   do iorb=1,orbs%norbp*orbs%nspinor
      iorb_r = (iorb-1)/orbs%nspinor + 1
@@ -899,7 +899,7 @@ subroutine local_partial_density_OCL(orbs,&
 !     call ocl_pin_read_buffer_async(GPU%context,GPU%queue,lr%wfd%nvctr_c*8,psi(1,iorb),&
 !          GPU%psicf_host(1+(ispinor-1)*2,iorb_r))
      if (pin) call ocl_map_write_buffer_async(GPU%queue, GPU%psicf_host(1,1), &
-          (lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*8*(iorb-1), lr%wfd%nvctr_c*8)
+          array_dim(lr)*8*(iorb-1), lr%wfd%nvctr_c*8)
      call ocl_enqueue_write_buffer(GPU%queue,GPU%psi_c,lr%wfd%nvctr_c*8,&
           psi(1,iorb))
      if (pin) call ocl_unmap_mem_object(GPU%queue, GPU%psicf_host(1,1), psi(1,iorb))
@@ -908,7 +908,7 @@ subroutine local_partial_density_OCL(orbs,&
 !     call ocl_pin_read_buffer_async(GPU%context,GPU%queue,7*lr%wfd%nvctr_f*8,psi(isf,iorb),&
 !          GPU%psicf_host(2+(ispinor-1)*2,iorb_r))
      if (pin) call ocl_map_write_buffer_async(GPU%queue, GPU%psicf_host(1,1), &
-          (lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*8*(iorb-1)+lr%wfd%nvctr_c*8, 7*lr%wfd%nvctr_f*8)
+          array_dim(lr)*8*(iorb-1)+lr%wfd%nvctr_c*8, 7*lr%wfd%nvctr_f*8)
      call ocl_enqueue_write_buffer(GPU%queue,GPU%psi_f,7*lr%wfd%nvctr_f*8,&
           psi(isf,iorb))
      if (pin) call ocl_unmap_mem_object(GPU%queue, GPU%psicf_host(1,1), psi(isf,iorb))

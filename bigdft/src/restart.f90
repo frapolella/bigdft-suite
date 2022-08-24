@@ -768,7 +768,7 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
 
   use module_precisions
   use module_types
-  use locregs, only: copy_locreg_descriptors,ensure_locreg_bounds
+  use locregs
   use module_fragments
   use module_bigdft_errors
   use rototranslations
@@ -949,11 +949,11 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
   ! Determine size of phi_old and phi
   ndim_tmp=0
   ndim=0
-  ndim_tmp1=tmb%lzd%llr(ilr_tmp)%wfd%nvctr_c+7*tmb%lzd%llr(ilr_tmp)%wfd%nvctr_f
+  ndim_tmp1=array_dim(tmb%lzd%llr(ilr_tmp))
   do iorb=1,tmb%orbs%norbp
       iiorb=tmb%orbs%isorb+iorb
       ilr=tmb%orbs%inwhichlocreg(iiorb)
-      ndim=ndim+tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+      ndim=ndim+array_dim(tmb%lzd%llr(ilr))
       ndim_tmp=ndim_tmp+ndim_tmp1
   end do
   !double check size is ok....
@@ -1032,7 +1032,7 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
           end do
 
       else
-          phigold = f_malloc((/ 0.to.n(1), 1.to.2, 0.to.n(2), 1.to.2, 0.to.n(3), 1.to.2 /),id='phigold')
+          phigold = f_malloc(grid_dim(tmb%lzd%Llr(ilr)),id='phigold')
 
           !!!debug
           !!open(3000+iiorb)
@@ -1068,7 +1068,7 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
 
           end if
 
-          jstart=jstart+tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+          jstart=jstart+array_dim(tmb%lzd%llr(ilr))
           jstart_tmp=jstart_tmp+ndim_tmp1
 
           call f_free(phigold)
@@ -2484,22 +2484,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
               n1 = nbox(2,1) - nbox(1,1)
               n2 = nbox(2,2) - nbox(1,2)
               n3 = nbox(2,3) - nbox(1,3)
-                   !ref_frags(ifrag_ref)%astruct_frg%nat, rxyz_old(1,isfat+1))
-
-              ! in general this might point to a different tmb
-              phi_array_old(iorbp)%psig = f_malloc_ptr((/ 0.to.n1 , 1.to.2 , &
-                   0.to.n2 , 1.to.2 , 0.to.n3 , 1.to.2 /),id='phi_array_old(iorbp)%psig')
-              call timing(iproc,'tmbrestart','OF')
-
-              !read phig directly
-              call timing(iproc,'readtmbfiles','ON')
-              call read_psig(unitwf, (iformat == WF_FORMAT_PLAIN), Lzd_old%Llr(ilr)%wfd%nvctr_c, Lzd_old%Llr(ilr)%wfd%nvctr_f, &
-                   n1, n2, n3, phi_array_old(iorbp)%psig, lstat, error)
-              if (.not. lstat) call io_error(trim(error))
-              call timing(iproc,'readtmbfiles','OF')
-
-              call timing(iproc,'tmbrestart','ON')
-
+              !ref_frags(ifrag_ref)%astruct_frg%nat, rxyz_old(1,isfat+1))
               !as psig is already printed in the entire box initialize the lr with the complete box here
               nboxf=tmb%lzd%glr%nboxf
                    
@@ -2510,6 +2495,19 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
               !call reset_lr(Lzd_old%Llr(ilr),'F',lzd_old%hgrids,nbox,domain_geocode(tmb%lzd%glr%mesh%dom))
               call init_lr(Lzd_old%Llr(ilr),dom,0.5_gp*lzd_old%hgrids,&
                    nbox,nboxf,.false.,tmb%lzd%glr%mesh%dom)
+
+              ! in general this might point to a different tmb
+              phi_array_old(iorbp)%psig = f_malloc_ptr(grid_dim(Lzd_old%Llr(ilr)),id='phi_array_old(iorbp)%psig')
+              call timing(iproc,'tmbrestart','OF')
+
+              !read phig directly
+              call timing(iproc,'readtmbfiles','ON')
+              call read_psig(unitwf, (iformat == WF_FORMAT_PLAIN), Lzd_old%Llr(ilr)%wfd%nvctr_c, Lzd_old%Llr(ilr)%wfd%nvctr_f, &
+                   n1, n2, n3, phi_array_old(iorbp)%psig, lstat, error)
+              if (.not. lstat) call io_error(trim(error))
+              call timing(iproc,'readtmbfiles','OF')
+
+              call timing(iproc,'tmbrestart','ON')
 
               ! DEBUG: print*,iproc,iorb,iorb+orbs%isorb,iorb_old,iorb_out
 
@@ -2916,18 +2914,18 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
 
   !! DEBUG - plot in global box - CHECK WITH REFORMAT ETC IN LRs
   !ind=1
-  !gpsi=f_malloc(tmb%Lzd%glr%wfd%nvctr_c+7*tmb%Lzd%glr%wfd%nvctr_f,id='gpsi')
+  !gpsi=f_malloc(array_dim(tmb%Lzd%glr),id='gpsi')
   !do iorbp=1,tmb%orbs%norbp
   !   iiorb=iorbp+tmb%orbs%isorb
   !   ilr = tmb%orbs%inwhichlocreg(iiorb)
   !   call f_zero(gpsi)
-  !   call Lpsi_to_global2(iproc, tmb%Lzd%Llr(ilr)%wfd%nvctr_c+7*tmb%Lzd%Llr(ilr)%wfd%nvctr_f, &
-  !        tmb%Lzd%glr%wfd%nvctr_c+7*tmb%Lzd%glr%wfd%nvctr_f, &
+  !   call Lpsi_to_global2(iproc, array_dim(tmb%Lzd%Llr(ilr)), &
+  !        array_dim(tmb%Lzd%glr), &
   !        1, 1, 1, tmb%Lzd%glr, tmb%Lzd%Llr(ilr), &
-  !        tmb%psi(ind:ind+tmb%Lzd%Llr(ilr)%wfd%nvctr_c+7*tmb%Lzd%Llr(ilr)%wfd%nvctr_f), gpsi)
+  !        tmb%psi(ind:ind+array_dim(tmb%Lzd%Llr(ilr))), gpsi)
   !   call plot_wf(.false.,trim(dir_output)//trim(adjustl(yaml_toa(iiorb))),1,at,1.0_dp,tmb%Lzd%glr,&
   !        tmb%Lzd%hgrids(1),tmb%Lzd%hgrids(2),tmb%Lzd%hgrids(3),rxyz,gpsi)
-  !   ind = ind + tmb%Lzd%Llr(ilr)%wfd%nvctr_c+7*tmb%Lzd%Llr(ilr)%wfd%nvctr_f
+  !   ind = ind + array_dim(tmb%Lzd%Llr(ilr))
   !end do
   !call f_free(gpsi)
   !! END DEBUG
@@ -3647,7 +3645,7 @@ END SUBROUTINE initialize_linear_from_file
 subroutine copy_old_supportfunctions(iproc,orbs,lzd,phi,lzd_old,phi_old)
   use module_precisions
   use module_types
-  use locregs, only: copy_locreg_descriptors
+  use locregs
   use module_bigdft_output
   use module_bigdft_arrays
   implicit none
@@ -3666,31 +3664,6 @@ subroutine copy_old_supportfunctions(iproc,orbs,lzd,phi,lzd_old,phi_old)
 
   call copy_locreg_descriptors(lzd%glr,lzd_old%glr)
 
-!!$  lzd_old%glr%wfd%nvctr_c = lzd%glr%wfd%nvctr_c
-!!$  lzd_old%glr%wfd%nvctr_f = lzd%glr%wfd%nvctr_f
-!!$  lzd_old%glr%wfd%nseg_c  = lzd%glr%wfd%nseg_c
-!!$  lzd_old%glr%wfd%nseg_f  = lzd%glr%wfd%nseg_f
-
-!!$  !allocations
-!!$  call allocate_wfd(lzd_old%glr%wfd)
-!!$
-!!$  do iseg=1,lzd_old%glr%wfd%nseg_c+lzd_old%glr%wfd%nseg_f
-!!$     lzd_old%glr%wfd%keyglob(1,iseg)    = lzd%glr%wfd%keyglob(1,iseg)
-!!$     lzd_old%glr%wfd%keyglob(2,iseg)    = lzd%glr%wfd%keyglob(2,iseg)
-!!$     lzd_old%glr%wfd%keygloc(1,iseg)    = lzd%glr%wfd%keygloc(1,iseg)
-!!$     lzd_old%glr%wfd%keygloc(2,iseg)    = lzd%glr%wfd%keygloc(2,iseg)
-!!$     lzd_old%glr%wfd%keyvloc(iseg)      = lzd%glr%wfd%keyvloc(iseg)
-!!$     lzd_old%glr%wfd%keyvglob(iseg)     = lzd%glr%wfd%keyvglob(iseg)
-!!$  enddo
-  !!!deallocation
-  !!call deallocate_wfd(lzd%glr%wfd,subname)
-
-  !!lzd_old%glr%d%n1 = lzd%glr%d%n1
-  !!lzd_old%glr%d%n2 = lzd%glr%d%n2
-  !!lzd_old%glr%d%n3 = lzd%glr%d%n3
-!!$  call copy_grid_dimensions(lzd%glr%d, lzd_old%glr%d)
-
-
   lzd_old%nlr=lzd%nlr
   nullify(lzd_old%llr)
   allocate(lzd_old%llr(lzd_old%nlr))
@@ -3702,45 +3675,12 @@ subroutine copy_old_supportfunctions(iproc,orbs,lzd,phi,lzd_old,phi_old)
   lzd_old%hgrids(2)=lzd%hgrids(2)
   lzd_old%hgrids(3)=lzd%hgrids(3)
 
-  !!ii=0
-  !!do ilr=1,lzd_old%nlr
-
-  !!    ! Now copy local quantities
-
-  !!    lzd_old%llr(ilr)%wfd%nvctr_c = lzd%llr(ilr)%wfd%nvctr_c
-  !!    lzd_old%llr(ilr)%wfd%nvctr_f = lzd%llr(ilr)%wfd%nvctr_f
-  !!    lzd_old%llr(ilr)%wfd%nseg_c  = lzd%llr(ilr)%wfd%nseg_c
-  !!    lzd_old%llr(ilr)%wfd%nseg_f  = lzd%llr(ilr)%wfd%nseg_f
-
-  !!    !allocations
-  !!    call allocate_wfd(lzd_old%llr(ilr)%wfd,subname)
-
-  !!    do iseg=1,lzd_old%llr(ilr)%wfd%nseg_c+lzd_old%llr(ilr)%wfd%nseg_f
-  !!       lzd_old%llr(ilr)%wfd%keyglob(1,iseg)    = lzd%llr(ilr)%wfd%keyglob(1,iseg)
-  !!       lzd_old%llr(ilr)%wfd%keyglob(2,iseg)    = lzd%llr(ilr)%wfd%keyglob(2,iseg)
-  !!       lzd_old%llr(ilr)%wfd%keygloc(1,iseg)    = lzd%llr(ilr)%wfd%keygloc(1,iseg)
-  !!       lzd_old%llr(ilr)%wfd%keygloc(2,iseg)    = lzd%llr(ilr)%wfd%keygloc(2,iseg)
-  !!       lzd_old%llr(ilr)%wfd%keyvloc(iseg)      = lzd%llr(ilr)%wfd%keyvloc(iseg)
-  !!       lzd_old%llr(ilr)%wfd%keyvglob(iseg)     = lzd%llr(ilr)%wfd%keyvglob(iseg)
-  !!    enddo
-  !!    !!!deallocation
-  !!    !!call deallocate_wfd(lzd%llr(ilr)%wfd,subname)
-
-  !!    !!lzd_old%llr(ilr)%d%n1 = lzd%llr(ilr)%d%n1
-  !!    !!lzd_old%llr(ilr)%d%n2 = lzd%llr(ilr)%d%n2
-  !!    !!lzd_old%llr(ilr)%d%n3 = lzd%llr(ilr)%d%n3
-  !!    call copy_grid_dimensions(lzd%llr(ilr)%d, lzd_old%llr(ilr)%d)
-
-  !!    ii = ii + lzd_old%llr(ilr)%wfd%nvctr_c + 7*lzd_old%llr(ilr)%wfd%nvctr_f
-
-  !!end do
-
   ii=0
   do iorb=1,orbs%norbp
       iiorb=orbs%isorb+iorb
       ilr=orbs%inwhichlocreg(iiorb)
       call copy_locreg_descriptors(lzd%llr(ilr), lzd_old%llr(ilr))
-      ii = ii + lzd_old%llr(ilr)%wfd%nvctr_c + 7*lzd_old%llr(ilr)%wfd%nvctr_f
+      ii = ii + array_dim(lzd_old%llr(ilr))
   end do
 
   phi_old = f_malloc_ptr(ii,id='phi_old')
@@ -3752,7 +3692,7 @@ subroutine copy_old_supportfunctions(iproc,orbs,lzd,phi,lzd_old,phi_old)
       tt=0.d0
       iiorb=orbs%isorb+iorb
       ilr=orbs%inwhichlocreg(iiorb)
-      do j=1,lzd_old%llr(ilr)%wfd%nvctr_c+7*lzd_old%llr(ilr)%wfd%nvctr_f
+      do j=1,array_dim(lzd_old%llr(ilr))
           ind1=ind1+1
           phi_old(ind1)=phi(ind1)
           tt=tt+real(phi(ind1),kind=8)**2
@@ -3830,6 +3770,7 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
   use f_enums
   use dictionaries
   use module_bigdft_mpi
+  use locregs
   implicit none
   integer, intent(in) :: iproc,nproc
   integer, intent(in) :: ndim_old
@@ -3948,7 +3889,7 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
                   tmb%lzd%llr(ilr)%wfd%keyvloc(tmb%lzd%llr(ilr)%wfd%nseg_c+min(1,tmb%lzd%llr(ilr)%wfd%nseg_f)),   &
                   phi_array_old(iorb)%psig,tmb%psi(jstart),&
                   tmb%psi(jstart+tmb%lzd%llr(ilr)%wfd%nvctr_c+min(1,tmb%lzd%llr(ilr)%wfd%nvctr_f)-1))
-             jstart=jstart+tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+             jstart=jstart+array_dim(tmb%lzd%llr(ilr))
 
           ! directly copy psi_old to psi, first check psi_old is actually allocated
           else
@@ -3990,8 +3931,8 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
                     phigold,tmb%psi(jstart),&
                     tmb%psi(jstart+tmb%lzd%llr(ilr)%wfd%nvctr_c+min(1,tmb%lzd%llr(ilr)%wfd%nvctr_f)-1))
 
-               jstart_old=jstart_old+lzd_old%llr(ilr)%wfd%nvctr_c+7*lzd_old%llr(ilr)%wfd%nvctr_f
-               jstart=jstart+tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+               jstart_old=jstart_old+array_dim(lzd_old%llr(ilr))
+               jstart=jstart+array_dim(tmb%lzd%llr(ilr))
 
             end if
          end if
@@ -4000,7 +3941,7 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
           if (add_derivatives) then
              do idir=1,3
                  tt=rxyz(idir,iiat)-rxyz_old(idir,iiat)
-                 ncount = lzd_old%llr(ilr_old)%wfd%nvctr_c+7*lzd_old%llr(ilr_old)%wfd%nvctr_f
+                 ncount = array_dim(lzd_old%llr(ilr_old))
                  call daxpy(ncount, tt, phi_old_der(jstart_old_der), 1, psi_old(jstart_old), 1)
                  jstart_old_der = jstart_old_der + ncount
              end do
@@ -4027,7 +3968,7 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
                   lzd_old%llr(ilr)%wfd%keyvloc(lzd_old%Llr(ilr)%wfd%nseg_c+1:), &
                   phigold,psi_old(jstart_old),psi_old(jstart_old+lzd_old%llr(ilr)%wfd%nvctr_c))
 
-             jstart_old=jstart_old+lzd_old%llr(ilr)%wfd%nvctr_c+7*lzd_old%llr(ilr)%wfd%nvctr_f
+             jstart_old=jstart_old+array_dim(lzd_old%llr(ilr))
 
           end if
 
@@ -4197,7 +4138,7 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
           end if
           call timing(iproc,'Reformatting ','OF')
 
-          jstart=jstart+tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+          jstart=jstart+array_dim(tmb%lzd%llr(ilr))
 
           if (present(phi_array_old)) then
              nullify(phigold)
@@ -4233,6 +4174,7 @@ END SUBROUTINE reformat_supportfunctions
 !> Calculate all derviative for the support functions
 subroutine get_derivative_supportfunctions(ndim, hgrid, lzd, lorbs, phi, phid)
   use module_types
+  use locregs
   implicit none
   
   ! Calling arguments
@@ -4254,8 +4196,8 @@ subroutine get_derivative_supportfunctions(ndim, hgrid, lzd, lorbs, phi, phid)
 
      call get_one_derivative_supportfunction(lzd%llr(ilr),phi(ist),phid(ist1))
 
-     ist = ist + lzd%llr(ilr)%wfd%nvctr_c + 7*lzd%llr(ilr)%wfd%nvctr_f
-     ist1 = ist1 + 3*(lzd%llr(ilr)%wfd%nvctr_c + 7*lzd%llr(ilr)%wfd%nvctr_f)
+     ist = ist + array_dim(lzd%llr(ilr))
+     ist1 = ist1 + 3*array_dim(lzd%llr(ilr))
   end do
 
 end subroutine get_derivative_supportfunctions
@@ -4630,7 +4572,7 @@ subroutine writemyproj(filename,iformat,orbs,hx,hy,hz,at,rxyz,nl,glr)
                       & UNINITIALIZED(1._wp))
 
                  close(99)
-                 istart = istart + psp_it%pspd%plr%wfd%nvctr_c + 7 * psp_it%pspd%plr%wfd%nvctr_f
+                 istart = istart + array_dim(psp_it%pspd%plr)
               end do
            end do
            

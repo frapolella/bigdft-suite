@@ -479,7 +479,7 @@ contains
                       mdone=0
 !!$ iproj=iproj_old
                       istart_c=istart_c_i
-                      ispsi=ispsi+(Glr%wfd%nvctr_c+7*Glr%wfd%nvctr_f)*nspinor
+                      ispsi=ispsi+array_dim(Glr)*nspinor
 
                    end do
 
@@ -684,7 +684,7 @@ contains
                 end if
              endif
 
-             ispsi=ispsi+(Glr%wfd%nvctr_c+7*Glr%wfd%nvctr_f)*nspinor
+             ispsi=ispsi+array_dim(Glr)*nspinor
 
           end do
 

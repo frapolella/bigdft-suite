@@ -275,7 +275,7 @@ program BigDFT2Wannier
    call initialize_work_arrays_sumrho(lzd%Glr,.true.,w)
 
    ! Allocations for Amnk calculation
-   npsidim2=max((lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f)*orbsp%norbp,sum(commsp%ncntt(0:nproc-1)))
+   npsidim2=max(array_dim(lzd%Glr)*orbsp%norbp,sum(commsp%ncntt(0:nproc-1)))
    ylm = f_malloc((/ nx, ny, nz /),id='ylm')
    func_r = f_malloc((/ nx, ny, nz /),id='func_r')
    sph_har_etsf = f_malloc(nx*ny*nz,id='sph_har_etsf')
@@ -292,7 +292,7 @@ program BigDFT2Wannier
          call timing(iproc,'CrtProjectors ','ON')
 
          ! Read wavefunction from file and transforms it properly if hgrid or size of simulation cell have changed
-         npsidim=max((lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f)*orbsv%norbp*orbsv%nspinor,sum(commsv%ncntt(0:nproc-1)))
+         npsidim=max(array_dim(lzd%Glr)*orbsv%norbp*orbsv%nspinor,sum(commsv%ncntt(0:nproc-1)))
          psi_etsfv = f_malloc(npsidim,id='psi_etsfv')
          nullify(orbsv%eval)
          orbsv%eval = f_malloc_ptr(orbsv%norb*orbsv%nkpts,id='orbsv%eval')
@@ -305,7 +305,7 @@ program BigDFT2Wannier
          
          if(nproc > 1) then
             pwork = f_malloc_ptr(npsidim,id='pwork')
-            call transpose_v(iproc,nproc,orbsv,lzd%glr%wfd,commsv,psi_etsfv,pwork)
+            call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,psi_etsfv,pwork)
             call f_free_ptr(pwork)
          end if
 
@@ -375,7 +375,7 @@ program BigDFT2Wannier
                &    0.5_dp*input%hx, 0.5_dp*input%hy, 0.5_dp*input%hz, atoms, atoms%astruct%rxyz, sph_har_etsf, func_r, ylm)
             end if
             call isf_to_daub(lzd%Glr,w,sph_har_etsf(1),sph_daub(1+pshft))
-            pshft=pshft + lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f 
+            pshft=pshft + array_dim(lzd%Glr)
          end do
 
          call deallocate_projectors()
@@ -384,7 +384,7 @@ program BigDFT2Wannier
 
          ! Tranposition of the distribution of the spherical harmonics: orbitals -> components.
          pwork = f_malloc_ptr(npsidim2,id='pwork')
-         call transpose_v(iproc,nproc,orbsp,lzd%glr%wfd,commsp,sph_daub,pwork)
+         call transpose_v(iproc,nproc,orbsp,array_dim(lzd%glr),commsp,sph_daub,pwork)
          call f_free_ptr(pwork)
          call timing(iproc,'ApplyProj     ','ON')
 
@@ -508,8 +508,8 @@ program BigDFT2Wannier
       call timing(iproc,'CrtDescriptors','OF')
       call timing(iproc,'CrtProjectors ','ON')
 
-      npsidim=max((lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f)*orbsb%norbp*orbsb%nspinor,sum(commsb%ncntt(0:nproc-1)))
-      psi_etsf = f_malloc((/ lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f, max(orbsb%norbp*orbsb%nspinor, 1) /),id='psi_etsf')
+      npsidim=max(array_dim(lzd%Glr)*orbsb%norbp*orbsb%nspinor,sum(commsb%ncntt(0:nproc-1)))
+      psi_etsf = f_malloc((/ array_dim(lzd%Glr), max(orbsb%norbp*orbsb%nspinor, 1) /),id='psi_etsf')
 
       ! For the occupied orbitals, need to modifify norbp,isorb to match the total distributed scheme
       orbs%norbp = n_occ - orbsb%isorb
@@ -647,15 +647,15 @@ program BigDFT2Wannier
             end if
             !print *,'before isf_to_daub',sqrt(ddot(nz*ny*nx,sph_har_etsf(1),1,sph_har_etsf(1),1))
             call isf_to_daub(lzd%Glr,w,sph_har_etsf(1),sph_daub(1+pshft))
-            !print *,'after isf_to_daub',sqrt(ddot(lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f,sph_daub(1+pshft),1,sph_daub(1+pshft),1))
-            pshft=pshft + lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f 
+            !print *,'after isf_to_daub',sqrt(ddot(array_dim(lzd%Glr),sph_daub(1+pshft),1,sph_daub(1+pshft),1))
+            pshft=pshft + array_dim(lzd%Glr)
          end do
 
          call timing(iproc,'CrtProjectors ','OF')
          ! Tranposition of distribution : orbitals -> components.
          if(nproc>1) then
             pwork = f_malloc_ptr(npsidim2,id='pwork')
-            call transpose_v(iproc,nproc,orbsp,lzd%glr%wfd,commsp,sph_daub,pwork)
+            call transpose_v(iproc,nproc,orbsp,array_dim(lzd%glr),commsp,sph_daub,pwork)
             call f_free_ptr(pwork)
          end if
          call deallocate_projectors()
@@ -686,27 +686,27 @@ program BigDFT2Wannier
 
       if(.not. residentity)then
          ! Tranposition of the distribution of the BigDFT wavefunctions : orbitals -> components.
-         npsidim=max((lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f)*orbsb%norbp*orbsb%nspinor,sum(commsb%ncntt(0:nproc-1)))
+         npsidim=max(array_dim(lzd%Glr)*orbsb%norbp*orbsb%nspinor,sum(commsb%ncntt(0:nproc-1)))
          psi_etsf2 = f_malloc0([npsidim, 1],id='psi_etsf2')
          !call f_zero(npsidim,psi_etsf2)
          if(nproc > 1) then
             pwork = f_malloc_ptr(npsidim,id='pwork')
-            call transpose_v(iproc,nproc,orbsb,lzd%glr%wfd,commsb,psi_etsf,pwork,recvbuf=psi_etsf2)
+            call transpose_v(iproc,nproc,orbsb,array_dim(lzd%glr),commsb,psi_etsf,pwork,recvbuf=psi_etsf2)
             call f_free_ptr(pwork)
          else
-            call vcopy(orbsb%norb*orbsb%nspinor*(lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f),psi_etsf(1,1),1,psi_etsf2(1,1),1)
+            call vcopy(orbsb%norb*orbsb%nspinor*array_dim(lzd%Glr),psi_etsf(1,1),1,psi_etsf2(1,1),1)
          end if
       else
          ! Tranposition of the distribution of the BigDFT occupied wavefunctions : orbitals -> components.
-         npsidim=max((lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f)*orbsb%norbp*orbsb%nspinor,sum(commsb%ncntt(0:nproc-1)))
+         npsidim=max(array_dim(lzd%Glr)*orbsb%norbp*orbsb%nspinor,sum(commsb%ncntt(0:nproc-1)))
          psi_etsf2 = f_malloc0([npsidim,1],id='psi_etsf2')
          !call f_zero(npsidim,psi_etsf2)
          if(nproc > 1) then
             pwork = f_malloc_ptr(npsidim,id='pwork')
-            call transpose_v(iproc,nproc,orbsb,lzd%glr%wfd,commsb,psi_etsf,pwork,recvbuf=psi_etsf2)
+            call transpose_v(iproc,nproc,orbsb,array_dim(lzd%glr),commsb,psi_etsf,pwork,recvbuf=psi_etsf2)
             call f_free_ptr(pwork)
          else
-            call vcopy(orbsb%norb*orbs%nspinor*(lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f),psi_etsf(1,1),1,psi_etsf2(1,1),1)
+            call vcopy(orbsb%norb*orbs%nspinor*array_dim(lzd%Glr),psi_etsf(1,1),1,psi_etsf2(1,1),1)
          end if
 
          ! Scalar product of amnk=<sph_daub|occ> in parallel.
@@ -740,10 +740,10 @@ program BigDFT2Wannier
          ! Now untranspose to make the psi
          if(nproc > 1) then
             pwork = f_malloc_ptr(npsidim,id='pwork')
-            call untranspose_v(iproc,nproc,orbsb,lzd%Glr%wfd,commsb,psi_etsf2,pwork,out_add=psi_etsf)
+            call untranspose_v(iproc,nproc,orbsb,array_dim(lzd%Glr),commsb,psi_etsf2,pwork,out_add=psi_etsf)
             call f_free_ptr(pwork)
          else
-            call vcopy(orbsb%norb*orbsb%nspinor*(lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f),psi_etsf2(1,1),1,psi_etsf(1,1),1)
+            call vcopy(orbsb%norb*orbsb%nspinor*array_dim(lzd%Glr),psi_etsf2(1,1),1,psi_etsf(1,1),1)
          end if
          ! Should write the symmetrized projectors to file
          if(write_resid .and. orbsv%norbp > 0)then
@@ -791,24 +791,24 @@ program BigDFT2Wannier
       !TEST NEW SCHEME
       !!allocate(pwork(npsidim2),stat=i_stat)
       !!call memocc(i_stat,pwork,'pwork',subname)
-      !!call untranspose_v(iproc,nproc,orbsp,lzd%Glr%wfd,commsp,sph_daub,work=pwork)
+      !!call untranspose_v(iproc,nproc,orbsp,array_dim(lzd%Glr),commsp,sph_daub,work=pwork)
       !!allocate(pvirt(npsidim2))
       !!pshft = 0
       !!do npp=1, orbsp%norbp
       !!   np=npp+orbsp%isorb 
-      !!   call vcopy(lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f,sph_daub(1+pshft),1,pvirt(1+pshft),1)
+      !!   call vcopy(array_dim(lzd%Glr),sph_daub(1+pshft),1,pvirt(1+pshft),1)
       !!   do i = 1,orbsb%norbp*orbsb%nspinor    !Should be on all bands
       !!      nb = i + orbsb%isorb
-      !!      !print *,'amnk(nb,np)',nb,np,amnk(nb,np),ddot(lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f,psi_etsf(1,i),1,psi_etsf(1,i),1)
-      !!      do j=1,lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f
+      !!      !print *,'amnk(nb,np)',nb,np,amnk(nb,np),ddot(array_dim(lzd%Glr),psi_etsf(1,i),1,psi_etsf(1,i),1)
+      !!      do j=1,array_dim(lzd%Glr)
       !!         pvirt(j+pshft) = pvirt(j+pshft) - amnk(nb,np)*psi_etsf(j,i) 
       !!      end do
       !!   end do
-      !!   print *,'Norm of proj',np,ddot(lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f,sph_daub(1+pshft),1,sph_daub(1+pshft),1)
-      !!   print *,'Norm of Symproj',np,ddot(lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f,pvirt(1+pshft),1,pvirt(1+pshft),1)
-      !!   pshft = pshft +  lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f
+      !!   print *,'Norm of proj',np,ddot(array_dim(lzd%Glr),sph_daub(1+pshft),1,sph_daub(1+pshft),1)
+      !!   print *,'Norm of Symproj',np,ddot(array_dim(lzd%Glr),pvirt(1+pshft),1,pvirt(1+pshft),1)
+      !!   pshft = pshft + array_dim(lzd%Glr)
       !!end do
-      !!!call transpose_v(iproc,nproc,orbsp,lzd%glr%wfd%Glr%wfd,commsp,pvirt,work=pwork)
+      !!!call transpose_v(iproc,nproc,orbsp,array_dim(lzd%glr),commsp,pvirt,work=pwork)
       !!i_all = -product(shape(pwork))*kind(pwork)
       !!deallocate(pwork,stat=i_stat)
       !!call memocc(i_stat,i_all,'pwork',subname)
@@ -882,16 +882,16 @@ program BigDFT2Wannier
             end do
             call isf_to_daub(lzd%Glr,w,psir_re(1),psi_daub_re(1+pshft))
             call isf_to_daub(lzd%Glr,w,psir_im(1),psi_daub_im(1+pshft))
-            !pshft = pshft + max(lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f,commsb%ncntt(iproc)/orbsb%norbp)
-            pshft = pshft + lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f
+            !pshft = pshft + max(array_dim(lzd%Glr),commsb%ncntt(iproc)/orbsb%norbp)
+            pshft = pshft + array_dim(lzd%Glr)
          end do
 
          ! Tranposition of distribution : orbitals -> components
          if(nproc>0 .or. orbsb%nspinor /=1) then
             call timing(iproc,'Input_comput  ','OF')
             pwork = f_malloc_ptr(npsidim,id='pwork')
-            call transpose_v(iproc,nproc,orbsb,lzd%glr%wfd,commsb,psi_daub_re,pwork)
-            call transpose_v(iproc,nproc,orbsb,lzd%glr%wfd,commsb,psi_daub_im,pwork)
+            call transpose_v(iproc,nproc,orbsb,array_dim(lzd%glr),commsb,psi_daub_re,pwork)
+            call transpose_v(iproc,nproc,orbsb,array_dim(lzd%glr),commsb,psi_daub_im,pwork)
             call f_free_ptr(pwork)
             call timing(iproc,'Input_comput  ','ON')
          end if
@@ -2191,7 +2191,7 @@ subroutine write_unk_bin(Glr,orbs,orbsv,orbsb,input,atoms,rxyz,n_occ,n_virt,virt
    logical, dimension(3) :: peri
 
    psir = f_malloc((/ nx * ny * nz /), id='psir')
-   psi_etsf = f_malloc((/Glr%wfd%nvctr_c+7*Glr%wfd%nvctr_f, n_occ+n_virt /), id='psi_etsf')
+   psi_etsf = f_malloc((/array_dim(Glr), n_occ+n_virt /), id='psi_etsf')
    rxyz_old = f_malloc((/ 3,atoms%astruct%nat /), id='rxyz_old')
 
    n_bands=n_occ+n_virt

@@ -98,7 +98,7 @@ subroutine assignToLocreg(iproc,nproc,nspinor,nspin,atoms,orbs,Lzd)
 !!  if(orbs%norbp > 0) then
 !!     do iorb = 1,orbs%norbp
 !!        ilr = orbs%inwhichlocreg(iorb+orbs%isorb)
-!!        npsidim = (Lzd%Llr(ilr)%wfd%nvctr_c+7*Lzd%Llr(ilr)%wfd%nvctr_f)*nspinor
+!!        npsidim = array_dim(Lzd%Llr(ilr))*nspinor
 !!        dimtot = dimtot + npsidim
 !!     end do
 !!  else if (orbs%norbp == 0) then
@@ -113,6 +113,7 @@ end subroutine assignToLocreg
 
 subroutine wavefunction_dimension(Lzd,orbs)
   use module_types
+  use locregs
   implicit none
   type(local_zone_descriptors),intent(in) :: Lzd
   type(orbitals_data),intent(inout) :: orbs
@@ -123,7 +124,7 @@ subroutine wavefunction_dimension(Lzd,orbs)
   if(orbs%norbp > 0) then
      do iorb = 1,orbs%norbp
         ilr = orbs%inwhichlocreg(iorb+orbs%isorb)
-        npsidim = (Lzd%Llr(ilr)%wfd%nvctr_c+7*Lzd%Llr(ilr)%wfd%nvctr_f)*orbs%nspinor
+        npsidim = array_dim(Lzd%Llr(ilr))*orbs%nspinor
         dimtot = dimtot + npsidim
      end do
   else if (orbs%norbp == 0) then

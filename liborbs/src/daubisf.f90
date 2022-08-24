@@ -20,7 +20,7 @@ subroutine daub_to_isf(lr,w,psi,psir)
   implicit none
   type(locreg_descriptors), intent(in) :: lr
   type(workarr_sumrho), intent(inout) :: w
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(in) :: psi
+  real(wp), dimension(array_dim(lr)), intent(in) :: psi
   real(wp), dimension(lr%mesh%ndim), intent(out) :: psir
   !local variables
   integer :: i,i_f,iseg_f
@@ -127,7 +127,7 @@ subroutine isf_to_daub(lr,w,psir,psi)
   type(locreg_descriptors), intent(in) :: lr
   type(workarr_sumrho), intent(inout) :: w
   real(wp), dimension(lr%mesh%ndim), intent(inout) :: psir
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(inout) :: psi
+  real(wp), dimension(array_dim(lr)), intent(inout) :: psi
   !local variables
   integer :: i,i_f,iseg_f,isegf,ipsif
   real(wp), dimension(0:3) :: scal
@@ -226,7 +226,7 @@ subroutine daub_to_isf_locham(nspinor,lr,w,psi,psir)
   integer, intent(in) :: nspinor
   type(locreg_descriptors), intent(in) :: lr
   type(workarr_locham), intent(inout) :: w
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,nspinor), intent(in) :: psi
+  real(wp), dimension(array_dim(lr),nspinor), intent(in) :: psi
   real(wp), dimension(lr%mesh%ndim,nspinor), intent(out) :: psir
   !local variables
   integer :: idx,i,i_f,iseg_f

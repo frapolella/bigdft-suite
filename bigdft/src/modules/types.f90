@@ -486,11 +486,12 @@ contains
   !! Deallocate previous workspaces if already existing
   subroutine old_wavefunction_set(wfn,nat,norbp,Lzd,rxyz,psi)
     use module_bigdft_arrays
+    use locregs
     implicit none
     integer, intent(in) :: nat,norbp
     type(local_zone_descriptors), intent(in) :: Lzd
     real(gp), dimension(3,nat), intent(in) :: rxyz
-    real(wp), dimension((Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*norbp), intent(in) :: psi
+    real(wp), dimension(array_dim(Lzd%Glr)*norbp), intent(in) :: psi
     type(old_wavefunction), intent(inout) :: wfn
     !local variables
     character(len=*), parameter :: subname='old_wavefunction_set'
@@ -498,9 +499,9 @@ contains
     !first, free the workspace if not already done
     call old_wavefunction_free(wfn)
     !then allocate the workspaces and fill them
-    wfn%psi = f_malloc_ptr((Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*norbp,id='wfn%psi')
+    wfn%psi = f_malloc_ptr(array_dim(Lzd%Glr)*norbp,id='wfn%psi')
 
-    if (norbp>0) call vcopy((Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*norbp,&
+    if (norbp>0) call vcopy(array_dim(Lzd%Glr)*norbp,&
          psi(1),1,wfn%psi(1),1)
 
     wfn%rxyz = f_malloc_ptr((/ 3, nat /),id='wfn%rxyz')
@@ -624,13 +625,6 @@ contains
 !!!       nullify(Lzd%Glr%bounds%gb%ibxxyy_c)
 !!!       nullify(Lzd%Glr%bounds%ibyyzz_r)
 !!!    end if
-!!!
-!!!! nullify the wfd of Glr
-!!!   nullify(Lzd%Glr%wfd%keyglob)
-!!!   nullify(Lzd%Glr%wfd%keygloc)
-!!!!   nullify(Lzd%Glr%wfd%keyv)
-!!!   nullify(Lzd%Glr%wfd%keyvloc)
-!!!   nullify(Lzd%Glr%wfd%keyvglob)
 !!!
 !!!! nullify the Gnlpspd
 !!!!   call deallocate_proj_descr(Lzd%Gnlpspd,subname)

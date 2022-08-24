@@ -30,7 +30,7 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,lr,orbs,n3parr,n3p,&
   type(locreg_descriptors), intent(in) :: lr          !< Local region descriptors
   type(orbitals_data), intent(in) :: orbs             !< Orbitals
   integer, dimension(0:nproc-1), intent(in) :: n3parr
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor,orbs%norbp), intent(in) :: psi
+  real(wp), dimension(array_dim(lr),orbs%nspinor,orbs%norbp), intent(in) :: psi
   type(coulomb_operator), intent(inout) :: pkernel
   real(gp), intent(out) :: eexctX
   real(wp), dimension(max(lr%mesh%ndim*orbs%norbp,n3parr(0)*orbs%norb)), intent(out) :: psir
@@ -344,7 +344,7 @@ subroutine prepare_psirocc(iproc,nproc,lr,orbsocc,n3p,n3parr,psiocc,psirocc)
   type(locreg_descriptors), intent(in) :: lr
   type(orbitals_data), intent(in) :: orbsocc
   integer, dimension(0:nproc-1), intent(in) :: n3parr
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbsocc%nspinor,orbsocc%norbp), intent(in) :: psiocc
+  real(wp), dimension(array_dim(lr),orbsocc%nspinor,orbsocc%norbp), intent(in) :: psiocc
   real(wp), dimension(max(lr%mesh%ndim*orbsocc%norbp,n3parr(0)*orbsocc%norb)), intent(out) :: psirocc
   !local variables
   character(len=*), parameter :: subname='prepare_psirocc'
@@ -462,7 +462,7 @@ subroutine exact_exchange_potential_virt(iproc,nproc,nspin,lr,orbsocc,orbsvirt,n
   type(orbitals_data), intent(in) :: orbsocc,orbsvirt
   integer, dimension(0:nproc-1), intent(in) :: n3parr
   real(wp), dimension(max(lr%mesh%ndim*orbsocc%norbp,n3parr(0)*orbsocc%norb)), intent(in) :: psirocc
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbsvirt%nspinor,orbsvirt%norbp), intent(in) :: psivirt
+  real(wp), dimension(array_dim(lr),orbsvirt%nspinor,orbsvirt%norbp), intent(in) :: psivirt
   type(coulomb_operator), intent(inout) :: pkernel
   real(wp), dimension(max(lr%mesh%ndim*orbsvirt%norbp,n3parr(0)*orbsvirt%norb)), intent(out) :: psirvirt
   !local variables
@@ -739,7 +739,7 @@ END SUBROUTINE exact_exchange_potential_virt
 !!!  type(xc_info), intent(in) :: xc
 !!!  type(locreg_descriptors), intent(in) :: lr
 !!!  type(orbitals_data), intent(in) :: orbs
-!!!  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor,orbs%norbp), intent(in) :: psi
+!!!  real(wp), dimension(array_dim(lr),orbs%nspinor,orbs%norbp), intent(in) :: psi
 !!!  type(coulomb_operator), intent(inout) :: pkernel
 !!!  real(gp), intent(out) :: eexctX
 !!!  real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i,orbs%norbp), intent(out) :: dpsir
@@ -1611,7 +1611,7 @@ END SUBROUTINE exact_exchange_potential_virt
 !!!  !real(gp), intent(in) :: hxh,hyh,hzh
 !!!  type(xc_info), intent(in) :: xc
 !!!  type(orbitals_data), intent(in) :: orbs
-!!!!  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor,orbs%norbp), intent(in) :: psi
+!!!!  real(wp), dimension(array_dim(lr),orbs%nspinor,orbs%norbp), intent(in) :: psi
 !!!  real(wp), dimension(ndim,orbs%norbp), intent(in) :: psir
 !!!    
 !!!  type(coulomb_operator), intent(inout) :: pkernel
@@ -2129,7 +2129,7 @@ END SUBROUTINE exact_exchange_potential_virt
 !!$  real(gp), intent(in) :: hxh,hyh,hzh
 !!$  type(locreg_descriptors), intent(in) :: lr
 !!$  type(orbitals_data), intent(in) :: orbs
-!!$  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor,orbs%norbp), intent(in) :: psi
+!!$  real(wp), dimension(array_dim(lr),orbs%nspinor,orbs%norbp), intent(in) :: psi
 !!$  real(dp), dimension(*), intent(in) :: pkernel
 !!$  real(gp), intent(out) :: eexctX
 !!$  real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i,orbs%norbp), intent(out) :: dpsir

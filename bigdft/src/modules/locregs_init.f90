@@ -164,6 +164,7 @@ module locregs_init
       use locreg_operations, only: lpsi_to_global2
       use module_bigdft_arrays
       use module_bigdft_profiling
+      use locregs
       implicit none
 
       ! Calling arguments
@@ -193,11 +194,11 @@ module locregs_init
       istl=1
       do iorb=1,norbp
          ilr = in_which_locreg(isorb+iorb)
-         sdim=lzdsmall%llr(ilr)%wfd%nvctr_c+7*lzdsmall%llr(ilr)%wfd%nvctr_f
+         sdim=array_dim(lzdsmall%llr(ilr))
          if (global) then
-            ldim=lzdsmall%glr%wfd%nvctr_c+7*lzdsmall%glr%wfd%nvctr_f
+            ldim=array_dim(lzdsmall%glr)
          else
-            ldim=lzdlarge%llr(ilr)%wfd%nvctr_c+7*lzdlarge%llr(ilr)%wfd%nvctr_f
+            ldim=array_dim(lzdlarge%llr(ilr))
          end if
          nspin=1 !this must be modified later
          if (global) then

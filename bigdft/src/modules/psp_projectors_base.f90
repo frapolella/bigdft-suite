@@ -389,7 +389,7 @@ contains
     nullify(iter%lr)
     if (present(lr)) then
        iter%lr => lr
-       iter%nc = (lr%wfd%nvctr_c + 7 * lr%wfd%nvctr_f) * iter%cplx
+       iter%nc = array_dim(lr) * iter%cplx
     end if
 
     nullify(iter%proj)
@@ -752,7 +752,7 @@ contains
     integer, intent(in) :: l !< angular momentum
     integer, intent(in) :: n !< quantum number
     integer, intent(in) :: ncplx_p !< 2 if the projector is supposed to be complex, 1 otherwise
-    real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx_p, 2 * l - 1), intent(out) :: psi
+    real(wp), dimension(array_dim(lr),ncplx_p, 2 * l - 1), intent(out) :: psi
     real(wp), dimension(lr%mesh%ndim), intent(inout) :: projector_real
     type(workarr_sumrho), intent(inout) :: w
     integer, intent(in), optional :: mp_order
@@ -859,7 +859,7 @@ contains
     real(gp), intent(in) :: radius !<size of the projector
     integer, intent(in) :: l !< angular momentum
     integer, intent(in) :: ncplx_p !< 2 if the projector is supposed to be complex, 1 otherwise
-    real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx_p, 2 * l - 1), intent(out) :: psi
+    real(wp), dimension(array_dim(lr),ncplx_p, 2 * l - 1), intent(out) :: psi
     real(wp), dimension(lr%mesh%ndim), intent(inout) :: projector_real
     type(workarr_sumrho), intent(inout) :: w
     integer, intent(in), optional :: mp_order

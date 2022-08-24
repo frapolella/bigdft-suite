@@ -47,6 +47,7 @@ program memguess
    use orbitalbasis
    use IObox
    use io, only: plot_density
+   use locregs
    use f_enums, only: toi
    use at_domain, only: domain_geocode
    use wrapper_linalg
@@ -1545,8 +1546,7 @@ program memguess
    end if
 
    if (exportwf) then
-      runObj%rst%KSwfn%psi = f_malloc_ptr((runObj%rst%KSwfn%Lzd%Glr%wfd%nvctr_c+&
-           & 7*runObj%rst%KSwfn%Lzd%Glr%wfd%nvctr_f)*runObj%rst%KSwfn%orbs%nspinor,&
+      runObj%rst%KSwfn%psi = f_malloc_ptr(array_dim(runObj%rst%KSwfn%Lzd%Glr)*runObj%rst%KSwfn%orbs%nspinor,&
            id='runObj%rst%KSwfn%psi')
 
       ! Determine if wavefunctions are occupied or virtuals.
@@ -1611,8 +1611,7 @@ program memguess
 
       call plot_wf(.false.,filename_wfn,1,runObj%atoms,1.0_wp,runObj%rst%KSwfn%Lzd%Glr, &
            & runObj%rst%KSwfn%Lzd%hgrids,runObj%atoms%astruct%rxyz, &
-           & runObj%rst%KSwfn%psi((runObj%rst%KSwfn%Lzd%Glr%wfd%nvctr_c+&
-           & 7*runObj%rst%KSwfn%Lzd%Glr%wfd%nvctr_f) * (export_wf_ispinor - 1) + 1:))
+           & runObj%rst%KSwfn%psi(array_dim(runObj%rst%KSwfn%Lzd%Glr) * (export_wf_ispinor - 1) + 1:))
       deallocate(ref_frags)
       nullify(ref_frags)
 
@@ -1641,10 +1640,6 @@ program memguess
            & nlpsp, runObj%atoms, runObj%atoms%astruct%rxyz, &
            & ikpt,iat,iproj,icplx)
       call filename_of_proj(.false.,"proj2",ikpt,iat,iproj,icplx,filename_wfn)
-!!$      nlpsp%pspd(iat)%plr%wfd%keygloc = nlpsp%pspd(iat)%plr%wfd%keyglob
-!!$      nlpsp%pspd(iat)%plr%wfd%keyvloc = nlpsp%pspd(iat)%plr%wfd%keyvglob
-!!$      ! Doing this is buggy.
-!!$      runObj%rst%KSwfn%Lzd%Glr%wfd = nlpsp%pspd(iat)%plr%wfd
       call plot_wf(.false.,filename_wfn,1,runObj%atoms,1.0_wp,nlpsp%projs(iat)%region%plr, &
            & runObj%rst%KSwfn%Lzd%hgrids,runObj%atoms%astruct%rxyz,nlpsp%shared_proj(1:))
    end if
@@ -1679,8 +1674,7 @@ program memguess
            & runObj%atoms,orbstst,runObj%inputs%nspin,runObj%atoms%astruct%rxyz)
 
       !for the given processor (this is only the cubic strategy)
-      orbstst%npsidim_orbs=(runObj%rst%KSwfn%Lzd%Glr%wfd%nvctr_c+&
-           & 7*runObj%rst%KSwfn%Lzd%Glr%wfd%nvctr_f)*orbstst%norbp*orbstst%nspinor
+      orbstst%npsidim_orbs=array_dim(runObj%rst%KSwfn%Lzd%Glr)*orbstst%norbp*orbstst%nspinor
       orbstst%npsidim_comp=1
 
 
@@ -2038,6 +2032,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    use gaussians, only: gaussian_basis, deallocate_gwf
    use module_xc
    use module_input_keys
+   use locregs
    use locreg_operations, only: confpot_data
    use at_domain, only: domain_geocode
    use wrapper_linalg
@@ -2092,11 +2087,8 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    end do
 
    !allocate the wavefunctions
-   psi = f_malloc0((/ Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f, orbs%nspinor*orbs%norbp /),id='psi')
-   hpsi = f_malloc0((/ Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f , orbs%nspinor*orbs%norbp /),id='hpsi')
-
-   !call to_zero(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f*orbs%nspinor*orbs%norbp,psi)
-   !call to_zero(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f*orbs%nspinor*orbs%norbp,hpsi)
+   psi = f_malloc0((/ array_dim(Lzd%Glr), orbs%nspinor*orbs%norbp /),id='psi')
+   hpsi = f_malloc0((/ array_dim(Lzd%Glr) , orbs%nspinor*orbs%norbp /),id='hpsi')
 
    !convert the gaussians in wavelets
    call gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,gaucoeffs,psi)
@@ -2259,7 +2251,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    !call gpu_locham(Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3,hx,hy,hz,orbs,GPU,ekinGPU,epotGPU)
 
    !apply the GPU hamiltonian and put the results in the hpsi_GPU array
-   GPU%hpsi_ASYNC = f_malloc_ptr((Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*orbs%nspinor*orbs%norbp,id='GPU%hpsi_ASYNC')
+   GPU%hpsi_ASYNC = f_malloc_ptr(array_dim(Lzd%Glr)*orbs%nspinor*orbs%norbp,id='GPU%hpsi_ASYNC')
 
    !take timings
    call nanosec(itsc0)
@@ -2278,7 +2270,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    !check the differences between the results
    call compare_data_and_gflops(CPUtime,GPUtime,&
       &   real(Lzd%Glr%mesh%ndim,kind=8)*real(192+46*3+192+2,kind=8),hpsi,GPU%hpsi_ASYNC,&
-   orbs%norbp*orbs%nspinor*(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f),ntimes*orbs%norbp,.false.,Rham)
+   orbs%norbp*orbs%nspinor*array_dim(Lzd%Glr),ntimes*orbs%norbp,.false.,Rham)
 
    call f_free(pot)
 
@@ -2291,9 +2283,9 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
 
    call nanosec(itsc0)
    do j=1,ntimes
-      call DGEMM('T','N',orbs%norbp,orbs%norbp,(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f),1.0_wp,&
-         &   psi(1,1),(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f),&
-      hpsi(1,1),(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f),0.0_wp,&
+      call DGEMM('T','N',orbs%norbp,orbs%norbp,array_dim(Lzd%Glr),1.0_wp,&
+         &   psi(1,1),array_dim(Lzd%Glr),&
+      hpsi(1,1),array_dim(Lzd%Glr),0.0_wp,&
          &   overlap(1,1,1),orbs%norbp)
    end do
    call nanosec(itsc1)
@@ -2302,9 +2294,9 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
 
    call nanosec(itsc0)
    do j=1,ntimes
-      call GEMMSY('T','N',orbs%norbp,orbs%norbp,(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f),1.0_wp,&
-         &   psi(1,1),(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f),&
-      hpsi(1,1),(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f),0.0_wp,&
+      call GEMMSY('T','N',orbs%norbp,orbs%norbp,array_dim(Lzd%Glr),1.0_wp,&
+         &   psi(1,1),array_dim(Lzd%Glr),&
+      hpsi(1,1),array_dim(Lzd%Glr),0.0_wp,&
          &   overlap(1,1,2),orbs%norbp)
    end do
    call nanosec(itsc1)
@@ -2312,11 +2304,11 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
 
    !comparison between the results
    call compare_data_and_gflops(CPUtime,GPUtime,&
-      &   real(orbs%norbp**2,kind=8)*real((Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*2,kind=8),overlap(1,1,1),overlap(1,1,2),&
+      &   real(orbs%norbp**2,kind=8)*real(array_dim(Lzd%Glr)*2,kind=8),overlap(1,1,1),overlap(1,1,2),&
    orbs%norbp**2,ntimes,.false.,Rgemm)
 
 
-   nvctrp=Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f
+   nvctrp=array_dim(Lzd%Glr)
 
    call nanosec(itsc0)
    do j=1,ntimes
@@ -2337,7 +2329,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
 
    call compare_data_and_gflops(CPUtime,GPUtime,&
         real(orbs%norbp*(orbs%norbp+1),kind=8)*&
-        real(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f,kind=8),overlap(1,1,1),overlap(1,1,2),&
+        real(array_dim(Lzd%Glr),kind=8),overlap(1,1,1),overlap(1,1,2),&
         orbs%norbp**2,ntimes,.false.,Rsyrk)
 
    call f_free(overlap)
@@ -2376,7 +2368,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
 
    call compare_data_and_gflops(CPUtime,GPUtime,&
       &   real(Lzd%Glr%mesh%ndim,kind=8)*real((192+46*3+192+2-1+12)*(ncong+1),kind=8),hpsi,GPU%hpsi_ASYNC,&
-   orbs%norbp*orbs%nspinor*(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f),ntimes*orbs%norbp,.false.,Rprec)
+   orbs%norbp*orbs%nspinor*array_dim(Lzd%Glr),ntimes*orbs%norbp,.false.,Rprec)
 
    call f_free_ptr(GPU%hpsi_ASYNC)
    call f_free(psi)
@@ -2555,7 +2547,7 @@ subroutine take_psi_from_file(filename,in_frag,hgrids,lr,at,rxyz,orbs,psi,iorbp,
    type(orbitals_data), intent(in) :: orbs
    type(fragmentInputParameters), intent(in) :: in_frag
    real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-   real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor), intent(out) :: psi
+   real(wp), dimension(array_dim(lr),orbs%nspinor), intent(out) :: psi
    type(system_fragment), dimension(in_frag%nfrag_ref), intent(inout) :: ref_frags
    !local variables
    character(len=*), parameter :: subname='take_psi_form_file'
@@ -2654,7 +2646,7 @@ subroutine take_psi_from_file(filename,in_frag,hgrids,lr,at,rxyz,orbs,psi,iorbp,
 
          filename_start = trim(filename_start)//"/minBasis"
 
-         lpsi = f_malloc(1.to.Lzd%llr(1)%wfd%nvctr_c+7*Lzd%llr(1)%wfd%nvctr_f,id='lpsi')
+         lpsi = f_malloc(1.to.array_dim(Lzd%llr(1)),id='lpsi')
       end if
 
       if (iformat == WF_FORMAT_BINARY) then
@@ -2678,8 +2670,8 @@ subroutine take_psi_from_file(filename,in_frag,hgrids,lr,at,rxyz,orbs,psi,iorbp,
 
          !call f_zero(psi)
 
-         !call Lpsi_to_global2(0,Lzd%llr(1)%wfd%nvctr_c+7*Lzd%llr(1)%wfd%nvctr_f, &
-         !     lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,1,1,1,lr,Lzd%Llr(1),lpsi,psi)
+         !call Lpsi_to_global2(0,array_dim(Lzd%llr(1)), &
+         !     array_dim(lr),1,1,1,lr,Lzd%Llr(1),lpsi,psi)
 
          !call f_free(lpsi)
 

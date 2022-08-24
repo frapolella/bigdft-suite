@@ -1604,6 +1604,7 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
   use module_xc, only: XC_NO_HARTREE
   use yaml_output
   use public_enums
+  use locregs
   use diis_sd_optimization
   use module_bigdft_mpi
   use module_bigdft_output
@@ -1878,8 +1879,7 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
 
         if (opt%itrpmax ==1) then
            call eigensystem_info(iproc,nproc,opt%gnrm,&
-             KSwfn%Lzd%Glr%wfd%nvctr_c+7*KSwfn%Lzd%Glr%wfd%nvctr_f,&
-             KSwfn%orbs,KSwfn%psi)
+             array_dim(KSwfn%Lzd%Glr),KSwfn%orbs,KSwfn%psi)
            if (opt%infocode /=0) then
               opt%gnrm =1.d10
            end if
@@ -1913,8 +1913,7 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
         call evaltoocc(iproc,nproc,.false.,in%Tel,KSwfn%orbs,in%occopt)
 
         call eigensystem_info(iproc,nproc,opt%gnrm,&
-             KSwfn%Lzd%Glr%wfd%nvctr_c+7*KSwfn%Lzd%Glr%wfd%nvctr_f,&
-             KSwfn%orbs,KSwfn%psi)
+             array_dim(KSwfn%Lzd%Glr),KSwfn%orbs,KSwfn%psi)
 
 !!$        !this section has to be improved to determine whether the system has a semiconductor-like occupation
 !!$        !or not
@@ -2053,6 +2052,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
   use module_bigdft_mpi
   use wrapper_linalg
   use module_bigdft_profiling
+  use locregs
   implicit none
   !Arguments
   type(DFT_wavefunction), intent(in) :: KSwfn
@@ -2285,7 +2285,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
 
   else
      imode = 0
-     nsize_psi = (KSwfn%Lzd%Glr%wfd%nvctr_c+7*KSwfn%Lzd%Glr%wfd%nvctr_f)*KSwfn%orbs%nspinor*KSwfn%orbs%norbp
+     nsize_psi = array_dim(KSwfn%Lzd%Glr)*KSwfn%orbs%nspinor*KSwfn%orbs%norbp
   end if
   if ((.not. KSwfn%paw%usepaw) .and. calc_forces) then
      !to be checked, as the description might change for the linear case

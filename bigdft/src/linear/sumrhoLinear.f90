@@ -18,6 +18,7 @@ subroutine local_partial_densityLinear(nproc,rsflag,nscatterarr,&
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use module_precisions
   use f_precisions, only: f_long
+  use locregs
   use locreg_operations
   use box
   use at_domain, only: domain_geocode,domain_periodic_dims
@@ -107,7 +108,7 @@ subroutine local_partial_densityLinear(nproc,rsflag,nscatterarr,&
 
            do sidx=1,npsir
               call daub_to_isf(Lzd%Llr(ilr),w,psi(ind),psir(1,sidx))
-              ind=ind+Lzd%Llr(ilr)%wfd%nvctr_c+7*Lzd%Llr(ilr)%wfd%nvctr_f
+              ind=ind+array_dim(Lzd%Llr(ilr))
            end do
            
 
@@ -194,7 +195,7 @@ subroutine local_partial_densityLinear(nproc,rsflag,nscatterarr,&
 !!$!----- End old loop ----------------------------------------------------------------------------------------
         end do
      else
-        ind=ind+(Lzd%Llr(ilr)%wfd%nvctr_c+7*Lzd%Llr(ilr)%wfd%nvctr_f)*max(ncomplex,1)*npsir
+        ind=ind+array_dim(Lzd%Llr(ilr))*max(ncomplex,1)*npsir
      end if
 
      call f_free(rho_p)

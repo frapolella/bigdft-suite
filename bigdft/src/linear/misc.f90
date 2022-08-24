@@ -16,7 +16,7 @@ subroutine write_orbital_density(iproc, transform_to_global, iformat, &
   !use module_interface2, except_this_one => write_orbital_density
   use locreg_operations, only: lpsi_to_global2
   use public_enums
-  use locregs, only: ensure_locreg_bounds
+  use locregs
   use module_bigdft_arrays
   use module_bigdft_errors
   use module_bigdft_profiling
@@ -65,15 +65,15 @@ subroutine write_orbital_density(iproc, transform_to_global, iformat, &
 
   !!! Transform to the global region
   !!if (transform_to_global) then
-  !!    psi_g = f_malloc_ptr(orbs%norbp*(lzd_g%glr%wfd%nvctr_c+7*lzd_g%glr%wfd%nvctr_f), id='psi_g')
+  !!    psi_g = f_malloc_ptr(orbs%norbp*array_dim(lzd_g%glr), id='psi_g')
   !!    call small_to_large_locreg(iproc, npsidim, &
-  !!         orbs%norbp*(lzd_l%glr%wfd%nvctr_c+7*lzd_l%glr%wfd%nvctr_f), lzd_l, &
+  !!         orbs%norbp*array_dim(lzd_l%glr), lzd_l, &
   !!         lzd_g, orbs, psi, psi_g, to_global=.true.)
   !!else
   !!    psi_g => psi
   !!end if
 
-  psi_g = f_malloc_ptr(lzd_g%glr%wfd%nvctr_c+7*lzd_g%glr%wfd%nvctr_f, id='psi_g')
+  psi_g = f_malloc_ptr(array_dim(lzd_g%glr), id='psi_g')
 
 
   binary = (iformat==WF_FORMAT_BINARY)
@@ -81,29 +81,21 @@ subroutine write_orbital_density(iproc, transform_to_global, iformat, &
   ! Need to create the convolution bounds
   call ensure_locreg_bounds(lzd_g%glr)
 !!$  ! check first if already allocated - maybe should be more thorough than just checking one array?
-!!$  if (.not. associated(lzd_g%glr%bounds%kb%ibyz_c)) then
-!!$     call locreg_bounds(lzd_g%glr%d%n1, lzd_g%glr%d%n2, lzd_g%glr%d%n3, &
-!!$          lzd_g%glr%d%nfl1, lzd_g%glr%d%nfu1, &
-!!$          lzd_g%glr%d%nfl2, lzd_g%glr%d%nfu2, &
-!!$          lzd_g%glr%d%nfl3, lzd_g%glr%d%nfu3, &
-!!$          lzd_g%glr%wfd, lzd_g%glr%bounds)
-!!$  end if
 
   ist = 1
-  ncount = lzd_g%glr%wfd%nvctr_c+7*lzd_g%glr%wfd%nvctr_f
+  ncount = array_dim(lzd_g%glr)
   do iorb=1,orbs%norbp
       iiorb = orbs%isorb + iorb
       !ilr = orbs%inwhichlocreg(iiorb)
       ilr = in_which_locreg_(iiorb)
       if (transform_to_global) then
-          sdim=lzd_l%llr(ilr)%wfd%nvctr_c+7*lzd_l%llr(ilr)%wfd%nvctr_f
-          ldim=lzd_l%glr%wfd%nvctr_c+7*lzd_l%glr%wfd%nvctr_f
+          sdim=array_dim(lzd_l%llr(ilr))
+          ldim=array_dim(lzd_l%glr)
           call f_zero(psi_g)
           call lpsi_to_global2(sdim, ldim, orbs%norb, 1, lzd_l%glr, &
                lzd_l%llr(ilr), psi(ist:), psi_g)
       else
-          !sdim=lzd_g%llr(ilr)%wfd%nvctr_c+7*lzd_g%llr(ilr)%wfd%nvctr_f
-          sdim=lzd_g%glr%wfd%nvctr_c+7*lzd_g%glr%wfd%nvctr_f
+          sdim=array_dim(lzd_g%glr)
           call vcopy(sdim, psi(ist), 1, psi_g(1), 1)
       end if
       ist = ist + sdim
@@ -173,7 +165,7 @@ subroutine plot_one_orbdens(lr, at, orbs, rxyz, hgrids, filename, iorb, iorb_shi
   character(len=*),intent(in) :: filename
   integer,intent(in) :: iorb, iorb_shift, ispinor
   logical,intent(in) :: binary
-  real(kind=8),dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),intent(in) :: psi_g
+  real(kind=8),dimension(array_dim(lr)),intent(in) :: psi_g
   logical,intent(in) :: dens !< density of wavefunction or just wavefunction
 
   ! Local variables
@@ -221,13 +213,14 @@ end subroutine plot_one_orbdens
 subroutine plotOrbitals(iproc, tmb, phi, nat, rxyz, hxh, hyh, hzh, it, basename)
    use module_types
    use locreg_operations
+   use locregs
    use module_bigdft_arrays
    implicit none
 
    ! Calling arguments
    integer :: iproc
    type(DFT_wavefunction),intent(in) :: tmb
-   real(kind=8), dimension((tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f)*tmb%orbs%nspinor*tmb%orbs%norbp) :: phi
+   real(kind=8), dimension(array_dim(tmb%lzd%glr)*tmb%orbs%nspinor*tmb%orbs%norbp) :: phi
    integer :: nat
    real(kind=8), dimension(3,nat) :: rxyz
    real(kind=8) :: hxh, hyh, hzh
@@ -614,7 +607,7 @@ subroutine plotOrbitals(iproc, tmb, phi, nat, rxyz, hxh, hyh, hzh, it, basename)
         end if
         close(unit=unit12)
 
-        istart=istart+(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f)*tmb%orbs%nspinor
+        istart=istart+array_dim(tmb%lzd%glr)*tmb%orbs%nspinor
 
     end do orbLoop
 
@@ -1143,7 +1136,7 @@ subroutine analyze_wavefunctions(output, region, lzd, orbs, npsidim, psi, ioffse
   use module_bigdft_output
   use module_bigdft_errors
   use module_bigdft_mpi
-  use locregs, only: ensure_locreg_bounds
+  use locregs
   use module_bigdft_arrays
   implicit none
 
@@ -1164,12 +1157,6 @@ subroutine analyze_wavefunctions(output, region, lzd, orbs, npsidim, psi, ioffse
 
   if (trim(region)=='global') then
      call ensure_locreg_bounds(lzd%glr)
-!!$      ! Need to create the convolution bounds
-!!$      call locreg_bounds(lzd%glr%d%n1, lzd%glr%d%n2, lzd%glr%d%n3, &
-!!$           lzd%glr%d%nfl1, lzd%glr%d%nfu1, &
-!!$           lzd%glr%d%nfl2, lzd%glr%d%nfu2, &
-!!$           lzd%glr%d%nfl3, lzd%glr%d%nfu3, &
-!!$           lzd%glr%wfd, lzd%glr%bounds)
   end if
 
   sigma_arr = f_malloc0(orbs%norb,id='sigma_arr')
@@ -1179,10 +1166,10 @@ subroutine analyze_wavefunctions(output, region, lzd, orbs, npsidim, psi, ioffse
       iiorb = orbs%isorb + iorb
       ilr = orbs%inwhichlocreg(iiorb)
       if (trim(region)=='local') then
-          ncount = lzd%llr(ilr)%wfd%nvctr_c + 7*lzd%llr(ilr)%wfd%nvctr_f
+          ncount = array_dim(lzd%llr(ilr))
           call analyze_one_wavefunction(lzd%llr(ilr), lzd%hgrids, ncount, psi(ist), ioffset(1,iorb), center, sigma)
       else if (trim(region)=='global') then
-          ncount = lzd%glr%wfd%nvctr_c + 7*lzd%glr%wfd%nvctr_f
+          ncount = array_dim(lzd%glr)
           call analyze_one_wavefunction(lzd%glr, lzd%hgrids, ncount, psi(ist), ioffset(1,iorb), center, sigma)
       else
           call f_err_throw('wrong value of region',err_name='BIGDFT_RUNTIME_ERROR')

@@ -1569,7 +1569,7 @@ subroutine local_hamiltonian_stress(orbs,lr,hx,hy,hz,psi,tens)
   real(gp), intent(in) :: hx,hy,hz
   type(orbitals_data), intent(in) :: orbs
   type(locreg_descriptors), intent(in) :: lr
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor*orbs%norbp), intent(in) :: psi
+  real(wp), dimension(array_dim(lr),orbs%nspinor*orbs%norbp), intent(in) :: psi
   real(gp), intent(inout) :: tens(6)
   real(gp) :: ekin_sum,epot_sum
   !local variables
@@ -1591,7 +1591,7 @@ subroutine local_hamiltonian_stress(orbs,lr,hx,hy,hz,psi,tens)
   npot=orbs%nspinor
   if (orbs%nspinor == 2) npot=1
 
-  hpsi = f_malloc((/ lr%wfd%nvctr_c+7*lr%wfd%nvctr_f , orbs%nspinor*orbs%norbp /),id='hpsi')
+  hpsi = f_malloc((/ array_dim(lr) , orbs%nspinor*orbs%norbp /),id='hpsi')
   hpsi=0.0_wp
   ! Wavefunction in real space
   psir = f_malloc0((/ int(lr%mesh%ndim), orbs%nspinor /),id='psir')

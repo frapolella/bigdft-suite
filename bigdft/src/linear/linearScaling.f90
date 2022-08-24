@@ -46,6 +46,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   use rhopotential, only: updatePotential, sumrho_for_TMBs, corrections_for_negative_charge
   use locreg_operations, only: workarrays_quartic_convolutions,workarr_precond
   use locregs_init, only: small_to_large_locreg
+  use locregs
   use public_enums
   use multipole, only: multipole_analysis_driver_new, &
                        support_function_gross_multipoles, &
@@ -845,7 +846,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   !call copy_orbitals_data(tmb%orbs, fakeorbs, subname)
   !call orbitals_communicators(iproc, nproc, tmb%lzd%glr, fakeorbs, comms)
   !
-  !npsidim_global=max(tmb%orbs%norbp*(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f), &
+  !npsidim_global=max(tmb%orbs%norbp*array_dim(tmb%lzd%glr), &
   !                   tmb%orbs%norb*comms%nvctr_par(iproc,0)*fakeorbs%nspinor)
   !gpsi_all=f_malloc_ptr(npsidim_global,id='gpsi_all')
   !call build_ks_orbitals_laura_tmp(iproc, nproc, tmb, KSwfn, at, rxyz, denspot, GPU, &
@@ -1372,7 +1373,7 @@ end if
             iunit = 99
             call f_open_file(iunit, file=trim(input%dir_output)//'KSgrid.dat', binary=.false.)
 
-            psi_KS_fake = f_malloc0(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f)
+            psi_KS_fake = f_malloc0(array_dim(tmb%lzd%glr))
             call writeonewave_linear(iunit, .true., 0, &
                  tmb%lzd%glr%mesh_coarse%ndims(1)-1, &
                  tmb%lzd%glr%mesh_coarse%ndims(2)-1, &
@@ -1481,8 +1482,8 @@ end if
   ! TEMPORARY DEBUG - plot in global box - CHECK WITH REFORMAT ETC IN LRs
   !nullify(gpsi_virt)
   !if (.false.) then
-  !   gpsi_all=f_malloc_ptr(tmb%orbs%norbp*(tmb%Lzd%glr%wfd%nvctr_c+7*tmb%Lzd%glr%wfd%nvctr_f),id='gpsi_all')
-  !   call to_zero(tmb%orbs%norbp*(tmb%Lzd%glr%wfd%nvctr_c+7*tmb%Lzd%glr%wfd%nvctr_f),gpsi_all)
+  !   gpsi_all=f_malloc_ptr(tmb%orbs%norbp*array_dim(tmb%Lzd%glr),id='gpsi_all')
+  !   call to_zero(tmb%orbs%norbp*array_dim(tmb%Lzd%glr),gpsi_all)
   !   psit_large_c=f_malloc(tmb%ham_descr%collcom%ndimind_c,id='psit_large_c')
   !   psit_large_f=f_malloc(7*tmb%ham_descr%collcom%ndimind_f,id='psit_large_f')
   !   kpsit_c=f_malloc(tmb%ham_descr%collcom%ndimind_c,id='psit_large_c')
@@ -1509,22 +1510,22 @@ end if
 
   !ind=1
   !!indg=1
-  !gpsi=f_malloc((tmb%Lzd%glr%wfd%nvctr_c+7*tmb%Lzd%glr%wfd%nvctr_f),id='gpsi')
+  !gpsi=f_malloc(array_dim(tmb%Lzd%glr),id='gpsi')
   !do iorbp=1,tmb%orbs%norbp
   !   iiorb=iorbp+tmb%orbs%isorb
   !   ilr = tmb%orbs%inwhichlocreg(iiorb)
   !
-  !   call to_zero(tmb%Lzd%glr%wfd%nvctr_c+7*tmb%Lzd%glr%wfd%nvctr_f,gpsi)
-  !   !call to_zero(tmb%Lzd%glr%wfd%nvctr_c+7*tmb%Lzd%glr%wfd%nvctr_f,gpsi_all(indg))
+  !   call to_zero(array_dim(tmb%Lzd%glr),gpsi)
+  !   !call to_zero(array_dim(tmb%Lzd%glr),gpsi_all(indg))
   !
-  !!call vcopy(tmb%Lzd%glr%wfd%nvctr_c+7*tmb%Lzd%glr%wfd%nvctr_f,gpsi(1),1,gpsi_all(indg),1)
+  !!call vcopy(array_dim(tmb%Lzd%glr),gpsi(1),1,gpsi_all(indg),1)
   !
-  !   !call Lpsi_to_global2(iproc, tmb%Lzd%Llr(ilr)%wfd%nvctr_c+7*tmb%Lzd%Llr(ilr)%wfd%nvctr_f, &
-  !   !     tmb%Lzd%glr%wfd%nvctr_c+7*tmb%Lzd%glr%wfd%nvctr_f, &
+  !   !call Lpsi_to_global2(iproc, array_dim(tmb%Lzd%Llr(ilr)), &
+  !   !     array_dim(tmb%Lzd%glr), &
   !   !     1, 1, 1, tmb%Lzd%glr, tmb%Lzd%Llr(ilr), kpsi_small(ind), gpsi_all(indg))
   !
-  !   call Lpsi_to_global2(iproc, tmb%Lzd%Llr(ilr)%wfd%nvctr_c+7*tmb%Lzd%Llr(ilr)%wfd%nvctr_f, &
-  !        tmb%Lzd%glr%wfd%nvctr_c+7*tmb%Lzd%glr%wfd%nvctr_f, &
+  !   call Lpsi_to_global2(iproc, array_dim(tmb%Lzd%Llr(ilr)), &
+  !        array_dim(tmb%Lzd%glr), &
   !        1, 1, 1, tmb%Lzd%glr, tmb%Lzd%Llr(ilr), tmb%psi(ind), gpsi)
   !
   !   call plot_wf(trim(input%dir_output)//trim(adjustl(yaml_toa(iiorb))),1,at,1.0_dp,tmb%Lzd%glr,&
@@ -1532,8 +1533,8 @@ end if
   !   !call plot_wf(trim(adjustl(orbname)),1,at,1.0_dp,tmb%Lzd%Llr(ilr),&
   !   !     tmb%Lzd%hgrids(1),tmb%Lzd%hgrids(2),tmb%Lzd%hgrids(3),rxyz,tmb%psi)
   !
-  !   ind = ind + tmb%Lzd%Llr(ilr)%wfd%nvctr_c+7*tmb%Lzd%Llr(ilr)%wfd%nvctr_f
-  !   !indg = indg + tmb%Lzd%glr%wfd%nvctr_c+7*tmb%Lzd%glr%wfd%nvctr_f
+  !   ind = ind + array_dim(tmb%Lzd%Llr(ilr))
+  !   !indg = indg + array_dim(tmb%Lzd%glr)
   !end do
   !call f_free(gpsi)
   !!call f_free(kpsi_small)
@@ -2697,6 +2698,7 @@ subroutine get_boundary_weight(iproc, nproc, orbs, lzd, atoms, crmult, nsize_psi
   use module_bigdft_arrays
   use module_bigdft_profiling
   use locreg_operations, only: boundary_weight
+  use locregs
   implicit none
 
   ! Calling arguments
@@ -2745,7 +2747,7 @@ subroutine get_boundary_weight(iproc, nproc, orbs, lzd, atoms, crmult, nsize_psi
 
         weight_normalized = boundary_weight(lzd%hgrids,lzd%glr,lzd%llr(ilr),rad,psi(ind))
 
-        ind = ind + lzd%llr(ilr)%wfd%nvctr_c+7*lzd%llr(ilr)%wfd%nvctr_f
+        ind = ind + array_dim(lzd%llr(ilr))
 
         meanweight = meanweight + weight_normalized
         maxweight = max(maxweight,weight_normalized)

@@ -646,6 +646,7 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
   use module_bigdft_arrays
   use module_bigdft_profiling
   use f_enums
+  use locregs
   implicit none
   !logical, intent(in) :: onlypot !< if true, only the potential operator is applied
   integer, intent(in) :: PotOrKin
@@ -905,12 +906,12 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
   !pot=0.d0
   !psi=1.d0
   !switch between GPU/CPU treatment
-  !  do i=1,(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*orbs%nspinor*orbs%norbp
+  !  do i=1,array_dim(Lzd%Glr)*orbs%nspinor*orbs%norbp
   !       call random_number(psi(i))
   !  end do
   if(GPU%OCLconv) then! needed also in the non_ASYNC since now NlPSP is before .and. ASYNCconv)) then
-     GPU%hpsi_ASYNC = f_malloc_ptr(max(1, (Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*orbs%nspinor*orbs%norbp),id='GPU%hpsi_ASYNC')
-     !      call f_zero((Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*orbs%nspinor*orbs%norbp,GPU%hpsi_ASYNC(1))!hpsi(1))
+     GPU%hpsi_ASYNC = f_malloc_ptr(max(1, array_dim(Lzd%Glr)*orbs%nspinor*orbs%norbp),id='GPU%hpsi_ASYNC')
+     !      call f_zero(array_dim(Lzd%Glr)*orbs%nspinor*orbs%norbp,GPU%hpsi_ASYNC(1))!hpsi(1))
      !else if (GPU%OCLconv) then
      !   GPU%hpsi_ASYNC => hpsi
   end if
@@ -1215,7 +1216,7 @@ end subroutine NonLocalHamiltonianApplication
 !!$                 if (paw%usepaw) then
 !!$                    spsi_ptr => ob_ket_map(paw%spsi,psi_it)
 !!$                    call apply_atproj_iorb_paw(prit%iat,psi_it%iorbp,prit%istart_c,&
-!!$                         at,psi_it%ob%orbs,psi_it%lr%wfd,nl,&
+!!$                         at,psi_it%ob%orbs,psi_it%lr,nl,&
 !!$                         psi_it%phi_wvl,hpsi_ptr,spsi_ptr,eproj_sum,&
 !!$                         paw)
 !!$                 else
@@ -1227,8 +1228,8 @@ end subroutine NonLocalHamiltonianApplication
 !!$                       n_w=1
 !!$                    end if
 !!$                    call NL_HGH_application(prit%hij,&
-!!$                         prit%ncplx,prit%mproj,prit%lr%wfd,prit%proj,&
-!!$                         ncplx_w,n_w,psi_it%lr%wfd,prit%tolr,prit%nl%wpack,prit%nl%scpr,prit%nl%cproj,prit%nl%hcproj,&
+!!$                         prit%ncplx,prit%mproj,prit%lr,prit%proj,&
+!!$                         ncplx_w,n_w,psi_it%lr,prit%tolr,prit%nl%wpack,prit%nl%scpr,prit%nl%cproj,prit%nl%hcproj,&
 !!$                         psi_it%phi_wvl,hpsi_ptr,eproj)
 !!$                    eproj_sum=eproj_sum+psi_it%kwgt*psi_it%occup*eproj
 !!$                 end if
@@ -1241,7 +1242,7 @@ end subroutine NonLocalHamiltonianApplication
 !!$                 if (paw%usepaw) then
 !!$                    spsi_ptr => ob_ket_map(paw%spsi,psi_it)
 !!$                    call apply_atproj_iorb_paw(prit%iat,psi_it%iorbp,prit%istart_c,&
-!!$                         at,psi_it%ob%orbs,psi_it%lr%wfd,nl,&
+!!$                         at,psi_it%ob%orbs,psi_it%lr,nl,&
 !!$                         psi_it%phi_wvl,hpsi_ptr,spsi_ptr,eproj_sum,&
 !!$                         paw)
 !!$                 else
@@ -1253,8 +1254,8 @@ end subroutine NonLocalHamiltonianApplication
 !!$                       n_w=1
 !!$                    end if
 !!$                    call NL_HGH_application(prit%hij,&
-!!$                         prit%ncplx,prit%mproj,prit%lr%wfd,prit%proj,&
-!!$                         ncplx_w,n_w,psi_it%lr%wfd,prit%tolr,prit%nl%wpack,prit%nl%scpr,prit%nl%cproj,prit%nl%hcproj,&
+!!$                         prit%ncplx,prit%mproj,prit%lr,prit%proj,&
+!!$                         ncplx_w,n_w,psi_it%lr,prit%tolr,prit%nl%wpack,prit%nl%scpr,prit%nl%cproj,prit%nl%hcproj,&
 !!$                         psi_it%phi_wvl,hpsi_ptr,eproj)
 !!$                    eproj_sum=eproj_sum+psi_it%kwgt*psi_it%occup*eproj
 !!$                 end if
@@ -1298,6 +1299,7 @@ subroutine SynchronizeHamiltonianApplication(nproc,npsidim_orbs,orbs,Lzd,GPU,xc,
    use module_bigdft_profiling
    use module_bigdft_arrays
    use wrapper_linalg
+   use locregs
    implicit none
    integer, intent(in) :: nproc,npsidim_orbs
    type(orbitals_data), intent(in) :: orbs
@@ -1321,10 +1323,9 @@ subroutine SynchronizeHamiltonianApplication(nproc,npsidim_orbs,orbs,Lzd,GPU,xc,
       ispsi=1
       do iorb=1,orbs%norbp
          ilr=orbs%inWhichLocreg(orbs%isorb+iorb)
-         call axpy((Lzd%Llr(ilr)%wfd%nvctr_c+7*Lzd%Llr(ilr)%wfd%nvctr_f)*orbs%nspinor,&
+         call axpy(array_dim(Lzd%Llr(ilr))*orbs%nspinor,&
               1.0_wp,GPU%hpsi_ASYNC(ispsi),1,hpsi(ispsi),1)
-         ispsi=ispsi+&
-             (Lzd%Llr(ilr)%wfd%nvctr_c+7*Lzd%Llr(ilr)%wfd%nvctr_f)*orbs%nspinor
+         ispsi=ispsi+array_dim(Lzd%Llr(ilr))*orbs%nspinor
       end do
       call f_free_ptr(GPU%hpsi_ASYNC)
    endif
@@ -1454,6 +1455,7 @@ subroutine calculate_energy_and_gradient(iter,iproc,nproc,GPU,ncong,scf_mode,&
   use module_bigdft_output
   use communications, only: transpose_v, untranspose_v, toglobal_and_transpose
   use f_enums
+  use locregs
   use module_bigdft_mpi
   use module_bigdft_arrays
   use module_bigdft_profiling
@@ -1477,7 +1479,7 @@ subroutine calculate_energy_and_gradient(iter,iproc,nproc,GPU,ncong,scf_mode,&
      mom_vec = f_malloc_ptr((/ 4, wfn%orbs%norb, min(nproc, 2) /),id='mom_vec')
 
      call calc_moments(iproc,nproc,wfn%orbs%norb,wfn%orbs%norb_par,&
-          wfn%Lzd%Glr%wfd%nvctr_c+7*wfn%Lzd%Glr%wfd%nvctr_f,wfn%orbs%nspinor,wfn%psi,mom_vec)
+          array_dim(wfn%Lzd%Glr),wfn%orbs%nspinor,wfn%psi,mom_vec)
   else
      nullify(mom_vec)
   end if
@@ -1494,7 +1496,7 @@ subroutine calculate_energy_and_gradient(iter,iproc,nproc,GPU,ncong,scf_mode,&
      !associate psit pointer for orthoconstraint and transpose it (for the non-collinear case)
      wfn%psit => wfn%psi
      ! work array not used for nproc==1, so pass the same address
-     call transpose_v(iproc,nproc,wfn%orbs,wfn%lzd%glr%wfd,wfn%comms,wfn%psit,wfn%psit)
+     call transpose_v(iproc,nproc,wfn%orbs,array_dim(wfn%lzd%glr),wfn%comms,wfn%psit,wfn%psit)
   end if
 
 !!$  if (iproc==0 .and. get_verbose_level() > 0) then
@@ -1519,10 +1521,10 @@ subroutine calculate_energy_and_gradient(iter,iproc,nproc,GPU,ncong,scf_mode,&
   end if
 
   !retranspose the hpsi wavefunction
-  call untranspose_v(iproc,nproc,wfn%orbs,wfn%Lzd%Glr%wfd,wfn%comms,wfn%hpsi,wfn%psi)
+  call untranspose_v(iproc,nproc,wfn%orbs,array_dim(wfn%Lzd%Glr),wfn%comms,wfn%hpsi,wfn%psi)
   if(wfn%paw%usepaw) then
    !retranspose the spsi wavefunction
-   call untranspose_v(iproc,nproc,wfn%orbs,wfn%Lzd%Glr%wfd,wfn%comms,wfn%paw%spsi,wfn%psi)
+   call untranspose_v(iproc,nproc,wfn%orbs,array_dim(wfn%Lzd%Glr),wfn%comms,wfn%paw%spsi,wfn%psi)
   end if
 
 
@@ -1658,6 +1660,7 @@ subroutine hpsitopsi(iproc,nproc,iter,idsx,wfn,&
    use communications, only: transpose_v, untranspose_v
    use public_enums, only: PSPCODE_PAW
    use diis_sd_optimization, only: diis_or_sd
+   use locregs
    implicit none
    !Arguments
    integer, intent(in) :: iproc,nproc,idsx,iter
@@ -1696,7 +1699,7 @@ subroutine hpsitopsi(iproc,nproc,iter,idsx,wfn,&
    wfn%diis%energy_min=min(wfn%diis%energy_min,wfn%diis%energy)
 
    !transpose the hpsi wavefunction
-   call transpose_v(iproc,nproc,wfn%orbs,wfn%lzd%glr%wfd,wfn%comms,&
+   call transpose_v(iproc,nproc,wfn%orbs,array_dim(wfn%lzd%glr),wfn%comms,&
         wfn%hpsi,wfn%psi)
 
    !!experimental, orthogonalize the preconditioned gradient wrt wavefunction
@@ -1713,7 +1716,7 @@ subroutine hpsitopsi(iproc,nproc,iter,idsx,wfn,&
    !Pending: make this with the transposed wavefunctions:
    if(wfn%paw%usepaw) then
      !retranspose psit
-     call untranspose_v(iproc,nproc,wfn%orbs,wfn%Lzd%Glr%wfd,wfn%comms,&
+     call untranspose_v(iproc,nproc,wfn%orbs,array_dim(wfn%Lzd%Glr),wfn%comms,&
         &   wfn%psit,wfn%hpsi,out_add=wfn%psi)
 
      !Calculate  hpsi,spsi and cprj with new psi
@@ -1725,9 +1728,9 @@ subroutine hpsitopsi(iproc,nproc,iter,idsx,wfn,&
           wfn%Lzd,nlpsp,wfn%psi,wfn%hpsi,eproj_sum,wfn%paw)
 
 !    Transpose spsi:
-     call transpose_v(iproc,nproc,wfn%orbs,wfn%lzd%glr%wfd,wfn%comms,wfn%paw%spsi,wfn%hpsi)
+     call transpose_v(iproc,nproc,wfn%orbs,array_dim(wfn%lzd%glr),wfn%comms,wfn%paw%spsi,wfn%hpsi)
      if (nproc == 1) &
-          & call transpose_v(iproc,nproc,wfn%orbs,wfn%lzd%glr%wfd,wfn%comms,wfn%psi,wfn%hpsi)
+          & call transpose_v(iproc,nproc,wfn%orbs,array_dim(wfn%lzd%glr),wfn%comms,wfn%psi,wfn%hpsi)
    end if
 
    if (iproc == 0 .and. get_verbose_level() > 1) then
@@ -1762,7 +1765,7 @@ subroutine hpsitopsi(iproc,nproc,iter,idsx,wfn,&
 !!$      end if
 !!$   end if
 
-   call untranspose_v(iproc,nproc,wfn%orbs,wfn%Lzd%Glr%wfd,wfn%comms,&
+   call untranspose_v(iproc,nproc,wfn%orbs,array_dim(wfn%Lzd%Glr),wfn%comms,&
         wfn%psit,wfn%hpsi,out_add=wfn%psi)
 
    if (nproc == 1) then
@@ -1817,6 +1820,7 @@ subroutine first_orthon(iproc,nproc,orbs,lzd,comms,psi,hpsi,psit,orthpar,paw)
    use communications, only: transpose_v, untranspose_v
    use module_bigdft_arrays
    use module_bigdft_profiling
+   use locregs
    implicit none
    integer, intent(in) :: iproc,nproc
    type(orbitals_data), intent(in) :: orbs
@@ -1851,15 +1855,15 @@ subroutine first_orthon(iproc,nproc,orbs,lzd,comms,psi,hpsi,psit,orthpar,paw)
 
    !to be substituted, must pass the wavefunction descriptors to the routine
    if (nproc>1) then
-       call transpose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,psi,&
+       call transpose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,psi,&
           &   hpsi,recvbuf=psit)
-       if (usepaw) call transpose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,&
+       if (usepaw) call transpose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,&
             & paw%spsi, hpsi)
    else
        ! work array not nedded for nproc==1, so pass the same address
-       call transpose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,psi,&
+       call transpose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,psi,&
           &   psi,recvbuf=psit)
-       if (usepaw) call transpose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,&
+       if (usepaw) call transpose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,&
             & paw%spsi, paw%spsi)
    end if
 
@@ -1872,11 +1876,11 @@ subroutine first_orthon(iproc,nproc,orbs,lzd,comms,psi,hpsi,psit,orthpar,paw)
    !call checkortho_p(iproc,nproc,norb,norbp,nvctrp,psit)
 
    if (nproc>1) then
-       call untranspose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,psit,&
+       call untranspose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,psit,&
           &   hpsi,out_add=psi)
    else
        ! work array not nedded for nproc==1, so pass the same address
-       call untranspose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,psit,&
+       call untranspose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,psit,&
           &   psit,out_add=psi)
    end if
 
@@ -1897,6 +1901,7 @@ subroutine last_orthon(iproc,nproc,iter,wfn,evsum,opt_keeppsit)
    use communications, only: transpose_v, untranspose_v
    use module_bigdft_profiling
    use module_bigdft_arrays
+   use locregs
    implicit none
    integer, intent(in) :: iproc,nproc,iter
    real(wp), intent(out) :: evsum
@@ -1913,18 +1918,18 @@ subroutine last_orthon(iproc,nproc,iter,wfn,evsum,opt_keeppsit)
       keeppsit=.false.
    end if
 
-   call transpose_v(iproc,nproc,wfn%orbs,wfn%lzd%glr%wfd,wfn%comms,wfn%hpsi,wfn%psi)
+   call transpose_v(iproc,nproc,wfn%orbs,array_dim(wfn%lzd%glr),wfn%comms,wfn%hpsi,wfn%psi)
    if (nproc==1) then
       wfn%psit => wfn%psi
       ! workarray not used for nporc==1, so pass the sa,e address
-      call transpose_v(iproc,nproc,wfn%orbs,wfn%lzd%glr%wfd,wfn%comms,wfn%psit,wfn%psit)
+      call transpose_v(iproc,nproc,wfn%orbs,array_dim(wfn%lzd%glr),wfn%comms,wfn%psit,wfn%psit)
    end if
 
    call subspace_diagonalisation(iproc,nproc,wfn%orbs,wfn%comms,wfn%psit,wfn%hpsi,evsum)
 
    !here we should preserve hpsi and transpose it if we are in ensemble mimimization scheme
 
-   call untranspose_v(iproc,nproc,wfn%orbs,wfn%Lzd%Glr%wfd,wfn%comms,&
+   call untranspose_v(iproc,nproc,wfn%orbs,array_dim(wfn%Lzd%Glr),wfn%comms,&
         wfn%psit,wfn%hpsi,out_add=wfn%psi)
    ! Emit that new wavefunctions are ready.
    if (wfn%c_obj /= 0) then
@@ -1942,7 +1947,7 @@ subroutine last_orthon(iproc,nproc,iter,wfn,evsum,opt_keeppsit)
 
    endif
 
-   !call eigensystem_info(iproc,nproc,wfn%Lzd%Glr%wfd%nvctr_c+7*wfn%Lzd%Glr%wfd%nvctr_f,&
+   !call eigensystem_info(iproc,nproc,array_dim(wfn%Lzd%Glr),&
    !     wfn%orbs,wfn%psi)
    call f_release_routine()
 END SUBROUTINE last_orthon
@@ -2221,6 +2226,7 @@ subroutine check_communications(iproc,nproc,orbs,lzd,comms)
    use module_bigdft_mpi
    use module_bigdft_arrays
    use module_bigdft_profiling
+   use locregs
    implicit none
    integer, intent(in) :: iproc,nproc
    type(orbitals_data), intent(in) :: orbs
@@ -2248,10 +2254,10 @@ subroutine check_communications(iproc,nproc,orbs,lzd,comms)
       ikpt=(orbs%isorb+iorb-1)/orbs%norb+1
       !valkpt=real(512*ikpt,wp)
       !valorb=real(orbs%isorb+iorb-(ikpt-1)*orbs%norb,wp)+valkpt
-      indorb=(iorb-1)*(lzd%glr%wfd%nvctr_c+7*lzd%glr%wfd%nvctr_f)*orbs%nspinor
+      indorb=(iorb-1)*array_dim(lzd%glr)*orbs%nspinor
       do ispinor=1,orbs%nspinor
-         indspin=(ispinor-1)*(lzd%glr%wfd%nvctr_c+7*lzd%glr%wfd%nvctr_f)
-         do i=1,lzd%glr%wfd%nvctr_c+7*lzd%glr%wfd%nvctr_f
+         indspin=(ispinor-1)*array_dim(lzd%glr)
+         do i=1,array_dim(lzd%glr)
             !vali=real(i,wp)/512.0_wp  ! *1.d-5
             call test_value(ikpt,orbs%isorb+iorb-(ikpt-1)*orbs%norb,ispinor,i,psival)
             psi(i+indspin+indorb)=psival!(valorb+vali)*(-1)**(ispinor-1)
@@ -2260,7 +2266,7 @@ subroutine check_communications(iproc,nproc,orbs,lzd,comms)
    end do
 
    !transpose the hpsi wavefunction
-   call transpose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,psi,pwork)
+   call transpose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,psi,pwork)
 
    !check the results of the transposed wavefunction
    maxdiff=0.0_wp
@@ -2360,7 +2366,7 @@ subroutine check_communications(iproc,nproc,orbs,lzd,comms)
    end if
 
    !retranspose the hpsi wavefunction
-   call untranspose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,&
+   call untranspose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,&
       &   psi,pwork)
 
    maxdiff=0.0_wp
@@ -2368,10 +2374,10 @@ subroutine check_communications(iproc,nproc,orbs,lzd,comms)
       ikpt=(orbs%isorb+iorb-1)/orbs%norb+1
       !valkpt=real(512*ikpt,wp)
       !valorb=real(orbs%isorb+iorb-(ikpt-1)*orbs%norb,wp)+valkpt
-      indorb=(iorb-1)*(lzd%glr%wfd%nvctr_c+7*lzd%glr%wfd%nvctr_f)*orbs%nspinor
+      indorb=(iorb-1)*array_dim(lzd%glr)*orbs%nspinor
       do ispinor=1,orbs%nspinor
-         indspin=(ispinor-1)*(lzd%glr%wfd%nvctr_c+7*lzd%glr%wfd%nvctr_f)
-         do i=1,lzd%glr%wfd%nvctr_c+7*lzd%glr%wfd%nvctr_f
+         indspin=(ispinor-1)*array_dim(lzd%glr)
+         do i=1,array_dim(lzd%glr)
             !vali=real(i,wp)/512.d0  !*1.d-5
             !psival=(valorb+vali)*(-1)**(ispinor-1)
             call test_value(ikpt,orbs%isorb+iorb-(ikpt-1)*orbs%norb,ispinor,i,psival)
@@ -2396,10 +2402,10 @@ subroutine check_communications(iproc,nproc,orbs,lzd,comms)
          ikpt=(orbs%isorb+iorb-1)/orbs%norb+1
          !valkpt=real(512*ikpt,wp)
          !valorb=real(orbs%isorb+iorb-(ikpt-1)*orbs%norb,wp)+valkpt
-         indorb=(iorb-1)*(lzd%glr%wfd%nvctr_c+7*lzd%glr%wfd%nvctr_f)*orbs%nspinor
+         indorb=(iorb-1)*array_dim(lzd%glr)*orbs%nspinor
          do ispinor=1,orbs%nspinor
-            indspin=(ispinor-1)*(lzd%glr%wfd%nvctr_c+7*lzd%glr%wfd%nvctr_f)
-            do i=1,lzd%glr%wfd%nvctr_c+7*lzd%glr%wfd%nvctr_f
+            indspin=(ispinor-1)*array_dim(lzd%glr)
+            do i=1,array_dim(lzd%glr)
                !vali=real(i,wp)/512.d0  !*1.d-5
                !psival=(valorb+vali)*(-1)**(ispinor-1)
                call test_value(ikpt,orbs%isorb+iorb-(ikpt-1)*orbs%norb,ispinor,i,psival)
@@ -2478,9 +2484,7 @@ END SUBROUTINE test_value
 !!$
 !!$   write(*,*)'Calculate <PSI|H|PSI> for debugging'
 !!$
-!!$   nvctr_c=wfn%Lzd%glr%wfd%nvctr_c
-!!$   nvctr_f=wfn%Lzd%glr%wfd%nvctr_f
-!!$   nvctr_tot=nvctr_c+7*nvctr_f
+!!$   nvctr_tot=array_dim(wfn%Lzd%glr)
 !!$
 !!$   ikpt=wfn%orbs%iokpt(1)
 !!$
@@ -2505,7 +2509,7 @@ END SUBROUTINE test_value
 !!$               if (wfn%orbs%inwhichlocreg(iorb+wfn%orbs%isorb) /= ilr) then
 !!$                  !increase ispsi to meet orbital index
 !!$                  ilr_skip=wfn%orbs%inwhichlocreg(iorb+wfn%orbs%isorb)
-!!$                  ispsi=ispsi+(wfn%Lzd%Llr(ilr_skip)%wfd%nvctr_c+7*wfn%Lzd%Llr(ilr_skip)%wfd%nvctr_f)*nspinor
+!!$                  ispsi=ispsi+array_dim(wfn%Lzd%Llr(ilr_skip))*nspinor
 !!$                  cycle
 !!$               end if
 !!$
@@ -2908,6 +2912,7 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,ngatherarr,local_potential,GP
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use module_bigdft_output
   use yaml_parse, only: yaml_load
+  use locregs
   use locreg_operations
   use at_domain, only: domain_geocode
   use wrapper_linalg
@@ -2965,12 +2970,12 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,ngatherarr,local_potential,GP
      ilr = wfn%orbs%inwhichlocreg(iorb+wfn%orbs%isorb)
      !entering
      eks=wfn%orbs%eval(iorb+wfn%orbs%isorb)
-     print *,'iorb,initial',iorb,nrm2(wfn%Lzd%Llr(ilr)%wfd%nvctr_c+7*wfn%Lzd%Llr(ilr)%wfd%nvctr_f,wfn%psi(1+ist),1)
+     print *,'iorb,initial',iorb,nrm2(array_dim(wfn%Lzd%Llr(ilr)),wfn%psi(1+ist),1)
 
 !!$     call plot_wf('psi'//trim(adjustl(yaml_toa(iorb))),1,atoms,1.0_gp,wfn%Lzd%llr(ilr),&
 !!$          wfn%Lzd%hgrids(1),wfn%Lzd%hgrids(2),wfn%Lzd%hgrids(3),rxyz,wfn%psi(1+ist:))
 
-!     call axpy(wfn%Lzd%Llr(ilr)%wfd%nvctr_c+7*wfn%Lzd%Llr(ilr)%wfd%nvctr_f,-eks,wfn%psi(1+ist),1,vpsi(1+ist),1)
+!     call axpy(array_dim(wfn%Lzd%Llr(ilr)),-eks,wfn%psi(1+ist),1,vpsi(1+ist),1)
 
      call plot_wf(.false.,'Vpsi'//trim(adjustl(yaml_toa(iorb))),1,atoms,1.0_gp,wfn%Lzd%llr(ilr),&
           wfn%Lzd%hgrids,rxyz,vpsi(1+ist))
@@ -2995,13 +3000,13 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,ngatherarr,local_potential,GP
 
      !convert the gradient back to the locreg
      call isf_to_daub(wfn%Lzd%Llr(ilr),w,vpsir(1),vpsi(1+ist))
-!     call vscal(ncplx*(Lzd%Llr(ilr)%wfd%nvctr_c+7*Lzd%Llr(ilr)%wfd%nvctr_f),1.0_gp/(16.0_gp*atan(1.0_gp)),hpsi(1+ist),1)
-     print *,'iorb,gradient',iorb,nrm2(wfn%Lzd%Llr(ilr)%wfd%nvctr_c+7*wfn%Lzd%Llr(ilr)%wfd%nvctr_f,vpsi(1+ist),1),eh_fake
+!     call vscal(ncplx*array_dim(Lzd%Llr(ilr)),1.0_gp/(16.0_gp*atan(1.0_gp)),hpsi(1+ist),1)
+     print *,'iorb,gradient',iorb,nrm2(array_dim(wfn%Lzd%Llr(ilr)),vpsi(1+ist),1),eh_fake
 !!$     call plot_wf('GVpsi'//trim(adjustl(yaml_toa(iorb))),1,atoms,1.0_gp,wfn%Lzd%llr(ilr),&
 !!$          wfn%Lzd%hgrids(1),wfn%Lzd%hgrids(2),wfn%Lzd%hgrids(3),rxyz,vpsi(1+ist:))
 
 
-     ist=ist+(wfn%Lzd%Llr(ilr)%wfd%nvctr_c+7*wfn%Lzd%Llr(ilr)%wfd%nvctr_f)
+     ist=ist+array_dim(wfn%Lzd%Llr(ilr))
 
      call pkernel_free(G_Helmholtz)
 

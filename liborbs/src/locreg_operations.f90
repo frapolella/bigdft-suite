@@ -176,7 +176,7 @@ module locreg_operations
       type(locreg_descriptors), intent(in) :: Glr !<global simulation domain
       type(locreg_descriptors), intent(in) :: plr !<locreg of the projector
       !>work array: needed to build the mask array
-      integer, dimension(plr%wfd%nseg_c+plr%wfd%nseg_f), intent(inout) :: nbsegs_cf
+      integer, dimension(array_dim(plr)), intent(inout) :: nbsegs_cf
       !>work array: needed to put the unstrided keygloc of all locregs
       !! the dimension has to be maxval(lrs(:)%nseg_c+lrs(:)%nseg_f)
       integer, dimension(*), intent(inout) :: keyag_lin_cf
@@ -1439,8 +1439,8 @@ module locreg_operations
 
     ! Define integers
       nseg = Llr%wfd%nseg_c + Llr%wfd%nseg_f
-      lincrement = Llr%wfd%nvctr_c + 7*Llr%wfd%nvctr_f
-      Gincrement = Glr%wfd%nvctr_c + 7*Glr%wfd%nvctr_f
+      lincrement = array_dim(Llr)
+      Gincrement = array_dim(Glr)
       icheck = 0
       spinshift = Gdim / nspin
 
@@ -1704,11 +1704,12 @@ module locreg_operations
 
     function boundary_weight(hgrids,glr,lr,rad,psi) result(weight_normalized)
       use at_domain, only: domain_periodic_dims
+      use compression
       implicit none
       real(gp), intent(in) :: rad
       real(gp), dimension(3) :: hgrids
       type(locreg_descriptors), intent(in) :: glr,lr
-      real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(in) :: psi
+      real(wp), dimension(array_dim(lr)), intent(in) :: psi
       real(gp) :: weight_normalized
       !local variables
       integer :: iseg, jj, j0, j1, ii, i3, i2, i0, i1, i, ind
@@ -1907,8 +1908,8 @@ module locreg_operations
 
     ! Define integers
       nseg = Llr%wfd%nseg_c + Llr%wfd%nseg_f
-      lincrement = Llr%wfd%nvctr_c + 7*Llr%wfd%nvctr_f
-      Gincrement = Glr%wfd%nvctr_c + 7*Glr%wfd%nvctr_f
+      lincrement = array_dim(Llr)
+      Gincrement = array_dim(Glr)
       icheck = 0
 
     ! Initialize loc_psi
@@ -2334,7 +2335,7 @@ module locreg_operations
       type(workarr_locham), intent(inout) :: w
       real(wp), dimension(lr%mesh%ndim,nspinor), intent(in) :: psir
       real(gp), intent(out) :: ekin
-      real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,nspinor), intent(inout) :: hpsi
+      real(wp), dimension(array_dim(lr),nspinor), intent(inout) :: hpsi
       real(wp), dimension(6), optional :: k_strten
       !Local variables
       logical :: usekpts

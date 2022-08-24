@@ -19,6 +19,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
         & hpsitopsi, last_orthon, orthogonalize, write_eigen_objects
    use io, only:  write_energies
    use module_xc
+   use locregs
    use yaml_output
    use communications, only: transpose_v, untranspose_v
    use rhopotential, only: full_local_potential
@@ -132,7 +133,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
       endif
 
       !transpose the wavefunction psi
-      call transpose_v(iproc,nproc,KSwfn%orbs,KSwfn%lzd%glr%wfd,KSwfn%comms,KSwfn%psi,psiw)
+      call transpose_v(iproc,nproc,KSwfn%orbs,array_dim(KSwfn%lzd%glr),KSwfn%comms,KSwfn%psi,psiw)
 
       call f_free_ptr(psiw)
    end if
@@ -174,7 +175,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
       psiw = f_malloc_ptr(1,id='psiw')
    end if
 
-   call untranspose_v(iproc,nproc,VTwfn%orbs,VTwfn%Lzd%Glr%wfd,VTwfn%comms,VTwfn%psi,psiw)
+   call untranspose_v(iproc,nproc,VTwfn%orbs,array_dim(VTwfn%Lzd%Glr),VTwfn%comms,VTwfn%psi,psiw)
 
    ! 1st Hamilton application on psivirt
    !if(iproc==0)write(*,'(1x,a)')"done."
@@ -183,7 +184,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    if (nproc > 1) then
       VTwfn%psit = f_malloc_ptr(max(VTwfn%orbs%npsidim_orbs, VTwfn%orbs%npsidim_comp),id='VTwfn%psit')
       !transpose the psivirt
-      call transpose_v(iproc,nproc,VTwfn%orbs,VTwfn%lzd%glr%wfd,VTwfn%comms,VTwfn%psi,psiw,recvbuf=VTwfn%psit)
+      call transpose_v(iproc,nproc,VTwfn%orbs,array_dim(VTwfn%lzd%glr),VTwfn%comms,VTwfn%psi,psiw,recvbuf=VTwfn%psit)
    else
       nullify(VTwfn%psit)
    end if
@@ -301,7 +302,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
          call orthon_virt_occup(iproc,nproc,KSwfn%orbs,VTwfn%orbs,KSwfn%comms,VTwfn%comms,KSwfn%psi,VTwfn%psit,msg)
          call orthogonalize(iproc,nproc,VTwfn%orbs,VTwfn%comms,VTwfn%psit,in%orthpar)
          !retranspose the psivirt
-         call untranspose_v(iproc,nproc,VTwfn%orbs,VTwfn%Lzd%Glr%wfd,VTwfn%comms,VTwfn%psit,&
+         call untranspose_v(iproc,nproc,VTwfn%orbs,array_dim(VTwfn%Lzd%Glr),VTwfn%comms,VTwfn%psit,&
             &   psiw,out_add=VTwfn%psi)
       end if
 
@@ -337,7 +338,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
       psiw = f_malloc_ptr(max(KSwfn%orbs%npsidim_orbs, KSwfn%orbs%npsidim_comp),id='psiw')
    end if
 
-   call untranspose_v(iproc,nproc,KSwfn%orbs,KSwfn%Lzd%Glr%wfd,KSwfn%comms,KSwfn%psi,psiw)
+   call untranspose_v(iproc,nproc,KSwfn%orbs,array_dim(KSwfn%Lzd%Glr),KSwfn%comms,KSwfn%psi,psiw)
 
    !!if(nproc > 1) then
       call f_free_ptr(psiw)
@@ -410,6 +411,7 @@ subroutine davidson(iproc,nproc,in,at,&
    use module_interfaces, only: FullHamiltonianApplication, free_full_potential, &
         & orthogonalize, write_eigen_objects
    use module_xc
+   use locregs
    use yaml_output
    use communications_base, only: comms_cubic
    use communications, only: transpose_v, untranspose_v
@@ -539,7 +541,7 @@ subroutine davidson(iproc,nproc,in,at,&
       endif
 
       !transpose the wavefunction psi
-      call transpose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,psi,psiw)
+      call transpose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,psi,psiw)
 
       call f_free_ptr(psiw)
    end if
@@ -592,7 +594,7 @@ subroutine davidson(iproc,nproc,in,at,&
       psiw = f_malloc_ptr(1,id='psiw')
    end if
 
-   call untranspose_v(iproc,nproc,orbsv,Lzd%Glr%wfd,commsv,v,psiw)
+   call untranspose_v(iproc,nproc,orbsv,array_dim(Lzd%Glr),commsv,v,psiw)
 
    if (in%itermax_virt <=0) then
       if (bigdft_mpi%nproc > 1) call fmpi_allreduce(orbsv%eval,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
@@ -650,8 +652,8 @@ subroutine davidson(iproc,nproc,in,at,&
    e = f_malloc0((/ orbsv%norb, orbsv%nkpts, 2 /),id='e')
 
    !transpose  v and hv
-   call transpose_v(iproc,nproc,orbsv,lzd%glr%wfd,commsv,v,psiw)
-   call transpose_v(iproc,nproc,orbsv,lzd%glr%wfd,commsv,hv,psiw)
+   call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,v,psiw)
+   call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,hv,psiw)
 
    call timing(iproc,'Davidson      ','ON')
    !Timing excludes transposition, hamilton application and preconditioning
@@ -889,7 +891,7 @@ subroutine davidson(iproc,nproc,in,at,&
       call timing(iproc,'Davidson      ','OF')
 
       !retranspose the gradient g
-      call untranspose_v(iproc,nproc,orbsv,Lzd%Glr%wfd,commsv,g,psiw)
+      call untranspose_v(iproc,nproc,orbsv,array_dim(Lzd%Glr),commsv,g,psiw)
 
       ! Here the gradients norm could be calculated in the direct form instead,
       ! as it is done in hpsiortho before preconditioning.
@@ -925,11 +927,11 @@ subroutine davidson(iproc,nproc,in,at,&
 
       if (occorbs) then
          !transpose  g
-         call transpose_v(iproc,nproc,orbsv,lzd%glr%wfd,commsv,g,psiw)
+         call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,g,psiw)
          !project g such that they are orthogonal to all occupied psi
          call orthon_virt_occup(iproc,nproc,orbs,orbsv,comms,commsv,psi,g,msg)
          !retranspose the gradient g
-         call untranspose_v(iproc,nproc,orbsv,Lzd%Glr%wfd,commsv,g,psiw)
+         call untranspose_v(iproc,nproc,orbsv,array_dim(Lzd%Glr),commsv,g,psiw)
       end if
 
       !if(iproc==0)write(*,'(1x,a)')"done."
@@ -942,8 +944,8 @@ subroutine davidson(iproc,nproc,in,at,&
            pkernel,orbs,psirocc)
 
       !transpose  g and hg
-      call transpose_v(iproc,nproc,orbsv,lzd%glr%wfd,commsv,g,psiw)
-      call transpose_v(iproc,nproc,orbsv,lzd%glr%wfd,commsv,hg,psiw)
+      call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,g,psiw)
+      call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,hg,psiw)
 
       call timing(iproc,'Davidson      ','ON')
       !if(iproc==0)write(*,'(1x,a)',advance="no")"done."
@@ -1196,7 +1198,7 @@ subroutine davidson(iproc,nproc,in,at,&
       end if
 
       !retranspose v
-      call untranspose_v(iproc,nproc,orbsv,Lzd%Glr%wfd,commsv,v,psiw)
+      call untranspose_v(iproc,nproc,orbsv,array_dim(Lzd%Glr),commsv,v,psiw)
 
       ! Hamilton application on v
       !if(iproc==0)write(*,'(1x,a)',advance="no")"done."
@@ -1207,8 +1209,8 @@ subroutine davidson(iproc,nproc,in,at,&
            pkernel,orbs,psirocc)
 
       !transpose  v and hv
-      call transpose_v(iproc,nproc,orbsv,lzd%glr%wfd,commsv,v,psiw)
-      call transpose_v(iproc,nproc,orbsv,lzd%glr%wfd,commsv,hv,psiw)
+      call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,v,psiw)
+      call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,hv,psiw)
 
       !if(iproc==0 .and. get_verbose_level() > 1) write(*,'(1x,a)')"done. "
       call timing(iproc,'Davidson      ','ON')
@@ -1251,7 +1253,7 @@ subroutine davidson(iproc,nproc,in,at,&
    call timing(iproc,'Davidson      ','OF')
 
    !retranspose v and psi
-   call untranspose_v(iproc,nproc,orbsv,Lzd%Glr%wfd,commsv,v,psiw)
+   call untranspose_v(iproc,nproc,orbsv,array_dim(Lzd%Glr),commsv,v,psiw)
 
    call plot_and_finalize()
 
@@ -1271,7 +1273,7 @@ subroutine davidson(iproc,nproc,in,at,&
         psiw = f_malloc_ptr(max(orbs%npsidim_orbs, orbs%npsidim_comp),id='psiw')
      end if
 
-     call untranspose_v(iproc,nproc,orbs,Lzd%Glr%wfd,comms,psi,psiw)
+     call untranspose_v(iproc,nproc,orbs,array_dim(Lzd%Glr),comms,psi,psiw)
 
      call f_free_ptr(psiw)
      if (GPU%OCLconv) then
@@ -1473,6 +1475,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    use orbitalbasis
    use box
    use bounds
+   use locregs
    use yaml_output !debug
    use module_bigdft_mpi
    use module_bigdft_arrays
@@ -1511,7 +1514,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    !mesh=cell_new(at%astruct%geocode,&
    !     [Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3],Lzd%hgrids)
 
-   psifscf=f_malloc(locreg_mesh_shape(lzd%Glr%mesh_coarse,highres=.true.),id='psifscf')
+   psifscf=f_malloc(lzd%Glr%mesh_fine%ndims,id='psifscf')
 
    call orbital_basis_associate(ob,orbs=orbs,Lzd=Lzd,phis_wvl=psivirt)
    mask=f_malloc(ob%orbs%norbp,id='mask')
@@ -1784,7 +1787,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    end if
 
    !transpose the wavefunction in wavelet basis
-   call transpose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,psivirt,psiw)
+   call transpose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,psivirt,psiw)
 
    !here one has to decide whether leave things like that or
    !multiply the transposed wavefunctions by the matrix of the coefficients
@@ -1797,11 +1800,11 @@ END SUBROUTINE psivirt_from_gaussians
 subroutine randomize(ncplx,jorb,ntot,lr,psi)
   use module_precisions
   use numerics, only: twopi
-  use locregs, only: locreg_descriptors
+  use locregs
   implicit none
   integer, intent(in) :: jorb,ntot,ncplx
   type(locreg_descriptors), intent(in) :: lr
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx), intent(inout) :: psi
+  real(wp), dimension(array_dim(lr),ncplx), intent(inout) :: psi
   !local variables
   integer :: iseg,i0,i1,i2,i3,jj,i,ind_c,ind_f,icplx,j
   real(wp) :: rfreq,noise,scal
@@ -2003,7 +2006,7 @@ END SUBROUTINE write_eigen_objects
 !otherwise a comment is given in the out file.
 subroutine dump_eigenfunctions(dir_output,nplot,at,hgrids,lr,orbs,orbsv,rxyz,psi,psivirt)
   use module_precisions
-  use locregs, only: locreg_descriptors
+  use locregs
   use module_types, only: atoms_data,orbitals_data
   use module_interfaces, only: plot_wf
   implicit none
@@ -2017,9 +2020,7 @@ subroutine dump_eigenfunctions(dir_output,nplot,at,hgrids,lr,orbs,orbsv,rxyz,psi
   character(len=*), intent(in) :: dir_output !<directory where the data have to be put in
   real(gp), dimension(3), intent(in) :: hgrids !<grid spacings of the simulation domain
   real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz !<atomic positions
-  !real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(in) :: psi,psivirt !<occupied and virtual eigenfunctions
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(in) :: psi,psivirt !<occupied and virtual eigenfunctions
-  !real(wp), dimension(*), intent(in) :: psi,psivirt !<occupied and virtual eigenfunctions
+  real(wp), dimension(array_dim(lr)), intent(in) :: psi,psivirt !<occupied and virtual eigenfunctions
   !local variables
   integer :: ind,iorb
   character(len=300) :: orbname,denname
@@ -2032,7 +2033,7 @@ subroutine dump_eigenfunctions(dir_output,nplot,at,hgrids,lr,orbs,orbsv,rxyz,psi
         !if(iproc == 0 .and. abs(nplot) > 0) write(*,'(A)')'No plots of occupied orbitals requested.'
      end if
 
-     ind=1+(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*(iorb-1)
+     ind=1+array_dim(lr)*(iorb-1)
      !plot the orbital and the density
      write(orbname,'(A,i4.4)')trim(dir_output)//'virtual',iorb+orbsv%isorb
      write(denname,'(A,i4.4)')trim(dir_output)//'denvirt',iorb+orbsv%isorb
@@ -2046,7 +2047,7 @@ subroutine dump_eigenfunctions(dir_output,nplot,at,hgrids,lr,orbs,orbsv,rxyz,psi
   do iorb=orbs%norbp,1,-1 ! sweep over highest occupied orbitals
      if(modulo(orbs%norb-iorb-orbs%isorb-0,orbs%norb)+1 <=  abs(nplot)) then  ! SG
         !address
-        ind=1+(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*(iorb-1)
+        ind=1+array_dim(lr)*(iorb-1)
         write(orbname,'(A,i4.4)')trim(dir_output)//'orbital',iorb+orbs%isorb
         write(denname,'(A,i4.4)')trim(dir_output)//'densocc',iorb+orbs%isorb
         !write(comment,'(1pe10.3)')orbs%eval(iorb+orbs%isorb)

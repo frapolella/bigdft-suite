@@ -269,7 +269,7 @@ module forces_linear
       !real(8),dimension(:),allocatable :: phiglobal
       !real(8),dimension(2,0:9,7,3,4,at%astruct%nat,orbsglobal%norb) :: scalprodglobal
       !scalprodglobal=0.d0
-      !!allocate(phiglobal(lzd%glr%wfd%nvctr_c+7*lzd%glr%wfd%nvctr_f))
+      !!allocate(phiglobal(array_dim(lzd%glr)))
     
       real(kind=4) :: tr0, tr1, trt0, trt1
       real(kind=8) :: time0, time1, time2, time3, time4, time5, time6, time7, ttime
@@ -568,7 +568,7 @@ module forces_linear
       use module_types, only: orbitals_data, local_zone_descriptors, &
                               atoms_data, DFT_PSP_projectors
       use psp_projectors, only: projector_has_overlap
-      use locregs, only: locreg_descriptors
+      use locregs
       use module_bigdft_arrays
       implicit none
     
@@ -673,7 +673,7 @@ module forces_linear
                         ! Check whether there is an overlap between projector and support functions
                         if (.not.projector_has_overlap(ilr, lzd%llr(ilr), lzd%glr, nlpsp%projs(iat)%region)) then
                            jorb=jorb+1
-                           ispsi=ispsi+(lzd%llr(ilr)%wfd%nvctr_c+7*lzd%llr(ilr)%wfd%nvctr_f)*ncplx
+                           ispsi=ispsi+array_dim(lzd%llr(ilr))*ncplx
                            cycle 
                         end if
                         increase = .true.
@@ -708,12 +708,13 @@ module forces_linear
                                        !else
                                        !    stop 'scalprod should not be zero'
                                        !end if
-                                       istart_c=istart_c+(mbvctr_c+7*mbvctr_f)*ncplx
+                                       istart_c=istart_c+ &
+                                            array_dim(nlpsp%projs(iiat)%region%plr)*ncplx
                                     end do
                                  end if
                               end do
                            end do
-                           ispsi=ispsi+(lzd%llr(ilr)%wfd%nvctr_c+7*lzd%llr(ilr)%wfd%nvctr_f)*ncplx
+                           ispsi=ispsi+array_dim(lzd%llr(ilr))*ncplx
                         end do
                      end do
                      if (extra_timing) call cpu_time(tr1)
@@ -1196,6 +1197,7 @@ module forces_linear
       use communications_base, only: TRANSPOSE_FULL
       use communications, only: transpose_localized
       use transposed_operations, only: calculate_overlap_transposed
+      use locregs
       use locreg_operations
       use module_bigdft_arrays
       implicit none
@@ -1248,7 +1250,7 @@ module forces_linear
          call psi_to_tpsi_dir((/ hx, hy, hz /), lzd%llr(ilr), psi(ist), w, &
               hpsi(ist, 1), hpsi(ist, 2), hpsi(ist, 3))
               
-         ist = ist + lzd%llr(ilr)%wfd%nvctr_c + 7*lzd%llr(ilr)%wfd%nvctr_f
+         ist = ist + array_dim(lzd%llr(ilr))
       end do
       call deallocate_work_arrays_locham(w)
     
@@ -1289,7 +1291,7 @@ module forces_linear
       !!npot=orbs%nspinor
       !!if (orbs%nspinor == 2) npot=1
     
-      !!hpsi = f_malloc((/ lr%wfd%nvctr_c+7*lr%wfd%nvctr_f , orbs%nspinor*orbs%norbp /),id='hpsi')
+      !!hpsi = f_malloc((/ array_dim(lr) , orbs%nspinor*orbs%norbp /),id='hpsi')
       !!hpsi=0.0_wp
     !!! Wavefunction in real space
       !!psir = f_malloc0((/ lr%d%n1i*lr%d%n2i*lr%d%n3i, orbs%nspinor /),id='psir')

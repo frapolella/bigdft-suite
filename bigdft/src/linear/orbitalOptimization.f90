@@ -15,6 +15,7 @@ subroutine optimizeDIIS(iproc, nproc, npsidim, orbs, nspin, lzd, hphi, phi, ldii
   use module_bigdft_errors
   use module_types
   use module_bigdft_arrays
+  use locregs
   implicit none
 
   ! Calling arguments
@@ -46,7 +47,7 @@ subroutine optimizeDIIS(iproc, nproc, npsidim, orbs, nspin, lzd, hphi, phi, ldii
   !!do iorb=1,orbs%norbp
   !!    iiorb=orbs%isorb+iorb
   !!    ilr=orbs%inwhichlocreg(iiorb)
-  !!    ncount=lzd%llr(ilr)%wfd%nvctr_c+7*lzd%llr(ilr)%wfd%nvctr_f
+  !!    ncount=array_dim(lzd%llr(ilr))
   !!    do i=1,ncount
   !!        ist=ist+1
   !!        if (orbs%spinsgn(iiorb)>0.d0) then
@@ -78,12 +79,12 @@ subroutine optimizeDIIS(iproc, nproc, npsidim, orbs, nspin, lzd, hphi, phi, ldii
     do jorb=1,iorb-1
         !jlr=onWhichAtom(jorb)
         jlr=orbs%inwhichlocreg(orbs%isorb+jorb)
-        ncount=lzd%llr(jlr)%wfd%nvctr_c+7*lzd%llr(jlr)%wfd%nvctr_f
+        ncount=array_dim(lzd%llr(jlr))
         jst=jst+ncount*ldiis%isx
     end do
     !ilr=onWhichAtom(iorb)
     ilr=orbs%inwhichlocreg(orbs%isorb+iorb)
-    ncount=lzd%llr(ilr)%wfd%nvctr_c+7*lzd%llr(ilr)%wfd%nvctr_f
+    ncount=array_dim(lzd%llr(ilr))
     jst=jst+(ldiis%mis-1)*ncount
     call vcopy(ncount, phi(ist), 1, ldiis%phiHist(jst), 1)
     call vcopy(ncount, hphi(ist), 1, ldiis%hphiHist(jst), 1)
@@ -92,7 +93,7 @@ subroutine optimizeDIIS(iproc, nproc, npsidim, orbs, nspin, lzd, hphi, phi, ldii
 
     !ilr=onWhichAtom(iorb)
     ilr=orbs%inwhichlocreg(orbs%isorb+iorb)
-    ncount=lzd%llr(ilr)%wfd%nvctr_c+7*lzd%llr(ilr)%wfd%nvctr_f
+    ncount=array_dim(lzd%llr(ilr))
     ist=ist+ncount
   end do
 
@@ -117,13 +118,13 @@ subroutine optimizeDIIS(iproc, nproc, npsidim, orbs, nspin, lzd, hphi, phi, ldii
     do jorb=1,iorb-1
         !jlr=onWhichAtom(jorb)
         jlr=orbs%inwhichlocreg(orbs%isorb+jorb)
-        ncount=lzd%llr(jlr)%wfd%nvctr_c+7*lzd%llr(jlr)%wfd%nvctr_f
+        ncount=array_dim(lzd%llr(jlr))
         jst=jst+ncount*ldiis%isx
         ist1=ist1+ncount
     end do
     !ilr=onWhichAtom(iorb)
     ilr=orbs%inwhichlocreg(orbs%isorb+iorb)
-    ncount=lzd%llr(ilr)%wfd%nvctr_c+7*lzd%llr(ilr)%wfd%nvctr_f
+    ncount=array_dim(lzd%llr(ilr))
     do j=i,ldiis%is
        mi=mod(j-1,ldiis%isx)+1
        ist2=jst+(mi-1)*ncount
@@ -240,7 +241,7 @@ subroutine optimizeDIIS(iproc, nproc, npsidim, orbs, nspin, lzd, hphi, phi, ldii
         ! Make a new guess for the orbital.
         !ilr=onWhichAtom(iorb)
         ilr=orbs%inwhichlocreg(orbs%isorb+iorb)
-        ncount=lzd%llr(ilr)%wfd%nvctr_c+7*lzd%llr(ilr)%wfd%nvctr_f
+        ncount=array_dim(lzd%llr(ilr))
         if (iispin==ispin) then
            if (f_err_raise(ist+ncount-1 > npsidim,&
                 'The number of components in psi is insufficient! ('//&
@@ -254,7 +255,7 @@ subroutine optimizeDIIS(iproc, nproc, npsidim, orbs, nspin, lzd, hphi, phi, ldii
         do jorb=1,iorb-1
             !jlr=onWhichAtom(jorb)
             jlr=orbs%inwhichlocreg(orbs%isorb+jorb)
-            ncount=lzd%llr(jlr)%wfd%nvctr_c+7*lzd%llr(jlr)%wfd%nvctr_f
+            ncount=array_dim(lzd%llr(jlr))
             jst=jst+ncount*ldiis%isx
         end do
         !!write(2000+iproc,'(a,i8,100es9.2)') 'iproc, rhs',iproc, rhs(1:(ldiis%is-isthist+1))
@@ -263,7 +264,7 @@ subroutine optimizeDIIS(iproc, nproc, npsidim, orbs, nspin, lzd, hphi, phi, ldii
             mj=mod(j-1,ldiis%isx)+1
             !ilr=onWhichAtom(iorb)
             ilr=orbs%inwhichlocreg(orbs%isorb+iorb)
-            ncount=lzd%llr(ilr)%wfd%nvctr_c+7*lzd%llr(ilr)%wfd%nvctr_f
+            ncount=array_dim(lzd%llr(ilr))
             jjst=jst+(mj-1)*ncount
             !!if (iproc==0) write(*,*) 'jj, rhs(jj)', jj, rhs(jj)
             if (iispin==ispin) then
@@ -282,7 +283,7 @@ subroutine optimizeDIIS(iproc, nproc, npsidim, orbs, nspin, lzd, hphi, phi, ldii
 
         !ilr=onWhichAtom(iorb)
         ilr=orbs%inwhichlocreg(orbs%isorb+iorb)
-        ncount=lzd%llr(ilr)%wfd%nvctr_c+7*lzd%llr(ilr)%wfd%nvctr_f
+        ncount=array_dim(lzd%llr(ilr))
         ist=ist+ncount
       end do
 
@@ -301,7 +302,7 @@ subroutine optimizeDIIS(iproc, nproc, npsidim, orbs, nspin, lzd, hphi, phi, ldii
   !!do iorb=1,orbs%norbp
   !!    iiorb=orbs%isorb+iorb
   !!    ilr=orbs%inwhichlocreg(iiorb)
-  !!    ncount=lzd%llr(ilr)%wfd%nvctr_c+7*lzd%llr(ilr)%wfd%nvctr_f
+  !!    ncount=array_dim(lzd%llr(ilr))
   !!    do i=1,ncount
   !!        ist=ist+1
   !!        if (orbs%spinsgn(iiorb)>0.d0) then
@@ -318,6 +319,7 @@ end subroutine optimizeDIIS
 subroutine initializeDIIS(isx, lzd, orbs, ldiis)
 use module_bigdft_arrays
 use module_types
+use locregs
 implicit none
 
 ! Calling arguments
@@ -350,7 +352,7 @@ ldiis%mat = f_malloc0_ptr((/ldiis%isx,ldiis%isx,orbs%norbp/),id='ldiis%mat')
 ii=0
 do iorb=1,orbs%norbp
     ilr=orbs%inwhichlocreg(orbs%isorb+iorb)
-    ii=ii+ldiis%isx*(lzd%llr(ilr)%wfd%nvctr_c+7*lzd%llr(ilr)%wfd%nvctr_f)
+    ii=ii+ldiis%isx*array_dim(lzd%llr(ilr))
 end do
 ldiis%phiHist = f_malloc_ptr(ii,id='ldiis%phiHist')
 ldiis%hphiHist = f_malloc_ptr(ii,id='ldiis%hphiHist')
@@ -409,7 +411,7 @@ end subroutine deallocateDIIS
 !!!do iorb=1,norbp
 !!!    ilr=onWhichAtomp(iorb)
 !!!    !ilr=orbs%inwhichlocreg(orbs%isorb+iorb)
-!!!    !ii=ii+ldiis%isx*(lzd%llr(ilr)%wfd%nvctr_c+7*lzd%llr(ilr)%wfd%nvctr_f)
+!!!    !ii=ii+ldiis%isx*array_dim(lzd%llr(ilr))
 !!!    ii=ii+ldiis%isx*matmin%mlr(ilr)%norbinlr
 !!!end do
 !!!allocate(ldiis%phiHist(ii), stat=istat)
@@ -489,7 +491,7 @@ end subroutine deallocateDIIS
 !!
 !!    !ilr=onWhichAtom(iorb)
 !!    !ilr=orbs%inwhichlocreg(orbs%isorb+iorb)
-!!    !ncount=lzd%llr(ilr)%wfd%nvctr_c+7*lzd%llr(ilr)%wfd%nvctr_f
+!!    !ncount=array_dim(lzd%llr(ilr))
 !!    !ist=ist+ncount
 !!end do
 !!

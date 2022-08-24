@@ -69,6 +69,7 @@ module locregs
   public :: draw_locregs
   public :: check_overlap
   public :: get_isf_offset,ensure_locreg_bounds
+  public :: array_dim, grid_dim
 
   public :: extract_lr,gather_locreg_storage
   public :: lr_storage_free,lr_storage_init
@@ -962,6 +963,27 @@ contains
     call f_release_routine()
   end subroutine ensure_locreg_bounds
 
+  pure function array_dim(lr)
+    implicit none
+    type(locreg_descriptors), intent(in) :: lr
+    integer :: array_dim
+
+    array_dim = lr%wfd%nvctr_c + 7 * lr%wfd%nvctr_f
+  end function array_dim
+
+  pure function grid_dim(lr)
+    use dynamic_memory
+    implicit none
+    type(locreg_descriptors), intent(in) :: lr
+    type(array_bounds), dimension(6) :: grid_dim
+
+    grid_dim(1) = 0 .to. lr%mesh_coarse%ndims(1)-1
+    grid_dim(2) = 1 .to. 2
+    grid_dim(3) = 0 .to. lr%mesh_coarse%ndims(2)-1
+    grid_dim(4) = 1 .to. 2
+    grid_dim(5) = 0 .to. lr%mesh_coarse%ndims(3)-1
+    grid_dim(6) = 1 .to. 2
+  end function grid_dim
 
   !> Almost degenerate with get_number_of_overlap_region
   !! should merge the two... prefering this one since argument list is better

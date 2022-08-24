@@ -28,6 +28,7 @@ program WaCo
    use locregs, only: copy_locreg_descriptors,locreg_descriptors
    use public_enums, only: LINEAR_PARTITION_NONE, WF_FORMAT_BINARY, WF_FORMAT_ETSF, WF_FORMAT_NONE
    use module_input_keys, only: user_dict_from_files, inputs_from_dict, free_input_variables
+   use locregs
    use locregs_init, only: initLocregs
    use locreg_operations, only: psi_to_locreg2,workarr_sumrho,&
         initialize_work_arrays_sumrho,deallocate_work_arrays_sumrho
@@ -825,8 +826,8 @@ program WaCo
         stop
      end select
 
-     npsidim=max((Glr%wfd%nvctr_c+7*Glr%wfd%nvctr_f)*orbsw%norbp*orbsw%nspinor,sum(commsw%ncntt(0:nproc-1)))
-     psi = f_malloc((/ Glr%wfd%nvctr_c+7*Glr%wfd%nvctr_f, orbsw%norbp*orbsw%nspinor /),id='psi')
+     npsidim=max(array_dim(Glr)*orbsw%norbp*orbsw%nspinor,sum(commsw%ncntt(0:nproc-1)))
+     psi = f_malloc((/ array_dim(Glr), orbsw%norbp*orbsw%nspinor /),id='psi')
      rxyz_old = f_malloc_ptr((/ 3, atoms%astruct%nat /),id='rxyz_old')
      ! For the occupied orbitals, need to modifify norbp,isorb to match the total distributed scheme
      orbs%norbp = n_occ - orbsw%isorb
@@ -896,8 +897,8 @@ program WaCo
      end if
 
 
-     wann = f_malloc(Glr%wfd%nvctr_c+7*Glr%wfd%nvctr_f,id='wann')
-     wannr = f_malloc(Glr%d%n1i*Glr%d%n2i*Glr%d%n3i,id='wannr')
+     wann = f_malloc(array_dim(Glr),id='wann')
+     wannr = f_malloc(int(Glr%mesh%ndim),id='wannr')
      call initialize_work_arrays_sumrho(Glr,.true.,w)
 
 
@@ -933,7 +934,7 @@ program WaCo
         end if
         call f_zero(wann)
         do iband = 1, orbsw%norbp
-           do i = 1, Glr%wfd%nvctr_c+7*Glr%wfd%nvctr_f
+           do i = 1, array_dim(Glr)
               wann(i) = wann(i) + umn(iwann,iband+orbsw%isorb) * psi(i,iband)
            end do
         end do
@@ -961,8 +962,8 @@ program WaCo
                  call yaml_mapping_close()
                  !write(*,*) 'iokpt',iiwann,orbsw%iokpt(iiwann),iwann,orbsw%iokpt(iwann)
                  call open_filename_of_iorb(ifile,.not.outformat,'minBasis',orbsw,iiwann,1,iwann_out)
-                 ldim = Lzd%Llr(iiwann)%wfd%nvctr_c+7*Lzd%Llr(iiwann)%wfd%nvctr_f
-                 gdim = Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f
+                 ldim = array_dim(Lzd%Llr(iiwann))
+                 gdim = array_dim(Lzd%Glr)
                  lwann = f_malloc(ldim,id='lwann')
                 !DEBUG
                  !call plot_wf(trim(seedname)//'_'//num,1,atoms,1.0d0,Lzd%Glr,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),rxyz,wann)

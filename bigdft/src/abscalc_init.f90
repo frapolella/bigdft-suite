@@ -68,7 +68,7 @@ subroutine fillPcProjOnTheFly(PPD, Glr, iat, at, hx,hy,hz,startjorb,ecut_pc,   i
   !use module_base
   use module_types
   use compression
-  use locregs, only: locreg_descriptors
+  use locregs
   use module_abscalc
   use yaml_output
   use module_bigdft_arrays
@@ -123,7 +123,7 @@ subroutine fillPcProjOnTheFly(PPD, Glr, iat, at, hx,hy,hz,startjorb,ecut_pc,   i
 !!$              Plr%d          = Glr%d
 !!$              call plot_wf_cube(orbname,at,Plr,hx,hy,hz,PPD%G%rxyz, PPD%pc_proj(istart_c) ,"1234567890" ) 
 
-        istart_c=istart_c + (   Plr%wfd%nvctr_c    +   7*Plr%wfd%nvctr_f   )
+        istart_c=istart_c + array_dim(Plr)
 
 
      endif
@@ -144,7 +144,7 @@ subroutine fillPawProjOnTheFly(PAWD, Glr, iat,  hx,hy,hz,kx,ky,kz,startjorb,   i
   use ao_inguess, only: atomic_info
   use module_types
   use compression
-  use locregs, only: locreg_descriptors
+  use locregs
   use module_abscalc
   use yaml_output
   use module_bigdft_arrays
@@ -213,7 +213,7 @@ subroutine fillPawProjOnTheFly(PAWD, Glr, iat,  hx,hy,hz,kx,ky,kz,startjorb,   i
 !!$              Plr%d          = Glr%d
 !!$              call plot_wf_cube(orbname,PAWD%at,Plr,hx,hy,hz,PAWD%G%rxyz, PAWD%paw_proj(istart_c) ,"1234567890" ) 
 
-     istart_c=istart_c + (   Plr%wfd%nvctr_c    +   7*Plr%wfd%nvctr_f   ) * ncplx
+     istart_c=istart_c + array_dim(Plr) * ncplx
 
 
      jorb=jorb+1

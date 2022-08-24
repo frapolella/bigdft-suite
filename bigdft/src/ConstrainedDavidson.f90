@@ -55,6 +55,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
   use module_types
   use module_interfaces, only: free_full_potential, orthogonalize, write_eigen_objects
   use module_xc
+  use locregs
   use yaml_output
   use communications, only: transpose_v, untranspose_v
   use rhopotential, only: full_local_potential
@@ -180,7 +181,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
   
   !transpose the wavefunction psi if any 
   if (occorbs) then
-     call transpose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,psi,psiw)
+     call transpose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,psi,psiw)
   end if
 
 
@@ -259,7 +260,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
   !
   ! untranspose v 
   !
-  call untranspose_v(iproc,nproc,orbsv,Lzd%Glr%wfd,commsv,v,psiw)
+  call untranspose_v(iproc,nproc,orbsv,array_dim(Lzd%Glr),commsv,v,psiw)
   !
   ! inform
   !
@@ -286,8 +287,8 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
   ! 
   !transpose  v and hv
   !
-  call transpose_v(iproc,nproc,orbsv,lzd%glr%wfd,commsv,v,psiw)
-  call transpose_v(iproc,nproc,orbsv,lzd%glr%wfd,commsv,hv,psiw)
+  call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,v,psiw)
+  call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,hv,psiw)
   !
   ! reset e 
   !
@@ -465,7 +466,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
      !
      ! untranspose gradients for preconditionning
      !
-     call untranspose_v(iproc,nproc,orbsv,Lzd%Glr%wfd,commsv,g,psiw)
+     call untranspose_v(iproc,nproc,orbsv,array_dim(Lzd%Glr),commsv,g,psiw)
      !
      ! use the values of the eval for the orbitals used in the preconditioner
      !
@@ -481,7 +482,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
      !
      ! transpose gradients for orthogonalization and norm computation
      !
-     call transpose_v(iproc,nproc,orbsv,lzd%glr%wfd,commsv,g,psiw)
+     call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,g,psiw)
      !
      ! orthogonalize with respect to occupied states again
      !
@@ -496,7 +497,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
      !
      ! untranspose gradients
      !
-     call untranspose_v(iproc,nproc,orbsv,Lzd%Glr%wfd,commsv,g,psiw)
+     call untranspose_v(iproc,nproc,orbsv,array_dim(Lzd%Glr),commsv,g,psiw)
      !
      ! End gradients
      ! **********************************************
@@ -573,8 +574,8 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
      !
      ! transpose  g and hg and Pg (v, hv and Pv are aLzd%Glready transposed)
      !
-     call transpose_v(iproc,nproc,orbsv,lzd%glr%wfd,commsv,g,psiw)
-     call transpose_v(iproc,nproc,orbsv,lzd%glr%wfd,commsv,hg,psiw)
+     call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,g,psiw)
+     call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,hg,psiw)
      !
      ! reset expanded hamiltonian/overlap matrices
      !
@@ -798,7 +799,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
      !
      ! untranspose v 
      !
-     call untranspose_v(iproc,nproc,orbsv,Lzd%Glr%wfd,commsv,v,psiw)
+     call untranspose_v(iproc,nproc,orbsv,array_dim(Lzd%Glr),commsv,v,psiw)
      !
      ! inform
      !
@@ -827,8 +828,8 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
      ! 
      !transpose  v and hv
      !
-     call transpose_v(iproc,nproc,orbsv,lzd%glr%wfd,commsv,v,psiw)
-     call transpose_v(iproc,nproc,orbsv,lzd%glr%wfd,commsv,hv,psiw)
+     call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,v,psiw)
+     call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,hv,psiw)
      !
      ! compute rayleigh quotients. 
      !
@@ -910,8 +911,8 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
 
 
   !retranspose v and psi
-  call untranspose_v(iproc,nproc,orbsv,Lzd%Glr%wfd,commsv,v,psiw)
-  call untranspose_v(iproc,nproc,orbs,Lzd%Glr%wfd,comms,psi,psiw)
+  call untranspose_v(iproc,nproc,orbsv,array_dim(Lzd%Glr),commsv,v,psiw)
+  call untranspose_v(iproc,nproc,orbs,array_dim(Lzd%Glr),comms,psi,psiw)
 
 
   ! inform

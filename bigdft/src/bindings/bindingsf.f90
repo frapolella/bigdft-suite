@@ -1224,7 +1224,7 @@ subroutine wf_iorbp_to_psi(psir, psi, lr)
   use at_domain, only: domain_geocode
   implicit none
   type(locreg_descriptors), intent(in) :: lr
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(in) :: psi
+  real(wp), dimension(array_dim(lr)), intent(in) :: psi
   real(wp), dimension(lr%mesh%ndim), intent(out) :: psir
   
   character(len=*), parameter :: subname='wf_orb_to_psi'
@@ -2015,7 +2015,7 @@ subroutine glr_get_psi_size(glr, psisize)
   type(locreg_descriptors), intent(in) :: glr
   integer, intent(out) :: psisize
 
-  psisize = glr%wfd%nvctr_c + 7 * glr%wfd%nvctr_f
+  psisize = array_dim(glr)
 END SUBROUTINE glr_get_psi_size
 
 subroutine bigdft_init_mpi_force(igroup, ngroup)
