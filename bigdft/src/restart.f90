@@ -1915,27 +1915,13 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
               end if
 
               ! read headers, reading lzd info directly into lzd_old, which is otherwise nullified
-              call io_read_descr_linear(unitwf, (iformat == WF_FORMAT_PLAIN), iorb_old, eval, &
-                   nbox, lzd_old%hgrids, &
-                   lstat, error, onwhichatom_tmp, Lzd_old%Llr(ilr)%locrad, Lzd_old%Llr(ilr)%locregCenter, &
-                   confPotOrder, confPotprefac, wfd=Lzd_old%Llr(ilr)%wfd,&
-              !nvctr_c=Lzd_old%Llr(ilr)%wfd%nvctr_c, nvctr_f=Lzd_old%Llr(ilr)%wfd%nvctr_f, &
-                   nat=ref_frags(ifrag_ref)%astruct_frg%nat, &
-                   rxyz_old=rxyz_old(:,isfat+1:isfat+ref_frags(ifrag_ref)%astruct_frg%nat))
-              n1 = nbox(2,1) - nbox(1,1)
-              n2 = nbox(2,2) - nbox(1,2)
-              n3 = nbox(2,3) - nbox(1,3)
-              !ref_frags(ifrag_ref)%astruct_frg%nat, rxyz_old(1,isfat+1))
-              !as psig is already printed in the entire box initialize the lr with the complete box here
-              nboxf=tmb%lzd%glr%nboxf
-                   
-              !call lr_box(Lzd_old%Llr(ilr),tmb%lzd%glr,lzd_old%hgrids)!,nbox,.false.)
-!!$              call reset_lr(Lzd_old%Llr(ilr),'F',lzd_old%hgrids,nbox,tmb%lzd%glr%geocode)
-              
-              dom=change_domain_BC(tmb%lzd%glr%mesh%dom,geocode='F')
-              !call reset_lr(Lzd_old%Llr(ilr),'F',lzd_old%hgrids,nbox,domain_geocode(tmb%lzd%glr%mesh%dom))
-              call init_lr(Lzd_old%Llr(ilr),dom,0.5_gp*lzd_old%hgrids,&
-                   nbox,nboxf,.false.,tmb%lzd%glr%mesh%dom)
+              call io_read_descr_linear(unitwf, (iformat == WF_FORMAT_PLAIN), lstat, error, &
+                   iorb = iorb_old, lr = Lzd_old%Llr(ilr), &
+                   gdom = tmb%lzd%glr%mesh%dom, nboxf = tmb%lzd%glr%nboxf, &
+                   nat = ref_frags(ifrag_ref)%astruct_frg%nat, &
+                   rxyz = rxyz_old(:,isfat+1:isfat+ref_frags(ifrag_ref)%astruct_frg%nat))
+              Lzd_old%hgrids = Lzd_old%Llr(ilr)%mesh_coarse%hgrids
+                   !ref_frags(ifrag_ref)%astruct_frg%nat, rxyz_old(1,isfat+1))
 
               ! in general this might point to a different tmb
               phi_array_old(iorbp)%psig = f_malloc_ptr(grid_dim(Lzd_old%Llr(ilr)),id='phi_array_old(iorbp)%psig')
@@ -1943,9 +1929,11 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
 
               !read phig directly
               call timing(iproc,'readtmbfiles','ON')
-              call read_psig(unitwf, (iformat == WF_FORMAT_PLAIN), Lzd_old%Llr(ilr)%wfd%nvctr_c, Lzd_old%Llr(ilr)%wfd%nvctr_f, &
-                   n1, n2, n3, phi_array_old(iorbp)%psig, lstat, error)
-              if (.not. lstat) call io_error(trim(error))
+              if (iformat == WF_FORMAT_PLAIN) then
+                 call read_array_txt(Lzd_old%Llr(ilr), unitwf, phi_array_old(iorbp)%psig)
+              else
+                 call read_array_bin(Lzd_old%Llr(ilr), unitwf, phi_array_old(iorbp)%psig)
+              end if
               call timing(iproc,'readtmbfiles','OF')
 
               call timing(iproc,'tmbrestart','ON')
@@ -3010,9 +2998,8 @@ subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,
                           !& ref_frags(ifrag_ref)%fbasis%forbs,iforb,ispinor,iorb_out)
                  end if
 
-                 call io_read_descr_linear(unitwf,(iformat == WF_FORMAT_PLAIN), iorb_old, eval, nb_old, &
-                      hgrids_old, lstat, error, orbs%onwhichatom(iiorb), &
-                      locrad(iiorb), locregCenter, confPotOrder, confPotprefac)
+                 call io_read_descr_linear(unitwf,(iformat == WF_FORMAT_PLAIN), lstat, error, &
+                      onwhichatom = orbs%onwhichatom(iiorb), iorb = iorb_old, locrad = locrad(iiorb))
 
                  orbs%onwhichatom(iiorb) = orbs%onwhichatom(iiorb) + isfat
                  if (.not. lstat) then

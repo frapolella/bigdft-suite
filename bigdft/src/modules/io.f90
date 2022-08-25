@@ -20,7 +20,6 @@ module io
   public :: io_error, io_warning, io_open
   public :: io_read_descr
 !!$  public :: io_gcoordToLocreg
-  public :: read_psig
   public :: read_matrix_local
   public :: dist_and_shift
   public :: find_neighbours
@@ -1450,70 +1449,66 @@ module io
     !1END SUBROUTINE read_kernel
 
 
-    subroutine io_read_descr_linear(unitwf, formatted, iorb_old, eval, nb_old, &
-           & hgrids_old, lstat, error, onwhichatom, locrad, locregCenter, &
-           & confPotOrder, confPotprefac, wfd,&
-!!$           & nvctr_c, nvctr_f, nseg_c, nseg_f, &
-!!$           & keygloc, keyglob, keyvloc, keyvglob, &
-           & nat, rxyz_old)
+    subroutine io_read_descr_linear(unitwf, formatted, lstat, error, &
+         iorb, eval, lr, onwhichatom, confPotOrder, confPotprefac, locrad, &
+         nat, rxyz, gdom, nboxf)
         use module_precisions
-        use compression
+        use locregs
+        use at_domain
         implicit none
 
         integer, intent(in) :: unitwf
         logical, intent(in) :: formatted
-        integer, intent(out) :: iorb_old
-        integer, dimension(2, 3), intent(out) :: nb_old
-        real(gp), dimension(3), intent(out) :: hgrids_old
         logical, intent(out) :: lstat
-        real(wp), intent(out) :: eval
-        real(gp), intent(out) :: locrad
-        real(gp), dimension(3), intent(out) :: locregCenter
         character(len =256), intent(out) :: error
-        integer, intent(out) :: onwhichatom
-        integer, intent(out) :: confPotOrder
-        real(gp), intent(out) :: confPotprefac
         ! Optional arguments
-        type(wavefunctions_descriptors), intent(out), optional :: wfd
-!!$        integer,intent(out),optional :: nseg_c, nvctr_c, nseg_f, nvctr_f
-!!$        integer,dimension(:,:),pointer,intent(out),optional :: keygloc, keyglob
-!!$        integer,dimension(:),pointer,intent(out),optional :: keyvloc, keyvglob
+        type(locreg_descriptors), intent(inout), optional :: lr
+        integer, intent(out), optional :: iorb
+        real(wp), intent(out), optional :: eval
+        real(gp), intent(out), optional :: locrad
+        integer, intent(out), optional :: onwhichatom
+        integer, intent(out), optional :: confPotOrder
+        real(gp), intent(out), optional :: confPotprefac
         integer,intent(in),optional :: nat
-        real(gp),dimension(:,:),intent(out),optional :: rxyz_old
-        integer,dimension(6) :: idummy
-        integer :: i, iat, i_stat, nat_, n1, n2, n3
-        real(gp) :: rxyz(3)
+        real(gp),dimension(:,:),intent(out),optional :: rxyz
+        type(domain), intent(in), optional :: gdom
+        integer, dimension(2,3), intent(in), optional :: nboxf
+
+        type(domain) :: dom
+        integer :: i, iat, i_stat, nat_, n1, n2, n3, ival, ns1, ns2, ns3
+        integer, dimension(2,3) :: nbox
+        real(wp) :: wval
+        real(gp) :: rxyz_(3), hgrids(3), centre(3), rad, fac
 
         lstat = .false.
         write(error, "(A)") "cannot read psi description."
         !if (bigdft_mpi%iproc==0) print*,'formatted: ',formatted
         if (formatted) then
-           read(unitwf,*,iostat=i_stat) iorb_old,eval
+           read(unitwf,*,iostat=i_stat) ival, wval
            if (i_stat /= 0) return
-           read(unitwf,*,iostat=i_stat) hgrids_old(1),hgrids_old(2),hgrids_old(3)
+           if (present(iorb)) iorb = ival
+           if (present(eval)) eval = wval
+           read(unitwf,*,iostat=i_stat) hgrids(1),hgrids(2),hgrids(3)
            if (i_stat /= 0) return
            read(unitwf,*,iostat=i_stat) n1, n2, n3
            if (i_stat /= 0) return
-           read(unitwf,*,iostat=i_stat) nb_old(1,1),nb_old(1,2),nb_old(1,3)
+           read(unitwf,*,iostat=i_stat) ns1,ns2,ns3
            if (i_stat /= 0) return
-           read(unitwf,*,iostat=i_stat) (locregCenter(i),i=1,3),onwhichatom,&
-                locrad,confPotOrder, confPotprefac
+           read(unitwf,*,iostat=i_stat) (centre(i),i=1,3),iat,rad,ival,fac
            if (i_stat /= 0) return
-           nb_old(2,1) = nb_old(1,1) + n1
-           nb_old(2,2) = nb_old(1,2) + n2
-           nb_old(2,3) = nb_old(1,3) + n3
-           !call yaml_map('Reading atomic positions',nat)
-           !write(*,*) 'reading ',nat,' atomic positions' !*
-           if (present(nat) .And. present(rxyz_old)) then
+           if (present(onwhichatom)) onwhichatom = iat
+           if (present(locrad)) locrad = rad
+           if (present(confPotOrder)) confPotOrder = ival
+           if (present(confPotprefac)) confPotprefac = fac
+           if (present(nat) .And. present(rxyz )) then
               read(unitwf,*,iostat=i_stat) nat_
               if (i_stat /= 0) return
               ! Sanity check
-              if (size(rxyz_old, 2) /= nat) stop "Mismatch in coordinate array size."
+              if (size(rxyz, 2) /= nat) stop "Mismatch in coordinate array size."
               if (nat_ /= nat) stop "Mismatch in coordinate array size."
               do iat=1,nat
-                 read(unitwf,*,iostat=i_stat) (rxyz_old(i,iat),i=1,3)
+                 read(unitwf,*,iostat=i_stat) (rxyz(i,iat),i=1,3)
                  if (i_stat /= 0) return
-
               enddo
            else
               read(unitwf,*,iostat=i_stat) nat_
@@ -1523,42 +1518,67 @@ module io
                  if (i_stat /= 0) return
               enddo
            end if
-           call read_wfd_txt(unitwf, wfd)
         else
-           read(unitwf,iostat=i_stat) iorb_old,eval
+           read(unitwf,iostat=i_stat) ival, wval
            if (i_stat /= 0) return
-
-           read(unitwf,iostat=i_stat) hgrids_old(1),hgrids_old(2),hgrids_old(3)
+           if (present(iorb)) iorb = ival
+           if (present(eval)) eval = wval
+           read(unitwf,iostat=i_stat) hgrids(1),hgrids(2),hgrids(3)
            if (i_stat /= 0) return
            read(unitwf,iostat=i_stat) n1, n2, n3
            if (i_stat /= 0) return
-           read(unitwf,iostat=i_stat) nb_old(1,1),nb_old(1,2),nb_old(1,3)
+           read(unitwf,iostat=i_stat) ns1,ns2,ns3
            if (i_stat /= 0) return
-           read(unitwf,iostat=i_stat) (locregCenter(i),i=1,3),onwhichatom,&
-                locrad,confPotOrder, confPotprefac
+           read(unitwf,iostat=i_stat) (centre(i),i=1,3),iat,rad,ival,fac
            if (i_stat /= 0) return
-           nb_old(2,1) = nb_old(1,1) + n1
-           nb_old(2,2) = nb_old(1,2) + n2
-           nb_old(2,3) = nb_old(1,3) + n3
-           if (present(nat) .And. present(rxyz_old)) then
+           if (present(onwhichatom)) onwhichatom = iat
+           if (present(locrad)) locrad = rad
+           if (present(confPotOrder)) confPotOrder = ival
+           if (present(confPotprefac)) confPotprefac = fac
+           if (present(nat) .And. present(rxyz )) then
               read(unitwf,iostat=i_stat) nat_
               if (i_stat /= 0) return
               ! Sanity check
-              if (size(rxyz_old, 2) /= nat) stop "Mismatch in coordinate array size."
+              if (size(rxyz, 2) /= nat) stop "Mismatch in coordinate array size."
               if (nat_ /= nat) stop "Mismatch in coordinate array size."
               do iat=1,nat
-                 read(unitwf,iostat=i_stat)(rxyz_old(i,iat),i=1,3)
+                 read(unitwf,iostat=i_stat) (rxyz(i,iat),i=1,3)
                  if (i_stat /= 0) return
               enddo
            else
               read(unitwf,iostat=i_stat) nat_
               if (i_stat /= 0) return
               do iat=1,nat_
-                 read(unitwf,iostat=i_stat) rxyz
+                 read(unitwf,iostat=i_stat) rxyz_
                  if (i_stat /= 0) return
               enddo
            end if
-           call read_wfd_bin(unitwf, wfd)
+        end if
+        if (present(lr)) then
+           if (present(gdom)) then
+              dom = change_domain_BC(gdom, geocode = 'F')
+           else
+              dom = domain_new(ATOMIC_UNITS, (/ FREE_BC, FREE_BC, FREE_BC /), &
+                   acell = hgrids * (/ n1+1, n2+1, n3+1 /))
+           end if
+           nbox(1,1) = ns1
+           nbox(1,2) = ns2
+           nbox(1,3) = ns3
+           nbox(2,1) = ns1 + n1
+           nbox(2,2) = ns2 + n2
+           nbox(2,3) = ns3 + n3
+           if (present(nboxf)) then
+              call init_lr(lr, dom, 0.5_gp * hgrids, nbox, nboxf, .false., gdom)
+           else
+              call init_lr(lr, dom, 0.5_gp * hgrids, nbox, nbox, .false., gdom)
+           end if
+           lr%locregCenter = centre
+           lr%locrad = rad
+        end if
+        if (formatted) then
+           call read_lr_txt(unitwf, lr)
+        else
+           call read_lr_bin(unitwf, lr)
         end if
         lstat = .true.
 
@@ -1680,53 +1700,6 @@ module io
       end if
       lstat = .true.
     END SUBROUTINE io_read_descr
-
-    subroutine read_psig(unitwf, formatted, nvctr_c, nvctr_f, n1, n2, n3, psig, lstat, error)
-      use module_precisions
-      use module_types
-      use module_bigdft_arrays
-
-      implicit none
-
-      integer, intent(in) :: unitwf, nvctr_c, nvctr_f, n1, n2, n3
-      logical, intent(in) :: formatted
-      real(wp), dimension(0:n1,2,0:n2,2,0:n3,2), intent(out) :: psig
-      logical, intent(out) :: lstat
-      character(len =256), intent(out) :: error
-
-      integer :: i1, i2, i3, i_stat, iel
-      real(wp) :: tt, t1, t2, t3, t4, t5, t6, t7
-
-      lstat = .false.
-      write(error, "(A)") "cannot read psig values."
-
-      call f_zero(psig)
-      do iel=1,nvctr_c
-         if (formatted) then
-            read(unitwf,*,iostat=i_stat) i1,i2,i3,tt
-         else
-            read(unitwf,iostat=i_stat) i1,i2,i3,tt
-         end if
-         if (i_stat /= 0) return
-         psig(i1,1,i2,1,i3,1)=tt
-      enddo
-      do iel=1,nvctr_f
-         if (formatted) then
-            read(unitwf,*,iostat=i_stat) i1,i2,i3,t1,t2,t3,t4,t5,t6,t7
-         else
-            read(unitwf,iostat=i_stat) i1,i2,i3,t1,t2,t3,t4,t5,t6,t7
-         end if
-         if (i_stat /= 0) return
-         psig(i1,2,i2,1,i3,1)=t1
-         psig(i1,1,i2,2,i3,1)=t2
-         psig(i1,2,i2,2,i3,1)=t3
-         psig(i1,1,i2,1,i3,2)=t4
-         psig(i1,2,i2,1,i3,2)=t5
-         psig(i1,1,i2,2,i3,2)=t6
-         psig(i1,2,i2,2,i3,2)=t7
-      enddo
-      lstat = .true.
-    END SUBROUTINE read_psig
 
     subroutine io_open(unitwf, filename, formatted)
       use f_utils, only: f_open_file

@@ -117,7 +117,7 @@ program utilities
    real(kind=8),dimension(3,nkpt),parameter :: kpt = reshape((/0.d0,0.d0,0.d0/),(/3,nkpt/))
    real(kind=8),dimension(nkpt),parameter :: wkpt = (/1.d0/)
    type(local_zone_descriptors) :: lzd
-   integer :: confpotorder, ilr, iiorb, iiorb_out, ispinor, nspinor, onwhichatom_tmp, npsidim_orbs, nsize, ist
+   integer :: confpotorder, ilr, iiorb, iiorb_out, ispinor, nspinor, npsidim_orbs, nsize, ist
    real(kind=8) :: confpotprefac, eval_tmp, tr, fragment_charge
    character(len=1024) :: error, filename, KSgrid_file, basis_file
    logical :: lstat
@@ -514,47 +514,9 @@ program utilities
        !KSgrid_file = 'KSgrid.dat'
        if (bigdft_mpi%iproc==0) call yaml_comment('Reading from file '//trim(KSgrid_file),hfill='~')
        call f_open_file(iunit, file=trim(KSgrid_file), binary=.false.)
-       call io_read_descr_linear(iunit, .true., iiorb, eval_tmp, &
-            lzd%glr%nboxc, lzd%hgrids, &
-            lstat, error, onwhichatom_tmp, lzd%glr%locrad, lzd%glr%locregCenter, &
-            confpotorder, confpotprefac, wfd=lzd%glr%wfd)!, &
-            !nvctr_c=lzd%glr%wfd%nvctr_c, &
-            !nvctr_f=lzd%glr%wfd%nvctr_f, &
-            !nseg_c=lzd%glr%wfd%nseg_c, &
-            !nseg_f=lzd%glr%wfd%nseg_f, &
-            !keygloc=lzd%glr%wfd%keygloc, &
-            !keyglob=lzd%glr%wfd%keyglob, &
-            !keyvloc=lzd%glr%wfd%keyvloc, &
-       !keyvglob=lzd%glr%wfd%keyvglob)
+       call io_read_descr_linear(iunit, .true., lstat, error, lr = lzd%glr)
        call f_close(iunit)
-
-       ! THIS MUST BE MADE CLEANEE !!!!!!!!!
-       lzd%glr%mesh_coarse%ndims = lzd%glr%nboxc(2,:) - lzd%glr%nboxc(1,:) + 1
-       !starting point of the region for interpolating functions grid
-       lzd%glr%nboxi(1,1)= 2 * lzd%glr%nboxc(1,1) !- (Lnbl1 - Gnbl1)
-       lzd%glr%nboxi(1,2)= 2 * lzd%glr%nboxc(1,2) !- (Lnbl2 - Gnbl2)
-       lzd%glr%nboxi(1,3)= 2 * lzd%glr%nboxc(1,3) !- (Lnbl3 - Gnbl3)
-
-       !dimensions of the fine grid inside the localisation region
-       lzd%glr%nboxf(1,1)=0
-       lzd%glr%nboxf(1,2)=0
-       lzd%glr%nboxf(1,3)=0
-
-       !NOTE: This will not work with symmetries (must change it)
-       lzd%glr%nboxf(2,1)=lzd%glr%mesh_coarse%ndims(1)-1
-       lzd%glr%nboxf(2,2)=lzd%glr%mesh_coarse%ndims(2)-1
-       lzd%glr%nboxf(2,3)=lzd%glr%mesh_coarse%ndims(3)-1
-
-       !dimensions of the interpolating scaling functions grid (reduce to +2 for periodic)
-       lzd%glr%nboxi(2,1)=2*(lzd%glr%mesh_coarse%ndims(1)-1)+31+lzd%glr%nboxi(1,1)
-       lzd%glr%nboxi(2,2)=2*(lzd%glr%mesh_coarse%ndims(2)-1)+31+lzd%glr%nboxi(1,2)
-       lzd%glr%nboxi(2,3)=2*(lzd%glr%mesh_coarse%ndims(3)-1)+31+lzd%glr%nboxi(1,3)
-
-       !lzd%glr%mesh = cell_new('F', [lzd%glr%d%n1i,lzd%glr%d%n2i,lzd%glr%d%n3i], 0.5d0*[lzd%hgrids])
-       dom=domain_new(units=ATOMIC_UNITS,bc=geocode_to_bc_enum('F'),&
-            alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,&
-            acell=lzd%glr%mesh%ndims*0.5d0*[lzd%hgrids])
-       lzd%glr%mesh = cell_new(dom,lzd%glr%mesh%ndims,0.5d0*[lzd%hgrids])
+       lzd%hgrids = lzd%glr%mesh_coarse%hgrids
 
        !filename='minBasis'
        if (bigdft_mpi%iproc==0) call yaml_comment('Reading from file '//trim(basis_file)//'*',hfill='~')
@@ -574,44 +536,8 @@ program utilities
                    call open_filename_of_iorb(iunit, .false., trim(basis_file), &
                         orbs, iorb, ispinor, iiorb_out)
 
-                   call io_read_descr_linear(iunit, .true., iiorb, eval_tmp, &
-                        lzd%llr(ilr)%nboxc, lzd%hgrids, &
-                        lstat, error, onwhichatom_tmp, lzd%llr(ilr)%locrad, lzd%llr(ilr)%locregCenter, &
-                        confpotorder, confpotprefac, wfd=lzd%llr(ilr)%wfd)! &
-                        !nvctr_c=lzd%llr(ilr)%wfd%nvctr_c, &
-                        !nvctr_f=lzd%llr(ilr)%wfd%nvctr_f, &
-                        !nseg_c=lzd%llr(ilr)%wfd%nseg_c, &
-                        !nseg_f=lzd%llr(ilr)%wfd%nseg_f, &
-                        !keygloc=lzd%llr(ilr)%wfd%keygloc, &
-                        !keyglob=lzd%llr(ilr)%wfd%keyglob, &
-                        !keyvloc=lzd%llr(ilr)%wfd%keyvloc, &
-                   !keyvglob=lzd%llr(ilr)%wfd%keyvglob)
-
-                    ! THIS MUST BE MADE CLEANER !!!!!!!!!
-                    lzd%llr(ilr)%mesh_coarse%ndims = lzd%llr(ilr)%nboxc(2,:) - lzd%llr(ilr)%nboxc(1,:) + 1
-                    !starting point of the region for interpolating functions grid
-                    lzd%llr(ilr)%nboxi(1,1)= 2 * lzd%llr(ilr)%nboxc(1,1) !- (Lnbl1 - Gnbl1)
-                    lzd%llr(ilr)%nboxi(1,2)= 2 * lzd%llr(ilr)%nboxc(1,2) !- (Lnbl2 - Gnbl2)
-                    lzd%llr(ilr)%nboxi(1,3)= 2 * lzd%llr(ilr)%nboxc(1,3) !- (Lnbl3 - Gnbl3)
-
-                    !dimensions of the fine grid inside the localisation region
-                    lzd%llr(ilr)%nboxf(1,1)=max(lzd%llr(ilr)%nboxc(1,1),lzd%glr%nboxf(1,1))-lzd%llr(ilr)%nboxc(1,1) ! should we really substract isx (probably because the routines are coded with 0 as origin)?
-                    lzd%llr(ilr)%nboxf(1,2)=max(lzd%llr(ilr)%nboxc(1,2),lzd%glr%nboxf(1,2))-lzd%llr(ilr)%nboxc(1,2)
-                    lzd%llr(ilr)%nboxf(1,3)=max(lzd%llr(ilr)%nboxc(1,3),lzd%glr%nboxf(1,3))-lzd%llr(ilr)%nboxc(1,3)
-
-                    !NOTE: This will not work with symmetries (must change it)
-                    lzd%llr(ilr)%nboxf(2,1)=min(lzd%llr(ilr)%nboxc(1,1)+lzd%llr(ilr)%mesh_coarse%ndims(1)-1,&
-                         lzd%glr%nboxf(2,1))-lzd%llr(ilr)%nboxc(1,1)
-                    lzd%llr(ilr)%nboxf(2,2)=min(lzd%llr(ilr)%nboxc(1,2)+lzd%llr(ilr)%mesh_coarse%ndims(2)-1,&
-                         lzd%glr%nboxf(2,2))-lzd%llr(ilr)%nboxc(1,2)
-                    lzd%llr(ilr)%nboxf(2,3)=min(lzd%llr(ilr)%nboxc(1,3)+lzd%llr(ilr)%mesh_coarse%ndims(3)-1,&
-                         lzd%glr%nboxf(2,3))-lzd%llr(ilr)%nboxc(1,3)
-
-                    !dimensions of the interpolating scaling functions grid (reduce to +2 for periodic)
-                    lzd%llr(ilr)%nboxi(2,1)=2*(lzd%llr(ilr)%mesh_coarse%ndims(1)-1)+31 + lzd%llr(ilr)%nboxi(1,1)
-                    lzd%llr(ilr)%nboxi(2,2)=2*(lzd%llr(ilr)%mesh_coarse%ndims(2)-1)+31 + lzd%llr(ilr)%nboxi(1,2)
-                    lzd%llr(ilr)%nboxi(2,3)=2*(lzd%llr(ilr)%mesh_coarse%ndims(3)-1)+31 + lzd%llr(ilr)%nboxi(1,3)
-
+                   call io_read_descr_linear(iunit, .true., lstat, error, &
+                        lr = lzd%llr(ilr))
 
                    phi_tmp = f_malloc(npsidim_orbs,id='phi_tmp')
                    call f_memcpy(src=phi, dest=phi_tmp)
