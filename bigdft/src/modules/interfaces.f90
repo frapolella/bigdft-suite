@@ -747,18 +747,6 @@ module module_interfaces
       end interface
 
       interface
-        subroutine verify_file_presence(filerad,orbs,iformat,nproc)
-        use module_precisions, only: gp,dp,wp
-        use module_types
-        implicit none
-        integer, intent(in) :: nproc
-        character(len=*), intent(in) :: filerad
-        type(orbitals_data), intent(in) :: orbs
-        integer, intent(out) :: iformat
-        END SUBROUTINE verify_file_presence
-      end interface
-
-      interface
         subroutine readwavetoisf(lstat, filename, formatted, hx, hy, hz, &
            & n1, n2, n3, nspinor, psiscf)
         use module_precisions, only: gp,dp,wp

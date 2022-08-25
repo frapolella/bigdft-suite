@@ -3511,7 +3511,7 @@ subroutine input_check_psi_id(inputpsi, input_wf_format, dir_output, orbs, lorbs
   use module_types
   use yaml_output
   use module_fragments
-  use module_interfaces, only: verify_file_presence
+  use io
   use dictionaries, only: f_err_throw
   use public_enums
   use f_enums
@@ -3533,7 +3533,7 @@ subroutine input_check_psi_id(inputpsi, input_wf_format, dir_output, orbs, lorbs
   character(len = *), intent(in) :: dir_output
   type(orbitals_data), intent(in) :: orbs, lorbs
 
-  logical :: onefile
+  logical :: onefile, ok
   integer :: ifrag
   type(orbitals_data) :: fake_orbs
 
@@ -3542,54 +3542,30 @@ subroutine input_check_psi_id(inputpsi, input_wf_format, dir_output, orbs, lorbs
   !if the wavefunctions are all present
   !otherwise switch to normal input guess
   if (inputpsi == 'INPUT_PSI_DISK_WVL') then
-     ! Test ETSF file.
-     inquire(file=trim(dir_output)//"wavefunction.etsf",exist=onefile)
-     if (onefile) then
-        input_wf_format = WF_FORMAT_ETSF
-     else
-        call verify_file_presence(trim(dir_output)//"wavefunction",orbs,input_wf_format,nproc)
-     end if
-     if (input_wf_format == WF_FORMAT_NONE) then
-        if (iproc==0) call yaml_warning('Missing wavefunction files, switch to normal input guess')
-        call inputpsiid_set_policy(ENUM_SCRATCH,inputpsi)
-        !inputpsi=INPUT_PSI_LCAO
-     end if
-  end if
-  ! Test if the files are there for initialization via reading files
-  if (inputpsi == 'INPUT_PSI_DISK_LINEAR') then
+     ok = io_files_exists(trim(dir_output), "wavefunction", orbs, input_wf_format)
+  else if (inputpsi == 'INPUT_PSI_DISK_LINEAR') then
      do ifrag=1,nfrag
-        ! Test ETSF file.
-        inquire(file=trim(dir_output)//"minBasis.etsf",exist=onefile)
-        if (onefile) then
-           input_wf_format = WF_FORMAT_ETSF
+        if (.not. frag_calc) then
+           ok = io_files_exists(trim(dir_output)//trim(frag_dir(ifrag)), "minBasis", &
+                lorbs, input_wf_format)
         else
-           if (.not. frag_calc) then
-               call verify_file_presence(trim(dir_output)//trim(frag_dir(ifrag))//"minBasis",lorbs,&
-                    input_wf_format,nproc)
-           else
-               ! there might be a better way of doing this rather than making the fake_orbs, but this seems easiest for now
-               call nullify_orbitals_data(fake_orbs)
-               call min_orbs_to_orbs_point(ref_frags(ifrag)%fbasis%forbs,fake_orbs)
-               ! only at the gamma point
-               fake_orbs%iokpt = f_malloc_ptr(fake_orbs%norb,id='fake_orbs%iokpt')
-               fake_orbs%iokpt = 1
-               fake_orbs%isorb = 0
-               fake_orbs%norbp = fake_orbs%norb
-               call verify_file_presence(trim(dir_output)//trim(frag_dir(ifrag))//"minBasis",fake_orbs,&
-                    input_wf_format,nproc)
-               call deallocate_orbs(fake_orbs)
-           end if
-        end if
-        if (input_wf_format == WF_FORMAT_NONE) then
-           if (iproc==0) call yaml_warning('Missing wavefunction files, switch to normal input guess')
-           call inputpsiid_set_policy(ENUM_SCRATCH,inputpsi)
-           !inputpsi=INPUT_PSI_LINEAR_AO
-           ! if one directory doesn't exist, throw an error than exit
-           !*!*if (nfrag > 1) call f_err_throw('Fragment calculation cannot be done without template',&
-           !*!*     err_name='BIGDFT_INPUT_VARIABLES_ERROR')
-           exit
+           ! there might be a better way of doing this rather than making the fake_orbs, but this seems easiest for now
+           call nullify_orbitals_data(fake_orbs)
+           call min_orbs_to_orbs_point(ref_frags(ifrag)%fbasis%forbs,fake_orbs)
+           ! only at the gamma point
+           fake_orbs%iokpt = f_malloc_ptr(fake_orbs%norb,id='fake_orbs%iokpt')
+           fake_orbs%iokpt = 1
+           fake_orbs%isorb = 0
+           fake_orbs%norbp = fake_orbs%norb
+           ok = io_files_exists(trim(dir_output)//trim(frag_dir(ifrag)), "minBasis", &
+                fake_orbs, input_wf_format)
+           call deallocate_orbs(fake_orbs)
         end if
      end do
+  end if
+  if (.not. ok) then
+     if (iproc==0) call yaml_warning('Missing wavefunction files, switch to normal input guess')
+     call inputpsiid_set_policy(ENUM_SCRATCH,inputpsi)
   end if
 END SUBROUTINE input_check_psi_id
 

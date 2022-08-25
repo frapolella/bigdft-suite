@@ -35,27 +35,51 @@ module io
 
   contains
 
-    function io_files_exists(directory,radical,orbs) result(yes)
-      use module_interfaces, only: verify_file_presence
+    function io_files_exists(directory,radical,orbs,file_format) result(yes)
       use module_bigdft_output
       use module_bigdft_mpi
       use module_types, only: orbitals_data
       implicit none
       character(len=*), intent(in) :: directory,radical
       type(orbitals_data), intent(in) :: orbs
+      integer, intent(out), optional :: file_format
       logical :: yes
       !local variables
-      logical :: onefile
-      integer :: input_wf_format,ipos
+      character(len=500) :: filename
+      logical :: onefile,allfiles
+      integer :: input_wf_format,ipos,iorb,ispinor,iorb_out,ifmt
+      integer, dimension(2), parameter :: fmts = (/ WF_FORMAT_PLAIN, WF_FORMAT_BINARY /)
 
       ! Test ETSF file.
       call f_file_exists(file=directory+radical+".etsf",exists=onefile)
       if (onefile) then
          input_wf_format = WF_FORMAT_ETSF
       else
-         call verify_file_presence(directory+radical,orbs,input_wf_format,bigdft_mpi%nproc)
+         input_wf_format = WF_FORMAT_NONE
+         do ifmt = 1, size(fmts)
+            allfiles=.true.
+            loop_plain: do iorb=1,orbs%norbp
+               do ispinor=1,orbs%nspinor
+                  call filename_of_iorb(fmts(ifmt) == WF_FORMAT_BINARY, &
+                       directory+radical,orbs,iorb,ispinor,filename,iorb_out)
+                  inquire(file=filename,exist=onefile)
+                  allfiles=allfiles .and. onefile
+                  if (.not. allfiles) then
+                     exit loop_plain
+                  end if
+               end do
+            end do loop_plain
+            !reduce the result among the other processors
+            if (bigdft_mpi%nproc > 1) call fmpi_allreduce(allfiles,1,FMPI_LAND,comm=bigdft_mpi%mpi_comm)
+
+            if (allfiles) then
+               input_wf_format=fmts(ifmt)
+               exit
+            end if
+         end do
       end if
       yes=input_wf_format /= WF_FORMAT_NONE
+      if (present(file_format)) file_format = input_wf_format
     end function io_files_exists
 
     !> Write all my wavefunctions in files by calling writeonewave
