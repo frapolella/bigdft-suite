@@ -25,7 +25,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
        & XC_potential, communicate_density, copy_old_wavefunctions, &
        denspot_set_history, &
        & gaussian_pswf_basis, local_analysis, &
-       & orbitals_descriptors, sumrho, system_initialization,readmywaves,FullHamiltonianApplication
+       & orbitals_descriptors, sumrho, system_initialization,FullHamiltonianApplication
   use gaussians, only: deallocate_gwf
   use module_fragments
   use constrained_dft
@@ -55,7 +55,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   use public_enums
   use module_input_keys, only: SIC_data_null,print_dft_parameters,inputpsiid_set_policy,set_inputpsiid
   use orbitalbasis
-  use io, only: plot_density,io_files_exists, writemywaves
+  use io, only: plot_density,io_files_exists, writemywaves, readmywaves
   use PSbox, only: PS_gather
   use foe_common, only: init_foe
   use test_mpi_wrappers, only: test_mpi_alltoallv
@@ -1147,8 +1147,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
               hpsi_perturbed=f_malloc(max(KSwfn%orbs%npsidim_orbs,KSwfn%orbs%npsidim_comp),id='hpsi_perturbed')
               h2psi_perturbed=f_malloc(max(KSwfn%orbs%npsidim_orbs,KSwfn%orbs%npsidim_comp),id='hpsi_perturbed')
               call readmywaves(iproc,trim(in%dir_perturbation)// "wavefunction",input_wf_format,KSwfn%orbs,&
-                   n1,n2,n3,KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),atoms,rxyz_tmp,rxyz,  &
-                   KSwfn%Lzd%Glr%wfd,psi_perturbed)
+                   KSwfn%Lzd%Glr,atoms,rxyz_tmp,rxyz,psi_perturbed)
 
               !apply the hamiltonian to the perturbed wavefunctions
               !allocate the potential in the full box

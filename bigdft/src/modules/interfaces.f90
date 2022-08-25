@@ -695,28 +695,6 @@ module module_interfaces
       end interface
 
       interface
-        subroutine readmywaves(iproc,filename,iformat,orbs,n1,n2,n3,hx,hy,hz,at,rxyz_old,rxyz,  &
-         wfd,psi,orblist,pawrhoij)
-         use module_precisions, only: gp,dp,wp
-         use module_types
-         use compression
-         use m_pawrhoij
-         implicit none
-         integer, intent(in) :: iproc,n1,n2,n3, iformat
-         real(gp), intent(in) :: hx,hy,hz
-         type(wavefunctions_descriptors), intent(in) :: wfd
-         type(orbitals_data), intent(inout) :: orbs
-         type(atoms_data), intent(in) :: at
-         real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-         integer, dimension(orbs%norb), optional :: orblist
-         real(gp), dimension(3,at%astruct%nat), intent(out) :: rxyz_old
-         real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f,orbs%nspinor,orbs%norbp), intent(out) :: psi
-         character(len=*), intent(in) :: filename
-         type(pawrhoij_type), dimension(at%astruct%nat), intent(inout), optional :: pawrhoij
-        END SUBROUTINE readmywaves
-      end interface
-
-      interface
         subroutine readwavetoisf(lstat, filename, formatted, hx, hy, hz, &
            & n1, n2, n3, nspinor, psiscf)
         use module_precisions, only: gp,dp,wp

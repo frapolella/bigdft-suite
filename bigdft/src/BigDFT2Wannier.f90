@@ -27,7 +27,7 @@ program BigDFT2Wannier
    use communications, only: transpose_v, untranspose_v
    use bounds, only: ext_buffers
    use locreg_operations
-   use io, only: writemywaves
+   use io, only: writemywaves, readmywaves
    use locregs_init, only: lr_set
    use f_allreduce
    use at_domain, only: domain_periodic_dims
@@ -298,9 +298,8 @@ program BigDFT2Wannier
          orbsv%eval = f_malloc_ptr(orbsv%norb*orbsv%nkpts,id='orbsv%eval')
 
          filename= trim(input%dir_output) // 'virtuals'
-         call readmywaves(iproc,filename,iformat,orbsv,lzd%Glr%d%n1,lzd%Glr%d%n2,lzd%Glr%d%n3, &
-              & input%hx,input%hy,input%hz,atoms,rxyz_old,atoms%astruct%rxyz,  & 
-              lzd%Glr%wfd,psi_etsfv)
+         call readmywaves(iproc,filename,iformat,orbsv,lzd%Glr, &
+              atoms,rxyz_old,atoms%astruct%rxyz,psi_etsfv)
          call f_free_ptr(orbsv%eval)
          
          if(nproc > 1) then
@@ -525,8 +524,8 @@ program BigDFT2Wannier
       !call f_zero(orbs%norb*orbs%nkpts,orbs%eval)
       if(orbs%norbp > 0) then
             filename=trim(input%dir_output) // 'wavefunction'
-            call readmywaves(iproc,filename,iformat,orbs,lzd%Glr%d%n1,lzd%Glr%d%n2,lzd%Glr%d%n3,&
-            input%hx,input%hy,input%hz,atoms,rxyz_old,atoms%astruct%rxyz,lzd%Glr%wfd,psi_etsf(1,1))
+            call readmywaves(iproc,filename,iformat,orbs,lzd%Glr, &
+                 atoms,rxyz_old,atoms%astruct%rxyz,psi_etsf(1,1))
       end if
       ! For bin files, the eigenvalues are distributed, so reduce them
       if((filetype == 'bin' .or. filetype == 'BIN') .and. nproc > 0) then
@@ -558,8 +557,8 @@ program BigDFT2Wannier
       !call f_zero(orbsv%norb*orbsv%nkpts,orbsv%eval)
       if(orbsv%norbp > 0 .and. .not. residentity) then
          filename=trim(input%dir_output) // 'virtuals'
-            call readmywaves(iproc,filename,iformat,orbsv,lzd%Glr%d%n1,lzd%Glr%d%n2,lzd%Glr%d%n3,&
-            input%hx,input%hy,input%hz,atoms,rxyz_old,atoms%astruct%rxyz,lzd%Glr%wfd,psi_etsf(1,1+orbs%norbp),virt_list)
+            call readmywaves(iproc,filename,iformat,orbsv,lzd%Glr, &
+                 atoms,rxyz_old,atoms%astruct%rxyz,psi_etsf(1,1+orbs%norbp),virt_list)
       end if
       ! For bin files, the eigenvalues are distributed, so reduce them
       if(residentity)then
@@ -2232,8 +2231,7 @@ subroutine write_unk_bin(Glr,orbs,orbsv,orbsb,input,atoms,rxyz,n_occ,n_virt,virt
       nullify(orbs%eval)
       orbs%eval = f_malloc_ptr(n_occ*orbs%nkpts,id='orbs%eval')
       filename=trim(input%dir_output) // 'wavefunction'
-      call readmywaves(0,filename,iformat,orbs,Glr%d%n1,Glr%d%n2,Glr%d%n3,input%hx,input%hy,input%hz,atoms,rxyz_old,rxyz,  & 
-      Glr%wfd,psi_etsf(1,1))
+      call readmywaves(0,filename,iformat,orbs,Glr,atoms,rxyz_old,rxyz,psi_etsf(1,1))
       call f_free_ptr(orbs%eval)
    end if
 
@@ -2242,8 +2240,7 @@ subroutine write_unk_bin(Glr,orbs,orbsv,orbsb,input,atoms,rxyz,n_occ,n_virt,virt
       filename=trim(input%dir_output) // 'virtuals'
       call f_free_ptr(orbsv%eval)
       orbsv%eval = f_malloc_ptr(n_virt*orbsv%nkpts,id='orbsv%eval')
-      call readmywaves(0,filename,iformat,orbsv,Glr%d%n1,Glr%d%n2,Glr%d%n3,input%hx,input%hy,input%hz,atoms,rxyz_old,rxyz,  & 
-      Glr%wfd,psi_etsf(1,1+n_occ),virt_list)
+      call readmywaves(0,filename,iformat,orbsv,Glr,atoms,rxyz_old,rxyz,psi_etsf(1,1+n_occ),virt_list)
       call f_free_ptr(orbsv%eval)
    end if
 

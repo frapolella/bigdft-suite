@@ -56,9 +56,10 @@ module compression
   ! API used outside liborbs:
   public :: deallocate_wfd
   public :: init_wfd_from_full_grids, init_wfd_from_sub_grids
-  public :: init_wfd_from_disk, init_wfd_from_disk_with_format
   public :: wfd_keys_from_buffer, wfd_keys_broadcast
-  public :: copy_wfd, dump_wfd_bin, dump_wfd_txt, dump_array_bin, dump_array_txt
+  public :: copy_wfd
+  public :: read_array_bin, read_array_txt, dump_array_bin, dump_array_txt
+  public :: read_wfd_bin, read_wfd_txt, dump_wfd_bin, dump_wfd_txt
   public :: segment_to_grid, local_segment_to_grid, wfd_check
   public :: wfd_compress, wfd_decompress
 
@@ -992,44 +993,6 @@ contains
 
   end subroutine full_coefficients
 
-  subroutine init_wfd_from_disk(wfd, unit)
-    use liborbs_errors
-    implicit none
-    type(wavefunctions_descriptors), intent(out) :: wfd
-    integer, intent(in) :: unit
-
-    integer :: i_stat, iseg
-    
-    read(unit, iostat = i_stat) wfd%nvctr_c, wfd%nvctr_f
-    if (f_err_raise(i_stat /= 0, 'nvctr read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
-    read(unit, iostat = i_stat) wfd%nseg_c, wfd%nseg_f
-    if (f_err_raise(i_stat /= 0, 'nseg read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
-    call allocate_wfd(wfd)
-    do iseg = 1, wfd%nseg_c + wfd%nseg_f
-       read(unit, iostat = i_stat) wfd%keygloc(1:2,iseg), wfd%keyglob(1:2,iseg), wfd%keyvloc(iseg), wfd%keyvglob(iseg)
-       if (f_err_raise(i_stat /= 0, 'keys read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
-    end do
-  end subroutine init_wfd_from_disk
-
-  subroutine init_wfd_from_disk_with_format(wfd, unit)
-    use liborbs_errors
-    implicit none
-    type(wavefunctions_descriptors), intent(out) :: wfd
-    integer, intent(in) :: unit
-
-    integer :: i_stat, iseg
-    
-    read(unit, *, iostat = i_stat) wfd%nvctr_c, wfd%nvctr_f
-    if (f_err_raise(i_stat /= 0, 'nvctr read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
-    read(unit, *, iostat = i_stat) wfd%nseg_c, wfd%nseg_f
-    if (f_err_raise(i_stat /= 0, 'nseg read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
-    call allocate_wfd(wfd)
-    do iseg = 1, wfd%nseg_c + wfd%nseg_f
-       read(unit, *, iostat = i_stat) wfd%keygloc(1:2,iseg), wfd%keyglob(1:2,iseg), wfd%keyvloc(iseg), wfd%keyvglob(iseg)
-       if (f_err_raise(i_stat /= 0, 'keys read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
-    end do
-  end subroutine init_wfd_from_disk_with_format
-
   subroutine init_wfd_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
     use f_precisions, only: f_byte
     implicit none
@@ -1551,6 +1514,68 @@ contains
     end do
   end subroutine dump_wfd_txt
 
+  subroutine read_wfd_bin(unit, wfd)
+    use liborbs_errors
+    implicit none
+    type(wavefunctions_descriptors), intent(out), optional :: wfd
+    integer, intent(in) :: unit
+
+    integer :: i_stat, iseg, nvctr_c, nvctr_f, nseg_c, nseg_f
+    integer :: ival(6)
+
+    read(unit, iostat = i_stat) nvctr_c, nvctr_f
+    if (f_err_raise(i_stat /= 0, 'nvctr read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
+    read(unit, iostat = i_stat) nseg_c, nseg_f
+    if (f_err_raise(i_stat /= 0, 'nseg read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
+    if (present(wfd)) then
+       wfd%nvctr_c = nvctr_c
+       wfd%nvctr_f = nvctr_f
+       wfd%nseg_c = nseg_c
+       wfd%nseg_f = nseg_f
+       call allocate_wfd(wfd)
+       do iseg = 1, wfd%nseg_c + wfd%nseg_f
+          read(unit, iostat = i_stat) wfd%keygloc(1:2,iseg), wfd%keyglob(1:2,iseg), wfd%keyvloc(iseg), wfd%keyvglob(iseg)
+          if (f_err_raise(i_stat /= 0, 'keys read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
+       end do
+    else
+       do iseg = 1, nseg_c + nseg_f
+          read(unit, iostat = i_stat) ival
+          if (f_err_raise(i_stat /= 0, 'keys read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
+       end do
+    end if
+  end subroutine read_wfd_bin
+
+  subroutine read_wfd_txt(unit, wfd)
+    use liborbs_errors
+    implicit none
+    type(wavefunctions_descriptors), intent(out), optional :: wfd
+    integer, intent(in) :: unit
+
+    integer :: i_stat, iseg, nvctr_c, nvctr_f, nseg_c, nseg_f
+    integer :: ival(6)
+
+    read(unit, *, iostat = i_stat) nvctr_c, nvctr_f
+    if (f_err_raise(i_stat /= 0, 'nvctr read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
+    read(unit, *, iostat = i_stat) nseg_c, nseg_f
+    if (f_err_raise(i_stat /= 0, 'nseg read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
+    if (present(wfd)) then
+       wfd%nvctr_c = nvctr_c
+       wfd%nvctr_f = nvctr_f
+       wfd%nseg_c = nseg_c
+       wfd%nseg_f = nseg_f
+       call allocate_wfd(wfd)
+       do iseg = 1, wfd%nseg_c + wfd%nseg_f
+          read(unit, *, iostat = i_stat) wfd%keygloc(1:2,iseg), wfd%keyglob(1:2,iseg), wfd%keyvloc(iseg), wfd%keyvglob(iseg)
+          if (f_err_raise(i_stat /= 0, 'keys read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
+       end do
+    else
+       do iseg = 1, nseg_c + nseg_f
+          read(unit, *, iostat = i_stat) ival
+          if (f_err_raise(i_stat /= 0, 'keys read error', err_id = LIBORBS_COMPRESSION_ERROR())) return
+       end do
+    end if
+  end subroutine read_wfd_txt
+
   subroutine dump_array_bin(wfd, unit, arr_c, arr_f, n1, n12)
     use liborbs_precisions
     implicit none
@@ -1618,5 +1643,55 @@ contains
        enddo
     enddo
   end subroutine dump_array_txt
+
+  subroutine read_array_bin(wfd, unit, arr)
+    use liborbs_precisions
+    use liborbs_errors
+    implicit none
+    type(wavefunctions_descriptors), intent(in) :: wfd
+    integer, intent(in) :: unit
+    real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f), intent(out) :: arr
+
+    integer :: istat, i1, i2, i3, j
+    
+    do j = 1, wfd%nvctr_c
+       read(unit, iostat = istat) i1, i2, i3, arr(j)
+       if (f_err_raise(istat /= 0, "cannot read psi coarse values.", &
+            err_id = LIBORBS_COMPRESSION_ERROR())) return
+    end do
+    do j = 1, wfd%nvctr_f
+       read(unit, iostat = istat) i1, i2, i3, arr(wfd%nvctr_c + 7*(j-1) + 1), &
+            arr(wfd%nvctr_c + 7*(j-1) + 2), arr(wfd%nvctr_c + 7*(j-1) + 3), &
+            arr(wfd%nvctr_c + 7*(j-1) + 4), arr(wfd%nvctr_c + 7*(j-1) + 5), &
+            arr(wfd%nvctr_c + 7*(j-1) + 6), arr(wfd%nvctr_c + 7*(j-1) + 7)
+       if (f_err_raise(istat /= 0, "cannot read psi fine values.", &
+            err_id = LIBORBS_COMPRESSION_ERROR())) return
+    end do
+  end subroutine read_array_bin
+
+  subroutine read_array_txt(wfd, unit, arr)
+    use liborbs_precisions
+    use liborbs_errors
+    implicit none
+    type(wavefunctions_descriptors), intent(in) :: wfd
+    integer, intent(in) :: unit
+    real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f), intent(out) :: arr
+
+    integer :: istat, i1, i2, i3, j
+    
+    do j = 1, wfd%nvctr_c
+       read(unit, *, iostat = istat) i1, i2, i3, arr(j)
+       if (f_err_raise(istat /= 0, "cannot read psi coarse values.", &
+            err_id = LIBORBS_COMPRESSION_ERROR())) return
+    end do
+    do j = 1, wfd%nvctr_f
+       read(unit, *, iostat = istat) i1, i2, i3, arr(wfd%nvctr_c + 7*(j-1) + 1), &
+            arr(wfd%nvctr_c + 7*(j-1) + 2), arr(wfd%nvctr_c + 7*(j-1) + 3), &
+            arr(wfd%nvctr_c + 7*(j-1) + 4), arr(wfd%nvctr_c + 7*(j-1) + 5), &
+            arr(wfd%nvctr_c + 7*(j-1) + 6), arr(wfd%nvctr_c + 7*(j-1) + 7)
+       if (f_err_raise(istat /= 0, "cannot read psi fine values.", &
+            err_id = LIBORBS_COMPRESSION_ERROR())) return
+    end do
+  end subroutine read_array_txt
   
 end module compression

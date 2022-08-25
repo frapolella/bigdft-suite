@@ -11,7 +11,7 @@ module locregs
   use liborbs_precisions
   use dynamic_memory
   use box, only: cell,box_iterator
-  use compression
+  use compression, wfd_read_array_bin => read_array_bin, wfd_read_array_txt => read_array_txt
   use bounds, only: convolutions_bounds
   implicit none
 
@@ -75,6 +75,15 @@ module locregs
   public :: array_dim, grid_dim
   public :: print_lr_compression
   public :: wnrm
+  public :: read_lr_txt, read_lr_bin
+  public :: read_array_txt, read_array_bin
+
+  interface read_array_txt
+     module procedure read_array_plain_txt, read_array_compress_txt
+  end interface read_array_txt
+  interface read_array_bin
+     module procedure read_array_plain_bin, read_array_compress_bin
+  end interface read_array_bin
 
   public :: extract_lr,gather_locreg_storage
   public :: lr_storage_free,lr_storage_init
@@ -2514,5 +2523,119 @@ contains
       END FUNCTION im_im_cmplx_prod
 
     END SUBROUTINE acc_from_tensprod_cossin
+
+    ! Warning, currently only read wfd part
+    subroutine read_lr_bin(unit, lr)
+      implicit none
+      type(locreg_descriptors), intent(inout), optional :: lr
+      integer, intent(in) :: unit
+
+      if (present(lr)) then
+         call read_wfd_bin(unit, lr%wfd)
+      else
+         call read_wfd_bin(unit)
+      end if
+    end subroutine read_lr_bin
+    subroutine read_lr_txt(unit, lr)
+      implicit none
+      type(locreg_descriptors), intent(inout), optional :: lr
+      integer, intent(in) :: unit
+
+      if (present(lr)) then
+         call read_wfd_txt(unit, lr%wfd)
+      else
+         call read_wfd_txt(unit)
+      end if
+    end subroutine read_lr_txt
+
+    subroutine read_array_plain_bin(lr, unit, arr)
+      use liborbs_precisions
+      use liborbs_errors
+      use f_utils
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+      integer, intent(in) :: unit
+      real(wp), dimension(0:lr%mesh_coarse%ndims(1)-1, 2, &
+           0:lr%mesh_coarse%ndims(2)-1, 2, &
+           0:lr%mesh_coarse%ndims(3)-1, 2), intent(out) :: arr
+
+      integer :: istat, i1, i2, i3, j
+      real(wp) :: t0, t1, t2, t3, t4, t5, t6, t7
+
+      call f_zero(arr)
+      do j = 1, lr%wfd%nvctr_c
+         read(unit, iostat = istat) i1, i2, i3, t0
+         if (f_err_raise(istat /= 0, "cannot read psi coarse values.", &
+              err_id = LIBORBS_LOCREG_ERROR())) return
+         arr(i1, 1, i2, 1, i3, 1) = t0
+      end do
+      do j = 1, lr%wfd%nvctr_f
+         read(unit, iostat = istat) i1, i2, i3, t1, t2, t3, t4, t5, t6, t7
+         if (f_err_raise(istat /= 0, "cannot read psi fine values.", &
+              err_id = LIBORBS_LOCREG_ERROR())) return
+         arr(i1, 2, i2, 1, i3, 1) = t1
+         arr(i1, 1, i2, 2, i3, 1) = t2
+         arr(i1, 2, i2, 2, i3, 1) = t3
+         arr(i1, 1, i2, 1, i3, 2) = t4
+         arr(i1, 2, i2, 1, i3, 2) = t5
+         arr(i1, 1, i2, 2, i3, 2) = t6
+         arr(i1, 2, i2, 2, i3, 2) = t7
+      end do
+    end subroutine read_array_plain_bin
+
+    subroutine read_array_plain_txt(lr, unit, arr)
+      use liborbs_precisions
+      use liborbs_errors
+      use f_utils
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+      integer, intent(in) :: unit
+      real(wp), dimension(0:lr%mesh_coarse%ndims(1)-1, 2, &
+           0:lr%mesh_coarse%ndims(2)-1, 2, &
+           0:lr%mesh_coarse%ndims(3)-1, 2), intent(out) :: arr
+
+      integer :: istat, i1, i2, i3, j
+      real(wp) :: t0, t1, t2, t3, t4, t5, t6, t7
+
+      call f_zero(arr)
+      do j = 1, lr%wfd%nvctr_c
+         read(unit, *, iostat = istat) i1, i2, i3, t0
+         if (f_err_raise(istat /= 0, "cannot read psi coarse values.", &
+              err_id = LIBORBS_LOCREG_ERROR())) return
+         arr(i1, 1, i2, 1, i3, 1) = t0
+      end do
+      do j = 1, lr%wfd%nvctr_f
+         read(unit, *, iostat = istat) i1, i2, i3, t1, t2, t3, t4, t5, t6, t7
+         if (f_err_raise(istat /= 0, "cannot read psi fine values.", &
+              err_id = LIBORBS_LOCREG_ERROR())) return
+         arr(i1, 2, i2, 1, i3, 1) = t1
+         arr(i1, 1, i2, 2, i3, 1) = t2
+         arr(i1, 2, i2, 2, i3, 1) = t3
+         arr(i1, 1, i2, 1, i3, 2) = t4
+         arr(i1, 2, i2, 1, i3, 2) = t5
+         arr(i1, 1, i2, 2, i3, 2) = t6
+         arr(i1, 2, i2, 2, i3, 2) = t7
+      end do
+    end subroutine read_array_plain_txt
+
+    subroutine read_array_compress_bin(lr, unit, arr)
+      use liborbs_precisions
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+      integer, intent(in) :: unit
+      real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(out) :: arr
+
+      call wfd_read_array_bin(lr%wfd, unit, arr)
+    end subroutine read_array_compress_bin
+
+    subroutine read_array_compress_txt(lr, unit, arr)
+      use liborbs_precisions
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+      integer, intent(in) :: unit
+      real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(out) :: arr
+
+      call wfd_read_array_txt(lr%wfd, unit, arr)
+    end subroutine read_array_compress_txt
 
 end module locregs

@@ -621,8 +621,8 @@ program utilities
                    call f_memcpy(src=phi_tmp, dest=phi)
                    call f_free(phi_tmp)
 
-                   call read_psi_compress(iunit, .true., lzd%llr(ilr)%wfd%nvctr_c, lzd%llr(ilr)%wfd%nvctr_f, &
-                        phi(npsidim_orbs+1:npsidim_orbs+nsize), lstat, error)
+                   call read_array_txt(lzd%llr(ilr), iunit, &
+                        phi(npsidim_orbs+1:npsidim_orbs+nsize))
 
                    npsidim_orbs = npsidim_orbs + nsize
 

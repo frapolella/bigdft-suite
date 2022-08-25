@@ -841,9 +841,8 @@ program WaCo
      orbs%eval = f_malloc_ptr(orbs%norb*orbs%nkpts,id='orbs%eval')
      if(orbs%norbp > 0) then
         filename=trim(input%dir_output) // 'wavefunction'
-        call readmywaves(iproc,filename,iformat,orbs,Glr%d%n1,Glr%d%n2,Glr%d%n3,&
-             & input%hx,input%hy,input%hz,atoms,rxyz_old,atoms%astruct%rxyz,  & 
-             Glr%wfd,psi(1,1))
+        call readmywaves(iproc,filename,iformat,orbs,Glr,&
+             atoms,rxyz_old,atoms%astruct%rxyz,psi(1,1))
         !call f_free_ptr(orbs%eval)
      end if
 
@@ -864,9 +863,8 @@ program WaCo
         filename=trim(input%dir_output) // 'virtuals'
         if(associated(orbsv%eval)) nullify(orbsv%eval)
         orbsv%eval = f_malloc_ptr(orbsv%norb*orbsv%nkpts,id='orbsv%eval')
-        call readmywaves(iproc,filename,iformat,orbsv,Glr%d%n1,Glr%d%n2,Glr%d%n3,&
-             & input%hx,input%hy,input%hz,atoms,rxyz_old,atoms%astruct%rxyz,  & 
-             Glr%wfd,psi(1,1+orbs%norbp),virt_list)
+        call readmywaves(iproc,filename,iformat,orbsv,Glr,&
+             atoms,rxyz_old,atoms%astruct%rxyz,psi(1,1+orbs%norbp),virt_list)
         call f_free_ptr(orbsv%eval)
      end if
 

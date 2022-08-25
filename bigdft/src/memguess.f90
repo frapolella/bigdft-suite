@@ -2450,6 +2450,7 @@ subroutine take_proj_from_file(filename, hx, hy, hz, nl, at, rxyz, &
   use public_enums, only: WF_FORMAT_PLAIN, WF_FORMAT_BINARY, WF_FORMAT_ETSF
   use module_input_keys, only: wave_format_from_filename
   use at_domain, only: domain_periodic_dims
+  use io
   implicit none
   real(gp), intent(in) :: hx,hy,hz
   integer, intent(inout) :: ikpt, iat, iproj, icplx
@@ -2489,10 +2490,7 @@ subroutine take_proj_from_file(filename, hx, hy, hz, nl, at, rxyz, &
      end if
 
      call readonewave(99, (iformat == WF_FORMAT_PLAIN),iproj,0,&
-          nl%projs(iat)%region%plr%mesh_coarse%ndims(1)-1,&
-          nl%projs(iat)%region%plr%mesh_coarse%ndims(2)-1,&
-          nl%projs(iat)%region%plr%mesh_coarse%ndims(3)-1, &
-          & hx,hy,hz,at,nl%projs(iat)%region%plr%wfd,rxyz_file,rxyz,nl%shared_proj,eproj,psifscf)
+          nl%projs(iat)%region%plr,at,rxyz_file,rxyz,nl%shared_proj,eproj,psifscf)
 
      close(99)
 
@@ -2518,6 +2516,7 @@ subroutine take_psi_from_file(filename,in_frag,hgrids,lr,at,rxyz,orbs,psi,iorbp,
    use public_enums
    use locregs
    use at_domain, only: domain_periodic_dims
+   use io
    implicit none
    integer, intent(inout) :: iorbp, ispinor
    real(gp), dimension(3), intent(in) :: hgrids
@@ -2620,11 +2619,8 @@ subroutine take_psi_from_file(filename,in_frag,hgrids,lr,at,rxyz,orbs,psi,iorbp,
 
       !@todo geocode should be passed in the localisation regions descriptors
       if (in_name /= 'min') then
-         call readonewave(99, (iformat == WF_FORMAT_PLAIN),iorbp,0,&
-              lr%mesh_coarse%ndims(1)-1,&
-              lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
-              & hgrids(1),hgrids(2),hgrids(3),at,lr%wfd,rxyz_file,rxyz,&
-              & psi(1,ispinor),eval_fake,psifscf)
+         call readonewave(99, (iformat == WF_FORMAT_PLAIN),iorbp,0,lr, &
+              & at,rxyz_file,rxyz,psi(1,ispinor),eval_fake,psifscf)
       else
          !call readonewave_linear(99, (iformat == WF_FORMAT_PLAIN),iorbp,0,&
          !     lr%d%n1,lr%d%n2,lr%d%n3,hx,hy,hz,at,Lzd%llr(1),rxyz_file,rxyz,&

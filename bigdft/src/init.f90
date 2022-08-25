@@ -1486,11 +1486,11 @@ END SUBROUTINE input_memory_linear
 
 !> Input wavefunctions from disk
 !! Read the wavefunctions from the directory dir_output (<outdir>/data-<name>)
-subroutine input_wf_disk(iproc, nproc, input_wf_format, n1, n2, n3, hx, hy, hz, &
-     in, atoms, rxyz, GPU, Lzd, wfd, orbs, psi, denspot, nlpsp, paw)
+subroutine input_wf_disk(iproc, nproc, input_wf_format, &
+     in, atoms, rxyz, GPU, Lzd, orbs, psi, denspot, nlpsp, paw)
   use module_precisions
   use module_types
-  use module_interfaces, only: readmywaves
+  use io, only: readmywaves
   use public_enums
   use compression
   use locregs
@@ -1500,15 +1500,12 @@ subroutine input_wf_disk(iproc, nproc, input_wf_format, n1, n2, n3, hx, hy, hz, 
   implicit none
 
   integer, intent(in) :: iproc, nproc, input_wf_format
-  integer, intent(in) :: n1, n2, n3
-  real(gp), intent(in) :: hx, hy, hz
   type(input_variables), intent(in) :: in
   type(atoms_data), intent(in) :: atoms
   type(GPU_pointers), intent(inout) :: GPU
   type(local_zone_descriptors), intent(in) :: Lzd
   real(gp), dimension(3, atoms%astruct%nat), intent(in) :: rxyz
 !  real(gp), dimension(3, atoms%astruct%nat), intent(out) :: rxyz_old
-  type(wavefunctions_descriptors), intent(in) :: wfd
   type(orbitals_data), intent(inout) :: orbs
   real(wp), dimension(:), pointer :: psi
   type(paw_objects), intent(inout) :: paw
@@ -1526,11 +1523,11 @@ subroutine input_wf_disk(iproc, nproc, input_wf_format, n1, n2, n3, hx, hy, hz, 
 
   if (paw%usepaw) then
      call readmywaves(iproc,trim(in%dir_output) // "wavefunction", input_wf_format, &
-          & orbs,n1,n2,n3,hx,hy,hz,atoms,rxyz_old,rxyz,wfd,psi,pawrhoij=paw%pawrhoij)
+          & orbs,lzd%glr,atoms,rxyz_old,rxyz,psi,pawrhoij=paw%pawrhoij)
      call input_wf_disk_paw(iproc, nproc, atoms, GPU, Lzd, orbs, psi, denspot, nlpsp, paw)
   else
      call readmywaves(iproc,trim(in%dir_output) // "wavefunction", input_wf_format, &
-          & orbs,n1,n2,n3,hx,hy,hz,atoms,rxyz_old,rxyz,wfd,psi)
+          & orbs,lzd%glr,atoms,rxyz_old,rxyz,psi)
   end if
 
   !reduce the value for all the eigenvectors
@@ -2413,22 +2410,19 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      END SUBROUTINE input_wf_memory
   end interface
   interface
-     subroutine input_wf_disk(iproc, nproc, input_wf_format, n1, n2, n3, hx, hy, hz, &
-          in, atoms, rxyz, GPU, Lzd, wfd, orbs, psi, denspot, nlpsp, paw)
+     subroutine input_wf_disk(iproc, nproc, input_wf_format, &
+          in, atoms, rxyz, GPU, Lzd, orbs, psi, denspot, nlpsp, paw)
        use module_precisions
        use module_types
        use compression
        use locregs
        implicit none
        integer, intent(in) :: iproc, nproc, input_wf_format
-       integer, intent(in) :: n1, n2, n3
-       real(gp), intent(in) :: hx, hy, hz
        type(input_variables), intent(in) :: in
        type(atoms_data), intent(in) :: atoms
        type(GPU_pointers), intent(inout) :: GPU
        type(local_zone_descriptors), intent(in) :: Lzd
        real(gp), dimension(3, atoms%astruct%nat), intent(in) :: rxyz
-       type(wavefunctions_descriptors), intent(in) :: wfd
        type(orbitals_data), intent(inout) :: orbs
        real(wp), dimension(:), pointer :: psi
        type(paw_objects), intent(inout) :: paw
@@ -2755,10 +2749,8 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         call yaml_mapping_open('Input Hamiltonian')
         call yaml_map('Policy','Reading Wavefunctions from disk')
      end if
-     call input_wf_disk(iproc, nproc, input_wf_format, KSwfn%Lzd%Glr%mesh_coarse%ndims(1)-1,&
-          KSwfn%Lzd%Glr%mesh_coarse%ndims(2)-1,KSwfn%Lzd%Glr%mesh_coarse%ndims(3)-1,&
-          KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
-          in, atoms, rxyz, GPU, KSwfn%Lzd, KSwfn%Lzd%Glr%wfd, KSwfn%orbs, KSwfn%psi, denspot, nlpsp, KSwfn%paw)
+     call input_wf_disk(iproc, nproc, input_wf_format,&
+          in, atoms, rxyz, GPU, KSwfn%Lzd, KSwfn%orbs, KSwfn%psi, denspot, nlpsp, KSwfn%paw)
      if (KSwfn%paw%usepaw) &
           & KSwfn%hpsi = f_malloc_ptr(max(KSwfn%orbs%npsidim_comp, &
           & KSwfn%orbs%npsidim_orbs),id='KSwfn%hpsi')

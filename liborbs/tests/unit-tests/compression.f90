@@ -278,7 +278,7 @@ contains
     close(unit)
 
     open(unit, action = "READ", form = "UNFORMATTED")
-    call init_wfd_from_disk(wfd, unit)
+    call read_wfd_bin(unit, wfd)
     close(unit)
     call verify(wfd == wfdG, "unformatted")
     call deallocate_wfd(wfd)
@@ -295,7 +295,7 @@ contains
     close(unit)
 
     open(unit, action = "READ", form = "FORMATTED")
-    call init_wfd_from_disk_with_format(wfd, unit)
+    call read_wfd_txt(unit, wfd)
     close(unit)
     call verify(wfd == wfdG, "formatted")
     call deallocate_wfd(wfd)
