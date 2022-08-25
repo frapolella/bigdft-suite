@@ -877,7 +877,7 @@ END SUBROUTINE orbs_get_onwhichatom
 subroutine orbs_open_file(orbs, unitwf, name, ln, iformat, iorbp, ispinor)
   use module_types
   use public_enums
-  use module_interfaces, only: open_filename_of_iorb
+  use io, only: open_filename_of_iorb
   implicit none
   type(orbitals_data), intent(in) :: orbs
   integer, intent(in) :: ln, iformat, iorbp, ispinor

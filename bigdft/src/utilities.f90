@@ -44,12 +44,12 @@ program utilities
    use postprocessing_linear, only: CHARGE_ANALYSIS_LOEWDIN, CHARGE_ANALYSIS_MULLIKEN, build_ks_orbitals_postprocessing
    use multipole, only: multipole_analysis_driver_new, init_extract_matrix_lookup, extract_matrix, correct_multipole_origin
    use multipole_base, only: lmax
-   use io, only: io_read_descr_linear, read_psi_compress
+   use io
    use bigdft_run, only: bigdft_init
    use locregs
    ! It's very bad practice to oblige the use of module_interfaces.
    ! If it is not done, it crashes with segfault due to the optional arguments
-   use module_interfaces, only: orbitals_descriptors, open_filename_of_iorb
+   use module_interfaces, only: orbitals_descriptors
    use module_input_dicts, only: merge_input_file_to_dict
    use module_utilities, only: calculate_fragment_multipoles_fn
    use box, only: cell_new

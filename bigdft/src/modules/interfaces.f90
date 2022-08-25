@@ -717,36 +717,6 @@ module module_interfaces
       end interface
 
       interface
-        subroutine open_filename_of_iorb(unitfile,lbin,filename,orbs,iorb,ispinor,iorb_out,iorb_shift,iiorb)
-         use module_precisions, only: gp,dp,wp
-         use module_types
-         implicit none
-         character(len=*), intent(in) :: filename
-         logical, intent(in) :: lbin
-         integer, intent(in) :: iorb,ispinor
-         integer, intent(inout) :: unitfile
-         type(orbitals_data), intent(in) :: orbs
-         integer, intent(out) :: iorb_out
-         integer,intent(in),optional :: iorb_shift,iiorb
-        END SUBROUTINE open_filename_of_iorb
-      end interface
-
-      interface
-        subroutine filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out,iorb_shift,iiorb)
-         use module_precisions, only: gp,dp,wp
-         use module_types
-         implicit none
-         character(len=*), intent(in) :: filename
-         logical, intent(in) :: lbin
-         integer, intent(in) :: iorb,ispinor
-         type(orbitals_data), intent(in) :: orbs
-         character(len=*), intent(out) :: filename_out
-         integer, intent(out) :: iorb_out
-         integer,intent(in),optional :: iorb_shift,iiorb
-        END SUBROUTINE filename_of_iorb
-      end interface
-
-      interface
         subroutine readwavetoisf(lstat, filename, formatted, hx, hy, hz, &
            & n1, n2, n3, nspinor, psiscf)
         use module_precisions, only: gp,dp,wp

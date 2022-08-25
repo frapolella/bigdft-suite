@@ -1467,12 +1467,13 @@ END SUBROUTINE update_psivirt
 subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nspin,psivirt,npsidim)
    use module_precisions
    use module_types
-   use module_interfaces, only: gaussian_pswf_basis,filename_of_iorb,open_filename_of_iorb
+   use module_interfaces, only: gaussian_pswf_basis
    use gaussians, only: gaussian_basis, deallocate_gwf, gaussian_overlap
    use communications_base, only: comms_cubic
    use communications, only: transpose_v
    use locreg_operations, only: workarrays_quartic_convolutions,workarr_precond
    use orbitalbasis
+   use io
    use box
    use bounds
    use locregs

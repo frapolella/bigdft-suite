@@ -155,61 +155,6 @@ subroutine readonewave(unitwf,useFormattedInput,iorb,iproc,n1,n2,n3,&
 
 END SUBROUTINE readonewave
 
-subroutine readwavedescr(lstat, filename, iorb, ispin, ikpt, ispinor, nspinor, fileRI)
-  use module_types
-
-  implicit none
-
-  character(len = *), intent(in) :: filename
-  integer, intent(out) :: iorb, ispin, ikpt, nspinor, ispinor
-  logical, intent(out) :: lstat
-  character(len = 1024), intent(out) :: fileRI
-
-  logical :: exists
-  integer :: i, i_stat
-  character(len = 1) :: code
-
-  lstat = .false.
-
-  !find the value of iorb
-  read(filename(index(filename, ".", back = .true.)+2:len(filename)),*,iostat = i_stat) iorb
-  if (i_stat /= 0) return
-  i = index(filename, "-k", back = .true.)+2
-  read(filename(i:i+2),*,iostat = i_stat) ikpt
-  if (i_stat /= 0) return
-  i = index(filename, "-", back = .true.)+1
-  read(filename(i:i),*,iostat = i_stat) code
-  if (i_stat /= 0) return
-  if (code == "U" .or. code == "N") ispin = 1
-  if (code == "D") ispin = 2
-  ! Test file for other spinor part.
-  nspinor = 1
-  ispinor = 1
-  read(filename(i+1:i+1),*,iostat = i_stat) code
-  if (i_stat /= 0) return
-  if (code == "R") then
-     write(fileRI, "(A)") filename
-     fileRI(i+1:i+1) = "I"
-     inquire(file=trim(fileRI), exist=exists)
-     if (exists) then
-        ispinor = 1
-        nspinor = 2
-     end if
-  end if
-  if (code == "I") then
-     write(fileRI, "(A)") filename
-     fileRI(i+1:i+1) = "R"
-     inquire(file=trim(fileRI), exist=exists)
-     if (exists) then
-        ispinor = 2
-        nspinor = 2
-     end if
-  end if
-
-  lstat = .true.
-END SUBROUTINE readwavedescr
-
-
 !> Given a translation vector, find the inverse one
 subroutine find_inverse(nin,iout,t0_field,t0_l,k1)
   use module_precisions

@@ -315,13 +315,13 @@ subroutine readmywaves(iproc,filename,iformat,orbs,n1,n2,n3,hx,hy,hz,at,rxyz_old
   use module_precisions
   use module_types
   use yaml_output
-  use module_interfaces, only: open_filename_of_iorb
   use public_enums
   use bounds, only: ext_buffers_coarse
   use compression
   use m_pawrhoij
   use at_domain, only: domain_periodic_dims
   use f_utils
+  use io
   use module_bigdft_arrays
   implicit none
   integer, intent(in) :: iproc,n1,n2,n3, iformat
@@ -433,94 +433,6 @@ subroutine readmywaves(iproc,filename,iformat,orbs,n1,n2,n3,hx,hy,hz,at,rxyz_old
 END SUBROUTINE readmywaves
 
 
-!> Associate to the absolute value of orbital a filename which depends of the k-point and
-!! of the spin sign
-subroutine filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out,iorb_shift,iiorb)
-  use module_precisions
-  use module_types
-  implicit none
-  !Arguments
-  character(len=*), intent(in) :: filename
-  logical, intent(in) :: lbin
-  integer, intent(in) :: iorb,ispinor
-  type(orbitals_data), intent(in) :: orbs
-  character(len=*), intent(out) :: filename_out
-  integer, intent(out) :: iorb_out
-  integer, intent(in), optional :: iorb_shift,iiorb
-  !local variables
-  character(len=1) :: spintype,realimag
-  character(len=4) :: f3
-  character(len=7) :: f6
-  character(len=8) :: completename
-  integer :: ikpt
-  real(gp) :: spins
-
-  !calculate k-point
-  ikpt=orbs%iokpt(iorb)
-  write(f3,'(a1,i3.3)') "k", ikpt !not more than 999 kpts
-
-!!$  !ternary example, interesting syntax
-!!$  realimag = .if. modulo(ispinor,2)==0 .then. 'I' .else. 'R'
-
-  !see if the wavefunction is real or imaginary
-  realimag=merge('I','R',modulo(ispinor,2)==0)
-
-!!$  if(modulo(ispinor,2)==0) then
-!!$     realimag='I'
-!!$  else
-!!$     realimag='R'
-!!$  end if
-  !calculate the spin sector
-  spins=orbs%spinsgn(orbs%isorb+iorb)
-!!$  spintype=.if. (orbs%nspinor == 4) .then. merge('A','B',ispinor <=2) &
-!!$       .else. merge('U','D',spins==1.0_gp)
-  if(orbs%nspinor == 4) then
-     spintype=merge('A','B',ispinor <=2)
-!!$     if (ispinor <=2) then
-!!$        spintype='A'
-!!$     else
-!!$        spintype='B'
-!!$     end if
-  else
-     spintype=merge('U','D',spins==1.0_gp)
-!!$     if (spins==1.0_gp) then
-!!$        spintype='U'
-!!$     else
-!!$        spintype='D'
-!!$     end if
-  end if
-  !no spin polarization if nspin=1
-  if (orbs%nspin==1) spintype='N'
-
-  !calculate the actual orbital value
-  iorb_out=iorb+orbs%isorb-(ikpt-1)*orbs%norb
-  !print *,"iorb_out (filename_of_iorb) = ", iorb_out
-  !print *,"ikpt (filename_of_iorb) = ", ikpt
-  !print *,"orbs%isorb (filename_of_iorb) = ", orbs%isorb
-
-  if (present(iorb_shift)) iorb_out = iorb_out + iorb_shift
-
-  if(present(iiorb)) iorb_out = iiorb
-  !purge the value from the spin sign
-  if (spins==-1.0_gp) iorb_out=iorb_out-orbs%norbu
-
-  !value of the orbital
-  write(f6,'(a1,i6.6)') "b", iorb_out
-
-  !complete the information in the name of the orbital
-  completename='-'//f3//'-'//spintype//realimag
-  if (lbin) then
-     filename_out = trim(filename)//completename//".bin."//f6
-     !print *,'complete name <',trim(filename_out),'> end'
- else
-     filename_out = trim(filename)//completename//"."//f6
-     !print *,'complete name <',trim(filename_out),'> end'
- end if
-
-  !print *,'filename: ',filename_out
-end subroutine filename_of_iorb
-
-
 subroutine wfn_filename(filename_out,filename,lbin,ikpt,nspinor,nspin,ispinor,spin,iorb)
   use f_ternary
   use yaml_strings
@@ -542,44 +454,6 @@ subroutine wfn_filename(filename_out,filename,lbin,ikpt,nspinor,nspin,ispinor,sp
        merge('I','R',modulo(ispinor,2)==0)+&
        (.if. lbin .then. '.bin.b' .else. '.b')+iorb**'(i4.4)')
 end subroutine wfn_filename
-  
-
-!> Associate to the absolute value of orbital a filename which depends of the k-point and
-!! of the spin sign
-subroutine open_filename_of_iorb(unitfile,lbin,filename,orbs,iorb,ispinor,iorb_out,iorb_shift,iiorb)
-  use module_types
-  use module_interfaces, only: filename_of_iorb
-  use f_utils
-  implicit none
-  character(len=*), intent(in) :: filename
-  logical, intent(in) :: lbin
-  integer, intent(in) :: iorb,ispinor
-  type(orbitals_data), intent(in) :: orbs
-  !>on entry, it suggests the opening unit. On exit, returns the first valid value to which the unit can be associated
-  integer, intent(inout) :: unitfile
-  integer, intent(out) :: iorb_out
-  integer, intent(in), optional :: iorb_shift,iiorb
-  !local variables
-  character(len=500) :: filename_out
-
-  if(present(iiorb)) then
-     if (present(iorb_shift)) then
-         call filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out,iorb_shift=iorb_shift,iiorb=iiorb)
-     else
-         call filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out,iiorb=iiorb)
-     end if
-     !restore previous behaviour even though the wannier construction can be compromised
-     !call filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out)
-  else
-     if (present(iorb_shift)) then
-         call filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out,iorb_shift=iorb_shift)
-     else
-         call filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out)
-     end if
-  end if
-  call f_open_file(unitfile,file=filename_out,binary=lbin)
-
-end subroutine open_filename_of_iorb
 
 
 !!$subroutine free_wave_to_isf(psiscf)
@@ -2240,8 +2114,8 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
   use module_bigdft_errors
   use module_fragments
   !use internal_io
-  use module_interfaces, only: open_filename_of_iorb, reformat_supportfunctions, plot_wf
-  use io, only: read_coeff_minbasis, io_read_descr_linear, read_psig, io_error, read_matrix_local
+  use module_interfaces, only: reformat_supportfunctions, plot_wf
+  use io
   use locreg_operations, only: lpsi_to_global2
   use public_enums
   use rototranslations
@@ -3393,9 +3267,8 @@ subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,
   use module_precisions
   use module_bigdft_output
   use module_fragments
-  use module_interfaces, only: open_filename_of_iorb
   use locregs, only: locreg_null
-  use io, only: io_read_descr_linear
+  use io
   use public_enums
   use module_bigdft_arrays
   use module_bigdft_mpi
@@ -4420,3 +4293,57 @@ subroutine writemyproj(filename,iformat,orbs,hx,hy,hz,at,rxyz,nl,glr)
   end if
 
 END SUBROUTINE writemyproj
+
+subroutine readwavedescr(lstat, filename, iorb, ispin, ikpt, ispinor, nspinor, fileRI)
+  use module_types
+
+  implicit none
+
+  character(len = *), intent(in) :: filename
+  integer, intent(out) :: iorb, ispin, ikpt, nspinor, ispinor
+  logical, intent(out) :: lstat
+  character(len = 1024), intent(out) :: fileRI
+
+  logical :: exists
+  integer :: i, i_stat
+  character(len = 1) :: code
+
+  lstat = .false.
+
+  !find the value of iorb
+  read(filename(index(filename, ".", back = .true.)+2:len(filename)),*,iostat = i_stat) iorb
+  if (i_stat /= 0) return
+  i = index(filename, "-k", back = .true.)+2
+  read(filename(i:i+2),*,iostat = i_stat) ikpt
+  if (i_stat /= 0) return
+  i = index(filename, "-", back = .true.)+1
+  read(filename(i:i),*,iostat = i_stat) code
+  if (i_stat /= 0) return
+  if (code == "U" .or. code == "N") ispin = 1
+  if (code == "D") ispin = 2
+  ! Test file for other spinor part.
+  nspinor = 1
+  ispinor = 1
+  read(filename(i+1:i+1),*,iostat = i_stat) code
+  if (i_stat /= 0) return
+  if (code == "R") then
+     write(fileRI, "(A)") filename
+     fileRI(i+1:i+1) = "I"
+     inquire(file=trim(fileRI), exist=exists)
+     if (exists) then
+        ispinor = 1
+        nspinor = 2
+     end if
+  end if
+  if (code == "I") then
+     write(fileRI, "(A)") filename
+     fileRI(i+1:i+1) = "R"
+     inquire(file=trim(fileRI), exist=exists)
+     if (exists) then
+        ispinor = 2
+        nspinor = 2
+     end if
+  end if
+
+  lstat = .true.
+END SUBROUTINE readwavedescr

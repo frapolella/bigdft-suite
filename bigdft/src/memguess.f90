@@ -46,7 +46,7 @@ program memguess
    use module_input_keys, only: print_dft_parameters
    use orbitalbasis
    use IObox
-   use io, only: plot_density
+   use io
    use locregs
    use f_enums, only: toi
    use at_domain, only: domain_geocode

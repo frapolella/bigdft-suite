@@ -33,6 +33,8 @@ module io
   public :: writeonewave
   public :: writemywaves
 
+  public :: filename_of_iorb, open_filename_of_iorb
+
   contains
 
     function io_files_exists(directory,radical,orbs,file_format) result(yes)
@@ -89,7 +91,6 @@ module io
       use module_bigdft_output
       use module_bigdft_errors
       use locregs
-      use module_interfaces, only: open_filename_of_iorb
       implicit none
       integer, intent(in) :: iproc,iformat,npsidim,nelec,nfvctr
       !integer, intent(in) :: norb   !< number of orbitals, not basis functions
@@ -198,7 +199,6 @@ module io
       use module_atoms, only: astruct_dump_to_file, deallocate_atomic_structure, nullify_atomic_structure
       use module_precisions
       use module_fragments
-      use module_interfaces, only: open_filename_of_iorb
       use sparsematrix_base, only: sparsematrix_malloc_ptr, assignment(=), DENSE_FULL, &
            matrices_null, allocate_matrices, deallocate_matrices
       use sparsematrix, only: uncompress_matrix2
@@ -2770,7 +2770,6 @@ module io
      use module_types
      use module_precisions
      use module_bigdft_output
-     use module_interfaces, only: open_filename_of_iorb
      use public_enums
      use compression
      implicit none
@@ -2846,4 +2845,126 @@ module io
    END SUBROUTINE writemywaves
 
 
+   !> Associate to the absolute value of orbital a filename which depends of the k-point and
+   !! of the spin sign
+   subroutine filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out,iorb_shift,iiorb)
+     use module_precisions
+     use module_types
+     implicit none
+     !Arguments
+     character(len=*), intent(in) :: filename
+     logical, intent(in) :: lbin
+     integer, intent(in) :: iorb,ispinor
+     type(orbitals_data), intent(in) :: orbs
+     character(len=*), intent(out) :: filename_out
+     integer, intent(out) :: iorb_out
+     integer, intent(in), optional :: iorb_shift,iiorb
+     !local variables
+     character(len=1) :: spintype,realimag
+     character(len=4) :: f3
+     character(len=7) :: f6
+     character(len=8) :: completename
+     integer :: ikpt
+     real(gp) :: spins
+
+     !calculate k-point
+     ikpt=orbs%iokpt(iorb)
+     write(f3,'(a1,i3.3)') "k", ikpt !not more than 999 kpts
+
+!!$  !ternary example, interesting syntax
+!!$  realimag = .if. modulo(ispinor,2)==0 .then. 'I' .else. 'R'
+
+     !see if the wavefunction is real or imaginary
+     realimag=merge('I','R',modulo(ispinor,2)==0)
+
+!!$  if(modulo(ispinor,2)==0) then
+!!$     realimag='I'
+!!$  else
+!!$     realimag='R'
+!!$  end if
+     !calculate the spin sector
+     spins=orbs%spinsgn(orbs%isorb+iorb)
+!!$  spintype=.if. (orbs%nspinor == 4) .then. merge('A','B',ispinor <=2) &
+!!$       .else. merge('U','D',spins==1.0_gp)
+     if(orbs%nspinor == 4) then
+        spintype=merge('A','B',ispinor <=2)
+!!$     if (ispinor <=2) then
+!!$        spintype='A'
+!!$     else
+!!$        spintype='B'
+!!$     end if
+     else
+        spintype=merge('U','D',spins==1.0_gp)
+!!$     if (spins==1.0_gp) then
+!!$        spintype='U'
+!!$     else
+!!$        spintype='D'
+!!$     end if
+     end if
+     !no spin polarization if nspin=1
+     if (orbs%nspin==1) spintype='N'
+
+     !calculate the actual orbital value
+     iorb_out=iorb+orbs%isorb-(ikpt-1)*orbs%norb
+     !print *,"iorb_out (filename_of_iorb) = ", iorb_out
+     !print *,"ikpt (filename_of_iorb) = ", ikpt
+     !print *,"orbs%isorb (filename_of_iorb) = ", orbs%isorb
+
+     if (present(iorb_shift)) iorb_out = iorb_out + iorb_shift
+
+     if(present(iiorb)) iorb_out = iiorb
+     !purge the value from the spin sign
+     if (spins==-1.0_gp) iorb_out=iorb_out-orbs%norbu
+
+     !value of the orbital
+     write(f6,'(a1,i6.6)') "b", iorb_out
+
+     !complete the information in the name of the orbital
+     completename='-'//f3//'-'//spintype//realimag
+     if (lbin) then
+        filename_out = trim(filename)//completename//".bin."//f6
+        !print *,'complete name <',trim(filename_out),'> end'
+     else
+        filename_out = trim(filename)//completename//"."//f6
+        !print *,'complete name <',trim(filename_out),'> end'
+     end if
+
+     !print *,'filename: ',filename_out
+   end subroutine filename_of_iorb
+   
+   !> Associate to the absolute value of orbital a filename which depends of the k-point and
+   !! of the spin sign
+   subroutine open_filename_of_iorb(unitfile,lbin,filename,orbs,iorb,ispinor,iorb_out,iorb_shift,iiorb)
+     use module_types
+     use f_utils
+     implicit none
+     character(len=*), intent(in) :: filename
+     logical, intent(in) :: lbin
+     integer, intent(in) :: iorb,ispinor
+     type(orbitals_data), intent(in) :: orbs
+     !>on entry, it suggests the opening unit. On exit, returns the first valid value to which the unit can be associated
+     integer, intent(inout) :: unitfile
+     integer, intent(out) :: iorb_out
+     integer, intent(in), optional :: iorb_shift,iiorb
+     !local variables
+     character(len=500) :: filename_out
+
+     if(present(iiorb)) then
+        if (present(iorb_shift)) then
+           call filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out,iorb_shift=iorb_shift,iiorb=iiorb)
+        else
+           call filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out,iiorb=iiorb)
+        end if
+        !restore previous behaviour even though the wannier construction can be compromised
+        !call filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out)
+     else
+        if (present(iorb_shift)) then
+           call filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out,iorb_shift=iorb_shift)
+        else
+           call filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out)
+        end if
+     end if
+     call f_open_file(unitfile,file=filename_out,binary=lbin)
+
+   end subroutine open_filename_of_iorb
 end module io

@@ -152,8 +152,9 @@ end subroutine write_orbital_density
 
 subroutine plot_one_orbdens(lr, at, orbs, rxyz, hgrids, filename, iorb, iorb_shift, ispinor, binary, psi_g, dens)
   use module_types
-  use module_interfaces, only: filename_of_iorb, plot_wf
+  use module_interfaces, only: plot_wf
   use locregs
+  use io
   implicit none
 
   ! Calling arguments
