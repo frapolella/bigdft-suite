@@ -702,7 +702,7 @@ class MetaModule(Package):
                 shutil.copy(tar, tarballdir)
             if hasattr(mod.branch, "patches"):
                 for patch in mod.branch.patches:
-                    shutil.copy(os.path.join(SRCDIR, "patches", patch[0]), patchdir)
+                    shutil.copy(os.path.join(SRCDIR, "modulesets", "patches", patch[0]), patchdir)
 
         # Add jhbuild and config files themselves.
         listfile = os.path.join(os.getenv("JHBUILD_CUSTOM_PATH", SRCDIR), "distfiles")
