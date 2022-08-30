@@ -538,16 +538,9 @@ use locregs
   !first reformat the previous SCF step
   istep=wfn_history+1
   if(iproc.eq.0 .and. debug_flag)print *, "NNdbg, Reformatting the prev. SCF wfn(wfn_history+1)"
-  call reformatmywaves(iproc,orbs,atoms,&
-       oldpsis(istep)%Lzd%hgrids(1),oldpsis(istep)%Lzd%hgrids(2),oldpsis(istep)%Lzd%hgrids(3),&
-       oldpsis(istep)%Lzd%Glr%mesh_coarse%ndims(1)-1,&
-       oldpsis(istep)%Lzd%Glr%mesh_coarse%ndims(2)-1,&
-       oldpsis(istep)%Lzd%Glr%mesh_coarse%ndims(3)-1,&
-       oldpsis(istep)%rxyz,oldpsis(istep)%Lzd%Glr%wfd,&
-       oldpsis(istep)%psi,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
-       Lzd%Glr%mesh_coarse%ndims(1)-1,&
-       Lzd%Glr%mesh_coarse%ndims(2)-1,&
-       Lzd%Glr%mesh_coarse%ndims(3)-1,rxyz,Lzd%Glr%wfd,psi_nstep(1,1))
+  call reformatmywaves(iproc,orbs%nspinor*orbs%norbp,atoms,&
+       oldpsis(istep)%Lzd%Glr,oldpsis(istep)%rxyz,oldpsis(istep)%psi,&
+       Lzd%Glr,rxyz,psi_nstep(1,1))
 
   !       if(iproc==0)print *, "NNdbg: ....checking"," reformatted prev. SCF wfn"
   !       call myoverlap(iproc,nproc,oldpsis(istep)%Lzd,orbs,comms,psi_nstep(1,1), &
@@ -603,16 +596,9 @@ use locregs
   !  call myoverlap(iproc,nproc,lzd,orbs,comms,psi_tmp,psi_tmp)
   !
   do jstep=0,wfn_history
-     call reformatmywaves(iproc,orbs,atoms,&
-          oldpsis(jstep)%Lzd%hgrids(1),oldpsis(jstep)%Lzd%hgrids(2),oldpsis(jstep)%Lzd%hgrids(3),&
-          oldpsis(jstep)%Lzd%Glr%mesh_coarse%ndims(1)-1,&
-          oldpsis(jstep)%Lzd%Glr%mesh_coarse%ndims(2)-1,&
-          oldpsis(jstep)%Lzd%Glr%mesh_coarse%ndims(3)-1,&
-          oldpsis(jstep)%rxyz,oldpsis(jstep)%Lzd%Glr%wfd,&
-          oldpsis(jstep)%psi,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
-          Lzd%Glr%mesh_coarse%ndims(1)-1,&
-          Lzd%Glr%mesh_coarse%ndims(2)-1,&
-          Lzd%Glr%mesh_coarse%ndims(3)-1,rxyz,Lzd%Glr%wfd,psi_istep(1,1))
+     call reformatmywaves(iproc,orbs%nspinor*orbs%norbp,atoms,&
+          oldpsis(jstep)%Lzd%Glr,oldpsis(jstep)%rxyz,oldpsis(jstep)%psi,&
+          Lzd%Glr,rxyz,psi_istep(1,1))
      if(iproc.eq.0 .and. debug_flag)print *, "NNdbg reformat is done for oldpsis(",jstep,")"
      !dbg
      !     if(iproc.eq.0)print *, "NNdbg checking the reformatted oldpsis(",jstep,")"
@@ -776,40 +762,6 @@ end subroutine input_wf_memory_history_2
 !!$  end if
 !!$
 !!$end subroutine input_wf_memory_history
-
-
-subroutine input_wf_memory(iproc, atoms, &
-     & rxyz_old, hx_old, hy_old, hz_old, n1_old, n2_old, n3_old, wfd_old, psi_old, &
-     & rxyz, lzd, psi, orbs)
-  use module_precisions
-  use module_types
-  use compression
-  use locregs
-  use module_bigdft_arrays
-  implicit none
-
-  integer, intent(in) :: iproc
-  type(atoms_data), intent(in) :: atoms
-  real(gp), dimension(3, atoms%astruct%nat), intent(in) :: rxyz, rxyz_old
-  real(gp), intent(in) :: hx_old, hy_old, hz_old
-  type(local_zone_descriptors), intent(in) :: lzd
-  integer, intent(in) :: n1_old, n2_old, n3_old
-  type(wavefunctions_descriptors), intent(in) :: wfd_old
-  type(orbitals_data), intent(in) :: orbs
-  real(wp), dimension(:), pointer :: psi, psi_old
-
-  character(len = *), parameter :: subname = "input_wf_memory"
-
-  !these parts should be reworked for the non-collinear spin case
-  call reformatmywaves(iproc,orbs,atoms,hx_old,hy_old,hz_old,&
-       n1_old,n2_old,n3_old,rxyz_old,wfd_old,psi_old,&
-       & lzd%hgrids(1),lzd%hgrids(2),lzd%hgrids(3),lzd%Glr%mesh_coarse%ndims(1)-1,&
-       lzd%Glr%mesh_coarse%ndims(2)-1, lzd%Glr%mesh_coarse%ndims(3)-1, &
-       & rxyz,lzd%Glr%wfd,psi)
-
-
-  call f_free_ptr(psi_old)
-END SUBROUTINE input_wf_memory
 
 
 subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, input, &
@@ -2390,26 +2342,6 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      END SUBROUTINE input_wf_cp2k
   end interface
   interface
-     subroutine input_wf_memory(iproc, atoms, &
-          & rxyz_old, hx_old, hy_old, hz_old, n1_old, n2_old, n3_old, wfd_old, psi_old, &
-          & rxyz, lzd, psi, orbs)
-       use module_precisions
-       use module_types
-       use compression
-       use locregs
-       implicit none
-       integer, intent(in) :: iproc
-       type(atoms_data), intent(in) :: atoms
-       real(gp), dimension(3, atoms%astruct%nat), intent(in) :: rxyz, rxyz_old
-       real(gp), intent(in) :: hx_old, hy_old, hz_old
-       type(local_zone_descriptors), intent(in) :: lzd
-       integer, intent(in) :: n1_old, n2_old, n3_old
-       type(wavefunctions_descriptors), intent(in) :: wfd_old
-       type(orbitals_data), intent(in) :: orbs
-       real(wp), dimension(:), pointer :: psi, psi_old
-     END SUBROUTINE input_wf_memory
-  end interface
-  interface
      subroutine input_wf_disk(iproc, nproc, input_wf_format, &
           in, atoms, rxyz, GPU, Lzd, orbs, psi, denspot, nlpsp, paw)
        use module_precisions
@@ -2701,14 +2633,11 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      if(displ.eq.0d0 .or. in%inguess_geopt == 0) then
 !         if (in%wfn_history <= 2) then
          if (in%wfn_history < 1) then
-           call timing(iproc,'restart_wvl   ','ON')
-           call input_wf_memory(iproc, atoms, &
-                rxyz_old, lzd_old%hgrids(1), lzd_old%hgrids(2), lzd_old%hgrids(3), &
-                lzd_old%Glr%mesh_coarse%ndims(1)-1, &
-                lzd_old%Glr%mesh_coarse%ndims(2)-1, &
-                lzd_old%Glr%mesh_coarse%ndims(3)-1, lzd_old%Glr%wfd, psi_old, &
-                rxyz,KSwfn%Lzd, KSwfn%psi, KSwfn%orbs)
-              call timing(iproc,'restart_wvl   ','OF')
+            call timing(iproc,'restart_wvl   ','ON')
+            call reformatmywaves(iproc, KSwfn%orbs%nspinor*KSwfn%orbs%norbp, atoms, &
+                 lzd_old%Glr, rxyz_old, psi_old, KSwfn%Lzd%Glr, rxyz, KSwfn%psi)
+            call f_free_ptr(psi_old)
+            call timing(iproc,'restart_wvl   ','OF')
         else
 !            call input_wf_memory_history(iproc,KSwfn%orbs,atoms,in%wfn_history,&
 !                 Kswfn%istep_history,KSwfn%oldpsis,rxyz,Kswfn%Lzd,KSwfn%psi)

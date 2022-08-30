@@ -11,7 +11,8 @@ module locregs
   use liborbs_precisions
   use dynamic_memory
   use box, only: cell,box_iterator
-  use compression, wfd_read_array_bin => read_array_bin, wfd_read_array_txt => read_array_txt
+  use compression, wfd_read_array_bin => read_array_bin, wfd_read_array_txt => read_array_txt, &
+       wfd_dump_array_bin => dump_array_bin, wfd_dump_array_txt => dump_array_txt
   use bounds, only: convolutions_bounds
   implicit none
 
@@ -77,6 +78,8 @@ module locregs
   public :: wnrm
   public :: read_lr_txt, read_lr_bin
   public :: read_array_txt, read_array_bin
+  public :: dump_array_txt, dump_array_bin
+  public :: lr_reformat, lr_do_reformat
 
   interface read_array_txt
      module procedure read_array_plain_txt, read_array_compress_txt
@@ -84,6 +87,10 @@ module locregs
   interface read_array_bin
      module procedure read_array_plain_bin, read_array_compress_bin
   end interface read_array_bin
+
+  interface lr_reformat
+     module procedure lr_reformat_grid, lr_reformat_array
+  end interface lr_reformat
 
   public :: extract_lr,gather_locreg_storage
   public :: lr_storage_free,lr_storage_init
@@ -2637,5 +2644,423 @@ contains
 
       call wfd_read_array_txt(lr%wfd, unit, arr)
     end subroutine read_array_compress_txt
+
+    subroutine dump_array_bin(lr, unit, arr, withKeys)
+      use liborbs_precisions
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+      integer, intent(in) :: unit
+      real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(in) :: arr
+      logical, intent(in), optional :: withKeys
+
+      logical :: full
+
+      full = .false.
+      if (present(withKeys)) full = withKeys
+      if (full) then
+         call dump_wfd_bin(lr%wfd, unit)
+      else
+         write(unit) lr%wfd%nvctr_c, lr%wfd%nvctr_f
+      end if
+      call wfd_dump_array_bin(lr%wfd, unit, arr(:lr%wfd%nvctr_c), &
+           arr(lr%wfd%nvctr_c+min(1, lr%wfd%nvctr_f):), &
+           lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2))
+    end subroutine dump_array_bin
+
+    subroutine dump_array_txt(lr, unit, arr, withKeys)
+      use liborbs_precisions
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+      integer, intent(in) :: unit
+      real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(in) :: arr
+      logical, intent(in), optional :: withKeys
+
+      logical :: full
+
+      full = .false.
+      if (present(withKeys)) full = withKeys
+      if (full) then
+         call dump_wfd_txt(lr%wfd, unit)
+      else
+         write(unit,*) lr%wfd%nvctr_c, lr%wfd%nvctr_f
+      end if
+      call wfd_dump_array_txt(lr%wfd, unit, arr(:lr%wfd%nvctr_c), &
+           arr(lr%wfd%nvctr_c+min(1, lr%wfd%nvctr_f):), &
+           lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2))
+    end subroutine dump_array_txt
+
+    function lr_do_reformat(lr_old, lr, displ, log)
+      use liborbs_precisions
+      use yaml_output
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr_old, lr
+      real(gp), intent(in), optional :: displ
+      logical, intent(in), optional :: log
+
+      real(gp) :: d
+      logical :: lr_do_reformat
+
+      d = 0._gp
+      if (present(displ)) d = displ
+      !reformatting criterion
+      lr_do_reformat = any(lr%mesh_coarse%hgrids /= lr_old%mesh_coarse%hgrids) &
+           .or. lr_old%wfd%nvctr_c /= lr%wfd%nvctr_c &
+           .or. lr_old%wfd%nvctr_f /= lr%wfd%nvctr_f &
+           .or. any(lr_old%mesh_coarse%ndims /= lr%mesh_coarse%ndims) &
+           .or. d >=  1.d-3
+      if (present(log)) then
+         if (log .and. .not. lr_do_reformat) then
+            call yaml_map('Reformating Wavefunctions', .false.)
+         else if (log .and. lr_do_reformat) then
+            call yaml_map('Reformating wavefunctions',.true.)
+            call yaml_mapping_open('Reformatting for')
+            if (any(lr%mesh_coarse%hgrids /= lr_old%mesh_coarse%hgrids)) then
+               call yaml_mapping_open('hgrid modified',flow=.true.)
+               call yaml_map('hgrid_old', lr_old%mesh_coarse%hgrids,fmt='(1pe20.12)')
+               call yaml_map('hgrid', lr%mesh_coarse%hgrids, fmt='(1pe20.12)')
+               call yaml_mapping_close()
+            else if (lr_old%wfd%nvctr_c /= lr%wfd%nvctr_c) then
+               call yaml_map('nvctr_c modified', (/ lr_old%wfd%nvctr_c, lr%wfd%nvctr_c /))
+            else if (lr_old%wfd%nvctr_f /= lr%wfd%nvctr_f)  then
+               call yaml_map('nvctr_f modified', (/ lr_old%wfd%nvctr_f, lr%wfd%nvctr_f /))
+            else if (any(lr_old%mesh_coarse%ndims /= lr%mesh_coarse%ndims))  then
+               call yaml_map('Cell size has changed', &
+                    (/ (lr_old%mesh_coarse%ndims(1)-1),(lr%mesh_coarse%ndims(1)-1), &
+                    (lr_old%mesh_coarse%ndims(2)-1),(lr%mesh_coarse%ndims(2)-1), &
+                    (lr_old%mesh_coarse%ndims(3)-1),(lr%mesh_coarse%ndims(3)-1) /))
+            else
+               call yaml_map('Molecule was shifted, norm', d , fmt='(1pe19.12)')
+            endif
+            call yaml_mapping_close()
+         end if
+      end if
+    end function lr_do_reformat
+
+    subroutine lr_reformat_scf(lr, lr_old, psifscf, psifscfold, displ)
+      use liborbs_precisions
+      use box
+      use at_domain
+      use f_utils
+      use bounds
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr, lr_old
+      real(gp), dimension(3), intent(in), optional :: displ
+      real(wp), dimension(lr%mesh_fine%ndim), intent(out) :: psifscf
+      real(wp), dimension(lr%mesh_fine%ndims(1), lr%mesh_fine%ndims(2), &
+           lr%mesh_fine%ndims(3)), intent(in) :: psifscfold
+
+      logical :: cif1,cif2,cif3,perx,pery,perz
+      integer :: i1,i2,i3,j1,j2,j3,l1,l2,nb1,nb2,nb3,ind,jj1,jj2,jj3a,jj3b,jj3c
+      integer :: ind2,ind3,n1o7,n2o7,n3o7
+      real(gp) :: hxh_old,hyh_old,hzh_old,x,y,z,dx,dy,dz,xold,yold,zold!,mindist
+      real(wp) :: zr,yr,xr,ym1,y00,yp1
+      real(wp), dimension(-1:1,-1:1) :: xya
+      real(wp), dimension(-1:1) :: xa
+      logical, dimension(3) :: peri
+
+      dx=0._gp
+      dy=0._gp
+      dz=0._gp
+      if (present(displ)) then
+         dx=displ(1)
+         dy=displ(2)
+         dz=displ(3)
+      end if
+
+      ! transform to new structure
+      hxh_old=lr_old%mesh_fine%hgrids(1)
+      hyh_old=lr_old%mesh_fine%hgrids(2)
+      hzh_old=lr_old%mesh_fine%hgrids(3)
+
+      call f_zero(psifscf)
+
+      !conditions for periodicity in the three directions
+      peri=domain_periodic_dims(lr%mesh_coarse%dom)
+      perx=peri(1)
+      pery=peri(2)
+      perz=peri(3)
+
+      !buffers related to periodicity
+      !WARNING: the boundary conditions are not assumed to change between new and old
+      call ext_buffers_coarse(perx,nb1)
+      call ext_buffers_coarse(pery,nb2)
+      call ext_buffers_coarse(perz,nb3)
+
+      n1o7=lr_old%mesh_fine%ndims(1) - nb1 - 1
+      n2o7=lr_old%mesh_fine%ndims(2) - nb2 - 1
+      n3o7=lr_old%mesh_fine%ndims(3) - nb3 - 1
+
+      !$omp parallel do default(none) &
+      !$omp shared(nb1,nb2,nb3,lr,lr_old,hxh_old,hyh_old,hzh_old,dx,dy,dz,perx,pery,perz) &
+      !$omp shared(n1o7,n2o7,n3o7,psifscf,psifscfold) &
+      !$omp private(i1,i2,i3,j1,j2,j3,x,y,z,xold,yold,zold,cif1,cif2,cif3,ind,ind2,ind3,xr,yr,zr) &
+      !$omp private(l1,l2,jj1,jj2,jj3a,jj3b,jj3c,ym1,y00,yp1,xya,xa)
+      do i3=1,lr%mesh_fine%ndims(3)
+         z=real(i3-1-nb3,gp)*lr%mesh_fine%hgrids(3)
+         zold=z-dz
+         j3=nint(zold/hzh_old)
+         cif3=(j3 > -nb3 .and. j3 < n3o7) .or. perz
+         if (.not.cif3) cycle
+
+         zr =real((zold-real(j3,gp)*hzh_old)/hzh_old,wp)
+         jj3a=modulo(j3-1+nb3,lr_old%mesh_fine%ndims(3))+1
+         jj3b=modulo(j3  +nb3,lr_old%mesh_fine%ndims(3))+1
+         jj3c=modulo(j3+1+nb3,lr_old%mesh_fine%ndims(3))+1
+         ind3=lr%mesh_fine%ndims(1)*lr%mesh_fine%ndims(2)*(i3-1)
+         do i2=1,lr%mesh_fine%ndims(2)
+            y=real(i2-1-nb2,gp)*lr%mesh_fine%hgrids(2)
+            yold=y-dy
+
+            j2=nint(yold/hyh_old)
+            cif2=(j2 > -nb2 .and. j2 < n2o7) .or. pery
+            if (.not. cif2) cycle
+
+            yr = real((yold-real(j2,gp)*hyh_old)/hyh_old,wp)
+            ind2=lr%mesh_fine%ndims(1)*(i2-1)
+            do i1=1,lr%mesh_fine%ndims(1)
+               x=real(i1-1-nb1,gp)*lr%mesh_fine%hgrids(1)
+               xold=x-dx
+
+               j1=nint(xold/hxh_old)
+               cif1=(j1 > -nb1 .and. j1 < n1o7) .or. perx
+
+               if (cif1) then
+                  ind=i1+ind2+ind3
+                  do l2=-1,1
+                     jj2=modulo(j2+l2+nb2,lr_old%mesh_fine%ndims(2))+1
+                     do l1=-1,1
+                        !the modulo has no effect on free BC thanks to the
+                        !if statement above
+                        jj1=modulo(j1+l1+nb1,lr_old%mesh_fine%ndims(1))+1
+
+                        ym1=psifscfold(jj1,jj2,jj3a)
+                        y00=psifscfold(jj1,jj2,jj3b)
+                        yp1=psifscfold(jj1,jj2,jj3c)
+
+                        xya(l1,l2)=ym1 + &
+                             (1.0_wp + zr)*(y00 - ym1 + zr*(.5_wp*ym1 - y00  + .5_wp*yp1))
+                     enddo
+                  enddo
+
+                  do l1=-1,1
+                     ym1=xya(l1,-1)
+                     y00=xya(l1,0)
+                     yp1=xya(l1,1)
+                     xa(l1)=ym1 + &
+                          (1.0_wp + yr)*(y00 - ym1 + yr*(.5_wp*ym1 - y00  + .5_wp*yp1))
+                  enddo
+
+                  xr = real((xold-real(j1,gp)*hxh_old)/hxh_old,wp)
+                  ym1=xa(-1)
+                  y00=xa(0)
+                  yp1=xa(1)
+                  psifscf(ind)=ym1 + &
+                       (1.0_wp + xr)*(y00 - ym1 + xr*(.5_wp*ym1 - y00  + .5_wp*yp1))
+
+               endif
+
+            enddo
+         enddo
+      enddo
+      !$omp end parallel do
+
+    end subroutine lr_reformat_scf
+    
+    !> Reformat one wavefunction
+    subroutine lr_reformat_grid(lr, lr_old, psigold, psi, &
+         shift, force, w_psifscf, w_psifscfold, w_psig)
+      use liborbs_precisions
+      use compression
+      use dynamic_memory
+      use at_domain
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr_old, lr
+      real(wp), dimension(0:lr_old%mesh_coarse%ndims(1)-1,2, &
+           0:lr_old%mesh_coarse%ndims(2)-1,2, &
+           0:lr_old%mesh_coarse%ndims(3)-1,2), intent(in) :: psigold
+      real(wp), dimension(array_dim(lr)), intent(out) :: psi
+      logical, intent(in), optional :: force
+      real(gp), dimension(3), intent(in), optional :: shift
+      real(wp), dimension(lr%mesh_fine%ndim), intent(out), optional :: w_psifscf
+      real(wp), dimension(lr_old%mesh_fine%ndim), intent(out), optional :: w_psifscfold
+      real(wp), dimension(0:lr%mesh_coarse%ndims(1)-1,2, &
+           0:lr%mesh_coarse%ndims(2)-1,2, &
+           0:lr%mesh_coarse%ndims(3)-1,2), intent(out), optional :: w_psig
+      !local variables
+      real(wp), dimension(:), allocatable :: ww,wwold
+      real(wp), dimension(:,:,:,:,:,:), allocatable :: psig
+      real(wp), dimension(:), allocatable :: psifscf
+      real(wp), dimension(:), allocatable :: psifscfold
+      logical :: reformat
+
+      reformat = .false.
+      if (present(force)) reformat = force
+      reformat = any(lr%mesh_coarse%hgrids /= lr_old%mesh_coarse%hgrids) .or. &
+           any(lr%mesh_coarse%ndims /= lr_old%mesh_coarse%ndims) .or. &
+           reformat
+
+      if (.not. reformat) then
+         call wfd_compress(lr%wfd, lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(2), &
+              lr%mesh_coarse%ndims(3), psigold, psi)
+         return
+      end if
+
+      call f_routine(id='lr_reformat_grid')
+
+      wwold = f_malloc(lr_old%mesh_fine%ndim,id='wwold')
+      if (present(w_psifscfold)) then
+         call synthese(domain_geocode(lr_old%mesh_fine%dom), &
+              lr_old%mesh_coarse%ndims-1, psigold, w_psifscfold, wwold)
+      else
+         psifscfold = f_malloc(lr_old%mesh_fine%ndim,id='psifscfold')
+         call synthese(domain_geocode(lr_old%mesh_fine%dom), &
+              lr_old%mesh_coarse%ndims-1, psigold, psifscfold, wwold)
+      end if
+      call f_free(wwold)
+
+      if (present(w_psifscfold) .and. present(w_psifscf)) then
+         call lr_reformat_scf(lr, lr_old, w_psifscf, w_psifscfold, shift)
+      else if (present(w_psifscfold)) then
+         psifscf = f_malloc(lr%mesh_fine%ndims,id='psifscf')
+         call lr_reformat_scf(lr, lr_old, psifscf, w_psifscfold, shift)
+      else if (present(w_psifscf)) then
+         call lr_reformat_scf(lr, lr_old, w_psifscf, psifscfold, shift)
+         call f_free(psifscfold)
+      else
+         psifscf = f_malloc(lr%mesh_fine%ndims,id='psifscf')
+         call lr_reformat_scf(lr, lr_old, psifscf, psifscfold, shift)
+         call f_free(psifscfold)
+      end if
+
+      ww = f_malloc(lr%mesh_fine%ndim,id='ww')
+      if (present(w_psig) .and. present(w_psifscf)) then
+         call analyse(domain_geocode(lr%mesh_fine%dom), &
+              lr%mesh_coarse%ndims-1, w_psig, w_psifscf, ww)
+      else if (present(w_psig)) then
+         call analyse(domain_geocode(lr%mesh_fine%dom), &
+              lr%mesh_coarse%ndims-1, w_psig, psifscf, ww)
+         call f_free(psifscf)
+      else if (present(w_psifscf)) then
+         psig = f_malloc(grid_dim(lr),id='psig')
+         call analyse(domain_geocode(lr%mesh_fine%dom), &
+              lr%mesh_coarse%ndims-1, psig, w_psifscf, ww)
+      else
+         psig = f_malloc(grid_dim(lr),id='psig')
+         call analyse(domain_geocode(lr%mesh_fine%dom), &
+              lr%mesh_coarse%ndims-1, psig, psifscf, ww)
+         call f_free(psifscf)
+      end if
+      call f_free(ww)
+
+      if (present(w_psig)) then
+         call wfd_compress(lr%wfd, lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(2), &
+              lr%mesh_coarse%ndims(3), w_psig, psi)
+      else
+         call wfd_compress(lr%wfd, lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(2), &
+              lr%mesh_coarse%ndims(3), psig, psi)
+         call f_free(psig)
+      end if
+
+      call f_release_routine()
+
+    contains
+
+      subroutine synthese(geocode, n, wvl, scf, w_scf)
+        use liborbs_precisions
+        implicit none
+        character(len = 1), intent(in) :: geocode
+        integer, dimension(3), intent(in) :: n
+        real(wp), dimension(:,:,:,:,:,:), intent(in) :: wvl
+        real(wp), dimension(:), intent(out) :: scf
+        real(wp), dimension(:), intent(out) :: w_scf
+
+        select case(geocode)
+        case('F')
+           call synthese_grow(n(1), n(2), n(3), w_scf, wvl, scf)
+        case('S')
+           call synthese_slab(n(1), n(2), n(3), w_scf, wvl, scf)
+        case('P')
+           call synthese_per(n(1), n(2), n(3), w_scf, wvl, scf)
+        case('W')
+           call synthese_wire(n(1), n(2), n(3), w_scf, wvl, scf)
+        end select
+      end subroutine synthese
+
+      subroutine analyse(geocode, n, wvl, scf, w_scf)
+        use liborbs_precisions
+        implicit none
+        character(len = 1), intent(in) :: geocode
+        integer, dimension(3), intent(in) :: n
+        real(wp), dimension(:,:,:,:,:,:), intent(out) :: wvl
+        real(wp), dimension(:), intent(in) :: scf
+        real(wp), dimension(:), intent(out) :: w_scf
+
+        select case(geocode)
+        case('F')
+           call analyse_shrink(n(1),n(2),n(3),w_scf,scf,wvl)
+        case('S')
+           call analyse_slab(n(1),n(2),n(3),w_scf,scf,wvl)
+        case('P')
+           call analyse_per(n(1),n(2),n(3),w_scf,scf,wvl)
+        case('W')
+           call analyse_wire(n(1),n(2),n(3),w_scf,scf,wvl)
+        end select
+      end subroutine analyse
+    END SUBROUTINE lr_reformat_grid
+
+    subroutine lr_reformat_array(lr, lr_old, psiold, psi, &
+         shift, force, w_psifscf, w_psifscfold, w_psig, w_psigold)
+      use liborbs_precisions
+      use compression
+      use dynamic_memory
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr_old, lr
+      real(wp), dimension(array_dim(lr_old)), intent(in) :: psiold
+      real(wp), dimension(array_dim(lr)), intent(out) :: psi
+      real(gp), dimension(3), intent(in), optional :: shift
+      logical, intent(in), optional :: force
+      real(wp), dimension(lr%mesh_fine%ndim), intent(out), optional :: w_psifscf
+      real(wp), dimension(lr_old%mesh_fine%ndim), intent(out), optional :: w_psifscfold
+      real(wp), dimension(0:lr%mesh_coarse%ndims(1)-1,2, &
+           0:lr%mesh_coarse%ndims(2)-1,2, &
+           0:lr%mesh_coarse%ndims(3)-1,2), intent(out), optional :: w_psig
+      real(wp), dimension(0:lr_old%mesh_coarse%ndims(1)-1,2, &
+           0:lr_old%mesh_coarse%ndims(2)-1,2, &
+           0:lr_old%mesh_coarse%ndims(3)-1,2), intent(out), optional :: w_psigold
+      !local variables
+      real(wp), dimension(:,:,:,:,:,:), allocatable :: psigold
+      logical :: reformat
+
+      reformat = .false.
+      if (present(force)) reformat = force
+      reformat = any(lr%mesh_coarse%hgrids /= lr_old%mesh_coarse%hgrids) .or. &
+           any(lr%mesh_coarse%ndims /= lr_old%mesh_coarse%ndims) .or. &
+           lr_old%wfd%nvctr_c /= lr%wfd%nvctr_c .or. &
+           lr_old%wfd%nvctr_f /= lr%wfd%nvctr_f .or. &
+           reformat
+
+      if (.not. reformat) then
+         call f_memcpy(src=psiold, dest=psi)
+         return
+      end if
+
+      call f_routine(id='lr_reformat_array')
+
+      if (present(w_psigold)) then
+         call wfd_decompress(lr_old%wfd, lr_old%mesh_coarse%ndims(1), lr_old%mesh_coarse%ndims(2), &
+              lr_old%mesh_coarse%ndims(3), w_psigold, psiold)
+         call lr_reformat_grid(lr, lr_old, w_psigold, psi, &
+              shift, force, w_psifscf, w_psifscfold, w_psig)
+      else
+         psigold = f_malloc(grid_dim(lr_old), id = 'psigold')
+         call wfd_decompress(lr_old%wfd, lr_old%mesh_coarse%ndims(1), lr_old%mesh_coarse%ndims(2), &
+              lr_old%mesh_coarse%ndims(3), psigold, psiold)
+         call lr_reformat_grid(lr, lr_old, psigold, psi, &
+              shift, force, w_psifscf, w_psifscfold, w_psig)
+         call f_free(psigold)
+      end if
+
+      call f_release_routine()
+    END SUBROUTINE lr_reformat_array
 
 end module locregs

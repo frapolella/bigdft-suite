@@ -65,228 +65,57 @@ END SUBROUTINE copy_old_wavefunctions
 
 
 !> Reformat wavefunctions if the mesh have changed (in a restart)
-subroutine reformatmywaves(iproc,orbs,at,&
-     hx_old,hy_old,hz_old,n1_old,n2_old,n3_old,rxyz_old,wfd_old,psi_old,&
-     hx,hy,hz,n1,n2,n3,rxyz,wfd,psi)
+subroutine reformatmywaves(iproc,npsi,at,&
+     lr_old,rxyz_old,psi_old, lr,rxyz,psi)
   use module_precisions
-  use module_types
-  use yaml_output
-  use box
+  use module_atoms
   use at_domain
-  use bounds, only: ext_buffers_coarse
-  use compression
-  use numerics, only: onehalf,pi
+  use locregs
   use module_bigdft_arrays
-  use compression
   implicit none
-  integer, intent(in) :: iproc,n1_old,n2_old,n3_old,n1,n2,n3
-  real(gp), intent(in) :: hx_old,hy_old,hz_old,hx,hy,hz
-  type(wavefunctions_descriptors), intent(in) :: wfd,wfd_old
+  integer, intent(in) :: iproc, npsi
+  type(locreg_descriptors), intent(in) :: lr_old, lr
   type(atoms_data), intent(in) :: at
-  type(orbitals_data), intent(in) :: orbs
   real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz,rxyz_old
-  real(wp), dimension(wfd_old%nvctr_c+7*wfd_old%nvctr_f,orbs%nspinor*orbs%norbp), intent(in) :: psi_old
-  real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f,orbs%nspinor*orbs%norbp), intent(out) :: psi
+  real(wp), dimension(array_dim(lr_old), npsi), intent(in) :: psi_old
+  real(wp), dimension(array_dim(lr), npsi), intent(out) :: psi
   !Local variables
   character(len=*), parameter :: subname='reformatmywaves'
-  logical :: reformat,perx,pery,perz
-  integer :: iat,iorb,j,jj,j0,j1,ii,i0,i1,i2,i3,i,iseg,nb1,nb2,nb3,nvctrcj,n1p1,np,i0jj
-  real(gp) :: tx,ty,tz,displ
-  type(cell) :: mesh
-  type(domain) :: dom
-  real(wp), dimension(:,:,:), allocatable :: psifscf
-  real(wp), dimension(:,:,:,:,:,:), allocatable :: psigold
-  logical, dimension(3) :: peri
+  integer :: iat,iorb
+  real(gp) :: displ
+  real(gp), dimension(3) :: dxyz
+  real(wp), dimension(:), allocatable :: psifscf, psifscfold
+  real(wp), dimension(:,:,:,:,:,:), allocatable :: psigold, psig
 
-
-  !mesh=cell_new(at%astruct%geocode,[n1+1,n2+1,n3+1],[hx,hy,hz])
-  !dom=domain_new(units=ATOMIC_UNITS,bc=geocode_to_bc_enum(at%astruct%geocode),&
-  !          alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,acell=[n1+1,n2+1,n3+1]*[hx,hy,hz])
-  !mesh=cell_new(dom,[n1+1,n2+1,n3+1],[hx,hy,hz])
-  mesh=cell_new(at%astruct%dom,[n1+1,n2+1,n3+1],[hx,hy,hz])
-
-  !conditions for periodicity in the three directions
-!!$  perx=(at%astruct%geocode /= 'F')
-!!$  pery=(at%astruct%geocode == 'P')
-!!$  perz=(at%astruct%geocode /= 'F')
-  peri=domain_periodic_dims(mesh%dom)
-  perx=peri(1)
-  pery=peri(2)
-  perz=peri(3)
-
-  !buffers related to periodicity
-  !WARNING: the boundary conditions are not assumed to change between new and old
-  call ext_buffers_coarse(perx,nb1)
-  call ext_buffers_coarse(pery,nb2)
-  call ext_buffers_coarse(perz,nb3)
-
-  psifscf = f_malloc((/ -nb1.to.2*n1+1+nb1, -nb2.to.2*n2+1+nb2, -nb3.to.2*n3+1+nb3 /),id='psifscf')
-
-  tx=0.0_gp
-  ty=0.0_gp
-  tz=0.0_gp
-displ=0.0_gp
+  displ=0.0_gp
+  dxyz = 0._gp
   do iat=1,at%astruct%nat
-    displ=displ+distance(mesh%dom,rxyz(:,iat),rxyz_old(:,iat))**2
-    !  tx=tx+mindist(perx,at%astruct%cell_dim(1),rxyz(1,iat),rxyz_old(1,iat))**2
-    !  ty=ty+mindist(pery,at%astruct%cell_dim(2),rxyz(2,iat),rxyz_old(2,iat))**2
-    !  tz=tz+mindist(perz,at%astruct%cell_dim(3),rxyz(3,iat),rxyz_old(3,iat))**2
+     displ=displ+distance(at%astruct%dom,rxyz(:,iat),rxyz_old(:,iat))**2
+     dxyz=dxyz+closest_r(at%astruct%dom,rxyz(:,iat),center=rxyz_old(:,iat))
   enddo
-  displ=sqrt(displ)!tx+ty+tz)
-!  write(100+iproc,*) 'displacement',dis
-!  write(100+iproc,*) 'rxyz ',rxyz
-!  write(100+iproc,*) 'rxyz_old ',rxyz_old
+  displ=sqrt(displ)
+  dxyz=dxyz/real(at%astruct%nat,gp)
 
-  !reformatting criterion
-  if (hx == hx_old .and. hy == hy_old .and. hz == hz_old .and. &
-       wfd_old%nvctr_c  == wfd%nvctr_c .and. wfd_old%nvctr_f == wfd%nvctr_f .and.&
-       n1_old  == n1  .and. n2_old == n2 .and. n3_old == n3  .and.  displ <  1.d-3  ) then
-     reformat=.false.
-     if (iproc==0) then
-        call yaml_map('Reformating Wavefunctions',.false.)
-      !write(*,'(1x,a)',advance='NO') 'The wavefunctions do not need reformatting and can be imported directly...'
-      !  '-------------------------------------------------------------- Wavefunctions Restart'
-     end if
+  if (lr_do_reformat(lr_old, lr, displ = displ, log = (iproc == 0))) then
+     psifscf = f_malloc(lr%mesh_fine%ndim,id='psifscf')
+     psifscfold = f_malloc(lr_old%mesh_fine%ndim,id='psifscfold')
+     psigold = f_malloc(grid_dim(lr_old),id='psigold')
+     psig = f_malloc(grid_dim(lr),id='psig')
+     do iorb = 1, npsi
+
+        call lr_reformat(lr,lr_old,psi_old(:, iorb),psi(:,iorb), &
+             shift = dxyz, force = displ > 1.d-2, w_psig = psig, &
+             w_psigold = psigold, w_psifscf = psifscf, w_psifscfold = psifscfold)
+
+     end do
+     call f_free(psig)
+     call f_free(psigold)
+     call f_free(psifscfold)
+     call f_free(psifscf)
   else
-     reformat=.true.
-     if (iproc==0) then
-        call yaml_map('Reformating wavefunctions',.true.)
-        call yaml_mapping_open('Reformatting for')
-        !write(*,'(1x,a)') 'The wavefunctions need reformatting because:'
-        if (hx /= hx_old .or. hy /= hy_old .or. hz /= hz_old) then
-           call yaml_mapping_open('hgrid modified',flow=.true.)
-              call yaml_map('hgrid_old', (/ hx_old,hy_old,hz_old /),fmt='(1pe20.12)')
-              call yaml_map('hgrid', (/ hx,hy,hz /), fmt='(1pe20.12)')
-           call yaml_mapping_close()
-           !write(*,"(4x,a,6(1pe20.12))") 'hgrid_old /= hgrid  ',hx_old,hy_old,hz_old,hx,hy,hz
-        else if (wfd_old%nvctr_c /= wfd%nvctr_c) then
-           call yaml_map('nvctr_c modified', (/ wfd_old%nvctr_c,wfd%nvctr_c /))
-           !write(*,"(4x,a,2i8)") 'nvctr_c_old /= nvctr_c',wfd_old%nvctr_c,wfd%nvctr_c
-        else if (wfd_old%nvctr_f /= wfd%nvctr_f)  then
-           call yaml_map('nvctr_f modified', (/ wfd_old%nvctr_f,wfd%nvctr_f /))
-           !write(*,"(4x,a,2i8)") 'nvctr_f_old /= nvctr_f',wfd_old%nvctr_f,wfd%nvctr_f
-        else if (n1_old /= n1  .or. n2_old /= n2 .or. n3_old /= n3 )  then
-           call yaml_map('Cell size has changed ', (/ n1_old,n1  , n2_old,n2 , n3_old,n3 /))
-           !write(*,"(4x,a,6i5)") 'cell size has changed ',n1_old,n1  , n2_old,n2 , n3_old,n3
-        else
-           call yaml_map('Molecule was shifted, norm' , displ , fmt='(1pe19.12)')
-           !write(*,"(4x,a,3(1pe19.12))") 'molecule was shifted  ' , tx,ty,tz
-        endif
-        !write(*,"(1x,a)",advance='NO') 'Reformatting...'
-        call yaml_mapping_close()
-     end if
-     !calculate the new grid values
-
-!check
-!        write(100+iproc,'(1x,a)') 'The wavefunctions need reformatting because:'
-!        if (hgrid_old.ne.hgrid) then
-!           write(100+iproc,"(4x,a,1pe20.12)") &
-!                '  hgrid_old /= hgrid  ',hgrid_old, hgrid
-!        else if (wfd_old%nvctr_c.ne.wfd%nvctr_c) then
-!           write(100+iproc,"(4x,a,2i8)") &
-!                'nvctr_c_old /= nvctr_c',wfd_old%nvctr_c,wfd%nvctr_c
-!        else if (wfd_old%nvctr_f.ne.wfd%nvctr_f)  then
-!           write(100+iproc,"(4x,a,2i8)") &
-!                'nvctr_f_old /= nvctr_f',wfd_old%nvctr_f,wfd%nvctr_f
-!        else if (n1_old.ne.n1  .or. n2_old.ne.n2 .or. n3_old.ne.n3 )  then
-!           write(100+iproc,"(4x,a,6i5)") &
-!                'cell size has changed ',n1_old,n1  , n2_old,n2 , n3_old,n3
-!        else
-!           write(100+iproc,"(4x,a,3(1pe19.12))") &
-!                'molecule was shifted  ' , tx,ty,tz
-!        endif
-!checkend
+     call f_memcpy(src = psi_old, dest = psi)
   end if
-
-  do iorb=1,orbs%norbp*orbs%nspinor
-
-     if (.not. reformat) then
-        !write(100+iproc,*) 'no reformatting'
-
-        do j=1,wfd_old%nvctr_c
-           psi(j,iorb)=psi_old(j, iorb)
-        enddo
-        do j=1,7*wfd_old%nvctr_f-6,7
-           nvctrcj=wfd%nvctr_c+j
-           psi(nvctrcj+0,iorb)=psi_old(nvctrcj+0,iorb)
-           psi(nvctrcj+1,iorb)=psi_old(nvctrcj+1,iorb)
-           psi(nvctrcj+2,iorb)=psi_old(nvctrcj+2,iorb)
-           psi(nvctrcj+3,iorb)=psi_old(nvctrcj+3,iorb)
-           psi(nvctrcj+4,iorb)=psi_old(nvctrcj+4,iorb)
-           psi(nvctrcj+5,iorb)=psi_old(nvctrcj+5,iorb)
-           psi(nvctrcj+6,iorb)=psi_old(nvctrcj+6,iorb)
-        enddo
-
-     else
-
-        psigold = f_malloc0((/ 0.to.n1_old, 1.to.2, 0.to.n2_old, 1.to.2, 0.to.n3_old, 1.to.2 /),id='psigold')
-
-        !call f_zero(8*(n1_old+1)*(n2_old+1)*(n3_old+1),psigold)
-
-        n1p1=n1_old+1
-        np=n1p1*(n2_old+1)
-        ! coarse part
-        do iseg=1,wfd_old%nseg_c
-           call local_segment_to_grid(wfd_old, iseg, n1p1, np, i0, i1, i2, i3, jj)
-           i0jj=jj-i0
-           do i=i0,i1
-              psigold(i,1,i2,1,i3,1) = psi_old(i+i0jj,iorb)
-           enddo
-        enddo
-
-        ! fine part
-        do iseg=wfd_old%nseg_c + 1,wfd_old%nseg_c + wfd_old%nseg_f
-           call local_segment_to_grid(wfd_old, iseg, n1p1, np, i0, i1, i2, i3, jj)
-           i0jj=jj-i0-1
-           do i=i0,i1
-              psigold(i,2,i2,1,i3,1)=psi_old(wfd_old%nvctr_c+1+7*(i+i0jj), iorb)
-              psigold(i,1,i2,2,i3,1)=psi_old(wfd_old%nvctr_c+2+7*(i+i0jj), iorb)
-              psigold(i,2,i2,2,i3,1)=psi_old(wfd_old%nvctr_c+3+7*(i+i0jj), iorb)
-              psigold(i,1,i2,1,i3,2)=psi_old(wfd_old%nvctr_c+4+7*(i+i0jj), iorb)
-              psigold(i,2,i2,1,i3,2)=psi_old(wfd_old%nvctr_c+5+7*(i+i0jj), iorb)
-              psigold(i,1,i2,2,i3,2)=psi_old(wfd_old%nvctr_c+6+7*(i+i0jj), iorb)
-              psigold(i,2,i2,2,i3,2)=psi_old(wfd_old%nvctr_c+7+7*(i+i0jj), iorb)
-           enddo
-        enddo
-
-!write(100+iproc,*) 'norm psigold ',dnrm2(8*(n1_old+1)*(n2_old+1)*(n3_old+1),psigold,1)
-
-        call reformatonewave(displ,wfd,at%astruct%nat,at%astruct%dom,hx_old,hy_old,hz_old, & !n(m)
-             n1_old,n2_old,n3_old,rxyz_old,psigold,hx,hy,hz,&
-             n1,n2,n3,rxyz,psifscf,psi(1,iorb))
-
-        call f_free(psigold)
-     end if
-  end do
-
-  call f_free(psifscf)
-
-  !if (iproc==0) write(*,"(1x,a)")'done.'
-
 END SUBROUTINE reformatmywaves
-
-subroutine wfn_filename(filename_out,filename,lbin,ikpt,nspinor,nspin,ispinor,spin,iorb)
-  use f_ternary
-  use yaml_strings
-  use module_precisions
-  implicit none
-  logical, intent(in) :: lbin
-  integer, intent(in) :: ikpt,nspinor,ispinor,nspin,iorb
-  real(gp), intent(in) :: spin
-  character(len=*), intent(in) :: filename
-  character(len=*), intent(out) :: filename_out
-  !local variables
-  character(len=1) :: spintype
-
-  spintype=.if. (nspinor == 4) .then. merge('A','B',ispinor <=2) .else. merge('U','D',spin==1.0_gp)
-  if (nspin==1) spintype='N'  
-
-  call f_strcpy(dest=filename_out,src=&
-       filename+'-k'+ikpt**'(i3.3)'+'-'//spintype//&
-       merge('I','R',modulo(ispinor,2)==0)+&
-       (.if. lbin .then. '.bin.b' .else. '.b')+iorb**'(i4.4)')
-end subroutine wfn_filename
-
 
 !!$subroutine free_wave_to_isf(psiscf)
 !!$  use module_base
@@ -641,24 +470,11 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
 !!$           frag_trans,centre_old_box,centre_new_box,da,wrap_around)
 
       if (strategy== REFORMAT_COPY) then ! copy psi into psi_tmp
-          !print*,'no reformat',iproc,iiorb,ilr,iiat
-          do j=1,tmb%lzd%llr(ilr_tmp)%wfd%nvctr_c
-              psi_tmp(jstart_tmp)=tmb%psi(jstart)
-              jstart=jstart+1
-              jstart_tmp=jstart_tmp+1
-          end do
-          do j=1,7*tmb%lzd%llr(ilr)%wfd%nvctr_f-6,7
-              psi_tmp(jstart_tmp+0)=tmb%psi(jstart+0)
-              psi_tmp(jstart_tmp+1)=tmb%psi(jstart+1)
-              psi_tmp(jstart_tmp+2)=tmb%psi(jstart+2)
-              psi_tmp(jstart_tmp+3)=tmb%psi(jstart+3)
-              psi_tmp(jstart_tmp+4)=tmb%psi(jstart+4)
-              psi_tmp(jstart_tmp+5)=tmb%psi(jstart+5)
-              psi_tmp(jstart_tmp+6)=tmb%psi(jstart+6)
-              jstart=jstart+7
-              jstart_tmp=jstart_tmp+7
-          end do
-
+         !print*,'no reformat',iproc,iiorb,ilr,iiat
+         call f_memcpy(dest = psi_tmp(jstart_tmp), src = tmb%psi(jstart), &
+              n = ndim_tmp1)
+         jstart = jstart + ndim_tmp1
+         jstart_tmp = jstart_tmp + ndim_tmp1
       else
           phigold = f_malloc(grid_dim(tmb%lzd%Llr(ilr)),id='phigold')
 

@@ -2681,6 +2681,7 @@ module io
      logical :: lstat
      integer :: iorb_old,n1_old,n2_old,n3_old,iat,nvctr_c_old,nvctr_f_old
      real(gp) :: displ,hx_old,hy_old,hz_old!,mindist
+     real(gp), dimension(3) :: dxyz
      real(wp), dimension(:,:,:,:,:,:), allocatable :: psigold
      type(locreg_descriptors) :: lr_old
 
@@ -2696,10 +2697,13 @@ module io
      call init_sized(lr_old, nvctr_c_old, nvctr_f_old)
 
      displ=0.0_gp
+     dxyz = 0._gp
      do iat=1,at%astruct%nat
         displ=displ+distance(at%astruct%dom,rxyz(:,iat),rxyz_old(:,iat))**2
+        dxyz=dxyz+closest_r(at%astruct%dom,rxyz(:,iat),center=rxyz_old(:,iat))
      enddo
      displ=sqrt(displ)
+     dxyz=dxyz/real(at%astruct%nat,gp)
 
      if (.not. lr_do_reformat(lr_old, lr, displ, iproc == 0 .and. iorb == 1)) then
 
@@ -2719,8 +2723,8 @@ module io
            call read_array_bin(lr_old, unitwf, psigold)
         end if
 
-        call reformatonewave(displ,lr%wfd,at%astruct%nat,at%astruct%dom,hx_old,hy_old,hz_old,n1_old,n2_old,n3_old,&
-             rxyz_old,psigold,hx,hy,hz,n1,n2,n3,rxyz,psifscf,psi)
+        call lr_reformat(lr, lr_old, psigold, psi, shift = dxyz, &
+             force = displ > 1.d-2, w_psifscf = psifscf)
 
         call f_free(psigold)
 
