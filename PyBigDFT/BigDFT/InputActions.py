@@ -707,9 +707,9 @@ def set_kpt_mesh(inp, method, *, ngkpt=None, kptrlen=None):
         __set__(inp, 'kpt', 'kptrlen', kptrlen)
 
 
-def set_implicit_solvent(inp, itermax=20, minres=0.0001):
+def set_implicit_solvent(inp, itermax=20, minres=0.0001, solvent='water'):
     """
-    Add an acqueous implicit solvent around the system with the
+    Add an implicit solvent around the system with the
         soft-sphere cavity method
 
     Args:
@@ -717,10 +717,38 @@ def set_implicit_solvent(inp, itermax=20, minres=0.0001):
            Generalized Poisson Solver
        minres(float): minimum residue of the CG method to achieve
            GPS convergence
+       solvent(str): solvent environment. Currently only water, ethanol and
+       mesitylene are available and parametrized
     """
     __set__(inp, 'psolver', 'environment', 'cavity', 'soft-sphere')
     __set__(inp, 'psolver', 'environment', 'itermax', itermax)
     __set__(inp, 'psolver', 'environment', 'minres', minres)
+    
+    if solvent == 'water':
+        __set__(inp, 'psolver', 'environment', 'fact_rigid', 1.18)  # multiplying factor
+        __set__(inp, 'psolver', 'environment', 'delta', 0.625)  # multiplying factor
+        __set__(inp, 'psolver', 'environment', 'gammaS', 72.00)   #for non-electrostatic terms
+        __set__(inp, 'psolver', 'environment', 'alphaS', -60.50) #for non-electrostatic terms
+        __set__(inp, 'psolver', 'environment', 'betaV', 0.0)   #for non-electrostatic terms
+
+    elif solvent == 'ethanol':
+        __set__(inp, 'psolver', 'environment', 'epsilon', 24.852)
+        __set__(inp, 'psolver', 'environment', 'fact_rigid', 1.26)  # multiplying factor
+        __set__(inp, 'psolver', 'environment', 'delta', 0.625)     # multiplying factor
+        __set__(inp, 'psolver', 'environment', 'gammaS', 22.10)    # for non-electrostatic terms
+        __set__(inp, 'psolver', 'environment', 'alphaS', -26.10)   # for non-electrostatic terms
+        __set__(inp, 'psolver', 'environment', 'betaV', 0.0)       # for non-electrostatic terms
+
+    elif solvent == 'mesitylene':
+        __set__(inp, 'psolver', 'environment', 'epsilon', 2.265)
+        __set__(inp, 'psolver', 'environment', 'fact_rigid', 1.22)  # multiplying factor
+        __set__(inp, 'psolver', 'environment', 'delta', 0.5)     # default , multiplying factor
+        __set__(inp, 'psolver', 'environment', 'gammaS',  28.8)    # for non-electrostatic terms
+        __set__(inp, 'psolver', 'environment', 'alphaS', -40.8)   # for non-electrostatic terms
+        __set__(inp, 'psolver', 'environment', 'betaV', 0.0)       # for non-electrostatic terms
+
+    else:
+        print('Soft-spheres parametrization for {} not available!'.format(solvent))
 
 
 def set_dispersion_correction(inp):
