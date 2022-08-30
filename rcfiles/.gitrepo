@@ -1,0 +1,12 @@
+; DO NOT EDIT (unless you know what you are doing)
+;
+; This subdirectory is a git "subrepo", and this file is maintained by the
+; git-subrepo command. See https://github.com/git-commands/git-subrepo#readme
+;
+[subrepo]
+	remote = rcfiles
+	branch = master
+	commit = 8a23ea4742fd4ccb8ff2b3e5df8c5d14f7f5be6a
+	method = merge
+	cmdver = 0.4.0
+	parent = 59563054980e18bbd14b9b7b16f6a7b160606eaf

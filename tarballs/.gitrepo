@@ -1,0 +1,12 @@
+; DO NOT EDIT (unless you know what you are doing)
+;
+; This subdirectory is a git "subrepo", and this file is maintained by the
+; git-subrepo command. See https://github.com/git-commands/git-subrepo#readme
+;
+[subrepo]
+	remote = tarballs
+	branch = master
+	commit = 5563d21c2b7a41b48bc517cf9e28fb9351f53bc8
+	method = merge
+	cmdver = 0.4.0
+	parent = ab7147b396b8ca92773b696e693585d0406fe97f

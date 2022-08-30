@@ -29,7 +29,7 @@ os.environ['PYGOBJECT_WITHOUT_PYCAIRO']='1'
 def get_include_dir():
     from subprocess import check_output
     includes = check_output(['python3-config','--includes'])
-    return includes.split()[0][2:]
+    return includes.split()[0][2:].decode("utf-8")
 
 module_autogenargs.update({
 'biopython': "", 'simtk': "", 'pdbfixer': "", 'ase': "", 'dill': "", 'libffi': "CC=gcc",
@@ -48,3 +48,8 @@ module_cmakeargs['sirius'] = "-DUSE_MKL=ON -DMKL_DEF_LIBRARY=${MKLROOT}/lib/inte
 module_cmakeargs['costa']= "-DCMAKE_CXX_FLAGS=-fPIC"
 
 prefix='/opt/upstream'
+
+os.environ['OPENMM_INCLUDE_PATH']=os.path.join(prefix,'include')
+os.environ['OPENMM_LIB_PATH']=os.path.join(prefix,'lib')
+
+
