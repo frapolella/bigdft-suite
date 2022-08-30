@@ -723,32 +723,33 @@ def set_implicit_solvent(inp, itermax=20, minres=0.0001, solvent='water'):
     __set__(inp, 'psolver', 'environment', 'cavity', 'soft-sphere')
     __set__(inp, 'psolver', 'environment', 'itermax', itermax)
     __set__(inp, 'psolver', 'environment', 'minres', minres)
-    
+
     if solvent == 'water':
-        __set__(inp, 'psolver', 'environment', 'fact_rigid', 1.18)  # multiplying factor
-        __set__(inp, 'psolver', 'environment', 'delta', 0.625)  # multiplying factor
-        __set__(inp, 'psolver', 'environment', 'gammaS', 72.00)   #for non-electrostatic terms
-        __set__(inp, 'psolver', 'environment', 'alphaS', -60.50) #for non-electrostatic terms
-        __set__(inp, 'psolver', 'environment', 'betaV', 0.0)   #for non-electrostatic terms
+        __set__(inp, 'psolver', 'environment', 'fact_rigid', 1.18)
+        __set__(inp, 'psolver', 'environment', 'delta', 0.625)
+        __set__(inp, 'psolver', 'environment', 'gammaS', 72.00)
+        __set__(inp, 'psolver', 'environment', 'alphaS', -60.50)
+        __set__(inp, 'psolver', 'environment', 'betaV', 0.0)
 
     elif solvent == 'ethanol':
         __set__(inp, 'psolver', 'environment', 'epsilon', 24.852)
-        __set__(inp, 'psolver', 'environment', 'fact_rigid', 1.26)  # multiplying factor
-        __set__(inp, 'psolver', 'environment', 'delta', 0.625)     # multiplying factor
-        __set__(inp, 'psolver', 'environment', 'gammaS', 22.10)    # for non-electrostatic terms
-        __set__(inp, 'psolver', 'environment', 'alphaS', -26.10)   # for non-electrostatic terms
-        __set__(inp, 'psolver', 'environment', 'betaV', 0.0)       # for non-electrostatic terms
+        __set__(inp, 'psolver', 'environment', 'fact_rigid', 1.26)
+        __set__(inp, 'psolver', 'environment', 'delta', 0.625)
+        __set__(inp, 'psolver', 'environment', 'gammaS', 22.10)
+        __set__(inp, 'psolver', 'environment', 'alphaS', -26.10)
+        __set__(inp, 'psolver', 'environment', 'betaV', 0.0)
 
     elif solvent == 'mesitylene':
         __set__(inp, 'psolver', 'environment', 'epsilon', 2.265)
-        __set__(inp, 'psolver', 'environment', 'fact_rigid', 1.22)  # multiplying factor
-        __set__(inp, 'psolver', 'environment', 'delta', 0.5)     # default , multiplying factor
-        __set__(inp, 'psolver', 'environment', 'gammaS',  28.8)    # for non-electrostatic terms
-        __set__(inp, 'psolver', 'environment', 'alphaS', -40.8)   # for non-electrostatic terms
-        __set__(inp, 'psolver', 'environment', 'betaV', 0.0)       # for non-electrostatic terms
+        __set__(inp, 'psolver', 'environment', 'fact_rigid', 1.22)
+        __set__(inp, 'psolver', 'environment', 'delta', 0.5)
+        __set__(inp, 'psolver', 'environment', 'gammaS',  28.8)
+        __set__(inp, 'psolver', 'environment', 'alphaS', -40.8)
+        __set__(inp, 'psolver', 'environment', 'betaV', 0.0)
 
     else:
-        print('Soft-spheres parametrization for {} not available!'.format(solvent))
+        print('Soft-spheres parametrization for {} not available!'.format(
+            solvent))
 
 
 def set_dispersion_correction(inp):
