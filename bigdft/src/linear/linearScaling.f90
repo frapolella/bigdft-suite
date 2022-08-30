@@ -1375,14 +1375,9 @@ end if
 
             psi_KS_fake = f_malloc0(array_dim(tmb%lzd%glr))
             call writeonewave_linear(iunit, .true., 0, &
-                 tmb%lzd%glr%mesh_coarse%ndims(1)-1, &
-                 tmb%lzd%glr%mesh_coarse%ndims(2)-1, &
-                 tmb%lzd%glr%mesh_coarse%ndims(3)-1, &
-                 tmb%lzd%glr%nboxc(1,1), tmb%lzd%glr%nboxc(1,2), tmb%lzd%glr%nboxc(1,3), &
-                 tmb%lzd%hgrids(1), tmb%lzd%hgrids(2), tmb%lzd%hgrids(3), &
-                 tmb%lzd%glr%locregCenter, tmb%lzd%glr%locrad, 4, 0.0d0, &  !put here the real potentialPrefac and Order
-                 at%astruct%nat, rxyz, tmb%lzd%glr%wfd, &
-                 psi_KS_fake, psi_KS_fake(tmb%lzd%glr%wfd%nvctr_c), 0.d0, 0)
+                 tmb%lzd%glr, 4, 0.0d0, &  !put here the real potentialPrefac and Order
+                 at%astruct%nat, rxyz, &
+                 psi_KS_fake, 0.d0, 0)
             call f_free(psi_KS_fake)
             call f_close(iunit)
         end if

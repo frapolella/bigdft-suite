@@ -748,8 +748,7 @@ program BigDFT2Wannier
          if(write_resid .and. orbsv%norbp > 0)then
             orbsv%eval = f_malloc_ptr(orbsv%norb,id='orbsv%eval')
             orbsv%eval = 99.0_dp
-            call writemywaves(iproc,trim(input%dir_output) // "virtuals",iformat,orbsv,lzd%Glr%d%n1,lzd%Glr%d%n2,&
-              lzd%Glr%d%n3,input%hx,input%hy,input%hz,atoms,atoms%astruct%rxyz,lzd%Glr%wfd,psi_etsf(1,1+orbs%norbp))
+            call writemywaves(iproc,trim(input%dir_output) // "virtuals",iformat,orbsv,lzd%Glr,atoms,atoms%astruct%rxyz,psi_etsf(1,1+orbs%norbp))
             call f_free_ptr(orbsv%eval)
          end if
          
@@ -813,8 +812,7 @@ program BigDFT2Wannier
       !!call memocc(i_stat,i_all,'pwork',subname)
       !!allocate(orbsp%eval(orbsp%norb))
       !!orbsp%eval = 0.5_dp
-      !!call writemywaves(iproc,trim(input%dir_output) // "virtuals",2,orbsp,lzd%Glr%d%n1,lzd%Glr%d%n2,&
-      !!     lzd%Glr%d%n3,input%hx,input%hy,input%hz,atoms,rxyz,lzd%Glr%wfd,pvirt)
+      !!call writemywaves(iproc,trim(input%dir_output) // "virtuals",2,orbsp,lzd%Glr,atoms,rxyz,pvirt)
       !!print *,'Generated the symproj'
       !!call mpi_finalize(ierr)
       !!stop

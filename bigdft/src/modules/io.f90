@@ -142,15 +142,9 @@ module io
                      call open_filename_of_iorb(unitwf,binary,filename, &
                         & orbs,iorb,ispinor,iorb_out)
                      call writeonewave_linear(unitwf,.not. binary,iorb_out,&
-                          & Lzd%Llr(ilr)%mesh_coarse%ndims(1)-1,&
-                          Lzd%Llr(ilr)%mesh_coarse%ndims(2)-1,&
-                          Lzd%Llr(ilr)%mesh_coarse%ndims(3)-1,&
-                        & Lzd%Llr(ilr)%nboxc(1,1),Lzd%Llr(ilr)%nboxc(1,2),Lzd%Llr(ilr)%nboxc(1,3),&
-                        & Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3), &
-                        & Lzd%Llr(ilr)%locregCenter,Lzd%Llr(ilr)%locrad, 4, 0.0d0, &  !put here the real potentialPrefac and Order
+                          Lzd%Llr(ilr), 4, 0.0d0, &  !put here the real potentialPrefac and Order
                         & at%astruct%nat,rxyz,&
-                        & Lzd%Llr(ilr)%wfd, &
-                        & psi(shift),psi(Lzd%Llr(ilr)%wfd%nvctr_c+shift),orbs%eval(iorb+orbs%isorb),&
+                        & psi(shift),orbs%eval(iorb+orbs%isorb),&
                         & orbs%onwhichatom(iorb+orbs%isorb))
                      call f_close(unitwf)
                   end do
@@ -357,15 +351,9 @@ module io
 
                      !also what to do with eval? - at the moment completely arbitrary
                      call writeonewave_linear(unitwf,(iformat == WF_FORMAT_PLAIN),iorb_out,&
-                          & Lzd%Llr(ilr)%mesh_coarse%ndims(1)-1,&
-                          Lzd%Llr(ilr)%mesh_coarse%ndims(2)-1,&
-                          Lzd%Llr(ilr)%mesh_coarse%ndims(3)-1,&
-                        & Lzd%Llr(ilr)%nboxc(1,1),Lzd%Llr(ilr)%nboxc(1,2),Lzd%Llr(ilr)%nboxc(1,3),&
-                        & Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3), &
-                        & Lzd%Llr(ilr)%locregCenter,Lzd%Llr(ilr)%locrad, 4, 0.0d0, &  !put here the real potentialPrefac and Order
+                          Lzd%Llr(ilr), 4, 0.0d0, &  !put here the real potentialPrefac and Order
                         & ref_frags(ifrag_ref)%astruct_frg%nat,rxyz(:,isfat+1:isfat+ref_frags(ifrag_ref)%astruct_frg%nat),&
-                        & Lzd%Llr(ilr)%wfd, &
-                        & psi(shift),psi(Lzd%Llr(ilr)%wfd%nvctr_c+shift),-0.5d0, & !orbs%eval(iiorb),&
+                        & psi(shift),-0.5d0, & !orbs%eval(iiorb),&
                         & onwhichatom_frag)
                         !& orbs%onwhichatom(iiorb)-isfat) ! only works if reading the rewriting fragment tmbs
 
@@ -1104,52 +1092,48 @@ module io
    end subroutine find_neighbours
 
 
-    subroutine writeonewave_linear(unitwf,useFormattedOutput,iorb,n1,n2,n3,ns1,ns2,ns3,hx,hy,hz,locregCenter,&
-         locrad,confPotOrder,confPotprefac,nat,rxyz, wfd, psi_c,psi_f,eval,onwhichatom)
+    subroutine writeonewave_linear(unitwf,useFormattedOutput,iorb,lr,&
+         confPotOrder,confPotprefac,nat,rxyz, psi,eval,onwhichatom)
       use module_precisions
       use module_bigdft_mpi
       use module_bigdft_output
-      use compression
+      use locregs
       implicit none
       logical, intent(in) :: useFormattedOutput
-      integer, intent(in) :: unitwf,iorb,n1,n2,n3,ns1,ns2,ns3,nat,confPotOrder
-      real(gp), intent(in) :: hx,hy,hz,locrad,confPotprefac
+      integer, intent(in) :: unitwf,iorb,nat,confPotOrder
+      real(gp), intent(in) :: confPotprefac
       real(wp), intent(in) :: eval
-      type(wavefunctions_descriptors), intent(in) :: wfd
-      real(wp), dimension(wfd%nvctr_c), intent(in) :: psi_c
-      real(wp), dimension(7,wfd%nvctr_f), intent(in) :: psi_f
+      type(locreg_descriptors), intent(in) :: lr
+      real(wp), dimension(array_dim(lr)), intent(in) :: psi
       real(gp), dimension(3,nat), intent(in) :: rxyz
-      real(gp), dimension(3), intent(in) :: locregCenter
       integer, intent(in) :: onwhichatom
       !local variables
       integer :: iat,j
 
       if (useFormattedOutput) then
          write(unitwf,*) iorb,eval
-         write(unitwf,*) hx,hy,hz
-         write(unitwf,*) n1,n2,n3
-         write(unitwf,*) ns1,ns2,ns3
-         write(unitwf,*) locregCenter(1),locregCenter(2),locregCenter(3),onwhichatom,locrad,&
+         write(unitwf,*) lr%mesh_coarse%hgrids
+         write(unitwf,*) lr%mesh_coarse%ndims - 1
+         write(unitwf,*) lr%nboxc(1, :)
+         write(unitwf,*) lr%locregCenter,onwhichatom,lr%locrad,&
               confPotOrder,confPotprefac
          write(unitwf,*) nat
          do iat=1,nat
             write(unitwf,'(3(1x,e24.17))') (rxyz(j,iat),j=1,3)
          enddo
-         call dump_wfd_txt(wfd, unitwf)
-         call dump_array_txt(wfd, unitwf, psi_c, psi_f, n1+1, (n1+1)*(n2+1))
+         call dump_array_txt(lr, unitwf, psi, withKeys = .true.)
       else
          write(unitwf) iorb,eval
-         write(unitwf) hx,hy,hz
-         write(unitwf) n1,n2,n3
-         write(unitwf) ns1,ns2,ns3
-         write(unitwf) locregCenter(1),locregCenter(2),locregCenter(3),onwhichatom,locrad,&
+         write(unitwf) lr%mesh_coarse%hgrids
+         write(unitwf) lr%mesh_coarse%ndims - 1
+         write(unitwf) lr%nboxc(1, :)
+         write(unitwf) lr%locregCenter,onwhichatom,lr%locrad,&
               confPotOrder,confPotprefac
          write(unitwf) nat
          do iat=1,nat
             write(unitwf) (rxyz(j,iat),j=1,3)
          enddo
-         call dump_wfd_bin(wfd, unitwf)
-         call dump_array_bin(wfd, unitwf, psi_c, psi_f, n1+1, (n1+1)*(n2+1))
+         call dump_array_bin(lr, unitwf, psi, withKeys = .true.)
       end if      
 
       if (get_verbose_level() >= 2 .and. bigdft_mpi%iproc==0) call yaml_map('Wavefunction written No.',iorb)
@@ -2582,20 +2566,18 @@ module io
    end subroutine get_sparse_matrix_format
 
 
-   subroutine writeonewave(unitwf,useFormattedOutput,iorb,n1,n2,n3,hx,hy,hz,nat,rxyz,  &
-        wfd,psi_c,psi_f,eval)
+   subroutine writeonewave(unitwf,useFormattedOutput,iorb,glr,nat,rxyz,  &
+        psi,eval)
      use module_precisions
      use module_bigdft_output
      use module_bigdft_mpi
-     use compression
+     use locregs
      implicit none
      logical, intent(in) :: useFormattedOutput
-     integer, intent(in) :: unitwf,iorb,n1,n2,n3,nat
-     real(gp), intent(in) :: hx,hy,hz
+     integer, intent(in) :: unitwf,iorb,nat
+     type(locreg_descriptors), intent(in) :: glr
      real(wp), intent(in) :: eval
-     type(wavefunctions_descriptors), intent(in) :: wfd
-     real(wp), dimension(wfd%nvctr_c), intent(in) :: psi_c
-     real(wp), dimension(7,wfd%nvctr_f), intent(in) :: psi_f
+     real(wp), dimension(array_dim(glr)), intent(in) :: psi
      real(gp), dimension(3,nat), intent(in) :: rxyz
      !local variables
      integer :: iat,jj,j0,j1,ii,i0,i1,i2,i3,i,iseg,j
@@ -2603,24 +2585,22 @@ module io
 
      if (useFormattedOutput) then
         write(unitwf,*) iorb,eval
-        write(unitwf,*) hx,hy,hz
-        write(unitwf,*) n1,n2,n3
+        write(unitwf,*) glr%mesh_coarse%hgrids
+        write(unitwf,*) glr%mesh_coarse%ndims - 1
         write(unitwf,*) nat
         do iat=1,nat
         write(unitwf,'(3(1x,e24.17))') (rxyz(j,iat),j=1,3)
         enddo
-        write(unitwf,*) wfd%nvctr_c, wfd%nvctr_f
-        call dump_array_txt(wfd, unitwf, psi_c, psi_f, n1+1, (n1+1)*(n2+1))
+        call dump_array_txt(glr, unitwf, psi)
      else
         write(unitwf) iorb,eval
-        write(unitwf) hx,hy,hz
-        write(unitwf) n1,n2,n3
+        write(unitwf) glr%mesh_coarse%hgrids
+        write(unitwf) glr%mesh_coarse%ndims - 1
         write(unitwf) nat
         do iat=1,nat
         write(unitwf) (rxyz(j,iat),j=1,3)
         enddo
-        write(unitwf) wfd%nvctr_c, wfd%nvctr_f
-        call dump_array_bin(wfd, unitwf, psi_c, psi_f, n1+1, (n1+1)*(n2+1))
+        call dump_array_bin(glr, unitwf, psi)
      end if
 
      if (bigdft_mpi%iproc == 0 .and. get_verbose_level() >= 2) &
@@ -2730,20 +2710,19 @@ module io
    END SUBROUTINE writerhoij
 
    !> Write all my wavefunctions in files by calling writeonewave
-   subroutine writemywaves(iproc,filename,iformat,orbs,n1,n2,n3,hx,hy,hz,at,rxyz,wfd,psi,iorb_shift,paw)
+   subroutine writemywaves(iproc,filename,iformat,orbs,glr,at,rxyz,psi,iorb_shift,paw)
      use module_types
      use module_precisions
      use module_bigdft_output
      use public_enums
-     use compression
+     use locregs
      implicit none
-     integer, intent(in) :: iproc,n1,n2,n3,iformat
-     real(gp), intent(in) :: hx,hy,hz
+     integer, intent(in) :: iproc,iformat
+     type(locreg_descriptors), intent(in) :: glr
      type(atoms_data), intent(in) :: at
      type(orbitals_data), intent(in) :: orbs
-     type(wavefunctions_descriptors), intent(in) :: wfd
      real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-     real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f,orbs%nspinor,orbs%norbp), intent(in) :: psi
+     real(wp), dimension(array_dim(glr),orbs%nspinor,orbs%norbp), intent(in) :: psi
      character(len=*), intent(in) :: filename
      integer,intent(in),optional :: iorb_shift
      type(paw_objects), intent(in), optional :: paw
@@ -2760,7 +2739,14 @@ module io
      if (iproc == 0) call yaml_map('Write wavefunctions to file', trim(filename) // '.*')
      !if (iproc == 0) write(*,"(1x,A,A,a)") "Write wavefunctions to file: ", trim(filename),'.*'
      if (iformat == WF_FORMAT_ETSF) then
-        call write_waves_etsf(iproc,filename,orbs,n1,n2,n3,hx,hy,hz,at,rxyz,wfd,psi)
+        call write_waves_etsf(iproc,filename,orbs, &
+             glr%mesh_coarse%ndims(1)-1, &
+             glr%mesh_coarse%ndims(2)-1, &
+             glr%mesh_coarse%ndims(3)-1, &
+             glr%mesh_coarse%hgrids(1), &
+             glr%mesh_coarse%hgrids(2), &
+             glr%mesh_coarse%hgrids(3), &          
+             at,rxyz,glr%wfd,psi)
      else
         call cpu_time(tr0)
         call system_clock(ncount1,ncount_rate,ncount_max)
@@ -2770,9 +2756,8 @@ module io
            do ispinor=1,orbs%nspinor
               call open_filename_of_iorb(unitwf,(iformat == WF_FORMAT_BINARY),filename, &
                    & orbs,iorb,ispinor,iorb_out,iorb_shift=iorb_shift_)
-              call writeonewave(unitwf,(iformat == WF_FORMAT_PLAIN),iorb_out,n1,n2,n3,hx,hy,hz, &
-                   at%astruct%nat,rxyz,wfd, &
-                   psi(1,ispinor,iorb),psi(wfd%nvctr_c+1,ispinor,iorb), &
+              call writeonewave(unitwf,(iformat == WF_FORMAT_PLAIN),iorb_out,glr, &
+                   at%astruct%nat,rxyz,psi(1:,ispinor,iorb), &
                    orbs%eval(iorb+orbs%isorb))
               call f_close(unitwf)
            end do

@@ -3214,7 +3214,7 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
   type(system_fragment), dimension(:), pointer :: ref_frags
   real(gp),intent(out) :: max_shift
   !Local variables
-  character(len=*), parameter :: subname='reformatmywaves'
+  character(len=*), parameter :: subname='reformat_supportfunctions'
   logical :: reformat
   integer :: iorb,j,jstart,jstart_old,iiorb,ilr,iiat
   integer:: idir,jstart_old_der,ncount,ilr_old
@@ -3899,11 +3899,8 @@ subroutine writemyproj(filename,iformat,orbs,hx,hy,hz,at,rxyz,nl,glr)
                     open(unit=99,file=trim(filename_out),status='unknown')
                  end if
                  call writeonewave(99,.not.lbin,iproj,&
-                      & glr%mesh_coarse%ndims(1)-1, &
-                      glr%mesh_coarse%ndims(2)-1, glr%mesh_coarse%ndims(3)-1, &
-                      & hx,hy,hz, at%astruct%nat,rxyz, &
-                      & psp_it%pspd%plr%wfd, psp_it%coeff(istart + 1:), &
-                      & psp_it%coeff(istart + psp_it%pspd%plr%wfd%nvctr_c:), &
+                      & glr, at%astruct%nat,rxyz, &
+                      & psp_it%coeff(istart + 1:), &
                       & UNINITIALIZED(1._wp))
 
                  close(99)

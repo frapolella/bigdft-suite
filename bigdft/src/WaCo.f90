@@ -964,23 +964,21 @@ program WaCo
                  gdim = array_dim(Lzd%Glr)
                  lwann = f_malloc(ldim,id='lwann')
                  call psi_to_locreg2(iproc, ldim, gdim, Lzd%Llr(iiwann), Lzd%Glr, wann, lwann)
-                 call writeonewave_linear(ifile,outformat,iiwann,Glr%d%n1,Glr%d%n2,Glr%d%n3,&
-                   Glr%ns1,Glr%ns2,Glr%ns3,input%hx,input%hy,input%hz, &
-                   (/cxyz(1,iwann),cxyz(2,iwann),cxyz(3,iwann) /),locrad(iwann),4,0.0d0,atoms%astruct%nat,atoms%astruct%rxyz,  & 
-                   Lzd%Llr(iiwann)%wfd, &
-                   lwann(1),lwann(Lzd%Llr(iiwann)%wfd%nvctr_c+1), ham(1,iwann,iwann),&
+                 call writeonewave_linear(ifile,outformat,iiwann,Lzd%Llr(iiwann), &
+                   4,0.0d0,atoms%astruct%nat,atoms%astruct%rxyz,  & 
+                   lwann, ham(1,iwann,iwann),&
                    -1) !SM: Not sure about the value of onwhichatom, so simply pass -1 to indicate that it is fake
                   call f_free(lwann)
               else if(hamilana) then
                 ! open(ifile, file=trim(seedname)//'_'//num//'.bin', status='unknown',form='formatted')
                  call open_filename_of_iorb(ifile,.not.outformat,trim(seedname),orbsw,iwann,1,iwann_out)
-                 call writeonewave(ifile,outformat,iiwann,Glr%d%n1,Glr%d%n2,Glr%d%n3,input%hx,input%hy,input%hz,&
-                   atoms%astruct%nat,atoms%astruct%rxyz, Glr%wfd, & 
-                   wann(1),wann(Glr%wfd%nvctr_c+1), ham(1,iwann,iwann))
+                 call writeonewave(ifile,outformat,iiwann,Glr,&
+                   atoms%astruct%nat,atoms%astruct%rxyz, & 
+                   wann, ham(1,iwann,iwann))
               else
-                 call writeonewave(ifile,outformat,iiwann,Glr%d%n1,Glr%d%n2,Glr%d%n3,input%hx,input%hy,input%hz,&
-                   atoms%astruct%nat,atoms%astruct%rxyz, Glr%wfd, &
-                   wann(1),wann(Glr%wfd%nvctr_c+1), -0.5d0)
+                 call writeonewave(ifile,outformat,iiwann,Glr,&
+                   atoms%astruct%nat,atoms%astruct%rxyz, &
+                   wann, -0.5d0)
               end if
               call f_close(ifile)
            else
