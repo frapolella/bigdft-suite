@@ -4,7 +4,7 @@
 ; git-subrepo command. See https://github.com/git-commands/git-subrepo#readme
 ;
 [subrepo]
-	remote = https://gitlab.com/L_Sim/bundler
+	remote = ../bundler-local
 	branch = bundler
 	commit = 78fc56f54b675b9cd8e10c2303c373739ff2e835
 	parent = ad2becb7c780796685d5001d0d2c4aeee2224865
