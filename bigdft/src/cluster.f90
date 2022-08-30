@@ -310,7 +310,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
            call f_free_ptr(KSwfn%psi)
         else
            call copy_old_wavefunctions(nproc,KSwfn%orbs,&
-                KSwfn%psi,lzd_old%Glr%wfd,psi_old)
+                KSwfn%psi,lzd_old%Glr,psi_old)
         end if
         !to maintain the same treatment destroy wfd afterwards (to be unified soon)
         !deallocation

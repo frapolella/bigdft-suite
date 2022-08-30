@@ -16,14 +16,14 @@ module module_interfaces
 
       interface
         subroutine copy_old_wavefunctions(nproc,orbs,psi,&
-            &   wfd_old,psi_old)
+            &   lr_old,psi_old)
         use module_precisions, only: wp
         use module_types
-        use compression
+        use locregs
          implicit none
          integer, intent(in) :: nproc
          type(orbitals_data), intent(in) :: orbs
-         type(wavefunctions_descriptors), intent(in) :: wfd_old
+         type(locreg_descriptors), intent(in) :: lr_old
          real(wp), dimension(:), pointer :: psi,psi_old
         END SUBROUTINE copy_old_wavefunctions
       end interface

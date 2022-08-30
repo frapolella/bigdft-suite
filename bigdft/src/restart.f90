@@ -10,17 +10,17 @@
 
 !> Copy old wavefunctions from psi to psi_old
 subroutine copy_old_wavefunctions(nproc,orbs,psi,&
-     wfd_old,psi_old)
+     lr_old,psi_old)
   use module_precisions
   use module_types
   use module_bigdft_output
-  use compression
+  use locregs
   use module_bigdft_arrays
   use module_bigdft_profiling
   implicit none
   integer, intent(in) :: nproc
   type(orbitals_data), intent(in) :: orbs
-  type(wavefunctions_descriptors), intent(in) :: wfd_old
+  type(locreg_descriptors), intent(in) :: lr_old
   real(wp), dimension(:), pointer :: psi,psi_old
   !Local variables
   character(len=*), parameter :: subname='copy_old_wavefunctions'
@@ -36,14 +36,14 @@ subroutine copy_old_wavefunctions(nproc,orbs,psi,&
 !  psi_old=&
 !       f_malloc_ptr((wfd_old%nvctr_c+7*wfd_old%nvc_f)*orbs%norbp*orbs%nspinor,!&
 !       id='psi_old')
-  psi_old = f_malloc_ptr((wfd_old%nvctr_c+7*wfd_old%nvctr_f)*orbs%norbp*orbs%nspinor,id='psi_old')
+  psi_old = f_malloc_ptr(array_dim(lr_old)*orbs%norbp*orbs%nspinor,id='psi_old')
 
   do iorb=1,orbs%norbp
      tt=0.d0
      oidx=(iorb-1)*orbs%nspinor+1
      do sidx=oidx,oidx+orbs%nspinor-1
-        do j=1,wfd_old%nvctr_c+7*wfd_old%nvctr_f
-           ind1=j+(wfd_old%nvctr_c+7*wfd_old%nvctr_f)*(sidx-1)
+        do j=1,array_dim(lr_old)
+           ind1=j+array_dim(lr_old)*(sidx-1)
            psi_old(ind1)= psi(ind1)
            tt=tt+real(psi(ind1),kind=8)**2
         enddo
