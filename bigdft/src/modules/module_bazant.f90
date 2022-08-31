@@ -119,15 +119,18 @@ contains
         ncx=8
 1234    ncx=ncx*2
         allocate(icell(0:ncx,-1:ll1,-1:ll2,-1:ll3))
-        do 984,l3=-1,ll3
-        do 984,l2=-1,ll2
-        do 984,l1=-1,ll1
-984     icell(0,l1,l2,l3)=0
+        do l3=-1,ll3
+        do l2=-1,ll2
+        do l1=-1,ll1
+        icell(0,l1,l2,l3)=0
+        end do
+        end do
+        end do
         rlc1i=ll1/alat(1)
         rlc2i=ll2/alat(2)
         rlc3i=ll3/alat(3)
 
-        do 983,iat=1,nat
+        do iat=1,nat
 
         lgl=.false.
 115    continue
@@ -209,7 +212,7 @@ contains
         goto 1234
         endif
         icell(ii,l1,l2,l3)=iat
-983     continue
+        end do
 
      else  ! parallel case
 
@@ -294,10 +297,13 @@ contains
         ncx=8
 4321    ncx=ncx*2
         allocate(icell(0:ncx,-1:ll1,-1:ll2,-1:ll3))
-        do 3984,l3=-1,ll3
-        do 3984,l2=-1,ll2
-        do 3984,l1=-1,ll1
-3984    icell(0,l1,l2,l3)=0
+        do l3=-1,ll3
+        do l2=-1,ll2
+        do l1=-1,ll1
+        icell(0,l1,l2,l3)=0
+        end do
+        end do
+        end do
 
         rlc1i=ll1/alat(1)
         rlc2i=ll2/alat(2)
@@ -737,10 +743,10 @@ contains
         if (iam.eq.0) myspaceout=myspace
 ! Verlet list, relative positions
         indlst=0
-      do 6000,l3=0,ll3-1
-      do 6000,l2=0,ll2-1
-      do 6000,l1=0,ll1-1
-      do 6600,ii=1,icell(0,l1,l2,l3)
+      do l3=0,ll3-1
+      do l2=0,ll2-1
+      do l1=0,ll1-1
+      do ii=1,icell(0,l1,l2,l3)
         iat=icell(ii,l1,l2,l3)
         if ( ((iat-1)*npr)/nat .eq. iam) then
 !       write(6,*) 'sublstiat:iam,iat',iam,iat
@@ -753,8 +759,10 @@ contains
 !                    (lstb(j),j=lsta(1,iat),lsta(2,iat))
         endif
 
-6600    continue
-6000    continue
+        end do
+        end do
+        end do
+        end do
 !$omp critical
         indlstx=max(indlstx,indlst)
 !$omp end critical
@@ -794,10 +802,11 @@ contains
         coord2=0.d0
         endif
 !$omp do
-        do 121,iat=1,nat
+        do iat=1,nat
         fxyz(1,iat)=0.d0
         fxyz(2,iat)=0.d0
-121     fxyz(3,iat)=0.d0
+        fxyz(3,iat)=0.d0
+        end do
 !$omp barrier
 
 ! Each thread treats at most lot atoms
@@ -1306,12 +1315,12 @@ contains
         dimension rxyz(3,nn),lay(nn),icell(0:ncx,-1:ll1,-1:ll2,-1:ll3), &
                   lstb(0:myspace-1),rel(5,0:myspace-1)
 
-        do 6363,k3=l3-1,l3+1
-        do 6363,k2=l2-1,l2+1
-        do 6363,k1=l1-1,l1+1
-        do 6363,jj=1,icell(0,k1,k2,k3)
+        do k3=l3-1,l3+1
+        do k2=l2-1,l2+1
+        do k1=l1-1,l1+1
+        do jj=1,icell(0,k1,k2,k3)
           jat=icell(jj,k1,k2,k3)
-          if (jat.eq.iat) goto 6363
+          if (jat.eq.iat) cycle
           xrel= rxyz(1,iat)-rxyz(1,jat)
           yrel= rxyz(2,iat)-rxyz(2,jat)
           zrel= rxyz(3,iat)-rxyz(3,jat)
@@ -1329,7 +1338,10 @@ contains
            rel(5,indlst)=tti
            indlst= indlst+1
           endif
-6363        continue
+        end do
+        end do
+        end do
+        end do
 
         return
         end subroutine sublstiat_b

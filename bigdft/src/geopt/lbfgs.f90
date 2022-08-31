@@ -303,11 +303,13 @@ end module minpar
       POINT= 0
       FINISH= .FALSE.
       IF(parmin%DIAGCO) THEN
-         DO 30 I=1,N
- 30      IF (DIAG(I).LE.ZERO) GO TO 195
+         DO I=1,N
+            IF (DIAG(I).LE.ZERO) GO TO 195
+         end DO
       ELSE
-         DO 40 I=1,N
- 40      DIAG(I)= 1.0D0
+         DO I=1,N
+            DIAG(I)= 1.0D0
+         end DO
       ENDIF
 !
 !     THE WORK VECTOR W IS DIVIDED AS FOLLOWS:
@@ -327,8 +329,9 @@ end module minpar
 !
       ISPT= N+2*M
       IYPT= ISPT+N*M     
-      DO 50 I=1,N
- 50   W(ISPT+I)= -G(I)*DIAG(I)
+      DO I=1,N
+         W(ISPT+I)= -G(I)*DIAG(I)
+      end DO
       GNORM= DSQRT(DDOT(N,G,1,G,1))
 !      STP1= ONE/GNORM
 !      STP11=2.d-2/GNORM  !original convention
@@ -356,16 +359,18 @@ end module minpar
          YS= DDOT(N,W(IYPT+NPT+1),1,W(ISPT+NPT+1),1)
       IF(.NOT.parmin%DIAGCO) THEN
          YY= DDOT(N,W(IYPT+NPT+1),1,W(IYPT+NPT+1),1)
-         DO 90 I=1,N
-   90    DIAG(I)= YS/YY
+         DO I=1,N
+            DIAG(I)= YS/YY
+         end DO
       ELSE
          IFLAG=2
          RETURN
       ENDIF
  100  CONTINUE
       IF(parmin%DIAGCO) THEN
-        DO 110 I=1,N
- 110    IF (DIAG(I).LE.ZERO) GO TO 195
+        DO I=1,N
+           IF (DIAG(I).LE.ZERO) GO TO 195
+        end DO
       ENDIF
 !
 !     COMPUTE -H*G USING THE FORMULA GIVEN IN: Nocedal, J. 1980,
@@ -376,10 +381,11 @@ end module minpar
       CP= POINT
       IF (POINT.EQ.0) CP=M
       W(N+CP)= ONE/YS
-      DO 112 I=1,N
- 112  W(I)= -G(I)
+      DO I=1,N
+         W(I)= -G(I)
+      end DO
       CP= POINT
-      DO 125 I= 1,BOUND
+      DO I= 1,BOUND
          CP=CP-1
          IF (CP.EQ. -1)CP=M-1
          SQ= DDOT(N,W(ISPT+CP*N+1),1,W,1)
@@ -387,12 +393,13 @@ end module minpar
          IYCN=IYPT+CP*N
          W(INMC)= W(N+CP+1)*SQ
          CALL DAXPY(N,-W(INMC),W(IYCN+1),1,W,1)
- 125  CONTINUE
+      end DO
 !
-      DO 130 I=1,N
- 130  W(I)=DIAG(I)*W(I)
+      DO I=1,N
+         W(I)=DIAG(I)*W(I)
+      end DO
 !
-      DO 145 I=1,BOUND
+      DO I=1,BOUND
          YR= DDOT(N,W(IYPT+CP*N+1),1,W,1)
          BETA= W(N+CP+1)*YR
          INMC=N+M+CP+1
@@ -401,13 +408,14 @@ end module minpar
          CALL DAXPY(N,BETA,W(ISCN+1),1,W,1)
          CP=CP+1
          IF (CP.EQ.M)CP=0
- 145  CONTINUE
+      end DO
 !
 !     STORE THE NEW SEARCH DIRECTION
 !     ------------------------------
 !
-       DO 160 I=1,N
- 160   W(ISPT+POINT*N+I)= W(I)
+       DO I=1,N
+          W(ISPT+POINT*N+I)= W(I)
+       end DO
 !
 !     OBTAIN THE ONE-DIMENSIONAL MINIMIZER OF THE FUNCTION 
 !     BY USING THE LINE SEARCH ROUTINE MCSRCH
@@ -415,8 +423,9 @@ end module minpar
  165  NFEV=0
       STP=ONE
       IF (ITER.EQ.1) STP=STP1
-      DO 170 I=1,N
- 170  W(I)=G(I)
+      DO I=1,N
+         W(I)=G(I)
+      end DO
  172  CONTINUE
 !      CALL MCSRCH(N,X,F,G,W(ISPT+POINT*N+1),STP,FTOL,XTOL,MAXFEV,INFO,NFEV,DIAG)
 !      CALL MCSRCH(PAR,N,X,F,G,W(ISPT+POINT*N+1),STP,INFO,NFEV,DIAG)
@@ -432,9 +441,10 @@ end module minpar
 !     -----------------------------------------
 !
       NPT=POINT*N
-      DO 175 I=1,N
+      DO I=1,N
       W(ISPT+NPT+I)= STP*W(ISPT+NPT+I)
- 175  W(IYPT+NPT+I)= G(I)-W(I)
+      W(IYPT+NPT+I)= G(I)-W(I)
+      end DO
       POINT=POINT+1
       IF (POINT.EQ.M)POINT=0
 !
