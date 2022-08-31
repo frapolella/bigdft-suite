@@ -30,10 +30,11 @@ subroutine fragment_coeffs_to_kernel(iproc,input,ref_frags,tmb,ksorbs,overlap_ca
   integer, intent(in) :: restart_mode
   real(kind=gp), intent(in) :: rmax
 
-  integer :: iorb, isforb, jsforb, ifrag, ifrag_ref, itmb, jtmb, num_extra_per_frag, linstate, jf, pm, ortho_size, s, nelecfrag
+  integer :: iorb, isforb, jsforb, ifrag, ifrag_ref, itmb, jtmb, num_extra_per_frag, linstate
+  integer :: jf, pm, ortho_size, s, nelecfrag, jstate_max
   integer, allocatable, dimension(:) :: ipiv
   real(gp), dimension(:,:,:), allocatable :: coeff_final
-  real(gp) :: nelecorbs, nelecfrag_tot, jstate_max, homo_diff, lag_mult, fac, cdft_charge
+  real(gp) :: nelecorbs, nelecfrag_tot, homo_diff, lag_mult, fac, cdft_charge
   real(gp), dimension(:), allocatable :: eval_tmp, eval_tmp2
   character(len=*), parameter :: subname='fragment_coeffs_to_kernel'
 

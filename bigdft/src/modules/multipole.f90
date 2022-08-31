@@ -3067,6 +3067,7 @@ module multipole
     !optional_present = present(ilup)
 
     !!do ispin=1,smat%nspin
+        ispin = 1
         ist=(ispin-1)*smat%nvctrp_tg+1
         !$omp parallel default(none) &
         !$omp shared(n, mat_lookup, matrix_compr, matrix, smat) &
