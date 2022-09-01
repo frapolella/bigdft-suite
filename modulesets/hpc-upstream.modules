@@ -1,0 +1,46 @@
+<?xml version="1.0"?><!--*- mode: nxml; indent-tabs-mode: nil -*-->
+<!DOCTYPE moduleset SYSTEM "moduleset.dtd">
+<?xml-stylesheet type="text/xsl" href="moduleset.xsl"?>
+<!-- vim:set ts=2 expandtab: -->
+<moduleset>
+
+  <repository type="tarball" name="gsl" href="http://mirrors.kernel.org/gnu/gsl/"/>
+  <repository type="tarball" name="hdf5" href="https://support.hdfgroup.org/ftp/HDF5/current/src/"/>
+  <repository type="tarball" name="libxc" href="https://gitlab.com/libxc/libxc/-/archive/4.3.4/"/>
+  <repository type="git" name="spglib-dev" href="https://github.com/spglib/"/>
+  <repository type="tarball" name="fftw" href="http://www.fftw.org/"/>
+  <repository type="tarball" name="ntpoly" href="https://github.com/william-dawson/NTPoly/archive/"/>
+
+  <autotools id="libxc" check-target="false" autogen-sh="autoreconf">
+    <branch repo="libxc" module="libxc-4.3.4.tar.gz" version="4.3.4" checkoutdir="libxc">
+    </branch>
+  </autotools>
+
+  <cmake id="ntpoly" use-ninja="no">
+    <branch repo="ntpoly" module="ntpoly-v2.5.1.tar.gz" version="2.5.1" checkoutdir="ntpoly"/>
+    <cmakeargs value="-DFORTRAN_ONLY=Yes"/>
+  </cmake>
+
+  <cmake id="spglib-dev" use-ninja="no">
+     <branch repo="spglib-dev"  module="spglib"
+             checkoutdir="spglib-dev"/>
+  </cmake>
+
+  <cmake id="hdf5" use-ninja="no">
+    <branch repo="hdf5" module="hdf5-1.10.5.tar.bz2"
+            version="1.10"/>
+  </cmake>
+
+  <autotools id="gsl" autogen-sh="autoreconf">
+    <branch repo="gsl" module="gsl-2.6.tar.gz"
+            version="2.6"/>
+  </autotools>
+
+  <autotools id="fftw" autogen-sh="autoreconf">
+    <branch repo="fftw" module="fftw-3.3.8.tar.gz" version="3.3.8"
+            checkoutdir="fftw">
+    </branch>
+  </autotools>
+
+
+</moduleset>

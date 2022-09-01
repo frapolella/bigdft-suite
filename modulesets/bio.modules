@@ -1,0 +1,101 @@
+<?xml version="1.0"?><!--*- mode: nxml; indent-tabs-mode: nil -*-->
+<!DOCTYPE moduleset SYSTEM "moduleset.dtd">
+<?xml-stylesheet type="text/xsl" href="moduleset.xsl"?>
+<!-- vim:set ts=2 expandtab: -->
+<moduleset>
+  <repository type="tarball" name="rdkit" href="https://github.com/rdkit/rdkit/archive/"/>
+  <repository type="tarball" name="biopython" href="http://biopython.org/DIST/"/>
+  <repository type="tarball" name="dnaviewer" href="https://github.com/Edinburgh-Genome-Foundry/DnaFeaturesViewer/archive/refs/tags/"/>
+  <repository type="git" name="openmm" href="https://github.com/openmm/" />
+  <repository type="git" name="openff-toolkit" href="https://github.com/openforcefield/" />
+  <repository type="tarball" name="simtk" href="./openmm/python/"/>
+  <repository type="tarball" name="pybel" href="./openbabel/scripts/python/"/>
+  <repository type="tarball" name="local" href="./"/>
+
+  <include href="lowlevel.modules"/>
+
+  <distutils id="pdbfixer">
+    <branch repo="openmm" module="pdbfixer" version="1.6" checkoutdir="pdbfixer" />
+    <dependencies>
+      <dep package="simtk"/>
+    </dependencies>
+  </distutils>
+
+  <distutils id="openff-toolkit">
+    <branch repo="openff-toolkit" module="openff-toolkit" version="0.10.6" checkoutdir="openff-toolkit" />
+    <dependencies>
+      <dep package="simtk"/>
+      <if condition-set="amber">
+         <dep package="ambertools"/>
+      </if>
+    </dependencies>
+  </distutils>
+
+  <distutils id="openmmforcefields">
+    <branch repo="openmm" module="openmmforcefields" version="0.11.0" checkoutdir="openmmforcefields" />
+    <dependencies>
+      <dep package="openff-toolkit"/>
+    </dependencies>
+  </distutils>
+
+  <distutils id="simtk" supports-non-srcdir-builds='no' >
+    <branch repo="simtk" module="simtk-7.5.0.tar.gz"
+            version="7.5.0" checkoutdir="openmm/python"/>
+    <dependencies>
+      <dep package="openmm"/>
+    </dependencies>
+  </distutils>
+
+  <distutils id="pybel">
+    <branch repo="pybel" module="pybabel-3.1.1.tar.gz"
+            version="3.1.1" checkoutdir="openbabel/scripts/python">
+    <patch file="pybelsetup.patch" />
+    </branch>
+    <dependencies>
+      <dep package="openbabel"/>
+    </dependencies>
+  </distutils>
+
+  <cmake id="openmm" use-ninja="no" supports-non-srcdir-builds='no' force-non-srcdir-builds='no'>
+    <branch repo="openmm" module="openmm" />
+    <dependencies>
+      <dep package="swig"/>
+      <if condition-set="oldmachine">
+         <dep package="cmake-latest"/>
+      </if>
+    </dependencies>
+  </cmake>
+
+  <cmake id="rdkit" use-ninja="no">
+    <branch repo="rdkit" module="Release_2020_03_1.tar.gz" version="2020.03.1"
+      checkoutdir="rdkit">
+    <patch file="cmake-rdkit-systems-iostream.patch" strip="1" />
+    </branch>
+    <dependencies>
+      <dep package="eigen3"/>
+      <dep package="swig"/>
+      <if condition-set="boost">
+         <dep package="boost"/>
+      </if>
+    </dependencies>
+    <cmakeargs value="-DRDK_INSTALL_INTREE=OFF" />
+  </cmake>
+
+  <distutils id="biopython">
+    <branch repo="biopython" module="biopython-1.76.tar.gz" version="1.76" checkoutdir="biopython">
+    </branch>
+  </distutils>
+
+  <distutils id="dnaviewer">
+    <branch repo="dnaviewer" module="v3.1.0.tar.gz" version="3.1.0" checkoutdir="dnaviewer">
+    </branch>
+  </distutils>
+
+  <cmake id="ambertools" use-ninja="no">
+    <branch repo="local" module="AmberTools22.tar.bz2" version="22"
+      checkoutdir="ambertools">
+    </branch>
+    <cmakeargs value="-DCOMPILER=INTEL -DMPI=TRUE -DCUDA=FALSE -DINSTALL_TESTS=TRUE -DDOWNLOAD_MINICONDA=FALSE" />
+  </cmake>
+
+</moduleset>

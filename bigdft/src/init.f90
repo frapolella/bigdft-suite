@@ -1442,7 +1442,7 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
         !!   call calculate_weight_matrix_using_density(iproc,nproc,cdft,tmb,at,input,GPU,denspot)
         !!   call f_free_ptr(cdft%weight_function)
         !if (trim(cdft%projection_scheme)=='lowdin') then ! direct weight matrix approach
-           call calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,.false.,input%lin%order_taylor,& 
+           call calculate_weight_matrix_lowdin_wrapper(cdft,tmb,input,ref_frags,.false.,input%lin%order_taylor,&
                 .true.,.false.)
            ! debug
            !call plot_density(iproc,nproc,'initial_density.cube', &
@@ -3008,7 +3008,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      ! for ease (since the T-CDFT API is still in progress), assume that ANY CDFT calculation will require the coeffs
      if (in%lin%kernel_restart_mode==LIN_RESTART_COEFF .or. in%lin%calc_transfer_integrals .or. in%lin%constrained_dft) then
         read_coeffs = .true.
-     end if 
+     end if
      call readmywaves_linear_new(iproc,nproc,trim(in%dir_output),'minBasis',&
           input_wf_format,input_mat_format,atoms,tmb,rxyz,ref_frags,&
           in%frag,in%lin%fragment_calculation,&
@@ -3173,13 +3173,13 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         call f_free_ptr(tmb%linmat%kernel_%matrix)
 
      ! various approaches to generating guess for coeffs/kernel in the case where we didn't perform a diagonalization
-     else 
+     else
         !ADD a check somewhere that diag and kernel only work for FOE
         if (in%lin%fragment_calculation .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL .or. &
                in%lin%kernel_restart_mode==LIN_RESTART_SMEAR) then
            if (in%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL .or. &
                in%lin%kernel_restart_mode==LIN_RESTART_SMEAR) then
-              diag_or_diag_smear = (in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL & 
+              diag_or_diag_smear = (in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL &
                                     .or. in%lin%kernel_restart_mode==LIN_RESTART_SMEAR)
               call fragment_kernels_to_kernel(iproc,nproc,in,ref_frags,tmb,KSwfn%orbs,overlap_calculated,&
                    in%lin%constrained_dft,diag_or_diag_smear,in%lin%kernel_restart_mode==LIN_RESTART_SMEAR,max_nbasis_env,&
@@ -3208,7 +3208,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         else
            ! in this case we're currently not using the diagonal guess
            ! not sure how often it will be useful but should fix this
-           if (in%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL .or. & 
+           if (in%lin%kernel_restart_mode==LIN_RESTART_KERNEL .or. in%lin%kernel_restart_mode==LIN_RESTART_DIAG_KERNEL .or. &
                   in%lin%kernel_restart_mode==LIN_RESTART_SMEAR) then
               ! for now assuming reading was from file in dense format
               tmb%linmat%kernel_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(3),&
@@ -4066,7 +4066,7 @@ END SUBROUTINE input_wf_memory_new
 !> Set up an array logrid(i1,i2,i3) that specifies whether the grid point
 !! i1,i2,i3 is the center of a scaling function/wavelet
 subroutine fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,  &
-     &   ntypes,iatype,rxyz,radii,rmult,logrid,mpi_env)
+     &   ntypes,iatype,rxyz,radii,rmult,logrid)
   use module_precisions
   use box
   use at_domain, only: domain_geocode
@@ -4083,7 +4083,6 @@ subroutine fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,  &
   real(gp), dimension(ntypes), intent(in) :: radii
   real(gp), dimension(3,nat), intent(in) :: rxyz
   logical(f_byte), dimension(0:mesh%ndims(1)-1,0:mesh%ndims(2)-1,0:mesh%ndims(3)-1), intent(out) :: logrid
-  type(mpi_environment), intent(in) :: mpi_env
   !local variables
   integer, parameter :: START_=1,END_=2
   real(kind=8), parameter :: eps_mach=1.d-12
@@ -4162,7 +4161,7 @@ subroutine fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,  &
   ! MPI parallelization over the atoms, ony if there are many atoms.
   ! Maybe 200 is too low, but in this way there is a test for this feature.
   if (nat>2000) then
-     call distribute_on_tasks(nat, mpi_env%iproc, mpi_env%nproc, natp, isat)
+     call distribute_on_tasks(nat, bigdft_mpi%iproc, bigdft_mpi%nproc, natp, isat)
      parallel = .true.
   else
      natp = nat
@@ -4310,7 +4309,7 @@ subroutine fill_logrid(mesh,nl1,nu1,nl2,nu2,nl3,nu3,nbuf,nat,  &
   enddo
 
   if (parallel) then
-     call fmpi_allreduce(logrid,FMPI_BOR, comm=mpi_env%mpi_comm)
+     call fmpi_allreduce(logrid,FMPI_BOR, comm=bigdft_mpi%mpi_comm)
   end if
 
 !!$  print *,'count',count(logrid .neqv. logrid_tmp)
