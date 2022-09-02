@@ -958,7 +958,7 @@ void gemmsy_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *m
   ciErrNum = clEnqueueNDRangeKernel(command_queue, kernel, 2, NULL, globalWorkSize, localWorkSize, 0, NULL, NULL);
   oclErrorCheck(ciErrNum,"Failed to enqueue gemmsy kernel!");
 }
-void inline set_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_double *val, cl_mem *x) {
+void static set_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_double *val, cl_mem *x) {
   cl_int ciErrNum;
   size_t block_size_i=64;
   cl_uint i=0;
@@ -986,7 +986,7 @@ void dot_generic(cl_kernel kernel, bigdft_command_queue command_queue, cl_uint *
   oclErrorCheck(ciErrNum,"Failed to enqueue dot kernel!");
 }
 
-void inline copy_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_mem *in, cl_mem *out) {
+void static copy_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_mem *in, cl_mem *out) {
   cl_int ciErrNum;
   size_t block_size_i=64;
   cl_uint i=0;
@@ -999,7 +999,7 @@ void inline copy_generic(cl_kernel kernel, cl_command_queue command_queue, cl_ui
   oclErrorCheck(ciErrNum,"Failed to enqueue copy kernel!");
 }
 
-void inline scal_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_double *alpha, cl_mem *in, cl_mem *out) {
+void static scal_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_double *alpha, cl_mem *in, cl_mem *out) {
   cl_int ciErrNum;
   size_t block_size_i=64;
   cl_uint i=0;
@@ -1013,7 +1013,7 @@ void inline scal_generic(cl_kernel kernel, cl_command_queue command_queue, cl_ui
   oclErrorCheck(ciErrNum,"Failed to enqueue scal kernel!");
 }
 
-void inline axpy_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_double *alpha, cl_mem *x, cl_mem *y, cl_mem *out) {
+void static axpy_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_double *alpha, cl_mem *x, cl_mem *y, cl_mem *out) {
   cl_int ciErrNum;
   size_t block_size_i=64;
   cl_uint i=0;
@@ -1028,7 +1028,7 @@ void inline axpy_generic(cl_kernel kernel, cl_command_queue command_queue, cl_ui
   oclErrorCheck(ciErrNum,"Failed to enqueue axpy kernel!");
 }
 
-void inline axpy_offset_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_double *alpha, 
+void static axpy_offset_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_double *alpha, 
                                                                                    cl_uint *offset_x, cl_mem *x,
                                                                                    cl_uint *offset_y, cl_mem *y,
                                                                                    cl_uint *offset_out, cl_mem *out) {

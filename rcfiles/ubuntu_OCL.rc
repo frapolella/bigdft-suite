@@ -28,5 +28,5 @@ module_autogenargs.update({
 })
 
 module_cmakeargs.update({
-    'ntpoly': "-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER=mpif90 -DCMAKE_Fortran_FLAGS_RELEASE='-O2 -g -Wall -fbounds-check' -DBUILD_SHARED_LIBS=Yes"
+    'ntpoly': "-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER=mpif90 -DCMAKE_Fortran_FLAGS_RELEASE='-O2 -g -Wall -fbounds-check -fallow-argument-mismatch' -DBUILD_SHARED_LIBS=Yes"
 })
