@@ -183,12 +183,12 @@ def omm_system(sys, ligand=None, *ff_list, **kwargs):
             for liga in ligand:
                 ligt = ligand_molecule(liga)
                 symm.modeller.add(ligt.to_topology().to_openmm(),
-                                  ligt.conformers[0])
+                                  ligt.conformers[0].to_openmm())
                 lig.append(ligt)
         else:
             lig = ligand_molecule(ligand)
             symm.modeller.add(lig.to_topology().to_openmm(),
-                              lig.conformers[0])
+                              lig.conformers[0].to_openmm())
         system_generator = ligand_inclusive_forcefield(**kwargs)
         symm._system = system_generator.create_system(symm.modeller.topology,
                                                       molecules=lig)

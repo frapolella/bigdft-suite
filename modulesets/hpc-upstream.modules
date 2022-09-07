@@ -8,6 +8,7 @@
   <repository type="tarball" name="hdf5" href="https://support.hdfgroup.org/ftp/HDF5/current/src/"/>
   <repository type="tarball" name="libxc" href="https://gitlab.com/libxc/libxc/-/archive/4.3.4/"/>
   <repository type="git" name="spglib-dev" href="https://github.com/spglib/"/>
+  <repository type="tarball" name="spglib-python" href="./spglib-dev/python/"/>
   <repository type="tarball" name="fftw" href="http://www.fftw.org/"/>
   <repository type="tarball" name="ntpoly" href="https://github.com/william-dawson/NTPoly/archive/"/>
 
@@ -25,6 +26,14 @@
      <branch repo="spglib-dev"  module="spglib"
              checkoutdir="spglib-dev"/>
   </cmake>
+
+  <distutils id="pyspglib" supports-non-srcdir-builds='no' >
+    <branch repo="spglib-python" module="v1.14.2.tar.gz"
+            version="1.14.2" checkoutdir="spglib-dev/python"/>
+    <dependencies>
+      <dep package="spglib-dev"/>
+    </dependencies>
+  </distutils>
 
   <cmake id="hdf5" use-ninja="no">
     <branch repo="hdf5" module="hdf5-1.10.5.tar.bz2"
