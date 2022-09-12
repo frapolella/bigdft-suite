@@ -304,7 +304,7 @@ def build_tuple(inp):
     return tuple(store)
 
 
-def plot_wfn_convergence(wfn_it, gnrm_cv, label=None):
+def plot_wfn_convergence(wfn_it, gnrm_cv, label=None, ax=None):
     """
     Plot the convergence of the wavefunction coming from the find_iterations
     function. Cumulates the plot in matplotlib.pyplot module
@@ -314,14 +314,24 @@ def plot_wfn_convergence(wfn_it, gnrm_cv, label=None):
     :param label: label for the given plot
     """
     import matplotlib.pyplot as plt
+    from matplotlib.ticker import MaxNLocator
+    if ax is None:
+        fig, ax = plt.subplots(figsize=(6.4, 4.8))
+    else:
+        ax = ax
     import numpy
-    plt.semilogy(numpy.ravel(wfn_it), label=label)
-    plt.legend(loc="upper right")
-    plt.axhline(gnrm_cv, color='k', linestyle='--')
+    ax.semilogy(numpy.ravel(wfn_it), label=label, marker='o',
+                linestyle='solid')
+    ax.legend(loc="upper right")
+    ax.axhline(gnrm_cv, color='k', linestyle='dashdot')
     it = 0
     for itrp in wfn_it:
         it += len(itrp)
-        plt.axvline(it, color='k', linestyle='--')
+        ax.axvline(it, color='k', linestyle='dashdot')
+    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+    ax.set_xlabel('WFN Iterations')
+    ax.set_ylabel('Norm of WFN Residue')
+    return ax
 
 
 class Logfile():
@@ -660,7 +670,7 @@ class Logfile():
                                 self.fermi_level)
     #
 
-    def wfn_plot(self):
+    def SCF_convergence(self, ax=None):
         """
         Plot the wavefunction convergence.
         :Example:
@@ -668,7 +678,8 @@ class Logfile():
            >>> tt.wfn_plot()
         """
         wfn_it = find_iterations(self.log)
-        plot_wfn_convergence(wfn_it, self.gnrm_cv, label=self.label)
+        return plot_wfn_convergence(wfn_it, self.gnrm_cv, label=self.label,
+                                    ax=ax)
     #
 
     def geopt_plot(self, ax=None):
