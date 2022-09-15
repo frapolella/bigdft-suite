@@ -198,7 +198,7 @@ program BigDFT2Wannier
 !!$   ! Create wavefunctions descriptors and allocate them inside the global locreg desc.
 !!$   call createWavefunctionsDescriptors(iproc,input%hx,input%hy,input%hz,&
 !!$      & atoms,atoms%astruct%rxyz,input%crmult,input%frmult,.true.,lzd%Glr)
-!!$   if (iproc == 0) call print_wfd(lzd%Glr%wfd)
+!!$   if (iproc == 0) call print_lr_compression(lzd%Glr)
 
    ! Allocate communications arrays (allocate it before Projectors because of the definition of iskpts and nkptsp)
    call orbitals_communicators(iproc,nproc,lzd%Glr,orbs,comms)

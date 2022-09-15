@@ -1103,30 +1103,6 @@ contains
 END SUBROUTINE wtyaml
 
 
-!> Display the waefunctions descriptors (segments and points)
-subroutine print_wfd(wfd)
-  use yaml_output
-  use compression
-  implicit none
-  type(wavefunctions_descriptors), intent(in) :: wfd
-
-  call yaml_mapping_open('Wavefunctions Descriptors, full simulation domain')
-  !write(*,'(1x,a)')&
-  !   &   '------------------------------------------------- Wavefunctions Descriptors Creation'
-
-  call yaml_mapping_open('Coarse resolution grid')!,flow=.true.)
-  call yaml_map('No. of segments',wfd%nseg_c)
-  call yaml_map('No. of points',wfd%nvctr_c)
-  call yaml_mapping_close()
-
-  call yaml_mapping_open('Fine resolution grid')!,flow=.true.)
-  call yaml_map('No. of segments',wfd%nseg_f)
-  call yaml_map('No. of points',wfd%nvctr_f)
-  call yaml_mapping_close()
-  call yaml_mapping_close()
-
-END SUBROUTINE print_wfd
-
 subroutine print_nlpsp(nlpsp)
   use module_precisions
   use module_types, only: DFT_PSP_projectors

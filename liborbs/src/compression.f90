@@ -63,6 +63,7 @@ module compression
   public :: extract_from_box, extract_from_sphere
   public :: send_wfd_keys, recv_wfd_keys
   public :: wfd_is_global, wfd_to_logrids
+  public :: print_wfd
 
   public :: deallocate_wfd_to_wfd
   public :: nullify_wfd_to_wfd,tolr_set_strategy
@@ -1258,5 +1259,22 @@ contains
          err_id = LIBORBS_COMPRESSION_ERROR())) return
 
   END SUBROUTINE wfd_to_logrids
+
+  subroutine print_wfd(wfd)
+    use yaml_output
+    implicit none
+    type(wavefunctions_descriptors), intent(in) :: wfd
+
+    call yaml_mapping_open('Coarse resolution grid')!,flow=.true.)
+    call yaml_map('No. of segments',wfd%nseg_c)
+    call yaml_map('No. of points',wfd%nvctr_c)
+    call yaml_mapping_close()
+
+    call yaml_mapping_open('Fine resolution grid')!,flow=.true.)
+    call yaml_map('No. of segments',wfd%nseg_f)
+    call yaml_map('No. of points',wfd%nvctr_f)
+    call yaml_mapping_close()
+
+  END SUBROUTINE print_wfd
 
 end module compression

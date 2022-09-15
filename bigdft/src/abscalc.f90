@@ -443,7 +443,7 @@ subroutine abscalc(nproc,iproc,atoms,rxyz,&
 !!$   ! Create wavefunctions descriptors and allocate them inside the global locreg desc.
 !!$   call createWavefunctionsDescriptors(iproc,hx,hy,hz,&
 !!$       atoms,rxyz,crmult,frmult,.true.,KSwfn%Lzd%Glr)
-!!$   if (iproc == 0) call print_wfd(KSwfn%Lzd%Glr%wfd)
+!!$   if (iproc == 0) call print_lr_compression(KSwfn%Lzd%Glr)
 
 
    !variables substitution for the PSolver part

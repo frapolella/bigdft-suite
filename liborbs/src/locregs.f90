@@ -70,6 +70,7 @@ module locregs
   public :: check_overlap
   public :: get_isf_offset,ensure_locreg_bounds
   public :: array_dim, grid_dim
+  public :: print_lr_compression
 
   public :: extract_lr,gather_locreg_storage
   public :: lr_storage_free,lr_storage_init
@@ -1797,4 +1798,11 @@ contains
       close(unit=22)  
     END SUBROUTINE draw_locregs
 
+    subroutine print_lr_compression(lr)
+      use compression
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+
+      call print_wfd(lr%wfd)
+    end subroutine print_lr_compression
 end module locregs

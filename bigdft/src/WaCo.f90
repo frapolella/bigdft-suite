@@ -197,7 +197,7 @@ program WaCo
 !!$   ! Create wavefunctions descriptors and allocate them inside the global locreg desc.
 !!$   call createWavefunctionsDescriptors(iproc,input%hx,input%hy,input%hz,&
 !!$        atoms,atoms%astruct%rxyz,input%crmult,input%frmult,.true.,Glr)
-!!$   if (iproc == 0) call print_wfd(Glr%wfd)
+!!$   if (iproc == 0) call print_lr_compression(Glr)
 
    !#################################################################
    ! Read Other files
