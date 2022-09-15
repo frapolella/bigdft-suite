@@ -126,7 +126,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
   !rebind the GPU pointers to the orbsv structure
   if (GPU%OCLconv) then
      call free_gpu_OCL(GPU,orbs,in%nspin)   
-     call allocate_data_OCL(Lzd%Glr%mesh,in%nspin,Lzd%Glr%wfd,orbsv,GPU) 
+     call allocate_data_OCL(Lzd%Glr,in%nspin,orbsv,GPU) 
   end if
  
   GPU%full_locham=.true.

@@ -2156,7 +2156,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    !allocate arrays for the GPU if a card is present
    if (GPU%OCLconv) then
       !the same with OpenCL, but they cannot exist at same time
-      call allocate_data_OCL(Lzd%Glr%mesh,nspin,Lzd%Glr%wfd,orbs,GPU)
+      call allocate_data_OCL(Lzd%Glr,nspin,orbs,GPU)
    end if
    if (iproc == 0) write(*,*)&
       &   'GPU data allocated'
@@ -2257,7 +2257,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    call nanosec(itsc0)
    do j=1,ntimes
       if (GPU%OCLconv) then
-         call local_hamiltonian_OCL(orbs,Lzd%Glr,hx,hy,hz,orbs%nspin,pot,psi,GPU%hpsi_ASYNC,ekinGPU,epotGPU,GPU)
+         call local_hamiltonian_OCL(orbs,Lzd%Glr,orbs%nspin,pot,psi,GPU%hpsi_ASYNC,ekinGPU,epotGPU,GPU)
       end if
    end do
    if(ASYNCconv .and. GPU%OCLconv) call finish_hamiltonian_OCL(orbs,ekinGPU,epotGPU,GPU)
@@ -2357,7 +2357,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
       !and calculate the partial norm of the residue
       !switch between CPU and GPU treatment
       if (GPU%OCLconv) then
-         call preconditionall_OCL(orbs,Lzd%Glr,hx,hy,hz,ncong,&
+         call preconditionall_OCL(orbs,Lzd%Glr,ncong,&
             &   GPU%hpsi_ASYNC,gnrmGPU,gnrm_zero,GPU)
       end if
    end do

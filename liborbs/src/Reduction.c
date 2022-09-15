@@ -21,10 +21,13 @@
 //!    For the list of contributors, see ~/AUTHORS 
 
 
-#include "OpenCL_wrappers.h"
+#include "Reduction.h"
+#include "liborbs_utils.h"
 #include "Reduction_Generator.h"
 
-char * dgemm_program="\
+#include "config.h"
+
+static char * dgemm_program="\
 //size is supposed to be 16*16\n\
 #ifdef cl_khr_fp64\n\
 #pragma OPENCL EXTENSION cl_khr_fp64: enable \n\
@@ -841,224 +844,250 @@ __kernel __attribute__((reqd_work_group_size(16, 16, 1))) __attribute__((vec_typ
 
 
 
-void zgemm_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *m, cl_uint *n, cl_uint *k, cl_double2 *alpha, cl_mem *a, cl_uint *lda, cl_mem *b, cl_uint *ldb, cl_double2 *beta, cl_mem *c, cl_uint *ldc) {
+static void zgemm_generic(cl_kernel kernel, cl_command_queue command_queue,
+                          cl_uint m, cl_uint n, cl_uint k, cl_double2 alpha,
+                          cl_mem a, cl_uint lda, cl_mem b, cl_uint ldb,
+                          cl_double2 beta, cl_mem c, cl_uint ldc)
+{
   cl_int ciErrNum;
   size_t block_size_i=16;
   size_t block_size_j=16;
   cl_uint i=0;
-  clSetKernelArg(kernel, i++,sizeof(*m), (void*)m);
-  clSetKernelArg(kernel, i++,sizeof(*n), (void*)n);
-  clSetKernelArg(kernel, i++,sizeof(*k), (void*)k);
-  clSetKernelArg(kernel, i++,sizeof(*alpha), (void*)alpha);
-  clSetKernelArg(kernel, i++,sizeof(*a), (void*)a);
-  clSetKernelArg(kernel, i++,sizeof(*lda), (void*)lda);
-  clSetKernelArg(kernel, i++,sizeof(*b), (void*)b);
-  clSetKernelArg(kernel, i++,sizeof(*ldb), (void*)ldb);
-  clSetKernelArg(kernel, i++,sizeof(*beta), (void*)beta);
-  clSetKernelArg(kernel, i++,sizeof(*c), (void*)c);
-  clSetKernelArg(kernel, i++,sizeof(*ldc), (void*)ldc);
+  clSetKernelArg(kernel, i++,sizeof(m), (void*)&m);
+  clSetKernelArg(kernel, i++,sizeof(n), (void*)&n);
+  clSetKernelArg(kernel, i++,sizeof(k), (void*)&k);
+  clSetKernelArg(kernel, i++,sizeof(alpha), (void*)&alpha);
+  clSetKernelArg(kernel, i++,sizeof(a), (void*)&a);
+  clSetKernelArg(kernel, i++,sizeof(lda), (void*)&lda);
+  clSetKernelArg(kernel, i++,sizeof(b), (void*)&b);
+  clSetKernelArg(kernel, i++,sizeof(ldb), (void*)&ldb);
+  clSetKernelArg(kernel, i++,sizeof(beta), (void*)&beta);
+  clSetKernelArg(kernel, i++,sizeof(c), (void*)&c);
+  clSetKernelArg(kernel, i++,sizeof(ldc), (void*)&ldc);
   clSetKernelArg(kernel, i++,sizeof(cl_double2)*(block_size_i+1)*block_size_j, NULL);
   clSetKernelArg(kernel, i++,sizeof(cl_double2)*(block_size_i+1)*block_size_j, NULL);
   size_t localWorkSize[] = { block_size_i, block_size_j };
-  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,*m), shrRoundUp(block_size_j,*n)  };
+  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,m), shrRoundUp(block_size_j,n)  };
   ciErrNum = clEnqueueNDRangeKernel(command_queue, kernel, 2, NULL, globalWorkSize, localWorkSize, 0, NULL, NULL);
   oclErrorCheck(ciErrNum,"Failed to enqueue zgemm kernel!");
 }
-void gemm_block_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *m, cl_uint *n, cl_uint *k, cl_double *alpha, cl_mem *a, cl_uint *lda, cl_mem *b, cl_uint *ldb, cl_double *beta, cl_mem *c, cl_uint *ldc) {
+static void gemm_block_generic(cl_kernel kernel, cl_command_queue command_queue,
+                               cl_uint m, cl_uint n, cl_uint k, cl_double alpha,
+                               cl_mem a, cl_uint lda, cl_mem b, cl_uint ldb,
+                               cl_double beta, cl_mem c, cl_uint ldc) {
   cl_int ciErrNum;
   int ELEM_PER_THREAD=2;
   size_t block_size_i=16;
   size_t block_size_j=16/ELEM_PER_THREAD;
   cl_uint i=0;
-  clSetKernelArg(kernel, i++,sizeof(*m), (void*)m);
-  clSetKernelArg(kernel, i++,sizeof(*n), (void*)n);
-  clSetKernelArg(kernel, i++,sizeof(*k), (void*)k);
-  clSetKernelArg(kernel, i++,sizeof(*alpha), (void*)alpha);
-  clSetKernelArg(kernel, i++,sizeof(*a), (void*)a);
-  clSetKernelArg(kernel, i++,sizeof(*lda), (void*)lda);
-  clSetKernelArg(kernel, i++,sizeof(*b), (void*)b);
-  clSetKernelArg(kernel, i++,sizeof(*ldb), (void*)ldb);
-  clSetKernelArg(kernel, i++,sizeof(*beta), (void*)beta);
-  clSetKernelArg(kernel, i++,sizeof(*c), (void*)c);
-  clSetKernelArg(kernel, i++,sizeof(*ldc), (void*)ldc);
+  clSetKernelArg(kernel, i++,sizeof(m), (void*)&m);
+  clSetKernelArg(kernel, i++,sizeof(n), (void*)&n);
+  clSetKernelArg(kernel, i++,sizeof(k), (void*)&k);
+  clSetKernelArg(kernel, i++,sizeof(alpha), (void*)&alpha);
+  clSetKernelArg(kernel, i++,sizeof(a), (void*)&a);
+  clSetKernelArg(kernel, i++,sizeof(lda), (void*)&lda);
+  clSetKernelArg(kernel, i++,sizeof(b), (void*)&b);
+  clSetKernelArg(kernel, i++,sizeof(ldb), (void*)&ldb);
+  clSetKernelArg(kernel, i++,sizeof(beta), (void*)&beta);
+  clSetKernelArg(kernel, i++,sizeof(c), (void*)&c);
+  clSetKernelArg(kernel, i++,sizeof(ldc), (void*)&ldc);
   clSetKernelArg(kernel, i++,sizeof(cl_double)*(block_size_i+1)*block_size_j*ELEM_PER_THREAD, NULL);
   clSetKernelArg(kernel, i++,sizeof(cl_double)*(block_size_i+1)*block_size_j*ELEM_PER_THREAD, NULL);
   size_t localWorkSize[] = { block_size_i, block_size_j };
-  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,*m), shrRoundUp(block_size_j*ELEM_PER_THREAD,*n)*block_size_j/16  };
+  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,m), shrRoundUp(block_size_j*ELEM_PER_THREAD,n)*block_size_j/16  };
   ciErrNum = clEnqueueNDRangeKernel(command_queue, kernel, 2, NULL, globalWorkSize, localWorkSize, 0, NULL, NULL);
   oclErrorCheck(ciErrNum,"Failed to enqueue gemm_block kernel!");
 }
-void gemm_volkov_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *m, cl_uint *n, cl_uint *k, cl_double *alpha, cl_mem *a, cl_uint *lda, cl_mem *b, cl_uint *ldb, cl_double *beta, cl_mem *c, cl_uint *ldc) {
+static void gemm_volkov_generic(cl_kernel kernel, cl_command_queue command_queue,
+                                cl_uint m, cl_uint n, cl_uint k, cl_double alpha,
+                                cl_mem a, cl_uint lda, cl_mem b, cl_uint ldb,
+                                cl_double beta, cl_mem c, cl_uint ldc)
+{
   cl_int ciErrNum;
   int ELEM_PER_THREAD=16;
   size_t block_size_i=64;
   size_t block_size_j=16/ELEM_PER_THREAD;
   cl_uint i=0;
-  clSetKernelArg(kernel, i++,sizeof(*m), (void*)m);
-  clSetKernelArg(kernel, i++,sizeof(*n), (void*)n);
-  clSetKernelArg(kernel, i++,sizeof(*k), (void*)k);
-  clSetKernelArg(kernel, i++,sizeof(*alpha), (void*)alpha);
-  clSetKernelArg(kernel, i++,sizeof(*a), (void*)a);
-  clSetKernelArg(kernel, i++,sizeof(*lda), (void*)lda);
-  clSetKernelArg(kernel, i++,sizeof(*b), (void*)b);
-  clSetKernelArg(kernel, i++,sizeof(*ldb), (void*)ldb);
-  clSetKernelArg(kernel, i++,sizeof(*beta), (void*)beta);
-  clSetKernelArg(kernel, i++,sizeof(*c), (void*)c);
-  clSetKernelArg(kernel, i++,sizeof(*ldc), (void*)ldc);
+  clSetKernelArg(kernel, i++,sizeof(m), (void*)&m);
+  clSetKernelArg(kernel, i++,sizeof(n), (void*)&n);
+  clSetKernelArg(kernel, i++,sizeof(k), (void*)&k);
+  clSetKernelArg(kernel, i++,sizeof(alpha), (void*)&alpha);
+  clSetKernelArg(kernel, i++,sizeof(a), (void*)&a);
+  clSetKernelArg(kernel, i++,sizeof(lda), (void*)&lda);
+  clSetKernelArg(kernel, i++,sizeof(b), (void*)&b);
+  clSetKernelArg(kernel, i++,sizeof(ldb), (void*)&ldb);
+  clSetKernelArg(kernel, i++,sizeof(beta), (void*)&beta);
+  clSetKernelArg(kernel, i++,sizeof(c), (void*)&c);
+  clSetKernelArg(kernel, i++,sizeof(ldc), (void*)&ldc);
   clSetKernelArg(kernel, i++,sizeof(cl_double)*(block_size_i/4+1)*block_size_j*ELEM_PER_THREAD, NULL);
   size_t localWorkSize[] = { block_size_i, block_size_j };
-  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,*m), shrRoundUp(block_size_j*ELEM_PER_THREAD,*n)*block_size_j/16  };
+  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,m), shrRoundUp(block_size_j*ELEM_PER_THREAD,n)*block_size_j/16  };
   ciErrNum = clEnqueueNDRangeKernel(command_queue, kernel, 2, NULL, globalWorkSize, localWorkSize, 0, NULL, NULL);
   oclErrorCheck(ciErrNum,"Failed to enqueue gemm_volkov kernel!");
 }
-void gemm_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *m, cl_uint *n, cl_uint *k, cl_double *alpha, cl_mem *a, cl_uint *lda, cl_mem *b, cl_uint *ldb, cl_double *beta, cl_mem *c, cl_uint *ldc) {
+static void gemm_generic(cl_kernel kernel, cl_command_queue command_queue,
+                         cl_uint m, cl_uint n, cl_uint k, cl_double alpha,
+                         cl_mem a, cl_uint lda, cl_mem b, cl_uint ldb,
+                         cl_double beta, cl_mem c, cl_uint ldc) {
   cl_int ciErrNum;
   size_t block_size_i=16;
   size_t block_size_j=16;
   cl_uint i=0;
-  clSetKernelArg(kernel, i++,sizeof(*m), (void*)m);
-  clSetKernelArg(kernel, i++,sizeof(*n), (void*)n);
-  clSetKernelArg(kernel, i++,sizeof(*k), (void*)k);
-  clSetKernelArg(kernel, i++,sizeof(*alpha), (void*)alpha);
-  clSetKernelArg(kernel, i++,sizeof(*a), (void*)a);
-  clSetKernelArg(kernel, i++,sizeof(*lda), (void*)lda);
-  clSetKernelArg(kernel, i++,sizeof(*b), (void*)b);
-  clSetKernelArg(kernel, i++,sizeof(*ldb), (void*)ldb);
-  clSetKernelArg(kernel, i++,sizeof(*beta), (void*)beta);
-  clSetKernelArg(kernel, i++,sizeof(*c), (void*)c);
-  clSetKernelArg(kernel, i++,sizeof(*ldc), (void*)ldc);
+  clSetKernelArg(kernel, i++,sizeof(m), (void*)&m);
+  clSetKernelArg(kernel, i++,sizeof(n), (void*)&n);
+  clSetKernelArg(kernel, i++,sizeof(k), (void*)&k);
+  clSetKernelArg(kernel, i++,sizeof(alpha), (void*)&alpha);
+  clSetKernelArg(kernel, i++,sizeof(a), (void*)&a);
+  clSetKernelArg(kernel, i++,sizeof(lda), (void*)&lda);
+  clSetKernelArg(kernel, i++,sizeof(b), (void*)&b);
+  clSetKernelArg(kernel, i++,sizeof(ldb), (void*)&ldb);
+  clSetKernelArg(kernel, i++,sizeof(beta), (void*)&beta);
+  clSetKernelArg(kernel, i++,sizeof(c), (void*)&c);
+  clSetKernelArg(kernel, i++,sizeof(ldc), (void*)&ldc);
   clSetKernelArg(kernel, i++,sizeof(cl_double)*(block_size_i+1)*block_size_j, NULL);
   clSetKernelArg(kernel, i++,sizeof(cl_double)*(block_size_i+1)*block_size_j, NULL);
   size_t localWorkSize[] = { block_size_i, block_size_j };
-  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,*m), shrRoundUp(block_size_j,*n)  };
+  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,m), shrRoundUp(block_size_j,n)  };
   ciErrNum = clEnqueueNDRangeKernel(command_queue, kernel, 2, NULL, globalWorkSize, localWorkSize, 0, NULL, NULL);
   oclErrorCheck(ciErrNum,"Failed to enqueue gemm kernel!");
 }
-void gemmsy_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *m, cl_uint *k, cl_double *alpha, cl_mem *a, cl_uint *lda, cl_mem *b, cl_uint *ldb, cl_double *beta, cl_mem *c, cl_uint *ldc) {
+static void gemmsy_generic(cl_kernel kernel, cl_command_queue command_queue,
+                           cl_uint m, cl_uint k, cl_double alpha,
+                           cl_mem a, cl_uint lda, cl_mem b, cl_uint ldb,
+                           cl_double beta, cl_mem c, cl_uint ldc) {
   cl_int ciErrNum;
   size_t block_size_i=16;
   size_t block_size_j=16;
   cl_uint i=0;
-  clSetKernelArg(kernel, i++,sizeof(*m), (void*)m);
-  clSetKernelArg(kernel, i++,sizeof(*k), (void*)k);
-  clSetKernelArg(kernel, i++,sizeof(*alpha), (void*)alpha);
-  clSetKernelArg(kernel, i++,sizeof(*a), (void*)a);
-  clSetKernelArg(kernel, i++,sizeof(*lda), (void*)lda);
-  clSetKernelArg(kernel, i++,sizeof(*b), (void*)b);
-  clSetKernelArg(kernel, i++,sizeof(*ldb), (void*)ldb);
-  clSetKernelArg(kernel, i++,sizeof(*beta), (void*)beta);
-  clSetKernelArg(kernel, i++,sizeof(*c), (void*)c);
-  clSetKernelArg(kernel, i++,sizeof(*ldc), (void*)ldc);
+  clSetKernelArg(kernel, i++,sizeof(m), (void*)&m);
+  clSetKernelArg(kernel, i++,sizeof(k), (void*)&k);
+  clSetKernelArg(kernel, i++,sizeof(alpha), (void*)&alpha);
+  clSetKernelArg(kernel, i++,sizeof(a), (void*)&a);
+  clSetKernelArg(kernel, i++,sizeof(lda), (void*)&lda);
+  clSetKernelArg(kernel, i++,sizeof(b), (void*)&b);
+  clSetKernelArg(kernel, i++,sizeof(ldb), (void*)&ldb);
+  clSetKernelArg(kernel, i++,sizeof(beta), (void*)&beta);
+  clSetKernelArg(kernel, i++,sizeof(c), (void*)&c);
+  clSetKernelArg(kernel, i++,sizeof(ldc), (void*)&ldc);
   clSetKernelArg(kernel, i++,sizeof(cl_double)*(block_size_i+1)*block_size_j, NULL);
   clSetKernelArg(kernel, i++,sizeof(cl_double)*(block_size_i+1)*block_size_j, NULL);
   size_t localWorkSize[] = { block_size_i, block_size_j };
-  size_t group_number = shrRoundUp(block_size_i,*m)/block_size_i;
+  size_t group_number = shrRoundUp(block_size_i,m)/block_size_i;
   group_number = group_number * ( group_number + 1 ) / 2;
   size_t globalWorkSize[] ={ group_number * block_size_i, block_size_j  };
   ciErrNum = clEnqueueNDRangeKernel(command_queue, kernel, 2, NULL, globalWorkSize, localWorkSize, 0, NULL, NULL);
   oclErrorCheck(ciErrNum,"Failed to enqueue gemmsy kernel!");
 }
-void static set_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_double *val, cl_mem *x) {
+static void set_generic(cl_kernel kernel, cl_command_queue command_queue,
+                        cl_uint n, cl_double val, cl_mem x)
+{
   cl_int ciErrNum;
   size_t block_size_i=64;
   cl_uint i=0;
-  clSetKernelArg(kernel, i++,sizeof(*n), (void*)n);
-  clSetKernelArg(kernel, i++,sizeof(*val), (void*)val);
-  clSetKernelArg(kernel, i++,sizeof(*x), (void*)x);
+  clSetKernelArg(kernel, i++,sizeof(n), (void*)&n);
+  clSetKernelArg(kernel, i++,sizeof(val), (void*)&val);
+  clSetKernelArg(kernel, i++,sizeof(x), (void*)&x);
   size_t localWorkSize[] = { block_size_i };
-  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,*n) };
+  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,n) };
   ciErrNum = clEnqueueNDRangeKernel(command_queue, kernel, 1, NULL, globalWorkSize, localWorkSize, 0, NULL, NULL);
   oclErrorCheck(ciErrNum,"Failed to enqueue set kernel!");
 }
 
-void dot_generic(cl_kernel kernel, bigdft_command_queue command_queue, cl_uint *n, cl_mem *x, cl_mem *y, cl_mem *out) {
+static void dot_generic(cl_kernel kernel, liborbs_command_queue *command_queue,
+                        cl_uint n, cl_mem x, cl_mem y, cl_mem out)
+{
   cl_int ciErrNum;
   size_t block_size_i=command_queue->device_infos.MAX_WORK_GROUP_SIZE;
   cl_uint i=0;
-  clSetKernelArg(kernel, i++,sizeof(*n), (void*)n);
-  clSetKernelArg(kernel, i++,sizeof(*x), (void*)x);
-  clSetKernelArg(kernel, i++,sizeof(*y), (void*)y);
-  clSetKernelArg(kernel, i++,sizeof(*out), (void*)out);
+  clSetKernelArg(kernel, i++,sizeof(n), (void*)&n);
+  clSetKernelArg(kernel, i++,sizeof(x), (void*)&x);
+  clSetKernelArg(kernel, i++,sizeof(y), (void*)&y);
+  clSetKernelArg(kernel, i++,sizeof(out), (void*)&out);
   clSetKernelArg(kernel, i++,sizeof(double)*block_size_i*2, NULL);
   size_t localWorkSize[] = { block_size_i };
-  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,*n) };
+  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,n) };
   ciErrNum = clEnqueueNDRangeKernel(command_queue->command_queue, kernel, 1, NULL, globalWorkSize, localWorkSize, 0, NULL, NULL);
   oclErrorCheck(ciErrNum,"Failed to enqueue dot kernel!");
 }
 
-void static copy_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_mem *in, cl_mem *out) {
+static void copy_generic(cl_kernel kernel, cl_command_queue command_queue,
+                         cl_uint n, cl_mem in, cl_mem out) {
   cl_int ciErrNum;
   size_t block_size_i=64;
   cl_uint i=0;
-  clSetKernelArg(kernel, i++,sizeof(*n), (void*)n);
-  clSetKernelArg(kernel, i++,sizeof(*in), (void*)in);
-  clSetKernelArg(kernel, i++,sizeof(*out), (void*)out);
+  clSetKernelArg(kernel, i++,sizeof(n), (void*)&n);
+  clSetKernelArg(kernel, i++,sizeof(in), (void*)&in);
+  clSetKernelArg(kernel, i++,sizeof(out), (void*)&out);
   size_t localWorkSize[] = { block_size_i };
-  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,*n) };
+  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,n) };
   ciErrNum = clEnqueueNDRangeKernel(command_queue, kernel, 1, NULL, globalWorkSize, localWorkSize, 0, NULL, NULL);
   oclErrorCheck(ciErrNum,"Failed to enqueue copy kernel!");
 }
 
-void static scal_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_double *alpha, cl_mem *in, cl_mem *out) {
+static void scal_generic(cl_kernel kernel, cl_command_queue command_queue,
+                         cl_uint n, cl_double alpha, cl_mem in, cl_mem out) {
   cl_int ciErrNum;
   size_t block_size_i=64;
   cl_uint i=0;
-  clSetKernelArg(kernel, i++,sizeof(*n), (void*)n);
-  clSetKernelArg(kernel, i++,sizeof(*alpha), (void*)alpha);
-  clSetKernelArg(kernel, i++,sizeof(*in), (void*)in);
-  clSetKernelArg(kernel, i++,sizeof(*out), (void*)out);
+  clSetKernelArg(kernel, i++,sizeof(n), (void*)&n);
+  clSetKernelArg(kernel, i++,sizeof(alpha), (void*)&alpha);
+  clSetKernelArg(kernel, i++,sizeof(in), (void*)&in);
+  clSetKernelArg(kernel, i++,sizeof(out), (void*)&out);
   size_t localWorkSize[] = { block_size_i };
-  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,*n) };
+  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,n) };
   ciErrNum = clEnqueueNDRangeKernel(command_queue, kernel, 1, NULL, globalWorkSize, localWorkSize, 0, NULL, NULL);
   oclErrorCheck(ciErrNum,"Failed to enqueue scal kernel!");
 }
 
-void static axpy_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_double *alpha, cl_mem *x, cl_mem *y, cl_mem *out) {
+void static axpy_generic(cl_kernel kernel, cl_command_queue command_queue,
+                         cl_uint n, cl_double alpha, cl_mem x, cl_mem y, cl_mem out) {
   cl_int ciErrNum;
   size_t block_size_i=64;
   cl_uint i=0;
-  clSetKernelArg(kernel, i++,sizeof(*n), (void*)n);
-  clSetKernelArg(kernel, i++,sizeof(*alpha), (void*)alpha);
-  clSetKernelArg(kernel, i++,sizeof(*x), (void*)x);
-  clSetKernelArg(kernel, i++,sizeof(*y), (void*)y);
-  clSetKernelArg(kernel, i++,sizeof(*out), (void*)out);
+  clSetKernelArg(kernel, i++,sizeof(n), (void*)&n);
+  clSetKernelArg(kernel, i++,sizeof(alpha), (void*)&alpha);
+  clSetKernelArg(kernel, i++,sizeof(x), (void*)&x);
+  clSetKernelArg(kernel, i++,sizeof(y), (void*)&y);
+  clSetKernelArg(kernel, i++,sizeof(out), (void*)&out);
   size_t localWorkSize[] = { block_size_i };
-  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,*n) };
+  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,n) };
   ciErrNum = clEnqueueNDRangeKernel(command_queue, kernel, 1, NULL, globalWorkSize, localWorkSize, 0, NULL, NULL);
   oclErrorCheck(ciErrNum,"Failed to enqueue axpy kernel!");
 }
 
-void static axpy_offset_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_double *alpha, 
-                                                                                   cl_uint *offset_x, cl_mem *x,
-                                                                                   cl_uint *offset_y, cl_mem *y,
-                                                                                   cl_uint *offset_out, cl_mem *out) {
+void static axpy_offset_generic(cl_kernel kernel, cl_command_queue command_queue,
+                                cl_uint n, cl_double alpha, 
+                                cl_uint offset_x, cl_mem x,
+                                cl_uint offset_y, cl_mem y,
+                                cl_uint offset_out, cl_mem out) {
   cl_int ciErrNum;
   size_t block_size_i=64;
   cl_uint i=0;
-  clSetKernelArg(kernel, i++,sizeof(*n), (void*)n);
-  clSetKernelArg(kernel, i++,sizeof(*alpha), (void*)alpha);
-  clSetKernelArg(kernel, i++,sizeof(*offset_x), (void*)offset_x);
-  clSetKernelArg(kernel, i++,sizeof(*x), (void*)x);
-  clSetKernelArg(kernel, i++,sizeof(*offset_y), (void*)offset_y);
-  clSetKernelArg(kernel, i++,sizeof(*y), (void*)y);
-  clSetKernelArg(kernel, i++,sizeof(*offset_out), (void*)offset_out);
-  clSetKernelArg(kernel, i++,sizeof(*out), (void*)out);
+  clSetKernelArg(kernel, i++,sizeof(n), (void*)&n);
+  clSetKernelArg(kernel, i++,sizeof(alpha), (void*)&alpha);
+  clSetKernelArg(kernel, i++,sizeof(offset_x), (void*)&offset_x);
+  clSetKernelArg(kernel, i++,sizeof(x), (void*)&x);
+  clSetKernelArg(kernel, i++,sizeof(offset_y), (void*)&offset_y);
+  clSetKernelArg(kernel, i++,sizeof(y), (void*)&y);
+  clSetKernelArg(kernel, i++,sizeof(offset_out), (void*)&offset_out);
+  clSetKernelArg(kernel, i++,sizeof(out), (void*)&out);
   size_t localWorkSize[] = { block_size_i };
-  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,*n) };
+  size_t globalWorkSize[] ={ shrRoundUp(block_size_i,n) };
   ciErrNum = clEnqueueNDRangeKernel(command_queue, kernel, 1, NULL, globalWorkSize, localWorkSize, 0, NULL, NULL);
   oclErrorCheck(ciErrNum,"Failed to enqueue axpy kernel!");
 }
 
-void reduction_generic(cl_kernel kernel, bigdft_command_queue command_queue, cl_uint *ndat, cl_mem *in, cl_mem *out) {
+static void reduction_generic(cl_kernel kernel, liborbs_command_queue *command_queue,
+                              cl_uint ndat, cl_mem in, cl_mem out) {
   cl_int ciErrNum;
   size_t block_size_i=command_queue->device_infos.MAX_WORK_GROUP_SIZE;
   cl_uint i=0;
-  clSetKernelArg(kernel, i++,sizeof(*ndat), (void*)ndat);
-  clSetKernelArg(kernel, i++,sizeof(*in), (void*)in);
-  clSetKernelArg(kernel, i++,sizeof(*out), (void*)out);
+  clSetKernelArg(kernel, i++,sizeof(ndat), (void*)&ndat);
+  clSetKernelArg(kernel, i++,sizeof(in), (void*)&in);
+  clSetKernelArg(kernel, i++,sizeof(out), (void*)&out);
   clSetKernelArg(kernel, i++,sizeof(cl_double)*block_size_i*2, NULL);
   size_t localWorkSize[] = { block_size_i };
-  size_t globalWorkSize[] ={ shrRoundUp(block_size_i*2,*ndat)/2 };
+  size_t globalWorkSize[] ={ shrRoundUp(block_size_i*2,ndat)/2 };
   ciErrNum = clEnqueueNDRangeKernel(command_queue->command_queue, kernel, 1, NULL, globalWorkSize, localWorkSize, 0, NULL, NULL);
   oclErrorCheck(ciErrNum,"Failed to enqueue reduction kernel!");
 }
@@ -1066,378 +1095,509 @@ void reduction_generic(cl_kernel kernel, bigdft_command_queue command_queue, cl_
 //cl_program reductionProgram;
 //cl_program dgemmProgram;
 
-void FC_FUNC_(set_d,SET_D)(bigdft_command_queue *command_queue, cl_uint *n, cl_double *val, cl_mem *x){
-  if(*n==0) return;
-  set_generic((*command_queue)->kernels.set_kernel_d, (*command_queue)->command_queue, n, val, x);
+void set_d(liborbs_command_queue *command_queue,
+           cl_uint n, cl_double val, cl_mem x)
+{
+  if(n==0) return;
+  set_generic(command_queue->kernels.set_kernel_d,
+              command_queue->command_queue, n, val, x);
+}
+void FC_FUNC_(f_set_d,F_SET_D)(liborbs_command_queue **command_queue, cl_uint *n, cl_double *val, cl_mem *x){
+    set_d(*command_queue, *n, *val, *x);
 }
 
-void FC_FUNC_(copy_d,COPY_D)(bigdft_command_queue *command_queue, cl_uint *n, cl_mem *in, cl_mem *out){
-  if(*n==0) return;
-  copy_generic((*command_queue)->kernels.copy_kernel_d, (*command_queue)->command_queue, n, in, out);
+void copy_d(liborbs_command_queue *command_queue,
+            cl_uint n, cl_mem in, cl_mem out)
+{
+  if(n==0) return;
+  copy_generic(command_queue->kernels.copy_kernel_d,
+               command_queue->command_queue, n, in, out);
+}
+void FC_FUNC_(f_copy_d,F_COPY_D)(liborbs_command_queue **command_queue, cl_uint *n, cl_mem *in, cl_mem *out){
+    copy_d(*command_queue, *n, *in, *out);
 }
 
-void FC_FUNC_(scal_self_d,SCAL_SELF_D)(bigdft_command_queue *command_queue, cl_uint *n, cl_double *alpha, cl_mem *inout){
-  if(*n==0)
+void scal_self_d(liborbs_command_queue *command_queue,
+                 cl_uint n, cl_double alpha, cl_mem inout)
+{
+  if(n==0)
     return;
-  scal_generic((*command_queue)->kernels.scal_kernel_d, (*command_queue)->command_queue, n, alpha, inout, inout);
+  scal_generic(command_queue->kernels.scal_kernel_d,
+               command_queue->command_queue, n, alpha, inout, inout);
+}
+void FC_FUNC_(f_scal_self_d,F_SCAL_SELF_D)(liborbs_command_queue **command_queue, cl_uint *n, cl_double *alpha, cl_mem *inout){
+    scal_self_d(*command_queue, *n, *alpha, *inout);
 }
 
-void FC_FUNC_(scal_d,SCAL_D)(bigdft_command_queue *command_queue, cl_uint *n, cl_double *alpha, cl_mem *in, cl_mem *out){
-  if(*n==0)
+void scal_d(liborbs_command_queue *command_queue,
+            cl_uint n, cl_double alpha, cl_mem in, cl_mem out)
+{
+  if(n==0)
     return;
-  scal_generic((*command_queue)->kernels.scal_kernel_d, (*command_queue)->command_queue, n, alpha, in, out);
+  scal_generic(command_queue->kernels.scal_kernel_d,
+               command_queue->command_queue, n, alpha, in, out);
+}
+void FC_FUNC_(f_scal_d,F_SCAL_D)(liborbs_command_queue **command_queue, cl_uint *n, cl_double *alpha, cl_mem *in, cl_mem *out){
+    scal_d(*command_queue, *n, *alpha, *in, *out);
 }
 
-void FC_FUNC_(axpy_self_d,AXPY_SELF_D)(bigdft_command_queue *command_queue, cl_uint *n, cl_double *alpha, cl_mem *in, cl_mem *inout){
-  if(*n==0)
+void axpy_self_d(liborbs_command_queue *command_queue,
+                 cl_uint n, cl_double alpha, cl_mem in, cl_mem inout)
+{
+  if(n==0)
     return;
-  axpy_generic((*command_queue)->kernels.axpy_kernel_d, (*command_queue)->command_queue, n, alpha, in, inout, inout);
+  axpy_generic(command_queue->kernels.axpy_kernel_d,
+               command_queue->command_queue, n, alpha, in, inout, inout);
+}
+void FC_FUNC_(f_axpy_self_d,F_AXPY_SELF_D)(liborbs_command_queue **command_queue, cl_uint *n, cl_double *alpha, cl_mem *in, cl_mem *inout){
+    axpy_self_d(*command_queue, *n, *alpha, *in, *inout);
 }
 
-void FC_FUNC_(axpy_d,AXPY_D)(bigdft_command_queue *command_queue, cl_uint *n, cl_double *alpha, cl_mem *x, cl_mem *y, cl_mem *z){
-  if(*n==0)
+void axpy_d(liborbs_command_queue *command_queue,
+            cl_uint n, cl_double alpha, cl_mem x, cl_mem y, cl_mem z)
+{
+  if(n==0)
     return;
-  axpy_generic((*command_queue)->kernels.axpy_kernel_d, (*command_queue)->command_queue, n, alpha, x, y, z);
+  axpy_generic(command_queue->kernels.axpy_kernel_d,
+               command_queue->command_queue, n, alpha, x, y, z);
+}
+void FC_FUNC_(f_axpy_d,F_AXPY_D)(liborbs_command_queue **command_queue, cl_uint *n, cl_double *alpha, cl_mem *x, cl_mem *y, cl_mem *z){
+    axpy_d(*command_queue, *n, *alpha, *x, *y, *z);
 }
 
-void FC_FUNC_(axpy_offset_d,AXPY_OFFSET_D)(bigdft_command_queue *command_queue, cl_uint *n, cl_double *alpha,
+void axpy_offset_d(liborbs_command_queue *command_queue,
+                   cl_uint n, cl_double alpha,
+                   cl_uint offset_x, cl_mem x,
+                   cl_uint offset_y, cl_mem y,
+                   cl_uint offset_z, cl_mem z)
+{
+  if(n==0)
+    return;
+  axpy_offset_generic(command_queue->kernels.axpy_offset_kernel_d,
+                      command_queue->command_queue, n, alpha, offset_x, x,
+                      offset_y, y, offset_z, z);
+}
+void FC_FUNC_(f_axpy_offset_d,F_AXPY_OFFSET_D)(liborbs_command_queue **command_queue, cl_uint *n, cl_double *alpha,
                                                                             cl_uint *offset_x, cl_mem *x,
                                                                             cl_uint *offset_y, cl_mem *y,
                                                                             cl_uint *offset_z, cl_mem *z){
-  if(*n==0)
-    return;
-  axpy_offset_generic((*command_queue)->kernels.axpy_offset_kernel_d, (*command_queue)->command_queue, n, alpha, offset_x, x, offset_y, y, offset_z, z);
+    axpy_offset_d(*command_queue, *n, *alpha, *offset_x, *x, *offset_y, *y, *offset_z, *z);
 }
 
-void FC_FUNC_(axpy_offset_self_d,AXPY_OFFSET_SELF_D)(bigdft_command_queue *command_queue, cl_uint *n, cl_double *alpha,
+void axpy_offset_self_d(liborbs_command_queue *command_queue,
+                        cl_uint n, cl_double alpha,
+                        cl_uint offset_x, cl_mem x,
+                        cl_uint offset_y, cl_mem y)
+{
+  if(n==0)
+    return;
+  axpy_offset_generic(command_queue->kernels.axpy_offset_kernel_d,
+                      command_queue->command_queue, n, alpha, offset_x, x,
+                      offset_y, y, offset_y, y);
+}
+void FC_FUNC_(f_axpy_offset_self_d,F_AXPY_OFFSET_SELF_D)(liborbs_command_queue **command_queue, cl_uint *n, cl_double *alpha,
                                                                             cl_uint *offset_x, cl_mem *x,
                                                                             cl_uint *offset_y, cl_mem *y){
-  if(*n==0)
-    return;
-  axpy_offset_generic((*command_queue)->kernels.axpy_offset_kernel_d, (*command_queue)->command_queue, n, alpha, offset_x, x, offset_y, y, offset_y, y);
+    axpy_offset_self_d(*command_queue, *n, *alpha, *offset_x, *x, *offset_y, *y);
 }
 
 
-void FC_FUNC_(gemm_volkov_d,GEMM_VOLKOV_D)(bigdft_command_queue *command_queue, char *transa, char *transb, cl_uint *m, cl_uint *n, cl_uint *k, cl_double *alpha, cl_mem *a, cl_uint *lda, cl_mem *b, cl_uint *ldb, cl_double *beta, cl_mem *c, cl_uint *ldc) {
-  if( *transa == 't' || *transa == 'c' || *transa == 'T' || *transa == 'C' ) {
-    if ( *transb == 't' || *transb == 'c' || *transb == 'T' || *transb == 'C' ) {
-      gemm_generic((*command_queue)->kernels.gemm_kernel_d_tatb, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+void gemm_volkov_d(liborbs_command_queue *command_queue,
+                   char transa, char transb, cl_uint m, cl_uint n, cl_uint k,
+                   cl_double alpha, cl_mem a, cl_uint lda, cl_mem b, cl_uint ldb,
+                   cl_double beta, cl_mem c, cl_uint ldc)
+{
+  if( transa == 't' || transa == 'c' || transa == 'T' || transa == 'C' ) {
+    if ( transb == 't' || transb == 'c' || transb == 'T' || transb == 'C' ) {
+      gemm_generic(command_queue->kernels.gemm_kernel_d_tatb, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
     } else {
-      gemm_generic((*command_queue)->kernels.gemm_kernel_d_ta, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+      gemm_generic(command_queue->kernels.gemm_kernel_d_ta, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
     }
   } else {
-    if ( *transb == 't' || *transb == 'c' || *transb == 'T' || *transb == 'C' ) {
-      gemm_generic((*command_queue)->kernels.gemm_kernel_d_tb, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+    if ( transb == 't' || transb == 'c' || transb == 'T' || transb == 'C' ) {
+      gemm_generic(command_queue->kernels.gemm_kernel_d_tb, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
     } else {
-      gemm_volkov_generic((*command_queue)->kernels.gemm_volkov_kernel_d, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+      gemm_volkov_generic(command_queue->kernels.gemm_volkov_kernel_d, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
     }
   }
 }
-void FC_FUNC_(gemm_d,GEMM_D)(bigdft_command_queue *command_queue, char *transa, char *transb, cl_uint *m, cl_uint *n, cl_uint *k, cl_double *alpha, cl_mem *a, cl_uint *lda, cl_mem *b, cl_uint *ldb, cl_double *beta, cl_mem *c, cl_uint *ldc) {
-  if( *transa == 't' || *transa == 'c' || *transa == 'T' || *transa == 'C' ) {
-    if ( *transb == 't' || *transb == 'c' || *transb == 'T' || *transb == 'C' ) {
-      gemm_generic((*command_queue)->kernels.gemm_kernel_d_tatb, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
-    } else {
-      gemm_generic((*command_queue)->kernels.gemm_kernel_d_ta, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
-    }
-  } else {
-    if ( *transb == 't' || *transb == 'c' || *transb == 'T' || *transb == 'C' ) {
-      gemm_generic((*command_queue)->kernels.gemm_kernel_d_tb, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
-    } else {
-      gemm_generic((*command_queue)->kernels.gemm_kernel_d, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
-    }
-  }
-}
-void FC_FUNC_(gemm_block_d,GEMM_BLOCK_D)(bigdft_command_queue *command_queue, char *transa, char *transb, cl_uint *m, cl_uint *n, cl_uint *k, cl_double *alpha, cl_mem *a, cl_uint *lda, cl_mem *b, cl_uint *ldb, cl_double *beta, cl_mem *c, cl_uint *ldc) {
-  if( *transa == 't' || *transa == 'c' || *transa == 'T' || *transa == 'C' ) {
-    if ( *transb == 't' || *transb == 'c' || *transb == 'T' || *transb == 'C' ) {
-      gemm_generic((*command_queue)->kernels.gemm_kernel_d_tatb, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
-    } else {
-      gemm_generic((*command_queue)->kernels.gemm_kernel_d_ta, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
-    }
-  } else {
-    if ( *transb == 't' || *transb == 'c' || *transb == 'T' || *transb == 'C' ) {
-      gemm_generic((*command_queue)->kernels.gemm_kernel_d_tb, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
-    } else {
-      gemm_block_generic((*command_queue)->kernels.gemm_block_kernel_d, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
-    }
-  }
+void FC_FUNC_(f_gemm_volkov_d,F_GEMM_VOLKOV_D)(liborbs_command_queue **command_queue, char *transa, char *transb, cl_uint *m, cl_uint *n, cl_uint *k, cl_double *alpha, cl_mem *a, cl_uint *lda, cl_mem *b, cl_uint *ldb, cl_double *beta, cl_mem *c, cl_uint *ldc) {
+    gemm_volkov_d(*command_queue, *transa, *transb, *m, *n, *k, *alpha, *a, *lda, *b, *ldb, *beta, *c, *ldc);
 }
 
-void FC_FUNC_(gemmsy_d,GEMMSY_D)(bigdft_command_queue *command_queue, char *transa, char *transb, cl_uint *m, cl_uint *n, cl_uint *k, cl_double *alpha, cl_mem *a, cl_uint *lda, cl_mem *b, cl_uint *ldb, cl_double *beta, cl_mem *c, cl_uint *ldc) {
+void gemm_d(liborbs_command_queue *command_queue,
+            char transa, char transb, cl_uint m, cl_uint n, cl_uint k,
+            cl_double alpha, cl_mem a, cl_uint lda, cl_mem b, cl_uint ldb,
+            cl_double beta, cl_mem c, cl_uint ldc)
+{
+  if( transa == 't' || transa == 'c' || transa == 'T' || transa == 'C' ) {
+    if ( transb == 't' || transb == 'c' || transb == 'T' || transb == 'C' ) {
+      gemm_generic(command_queue->kernels.gemm_kernel_d_tatb, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+    } else {
+      gemm_generic(command_queue->kernels.gemm_kernel_d_ta, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+    }
+  } else {
+    if ( transb == 't' || transb == 'c' || transb == 'T' || transb == 'C' ) {
+      gemm_generic(command_queue->kernels.gemm_kernel_d_tb, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+    } else {
+      gemm_generic(command_queue->kernels.gemm_kernel_d, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+    }
+  }
+}
+void FC_FUNC_(f_gemm_d,F_GEMM_D)(liborbs_command_queue **command_queue, char *transa, char *transb, cl_uint *m, cl_uint *n, cl_uint *k, cl_double *alpha, cl_mem *a, cl_uint *lda, cl_mem *b, cl_uint *ldb, cl_double *beta, cl_mem *c, cl_uint *ldc) {
+    gemm_d(*command_queue, *transa, *transb, *m, *n, *k, *alpha, *a, *lda, *b, *ldb, *beta, *c, *ldc);
+}
+
+void gemm_block_d(liborbs_command_queue *command_queue,
+                  char transa, char transb, cl_uint m, cl_uint n, cl_uint k,
+                  cl_double alpha, cl_mem a, cl_uint lda, cl_mem b, cl_uint ldb,
+                  cl_double beta, cl_mem c, cl_uint ldc)
+{
+  if( transa == 't' || transa == 'c' || transa == 'T' || transa == 'C' ) {
+    if ( transb == 't' || transb == 'c' || transb == 'T' || transb == 'C' ) {
+      gemm_generic(command_queue->kernels.gemm_kernel_d_tatb, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+    } else {
+      gemm_generic(command_queue->kernels.gemm_kernel_d_ta, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+    }
+  } else {
+    if ( transb == 't' || transb == 'c' || transb == 'T' || transb == 'C' ) {
+      gemm_generic(command_queue->kernels.gemm_kernel_d_tb, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+    } else {
+      gemm_block_generic(command_queue->kernels.gemm_block_kernel_d, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+    }
+  }
+}
+void FC_FUNC_(f_gemm_block_d,F_GEMM_BLOCK_D)(liborbs_command_queue **command_queue, char *transa, char *transb, cl_uint *m, cl_uint *n, cl_uint *k, cl_double *alpha, cl_mem *a, cl_uint *lda, cl_mem *b, cl_uint *ldb, cl_double *beta, cl_mem *c, cl_uint *ldc) {
+    gemm_block_d(*command_queue, *transa, *transb, *m, *n, *k, *alpha, *a, *lda, *b, *ldb, *beta, *c, *ldc);
+}
+
+void gemmsy_d(liborbs_command_queue *command_queue,
+              char transa, char transb, cl_uint m, cl_uint n, cl_uint k,
+              cl_double alpha, cl_mem a, cl_uint lda, cl_mem b, cl_uint ldb,
+              cl_double beta, cl_mem c, cl_uint ldc)
+{
   assert(m == n);
-  if( *transa == 't' || *transa == 'c' || *transa == 'T' || *transa == 'C' ) {
-    if ( *transb == 't' || *transb == 'c' || *transb == 'T' || *transb == 'C' ) {
-      gemm_generic((*command_queue)->kernels.gemm_kernel_d_tatb, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+  if( transa == 't' || transa == 'c' || transa == 'T' || transa == 'C' ) {
+    if ( transb == 't' || transb == 'c' || transb == 'T' || transb == 'C' ) {
+      gemm_generic(command_queue->kernels.gemm_kernel_d_tatb, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
     } else {
-      gemm_generic((*command_queue)->kernels.gemm_kernel_d_ta, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+      gemm_generic(command_queue->kernels.gemm_kernel_d_ta, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
     }
   } else {
-    if ( *transb == 't' || *transb == 'c' || *transb == 'T' || *transb == 'C' ) {
-      gemm_generic((*command_queue)->kernels.gemm_kernel_d_tb, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+    if ( transb == 't' || transb == 'c' || transb == 'T' || transb == 'C' ) {
+      gemm_generic(command_queue->kernels.gemm_kernel_d_tb, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
     } else {
-      gemmsy_generic((*command_queue)->kernels.gemmsy_kernel_d, (*command_queue)->command_queue, m, k, alpha, a, lda, b, ldb, beta, c, ldc);
+      gemmsy_generic(command_queue->kernels.gemmsy_kernel_d, command_queue->command_queue, m, k, alpha, a, lda, b, ldb, beta, c, ldc);
     }
   }
 }
+void FC_FUNC_(f_gemmsy_d,F_GEMMSY_D)(liborbs_command_queue **command_queue, char *transa, char *transb, cl_uint *m, cl_uint *n, cl_uint *k, cl_double *alpha, cl_mem *a, cl_uint *lda, cl_mem *b, cl_uint *ldb, cl_double *beta, cl_mem *c, cl_uint *ldc) {
+    gemmsy_d(*command_queue, *transa, *transb, *m, *n, *k, *alpha, *a, *lda, *b, *ldb, *beta, *c, *ldc);
+}
 
-void FC_FUNC_(gemm_z,GEMM_Z)(bigdft_command_queue *command_queue, char *transa, char *transb, cl_uint *m, cl_uint *n, cl_uint *k, cl_double2 *alpha, cl_mem *a, cl_uint *lda, cl_mem *b, cl_uint *ldb, cl_double2 *beta, cl_mem *c, cl_uint *ldc) {
-  if( *transa == 't' || *transa == 'T' ) {
-    if ( *transb == 't' || *transb == 'T' ) {
-      zgemm_generic((*command_queue)->kernels.gemm_kernel_z_tatb, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
-    } else if ( *transb == 'c' || *transb == 'C' ) {
-      zgemm_generic((*command_queue)->kernels.gemm_kernel_z_tacb, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+void gemm_z(liborbs_command_queue *command_queue,
+            char transa, char transb, cl_uint m, cl_uint n, cl_uint k,
+            cl_double2 alpha, cl_mem a, cl_uint lda, cl_mem b, cl_uint ldb,
+            cl_double2 beta, cl_mem c, cl_uint ldc)
+{
+  if( transa == 't' || transa == 'T' ) {
+    if ( transb == 't' || transb == 'T' ) {
+      zgemm_generic(command_queue->kernels.gemm_kernel_z_tatb, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+    } else if ( transb == 'c' || transb == 'C' ) {
+      zgemm_generic(command_queue->kernels.gemm_kernel_z_tacb, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
     } else {
-      zgemm_generic((*command_queue)->kernels.gemm_kernel_z_ta, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+      zgemm_generic(command_queue->kernels.gemm_kernel_z_ta, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
     }
-  } else if ( *transa == 'c' || *transa == 'C' ) {
-    if ( *transb == 't' || *transb == 'T' ) {
-      zgemm_generic((*command_queue)->kernels.gemm_kernel_z_catb, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
-    } else if ( *transb == 'c' || *transb == 'C' ) {
-      zgemm_generic((*command_queue)->kernels.gemm_kernel_z_cacb, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+  } else if ( transa == 'c' || transa == 'C' ) {
+    if ( transb == 't' || transb == 'T' ) {
+      zgemm_generic(command_queue->kernels.gemm_kernel_z_catb, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+    } else if ( transb == 'c' || transb == 'C' ) {
+      zgemm_generic(command_queue->kernels.gemm_kernel_z_cacb, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
     } else {
-      zgemm_generic((*command_queue)->kernels.gemm_kernel_z_ca, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+      zgemm_generic(command_queue->kernels.gemm_kernel_z_ca, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
     }
   } else {
-    if ( *transb == 't' || *transb == 'T' ) {
-      zgemm_generic((*command_queue)->kernels.gemm_kernel_z_tb, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
-    } else if ( *transb == 'c' || *transb == 'C' ) {
-      zgemm_generic((*command_queue)->kernels.gemm_kernel_z_cb, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+    if ( transb == 't' || transb == 'T' ) {
+      zgemm_generic(command_queue->kernels.gemm_kernel_z_tb, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+    } else if ( transb == 'c' || transb == 'C' ) {
+      zgemm_generic(command_queue->kernels.gemm_kernel_z_cb, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
     } else {
-      zgemm_generic((*command_queue)->kernels.gemm_kernel_z, (*command_queue)->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+      zgemm_generic(command_queue->kernels.gemm_kernel_z, command_queue->command_queue, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
     }
   }
 }
+void FC_FUNC_(f_gemm_z,F_GEMM_Z)(liborbs_command_queue **command_queue, char *transa, char *transb, cl_uint *m, cl_uint *n, cl_uint *k, cl_double2 *alpha, cl_mem *a, cl_uint *lda, cl_mem *b, cl_uint *ldb, cl_double2 *beta, cl_mem *c, cl_uint *ldc) {
+    gemm_z(*command_queue, *transa, *transb, *m, *n, *k, *alpha, *a, *lda, *b, *ldb, *beta, *c, *ldc);
+}
 
-void FC_FUNC_(asum_self_d,ASUM_SELF_D)(bigdft_command_queue *command_queue, cl_uint *ndat, cl_mem *in, cl_mem *work, cl_double *out) {
-  if(*ndat==0){
+void asum_self_d(liborbs_command_queue *command_queue,
+                 cl_uint ndat, cl_mem in, cl_mem work, cl_double *out)
+{
+  if(ndat==0){
     *out = 0.0;
     return;
   }
-  size_t max_wgs = (*command_queue)->device_infos.MAX_WORK_GROUP_SIZE*2;
-  cl_uint n = *ndat;
-  cl_mem *input = in;
-  cl_mem *output = work;
-  cl_mem *tmp;
+  size_t max_wgs = command_queue->device_infos.MAX_WORK_GROUP_SIZE*2;
+  cl_uint n = ndat;
+  cl_mem input = in;
+  cl_mem output = work;
+  cl_mem tmp;
   do {
-    reduction_generic((*command_queue)->kernels.reduction_kernel_d, *command_queue, &n, input, output);
+    reduction_generic(command_queue->kernels.reduction_kernel_d,
+                      command_queue, n, input, output);
     tmp = input;
     input = output;
     output = tmp;
     n = shrRoundUp(max_wgs,n)/max_wgs;
   } while(n>1);
-  clEnqueueReadBuffer((*command_queue)->command_queue, *input, CL_TRUE, 0, sizeof(cl_double), out, 0, NULL, NULL);
+  clEnqueueReadBuffer(command_queue->command_queue, input, CL_TRUE, 0, sizeof(cl_double), out, 0, NULL, NULL);
+}
+void FC_FUNC_(f_asum_self_d,F_ASUM_SELF_D)(liborbs_command_queue **command_queue, cl_uint *ndat, cl_mem *in, cl_mem *work, cl_double *out) {
+    asum_self_d(*command_queue, *ndat, *in, *work, out);
 }
 
-void FC_FUNC_(nrm2sq_self_d,NRM2SQ_SELF_D)(bigdft_command_queue *command_queue, cl_uint *ndat, cl_mem *in, cl_mem *work, cl_double *out) {
-  if(*ndat==0){
+void nrm2sq_self_d(liborbs_command_queue *command_queue,
+                   cl_uint ndat, cl_mem in, cl_mem work, cl_double *out)
+{
+  if(ndat==0){
    *out = 0.0;
    return;
   }
-  size_t max_wgs = (*command_queue)->device_infos.MAX_WORK_GROUP_SIZE*2;
-  cl_uint n = *ndat;
-  cl_mem *input = in;
-  cl_mem *output = work;
-  cl_mem *tmp;
-  reduction_generic((*command_queue)->kernels.reduction_dot_kernel_d, *command_queue, &n, input, output);
+  size_t max_wgs = command_queue->device_infos.MAX_WORK_GROUP_SIZE*2;
+  cl_uint n = ndat;
+  cl_mem input = in;
+  cl_mem output = work;
+  cl_mem tmp;
+  reduction_generic(command_queue->kernels.reduction_dot_kernel_d,
+                    command_queue, n, input, output);
   input = work;
   output = in;
   n = shrRoundUp(max_wgs,n)/max_wgs;
   if(n>1) {
     do {
-      reduction_generic((*command_queue)->kernels.reduction_kernel_d, *command_queue, &n, input, output);
+      reduction_generic(command_queue->kernels.reduction_kernel_d,
+                        command_queue, n, input, output);
       tmp = input;
       input = output;
       output = tmp;
       n = shrRoundUp(max_wgs,n)/max_wgs;
     } while(n>1);
   }
-  clEnqueueReadBuffer((*command_queue)->command_queue, *input, CL_TRUE, 0, sizeof(cl_double), out, 0, NULL, NULL);
+  clEnqueueReadBuffer(command_queue->command_queue, input, CL_TRUE, 0, sizeof(cl_double), out, 0, NULL, NULL);
+}
+void FC_FUNC_(f_nrm2sq_self_d,F_NRM2SQ_SELF_D)(liborbs_command_queue **command_queue, cl_uint *ndat, cl_mem *in, cl_mem *work, cl_double *out) {
+    nrm2sq_self_d(*command_queue, *ndat, *in, *work, out);
 }
 
-void FC_FUNC_(asum_d,ASUM_D)(bigdft_command_queue *command_queue, cl_uint *ndat, cl_mem *in, cl_mem *work1, cl_mem *work2, cl_double *out) {
-  if(*ndat==0){
+void asum_d(liborbs_command_queue *command_queue,
+            cl_uint ndat, cl_mem in, cl_mem work1, cl_mem work2, cl_double *out)
+{
+  if(ndat==0){
    *out = 0.0;
    return;
   }
-  size_t max_wgs = (*command_queue)->device_infos.MAX_WORK_GROUP_SIZE*2;
-  cl_uint n = *ndat;
-  cl_mem *input = in;
-  cl_mem *output = work1;
-  cl_mem *tmp;
-  reduction_generic((*command_queue)->kernels.reduction_kernel_d, *command_queue, &n, input, output);
+  size_t max_wgs = command_queue->device_infos.MAX_WORK_GROUP_SIZE*2;
+  cl_uint n = ndat;
+  cl_mem input = in;
+  cl_mem output = work1;
+  cl_mem tmp;
+  reduction_generic(command_queue->kernels.reduction_kernel_d,
+                    command_queue, n, input, output);
   input = work1;
   output = work2;
   n = shrRoundUp(max_wgs,n)/max_wgs;
   if(n>1) {
     do {
-      reduction_generic((*command_queue)->kernels.reduction_kernel_d, *command_queue, &n, input, output);
+      reduction_generic(command_queue->kernels.reduction_kernel_d,
+                        command_queue, n, input, output);
       tmp = input;
       input = output;
       output = tmp;
       n = shrRoundUp(max_wgs,n)/max_wgs;
     } while(n>1);
   }
-  clEnqueueReadBuffer((*command_queue)->command_queue, *input, CL_TRUE, 0, sizeof(cl_double), out, 0, NULL, NULL);
+  clEnqueueReadBuffer(command_queue->command_queue, input, CL_TRUE, 0, sizeof(cl_double), out, 0, NULL, NULL);
+}
+void FC_FUNC_(f_asum_d,F_ASUM_D)(liborbs_command_queue **command_queue, cl_uint *ndat, cl_mem *in, cl_mem *work1, cl_mem *work2, cl_double *out) {
+    asum_d(*command_queue, *ndat, *in, *work1, *work2, out);
 }
 
-void FC_FUNC_(nrm2sq_d,NRM2SQ_D)(bigdft_command_queue *command_queue, cl_uint *ndat, cl_mem *in, cl_mem *work1, cl_mem *work2, cl_double *out) {
-  if(*ndat==0){
+void nrm2sq_d(liborbs_command_queue *command_queue,
+              cl_uint ndat, cl_mem in, cl_mem work1, cl_mem work2, cl_double *out)
+{
+  if(ndat==0){
    *out = 0.0;
    return;
   }
-  size_t max_wgs = (*command_queue)->device_infos.MAX_WORK_GROUP_SIZE*2;
-  cl_uint n = *ndat;
-  reduction_generic((*command_queue)->kernels.reduction_dot_kernel_d, *command_queue, &n, in, work1);
-  cl_mem *input = work1;
-  cl_mem *output = work2;
-  cl_mem *tmp;
+  size_t max_wgs = command_queue->device_infos.MAX_WORK_GROUP_SIZE*2;
+  cl_uint n = ndat;
+  reduction_generic(command_queue->kernels.reduction_dot_kernel_d,
+                    command_queue, n, in, work1);
+  cl_mem input = work1;
+  cl_mem output = work2;
+  cl_mem tmp;
   n = shrRoundUp(max_wgs,n)/max_wgs;
   if(n>1) {
     do {
-      reduction_generic((*command_queue)->kernels.reduction_kernel_d, *command_queue, &n, input, output);
+      reduction_generic(command_queue->kernels.reduction_kernel_d,
+                        command_queue, n, input, output);
       tmp = input;
       input = output;
       output = tmp;
       n = shrRoundUp(max_wgs,n)/max_wgs;
     } while(n>1);
   }
-  clEnqueueReadBuffer((*command_queue)->command_queue, *input, CL_TRUE, 0, sizeof(cl_double), out, 0, NULL, NULL);
+  clEnqueueReadBuffer(command_queue->command_queue, input, CL_TRUE, 0, sizeof(cl_double), out, 0, NULL, NULL);
+}
+void FC_FUNC_(f_nrm2sq_d,F_NRM2SQ_D)(liborbs_command_queue **command_queue, cl_uint *ndat, cl_mem *in, cl_mem *work1, cl_mem *work2, cl_double *out) {
+    nrm2sq_d(*command_queue, *ndat, *in, *work1, *work2, out);
 }
 
-void FC_FUNC_(dot_d,DOT_D)(bigdft_command_queue *command_queue, cl_uint *ndat, cl_mem *x, cl_mem *y, cl_mem *work1, cl_mem *work2, cl_double *out) {
-  if(*ndat==0){
+void dot_d(liborbs_command_queue *command_queue,
+           cl_uint ndat, cl_mem x, cl_mem y, cl_mem work1, cl_mem work2, cl_double *out)
+{
+  if(ndat==0){
    *out = 0.0;
    return;
   }
-  size_t max_wgs = (*command_queue)->device_infos.MAX_WORK_GROUP_SIZE*2;
-  cl_uint n = *ndat;
-  dot_generic((*command_queue)->kernels.dot_kernel_d, *command_queue, &n, x, y, work1);
-  cl_mem *input=work1;
-  cl_mem *output=work2;
-  cl_mem *tmp;
+  size_t max_wgs = command_queue->device_infos.MAX_WORK_GROUP_SIZE*2;
+  cl_uint n = ndat;
+  dot_generic(command_queue->kernels.dot_kernel_d, command_queue, n, x, y, work1);
+  cl_mem input=work1;
+  cl_mem output=work2;
+  cl_mem tmp;
   n = shrRoundUp(max_wgs,n)/max_wgs;
   if(n>1) {
     do {
-      reduction_generic((*command_queue)->kernels.reduction_kernel_d, *command_queue, &n, input, output);
+      reduction_generic(command_queue->kernels.reduction_kernel_d,
+                        command_queue, n, input, output);
       tmp = input;
       input = output;
       output = tmp;
       n = shrRoundUp(max_wgs,n)/max_wgs;
     } while(n>1);
   }
-  clEnqueueReadBuffer((*command_queue)->command_queue, *input, CL_TRUE, 0, sizeof(cl_double), out, 0, NULL, NULL);
+  clEnqueueReadBuffer(command_queue->command_queue, input, CL_TRUE, 0, sizeof(cl_double), out, 0, NULL, NULL);
+}
+void FC_FUNC_(f_dot_d,F_DOT_D)(liborbs_command_queue **command_queue, cl_uint *ndat, cl_mem *x, cl_mem *y, cl_mem *work1, cl_mem *work2, cl_double *out) {
+    dot_d(*command_queue, *ndat, *x, *y, *work1, *work2, out);
 }
 
-void FC_FUNC_(dot_d_async,DOT_D_ASYNC)(bigdft_command_queue *command_queue, cl_uint *ndat, cl_mem *x, cl_mem *y, cl_mem *work1, cl_mem *work2, cl_double *out) {
-  if(*ndat==0){
+void dot_d_async(liborbs_command_queue *command_queue,
+                 cl_uint ndat, cl_mem x, cl_mem y, cl_mem work1, cl_mem work2, cl_double *out)
+{
+  if(ndat==0){
    *out = 0.0;
    return;
   }
-  size_t max_wgs = (*command_queue)->device_infos.MAX_WORK_GROUP_SIZE*2;
-  cl_uint n = *ndat;
-  dot_generic((*command_queue)->kernels.dot_kernel_d, *command_queue, &n, x, y, work1);
-  cl_mem *input=work1;
-  cl_mem *output=work2;
-  cl_mem *tmp;
+  size_t max_wgs = command_queue->device_infos.MAX_WORK_GROUP_SIZE*2;
+  cl_uint n = ndat;
+  dot_generic(command_queue->kernels.dot_kernel_d, command_queue, n, x, y, work1);
+  cl_mem input=work1;
+  cl_mem output=work2;
+  cl_mem tmp;
   n = shrRoundUp(max_wgs,n)/max_wgs;
   if(n>1) {
     do {
-      reduction_generic((*command_queue)->kernels.reduction_kernel_d, *command_queue, &n, input, output);
+      reduction_generic(command_queue->kernels.reduction_kernel_d,
+                        command_queue, n, input, output);
       tmp = input;
       input = output;
       output = tmp;
       n = shrRoundUp(max_wgs,n)/max_wgs;
     } while(n>1);
   }
-  clEnqueueReadBuffer((*command_queue)->command_queue, *input, CL_FALSE, 0, sizeof(cl_double), out, 0, NULL, NULL);
+  clEnqueueReadBuffer(command_queue->command_queue, input, CL_FALSE, 0, sizeof(cl_double), out, 0, NULL, NULL);
+}
+void FC_FUNC_(f_dot_d_async,F_DOT_D_ASYNC)(liborbs_command_queue **command_queue, cl_uint *ndat, cl_mem *x, cl_mem *y, cl_mem *work1, cl_mem *work2, cl_double *out) {
+    dot_d_async(*command_queue, *ndat, *x, *y, *work1, *work2, out);
 }
 
 
-void create_reduction_kernels(bigdft_context * context, struct bigdft_kernels * kernels){
+void create_reduction_kernels(liborbs_context * context, struct liborbs_kernels * kernels){
     cl_int ciErrNum = CL_SUCCESS;
-    kernels->axpy_offset_kernel_d=clCreateKernel((*context)->reductionProgram,"axpy_offsetKernel_d",&ciErrNum);
+    kernels->axpy_offset_kernel_d=clCreateKernel(context->reductionProgram,"axpy_offsetKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->axpy_kernel_d=clCreateKernel((*context)->reductionProgram,"axpyKernel_d",&ciErrNum);
+    kernels->axpy_kernel_d=clCreateKernel(context->reductionProgram,"axpyKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->scal_kernel_d=clCreateKernel((*context)->reductionProgram,"scalKernel_d",&ciErrNum);
+    kernels->scal_kernel_d=clCreateKernel(context->reductionProgram,"scalKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->reduction_kernel_d=clCreateKernel((*context)->reductionProgram,"reductionKernel_d",&ciErrNum);
+    kernels->reduction_kernel_d=clCreateKernel(context->reductionProgram,"reductionKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->reduction_dot_kernel_d=clCreateKernel((*context)->reductionProgram,"reduction_dotKernel_d",&ciErrNum);
+    kernels->reduction_dot_kernel_d=clCreateKernel(context->reductionProgram,"reduction_dotKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->copy_kernel_d=clCreateKernel((*context)->reductionProgram,"copyKernel_d",&ciErrNum);
+    kernels->copy_kernel_d=clCreateKernel(context->reductionProgram,"copyKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->dot_kernel_d=clCreateKernel((*context)->reductionProgram,"dotKernel_d",&ciErrNum);
+    kernels->dot_kernel_d=clCreateKernel(context->reductionProgram,"dotKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->set_kernel_d=clCreateKernel((*context)->reductionProgram,"setKernel_d",&ciErrNum);
+    kernels->set_kernel_d=clCreateKernel(context->reductionProgram,"setKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->gemm_block_kernel_d=clCreateKernel((*context)->dgemmProgram,"gemm_blockKernel_d",&ciErrNum);
+    kernels->gemm_block_kernel_d=clCreateKernel(context->dgemmProgram,"gemm_blockKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->gemmsy_kernel_d=clCreateKernel((*context)->dgemmProgram,"gemmsyKernel_d",&ciErrNum);
+    kernels->gemmsy_kernel_d=clCreateKernel(context->dgemmProgram,"gemmsyKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->gemm_volkov_kernel_d=clCreateKernel((*context)->dgemmProgram,"gemm_volkovKernel_d",&ciErrNum);
+    kernels->gemm_volkov_kernel_d=clCreateKernel(context->dgemmProgram,"gemm_volkovKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->gemm_kernel_d=clCreateKernel((*context)->dgemmProgram,"gemmKernel_d",&ciErrNum);
+    kernels->gemm_kernel_d=clCreateKernel(context->dgemmProgram,"gemmKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->gemm_kernel_z=clCreateKernel((*context)->dgemmProgram,"gemmKernel_z",&ciErrNum);
+    kernels->gemm_kernel_z=clCreateKernel(context->dgemmProgram,"gemmKernel_z",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->gemm_kernel_d_tb=clCreateKernel((*context)->dgemmProgram,"gemmKernel_d_tb",&ciErrNum);
+    kernels->gemm_kernel_d_tb=clCreateKernel(context->dgemmProgram,"gemmKernel_d_tb",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->gemm_kernel_z_tb=clCreateKernel((*context)->dgemmProgram,"gemmKernel_z_tb",&ciErrNum);
+    kernels->gemm_kernel_z_tb=clCreateKernel(context->dgemmProgram,"gemmKernel_z_tb",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->gemm_kernel_z_cb=clCreateKernel((*context)->dgemmProgram,"gemmKernel_z_cb",&ciErrNum);
+    kernels->gemm_kernel_z_cb=clCreateKernel(context->dgemmProgram,"gemmKernel_z_cb",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->gemm_kernel_d_ta=clCreateKernel((*context)->dgemmProgram,"gemmKernel_d_ta",&ciErrNum);
+    kernels->gemm_kernel_d_ta=clCreateKernel(context->dgemmProgram,"gemmKernel_d_ta",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->gemm_kernel_z_ta=clCreateKernel((*context)->dgemmProgram,"gemmKernel_z_ta",&ciErrNum);
+    kernels->gemm_kernel_z_ta=clCreateKernel(context->dgemmProgram,"gemmKernel_z_ta",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->gemm_kernel_z_ca=clCreateKernel((*context)->dgemmProgram,"gemmKernel_z_ca",&ciErrNum);
+    kernels->gemm_kernel_z_ca=clCreateKernel(context->dgemmProgram,"gemmKernel_z_ca",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->gemm_kernel_d_tatb=clCreateKernel((*context)->dgemmProgram,"gemmKernel_d_tatb",&ciErrNum);
+    kernels->gemm_kernel_d_tatb=clCreateKernel(context->dgemmProgram,"gemmKernel_d_tatb",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->gemm_kernel_z_tatb=clCreateKernel((*context)->dgemmProgram,"gemmKernel_z_tatb",&ciErrNum);
+    kernels->gemm_kernel_z_tatb=clCreateKernel(context->dgemmProgram,"gemmKernel_z_tatb",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->gemm_kernel_z_catb=clCreateKernel((*context)->dgemmProgram,"gemmKernel_z_catb",&ciErrNum);
+    kernels->gemm_kernel_z_catb=clCreateKernel(context->dgemmProgram,"gemmKernel_z_catb",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->gemm_kernel_z_tacb=clCreateKernel((*context)->dgemmProgram,"gemmKernel_z_tacb",&ciErrNum);
+    kernels->gemm_kernel_z_tacb=clCreateKernel(context->dgemmProgram,"gemmKernel_z_tacb",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
-    kernels->gemm_kernel_z_cacb=clCreateKernel((*context)->dgemmProgram,"gemmKernel_z_cacb",&ciErrNum);
+    kernels->gemm_kernel_z_cacb=clCreateKernel(context->dgemmProgram,"gemmKernel_z_cacb",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel!");
 }
 
-void build_reduction_programs(bigdft_context * context){
-    struct bigdft_device_infos infos;
+void build_reduction_programs(liborbs_context * context){
+    struct liborbs_device_infos infos;
     get_context_devices_infos(context, &infos);
     cl_int ciErrNum = CL_SUCCESS;
     char * code = generate_reduction_program(&infos);
-    (*context)->reductionProgram = clCreateProgramWithSource((*context)->context, 1, (const char**) &(code), NULL, &ciErrNum);
+    context->reductionProgram = clCreateProgramWithSource(context->context, 1, (const char**) &(code), NULL, &ciErrNum);
     free(code);
     oclErrorCheck(ciErrNum,"Failed to create program!");
-    ciErrNum = clBuildProgram((*context)->reductionProgram, 0, NULL, "-cl-mad-enable", NULL, NULL);
+    ciErrNum = clBuildProgram(context->reductionProgram, 0, NULL, "-cl-mad-enable", NULL, NULL);
     if (ciErrNum != CL_SUCCESS)
     {
         fprintf(stderr,"Error: Failed to build reduction program!\n");
         char cBuildLog[10240];
-        clGetProgramBuildInfo((*context)->reductionProgram, oclGetFirstDev((*context)->context), CL_PROGRAM_BUILD_LOG, sizeof(cBuildLog), cBuildLog, NULL );
+        clGetProgramBuildInfo(context->reductionProgram, oclGetFirstDev(context->context), CL_PROGRAM_BUILD_LOG, sizeof(cBuildLog), cBuildLog, NULL );
         fprintf(stderr,"%s\n",cBuildLog);
         exit(1);
     }
     ciErrNum = CL_SUCCESS;
-    (*context)->dgemmProgram = clCreateProgramWithSource((*context)->context, 1, (const char**) &dgemm_program, NULL, &ciErrNum);
+    context->dgemmProgram = clCreateProgramWithSource(context->context, 1, (const char**) &dgemm_program, NULL, &ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create program!");
-    ciErrNum = clBuildProgram((*context)->dgemmProgram, 0, NULL, "-cl-mad-enable", NULL, NULL);
+    ciErrNum = clBuildProgram(context->dgemmProgram, 0, NULL, "-cl-mad-enable", NULL, NULL);
     if (ciErrNum != CL_SUCCESS)
     {
         fprintf(stderr,"Error: Failed to build dgemm program!\n");
         char cBuildLog[10240];
-        clGetProgramBuildInfo((*context)->dgemmProgram, oclGetFirstDev((*context)->context), CL_PROGRAM_BUILD_LOG, sizeof(cBuildLog), cBuildLog, NULL );
+        clGetProgramBuildInfo(context->dgemmProgram, oclGetFirstDev(context->context), CL_PROGRAM_BUILD_LOG, sizeof(cBuildLog), cBuildLog, NULL );
         fprintf(stderr,"%s\n",cBuildLog);
         exit(1);
     }
 }
 
-void clean_reduction_kernels(struct bigdft_kernels * kernels){
+void clean_reduction_kernels(struct liborbs_kernels * kernels){
   cl_int ciErrNum;
   ciErrNum = clReleaseKernel(kernels->reduction_kernel_d);
   oclErrorCheck(ciErrNum,"Failed to release kernel!");
@@ -1488,10 +1648,10 @@ void clean_reduction_kernels(struct bigdft_kernels * kernels){
   ciErrNum = clReleaseKernel(kernels->gemm_kernel_z_cacb);
   oclErrorCheck(ciErrNum,"Failed to release kernel!");
 }
-void clean_reduction_programs(bigdft_context * context){
+void clean_reduction_programs(liborbs_context * context){
   cl_int ciErrNum;
-  ciErrNum = clReleaseProgram((*context)->reductionProgram);
+  ciErrNum = clReleaseProgram(context->reductionProgram);
   oclErrorCheck(ciErrNum,"Failed to release program!");
-  ciErrNum = clReleaseProgram((*context)->dgemmProgram);
+  ciErrNum = clReleaseProgram(context->dgemmProgram);
   oclErrorCheck(ciErrNum,"Failed to release program!");
 }

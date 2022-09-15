@@ -1704,7 +1704,7 @@ contains
 
     GPU%full_locham=.true.
     if (GPU%OCLconv) then
-       call allocate_data_OCL(Lzd%Glr%mesh,in%nspin,Lzd%Glr%wfd,orbs,GPU)
+       call allocate_data_OCL(Lzd%Glr,in%nspin,orbs,GPU)
        if (iproc == 0) write(*,*) 'GPU data allocated'
     end if
 
@@ -1860,7 +1860,7 @@ contains
     GPU%full_locham=.true.
 
     if (GPU%OCLconv) then
-       call allocate_data_OCL(Lzd%Glr%mesh,in%nspin,Lzd%Glr%wfd,orbs,GPU)
+       call allocate_data_OCL(Lzd%Glr,in%nspin,orbs,GPU)
        if (iproc == 0) write(*,*)&
             &   'GPU data allocated'
     end if
@@ -2100,7 +2100,7 @@ contains
 
     GPU%full_locham=.true.
     if (GPU%OCLconv) then
-       call allocate_data_OCL(Lzd%Glr%mesh,in%nspin,Lzd%Glr%wfd,orbs,GPU)
+       call allocate_data_OCL(Lzd%Glr,in%nspin,orbs,GPU)
        if (iproc == 0) write(*,*)&
             &   'GPU data allocated'
     end if

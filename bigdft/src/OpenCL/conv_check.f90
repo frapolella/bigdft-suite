@@ -1700,7 +1700,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do i=1,ntimes
-      call uncompress_d(queue , (/n1+1,n1+1,n1+1/),&
+      call f_uncompress_d(queue , (/n1+1,n1+1,n1+1/),&
          &   nseg, nvctr_cf, keyg_GPU, keyv_GPU,&
       nseg, nvctr_cf, keyg_GPU, keyv_GPU,&
          &   psi_c_GPU, psi_f_GPU, work_GPU)
@@ -1757,7 +1757,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do i=1,ntimes
-      call compress_d(queue , (/n1+1, n1+1, n1+1/),&
+      call f_compress_d(queue , (/n1+1, n1+1, n1+1/),&
          &   nseg, nvctr_cf, keyg_GPU, keyv_GPU,&
       nseg, nvctr_cf, keyg_GPU, keyv_GPU,&
          &   psi_c_GPU, psi_f_GPU, work_GPU)
@@ -1816,7 +1816,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do i=1,ntimes
-      call uncompress_scale_d(queue , (/n1+1,n1+1,n1+1/),(/0.1d0/2.0d0,0.2d0/2.0d0,0.3d0/2.0d0/),0.4d0,&
+      call f_uncompress_scale_d(queue , (/n1+1,n1+1,n1+1/),(/0.1d0/2.0d0,0.2d0/2.0d0,0.3d0/2.0d0/),0.4d0,&
          &   nseg, nvctr_cf, keyg_GPU, keyv_GPU,&
       nseg, nvctr_cf, keyg_GPU, keyv_GPU,&
          &   psi_c_GPU, psi_f_GPU, work_GPU)
@@ -1873,7 +1873,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do i=1,ntimes
-      call compress_scale_d(queue , (/n1+1, n1+1, n1+1/),(/0.1d0/2.0d0,0.2d0/2.0d0,0.3d0/2.0d0/),0.4d0,&
+      call f_compress_scale_d(queue , (/n1+1, n1+1, n1+1/),(/0.1d0/2.0d0,0.2d0/2.0d0,0.3d0/2.0d0/),0.4d0,&
          &   nseg, nvctr_cf, keyg_GPU, keyv_GPU,&
       nseg, nvctr_cf, keyg_GPU, keyv_GPU,&
          &   psi_c_GPU, psi_f_GPU, work_GPU)

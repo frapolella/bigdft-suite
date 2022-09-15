@@ -1203,8 +1203,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
 
            !does it make sense to use GPU only for a one-shot sumrho?
            if (GPU%OCLconv) then
-              call allocate_data_OCL(KSwfn%Lzd%Glr%mesh,&
-                   in%nspin,KSwfn%Lzd%Glr%wfd,KSwfn%orbs,GPU)
+              call allocate_data_OCL(KSwfn%Lzd%Glr,in%nspin,KSwfn%orbs,GPU)
            end if
 
            !this could have been calculated before

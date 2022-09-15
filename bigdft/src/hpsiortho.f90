@@ -918,7 +918,7 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
   if (GPU%OCLconv) then
      !pin potential
      !call timing(iproc,'ApplyLocPotKin','ON')
-     call local_hamiltonian_OCL(orbs,Lzd%Glr,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
+     call local_hamiltonian_OCL(orbs,Lzd%Glr,&
           orbs%nspin,pot,psi,GPU%hpsi_ASYNC,energs%ekin,energs%epot,GPU)
      !call timing(iproc,'ApplyLocPotKin','OF')
   else
@@ -1565,8 +1565,7 @@ subroutine calculate_energy_and_gradient(iter,iproc,nproc,GPU,ncong,scf_mode,&
   !and calculate the partial norm of the residue
   !switch between CPU and GPU treatment
   if (GPU%OCLconv) then
-     call preconditionall_OCL(wfn%orbs,wfn%Lzd%Glr,&
-          wfn%Lzd%hgrids(1),wfn%Lzd%hgrids(2),wfn%Lzd%hgrids(3),ncong,&
+     call preconditionall_OCL(wfn%orbs,wfn%Lzd%Glr,ncong,&
           wfn%hpsi,gnrm,gnrm_zero,GPU)
   else
      !this is the final routine, the confining potential has to be passed to

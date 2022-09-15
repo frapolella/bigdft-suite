@@ -157,7 +157,7 @@ subroutine isf_to_daub(lr,w,psir,psi)
      call compress_and_accumulate_standard(lr%mesh_coarse%ndims,lr%nboxf,lr%wfd,&
           lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
           lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
-          w%x_c,w%x_f,psi(1),psi(ipsif))
+          w%x_c(1),w%x_f(1),psi(1),psi(ipsif))
 
   case('S')
 

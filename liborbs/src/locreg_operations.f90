@@ -14,6 +14,7 @@ module locreg_operations
   use locregs
   use f_enums
   use f_utils, only: f_zero
+  use f_precisions, only: f_address
   implicit none
 
   private
@@ -84,8 +85,24 @@ module locreg_operations
      real(wp),pointer,dimension(:,:,:) :: work
   end type workarrays_projectors
 
+  type, public :: workarrays_ocl_sumrho
+     integer(f_address) :: psi_c, psi_f
+     integer(f_address) :: work1, work2, work3, d
+  end type workarrays_ocl_sumrho
+
+  type, public :: workarrays_ocl_precond
+     integer(f_address) :: psi_c_r, psi_f_r
+     integer(f_address) :: psi_c_b, psi_f_b
+     integer(f_address) :: psi_c_d, psi_f_d
+
+     integer(f_address), dimension(2) :: b_host
+  end type workarrays_ocl_precond
 
   public :: psir_to_vpsi,isf_to_daub_kinetic
+  public :: daub_to_isf_ocl, isf_to_daub_ocl
+  public :: full_locham_ocl_async
+  public :: precondition_residue_ocl
+  public :: density_ocl
   public :: nullify_confpot_data
   public :: Lpsi_to_global2
   public :: global_to_local_parallel
@@ -100,6 +117,13 @@ module locreg_operations
   public :: nullify_workarrays_projectors, allocate_workarrays_projectors, deallocate_workarrays_projectors
   public :: set_wfd_to_wfd, free_tolr_ptr
   public :: workarrays_projectors_null
+
+  public :: create_ocl_sumrho, deallocate_ocl_sumrho
+  public :: set_ocl_sumrho_sync, set_ocl_sumrho_async
+  public :: get_ocl_sumrho_sync, get_ocl_sumrho_async
+
+  public :: create_ocl_precond, deallocate_ocl_precond
+  public :: set_ocl_precond_b, pin_ocl_precond_b, unpin_ocl_precond_b
 
   ! to avoid creating array temporaries
   interface initialize_work_arrays_sumrho
@@ -2673,4 +2697,407 @@ module locreg_operations
 
     END SUBROUTINE isf_to_daub_kinetic
 
+    subroutine daub_to_isf_ocl(lr, queue, psi_r, psi, w)
+      use f_precisions, only: f_address
+      use at_domain, only: domain_periodic_dims
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+      integer(f_address), intent(in) :: queue
+      type(workarrays_ocl_sumrho), intent(inout) :: w
+      real(wp), dimension(array_dim(lr)), intent(in) :: psi
+      real(wp), dimension(lr%mesh%ndim), intent(out) :: psi_r
+
+      integer, dimension(3) :: periodic
+      logical, dimension(3) :: peri
+
+      peri=domain_periodic_dims(lr%mesh%dom)
+      periodic=0
+      where (peri) periodic=1
+
+      call set_ocl_sumrho_sync(w, queue, lr, psi)
+      call f_daub_to_isf(queue, lr%mesh_coarse%ndims, periodic,&
+           lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%ocl_wfd%keyg_c, lr%ocl_wfd%keyv_c,&
+           lr%wfd%nseg_f, lr%wfd%nvctr_f, lr%ocl_wfd%keyg_f, lr%ocl_wfd%keyv_f,&
+           w%psi_c, w%psi_f, w%work1, w%work2, w%work3, w%d)
+      call ocl_enqueue_read_buffer(queue, w%work2, lr%mesh%ndim*8, psi_r(1))
+    end subroutine daub_to_isf_ocl
+
+    subroutine isf_to_daub_ocl(lr, queue, psi, psi_r, w)
+      use f_precisions, only: f_address
+      use at_domain, only: domain_periodic_dims
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+      integer(f_address), intent(in) :: queue
+      type(workarrays_ocl_sumrho), intent(inout) :: w
+      real(wp), dimension(array_dim(lr)), intent(out) :: psi
+      real(wp), dimension(lr%mesh%ndim), intent(in) :: psi_r
+
+      integer, dimension(3) :: periodic
+      logical, dimension(3) :: peri
+
+      peri=domain_periodic_dims(lr%mesh%dom)
+      periodic=0
+      where (peri) periodic=1
+
+      call ocl_enqueue_write_buffer(queue, w%work1, lr%mesh%ndim*8, psi_r(1))
+      call f_isf_to_daub(queue, lr%mesh_coarse%ndims, periodic, &
+           lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%ocl_wfd%keyg_c, lr%ocl_wfd%keyv_c, &
+           lr%wfd%nseg_f, lr%wfd%nvctr_f, lr%ocl_wfd%keyg_f, lr%ocl_wfd%keyv_f, &
+           w%psi_c, w%psi_f, w%work1, w%work2, w%work3, w%d)
+      call get_ocl_sumrho_sync(w, queue, lr, psi)
+    end subroutine isf_to_daub_ocl
+
+    subroutine full_locham_ocl_async(lr, queue, kxyz, psi, hpsi, nspinor, &
+         rhopot_addr, epot, ekin, w, p_addr, h_addr, h_offset)
+      use at_domain, only: domain_periodic_dims
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+      integer, intent(in) :: nspinor, h_offset
+      integer(f_address), intent(in) :: queue
+      type(workarrays_ocl_sumrho), dimension(2), intent(inout) :: w
+      real(wp), dimension(array_dim(lr), nspinor), intent(out) :: psi
+      real(wp), dimension(array_dim(lr), nspinor), intent(out) :: hpsi
+      real(gp), dimension(3) :: kxyz
+      integer(f_address), intent(in) :: rhopot_addr, h_addr
+      integer(f_address), dimension(2, nspinor), intent(in) :: p_addr
+      real(gp), dimension(2), intent(out) :: epot, ekin
+
+      integer, dimension(3) :: periodic
+      logical, dimension(3) :: peri
+
+      peri=domain_periodic_dims(lr%mesh%dom)
+      periodic=0
+      where (peri) periodic=1
+
+      call set_ocl_sumrho_async(w(1), queue, lr, psi(1, 1), p_addr(1, 1))
+      if (nspinor == 2) call set_ocl_sumrho_async(w(2), queue, lr, psi(1, 2), p_addr(1, 2))
+      !calculate the local hamiltonian
+      !WARNING: the difference between full_locham and normal locham is inside
+      call f_fulllocham_generic_k(queue, lr%mesh_coarse%ndims, periodic, &
+           lr%mesh%hgrids, kxyz, &
+           lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%ocl_wfd%keyg_c, lr%ocl_wfd%keyv_c, &
+           lr%wfd%nseg_f, lr%wfd%nvctr_f, lr%ocl_wfd%keyg_f, lr%ocl_wfd%keyv_f, &
+           w(1)%psi_c, w(1)%psi_f, w(2)%psi_c, w(2)%psi_f, rhopot_addr, &
+           w(1)%work1, w(1)%work2, w(1)%work3, &
+           w(2)%work1, w(2)%work2, w(2)%work3, &
+           w(1)%d, w(2)%d, nspinor, epot, ekin)
+
+      call get_ocl_sumrho_async(w(1), queue, lr, hpsi(1, 1), h_addr, h_offset)
+      if (nspinor == 2) then
+         call get_ocl_sumrho_async(w(2), queue, lr, hpsi(1, 2), h_addr, h_offset+1)
+      end if
+    end subroutine full_locham_ocl_async
+    
+    subroutine density_ocl(lr, queue, scal, psi, rhopot_addr, w, p_addr, p_offset)
+      use at_domain, only: domain_periodic_dims
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+      integer, intent(in) :: p_offset
+      integer(f_address), intent(in) :: queue
+      type(workarrays_ocl_sumrho), intent(inout) :: w
+      real(gp), intent(in) :: scal
+      real(wp), dimension(array_dim(lr)), intent(in) :: psi
+      integer(f_address), intent(in) :: rhopot_addr, p_addr
+
+      integer, dimension(3) :: periodic
+      logical, dimension(3) :: peri
+
+      peri=domain_periodic_dims(lr%mesh%dom)
+      periodic=0
+      where (peri) periodic=1
+
+      if (p_addr > 0_f_address) call ocl_map_write_buffer_async(queue, p_addr, &
+           p_offset, lr%wfd%nvctr_c*8)
+      call ocl_enqueue_write_buffer(queue, w%psi_c, lr%wfd%nvctr_c*8, psi(1))
+      if (p_addr > 0_f_address) call ocl_unmap_mem_object(queue, p_addr, psi(1))
+
+      if (lr%wfd%nvctr_f > 0) then
+         if (p_addr > 0_f_address) call ocl_map_write_buffer_async(queue, p_addr, &
+              p_offset + lr%wfd%nvctr_c*8, 7*lr%wfd%nvctr_f*8)
+         call ocl_enqueue_write_buffer(queue, w%psi_f, 7*lr%wfd%nvctr_f*8, &
+              psi(lr%wfd%nvctr_c + 1))
+         if (p_addr > 0_f_address) call ocl_unmap_mem_object(queue, p_addr, &
+              psi(lr%wfd%nvctr_c + 1))
+      end if
+
+      !calculate the density
+      call f_locden_generic(queue, lr%mesh_coarse%ndims, periodic, scal, &
+           lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%ocl_wfd%keyg_c, lr%ocl_wfd%keyv_c, &
+           lr%wfd%nseg_f, lr%wfd%nvctr_f, lr%ocl_wfd%keyg_f, lr%ocl_wfd%keyv_f, &
+           w%psi_c, w%psi_f, w%work1, w%work2, w%work3, rhopot_addr)
+    end subroutine density_ocl
+
+    subroutine create_ocl_sumrho(GPU, context, lr)
+      implicit none
+      type(workarrays_ocl_sumrho), intent(out) :: GPU
+      integer(f_address), intent(in) :: context
+      type(locreg_descriptors), intent(in) :: lr
+
+      !allocate the compressed wavefunctions such as to be used as workspace
+      call ocl_create_read_write_buffer(context, lr%wfd%nvctr_c*8,GPU%psi_c)
+      call ocl_create_read_write_buffer(context, 7*lr%wfd%nvctr_f*8,GPU%psi_f)
+      call ocl_create_read_write_buffer(context, int(lr%mesh%ndim)*8,GPU%work1)
+      call ocl_create_read_write_buffer(context, int(lr%mesh%ndim)*8,GPU%work2)
+      call ocl_create_read_write_buffer(context, int(lr%mesh%ndim)*8,GPU%work3)
+      call ocl_create_read_write_buffer(context, int(lr%mesh%ndim)*8,GPU%d)
+    end subroutine create_ocl_sumrho
+
+    subroutine set_ocl_sumrho_sync(GPU, queue, lr, psi, pin) 
+      implicit none
+      type(workarrays_ocl_sumrho), intent(inout) :: GPU
+      integer(f_address), intent(in) :: queue
+      type(locreg_descriptors), intent(in) :: lr
+      real(wp), dimension(array_dim(lr)), intent(in) :: psi
+      integer(f_address), dimension(2), intent(in), optional :: pin
+
+      integer(f_address) :: pin_c, pin_f
+
+      pin_c = 0
+      if (present(pin)) pin_c = pin(1)
+      if (pin_c > 0) &
+           call ocl_pin_read_buffer_async(queue, lr%wfd%nvctr_c*8, psi(1), pin_c)
+      call ocl_enqueue_write_buffer(queue, GPU%psi_c, lr%wfd%nvctr_c*8, psi(1))
+      if (pin_c > 0) call ocl_release_mem_object(pin_c)
+
+      if (lr%wfd%nvctr_f > 0) then
+         pin_f = 0
+         if (present(pin)) pin_f = pin(2)
+         if (pin_f > 0) &
+              call ocl_pin_read_buffer_async(queue, 7*lr%wfd%nvctr_f*8, psi(lr%wfd%nvctr_c + 1), pin_f)
+         call ocl_enqueue_write_buffer(queue, GPU%psi_f, 7*lr%wfd%nvctr_f*8, psi(lr%wfd%nvctr_c+1))
+         if (pin_f > 0) call ocl_release_mem_object(pin_f)
+      end if
+    end subroutine set_ocl_sumrho_sync
+
+    subroutine set_ocl_sumrho_async(GPU, queue, lr, psi, pin)
+      implicit none
+      type(workarrays_ocl_sumrho), intent(inout) :: GPU
+      integer(f_address), intent(in) :: queue
+      type(locreg_descriptors), intent(in) :: lr
+      real(wp), dimension(array_dim(lr)), intent(in) :: psi
+      integer(f_address), dimension(2), intent(in), optional :: pin
+      integer(f_address) :: pin_c, pin_f
+
+      pin_c = 0
+      if (present(pin)) pin_c = pin(1)
+      if (pin_c > 0) &
+           call ocl_pin_read_buffer_async(queue, lr%wfd%nvctr_c*8, psi(1), pin_c)
+      call ocl_enqueue_write_buffer_async(queue, GPU%psi_c, lr%wfd%nvctr_c*8, psi(1))
+      if (pin_c > 0) call ocl_release_mem_object(pin_c)
+
+      if (lr%wfd%nvctr_f > 0) then
+         pin_f = 0
+         if (present(pin)) pin_f = pin(2)
+         if (pin_f > 0) &
+              call ocl_pin_read_buffer_async(queue, 7*lr%wfd%nvctr_f*8, psi(lr%wfd%nvctr_c + 1), pin_f)
+         call ocl_enqueue_write_buffer_async(queue, GPU%psi_f, 7*lr%wfd%nvctr_f*8, psi(lr%wfd%nvctr_c + 1))
+         if (pin_f > 0) call ocl_release_mem_object(pin_f)
+      end if
+    end subroutine set_ocl_sumrho_async
+
+    subroutine get_ocl_sumrho_sync(GPU, queue, lr, psi, pin, offset) 
+      implicit none
+      type(workarrays_ocl_sumrho), intent(inout) :: GPU
+      integer(f_address), intent(in) :: queue
+      type(locreg_descriptors), intent(in) :: lr
+      real(wp), dimension(array_dim(lr)), intent(out) :: psi
+      integer, intent(in), optional :: offset
+      integer(f_address), intent(in), optional :: pin
+
+      integer :: off
+      integer(f_address) :: p
+
+      off = 0
+      if (present(offset)) off = offset
+      p = 0
+      if (present(pin)) p = pin
+
+      if (p > 0) &
+           call ocl_map_read_buffer_async(queue, p, array_dim(lr)*8*off, &
+           lr%wfd%nvctr_c*8)
+      call ocl_enqueue_read_buffer(queue, GPU%psi_c, lr%wfd%nvctr_c*8, psi(1))
+      if (p > 0) call ocl_unmap_mem_object(queue, p, psi(1))
+
+      if (lr%wfd%nvctr_f > 0) then
+         if (p > 0) &
+              call ocl_map_read_buffer_async(queue, p, array_dim(lr)*8*off + &
+              lr%wfd%nvctr_c*8, 7*lr%wfd%nvctr_f*8)
+         call ocl_enqueue_read_buffer(queue, GPU%psi_f, 7*lr%wfd%nvctr_f*8, &
+              psi(lr%wfd%nvctr_c+1))
+         if (p > 0) call ocl_unmap_mem_object(queue, p, psi(lr%wfd%nvctr_c + 1))
+      end if
+    end subroutine get_ocl_sumrho_sync
+
+    subroutine get_ocl_sumrho_async(GPU, queue, lr, psi, pin, offset)
+      implicit none
+      type(workarrays_ocl_sumrho), intent(inout) :: GPU
+      integer(f_address), intent(in) :: queue
+      type(locreg_descriptors), intent(in) :: lr
+      real(wp), dimension(array_dim(lr)), intent(out) :: psi
+      integer, intent(in), optional :: offset
+      integer(f_address), intent(in), optional :: pin
+
+      integer :: off
+      integer(f_address) :: p
+
+      off = 0
+      if (present(offset)) off = offset
+      p = 0
+      if (present(pin)) p = pin
+
+      if (p > 0) &
+           call ocl_map_read_buffer_async(queue, p, array_dim(lr)*8*off, &
+           lr%wfd%nvctr_c*8)
+      call ocl_enqueue_read_buffer_async(queue, GPU%psi_c, lr%wfd%nvctr_c*8, psi(1))
+      if (p > 0) call ocl_unmap_mem_object(queue, p, psi(1))
+
+      if (lr%wfd%nvctr_f > 0) then
+         if (p > 0) &
+              call ocl_map_read_buffer_async(queue, p, array_dim(lr)*8*off + &
+              lr%wfd%nvctr_c*8, 7*lr%wfd%nvctr_f*8)
+         call ocl_enqueue_read_buffer_async(queue, GPU%psi_f, 7*lr%wfd%nvctr_f*8, &
+              psi(lr%wfd%nvctr_c + 1))
+         if (p > 0) call ocl_unmap_mem_object(queue, p, psi(lr%wfd%nvctr_c + 1))
+      end if
+    end subroutine get_ocl_sumrho_async
+
+    subroutine deallocate_ocl_sumrho(GPU)
+      implicit none
+      type(workarrays_ocl_sumrho), intent(inout) :: GPU
+
+      call ocl_release_mem_object(GPU%psi_c)
+      call ocl_release_mem_object(GPU%psi_f)
+      call ocl_release_mem_object(GPU%d)
+      call ocl_release_mem_object(GPU%work1)
+      call ocl_release_mem_object(GPU%work2)
+      call ocl_release_mem_object(GPU%work3)
+    end subroutine deallocate_ocl_sumrho
+
+    subroutine create_ocl_precond(GPU, context, lr)
+      implicit none
+      type(workarrays_ocl_precond), intent(out) :: GPU
+      integer(f_address), intent(in) :: context
+      type(locreg_descriptors), intent(in) :: lr
+
+      !allocate the compressed wavefunctions such as to be used as workspace
+      call ocl_create_read_write_buffer(context, lr%wfd%nvctr_c*8, GPU%psi_c_r)
+      call ocl_create_read_write_buffer(context, 7*lr%wfd%nvctr_f*8, GPU%psi_f_r)
+      call ocl_create_read_write_buffer(context, lr%wfd%nvctr_c*8, GPU%psi_c_b)
+      call ocl_create_read_write_buffer(context, 7*lr%wfd%nvctr_f*8, GPU%psi_f_b)
+      call ocl_create_read_write_buffer(context, lr%wfd%nvctr_c*8, GPU%psi_c_d)
+      call ocl_create_read_write_buffer(context, 7*lr%wfd%nvctr_f*8, GPU%psi_f_d)
+
+      GPU%b_host(1) = 0_f_address
+      GPU%b_host(2) = 0_f_address
+    end subroutine create_ocl_precond
+
+    subroutine set_ocl_precond_b(GPU, queue, lr, b)
+      implicit none
+      type(workarrays_ocl_precond), intent(inout) :: GPU
+      integer(f_address), intent(in) :: queue
+      type(locreg_descriptors), intent(in) :: lr
+      real(wp), dimension(array_dim(lr)), intent(in) :: b
+
+      call ocl_enqueue_write_buffer(queue, GPU%psi_c_b, lr%wfd%nvctr_c*8, b)
+      if (lr%wfd%nvctr_f > 0) &
+           call ocl_enqueue_write_buffer(queue, GPU%psi_f_b, 7*lr%wfd%nvctr_f*8, &
+           b(lr%wfd%nvctr_c + 1))
+    end subroutine set_ocl_precond_b
+
+    subroutine pin_ocl_precond_b(GPU, context, queue, lr, b)
+      implicit none
+      type(workarrays_ocl_precond), intent(inout) :: GPU
+      integer(f_address), intent(in) :: context, queue
+      type(locreg_descriptors), intent(in) :: lr
+      real(wp), dimension(array_dim(lr)), intent(in) :: b
+
+      call ocl_pin_read_buffer(context, queue, lr%wfd%nvctr_c*8, b(1), GPU%b_host(1))
+      if (lr%wfd%nvctr_f > 0) &
+           call ocl_pin_read_buffer(context, queue, 7*lr%wfd%nvctr_f*8, &
+           b(lr%wfd%nvctr_c + 1), GPU%b_host(2))
+    end subroutine pin_ocl_precond_b
+
+    subroutine unpin_ocl_precond_b(GPU)
+      implicit none
+      type(workarrays_ocl_precond), intent(inout) :: GPU
+
+      if (GPU%b_host(1) /= 0_f_address) call ocl_release_mem_object(GPU%b_host(1))
+      if (GPU%b_host(2) /= 0_f_address) call ocl_release_mem_object(GPU%b_host(2))
+    end subroutine unpin_ocl_precond_b
+
+    subroutine deallocate_ocl_precond(GPU)
+      implicit none
+      type(workarrays_ocl_precond), intent(inout) :: GPU
+
+      call ocl_release_mem_object(GPU%psi_c_r)
+      call ocl_release_mem_object(GPU%psi_f_r)
+      call ocl_release_mem_object(GPU%psi_c_b)
+      call ocl_release_mem_object(GPU%psi_f_b)
+      call ocl_release_mem_object(GPU%psi_c_d)
+      call ocl_release_mem_object(GPU%psi_f_d)
+      call unpin_ocl_precond_b(GPU)
+    end subroutine deallocate_ocl_precond
+
+    subroutine precondition_residue_ocl(lr, queue, kxyz, hpsi, ncplx, &
+         ncong, cprecr, ekin, w, b, w_sumrho, w_precond, &
+         p_addr, h_addr, h_offset)
+      use wrapper_linalg
+      use at_domain, only: domain_periodic_dims
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+      integer, intent(in) :: ncplx, h_offset, ncong
+      integer(f_address), intent(in) :: queue
+      type(workarrays_ocl_sumrho), dimension(2), intent(inout) :: w_sumrho
+      type(workarrays_ocl_precond), dimension(2), intent(inout) :: w_precond
+      real(wp), dimension(array_dim(lr), ncplx), intent(inout) :: hpsi
+      real(wp), dimension(array_dim(lr), ncplx), intent(inout) :: b
+      real(gp), intent(in) :: cprecr
+      real(gp), dimension(3), intent(in) :: kxyz
+      real(gp), dimension(ncplx), intent(out) :: ekin
+      type(workarr_precond), intent(inout) :: w
+      integer(f_address), intent(in) :: h_addr
+      integer(f_address), dimension(2, ncplx), intent(in) :: p_addr
+
+      integer, dimension(3) :: periodic
+      logical, dimension(3) :: peri
+      real(gp), dimension(0:7) :: scal
+
+      peri=domain_periodic_dims(lr%mesh%dom)
+      periodic=0
+      where (peri) periodic=1
+      
+      call precondition_preconditioner(lr, ncplx, &
+           lr%mesh_coarse%hgrids(1),lr%mesh_coarse%hgrids(2),lr%mesh_coarse%hgrids(3), &
+           scal, cprecr, w, hpsi(1, 1), b(1,1))
+
+      call set_ocl_sumrho_sync(w_sumrho(1), queue, lr, hpsi(1, 1), p_addr(1,1))
+      call set_ocl_precond_b(w_precond(1), queue, lr, b(1,1))
+
+      if(ncplx == 2) then
+         call set_ocl_sumrho_sync(w_sumrho(2), queue, lr, hpsi(1, 2), p_addr(1,2))
+         call set_ocl_precond_b(w_precond(2), queue, lr, b(1,2))
+      endif
+      call f_preconditioner_generic_k(queue, lr%mesh_coarse%ndims, periodic,&
+           lr%mesh%hgrids, kxyz, cprecr, ncong, &
+           lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%ocl_wfd%keyg_c, lr%ocl_wfd%keyv_c, &
+           lr%wfd%nseg_f, lr%wfd%nvctr_f, lr%ocl_wfd%keyg_f, lr%ocl_wfd%keyv_f, &
+           w_sumrho(1)%psi_c,w_sumrho(1)%psi_f, &
+           w_sumrho(2)%psi_c,w_sumrho(2)%psi_f, &
+           w_precond(1)%psi_c_r,w_precond(1)%psi_f_r, &
+           w_precond(2)%psi_c_r,w_precond(2)%psi_f_r, &
+           w_precond(1)%psi_c_b,w_precond(1)%psi_f_b, &
+           w_precond(2)%psi_c_b,w_precond(2)%psi_f_b, &
+           w_precond(1)%psi_c_d,w_precond(1)%psi_f_d, &
+           w_precond(2)%psi_c_d,w_precond(2)%psi_f_d, &
+           w_sumrho(1)%d,w_sumrho(1)%work1,w_sumrho(1)%work2,w_sumrho(1)%work3, &
+           w_sumrho(2)%d,w_sumrho(2)%work1,w_sumrho(2)%work2,w_sumrho(2)%work3, &
+           ncplx, ekin) !buffer for scalars resulting from reductions
+
+      call get_ocl_sumrho_sync(w_sumrho(1), queue, lr, hpsi(1, 1), &
+           h_addr, h_offset)
+      if ( ncplx == 2 ) then
+         call get_ocl_sumrho_sync(w_sumrho(2), queue, lr, hpsi(1, 2), &
+              h_addr, h_offset+1)
+      endif
+    end subroutine precondition_residue_ocl
 end module locreg_operations

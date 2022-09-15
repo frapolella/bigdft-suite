@@ -33,6 +33,7 @@ module locregs
      integer, dimension(2, 3) :: nboxi !< Bounding box of the interpolating grid
      integer, dimension(2, 3) :: nboxf !< Bounding box of the fine grid
      type(wavefunctions_descriptors) :: wfd
+     type(ocl_wavefunctions_descriptors) :: ocl_wfd
      type(convolutions_bounds) :: bounds
      type(cell) :: mesh !<defines the cell of the system
                         !! (should replace the other geometrical informations)
@@ -67,6 +68,7 @@ module locregs
   public :: init_glr_from_grids, init_llr_from_subgrids, init_sized
   public :: copy_locreg_descriptors
   public :: deallocate_locreg_descriptors
+  public :: lr_ocl_init
   public :: draw_locregs
   public :: check_overlap
   public :: get_isf_offset,ensure_locreg_bounds
@@ -127,6 +129,7 @@ contains
     type(locreg_descriptors),intent(inout):: lr
 
     call deallocate_wfd(lr%wfd)
+    call deallocate_ocl_wfd(lr%ocl_wfd)
     call deallocate_convolutions_bounds(lr%bounds)
 
   end subroutine deallocate_locreg_descriptors
@@ -142,6 +145,17 @@ contains
     call nullify_wfd_pointers(lr%wfd)
     call nullify_convolutions_bounds(lr%bounds)
   end subroutine nullify_lr_pointers
+
+  subroutine lr_ocl_init(lr, context, queue, pin)
+    use f_precisions, only: f_address
+    implicit none
+    type(locreg_descriptors), intent(inout) :: lr
+    integer(f_address), intent(in) :: context, queue
+    logical, intent(in), optional :: pin
+
+    call deallocate_ocl_wfd(lr%ocl_wfd)
+    call create_ocl_wfd(lr%ocl_wfd, context, queue, lr%wfd, pin)
+  end subroutine lr_ocl_init
 
   function lr_ptr_sizeof(array)
     use f_precisions, only: f_loc

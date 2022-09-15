@@ -221,7 +221,7 @@ static void generate_kernel_no_shared(std::stringstream &program, cl_uint fft_si
 
 
 
-extern "C" fft_code * generate_fft_program_no_shared(cl_uint fft_size, struct bigdft_device_infos * infos){
+extern "C" fft_code * generate_fft_program_no_shared(cl_uint fft_size, struct liborbs_device_infos * infos){
   unsigned int available_rad[] = {15,16};
   std::list<unsigned int> available_radixes (available_rad, available_rad + sizeof(available_rad) / sizeof(unsigned int) );
   std::list<unsigned int> radixes;

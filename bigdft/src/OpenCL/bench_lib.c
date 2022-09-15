@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <assert.h>
 #include "bench_lib.h"
+#include <Uncompress.h>
 
 void init_random(cl_double * data, size_t size) {
   size_t i;
@@ -338,10 +339,10 @@ void bench_uncompress(cl_uint n1, cl_uint n2, cl_uint n3, cl_uint nseg, cl_uint 
   size = n1*n2*n3*sizeof(cl_double)*8;
   ocl_create_write_buffer_(&context, &size, &work_GPU);
   cl_uint dimensions[] = { n1, n2, n3};
-  uncompress_d_(&queue , dimensions,
-                &nseg, &nvctr_cf, &keyg_GPU, &keyv_GPU,
-                &nseg, &nvctr_cf, &keyg_GPU, &keyv_GPU,
-                &psi_c_GPU, &psi_f_GPU, &work_GPU);
+  uncompress_d(&queue->parent , dimensions,
+               nseg, nvctr_cf, keyg_GPU, keyv_GPU,
+               nseg, nvctr_cf, keyg_GPU, keyv_GPU,
+               psi_c_GPU, psi_f_GPU, work_GPU);
   ocl_finish_(&queue);
   size = n1*n2*n3*sizeof(cl_double)*8;
   ocl_enqueue_read_buffer_(&queue, &work_GPU, &size, psi_out);
@@ -364,10 +365,10 @@ void bench_uncompress(cl_uint n1, cl_uint n2, cl_uint n3, cl_uint nseg, cl_uint 
   size = n1*n2*n3*sizeof(cl_double)*8;
   ocl_create_read_buffer_(&context, &size, &work_GPU);
   ocl_enqueue_write_buffer_(&queue, &work_GPU, &size, psi_out);
-  compress_d_(&queue , dimensions,
-              &nseg, &nvctr_cf, &keyg_GPU, &keyv_GPU,
-              &nseg, &nvctr_cf, &keyg_GPU, &keyv_GPU,
-              &psi_c_GPU, &psi_f_GPU, &work_GPU);
+  compress_d_(&queue->parent , dimensions,
+              nseg, nvctr_cf, keyg_GPU, keyv_GPU,
+              nseg, nvctr_cf, keyg_GPU, keyv_GPU,
+              psi_c_GPU, psi_f_GPU, work_GPU);
   ocl_finish_(&queue);
   size = nvctr_cf*sizeof(cl_double);
   ocl_enqueue_read_buffer_(&queue, &psi_c_GPU, &size, psi_in);

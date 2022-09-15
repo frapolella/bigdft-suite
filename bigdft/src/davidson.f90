@@ -84,7 +84,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    !rebind the GPU pointers to the orbsv structure
    if (GPU%OCLconv) then
       call free_gpu_OCL(GPU,KSwfn%orbs,in%nspin)
-      call allocate_data_OCL(VTwfn%Lzd%Glr%mesh,in%nspin,VTwfn%Lzd%Glr%wfd,VTwfn%orbs,GPU)
+      call allocate_data_OCL(VTwfn%Lzd%Glr,in%nspin,VTwfn%orbs,GPU)
       if (iproc == 0) call yaml_map('GPU data allocated',.true.)
       !if (iproc == 0) write(*,*) 'GPU data allocated'
    end if
@@ -489,7 +489,7 @@ subroutine davidson(iproc,nproc,in,at,&
    !rebind the GPU pointers to the orbsv structure
    if (GPU%OCLconv) then
       call free_gpu_OCL(GPU,orbs,in%nspin)
-      call allocate_data_OCL(Lzd%Glr%mesh,in%nspin,Lzd%Glr%wfd,orbsv,GPU)
+      call allocate_data_OCL(Lzd%Glr,in%nspin,orbsv,GPU)
    end if
 
    GPU%full_locham=.true.

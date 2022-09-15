@@ -525,7 +525,7 @@ subroutine get_one_derivative_supportfunction(lr,phi,phid)
    call uncompress_forstandard(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
         lr%nboxf(1,1), lr%nboxf(2,1), & 
         lr%nboxf(1,2), lr%nboxf(2,2), lr%nboxf(1,3), lr%nboxf(2,3),  &
-        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc,  &
+        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc(1,1), lr%wfd%keyvloc(1),  &
         lr%wfd%nseg_f, lr%wfd%nvctr_f, &
         lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
         lr%wfd%keyvloc(lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)),  &
@@ -543,7 +543,7 @@ subroutine get_one_derivative_supportfunction(lr,phi,phid)
    call compress_forstandard(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
         lr%nboxf(1,1), lr%nboxf(2,1), &
         lr%nboxf(1,2), lr%nboxf(2,2), lr%nboxf(1,3), lr%nboxf(2,3), &
-        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc, &
+        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc(1,1), lr%wfd%keyvloc(1), &
         lr%wfd%nseg_f, lr%wfd%nvctr_f, &
         lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
         lr%wfd%keyvloc(lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)),  &
@@ -567,7 +567,7 @@ subroutine get_one_derivative_supportfunction(lr,phi,phid)
    call compress_forstandard(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
         lr%nboxf(1,1), lr%nboxf(2,1), &
         lr%nboxf(1,2), lr%nboxf(2,2), lr%nboxf(1,3), lr%nboxf(2,3), &
-        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc, &
+        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc(1,1), lr%wfd%keyvloc(1), &
         lr%wfd%nseg_f, lr%wfd%nvctr_f, &
         lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
         lr%wfd%keyvloc(lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)),  &

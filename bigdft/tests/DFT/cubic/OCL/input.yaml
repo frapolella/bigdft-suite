@@ -1,0 +1,9 @@
+ dft:
+   rmult: 20.0
+   itermax: 10
+   ncong: 3
+   disablesym: Yes
+ perf:
+   accel: OCLGPU
+   check_sumrho: 2
+   check_overlap: 2
