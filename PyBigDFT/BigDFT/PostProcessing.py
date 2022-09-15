@@ -103,7 +103,7 @@ class BigDFTool(object):
         self.bigdftroot = environ.get('BIGDFT_ROOT')
         # environ['OMP_NUM_THREADS'] = str(omp)
         if not mpi_run:
-            mpi_run = environ.get("BIGDFT_MPIRUN")
+            mpi_run = environ.get("BIGDFT_MPIRUN", '')
 
         # Load the dictionary that defines all the operations.
         # This path should be easier to specify if you use the python
@@ -274,7 +274,7 @@ class BigDFTool(object):
 
         return remapping
 
-    def fragment_small_molecule(self, sys, view, cutoff=0.05, 
+    def fragment_small_molecule(self, sys, view, cutoff=0.05,
                                 maxiter=100, verbose=False, seed=0):
         """
         Stochastic algorithm for automatically fragmenting small molecules.
@@ -1345,7 +1345,7 @@ def _example():
 
     print(list(sys))
 
-    # Run a calculation in the linear mode. 
+    # Run a calculation in the linear mode.
     inp = Inputfile()
     inp.set_xc("PBE")
     inp.set_hgrid(0.55)
