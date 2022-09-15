@@ -99,11 +99,12 @@ Basic:
     - git checkout -B ${LIB_DIRECTORY}/tmp_prepush
     - git status
     - git commit --allow-empty -am "Commit in upstream from bigdft-suite"
-    - if git remote -v | grep -Fq ${LIB_DIRECTORY}; then git remote set-url ${LIB_DIRECTORY} "git@gitlab.com:${CI_PROJECT_NAMESPACE}/${LIB_DIRECTORY}.git"; else git remote add ${LIB_DIRECTORY} "git@gitlab.com:${CI_PROJECT_NAMESPACE}/${LIB_DIRECTORY}.git"; fi
+    # - if git remote -v | grep -Fq ${LIB_DIRECTORY}; then git remote set-url ${LIB_DIRECTORY} "git@gitlab.com:${CI_PROJECT_NAMESPACE}/${LIB_DIRECTORY}.git"; else git remote add ${LIB_DIRECTORY} "git@gitlab.com:${CI_PROJECT_NAMESPACE}/${LIB_DIRECTORY}.git"; fi
+    - if git remote -v | grep -Fq ${REMOTE}; then git remote set-url ${REMOTE} ${REMOTE_URL}; fi
     - git remote -v
-    - git push ${LIB_DIRECTORY} --delete upstream || true
+    - git push ${REMOTE} --delete ${REMOTE_BRANCH} || true
     - git subrepo fetch -d -v ${LIB_DIRECTORY} || true
-    - git subrepo push -d -v ${LIB_DIRECTORY} -b upstream -r ${LIB_DIRECTORY}
+    - if git ls-remote ${REMOTE} | grep -Fq HEAD; then if git ls-remote --heads ${REMOTE} | grep -Fq ${REMOTE_BRANCH}; then git subrepo push -d -v ${LIB_DIRECTORY} -b ${REMOTE_BRANCH} -r ${REMOTE}; fi; fi
 
 .check_library:
   stage: check
@@ -120,6 +121,12 @@ Basic:
     when: always
     paths:
       - tmp/${LIB_DIRECTORY}/tests
+  variables:
+    LIB_DIRECTORY: $CI_JOB_NAME
+    REMOTE: $LIB_DIRECTORY
+    REMOTE_URL: git@gitlab.com:${CI_PROJECT_NAMESPACE}/${LIB_DIRECTORY}.git
+    REMOTE_BRANCH: upstream
+
 
 .check_directory:
   stage: check
@@ -135,23 +142,23 @@ Basic:
 
 futile:
   extends: .check_library
-  variables:
-    LIB_DIRECTORY: futile
+  # variables:
+  #   LIB_DIRECTORY: futile
 
 atlab:
   extends: .check_library
-  variables:
-    LIB_DIRECTORY: atlab
+  # variables:
+  #   LIB_DIRECTORY: atlab
 
 liborbs:
   extends: .check_library
-  variables:
-    LIB_DIRECTORY: liborbs
+  # variables:
+  #   LIB_DIRECTORY: liborbs
 
 psolver:
   extends: .check_library
-  variables:
-    LIB_DIRECTORY: psolver
+  # variables:
+  #   LIB_DIRECTORY: psolver
 
 bigdft-cubic:
   extends: .check_directory
