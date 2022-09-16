@@ -72,13 +72,9 @@ def _get_distance_dict(tree, frag_lookup, target, target_frag, distcut, k):
 
 class BigDFTool(object):
     """
-
-    This module defines the actions that can be performed using the
-    ``bigdft-tool`` python script. Such a script sometimes invokes the
-    ``memguess`` executable, which is executed serially. Sometimes the
-    ``utilities`` main program is necessary to take care of more time
-    consuming operations which require parallelism. We might also use
-    the ``obabel`` wrapper provided by BigDFT.
+    This module defines a number of post-processing options, including
+    those that can be driven by utilities like ``bigdft-tool``, ``memguess``,
+    or ``utilities``.
 
     Args:
       omp (int): number of OpenMP threads.
@@ -86,38 +82,31 @@ class BigDFTool(object):
         if present, otherwise it fixes the run to 1 thread.
       mpi_run (str): define the MPI command to be used.
         It defaults to the value $BIGDFT_MPIRUN of the environment, if present.
-        When using this calculator into a job submission script, the value of
-        $BIGDFT_MPIRUN variable may be set appropriately to launch the bigdft
-        executable.
     """
 
     def __init__(self, omp=1, mpi_run=None):
         from futile.YamlArgparse import get_python_function
         from futile import YamlIO
-        from os import environ, pathsep
-        from os.path import join
+        from os import environ
+        from os.path import join, dirname
         from functools import partial
         from copy import deepcopy
 
         # Executables
         self.bigdftroot = environ.get('BIGDFT_ROOT')
-        # environ['OMP_NUM_THREADS'] = str(omp)
+        if not omp:
+            omp = os.environ.get('OMP_NUM_THREADS', '1'),
         if not mpi_run:
             mpi_run = environ.get("BIGDFT_MPIRUN", '')
 
         # Load the dictionary that defines all the operations.
-        # This path should be easier to specify if you use the python
-        # egg setup.
         found = False
-        for path in environ.get("PYTHONPATH", '').split(pathsep):
-            try:
-                with open(join(path, "BigDFT", "Database",
-                               "postprocess.yaml")) as ifile:
-                    db = YamlIO.load(stream=ifile)[0]
-                    found = True
-            except IOError:
-                continue
-        if not found and self.bigdftroot is not None:
+        try:
+            with open(join(dirname(__file__), "Database",
+                      "postprocess.yaml")) as ifile:
+                db = YamlIO.load(stream=ifile)[0]
+                found = True
+        except:
             raise IOError("Couldn't find postprocess.yaml. " +
                           "Check your python path.")
 
