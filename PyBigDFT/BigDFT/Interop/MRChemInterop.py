@@ -36,6 +36,10 @@ class MRChemLogfile(dict):
         for k, v in data.items():
             self[k] = v
 
+        # Check that it was successful
+        if "output" not in self:
+            raise ValueError("Calculation data not there")
+
 
 class MRChemCalculator(Runner):
     """
@@ -44,7 +48,7 @@ class MRChemCalculator(Runner):
     import os
 
     def __init__(self, omp=os.environ.get('OMP_NUM_THREADS', '1'),
-                 mpi_run=os.environ.get('BIGDFT_MPIRUN', ''),
+                 mpi_run=os.environ.get('MRCHEM_MPIRUN', ''),
                  dry_run=False, skip=False, verbose=True):
         from os.path import join
 
@@ -77,7 +81,9 @@ class MRChemCalculator(Runner):
         sys = self.run_options["sys"]
         inp = self.run_options.get("input", {})
 
-        inp["Molecule"] = {"coords": self._get_coords(sys)}
+        if "Molecule" not in inp:
+            inp["Molecule"] = {}
+        inp["Molecule"]["coords"] = self._get_coords(sys)
 
         name = self.run_options.get("name", "mrchem") + ".inp"
         with open(join(self.run_dir, name), "w") as ofile:
@@ -129,7 +135,7 @@ class MRChemCalculator(Runner):
         for frag in sys.values():
             for at in frag:
                 ostr += at.sym + " "
-                ostr += " ".join([str(x) for x in at.get_position("angstroem")])
+                ostr += " ".join([str(x) for x in at.get_position()])
                 ostr += "\n"
 
         return ostr
@@ -161,9 +167,11 @@ class MRChemCalculator(Runner):
         try:
             logname = join(self.run_dir, self._get_logname())
             return MRChemLogfile(logname)
-        except JSONDecodeError:
+        except FileNotFoundError:  # No output file
             return False
-        except FileNotFoundError:
+        except JSONDecodeError:  # Input probably malformed and failed
+            return False
+        except ValueError:  # Only the input was read, calculation not done.
             return False
         return False
 
