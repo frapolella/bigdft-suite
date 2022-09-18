@@ -98,6 +98,7 @@ class BigDFTool(object):
         from os.path import join
         from functools import partial
         from copy import deepcopy
+        from sys import path as syspath
 
         # Executables
         self.bigdftroot = environ.get('BIGDFT_ROOT')
@@ -109,7 +110,7 @@ class BigDFTool(object):
         # This path should be easier to specify if you use the python
         # egg setup.
         found = False
-        for path in environ.get("PYTHONPATH", '').split(pathsep):
+        for path in environ.get("PYTHONPATH", '').split(pathsep) + syspath:
             try:
                 with open(join(path, "BigDFT", "Database",
                                "postprocess.yaml")) as ifile:

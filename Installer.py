@@ -121,7 +121,7 @@ TARGETS = {
     'chess': ['lib', 'libCheSS-1.a'],
     'futile': ['lib', 'libfutile-1.a'],
     'PyBigDFT': ['bin', 'bigdft'],  # not really a target
-    'bigdft-client': ['lib', 'libfutile-1.a'],  # not really a target
+    'bigdft-client': ['lib'],  # not really a target
     'psolver': ['lib', 'libPSolver-1.a'],
     'atlab': ['lib', 'libatlab-1.a'],
     'liborbs': ['lib', 'liborbs.a'],
@@ -207,8 +207,8 @@ class BigDFTInstaller():
         import os
         dt = TARGETS['bigdft']
         dt = TARGETS.get(self.package)
-        print(TARGETS)
-        tgt = os.path.join(dt[0], dt[1])
+        # print(TARGETS)
+        tgt = os.path.join(*dt)
         return self.filename_time(os.path.join(self.builddir, 'install', tgt))
 
     def filename_time(self, filename):
