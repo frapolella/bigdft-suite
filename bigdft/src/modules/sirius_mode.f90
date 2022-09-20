@@ -77,7 +77,7 @@ contains
     call sirius_create_context(mpi_comm, sirius_rst%ctx)
 
     call sirius_import_parameters(sirius_rst%ctx, inputs%sirius_config)
-    call sirius_set_parameters(sirius_rst%ctx, iter_solver_tol = inputs%gnrm_cv, &
+    call sirius_set_parameters(sirius_rst%ctx, & !iter_solver_tol = inputs%gnrm_cv, &
          verbosity = inputs%verbosity)
     a1 = (/ atoms%astruct%cell_dim(1), 0._f_double, 0._f_double /)
     a2 = (/ 0._f_double, atoms%astruct%cell_dim(2), 0._f_double /)

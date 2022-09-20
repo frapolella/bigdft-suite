@@ -28,6 +28,8 @@ Before running the code, you might want to manually set a few more variables
 manually. The variable ``BIGDFT_MPIRUN`` is the mpirun command you wish to
 use (i.e. ``mpirun -np 2``). ``OMP_NUM_THREADS`` should also be set if you
 wish to enable multithreading.
+Notice that in the case of a execution triggered from a Jupyter notebook
+the above command should be issued before the opening of the notebook session.
 
 Tutorials
 ---------
@@ -78,12 +80,16 @@ Interoperability With Other Codes
    /tutorials/Interoperability-Visualization.ipynb
    /tutorials/Interoperability-Simulation.ipynb
 
-Bristol School (Under Construction)
------------------------------------
+BigDFT Training Lessons
+-----------------------
  .. toctree::
    :maxdepth: 1
 
+   /school/InitialRuns.ipynb
    /school/System-Generation.ipynb
+   /school/System-Manipulation.ipynb
+   /tutorials/N2.ipynb
+   /tutorials/Logfile-basics.ipynb
 
 Lessons and Workflows
 ---------------------

@@ -1937,9 +1937,9 @@ FF_LENOSKY-sqnm:
   - WARNINGS
 
 FF_LENOSKY-lbfgs:
-  Force Norm (Hartree/Bohr): 6.3e-6
+  Force Norm (Hartree/Bohr): 7.3e-6
   FORCES norm(Ha/Bohr): 6.01e-6
-  Energy (Hartree): 2.e-6
+  Energy (Hartree): 3.e-6
   Forces: 1.e-4
   etot: 7.9e-6
   maxval: 1.41e-5

@@ -75,9 +75,17 @@ Interoperability with other chemistry programs
 
 .. toctree:: BigDFT.Interop.BabelInterop
 
-.. toctree:: BigDFT.Interop.XTBInterop
+.. toctree:: BigDFT.Interop.DFTBInterop
+
+.. toctree:: BigDFT.Interop.DispersionInterop
+
+.. toctree:: BigDFT.Interop.MRChemInterop
 
 .. toctree:: BigDFT.Interop.PSI4Interop
+
+.. toctree:: BigDFT.Interop.RDKitInterop
+
+.. toctree:: BigDFT.Interop.XTBInterop
 
 Index of the Package
 ====================

@@ -54,7 +54,7 @@ void build_benchmark_programs(bigdft_context * context){
     }
 }
 
-inline void benchmark_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n,cl_mem *in,cl_mem *out){
+static void benchmark_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n,cl_mem *in,cl_mem *out){
     cl_int ciErrNum;
     int FILTER_WIDTH=64;
     assert(*n>=FILTER_WIDTH);
@@ -69,7 +69,7 @@ inline void benchmark_generic(cl_kernel kernel, cl_command_queue command_queue, 
     oclErrorCheck(ciErrNum,"Failed to enqueue benchmark kernel!");
 }
 
-inline void transpose_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n,cl_uint *ndat,cl_mem *psi,cl_mem *out){
+static void transpose_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n,cl_uint *ndat,cl_mem *psi,cl_mem *out){
     cl_int ciErrNum;
     int FILTER_WIDTH=16;
     assert(*n>=FILTER_WIDTH);

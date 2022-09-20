@@ -125,10 +125,7 @@
         <dep package="client-bio-plugins"/>
       </if>
       <if condition-set="spg">
-        <dep package="spglib"/>
-      </if>
-      <if condition-set="vsim">
-        <dep package="v_sim-dev"/>
+        <dep package="pyspglib"/>
       </if>
     </dependencies>
   </metamodule>

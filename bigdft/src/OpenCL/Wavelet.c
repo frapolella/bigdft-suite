@@ -12,7 +12,7 @@
 #include "Wavelet_Generator.h"
 
 
-inline void ana_block_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_uint *ndat, cl_mem *psi, cl_mem *out){
+static void ana_block_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_uint *ndat, cl_mem *psi, cl_mem *out){
     cl_int ciErrNum;
     int FILTER_WIDTH = 16;
     int ELEM_PER_THREAD=2;
@@ -31,7 +31,7 @@ inline void ana_block_generic(cl_kernel kernel, cl_command_queue command_queue, 
 
 }
 
-inline void ana_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_uint *ndat, cl_mem *psi, cl_mem *out){
+static void ana_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_uint *ndat, cl_mem *psi, cl_mem *out){
     cl_int ciErrNum;
     int FILTER_WIDTH = 16;
     assert(*n>=FILTER_WIDTH);
@@ -48,7 +48,7 @@ inline void ana_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uin
 
 }
 
-inline void syn_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_uint *ndat, cl_mem *psi, cl_mem *out) {
+static void syn_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n, cl_uint *ndat, cl_mem *psi, cl_mem *out) {
     cl_int ciErrNum;
     int FILTER_WIDTH = 8;
     int SIZE_I = 2*FILTER_WIDTH;
