@@ -63,6 +63,14 @@ module locregs
      module procedure allocate_locregs_ptr
   end interface assignment(=)
 
+  type, public :: interacting_locreg
+     type(locreg_descriptors) :: plr !< localization region descriptor
+     integer :: nlr !< total no. localization regions potentially interacting with the plr
+     type(wfd_to_wfd), dimension(:), pointer :: tolr !<maskings for the locregs, dimension noverlap
+     integer,dimension(:),pointer :: lut_tolr !< lookup table for tolr, dimension noverlap
+     integer :: noverlap !< number of locregs which overlap with the projectors of the given atom
+  end type interacting_locreg
+
   ! Used outside liborbs:
   public :: locreg_null,nullify_locreg_descriptors
   public :: init_lr, init_llr_from_spheres, init_llr_from_centers
@@ -80,6 +88,7 @@ module locregs
   public :: read_array_txt, read_array_bin
   public :: dump_array_txt, dump_array_bin
   public :: lr_reformat, lr_do_reformat, lr_rewrap
+  public :: nullify_interacting_locreg, deallocate_interacting_locreg
 
   interface read_array_txt
      module procedure read_array_plain_txt, read_array_compress_txt
@@ -169,6 +178,32 @@ contains
 
   end subroutine deallocate_locreg_descriptors
 
+  pure subroutine nullify_interacting_locreg(tolr)
+    implicit none
+    type(interacting_locreg), intent(out) :: tolr
+    tolr%nlr=0
+    call nullify_locreg_descriptors(tolr%plr)
+    nullify(tolr%tolr)
+    nullify(tolr%lut_tolr)
+    tolr%noverlap=0
+  end subroutine nullify_interacting_locreg
+
+  subroutine deallocate_interacting_locreg(tolr)
+    use dynamic_memory
+    implicit none
+    type(interacting_locreg), intent(inout) :: tolr
+    !local variables
+    integer :: ilr
+    if (associated(tolr%tolr)) then
+       do ilr=lbound(tolr%tolr,1),ubound(tolr%tolr,1)
+          call deallocate_wfd_to_wfd(tolr%tolr(ilr))
+       end do
+       deallocate(tolr%tolr)
+       nullify(tolr%tolr)
+    end if
+    call f_free_ptr(tolr%lut_tolr)
+    call deallocate_locreg_descriptors(tolr%plr)
+  end subroutine deallocate_interacting_locreg
 
   subroutine nullify_lr_pointers(lr)
     use bounds

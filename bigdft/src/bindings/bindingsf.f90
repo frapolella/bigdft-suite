@@ -896,9 +896,9 @@ subroutine orbs_open_file(orbs, unitwf, name, ln, iformat, iorbp, ispinor)
 END SUBROUTINE orbs_open_file
 
 subroutine proj_new(nlpspd)
-  use module_types
+  use locregs
   implicit none
-  type(nonlocal_psp_descriptors), pointer :: nlpspd
+  type(interacting_locreg), pointer :: nlpspd
 
   allocate(nlpspd)
 END SUBROUTINE proj_new

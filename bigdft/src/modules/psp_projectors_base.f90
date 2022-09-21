@@ -12,15 +12,6 @@ module psp_projectors_base
 
   private
 
-  !> Non local pseudopotential descriptors
-  type, public :: nonlocal_psp_descriptors
-     integer :: nlr !< total no. localization regions potentially interacting with the psp
-     type(locreg_descriptors) :: plr !< localization region descriptor of a given projector (null if nlp=0)
-     type(wfd_to_wfd), dimension(:), pointer :: tolr !<maskings for the locregs, dimension noverlap
-     integer,dimension(:),pointer :: lut_tolr !< lookup table for tolr, dimension noverlap
-     integer :: noverlap !< number of locregs which overlap with the projectors of the given atom
-  end type nonlocal_psp_descriptors
-
   type, public :: projector_coefficients
      real(gp), dimension(3) :: kpt
      integer :: idir
@@ -29,7 +20,7 @@ module psp_projectors_base
   end type projector_coefficients
 
   type, public :: daubechies_projectors
-     type(nonlocal_psp_descriptors) :: region
+     type(interacting_locreg) :: region
      integer :: mproj !< number of projectors per k-point
      type(projector_coefficients), pointer :: projs
   end type daubechies_projectors
@@ -130,7 +121,7 @@ module psp_projectors_base
      type(DFT_PSP_projectors), pointer :: parent => null()
      type(daubechies_projectors), pointer :: current => null()
 
-     type(nonlocal_psp_descriptors), pointer :: pspd => null()
+     type(interacting_locreg), pointer :: pspd => null()
      type(wfd_to_wfd), pointer :: tolr => null()
      integer :: iregion=0
      integer :: mproj=0
@@ -142,7 +133,6 @@ module psp_projectors_base
   public :: free_DFT_PSP_projectors
   public :: DFT_PSP_projectors_null
   public :: allocate_daubechies_projectors_ptr
-  public :: nonlocal_psp_descriptors_null!,free_pspd_ptr
   public :: atomic_projectors_null
   public :: psp_update_positions
 
@@ -159,23 +149,6 @@ module psp_projectors_base
   public :: DFT_PSP_projectors_iter_new
 
 contains
-
-  pure function nonlocal_psp_descriptors_null() result(pspd)
-    implicit none
-    type(nonlocal_psp_descriptors) :: pspd
-    call nullify_nonlocal_psp_descriptors(pspd)
-  end function nonlocal_psp_descriptors_null
-
-  pure subroutine nullify_nonlocal_psp_descriptors(pspd)
-    use f_precisions, only: UNINITIALIZED
-    implicit none
-    type(nonlocal_psp_descriptors), intent(out) :: pspd
-    pspd%nlr=0
-    call nullify_locreg_descriptors(pspd%plr)
-    nullify(pspd%tolr)
-    nullify(pspd%lut_tolr)
-    pspd%noverlap=0
-  end subroutine nullify_nonlocal_psp_descriptors
 
   pure function atomic_projectors_null() result(ap)
     implicit none
@@ -212,7 +185,7 @@ contains
     implicit none
     type(daubechies_projectors), intent(out) :: proj
 
-    call nullify_nonlocal_psp_descriptors(proj%region)
+    call nullify_interacting_locreg(proj%region)
     proj%mproj = 0
     nullify(proj%projs)
   end subroutine nullify_daubechies_projectors
@@ -258,31 +231,6 @@ contains
   end subroutine nullify_DFT_PSP_projectors
 
   !destructors
-  subroutine deallocate_nonlocal_psp_descriptors(pspd)
-    use module_bigdft_arrays
-    implicit none
-    type(nonlocal_psp_descriptors), intent(inout) :: pspd
-    !local variables
-    call free_tolr_ptr(pspd%tolr)
-    call f_free_ptr(pspd%lut_tolr)
-    call deallocate_locreg_descriptors(pspd%plr)
-  end subroutine deallocate_nonlocal_psp_descriptors
-
-  subroutine free_pspd_ptr(pspd)
-    implicit none
-    type(nonlocal_psp_descriptors), dimension(:), pointer :: pspd
-    !local variables
-    integer :: iat
-
-    if (.not. associated(pspd)) return
-    do iat=lbound(pspd,1),ubound(pspd,1)
-       call deallocate_nonlocal_psp_descriptors(pspd(iat))
-    end do
-    deallocate(pspd)
-    nullify(pspd)
-
-  end subroutine free_pspd_ptr
-
   subroutine deallocate_atomic_projectors(ap)
     use pspiof_m, only: pspiof_projector_free
     use module_bigdft_arrays
@@ -320,7 +268,7 @@ contains
 
     type(projector_coefficients), pointer :: proj, doomed
 
-    call deallocate_nonlocal_psp_descriptors(projs%region)
+    call deallocate_interacting_locreg(projs%region)
     proj => projs%projs
     do while (associated(proj))
        !print *,'shape',shape(proj%coeff)
@@ -679,13 +627,13 @@ contains
   end subroutine atomic_projectors_set_position
 
   subroutine psp_update_positions(nlpsp, lr, lr0, rxyz)
-    use module_bigdft_arrays
     implicit none
     type(DFT_PSP_projectors), intent(inout) :: nlpsp
     type(locreg_descriptors), intent(in) :: lr, lr0
     real(gp), dimension(3, nlpsp%nregions), intent(in) :: rxyz
 
     integer :: ireg, iseg, j0, j1, ii, i0, i1, i2, i3, n1, n2, nb1, nb2, nbuf, nseg
+    type(workarrays_tolr) :: w
     integer, dimension(:), allocatable :: nbsegs_cf,keyg_lin
 
     nb1 = lr%mesh_coarse%ndims(1)
@@ -693,12 +641,11 @@ contains
     n1 = lr0%mesh_coarse%ndims(1)
     n2 = lr0%mesh_coarse%ndims(2)
     nbuf = (nb1 - n1) / 2
-    nseg = 0
+    call create_workarrays_tolr(w, lr)
     do ireg = 1, nlpsp%nregions
-       nseg = max(nseg, nlpsp%projs(ireg)%region%plr%wfd%nseg_c+nlpsp%projs(ireg)%region%plr%wfd%nseg_f)
+       call workarrays_tolr_add_plr(w, nlpsp%projs(ireg)%region%plr)
     end do
-    nbsegs_cf = f_malloc(nseg, id = 'nbsegs_cf')
-    keyg_lin = f_malloc(lr%wfd%nseg_c + lr%wfd%nseg_f, id = 'keyg_lin')
+    call workarrays_tolr_allocate(w)
     do ireg = 1, nlpsp%nregions
        call atomic_projectors_set_position(nlpsp%pbasis(ireg), rxyz(:, ireg))
        nseg = nlpsp%projs(ireg)%region%plr%wfd%nseg_c+nlpsp%projs(ireg)%region%plr%wfd%nseg_f
@@ -733,16 +680,9 @@ contains
        end do
        nlpsp%projs(ireg)%region%plr%nboxc(2,:) = nlpsp%projs(ireg)%region%plr%nboxc(2,:) + 2*nbuf
        nlpsp%projs(ireg)%region%plr%mesh%ndims = lr%mesh%ndims
-       call f_free_ptr(nlpsp%projs(ireg)%region%lut_tolr)
-       call free_tolr_ptr(nlpsp%projs(ireg)%region%tolr)
-       if (nseg > 0) then
-          call set_wfd_to_wfd(lr, nlpsp%projs(ireg)%region%plr, &
-               & keyg_lin, nbsegs_cf, nlpsp%projs(ireg)%region%noverlap, &
-               & nlpsp%projs(ireg)%region%lut_tolr, nlpsp%projs(ireg)%region%tolr)
-       end if
+       call set_lr_to_lr(nlpsp%projs(ireg)%region, lr, w)
     end do
-    call f_free(keyg_lin)
-    call f_free(nbsegs_cf)
+    call deallocate_workarrays_tolr(w)
   end subroutine psp_update_positions
 
   subroutine rfunc_basis_from_pspio(aproj, pspio)

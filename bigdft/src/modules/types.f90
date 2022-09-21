@@ -400,7 +400,6 @@ module module_types
  public :: atoms_data,DFT_PSP_projectors
  public :: p2pComms,comms_linear,sparse_matrix,matrices
  public :: coulomb_operator,symmetry_data,atomic_structure,comms_cubic
- public :: nonlocal_psp_descriptors
  public :: default_lzd,old_wavefunction_null,old_wavefunction_free
  public :: deallocate_orbs,deallocate_locreg_descriptors
  public :: deallocate_paw_objects!,deallocate_wfd,
