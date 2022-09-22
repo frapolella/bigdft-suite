@@ -10,45 +10,42 @@
 
 
 !> Read wavefunctions using ETSF format
-subroutine read_waves_etsf(iproc,filename,orbs,n1,n2,n3,hx,hy,hz,at,rxyz_old,rxyz,  & 
-     wfd,psi)
+subroutine read_waves_etsf(iproc,filename,orbs,at,rxyz_old,rxyz,lr,psi)
   use module_precisions
   use module_types
-  use compression
+  use locregs
   implicit none
-  integer, intent(in) :: iproc,n1,n2,n3
-  real(gp), intent(in) :: hx,hy,hz
-  type(wavefunctions_descriptors), intent(in) :: wfd
+  integer, intent(in) :: iproc
+  type(locreg_descriptors), intent(in) :: lr
   type(orbitals_data), intent(in) :: orbs
   type(atoms_data), intent(in) :: at
   real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
   real(gp), dimension(3,at%astruct%nat), intent(out) :: rxyz_old
-  real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f,orbs%norbp*orbs%nspinor), intent(out) :: psi
+  real(wp), dimension(array_dim(lr),orbs%norbp*orbs%nspinor), intent(out) :: psi
   character(len = *), intent(in) :: filename
 
   stop 'No ETSF support at compilation!'
 
   !To avoid warnings from the compiler
-  write(*,*) filename,iproc,n1,n2,n3,hx,hy,hz,rxyz(1,1)
+  write(*,*) filename,iproc,rxyz(1,1)
   rxyz_old=0.0_gp
   psi(1,1)=0.0_dp
 END SUBROUTINE read_waves_etsf
 
 
-subroutine read_one_wave_etsf(iproc,filename,iorbp,isorb,nspinor,n1,n2,n3,&
-     & hx,hy,hz,at,rxyz_old,rxyz,wfd,psi,eval)
-  use PSbase
+subroutine read_one_wave_etsf(iproc,filename,iorbp,isorb,nspinor,&
+     & at,rxyz_old,rxyz,lr,psi,eval)
+  use module_precisions
   use module_types
-  use compression
+  use locregs
   implicit none
-  integer, intent(in) :: iorbp,iproc,n1,n2,n3,nspinor,isorb
-  type(wavefunctions_descriptors), intent(in) :: wfd
+  integer, intent(in) :: iorbp,iproc,nspinor,isorb
+  type(locreg_descriptors), intent(in) :: lr
   type(atoms_data), intent(in) :: at
-  real(gp), intent(in) :: hx,hy,hz
   real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
   real(dp), intent(out) :: eval
   real(gp), dimension(3,at%astruct%nat), intent(out) :: rxyz_old
-  real(dp), dimension(wfd%nvctr_c+7*wfd%nvctr_f,nspinor), intent(out) :: psi
+  real(dp), dimension(array_dim(lr),nspinor), intent(out) :: psi
   character(len = *), intent(in) :: filename
   !To avoid warnings from the compiler
   rxyz_old = rxyz
@@ -58,27 +55,26 @@ subroutine read_one_wave_etsf(iproc,filename,iorbp,isorb,nspinor,n1,n2,n3,&
   stop 'No ETSF support at compilation!'
 
   !To avoid warning from the compiler
-  write (*,*) filename,wfd%nvctr_c,at%astruct%nat,hx,hy,hz
+  write (*,*) filename,at%astruct%nat
 END SUBROUTINE read_one_wave_etsf
 
 !> Write wavefunctions in ETSF format
-subroutine write_waves_etsf(iproc,filename,orbs,n1,n2,n3,hx,hy,hz,nat,rxyz,wfd,psi)
-  use PSbase
+subroutine write_waves_etsf(iproc,filename,orbs,nat,rxyz,lr,psi)
   use module_types
-  use compression
+  use module_precisions
+  use locregs
   implicit none
-  integer, intent(in) :: iproc,n1,n2,n3,nat
-  real(gp), intent(in) :: hx,hy,hz
+  integer, intent(in) :: iproc,nat
   type(orbitals_data), intent(in) :: orbs
-  type(wavefunctions_descriptors), intent(in) :: wfd
+  type(locreg_descriptors), intent(in) :: lr
   real(gp), dimension(3,nat), intent(in) :: rxyz
-  real(dp), dimension(wfd%nvctr_c+7*wfd%nvctr_f,orbs%norbp*orbs%nspinor), intent(in) :: psi
+  real(dp), dimension(array_dim(lr),orbs%norbp*orbs%nspinor), intent(in) :: psi
   character(len = *), intent(in) :: filename
 
   stop 'No ETSF support at compilation!'
 
   !To avoid warnings from the compiler
-  write(*,*) iproc,filename,n1,n2,n3,nat,hx,hy,hz,rxyz(1,1),psi(1,1)
+  write(*,*) iproc,filename,nat,rxyz(1,1),psi(1,1)
 END SUBROUTINE write_waves_etsf
 
 

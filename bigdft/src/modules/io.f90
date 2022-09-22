@@ -2739,14 +2739,7 @@ module io
      if (iproc == 0) call yaml_map('Write wavefunctions to file', trim(filename) // '.*')
      !if (iproc == 0) write(*,"(1x,A,A,a)") "Write wavefunctions to file: ", trim(filename),'.*'
      if (iformat == WF_FORMAT_ETSF) then
-        call write_waves_etsf(iproc,filename,orbs, &
-             glr%mesh_coarse%ndims(1)-1, &
-             glr%mesh_coarse%ndims(2)-1, &
-             glr%mesh_coarse%ndims(3)-1, &
-             glr%mesh_coarse%hgrids(1), &
-             glr%mesh_coarse%hgrids(2), &
-             glr%mesh_coarse%hgrids(3), &          
-             at,rxyz,glr%wfd,psi)
+        call write_waves_etsf(iproc,filename,orbs,at,rxyz,glr,psi)
      else
         call cpu_time(tr0)
         call system_clock(ncount1,ncount_rate,ncount_max)
@@ -2882,13 +2875,7 @@ module io
         !end do
 
         call read_waves_etsf(iproc,filename // ".etsf",orbs, &
-             lr%mesh_coarse%ndims(1)-1, &
-             lr%mesh_coarse%ndims(2)-1, &
-             lr%mesh_coarse%ndims(3)-1, &
-             lr%mesh_coarse%hgrids(1), &
-             lr%mesh_coarse%hgrids(2), &
-             lr%mesh_coarse%hgrids(3), &          
-             at,rxyz_old,rxyz,lr%wfd,psi)
+             at,rxyz_old,rxyz,lr,psi)
      else if (iformat == WF_FORMAT_BINARY .or. iformat == WF_FORMAT_PLAIN) then
 
         psifscf = f_malloc(lr%mesh_fine%ndims,id='psifscf')

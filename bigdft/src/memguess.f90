@@ -2646,8 +2646,7 @@ subroutine take_psi_from_file(filename,in_frag,hgrids,lr,at,rxyz,orbs,psi,iorbp,
 
    else if (iformat == WF_FORMAT_ETSF) then
       call read_one_wave_etsf(0,filename,iorbp,0,orbs%nspinor,&
-           lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-           & hgrids(1),hgrids(2),hgrids(3),at,rxyz_file,rxyz,lr%wfd,psi,eval_fake)
+           & at,rxyz_file,rxyz,lr,psi,eval_fake)
    end if
    call f_free(rxyz_file)
 END SUBROUTINE take_psi_from_file

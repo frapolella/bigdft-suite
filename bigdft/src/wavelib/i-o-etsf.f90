@@ -353,19 +353,20 @@ END MODULE internal_etsf
 
 !> Read a ETSF (NETCDF) file containing wavefunctions.
 !! Only import the given iorbp (processor-related number), in a compress form.
-subroutine read_psi_compress_etsf(ncid, iorbp, orbs, nvctr, wfd, psi, lstat, error)
+subroutine read_psi_compress_etsf(ncid, iorbp, orbs, nvctr, lr, psi, lstat, error)
    use module_precisions
    use module_types
    use etsf_io_low_level
    use internal_etsf
+   use locregs
 
    implicit none
 
    integer, intent(in) :: iorbp, ncid
-   type(wavefunctions_descriptors), intent(in) :: wfd
+   type(locreg_descriptors), intent(in) :: lr
    type(orbitals_data), intent(in) :: orbs
-   integer, dimension(wfd%nvctr_c), intent(in) :: nvctr
-   real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f), intent(out) :: psi
+   integer, dimension(:), intent(in) :: nvctr
+   real(wp), dimension(array_dim(lr)), intent(out) :: psi
    type(etsf_io_low_error), intent(out) :: error
    logical, intent(out) :: lstat
 
@@ -375,15 +376,15 @@ subroutine read_psi_compress_etsf(ncid, iorbp, orbs, nvctr, wfd, psi, lstat, err
    ! We read the coefficients.
    call etsf_orbsToStartCount(start, count, iorbp, orbs)
 
-   iFine = wfd%nvctr_c + 1
+   iFine = size(nvctr) + 1
    iCoeff = 1
    iGrid = 1
    do
-      if (iGrid > wfd%nvctr_c) exit
+      if (iGrid > size(nvctr)) exit
       diGrid = 0
       do
          if (nvctr(iGrid + diGrid) /= 1 .or. &
-            &   iGrid + diGrid == wfd%nvctr_c) exit
+            &   iGrid + diGrid == size(nvctr)) exit
          diGrid = diGrid + 1
       end do
       ! Read diGrid + 1 coeff.
@@ -465,7 +466,7 @@ END SUBROUTINE read_psi_full_etsf
 
 
 subroutine read_waves_from_list_etsf(iproc,filename,n1,n2,n3,hx,hy,hz,at,rxyz_old,rxyz, & 
-      &   wfd,psi,norb,nspinor,iorbparr,isorb,eval)
+      &   lr,psi,norb,nspinor,iorbparr,isorb,eval)
    use module_precisions
    use module_bigdft_arrays
    use module_types
@@ -474,17 +475,18 @@ subroutine read_waves_from_list_etsf(iproc,filename,n1,n2,n3,hx,hy,hz,at,rxyz_ol
    use internal_etsf
    use box
    use at_domain
+   use locregs
    use numerics, only: onehalf,pi
 
    implicit none
 
    integer, intent(in) :: iproc,n1,n2,n3,norb,isorb,nspinor
    real(gp), intent(in) :: hx,hy,hz
-   type(wavefunctions_descriptors), intent(in) :: wfd
+   type(locreg_descriptors), intent(in) :: lr
    type(atoms_data), intent(in) :: at
    real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
    real(gp), dimension(3,at%astruct%nat), intent(out) :: rxyz_old
-   real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f,nspinor,norb), intent(out) :: psi
+   real(wp), dimension(array_dim(lr),nspinor,norb), intent(out) :: psi
    real(wp), dimension(norb), intent(out) :: eval
    integer, dimension(norb*nspinor), intent(in) :: iorbparr
    character(len=*), intent(in) :: filename
@@ -504,7 +506,9 @@ subroutine read_waves_from_list_etsf(iproc,filename,n1,n2,n3,hx,hy,hz,at,rxyz_ol
    logical :: lstat
    type(cell) :: mesh
    logical, dimension(3) :: peri
+   real(gp), dimension(3) :: dxyz
    type(domain) :: dom
+   type(locreg_descriptors) :: lr_old
 
    !mesh=cell_new(at%astruct%geocode,[n1,n2,n3],[hx,hy,hz])
    !dom=domain_new(units=ATOMIC_UNITS,bc=geocode_to_bc_enum(at%astruct%geocode),&
@@ -523,64 +527,36 @@ subroutine read_waves_from_list_etsf(iproc,filename,n1,n2,n3,hx,hy,hz,at,rxyz_ol
    if (.not. lstat) call etsf_error(error)
    orbsd%isorb = isorb
 
-   !conditions for periodicity in the three directions
-!!$   perx=(at%astruct%geocode /= 'F')
-!!$   pery=(at%astruct%geocode == 'P')
-!!$   perz=(at%astruct%geocode /= 'F')
-   peri=cell_periodic_dims(mesh)
-   perx=peri(1)
-   pery=peri(2)
-   perz=peri(3)
+   lr_old%mesh_coarse%ndims = (/ n1_old, n2_old, n3_old /) + 1
+   lr_old%mesh_coarse%hgrids = (/ hx_old, hy_old, hz_old /)
+   call init_sized(lr_old, nvctr_c_old, nvctr_f_old)
 
    displ=0.0_gp
+   dxyz = 0._gp
    do iat=1,at%astruct%nat
       displ=displ+minimum_distance(mesh,rxyz(:,iat),rxyz_old(:,iat))**2
+      dxyz=dxyz+closest_r(at%astruct%dom,rxyz(:,iat),center=rxyz_old(:,iat))
    enddo
    displ=sqrt(displ)
+   dxyz=dxyz/real(at%astruct%nat,gp)
 
-   if (abs(hx_old - hx) < 1e-6 .and. abs(hy_old - hy) < 1e-6 .and. abs(hz_old - hz) < 1e-6 .and. &
-      &   nvctr_c_old == wfd%nvctr_c .and. nvctr_f_old == wfd%nvctr_f .and. & 
-      & n1_old == n1 .and. n2_old == n2 .and. n3_old == n3 .and. displ <= 1.d-3) then
-      if (iproc == 0) write(*,*) 'wavefunctions need NO reformatting'
-
+   if (.not. lr_do_reformat(lr_old, lr, displ, iproc == 0)) then
       do iorb = 1, norb, 1
          do ispinor = 1, nspinor, 1
             call read_psi_compress_etsf(ncid, iorbparr(nspinor * (iorb - 1) + ispinor), &
-               &   orbsd, nvctr_old, wfd, psi(1, ispinor, iorb), lstat, error)
+               &   orbsd, nvctr_old, lr, psi(1, ispinor, iorb), lstat, error)
             if (.not. lstat) call etsf_error(error)
          end do
       end do
    else
-      if (iproc == 0) then
-         write(*,*) 'wavefunctions need reformatting'
-         if (abs(hx_old - hx) > 1e-6 .and. abs(hy_old - hy) > 1e-6 .and. abs(hz_old - hz) > 1e-6) &
-            &   write(*,*) 'because hgrid_old /= hgrid',hx_old,hy_old,hz_old,hx,hy,hz
-         if (nvctr_c_old /= wfd%nvctr_c) &
-            &   write(*,*) 'because nvctr_c_old /= nvctr_c',nvctr_c_old,wfd%nvctr_c
-         if (nvctr_f_old /= wfd%nvctr_f) &
-            &   write(*,*) 'because nvctr_f_old /= nvctr_f',nvctr_f_old,wfd%nvctr_f
-         if (n1_old /= n1  .or. n2_old /= n2 .or. n3_old /= n3 ) &
-            &   write(*,*) 'because cell size has changed',n1_old,n1,n2_old,n2,n3_old,n3
-         if (displ > 1.d-3 ) &
-            &   write(*,*) 'because of large displacement of molecule'
-      end if
-
       ! We read the coordinates of grid points.
       gcoord = f_malloc((/ 3, nvctr_c_old /),id='gcoord')
       call etsf_io_low_read_var(ncid, "coordinates_of_basis_grid_points", &
          &   gcoord, lstat, error_data = error)
       if (.not. lstat) call etsf_error(error)
 
-      !buffers realted to periodicity
-      !WARNING: the boundary conditions are not assumed to change between new and old
-      call ext_buffers_coarse(perx,nb1)
-      call ext_buffers_coarse(pery,nb2)
-      call ext_buffers_coarse(perz,nb3)
-
-      psifscf = f_malloc((/ -nb1.to.2*n1+1+nb1, -nb2.to.2*n2+1+nb2, -nb3.to.2*n3+1+nb3 /),id='psifscf')
-
-      psigold = f_malloc0((/ 0.to.n1_old, 1.to.2, 0.to.n2_old, 1.to.2, 0.to.n3_old, 1.to.2 /),id='psigold')
-      !call to_zero(8*(n1_old+1)*(n2_old+1)*(n3_old+1),psigold)
+      psifscf = f_malloc(lr%mesh_fine%ndims,id='psifscf')
+      psigold = f_malloc0(grid_dim(lr_old),id='psigold')
 
       do iorb = 1, norb, 1
          do ispinor = 1, nspinor, 1
@@ -589,8 +565,8 @@ subroutine read_waves_from_list_etsf(iproc,filename,n1,n2,n3,hx,hy,hz,at,rxyz_ol
                & lstat, error)
             if (.not. lstat) call etsf_error(error)
 
-            call reformatonewave(displ,wfd,at%astruct%nat,at%astruct%dom,hx_old,hy_old,hz_old,n1_old,n2_old,n3_old,&
-               &   rxyz_old,psigold,hx,hy,hz,n1,n2,n3,rxyz,psifscf,psi(1,ispinor,iorb))
+            call lr_reformat(lr, lr_old, psigold, psi, shift = dxyz, &
+                 force = displ > 1.d-2, w_psifscf = psifscf)
          end do
       end do
 
@@ -735,7 +711,7 @@ subroutine readwavetoisf_etsf(lstat, filename, iorbp, hx, hy, hz, &
 
    do ispinor = 1, orbsd%nspinor, 1
       call read_psi_compress_etsf(ncid, orbsd%nspinor * (iorbp - 1) + ispinor, &
-         &   orbsd, nvctr, lr%wfd, psi, lstat, error)
+         &   orbsd, nvctr, lr, psi, lstat, error)
       if (.not. lstat) then
          call etsf_warning(error)
          call deallocate_local()
@@ -782,53 +758,67 @@ END SUBROUTINE readwavetoisf_etsf
 !!   dtset%wvl%ni(:) dimensions.
 !!   coefficients_of_wavefunctions is used to store the psi values for
 !!   each wavelet.
-subroutine read_waves_etsf(iproc,filename,orbs,n1,n2,n3,hx,hy,hz,at,rxyz_old,rxyz,  & 
-      &   wfd,psi)
+subroutine read_waves_etsf(iproc,filename,orbs,at,rxyz_old,rxyz,lr,psi)
    use module_precisions
-   use module_types
+   use locregs
 
    implicit none
 
-   integer, intent(in) :: iproc,n1,n2,n3
-   real(gp), intent(in) :: hx,hy,hz
-   type(wavefunctions_descriptors), intent(in) :: wfd
+   integer, intent(in) :: iproc
+   type(locreg_descriptors), intent(in) :: lr
    type(orbitals_data), intent(inout) :: orbs
    type(atoms_data), intent(in) :: at
    real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
    real(gp), dimension(3,at%astruct%nat), intent(out) :: rxyz_old
-   real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f,orbs%norbp*orbs%nspinor), intent(out) :: psi
+   real(wp), dimension(array_dim(lr),orbs%norbp*orbs%nspinor), intent(out) :: psi
    character(len = *), intent(in) :: filename
    ! Local variables
    integer :: i
 
    i = 0
-   call read_waves_from_list_etsf(iproc,filename,n1,n2,n3,hx,hy,hz,at,rxyz_old,rxyz, & 
-      &   wfd,psi,orbs%norbp,orbs%nspinor,(/ (i, i=1, orbs%norbp*orbs%nspinor) /), &
+   call read_waves_from_list_etsf(iproc,filename, lr%mesh_coarse%ndims(1)-1, &
+             lr%mesh_coarse%ndims(2)-1, &
+             lr%mesh_coarse%ndims(3)-1, &
+             lr%mesh_coarse%hgrids(1), &
+             lr%mesh_coarse%hgrids(2), &
+             lr%mesh_coarse%hgrids(3), &          
+             at,rxyz_old,rxyz, & 
+      &   lr,psi,orbs%norbp,orbs%nspinor,(/ (i, i=1, orbs%norbp*orbs%nspinor) /), &
       & orbs%isorb,orbs%eval(orbs%isorb + 1))
 END SUBROUTINE read_waves_etsf
 
-subroutine read_one_wave_etsf(iproc,filename,iorbp,isorb,nspinor,n1,n2,n3,&
-      &   hx,hy,hz,at,rxyz_old,rxyz,wfd,psi,eval)
+subroutine read_one_wave_etsf(iproc,filename,iorbp,isorb,nspinor,&
+     & at,rxyz_old,rxyz,lr,psi,eval)
    use module_precisions
    use module_types
+   use locregs
    implicit none
-   integer, intent(in) :: iorbp,iproc,n1,n2,n3,nspinor,isorb
-   type(wavefunctions_descriptors), intent(in) :: wfd
+   integer, intent(in) :: iorbp,iproc,nspinor,isorb
+   type(locreg_descriptors), intent(in) :: lr
    type(atoms_data), intent(in) :: at
-   real(gp), intent(in) :: hx,hy,hz
    real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
    real(wp), intent(out) :: eval
    real(gp), dimension(3,at%astruct%nat), intent(out) :: rxyz_old
-   real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f,nspinor), intent(out) :: psi
+   real(wp), dimension(array_dim(lr),nspinor), intent(out) :: psi
    character(len = *), intent(in) :: filename
    real(wp), dimension(1) :: eval_
 
    if (nspinor == 1) then
-      call read_waves_from_list_etsf(iproc,filename,n1,n2,n3,hx,hy,hz,at,rxyz_old,rxyz, & 
-           &   wfd,psi,1,nspinor,(/ iorbp /),isorb,eval_)
+      call read_waves_from_list_etsf(iproc,filename,lr%mesh_coarse%ndims(1)-1, &
+             lr%mesh_coarse%ndims(2)-1, &
+             lr%mesh_coarse%ndims(3)-1, &
+             lr%mesh_coarse%hgrids(1), &
+             lr%mesh_coarse%hgrids(2), &
+             lr%mesh_coarse%hgrids(3),at,rxyz_old,rxyz, & 
+             lr,psi,1,nspinor,(/ iorbp /),isorb,eval_)
    else
-      call read_waves_from_list_etsf(iproc,filename,n1,n2,n3,hx,hy,hz,at,rxyz_old,rxyz, & 
-         &   wfd,psi,1,nspinor,(/ 2 * iorbp - 1, 2 * iorbp /),isorb,eval_)
+      call read_waves_from_list_etsf(iproc,filename,lr%mesh_coarse%ndims(1)-1, &
+             lr%mesh_coarse%ndims(2)-1, &
+             lr%mesh_coarse%ndims(3)-1, &
+             lr%mesh_coarse%hgrids(1), &
+             lr%mesh_coarse%hgrids(2), &
+             lr%mesh_coarse%hgrids(3),at,rxyz_old,rxyz, & 
+             lr,psi,1,nspinor,(/ 2 * iorbp - 1, 2 * iorbp /),isorb,eval_)
    end if
    eval = eval_(1)
 END SUBROUTINE read_one_wave_etsf
@@ -899,7 +889,8 @@ END SUBROUTINE write_psi_compress_etsf
 !!   (/ n1, n2, n3 /) dimensions.
 !!   coefficients_of_wavefunctions is used to store the psi values for
 !!   each wavelet.
-subroutine write_waves_etsf(iproc,filename,orbs,n1,n2,n3,hx,hy,hz,at,rxyz,wfd,psi)
+subroutine write_waves_etsf(iproc,filename,orbs,at,rxyz,lr,psi)
+   use locregs
    use module_types
    use module_precisions
    use module_bigdft_arrays
@@ -912,13 +903,12 @@ subroutine write_waves_etsf(iproc,filename,orbs,n1,n2,n3,hx,hy,hz,at,rxyz,wfd,ps
 
    implicit none
 
-   integer, intent(in) :: iproc,n1,n2,n3
-   real(gp), intent(in) :: hx,hy,hz
+   integer, intent(in) :: iproc
    type(atoms_data), intent(in) :: at
    type(orbitals_data), intent(in) :: orbs
-   type(wavefunctions_descriptors), intent(in) :: wfd
+   type(locreg_descriptors), intent(in) :: lr
    real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-   real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f,orbs%norbp*orbs%nspinor), intent(in) :: psi
+   real(wp), dimension(array_dim(lr),orbs%norbp*orbs%nspinor), intent(in) :: psi
    character(len = *), intent(in) :: filename
 
    type(etsf_io_low_error) :: error
