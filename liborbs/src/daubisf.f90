@@ -338,16 +338,3 @@ subroutine daub_to_isf_locham(nspinor,lr,w,psi,psir)
   end select
 
 END SUBROUTINE daub_to_isf_locham
-
-
-subroutine psig_to_psir_free(n1,n2,n3,work,psig_psir)
- implicit none
- integer, intent(in) :: n1,n2,n3 !< dimensions in the daubechies grid
- real(kind=8),dimension((2*n1+31)*(2*n2+31)*(2*n3+31)), intent(inout):: work !< enlarged buffer 
- real(kind=8),dimension((2*n1+31)*(2*n2+31)*(2*n3+31)), intent(inout):: psig_psir  !< final result, containing psig data but big enough to contain psir (used as work array)
-
- call synthese_free_self(n1,n2,n3,psig_psir,work)
- call convolut_magic_n_free_self(2*n1+15,2*n2+15,2*n3+15,work,psig_psir)
-
-end subroutine psig_to_psir_free
-

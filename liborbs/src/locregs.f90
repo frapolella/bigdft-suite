@@ -79,7 +79,7 @@ module locregs
   public :: read_lr_txt, read_lr_bin
   public :: read_array_txt, read_array_bin
   public :: dump_array_txt, dump_array_bin
-  public :: lr_reformat, lr_do_reformat
+  public :: lr_reformat, lr_do_reformat, lr_rewrap
 
   interface read_array_txt
      module procedure read_array_plain_txt, read_array_compress_txt
@@ -91,6 +91,10 @@ module locregs
   interface lr_reformat
      module procedure lr_reformat_grid, lr_reformat_array
   end interface lr_reformat
+
+  interface lr_rewrap
+     module procedure lr_rewrap_grid, lr_rewrap_array
+  end interface lr_rewrap
 
   public :: extract_lr,gather_locreg_storage
   public :: lr_storage_free,lr_storage_init
@@ -3062,5 +3066,67 @@ contains
 
       call f_release_routine()
     END SUBROUTINE lr_reformat_array
+
+    subroutine lr_rewrap_array(lr, lr_old, psiold, psi, w_psig)
+      use liborbs_precisions
+      use liborbs_errors
+      use compression
+      use dynamic_memory
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr, lr_old
+      real(wp), dimension(array_dim(lr_old)), intent(in) :: psiold
+      real(wp), dimension(array_dim(lr)), intent(out) :: psi
+      real(wp), dimension(lr%mesh_coarse%ndims(1),2, &
+           lr%mesh_coarse%ndims(2),2, &
+           lr%mesh_coarse%ndims(3),2), intent(inout), optional :: w_psig
+
+      real(wp), dimension(:,:,:,:,:,:), allocatable :: psigold
+
+      if (f_err_raise(any(lr_old%mesh%ndims /= lr%mesh%ndims), &
+           "Cannot rewrap, different dimensions", &
+           err_id = LIBORBS_LOCREG_ERROR())) return
+      if (present(w_psig)) then
+         call wfd_decompress(lr_old%wfd, &
+              lr_old%mesh_coarse%ndims(1), &
+              lr_old%mesh_coarse%ndims(2), &
+              lr_old%mesh_coarse%ndims(3), w_psig, psiold)
+         call wfd_compress(lr%wfd, &
+              lr%mesh_coarse%ndims(1), &
+              lr%mesh_coarse%ndims(2), &
+              lr%mesh_coarse%ndims(3), w_psig, psi)
+      else
+         psigold = f_malloc(grid_dim(lr_old),id='psigold')
+         call wfd_decompress(lr_old%wfd, &
+              lr_old%mesh_coarse%ndims(1), &
+              lr_old%mesh_coarse%ndims(2), &
+              lr_old%mesh_coarse%ndims(3), psigold, psiold)
+         call wfd_compress(lr%wfd, &
+              lr%mesh_coarse%ndims(1), &
+              lr%mesh_coarse%ndims(2), &
+              lr%mesh_coarse%ndims(3), psigold, psi)
+         call f_free(psigold)
+      end if
+    end subroutine lr_rewrap_array
+
+    subroutine lr_rewrap_grid(lr, lr_old, psigold, psi)
+      use liborbs_precisions
+      use liborbs_errors
+      use compression
+      use dynamic_memory
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr, lr_old
+      real(wp), dimension(lr_old%mesh_coarse%ndims(1),2, &
+           lr_old%mesh_coarse%ndims(2),2, &
+           lr_old%mesh_coarse%ndims(3),2), intent(in) :: psigold
+      real(wp), dimension(array_dim(lr)), intent(out) :: psi
+
+      if (f_err_raise(any(lr_old%mesh%ndims /= lr%mesh%ndims), &
+           "Cannot rewrap, different dimensions", &
+           err_id = LIBORBS_LOCREG_ERROR())) return
+      call wfd_compress(lr%wfd, &
+           lr%mesh_coarse%ndims(1), &
+           lr%mesh_coarse%ndims(2), &
+           lr%mesh_coarse%ndims(3), psigold, psi)
+    end subroutine lr_rewrap_grid
 
 end module locregs

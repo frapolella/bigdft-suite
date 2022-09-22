@@ -261,7 +261,6 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
   integer :: iorb,jstart,jstart_tmp
   integer :: iiorb,ilr,iiat,j,iis1,iie1,i1,i
   integer :: ilr_tmp,iiat_tmp,ndim_tmp,ndim,norb_tmp
-  integer, dimension(3) :: ns,ns_tmp,n,n_tmp,nglr
   real(gp), dimension(3) :: centre_old_box, centre_new_box, da
   real(wp), dimension(:,:,:,:,:,:), allocatable :: phigold
   real(wp), dimension(:), pointer :: psi_tmp, psit_c_tmp, psit_f_tmp, norm
@@ -344,30 +343,10 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
   jstart=1
   jstart_tmp=1
 
-  n_tmp(1)=tmb%lzd%Llr(ilr_tmp)%mesh_coarse%ndims(1)-1
-  n_tmp(2)=tmb%lzd%Llr(ilr_tmp)%mesh_coarse%ndims(2)-1
-  n_tmp(3)=tmb%lzd%Llr(ilr_tmp)%mesh_coarse%ndims(3)-1
-
-  ns_tmp(1)=tmb%lzd%Llr(ilr_tmp)%nboxc(1,1)
-  ns_tmp(2)=tmb%lzd%Llr(ilr_tmp)%nboxc(1,2)
-  ns_tmp(3)=tmb%lzd%Llr(ilr_tmp)%nboxc(1,3)
-
-  nglr(1)=tmb%lzd%glr%mesh_coarse%ndims(1)-1
-  nglr(2)=tmb%lzd%glr%mesh_coarse%ndims(2)-1
-  nglr(3)=tmb%lzd%glr%mesh_coarse%ndims(3)-1
-
   do iorb=1,tmb%orbs%norbp
       iiorb=tmb%orbs%isorb+iorb
       ilr=tmb%orbs%inwhichlocreg(iiorb)
       iiat=tmb%orbs%onwhichatom(iiorb)
-
-      n(1)=tmb%lzd%Llr(ilr)%mesh_coarse%ndims(1)-1
-      n(2)=tmb%lzd%Llr(ilr)%mesh_coarse%ndims(2)-1
-      n(3)=tmb%lzd%Llr(ilr)%mesh_coarse%ndims(3)-1
-
-      ns(1)=tmb%lzd%Llr(ilr)%nboxc(1,1)
-      ns(2)=tmb%lzd%Llr(ilr)%nboxc(1,2)
-      ns(3)=tmb%lzd%Llr(ilr)%nboxc(1,3)
 
       !theta=0.d0*(4.0_gp*atan(1.d0)/180.0_gp)
       !newz=(/1.0_gp,0.0_gp,0.0_gp/)
@@ -394,43 +373,25 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
          jstart = jstart + ndim_tmp1
          jstart_tmp = jstart_tmp + ndim_tmp1
       else
-          phigold = f_malloc(grid_dim(tmb%lzd%Llr(ilr)),id='phigold')
-
           !!!debug
           !!open(3000+iiorb)
-          !!do i=1,tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+          !!do i=1,array_dim(tmb%lzd%llr(ilr))
           !!write(3000+iiorb,*) i,tmb%psi(jstart+i)
           !!end do
           !!close(3000+iiorb)
 
           subpsi => f_subptr(tmb%psi, from = jstart, size = array_dim(tmb%lzd%llr(ilr)))
-          call wfd_decompress(tmb%lzd%llr(ilr)%wfd, &
-               tmb%lzd%Llr(ilr)%mesh_coarse%ndims(1), &
-               tmb%lzd%Llr(ilr)%mesh_coarse%ndims(2), &
-               tmb%lzd%Llr(ilr)%mesh_coarse%ndims(3), phigold, subpsi)
-
           if (strategy==REFORMAT_FULL) then
-
-
              call reformat_one_supportfunction(tmb%lzd%llr(ilr_tmp),tmb%lzd%llr(ilr),&
                   tmb%lzd%glr%mesh_coarse,tmb%lzd%glr%mesh_coarse,&
-                  n,phigold,n_tmp,frag_trans,psi_tmp(jstart_tmp:))
-
+                  subpsi,frag_trans,psi_tmp(jstart_tmp:))
           else
-
-             ! in this case we don't need to reformat, just re-wrap the tmb, so ilr and ilr_tmp should contain same info
-             call wfd_compress(tmb%lzd%llr(ilr_tmp)%wfd, &
-                  tmb%lzd%Llr(ilr_tmp)%mesh_coarse%ndims(1), &
-                  tmb%lzd%Llr(ilr_tmp)%mesh_coarse%ndims(2), &
-                  tmb%lzd%Llr(ilr_tmp)%mesh_coarse%ndims(3), &
-                  phigold, psi_tmp(jstart_tmp:))
-
+             call lr_rewrap(tmb%lzd%llr(ilr_tmp), tmb%lzd%llr(ilr), &
+                  subpsi, psi_tmp(jstart_tmp:))
           end if
 
           jstart=jstart+array_dim(tmb%lzd%llr(ilr))
           jstart_tmp=jstart_tmp+ndim_tmp1
-
-          call f_free(phigold)
 
       end if
 
@@ -2117,56 +2078,26 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
           ! copy from phi_array_old, can use new keys as they should be identical to old keys
           if (present(phi_array_old)) then
              subpsi => f_subptr(tmb%psi, from = jstart, size = array_dim(tmb%lzd%llr(ilr)))
-             call wfd_compress(tmb%lzd%llr(ilr)%wfd, &
-                  tmb%lzd%Llr(ilr)%mesh_coarse%ndims(1), &
-                  tmb%lzd%Llr(ilr)%mesh_coarse%ndims(2), &
-                  tmb%lzd%Llr(ilr)%mesh_coarse%ndims(3), &
-                  phi_array_old(iorb)%psig, tmb%psi(jstart:))
-             jstart=jstart+array_dim(tmb%lzd%llr(ilr))
+             call lr_rewrap(tmb%lzd%llr(ilr), lzd_old%Llr(ilr_old), &
+                  phi_array_old(iorb)%psig, subpsi)
 
           ! directly copy psi_old to psi, first check psi_old is actually allocated
           else
+             if (.not. associated(psi_old)) stop 'psi_old not associated in reformat_supportfunctions'
+
              if (.not. wrap_around) then
-
-                if (.not. associated(psi_old)) stop 'psi_old not associated in reformat_supportfunctions'
-                do j=1,lzd_old%llr(ilr_old)%wfd%nvctr_c
-                   tmb%psi(jstart)=psi_old(jstart_old)
-                   jstart=jstart+1
-                   jstart_old=jstart_old+1
-                end do
-                do j=1,7*lzd_old%llr(ilr_old)%wfd%nvctr_f-6,7
-                   tmb%psi(jstart+0)=psi_old(jstart_old+0)
-                   tmb%psi(jstart+1)=psi_old(jstart_old+1)
-                   tmb%psi(jstart+2)=psi_old(jstart_old+2)
-                   tmb%psi(jstart+3)=psi_old(jstart_old+3)
-                   tmb%psi(jstart+4)=psi_old(jstart_old+4)
-                   tmb%psi(jstart+5)=psi_old(jstart_old+5)
-                   tmb%psi(jstart+6)=psi_old(jstart_old+6)
-                   jstart=jstart+7
-                   jstart_old=jstart_old+7
-               end do
-
-            else
-
+                call f_memcpy(dest = tmb%psi(jstart), src = psi_old(jstart_old), &
+                     n = array_dim(lzd_old%llr(ilr_old)))
+             else
                ! THIS CASE NEEDS TESTING
-               call wfd_decompress(lzd_old%llr(ilr)%wfd, &
-                    lzd_old%Llr(ilr_old)%mesh_coarse%ndims(1), &
-                    lzd_old%Llr(ilr_old)%mesh_coarse%ndims(2), &
-                    lzd_old%Llr(ilr_old)%mesh_coarse%ndims(3), &
-                    phigold, psi_old(jstart_old:))
-
                subpsi => f_subptr(tmb%psi, from = jstart, size = array_dim(tmb%lzd%llr(ilr)))
-               call wfd_compress(tmb%lzd%llr(ilr)%wfd, &
-                    tmb%lzd%Llr(ilr)%mesh_coarse%ndims(1), &
-                    tmb%lzd%Llr(ilr)%mesh_coarse%ndims(2), &
-                    tmb%lzd%Llr(ilr)%mesh_coarse%ndims(3), &
-                    phigold, subpsi)
-
-               jstart_old=jstart_old+array_dim(lzd_old%llr(ilr))
-               jstart=jstart+array_dim(tmb%lzd%llr(ilr))
+               call lr_rewrap(tmb%lzd%llr(ilr), lzd_old%llr(ilr), &
+                    psi_old(jstart_old:), subpsi)
 
             end if
+            jstart_old=jstart_old+array_dim(lzd_old%llr(ilr))
          end if
+         jstart=jstart+array_dim(tmb%lzd%llr(ilr))
       else
           ! Add the derivatives to the basis functions
           if (add_derivatives) then
@@ -2178,28 +2109,8 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
              end do
           end if
 
-
-          ! uncompress or point towards correct phigold as necessary
-          if (present(phi_array_old)) then
-             phigold=>phi_array_old(iorb)%psig
-          else
-             phigold = f_malloc_ptr((/ 0.to.n_old(1), 1.to.2, 0.to.n_old(2), 1.to.2, 0.to.n_old(3), 1.to.2 /),id='phigold')
-
-             call wfd_decompress(lzd_old%llr(ilr)%wfd, &
-                  lzd_old%Llr(ilr_old)%mesh_coarse%ndims(1), &
-                  lzd_old%Llr(ilr_old)%mesh_coarse%ndims(2), &
-                  lzd_old%Llr(ilr_old)%mesh_coarse%ndims(3), &
-                  phigold, psi_old(jstart_old:))
-
-             jstart_old=jstart_old+array_dim(lzd_old%llr(ilr))
-
-          end if
-
           !write(100+iproc,*) 'norm phigold ',dnrm2(8*(n1_old+1)*(n2_old+1)*(n3_old+1),phigold,1)
           !write(*,*) 'iproc,norm phigold ',iproc,dnrm2(8*product(n_old+1),phigold,1)
-
-          ! read psir_old directly from files (don't have lzd_old to rebuild it)
-          psirold_ok=.true.
 
           ! allow for fragment calculation
           if (input_frag%nfrag>1) then
@@ -2220,6 +2131,9 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
              write(orbname,*) iiorb
              fragdir=trim(input_frag%dirname(1))
           end if
+
+          ! read psir_old directly from files (don't have lzd_old to rebuild it)
+          !psirold_ok=.true.
 
           !! first check if file exists
           !inquire(file=trim(input_dir)//trim(fragdir)//'tmbisf'//trim(adjustl(orbname))//'.dat',exist=psirold_ok)
@@ -2297,64 +2211,35 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
 !!$          nbox(2,3)=Lzd_old%Llr(ilr)%d%n3+Lzd_old%Llr(ilr)%ns3
 !!$          call lr_box(Lzd_old%Llr(ilr),tmb%lzd%glr,lzd_old%hgrids,nbox,.false.)
 
-
           psirold_ok=.true.
-          workarraytmp=f_malloc((2*n_old+31),id='workarraytmp')
-          psirold=f_malloc0((2*n_old+31),id='psirold')
-
-          !call f_zero((2*n_old(1)+31)*(2*n_old(2)+31)*(2*n_old(3)+31),psirold(1,1,1))
-          !call vcopy((2*n_old(1)+2)*(2*n_old(2)+2)*(2*n_old(3)+2),phigold(0,1,0,1,0,1),1,psirold(1,1,1),1)
-          call f_memcpy(src=phigold,dest=psirold)
-          call psig_to_psir_free(n_old(1),n_old(2),n_old(3),workarraytmp,psirold)
-          call f_free(workarraytmp)
-
-          !write(*,*) 'iproc,norm psirold ',iproc,dnrm2(product(2*n_old+31),psirold,1),2*n_old+31
 
           call timing(iproc,'Reformatting ','ON')
-          if (psirold_ok) then
-             !print*,'using psirold to reformat',iiorb
-             ! recalculate centres
-             ! centre of rotation with respect to start of box
-!!$             centre_old_box(1)=frag_trans(iorb)%rot_center(1)-0.5d0*lzd_old%hgrids(1)*(lzd_old%llr(ilr_old)%nsi1-nl(1))
-!!$             centre_old_box(2)=frag_trans(iorb)%rot_center(2)-0.5d0*lzd_old%hgrids(2)*(lzd_old%llr(ilr_old)%nsi2-nl(2))
-!!$             centre_old_box(3)=frag_trans(iorb)%rot_center(3)-0.5d0*lzd_old%hgrids(3)*(lzd_old%llr(ilr_old)%nsi3-nl(3))
-!!$
-!!$             centre_new_box(1)=frag_trans(iorb)%rot_center_new(1)-0.5d0*tmb%lzd%hgrids(1)*(tmb%lzd%llr(ilr)%nsi1-nl(1))
-!!$             centre_new_box(2)=frag_trans(iorb)%rot_center_new(2)-0.5d0*tmb%lzd%hgrids(2)*(tmb%lzd%llr(ilr)%nsi2-nl(2))
-!!$             centre_new_box(3)=frag_trans(iorb)%rot_center_new(3)-0.5d0*tmb%lzd%hgrids(3)*(tmb%lzd%llr(ilr)%nsi3-nl(3))
-!!$
-!!$             da=centre_new_box-centre_old_box-(lzd_old%hgrids-tmb%lzd%hgrids)*0.5d0
-             !verify that the at%astruct%geocode here is the good value (seems not good for periodic systems)
+          ! uncompress or point towards correct phigold as necessary
+          if (present(phi_array_old)) then
              call reformat_one_supportfunction(tmb%lzd%llr(ilr),lzd_old%llr(ilr_old),&
                   tmb%lzd%glr%mesh_coarse,lzd_old%glr%mesh_coarse,&
-                  !at%astruct%geocode,& !,tmb%lzd%llr(ilr)%geocode,&
-                  !lzd_old%hgrids,
-                  n_old,phigold,&
-                  !tmb%lzd%hgrids,
-                  n,&
-                  !centre_old_box,centre_new_box,da,&
-                  frag_trans(iorb),tmb%psi(jstart:),psirold)
-             call f_free(psirold)
-          else ! don't have psirold from file, so reformat using old way
-             call reformat_one_supportfunction(tmb%lzd%llr(ilr),lzd_old%llr(ilr_old),&
-                  tmb%lzd%glr%mesh_coarse,lzd_old%glr%mesh_coarse,&!
-                  !at%astruct%geocode,& !,tmb%lzd%llr(ilr)%geocode,&
-                  !lzd_old%hgrids,
-                  n_old,phigold,&
-                  !tmb%lzd%hgrids,
-                  n,&
-                  !centre_old_box,centre_new_box,da,&
-                  frag_trans(iorb),tmb%psi(jstart:))
-          end if
-          call timing(iproc,'Reformatting ','OF')
-
-          jstart=jstart+array_dim(tmb%lzd%llr(ilr))
-
-          if (present(phi_array_old)) then
-             nullify(phigold)
+                                !at%astruct%geocode,& !,tmb%lzd%llr(ilr)%geocode,&
+                                !lzd_old%hgrids,
+                  phi_array_old(iorb)%psig,&
+                                !tmb%lzd%hgrids,
+                                !centre_old_box,centre_new_box,da,&
+                  frag_trans(iorb),tmb%psi(jstart:),build_psirold = psirold_ok)
           else
-             call f_free_ptr(phigold)
+             call reformat_one_supportfunction(tmb%lzd%llr(ilr),lzd_old%llr(ilr_old),&
+                  tmb%lzd%glr%mesh_coarse,lzd_old%glr%mesh_coarse,&
+                                !at%astruct%geocode,& !,tmb%lzd%llr(ilr)%geocode,&
+                                !lzd_old%hgrids,
+                  psi_old(jstart_old:),&
+                                !tmb%lzd%hgrids,
+                                !centre_old_box,centre_new_box,da,&
+                  frag_trans(iorb),tmb%psi(jstart:),build_psirold = psirold_ok)
+
+             jstart_old=jstart_old+array_dim(lzd_old%llr(ilr))
+
           end if
+          jstart=jstart+array_dim(tmb%lzd%llr(ilr))
+          !write(*,*) 'iproc,norm psirold ',iproc,dnrm2(product(2*n_old+31),psirold,1),2*n_old+31
+          call timing(iproc,'Reformatting ','OF')
 
        end if
 

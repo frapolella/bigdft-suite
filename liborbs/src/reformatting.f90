@@ -38,6 +38,10 @@ module reformatting
   public :: inspect_rototranslation,reformat_one_supportfunction,print_reformat_summary
   public :: reformatting_init_info,get_displ
 
+  interface reformat_one_supportfunction
+     module procedure reformat_one_supportfunction, reformat_one_supportfunction_comp
+  end interface reformat_one_supportfunction
+
 contains
 
   subroutine reformatting_init_info(info)
@@ -363,81 +367,89 @@ contains
 
   !> Make frag_trans the argument so can eliminate need for interface
   subroutine reformat_one_supportfunction(llr,llr_old,dest_glr_mesh,src_glr_mesh,&!geocode,hgrids_old,&
-       n_old,psigold,&
+       psigold,&
        !hgrids,&
-       n,&
        !centre_old,centre_new,da,&
-       frag_trans,psi,psirold,tag)
+       frag_trans,psi,psirold,tag,build_psirold)
     use liborbs_precisions
     use locregs
     use rototranslations
     !use yaml_output
     use locreg_operations
-    use bounds, only: ext_buffers_coarse,locreg_mesh_coarse_origin
     use box
     use at_domain, only: domain_geocode
     use dynamic_memory
     use f_utils, only: f_zero
     use compression
     implicit none
-    integer, dimension(3), intent(in) :: n,n_old
 !    real(gp), dimension(3), intent(in) :: hgrids,hgrids_old
     !type(wavefunctions_descriptors), intent(in) :: wfd
     type(locreg_descriptors), intent(in) :: llr, llr_old
     type(cell), intent(in) :: dest_glr_mesh, src_glr_mesh
 !    real(gp), dimension(3), intent(in) :: centre_old,centre_new,da
     type(rototranslation), intent(in) :: frag_trans
-    real(wp), dimension(0:n_old(1),2,0:n_old(2),2,0:n_old(3),2), intent(in) :: psigold
+    real(wp), dimension(llr_old%mesh_coarse%ndims(1),2,&
+         llr_old%mesh_coarse%ndims(2),2,&
+         llr_old%mesh_coarse%ndims(3),2), intent(in) :: psigold
     real(wp), dimension(array_dim(llr)), intent(out) :: psi
     real(wp), dimension(llr_old%mesh%ndims(1),llr_old%mesh%ndims(2),llr_old%mesh%ndims(3)), optional, intent(in) :: psirold
     integer, optional, intent(in) :: tag ! filename for printing functions, used for debugging only
+    logical, intent(in), optional :: build_psirold
 
     !local variables
     character(len=*), parameter :: subname='reformatonesupportfunction'
     character(len=1) :: geocode
-    logical, dimension(3) :: per
-    integer, dimension(3) :: nb
 !!$  integer, dimension(3) :: ndims_tmp
     real(wp), external :: dnrm2
     real(gp), dimension(3) :: centre_src,centre_dest,da
     real(wp), dimension(:), allocatable :: ww,wwold
     real(wp), dimension(:,:,:,:,:,:), allocatable :: psig
     real(wp), dimension(:,:,:), allocatable :: psir
-    real(wp), dimension(:,:,:), allocatable :: psifscfold, psifscf !no reason for pointers
+    real(wp), dimension(:,:,:), allocatable :: psifscfold, psifscf, wpsirold,wrold
     integer :: i,j,k
     ! isf version
     type(workarr_sumrho) :: w
+    logical :: with_psirold
 
     call f_routine(id=subname)
 
     geocode=domain_geocode(llr%mesh%dom)
-    
+
+    with_psirold = present(psirold)
+    if (present(build_psirold)) with_psirold = build_psirold
     ! old reformatting, otherwise in ISF (routines below should be incapsulated in a s1s0 method (libconv)
-    if (.not. present(psirold)) then
-       !conditions for periodicity in the three directions
-       per(1)=(geocode /= 'F')
-       per(2)=(geocode == 'P')
-       per(3)=(geocode /= 'F')
+    if (.not. with_psirold) then
+       psifscfold = f_malloc(llr_old%mesh_fine%ndims,id='psifscfold')
 
-       !buffers related to periodicity
-       !WARNING: the boundary conditions are not assumed to change between new and old
-       call ext_buffers_coarse(per(1),nb(1))
-       call ext_buffers_coarse(per(2),nb(2))
-       call ext_buffers_coarse(per(3),nb(3))
-
-       psifscfold = f_malloc(-nb.to.2*n_old+1+nb,id='psifscfold')
-
-       wwold = f_malloc((2*n_old(1)+2+2*nb(1))*(2*n_old(2)+2+2*nb(2))*(2*n_old(3)+2+2*nb(3)),id='wwold')
+       wwold = f_malloc(llr_old%mesh_fine%ndim,id='wwold')
 
        if (geocode=='F') then
-          call synthese_grow(n_old(1),n_old(2),n_old(3),wwold,psigold,psifscfold)
+          call synthese_grow(llr_old%mesh_coarse%ndims(1)-1, &
+               llr_old%mesh_coarse%ndims(2)-1, &
+               llr_old%mesh_coarse%ndims(3)-1,wwold,psigold,psifscfold)
        else if (geocode=='S') then
-          call synthese_slab(n_old(1),n_old(2),n_old(3),wwold,psigold,psifscfold)
+          call synthese_slab(llr_old%mesh_coarse%ndims(1)-1, &
+               llr_old%mesh_coarse%ndims(2)-1, &
+               llr_old%mesh_coarse%ndims(3)-1,wwold,wwold,psigold,psifscfold)
        else if (geocode=='P') then
-          call synthese_per(n_old(1),n_old(2),n_old(3),wwold,psigold,psifscfold)
+          call synthese_per(llr_old%mesh_coarse%ndims(1)-1, &
+               llr_old%mesh_coarse%ndims(2)-1, &
+               llr_old%mesh_coarse%ndims(3)-1,wwold,wwold,psigold,psifscfold)
        end if
 
        call f_free(wwold)
+    else if (.not. present(psirold)) then
+       wrold=f_malloc(llr_old%mesh%ndims,id='wrold')
+       wpsirold=f_malloc0(llr_old%mesh%ndims,id='wpsirold')
+
+       call f_memcpy(src=psigold,dest=wpsirold)
+       call synthese_free_self(llr_old%mesh_coarse%ndims(1)-1, &
+               llr_old%mesh_coarse%ndims(2)-1, &
+               llr_old%mesh_coarse%ndims(3)-1,wpsirold,wrold)
+       call convolut_magic_n_free_self(2*llr_old%mesh_coarse%ndims(1)+13,&
+            2*llr_old%mesh_coarse%ndims(2)+13,&
+            2*llr_old%mesh_coarse%ndims(3)+13,wrold,wpsirold)
+       call f_free(wrold)
     end if
 
     !if (present(tag)) then
@@ -468,8 +480,8 @@ contains
     !call calculate_origins(llr,llr_old,oxyz_src,oxyz_dest)
     call rototranslations_shifts(frag_trans,src_glr_mesh,dest_glr_mesh,llr_old,llr,&
          centre_src,centre_dest,da)
-    if (.not. present(psirold)) then
-       psifscf = f_malloc(-nb.to.2*n+1+nb,id='psifscf')
+    if (.not. with_psirold) then
+       psifscf = f_malloc(llr%mesh_fine%ndims,id='psifscf')
        call apply_rototranslation(frag_trans,.true.,&
             llr_old%mesh_fine,llr%mesh_fine,& 
             centre_src,centre_dest,da,&
@@ -478,7 +490,7 @@ contains
 !!$            centre_old,centre_new,irp,&
 !!$            hgridsh_old,ndims_old,psifscfold,&
 !!$            hgridsh,ndims_new,psifscf)
-    else
+    else if (present(psirold)) then
        psir=f_malloc(llr%mesh%ndims,id='psir')
        call apply_rototranslation(frag_trans,.false.,&
             llr_old%mesh,llr%mesh,&
@@ -488,16 +500,23 @@ contains
 !!$            centre_old,centre_new,irp,&
 !!$            hgridsh_old,ndims_old,psirold,&
 !!$            hgridsh,ndims_new,psir)
+    else
+       psir=f_malloc(llr%mesh%ndims,id='psir')
+       call apply_rototranslation(frag_trans,.false.,&
+            llr_old%mesh,llr%mesh,&
+            centre_src,centre_dest,da,&
+            wpsirold,psir)
+       call f_free(wpsirold)
     end if
 
     
     if (present(tag)) then
        open(tag+20000)
-       do i=-nb(1),2*n(1)+1+nb(1)
-          do j=-nb(2),2*n(2)+1+nb(2)
-             do k=-nb(3),2*n(3)+1+nb(3)
+       do i=1,llr%mesh_fine%ndims(1)
+          do j=1,llr%mesh_fine%ndims(2)
+             do k=1,llr%mesh_fine%ndims(3)
                 write(tag+20000,'(3(I6,1x),1x,2(F12.6,1x))') i,j,k,psifscf(i,j,k),&
-                     dnrm2((2*n(1)+2+2*nb(1))*(2*n(2)+2+2*nb(1))*(2*n(3)+2+2*nb(1)),psifscf,1)
+                     dnrm2(llr%mesh_fine%ndim,psifscf,1)
              end do
           end do
        end do
@@ -506,29 +525,33 @@ contains
 
 
     !  print*, 'norm of psifscf ',dnrm2((2*n(1)+2+2*nb(1))*(2*n(2)+2+2*nb(1))*(2*n(3)+2+2*nb(1)),psifscf,1)
-    if (.not. present(psirold)) then
+    if (.not. with_psirold) then
        call f_free(psifscfold)
-       psig = f_malloc((/ 0.to.n(1), 1.to.2, 0.to.n(2), 1.to.2, 0.to.n(3), 1.to.2 /),id='psig')
-       ww = f_malloc((2*n(1)+2+2*nb(1))*(2*n(2)+2+2*nb(2))*(2*n(3)+2+2*nb(3)),id='ww')
+       psig = f_malloc(grid_dim(llr),id='psig')
+       ww = f_malloc(llr%mesh_fine%ndim,id='ww')
 
        if (geocode=='F') then
-          call analyse_shrink(n(1),n(2),n(3),ww,psifscf,psig)
+          call analyse_shrink(llr%mesh_coarse%ndims(1)-1,&
+               llr%mesh_coarse%ndims(2)-1,llr%mesh_coarse%ndims(3)-1,ww,psifscf,psig)
        else if (geocode == 'S') then
-          call analyse_slab(n(1),n(2),n(3),ww,psifscf,psig)
+          call analyse_slab(llr%mesh_coarse%ndims(1)-1,&
+               llr%mesh_coarse%ndims(2)-1,llr%mesh_coarse%ndims(3)-1,ww,psifscf,psig)
        else if (geocode == 'P') then
-          call analyse_per(n(1),n(2),n(3),ww,psifscf,psig)
+          call analyse_per(llr%mesh_coarse%ndims(1)-1,&
+               llr%mesh_coarse%ndims(2)-1,llr%mesh_coarse%ndims(3)-1,ww,psifscf,psig)
        end if
 
+       call f_free(ww)
        call f_free(psifscf)
 
 
        if (present(tag)) then
           open(tag)
-          do i=1,n(1)
-             do j=1,n(2)
-                do k=1,n(3)
+          do i=1,llr%mesh_coarse%ndims(1)-1
+             do j=1,llr%mesh_coarse%ndims(2)-1
+                do k=1,llr%mesh_coarse%ndims(3)-1
                    write(tag,'(3(I6,1x),1x,2(F12.6,1x))') i,j,k,psig(i,1,j,1,k,1),&
-                        dnrm2(8*(n(1)+1)*(n(2)+1)*(n(3)+1),psig,1)
+                        dnrm2(8*int(llr%mesh_coarse%ndim),psig,1)
                 end do
              end do
           end do
@@ -537,10 +560,10 @@ contains
 
 
 !!$    print*, 'norm new psig ',dnrm2(8*(n(1)+1)*(n(2)+1)*(n(3)+1),psig,1),n(1),n(2),n(3)
-       call wfd_compress(llr%wfd, n(1)+1, n(2)+1, n(3)+1, psig, psi)
+       call wfd_compress(llr%wfd, llr%mesh_coarse%ndims(1), &
+            llr%mesh_coarse%ndims(2), llr%mesh_coarse%ndims(3), psig, psi)
 
        call f_free(psig)
-       call f_free(ww)
     else
        call initialize_work_arrays_sumrho(llr,.true.,w)
        call f_zero(psi)
@@ -570,6 +593,49 @@ contains
 !!$    end function det_33
 
   END SUBROUTINE reformat_one_supportfunction
+
+  subroutine reformat_one_supportfunction_comp(llr,llr_old,dest_glr_mesh,src_glr_mesh,&!geocode,hgrids_old,&
+       psiold,&
+       !hgrids,&
+       !centre_old,centre_new,da,&
+       frag_trans,psi,psirold,tag,build_psirold)
+    use liborbs_precisions
+    use locregs
+    use rototranslations
+    !use yaml_output
+    use locreg_operations
+    use box
+    use at_domain, only: domain_geocode
+    use dynamic_memory
+    use f_utils, only: f_zero
+    use compression
+    implicit none
+!    real(gp), dimension(3), intent(in) :: hgrids,hgrids_old
+    !type(wavefunctions_descriptors), intent(in) :: wfd
+    type(locreg_descriptors), intent(in) :: llr, llr_old
+    type(cell), intent(in) :: dest_glr_mesh, src_glr_mesh
+!    real(gp), dimension(3), intent(in) :: centre_old,centre_new,da
+    type(rototranslation), intent(in) :: frag_trans
+    real(wp), dimension(array_dim(llr_old)), intent(in) :: psiold
+    real(wp), dimension(array_dim(llr)), intent(out) :: psi
+    real(wp), dimension(llr_old%mesh%ndims(1),llr_old%mesh%ndims(2),llr_old%mesh%ndims(3)), optional, intent(in) :: psirold
+    integer, optional, intent(in) :: tag ! filename for printing functions, used for debugging only
+    logical, intent(in), optional :: build_psirold
+
+    real(wp), dimension(:,:,:,:,:,:), allocatable :: phigold
+
+    phigold = f_malloc(grid_dim(llr_old),id='phigold')
+    
+    call wfd_decompress(llr_old%wfd, &
+         llr_old%mesh_coarse%ndims(1), &
+         llr_old%mesh_coarse%ndims(2), &
+         llr_old%mesh_coarse%ndims(3), phigold, psiold)
+
+    call reformat_one_supportfunction(llr, llr_old, dest_glr_mesh, src_glr_mesh, &
+         phigold, frag_trans, psi, psirold, tag, build_psirold)
+
+    call f_free(phigold)
+  end subroutine reformat_one_supportfunction_comp
 
 !!$  subroutine calculate_shifts(rt,mesh_src,mesh_dest,oxyz_src,oxyz_dest,&
 !!$       centre_src,centre_dest,da)
