@@ -80,11 +80,15 @@ module locregs
   public :: lr_storage_free,lr_storage_init
   public :: steal_lr
 
-  public :: lr_wpdot
+  public :: lr_wpdot, lr_accumulate
 
   interface lr_wpdot
      module procedure wpdot_tensorp
   end interface lr_wpdot
+
+  interface lr_accumulate
+     module procedure acc_from_tensprod, acc_from_tensprod_cossin
+  end interface lr_accumulate
   
   ! Used only in liborbs:
   public :: store_lr, lr_box
@@ -1977,5 +1981,595 @@ contains
 
       dot=ovlp_c+ovlp_f1+ovlp_f2+ovlp_f3+ovlp_f4+ovlp_f5+ovlp_f6+ovlp_f7
     end function wpdot_tensorp
+    
+    !> Accumulate 3d wavefunction in complex form from a tensor produc decomposition
+    !! universal routine which should be used for all gautowav operations
+    subroutine acc_from_tensprod(lr,ncplx,nterm,wx,wy,wz,psi)
+      use liborbs_precisions
+      use liborbs_errors
+      use compression
+      implicit none
+      integer, intent(in) :: ncplx,nterm
+      type(locreg_descriptors), intent(in) :: lr
+      real(wp), dimension(ncplx,0:lr%mesh_coarse%ndims(1)-1,2,nterm), intent(in) :: wx
+      real(wp), dimension(ncplx,0:lr%mesh_coarse%ndims(2)-1,2,nterm), intent(in) :: wy
+      real(wp), dimension(ncplx,0:lr%mesh_coarse%ndims(3)-1,2,nterm), intent(in) :: wz
+      real(wp), dimension(array_dim(lr)*ncplx), intent(inout) :: psi
+      !local variables
+      integer :: iseg,i,i0,i1,i2,i3,jj,ind_c,ind_f,iterm,nvctr
+      !  real(wp) :: re_cmplx_prod,im_cmplx_prod
+!!$  integer :: ithread,nthread,omp_get_thread_num,omp_get_num_threads
+
+      !the filling of the wavefunction should be different if ncplx==1 or 2
+      !split such as to avoid intensive call to if statements
+
+!!$omp parallel default(private) shared(lr%nseg_c,lr%wfd,lr%d) &
+!!$omp shared(psi,wx,wy,wz,lr%wfd%nvctr_c) &
+!!$omp shared(nterm,lr%wfd%nvctr_f,lr%wfd%nseg_f)
+
+!!$	ithread=omp_get_thread_num()
+!!$	nthread=omp_get_num_threads()
+      if (ncplx == 1) then
+
+!!$  if(ithread .eq. 0) then
+         ! Other terms: coarse projector components
+         ! coarse part
+         nvctr=0
+         do iseg=1,lr%wfd%nseg_c
+            call local_segment_to_grid(lr%wfd,iseg,&
+                 lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+            do i=i0,i1
+               ind_c=i-i0+jj
+               do iterm=1,nterm
+                  psi(ind_c)=psi(ind_c)+&
+                       wx(1,i,1,iterm)*wy(1,i2,1,iterm)*wz(1,i3,1,iterm)
+               end do
+               nvctr=nvctr+1
+            end do
+         end do
+
+         if (f_err_raise(nvctr /=  lr%wfd%nvctr_c, 'nvctr /= nvctr_c ' // trim(yaml_toa(nvctr)) &
+              // trim(yaml_toa(lr%wfd%nvctr_c)), err_id = LIBORBS_LOCREG_ERROR())) return
+!!$  end if
+
+!!$  if(ithread .eq. 1 .or. nthread .eq. 1) then
+         ! Other terms: fine projector components
+         nvctr=0
+         do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
+            call local_segment_to_grid(lr%wfd,iseg,&
+                 lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+            do i=i0,i1
+               ind_f=lr%wfd%nvctr_c+7*(i-i0+jj-1)
+               do iterm=1,nterm
+                  psi(ind_f+1)=psi(ind_f+1)+&
+                       wx(1,i,2,iterm)*wy(1,i2,1,iterm)*wz(1,i3,1,iterm)
+                  psi(ind_f+2)=psi(ind_f+2)+&
+                       wx(1,i,1,iterm)*wy(1,i2,2,iterm)*wz(1,i3,1,iterm)
+                  psi(ind_f+3)=psi(ind_f+3)+&
+                       wx(1,i,2,iterm)*wy(1,i2,2,iterm)*wz(1,i3,1,iterm)
+                  psi(ind_f+4)=psi(ind_f+4)+&
+                       wx(1,i,1,iterm)*wy(1,i2,1,iterm)*wz(1,i3,2,iterm)
+                  psi(ind_f+5)=psi(ind_f+5)+&
+                       wx(1,i,2,iterm)*wy(1,i2,1,iterm)*wz(1,i3,2,iterm)
+                  psi(ind_f+6)=psi(ind_f+6)+&
+                       wx(1,i,1,iterm)*wy(1,i2,2,iterm)*wz(1,i3,2,iterm)
+                  psi(ind_f+7)=psi(ind_f+7)+&
+                       wx(1,i,2,iterm)*wy(1,i2,2,iterm)*wz(1,i3,2,iterm)
+               end do
+               nvctr=nvctr+1
+            end do
+         end do
+         if (f_err_raise(nvctr /=  lr%wfd%nvctr_f, 'nvctr /= nvctr_f ' // trim(yaml_toa(nvctr)) &
+              // trim(yaml_toa(lr%wfd%nvctr_f)), err_id = LIBORBS_LOCREG_ERROR())) return
+!!$  end if
+      else if (ncplx ==2) then
+
+         !part with real and imaginary part
+         !modify the openMP statements such as to benefit from parallelisation
+
+!!$  if(ithread .eq. 0) then
+         ! Other terms: coarse projector components
+         ! coarse part
+         nvctr=0
+         do iseg=1,lr%wfd%nseg_c
+            call local_segment_to_grid(lr%wfd,iseg,&
+                 lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+            do i=i0,i1
+               ind_c=i-i0+jj
+               do iterm=1,nterm
+                  psi(ind_c)=psi(ind_c)+re_cmplx_prod(&
+                       wx(1,i,1,iterm),wy(1,i2,1,iterm),wz(1,i3,1,iterm))
+               end do
+               nvctr=nvctr+1
+            end do
+         end do
+         if (f_err_raise(nvctr /=  lr%wfd%nvctr_c, 'nvctr /= nvctr_c ' // trim(yaml_toa(nvctr)) &
+              // trim(yaml_toa(lr%wfd%nvctr_c)), err_id = LIBORBS_LOCREG_ERROR())) return
+!!$  end if
+
+!!$  if(ithread .eq. 1 .or. nthread .eq. 1) then
+         ! Other terms: fine projector components
+         nvctr=0
+         do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
+            call local_segment_to_grid(lr%wfd,iseg,&
+                 lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+            do i=i0,i1
+               ind_f=lr%wfd%nvctr_c+7*(i-i0+jj-1)
+               do iterm=1,nterm
+                  psi(ind_f+1)=psi(ind_f+1)+re_cmplx_prod(&
+                       wx(1,i,2,iterm),wy(1,i2,1,iterm),wz(1,i3,1,iterm))
+                  psi(ind_f+2)=psi(ind_f+2)+re_cmplx_prod(&
+                       wx(1,i,1,iterm),wy(1,i2,2,iterm),wz(1,i3,1,iterm))
+                  psi(ind_f+3)=psi(ind_f+3)+re_cmplx_prod(&
+                       wx(1,i,2,iterm),wy(1,i2,2,iterm),wz(1,i3,1,iterm))
+                  psi(ind_f+4)=psi(ind_f+4)+re_cmplx_prod(&
+                       wx(1,i,1,iterm),wy(1,i2,1,iterm),wz(1,i3,2,iterm))
+                  psi(ind_f+5)=psi(ind_f+5)+re_cmplx_prod(&
+                       wx(1,i,2,iterm),wy(1,i2,1,iterm),wz(1,i3,2,iterm))
+                  psi(ind_f+6)=psi(ind_f+6)+re_cmplx_prod(&
+                       wx(1,i,1,iterm),wy(1,i2,2,iterm),wz(1,i3,2,iterm))
+                  psi(ind_f+7)=psi(ind_f+7)+re_cmplx_prod(&
+                       wx(1,i,2,iterm),wy(1,i2,2,iterm),wz(1,i3,2,iterm))
+               end do
+               nvctr=nvctr+1
+            end do
+         end do
+         if (f_err_raise(nvctr /=  lr%wfd%nvctr_f, 'nvctr /= nvctr_f ' // trim(yaml_toa(nvctr)) &
+              // trim(yaml_toa(lr%wfd%nvctr_f)), err_id = LIBORBS_LOCREG_ERROR())) return
+!!$  end if
+
+         !now the imaginary part
+
+!!$  if((ithread == 0 .and. nthread <= 2) .or. ithread == 2) then
+         ! Other terms: coarse projector components
+         ! coarse part
+         do iseg=1,lr%wfd%nseg_c
+            call local_segment_to_grid(lr%wfd,iseg,&
+                 lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+            do i=i0,i1
+               ind_c=lr%wfd%nvctr_c+7*lr%wfd%nvctr_f+i-i0+jj
+               do iterm=1,nterm
+                  psi(ind_c)=psi(ind_c)+im_cmplx_prod(&
+                       wx(1,i,1,iterm),wy(1,i2,1,iterm),wz(1,i3,1,iterm))
+               end do
+            end do
+         end do
+
+!!$  end if
+
+!!$  if((ithread .eq. 1 .and. nthread <=3) .or. nthread .eq. 1 .or. ithread == 3) then
+         ! Other terms: fine projector components
+         do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
+            call local_segment_to_grid(lr%wfd,iseg,&
+                 lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+            do i=i0,i1
+               ind_f=lr%wfd%nvctr_c+7*lr%wfd%nvctr_f+lr%wfd%nvctr_c+7*(i-i0+jj-1)
+               do iterm=1,nterm
+                  psi(ind_f+1)=psi(ind_f+1)+im_cmplx_prod(&
+                       wx(1,i,2,iterm),wy(1,i2,1,iterm),wz(1,i3,1,iterm))
+                  psi(ind_f+2)=psi(ind_f+2)+im_cmplx_prod(&
+                       wx(1,i,1,iterm),wy(1,i2,2,iterm),wz(1,i3,1,iterm))
+                  psi(ind_f+3)=psi(ind_f+3)+im_cmplx_prod(&
+                       wx(1,i,2,iterm),wy(1,i2,2,iterm),wz(1,i3,1,iterm))
+                  psi(ind_f+4)=psi(ind_f+4)+im_cmplx_prod(&
+                       wx(1,i,1,iterm),wy(1,i2,1,iterm),wz(1,i3,2,iterm))
+                  psi(ind_f+5)=psi(ind_f+5)+im_cmplx_prod(&
+                       wx(1,i,2,iterm),wy(1,i2,1,iterm),wz(1,i3,2,iterm))
+                  psi(ind_f+6)=psi(ind_f+6)+im_cmplx_prod(&
+                       wx(1,i,1,iterm),wy(1,i2,2,iterm),wz(1,i3,2,iterm))
+                  psi(ind_f+7)=psi(ind_f+7)+im_cmplx_prod(&
+                       wx(1,i,2,iterm),wy(1,i2,2,iterm),wz(1,i3,2,iterm))
+               end do
+            end do
+         end do
+!!$  end if
+      end if
+
+!!$omp end parallel
+
+    contains
+
+      !> Real part of the complex product
+      pure function re_cmplx_prod(a,b,c)
+        use liborbs_precisions
+        implicit none
+        real(wp), dimension(2), intent(in) :: a,b,c
+        real(wp) :: re_cmplx_prod
+
+        re_cmplx_prod=a(1)*b(1)*c(1) &
+             -a(1)*b(2)*c(2) &
+             -a(2)*b(1)*c(2) &
+             -a(2)*b(2)*c(1)
+
+      END FUNCTION re_cmplx_prod
+
+
+      !> Imaginary part of the complex product
+      pure function im_cmplx_prod(a,b,c)
+        use liborbs_precisions
+        implicit none
+        real(wp), dimension(2), intent(in) :: a,b,c
+        real(wp) :: im_cmplx_prod
+
+        im_cmplx_prod=-a(2)*b(2)*c(2) &
+             +a(2)*b(1)*c(1) &
+             +a(1)*b(2)*c(1) &
+             +a(1)*b(1)*c(2)
+
+      END FUNCTION im_cmplx_prod
+
+
+    END SUBROUTINE acc_from_tensprod
+    
+    !> Accumulate 3d projector in real form from a tensor produc decomposition
+    !! using complex gaussians
+    subroutine acc_from_tensprod_cossin(lr,ncplx,  cossinfacts ,nterm,wx,wy,wz,psi)
+      use liborbs_precisions
+      use liborbs_errors
+      use compression
+      implicit none
+      integer, intent(in) :: nterm, ncplx
+      type(locreg_descriptors), intent(in) :: lr
+      real(wp), dimension(2,ncplx,0:lr%mesh_coarse%ndims(1)-1,2,nterm), intent(in) :: wx
+      real(wp), dimension(2,ncplx,0:lr%mesh_coarse%ndims(2)-1,2,nterm), intent(in) :: wy
+      real(wp), dimension(2,ncplx,0:lr%mesh_coarse%ndims(3)-1,2,nterm), intent(in) :: wz
+      real(wp) :: cossinfacts(2,nterm)
+      real(wp), dimension(array_dim(lr)*ncplx), intent(inout) :: psi
+      !local variables
+      integer :: iseg,i,i0,i1,i2,i3,jj,ind_c,ind_f,iterm,nvctr
+      !real(wp) :: re_cmplx_prod,im_cmplx_prod
+      !real(wp) :: re_re_cmplx_prod,re_im_cmplx_prod,im_re_cmplx_prod,im_im_cmplx_prod
+
+!!$omp parallel default(private) shared(lr%nseg_c,lr%wfd,lr%d) &
+!!$omp shared(psi,wx,wy,wz,lr%wfd%nvctr_c) &
+!!$omp shared(nterm,lr%wfd%nvctr_f,lr%wfd%nseg_f)
+      if (ncplx == 1) then
+         nvctr=0
+         do iseg=1,lr%wfd%nseg_c
+            call segment_to_grid(lr%wfd,&
+                 lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+            do i=i0,i1
+               ind_c=i-i0+jj
+               do iterm=1,nterm
+                  psi(ind_c)=psi(ind_c)+re_cmplx_prod(&
+                       wx(1,1,i,1,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,1,iterm))*cossinfacts(1,iterm)
+               end do
+               nvctr=nvctr+1
+            end do
+         end do
+         if (f_err_raise(nvctr /=  lr%wfd%nvctr_c, 'nvctr /= nvctr_c ' // trim(yaml_toa(nvctr)) &
+              // trim(yaml_toa(lr%wfd%nvctr_c)), err_id = LIBORBS_LOCREG_ERROR())) return
+!!$  end if
+
+!!$  if(ithread .eq. 1 .or. nthread .eq. 1) then
+         ! Other terms: fine projector components
+         nvctr=0
+         do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
+            call segment_to_grid(lr%wfd,iseg,&
+                 lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+            do i=i0,i1
+               ind_f=lr%wfd%nvctr_c+7*(i-i0+jj-1)
+               do iterm=1,nterm
+                  psi(ind_f+1)=psi(ind_f+1)+re_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,1,iterm))*cossinfacts(1,iterm)
+                  psi(ind_f+2)=psi(ind_f+2)+re_cmplx_prod(&
+                       wx(1,1,i,1,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,1,iterm))*cossinfacts(1,iterm)
+                  psi(ind_f+3)=psi(ind_f+3)+re_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,1,iterm))*cossinfacts(1,iterm)
+                  psi(ind_f+4)=psi(ind_f+4)+re_cmplx_prod(&
+                       wx(1,1,i,1,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,2,iterm))*cossinfacts(1,iterm)
+                  psi(ind_f+5)=psi(ind_f+5)+re_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,2,iterm))*cossinfacts(1,iterm)
+                  psi(ind_f+6)=psi(ind_f+6)+re_cmplx_prod(&
+                       wx(1,1,i,1,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,2,iterm))*cossinfacts(1,iterm)
+                  psi(ind_f+7)=psi(ind_f+7)+re_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,2,iterm))*cossinfacts(1,iterm)
+               end do
+               nvctr=nvctr+1
+            end do
+         end do
+         if (f_err_raise(nvctr /=  lr%wfd%nvctr_f, 'nvctr /= nvctr_f ' // trim(yaml_toa(nvctr)) &
+              // trim(yaml_toa(lr%wfd%nvctr_f)), err_id = LIBORBS_LOCREG_ERROR())) return
+!!$  end if
+
+         !now the imaginary part
+
+!!$  if((ithread == 0 .and. nthread <= 2) .or. ithread == 2) then
+         ! Other terms: coarse projector components
+         ! coarse part
+         do iseg=1,lr%wfd%nseg_c
+            call segment_to_grid(lr%wfd,iseg,&
+                 lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+            do i=i0,i1
+               ind_c=i-i0+jj
+               do iterm=1,nterm
+                  psi(ind_c)=psi(ind_c)+im_cmplx_prod(&
+                       wx(1,1, i,1,iterm),wy(1,1, i2,1,iterm),wz(1,1, i3,1,iterm))*cossinfacts(2,iterm)
+               end do
+            end do
+         end do
+
+!!$  end if
+
+!!$  if((ithread .eq. 1 .and. nthread <=3) .or. nthread .eq. 1 .or. ithread == 3) then
+         ! Other terms: fine projector components
+         do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
+            call segment_to_grid(lr%wfd,iseg,&
+                 lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+            do i=i0,i1
+               ind_f=lr%wfd%nvctr_c+7*(i-i0+jj-1)
+               do iterm=1,nterm
+                  psi(ind_f+1)=psi(ind_f+1)+im_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,1,iterm))*cossinfacts(2,iterm)
+                  psi(ind_f+2)=psi(ind_f+2)+im_cmplx_prod(&
+                       wx(1,1,i,1,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,1,iterm))*cossinfacts(2,iterm)
+                  psi(ind_f+3)=psi(ind_f+3)+im_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,1,iterm))*cossinfacts(2,iterm)
+                  psi(ind_f+4)=psi(ind_f+4)+im_cmplx_prod(&
+                       wx(1,1,i,1,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,2,iterm))*cossinfacts(2,iterm)
+                  psi(ind_f+5)=psi(ind_f+5)+im_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,2,iterm))*cossinfacts(2,iterm)
+                  psi(ind_f+6)=psi(ind_f+6)+im_cmplx_prod(&
+                       wx(1,1,i,1,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,2,iterm))*cossinfacts(2,iterm)
+                  psi(ind_f+7)=psi(ind_f+7)+im_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,2,iterm))*cossinfacts(2,iterm)
+               end do
+            end do
+         end do
+      else if (ncplx ==2) then
+
+         nvctr=0
+         do iseg=1,lr%wfd%nseg_c
+            call segment_to_grid(lr%wfd,iseg,&
+                 lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+
+            do i=i0,i1
+               ind_c=i-i0+jj
+               do iterm=1,nterm
+                  psi(ind_c)=psi(ind_c)+re_re_cmplx_prod(&
+                       wx(1,1, i,1,iterm),wy(1,1, i2,1,iterm),wz(1,1, i3,1,iterm))*cossinfacts(1,iterm)
+               end do
+               nvctr=nvctr+1
+            end do
+
+            do i=i0,i1
+               ind_c= array_dim(lr) + i-i0+jj
+               do iterm=1,nterm
+                  psi(ind_c)=psi(ind_c)+im_re_cmplx_prod(&
+                       wx(1,1, i,1,iterm),wy(1,1, i2,1,iterm),wz(1,1, i3,1,iterm))*cossinfacts(1,iterm)
+               end do
+            end do
+
+
+
+         end do
+         if (f_err_raise(nvctr /=  lr%wfd%nvctr_c, 'nvctr /= nvctr_c ' // trim(yaml_toa(nvctr)) &
+              // trim(yaml_toa(lr%wfd%nvctr_c)), err_id = LIBORBS_LOCREG_ERROR())) return
+!!$  end if
+
+!!$  if(ithread .eq. 1 .or. nthread .eq. 1) then
+         ! Other terms: fine projector components
+         nvctr=0
+         do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
+            call segment_to_grid(lr%wfd,iseg,&
+                 lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+            do i=i0,i1
+               ind_f=lr%wfd%nvctr_c+7*(i-i0+jj-1)
+               do iterm=1,nterm
+                  psi(ind_f+1)=psi(ind_f+1)+re_re_cmplx_prod(&
+                       wx(1, 1,i,2,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,1,iterm))*cossinfacts(1,iterm)
+                  psi(ind_f+2)=psi(ind_f+2)+re_re_cmplx_prod(&
+                       wx(1,1,i,1,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,1,iterm))*cossinfacts(1,iterm)
+                  psi(ind_f+3)=psi(ind_f+3)+re_re_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,1,iterm))*cossinfacts(1,iterm)
+                  psi(ind_f+4)=psi(ind_f+4)+re_re_cmplx_prod(&
+                       wx(1,1,i,1,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,2,iterm))*cossinfacts(1,iterm)
+                  psi(ind_f+5)=psi(ind_f+5)+re_re_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,2,iterm))*cossinfacts(1,iterm)
+                  psi(ind_f+6)=psi(ind_f+6)+re_re_cmplx_prod(&
+                       wx(1,1,i,1,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,2,iterm))*cossinfacts(1,iterm)
+                  psi(ind_f+7)=psi(ind_f+7)+re_re_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,2,iterm))*cossinfacts(1,iterm)
+               end do
+               nvctr=nvctr+1
+            end do
+
+            do i=i0,i1
+               ind_f=array_dim(lr) +  lr%wfd%nvctr_c+7*(i-i0+jj-1)
+               do iterm=1,nterm
+                  psi(ind_f+1)=psi(ind_f+1)+im_re_cmplx_prod(&
+                       wx(1, 1,i,2,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,1,iterm))*cossinfacts(1,iterm)
+                  psi(ind_f+2)=psi(ind_f+2)+im_re_cmplx_prod(&
+                       wx(1,1,i,1,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,1,iterm))*cossinfacts(1,iterm)
+                  psi(ind_f+3)=psi(ind_f+3)+im_re_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,1,iterm))*cossinfacts(1,iterm)
+                  psi(ind_f+4)=psi(ind_f+4)+im_re_cmplx_prod(&
+                       wx(1,1,i,1,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,2,iterm))*cossinfacts(1,iterm)
+                  psi(ind_f+5)=psi(ind_f+5)+im_re_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,2,iterm))*cossinfacts(1,iterm)
+                  psi(ind_f+6)=psi(ind_f+6)+im_re_cmplx_prod(&
+                       wx(1,1,i,1,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,2,iterm))*cossinfacts(1,iterm)
+                  psi(ind_f+7)=psi(ind_f+7)+im_re_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,2,iterm))*cossinfacts(1,iterm)
+               end do
+            end do
+
+
+         end do
+         if (f_err_raise(nvctr /=  lr%wfd%nvctr_f, 'nvctr /= nvctr_f ' // trim(yaml_toa(nvctr)) &
+              // trim(yaml_toa(lr%wfd%nvctr_f)), err_id = LIBORBS_LOCREG_ERROR())) return
+!!$  end if
+
+         !now the imaginary part
+
+!!$  if((ithread == 0 .and. nthread <= 2) .or. ithread == 2) then
+         ! Other terms: coarse projector components
+         ! coarse part
+         do iseg=1,lr%wfd%nseg_c
+            call segment_to_grid(lr%wfd,iseg,&
+                 lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+
+            do i=i0,i1
+               ind_c=i-i0+jj
+               do iterm=1,nterm
+                  psi(ind_c)=psi(ind_c)+re_im_cmplx_prod(&
+                       wx(1,1, i,1,iterm),wy(1,1, i2,1,iterm),wz(1,1, i3,1,iterm))*cossinfacts(2,iterm)
+               end do
+            end do
+
+            do i=i0,i1
+               ind_c=array_dim(lr) + i-i0+jj
+               do iterm=1,nterm
+                  psi(ind_c)=psi(ind_c)+im_im_cmplx_prod(&
+                       wx(1,1, i,1,iterm),wy(1,1, i2,1,iterm),wz(1,1, i3,1,iterm))*cossinfacts(2,iterm)
+               end do
+            end do
+
+         end do
+
+!!$  end if
+
+!!$  if((ithread .eq. 1 .and. nthread <=3) .or. nthread .eq. 1 .or. ithread == 3) then
+         ! Other terms: fine projector components
+         do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
+            call segment_to_grid(lr%wfd,iseg,&
+                 lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
+
+            do i=i0,i1
+               ind_f=lr%wfd%nvctr_c+7*(i-i0+jj-1)
+               do iterm=1,nterm
+                  psi(ind_f+1)=psi(ind_f+1)+re_im_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,1,iterm))*cossinfacts(2,iterm)
+                  psi(ind_f+2)=psi(ind_f+2)+re_im_cmplx_prod(&
+                       wx(1,1,i,1,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,1,iterm))*cossinfacts(2,iterm)
+                  psi(ind_f+3)=psi(ind_f+3)+re_im_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,1,iterm))*cossinfacts(2,iterm)
+                  psi(ind_f+4)=psi(ind_f+4)+re_im_cmplx_prod(&
+                       wx(1,1,i,1,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,2,iterm))*cossinfacts(2,iterm)
+                  psi(ind_f+5)=psi(ind_f+5)+re_im_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,2,iterm))*cossinfacts(2,iterm)
+                  psi(ind_f+6)=psi(ind_f+6)+re_im_cmplx_prod(&
+                       wx(1,1,i,1,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,2,iterm))*cossinfacts(2,iterm)
+                  psi(ind_f+7)=psi(ind_f+7)+re_im_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,2,iterm))*cossinfacts(2,iterm)
+               end do
+            end do
+
+            do i=i0,i1
+               ind_f=array_dim(lr) +lr%wfd%nvctr_c+7*(i-i0+jj-1)
+               do iterm=1,nterm
+                  psi(ind_f+1)=psi(ind_f+1)+im_im_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,1,iterm))*cossinfacts(2,iterm)
+                  psi(ind_f+2)=psi(ind_f+2)+im_im_cmplx_prod(&
+                       wx(1,1,i,1,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,1,iterm))*cossinfacts(2,iterm)
+                  psi(ind_f+3)=psi(ind_f+3)+im_im_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,1,iterm))*cossinfacts(2,iterm)
+                  psi(ind_f+4)=psi(ind_f+4)+im_im_cmplx_prod(&
+                       wx(1,1,i,1,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,2,iterm))*cossinfacts(2,iterm)
+                  psi(ind_f+5)=psi(ind_f+5)+im_im_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,2,iterm))*cossinfacts(2,iterm)
+                  psi(ind_f+6)=psi(ind_f+6)+im_im_cmplx_prod(&
+                       wx(1,1,i,1,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,2,iterm))*cossinfacts(2,iterm)
+                  psi(ind_f+7)=psi(ind_f+7)+im_im_cmplx_prod(&
+                       wx(1,1,i,2,iterm),wy(1,1,i2,2,iterm),wz(1,1,i3,2,iterm))*cossinfacts(2,iterm)
+               end do
+            end do
+
+         end do
+
+      end if
+
+!!$omp end parallel
+
+    contains
+
+      !> Real part of the complex product
+      pure function re_cmplx_prod(a,b,c)
+        use liborbs_precisions
+        implicit none
+        real(wp), dimension(2), intent(in) :: a,b,c
+        real(wp) :: re_cmplx_prod
+
+        re_cmplx_prod=a(1)*b(1)*c(1) &
+             -a(1)*b(2)*c(2) &
+             -a(2)*b(1)*c(2) &
+             -a(2)*b(2)*c(1)
+
+      END FUNCTION re_cmplx_prod
+
+
+      !> Imaginary part of the complex product
+      pure function im_cmplx_prod(a,b,c)
+        use liborbs_precisions
+        implicit none
+        real(wp), dimension(2), intent(in) :: a,b,c
+        real(wp) :: im_cmplx_prod
+
+        im_cmplx_prod=-a(2)*b(2)*c(2) &
+             +a(2)*b(1)*c(1) &
+             +a(1)*b(2)*c(1) &
+             +a(1)*b(1)*c(2)
+
+      END FUNCTION im_cmplx_prod
+
+
+      pure function re_re_cmplx_prod(a,b,c)
+        use liborbs_precisions
+        implicit none
+        real(wp), dimension(2,2), intent(in) :: a,b,c
+        real(wp) :: re_re_cmplx_prod
+        !  real(wp) :: re_cmplx_prod
+
+        re_re_cmplx_prod=re_cmplx_prod( a(1,1),b(1,1),c(1,1)) &
+             -re_cmplx_prod( a(1,1),b(1,2),c(1,2)) &
+             -re_cmplx_prod( a(1,2),b(1,1),c(1,2)) &
+             -re_cmplx_prod( a(1,2),b(1,2),c(1,1))
+      END FUNCTION re_re_cmplx_prod
+
+
+      pure function im_re_cmplx_prod(a,b,c)
+        use liborbs_precisions
+        implicit none
+        real(wp), dimension(2,2), intent(in) :: a,b,c
+        real(wp) :: im_re_cmplx_prod
+        !real(wp) :: re_cmplx_prod
+
+        im_re_cmplx_prod=-re_cmplx_prod(a(1,2),b(1,2),c(1,2)) &
+             +re_cmplx_prod(a(1,2),b(1,1),c(1,1)) &
+             +re_cmplx_prod(a(1,1),b(1,2),c(1,1)) &
+             +re_cmplx_prod(a(1,1),b(1,1),c(1,2))
+
+      END FUNCTION im_re_cmplx_prod
+
+
+      pure function re_im_cmplx_prod(a,b,c)
+        use liborbs_precisions
+        implicit none
+        real(wp), dimension(2,2), intent(in) :: a,b,c
+        real(wp) :: re_im_cmplx_prod
+        !real(wp) :: im_cmplx_prod
+
+        re_im_cmplx_prod=im_cmplx_prod( a(1,1),b(1,1),c(1,1)) &
+             -im_cmplx_prod( a(1,1),b(1,2),c(1,2)) &
+             -im_cmplx_prod( a(1,2),b(1,1),c(1,2)) &
+             -im_cmplx_prod( a(1,2),b(1,2),c(1,1))
+
+      END FUNCTION re_im_cmplx_prod
+
+
+      pure function im_im_cmplx_prod(a,b,c)
+        use liborbs_precisions
+        implicit none
+        real(wp), dimension(2,2), intent(in) :: a,b,c
+        real(wp) :: im_im_cmplx_prod
+        !real(wp) :: im_cmplx_prod
+
+        im_im_cmplx_prod=-im_cmplx_prod(a(1,2),b(1,2),c(1,2)) &
+             +im_cmplx_prod(a(1,2),b(1,1),c(1,1)) &
+             +im_cmplx_prod(a(1,1),b(1,2),c(1,1)) &
+             +im_cmplx_prod(a(1,1),b(1,1),c(1,2))
+      END FUNCTION im_im_cmplx_prod
+
+    END SUBROUTINE acc_from_tensprod_cossin
 
 end module locregs
