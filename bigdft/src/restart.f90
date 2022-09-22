@@ -303,8 +303,7 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
   ! there should be one locreg which is defined on all MPI
   ilr_tmp=tmb%lzd%llr_on_all_mpi
   call identify_locreg_proc(ilr_tmp,tmb%orbs,source)
-  call wfd_keys_broadcast(tmb%Lzd%Llr(ilr_tmp)%wfd,source,bigdft_mpi%mpi_comm)
-  call ensure_locreg_bounds(tmb%Lzd%Llr(ilr_tmp))
+  call lr_broadcast_wfd(tmb%Lzd%Llr(ilr_tmp),source,bigdft_mpi%mpi_comm)
 
   iiat_tmp=0
   do iorb=1,tmb%orbs%norb

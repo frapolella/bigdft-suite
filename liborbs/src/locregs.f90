@@ -72,7 +72,7 @@ module locregs
   public :: lr_ocl_init
   public :: draw_locregs
   public :: check_overlap
-  public :: get_isf_offset,ensure_locreg_bounds
+  public :: get_isf_offset,ensure_locreg_bounds, lr_broadcast_wfd
   public :: array_dim, grid_dim
   public :: print_lr_compression
   public :: wnrm
