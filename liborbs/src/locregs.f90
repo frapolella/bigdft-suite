@@ -79,6 +79,12 @@ module locregs
   public :: extract_lr,gather_locreg_storage
   public :: lr_storage_free,lr_storage_init
   public :: steal_lr
+
+  public :: lr_wpdot
+
+  interface lr_wpdot
+     module procedure wpdot_tensorp
+  end interface lr_wpdot
   
   ! Used only in liborbs:
   public :: store_lr, lr_box
@@ -1910,4 +1916,66 @@ contains
 
       wnrm = nrm2(array_dim(lr) * nspinor, arr(1), 1)
     end function wnrm
+
+    subroutine lr_broadcast_wfd(lr, source, mpi_comm, global)
+      use wrapper_MPI
+      implicit none
+      integer, intent(in) :: source
+      type(locreg_descriptors), intent(inout) :: lr
+      integer, intent(in) :: mpi_comm
+      logical, intent(in), optional :: global
+
+      call wfd_keys_broadcast(lr%wfd, source, mpi_comm, global)
+      call ensure_locreg_bounds(lr)
+    end subroutine lr_broadcast_wfd
+
+    function wpdot_tensorp(lr, psi, wprojx, wprojy, wprojz) result(dot)
+      use liborbs_precisions
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+      real(wp), dimension(array_dim(lr)), intent(in) :: psi
+      real(wp), dimension(0:lr%mesh_coarse%ndims(1)-1, 2), intent(in) :: wprojx
+      real(wp), dimension(0:lr%mesh_coarse%ndims(2)-1, 2), intent(in) :: wprojy
+      real(wp), dimension(0:lr%mesh_coarse%ndims(3)-1, 2), intent(in) :: wprojz
+
+      real(wp) :: dot
+      real(wp) :: ovlp_c, ovlp_f1, ovlp_f2, ovlp_f3, ovlp_f4, ovlp_f5, ovlp_f6, ovlp_f7
+      integer :: iseg, i0, i1, i2, i3, jj, i, ii
+      
+      ! coarse part
+      ovlp_c=0.0_wp
+      do iseg=1,lr%wfd%nseg_c
+         call local_segment_to_grid(lr%wfd, iseg, lr%mesh_coarse%ndims(1), &
+              lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2), i0, i1, i2, i3, jj)
+         do i=i0,i1
+            ovlp_c=ovlp_c+psi(i-i0+jj)*wprojx(i,1)*wprojy(i2,1)*wprojz(i3,1)
+         enddo
+      enddo
+
+      ! fine part
+      ovlp_f1=0.0_wp
+      ovlp_f2=0.0_wp
+      ovlp_f3=0.0_wp
+      ovlp_f4=0.0_wp
+      ovlp_f5=0.0_wp
+      ovlp_f6=0.0_wp
+      ovlp_f7=0.0_wp
+      do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
+         call local_segment_to_grid(lr%wfd, iseg, lr%mesh_coarse%ndims(1), &
+              lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2), i0, i1, i2, i3, jj)
+         ii = lr%wfd%nvctr_c + 7 * (jj - i0 - 1)
+         do i=i0,i1
+            ovlp_f1=ovlp_f1+psi(ii + 7*i + 1)*wprojx(i,2)*wprojy(i2,1)*wprojz(i3,1)
+            ovlp_f2=ovlp_f2+psi(ii + 7*i + 2)*wprojx(i,1)*wprojy(i2,2)*wprojz(i3,1)
+            ovlp_f3=ovlp_f3+psi(ii + 7*i + 3)*wprojx(i,2)*wprojy(i2,2)*wprojz(i3,1)
+            ovlp_f4=ovlp_f4+psi(ii + 7*i + 4)*wprojx(i,1)*wprojy(i2,1)*wprojz(i3,2)
+            ovlp_f5=ovlp_f5+psi(ii + 7*i + 5)*wprojx(i,2)*wprojy(i2,1)*wprojz(i3,2)
+            ovlp_f6=ovlp_f6+psi(ii + 7*i + 6)*wprojx(i,1)*wprojy(i2,2)*wprojz(i3,2)
+            ovlp_f7=ovlp_f7+psi(ii + 7*i + 7)*wprojx(i,2)*wprojy(i2,2)*wprojz(i3,2)
+         enddo
+      enddo
+
+      dot=ovlp_c+ovlp_f1+ovlp_f2+ovlp_f3+ovlp_f4+ovlp_f5+ovlp_f6+ovlp_f7
+    end function wpdot_tensorp
+
 end module locregs
