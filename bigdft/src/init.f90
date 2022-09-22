@@ -46,12 +46,9 @@ subroutine createWavefunctionsDescriptors(iproc,hx,hy,hz,atoms,rxyz,&
   n2=Glr%mesh_coarse%ndims(2)-1
   n3=Glr%mesh_coarse%ndims(3)-1
 
-  !assign geocode and the starting points
-!!$  Glr%geocode=atoms%astruct%geocode
-
   ! determine localization region for all orbitals, but do not yet fill the descriptor arrays
-  logrid_c = f_malloc_ptr((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid_c')
-  logrid_f = f_malloc_ptr((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid_f')
+  logrid_c = f_malloc_ptr(Glr%mesh_coarse%ndims,id='logrid_c')
+  logrid_f = f_malloc_ptr(Glr%mesh_coarse%ndims,id='logrid_f')
 
   ! coarse/fine grid quantities
   if (atoms%astruct%ntypes > 0) then
@@ -63,14 +60,7 @@ subroutine createWavefunctionsDescriptors(iproc,hx,hy,hz,atoms,rxyz,&
      logrid_c=.true.
      logrid_f=.true.
   end if
-  call wfd_from_grids(logrid_c,logrid_f,calculate_bounds,Glr)
-
-  if (domain_geocode(atoms%astruct%dom) == 'P' .and. .not. Glr%hybrid_on .and. Glr%wfd%nvctr_c /= (n1+1)*(n2+1)*(n3+1) ) then
-     if (iproc ==0) then
-        call yaml_warning('The coarse grid does not fill the entire periodic box. '// &
-             & 'Errors due to translational invariance breaking may occur')
-     end if
-  end if
+  call init_glr_from_grids(Glr,logrid_c,logrid_f,calculate_bounds,iproc==0)
 
   output_denspot_ = .false.
   if (present(output_denspot)) output_denspot_ = output_denspot
@@ -85,77 +75,6 @@ subroutine createWavefunctionsDescriptors(iproc,hx,hy,hz,atoms,rxyz,&
   call timing(iproc,'CrtDescriptors','OF')
   call f_release_routine()
 END SUBROUTINE createWavefunctionsDescriptors
-
-
-!> Calculate wavelet descriptors from the the grids
-subroutine wfd_from_grids(logrid_c, logrid_f, calculate_bounds, Glr)
-   use f_precisions, only: f_byte
-   use locregs
-   use compression
-   use bounds, only: locreg_bounds_from_grids, make_bounds_per, make_all_ib_per
-   use at_domain, only: domain_geocode
-   use module_bigdft_arrays
-   use module_bigdft_errors
-   !use yaml_output
-   implicit none
-   !Arguments
-   type(locreg_descriptors), intent(inout) :: Glr
-   logical,intent(in) :: calculate_bounds
-   logical(f_byte), dimension(0:Glr%mesh_coarse%ndims(1)-1,&
-        0:Glr%mesh_coarse%ndims(2)-1,0:Glr%mesh_coarse%ndims(2)-1), intent(in) :: logrid_c,logrid_f
-   !local variables
-   character(len=*), parameter :: subname='wfd_from_grids'
-   integer :: n1,n2,n3
-
-   !assign the dimensions to improve (a little) readability
-   n1=Glr%mesh_coarse%ndims(1)-1
-   n2=Glr%mesh_coarse%ndims(2)-1
-   n3=Glr%mesh_coarse%ndims(3)-1
-
-   call init_wfd_from_full_grids(Glr%wfd, n1, n2, n3, logrid_c, logrid_f)
-   if (Glr%wfd%nseg_c == 0) then
-      ! Check if the number of seg_c (Glr%wfd%nseg_c) > 0
-      !call yaml_warning('There is no coarse grid points (nseg_c=0)!')
-      call f_err_throw('There are no coarse grid points (nseg_c=0)! '//&
-           'Control if the atomic positions have been specified.', &
-           err_name='BIGDFT_RUNTIME_ERROR')
-      !stop
-   end if
-
-   !that is the point where the association is given
-   !one should consider the possiblity of associating the
-   !arrays with f_associate
-
-!!$   call f_free_ptr(Glr%wfd%keygloc)
-!!$   Glr%wfd%keygloc => Glr%wfd%keyglob
-!!$
-!!$   call f_free_ptr(Glr%wfd%keyvloc)
-!!$   Glr%wfd%keyvloc => Glr%wfd%keyvglob
-
-   ! Copy the information of keyglob to keygloc for Glr (just pointing leads to problem during the deallocation of wfd)
-!!$   do i = lbound(Glr%wfd%keyglob,1),ubound(Glr%wfd%keyglob,1)
-!!$      do j = lbound(Glr%wfd%keyglob,2),ubound(Glr%wfd%keyglob,2)
-!!$         Glr%wfd%keygloc(i,j) = Glr%wfd%keyglob(i,j)
-!!$      end do
-!!$   end do
-
- !for free BC admits the bounds arrays
-!!$   if (calculate_bounds .and. Glr%geocode == 'F' ) then
-   if (calculate_bounds .and. domain_geocode(Glr%mesh%dom) == 'F' ) then
-      call locreg_bounds_from_grids(n1,n2,n3,Glr%nboxf, &
-           logrid_c,logrid_f,Glr%bounds)
-   end if
-
-!!$   if (calculate_bounds .and. Glr%geocode == 'P' .and. Glr%hybrid_on) then
-   if (calculate_bounds .and. domain_geocode(Glr%mesh%dom) == 'P' .and. Glr%hybrid_on) then
-      call make_bounds_per(n1,n2,n3,Glr%nboxf,Glr%bounds,Glr%wfd)
-      call make_all_ib_per(n1,n2,n3,Glr%nboxf,&
-         &   Glr%bounds%kb%ibxy_f,Glr%bounds%sb%ibxy_ff,Glr%bounds%sb%ibzzx_f,Glr%bounds%sb%ibyyzz_f,&
-         &   Glr%bounds%kb%ibyz_f,Glr%bounds%gb%ibyz_ff,Glr%bounds%gb%ibzxx_f,Glr%bounds%gb%ibxxyy_f)
-   endif
-
-END SUBROUTINE wfd_from_grids
-
 
 !> Determine localization region for all projectors, but do not yet fill the descriptor arrays
 subroutine createProjectorsArrays(lr,rxyz,at,orbs,&

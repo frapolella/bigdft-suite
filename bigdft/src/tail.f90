@@ -16,7 +16,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   use module_precisions
   use module_types
   use yaml_output
-  use module_interfaces, only: orbitals_descriptors
+  use module_interfaces, only: orbitals_descriptors, export_grids
   use psp_projectors_base
   use gaussians, only: gaussian_basis
   use public_enums
@@ -155,52 +155,14 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   call fill_logrid(mesh,0,nb1,0,nb2,0,nb3,0,at%astruct%nat,at%astruct%ntypes,at%astruct%iatype,txyz, & 
        at%radii_cf(1,2),frmult,logrid_f)
 
-  call init_wfd_from_full_grids(lr%wfd, nb1, nb2, nb3, logrid_c, logrid_f)
-  
-  if (iproc == 0) then
-     call yaml_mapping_open('Coarse resolution grid',flow=.true.)
-     call yaml_map('Segments',lr%wfd%nseg_c)
-     call yaml_map('Points',lr%wfd%nvctr_c)
-     call yaml_mapping_close()
-     call yaml_mapping_open('Fine resolution grid',flow=.true.)
-     call yaml_map('Segments',lr%wfd%nseg_f)
-     call yaml_map('Points',lr%wfd%nvctr_f)
-     call yaml_mapping_close()
-  end if
-
-  call locreg_bounds_from_grids(nb1,nb2,nb3,lr%nboxf,logrid_c, logrid_f, lr%bounds)
+  call init_glr_from_grids(lr, logrid_c, logrid_f, .true., iproc == 0)
+  if (iproc == 0) call print_lr_compression(lr)
 
   ! Create the file grid.xyz to visualize the grid of functions
   if (iproc ==0 .and. output_denspot) then
      call yaml_comment('Writing the file describing the new atomic positions of the effective system')
-     !write(*,'(1x,a)')&
-     !     'Writing the file describing the new atomic positions of the effective system'
-     open(unit=22,file='grid_tail.xyz',status='unknown') !here the output directory can be passed
-     write(22,*) lr%wfd%nvctr_c+lr%wfd%nvctr_f,' atomic' 
-     write(22,*)'complete simulation grid for the tail correction'
-     do iat=1,at%astruct%nat
-        write(22,'(a6,2x,3(1x,e12.5),3x)') &
-             trim(at%astruct%atomnames(at%astruct%iatype(iat))),txyz(1,iat),txyz(2,iat),txyz(3,iat)
-     enddo
-     do i3=0,nb3  
-        do i2=0,nb2  
-           do i1=0,nb1
-              if (logrid_c(i1,i2,i3))&
-                   write(22,'(a4,2x,3(1x,e10.3))') &
-                   '  g ',real(i1,kind=8)*hgrid(1),real(i2,kind=8)*hgrid(1),real(i3,kind=8)*hgrid(1)
-           enddo
-        enddo
-     end do
-     do i3=0,nb3 
-        do i2=0,nb2 
-           do i1=0,nb1
-              if (logrid_f(i1,i2,i3))&
-                   write(22,'(a4,2x,3(1x,e10.3))') &
-                   '  G ',real(i1,kind=8)*hgrid(1),real(i2,kind=8)*hgrid(1),real(i3,kind=8)*hgrid(1)
-           enddo
-        enddo
-     enddo
-     close(22)
+     call export_grids("grid_tail.xyz", at, txyz, hgrid(1), hgrid(2), hgrid(3), &
+          nb1, nb2, nb3, logrid_c, logrid_f)
   endif
 
   call f_free(logrid_c)
