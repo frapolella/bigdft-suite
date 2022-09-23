@@ -629,7 +629,7 @@ subroutine gaussians_to_wavelets_orb(ncplx,lr,hx,hy,hz,kx,ky,kz,G,wfn_gau,psi)
            if (wfn_gau(icoeff) /= 0.0_wp) then
               if (nterms + nterm*ng > nterms_max) then
                  !accumulate wavefuncton
-                 call lr_accumulate(lr,ncplx,nterms,wx,wy,wz,psi)
+                 call lr_accumulate(lr,ncplx,nterms,wx,wy,wz,ncplx,psi)
                  iterm=1
                  nterms=0
               end if
@@ -674,7 +674,7 @@ subroutine gaussians_to_wavelets_orb(ncplx,lr,hx,hy,hz,kx,ky,kz,G,wfn_gau,psi)
   call gaudim_check(iexpo,icoeff,ishell,G%nexpo,G%ncoeff,G%nshltot)
 
   !accumulate wavefunction
-  call lr_accumulate(lr,ncplx,nterms,wx,wy,wz,psi)
+  call lr_accumulate(lr,ncplx,nterms,wx,wy,wz,ncplx,psi)
 !psi=1.d0
 
   call f_free(wx)

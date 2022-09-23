@@ -441,7 +441,7 @@ contains
             & call f_err_throw("Missing global region for 1D seprable method.", &
             & err_name = 'BIGDFT_RUNTIME_ERROR')
        ! Workarrays for the projector creation
-       call allocate_workarrays_projectors(glr%mesh_coarse%ndims, iter%wpr)
+       call allocate_workarrays_projectors(iter%glr%mesh_coarse%ndims, iter%wpr)
     else if (iter%method == PROJECTION_RS_COLLOCATION .or. &
          & iter%method == PROJECTION_MP_COLLOCATION) then
        iter%proj_tmp = f_malloc_ptr(int(iter%lr%mesh%ndim, kind=f_long), &
@@ -575,9 +575,8 @@ contains
           gau_cut = UNINITIALIZED(gau_cut)
           if (associated(iter%parent%pawtab)) gau_cut = iter%parent%pawtab%rpaw
           call gaussian_iter_to_wavelets_separable(iter%parent%gbasis, iter%giter, &
-               & ider, iter%glr%mesh_coarse, iter%lr, gau_cut, &
-               & iter%parent%rxyz, iter%kpoint, iter%cplx, iter%wpr, &
-               & iter%proj, iter%proj_tmp)
+               ider, iter%lr, gau_cut, iter%parent%rxyz, iter%kpoint, iter%cplx, &
+               iter%wpr, iter%proj, iter%proj_tmp)
        else if (iter%method == PROJECTION_RS_COLLOCATION) then
           call gaussian_iter_to_wavelets_collocation(iter%parent%gbasis, iter%giter, &
                & ider, iter%lr, iter%parent%rxyz, iter%cplx, iter%proj, &
@@ -688,6 +687,24 @@ contains
           nlpsp%projs(ireg)%region%plr%wfd%keyglob(1,iseg)=j0
           nlpsp%projs(ireg)%region%plr%wfd%keyglob(2,iseg)=j1
        end do
+       n1 = nlpsp%projs(ireg)%region%plr%mesh_coarse%ndims(1)
+       n2 = nlpsp%projs(ireg)%region%plr%mesh_coarse%ndims(1)
+       nlpsp%projs(ireg)%region%plr%mesh_coarse%ndims = nlpsp%projs(ireg)%region%plr%mesh_coarse%ndims + 2 * nbuf
+       nb1 = nlpsp%projs(ireg)%region%plr%mesh_coarse%ndims(1)
+       nb2 = nlpsp%projs(ireg)%region%plr%mesh_coarse%ndims(1)
+       do iseg = 1, nseg
+          call local_segment_to_grid(nlpsp%projs(ireg)%region%plr%wfd, iseg, n1, n1*n2, &
+               i0, i1, i2, i3)
+          i3=i3+nbuf
+          i2=i2+nbuf
+          i1=i1+nbuf
+          i0=i0+nbuf
+          j0=i3*(nb1*nb2) + i2*nb1 + i0+1
+          j1=i3*(nb1*nb2) + i2*nb1 + i1+1
+          nlpsp%projs(ireg)%region%plr%wfd%keygloc(1,iseg)=j0
+          nlpsp%projs(ireg)%region%plr%wfd%keygloc(2,iseg)=j1
+       end do
+       nlpsp%projs(ireg)%region%plr%nboxc(2,:) = nlpsp%projs(ireg)%region%plr%nboxc(2,:) + 2*nbuf
        nlpsp%projs(ireg)%region%plr%mesh%ndims = lr%mesh%ndims
        call f_free_ptr(nlpsp%projs(ireg)%region%lut_tolr)
        call free_tolr_ptr(nlpsp%projs(ireg)%region%tolr)
