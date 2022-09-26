@@ -89,6 +89,7 @@ module locregs
   public :: dump_array_txt, dump_array_bin
   public :: lr_reformat, lr_do_reformat, lr_rewrap
   public :: nullify_interacting_locreg, deallocate_interacting_locreg
+  public :: lr_resize
 
   interface read_array_txt
      module procedure read_array_plain_txt, read_array_compress_txt
@@ -3347,6 +3348,48 @@ contains
            lr%mesh_coarse%ndims(3), psigold, psi)
     end subroutine lr_rewrap_grid
 
+    subroutine lr_resize(lr, ndims0, ndims)
+      implicit none
+      type(locreg_descriptors), intent(inout) :: lr
+      integer, dimension(3), intent(in) :: ndims0, ndims
+
+      integer :: i0, i1, i2, i3, n1, n2, nb1, nb2, iseg, j0, j1
+      integer, dimension(3) :: nbuf
+
+      nbuf = (ndims - ndims0) / 2
+      do iseg = 1, lr%wfd%nseg_c + lr%wfd%nseg_f
+         call segment_to_grid(lr%wfd, iseg, ndims0(1), ndims0(1) * ndims0(2), &
+              i0, i1, i2, i3)
+         i3=i3+nbuf(3)
+         i2=i2+nbuf(2)
+         i1=i1+nbuf(1)
+         i0=i0+nbuf(1)
+         j0=i3*ndims(1)*ndims(2) + i2*ndims(1) + i0+1
+         j1=i3*ndims(1)*ndims(2) + i2*ndims(1) + i1+1
+         lr%wfd%keyglob(1,iseg)=j0
+         lr%wfd%keyglob(2,iseg)=j1
+      end do
+      n1 = lr%mesh_coarse%ndims(1)
+      n2 = lr%mesh_coarse%ndims(1)
+      lr%mesh_coarse%ndims = lr%mesh_coarse%ndims + 2 * nbuf
+      nb1 = lr%mesh_coarse%ndims(1)
+      nb2 = lr%mesh_coarse%ndims(1)
+      do iseg = 1, lr%wfd%nseg_c + lr%wfd%nseg_f
+         call local_segment_to_grid(lr%wfd, iseg, n1, n1*n2, &
+              i0, i1, i2, i3)
+         i3=i3+nbuf(3)
+         i2=i2+nbuf(2)
+         i1=i1+nbuf(1)
+         i0=i0+nbuf(1)
+         j0=i3*(nb1*nb2) + i2*nb1 + i0+1
+         j1=i3*(nb1*nb2) + i2*nb1 + i1+1
+         lr%wfd%keygloc(1,iseg)=j0
+         lr%wfd%keygloc(2,iseg)=j1
+      end do
+      lr%nboxc(2,:) = lr%nboxc(2,:) + 2*nbuf
+      lr%mesh%ndims = ndims
+    end subroutine lr_resize
+
     function lr_n_c_points(lr, i3start, i3end) result(np)
       use compression
       implicit none
@@ -3432,7 +3475,6 @@ contains
             end if
          end if
       end do
-
     end subroutine lr_invert
 
     subroutine lr_count_bucketing(lr, glr, i3offset, toIndex_c, toIndex_f, &

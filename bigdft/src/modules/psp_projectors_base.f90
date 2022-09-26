@@ -632,15 +632,9 @@ contains
     type(locreg_descriptors), intent(in) :: lr, lr0
     real(gp), dimension(3, nlpsp%nregions), intent(in) :: rxyz
 
-    integer :: ireg, iseg, j0, j1, ii, i0, i1, i2, i3, n1, n2, nb1, nb2, nbuf, nseg
+    integer :: ireg
     type(workarrays_tolr) :: w
-    integer, dimension(:), allocatable :: nbsegs_cf,keyg_lin
 
-    nb1 = lr%mesh_coarse%ndims(1)
-    nb2 = lr%mesh_coarse%ndims(2)
-    n1 = lr0%mesh_coarse%ndims(1)
-    n2 = lr0%mesh_coarse%ndims(2)
-    nbuf = (nb1 - n1) / 2
     call create_workarrays_tolr(w, lr)
     do ireg = 1, nlpsp%nregions
        call workarrays_tolr_add_plr(w, nlpsp%projs(ireg)%region%plr)
@@ -648,38 +642,7 @@ contains
     call workarrays_tolr_allocate(w)
     do ireg = 1, nlpsp%nregions
        call atomic_projectors_set_position(nlpsp%pbasis(ireg), rxyz(:, ireg))
-       nseg = nlpsp%projs(ireg)%region%plr%wfd%nseg_c+nlpsp%projs(ireg)%region%plr%wfd%nseg_f
-       do iseg = 1, nseg
-          call segment_to_grid(nlpsp%projs(ireg)%region%plr%wfd, iseg, n1, n1*n2, &
-               i0, i1, i2, i3)
-          i3=i3+nbuf
-          i2=i2+nbuf
-          i1=i1+nbuf
-          i0=i0+nbuf
-          j0=i3*(nb1*nb2) + i2*nb1 + i0+1
-          j1=i3*(nb1*nb2) + i2*nb1 + i1+1
-          nlpsp%projs(ireg)%region%plr%wfd%keyglob(1,iseg)=j0
-          nlpsp%projs(ireg)%region%plr%wfd%keyglob(2,iseg)=j1
-       end do
-       n1 = nlpsp%projs(ireg)%region%plr%mesh_coarse%ndims(1)
-       n2 = nlpsp%projs(ireg)%region%plr%mesh_coarse%ndims(1)
-       nlpsp%projs(ireg)%region%plr%mesh_coarse%ndims = nlpsp%projs(ireg)%region%plr%mesh_coarse%ndims + 2 * nbuf
-       nb1 = nlpsp%projs(ireg)%region%plr%mesh_coarse%ndims(1)
-       nb2 = nlpsp%projs(ireg)%region%plr%mesh_coarse%ndims(1)
-       do iseg = 1, nseg
-          call local_segment_to_grid(nlpsp%projs(ireg)%region%plr%wfd, iseg, n1, n1*n2, &
-               i0, i1, i2, i3)
-          i3=i3+nbuf
-          i2=i2+nbuf
-          i1=i1+nbuf
-          i0=i0+nbuf
-          j0=i3*(nb1*nb2) + i2*nb1 + i0+1
-          j1=i3*(nb1*nb2) + i2*nb1 + i1+1
-          nlpsp%projs(ireg)%region%plr%wfd%keygloc(1,iseg)=j0
-          nlpsp%projs(ireg)%region%plr%wfd%keygloc(2,iseg)=j1
-       end do
-       nlpsp%projs(ireg)%region%plr%nboxc(2,:) = nlpsp%projs(ireg)%region%plr%nboxc(2,:) + 2*nbuf
-       nlpsp%projs(ireg)%region%plr%mesh%ndims = lr%mesh%ndims
+       call lr_resize(nlpsp%projs(ireg)%region%plr, lr0%mesh_coarse%ndims, lr%mesh_coarse%ndims)
        call set_lr_to_lr(nlpsp%projs(ireg)%region, lr, w)
     end do
     call deallocate_workarrays_tolr(w)
