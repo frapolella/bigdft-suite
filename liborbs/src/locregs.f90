@@ -3250,22 +3250,20 @@ contains
 
     subroutine lr_rewrap_array(lr, lr_old, psiold, psi, w_psig)
       use liborbs_precisions
-      use liborbs_errors
       use compression
       use dynamic_memory
       implicit none
       type(locreg_descriptors), intent(in) :: lr, lr_old
       real(wp), dimension(array_dim(lr_old)), intent(in) :: psiold
       real(wp), dimension(array_dim(lr)), intent(out) :: psi
-      real(wp), dimension(lr%mesh_coarse%ndims(1),2, &
-           lr%mesh_coarse%ndims(2),2, &
-           lr%mesh_coarse%ndims(3),2), intent(inout), optional :: w_psig
+      real(wp), dimension( &
+           max(lr%mesh_coarse%ndims(1), lr_old%mesh_coarse%ndims(1)), 2, &
+           max(lr%mesh_coarse%ndims(2), lr_old%mesh_coarse%ndims(2)), 2, &
+           max(lr%mesh_coarse%ndims(3), lr_old%mesh_coarse%ndims(3)), 2 &
+           ), intent(inout), optional :: w_psig
 
       real(wp), dimension(:,:,:,:,:,:), allocatable :: psigold
 
-      if (f_err_raise(any(lr_old%mesh%ndims /= lr%mesh%ndims), &
-           "Cannot rewrap, different dimensions", &
-           err_id = LIBORBS_LOCREG_ERROR())) return
       if (present(w_psig)) then
          call wfd_decompress(lr_old%wfd, &
               lr_old%mesh_coarse%ndims(1), &
@@ -3276,7 +3274,11 @@ contains
               lr%mesh_coarse%ndims(2), &
               lr%mesh_coarse%ndims(3), w_psig, psi)
       else
-         psigold = f_malloc(grid_dim(lr_old),id='psigold')
+         psigold = f_malloc((/ &
+              max(lr%mesh_coarse%ndims(1), lr_old%mesh_coarse%ndims(1)), 2, &
+              max(lr%mesh_coarse%ndims(2), lr_old%mesh_coarse%ndims(2)), 2, &
+              max(lr%mesh_coarse%ndims(3), lr_old%mesh_coarse%ndims(3)), 2 &
+              /), id='psigold')
          call wfd_decompress(lr_old%wfd, &
               lr_old%mesh_coarse%ndims(1), &
               lr_old%mesh_coarse%ndims(2), &

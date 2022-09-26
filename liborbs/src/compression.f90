@@ -1180,20 +1180,25 @@ contains
     implicit none
     type(wavefunctions_descriptors), intent(in) :: wfd
     integer, intent(in) :: n1, n2, n3
-    real(wp), dimension(0:n1-1, 2, 0:n2-1, 2, 0:n3-1, 2), intent(out) :: full
+    real(wp), dimension(:, :, :, :, :, :), intent(out) :: full
     real(wp), dimension(wfd%nvctr_c + 7 * wfd%nvctr_f), intent(in) :: arr
 
-    integer :: iseg, n12, i0, i1, i2, i3, jj, i
+    integer :: iseg, n12, i0, i1, i2, i3, jj, i, nd1, nd2, nd3
 
     call f_zero(full)
     n12 = n1 * n2
+    nd1 = (size(full, 1) - n1) / 2 + 1
+    nd2 = (size(full, 3) - n2) / 2 + 1
+    nd3 = (size(full, 5) - n3) / 2 + 1
     
-    !$omp parallel default(private) shared(wfd,arr,full,n1,n12)
+    !$omp parallel default(private) shared(wfd,arr,full,n1,n12,nd1,nd2,nd3)
     !$omp do
     do iseg=1,wfd%nseg_c
        call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
-       do i=i0,i1
-          full(i,1,i2,1,i3,1) = arr(i-i0+jj)
+       i2 = i2 + nd2
+       i3 = i3 + nd3
+       do i=i0+nd1,i1+nd1
+          full(i,1,i2,1,i3,1) = arr(i-i0-nd1+jj)
        enddo
     enddo
     !$omp enddo
@@ -1201,14 +1206,16 @@ contains
     !$omp do
     do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
        call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
-       do i=i0,i1
-          full(i,2,i2,1,i3,1) = arr(wfd%nvctr_c + 7*(i-i0+jj-1) + 1)
-          full(i,1,i2,2,i3,1) = arr(wfd%nvctr_c + 7*(i-i0+jj-1) + 2)
-          full(i,2,i2,2,i3,1) = arr(wfd%nvctr_c + 7*(i-i0+jj-1) + 3)
-          full(i,1,i2,1,i3,2) = arr(wfd%nvctr_c + 7*(i-i0+jj-1) + 4)
-          full(i,2,i2,1,i3,2) = arr(wfd%nvctr_c + 7*(i-i0+jj-1) + 5)
-          full(i,1,i2,2,i3,2) = arr(wfd%nvctr_c + 7*(i-i0+jj-1) + 6)
-          full(i,2,i2,2,i3,2) = arr(wfd%nvctr_c + 7*(i-i0+jj-1) + 7)
+       i2 = i2 + nd2
+       i3 = i3 + nd3
+       do i=i0+nd1,i1+nd1
+          full(i,2,i2,1,i3,1) = arr(wfd%nvctr_c + 7*(i-i0-nd1+jj-1) + 1)
+          full(i,1,i2,2,i3,1) = arr(wfd%nvctr_c + 7*(i-i0-nd1+jj-1) + 2)
+          full(i,2,i2,2,i3,1) = arr(wfd%nvctr_c + 7*(i-i0-nd1+jj-1) + 3)
+          full(i,1,i2,1,i3,2) = arr(wfd%nvctr_c + 7*(i-i0-nd1+jj-1) + 4)
+          full(i,2,i2,1,i3,2) = arr(wfd%nvctr_c + 7*(i-i0-nd1+jj-1) + 5)
+          full(i,1,i2,2,i3,2) = arr(wfd%nvctr_c + 7*(i-i0-nd1+jj-1) + 6)
+          full(i,2,i2,2,i3,2) = arr(wfd%nvctr_c + 7*(i-i0-nd1+jj-1) + 7)
        enddo
     enddo
     !$omp enddo
@@ -1346,19 +1353,25 @@ contains
     implicit none
     type(wavefunctions_descriptors), intent(in) :: wfd
     integer, intent(in) :: n1, n2, n3
-    real(wp), dimension(0:n1-1, 2, 0:n2-1, 2, 0:n3-1, 2), intent(in) :: full
+    real(wp), dimension(:, :, :, :, :, :), intent(in) :: full
     real(wp), dimension(wfd%nvctr_c + 7 * wfd%nvctr_f), intent(out) :: arr
 
-    integer :: iseg, n12, i0, i1, i2, i3, jj, i
+    integer :: iseg, n12, i0, i1, i2, i3, jj, i, nd1, nd2, nd3
 
     n12 = n1 * n2
+    nd1 = (size(full, 1) - n1) / 2 + 1
+    nd2 = (size(full, 3) - n2) / 2 + 1
+    nd3 = (size(full, 5) - n3) / 2 + 1
 
-    !$omp parallel default(private) shared(wfd,arr,full,n1,n12)
+    !$omp parallel default(private) shared(wfd,arr,full,n1,n12,nd1,nd2,nd3)
     !$omp do
     do iseg=1,wfd%nseg_c
        call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
-       do i=i0,i1
-          arr(i-i0+jj) = full(i,1,i2,1,i3,1)
+       i2 = i2 + nd2
+       i3 = i3 + nd3
+       jj = jj - i0 - nd1
+       do i=i0+nd1,i1+nd1
+          arr(i+jj) = full(i,1,i2,1,i3,1)
        enddo
     enddo
     !$omp enddo
@@ -1366,14 +1379,17 @@ contains
     !$omp do
     do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
        call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
-       do i=i0,i1
-          arr(wfd%nvctr_c + 7*(i-i0+jj-1) + 1) = full(i,2,i2,1,i3,1)
-          arr(wfd%nvctr_c + 7*(i-i0+jj-1) + 2) = full(i,1,i2,2,i3,1)
-          arr(wfd%nvctr_c + 7*(i-i0+jj-1) + 3) = full(i,2,i2,2,i3,1)
-          arr(wfd%nvctr_c + 7*(i-i0+jj-1) + 4) = full(i,1,i2,1,i3,2)
-          arr(wfd%nvctr_c + 7*(i-i0+jj-1) + 5) = full(i,2,i2,1,i3,2)
-          arr(wfd%nvctr_c + 7*(i-i0+jj-1) + 6) = full(i,1,i2,2,i3,2)
-          arr(wfd%nvctr_c + 7*(i-i0+jj-1) + 7) = full(i,2,i2,2,i3,2)
+       i2 = i2 + nd2
+       i3 = i3 + nd3
+       jj = jj - i0 - nd1 - 1
+       do i=i0+nd1,i1+nd1
+          arr(wfd%nvctr_c + 7*(i+jj) + 1) = full(i,2,i2,1,i3,1)
+          arr(wfd%nvctr_c + 7*(i+jj) + 2) = full(i,1,i2,2,i3,1)
+          arr(wfd%nvctr_c + 7*(i+jj) + 3) = full(i,2,i2,2,i3,1)
+          arr(wfd%nvctr_c + 7*(i+jj) + 4) = full(i,1,i2,1,i3,2)
+          arr(wfd%nvctr_c + 7*(i+jj) + 5) = full(i,2,i2,1,i3,2)
+          arr(wfd%nvctr_c + 7*(i+jj) + 6) = full(i,1,i2,2,i3,2)
+          arr(wfd%nvctr_c + 7*(i+jj) + 7) = full(i,2,i2,2,i3,2)
        enddo
     enddo
     !$omp enddo
