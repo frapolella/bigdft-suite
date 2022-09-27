@@ -46,6 +46,7 @@ module communications
       use module_types, only: orbitals_data, local_zone_descriptors
       use module_bigdft_profiling
       use module_bigdft_arrays
+      use locregs
       implicit none
 
       ! Calling arguments
@@ -80,15 +81,15 @@ module communications
              iiorb=orbs%isorb+iorb
              ilr=orbs%inwhichlocreg(iiorb)
 
-             call vcopy(lzd%llr(ilr)%wfd%nvctr_c,psi(i_tot+1),1,psi_c(i_c+1),1)
+             call vcopy(lr_n_c_points(lzd%llr(ilr)),psi(i_tot+1),1,psi_c(i_c+1),1)
 
-             i_c = i_c + lzd%llr(ilr)%wfd%nvctr_c
-             i_tot = i_tot + lzd%llr(ilr)%wfd%nvctr_c
+             i_c = i_c + lr_n_c_points(lzd%llr(ilr))
+             i_tot = i_tot + lr_n_c_points(lzd%llr(ilr))
 
-             call vcopy(7*lzd%llr(ilr)%wfd%nvctr_f,psi(i_tot+1),1,psi_f(i_f+1),1)
+             call vcopy(7*lr_n_f_points(lzd%llr(ilr)),psi(i_tot+1),1,psi_f(i_f+1),1)
 
-             i_f = i_f + 7*lzd%llr(ilr)%wfd%nvctr_f
-             i_tot = i_tot + 7*lzd%llr(ilr)%wfd%nvctr_f
+             i_f = i_f + 7*lr_n_f_points(lzd%llr(ilr))
+             i_tot = i_tot + 7*lr_n_f_points(lzd%llr(ilr))
 
           end do
 
@@ -538,6 +539,7 @@ module communications
       use module_types, only: orbitals_data, local_zone_descriptors
       use module_bigdft_profiling
       use module_bigdft_arrays
+      use locregs
       implicit none
 
       ! Caling arguments
@@ -613,16 +615,16 @@ module communications
                 iiorb=orbs%isorb+iorb
                 ilr=orbs%inwhichlocreg(iiorb)
 
-                call vcopy(lzd%llr(ilr)%wfd%nvctr_c,psi_c(i_c+1),1,psi(i_tot+1),1)
+                call vcopy(lr_n_c_points(lzd%llr(ilr)),psi_c(i_c+1),1,psi(i_tot+1),1)
 
-                i_c = i_c + lzd%llr(ilr)%wfd%nvctr_c
-                i_tot = i_tot + lzd%llr(ilr)%wfd%nvctr_c
+                i_c = i_c + lr_n_c_points(lzd%llr(ilr))
+                i_tot = i_tot + lr_n_c_points(lzd%llr(ilr))
 
-                call vcopy(7*lzd%llr(ilr)%wfd%nvctr_f,psi_f(i_f+1),1,psi(i_tot+1),1)
+                call vcopy(7*lr_n_f_points(lzd%llr(ilr)),psi_f(i_f+1),1,psi(i_tot+1),1)
 
 
-                i_f = i_f + 7*lzd%llr(ilr)%wfd%nvctr_f
-                i_tot = i_tot + 7*lzd%llr(ilr)%wfd%nvctr_f
+                i_f = i_f + 7*lr_n_f_points(lzd%llr(ilr))
+                i_tot = i_tot + 7*lr_n_f_points(lzd%llr(ilr))
 
 
             end do
