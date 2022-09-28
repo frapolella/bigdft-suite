@@ -4,6 +4,7 @@ tags
 .svn
 install
 build
+build_mpi
 psolver-*.tar.*
 bigdft-*.tar.*
 pseudo-*.tar.*
@@ -175,6 +176,11 @@ dill*
 /bigdft-doc/tutorials/data*/
 /bigdft-doc/tutorials/conv-*/
 /bigdft-doc/tutorials/CO_alpha/
+/bigdft-doc/school/debug/
+/bigdft-doc/school/logfiles/
+/bigdft-doc/school/*.yaml
+/bigdft-doc/school/conv-*
+/bigdft-doc/school/xc-*
 /PyBigDFT/source/*.rst
 liborbs/compile
 liborbs/depcomp

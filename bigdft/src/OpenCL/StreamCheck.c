@@ -15,7 +15,7 @@
 #define SIZE_I 128
 #define NB_STREAM 8
 
-inline void magicfilter_generic_stream(cl_kernel kernel, ocl_stream stream, cl_uint n,cl_uint ndat, cl_mem psi, cl_mem out){
+static void magicfilter_generic_stream(cl_kernel kernel, ocl_stream stream, cl_uint n,cl_uint ndat, cl_mem psi, cl_mem out){
     cl_int ciErrNum;
     int FILTER_WIDTH=16;
     assert(n>=FILTER_WIDTH);

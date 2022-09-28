@@ -2,7 +2,7 @@
 #include "fft_generator.h"
 
 
-inline void fft_generated_no_shared_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n,cl_uint *ndat,cl_mem *psi,cl_mem *out,cl_mem *cosi){
+static void fft_generated_no_shared_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *n,cl_uint *ndat,cl_mem *psi,cl_mem *out,cl_mem *cosi){
     cl_int ciErrNum;
     size_t block_size_i=1, block_size_j=64;
     cl_uint i = 0;

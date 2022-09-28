@@ -1869,7 +1869,7 @@ class BioSystem(System):
         return cc
 
     def colordict(self, color_by=None, keys=None, field_vals=None,
-                  colordict=None, colorcode='html', highlight=None,
+                  colordict=None, colorcode=None, highlight=None,
                   view=None, vmin=None, vmax=None, highlight_color='red'):
         """
         Define the colordict to quantify the fragments
@@ -1882,9 +1882,8 @@ class BioSystem(System):
                  the colors of the keys.
            colordict (dict) :  the dictionary of the keys,
                  and the corresponding colors. Overrides field_vals if present
-           colorcode (str): the string of the colorcode. can be 'html' or 'rgb'
-                if field_dict is absent, otherwise it represents
-                the colormap of matplotlib.
+           colorcode (str): the string of the colorcode.
+                It represents the colormap of matplotlib.
                 Default is 'seismic' for diverging values
                 (i.e. field_dict has negative data), otherwise 'Reds'.
             highlight (list) : color in red only the fragments which
@@ -1897,7 +1896,7 @@ class BioSystem(System):
         from BigDFT import Visualization as V
         if keys is None:
             keys = self.fragment_names
-        if colorcode == 'html':
+        if colorcode is None:
             colorcode = self._colorcode(criteria=color_by)
         if field_vals is None:
             if color_by is not None:
@@ -1992,7 +1991,7 @@ class BioSystem(System):
            str: matplotlib cmap to be used
         """
         if criteria is None:
-            return 'html'
+            return None
         if criteria == 'charge':
             colorcode = 'seismic'
         elif criteria == 'dipole':
@@ -2000,12 +1999,12 @@ class BioSystem(System):
         elif criteria == 'purity':
             colorcode = 'Greys'
         else:
-            colorcode = 'html'
+            colorcode = None
         return colorcode
 
     def fragment_values(self, criteria=None, view=None):
         """
-        Retrieve the fragment values that are associated to a give criteria.
+        Retrieve the fragment values that are associated to a given criteria.
         This is a commodity function made to make more intentional some data.
 
         Args:

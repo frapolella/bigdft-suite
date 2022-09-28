@@ -5,6 +5,36 @@ for generating colors.
 
 """
 
+# Default colors for atoms taken from JMol
+_atoms = {'H': '#FFFFFF', 'He': '#D9FFFF', 'Li': '#CC80FF', 'Be': '#C2FF00',
+          'B': '#FFB5B5', 'C': '#909090', 'N': '#3050F8', 'O': '#FF0D0D',
+          'F': '#90E050', 'Ne': '#B3E3F5', 'Na': '#AB5CF2', 'Mg': '#8AFF00',
+          'Al': '#BFA6A6', 'Si': '#F0C8A0', 'P': '#FF8000', 'S': '#FFFF30',
+          'Cl': '#1FF01F', 'Ar': '#80D1E3', 'K': '#8F40D4', 'Ca': '#3DFF00',
+          'Sc': '#E6E6E6', 'Ti': '#BFC2C7', 'V': '#A6A6AB', 'Cr': '#8A99C7',
+          'Mn': '#9C7AC7', 'Fe': '#E06633', 'Co': '#F090A0', 'Ni': '#50D050',
+          'Cu': '#C88033', 'Zn': '#7D80B0', 'Ga': '#C28F8F', 'Ge': '#668F8F',
+          'As': '#BD80E3', 'Se': '#FFA100', 'Br': '#A62929', 'Kr': '#5CB8D1',
+          'Rb': '#702EB0', 'Sr': '#00FF00', 'Y': '#94FFFF', 'Zr': '#94E0E0',
+          'Nb': '#73C2C9', 'Mo': '#54B5B5', 'Tc': '#3B9E9E', 'Ru': '#248F8F',
+          'Rh': '#0A7D8C', 'Pd': '#006985', 'Ag': '#C0C0C0', 'Cd': '#FFD98F',
+          'In': '#A67573', 'Sn': '#668080', 'Sb': '#9E63B5', 'Te': '#D47A00',
+          'I': '#940094', 'Xe': '#429EB0', 'Cs': '#57178F', 'Ba': '#00C900',
+          'La': '#70D4FF', 'Ce': '#FFFFC7', 'Pr': '#D9FFC7', 'Nd': '#C7FFC7',
+          'Pm': '#A3FFC7', 'Sm': '#8FFFC7', 'Eu': '#61FFC7', 'Gd': '#45FFC7',
+          'Tb': '#30FFC7', 'Dy': '#1FFFC7', 'Ho': '#00FF9C', 'Er': '#00E675',
+          'Tm': '#00D452', 'Yb': '#00BF38', 'Lu': '#00AB24', 'Hf': '#4DC2FF',
+          'Ta': '#4DA6FF', 'W': '#2194D6', 'Re': '#267DAB', 'Os': '#266696',
+          'Ir': '#175487', 'Pt': '#D0D0E0', 'Au': '#FFD123', 'Hg': '#B8B8D0',
+          'Tl': '#A6544D', 'Pb': '#575961', 'Bi': '#9E4FB5', 'Po': '#AB5C00',
+          'At': '#754F45', 'Rn': '#428296', 'Fr': '#420066', 'Ra': '#007D00',
+          'Ac': '#70ABFA', 'Th': '#00BAFF', 'Pa': '#00A1FF', 'U': '#008FFF',
+          'Np': '#0080FF', 'Pu': '#006BFF', 'Am': '#545CF2', 'Cm': '#785CE3',
+          'Bk': '#8A4FE3', 'Cf': '#A136D4', 'Es': '#B31FD4', 'Fm': '#B31FBA',
+          'Md': '#B30DA6', 'No': '#BD0D87', 'Lr': '#C70066', 'Rf': '#CC0059',
+          'Db': '#D1004F', 'Sg': '#D90045', 'Bh': '#E00038', 'Hs': '#E6002E',
+          'Mt': '#EB0026'}
+
 
 class InlineVisualizer():
     """
@@ -120,7 +150,7 @@ class InlineVisualizer():
                     frag = syslist[0][fragid]
                 reorder = reorder_fragments(syslist[0])
                 for fragid in reorder:
-                    frag = syslist[0][fragid] 
+                    frag = syslist[0][fragid]
                     if fragid in this_colordict:
                         color = this_colordict[fragid]
                     else:
@@ -376,8 +406,27 @@ def truncate_colormap(cmap, compressed_values=None, vmin=0.0, vmax=1.0, N=-1):
     return new_cmap
 
 
-def get_colordict(keys, field_vals=None, vmin=None, vmax=None,
-                  colorcode='html'):
+def get_atomic_colordict(sys):
+    """
+    Builds a dictionary of colors for a system where each atom is its own
+    fragment. This uses the built in colors of jmol.
+
+    Args:
+        sys (BigDFT.Systems.System): a system where each atom contains a
+        single atom.
+
+    Returns:
+        dict: a dictionary mapping fragment ids to colors.
+    """
+    result = {}
+    for fragid, frag in sys.items():
+        if len(frag) != 1:
+            raise ValueError("Fragmnet must be made up of exactly one atom")
+        result[fragid] = _atoms[frag[0].sym]
+    return result
+
+
+def get_colordict(keys, field_vals=None, vmin=None, vmax=None, colorcode=None):
     """
     Build a dictionary of colors for each of the keys.
     If the field_dict is provided, order the colors of the keys in terms
@@ -391,10 +440,9 @@ def get_colordict(keys, field_vals=None, vmin=None, vmax=None,
         vmax (float): maximum value of the colors.
             Useful to extend the range below the maximum of field_vals.
         colorcode (str): the string of the colorcode.
-             Can be 'html' or 'rgb' if field_dict is absent,
-             otherwise it represent the colormap of matplotlib.
-             Default is 'seismic' for diverging values
-             (field_dict has negative data), otherwise 'Reds'
+             Default is 'rainbow' if no field_vals are present. If
+             field_vals have negative data, default is seismic. Otherwise
+             Reds.
     Returns:
         dict: the dictionary of the keys, and the corresponding colors.
             The dictionary contains also special keys arguments
@@ -411,102 +459,59 @@ def get_colordict(keys, field_vals=None, vmin=None, vmax=None,
     from matplotlib.pyplot import get_cmap
     from matplotlib.colors import Normalize
     from matplotlib.cm import ScalarMappable
-    cvals = _find_colours(len(keys))
+
+    # Optional parameters
     if field_vals is None:
-        colorkey = 'indices' if colorcode == 'rgb' else colorcode
-        cvals = cvals[colorkey]
-        sm = None
+        field_vals = [float(x) for x in range(len(keys))]
+        compressed_values = field_vals
+        center_to_zero = False
+        if colorcode is None:
+            colorcode = "rainbow"
     else:
         compressed_values = np.array(
             [val for val in field_vals if not np.isnan(val)])
         center_to_zero = any(compressed_values < 0.0)
-        mx = np.max(compressed_values)
-        if vmax is not None:
-            mx = max(mx, vmax)
-        mn = np.min(compressed_values)
-        if vmin is not None:
-            mn = min(mn, vmin)
-        norm = Normalize(vmin=mn, vmax=mx)
-        if center_to_zero:
-            shift = min(mn, -mx)
-            top = max(mx, -mn)
-        else:
-            shift = mn
-            top = mx
-        compressed_values -= shift
-        if top > shift:
-            compressed_values /= (top-shift)
-        if colorcode == 'html':
-            colorkey = 'seismic' if center_to_zero else 'Reds'
-        else:
-            colorkey = colorcode
-        cmap = get_cmap(colorkey)
-        cvals = []
-        icv = 0
-        for v in field_vals:
-            if np.isnan(v):
-                cvals.append('None')
+        if colorcode is None:
+            if center_to_zero:
+                colorcode = "seismic"
             else:
-                y = compressed_values[icv]
-                cvals.append(_rgb_to_html(
-                    tuple(map(int, np.array(cmap(y)[0:3])*255))))
-                icv += 1
-        sm = ScalarMappable(norm=norm,
-                            cmap=truncate_colormap(cmap, compressed_values))
+                colorcode = "Reds"
+
+    # Normalize and center
+    mx = np.max(compressed_values)
+    if vmax is not None:
+        mx = max(mx, vmax)
+    mn = np.min(compressed_values)
+    if vmin is not None:
+        mn = min(mn, vmin)
+    norm = Normalize(vmin=mn, vmax=mx)
+    if center_to_zero:
+        shift = min(mn, -mx)
+        top = max(mx, -mn)
+    else:
+        shift = mn
+        top = mx
+    compressed_values -= shift
+    if top > shift:
+        compressed_values /= (top-shift)
+
+    cmap = get_cmap(colorcode)
+    cvals = []
+    icv = 0
+    for v in field_vals:
+        if np.isnan(v):
+            cvals.append('None')
+        else:
+            y = compressed_values[icv]
+            cvals.append(_rgb_to_html(
+                tuple(map(int, np.array(cmap(y)[0:3])*255))))
+            icv += 1
+    sm = ScalarMappable(norm=norm,
+                        cmap=truncate_colormap(cmap, compressed_values))
+
     colordict = {x: y for x, y in zip(keys, cvals)}
     colordict['__mappable__'] = sm
     return colordict
-
-
-def _find_colours(n):
-    """
-    A helper routine for finding a list of N colors in varous formats.
-
-    Args:
-      n (int): the number of colors to generate.
-           Cycles colours after 1408 values
-
-    Returns:
-      (dict): a dictionary describing the colors. The key `html` contains
-      the hex values values, and `indices` contains a list of RGB values.
-    """
-    colours = {}
-    colours['html'] = list()
-    colours['indices'] = list()
-    ind3d = [0] * 3
-    for i in range(n):
-        ind1d = 128+i*int(1408/n)
-        if (ind1d < 256):
-            ind3d[0] = ind1d
-            ind3d[1] = 0
-            ind3d[2] = 0
-        elif (ind1d < 512):
-            ind3d[0] = 255
-            ind3d[1] = ind1d-256
-            ind3d[2] = 0
-        elif (ind1d < 768):
-            ind3d[0] = 768-ind1d-1
-            ind3d[1] = 255
-            ind3d[2] = 0
-        elif (ind1d < 1024):
-            ind3d[0] = 0
-            ind3d[1] = 255
-            ind3d[2] = ind1d-768
-        elif (ind1d < 1280):
-            ind3d[0] = 0
-            ind3d[1] = 1280-ind1d-1
-            ind3d[2] = 255
-        elif (ind1d <= 1536):
-            ind3d[0] = ind1d-1280
-            ind3d[1] = 0
-            ind3d[2] = 255
-
-        colours['indices'].append(ind3d[:])
-        html = _rgb_to_html(ind3d)
-
-        colours['html'].append(html)
-
-    return colours
 
 
 def _rgb_to_html(rgb):
