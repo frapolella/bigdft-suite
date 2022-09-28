@@ -563,7 +563,7 @@ def IsAngstroem(units):
             return False
     else:
         check = units
-    return check in ["angstroem", "angstroemd0", "atomic", "atomicd0"]
+    return check in ["angstroem", "angstroemd0"]
 
 
 def IsBohr(units):
