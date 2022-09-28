@@ -152,6 +152,9 @@
       <if condition-set="ase">
         <dep package="ase"/>
       </if>
+      <if condition-set="vdw">
+        <dep package="s-dftd3"/>
+      </if>
       <if condition-set="dill">
         <dep package="dill"/>
       </if>

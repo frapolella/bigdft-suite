@@ -4,6 +4,7 @@
 #Add the condition testing to run tests and includes PyYaml
 conditions.add("bio")
 conditions.add("ase")
+conditions.add("vdw")
 conditions.add("python")
 conditions.add("sirius")
 conditions.add("devdoc")
@@ -25,6 +26,8 @@ os.environ['BIGDFT_CONFIGURE_FLAGS']=env_configuration()
 #we specify the configurations for the modules to customize the options if needed
 autogenargs = env_configuration()
 os.environ['PYGOBJECT_WITHOUT_PYCAIRO']='1'
+os.environ['OPENMM_INCLUDE_PATH']=os.path.join(prefix,'include')
+os.environ['OPENMM_LIB_PATH']=os.path.join(prefix,'lib')
 
 def get_include_dir():
     from subprocess import check_output
@@ -47,6 +50,3 @@ module_autogenargs['hdf5'] = env_configuration() + " --enable-fortran --disable-
 module_cmakeargs['sirius'] = "-DUSE_MKL=ON -DMKL_DEF_LIBRARY=${MKLROOT}/lib/intel64"
 module_cmakeargs['costa']= "-DCMAKE_CXX_FLAGS=-fPIC"
 prefix='/opt/upstream'
-
-os.environ['OPENMM_INCLUDE_PATH']=os.path.join(prefix,'include')
-os.environ['OPENMM_LIB_PATH']=os.path.join(prefix,'lib')
