@@ -185,7 +185,7 @@ def omm_system(sys, ligand=None, *ff_list, **kwargs):
                 symm.modeller.add(ligt.to_topology().to_openmm(),
                                   ligt.conformers[0].to_openmm())
                 lig.append(ligt)
-        else:
+        elif ligand is not None:
             lig = ligand_molecule(ligand)
             symm.modeller.add(lig.to_topology().to_openmm(),
                               lig.conformers[0].to_openmm())
@@ -210,7 +210,7 @@ def optimize_system(sys, outfile, *forcefields):
     Returns:
         The objects returned by the `py:meth:minimizeEnergy` method of OpenMM.
     """
-    symm = omm_system(sys, *forcefields)
+    symm = omm_system(sys, None, *forcefields)
     obj = symm.optimize(0)
     symm.write(outfile)
     return obj
@@ -229,11 +229,11 @@ def three_point_energies(sys, subs1, subs2, *forcefields):
         collections.namedtuple: tuple of the three energies, eT, e1, e2.
     """
     from collections import namedtuple
-    sys1 = omm_system(sys.subsystem(subs1), *forcefields)
+    sys1 = omm_system(sys.subsystem(subs1), None, *forcefields)
     e1 = sys1.OMMenergy()
-    sys2 = omm_system(sys.subsystem(subs2), *forcefields)
+    sys2 = omm_system(sys.subsystem(subs2), None, *forcefields)
     e2 = sys2.OMMenergy()
-    sysT = omm_system(sys, *forcefields)
+    sysT = omm_system(sys, None, *forcefields)
     eT = sysT.OMMenergy()
     ThreePoint = namedtuple('ThreePoint', 'eT e1 e2')
     return ThreePoint(eT, e1, e2)
