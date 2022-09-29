@@ -1410,7 +1410,7 @@ end if
      !write as fragments - for now don't write matrices, think later if this is useful/worth the effort
      !(now kernel is done internally in writemywaves)
      if (write_fragments .and. input%lin%fragment_calculation) then
-        call writemywaves_linear_fragments(iproc,'minBasis',mod(input%lin%plotBasisFunctions,10),&
+        call writemywaves_linear_fragments(iproc,'minBasis',mod(input%lin%plotBasisFunctions,10),input%lin%output_mat_format,&
              max(tmb%npsidim_orbs,tmb%npsidim_comp),tmb%Lzd,tmb%orbs,nelec,at,rxyz,tmb%psi,tmb%coeff, &
              trim(input%dir_output),input%frag,ref_frags,tmb%linmat,norder_taylor,input%lin%max_inversion_error,&
              tmb%orthpar,input%lin%frag_num_neighbours,input%lin%frag_neighbour_cutoff)
@@ -1420,6 +1420,10 @@ end if
      end if
   end if
   ! Write the sparse matrices
+  
+  ! LR: could use write_full_system variable to only write the matrices when requested
+  ! LR: but there may be cases where we only write fragment SFs to save on disk space, but still want the full matrices
+  ! LR: so for now will leave it as always writing the matrices for the full system, just not the SFs
   if (mod(input%lin%output_mat_format,10) /= MATRIX_FORMAT_NONE) then
       call timing(iproc,'write_matrices','ON')
       call write_linear_matrices(iproc,nproc,bigdft_mpi%mpi_comm,input%imethod_overlap,trim(input%dir_output),&

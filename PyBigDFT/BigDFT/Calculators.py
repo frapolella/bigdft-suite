@@ -417,7 +417,7 @@ class SystemCalculator(Runner):
         # __global_options)
         Runner.__init__(self, omp=str(omp), mpi_run=mpi_run,
                         dry_run=dry_run, skip=skip, verbose=verbose)
-        executable = os.path.join(os.environ.get('BIGDFT_ROOT', '.'), 'bigdft')
+        executable = os.path.join(os.environ.get('BIGDFT_ROOT', ''), 'bigdft')
         # Build the command setting the number of omp threads
         self.command = (
             self._global_options['mpi_run'] + ' ' + executable).strip()

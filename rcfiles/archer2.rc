@@ -1,3 +1,8 @@
+# modules to be loaded:
+# module swap PrgEnv-cray PrgEnv-gnu
+# module load mkl
+# module load cmake
+
 #This is the configuration file for the BigDFT installer
 #This is a python script which is executed by the build suite 
  

@@ -239,6 +239,7 @@ class System(MutableMapping):
         """
         from BigDFT.Atoms import IsReduced
         pos = []
+        nokey = ['r', 'frag', 'Frozen', 'sym', 'units']
         if order is None:
             order = list(self)
         for fragid in order:
@@ -248,6 +249,8 @@ class System(MutableMapping):
                 atdict["frag"] = list(GetFragTuple(fragid))
                 if frag.frozen:
                     atdict["Frozen"] = frag.frozen
+                atdict.update({k: v for k, v in at.store.items()
+                               if k not in nokey})
                 pos.append(atdict)
 
         result = {}
