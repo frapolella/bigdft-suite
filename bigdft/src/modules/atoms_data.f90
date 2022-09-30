@@ -1530,11 +1530,12 @@ contains
     character(len = max_field_length), intent(out), optional :: mode !< QM/MM treatment.
 
     type(dictionary), pointer :: atData
-    character(len = max_field_length) :: str
-    integer :: ierr
+    character(len = max_field_length) :: str, remain
+    integer :: ierr, nRemain
     integer, dimension(3) :: icoord
     real(gp), dimension(3) :: rcoord
     real(gp), dimension(3) :: rcoord_int
+    logical :: hasCoord
 
     ! Default values.
     if (present(symbol)) symbol = 'X'
@@ -1546,6 +1547,8 @@ contains
     if (present(mode)) write(mode, "(A)") ""
     if (present(cavity_radius)) cavity_radius=UNINITIALIZED(cavity_radius)
 
+    nRemain = 0
+    hasCoord = .false.
     atData => dict_iter(dict)
     do while(associated(atData))
        str = dict_key(atData)
@@ -1617,10 +1620,23 @@ contains
                 rcoord = atData
                 call f_memcpy(rxyz_add, rcoord(1), 3)
              end if
+             hasCoord = .true.
+          else if (dict_len(atData) == 3) then
+             nRemain = nRemain + 1
+             remain = str
           end if
        end select
        atData => dict_next(atData)
     end do
+    if (.not. hasCoord .and. nRemain == 1) then
+       atData => dict // remain
+       if (present(symbol)) symbol = dict_key(atData)
+       if (present(rxyz)) rxyz = atData
+       if (present(rxyz_add)) then
+          rcoord = atData
+          call f_memcpy(rxyz_add, rcoord(1), 3)
+       end if
+    end if
   end subroutine astruct_at_from_dict
 
 
@@ -1954,8 +1970,8 @@ contains
     if (ASTRUCT_PROPERTIES .in. dict) then
        pos => dict // ASTRUCT_PROPERTIES
        if (("info" .in. pos) .and. present(comment)) comment = pos // "info"
-       if ("format" .in. pos) astruct%inputfile_format = pos // "format"
-       if ("source" .in. pos) astruct%source = pos // "source"
+       if (FORMAT_KEY .in. pos) astruct%inputfile_format = pos // FORMAT_KEY
+       if (POSINP_SOURCE .in. pos) astruct%source = pos // POSINP_SOURCE
        call dict_copy(astruct%properties, pos)
        reduced = pos .get. ASTRUCT_REDUCED
     end if
@@ -2012,8 +2028,8 @@ contains
 
           ! Copy node attributes, except the coordinates.
           call dict_copy(astruct%attributes(iat)%d, at)
-          call dict_remove(astruct%attributes(iat)%d, &
-               & trim(astruct%atomnames(astruct%iatype(iat))))
+          if (trim(astruct%atomnames(astruct%iatype(iat))) .in. astruct%attributes(iat)%d) &
+               call dict_remove(astruct%attributes(iat)%d, trim(astruct%atomnames(astruct%iatype(iat))))
 
           at => dict_next(at)
        end do
