@@ -2372,7 +2372,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
   logical :: output_wahba !< output all information relating to rototranslations, only relevant if nfrag>1
   logical, dimension(:,:), allocatable :: mpi_has_frag
   logical :: skip, binary
-  integer :: itmb, jtmb, jat, ierr
+  integer :: itmb, jtmb, jat, ierr, imatformat_local
   integer :: stat(mpi_status_size)
   integer, dimension(2,3) :: nbox, nboxf
   type(domain) :: dom
@@ -2957,20 +2957,24 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
      if (read_kernel) then
         full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//'density_kernel'
         !should fragments have some knowledge of spin?
-        !assume kernel is in binary if tmbs are...
-        binary=(iformat == WF_FORMAT_BINARY)
-        call read_matrix_local(full_filename, imatformat, &
+        
+        ! LR: imatformat is based on the format we want to write the matrices in
+        ! so if we're not writing them, we will instead default to assuming that we want to use ntpoly format (i.e. sparse)
+        if (imatformat == 0) then
+           ! in this case, we default to ntpoly plain text format
+           imatformat_local = 1
+        else
+           imatformat_local = imatformat
+        end if
+        call read_matrix_local(full_filename, imatformat_local, &
              ref_frags(ifrag_ref)%fbasis%forbs%nspin, &
              ref_frags(ifrag_ref)%fbasis%forbs%norbu, &
              ref_frags(ifrag_ref)%kernel, bigdft_mpi%mpi_comm)
 
-
         if (ref_frags(ifrag_ref)%nbasis_env/=0) then
            full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//'density_kernel_env'
            !should fragments have some knowledge of spin?
-           !assume kernel is in binary if tmbs are...
-           binary=(iformat == WF_FORMAT_BINARY)
-           call read_matrix_local(full_filename, imatformat, &
+           call read_matrix_local(full_filename, imatformat_local, &
                 tmb%orbs%nspinor, ref_frags(ifrag_ref)%nbasis_env, &
                 ref_frags(ifrag_ref)%kernel_env, bigdft_mpi%mpi_comm)
         end if
