@@ -1,8 +1,9 @@
 module f_python
-  use f_precisions, only: f_address
+  use f_precisions, only: f_address, f_loc
 
   implicit none
 
+  private
   !> Equivalent type than the numpy one, to be able
   !  to export a Fortran array into Python space.
   type ndarray
@@ -37,7 +38,7 @@ module f_python
 
   interface
      subroutine f_python_execute_dict(dict, status)
-       use dictionaries, only: dictionary
+       use dictionaries_base, only: dictionary
        implicit none
        type(dictionary), pointer :: dict
        integer, intent(out) :: status
@@ -52,10 +53,13 @@ module f_python
      end subroutine f_python_execute
   end interface
 
+  public :: ndarray, f_python_execute, f_python_finalize
+  public :: f_python_execute_dict, f_python_initialize, toNdArray, toNdArray_ptr
+
 contains
 
   subroutine ndarray_new(ptr, obj)
-    use f_precisions, only: f_loc
+    !use f_precisions, only: f_loc
     implicit none
     type(ndarray), pointer :: ptr
     integer(f_address), intent(out) :: obj
@@ -80,7 +84,7 @@ contains
   end function ndarray_null
 
   function i0_to_ndarray(data) result(arr)
-    use f_precisions, only: f_loc
+    !use f_precisions, only: f_loc
     implicit none
     integer, intent(in) :: data
     type(ndarray) :: arr
@@ -92,7 +96,7 @@ contains
   end function i0_to_ndarray
 
   function i1_to_ndarray(data) result(arr)
-    use f_precisions, only: f_loc
+    !use f_precisions, only: f_loc
     implicit none
     integer, dimension(:), intent(in) :: data
     type(ndarray) :: arr
@@ -104,7 +108,7 @@ contains
   end function i1_to_ndarray
 
   function i2_to_ndarray(data) result(arr)
-    use f_precisions, only: f_loc
+    !use f_precisions, only: f_loc
     implicit none
     integer, dimension(:, :), intent(in) :: data
     type(ndarray) :: arr
@@ -116,7 +120,7 @@ contains
   end function i2_to_ndarray
 
   function f0_to_ndarray(data) result(arr)
-    use f_precisions, only: f_loc
+    !use f_precisions, only: f_loc
     implicit none
     double precision, intent(in) :: data
     type(ndarray) :: arr
@@ -128,7 +132,7 @@ contains
   end function f0_to_ndarray
 
   function f1_to_ndarray(data) result(arr)
-    use f_precisions, only: f_loc
+    !use f_precisions, only: f_loc
     implicit none
     double precision, dimension(:), intent(in) :: data
     type(ndarray) :: arr
@@ -140,7 +144,7 @@ contains
   end function f1_to_ndarray
 
   function f2_to_ndarray(data) result(arr)
-    use f_precisions, only: f_loc
+    !use f_precisions, only: f_loc
     implicit none
     double precision, dimension(:, :), intent(in) :: data
     type(ndarray) :: arr
