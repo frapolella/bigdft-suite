@@ -113,6 +113,7 @@ class URL:
                  host: str = None,
                  port: int = None,
                  rsync: str = None,
+                 rsync_cmd: str = 'rsync',
                  verbose: bool = False):
 
         self._logger = logging.getLogger(__name__ + '.URL')
@@ -131,6 +132,8 @@ class URL:
         if rsync is None:
             rsync = 'auv'
         self._rsync_flags = Flags(rsync)
+
+        self.set_rsync_command(cmd=rsync_cmd)
 
         self._verbose = verbose
         self._ssh_override = False
@@ -422,6 +425,9 @@ class URL:
         self._logger.debug(f'ssh command: {ssh}')
         return ssh
 
+    def set_rsync_command(self, cmd='rsync'):
+        self._rsync = cmd
+
     @ssh.setter
     def ssh(self, override):
         """
@@ -490,12 +496,12 @@ class URL:
         # disable if local only, this will result in a "command", which doesn't
         # run
         if not self.local and local is not None:
-            if not local and not cmd.startswith('rsync'):
+            if not local and not cmd.startswith(self._rsync):
                 self._logger.debug('forced remote connection and not rsync, '
                                    'generating and adding ssh')
                 cmd = f"{self.ssh} '{cmd}'"
 
-        elif not self.local and not cmd.startswith('rsync'):
+        elif not self.local and not cmd.startswith(self._rsync):
             self._logger.debug('implicit remote connection and not rsync, '
                                'generating and adding ssh')
             cmd = f'{self.ssh} "{cmd}"'
@@ -587,7 +593,7 @@ class URL:
         # check if we're using 'cp' as a fallback (rsync not available)
         cp_fallback = False
         if hasattr(self, '_permissions'):
-            rsync = self._permissions.get('rsync', 'rsync')
+            rsync = self._permissions.get('rsync', self._rsync)
             self._logger.debug('validation currently:')
             self._logger.debug(f'{format_iterable(self._permissions)}')
             if rsync == self._rsync_cp_fallback:
@@ -596,7 +602,7 @@ class URL:
                 cp_fallback = True
 
         # initial setup with command and flags
-        cmd = ['rsync', self._rsync_flags.flags]
+        cmd = [self._rsync, self._rsync_flags.flags]
         if cp_fallback:  # override base command if cp_fallback
             cmd = ['cp']
         # if we're tunnelling, the port has to be specified here
@@ -864,7 +870,7 @@ class URL:
             # it does not get set back to rsync here if that is the case
             # use a get on the validation dict, defaulting back to 'rsync'
             self._permissions['rsync'] = self._permissions.get('rsync',
-                                                               'rsync')
+                                                               self._rsync)
             if local_verbose:
                 print('\tsuccess, cleaning up')
 

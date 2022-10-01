@@ -12,7 +12,7 @@ submitter: ccc_msub
 """
 
 intel_cuda = """
-prefix: $CCCWORKDIR/binaries/cuda-intel/install
+prefix: /ccc/work/cont003/drf/genovesl/binaries/cuda-intel/install
 modules:
    - intel/20.0.4
    - mpi/openmpi/4.1.1
@@ -29,7 +29,7 @@ action: build
 
 
 gnu_cpu = """
-prefix: $CCCWORKDIR/binaries/gnu8-python3/install
+prefix: /ccc/work/cont003/drf/genovesl/binaries/gnu8-python3/install
 modules:
    - gnu/8.3.0
    - mpi/openmpi/4.0.2
@@ -58,7 +58,7 @@ time: TIME
 project: gen12049
 filesystem: work,scratch
 queue: rome
-prefix: $CCCWORKDIR/binaries/gnu8-python3/install
+prefix: /ccc/work/cont003/drf/genovesl/binaries/gnu8-python3/install
 modules:
    - gnu/8.3.0
    - mpi/openmpi/4.0.2
