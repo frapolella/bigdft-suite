@@ -15,7 +15,7 @@
     <dependencies>
       <if condition-unset="no_fftw">
         <dep package="fftw"/>
-      </fi>
+      </if>
     </dependencies>
   </cmake>
 
