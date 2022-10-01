@@ -13,7 +13,9 @@
     <branch repo="cscs"  module="SpFFT"
             checkoutdir="spfft"/>
     <dependencies>
-      <dep package="fftw"/>
+      <if condition-unset="no_fftw">
+        <dep package="fftw"/>
+      </fi>
     </dependencies>
   </cmake>
 
@@ -36,10 +38,14 @@
       <if condition-set="oldmachine">
          <dep package="cmake-latest"/>
       </if>
-      <dep package="gsl"/>
+      <if condition-unset="no_gsl">
+        <dep package="gsl"/>
+      </if>
       <dep package="libxc"/>
       <dep package="spglib-dev"/>
-      <dep package="hdf5"/>
+      <if condition-unset="no_hdf5">
+        <dep package="hdf5"/>
+      </if>
       <dep package="spfft"/>
       <dep package="spla"/>
       <dep package="costa"/>

@@ -68,7 +68,9 @@
   <cmake id="openmm" use-ninja="no" supports-non-srcdir-builds='no' force-non-srcdir-builds='no'>
     <branch repo="openmm" module="openmm" />
     <dependencies>
-      <dep package="swig"/>
+      <if condition-unset="no_swig">
+        <dep package="swig"/>
+      </fi>
       <if condition-set="oldmachine">
          <dep package="cmake-latest"/>
       </if>
