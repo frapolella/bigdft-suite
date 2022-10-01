@@ -2,6 +2,8 @@
 This module wraps the classes and functions you will need if you want to run
 PyBigDFT operations on a remote machine.
 """
+import datetime
+import pprint
 
 try:
     from BigDFT.AiidaCalculator import AiidaCalculator  # noqa F401
@@ -10,7 +12,10 @@ try:
 except ModuleNotFoundError:
     AIIDA_FLAG = False
 from BigDFT.RemoteRunnerUtils import RemoteScript, \
-    RemoteJSONFunction, RemoteDillFunction, RemoteJSONPickleFunction
+    RemoteJSONFunction, \
+    RemoteDillFunction, \
+    RemoteJSONPickleFunction, \
+    CallableAttrDict
 from BigDFT.Calculators import Runner
 from BigDFT.Datasets import Dataset
 from BigDFT.URL import URL
@@ -59,9 +64,11 @@ class RemoteRunner(Runner, RemoteScript):
 
     Args:
 
-        function (func): the python function to be serialized.
+        function (callable): the python function to be serialized.
             The return value of the function should be an object for which
             a relatively light-weight serialization is possible.
+        func (callable):
+            alias for function
         name (str): the name of the remote function. Function name is employed
             if not provided.
         script (str): The script to be executed provided in string form.
@@ -146,12 +153,25 @@ class RemoteRunner(Runner, RemoteScript):
     documentation for further details.
     """
 
-    def __init__(self, function=None, submitter='bash', name=None,
-                 url=None, skip=False, asynchronous=True, remote_dir='.',
-                 rsync='', local_dir='.',
-                 script="#!/bin/bash\n", python='python', arguments=None,
-                 protocol='JSON', extra_encoder_functions=None,
-                 required_files=None, output_files=None, **kwargs):
+    def __init__(self,
+                 function=None,
+                 func=None,
+                 submitter='bash',
+                 name=None,
+                 url=None,
+                 skip=False,
+                 asynchronous=True,
+                 remote_dir='.',
+                 rsync='',
+                 local_dir='.',
+                 script="#!/bin/bash\n",
+                 python='python',
+                 arguments=None,
+                 protocol='JSON',
+                 extra_encoder_functions=None,
+                 required_files=None,
+                 output_files=None,
+                 **kwargs):
 
         if arguments is None:
             arguments = {}
@@ -161,6 +181,8 @@ class RemoteRunner(Runner, RemoteScript):
             required_files = []
         if extra_encoder_functions is None:
             extra_encoder_functions = []
+        if function is None and func is not None:
+            function = func
 
         # create logger and log message including init arguments
         self._logger = logging.getLogger(__name__ + '.RemoteRunner')
@@ -168,6 +190,46 @@ class RemoteRunner(Runner, RemoteScript):
         logstr = format_iterable(locals(), logstr_exclude)
         self._logger.info('create RemoteRunner with initial args: ')
         self._logger.info(logstr)
+
+        # un-called scripts may cause issues further down the line, make sure
+        # the user calls them when passing
+        try:
+            if issubclass(script, CallableAttrDict):
+                raise ValueError('CallableAttrDict based script has not been '
+                                 'called. Try changing script = scr to '
+                                 'script = scr()\nThough be aware, only the '
+                                 '__str__() method will have any affect')
+        except TypeError:
+            pass
+
+        if isinstance(script, CallableAttrDict):
+            # this block should pull anything set within a callable script and
+            # override any base arguments
+            print('extracting attributes from callable script')
+
+            script_kwargs = script.__dict__
+
+            function = script_kwargs.pop('function', function)
+            func = script_kwargs.pop('func', func)
+            submitter = script_kwargs.pop('submitter', submitter)
+            name = script_kwargs.pop('name', name)
+            url = script_kwargs.pop('url', url)
+            skip = script_kwargs.pop('skip', skip)
+            asynchronous = script_kwargs.pop('asynchronous', asynchronous)
+            rsync = script_kwargs.pop('rsync', rsync)
+            remote_dir = script_kwargs.pop('remote_dir', remote_dir)
+            local_dir = script_kwargs.pop('local_dir', local_dir)
+            python = script_kwargs.pop('python', python)
+            arguments = script_kwargs.pop('arguments', arguments)
+            protocol = script_kwargs.pop('protocol', protocol)
+            extra_encoder_functions = \
+                script_kwargs.pop('extra_encoder_functions',
+                                  extra_encoder_functions)
+            required_files = script_kwargs.pop('required_files',
+                                               required_files)
+            output_files = script_kwargs.pop('output_files', output_files)
+
+            kwargs.update(script_kwargs)
 
         self.protocol = protocol.lower()  # remove case sensitivity
         # get verbose from kwargs, default True
@@ -182,6 +244,11 @@ class RemoteRunner(Runner, RemoteScript):
                 rsync = '-auq'
         url.rsync_flags = rsync
         self.url = url
+        # creation and run times
+        self._times = {'ctime': datetime.datetime.now(),
+                       'rtime': None}
+        self._wait = None
+        self._wait_args = None
 
         if function is None:  # function is always AiidaCalculator for aiida
             if self.protocol != 'aiida':
@@ -203,6 +270,19 @@ class RemoteRunner(Runner, RemoteScript):
         self.remote_function = self._create_remote_function(
             name, self._global_options)
         self.append_function(self.remote_function)
+
+    def __eq__(self, other):
+        """
+        test if this runner is the same as other
+
+        used for preventing a self-wait
+
+        should use more than ctime, may not be robust
+        """
+        if not isinstance(self, type(other)):
+            raise ValueError(f'cannot compare with {type(other)}')
+
+        return self.ctime == other.ctime
 
     def _create_remote_function(self, name, options):
         # self._logger.debug(f'creating the remote function {name} w/ options:'
@@ -286,10 +366,24 @@ class RemoteRunner(Runner, RemoteScript):
 
         Most skip/force/async logic is evaluated here.
         """
+        if self._wait is not None:
+            if isinstance(self._wait, type(RemoteDataset)):
+                self._logger.info('awaiting previous remotedataset')
+                cont = self._wait.all_finished(**self._wait_args)
+            else:
+                self._logger.info('awaiting previous runner')
+                cont = self._wait.is_finished(**self._wait_args)
+
+            if not cont:
+                self._logger.info('previous run is not complete, waiting')
+                print('previous run is not complete! Skipping this run')
+                return {'status': 'waiting'}
+
         # allow passing of anyfile option, default to False
         anyfile = self.run_options.get('anyfile', True)
         # if force, disable skip
         force = self.run_options.get('force', False)
+        self._times['rtime'] = datetime.datetime.now()
         if self.protocol == 'aiida':
             return self.remote_function.process_run(**self.local_options)
         if self.run_options['skip'] and not force and self.url.local:
@@ -342,6 +436,49 @@ class RemoteRunner(Runner, RemoteScript):
                 return self.fetch_result(remotely=True)
         else:
             return self.fetch_result()
+
+    def wait(self, other, **kwargs):
+        """
+        set another runner to wait for prior to a run
+
+        call this before the run, passing a runner or dataset to await
+
+        >>> dataset = RemoteDataset(...)
+        >>> runner = RemoteRunner(...)
+        >>>
+        >>> runner.wait(dataset)
+        >>> # runner will now wait for dataset to finish
+
+        Args:
+            other (RemoteRunner, RemoteDataset):
+                previous runner or dataset to wait upon
+            kwargs:
+                further args to be passed to the is_finished method
+        """
+        if self == other:
+            raise ValueError('awaiting self would render the runner unable '
+                             'to run!')
+
+        self._wait = other
+        self._wait_args = kwargs
+
+        self._logger.info('wait is set for this runner')
+
+    @property
+    def ctime(self) -> datetime.datetime:
+        """
+        Returns (datetime.datetime):
+            creation time
+        """
+        return self._times['ctime']
+
+    @property
+    def rtime(self) -> datetime.datetime:
+        """
+        Returns (datetime.datetime):
+            run time
+        """
+        return self._times['rtime']
 
 
 class RemoteDataset(Dataset):
@@ -598,6 +735,8 @@ class RemoteDataset(Dataset):
         return ready
 
     def _issue_data_transfer(self):
+        self._logger.info('issuing data transfer for files')
+        self._logger.info(pprint.pformat(self.transfers))
         for (remote, local), flist in self.transfers.items():
             self.url.rsync(flist, local, remote, push=False)
         self.transfers = {}
@@ -636,10 +775,16 @@ class RemoteDataset(Dataset):
         self.url.verbose = previous_verbosity
         return self._is_finished_finalise(fin)
 
-    def _is_finished_finalise(self, fin):
+    def _is_finished_finalise(self,
+                              fin: [dict, bool]) -> [dict, bool]:
         """
         called by is_finished before a return to ensure that the `timeout`
         argument is respected
+
+        Args:
+            fin (dict, bool):
+                actual is_finished result. This function just handles the
+                accounting
         """
         # set up or retrieve the timeout limit
         if hasattr(self, '_is_finished_timeout'):
@@ -666,14 +811,20 @@ class RemoteDataset(Dataset):
                 raise ValueError('is_finished timed out')
 
         # reset if we're exiting
-        if all(fin.values()):
+        if isinstance(fin, dict) and all(fin.values()):
             # disable timeout after a successful run
+            self._is_finished_timeout = -1
+            self._is_finished_calls = 0
+        elif isinstance(fin, bool) and fin:
             self._is_finished_timeout = -1
             self._is_finished_calls = 0
 
         return fin
 
-    def all_finished(self, anyfile=True, verbose=False, timeout=-1):
+    def all_finished(self,
+                     anyfile: bool = True,
+                     verbose: bool = False,
+                     timeout: int = -1) -> bool:
         """
         Returns all() of is_finished methods of each runner present
 
@@ -691,12 +842,54 @@ class RemoteDataset(Dataset):
         """
         self._logger.debug('checking if all runs have finished')
 
-        fin = self.is_finished(anyfile, verbose, timeout)
-        all_fin = all(fin.values())
-        self._logger.debug(f'{format_iterable(fin)}\n => all: {all_fin}')
-        return all_fin
+        if timeout >= 0:
+            self._is_finished_timeout = timeout
 
-    def fetch_results(self, id=None):
+        files = {}
+        for run in self.calculators:
+            calc = run['calc']
+
+            remote_dir = calc.remote_directory
+            resultfile = calc.resultfile
+
+            file = os.path.join(remote_dir, resultfile)
+
+            files[file] = calc.rtime.timestamp()
+
+        cmd = 'ls {' + ','.join(files) + '}'
+        self._logger.info('checking presence of resultfiles')
+        presence = self.url.cmd(cmd).split('\n')[:-1]
+
+        all_present = presence == list(files.keys())
+
+        if not all_present:
+            self._logger.info('files are missing, False')
+            # not all the files are on the remote, return
+            return self._is_finished_finalise(False)
+        elif anyfile:
+            self._logger.info('all the files are there, skipping time check')
+            # all the files are there and we don't care about times
+            return self._is_finished_finalise(True)
+
+        cmd = 'stat -c %Y {' + ','.join(files) + '}'
+
+        times = [int(t) for t in self.url.cmd(cmd).split('\n') if t != ""]
+
+        total_runtime = sum([int(t) for t in files.values()])
+        total_restime = sum(times)
+
+        self._logger.info(f'total run init time is {total_runtime}')
+        self._logger.info(f'total result time is {total_restime}')
+
+        if total_runtime <= total_restime:
+            self._logger.info('sum of times is above sum of run times, True')
+            return self._is_finished_finalise(True)
+
+        self._logger.info('files are outdated')
+        return self._is_finished_finalise(False)
+
+    def fetch_results(self,
+                      id=None):
         """Retrieve some attribute from some of the results.
 
         Selects out of the results the objects which have in their ``id``
@@ -714,7 +907,9 @@ class RemoteDataset(Dataset):
         from BigDFT.Datasets import names_from_id
         self._logger.info('fetching dataset results')
         if not hasattr(self, 'transfers'):
-            self.is_finished(verbose=True)
+            self._logger.info('missing transfer attribute, '
+                              'running is_finished')
+            self.is_finished(verbose=self.verbose)
         if id is None:
             fetch_indices = list(range(len(self.names)))
             self._logger.debug('no id specified, indices are:')
@@ -732,6 +927,43 @@ class RemoteDataset(Dataset):
             self._logger.debug('indices are:')
             self._logger.debug(f'{format_iterable(fetch_indices)}')
         self._logger.debug('retreiving results...')
+
+        # check that any local files are more recent than the previous run
+        to_transfer = []
+        for irun in fetch_indices:
+            calc = self.calculators[irun]['calc']
+
+            local_dir = calc.local_directory
+            resultfile = calc.resultfile
+
+            local_result = os.path.join(local_dir, resultfile)
+
+            # if there's no runfile locally, append to transfers for collection
+            if not os.path.isfile(local_result):
+                self._logger.debug(f'result for run {irun} is not present')
+                append = True
+
+            else:
+                # file, check if it's recent
+                rtime = calc.rtime.timestamp()
+                ftime = os.path.getmtime(local_result)
+
+                if ftime < rtime:  # nope, fetch the new one
+                    self._logger.debug(f'result for run {irun} is not recent')
+                    append = True
+
+            if append:  # if this file is marked for collection, add it
+                remote_dir = calc.remote_directory
+                key = (remote_dir, local_dir)
+
+                if key not in self.transfers:
+                    self.transfers[key] = set()
+
+                self.transfers[key].add(resultfile)
+                to_transfer.append(irun)
+        if len(to_transfer) != 0:
+            self._logger.debug('joining transfer lists')
+            self.to_transfer = self.to_transfer | set(to_transfer)
         if hasattr(self, 'to_transfer') and len(
              [irun for irun in fetch_indices if irun in self.to_transfer]) > 0:
             self._issue_data_transfer()
@@ -743,6 +975,52 @@ class RemoteDataset(Dataset):
             calc.files_received(True)
             data.append(calc.fetch_result(remotely=False))
         return data
+
+    def clear_results(self,
+                      selection: list = None,
+                      verbose: bool = True):
+        """
+        delete local result files
+
+        Args:
+            selection (list):
+                optional list to select results from
+            verbose (bool):
+                verbosity flag
+        """
+
+        if selection is None:
+            self._logger.info('wiping results files with no selection')
+            selection = range(len(self.calculators))
+        else:
+            self._logger.info('wiping results file with selection: '
+                              f'{format_iterable(selection)}')
+
+        for irun in selection:
+            if verbose:
+                print('removing local file', end='... ')
+
+            calc = self.calculators[irun]['calc']
+
+            if hasattr(calc, 'local_directory'):
+                file = os.path.join(calc.local_directory, calc.resultfile)
+            else:
+                self._logger.info('local_directory not found in runner, have '
+                                  'it been run yet?')
+                if verbose:
+                    print('runner has not run yet')
+                continue
+
+            self._logger.info(f'removing file {file}')
+            print(file, end=' ')
+
+            try:
+                os.remove(file)
+                if verbose:
+                    print('success!')
+            except FileNotFoundError:
+                if verbose:
+                    print('file not found!')
 
 
 def submit_remote_script(dataset):

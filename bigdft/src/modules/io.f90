@@ -171,7 +171,7 @@ module io
 
     !> Write all my wavefunctions for fragments
     ! NB spin needs fixing!
-    subroutine writemywaves_linear_fragments(iproc,filename,iformat,npsidim,Lzd,orbs,nelec,at,rxyz,psi,coeff,&
+    subroutine writemywaves_linear_fragments(iproc,filename,iformat,mat_format,npsidim,Lzd,orbs,nelec,at,rxyz,psi,coeff,&
          dir_output,input_frag,ref_frags,linmat,methTransformOverlap,max_inversion_error,orthpar,&
          num_neighbours,neighbour_cutoff)
       use module_types
@@ -186,9 +186,12 @@ module io
       use module_bigdft_output
       use module_bigdft_errors
       use module_bigdft_arrays
+      use processgridmodule, only : constructprocessgrid, destructprocessgrid    
+      use psmatrixmodule, only : matrix_ps, destructmatrix, writematrixtomatrixmarket, writematrixtobinary, GetMatrixSlice
+  
       !use matrix_operations, only: overlapPowerGeneral, check_taylor_order
       implicit none
-      integer, intent(in) :: iproc,iformat,npsidim,nelec
+      integer, intent(in) :: iproc,iformat,npsidim,nelec,mat_format
       !integer, intent(in) :: norb   !< number of orbitals, not basis functions
       type(atoms_data), intent(in) :: at
       type(orbitals_data), intent(in) :: orbs         !< orbs describing the basis functions
@@ -225,6 +228,9 @@ module io
       real(kind=8) :: max_error, mean_error
       logical :: calc_sks=.false.
       real(kind=8), dimension(:,:,:), pointer :: kernel_orthog
+
+      type(matrix_ps) :: ntinmat, ntoutmat
+      logical :: write_dense, write_sparse
 
       if (iproc == 0) call yaml_map('Write wavefunctions to file', trim(filename)//'.*')
       !if (iproc == 0) write(*,"(1x,A,A,a)") "Write wavefunctions to file: ", trim(filename),'.*'
@@ -488,7 +494,7 @@ module io
                full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename)
 
                call f_open_file(unitwf,file=trim(full_filename)//'_coeff.bin',&
-                    binary=(iformat /= WF_FORMAT_PLAIN))
+                    binary=(mat_format /= WF_FORMAT_PLAIN))
                !if(iformat == WF_FORMAT_PLAIN) then
                !   open(unitwf, file=trim(full_filename)//'_coeff.bin', status='unknown',form='formatted')
                !else
@@ -497,11 +503,11 @@ module io
 
                ! Not sure whether this is correct for nspin=2...
 
-               call writeLinearCoefficients(unitwf, (iformat == WF_FORMAT_PLAIN), ref_frags(ifrag_ref)%astruct_frg%nat, &
+               call writeLinearCoefficients(unitwf, (mat_format == WF_FORMAT_PLAIN), ref_frags(ifrag_ref)%astruct_frg%nat, &
                     rxyz_frag, ref_frags(ifrag_ref)%fbasis%forbs%norb, nelec_frag, &
                     ref_frags(ifrag_ref)%fbasis%forbs%norbu, ref_frags(ifrag_ref)%fbasis%forbs%nspin, coeff_frag, eval_frag)
 
-               !call writeLinearCoefficients(unitwf,(iformat == WF_FORMAT_PLAIN),ref_frags(ifrag_ref)%astruct_frg%nat,&
+               !call writeLinearCoefficients(unitwf,(mat_format == WF_FORMAT_PLAIN),ref_frags(ifrag_ref)%astruct_frg%nat,&
                !     rxyz(:,isfat+1:isfat+ref_frags(ifrag_ref)%astruct_frg%nat),ref_frags(ifrag_ref)%fbasis%forbs%norb,&
                !     nelec_frag,&
                !     ref_frags(ifrag_ref)%fbasis%forbs%norb, &
@@ -518,61 +524,101 @@ module io
             ! put this in a routine and reuse in write_linear_matrices
             ! FIX SPIN
             unitm=99
-            binary=(iformat /= WF_FORMAT_PLAIN)
-            if(iproc == 0) then
-               full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))
-               call f_open_file(unitm, file=trim(full_filename)//'density_kernel.bin',&
-                    binary=binary)
+            binary=(mat_format /= WF_FORMAT_PLAIN)
 
-               if (.not. binary) then
-                   !!write(unitm,'(a,3i10,a)') '#  ', ref_frags(ifrag_ref)%fbasis%forbs%norb, &
-                   !!    ref_frags(ifrag_ref)%astruct_frg%nat, linmat%smat(2)%nspin, &
-                   !!    '    number of basis functions, number of atoms, number of spins'
-                   write(unitm,'(3i10,a)') linmat%smat(2)%nspin, ref_frags(ifrag_ref)%fbasis%forbs%norb, &
-                       ref_frags(ifrag_ref)%astruct_frg%nat,  &
-                       '    number of basis functions, number of atoms, number of spins'
-               else
-                   !!write(unitm) '#  ', ref_frags(ifrag_ref)%fbasis%forbs%norb, &
-                   !!    ref_frags(ifrag_ref)%astruct_frg%nat, linmat%smat(2)%nspin, &
-                   !!    '    number of basis functions, number of atoms, number of spins'
-                   write(unitm) linmat%smat(2)%nspin, ref_frags(ifrag_ref)%fbasis%forbs%norb, &
-                       ref_frags(ifrag_ref)%astruct_frg%nat,  &
-                       '    number of basis functions, number of atoms, number of spins'
-               end if
-               !!do ia=1,ref_frags(ifrag_ref)%astruct_frg%nat
-               !!    if (.not. binary) then
-               !!        write(unitm,'(a,3es24.16)') '#  ',rxyz_frag(1:3,ia)
-               !!    else
-               !!        write(unitm) '#  ',rxyz_frag(1:3,ia)
-               !!    end if
-               !!end do
+            write_sparse = (1<=mat_format .and. mat_format<=9) .or. &
+                     (21<=mat_format .and.  mat_format<=29)
+            write_dense = (11<=mat_format .and. mat_format<=19) .or. &
+                    (21<=mat_format .and.  mat_format<=29)
 
-               ! need to fix spin
-               !do ispin=1,linmat%smat(2)%nspin
-                  do io=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-                     ia=frag_map(io,2)
-                     do jo=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-                        ja=frag_map(jo,2)
-                        if (.not. binary) then
-                           write(unitm,'(2(i6,1x),e19.12,2(1x,i6))') io,jo,&
-                                kernel_orthog(frag_map(io,1),frag_map(jo,1),1),ia,ja
-                        else
-                           write(unitm) io,jo,kernel_orthog(frag_map(io,1),frag_map(jo,1),1),ia,ja
-                        end if
+            if (write_dense) then
+               if(iproc == 0) then
+                  full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))
+                  call f_open_file(unitm, file=trim(full_filename)//'density_kernel.bin',&
+                       binary=binary)
+
+                  if (.not. binary) then
+                      !!write(unitm,'(a,3i10,a)') '#  ', ref_frags(ifrag_ref)%fbasis%forbs%norb, &
+                      !!    ref_frags(ifrag_ref)%astruct_frg%nat, linmat%smat(2)%nspin, &
+                      !!    '    number of basis functions, number of atoms, number of spins'
+                      write(unitm,'(3i10,a)') linmat%smat(2)%nspin, ref_frags(ifrag_ref)%fbasis%forbs%norb, &
+                          ref_frags(ifrag_ref)%astruct_frg%nat,  &
+                          '    number of basis functions, number of atoms, number of spins'
+                  else
+                      !!write(unitm) '#  ', ref_frags(ifrag_ref)%fbasis%forbs%norb, &
+                      !!    ref_frags(ifrag_ref)%astruct_frg%nat, linmat%smat(2)%nspin, &
+                      !!    '    number of basis functions, number of atoms, number of spins'
+                      write(unitm) linmat%smat(2)%nspin, ref_frags(ifrag_ref)%fbasis%forbs%norb, &
+                          ref_frags(ifrag_ref)%astruct_frg%nat,  &
+                          '    number of basis functions, number of atoms, number of spins'
+                  end if
+                  !!do ia=1,ref_frags(ifrag_ref)%astruct_frg%nat
+                  !!    if (.not. binary) then
+                  !!        write(unitm,'(a,3es24.16)') '#  ',rxyz_frag(1:3,ia)
+                  !!    else
+                  !!        write(unitm) '#  ',rxyz_frag(1:3,ia)
+                  !!    end if
+                  !!end do
+
+                  ! need to fix spin
+                  !do ispin=1,linmat%smat(2)%nspin
+                     do io=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
+                        ia=frag_map(io,2)
+                        do jo=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
+                           ja=frag_map(jo,2)
+                           if (.not. binary) then
+                              write(unitm,'(2(i6,1x),e19.12,2(1x,i6))') io,jo,&
+                                   kernel_orthog(frag_map(io,1),frag_map(jo,1),1),ia,ja
+                           else
+                              write(unitm) io,jo,kernel_orthog(frag_map(io,1),frag_map(jo,1),1),ia,ja
+                           end if
+                        end do
                      end do
-                  end do
-               !end do
-               call f_close(unitm)
+                  !end do
+                  call f_close(unitm)
+               end if
             end if
+
+            if (write_sparse) then
+            
+               ! first we convert from CheSS to NTPoly
+               
+               ! create the process grid
+               call constructprocessgrid(bigdft_mpi%mpi_comm)
+
+               ! conversion of input matrix.
+               call chess_to_ntpoly(linmat%smat(3), linmat%kernel_, ntinmat)
+               
+               ! extract the relevant block of the kernel which corresponds to this fragment
+               call GetMatrixSlice(ntinmat, ntoutmat, frag_map(1,1), frag_map(1,1)+ref_frags(ifrag_ref)%fbasis%forbs%norb-1, &
+                                   frag_map(1,1), frag_map(1,1)+ref_frags(ifrag_ref)%fbasis%forbs%norb-1)  
+               
+               ! now we can write out the submatrix using NTPoly
+               full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim('density_kernel_sparse.mtx')
+
+               if (binary) then
+                  call writematrixtobinary(ntoutmat, full_filename)
+               else
+                 call writematrixtomatrixmarket(ntoutmat, full_filename)
+               end if
+
+               ! cleanup
+               call destructmatrix(ntinmat)
+               call destructmatrix(ntoutmat)
+               call destructprocessgrid()
+                   
+            end if 
 
             call f_free(rxyz_frag)
 
+            ! lr408: to also be implemented for sparse case
+            ! lr408: for now not a priority as this feature is more or less deprecated
             ! also output 'environment' kernel
             if (ref_frags(ifrag_ref)%astruct_env%nat/=ref_frags(ifrag_ref)%astruct_frg%nat &
                  .and. num_neighbours/=0) then
                ! FIX SPIN
                unitm=99
-               binary=(iformat /= WF_FORMAT_PLAIN)
+               binary=(mat_format /= WF_FORMAT_PLAIN)
                if(iproc == 0) then
                   full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))
                   call f_open_file(unitm, file=trim(full_filename)//'density_kernel_env.bin',&

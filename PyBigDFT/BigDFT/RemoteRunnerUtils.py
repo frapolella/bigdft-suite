@@ -1010,6 +1010,7 @@ class RemoteScript(RemoteFunction):
         self.output_files = output_files
 
     def _set_arguments(self):
+
         if isinstance(self.script, str):
             scr = self.script
             for key, value in self.arguments.items():

@@ -195,6 +195,10 @@ contains
             call psp_file_merge_to_dict(dict, filename, lstring = dict_psp)
             ! Since it has been overrided.
             dict_psp => dict // filename
+         else if (SOURCE_KEY .in. dict_psp) then
+            call psp_file_merge_to_dict(dict, filename, lstring = dict_psp // SOURCE_KEY)
+            ! Since it has been overrided.
+            dict_psp => dict // filename
          else
             ixc = run_ixc
             ixc = dict_psp .get. PSPXC_KEY

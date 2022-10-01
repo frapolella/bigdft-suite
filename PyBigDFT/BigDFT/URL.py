@@ -524,7 +524,7 @@ class URL:
                 elif not suppress_warn:
                     warn(str(err), UserWarning)
             if verbose:
-                print('return: ' + ret)
+                print('cmd returned: ' + ret)
             if hasattr(ret, 'decode'):
                 ret = ret.decode('utf-8')
             return str(ret)
