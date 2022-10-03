@@ -16,8 +16,8 @@
               href="http://www.netlib.org/lapack/"/>
   <repository type="tarball" name="local" href="./"/>
   <repository type="system" name="system"/>
-  <repository type="git" name="meson" href="https://github.com/mesonbuild/"/>
-  <repository type="git" name="ninja" href="https://github.com/ninja-build/"/>
+  <repository type="tarball" name="meson" href="https://github.com/mesonbuild/meson/archive/refs/tags/"/>
+  <repository type="tarball" name="ninja" href="https://github.com/ninja-build/ninja/archive/refs/tags/"/>
 
   <autotools id="libyaml" autogen-sh="autoreconf">
     <branch repo="local" module="yaml-0.2.5.tar.gz" version="0.2.5" checkoutdir="yaml" >
@@ -27,14 +27,14 @@
   </autotools>
 
   <distutils id="meson">
-    <branch repo="meson" module="meson" version="0.63.2" checkoutdir="meson" />
+    <branch repo="meson" module="0.63.2.tar.gz" version="0.63.2" checkoutdir="meson" />
     <dependencies>
       <dep package="ninja"/>
     </dependencies>
   </distutils>
 
   <cmake id="ninja" use-ninja="no">
-    <branch repo="ninja" module="ninja" version="1.11.1" checkoutdir="ninja"/>
+    <branch repo="ninja" module="v1.11.1.tar.gz" version="1.11.1" checkoutdir="ninja"/>
   </cmake>
 
   <cmake id="eigen3" use-ninja="no">

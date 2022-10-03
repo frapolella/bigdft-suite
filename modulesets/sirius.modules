@@ -6,12 +6,14 @@
 
   <repository type="git" name="sirius" href="https://github.com/electronic-structure/"/>
   <repository type="git" name="cscs" href="https://github.com/eth-cscs/"/>
-
+  <repository type="tarball" name="costa" href="https://github.com/eth-cscs/COSTA/archive/refs/tags/"/>
+  <repository type="tarball" name="spla" href="https://github.com/eth-cscs/spla/archive/refs/tags/"/>
+  <repository type="tarball" name="spfft" href="https://github.com/eth-cscs/SpFFT/archive/refs/tags/"/>
+  <repository type="tarball" name="siriusrepo" href="https://github.com/electronic-structure/SIRIUS/archive/refs/tags/"/>
   <include href="hpc-upstream.modules"/>
 
   <cmake id="spfft" use-ninja="no">
-    <branch repo="cscs"  module="SpFFT"
-            checkoutdir="spfft"/>
+    <branch repo="spfft"  module="v1.0.6.tar.gz" version="1.0.6" checkoutdir="spfft"/>
     <dependencies>
       <if condition-unset="no_fftw">
         <dep package="fftw"/>
@@ -20,18 +22,15 @@
   </cmake>
 
   <cmake id="spla" use-ninja="no">
-    <branch repo="cscs"  module="spla"
-            checkoutdir="SPLA"/>
+    <branch repo="spla"  module="v1.5.4.tar.gz" version="1.5.4" checkoutdir="SPLA"/>
   </cmake>
 
   <cmake id="costa" use-ninja="no">
-    <branch repo="cscs"  module="COSTA"
-            checkoutdir="COSTA"/>
+    <branch repo="costa"  module="v2.1.tar.gz" version="2.1" checkoutdir="COSTA"/>
   </cmake>
 
   <cmake id="sirius" use-ninja="no">
-    <branch repo="sirius"  module="SIRIUS"
-            checkoutdir="sirius">
+    <branch repo="siriusrepo"  module="v7.3.0.tar.gz" version="7.3.0" checkoutdir="sirius">
       <patch file="sirius-pkgconfig.patch" strip="1" />
     </branch>
     <dependencies>
