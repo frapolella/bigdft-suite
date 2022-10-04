@@ -32,8 +32,6 @@ else
 minpack_sources = minpack_fake.f90
 endif
 
-SUBDIRS=python
-
 # C objects
 c_level = chess_input_variables_fetch.c
 
