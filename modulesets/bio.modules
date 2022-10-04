@@ -28,7 +28,7 @@
   </distutils>
 
   <distutils id="openff-utilities">
-    <branch repo="openff" module="openff-utilities" version="0.1.4" checkoutdir="openff-utilities" />
+    <branch repo="local" module="openff-utilities-0.1.5+4.gc327cab.tar.gz" version="0.1.5" checkoutdir="openff-utilities" />
   </distutils>
 
   <distutils id="openff-toolkit">
@@ -46,6 +46,7 @@
     <dependencies>
       <dep package="openff-toolkit"/>
       <dep package="openff-units"/>
+      <dep package="openff-utilities"/>
     </dependencies>
   </distutils>
 

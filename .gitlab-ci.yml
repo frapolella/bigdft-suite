@@ -117,10 +117,9 @@ Basic:
   extends: .push_into_gitlab
   stage: check
   needs: [Basic]
-  before_script:
+  script:
     - *test_environment_variables
     - source tmp/install/bin/bigdftvars.sh
-  script:
     - cd tmp/${LIB_DIRECTORY}
     - make check
   artifacts:
