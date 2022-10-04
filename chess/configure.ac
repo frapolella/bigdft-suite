@@ -156,8 +156,6 @@ bigpoly/Makefile
 sparsematrix/Makefile
 src/configure.inc
 src/Makefile
-src/python/Makefile
-src/python/CheSS/Makefile
 tests/Makefile
 ])
 
