@@ -158,18 +158,12 @@ subroutine differentiateBetweenBoundaryConditions(ncplx,lr,hx,hy,hz,kx,ky,kz,&
 !!$  if (lr%geocode == 'F') then
   if (domain_geocode(lr%mesh%dom) == 'F') then
      do idx=1,ncplx
-        call applyOperator(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-             lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),&
-             lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3), lr%nboxc(1,1), lr%nboxc(1,2), lr%nboxc(1,3), &
-             lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%keygloc,lr%wfd%keyvloc,&
-             lr%wfd%nseg_f,lr%wfd%nvctr_f,&
-             lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)),&
-             lr%wfd%keyvloc(lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
-             scal,cprecr,hx,hy,hz,&
+        call applyOperator(lr, &
+             scal,cprecr, &
              lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,&
              lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f,&
              x(1,idx),x(lr%wfd%nvctr_c+min(1,lr%wfd%nvctr_f),idx),&
-             y(1,idx),y(lr%wfd%nvctr_c+min(1,lr%wfd%nvctr_f),idx),&
+             y(1,idx),&
              rxyzParab, parabPrefac, confPotOrder,work_conv)
      end do
 !!$  else if (lr%geocode == 'P') then
