@@ -2419,20 +2419,8 @@ module locreg_operations
                  w%x_f1(1,idx),w%x_f2(1,idx),w%x_f3(1,idx),111)
             ekin=ekin+ekino
 
-            !new compression routine in standard form
-            call compress_and_accumulate_standard(lr%mesh_coarse%ndims,lr%nboxf,lr%wfd,&
-                 lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
-                 lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
-                 w%y_c(1,idx),w%y_f(1,idx),&
-                 hpsi(1,idx),hpsi(ipsif,idx))
-!!$        call compress_forstandard(lr%d%n1,lr%d%n2,lr%d%n3,&
-!!$             lr%d%nfl1,lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  &
-!!$             lr%wfd%nseg_c,lr%wfd%nvctr_c,&
-!!$             lr%wfd%keygloc(1,1),lr%wfd%keyv(1),&
-!!$             lr%wfd%nseg_f,lr%wfd%nvctr_f,&
-!!$             lr%wfd%keygloc(1,lr%wfd%nseg_c+iseg_f),lr%wfd%keyv(lr%wfd%nseg_c+iseg_f),   &
-!!$             scal,w%y_c(1,idx),w%y_f(1,idx),hpsi(1,idx),hpsi(lr%wfd%nvctr_c+i_f,idx))
-
+            call compress_and_accumulate_standard(lr%wfd, lr%nboxc, lr%nboxf, &
+                 hpsi(1,idx), w%y_c(1,idx), w%y_f(1,idx))
          end do
 
       case('S')
@@ -2468,17 +2456,8 @@ module locreg_operations
                !new compression routine in mixed form
                call analyse_slab_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                     w%y_c(1,idx),psir(1,idx))
-               call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
-                    lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
-                    lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
-                    psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
-
-!!$           call compress_slab(lr%d%n1,lr%d%n2,lr%d%n3,&
-!!$                lr%wfd%nseg_c,lr%wfd%nvctr_c,&
-!!$                lr%wfd%keygloc(1,1),lr%wfd%keyv(1),   &
-!!$                lr%wfd%nseg_f,lr%wfd%nvctr_f,&
-!!$                lr%wfd%keygloc(1,lr%wfd%nseg_c+iseg_f),lr%wfd%keyv(lr%wfd%nseg_c+iseg_f),   &
-!!$                w%y_c(1,idx),hpsi(1,idx),hpsi(lr%wfd%nvctr_c+i_f,idx),psir(1,idx))
+               call compress_and_accumulate_mixed(lr%wfd, lr%nboxc, &
+                    hpsi(1,idx), psir(1,idx))
             end do
 
          else
@@ -2495,17 +2474,8 @@ module locreg_operations
                !new compression routine in mixed form
                call analyse_slab_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                     w%y_c(1,idx),psir(1,idx))
-               call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
-                    lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
-                    lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
-                    psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
-
-!!$           call compress_slab(lr%d%n1,lr%d%n2,lr%d%n3,&
-!!$                lr%wfd%nseg_c,lr%wfd%nvctr_c,&
-!!$                lr%wfd%keygloc(1,1),lr%wfd%keyv(1),   &
-!!$                lr%wfd%nseg_f,lr%wfd%nvctr_f,&
-!!$                lr%wfd%keygloc(1,lr%wfd%nseg_c+iseg_f),lr%wfd%keyv(lr%wfd%nseg_c+iseg_f),   &
-!!$                w%y_c(1,idx),hpsi(1,idx),hpsi(lr%wfd%nvctr_c+i_f,idx),psir(1,idx))
+               call compress_and_accumulate_mixed(lr%wfd, lr%nboxc, &
+                    hpsi(1,idx), psir(1,idx))
             end do
          end if
 
@@ -2533,18 +2503,8 @@ module locreg_operations
                kstrten=kstrten+kstrteno
                !ekin=ekin+ekino
 
-               call compress_and_accumulate_standard(lr%mesh_coarse%ndims,lr%nboxf,lr%wfd,&
-                    lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
-                    lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
-                    w%y_c(1,idx),w%y_f(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
-
-!!$           call compress_per_f(lr%d%n1,lr%d%n2,lr%d%n3,&
-!!$                lr%wfd%nseg_c,lr%wfd%nvctr_c,&
-!!$                lr%wfd%keygloc(1,1),lr%wfd%keyv(1),&
-!!$                lr%wfd%nseg_f,lr%wfd%nvctr_f,&
-!!$                lr%wfd%keygloc(1,lr%wfd%nseg_c+iseg_f),lr%wfd%keyv(lr%wfd%nseg_c+iseg_f), &
-!!$                w%y_c(1,idx),w%y_f(1,idx),hpsi(1,idx),hpsi(lr%wfd%nvctr_c+i_f,idx),&
-!!$                lr%d%nfl1,lr%nboxf(1,2),lr%nboxf(1,3),lr%nboxf(2,1),lr%nboxf(2,2),lr%nboxf(2,3))
+               call compress_and_accumulate_standard(lr%wfd, lr%nboxc, lr%nboxf, &
+                    hpsi(1,idx), w%y_c(1,idx), w%y_f(1,idx))
             end do
          else
 
@@ -2582,17 +2542,8 @@ module locreg_operations
 
                   call analyse_per_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                        w%y_c(1,idx),psir(1,idx))
-                  call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
-                       lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
-                       lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
-                       psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
-
-!!$              call compress_per(lr%d%n1,lr%d%n2,lr%d%n3,&
-!!$                   lr%wfd%nseg_c,lr%wfd%nvctr_c,&
-!!$                   lr%wfd%keygloc(1,1),lr%wfd%keyv(1),&
-!!$                   lr%wfd%nseg_f,lr%wfd%nvctr_f,&
-!!$                   lr%wfd%keygloc(1,lr%wfd%nseg_c+iseg_f),lr%wfd%keyv(lr%wfd%nseg_c+iseg_f),&
-!!$                   w%y_c(1,idx),hpsi(1,idx),hpsi(lr%wfd%nvctr_c+i_f,idx),psir(1,idx))
+                  call compress_and_accumulate_mixed(lr%wfd, lr%nboxc, &
+                       hpsi(1,idx), psir(1,idx))
                end do
             else
                !first calculate the proper arrays then transpose them before passing to the
@@ -2608,17 +2559,8 @@ module locreg_operations
 
                   call analyse_per_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                        w%y_c(1,idx),psir(1,idx))
-                  call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
-                       lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
-                       lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
-                       psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
-
-!!$              call compress_per(lr%d%n1,lr%d%n2,lr%d%n3,&
-!!$                   lr%wfd%nseg_c,lr%wfd%nvctr_c,&
-!!$                   lr%wfd%keygloc(1,1),lr%wfd%keyv(1),&
-!!$                   lr%wfd%nseg_f,lr%wfd%nvctr_f,&
-!!$                   lr%wfd%keygloc(1,lr%wfd%nseg_c+iseg_f),lr%wfd%keyv(lr%wfd%nseg_c+iseg_f),&
-!!$                   w%y_c(1,idx),hpsi(1,idx),hpsi(lr%wfd%nvctr_c+i_f,idx),psir(1,idx))
+                  call compress_and_accumulate_mixed(lr%wfd, lr%nboxc, &
+                       hpsi(1,idx), psir(1,idx))
                end do
             end if
 
@@ -2659,17 +2601,8 @@ module locreg_operations
                !new compression routine in mixed form
                call analyse_wire_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                     w%y_c(1,idx),psir(1,idx))
-               call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
-                    lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
-                    lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
-                    psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
-
-!!$           call compress_slab(lr%d%n1,lr%d%n2,lr%d%n3,&
-!!$                lr%wfd%nseg_c,lr%wfd%nvctr_c,&
-!!$                lr%wfd%keygloc(1,1),lr%wfd%keyv(1),   &
-!!$                lr%wfd%nseg_f,lr%wfd%nvctr_f,&
-!!$                lr%wfd%keygloc(1,lr%wfd%nseg_c+iseg_f),lr%wfd%keyv(lr%wfd%nseg_c+iseg_f),   &
-!!$                w%y_c(1,idx),hpsi(1,idx),hpsi(lr%wfd%nvctr_c+i_f,idx),psir(1,idx))
+               call compress_and_accumulate_mixed(lr%wfd, lr%nboxc, &
+                    hpsi(1,idx), psir(1,idx))
             end do
 
          else
@@ -2686,10 +2619,8 @@ module locreg_operations
                !new compression routine in mixed form
                call analyse_wire_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                     w%y_c(1,idx),psir(1,idx))
-               call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
-                    lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
-                    lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
-                    psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
+               call compress_and_accumulate_mixed(lr%wfd, lr%nboxc, &
+                    hpsi(1,idx), psir(1,idx))
             end do
          end if
 

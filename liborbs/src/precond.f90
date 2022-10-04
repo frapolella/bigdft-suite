@@ -1,6 +1,7 @@
 subroutine precond_locham(ncplx,lr,hx,hy,hz,kx,ky,kz,&
      cprecr,x,y,w,scal)! y:=Ax
   use liborbs_precisions
+  use compression
   use locregs
   use locreg_operations
   use at_domain, only: domain_geocode
@@ -13,7 +14,6 @@ subroutine precond_locham(ncplx,lr,hx,hy,hz,kx,ky,kz,&
   type(workarr_precond), intent(inout) :: w
   real(wp), dimension(array_dim(lr),ncplx), intent(out) ::  y
   !local variables
-  logical :: sseprecond=.false.
   integer :: idx,nf,isegf,ipsif
 
   isegf=lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)
@@ -23,42 +23,27 @@ subroutine precond_locham(ncplx,lr,hx,hy,hz,kx,ky,kz,&
   if (domain_geocode(lr%mesh%dom) == 'F') then
      do idx=1,ncplx
 
-        if (sseprecond) then
-           call uncompress_standard_scal(lr%mesh_coarse%ndims,lr%nboxf,lr%wfd,scal,&
-                lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
-                lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
-                x(1,idx),x(ipsif,idx),&
-                w%xpsig_c,w%xpsig_f)
+        call decompress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, &
+             w%xpsig_c, w%xpsig_f, x(1,idx), scal(0:3), w%x_f1, w%x_f2, w%x_f3)
+
 !commented out, not working correctly        
+!!$        if (sseprecond) then
 !!$           call Convolkinetic_SSE(lr%d%n1,lr%d%n2,lr%d%n3, &
 !!$                lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,  &
 !!$                cprecr,hx,&
 !!$                lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,&
 !!$                lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f,&
 !!$                w%xpsig_c,w%xpsig_f,w%ypsig_c,w%ypsig_f)
-           
-           call compress_standard_scal(lr%mesh_coarse%ndims,lr%nboxf,lr%wfd,scal,&
-                lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
-                lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
-                w%ypsig_c,w%ypsig_f,&
-                y(1,idx),y(ipsif,idx))
+!!$        else
+        call Convolkinetic(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+             lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3), & 
+             cprecr,hx,lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,&
+             lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f, &
+             w%xpsig_c,w%xpsig_f,w%ypsig_c,w%ypsig_f,w%x_f1,w%x_f2,w%x_f3)
+!!$        end if
 
-        else
-
-           call calc_grad_reza(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-                lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3), &
-                lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%keygloc,lr%wfd%keyvloc,&
-                lr%wfd%nseg_f,lr%wfd%nvctr_f,&
-                lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)),&
-                lr%wfd%keyvloc(lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
-                scal,cprecr,hx,&
-                lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,&
-                lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f,&
-                x(1,idx),x(lr%wfd%nvctr_c+min(1,lr%wfd%nvctr_f),idx),&
-                y(1,idx),y(lr%wfd%nvctr_c+min(1,lr%wfd%nvctr_f),idx),&
-                w%xpsig_c,w%xpsig_f,w%ypsig_c,w%ypsig_f,&
-                w%x_f1,w%x_f2,w%x_f3)
-        end if
+        call compress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, &
+             y(1,idx), w%ypsig_c, w%ypsig_f, scal)
      end do
 !!$  else if (lr%geocode == 'P') then
   else if (domain_geocode(lr%mesh%dom) == 'P') then
@@ -405,17 +390,17 @@ subroutine precong(lr, ncong,cprecr,hpsi)
   ppsi = f_malloc(array_dim(lr),id='ppsi')
   wpsi = f_malloc(array_dim(lr),id='wpsi')
 
-  call calc_grad_reza(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1, &
-       lr%mesh_coarse%ndims(3)-1,lr%nboxf(1,1),lr%nboxf(2,1),&
-       lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3), &
-       lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%keyglob,lr%wfd%keyvglob,lr%wfd%nseg_f,lr%wfd%nvctr_f, &
-       lr%wfd%keyglob(1,lr%wfd%nseg_c+1),lr%wfd%keyvglob(lr%wfd%nseg_c+1), &
-       scal,cprecr,lr%mesh_coarse%hgrids(1),lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c, &
-       lr%bounds%kb%ibxy_c,lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f,hpsi,&
-       hpsi(lr%wfd%nvctr_c+1),wpsi,wpsi(lr%wfd%nvctr_c+1),&
-       w%xpsig_c,w%xpsig_f,w%ypsig_c,w%ypsig_f,&
-       w%x_f1,w%x_f2,w%x_f3)
+  call decompress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, &
+       w%xpsig_c, w%xpsig_f, hpsi(1), scal(0:3), w%x_f1, w%x_f2, w%x_f3)
 
+  call Convolkinetic(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+       lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3), & 
+       cprecr,lr%mesh_coarse%hgrids(1),lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,&
+       lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f, &
+       w%xpsig_c,w%xpsig_f,w%ypsig_c,w%ypsig_f,w%x_f1,w%x_f2,w%x_f3)
+
+  call compress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, &
+       wpsi, w%ypsig_c, w%ypsig_f, scal)
 
   !$omp parallel default(shared)&   !*
   !$omp private(i,tt)
@@ -430,17 +415,17 @@ subroutine precong(lr, ncong,cprecr,hpsi)
 
   loop_precond: do icong=2,ncong
 
-     call calc_grad_reza(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1, &
-          lr%mesh_coarse%ndims(3)-1,lr%nboxf(1,1),lr%nboxf(2,1),&
-          lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3), &
-          lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%keyglob,lr%wfd%keyvglob,lr%wfd%nseg_f,lr%wfd%nvctr_f, &
-          lr%wfd%keyglob(1,lr%wfd%nseg_c+1),lr%wfd%keyvglob(lr%wfd%nseg_c+1), &
-          scal,cprecr,lr%mesh_coarse%hgrids(1),lr%bounds%kb%ibyz_c, &
-          lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,lr%bounds%kb%ibyz_f, &
-          lr%bounds%kb%ibxz_f,&
-          lr%bounds%kb%ibxy_f,ppsi,ppsi(lr%wfd%nvctr_c+1),wpsi,wpsi(lr%wfd%nvctr_c+1),&
-          w%xpsig_c,w%xpsig_f,w%ypsig_c,w%ypsig_f,&
-          w%x_f1,w%x_f2,w%x_f3)
+     call decompress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, &
+          w%xpsig_c, w%xpsig_f, ppsi(1), scal(0:3), w%x_f1, w%x_f2, w%x_f3)
+
+     call Convolkinetic(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+          lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3), & 
+          cprecr,lr%mesh_coarse%hgrids(1),lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,&
+          lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f, &
+          w%xpsig_c,w%xpsig_f,w%ypsig_c,w%ypsig_f,w%x_f1,w%x_f2,w%x_f3)
+
+     call compress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, &
+          wpsi, w%ypsig_c, w%ypsig_f, scal)
 
      alpha1=0.0_wp 
      alpha2=0.0_wp

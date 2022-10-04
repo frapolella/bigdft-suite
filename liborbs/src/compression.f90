@@ -1695,3 +1695,224 @@ contains
   end subroutine read_array_txt
   
 end module compression
+
+! Need to be out of the module to be able to be called with adresses.
+
+!> Expands the compressed wavefunction in vector form (psi_c,psi_f) into the psig format
+subroutine decompress_forstandard(wfd, nc, nf, full_c, full_f, arr, &
+     scal, x_f1, x_f2, x_f3)
+  use liborbs_precisions
+  use compression
+  implicit none
+  type(wavefunctions_descriptors), intent(in) :: wfd
+  integer, dimension(2, 3), intent(in) :: nc, nf
+  real(wp), dimension(0:3), intent(in) :: scal
+  real(wp), dimension(wfd%nvctr_c + 7 * wfd%nvctr_f), intent(in) :: arr
+  real(wp), dimension(nc(1,1):nc(2,1), nc(1,2):nc(2,2), nc(1,3):nc(2,3)), &
+       intent(inout) :: full_c
+  real(wp), dimension(7, nf(1,1):nf(2,1), nf(1,2):nf(2,2), nf(1,3):nf(2,3)), &
+       intent(inout) :: full_f
+  real(wp), dimension(nf(1,1):nf(2,1), nf(1,2):nf(2,2), nf(1,3):nf(2,3)), &
+       intent(inout) :: x_f1
+  real(wp), dimension(nf(1,2):nf(2,2), nf(1,1):nf(2,1), nf(1,3):nf(2,3)), &
+       intent(inout) :: x_f2
+  real(wp), dimension(nf(1,3):nf(2,3), nf(1,1):nf(2,1), nf(1,2):nf(2,2)), &
+       intent(inout) :: x_f3
+  !local variables
+  integer :: iseg,jj,i1,i2,i3,i0,i, n1, n12, ip
+
+  n1 = nc(2,1) - nc(1,1) + 1
+  n12 = n1 * (nc(2,2) - nc(1,2) + 1)
+  !$omp parallel default(private) &
+  !$omp shared(scal,full_c,full_f,x_f1,x_f2,x_f3) &
+  !$omp shared(arr,wfd,n1,n12,nc)
+  ! coarse part
+  !$omp do
+  do iseg = 1, wfd%nseg_c
+     call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+     i2 = i2 + nc(1,2)
+     i3 = i3 + nc(1,3)
+     do i=i0,i1
+        full_c(i+nc(1,1),i2,i3) = arr(i-i0+jj) * scal(0)
+     enddo
+  enddo
+  !$omp enddo
+  ! fine part
+  !$omp do
+  do iseg = wfd%nseg_c + 1, wfd%nseg_c + wfd%nseg_f
+     call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+     ip = wfd%nvctr_c + 7 * (jj - i0 - 1)
+     do i=i0,i1
+        full_f(1,i,i2,i3) = arr(ip + 7*i + 1)*scal(1)
+        x_f1(i,i2,i3) = full_f(1,i,i2,i3)
+
+        full_f(2,i,i2,i3) = arr(ip + 7*i + 2)*scal(1)
+        x_f2(i2,i,i3) = full_f(2,i,i2,i3)
+
+        full_f(3,i,i2,i3) = arr(ip + 7*i + 3)*scal(2)
+        full_f(4,i,i2,i3) = arr(ip + 7*i + 4)*scal(1)
+        x_f3(i3,i,i2) = full_f(4,i,i2,i3)
+
+        full_f(5,i,i2,i3) = arr(ip + 7*i + 5)*scal(2)
+        full_f(6,i,i2,i3) = arr(ip + 7*i + 6)*scal(2)
+        full_f(7,i,i2,i3) = arr(ip + 7*i + 7)*scal(3)
+     enddo
+  enddo
+  !$omp enddo
+  !$omp end parallel
+
+END SUBROUTINE decompress_forstandard
+
+!> Compresses a psig wavefunction into psi_c,psi_f form
+subroutine compress_forstandard(wfd, nc, nf, arr, full_c, full_f, scal)
+  use liborbs_precisions
+  use compression
+  implicit none
+  type(wavefunctions_descriptors), intent(in) :: wfd
+  integer, dimension(2, 3), intent(in) :: nc, nf
+  real(wp), dimension(0:3), intent(in) :: scal
+  real(wp), dimension(wfd%nvctr_c + 7 * wfd%nvctr_f), intent(out) :: arr
+  real(wp), dimension(nc(1,1):nc(2,1), nc(1,2):nc(2,2), nc(1,3):nc(2,3)), &
+       intent(in) :: full_c
+  real(wp), dimension(7, nf(1,1):nf(2,1), nf(1,2):nf(2,2), nf(1,3):nf(2,3)), &
+       intent(in) :: full_f
+  !local variables
+  integer :: iseg,jj,i1,i2,i3,i0,i,n1,n12,ip
+
+  n1 = nc(2,1) - nc(1,1) + 1
+  n12 = n1 * (nc(2,2) - nc(1,2) + 1)
+  !$omp parallel default(private) &
+  !$omp shared(scal,full_c,full_f) &
+  !$omp shared(arr,wfd,n1,n12,nc)
+  ! coarse part
+  !$omp do
+  do iseg = 1, wfd%nseg_c
+     call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+     i2 = i2 + nc(1,2)
+     i3 = i3 + nc(1,3)
+     do i=i0,i1
+        arr(i-i0+jj) = full_c(i+nc(1,1),i2,i3) * scal(0)
+     enddo
+  enddo
+  !$omp enddo
+  ! fine part
+  !$omp do
+  do iseg = wfd%nseg_c + 1, wfd%nseg_c + wfd%nseg_f
+     call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+     ip = wfd%nvctr_c + 7 * (jj - i0 - 1)
+     do i=i0,i1
+        arr(ip + 7*i + 1) = full_f(1,i,i2,i3) * scal(1)
+        arr(ip + 7*i + 2) = full_f(2,i,i2,i3) * scal(1)
+        arr(ip + 7*i + 3) = full_f(3,i,i2,i3) * scal(2)
+        arr(ip + 7*i + 4) = full_f(4,i,i2,i3) * scal(1)
+        arr(ip + 7*i + 5) = full_f(5,i,i2,i3) * scal(2)
+        arr(ip + 7*i + 6) = full_f(6,i,i2,i3) * scal(2)
+        arr(ip + 7*i + 7) = full_f(7,i,i2,i3) * scal(3)
+     enddo
+  enddo
+  !$omp enddo
+  !$omp end parallel
+
+END SUBROUTINE compress_forstandard
+
+!> Compress the wavefunction psig and accumulate the result on the psi array
+!! The wavefunction psig is distributed in the standard form (coarse and fine arrays)
+subroutine compress_and_accumulate_standard(wfd, nc, nf, arr, full_c, full_f)
+  use liborbs_precisions
+  use compression
+  implicit none
+  type(wavefunctions_descriptors), intent(in) :: wfd
+  integer, dimension(2,3), intent(in) :: nc, nf
+  real(wp), dimension(wfd%nvctr_c + 7 * wfd%nvctr_f), intent(inout) :: arr
+  real(wp), dimension(nc(1,1):nc(2,1), nc(1,2):nc(2,2), nc(1,3):nc(2,3)), &
+       intent(in) :: full_c
+  real(wp), dimension(7, nf(1,1):nf(2,1), nf(1,2):nf(2,2), nf(1,3):nf(2,3)), &
+       intent(in) :: full_f
+  !local variables
+  integer :: iseg,jj,i1,i2,i3,i0,i,n1, n12, ip
+
+  n1 = nc(2,1) - nc(1,1) + 1
+  n12 = n1 * (nc(2,2) - nc(1,2) + 1)
+  !$omp parallel default(shared) &
+  !$omp private(iseg,jj,i1,i2,i3,i0,i,ip)
+
+  ! coarse part
+  !$omp do
+  do iseg = 1, wfd%nseg_c
+     call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+     i2 = i2 + nc(1,2)
+     i3 = i3 + nc(1,3)
+     do i=i0,i1
+        arr(i-i0+jj) = arr(i-i0+jj) + full_c(i+nc(1,1),i2,i3)
+     enddo
+  enddo
+  !$omp enddo
+  ! fine part
+  !$omp do
+  do iseg=wfd%nseg_c + 1,wfd%nseg_c + wfd%nseg_f
+     call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+     ip = wfd%nvctr_c + 7 * (jj - i0 - 1)
+     do i=i0,i1
+        arr(ip + 7*i + 1) = arr(ip + 7*i + 1) + full_f(1,i,i2,i3)
+        arr(ip + 7*i + 2) = arr(ip + 7*i + 2) + full_f(2,i,i2,i3)
+        arr(ip + 7*i + 3) = arr(ip + 7*i + 3) + full_f(3,i,i2,i3)
+        arr(ip + 7*i + 4) = arr(ip + 7*i + 4) + full_f(4,i,i2,i3)
+        arr(ip + 7*i + 5) = arr(ip + 7*i + 5) + full_f(5,i,i2,i3)
+        arr(ip + 7*i + 6) = arr(ip + 7*i + 6) + full_f(6,i,i2,i3)
+        arr(ip + 7*i + 7) = arr(ip + 7*i + 7) + full_f(7,i,i2,i3)
+     enddo
+  enddo
+  !$omp enddo
+  !$omp end parallel
+
+end subroutine compress_and_accumulate_standard
+
+!> Compress the wavefunction psig and accumulate the result on the psi array
+!! The wavefunction psig is distributed in the mixed form (fisrt coarse then fine components in each direction)
+subroutine compress_and_accumulate_mixed(wfd, nc, arr, full)
+  use liborbs_precisions
+  use compression
+  implicit none
+  integer, dimension(2,3), intent(in) :: nc
+  type(wavefunctions_descriptors), intent(in) :: wfd
+  real(wp), dimension(wfd%nvctr_c + 7 * wfd%nvctr_f), intent(inout) :: arr
+  real(wp), dimension(nc(1,1):nc(2,1),2, nc(1,2):nc(2,2),2, nc(1,3):nc(2,3),2), &
+       intent(in) :: full
+  !local variables
+  integer :: iseg,jj,i1,i2,i3,i0,i,n1, n12, ip
+
+  n1 = nc(2,1) - nc(1,1) + 1
+  n12 = n1 * (nc(2,2) - nc(1,2) + 1)
+  !$omp parallel default(shared) &
+  !$omp private(iseg,jj,i1,i2,i3,i0,i)
+  
+  ! coarse part
+  !$omp do
+  do iseg=1,wfd%nseg_c
+     call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+     i2 = i2 + nc(1,2)
+     i3 = i3 + nc(1,3)
+     do i=i0,i1
+        arr(i-i0+jj) = arr(i-i0+jj) + full(i+nc(1,1),1,i2,1,i3,1)
+     enddo
+  enddo
+  !$omp enddo
+  ! fine part
+  !$omp do
+  do iseg=wfd%nseg_c + 1,wfd%nseg_c + wfd%nseg_f
+     call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+     ip = wfd%nvctr_c + 7 * (jj - i0 - 1)
+     do i=i0,i1
+        arr(ip + 7*i + 1) = arr(ip + 7*i + 1) + full(i+nc(1,1),2,i2,1,i3,1)
+        arr(ip + 7*i + 2) = arr(ip + 7*i + 2) + full(i+nc(1,1),1,i2,2,i3,1)
+        arr(ip + 7*i + 3) = arr(ip + 7*i + 3) + full(i+nc(1,1),2,i2,2,i3,1)
+        arr(ip + 7*i + 4) = arr(ip + 7*i + 4) + full(i+nc(1,1),1,i2,1,i3,2)
+        arr(ip + 7*i + 5) = arr(ip + 7*i + 5) + full(i+nc(1,1),2,i2,1,i3,2)
+        arr(ip + 7*i + 6) = arr(ip + 7*i + 6) + full(i+nc(1,1),1,i2,2,i3,2)
+        arr(ip + 7*i + 7) = arr(ip + 7*i + 7) + full(i+nc(1,1),2,i2,2,i3,2)
+     enddo
+  enddo
+  !$omp enddo
+  !$omp end parallel
+  
+end subroutine compress_and_accumulate_mixed
