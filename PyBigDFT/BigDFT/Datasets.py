@@ -164,11 +164,18 @@ class Dataset(Runner):
         self.ids.append(id)
         # search if the calculator already exists
         found = False
-        for calc in self.calculators:
-            if calc['calc'] == runner:
-                calc['runs'].append(irun)
+
+        for run in self.calculators:
+            calc = run["calc"]
+
+            options = {k: v for k, v in calc.global_options().items()
+                       if k in inp_to_append}
+
+            if options == inp_to_append:
+                run["runs"].append(irun)
                 found = True
                 break
+
         if not found:
             self.calculators.append({'calc': runner, 'runs': [irun]})
 

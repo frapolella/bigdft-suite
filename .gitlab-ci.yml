@@ -93,40 +93,39 @@ Basic:
     - git clone https://github.com/ingydotnet/git-subrepo git-subrepo-repo
     - source git-subrepo-repo/.rc
 
-.push_into_gitlab: &push_into_gitlab
+.push_into_gitlab:
+  before_script:
+    - *install_git
+  after_script:
     # Pull repo
     - echo "Pulling external repo into build"
     - git checkout -B ${LIB_DIRECTORY}/tmp_prepush
     - git status
     - git commit --allow-empty -am "Commit in upstream from bigdft-suite"
-    # - if git remote -v | grep -Fq ${LIB_DIRECTORY}; then git remote set-url ${LIB_DIRECTORY} "git@gitlab.com:${CI_PROJECT_NAMESPACE}/${LIB_DIRECTORY}.git"; else git remote add ${LIB_DIRECTORY} "git@gitlab.com:${CI_PROJECT_NAMESPACE}/${LIB_DIRECTORY}.git"; fi
-    - if git remote -v | grep -Fq ${REMOTE}; then git remote set-url ${REMOTE} ${REMOTE_URL}; fi
+    - if git remote -v | grep -Fq "\b${LIB_DIRECTORY}\b"; then git remote set-url ${LIB_DIRECTORY} ${REMOTE_URL}; else git remote add ${LIB_DIRECTORY} ${REMOTE_URL}; fi
     - git remote -v
     - git push ${REMOTE} --delete ${REMOTE_BRANCH} || true
     - git subrepo fetch -d -v ${LIB_DIRECTORY} || true
     - if git ls-remote ${REMOTE} | grep -Fq HEAD; then if git ls-remote --heads ${REMOTE} | grep -Fq ${REMOTE_BRANCH}; then git subrepo push -d -v ${LIB_DIRECTORY} -b ${REMOTE_BRANCH} -r ${REMOTE}; fi; fi
-
-.check_library:
-  stage: check
-  needs: [Basic]
-  before_script:
-    - *test_environment_variables
-    - *install_git
-    - *push_into_gitlab
-    - source tmp/install/bin/bigdftvars.sh
-  script:
-    - cd tmp/${LIB_DIRECTORY}
-    - make check
-  artifacts:
-    when: always
-    paths:
-      - tmp/${LIB_DIRECTORY}/tests
   variables:
     LIB_DIRECTORY: $CI_JOB_NAME
     REMOTE: $LIB_DIRECTORY
     REMOTE_URL: git@gitlab.com:${CI_PROJECT_NAMESPACE}/${LIB_DIRECTORY}.git
     REMOTE_BRANCH: upstream
 
+.check_library:
+  extends: .push_into_gitlab
+  stage: check
+  needs: [Basic]
+  script:
+    - *test_environment_variables
+    - source tmp/install/bin/bigdftvars.sh
+    - cd tmp/${LIB_DIRECTORY}
+    - make check
+  artifacts:
+    when: always
+    paths:
+      - tmp/${LIB_DIRECTORY}/tests
 
 .check_directory:
   stage: check
@@ -142,23 +141,15 @@ Basic:
 
 futile:
   extends: .check_library
-  # variables:
-  #   LIB_DIRECTORY: futile
 
 atlab:
   extends: .check_library
-  # variables:
-  #   LIB_DIRECTORY: atlab
 
 liborbs:
   extends: .check_library
-  # variables:
-  #   LIB_DIRECTORY: liborbs
 
 psolver:
   extends: .check_library
-  # variables:
-  #   LIB_DIRECTORY: psolver
 
 bigdft-cubic:
   extends: .check_directory
@@ -298,7 +289,7 @@ flake8:
   stage: lint
   needs: []
   script:
-    - flake8 PyBigDFT/BigDFT/*.py --ignore=W291,W504,E121,E123,E126,E226,E24,E704
+    - flake8 PyBigDFT/BigDFT/*.py --ignore=W291,W504,E121,E123,E126,E226,E24,E704,F541
   allow_failure: true
 
 pages:

@@ -22,3 +22,9 @@ def pytest_sessionstart(session):
         if os.path.isdir(folder):
             print(f'\tremoving {folder}')
             shutil.rmtree(folder)
+
+def pytest_collectstart(collector):
+    if collector.fspath and collector.fspath.ext == '.ipynb':
+        collector.skip_compare += 'text/html', \
+                                  'application/javascript', \
+                                  'stderr',

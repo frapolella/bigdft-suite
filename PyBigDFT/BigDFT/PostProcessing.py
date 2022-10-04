@@ -105,6 +105,7 @@ class BigDFTool(object):
                       "postprocess.yaml")) as ifile:
                 db = YamlIO.load(stream=ifile)[0]
         except Exception as e:
+            print(e)
             raise IOError("Couldn't find or load postprocess.yaml. " +
                           "Check your python path.")
 
