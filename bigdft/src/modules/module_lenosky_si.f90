@@ -229,15 +229,18 @@ end subroutine lenosky_si_shift
         ncx=8
 1234    ncx=ncx*2
         allocate(icell(0:ncx,-1:ll1,-1:ll2,-1:ll3))
-        do 984,l3=-1,ll3
-        do 984,l2=-1,ll2
-        do 984,l1=-1,ll1
-984     icell(0,l1,l2,l3)=0
+        do l3=-1,ll3
+        do l2=-1,ll2
+        do l1=-1,ll1
+           icell(0,l1,l2,l3)=0
+        end do
+        end do
+        end do
         rlc1i=ll1/alat(1)
         rlc2i=ll2/alat(2)
         rlc3i=ll3/alat(3)
 
-        do 983,iat=1,nat
+        do iat=1,nat
         rxyz0(1,iat)=modulo(modulo(rxyz0(1,iat),alat(1)),alat(1))
         rxyz0(2,iat)=modulo(modulo(rxyz0(2,iat),alat(2)),alat(2))
         rxyz0(3,iat)=modulo(modulo(rxyz0(3,iat),alat(3)),alat(3))
@@ -254,17 +257,17 @@ end subroutine lenosky_si_shift
         goto 1234
         endif
         icell(ii,l1,l2,l3)=iat
-983     continue
+        end do
 
      else  ! parallel case
 
 ! periodization of particles can be done in parallel
 !$omp parallel do shared (alat,nat,rxyz0) private(iat)
-        do 5983,iat=1,nat
+        do iat=1,nat
         rxyz0(1,iat)=modulo(modulo(rxyz0(1,iat),alat(1)),alat(1))
         rxyz0(2,iat)=modulo(modulo(rxyz0(2,iat),alat(2)),alat(2))
         rxyz0(3,iat)=modulo(modulo(rxyz0(3,iat),alat(3)),alat(3))
-5983    continue
+        end do
 !$omp end parallel do
 
 ! assignment to cell is done serially
@@ -272,16 +275,19 @@ end subroutine lenosky_si_shift
         ncx=8
 4321    ncx=ncx*2
         allocate(icell(0:ncx,-1:ll1,-1:ll2,-1:ll3))
-        do 3984,l3=-1,ll3
-        do 3984,l2=-1,ll2
-        do 3984,l1=-1,ll1
-3984    icell(0,l1,l2,l3)=0
+        do l3=-1,ll3
+        do l2=-1,ll2
+        do l1=-1,ll1
+        icell(0,l1,l2,l3)=0
+        end do
+        end do
+        end do
 
         rlc1i=ll1/alat(1)
         rlc2i=ll2/alat(2)
         rlc3i=ll3/alat(3)
 
-        do 6983,iat=1,nat
+        do iat=1,nat
         l1=int(rxyz0(1,iat)*rlc1i)
         l2=int(rxyz0(2,iat)*rlc2i)
         l3=int(rxyz0(3,iat)*rlc3i)
@@ -294,7 +300,7 @@ end subroutine lenosky_si_shift
         goto 4321
         endif
         icell(ii,l1,l2,l3)=iat
-6983    continue
+        end do
 
     endif
 
@@ -715,10 +721,10 @@ end subroutine lenosky_si_shift
         if (iam.eq.0) myspaceout=myspace
 ! Verlet list, relative positions
         indlst=0
-      do 6000,l3=0,ll3-1
-      do 6000,l2=0,ll2-1
-      do 6000,l1=0,ll1-1
-      do 6600,ii=1,icell(0,l1,l2,l3)
+      do l3=0,ll3-1
+      do l2=0,ll2-1
+      do l1=0,ll1-1
+      do ii=1,icell(0,l1,l2,l3)
         iat=icell(ii,l1,l2,l3)
         if ( ((iat-1)*npr)/nat .eq. iam) then
 !       write(6,*) 'sublstiat:iam,iat',iam,iat
@@ -731,8 +737,10 @@ end subroutine lenosky_si_shift
 !                    (lstb(j),j=lsta(1,iat),lsta(2,iat))
         endif
 
-6600    continue
-6000    continue
+        end do
+        end do
+        end do
+        end do
 !$omp critical
         indlstx=max(indlstx,indlst)
 !$omp end critical
@@ -771,10 +779,11 @@ end subroutine lenosky_si_shift
         coord2=0.0_gp
         endif
 !$omp do
-        do 121,iat=1,nat
+        do iat=1,nat
         fxyz(1,iat)=0.0_gp
         fxyz(2,iat)=0.0_gp
-121     fxyz(3,iat)=0.0_gp
+        fxyz(3,iat)=0.0_gp
+        end do
 !$omp barrier
 
 ! Each thread treats at most lot atoms
@@ -790,11 +799,11 @@ end subroutine lenosky_si_shift
         coord=coord+tcoord
         coord2=coord2+tcoord2
         istopg=istopg+istop
-        do 8093,iat=1,nat
+        do iat=1,nat
         fxyz(1,iat)=fxyz(1,iat)+txyz(1,iat)
         fxyz(2,iat)=fxyz(2,iat)+txyz(2,iat)
         fxyz(3,iat)=fxyz(3,iat)+txyz(3,iat)
-8093    continue
+        end do
         deallocate(txyz,f2ij,f3ij,f3ik)
 !$omp end critical
 
@@ -924,11 +933,11 @@ end subroutine lenosky_si_shift
         tcoord=0.0_gp
         tcoord2=0.0_gp
         istop=0
-        do 121,iat=1,nat
+        do iat=1,nat
         txyz(1,iat)=0.0_gp
         txyz(2,iat)=0.0_gp
-121     txyz(3,iat)=0.0_gp
-
+        txyz(3,iat)=0.0_gp
+        end do
 
 ! calculation of forces, energy
 
@@ -1243,12 +1252,12 @@ end subroutine lenosky_si_shift
         dimension rxyz(3,nn),lay(nn),icell(0:ncx,-1:ll1,-1:ll2,-1:ll3), &
                   lstb(0:myspace-1),rel(5,0:myspace-1)
 
-        do 6363,k3=l3-1,l3+1
-        do 6363,k2=l2-1,l2+1
-        do 6363,k1=l1-1,l1+1
-        do 6363,jj=1,icell(0,k1,k2,k3)
+        do k3=l3-1,l3+1
+        do k2=l2-1,l2+1
+        do k1=l1-1,l1+1
+        do jj=1,icell(0,k1,k2,k3)
           jat=icell(jj,k1,k2,k3)
-          if (jat.eq.iat) goto 6363
+          if (jat.eq.iat) cycle
           xrel= rxyz(1,iat)-rxyz(1,jat)
           yrel= rxyz(2,iat)-rxyz(2,jat)
           zrel= rxyz(3,iat)-rxyz(3,jat)
@@ -1266,7 +1275,10 @@ end subroutine lenosky_si_shift
            rel(5,indlst)=tti
            indlst= indlst+1
           endif
-6363        continue
+        end do
+        end do
+        end do
+        end do
 
         return
         end subroutine

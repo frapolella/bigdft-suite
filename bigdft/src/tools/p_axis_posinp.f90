@@ -87,9 +87,11 @@ subroutine ha_trans(nat,pos,haratio)
    enddo
 
    ! Calculate inertia tensor theta
-   do 10,j=1,3
-      do 10,i=1,3
-         10 theta(i,j)=0.d0
+   do j=1,3
+      do i=1,3
+         theta(i,j)=0.d0
+      end do
+   end do
          do iat=1,nat
             theta(1,1)=theta(1,1) + pos(2,iat)* pos(2,iat) + &  
             pos(3,iat)* pos(3,iat)

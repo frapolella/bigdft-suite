@@ -1992,7 +1992,7 @@ contains
       is_vol_neighbor = .FALSE.
 
       ! only find neighbors, not points in the volume
-      IF (bdr%volnum(pt(1),pt(2),pt(3)) == vol) RETURN
+      !IF (bdr%volnum(pt(1),pt(2),pt(3)) == vol) RETURN
 
       neighborloop: DO d1 = -1,1
          DO d2 = -1,1
