@@ -31,12 +31,24 @@ wish to enable multithreading.
 Notice that in the case of a execution triggered from a Jupyter notebook
 the above command should be issued before the opening of the notebook session.
 
+BigDFT Training Lessons
+-----------------------
+One way to start is to go through the lessons we prepared for CCPBioSim. These
+lessons are available in colab notebook form:
+
+ 1. Go here with your google account: https://colab.research.google.com/
+ 2. File-> Open Notebook - > GitHub
+ 3. `BigDFT-group/bigdft-school`
+ 4. Start from the Notebook `0.Installation.ipynb`
+
 Tutorials
 ---------
 
 .. toctree::
    :maxdepth: 1
    /school/QuickStart.ipynb
+
+This is the older set of tutorials.
 
 Building Systems Programmatically
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -80,19 +92,12 @@ Interoperability With Other Codes
    /tutorials/Interoperability-Visualization.ipynb
    /tutorials/Interoperability-Simulation.ipynb
 
-BigDFT Training Lessons
------------------------
- .. toctree::
-   :maxdepth: 1
 
-   /school/InitialRuns.ipynb
-   /school/System-Generation.ipynb
-   /school/System-Manipulation.ipynb
-   /tutorials/N2.ipynb
-   /tutorials/Logfile-basics.ipynb
 
 Lessons and Workflows
 ---------------------
+
+Last we share some in depth lessons which put BigDFT into practice.
 
  .. toctree::
    :maxdepth: 1
