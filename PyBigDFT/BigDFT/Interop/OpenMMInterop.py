@@ -146,7 +146,8 @@ def ligand_molecule(lig):
     from openff.toolkit.topology import Molecule
     IO.write_pdb(ofile=open('lig.pdb', 'w'), system=lig)
     system('obabel -ipdb lig.pdb -osdf > lig.sdf')
-    return Molecule.from_file('lig.sdf', file_format='SDF')
+    return Molecule.from_file('lig.sdf', file_format='SDF',
+                              allow_undefined_stereo=True)
 
 
 def ligand_inclusive_forcefield(**kwargs):
