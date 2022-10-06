@@ -7,7 +7,7 @@ dynlibdir           = $(libdir)
 lib_LIBRARIES       = liborbs.a
 module_DATA         = $(modules)
 noinst_DATA         = insmod
-dynlib_DATA         = $(liborbs_dyn)
+dynlib_DATA         = $(liborbs_dynamic_library)
 noinst_PROGRAMS     = test
 
 if USE_OPTI_CONVOLUT
