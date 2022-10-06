@@ -950,17 +950,12 @@ module forces_linear
       !real(wp) :: kinstr(6)
       real(gp) :: tt
       type(workarr_locham) :: w
-      real(kind=8),dimension(3) :: hgridh
       real(kind=8),dimension(:,:),allocatable :: hpsit_c, hpsit_f, hpsi
       real(kind=8),dimension(:),allocatable :: psit_c, psit_f
     
       call f_routine(id='local_hamiltonian_stress')
     
       !@ NEW ####################################################
-    
-      hgridh(1)=hx*.5_gp
-      hgridh(2)=hy*.5_gp
-      hgridh(3)=hz*.5_gp
     
       hpsi = f_malloc((/npsidim,3/),id='hpsi')
     
@@ -973,7 +968,7 @@ module forces_linear
          !!psir = f_malloc0((/lzd%llr(ilr)%d%n1i*lzd%llr(ilr)%d%n2i*lzd%llr(ilr)%d%n3i,orbs%nspinor/),id='psir')
          call reset_work_arrays_locham(w, Lzd%Llr(ilr))
 
-         call psi_to_tpsi_dir((/ hx, hy, hz /), lzd%llr(ilr), psi(ist), w, &
+         call psi_to_tpsi_dir(lzd%llr(ilr), psi(ist), w, &
               hpsi(ist, 1), hpsi(ist, 2), hpsi(ist, 3))
               
          ist = ist + array_dim(lzd%llr(ilr))
