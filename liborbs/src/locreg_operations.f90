@@ -2998,7 +2998,6 @@ module locreg_operations
       where (peri) periodic=1
       
       call precondition_preconditioner(lr, ncplx, &
-           lr%mesh_coarse%hgrids(1),lr%mesh_coarse%hgrids(2),lr%mesh_coarse%hgrids(3), &
            scal, cprecr, w, hpsi(1, 1), b(1,1))
 
       call set_ocl_sumrho_sync(w_sumrho(1), queue, lr, hpsi(1, 1), p_addr(1,1))

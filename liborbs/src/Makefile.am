@@ -84,8 +84,7 @@ liborbs_a_SOURCES = $(CONV_SOURCES) \
 	precond.f90 \
 	filterModule.f90 \
 	convolutions.f90 \
-	convolutions_aux.f90 \
-	precondLinear.f90
+	convolutions_aux.f90
 
 if HAVE_LIBCONFIG
 SUBDIRS=convolutions-c
@@ -187,7 +186,6 @@ precond.o: precisions.o locregs.o locreg_operations.o
 scalprod.o: precisions.o
 convolutions_aux.o: filterModule.o precisions.o locreg_operations.o profiling.o
 convolutions.o: precisions.o
-precondLinear.o: precisions.o locregs.o locreg_operations.o
 
 $(modules): $(liborbs_a_OBJECTS)
 
