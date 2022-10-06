@@ -159,14 +159,8 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
         !here the grid spacing is not halved
         hgridh=hgrids
         do idx=1,nspinor
-           call uncompress_per_f(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-                lr%wfd%nseg_c,lr%wfd%nvctr_c,&
-                lr%wfd%keygloc(1,1),lr%wfd%keyvloc(1),   &
-                lr%wfd%nseg_f,lr%wfd%nvctr_f,&
-                lr%wfd%keygloc(1,isegf),lr%wfd%keyvloc(isegf),   &
-                psi(1,idx),psi(ipsif,idx),w%x_c(1,idx),w%x_f(1,idx),&
-                w%x_f1(1,idx),w%x_f2(1,idx),w%x_f3(1,idx),&
-                lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3))
+           call decompress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, w%x_c(1,idx), w%x_f(1,idx), &
+                psi(1,idx), scal, w%x_f1(1,idx), w%x_f2(1,idx), w%x_f3(1,idx))
 
            call f_zero(w%nyc,w%y_c(1,idx))
            call f_zero(w%nyf,w%y_f(1,idx))

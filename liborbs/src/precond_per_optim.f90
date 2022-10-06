@@ -550,6 +550,36 @@ subroutine apply_hp_per_k(n1,n2,n3, &
   end do
 END SUBROUTINE apply_hp_per_k
 
+!> Applies the operator (KE+cprecr*I)*x=y
+!! array x is input, array y is output
+subroutine apply_hp_hyb(lr, cprecr, x, y, x_f, x_c, x_f1, x_f2, x_f3, y_f, y_c)
+  use liborbs_precisions
+  use locregs
+  implicit none
+  type(locreg_descriptors), intent(in) :: lr
+  real(gp), intent(in) :: cprecr
+  real(wp), dimension(array_dim(lr)), intent(in) :: x
+  real(wp), dimension(array_dim(lr)), intent(out) :: y
+  !work arrays 
+  real(wp), dimension(lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2), &
+       lr%mesh_coarse%ndims(3)), intent(inout) :: x_c, y_c
+  real(wp), dimension(7,lr%nboxf(1,1):lr%nboxf(2,1),lr%nboxf(1,2):lr%nboxf(2,2), &
+       lr%nboxf(1,3):lr%nboxf(2,3)), intent(inout) :: x_f, y_f
+  real(wp), dimension((lr%nboxf(2,1)-lr%nboxf(1,1)+1)* &
+       (lr%nboxf(2,2)-lr%nboxf(1,2)+1)*(lr%nboxf(2,3)-lr%nboxf(1,3)+1)) :: x_f1, x_f2, x_f3
+
+  real(wp), dimension(0:3), parameter :: scal = (/ 1._wp, 1._wp, 1._wp, 1._wp /)
+
+  call decompress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, x_c, x_f, x, scal, x_f1, x_f2, x_f3)
+
+  call convolut_kinetic_hyb_c(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
+       lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3), &
+       lr%mesh_coarse%hgrids,x_c,x_f,y_c,y_f,cprecr,x_f1,x_f2,x_f3, &
+       lr%bounds%kb%ibyz_f, lr%bounds%kb%ibxz_f, lr%bounds%kb%ibxy_f)
+
+  call compress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, y, y_c, y_f, scal)
+
+END SUBROUTINE apply_hp_hyb
 
 !> multiplies a wavefunction psi_c,psi_f (in vector form) with a scaling vector (scal)
 subroutine wscal_f(mvctr_f,psi_f,hx,hy,hz,c)

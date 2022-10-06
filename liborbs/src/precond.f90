@@ -18,7 +18,7 @@ subroutine precond_locham(ncplx,lr,kx,ky,kz,&
   real(wp), dimension(array_dim(lr),ncplx), intent(out) ::  y
   type(confpot_data), intent(in) :: confdata
   !local variables
-  integer :: idx,nf,isegf,ipsif
+  integer :: idx,isegf,ipsif
   real(gp) :: hx, hy, hz
 
   hx = lr%mesh_coarse%hgrids(1)
@@ -100,16 +100,9 @@ subroutine precond_locham(ncplx,lr,kx,ky,kz,&
      end do
   else if (domain_geocode(lr%mesh%dom) == 'P') then
      if (lr%hybrid_on) then
-
-        nf=(lr%nboxf(2,1)-lr%nboxf(1,1)+1)*(lr%nboxf(2,2)-lr%nboxf(1,2)+1)*(lr%nboxf(2,3)-lr%nboxf(1,3)+1)
         do idx=1,ncplx
-           call apply_hp_hyb(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-                lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,lr%wfd%nvctr_f,&
-                lr%wfd%keygloc,lr%wfd%keyvloc, &
-                cprecr,hx,hy,hz,x(1,idx),y(1,idx),&
-                w%x_f,w%x_c,w%x_f1,w%x_f2,w%x_f3,w%y_f,w%ypsig_c,&
-                lr%nboxf(1,1),lr%nboxf(1,2),lr%nboxf(1,3),lr%nboxf(2,1),lr%nboxf(2,2),lr%nboxf(2,3),nf,&
-                lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f)
+           call apply_hp_hyb(lr, cprecr, x(1,idx), y(1,idx), &
+                w%x_f, w%x_c, w%x_f1, w%x_f2, w%x_f3, w%y_f, w%ypsig_c)
         end do
      else
         if (ncplx == 1) then

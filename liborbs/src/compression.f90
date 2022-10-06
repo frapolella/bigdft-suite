@@ -67,7 +67,7 @@ module compression
      module procedure compress, compress_c
   end interface wfd_compress
   interface wfd_decompress
-     module procedure decompress, decompress_c
+     module procedure decompress, decompress_c, decompress_1d, decompress_cf_1d
   end interface wfd_decompress
   
   public :: wfd_to_wfd_skip
@@ -1215,6 +1215,55 @@ contains
     !$omp end parallel
   end subroutine decompress
   
+  subroutine decompress_1d(wfd, n1, n2, n3, full, arr)
+    use liborbs_precisions
+    use f_utils
+    implicit none
+    type(wavefunctions_descriptors), intent(in) :: wfd
+    integer, intent(in) :: n1, n2, n3
+    real(wp), dimension(8*n1*n2*n3), intent(out) :: full
+    real(wp), dimension(wfd%nvctr_c + 7 * wfd%nvctr_f), intent(in) :: arr
+
+    integer :: iseg, n12, i0, i1, i2, i3, jj, i, ip, d1, d2, d3, ic
+
+    call f_zero(full)
+    
+    d1 = n1
+    d2 = n2 * 2 * n1
+    d3 = n3 * 2 * n2 * 2 * n1
+
+    n12 = n1 * n2
+
+    !$omp parallel default(private) shared(wfd,arr,full,n12,n1,n2,n3,d1,d2,d3)
+    !$omp do
+    do iseg=1,wfd%nseg_c
+       call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+       ip = 1 + i2 * 2 * n1 + i3 * 2 * n2 * 2 * n1
+       do i=i0,i1
+          full(ip + i) = arr(i-i0+jj)
+       enddo
+    enddo
+    !$omp enddo
+
+    !$omp do
+    do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
+       call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+       ip = 1 + i2 * 2 * d1 + i3 * 2 * d2
+       ic = wfd%nvctr_c + 7*(jj-i0-1)
+       do i=i0,i1
+          full(ip + d1 + i) =           arr(ic + 7*i + 1)
+          full(ip + d2 + i) =           arr(ic + 7*i + 2)
+          full(ip + d1 + d2 + i) =      arr(ic + 7*i + 3)
+          full(ip + d3 + i) =           arr(ic + 7*i + 4)
+          full(ip + d1 + d3 + i) =      arr(ic + 7*i + 5)
+          full(ip + d2 + d3 + i) =      arr(ic + 7*i + 6)
+          full(ip + d1 + d2 + d3 + i) = arr(ic + 7*i + 7)
+       enddo
+    enddo
+    !$omp enddo
+    !$omp end parallel
+  end subroutine decompress_1d
+  
   subroutine decompress_c(wfd, n1, n2, n3, full, arr)
     use liborbs_precisions
     use f_utils
@@ -1240,6 +1289,57 @@ contains
     !$omp enddo
     !$omp end parallel
   end subroutine decompress_c
+  
+  subroutine decompress_cf_1d(wfd, nc, nf, full_c, full_f, arr)
+    use liborbs_precisions
+    use f_utils
+    implicit none
+    type(wavefunctions_descriptors), intent(in) :: wfd
+    integer, dimension(2,3), intent(in) :: nc, nf
+    real(wp), dimension(:), intent(inout) :: full_c, full_f
+    real(wp), dimension(wfd%nvctr_c + 7 * wfd%nvctr_f), intent(in) :: arr
+
+    !local variables
+    integer :: iseg,jj,i1,i2,i3,i0,i, n1, n12, ip, ii, nf1, nf12
+
+    n1 = nc(2,1) - nc(1,1) + 1
+    n12 = n1 * (nc(2,2) - nc(1,2) + 1)
+    nf1 = nf(2,1) - nf(1,1) + 1
+    nf12 = nf1 * (nf(2,2) - nf(1,2) + 1)
+    !$omp parallel default(private) &
+    !$omp shared(full_c,full_f,arr,wfd,n1,n12,nf, nf1, nf12)
+    ! coarse part
+    !$omp do
+    do iseg = 1, wfd%nseg_c
+       call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+       ii = i3 * n12 + i2 * n1
+       ip = jj - i0
+       do i = i0, i1
+          full_c(ii + i + 1) = arr(ip + i)
+       enddo
+    enddo
+    !$omp enddo
+
+    ! fine part
+    !$omp do
+    do iseg = wfd%nseg_c + 1, wfd%nseg_c + wfd%nseg_f
+       call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+       ip = wfd%nvctr_c + 7 * (jj - i0 - 1)
+       ii = 7*((i3 - nf(1,3)) * nf12 + (i2 - nf(1,2)) * nf1 - nf(1,1))
+       do i=i0,i1
+          full_f(ii + 7*i + 1) = arr(ip + 7*i + 1)
+          full_f(ii + 7*i + 2) = arr(ip + 7*i + 2)
+          full_f(ii + 7*i + 3) = arr(ip + 7*i + 3)
+          full_f(ii + 7*i + 4) = arr(ip + 7*i + 4)
+          full_f(ii + 7*i + 5) = arr(ip + 7*i + 5)
+          full_f(ii + 7*i + 6) = arr(ip + 7*i + 6)
+          full_f(ii + 7*i + 7) = arr(ip + 7*i + 7)
+       enddo
+    enddo
+    !$omp enddo
+    !$omp end parallel
+
+  end subroutine decompress_cf_1d
   
   subroutine compress(wfd, n1, n2, n3, full, arr)
     use liborbs_precisions

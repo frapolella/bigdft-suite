@@ -8,5 +8,5 @@ program test
 
   call deallocate_locreg_descriptors(lr)
 
-  call precong_per
+  call precondition_ket
 end program test

@@ -142,7 +142,7 @@ reformatting.o: locregs.o locreg_operations.o
 bounds.o: compression.o
 locreg_operations.o: locregs.o precisions.o
 locregs_basics.o: bounds.o locreg_operations.o locregs.o compression.o precisions.o
-daubisf.o: locregs.o locreg_operations.o precisions.o
+daubisf.o: compression.o locregs.o locreg_operations.o precisions.o
 test.o: locregs.o
 rototranslations.o: precisions.o
 initlocregs.o: locregs.o precisions.o errors.o
