@@ -1174,7 +1174,7 @@ contains
 
   end subroutine extract_from_sphere
 
-  subroutine decompress(wfd, n1, n2, n3, full, arr)
+  subroutine decompress(wfd, n1, n2, n3, full, arr, scal)
     use liborbs_precisions
     use f_utils
     implicit none
@@ -1182,23 +1182,27 @@ contains
     integer, intent(in) :: n1, n2, n3
     real(wp), dimension(:, :, :, :, :, :), intent(out) :: full
     real(wp), dimension(wfd%nvctr_c + 7 * wfd%nvctr_f), intent(in) :: arr
+    real(wp), dimension(0:7), optional :: scal
 
-    integer :: iseg, n12, i0, i1, i2, i3, jj, i, nd1, nd2, nd3
+    integer :: iseg, n12, i0, i1, i2, i3, jj, i, nd1, nd2, nd3, ic
+    real(wp), dimension(0:7) :: s
 
     call f_zero(full)
     n12 = n1 * n2
     nd1 = (size(full, 1) - n1) / 2 + 1
     nd2 = (size(full, 3) - n2) / 2 + 1
     nd3 = (size(full, 5) - n3) / 2 + 1
+    s = 1._wp
+    if (present(scal)) s = scal
     
-    !$omp parallel default(private) shared(wfd,arr,full,n1,n12,nd1,nd2,nd3)
+    !$omp parallel default(private) shared(wfd,arr,full,n1,n12,nd1,nd2,nd3,s)
     !$omp do
     do iseg=1,wfd%nseg_c
        call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
        i2 = i2 + nd2
        i3 = i3 + nd3
        do i=i0+nd1,i1+nd1
-          full(i,1,i2,1,i3,1) = arr(i-i0-nd1+jj)
+          full(i,1,i2,1,i3,1) = arr(i-i0-nd1+jj) * s(0)
        enddo
     enddo
     !$omp enddo
@@ -1208,14 +1212,15 @@ contains
        call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
        i2 = i2 + nd2
        i3 = i3 + nd3
+       ic = wfd%nvctr_c + 7*(jj-i0-nd1-1)
        do i=i0+nd1,i1+nd1
-          full(i,2,i2,1,i3,1) = arr(wfd%nvctr_c + 7*(i-i0-nd1+jj-1) + 1)
-          full(i,1,i2,2,i3,1) = arr(wfd%nvctr_c + 7*(i-i0-nd1+jj-1) + 2)
-          full(i,2,i2,2,i3,1) = arr(wfd%nvctr_c + 7*(i-i0-nd1+jj-1) + 3)
-          full(i,1,i2,1,i3,2) = arr(wfd%nvctr_c + 7*(i-i0-nd1+jj-1) + 4)
-          full(i,2,i2,1,i3,2) = arr(wfd%nvctr_c + 7*(i-i0-nd1+jj-1) + 5)
-          full(i,1,i2,2,i3,2) = arr(wfd%nvctr_c + 7*(i-i0-nd1+jj-1) + 6)
-          full(i,2,i2,2,i3,2) = arr(wfd%nvctr_c + 7*(i-i0-nd1+jj-1) + 7)
+          full(i,2,i2,1,i3,1) = arr(ic + 7*i + 1) * s(1)
+          full(i,1,i2,2,i3,1) = arr(ic + 7*i + 2) * s(2)
+          full(i,2,i2,2,i3,1) = arr(ic + 7*i + 3) * s(3)
+          full(i,1,i2,1,i3,2) = arr(ic + 7*i + 4) * s(4)
+          full(i,2,i2,1,i3,2) = arr(ic + 7*i + 5) * s(5)
+          full(i,1,i2,2,i3,2) = arr(ic + 7*i + 6) * s(6)
+          full(i,2,i2,2,i3,2) = arr(ic + 7*i + 7) * s(7)
        enddo
     enddo
     !$omp enddo
@@ -1309,6 +1314,8 @@ contains
     !local variables
     integer :: iseg,jj,i1,i2,i3,i0,i, n1, n12, ip, ii, nf1, nf12
 
+    call f_zero(full_c)
+    call f_zero(full_f)
     n1 = nc(2,1) - nc(1,1) + 1
     n12 = n1 * (nc(2,2) - nc(1,2) + 1)
     nf1 = nf(2,1) - nf(1,1) + 1
@@ -1348,22 +1355,26 @@ contains
 
   end subroutine decompress_cf_1d
   
-  subroutine compress(wfd, n1, n2, n3, full, arr)
+  subroutine compress(wfd, n1, n2, n3, full, arr, scal)
     use liborbs_precisions
     implicit none
     type(wavefunctions_descriptors), intent(in) :: wfd
     integer, intent(in) :: n1, n2, n3
     real(wp), dimension(:, :, :, :, :, :), intent(in) :: full
     real(wp), dimension(wfd%nvctr_c + 7 * wfd%nvctr_f), intent(out) :: arr
+    real(wp), dimension(0:7), optional :: scal
 
     integer :: iseg, n12, i0, i1, i2, i3, jj, i, nd1, nd2, nd3
+    real(wp), dimension(0:7) :: s
 
     n12 = n1 * n2
     nd1 = (size(full, 1) - n1) / 2 + 1
     nd2 = (size(full, 3) - n2) / 2 + 1
     nd3 = (size(full, 5) - n3) / 2 + 1
+    s = 1._wp
+    if (present(scal)) s = scal
 
-    !$omp parallel default(private) shared(wfd,arr,full,n1,n12,nd1,nd2,nd3)
+    !$omp parallel default(private) shared(wfd,arr,full,n1,n12,nd1,nd2,nd3,s)
     !$omp do
     do iseg=1,wfd%nseg_c
        call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
@@ -1371,7 +1382,7 @@ contains
        i3 = i3 + nd3
        jj = jj - i0 - nd1
        do i=i0+nd1,i1+nd1
-          arr(i+jj) = full(i,1,i2,1,i3,1)
+          arr(i+jj) = full(i,1,i2,1,i3,1) * s(0)
        enddo
     enddo
     !$omp enddo
@@ -1383,13 +1394,13 @@ contains
        i3 = i3 + nd3
        jj = jj - i0 - nd1 - 1
        do i=i0+nd1,i1+nd1
-          arr(wfd%nvctr_c + 7*(i+jj) + 1) = full(i,2,i2,1,i3,1)
-          arr(wfd%nvctr_c + 7*(i+jj) + 2) = full(i,1,i2,2,i3,1)
-          arr(wfd%nvctr_c + 7*(i+jj) + 3) = full(i,2,i2,2,i3,1)
-          arr(wfd%nvctr_c + 7*(i+jj) + 4) = full(i,1,i2,1,i3,2)
-          arr(wfd%nvctr_c + 7*(i+jj) + 5) = full(i,2,i2,1,i3,2)
-          arr(wfd%nvctr_c + 7*(i+jj) + 6) = full(i,1,i2,2,i3,2)
-          arr(wfd%nvctr_c + 7*(i+jj) + 7) = full(i,2,i2,2,i3,2)
+          arr(wfd%nvctr_c + 7*(i+jj) + 1) = full(i,2,i2,1,i3,1) * s(1)
+          arr(wfd%nvctr_c + 7*(i+jj) + 2) = full(i,1,i2,2,i3,1) * s(2)
+          arr(wfd%nvctr_c + 7*(i+jj) + 3) = full(i,2,i2,2,i3,1) * s(3)
+          arr(wfd%nvctr_c + 7*(i+jj) + 4) = full(i,1,i2,1,i3,2) * s(4)
+          arr(wfd%nvctr_c + 7*(i+jj) + 5) = full(i,2,i2,1,i3,2) * s(5)
+          arr(wfd%nvctr_c + 7*(i+jj) + 6) = full(i,1,i2,2,i3,2) * s(6)
+          arr(wfd%nvctr_c + 7*(i+jj) + 7) = full(i,2,i2,2,i3,2) * s(7)
        enddo
     enddo
     !$omp enddo
@@ -2032,6 +2043,105 @@ subroutine compress_and_accumulate_mixed(wfd, nc, arr, full)
   !$omp end parallel
   
 end subroutine compress_and_accumulate_mixed
+
+!> Expands the compressed wavefunction in vector form (psi_c,psi_f) 
+!! into fine scaling functions (psifscf)
+subroutine decompress_sd_scal(wfd,n1,n2,n3,arr,full,scal)
+  use liborbs_precisions
+  use compression
+  use f_utils, only: f_zero
+  implicit none
+  type(wavefunctions_descriptors), intent(in) :: wfd
+  integer, intent(in) :: n1,n2,n3
+  real(gp),intent(in)::scal(0:7)
+  real(wp), dimension(wfd%nvctr_c + 7*wfd%nvctr_f), intent(in) :: arr
+  real(wp), dimension(0:7,0:n1-1,0:n2-1,0:n3-1), intent(out) :: full
+  !local variables
+  integer :: iseg,jj,i1,i2,i3,i0,i,ip
+
+  call f_zero(full)
+
+  !$omp parallel default(private) &
+  !$omp shared(full,arr,wfd,n1,n2,n3,scal)
+  
+  ! coarse part
+
+  !$omp do
+  do iseg=1,wfd%nseg_c
+     call local_segment_to_grid(wfd, iseg, n1, n1*n2, i0, i1, i2, i3, jj)
+     do i=i0,i1
+        full(0,i,i2,i3)=arr(i-i0+jj)*scal(0)
+     enddo
+  enddo
+  !$omp enddo
+
+  ! fine part
+  !$omp do
+  do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
+     call local_segment_to_grid(wfd, iseg, n1, n1*n2, i0, i1, i2, i3, jj)
+     ip = wfd%nvctr_c + 7*(jj-i0-1)
+     do i=i0,i1
+        full(1,i,i2,i3)=arr(ip + 7*i + 1)*scal(1)
+        full(2,i,i2,i3)=arr(ip + 7*i + 2)*scal(2)
+        full(3,i,i2,i3)=arr(ip + 7*i + 3)*scal(3)
+        full(4,i,i2,i3)=arr(ip + 7*i + 4)*scal(4)
+        full(5,i,i2,i3)=arr(ip + 7*i + 5)*scal(5)
+        full(6,i,i2,i3)=arr(ip + 7*i + 6)*scal(6)
+        full(7,i,i2,i3)=arr(ip + 7*i + 7)*scal(7)
+     enddo
+  enddo
+
+  !$omp enddo
+
+  !$omp end parallel
+
+END SUBROUTINE decompress_sd_scal
+
+
+subroutine compress_sd_scal(wfd,n1,n2,n3,full,arr,scal)
+  use liborbs_precisions
+  use compression
+  implicit none
+  type(wavefunctions_descriptors), intent(in) :: wfd
+  integer, intent(in) :: n1,n2,n3
+  real(gp),intent(in)::scal(0:7)
+  real(wp), dimension(wfd%nvctr_c + 7*wfd%nvctr_f), intent(out) :: arr
+  real(wp), dimension(0:7,0:n1-1,0:n2-1,0:n3-1), intent(in) :: full
+  !local variables
+  integer :: iseg,jj,i1,i2,i3,i0,i,ip
+
+  !$omp parallel default(private) &
+  !$omp shared(full,arr,wfd,n1,n2,n3,scal)
+  
+  ! coarse part
+  !$omp do
+  do iseg=1,wfd%nseg_c
+     call local_segment_to_grid(wfd, iseg, n1, n1*n2, i0, i1, i2, i3, jj)
+     do i=i0,i1
+        arr(i-i0+jj)=full(0,i,i2,i3)*scal(0)
+     enddo
+  enddo
+  !$omp enddo
+
+  ! fine part
+  !$omp do
+  do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
+     call local_segment_to_grid(wfd, iseg, n1, n1*n2, i0, i1, i2, i3, jj)
+     ip = wfd%nvctr_c + 7*(jj-i0-1)
+     do i=i0,i1
+        arr(ip + 7*i + 1)=full(1,i,i2,i3)*scal(1)
+        arr(ip + 7*i + 2)=full(2,i,i2,i3)*scal(2)
+        arr(ip + 7*i + 3)=full(3,i,i2,i3)*scal(3)
+        arr(ip + 7*i + 4)=full(4,i,i2,i3)*scal(4)
+        arr(ip + 7*i + 5)=full(5,i,i2,i3)*scal(5)
+        arr(ip + 7*i + 6)=full(6,i,i2,i3)*scal(6)
+        arr(ip + 7*i + 7)=full(7,i,i2,i3)*scal(7)
+     enddo
+  enddo
+  !$omp enddo
+  !$omp end parallel
+
+END SUBROUTINE compress_sd_scal
 
 !> Expands the compressed wavefunction in vector form (psi_c,psi_f) into the psig format
 subroutine decompress_for_quartic_convolutions(wfd, nc, nf, &

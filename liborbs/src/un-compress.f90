@@ -65,979 +65,171 @@
 
 !> Compresses a wavefunction that is given in terms of fine scaling functions (psifscf) into 
 !! the retained coarse scaling functions and wavelet coefficients (psi_c,psi_f)
-subroutine compress_per(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
-     nseg_f,nvctr_f,keyg_f,keyv_f,  & 
-     psifscf,psi_c,psi_f,psig)
+subroutine compress_per_scal(wfd, nc, meshf, psifscf, psi, scal, psig)
   use liborbs_precisions
+  use compression
+  use box
   implicit none
-  integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
-  integer, dimension(nseg_c), intent(in) :: keyv_c
-  integer, dimension(nseg_f), intent(in) :: keyv_f
-  integer, dimension(2,nseg_c), intent(in) :: keyg_c
-  integer, dimension(2,nseg_f), intent(in) :: keyg_f
-  real(wp), dimension((2*n1+2)*(2*n2+2)*(2*n3+2)), intent(in) :: psifscf
-  real(wp), dimension(0:n1,2,0:n2,2,0:n3,2), intent(inout) :: psig
-  real(wp), dimension(nvctr_c), intent(out) :: psi_c
-  real(wp), dimension(7,nvctr_f), intent(out) :: psi_f
-  !local variables
-  integer :: iseg,jj,j0,j1,ii,i1,i2,i3,i0,i
-
-  ! decompose wavelets into coarse scaling functions and wavelets
-  call analyse_per_self(n1,n2,n3,psifscf,psig)
-
-  !$omp parallel default(private) &
-  !$omp shared(psig,psi_c,psi_f,keyv_c,keyg_c,keyv_f,keyg_f,n1,n2,n3,nseg_c,nseg_f)
-  
-  ! coarse part
-  !$omp do
-  do iseg=1,nseg_c
-     jj=keyv_c(iseg)
-     j0=keyg_c(1,iseg)
-     j1=keyg_c(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psi_c(i-i0+jj)=psig(i,1,i2,1,i3,1)
-     enddo
-  enddo
-  !$omp enddo
-
-  ! fine part
-  !$omp do
-  do iseg=1,nseg_f
-     jj=keyv_f(iseg)
-     j0=keyg_f(1,iseg)
-     j1=keyg_f(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psi_f(1,i-i0+jj)=psig(i,2,i2,1,i3,1)
-        psi_f(2,i-i0+jj)=psig(i,1,i2,2,i3,1)
-        psi_f(3,i-i0+jj)=psig(i,2,i2,2,i3,1)
-        psi_f(4,i-i0+jj)=psig(i,1,i2,1,i3,2)
-        psi_f(5,i-i0+jj)=psig(i,2,i2,1,i3,2)
-        psi_f(6,i-i0+jj)=psig(i,1,i2,2,i3,2)
-        psi_f(7,i-i0+jj)=psig(i,2,i2,2,i3,2)
-     enddo
-  enddo
-  !$omp enddo
-
-  !$omp end parallel
-END SUBROUTINE compress_per
-
-
-!> Compresses a wavefunction that is given in terms of fine scaling functions (psifscf) into 
-!! the retained coarse scaling functions and wavelet coefficients (psi_c,psi_f)
-subroutine compress_per_scal(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
-     nseg_f,nvctr_f,keyg_f,keyv_f,  & 
-     psifscf,psi_c,psi_f,psig,scal)
-  use liborbs_precisions
-  implicit none
-  integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
-  integer, dimension(nseg_c), intent(in) :: keyv_c
-  integer, dimension(nseg_f), intent(in) :: keyv_f
-  integer, dimension(2,nseg_c), intent(in) :: keyg_c
-  integer, dimension(2,nseg_f), intent(in) :: keyg_f
+  type(wavefunctions_descriptors), intent(in) :: wfd
+  integer, dimension(2, 3), intent(in) :: nc
+  type(cell), intent(in) :: meshf
+  real(wp), dimension(meshf%ndim), intent(in) :: psifscf
+  real(wp), dimension(wfd%nvctr_c + 7*wfd%nvctr_f), intent(out) :: psi
   real(wp), dimension(0:7), intent(in) :: scal
-  real(wp), dimension((2*n1+2)*(2*n2+2)*(2*n3+2)), intent(in) :: psifscf
-  real(wp), dimension(0:n1,2,0:n2,2,0:n3,2), intent(inout) :: psig
-  real(wp), dimension(nvctr_c), intent(out) :: psi_c
-  real(wp), dimension(7,nvctr_f), intent(out) :: psi_f
+  real(wp), dimension(nc(1,1):nc(2,1),2, nc(1,2):nc(2,2),2, nc(1,3):nc(2,3),2), &
+       intent(inout) :: psig
   !local variables
-  integer :: iseg,jj,j0,j1,ii,i1,i2,i3,i0,i
+  integer :: n1, n2, n3
+
+  n1 = nc(2,1)-nc(1,1)+1
+  n2 = nc(2,2)-nc(1,2)+1
+  n3 = nc(2,3)-nc(1,3)+1
 
   ! decompose wavelets into coarse scaling functions and wavelets
-  call analyse_per_self(n1,n2,n3,psifscf,psig)
+  call analyse_per_self(n1-1,n2-1,n3-1,psifscf,psig)
 
-  !$omp parallel default(private) &
-  !$omp shared(psig,psi_c,psi_f,keyv_c,keyg_c,keyv_f,keyg_f,n1,n2,n3,nseg_c,nseg_f,scal)
-  
-  ! coarse part
-  !$omp do
-  do iseg=1,nseg_c
-     jj=keyv_c(iseg)
-     j0=keyg_c(1,iseg)
-     j1=keyg_c(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psi_c(i-i0+jj)=psig(i,1,i2,1,i3,1)*scal(0)
-     enddo
-  enddo
-  !$omp enddo
-
-  ! fine part
-  !$omp do
-  do iseg=1,nseg_f
-     jj=keyv_f(iseg)
-     j0=keyg_f(1,iseg)
-     j1=keyg_f(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psi_f(1,i-i0+jj)=psig(i,2,i2,1,i3,1)*scal(1)
-        psi_f(2,i-i0+jj)=psig(i,1,i2,2,i3,1)*scal(2)
-        psi_f(3,i-i0+jj)=psig(i,2,i2,2,i3,1)*scal(3)
-        psi_f(4,i-i0+jj)=psig(i,1,i2,1,i3,2)*scal(4)
-        psi_f(5,i-i0+jj)=psig(i,2,i2,1,i3,2)*scal(5)
-        psi_f(6,i-i0+jj)=psig(i,1,i2,2,i3,2)*scal(6)
-        psi_f(7,i-i0+jj)=psig(i,2,i2,2,i3,2)*scal(7)
-     enddo
-  enddo
-  !$omp enddo
-
-  !$omp end parallel
+  call wfd_compress(wfd, n1, n2, n3, psig, psi, scal)
 END SUBROUTINE compress_per_scal
-
 
 !> Expands the compressed wavefunction in vector form (psi_c,psi_f) 
 !! into fine scaling functions (psifscf)
-subroutine uncompress_per_scal(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
-     nseg_f,nvctr_f,keyg_f,keyv_f,  & 
-     psi_c,psi_f,psifscf,psig,scal)
+subroutine uncompress_per_scal(wfd, nc, meshf, psifscf, psi, scal, psig)
   use liborbs_precisions
-  use dynamic_memory
-  use f_utils, only: f_zero
+  use compression
+  use box
   implicit none
-  integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
-  integer, dimension(nseg_c), intent(in) :: keyv_c
-  integer, dimension(nseg_f), intent(in) :: keyv_f
-  integer, dimension(2,nseg_c), intent(in) :: keyg_c
-  integer, dimension(2,nseg_f), intent(in) :: keyg_f
+  type(wavefunctions_descriptors), intent(in) :: wfd
+  integer, dimension(2, 3), intent(in) :: nc
+  type(cell), intent(in) :: meshf
+  real(wp), dimension(meshf%ndim), intent(out) :: psifscf
+  real(wp), dimension(wfd%nvctr_c + 7*wfd%nvctr_f), intent(in) :: psi
   real(wp), dimension(0:7), intent(in) :: scal
-  real(wp), dimension(nvctr_c), intent(in) :: psi_c
-  real(wp), dimension(7,nvctr_f), intent(in) :: psi_f
-  real(wp), dimension(0:n1,2,0:n2,2,0:n3,2), intent(inout) :: psig
-  real(wp), dimension((2*n1+2)*(2*n2+2)*(2*n3+2)), intent(out) :: psifscf
+  real(wp), dimension(nc(1,1):nc(2,1),2, nc(1,2):nc(2,2),2, nc(1,3):nc(2,3),2), &
+       intent(out) :: psig
   !local variables
-  integer :: iseg,jj,j0,j1,ii,i1,i2,i3,i0,i
+  integer :: n1, n2, n3
 
-  call f_zero(psig)
+  n1 = nc(2,1)-nc(1,1)+1
+  n2 = nc(2,2)-nc(1,2)+1
+  n3 = nc(2,3)-nc(1,3)+1
+  call wfd_decompress(wfd, n1, n2, n3, psig, psi, scal)
 
-  !$omp parallel default(private) &
-  !$omp shared(psig,psi_c,psi_f,keyv_c,keyg_c,keyv_f,keyg_f,n1,n2,n3,nseg_c,nseg_f,scal)
-
-  ! coarse part
-  !$omp do
-  do iseg=1,nseg_c
-     jj=keyv_c(iseg)
-     j0=keyg_c(1,iseg)
-     j1=keyg_c(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig(i,1,i2,1,i3,1)=psi_c(i-i0+jj)*scal(0)
-     enddo
-  enddo
-  !$omp enddo
-
-  ! fine part
-  !$omp do
-  do iseg=1,nseg_f
-     jj=keyv_f(iseg)
-     j0=keyg_f(1,iseg)
-     j1=keyg_f(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig(i,2,i2,1,i3,1)=psi_f(1,i-i0+jj)*scal(1)
-        psig(i,1,i2,2,i3,1)=psi_f(2,i-i0+jj)*scal(2)
-        psig(i,2,i2,2,i3,1)=psi_f(3,i-i0+jj)*scal(3)
-        psig(i,1,i2,1,i3,2)=psi_f(4,i-i0+jj)*scal(4)
-        psig(i,2,i2,1,i3,2)=psi_f(5,i-i0+jj)*scal(5)
-        psig(i,1,i2,2,i3,2)=psi_f(6,i-i0+jj)*scal(6)
-        psig(i,2,i2,2,i3,2)=psi_f(7,i-i0+jj)*scal(7)
-     enddo
-  enddo
-  !$omp enddo
-
-  !$omp end parallel
-  !psig=1.d0
-  !psig=1.d0/sqrt(real(8*(n1+1)*(n2+1)*(n3+1),wp))
-
-  ! calculate fine scaling functions
-  call synthese_per_self(n1,n2,n3,psig,psifscf)
+  ! calculate fine scaling functions  
+  call synthese_per_self(n1-1, n2-1, n3-1, psig, psifscf)
 
 END SUBROUTINE uncompress_per_scal
 
-
-!> Expands the compressed wavefunction in vector form (psi_c,psi_f) 
-!! into fine scaling functions (psifscf)
-subroutine uncompress_per(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
-     nseg_f,nvctr_f,keyg_f,keyv_f,  & 
-     psi_c,psi_f,psifscf,psig)
-  use liborbs_precisions
-  use dynamic_memory
-  use f_utils, only: f_zero
-  implicit none
-  integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
-  integer, dimension(nseg_c), intent(in) :: keyv_c
-  integer, dimension(nseg_f), intent(in) :: keyv_f
-  integer, dimension(2,nseg_c), intent(in) :: keyg_c
-  integer, dimension(2,nseg_f), intent(in) :: keyg_f
-  real(wp), dimension(nvctr_c), intent(in) :: psi_c
-  real(wp), dimension(7,nvctr_f), intent(in) :: psi_f
-  real(wp), dimension(0:n1,2,0:n2,2,0:n3,2), intent(inout) :: psig
-  real(wp), dimension((2*n1+2)*(2*n2+2)*(2*n3+2)), intent(out) :: psifscf
-  !local variables
-  integer :: iseg,jj,j0,j1,ii,i1,i2,i3,i0,i
-
-  call f_zero(psig)
-  !$omp parallel default(private) &
-  !$omp shared(psig,psi_c,psi_f,keyv_c,keyg_c,keyv_f,keyg_f,n1,n2,n3,nseg_c,nseg_f)
-  
-
-  ! coarse part
-  !$omp do
-  do iseg=1,nseg_c
-     jj=keyv_c(iseg)
-     j0=keyg_c(1,iseg)
-     j1=keyg_c(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig(i,1,i2,1,i3,1)=psi_c(i-i0+jj)
-     enddo
-  enddo
-  !$omp enddo
-
-  ! fine part
-  !$omp do
-  do iseg=1,nseg_f
-     jj=keyv_f(iseg)
-     j0=keyg_f(1,iseg)
-     j1=keyg_f(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig(i,2,i2,1,i3,1)=psi_f(1,i-i0+jj)
-        psig(i,1,i2,2,i3,1)=psi_f(2,i-i0+jj)
-        psig(i,2,i2,2,i3,1)=psi_f(3,i-i0+jj)
-        psig(i,1,i2,1,i3,2)=psi_f(4,i-i0+jj)
-        psig(i,2,i2,1,i3,2)=psi_f(5,i-i0+jj)
-        psig(i,1,i2,2,i3,2)=psi_f(6,i-i0+jj)
-        psig(i,2,i2,2,i3,2)=psi_f(7,i-i0+jj)
-     enddo
-  enddo
-  !$omp enddo
-
-  !$omp end parallel
-  !psig=1.d0
-  !psig=1.d0/sqrt(real(8*(n1+1)*(n2+1)*(n3+1),wp))
-
-  ! calculate fine scaling functions
-  call synthese_per_self(n1,n2,n3,psig,psifscf)
-
-END SUBROUTINE uncompress_per
-
-
-!> Expands the compressed wavefunction in vector form (psi_c,psi_f) 
-!! into fine scaling functions (psifscf)
-subroutine uncompress_sd_scal(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
-     nseg_f,nvctr_f,keyg_f,keyv_f,  & 
-     psi_c,psi_f,psig,scal)
-  use liborbs_precisions
-  use dynamic_memory
-  use f_utils, only: f_zero
-  implicit none
-  integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
-  integer, dimension(nseg_c), intent(in) :: keyv_c
-  integer, dimension(nseg_f), intent(in) :: keyv_f
-  integer, dimension(2,nseg_c), intent(in) :: keyg_c
-  integer, dimension(2,nseg_f), intent(in) :: keyg_f
-  real(gp),intent(in)::scal(0:7)
-  real(wp), dimension(nvctr_c), intent(in) :: psi_c
-  real(wp), dimension(7,nvctr_f), intent(in) :: psi_f
-  real(wp), dimension(0:7,0:n1,0:n2,0:n3), intent(inout) :: psig
-  !local variables
-  integer :: iseg,jj,j0,j1,ii,i1,i2,i3,i0,i
-
-  call f_zero(psig)
-  !$omp parallel default(private) &
-  !$omp shared(psig,psi_c,psi_f,keyv_c,keyg_c,keyv_f,keyg_f,n1,n2,n3,nseg_c,nseg_f,scal)
-  
-  ! coarse part
-
-  !$omp do
-  do iseg=1,nseg_c
-     jj=keyv_c(iseg)
-     j0=keyg_c(1,iseg)
-     j1=keyg_c(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig(0,i,i2,i3)=psi_c(i-i0+jj)*scal(0)
-     enddo
-  enddo
-  !$omp enddo
-
-  ! fine part
-  !$omp do
-  do iseg=1,nseg_f
-     jj=keyv_f(iseg)
-     j0=keyg_f(1,iseg)
-     j1=keyg_f(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig(1,i,i2,i3)=psi_f(1,i-i0+jj)*scal(1)
-        psig(2,i,i2,i3)=psi_f(2,i-i0+jj)*scal(2)
-        psig(3,i,i2,i3)=psi_f(3,i-i0+jj)*scal(3)
-        psig(4,i,i2,i3)=psi_f(4,i-i0+jj)*scal(4)
-        psig(5,i,i2,i3)=psi_f(5,i-i0+jj)*scal(5)
-        psig(6,i,i2,i3)=psi_f(6,i-i0+jj)*scal(6)
-        psig(7,i,i2,i3)=psi_f(7,i-i0+jj)*scal(7)
-     enddo
-  enddo
-
-  !$omp enddo
-
-  !$omp end parallel
-
-END SUBROUTINE uncompress_sd_scal
-
-
-subroutine compress_sd_scal(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
-     nseg_f,nvctr_f,keyg_f,keyv_f,  & 
-     psig,psi_c,psi_f,scal)
-  use liborbs_precisions
-  implicit none
-  integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
-  integer, dimension(nseg_c), intent(in) :: keyv_c
-  integer, dimension(nseg_f), intent(in) :: keyv_f
-  integer, dimension(2,nseg_c), intent(in) :: keyg_c
-  integer, dimension(2,nseg_f), intent(in) :: keyg_f
-  real(gp),intent(in)::scal(0:7)
-  real(wp), dimension(0:7,0:n1,0:n2,0:n3), intent(inout) :: psig
-  real(wp), dimension(nvctr_c), intent(out) :: psi_c
-  real(wp), dimension(7,nvctr_f), intent(out) :: psi_f
-  !local variables
-  integer :: iseg,jj,j0,j1,ii,i1,i2,i3,i0,i
-
-  !$omp parallel default(private) &
-  !$omp shared(psig,psi_c,psi_f,keyv_c,keyg_c,keyv_f,keyg_f,n1,n2,n3,nseg_c,nseg_f,scal)
-  
-  ! coarse part
-  !$omp do
-  do iseg=1,nseg_c
-     jj=keyv_c(iseg)
-     j0=keyg_c(1,iseg)
-     j1=keyg_c(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psi_c(i-i0+jj)=psig(0,i,i2,i3)*scal(0)
-     enddo
-  enddo
-  !$omp enddo
-
-  ! fine part
-  !$omp do
-  do iseg=1,nseg_f
-     jj=keyv_f(iseg)
-     j0=keyg_f(1,iseg)
-     j1=keyg_f(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psi_f(1,i-i0+jj)=psig(1,i,i2,i3)*scal(1)
-        psi_f(2,i-i0+jj)=psig(2,i,i2,i3)*scal(2)
-        psi_f(3,i-i0+jj)=psig(3,i,i2,i3)*scal(3)
-        psi_f(4,i-i0+jj)=psig(4,i,i2,i3)*scal(4)
-        psi_f(5,i-i0+jj)=psig(5,i,i2,i3)*scal(5)
-        psi_f(6,i-i0+jj)=psig(6,i,i2,i3)*scal(6)
-        psi_f(7,i-i0+jj)=psig(7,i,i2,i3)*scal(7)
-     enddo
-  enddo
-  !$omp enddo
-  !$omp end parallel
-
-END SUBROUTINE compress_sd_scal
-
-
-!> Expands the compressed wavefunction in vector form (psi_c,psi_f) 
-!! into fine scaling functions
-subroutine uncompress_sd(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
-     nseg_f,nvctr_f,keyg_f,keyv_f,  & 
-     psi_c,psi_f,psig)
-  use liborbs_precisions
-  use dynamic_memory
-  use f_utils, only: f_zero
-  implicit none
-  integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
-  integer, dimension(nseg_c), intent(in) :: keyv_c
-  integer, dimension(nseg_f), intent(in) :: keyv_f
-  integer, dimension(2,nseg_c), intent(in) :: keyg_c
-  integer, dimension(2,nseg_f), intent(in) :: keyg_f
-  real(wp), dimension(nvctr_c), intent(in) :: psi_c
-  real(wp), dimension(7,nvctr_f), intent(in) :: psi_f
-  real(wp), dimension(0:7,0:n1,0:n2,0:n3), intent(out) :: psig
-  !local variables
-  integer :: iseg,jj,j0,j1,ii,i1,i2,i3,i0,i
-
-  call f_zero(psig)
-
-  !$omp parallel default(private) &
-  !$omp shared(psig,psi_c,psi_f,keyv_c,keyg_c,keyv_f,keyg_f,n1,n2,n3,nseg_c,nseg_f)
-  
-  ! coarse part
-
-  !$omp do
-  do iseg=1,nseg_c
-     jj=keyv_c(iseg)
-     j0=keyg_c(1,iseg)
-     j1=keyg_c(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig(0,i,i2,i3)=psi_c(i-i0+jj)
-     enddo
-  enddo
-  !$omp enddo
-
-  ! fine part
-  !$omp do
-  do iseg=1,nseg_f
-     jj=keyv_f(iseg)
-     j0=keyg_f(1,iseg)
-     j1=keyg_f(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig(1,i,i2,i3)=psi_f(1,i-i0+jj)
-        psig(2,i,i2,i3)=psi_f(2,i-i0+jj)
-        psig(3,i,i2,i3)=psi_f(3,i-i0+jj)
-        psig(4,i,i2,i3)=psi_f(4,i-i0+jj)
-        psig(5,i,i2,i3)=psi_f(5,i-i0+jj)
-        psig(6,i,i2,i3)=psi_f(6,i-i0+jj)
-        psig(7,i,i2,i3)=psi_f(7,i-i0+jj)
-     enddo
-  enddo
-
-  !$omp enddo
-
-  !$omp end parallel
-
-END SUBROUTINE uncompress_sd
-
-
-subroutine compress_sd(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
-     nseg_f,nvctr_f,keyg_f,keyv_f,  & 
-     psig,psi_c,psi_f)
-  use liborbs_precisions
-  implicit none
-  integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
-  integer, dimension(nseg_c), intent(in) :: keyv_c
-  integer, dimension(nseg_f), intent(in) :: keyv_f
-  integer, dimension(2,nseg_c), intent(in) :: keyg_c
-  integer, dimension(2,nseg_f), intent(in) :: keyg_f
-  real(wp), dimension(0:7,0:n1,0:n2,0:n3), intent(in) :: psig
-  real(wp), dimension(nvctr_c), intent(out) :: psi_c
-  real(wp), dimension(7,nvctr_f), intent(out) :: psi_f
-  !local variables
-  integer :: iseg,jj,j0,j1,ii,i1,i2,i3,i0,i
-
-  !$omp parallel default(private) &
-  !$omp shared(psig,psi_c,psi_f,keyv_c,keyg_c,keyv_f,keyg_f,n1,n2,n3,nseg_c,nseg_f)
-  
-  ! coarse part
-  !$omp do
-  do iseg=1,nseg_c
-     jj=keyv_c(iseg)
-     j0=keyg_c(1,iseg)
-     j1=keyg_c(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psi_c(i-i0+jj)=psig(0,i,i2,i3)
-     enddo
-  enddo
-  !$omp enddo
-
-  ! fine part
-  !$omp do
-  do iseg=1,nseg_f
-     jj=keyv_f(iseg)
-     j0=keyg_f(1,iseg)
-     j1=keyg_f(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psi_f(1,i-i0+jj)=psig(1,i,i2,i3)
-        psi_f(2,i-i0+jj)=psig(2,i,i2,i3)
-        psi_f(3,i-i0+jj)=psig(3,i,i2,i3)
-        psi_f(4,i-i0+jj)=psig(4,i,i2,i3)
-        psi_f(5,i-i0+jj)=psig(5,i,i2,i3)
-        psi_f(6,i-i0+jj)=psig(6,i,i2,i3)
-        psi_f(7,i-i0+jj)=psig(7,i,i2,i3)
-     enddo
-  enddo
-  !$omp enddo
-  !$omp end parallel
-
-END SUBROUTINE compress_sd
-
-
 !> Compresses a wavefunction that is given in terms of fine scaling functions (psifscf) into 
 !! the retained coarse scaling functions and wavelet coefficients (psi_c,psi_f)
-subroutine compress_slab_scal(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
-     nseg_f,nvctr_f,keyg_f,keyv_f,  & 
-     psifscf,psi_c,psi_f,psig,scal)
+subroutine compress_slab_scal(wfd, nc, meshf, psifscf, psi, scal, psig)
   use liborbs_precisions
+  use compression
+  use box
   implicit none
-  integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
-  integer, dimension(nseg_c), intent(in) :: keyv_c
-  integer, dimension(nseg_f), intent(in) :: keyv_f
-  integer, dimension(2,nseg_c), intent(in) :: keyg_c
-  integer, dimension(2,nseg_f), intent(in) :: keyg_f
+  type(wavefunctions_descriptors), intent(in) :: wfd
+  integer, dimension(2, 3), intent(in) :: nc
+  type(cell), intent(in) :: meshf
+  real(wp), dimension(meshf%ndim), intent(in) :: psifscf
+  real(wp), dimension(wfd%nvctr_c + 7*wfd%nvctr_f), intent(out) :: psi
   real(wp), dimension(0:7), intent(in) :: scal
-  real(wp), dimension((2*n1+2)*(2*n2+16)*(2*n3+2)), intent(in) :: psifscf
-  real(wp), dimension(0:n1,2,0:n2,2,0:n3,2), intent(inout) :: psig
-  real(wp), dimension(nvctr_c), intent(out) :: psi_c
-  real(wp), dimension(7,nvctr_f), intent(out) :: psi_f
+  real(wp), dimension(nc(1,1):nc(2,1),2, nc(1,2):nc(2,2),2, nc(1,3):nc(2,3),2), &
+       intent(inout) :: psig
   !local variables
-  integer :: iseg,jj,j0,j1,ii,i1,i2,i3,i0,i
+  integer :: n1, n2, n3
+
+  n1 = nc(2,1)-nc(1,1)+1
+  n2 = nc(2,2)-nc(1,2)+1
+  n3 = nc(2,3)-nc(1,3)+1
 
   ! decompose wavelets into coarse scaling functions and wavelets
+  call analyse_slab_self(n1-1,n2-1,n3-1,psifscf,psig)
 
-  call analyse_slab_self(n1,n2,n3,psifscf,psig)
-
-  ! coarse part
-  do iseg=1,nseg_c
-     jj=keyv_c(iseg)
-     j0=keyg_c(1,iseg)
-     j1=keyg_c(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psi_c(i-i0+jj)=psig(i,1,i2,1,i3,1)*scal(0)
-     enddo
-  enddo
-
-  ! fine part
-  do iseg=1,nseg_f
-     jj=keyv_f(iseg)
-     j0=keyg_f(1,iseg)
-     j1=keyg_f(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psi_f(1,i-i0+jj)=psig(i,2,i2,1,i3,1)*scal(1)
-        psi_f(2,i-i0+jj)=psig(i,1,i2,2,i3,1)*scal(2)
-        psi_f(3,i-i0+jj)=psig(i,2,i2,2,i3,1)*scal(3)
-        psi_f(4,i-i0+jj)=psig(i,1,i2,1,i3,2)*scal(4)
-        psi_f(5,i-i0+jj)=psig(i,2,i2,1,i3,2)*scal(5)
-        psi_f(6,i-i0+jj)=psig(i,1,i2,2,i3,2)*scal(6)
-        psi_f(7,i-i0+jj)=psig(i,2,i2,2,i3,2)*scal(7)
-     enddo
-  enddo
-
+  call wfd_compress(wfd, n1, n2, n3, psig, psi, scal)
 END SUBROUTINE compress_slab_scal
 
 
 !> Expands the compressed wavefunction in vector form (psi_c,psi_f) 
 !! into fine scaling functions (psifscf)
-subroutine uncompress_slab_scal(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
-     nseg_f,nvctr_f,keyg_f,keyv_f,  & 
-     psi_c,psi_f,psifscf,psig,scal)
+subroutine uncompress_slab_scal(wfd, nc, meshf, psifscf, psi, scal, psig)
   use liborbs_precisions
-  use dynamic_memory
-  use f_utils, only: f_zero
+  use compression
+  use box
   implicit none
-  integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
-  integer, dimension(nseg_c), intent(in) :: keyv_c
-  integer, dimension(nseg_f), intent(in) :: keyv_f
-  integer, dimension(2,nseg_c), intent(in) :: keyg_c
-  integer, dimension(2,nseg_f), intent(in) :: keyg_f
+  type(wavefunctions_descriptors), intent(in) :: wfd
+  integer, dimension(2, 3), intent(in) :: nc
+  type(cell), intent(in) :: meshf
+  real(wp), dimension(meshf%ndim), intent(out) :: psifscf
+  real(wp), dimension(wfd%nvctr_c + 7*wfd%nvctr_f), intent(in) :: psi
   real(wp), dimension(0:7), intent(in) :: scal
-  real(wp), dimension(nvctr_c), intent(in) :: psi_c
-  real(wp), dimension(7,nvctr_f), intent(in) :: psi_f
-  real(wp), dimension(0:n1,2,0:n2,2,0:n3,2), intent(inout) :: psig
-  real(wp), dimension((2*n1+2)*(2*n2+16)*(2*n3+2)), intent(out) :: psifscf
+  real(wp), dimension(nc(1,1):nc(2,1),2, nc(1,2):nc(2,2),2, nc(1,3):nc(2,3),2), &
+       intent(out) :: psig
   !local variables
-  integer :: iseg,jj,j0,j1,ii,i1,i2,i3,i0,i
+  integer :: n1, n2, n3
 
-  call f_zero(psig)
+  n1 = nc(2,1)-nc(1,1)+1
+  n2 = nc(2,2)-nc(1,2)+1
+  n3 = nc(2,3)-nc(1,3)+1
+  call wfd_decompress(wfd, n1, n2, n3, psig, psi, scal)
 
-  ! coarse part
-  do iseg=1,nseg_c
-     jj=keyv_c(iseg)
-     j0=keyg_c(1,iseg)
-     j1=keyg_c(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig(i,1,i2,1,i3,1)=psi_c(i-i0+jj)*scal(0)
-     enddo
-  enddo
-
-  ! fine part
-  do iseg=1,nseg_f
-     jj=keyv_f(iseg)
-     j0=keyg_f(1,iseg)
-     j1=keyg_f(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig(i,2,i2,1,i3,1)=psi_f(1,i-i0+jj)*scal(1)
-        psig(i,1,i2,2,i3,1)=psi_f(2,i-i0+jj)*scal(2)
-        psig(i,2,i2,2,i3,1)=psi_f(3,i-i0+jj)*scal(3)
-        psig(i,1,i2,1,i3,2)=psi_f(4,i-i0+jj)*scal(4)
-        psig(i,2,i2,1,i3,2)=psi_f(5,i-i0+jj)*scal(5)
-        psig(i,1,i2,2,i3,2)=psi_f(6,i-i0+jj)*scal(6)
-        psig(i,2,i2,2,i3,2)=psi_f(7,i-i0+jj)*scal(7)
-     enddo
-  enddo
-
-  ! calculate fine scaling functions
-  
-  call synthese_slab_self(n1,n2,n3,psig,psifscf)
+  ! calculate fine scaling functions  
+  call synthese_slab_self(n1-1, n2-1, n3-1, psig, psifscf)
 
 END SUBROUTINE uncompress_slab_scal
 
 
 !> Compresses a wavefunction that is given in terms of fine scaling functions (psifscf) into 
 !! the retained coarse scaling functions and wavelet coefficients (psi_c,psi_f)
-subroutine compress_wire_scal(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
-     nseg_f,nvctr_f,keyg_f,keyv_f,  & 
-     psifscf,psi_c,psi_f,psig,scal)
+subroutine compress_wire_scal(wfd, nc, meshf, psifscf, psi, scal, psig)
   use liborbs_precisions
+  use compression
+  use box
   implicit none
-  integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
-  integer, dimension(nseg_c), intent(in) :: keyv_c
-  integer, dimension(nseg_f), intent(in) :: keyv_f
-  integer, dimension(2,nseg_c), intent(in) :: keyg_c
-  integer, dimension(2,nseg_f), intent(in) :: keyg_f
+  type(wavefunctions_descriptors), intent(in) :: wfd
+  integer, dimension(2, 3), intent(in) :: nc
+  type(cell), intent(in) :: meshf
+  real(wp), dimension(meshf%ndim), intent(in) :: psifscf
+  real(wp), dimension(wfd%nvctr_c + 7*wfd%nvctr_f), intent(out) :: psi
   real(wp), dimension(0:7), intent(in) :: scal
-  real(wp), dimension((2*n1+16)*(2*n2+16)*(2*n3+2)), intent(in) :: psifscf
-  real(wp), dimension(0:n1,2,0:n2,2,0:n3,2), intent(inout) :: psig
-  real(wp), dimension(nvctr_c), intent(out) :: psi_c
-  real(wp), dimension(7,nvctr_f), intent(out) :: psi_f
+  real(wp), dimension(nc(1,1):nc(2,1),2, nc(1,2):nc(2,2),2, nc(1,3):nc(2,3),2), &
+       intent(inout) :: psig
   !local variables
-  integer :: iseg,jj,j0,j1,ii,i1,i2,i3,i0,i
+  integer :: n1, n2, n3
+
+  n1 = nc(2,1)-nc(1,1)+1
+  n2 = nc(2,2)-nc(1,2)+1
+  n3 = nc(2,3)-nc(1,3)+1
 
   ! decompose wavelets into coarse scaling functions and wavelets
+  call analyse_wire_self(n1-1,n2-1,n3-1,psifscf,psig)
 
-  call analyse_wire_self(n1,n2,n3,psifscf,psig)
-
-  ! coarse part
-  do iseg=1,nseg_c
-     jj=keyv_c(iseg)
-     j0=keyg_c(1,iseg)
-     j1=keyg_c(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psi_c(i-i0+jj)=psig(i,1,i2,1,i3,1)*scal(0)
-     enddo
-  enddo
-
-  ! fine part
-  do iseg=1,nseg_f
-     jj=keyv_f(iseg)
-     j0=keyg_f(1,iseg)
-     j1=keyg_f(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psi_f(1,i-i0+jj)=psig(i,2,i2,1,i3,1)*scal(1)
-        psi_f(2,i-i0+jj)=psig(i,1,i2,2,i3,1)*scal(2)
-        psi_f(3,i-i0+jj)=psig(i,2,i2,2,i3,1)*scal(3)
-        psi_f(4,i-i0+jj)=psig(i,1,i2,1,i3,2)*scal(4)
-        psi_f(5,i-i0+jj)=psig(i,2,i2,1,i3,2)*scal(5)
-        psi_f(6,i-i0+jj)=psig(i,1,i2,2,i3,2)*scal(6)
-        psi_f(7,i-i0+jj)=psig(i,2,i2,2,i3,2)*scal(7)
-     enddo
-  enddo
-
+  call wfd_compress(wfd, n1, n2, n3, psig, psi, scal)
 END SUBROUTINE compress_wire_scal
 
 
 !> Expands the compressed wavefunction in vector form (psi_c,psi_f) 
 !! into fine scaling functions (psifscf)
-subroutine uncompress_wire_scal(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
-     nseg_f,nvctr_f,keyg_f,keyv_f,  & 
-     psi_c,psi_f,psifscf,psig,scal)
+subroutine uncompress_wire_scal(wfd, nc, meshf, psifscf, psi, scal, psig)
   use liborbs_precisions
-  use dynamic_memory
-  use f_utils, only: f_zero
+  use compression
+  use box
   implicit none
-  integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
-  integer, dimension(nseg_c), intent(in) :: keyv_c
-  integer, dimension(nseg_f), intent(in) :: keyv_f
-  integer, dimension(2,nseg_c), intent(in) :: keyg_c
-  integer, dimension(2,nseg_f), intent(in) :: keyg_f
+  type(wavefunctions_descriptors), intent(in) :: wfd
+  integer, dimension(2, 3), intent(in) :: nc
+  type(cell), intent(in) :: meshf
+  real(wp), dimension(meshf%ndim), intent(out) :: psifscf
+  real(wp), dimension(wfd%nvctr_c + 7*wfd%nvctr_f), intent(in) :: psi
   real(wp), dimension(0:7), intent(in) :: scal
-  real(wp), dimension(nvctr_c), intent(in) :: psi_c
-  real(wp), dimension(7,nvctr_f), intent(in) :: psi_f
-  real(wp), dimension(0:n1,2,0:n2,2,0:n3,2), intent(inout) :: psig
-  real(wp), dimension((2*n1+16)*(2*n2+16)*(2*n3+2)), intent(out) :: psifscf
+  real(wp), dimension(nc(1,1):nc(2,1),2, nc(1,2):nc(2,2),2, nc(1,3):nc(2,3),2), &
+       intent(out) :: psig
   !local variables
-  integer :: iseg,jj,j0,j1,ii,i1,i2,i3,i0,i
+  integer :: n1, n2, n3
 
-  call f_zero(psig)
+  n1 = nc(2,1)-nc(1,1)+1
+  n2 = nc(2,2)-nc(1,2)+1
+  n3 = nc(2,3)-nc(1,3)+1
+  call wfd_decompress(wfd, n1, n2, n3, psig, psi, scal)
 
-  ! coarse part
-  do iseg=1,nseg_c
-     jj=keyv_c(iseg)
-     j0=keyg_c(1,iseg)
-     j1=keyg_c(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig(i,1,i2,1,i3,1)=psi_c(i-i0+jj)*scal(0)
-     enddo
-  enddo
-
-  ! fine part
-  do iseg=1,nseg_f
-     jj=keyv_f(iseg)
-     j0=keyg_f(1,iseg)
-     j1=keyg_f(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig(i,2,i2,1,i3,1)=psi_f(1,i-i0+jj)*scal(1)
-        psig(i,1,i2,2,i3,1)=psi_f(2,i-i0+jj)*scal(2)
-        psig(i,2,i2,2,i3,1)=psi_f(3,i-i0+jj)*scal(3)
-        psig(i,1,i2,1,i3,2)=psi_f(4,i-i0+jj)*scal(4)
-        psig(i,2,i2,1,i3,2)=psi_f(5,i-i0+jj)*scal(5)
-        psig(i,1,i2,2,i3,2)=psi_f(6,i-i0+jj)*scal(6)
-        psig(i,2,i2,2,i3,2)=psi_f(7,i-i0+jj)*scal(7)
-     enddo
-  enddo
-
-  ! calculate fine scaling functions
-  
+  ! calculate fine scaling functions  
   call synthese_wire_self(n1,n2,n3,psig,psifscf)
 
 END SUBROUTINE uncompress_wire_scal
-!> Expands the compressed wavefunction in vector form (psi_c,psi_f) 
-!! into fine scaling functions (psifscf)
-subroutine uncompress_slab(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
-     nseg_f,nvctr_f,keyg_f,keyv_f,  & 
-     psi_c,psi_f,psifscf,psig)
-  use liborbs_precisions
-  use dynamic_memory
-  use f_utils, only: f_zero
-  implicit none
-  integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
-  integer, dimension(nseg_c), intent(in) :: keyv_c
-  integer, dimension(nseg_f), intent(in) :: keyv_f
-  integer, dimension(2,nseg_c), intent(in) :: keyg_c
-  integer, dimension(2,nseg_f), intent(in) :: keyg_f
-  real(wp), dimension(nvctr_c), intent(in) :: psi_c
-  real(wp), dimension(7,nvctr_f), intent(in) :: psi_f
-  real(wp), dimension(0:n1,2,0:n2,2,0:n3,2), intent(inout) :: psig
-  real(wp), dimension((2*n1+2)*(2*n2+16)*(2*n3+2)), intent(out) :: psifscf
-  !local variables
-  integer :: iseg,jj,j0,j1,ii,i1,i2,i3,i0,i
-
-  call f_zero(psig)
-
-  ! coarse part
-  do iseg=1,nseg_c
-     jj=keyv_c(iseg)
-     j0=keyg_c(1,iseg)
-     j1=keyg_c(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig(i,1,i2,1,i3,1)=psi_c(i-i0+jj)
-     enddo
-  enddo
-
-  ! fine part
-  do iseg=1,nseg_f
-     jj=keyv_f(iseg)
-     j0=keyg_f(1,iseg)
-     j1=keyg_f(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig(i,2,i2,1,i3,1)=psi_f(1,i-i0+jj)
-        psig(i,1,i2,2,i3,1)=psi_f(2,i-i0+jj)
-        psig(i,2,i2,2,i3,1)=psi_f(3,i-i0+jj)
-        psig(i,1,i2,1,i3,2)=psi_f(4,i-i0+jj)
-        psig(i,2,i2,1,i3,2)=psi_f(5,i-i0+jj)
-        psig(i,1,i2,2,i3,2)=psi_f(6,i-i0+jj)
-        psig(i,2,i2,2,i3,2)=psi_f(7,i-i0+jj)
-     enddo
-  enddo
-
-  ! calculate fine scaling functions
-  
-  call synthese_slab_self(n1,n2,n3,psig,psifscf)
-
-END SUBROUTINE uncompress_slab
-
-!> Expands the compressed wavefunction in vector form (psi_c,psi_f) 
-!! into fine scaling functions (psifscf)
-subroutine uncompress_wire(n1,n2,n3,nseg_c,nvctr_c,keyg_c,keyv_c,  & 
-     nseg_f,nvctr_f,keyg_f,keyv_f,  & 
-     psi_c,psi_f,psifscf,psig)
-  use liborbs_precisions
-  use dynamic_memory
-  use f_utils, only: f_zero
-  implicit none
-  integer, intent(in) :: n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f
-  integer, dimension(nseg_c), intent(in) :: keyv_c
-  integer, dimension(nseg_f), intent(in) :: keyv_f
-  integer, dimension(2,nseg_c), intent(in) :: keyg_c
-  integer, dimension(2,nseg_f), intent(in) :: keyg_f
-  real(wp), dimension(nvctr_c), intent(in) :: psi_c
-  real(wp), dimension(7,nvctr_f), intent(in) :: psi_f
-  real(wp), dimension(0:n1,2,0:n2,2,0:n3,2), intent(inout) :: psig
-  real(wp), dimension((2*n1+16)*(2*n2+16)*(2*n3+2)), intent(out) :: psifscf
-  !local variables
-  integer :: iseg,jj,j0,j1,ii,i1,i2,i3,i0,i
-
-  call f_zero(psig)
-
-  ! coarse part
-  do iseg=1,nseg_c
-     jj=keyv_c(iseg)
-     j0=keyg_c(1,iseg)
-     j1=keyg_c(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig(i,1,i2,1,i3,1)=psi_c(i-i0+jj)
-     enddo
-  enddo
-
-  ! fine part
-  do iseg=1,nseg_f
-     jj=keyv_f(iseg)
-     j0=keyg_f(1,iseg)
-     j1=keyg_f(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
-     do i=i0,i1
-        psig(i,2,i2,1,i3,1)=psi_f(1,i-i0+jj)
-        psig(i,1,i2,2,i3,1)=psi_f(2,i-i0+jj)
-        psig(i,2,i2,2,i3,1)=psi_f(3,i-i0+jj)
-        psig(i,1,i2,1,i3,2)=psi_f(4,i-i0+jj)
-        psig(i,2,i2,1,i3,2)=psi_f(5,i-i0+jj)
-        psig(i,1,i2,2,i3,2)=psi_f(6,i-i0+jj)
-        psig(i,2,i2,2,i3,2)=psi_f(7,i-i0+jj)
-     enddo
-  enddo
-
-  ! calculate fine scaling functions
-  
-  call synthese_wire_self(n1,n2,n3,psig,psifscf)
-
-END SUBROUTINE uncompress_wire

@@ -153,10 +153,10 @@ compression.o: precisions.o errors.o
 un-compress.o: locregs.o compression.o precisions.o
 scalar_product.o: precisions.o
 
-convolut_new_per.o: precisions.o
+convolut_new_per.o: precisions.o locregs.o
 combined_shrink_optim.o: precisions.o
 convolut_optim_slab.o: precisions.o
-growshrink_hyb_common.o: precisions.o
+growshrink_hyb_common.o: precisions.o bounds.o
 convolut_simple_slab.o: precisions.o
 growshrink_hyb_simple.o: precisions.o
 conv_per_optim.o: precisions.o
