@@ -6,170 +6,43 @@
 !!    GNU General Public License, see ~/COPYING file
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS 
- 
-
-!>   Solves (KE+cprecr*I)*xx=yy by conjugate gradient method
-!!   x is the right hand side on input and the solution on output
-subroutine precong_per(n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     ncong,cprecr,hx,hy,hz,x)
-  use liborbs_precisions
-  use wrapper_linalg
-  implicit none
-  integer, intent(in) :: n1,n2,n3,ncong
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
-  real(gp), intent(in) :: hx,hy,hz,cprecr
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
-  real(wp), intent(inout) ::  x(nvctr_c+7*nvctr_f)
-  ! local variables
-  integer, parameter :: lowfil=-14,lupfil=14
-  real(gp) :: scal(0:7),fac
-  real(wp) :: rmr_old,rmr_new,alpha,beta
-  integer :: i,icong
-  real(wp), allocatable :: b(:),r(:),d(:)
-  real(wp), allocatable :: psifscf(:),ww(:)
-  integer :: nd1,nd2,nd3
-  integer :: n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd3b
-  real(gp), allocatable, dimension(:,:) :: af,bf,cf,ef
-  integer, allocatable, dimension(:) :: modul1,modul2,modul3
-
-  ! Array sizes for the real-to-complex FFT: note that n1(there)=n1(here)+1
-  ! and the same for n2,n3.
-  call dimensions_fft(n1,n2,n3,nd1,nd2,nd3,n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd3b)
-
-  call allocate_all
-
-  call prepare_sdc(n1,n2,n3,modul1,modul2,modul3,af,bf,cf,ef,hx,hy,hz)
-  ! initializes the wavelet scaling coefficients 
-  call wscal_init_per(scal,hx,hy,hz,cprecr)
-
-  ! scale the r.h.s. that is also the scaled input guess :
-  ! b'=D^{-1/2}b
-  call wscal_per_self(nvctr_c,nvctr_f,scal,x(1),x(nvctr_c+1))
-  !b=x
-  call vcopy(nvctr_c+7*nvctr_f,x(1),1,b(1),1) 
-
-  ! compute the input guess x via a Fourier transform in a cubic box.
-  ! Arrays psifscf and ww serve as work arrays for the Fourier
-  fac=1.d0/scal(0)**2
-  call prec_fft_c(n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-       cprecr,hx,hy,hz,x,&
-       psifscf(1),psifscf(n1+2),psifscf(n1+n2+3),ww(1),ww(nd1b*nd2*nd3*4+1),&
-       ww(nd1b*nd2*nd3*4+nd1*nd2*nd3f*4+1),&
-       nd1,nd2,nd3,n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b,fac)
-
-  call apply_hp_scal(n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-       cprecr,x,d,psifscf,ww,modul1,modul2,modul3,af,bf,cf,ef,scal) ! d:=Ax
-
-!!  x=d
-!!  return
-
-  r=b-d ! r=b-Ax
-  d=r
-  !rmr_new=dot_product(r,r)
-  rmr_new=dot(nvctr_c+7*nvctr_f,r(1),1,r(1),1) !n(?) r not allocated
-
-  do icong=1,ncong 
-     !write(*,*)icong,rmr_new
-
-     call apply_hp_scal(n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-          cprecr,d,b,psifscf,ww,modul1,modul2,modul3,af,bf,cf,ef,scal) ! b:=Ad
-
-     alpha=rmr_new/dot(nvctr_c+7*nvctr_f,d(1),1,b(1),1)
-
-     do i=1,nvctr_c+7*nvctr_f
-        x(i)=x(i)+alpha*d(i)
-        r(i)=r(i)-alpha*b(i)
-     enddo
-
-     if (icong==ncong) exit
-
-     rmr_old=rmr_new
-     rmr_new=dot(nvctr_c+7*nvctr_f,r(1),1,r(1),1)
-
-     beta=rmr_new/rmr_old
-     d=r+beta*d
-  enddo
-
-  ! x=D^{-1/2}x'
-  call wscal_per_self(nvctr_c,nvctr_f,scal,x(1),x(nvctr_c+1))
-  ! write(30,*) x
-  ! stop
-
-  call deallocate_all
-
-contains
-
-  subroutine allocate_all
-    use dynamic_memory
-    modul1 = f_malloc(lowfil.to.n1+lupfil,id='modul1')
-    modul2 = f_malloc(lowfil.to.n2+lupfil,id='modul2')
-    modul3 = f_malloc(lowfil.to.n3+lupfil,id='modul3')
-    af = f_malloc((/ lowfil.to.lupfil, 1.to.3 /),id='af')
-    bf = f_malloc((/ lowfil.to.lupfil, 1.to.3 /),id='bf')
-    cf = f_malloc((/ lowfil.to.lupfil, 1.to.3 /),id='cf')
-    ef = f_malloc((/ lowfil.to.lupfil, 1.to.3 /),id='ef')
-    b = f_malloc(nvctr_c+7*nvctr_f,id='b')
-    r = f_malloc(nvctr_c+7*nvctr_f,id='r')
-    d = f_malloc(nvctr_c+7*nvctr_f,id='d')
-    psifscf = f_malloc((2*n1+2)*(2*n2+2)*(2*n3+2),id='psifscf')
-    ww = f_malloc((2*n1+2)*(2*n2+2)*(2*n3+2),id='ww')
-  END SUBROUTINE allocate_all
-
-  subroutine deallocate_all
-    use dynamic_memory
-    call f_free(modul1)
-    call f_free(modul2)
-    call f_free(modul3)
-    call f_free(af)
-    call f_free(bf)
-    call f_free(cf)
-    call f_free(ef)
-    call f_free(psifscf)
-    call f_free(ww)
-    call f_free(b)
-    call f_free(r)
-    call f_free(d)
-
-  END SUBROUTINE deallocate_all
-
-END SUBROUTINE precong_per
-
 
 !>   Solves (KE+cprecr*I)*xx=yy by FFT in a cubic box 
 !!   x_c is the right hand side on input and the solution on output
 !!   This version uses work arrays kern_k1-kern_k3 and z allocated elsewhere
-subroutine prec_fft_c(n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,hx,hy,hz,hpsi,&
+subroutine prec_fft_c(lr, &
+     cprecr,hpsi,&
      kern_k1,kern_k2,kern_k3,z1,z3,x_c,&
      nd1,nd2,nd3,n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b,fac)
   use liborbs_precisions
-  implicit none 
-  integer, intent(in) :: n1,n2,n3
+  use compression
+  use locregs
+  implicit none
+  type(locreg_descriptors), intent(in) :: lr
   integer,intent(in) :: nd1,nd2,nd3
   integer,intent(in) :: n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd3b
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
-  real(gp), intent(in) :: hx,hy,hz,cprecr,fac
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
-  real(wp), intent(inout) :: hpsi(nvctr_c+7*nvctr_f) 
+  real(gp), intent(in) :: cprecr,fac
+  real(wp), dimension(array_dim(lr)), intent(inout) :: hpsi
 
   !work arrays
-  real(gp):: kern_k1(0:n1),kern_k2(0:n2),kern_k3(0:n3)
-  real(wp),dimension(0:n1,0:n2,0:n3):: x_c! in and out of Fourier preconditioning
-  real(wp)::z1(2,nd1b,nd2,nd3,2)! work array
-  real(wp)::z3(2,nd1,nd2,nd3f,2)! work array
+  real(gp) :: kern_k1(lr%mesh_coarse%ndims(1)),kern_k2(lr%mesh_coarse%ndims(2)),kern_k3(lr%mesh_coarse%ndims(3))
+  real(wp), dimension(lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),lr%mesh_coarse%ndims(3)):: x_c! in and out of Fourier preconditioning
+  real(wp) :: z1(2,nd1b,nd2,nd3,2)! work array
+  real(wp) :: z3(2,nd1,nd2,nd3f,2)! work array
 
-  call make_kernel(n1,hx,kern_k1)
-  call make_kernel(n2,hy,kern_k2)
-  call make_kernel(n3,hz,kern_k3)
+  call make_kernel(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%hgrids(1),kern_k1)
+  call make_kernel(lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%hgrids(2),kern_k2)
+  call make_kernel(lr%mesh_coarse%ndims(3)-1,lr%mesh_coarse%hgrids(3),kern_k3)
 
-  call uncompress_c(hpsi,x_c,keyg(1,1),keyv(1),nseg_c,nvctr_c,n1,n2,n3)
+  call wfd_decompress(lr%wfd, lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(2), &
+       lr%mesh_coarse%ndims(3), x_c, hpsi)
 
-  call hit_with_kernel_fac(x_c,z1,z3,kern_k1,kern_k2,kern_k3,n1+1,n2+1,n3+1,nd1,nd2,nd3,&
+  call hit_with_kernel_fac(x_c,z1,z3,kern_k1,kern_k2,kern_k3,lr%mesh_coarse%ndims(1), &
+       lr%mesh_coarse%ndims(2),lr%mesh_coarse%ndims(3),nd1,nd2,nd3,&
        n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b,cprecr,fac)
 
-  call compress_c(hpsi,x_c,keyg(1,1),keyv(1),nseg_c,nvctr_c,n1,n2,n3)
+  call wfd_compress(lr%wfd, lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(2), &
+       lr%mesh_coarse%ndims(3), x_c, hpsi)
 
 END SUBROUTINE prec_fft_c
 
@@ -177,59 +50,57 @@ END SUBROUTINE prec_fft_c
 !>   Solves (KE+cprecr*I)*xx=yy by FFT in a cubic box 
 !!   x_c is the right hand side on input and the solution on output
 !!   This version uses work arrays kern_k1-kern_k3 and z allocated elsewhere
-subroutine prec_fft_fast(n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,hx,hy,hz,hpsi,&
-     kern_k1,kern_k2,kern_k3,z1,z3,x_c,&
+subroutine prec_fft_fast(lr, cprecr, hpsi, &
+     kern_k1,kern_k2,kern_k3,z1,z3,x_c, &
      nd1,nd2,nd3,n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b)
   use liborbs_precisions
-  implicit none 
-  integer, intent(in) :: n1,n2,n3
+  use compression
+  use locregs
+  implicit none
+  type(locreg_descriptors), intent(in) :: lr
   integer,intent(in)::nd1,nd2,nd3
   integer,intent(in)::n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd3b
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
-  real(gp), intent(in) :: hx,hy,hz,cprecr
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
-  real(wp), intent(inout) ::  hpsi(nvctr_c+7*nvctr_f) 
+  real(gp), intent(in) :: cprecr
+  real(wp), dimension(array_dim(lr)), intent(inout) :: hpsi
 
   !work arrays
-  real(gp):: kern_k1(0:n1),kern_k2(0:n2),kern_k3(0:n3)
-  real(wp),dimension(0:n1,0:n2,0:n3):: x_c! in and out of Fourier preconditioning
+  real(gp):: kern_k1(lr%mesh_coarse%ndims(1)),kern_k2(lr%mesh_coarse%ndims(2)),kern_k3(lr%mesh_coarse%ndims(3))
+  real(wp),dimension(lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),lr%mesh_coarse%ndims(3)):: x_c! in and out of Fourier preconditioning
   real(wp)::z1(2,nd1b,nd2,nd3,2)! work array
   real(wp)::z3(2,nd1,nd2,nd3f,2)! work array
 
-  if (nvctr_f > 0) then
-     call wscal_f(nvctr_f,hpsi(nvctr_c+1),hx,hy,hz,cprecr)
+  if (lr%wfd%nvctr_f > 0) then
+     call wscal_f(lr%wfd%nvctr_f,hpsi(lr%wfd%nvctr_c+1),lr%mesh_coarse%hgrids(1), &
+          lr%mesh_coarse%hgrids(2),lr%mesh_coarse%hgrids(3),cprecr)
   end if
 
-  call make_kernel(n1,hx,kern_k1)
-  call make_kernel(n2,hy,kern_k2)
-  call make_kernel(n3,hz,kern_k3)
+  call make_kernel(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%hgrids(1),kern_k1)
+  call make_kernel(lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%hgrids(2),kern_k2)
+  call make_kernel(lr%mesh_coarse%ndims(3)-1,lr%mesh_coarse%hgrids(3),kern_k3)
 
-  call uncompress_c(hpsi,x_c,keyg(1,1),keyv(1),nseg_c,nvctr_c,n1,n2,n3)
+  call wfd_decompress(lr%wfd, lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(2), &
+       lr%mesh_coarse%ndims(3), x_c, hpsi)
 
-  call  hit_with_kernel(x_c,z1,z3,kern_k1,kern_k2,kern_k3,n1+1,n2+1,n3+1,nd1,nd2,nd3,&
+  call  hit_with_kernel(x_c,z1,z3,kern_k1,kern_k2,kern_k3,lr%mesh_coarse%ndims(1), &
+       lr%mesh_coarse%ndims(2),lr%mesh_coarse%ndims(3),nd1,nd2,nd3,&
        n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b,cprecr)
 
-  call compress_c(hpsi,x_c,keyg(1,1),keyv(1),nseg_c,nvctr_c,n1,n2,n3)
+  call wfd_compress(lr%wfd, lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(2), &
+       lr%mesh_coarse%ndims(3), x_c, hpsi)
 
 END SUBROUTINE prec_fft_fast
 
 
 !> Solves (KE+cprecr*I)*xx=yy by conjugate gradient method
 !! hpsi is the right hand side on input and the solution on output
-subroutine prec_fft(n1,n2,n3, &
-     nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,hx,hy,hz,hpsi)
+subroutine prec_fft(lr,cprecr,hpsi)
   use liborbs_precisions
   use dynamic_memory
-  implicit none 
-  integer, intent(in) :: n1,n2,n3
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
-  real(gp), intent(in) :: hx,hy,hz,cprecr
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
-  real(wp), intent(inout) :: hpsi(nvctr_c+7*nvctr_f)
+  use locregs
+  implicit none
+  type(locreg_descriptors), intent(in) :: lr
+  real(gp), intent(in) :: cprecr
+  real(wp), dimension(array_dim(lr)), intent(inout) :: hpsi
   !local variables
   character(len=*), parameter :: subname='prec_fft'
   integer :: nd1,nd2,nd3
@@ -240,38 +111,25 @@ subroutine prec_fft(n1,n2,n3, &
 
   ! Array sizes for the real-to-complex FFT: note that n1(there)=n1(here)+1
   ! and the same for n2,n3.
-  call dimensions_fft(n1,n2,n3,nd1,nd2,nd3,n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd3b)
+  call dimensions_fft(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
+       nd1,nd2,nd3,n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd3b)
 
   call allocate_all
 
-  ! diagonally precondition the wavelet part  
-  if (nvctr_f > 0) then
-     call wscal_f(nvctr_f,hpsi(nvctr_c+1),hx,hy,hz,cprecr)
-  end if
-
-  call make_kernel(n1,hx,kern_k1)
-  call make_kernel(n2,hy,kern_k2)
-  call make_kernel(n3,hz,kern_k3)
-
-  call uncompress_c(hpsi,x_c,keyg(1,1),keyv(1),nseg_c,nvctr_c,n1,n2,n3)
-
-  ! solve the helmholtz equation for the scfunction part  
-  call  hit_with_kernel(x_c,z1,z3,kern_k1,kern_k2,kern_k3,n1+1,n2+1,n3+1,nd1,nd2,nd3,&
-       n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b,cprecr)
-
-  call compress_c(hpsi,x_c,keyg(1,1),keyv(1),nseg_c,nvctr_c,n1,n2,n3)
+  call prec_fft_fast(lr, cprecr, hpsi, kern_k1, kern_k2, kern_k3, z1, z3, x_c, &
+       nd1, nd2, nd3, n1f, n1b, n3f, n3b, nd1f, nd1b, nd3f, nd3b)
 
   call deallocate_all
 
 contains
 
   subroutine allocate_all
-    kern_k1 = f_malloc(0.to.n1,id='kern_k1')
-    kern_k2 = f_malloc(0.to.n2,id='kern_k2')
-    kern_k3 = f_malloc(0.to.n3,id='kern_k3')
+    kern_k1 = f_malloc(lr%mesh_coarse%ndims(1),id='kern_k1')
+    kern_k2 = f_malloc(lr%mesh_coarse%ndims(2),id='kern_k2')
+    kern_k3 = f_malloc(lr%mesh_coarse%ndims(3),id='kern_k3')
     z1 = f_malloc((/ 2, nd1b, nd2, nd3, 2 /),id='z1')
     z3 = f_malloc((/ 2, nd1, nd2, nd3f, 2 /),id='z3')
-    x_c = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='x_c')
+    x_c = f_malloc(lr%mesh_coarse%ndims,id='x_c')
   END SUBROUTINE allocate_all
 
   subroutine deallocate_all

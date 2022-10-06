@@ -680,10 +680,7 @@ subroutine precondition_preconditioner(lr,ncplx,scal,cprecr,w,x,b)
            !b=x
            call vcopy(array_dim(lr),x(1,idx),1,b(1,idx),1) 
            
-           call prec_fft_fast(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-                lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,lr%wfd%nvctr_f,&
-                lr%wfd%keygloc,lr%wfd%keyvloc, &
-                cprecr,hx,hy,hz,x(1,idx),&
+           call prec_fft_fast(lr, cprecr, x(1,idx),&
                 w%kern_k1,w%kern_k2,w%kern_k3,w%z1,w%z3,w%x_c,&
                 nd1,nd2,nd3,n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b)
         end do
@@ -702,10 +699,7 @@ subroutine precondition_preconditioner(lr,ncplx,scal,cprecr,w,x,b)
            !	compute the input guess x via a Fourier transform in a cubic box.
            !	Arrays psifscf and ww serve as work arrays for the Fourier
            fac=1.0_gp/scal(0)**2
-           call prec_fft_c(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-                lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,lr%wfd%nvctr_f,&
-                lr%wfd%keygloc,lr%wfd%keyvloc, &
-                cprecr,hx,hy,hz,x(1,idx),&
+           call prec_fft_c(lr, cprecr, x(1,idx), &
                 w%psifscf(1),w%psifscf(lr%mesh_coarse%ndims(1)+1),&
                 w%psifscf(lr%mesh_coarse%ndims(1)+lr%mesh_coarse%ndims(2)+1),&
                 w%ww(1),w%ww(nd1b*nd2*nd3*4+1),&
@@ -740,10 +734,7 @@ subroutine precondition_preconditioner(lr,ncplx,scal,cprecr,w,x,b)
         
         !	compute the input guess x via a Fourier transform in a cubic box.
         !	Arrays psifscf and ww serve as work arrays for the Fourier
-        call prec_fft_slab_fast(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
-             lr%wfd%nseg_c,lr%wfd%nvctr_c,&
-             lr%wfd%nseg_f,lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
-             cprecr,hx,hy,hz,x(1,idx),&
+        call prec_fft_slab_fast(lr,cprecr,x(1,idx),&
              w%psifscf(1),w%psifscf(lr%mesh_coarse%ndims(1)+1),w%ww(1),&
              w%ww(2*(lr%mesh_coarse%ndims(1)/2+1)*lr%mesh_coarse%ndims(2)*lr%mesh_coarse%ndims(3)+1))
 
@@ -775,10 +766,7 @@ subroutine precondition_preconditioner(lr,ncplx,scal,cprecr,w,x,b)
         
         !	compute the input guess x via a Fourier transform in a cubic box.
         !	Arrays psifscf and ww serve as work arrays for the Fourier
-        call prec_fft_wire_fast(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
-             lr%wfd%nseg_c,lr%wfd%nvctr_c,&
-             lr%wfd%nseg_f,lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
-             cprecr,hx,hy,hz,x(1,idx),w%kern_k3,w%x_c)
+        call prec_fft_wire_fast(lr,cprecr,x(1,idx),w%kern_k3,w%x_c)
 
         !we will probably have to rescale x by fac=1.0_gp/scal(0)**2
         call dscal(array_dim(lr),1.0_gp/scal(0)**2,x(1,idx),1)
@@ -847,8 +835,15 @@ subroutine precondition_ket(ncong,confdata,ncplx,kpoint,lr,eval,eval_zero,hpsi,s
   !for Free BC it is incorporated in the standard procedure
   if (ncong == 0 .and. domain_geocode(lr%mesh_coarse%dom) /= 'F') then
      call cprecr_from_eval(lr%mesh_coarse,eval_zero,eval,cprecr)
-     call precondition_diag(lr, lr%mesh_coarse%hgrids(1), lr%mesh_coarse%hgrids(2), &
-          lr%mesh_coarse%hgrids(3), cprecr, hpsi)
+     select case(domain_geocode(lr%mesh_coarse%dom))
+     case('F')
+     case('S')
+        call prec_fft_slab(lr,cprecr,hpsi)
+     case('P')
+        call prec_fft(lr,cprecr,hpsi)
+     case('W')
+        call prec_fft_wire(lr,cprecr,hpsi)
+     end select
   else !normal preconditioner
      !case active only in the linear scaling case
      if(confdata%prefac > 0.0_gp .or. confdata%potorder > 0)then
@@ -950,35 +945,6 @@ subroutine precondition_residue(lr,ncplx,ncong,cprecr,kx,ky,kz,x,confdata,w,wq)
   call f_free(d)
 
 END SUBROUTINE precondition_residue
-
-subroutine precondition_diag(lr, hx, hy, hz, cprecr, x)
-  use liborbs_precisions
-  use locregs
-  use at_domain, only: domain_geocode
-  implicit none
-  real(gp), intent(in) :: hx,hy,hz,cprecr
-  type(locreg_descriptors), intent(in) :: lr
-  real(wp), dimension(array_dim(lr)), intent(inout) :: x
-
-  select case(domain_geocode(lr%mesh_coarse%dom))
-  case('F')
-  case('S')
-     call prec_fft_slab(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
-          lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,&
-          lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
-          cprecr,hx,hy,hz,x)
-  case('P')
-     call prec_fft(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
-          lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,lr%wfd%nvctr_f,&
-          lr%wfd%keygloc,lr%wfd%keyvloc, &
-          cprecr,hx,hy,hz,x)
-  case('W')
-     call prec_fft_wire(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
-          lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,&
-          lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
-          cprecr,hx,hy,hz,x)
-  end select
-end subroutine precondition_diag
 
 subroutine finalise_precond_residue(mesh,hybrid_on,ncplx,wfd,scal,x)
   use liborbs_precisions

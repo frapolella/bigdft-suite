@@ -179,9 +179,9 @@ convolut_ib_optim.o: precisions.o
 
 kernel_per_optim.o: precisions.o
 kernel_slab_simple.o: precisions.o
-precond_hyb.o: precisions.o
-precond_slab.o: precisions.o
-precond_per_optim.o: precisions.o
+precond_hyb.o: precisions.o locregs.o
+precond_slab.o: precisions.o locregs.o
+precond_per_optim.o: precisions.o locregs.o
 precond.o: precisions.o locregs.o locreg_operations.o
 scalprod.o: precisions.o
 convolutions_aux.o: filterModule.o precisions.o locreg_operations.o profiling.o
