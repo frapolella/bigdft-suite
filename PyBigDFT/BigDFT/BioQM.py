@@ -890,7 +890,7 @@ class BioSystem(System):
             BioSystem: a System population instance
         """
         from futile.Utils import kw_pop
-        version, kw = kw_pop('serialization_version', '1.1', **kwargs)
+        kw, version = kw_pop('serialization_version', '1.1', **kwargs)
         loaded = load(archive, serialization_version=version,
                       options=kw)
         return loaded
