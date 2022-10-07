@@ -31,7 +31,7 @@ def compute_rdkit_matching(sys, rdsys, check_matching=True):
     """
     Similar to the cannonical `compute matching` of the system class, this 
     creates a lookup table mapping each atom in a system class to the index
-    of the atom in a babel system.
+    of the atom in a rdkit system.
 
     Args:
         sys (BigDFT.Systems.System): the bigdft system.
@@ -43,7 +43,6 @@ def compute_rdkit_matching(sys, rdsys, check_matching=True):
         (dict): a mapping from a system to indices in the atom list. If
             an atom is not in the list, an index value of -1 is assigned.
     """
-    from openbabel.openbabel import OBMolAtomIter
     from BigDFT.Atoms import Atom
 
     # Convert rdkit system to a list of atoms
