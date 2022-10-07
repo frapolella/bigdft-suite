@@ -160,6 +160,47 @@ class UnitCell:
         return solve(array(self.cell), pos)
 
 
+    def mirror_point(self, pos):
+        """
+        Given a point in space, this returns a list of points replicated
+        across all periodic boundaries.
+
+        Args:
+          pos (list): list of three points.
+
+        Returns:
+           (list): the list of points (including the original point).
+        """
+        plist = []
+        if self[0, 0] != float("inf"):
+            irange = range(-1, 2)
+            ioff = self[0, 0]
+        else:
+            irange = range(0, 1)
+            ioff = 0
+        if self[1, 1] != float("inf"):
+            jrange = range(-1, 2)
+            joff = self[1, 1]
+        else:
+            jrange = range(0, 1)
+            joff = 0
+        if self[2, 2] != float("inf"):
+            krange = range(-1, 2)
+            koff = self[2, 2]
+        else:
+            krange = range(0, 1)
+            koff = 0
+        
+        for i in irange:
+            for j in jrange:
+                for k in krange:
+                    plist.append([pos[0] + ioff*i,
+                                  pos[1] + joff*j,
+                                  pos[2] + koff*k])
+            
+        return plist
+
+
 def _example():
     # Create a basic unit cell
     cell = UnitCell([10, 8, 4], units="angstroem")
