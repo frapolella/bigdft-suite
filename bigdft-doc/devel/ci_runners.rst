@@ -1,5 +1,5 @@
 Continuous integration
-===
+======================
 
 BigDFT suite is using Gitlab continuous integration to check that new commits are not breaking existing functions. It is possible to use the Gitlab shared runners (default behaviour in Gitlab) but also to setup one or more custom runners.
 

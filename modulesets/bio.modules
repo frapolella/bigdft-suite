@@ -23,9 +23,14 @@
     </dependencies>
   </distutils>
 
-  <distutils id="openff-units">
+  <!-- <distutils id="openff-units">
     <branch repo="local" module="openff-units-0.1.8+6.g664d869.tar.gz"  version="0.1.8" checkoutdir="openff-units" />
+  </distutils> -->
+
+  <distutils id="openff-units">
+    <branch repo="openff" module="openff-units"  version="0.1.8" checkoutdir="openff-units" />
   </distutils>
+
 
   <distutils id="openff-utilities">
     <branch repo="local" module="openff-utilities-0.1.5+4.gc327cab.tar.gz" version="0.1.5" checkoutdir="openff-utilities" />

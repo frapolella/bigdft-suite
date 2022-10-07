@@ -27,6 +27,27 @@ package: bigdft
 action: build
 """
 
+sources193 = """
+sourcedir: /ccc/work/cont003/drf/genovesl/bigdft-suite
+package: bigdft
+action: build
+use_installer: Yes
+rcfile: irene.rc
+"""
+
+intel_irene = """
+prefix: /ccc/work/cont003/drf/genovesl/binaries/intel-irene/install
+modules:
+  - c++/intel/20.0.4
+  - c/intel/20.0.4
+  - fortran/intel/20.0.4
+  - mpi/intelmpi/20.0.4
+  - python3/3.8.10
+  - cmake/3.18.1
+  - hdf5/1.10.1
+  - c++/gnu/7.3.0
+  - mkl/20.0.4
+"""
 
 gnu_cpu = """
 prefix: /ccc/work/cont003/drf/genovesl/binaries/gnu8-python3/install
@@ -69,6 +90,7 @@ submitter: ccc_msub
 """
 
 topaze_spec = ccrt_spec + intel_cuda + topaze_account
+irene_intel_spec = ccrt_spec + intel_irene + irene_account
 
 
 class CCRTScriptPrologue(CallableAttrDict):
@@ -162,6 +184,10 @@ submission_script_new = IreneScriptNew(yaml.load(topaze_spec,
 
 compilation_commands = CompileCodeScript(yaml.load(sources + gnu_cpu,
                                                    Loader=yaml.Loader))
+
+submission_script_intel = IreneScriptNew(yaml.load(irene_intel_spec,
+                                                   Loader=yaml.Loader))
+
 
 url = URL(host='irene')
 

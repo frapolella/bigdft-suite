@@ -13,7 +13,7 @@ if 'GTK_PATH' in os.environ.keys():
 modulesets_dir = os.path.join(SRCDIR, 'modulesets')
 
 # what modules to build?
-moduleset = 'bigdft'
+moduleset = 'suite'
 modules = [ 'bigdft' ]
 
 # policy for modules to build, options are:
@@ -55,6 +55,8 @@ xdg_cache_home = os.environ.get('XDG_CACHE_HOME',
                                 os.path.join(os.path.expanduser('~'),
                                              '.cache'))
 tarballdir = os.path.join(SRCDIR, "tarballs")
+# override the default path from the environment
+tarballdir = os.environ.get('BIGDFT_SUITE_TARBALLDIR', tarballdir)
 
 # Set to None to perform builds within the source trees.
 if os.path.samefile(SRCDIR, os.getcwd()):
