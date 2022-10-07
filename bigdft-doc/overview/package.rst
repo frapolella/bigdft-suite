@@ -78,13 +78,15 @@ Optional packages
 Sometimes on large supercomputers it can be difficult to manage and install
 supplementary packages. For this reason, we offer a number of optional packages
 that can be activated by the installer. The full set of options can be found
-in `modulesets/bigdft.modules`.
+in the `modulesets` directory. This directory regroups the information about
+the packages which can (or have to) be installed before the native bigdft suite
+packages. Here a non exhaustive list:
 
 - ``ase``: a python package for running DFT calculations with different codes.
 - ``biopython``: a python package for bioinformatics.
 - ``dill``: a python package for serializing complex objects.
 - ``fftw``: fast fourier transform.
-- ``netlib``: linearl algebra operations.
+- ``netlib``: linearl algebra operations (better to use system's libraries)
 - ``openmm``: for classical molecular dynamics simulations.
 - ``openbabel``: for chemical informatics.
 - ``rdkit``: another python code for chemical informatics.
@@ -98,7 +100,7 @@ Build System
 In the older versions of the code, all these different packages were compiled
 with the same configuration instructions. With the present version, each of
 the code sections described above can be considered as a separate
-package (some more are upcoming), which improves modularity between code
+package, which improves modularity between code
 sections and reduces side-effects. In addition, each package can now be
 compiled with different installation instructions.
 

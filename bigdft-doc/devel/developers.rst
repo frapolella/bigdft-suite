@@ -6,8 +6,8 @@ packages that **may** be installed independently.
 The :ref:`Installer <installer-script-label>` script has been
 designed for the purpose.
 
-How to use git
---------------
+How to use git (for this project)
+---------------------------------
 
 The repository of bigdft-suite is in gitlab_. For each developer, it is safe to clone its own repository.
 
@@ -46,9 +46,10 @@ For a general overview one might say that:
  * ``futile`` deals with low-level functionalities like ``stdlib`` (but for FORTRAN).
    New MPI wrappers, strategies for memory copy and allocations should be implemented there.
 
- * ``at_lab`` library (will) deal with all the operations which are associated to position
+ * ``atlab`` library (will) deal with all the operations which are associated to the atoms positions.
 
- * <to_B_continued>
+ * ``psolver```deals with Poisson Solvers, both in vacuum and in generalized continuum environments (Poisson Boltzmann is also possible).
+
 
 
 Read the coding rules
@@ -77,6 +78,13 @@ it for a suitable implementation.
 
     test
 
+Continuous Integration Runners
+------------------------------
+
+.. toctree::
+   :maxdepth: 2
+
+   ci_runners
 
 
 Build and improve the BigDFT-suite's documentation
@@ -94,7 +102,7 @@ Then, perform in the source directory
 ``make html``
 
 
-Sphinx uses the `restructed format <http://www.sphinx-doc.org/en/master/usage/restructuredtext>`_ and can also extract
+Sphinx uses the `restructured format <http://www.sphinx-doc.org/en/master/usage/restructuredtext>`_ and can also extract
 from `python docstrings <https://devguide.python.org/documenting>`_ the documentation for the python modules.
 
 
