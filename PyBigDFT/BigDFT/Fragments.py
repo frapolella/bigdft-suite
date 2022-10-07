@@ -12,56 +12,56 @@ except ImportError:
 
 def distance(i, j, cell=None):
     """
-    Distance between fragments, defined as distance between center of mass
+    Distance between fragments, defined as distance between centroids (bohr).
 
     Args:
-      i (Fragment): first fragment.
-      j (Fragment): second fragment.
-      cell (array): an array describing the unit cell.
+        i (Fragment): first fragment.
+        j (Fragment): second fragment.
+        cell (BigDFT.UnitCells.UnitCell): unit cell these fragments exist in.
 
     Returns:
-      (float): the distance between centers of mass.
+        (float): the distance between centroids.
     """
-    import numpy
-    vec = i.centroid - j.centroid
-    if cell:
-        per = numpy.where(cell > 0.0)
-        for i, p in enumerate(per):
-            vec -= cell[i] * int(round(vec[i] / cell[i]))
-    return numpy.sqrt(numpy.dot(vec, vec.T))
+    from scipy.spatial.distance import cdist
+
+    if not cell:
+        dmat = cdist([i.centroid], [j.centroid])
+        return norm(i.centroid - j.centroid)
+    else:
+        centi = cell.mirror_point(i.get_centroid(cell=cell))
+        centj = cell.mirror_point(j.get_centroid(cell=cell))
+        dmat = cdist(centi, centj)
+
+    return dmat.min()
 
 
 def pairwise_distance(i, j, cell=None):
     """
-    Distance between fragments, as defined by the distance between their two
-    nearest atoms.
+    Distance between fragments as defined by their two nearest atoms (bohr).
 
     Args:
-      i (Fragment): first fragment.
-      j (Fragment): second fragment.
-      cell (array): an array describing the unit cell.
+        i (Fragment): first fragment.
+        j (Fragment): second fragment.
+        cell (BigDFT.UnitCells.UnitCell): unit cell these fragments exist in.
 
     Returns:
       (float): the pairwise distance between fragments.
     """
+    from scipy.spatial.distance import cdist
+
     if not cell:
-        from scipy.spatial.distance import cdist
-        pos_i = [at.get_position() for at in i]
-        pos_j = [at.get_position() for at in j]
-
-        dmat = cdist(pos_i, pos_j)
-
-        dist = dmat.min()
-
+        dmat = cdist([x.get_position() for x in i],
+                     [x.get_position() for x in j])
+        dmat = cdist([i.centroid], [j.centroid])
+        return norm(i.centroid - j.centroid)
     else:
-        dist = distance(Fragment([i[0]]), Fragment([j[0]]), cell)
-        for at_i in i:
-            for at_j in j:
-                new_d = distance(Fragment([at_i]), Fragment([at_j]), cell)
-                if new_d < dist:
-                    dist = new_d
+        pi = sum([cell.mirror_point(x.get_position(cell=cell))
+                  for x in i], [])
+        pj = sum([cell.mirror_point(x.get_position(cell=cell))
+                  for x in j], [])
+        dmat = cdist(pi, pj)
 
-    return dist
+    return dmat.min()
 
 
 def lineup_fragment(frag):
@@ -222,7 +222,7 @@ class Fragment(MutableSequence):
     """
     A fragment is a list of atoms in a system. Fragment might have quantities
     associated to it, like its electrostatic multipoles (charge, dipole, etc.)
-    and also geometrical information (center of mass, principla axis etc.). A
+    and also geometrical information (centroids, principla axis etc.). A
     Fragment might also be rototranslated and combined with other moieteies to
     form a :class:`BigDFT.Systems.Systems`.
 
@@ -347,10 +347,22 @@ class Fragment(MutableSequence):
     @property
     def centroid(self):
         """
-        The center of a fragment.
+        The center of a fragment. Returned in bohr and without regard
+        to unit cell.
+        """
+        return self.get_centroid()
+
+    def get_centroid(self, cell=None, units="bohr"):
+        """
+        The center of a fragment, with options for units and UnitCell.
+
+        Args:
+            cell (BigDFT.UnitCells.UnitCell): the cell this fragment is
+              contained in. Minimum image convention will be enforced.
+            units (str): units of the centroid to be returned.
         """
         from numpy import mean, ravel
-        pos = [at.get_position() for at in self]
+        pos = [at.get_position(units=units, cell=cell) for at in self]
         return ravel(mean(pos, axis=0))
 
     def center_of_charge(self):  # , zion):
