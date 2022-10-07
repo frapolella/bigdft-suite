@@ -28,7 +28,7 @@
   </distutils> -->
 
   <distutils id="openff-units">
-    <branch repo="openff" module="openff-units"  version="0.1.8" checkoutdir="openff-units" />
+    <branch repo="local" module="openff-units-0.1.8+10.g6106be8.tar.gz"  version="0.1.8" checkoutdir="openff-units" />
   </distutils>
 
 
