@@ -693,7 +693,7 @@ all: build
                     print(
                         'Before using the code consider sourcing the script:')
                     print(
-                        '   "' + os.path.join(os.path.abspath(self.builddir), 'install', 'bigdftvars.sh') + '"')
+                        '   "' + os.path.join(os.path.abspath(self.builddir), 'install', 'bin', 'bigdftvars.sh') + '"')
 
 
                     if self.action in NEEDRC:

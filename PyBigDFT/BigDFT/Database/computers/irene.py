@@ -36,18 +36,28 @@ rcfile: irene.rc
 """
 
 intel_irene = """
-prefix: /ccc/work/cont003/drf/genovesl/binaries/intel-irene/install
+prefix: /ccc/work/cont003/drf/genovesl/binaries/bigdft-1.9.3/install
 modules:
-  - c++/intel/20.0.4
-  - c/intel/20.0.4
-  - fortran/intel/20.0.4
-  - mpi/intelmpi/20.0.4
-  - python3/3.8.10
-  - cmake/3.18.1
-  - hdf5/1.10.1
-  - c++/gnu/7.3.0
-  - mkl/20.0.4
+    - intel
+    - mpi/openmpi/4.0.5
+    - mkl
+    - python3/3.8.10
+    - cmake/3.18.1
+    - hdf5/1.8.20
+    - boost/1.74.0
 """
+
+gnu_irene = """
+prefix: /ccc/work/cont003/drf/genovesl/binaries/bigdft-gnu-1.9.3/install
+modules:
+   - gnu/8.3.0
+   - mpi/openmpi/4.0.2
+   - mkl
+   - python3/3.8.10
+   - cmake/3.18.1
+   - hdf5/1.8.20
+"""
+
 
 gnu_cpu = """
 prefix: /ccc/work/cont003/drf/genovesl/binaries/gnu8-python3/install
@@ -91,6 +101,7 @@ submitter: ccc_msub
 
 topaze_spec = ccrt_spec + intel_cuda + topaze_account
 irene_intel_spec = ccrt_spec + intel_irene + irene_account
+irene_gnu_spec = ccrt_spec + gnu_irene + irene_account
 
 
 class CCRTScriptPrologue(CallableAttrDict):
@@ -115,7 +126,9 @@ class CCRTScriptPrologue(CallableAttrDict):
 
 
 def base_environment(spec):
-    text = '\n'.join(['export PREFIX='+str(spec.prefix), 'module purge'] +
+    text = '\n'.join(['export PREFIX='+str(spec.prefix)] +
+                     (['module purge']
+                      if spec.get('purge_modules', True) else []) +
                      ['module load '+str(mod) for mod in spec.modules])
     return text
 
@@ -136,7 +149,9 @@ export FUTILE_PROFILING_DEPTH=0
 class IreneScript(CallableAttrDict):
     def __str__(self):
         prologue = CCRTScriptPrologue(self)
-        text = '\n'.join(['export PREFIX='+str(self.prefix), 'module purge'] +
+        text = '\n'.join(['export PREFIX='+str(self.prefix)] +
+                         (['module purge']
+                          if self.get('purge_modules', True) else []) +
                          ['module load '+str(mod) for mod in self.modules] +
                          ['export OMP_NUM_THREADS='+str(self.omp)])
         text += """
@@ -187,6 +202,9 @@ compilation_commands = CompileCodeScript(yaml.load(sources + gnu_cpu,
 
 submission_script_intel = IreneScriptNew(yaml.load(irene_intel_spec,
                                                    Loader=yaml.Loader))
+
+submission_script_gnu = IreneScriptNew(yaml.load(irene_gnu_spec,
+                                                 Loader=yaml.Loader))
 
 
 url = URL(host='irene')
