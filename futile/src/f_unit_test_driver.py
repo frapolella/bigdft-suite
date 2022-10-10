@@ -29,6 +29,8 @@ def FAIL(color = "yes"):
   return '\033[91mFAIL\033[0m: ' if color == "yes" else 'FAIL: '
 def XFAIL(color = "yes"):
   return '\033[93mXFAIL\033[0m: ' if color == "yes" else 'XFAIL: '
+def ERROR(color = "yes"):
+  return '\033[95mFAIL\033[0m: ' if color == "yes" else 'ERROR: '
 
 if __name__ == "__main__":
   parser = parse()
@@ -68,3 +70,6 @@ if __name__ == "__main__":
             trs.write("FAIL")
             print(FAIL(options.color) + label)
           trs.write("\n")
+    if result.returncode != 0:
+      trs.write(":test-result: ERROR\n")
+      print(ERROR(options.color) + options.name + ' (return code: %d)' % result.returncode)
