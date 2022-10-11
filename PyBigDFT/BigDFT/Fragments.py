@@ -51,7 +51,6 @@ def pairwise_distance(i, j, cell=None):
     if not cell:
         dmat = cdist([x.get_position() for x in i],
                      [x.get_position() for x in j])
-        dmat = cdist([i.centroid], [j.centroid])
     else:
         pi = sum([cell.mirror_point(x.get_position(cell=cell))
                   for x in i], [])
