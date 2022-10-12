@@ -26,9 +26,6 @@ default:
   - cat config.log
   - make -j$(nproc)
 
-variables:
-  COVERAGE_OPTIONS: -d dicts -d src -d flib -d wrappers
-
 cuda-opencl:
   stage: build
   script:

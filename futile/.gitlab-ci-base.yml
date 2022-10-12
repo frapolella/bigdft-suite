@@ -23,9 +23,6 @@
   - ../configure FC=mpif90 FCFLAGS="-g -O2 -fbounds-check -fopenmp -I/usr/include" "${CONFIGURE_LINE_EXTRA}"
   - make -j$(nproc)
 
-variables:
-  COVERAGE_OPTIONS: -d src
-
 stages:
   - build
   - package
@@ -67,16 +64,16 @@ coverage:
   variables:
     PYTHON: python3
   script:
-    - apt -y install lcov
+    - apt -y install gcovr
     - autoreconf -fi
     - ./configure FC=mpif90 FCFLAGS="-g -O0 --coverage -fopenmp -I/usr/include"
     - make -j$(nproc)
     - OMP_NUM_THREADS=2 make check
-    - lcov ${COVERAGE_OPTIONS} -c -o report.info
-    - genhtml -o report report.info
+    - gcovr --html -o coverage.html -s
+  coverage: '/^lines: +(\d+.\d\%)/'
   artifacts:
     paths:
-      - "report"
+      - "coverage.html"
 
 sphinx:
   stage: build
@@ -116,7 +113,7 @@ debian:
     - mv build/html/ ${CI_PROJECT_DIR}/public/
     - mv tmp/${CI_PROJECT_NAME}*.tar.bz2 ${CI_PROJECT_DIR}/public/
     - mv lib${CI_PROJECT_NAME}*.deb ${CI_PROJECT_DIR}/public/
-    - mv report/ ${CI_PROJECT_DIR}/public/
+    - mv coverage.html ${CI_PROJECT_DIR}/public/
   artifacts:
     paths:
       - public
