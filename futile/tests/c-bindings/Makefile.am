@@ -40,7 +40,7 @@ AM_CFLAGS = -I$(top_builddir)/dicts -I$(top_srcdir)/dicts
 CLEANFILES = *.@MODULE_EXT@
 
 pyscript.out.yaml: pyscript
-	PYTHONPATH=$PYTHONPATH:$(abs_top_builddir)/src ./pyscript > pyscript.out.yaml
+	PYTHONPATH=$$PYTHONPATH:$(abs_top_builddir)/src ./pyscript > pyscript.out.yaml
 
 pyscript.report.yaml: tols.yaml pyscript.ref.yaml pyscript.out.yaml
 	$(PYTHON) $(top_builddir)/tests/fldiff_yaml.py --label pyscript -t $(srcdir)/tols.yaml	\

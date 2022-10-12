@@ -51,7 +51,7 @@ op2p_check.report.yaml: op2p_check.out.yaml
 			   -l op2p_check -r $(srcdir)/op2p_check.ref.yaml -d $< -o $@
 
 regtest: $(CHECK_PROGS)
-	$(PYTHON) $(top_srcdir)/tests/f_regtest.py --fldiff=$(top_builddir)/tests/fldiff_yaml.py --tols=$(srcdir)/tols.yaml --srcdir=$(srcdir)
+	$(PYTHON) $(top_srcdir)/tests/f_regtest.py -p $(PYTHON) --fldiff=$(top_builddir)/tests/fldiff_yaml.py --tols=$(srcdir)/tols.yaml --srcdir=$(srcdir)
 
 define F_REGTEST_INSTRUCTIONS
 if USE_MPI
