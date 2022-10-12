@@ -122,7 +122,7 @@ program test
 
   call f_python_initialize(0, 1, 0, 1)
 
-  call f_python_execute('print " nproc: %d" % futile.nproc', ierr)
+  call f_python_execute('print(" nproc: %d" % futile.nproc)', ierr)
   call f_python_execute("futile.version()", ierr)
 
   call f_python_execute("import numpy", ierr)
@@ -133,12 +133,12 @@ program test
   call f_python_execute("obj.serialize()", ierr)
   call f_python_execute('obj.set_data("python", (4,5,6,7), 4)', ierr)
   call f_python_execute("obj.serialize()", ierr)
-  call f_python_execute("print ' get_size: %d' % obj.get_size(futile.SCALAR_I4)", ierr)
-  call f_python_execute("print ' get_mean: %g' % obj.get_mean(0.)", ierr)
+  call f_python_execute("print(' get_size: %d' % obj.get_size(futile.SCALAR_I4))", ierr)
+  call f_python_execute("print(' get_mean: %g' % obj.get_mean(0.))", ierr)
   call f_python_execute("(data,) = obj.get_data(futile.ARRAY)", ierr)
-  call f_python_execute("print ' get_data: %s' % data", ierr)
+  call f_python_execute("print(' get_data: %s' % data)", ierr)
 
-  call f_python_execute("print ' modifying data:',; data[2] = 42; print 'yes'", ierr)
+  call f_python_execute("print(' modifying data: ', end=''); data[2] = 42; print('yes')", ierr)
   call f_python_execute("obj.serialize()", ierr)
 
   call f_python_execute('obj.set_data("numpy", numpy.array((123, 456), dtype = numpy.int32), 2)', ierr)
