@@ -100,7 +100,7 @@ report:
 	@if test $(MAKELEVEL) = 0 ; then $(PYTHON) $(top_builddir)/tests/report.py ; fi
 
 regtest: yaml_argparse test_plugin hooks libpong.so f_allocations libfmalloc-1.so
-	$(PYTHON) $(top_srcdir)/tests/f_regtest.py --fldiff=$(top_builddir)/tests/fldiff_yaml.py \
+	$(PYTHON) $(top_srcdir)/tests/f_regtest.py -p $(PYTHON) --fldiff=$(top_builddir)/tests/fldiff_yaml.py \
 	       --tols=$(srcdir)/tols.yaml --srcdir=$(srcdir) \
 	       --exclusive=$(CHECK_ONLY)
 

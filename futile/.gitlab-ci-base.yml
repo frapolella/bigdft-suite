@@ -1,10 +1,10 @@
 .debpackage: &debpackage
-  - apt -y install debhelper fakeroot
+  - apt -y install debhelper
   - tar -xf tmp/${CI_PROJECT_NAME}*.tar.bz2
   - cp tmp/${CI_PROJECT_NAME}-*.tar.bz2 $(echo $(ls tmp/${CI_PROJECT_NAME}-*.tar.bz2) | sed "s;tmp/${CI_PROJECT_NAME}-\(.*\).tar.bz2;${CI_PROJECT_NAME}_\1.orig.tar.bz2;")
   - cp -rp debian/ ${CI_PROJECT_NAME}-*
   - cd ${CI_PROJECT_NAME}-*
-  - dpkg-buildpackage -rfakeroot
+  - dpkg-buildpackage
 
 .before_doc: &before_doc
   - git clone https://gitlab.com/l_sim/f2py
@@ -23,9 +23,6 @@
   - ../configure FC=mpif90 FCFLAGS="-g -O2 -fbounds-check -fopenmp -I/usr/include" "${CONFIGURE_LINE_EXTRA}"
   - make -j$(nproc)
 
-variables:
-  COVERAGE_OPTIONS: -d src
-
 stages:
   - build
   - package
@@ -33,6 +30,8 @@ stages:
 
 serial:
   stage: build
+  variables:
+    PYTHON: python3
   script:
     - *build
     - make dist-bzip2
@@ -44,6 +43,8 @@ serial:
 
 parallel:
   stage: build
+  variables:
+    PYTHON: python3
   script:
     - *build
     - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" make check
@@ -52,6 +53,7 @@ dynamic:
   stage: build
   variables:
     CONFIGURE_LINE_EXTRA: --enable-dynamic-libraries
+    PYTHON: python3
   script:
     - *build
     - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe" make check
@@ -59,17 +61,19 @@ dynamic:
 
 coverage:
   stage: build
+  variables:
+    PYTHON: python3
   script:
-    - apt -y install lcov
+    - apt -y install gcovr
     - autoreconf -fi
     - ./configure FC=mpif90 FCFLAGS="-g -O0 --coverage -fopenmp -I/usr/include"
     - make -j$(nproc)
     - OMP_NUM_THREADS=2 make check
-    - lcov ${COVERAGE_OPTIONS} -c -o report.info
-    - genhtml -o report report.info
+    - gcovr --html -o coverage.html -s
+  coverage: '/^lines: +(\d+.\d\%)/'
   artifacts:
     paths:
-      - "report"
+      - "coverage.html"
 
 sphinx:
   stage: build
@@ -92,8 +96,10 @@ sphinx:
 
 debian:
   stage: package
+  variables:
+    PYTHON: python3
   script:
-    - apt -y install nvidia-cuda-toolkit ocl-icd-opencl-dev
+    - apt -y install nvidia-cuda-toolkit ocl-icd-opencl-dev python3-yaml python3-numpy
     - *debpackage
   artifacts:
     paths:
@@ -107,7 +113,7 @@ debian:
     - mv build/html/ ${CI_PROJECT_DIR}/public/
     - mv tmp/${CI_PROJECT_NAME}*.tar.bz2 ${CI_PROJECT_DIR}/public/
     - mv lib${CI_PROJECT_NAME}*.deb ${CI_PROJECT_DIR}/public/
-    - mv report/ ${CI_PROJECT_DIR}/public/
+    - mv coverage.html ${CI_PROJECT_DIR}/public/
   artifacts:
     paths:
       - public

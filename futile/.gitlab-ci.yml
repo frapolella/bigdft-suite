@@ -2,7 +2,7 @@ include: .gitlab-ci-base.yml
 
 # this can be removed and inserted into a basic container in the future
 .container_updates: &container_updates
-  - apt update && apt -y install wget autoconf make pkg-config gfortran libblas3 liblapack3 libopenmpi3 libyaml-0-2 libopenmpi-dev openssh-client libblas-dev liblapack-dev libyaml-dev libpcre3-dev python-setuptools python3-pytest python3-pip cython3 python3-yaml
+  - apt update && apt -y install wget autoconf make pkg-config gfortran libblas3 liblapack3 libopenmpi3 libyaml-0-2 libopenmpi-dev openssh-client libblas-dev liblapack-dev libyaml-dev libpcre3-dev python-setuptools python3-pytest python3-pip cython3 python3-yaml python3-numpy
   - pip3 install nbval
 
 .environment_variables: &environment_variables
@@ -25,9 +25,6 @@ default:
 .make: &make
   - cat config.log
   - make -j$(nproc)
-
-variables:
-  COVERAGE_OPTIONS: -d dicts -d src -d flib -d wrappers
 
 cuda-opencl:
   stage: build

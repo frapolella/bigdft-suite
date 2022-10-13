@@ -19,7 +19,7 @@ check:
 	@if test $(MAKELEVEL) = 0 ; then $(MAKE) report ; fi
 
 report:
-	python $(top_builddir)/tests/report.py
+	$(PYTHON) $(top_builddir)/tests/report.py
 endif
 
 SUBDIRS += doc

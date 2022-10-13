@@ -2,8 +2,8 @@ Source: futile
 Section: libs
 Priority: optional
 Maintainer: Damien Caliste <damien.caliste@cea.fr>
-Build-Depends: debhelper (>=9), autoconf, make, libpython2.7-dev, python-yaml, python-numpy, liblapack-dev, libblas-dev, gfortran, libyaml-dev, libopenmpi-dev
-Standards-Version: 4.3.0
+Build-Depends: debhelper (>=9), autoconf, make, libpython3-dev, python3-yaml, python3-numpy, liblapack-dev, libblas-dev, gfortran, libyaml-dev, libopenmpi-dev
+Standards-Version: 4.10.0
 
 Package: libfutile
 Architecture: any
