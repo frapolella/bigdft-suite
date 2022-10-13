@@ -4,17 +4,17 @@
 !!   Copyright (C) 2016 CheSS developers
 !!
 !!   This file is part of CheSS.
-!!   
+!!
 !!   CheSS is free software: you can redistribute it and/or modify
 !!   it under the terms of the GNU Lesser General Public License as published by
 !!   the Free Software Foundation, either version 3 of the License, or
 !!   (at your option) any later version.
-!!   
+!!
 !!   CheSS is distributed in the hope that it will be useful,
 !!   but WITHOUT ANY WARRANTY; without even the implied warranty of
 !!   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 !!   GNU Lesser General Public License for more details.
-!!   
+!!
 !!   You should have received a copy of the GNU Lesser General Public License
 !!   along with CheSS.  If not, see <http://www.gnu.org/licenses/>.
 
@@ -74,20 +74,20 @@ module sparsematrix
     subroutine compress_matrix(iproc,nproc,sparsemat,inmat,outmat)
       use dynamic_memory
       implicit none
-      
+
       ! Calling arguments
       integer, intent(in) :: iproc, nproc
       type(sparse_matrix),intent(in) :: sparsemat
       real(kind=mp),dimension(sparsemat%nfvctr,sparsemat%nfvctr,sparsemat%nspin),target,intent(in) :: inmat
       real(kind=mp),dimension(sparsemat%nvctr*sparsemat%nspin),target,intent(out) :: outmat
-    
+
       ! Local variables
       integer :: iseg, j, jj, ishift, ispin
       !integer,dimension(2) :: irowcol
       !integer :: ierr, irow, jcol, jjj
       real(kind=mp),dimension(:,:,:),pointer :: inm
       real(kind=mp),dimension(:),pointer :: outm
-      
+
       call f_routine(id='compress_matrix')
       !call timing(iproc,'compressd_mcpy','ON')
       call f_timing(TCAT_SMAT_COMPRESSION,'ON')
@@ -109,8 +109,8 @@ module sparsematrix
       !else
       !    inm => sparsemat%matrix
       !end if
-    
-    
+
+
       if (sparsemat%parallel_compression==0.or.nproc==1) then
          do ispin=1,sparsemat%nspin
              ishift=(ispin-1)*sparsemat%nvctr
@@ -165,18 +165,18 @@ module sparsematrix
          !!#   &    sparsemat%isvctr_par, mpi_double_precision, bigdft_mpi%mpi_comm, ierr)
          !!#call f_free_ptr(sparsemat%matrix_comprp)
       end if
-    
+
       !call timing(iproc,'compressd_mcpy','OF')
       call f_timing(TCAT_SMAT_COMPRESSION,'OF')
       call f_release_routine()
-    
+
     end subroutine compress_matrix
 
 
     subroutine compress_matrix2(iproc, nproc, sparsemat, inmat, outmat)
       use dynamic_memory
       implicit none
-      
+
       ! Calling arguments
       integer, intent(in) :: iproc, nproc
       type(sparse_matrix),intent(in) :: sparsemat
@@ -196,13 +196,13 @@ module sparsematrix
     !> subroutine to uncompress the matrix from sparse form
     subroutine uncompress_matrix(iproc,nproc,sparsemat,inmat,outmat)
       implicit none
-      
+
       ! Calling arguments
       integer, intent(in) :: iproc, nproc
       type(sparse_matrix), intent(in) :: sparsemat
       real(kind=mp),dimension(sparsemat%nvctr*sparsemat%nspin),target,intent(in) :: inmat
       real(kind=mp),dimension(sparsemat%nfvctr,sparsemat%nfvctr,sparsemat%nspin),target,intent(inout) :: outmat
-      
+
       ! Local variables
       integer :: iseg, i, ii, ishift, ispin
       !integer, dimension(2) :: irowcol
@@ -227,10 +227,10 @@ module sparsematrix
       !!else
       !!    inm => sparsemat%matrix_compr
       !!end if
-    
+
       !call timing(iproc,'compressd_mcpy','ON')
       call f_timing(TCAT_SMAT_COMPRESSION,'ON')
-    
+
       if (sparsemat%parallel_compression==0.or.nproc==1) then
          !call to_zero(sparsemat%nfvctr**2*sparsemat%nspin, outm(1,1,1))
          call f_zero(outm)
@@ -286,10 +286,10 @@ module sparsematrix
          !!   &   mpi_double_precision, bigdft_mpi%mpi_comm, ierr)
          !!call f_free_ptr(sparsemat%matrixp)
       end if
-    
+
       !call timing(iproc,'compressd_mcpy','OF')
       call f_timing(TCAT_SMAT_COMPRESSION,'OF')
-    
+
     end subroutine uncompress_matrix
 
 
@@ -325,14 +325,14 @@ module sparsematrix
       real(kind=mp), parameter :: tol=1.e-10
       integer :: jorb, irow, icol, iseg, ii
       real(kind=mp) :: maxdiff
-    
+
       call f_routine('check_matrix_compression')
 
       call f_free_ptr(mat%matrix_compr)
       mat%matrix_compr = sparsematrix_malloc_ptr(sparsemat,iaction=SPARSE_FULL,id='mat%matrix_compr')
-    
+
       mat%matrix = sparsematrix_malloc_ptr(sparsemat, iaction=DENSE_FULL, id='mat%matrix')
-    
+
       !call to_zero(sparsemat%nfvctr**2*sparsemat%nspin,mat%matrix(1,1,1))
       call f_zero(mat%matrix)
       do iseg = 1, sparsemat%nseg
@@ -342,15 +342,15 @@ module sparsematrix
             irow = jorb
             icol = sparsemat%keyg(1,2,iseg)
             !print *,'jorb, irow,icol',jorb, irow, icol,test_value_matrix(sparsemat%nfvctr, irow, icol)
-            !SM: need to fix spin 
+            !SM: need to fix spin
             mat%matrix(irow,icol,1) = test_value_matrix(sparsemat%nfvctr, irow, icol)
          end do
       end do
-      
+
       call compress_matrix(iproc, nproc, sparsemat, inmat=mat%matrix, outmat=mat%matrix_compr)
       !write(*,*) 'mat%matrix',mat%matrix
       !write(*,*) 'mat%matrix_compr',mat%matrix_compr
-    
+
       maxdiff = 0.d0
       do iseg = 1, sparsemat%nseg
          ii=0
@@ -365,9 +365,9 @@ module sparsematrix
             ii=ii+1
          end do
       end do
-    
+
       if (iproc==0) call yaml_map('Tolerances for this check',tol,fmt='(1pe25.17)')
-    
+
       if(iproc==0) then
         if (maxdiff > tol) then
            call yaml_warning('COMPRESSION ERROR : difference of '//trim(yaml_toa(maxdiff,fmt='(1pe12.5)')))
@@ -375,9 +375,9 @@ module sparsematrix
            call yaml_map('Maxdiff for compress', maxdiff,fmt='(1pe25.17)')
         end if
       end if
-    
+
       call uncompress_matrix(iproc, nproc, sparsemat, inmat=mat%matrix_compr, outmat=mat%matrix)
-    
+
       maxdiff = 0.d0
       do iseg = 1, sparsemat%nseg
          ! A segment is always on one line, therefore no double loop
@@ -385,10 +385,10 @@ module sparsematrix
             !call get_indices(jorb,irow,icol)
             irow = jorb
             icol = sparsemat%keyg(1,2,iseg)
-            maxdiff = max(abs(mat%matrix(irow,icol,1)-test_value_matrix(sparsemat%nfvctr, irow, icol)),maxdiff) 
+            maxdiff = max(abs(mat%matrix(irow,icol,1)-test_value_matrix(sparsemat%nfvctr, irow, icol)),maxdiff)
          end do
       end do
-    
+
       if(iproc==0) then
         if (maxdiff > tol) then
            call yaml_warning('UNCOMPRESSION ERROR : difference of '//trim(yaml_toa(maxdiff,fmt='(1pe12.5)')))
@@ -396,7 +396,7 @@ module sparsematrix
            call yaml_map('Maxdiff for uncompress', maxdiff,fmt='(1pe25.17)')
         end if
       end if
-    
+
       call f_free_ptr(mat%matrix)
       !!call f_free_ptr(sparsemat%matrix_compr)
 
@@ -404,27 +404,27 @@ module sparsematrix
       mat%matrix_compr = sparsematrix_malloc_ptr(sparsemat,iaction=SPARSE_TASKGROUP,id='mat%matrix_compr')
 
       call f_release_routine()
-    
+
     contains
        !> define a value for the wavefunction which is dependent of the indices
        function test_value_matrix(norb,iorb,jorb)
           implicit none
           integer, intent(in) :: norb,iorb,jorb
           real(kind=mp) :: test_value_matrix
-    
+
           test_value_matrix = norb*(iorb-1)+jorb
           !print *,iorb,jorb,test_value_matrix
        END FUNCTION test_value_matrix
-    
+
        subroutine get_indices(ind,irow,icol)
          implicit none
          integer, intent(in) :: ind
          integer, intent(out) :: irow, icol
-    
+
          icol = (ind - 1) / sparsemat%nfvctr + 1
          irow = ind - (icol-1)*sparsemat%nfvctr
          !print *,'irow,icol',irow,icol
-       END SUBROUTINE get_indices 
+       END SUBROUTINE get_indices
     end subroutine check_matrix_compression
 
 
@@ -432,7 +432,7 @@ module sparsematrix
          smat_in, lmat_in, smat_out, lmat_out)
       use dynamic_memory
       implicit none
-    
+
       ! Calling arguments
       integer,intent(in) :: iproc, imode
       type(sparse_matrix),intent(in) :: smat, lmat
@@ -441,7 +441,7 @@ module sparsematrix
       real(kind=mp),dimension(:),intent(in),optional :: lmat_in
       real(kind=mp),dimension(:),intent(out),optional :: smat_out
       real(kind=mp),dimension(:),intent(out),optional :: lmat_out
-    
+
       ! Local variables
       integer(kind=mp) :: isstart, isend, ilstart, ilend, iostart, ioend
       integer :: idir, icheck, isseg, ilseg, isoffset_tg, iloffset_tg, issegstartx, issegendx
@@ -449,7 +449,7 @@ module sparsematrix
       integer :: ilsegstart, ispin, isshift, ilshift, isoffset, iloffset
       integer,parameter :: SMALL_TO_LARGE=1
       integer,parameter :: LARGE_TO_SMALL=2
-    
+
       call f_routine(id='transform_sparse_matrix')
 
       ! determine whether the routine should handle a matrix taskgroup or the full matrices
@@ -489,7 +489,7 @@ module sparsematrix
       else
           call f_err_throw('wrong imode')
       end if
-    
+
       ! determine the case:
       ! SMALL_TO_LARGE -> transform from large sparsity pattern to small one
       ! LARGE_TO_SMALL -> transform from small sparsity pattern to large one
@@ -520,7 +520,7 @@ module sparsematrix
       else
           call f_err_throw('wrong direction')
       end if
-    
+
       select case (idir)
       case (SMALL_TO_LARGE)
          call f_zero(lmat_out)
@@ -529,7 +529,7 @@ module sparsematrix
       case default
           call f_err_throw('wrong idir')
       end select
-    
+
       !call timing(iproc,'transform_matr','IR')
       call f_timing(TCAT_SMAT_TRANSFORMATION,'IR')
 
@@ -539,7 +539,7 @@ module sparsematrix
 
           isshift=(ispin-1)*smat%nvctr
           ilshift=(ispin-1)*lmat%nvctr
-    
+
           ilsegstart = ilsegstartx
           !$omp parallel default(none) &
           !$omp shared(smat, lmat, issegstartx, issegendx, idir, icheck, isshift, ilshift, isoffset_tg, iloffset_tg) &
@@ -555,7 +555,7 @@ module sparsematrix
               lloop: do ilseg=ilsegstart,ilsegendx
                   ilstart = int((lmat%keyg(1,2,ilseg)-1),kind=mp)*int(lmat%nfvctr,kind=mp) + int(lmat%keyg(1,1,ilseg),kind=mp)
                   ilend = int((lmat%keyg(2,2,ilseg)-1),kind=mp)*int(lmat%nfvctr,kind=mp) + int(lmat%keyg(2,1,ilseg),kind=mp)
-    
+
                   ! check whether there is an overlap:
                   ! if not, increase loop counters
                   if (ilstart>isend) then
@@ -570,7 +570,7 @@ module sparsematrix
                   iostart=max(isstart,ilstart)
                   ioend=min(isend,ilend)
                   ilength=int(ioend-iostart+1,kind=4)
-    
+
                   ! offset with respect to the starting point of the segment
                   isoffset = int(iostart - &
                              (int((smat%keyg(1,2,isseg)-1),kind=mp)*int(smat%nfvctr,kind=mp) &
@@ -578,18 +578,18 @@ module sparsematrix
                   iloffset = int(iostart - &
                              (int((lmat%keyg(1,2,ilseg)-1),kind=mp)*int(lmat%nfvctr,kind=mp) &
                                + int(lmat%keyg(1,1,ilseg),kind=mp)),kind=4)
-    
+
                   ! determine start end and of the overlapping segment in compressed form
                   iscostart=smat%keyv(isseg)+isoffset
                   ilcostart=lmat%keyv(ilseg)+iloffset
-    
+
                   ! copy the elements
                   select case (idir)
-                  case (SMALL_TO_LARGE) 
+                  case (SMALL_TO_LARGE)
                       do i=0,ilength-1
                           lmat_out(ilcostart+i+ilshift-iloffset_tg)=smat_in(iscostart+i+isshift-isoffset_tg)
                       end do
-                  case (LARGE_TO_SMALL) 
+                  case (LARGE_TO_SMALL)
                       do i=0,ilength-1
                           smat_out(iscostart+i+isshift-isoffset_tg)=lmat_in(ilcostart+i+ilshift-iloffset_tg)
                       end do
@@ -599,11 +599,11 @@ module sparsematrix
                   icheck=icheck+ilength
               end do lloop
           end do sloop
-          !$omp end do 
+          !$omp end do
           !$omp end parallel
 
       end do
-    
+
       if (imode==SPARSE_MATMUL_SMALL) then
           !!if (icheck/=lmat%smmm%nvctrp_mm) then
           !!    call f_err_throw(trim(yaml_toa(icheck))//'=icheck /= lmat%smmm%nvctrp_mm='//trim(yaml_toa(lmat%smmm%nvctrp_mm)))
@@ -620,7 +620,7 @@ module sparsematrix
       !call timing(iproc,'transform_matr','RS')
       call f_timing(TCAT_SMAT_TRANSFORMATION,'RS')
       call f_release_routine()
-    
+
     end subroutine transform_sparse_matrix
 
 
@@ -628,7 +628,7 @@ module sparsematrix
 !!    subroutine transform_sparse_matrix_local(iproc, smat, lmat, cmode, &
 !!               smatrix_compr_in, lmatrix_compr_in, smatrix_compr_out, lmatrix_compr_out)
 !!      implicit none
-!!    
+!!
 !!      ! Calling arguments
 !!      integer,intent(in) :: iproc
 !!      type(sparse_matrix),intent(in) :: smat, lmat
@@ -637,13 +637,13 @@ module sparsematrix
 !!      real(kind=8),dimension(lmat%nspin*lmat%nvctrp_tg),intent(in),optional :: lmatrix_compr_in
 !!      real(kind=8),dimension(smat%nspin*smat%nvctrp_tg),intent(out),optional :: smatrix_compr_out
 !!      real(kind=8),dimension(lmat%nspin*lmat%nvctrp_tg),intent(out),optional :: lmatrix_compr_out
-!!    
+!!
 !!      ! Local variables
 !!      real(kind=8),dimension(:),allocatable :: tmparrs, tmparrl
 !!      integer :: ishift_src, ishift_dst, imode, ispin, i
 !!      integer,parameter :: SMALL_TO_LARGE=1
 !!      integer,parameter :: LARGE_TO_SMALL=2
-!!    
+!!
 !!      call f_routine(id='transform_sparse_matrix_local')
 !!
 !!
@@ -658,7 +658,7 @@ module sparsematrix
 !!          stop 'wrong cmode'
 !!      end if
 !!
-!!    
+!!
 !!      select case (imode)
 !!      case (SMALL_TO_LARGE)
 !!          ! check the aruments
@@ -711,7 +711,7 @@ module sparsematrix
 !!      call f_free(tmparrl)
 !!
 !!      call f_release_routine()
-!!    
+!!
 !!  end subroutine transform_sparse_matrix_local
 
 
@@ -1131,7 +1131,7 @@ module sparsematrix
          integer :: itg, iitg, jtg, jjtg
          logical :: found
 
-         ! A task never belongs to more than 2 taskgroups 
+         ! A task never belongs to more than 2 taskgroups
          found = .false.
          iloop: do itg=1,2
              iitg = smat%inwhichtaskgroup(itg,iproc)
@@ -1244,12 +1244,12 @@ module sparsematrix
    subroutine sequential_acces_matrix_fast(smat, a, a_seq)
      use dynamic_memory
      implicit none
-   
+
      ! Calling arguments
      type(sparse_matrix),intent(in) :: smat
      real(kind=mp),dimension(smat%nvctr),intent(in) :: a
      real(kind=mp),dimension(smat%smmm%nseq),intent(out) :: a_seq
-   
+
      ! Local variables
      integer :: ii
      integer(kind=8) :: iseq
@@ -1260,7 +1260,7 @@ module sparsematrix
          call f_err_throw('sparse matrix multiplication not initialized', &
               err_name='SPARSEMATRIX_RUNTIME_ERROR')
      end if
-   
+
      !$omp parallel do default(none) private(iseq, ii) &
      !$omp shared(smat, a_seq, a)
      do iseq=1,smat%smmm%nseq
@@ -1270,18 +1270,18 @@ module sparsematrix
      !$omp end parallel do
 
      call f_release_routine()
-   
+
    end subroutine sequential_acces_matrix_fast
 
    subroutine sequential_acces_matrix_fast2(smat, a, a_seq)
      use dynamic_memory
      implicit none
-   
+
      ! Calling arguments
      type(sparse_matrix),intent(in) :: smat
      real(kind=mp),dimension(smat%nvctrp_tg),intent(in) :: a
      real(kind=mp),dimension(smat%smmm%nseq),intent(out) :: a_seq
-   
+
      ! Local variables
      integer :: ii
      integer(kind=8) :: iseq
@@ -1292,7 +1292,7 @@ module sparsematrix
          call f_err_throw('sparse matrix multiplication not initialized', &
               err_name='SPARSEMATRIX_RUNTIME_ERROR')
      end if
-   
+
      !$omp parallel do schedule(guided) &
      !$omp default(none) private(iseq, ii) &
      !$omp shared(smat, a_seq, a)
@@ -1303,7 +1303,7 @@ module sparsematrix
      !$omp end parallel do
 
      call f_release_routine()
-   
+
    end subroutine sequential_acces_matrix_fast2
 
 
@@ -1313,14 +1313,14 @@ module sparsematrix
      use yaml_output
      use dynamic_memory
      implicit none
-   
+
      !Calling Arguments
      integer,intent(in) :: iproc
      type(sparse_matrix),intent(in) :: smat
      real(kind=mp), dimension(smat%smmm%nvctrp),intent(in) :: b
      real(kind=mp), dimension(smat%smmm%nseq),intent(in) :: a_seq
      real(kind=mp), dimension(smat%smmm%nvctrp), intent(out) :: c
-   
+
      !Local variables
      !character(len=*), parameter :: subname='sparsemm'
      integer :: i,jorb,jjorb,iend,nblock, iblock, ncount
@@ -1331,11 +1331,11 @@ module sparsematrix
      !real(kind=mp),dimension(:),allocatable :: b_dense, c_dense
      !!integer,parameter :: MATMUL_NEW = 101
      !!integer,parameter :: MATMUL_OLD = 102
-     !!integer,parameter :: matmul_version = MATMUL_NEW 
+     !!integer,parameter :: matmul_version = MATMUL_NEW
      logical,parameter :: count_flops = .false.
      real(kind=mp) :: ts, te, op, gflops
      real(kind=mp),parameter :: flop_per_op = 2.d0 !<number of FLOPS per operations
-   
+
      call f_routine(id='sparsemm')
 
      if (.not.smat%smatmul_initialized) then
@@ -1384,7 +1384,7 @@ module sparsematrix
              end do
 
              c(i) = tt0
-         end do 
+         end do
          !$omp end do
          !$omp end parallel
 
@@ -1438,7 +1438,7 @@ module sparsematrix
                 tt0 = tt0 + b(jjorb)*a_seq(jorb)
              end do
              c(i) = tt0
-         end do 
+         end do
          !$omp end do
          !$omp end parallel
 
@@ -1449,7 +1449,7 @@ module sparsematrix
 
      end if
 
-   
+
      !call timing(iproc, 'sparse_matmul ', 'RS')
      call f_timing(TCAT_SMAT_MULTIPLICATION,'RS')
      call f_release_routine()
@@ -1469,7 +1469,7 @@ module sparsematrix
           tt=tt+x(i)*y(i)
        end do
      end function
-       
+
    end subroutine sparsemm_new
 
 
@@ -1494,7 +1494,7 @@ module sparsematrix
      real(mp), dimension(count), intent(in) :: mat_tg
      real(mp), dimension(ld_global), intent(out) :: mat_global
      integer, dimension(nproc), intent(in) :: recvcounts,displs
-     
+
       call fmpi_allgather(sendbuf=mat_tg,sendcount=count,&
            recvbuf=mat_global,recvcounts=recvcounts, &
            displs=displs,comm=comm,algorithm=ONESIDED_ENUM)
@@ -1560,19 +1560,19 @@ module sparsematrix
    subroutine gather_matrix_from_taskgroups_deprecated(iproc, nproc, comm, smat, mat_tg, mat_global)
      use dynamic_memory
      implicit none
-   
+
      ! Calling arguments
      integer,intent(in) :: iproc, nproc, comm
      type(sparse_matrix),intent(in) :: smat
      real(kind=mp),dimension(smat%nvctrp_tg*smat%nspin),intent(in) :: mat_tg !< matrix distributed over the taskgroups
      real(kind=mp),dimension(smat%nvctr*smat%nspin),intent(out) :: mat_global !< global matrix gathered together
-   
+
      ! Local variables
      integer,dimension(:),allocatable :: recvcounts, recvdspls
      integer :: ncount, ist_send, jproc, ispin, ishift
 
      call f_routine(id='gather_matrix_from_taskgroups')
-   
+
      if (nproc>1) then
          recvcounts = f_malloc0(0.to.nproc-1,id='recvcounts')
          recvdspls = f_malloc0(0.to.nproc-1,id='recvdspls')
@@ -1615,12 +1615,12 @@ module sparsematrix
      use dynamic_memory
      implicit none
 
-   
+
      ! Calling arguments
      integer,intent(in) :: iproc, nproc, comm
      type(sparse_matrix),intent(in) :: smat
      type(matrices),intent(inout) :: mat
-   
+
      ! Local variables
      integer,dimension(:),allocatable :: recvcounts, recvdspls
      integer :: ncount, ist_send, jproc, ispin, ishift
@@ -1632,7 +1632,7 @@ module sparsematrix
          call f_err_throw('sparse matrix multiplication not initialized', &
               err_name='SPARSEMATRIX_RUNTIME_ERROR')
      end if
-   
+
      mat_global = sparsematrix_malloc(smat,iaction=SPARSE_FULL,id='mat_global')
      if (nproc>1) then
          recvcounts = f_malloc0(0.to.nproc-1,id='recvcounts')
@@ -1675,7 +1675,7 @@ module sparsematrix
 
    subroutine extract_taskgroup_inplace(smat, mat)
      implicit none
-   
+
      ! Calling arguments
      type(sparse_matrix),intent(in) :: smat
      type(matrices),intent(inout) :: mat
@@ -1696,7 +1696,7 @@ module sparsematrix
 
    subroutine extract_taskgroup(smat, mat_glob, mat_tg)
      implicit none
-   
+
      ! Calling arguments
      type(sparse_matrix),intent(in) :: smat
      real(kind=mp),dimension(smat%nvctr*smat%nspin),intent(in) :: mat_glob
@@ -1720,19 +1720,19 @@ module sparsematrix
       use yaml_output
       use dynamic_memory
       implicit none
-    
+
       ! Calling arguments
       integer,intent(in) :: iproc, nproc, comm
       character(len=*),intent(in) :: message
       type(sparse_matrix),intent(in) :: smat
       type(matrices),intent(in) :: mat
-    
+
       ! Local variables
       !integer, dimension(2) :: irowcol
       integer :: iseg, i, ii
       real(kind=mp),dimension(:),allocatable :: matrix_compr
       !integer :: iorb, jorb
-    
+
       !!call yaml_sequence_open(trim(message))
       !!do iseg=1,smat%nseg
       !!    call yaml_sequence(advance='no')
@@ -1750,7 +1750,7 @@ module sparsematrix
       matrix_compr = sparsematrix_malloc(smat,iaction=SPARSE_FULL,id='matrix_compr')
       call gather_matrix_from_taskgroups(iproc, nproc, comm, &
            smat, mat%matrix_compr, matrix_compr)
-    
+
       if (iproc==0) then
           call yaml_sequence_open(trim(message))
           do iseg=1,smat%nseg
@@ -1785,7 +1785,7 @@ module sparsematrix
       end if
 
       call f_free(matrix_compr)
-    
+
     end subroutine write_matrix_compressed
 
 
@@ -1797,12 +1797,12 @@ module sparsematrix
       use yaml_output
       use dynamic_memory
       implicit none
-    
+
       ! Calling arguments
       character(len=*),intent(in) :: filename
       type(sparse_matrix),intent(in) :: smat
       type(matrices),intent(in) :: mat
-    
+
       ! Local variables
       integer :: iseg, i, ii
       integer,parameter :: iunit=234
@@ -1814,7 +1814,7 @@ module sparsematrix
           call f_err_throw('write_sparsematrix has not yet been implememted for matrix taskgroups', &
                err_name='SPARSEMATRIX_RUNTIME_ERROR')
       end if
-    
+
       open(unit=iunit,file=filename)
 
       write(iunit,*) smat%nfvctr, '# number of columns'
@@ -1834,7 +1834,7 @@ module sparsematrix
               write(iunit,*) smat%keyg(1:2,1:2,iseg)
           end if
       end do
-    
+
       do iseg=1,smat%nseg
           ! A segment is always on one line, therefore no double loop
           ii=smat%keyv(iseg)
@@ -1851,7 +1851,7 @@ module sparsematrix
       close(unit=iunit)
 
       call f_release_routine()
-    
+
     end subroutine write_sparsematrix
 
 
@@ -1861,12 +1861,12 @@ module sparsematrix
       use yaml_output
       use dynamic_memory
       implicit none
-    
+
       ! Calling arguments
       character(len=*),intent(in) :: filename
       type(sparse_matrix),intent(in) :: smat
       type(matrices),intent(in) :: mat
-    
+
       ! Local variables
       integer :: iseg, i, ii, icol, imat
       integer, dimension(:), allocatable :: col_ptr, row_ind
@@ -1931,7 +1931,7 @@ module sparsematrix
       !!       end if
       !!    end do
       !!end do
-    
+
       open(unit=iunit,file=trim(filename))
       open(unit=iunit2,file=trim(filename)//'_2')
 
@@ -1958,18 +1958,18 @@ module sparsematrix
       write(num,'(i0)') smat%nvctr
       frmt='('//num//'(i0,1x))'
       write(iunit2,trim(frmt)) (row_ind(i),i=1,smat%nvctr)
-      
+
       do i=1,smat%nvctr
           if(i==1) then
-              !!write(iunit,*) mat%matrix_compr(i), '# values of matrix_compr' 
+              !!write(iunit,*) mat%matrix_compr(i), '# values of matrix_compr'
               !!write(iunit2,*) mat%matrix_compr(i)
-              write(iunit,*) val(i), '# values of matrix_compr' 
+              write(iunit,*) val(i), '# values of matrix_compr'
               write(iunit2,*) val(i)
           else
-              !write(iunit,*) mat%matrix_compr(i) 
-              !write(iunit2,*) mat%matrix_compr(i) 
-              write(iunit,*) val(i) 
-              write(iunit2,*) val(i) 
+              !write(iunit,*) mat%matrix_compr(i)
+              !write(iunit2,*) mat%matrix_compr(i)
+              write(iunit,*) val(i)
+              write(iunit2,*) val(i)
           end if
       end do
       !write(num,'(i0)') smat%nvctr
@@ -1985,7 +1985,7 @@ module sparsematrix
       !!call f_free(matg)
 
       call f_release_routine()
-    
+
     end subroutine write_sparsematrix_CCS
 
 
@@ -2138,19 +2138,19 @@ module sparsematrix
       use sparsematrix_init, only: matrixindex_in_compressed
       use dynamic_memory
       implicit none
-    
+
       ! Calling arguments
       integer,intent(in) :: iproc,  nproc, comm
       type(sparse_matrix),intent(in) :: smat
       real(kind=mp),dimension(smat%nvctrp_tg),intent(in) :: mat
-    
+
       ! Local variables
       integer :: irow, ind
       real(kind=mp) :: tr
-    
+
       call f_routine(id='trace_sparse_matrix')
 
-      tr = 0.0_mp 
+      tr = 0.0_mp
       do irow=1,smat%nfvctr
           ind = matrixindex_in_compressed(smat, irow, irow)
           if (ind<smat%isvctr+1) cycle
@@ -2162,9 +2162,9 @@ module sparsematrix
       if (nproc > 1) then
           call fmpi_allreduce(tr, 1, FMPI_SUM, comm=comm)
       end if
-    
+
       call f_release_routine()
-    
+
     end function trace_sparse_matrix
 
 
@@ -2179,24 +2179,24 @@ module sparsematrix
       use dynamic_memory
       implicit none
 
-    
+
       ! Calling arguments
       integer,intent(in) :: iproc,  nproc, comm
       type(sparse_matrix),intent(in) :: asmat, bsmat
       real(kind=mp),dimension(asmat%nvctrp_tg),intent(in) :: amat
       real(kind=mp),dimension(bsmat%nvctrp_tg),intent(in) :: bmat
-    
+
       ! Local variables
       integer :: iseg, ii, jorb, iiorb, jjorb, iilarge
       integer :: iashift, ibshift, iel
       real(kind=mp) :: sumn
-    
-    
+
+
       call f_routine(id='trace_sparse')
-    
+
       iashift = 0!(ispin-1)*asmat%nvctr
       ibshift = 0!(ispin-1)*bsmat%nvctr
-    
+
       !if (.not.asmat%smatmul_initialized) then
       !    call f_err_throw('The sparse matrix multiplications must &
       !         &be initialized to use the routine trace_sparse')
@@ -2222,7 +2222,7 @@ module sparsematrix
               jjorb = jorb
               iilarge = ibshift + matrixindex_in_compressed(bsmat, iiorb, jjorb)
               sumn = sumn + amat(ii-asmat%isvctrp_tg)*bmat(iilarge-bsmat%isvctrp_tg)
-          end do  
+          end do
       end do
       !$omp end do
       !$omp end parallel
@@ -2230,9 +2230,9 @@ module sparsematrix
       if (nproc > 1) then
           call fmpi_allreduce(sumn, 1, FMPI_SUM, comm=comm)
       end if
-    
+
       call f_release_routine()
-    
+
     end function trace_sparse_matrix_product
 
 
@@ -2247,7 +2247,7 @@ module sparsematrix
       ! Local variables
       integer :: ispin, ishift, iseg, ii, i, iiat, jjat
       real(kind=mp),dimension(:),allocatable :: fullmat_compr
-      
+
       fullmat_compr = sparsematrix_malloc(smat,iaction=SPARSE_FULL,id='tmparr')
       call gather_matrix_from_taskgroups(iproc, nproc, comm, &
            smat, mat_compr, fullmat_compr)
@@ -2280,19 +2280,19 @@ module sparsematrix
    subroutine synchronize_matrix_taskgroups(iproc, nproc, smat, mat)
      use dynamic_memory
       implicit none
-    
+
       ! Calling arguments
       integer,intent(in) :: iproc, nproc
       type(sparse_matrix),intent(in) :: smat
       type(matrices),intent(in) :: mat
-    
+
       ! Local variables
       integer :: ncount, itg, iitg, ispin, ishift, ist_send, ist_recv
       integer,dimension(:),allocatable :: request
       real(kind=mp),dimension(:),allocatable :: recvbuf
-    
+
       call f_routine(id='synchronize_matrix_taskgroups')
-       
+
       if (nproc>1) then
           request = f_malloc(smat%ntaskgroupp,id='request')
           ncount = 0
@@ -2303,7 +2303,7 @@ module sparsematrix
           recvbuf = f_malloc(ncount,id='recvbuf')
           do ispin=1,smat%nspin
               ishift = (ispin-1)*smat%nvctrp_tg
-    
+
               ncount = 0
               do itg=1,smat%ntaskgroupp
                   iitg = smat%taskgroupid(itg)
@@ -2513,11 +2513,11 @@ module sparsematrix
     !!!!
     !!!!              ! copy the elements
     !!!!              select case (imode)
-    !!!!              case (SMALL_TO_LARGE) 
+    !!!!              case (SMALL_TO_LARGE)
     !!!!                  do i=0,ilength-1
     !!!!                      lmat_out(ilcostart+i+ilshift-lmat%isvctrp_tg)=smat_in(iscostart+i+isshift-smat%isvctrp_tg)
     !!!!                  end do
-    !!!!              case (LARGE_TO_SMALL) 
+    !!!!              case (LARGE_TO_SMALL)
     !!!!                  do i=0,ilength-1
     !!!!                      smat_out(iscostart+i+isshift-smat%isvctrp_tg)=lmat_in(ilcostart+i+ilshift-lmat%isvctrp_tg)
     !!!!                  end do
@@ -2527,7 +2527,7 @@ module sparsematrix
     !!!!              icheck=icheck+ilength
     !!!!          end do lloop
     !!!!      end do sloop
-    !!!!      !$omp end do 
+    !!!!      !$omp end do
     !!!!      !$omp end parallel
 
     !!!!  end do
@@ -2562,7 +2562,7 @@ module sparsematrix
       integer :: ispin, ishift, ishift_tg, ii, i, ii_trans
       logical :: minus
       real(mp) :: half
-    
+
       call f_routine(id='symmetrize_matrix')
 
       if (trim(csign)=='plus') then
@@ -2617,9 +2617,9 @@ module sparsematrix
 !!$          ! There should be a scal wrapper...
 !!$          call dscal(smat%nvctrp_tg*smat%nspin, -1.d0, mat_out(1), 1)
 !!$      end if
-    
+
       call f_release_routine()
-    
+
     end subroutine symmetrize_matrix
 
 
@@ -2871,7 +2871,7 @@ module sparsematrix
       end if
 
       ! Multiply a diagonal matrix containing the eigenvalues to the power ex with the diagonalized matrix.
-      ! If all eigenvalues are positive, we can save some memory and take the square root of this value, 
+      ! If all eigenvalues are positive, we can save some memory and take the square root of this value,
       ! and later on multiply the resulting matrix with its own.
       if (minval(eval)>0.d0 .and. maxval(eval)>0.d0) then
           ! Matrix is positive definite
@@ -2981,18 +2981,18 @@ module sparsematrix
       !     ovrlp     on input: overlap matrix
       !               on exit: overwritten
       !   Output arguments
-      !     eval      the associated eigenvalues 
+      !     eval      the associated eigenvalues
       !
       use yaml_output
       use parallel_linalg, only: dsygv_parallel
       implicit none
-    
+
       ! Calling arguments
       integer, intent(in) :: iproc, nproc, comm, itype, blocksize, norb
       real(mp),dimension(norb, norb),intent(inout) :: HamSmall
       real(mp),dimension(norb, norb),intent(inout) :: ovrlp
       real(mp),dimension(norb),intent(out) :: eval
-    
+
       ! Local variables
       integer :: lwork, info
       real(mp),dimension(:),allocatable :: work
@@ -3009,27 +3009,27 @@ module sparsematrix
       !!!!real(8) :: tt, tt2
       !!!!integer :: nproc
       !!!!real(8),dimension(norb,norb) :: kernel
-    
+
       !!!!allocate(hamtmp(norb,norb))
       !!!!allocate(ovrlptmp(norb,norb))
       !!!!allocate(invovrlp(norb,norb))
       !!!!allocate(tmpmat(norb,norb))
       !!!!allocate(tmpmat2(norb,norb))
-    
+
       !!!!call mpi_comm_size(mpi_comm_world,nproc,istat)
-    
+
       !!!!hamtmp=HamSmall
       !!!!ovrlptmp=ovrlp
       !!!!call overlapPowerGeneral(iproc, nproc, 100, -2, -1, norb, ovrlptmp, invovrlp, tt)
-    
+
       !!!!call dgemm('n', 'n', norb, norb, norb, 1.d0, invovrlp, norb, hamtmp, norb, 0.d0, tmpmat, norb)
       !!!!call dgemm('n', 'n', norb, norb, norb, 1.d0, tmpmat, norb, invovrlp, norb, 0.d0, tmpmat2, norb)
-    
+
       !!!!lwork=10000
       !!!!allocate(work(lwork))
       !!!!call dsyev('v', 'l', norb, tmpmat2, norb, eval, work, lwork, info)
       !!!!deallocate(work)
-    
+
       !!!!ovrlptmp=ovrlp
       !!!!tmpmat=tmpmat2
       !!!!call overlapPowerGeneral(iproc, nproc, 100, -2, -1, norb, ovrlptmp, invovrlp, tt)
@@ -3041,7 +3041,7 @@ module sparsematrix
       !!!!!        end do
       !!!!!    end do
       !!!!!end if
-    
+
       !!!!call dgemm('n', 't', norb, norb, 28, 1.d0, tmpmat2, norb, tmpmat2, norb, 0.d0, kernel, norb)
       !!!!if (iproc==0) then
       !!!!    tt=0.d0
@@ -3056,7 +3056,7 @@ module sparsematrix
       !!!!    write(*,*) 'Before: trace(K)',tt
       !!!!    write(*,*) 'Before: trace(KS)',tt2
       !!!!end if
-    
+
       !!!!call dgemm('n', 'n', norb, norb, norb, 1.d0, invovrlp, norb, kernel, norb, 0.d0, tmpmat, norb)
       !!!!call dgemm('n', 'n', norb, norb, norb, 1.d0, tmpmat, norb, invovrlp, norb, 0.d0, kernel, norb)
       !!!!if (iproc==0) then
@@ -3072,12 +3072,12 @@ module sparsematrix
       !!!!    write(*,*) 'After: trace(K)',tt
       !!!!    write(*,*) 'After: trace(KS)',tt2
       !!!!end if
-    
-    
+
+
       !!!call timing(iproc,'diagonal_seq  ','ON')
       !!call f_timing(TCAT_SMAT_HL_DSYGV,'ON')
       !!call f_routine(id='diagonalizeHamiltonian2')
-    
+
       !!! DEBUG: print hamiltonian and overlap matrices
       !!!if (iproc==0) then
       !!!   open(10)
@@ -3094,20 +3094,20 @@ module sparsematrix
       !!!   close(11)
       !!!end if
       !!! DEBUG: print hamiltonian and overlap matrices
-    
+
       !!!call yaml_map('Hamiltonian before',HamSmall)
       !!! Get the optimal work array size
-      !!lwork=-1 
+      !!lwork=-1
       !!work = f_malloc(100,id='work')
-      !!call dsygv(1, 'v', 'l', norb, HamSmall(1,1), norb, ovrlp(1,1), norb, eval(1), work(1), lwork, info) 
+      !!call dsygv(1, 'v', 'l', norb, HamSmall(1,1), norb, ovrlp(1,1), norb, eval(1), work(1), lwork, info)
       !!lwork=int(work(1))
-    
+
       !!! Deallocate the work array and reallocate it with the optimal size
       !!call f_free(work)
       !!work = f_malloc(lwork,id='work')
-    
+
       !!! Diagonalize the Hamiltonian
-      !!call dsygv(1, 'v', 'l', norb, HamSmall(1,1), norb, ovrlp(1,1), norb, eval(1), work(1), lwork, info) 
+      !!call dsygv(1, 'v', 'l', norb, HamSmall(1,1), norb, ovrlp(1,1), norb, eval(1), work(1), lwork, info)
       !!if(info/=0)then
       !!  write(*,*) 'ERROR: dsygv in diagonalizeHamiltonian2, info=',info,'N=',norb
       !!end if
@@ -3118,13 +3118,13 @@ module sparsematrix
       !!!!        end do
       !!!!    end do
       !!!!end if
-    
+
       !!call f_free(work)
-    
+
       !!call f_release_routine()
       !!!call timing(iproc,'diagonal_seq  ','OF')
       !!call f_timing(TCAT_SMAT_HL_DSYGV,'OF')
-    
+
     end subroutine diagonalizeHamiltonian2
 
 
