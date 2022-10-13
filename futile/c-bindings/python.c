@@ -1,6 +1,7 @@
 #include "config.h"
 
 #ifdef HAVE_PYTHON
+#define PY_SSIZE_T_CLEAN
 #include <Python.h>
 #endif
 
@@ -80,14 +81,31 @@ void FC_FUNC_(f_python_add_object, F_PYTHON_ADD_OBJECT)(const char *obj_id, cons
   if (fobj != NULL)
     {
       args = Py_BuildValue("s#O&", obj_id, ln_obj_id, PyLong_FromVoidPtr, add);
-      var = PyObject_CallObject(fobj, args);
-      Py_DECREF(args);
+      if (args)
+        {
+          var = PyObject_CallObject(fobj, args);
+          Py_DECREF(args);
+          if (var)
+            {
+              varid = f2c(varname, ln_varname);
+              PyObject_SetAttrString(pymain, varid, var);
+              free(varid);
+              Py_DECREF(var);
+            }
+          else
+            {
+              PyErr_PrintEx(0);
+            }
+        }
+      else
+        {
+          PyErr_PrintEx(0);
+        }
       Py_DECREF(fobj);
-
-      varid = f2c(varname, ln_varname);
-      PyObject_SetAttrString(pymain, varid, var);
-      free(varid);
-      Py_DECREF(var);
+    }
+  else
+    {
+      PyErr_PrintEx(0);
     }
 #endif
 }

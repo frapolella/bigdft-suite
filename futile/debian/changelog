@@ -1,3 +1,9 @@
+futile (1.9-1) unstable; urgency=medium
+
+  * Update to 1.9
+
+ -- Damien Caliste <damien.caliste@cea.fr>  Wed, 22 Jun 2022 15:15:15 +0100
+
 futile (1.8-1) unstable; urgency=medium
 
   * Initial packaging

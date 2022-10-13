@@ -20,10 +20,6 @@ override_dh_auto_configure:
 
 override_dh_auto_test:
 
-override_dh_shlibdeps:
-	dh_shlibdeps
-	dh_numpy
-
 override_dh_auto_install:
 	dh_auto_install
 	find . -name \*.pyc -exec rm -f {} \;

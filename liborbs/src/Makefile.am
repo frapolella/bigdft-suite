@@ -115,7 +115,7 @@ AM_FCFLAGS = -I. -I$(srcdir) @LIB_ATLAB_CFLAGS@ @LIB_FUTILE_CFLAGS@
 test_LDADD = $(liborbs_library)
 
 #dependencies
-locregs.o: compression.o bounds.o
+locregs.o: compression.o bounds.o profiling.o errors.o
 reformatting.o: locregs.o locreg_operations.o
 bounds.o: compression.o
 locreg_operations.o: locregs.o precisions.o
@@ -163,9 +163,9 @@ precond_per_optim.o: precisions.o
 precond.o: precisions.o locregs.o locreg_operations.o
 i-o.o: precisions.o bounds.o compression.o
 scalprod.o: precisions.o
-convolutions_aux.o: filterModule.o precisions.o locreg_operations.o
+convolutions_aux.o: filterModule.o precisions.o locreg_operations.o profiling.o
 convolutions.o: precisions.o
-precondLinear.o: precisions.o locregs.o locreg_operations.o profiling.o
+precondLinear.o: precisions.o locregs.o locreg_operations.o
 
 $(modules): $(liborbs_a_OBJECTS)
 
