@@ -1341,10 +1341,13 @@ class BioSystem(System):
             target, 'bond_order', view=view, environment=environment)
         first = select_subregion(self.fragment_names,
                                  combined_bonds, cutoff_bo)
-        combined_electrostatic = self.fragment_interaction_and_feedback(
-            target, 'electrostatic', view=view, environment=environment)
-        second = select_subregion(self.fragment_names, combined_electrostatic,
-                                  cutoff_el)
+        if cutoff_el < 1.e6:  # do it only if meaningful
+            combined_electrostatic = self.fragment_interaction_and_feedback(
+                target, 'electrostatic', view=view, environment=environment)
+            second = select_subregion(self.fragment_names,
+                                      combined_electrostatic, cutoff_el)
+        else:
+            second = []
         total = first + [s for s in second if s not in first]
         return total, combined_bonds
 
@@ -1752,7 +1755,7 @@ class BioSystem(System):
                   restrict_to=restrict_to, cutoff=bo_cutoff)
 
         # remove self_edges
-        if hasattr(G, 'selfloop_edges'):
+        if hasattr(G.nw, 'selfloop_edges'):
             G.nw.remove_edges_from(G.nw.selfloop_edges())
         else:
             G.nw.remove_edges_from(nx.selfloop_edges(G.nw))
@@ -2296,6 +2299,15 @@ class BioSystem(System):
         if hasattr(self, '_fragment_ids'):
             delattr(self, '_fragment_ids')
 
+    def to_archive(self, archive, version='1.2'):
+        """Create the archive from which the System can be loaded again.
+
+        Args:
+            version (str): version of the archive.
+            archive (str): path of the archive to be created.
+        """
+        BioSystemSerialization(self, version=version).dump(archive)
+
 
 def graph_bond(fraglist, threshold, pairwise_bo, restrict_to=None):
     """
@@ -2537,7 +2549,7 @@ class BioSystemPopulation(BioSystem):
            or as a dictionary of systems,
            or as a dictionary of archives for serialization.
            The dictionary is composed as follows:
-           'label': {'archive': <archive_filename>,
+           <label>: {'archive': <archive_filename>,
                      'system': <BioSystem instance>,
                      'filename': <pdbfile>,
                      'logfile': <logfile_path>,
@@ -2578,7 +2590,8 @@ class BioSystemPopulation(BioSystem):
                  fragment_values=['charge', 'dipole', 'purity'],
                  to_evaluate=None,
                  exclude_representative=False,
-                 chessboard_cutoffs=[0.05, 0.045, 0.04, 0.035, 0.03, 0.025],
+                 chessboard_cutoffs=[0.08, 0.05, 0.045, 0.04, 0.035, 0.03,
+                                     0.025],
                  initial_view=None,
                  fragment_interactions=['bond_orders', 'interactions',
                                         'electrostatic_interactions'],
