@@ -5,7 +5,6 @@ program kinetic_operator
   use box
   use f_functions
   use locregs
-  use gaussians
   use locreg_operations
   use f_trees
   use numerics
@@ -171,7 +170,7 @@ program kinetic_operator
       !call define_lr(lr,dict_posinp,crmult,frmult,hgrids)
     
       call f_tree_free(dict_posinp)
-      call allocate_workarrays_projectors(lr%d%n1, lr%d%n2, lr%d%n3, wp)
+      call allocate_workarrays_projectors(lr%mesh_coarse%ndims, wp)
       psi=f_malloc0(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,id='psi')
       tpsi=f_malloc0(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,id='tpsi')
     
@@ -196,7 +195,7 @@ program kinetic_operator
     
       !build up the input gaussian as done in gaussian_to_wavelets_locreg
       gaussian=f_malloc(lr%mesh%ndim,id='gaussian')
-      oxyz=lr%mesh%hgrids*[lr%nsi1,lr%nsi2,lr%nsi3]
+      oxyz=lr%mesh%hgrids*lr%nboxi(1,:)
       call real_space_gaussian(ncplx_g,n,l,ider,nterm_max,coeff,expo,acelli,acell_cur,k,rxyz,oxyz,lr,gaussian,1,iproc)
     
       nlr=1
@@ -210,7 +209,7 @@ program kinetic_operator
       ky=0.0_f_double
       kz=0.0_f_double
     
-      call initialize_work_arrays_locham(lr,nspinor,.true.,wl)
+      call initialize_work_arrays_locham(lr,nspinor,wl)
       call f_zero(hpsi)
 
       if (wrtfunc) then 
@@ -269,7 +268,7 @@ program kinetic_operator
     
       !build up the analytical kinetic operator applyed to a gaussian
       call f_zero(gaussian)
-      oxyz=lr%mesh%hgrids*[lr%nsi1,lr%nsi2,lr%nsi3]
+      oxyz=lr%mesh%hgrids*lr%nboxi(1,:)
       call real_space_laplacian(ncplx_g,n,l,ider,nterm_max,coeff,expo,acelli,k,rxyz,oxyz,lr,gaussian)
     
       call f_diff(f_size(gaussian),gaussian,projector_real,maxdiff1)
@@ -290,7 +289,7 @@ program kinetic_operator
 
       ! compute the kinetic energy in isf space    
       call f_zero(gaussian)
-      oxyz=lr%mesh%hgrids*[lr%nsi1,lr%nsi2,lr%nsi3]
+      oxyz=lr%mesh%hgrids*lr%nboxi(1,:)
       call real_space_gaussian(ncplx_g,n,l,ider,nterm_max,coeff,expo,acelli,acell_cur,k,rxyz,oxyz,lr,gaussian,2,iproc)
       call f_zero(projector_real)
       call real_space_laplacian(ncplx_g,n,l,ider,nterm_max,coeff,expo,acelli,k,rxyz,oxyz,lr,projector_real)

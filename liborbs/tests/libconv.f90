@@ -118,7 +118,7 @@ subroutine checkDiff(mdiff, n1, n2, n3, per, acell)
 
   !initalize workspaces
   call initialize_work_arrays_sumrho(lr,.true.,w)
-  call initialize_work_arrays_locham(lr,1,.true.,wrk_lh)
+  call initialize_work_arrays_locham(lr,1,wrk_lh)
 
   !from real space to wavelet
   call isf_to_daub(lr,w,psir,psi)
@@ -191,7 +191,7 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
   real(gp), intent(in) :: hx,hy,hz,kx,ky,kz
   type(locreg_descriptors), intent(in) :: lr
   type(workarr_locham), intent(inout) :: w
-  real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i,nspinor), intent(inout) :: psir
+  real(wp), dimension(lr%mesh%ndim,nspinor), intent(inout) :: psir
   real(gp), intent(out) :: ekin
   real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,nspinor), intent(inout) :: hpsi
   real(wp), dimension(6) :: k_strten
@@ -237,15 +237,15 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
 
      do idx=1,nspinor
 
-        call comb_shrink(lr%d%n1,lr%d%n2,lr%d%n3,&
-             lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,&
+        call comb_shrink(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+             lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
              w%w1,w%w2,psir(1,idx),&
              lr%bounds%kb%ibxy_c,lr%bounds%sb%ibzzx_c,lr%bounds%sb%ibyyzz_c,&
              lr%bounds%sb%ibxy_ff,lr%bounds%sb%ibzzx_f,lr%bounds%sb%ibyyzz_f,&
              w%y_c(1,idx),w%y_f(1,idx))
 
-        call ConvolkineticT(lr%d%n1,lr%d%n2,lr%d%n3,&
-             lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,  &
+        call ConvolkineticT(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+             lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  &
              hx,hy,hz,&      !here the grid spacings are supposed to be equal.  SM: not any more
              lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,&
              lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f, &
@@ -255,7 +255,7 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
         ekin=ekin+ekino
 
         !new compression routine in standard form
-        call compress_and_accumulate_standard(lr%d,lr%wfd,&
+        call compress_and_accumulate_standard(lr%mesh_coarse%ndims,lr%nboxf,lr%wfd,&
              lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
              lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
              w%y_c(1,idx),w%y_f(1,idx),&
@@ -276,34 +276,37 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
         !first calculate the proper arrays then transpose them before passing to the
         !proper routine
         do idx=1,nspinor
-           call convolut_magic_t_slab_self(2*lr%d%n1+1,2*lr%d%n2+15,2*lr%d%n3+1,&
+           call convolut_magic_t_slab_self(lr%mesh_fine%ndims(1)-1,&
+                lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                 psir(1,idx),w%y_c(1,idx))
         end do
 
         !Transposition of the work arrays (use psir as workspace)
-        call transpose_for_kpoints(nspinor,2*lr%d%n1+2,2*lr%d%n2+31,2*lr%d%n3+2,&
+        call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
              w%x_c,psir,.true.)
-        call transpose_for_kpoints(nspinor,2*lr%d%n1+2,2*lr%d%n2+31,2*lr%d%n3+2,&
+        call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
              w%y_c,psir,.true.)
 
         ! compute the kinetic part and add  it to psi_out
         ! the kinetic energy is calculated at the same time
         ! do this thing for both components of the spinors
         do idx=1,nspinor,2
-           call convolut_kinetic_slab_T_k(2*lr%d%n1+1,2*lr%d%n2+15,2*lr%d%n3+1,&
+           call convolut_kinetic_slab_T_k(lr%mesh_fine%ndims(1)-1,&
+                lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                 hgridh,w%x_c(1,idx),w%y_c(1,idx),ekino,kx,ky,kz)
            ekin=ekin+ekino        
         end do
 
         !re-Transposition of the work arrays (use psir as workspace)
-        call transpose_for_kpoints(nspinor,2*lr%d%n1+2,2*lr%d%n2+31,2*lr%d%n3+2,&
+        call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
              w%y_c,psir,.false.)
 
         do idx=1,nspinor
            !new compression routine in mixed form
 !           call analyse_slab_self(lr%d%n1,lr%d%n2,lr%d%n3,&
 !                w%y_c(1,idx),psir(1,idx))
-              call switch_s0_for_libconv(0,2*lr%d%n1+2,-1,2*lr%d%n2+16,0,2*lr%d%n3+2,w%y_c,psir)
+           call switch_s0_for_libconv(0,lr%mesh_fine%ndims(1),&
+                -1,lr%mesh_fine%ndims(2),0,lr%mesh_fine%ndims(3),w%y_c,psir)
 !!$              call d_s0s1_1d(SYM8_DWT,3,0,2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],0,&
 !!$                   2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],&
 !!$                   2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],1,&
@@ -320,7 +323,7 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
 !!$                   2*[lr%d%n1+1,lr%d%n2+1,lr%d%n3+1],1,&
 !!$                   w%y_c(1,idx),psir(1,idx),&
 !!$                   1.0_wp,0.0_wp)
-           call compress_and_accumulate_mixed(lr%d,lr%wfd,&
+           call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                 lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                 lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                 psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
@@ -339,7 +342,7 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
 !                psir(1,idx),w%y_c(1,idx))
 
             bc=(/0,-1,0/)
-            dimsin=(/2*lr%d%n1+2,2*lr%d%n2+31,2*lr%d%n3+2/)
+            dimsin=lr%mesh_fine%ndims
             dimsout=dimsin
 !!$            do i=0,2
 !!$              call d_s0s0_1d_dims(SYM8_IMF,3,i,dimsin,bc(i), 1.0_wp, 1.0_wp,0.0_wp, dimsout)
@@ -369,14 +372,16 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
 
            ! compute the kinetic part and add  it to psi_out
            ! the kinetic energy is calculated at the same time
-           call convolut_kinetic_slab_T(2*lr%d%n1+1,2*lr%d%n2+15,2*lr%d%n3+1,&
+           call convolut_kinetic_slab_T(lr%mesh_fine%ndims(1)-1,&
+                lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                 hgridh,w%x_c(1,idx),w%y_c(1,idx),ekino)
            ekin=ekin+ekino
 
            !new compression routine in mixed form
 !           call analyse_slab_self(lr%d%n1,lr%d%n2,lr%d%n3,&
 !                w%y_c(1,idx),psir(1,idx))
-              call switch_s0_for_libconv(0,2*lr%d%n1+2,-1,2*lr%d%n2+16,0,2*lr%d%n3+2,w%y_c,psir)
+           call switch_s0_for_libconv(0,lr%mesh_fine%ndims(1),&
+                -1,lr%mesh_fine%ndims(2),0,lr%mesh_fine%ndims(3),w%y_c,psir)
 
 
               dimsin=dimsout
@@ -406,7 +411,7 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
 !!$                dimsin=dimsout
 !!$             end do
 
-           call compress_and_accumulate_mixed(lr%d,lr%wfd,&
+           call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                 lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                 lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                 psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
@@ -432,19 +437,19 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
         hgridh(2)=hy
         hgridh(3)=hz
         do idx=1,nspinor
-           call comb_shrink_hyb(lr%d%n1,lr%d%n2,lr%d%n3,&
-                lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,&
+           call comb_shrink_hyb(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
                 w%w2,w%w1,psir(1,idx),w%y_c(1,idx),w%y_f(1,idx),lr%bounds%sb)
 
-           call convolut_kinetic_hyb_T(lr%d%n1,lr%d%n2,lr%d%n3, &
-                lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,  &
+           call convolut_kinetic_hyb_T(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
                 hgridh,w%x_c(1,idx),w%x_f(1,idx),w%y_c(1,idx),w%y_f(1,idx),kstrteno,&
                 w%x_f1(1,idx),w%x_f2(1,idx),w%x_f3(1,idx),lr%bounds%kb%ibyz_f,&
                 lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f)
            kstrten=kstrten+kstrteno
            !ekin=ekin+ekino
 
-           call compress_and_accumulate_standard(lr%d,lr%wfd,&
+           call compress_and_accumulate_standard(lr%mesh_coarse%ndims,lr%nboxf,lr%wfd,&
                 lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                 lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                 w%y_c(1,idx),w%y_f(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
@@ -462,14 +467,15 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
            !first calculate the proper arrays then transpose them before passing to the
            !proper routine
            do idx=1,nspinor
-              call convolut_magic_t_per_self(2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,&
+              call convolut_magic_t_per_self(lr%mesh_fine%ndims(1)-1,&
+                   lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                    psir(1,idx),w%y_c(1,idx))
            end do
 
            !Transposition of the work arrays (use psir as workspace)
-           call transpose_for_kpoints(nspinor,2*lr%d%n1+2,2*lr%d%n2+2,2*lr%d%n3+2,&
+           call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                 w%x_c,psir,.true.)
-           call transpose_for_kpoints(nspinor,2*lr%d%n1+2,2*lr%d%n2+2,2*lr%d%n3+2,&
+           call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                 w%y_c,psir,.true.)
 
 
@@ -478,21 +484,22 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
            do idx=1,nspinor,2
               !print *,'AAA',2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,hgridh
 
-              call convolut_kinetic_per_T_k(2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,&
+              call convolut_kinetic_per_T_k(lr%mesh_fine%ndims(1)-1,&
+                   lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                    hgridh,w%x_c(1,idx),w%y_c(1,idx),kstrteno,kx,ky,kz)
               kstrten=kstrten+kstrteno
               !ekin=ekin+ekino
            end do
 
            !Transposition of the work arrays (use psir as workspace)
-           call transpose_for_kpoints(nspinor,2*lr%d%n1+2,2*lr%d%n2+2,2*lr%d%n3+2,&
+           call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                 w%y_c,psir,.false.)
 
            do idx=1,nspinor
 
-              call analyse_per_self(lr%d%n1,lr%d%n2,lr%d%n3,&
+              call analyse_per_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                    w%y_c(1,idx),psir(1,idx))
-              call compress_and_accumulate_mixed(lr%d,lr%wfd,&
+              call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                    lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                    lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                    psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
@@ -511,7 +518,7 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
 !!$              call convolut_magic_t_per_self(2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,&
 !!$                   psir(1,idx),w%y_c(1,idx))
             bc=(/0,0,0/)
-            dimsin=(/2*lr%d%n1+2,2*lr%d%n2+2,2*lr%d%n3+2/)
+            dimsin=lr%mesh_fine%ndims
             dimsout=dimsin
 !!$            do i=0,2
 !!$              call d_s0s0_1d_dims(SYM8_IMF,3,i,dimsin,bc(i), 1.0_wp, 1.0_wp,0.0_wp, dimsout)
@@ -541,11 +548,13 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
 
               ! compute the kinetic part and add  it to psi_out
               ! the kinetic energy is calculated at the same time
-              call convolut_kinetic_per_t(2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,&
+              call convolut_kinetic_per_t(lr%mesh_fine%ndims(1)-1,&
+                   lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                    hgridh,w%x_c(1,idx),w%y_c(1,idx),kstrteno)
               kstrten=kstrten+kstrteno
 
-              call switch_s0_for_libconv(0,2*lr%d%n1+2,0,2*lr%d%n2+2,0,2*lr%d%n3+2,w%y_c,psir)
+              call switch_s0_for_libconv(0,lr%mesh_fine%ndims(1),&
+                   0,lr%mesh_fine%ndims(2),0,lr%mesh_fine%ndims(3),w%y_c,psir)
               
               
               dimsin=dimsout
@@ -578,7 +587,7 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
 
 !!$              call analyse_per_self(lr%d%n1,lr%d%n2,lr%d%n3,&
 !!$                   w%y_c(1,idx),psir(1,idx))
-              call compress_and_accumulate_mixed(lr%d,lr%wfd,&
+              call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                    lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                    lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                    psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))

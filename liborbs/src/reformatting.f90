@@ -250,11 +250,11 @@ contains
       yes=.false.
       select case(idim)
       case(1)
-         yes= llr%ns1/=llr_old%ns1
+         yes= llr%nboxc(1,1)/=llr_old%nboxc(1,1)
       case(2)
-         yes= llr%ns2/=llr_old%ns2
+         yes= llr%nboxc(1,2)/=llr_old%nboxc(1,2)
       case(3)
-         yes= llr%ns3/=llr_old%ns3
+         yes= llr%nboxc(1,3)/=llr_old%nboxc(1,3)
       end select
 
     end function different_starts
@@ -272,11 +272,11 @@ contains
       yes=.false.
       select case(idim)
       case(1)
-         yes=tmb_wrap(per(1),llr%ns1,llr%mesh_coarse%ndims(1),glr_mesh%ndims(1))
+         yes=tmb_wrap(per(1),llr%nboxc(1,1),llr%mesh_coarse%ndims(1),glr_mesh%ndims(1))
       case(2)
-         yes=tmb_wrap(per(2),llr%ns2,llr%mesh_coarse%ndims(2),glr_mesh%ndims(2))
+         yes=tmb_wrap(per(2),llr%nboxc(1,2),llr%mesh_coarse%ndims(2),glr_mesh%ndims(2))
       case(3)
-         yes=tmb_wrap(per(3),llr%ns3,llr%mesh_coarse%ndims(3),glr_mesh%ndims(3))
+         yes=tmb_wrap(per(3),llr%nboxc(1,3),llr%mesh_coarse%ndims(3),glr_mesh%ndims(3))
       end select
     end function dimension_outside
     
@@ -345,9 +345,9 @@ contains
 
     !that is a workaround as we should have to pass the isf_mesh of glr in here
     oxyz=-0.5_gp*locreg_mesh_origin(mesh_glr)
-    oxyz(1)=oxyz(1)+cell_r(lr%mesh,lr%nsi1+1,dim=1)
-    oxyz(2)=oxyz(2)+cell_r(lr%mesh,lr%nsi2+1,dim=2)
-    oxyz(3)=oxyz(3)+cell_r(lr%mesh,lr%nsi3+1,dim=3)
+    oxyz(1)=oxyz(1)+cell_r(lr%mesh,lr%nboxi(1,1)+1,dim=1)
+    oxyz(2)=oxyz(2)+cell_r(lr%mesh,lr%nboxi(1,2)+1,dim=2)
+    oxyz(3)=oxyz(3)+cell_r(lr%mesh,lr%nboxi(1,3)+1,dim=3)
 !!$    oxyz(1)=oxyz(1)+cell_r(lr%mesh_coarse,lr%ns1+1,dim=1)
 !!$    oxyz(2)=oxyz(2)+cell_r(lr%mesh_coarse,lr%ns2+1,dim=2)
 !!$    oxyz(3)=oxyz(3)+cell_r(lr%mesh_coarse,lr%ns3+1,dim=3)
@@ -388,7 +388,7 @@ contains
     type(rototranslation), intent(in) :: frag_trans
     real(wp), dimension(0:n_old(1),2,0:n_old(2),2,0:n_old(3),2), intent(in) :: psigold
     real(wp), dimension(llr%wfd%nvctr_c+7*llr%wfd%nvctr_f), intent(out) :: psi
-    real(wp), dimension(llr_old%d%n1i,llr_old%d%n2i,llr_old%d%n3i), optional, intent(in) :: psirold
+    real(wp), dimension(llr_old%mesh%ndims(1),llr_old%mesh%ndims(2),llr_old%mesh%ndims(3)), optional, intent(in) :: psirold
     integer, optional, intent(in) :: tag ! filename for printing functions, used for debugging only
 
     !local variables
@@ -478,7 +478,7 @@ contains
 !!$            hgridsh_old,ndims_old,psifscfold,&
 !!$            hgridsh,ndims_new,psifscf)
     else
-       psir=f_malloc((/llr%d%n1i,llr%d%n2i,llr%d%n3i/),id='psir')
+       psir=f_malloc(llr%mesh%ndims,id='psir')
        call apply_rototranslation(frag_trans,.false.,&
             llr_old%mesh,llr%mesh,&
             centre_src,centre_dest,da,&

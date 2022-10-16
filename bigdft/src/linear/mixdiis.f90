@@ -23,8 +23,8 @@ subroutine mixPotential(iproc, nproc, n3d, n3p, Glr, input, alphaMix, rhopotOld,
   type(locreg_descriptors),intent(in) :: Glr
   type(input_variables),intent(in) :: input
   real(8),intent(in) :: alphaMix
-  real(dp),dimension(max(Glr%d%n1i*Glr%d%n2i*n3d,1)*input%nspin),intent(in) :: rhopotOld
-  real(dp),dimension(max(Glr%d%n1i*Glr%d%n2i*n3d,1)*input%nspin),intent(in out) :: rhopot
+  real(dp),dimension(max(Glr%mesh%ndims(1)*Glr%mesh%ndims(2)*n3d,1)*input%nspin),intent(in) :: rhopotOld
+  real(dp),dimension(max(Glr%mesh%ndims(1)*Glr%mesh%ndims(2)*n3d,1)*input%nspin),intent(in out) :: rhopot
   real(8),intent(out) :: pnrm
 
   ! Local variables
@@ -37,10 +37,10 @@ subroutine mixPotential(iproc, nproc, n3d, n3p, Glr, input, alphaMix, rhopotOld,
   tt=1.d0-alphaMix
   !do i=1,max(Glr%d%n1i*Glr%d%n2i*n3p,1)*input%nspin
   !do i=1,max(Glr%d%n1i*Glr%d%n2i*n3p,1)
-  do i=1,Glr%d%n1i*Glr%d%n2i*n3p
+  do i=1,Glr%mesh%ndims(1)*Glr%mesh%ndims(2)*n3p
       pnrm=pnrm+(rhopot(ioffset+i)-rhopotOld(ioffset+i))**2
   end do
-  do i=1,Glr%d%n1i*Glr%d%n2i*n3d
+  do i=1,Glr%mesh%ndims(1)*Glr%mesh%ndims(2)*n3d
       rhopot(i)=tt*rhopotOld(i)+alphaMix*rhopot(i)
   end do
 
@@ -48,7 +48,7 @@ subroutine mixPotential(iproc, nproc, n3d, n3p, Glr, input, alphaMix, rhopotOld,
     call fmpi_allreduce(pnrm, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
   end if
 
-  pnrm=sqrt(pnrm)/(Glr%d%n1i*Glr%d%n2i*Glr%d%n3i*input%nspin)
+  pnrm=sqrt(pnrm)/(Glr%mesh%ndim*input%nspin)
   pnrm=pnrm/alphaMix
 
   !!if(pnrm<input%lin%convCritMix) then
@@ -76,7 +76,7 @@ subroutine mix_main(iproc, nproc, mix_mode, mixHist, input, glr, alpha_mix, &
   real(8),intent(in):: alpha_mix
   type(DFT_local_fields),intent(inout):: denspot
   type(mixrhopotDIISParameters),intent(inout):: mixdiis
-  real(8),dimension(max(glr%d%n1i*glr%d%n2i*denspot%dpbox%n3d,1)*input%nspin),intent(inout):: rhopotold
+  real(8),dimension(max(glr%mesh%ndims(1)*glr%mesh%ndims(2)*denspot%dpbox%n3d,1)*input%nspin),intent(inout):: rhopotold
   real(8),intent(out):: pnrm
   
   ! Local variables
@@ -88,7 +88,7 @@ subroutine mix_main(iproc, nproc, mix_mode, mixHist, input, glr, alpha_mix, &
   if (mix_mode==LINEAR_MIXPOT_SIMPLE) then
       ioffset=0
   else 
-      ioffset=glr%d%n1i*glr%d%n2i*denspot%dpbox%i3xcsh
+      ioffset=glr%mesh%ndims(1)*glr%mesh%ndims(2)*denspot%dpbox%i3xcsh
   end if
 
 
@@ -97,7 +97,7 @@ subroutine mix_main(iproc, nproc, mix_mode, mixHist, input, glr, alpha_mix, &
       call mixPotential(iproc, nproc, denspot%dpbox%n3d, denspot%dpbox%n3p, &
            glr, input, alpha_mix, rhopotOld, ioffset, denspot%rhov, pnrm)
   else 
-      ndimtot=glr%d%n1i*glr%d%n2i*glr%d%n3i
+      ndimtot=int(glr%mesh%ndim)
       mixdiis%mis=mod(mixdiis%is,mixdiis%isx)+1
       mixdiis%is=mixdiis%is+1
       call mixrhopotDIIS(iproc, nproc, denspot%dpbox%n3d, denspot%dpbox%n3p, glr, input, &
@@ -105,7 +105,7 @@ subroutine mix_main(iproc, nproc, mix_mode, mixHist, input, glr, alpha_mix, &
   end if
 
   ! Copy the current charge density.
-  call vcopy(max(Glr%d%n1i*Glr%d%n2i*denspot%dpbox%n3d,1)*input%nspin, denspot%rhov(1), 1, rhopotOld(1), 1)
+  call vcopy(max(Glr%mesh%ndims(1)*Glr%mesh%ndims(2)*denspot%dpbox%n3d,1)*input%nspin, denspot%rhov(1), 1, rhopotOld(1), 1)
 
 end subroutine mix_main
 
@@ -123,8 +123,8 @@ subroutine mixrhopotDIIS(iproc, nproc, n3d, n3p, glr, input, rhopot, rhopotold, 
   integer,intent(in):: iproc, nproc, n3d, n3p, mixMeth, ioffset
   type(locreg_descriptors),intent(in) :: glr
   type(input_variables),intent(in):: input
-  real(8),dimension(max(glr%d%n1i*glr%d%n2i*n3d,1)*input%nspin),intent(in):: rhopotold
-  real(8),dimension(max(glr%d%n1i*glr%d%n2i*n3d,1)*input%nspin),intent(out):: rhopot
+  real(8),dimension(max(glr%mesh%ndims(1)*glr%mesh%ndims(2)*n3d,1)*input%nspin),intent(in):: rhopotold
+  real(8),dimension(max(glr%mesh%ndims(1)*glr%mesh%ndims(2)*n3d,1)*input%nspin),intent(out):: rhopot
   type(mixrhopotDIISParameters),intent(inout):: mixdiis
   real(8),intent(in):: alphaMix
   real(8),intent(out):: pnrm
@@ -141,8 +141,8 @@ subroutine mixrhopotDIIS(iproc, nproc, n3d, n3p, glr, input, rhopot, rhopotold, 
 
   call timing(iproc,'mix_DIIS      ','ON')
 
-  ndimtot=max(glr%d%n1i*glr%d%n2i*n3d,1)*input%nspin
-  ndim=max(glr%d%n1i*glr%d%n2i*n3p,1)*input%nspin
+  ndimtot=max(glr%mesh%ndims(1)*glr%mesh%ndims(2)*n3d,1)*input%nspin
+  ndim=max(glr%mesh%ndims(1)*glr%mesh%ndims(2)*n3p,1)*input%nspin
 
   ! Allocate the local arrays.
   mat = f_malloc0((/ mixdiis%isx+1, mixdiis%isx+1 /),id='mat')
@@ -157,11 +157,11 @@ subroutine mixrhopotDIIS(iproc, nproc, n3d, n3p, glr, input, rhopot, rhopotold, 
   !tt=1.d0-alphaMix
   !do i=1,max(Glr%d%n1i*Glr%d%n2i*n3p,1)*input%nspin
   !do i=1,ndimtot
-  do i=1,Glr%d%n1i*Glr%d%n2i*n3d
+  do i=1,Glr%mesh%ndims(1)*Glr%mesh%ndims(2)*n3d
       tt = rhopotold(i) - rhopot(i)
       rhopotres(i) = alphaMix*tt
   end do
-  do i=1,Glr%d%n1i*Glr%d%n2i*n3p
+  do i=1,Glr%mesh%ndims(1)*Glr%mesh%ndims(2)*n3p
       tt = rhopotold(ioffset+i) - rhopot(ioffset+i)
       pnrm=pnrm+tt**2
   end do
@@ -170,7 +170,7 @@ subroutine mixrhopotDIIS(iproc, nproc, n3d, n3p, glr, input, rhopot, rhopotold, 
     call fmpi_allreduce(pnrm, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
   end if
 
-  pnrm=sqrt(pnrm)/(glr%d%n1i*glr%d%n2i*glr%d%n3i)
+  pnrm=sqrt(pnrm)/(glr%mesh%ndim)
 
 
   !!mat=0.d0

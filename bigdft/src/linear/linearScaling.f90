@@ -256,7 +256,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
       !!     pnrm,denspot%dpbox%nscatterarr)
   else
       call vcopy(max(denspot%dpbox%ndimrhopot,denspot%dpbox%nrhodim),denspot%rhov(1),1,rhopotold_out(1),1)
-      call vcopy(max(KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d,1) &
+      call vcopy(max(KSwfn%Lzd%Glr%mesh%ndims(1)*KSwfn%Lzd%Glr%mesh%ndims(2)*denspot%dpbox%n3d,1) &
             *input%nspin, denspot%rhov(1), 1, rhopotOld(1), 1)
   end if
 
@@ -1374,8 +1374,10 @@ end if
 
             psi_KS_fake = f_malloc0(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f)
             call writeonewave_linear(iunit, .true., 0, &
-                 tmb%lzd%glr%d%n1, tmb%lzd%glr%d%n2, tmb%lzd%glr%d%n3, &
-                 tmb%lzd%glr%ns1, tmb%lzd%glr%ns2, tmb%lzd%glr%ns3, &
+                 tmb%lzd%glr%mesh_coarse%ndims(1)-1, &
+                 tmb%lzd%glr%mesh_coarse%ndims(2)-1, &
+                 tmb%lzd%glr%mesh_coarse%ndims(3)-1, &
+                 tmb%lzd%glr%nboxc(1,1), tmb%lzd%glr%nboxc(1,2), tmb%lzd%glr%nboxc(1,3), &
                  tmb%lzd%hgrids(1), tmb%lzd%hgrids(2), tmb%lzd%hgrids(3), &
                  tmb%lzd%glr%locregCenter, tmb%lzd%glr%locrad, 4, 0.0d0, &  !put here the real potentialPrefac and Order
                  at%astruct%nat, rxyz, tmb%lzd%glr%wfd%nseg_c, tmb%lzd%glr%wfd%nvctr_c, &
@@ -1883,7 +1885,7 @@ end if
               end if
               ! ######################################################################
 
-              call check_negative_rho(input%nspin, KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d, &
+              call check_negative_rho(input%nspin, KSwfn%Lzd%Glr%mesh%ndims(1)*KSwfn%Lzd%Glr%mesh%ndims(2)*denspot%dpbox%n3d, &
                    denspot%rhov, rho_negative)
               if (rho_negative) then
                   call corrections_for_negative_charge(iproc, nproc, at, denspot)
@@ -1892,12 +1894,12 @@ end if
               if ((pnrm<convCritMix .or. it_scc==nit_scc)) then
                  ! calculate difference in density for convergence criterion of outer loop
                  ! ioffset is the buffer which is present for GGA calculations
-                 ioffset=KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%i3xcsh
+                 ioffset=KSwfn%Lzd%Glr%mesh%ndims(1)*KSwfn%Lzd%Glr%mesh%ndims(2)*denspot%dpbox%i3xcsh
                  pnrm_out=0.d0
                  do ispin=1,input%nspin
                      ! ishift gives the start of the spin down component
-                     ishift=(ispin-1)*KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d
-                     do i=1,KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3p
+                     ishift=(ispin-1)*KSwfn%Lzd%Glr%mesh%ndims(1)*KSwfn%Lzd%Glr%mesh%ndims(2)*denspot%dpbox%n3d
+                     do i=1,KSwfn%Lzd%Glr%mesh%ndims(1)*KSwfn%Lzd%Glr%mesh%ndims(2)*denspot%dpbox%n3p
                         pnrm_out=pnrm_out+(denspot%rhov(ishift+ioffset+i)-rhopotOld_out(ishift+ioffset+i))**2
                      end do
                  end do
@@ -1911,9 +1913,9 @@ end if
                  end if
                  !pnrm_out = pnrm_out/dble(input%nspin)
 
-                 nsize = int(KSwfn%Lzd%Glr%d%n1i,kind=8)*int(KSwfn%Lzd%Glr%d%n2i,kind=8)*int(KSwfn%Lzd%Glr%d%n3i,kind=8)
+                 nsize = KSwfn%Lzd%Glr%mesh%ndim
                  pnrm_out=sqrt(pnrm_out)/real(nsize,kind=8)
-                 call vcopy(max(KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d,1)*input%nspin, &
+                 call vcopy(max(KSwfn%Lzd%Glr%mesh%ndims(1)*KSwfn%Lzd%Glr%mesh%ndims(2)*denspot%dpbox%n3d,1)*input%nspin, &
                       denspot%rhov(1), 1, rhopotOld_out(1), 1)
               end if
 
@@ -1995,8 +1997,8 @@ end if
                  pnrm_out=0.d0
                  do ispin=1,input%nspin
                      ! ishift gives the start of the spin down component
-                     ishift=(ispin-1)*KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3p
-                     do i=1,KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3p
+                     ishift=(ispin-1)*KSwfn%Lzd%Glr%mesh%ndims(1)*KSwfn%Lzd%Glr%mesh%ndims(2)*denspot%dpbox%n3p
+                     do i=1,KSwfn%Lzd%Glr%mesh%ndims(1)*KSwfn%Lzd%Glr%mesh%ndims(2)*denspot%dpbox%n3p
                         pnrm_out=pnrm_out+(denspot%rhov(ishift+i)-rhopotOld_out(ishift+i))**2
                      end do
                  end do
@@ -2009,8 +2011,8 @@ end if
                     call fmpi_allreduce(pnrm_out, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
                  end if
 
-                 pnrm_out=sqrt(pnrm_out)/(KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*KSwfn%Lzd%Glr%d%n3i)!)*input%nspin)
-                 call vcopy(max(KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d,1)*input%nspin, &
+                 pnrm_out=sqrt(pnrm_out)/(KSwfn%Lzd%Glr%mesh%ndim)!)*input%nspin)
+                 call vcopy(max(KSwfn%Lzd%Glr%mesh%ndims(1)*KSwfn%Lzd%Glr%mesh%ndims(2)*denspot%dpbox%n3d,1)*input%nspin, &
                       denspot%rhov(1), 1, rhopotOld_out(1), 1)
               end if
            end if
@@ -2454,7 +2456,7 @@ end if
       evxc_tmp=energs%evxc
       eexctX_tmp=energs%eexctX
 
-      ioffset=kswfn%Lzd%Glr%d%n1i*kswfn%Lzd%Glr%d%n2i*denspot%dpbox%i3xcsh
+      ioffset=kswfn%Lzd%Glr%mesh%ndims(1)*kswfn%Lzd%Glr%mesh%ndims(2)*denspot%dpbox%i3xcsh
 
       if (denspot%dpbox%ndimpot>0) then
           denspot%pot_work=f_malloc_ptr(denspot%dpbox%ndimpot,id='denspot%dpbox%ndimpot')

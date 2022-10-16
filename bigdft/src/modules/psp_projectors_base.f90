@@ -441,7 +441,7 @@ contains
             & call f_err_throw("Missing global region for 1D seprable method.", &
             & err_name = 'BIGDFT_RUNTIME_ERROR')
        ! Workarrays for the projector creation
-       call allocate_workarrays_projectors(glr%d%n1, glr%d%n2, glr%d%n3, iter%wpr)
+       call allocate_workarrays_projectors(glr%mesh_coarse%ndims, iter%wpr)
     else if (iter%method == PROJECTION_RS_COLLOCATION .or. &
          & iter%method == PROJECTION_MP_COLLOCATION) then
        iter%proj_tmp = f_malloc_ptr(int(iter%lr%mesh%ndim, kind=f_long), &
@@ -658,10 +658,10 @@ contains
     integer :: ireg, iseg, j0, j1, ii, i0, i1, i2, i3, n1, n2, nb1, nb2, nbuf, nseg
     integer, dimension(:), allocatable :: nbsegs_cf,keyg_lin
 
-    nb1 = lr%d%n1
-    nb2 = lr%d%n2
-    n1 = lr0%d%n1
-    n2 = lr0%d%n2
+    nb1 = lr%mesh_coarse%ndims(1)
+    nb2 = lr%mesh_coarse%ndims(2)
+    n1 = lr0%mesh_coarse%ndims(1)
+    n2 = lr0%mesh_coarse%ndims(2)
     nbuf = (nb1 - n1) / 2
     nseg = 0
     do ireg = 1, nlpsp%nregions
@@ -676,17 +676,17 @@ contains
           j0=nlpsp%projs(ireg)%region%plr%wfd%keyglob(1,iseg)
           j1=nlpsp%projs(ireg)%region%plr%wfd%keyglob(2,iseg)
           ii=j0-1
-          i3=ii/((n1+1)*(n2+1))
-          ii=ii-i3*(n1+1)*(n2+1)
-          i2=ii/(n1+1)
-          i0=ii-i2*(n1+1)
+          i3=ii/(n1*n2)
+          ii=ii-i3*n1*n2
+          i2=ii/n1
+          i0=ii-i2*n1
           i1=i0+j1-j0
           i3=i3+nbuf
           i2=i2+nbuf
           i1=i1+nbuf
           i0=i0+nbuf
-          j0=i3*((nb1+1)*(nb2+1)) + i2*(nb1+1) + i0+1
-          j1=i3*((nb1+1)*(nb2+1)) + i2*(nb1+1) + i1+1
+          j0=i3*(nb1*nb2) + i2*nb1 + i0+1
+          j1=i3*(nb1*nb2) + i2*nb1 + i1+1
           nlpsp%projs(ireg)%region%plr%wfd%keyglob(1,iseg)=j0
           nlpsp%projs(ireg)%region%plr%wfd%keyglob(2,iseg)=j1
        end do
@@ -770,9 +770,9 @@ contains
     call f_zero(psi)
     call ylm_coefficients_new(ylm, 1, l - 1)
 
-    centre = rxyz - [cell_r(lr%mesh_coarse, lr%ns1 + 1, 1), &
-         & cell_r(lr%mesh_coarse, lr%ns2 + 1, 2), &
-         & cell_r(lr%mesh_coarse, lr%ns3 + 1, 3)]
+    centre = rxyz - [cell_r(lr%mesh_coarse, lr%nboxc(1,1) + 1, 1), &
+         & cell_r(lr%mesh_coarse, lr%nboxc(1,2) + 1, 2), &
+         & cell_r(lr%mesh_coarse, lr%nboxc(1,3) + 1, 3)]
     v = sqrt(lr%mesh%volume_element)
     do while(ylm_coefficients_next_m(ylm))
        call f_zero(projector_real)
@@ -881,9 +881,9 @@ contains
     call paw_spline(pawrad%rad, tproj, pawrad%mesh_size, &
          & (tproj(2) - tproj(1)) / (pawrad%rad(2) - pawrad%rad(1)), 0._dp, d2)
 
-    centre = rxyz - [cell_r(lr%mesh_coarse, lr%ns1 + 1, 1), &
-         & cell_r(lr%mesh_coarse, lr%ns2 + 1, 2), &
-         & cell_r(lr%mesh_coarse, lr%ns3 + 1, 3)]
+    centre = rxyz - [cell_r(lr%mesh_coarse, lr%nboxc(1,1) + 1, 1), &
+         & cell_r(lr%mesh_coarse, lr%nboxc(1,2) + 1, 2), &
+         & cell_r(lr%mesh_coarse, lr%nboxc(1,3) + 1, 3)]
     v = sqrt(lr%mesh%volume_element)
 
     do while(ylm_coefficients_next_m(ylm))

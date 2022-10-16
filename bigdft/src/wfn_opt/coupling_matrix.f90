@@ -360,9 +360,9 @@ subroutine coupling_matrix_prelim(iproc,nproc,geocode,tddft_approach,nspin,lr,or
   real(gp), dimension(3) :: chargec
   type(locreg_descriptors), intent(in) :: lr
   type(orbitals_data), intent(in) :: orbsocc,orbsvirt
-  real(wp), dimension(lr%d%n1i*lr%d%n2i*n3p*orbsocc%norb), intent(in) :: psirocc
-  real(wp), dimension(lr%d%n1i*lr%d%n2i*n3p*orbsvirt%norb), intent(in) :: psivirtr
-  real(wp), dimension(lr%d%n1i,lr%d%n2i,n3p,max((nspin*(nspin+1))/2,2)), intent(in) :: dvxcdrho
+  real(wp), dimension(lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p*orbsocc%norb), intent(in) :: psirocc
+  real(wp), dimension(lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p*orbsvirt%norb), intent(in) :: psivirtr
+  real(wp), dimension(lr%mesh%ndims(1),lr%mesh%ndims(2),n3p,max((nspin*(nspin+1))/2,2)), intent(in) :: dvxcdrho
   type(coulomb_operator) :: pkernel
   real(gp), intent(in) :: exc_fac
   !local variables
@@ -455,11 +455,11 @@ subroutine coupling_matrix_prelim(iproc,nproc,geocode,tddft_approach,nspin,lr,or
   end do
 
   !Allocate partial densities and potentials
-  rho_ias = f_malloc((/ lr%d%n1i, lr%d%n2i, max(n3p,1), nmulti /),id='rho_ias')
-  v_ias = f_malloc((/ lr%d%n1i, lr%d%n2i, max(n3p,1) /),id='v_ias')
+  rho_ias = f_malloc((/ lr%mesh%ndims(1), lr%mesh%ndims(2), max(n3p,1), nmulti /),id='rho_ias')
+  v_ias = f_malloc((/ lr%mesh%ndims(1), lr%mesh%ndims(2), max(n3p,1) /),id='v_ias')
   if (exc_fac .ne. 0.0 .and. ispin==jspin) then
-     rhov_ij = f_malloc((/ lr%d%n1i, lr%d%n2i, max(n3p,1) /),id='rhov_ij')
-     rho_ab  = f_malloc((/ lr%d%n1i, lr%d%n2i, max(n3p,1) /),id='rho_ab')
+     rhov_ij = f_malloc((/ lr%mesh%ndims(1), lr%mesh%ndims(2), max(n3p,1) /),id='rhov_ij')
+     rho_ab  = f_malloc((/ lr%mesh%ndims(1), lr%mesh%ndims(2), max(n3p,1) /),id='rho_ab')
   end if
 
   !Preliminary comments on the spin :
@@ -542,18 +542,18 @@ subroutine coupling_matrix_prelim(iproc,nproc,geocode,tddft_approach,nspin,lr,or
      !We use three loops, one for each direction of space.
      !Another multi-index is used here for the position of the grid point.
      do i3p=1,n3p !loop over z
-        ind3=(i3p-1)*lr%d%n1i*lr%d%n2i !z-index
+        ind3=(i3p-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2) !z-index
         z=real(i3p+i3s-nbl3-1,gp)*hzh-chargec(3) !z (origin at the center of charge)
 
-        do i2=1,lr%d%n2i !loop over y
-           ind2=(i2-1)*lr%d%n1i+ind3 !y-index
+        do i2=1,lr%mesh%ndims(2) !loop over y
+           ind2=(i2-1)*lr%mesh%ndims(1)+ind3 !y-index
            y=real(i2-nbl2-1,gp)*hyh-chargec(2) !y (origin at the center of charge)
 
-           do i1=1,lr%d%n1i !loop over x
+           do i1=1,lr%mesh%ndims(1) !loop over x
               x=real(i1-nbl1-1,gp)*hxh-chargec(1) !x (origin at the center of charge)
 
-              indi=i1+ind2+(iorbi-1)*lr%d%n1i*lr%d%n2i*n3p !multiindex giving the right index for the occupied state wavefunction
-              inda=i1+ind2+(iorba-1)*lr%d%n1i*lr%d%n2i*n3p !multiindex giving the right index for the virtual state wavefunction
+              indi=i1+ind2+(iorbi-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p !multiindex giving the right index for the occupied state wavefunction
+              inda=i1+ind2+(iorba-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p !multiindex giving the right index for the virtual state wavefunction
               rho_ias(i1,i2,i3p,ik)=hfac*psivirtr(inda)*psirocc(indi) !partial density, multiplied by the integration factor hfac
 
               !calculate dipole moments
@@ -569,7 +569,7 @@ subroutine coupling_matrix_prelim(iproc,nproc,geocode,tddft_approach,nspin,lr,or
      !Calculate the Hartree potential corresponding to the partial density
      if (dofH) then
         !Copy the partial density onto the partial potential space to pass it to PSolver
-        if (n3p > 0) call vcopy(lr%d%n1i*lr%d%n2i*n3p,rho_ias(1,1,1,ik),1,v_ias(1,1,1),1)
+        if (n3p > 0) call vcopy(lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p,rho_ias(1,1,1,ik),1,v_ias(1,1,1),1)
         !!$$if (iproc==0) call yaml_comment('vcopy done')
         !Partial potential term for each partial density
 !        if (iproc == 0 .and. verbose > 1) then
@@ -612,7 +612,7 @@ subroutine coupling_matrix_prelim(iproc,nproc,geocode,tddft_approach,nspin,lr,or
 
            !Multiplication of the RPA part
            K(ik,jk)=hxh*hyh*hzh*&
-                dot(lr%d%n1i*lr%d%n2i*n3p,rho_ias(1,1,1,jk),1,v_ias(1,1,1),1)
+                dot(lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p,rho_ias(1,1,1,jk),1,v_ias(1,1,1),1)
 
            !In the non spin-pol case, the RPA part is the same for spin off diagonal
            if (nspin ==1) then
@@ -624,20 +624,20 @@ subroutine coupling_matrix_prelim(iproc,nproc,geocode,tddft_approach,nspin,lr,or
            if (exc_fac .ne. 0.0 .and. ispin==jspin) then
 
               do i3p=1,n3p !loop over z
-                 ind3=(i3p-1)*lr%d%n1i*lr%d%n2i !z-index
+                 ind3=(i3p-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2) !z-index
                  z=real(i3p+i3s-nbl3-1,gp)*hzh-chargec(3) !z (origin at the center of charge)
 
-                 do i2=1,lr%d%n2i !loop over y
-                    ind2=(i2-1)*lr%d%n1i+ind3 !y-index
+                 do i2=1,lr%mesh%ndims(2) !loop over y
+                    ind2=(i2-1)*lr%mesh%ndims(1)+ind3 !y-index
                     y=real(i2-nbl2-1,gp)*hyh-chargec(2) !y (origin at the center of charge)
 
-                    do i1=1,lr%d%n1i !loop over x
+                    do i1=1,lr%mesh%ndims(1) !loop over x
                        x=real(i1-nbl1-1,gp)*hxh-chargec(1) !x (origin at the center of charge)
 
-                       indi=i1+ind2+(iorbi-1)*lr%d%n1i*lr%d%n2i*n3p !multiindex giving the right index for the occupied state wavefunction
-                       indj=i1+ind2+(jorbi-1)*lr%d%n1i*lr%d%n2i*n3p !multiindex giving the right index for the other occupied state wavefunction
-                       inda=i1+ind2+(iorba-1)*lr%d%n1i*lr%d%n2i*n3p !multiindex giving the right index for the virtual state wavefunction
-                       indb=i1+ind2+(jorba-1)*lr%d%n1i*lr%d%n2i*n3p !multiindex giving the right index for the other virtual state wavefunction
+                       indi=i1+ind2+(iorbi-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p !multiindex giving the right index for the occupied state wavefunction
+                       indj=i1+ind2+(jorbi-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p !multiindex giving the right index for the other occupied state wavefunction
+                       inda=i1+ind2+(iorba-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p !multiindex giving the right index for the virtual state wavefunction
+                       indb=i1+ind2+(jorba-1)*lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p !multiindex giving the right index for the other virtual state wavefunction
                        rhov_ij(i1,i2,i3p)=hfac*psirocc(indj)*psirocc(indi) !partial density, multiplied by the integration factor hfac
                        rho_ab(i1,i2,i3p)=hfac*psivirtr(inda)*psivirtr(indb) !partial density, multiplied by the integration factor hfac
 
@@ -649,7 +649,7 @@ subroutine coupling_matrix_prelim(iproc,nproc,geocode,tddft_approach,nspin,lr,or
                    quiet='YES')
 
               K_u_HF=hxh*hyh*hzh*&
-                   dot(lr%d%n1i*lr%d%n2i*n3p,rho_ab(1,1,1),1,rhov_ij(1,1,1),1) !exact-exchange term of the coupling matrix
+                   dot(lr%mesh%ndims(1)*lr%mesh%ndims(2)*n3p,rho_ab(1,1,1),1,rhov_ij(1,1,1),1) !exact-exchange term of the coupling matrix
 
               K(ik,jk) = K(ik,jk) - exc_fac * K_u_HF
 
@@ -664,8 +664,8 @@ subroutine coupling_matrix_prelim(iproc,nproc,geocode,tddft_approach,nspin,lr,or
            spinindex=ispin+jspin-1
 
            do i3p=1,n3p
-              do i2=1,lr%d%n2i
-                 do i1=1,lr%d%n1i
+              do i2=1,lr%mesh%ndims(2)
+                 do i1=1,lr%mesh%ndims(1)
                     K(ik,jk)=K(ik,jk)+hxh*hyh*hzh*&
                          rho_ias(i1,i2,i3p,ik)*rho_ias(i1,i2,i3p,jk)*&
                          dvxcdrho(i1,i2,i3p,spinindex)
@@ -687,8 +687,8 @@ subroutine coupling_matrix_prelim(iproc,nproc,geocode,tddft_approach,nspin,lr,or
            if (nspin ==1) then
               spinindex=2
               do i3p=1,n3p
-                 do i2=1,lr%d%n2i
-                    do i1=1,lr%d%n1i
+                 do i2=1,lr%mesh%ndims(2)
+                    do i1=1,lr%mesh%ndims(1)
                        Kaux(ik,jk)=Kaux(ik,jk)+hxh*hyh*hzh*&
                             rho_ias(i1,i2,i3p,ik)*rho_ias(i1,i2,i3p,jk)*&
                             dvxcdrho(i1,i2,i3p,spinindex)

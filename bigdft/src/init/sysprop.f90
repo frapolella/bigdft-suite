@@ -400,7 +400,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
 
   !calculate the irreductible zone for this region, if necessary.
   call set_symmetry_data(atoms%astruct%sym,domain_geocode(atoms%astruct%dom), &
-       & Lzd%Glr%d%n1i,Lzd%Glr%d%n2i,Lzd%Glr%d%n3i, in%nspin)
+       & Lzd%Glr%mesh%ndims(1),Lzd%Glr%mesh%ndims(2),Lzd%Glr%mesh%ndims(3), in%nspin)
 
   ! A message about dispersion forces.
   call vdwcorrection_initializeparams(in%ixc, in%dispersion)
@@ -553,10 +553,10 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
       do iorb=1,lorbs%norbp
           iiorb=lorbs%isorb+iorb
           ilr=lorbs%inwhichlocreg(iiorb)
-          ii = (lzd_lin%llr(ilr)%d%n1+1)*(lzd_lin%llr(ilr)%d%n2+1)*(lzd_lin%llr(ilr)%d%n3+1)
-          jj = 7*(lzd_lin%llr(ilr)%d%nfu1-lzd_lin%llr(ilr)%d%nfl1+1)*&
-                 (lzd_lin%llr(ilr)%d%nfu2-lzd_lin%llr(ilr)%d%nfl2+1)*&
-                 (lzd_lin%llr(ilr)%d%nfu3-lzd_lin%llr(ilr)%d%nfl3+1)
+          ii = int(lzd_lin%llr(ilr)%mesh_coarse%ndim)
+          jj = 7*(lzd_lin%llr(ilr)%nboxf(2,1)-lzd_lin%llr(ilr)%nboxf(1,1)+1)*&
+                 (lzd_lin%llr(ilr)%nboxf(2,2)-lzd_lin%llr(ilr)%nboxf(1,2)+1)*&
+                 (lzd_lin%llr(ilr)%nboxf(2,3)-lzd_lin%llr(ilr)%nboxf(1,3)+1)
           times_convol(iiorb) = real(ii+jj,kind=8)
       end do
       if (nproc>1) then
@@ -574,10 +574,12 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
           iiorb=lorbs%isorb+iorb
           ilr=lorbs%inwhichlocreg(iiorb)
           with_confpot = .true.
-          call init_local_work_arrays(lzd_lin%llr(ilr)%d%n1, lzd_lin%llr(ilr)%d%n2, lzd_lin%llr(ilr)%d%n3, &
-               lzd_lin%llr(ilr)%d%nfl1, lzd_lin%llr(ilr)%d%nfu1, &
-               lzd_lin%llr(ilr)%d%nfl2, lzd_lin%llr(ilr)%d%nfu2, &
-               lzd_lin%llr(ilr)%d%nfl3, lzd_lin%llr(ilr)%d%nfu3, &
+          call init_local_work_arrays(lzd_lin%llr(ilr)%mesh_coarse%ndims(1)-1, &
+               lzd_lin%llr(ilr)%mesh_coarse%ndims(2)-1, &
+               lzd_lin%llr(ilr)%mesh_coarse%ndims(3)-1, &
+               lzd_lin%llr(ilr)%nboxf(1,1), lzd_lin%llr(ilr)%nboxf(2,1), &
+               lzd_lin%llr(ilr)%nboxf(1,2), lzd_lin%llr(ilr)%nboxf(2,2), &
+               lzd_lin%llr(ilr)%nboxf(1,3), lzd_lin%llr(ilr)%nboxf(2,3), &
                with_confpot, precond_convol_workarrays(iorb))
           kx=lorbs%kpts(1,lorbs%iokpt(iorb))
           ky=lorbs%kpts(2,lorbs%iokpt(iorb))
@@ -588,8 +590,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
              ncplx=1
           end if
 !!$          call allocate_work_arrays(lzd_lin%llr(ilr)%geocode, lzd_lin%llr(ilr)%hybrid_on, &
-          call allocate_work_arrays(lzd_lin%llr(ilr)%mesh, lzd_lin%llr(ilr)%hybrid_on, &
-               ncplx, lzd_lin%llr(ilr)%d, precond_workarrays(iorb))
+          call allocate_work_arrays(lzd_lin%llr(ilr), ncplx, precond_workarrays(iorb))
       end do
 
 
@@ -2069,12 +2070,11 @@ subroutine check_kpt_distributions(nproc,nkpts,norb,ncomp,norb_par,ncomp_par,inf
 
 END SUBROUTINE check_kpt_distributions
 
-subroutine paw_init(iproc, paw, at, rxyz, d, dpbox, nspinor, npsidim, norb, nkpts)
+subroutine paw_init(iproc, paw, at, rxyz, mesh_coarse, mesh, dpbox, nspinor, npsidim, norb, nkpts)
   !use module_base
   use module_precisions
   use module_types, only: atoms_data, paw_objects, nullify_paw_objects
   use module_dpbox, only: denspot_distribution
-  use locregs, only: grid_dimensions
   use module_bigdft_arrays
   use m_paw_an, only: paw_an_init
   use m_paw_ij, only: paw_ij_init
@@ -2083,11 +2083,12 @@ subroutine paw_init(iproc, paw, at, rxyz, d, dpbox, nspinor, npsidim, norb, nkpt
   use abi_interfaces_add_libpaw, only: abi_initrhoij, abi_wvl_nhatgrid
   use abi_interfaces_geometry, only: abi_metric
   use at_domain, only: domain_geocode
+  use box, only: cell
   implicit none
   type(paw_objects), intent(out) :: paw
   type(atoms_data), intent(in) :: at
   real(gp), dimension(3, at%astruct%nat), intent(in) :: rxyz
-  type(grid_dimensions), intent(in) :: d
+  type(cell), intent(in) :: mesh, mesh_coarse
   type(denspot_distribution), intent(in) :: dpbox
   integer, intent(in) :: iproc, nspinor, npsidim, norb, nkpts
 
@@ -2144,7 +2145,8 @@ subroutine paw_init(iproc, paw, at, rxyz, d, dpbox, nspinor, npsidim, norb, nkpt
   !ucvol = product(denspot%dpbox%mesh%ndims) * product(denspot%dpbox%mesh%hgrids)
   call abi_wvl_nhatgrid(atindx1, domain_geocode(at%astruct%dom), dpbox%mesh%hgrids, dpbox%i3s + dpbox%i3xcsh, &
        & size(at%pawtab), at%astruct%nat, nattyp, at%astruct%ntypes, &
-       & d%n1, d%n1i, d%n2, d%n2i, d%n3, dpbox%n3pi, &
+       & mesh_coarse%ndims(1)-1, mesh%ndims(1), mesh_coarse%ndims(2)-1, &
+       & mesh%ndims(2), mesh_coarse%ndims(3)-1, dpbox%n3pi, &
        & optcut, optgr0, optgr1, optgr2, optrad, &
        & paw%fgrtab, at%pawtab, 0, rxyz) !,&
   !&         mpi_comm_atom=mpi_enreg%comm_atom,mpi_atmtab=mpi_enreg%my_atmtab,&

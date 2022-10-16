@@ -552,7 +552,7 @@ contains
     gpsi=f_malloc0(tmb%Lzd%glr%wfd%nvctr_c+7*tmb%Lzd%glr%wfd%nvctr_f,id='gpsi')
     !call f_zero(tmb%Lzd%glr%wfd%nvctr_c+7*tmb%Lzd%glr%wfd%nvctr_f,gpsi)
     call initialize_work_arrays_sumrho(tmb%lzd%glr,.true.,w)
-    psir=f_malloc(tmb%lzd%glr%d%n1i*tmb%lzd%glr%d%n2i*tmb%lzd%glr%d%n3i*frag%fbasis%forbs%norb,id='psir')
+    psir=f_malloc(tmb%lzd%glr%mesh%ndim*frag%fbasis%forbs%norb,id='psir')
 
     do iiorb=1,tmb%orbs%norb
        ilr = tmb%orbs%inwhichlocreg(iiorb)
@@ -571,7 +571,7 @@ contains
 
        !indg = indg + tmb%Lzd%glr%wfd%nvctr_c+7*tmb%Lzd%glr%wfd%nvctr_f
        ind = ind + tmb%Lzd%Llr(ilr)%wfd%nvctr_c+7*tmb%Lzd%Llr(ilr)%wfd%nvctr_f
-       indr = indr + tmb%lzd%glr%d%n1i*tmb%lzd%glr%d%n2i*tmb%lzd%glr%d%n3i
+       indr = indr + int(tmb%lzd%glr%mesh%ndim)
     end do
 
     call deallocate_work_arrays_sumrho(w)

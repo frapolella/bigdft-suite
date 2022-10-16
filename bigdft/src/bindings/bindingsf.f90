@@ -196,46 +196,40 @@ subroutine glr_new(glr)
 end subroutine glr_new
 
 
-subroutine glr_copy(glr, d, wfd, from)
+subroutine glr_copy(glr, wfd, from)
   use compression
   use locregs
   implicit none
   type(locreg_descriptors), pointer :: glr
-  type(grid_dimensions), pointer :: d
   type(wavefunctions_descriptors), pointer :: wfd
   type(locreg_descriptors), intent(in) :: from
 
   allocate(glr)
   call nullify_locreg_descriptors(glr)
-  d => glr%d
   wfd => glr%wfd
   call copy_locreg_descriptors(from, glr)
 end subroutine glr_copy
 
 
-subroutine glr_init(glr, d, wfd)
+subroutine glr_init(glr, wfd)
   use compression
   use locregs
   implicit none
   type(locreg_descriptors), intent(inout), target :: glr
-  type(grid_dimensions), pointer :: d
   type(wavefunctions_descriptors), pointer :: wfd
 
   call nullify_locreg_descriptors(glr)
-  d => glr%d
   wfd => glr%wfd
 end subroutine glr_init
 
 
-subroutine glr_get_data(glr, d, wfd)
+subroutine glr_get_data(glr, wfd)
   use compression
   use locregs
   implicit none
   type(locreg_descriptors), intent(inout), target :: glr
-  type(grid_dimensions), pointer :: d
   type(wavefunctions_descriptors), pointer :: wfd
 
-  d => glr%d
   wfd => glr%wfd
 end subroutine glr_get_data
 
@@ -266,26 +260,26 @@ subroutine glr_get_dimensions(glr , n, ni, ns, nsi, nfl, nfu, norb)
   integer, dimension(3), intent(out) :: n, ni, ns, nsi, nfl, nfu
   integer, intent(out) :: norb
 
-  n(1) = glr%d%n1
-  n(2) = glr%d%n2
-  n(3) = glr%d%n3
-  ni(1) = glr%d%n1i
-  ni(2) = glr%d%n2i
-  ni(3) = glr%d%n3i
+  n(1) = glr%mesh_coarse%ndims(1) - 1
+  n(2) = glr%mesh_coarse%ndims(2) - 1
+  n(3) = glr%mesh_coarse%ndims(3) - 1
+  ni(1) = glr%nboxi(2,1)-glr%nboxi(1,1)
+  ni(2) = glr%nboxi(2,2)-glr%nboxi(1,2)
+  ni(3) = glr%nboxi(2,3)-glr%nboxi(1,3)
 
-  nfl(1) = glr%d%nfl1
-  nfl(2) = glr%d%nfl2
-  nfl(3) = glr%d%nfl3
-  nfu(1) = glr%d%nfu1
-  nfu(2) = glr%d%nfu2
-  nfu(3) = glr%d%nfu3
+  nfl(1) = glr%nboxf(1,1)
+  nfl(2) = glr%nboxf(1,2)
+  nfl(3) = glr%nboxf(1,3)
+  nfu(1) = glr%nboxf(2,1)
+  nfu(2) = glr%nboxf(2,2)
+  nfu(3) = glr%nboxf(2,3)
 
-  ns(1) = glr%ns1
-  ns(2) = glr%ns2
-  ns(3) = glr%ns3
-  nsi(1) = glr%nsi1
-  nsi(2) = glr%nsi2
-  nsi(3) = glr%nsi3
+  ns(1) = glr%nboxc(1,1)
+  ns(2) = glr%nboxc(1,2)
+  ns(3) = glr%nboxc(1,3)
+  nsi(1) = glr%nboxi(1,1)
+  nsi(2) = glr%nboxi(1,2)
+  nsi(3) = glr%nboxi(1,3)
   
   norb = glr%Localnorb
 end subroutine glr_get_dimensions
@@ -297,26 +291,25 @@ subroutine glr_set_dimensions(glr, n, ni, ns, nsi, nfl, nfu)
   type(locreg_descriptors), intent(inout) :: glr
   integer, dimension(3), intent(in) :: n, ni, ns, nsi, nfl, nfu
 
-  glr%d%n1 = n(1)
-  glr%d%n2 = n(2)
-  glr%d%n3 = n(3)
-  glr%d%n1i = ni(1)
-  glr%d%n2i = ni(2)
-  glr%d%n3i = ni(3)
+  glr%nboxf(1,1) = nfl(1)
+  glr%nboxf(1,2) = nfl(2)
+  glr%nboxf(1,3) = nfl(3)
+  glr%nboxf(2,1) = nfu(1)
+  glr%nboxf(2,2) = nfu(2)
+  glr%nboxf(2,3) = nfu(3)
 
-  glr%d%nfl1 = nfl(1)
-  glr%d%nfl2 = nfl(2)
-  glr%d%nfl3 = nfl(3)
-  glr%d%nfu1 = nfu(1)
-  glr%d%nfu2 = nfu(2)
-  glr%d%nfu3 = nfu(3)
-
-  glr%ns1 = ns(1)
-  glr%ns2 = ns(2)
-  glr%ns3 = ns(3)
-  glr%nsi1 = nsi(1)
-  glr%nsi2 = nsi(2)
-  glr%nsi3 = nsi(3)
+  glr%nboxc(1,1) = ns(1)
+  glr%nboxc(1,2) = ns(2)
+  glr%nboxc(1,3) = ns(3)
+  glr%nboxc(2,1) = ns(1) + n(1)
+  glr%nboxc(2,2) = ns(2) + n(2)
+  glr%nboxc(2,3) = ns(3) + n(3)
+  glr%nboxi(1,1) = nsi(1)
+  glr%nboxi(1,2) = nsi(2)
+  glr%nboxi(1,3) = nsi(3)
+  glr%nboxi(2,1) = ni(1) + nsi(1)
+  glr%nboxi(2,2) = ni(2) + nsi(2)
+  glr%nboxi(2,3) = ni(3) + nsi(3)
 end subroutine glr_set_dimensions
 
 
@@ -1232,7 +1225,7 @@ subroutine wf_iorbp_to_psi(psir, psi, lr)
   implicit none
   type(locreg_descriptors), intent(in) :: lr
   real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(in) :: psi
-  real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i), intent(out) :: psir
+  real(wp), dimension(lr%mesh%ndim), intent(out) :: psir
   
   character(len=*), parameter :: subname='wf_orb_to_psi'
   type(workarr_sumrho) :: w

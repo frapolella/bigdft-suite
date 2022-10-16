@@ -1236,14 +1236,14 @@ module forces_linear
     
       hpsi = f_malloc((/npsidim,3/),id='hpsi')
     
-      call initialize_work_arrays_locham(lzd%nlr, lzd%llr, orbs%nspinor, .true., w)
+      call initialize_work_arrays_locham(lzd%nlr, lzd%llr, orbs%nspinor, w)
       ist = 1
       do iorb=1,orbs%norbp
          iiorb = orbs%isorb + iorb
          ilr = orbs%inwhichlocreg(iiorb)
     
          !!psir = f_malloc0((/lzd%llr(ilr)%d%n1i*lzd%llr(ilr)%d%n2i*lzd%llr(ilr)%d%n3i,orbs%nspinor/),id='psir')
-         call initialize_work_arrays_locham(Lzd%Llr(ilr), orbs%nspinor, .false., w)
+         call reset_work_arrays_locham(w, Lzd%Llr(ilr))
 
          call psi_to_tpsi_dir((/ hx, hy, hz /), lzd%llr(ilr), psi(ist), w, &
               hpsi(ist, 1), hpsi(ist, 2), hpsi(ist, 3))
@@ -1267,7 +1267,7 @@ module forces_linear
             !tt = trace_sparse(iproc, nproc, msmat, lsmat, mmat%matrix_compr, lmat%matrix_compr, 1)
             tt = trace_AB(iproc, nproc, bigdft_mpi%mpi_comm, msmat, lsmat, mmat, lmat, ispin)
             !tens(idir) = tens(idir) + -8.0_gp/(hx*hy*hz)/real(lzd%llr(ilr)%d%n1i*lzd%llr(ilr)%d%n2i*lzd%llr(ilr)%d%n3i,gp)*tt
-            tens(idir) = tens(idir) - 2.0_gp*8.0_gp/(hx*hy*hz)/real(lzd%glr%d%n1i*lzd%glr%d%n2i*lzd%glr%d%n3i,gp)*tt
+            tens(idir) = tens(idir) - 2.0_gp*8.0_gp/(hx*hy*hz)/real(lzd%glr%mesh%ndim,gp)*tt
          end do
          tens(idir) = tens(idir)/real(nproc,kind=8) !divide by nproc since an allreduce will follow
       end do

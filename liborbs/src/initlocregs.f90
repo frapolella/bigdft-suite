@@ -8,13 +8,14 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 
-subroutine determine_boxbounds_sphere(gperx, gpery, gperz, n1glob, n2glob, n3glob, nl1glob, nl2glob, nl3glob, &
+subroutine determine_boxbounds_sphere(gperx, gpery, gperz, nbglob, &
      hx, hy, hz, locrad, locregCenter, &
      nsegglob, keygglob, ixmin, iymin, izmin, ixmax, iymax, izmax)
   use dynamic_memory
   implicit none
   logical,intent(in) :: gperx, gpery, gperz
-  integer, intent(in) :: n1glob, n2glob, n3glob, nl1glob, nl2glob, nl3glob, nsegglob
+  integer, intent(in) :: nsegglob
+  integer, dimension(2, 3), intent(in) :: nbglob
   real(kind=8),intent(in) :: hx, hy, hz, locrad
   real(kind=8),dimension(3),intent(in) :: locregCenter
   integer,dimension(2,nsegglob),intent(in) :: keygglob
@@ -60,9 +61,9 @@ subroutine determine_boxbounds_sphere(gperx, gpery, gperz, n1glob, n2glob, n3glo
   ixmax=0
   iymax=0
   izmax=0
-  ixmin=nl1glob+n1glob
-  iymin=nl2glob+n2glob
-  izmin=nl3glob+n3glob
+  ixmin=nbglob(2, 1)
+  iymin=nbglob(2, 2)
+  izmin=nbglob(2, 3)
   cut=locrad**2
 
   !lr408: not sure this is the safest approach, but if locrad is larger than some value, then just take the glr instead
@@ -70,16 +71,16 @@ subroutine determine_boxbounds_sphere(gperx, gpery, gperz, n1glob, n2glob, n3glo
      ixmin=0
      iymin=0
      izmin=0
-     ixmax=nl1glob+n1glob
-     iymax=nl2glob+n2glob
-     izmax=nl3glob+n3glob
+     ixmax=nbglob(2, 1)
+     iymax=nbglob(2, 2)
+     izmax=nbglob(2, 3)
      return
   end if
 
-  n1p1=n1glob+1
-  np=n1p1*(n2glob+1)
+  n1p1=nbglob(2, 1) - nbglob(1, 1) + 1
+  np=n1p1*(nbglob(2, 2) - nbglob(1, 2)+1)
   !$omp parallel default(none) &
-  !$omp shared(nsegglob,keygglob,n1glob,n2glob,n3glob,nl1glob,nl2glob,nl3glob,locregCenter) &
+  !$omp shared(nsegglob,keygglob,nbglob,locregCenter) &
   !$omp shared(ixmin,iymin,izmin,ixmax,iymax,izmax,hx,hy,hz,cut,n1p1,np,ijs1,ije1,ijs2,ije2,ijs3,ije3) &
   !$omp private(iseg,j0,j1,ii,i3,i2,i0,i1,ii2,ii3,ii1,i,dx,dy,dz,iiimin,isegmin) &
   !$omp private(ij1, ij2, ij3, jj1, jj2, jj3)
@@ -94,25 +95,25 @@ subroutine determine_boxbounds_sphere(gperx, gpery, gperz, n1glob, n2glob, n3glo
      i0=ii-i2*n1p1
      i1=i0+j1-j0
 
-     ii2=i2+nl2glob
-     ii3=i3+nl3glob
+     ii2=i2+nbglob(1, 2)
+     ii3=i3+nbglob(1, 3)
 
      !dz=((ii3*hz)-locregCenter(3))**2
      !dy=((ii2*hy)-locregCenter(2))**2
      do ij3=ijs3,ije3!-1,1
-        jj3=ii3+ij3*(n3glob+1)
+        jj3=ii3+ij3*(nbglob(2, 3) - nbglob(1, 3)+1)
         dz=((jj3*hz)-locregCenter(3))**2
         if(dz<=cut) then
            ! From the viewpoint of the z coordinate we are inside the cutoff, check now also the y and x dimensions
            do ij2=ijs2,ije2!-1,1
-              jj2=ii2+ij2*(n2glob+1)
+              jj2=ii2+ij2*(nbglob(2, 2) - nbglob(1, 2)+1)
               dy=((jj2*hy)-locregCenter(2))**2
               if(dy+dz<=cut) then
                  ! From the viewpoint of the y and z coordinate we are inside the cutoff, check now also the x dimension
                  do i=i0,i1
-                    ii1=i+nl1glob
+                    ii1=i+nbglob(1, 1)
                     do ij1=ijs1,ije1!-1,1
-                       jj1=ii1+ij1*(n1glob+1)
+                       jj1=ii1+ij1*n1p1
                        dx=((jj1*hx)-locregCenter(1))**2
                        if(dx+dy+dz<=cut) then
                           ixmax=max(jj1,ixmax)
@@ -820,31 +821,23 @@ subroutine determine_wfdSphere(Glr,hx,hy,hz,Llr)!,outofzone)
   perz=peri(3)
 
   !starting point of locreg (always inside locreg)
-  nbox(1, 1) = Llr%ns1
-  nbox(1, 2) = Llr%ns2
-  nbox(1, 3) = Llr%ns3
-  !ending point of locreg (can be outside the simulation box)
-  nbox(2, 1) = Llr%ns1 + Llr%d%n1
-  nbox(2, 2) = Llr%ns2 + Llr%d%n2
-  nbox(2, 3) = Llr%ns3 + Llr%d%n3
+  nbox = Llr%nboxc
   ! starting and ending point of coarse grid in Global region
-  Gics(1) = Glr%ns1
-  Gics(2) = Glr%ns2
-  Gics(3) = Glr%ns3
-  Gice(1) = Glr%ns1 + Glr%d%n1
-  Gice(2) = Glr%ns2 + Glr%d%n2
-  Gice(3) = Glr%ns3 + Glr%d%n3
+  Gics(1) = Glr%nboxc(1,1)
+  Gics(2) = Glr%nboxc(1,2)
+  Gics(3) = Glr%nboxc(1,3)
+  Gice(1) = Glr%nboxc(2,1)
+  Gice(2) = Glr%nboxc(2,2)
+  Gice(3) = Glr%nboxc(2,3)
   ! starting and ending point of fine grid in Global region
-  Gifs(1) = Glr%d%nfl1 + Glr%ns1
-  Gifs(2) = Glr%d%nfl2 + Glr%ns2
-  Gifs(3) = Glr%d%nfl3 + Glr%ns3
-  Gife(1) = Glr%d%nfu1 + Glr%ns1
-  Gife(2) = Glr%d%nfu2 + Glr%ns2
-  Gife(3) = Glr%d%nfu3 + Glr%ns3
+  Gifs(1) = Glr%nboxf(1,1) + Glr%nboxc(1,1)
+  Gifs(2) = Glr%nboxf(1,2) + Glr%nboxc(1,2)
+  Gifs(3) = Glr%nboxf(1,3) + Glr%nboxc(1,3)
+  Gife(1) = Glr%nboxf(2,1) + Glr%nboxc(1,1)
+  Gife(2) = Glr%nboxf(2,2) + Glr%nboxc(1,2)
+  Gife(3) = Glr%nboxf(2,3) + Glr%nboxc(1,3)
   ! periodicity
-  period(1) = Glr%d%n1+1
-  period(2) = Glr%d%n2+1
-  period(3) = Glr%d%n3+1
+  period = Glr%mesh_coarse%ndims
 
 !!! Determine starting point of the fine grid in locreg
   !!do ii=1,3
@@ -902,16 +895,16 @@ subroutine determine_wfdSphere(Glr,hx,hy,hz,Llr)!,outofzone)
 
 
   ! Assign values to Llr
-  Llr%d%nfl1 = Lifs(1)
-  Llr%d%nfl2 = Lifs(2)
-  Llr%d%nfl3 = Lifs(3)
-  Llr%d%nfu1 = Life(1)
-  Llr%d%nfu2 = Life(2)
-  Llr%d%nfu3 = Life(3)
+  Llr%nboxf(1,1) = Lifs(1)
+  Llr%nboxf(1,2) = Lifs(2)
+  Llr%nboxf(1,3) = Lifs(3)
+  Llr%nboxf(2,1) = Life(1)
+  Llr%nboxf(2,2) = Life(2)
+  Llr%nboxf(2,3) = Life(3)
 
   ! define the wavefunction descriptors inside the localisation region
-  call extract_from_sphere(Llr%wfd, glr%d%n1, glr%d%n2, glr%d%n3, &
-       glr%ns1, glr%ns2, glr%ns3, perx, pery, perz, hx, hy, hz, Glr%wfd, Llr%locregCenter, Llr%locrad, nbox)
+  call extract_from_sphere(Llr%wfd, glr%mesh_coarse%ndims(1)-1, glr%mesh_coarse%ndims(2)-1, glr%mesh_coarse%ndims(3)-1, &
+       glr%nboxc(1,1), glr%nboxc(1,2), glr%nboxc(1,3), perx, pery, perz, hx, hy, hz, Glr%wfd, Llr%locregCenter, Llr%locrad, nbox)
   
   call f_release_routine()
 
@@ -944,24 +937,18 @@ subroutine determine_wfd_periodicity(Glr,Llr)!,outofzone)
   call f_routine(id='determine_wfd_periodicity')
 
   !starting point of locreg (always inside locreg)
-  nbox(1, 1) = Llr%ns1
-  nbox(1, 2) = Llr%ns2
-  nbox(1, 3) = Llr%ns3
-  !ending point of locreg (can be outside the simulation box)
-  nbox(2, 1) = Llr%ns1 + Llr%d%n1
-  nbox(2, 2) = Llr%ns2 + Llr%d%n2
-  nbox(2, 3) = Llr%ns3 + Llr%d%n3
+  nbox = Llr%nboxc
   ! starting and ending point of fine grid in Global region
-  Gifs(1) = Glr%d%nfl1 + Glr%ns1
-  Gifs(2) = Glr%d%nfl2 + Glr%ns2
-  Gifs(3) = Glr%d%nfl3 + Glr%ns3
-  Gife(1) = Glr%d%nfu1 + Glr%ns1
-  Gife(2) = Glr%d%nfu2 + Glr%ns2
-  Gife(3) = Glr%d%nfu3 + Glr%ns3
+  Gifs(1) = Glr%nboxf(1,1) + Glr%nboxc(1,1)
+  Gifs(2) = Glr%nboxf(1,2) + Glr%nboxc(1,2)
+  Gifs(3) = Glr%nboxf(1,3) + Glr%nboxc(1,3)
+  Gife(1) = Glr%nboxf(2,1) + Glr%nboxc(1,1)
+  Gife(2) = Glr%nboxf(2,2) + Glr%nboxc(1,2)
+  Gife(3) = Glr%nboxf(2,3) + Glr%nboxc(1,3)
   ! periodicity
-  period(1) = Glr%d%n1
-  period(2) = Glr%d%n2
-  period(3) = Glr%d%n3
+  period(1) = Glr%mesh_coarse%ndims(1) - 1
+  period(2) = Glr%mesh_coarse%ndims(2) - 1
+  period(3) = Glr%mesh_coarse%ndims(3) - 1
 
   ! Determine starting point of the fine grid in locreg
   do ii=1,3
@@ -994,14 +981,14 @@ subroutine determine_wfd_periodicity(Glr,Llr)!,outofzone)
   end do
 
   ! Assign values to Llr
-  Llr%d%nfl1 = Lifs(1)
-  Llr%d%nfl2 = Lifs(2)
-  Llr%d%nfl3 = Lifs(3)
-  Llr%d%nfu1 = Life(1)
-  Llr%d%nfu2 = Life(2)
-  Llr%d%nfu3 = Life(3)
+  Llr%nboxf(1,1) = Lifs(1)
+  Llr%nboxf(1,2) = Lifs(2)
+  Llr%nboxf(1,3) = Lifs(3)
+  Llr%nboxf(2,1) = Life(1)
+  Llr%nboxf(2,2) = Life(2)
+  Llr%nboxf(2,3) = Life(3)
 
-  call extract_from_box(Llr%wfd, Glr%d%n1,Glr%d%n2,Glr%d%n3, Glr%wfd, nbox, Llr%outofzone)
+  call extract_from_box(Llr%wfd, period(1),period(2),period(3), Glr%wfd, nbox, Llr%outofzone)
 
   call f_release_routine()
 
@@ -1238,25 +1225,23 @@ subroutine fracture_periodic_zone(nzones,Glr,Llr,outofzone,astart,aend)
   integer,dimension(3) :: alrs,alre,Gend,Gstart,period
 
   ! Start and end of Global region
-  Gstart(1) = Glr%ns1
-  Gstart(2) = Glr%ns2
-  Gstart(3) = Glr%ns3
-  Gend(1) = Glr%ns1 + Glr%d%n1
-  Gend(2) = Glr%ns2 + Glr%d%n2
-  Gend(3) = Glr%ns3 + Glr%d%n3
+  Gstart(1) = Glr%nboxc(1,1)
+  Gstart(2) = Glr%nboxc(1,2)
+  Gstart(3) = Glr%nboxc(1,3)
+  Gend(1) = Glr%nboxc(2,1)
+  Gend(2) = Glr%nboxc(2,2)
+  Gend(3) = Glr%nboxc(2,3)
 
   ! Periodicity of the system
-  period(1) = Glr%d%n1 + 1
-  period(2) = Glr%d%n2 + 1
-  period(3) = Glr%d%n3 + 1
+  period = Glr%mesh_coarse%ndims
 
   ! Start and end of local region
-  alrs(1) = Llr%ns1
-  alrs(2) = Llr%ns2
-  alrs(3) = Llr%ns3
-  alre(1) = Llr%ns1 + Llr%d%n1
-  alre(2) = Llr%ns2 + Llr%d%n2
-  alre(3) = Llr%ns3 + Llr%d%n3
+  alrs(1) = Llr%nboxc(1,1)
+  alrs(2) = Llr%nboxc(1,2)
+  alrs(3) = Llr%nboxc(1,3)
+  alre(1) = Llr%nboxc(2,1)
+  alre(2) = Llr%nboxc(2,2)
+  alre(3) = Llr%nboxc(2,3)
 
   !assign the first zone (necessarily without shift) and initialize the rest
   do ii=1,3

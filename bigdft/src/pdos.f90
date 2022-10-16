@@ -43,9 +43,9 @@ subroutine spatially_resolved_dos(ob,output_dir)
      !real space basis function, per orbital components
      psir = f_malloc(1.to.psi_it%ket_dims,id='psir')
      !hpsir = f_malloc(1.to.psi_it%ket_dims,id='hpsir')
-     epsx=f_malloc([psi_it%lr%d%n1i,ob%orbs%norbp],id='epsx')
-     epsy=f_malloc([psi_it%lr%d%n2i,ob%orbs%norbp],id='epsy')
-     epsz=f_malloc([psi_it%lr%d%n3i,ob%orbs%norbp],id='epsz')
+     epsx=f_malloc([psi_it%lr%mesh%ndims(1),ob%orbs%norbp],id='epsx')
+     epsy=f_malloc([psi_it%lr%mesh%ndims(2),ob%orbs%norbp],id='epsy')
+     epsz=f_malloc([psi_it%lr%mesh%ndims(3),ob%orbs%norbp],id='epsz')
      do while(ket_next(psi_it,ilr=psi_it%ilr))
         do ispinor=1,ob%orbs%nspinor
            psi_ptr=>ob_subket_ptr(psi_it,ispinor)
@@ -262,13 +262,15 @@ subroutine local_analysis(iproc,nproc,dir_output,hx,hy,hz,at,rxyz,lr,&
    !this routine should be simplified like gaussians_to_wavelets
 !!$   call wavelets_to_gaussians(lr%geocode,orbs%norbp,orbs%nspinor,&
    call wavelets_to_gaussians(lr,orbs%norbp,orbs%nspinor,&
-        lr%d%n1,lr%d%n2,lr%d%n3,G,thetaphi,hx,hy,hz,lr%wfd,psi,allpsigau)
+        lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+        G,thetaphi,hx,hy,hz,lr%wfd,psi,allpsigau)
 !print *,'here'
    !the same can be done for virtual orbitals if orbsv%norb > 0
    if (orbsv%norb > 0) then
 !!$      call wavelets_to_gaussians(lr%geocode,norbpv,orbsv%nspinor,&
       call wavelets_to_gaussians(lr,norbpv,orbsv%nspinor,&
-           lr%d%n1,lr%d%n2,lr%d%n3,G,thetaphi,hx,hy,hz,lr%wfd,psivirt,&
+           lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+           G,thetaphi,hx,hy,hz,lr%wfd,psivirt,&
            allpsigau(1,orbs%norbp+min(1,norbpv)))
    end if
    !calculate dual coefficients

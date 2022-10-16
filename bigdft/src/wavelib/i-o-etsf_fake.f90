@@ -211,7 +211,7 @@ subroutine read_pw_waves(filename, iproc, nproc, at, rxyz, Glr, orbs, psig, rhoi
   stop 'No ETSF support at compilation!'
 
   !To avoid warning from the compiler
-  write(*,*) filename, iproc, nproc, at%astruct%nat, rxyz(1,1), Glr%d%n1, orbs%norbp
+  write(*,*) filename, iproc, nproc, at%astruct%nat, rxyz(1,1), Glr%mesh_coarse%ndims(1)-1, orbs%norbp
   if (present(rhoij)) then
      write(*,*) associated(rhoij)
   end if

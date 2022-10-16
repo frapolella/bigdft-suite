@@ -114,8 +114,10 @@ module io
                      call open_filename_of_iorb(unitwf,binary,filename, &
                         & orbs,iorb,ispinor,iorb_out)
                      call writeonewave_linear(unitwf,.not. binary,iorb_out,&
-                        & Lzd%Llr(ilr)%d%n1,Lzd%Llr(ilr)%d%n2,Lzd%Llr(ilr)%d%n3,&
-                        & Lzd%Llr(ilr)%ns1,Lzd%Llr(ilr)%ns2,Lzd%Llr(ilr)%ns3,&
+                          & Lzd%Llr(ilr)%mesh_coarse%ndims(1)-1,&
+                          Lzd%Llr(ilr)%mesh_coarse%ndims(2)-1,&
+                          Lzd%Llr(ilr)%mesh_coarse%ndims(3)-1,&
+                        & Lzd%Llr(ilr)%nboxc(1,1),Lzd%Llr(ilr)%nboxc(1,2),Lzd%Llr(ilr)%nboxc(1,3),&
                         & Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3), &
                         & Lzd%Llr(ilr)%locregCenter,Lzd%Llr(ilr)%locrad, 4, 0.0d0, &  !put here the real potentialPrefac and Order
                         & at%astruct%nat,rxyz,&
@@ -335,8 +337,10 @@ module io
 
                      !also what to do with eval? - at the moment completely arbitrary
                      call writeonewave_linear(unitwf,(iformat == WF_FORMAT_PLAIN),iorb_out,&
-                        & Lzd%Llr(ilr)%d%n1,Lzd%Llr(ilr)%d%n2,Lzd%Llr(ilr)%d%n3,&
-                        & Lzd%Llr(ilr)%ns1,Lzd%Llr(ilr)%ns2,Lzd%Llr(ilr)%ns3,&
+                          & Lzd%Llr(ilr)%mesh_coarse%ndims(1)-1,&
+                          Lzd%Llr(ilr)%mesh_coarse%ndims(2)-1,&
+                          Lzd%Llr(ilr)%mesh_coarse%ndims(3)-1,&
+                        & Lzd%Llr(ilr)%nboxc(1,1),Lzd%Llr(ilr)%nboxc(1,2),Lzd%Llr(ilr)%nboxc(1,3),&
                         & Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3), &
                         & Lzd%Llr(ilr)%locregCenter,Lzd%Llr(ilr)%locrad, 4, 0.0d0, &  !put here the real potentialPrefac and Order
                         & ref_frags(ifrag_ref)%astruct_frg%nat,rxyz(:,isfat+1:isfat+ref_frags(ifrag_ref)%astruct_frg%nat),&
@@ -1501,8 +1505,8 @@ module io
     !1END SUBROUTINE read_kernel
 
 
-    subroutine io_read_descr_linear(unitwf, formatted, iorb_old, eval, n_old1, n_old2, n_old3, &
-           & ns_old1, ns_old2, ns_old3, hgrids_old, lstat, error, onwhichatom, locrad, locregCenter, &
+    subroutine io_read_descr_linear(unitwf, formatted, iorb_old, eval, nb_old, &
+           & hgrids_old, lstat, error, onwhichatom, locrad, locregCenter, &
            & confPotOrder, confPotprefac, wfd,&
 !!$           & nvctr_c, nvctr_f, nseg_c, nseg_f, &
 !!$           & keygloc, keyglob, keyvloc, keyvglob, &
@@ -1514,7 +1518,7 @@ module io
         integer, intent(in) :: unitwf
         logical, intent(in) :: formatted
         integer, intent(out) :: iorb_old
-        integer, intent(out) :: n_old1, n_old2, n_old3, ns_old1, ns_old2, ns_old3
+        integer, dimension(2, 3), intent(out) :: nb_old
         real(gp), dimension(3), intent(out) :: hgrids_old
         logical, intent(out) :: lstat
         real(wp), intent(out) :: eval
@@ -1533,7 +1537,7 @@ module io
         real(gp),dimension(:,:),intent(out),optional :: rxyz_old
         integer,dimension(6) :: idummy
         type(wavefunctions_descriptors) :: wfd_trash
-        integer :: i, iat, i_stat, nat_
+        integer :: i, iat, i_stat, nat_, n1, n2, n3
         real(gp) :: rxyz(3)
 
         lstat = .false.
@@ -1544,13 +1548,16 @@ module io
            if (i_stat /= 0) return
            read(unitwf,*,iostat=i_stat) hgrids_old(1),hgrids_old(2),hgrids_old(3)
            if (i_stat /= 0) return
-           read(unitwf,*,iostat=i_stat) n_old1,n_old2,n_old3
+           read(unitwf,*,iostat=i_stat) n1, n2, n3
            if (i_stat /= 0) return
-           read(unitwf,*,iostat=i_stat) ns_old1,ns_old2,ns_old3
+           read(unitwf,*,iostat=i_stat) nb_old(1,1),nb_old(1,2),nb_old(1,3)
            if (i_stat /= 0) return
            read(unitwf,*,iostat=i_stat) (locregCenter(i),i=1,3),onwhichatom,&
                 locrad,confPotOrder, confPotprefac
            if (i_stat /= 0) return
+           nb_old(2,1) = nb_old(1,1) + n1
+           nb_old(2,2) = nb_old(1,2) + n2
+           nb_old(2,3) = nb_old(1,3) + n3
            !call yaml_map('Reading atomic positions',nat)
            !write(*,*) 'reading ',nat,' atomic positions' !*
            if (present(nat) .And. present(rxyz_old)) then
@@ -1584,13 +1591,16 @@ module io
 
            read(unitwf,iostat=i_stat) hgrids_old(1),hgrids_old(2),hgrids_old(3)
            if (i_stat /= 0) return
-           read(unitwf,iostat=i_stat) n_old1,n_old2,n_old3
+           read(unitwf,iostat=i_stat) n1, n2, n3
            if (i_stat /= 0) return
-           read(unitwf,iostat=i_stat) ns_old1,ns_old2,ns_old3
+           read(unitwf,iostat=i_stat) nb_old(1,1),nb_old(1,2),nb_old(1,3)
            if (i_stat /= 0) return
            read(unitwf,iostat=i_stat) (locregCenter(i),i=1,3),onwhichatom,&
                 locrad,confPotOrder, confPotprefac
            if (i_stat /= 0) return
+           nb_old(2,1) = nb_old(1,1) + n1
+           nb_old(2,2) = nb_old(1,2) + n2
+           nb_old(2,3) = nb_old(1,3) + n3
            if (present(nat) .And. present(rxyz_old)) then
               read(unitwf,iostat=i_stat) nat_
               if (i_stat /= 0) return
@@ -2579,10 +2589,10 @@ module io
          j0=glr%wfd%keygloc(1,iseg)
          j1=glr%wfd%keygloc(2,iseg)
          ii=j0-1
-         i3=ii/((glr%d%n1+1)*(glr%d%n2+1))
-         ii=ii-i3*(glr%d%n1+1)*(glr%d%n2+1)
-         i2=ii/(glr%d%n1+1)
-         i0=ii-i2*(glr%d%n1+1)
+         i3=ii/(glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2))
+         ii=ii-i3*glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2)
+         i2=ii/glr%mesh_coarse%ndims(1)
+         i0=ii-i2*glr%mesh_coarse%ndims(1)
          i1=i0+j1-j0
          do i=i0,i1
              jjj=jjj+1
@@ -2600,10 +2610,10 @@ module io
          j0=glr%wfd%keygloc(1,ishift+iseg)
          j1=glr%wfd%keygloc(2,ishift+iseg)
          ii=j0-1
-         i3=ii/((glr%d%n1+1)*(glr%d%n2+1))
-         ii=ii-i3*(glr%d%n1+1)*(glr%d%n2+1)
-         i2=ii/(glr%d%n1+1)
-         i0=ii-i2*(glr%d%n1+1)
+         i3=ii/(glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2))
+         ii=ii-i3*glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2)
+         i2=ii/glr%mesh_coarse%ndims(1)
+         i0=ii-i2*glr%mesh_coarse%ndims(1)
          i1=i0+j1-j0
          do i=i0,i1
             jjj=jjj+1

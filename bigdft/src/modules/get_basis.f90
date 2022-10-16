@@ -1489,10 +1489,12 @@ module get_basis
           iiorb=orbs%isorb+iorb
           ilr=orbs%inwhichlocreg(iiorb)
           with_confpot = (confdatarr(iorb)%prefac/=0.d0)
-          call init_local_work_arrays(lzd%llr(ilr)%d%n1, lzd%llr(ilr)%d%n2, lzd%llr(ilr)%d%n3, &
-               lzd%llr(ilr)%d%nfl1, lzd%llr(ilr)%d%nfu1, &
-               lzd%llr(ilr)%d%nfl2, lzd%llr(ilr)%d%nfu2, &
-               lzd%llr(ilr)%d%nfl3, lzd%llr(ilr)%d%nfu3, &
+          call init_local_work_arrays(lzd%llr(ilr)%mesh_coarse%ndims(1)-1, &
+               lzd%llr(ilr)%mesh_coarse%ndims(2)-1, &
+               lzd%llr(ilr)%mesh_coarse%ndims(3)-1, &
+               lzd%llr(ilr)%nboxf(1,1), lzd%llr(ilr)%nboxf(2,1), &
+               lzd%llr(ilr)%nboxf(1,2), lzd%llr(ilr)%nboxf(2,2), &
+               lzd%llr(ilr)%nboxf(1,3), lzd%llr(ilr)%nboxf(2,3), &
                with_confpot, precond_convol_workarrays(iorb))
           kx=orbs%kpts(1,orbs%iokpt(iorb))
           ky=orbs%kpts(2,orbs%iokpt(iorb))
@@ -1503,8 +1505,7 @@ module get_basis
              ncplx=1
           end if
 !!$          call allocate_work_arrays(lzd%llr(ilr)%geocode, lzd%llr(ilr)%hybrid_on, &
-          call allocate_work_arrays(lzd%llr(ilr)%mesh, lzd%llr(ilr)%hybrid_on, &
-               ncplx, lzd%llr(ilr)%d, precond_workarrays(iorb))
+          call allocate_work_arrays(lzd%llr(ilr), ncplx, precond_workarrays(iorb))
       end do
     
     end subroutine allocate_precond_arrays
