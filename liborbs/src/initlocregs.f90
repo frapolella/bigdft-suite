@@ -527,7 +527,9 @@ subroutine segkeys_Sphere(perx, pery, perz, n1, n2, n3, nl1glob, nl2glob, nl3glo
      ! a new segment, the following does not have to be done.
      inside = .false.
 
+     igridpoint=1
      igridgloba=ii3*np+ii2*n1p1+1
+     igridglob=igridgloba+i0+nl1glob
      do i=i0,i1
         ii1=i+nl1glob
         dx=((ii1*hx)-locregCenter(1))**2
