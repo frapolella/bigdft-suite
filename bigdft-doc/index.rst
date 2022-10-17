@@ -67,19 +67,16 @@ you from installing the code to using it for scientific studies.
 
    devel/developers
 
+.. toctree::
+   :maxdepth: 1
+
+   Futile API <https://l_sim.gitlab.io/bigdft-suite/futile/build/html/index.html>
+
 Old Website
 -----------
 
 The documentation is under construction and some content is still available
 from the old website. See the link `old website <https://old.bigdft.org/Wiki/?title=BigDFT_website>`_.
-
-
-Example of link  to :ref:`futile:futile_index`, followed by example
-to :ref:`pybigdft:pybigdft_api`, actualized.
-
-
-Example of link :py:class:`zipfile.ZipFile` to python class
-or to :f:mod:`f/f_precisions` or maybe :py:func:`futile.Utils.find_files` this, or again :py:mod:`BigDFT.Logfiles`. If all these links are functional, we may reach the conclusion that *intersphinx* seems to work.
 
 
 Indices and tables
