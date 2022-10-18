@@ -42,9 +42,9 @@ subroutine createWavefunctionsDescriptors(iproc,hx,hy,hz,atoms,rxyz,&
   call timing(iproc,'CrtDescriptors','ON')
 
   !assign the dimensions to improve (a little) readability
-  n1=Glr%d%n1
-  n2=Glr%d%n2
-  n3=Glr%d%n3
+  n1=Glr%mesh_coarse%ndims(1)-1
+  n2=Glr%mesh_coarse%ndims(2)-1
+  n3=Glr%mesh_coarse%ndims(3)-1
 
   !assign geocode and the starting points
 !!$  Glr%geocode=atoms%astruct%geocode
@@ -101,21 +101,16 @@ subroutine wfd_from_grids(logrid_c, logrid_f, calculate_bounds, Glr)
    !Arguments
    type(locreg_descriptors), intent(inout) :: Glr
    logical,intent(in) :: calculate_bounds
-   logical(f_byte), dimension(0:Glr%d%n1,0:Glr%d%n2,0:Glr%d%n3), intent(in) :: logrid_c,logrid_f
+   logical(f_byte), dimension(0:Glr%mesh_coarse%ndims(1)-1,&
+        0:Glr%mesh_coarse%ndims(2)-1,0:Glr%mesh_coarse%ndims(2)-1), intent(in) :: logrid_c,logrid_f
    !local variables
    character(len=*), parameter :: subname='wfd_from_grids'
-   integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
+   integer :: n1,n2,n3
 
    !assign the dimensions to improve (a little) readability
-   n1=Glr%d%n1
-   n2=Glr%d%n2
-   n3=Glr%d%n3
-   nfl1=Glr%d%nfl1
-   nfl2=Glr%d%nfl2
-   nfl3=Glr%d%nfl3
-   nfu1=Glr%d%nfu1
-   nfu2=Glr%d%nfu2
-   nfu3=Glr%d%nfu3
+   n1=Glr%mesh_coarse%ndims(1)-1
+   n2=Glr%mesh_coarse%ndims(2)-1
+   n3=Glr%mesh_coarse%ndims(3)-1
 
    call init_wfd_from_full_grids(Glr%wfd, n1, n2, n3, logrid_c, logrid_f)
    if (Glr%wfd%nseg_c == 0) then
@@ -147,14 +142,14 @@ subroutine wfd_from_grids(logrid_c, logrid_f, calculate_bounds, Glr)
  !for free BC admits the bounds arrays
 !!$   if (calculate_bounds .and. Glr%geocode == 'F' ) then
    if (calculate_bounds .and. domain_geocode(Glr%mesh%dom) == 'F' ) then
-      call locreg_bounds_from_grids(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
+      call locreg_bounds_from_grids(n1,n2,n3,Glr%nboxf, &
            logrid_c,logrid_f,Glr%bounds)
    end if
 
 !!$   if (calculate_bounds .and. Glr%geocode == 'P' .and. Glr%hybrid_on) then
    if (calculate_bounds .and. domain_geocode(Glr%mesh%dom) == 'P' .and. Glr%hybrid_on) then
-      call make_bounds_per(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,Glr%bounds,Glr%wfd)
-      call make_all_ib_per(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,&
+      call make_bounds_per(n1,n2,n3,Glr%nboxf,Glr%bounds,Glr%wfd)
+      call make_all_ib_per(n1,n2,n3,Glr%nboxf,&
          &   Glr%bounds%kb%ibxy_f,Glr%bounds%sb%ibxy_ff,Glr%bounds%sb%ibzzx_f,Glr%bounds%sb%ibyyzz_f,&
          &   Glr%bounds%kb%ibyz_f,Glr%bounds%gb%ibyz_ff,Glr%bounds%gb%ibzxx_f,Glr%bounds%gb%ibxxyy_f)
    endif
@@ -640,10 +635,14 @@ use module_bigdft_profiling
   if(iproc.eq.0 .and. debug_flag)print *, "NNdbg, Reformatting the prev. SCF wfn(wfn_history+1)"
   call reformatmywaves(iproc,orbs,atoms,&
        oldpsis(istep)%Lzd%hgrids(1),oldpsis(istep)%Lzd%hgrids(2),oldpsis(istep)%Lzd%hgrids(3),&
-       oldpsis(istep)%Lzd%Glr%d%n1,oldpsis(istep)%Lzd%Glr%d%n2,oldpsis(istep)%Lzd%Glr%d%n3,&
+       oldpsis(istep)%Lzd%Glr%mesh_coarse%ndims(1)-1,&
+       oldpsis(istep)%Lzd%Glr%mesh_coarse%ndims(2)-1,&
+       oldpsis(istep)%Lzd%Glr%mesh_coarse%ndims(3)-1,&
        oldpsis(istep)%rxyz,oldpsis(istep)%Lzd%Glr%wfd,&
        oldpsis(istep)%psi,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
-       Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3,rxyz,Lzd%Glr%wfd,psi_nstep(1,1))
+       Lzd%Glr%mesh_coarse%ndims(1)-1,&
+       Lzd%Glr%mesh_coarse%ndims(2)-1,&
+       Lzd%Glr%mesh_coarse%ndims(3)-1,rxyz,Lzd%Glr%wfd,psi_nstep(1,1))
 
   !       if(iproc==0)print *, "NNdbg: ....checking"," reformatted prev. SCF wfn"
   !       call myoverlap(iproc,nproc,oldpsis(istep)%Lzd,orbs,comms,psi_nstep(1,1), &
@@ -701,10 +700,14 @@ use module_bigdft_profiling
   do jstep=0,wfn_history
      call reformatmywaves(iproc,orbs,atoms,&
           oldpsis(jstep)%Lzd%hgrids(1),oldpsis(jstep)%Lzd%hgrids(2),oldpsis(jstep)%Lzd%hgrids(3),&
-          oldpsis(jstep)%Lzd%Glr%d%n1,oldpsis(jstep)%Lzd%Glr%d%n2,oldpsis(jstep)%Lzd%Glr%d%n3,&
+          oldpsis(jstep)%Lzd%Glr%mesh_coarse%ndims(1)-1,&
+          oldpsis(jstep)%Lzd%Glr%mesh_coarse%ndims(2)-1,&
+          oldpsis(jstep)%Lzd%Glr%mesh_coarse%ndims(3)-1,&
           oldpsis(jstep)%rxyz,oldpsis(jstep)%Lzd%Glr%wfd,&
           oldpsis(jstep)%psi,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
-          Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3,rxyz,Lzd%Glr%wfd,psi_istep(1,1))
+          Lzd%Glr%mesh_coarse%ndims(1)-1,&
+          Lzd%Glr%mesh_coarse%ndims(2)-1,&
+          Lzd%Glr%mesh_coarse%ndims(3)-1,rxyz,Lzd%Glr%wfd,psi_istep(1,1))
      if(iproc.eq.0 .and. debug_flag)print *, "NNdbg reformat is done for oldpsis(",jstep,")"
      !dbg
      !     if(iproc.eq.0)print *, "NNdbg checking the reformatted oldpsis(",jstep,")"
@@ -871,7 +874,7 @@ end subroutine input_wf_memory_history_2
 
 
 subroutine input_wf_memory(iproc, atoms, &
-     & rxyz_old, hx_old, hy_old, hz_old, d_old, wfd_old, psi_old, &
+     & rxyz_old, hx_old, hy_old, hz_old, n1_old, n2_old, n3_old, wfd_old, psi_old, &
      & rxyz, lzd, psi, orbs)
   use module_precisions
   use module_types
@@ -885,7 +888,7 @@ subroutine input_wf_memory(iproc, atoms, &
   real(gp), dimension(3, atoms%astruct%nat), intent(in) :: rxyz, rxyz_old
   real(gp), intent(in) :: hx_old, hy_old, hz_old
   type(local_zone_descriptors), intent(in) :: lzd
-  type(grid_dimensions), intent(in) :: d_old
+  integer, intent(in) :: n1_old, n2_old, n3_old
   type(wavefunctions_descriptors), intent(in) :: wfd_old
   type(orbitals_data), intent(in) :: orbs
   real(wp), dimension(:), pointer :: psi, psi_old
@@ -894,8 +897,9 @@ subroutine input_wf_memory(iproc, atoms, &
 
   !these parts should be reworked for the non-collinear spin case
   call reformatmywaves(iproc,orbs,atoms,hx_old,hy_old,hz_old,&
-       d_old%n1,d_old%n2,d_old%n3,rxyz_old,wfd_old,psi_old,&
-       & lzd%hgrids(1),lzd%hgrids(2),lzd%hgrids(3),lzd%Glr%d%n1, lzd%Glr%d%n2, lzd%Glr%d%n3, &
+       n1_old,n2_old,n3_old,rxyz_old,wfd_old,psi_old,&
+       & lzd%hgrids(1),lzd%hgrids(2),lzd%hgrids(3),lzd%Glr%mesh_coarse%ndims(1)-1,&
+       lzd%Glr%mesh_coarse%ndims(2)-1, lzd%Glr%mesh_coarse%ndims(3)-1, &
        & rxyz,lzd%Glr%wfd,psi)
 
 
@@ -1581,7 +1585,7 @@ END SUBROUTINE input_memory_linear
 
 !> Input wavefunctions from disk
 !! Read the wavefunctions from the directory dir_output (<outdir>/data-<name>)
-subroutine input_wf_disk(iproc, nproc, input_wf_format, d, hx, hy, hz, &
+subroutine input_wf_disk(iproc, nproc, input_wf_format, n1, n2, n3, hx, hy, hz, &
      in, atoms, rxyz, GPU, Lzd, wfd, orbs, psi, denspot, nlpsp, paw)
   use module_precisions
   use module_types
@@ -1595,7 +1599,7 @@ subroutine input_wf_disk(iproc, nproc, input_wf_format, d, hx, hy, hz, &
   implicit none
 
   integer, intent(in) :: iproc, nproc, input_wf_format
-  type(grid_dimensions), intent(in) :: d
+  integer, intent(in) :: n1, n2, n3
   real(gp), intent(in) :: hx, hy, hz
   type(input_variables), intent(in) :: in
   type(atoms_data), intent(in) :: atoms
@@ -1621,11 +1625,11 @@ subroutine input_wf_disk(iproc, nproc, input_wf_format, d, hx, hy, hz, &
 
   if (paw%usepaw) then
      call readmywaves(iproc,trim(in%dir_output) // "wavefunction", input_wf_format, &
-          & orbs,d%n1,d%n2,d%n3,hx,hy,hz,atoms,rxyz_old,rxyz,wfd,psi,pawrhoij=paw%pawrhoij)
+          & orbs,n1,n2,n3,hx,hy,hz,atoms,rxyz_old,rxyz,wfd,psi,pawrhoij=paw%pawrhoij)
      call input_wf_disk_paw(iproc, nproc, atoms, GPU, Lzd, orbs, psi, denspot, nlpsp, paw)
   else
      call readmywaves(iproc,trim(in%dir_output) // "wavefunction", input_wf_format, &
-          & orbs,d%n1,d%n2,d%n3,hx,hy,hz,atoms,rxyz_old,rxyz,wfd,psi)
+          & orbs,n1,n2,n3,hx,hy,hz,atoms,rxyz_old,rxyz,wfd,psi)
   end if
 
   !reduce the value for all the eigenvectors
@@ -1892,8 +1896,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   GPUe = GPU
   !switchOCLconv=.false.
   if (GPU%OCLconv) then
-     call allocate_data_OCL(Lzde%Glr%d%n1,Lzde%Glr%d%n2,Lzde%Glr%d%n3,Lzde%Glr%mesh_coarse,&
-          nspin_ig,Lzde%Glr%wfd,orbse,GPUe)
+     call allocate_data_OCL(Lzde%Glr%mesh,nspin_ig,Lzde%Glr%wfd,orbse,GPUe)
      if (iproc == 0) call yaml_comment('GPU data allocated')
      !if (iproc == 0) write(*,*) 'GPU data allocated'
   end if
@@ -2001,7 +2004,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
        !call vcopy(Lzde%Glr%d%n1i*Lzde%Glr%d%n2i*denspot%dpbox%nscatterarr(iproc,2),&
        !     denspot%V_ext,1,denspot%rhov(irho_add),1)
        call f_memcpy(n=size(denspot%V_ext),src=denspot%V_ext(1,1,1,1),dest=denspot%rhov(irho_add))
-       irho_add=irho_add+Lzde%Glr%d%n1i*Lzde%Glr%d%n2i*denspot%dpbox%nscatterarr(iproc,2)
+       irho_add=irho_add+Lzde%Glr%mesh%ndims(1)*Lzde%Glr%mesh%ndims(2)*denspot%dpbox%nscatterarr(iproc,2)
     end do
     call denspot_set_rhov_status(denspot, KS_POTENTIAL, 0, iproc, nproc)
 
@@ -2017,13 +2020,13 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
      !if the case of NK SIC, so that the potential can be created afterwards
      !copy the density contiguously since the GGA is calculated inside the NK routines
      if (input%SIC%approach=='NK') then
-        irhotot_add=Lzde%Glr%d%n1i*Lzde%Glr%d%n2i*denspot%dpbox%nscatterarr(iproc,4)+1
-        irho_add=Lzde%Glr%d%n1i*Lzde%Glr%d%n2i*denspot%dpbox%nscatterarr(iproc,1)*input%nspin+1
+        irhotot_add=Lzde%Glr%mesh%ndims(1)*Lzde%Glr%mesh%ndims(2)*denspot%dpbox%nscatterarr(iproc,4)+1
+        irho_add=Lzde%Glr%mesh%ndims(1)*Lzde%Glr%mesh%ndims(2)*denspot%dpbox%nscatterarr(iproc,1)*input%nspin+1
         do ispin=1,input%nspin
-           call vcopy(Lzde%Glr%d%n1i*Lzde%Glr%d%n2i*denspot%dpbox%nscatterarr(iproc,2),&
+           call vcopy(Lzde%Glr%mesh%ndims(1)*Lzde%Glr%mesh%ndims(2)*denspot%dpbox%nscatterarr(iproc,2),&
                 denspot%rhov(irhotot_add),1,denspot%rhov(irho_add),1)
-           irhotot_add=irhotot_add+Lzde%Glr%d%n1i*Lzde%Glr%d%n2i*denspot%dpbox%nscatterarr(iproc,1)
-           irho_add=irho_add+Lzde%Glr%d%n1i*Lzde%Glr%d%n2i*denspot%dpbox%nscatterarr(iproc,2)
+           irhotot_add=irhotot_add+Lzde%Glr%mesh%ndims(1)*Lzde%Glr%mesh%ndims(2)*denspot%dpbox%nscatterarr(iproc,1)
+           irho_add=irho_add+Lzde%Glr%mesh%ndims(1)*Lzde%Glr%mesh%ndims(2)*denspot%dpbox%nscatterarr(iproc,2)
         end do
      end if
      !Now update the potential
@@ -2491,7 +2494,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   end interface
   interface
      subroutine input_wf_memory(iproc, atoms, &
-          & rxyz_old, hx_old, hy_old, hz_old, d_old, wfd_old, psi_old, &
+          & rxyz_old, hx_old, hy_old, hz_old, n1_old, n2_old, n3_old, wfd_old, psi_old, &
           & rxyz, lzd, psi, orbs)
        use module_precisions
        use module_types
@@ -2503,14 +2506,14 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
        real(gp), dimension(3, atoms%astruct%nat), intent(in) :: rxyz, rxyz_old
        real(gp), intent(in) :: hx_old, hy_old, hz_old
        type(local_zone_descriptors), intent(in) :: lzd
-       type(grid_dimensions), intent(in) :: d_old
+       integer, intent(in) :: n1_old, n2_old, n3_old
        type(wavefunctions_descriptors), intent(in) :: wfd_old
        type(orbitals_data), intent(in) :: orbs
        real(wp), dimension(:), pointer :: psi, psi_old
      END SUBROUTINE input_wf_memory
   end interface
   interface
-     subroutine input_wf_disk(iproc, nproc, input_wf_format, d, hx, hy, hz, &
+     subroutine input_wf_disk(iproc, nproc, input_wf_format, n1, n2, n3, hx, hy, hz, &
           in, atoms, rxyz, GPU, Lzd, wfd, orbs, psi, denspot, nlpsp, paw)
        use module_precisions
        use module_types
@@ -2518,7 +2521,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
        use locregs
        implicit none
        integer, intent(in) :: iproc, nproc, input_wf_format
-       type(grid_dimensions), intent(in) :: d
+       integer, intent(in) :: n1, n2, n3
        real(gp), intent(in) :: hx, hy, hz
        type(input_variables), intent(in) :: in
        type(atoms_data), intent(in) :: atoms
@@ -2656,7 +2659,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   end if
 
   ! PAW storage initialisation.
-  call paw_init(iproc, KSwfn%paw, atoms, rxyz, KSwfn%Lzd%Glr%d, denspot%dpbox, &
+  call paw_init(iproc, KSwfn%paw, atoms, rxyz, KSwfn%Lzd%Glr%mesh_coarse, KSwfn%Lzd%Glr%mesh, denspot%dpbox, &
        & KSwfn%orbs%nspinor, &
        & max(1,max(KSwfn%orbs%npsidim_orbs, KSwfn%orbs%npsidim_comp)), &
        & KSwfn%orbs%norb, KSwfn%orbs%nkpts)
@@ -2771,7 +2774,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
 
      !mesh=cell_new(atoms%astruct%geocode,[KSwfn%lzd%Glr%d%n1,KSwfn%lzd%Glr%d%n2,KSwfn%lzd%Glr%d%n3],&
      ! KSwfn%lzd%hgrids)
-     nxyz=[KSwfn%lzd%Glr%d%n1,KSwfn%lzd%Glr%d%n2,KSwfn%lzd%Glr%d%n3]
+     nxyz=KSwfn%lzd%Glr%mesh_coarse%ndims-1
      !dom=domain_new(units=ATOMIC_UNITS,bc=geocode_to_bc_enum(atoms%astruct%geocode),&
      !       alpha_bc=onehalf*pi,beta_ac=onehalf*pi,gamma_ab=onehalf*pi,acell=nxyz*KSwfn%lzd%hgrids)
      !mesh=cell_new(dom,nxyz,KSwfn%lzd%hgrids)
@@ -2807,7 +2810,9 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
            call timing(iproc,'restart_wvl   ','ON')
            call input_wf_memory(iproc, atoms, &
                 rxyz_old, lzd_old%hgrids(1), lzd_old%hgrids(2), lzd_old%hgrids(3), &
-                & lzd_old%Glr%d, lzd_old%Glr%wfd, psi_old, &
+                lzd_old%Glr%mesh_coarse%ndims(1)-1, &
+                lzd_old%Glr%mesh_coarse%ndims(2)-1, &
+                lzd_old%Glr%mesh_coarse%ndims(3)-1, lzd_old%Glr%wfd, psi_old, &
                 rxyz,KSwfn%Lzd, KSwfn%psi, KSwfn%orbs)
               call timing(iproc,'restart_wvl   ','OF')
         else
@@ -2850,7 +2855,8 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         call yaml_mapping_open('Input Hamiltonian')
         call yaml_map('Policy','Reading Wavefunctions from disk')
      end if
-     call input_wf_disk(iproc, nproc, input_wf_format, KSwfn%Lzd%Glr%d,&
+     call input_wf_disk(iproc, nproc, input_wf_format, KSwfn%Lzd%Glr%mesh_coarse%ndims(1)-1,&
+          KSwfn%Lzd%Glr%mesh_coarse%ndims(2)-1,KSwfn%Lzd%Glr%mesh_coarse%ndims(3)-1,&
           KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
           in, atoms, rxyz, GPU, KSwfn%Lzd, KSwfn%Lzd%Glr%wfd, KSwfn%orbs, KSwfn%psi, denspot, nlpsp, KSwfn%paw)
      if (KSwfn%paw%usepaw) &
@@ -3371,7 +3377,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
          !!if (iproc==0) call yaml_warning('Charge density contains negative points, need to increase FOE cutoff')
          !there's a problem here if we set init to false, as init_foe will then nullify foe_obj without deallocating/reallocating
          !!call increase_FOE_cutoff(iproc, nproc, tmb%lzd, atoms%astruct, in, KSwfn%orbs, tmb%orbs, tmb%foe_obj, .false.)
-         call clean_rho(iproc, nproc, KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d, denspot%rhov)
+         call clean_rho(iproc, nproc, KSwfn%Lzd%Glr%mesh%ndims(1)*KSwfn%Lzd%Glr%mesh%ndims(2)*denspot%dpbox%n3d, denspot%rhov)
      end if
 
      ! CDFT: calculate w(r) and w_ab, define some initial guess for V and initialize other cdft_data stuff
@@ -3574,8 +3580,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   if ( inputpsi .hasattr. 'CUBIC') then
      !allocate arrays for the GPU if a card is present
      if (GPU%OCLconv) then
-        call allocate_data_OCL(KSwfn%Lzd%Glr%d%n1,KSwfn%Lzd%Glr%d%n2,KSwfn%Lzd%Glr%d%n3,&
-             KSwfn%Lzd%Glr%mesh_coarse,&
+        call allocate_data_OCL(KSwfn%Lzd%Glr%mesh,&
              in%nspin,KSwfn%Lzd%Glr%wfd,KSwfn%orbs,GPU)
         if (iproc == 0) call yaml_comment('GPU data allocated')
         !if (iproc == 0) write(*,*)'GPU data allocated'
@@ -3749,11 +3754,11 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
  ! Daubechies to ISF
   npsir=1
   call initialize_work_arrays_sumrho(Lzd_old%Glr,.true.,w)
-  nbox = lzd_old%Glr%d%n1i*Lzd_old%Glr%d%n2i*Lzd_old%Glr%d%n3i
+  nbox = int(lzd_old%Glr%mesh%ndim)
 
   psir_old = f_malloc0((/ nbox, npsir, orbs%norbp /),id='psir_old')
-  psir = f_malloc0((/ lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i, npsir, orbs%norbp /),id='psir')
-  shift = f_malloc0((/ lzd%glr%d%n1i*lzd%glr%d%n2i*lzd%glr%d%n3i, 5 /),id='shift')
+  psir = f_malloc0((/ int(lzd%Glr%mesh%ndim), npsir, orbs%norbp /),id='psir')
+  shift = f_malloc0((/ int(lzd%glr%mesh%ndim), 5 /),id='shift')
 
   call f_zero(max(orbs%npsidim_comp,orbs%npsidim_orbs),psi(1))
   !call to_zero(lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*npsir*orbs%norbp,psir(1,1,1))
@@ -3816,15 +3821,15 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
 
      !$OMP PARALLEL DO DEFAULT(PRIVATE) SHARED(rxyz_old,rxyz,shift,gridx,gridy,gridz,xbox,ybox,zbox, &
      !$OMP& hhz,hhy,hhx,lzd,k) FIRSTPRIVATE(radius,cutoff)
-     do i3 = max(1, gridz-zbox), min(lzd%glr%d%n3i,gridz+zbox)
+     do i3 = max(1, gridz-zbox), min(lzd%glr%mesh%ndims(3),gridz+zbox)
         ii3 = i3-14
         zz = ii3*hhz
-        iz = (i3-1)*lzd%glr%d%n1i*lzd%glr%d%n2i
-        do i2 = max(1,gridy-ybox), min(lzd%glr%d%n2i,gridy+ybox)
+        iz = (i3-1)*lzd%glr%mesh%ndims(1)*lzd%glr%mesh%ndims(2)
+        do i2 = max(1,gridy-ybox), min(lzd%glr%mesh%ndims(2),gridy+ybox)
            ii2 = i2 - 14
            yz = ii2*hhy
-           iy = (i2-1)*lzd%glr%d%n1i
-           do i1 = max(1,gridx-xbox), min(lzd%glr%d%n1i,gridx+xbox)
+           iy = (i2-1)*lzd%glr%mesh%ndims(1)
+           do i1 = max(1,gridx-xbox), min(lzd%glr%mesh%ndims(1),gridx+xbox)
 
               ii1 = i1 - 14
               xz = ii1*hhx
@@ -3931,11 +3936,11 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
  do iorb = 1,orbs%norbp
   !$OMP PARALLEL DO DEFAULT(PRIVATE) SHARED(shift,hhx,hhy,hhz,hhx_old,hhy_old,hhz_old,lzd_old,lzd,atoms, &
   !$OMP& psir_old,psir,rxyz_old,rxyz,iorb)
-  do i3 = 1, lzd%glr%d%n3i
-      iz = (i3-1)*lzd%glr%d%n2i*lzd%glr%d%n1i
-    do i2 = 1, lzd%glr%d%n2i
-       iy = (i2-1)*lzd%glr%d%n1i
-      do i1 = 1, lzd%glr%d%n1i
+  do i3 = 1, lzd%glr%mesh%ndims(3)
+      iz = (i3-1)*lzd%glr%mesh%ndims(2)*lzd%glr%mesh%ndims(1)
+    do i2 = 1, lzd%glr%mesh%ndims(2)
+       iy = (i2-1)*lzd%glr%mesh%ndims(1)
+      do i1 = 1, lzd%glr%mesh%ndims(1)
 
          s1 = shift(i1+iy+iz,1)
          s2 = shift(i1+iy+iz,2)
@@ -3967,8 +3972,8 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
          dgrid2 = y - (p2-14)*hhy_old
          dgrid3 = z - (p3-14)*hhz_old
 
-         if(p1 < 2 .or. p1 > lzd_old%glr%d%n1i-1 .or. p2 < 2 .or. p2 > lzd_old%glr%d%n2i-1 .or. &
-            p3 < 2 .or. p3 > lzd_old%glr%d%n3i-1 ) then
+         if(p1 < 2 .or. p1 > lzd_old%glr%mesh%ndims(1)-1 .or. p2 < 2 .or. p2 > lzd_old%glr%mesh%ndims(2)-1 .or. &
+            p3 < 2 .or. p3 > lzd_old%glr%mesh%ndims(3)-1 ) then
             psir(i1+iy+iz,1,iorb) = 0.d0
             cycle
          end if
@@ -3977,8 +3982,8 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
            do l = -1,1
 
               l1 = (p1-1)
-              l2 = (p2+i-1)*lzd_old%glr%d%n1i
-              l3 = (p3+l-1)*lzd_old%glr%d%n2i*lzd_old%glr%d%n1i
+              l2 = (p2+i-1)*lzd_old%glr%mesh%ndims(1)
+              l3 = (p3+l-1)*lzd_old%glr%mesh%ndims(2)*lzd_old%glr%mesh%ndims(1)
 
               coeff(-1) = psir_old(l1+l2+l3,1,iorb)
 

@@ -623,9 +623,9 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
        atoms%astruct%ntypes,atoms%radii_cf,in%crmult,in%frmult)
 
   !variables substitution for the PSolver part
-  n1=KSwfn%Lzd%Glr%d%n1
-  n2=KSwfn%Lzd%Glr%d%n2
-  n3=KSwfn%Lzd%Glr%d%n3
+  n1=KSwfn%Lzd%Glr%mesh_coarse%ndims(1)-1
+  n2=KSwfn%Lzd%Glr%mesh_coarse%ndims(2)-1
+  n3=KSwfn%Lzd%Glr%mesh_coarse%ndims(3)-1
 
   !calculate the rhocore contribution to the energy value
   if (associated(denspot%rho_C)) then
@@ -858,7 +858,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      denspot%rho_work = f_malloc_ptr(max(denspot%dpbox%ndimrhopot,1),id='denspot%rho_work')
      !then calculate the contribution coming from the Hartree part
      ! keep only the essential part of the density, without the GGA bufffers
-     ioffset=kswfn%lzd%glr%d%n1i*kswfn%lzd%glr%d%n2i*denspot%dpbox%i3xcsh
+     ioffset=kswfn%lzd%glr%mesh%ndims(1)*kswfn%lzd%glr%mesh%ndims(2)*denspot%dpbox%i3xcsh
      !write(*,*) 'ioffset', ioffset
      if (denspot%dpbox%ndimrhopot>0) then
         call f_memcpy(n=denspot%dpbox%ndimpot,src=denspot%rhov(ioffset+1),&
@@ -985,9 +985,9 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   call f_free_ptr(denspot%V_ext)
 
   !variables substitution for the PSolver part
-  n1i=KSwfn%Lzd%Glr%d%n1i
-  n2i=KSwfn%Lzd%Glr%d%n2i
-  n3i=KSwfn%Lzd%Glr%d%n3i
+  n1i=KSwfn%Lzd%Glr%mesh%ndims(1)
+  n2i=KSwfn%Lzd%Glr%mesh%ndims(2)
+  n3i=KSwfn%Lzd%Glr%mesh%ndims(3)
 
   if (toi(inputpsi) /= INPUT_PSI_EMPTY) then
      !------------------------------------------------------------------------
@@ -1203,8 +1203,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
 
            !does it make sense to use GPU only for a one-shot sumrho?
            if (GPU%OCLconv) then
-              call allocate_data_OCL(KSwfn%Lzd%Glr%d%n1,KSwfn%Lzd%Glr%d%n2,KSwfn%Lzd%Glr%d%n3,&
-                   KSwfn%Lzd%Glr%mesh_coarse,&
+              call allocate_data_OCL(KSwfn%Lzd%Glr%mesh,&
                    in%nspin,KSwfn%Lzd%Glr%wfd,KSwfn%orbs,GPU)
            end if
 
@@ -1251,7 +1250,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
 
 
            call XC_potential(domain_geocode(atoms%astruct%dom),'D',iproc,nproc,bigdft_mpi%mpi_comm,&
-                KSwfn%Lzd%Glr%d%n1i,KSwfn%Lzd%Glr%d%n2i,KSwfn%Lzd%Glr%d%n3i,denspot%xc,&
+                KSwfn%Lzd%Glr%mesh%ndims(1),KSwfn%Lzd%Glr%mesh%ndims(2),KSwfn%Lzd%Glr%mesh%ndims(3),denspot%xc,&
                 denspot%dpbox%mesh%hgrids,&
                 denspot%rhov,energs%exc,energs%evxc,in%nspin,denspot%rho_C,&
                 denspot%rhohat,denspot%V_XC,xcstr,denspot%f_XC)
@@ -2136,7 +2135,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
 
      ! This seems to be necessary to get the correct value of xcstr.
      call XC_potential(domain_geocode(atoms%astruct%dom),'D',iproc,nproc,bigdft_mpi%mpi_comm,&
-          KSwfn%Lzd%Glr%d%n1i,KSwfn%Lzd%Glr%d%n2i,KSwfn%Lzd%Glr%d%n3i,denspot%xc,&
+          KSwfn%Lzd%Glr%mesh%ndims(1),KSwfn%Lzd%Glr%mesh%ndims(2),KSwfn%Lzd%Glr%mesh%ndims(3),denspot%xc,&
           denspot%dpbox%mesh%hgrids,&
           denspot%rhov,exc_fake,evxc_fake,nspin,denspot%rho_C,denspot%rhohat,&
           denspot%V_XC,xcstr)

@@ -130,7 +130,7 @@ subroutine sumrho(dpbox,orbs,Lzd,GPU,symObj,rhodsc,xc,psi,rho_p,mapping)
    end if
    !print *,'here',Lzd%linear,present(mapping),dpbox%iproc_world
    !write(*,*) 'iproc,rhoarray dim', iproc, Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*nrhotot,nspinn
-   rho_p = f_malloc_ptr((/ Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*rhodsc%nrhotot , nspinn /),id='rho_p')
+   rho_p = f_malloc_ptr((/ Lzd%Glr%mesh%ndims(1)*Lzd%Glr%mesh%ndims(2)*rhodsc%nrhotot , nspinn /),id='rho_p')
 
    !switch between GPU/CPU treatment of the density
    !here also one might decide to save the value of psir and of its laplacian 
@@ -159,7 +159,7 @@ subroutine sumrho(dpbox,orbs,Lzd,GPU,symObj,rhodsc,xc,psi,rho_p,mapping)
    else
       !initialize the rho array at 10^-20 instead of zero, due to the invcb ABINIT routine
       !otherwise use libXC routine
-      call xc_init_rho(xc, Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*rhodsc%nrhotot*nspinn,rho_p,dpbox%mpi_env%nproc)
+      call xc_init_rho(xc, Lzd%Glr%mesh%ndims(1)*Lzd%Glr%mesh%ndims(2)*rhodsc%nrhotot*nspinn,rho_p,dpbox%mpi_env%nproc)
 
       !for each of the orbitals treated by the processor build the partial densities
       call local_partial_density(dpbox%mpi_env%nproc,(rhodsc%icomm==1),dpbox%nscatterarr,&
@@ -393,7 +393,7 @@ subroutine local_partial_density(nproc,rsflag,nscatterarr,&
    type(locreg_descriptors), intent(in) :: lr
    integer, dimension(0:nproc-1,4), intent(in) :: nscatterarr !n3d,n3p,i3s+i3xcsh-1,i3xcsh
    real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor,orbs%norbp), intent(in) :: psi
-   real(dp), dimension(lr%d%n1i,lr%d%n2i,nrhotot,max(nspin,orbs%nspinor)), intent(inout) :: rho_p
+   real(dp), dimension(lr%mesh%ndims(1),lr%mesh%ndims(2),nrhotot,max(nspin,orbs%nspinor)), intent(inout) :: rho_p
    !local variables
    character(len=*), parameter :: subname='local_partial_density'
    integer :: iorb !n(c) i1,i2,i3,ii 
@@ -416,7 +416,7 @@ subroutine local_partial_density(nproc,rsflag,nscatterarr,&
       ncomplex=orbs%nspinor-1
    end if
 
-   psir = f_malloc((/ lr%d%n1i*lr%d%n2i*lr%d%n3i, npsir /),id='psir')
+   psir = f_malloc((/ int(lr%mesh%ndim), npsir /),id='psir')
    !initialisation
    !print *,iproc,'there'
    if (domain_geocode(lr%mesh%dom) == 'F') call f_zero(psir)
@@ -443,13 +443,13 @@ subroutine local_partial_density(nproc,rsflag,nscatterarr,&
 
             if (domain_geocode(lr%mesh%dom) == 'F') then
 
-               call partial_density_free(rsflag,nproc,lr%d%n1i,lr%d%n2i,lr%d%n3i,&
+               call partial_density_free(rsflag,nproc,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                   &   npsir,nspinn,nrhotot,&
                   &   hfac,nscatterarr,spinval,psir,rho_p,lr%bounds%ibyyzz_r)
 
             else
 
-               call partial_density(rsflag,nproc,lr%d%n1i,lr%d%n2i,lr%d%n3i,&
+               call partial_density(rsflag,nproc,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                   &   npsir,nspinn,nrhotot,&
                   &   hfac,nscatterarr,spinval,psir,rho_p)
 

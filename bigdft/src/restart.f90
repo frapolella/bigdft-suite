@@ -963,30 +963,30 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
   jstart=1
   jstart_tmp=1
 
-  n_tmp(1)=tmb%lzd%Llr(ilr_tmp)%d%n1
-  n_tmp(2)=tmb%lzd%Llr(ilr_tmp)%d%n2
-  n_tmp(3)=tmb%lzd%Llr(ilr_tmp)%d%n3
+  n_tmp(1)=tmb%lzd%Llr(ilr_tmp)%mesh_coarse%ndims(1)-1
+  n_tmp(2)=tmb%lzd%Llr(ilr_tmp)%mesh_coarse%ndims(2)-1
+  n_tmp(3)=tmb%lzd%Llr(ilr_tmp)%mesh_coarse%ndims(3)-1
 
-  ns_tmp(1)=tmb%lzd%Llr(ilr_tmp)%ns1
-  ns_tmp(2)=tmb%lzd%Llr(ilr_tmp)%ns2
-  ns_tmp(3)=tmb%lzd%Llr(ilr_tmp)%ns3
+  ns_tmp(1)=tmb%lzd%Llr(ilr_tmp)%nboxc(1,1)
+  ns_tmp(2)=tmb%lzd%Llr(ilr_tmp)%nboxc(1,2)
+  ns_tmp(3)=tmb%lzd%Llr(ilr_tmp)%nboxc(1,3)
 
-  nglr(1)=tmb%lzd%glr%d%n1
-  nglr(2)=tmb%lzd%glr%d%n2
-  nglr(3)=tmb%lzd%glr%d%n3
+  nglr(1)=tmb%lzd%glr%mesh_coarse%ndims(1)-1
+  nglr(2)=tmb%lzd%glr%mesh_coarse%ndims(2)-1
+  nglr(3)=tmb%lzd%glr%mesh_coarse%ndims(3)-1
 
   do iorb=1,tmb%orbs%norbp
       iiorb=tmb%orbs%isorb+iorb
       ilr=tmb%orbs%inwhichlocreg(iiorb)
       iiat=tmb%orbs%onwhichatom(iiorb)
 
-      n(1)=tmb%lzd%Llr(ilr)%d%n1
-      n(2)=tmb%lzd%Llr(ilr)%d%n2
-      n(3)=tmb%lzd%Llr(ilr)%d%n3
+      n(1)=tmb%lzd%Llr(ilr)%mesh_coarse%ndims(1)-1
+      n(2)=tmb%lzd%Llr(ilr)%mesh_coarse%ndims(2)-1
+      n(3)=tmb%lzd%Llr(ilr)%mesh_coarse%ndims(3)-1
 
-      ns(1)=tmb%lzd%Llr(ilr)%ns1
-      ns(2)=tmb%lzd%Llr(ilr)%ns2
-      ns(3)=tmb%lzd%Llr(ilr)%ns3
+      ns(1)=tmb%lzd%Llr(ilr)%nboxc(1,1)
+      ns(2)=tmb%lzd%Llr(ilr)%nboxc(1,2)
+      ns(3)=tmb%lzd%Llr(ilr)%nboxc(1,3)
 
       !theta=0.d0*(4.0_gp*atan(1.d0)/180.0_gp)
       !newz=(/1.0_gp,0.0_gp,0.0_gp/)
@@ -2372,7 +2372,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
   logical :: output_wahba !< output all information relating to rototranslations, only relevant if nfrag>1
   logical, dimension(:,:), allocatable :: mpi_has_frag
   logical :: skip, binary
-  integer :: itmb, jtmb, jat, ierr, imatformat_local
+  integer :: itmb, jtmb, jat, ierr, imatformat_local, n1, n2, n3
   integer :: stat(mpi_status_size)
   integer, dimension(2,3) :: nbox, nboxf
   type(domain) :: dom
@@ -2475,44 +2475,33 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
 
               ! read headers, reading lzd info directly into lzd_old, which is otherwise nullified
               call io_read_descr_linear(unitwf, (iformat == WF_FORMAT_PLAIN), iorb_old, eval, &
-                   Lzd_old%Llr(ilr)%d%n1,Lzd_old%Llr(ilr)%d%n2,Lzd_old%Llr(ilr)%d%n3, &
-                   Lzd_old%Llr(ilr)%ns1,Lzd_old%Llr(ilr)%ns2,Lzd_old%Llr(ilr)%ns3, lzd_old%hgrids, &
+                   nbox, lzd_old%hgrids, &
                    lstat, error, onwhichatom_tmp, Lzd_old%Llr(ilr)%locrad, Lzd_old%Llr(ilr)%locregCenter, &
                    confPotOrder, confPotprefac, wfd=Lzd_old%Llr(ilr)%wfd,&
               !nvctr_c=Lzd_old%Llr(ilr)%wfd%nvctr_c, nvctr_f=Lzd_old%Llr(ilr)%wfd%nvctr_f, &
                    nat=ref_frags(ifrag_ref)%astruct_frg%nat, &
                    rxyz_old=rxyz_old(:,isfat+1:isfat+ref_frags(ifrag_ref)%astruct_frg%nat))
+              n1 = nbox(2,1) - nbox(1,1)
+              n2 = nbox(2,2) - nbox(1,2)
+              n3 = nbox(2,3) - nbox(1,3)
                    !ref_frags(ifrag_ref)%astruct_frg%nat, rxyz_old(1,isfat+1))
 
               ! in general this might point to a different tmb
-              phi_array_old(iorbp)%psig = f_malloc_ptr((/ 0.to.Lzd_old%Llr(ilr)%d%n1 , 1.to.2 , &
-                   0.to.Lzd_old%Llr(ilr)%d%n2 , 1.to.2 , &
-                   0.to.Lzd_old%Llr(ilr)%d%n3 , 1.to.2 /),id='phi_array_old(iorbp)%psig')
+              phi_array_old(iorbp)%psig = f_malloc_ptr((/ 0.to.n1 , 1.to.2 , &
+                   0.to.n2 , 1.to.2 , 0.to.n3 , 1.to.2 /),id='phi_array_old(iorbp)%psig')
               call timing(iproc,'tmbrestart','OF')
 
               !read phig directly
               call timing(iproc,'readtmbfiles','ON')
               call read_psig(unitwf, (iformat == WF_FORMAT_PLAIN), Lzd_old%Llr(ilr)%wfd%nvctr_c, Lzd_old%Llr(ilr)%wfd%nvctr_f, &
-                   Lzd_old%Llr(ilr)%d%n1, Lzd_old%Llr(ilr)%d%n2, Lzd_old%Llr(ilr)%d%n3, phi_array_old(iorbp)%psig, lstat, error)
+                   n1, n2, n3, phi_array_old(iorbp)%psig, lstat, error)
               if (.not. lstat) call io_error(trim(error))
               call timing(iproc,'readtmbfiles','OF')
 
               call timing(iproc,'tmbrestart','ON')
 
               !as psig is already printed in the entire box initialize the lr with the complete box here
-              nbox(1,1)=Lzd_old%Llr(ilr)%ns1
-              nbox(2,1)=Lzd_old%Llr(ilr)%d%n1+Lzd_old%Llr(ilr)%ns1
-              nbox(1,2)=Lzd_old%Llr(ilr)%ns2
-              nbox(2,2)=Lzd_old%Llr(ilr)%d%n2+Lzd_old%Llr(ilr)%ns2
-              nbox(1,3)=Lzd_old%Llr(ilr)%ns3
-              nbox(2,3)=Lzd_old%Llr(ilr)%d%n3+Lzd_old%Llr(ilr)%ns3
-              nboxf(1,1)=tmb%lzd%glr%d%nfl1
-              nboxf(1,2)=tmb%lzd%glr%d%nfl2
-              nboxf(1,3)=tmb%lzd%glr%d%nfl3
-              
-              nboxf(2,1)=tmb%lzd%glr%d%nfu1
-              nboxf(2,2)=tmb%lzd%glr%d%nfu2
-              nboxf(2,3)=tmb%lzd%glr%d%nfu3
+              nboxf=tmb%lzd%glr%nboxf
                    
               !call lr_box(Lzd_old%Llr(ilr),tmb%lzd%glr,lzd_old%hgrids)!,nbox,.false.)
 !!$              call reset_lr(Lzd_old%Llr(ilr),'F',lzd_old%hgrids,nbox,tmb%lzd%glr%geocode)
@@ -3509,7 +3498,7 @@ subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,
   character(len =256) :: error
   logical :: lstat
   integer :: ilr, iorb_old, iorb, ispinor, iorb_out, iforb, isforb, isfat, iiorb, iorbp, ifrag, ifrag_ref, forb
-  integer, dimension(3) :: n_old, ns_old
+  integer, dimension(2,3) :: nb_old
   integer :: confPotOrder, iat,unitwf
   real(gp), dimension(3) :: hgrids_old
   real(kind=8) :: eval, confPotprefac
@@ -3583,8 +3572,8 @@ subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,
                           !& ref_frags(ifrag_ref)%fbasis%forbs,iforb,ispinor,iorb_out)
                  end if
 
-                 call io_read_descr_linear(unitwf,(iformat == WF_FORMAT_PLAIN), iorb_old, eval, n_old(1), n_old(2), n_old(3), &
-                      ns_old(1), ns_old(2), ns_old(3), hgrids_old, lstat, error, orbs%onwhichatom(iiorb), &
+                 call io_read_descr_linear(unitwf,(iformat == WF_FORMAT_PLAIN), iorb_old, eval, nb_old, &
+                      hgrids_old, lstat, error, orbs%onwhichatom(iiorb), &
                       locrad(iiorb), locregCenter, confPotOrder, confPotprefac)
 
                  orbs%onwhichatom(iiorb) = orbs%onwhichatom(iiorb) + isfat
@@ -3914,18 +3903,18 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
 
       ilr_old=ilr
 
-      n_old(1)=lzd_old%Llr(ilr_old)%d%n1
-      n_old(2)=lzd_old%Llr(ilr_old)%d%n2
-      n_old(3)=lzd_old%Llr(ilr_old)%d%n3
-      n(1)=tmb%lzd%Llr(ilr)%d%n1
-      n(2)=tmb%lzd%Llr(ilr)%d%n2
-      n(3)=tmb%lzd%Llr(ilr)%d%n3
-      ns_old(1)=lzd_old%Llr(ilr_old)%ns1
-      ns_old(2)=lzd_old%Llr(ilr_old)%ns2
-      ns_old(3)=lzd_old%Llr(ilr_old)%ns3
-      ns(1)=tmb%lzd%Llr(ilr)%ns1
-      ns(2)=tmb%lzd%Llr(ilr)%ns2
-      ns(3)=tmb%lzd%Llr(ilr)%ns3
+      n_old(1)=lzd_old%Llr(ilr_old)%mesh_coarse%ndims(1)-1
+      n_old(2)=lzd_old%Llr(ilr_old)%mesh_coarse%ndims(2)-1
+      n_old(3)=lzd_old%Llr(ilr_old)%mesh_coarse%ndims(3)-1
+      n(1)=tmb%lzd%Llr(ilr)%mesh_coarse%ndims(1)-1
+      n(2)=tmb%lzd%Llr(ilr)%mesh_coarse%ndims(2)-1
+      n(3)=tmb%lzd%Llr(ilr)%mesh_coarse%ndims(3)-1
+      ns_old(1)=lzd_old%Llr(ilr_old)%nboxc(1,1)
+      ns_old(2)=lzd_old%Llr(ilr_old)%nboxc(1,2)
+      ns_old(3)=lzd_old%Llr(ilr_old)%nboxc(1,3)
+      ns(1)=tmb%lzd%Llr(ilr)%nboxc(1,1)
+      ns(2)=tmb%lzd%Llr(ilr)%nboxc(1,2)
+      ns(3)=tmb%lzd%Llr(ilr)%nboxc(1,3)
 
       !theta=frag_trans(iorb)%theta!0.0d0*(4.0_gp*atan(1.d0)/180.0_gp)
       !newz=frag_trans(iorb)%rot_axis!(/1.0_gp,0.0_gp,0.0_gp/)
@@ -4628,7 +4617,8 @@ subroutine writemyproj(filename,iformat,orbs,hx,hy,hz,at,rxyz,nl,glr)
                     open(unit=99,file=trim(filename_out),status='unknown')
                  end if
                  call writeonewave(99,.not.lbin,iproj,&
-                      & glr%d%n1, glr%d%n2, glr%d%n3, &
+                      & glr%mesh_coarse%ndims(1)-1, &
+                      glr%mesh_coarse%ndims(2)-1, glr%mesh_coarse%ndims(3)-1, &
                       & hx,hy,hz, at%astruct%nat,rxyz, &
                       & psp_it%pspd%plr%wfd%nseg_c, psp_it%pspd%plr%wfd%nvctr_c, &
                       & psp_it%pspd%plr%wfd%keyglob, psp_it%pspd%plr%wfd%keyvglob, &

@@ -62,7 +62,7 @@ module compression
   public :: nullify_wfd_pointers
   public :: extract_from_box, extract_from_sphere
   public :: send_wfd_keys, recv_wfd_keys
-  public :: wfd_is_global
+  public :: wfd_is_global, wfd_to_logrids
 
   public :: deallocate_wfd_to_wfd
   public :: nullify_wfd_to_wfd,tolr_set_strategy
@@ -1115,7 +1115,7 @@ contains
     if (wfd%nseg_f > 0) then
        call segkeys_periodic(n1,n2,n3,nbox(1,1),nbox(2,1), nbox(1,2),nbox(2,2), &
             nbox(1,3),nbox(2,3),wfdG%nseg_f,wfdG%nvctr_f,&
-            wfdG%keygloc(1,wfdG%nseg_c+min(1,wfdG%nseg_f):),&
+            wfdG%keygloc(1,wfdG%nseg_c+min(1,wfdG%nseg_f)),&
             wfd%nseg_f,wfd%nvctr_f,&
             wfd%keygloc(1,wfd%nseg_c+1),&
             wfd%keyglob(1,wfd%nseg_c+1),&
@@ -1191,5 +1191,72 @@ contains
     call f_free(keygloc_tmp)
 
   end subroutine extract_from_sphere
+
+  subroutine wfd_to_logrids(n1,n2,n3,wfd,logrid_c,logrid_f)
+    use f_precisions, only: f_byte
+    use liborbs_errors
+    implicit none
+    !Arguments
+    integer, intent(in) :: n1,n2,n3
+    type(wavefunctions_descriptors), intent(in) :: wfd
+    logical(f_byte), dimension(n1,n2,n3), intent(out) :: logrid_c,logrid_f
+    !local variables
+    integer :: iseg,j0,j1,ii,i1,i2,i3,i0,nvctr_check,i,np
+
+    np=n1*n2
+
+    !coarse part
+    logrid_c(:,:,:)=.false.
+    !control variable
+    nvctr_check=0
+    !write(*,*) 'np, n1p1', np, n1p1
+    do iseg=1,wfd%nseg_c
+       j0=wfd%keygloc(1,iseg)
+       j1=wfd%keygloc(2,iseg)
+       ii=j0-1
+       i3=ii/np
+       ii=ii-i3*np
+       i2=ii/n1
+       i0=ii-i2*n1
+       i1=i0+j1-j0
+       do i=i0,i1
+          nvctr_check=nvctr_check+1
+          logrid_c(i+1,i2+1,i3+1)=.true.
+       end do
+    end do
+    !check
+    if (f_err_raise(nvctr_check /= wfd%nvctr_c, 'problem in wfd_to_logrid(coarse)', &
+         err_id = LIBORBS_COMPRESSION_ERROR())) return
+    !!do i3=0,n3
+    !!  do i2=0,n2
+    !!    do i1=0,n1
+    !!      write(700,'(a,3i9,l)') 'i1, i2, i3, logrid_c(i1,i2,i3)', i1, i2, i3, logrid_c(i1,i2,i3)
+    !!    end do
+    !!  end do
+    !!end do
+
+    !fine part
+    logrid_f(:,:,:)=.false.
+    !control variable
+    nvctr_check=0
+    do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
+       j0=wfd%keygloc(1,iseg)
+       j1=wfd%keygloc(2,iseg)
+       ii=j0-1
+       i3=ii/np
+       ii=ii-i3*np
+       i2=ii/n1
+       i0=ii-i2*n1
+       i1=i0+j1-j0
+       do i=i0,i1
+          nvctr_check=nvctr_check+1
+          logrid_f(i+1,i2+1,i3+1)=.true.
+       end do
+    end do
+    !check
+    if (f_err_raise(nvctr_check /= wfd%nvctr_f, 'problem in wfd_to_logrid(coarse)', &
+         err_id = LIBORBS_COMPRESSION_ERROR())) return
+
+  END SUBROUTINE wfd_to_logrids
 
 end module compression

@@ -18,6 +18,8 @@ import os
 parser = UniParse.UniParser(
     description='Regression checker', method='argparse')
 
+parser.option('-p', '--python', dest='python', default="python",
+              help="python executable (default: python)")
 parser.option('-f', '--fldiff', dest='fldiff', default="/dev/null",
               help="script file performing fldiff (default: /dev/null)",
               metavar='FILE')
@@ -67,7 +69,7 @@ def get_time(file):
 
 fldiff = args.fldiff
 tols = args.tols
-base = 'python ' + fldiff + ' -t ' + tols
+base = args.python + ' ' + fldiff + ' -t ' + tols
 only = args.exclusive
 
 for test in d_instr:

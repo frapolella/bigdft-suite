@@ -63,10 +63,10 @@ module communications_init
       collcom%imethod_overlap = imethod_overlap
 
       ! Split up the z dimension in disjoint pieces.
-      tt = real(lzd%glr%d%n3+1,kind=8)/real(nproc,kind=8)
+      tt = real(lzd%glr%mesh_coarse%ndims(3),kind=8)/real(nproc,kind=8)
       ii = floor(tt)
       n3p = ii
-      jjproc = lzd%glr%d%n3+1 - nproc*ii
+      jjproc = lzd%glr%mesh_coarse%ndims(3) - nproc*ii
       if (iproc<=jjproc-1) n3p = n3p + 1
       i=1
       do jproc=0,nproc-1
@@ -84,8 +84,8 @@ module communications_init
           iiorb = orbs%isorb+iorb
           !if (orbs%spinsgn(iiorb)<0.d0) cycle !consider only up orbitals
           ilr = orbs%inwhichlocreg(iiorb)
-          i3start = min(i3start,lzd%llr(ilr)%ns3)
-          i3end = max(i3end,lzd%llr(ilr)%ns3+lzd%llr(ilr)%d%n3)
+          i3start = min(i3start,lzd%llr(ilr)%nboxc(1,3))
+          i3end = max(i3end,lzd%llr(ilr)%nboxc(2,3))
           !j3start = min(j3start,modulo(lzd%llr(ilr)%ns3-lzd%llr(ilr)%ns3,lzd%llr(ilr)%d%n3)+1)
           !j3end = max(j3end,modulo(lzd%llr(ilr)%ns3+lzd%llr(ilr)%d%n3-lzd%llr(ilr)%ns3,lzd%llr(ilr)%d%n3)+1)
       end do
@@ -99,7 +99,7 @@ module communications_init
       j3start = i3start-i3start+1 !should give 1
       j3end = i3end-i3start+1
       ! Shrink if the extent is larger than the box
-      j3end=min(j3end,lzd%glr%d%n3+1)
+      j3end=min(j3end,lzd%glr%mesh_coarse%ndims(3))
 
       !if (i3end-i3start/=j3end-j3start) stop 'i3end-i3start/=j3end-j3start'
 
@@ -111,8 +111,10 @@ module communications_init
 
       !weightloc_c = f_malloc0((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,1.to.(i3end-i3start+1)/),id='weightloc_c')
       !weightloc_f = f_malloc0((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,1.to.(i3end-i3start+1)/),id='weightloc_f')
-      weightloc_c = f_malloc0((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,j3start.to.j3end/),id='weightloc_c')
-      weightloc_f = f_malloc0((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,j3start.to.j3end/),id='weightloc_f')
+      weightloc_c = f_malloc0((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
+           0.to.lzd%glr%mesh_coarse%ndims(2)-1,j3start.to.j3end/),id='weightloc_c')
+      weightloc_f = f_malloc0((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
+           0.to.lzd%glr%mesh_coarse%ndims(2)-1,j3start.to.j3end/),id='weightloc_f')
 
 
 
@@ -157,11 +159,15 @@ module communications_init
       !index_in_global_f=f_malloc((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,ii3min.to.ii3max/),id='index_in_global_f')
       !index_in_global_c=f_malloc((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,i3start.to.i3end/),id='index_in_global_c')
       !index_in_global_f=f_malloc((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,i3start.to.i3end/),id='index_in_global_f')
-      index_in_global_c=f_malloc((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,j3start.to.j3end/),id='index_in_global_c')
-      index_in_global_f=f_malloc((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,j3start.to.j3end/),id='index_in_global_f')
+      index_in_global_c=f_malloc((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
+           0.to.lzd%glr%mesh_coarse%ndims(2)-1,j3start.to.j3end/),id='index_in_global_c')
+      index_in_global_f=f_malloc((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
+           0.to.lzd%glr%mesh_coarse%ndims(2)-1,j3start.to.j3end/),id='index_in_global_f')
 
-      weightppp_c=f_malloc0((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,1.to.max(1,n3p)/),id='weightppp_c')
-      weightppp_f=f_malloc0((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,1.to.max(1,n3p)/),id='weightppp_c')
+      weightppp_c=f_malloc0((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
+           0.to.lzd%glr%mesh_coarse%ndims(2)-1,1.to.max(1,n3p)/),id='weightppp_c')
+      weightppp_f=f_malloc0((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
+           0.to.lzd%glr%mesh_coarse%ndims(2)-1,1.to.max(1,n3p)/),id='weightppp_c')
 
 
 
@@ -313,9 +319,11 @@ module communications_init
       type(local_zone_descriptors),intent(in) :: lzd
       !real(kind=8),dimension(0:lzd%glr%d%n1,0:lzd%glr%d%n2,1:(i3end-i3start+1)),intent(inout) :: weightloc_c, weightloc_f
       !real(kind=8),dimension(0:lzd%glr%d%n1,0:lzd%glr%d%n2,i3start:i3end),intent(inout) :: weightloc_c, weightloc_f
-      real(kind=8),dimension(0:lzd%glr%d%n1,0:lzd%glr%d%n2,j3start:j3end),intent(inout) :: weightloc_c, weightloc_f
+      real(kind=8),dimension(0:lzd%glr%mesh_coarse%ndims(1)-1,&
+           0:lzd%glr%mesh_coarse%ndims(2)-1,j3start:j3end),intent(inout) :: weightloc_c, weightloc_f
       type(fmpi_win) ,intent(inout) :: window_c, window_f
-      real(kind=8),dimension(0:lzd%glr%d%n1,0:lzd%glr%d%n2,1:max(1,n3p)),intent(out) :: weightppp_c, weightppp_f
+      real(kind=8),dimension(0:lzd%glr%mesh_coarse%ndims(1)-1,&
+           0:lzd%glr%mesh_coarse%ndims(2)-1,1:max(1,n3p)),intent(out) :: weightppp_c, weightppp_f
       real(kind=8),intent(out) :: weight_c_tot_check, weight_f_tot_check
 
       ! Local variables
@@ -334,7 +342,7 @@ module communications_init
 
       call f_routine(id='get_weights')
 
-      ii=(lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)*(lzd%glr%d%n3+1)
+      ii=int(lzd%glr%mesh_coarse%ndim)
 
 
 !      orbs_it=>orbital_iterator(orbs)
@@ -360,7 +368,7 @@ module communications_init
 
       !@NEW ##################################
       ! coarse part
-      ncount = (lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)
+      ncount = lzd%glr%mesh_coarse%ndims(1)*lzd%glr%mesh_coarse%ndims(2)
       reducearr = f_malloc(ncount,id='reducearr')
 
 
@@ -373,10 +381,10 @@ module communications_init
           communicate = .true.
           ilr = orbs%inwhichlocreg(iiorb)
           isize = isize + lzd%llr(ilr)%wfd%nvctr_c
-          ii3s = lzd%llr(ilr)%ns3
-          ii3e = ii3s + lzd%llr(ilr)%d%n3
-          n1p1=lzd%glr%d%n1+1
-          np=n1p1*(lzd%glr%d%n2+1)
+          ii3s = lzd%llr(ilr)%nboxc(1,3)
+          ii3e = lzd%llr(ilr)%nboxc(2,3)
+          n1p1=lzd%glr%mesh_coarse%ndims(1)
+          np=n1p1*lzd%glr%mesh_coarse%ndims(2)
 
           call distribute_on_threads(1, ii3e-ii3s+1, nthread, ise)
 
@@ -400,13 +408,15 @@ module communications_init
                       ii3=i3
 
                       !write(*,*) 'ithread, jj3, ise(:,ithread)',ithread, jj3, ise(:,ithread)
-                      jj3=modulo(ii3-i3start,(lzd%glr%d%n3+1))+1
+                      jj3=modulo(ii3-i3start,lzd%glr%mesh_coarse%ndims(3))+1
                       if (jj3>j3end) then
-                          write(*,'(a,5i8)') 'ii3, i3start, lzd%glr%d%n3, jj3, j3end', ii3, i3start, lzd%glr%d%n3, jj3, j3end
+                         write(*,'(a,5i8)') 'ii3, i3start, lzd%glr%d%n3, jj3, j3end',&
+                              ii3, i3start, lzd%glr%mesh_coarse%ndims(3)-1, jj3, j3end
                           call f_err_throw('strange 2.1')
                       end if
                       if (jj3<j3start) then
-                          write(*,'(a,5i8)') 'ii3, i3start, lzd%glr%d%n3, jj3, j3start', ii3, i3start, lzd%glr%d%n3, jj3, j3start
+                         write(*,'(a,5i8)') 'ii3, i3start, lzd%glr%d%n3, jj3, j3start', &
+                              ii3, i3start, lzd%glr%mesh_coarse%ndims(3)-1, jj3, j3start
                           call f_err_throw('strange 2.2')
                       end if
                       ii=ii-i3*np
@@ -442,14 +452,15 @@ module communications_init
 
       if (nproc>1) then
          !window_c = mpiwindow((lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)*n3p, weightppp_c(0,0,1), bigdft_mpi%mpi_comm)
-         call fmpi_win_create(window_c,weightppp_c(0,0,1),(lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)*n3p,bigdft_mpi%mpi_comm)
+         call fmpi_win_create(window_c,weightppp_c(0,0,1),&
+              lzd%glr%mesh_coarse%ndims(1)*lzd%glr%mesh_coarse%ndims(2)*n3p,bigdft_mpi%mpi_comm)
          call fmpi_win_fence(window_c,FMPI_WIN_OPEN)
       end if
 
 
       if (communicate) then
           call communicate_weights(iproc, nproc, i3start, j3start, j3end, &
-               lzd%glr%d%n1, lzd%glr%d%n2, lzd%glr%d%n3, n3p, &
+               lzd%glr%mesh_coarse%ndims(1)-1, lzd%glr%mesh_coarse%ndims(2)-1, lzd%glr%mesh_coarse%ndims(3)-1, n3p, &
                i3startend, weightloc_c, weightppp_c, window_c)
           !!do jproc=0,nproc-1
           !!    !Check whether there is an overlap
@@ -495,11 +506,11 @@ module communications_init
           communicate = .true.
           ilr = orbs%inwhichlocreg(iiorb)
           isize = isize + lzd%llr(ilr)%wfd%nvctr_f
-          ii3s = lzd%llr(ilr)%ns3
-          ii3e = ii3s + lzd%llr(ilr)%d%n3
+          ii3s = lzd%llr(ilr)%nboxc(1,3)
+          ii3e = lzd%llr(ilr)%nboxc(2,3)
 
-          n1p1=lzd%glr%d%n1+1
-          np=n1p1*(lzd%glr%d%n2+1)
+          n1p1=lzd%glr%mesh_coarse%ndims(1)
+          np=n1p1*lzd%glr%mesh_coarse%ndims(2)
 
           call distribute_on_threads(1, ii3e-ii3s+1, nthread, ise)
 
@@ -523,13 +534,15 @@ module communications_init
                       ii=j0-1
                       i3=ii/np
                       ii3=i3
-                      jj3=modulo(ii3-i3start,(lzd%glr%d%n3+1))+1
+                      jj3=modulo(ii3-i3start,lzd%glr%mesh_coarse%ndims(3))+1
                       if (jj3>j3end) then
-                          write(*,'(a,5i8)') 'ii3, i3start, lzd%glr%d%n3, jj3, j3end', ii3, i3start, lzd%glr%d%n3, jj3, j3end
+                         write(*,'(a,5i8)') 'ii3, i3start, lzd%glr%d%n3, jj3, j3end', &
+                              ii3, i3start, lzd%glr%mesh_coarse%ndims(3)-1, jj3, j3end
                           call f_err_throw('strange 1.1')
                       end if
                       if (jj3<j3start) then
-                          write(*,'(a,5i8)') 'ii3, i3start, lzd%glr%d%n3, jj3, j3start', ii3, i3start, lzd%glr%d%n3, jj3, j3start
+                         write(*,'(a,5i8)') 'ii3, i3start, lzd%glr%d%n3, jj3, j3start', &
+                              ii3, i3start, lzd%glr%mesh_coarse%ndims(3)-1, jj3, j3start
                           call f_err_throw('strange 1.2')
                       end if
                       ii=ii-i3*np
@@ -563,13 +576,15 @@ module communications_init
 
       if (nproc>1) then
          !window_f = mpiwindow((lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)*n3p, weightppp_f(0,0,1), bigdft_mpi%mpi_comm)
-         call fmpi_win_create(window_f,weightppp_f(0,0,1),(lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)*n3p,bigdft_mpi%mpi_comm)
+         call fmpi_win_create(window_f,weightppp_f(0,0,1),&
+              lzd%glr%mesh_coarse%ndims(1)*lzd%glr%mesh_coarse%ndims(2)*n3p,bigdft_mpi%mpi_comm)
          call fmpi_win_fence(window_f,FMPI_WIN_OPEN)
       end if
 
       if (communicate) then
           call communicate_weights(iproc, nproc, i3start, j3start, j3end, &
-               lzd%glr%d%n1, lzd%glr%d%n2, lzd%glr%d%n3, n3p, &
+               lzd%glr%mesh_coarse%ndims(1)-1, lzd%glr%mesh_coarse%ndims(2)-1, &
+               lzd%glr%mesh_coarse%ndims(3)-1, n3p, &
                i3startend, weightloc_f, weightppp_f, window_f)
           !!do jproc=0,nproc-1
           !!    !Check whether there is an overlap
@@ -634,7 +649,8 @@ module communications_init
       type(local_zone_descriptors),intent(in) :: lzd
       type(fmpi_win), intent(inout) :: window_c, window_f
       real(kind=8),intent(in) :: weight_c_tot_check, weight_f_tot_check
-      real(kind=8),dimension(0:lzd%glr%d%n1,0:lzd%glr%d%n2,1:max(1,n3p)),intent(inout) :: weightppp_c, weightppp_f
+      real(kind=8),dimension(0:lzd%glr%mesh_coarse%ndims(1)-1,&
+           0:lzd%glr%mesh_coarse%ndims(2)-1,1:max(1,n3p)),intent(inout) :: weightppp_c, weightppp_f
       real(kind=8),intent(out) :: weight_tot_c, weight_tot_f
       integer,dimension(2,0:nproc-1),intent(out) :: istartend_c, istartend_f
       integer,intent(out) :: istartp_seg_c, iendp_seg_c, istartp_seg_f, iendp_seg_f
@@ -688,8 +704,8 @@ module communications_init
 
       weight_tot_c = 0.d0
       do i3=1,n3p
-          do i2=0,lzd%glr%d%n2
-              do i1=0,lzd%glr%d%n1
+          do i2=0,lzd%glr%mesh_coarse%ndims(2)-1
+              do i1=0,lzd%glr%mesh_coarse%ndims(1)-1
                   weightppp_c(i1,i2,i3)=weightppp_c(i1,i2,i3)**2
                   weight_tot_c = weight_tot_c + weightppp_c(i1,i2,i3)
               end do
@@ -762,8 +778,8 @@ module communications_init
           end if
 
           ! Determine the number of grid points handled by each process
-          n1p1=lzd%glr%d%n1+1
-          np=n1p1*(lzd%glr%d%n2+1)
+          n1p1=lzd%glr%mesh_coarse%ndims(1)
+          np=n1p1*lzd%glr%mesh_coarse%ndims(2)
           do iseg=1,lzd%glr%wfd%nseg_c
               j0=lzd%glr%wfd%keyglob(1,iseg)
               j1=lzd%glr%wfd%keyglob(2,iseg)
@@ -797,8 +813,8 @@ module communications_init
               istartend_c(1,0) = 1
               istartendseg_c(1,0) = 1
           end if
-          n1p1=lzd%glr%d%n1+1
-          np=n1p1*(lzd%glr%d%n2+1)
+          n1p1=lzd%glr%mesh_coarse%ndims(1)
+          np=n1p1*lzd%glr%mesh_coarse%ndims(2)
           jjjproc = 0
           do iseg=1,lzd%glr%wfd%nseg_c
               j0=lzd%glr%wfd%keyglob(1,iseg)
@@ -946,8 +962,8 @@ module communications_init
 
       weight_tot_f = 0.d0
       do i3=1,n3p
-          do i2=0,lzd%glr%d%n2
-              do i1=0,lzd%glr%d%n1
+          do i2=0,lzd%glr%mesh_coarse%ndims(2)-1
+              do i1=0,lzd%glr%mesh_coarse%ndims(1)-1
                   weightppp_f(i1,i2,i3)=weightppp_f(i1,i2,i3)**2
                   weight_tot_f = weight_tot_f + weightppp_f(i1,i2,i3)
               end do
@@ -1010,8 +1026,8 @@ module communications_init
           end if
 
           ! Determine the number of grid points handled by each process
-          n1p1=lzd%glr%d%n1+1
-          np=n1p1*(lzd%glr%d%n2+1)
+          n1p1=lzd%glr%mesh_coarse%ndims(1)
+          np=n1p1*lzd%glr%mesh_coarse%ndims(2)
           istart=lzd%glr%wfd%nseg_c+min(1,lzd%glr%wfd%nseg_f)
           iend=istart+lzd%glr%wfd%nseg_f-1
           if (istart<=iend) then
@@ -1044,8 +1060,8 @@ module communications_init
           !!write(*,'(a,i7,f14.1,2i9)') 'start: iproc, tt, iitot, jjproc', iproc, tt, iitot, jjproc
           !!write(*,'(a,i5,100f12.1)') 'iproc, weights_f_startend', iproc, weights_f_startend
           ! only do this on task 0 due to the allreduce later
-          n1p1=lzd%glr%d%n1+1
-          np=n1p1*(lzd%glr%d%n2+1)
+          n1p1=lzd%glr%mesh_coarse%ndims(1)
+          np=n1p1*lzd%glr%mesh_coarse%ndims(2)
           istart=lzd%glr%wfd%nseg_c+min(1,lzd%glr%wfd%nseg_f)
           iend=istart+lzd%glr%wfd%nseg_f-1
           if (iproc==0) then
@@ -1593,7 +1609,8 @@ module communications_init
     ! Calling arguments
     type(locreg_descriptors),intent(in) :: lr
     integer,intent(in) :: ii3min, ii3max, jj3min
-    integer,dimension(0:lr%d%n1,0:lr%d%n2,ii3min:ii3max),intent(out) :: index_in_global_c, index_in_global_f
+    integer,dimension(0:lr%mesh_coarse%ndims(1)-1,0:lr%mesh_coarse%ndims(2)-1,ii3min:ii3max),&
+         intent(out) :: index_in_global_c, index_in_global_f
 
     ! Local variables
     integer :: iitot, iseg, j0, j1, ii, i1, i2, i3, i0, i, istart, iend, np, n1p1, jj3
@@ -1604,14 +1621,14 @@ module communications_init
     ! (i3<ii3min .or. i3>ii3max)
 
     iitot=0
-    n1p1=lr%d%n1+1
-    np=n1p1*(lr%d%n2+1)
+    n1p1=lr%mesh_coarse%ndims(1)
+    np=n1p1*lr%mesh_coarse%ndims(2)
     do iseg=1,lr%wfd%nseg_c
        j0=lr%wfd%keyglob(1,iseg)
        j1=lr%wfd%keyglob(2,iseg)
        ii=j0-1
        i3=ii/np
-       jj3=modulo(i3-jj3min,(lr%d%n3+1))+1
+       jj3=modulo(i3-jj3min,lr%mesh_coarse%ndims(3))+1
        ii=ii-i3*np
        i2=ii/n1p1
        i0=ii-i2*n1p1
@@ -1635,7 +1652,7 @@ module communications_init
        j1=lr%wfd%keyglob(2,iseg)
        ii=j0-1
        i3=ii/np
-       jj3=modulo(i3-jj3min,(lr%d%n3+1))+1
+       jj3=modulo(i3-jj3min,lr%mesh_coarse%ndims(3))+1
        ii=ii-i3*np
        i2=ii/n1p1
        i0=ii-i2*n1p1
@@ -1671,7 +1688,8 @@ module communications_init
       type(orbitals_data),intent(in) :: orbs
       type(local_zone_descriptors),intent(in) :: lzd
       integer,dimension(2,0:nproc-1),intent(in) :: istartend_c, istartend_f
-      integer,dimension(0:lzd%glr%d%n1,0:lzd%glr%d%n2,ii3min:ii3max),intent(in) :: index_in_global_c, index_in_global_f
+      integer,dimension(0:lzd%glr%mesh_coarse%ndims(1)-1,0:lzd%glr%mesh_coarse%ndims(2)-1,ii3min:ii3max),&
+           intent(in) :: index_in_global_c, index_in_global_f
       integer,intent(in) :: nvalp_c, nvalp_f
       integer,dimension(0:nproc-1),intent(out) :: nsendcounts_c, nsenddspls_c, nrecvcounts_c, nrecvdspls_c
       integer,dimension(0:nproc-1),intent(out) :: nsendcounts_f, nsenddspls_f, nrecvcounts_f, nrecvdspls_f
@@ -1697,15 +1715,15 @@ module communications_init
           if (lzd%llr(ilr)%wfd%nseg_c>0) then
               !!n1p1=lzd%llr(ilr)%d%n1+1
               !!np=n1p1*(lzd%llr(ilr)%d%n2+1)
-              n1p1=lzd%glr%d%n1+1
-              np=n1p1*(lzd%glr%d%n2+1)
+              n1p1=lzd%glr%mesh_coarse%ndims(1)
+              np=n1p1*lzd%glr%mesh_coarse%ndims(2)
               !$omp do firstprivate(ilr) reduction(+:nsendcounts_c)
               do iseg=1,lzd%llr(ilr)%wfd%nseg_c
                   j0=lzd%llr(ilr)%wfd%keyglob(1,iseg)
                   j1=lzd%llr(ilr)%wfd%keyglob(2,iseg)
                   ii=j0-1
                   i3=ii/np
-                  jj3=modulo(i3-jj3min,(lzd%glr%d%n3+1))+1
+                  jj3=modulo(i3-jj3min,lzd%glr%mesh_coarse%ndims(3))+1
                   ii=ii-i3*np
                   i2=ii/n1p1
                   i0=ii-i2*n1p1
@@ -1742,15 +1760,15 @@ module communications_init
           if (istart<iend) then
               !n1p1=lzd%llr(ilr)%d%n1+1
               !np=n1p1*(lzd%llr(ilr)%d%n2+1)
-              n1p1=lzd%glr%d%n1+1
-              np=n1p1*(lzd%glr%d%n2+1)
+              n1p1=lzd%glr%mesh_coarse%ndims(1)
+              np=n1p1*lzd%glr%mesh_coarse%ndims(2)
               !$omp do firstprivate(ilr) reduction(+:nsendcounts_f)
               do iseg=istart,iend
                   j0=lzd%llr(ilr)%wfd%keyglob(1,iseg)
                   j1=lzd%llr(ilr)%wfd%keyglob(2,iseg)
                   ii=j0-1
                   i3=ii/np
-                  jj3=modulo(i3-jj3min,(lzd%glr%d%n3+1))+1
+                  jj3=modulo(i3-jj3min,lzd%glr%mesh_coarse%ndims(3))+1
                   ii=ii-i3*np
                   i2=ii/n1p1
                   i0=ii-i2*n1p1
@@ -1871,7 +1889,8 @@ module communications_init
       type(local_zone_descriptors),intent(in):: lzd
       integer,dimension(2,0:nproc-1),intent(in):: istartend_c, istartend_f
       real(kind=8),intent(in):: weightp_c, weightp_f
-      real(kind=8),dimension(0:lzd%glr%d%n1,0:lzd%glr%d%n2,1:max(1,n3p)),intent(in),target :: weightppp_c, weightppp_f
+      real(kind=8),dimension(0:lzd%glr%mesh_coarse%ndims(1)-1,0:lzd%glr%mesh_coarse%ndims(2)-1,1:max(1,n3p)),&
+           intent(in),target :: weightppp_c, weightppp_f
       integer,dimension(nptsp_c),intent(out):: norb_per_gridpoint_c
       integer,dimension(nptsp_f),intent(out):: norb_per_gridpoint_f
 
@@ -1892,8 +1911,8 @@ module communications_init
       icheck_f = 0
       iipt=0
 
-      n1p1=lzd%glr%d%n1+1
-      np=n1p1*(lzd%glr%d%n2+1)
+      n1p1=lzd%glr%mesh_coarse%ndims(1)
+      np=n1p1*lzd%glr%mesh_coarse%ndims(2)
 
 
       !@NEW ######################################
@@ -1905,7 +1924,8 @@ module communications_init
            i3min_c = (lzd%glr%wfd%keyglob(1,istartp_seg_c)-1)/np + 1
            i3max_c = (lzd%glr%wfd%keyglob(2,iendp_seg_c)-1)/np + 1
 
-           workrecv_c = f_malloc_ptr((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,i3min_c.to.i3max_c/),id='workrecv')
+           workrecv_c = f_malloc_ptr((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
+                0.to.lzd%glr%mesh_coarse%ndims(2)-1,i3min_c.to.i3max_c/),id='workrecv')
 
            i3s_par = f_malloc0(0.to.nproc-1,id='i3s_par')
            i3s_par(iproc)=i3s
@@ -1924,14 +1944,15 @@ module communications_init
            !!call mpi_win_fence(mpi_mode_noprecede, window, ierr)
            call mpi_type_size(mpi_double_precision, size_of_double, ierr)
            !window = mpiwindow((lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)*n3p, weightppp_c(0,0,1), bigdft_mpi%mpi_comm)
-           call fmpi_win_create(window,weightppp_c(0,0,1),(lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)*n3p,bigdft_mpi%mpi_comm)
+           call fmpi_win_create(window,weightppp_c(0,0,1),&
+                lzd%glr%mesh_coarse%ndims(1)*lzd%glr%mesh_coarse%ndims(2)*n3p,bigdft_mpi%mpi_comm)
            call fmpi_win_fence(window,FMPI_WIN_OPEN)
            do jproc=0,nproc-1
                ! Check whether ther is an overlap
                is = max(i3min_c,i3s_par(jproc))
                ie = min(i3max_c,i3s_par(jproc)+n3_par(jproc)-1)
                if (ie-is>=0) then
-                   ncount = (ie-is+1)*(lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)
+                   ncount = (ie-is+1)*lzd%glr%mesh_coarse%ndims(1)*lzd%glr%mesh_coarse%ndims(2)
                    !write(*,'(9(a,i0),a)') 'process ',iproc,'(i3min=',i3min_c,',i3max=',i3max_c,') gets ',(ie-is+1), &
                    !                    ' lines at ',is,' from ',is-i3s_par(jproc)+1,' on process ', &
                    !                    jproc,'(i3s=',i3s_par(jproc),',n3p=',n3_par(jproc),')'
@@ -1940,7 +1961,8 @@ module communications_init
                    !     int((is-i3s_par(jproc))*(lzd%glr%d%n1+1)*(lzd%glr%d%n2+1),kind=mpi_address_kind), &
                    !     ncount, mpi_double_precision, window, ierr)
                    call fmpi_get(workrecv_c(0,0,is),count=ncount,target_rank=jproc,&
-                        target_disp=int((is-i3s_par(jproc)),fmpi_address)*(lzd%glr%d%n1+1)*(lzd%glr%d%n2+1),&
+                        target_disp=int((is-i3s_par(jproc)),&
+                        fmpi_address)*lzd%glr%mesh_coarse%ndims(1)*lzd%glr%mesh_coarse%ndims(2),&
                         win=window)
                    !else
                    !    ncount = (lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)*(lzd%glr%d%n3+1)
@@ -2015,7 +2037,8 @@ module communications_init
            i3min_f = (lzd%glr%wfd%keyglob(1,istartp_seg_f)-1)/np + 1
            i3max_f = (lzd%glr%wfd%keyglob(2,iendp_seg_f)-1)/np + 1
 
-           workrecv_f = f_malloc_ptr((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,i3min_f.to.i3max_f/),id='workrecv')
+           workrecv_f = f_malloc_ptr((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
+                0.to.lzd%glr%mesh_coarse%ndims(2)-1,i3min_f.to.i3max_f/),id='workrecv')
 
            i3s_par = f_malloc0(0.to.nproc-1,id='i3s_par')
            i3s_par(iproc)=i3s
@@ -2035,14 +2058,15 @@ module communications_init
            !!call mpi_win_fence(mpi_mode_noprecede, window, ierr)
            call mpi_type_size(mpi_double_precision, size_of_double, ierr)
            !window = mpiwindow((lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)*n3p, weightppp_f(0,0,1), bigdft_mpi%mpi_comm)
-           call fmpi_win_create(window,weightppp_f(0,0,1),(lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)*n3p,bigdft_mpi%mpi_comm)
+           call fmpi_win_create(window,weightppp_f(0,0,1),lzd%glr%mesh_coarse%ndims(1)*&
+                lzd%glr%mesh_coarse%ndims(2)*n3p,bigdft_mpi%mpi_comm)
            call fmpi_win_fence(window,FMPI_WIN_OPEN)
            do jproc=0,nproc-1
                ! Check whether ther is an overlap
                is = max(i3min_f,i3s_par(jproc))
                ie = min(i3max_f,i3s_par(jproc)+n3_par(jproc)-1)
                if (ie-is>=0) then
-                   ncount = (ie-is+1)*(lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)
+                   ncount = (ie-is+1)*lzd%glr%mesh_coarse%ndims(1)*lzd%glr%mesh_coarse%ndims(2)
                    !!write(*,'(9(a,i0),a)') 'process ',iproc,'(i3min=',i3min_f,',i3max=',i3max_f,') gets ',(ie-is+1), &
                    !!                    ' lines at ',is,' from ',is-i3s_par(jproc)+1,' on process ', &
                    !!                    jproc,'(i3s=',i3s_par(jproc),',n3p=',n3_par(jproc),')'
@@ -2050,7 +2074,8 @@ module communications_init
                    !     int((is-i3s_par(jproc))*(lzd%glr%d%n1+1)*(lzd%glr%d%n2+1),kind=mpi_address_kind), &
                    !     ncount, mpi_double_precision, window, ierr)
                    call fmpi_get(workrecv_f(0,0,is),count=ncount,target_rank=jproc,&
-                        target_disp=int((is-i3s_par(jproc)),fmpi_address)*(lzd%glr%d%n1+1)*(lzd%glr%d%n2+1),&
+                        target_disp=int((is-i3s_par(jproc)),fmpi_address)*&
+                        lzd%glr%mesh_coarse%ndims(1)*lzd%glr%mesh_coarse%ndims(2),&
                         win=window)
                end if
            end do
@@ -2145,7 +2170,8 @@ module communications_init
       integer,dimension(2,0:nproc-1),intent(in) :: istartend_c, istartend_f
       integer,dimension(0:nproc-1),intent(in) :: nsendcounts_c, nsenddspls_c, nrecvcounts_c, nrecvdspls_c
       integer,dimension(0:nproc-1),intent(in) :: nsendcounts_f, nsenddspls_f, nrecvcounts_f, nrecvdspls_f
-      integer,dimension(0:lzd%glr%d%n1,0:lzd%glr%d%n2,ii3min:ii3max),intent(in) :: index_in_global_c, index_in_global_f
+      integer,dimension(0:lzd%glr%mesh_coarse%ndims(1)-1,0:lzd%glr%mesh_coarse%ndims(2)-1,ii3min:ii3max),&
+           intent(in) :: index_in_global_c, index_in_global_f
       real(kind=8),intent(in) :: weightp_c, weightp_f
       integer,dimension(ndimpsi_c),intent(out) :: isendbuf_c, irecvbuf_c
       integer,dimension(ndimpsi_f),intent(out) :: isendbuf_f, irecvbuf_f
@@ -2206,15 +2232,15 @@ module communications_init
           ilr=orbs%inwhichlocreg(iiorb)
           !n1p1=lzd%llr(ilr)%d%n1+1
           !np=n1p1*(lzd%llr(ilr)%d%n2+1)
-          n1p1=lzd%glr%d%n1+1
-          np=n1p1*(lzd%glr%d%n2+1)
+          n1p1=lzd%glr%mesh_coarse%ndims(1)
+          np=n1p1*lzd%glr%mesh_coarse%ndims(2)
           do iseg=1,lzd%llr(ilr)%wfd%nseg_c
               !jj=lzd%llr(ilr)%wfd%keyvglob(iseg)
               j0=lzd%llr(ilr)%wfd%keyglob(1,iseg)
               j1=lzd%llr(ilr)%wfd%keyglob(2,iseg)
               ii=j0-1
               i3=ii/np
-              jj3=modulo(i3-jj3min,(lzd%glr%d%n3+1))+1
+              jj3=modulo(i3-jj3min,lzd%glr%mesh_coarse%ndims(3))+1
               ii=ii-i3*np
               i2=ii/n1p1
               i0=ii-i2*n1p1
@@ -2282,15 +2308,15 @@ module communications_init
          iend=istart+lzd%llr(ilr)%wfd%nseg_f-1
          !n1p1=lzd%llr(ilr)%d%n1+1
          !np=n1p1*(lzd%llr(ilr)%d%n2+1)
-         n1p1=lzd%glr%d%n1+1
-         np=n1p1*(lzd%glr%d%n2+1)
+         n1p1=lzd%glr%mesh_coarse%ndims(1)
+         np=n1p1*lzd%glr%mesh_coarse%ndims(2)
          do iseg=istart,iend
             !jj=lzd%llr(ilr)%wfd%keyvglob(iseg)
             j0=lzd%llr(ilr)%wfd%keyglob(1,iseg)
             j1=lzd%llr(ilr)%wfd%keyglob(2,iseg)
             ii=j0-1
             i3=ii/np
-            jj3=modulo(i3-jj3min,(lzd%glr%d%n3+1))+1
+            jj3=modulo(i3-jj3min,lzd%glr%mesh_coarse%ndims(3))+1
             ii=ii-i3*np
             i2=ii/n1p1
             i0=ii-i2*n1p1
@@ -2635,9 +2661,11 @@ module communications_init
       integer,dimension(0:nproc-1),intent(in) :: nrecvcounts_c, nrecvcounts_f
       integer,dimension(ndimind_c),intent(in) :: indexrecvbuf_c
       integer,dimension(ndimind_f),intent(in) :: indexrecvbuf_f
-      real(kind=8),dimension(0:lzd%glr%d%n1,0:lzd%glr%d%n2,i3min_c:i3max_c),intent(out) :: weight_c
-      real(kind=8),dimension(0:lzd%glr%d%n1,0:lzd%glr%d%n2,i3min_f:i3max_f),intent(out) :: weight_f
-      integer,dimension((lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)*(lzd%glr%d%n3+1)),intent(out) :: gridpoint_start_c, gridpoint_start_f
+      real(kind=8),dimension(0:lzd%glr%mesh_coarse%ndims(1)-1,0:lzd%glr%mesh_coarse%ndims(2)-1,i3min_c:i3max_c),&
+           intent(out) :: weight_c
+      real(kind=8),dimension(0:lzd%glr%mesh_coarse%ndims(1)-1,0:lzd%glr%mesh_coarse%ndims(2)-1,i3min_f:i3max_f),&
+           intent(out) :: weight_f
+      integer,dimension(lzd%glr%mesh_coarse%ndim),intent(out) :: gridpoint_start_c, gridpoint_start_f
 
       ! Local variables
       integer :: i, ii, jj, i1, i2, i3, n1p1, np
@@ -2649,8 +2677,8 @@ module communications_init
       call f_zero(weight_c)
       call f_zero(weight_f)
 
-      n1p1=lzd%glr%d%n1+1
-      np=n1p1*(lzd%glr%d%n2+1)
+      n1p1=lzd%glr%mesh_coarse%ndims(1)
+      np=n1p1*lzd%glr%mesh_coarse%ndims(2)
 
       !!$omp parallel default(private) shared(lzd,nrecvcounts_c,indexrecvbuf_c,weight_c,gridpoint_start_c) &
       !!$omp shared(nrecvcounts_f,indexrecvbuf_f,weight_f,gridpoint_start_f,np,n1p1)
@@ -2673,9 +2701,9 @@ module communications_init
       ii=1
       i=0
       !gridpoint_start_c=0
-      do i3=0,lzd%glr%d%n3
-          do i2=0,lzd%glr%d%n2
-              do i1=0,lzd%glr%d%n1
+      do i3=0,lzd%glr%mesh_coarse%ndims(3)-1
+          do i2=0,lzd%glr%mesh_coarse%ndims(2)-1
+              do i1=0,lzd%glr%mesh_coarse%ndims(1)-1
                   i=i+1
                   if(weight_c(i1,i2,i3)>0.d0) then
                       gridpoint_start_c(i)=ii
@@ -2704,9 +2732,9 @@ module communications_init
       ii=1
       i=0
       !gridpoint_start_f=0
-      do i3=0,lzd%glr%d%n3
-          do i2=0,lzd%glr%d%n2
-              do i1=0,lzd%glr%d%n1
+      do i3=0,lzd%glr%mesh_coarse%ndims(3)-1
+          do i2=0,lzd%glr%mesh_coarse%ndims(2)-1
+              do i1=0,lzd%glr%mesh_coarse%ndims(1)-1
                   i=i+1
                   if(weight_f(i1,i2,i3)>0.d0) then
                       gridpoint_start_f(i)=ii
@@ -2752,7 +2780,7 @@ module communications_init
 
       istartend = f_malloc((/ 1.to.2, 0.to.nproc-1 /),id='istartend')
       weights_per_slice = f_malloc(0.to.nproc-1,id='weights_per_slice')
-      weights_per_zpoint = f_malloc(lzd%glr%d%n3i,id='weights_per_zpoint')
+      weights_per_zpoint = f_malloc(lzd%glr%mesh%ndims(3),id='weights_per_zpoint')
       call get_weights_sumrho(iproc, nproc, orbs, lzd, nscatterarr, weight_tot, weight_ideal, &
            weights_per_slice, weights_per_zpoint)
 
@@ -2840,7 +2868,7 @@ module communications_init
       integer,dimension(0:nproc-1,4),intent(in) :: nscatterarr !n3d,n3p,i3s+i3xcsh-1,i3xcsh
       real(kind=8),intent(out) :: weight_tot, weight_ideal
       real(kind=8),dimension(0:nproc-1),intent(out) :: weights_per_slice
-      real(kind=8),dimension(lzd%glr%d%n3i),intent(out) :: weights_per_zpoint
+      real(kind=8),dimension(lzd%glr%mesh%ndims(3)),intent(out) :: weights_per_zpoint
 
       ! Local variables
       integer :: iorb, ilr, i3, i2, i1, is1, ie1, is2, ie2, is3, ie3, js3, je3, ii1, ii2
@@ -2852,7 +2880,7 @@ module communications_init
       !call to_zero(lzd%glr%d%n3i, weights_per_zpoint(1))
       call f_zero(weights_per_zpoint)
 
-      weight_xy=f_malloc((/lzd%glr%d%n1i,lzd%glr%d%n2i/),id='weight_xy')
+      weight_xy=f_malloc(lzd%glr%mesh%ndims(1:2),id='weight_xy')
 
       !write(*,*) 'iproc, nscatterarr', iproc, nscatterarr(iproc,:)
 
@@ -2869,8 +2897,8 @@ module communications_init
               ilr=orbs%inwhichlocreg(iorb)
               !is3=1+lzd%Llr(ilr)%nsi3
               !ie3=lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i
-              is3=modulo(1+lzd%Llr(ilr)%nsi3-1,lzd%glr%d%n3i)+1
-              ie3=modulo(lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i-1,lzd%glr%d%n3i)+1
+              is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
+              ie3=modulo(lzd%Llr(ilr)%nboxi(2,3)-1,lzd%glr%mesh%ndims(3))+1
               !write(*,'(a,3i8,l3)') 'is3,ie3,i3,overlap',is3,ie3,i3,check_whether_bounds_overlap(is3,ie3,i3,i3)
               !if ((is3>i3 .or. i3>ie3).neqv..not.check_whether_bounds_overlap(is3,ie3,i3,i3)) then
               !    write(*,'(a,4i8,l3)') 'ERROR: is3,ie3,i3,i3,overlap',is3,ie3,i3,i3,check_whether_bounds_overlap(is3,ie3,i3,i3)
@@ -2882,12 +2910,12 @@ module communications_init
               !ie1=lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i
               !is2=1+lzd%Llr(ilr)%nsi2
               !ie2=lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i
-              is1=modulo(1+lzd%Llr(ilr)%nsi1-1,lzd%glr%d%n1i)+1
+              is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
               !ie1=modulo(lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i-1,lzd%glr%d%n1i)+1
-              ie1=is1+lzd%llr(ilr)%d%n1i-1
-              is2=modulo(1+lzd%Llr(ilr)%nsi2-1,lzd%glr%d%n2i)+1
+              ie1=is1+lzd%llr(ilr)%mesh%ndims(1)-1
+              is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
               !ie2=modulo(lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i-1,lzd%glr%d%n2i)+1
-              ie2=is2+lzd%llr(ilr)%d%n2i-1
+              ie2=is2+lzd%llr(ilr)%mesh%ndims(2)-1
               !write(*,*) 'is2,ie2,n2i_l,n2i_g',is2,ie2,lzd%llr(ilr)%d%n2i,lzd%glr%d%n2i
               !!if (1+lzd%Llr(ilr)%nsi1/=is1) stop
               !!if (1+lzd%Llr(ilr)%nsi2/=is2) stop
@@ -2896,10 +2924,10 @@ module communications_init
               !!$omp parallel default(none) shared(is2, ie2, is1, ie1, weight_xy, lzd) private(i2, i1, ii2, ii1)
               !!$omp do
               do i2=is2,ie2
-                  ii2=modulo(i2-1,lzd%glr%d%n2i)+1
+                  ii2=modulo(i2-1,lzd%glr%mesh%ndims(2))+1
                   !write(*,*) 'i3,i2,ii2',i3,i2,ii2
                   do i1=is1,ie1
-                      ii1=modulo(i1-1,lzd%glr%d%n1i)+1
+                      ii1=modulo(i1-1,lzd%glr%mesh%ndims(1))+1
                       !weight_xy(i1,i2) = weight_xy(i1,i2)+1.d0
                       weight_xy(ii1,ii2) = weight_xy(ii1,ii2)+1.d0
                   end do
@@ -2910,8 +2938,8 @@ module communications_init
           zz=0.d0
           !$omp parallel default(none) shared(lzd, weight_xy, zz, tt) private(i2, i1)
           !$omp do reduction(+: tt, zz)
-          do i2=1,lzd%glr%d%n2i
-              do i1=1,lzd%glr%d%n1i
+          do i2=1,lzd%glr%mesh%ndims(2)
+              do i1=1,lzd%glr%mesh%ndims(1)
                  tt = tt + .5d0*(weight_xy(i1,i2)*(weight_xy(i1,i2)+1.d0))
                  zz = zz + .5d0*(weight_xy(i1,i2)*(weight_xy(i1,i2)))
               end do
@@ -2984,9 +3012,9 @@ module communications_init
       ! load balancing is optimal.
       if (nproc==1) then
           istartend(1,0)=int(1,kind=8)
-          istartend(2,0)=int(lzd%glr%d%n1i,kind=8)*int(lzd%glr%d%n2i,kind=8)*int(lzd%glr%d%n3i,kind=8)
+          istartend(2,0)=lzd%glr%mesh%ndim
       else
-          slicearr=f_malloc((/lzd%glr%d%n1i,lzd%glr%d%n2i/),id='slicearr')
+          slicearr=f_malloc(lzd%glr%mesh%ndims(1:2),id='slicearr')
           istartend(1,:)=0
           istartend(2,:)=0
           tt=0.d0
@@ -2995,7 +3023,7 @@ module communications_init
           outer_loop: do jproc_out=0,nproc-1
               if (tt+weights_per_slice(jproc_out)<weights_startend(1,iproc)) then
                   tt=tt+weights_per_slice(jproc_out)
-                  ii=ii+int(nscatterarr(jproc_out,2),kind=8)*int(lzd%glr%d%n1i,kind=8)*int(lzd%glr%d%n2i,kind=8)
+                  ii=ii+int(nscatterarr(jproc_out,2),kind=8)*int(lzd%glr%mesh%ndims(1),kind=8)*int(lzd%glr%mesh%ndims(2),kind=8)
                   cycle outer_loop
               end if
               i3_loop: do i3=nscatterarr(jproc_out,3)+1,nscatterarr(jproc_out,3)+nscatterarr(jproc_out,2)
@@ -3010,20 +3038,20 @@ module communications_init
                       !ie2=lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i
                       !is3=1+lzd%Llr(ilr)%nsi3
                       !ie3=lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i
-                      is1=modulo(1+lzd%Llr(ilr)%nsi1-1,lzd%glr%d%n1i)+1
-                      ie1=modulo(lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i-1,lzd%glr%d%n1i)+1
-                      is2=modulo(1+lzd%Llr(ilr)%nsi2-1,lzd%glr%d%n2i)+1
-                      ie2=modulo(lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i-1,lzd%glr%d%n2i)+1
-                      is3=modulo(1+lzd%Llr(ilr)%nsi3-1,lzd%glr%d%n3i)+1
-                      ie3=modulo(lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i-1,lzd%glr%d%n3i)+1
+                      is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
+                      ie1=modulo(lzd%Llr(ilr)%nboxi(2,1)-1,lzd%glr%mesh%ndims(1))+1
+                      is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
+                      ie2=modulo(lzd%Llr(ilr)%nboxi(2,2)-1,lzd%glr%mesh%ndims(2))+1
+                      is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
+                      ie3=modulo(lzd%Llr(ilr)%nboxi(2,3)-1,lzd%glr%mesh%ndims(3))+1
                       !if (is3>i3 .or. i3>ie3) cycle
                       if (.not.check_whether_bounds_overlap(is3,ie3,i3,i3)) cycle
                       !$omp parallel default(none) shared(lzd, slicearr, is1, ie1, is2, ie2) private(i1, i2)
                       !$omp do
-                      do i2=1,lzd%glr%d%n2i
+                      do i2=1,lzd%glr%mesh%ndims(2)
                           !if (is2>i2 .or. i2>ie2) cycle
                           if (.not.check_whether_bounds_overlap(is2,ie2,i2,i2)) cycle
-                          do i1=1,lzd%glr%d%n1i
+                          do i1=1,lzd%glr%mesh%ndims(1)
                               !if (is1<=i1 .and. i1<=ie1) then
                               if (check_whether_bounds_overlap(is1,ie1,i1,i1)) then
                                   slicearr(i1,i2)=slicearr(i1,i2)+1.d0
@@ -3033,8 +3061,8 @@ module communications_init
                       !$omp end do
                       !$omp end parallel
                   end do
-                  do i2=1,lzd%glr%d%n2i
-                      do i1=1,lzd%glr%d%n1i
+                  do i2=1,lzd%glr%mesh%ndims(2)
+                      do i1=1,lzd%glr%mesh%ndims(1)
                           ii=ii+int(1,kind=8)
                           tt=tt+.5d0*slicearr(i1,i2)*(slicearr(i1,i2)+1.d0)
                           if (tt>=weights_startend(1,iproc)) then
@@ -3067,7 +3095,7 @@ module communications_init
       do jproc=0,nproc-2
           istartend(2,jproc)=istartend(1,jproc+1)-1
       end do
-      istartend(2,nproc-1)=int(lzd%glr%d%n1i,kind=8)*int(lzd%glr%d%n2i,kind=8)*int(lzd%glr%d%n3i,kind=8)
+      istartend(2,nproc-1)=lzd%glr%mesh%ndim
 
       nptsp = int(istartend(2,iproc)-istartend(1,iproc),kind=4) + 1
 
@@ -3082,12 +3110,12 @@ module communications_init
       if (nproc > 1) then
         call fmpi_allreduce(tt, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
       end if
-      if (tt/=real(lzd%glr%d%n1i,kind=8)*real(lzd%glr%d%n2i,kind=8)*real(lzd%glr%d%n3i,kind=8)) then
+      if (tt/=real(lzd%glr%mesh%ndim,kind=8)) then
           write(*,'(a,2es24.14)') 'tt, real(lzd%glr%d%n1i,kind=8)*real(lzd%glr%d%n2i,kind=8)*real(lzd%glr%d%n3i,kind=8)', &
-                      tt, real(lzd%glr%d%n1i,kind=8)*real(lzd%glr%d%n2i,kind=8)*real(lzd%glr%d%n3i,kind=8)
+                      tt, real(lzd%glr%mesh%ndim,kind=8)
           call f_err_throw(trim(yaml_toa(tt))//&
                &' = tt /= lzd%glr%d%n1i*lzd%glr%d%n2i*lzd%glr%d%n3i = '//&
-               &trim(yaml_toa(lzd%glr%d%n1i*lzd%glr%d%n2i*lzd%glr%d%n3i)))
+               &trim(yaml_toa(lzd%glr%mesh%ndim)))
       end if
 
       call f_release_routine()
@@ -3115,7 +3143,7 @@ module communications_init
       type(orbitals_data),intent(in) :: orbs
       integer(kind=8),dimension(2,0:nproc-1),intent(in) :: istartend
       real(kind=8),intent(in) :: weight_tot
-      real(kind=8),dimension(lzd%glr%d%n3i),intent(in) :: weights_per_zpoint
+      real(kind=8),dimension(lzd%glr%mesh%ndims(3)),intent(in) :: weights_per_zpoint
       integer,dimension(nptsp),intent(out) :: norb_per_gridpoint
 
       ! Local variables
@@ -3127,15 +3155,17 @@ module communications_init
          !call to_zero(nptsp, norb_per_gridpoint(1))
           call f_zero(norb_per_gridpoint)
       end if
-      do i3=1,lzd%glr%d%n3i
+      do i3=1,lzd%glr%mesh%ndims(3)
           !if (iproc==0) write(*,'(a,4i12)') 'v1, b1, v2, b2', int(i3,kind=8)*int(lzd%glr%d%n1i,kind=8)*int(lzd%glr%d%n2i,kind=8),istartend(1,iproc), &
           !        int(i3-1,kind=8)*int(lzd%glr%d%n1i,kind=8)*int(lzd%glr%d%n2i,kind=8),istartend(2,iproc)
-          if (int(i3,kind=8)*int(lzd%glr%d%n1i,kind=8)*int(lzd%glr%d%n2i,kind=8)<istartend(1,iproc) .or. &
-              int(i3-1,kind=8)*int(lzd%glr%d%n1i,kind=8)*int(lzd%glr%d%n2i,kind=8)+int(1,kind=8)>istartend(2,iproc)) then
+         if (int(i3,kind=8)*int(lzd%glr%mesh%ndims(1),kind=8)* &
+              int(lzd%glr%mesh%ndims(2),kind=8)<istartend(1,iproc) .or. &
+              int(i3-1,kind=8)*int(lzd%glr%mesh%ndims(1),kind=8)* &
+              int(lzd%glr%mesh%ndims(2),kind=8)+int(1,kind=8)>istartend(2,iproc)) then
               !if (iproc==0) write(*,'(a,i0)') 'cycle for i3=',i3
               cycle
           end if
-          ii3=int(i3-1,kind=8)*int(lzd%glr%d%n1i,kind=8)*int(lzd%glr%d%n2i,kind=8)
+          ii3=int(i3-1,kind=8)*int(lzd%glr%mesh%ndims(1),kind=8)*int(lzd%glr%mesh%ndims(2),kind=8)
           if (weights_per_zpoint(i3)==0.d0) then
               cycle
           end if
@@ -3143,8 +3173,8 @@ module communications_init
               ilr=orbs%inwhichlocreg(iorb)
               !is3=1+lzd%Llr(ilr)%nsi3
               !ie3=lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i
-              is3=modulo(1+lzd%Llr(ilr)%nsi3-1,lzd%glr%d%n3i)+1
-              ie3=modulo(lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i-1,lzd%glr%d%n3i)+1
+              is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
+              ie3=modulo(lzd%Llr(ilr)%nboxi(2,3)-1,lzd%glr%mesh%ndims(3))+1
               !if (is3>i3 .or. i3>ie3) cycle
 
               if (.not.check_whether_bounds_overlap(is3,ie3,i3,i3)) cycle
@@ -3152,22 +3182,22 @@ module communications_init
               !ie2=lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i
               !is1=1+lzd%Llr(ilr)%nsi1
               !ie1=lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i
-              is2=modulo(1+lzd%Llr(ilr)%nsi2-1,lzd%glr%d%n2i)+1
+              is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
               !ie2=modulo(lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i-1,lzd%glr%d%n2i)+1
-              ie2=is2+lzd%llr(ilr)%d%n2i-1
-              is1=modulo(1+lzd%Llr(ilr)%nsi1-1,lzd%glr%d%n1i)+1
+              ie2=is2+lzd%llr(ilr)%mesh%ndims(2)-1
+              is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
               !ie1=modulo(lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i-1,lzd%glr%d%n1i)+1
-              ie1=is1+lzd%llr(ilr)%d%n1i-1
+              ie1=is1+lzd%llr(ilr)%mesh%ndims(1)-1
               !$omp parallel default(none) &
               !$omp shared(i3, ii3, is2, ie2, is1, ie1, lzd, istartend, iproc, norb_per_gridpoint) &
               !$omp private(j2, j1, i2, i1, ii, ii2, ipt)
               !$omp do
               do i2=is2,ie2
-                  j2=modulo(i2-1,lzd%glr%d%n2i)+1
+                  j2=modulo(i2-1,lzd%glr%mesh%ndims(2))+1
                   !ii2=ii3+int(i2-1,kind=8)*int(lzd%glr%d%n1i,kind=8)
-                  ii2=ii3+int(j2-1,kind=8)*int(lzd%glr%d%n1i,kind=8)
+                  ii2=ii3+int(j2-1,kind=8)*int(lzd%glr%mesh%ndims(1),kind=8)
                   do i1=is1,ie1
-                      j1=modulo(i1-1,lzd%glr%d%n1i)+1
+                      j1=modulo(i1-1,lzd%glr%mesh%ndims(1))+1
                       ii=ii2+int(j1,kind=8)
                       if (ii>=istartend(1,iproc) .and. ii<=istartend(2,iproc)) then
                           ipt=int(ii-istartend(1,iproc),kind=4)+1
@@ -3253,34 +3283,36 @@ module communications_init
           !ie2=lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i
           !is3=1+lzd%Llr(ilr)%nsi3
           !ie3=lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i
-          is1=modulo(1+lzd%Llr(ilr)%nsi1-1,lzd%glr%d%n1i)+1
+          is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
           !ie1=modulo(lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i-1,lzd%glr%d%n1i)+1
-          ie1=is1+lzd%llr(ilr)%d%n1i-1
-          is2=modulo(1+lzd%Llr(ilr)%nsi2-1,lzd%glr%d%n2i)+1
+          ie1=is1+lzd%llr(ilr)%mesh%ndims(1)-1
+          is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
           !ie2=modulo(lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i-1,lzd%glr%d%n2i)+1
-          ie2=is2+lzd%llr(ilr)%d%n2i-1
-          is3=modulo(1+lzd%Llr(ilr)%nsi3-1,lzd%glr%d%n3i)+1
+          ie2=is2+lzd%llr(ilr)%mesh%ndims(2)-1
+          is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
           !ie3=modulo(lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i-1,lzd%glr%d%n3i)+1
-          ie3=is3+lzd%llr(ilr)%d%n3i-1
+          ie3=is3+lzd%llr(ilr)%mesh%ndims(3)-1
           do jproc=0,nproc-1
               ii=0
               do i3=is3,ie3
-                  j3=modulo(i3-1,lzd%glr%d%n3i)+1
-                  if (int(j3,kind=8)*int(lzd%glr%d%n1i,kind=8)*int(lzd%glr%d%n2i,kind=8)<istartend(1,jproc) .or. &
-                      int(j3-1,kind=8)*int(lzd%glr%d%n1i,kind=8)*int(lzd%glr%d%n2i,kind=8)+int(1,kind=8)>istartend(2,jproc)) then
+                  j3=modulo(i3-1,lzd%glr%mesh%ndims(3))+1
+                  if (int(j3,kind=8)*int(lzd%glr%mesh%ndims(1),kind=8)* &
+                       int(lzd%glr%mesh%ndims(2),kind=8)<istartend(1,jproc) .or. &
+                       int(j3-1,kind=8)*int(lzd%glr%mesh%ndims(1),kind=8)* &
+                       int(lzd%glr%mesh%ndims(2),kind=8)+int(1,kind=8)>istartend(2,jproc)) then
                       cycle
                   end if
                   ii0=0
-                  ii3=int(j3-1,kind=8)*int(lzd%glr%d%n1i,kind=8)*int(lzd%glr%d%n2i,kind=8)
+                  ii3=int(j3-1,kind=8)*int(lzd%glr%mesh%ndims(1),kind=8)*int(lzd%glr%mesh%ndims(2),kind=8)
                   !$omp parallel default(none) &
                   !$omp shared(is2, ie2, is1, ie1, lzd, istartend, jproc, ii0, ii3) &
                   !$omp private(i2, i1, ind, ii2, j1, j2)
                   !$omp do reduction(+:ii0)
                   do i2=is2,ie2
-                      j2=modulo(i2-1,lzd%glr%d%n2i)+1
-                      ii2=ii3+int(j2-1,kind=8)*int(lzd%glr%d%n1i,kind=8)
+                      j2=modulo(i2-1,lzd%glr%mesh%ndims(2))+1
+                      ii2=ii3+int(j2-1,kind=8)*int(lzd%glr%mesh%ndims(1),kind=8)
                       do i1=is1,ie1
-                        j1=modulo(i1-1,lzd%glr%d%n1i)+1
+                        j1=modulo(i1-1,lzd%glr%mesh%ndims(1))+1
                         ind = ii2+int(j1,kind=8)
                         if (ind>=istartend(1,jproc) .and. ind<=istartend(2,jproc)) then
                             !nsendcounts(jproc)=nsendcounts(jproc)+1
@@ -3302,7 +3334,7 @@ module communications_init
       do iorb=1,orbs%norbp
           iiorb=orbs%isorb+iorb
           ilr=orbs%inwhichlocreg(iiorb)
-          ii = ii + lzd%llr(ilr)%d%n1i*lzd%llr(ilr)%d%n2i*lzd%llr(ilr)%d%n3i
+          ii = ii + int(lzd%llr(ilr)%mesh%ndim)
       end do
       if (ii/=sum(nsendcounts)) then
           call f_err_throw('Error in determine_communication_arrays_sumrho: ii/=sum(nsendcounts); values are'//&
@@ -3412,30 +3444,30 @@ module communications_init
               !ie2=lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i
               !is3=1+lzd%Llr(ilr)%nsi3
               !ie3=lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i
-              is1=modulo(1+lzd%Llr(ilr)%nsi1-1,lzd%glr%d%n1i)+1
+              is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
               !ie1=modulo(lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i-1,lzd%glr%d%n1i)+1
-              ie1=is1+lzd%llr(ilr)%d%n1i-1
-              is2=modulo(1+lzd%Llr(ilr)%nsi2-1,lzd%glr%d%n2i)+1
+              ie1=is1+lzd%llr(ilr)%mesh%ndims(1)-1
+              is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
               !ie2=modulo(lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i-1,lzd%glr%d%n2i)+1
-              ie2=is2+lzd%llr(ilr)%d%n2i-1
-              is3=modulo(1+lzd%Llr(ilr)%nsi3-1,lzd%glr%d%n3i)+1
+              ie2=is2+lzd%llr(ilr)%mesh%ndims(2)-1
+              is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
               !ie3=modulo(lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i-1,lzd%glr%d%n3i)+1
-              ie3=is3+lzd%llr(ilr)%d%n3i-1
+              ie3=is3+lzd%llr(ilr)%mesh%ndims(3)-1
               itotadd=(ie2-is2+1)*(ie1-is1+1)
               do i3=is3,ie3
-                  j3=modulo(i3-1,lzd%glr%d%n3i)+1
-                  indglob3a=int(j3,kind=8)*int(lzd%glr%d%n1i,kind=8)*int(lzd%glr%d%n2i,kind=8)
-                  indglob3=indglob3a-int(lzd%glr%d%n1i,kind=8)*int(lzd%glr%d%n2i,kind=8)
+                  j3=modulo(i3-1,lzd%glr%mesh%ndims(3))+1
+                  indglob3a=int(j3,kind=8)*int(lzd%glr%mesh%ndims(1),kind=8)*int(lzd%glr%mesh%ndims(2),kind=8)
+                  indglob3=indglob3a-int(lzd%glr%mesh%ndims(1),kind=8)*int(lzd%glr%mesh%ndims(2),kind=8)
                   if (indglob3a<istartend(1,jproc) .or. &
                       indglob3+int(1,kind=8)>istartend(2,jproc)) then
                       iitot=iitot+itotadd
                       cycle
                   end if
                   do i2=is2,ie2
-                      j2=modulo(i2-1,lzd%glr%d%n2i)+1
-                      indglob2=indglob3+int(j2-1,kind=8)*int(lzd%glr%d%n1i,kind=8)
+                      j2=modulo(i2-1,lzd%glr%mesh%ndims(2))+1
+                      indglob2=indglob3+int(j2-1,kind=8)*int(lzd%glr%mesh%ndims(1),kind=8)
                       do i1=is1,ie1
-                          j1=modulo(i1-1,lzd%glr%d%n1i)+1
+                          j1=modulo(i1-1,lzd%glr%mesh%ndims(1))+1
                           indglob = indglob2+int(j1,kind=8)
                           iitot=iitot+1
                           if (indglob>=istartend(1,jproc) .and. indglob<=istartend(2,jproc)) then
@@ -3654,9 +3686,9 @@ module communications_init
       ii=int(0,kind=8)
       nsendcounts_repartitionrho=0
       nrecvcounts_repartitionrho=0
-      do i3=1,lzd%glr%d%n3i
-          do i2=1,lzd%glr%d%n2i
-              do i1=1,lzd%glr%d%n1i
+      do i3=1,lzd%glr%mesh%ndims(3)
+          do i2=1,lzd%glr%mesh%ndims(2)
+              do i1=1,lzd%glr%mesh%ndims(1)
                   ii=ii+int(1,kind=8)
                   if (ii>istartend(2,jproc_send)) then
                       jproc_send=jproc_send+1
@@ -3760,12 +3792,12 @@ module communications_init
           is3=nscatterarr(iproc,3)-nscatterarr(iproc,4)+1
           ie3=nscatterarr(iproc,3)-nscatterarr(iproc,4)+nscatterarr(iproc,1)
           ! Due to perdiodic boundary conditions, iie3 might be smaller than iis3
-          iis3=modulo(is3-1,lzd%glr%d%n3i)+1
-          iie3=modulo(ie3-1,lzd%glr%d%n3i)+1
+          iis3=modulo(is3-1,lzd%glr%mesh%ndims(3))+1
+          iie3=modulo(ie3-1,lzd%glr%mesh%ndims(3))+1
 
           ! Starting and ending point of the density required by task iproc (in global coordinates)
-          iis=int(iis3-1,kind=8)*int(lzd%glr%d%n2i,kind=8)*int(lzd%glr%d%n1i,kind=8)+int(1,kind=8)
-          iie=int(iie3,kind=8)*int(lzd%glr%d%n2i,kind=8)*int(lzd%glr%d%n1i,kind=8)
+          iis=int(iis3-1,kind=8)*int(lzd%glr%mesh%ndims(2),kind=8)*int(lzd%glr%mesh%ndims(1),kind=8)+int(1,kind=8)
+          iie=int(iie3,kind=8)*int(lzd%glr%mesh%ndims(2),kind=8)*int(lzd%glr%mesh%ndims(1),kind=8)
 
           ! Check whether there is an overlap between the density required on
           ! task iproc and the one calculated on task jproc
@@ -3860,16 +3892,16 @@ module communications_init
                       commarr_repartitionrho(1,ioverlaps)=jproc
                       commarr_repartitionrho(2,ioverlaps)=int(iiis(j)-istartend(1,jproc),kind=4)+1
                       !i3=nscatterarr(iproc,3)-nscatterarr(iproc,4)+1
-                      i3=modulo(nscatterarr(iproc,3)-nscatterarr(iproc,4)+1-1,lzd%glr%d%n3i)+1
+                      i3=modulo(nscatterarr(iproc,3)-nscatterarr(iproc,4)+1-1,lzd%glr%mesh%ndims(3))+1
                       ! iidest is the offest to the start of the density received by iproc
-                      ii = int(i3-1,kind=8)*int(lzd%glr%d%n2i,kind=8)*int(lzd%glr%d%n1i,kind=8)
+                      ii = int(i3-1,kind=8)*int(lzd%glr%mesh%ndims(2),kind=8)*int(lzd%glr%mesh%ndims(1),kind=8)
                       !iidest = int(iiis(j)-int(i3-1,kind=8)*int(lzd%glr%d%n2i,kind=8)*int(lzd%glr%d%n1i,kind=8),kind=4)
                       if (iiis(j)>ii) then
                           !standard case
                           iidest = int(iiis(j)-ii,kind=4)
                       else
                           !case with periodic wrap around
-                          iidest = int(iiis(j)+lzd%glr%d%n1i*lzd%glr%d%n2i*lzd%glr%d%n3i-ii,kind=4)
+                          iidest = int(iiis(j)+lzd%glr%mesh%ndim-ii,kind=4)
                       end if
                       !!write(*,'(a,12i11)') 'iproc, jproc, iis, iie, istartend(1,jproc), istartend(2,jproc), j, iiis(j), iiie(j), i3, iidest, iisrc', &
                       !!    iproc, jproc, iis, iie, istartend(1,jproc), istartend(2,jproc), j, iiis(j), iiie(j), i3, iidest, int(iiis(j)-istartend(1,jproc),kind=4)+1
@@ -3894,10 +3926,10 @@ module communications_init
               !ii=commarr_repartitionrho(1,ioverlaps)
               !nel_array(ii)=nel_array(ii)+commarr_repartitionrho(4,ioverlaps)
           end do
-          if (nel/=nscatterarr(iproc,1)*lzd%glr%d%n2i*lzd%glr%d%n1i) then
-              write(*,'(a,3i12)') 'nel, nscatterarr(iproc,1), lzd%glr%d%n2i*lzd%glr%d%n1i', &
-                   nel, nscatterarr(iproc,1), lzd%glr%d%n2i*lzd%glr%d%n1i
-              stop 'nel/=nscatterarr(iproc,2)*lzd%glr%d%n2i*lzd%glr%d%n1i'
+          if (nel/=nscatterarr(iproc,1)*lzd%glr%mesh%ndims(2)*lzd%glr%mesh%ndims(1)) then
+              write(*,'(a,3i12)') 'nel, nscatterarr(iproc,1), lzd%glr%mesh%ndims(2)*lzd%glr%mesh%ndims(1)', &
+                   nel, nscatterarr(iproc,1), lzd%glr%mesh%ndims(2)*lzd%glr%mesh%ndims(1)
+              stop 'nel/=nscatterarr(iproc,2)*lzd%glr%mesh%ndims(2)*lzd%glr%mesh%ndims(1)'
           end if
           !!call fmpi_allreduce(nel_array(0), nproc, FMPI_SUM, bigdft_mpi%mpi_comm, ierr)
           !!if (nel_array(iproc)/=istartend(2,iproc)-istartend(1,iproc)+1) then
@@ -3976,33 +4008,33 @@ module communications_init
           iiorb=orbs%isorb+iorb
           ilr=orbs%inwhichlocreg(iiorb)
 
-          is=modulo(1+lzd%Llr(ilr)%nsi1-1,lzd%glr%d%n1i)+1
+          is=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
           if(is < is1) then
               is1=is
           end if
           !ii=lzd%Llr(ilr)%nsi1+lzd%Llr(ilr)%d%n1i
-          ie=is+lzd%llr(ilr)%d%n1i-1
+          ie=is+lzd%llr(ilr)%mesh%ndims(1)-1
           if(ie > ie1) then
               ie1=ie
           end if
 
-          is=modulo(1+lzd%Llr(ilr)%nsi2-1,lzd%glr%d%n2i)+1
+          is=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
           if(is < is2) then
               is2=is
           end if
           !ii=lzd%Llr(ilr)%nsi2+lzd%Llr(ilr)%d%n2i
-          ie=is+lzd%llr(ilr)%d%n2i-1
+          ie=is+lzd%llr(ilr)%mesh%ndims(2)-1
           if(ie > ie2) then
               ie2=ie
           end if
 
-          !ii=1+lzd%Llr(ilr)%nsi3
-          is=modulo(1+lzd%Llr(ilr)%nsi3-1,lzd%glr%d%n3i)+1
+          !ii=1+lzd%Llr(ilr)%nboxi(1,3
+          is=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
           if(is < is3) then
               is3=is
           end if
           !ii=lzd%Llr(ilr)%nsi3+lzd%Llr(ilr)%d%n3i
-          ie=is+lzd%llr(ilr)%d%n3i-1
+          ie=is+lzd%llr(ilr)%mesh%ndims(3)-1
           if(ie > ie3) then
               ie3=ie
           end if
@@ -4024,17 +4056,17 @@ module communications_init
       !if (ie3>lzd%glr%d%n3i) then
       !    ie3=min(modulo(ie3-1,lzd%glr%d%n3i)+1,is3-1)
       !end if
-      if (ie1>lzd%glr%d%n1i) then
-          ie1=min(modulo(ie1-1,lzd%glr%d%n1i)+1,is1-1)
-          ie1=modulo(ie1-1,lzd%glr%d%n1i)+1
+      if (ie1>lzd%glr%mesh%ndims(1)) then
+          ie1=min(modulo(ie1-1,lzd%glr%mesh%ndims(1))+1,is1-1)
+          ie1=modulo(ie1-1,lzd%glr%mesh%ndims(1))+1
       end if
-      if (ie2>lzd%glr%d%n2i) then
-          ie2=min(modulo(ie2-1,lzd%glr%d%n2i)+1,is2-1)
-          ie2=modulo(ie2-1,lzd%glr%d%n2i)+1
+      if (ie2>lzd%glr%mesh%ndims(2)) then
+          ie2=min(modulo(ie2-1,lzd%glr%mesh%ndims(2))+1,is2-1)
+          ie2=modulo(ie2-1,lzd%glr%mesh%ndims(2))+1
       end if
-      if (ie3>lzd%glr%d%n3i) then
-          ie3=min(modulo(ie3-1,lzd%glr%d%n3i)+1,is3-1)
-          ie3=modulo(ie3-1,lzd%glr%d%n3i)+1
+      if (ie3>lzd%glr%mesh%ndims(3)) then
+          ie3=min(modulo(ie3-1,lzd%glr%mesh%ndims(3))+1,is3-1)
+          ie3=modulo(ie3-1,lzd%glr%mesh%ndims(3))+1
       end if
       !!write(*,'(a,i4,3x,9i6)') 'AFTER: iproc, is1, ie1, n1, is2, ie2, n2, is3, ie3, n3', iproc, is1, ie1, lzd%glr%d%n1i, is2, ie2, lzd%glr%d%n2i, is3, ie3, lzd%glr%d%n3i
       if (.not.bgq) then
@@ -4046,9 +4078,9 @@ module communications_init
       else
           ! Communicate always the entire slices
           comgp%ise(1)=1
-          comgp%ise(2)=lzd%glr%d%n1i
+          comgp%ise(2)=lzd%glr%mesh%ndims(1)
           comgp%ise(3)=1
-          comgp%ise(4)=lzd%glr%d%n2i
+          comgp%ise(4)=lzd%glr%mesh%ndims(2)
       end if
       comgp%ise(5)=is3
       comgp%ise(6)=ie3
@@ -4064,9 +4096,9 @@ module communications_init
       !do jproc=0,nproc-1
           is3j=comgp%ise(5)
           ie3j=comgp%ise(6)
-          if (ie3j>lzd%glr%d%n3i) then
+          if (ie3j>lzd%glr%mesh%ndims(3)) then
               ! Take modulo and make sure that it stays smaller than the beginning
-              iie3j=modulo(ie3j-1,lzd%glr%d%n3i)+1
+              iie3j=modulo(ie3j-1,lzd%glr%mesh%ndims(3))+1
               iie3j=min(iie3j,is3j-1)
           else
               iie3j=ie3j
@@ -4110,7 +4142,7 @@ module communications_init
       !call memocc(istat, comgp%mpi_datatypes, 'comgp%mpi_datatypes', subname)
       !call to_zero((nmaxoverlap+1)*nproc, comgp%mpi_datatypes(0,0))
       comgp%mpi_datatypes = f_malloc0_ptr(0.to.comgp%noverlaps,id='comgp%mpi_datatypes')
-      comgp%onedtypearr = f_malloc_ptr((/2,2*lzd%glr%d%n2i/),id='comgp%onedtypearr')
+      comgp%onedtypearr = f_malloc_ptr((/2,2*lzd%glr%mesh%ndims(2)/),id='comgp%onedtypearr')
       comgp%nrecvBuf = 0
       is3min=0
       ie3max=0
@@ -4119,9 +4151,9 @@ module communications_init
       !nproc_if: if (nproc>1) then
           is3j=comgp%ise(5)
           ie3j=comgp%ise(6)
-          if (ie3j>lzd%glr%d%n3i) then
+          if (ie3j>lzd%glr%mesh%ndims(3)) then
               ! Take modulo and make sure that it stays smaller than the beginning
-              iie3j=modulo(ie3j-1,lzd%glr%d%n3i)+1
+              iie3j=modulo(ie3j-1,lzd%glr%mesh%ndims(3))+1
               iie3j=min(iie3j,is3j-1)
           else
               iie3j=ie3j
@@ -4145,29 +4177,29 @@ module communications_init
                   do j3=1,n3
                       !!write(*,'(a,8i8)') 'iproc, kproc, is3j, iie3j, is3k, ie3k, iis3(j3), iie3(j3)', iproc, kproc, is3j, iie3j, is3k, ie3k, iis3(j3), iie3(j3)
                       ioffsetz=iis3(j3)-is3k ! starting index (in z direction) of data to be sent (actually it is the index -1)
-                      if (comgp%ise(4)>lzd%glr%d%n2i) then
+                      if (comgp%ise(4)>lzd%glr%mesh%ndims(2)) then
                           ! Take modulo and make sure that it stays smaller than the beginning
-                          ii=modulo(comgp%ise(4)-1,lzd%glr%d%n2i)+1
+                          ii=modulo(comgp%ise(4)-1,lzd%glr%mesh%ndims(2))+1
                           ii=min(ii,comgp%ise(3)-1)
                       else
                           ii=comgp%ise(4)
                       end if
-                      call get_extent_of_overlap(comgp%ise(3), ii, 1, lzd%glr%d%n2i, n2, iis2, iie2, nlen2)
+                      call get_extent_of_overlap(comgp%ise(3), ii, 1, lzd%glr%mesh%ndims(2), n2, iis2, iie2, nlen2)
                       if (n2>1) then
                           is2=minval(iis2)
                           ie2=maxval(iie2)
                       end if
                       !if (n2/=1) stop 'n2/=1'
                       ioffsety = is2-1
-                      if (comgp%ise(2)>lzd%glr%d%n1i) then
+                      if (comgp%ise(2)>lzd%glr%mesh%ndims(1)) then
                           ! Take modulo and make sure that it stays smaller than the beginning
-                          ii=modulo(comgp%ise(2)-1,lzd%glr%d%n1i)+1
+                          ii=modulo(comgp%ise(2)-1,lzd%glr%mesh%ndims(1))+1
                           ii=min(ii,comgp%ise(1)-1)
                       else
                           ii=comgp%ise(2)
                       end if
                       !write(*,*) 'iproc, comgp%ise(1), comgp%ise(2)', iproc, comgp%ise(1), comgp%ise(2)
-                      call get_extent_of_overlap(comgp%ise(1), ii, 1, lzd%glr%d%n1i, n1, iis1, iie1, nlen1)
+                      call get_extent_of_overlap(comgp%ise(1), ii, 1, lzd%glr%mesh%ndims(1), n1, iis1, iie1, nlen1)
                       if (n1>1) then
                           is1=minval(iis1)
                           ie1=maxval(iie1)
@@ -4193,9 +4225,9 @@ module communications_init
                       ioverlap=ioverlap+1
 
                       ! Check whether there are holes in the slices
-                      if (comgp%ise(2)>lzd%glr%d%n1i) then
+                      if (comgp%ise(2)>lzd%glr%mesh%ndims(1)) then
                           ! Take modulo and make sure that it stays smaller than the beginning
-                          ii=modulo(comgp%ise(2)-1,lzd%glr%d%n1i)+1
+                          ii=modulo(comgp%ise(2)-1,lzd%glr%mesh%ndims(1))+1
                           ii=min(ii,comgp%ise(1)-1)
                       else
                           ii=comgp%ise(2)
@@ -4225,9 +4257,9 @@ module communications_init
                           displacementsx(1)=int(0*size_of_double,kind=mpi_address_kind)
                           displacementsx(2)=int(comgp%ise(2)*size_of_double,kind=mpi_address_kind)
                       end if
-                      if (comgp%ise(4)>lzd%glr%d%n2i) then
+                      if (comgp%ise(4)>lzd%glr%mesh%ndims(2)) then
                           ! Take modulo and make sure that it stays smaller than the beginning
-                          ii=modulo(comgp%ise(4)-1,lzd%glr%d%n2i)+1
+                          ii=modulo(comgp%ise(4)-1,lzd%glr%mesh%ndims(2))+1
                           ii=min(ii,comgp%ise(3)-1)
                       else
                           ii=comgp%ise(4)
@@ -4243,14 +4275,14 @@ module communications_init
                           !!displacementsy(2)=int(ii-1,kind=mpi_address_kind)
                           blocklengthsy(1)=ii-is2+1
                           blocklengthsy(2)=ie2-comgp%ise(3)+1
-                          displacementsy(1)=int(0*lzd%glr%d%n1i*size_of_double,kind=mpi_address_kind)
-                          displacementsy(2)=int((comgp%ise(3)-1)*lzd%glr%d%n1i*size_of_double,kind=mpi_address_kind)
+                          displacementsy(1)=int(0*lzd%glr%mesh%ndims(1)*size_of_double,kind=mpi_address_kind)
+                          displacementsy(2)=int((comgp%ise(3)-1)*lzd%glr%mesh%ndims(1)*size_of_double,kind=mpi_address_kind)
                       else
                           nsegy=1
                           blocklengthsy(1)=comgp%ise(4)-comgp%ise(3)+1
                           blocklengthsy(2)=0
-                          displacementsy(1)=int(0*lzd%glr%d%n1i*size_of_double,kind=mpi_address_kind)
-                          displacementsy(2)=int(comgp%ise(4)*lzd%glr%d%n1i*size_of_double,kind=mpi_address_kind)
+                          displacementsy(1)=int(0*lzd%glr%mesh%ndims(1)*size_of_double,kind=mpi_address_kind)
+                          displacementsy(2)=int(comgp%ise(4)*lzd%glr%mesh%ndims(1)*size_of_double,kind=mpi_address_kind)
                       end if
 
                       !!!if(is3<is3min .or. ioverlap==1) then
@@ -4261,7 +4293,8 @@ module communications_init
                       !!!end if
                       !!if (.not.bgq) then
                           ! Communicate only the essential part, i.e. set the starting point to this part
-                          istsource = ioffsetz*lzd%glr%d%n1i*lzd%glr%d%n2i + ioffsety*lzd%glr%d%n1i + ioffsetx
+                      istsource = ioffsetz*lzd%glr%mesh%ndims(1)*lzd%glr%mesh%ndims(2) + &
+                           ioffsety*lzd%glr%mesh%ndims(1) + ioffsetx
                       !!else
                       !!    ! Communicate the entire slice, i.e. set the starting point to the beginning of a slice
                       !!    istsource = ioffsetz*lzd%glr%d%n1i*lzd%glr%d%n2i
@@ -4272,7 +4305,7 @@ module communications_init
                       comgp%comarr(3,ioverlap)=iproc
                       comgp%comarr(4,ioverlap)=istdest
                       comgp%comarr(5,ioverlap)=iie3(j3)-iis3(j3)+1 !nlen3(j3) !iie3(j3)-iis3(j3)+1
-                      comgp%comarr(6,ioverlap)=lzd%glr%d%n1i*lzd%glr%d%n2i
+                      comgp%comarr(6,ioverlap)=lzd%glr%mesh%ndims(1)*lzd%glr%mesh%ndims(2)
                       if (.not. datatype_defined) then
                           !!write(*,'(a,8i8)') 'iproc, nsegx, blocklengthsx, displacementsx, comgp%ise(1), comgp%ise(2)', &
                           !!                    iproc, nsegx, blocklengthsx, displacementsx, comgp%ise(1), comgp%ise(2)
@@ -4300,7 +4333,7 @@ module communications_init
                               !!write(*,*) 'iproc, iseg, blocklengthsy(iseg)', iproc, iseg, blocklengthsy(iseg)
                               if (nproc>1) then
                                   call mpi_type_create_hvector(blocklengthsy(iseg), 1, &
-                                       int(size_of_double*lzd%glr%d%n1i,kind=mpi_address_kind), &
+                                       int(size_of_double*lzd%glr%mesh%ndims(1),kind=mpi_address_kind), &
                                        xline_type, xyblock_type(iseg), ierr)
                                   call mpi_type_commit(xyblock_type(iseg), ierr)
                                   call mpi_type_size(xyblock_type(iseg), ii, ierr)
@@ -4313,7 +4346,7 @@ module communications_init
                                   do isegx=1,nsegx
                                       iel = iel + 1
                                       ioffset = int(displacementsy(iseg)/size_of_double,kind=4) + &
-                                                (ileny-1)*lzd%glr%d%n1i + &
+                                                (ileny-1)*lzd%glr%mesh%ndims(1) + &
                                                 int(displacementsx(isegx)/size_of_double,kind=4)
                                       comgp%onedtypearr(1,iel) = ioffset
                                       comgp%onedtypearr(2,iel) = blocklengthsx(isegx)

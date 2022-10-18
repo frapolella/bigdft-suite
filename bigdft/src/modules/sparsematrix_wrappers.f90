@@ -494,17 +494,17 @@ module sparsematrix_wrappers
                 cut = (cutoff(ilr)+cutoff(jlr))**2
                 overlap = .false.
                 do i3=ijs3,ije3!-1,1
-                    zj=z0+i3*(lzd%glr%d%n3+1)*lzd%hgrids(3)
+                    zj=z0+i3*lzd%glr%mesh_coarse%ndims(3)*lzd%hgrids(3)
                     tt = (zi-zj)**2
                     if (tt<cut) then
                         ! For the z coordinate an overlap is possible, check the remaining directions
                         do i2=ijs2,ije2!-1,1
-                            yj=y0+i2*(lzd%glr%d%n2+1)*lzd%hgrids(2)
+                            yj=y0+i2*lzd%glr%mesh_coarse%ndims(2)*lzd%hgrids(2)
                             tt = (zi-zj)**2 + (yi-yj)**2
                             if (tt<cut) then
                                 ! For the y and z coordinate an overlap is possible, check the remaining direction
                                 do i1=ijs1,ije1!-1,1
-                                    xj=x0+i1*(lzd%glr%d%n1+1)*lzd%hgrids(1)
+                                    xj=x0+i1*lzd%glr%mesh_coarse%ndims(1)*lzd%hgrids(1)
                                     tt = (zi-zj)**2 + (yi-yj)**2 + (xi-xj)**2
                                     if (tt<cut) then
                                         ! There is an overlap taking into account all three direction
@@ -578,17 +578,17 @@ module sparsematrix_wrappers
                 cut = (cutoff(ilr)+cutoff(jlr))**2
                 overlap = .false.
                 do i3=ijs3,ije3!-1,1
-                    zj=z0+i3*(lzd%glr%d%n3+1)*lzd%hgrids(3)
+                    zj=z0+i3*lzd%glr%mesh_coarse%ndims(3)*lzd%hgrids(3)
                     tt = (zi-zj)**2
                     if (tt<cut) then
                         ! For the z coordinate an overlap is possible, check the remaining directions
                         do i2=ijs2,ije2!-1,1
-                            yj=y0+i2*(lzd%glr%d%n2+1)*lzd%hgrids(2)
+                            yj=y0+i2*lzd%glr%mesh_coarse%ndims(2)*lzd%hgrids(2)
                             tt = (zi-zj)**2 + (yi-yj)**2
                             if (tt<cut) then
                                 ! For the y and z coordinate an overlap is possible, check the remaining direction
                                 do i1=ijs1,ije1!-1,1
-                                    xj=x0+i1*(lzd%glr%d%n1+1)*lzd%hgrids(1)
+                                    xj=x0+i1*lzd%glr%mesh_coarse%ndims(1)*lzd%hgrids(1)
                                     tt = (zi-zj)**2 + (yi-yj)**2 + (xi-xj)**2
                                     if (tt<cut) then
                                         ! There is an overlap taking into account all three direction

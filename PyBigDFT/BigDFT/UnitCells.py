@@ -159,7 +159,6 @@ class UnitCell:
 
         return solve(array(self.cell), pos)
 
-
     def mirror_point(self, pos):
         """
         Given a point in space, this returns a list of points replicated
@@ -190,14 +189,14 @@ class UnitCell:
         else:
             krange = range(0, 1)
             koff = 0
-        
+
         for i in irange:
             for j in jrange:
                 for k in krange:
                     plist.append([pos[0] + ioff*i,
                                   pos[1] + joff*j,
                                   pos[2] + koff*k])
-            
+
         return plist
 
 

@@ -189,14 +189,14 @@ module rhopotential
           !determine the dimension of the potential array
           if (odp) then
              if (xc_exctXfac(xc) /= 0.0_gp) then
-                npot=dpbox%mesh%ndim*orbs%nspin+&
-                     &   max(max(dpbox%mesh%ndim*orbs%norbp,int(dpbox%ngatherarr(0,1)*orbs%norb, kind=8)),int(1, kind=8)) !part which refers to exact exchange
+                npot=int(dpbox%mesh%ndim)*orbs%nspin+&
+                     &   max(max(int(dpbox%mesh%ndim)*orbs%norbp,dpbox%ngatherarr(0,1)*orbs%norb),1) !part which refers to exact exchange
              else if (dpbox%i3rho_add /= 0 .and. orbs%norbp > 0) then
-                npot=dpbox%mesh%ndim*orbs%nspin+&
-                     &   dpbox%mesh%ndim*max(orbs%norbp,orbs%nspin) !part which refers to SIC correction
+                npot=int(dpbox%mesh%ndim)*orbs%nspin+&
+                     &   int(dpbox%mesh%ndim)*max(orbs%norbp,orbs%nspin) !part which refers to SIC correction
              end if
           else
-             npot=dpbox%mesh%ndim*orbs%nspin
+             npot=int(dpbox%mesh%ndim)*orbs%nspin
           end if
     !      write(*,*) 'dpbox%ndimgrid, orbs%norbp, npot, odp', dpbox%ndimgrid, orbs%norbp, npot, odp
     !      write(*,*)'nspin',orbs%nspin,dpbox%i3rho_add,dpbox%ndimpot,dpbox%ndimrhopot,sum(potential)
@@ -214,7 +214,7 @@ module rhopotential
                 call MPI_ALLGATHERV(potential(ispotential),dpbox%ndimpot,&
                      &   mpidtypw,pot1(ispot),dpbox%ngatherarr(0,1),&
                      dpbox%ngatherarr(0,2),mpidtypw,dpbox%mpi_env%mpi_comm,ierr)
-                ispot=ispot+dpbox%mesh%ndim
+                ispot=ispot+int(dpbox%mesh%ndim)
                 ispotential=ispotential+max(1,dpbox%ndimpot)
              end do
              !continue to copy the density after the potential if required
@@ -224,7 +224,7 @@ module rhopotential
                    call MPI_ALLGATHERV(potential(ispotential),dpbox%ndimpot,&
                         &   mpidtypw,pot1(ispot),dpbox%ngatherarr(0,1),&
                         dpbox%ngatherarr(0,2),mpidtypw,dpbox%mpi_env%mpi_comm,ierr)
-                   ispot=ispot+dpbox%mesh%ndim
+                   ispot=ispot+int(dpbox%mesh%ndim)
                    ispotential=ispotential+max(1,dpbox%ndimpot)
                 end do
              end if
@@ -233,7 +233,7 @@ module rhopotential
                 pot1 = f_malloc_ptr(npot,id='pot1')
                 call vcopy(int(dpbox%mesh%ndim)*orbs%nspin,potential(1),1,pot1(1),1)
                 if (dpbox%i3rho_add >0 .and. orbs%norbp > 0) then
-                   ispot=dpbox%mesh%ndim*orbs%nspin+1
+                   ispot=int(dpbox%mesh%ndim)*orbs%nspin+1
                    call vcopy(int(dpbox%mesh%ndim)*orbs%nspin,potential(ispot+dpbox%i3rho_add),1,pot1(ispot),1)
                 end if
              else
@@ -352,7 +352,7 @@ module rhopotential
              ilr = ilrtable(iorb)
              ! Cut the potential into locreg pieces
              call global_to_local(Lzd%Glr,Lzd%Llr(ilr),dpbox%nrhodim,npot,lzd%ndimpotisf,pot1,pot(istl:))
-             istl = istl + Lzd%Llr(ilr)%d%n1i*Lzd%Llr(ilr)%d%n2i*Lzd%Llr(ilr)%d%n3i*dpbox%nrhodim
+             istl = istl + int(Lzd%Llr(ilr)%mesh%ndim*dpbox%nrhodim)
           end do
        else
           if(.not.associated(pot)) then !otherwise this has been done already... Should be improved.
@@ -371,7 +371,7 @@ module rhopotential
                 if (xc_exctXfac(xc) /= 0.0_gp) then
                    stop 'exctX not yet implemented!'
                 else
-                   size_Lpot = Lzd%Llr(ilr)%d%n1i*Lzd%Llr(ilr)%d%n2i*Lzd%Llr(ilr)%d%n3i
+                   size_Lpot = int(Lzd%Llr(ilr)%mesh%ndim)
                 end if
 
                 size_lpot_max = max(size_lpot_max,size_lpot)
@@ -794,27 +794,27 @@ module rhopotential
       ishift=(ispin-1)*comgp%nrecvBuf
 
       ! Extract the part of the potential which is needed for the current localization region.
-      i3s=modulo(lzd%Llr(ilr)%nsi3-1,lzd%glr%d%n3i)+1-comgp%ise(5)+2 ! starting index of localized  potential with respect to total potential in comgp%recvBuf
-      i3e=i3s+lzd%Llr(ilr)%d%n3i-1 ! ending index of localized potential with respect to total potential in comgp%recvBuf
-      i2s=modulo(lzd%Llr(ilr)%nsi2-1,lzd%glr%d%n2i)+1-comgp%ise(3)+2
-      i2e=i2s+lzd%Llr(ilr)%d%n2i-1
-      i1s=modulo(lzd%Llr(ilr)%nsi1-1,lzd%glr%d%n1i)+1-comgp%ise(1)+2
-      i1e=i1s+lzd%Llr(ilr)%d%n1i-1
+      i3s=modulo(lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1-comgp%ise(5)+2 ! starting index of localized  potential with respect to total potential in comgp%recvBuf
+      i3e=i3s+lzd%Llr(ilr)%mesh%ndims(3)-1 ! ending index of localized potential with respect to total potential in comgp%recvBuf
+      i2s=modulo(lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1-comgp%ise(3)+2
+      i2e=i2s+lzd%Llr(ilr)%mesh%ndims(2)-1
+      i1s=modulo(lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1-comgp%ise(1)+2
+      i1e=i1s+lzd%Llr(ilr)%mesh%ndims(1)-1
       !!!! Make sure that the length is not larger than the global box (only possible for non-free BC)
       if (comgp%ise(2)>=comgp%ise(1)) then
           ni1=comgp%ise(2)-comgp%ise(1)+1
       else
           ! This is the case with aperiodic wrap around
-          ni1=comgp%ise(2)+lzd%glr%d%n1i-comgp%ise(1)+1
+          ni1=comgp%ise(2)+lzd%glr%mesh%ndims(1)-comgp%ise(1)+1
       end if
       if (comgp%ise(4)>=comgp%ise(3)) then
           ni2=comgp%ise(4)-comgp%ise(3)+1
       else
           ! This is the case with aperiodic wrap around
-          ni2=comgp%ise(4)+lzd%glr%d%n2i-comgp%ise(3)+1
+          ni2=comgp%ise(4)+lzd%glr%mesh%ndims(2)-comgp%ise(3)+1
       end if
-      if(i3e-i3s+1 /= Lzd%Llr(ilr)%d%n3i) then
-         write(*,'(a,i0,3x,i0)') 'ERROR: i3e-i3s+1 /= Lzd%Llr(ilr)%d%n3i',i3e-i3s+1, Lzd%Llr(ilr)%d%n3i
+      if(i3e-i3s+1 /= Lzd%Llr(ilr)%mesh%ndims(3)) then
+         write(*,'(a,i0,3x,i0)') 'ERROR: i3e-i3s+1 /= Lzd%Llr(ilr)%mesh%ndims(3)',i3e-i3s+1, Lzd%Llr(ilr)%mesh%ndims(3)
          stop
       end if
 

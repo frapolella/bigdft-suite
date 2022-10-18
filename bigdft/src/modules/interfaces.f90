@@ -689,8 +689,8 @@ module module_interfaces
          !real(wp), dimension((lr%d%n1i*lr%d%n2i*lr%d%n3i*((orbs%nspinor/3)*3+1)),max(orbs%norbp,orbs%nspin)), intent(inout) :: poti
          real(wp), intent(inout) :: poti
          real(gp), intent(out) :: eSIC_DC
-         real(dp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i,2*orbs%nspin), intent(in), optional :: potandrho
-         real(dp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i,orbs%nspin), intent(out), optional :: wxdsave
+         real(dp), dimension(lr%mesh%ndim,2*orbs%nspin), intent(in), optional :: potandrho
+         real(dp), dimension(lr%mesh%ndim,orbs%nspin), intent(out), optional :: wxdsave
         END SUBROUTINE NK_SIC_potential
       end interface
 
@@ -831,7 +831,8 @@ module module_interfaces
       type(orbitals_data),intent(inout) :: orbs
       type(DFT_wavefunction),intent(inout) :: kswfn, tmb
       type(DFT_local_fields), intent(inout) :: denspot
-      real(dp), dimension(max(tmb%lzd%glr%d%n1i*tmb%lzd%glr%d%n2i*denspot%dpbox%n3p,1)*input%nspin), intent(inout) ::  rhopotold
+      real(dp), dimension(max(tmb%lzd%glr%mesh%ndims(1)*tmb%lzd%glr%mesh%ndims(2)* &
+           denspot%dpbox%n3p,1)*input%nspin), intent(inout) ::  rhopotold
       type(energy_terms),intent(inout) :: energs
       real(kind=8),dimension(3,at%astruct%nat),intent(in),optional :: locregcenters
       END SUBROUTINE inputguessConfinement

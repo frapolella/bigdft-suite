@@ -65,7 +65,7 @@ subroutine solvePrecondEquation(lr,ncplx,ncong,cprecr,&
   !!call init_local_work_arrays(lr%d%n1, lr%d%n2, lr%d%n3, &
   !!     lr%d%nfl1, lr%d%nfu1, lr%d%nfl2, lr%d%nfu2, lr%d%nfl3, lr%d%nfu3, &
   !!     with_confpot, work_conv)
-  call zero_local_work_arrays(lr%d%n1, lr%d%n2, lr%d%n3, &
+  call zero_local_work_arrays(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
        with_confpot, work_conv)
   !!call allocate_workarrays_quartic_convolutions(lr, subname, work_conv)
   call differentiateBetweenBoundaryConditions(ncplx,lr,hx,hy,hz,kx,ky,kz,cprecr,x,d,w,scal,&
@@ -158,8 +158,9 @@ subroutine differentiateBetweenBoundaryConditions(ncplx,lr,hx,hy,hz,kx,ky,kz,&
 !!$  if (lr%geocode == 'F') then
   if (domain_geocode(lr%mesh%dom) == 'F') then
      do idx=1,ncplx
-        call applyOperator(lr%d%n1,lr%d%n2,lr%d%n3,&
-             lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3, lr%ns1, lr%ns2, lr%ns3, &
+        call applyOperator(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+             lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),&
+             lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3), lr%nboxc(1,1), lr%nboxc(1,2), lr%nboxc(1,3), &
              lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%keygloc,lr%wfd%keyvloc,&
              lr%wfd%nseg_f,lr%wfd%nvctr_f,&
              lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)),&
@@ -175,25 +176,25 @@ subroutine differentiateBetweenBoundaryConditions(ncplx,lr,hx,hy,hz,kx,ky,kz,&
   else if (domain_geocode(lr%mesh%dom) == 'P') then
      if (lr%hybrid_on) then
 
-        nf=(lr%d%nfu1-lr%d%nfl1+1)*(lr%d%nfu2-lr%d%nfl2+1)*(lr%d%nfu3-lr%d%nfl3+1)
+        nf=(lr%nboxf(2,1)-lr%nboxf(1,1)+1)*(lr%nboxf(2,2)-lr%nboxf(1,2)+1)*(lr%nboxf(2,3)-lr%nboxf(1,3)+1)
         do idx=1,ncplx
-           call apply_hp_hyb(lr%d%n1,lr%d%n2,lr%d%n3,&
+           call apply_hp_hyb(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                 lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,lr%wfd%nvctr_f,&
                 lr%wfd%keygloc,lr%wfd%keyvloc, &
                 cprecr,hx,hy,hz,x(1,idx),y(1,idx),&
                 w%x_f,w%x_c,w%x_f1,w%x_f2,w%x_f3,w%y_f,w%z1,&
-                lr%d%nfl1,lr%d%nfl2,lr%d%nfl3,lr%d%nfu1,lr%d%nfu2,lr%d%nfu3,nf,&
+                lr%nboxf(1,1),lr%nboxf(1,2),lr%nboxf(1,3),lr%nboxf(2,1),lr%nboxf(2,2),lr%nboxf(2,3),nf,&
                 lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f)
         end do
      else
         if (ncplx == 1) then
-           call apply_hp_scal(lr%d%n1,lr%d%n2,lr%d%n3,&
+           call apply_hp_scal(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                 lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,&
                 lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
                 cprecr,hx,hy,hz,x,y,w%psifscf,w%ww,w%modul1,w%modul2,w%modul3,&
                 w%af,w%bf,w%cf,w%ef,scal) 
         else
-           call apply_hp_per_k(lr%d%n1,lr%d%n2,lr%d%n3,&
+           call apply_hp_per_k(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                 lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,&
                 lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
                 !cprecr,hx,hy,hz,0.0_gp,0.0_gp,0.0_gp,x,y,w%psifscf,w%ww,scal) 
@@ -203,13 +204,13 @@ subroutine differentiateBetweenBoundaryConditions(ncplx,lr,hx,hy,hz,kx,ky,kz,&
 !!$  else if (lr%geocode == 'S') then
   else if (domain_geocode(lr%mesh%dom) == 'S') then
      if (ncplx == 1) then
-        call apply_hp_slab_sd(lr%d%n1,lr%d%n2,lr%d%n3,&
+        call apply_hp_slab_sd(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
              lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,&
              lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
              cprecr,x,y,w%psifscf,w%ww,w%modul1,w%modul3,&
              w%af,w%bf,w%cf,w%ef)
      else
-        call apply_hp_slab_k(lr%d%n1,lr%d%n2,lr%d%n3,&
+        call apply_hp_slab_k(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
              lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,&
              lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
              cprecr,hx,hy,hz,kx,ky,kz,x,y,w%psifscf,w%ww) 
@@ -217,13 +218,13 @@ subroutine differentiateBetweenBoundaryConditions(ncplx,lr,hx,hy,hz,kx,ky,kz,&
      end if
   else if (domain_geocode(lr%mesh%dom) == 'W') then
      if (ncplx == 1) then
-        call apply_hp_wire_sd(lr%d%n1,lr%d%n2,lr%d%n3,&
+        call apply_hp_wire_sd(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
              lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,&
              lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
              cprecr,x,y,w%psifscf,w%ww,w%modul3,&
              w%af,w%bf,w%cf,w%ef)
      else
-        call apply_hp_wire_k(lr%d%n1,lr%d%n2,lr%d%n3,&
+        call apply_hp_wire_k(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
              lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,&
              lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
              cprecr,hx,hy,hz,kx,ky,kz,x,y,w%psifscf,w%ww) 

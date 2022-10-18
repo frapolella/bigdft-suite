@@ -45,7 +45,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   real(kind=8), intent(in) :: crmult,frmult,rbuf
   !real(kind=8), dimension(at%astruct%ntypes,3), intent(in) :: radii_cf
   real(kind=8), dimension(3,at%astruct%nat), intent(in) :: rxyz
-  real(kind=8), dimension(Glr%d%n1i,Glr%d%n2i,Glr%d%n3i,nspin), intent(in) :: pot
+  real(kind=8), dimension(Glr%mesh%ndims(1),Glr%mesh%ndims(2),Glr%mesh%ndims(3),nspin), intent(in) :: pot
   real(kind=8), dimension(Glr%wfd%nvctr_c+7*Glr%wfd%nvctr_f,orbs%norbp), intent(in) :: psi
   real(kind=8), intent(out) :: ekin_sum,epot_sum,eproj_sum
   type(paw_objects),intent(inout)::paw
@@ -79,9 +79,9 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
 
   call f_routine(id='CalculateTailCorrection')
 
-  n1=Glr%d%n1
-  n2=Glr%d%n2
-  n3=Glr%d%n3
+  n1=Glr%mesh_coarse%ndims(1)-1
+  n2=Glr%mesh_coarse%ndims(2)-1
+  n3=Glr%mesh_coarse%ndims(3)-1
 
   nbuf=nint(rbuf/hgrid(1))
   !    --- new grid sizes n1,n2,n3
@@ -94,12 +94,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   !call init_lr(lr,domain_geocode(Glr%mesh%dom),0.5*hgrid,nb1,nb2,nb3,&
   nbox(1, :) = 0
   nbox(2, :) = (/ nb1, nb2, nb3 /)
-  nboxf(1, 1) = Glr%d%nfl1+nbuf
-  nboxf(1, 2) = Glr%d%nfl2+nbuf
-  nboxf(1, 3) = Glr%d%nfl3+nbuf
-  nboxf(2, 1) = Glr%d%nfu1+nbuf
-  nboxf(2, 2) = Glr%d%nfu2+nbuf
-  nboxf(2, 3) = Glr%d%nfu3+nbuf
+  nboxf = Glr%nboxf + nbuf
   call init_lr(lr,Glr%mesh%dom,0.5*hgrid,nbox,nboxf,.true.)
  
   alatb1=real(nb1,kind=8)*hgrid(1) 
@@ -132,7 +127,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   ! fine grid size (needed for creation of input wavefunction, preconditioning)
   if (iproc == 0) then
      call yaml_map('Extremes for the new high resolution grid points', &
-          & (/ lr%d%nfl1, lr%d%nfu1, lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3 /))
+          & (/ lr%nboxf(1,1), lr%nboxf(2,1), lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3) /))
 
      !write(*,'(1x,a,3x,3(3x,i4,a1,i0))')&
      !     '  Extremes for the new high resolution grid points:',&
@@ -173,9 +168,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
      call yaml_mapping_close()
   end if
 
-  call locreg_bounds_from_grids(nb1,nb2,nb3, &
-       lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3, &
-       logrid_c, logrid_f, lr%bounds)
+  call locreg_bounds_from_grids(nb1,nb2,nb3,lr%nboxf,logrid_c, logrid_f, lr%bounds)
 
   ! Create the file grid.xyz to visualize the grid of functions
   if (iproc ==0 .and. output_denspot) then
@@ -237,7 +230,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
      !     '     orbitals are processed separately'
   end if
 
-  call initialize_work_arrays_locham(lr, 1, .true., w)
+  call initialize_work_arrays_locham(lr, 1, w)
 
   ekin_sum=0.d0
   epot_sum=0.d0
@@ -253,7 +246,8 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   do iorb=1,orbs%norbp
 
      !build the compressed wavefunction in the enlarged box
-     call transform_fortail(n1,n2,n3,nb1,nb2,lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,&
+     call transform_fortail(n1,n2,n3,nb1,nb2,lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),&
+          lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
         & Glr%wfd, lr%wfd, nbuf,psi(1,iorb),psi(Glr%wfd%nvctr_c+1,iorb),  & 
         & w%x_c,w%x_f,psib(1),psib(lr%wfd%nvctr_c+1))
 
@@ -284,7 +278,8 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
 
         !calculate gradient
         call daub_to_isf_locham(1, lr, w, psib, psir)
-        call apply_potential(lr%d%n1,lr%d%n2,lr%d%n3,1,1,1,nbuf,1,1,psir,pot,epot,&
+        call apply_potential(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1, &
+             lr%mesh_coarse%ndims(3)-1,1,1,1,nbuf,1,1,psir,pot,epot,&
           lr%bounds%ibyyzz_r) !optional
         call isf_to_daub_kinetic(hgrid(1),hgrid(2),hgrid(3), 0._gp, 0._gp, 0._gp, &
              1, lr, w, psir, hpsib, ekin)
@@ -309,7 +304,8 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
 
         !calculate tail using the preconditioner as solver for the green function application
         cprecr=-orbs%eval(iorb+orbs%isorb)
-        call precong(nb1,nb2,nb3,lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3, &
+        call precong(nb1,nb2,nb3,lr%nboxf(1,1),lr%nboxf(2,1),&
+             lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3), &
              lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,lr%wfd%nvctr_f,&
              lr%wfd%keyglob,lr%wfd%keyvglob,ncongt,cprecr,hgrid(1),&
              lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,&

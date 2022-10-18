@@ -1,1 +1,4 @@
-BigDFT python module explanation
+# PyBigDFT
+
+Python bindings for the BigDFT project.
+https://bigdft.org/

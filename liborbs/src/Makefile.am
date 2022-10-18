@@ -7,7 +7,7 @@ dynlibdir           = $(libdir)
 lib_LIBRARIES       = liborbs.a
 module_DATA         = $(modules)
 noinst_DATA         = insmod
-dynlib_DATA         = $(liborbs_dyn) $(liborbs_dynamic_library) $(liborbs_soname_library) 
+dynlib_DATA         = $(liborbs_dynamic_library)
 noinst_PROGRAMS     = test
 
 if USE_OPTI_CONVOLUT
@@ -115,7 +115,7 @@ AM_FCFLAGS = -I. -I$(srcdir) @LIB_ATLAB_CFLAGS@ @LIB_FUTILE_CFLAGS@
 test_LDADD = $(liborbs_library)
 
 #dependencies
-locregs.o: compression.o bounds.o
+locregs.o: compression.o bounds.o profiling.o errors.o
 reformatting.o: locregs.o locreg_operations.o
 bounds.o: compression.o
 locreg_operations.o: locregs.o precisions.o
@@ -125,7 +125,7 @@ test.o: locregs.o
 rototranslations.o: precisions.o
 initlocregs.o: locregs.o precisions.o errors.o
 reformatting.o: bounds.o locreg_operations.o locregs.o rototranslations.o precisions.o
-locregs.o: bounds.o compression.o precisions.o
+locregs.o: bounds.o compression.o precisions.o profiling.o
 potential.o: locreg_operations.o precisions.o
 compression.o: precisions.o errors.o
 un-compress.o: locregs.o compression.o precisions.o
@@ -163,9 +163,9 @@ precond_per_optim.o: precisions.o
 precond.o: precisions.o locregs.o locreg_operations.o
 i-o.o: precisions.o bounds.o compression.o
 scalprod.o: precisions.o
-convolutions_aux.o: filterModule.o precisions.o locreg_operations.o
+convolutions_aux.o: filterModule.o precisions.o locreg_operations.o profiling.o
 convolutions.o: precisions.o
-precondLinear.o: precisions.o locregs.o locreg_operations.o profiling.o
+precondLinear.o: precisions.o locregs.o locreg_operations.o
 
 $(modules): $(liborbs_a_OBJECTS)
 

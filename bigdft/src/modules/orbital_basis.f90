@@ -771,7 +771,7 @@ contains
     real(gp), dimension(3), intent(in) :: hgrids
     real(gp), intent(in) :: alphaSIC
     real(gp), intent(out) :: eSIC_DCi, epot, ekin
-    real(wp), dimension(psi%lr%d%n1i*psi%lr%d%n2i*psi%lr%d%n3i,psi%nspinor), intent(inout) :: psir !to be unified with vsicpsir
+    real(wp), dimension(psi%lr%mesh%ndim,psi%nspinor), intent(inout) :: psir !to be unified with vsicpsir
     real(wp), dimension(*), intent(in) :: pot
     !> the PSolver kernel which should be associated for the SIC schemes
     type(coulomb_operator), intent(in) :: pkernel
@@ -789,7 +789,7 @@ contains
 
     !aliases
     hh=0.5_gp*hgrids
-    npoints=psi%lr%d%n1i*psi%lr%d%n2i*psi%lr%d%n3i
+    npoints=int(psi%lr%mesh%ndim)
 
     !components of the potential (four or one, depending on the spin)
     npot=psi%nspinor

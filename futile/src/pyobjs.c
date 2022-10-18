@@ -5,12 +5,14 @@
 
 #include "config.h"
 #ifdef HAVE_PYTHON_NUMPY
+#define NPY_NO_DEPRECATED_API NPY_1_7_API_VERSION
 #include <numpy/ndarrayobject.h>
 #endif
 
 typedef enum
   {
     F_PY_SCALAR_I4,
+    F_PY_SCALAR_I8,
     F_PY_SCALAR_R8,
     F_PY_ARRAY
   } FPyTypeFlags;
@@ -63,8 +65,7 @@ static int f_py_argflags_init(FPyArgFlags *self, PyObject *args, PyObject *kwds)
 }
 
 static PyTypeObject FPyArgFlagsType = {
-  PyObject_HEAD_INIT(NULL)
-  0,                         /*ob_size*/
+  PyVarObject_HEAD_INIT(NULL, 0)
   "futile.ArgFlags",         /*tp_name*/
   sizeof(FPyArgFlags),       /*tp_basicsize*/
   0,                         /*tp_itemsize*/
@@ -72,7 +73,7 @@ static PyTypeObject FPyArgFlagsType = {
   0,                         /*tp_print*/
   0,                         /*tp_getattr*/
   0,                         /*tp_setattr*/
-  0,                         /*tp_compare*/
+  0,                         /*tp_reserved*/
   0,                         /*tp_repr*/
   0,                         /*tp_as_number*/
   0,                         /*tp_as_sequence*/
@@ -124,12 +125,12 @@ static void* f_py_tuple_to_arr(PyObject *tuple, FutileNumeric *type, Py_ssize_t 
     return NULL;
 
   first = PyTuple_GET_ITEM(tuple, 0);
-  if (PyInt_Check(first))
+  if (PyLong_Check(first))
     {
-      *type = FUTILE_INTEGER_4;
-      iarr = malloc(sizeof(int) * *size); // should be long here.
+      *type = FUTILE_INTEGER_8;
+      iarr = malloc(sizeof(long) * *size); // should be long here.
       for (i = 0; i < *size; i++)
-        iarr[i] = (int)PyInt_AS_LONG(PyTuple_GET_ITEM(tuple, i));
+        iarr[i] = PyLong_AsLong(PyTuple_GET_ITEM(tuple, i));
       return iarr;
     }
   else if (PyFloat_Check(first))
@@ -152,17 +153,17 @@ static void* f_py_array_to_arr(PyObject *array, FutileNumeric *type, Py_ssize_t 
 
   *type = FUTILE_INTEGER_4;
   *size = 0;
-  *farr = PyArray_FromAny(array, NULL, 1, 7, NPY_INOUT_FARRAY, NULL);
+  *farr = PyArray_FromAny(array, NULL, 1, 7, NPY_ARRAY_INOUT_FARRAY, NULL);
   if (*farr == NULL)
     return NULL;
 
-  indices = malloc(sizeof(npy_intp) * PyArray_NDIM(*farr));
-  memset(indices, '\0', sizeof(npy_intp) * PyArray_NDIM(*farr));
-  arr = PyArray_GetPtr((PyArrayObject*)*farr, indices);
+  indices = malloc(sizeof(npy_intp) * PyArray_NDIM(*(PyArrayObject**)farr));
+  memset(indices, '\0', sizeof(npy_intp) * PyArray_NDIM(*(PyArrayObject**)farr));
+  arr = PyArray_GetPtr(*(PyArrayObject**)farr, indices);
   free(indices);
 
   *size = PyArray_Size(*farr);
-  descr = PyArray_DESCR(*farr);
+  descr = PyArray_DESCR(*(PyArrayObject**)farr);
   switch (descr->kind)
     {
     case 'i':
@@ -327,12 +328,20 @@ static PyObject* f_py_method_call(FPyMethod *self, PyObject *args, PyObject *kwd
         }
 
       /* fprintf(stderr, "%s\n", PyString_AsString(PyObject_Str(PyObject_Type(item)))); */
-      if (PyInt_Check(item) || f_py_argflags_check(item, F_PY_SCALAR_I4))
+      if (PyLong_Check(item) || f_py_argflags_check(item, F_PY_SCALAR_I4))
         {
           arr = malloc(sizeof(int));
-          if (PyInt_Check(item))
-            *(int*)arr = (int)PyInt_AS_LONG(item);
+          if (PyLong_Check(item))
+              *(int*)arr = (int)PyLong_AsLong(item);
           futile_object_method_add_arg_full(&self->meth, arr, FUTILE_INTEGER_4,
+                                            1, arr, free);
+        }
+      else if (PyLong_Check(item) || f_py_argflags_check(item, F_PY_SCALAR_I8))
+        {
+          arr = malloc(sizeof(long));
+          if (PyLong_Check(item))
+            *(long*)arr = PyLong_AsLong(item);
+          futile_object_method_add_arg_full(&self->meth, arr, FUTILE_INTEGER_8,
                                             1, arr, free);
         }
       else if (PyFloat_Check(item) || f_py_argflags_check(item, F_PY_SCALAR_R8))
@@ -356,9 +365,13 @@ static PyObject* f_py_method_call(FPyMethod *self, PyObject *args, PyObject *kwd
           futile_object_method_add_arg_full(&self->meth, arr, FUTILE_POINTER,
                                             1, parr, futile_object_ndarray_free);
         }
-      else if (PyString_Check(item))
+      else if (PyByteArray_Check(item))
         {
-          futile_object_method_add_arg_str(&self->meth, PyString_AsString(item));
+          futile_object_method_add_arg_str(&self->meth, PyByteArray_AsString(item));
+        }
+      else if (PyUnicode_Check(item))
+        {
+            futile_object_method_add_arg_str(&self->meth, (char*)PyUnicode_AsUTF8(item));
         }
       else if (PyTuple_Check(item))
         {
@@ -401,12 +414,19 @@ static PyObject* f_py_method_call(FPyMethod *self, PyObject *args, PyObject *kwd
     {
       item = PyIter_Next(iterator);
 
-      if (PyInt_Check(item) || f_py_argflags_check(item, F_PY_SCALAR_I4))
+      if (PyLong_Check(item) || f_py_argflags_check(item, F_PY_SCALAR_I4))
         {
           arr = futile_object_method_get_arg_arr(&self->meth, i);
           if (f_py_argflags_check(item, F_PY_SCALAR_I4) ||
-              PyInt_AS_LONG(item) != (long)*(int*)arr)
-            PyTuple_SET_ITEM(ret, j++, PyInt_FromLong((long)*(int*)arr));
+              PyLong_AsLong(item) != (long)*(int*)arr)
+              PyTuple_SET_ITEM(ret, j++, PyLong_FromLong((long)*(int*)arr));
+        }
+      else if (PyLong_Check(item) || f_py_argflags_check(item, F_PY_SCALAR_I8))
+        {
+          arr = futile_object_method_get_arg_arr(&self->meth, i);
+          if (f_py_argflags_check(item, F_PY_SCALAR_I8) ||
+              PyLong_AsLong(item) != *(long*)arr)
+            PyTuple_SET_ITEM(ret, j++, PyLong_FromLong(*(long*)arr));
         }
       else if (PyFloat_Check(item) || f_py_argflags_check(item, F_PY_SCALAR_R8))
         {
@@ -444,8 +464,7 @@ static PyObject* f_py_method_call(FPyMethod *self, PyObject *args, PyObject *kwd
 }
 
 static PyTypeObject FPyMethodType = {
-  PyObject_HEAD_INIT(NULL)
-  0,                         /*ob_size*/
+  PyVarObject_HEAD_INIT(NULL, 0)
   "futile.FMethod",          /*tp_name*/
   sizeof(FPyMethod),         /*tp_basicsize*/
   0,                         /*tp_itemsize*/
@@ -502,7 +521,7 @@ static int f_py_object_set_obj_id(FPyObject *self, PyObject *value, void *closur
     return -1;
   }
   
-  if (!PyString_Check(value)) {
+  if (!PyUnicode_Check(value)) {
     PyErr_SetString(PyExc_TypeError, 
                     "The obj_id attribute value must be a string");
     return -1;
@@ -527,7 +546,7 @@ static int f_py_object_set_address(FPyObject *self, PyObject *value, void *closu
     return -1;
   }
   
-  if (!PyLong_Check(value) && !PyInt_Check(value)) {
+  if (!PyLong_Check(value)) {
     PyErr_SetString(PyExc_TypeError, 
                     "The address attribute value must be an address");
     return -1;
@@ -554,8 +573,8 @@ static PyObject* f_py_object_getattro(FPyObject *self, PyObject *attr_name)
   FutileMethod meth;
   const char *obj_id, *meth_id;
 
-  obj_id = PyString_AsString(self->obj_id);
-  meth_id = PyString_AsString(attr_name);
+  obj_id = PyUnicode_AsUTF8(self->obj_id);
+  meth_id = PyUnicode_AsUTF8(attr_name);
 
   /* Look for a dynamic method as exported by Fortran. */
   if (futile_object_get_method(&meth, obj_id, meth_id))
@@ -573,7 +592,7 @@ static void f_py_object_dealloc(FPyObject *self)
   FutileMethod meth;
 
   if (self->paddress &&
-      futile_object_get_method(&meth, PyString_AsString(self->obj_id), "destructor"))
+      futile_object_get_method(&meth, PyUnicode_AsUTF8(self->obj_id), "destructor"))
     {
       meth.n_args += 1;
       futile_object_method_add_arg(&meth, &self->paddress);
@@ -619,7 +638,7 @@ static int f_py_object_init(FPyObject *self, PyObject *args, PyObject *kwds)
   if (address && f_py_object_set_address(self, address, (void*)0) < 0)
     return -1;
   else if (!address &&
-           futile_object_get_method(&meth, PyString_AsString(self->obj_id), "constructor"))
+           futile_object_get_method(&meth, PyUnicode_AsUTF8(self->obj_id), "constructor"))
     {
       meth.n_args += 1;
       self->paddress = malloc(sizeof(void) * FUTILE_F_POINTER_SIZE);
@@ -632,8 +651,7 @@ static int f_py_object_init(FPyObject *self, PyObject *args, PyObject *kwds)
 }
 
 static PyTypeObject FPyObjectType = {
-  PyObject_HEAD_INIT(NULL)
-  0,                         /*ob_size*/
+  PyVarObject_HEAD_INIT(NULL,0)
   "futile.FObject",          /*tp_name*/
   sizeof(FPyObject),         /*tp_basicsize*/
   0,                         /*tp_itemsize*/
@@ -690,7 +708,7 @@ static PyObject* f_py_futile_getattro(PyObject *self, PyObject *attr_name)
   if (strcmp(PyModule_GetName(self), "futile"))
     return PyObject_GenericGetAttr(self, attr_name);
 
-  meth_id = PyString_AsString(attr_name);
+  meth_id = PyUnicode_AsUTF8(attr_name);
 
   /* Look for a dynamic method as exported by Fortran. */
   if (futile_object_get_method(&meth, NULL, meth_id))
@@ -699,24 +717,33 @@ static PyObject* f_py_futile_getattro(PyObject *self, PyObject *attr_name)
     return PyObject_GenericGetAttr(self, attr_name);
 }
 
+static struct PyModuleDef FutileModule =
+{
+    PyModuleDef_HEAD_INIT,
+    "futile", /* name of module */
+    "",       /* module documentation, may be NULL */
+    -1,       /* size of per-interpreter state of the module, or -1 if the module keeps state in global variables. */
+    FutilePyMethods
+};
+
 
 PyMODINIT_FUNC
-initfutile(void)
+PyInit_futile(void)
 {
   PyObject *futile;
   PyTypeObject *futileType;
   FPyArgFlags *flag;
 
   if (PyType_Ready(&FPyMethodType) < 0)
-    return;
+    return NULL;
   if (PyType_Ready(&FPyObjectType) < 0)
-    return;
+    return NULL;
   if (PyType_Ready(&FPyArgFlagsType) < 0)
-    return;
+    return NULL;
 
-  futile = Py_InitModule("futile", FutilePyMethods);
+  futile = PyModule_Create(&FutileModule);
   if (futile == NULL)
-    return;
+    return NULL;
 
 #ifdef HAVE_PYTHON_NUMPY
   import_array();
@@ -733,6 +760,9 @@ initfutile(void)
   flag->flags = F_PY_SCALAR_I4;
   PyModule_AddObject(futile, "SCALAR_I4", (PyObject*)flag);
   flag = PyObject_New(FPyArgFlags, &FPyArgFlagsType);
+  flag->flags = F_PY_SCALAR_I8;
+  PyModule_AddObject(futile, "SCALAR_I8", (PyObject*)flag);
+  flag = PyObject_New(FPyArgFlags, &FPyArgFlagsType);
   flag->flags = F_PY_SCALAR_R8;
   PyModule_AddObject(futile, "SCALAR_R8", (PyObject*)flag);
   flag = PyObject_New(FPyArgFlags, &FPyArgFlagsType);
@@ -741,4 +771,6 @@ initfutile(void)
 
   futileType = futile->ob_type;
   futileType->tp_getattro = (getattrofunc)f_py_futile_getattro;
+
+  return futile;
 }

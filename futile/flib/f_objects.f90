@@ -538,7 +538,7 @@ end subroutine f_object_kernel_add_arg
 subroutine f_object_signal_connect_bind(obj, sig, ctx, id)
   use module_f_objects, only: f_object_signal_connect, kernel_ctx
   character(len = *), intent(in) :: obj, sig
-  type(kernel_ctx), intent(out) :: ctx
+  type(kernel_ctx), intent(inout) :: ctx
   integer, intent(out) :: id
 
   call f_object_signal_connect(obj, sig, ctx, id)

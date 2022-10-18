@@ -93,10 +93,10 @@ module locreg_operations
   public :: psi_to_locreg2
   public :: global_to_local
   public :: initialize_work_arrays_sumrho,deallocate_work_arrays_sumrho,nullify_work_arrays_sumrho
-  public :: initialize_work_arrays_locham,deallocate_work_arrays_locham
+  public :: initialize_work_arrays_locham,deallocate_work_arrays_locham,reset_work_arrays_locham
   public :: memspace_work_arrays_sumrho,memspace_work_arrays_locham,memspace_work_arrays_precond
   public :: allocate_work_arrays,init_local_work_arrays,deallocate_work_arrays
-  public :: deallocate_workarrays_quartic_convolutions,zero_local_work_arrays,zero_work_arrays_locham
+  public :: deallocate_workarrays_quartic_convolutions,zero_local_work_arrays
   public :: nullify_workarrays_projectors, allocate_workarrays_projectors, deallocate_workarrays_projectors
   public :: set_wfd_to_wfd, free_tolr_ptr
   public :: workarrays_projectors_null
@@ -130,16 +130,16 @@ module locreg_operations
       nullify(wp%work)
     end subroutine nullify_workarrays_projectors
 
-    subroutine allocate_workarrays_projectors(n1, n2, n3, wp)
+    subroutine allocate_workarrays_projectors(ndims, wp)
       implicit none
-      integer,intent(in) :: n1, n2, n3
+      integer, dimension(3), intent(in) :: ndims
       type(workarrays_projectors),intent(inout) :: wp
       integer,parameter :: nterm_max=20
       integer,parameter :: nw=65536
-      wp%wprojx = f_malloc_ptr((/ 1.to.NCPLX_MAX, 0.to.n1, 1.to.2, 1.to.nterm_max /),id='wprojx')
-      wp%wprojy = f_malloc_ptr((/ 1.to.NCPLX_MAX, 0.to.n2, 1.to.2, 1.to.nterm_max /),id='wprojy')
-      wp%wprojz = f_malloc_ptr((/ 1.to.NCPLX_MAX, 0.to.n3, 1.to.2, 1.to.nterm_max /),id='wprojz')
-      wp%wproj = f_malloc_ptr(NCPLX_MAX*(max(n1,n2,n3)+1)*2,id='wprojz')
+      wp%wprojx = f_malloc_ptr((/ 1.to.NCPLX_MAX, 0.to.ndims(1)-1, 1.to.2, 1.to.nterm_max /),id='wprojx')
+      wp%wprojy = f_malloc_ptr((/ 1.to.NCPLX_MAX, 0.to.ndims(2)-1, 1.to.2, 1.to.nterm_max /),id='wprojy')
+      wp%wprojz = f_malloc_ptr((/ 1.to.NCPLX_MAX, 0.to.ndims(3)-1, 1.to.2, 1.to.nterm_max /),id='wprojz')
+      wp%wproj = f_malloc_ptr(NCPLX_MAX*maxval(ndims)*2,id='wprojz')
       wp%work = f_malloc_ptr((/ 0.to.nw, 1.to.2, 1.to.2 /),id='work')
     end subroutine allocate_workarrays_projectors
 
@@ -285,392 +285,218 @@ module locreg_operations
 
     end subroutine set_wfd_to_wfd
 
+    subroutine initialize_locham_sized(nspinor, nw1, nw2, nc, nf, nfi, init_to_zero, w)
+      use dynamic_memory
+      implicit none
+      integer, intent(in) :: nspinor, nw1, nw2, nc, nf, nfi
+      logical, intent(in) :: init_to_zero
+      type(workarr_locham), intent(out) :: w
+
+      w%nw1 = nw1
+      w%nw2 = nw2
+      w%nyc = nc
+      w%nyf = nf
+      w%nxc = nc
+      w%nxf = nf
+      w%nxf1 = nfi
+      w%nxf2 = nfi
+      w%nxf3 = nfi
+
+      nullify(w%w1)
+      nullify(w%w2)
+      nullify(w%x_c)
+      nullify(w%y_c)
+      nullify(w%x_f1)
+      nullify(w%x_f2)
+      nullify(w%x_f3)
+      nullify(w%x_f)
+      nullify(w%y_f)
+      !allocation of work arrays
+      if (nc > 0 .and. init_to_zero) then
+         w%y_c = f_malloc0_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
+         w%x_c = f_malloc0_ptr((/ w%nxc, nspinor /),id='w%x_c')
+      else if (nc > 0) then
+         w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
+         w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
+      end if
+      if (nf > 0) then
+         w%y_f = f_malloc0_ptr((/ w%nyf, nspinor /),id='w%y_f')
+         w%x_f = f_malloc0_ptr((/ w%nxf, nspinor /),id='w%x_f')
+      end if
+      if (nw1 > 0) w%w1 = f_malloc_ptr(w%nw1,id='w%w1')
+      if (nw2 > 0) w%w2 = f_malloc_ptr(w%nw2,id='w%w2')
+      if (nfi > 0) then
+         w%x_f1 = f_malloc0_ptr((/ w%nxf1, nspinor /),id='w%x_f1')
+         w%x_f2 = f_malloc0_ptr((/ w%nxf2, nspinor /),id='w%x_f2')
+         w%x_f3 = f_malloc0_ptr((/ w%nxf3, nspinor /),id='w%x_f3')
+      end if
+    end subroutine initialize_locham_sized
+
+    subroutine locham_sizes(nw1, nw2, nc, nf, nfi, coarse, interp, fine, geocode, hyb)
+      implicit none
+      integer, intent(out) :: nw1, nw2, nc, nf, nfi
+      integer, dimension(3), intent(in) :: coarse, interp, fine
+      character(len = 1), intent(in) :: geocode
+      logical, intent(in) :: hyb
+
+      integer :: n1, n2, n3, n1i, n2i, n3i, n1f, n2f, n3f
+
+      n1 = coarse(1)
+      n2 = coarse(2)
+      n3 = coarse(3)
+      n1i = interp(1)
+      n2i = interp(2)
+      n3i = interp(3)
+      n1f = fine(1)
+      n2f = fine(2)
+      n3f = fine(3)
+
+      nw1 = 0
+      nw2 = 0
+      nc = 0
+      nf = 0
+      nfi = 0
+      select case(geocode)
+      case('F')
+         !dimensions of work arrays
+         ! shrink convention: nw1>nw2
+         nw1=max(n3*n1i*n2i, n1*n2i*n3i,&
+              2*(n1f+1)*(2*n2f+31)*(2*n3f+31),&
+              2*(n3f+1)*(2*n1f+31)*(2*n2f+31))
+         nw2=max(4*(n2f+1)*(n3f+1)*(2*n1f+31),&
+              4*(n1f+1)*(n2f+1)*(2*n3f+31),&
+              n1*n2*n3i, n1i*n2*n3)
+
+         nfi=(n1f+1)*(n2f+1)*(n3f+1)
+         nc = n1*n2*n3
+         nf = 7 * nfi
+      case('S')
+         nc = n1i*n2i*n3i
+      case('P')
+         if (hyb) then
+            ! Wavefunction expressed everywhere in fine scaling functions (for potential and kinetic energy)
+            nfi=(n1f+1)*(n2f+1)*(n3f+1)
+
+            nw1=max(4*(n2f+1)*(n3f+1)*n1i,&
+                 n1i*(n2+1)*(n3+1),&
+                 2*n3*n1*n2,&      ! for the comb_shrink_hyb_c
+                 4*n3i*(n1f+1)*(n2f+1)) ! for the _f
+
+            nw2=max(2*(n3f+1)*n1i*n2i,&
+                 n3*n1i*n2i,&
+                 4*n2*n3*n1,&   ! for the comb_shrink_hyb_c
+                 2*n2i*n3i*(n1f+1)) ! for the _f
+
+            nc = n1*n2*n3
+            nf = 7*nfi
+         else
+            nc = n1i*n2i*n3i
+         endif
+      case('W')
+         nc = n1i*n2i*n3i
+      end select
+    end subroutine locham_sizes
+
     !> Initialize work arrays for local hamiltonian
-    subroutine initialize_work_arrays_locham_nlr(nlr,lr,nspinor,allocate_arrays,w)
+    subroutine initialize_work_arrays_locham_nlr(nlr,lr,nspinor,w)
       use at_domain, only: domain_periodic_dims,domain_geocode
-      use dictionaries, only: f_err_throw
+      use liborbs_errors
       implicit none
       integer, intent(in) :: nlr, nspinor
       type(locreg_descriptors), dimension(nlr), intent(in) :: lr
-      logical,intent(in) :: allocate_arrays
       type(workarr_locham), intent(out) :: w
       !local variables
-      character(len=*), parameter :: subname='initialize_work_arrays_locham'
       integer :: ilr
-      integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,n1i,n2i,n3i,nw,nww,nf
-!!$      character(len=1) :: geo
+      integer, dimension(3) :: coarse,interp
+      integer :: n1f,n2f,n3f,nw,nww,nf,nc, nfi
       logical :: hyb
 
       ! Determine the maximum array sizes for all locregs 1,..,nlr
       ! If the sizes for a specific locreg are needed, simply call the routine with nlr=1
       ! For the moment the geocode of all locregs must be the same
-      n1=0
-      n2=0
-      n3=0
-      n1i=0
-      n2i=0
-      n3i=0
-      nfl1=1000000000
-      nfl2=1000000000
-      nfl3=1000000000
-      nfu1=0
-      nfu2=0
-      nfu3=0
-!!$      geo=lr(1)%geocode
+      coarse = 0
+      interp = 0
+      n1f=0
+      n2f=0
+      n3f=0
       hyb=lr(1)%hybrid_on
       do ilr=1,nlr
-         n1=max(n1,lr(ilr)%d%n1)
-         n2=max(n2,lr(ilr)%d%n2)
-         n3=max(n3,lr(ilr)%d%n3)
-         n1i=max(n1i,lr(ilr)%d%n1i)
-         n2i=max(n2i,lr(ilr)%d%n2i)
-         n3i=max(n3i,lr(ilr)%d%n3i)
-         nfl1=min(nfl1,lr(ilr)%d%nfl1)
-         nfl2=min(nfl2,lr(ilr)%d%nfl2)
-         nfl3=min(nfl3,lr(ilr)%d%nfl3)
-         nfu1=max(nfu1,lr(ilr)%d%nfu1)
-         nfu2=max(nfu2,lr(ilr)%d%nfu2)
-         nfu3=max(nfu3,lr(ilr)%d%nfu3)
-!!$         if (lr(ilr)%geocode /= geo) stop 'lr(ilr)%geocode/=geo'
+         coarse = max(coarse, lr(ilr)%mesh_coarse%ndims)
+         interp = max(interp ,lr(ilr)%mesh%ndims)
+         n1f=max(n1f,lr(ilr)%nboxf(2,1)-lr(ilr)%nboxf(1,1))
+         n2f=max(n2f,lr(ilr)%nboxf(2,2)-lr(ilr)%nboxf(1,2))
+         n3f=max(n3f,lr(ilr)%nboxf(2,3)-lr(ilr)%nboxf(1,3))
          if (any(domain_periodic_dims(lr(ilr)%mesh%dom) .neqv. domain_periodic_dims(lr(1)%mesh%dom))) &
-             call f_err_throw('The lrs do not have same BC',err_name='BIGDFT_RUNTIME_ERROR')
-         if (lr(ilr)%hybrid_on .neqv. hyb) stop 'lr(ilr)%hybrid_on .neqv. hyb'
+             call f_err_throw('The lrs do not have same BC', err_id = LIBORBS_LOCREG_ERROR())
+         if (lr(ilr)%hybrid_on .neqv. hyb) &
+             call f_err_throw('lr(ilr)%hybrid_on .neqv. hyb', err_id = LIBORBS_LOCREG_ERROR())
       end do
 
-
-      if (allocate_arrays) then !this might create memory leaks if there is no check performed
-         !if (associated(w%xc)) &
-         !     call f_err_throw('Error in initialize_work_arrays_locham: arrays already allocated',&
-         !     err_name='BIGDFT_RUNTIME_ERROR')
-         nullify(w%w1)
-         nullify(w%w2)
-         nullify(w%x_c)
-         nullify(w%y_c)
-         nullify(w%x_f1)
-         nullify(w%x_f2)
-         nullify(w%x_f3)
-         nullify(w%x_f)
-         nullify(w%y_f)
-      end if
-
-
-!!$      select case(geo)
-      select case(domain_geocode(lr(1)%mesh%dom))
-      case('F')
-         !dimensions of work arrays
-         ! shrink convention: nw1>nw2
-         w%nw1=max((n3+1)*(2*n1+31)*(2*n2+31),&
-              (n1+1)*(2*n2+31)*(2*n3+31),&
-              2*(nfu1-nfl1+1)*(2*(nfu2-nfl2)+31)*(2*(nfu3-nfl3)+31),&
-              2*(nfu3-nfl3+1)*(2*(nfu1-nfl1)+31)*(2*(nfu2-nfl2)+31))
-         w%nw2=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*(2*(nfu1-nfl1)+31),&
-              4*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(2*(nfu3-nfl3)+31),&
-              (n1+1)*(n2+1)*(2*n3+31),&
-              (2*n1+31)*(n2+1)*(n3+1))
-         w%nyc=(n1+1)*(n2+1)*(n3+1)
-         w%nyf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxc=(n1+1)*(n2+1)*(n3+1)
-         w%nxf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxf1=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxf2=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxf3=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-
-         !allocation of work arrays
-         if (allocate_arrays) then
-            !w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c')
-            w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
-            w%y_f = f_malloc_ptr((/ w%nyf, nspinor /),id='w%y_f')
-            w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-            w%x_f = f_malloc_ptr((/ w%nxf, nspinor /),id='w%x_f')
-            w%w1 = f_malloc_ptr(w%nw1,id='w%w1')
-            w%w2 = f_malloc_ptr(w%nw2,id='w%w2')
-            w%x_f1 = f_malloc_ptr((/ w%nxf1, nspinor /),id='w%x_f1')
-            w%x_f2 = f_malloc_ptr((/ w%nxf2, nspinor /),id='w%x_f2')
-            w%x_f3 = f_malloc_ptr((/ w%nxf3, nspinor /),id='w%x_f3')
-         end if
-
-         !initialisation of the work arrays
-         call f_zero(w%x_f1)
-         call f_zero(w%x_f2)
-         call f_zero(w%x_f3)
-         call f_zero(w%x_c)
-         call f_zero(w%x_f)
-         call f_zero(w%y_c)
-         call f_zero(w%y_f)
-
-      case('S')
-         w%nw1=0
-         w%nw2=0
-         w%nyc=n1i*n2i*n3i
-         w%nyf=0
-         w%nxc=n1i*n2i*n3i
-         w%nxf=0
-         w%nxf1=0
-         w%nxf2=0
-         w%nxf3=0
-
-         !allocation of work arrays
-         if (allocate_arrays) then
-            w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-            !w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c')
-            w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
-         end if
-
-      case('P')
-         if (hyb) then
-            ! Wavefunction expressed everywhere in fine scaling functions (for potential and kinetic energy)
-            nf=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-
-            nw=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*(2*n1+2),(2*n1+2)*(n2+2)*(n3+2))
-            nw=max(nw,2*(n3+1)*(n1+1)*(n2+1))      ! for the comb_shrink_hyb_c
-            nw=max(nw,4*(2*n3+2)*(nfu1-nfl1+1)*(nfu2-nfl2+1)) ! for the _f
-
-            nww=max(2*(nfu3-nfl3+1)*(2*n1+2)*(2*n2+2),(n3+1)*(2*n1+2)*(2*n2+2))
-            nww=max(nww,4*(n2+1)*(n3+1)*(n1+1))   ! for the comb_shrink_hyb_c
-            nww=max(nww,2*(2*n2+2)*(2*n3+2)*(nfu1-nfl1+1)) ! for the _f
-
-            w%nw1=nw
-            w%nw2=nww
-            w%nxc=(n1+1)*(n2+1)*(n3+1)
-            w%nyc=(n1+1)*(n2+1)*(n3+1)
-            w%nxf=7*nf
-            w%nyf=7*nf
-            w%nxf1=nf
-            w%nxf2=nf
-            w%nxf3=nf
-
-            !w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c')
-            w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
-            w%y_f = f_malloc_ptr((/ w%nyf, nspinor /),id='w%y_f')
-            w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-            w%x_f = f_malloc_ptr((/ w%nxf, nspinor /),id='w%x_f')
-            w%w1 = f_malloc_ptr(w%nw1,id='w%w1')
-            w%w2 = f_malloc_ptr(w%nw2,id='w%w2')
-            w%x_f1 = f_malloc_ptr((/ w%nxf1, nspinor /),id='w%x_f1')
-            w%x_f2 = f_malloc_ptr((/ w%nxf2, nspinor /),id='w%x_f2')
-            w%x_f3 = f_malloc_ptr((/ w%nxf3, nspinor /),id='w%x_f3')
-
-         else
-
-            w%nw1=0
-            w%nw2=0
-            w%nyc=n1i*n2i*n3i
-            w%nyf=0
-            w%nxc=n1i*n2i*n3i
-            w%nxf=0
-            w%nxf1=0
-            w%nxf2=0
-            w%nxf3=0
-
-            if (allocate_arrays) then
-               w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-               !w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c')
-               w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
-            end if
-         endif
-      case('W')
-
-         w%nw1=0
-         w%nw2=0
-         w%nyc=n1i*n2i*n3i
-         w%nyf=0
-         w%nxc=n1i*n2i*n3i
-         w%nxf=0
-         w%nxf1=0
-         w%nxf2=0
-         w%nxf3=0
-
-         !allocation of work arrays
-         if (allocate_arrays) then
-            w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-            w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c')
-         end if
-
-      end select
-
+      call locham_sizes(nw, nww, nc, nf, nfi, coarse, interp, &
+           (/ n1f, n2f, n3f /), domain_geocode(lr(1)%mesh%dom), hyb)
+      call initialize_locham_sized(nspinor, nw, nww, nc, nf, nfi, .false., w)
     END SUBROUTINE initialize_work_arrays_locham_nlr
 
-
     !> Initialize work arrays for local hamiltonian
-    subroutine initialize_work_arrays_locham_llr(lr,nspinor,allocate_arrays,w)
+    subroutine initialize_work_arrays_locham_llr(lr,nspinor,w)
       use at_domain, only: domain_geocode
       implicit none
       integer, intent(in) ::  nspinor
       type(locreg_descriptors), intent(in) :: lr
-      logical,intent(in) :: allocate_arrays
       type(workarr_locham), intent(out) :: w
       !local variables
-      character(len=*), parameter :: subname='initialize_work_arrays_locham'
-      integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,n1i,n2i,n3i,nw,nww,nf
+      integer :: n1f,n2f,n3f,nw,nww,nf,nc, nfi
 
-      ! Determine the maximum array sizes for all locregs 1,..,nlr
-      ! If the sizes for a specific locreg are needed, simply call the routine with nlr=1
-      ! For the moment the geocode of all locregs must be the same
-      n1=lr%d%n1
-      n2=lr%d%n2
-      n3=lr%d%n3
-      n1i=lr%d%n1i
-      n2i=lr%d%n2i
-      n3i=lr%d%n3i
-      nfl1=lr%d%nfl1
-      nfl2=lr%d%nfl2
-      nfl3=lr%d%nfl3
-      nfu1=lr%d%nfu1
-      nfu2=lr%d%nfu2
-      nfu3=lr%d%nfu3
+      n1f = lr%nboxf(2,1) - lr%nboxf(1,1)
+      n2f = lr%nboxf(2,2) - lr%nboxf(1,2)
+      n3f = lr%nboxf(2,3) - lr%nboxf(1,3)
+      call locham_sizes(nw, nww, nc, nf, nfi, lr%mesh_coarse%ndims, lr%mesh%ndims, &
+           (/ n1f, n2f, n3f /), domain_geocode(lr%mesh%dom), lr%hybrid_on)
+      call initialize_locham_sized(nspinor, nw, nww, nc, nf, nfi, &
+           domain_geocode(lr%mesh%dom) == 'F', w)
+    END SUBROUTINE initialize_work_arrays_locham_llr
 
+    !> Reset work array sizes for given lr
+    subroutine reset_work_arrays_locham(w, lr)
+      use at_domain, only: domain_geocode
+      use liborbs_errors
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+      type(workarr_locham), intent(inout) :: w
+      !local variables
+      integer :: n1f,n2f,n3f,nw,nww,nf,nc, nfi
 
-      if (allocate_arrays) then !this might create memory leaks if there is no check performed
-         !if (associated(w%xc)) &
-         !     call f_err_throw('Error in initialize_work_arrays_locham: arrays already allocated',&
-         !     err_name='BIGDFT_RUNTIME_ERROR')
-         nullify(w%w1)
-         nullify(w%w2)
-         nullify(w%x_c)
-         nullify(w%y_c)
-         nullify(w%x_f1)
-         nullify(w%x_f2)
-         nullify(w%x_f3)
-         nullify(w%x_f)
-         nullify(w%y_f)
-      end if
+      n1f = lr%nboxf(2,1) - lr%nboxf(1,1)
+      n2f = lr%nboxf(2,2) - lr%nboxf(1,2)
+      n3f = lr%nboxf(2,3) - lr%nboxf(1,3)
+      call locham_sizes(nw, nww, nc, nf, nfi, lr%mesh_coarse%ndims, lr%mesh%ndims, &
+           (/ n1f, n2f, n3f /), domain_geocode(lr%mesh%dom), lr%hybrid_on)
+      if (f_err_raise(nw > size(w%w1), "too small w1 size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
+           f_err_raise(nww > size(w%w2), "too small w2 size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
+           f_err_raise(nc > size(w%x_c), "too small x_c size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
+           f_err_raise(nf > size(w%x_f), "too small x_f size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
+           f_err_raise(nfi > size(w%x_f1), "too small x_fi size in reset", err_id = LIBORBS_LOCREG_ERROR())) return
+      
+      w%nw1 = nw
+      w%nw2 = nww
+      w%nyc = nc
+      w%nyf = nf
+      w%nxc = nc
+      w%nxf = nf
+      w%nxf1 = nfi
+      w%nxf2 = nfi
+      w%nxf3 = nfi
 
-
-!!$      select case(lr%geocode)
-      select case(domain_geocode(lr%mesh%dom))
-      case('F')
-         !dimensions of work arrays
-         ! shrink convention: nw1>nw2
-         w%nw1=max((n3+1)*(2*n1+31)*(2*n2+31),&
-              (n1+1)*(2*n2+31)*(2*n3+31),&
-              2*(nfu1-nfl1+1)*(2*(nfu2-nfl2)+31)*(2*(nfu3-nfl3)+31),&
-              2*(nfu3-nfl3+1)*(2*(nfu1-nfl1)+31)*(2*(nfu2-nfl2)+31))
-         w%nw2=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*(2*(nfu1-nfl1)+31),&
-              4*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(2*(nfu3-nfl3)+31),&
-              (n1+1)*(n2+1)*(2*n3+31),&
-              (2*n1+31)*(n2+1)*(n3+1))
-         w%nyc=(n1+1)*(n2+1)*(n3+1)
-         w%nyf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxc=(n1+1)*(n2+1)*(n3+1)
-         w%nxf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxf1=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxf2=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxf3=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-
-         !allocation of work arrays
-         if (allocate_arrays) then
-            !w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c')
-            w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
-            w%y_f = f_malloc_ptr((/ w%nyf, nspinor /),id='w%y_f')
-            w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-            w%x_f = f_malloc_ptr((/ w%nxf, nspinor /),id='w%x_f')
-            w%w1 = f_malloc_ptr(w%nw1,id='w%w1')
-            w%w2 = f_malloc_ptr(w%nw2,id='w%w2')
-            w%x_f1 = f_malloc_ptr((/ w%nxf1, nspinor /),id='w%x_f1')
-            w%x_f2 = f_malloc_ptr((/ w%nxf2, nspinor /),id='w%x_f2')
-            w%x_f3 = f_malloc_ptr((/ w%nxf3, nspinor /),id='w%x_f3')
-         end if
-
-         !initialisation of the work arrays
+      if (domain_geocode(lr%mesh%dom) == 'F') then
+         call f_zero(w%x_c)
+         call f_zero(w%y_c)
+         call f_zero(w%x_f)
+         call f_zero(w%y_f)
          call f_zero(w%x_f1)
          call f_zero(w%x_f2)
          call f_zero(w%x_f3)
-         call f_zero(w%x_c)
-         call f_zero(w%x_f)
-         call f_zero(w%y_c)
-         call f_zero(w%y_f)
-
-      case('S')
-         w%nw1=0
-         w%nw2=0
-         w%nyc=n1i*n2i*n3i
-         w%nyf=0
-         w%nxc=n1i*n2i*n3i
-         w%nxf=0
-         w%nxf1=0
-         w%nxf2=0
-         w%nxf3=0
-
-         !allocation of work arrays
-         if (allocate_arrays) then
-            w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-            !w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c')
-            w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
-         end if
-
-      case('P')
-         if (lr%hybrid_on) then
-            ! Wavefunction expressed everywhere in fine scaling functions (for potential and kinetic energy)
-            nf=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-
-            nw=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*(2*n1+2),(2*n1+2)*(n2+2)*(n3+2))
-            nw=max(nw,2*(n3+1)*(n1+1)*(n2+1))      ! for the comb_shrink_hyb_c
-            nw=max(nw,4*(2*n3+2)*(nfu1-nfl1+1)*(nfu2-nfl2+1)) ! for the _f
-
-            nww=max(2*(nfu3-nfl3+1)*(2*n1+2)*(2*n2+2),(n3+1)*(2*n1+2)*(2*n2+2))
-            nww=max(nww,4*(n2+1)*(n3+1)*(n1+1))   ! for the comb_shrink_hyb_c
-            nww=max(nww,2*(2*n2+2)*(2*n3+2)*(nfu1-nfl1+1)) ! for the _f
-
-            w%nw1=nw
-            w%nw2=nww
-            w%nxc=(n1+1)*(n2+1)*(n3+1)
-            w%nyc=(n1+1)*(n2+1)*(n3+1)
-            w%nxf=7*nf
-            w%nyf=7*nf
-            w%nxf1=nf
-            w%nxf2=nf
-            w%nxf3=nf
-
-            !w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c')
-            w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
-            w%y_f = f_malloc_ptr((/ w%nyf, nspinor /),id='w%y_f')
-            w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-            w%x_f = f_malloc_ptr((/ w%nxf, nspinor /),id='w%x_f')
-            w%w1 = f_malloc_ptr(w%nw1,id='w%w1')
-            w%w2 = f_malloc_ptr(w%nw2,id='w%w2')
-            w%x_f1 = f_malloc_ptr((/ w%nxf1, nspinor /),id='w%x_f1')
-            w%x_f2 = f_malloc_ptr((/ w%nxf2, nspinor /),id='w%x_f2')
-            w%x_f3 = f_malloc_ptr((/ w%nxf3, nspinor /),id='w%x_f3')
-
-         else
-
-            w%nw1=0
-            w%nw2=0
-            w%nyc=n1i*n2i*n3i
-            w%nyf=0
-            w%nxc=n1i*n2i*n3i
-            w%nxf=0
-            w%nxf1=0
-            w%nxf2=0
-            w%nxf3=0
-
-            if (allocate_arrays) then
-               w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-               !w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c')
-               w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c',info='{alignment: 32}')
-            end if
-         endif
-      case('W')
-         w%nw1=0
-         w%nw2=0
-         w%nyc=n1i*n2i*n3i
-         w%nyf=0
-         w%nxc=n1i*n2i*n3i
-         w%nxf=0
-         w%nxf1=0
-         w%nxf2=0
-         w%nxf3=0
-
-         !allocation of work arrays
-         if (allocate_arrays) then
-            w%x_c = f_malloc_ptr((/ w%nxc, nspinor /),id='w%x_c')
-            w%y_c = f_malloc_ptr((/ w%nyc, nspinor /),id='w%y_c') !alignment?
-         end if
-
-      end select
-
-    END SUBROUTINE initialize_work_arrays_locham_llr
-
+      end if
+    end subroutine reset_work_arrays_locham
 
     subroutine memspace_work_arrays_locham(lr,memwork) !n(c) nspinor (arg:2)
       use at_domain, only: domain_geocode
@@ -678,171 +504,17 @@ module locreg_operations
       type(locreg_descriptors), intent(in) :: lr
       integer(kind=8), intent(out) :: memwork
       !local variables
-      integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,n1i,n2i,n3i,nw,nww,nf
-      integer :: nw1,nw2,nxc,nxf,nyc,nyf,nxf1,nxf2,nxf3
+      integer :: n1f,n2f,n3f
+      integer :: nw1,nw2,nc,nf,nfi
 
-      n1=lr%d%n1
-      n2=lr%d%n2
-      n3=lr%d%n3
-      n1i=lr%d%n1i
-      n2i=lr%d%n2i
-      n3i=lr%d%n3i
-      nfl1=lr%d%nfl1
-      nfl2=lr%d%nfl2
-      nfl3=lr%d%nfl3
-      nfu1=lr%d%nfu1
-      nfu2=lr%d%nfu2
-      nfu3=lr%d%nfu3
+      n1f = lr%nboxf(2,1) - lr%nboxf(1,1)
+      n2f = lr%nboxf(2,2) - lr%nboxf(1,2)
+      n3f = lr%nboxf(2,3) - lr%nboxf(1,3)
 
-!!$      select case(lr%geocode)
-      select case(domain_geocode(lr%mesh%dom))
-      case('F')
-         !dimensions of work arrays
-         ! shrink convention: nw1>nw2
-         nw1=max((n3+1)*(2*n1+31)*(2*n2+31),&
-              (n1+1)*(2*n2+31)*(2*n3+31),&
-              2*(nfu1-nfl1+1)*(2*(nfu2-nfl2)+31)*(2*(nfu3-nfl3)+31),&
-              2*(nfu3-nfl3+1)*(2*(nfu1-nfl1)+31)*(2*(nfu2-nfl2)+31))
-
-         nw2=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*(2*(nfu1-nfl1)+31),&
-              4*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(2*(nfu3-nfl3)+31),&
-              (n1+1)*(n2+1)*(2*n3+31),&
-              (2*n1+31)*(n2+1)*(n3+1))
-
-         nyc=(n1+1)*(n2+1)*(n3+1)
-         nyf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         nxc=(n1+1)*(n2+1)*(n3+1)
-         nxf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         nxf1=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         nxf2=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         nxf3=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-
-      case('S')
-         nw1=0
-         nw2=0
-         nyc=n1i*n2i*n3i
-         nyf=0
-         nxc=n1i*n2i*n3i
-         nxf=0
-         nxf1=0
-         nxf2=0
-         nxf3=0
-
-      case('P')
-         if (lr%hybrid_on) then
-            ! Wavefunction expressed everywhere in fine scaling functions (for potential and kinetic energy)
-            nf=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-
-            nw=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*(2*n1+2),(2*n1+2)*(n2+2)*(n3+2))
-            nw=max(nw,2*(n3+1)*(n1+1)*(n2+1))      ! for the comb_shrink_hyb_c
-            nw=max(nw,4*(2*n3+2)*(nfu1-nfl1+1)*(nfu2-nfl2+1)) ! for the _f
-
-            nww=max(2*(nfu3-nfl3+1)*(2*n1+2)*(2*n2+2),(n3+1)*(2*n1+2)*(2*n2+2))
-            nww=max(nww,4*(n2+1)*(n3+1)*(n1+1))   ! for the comb_shrink_hyb_c
-            nww=max(nww,2*(2*n2+2)*(2*n3+2)*(nfu1-nfl1+1)) ! for the _f
-
-            nw1=nw
-            nw2=nww
-            nxc=(n1+1)*(n2+1)*(n3+1)
-            nyc=(n1+1)*(n2+1)*(n3+1)
-            nxf=7*nf
-            nyf=7*nf
-            nxf1=nf
-            nxf2=nf
-            nxf3=nf
-
-         else
-
-            nw1=0
-            nw2=0
-            nyc=n1i*n2i*n3i
-            nyf=0
-            nxc=n1i*n2i*n3i
-            nxf=0
-            nxf1=0
-            nxf2=0
-            nxf3=0
-
-         endif
-      case('W')
-
-         nw1=0
-         nw2=0
-         nyc=n1i*n2i*n3i
-         nyf=0
-         nxc=n1i*n2i*n3i
-         nxf=0
-         nxf1=0
-         nxf2=0
-         nxf3=0
-
-      case default
-         nw1 = 0
-         nw2 = 0
-         nyc=0
-         nyf=0
-         nxc=0
-         nxf=0
-         nxf1=0
-         nxf2=0
-         nxf3=0
-      end select
-
-      memwork=nw1+nw2+nxc+nxf+nyc+nyf+nxf1+nxf2+nxf3
-
+      call locham_sizes(nw1, nw2, nc, nf, nfi, lr%mesh_coarse%ndims, lr%mesh%ndims, &
+           (/ n1f, n2f, n3f /), domain_geocode(lr%mesh%dom), lr%hybrid_on)
+      memwork=nw1+nw2+nc+nf+nc+nf+3*nfi
     END SUBROUTINE memspace_work_arrays_locham
-
-
-    !> Set to zero the work arrays for local hamiltonian
-    subroutine zero_work_arrays_locham(lr,w)
-      use at_domain, only: domain_geocode
-      implicit none
-      type(locreg_descriptors), intent(in) :: lr
-      type(workarr_locham), intent(inout) :: w
-      !local variables
-      integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
-
-      n1=lr%d%n1
-      n2=lr%d%n2
-      n3=lr%d%n3
-      nfl1=lr%d%nfl1
-      nfl2=lr%d%nfl2
-      nfl3=lr%d%nfl3
-      nfu1=lr%d%nfu1
-      nfu2=lr%d%nfu2
-      nfu3=lr%d%nfu3
-
-!!$      select case(lr%geocode)
-      select case(domain_geocode(lr%mesh%dom))
-
-      case('F')
-
-         w%nyc=(n1+1)*(n2+1)*(n3+1)
-         w%nyf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxc=(n1+1)*(n2+1)*(n3+1)
-         w%nxf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxf1=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxf2=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-         w%nxf3=(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
-
-         !initialisation of the work arrays
-         call f_zero(w%x_f1)
-         call f_zero(w%x_f2)
-         call f_zero(w%x_f3)
-         call f_zero(w%x_c)
-         call f_zero(w%x_f)
-         call f_zero(w%y_c)
-         call f_zero(w%y_f)
-
-      case('S')
-
-      case('P')
-
-      case('W')
-
-      end select
-
-    END SUBROUTINE zero_work_arrays_locham
 
 
     subroutine deallocate_work_arrays_locham(w)
@@ -873,7 +545,7 @@ module locreg_operations
       type(workarr_sumrho), intent(out) :: w
       !local variables
       character(len=*), parameter :: subname='initialize_work_arrays_sumrho'
-      integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3!n(c) n1i,n2i,n3i
+      integer :: n1,n2,n3,n1i,n2i,n3i,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3!n(c) n1i,n2i,n3i
       integer :: ilr
 !!$      character(len=1) :: geo
       logical :: hyb
@@ -887,6 +559,9 @@ module locreg_operations
       n1=0
       n2=0
       n3=0
+      n1i=0
+      n2i=0
+      n3i=0
       nfl1=1000000000
       nfl2=1000000000
       nfl3=1000000000
@@ -896,15 +571,18 @@ module locreg_operations
 !!$      geo=lr(1)%geocode
       hyb=lr(1)%hybrid_on
       do ilr=1,nlr
-         n1=max(n1,lr(ilr)%d%n1)
-         n2=max(n2,lr(ilr)%d%n2)
-         n3=max(n3,lr(ilr)%d%n3)
-         nfl1=min(nfl1,lr(ilr)%d%nfl1)
-         nfl2=min(nfl2,lr(ilr)%d%nfl2)
-         nfl3=min(nfl3,lr(ilr)%d%nfl3)
-         nfu1=max(nfu1,lr(ilr)%d%nfu1)
-         nfu2=max(nfu2,lr(ilr)%d%nfu2)
-         nfu3=max(nfu3,lr(ilr)%d%nfu3)
+         n1=max(n1,lr(ilr)%mesh_coarse%ndims(1))
+         n2=max(n2,lr(ilr)%mesh_coarse%ndims(2))
+         n3=max(n3,lr(ilr)%mesh_coarse%ndims(3))
+         n1i=max(n1i,lr(ilr)%mesh%ndims(1))
+         n2i=max(n2i,lr(ilr)%mesh%ndims(2))
+         n3i=max(n3i,lr(ilr)%mesh%ndims(3))
+         nfl1=min(nfl1,lr(ilr)%nboxf(1,1))
+         nfl2=min(nfl2,lr(ilr)%nboxf(1,2))
+         nfl3=min(nfl3,lr(ilr)%nboxf(1,3))
+         nfu1=max(nfu1,lr(ilr)%nboxf(2,1))
+         nfu2=max(nfu2,lr(ilr)%nboxf(2,2))
+         nfu3=max(nfu3,lr(ilr)%nboxf(2,3))
 !!$         if (lr(ilr)%geocode /= geo) then
 !!$            write(*,*) 'lr(ilr)%geocode, geo', lr(ilr)%geocode, geo
 !!$            stop 'lr(ilr)%geocode/=geo'
@@ -926,47 +604,47 @@ module locreg_operations
       case('F')
          !dimension of the work arrays
          ! shrink convention: nw1>nw2
-         w%nw1=max((n3+1)*(2*n1+31)*(2*n2+31),&
-              (n1+1)*(2*n2+31)*(2*n3+31),&
+         w%nw1=max(n3*n1i*n2i,&
+              n1*n2i*n3i,&
               2*(nfu1-nfl1+1)*(2*(nfu2-nfl2)+31)*(2*(nfu3-nfl3)+31),&
               2*(nfu3-nfl3+1)*(2*(nfu1-nfl1)+31)*(2*(nfu2-nfl2)+31))
          w%nw2=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*(2*(nfu1-nfl1)+31),&
               4*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(2*(nfu3-nfl3)+31),&
-              (n1+1)*(n2+1)*(2*n3+31),&
-              (2*n1+31)*(n2+1)*(n3+1))
-         w%nxc=(n1+1)*(n2+1)*(n3+1)!(2*n1+2)*(2*n2+2)*(2*n3+2)
+              n1*n2*n3i,&
+              n1i*n2*n3)
+         w%nxc=n1*n2*n3!(2*n1+2)*(2*n2+2)*(2*n3+2)
          w%nxf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
       case('S')
          !dimension of the work arrays
          w%nw1=1
          w%nw2=1
-         w%nxc=(2*n1+2)*(2*n2+31)*(2*n3+2)
+         w%nxc=n1i*n2i*n3i
          w%nxf=1
       case('P')
          if (hyb) then
             ! hybrid case:
-            w%nxc=(n1+1)*(n2+1)*(n3+1)
+            w%nxc=n1*n2*n3
             w%nxf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
 
-            w%nw1=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*(2*n1+2),(2*n1+2)*(n2+2)*(n3+2))
-            w%nw1=max(w%nw1,2*(n3+1)*(n1+1)*(n2+1))      ! for the comb_shrink_hyb_c
-            w%nw1=max(w%nw1,4*(2*n3+2)*(nfu1-nfl1+1)*(nfu2-nfl2+1)) ! for the _f
+            w%nw1=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*n1i,n1i*n2*n3)
+            w%nw1=max(w%nw1,2*n3*n1*n2)      ! for the comb_shrink_hyb_c
+            w%nw1=max(w%nw1,4*n3i*(nfu1-nfl1+1)*(nfu2-nfl2+1)) ! for the _f
 
-            w%nw2=max(2*(nfu3-nfl3+1)*(2*n1+2)*(2*n2+2),(n3+1)*(2*n1+2)*(2*n2+2))
-            w%nw2=max(w%nw2,4*(n2+1)*(n3+1)*(n1+1))   ! for the comb_shrink_hyb_c
-            w%nw2=max(w%nw2,2*(2*n2+2)*(2*n3+2)*(nfu1-nfl1+1)) ! for the _f
+            w%nw2=max(2*(nfu3-nfl3+1)*n1i*n2i,n3*n1i*n2i)
+            w%nw2=max(w%nw2,4*n2*n3*n1)   ! for the comb_shrink_hyb_c
+            w%nw2=max(w%nw2,2*n2i*n3i*(nfu1-nfl1+1)) ! for the _f
          else
             !dimension of the work arrays, fully periodic case
             w%nw1=1
             w%nw2=1
-            w%nxc=(2*n1+2)*(2*n2+2)*(2*n3+2)
+            w%nxc=n1i*n2i*n3i
             w%nxf=1
          endif
       case('W')
          !dimension of the work arrays
          w%nw1=1
          w%nw2=1
-         w%nxc=(2*n1+31)*(2*n2+31)*(2*n3+2)
+         w%nxc=n1i*n2i*n3i
          w%nxf=1
       end select
       !work arrays
@@ -996,7 +674,7 @@ module locreg_operations
       type(workarr_sumrho), intent(out) :: w
       !local variables
       character(len=*), parameter :: subname='initialize_work_arrays_sumrho'
-      integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3!n(c) n1i,n2i,n3i
+      integer :: n1,n2,n3,n1i,n2i,n3i,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3!n(c) n1i,n2i,n3i
 
       call f_routine(id='initialize_work_arrays_sumrho')
 
@@ -1004,15 +682,18 @@ module locreg_operations
       ! If the sizes for a specific locreg are needed, simply call the routine with nlr=1
       ! For the moment the geocode of all locregs must be the same
 
-      n1=lr%d%n1
-      n2=lr%d%n2
-      n3=lr%d%n3
-      nfl1=lr%d%nfl1
-      nfl2=lr%d%nfl2
-      nfl3=lr%d%nfl3
-      nfu1=lr%d%nfu1
-      nfu2=lr%d%nfu2
-      nfu3=lr%d%nfu3
+      n1=lr%mesh_coarse%ndims(1)
+      n2=lr%mesh_coarse%ndims(2)
+      n3=lr%mesh_coarse%ndims(3)
+      n1i=lr%mesh%ndims(1)
+      n2i=lr%mesh%ndims(2)
+      n3i=lr%mesh%ndims(3)
+      nfl1=lr%nboxf(1,1)
+      nfl2=lr%nboxf(1,2)
+      nfl3=lr%nboxf(1,3)
+      nfu1=lr%nboxf(2,1)
+      nfu2=lr%nboxf(2,2)
+      nfu3=lr%nboxf(2,3)
 
       if (allocate_arrays) then
          nullify(w%x_c)
@@ -1026,47 +707,47 @@ module locreg_operations
       case('F')
          !dimension of the work arrays
          ! shrink convention: nw1>nw2
-         w%nw1=max((n3+1)*(2*n1+31)*(2*n2+31),&
-              (n1+1)*(2*n2+31)*(2*n3+31),&
+         w%nw1=max(n3*n1i*n2i,&
+              n1*n2i*n3i,&
               2*(nfu1-nfl1+1)*(2*(nfu2-nfl2)+31)*(2*(nfu3-nfl3)+31),&
               2*(nfu3-nfl3+1)*(2*(nfu1-nfl1)+31)*(2*(nfu2-nfl2)+31))
          w%nw2=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*(2*(nfu1-nfl1)+31),&
               4*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(2*(nfu3-nfl3)+31),&
-              (n1+1)*(n2+1)*(2*n3+31),&
-              (2*n1+31)*(n2+1)*(n3+1))
-         w%nxc=(n1+1)*(n2+1)*(n3+1)!(2*n1+2)*(2*n2+2)*(2*n3+2)
+              n1*n2*n3i,&
+              n1i*n2*n3)
+         w%nxc=n1*n2*n3!(2*n1+2)*(2*n2+2)*(2*n3+2)
          w%nxf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
       case('S')
          !dimension of the work arrays
          w%nw1=1
          w%nw2=1
-         w%nxc=(2*n1+2)*(2*n2+31)*(2*n3+2)
+         w%nxc=n1i*n2i*n3i
          w%nxf=1
       case('P')
          if (lr%hybrid_on) then
             ! hybrid case:
-            w%nxc=(n1+1)*(n2+1)*(n3+1)
+            w%nxc=n1*n2*n3
             w%nxf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
 
-            w%nw1=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*(2*n1+2),(2*n1+2)*(n2+2)*(n3+2))
-            w%nw1=max(w%nw1,2*(n3+1)*(n1+1)*(n2+1))      ! for the comb_shrink_hyb_c
-            w%nw1=max(w%nw1,4*(2*n3+2)*(nfu1-nfl1+1)*(nfu2-nfl2+1)) ! for the _f
+            w%nw1=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*n1i,n1i*n2*n3)
+            w%nw1=max(w%nw1,2*n3*n1*n2)      ! for the comb_shrink_hyb_c
+            w%nw1=max(w%nw1,4*n3i*(nfu1-nfl1+1)*(nfu2-nfl2+1)) ! for the _f
 
-            w%nw2=max(2*(nfu3-nfl3+1)*(2*n1+2)*(2*n2+2),(n3+1)*(2*n1+2)*(2*n2+2))
-            w%nw2=max(w%nw2,4*(n2+1)*(n3+1)*(n1+1))   ! for the comb_shrink_hyb_c
-            w%nw2=max(w%nw2,2*(2*n2+2)*(2*n3+2)*(nfu1-nfl1+1)) ! for the _f
+            w%nw2=max(2*(nfu3-nfl3+1)*n1i*n2i,n3*n1i*n2i)
+            w%nw2=max(w%nw2,4*n2*n3*n1)   ! for the comb_shrink_hyb_c
+            w%nw2=max(w%nw2,2*n2i*n3i*(nfu1-nfl1+1)) ! for the _f
          else
             !dimension of the work arrays, fully periodic case
             w%nw1=1
             w%nw2=1
-            w%nxc=(2*n1+2)*(2*n2+2)*(2*n3+2)
+            w%nxc=n1i*n2i*n3i
             w%nxf=1
          endif
       case('W')
          !dimension of the work arrays
          w%nw1=1
          w%nw2=1
-         w%nxc=(2*n1+31)*(2*n2+31)*(2*n3+2)
+         w%nxc=n1i*n2i*n3i
          w%nxf=1
       end select
       !work arrays
@@ -1103,65 +784,68 @@ module locreg_operations
       type(locreg_descriptors), intent(in) :: lr
       integer(kind=8), intent(out) :: memwork
       !local variables
-      integer :: n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
+      integer :: n1,n2,n3,n1i,n2i,n3i,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
       integer :: nw1,nw2,nxc,nxf
 
-      n1=lr%d%n1
-      n2=lr%d%n2
-      n3=lr%d%n3
-      nfl1=lr%d%nfl1
-      nfl2=lr%d%nfl2
-      nfl3=lr%d%nfl3
-      nfu1=lr%d%nfu1
-      nfu2=lr%d%nfu2
-      nfu3=lr%d%nfu3
+      n1=lr%mesh_coarse%ndims(1)
+      n2=lr%mesh_coarse%ndims(2)
+      n3=lr%mesh_coarse%ndims(3)
+      n1i=lr%mesh%ndims(1)
+      n2i=lr%mesh%ndims(2)
+      n3i=lr%mesh%ndims(3)
+      nfl1=lr%nboxf(1,1)
+      nfl2=lr%nboxf(1,2)
+      nfl3=lr%nboxf(1,3)
+      nfu1=lr%nboxf(2,1)
+      nfu2=lr%nboxf(2,2)
+      nfu3=lr%nboxf(2,3)
 
 !!$      select case(lr%geocode)
       select case(domain_geocode(lr%mesh%dom))
       case('F')
          !dimension of the work arrays
          ! shrink convention: nw1>nw2
-         nw1=max((n3+1)*(2*n1+31)*(2*n2+31),&
-              (n1+1)*(2*n2+31)*(2*n3+31),&
+         nw1=max(n3*n1i*n2i,&
+              n1*n2i*n3i,&
               2*(nfu1-nfl1+1)*(2*(nfu2-nfl2)+31)*(2*(nfu3-nfl3)+31),&
               2*(nfu3-nfl3+1)*(2*(nfu1-nfl1)+31)*(2*(nfu2-nfl2)+31))
          nw2=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*(2*(nfu1-nfl1)+31),&
               4*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(2*(nfu3-nfl3)+31),&
-              (n1+1)*(n2+1)*(2*n3+31),&
-              (2*n1+31)*(n2+1)*(n3+1))
-         nxc=(n1+1)*(n2+1)*(n3+1)!(2*n1+2)*(2*n2+2)*(2*n3+2)
+              n1*n2*n3i,&
+              n1i*n2*n3)
+         nxc=n1*n2*n3!(2*n1+2)*(2*n2+2)*(2*n3+2)
          nxf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
       case('S')
          !dimension of the work arrays
          nw1=1
          nw2=1
-         nxc=(2*n1+2)*(2*n2+31)*(2*n3+2)
+         nxc=n1i*n2i*n3i
          nxf=1
       case('P')
          if (lr%hybrid_on) then
             ! hybrid case:
-            nxc=(n1+1)*(n2+1)*(n3+1)
+            nxc=n1*n2*n3
             nxf=7*(nfu1-nfl1+1)*(nfu2-nfl2+1)*(nfu3-nfl3+1)
 
-            nw1=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*(2*n1+2),(2*n1+2)*(n2+2)*(n3+2))
-            nw1=max(nw1,2*(n3+1)*(n1+1)*(n2+1))      ! for the comb_shrink_hyb_c
-            nw1=max(nw1,4*(2*n3+2)*(nfu1-nfl1+1)*(nfu2-nfl2+1)) ! for the _f
+            nw1=max(4*(nfu2-nfl2+1)*(nfu3-nfl3+1)*n1i,n1i*n2*n3)
+            nw1=max(nw1,2*n3*n1*n2)      ! for the comb_shrink_hyb_c
+            nw1=max(nw1,4*n3i*(nfu1-nfl1+1)*(nfu2-nfl2+1)) ! for the _f
 
-            nw2=max(2*(nfu3-nfl3+1)*(2*n1+2)*(2*n2+2),(n3+1)*(2*n1+2)*(2*n2+2))
-            nw2=max(nw2,4*(n2+1)*(n3+1)*(n1+1))   ! for the comb_shrink_hyb_c
-            nw2=max(nw2,2*(2*n2+2)*(2*n3+2)*(nfu1-nfl1+1)) ! for the _f
+            nw2=max(2*(nfu3-nfl3+1)*n1i*n2i,n3*n1i*n2i)
+            nw2=max(nw2,4*n2*n3*n1)   ! for the comb_shrink_hyb_c
+            nw2=max(nw2,2*n2i*n3i*(nfu1-nfl1+1)) ! for the _f
          else
             !dimension of the work arrays, fully periodic case
             nw1=1
             nw2=1
-            nxc=(2*n1+2)*(2*n2+2)*(2*n3+2)
+            nxc=n1i*n2i*n3i
             nxf=1
          endif
       case('W')
          !dimension of the work arrays
          nw1=1
          nw2=1
-         nxc=(2*n1+31)*(2*n2+31)*(2*n3+2)
+         nxc=n1i*n2i*n3i
          nxf=1
       case default
          nw1 = 0
@@ -1192,15 +876,12 @@ module locreg_operations
     END SUBROUTINE deallocate_work_arrays_sumrho
 
 !!$    subroutine allocate_work_arrays(geocode,hybrid_on,ncplx,d,w)
-    subroutine allocate_work_arrays(mesh,hybrid_on,ncplx,d,w)
-      use box, only: cell
+    subroutine allocate_work_arrays(lr,ncplx,w)
       use at_domain, only: domain_geocode
       implicit none
 !!$      character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
-      type(cell), intent(in) :: mesh
-      logical, intent(in) :: hybrid_on
+      type(locreg_descriptors), intent(in) :: lr
       integer, intent(in) :: ncplx
-      type(grid_dimensions), intent(in) :: d
       type(workarr_precond), intent(out) :: w
       !local variables
       character(len=*), parameter :: subname='allocate_work_arrays'
@@ -1209,17 +890,23 @@ module locreg_operations
       integer :: n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd3b
       integer :: nf
 
-      select case(domain_geocode(mesh%dom))
+      select case(domain_geocode(lr%mesh%dom))
       case('F')
 !!$      if (geocode == 'F') then
          !if (cell_geocode(mesh) == 'F') then
 
-         nf=(d%nfu1-d%nfl1+1)*(d%nfu2-d%nfl2+1)*(d%nfu3-d%nfl3+1)
+         nf=(lr%nboxf(2,1)-lr%nboxf(1,1)+1)*(lr%nboxf(2,2)-lr%nboxf(1,2)+1)*(lr%nboxf(2,3)-lr%nboxf(1,3)+1)
          !allocate work arrays
-         w%xpsig_c = f_malloc_ptr((/ 0.to.d%n1, 0.to.d%n2, 0.to.d%n3 /),id='w%xpsig_c')
-         w%xpsig_f = f_malloc_ptr((/ 1.to.7, d%nfl1.to.d%nfu1, d%nfl2.to.d%nfu2, d%nfl3.to.d%nfu3 /),id='w%xpsig_f')
-         w%ypsig_c = f_malloc_ptr((/ 0.to.d%n1, 0.to.d%n2, 0.to.d%n3 /),id='w%ypsig_c')
-         w%ypsig_f = f_malloc_ptr((/ 1.to.7, d%nfl1.to.d%nfu1, d%nfl2.to.d%nfu2, d%nfl3.to.d%nfu3 /),id='w%ypsig_f')
+         w%xpsig_c = f_malloc_ptr((/ 0.to.(lr%mesh_coarse%ndims(1)-1), &
+              0.to.(lr%mesh_coarse%ndims(2)-1), &
+              0.to.(lr%mesh_coarse%ndims(3)-1) /),id='w%xpsig_c')
+         w%xpsig_f = f_malloc_ptr((/ 1.to.7, lr%nboxf(1,1).to.lr%nboxf(2,1), &
+              lr%nboxf(1,2).to.lr%nboxf(2,2), lr%nboxf(1,3).to.lr%nboxf(2,3) /),id='w%xpsig_f')
+         w%ypsig_c = f_malloc_ptr((/ 0.to.(lr%mesh_coarse%ndims(1)-1), &
+              0.to.(lr%mesh_coarse%ndims(2)-1), &
+              0.to.(lr%mesh_coarse%ndims(3)-1) /),id='w%ypsig_c')
+         w%ypsig_f = f_malloc_ptr((/ 1.to.7, lr%nboxf(1,1).to.lr%nboxf(2,1), &
+              lr%nboxf(1,2).to.lr%nboxf(2,2), lr%nboxf(1,3).to.lr%nboxf(2,3) /),id='w%ypsig_f')
 
          w%x_f1 = f_malloc_ptr(nf,id='w%x_f1')
          w%x_f2 = f_malloc_ptr(nf,id='w%x_f2')
@@ -1229,43 +916,50 @@ module locreg_operations
 !!$      else if (geocode == 'P') then
          !else if (cell_geocode(mesh) == 'P') then
 
-         if (hybrid_on) then
+         if (lr%hybrid_on) then
 
-            call dimensions_fft(d%n1,d%n2,d%n3,&
+            call dimensions_fft(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1, &
+                 lr%mesh_coarse%ndims(3)-1, &
                  nd1,nd2,nd3,n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd3b)
 
-            nf=(d%nfu1-d%nfl1+1)*(d%nfu2-d%nfl2+1)*(d%nfu3-d%nfl3+1)
+            nf=(lr%nboxf(2,1)-lr%nboxf(1,1)+1)*(lr%nboxf(2,2)-lr%nboxf(1,2)+1)*(lr%nboxf(2,3)-lr%nboxf(1,3)+1)
 
-            w%kern_k1 = f_malloc_ptr(0.to.d%n1,id='w%kern_k1')
-            w%kern_k2 = f_malloc_ptr(0.to.d%n2,id='w%kern_k2')
-            w%kern_k3 = f_malloc_ptr(0.to.d%n3,id='w%kern_k3')
+            w%kern_k1 = f_malloc_ptr(0.to.(lr%mesh_coarse%ndims(1)-1),id='w%kern_k1')
+            w%kern_k2 = f_malloc_ptr(0.to.(lr%mesh_coarse%ndims(2)-1),id='w%kern_k2')
+            w%kern_k3 = f_malloc_ptr(0.to.(lr%mesh_coarse%ndims(3)-1),id='w%kern_k3')
             w%z1 = f_malloc_ptr((/ 2, nd1b, nd2, nd3, 2 /),id='w%z1')
             w%z3 = f_malloc_ptr((/ 2, nd1, nd2, nd3f, 2 /),id='w%z3')
-            w%x_c = f_malloc_ptr((/ 0.to.d%n1, 0.to.d%n2, 0.to.d%n3 /),id='w%x_c')
+            w%x_c = f_malloc_ptr((/ 0.to.(lr%mesh_coarse%ndims(1)-1), &
+              0.to.(lr%mesh_coarse%ndims(2)-1), &
+              0.to.(lr%mesh_coarse%ndims(3)-1) /),id='w%x_c')
 
-            w%x_f = f_malloc_ptr((/ 1.to.7, d%nfl1.to.d%nfu1, d%nfl2.to.d%nfu2, d%nfl3.to.d%nfu3 /),id='w%x_f')
+            w%x_f = f_malloc_ptr((/ 1.to.7, lr%nboxf(1,1).to.lr%nboxf(2,1), &
+                 lr%nboxf(1,2).to.lr%nboxf(2,2), lr%nboxf(1,3).to.lr%nboxf(2,3) /),id='w%x_f')
             w%x_f1 = f_malloc_ptr(nf,id='w%x_f1')
             w%x_f2 = f_malloc_ptr(nf,id='w%x_f2')
             w%x_f3 = f_malloc_ptr(nf,id='w%x_f3')
-            w%y_f = f_malloc_ptr((/ 1.to.7, d%nfl1.to.d%nfu1, d%nfl2.to.d%nfu2, d%nfl3.to.d%nfu3 /),id='w%y_f')
-            w%ypsig_c = f_malloc_ptr((/ 0.to.d%n1, 0.to.d%n2, 0.to.d%n3 /),id='w%ypsig_c')
+            w%y_f = f_malloc_ptr((/ 1.to.7, lr%nboxf(1,1).to.lr%nboxf(2,1), &
+                 lr%nboxf(1,2).to.lr%nboxf(2,2), lr%nboxf(1,3).to.lr%nboxf(2,3) /),id='w%y_f')
+            w%ypsig_c = f_malloc_ptr((/ 0.to.(lr%mesh_coarse%ndims(1)-1), &
+              0.to.(lr%mesh_coarse%ndims(2)-1), &
+              0.to.(lr%mesh_coarse%ndims(3)-1) /),id='w%ypsig_c')
 
 
          else
 
             if (ncplx == 1) then
                !periodic, not k-points
-               w%modul1 = f_malloc_ptr(lowfil.to.d%n1+lupfil,id='w%modul1')
-               w%modul2 = f_malloc_ptr(lowfil.to.d%n2+lupfil,id='w%modul2')
-               w%modul3 = f_malloc_ptr(lowfil.to.d%n3+lupfil,id='w%modul3')
+               w%modul1 = f_malloc_ptr(lowfil.to.(lr%mesh_coarse%ndims(1)+lupfil-1),id='w%modul1')
+               w%modul2 = f_malloc_ptr(lowfil.to.(lr%mesh_coarse%ndims(2)+lupfil-1),id='w%modul2')
+               w%modul3 = f_malloc_ptr(lowfil.to.(lr%mesh_coarse%ndims(3)+lupfil-1),id='w%modul3')
                w%af = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%af')
                w%bf = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%bf')
                w%cf = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%cf')
                w%ef = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%ef')
             end if
 
-            w%psifscf = f_malloc_ptr(ncplx*(2*d%n1+2)*(2*d%n2+2)*(2*d%n3+2),id='w%psifscf')
-            w%ww = f_malloc_ptr(ncplx*(2*d%n1+2)*(2*d%n2+2)*(2*d%n3+2),id='w%ww')
+            w%psifscf = f_malloc_ptr(ncplx*lr%mesh_fine%ndim,id='w%psifscf')
+            w%ww = f_malloc_ptr(ncplx*lr%mesh_fine%ndim,id='w%ww')
 
          end if
 
@@ -1274,41 +968,40 @@ module locreg_operations
       case('S')
 
          if (ncplx == 1) then
-            w%modul1 = f_malloc_ptr(lowfil.to.d%n1+lupfil,id='w%modul1')
-            w%modul3 = f_malloc_ptr(lowfil.to.d%n3+lupfil,id='w%modul3')
+            w%modul1 = f_malloc_ptr(lowfil.to.(lr%mesh_coarse%ndims(1)+lupfil-1),id='w%modul1')
+            w%modul3 = f_malloc_ptr(lowfil.to.(lr%mesh_coarse%ndims(3)+lupfil-1),id='w%modul3')
             w%af = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%af')
             w%bf = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%bf')
             w%cf = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%cf')
             w%ef = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%ef')
          end if
 
-         w%psifscf = f_malloc_ptr(ncplx*(2*d%n1+2)*(2*d%n2+16)*(2*d%n3+2),id='w%psifscf')
-         w%ww = f_malloc_ptr(ncplx*(2*d%n1+2)*(2*d%n2+16)*(2*d%n3+2),id='w%ww')
+         w%psifscf = f_malloc_ptr(ncplx*lr%mesh_fine%ndim,id='w%psifscf')
+         w%ww = f_malloc_ptr(ncplx*lr%mesh_fine%ndim,id='w%ww')
 
       case('W')
 
          if (ncplx == 1) then
-            w%modul3 = f_malloc_ptr(lowfil.to.d%n3+lupfil,id='w%modul3')
+            w%modul3 = f_malloc_ptr(lowfil.to.(lr%mesh_coarse%ndims(3)+lupfil-1),id='w%modul3')
             w%af = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%af')
             w%bf = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%bf')
             w%cf = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%cf')
             w%ef = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%ef')
          end if
 
-         w%psifscf = f_malloc_ptr(ncplx*(2*d%n1+16)*(2*d%n2+16)*(2*d%n3+2),id='w%psifscf')
-         w%ww = f_malloc_ptr(ncplx*(2*d%n1+16)*(2*d%n2+16)*(2*d%n3+2),id='w%ww')
+         w%psifscf = f_malloc_ptr(ncplx*lr%mesh_fine%ndim,id='w%psifscf')
+         w%ww = f_malloc_ptr(ncplx*lr%mesh_fine%ndim,id='w%ww')
 
       end select
 
     END SUBROUTINE allocate_work_arrays
 
 
-    subroutine memspace_work_arrays_precond(geocode,hybrid_on,ncplx,d,memwork)
+    subroutine memspace_work_arrays_precond(lr,ncplx,memwork)
+      use at_domain, only: domain_geocode
       implicit none
-      character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
-      logical, intent(in) :: hybrid_on
+      type(locreg_descriptors), intent(in) :: lr
       integer, intent(in) :: ncplx
-      type(grid_dimensions), intent(in) :: d
       integer(kind=8), intent(out) :: memwork
       !local variables
       integer, parameter :: lowfil=-14,lupfil=14
@@ -1317,51 +1010,54 @@ module locreg_operations
       integer :: nf
 
 
-      if (geocode == 'F') then
+      select case(domain_geocode(lr%mesh%dom))
+      case('F')
 
-         nf=(d%nfu1-d%nfl1+1)*(d%nfu2-d%nfl2+1)*(d%nfu3-d%nfl3+1)
+         nf=(lr%nboxf(2,1)-lr%nboxf(1,1)+1)*(lr%nboxf(2,2)-lr%nboxf(1,2)+1)*(lr%nboxf(2,3)-lr%nboxf(1,3)+1)
 
-         memwork=2*(d%n1+1)*(d%n2+1)*(d%n3+1)+2*7*(d%nfu1-d%nfl1+1)*(d%nfu2-d%nfl2+1)*(d%nfu3-d%nfl3+1)+3*nf
+         memwork=2*lr%mesh_coarse%ndim+2*7*nf+3*nf
 
 
-      else if (geocode == 'P') then
+      case ('P')
+         
+         if (lr%hybrid_on) then
 
-         if (hybrid_on) then
-
-            call dimensions_fft(d%n1,d%n2,d%n3,&
+            call dimensions_fft(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1, &
+                 lr%mesh_coarse%ndims(3)-1, &
                  nd1,nd2,nd3,n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd3b)
 
-            nf=(d%nfu1-d%nfl1+1)*(d%nfu2-d%nfl2+1)*(d%nfu3-d%nfl3+1)
+            nf=(lr%nboxf(2,1)-lr%nboxf(1,1)+1)*(lr%nboxf(2,2)-&
+                 lr%nboxf(1,2)+1)*(lr%nboxf(2,3)-lr%nboxf(1,3)+1)
 
-            memwork=(d%n1+1)+(d%n2+1)+(d%n3+1)+2*nd1b*nd2*nd3*2+2*nd1*nd2*nd3f*2+&
-                 (d%n1+1)*(d%n2+1)*(d%n3+1)+2*7*(d%nfu1-d%nfl1+1)*(d%nfu2-d%nfl2+1)*(d%nfu3-d%nfl3+1)+3*nf
+            memwork=sum(lr%mesh_coarse%ndims)+2*nd1b*nd2*nd3*2+2*nd1*nd2*nd3f*2+&
+                 lr%mesh_coarse%ndim+2*7*nf+3*nf
 
          else
 
             memwork=0
             if (ncplx == 1) then
-               memwork=d%n1+d%n2+d%n3+15*(lupfil-lowfil+1)
+               memwork=sum(lr%mesh_coarse%ndims)-3+15*(lupfil-lowfil+1)
             end if
-            memwork=memwork+2*ncplx*(2*d%n1+2)*(2*d%n2+2)*(2*d%n3+2)
+            memwork=memwork+2*ncplx*lr%mesh_fine%ndim
 
          end if
 
-      else if (geocode == 'S') then
+      case ('S')
 
          memwork=0
          if (ncplx == 1) then
-            memwork=d%n1+d%n3+14*(lupfil-lowfil+1)
+            memwork=lr%mesh_coarse%ndims(1)-1+lr%mesh_coarse%ndims(3)-1+14*(lupfil-lowfil+1)
          end if
-         memwork=memwork+2*ncplx*(2*d%n1+2)*(2*d%n2+16)*(2*d%n3+2)
+         memwork=memwork+2*ncplx*lr%mesh_fine%ndim
 
-      else if (geocode == 'W') then
+      case ('W')
          memwork=0
          if (ncplx == 1) then
-            memwork=d%n3+14*(lupfil-lowfil+1)  !!! To be checked !!!
+            memwork=lr%mesh_coarse%ndims(3)-1+14*(lupfil-lowfil+1)  !!! To be checked !!!
          end if
-         memwork=memwork+2*ncplx*(2*d%n1+16)*(2*d%n2+16)*(2*d%n3+2)
+         memwork=memwork+2*ncplx*lr%mesh_fine%ndim
 
-      end if
+      end select
 
     END SUBROUTINE memspace_work_arrays_precond
 
@@ -1935,53 +1631,53 @@ module locreg_operations
          do ii3=i3s,i3e
              i3glob = ii3+ise(5)-1
              !i3=modulo(i3glob-1,glr%d%n3i)+1
-             if (modulo(ii3-1,glr%d%n3i)+1>modulo(i3e-1,glr%d%n3i)+1) then
+             if (modulo(ii3-1,glr%mesh%ndims(3))+1>modulo(i3e-1,glr%mesh%ndims(3))+1) then
                  !This is a line before the wrap around, i.e. one needs a shift since
                  ii3shift = i3shift
              else
                  ii3shift = 0
              end if
-             if (i3glob<=glr%d%n3i) then
+             if (i3glob<=glr%mesh%ndims(3)) then
                  iii3=ii3+i3shift
              else
-                 iii3=modulo(i3glob-1,glr%d%n3i)+1
+                 iii3=modulo(i3glob-1,glr%mesh%ndims(3))+1
              end if
-             ist3S = (ii3-i3s)*Llr%d%n2i*Llr%d%n1i
+             ist3S = (ii3-i3s)*Llr%mesh%ndims(2)*Llr%mesh%ndims(1)
              ist3L = (iii3-1)*ni2*ni1
              istsa=ist3S-i1s+1
              do ii2=i2s,i2e
                  i2glob = ii2+ise(3)-1
                  !i2=modulo(i2glob-1,glr%d%n2i)+1
-                 if (modulo(ii2-1,glr%d%n2i)+1>modulo(i2e-1,glr%d%n2i)+1) then
+                 if (modulo(ii2-1,glr%mesh%ndims(2))+1>modulo(i2e-1,glr%mesh%ndims(2))+1) then
                      !This is a line before the wrap around, i.e. one needs a shift since
                      !the potential in the global region starts with the wrapped around part
                      ii2shift = i2shift
                  else
                      ii2shift = 0
                  end if
-                 if (i2glob<=glr%d%n2i) then
+                 if (i2glob<=glr%mesh%ndims(2)) then
                      iii2=ii2+i2shift
                  else
-                     iii2=modulo(i2glob-1,glr%d%n2i)+1
+                     iii2=modulo(i2glob-1,glr%mesh%ndims(2))+1
                  end if
-                 ist2S = (ii2-i2s)*Llr%d%n1i
+                 ist2S = (ii2-i2s)*Llr%mesh%ndims(1)
                  ist2L = (iii2-1)*ni1
                  ists=istsa+ist2S
                  istl=ist3L+ist2L
                  do ii1=i1s,i1e
                      i1glob = ii1+ise(1)-1
                      !i1=modulo(i1glob-1,glr%d%n1i)+1
-                     if (modulo(ii1-1,glr%d%n1i)+1>modulo(i1e-1,glr%d%n1i)+1) then
+                     if (modulo(ii1-1,glr%mesh%ndims(1))+1>modulo(i1e-1,glr%mesh%ndims(1))+1) then
                          !This is a line before the wrap around, i.e. one needs a shift since
                          !the potential in the global region starts with the wrapped around part
                          ii1shift = i1shift
                      else
                          ii1shift = 0
                      end if
-                     if (i1glob<=glr%d%n1i) then
+                     if (i1glob<=glr%mesh%ndims(1)) then
                          iii1=ii1+i1shift
                      else
-                         iii1=modulo(i1glob-1,glr%d%n1i)+1
+                         iii1=modulo(i1glob-1,glr%mesh%ndims(1))+1
                      end if
                      ! indSmall is the index in the local localization region
                      indSmall=ists+ii1
@@ -1999,7 +1695,7 @@ module locreg_operations
          end do
          !$omp end do
          !$omp end parallel
-         indSpin=indSpin+Glr%d%n1i*Glr%d%n2i*Glr%d%n3i
+         indSpin=indSpin+int(Glr%mesh%ndim)
      end do
 
      call f_release_routine()
@@ -2073,22 +1769,22 @@ module locreg_operations
          j0=lr%wfd%keyglob(1,iseg)
          j1=lr%wfd%keyglob(2,iseg)
          ii=j0-1
-         i3=ii/((glr%d%n1+1)*(glr%d%n2+1))
-         ii=ii-i3*(glr%d%n1+1)*(glr%d%n2+1)
-         i2=ii/(glr%d%n1+1)
-         i0=ii-i2*(glr%d%n1+1)
+         i3=ii/glr%mesh_coarse%ndims(1)/glr%mesh_coarse%ndims(2)
+         ii=ii-i3*glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2)
+         i2=ii/glr%mesh_coarse%ndims(1)
+         i0=ii-i2*glr%mesh_coarse%ndims(1)
          i1=i0+j1-j0
          do i=i0,i1
             ind = ind + 1
             on_boundary = .false.
             do ij3=ijs3,ije3!-1,1
-               jj3=i3+ij3*(glr%d%n3+1)
+               jj3=i3+ij3*glr%mesh_coarse%ndims(3)
                z = real(jj3,kind=8)*hgrids(3)
                do ij2=ijs2,ije2!-1,1
-                  jj2=i2+ij2*(glr%d%n2+1)
+                  jj2=i2+ij2*glr%mesh_coarse%ndims(2)
                   y = real(jj2,kind=8)*hgrids(2)
                   do ij1=ijs1,ije1!-1,1
-                     jj1=i+ij1*(glr%d%n1+1)
+                     jj1=i+ij1*glr%mesh_coarse%ndims(1)
                      x = real(i,kind=8)*hgrids(1)
                      d = sqrt((x-lr%locregcenter(1))**2 + &
                           (y-lr%locregcenter(2))**2 + &
@@ -2117,22 +1813,22 @@ module locreg_operations
          j0=lr%wfd%keyglob(1,iseg)
          j1=lr%wfd%keyglob(2,iseg)
          ii=j0-1
-         i3=ii/((glr%d%n1+1)*(glr%d%n2+1))
-         ii=ii-i3*(glr%d%n1+1)*(glr%d%n2+1)
-         i2=ii/(glr%d%n1+1)
-         i0=ii-i2*(glr%d%n1+1)
+         i3=ii/glr%mesh_coarse%ndims(1)/glr%mesh_coarse%ndims(2)
+         ii=ii-i3*glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2)
+         i2=ii/glr%mesh_coarse%ndims(1)
+         i0=ii-i2*glr%mesh_coarse%ndims(1)
          i1=i0+j1-j0
          do i=i0,i1
             ind = ind + 7
             on_boundary = .false.
             do ij3=ijs3,ije3!-1,1
-               jj3=i3+ij3*(glr%d%n3+1)
+               jj3=i3+ij3*glr%mesh_coarse%ndims(3)
                z = real(jj3,kind=8)*hgrids(3)
                do ij2=ijs2,ije2!-1,1
-                  jj2=i2+ij2*(glr%d%n2+1)
+                  jj2=i2+ij2*glr%mesh_coarse%ndims(2)
                   y = real(jj2,kind=8)*hgrids(2)
                   do ij1=ijs1,ije1!-1,1
-                     jj1=i+ij1*(glr%d%n1+1)
+                     jj1=i+ij1*glr%mesh_coarse%ndims(1)
                      x = real(i,kind=8)*hgrids(1)
                      d = sqrt((x-lr%locregcenter(1))**2 + &
                           (y-lr%locregcenter(2))**2 + &
@@ -2388,36 +2084,38 @@ module locreg_operations
     ! For the Starting index
         Bindex = Blr%wfd%keygloc(1,iseg)
         tmp = Bindex -1
-        z   = tmp / ((Blr%d%n2+1)*(Blr%d%n1+1))
-        tmp = tmp - z*((Blr%d%n2+1)*(Blr%d%n1+1))
-        y   = tmp / (Blr%d%n1+1)
-        x   = tmp - y * (Blr%d%n1+1)
+        z   = tmp / Blr%mesh_coarse%ndims(2) / Blr%mesh_coarse%ndims(1)
+        tmp = tmp - z*Blr%mesh_coarse%ndims(2)*Blr%mesh_coarse%ndims(1)
+        y   = tmp / Blr%mesh_coarse%ndims(1)
+        x   = tmp - y * Blr%mesh_coarse%ndims(1)
 
     ! Shift between the beginning of the segment and the start of the Alr region
-        shift(1) = x + Blr%ns1 - Alr%ns1
-        shift(2) = y + Blr%ns2 - Alr%ns2
-        shift(3) = z + Blr%ns3 - Alr%ns3
+        shift(1) = x + Blr%nboxc(1,1) - Alr%nboxc(1,1)
+        shift(2) = y + Blr%nboxc(1,2) - Alr%nboxc(1,2)
+        shift(3) = z + Blr%nboxc(1,3) - Alr%nboxc(1,3)
 
     ! Write the shift in index form
-        keymask(1,iseg) = shift(3)*(Alr%d%n1+1)*(Alr%d%n2+1) + shift(2)*(Alr%d%n1+1) + shift(1) + 1
+        keymask(1,iseg) = shift(3)*Alr%mesh_coarse%ndims(1)*Alr%mesh_coarse%ndims(2) + &
+             shift(2)*Alr%mesh_coarse%ndims(1) + shift(1) + 1
 
     !######################################
     ! For the ending index
 
         Bindex = Blr%wfd%keygloc(2,iseg)
         tmp = Bindex -1
-        z   = tmp / ((Blr%d%n2+1)*(Blr%d%n1+1))
-        tmp = tmp - z*((Blr%d%n2+1)*(Blr%d%n1+1))
-        y   = tmp / (Blr%d%n1+1)
-        x   = tmp - y * (Blr%d%n1+1)
+        z   = tmp / Blr%mesh_coarse%ndims(2) / Blr%mesh_coarse%ndims(1)
+        tmp = tmp - z*Blr%mesh_coarse%ndims(2)*Blr%mesh_coarse%ndims(1)
+        y   = tmp / Blr%mesh_coarse%ndims(1)
+        x   = tmp - y * Blr%mesh_coarse%ndims(1)
 
     ! Shift between the beginning of the segment and the start of the Alr region
-        shift(1) = x + Blr%ns1 - Alr%ns1
-        shift(2) = y + Blr%ns2 - Alr%ns2
-        shift(3) = z + Blr%ns3 - Alr%ns3
+        shift(1) = x + Blr%nboxc(1,1) - Alr%nboxc(1,1)
+        shift(2) = y + Blr%nboxc(1,2) - Alr%nboxc(1,2)
+        shift(3) = z + Blr%nboxc(1,3) - Alr%nboxc(1,3)
 
     ! Write the shift in index form
-        keymask(2,iseg) = shift(3)*(Alr%d%n1+1)*(Alr%d%n2+1) + shift(2)*(Alr%d%n1+1) + shift(1) + 1
+        keymask(2,iseg) = shift(3)*Alr%mesh_coarse%ndims(1)*Alr%mesh_coarse%ndims(2) + &
+             shift(2)*Alr%mesh_coarse%ndims(1) + shift(1) + 1
      end do
     !$omp end parallel do
 
@@ -2455,19 +2153,19 @@ module locreg_operations
          indSpin=0
          do ispin=1,nspin
              ! WARNING: I added the factors 2.
-             do i3=Llr%nsi3+1,Llr%d%n3i+Llr%nsi3
-                 iz=(i3-1)*Glr%d%n2i*Glr%d%n1i
-                 do i2=Llr%nsi2+1,Llr%d%n2i+Llr%nsi2
-                     iy=(i2-1)*Glr%d%n1i
-                     m=mod(Llr%d%n1i+Llr%nsi1-Llr%nsi1,4)
+             do i3=Llr%nboxi(1,3)+1,Llr%nboxi(2,3)
+                 iz=(i3-1)*Glr%mesh%ndims(2)*Glr%mesh%ndims(1)
+                 do i2=Llr%nboxi(1,2)+1,Llr%nboxi(2,2)
+                     iy=(i2-1)*Glr%mesh%ndims(1)
+                     m=mod(Llr%nboxi(2,1)-Llr%nboxi(1,1),4)
                      if(m/=0) then
-                         do i1=Llr%nsi1+1,Llr%nsi1+m
+                         do i1=Llr%nboxi(1,1)+1,Llr%nboxi(1,1)+m
                             indSmall=indSmall+1
                             indLarge=iz+iy+i1
                             Lrho(indSmall)=rho(indLarge+indSpin)
                          end do
                       end if
-                      do i1=Llr%nsi1+1+m,Llr%d%n1i+Llr%nsi1,4
+                      do i1=Llr%nboxi(1,1)+1+m,Llr%nboxi(2,1),4
                          Lrho(indSmall+1)=rho(iz+iy+i1+0+indSpin)
                          Lrho(indSmall+2)=rho(iz+iy+i1+1+indSpin)
                          Lrho(indSmall+3)=rho(iz+iy+i1+2+indSpin)
@@ -2476,25 +2174,25 @@ module locreg_operations
                       end do
                  end do
              end do
-             indSpin=indSpin+Glr%d%n1i*Glr%d%n2i*Glr%d%n3i
-         end do
+             indSpin=indSpin+int(Glr%mesh%ndim)
+          end do
      else
          ! General case
          indSmall=0
          indSpin=0
          do ispin=1,nspin
              ! WARNING: I added the factors 2.
-             do ii3=Llr%nsi3+1,Llr%d%n3i+Llr%nsi3
-                 i3 = mod(ii3-1,Glr%d%n3i)+1
-                 z_inside = (i3>0 .and. i3<=Glr%d%n3i+1)
-                 iz=(i3-1)*Glr%d%n2i*Glr%d%n1i
-                 do ii2=Llr%nsi2+1,Llr%d%n2i+Llr%nsi2
-                     i2 = mod(ii2-1,Glr%d%n2i)+1
-                     y_inside = (i2>0 .and. i2<=Glr%d%n2i+1)
-                     iy=(i2-1)*Glr%d%n1i
-                     do ii1=Llr%nsi1+1,Llr%d%n1i+Llr%nsi1
-                         i1 = mod(ii1-1,Glr%d%n1i)+1
-                         x_inside = (i1 > 0 .and. i1 <= Glr%d%n1i+1)
+             do ii3=Llr%nboxi(1,3)+1,Llr%nboxi(2,3)
+                 i3 = mod(ii3-1,Glr%mesh%ndims(3))+1
+                 z_inside = (i3>0 .and. i3<=Glr%mesh%ndims(3)+1)
+                 iz=(i3-1)*Glr%mesh%ndims(2)*Glr%mesh%ndims(1)
+                 do ii2=Llr%nboxi(1,2)+1,Llr%nboxi(2,2)
+                     i2 = mod(ii2-1,Glr%mesh%ndims(2))+1
+                     y_inside = (i2>0 .and. i2<=Glr%mesh%ndims(2)+1)
+                     iy=(i2-1)*Glr%mesh%ndims(1)
+                     do ii1=Llr%nboxi(1,1)+1,Llr%nboxi(2,1)
+                         i1 = mod(ii1-1,Glr%mesh%ndims(1))+1
+                         x_inside = (i1 > 0 .and. i1 <= Glr%mesh%ndims(1)+1)
                          ! indSmall is the index in the local localization region
                          indSmall=indSmall+1
                          !!if (i3 > 0 .and. i2 > 0 .and. i1 > 0 .and.&                                       !This initializes the buffers of locreg to zeros if outside the simulation box.
@@ -2510,7 +2208,7 @@ module locreg_operations
                      end do
                  end do
              end do
-             indSpin=indSpin+Glr%d%n1i*Glr%d%n2i*Glr%d%n3i
+             indSpin=indSpin+int(Glr%mesh%ndim)
          end do
      end if
 
@@ -2543,11 +2241,11 @@ module locreg_operations
       implicit none
       integer, intent(in) :: npot,nspinor
       type(locreg_descriptors), intent(in) :: lr !< localization region of the wavefunction
-      real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i,npot), intent(in) :: pot
-      real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i,nspinor), intent(inout) :: vpsir
+      real(wp), dimension(lr%mesh%ndim,npot), intent(in) :: pot
+      real(wp), dimension(lr%mesh%ndim,nspinor), intent(inout) :: vpsir
       real(gp), intent(out) :: epot
       type(confpot_data), intent(in), optional :: confdata !< data for the confining potential
-      real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i,nspinor), intent(inout), optional :: vpsir_noconf !< wavefunction with  the potential without confinement applied
+      real(wp), dimension(lr%mesh%ndim,nspinor), intent(inout), optional :: vpsir_noconf !< wavefunction with  the potential without confinement applied
       real(gp), intent(out),optional :: econf !< confinement energy
       !local variables
       logical :: confining
@@ -2568,17 +2266,17 @@ module locreg_operations
             if (present(vpsir_noconf)) then
                if (.not.present(econf)) stop 'ERROR: econf must be present when vpsir_noconf is present!'
                !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-               call apply_potential_lr_conf_noconf(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-                    lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-                    ishift,lr%d%n2,lr%d%n3,&
+               call apply_potential_lr_conf_noconf(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                    lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                    ishift,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                     nspinor,npot,vpsir,pot,epot,&
                     confdata,lr%bounds%ibyyzz_r,vpsir_noconf,econf)
                !confdata=confdata,ibyyzz_r=lr%bounds%ibyyzz_r,psir_noconf=vpsir_noconf,econf=econf)
             else
                !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-               call apply_potential_lr_conf(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-                    lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-                    ishift,lr%d%n2,lr%d%n3,&
+               call apply_potential_lr_conf(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                    lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                    ishift,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                     nspinor,npot,vpsir,pot,epot,&
                     confdata,lr%bounds%ibyyzz_r)
                !confdata=confdata,ibyyzz_r=lr%bounds%ibyyzz_r)
@@ -2594,8 +2292,8 @@ module locreg_operations
 !!!         confdata,vpsir_noconf,econf)
 !!!         !confdata=confdata)
 !!!else
-            call apply_potential_lr_conf_nobounds(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-                 lr%d%n1i,lr%d%n2i,lr%d%n3i,&
+            call apply_potential_lr_conf_nobounds(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                 lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                  ishift,&
                  nspinor,npot,vpsir,pot,epot,&
                  confdata)
@@ -2608,16 +2306,16 @@ module locreg_operations
 !!$         if (lr%geocode == 'F') then
          if (domain_geocode(lr%mesh%dom) == 'F') then
             !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-            call apply_potential_lr_bounds(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-                 lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-                 ishift,lr%d%n2,lr%d%n3,&
+            call apply_potential_lr_bounds(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                 lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                 ishift,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                  nspinor,npot,vpsir,pot,epot,&
                  lr%bounds%ibyyzz_r)
             !     ibyyzz_r=lr%bounds%ibyyzz_r)
          else
             !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-            call apply_potential_lr_nobounds(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-                 lr%d%n1i,lr%d%n2i,lr%d%n3i,&
+            call apply_potential_lr_nobounds(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                 lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                  ishift,&
                  nspinor,npot,vpsir,pot,epot)
          end if
@@ -2634,7 +2332,7 @@ module locreg_operations
       real(gp), intent(in) :: hx,hy,hz,kx,ky,kz
       type(locreg_descriptors), intent(in) :: lr
       type(workarr_locham), intent(inout) :: w
-      real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i,nspinor), intent(in) :: psir
+      real(wp), dimension(lr%mesh%ndim,nspinor), intent(in) :: psir
       real(gp), intent(out) :: ekin
       real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,nspinor), intent(inout) :: hpsi
       real(wp), dimension(6), optional :: k_strten
@@ -2679,15 +2377,15 @@ module locreg_operations
 
          do idx=1,nspinor
 
-            call comb_shrink(lr%d%n1,lr%d%n2,lr%d%n3,&
-                 lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,&
+            call comb_shrink(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                 lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
                  w%w1,w%w2,psir(1,idx),&
                  lr%bounds%kb%ibxy_c,lr%bounds%sb%ibzzx_c,lr%bounds%sb%ibyyzz_c,&
                  lr%bounds%sb%ibxy_ff,lr%bounds%sb%ibzzx_f,lr%bounds%sb%ibyyzz_f,&
                  w%y_c(1,idx),w%y_f(1,idx))
 
-            call ConvolkineticT(lr%d%n1,lr%d%n2,lr%d%n3,&
-                 lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,  &
+            call ConvolkineticT(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                 lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  &
                  hx,hy,hz,&      !here the grid spacings are supposed to be equal.  SM: not any more
                  lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,&
                  lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f, &
@@ -2697,13 +2395,13 @@ module locreg_operations
             ekin=ekin+ekino
 
             !new compression routine in standard form
-            call compress_and_accumulate_standard(lr%d,lr%wfd,&
+            call compress_and_accumulate_standard(lr%mesh_coarse%ndims,lr%nboxf,lr%wfd,&
                  lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                  lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                  w%y_c(1,idx),w%y_f(1,idx),&
                  hpsi(1,idx),hpsi(ipsif,idx))
 !!$        call compress_forstandard(lr%d%n1,lr%d%n2,lr%d%n3,&
-!!$             lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,  &
+!!$             lr%d%nfl1,lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  &
 !!$             lr%wfd%nseg_c,lr%wfd%nvctr_c,&
 !!$             lr%wfd%keygloc(1,1),lr%wfd%keyv(1),&
 !!$             lr%wfd%nseg_f,lr%wfd%nvctr_f,&
@@ -2718,34 +2416,34 @@ module locreg_operations
             !first calculate the proper arrays then transpose them before passing to the
             !proper routine
             do idx=1,nspinor
-               call convolut_magic_t_slab_self(2*lr%d%n1+1,2*lr%d%n2+15,2*lr%d%n3+1,&
+               call convolut_magic_t_slab_self(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                     psir(1,idx),w%y_c(1,idx))
             end do
 
             !Transposition of the work arrays (use psir as workspace)
-            call transpose_for_kpoints(nspinor,2*lr%d%n1+2,2*lr%d%n2+31,2*lr%d%n3+2,&
+            call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                  w%x_c,psir,.true.)
-            call transpose_for_kpoints(nspinor,2*lr%d%n1+2,2*lr%d%n2+31,2*lr%d%n3+2,&
+            call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                  w%y_c,psir,.true.)
 
             ! compute the kinetic part and add  it to psi_out
             ! the kinetic energy is calculated at the same time
             ! do this thing for both components of the spinors
             do idx=1,nspinor,2
-               call convolut_kinetic_slab_T_k(2*lr%d%n1+1,2*lr%d%n2+15,2*lr%d%n3+1,&
+               call convolut_kinetic_slab_T_k(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                     hgridh,w%x_c(1,idx),w%y_c(1,idx),ekino,kx,ky,kz)
                ekin=ekin+ekino
             end do
 
             !re-Transposition of the work arrays (use psir as workspace)
-            call transpose_for_kpoints(nspinor,2*lr%d%n1+2,2*lr%d%n2+31,2*lr%d%n3+2,&
+            call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                  w%y_c,psir,.false.)
 
             do idx=1,nspinor
                !new compression routine in mixed form
-               call analyse_slab_self(lr%d%n1,lr%d%n2,lr%d%n3,&
+               call analyse_slab_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                     w%y_c(1,idx),psir(1,idx))
-               call compress_and_accumulate_mixed(lr%d,lr%wfd,&
+               call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                     lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                     lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                     psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
@@ -2760,19 +2458,19 @@ module locreg_operations
 
          else
             do idx=1,nspinor
-               call convolut_magic_t_slab_self(2*lr%d%n1+1,2*lr%d%n2+15,2*lr%d%n3+1,&
+               call convolut_magic_t_slab_self(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                     psir(1,idx),w%y_c(1,idx))
 
                ! compute the kinetic part and add  it to psi_out
                ! the kinetic energy is calculated at the same time
-               call convolut_kinetic_slab_T(2*lr%d%n1+1,2*lr%d%n2+15,2*lr%d%n3+1,&
+               call convolut_kinetic_slab_T(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                     hgridh,w%x_c(1,idx),w%y_c(1,idx),ekino)
                ekin=ekin+ekino
 
                !new compression routine in mixed form
-               call analyse_slab_self(lr%d%n1,lr%d%n2,lr%d%n3,&
+               call analyse_slab_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                     w%y_c(1,idx),psir(1,idx))
-               call compress_and_accumulate_mixed(lr%d,lr%wfd,&
+               call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                     lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                     lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                     psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
@@ -2798,19 +2496,19 @@ module locreg_operations
             hgridh(2)=hy
             hgridh(3)=hz
             do idx=1,nspinor
-               call comb_shrink_hyb(lr%d%n1,lr%d%n2,lr%d%n3,&
-                    lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,&
+               call comb_shrink_hyb(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                    lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
                     w%w2,w%w1,psir(1,idx),w%y_c(1,idx),w%y_f(1,idx),lr%bounds%sb)
 
-               call convolut_kinetic_hyb_T(lr%d%n1,lr%d%n2,lr%d%n3, &
-                    lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,  &
+               call convolut_kinetic_hyb_T(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
+                    lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  &
                     hgridh,w%x_c(1,idx),w%x_f(1,idx),w%y_c(1,idx),w%y_f(1,idx),kstrteno,&
                     w%x_f1(1,idx),w%x_f2(1,idx),w%x_f3(1,idx),lr%bounds%kb%ibyz_f,&
                     lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f)
                kstrten=kstrten+kstrteno
                !ekin=ekin+ekino
 
-               call compress_and_accumulate_standard(lr%d,lr%wfd,&
+               call compress_and_accumulate_standard(lr%mesh_coarse%ndims,lr%nboxf,lr%wfd,&
                     lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                     lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                     w%y_c(1,idx),w%y_f(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
@@ -2821,7 +2519,7 @@ module locreg_operations
 !!$                lr%wfd%nseg_f,lr%wfd%nvctr_f,&
 !!$                lr%wfd%keygloc(1,lr%wfd%nseg_c+iseg_f),lr%wfd%keyv(lr%wfd%nseg_c+iseg_f), &
 !!$                w%y_c(1,idx),w%y_f(1,idx),hpsi(1,idx),hpsi(lr%wfd%nvctr_c+i_f,idx),&
-!!$                lr%d%nfl1,lr%d%nfl2,lr%d%nfl3,lr%d%nfu1,lr%d%nfu2,lr%d%nfu3)
+!!$                lr%d%nfl1,lr%nboxf(1,2),lr%nboxf(1,3),lr%nboxf(2,1),lr%nboxf(2,2),lr%nboxf(2,3))
             end do
          else
 
@@ -2829,14 +2527,14 @@ module locreg_operations
                !first calculate the proper arrays then transpose them before passing to the
                !proper routine
                do idx=1,nspinor
-                  call convolut_magic_t_per_self(2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,&
+                  call convolut_magic_t_per_self(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                        psir(1,idx),w%y_c(1,idx))
                end do
 
                !Transposition of the work arrays (use psir as workspace)
-               call transpose_for_kpoints(nspinor,2*lr%d%n1+2,2*lr%d%n2+2,2*lr%d%n3+2,&
+               call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                     w%x_c,psir,.true.)
-               call transpose_for_kpoints(nspinor,2*lr%d%n1+2,2*lr%d%n2+2,2*lr%d%n3+2,&
+               call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                     w%y_c,psir,.true.)
 
 
@@ -2845,21 +2543,21 @@ module locreg_operations
                do idx=1,nspinor,2
                   !print *,'AAA',2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,hgridh
 
-                  call convolut_kinetic_per_T_k(2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,&
+                  call convolut_kinetic_per_T_k(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                        hgridh,w%x_c(1,idx),w%y_c(1,idx),kstrteno,kx,ky,kz)
                   kstrten=kstrten+kstrteno
                   !ekin=ekin+ekino
                end do
 
                !Transposition of the work arrays (use psir as workspace)
-               call transpose_for_kpoints(nspinor,2*lr%d%n1+2,2*lr%d%n2+2,2*lr%d%n3+2,&
+               call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                     w%y_c,psir,.false.)
 
                do idx=1,nspinor
 
-                  call analyse_per_self(lr%d%n1,lr%d%n2,lr%d%n3,&
+                  call analyse_per_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                        w%y_c(1,idx),psir(1,idx))
-                  call compress_and_accumulate_mixed(lr%d,lr%wfd,&
+                  call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                        lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                        lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                        psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
@@ -2875,17 +2573,17 @@ module locreg_operations
                !first calculate the proper arrays then transpose them before passing to the
                !proper routine
                do idx=1,nspinor
-                  call convolut_magic_t_per_self(2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,&
+                  call convolut_magic_t_per_self(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                        psir(1,idx),w%y_c(1,idx))
                   ! compute the kinetic part and add  it to psi_out
                   ! the kinetic energy is calculated at the same time
-                  call convolut_kinetic_per_t(2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,&
+                  call convolut_kinetic_per_t(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                        hgridh,w%x_c(1,idx),w%y_c(1,idx),kstrteno)
                   kstrten=kstrten+kstrteno
 
-                  call analyse_per_self(lr%d%n1,lr%d%n2,lr%d%n3,&
+                  call analyse_per_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                        w%y_c(1,idx),psir(1,idx))
-                  call compress_and_accumulate_mixed(lr%d,lr%wfd,&
+                  call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                        lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                        lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                        psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
@@ -2909,34 +2607,34 @@ module locreg_operations
             !first calculate the proper arrays then transpose them before passing to the
             !proper routine
             do idx=1,nspinor
-               call convolut_magic_t_wire_self(2*lr%d%n1+15,2*lr%d%n2+15,2*lr%d%n3+1,&
+               call convolut_magic_t_wire_self(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                     psir(1,idx),w%y_c(1,idx))
             end do
 
             !Transposition of the work arrays (use psir as workspace)
-            call transpose_for_kpoints(nspinor,2*lr%d%n1+31,2*lr%d%n2+31,2*lr%d%n3+2,&
+            call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                  w%x_c,psir,.true.)
-            call transpose_for_kpoints(nspinor,2*lr%d%n1+31,2*lr%d%n2+31,2*lr%d%n3+2,&
+            call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                  w%y_c,psir,.true.)
 
             ! compute the kinetic part and add  it to psi_out
             ! the kinetic energy is calculated at the same time
             ! do this thing for both components of the spinors
             do idx=1,nspinor,2
-               call convolut_kinetic_wire_T_k(2*lr%d%n1+15,2*lr%d%n2+15,2*lr%d%n3+1,&
+               call convolut_kinetic_wire_T_k(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                     hgridh,w%x_c(1,idx),w%y_c(1,idx),ekino,kx,ky,kz)
                ekin=ekin+ekino
             end do
 
             !re-Transposition of the work arrays (use psir as workspace)
-            call transpose_for_kpoints(nspinor,2*lr%d%n1+31,2*lr%d%n2+31,2*lr%d%n3+2,&
+            call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                  w%y_c,psir,.false.)
 
             do idx=1,nspinor
                !new compression routine in mixed form
-               call analyse_wire_self(lr%d%n1,lr%d%n2,lr%d%n3,&
+               call analyse_wire_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                     w%y_c(1,idx),psir(1,idx))
-               call compress_and_accumulate_mixed(lr%d,lr%wfd,&
+               call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                     lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                     lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                     psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
@@ -2951,19 +2649,19 @@ module locreg_operations
 
          else
             do idx=1,nspinor
-               call convolut_magic_t_wire_self(2*lr%d%n1+15,2*lr%d%n2+15,2*lr%d%n3+1,&
+               call convolut_magic_t_wire_self(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                     psir(1,idx),w%y_c(1,idx))
 
                ! compute the kinetic part and add  it to psi_out
                ! the kinetic energy is calculated at the same time
-               call convolut_kinetic_wire_T(2*lr%d%n1+15,2*lr%d%n2+15,2*lr%d%n3+1,&
+               call convolut_kinetic_wire_T(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
                     hgridh,w%x_c(1,idx),w%y_c(1,idx),ekino)
                ekin=ekin+ekino
 
                !new compression routine in mixed form
-               call analyse_wire_self(lr%d%n1,lr%d%n2,lr%d%n3,&
+               call analyse_wire_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                     w%y_c(1,idx),psir(1,idx))
-               call compress_and_accumulate_mixed(lr%d,lr%wfd,&
+               call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
                     lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
                     lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
                     psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))

@@ -141,7 +141,6 @@ low_level = \
 	init/inputguess.f90 \
 	init/gautowav.f90 \
 	pspconf.f90 \
-	init/locreg_init.f90 \
 	init/sysprop.f90 \
 	init/wavefunctions.f90 \
 	init/wfn_init.f90 \

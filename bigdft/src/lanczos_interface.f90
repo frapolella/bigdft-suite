@@ -865,7 +865,7 @@ contains
 
 
 !!$    call allocate_work_arrays('P',.true.,1,ha%Lzd%Glr%d,w)
-    call allocate_work_arrays(ha%Lzd%Glr%mesh,.true.,1,ha%Lzd%Glr%d,w)
+    call allocate_work_arrays(ha%Lzd%Glr,1,w)
 
     if (domain_geocode(ha%Lzd%Glr%mesh%dom) /= 'P') &
        call f_err_throw("Only Periodic BC should work here",err_name='BIGDFT_RUNTIME_ERROR')
@@ -884,7 +884,8 @@ contains
 !!$    scal(7)=1._wp/((b2*hh(1)+b2*hh(2)+b2*hh(3)-ene)**2+gamma*gamma)       !  2 2 2
 !!$    
 
-    call dimensions_fft(ha%Lzd%Glr%d%n1,ha%Lzd%Glr%d%n2,ha%Lzd%Glr%d%n3,&
+    call dimensions_fft(ha%Lzd%Glr%mesh_coarse%ndims(1)-1,&
+         ha%Lzd%Glr%mesh_coarse%ndims(2)-1,ha%Lzd%Glr%mesh_coarse%ndims(3)-1,&
          &   nd1,nd2,nd3,n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd3b)
 
     if( ha%nproc > 1) then
@@ -951,7 +952,8 @@ contains
     endif
 
 
-    call prec_fft_fast_spectra(ha%Lzd%Glr%d%n1,ha%Lzd%Glr%d%n2,ha%Lzd%Glr%d%n3,&
+    call prec_fft_fast_spectra(ha%Lzd%Glr%mesh_coarse%ndims(1)-1,&
+         ha%Lzd%Glr%mesh_coarse%ndims(2)-1,ha%Lzd%Glr%mesh_coarse%ndims(3)-1,&
          &   ha%Lzd%Glr%wfd%nseg_c,ha%Lzd%Glr%wfd%nvctr_c,ha%Lzd%Glr%wfd%nseg_f,ha%Lzd%Glr%wfd%nvctr_f,&
          &   ha%Lzd%Glr%wfd%keygloc,ha%Lzd%Glr%wfd%keyvloc, &
          &   ene, gamma,ha%hx,ha%hy,ha%hz,wrk(1:,1),&
@@ -1140,7 +1142,9 @@ contains
 
     if(ha%iproc==0 .and. .false. ) then
        !here the projector should be applied
-       call lowpass_projector(ha%Lzd%Glr%d%n1,ha%Lzd%Glr%d%n2,ha%Lzd%Glr%d%n3,ha%Lzd%Glr%wfd%nvctr_c, Qvect_tmp )
+       call lowpass_projector(ha%Lzd%Glr%mesh_coarse%ndims(1)-1,&
+            ha%Lzd%Glr%mesh_coarse%ndims(2)-1,ha%Lzd%Glr%mesh_coarse%ndims(3)-1,&
+            ha%Lzd%Glr%wfd%nvctr_c, Qvect_tmp )
     endif
 
     call default_confinement_data(confdatarr,ha%orbs%norbp)
@@ -1173,8 +1177,10 @@ contains
     if(ha%iproc==0 .and. .false.) then
        !here the projector should be applied
        print *,  "here the projector should be applied   ha%iproc   ",  ha%iproc 
-       print *, ha%Lzd%Glr%d%n1,ha%Lzd%Glr%d%n2,ha%Lzd%Glr%d%n3
-       call lowpass_projector(ha%Lzd%Glr%d%n1,ha%Lzd%Glr%d%n2,ha%Lzd%Glr%d%n3,ha%Lzd%Glr%wfd%nvctr_c,wrk)
+       print *, ha%Lzd%Glr%mesh_coarse%ndims-1
+       call lowpass_projector(ha%Lzd%Glr%mesh_coarse%ndims(1)-1,&
+            ha%Lzd%Glr%mesh_coarse%ndims(2)-1,ha%Lzd%Glr%mesh_coarse%ndims(3)-1,&
+            ha%Lzd%Glr%wfd%nvctr_c,wrk)
        print *, " projector OK ha%iproc ",  ha%iproc  
     endif
 
@@ -1691,8 +1697,7 @@ contains
 
     GPU%full_locham=.true.
     if (GPU%OCLconv) then
-       call allocate_data_OCL(Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3,Lzd%Glr%mesh_coarse,&
-            &   in%nspin,Lzd%Glr%wfd,orbs,GPU)
+       call allocate_data_OCL(Lzd%Glr%mesh,in%nspin,Lzd%Glr%wfd,orbs,GPU)
        if (iproc == 0) write(*,*) 'GPU data allocated'
     end if
 
@@ -1848,8 +1853,7 @@ contains
     GPU%full_locham=.true.
 
     if (GPU%OCLconv) then
-       call allocate_data_OCL(Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3,Lzd%Glr%mesh_coarse,&
-            &   in%nspin,Lzd%Glr%wfd,orbs,GPU)
+       call allocate_data_OCL(Lzd%Glr%mesh,in%nspin,Lzd%Glr%wfd,orbs,GPU)
        if (iproc == 0) write(*,*)&
             &   'GPU data allocated'
     end if
@@ -2089,8 +2093,7 @@ contains
 
     GPU%full_locham=.true.
     if (GPU%OCLconv) then
-       call allocate_data_OCL(Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3,Lzd%Glr%mesh_coarse,&
-            &   in%nspin,Lzd%Glr%wfd,orbs,GPU)
+       call allocate_data_OCL(Lzd%Glr%mesh,in%nspin,Lzd%Glr%wfd,orbs,GPU)
        if (iproc == 0) write(*,*)&
             &   'GPU data allocated'
     end if

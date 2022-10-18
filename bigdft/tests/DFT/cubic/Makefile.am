@@ -35,14 +35,15 @@ SHORT_TESTDIRS += C \
 	PAW-GGA \
         Mg-cubic \
         Na8-multipole \
-        C2-chain
+        C2-chain \
+        SiH4-collocation \
+        ElectField \
+        Li+
 
 LONG_TESTDIRS += $(SHORT_TESTDIRS) \
-	  Li+ \
 	  AgBulk \
 	  H2-spin \
 	  SiH4 \
-	  SiH4-collocation \
 	  NaCl \
 	  Ca2 \
 	  H2O-CP2K \
@@ -50,7 +51,6 @@ LONG_TESTDIRS += $(SHORT_TESTDIRS) \
 	  TiMix \
 	  TiSmear \
 	  Cavity \
-	  ElectField \
 	  ElectronGas \
 	  CH4-D3 \
 	  PAW \

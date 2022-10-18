@@ -279,8 +279,7 @@ contains
        imatrix=1
 
 !!$ check that the coarse wavelets cover the whole box
-       if(Glr%wfd%nvctr_c .ne. &
-            ((Glr%d%n1+1)*(Glr%d%n2+1)*(Glr%d%n3+1))) then
+       if(Glr%wfd%nvctr_c .ne. int(Glr%mesh_coarse%ndim)) then
           print *," WARNING : coarse wavelets dont cover the whole box "
        endif
 
@@ -633,9 +632,6 @@ contains
                          if(dotest) then
                             !! ---------------  use this to plot projectors
                             write(orbname,'(A,i4.4)')'pc_',iproj                     
-                            Plr%d%n1=Glr%d%n1
-                            Plr%d%n2=Glr%d%n2
-                            Plr%d%n3=Glr%d%n3
 !!$                            Plr%geocode=at%astruct%geocode
 
                             call plr_segs_and_vctrs(PPD%pc_nl%projs(iat)%region%plr,&
@@ -651,7 +647,6 @@ contains
 !!$                           Plr%wfd%keyg(1:2, :)  = PPD%pc_nlpspd%keyg_p( 1:2,  PPD%pc_nlpspd%nseg_p(2*iat-2)+1:&
 !!$                              &   PPD%pc_nlpspd%nseg_p(2*iat)   )
                             Plr%bounds = Glr%bounds
-                            Plr%d          = Glr%d                    
                             !! call plot_wf_cube(orbname,at,Plr,hx,hy,hz,rxyz, PPD%pc_proj(istart_c) ,"1234567890" ) 
                             !call deallocate_wfd(Plr%wfd)
                          endif

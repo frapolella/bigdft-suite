@@ -14,6 +14,7 @@ typedef enum _FutileNumeric
   {
     FUTILE_POINTER,
     FUTILE_INTEGER_4,
+    FUTILE_INTEGER_8,
     FUTILE_REAL_8
   } FutileNumeric;
 
