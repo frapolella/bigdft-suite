@@ -46,10 +46,13 @@ else:
 
 top_builddir = '_jhbuild'  # If a relative path, prefix will be prepended
 
-if os.path.exists(os.path.expanduser('~/checkout/gnome')):
-    checkoutroot = '~/checkout/gnome/'
+main_co_root = '~/checkout/bigdft-suite'
+if os.path.exists(os.path.expanduser(main_co_root)):
+    checkoutroot = main_co_root
 else:
     checkoutroot = SRCDIR
+# override the chechout path from the environment
+checkoutroot = os.environ.get('BIGDFT_SUITE_CHECKOUTROOT', checkoutroot)
 
 xdg_cache_home = os.environ.get('XDG_CACHE_HOME',
                                 os.path.join(os.path.expanduser('~'),
