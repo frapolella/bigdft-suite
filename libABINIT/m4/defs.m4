@@ -64,4 +64,3 @@ AC_DEFUN([AX_SIMGRID_SHARED],
     AC_DEFINE([HAVE_SIMGRID_SHARED_ALLOCS], [1], [use SIMGRID allocators.])
   fi
 ])
-

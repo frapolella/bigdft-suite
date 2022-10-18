@@ -27,11 +27,6 @@ AC_DEFUN([AX_ETSF_IO],
         LDFLAGS="$LDFLAGS -L$ac_etsfio_dir/lib"
         ac_etsfio_incs="-I$ac_etsfio_dir/include"
         FCFLAGS="$FCFLAGS $ac_etsfio_incs"
-     elif test -n "$C_INCLUDE_PATH"; then
-        for path in ${C_INCLUDE_PATH//:/ }; do
-           ac_etsfio_incs="$ac_etsfio_incs -I$path"
-        done
-        FCFLAGS="$FCFLAGS $ac_etsfio_incs"
      fi
      if test -n "$ac_netcdf_dir" -a x"$ac_netcdf_dir" != x"$ac_etsfio_dir" ; then
         LDFLAGS="$LDFLAGS -L$ac_netcdf_dir/lib"

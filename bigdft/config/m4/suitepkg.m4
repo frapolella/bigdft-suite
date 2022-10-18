@@ -28,7 +28,7 @@
 #  call H_Potential("G", kernel, rhopot, potion, eh, 0._dp, .false.)]
 #
 AC_DEFUN([AX_PACKAGE],
-[dnl Test for PSolver
+[dnl Test for Generic Package
   define([lcv],[translit([[$1]], [A-Z], [a-z])])
   AC_ARG_WITH(lcv-libs, AS_HELP_STRING([--with-lcv-libs], [Give the linker flags for external lcv library (default = None, use absolute path).]), [ax_$1_libs=$withval], [ax_$1_libs=])
   AC_ARG_WITH(lcv-incs, AS_HELP_STRING([--with-lcv-incs], [Give the compiler include flags for external lcv headers/modules (default = None, use absolute path).]), [ax_$1_incdir=$withval], [ax_$1_incdir=])
@@ -40,19 +40,6 @@ AC_DEFUN([AX_PACKAGE],
                     [ax_have_$1=yes],
                     [ax_have_$1=no])
   if test "$ax_have_$1" = "yes" ; then
-    if test -n "$C_INCLUDE_PATH" ; then
-      for path in ${C_INCLUDE_PATH//:/ }; do
-        ax_add="yes"
-        for inc in "$$1_CFLAGS" ; do
-          if test "-I$path" = "$inc"; then
-            ax_add="no"
-          fi
-        done
-        if test $ax_add = "yes"; then
-          ax_$1_incdir="$ax_$1_incdir -I$path"
-        fi
-      done
-    fi
     LIB_$1_CFLAGS="$$1_CFLAGS $ax_$1_incdir"
     LIB_$1_LIBS=$$1_LIBS
     AC_MSG_CHECKING([for $1 LIBS])
@@ -66,7 +53,7 @@ AC_DEFUN([AX_PACKAGE],
     dnl Test the modules for compilation
 
     AC_LANG_PUSH(m4_default([$8], [Fortran]))
-    dnl AC_REQUIRE([AC_PROG_FC])
+    AC_REQUIRE([AC_PROG_FC])
     dnl AC_REQUIRE([PKG_PROG_PKG_CONFIG])
 
     dnl Test the modules for compilation
@@ -76,11 +63,6 @@ AC_DEFUN([AX_PACKAGE],
       _AC_LANG_PREFIX[]FLAGS="$_AC_LANG_PREFIX[]FLAGS $ax_$1_incdir"
     elif test -n "$5" ; then
       ax_$1_incdir="$ax_$1_incdir $5"
-      _AC_LANG_PREFIX[]FLAGS="$_AC_LANG_PREFIX[]FLAGS $ax_$1_incdir"
-    elif test -n "$C_INCLUDE_PATH" ; then
-      for path in ${C_INCLUDE_PATH//:/ }; do
-        ax_$1_incdir="$ax_$1_incdir -I$path"
-      done
       _AC_LANG_PREFIX[]FLAGS="$_AC_LANG_PREFIX[]FLAGS $ax_$1_incdir"
     fi
     AC_COMPILE_IFELSE([AC_LANG_SOURCE($6)], with$1mod=yes, with$1mod=no)
@@ -94,7 +76,7 @@ AC_DEFUN([AX_PACKAGE],
     fi
     LIBS="$ax_$1_libs $LIBS_SVG"
     AC_LINK_IFELSE(
-      AC_LANG_PROGRAM([$10], [[$7]]),
+      AC_LANG_PROGRAM([$10], [[AC_LANG_SOURCE($7)]]),
       [ax_have_$1=yes],
       [ax_have_$1=no])
     if test $ax_have_$1 != "yes" ; then
@@ -102,7 +84,7 @@ AC_DEFUN([AX_PACKAGE],
       ax_$1_libs="$ax_$1_libs $4"
       LIBS="$ax_$1_libs $LIBS_SVG"
       AC_LINK_IFELSE(
-        AC_LANG_PROGRAM([$10], [[$7]]),
+        AC_LANG_PROGRAM([$10], [[AC_LANG_SOURCE($7)]]),
         [ax_have_$1=yes],
         [ax_have_$1=no])
     fi

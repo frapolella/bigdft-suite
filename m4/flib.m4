@@ -21,7 +21,7 @@ AX_PACKAGE([FUTILE],[1.9],[-lfutile-1],[-lyaml -lrt $LINALG_LIBS],[],
      use wrapper_linalg
 
      real :: y
-   
+
      call yaml_map("toto","titi")
      call axpy(2, 1., 1., 1, y, 1)
    end program],
@@ -38,7 +38,7 @@ AX_PACKAGE([FUTILE],[1.9],[-lfutile-1],[-lyaml $LINALG_LIBS],[],
      use wrapper_linalg
 
      real :: y
-   
+
      call yaml_map("toto","titi")
      call axpy(2, 1., 1., 1, y, 1)
    end program],
@@ -78,9 +78,9 @@ dnl AC_DEFUN([AX_FLIB],
 dnl [dnl Test for FLib
 dnl   AC_ARG_WITH(flib-libs, AS_HELP_STRING([--with-flib-libs], [Give the linker flags for an external FLib modules (default = None).]), ac_flib_libdir=$withval, ac_flib_libdir=)
 dnl   AC_ARG_WITH(flib-incs, AS_HELP_STRING([--with-flib-incs], [Give the compiler include flags for an external FLib library (default = None).]), ac_flib_incdir=$withval, ac_flib_incdir=)
-dnl   
+dnl
 dnl   dnl try first with pkg-config
-dnl   AC_MSG_CHECKING([for FUTILE via PKG_CONFIG]) 
+dnl   AC_MSG_CHECKING([for FUTILE via PKG_CONFIG])
 dnl   PKG_CHECK_MODULES([FUTILE],
 dnl                     [futile >= 1.8],
 dnl                     [ax_have_futile=yes],
@@ -97,22 +97,17 @@ dnl     fi
 dnl     LIB_FUTILE_LIBS=$FUTILE_LIBS
 dnl   fi
 dnl   AC_MSG_RESULT("libs=" $LIB_FUTILE_LIBS " flags=" $LIB_FUTILE_CFLAGS "have=" $ax_have_futile)
-dnl 
+dnl
 dnl   dnl try by hand search if failed
 dnl   if test "$ax_have_futile" != "yes" ; then
 dnl     dnl Test the modules for compilation
 dnl     AC_LANG_PUSH(Fortran)
 dnl     AC_REQUIRE([AC_PROG_FC])
-dnl     
+dnl
 dnl     dnl Test the modules for compilation
 dnl     AC_MSG_CHECKING([for FLib modules])
 dnl     FCFLAGS_SVG=$FCFLAGS
 dnl     if test -n "$ac_flib_incdir" ; then
-dnl       FCFLAGS="$FCFLAGS $ac_flib_incdir"
-dnl     elif test -n "$C_INCLUDE_PATH" ; then
-dnl       for path in ${C_INCLUDE_PATH//:/ }; do
-dnl         ac_flib_incdir="$ac_flib_incdir -I$path"
-dnl       done
 dnl       FCFLAGS="$FCFLAGS $ac_flib_incdir"
 dnl     fi
 dnl     AC_COMPILE_IFELSE([[program main
@@ -121,12 +116,12 @@ dnl     use yaml_output
 dnl     use f_utils
 dnl     use dynamic_memory
 dnl     use dictionaries
-dnl   
+dnl
 dnl     call yaml_map("toto", "titi")
 dnl   end program]], withflibmod=yes, withflibmod=no)
 dnl     AC_MSG_RESULT($withflibmod)
 dnl     FCFLAGS=$FCFLAGS_SVG
-dnl   
+dnl
 dnl     dnl Test the library of flib.
 dnl     AC_MSG_CHECKING([for flib library])
 dnl     LIBS_SVG=$LIBS
@@ -153,7 +148,7 @@ dnl         [ax_have_flib=no])
 dnl     fi
 dnl     AC_MSG_RESULT($ax_have_flib)
 dnl     LIBS=$LIBS_SVG
-dnl   
+dnl
 dnl     if test "$ax_have_flib" = "yes" -a "$withflibmod" = "yes" ; then
 dnl       LIB_FUTILE_CFLAGS=$ac_flib_incdir
 dnl       LIB_FUTILE_LIBS=$ac_flib_libdir
@@ -162,14 +157,14 @@ dnl     else
 dnl       ax_have_flib="no"
 dnl     fi
 dnl   fi
-dnl   
+dnl
 dnl   dnl LIB_XC_CFLAGS="-I/usr/include"
 dnl   dnl   PKG_CHECK_MODULES(LIB_XC, flib >= 2.0, ax_have_flib="yes", ax_have_flib="no")
-dnl   
+dnl
 dnl   AC_SUBST(LIB_FUTILE_CFLAGS)
 dnl   AC_SUBST(LIB_FUTILE_LIBS)
-dnl 
+dnl
 dnl   dnl Try to find libflib-1.a for possible later inclusion.
-dnl   
+dnl
 dnl   AC_LANG_POP(Fortran)
 dnl ])

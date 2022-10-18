@@ -13,7 +13,7 @@ AC_DEFUN([AX_YAML],
   AC_ARG_WITH([yaml-path],
               AS_HELP_STRING([--with-yaml-path], [give a path to find libyaml.]),
               [ax_yaml_path=$withval])
-  
+
   CPPFLAGS_SVG="$CPPFLAGS"
 
   if test x"$ax_yaml_path" != x"" ; then
@@ -27,11 +27,7 @@ AC_DEFUN([AX_YAML],
   if test x"$ax_have_yaml" = x"yes"; then
      if test x"$ax_yaml_path" != x"" ; then
         LIB_YAML_CFLAGS="-I$ax_yaml_path/include"
-     else
-        for path in ${C_INCLUDE_PATH//:/ }; do
-           LIB_YAML_CFLAGS="$LIB_YAML_CFLAGS -I$path"
-        done
-     fi     
+     fi
   else
      AC_MSG_ERROR([libyaml is not available, install YAML and provide path --with-yaml-path.])
   fi
@@ -55,7 +51,7 @@ AC_DEFUN([AX_YAML],
   AC_SUBST(LIB_YAML_CFLAGS)
   AC_SUBST(LIB_YAML_LIBS)
 ])
-  
+
 AC_DEFUN([AX_PYYAML],
 [dnl Test for libXC
   dnl Python itself (set to ":" if not present).
@@ -67,7 +63,7 @@ AC_DEFUN([AX_PYYAML],
   ax_have_pyyaml="no"
   if test "$PYTHON" != ":" ; then
     AC_MSG_CHECKING([for PyYAML and CLoader from: "$AX_PYYAML_PATH"])
-   topath=$(echo $AX_PYYAML_PATH | sed  s/\$\{exec_prefix\}//g)
+   topath=$(echo $AX_PYYAML_PATH | sed  s/\$\{exec_prefix\}/\$\{prefix\}/g)
    cat > pytest << EOF
 try:
   import yaml
@@ -80,8 +76,8 @@ try:
 except:
   print ("1")
 EOF
-    eval=$(PYTHONPATH=$prefix$topath $PYTHON pytest)
-    rm -f pytestiii
+    eval=$(PYTHONPATH=$topath $PYTHON pytest)
+    rm -f pytest
     case "$eval" in
       "0")
         AC_MSG_RESULT([$AX_PYYAML_PATH])

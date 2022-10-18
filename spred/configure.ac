@@ -34,53 +34,15 @@ AC_SUBST(SPRED_MINOR_VERSION)
 AC_SUBST(SPRED_MICRO_VERSION)
 AC_SUBST(SPRED_NANO_VERSION)
 
-dnl This is a hack for usage inside ABINIT.
-dnl if test -n "$FCFLAGS" ; then
-dnl   FCFLAGS=`echo $FCFLAGS | sed 's/-qsuffix=[[a-zA-Z:0-9=]]*//'`
-dnl fi
-dnl if test -n "$F90FLAGS" ; then
-dnl   F90FLAGS=`echo $F90FLAGS | sed 's/-qsuffix=[[a-zA-Z:0-9=]]*//'`
-dnl fi
-
 dnl Check for sed and put it in the SED variable
 AC_PROG_SED()
 
-dnl If FC environment variable is not already set, it
-dnl looks for a modern Fortran compiler, prefering newest
-dnl fortran available (e. g. Fortran95). Then FC variable
-dnl is set.
 dnl AC_PROG_CC()
-AC_PROG_FC([], [Fortran 90])
-#	       ABI_PROG_FC()
-
 dnl Fortran 77 (to be removed)
 dnl AC_PROG_F77([], [Fortran 77])
 
-dnl Defining Fortran language for tests.
-AC_LANG(Fortran)
-AC_FC_SRCEXT(f90)
-
-AC_FC_WRAPPERS()
-AX_FC_DEFS()
-AX_FC_OPENMP()
-
-dnl Set if the module name are capitalized or not with the FC compiler. 
-AX_FC_MOD()
-AM_CONDITIONAL(CAPITALIZE, test "$ax_fc_mod_capitalize" = "yes")
-AC_SUBST(MODULE_EXT, $ax_fc_mod_ext)
-dnl default installation directories
-AX_FC_MODULEDIR()
-
-dnl Set the FCFLAGS and FFLAGS variable
-if test -z "$FFLAGS" ; then
-  AC_SUBST(FFLAGS, "-O2")
-fi
-if test -n "$FCFLAGS_f90" ; then
-  FCFLAGS="$FCFLAGS $FCFLAGS_f90"
-fi
-if test -z "$FCFLAGS" ; then
-  AC_SUBST(FCFLAGS, "-O2")
-fi
+AC_PROG_FC([], [Fortran 90])
+AX_FORTRAN_COMPILATION_SETUP()
 
 dnl Look for ranlib and canonicalize it with the $host variable
 AC_CHECK_TOOL(RANLIB, ranlib, :)
@@ -105,9 +67,8 @@ AX_LINALG()
 dnl Libraries
 AX_FLIB()
 
-
 dnl to be removed when MPI goes to flib.
-AX_PSOLVER() 
+AX_PSOLVER()
 if test "$ax_have_PSOLVER" != "yes" ; then
   AC_MSG_ERROR(["Cannot find PSolver library."])
 fi

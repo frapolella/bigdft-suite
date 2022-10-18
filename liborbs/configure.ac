@@ -6,13 +6,7 @@ AC_CONFIG_MACRO_DIR([m4])
 AM_INIT_AUTOMAKE()
 
 AC_PROG_FC([], [Fortran 90])
-AC_LANG(Fortran)
-AC_FC_SRCEXT(f90)
-
-AX_FC_OPENMP()
-AX_FC_TYPE_MISMATCH()
-AX_FC_MOD()
-AX_FC_MODULEDIR()
+AX_FORTRAN_COMPILATION_SETUP()
 
 AC_CHECK_TOOL(RANLIB, ranlib, [AC_MSG_ERROR(["No 'ranlib' program found."])])
 AC_CHECK_TOOL(AR, ar, [AC_MSG_ERROR(["No 'ar' program found."])])
