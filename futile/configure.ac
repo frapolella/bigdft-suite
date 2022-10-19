@@ -44,10 +44,10 @@ AM_PROG_CC_C_O()
 AC_PROG_CXX()
 AX_CC_RPATH()
 
+AC_PROG_FC([], [Fortran 90])
 dnl Fortran 77 (to be removed)
 AC_PROG_F77([], [Fortran 77])
 
-AC_PROG_FC([], [Fortran 90])
 AX_FORTRAN_COMPILATION_SETUP()
 AX_FC_FLUSH()
 AX_FC_RECL_KIND()

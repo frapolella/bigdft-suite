@@ -41,6 +41,7 @@ AC_PROG_CC()
 AM_PROG_CC_C_O()
 
 AC_PROG_FC([], [Fortran 90])
+AC_FC_SRCEXT(f90)
 AX_FORTRAN_COMPILATION_SETUP()
 
 dnl Look for ranlib and canonicalize it with the $host variable

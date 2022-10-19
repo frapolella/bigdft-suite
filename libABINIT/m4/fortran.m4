@@ -1020,7 +1020,6 @@ AC_REQUIRE([AC_PROG_FC])
 
 dnl Defining Fortran language for tests.
 AC_LANG(Fortran)
-AC_FC_SRCEXT(f90)
 
 AC_FC_WRAPPERS()
 AX_FC_DEFS()

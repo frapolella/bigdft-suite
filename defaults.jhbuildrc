@@ -46,9 +46,8 @@ else:
 
 top_builddir = '_jhbuild'  # If a relative path, prefix will be prepended
 
-main_co_root = '~/checkout/bigdft-suite'
-if os.path.exists(os.path.expanduser(main_co_root)):
-    checkoutroot = main_co_root
+if os.path.exists(os.path.expanduser('~/checkout/upstream')):
+    checkoutroot = '~/checkout/upstream'
 else:
     checkoutroot = SRCDIR
 # override the chechout path from the environment

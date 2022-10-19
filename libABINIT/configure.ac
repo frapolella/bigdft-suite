@@ -21,6 +21,7 @@ dnl We defined CC for the ABINIT part.
 AC_PROG_CC()
 
 AC_PROG_FC([], [Fortran 90])
+AC_FC_SRCEXT(f90)
 AX_FORTRAN_COMPILATION_SETUP()
 
 dnl Look for ranlib and canonicalize it with the $host variable
