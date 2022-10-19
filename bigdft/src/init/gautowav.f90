@@ -405,6 +405,7 @@ subroutine gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,wfn_gau,psi)
   use module_bigdft_output
   use module_bigdft_mpi
   use locregs
+  use wrapper_linalg
   implicit none
   integer, intent(in) :: iproc,nproc
   type(local_zone_descriptors), intent(in) :: Lzd
@@ -415,7 +416,8 @@ subroutine gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,wfn_gau,psi)
 
   !local variables
   integer :: iorb,ierr,ispinor,ncplx,ind,ind2,ilr
-  real(dp) :: normdev,tt,scpr,totnorm
+  real(dp) :: normdev,tt
+  real(wp) :: totnorm
   real(gp) :: kx,ky,kz
 
   !if(iproc == 0 .and. verbose > 1) write(*,'(1x,a)',advance='no')&
@@ -438,7 +440,6 @@ subroutine gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,wfn_gau,psi)
      else
         ncplx=2
      end if
-     totnorm=0.0_dp
      do ispinor=1,orbs%nspinor,ncplx
         !if (iproc == 0)print *,'start',ispinor,ncplx,iorb+orbs%isorb,orbs%nspinor
         !the Block wavefunctions are exp(-Ikr) psi(r) (with MINUS k)
@@ -447,17 +448,13 @@ subroutine gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,wfn_gau,psi)
              wfn_gau(1,ispinor,iorb),psi(ind))
 
         !if (iproc == 0)print *,'end',ispinor,ncplx,iorb+orbs%isorb,orbs%nspinor
-        call wnrm_wrap(ncplx,Lzd%Llr(ilr)%wfd%nvctr_c,Lzd%Llr(ilr)%wfd%nvctr_f,psi(ind),scpr)
-        totnorm=totnorm+scpr
         ind = ind + array_dim(Lzd%Llr(ilr))*ncplx
      end do
+     totnorm = wnrm(Lzd%Llr(ilr), orbs%nspinor, psi(ind2))
      !write(*,'(1x,a,i5,1pe14.7,i3)')'norm of orbital ',iorb,totnorm,ncplx
-     do ispinor=1,orbs%nspinor
-        call wscal_wrap(Lzd%Llr(ilr)%wfd%nvctr_c,Lzd%Llr(ilr)%wfd%nvctr_f,real(1.0_dp/sqrt(totnorm),wp),&
-             psi(ind2))
-        ind2 = ind2 + array_dim(Lzd%Llr(ilr))
-     end do
-     tt=max(tt,abs(1.0_dp-totnorm))
+     call vscal(orbs%nspinor * array_dim(Lzd%Llr(ilr)), 1._wp / totnorm, psi(ind2), 1)
+     ind2 = ind2 + orbs%nspinor * array_dim(Lzd%Llr(ilr))
+     tt=max(tt,abs(1.0_dp-totnorm*totnorm))
      !print *,'iorb,norm',totnorm
   end do
 
@@ -492,6 +489,8 @@ subroutine gaussians_to_wavelets_mask(ob,hgrids,G,wfn_gau,mask)
   use f_ternary !to test
   use module_bigdft_mpi
   use module_bigdft_output
+  use locregs
+  use wrapper_linalg
   implicit none
   real(gp), dimension(3), intent(in) :: hgrids
   type(orbital_basis), intent(in) :: ob
@@ -500,7 +499,8 @@ subroutine gaussians_to_wavelets_mask(ob,hgrids,G,wfn_gau,mask)
   logical, dimension(ob%orbs%norbp), intent(in) :: mask !<mask array, only convert into gaussians the wfn for which the value is .true.
   !local variables
   integer :: ispinor,ncplx,ierr
-  real(dp) :: normdev,tt,scpr,totnorm
+  real(dp) :: normdev,tt
+  real(wp) :: totnorm
   type(ket) :: it
   real(wp), dimension(:), pointer :: psi_ptr
 
@@ -521,21 +521,17 @@ subroutine gaussians_to_wavelets_mask(ob,hgrids,G,wfn_gau,mask)
 !!$     else
 !!$        ncplx=2
 !!$     end if
-     totnorm=0.0_dp
      do ispinor=1,it%nspinor,ncplx
         psi_ptr=> ob_subket_ptr(it,ispinor,ncplx=ncplx)
         call gaussians_to_wavelets_orb(ncplx,it%lr,&
              hgrids(1),hgrids(2),hgrids(3),&
              it%kpoint(1),it%kpoint(2),it%kpoint(3),G,&
              wfn_gau(1,ispinor,it%iorbp),psi_ptr)
-        call wnrm_wrap(ncplx,it%lr%wfd%nvctr_c,it%lr%wfd%nvctr_f,psi_ptr,scpr)
-        totnorm=totnorm+scpr
      end do
-     do ispinor=1,it%nspinor
-        psi_ptr=>ob_subket_ptr(it,ispinor)
-        call wscal_wrap(it%lr%wfd%nvctr_c,it%lr%wfd%nvctr_f,real(1.0_dp/sqrt(totnorm),wp),psi_ptr)
-     end do
-     tt=max(tt,abs(1.0_dp-totnorm))
+     psi_ptr=>ob_subket_ptr(it,1,ncplx=it%nspinor)
+     totnorm = wnrm(it%lr, it%nspinor, psi_ptr)
+     call vscal(array_dim(it%lr) * it%nspinor, 1.0_wp/totnorm, psi_ptr(1), 1)
+     tt=max(tt,abs(1.0_dp-totnorm*totnorm))
   end do
 
   if (bigdft_mpi%iproc ==0  .and. get_verbose_level() > 1) then

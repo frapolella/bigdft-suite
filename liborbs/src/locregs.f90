@@ -74,6 +74,7 @@ module locregs
   public :: get_isf_offset,ensure_locreg_bounds
   public :: array_dim, grid_dim
   public :: print_lr_compression
+  public :: wnrm
 
   public :: extract_lr,gather_locreg_storage
   public :: lr_storage_free,lr_storage_init
@@ -1896,4 +1897,17 @@ contains
 
       call print_wfd(lr%wfd)
     end subroutine print_lr_compression
+
+    function wnrm(lr, nspinor, arr)
+      use compression
+      use liborbs_precisions
+      use wrapper_linalg
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+      integer, intent(in) :: nspinor
+      real(wp), dimension(array_dim(lr) * nspinor) :: arr
+      real(wp) :: wnrm
+
+      wnrm = nrm2(array_dim(lr) * nspinor, arr(1), 1)
+    end function wnrm
 end module locregs

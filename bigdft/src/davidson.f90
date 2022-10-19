@@ -1479,6 +1479,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    use yaml_output !debug
    use module_bigdft_mpi
    use module_bigdft_arrays
+   use wrapper_linalg
    use f_utils
    implicit none
    character(len=*), intent(in) :: filerad
@@ -1716,20 +1717,16 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
             if (.not. mask(it%iorbp) .or. it%iorb <= G%ncoeff) cycle
             ncplx= merge(2,1,any(it%kpoint /= 0.0_gp) .or. it%nspinor==2)
             !normalize wfn
-            totnorm=0.0_dp
             do inds=1,it%nspinor,ncplx
                psi_ptr=>ob_subket_ptr(it,inds,ncplx=ncplx)
                call randomize(ncplx,it%iorb,it%ob%orbs%norb*it%ob%orbs%nkpts,it%lr,psi_ptr)
                call precondition_ket(10,it%confdata,ncplx,Lzd%hgrids,it%kpoint,it%lr,&
                     it%ob%orbs%eval(it%iorb),eval_zero,psi_ptr,gnrm_fake, &
                     lin_prec_conv_work, lin_prec_work)
-               call wnrm_wrap(ncplx,it%lr%wfd%nvctr_c,it%lr%wfd%nvctr_f,psi_ptr,scpr)
-               totnorm=totnorm+scpr
             end do
-            do inds=1,it%nspinor
-               psi_ptr=>ob_subket_ptr(it,ispinor)
-               call wscal_wrap(it%lr%wfd%nvctr_c,it%lr%wfd%nvctr_f,real(1.0_dp/sqrt(totnorm),wp),psi_ptr)
-            end do
+            psi_ptr=>ob_subket_ptr(it,1,ncplx=it%nspinor)
+            totnorm = wnrm(it%lr, it%nspinor, psi_ptr)
+            call vscal(array_dim(it%lr) * it%nspinor, 1.0_wp / totnorm, psi_ptr(1), 1)
          end do
       end do
 !!$      do iorb=1,orbs%norbp

@@ -8,60 +8,6 @@
 !!    For the list of contributors, see ~/AUTHORS
 
 !> Wrapper for simplifying the call
-subroutine wscal_wrap(mvctr_c,mvctr_f,scal,psi)
-  use liborbs_precisions
-  implicit none
-  integer, intent(in) :: mvctr_c,mvctr_f
-  real(wp), intent(in) :: scal
-  real(wp), dimension(mvctr_c+7*mvctr_f), intent(inout) :: psi
-  !local variables
-  integer :: i_f
-
-  i_f=min(mvctr_f,1)
- 
-  call wscal(mvctr_c,mvctr_f,scal,psi,psi(mvctr_c+i_f))
-  
-END SUBROUTINE wscal_wrap
-
-
-!> Multiplies a wavefunction psi_c,psi_f (in vector form) with a scalar (scal)
-! dscal can aldso be used
-subroutine wscal(mvctr_c,mvctr_f,scal,psi_c,psi_f)
-  use liborbs_precisions
-  implicit none
-  integer, intent(in) :: mvctr_c,mvctr_f
-  real(wp), intent(in) :: scal
-  real(wp), dimension(mvctr_c), intent(inout) :: psi_c
-  real(wp), dimension(7,mvctr_f), intent(inout) :: psi_f
-  !local variables
-  integer :: i
-
-  !$omp parallel if (mvctr_c>1000) &
-  !$omp default(none) &
-  !$omp shared(mvctr_c, mvctr_f, scal, psi_c, psi_f) &
-  !$omp private(i)
-  !$omp do schedule(static)
-  do i=1,mvctr_c
-     psi_c(i)=psi_c(i)*scal
-  enddo
-  !$omp enddo
-  !$omp do
-  do i=1,mvctr_f
-     psi_f(1,i)=psi_f(1,i)*scal
-     psi_f(2,i)=psi_f(2,i)*scal
-     psi_f(3,i)=psi_f(3,i)*scal
-     psi_f(4,i)=psi_f(4,i)*scal
-     psi_f(5,i)=psi_f(5,i)*scal
-     psi_f(6,i)=psi_f(6,i)*scal
-     psi_f(7,i)=psi_f(7,i)*scal
-  enddo
-  !$omp enddo
-  !$omp end parallel
-
-END SUBROUTINE wscal
-
-
-!> Wrapper for simplifying the call
 subroutine wscalv_wrap(mvctr_c,mvctr_f,scal,psi)
   use liborbs_precisions
   implicit none
@@ -112,39 +58,6 @@ subroutine wscalv(mvctr_c,mvctr_f,scal,psi_c,psi_f)
   !$omp end parallel
 
 END SUBROUTINE wscalv
-
-
-!> Initializes a wavefunction to zero
-subroutine wzero(mvctr_c,mvctr_f,psi_c,psi_f)
-  use liborbs_precisions
-  implicit none
-  integer, intent(in) :: mvctr_c,mvctr_f
-  real(wp), dimension(mvctr_c), intent(out) :: psi_c
-  real(wp), dimension(7,mvctr_f), intent(out) :: psi_f
-  !local variables
-  integer :: i
-
-! seems to be never called
-!write(*,*) ' i am in wzero'
-!!!$omp parallel default(private) shared(mvctr_c,mvctr_f,psi_c,psi_f)
-!!!$omp do
-  do i=1,mvctr_c
-     psi_c(i)=0.0_wp
-  enddo
-!!!$omp enddo
-!!!$omp do
-  do i=1,mvctr_f
-     psi_f(1,i)=0.0_wp
-     psi_f(2,i)=0.0_wp
-     psi_f(3,i)=0.0_wp
-     psi_f(4,i)=0.0_wp
-     psi_f(5,i)=0.0_wp
-     psi_f(6,i)=0.0_wp
-     psi_f(7,i)=0.0_wp
-  enddo
-!!!$omp enddo
-!!!$omp end parallel
-END SUBROUTINE wzero
 
 
 !> Wrapper of wpdot1 to avoid boundary problems in absence of wavelets
