@@ -15,13 +15,14 @@ subroutine check_gaussian_expansion(iproc,nproc,orbs,Lzd,psi,G,coeffs)
   use module_types
   use yaml_output
   use module_bigdft_arrays
+  use locregs
   implicit none
   !Arguments
   integer, intent(in) :: iproc,nproc
   type(orbitals_data), intent(in) :: orbs
   type(local_zone_descriptors), intent(in) :: Lzd
   type(gaussian_basis), intent(in) :: G
-  real(wp), dimension(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f,orbs%norbp), intent(in) :: psi
+  real(wp), dimension(array_dim(Lzd%Glr),orbs%norbp), intent(in) :: psi
   real(wp), dimension(G%ncoeff,orbs%norbp), intent(in) :: coeffs
   !local variables
   character(len=*), parameter :: subname='check_gaussian_expansion'
@@ -30,7 +31,7 @@ subroutine check_gaussian_expansion(iproc,nproc,orbs,Lzd,psi,G,coeffs)
   real(wp) :: maxdiffp,maxdiff,orbdiff
   real(wp), dimension(:), allocatable :: workpsi
 
-  workpsi = f_malloc((Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*orbs%norbp,id='workpsi')
+  workpsi = f_malloc(array_dim(Lzd%Glr)*orbs%norbp,id='workpsi')
 
   !call gaussians_to_wavelets(iproc,nproc,lr%geocode,orbs,lr%d,hx,hy,hz,&
   !     lr%wfd,G,coeffs,workpsi)
@@ -41,8 +42,8 @@ subroutine check_gaussian_expansion(iproc,nproc,orbs,Lzd,psi,G,coeffs)
   do iorb=1,orbs%norbp
      orbdiff=0.0_wp
      !if (iorb+iproc*norbp <= norb) then
-        do i=1,Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f
-           j=i+(iorb-1)*(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)
+        do i=1,array_dim(Lzd%Glr)
+           j=i+(iorb-1)*array_dim(Lzd%Glr)
            orbdiff=max(orbdiff,(psi(i,iorb)-workpsi(j))**2)
         end do
      !end if
@@ -403,6 +404,8 @@ subroutine gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,wfn_gau,psi)
   use module_types
   use module_bigdft_output
   use module_bigdft_mpi
+  use locregs
+  use wrapper_linalg
   implicit none
   integer, intent(in) :: iproc,nproc
   type(local_zone_descriptors), intent(in) :: Lzd
@@ -413,7 +416,8 @@ subroutine gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,wfn_gau,psi)
 
   !local variables
   integer :: iorb,ierr,ispinor,ncplx,ind,ind2,ilr
-  real(dp) :: normdev,tt,scpr,totnorm
+  real(dp) :: normdev,tt
+  real(wp) :: totnorm
   real(gp) :: kx,ky,kz
 
   !if(iproc == 0 .and. verbose > 1) write(*,'(1x,a)',advance='no')&
@@ -436,7 +440,6 @@ subroutine gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,wfn_gau,psi)
      else
         ncplx=2
      end if
-     totnorm=0.0_dp
      do ispinor=1,orbs%nspinor,ncplx
         !if (iproc == 0)print *,'start',ispinor,ncplx,iorb+orbs%isorb,orbs%nspinor
         !the Block wavefunctions are exp(-Ikr) psi(r) (with MINUS k)
@@ -445,17 +448,13 @@ subroutine gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,wfn_gau,psi)
              wfn_gau(1,ispinor,iorb),psi(ind))
 
         !if (iproc == 0)print *,'end',ispinor,ncplx,iorb+orbs%isorb,orbs%nspinor
-        call wnrm_wrap(ncplx,Lzd%Llr(ilr)%wfd%nvctr_c,Lzd%Llr(ilr)%wfd%nvctr_f,psi(ind),scpr)
-        totnorm=totnorm+scpr
-        ind = ind + (Lzd%Llr(ilr)%wfd%nvctr_c + 7*Lzd%Llr(ilr)%wfd%nvctr_f)*ncplx
+        ind = ind + array_dim(Lzd%Llr(ilr))*ncplx
      end do
+     totnorm = wnrm(Lzd%Llr(ilr), orbs%nspinor, psi(ind2))
      !write(*,'(1x,a,i5,1pe14.7,i3)')'norm of orbital ',iorb,totnorm,ncplx
-     do ispinor=1,orbs%nspinor
-        call wscal_wrap(Lzd%Llr(ilr)%wfd%nvctr_c,Lzd%Llr(ilr)%wfd%nvctr_f,real(1.0_dp/sqrt(totnorm),wp),&
-             psi(ind2))
-        ind2 = ind2 + (Lzd%Llr(ilr)%wfd%nvctr_c + 7*Lzd%Llr(ilr)%wfd%nvctr_f)
-     end do
-     tt=max(tt,abs(1.0_dp-totnorm))
+     call vscal(orbs%nspinor * array_dim(Lzd%Llr(ilr)), 1._wp / totnorm, psi(ind2), 1)
+     ind2 = ind2 + orbs%nspinor * array_dim(Lzd%Llr(ilr))
+     tt=max(tt,abs(1.0_dp-totnorm*totnorm))
      !print *,'iorb,norm',totnorm
   end do
 
@@ -490,6 +489,8 @@ subroutine gaussians_to_wavelets_mask(ob,hgrids,G,wfn_gau,mask)
   use f_ternary !to test
   use module_bigdft_mpi
   use module_bigdft_output
+  use locregs
+  use wrapper_linalg
   implicit none
   real(gp), dimension(3), intent(in) :: hgrids
   type(orbital_basis), intent(in) :: ob
@@ -498,7 +499,8 @@ subroutine gaussians_to_wavelets_mask(ob,hgrids,G,wfn_gau,mask)
   logical, dimension(ob%orbs%norbp), intent(in) :: mask !<mask array, only convert into gaussians the wfn for which the value is .true.
   !local variables
   integer :: ispinor,ncplx,ierr
-  real(dp) :: normdev,tt,scpr,totnorm
+  real(dp) :: normdev,tt
+  real(wp) :: totnorm
   type(ket) :: it
   real(wp), dimension(:), pointer :: psi_ptr
 
@@ -519,21 +521,17 @@ subroutine gaussians_to_wavelets_mask(ob,hgrids,G,wfn_gau,mask)
 !!$     else
 !!$        ncplx=2
 !!$     end if
-     totnorm=0.0_dp
      do ispinor=1,it%nspinor,ncplx
         psi_ptr=> ob_subket_ptr(it,ispinor,ncplx=ncplx)
         call gaussians_to_wavelets_orb(ncplx,it%lr,&
              hgrids(1),hgrids(2),hgrids(3),&
              it%kpoint(1),it%kpoint(2),it%kpoint(3),G,&
              wfn_gau(1,ispinor,it%iorbp),psi_ptr)
-        call wnrm_wrap(ncplx,it%lr%wfd%nvctr_c,it%lr%wfd%nvctr_f,psi_ptr,scpr)
-        totnorm=totnorm+scpr
      end do
-     do ispinor=1,it%nspinor
-        psi_ptr=>ob_subket_ptr(it,ispinor)
-        call wscal_wrap(it%lr%wfd%nvctr_c,it%lr%wfd%nvctr_f,real(1.0_dp/sqrt(totnorm),wp),psi_ptr)
-     end do
-     tt=max(tt,abs(1.0_dp-totnorm))
+     psi_ptr=>ob_subket_ptr(it,1,ncplx=it%nspinor)
+     totnorm = wnrm(it%lr, it%nspinor, psi_ptr)
+     call vscal(array_dim(it%lr) * it%nspinor, 1.0_wp/totnorm, psi_ptr(1), 1)
+     tt=max(tt,abs(1.0_dp-totnorm*totnorm))
   end do
 
   if (bigdft_mpi%iproc ==0  .and. get_verbose_level() > 1) then
@@ -568,7 +566,7 @@ subroutine gaussians_to_wavelets_orb(ncplx,lr,hx,hy,hz,kx,ky,kz,G,wfn_gau,psi)
   type(locreg_descriptors), intent(in) :: lr
   type(gaussian_basis), intent(in) :: G
   real(wp), dimension(G%ncoeff), intent(in) :: wfn_gau
-  real(wp), dimension((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*ncplx), intent(out) :: psi
+  real(wp), dimension(array_dim(lr)*ncplx), intent(out) :: psi
   !local variables
   character(len=*), parameter :: subname='gaussians_to_wavelets_orb'
   integer, parameter :: nterm_max=3,maxsizeKB=2048,nw=65536
@@ -704,7 +702,7 @@ subroutine gaussians_c_to_wavelets_orb(ncplx,lr,hx,hy,hz,kx,ky,kz,G,wfn_gau,psi,
   type(locreg_descriptors), intent(in) :: lr
   type(gaussian_basis_c), intent(in) :: G
   real(wp), dimension(G%ncoeff), intent(in) :: wfn_gau
-  real(wp), dimension((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*ncplx), intent(out) :: psi
+  real(wp), dimension(array_dim(lr)*ncplx), intent(out) :: psi
   real(gp) cutoff
 
   !local variables
@@ -867,7 +865,7 @@ subroutine wfn_from_tensprod(lr,ncplx,nterm,wx,wy,wz,psi)
   real(wp), dimension(ncplx,0:lr%mesh_coarse%ndims(1)-1,2,nterm), intent(in) :: wx
   real(wp), dimension(ncplx,0:lr%mesh_coarse%ndims(2)-1,2,nterm), intent(in) :: wy
   real(wp), dimension(ncplx,0:lr%mesh_coarse%ndims(3)-1,2,nterm), intent(in) :: wz
-  real(wp), dimension((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*ncplx), intent(inout) :: psi
+  real(wp), dimension(array_dim(lr)*ncplx), intent(inout) :: psi
   !local variables
   integer :: iseg,i,i0,i1,i2,i3,jj,ind_c,ind_f,iterm,nvctr
 !  real(wp) :: re_cmplx_prod,im_cmplx_prod
@@ -1101,7 +1099,7 @@ subroutine wfn_from_tensprod_cossin(lr,ncplx,  cossinfacts ,nterm,wx,wy,wz,psi)
   real(wp), dimension(2,ncplx,0:lr%mesh_coarse%ndims(2)-1,2,nterm), intent(in) :: wy
   real(wp), dimension(2,ncplx,0:lr%mesh_coarse%ndims(3)-1,2,nterm), intent(in) :: wz
   real(wp) :: cossinfacts(2,nterm)
-  real(wp), dimension((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*ncplx), intent(inout) :: psi
+  real(wp), dimension(array_dim(lr)*ncplx), intent(inout) :: psi
   !local variables
   integer :: iseg,i,i0,i1,i2,i3,jj,ind_c,ind_f,iterm,nvctr
   !real(wp) :: re_cmplx_prod,im_cmplx_prod
@@ -1226,7 +1224,7 @@ subroutine wfn_from_tensprod_cossin(lr,ncplx,  cossinfacts ,nterm,wx,wy,wz,psi)
         end do
 
         do i=i0,i1
-           ind_c= lr%wfd%nvctr_c + 7*lr%wfd%nvctr_f + i-i0+jj
+           ind_c= array_dim(lr) + i-i0+jj
            do iterm=1,nterm
               psi(ind_c)=psi(ind_c)+im_re_cmplx_prod(&
                    wx(1,1, i,1,iterm),wy(1,1, i2,1,iterm),wz(1,1, i3,1,iterm))*cossinfacts(1,iterm)
@@ -1271,7 +1269,7 @@ subroutine wfn_from_tensprod_cossin(lr,ncplx,  cossinfacts ,nterm,wx,wy,wz,psi)
         end do
 
         do i=i0,i1
-           ind_f=lr%wfd%nvctr_c + 7*lr%wfd%nvctr_f +  lr%wfd%nvctr_c+7*(i-i0+jj-1)
+           ind_f=array_dim(lr) +  lr%wfd%nvctr_c+7*(i-i0+jj-1)
            do iterm=1,nterm
               psi(ind_f+1)=psi(ind_f+1)+im_re_cmplx_prod(&
                    wx(1, 1,i,2,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,1,iterm))*cossinfacts(1,iterm)
@@ -1317,7 +1315,7 @@ subroutine wfn_from_tensprod_cossin(lr,ncplx,  cossinfacts ,nterm,wx,wy,wz,psi)
         end do
 
         do i=i0,i1
-           ind_c=lr%wfd%nvctr_c + 7*lr%wfd%nvctr_f + i-i0+jj
+           ind_c=array_dim(lr) + i-i0+jj
            do iterm=1,nterm
               psi(ind_c)=psi(ind_c)+im_im_cmplx_prod(&
                    wx(1,1, i,1,iterm),wy(1,1, i2,1,iterm),wz(1,1, i3,1,iterm))*cossinfacts(2,iterm)
@@ -1355,7 +1353,7 @@ subroutine wfn_from_tensprod_cossin(lr,ncplx,  cossinfacts ,nterm,wx,wy,wz,psi)
         end do
 
         do i=i0,i1
-           ind_f=lr%wfd%nvctr_c + 7*lr%wfd%nvctr_f +lr%wfd%nvctr_c+7*(i-i0+jj-1)
+           ind_f=array_dim(lr) +lr%wfd%nvctr_c+7*(i-i0+jj-1)
            do iterm=1,nterm
               psi(ind_f+1)=psi(ind_f+1)+im_im_cmplx_prod(&
                    wx(1,1,i,2,iterm),wy(1,1,i2,1,iterm),wz(1,1,i3,1,iterm))*cossinfacts(2,iterm)

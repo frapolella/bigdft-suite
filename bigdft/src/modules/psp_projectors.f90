@@ -30,22 +30,6 @@ module psp_projectors
   !routines which are typical of the projector application or creation follow
 contains
 
-  pure subroutine box_to_plr_limits(plr, nbox, nboxf)
-    implicit none
-    type(locreg_descriptors), intent(inout) :: plr
-    integer, dimension(2, 3), intent(in) :: nbox, nboxf
-
-    plr%nboxc = nbox
-
-    plr%nboxf(1,1)=nboxf(1,1)-plr%nboxc(1,1)
-    plr%nboxf(1,2)=nboxf(1,2)-plr%nboxc(1,2)
-    plr%nboxf(1,3)=nboxf(1,3)-plr%nboxc(1,3)
-
-    plr%nboxf(2,1)=nboxf(2,1)-plr%nboxc(1,1)
-    plr%nboxf(2,2)=nboxf(2,2)-plr%nboxc(1,2)
-    plr%nboxf(2,3)=nboxf(2,3)-plr%nboxc(1,3)
-  end subroutine box_to_plr_limits
-
   !> Finds the size of the smallest subbox that contains a localization region made
   !! out of atom centered spheres
   subroutine pregion_size(mesh,rxyz,radius,rmult,nbox)
@@ -150,19 +134,14 @@ contains
        call fill_logrid(gmesh, pnboxf(1,1), pnboxf(2,1), pnboxf(1,2), pnboxf(2,2), pnboxf(1,3), pnboxf(2,3), &
             & 0, 1, 1, (/1/), atproj%rxyz, atproj%fine_radius, real(1, gp), logridf)
 
-       call init_wfd_from_sub_grids(plr%wfd, gmesh%ndims(1)-1, gmesh%ndims(2)-1, gmesh%ndims(3)-1, &
+       call init_llr_from_subgrids(plr, gmesh%ndims, &
             logridc, pnbox, logridf, pnboxf, full, nbox)
     else
-       ! Strangely enough the nullify_wfd() is not doing this.
-       plr%wfd%nseg_c=0
-       plr%wfd%nvctr_c=0
-       plr%wfd%nseg_f=0
-       plr%wfd%nvctr_f=0
-
        !! the following is necessary to the creation of preconditioning projectors
        !! coarse grid quantities ( when used preconditioners are applied to all atoms
        !! even H if present )
-       call box_to_plr_limits(plr, pnbox, pnboxf)
+       dom=change_domain_BC(gmesh%dom,geocode='F')
+       call init_lr(plr, dom, 0.5_gp * gmesh%hgrids, pnbox, pnboxf, .false.)
     end if
   end function locreg_for_atomic_projector
 

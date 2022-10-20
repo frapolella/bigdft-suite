@@ -1273,7 +1273,7 @@ subroutine read_pw_waves(filename, iproc, nproc, at, rxyz, Glr, orbs, psig, rhoi
   real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
   type(locreg_descriptors), intent(in) :: Glr
   type(orbitals_data), intent(in) :: orbs
-  real(wp), dimension(Glr%wfd%nvctr_c+7*Glr%wfd%nvctr_f, orbs%nspinor, orbs%norbp), intent(out) :: psig
+  real(wp), dimension(array_dim(Glr), orbs%nspinor, orbs%norbp), intent(out) :: psig
   real(wp), dimension(:,:,:), pointer, optional :: rhoij
 
   integer :: ncid, ikpt, isp, iorb, ispinor, inzee, i, j, k, ind, io

@@ -16,6 +16,7 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
   use module_dpbox, only: denspot_distribution
   use module_types
   use module_xc
+  use locregs
   use locreg_operations
   use module_bigdft_arrays
   use module_bigdft_profiling
@@ -108,14 +109,13 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
     loop_orbs: do iorb=1,orbs%norbp
       ilr_orb=orbs%inwhichlocreg(iorb+orbs%isorb)
       if (ilr_orb /= ilr) then
-        ispsi=ispsi+&
-             (Lzd%Llr(ilr_orb)%wfd%nvctr_c+7*Lzd%Llr(ilr_orb)%wfd%nvctr_f)*orbs%nspinor
+        ispsi=ispsi+array_dim(Lzd%Llr(ilr_orb))*orbs%nspinor
         cycle loop_orbs
       end if
       
 !!$      print *,'iorb+orbs%isorb,BEFORE',iorb+orbs%isorb,&
 !!$                sum(psi(ispsi:&
-!!$                ispsi+(Lzd%Llr(ilr_orb)%wfd%nvctr_c+7*Lzd%Llr(ilr_orb)%wfd%nvctr_f)*orbs%nspinor-1))
+!!$                ispsi+array_dim(Lzd%Llr(ilr_orb))*orbs%nspinor-1))
 
         
       call daub_to_isf_locham(orbs%nspinor,Lzd%Llr(ilr),wrk_lh,psi(ispsi),psir(1,1))
@@ -178,14 +178,13 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
 
 !!$      print *,'iorb+orbs%isorb,AFTER',iorb+orbs%isorb,&
 !!$                sum(hpsi(ispsi:&
-!!$                ispsi+(Lzd%Llr(ilr_orb)%wfd%nvctr_c+7*Lzd%Llr(ilr_orb)%wfd%nvctr_f)*orbs%nspinor-1))
+!!$                ispsi+array_dim(Lzd%Llr(ilr_orb))*orbs%nspinor-1))
     
 
       ekin_sum=ekin_sum+orbs%kwgts(orbs%iokpt(iorb))*orbs%occup(iorb+orbs%isorb)*ekin
       epot_sum=epot_sum+orbs%kwgts(orbs%iokpt(iorb))*orbs%occup(iorb+orbs%isorb)*epot
            !print *,'iorb+orbs%isorb',iorb+orbs%isorb,ekin,epot
-      ispsi=ispsi+&
-           (Lzd%Llr(ilr)%wfd%nvctr_c+7*Lzd%Llr(ilr)%wfd%nvctr_f)*orbs%nspinor
+      ispsi=ispsi+array_dim(Lzd%Llr(ilr))*orbs%nspinor
       !print *,'iorb,epot',orbs%isorb+iorb,epot
 
     enddo loop_orbs
@@ -218,6 +217,7 @@ subroutine psi_to_vlocpsi(iproc,npsidim_orbs,orbs,Lzd,&
   use module_precisions
   use module_types
   use module_xc
+  use locregs
   use locreg_operations
   use rhopotential, only: extract_potential
   use module_bigdft_arrays
@@ -315,7 +315,7 @@ subroutine psi_to_vlocpsi(iproc,npsidim_orbs,orbs,Lzd,&
   ispsi=1
   loop_orbs: do iorb=1,orbs%norbp
      ilr_orb=orbs%inwhichlocreg(iorb+orbs%isorb)
-     nvctr=Lzd%Llr(ilr_orb)%wfd%nvctr_c+7*Lzd%Llr(ilr_orb)%wfd%nvctr_f
+     nvctr=array_dim(Lzd%Llr(ilr_orb))
      if (ilr_orb /= ilr) then
         ispsi=ispsi+nvctr*orbs%nspinor
         cycle loop_orbs
@@ -432,6 +432,7 @@ END SUBROUTINE psi_to_vlocpsi
 subroutine psi_to_kinpsi(iproc,npsidim_orbs,orbs,lzd,psi,hpsi,ekin_sum)
   use module_precisions
   use module_types
+  use locregs
   use locreg_operations
   use module_bigdft_arrays
   implicit none
@@ -480,8 +481,7 @@ subroutine psi_to_kinpsi(iproc,npsidim_orbs,orbs,lzd,psi,hpsi,ekin_sum)
     loop_orbs: do iorb=1,orbs%norbp
       ilr_orb=orbs%inwhichlocreg(iorb+orbs%isorb)
       if (ilr_orb /= ilr) then
-        ispsi=ispsi+&
-             (Lzd%Llr(ilr_orb)%wfd%nvctr_c+7*Lzd%Llr(ilr_orb)%wfd%nvctr_f)*orbs%nspinor
+        ispsi=ispsi+array_dim(Lzd%Llr(ilr_orb))*orbs%nspinor
         cycle loop_orbs
       end if
         
@@ -498,8 +498,7 @@ subroutine psi_to_kinpsi(iproc,npsidim_orbs,orbs,lzd,psi,hpsi,ekin_sum)
    
       ekin_sum=ekin_sum+orbs%kwgts(orbs%iokpt(iorb))*orbs%occup(iorb+orbs%isorb)*ekin
 
-      ispsi=ispsi+&
-           (Lzd%Llr(ilr)%wfd%nvctr_c+7*Lzd%Llr(ilr)%wfd%nvctr_f)*orbs%nspinor
+      ispsi=ispsi+array_dim(Lzd%Llr(ilr))*orbs%nspinor
 
     enddo loop_orbs
 
@@ -812,11 +811,11 @@ END SUBROUTINE ncplx_kpt
 !!  real(gp), intent(in) :: hx,hy,hz
 !!  type(orbitals_data), intent(in) :: orbs
 !!  type(locreg_descriptors), intent(in) :: lr
-!!  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor*orbs%norbp), intent(in) :: psi
+!!  real(wp), dimension(array_dim(lr),orbs%nspinor*orbs%norbp), intent(in) :: psi
 !!  real(wp), dimension(*) :: pot
 !!  !real(wp), dimension(lr%d%n1i*lr%d%n2i*lr%d%n3i*nspin) :: pot
 !!  real(gp), intent(out) :: ekin_sum,epot_sum
-!!  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor*orbs%norbp), intent(out) :: hpsi
+!!  real(wp), dimension(array_dim(lr),orbs%nspinor*orbs%norbp), intent(out) :: hpsi
 !!integer:: nat
 !!real(8),dimension(3,nat):: rxyz 
 !!integer,dimension(orbs%norbp):: onWhichAtom

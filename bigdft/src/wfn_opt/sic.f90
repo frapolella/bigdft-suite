@@ -29,7 +29,7 @@ subroutine PZ_SIC_potential(nspin,nspinor,hfac,spinval,lr,xc,&
   type(locreg_descriptors), intent(in) :: lr
 !  type(orbitals_data), intent(in) :: orbs
   real(gp), dimension(3), intent(in) :: hgridsh
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,nspinor), intent(in) :: psir
+  real(wp), dimension(array_dim(lr),nspinor), intent(in) :: psir
   type(xc_info), intent(in) :: xc
   type(coulomb_operator), intent(inout) :: pkernel
   real(gp), intent(out) :: eSICi,eSIC_DCi
@@ -244,7 +244,7 @@ subroutine NK_SIC_potential(lr,orbs,xc,fref,hgrids,pkernel,psi,poti,eSIC_DC,pota
   type(coulomb_operator), intent(inout) :: pkernel
   type(xc_info), intent(in) :: xc
   real(gp), dimension(3), intent(in) :: hgrids
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor,orbs%norbp), intent(in) :: psi
+  real(wp), dimension(array_dim(lr),orbs%nspinor,orbs%norbp), intent(in) :: psi
   real(wp), dimension((lr%mesh%ndim*((orbs%nspinor/3)*3+1)),max(orbs%norbp,orbs%nspin)), intent(inout) :: poti
   real(gp), intent(out) :: eSIC_DC
   real(dp), dimension(lr%mesh%ndim,2*orbs%nspin), intent(in), optional :: potandrho !< array which should be used in the virtual case

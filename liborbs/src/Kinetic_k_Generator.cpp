@@ -8,7 +8,6 @@
 #include <math.h>
 #include <stdlib.h>
 #include "Kinetic_k_Generator.h"
-#include "OpenCL_wrappers.h"
 
 #define FILTER_WIDTH 32
 #define BUFFER_WIDTH 8
@@ -324,7 +323,7 @@ x_i[jg*n + ig] = tmp_o_i[0];\n\
 
 
 
-extern "C" char* generate_kinetic_k_program(struct bigdft_device_infos * infos){
+extern "C" char* generate_kinetic_k_program(struct liborbs_device_infos * infos){
   char * output;
   std::stringstream program;
 

@@ -1196,6 +1196,7 @@ module get_basis
       use module_precisions
       use module_types
       use module_bigdft_profiling
+      use locregs
       implicit none
       
       ! Calling arguments
@@ -1217,7 +1218,7 @@ module get_basis
           do iorb=1,tmb%orbs%norbp
               iiorb=tmb%orbs%isorb+iorb
               ilr=tmb%orbs%inwhichlocreg(iiorb)
-              ncount=tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+              ncount=array_dim(tmb%lzd%llr(ilr))
               call daxpy(ncount, -alpha(iorb), gradient(istart), 1, tmb%psi(istart), 1)
               istart=istart+ncount
           end do
@@ -1243,6 +1244,7 @@ module get_basis
       use module_types
       use yaml_output
       use module_bigdft_arrays
+      use locregs
       implicit none
       
       ! Calling arguments
@@ -1391,7 +1393,7 @@ module get_basis
                   do iorb=1,tmbopt%orbs%norbp
                       iiorb=tmbopt%orbs%isorb+iorb
                       ilr=tmbopt%orbs%inWhichLocreg(iiorb)
-                      ncount=tmbopt%lzd%llr(ilr)%wfd%nvctr_c+7*tmbopt%lzd%llr(ilr)%wfd%nvctr_f
+                      ncount=array_dim(tmbopt%lzd%llr(ilr))
                       istsource=offset+(ii-1)*ncount+1
                       call vcopy(ncount, ldiis%phiHist(istsource), 1, tmbopt%psi(istdest), 1)
                       call vcopy(ncount, ldiis%phiHist(istsource), 1, lphioldopt(istdest), 1)
@@ -1426,6 +1428,7 @@ module get_basis
       use module_bigdft_profiling
       use module_bigdft_mpi
       use module_types
+      use locregs
       implicit none
     
       ! Calling arguments
@@ -1446,7 +1449,7 @@ module get_basis
       do iorb=1,orbs%norbp
           iiorb=orbs%isorb+iorb
           ilr=orbs%inwhichlocreg(iiorb)
-          ncount=lzd%llr(ilr)%wfd%nvctr_c+7*lzd%llr(ilr)%wfd%nvctr_f
+          ncount=array_dim(lzd%llr(ilr))
           tt=ddot(ncount, psidiff(ist), 1, hpsi_noprecond(ist), 1)
           delta_energy=delta_energy+2.0d0*tt
           ist=ist+ncount
@@ -1574,6 +1577,7 @@ module get_basis
       use transposed_operations, only: calculate_overlap_transposed, build_linear_combination_transposed
       use public_enums
       use orthonormalization, only: orthoconstraintNonorthogonal
+      use locregs
       use locreg_operations
       use coeffs, only: calculate_kernel_and_energy
       use module_bigdft_arrays
@@ -1642,7 +1646,7 @@ module get_basis
           do iorb=1,tmb%orbs%norbp
               iiorb=tmb%orbs%isorb+iorb
               ilr=tmb%orbs%inwhichlocreg(iiorb)
-              ncount=tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+              ncount=array_dim(tmb%lzd%llr(ilr))
               tt=ddot(ncount, hpsi_conf(ist), 1, tmb%psi(ist), 1)
               call daxpy(ncount, -tt, tmb%psi(ist), 1, hpsi_conf(ist), 1)
               ist=ist+ncount
@@ -1748,7 +1752,7 @@ module get_basis
       !!    do iorb=1,tmb%orbs%norbp
       !!        iiorb=tmb%orbs%isorb+iorb
       !!        ilr=tmb%orbs%inwhichlocreg(iiorb)
-      !!        ncount=tmb%ham_descr%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%ham_descr%lzd%llr(ilr)%wfd%nvctr_f
+      !!        ncount=array_dim(tmb%ham_descr%lzd%llr(ilr))
       !!        do i=1,ncount
       !!            ist=ist+1
       !!            if (tmb%orbs%spinsgn(iiorb)>0.d0) then
@@ -1795,7 +1799,7 @@ module get_basis
       !!    do iorb=1,tmb%orbs%norbp
       !!        iiorb=tmb%orbs%isorb+iorb
       !!        ilr=tmb%orbs%inwhichlocreg(iiorb)
-      !!        ncount=tmb%ham_descr%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%ham_descr%lzd%llr(ilr)%wfd%nvctr_f
+      !!        ncount=array_dim(tmb%ham_descr%lzd%llr(ilr))
       !!        do i=1,ncount
       !!            ist=ist+1
       !!            if (tmb%orbs%spinsgn(iiorb)>0.d0) then
@@ -1818,7 +1822,7 @@ module get_basis
       !!    do iorb=1,tmb%orbs%norbp
       !!        iiorb=tmb%orbs%isorb+iorb
       !!        ilr=tmb%orbs%inwhichlocreg(iiorb)
-      !!        ncount=tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+      !!        ncount=array_dim(tmb%lzd%llr(ilr))
       !!        do i=1,ncount
       !!            ist=ist+1
       !!            if (tmb%orbs%spinsgn(iiorb)>0.d0) then
@@ -1860,7 +1864,7 @@ module get_basis
          do iorb=1,tmb%orbs%norbp
             iiorb=tmb%orbs%isorb+iorb
             ilr = tmb%orbs%inWhichLocreg(iiorb)
-            ncnt=tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+            ncnt=array_dim(tmb%lzd%llr(ilr))
     
             tt=ddot(ncnt, hpsi_conf(ist), 1, hpsi_small(ist), 1)
             tt=tt/ddot(ncnt, hpsi_conf(ist), 1, hpsi_conf(ist), 1)
@@ -1966,7 +1970,7 @@ module get_basis
       do iorb=1,tmb%orbs%norbp
           iiorb=tmb%orbs%isorb+iorb
           ilr=tmb%orbs%inwhichlocreg(iiorb)
-          ncount=tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+          ncount=array_dim(tmb%lzd%llr(ilr))
           tt = ddot(ncount, tmb%hpsi(ist), 1, tmb%hpsi(ist), 1)
           fnrm%sendbuf(1) = fnrm%sendbuf(1) + tt
           if(it>1) then
@@ -2050,7 +2054,7 @@ module get_basis
       !!@   do iorb=1,tmb%orbs%norbp
       !!@      iiorb=tmb%orbs%isorb+iorb
       !!@      ilr = tmb%orbs%inWhichLocreg(iiorb)
-      !!@      ncnt=tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+      !!@      ncnt=array_dim(tmb%lzd%llr(ilr))
     
       !!@      tt=ddot(ncnt, hpsi_conf(ist), 1, hpsi_small(ist), 1)
       !!@      tt=tt/ddot(ncnt, hpsi_conf(ist), 1, hpsi_conf(ist), 1)
@@ -2091,7 +2095,7 @@ module get_basis
       !!    do iorb=1,tmb%orbs%norbp
       !!        iiorb=tmb%orbs%isorb+iorb
       !!        ilr=tmb%orbs%inwhichlocreg(iiorb)
-      !!        ncount=tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+      !!        ncount=array_dim(tmb%lzd%llr(ilr))
       !!        do i=1,ncount
       !!            ist=ist+1
       !!            if (tmb%orbs%spinsgn(iiorb)>0.d0) then
@@ -2211,6 +2215,7 @@ module get_basis
       use module_types
       use yaml_output
       use orthonormalization, only: orthonormalizeLocalized, iterative_orthonormalization
+      use locregs
       implicit none
       
       ! Calling arguments
@@ -2306,7 +2311,7 @@ module get_basis
           do iorb=1,tmb%orbs%norbp
               iiorb=tmb%orbs%isorb+iorb
               ilr=tmb%orbs%inwhichlocreg(iiorb)
-              ncount=tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+              ncount=array_dim(tmb%lzd%llr(ilr))
               tt=dnrm2(ncount, tmb%psi(ist), 1)
               tt=1.d0/tt
               call dscal(ncount, tt, tmb%psi(ist), 1)
@@ -2345,6 +2350,7 @@ module get_basis
       use transposed_operations, only: build_linear_combination_transposed
       use public_enums
       use module_bigdft_arrays
+      use locregs
       implicit none
     
       ! Calling arguments
@@ -2483,7 +2489,7 @@ module get_basis
                       do i=tmb%linmat%smat(3)%keyg(1,1,iseg),tmb%linmat%smat(3)%keyg(2,1,iseg)
                           if (tmb%linmat%smat(3)%keyg(1,2,iseg)/=iiorb) stop 'tmb%linmat%smat(3)%keyg(1,2,iseg)/=iiorb'
                           if(i==tmb%linmat%smat(3)%keyg(1,2,iseg)) then
-                              ncount=tmb%ham_descr%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%ham_descr%lzd%llr(ilr)%wfd%nvctr_f
+                              ncount=array_dim(tmb%ham_descr%lzd%llr(ilr))
                               !write(*,*) 'iorb, ii, ishift, ist', iorb, ii, ishift, ist
                               call dscal(ncount, kernel_compr_tmp(ii+ishift), tmb%hpsi(ist), 1)
                               ist=ist+ncount
@@ -2527,6 +2533,7 @@ module get_basis
       use module_bigdft_profiling
       use module_types
       use locreg_operations, only: psi_to_locreg2
+      use locregs
       implicit none
       
       ! Calling arguments
@@ -2546,12 +2553,12 @@ module get_basis
       istl=1
       do iorb=1,orbs%norbp
           ilr = orbs%inWhichLocreg(orbs%isorb+iorb)
-          ldim=lzdsmall%llr(ilr)%wfd%nvctr_c+7*lzdsmall%llr(ilr)%wfd%nvctr_f
-          gdim=lzdlarge%llr(ilr)%wfd%nvctr_c+7*lzdlarge%llr(ilr)%wfd%nvctr_f
+          ldim=array_dim(lzdsmall%llr(ilr))
+          gdim=array_dim(lzdlarge%llr(ilr))
           call psi_to_locreg2(iproc, ldim, gdim, lzdsmall%llr(ilr), lzdlarge%llr(ilr), &
                philarge(istl:istl+gdim-1), phismall(ists:ists+ldim-1))
-          ists=ists+lzdsmall%llr(ilr)%wfd%nvctr_c+7*lzdsmall%llr(ilr)%wfd%nvctr_f
-          istl=istl+lzdlarge%llr(ilr)%wfd%nvctr_c+7*lzdlarge%llr(ilr)%wfd%nvctr_f
+          ists=ists+ldim
+          istl=istl+gdim
       end do
     
       if(orbs%norbp>0 .and. ists/=npsidim_orbs_small+1) stop 'ists/=npsidim_orbs_small+1'

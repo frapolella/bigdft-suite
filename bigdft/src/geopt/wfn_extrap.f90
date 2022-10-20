@@ -24,7 +24,8 @@ CONTAINS
 !> Rotate psi_in wavefunction by using the overlap (ovrlp) with the ref. basis 
 SUBROUTINE rotate_wavefunction(orbs,comms,lzd,nproc,iproc,nspin,norbTot,ndim_ovrlp, &
                                ovrlp,alpha,psi_in,psi_out)
-use wrapper_linalg
+  use wrapper_linalg
+  use locregs
 integer :: nproc
 type(orbitals_data), intent(in) :: orbs
 type(local_zone_descriptors) :: lzd
@@ -37,8 +38,8 @@ integer,dimension(orbs%nspin)        :: norbTot
 integer,dimension(nspin,0:orbs%nkpts):: ndim_ovrlp
 
 !real(wp), dimension(orbs%npsidim_comp)  :: psi_in
-real(wp), dimension(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f,orbs%nspinor*orbs%norbp) :: psi_in
-real(wp), dimension(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f,orbs%nspinor*orbs%norbp) :: psi_out
+real(wp), dimension(array_dim(Lzd%Glr),orbs%nspinor*orbs%norbp) :: psi_in
+real(wp), dimension(array_dim(Lzd%Glr),orbs%nspinor*orbs%norbp) :: psi_out
 !real(wp), dimension(orbs%npsidim_comp), intent(inout) :: psi_out
 real(kind=8),dimension(ndim_ovrlp(nspin,orbs%nkpts)):: ovrlp
 
@@ -54,13 +55,13 @@ real(wp) :: norm1, norm2
 !psit_out = f_malloc_ptr(max(orbs%npsidim_orbs,orbs%npsidim_comp),id='psit_out')
 !psi_out2 = f_malloc_ptr(max(orbs%npsidim_orbs,orbs%npsidim_comp),id='psi_out2')
 work=f_malloc(max(orbs%npsidim_orbs,orbs%npsidim_comp),id='work')
-psit=f_malloc((/Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f,orbs%nspinor*orbs%norbp/),id='psit')
-psit_out=f_malloc((/Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f,orbs%nspinor*orbs%norbp/),id='psit_out')
-psi_out2=f_malloc((/Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f,orbs%nspinor*orbs%norbp/),id='psi_out2')
+psit=f_malloc((/array_dim(Lzd%Glr),orbs%nspinor*orbs%norbp/),id='psit')
+psit_out=f_malloc((/array_dim(Lzd%Glr),orbs%nspinor*orbs%norbp/),id='psit_out')
+psi_out2=f_malloc((/array_dim(Lzd%Glr),orbs%nspinor*orbs%norbp/),id='psi_out2')
 
-call transpose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,psi_in,&
+call transpose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,psi_in,&
                  work,recvbuf=psit)
-!call transpose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,psi_out(1),&
+!call transpose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,psi_out(1),&
 !                 work(1),out_add=psit_out(1))
 
 call f_zero(psit_out) 
@@ -83,14 +84,14 @@ do ikptp=1,orbs%nkptsp
         call gemm('n','n',nvctrp,norb,norb,1.d0,psit(1,1),nvctrp, &
                    ovrlp(ndim_ovrlp(ispin,ikpt-1)+1),norb,0.d0,psit_out(1,1),nvctrp)
 
-        call untranspose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,psit_out,&
+        call untranspose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,psit_out,&
                     work,out_add=psi_out2) !NN: TODO should be outside this loop?
 
-!!         do ii=1,(lzd%Glr%wfd%nvctr_c+7*lzd%Glr%wfd%nvctr_f)*orbs%nspinor*orbs%norbp
+!!         do ii=1,array_dim(lzd%Glr)*orbs%nspinor*orbs%norbp
 !         do jj=1,orbs%nspinor*orbs%norbp
 !           norm1=0.0_wp
 !           norm2=0.0_wp
-!           do ii=1,Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f
+!           do ii=1,array_dim(Lzd%Glr)
 !             norm1=norm1+psi_out(ii,jj)*psi_out(ii,jj)
 !             norm2=norm2+psi_out2(ii,jj)*psi_out2(ii,jj)
 !           end do
@@ -100,7 +101,7 @@ do ikptp=1,orbs%nkptsp
 !         print *, "NNdbg: psi_out := psi_out +", alpha , "x   psi_out2"
          do jj=1,orbs%nspinor*orbs%norbp
 !           do ii=1,comms%nvctr_par(iproc,0)
-            do ii=1,Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f
+            do ii=1,array_dim(Lzd%Glr)
 !              if(ii.lt.5.and.iproc.eq.0)print *, "NNdbg: psi_out(in) =",psi_out(ii,jj), " psi_out2 (local)=",psi_out2(ii,jj), " psi_in=",psi_in(ii,jj)
               psi_out(ii,jj)=psi_out(ii,jj)+alpha*psi_out2(ii,jj)
 !              if(ii.lt.5.and.iproc.eq.0)print *, "NNdbg: psi_out(out) =",psi_out(ii,jj), " iproc=",iproc
@@ -109,14 +110,14 @@ do ikptp=1,orbs%nkptsp
 !         do jj=1,orbs%nspinor*orbs%norbp
 !           norm1=0.0_wp
 !!           do ii=1,comms%nvctr_par(iproc,0)
-!           do ii=1,Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f
+!           do ii=1,array_dim(Lzd%Glr)
 !             norm1=norm1+psi_out(ii,jj)*psi_out(ii,jj)
 !           end do
 !           print *, "NNdbg: <Psi_i|Psi_i> OF psi_out (added): =", norm1, " ii=", jj," in iproc=",iproc
 !         end do
 !         do jj=1,orbs%nspinor*orbs%norbp
 !           norm1=0.0_wp
-!           do ii=1,Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f
+!           do ii=1,array_dim(Lzd%Glr)
 !             !psi_out2(ii,jj)=psi_out2(ii,jj)+psi_out2(ii,jj)
 !             psi_out2(ii,jj)=2.0_wp*psi_out2(ii,jj)
 !             norm1=norm1+psi_out2(ii,jj)*psi_out2(ii,jj)
@@ -138,7 +139,7 @@ end do
 
 
 
-!call untranspose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,psit_out(1),&
+!call untranspose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,psit_out(1),&
 !                    work(1),out_add=psi_out(1))
 
 call f_free(psit)
@@ -229,7 +230,8 @@ SUBROUTINE myoverlap(iproc,nproc,lzd,orbs,comms,psi,phi)
 !use yaml_output
 !use bigdft_run
 !use module_interfaces
-!use communications, only: transpose_v
+  !use communications, only: transpose_v
+  use locregs
 implicit none
 
 
@@ -242,9 +244,8 @@ type(comms_cubic), intent(in) :: comms
 !type(old_wavefunction), intent(inout) :: oldpsis(nwfn)
 !real(wp), dimension(orbs%npsidim_comp), intent(inout) :: psi
 !real(wp), dimension(orbs%npsidim_comp), intent(inout) :: phi
-!Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f,orbs%nspinor*orbs%norbp
-real(wp), dimension((Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*orbs%nspinor*orbs%norbp), intent(inout) :: psi
-real(wp), dimension((Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*orbs%nspinor*orbs%norbp), intent(inout) :: phi
+real(wp), dimension(array_dim(Lzd%Glr)*orbs%nspinor*orbs%norbp), intent(inout) :: psi
+real(wp), dimension(array_dim(Lzd%Glr)*orbs%nspinor*orbs%norbp), intent(inout) :: phi
 real(wp), dimension(:) , pointer :: phit,psit,work_array
 
 !real(gp) :: rxyz(3,atoms%astruct%nat)
@@ -283,9 +284,9 @@ end do
 work_array =f_malloc_ptr(max(orbs%npsidim_orbs,orbs%npsidim_comp),id='work_array')
 psit = f_malloc_ptr(max(orbs%npsidim_orbs,orbs%npsidim_comp),id='psit')
 phit = f_malloc_ptr(max(orbs%npsidim_orbs,orbs%npsidim_comp),id='phit')
-call transpose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,psi,&
+call transpose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,psi,&
           &   work_array,recvbuf=psit)
-call transpose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,phi,&
+call transpose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,phi,&
           &   work_array,recvbuf=phit)
 
 ! Allocate overlap matrix
@@ -509,14 +510,15 @@ END SUBROUTINE Overlap_PhiPsi
 !Input wfns Phi and Psi should NOT be transposed
 !This is a wrapper for Overlap_PhiPsi routine
 SUBROUTINE myoverlap2(iproc,nproc,lzd,orbs,comms,nspin,norbArr,ndim_ovrlp,psi,phi,ovrlp)
+  use locregs
 implicit none
 
 INTEGER, INTENT(in) :: iproc, nproc
 type(local_zone_descriptors) :: lzd
 type(orbitals_data), intent(in) :: orbs
 type(comms_cubic), intent(in) :: comms
-real(wp), dimension((Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*orbs%nspinor*orbs%norbp), intent(inout) :: psi
-real(wp), dimension((Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*orbs%nspinor*orbs%norbp), intent(inout) :: phi
+real(wp), dimension(array_dim(Lzd%Glr)*orbs%nspinor*orbs%norbp), intent(inout) :: psi
+real(wp), dimension(array_dim(Lzd%Glr)*orbs%nspinor*orbs%norbp), intent(inout) :: phi
 integer :: nspin
 integer,dimension(nspin,0:orbs%nkpts),intent(in):: ndim_ovrlp
 real(wp),dimension(ndim_ovrlp(nspin,orbs%nkpts)),intent(out):: ovrlp
@@ -532,9 +534,9 @@ integer :: ispin, jwfn, nsize
 work_array =f_malloc_ptr(max(orbs%npsidim_orbs,orbs%npsidim_comp),id='work_array')
 psit = f_malloc0_ptr(max(orbs%npsidim_orbs,orbs%npsidim_comp),id='psit')
 phit = f_malloc0_ptr(max(orbs%npsidim_orbs,orbs%npsidim_comp),id='phit')
-call transpose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,psi,&
+call transpose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,psi,&
           &   work_array,recvbuf=psit)
-call transpose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,phi,&
+call transpose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,phi,&
           &   work_array,recvbuf=phit)
 !
 
@@ -558,7 +560,8 @@ END SUBROUTINE myOverlap2
 
 !> Normalize psi
 SUBROUTINE normalize_wavefunction(orbs,comms,lzd,nproc,iproc,psi)
-use wrapper_linalg
+  use wrapper_linalg
+  use locregs
 integer :: nproc
 type(orbitals_data), intent(in) :: orbs
 type(local_zone_descriptors) :: lzd
@@ -567,7 +570,7 @@ integer  :: nspin, iproc
 real(wp) :: alpha
 
 
-real(wp), dimension(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f,orbs%nspinor*orbs%norbp) :: psi
+real(wp), dimension(array_dim(Lzd%Glr),orbs%nspinor*orbs%norbp) :: psi
 
 integer :: ikptp, ikpt, ist, ispin, nvctrp, norb, norbs, ncomp, nspinor, ii, jj
 
@@ -576,11 +579,11 @@ real(wp) :: norm1, norm2
 !TODO cleanup using dnrm2()
 do jj=1,orbs%nspinor*orbs%norbp
   norm1=0.0_wp
-  do ii=1,Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f
+  do ii=1,array_dim(Lzd%Glr)
     norm1=norm1+psi(ii,jj)*psi(ii,jj)
   end do
   norm1=1.0_wp/sqrt(norm1)
-  call vscal(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f,norm1,psi(1,jj),1)
+  call vscal(array_dim(Lzd%Glr),norm1,psi(1,jj),1)
 end do
 END SUBROUTINE normalize_wavefunction
 

@@ -23,7 +23,7 @@ subroutine preconditionall(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero)
   type(locreg_descriptors), intent(in) :: lr
   type(orbitals_data), intent(in) :: orbs
   real(dp), intent(out) :: gnrm,gnrm_zero
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor,orbs%norbp), intent(inout) :: hpsi
+  real(wp), dimension(array_dim(lr),orbs%nspinor,orbs%norbp), intent(inout) :: hpsi
   !local variables
   type(confpot_data) :: confdata
   type(workarrays_quartic_convolutions) :: lin_prec_conv_work
@@ -96,8 +96,8 @@ subroutine preconditionall(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero)
         end if
         !write(*,*) 'preconditionall: verbosity ',verbose
 !           write(*,*)'iorb,gnrm',orbs%isorb+iorb,scpr**2
-!     print *,iorb,inds,dot(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f, hpsi(1,inds,iorb),1,hpsi(1,inds,iorb),1)
-!     print *,iorb,inds+1,dot(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f, hpsi(1,inds+1,iorb),1,hpsi(1,inds+1,iorb),1)
+!     print *,iorb,inds,dot(array_dim(lr), hpsi(1,inds,iorb),1,hpsi(1,inds,iorb),1)
+!     print *,iorb,inds+1,dot(array_dim(lr), hpsi(1,inds+1,iorb),1,hpsi(1,inds+1,iorb),1)
      end do
   enddo
 
@@ -281,7 +281,7 @@ subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,con
      do inds=1,orbs%nspinor,ncplx
 
 !!$        print *,'plotting gradient iorb,initial',iorb,&
-!!$             nrm2(Lzd%Llr(ilr)%wfd%nvctr_c+7*Lzd%Llr(ilr)%wfd%nvctr_f,hpsi(1+ist),1)
+!!$             nrm2(array_dim(Lzd%Llr(ilr)),hpsi(1+ist),1)
 !!$        atoms_fake=atoms_null()
 !!$        atoms_fake%nat=0
 !!$        atoms_fake%geocode='F'
@@ -295,7 +295,7 @@ subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,con
 !!$        if (newp) then
 !!$           call cprecr_from_eval(Lzd%Llr(ilr)%geocode,eval_zero,orbs%eval(orbs%isorb+iorb),cprecr)
 !!$           !alternative preconditioner
-!!$           call vscal(ncplx*(Lzd%Llr(ilr)%wfd%nvctr_c+7*Lzd%Llr(ilr)%wfd%nvctr_f),0.5_gp/pi_param,hpsi(1+ist),1)
+!!$           call vscal(ncplx*array_dim(Lzd%Llr(ilr)),0.5_gp/pi_param,hpsi(1+ist),1)
 !!$           call daub_to_isf(Lzd%Llr(ilr),w,hpsi(1+ist),hpsir(1))
 !!$           !sequential kernel
 !!$           G_Helmholtz=pkernel_init(.false.,0,1,0,Lzd%Llr(ilr)%geocode,&
@@ -341,15 +341,15 @@ subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,con
            !write(*,*) 'iorb,gnrm,ilr',orbs%isorb+iorb,scpr,ilr,gnrm_orb,iproc
         end if
 
-!!$        print *,'iorb,newgradient',iorb,scpr,nrm2(ncplx*(Lzd%Llr(ilr)%wfd%nvctr_c+7*Lzd%Llr(ilr)%wfd%nvctr_f),hpsi(1+ist),1),eh_fake
+!!$        print *,'iorb,newgradient',iorb,scpr,nrm2(ncplx*array_dim(Lzd%Llr(ilr)),hpsi(1+ist),1),eh_fake
 !!$        call plot_wf('GPnew'//trim(adjustl(yaml_toa(iorb)))//'-'//trim(adjustl(yaml_toa(iter))),1,&
 !!$             atoms_fake,1.0_gp,Lzd%llr(ilr),&
 !!$             Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),(/0.0_gp,0.0_gp,0.0_gp/),hpsi(1+ist))
 
 
-       ist = ist + (Lzd%Llr(ilr)%wfd%nvctr_c+7*Lzd%Llr(ilr)%wfd%nvctr_f)*ncplx
-!     print *,iorb,inds,dot(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f, hpsi(1,inds,iorb),1,hpsi(1,inds,iorb),1)
-!     print *,iorb,inds+1,dot(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f, hpsi(1,inds+1,iorb),1,hpsi(1,inds+1,iorb),1)
+       ist = ist + array_dim(Lzd%Llr(ilr))*ncplx
+!     print *,iorb,inds,dot(array_dim(lr), hpsi(1,inds,iorb),1,hpsi(1,inds,iorb),1)
+!     print *,iorb,inds+1,dot(array_dim(lr), hpsi(1,inds+1,iorb),1,hpsi(1,inds+1,iorb),1)
     end do
 
  enddo

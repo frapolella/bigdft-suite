@@ -15,7 +15,7 @@ OpenCL:
   stage: build
   script:
     - export DEBIAN_FRONTEND=noninteractive
-    - apt update && apt -y install autoconf autotools-dev automake git python3-minimal python3-setuptools gcc make pkg-config gfortran libopenmpi-dev libblas-dev liblapack-dev curl cmake g++ python3-pip cython3 debhelper libyaml-dev opencl-c-headers ocl-icd-opencl-dev
+    - apt update && apt -y install autoconf autotools-dev automake git python3-minimal python3-setuptools gcc make pkg-config gfortran libopenmpi-dev libblas-dev liblapack-dev curl cmake g++ python3-pip cython3 debhelper libyaml-dev ocl-icd-opencl-dev
     - export JHBUILD_RUN_AS_ROOT="please do it"
     - export PYTHON=python3
     - python3 ./Installer.py -y autogen
@@ -44,8 +44,8 @@ OpenCL:
       # - tmp/atlab
       # - psolver
       # - tmp/psolver
-      # - bigdft
-      # - tmp/bigdft
+      - bigdft
+      - tmp/bigdft
 
 Basic:
   image: $SDK_DOCKER_IMAGE
@@ -158,6 +158,26 @@ bigdft-cubic:
   script:
     - CHECK_MODE=short make check
   retry: 1
+
+# bigdft-OCL:
+#   image: ubuntu:latest
+#   stage: check
+#   needs: [OpenCL]
+#   before_script:
+#     - apt update && apt -y install git make openmpi-bin libblas3 liblapack3 libyaml-0-2 ocl-icd-libopencl1 python3-minimal libgfortran5 libgomp1 libopenmpi3 libpython3.10 libstdc++6
+#     - dpkg -i tmp/bigdft-suite_1.9-1_amd64.deb
+#     - *test_environment_variables
+#     - export run_ocl="wunderbar"
+#   artifacts:
+#     when: always
+#     paths:
+#       - tmp/bigdft/tests/DFT/cubic
+#   script:
+#     - cd tmp/bigdft/tests/DFT/cubic
+#     - make OCL.check
+#     - make report
+#   retry: 1
+#   allow_failure: true
 
 bigdft-overDFT:
   extends: .check_directory

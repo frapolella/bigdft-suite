@@ -549,12 +549,12 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   !!    iiorb=tmb%orbs%isorb+iorb
   !!    ilr=tmb%orbs%inwhichlocreg(iiorb)
   !!    if (tmb%orbs%spinsgn(iiorb)>0.d0) then
-  !!        do i=1,tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+  !!        do i=1,array_dim(tmb%lzd%llr(ilr))
   !!            ii=ii+1
   !!            write(600,'(a,4i9,es16.7)') 'iorb, iiorb, ilr, i, val', iorb, iiorb, ilr, i, tmb%psi(ii)
   !!        end do
   !!    else
-  !!        do i=1,tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+  !!        do i=1,array_dim(tmb%lzd%llr(ilr))
   !!            ii=ii+1
   !!            write(610,'(a,4i9,es16.7)') 'iorb, iiorb, ilr, i, val', iorb, iiorb, ilr, i, tmb%psi(ii)
   !!        end do
@@ -733,20 +733,20 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   !!    hxh=0.5d0*tmb%lzd%hgrids(1)
   !!    hyh=0.5d0*tmb%lzd%hgrids(2)
   !!    hzh=0.5d0*tmb%lzd%hgrids(3)
-  !!    npsidim_large=tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f
-  !!    allocate(philarge((tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f)*tmb%orbs%norbp))
+  !!    npsidim_large=array_dim(tmb%lzd%glr)
+  !!    allocate(philarge(array_dim(tmb%lzd%glr)*tmb%orbs%norbp))
   !!    philarge=0.d0
   !!    ists=1
   !!    istl=1
   !!    do iorb=1,tmb%orbs%norbp
   !!        ilr = tmb%orbs%inWhichLocreg(tmb%orbs%isorb+iorb)
-  !!        sdim=tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
-  !!        ldim=tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f
+  !!        sdim=array_dim(tmb%lzd%llr(ilr))
+  !!        ldim=array_dim(tmb%lzd%glr)
   !!        nspin=1 !this must be modified later
   !!        call Lpsi_to_global2(iproc, sdim, ldim, tmb%orbs%norb, tmb%orbs%nspinor, nspin, tmb%lzd%glr, &
   !!             tmb%lzd%llr(ilr), tmb%psi(ists), philarge(istl))
-  !!        ists=ists+tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
-  !!        istl=istl+tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f
+  !!        ists=ists+array_dim(tmb%lzd%llr(ilr))
+  !!        istl=istl+array_dim(tmb%lzd%glr)
   !!    end do
   !!    call plotOrbitals(iproc, tmb, philarge, at%astruct%nat, rxyz, hxh, hyh, hzh, 1, 'orbs')
   !!    deallocate(philarge)
@@ -770,7 +770,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
           !iii=0
           !do iorb=1,tmb%orbs%norb
           !    ilr=tmb%orbs%inwhichlocreg(iorb)
-          !    ii=tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+          !    ii=array_dim(tmb%lzd%llr(ilr))
           !    if (tmb%orbs%spinsgn(iorb)>0.d0) then
           !        do i=1,ii
           !            iii=iii+1
@@ -984,12 +984,12 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   !!    iiorb=tmb%orbs%isorb+iorb
   !!    ilr=tmb%orbs%inwhichlocreg(iiorb)
   !!    if (tmb%orbs%spinsgn(iiorb)>0.d0) then
-  !!        do i=1,tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+  !!        do i=1,array_dim(tmb%lzd%llr(ilr))
   !!            ii=ii+1
   !!            write(1600,'(a,4i9,es16.7)') 'iorb, iiorb, ilr, i, val', iorb, iiorb, ilr, i, tmb%psi(ii)
   !!        end do
   !!    else
-  !!        do i=1,tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+  !!        do i=1,array_dim(tmb%lzd%llr(ilr))
   !!            ii=ii+1
   !!            write(1610,'(a,4i9,es16.7)') 'iorb, iiorb, ilr, i, val', iorb, iiorb, ilr, i, tmb%psi(ii)
   !!        end do

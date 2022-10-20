@@ -1366,7 +1366,7 @@ module communications
 
     end subroutine synchronize_onesided_communication
 
-    subroutine transpose_v_d1(iproc,nproc,orbs,wfd,comms,sendbuf,workbuf,&
+    subroutine transpose_v_d1(iproc,nproc,orbs,adim,comms,sendbuf,workbuf,&
          recvbuf) !optional
       use module_precisions
       use module_types
@@ -1383,7 +1383,7 @@ module communications
 
     END SUBROUTINE transpose_v_d1
 
-    subroutine transpose_v_d2(iproc,nproc,orbs,wfd,comms,sendbuf,workbuf,&
+    subroutine transpose_v_d2(iproc,nproc,orbs,adim,comms,sendbuf,workbuf,&
          recvbuf) !optional
       use module_precisions
       use module_types
@@ -1400,7 +1400,7 @@ module communications
 
     END SUBROUTINE transpose_v_d2
 
-    subroutine transpose_v_d212(iproc,nproc,orbs,wfd,comms,sendbuf,workbuf,&
+    subroutine transpose_v_d212(iproc,nproc,orbs,adim,comms,sendbuf,workbuf,&
          recvbuf) !optional
       use module_precisions
       use module_types
@@ -1621,7 +1621,7 @@ module communications
 
 
 
-    subroutine untranspose_v111(iproc,nproc,orbs,wfd,comms,psi_add,&
+    subroutine untranspose_v111(iproc,nproc,orbs,adim,comms,psi_add,&
          work_add,out_add) !optional
       use module_precisions
       use module_types
@@ -1630,9 +1630,9 @@ module communications
       implicit none
       integer, intent(in) :: iproc,nproc
       type(orbitals_data), intent(in) :: orbs
-      type(wavefunctions_descriptors), intent(in) :: wfd
+      integer, intent(in) :: adim
       type(comms_cubic), intent(in) :: comms
-      !real(wp), dimension((wfd%nvctr_c+7*wfd%nvctr_f)*orbs%nspinor*orbs%norbp), intent(inout) :: psi
+      !real(wp), dimension(adim*orbs%nspinor*orbs%norbp), intent(inout) :: psi
       real(wp),dimension(:),intent(inout) :: psi_add
       real(wp),dimension(:),intent(inout) :: work_add
       real(wp),dimension(:),intent(out),optional :: out_add !< Optional argument
@@ -1645,16 +1645,16 @@ module communications
           if (size(out_add)/=nsize_psi) then
               call f_err_throw('size(out_add)/=nsize_psi')
           end if
-          call untranspose_v_core(iproc,nproc,orbs,wfd,comms,nsize_psi,psi_add,&
+          call untranspose_v_core(iproc,nproc,orbs,adim,comms,nsize_psi,psi_add,&
              nsize_work,work_add,out_add) !optional
       else
-          call untranspose_v_core(iproc,nproc,orbs,wfd,comms,nsize_psi,psi_add,&
+          call untranspose_v_core(iproc,nproc,orbs,adim,comms,nsize_psi,psi_add,&
              nsize_work,work_add) !optional
       end if
 
     END SUBROUTINE untranspose_v111
 
-    subroutine untranspose_v222(iproc,nproc,orbs,wfd,comms,psi_add,&
+    subroutine untranspose_v222(iproc,nproc,orbs,adim,comms,psi_add,&
          work_add,out_add) !optional
       use module_precisions
       use module_types
@@ -1663,9 +1663,9 @@ module communications
       implicit none
       integer, intent(in) :: iproc,nproc
       type(orbitals_data), intent(in) :: orbs
-      type(wavefunctions_descriptors), intent(in) :: wfd
+      integer, intent(in) :: adim
       type(comms_cubic), intent(in) :: comms
-      !real(wp), dimension((wfd%nvctr_c+7*wfd%nvctr_f)*orbs%nspinor*orbs%norbp), intent(inout) :: psi
+      !real(wp), dimension(adim*orbs%nspinor*orbs%norbp), intent(inout) :: psi
       real(wp),dimension(:,:),intent(inout) :: psi_add
       real(wp),dimension(:,:),intent(inout) :: work_add
       real(wp),dimension(:,:),intent(out),optional :: out_add !< Optional argument
@@ -1678,16 +1678,16 @@ module communications
           if (size(out_add)/=nsize_psi) then
               call f_err_throw('size(out_add)/=nsize_psi')
           end if
-          call untranspose_v_core(iproc,nproc,orbs,wfd,comms,nsize_psi,psi_add,&
+          call untranspose_v_core(iproc,nproc,orbs,adim,comms,nsize_psi,psi_add,&
              nsize_work,work_add,out_add) !optional
       else
-          call untranspose_v_core(iproc,nproc,orbs,wfd,comms,nsize_psi,psi_add,&
+          call untranspose_v_core(iproc,nproc,orbs,adim,comms,nsize_psi,psi_add,&
              nsize_work,work_add) !optional
       end if
 
     END SUBROUTINE untranspose_v222
 
-    subroutine untranspose_v212(iproc,nproc,orbs,wfd,comms,psi_add,&
+    subroutine untranspose_v212(iproc,nproc,orbs,adim,comms,psi_add,&
          work_add,out_add) !optional
       use module_precisions
       use module_types
@@ -1696,9 +1696,9 @@ module communications
       implicit none
       integer, intent(in) :: iproc,nproc
       type(orbitals_data), intent(in) :: orbs
-      type(wavefunctions_descriptors), intent(in) :: wfd
+      integer, intent(in) :: adim
       type(comms_cubic), intent(in) :: comms
-      !real(wp), dimension((wfd%nvctr_c+7*wfd%nvctr_f)*orbs%nspinor*orbs%norbp), intent(inout) :: psi
+      !real(wp), dimension(adim*orbs%nspinor*orbs%norbp), intent(inout) :: psi
       real(wp),dimension(:,:),intent(inout) :: psi_add
       real(wp),dimension(:),intent(inout) :: work_add
       real(wp),dimension(:,:),intent(out),optional :: out_add !< Optional argument
@@ -1711,16 +1711,16 @@ module communications
           if (size(out_add)/=nsize_psi) then
               call f_err_throw('size(out_add)/=nsize_psi')
           end if
-          call untranspose_v_core(iproc,nproc,orbs,wfd,comms,nsize_psi,psi_add,&
+          call untranspose_v_core(iproc,nproc,orbs,adim,comms,nsize_psi,psi_add,&
              nsize_work,work_add,out_add) !optional
       else
-          call untranspose_v_core(iproc,nproc,orbs,wfd,comms,nsize_psi,psi_add,&
+          call untranspose_v_core(iproc,nproc,orbs,adim,comms,nsize_psi,psi_add,&
              nsize_work,work_add,out_add) !optional
       end if
 
     END SUBROUTINE untranspose_v212
 
-    subroutine untranspose_v211(iproc,nproc,orbs,wfd,comms,psi_add,&
+    subroutine untranspose_v211(iproc,nproc,orbs,adim,comms,psi_add,&
          work_add,out_add) !optional
       use module_precisions
       use module_types
@@ -1729,9 +1729,9 @@ module communications
       implicit none
       integer, intent(in) :: iproc,nproc
       type(orbitals_data), intent(in) :: orbs
-      type(wavefunctions_descriptors), intent(in) :: wfd
+      integer, intent(in) :: adim
       type(comms_cubic), intent(in) :: comms
-      !real(wp), dimension((wfd%nvctr_c+7*wfd%nvctr_f)*orbs%nspinor*orbs%norbp), intent(inout) :: psi
+      !real(wp), dimension(adim*orbs%nspinor*orbs%norbp), intent(inout) :: psi
       real(wp),dimension(:,:),intent(inout) :: psi_add
       real(wp),dimension(:),intent(inout) :: work_add
       real(wp),dimension(:),intent(out),optional :: out_add !< Optional argument
@@ -1744,16 +1744,16 @@ module communications
           if (size(out_add)/=nsize_psi) then
               call f_err_throw('size(out_add)/=nsize_psi')
           end if
-          call untranspose_v_core(iproc,nproc,orbs,wfd,comms,nsize_psi,psi_add,&
+          call untranspose_v_core(iproc,nproc,orbs,adim,comms,nsize_psi,psi_add,&
              nsize_work,work_add,out_add) !optional
       else
-          call untranspose_v_core(iproc,nproc,orbs,wfd,comms,nsize_psi,psi_add,&
+          call untranspose_v_core(iproc,nproc,orbs,adim,comms,nsize_psi,psi_add,&
              nsize_work,work_add) !optional
       end if
 
     END SUBROUTINE untranspose_v211
 
-    subroutine untranspose_v_core(iproc,nproc,orbs,wfd,comms,nsize_psi,psi_add,&
+    subroutine untranspose_v_core(iproc,nproc,orbs,adim,comms,nsize_psi,psi_add,&
          nsize_work,work_add,out_add) !optional
       use module_precisions
       use module_types
@@ -1762,9 +1762,9 @@ module communications
       implicit none
       integer, intent(in) :: iproc,nproc,nsize_psi,nsize_work
       type(orbitals_data), intent(in) :: orbs
-      type(wavefunctions_descriptors), intent(in) :: wfd
+      integer, intent(in) :: adim
       type(comms_cubic), intent(in) :: comms
-      !real(wp), dimension((wfd%nvctr_c+7*wfd%nvctr_f)*orbs%nspinor*orbs%norbp), intent(inout) :: psi
+      !real(wp), dimension(adim*orbs%nspinor*orbs%norbp), intent(inout) :: psi
       real(wp),dimension(nsize_psi),intent(inout) :: psi_add
       real(wp),dimension(nsize_work),intent(inout) :: work_add
       real(wp),dimension(nsize_psi),intent(out),optional :: out_add !< Optional argument
@@ -1786,18 +1786,18 @@ module communications
          call timing(iproc,'Un-TransSwitch','ON')
          if (present(out_add)) then
             !!call unswitch_waves_v(nproc,orbs,&
-            !!     wfd%nvctr_c+7*wfd%nvctr_f,comms%nvctr_par(0,1),work,outadd)
+            !!     adim,comms%nvctr_par(0,1),work,outadd)
             call unswitch_waves_v(nproc,orbs,&
-                 wfd%nvctr_c+7*wfd%nvctr_f,comms%nvctr_par(0,1),work_add,out_add)
+                 adim,comms%nvctr_par(0,1),work_add,out_add)
          else
             !!call unswitch_waves_v(nproc,orbs,&
-            !!     wfd%nvctr_c+7*wfd%nvctr_f,comms%nvctr_par(0,1),work,psi)
+            !!     adim,comms%nvctr_par(0,1),work,psi)
             call unswitch_waves_v(nproc,orbs,&
-                 wfd%nvctr_c+7*wfd%nvctr_f,comms%nvctr_par(0,1),work_add,psi_add)
+                 adim,comms%nvctr_par(0,1),work_add,psi_add)
          end if
       else
          if(orbs%nspinor /= 1) then
-            call psitransspi(wfd%nvctr_c+7*wfd%nvctr_f,orbs,psi_add,.false.)
+            call psitransspi(adim,orbs,psi_add,.false.)
          end if
       end if
 
@@ -1813,6 +1813,7 @@ module communications
       use module_types
       use module_bigdft_errors
       use communications_base, only: comms_cubic
+      use locregs
       use locreg_operations, only: Lpsi_to_global2
       use module_bigdft_arrays
       use module_bigdft_profiling
@@ -1838,20 +1839,20 @@ module communications
     !     if(.not. present(work) .or. .not. associated(work)) stop 'transpose_v needs optional argument work with Linear Scaling'
          psishift1 = 1
          totshift = 1
-         Gdim = max((Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*orbs%norb_par(iproc,0)*orbs%nspinor,&
+         Gdim = max(array_dim(Lzd%Glr)*orbs%norb_par(iproc,0)*orbs%nspinor,&
                sum(comms%ncntt(0:nproc-1)))
          workarr = f_malloc0_ptr(Gdim,id='workarr')
          !call to_zero(Gdim,workarr)
          do iorb=1,orbs%norbp
             ilr = orbs%inwhichlocreg(iorb+orbs%isorb)
-            ldim = (Lzd%Llr(ilr)%wfd%nvctr_c+7*Lzd%Llr(ilr)%wfd%nvctr_f)*orbs%nspinor
+            ldim = array_dim(Lzd%Llr(ilr))*orbs%nspinor
 
             !!call Lpsi_to_global(Lzd%Glr,Gdim,Lzd%Llr(ilr),psi(psishift1),&
             !!     ldim,orbs%norbp,orbs%nspinor,orbs%nspin,totshift,workarr)
             call Lpsi_to_global2(ldim, gdim, orbs%norbp, &
                  orbs%nspin, lzd%glr, lzd%llr(ilr), psi(psishift1:), workarr(totshift:))
             psishift1 = psishift1 + ldim
-            totshift = totshift + (Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*orbs%nspinor
+            totshift = totshift + array_dim(Lzd%Glr)*orbs%nspinor
          end do
 
          !reallocate psi to the global dimensions
@@ -1867,11 +1868,11 @@ module communications
       end if
 
       if (present(outadd)) then
-          call transpose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,psi,work,outadd)
+          call transpose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,psi,work,outadd)
       else if(present(work)) then
-         call transpose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,psi,workbuf=work)
+         call transpose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,psi,workbuf=work)
       else
-         call transpose_v(iproc,nproc,orbs,lzd%glr%wfd,comms,psi,workbuf=psi) !here psi should not be used
+         call transpose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,psi,workbuf=psi) !here psi should not be used
       end if
 
       !!if (nproc > 1) then
@@ -1884,9 +1885,9 @@ module communications
 
 
       !!   !!call switch_waves_v(nproc,orbs,&
-      !!   !!     Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f,comms%nvctr_par(0,1),psi,work)
+      !!   !!     array_dim(Lzd%Glr),comms%nvctr_par(0,1),psi,work)
       !!   call switch_waves_v(nproc,orbs,&
-      !!        Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f,comms%nvctr_par,psi,work)
+      !!        array_dim(Lzd%Glr),comms%nvctr_par,psi,work)
 
       !!   call timing(iproc,'Un-TransSwitch','OF')
       !!   call timing(iproc,'Un-TransComm  ','ON')
@@ -1903,7 +1904,7 @@ module communications
       !!else
       !!   if(orbs%nspinor /= 1) then
       !!      !for only one processor there is no need to transform this
-      !!      call psitransspi(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f,orbs,psi,.true.)
+      !!      call psitransspi(array_dim(Lzd%Glr),orbs,psi,.true.)
       !!   end if
       !!end if
 
@@ -1919,6 +1920,7 @@ module communications
       use module_bigdft_profiling
       use module_types, only: local_zone_descriptors, orbitals_data, comms_linear
       use locreg_operations, only: workarr_sumrho, initialize_work_arrays_sumrho, deallocate_work_arrays_sumrho
+      use locregs
       implicit none
 
       ! Calling arguments
@@ -1950,7 +1952,7 @@ module communications
           call initialize_work_arrays_sumrho(lzd%Llr(ilr),.true.,w)
           call daub_to_isf(lzd%Llr(ilr), w, lphi(ist), psir(istr))
           call deallocate_work_arrays_sumrho(w)
-          ist = ist + lzd%Llr(ilr)%wfd%nvctr_c + 7*lzd%Llr(ilr)%wfd%nvctr_f
+          ist = ist + array_dim(lzd%Llr(ilr))
           istr = istr + int(lzd%Llr(ilr)%mesh%ndim)
       end do
       if(istr/=collcom_sr%ndimpsi_c+1) then

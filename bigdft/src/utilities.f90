@@ -46,7 +46,7 @@ program utilities
    use multipole_base, only: lmax
    use io, only: io_read_descr_linear, read_psi_compress
    use bigdft_run, only: bigdft_init
-   use locregs, only: nullify_locreg_descriptors
+   use locregs
    ! It's very bad practice to oblige the use of module_interfaces.
    ! If it is not done, it crashes with segfault due to the optional arguments
    use module_interfaces, only: orbitals_descriptors, open_filename_of_iorb
@@ -567,7 +567,7 @@ program utilities
                 !shift = 1
                 !do jorb = 1, iorb-1
                 !   jlr = smmd%on_which_atom(jorb+isorb)
-                !   shift = shift + Lzd%Llr(jlr)%wfd%nvctr_c+7*Lzd%Llr(jlr)%wfd%nvctr_f
+                !   shift = shift + array_dim(Lzd%Llr(jlr))
                 !end do
                 ilr = in_which_locreg(iorb+orbs%isorb)
                 do ispinor=1,nspinor
@@ -616,7 +616,7 @@ program utilities
                    phi_tmp = f_malloc(npsidim_orbs,id='phi_tmp')
                    call f_memcpy(src=phi, dest=phi_tmp)
                    call f_free(phi)
-                   nsize = lzd%llr(ilr)%wfd%nvctr_c + 7*lzd%llr(ilr)%wfd%nvctr_f
+                   nsize = array_dim(lzd%llr(ilr))
                    phi = f_malloc(npsidim_orbs+nsize,id='phi')
                    call f_memcpy(src=phi_tmp, dest=phi)
                    call f_free(phi_tmp)
@@ -1170,25 +1170,6 @@ program utilities
 
 
 end program utilities
-
-!!$!> extract the different wavefunctions to verify if the completeness relation is satisfied
-!!$subroutine completeness_relation
-!!$
-!!$  call wfn_filename(filename_out,radical,binary,ikpt,nspinor,nspin,ispinor,spin,iorb)
-!!$
-!!$  !loop that has to be done for each of the wavefunctions
-!!$  unitwf=99
-!!$  call f_open_file(unit=unitwf,file=filename_out)
-!!$  call readonewave(unitwf,.not. binary,iorb,bigdft_mpi%iproc,&
-!!$       it%lr%d%n1,it%lr%d%n2,it%lr%d%n3, &
-!!$       Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
-!!$       at,it%lr%wfd,rxyz_old,rxyz,&
-!!$       psi_ptr,eval,psifscf)
-!!$  call f_close(unitwf)
-!!$
-!!$end subroutine completeness_relation
-
-
 
 !!subroutine calculate_fragment_multipoles_fn(iproc, nproc, comm, fragment_file)!, matrix_format, metadata_file, fragment_file)!, &
 !!!           overlap_file, kernel_file, kernel_matmul_file, lmax)!, multipoles_files)

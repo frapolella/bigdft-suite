@@ -297,7 +297,6 @@ subroutine rhocore_forces(iproc,atoms,dpbox,nspin,rxyz,potxc,fxyz)
   use module_atoms
   use gaussians
   use box
-  use bounds, only: ext_buffers
   use multipole_preserving
   use f_precisions, only: UNINITIALIZED
   use module_bigdft_profiling
@@ -394,15 +393,6 @@ subroutine rhocore_forces(iproc,atoms,dpbox,nspin,rxyz,potxc,fxyz)
 !!$           end do
 !!$
 !!$           cutoff=10.d0*rloc
-
-!!$           !conditions for periodicity in the three directions
-!!$           perx=(atoms%astruct%geocode /= 'F')
-!!$           pery=(atoms%astruct%geocode == 'P')
-!!$           perz=(atoms%astruct%geocode /= 'F')
-!!$
-!!$           call ext_buffers(perx,nbl1,nbr1)
-!!$           call ext_buffers(pery,nbl2,nbr2)
-!!$           call ext_buffers(perz,nbl3,nbr3)
 
            if (dpbox%n3p > 0) then
 !!$ new giuseppe ----------------------------------------------------------------------
@@ -544,7 +534,6 @@ subroutine local_forces(iproc,at,rxyz,hxh,hyh,hzh,&
   use multipole_preserving
   use module_dpbox
   use gaussians
-  use bounds, only: ext_buffers
   use box
   use at_domain, only: square_gd
   use module_bigdft_profiling
@@ -654,15 +643,6 @@ subroutine local_forces(iproc,at,rxyz,hxh,hyh,hzh,&
 !!$        cutoff=cutoff+max(hxh,hyh,hzh)*real(at%mp_isf,kind=gp)
 !!$     end if
 
-!!$     !conditions for periodicity in the three directions
-!!$     perx=(at%astruct%geocode /= 'F')
-!!$     pery=(at%astruct%geocode == 'P')
-!!$     perz=(at%astruct%geocode /= 'F')
-!!$
-!!$     call ext_buffers(perx,nbl1,nbr1)
-!!$     call ext_buffers(pery,nbl2,nbr2)
-!!$     call ext_buffers(perz,nbl3,nbr3)
-!!$
 !!$     isx=floor((rx-cutoff)/hxh)
 !!$     isy=floor((ry-cutoff)/hyh)
 !!$     isz=floor((rz-cutoff)/hzh)
@@ -1569,7 +1549,7 @@ subroutine local_hamiltonian_stress(orbs,lr,hx,hy,hz,psi,tens)
   real(gp), intent(in) :: hx,hy,hz
   type(orbitals_data), intent(in) :: orbs
   type(locreg_descriptors), intent(in) :: lr
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor*orbs%norbp), intent(in) :: psi
+  real(wp), dimension(array_dim(lr),orbs%nspinor*orbs%norbp), intent(in) :: psi
   real(gp), intent(inout) :: tens(6)
   real(gp) :: ekin_sum,epot_sum
   !local variables
@@ -1591,7 +1571,7 @@ subroutine local_hamiltonian_stress(orbs,lr,hx,hy,hz,psi,tens)
   npot=orbs%nspinor
   if (orbs%nspinor == 2) npot=1
 
-  hpsi = f_malloc((/ lr%wfd%nvctr_c+7*lr%wfd%nvctr_f , orbs%nspinor*orbs%norbp /),id='hpsi')
+  hpsi = f_malloc((/ array_dim(lr) , orbs%nspinor*orbs%norbp /),id='hpsi')
   hpsi=0.0_wp
   ! Wavefunction in real space
   psir = f_malloc0((/ int(lr%mesh%ndim), orbs%nspinor /),id='psir')

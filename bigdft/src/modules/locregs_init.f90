@@ -31,6 +31,7 @@ module locregs_init
       use locregs
       use module_atoms
       use module_precisions, only: gp
+      use yaml_output
       implicit none
       type(locreg_descriptors), intent(out) :: lr
       integer, intent(in) :: iproc
@@ -48,7 +49,11 @@ module locregs_init
            hgrids(1),hgrids(2),hgrids(3))
       call createWavefunctionsDescriptors(iproc,hgrids(1),hgrids(2),hgrids(3),atoms,&
            rxyz,crmult,frmult,calculate_bounds,lr, output_grid)
-      if (iproc == 0 .and. dump) call print_wfd(lr%wfd)
+      if (iproc == 0 .and. dump) then
+         call yaml_mapping_open('Wavefunctions Descriptors, full simulation domain')
+         call print_lr_compression(lr)
+         call yaml_mapping_close()
+      end if
     end subroutine lr_set
 
 
@@ -140,16 +145,6 @@ module locregs_init
       end if
       call f_free(calculateBounds)
 
-      !DEBUG
-      !do ilr=1,lin%nlr
-      !    if(iproc==0) write(*,'(1x,a,i0)') '>>>>>>> zone ', ilr
-      !    if(iproc==0) write(*,'(3x,a,4i10)') 'nseg_c, nseg_f, nvctr_c, nvctr_f', lin%Llr(ilr)%wfd%nseg_c, lin%Llr(ilr)%wfd%nseg_f, lin%Llr(ilr)%wfd%nvctr_c, lin%Llr(ilr)%wfd%nvctr_f
-      !    if(iproc==0) write(*,'(3x,a,3i8)') 'lin%Llr(ilr)%d%n1i, lin%Llr(ilr)%d%n2i, lin%Llr(ilr)%d%n3i', lin%Llr(ilr)%d%n1i, lin%Llr(ilr)%d%n2i, lin%Llr(ilr)%d%n3i
-      !    if(iproc==0) write(*,'(a,6i8)') 'lin%Llr(ilr)%d%nfl1,lin%Llr(ilr)%d%nfu1,lin%Llr(ilr)%d%nfl2,lin%Llr(ilr)%d%nfu2,lin%Llr(ilr)%d%nfl3,lin%Llr(ilr)%d%nfu3',&
-      !    lin%Llr(ilr)%d%nfl1,lin%Llr(ilr)%d%nfu1,lin%Llr(ilr)%d%nfl2,lin%Llr(ilr)%d%nfu2,lin%Llr(ilr)%d%nfl3,lin%Llr(ilr)%d%nfu3
-      !end do
-      !END DEBUG
-
       lzd%linear=.true.
 
       call f_release_routine()
@@ -164,6 +159,7 @@ module locregs_init
       use locreg_operations, only: lpsi_to_global2
       use module_bigdft_arrays
       use module_bigdft_profiling
+      use locregs
       implicit none
 
       ! Calling arguments
@@ -193,11 +189,11 @@ module locregs_init
       istl=1
       do iorb=1,norbp
          ilr = in_which_locreg(isorb+iorb)
-         sdim=lzdsmall%llr(ilr)%wfd%nvctr_c+7*lzdsmall%llr(ilr)%wfd%nvctr_f
+         sdim=array_dim(lzdsmall%llr(ilr))
          if (global) then
-            ldim=lzdsmall%glr%wfd%nvctr_c+7*lzdsmall%glr%wfd%nvctr_f
+            ldim=array_dim(lzdsmall%glr)
          else
-            ldim=lzdlarge%llr(ilr)%wfd%nvctr_c+7*lzdlarge%llr(ilr)%wfd%nvctr_f
+            ldim=array_dim(lzdlarge%llr(ilr))
          end if
          nspin=1 !this must be modified later
          if (global) then

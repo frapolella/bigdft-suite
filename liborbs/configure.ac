@@ -5,6 +5,11 @@ AC_INIT([liborbs - a library for orbital treatments in DFT],[0.1],[Damien.Calist
 AC_CONFIG_MACRO_DIR([m4])
 AM_INIT_AUTOMAKE()
 
+AC_CONFIG_HEADERS(config.h)
+
+AC_PROG_CC([])
+AC_PROG_CXX([])
+
 AC_PROG_FC([], [Fortran 90])
 AC_FC_SRCEXT(f90)
 AX_FORTRAN_COMPILATION_SETUP()
@@ -33,9 +38,9 @@ AM_CONDITIONAL(HAVE_LIBCONFIG, test "$withconfig" = "yes")
 AC_LANG_POP(C++)
 
 dnl Accelerator support.
-AX_ACC_CUDA()
+dnl AX_ACC_CUDA()
 AX_ACC_OCL()
-AX_ACC_MIC()
+dnl AX_ACC_MIC()
 
 dnl Agregate all the optional libs.
 LIB_ORBS_DEPS="$LIBOCL_LIBS $LIB_ATLAB_LIBS $LIB_FUTILE_LIBS"
@@ -67,6 +72,8 @@ Liborbs configure summary:
 =========================
 
 Basics:
+  C compiler:                $CC
+  C flags:                   $CFLAGS
   Fortran90 compiler:        $FC
   Fortran90 flags:           $FCFLAGS
   Linker flags:              $LDFLAGS

@@ -13,7 +13,6 @@ module module_dpbox
 
   use module_precisions
   use wrapper_MPI, only: mpi_environment
-  use bounds, only: ext_buffers
   use box
   use at_domain, only: domain_geocode
 
@@ -386,11 +385,6 @@ contains
 !!$    boxit%perx=(boxit%dpbox_ptr%mesh%geocode /= 'F')
 !!$    boxit%pery=(boxit%dpbox_ptr%mesh%geocode == 'P')
 !!$    boxit%perz=(boxit%dpbox_ptr%mesh%geocode /= 'F')
-!!$
-!!$    !Calculate external buffers for each direction
-!!$    call ext_buffers(boxit%perx,boxit%nbl1,boxit%nbr1)
-!!$    call ext_buffers(boxit%pery,boxit%nbl2,boxit%nbr2)
-!!$    call ext_buffers(boxit%perz,boxit%nbl3,boxit%nbr3)
 
     if (present(nbox)) then
       !We iterate in a box around an atom
@@ -568,15 +562,6 @@ contains
       call f_err_throw('check_dpbox_iter: Wrong choice for the iterations over the z dimension', &
            err_name='BIGDFT_RUNTIME_ERROR')
     end select
-
-!!$    !Conditions for periodicity in the three directions
-!!$    perx=(dpbox%geocode /= 'F')
-!!$    pery=(dpbox%geocode == 'P')
-!!$    perz=(dpbox%geocode /= 'F')
-!!$
-!!$    call ext_buffers(perx,nbl1,nbr1)
-!!$    call ext_buffers(pery,nbl2,nbr2)
-!!$    call ext_buffers(perz,nbl3,nbr3)
 
     if (present(nbox)) then
       isx=nbox(1,1)

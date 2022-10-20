@@ -1103,38 +1103,11 @@ contains
 END SUBROUTINE wtyaml
 
 
-!> Display the waefunctions descriptors (segments and points)
-subroutine print_wfd(wfd)
-  use yaml_output
-  use compression
-  implicit none
-  type(wavefunctions_descriptors), intent(in) :: wfd
-
-  call yaml_mapping_open('Wavefunctions Descriptors, full simulation domain')
-  !write(*,'(1x,a)')&
-  !   &   '------------------------------------------------- Wavefunctions Descriptors Creation'
-
-  !write(*,'(2(1x,a,i10))') &
-  !     &   'Coarse resolution grid: Number of segments= ',Glr%wfd%nseg_c,'points=',Glr%wfd%nvctr_c
-  call yaml_mapping_open('Coarse resolution grid')!,flow=.true.)
-  call yaml_map('No. of segments',wfd%nseg_c)
-  call yaml_map('No. of points',wfd%nvctr_c)
-  call yaml_mapping_close()
-
-  !write(*,'(2(1x,a,i10))')
-  !'  Fine resolution grid: Number of segments= ',Glr%wfd%nseg_f,'points=',Glr%wfd%nvctr_f
-  call yaml_mapping_open('Fine resolution grid')!,flow=.true.)
-  call yaml_map('No. of segments',wfd%nseg_f)
-  call yaml_map('No. of points',wfd%nvctr_f)
-  call yaml_mapping_close()
-  call yaml_mapping_close()
-
-END SUBROUTINE print_wfd
-
 subroutine print_nlpsp(nlpsp)
   use module_precisions
   use module_types, only: DFT_PSP_projectors
   use yaml_output
+  use locregs
   implicit none
   type(DFT_PSP_projectors), intent(in) :: nlpsp
   !local variables
@@ -1155,8 +1128,7 @@ subroutine print_nlpsp(nlpsp)
   totpack=0
   do iat=1,nlpsp%nregions
      if (nlpsp%projs(iat)%mproj>0) then
-        totpack=max(totpack,nlpsp%projs(iat)%region%plr%wfd%nvctr_c+&
-             7*nlpsp%projs(iat)%region%plr%wfd%nvctr_f)
+        totpack=max(totpack,array_dim(nlpsp%projs(iat)%region%plr))
      end if
      sizemask=0
      if (associated(nlpsp%projs(iat)%region%tolr)) then
