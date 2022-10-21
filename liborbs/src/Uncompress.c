@@ -9,8 +9,9 @@
 //!    For the list of contributors, see ~/AUTHORS 
 
 
-#include "OpenCL_wrappers.h"
-#include "Initialize.h"
+#include "Uncompress.h"
+#include "liborbs_utils.h"
+#include "config.h"
 #include <math.h>
 
 const char * uncompress_program="\
@@ -375,66 +376,66 @@ psi_f[igr * 7 + i + 6*64] = tmp_o[6*64];\n\
 
 #define A2 3.55369228991319019
 #define B2 24.8758460293923314
-static void scale_psi_coarse_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *nvctr_c, double *h, double *c, cl_mem *psi_c) {
+static void scale_psi_coarse_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint nvctr_c, const double h[3], double c, cl_mem psi_c) {
   double hh1 = 0.125/(h[0]*h[0]);
   double hh2 = 0.125/(h[1]*h[1]);
   double hh3 = 0.125/(h[2]*h[2]);
-  double GPUscal0 = 1/sqrt(A2*hh1 + A2*hh2 + A2*hh3 + *c);
+  double GPUscal0 = 1/sqrt(A2*hh1 + A2*hh2 + A2*hh3 + c);
   cl_int ciErrNum;
   size_t block_size_i=64;
   cl_uint i = 0;
-  clSetKernelArg(kernel, i++, sizeof(*nvctr_c), (void*)nvctr_c);
+  clSetKernelArg(kernel, i++, sizeof(nvctr_c), (void*)&nvctr_c);
   clSetKernelArg(kernel, i++, sizeof(GPUscal0), (void*)&GPUscal0);
-  clSetKernelArg(kernel, i++, sizeof(*psi_c), (void*)psi_c);
+  clSetKernelArg(kernel, i++, sizeof(psi_c), (void*)&psi_c);
   size_t localWorkSize[]= { block_size_i };
-  size_t globalWorkSize[] = { shrRoundUp(block_size_i, *nvctr_c) } ;
+  size_t globalWorkSize[] = { shrRoundUp(block_size_i, nvctr_c) } ;
   ciErrNum = clEnqueueNDRangeKernel  (command_queue, kernel, 1, NULL, globalWorkSize, localWorkSize, 0, NULL, NULL);
   oclErrorCheck(ciErrNum,"Failed to enqueue scale_psi_coarse kernel!");
 }
 
-static void un_compress_scale_coarse_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *dimensions, double *h, double *c,
-                                    cl_uint *nseg_c, cl_uint *nvctr_c, cl_mem *keyg_c, cl_mem *keyv_c,
-                                    cl_mem *psi_c, cl_mem * psi) {
+static void un_compress_scale_coarse_generic(cl_kernel kernel, cl_command_queue command_queue, const cl_uint dimensions[3], const double h[3], double c,
+                                    cl_uint nseg_c, cl_uint nvctr_c, cl_mem keyg_c, cl_mem keyv_c,
+                                    cl_mem psi_c, cl_mem psi) {
   double hh1 = 0.125/(h[0]*h[0]);
   double hh2 = 0.125/(h[1]*h[1]);
   double hh3 = 0.125/(h[2]*h[2]);
-  double GPUscal0 = 1.0/sqrt(A2*hh1 + A2*hh2 + A2*hh3 + *c);
+  double GPUscal0 = 1.0/sqrt(A2*hh1 + A2*hh2 + A2*hh3 + c);
     cl_int ciErrNum;
     size_t block_size_i=64;
-    assert( *nvctr_c >= block_size_i );
+    assert( nvctr_c >= block_size_i );
     cl_uint i = 0;
     clSetKernelArg(kernel, i++, sizeof(dimensions[0]), (void*)&(dimensions[0]));
     clSetKernelArg(kernel, i++, sizeof(dimensions[1]), (void*)&(dimensions[1]));
     clSetKernelArg(kernel, i++, sizeof(dimensions[2]), (void*)&(dimensions[2]));
-    clSetKernelArg(kernel, i++, sizeof(*nseg_c), (void*)nseg_c);
-    clSetKernelArg(kernel, i++, sizeof(*nvctr_c), (void*)nvctr_c);
+    clSetKernelArg(kernel, i++, sizeof(nseg_c), (void*)&nseg_c);
+    clSetKernelArg(kernel, i++, sizeof(nvctr_c), (void*)&nvctr_c);
     clSetKernelArg(kernel, i++, sizeof(GPUscal0), (void*)&GPUscal0);
-    clSetKernelArg(kernel, i++, sizeof(*keyg_c), (void*)keyg_c);
-    clSetKernelArg(kernel, i++, sizeof(*keyv_c), (void*)keyv_c);
-    clSetKernelArg(kernel, i++, sizeof(*psi_c), (void*)psi_c);
-    clSetKernelArg(kernel, i++, sizeof(*psi), (void*)psi);
+    clSetKernelArg(kernel, i++, sizeof(keyg_c), (void*)&keyg_c);
+    clSetKernelArg(kernel, i++, sizeof(keyv_c), (void*)&keyv_c);
+    clSetKernelArg(kernel, i++, sizeof(psi_c), (void*)&psi_c);
+    clSetKernelArg(kernel, i++, sizeof(psi), (void*)&psi);
     size_t localWorkSize[]= { block_size_i };
-    size_t globalWorkSize[] = { shrRoundUp(block_size_i, *nvctr_c) } ;
+    size_t globalWorkSize[] = { shrRoundUp(block_size_i, nvctr_c) } ;
     ciErrNum = clEnqueueNDRangeKernel  (command_queue, kernel, 1, NULL, globalWorkSize, localWorkSize, 0, NULL, NULL);
     oclErrorCheck(ciErrNum,"Failed to enqueue uncompress_scale_coarse kernel!");
 
 }
 
-static void scale_psi_fine_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *nvctr_f, double *h, double *c, cl_mem *psi_f) {
+static void scale_psi_fine_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint nvctr_f, const double h[3], double c, cl_mem psi_f) {
   double hh1 = 0.125/(h[0]*h[0]);
   double hh2 = 0.125/(h[1]*h[1]);
   double hh3 = 0.125/(h[2]*h[2]);
-  double GPUscal1 = 1.0/sqrt(B2*hh1 + A2*hh2 + A2*hh3 + *c);
-  double GPUscal2 = 1.0/sqrt(A2*hh1 + B2*hh2 + A2*hh3 + *c);
-  double GPUscal3 = 1.0/sqrt(B2*hh1 + B2*hh2 + A2*hh3 + *c);
-  double GPUscal4 = 1.0/sqrt(A2*hh1 + A2*hh2 + B2*hh3 + *c);
-  double GPUscal5 = 1.0/sqrt(B2*hh1 + A2*hh2 + B2*hh3 + *c);
-  double GPUscal6 = 1.0/sqrt(A2*hh1 + B2*hh2 + B2*hh3 + *c);
-  double GPUscal7 = 1.0/sqrt(B2*hh1 + B2*hh2 + B2*hh3 + *c);
+  double GPUscal1 = 1.0/sqrt(B2*hh1 + A2*hh2 + A2*hh3 + c);
+  double GPUscal2 = 1.0/sqrt(A2*hh1 + B2*hh2 + A2*hh3 + c);
+  double GPUscal3 = 1.0/sqrt(B2*hh1 + B2*hh2 + A2*hh3 + c);
+  double GPUscal4 = 1.0/sqrt(A2*hh1 + A2*hh2 + B2*hh3 + c);
+  double GPUscal5 = 1.0/sqrt(B2*hh1 + A2*hh2 + B2*hh3 + c);
+  double GPUscal6 = 1.0/sqrt(A2*hh1 + B2*hh2 + B2*hh3 + c);
+  double GPUscal7 = 1.0/sqrt(B2*hh1 + B2*hh2 + B2*hh3 + c);
   cl_int ciErrNum;
   size_t block_size_i=64;
   cl_uint i = 0;
-  clSetKernelArg(kernel, i++, sizeof(*nvctr_f), (void*)nvctr_f);
+  clSetKernelArg(kernel, i++, sizeof(nvctr_f), (void*)&nvctr_f);
   clSetKernelArg(kernel, i++, sizeof(GPUscal1), (void*)&GPUscal1);
   clSetKernelArg(kernel, i++, sizeof(GPUscal2), (void*)&GPUscal2);
   clSetKernelArg(kernel, i++, sizeof(GPUscal3), (void*)&GPUscal3);
@@ -442,35 +443,35 @@ static void scale_psi_fine_generic(cl_kernel kernel, cl_command_queue command_qu
   clSetKernelArg(kernel, i++, sizeof(GPUscal5), (void*)&GPUscal5);
   clSetKernelArg(kernel, i++, sizeof(GPUscal6), (void*)&GPUscal6);
   clSetKernelArg(kernel, i++, sizeof(GPUscal7), (void*)&GPUscal7);
-  clSetKernelArg(kernel, i++, sizeof(*psi_f), (void*)psi_f);
+  clSetKernelArg(kernel, i++, sizeof(psi_f), (void*)&psi_f);
   size_t localWorkSize[]= { block_size_i };
-  size_t globalWorkSize[] = { shrRoundUp(block_size_i, *nvctr_f) } ;
+  size_t globalWorkSize[] = { shrRoundUp(block_size_i, nvctr_f) } ;
   ciErrNum = clEnqueueNDRangeKernel  (command_queue, kernel, 1, NULL, globalWorkSize, localWorkSize, 0, NULL, NULL);
   oclErrorCheck(ciErrNum,"Failed to enqueue scale_psi_coarse kernel!");
 }
 
-static void un_compress_scale_fine_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *dimensions, double *h, double *c,
-                                    cl_uint *nseg_f, cl_uint *nvctr_f, cl_mem *keyg_f, cl_mem *keyv_f,
-                                    cl_mem *psi_f, cl_mem * psi) {
+static void un_compress_scale_fine_generic(cl_kernel kernel, cl_command_queue command_queue, const cl_uint dimensions[3], const double h[3], double c,
+                                    cl_uint nseg_f, cl_uint nvctr_f, cl_mem keyg_f, cl_mem keyv_f,
+                                    cl_mem psi_f, cl_mem psi) {
   double hh1 = 0.125/(h[0]*h[0]);
   double hh2 = 0.125/(h[1]*h[1]);
   double hh3 = 0.125/(h[2]*h[2]);
-  double GPUscal1 = 1.0/sqrt(B2*hh1 + A2*hh2 + A2*hh3 + *c);
-  double GPUscal2 = 1.0/sqrt(A2*hh1 + B2*hh2 + A2*hh3 + *c);
-  double GPUscal3 = 1.0/sqrt(B2*hh1 + B2*hh2 + A2*hh3 + *c);
-  double GPUscal4 = 1.0/sqrt(A2*hh1 + A2*hh2 + B2*hh3 + *c);
-  double GPUscal5 = 1.0/sqrt(B2*hh1 + A2*hh2 + B2*hh3 + *c);
-  double GPUscal6 = 1.0/sqrt(A2*hh1 + B2*hh2 + B2*hh3 + *c);
-  double GPUscal7 = 1.0/sqrt(B2*hh1 + B2*hh2 + B2*hh3 + *c);
+  double GPUscal1 = 1.0/sqrt(B2*hh1 + A2*hh2 + A2*hh3 + c);
+  double GPUscal2 = 1.0/sqrt(A2*hh1 + B2*hh2 + A2*hh3 + c);
+  double GPUscal3 = 1.0/sqrt(B2*hh1 + B2*hh2 + A2*hh3 + c);
+  double GPUscal4 = 1.0/sqrt(A2*hh1 + A2*hh2 + B2*hh3 + c);
+  double GPUscal5 = 1.0/sqrt(B2*hh1 + A2*hh2 + B2*hh3 + c);
+  double GPUscal6 = 1.0/sqrt(A2*hh1 + B2*hh2 + B2*hh3 + c);
+  double GPUscal7 = 1.0/sqrt(B2*hh1 + B2*hh2 + B2*hh3 + c);
     cl_int ciErrNum;
     size_t block_size_i=64;
-    assert( *nvctr_f >= block_size_i );
+    assert( nvctr_f >= block_size_i );
     cl_uint i = 0;
     clSetKernelArg(kernel, i++, sizeof(dimensions[0]), (void*)&(dimensions[0]));
     clSetKernelArg(kernel, i++, sizeof(dimensions[1]), (void*)&(dimensions[1]));
     clSetKernelArg(kernel, i++, sizeof(dimensions[2]), (void*)&(dimensions[2]));
-    clSetKernelArg(kernel, i++, sizeof(*nseg_f), (void*)nseg_f);
-    clSetKernelArg(kernel, i++, sizeof(*nvctr_f), (void*)nvctr_f);
+    clSetKernelArg(kernel, i++, sizeof(nseg_f), (void*)&nseg_f);
+    clSetKernelArg(kernel, i++, sizeof(nvctr_f), (void*)&nvctr_f);
     clSetKernelArg(kernel, i++, sizeof(GPUscal1), (void*)&GPUscal1);
     clSetKernelArg(kernel, i++, sizeof(GPUscal2), (void*)&GPUscal2);
     clSetKernelArg(kernel, i++, sizeof(GPUscal3), (void*)&GPUscal3);
@@ -478,60 +479,60 @@ static void un_compress_scale_fine_generic(cl_kernel kernel, cl_command_queue co
     clSetKernelArg(kernel, i++, sizeof(GPUscal5), (void*)&GPUscal5);
     clSetKernelArg(kernel, i++, sizeof(GPUscal6), (void*)&GPUscal6);
     clSetKernelArg(kernel, i++, sizeof(GPUscal7), (void*)&GPUscal7);
-    clSetKernelArg(kernel, i++, sizeof(*keyg_f), (void*)keyg_f);
-    clSetKernelArg(kernel, i++, sizeof(*keyv_f), (void*)keyv_f);
-    clSetKernelArg(kernel, i++, sizeof(*psi_f), (void*)psi_f);
-    clSetKernelArg(kernel, i++, sizeof(*psi), (void*)psi);
+    clSetKernelArg(kernel, i++, sizeof(keyg_f), (void*)&keyg_f);
+    clSetKernelArg(kernel, i++, sizeof(keyv_f), (void*)&keyv_f);
+    clSetKernelArg(kernel, i++, sizeof(psi_f), (void*)&psi_f);
+    clSetKernelArg(kernel, i++, sizeof(psi), (void*)&psi);
     clSetKernelArg(kernel, i++, sizeof(double)*block_size_i*7, NULL);
     size_t localWorkSize[]= { block_size_i };
-    size_t globalWorkSize[] = { shrRoundUp(block_size_i, *nvctr_f) } ;
+    size_t globalWorkSize[] = { shrRoundUp(block_size_i, nvctr_f) } ;
     ciErrNum = clEnqueueNDRangeKernel  (command_queue, kernel, 1, NULL, globalWorkSize, localWorkSize, 0, NULL, NULL);
     oclErrorCheck(ciErrNum,"Failed to enqueue uncompress_scale_fine kernel!");
 
 }
 
-static void un_compress_coarse_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *dimensions,
-                                    cl_uint *nseg_c, cl_uint *nvctr_c, cl_mem *keyg_c, cl_mem *keyv_c,
-                                    cl_mem *psi_c, cl_mem * psi) {
+static void un_compress_coarse_generic(cl_kernel kernel, cl_command_queue command_queue, const cl_uint dimensions[3],
+                                    cl_uint nseg_c, cl_uint nvctr_c, cl_mem keyg_c, cl_mem keyv_c,
+                                    cl_mem psi_c, cl_mem psi) {
     cl_int ciErrNum;
     size_t block_size_i=64;
-    assert( *nvctr_c >= block_size_i );
+    assert( nvctr_c >= block_size_i );
     cl_uint i = 0;
     clSetKernelArg(kernel, i++, sizeof(dimensions[0]), (void*)&(dimensions[0]));
     clSetKernelArg(kernel, i++, sizeof(dimensions[1]), (void*)&(dimensions[1]));
     clSetKernelArg(kernel, i++, sizeof(dimensions[2]), (void*)&(dimensions[2]));
-    clSetKernelArg(kernel, i++, sizeof(*nseg_c), (void*)nseg_c);
-    clSetKernelArg(kernel, i++, sizeof(*nvctr_c), (void*)nvctr_c);
-    clSetKernelArg(kernel, i++, sizeof(*keyg_c), (void*)keyg_c);
-    clSetKernelArg(kernel, i++, sizeof(*keyv_c), (void*)keyv_c);
-    clSetKernelArg(kernel, i++, sizeof(*psi_c), (void*)psi_c);
-    clSetKernelArg(kernel, i++, sizeof(*psi), (void*)psi);
+    clSetKernelArg(kernel, i++, sizeof(nseg_c), (void*)&nseg_c);
+    clSetKernelArg(kernel, i++, sizeof(nvctr_c), (void*)&nvctr_c);
+    clSetKernelArg(kernel, i++, sizeof(keyg_c), (void*)&keyg_c);
+    clSetKernelArg(kernel, i++, sizeof(keyv_c), (void*)&keyv_c);
+    clSetKernelArg(kernel, i++, sizeof(psi_c), (void*)&psi_c);
+    clSetKernelArg(kernel, i++, sizeof(psi), (void*)&psi);
     size_t localWorkSize[]= { block_size_i };
-    size_t globalWorkSize[] = { shrRoundUp(block_size_i, *nvctr_c) } ;
+    size_t globalWorkSize[] = { shrRoundUp(block_size_i, nvctr_c) } ;
     ciErrNum = clEnqueueNDRangeKernel  (command_queue, kernel, 1, NULL, globalWorkSize, localWorkSize, 0, NULL, NULL);
     oclErrorCheck(ciErrNum,"Failed to enqueue compress_coarse kernel!");
 
 }
 
-static void un_compress_fine_generic(cl_kernel kernel, cl_command_queue command_queue, cl_uint *dimensions,
-                                    cl_uint *nseg_f, cl_uint *nvctr_f, cl_mem *keyg_f, cl_mem *keyv_f,
-                                    cl_mem *psi_f, cl_mem * psi) {
+static void un_compress_fine_generic(cl_kernel kernel, cl_command_queue command_queue, const cl_uint dimensions[3],
+                                    cl_uint nseg_f, cl_uint nvctr_f, cl_mem keyg_f, cl_mem keyv_f,
+                                    cl_mem psi_f, cl_mem psi) {
     cl_int ciErrNum;
     size_t block_size_i=64;
-    assert( *nvctr_f >= block_size_i );
+    assert( nvctr_f >= block_size_i );
     cl_uint i = 0;
     clSetKernelArg(kernel, i++, sizeof(dimensions[0]), (void*)&(dimensions[0]));
     clSetKernelArg(kernel, i++, sizeof(dimensions[1]), (void*)&(dimensions[1]));
     clSetKernelArg(kernel, i++, sizeof(dimensions[2]), (void*)&(dimensions[2]));
-    clSetKernelArg(kernel, i++, sizeof(*nseg_f), (void*)nseg_f);
-    clSetKernelArg(kernel, i++, sizeof(*nvctr_f), (void*)nvctr_f);
-    clSetKernelArg(kernel, i++, sizeof(*keyg_f), (void*)keyg_f);
-    clSetKernelArg(kernel, i++, sizeof(*keyv_f), (void*)keyv_f);
-    clSetKernelArg(kernel, i++, sizeof(*psi_f), (void*)psi_f);
-    clSetKernelArg(kernel, i++, sizeof(*psi), (void*)psi);
+    clSetKernelArg(kernel, i++, sizeof(nseg_f), (void*)&nseg_f);
+    clSetKernelArg(kernel, i++, sizeof(nvctr_f), (void*)&nvctr_f);
+    clSetKernelArg(kernel, i++, sizeof(keyg_f), (void*)&keyg_f);
+    clSetKernelArg(kernel, i++, sizeof(keyv_f), (void*)&keyv_f);
+    clSetKernelArg(kernel, i++, sizeof(psi_f), (void*)&psi_f);
+    clSetKernelArg(kernel, i++, sizeof(psi), (void*)&psi);
     clSetKernelArg(kernel, i++, sizeof(double)*block_size_i*7, NULL);
     size_t localWorkSize[]= { block_size_i };
-    size_t globalWorkSize[] = { shrRoundUp(block_size_i, *nvctr_f) } ;
+    size_t globalWorkSize[] = { shrRoundUp(block_size_i, nvctr_f) } ;
     ciErrNum = clEnqueueNDRangeKernel  (command_queue, kernel, 1, NULL, globalWorkSize, localWorkSize, 0, NULL, NULL);
     oclErrorCheck(ciErrNum,"Failed to enqueue compress_fine kernel!");
 
@@ -540,104 +541,167 @@ static void un_compress_fine_generic(cl_kernel kernel, cl_command_queue command_
 //cl_program uncompressProgram;
 //cl_program compressProgram;
 
-void create_uncompress_kernels(bigdft_context * context, struct bigdft_kernels * kernels){
+void create_uncompress_kernels(liborbs_context * context, struct liborbs_kernels * kernels){
     cl_int ciErrNum = CL_SUCCESS;
-    kernels->uncompress_coarse_kernel_d=clCreateKernel((*context)->uncompressProgram,"uncompress_coarseKernel_d",&ciErrNum);
+    kernels->uncompress_coarse_kernel_d=clCreateKernel(context->uncompressProgram,"uncompress_coarseKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel 1!");
-    kernels->uncompress_fine_kernel_d=clCreateKernel((*context)->uncompressProgram,"uncompress_fineKernel_d",&ciErrNum);
+    kernels->uncompress_fine_kernel_d=clCreateKernel(context->uncompressProgram,"uncompress_fineKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel 2!");
-    kernels->uncompress_scale_coarse_kernel_d=clCreateKernel((*context)->uncompressProgram,"uncompress_scale_coarseKernel_d",&ciErrNum);
+    kernels->uncompress_scale_coarse_kernel_d=clCreateKernel(context->uncompressProgram,"uncompress_scale_coarseKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel 3!");
-    kernels->uncompress_scale_fine_kernel_d=clCreateKernel((*context)->uncompressProgram,"uncompress_scale_fineKernel_d",&ciErrNum);
+    kernels->uncompress_scale_fine_kernel_d=clCreateKernel(context->uncompressProgram,"uncompress_scale_fineKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel 4!");
-    kernels->scale_psi_fine_kernel_d=clCreateKernel((*context)->uncompressProgram,"scale_psi_fineKernel_d",&ciErrNum);
+    kernels->scale_psi_fine_kernel_d=clCreateKernel(context->uncompressProgram,"scale_psi_fineKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel 5!");
-    kernels->scale_psi_coarse_kernel_d=clCreateKernel((*context)->uncompressProgram,"scale_psi_coarseKernel_d",&ciErrNum);
+    kernels->scale_psi_coarse_kernel_d=clCreateKernel(context->uncompressProgram,"scale_psi_coarseKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel 6!");
-    kernels->compress_coarse_kernel_d=clCreateKernel((*context)->compressProgram,"compress_coarseKernel_d",&ciErrNum);
+    kernels->compress_coarse_kernel_d=clCreateKernel(context->compressProgram,"compress_coarseKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel 7!");
-    kernels->compress_fine_kernel_d=clCreateKernel((*context)->compressProgram,"compress_fineKernel_d",&ciErrNum);
+    kernels->compress_fine_kernel_d=clCreateKernel(context->compressProgram,"compress_fineKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel 8!");
-    kernels->compress_scale_coarse_kernel_d=clCreateKernel((*context)->compressProgram,"compress_scale_coarseKernel_d",&ciErrNum);
+    kernels->compress_scale_coarse_kernel_d=clCreateKernel(context->compressProgram,"compress_scale_coarseKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel 9!");
-    kernels->compress_scale_fine_kernel_d=clCreateKernel((*context)->compressProgram,"compress_scale_fineKernel_d",&ciErrNum);
+    kernels->compress_scale_fine_kernel_d=clCreateKernel(context->compressProgram,"compress_scale_fineKernel_d",&ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create kernel 10!");
 }
 
-void build_uncompress_programs(bigdft_context * context){
+void build_uncompress_programs(liborbs_context * context){
     cl_int ciErrNum = CL_SUCCESS;
-    (*context)->uncompressProgram = clCreateProgramWithSource((*context)->context, 1, (const char**) &uncompress_program, NULL, &ciErrNum);
+    context->uncompressProgram = clCreateProgramWithSource(context->context, 1, (const char**) &uncompress_program, NULL, &ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create program!");
-    ciErrNum = clBuildProgram((*context)->uncompressProgram, 0, NULL, "-cl-mad-enable", NULL, NULL);
+    ciErrNum = clBuildProgram(context->uncompressProgram, 0, NULL, "-cl-mad-enable", NULL, NULL);
     if (ciErrNum != CL_SUCCESS)
     {
         fprintf(stderr,"Error: Failed to build uncompress program!\n");
         char cBuildLog[10240];
-        clGetProgramBuildInfo((*context)->uncompressProgram, oclGetFirstDev((*context)->context), CL_PROGRAM_BUILD_LOG, sizeof(cBuildLog), cBuildLog, NULL );
+        clGetProgramBuildInfo(context->uncompressProgram, oclGetFirstDev(context->context), CL_PROGRAM_BUILD_LOG, sizeof(cBuildLog), cBuildLog, NULL );
 	fprintf(stderr,"%s\n",cBuildLog);
         exit(1);
     }
 
-    (*context)->compressProgram = clCreateProgramWithSource((*context)->context, 1, (const char**) &compress_program, NULL, &ciErrNum);
+    context->compressProgram = clCreateProgramWithSource(context->context, 1, (const char**) &compress_program, NULL, &ciErrNum);
     oclErrorCheck(ciErrNum,"Failed to create program!");
-    ciErrNum = clBuildProgram((*context)->compressProgram, 0, NULL, "-cl-mad-enable", NULL, NULL);
+    ciErrNum = clBuildProgram(context->compressProgram, 0, NULL, "-cl-mad-enable", NULL, NULL);
     if (ciErrNum != CL_SUCCESS)
     {
         fprintf(stderr,"Error: Failed to build compress program!\n");
         char cBuildLog[10240];
-        clGetProgramBuildInfo((*context)->compressProgram, oclGetFirstDev((*context)->context), CL_PROGRAM_BUILD_LOG, sizeof(cBuildLog), cBuildLog, NULL );
+        clGetProgramBuildInfo(context->compressProgram, oclGetFirstDev(context->context), CL_PROGRAM_BUILD_LOG, sizeof(cBuildLog), cBuildLog, NULL );
 	fprintf(stderr,"%s\n",cBuildLog);
         exit(1);
     }
 }
 
-void FC_FUNC_(scale_psi_d,SCALE_PSI_D)(bigdft_command_queue *command_queue, cl_uint *nvctr_c, cl_uint *nvctr_f, double *h, double *c, cl_mem *psi_c,  cl_mem *psi_f) {
-  scale_psi_coarse_generic((*command_queue)->kernels.scale_psi_coarse_kernel_d, (*command_queue)->command_queue, nvctr_c, h, c, psi_c);
-  if(nvctr_f == 0) return;
-  scale_psi_fine_generic((*command_queue)->kernels.scale_psi_fine_kernel_d, (*command_queue)->command_queue, nvctr_f, h, c, psi_f);
+void scale_psi_d(liborbs_command_queue *command_queue,
+                 cl_uint nvctr_c, cl_uint nvctr_f, const double h[3], double c,
+                 cl_mem psi_c,  cl_mem psi_f) {
+  scale_psi_coarse_generic(command_queue->kernels.scale_psi_coarse_kernel_d,
+                           command_queue->command_queue, nvctr_c, h, c, psi_c);
+  if (nvctr_f == 0) return;
+  scale_psi_fine_generic(command_queue->kernels.scale_psi_fine_kernel_d,
+                         command_queue->command_queue, nvctr_f, h, c, psi_f);
+}
+void FC_FUNC_(f_scale_psi_d, F_SCALE_PSI_D)
+    (liborbs_command_queue **command_queue,
+     cl_uint *nvctr_c, cl_uint *nvctr_f, double *h, double *c,
+     cl_mem *psi_c,  cl_mem *psi_f) {
+    scale_psi_d(*command_queue, *nvctr_c, *nvctr_f, h, *c, *psi_c, *psi_f);
 }
 
-void FC_FUNC_(uncompress_d,UNCOMPRESS_D)(bigdft_command_queue *command_queue, cl_uint *dimensions,
-                                       cl_uint *nseg_c, cl_uint *nvctr_c, cl_mem *keyg_c, cl_mem *keyv_c, 
-                                       cl_uint *nseg_f, cl_uint *nvctr_f, cl_mem *keyg_f, cl_mem *keyv_f,
-				       cl_mem *psi_c, cl_mem *psi_f, cl_mem * psi_out) {
+void uncompress_d(liborbs_command_queue *command_queue, const cl_uint dimensions[3],
+                  cl_uint nseg_c, cl_uint nvctr_c, cl_mem keyg_c, cl_mem keyv_c, 
+                  cl_uint nseg_f, cl_uint nvctr_f, cl_mem keyg_f, cl_mem keyv_f,
+                  cl_mem psi_c, cl_mem psi_f, cl_mem psi_out) {
   cl_uint full_size = dimensions[0] * dimensions[1] * dimensions[2] * 8;
   double init = 0.0;
-  v_initialize_generic((*command_queue)->kernels.v_initialize_kernel_d, (*command_queue)->command_queue, &full_size, psi_out, &init);
-  un_compress_coarse_generic((*command_queue)->kernels.uncompress_coarse_kernel_d, (*command_queue)->command_queue, dimensions, nseg_c, nvctr_c, keyg_c, keyv_c, psi_c, psi_out);
+  v_initialize_generic(command_queue->kernels.v_initialize_kernel_d,
+                       command_queue->command_queue, &full_size, &psi_out, &init);
+  un_compress_coarse_generic(command_queue->kernels.uncompress_coarse_kernel_d,
+                             command_queue->command_queue, dimensions,
+                             nseg_c, nvctr_c, keyg_c, keyv_c, psi_c, psi_out);
   if(nvctr_f == 0) return;
-  un_compress_fine_generic((*command_queue)->kernels.uncompress_fine_kernel_d, (*command_queue)->command_queue, dimensions, nseg_f, nvctr_f, keyg_f, keyv_f, psi_f, psi_out);
+  un_compress_fine_generic(command_queue->kernels.uncompress_fine_kernel_d,
+                           command_queue->command_queue, dimensions,
+                           nseg_f, nvctr_f, keyg_f, keyv_f, psi_f, psi_out);
+}
+void FC_FUNC_(f_uncompress_d, F_UNCOMPRESS_D)
+    (liborbs_command_queue **command_queue, cl_uint *dimensions,
+     cl_uint *nseg_c, cl_uint *nvctr_c, cl_mem *keyg_c, cl_mem *keyv_c, 
+     cl_uint *nseg_f, cl_uint *nvctr_f, cl_mem *keyg_f, cl_mem *keyv_f,
+     cl_mem *psi_c, cl_mem *psi_f, cl_mem * psi_out) {
+    uncompress_d(*command_queue, dimensions, *nseg_c, *nvctr_c, *keyg_c, *keyv_c,
+                 *nseg_f, *nvctr_f, *keyg_f, *keyv_f, *psi_c, *psi_f, *psi_out);
 }
 
-void FC_FUNC_(compress_d,COMPRESS_D)(bigdft_command_queue *command_queue, cl_uint *dimensions,
-                                     cl_uint *nseg_c, cl_uint *nvctr_c, cl_mem *keyg_c, cl_mem *keyv_c, 
-                                     cl_uint *nseg_f, cl_uint *nvctr_f, cl_mem *keyg_f, cl_mem *keyv_f,
-                                     cl_mem *psi_c, cl_mem *psi_f, cl_mem * psi) {
-  un_compress_coarse_generic((*command_queue)->kernels.compress_coarse_kernel_d, (*command_queue)->command_queue, dimensions, nseg_c, nvctr_c, keyg_c, keyv_c, psi_c, psi);
+void compress_d(liborbs_command_queue *command_queue, const cl_uint dimensions[3],
+                cl_uint nseg_c, cl_uint nvctr_c, cl_mem keyg_c, cl_mem keyv_c, 
+                cl_uint nseg_f, cl_uint nvctr_f, cl_mem keyg_f, cl_mem keyv_f,
+                cl_mem psi_c, cl_mem psi_f, cl_mem psi) {
+  un_compress_coarse_generic(command_queue->kernels.compress_coarse_kernel_d,
+                             command_queue->command_queue, dimensions,
+                             nseg_c, nvctr_c, keyg_c, keyv_c, psi_c, psi);
   if(nvctr_f == 0) return;
-  un_compress_fine_generic((*command_queue)->kernels.compress_fine_kernel_d, (*command_queue)->command_queue, dimensions, nseg_f, nvctr_f, keyg_f, keyv_f, psi_f, psi);
+  un_compress_fine_generic(command_queue->kernels.compress_fine_kernel_d,
+                           command_queue->command_queue, dimensions,
+                           nseg_f, nvctr_f, keyg_f, keyv_f, psi_f, psi);
+}
+void FC_FUNC_(f_compress_d, F_COMPRESS_D)
+    (liborbs_command_queue **command_queue, cl_uint *dimensions,
+     cl_uint *nseg_c, cl_uint *nvctr_c, cl_mem *keyg_c, cl_mem *keyv_c, 
+     cl_uint *nseg_f, cl_uint *nvctr_f, cl_mem *keyg_f, cl_mem *keyv_f,
+     cl_mem *psi_c, cl_mem *psi_f, cl_mem * psi) {
+    compress_d(*command_queue, dimensions, *nseg_c, *nvctr_c, *keyg_c, *keyv_c,
+               *nseg_f, *nvctr_f, *keyg_f, *keyv_f, *psi_c, *psi_f, *psi);
 }
 
-void FC_FUNC_(uncompress_scale_d,UNCOMPRESS_SCALE_D)(bigdft_command_queue *command_queue, cl_uint *dimensions, double *h, double *c,
-                                       cl_uint *nseg_c, cl_uint *nvctr_c, cl_mem *keyg_c, cl_mem *keyv_c,
-                                       cl_uint *nseg_f, cl_uint *nvctr_f, cl_mem *keyg_f, cl_mem *keyv_f,
-                                       cl_mem *psi_c, cl_mem *psi_f, cl_mem * psi_out) {
+void uncompress_scale_d(liborbs_command_queue *command_queue, const cl_uint dimensions[3], const double h[3], double c,
+                        cl_uint nseg_c, cl_uint nvctr_c, cl_mem keyg_c, cl_mem keyv_c,
+                        cl_uint nseg_f, cl_uint nvctr_f, cl_mem keyg_f, cl_mem keyv_f,
+                        cl_mem psi_c, cl_mem psi_f, cl_mem psi_out) {
   cl_uint full_size = dimensions[0] * dimensions[1] * dimensions[2] * 8;
   double init = 0.0;
-  v_initialize_generic((*command_queue)->kernels.v_initialize_kernel_d, (*command_queue)->command_queue, &full_size, psi_out, &init);
-  un_compress_scale_coarse_generic((*command_queue)->kernels.uncompress_scale_coarse_kernel_d, (*command_queue)->command_queue, dimensions, h, c, nseg_c, nvctr_c, keyg_c, keyv_c, psi_c, psi_out);
+  v_initialize_generic(command_queue->kernels.v_initialize_kernel_d, command_queue->command_queue, &full_size, &psi_out, &init);
+  un_compress_scale_coarse_generic(command_queue->kernels.uncompress_scale_coarse_kernel_d,
+                                   command_queue->command_queue, dimensions, h, c,
+                                   nseg_c, nvctr_c, keyg_c, keyv_c, psi_c, psi_out);
   if(nvctr_f == 0) return;
-  un_compress_scale_fine_generic((*command_queue)->kernels.uncompress_scale_fine_kernel_d, (*command_queue)->command_queue, dimensions, h, c, nseg_f, nvctr_f, keyg_f, keyv_f, psi_f, psi_out);
+  un_compress_scale_fine_generic(command_queue->kernels.uncompress_scale_fine_kernel_d,
+                                 command_queue->command_queue, dimensions, h, c,
+                                 nseg_f, nvctr_f, keyg_f, keyv_f, psi_f, psi_out);
 }
-void FC_FUNC_(compress_scale_d,COMPRESS_SCALE_D)(bigdft_command_queue *command_queue, cl_uint *dimensions, double *h, double *c,
-                                     cl_uint *nseg_c, cl_uint *nvctr_c, cl_mem *keyg_c, cl_mem *keyv_c, 
-                                     cl_uint *nseg_f, cl_uint *nvctr_f, cl_mem *keyg_f, cl_mem *keyv_f,
-                                     cl_mem *psi_c, cl_mem *psi_f, cl_mem * psi) {
-  un_compress_scale_coarse_generic((*command_queue)->kernels.compress_scale_coarse_kernel_d, (*command_queue)->command_queue, dimensions, h, c, nseg_c, nvctr_c, keyg_c, keyv_c, psi_c, psi);
+void FC_FUNC_(f_uncompress_scale_d, F_UNCOMPRESS_SCALE_D)
+    (liborbs_command_queue **command_queue, cl_uint *dimensions, double *h, double *c,
+     cl_uint *nseg_c, cl_uint *nvctr_c, cl_mem *keyg_c, cl_mem *keyv_c, 
+     cl_uint *nseg_f, cl_uint *nvctr_f, cl_mem *keyg_f, cl_mem *keyv_f,
+     cl_mem *psi_c, cl_mem *psi_f, cl_mem *psi_out) {
+    uncompress_scale_d(*command_queue, dimensions, h, *c,
+                       *nseg_c, *nvctr_c, *keyg_c, *keyv_c,
+                       *nseg_f, *nvctr_f, *keyg_f, *keyv_f, *psi_c, *psi_f, *psi_out);
+}
+
+void compress_scale_d(liborbs_command_queue *command_queue, const cl_uint dimensions[3], const double h[3], double c,
+                      cl_uint nseg_c, cl_uint nvctr_c, cl_mem keyg_c, cl_mem keyv_c, 
+                      cl_uint nseg_f, cl_uint nvctr_f, cl_mem keyg_f, cl_mem keyv_f,
+                      cl_mem psi_c, cl_mem psi_f, cl_mem psi) {
+  un_compress_scale_coarse_generic(command_queue->kernels.compress_scale_coarse_kernel_d,
+                                   command_queue->command_queue, dimensions, h, c,
+                                   nseg_c, nvctr_c, keyg_c, keyv_c, psi_c, psi);
   if(nvctr_f == 0) return;
-  un_compress_scale_fine_generic((*command_queue)->kernels.compress_scale_fine_kernel_d, (*command_queue)->command_queue, dimensions, h, c, nseg_f, nvctr_f, keyg_f, keyv_f, psi_f, psi);
+  un_compress_scale_fine_generic(command_queue->kernels.compress_scale_fine_kernel_d,
+                                 command_queue->command_queue, dimensions, h, c,
+                                 nseg_f, nvctr_f, keyg_f, keyv_f, psi_f, psi);
 }
-void clean_uncompress_kernels(struct bigdft_kernels * kernels){
+void FC_FUNC_(f_compress_scale_d, F_COMPRESS_SCALE_D)
+    (liborbs_command_queue **command_queue, cl_uint *dimensions, double *h, double *c,
+     cl_uint *nseg_c, cl_uint *nvctr_c, cl_mem *keyg_c, cl_mem *keyv_c, 
+     cl_uint *nseg_f, cl_uint *nvctr_f, cl_mem *keyg_f, cl_mem *keyv_f,
+     cl_mem *psi_c, cl_mem *psi_f, cl_mem *psi) {
+    compress_scale_d(*command_queue, dimensions, h, *c,
+                     *nseg_c, *nvctr_c, *keyg_c, *keyv_c,
+                     *nseg_f, *nvctr_f, *keyg_f, *keyv_f, *psi_c, *psi_f, *psi);
+}
+
+void clean_uncompress_kernels(struct liborbs_kernels * kernels){
   cl_int ciErrNum;
   ciErrNum = clReleaseKernel(kernels->uncompress_coarse_kernel_d);
   oclErrorCheck(ciErrNum,"Failed to release kernel!");
@@ -660,10 +724,10 @@ void clean_uncompress_kernels(struct bigdft_kernels * kernels){
   ciErrNum = clReleaseKernel(kernels->scale_psi_coarse_kernel_d);
   oclErrorCheck(ciErrNum,"Failed to release kernel!");
 }
-void clean_uncompress_programs(bigdft_context * context){
+void clean_uncompress_programs(liborbs_context * context){
   cl_int ciErrNum;
-  ciErrNum = clReleaseProgram((*context)->uncompressProgram);
+  ciErrNum = clReleaseProgram(context->uncompressProgram);
   oclErrorCheck(ciErrNum,"Failed to release program!");
-  ciErrNum = clReleaseProgram((*context)->compressProgram);
+  ciErrNum = clReleaseProgram(context->compressProgram);
   oclErrorCheck(ciErrNum,"Failed to release program!");
 }

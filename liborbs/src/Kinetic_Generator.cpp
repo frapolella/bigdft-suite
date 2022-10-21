@@ -8,7 +8,6 @@
 #include <math.h>
 #include <stdlib.h>
 #include "Kinetic_Generator.h"
-#include "OpenCL_wrappers.h"
 
 #define FILTER_WIDTH 32
 static void generate_header(std::stringstream &program){
@@ -54,7 +53,7 @@ tt = mad(tmp[ 1] + tmp[ -1], FILT1_1 , tt);\
 tt = mad(tmp[ 0]           , FILT1_0 , tt);\n";
 }
 
-static void generate_kinetic1dKernel(std::stringstream &program, struct bigdft_device_infos * infos){
+static void generate_kinetic1dKernel(std::stringstream &program, struct liborbs_device_infos * infos){
   size_t max_wgs = infos->MAX_WORK_GROUP_SIZE;
   size_t buff_l = max_wgs / FILTER_WIDTH;
   if(buff_l > 16)
@@ -95,7 +94,7 @@ static void generate_kinetic1dKernel(std::stringstream &program, struct bigdft_d
 };\n";
 }
 
-static void generate_kinetic1d_fKernel(std::stringstream &program, struct bigdft_device_infos * infos){
+static void generate_kinetic1d_fKernel(std::stringstream &program, struct liborbs_device_infos * infos){
   size_t max_wgs = infos->MAX_WORK_GROUP_SIZE;
   size_t buff_l = max_wgs / FILTER_WIDTH;
   if(buff_l > 16)
@@ -136,7 +135,7 @@ static void generate_kinetic1d_fKernel(std::stringstream &program, struct bigdft
 };\n";
 }
 
-extern "C" char* generate_kinetic_program(struct bigdft_device_infos * infos){
+extern "C" char* generate_kinetic_program(struct liborbs_device_infos * infos){
   char * output;
   std::stringstream program;
 

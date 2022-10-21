@@ -16,7 +16,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   use module_precisions
   use module_types
   use yaml_output
-  use module_interfaces, only: orbitals_descriptors
+  use module_interfaces, only: orbitals_descriptors, export_grids
   use psp_projectors_base
   use gaussians, only: gaussian_basis
   use public_enums
@@ -46,7 +46,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   !real(kind=8), dimension(at%astruct%ntypes,3), intent(in) :: radii_cf
   real(kind=8), dimension(3,at%astruct%nat), intent(in) :: rxyz
   real(kind=8), dimension(Glr%mesh%ndims(1),Glr%mesh%ndims(2),Glr%mesh%ndims(3),nspin), intent(in) :: pot
-  real(kind=8), dimension(Glr%wfd%nvctr_c+7*Glr%wfd%nvctr_f,orbs%norbp), intent(in) :: psi
+  real(kind=8), dimension(array_dim(Glr),orbs%norbp), intent(in) :: psi
   real(kind=8), intent(out) :: ekin_sum,epot_sum,eproj_sum
   type(paw_objects),intent(inout)::paw
   !local variables
@@ -155,52 +155,14 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   call fill_logrid(mesh,0,nb1,0,nb2,0,nb3,0,at%astruct%nat,at%astruct%ntypes,at%astruct%iatype,txyz, & 
        at%radii_cf(1,2),frmult,logrid_f)
 
-  call init_wfd_from_full_grids(lr%wfd, nb1, nb2, nb3, logrid_c, logrid_f)
-  
-  if (iproc == 0) then
-     call yaml_mapping_open('Coarse resolution grid',flow=.true.)
-     call yaml_map('Segments',lr%wfd%nseg_c)
-     call yaml_map('Points',lr%wfd%nvctr_c)
-     call yaml_mapping_close()
-     call yaml_mapping_open('Fine resolution grid',flow=.true.)
-     call yaml_map('Segments',lr%wfd%nseg_f)
-     call yaml_map('Points',lr%wfd%nvctr_f)
-     call yaml_mapping_close()
-  end if
-
-  call locreg_bounds_from_grids(nb1,nb2,nb3,lr%nboxf,logrid_c, logrid_f, lr%bounds)
+  call init_glr_from_grids(lr, logrid_c, logrid_f, .true., iproc == 0)
+  if (iproc == 0) call print_lr_compression(lr)
 
   ! Create the file grid.xyz to visualize the grid of functions
   if (iproc ==0 .and. output_denspot) then
      call yaml_comment('Writing the file describing the new atomic positions of the effective system')
-     !write(*,'(1x,a)')&
-     !     'Writing the file describing the new atomic positions of the effective system'
-     open(unit=22,file='grid_tail.xyz',status='unknown') !here the output directory can be passed
-     write(22,*) lr%wfd%nvctr_c+lr%wfd%nvctr_f,' atomic' 
-     write(22,*)'complete simulation grid for the tail correction'
-     do iat=1,at%astruct%nat
-        write(22,'(a6,2x,3(1x,e12.5),3x)') &
-             trim(at%astruct%atomnames(at%astruct%iatype(iat))),txyz(1,iat),txyz(2,iat),txyz(3,iat)
-     enddo
-     do i3=0,nb3  
-        do i2=0,nb2  
-           do i1=0,nb1
-              if (logrid_c(i1,i2,i3))&
-                   write(22,'(a4,2x,3(1x,e10.3))') &
-                   '  g ',real(i1,kind=8)*hgrid(1),real(i2,kind=8)*hgrid(1),real(i3,kind=8)*hgrid(1)
-           enddo
-        enddo
-     end do
-     do i3=0,nb3 
-        do i2=0,nb2 
-           do i1=0,nb1
-              if (logrid_f(i1,i2,i3))&
-                   write(22,'(a4,2x,3(1x,e10.3))') &
-                   '  G ',real(i1,kind=8)*hgrid(1),real(i2,kind=8)*hgrid(1),real(i3,kind=8)*hgrid(1)
-           enddo
-        enddo
-     enddo
-     close(22)
+     call export_grids("grid_tail.xyz", at, txyz, hgrid(1), hgrid(2), hgrid(3), &
+          nb1, nb2, nb3, logrid_c, logrid_f)
   endif
 
   call f_free(logrid_c)
@@ -210,8 +172,8 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   ! allocations for arrays holding the wavefunction
   !if (iproc == 0) &
   !     write(*,'(1x,a,i0)') 'Allocate words for psib and hpsib ',2*(nvctrb_c+7*nvctrb_f)
-  psib = f_malloc(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,id='psib')
-  hpsib = f_malloc(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,id='hpsib')
+  psib = f_malloc(array_dim(lr),id='psib')
+  hpsib = f_malloc(array_dim(lr),id='hpsib')
   !if (iproc == 0) write(*,*) 'Allocation done'
 
   ! work arrays applylocpotkin
@@ -219,7 +181,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
 
   if (iproc == 0) then
      call yaml_map('Wavefunction memory occupation in the extended grid (Bytes):', &
-          (lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*8)
+          array_dim(lr)*8)
      call yaml_comment('Calculating tail corrections, orbitals are processed separately')
      !write(*,'(1x,a,i0)') &
      !     'Wavefunction memory occupation in the extended grid (Bytes): ',&
@@ -264,10 +226,10 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
      psi_it%phi_wvl => psib
      psi_it%ispin = ispin
      psi_it%ispsi = 1
-     psi_it%nphidim = lr%wfd%nvctr_c+7*lr%wfd%nvctr_f
+     psi_it%nphidim = array_dim(lr)
      psi_it%ob => ob
      ob%orbs => orbsb
-     orbsb%npsidim_orbs = lr%wfd%nvctr_c+7*lr%wfd%nvctr_f
+     orbsb%npsidim_orbs = array_dim(lr)
      hpsib = 0.
        
      npt=2
@@ -294,7 +256,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
 
         !calculate residue for the single orbital
         tt=0.d0
-        do i=1,lr%wfd%nvctr_c+7*lr%wfd%nvctr_f
+        do i=1,array_dim(lr)
            hpsib(i)=hpsib(i)-orbs%eval(iorb+orbs%isorb)*psib(i)
            tt=tt+hpsib(i)**2
         enddo
@@ -304,18 +266,13 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
 
         !calculate tail using the preconditioner as solver for the green function application
         cprecr=-orbs%eval(iorb+orbs%isorb)
-        call precong(nb1,nb2,nb3,lr%nboxf(1,1),lr%nboxf(2,1),&
-             lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3), &
-             lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,lr%wfd%nvctr_f,&
-             lr%wfd%keyglob,lr%wfd%keyvglob,ncongt,cprecr,hgrid(1),&
-             lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,&
-             lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f,hpsib)
+        call precong(lr,ncongt,cprecr,hpsib)
         !call plot_wf(10,nb1,nb2,nb3,hgrid,nsegb_c,nvctrb_c,keyg,keyv,nsegb_f,nvctrb_f,  & 
         !      txyz(1,1),txyz(2,1),txyz(3,1),psib)
 
         ! add tail to the bulk wavefunction
         sum_tail=0.d0
-        do i=1,lr%wfd%nvctr_c+7*lr%wfd%nvctr_f
+        do i=1,array_dim(lr)
            psib(i)=psib(i)-hpsib(i)
            sum_tail=sum_tail+psib(i)**2
         enddo
@@ -332,7 +289,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
         !      txyz(1,1),txyz(2,1),txyz(3,1),psib)
 
         sum_tail=1.d0/sum_tail
-        do i=1,lr%wfd%nvctr_c+7*lr%wfd%nvctr_f
+        do i=1,array_dim(lr)
            psib(i)=psib(i)*sum_tail
         enddo
 

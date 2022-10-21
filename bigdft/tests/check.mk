@@ -211,7 +211,7 @@ $(PSPS):
 in_message:
 	@if test -n "$(run_ocl)" ; then \
 	  echo "==============================================" ; \
-	  echo "Will generate a 'input.perf' file to force OCL" ; \
+	  echo "Will generate a 'default.yaml' file to force OCL" ; \
 	    if test -n "$(ocl_platform)" ; then \
 	      echo "Forcing use of $(ocl_platform)" ; \
 	    fi ; \
@@ -227,25 +227,20 @@ $(INS): in_message
 	for i in $(srcdir)/$$name/* ; do cp -f $$i $$dir ; done ; \
 	chmod u+w $$dir/* ; \
 	if test -n "$(accel_in_message)" -a -n "$(run_ocl)" ; then \
-		if test "$(run_ocl)" = "CPU" ; then \
-				echo "accel OCLCPU" > $$dir/check.perf ; \
+	        echo " perf:" >> $$dir/default.yaml ; \
+	        if test "$(run_ocl)" = "CPU" ; then \
+				echo "   accel: OCLCPU" >> $$dir/default.yaml ; \
 		elif test "$(run_ocl)" = "ACC" ; then \
-				echo "accel OCLACC" > $$dir/check.perf ; \
+				echo "   accel: OCLACC" >> $$dir/default.yaml ; \
 		else \
-				echo "accel OCLGPU" > $$dir/check.perf ; \
+				echo "   accel: OCLGPU" >> $$dir/default.yaml ; \
 		fi ; \
 		if test -n "$(ocl_platform)" ; then \
-				echo "OCL_PLATFORM $(ocl_platform)" >> $$dir/check.perf ; \
+				echo "   ocl_platform: $(ocl_platform)" >> $$dir/default.perf ; \
 		fi ; \
 		if test -n "$(ocl_devices)" ; then \
-				echo "OCL_DEVICES $(ocl_devices)" >> $$dir/check.perf ; \
+				echo "   ocl_devices: $(ocl_devices)" >> $$dir/default.perf ; \
 		fi ; \
-		for i in $$dir/*.out.ref.yaml ; do \
-			base=`basename $$i .out.ref.yaml | $(SED) "s/[^_]*_\?\(.*\)$$/\1/"` ; \
-	    	 	if test -n "$$base" ; then cat $$dir/check.perf >> $$dir/$$base.perf ; \
-			else cat $$dir/check.perf >> $$dir/input.perf ; \
-			fi ; \
-		done ; \
 	fi ; \
 	cd $$dir && $(MAKE) -f ../Makefile $$name".psp"; \
 	$(MAKE) -f ../Makefile $$dir".post-in"; \

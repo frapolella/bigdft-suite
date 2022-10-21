@@ -8,7 +8,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include "MagicFilter_Generator.h"
-#include "OpenCL_wrappers.h"
+#include "liborbs_ocl.h"
 
 #define FILTER_WIDTH 16
 static void generate_header(std::stringstream &program){
@@ -152,7 +152,7 @@ tt = mad(*tmp2++, (double2)(FILT1,FILT0), tt);\n\
 ";
 }
 
-static void generate_magicfilter1dKernel(std::stringstream &program, struct bigdft_device_infos * infos){
+static void generate_magicfilter1dKernel(std::stringstream &program, struct liborbs_device_infos * infos){
   program<<"//n is supposed to be greater or equal than get_local_size(0)\n\
 //this filter is for periodic boundary conditions\n\
 __kernel __attribute__((reqd_work_group_size("<<FILTER_WIDTH<<","<<FILTER_WIDTH<<", 1))) void magicfilter1dKernel_d(uint n, uint ndat, __global const double * restrict psi, __global double * restrict out){\n\
@@ -203,7 +203,7 @@ out[(jg*n+ig)]=tt;\n\
   }
 }
 
-static void generate_magicfilter1d_tKernel(std::stringstream &program, struct bigdft_device_infos * infos){
+static void generate_magicfilter1d_tKernel(std::stringstream &program, struct liborbs_device_infos * infos){
 program<<"__kernel __attribute__((reqd_work_group_size("<<FILTER_WIDTH<<","<<FILTER_WIDTH<<", 1))) void magicfilter1d_tKernel_d(uint n, uint ndat, __global const double * restrict psi, __global double * restrict out){\n\
 __local double tmp1[FILTER_WIDTH*(2*FILTER_WIDTH+1)];\n\
 __local double *tmp = &tmp1[0];\n\
@@ -241,7 +241,7 @@ out[(jg*n+ig)]=tt;\n\
   }
 }
 
-static void generate_magicfiltergrow1dKernel(std::stringstream &program, struct bigdft_device_infos * infos){
+static void generate_magicfiltergrow1dKernel(std::stringstream &program, struct liborbs_device_infos * infos){
   program<<"__kernel __attribute__((reqd_work_group_size("<<FILTER_WIDTH<<","<<FILTER_WIDTH<<", 1))) void magicfiltergrow1dKernel_d(uint n, uint ndat, __global const double * restrict psi, __global double * restrict out){\n\
 __local double tmp1[FILTER_WIDTH*(2*FILTER_WIDTH+1)];\n\
 __local double *tmp = &tmp1[0];\n\
@@ -279,7 +279,7 @@ out[(jg*n+ig)]=tt;\n\
   }
 }
 
-static void generate_magicfiltergrow1d_denKernel(std::stringstream &program, struct bigdft_device_infos * infos){
+static void generate_magicfiltergrow1d_denKernel(std::stringstream &program, struct liborbs_device_infos * infos){
   program<<"__kernel __attribute__((reqd_work_group_size("<<FILTER_WIDTH<<","<<FILTER_WIDTH<<", 1))) void magicfiltergrow1d_denKernel_d(uint n, uint ndat, __global const double * restrict psi, __global double * restrict out){\n\
 __local double tmp1[FILTER_WIDTH*(2*FILTER_WIDTH+1)];\n\
 __local double *tmp = &tmp1[0];\n\
@@ -318,7 +318,7 @@ out[(jg*n+ig)]=tt*tt;\n\
   }
 }
 
-static void generate_magicfiltergrow1d_potKernel(std::stringstream &program, struct bigdft_device_infos * infos){
+static void generate_magicfiltergrow1d_potKernel(std::stringstream &program, struct liborbs_device_infos * infos){
   program<<"__kernel __attribute__((reqd_work_group_size("<<FILTER_WIDTH<<","<<FILTER_WIDTH<<", 1))) void magicfiltergrow1d_potKernel_d(uint n, uint ndat, __global const double *psi, __global const double * restrict pot, __global double * restrict out){\n\
 __local double tmp1[FILTER_WIDTH*(2*FILTER_WIDTH+1)];\n\
 __local double *tmp = &tmp1[0];\n\
@@ -356,7 +356,7 @@ out[(jg*n+ig)]=tt*pot[(jg*n+ig)];\n\
   }
 }
 
-static void generate_magicfiltershrink1dKernel(std::stringstream &program, struct bigdft_device_infos * infos){
+static void generate_magicfiltershrink1dKernel(std::stringstream &program, struct liborbs_device_infos * infos){
   program<<"__kernel __attribute__((reqd_work_group_size("<<FILTER_WIDTH<<","<<FILTER_WIDTH<<", 1))) void magicfiltershrink1dKernel_d(uint n, uint ndat, __global const double * restrict psi, __global double * restrict out){\n\
 __local double tmp1[FILTER_WIDTH*(2*FILTER_WIDTH+1)];\n\
 __local double *tmp = &tmp1[0];\n\
@@ -390,7 +390,7 @@ out[(jg*n+ig)]=tt;\n\
   }
 }
 
-static void generate_magicfilter1d_potKernel(std::stringstream &program, struct bigdft_device_infos * infos){
+static void generate_magicfilter1d_potKernel(std::stringstream &program, struct liborbs_device_infos * infos){
   program<<"__kernel __attribute__((reqd_work_group_size("<<FILTER_WIDTH<<","<<FILTER_WIDTH<<", 1))) void magicfilter1d_potKernel_d(uint n, uint ndat, __global const double *psi, __global double * restrict pot, __global double * restrict out){\n\
 __local double tmp1[FILTER_WIDTH*(2*FILTER_WIDTH+1)];\n\
 __local double *tmp = &tmp1[0];\n\
@@ -429,7 +429,7 @@ out[(jg*n+ig)]=tt*pot[jg*n+ig];\n\
   }
 }
 
-static void generate_magicfilter1d_blockKernel(std::stringstream &program, struct bigdft_device_infos * infos){
+static void generate_magicfilter1d_blockKernel(std::stringstream &program, struct liborbs_device_infos * infos){
 program<<"#define ELEM_PER_THREAD 2\n\
 __kernel __attribute__((reqd_work_group_size("<<FILTER_WIDTH<<","<<FILTER_WIDTH<<"/ELEM_PER_THREAD, 1))) void magicfilter1d_blockKernel_d(uint n, uint ndat, __global const double * restrict psi, __global double * restrict out){\n\
 __local double tmp1[FILTER_WIDTH*(2*FILTER_WIDTH+1)];\n\
@@ -481,7 +481,7 @@ out += n;\n\
 };\n";
 }
 
-static void generate_magicfilter1d_straightKernel(std::stringstream &program, struct bigdft_device_infos * infos){
+static void generate_magicfilter1d_straightKernel(std::stringstream &program, struct liborbs_device_infos * infos){
 program<<"__kernel __attribute__((reqd_work_group_size("<<FILTER_WIDTH<<","<<FILTER_WIDTH<<", 1))) void magicfilter1d_straightKernel_d(uint n, uint ndat, __global const double * restrict psi, __global double * restrict out){\n\
 __local double tmp1[FILTER_WIDTH*(2*FILTER_WIDTH+1)];\n\
 __local double *tmp = &tmp1[0];\n\
@@ -520,7 +520,7 @@ out[(igt*ndat+jgt)]=tt;\n\
   }
 }
 
-static void generate_magicfilter1d_denKernel(std::stringstream &program, struct bigdft_device_infos * infos){
+static void generate_magicfilter1d_denKernel(std::stringstream &program, struct liborbs_device_infos * infos){
 program<<"__kernel __attribute__((reqd_work_group_size("<<FILTER_WIDTH<<","<<FILTER_WIDTH<<", 1))) void magicfilter1d_denKernel_d(uint n, uint ndat, __global const double * restrict psi, __global double * restrict out){\n\
 __local double tmp1[FILTER_WIDTH*(2*FILTER_WIDTH+1)];\n\
 __local double *tmp = &tmp1[0];\n\
@@ -560,7 +560,7 @@ out[(jg*n+ig)]=tt*tt;\n\
 }
 
 
-extern "C" char* generate_magicfilter_program(struct bigdft_device_infos * infos){
+extern "C" char* generate_magicfilter_program(struct liborbs_device_infos * infos){
   char * output;
   std::stringstream program;
 

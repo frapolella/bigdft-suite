@@ -23,6 +23,7 @@ subroutine LDiagHam(iproc,nproc,natsc,nspin,orbs,Lzd,Lzde,comms,&
   use communications_base, only: comms_cubic
   use communications, only: transpose_v, untranspose_v, toglobal_and_transpose
   use public_enums
+  use locregs
   use f_random!, only: builtin_rand
   use module_bigdft_arrays
   implicit none
@@ -64,7 +65,7 @@ subroutine LDiagHam(iproc,nproc,natsc,nspin,orbs,Lzd,Lzde,comms,&
   !LG:the transposition routines are not fortran compliant in the handlinf of pointers/optionals
   ! they should be changed
   if (nproc > 1 .or. Lzde%linear) then
-     Gdim = (Lzde%Glr%wfd%nvctr_c+7*Lzde%Glr%wfd%nvctr_f)*orbse%norb_par(iproc,0)*orbse%nspinor
+     Gdim = array_dim(Lzde%Glr)*orbse%norb_par(iproc,0)*orbse%nspinor
      psiw = f_malloc_ptr(max(npsidim, Gdim),id='psiw')
      !transpose all the wavefunctions for having a piece of all the orbitals
      call toglobal_and_transpose(iproc,nproc,orbse,Lzde,commse,psi,psiw)
@@ -268,7 +269,7 @@ end if
      end if
 
      !if (iproc == 0 .and. verbose > 1) write(*,'(1x,a)',advance='no')'Building orthogonal Wavefunctions...'
-     nvctr=Lzde%Glr%wfd%nvctr_c+7*Lzde%Glr%wfd%nvctr_f
+     nvctr=array_dim(Lzde%Glr)
 
      ispsi=1
      ispsie=1
@@ -336,14 +337,14 @@ end if
   end if
 
   !this untranspose also the wavefunctions 
-  call untranspose_v(iproc,nproc,orbs,Lzd%Glr%wfd,comms, psit,hpsi,out_add=psi)
+  call untranspose_v(iproc,nproc,orbs,array_dim(Lzd%Glr),comms, psit,hpsi,out_add=psi)
 
 !!$!here the checksum of the wavefunction can be extracted
 !!$do jproc=0,bigdft_mpi%nproc-1
 !!$   call MPI_BARRIER(bigdft_mpi%mpi_comm,ierr)
 !!$   if (jproc==bigdft_mpi%iproc) then
 !!$      ispsi=1
-!!$      nvctr=Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f
+!!$      nvctr=array_dim(Lzd%Glr)
 !!$      do iorb=1,orbs%norbp
 !!$         write(*,'(i4,100(1pe10.2))')iorb+orbs%isorb,sum(psi(ispsi:ispsi+nvctr-1))
 !!$         ispsi=ispsi+nvctr

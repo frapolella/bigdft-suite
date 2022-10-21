@@ -33,6 +33,7 @@ module locregs
      integer, dimension(2, 3) :: nboxi !< Bounding box of the interpolating grid
      integer, dimension(2, 3) :: nboxf !< Bounding box of the fine grid
      type(wavefunctions_descriptors) :: wfd
+     type(ocl_wavefunctions_descriptors) :: ocl_wfd
      type(convolutions_bounds) :: bounds
      type(cell) :: mesh !<defines the cell of the system
                         !! (should replace the other geometrical informations)
@@ -64,11 +65,16 @@ module locregs
   ! Used outside liborbs:
   public :: locreg_null,nullify_locreg_descriptors
   public :: init_lr, init_llr_from_spheres, init_llr_from_centers
+  public :: init_glr_from_grids, init_llr_from_subgrids, init_sized
   public :: copy_locreg_descriptors
   public :: deallocate_locreg_descriptors
+  public :: lr_ocl_init
   public :: draw_locregs
   public :: check_overlap
   public :: get_isf_offset,ensure_locreg_bounds
+  public :: array_dim, grid_dim
+  public :: print_lr_compression
+  public :: wnrm
 
   public :: extract_lr,gather_locreg_storage
   public :: lr_storage_free,lr_storage_init
@@ -124,6 +130,7 @@ contains
     type(locreg_descriptors),intent(inout):: lr
 
     call deallocate_wfd(lr%wfd)
+    call deallocate_ocl_wfd(lr%ocl_wfd)
     call deallocate_convolutions_bounds(lr%bounds)
 
   end subroutine deallocate_locreg_descriptors
@@ -139,6 +146,17 @@ contains
     call nullify_wfd_pointers(lr%wfd)
     call nullify_convolutions_bounds(lr%bounds)
   end subroutine nullify_lr_pointers
+
+  subroutine lr_ocl_init(lr, context, queue, pin)
+    use f_precisions, only: f_address
+    implicit none
+    type(locreg_descriptors), intent(inout) :: lr
+    integer(f_address), intent(in) :: context, queue
+    logical, intent(in), optional :: pin
+
+    call deallocate_ocl_wfd(lr%ocl_wfd)
+    call create_ocl_wfd(lr%ocl_wfd, context, queue, lr%wfd, pin)
+  end subroutine lr_ocl_init
 
   function lr_ptr_sizeof(array)
     use f_precisions, only: f_loc
@@ -962,6 +980,27 @@ contains
     call f_release_routine()
   end subroutine ensure_locreg_bounds
 
+  pure function array_dim(lr)
+    implicit none
+    type(locreg_descriptors), intent(in) :: lr
+    integer :: array_dim
+
+    array_dim = lr%wfd%nvctr_c + 7 * lr%wfd%nvctr_f
+  end function array_dim
+
+  pure function grid_dim(lr)
+    use dynamic_memory
+    implicit none
+    type(locreg_descriptors), intent(in) :: lr
+    type(array_bounds), dimension(6) :: grid_dim
+
+    grid_dim(1) = 0 .to. lr%mesh_coarse%ndims(1)-1
+    grid_dim(2) = 1 .to. 2
+    grid_dim(3) = 0 .to. lr%mesh_coarse%ndims(2)-1
+    grid_dim(4) = 1 .to. 2
+    grid_dim(5) = 0 .to. lr%mesh_coarse%ndims(3)-1
+    grid_dim(6) = 1 .to. 2
+  end function grid_dim
 
   !> Almost degenerate with get_number_of_overlap_region
   !! should merge the two... prefering this one since argument list is better
@@ -1233,7 +1272,83 @@ contains
       call f_release_routine()
 
     END SUBROUTINE init_lr
-    
+
+    subroutine init_glr_from_grids(Glr, logrid_c, logrid_f, calculate_bounds, warn)
+      use f_precisions, only: f_byte
+      use compression
+      use bounds, only: locreg_bounds_from_grids, make_bounds_per, make_all_ib_per
+      use at_domain, only: domain_geocode
+      use liborbs_errors
+      use yaml_output
+      implicit none
+      !Arguments
+      type(locreg_descriptors), intent(inout) :: Glr
+      logical, intent(in) :: calculate_bounds
+      logical(f_byte), dimension(Glr%mesh_coarse%ndims(1),&
+           Glr%mesh_coarse%ndims(2),Glr%mesh_coarse%ndims(3)), intent(in) :: logrid_c,logrid_f
+      logical, intent(in), optional :: warn
+      !local variables
+      integer :: n1,n2,n3
+
+      !assign the dimensions to improve (a little) readability
+      n1=Glr%mesh_coarse%ndims(1)-1
+      n2=Glr%mesh_coarse%ndims(2)-1
+      n3=Glr%mesh_coarse%ndims(3)-1
+
+      call init_wfd_from_full_grids(Glr%wfd, n1, n2, n3, logrid_c, logrid_f)
+      if (Glr%wfd%nseg_c == 0) then
+         call f_err_throw('There are no coarse grid points (nseg_c=0)! '//&
+              'Control if the atomic positions have been specified.', &
+              err_id=LIBORBS_LOCREG_ERROR())
+      end if
+
+      !for free BC admits the bounds arrays
+      if (calculate_bounds .and. domain_geocode(Glr%mesh%dom) == 'F' ) then
+         call locreg_bounds_from_grids(n1,n2,n3,Glr%nboxf, &
+              logrid_c,logrid_f,Glr%bounds)
+      end if
+
+      if (calculate_bounds .and. domain_geocode(Glr%mesh%dom) == 'P' .and. Glr%hybrid_on) then
+         call make_bounds_per(n1,n2,n3,Glr%nboxf,Glr%bounds,Glr%wfd)
+         call make_all_ib_per(n1,n2,n3,Glr%nboxf,&
+              &   Glr%bounds%kb%ibxy_f,Glr%bounds%sb%ibxy_ff,Glr%bounds%sb%ibzzx_f,Glr%bounds%sb%ibyyzz_f,&
+              &   Glr%bounds%kb%ibyz_f,Glr%bounds%gb%ibyz_ff,Glr%bounds%gb%ibzxx_f,Glr%bounds%gb%ibxxyy_f)
+      endif
+
+      if (present(warn) .and. domain_geocode(Glr%mesh%dom) == 'P' .and. .not. Glr%hybrid_on &
+           .and. Glr%wfd%nvctr_c /= int(Glr%mesh_coarse%ndim) ) then
+         if (warn) then
+            call yaml_warning('The coarse grid does not fill the entire periodic box. '// &
+                 & 'Errors due to translational invariance breaking may occur')
+         end if
+      end if
+
+    END SUBROUTINE init_glr_from_grids
+
+    subroutine init_llr_from_subgrids(lr, gdims, logrid_c, nboxc, logrid_f, nboxf, full , nbox)
+      use f_precisions, only: f_byte
+      use compression
+      implicit none
+      type(locreg_descriptors), intent(inout) :: lr
+      integer, dimension(3), intent(in) :: gdims
+      logical(f_byte), dimension(gdims(1),&
+           gdims(2),gdims(3)), intent(in) :: logrid_c,logrid_f
+      integer, dimension(2,3), intent(in) :: nboxc, nboxf, nbox
+      logical, intent(in) :: full
+
+      call init_wfd_from_sub_grids(lr%wfd, gdims(1)-1, gdims(2)-1, gdims(3)-1, &
+           logrid_c, nboxc, logrid_f, nboxf, full, nbox)
+    end subroutine init_llr_from_subgrids
+
+    subroutine init_sized(lr, nvctr_c, nvctr_f)
+      implicit none
+      type(locreg_descriptors), intent(inout) :: lr
+      integer, intent(in) :: nvctr_c, nvctr_f
+
+      lr%wfd%nvctr_c = nvctr_c
+      lr%wfd%nvctr_f = nvctr_f
+    end subroutine init_sized
+
     subroutine init_llr_from_spheres(iproc, nproc, glr, hx, hy, hz, nlr, llr, &
          llr_on_all_mpi, calculateBounds, nlr_max, lr_par, comm)
       use at_domain, only: domain_geocode,domain_periodic_dims
@@ -1775,4 +1890,24 @@ contains
       close(unit=22)  
     END SUBROUTINE draw_locregs
 
+    subroutine print_lr_compression(lr)
+      use compression
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+
+      call print_wfd(lr%wfd)
+    end subroutine print_lr_compression
+
+    function wnrm(lr, nspinor, arr)
+      use compression
+      use liborbs_precisions
+      use wrapper_linalg
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+      integer, intent(in) :: nspinor
+      real(wp), dimension(array_dim(lr) * nspinor) :: arr
+      real(wp) :: wnrm
+
+      wnrm = nrm2(array_dim(lr) * nspinor, arr(1), 1)
+    end function wnrm
 end module locregs

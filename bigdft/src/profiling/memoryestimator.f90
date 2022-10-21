@@ -41,7 +41,7 @@ subroutine MemoryEstimator(nproc,idsx,lr,norb,nspinor,nkpt,nprojel,nspin,itrpmax
 
   tt=dble(norb * nkpt)/dble(nproc)
   norbp=int((1.d0-eps_mach*tt) + tt)
-  tt=dble(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)/dble(nproc)
+  tt=dble(array_dim(lr))/dble(nproc)
   nvctrp=int((1.d0-eps_mach*tt) + tt)
 
   ! Multiply the size of one wavefunction per its spinor value.
@@ -113,7 +113,7 @@ subroutine MemoryEstimator(nproc,idsx,lr,norb,nspinor,nkpt,nprojel,nspin,itrpmax
   mem%submat = real(norb,kind=8)**2
   mem%norb = norb
   mem%oneorb = omemwf
-  mem%ncomponents = lr%wfd%nvctr_c+7*lr%wfd%nvctr_f
+  mem%ncomponents = array_dim(lr)
   !takes into account psit
   if(nproc > 1 ) mem%allpsi_mpi=24.d0*real(norbp*nvctrp*nproc,kind=8)
   if(nproc == 1 ) mem%allpsi_mpi=16.d0*real(norbp*nvctrp*nproc,kind=8)

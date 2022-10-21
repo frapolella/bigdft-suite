@@ -80,7 +80,7 @@ static void print_indexes( cl_uint fft_size, std::list<unsigned int> &radixes) {
   std::cout<<std::endl;
 }*/
 
-static void generate_buffer_size(std::stringstream &program, cl_uint fft_size, struct bigdft_device_infos * infos){
+static void generate_buffer_size(std::stringstream &program, cl_uint fft_size, struct liborbs_device_infos * infos){
   size_t block_size_i, block_size_j, elem_per_thread;
   fft_compute_sizes(infos, fft_size, &block_size_i, &block_size_j, &elem_per_thread);
   unsigned int buffer_length = block_size_i * elem_per_thread;
@@ -94,7 +94,7 @@ static void generate_buffer_size(std::stringstream &program, cl_uint fft_size, s
 #define BUFFER_DEPTH LINE_NUMBER+"<<(buffer_width>1?1:0)<<"\n";
 }
 
-static void generate_kernel(std::stringstream &program, cl_uint fft_size, std::list<unsigned int> &radixes, bool reverse, bool k, bool r2c, bool c2r, bool free, struct bigdft_device_infos * infos){
+static void generate_kernel(std::stringstream &program, cl_uint fft_size, std::list<unsigned int> &radixes, bool reverse, bool k, bool r2c, bool c2r, bool free, struct liborbs_device_infos * infos){
   size_t block_size_i, block_size_j, elem_per_thread;
   fft_compute_sizes(infos, fft_size, &block_size_i, &block_size_j, &elem_per_thread);
   program<<"__kernel void fftKernel_";
@@ -161,7 +161,7 @@ __local double2 tmp2[FFT_LENGTH][BUFFER_DEPTH];\n\
   program<<"}\n";
 }
 
-extern "C" fft_code * generate_fft_program(cl_uint fft_size, struct bigdft_device_infos * infos){
+extern "C" fft_code * generate_fft_program(cl_uint fft_size, struct liborbs_device_infos * infos){
   unsigned int available_rad[] = {2,3,5,7,11,13,17,19,23,29,31};
   std::list<unsigned int> available_radixes (available_rad, available_rad + sizeof(available_rad) / sizeof(unsigned int) );
   std::list<unsigned int> radixes;

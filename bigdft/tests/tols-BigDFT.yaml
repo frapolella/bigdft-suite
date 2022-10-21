@@ -3329,3 +3329,14 @@ Si:
   Keys to ignore:
     - pexsi
   Energy (Hartree): 2.e-11
+
+OCL:
+  Keys to ignore:
+    - norm(P)
+    - P vector 
+  Energies: 5.e-9
+  EKS: 2.e-9
+  Eion: 1.e-8
+  Ion-Ion interaction energy: 1.e-8
+  PV (Ha): 3.e-9
+  Orbitals: 1.e-9

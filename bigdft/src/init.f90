@@ -46,12 +46,9 @@ subroutine createWavefunctionsDescriptors(iproc,hx,hy,hz,atoms,rxyz,&
   n2=Glr%mesh_coarse%ndims(2)-1
   n3=Glr%mesh_coarse%ndims(3)-1
 
-  !assign geocode and the starting points
-!!$  Glr%geocode=atoms%astruct%geocode
-
   ! determine localization region for all orbitals, but do not yet fill the descriptor arrays
-  logrid_c = f_malloc_ptr((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid_c')
-  logrid_f = f_malloc_ptr((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='logrid_f')
+  logrid_c = f_malloc_ptr(Glr%mesh_coarse%ndims,id='logrid_c')
+  logrid_f = f_malloc_ptr(Glr%mesh_coarse%ndims,id='logrid_f')
 
   ! coarse/fine grid quantities
   if (atoms%astruct%ntypes > 0) then
@@ -63,14 +60,7 @@ subroutine createWavefunctionsDescriptors(iproc,hx,hy,hz,atoms,rxyz,&
      logrid_c=.true.
      logrid_f=.true.
   end if
-  call wfd_from_grids(logrid_c,logrid_f,calculate_bounds,Glr)
-
-  if (domain_geocode(atoms%astruct%dom) == 'P' .and. .not. Glr%hybrid_on .and. Glr%wfd%nvctr_c /= (n1+1)*(n2+1)*(n3+1) ) then
-     if (iproc ==0) then
-        call yaml_warning('The coarse grid does not fill the entire periodic box. '// &
-             & 'Errors due to translational invariance breaking may occur')
-     end if
-  end if
+  call init_glr_from_grids(Glr,logrid_c,logrid_f,calculate_bounds,iproc==0)
 
   output_denspot_ = .false.
   if (present(output_denspot)) output_denspot_ = output_denspot
@@ -85,77 +75,6 @@ subroutine createWavefunctionsDescriptors(iproc,hx,hy,hz,atoms,rxyz,&
   call timing(iproc,'CrtDescriptors','OF')
   call f_release_routine()
 END SUBROUTINE createWavefunctionsDescriptors
-
-
-!> Calculate wavelet descriptors from the the grids
-subroutine wfd_from_grids(logrid_c, logrid_f, calculate_bounds, Glr)
-   use f_precisions, only: f_byte
-   use locregs
-   use compression
-   use bounds, only: locreg_bounds_from_grids, make_bounds_per, make_all_ib_per
-   use at_domain, only: domain_geocode
-   use module_bigdft_arrays
-   use module_bigdft_errors
-   !use yaml_output
-   implicit none
-   !Arguments
-   type(locreg_descriptors), intent(inout) :: Glr
-   logical,intent(in) :: calculate_bounds
-   logical(f_byte), dimension(0:Glr%mesh_coarse%ndims(1)-1,&
-        0:Glr%mesh_coarse%ndims(2)-1,0:Glr%mesh_coarse%ndims(2)-1), intent(in) :: logrid_c,logrid_f
-   !local variables
-   character(len=*), parameter :: subname='wfd_from_grids'
-   integer :: n1,n2,n3
-
-   !assign the dimensions to improve (a little) readability
-   n1=Glr%mesh_coarse%ndims(1)-1
-   n2=Glr%mesh_coarse%ndims(2)-1
-   n3=Glr%mesh_coarse%ndims(3)-1
-
-   call init_wfd_from_full_grids(Glr%wfd, n1, n2, n3, logrid_c, logrid_f)
-   if (Glr%wfd%nseg_c == 0) then
-      ! Check if the number of seg_c (Glr%wfd%nseg_c) > 0
-      !call yaml_warning('There is no coarse grid points (nseg_c=0)!')
-      call f_err_throw('There are no coarse grid points (nseg_c=0)! '//&
-           'Control if the atomic positions have been specified.', &
-           err_name='BIGDFT_RUNTIME_ERROR')
-      !stop
-   end if
-
-   !that is the point where the association is given
-   !one should consider the possiblity of associating the
-   !arrays with f_associate
-
-!!$   call f_free_ptr(Glr%wfd%keygloc)
-!!$   Glr%wfd%keygloc => Glr%wfd%keyglob
-!!$
-!!$   call f_free_ptr(Glr%wfd%keyvloc)
-!!$   Glr%wfd%keyvloc => Glr%wfd%keyvglob
-
-   ! Copy the information of keyglob to keygloc for Glr (just pointing leads to problem during the deallocation of wfd)
-!!$   do i = lbound(Glr%wfd%keyglob,1),ubound(Glr%wfd%keyglob,1)
-!!$      do j = lbound(Glr%wfd%keyglob,2),ubound(Glr%wfd%keyglob,2)
-!!$         Glr%wfd%keygloc(i,j) = Glr%wfd%keyglob(i,j)
-!!$      end do
-!!$   end do
-
- !for free BC admits the bounds arrays
-!!$   if (calculate_bounds .and. Glr%geocode == 'F' ) then
-   if (calculate_bounds .and. domain_geocode(Glr%mesh%dom) == 'F' ) then
-      call locreg_bounds_from_grids(n1,n2,n3,Glr%nboxf, &
-           logrid_c,logrid_f,Glr%bounds)
-   end if
-
-!!$   if (calculate_bounds .and. Glr%geocode == 'P' .and. Glr%hybrid_on) then
-   if (calculate_bounds .and. domain_geocode(Glr%mesh%dom) == 'P' .and. Glr%hybrid_on) then
-      call make_bounds_per(n1,n2,n3,Glr%nboxf,Glr%bounds,Glr%wfd)
-      call make_all_ib_per(n1,n2,n3,Glr%nboxf,&
-         &   Glr%bounds%kb%ibxy_f,Glr%bounds%sb%ibxy_ff,Glr%bounds%sb%ibzzx_f,Glr%bounds%sb%ibyyzz_f,&
-         &   Glr%bounds%kb%ibyz_f,Glr%bounds%gb%ibyz_ff,Glr%bounds%gb%ibzxx_f,Glr%bounds%gb%ibxxyy_f)
-   endif
-
-END SUBROUTINE wfd_from_grids
-
 
 !> Determine localization region for all projectors, but do not yet fill the descriptor arrays
 subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
@@ -314,8 +233,7 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
      nl%projs(ireg)%mproj = iter%nproj
      nl%projs(ireg)%region%nlr = 0
      nl%nproj   = nl%nproj + nl%projs(ireg)%mproj
-     n = (nl%projs(ireg)%region%plr%wfd%nvctr_c + &
-          & 7 * nl%projs(ireg)%region%plr%wfd%nvctr_f) * nl%projs(ireg)%mproj
+     n = array_dim(nl%projs(ireg)%region%plr) * nl%projs(ireg)%mproj
      nl%nprojel = max(nl%nprojel, n)
      nel_tot = nel_tot + n
      if (nl%projs(ireg)%mproj>0) then
@@ -323,8 +241,7 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
         nbseg_dim = max(nbseg_dim, &
              nl%projs(ireg)%region%plr%wfd%nseg_c+nl%projs(ireg)%region%plr%wfd%nseg_f)
         mproj_max = max(mproj_max, nl%projs(ireg)%mproj)
-        npack_dim = max(npack_dim, &
-             nl%projs(ireg)%region%plr%wfd%nvctr_c+7*nl%projs(ireg)%region%plr%wfd%nvctr_f)
+        npack_dim = max(npack_dim, array_dim(nl%projs(ireg)%region%plr))
      end if
   end do
 
@@ -548,11 +465,11 @@ use module_types
 use yaml_output
 !!$use bigdft_run
 !!$use module_interfaces
-!!$use communications, only: transpose_v
 !!$use communications_base, only: comms_cubic
 !TODO wfn_extap could be a general wfn extrapolation utility routine
 use wfn_extrap
 use module_bigdft_profiling
+use locregs
 
   implicit none
   integer, intent(in) :: iproc,nproc,wfn_history
@@ -563,7 +480,7 @@ use module_bigdft_profiling
   type(orbitals_data), intent(in) :: orbs
   type(old_wavefunction), dimension(0:wfn_history+1), intent(inout) :: oldpsis
   integer, intent(inout) :: istep_history
-  real(wp), dimension(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f,orbs%nspinor*orbs%norbp), intent(out) :: psi
+  real(wp), dimension(array_dim(Lzd%Glr),orbs%nspinor*orbs%norbp), intent(out) :: psi
 
   !local variables
   character(len=*), parameter :: subname='input_wf_memory_history'
@@ -587,7 +504,7 @@ use module_bigdft_profiling
 
   if(iproc==0 .and. debug_flag)print *, "NNdbg: ***** history is called *****"
 
-  !  print *, "NNdbg: Est. SIZE of Psi: =",(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*orbs%nspinor*orbs%norbp, " iproc=", iproc
+  !  print *, "NNdbg: Est. SIZE of Psi: =",array_dim(Lzd%Glr)*orbs%nspinor*orbs%norbp, " iproc=", iproc
   !  print *, "NNdbg: Act. SIZE of Psi: =",size(psi), " iproc=",iproc
 
   !set the coefficients
@@ -628,7 +545,7 @@ use module_bigdft_profiling
   end if
   !  end if
 
-  psi_nstep = f_malloc((/ Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f, orbs%nspinor*orbs%norbp /),id='psi_nstep')
+  psi_nstep = f_malloc((/ array_dim(Lzd%Glr), orbs%nspinor*orbs%norbp /),id='psi_nstep')
 
   !first reformat the previous SCF step
   istep=wfn_history+1
@@ -652,14 +569,14 @@ use module_bigdft_profiling
   !    if(iproc==0)print *, "NNdbg. psi_nstep(",ii,") =",psi_nstep(ii,1)
   !  end do
 
-  nvctr=(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*orbs%nspinor*orbs%norbp
+  nvctr=array_dim(Lzd%Glr)*orbs%nspinor*orbs%norbp
   !  if(psi_nstep(1,1).gt.0._wp)call vscal(nvctr,-1.0_wp,psi_nstep(1,1),1)
 
   if(istep_history<wfn_history)then
 
      if(iproc==0 .and. debug_flag)print *, "NNdbg: ....istep_history <= wfn_history; doing vcopy"
 
-     nvctr=(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*orbs%nspinor*orbs%norbp
+     nvctr=array_dim(Lzd%Glr)*orbs%nspinor*orbs%norbp
 
      !NNdbg the following can be avoided (as psi is already psi_nstep)
      call vcopy(nvctr,psi_nstep(1,1),1,psi(1,1),1)
@@ -687,10 +604,10 @@ use module_bigdft_profiling
 
 
   !number of componenets
-  nvctr=(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*orbs%nspinor*orbs%norbp
+  nvctr=array_dim(Lzd%Glr)*orbs%nspinor*orbs%norbp
 
   !wavefunction of history jstep
-  psi_istep = f_malloc((/ Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f, orbs%nspinor*orbs%norbp /),id='psi_tmp')
+  psi_istep = f_malloc((/ array_dim(Lzd%Glr), orbs%nspinor*orbs%norbp /),id='psi_tmp')
 
   !put to zero the wavefunction
   call f_zero(psi)
@@ -769,7 +686,7 @@ end subroutine input_wf_memory_history_2
 !!$  type(orbitals_data), intent(in) :: orbs
 !!$  type(old_wavefunction), dimension(0:wfn_history+1), intent(inout) :: oldpsis
 !!$  integer, intent(inout) :: istep_history
-!!$  real(wp), dimension(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f,orbs%nspinor*orbs%norbp), intent(out) :: psi
+!!$  real(wp), dimension(array_dim(Lzd),orbs%nspinor*orbs%norbp), intent(out) :: psi
 !!$  !local variables
 !!$  character(len=*), parameter :: subname='input_wf_memory_history'
 !!$  integer :: istep,jstep,nvctr
@@ -808,7 +725,7 @@ end subroutine input_wf_memory_history_2
 !!$     c(1,istep)=c(1,istep)-1._gp
 !!$  end do
 !!$  !number of componenets
-!!$  nvctr=(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*orbs%nspinor*orbs%norbp
+!!$  nvctr=array_dim(Lzd%Glr)*orbs%nspinor*orbs%norbp
 !!$  !check if history has not yet been filled
 !!$  if (istep_history <= wfn_history) then
 !!$     !if so, copy the SCF wfn, which is in the last position, in the corresponding history place
@@ -833,16 +750,16 @@ end subroutine input_wf_memory_history_2
 !!$  call f_zero(psi)
 !!$
 !!$  !calculate the reformat with history
-!!$  psi_tmp = f_malloc((/ Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f, orbs%nspinor*orbs%norbp /),id='psi_tmp')
+!!$  psi_tmp = f_malloc((/ array_dim(Lzd%Glr), orbs%nspinor*orbs%norbp /),id='psi_tmp')
 !!$
 !!$  !first reformat the previous SCF step
 !!$  istep=wfn_history+1
 !!$  call reformatmywaves(iproc,orbs,atoms,&
 !!$       oldpsis(istep)%Lzd%hgrids(1),oldpsis(istep)%Lzd%hgrids(2),oldpsis(istep)%Lzd%hgrids(3),&
 !!$       oldpsis(istep)%Lzd%Glr%d%n1,oldpsis(istep)%Lzd%Glr%d%n2,oldpsis(istep)%Lzd%Glr%d%n3,&
-!!$       oldpsis(istep)%rxyz,oldpsis(istep)%Lzd%Glr%wfd,&
+!!$       oldpsis(istep)%rxyz,oldpsis(istep)%Lzd%Glr,&
 !!$       oldpsis(istep)%psi,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
-!!$       Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3,rxyz,Lzd%Glr%wfd,psi_tmp)
+!!$       Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3,rxyz,Lzd%Glr,psi_tmp)
 !!$  if (nvctr>0) call axpy(nvctr,kappa(wfn_history),psi_tmp(1,1),1,psi(1,1),1)
 !!$  call yaml_map('Reformat Previous SCF wfn',.true.)
 !!$  !then the reformatting step based on history
@@ -851,9 +768,9 @@ end subroutine input_wf_memory_history_2
 !!$     call reformatmywaves(iproc,orbs,atoms,&
 !!$          oldpsis(istep)%Lzd%hgrids(1),oldpsis(istep)%Lzd%hgrids(2),oldpsis(istep)%Lzd%hgrids(3),&
 !!$          oldpsis(istep)%Lzd%Glr%d%n1,oldpsis(istep)%Lzd%Glr%d%n2,oldpsis(istep)%Lzd%Glr%d%n3,&
-!!$          oldpsis(istep)%rxyz,oldpsis(istep)%Lzd%Glr%wfd,&
+!!$          oldpsis(istep)%rxyz,oldpsis(istep)%Lzd%Glr,&
 !!$          oldpsis(istep)%psi,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
-!!$          Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3,rxyz,Lzd%Glr%wfd,psi_tmp)
+!!$          Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3,rxyz,Lzd%Glr,psi_tmp)
 !!$     if (nvctr>0) call axpy(nvctr,c(jstep,wfn_history),psi_tmp(1,1),1,psi(1,1),1)
 !!$     if (iproc==0)call yaml_map('Reformat Input wfn of Iter.',jstep,advance='no')
 !!$     if (iproc==0)call yaml_comment('Position:'//trim(yaml_toa(istep))//', Step'//trim(yaml_toa(istep_history)))
@@ -935,6 +852,7 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
   use module_bigdft_mpi
   use module_bigdft_arrays
   use module_bigdft_profiling
+  use locregs
   implicit none
 
   ! Calling arguments
@@ -1000,8 +918,8 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
       !ilr_old=tmb_old%orbs%inwhichlocreg(iiorb)
       ilr_old=ilr
               !!write(*,*) '###### input_memory_linear: iiorb, ilr', iiorb, ilr
-      ndim_old=ndim_old+tmb_old%lzd%llr(ilr_old)%wfd%nvctr_c+7*tmb_old%lzd%llr(ilr_old)%wfd%nvctr_f
-      ndim=ndim+tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f
+      ndim_old=ndim_old+array_dim(tmb_old%lzd%llr(ilr_old))
+      ndim=ndim+array_dim(tmb%lzd%llr(ilr))
   end do
 
   ! Reformat the support functions if we are not using FOE. Otherwise an AO
@@ -1054,11 +972,6 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
      end do
   !end if
 
-
-  !!call deallocate_wfd(tmb_old%lzd%glr%wfd,subname)
-  !!do ilr=1,tmb_old%lzd%nlr
-  !!    call deallocate_wfd(tmb_old%lzd%llr(ilr)%wfd,subname)
-          !!end do
 
           ! Copy the coefficients
   if (input%lin%scf_mode/=LINEAR_FOE) then
@@ -1779,7 +1692,6 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   use gaussians
   use communications_base, only: comms_cubic
   use communications_init, only: orbitals_communicators
-  use communications, only: transpose_v
   use communications, only: toglobal_and_transpose
   use rhopotential, only: full_local_potential, updatePotential
   use public_enums
@@ -1896,7 +1808,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   GPUe = GPU
   !switchOCLconv=.false.
   if (GPU%OCLconv) then
-     call allocate_data_OCL(Lzde%Glr%mesh,nspin_ig,Lzde%Glr%wfd,orbse,GPUe)
+     call allocate_data_OCL(Lzde%Glr,nspin_ig,orbse,GPUe)
      if (iproc == 0) call yaml_comment('GPU data allocated')
      !if (iproc == 0) write(*,*) 'GPU data allocated'
   end if
@@ -2170,7 +2082,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
 !!!
 !!!
 !!!  call wavelets_to_gaussians(at%astruct%geocode,orbse%norbp,Glr%d%n1,Glr%d%n2,Glr%d%n3,G,&
-!!!       thetaphi,hx,hy,hz,Glr%wfd,hpsi,hpsigau)
+!!!       thetaphi,hx,hy,hz,Glr,hpsi,hpsigau)
 !!!
 !!!  i_all=-product(shape(thetaphi))*kind(thetaphi)
 !!!  deallocate(thetaphi,stat=i_stat)
@@ -2218,7 +2130,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
 
   !psivirt can be eliminated here, since it will be allocated before davidson
   !with a gaussian basis
-!!$  call DiagHam(iproc,nproc,at%natsc,nspin_ig,orbs,Glr%wfd,comms,&
+!!$  call DiagHam(iproc,nproc,at%natsc,nspin_ig,orbs,Glr,comms,&
 !!$       psi,hpsi,psit,orbse,commse,etol,norbsc_arr,orbsv,psivirt)
 
   !allocate the passage matrix for transforming the LCAO wavefunctions in the IG wavefucntions
@@ -3580,8 +3492,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   if ( inputpsi .hasattr. 'CUBIC') then
      !allocate arrays for the GPU if a card is present
      if (GPU%OCLconv) then
-        call allocate_data_OCL(KSwfn%Lzd%Glr%mesh,&
-             in%nspin,KSwfn%Lzd%Glr%wfd,KSwfn%orbs,GPU)
+        call allocate_data_OCL(KSwfn%Lzd%Glr,in%nspin,KSwfn%orbs,GPU)
         if (iproc == 0) call yaml_comment('GPU data allocated')
         !if (iproc == 0) write(*,*)'GPU data allocated'
      end if
@@ -3704,6 +3615,7 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
   use module_precisions
   use ao_inguess, only: atomic_info
   use module_types
+  use locregs
   use locreg_operations
   use at_domain, only: domain_geocode
   use module_bigdft_arrays
@@ -3769,7 +3681,7 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
   ist=1
   loop_orbs: do iorb=1,orbs%norbp
      call daub_to_isf(Lzd_old%Glr,w,psi_old(ist),psir_old(1,1,iorb))
-     ist=ist+Lzd_old%Glr%wfd%nvctr_c+7*Lzd_old%Glr%wfd%nvctr_f
+     ist=ist+array_dim(Lzd_old%Glr)
   end do loop_orbs
   call deallocate_work_arrays_sumrho(w)
 
@@ -4025,7 +3937,7 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
   ist=1
   loop_orbs_back: do iorb=1,orbs%norbp
         call isf_to_daub(Lzd%Glr,w,psir(1,1,iorb),psi(ist))
-        ist=ist+Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f
+        ist=ist+array_dim(Lzd%Glr)
   end do loop_orbs_back
 
   call deallocate_work_arrays_sumrho(w)

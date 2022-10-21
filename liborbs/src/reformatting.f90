@@ -387,7 +387,7 @@ contains
 !    real(gp), dimension(3), intent(in) :: centre_old,centre_new,da
     type(rototranslation), intent(in) :: frag_trans
     real(wp), dimension(0:n_old(1),2,0:n_old(2),2,0:n_old(3),2), intent(in) :: psigold
-    real(wp), dimension(llr%wfd%nvctr_c+7*llr%wfd%nvctr_f), intent(out) :: psi
+    real(wp), dimension(array_dim(llr)), intent(out) :: psi
     real(wp), dimension(llr_old%mesh%ndims(1),llr_old%mesh%ndims(2),llr_old%mesh%ndims(3)), optional, intent(in) :: psirold
     integer, optional, intent(in) :: tag ! filename for printing functions, used for debugging only
 
@@ -599,7 +599,6 @@ contains
   subroutine apply_rototranslation(rt,hr,mesh_src,mesh_dest,&
        centre_src,centre_dest,da,psi_src,psi_dest)
     use liborbs_precisions
-    use bounds, only: locreg_mesh_shape
     use box
     use rototranslations
     use dynamic_memory

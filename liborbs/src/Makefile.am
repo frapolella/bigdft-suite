@@ -28,7 +28,29 @@ CONV_SOURCES = combined_shrink_simple.f90 \
 	convolut_simple_slab.f90
 endif
 
+if USE_OCL
+include_HEADERS = liborbs_utils.h liborbs_ocl.h Uncompress.h Wavelet.h MagicFilter.h Reduction.h Kinetic.h Preconditioner.h Hamiltonian.h Density.h
+OCL_SOURCES = liborbs_utils.h utils.c liborbs_ocl.h \
+	Wavelet_Generator.cpp Wavelet_Generator.h \
+	Uncompress.c Uncompress.h \
+	Wavelet.c Wavelet.h \
+	Reduction.c Reduction.h \
+	Reduction_Generator.cpp Reduction_Generator.h \
+	MagicFilter.c MagicFilter.h \
+	MagicFilter_Generator.cpp MagicFilter_Generator.h \
+	Kinetic.c Kinetic.h \
+	Kinetic_Generator.cpp Kinetic_Generator.h \
+	Kinetic_k_Generator.cpp Kinetic_k_Generator.h \
+	Preconditioner.c Preconditioner.h \
+	Hamiltonian.c Hamiltonian.h \
+	Density.c Density.h
+OCL_CPPFLAGS = -I@OCL_INCLUDE_PATH@
+else
+OCL_SOURCES = utils_fake.c
+endif
+
 liborbs_a_SOURCES = $(CONV_SOURCES) \
+	$(OCL_SOURCES) \
 	profiling.f90 \
 	precisions.f90 \
 	errors.f90 \
@@ -111,6 +133,8 @@ endif
 CLEANFILES = *.@FC_MOD_EXT@ liborbs.so*
 
 AM_FCFLAGS = -I. -I$(srcdir) @LIB_ATLAB_CFLAGS@ @LIB_FUTILE_CFLAGS@
+AM_CPPFLAGS = $(OCL_CPPFLAGS)
+AM_CFLAGS = -Wall -Wno-deprecated-declarations
 
 test_LDADD = $(liborbs_library)
 

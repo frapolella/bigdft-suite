@@ -8,7 +8,7 @@
 !!    For the list of contributors, see ~/AUTHORS
 subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
   use liborbs_precisions
-  use locregs, only: locreg_descriptors
+  use locregs
   use locreg_operations, only: workarr_locham
   use at_domain, only: domain_geocode
   use wrapper_linalg
@@ -20,7 +20,7 @@ subroutine psi_to_tpsi(hgrids,kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
   type(workarr_locham), intent(inout) :: w
   real(wp), dimension(lr%mesh%ndim,nspinor), intent(in) :: psi
   real(gp), intent(out) :: ekin
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,nspinor), intent(inout) :: hpsi
+  real(wp), dimension(array_dim(lr),nspinor), intent(inout) :: hpsi
   real(wp), dimension(6), optional :: k_strten
   !Local variables
   logical, parameter :: transpose=.false.
@@ -359,7 +359,7 @@ END SUBROUTINE psi_to_tpsi
 
 subroutine psi_to_tpsi_dir(hgrids,lr,psi,w,hpsi_x, hpsi_y, hpsi_z)
   use liborbs_precisions
-  use locregs, only: locreg_descriptors
+  use locregs
   use locreg_operations, only: workarr_locham
   use f_utils, only: f_zero
   implicit none
@@ -367,7 +367,7 @@ subroutine psi_to_tpsi_dir(hgrids,lr,psi,w,hpsi_x, hpsi_y, hpsi_z)
   type(locreg_descriptors), intent(in) :: lr
   type(workarr_locham), intent(inout) :: w
   real(wp), dimension(lr%mesh%ndim), intent(in) :: psi
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(out) :: hpsi_x, hpsi_y, hpsi_z
+  real(wp), dimension(array_dim(lr)), intent(out) :: hpsi_x, hpsi_y, hpsi_z
 
   integer :: iidim, idir
   real(gp) :: ekino
@@ -507,8 +507,8 @@ subroutine get_one_derivative_supportfunction(lr,phi,phid)
    
    ! Calling arguments
    type(locreg_descriptors),intent(in) :: lr
-   real(kind=8),dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),intent(in) :: phi !< Basis functions
-   real(kind=8),dimension(3*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)),intent(inout) :: phid  !< Derivative basis functions
+   real(kind=8),dimension(array_dim(lr)),intent(in) :: phi !< Basis functions
+   real(kind=8),dimension(3*array_dim(lr)),intent(inout) :: phid  !< Derivative basis functions
 
    ! Local variables
    integer :: nf
@@ -525,7 +525,7 @@ subroutine get_one_derivative_supportfunction(lr,phi,phid)
    call uncompress_forstandard(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
         lr%nboxf(1,1), lr%nboxf(2,1), & 
         lr%nboxf(1,2), lr%nboxf(2,2), lr%nboxf(1,3), lr%nboxf(2,3),  &
-        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc,  &
+        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc(1,1), lr%wfd%keyvloc(1),  &
         lr%wfd%nseg_f, lr%wfd%nvctr_f, &
         lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
         lr%wfd%keyvloc(lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)),  &
@@ -543,7 +543,7 @@ subroutine get_one_derivative_supportfunction(lr,phi,phid)
    call compress_forstandard(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
         lr%nboxf(1,1), lr%nboxf(2,1), &
         lr%nboxf(1,2), lr%nboxf(2,2), lr%nboxf(1,3), lr%nboxf(2,3), &
-        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc, &
+        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc(1,1), lr%wfd%keyvloc(1), &
         lr%wfd%nseg_f, lr%wfd%nvctr_f, &
         lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
         lr%wfd%keyvloc(lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)),  &
@@ -567,7 +567,7 @@ subroutine get_one_derivative_supportfunction(lr,phi,phid)
    call compress_forstandard(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
         lr%nboxf(1,1), lr%nboxf(2,1), &
         lr%nboxf(1,2), lr%nboxf(2,2), lr%nboxf(1,3), lr%nboxf(2,3), &
-        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc, lr%wfd%keyvloc, &
+        lr%wfd%nseg_c, lr%wfd%nvctr_c, lr%wfd%keygloc(1,1), lr%wfd%keyvloc(1), &
         lr%wfd%nseg_f, lr%wfd%nvctr_f, &
         lr%wfd%keygloc(1,lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)), &
         lr%wfd%keyvloc(lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)),  &

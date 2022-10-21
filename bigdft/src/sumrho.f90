@@ -392,7 +392,7 @@ subroutine local_partial_density(nproc,rsflag,nscatterarr,&
    type(orbitals_data), intent(in) :: orbs
    type(locreg_descriptors), intent(in) :: lr
    integer, dimension(0:nproc-1,4), intent(in) :: nscatterarr !n3d,n3p,i3s+i3xcsh-1,i3xcsh
-   real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor,orbs%norbp), intent(in) :: psi
+   real(wp), dimension(array_dim(lr),orbs%nspinor,orbs%norbp), intent(in) :: psi
    real(dp), dimension(lr%mesh%ndims(1),lr%mesh%ndims(2),nrhotot,max(nspin,orbs%nspinor)), intent(inout) :: rho_p
    !local variables
    character(len=*), parameter :: subname='local_partial_density'

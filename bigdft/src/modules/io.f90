@@ -64,6 +64,7 @@ module io
       use module_precisions
       use module_bigdft_output
       use module_bigdft_errors
+      use locregs
       use module_interfaces, only: open_filename_of_iorb
       implicit none
       integer, intent(in) :: iproc,iformat,npsidim,nelec,nfvctr
@@ -106,7 +107,7 @@ module io
                   shift = 1
                   do jorb = 1, iorb-1
                      jlr = orbs%inwhichlocreg(jorb+orbs%isorb)
-                     shift = shift + Lzd%Llr(jlr)%wfd%nvctr_c+7*Lzd%Llr(jlr)%wfd%nvctr_f
+                     shift = shift + array_dim(Lzd%Llr(jlr))
                   end do
                   ii = ii + 1
                   ilr = orbs%inwhichlocreg(iorb+orbs%isorb)
@@ -189,8 +190,8 @@ module io
       use module_bigdft_errors
       use module_bigdft_arrays
       use processgridmodule, only : constructprocessgrid, destructprocessgrid    
-      use psmatrixmodule, only : matrix_ps, destructmatrix, writematrixtomatrixmarket, writematrixtobinary, GetMatrixSlice
-  
+      use psmatrixmodule, only : matrix_ps, destructmatrix, writematrixtomatrixmarket, writematrixtobinary, GetMatrixSlice  
+      use locregs
       !use matrix_operations, only: overlapPowerGeneral, check_taylor_order
       implicit none
       integer, intent(in) :: iproc,iformat,npsidim,nelec,mat_format
@@ -324,7 +325,7 @@ module io
                   shift = 1
                   do jorb = 1, iorbp-1
                      jlr = orbs%inwhichlocreg(jorb+orbs%isorb)
-                     shift = shift + Lzd%Llr(jlr)%wfd%nvctr_c+7*Lzd%Llr(jlr)%wfd%nvctr_f
+                     shift = shift + array_dim(Lzd%Llr(jlr))
                   end do
 
                   loop_ispinor: do ispinor=1,orbs%nspinor
@@ -2543,8 +2544,8 @@ module io
 
       call f_routine(id='plot_locreg_grids')
 
-      ldim=llr%wfd%nvctr_c+7*llr%wfd%nvctr_f
-      gdim=glr%wfd%nvctr_c+7*glr%wfd%nvctr_f
+      ldim=array_dim(llr)
+      gdim=array_dim(glr)
       lphi = f_malloc(ldim,id='lphi')
       phi = f_malloc0(gdim,id='phi')
       lphi=1.d0

@@ -552,6 +552,7 @@ module postprocessing_linear
       use yaml_output
       use rhopotential, only: updatePotential, sumrho_for_TMBs, corrections_for_negative_charge
       use locregs_init, only: small_to_large_locreg
+      use locregs
       use module_fragments
       use io, only: writemywaves
       use f_enums, only: toi, operator(.hasattr.)
@@ -666,15 +667,15 @@ module postprocessing_linear
 
       ! Transform the support functions to the global box
       ! WARNING: WILL NOT WORK WITH K-POINTS, CHECK THIS
-      npsidim_global=max(tmb%orbs%norbp*(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f), &
+      npsidim_global=max(tmb%orbs%norbp*array_dim(tmb%lzd%glr), &
                          tmb%orbs%norb*comms%nvctr_par(iproc,0)*orbs%nspinor)
       phi_global = f_malloc_ptr(npsidim_global,id='phi_global')
       phiwork_global = f_malloc_ptr(npsidim_global,id='phiwork_global')
       call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
            tmb%npsidim_orbs, &
-           tmb%orbs%norbp*(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f), tmb%lzd, &
+           tmb%orbs%norbp*array_dim(tmb%lzd%glr), tmb%lzd, &
            KSwfn%lzd, tmb%psi, phi_global, to_global=.true.)
-      call transpose_v(iproc, nproc, orbs, tmb%lzd%glr%wfd, comms, phi_global, phiwork_global)
+      call transpose_v(iproc, nproc, orbs, array_dim(tmb%lzd%glr), comms, phi_global, phiwork_global)
 
       !apply frag coeffs instead (might still be orthonormalized)
       !could do this in transfer_integrals to get naming correct and be exactly equivalent, but just want to do easiest way for now
@@ -702,21 +703,21 @@ module postprocessing_linear
 !!$           call f_free(coeff_tmp)
 !!$      end if
 
-!!$      call untranspose_v(iproc, nproc, KSwfn%orbs, tmb%lzd%glr%wfd, KSwfn%comms, phiwork_global(1), phi_global(1))
+!!$      call untranspose_v(iproc, nproc, KSwfn%orbs, array_dim(tmb%lzd%glr), KSwfn%comms, phiwork_global(1), phi_global(1))
 
-      call untranspose_v(iproc, nproc, orbs, tmb%lzd%glr%wfd, comms, phiwork_global, phi_global)
+      call untranspose_v(iproc, nproc, orbs, array_dim(tmb%lzd%glr), comms, phiwork_global, phi_global)
 
       call f_free_ptr(phi_global)
       !!ist=1
       !!do iorb=1,KSwfn%orbs%norbp
-      !!    do i=1,tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f
+      !!    do i=1,array_dim(tmb%lzd%glr)
       !!        write(800+iproc,*) iorb, i, phiwork_global(ist)
       !!        ist=ist+1
       !!    end do
       !!end do
 
 
-      !!ierr=tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f
+      !!ierr=array_dim(tmb%lzd%glr)
       !!do i=1,KSwfn%orbs%norb*ierr
       !!    write(401,*) i, phiwork_global(i)
       !!end do
@@ -728,7 +729,7 @@ module postprocessing_linear
       !!call get_coeff(iproc, nproc, LINEAR_MIXDENS_SIMPLE, tmb%orbs, at, rxyz, denspot, GPU, infoCoeff, &
       !!     energs, nlpspd, proj, input%SIC, tmb, fnrm, .true., .false., .true., ham_small, 0, 0, 0, 0)
 
-      !!do i=1,KSwfn%orbs%norb*(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f)
+      !!do i=1,KSwfn%orbs%norb*array_dim(tmb%lzd%glr)
       !!    write(600,'(i10,es16.7)') i, tmb%psi(i)
       !!end do
 
@@ -836,6 +837,7 @@ module postprocessing_linear
       use communications_init, only: orbitals_communicators
       use communications, only: transpose_v, untranspose_v
       use locregs_init, only: small_to_large_locreg
+      use locregs
       use module_bigdft_output
       ! It's very bad practice to oblige the use of module_interfaces.
       ! If it is not done, it crashes with segfault due to the optional arguments
@@ -891,7 +893,7 @@ module postprocessing_linear
 
 
       ! # NEW ##########################################################
-      npsidim_global = lzd%glr%wfd%nvctr_c+7*lzd%glr%wfd%nvctr_f
+      npsidim_global = array_dim(lzd%glr)
       phiwork_global = f_malloc_ptr(npsidim_global,id='phiwork_global')
       psi_global = f_malloc0_ptr(orbs_ks%norb*npsidim_global,id='psi_global')
       ist = 1
@@ -899,7 +901,7 @@ module postprocessing_linear
           iiorb = orbs%isorb + iorb
           !ilr = orbs%inwhichlocreg(iiorb)
           ilr = in_which_locreg(iiorb)
-          npsidim_local = lzd%llr(ilr)%wfd%nvctr_c + 7*lzd%llr(ilr)%wfd%nvctr_f
+          npsidim_local = array_dim(lzd%llr(ilr))
           call f_zero(phiwork_global)
           call small_to_large_locreg(iproc, 1, 1, 0, [ilr], &
                npsidim_local, npsidim_global, lzd, lzd, psi(ist:), phiwork_global, to_global=.true.)
@@ -932,15 +934,15 @@ module postprocessing_linear
 
 !!      ! Transform the support functions to the global box
 !!      ! WARNING: WILL NOT WORK WITH K-POINTS, CHECK THIS
-!!      npsidim_global=max(orbs%norbp*(lzd%glr%wfd%nvctr_c+7*lzd%glr%wfd%nvctr_f), &
+!!      npsidim_global=max(orbs%norbp*array_dim(lzd%glr), &
 !!                         orbs%norb*comms%nvctr_par(iproc,0)*nspinor)
 !!      phi_global = f_malloc_ptr(npsidim_global,id='phi_global')
 !!      phiwork_global = f_malloc_ptr(npsidim_global,id='phiwork_global')
 !!      call small_to_large_locreg(iproc, orbs%norb, orbs%norbp, orbs%isorb, in_which_locreg, &
 !!           npsidim_orbs, &
-!!           orbs%norbp*(lzd%glr%wfd%nvctr_c+7*lzd%glr%wfd%nvctr_f), lzd, &
+!!           orbs%norbp*array_dim(lzd%glr), lzd, &
 !!           lzd, psi, phi_global, to_global=.true.)
-!!      call transpose_v(iproc, nproc, orbs, lzd%glr%wfd, comms, phi_global, phiwork_global)
+!!      call transpose_v(iproc, nproc, orbs, array_dim(lzd%glr), comms, phi_global, phiwork_global)
 !!
 !!
 !!      ! WARNING: WILL NOT WORK WITH K-POINTS, CHECK THIS
@@ -949,7 +951,7 @@ module postprocessing_linear
 !!                 ntmb, 0.d0, phiwork_global, nvctrp)
 !!
 !!
-!!      call untranspose_v(iproc, nproc, orbs_ks, lzd%glr%wfd, comms_ks, phiwork_global, phi_global)
+!!      call untranspose_v(iproc, nproc, orbs_ks, array_dim(lzd%glr), comms_ks, phiwork_global, phi_global)
 !!
 !!      call f_free_ptr(phi_global)
 
@@ -1038,6 +1040,7 @@ module postprocessing_linear
       use communications_init, only: orbitals_communicators
       use communications, only: transpose_v, untranspose_v, communicate_basis_for_density_collective
       use yaml_output
+      use locregs
       use locregs_init, only: small_to_large_locreg
       use module_fragments
       use io, only: writemywaves
@@ -1077,16 +1080,16 @@ module postprocessing_linear
 
       ! Transform the support functions to the global box
       ! WARNING: WILL NOT WORK WITH K-POINTS, CHECK THIS
-      npsidim_global=max(tmb%orbs%norbp*(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f), &
+      npsidim_global=max(tmb%orbs%norbp*array_dim(tmb%lzd%glr), &
                          tmb%orbs%norb*comms%nvctr_par(iproc,0)*orbs%nspinor)
       phiwork_global = f_malloc_ptr(npsidim_global,id='phiwork_global')
       if (apply_coeffs) then
          phi_global = f_malloc_ptr(npsidim_global,id='phi_global')
          call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
               tmb%npsidim_orbs, &
-              tmb%orbs%norbp*(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f), tmb%lzd, &
+              tmb%orbs%norbp*array_dim(tmb%lzd%glr), tmb%lzd, &
               KSwfn%lzd, tmb%psi, phi_global, to_global=.true.)
-         call transpose_v(iproc, nproc, orbs, tmb%lzd%glr%wfd, comms, phi_global, phiwork_global)
+         call transpose_v(iproc, nproc, orbs, array_dim(tmb%lzd%glr), comms, phi_global, phiwork_global)
 
          !TODO: control that this call is pertinent in view of the external coeff coming from fragments
          !   !apply frag coeffs instead (might still be orthonormalized)
@@ -1115,29 +1118,29 @@ module postprocessing_linear
          !!$           call f_free(coeff_tmp)
          !!$      end if
 
-         !!$      call untranspose_v(iproc, nproc, KSwfn%orbs, tmb%lzd%glr%wfd, KSwfn%comms, phiwork_global(1), phi_global(1))
+         !!$      call untranspose_v(iproc, nproc, KSwfn%orbs, array_dim(tmb%lzd%glr), KSwfn%comms, phiwork_global(1), phi_global(1))
 
-         call untranspose_v(iproc, nproc, orbs, tmb%lzd%glr%wfd, comms, phiwork_global, phi_global)
+         call untranspose_v(iproc, nproc, orbs, array_dim(tmb%lzd%glr), comms, phiwork_global, phi_global)
    
          call f_free_ptr(phi_global)
       else
          ! LR: if apply_coeffs is false, then we actually only want to write the SFs in global format
          call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
               tmb%npsidim_orbs, &
-              tmb%orbs%norbp*(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f), tmb%lzd, &
+              tmb%orbs%norbp*array_dim(tmb%lzd%glr), tmb%lzd, &
               KSwfn%lzd, tmb%psi, phiwork_global, to_global=.true.)
 
       end if
       !!ist=1
       !!do iorb=1,KSwfn%orbs%norbp
-      !!    do i=1,tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f
+      !!    do i=1,array_dim(tmb%lzd%glr)
       !!        write(800+iproc,*) iorb, i, phiwork_global(ist)
       !!        ist=ist+1
       !!    end do
       !!end do
 
 
-      !!ierr=tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f
+      !!ierr=array_dim(tmb%lzd%glr)
       !!do i=1,KSwfn%orbs%norb*ierr
       !!    write(401,*) i, phiwork_global(i)
       !!end do
@@ -1149,7 +1152,7 @@ module postprocessing_linear
       !!call get_coeff(iproc, nproc, LINEAR_MIXDENS_SIMPLE, tmb%orbs, at, rxyz, denspot, GPU, infoCoeff, &
       !!     energs, nlpspd, proj, input%SIC, tmb, fnrm, .true., .false., .true., ham_small, 0, 0, 0, 0)
 
-      !!do i=1,KSwfn%orbs%norb*(tmb%lzd%glr%wfd%nvctr_c+7*tmb%lzd%glr%wfd%nvctr_f)
+      !!do i=1,KSwfn%orbs%norb*array_dim(tmb%lzd%glr)
       !!    write(600,'(i10,es16.7)') i, tmb%psi(i)
       !!end do
 

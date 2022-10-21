@@ -389,7 +389,7 @@ contains
     nullify(iter%lr)
     if (present(lr)) then
        iter%lr => lr
-       iter%nc = (lr%wfd%nvctr_c + 7 * lr%wfd%nvctr_f) * iter%cplx
+       iter%nc = array_dim(lr) * iter%cplx
     end if
 
     nullify(iter%proj)
@@ -539,17 +539,21 @@ contains
   end function atomic_projector_iter_next
 
   function atomic_projector_iter_wnrm2(iter, m) result(nrm2)
-    use dictionaries
+    use module_bigdft_errors
+    use locregs
+    use dynamic_memory
     implicit none
     type(atomic_projector_iter), intent(in) :: iter
     integer, intent(in) :: m
     real(wp) :: nrm2
+    real(wp), dimension(:), pointer :: proj
 
     if (f_err_raise(m <= 0 .or. m > iter%mproj, &
          & 'm > mproj', err_name = 'BIGDFT_RUNTIME_ERROR')) return
 
-    call wnrm_wrap(iter%cplx, iter%lr%wfd%nvctr_c, iter%lr%wfd%nvctr_f, &
-         & iter%proj(1 + (m - 1) * iter%nc), nrm2)
+    proj => f_subptr(iter%proj, from = 1 + (m - 1) * iter%nc, size = iter%nc)
+    nrm2 = wnrm(iter%lr, iter%cplx, proj)
+    nrm2 = nrm2 * nrm2
   end function atomic_projector_iter_wnrm2
 
   subroutine atomic_projector_iter_to_wavelets(iter, ider, nwarnings)
@@ -752,7 +756,7 @@ contains
     integer, intent(in) :: l !< angular momentum
     integer, intent(in) :: n !< quantum number
     integer, intent(in) :: ncplx_p !< 2 if the projector is supposed to be complex, 1 otherwise
-    real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx_p, 2 * l - 1), intent(out) :: psi
+    real(wp), dimension(array_dim(lr),ncplx_p, 2 * l - 1), intent(out) :: psi
     real(wp), dimension(lr%mesh%ndim), intent(inout) :: projector_real
     type(workarr_sumrho), intent(inout) :: w
     integer, intent(in), optional :: mp_order
@@ -859,7 +863,7 @@ contains
     real(gp), intent(in) :: radius !<size of the projector
     integer, intent(in) :: l !< angular momentum
     integer, intent(in) :: ncplx_p !< 2 if the projector is supposed to be complex, 1 otherwise
-    real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx_p, 2 * l - 1), intent(out) :: psi
+    real(wp), dimension(array_dim(lr),ncplx_p, 2 * l - 1), intent(out) :: psi
     real(wp), dimension(lr%mesh%ndim), intent(inout) :: projector_real
     type(workarr_sumrho), intent(inout) :: w
     integer, intent(in), optional :: mp_order

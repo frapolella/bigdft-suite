@@ -443,7 +443,7 @@ subroutine abscalc(nproc,iproc,atoms,rxyz,&
 !!$   ! Create wavefunctions descriptors and allocate them inside the global locreg desc.
 !!$   call createWavefunctionsDescriptors(iproc,hx,hy,hz,&
 !!$       atoms,rxyz,crmult,frmult,.true.,KSwfn%Lzd%Glr)
-!!$   if (iproc == 0) call print_wfd(KSwfn%Lzd%Glr%wfd)
+!!$   if (iproc == 0) call print_lr_compression(KSwfn%Lzd%Glr)
 
 
    !variables substitution for the PSolver part
@@ -1618,7 +1618,7 @@ subroutine extract_potential_for_spectra(iproc,nproc,at,rhod,dpcom,&
   !allocate arrays for the GPU if a card is present
   switchOCLconv=.false.
   if (GPU%OCLconv .and. potshortcut ==0) then
-     call allocate_data_OCL(Lzde%Glr%mesh,nspin_ig,Lzde%Glr%wfd,orbse,GPU)
+     call allocate_data_OCL(Lzde%Glr,nspin_ig,orbse,GPU)
      if (iproc == 0) write(*,*)&
           'GPU data allocated'
   else if (GPU%OCLconv .and. potshortcut >0 ) then

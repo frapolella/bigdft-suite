@@ -33,7 +33,6 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
   use vdwcorrection
   use yaml_output
   use public_enums, only: PSPCODE_PAW, PSPCODE_GTH, PSPCODE_HGH, PSPCODE_HGH_K, PSPCODE_HGH_K_NLCC
-  use bounds, only: ext_buffers
   use gaussians
   use box
   use at_domain, only: domain_periodic_dims,domain_geocode
@@ -54,8 +53,7 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
   !Local variables
   real(gp), parameter :: mp_tiny = 1.e-30_gp
   logical :: slowion !=.false.!,use_iterator=.false.
-  logical :: perx,pery,perz
-  integer :: nbl1,nbr1,nbl2,nbr2,nbl3,nbr3,n3i,n3pi,i3s
+  integer :: n3i,n3pi,i3s
   integer :: n1i,n2i,i,iat,ii,ityp,jat,jtyp,natp,isat,iiat
   integer :: mpnx,mpny,mpnz
   real(gp) :: ucvol,rloc
@@ -72,7 +70,6 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
   real(gp), dimension(3) :: cc
   type(atoms_iterator) :: atit
   type(gaussian_real_space) :: g
-  logical, dimension(3) :: peri
   !real(gp), dimension(3) :: anggrad
 
   call f_routine(id='IonicEnergyandForces')
@@ -376,18 +373,6 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
   slowion_if: if (slowion) then
 
      !case of slow ionic calculation
-     !conditions for periodicity in the three directions
-!!$     perx=(at%astruct%geocode /= 'F')
-!!$     pery=(at%astruct%geocode == 'P')
-!!$     perz=(at%astruct%geocode /= 'F')
-     peri=domain_periodic_dims(dpbox%mesh%dom)
-     perx=peri(1)
-     pery=peri(2)
-     perz=peri(3)
-
-     call ext_buffers(perx,nbl1,nbr1)
-     call ext_buffers(pery,nbl2,nbr2)
-     call ext_buffers(perz,nbl3,nbr3)
      !the ions corresponds to gaussian charges disposed in the same way as the pseudopotentials
 
      !first calculate the self-energy and the forces

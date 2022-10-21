@@ -9,6 +9,7 @@
 !> Datatypes for wavefunction descriptors
 module compression
   use liborbs_precisions
+  use f_precisions, only: f_address
   implicit none
 
   private
@@ -38,6 +39,12 @@ module compression
      integer, dimension(:), pointer :: buffer=>null()
   end type wavefunctions_descriptors
 
+  type, public :: ocl_wavefunctions_descriptors
+     integer(f_address) :: keyg_c = 0_f_address, keyg_f = 0_f_address
+     integer(f_address) :: keyv_c = 0_f_address, keyv_f = 0_f_address
+     integer(f_address) :: keyg_c_host,keyg_f_host,keyv_c_host,keyv_f_host
+  end type ocl_wavefunctions_descriptors
+
   !> arrays defining how a given projector and a given wavefunction descriptor should interact
   type, public :: wfd_to_wfd
      integer :: strategy=STRATEGY_SKIP !< can be STRATEGY_MASK,STRATEGY_KEYS,STRATEGY_MASK_PACK,STRATEGY_KEYS_PACK,STRATEGY_SKIP
@@ -57,12 +64,15 @@ module compression
 
   public :: cproj_dot,cproj_pr_p_psi,pr_dot_psi
 
+  public :: create_ocl_wfd, deallocate_ocl_wfd
+
   ! API used within liborbs:
   public :: nullify_wfd,wfd_null,allocate_wfd
   public :: nullify_wfd_pointers
   public :: extract_from_box, extract_from_sphere
   public :: send_wfd_keys, recv_wfd_keys
   public :: wfd_is_global, wfd_to_logrids
+  public :: print_wfd
 
   public :: deallocate_wfd_to_wfd
   public :: nullify_wfd_to_wfd,tolr_set_strategy
@@ -1107,8 +1117,8 @@ contains
          nbox(1,3),nbox(2,3),&
          wfdG%nseg_c,wfdG%nvctr_c,wfdG%keygloc(1,1),&
          wfd%nseg_c,wfd%nvctr_c,&
-         wfd%keygloc(1:,1:),wfd%keyglob(1:,1:),wfd%keyvloc(1:),&
-         wfd%keyvglob(1:),&
+         wfd%keygloc(1,1),wfd%keyglob(1,1),wfd%keyvloc(1),&
+         wfd%keyvglob(1),&
          outofzone)
 
     !fine part
@@ -1146,7 +1156,7 @@ contains
     call num_segkeys_sphere(perx, pery, perz, n1, n2, n3, &
          ns1, ns2, ns3, &
          hx, hy, hz, radius, at, &
-         wfdG%nseg_c, wfdG%keygloc, &
+         wfdG%nseg_c, wfdG%keygloc(1,1), &
          wfd%nseg_c, wfd%nvctr_c)
 
     !fine part
@@ -1259,4 +1269,69 @@ contains
 
   END SUBROUTINE wfd_to_logrids
 
+  subroutine print_wfd(wfd)
+    use yaml_output
+    implicit none
+    type(wavefunctions_descriptors), intent(in) :: wfd
+
+    call yaml_mapping_open('Coarse resolution grid')!,flow=.true.)
+    call yaml_map('No. of segments',wfd%nseg_c)
+    call yaml_map('No. of points',wfd%nvctr_c)
+    call yaml_mapping_close()
+
+    call yaml_mapping_open('Fine resolution grid')!,flow=.true.)
+    call yaml_map('No. of segments',wfd%nseg_f)
+    call yaml_map('No. of points',wfd%nvctr_f)
+    call yaml_mapping_close()
+
+  END SUBROUTINE print_wfd
+
+  subroutine create_ocl_wfd(GPU, context, queue, wfd, pin)
+    implicit none
+    type(ocl_wavefunctions_descriptors), intent(out) :: GPU
+    integer(f_address), intent(in) :: context, queue
+    type(wavefunctions_descriptors), intent(in) :: wfd
+    logical, intent(in), optional :: pin
+
+    logical :: pin_
+
+    pin_ = .false.
+    if (present(pin)) pin_ = pin
+
+    !allocate and copy the compression-decompression keys
+    call ocl_create_read_buffer(context,wfd%nseg_c*4*2,GPU%keyg_c)
+    call ocl_create_read_buffer(context,wfd%nseg_c*4,GPU%keyv_c)
+    call ocl_create_read_buffer(context,wfd%nseg_f*4*2,GPU%keyg_f)
+    call ocl_create_read_buffer(context,wfd%nseg_f*4,GPU%keyv_f)
+
+    if (pin_) call ocl_pin_read_buffer_async(context,queue,wfd%nseg_c*4*2,wfd%keygloc(1,1),GPU%keyg_c_host)
+    call ocl_enqueue_write_buffer(queue,GPU%keyg_c,wfd%nseg_c*2*4,wfd%keygloc(1,1))
+    if (pin_) call ocl_release_mem_object(GPU%keyg_c_host)
+
+    if (pin_) call ocl_pin_read_buffer_async(context,queue,wfd%nseg_c*4,wfd%keyvloc,GPU%keyv_c_host)
+    call ocl_enqueue_write_buffer(queue,GPU%keyv_c,wfd%nseg_c*4,wfd%keyvloc)
+    if (pin_) call ocl_release_mem_object(GPU%keyv_c_host)
+
+    if (wfd%nseg_f > 0) then
+       if (pin_) call ocl_pin_read_buffer_async(context,queue,wfd%nseg_f*4*2,wfd%keygloc(1,wfd%nseg_c+1),GPU%keyg_f_host)
+       call ocl_enqueue_write_buffer(queue,GPU%keyg_f,wfd%nseg_f*2*4,wfd%keygloc(1,wfd%nseg_c+1))
+       if (pin_) call ocl_release_mem_object(GPU%keyg_f_host)
+
+       if (pin_) call ocl_pin_read_buffer_async(context,queue,wfd%nseg_f*4,wfd%keyvloc(wfd%nseg_c+1),GPU%keyv_f_host)
+       call ocl_enqueue_write_buffer(queue,GPU%keyv_f,wfd%nseg_f*4,wfd%keyvloc(wfd%nseg_c+1))
+       if (pin_) call ocl_release_mem_object(GPU%keyv_f_host)
+    end if
+  end subroutine create_ocl_wfd
+
+  subroutine deallocate_ocl_wfd(GPU)
+    implicit none
+    type(ocl_wavefunctions_descriptors), intent(inout) :: GPU
+
+    if (GPU%keyg_c /= 0_f_address) call ocl_release_mem_object(GPU%keyg_c)
+    if (GPU%keyv_c /= 0_f_address) call ocl_release_mem_object(GPU%keyv_c)
+    if (GPU%keyg_f /= 0_f_address) call ocl_release_mem_object(GPU%keyg_f)
+    if (GPU%keyv_f /= 0_f_address) call ocl_release_mem_object(GPU%keyv_f)
+
+  end subroutine deallocate_ocl_wfd
+  
 end module compression

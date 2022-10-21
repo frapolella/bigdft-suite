@@ -518,8 +518,8 @@ contains
     type(workarrays_projectors),intent(inout) :: wpr
     !> wavelet expression, @todo: create a routine that accumulates instead of overwriting
     integer, intent(in) :: ncplx_p !< 2 if the projector is supposed to be complex, 1 otherwise
-    real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx_p,2*iter%l-1), intent(out) :: psi
-    real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx_p,2*iter%l-1), intent(out) :: proj_tmp
+    real(wp), dimension(array_dim(lr),ncplx_p,2*iter%l-1), intent(out) :: psi
+    real(wp), dimension(array_dim(lr),ncplx_p,2*iter%l-1), intent(out) :: proj_tmp
 
     type(f_scalar) :: coeff, expo
 
@@ -533,7 +533,7 @@ contains
          call gaussian_projector(domain_geocode(mesh%dom), ider, iter%l, iter%n, coeff, expo, &
          distance_cutoff, rxyz,mesh%ndims, mesh%hgrids,kpoint, ncplx_p,G%ncplx, &
          lr%wfd, wpr,proj_tmp)
-         call axpy((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*ncplx_p*(2*iter%l-1), &
+         call axpy(array_dim(lr)*ncplx_p*(2*iter%l-1), &
               & 1._wp, proj_tmp(1,1,1), 1, psi(1,1,1), 1)
     end do
   end subroutine gaussian_iter_to_wavelets_separable
@@ -589,7 +589,7 @@ contains
     type(locreg_descriptors), intent(in) :: lr !<projector descriptors for wavelets representation
     real(gp), dimension(3), intent(in) :: rxyz !<center of the Gaussian
     integer, intent(in) :: ncplx_p !< 2 if the projector is supposed to be complex, 1 otherwise
-    real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx_p,2*iter%l-1), intent(out) :: psi
+    real(wp), dimension(array_dim(lr),ncplx_p,2*iter%l-1), intent(out) :: psi
     real(wp), dimension(lr%mesh%ndim), intent(inout) :: projector_real
     type(workarr_sumrho), intent(inout) :: w
     integer, intent(in), optional :: mp_order
