@@ -59,7 +59,7 @@
      nsenddspls_remote = f_malloc(0.to.nproc-1,id='nsenddspls_remote')
      call fmpi_alltoall(sendbuf=sdispls,recvbuf=nsenddspls_remote,comm=comm)
      !info=mpiinfo("no_locks", "true")
-     dict_info=>dict_new('nolocks' .is. 'true')
+     dict_info=>dict_new('no_locks' .is. 'true')
      !window = mpiwindow(size(sendbuf), sendbuf, comm)
      call fmpi_win_create(window,sendbuf,size=sizets,dict_info=dict_info,comm=comm)
      call fmpi_win_fence(window,FMPI_WIN_OPEN)
@@ -154,7 +154,7 @@
 !!!           recvcounts, rdispls, sendbuf, recvbuf)
 !!!
 !!!   else if (approach==USE_MPI_ALLTOALLV) then
-!!!  
+!!!
 !!!      call mpi_alltoallv(sendbuf, sendcounts, sdispls, mpitype(sendbuf), &
 !!!           recvbuf, recvcounts, rdispls, mpitype(recvbuf), comm, ierr)
 !!!      if (ierr/=0) then
