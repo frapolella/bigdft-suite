@@ -525,19 +525,17 @@ module f_onesided
     !local variables
     integer(fmpi_integer) :: ierr
 
-    call mpi_win_fence(0, win%handle, ierr)
-
-!    select case(toi(why))
-!    case(FMPI_OPEN)
-!       !this should be executed by evarybody in the communicator
-!       call mpi_win_fence(FMPI_MODE_NOPRECEDE, win%handle, ierr)
-!    case(FMPI_END_READ,FMPI_START_WRITE)
-!       call mpi_win_fence(FMPI_MODE_NOSTORE, win%handle, ierr)
-!    case(FMPI_START_READ,FMPI_END_WRITE)
-!       call mpi_win_fence(FMPI_MODE_NOPUT, win%handle, ierr)
-!    case(FMPI_CLOSE)
-!       call mpi_win_fence(FMPI_MODE_NOSUCCEED, win%handle, ierr)
-!    end select
+    select case(toi(why))
+    case(FMPI_OPEN)
+       !this should be executed by evarybody in the communicator
+       call mpi_win_fence(FMPI_MODE_NOPRECEDE, win%handle, ierr)
+    case(FMPI_END_READ,FMPI_START_WRITE)
+       call mpi_win_fence(FMPI_MODE_NOSTORE, win%handle, ierr)
+    case(FMPI_START_READ,FMPI_END_WRITE)
+       call mpi_win_fence(FMPI_MODE_NOPUT, win%handle, ierr)
+    case(FMPI_CLOSE)
+       call mpi_win_fence(FMPI_MODE_NOSUCCEED, win%handle, ierr)
+    end select
 
     if (ierr/=FMPI_SUCCESS) then
        call f_err_throw('Error in mpi_win_fence',&
